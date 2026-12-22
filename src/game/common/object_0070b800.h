@@ -23,6 +23,17 @@ class Heap;
 
 namespace albw {
 
+class LayoutHolder;
+struct HomeButtonNode;
+struct LoadIconNode;
+
+namespace display {
+struct GpuMemoryObject;
+}
+
+// The angle of view of the cameras 0x0012D58C sets up (0x0070B808, pi/4 from the static initializer 0x005A5A38).
+extern float gUiFovy;
+
 // The 4x4 identity 0x00405F20 copies (0x007AF2D4), made the first time behind its guard word (0x007270F8, set to 1 by
 // the C library's 0x00100174 and never set back). 0x003FA8AC, not ported, makes it the same way.
 extern uint32_t gIdentity44Guard;
@@ -36,6 +47,9 @@ struct FontDrawerBase {
 
     font::RectDrawer rect;                    // +0x04 (its +0x24 is not written)
     uint8_t m31 = 0, m32 = 0, m33 = 0, m34 = 0, m35 = 0;   // +0x31
+    float m78[4] = {};                        // +0x78: written by 0x0041E7C4 only
+    bool m78Written = false;                  // ours
+    bool rectTaken = false;                   // ours: +0x04 to +0x2D written by 0x0041E7C4
     float m5FC[4] = {};                       // +0x5FC: 0.0 (0x00420188)
     uint32_t m60C[4] = {};                    // +0x60C
 };
@@ -43,6 +57,18 @@ struct FontDrawerBase {
 // 0x00403FCC (vtable 0x006F0008).
 struct FontDrawer : FontDrawerBase {
     FontDrawer() = default;
+
+    // 0x00400A64: the rectangle drawer `src` taken (0x0041E7C4), then the words and bytes after the base set and the
+    // table at 0x006A858C copied to +0x634.
+    void initialize(const font::RectDrawer& src);
+    // 0x0041E7C4: when this one's drawer is not built, `src`'s block, command buffers, vertex address and built flag
+    // taken, +0x29 set; then the four floats at +0x78 cleared.
+    void setRectDrawer(const font::RectDrawer& src);
+
+    uint32_t m61C[3] = {};                    // +0x61C
+    uint8_t m628 = 0, m629 = 0, m62A = 0, m62B = 0;   // +0x628
+    uint32_t m634[24] = {};                   // +0x634
+    bool initialized = false;                 // ours: +0x61C to +0x693 written
 };
 
 // The singleton's two drawers (0x694 bytes, vtable 0x006EE410; its constructor inlined in 0x0012EEE8, which writes
@@ -60,10 +86,13 @@ struct Object70B800Matrices {
     float m44[12];                            // +0x44
     float m74[12];                            // +0x74
     float mA4 = 1.0f, mA8 = 1.0f;             // +0xA4 (0x004060C8)
-    uint32_t mAC = 0, mB0 = 0;                // +0xAC
+    const font::RectDrawer* mAC = nullptr;    // +0xAC: the layout singleton's drawer, once set up
+    uint32_t mB0 = 0;                         // +0xB0
     uint8_t mB7 = 0, mB8 = 0, mB9 = 0, mBA = 0, mBB = 0;   // +0xB7
     uint32_t mBC = 0;                         // +0xBC
+    const UiTextDrawer* mC0 = nullptr;        // +0xC0: not written by the constructor; the first drawer, once set up
     uint32_t mC4 = 0;                         // +0xC4
+    bool mC0Written = false;                  // ours
 };
 
 // A pointer array over its own buffer of N pointers (0x0C bytes then the buffer; 0x00688BA4 makes the 0xA0 one,
@@ -92,7 +121,7 @@ struct UiNode {
 // 0x00232540 (vtable 0x006D3B3C): +0x1C cleared and flag 4 set.
 struct UiNode232540 : UiNode {
     UiNode232540();
-    uint32_t m1C = 0;   // +0x1C
+    LayoutHolder* m1C = nullptr;   // +0x1C: the node's layout, for the nodes that have one
 };
 
 // 0x001B6E04 (vtable 0x006CEEA8): two pairs of halfwords with a float and a word each.
@@ -100,10 +129,10 @@ struct UiNode1B6E04 : UiNode232540 {
     UiNode1B6E04() = default;
     int16_t m20 = 0, m22 = -1;                // +0x20
     float m24 = 0.0f;                         // +0x24 (0x001B6E50)
-    uint32_t m28 = 0;                         // +0x28
+    LayoutHolder* m28 = nullptr;              // +0x28: a layout whose animation +0x20 plays
     int16_t m2C = 0, m2E = -1;                // +0x2C
     float m30 = 0.0f;                         // +0x30
-    uint32_t m34 = 0;                         // +0x34
+    LayoutHolder* m34 = nullptr;              // +0x34
 };
 
 // 0x004B9A10 (vtable 0x006EB32C, its disposer's 0x006EB380): a disposer in the current heap, two lists, and the byte
@@ -162,8 +191,6 @@ public:
     static sead::SingletonDisposer<Object70B800>* sSingletonDisposer_;   // 0x0070B804
     // 0x0012DF9C: made once in `heap` (the current heap when null).
     static Object70B800* createInstance(sead::Heap* heap);
-    // 0x0012D18C: the render task's prepare sets it up after it is made. Not ported: stops the program.
-    void setUp();
     // What the singleton disposer's destructor (vtable 0x006EF598, 0x0012E744) does past its check. Not ported, stops
     // the program.
     static void deleteSingleton_();
@@ -173,6 +200,23 @@ public:
     Object70B800(sead::Heap* heap, uint32_t address3ds);
     Object70B800(const Object70B800&) = delete;
     Object70B800& operator=(const Object70B800&) = delete;
+
+    // 0x0012D18C (run by the render task's prepare after 0x0012DF9C): the node list emptied, two GPU memory objects
+    // made, both drawers given the layout singleton's rectangle drawer, the three command lists made from the render
+    // task's viewports and a state block, the matrices and cameras set up, then the HOME button's node and (once) the
+    // loading icon's made, Lyt_Boot loaded for it, and put in the node list.
+    void setUp();
+    // 0x0012D58C: the two cameras' views and projections.
+    void setUpCameras();
+    // 0x0012ED04: `node` put last in the list at +0xE10 when there is room, then the list sorted by each node's +0x0F,
+    // highest first (0x0048C258 with 0x0060B5C4).
+    void addNode(UiNode* node);
+
+    // A command list copied to the current heap (a word with 0x00678708's 0 and the words after it).
+    struct CommandBlock {
+        uint32_t* commands = nullptr;   // +0x00: null when there was no room
+        uint32_t words = 0;             // +0x04
+    };
 
     // Declared first: the original makes it before the rest.
     sead::SingletonDisposer<Object70B800> singletonDisposer;   // +0x10
@@ -184,9 +228,21 @@ public:
     PtrArrayBuffer<0xA0> mF1C[2];             // +0xF1C (0x28C bytes each)
     CaptureNode* capture = nullptr;           // +0x1434: null when there was no room
     uint8_t m1438 = 0;                        // +0x1438
+    float view143C[12] = {};                  // +0x143C: the first camera's view
+    float view146C[12] = {};                  // +0x146C: the second's
+    float proj149C[16] = {};                  // +0x149C: the first's projection (entries not zero written)
+    float proj14DC[16] = {};                  // +0x14DC: the second's
+    float proj151C[16] = {};                  // +0x151C: the screen's projection (entries not zero written)
     display::StereoParams stereo;             // +0x155C
-    display::VramList m182C[3];               // +0x182C (0x00678708 each)
-    uint32_t m1844 = 0, m1848 = 0, m184C = 0;   // +0x1844
+    float m169C[3][2][16] = {};               // +0x169C: identities; [2][0] the screen's projection times the view
+    float distance181C = 0.0f;                // +0x181C: the first camera's distance
+    float distance1820 = 0.0f;                // +0x1820: the second's
+    display::GpuMemoryObject* gpuMemory[2] = {};   // +0x1824: null when there was no room
+    CommandBlock m182C[3];                    // +0x182C (0x00678708 each)
+    HomeButtonNode* m1844 = nullptr;          // +0x1844
+    LoadIconNode* m1848 = nullptr;            // +0x1848
+    uint32_t m184C = 0;                       // +0x184C
+    bool setUpDone = false;                   // ours: setUp has run (+0x143C to +0x1528 and +0x169C to +0x1844 written)
 };
 
 }  // namespace albw

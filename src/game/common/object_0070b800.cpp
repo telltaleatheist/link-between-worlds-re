@@ -1,9 +1,23 @@
 #include "game/common/object_0070b800.h"
 
+#include <cmath>
 #include <cstring>
 #include <new>
 
+#include "crt/arm_mathf.h"
+#include "crt/arm_memcpy.h"
+#include "crt/arm_mul_fz.h"
+#include "crt/game_sine.h"
+#include "game/common/layout_holder.h"
 #include "game/common/not_ported.h"
+#include "game/common/object_0070b898.h"
+#include "game/engine/mtx_math.h"
+#include "game/engine/viewport_math.h"
+#include "game/graphics/display.h"
+#include "game/graphics/render_singleton.h"
+#include "game/graphics/state_commands.h"
+#include "game/graphics/viewport.h"
+#include "game/sead/task_scene.h"
 #include "game/engine/camera_math.h"
 #include "game/graphics/light_buffers.h"
 #include "game/sead/heap.h"
@@ -12,6 +26,12 @@
 namespace albw {
 
 namespace {
+
+float bitsFloat(uint32_t b) {
+    float f;
+    std::memcpy(&f, &b, 4);
+    return f;
+}
 
 // The capture's states' names (texts after 0x00231EE4's code).
 const char* const kStateNames[3] = {"cState_Sleep", "cState_Capture", "cState_Ready"};
@@ -120,15 +140,275 @@ Object70B800* Object70B800::createInstance(sead::Heap* heap) {
 
 void Object70B800::deleteSingleton_() { notPorted(0x0012E744); }
 
-void Object70B800::setUp() { notPorted(0x0012D18C); }
-
 // 0x0012EEE8. The arrays at +0x143C (two of 0x30 bytes), +0x149C (two of 0x40) and +0x169C (three of 0x80) are made by
-// constructors that do nothing (0x0068B188, 0x0068B18C, 0x0068C550), so they are not kept here.
+// constructors that do nothing (0x0068B188, 0x0068B18C, 0x0068C550); setUp fills them.
 Object70B800::Object70B800(sead::Heap* heap, uint32_t address3ds)
     : singletonDisposer(heap, address3ds + 0x10),
       disposer(nullptr, sead::IDisposer::HeapNullOption::CurrentHeap, address3ds) {
     void* const block = sead::allocFromCurrentHeap(CaptureNode::k3dsSize, sizeof(CaptureNode));   // 0x0010BAB4
     capture = block ? new (block) CaptureNode(sead::Heap::address3ds(block)) : nullptr;
+}
+
+float gUiFovy = bitsFloat(0x3F490FDB);
+
+// 0x00400A64
+void FontDrawer::initialize(const font::RectDrawer& src) {
+    setRectDrawer(src);   // 0x0041E7C4
+    for (uint32_t& w : m61C)
+        w = 0;
+    m628 = 1;
+    m629 = 1;
+    m62A = 7;
+    m62B = 7;
+    // 0x006A858C: twelve registers given 0 (0x0F mask): 0x082, 0x085, 0x08E, 0x083, 0x092, 0x095, 0x096, 0x093, 0x09A,
+    // 0x09D, 0x09E and 0x09B (0x00110D44)
+    static const uint16_t kRegisters[12] = {0x82, 0x85, 0x8E, 0x83, 0x92, 0x95, 0x96, 0x93, 0x9A, 0x9D, 0x9E, 0x9B};
+    for (uint32_t i = 0; i < 12; ++i) {
+        m634[2 * i] = 0;
+        m634[2 * i + 1] = 0x000F0000u | kRegisters[i];
+    }
+    initialized = true;
+}
+
+// 0x0041E7C4: the buffers' 13 bytes copied (0x00110D44).
+void FontDrawer::setRectDrawer(const font::RectDrawer& src) {
+    if (!rect.built) {
+        rect.block = src.block;
+        rect.commands = src.commands;
+        rect.tail = src.tail;
+        rect.vertexAddress = src.vertexAddress;
+        rect.built = src.built;
+        rect.m29 = 1;
+        rectTaken = true;
+    }
+    for (float& f : m78)
+        f = 0.0f;
+    m78Written = true;
+}
+
+// 0x0012ED04. FIX (A): a node that was never made (null) is put in the list; the sort reads it through null.
+void Object70B800::addNode(UiNode* node) {
+    sead::PtrArrayImpl& a = mE10.array;
+    if (a.ptrNum < a.ptrNumMax)
+        a.ptrs[a.ptrNum++] = node;
+    a.shakerSort([](const void* x, const void* y) -> int32_t {   // 0x0060B5C4
+        if (!x || !y)
+            originalFaults(0x0060B5C4, "a node of the list sorted through null");
+        return int32_t(static_cast<const UiNode*>(y)->m0F) - int32_t(static_cast<const UiNode*>(x)->m0F);
+    });
+}
+
+// 0x0012D18C
+void Object70B800::setUp() {
+    mE10.array.ptrNum = 0;
+    // the GPU memory objects (0x002FEA9C, from the current heap), each built even when there was no room (0x002FE7B4)
+    static const uint32_t kGpuSizes[2] = {0x4000, 0x18000};
+    for (uint32_t i = 0; i < 2; ++i) {
+        void* const block = sead::allocFromCurrentHeap(display::GpuMemoryObject::k3dsSize, sizeof(display::GpuMemoryObject));
+        gpuMemory[i] = block ? new (block) display::GpuMemoryObject(sead::Heap::address3ds(block)) : nullptr;
+        display::GpuMemoryObject::build(gpuMemory[i], kGpuSizes[i], 4);
+    }
+    if (!Object70B898::sInstance)   // FIX (A)
+        originalFaults(0x0012D200, "no layout singleton: its drawer read through null");
+    const font::RectDrawer& rectDrawer = Object70B898::sInstance->rectDrawer;
+    drawers20.initialize(rectDrawer);    // 0x00400A64
+    drawers77C.initialize(rectDrawer);
+    matrices.mAC = &rectDrawer;
+    matrices.mC0 = &drawers20;
+    matrices.mC0Written = true;
+    matrices.mC4 &= ~2u;   // its first byte (strb)
+    mtx34_copy(matrices.m44, display::identityMatrix());   // behind its guard (0x007270F4), copied inline
+
+    // The three command lists: the top screen's viewport twice (the first with +0x56 4) and the bottom's, each with
+    // the state block's commands, padded to 16 bytes and copied to the current heap.
+    display::StateBlock state;   // 0x003CBB00
+    state.m10 = 0;
+    state.m5C = 0;
+    state.m30 = 0;
+    state.m00 = 1;
+    state.m38 = 0;
+    state.m64 = 0.0f;
+    if (!sead::TaskRender::sInstance)   // FIX (A)
+        originalFaults(0x0012D340, "no render task: its viewports read through null");
+    for (uint32_t i = 0; i < 3; ++i) {
+        if (i == 0) {
+            state.m54 = 1;
+            state.m56 = 4;
+            state.m55 = 1;
+        } else {
+            state.m54 = 0;
+            state.m55 = 1;
+        }
+        display::RenderViewport* const vp =
+            i == 2 ? sead::TaskRender::sInstance->m1B4 : sead::TaskRender::sInstance->m1B0;
+        if (!vp)   // FIX (A)
+            originalFaults(0x0012D350, "a render task's viewport read through null");
+        uint32_t buffer[0x100];
+        viewport_commands(reinterpret_cast<const uint8_t*>(vp->rect), buffer);   // 0x00563A5C
+        uint32_t* end = display::scissorCommands(vp->scissor, buffer + 10);       // 0x00563170
+        end = display::stateBlockCommands(state, end, true);                    // 0x00561C34
+        const uint32_t bytes = uint32_t(end - buffer) * 4;
+        if (bytes & 0xF)
+            for (int32_t pad = 4 - int32_t(bytes >> 2 & 3); pad > 0; --pad)
+                *end++ = 0;
+        const uint32_t words = uint32_t(end - buffer);
+        void* const block = sead::tryAllocFromCurrentHeap(words * 4, 0x10, words * 4);   // 0x0058FAAC
+        if (!block)   // FIX (A)
+            originalFaults(crt::memcpyFirstAccess(0, 0, words * 4), "a command list copied to no room");
+        std::memcpy(block, buffer, words * 4);   // 0x0010E3C4
+        m182C[i].words = words;
+        m182C[i].commands = static_cast<uint32_t*>(block);
+    }
+    static const float kIdentity44[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};   // 0x007A9860
+    for (auto& pair : m169C)
+        for (float* m : pair)
+            std::memcpy(m, kIdentity44, sizeof kIdentity44);   // 0x00115224
+    setUpCameras();   // 0x0012D58C
+
+    // the screen's projection: 320 by 240 at the first camera's distance, seen from a near plane of 0.1, as far as twice
+    // that distance
+    const float near = bitsFloat(0x3DCCCCCD);   // 0.1
+    const float k = near / distance181C;
+    const float far = albw_f32_mul_fz(distance181C, 2.0f);
+    const float x = albw_f32_mul_fz(160.0f, k), y = albw_f32_mul_fz(120.0f, k);
+    mtx44_frustum_oriented(proj151C, 1, -x, x, -y, y, near, far);   // 0x003E18CC
+    mtx44_mul_mtx34(m169C[2][0], proj151C, view143C);                // 0x00492604
+
+    void* const homeBlock = sead::allocFromCurrentHeap(HomeButtonNode::k3dsSize, sizeof(HomeButtonNode));
+    m1844 = homeBlock ? new (homeBlock) HomeButtonNode(sead::Heap::address3ds(homeBlock)) : nullptr;
+    registerNode(m1844, 0x10);   // 0x004B9958
+    if (!m1848) {
+        Object70B898::sInstance->loadArchive(0, nullptr);   // 0x00503CA4: Lyt_Boot
+        void* const iconBlock = sead::allocFromCurrentHeap(LoadIconNode::k3dsSize, sizeof(LoadIconNode));
+        m1848 = iconBlock ? new (iconBlock) LoadIconNode(sead::Heap::address3ds(iconBlock)) : nullptr;
+        registerNode(m1848, 8);
+    }
+    if (m1848)
+        m1848->m0E = 1;
+    setUpDone = true;
+}
+
+// 0x0012D58C: two views looking at the origin from (0, 0, distance) with up the y axis, written inline as
+// mtx34_look_at (0x003E1B2C) is (rows x, y and z, the last column the position taken onto them, negated), every
+// product rounded and summed in the code's order; the origin and the up axis are sead's Vector3f::zero (0x007A9260) and
+// Vector3f::ey (0x007A923C).
+void Object70B800::setUpCameras() {
+    static const float kZero[3] = {0.0f, 0.0f, 0.0f};
+    static const float kUp[3] = {0.0f, 1.0f, 0.0f};
+    const auto mul = albw_f32_mul_fz;
+    const float d = bitsFloat(0x44BC26AA);
+    distance181C = d;
+
+    // the first: its view, then a frustum of 0.13287 by 0.07972 (200 and 120 times 0.00066436) from 1 to 10000
+    const float dx = 0.0f - kZero[0], dy = 0.0f - kZero[1];
+    float dz = d - kZero[2];
+    const float dxx = mul(dx, dx);
+    float len = dxx;
+    len = len + mul(dy, dy);
+    len = len + mul(dz, dz);
+    float inv = 1.0f / std::sqrt(len);
+    const float fz = mul(dz, inv), fx = mul(dx, inv), fy = mul(dy, inv);
+    float rx = mul(kUp[1], fz), ry = mul(kUp[2], fx), rz = mul(kUp[0], fy);
+    float posF = mul(0.0f, fx);
+    rx = rx - mul(kUp[2], fy);
+    ry = ry - mul(kUp[0], fz);
+    rz = rz - mul(kUp[1], fx);
+    posF = posF + mul(0.0f, fy);
+    float rlen = mul(rx, rx);
+    posF = posF + mul(d, fz);
+    rlen = rlen + mul(ry, ry);
+    rlen = rlen + mul(rz, rz);
+    inv = 1.0f / std::sqrt(rlen);
+    rz = mul(rz, inv);
+    rx = mul(rx, inv);
+    ry = mul(ry, inv);
+    float ux = mul(fy, rz);
+    float posR = mul(0.0f, rx);
+    float uy = mul(fz, rx);
+    float uz = mul(fx, ry);
+    float* const v = view143C;
+    v[0] = rx;
+    v[1] = ry;
+    v[2] = rz;
+    ux = ux - mul(fz, ry);
+    posR = posR + mul(0.0f, ry);
+    uy = uy - mul(fx, rz);
+    uz = uz - mul(fy, rx);
+    v[4] = ux;
+    float posU = mul(0.0f, ux);
+    posR = posR + mul(d, rz);
+    v[8] = fx;
+    v[9] = fy;
+    v[10] = fz;
+    v[5] = uy;
+    v[6] = uz;
+    posU = posU + mul(0.0f, uy);
+    v[3] = -posR;
+    posU = posU + mul(d, uz);
+    v[7] = -posU;
+    v[11] = -posF;
+    const float k = bitsFloat(0x3A2E2870);
+    mtx44_frustum_oriented(proj149C, 0, -mul(200.0f, k), bitsFloat(0x3E080F98), -mul(120.0f, k), bitsFloat(0x3DA345E9), 1.0f,
+                           10000.0f);   // 0x003E18CC
+
+    // the second: as far as 120 over the tangent of half the angle of view, the projection that angle's
+    const float half = mul(gUiFovy, 0.5f);
+    const float d2 = 120.0f / albw_crt::tanf(half);   // 0x00591804
+    distance1820 = d2;
+    float len2 = dxx + mul(dy, dy);
+    const float dz2 = d2 - kZero[2];
+    len2 = len2 + mul(dz2, dz2);
+    const float inv2 = 1.0f / std::sqrt(len2);
+    const float gz = mul(dz2, inv2), gx = mul(dx, inv2), gy = mul(dy, inv2);
+    float sx = mul(kUp[1], gz), sy = mul(kUp[2], gx), sz = mul(kUp[0], gy);
+    float posG = mul(0.0f, gx);
+    sx = sx - mul(kUp[2], gy);
+    sy = sy - mul(kUp[0], gz);
+    sz = sz - mul(kUp[1], gx);
+    posG = posG + mul(0.0f, gy);
+    float slen = mul(sx, sx);
+    posG = posG + mul(d2, gz);
+    slen = slen + mul(sy, sy);
+    slen = slen + mul(sz, sz);
+    const float sinv = 1.0f / std::sqrt(slen);
+    sz = mul(sz, sinv);
+    sy = mul(sy, sinv);
+    sx = mul(sx, sinv);
+    float* const w = view146C;
+    w[2] = sz;
+    float tx = mul(gy, sz), tz = mul(gx, sy), ty = mul(gz, sx);
+    float posS = mul(0.0f, sx);
+    w[0] = sx;
+    w[1] = sy;
+    tx = tx - mul(gz, sy);
+    tz = tz - mul(gy, sx);
+    ty = ty - mul(gx, sz);
+    posS = posS + mul(0.0f, sy);
+    w[4] = tx;
+    float posT = mul(0.0f, tx);
+    w[10] = gz;
+    posS = posS + mul(d2, sz);
+    w[5] = ty;
+    w[6] = tz;
+    posT = posT + mul(0.0f, ty);
+    w[3] = -posS;
+    posT = posT + mul(d2, tz);
+    w[7] = -posT;
+    w[11] = -posG;
+    w[8] = gx;
+    w[9] = gy;
+    float sn, cs;
+    albw_crt::game_sin_cos(mul(mul(gUiFovy, 0.5f), bitsFloat(0x4222F983)), &sn, &cs);   // 0x003E183C, the angle in table units
+    const float cot = cs / sn;
+    float* const p = proj14DC;
+    for (int i : {1, 2, 3, 4, 6, 7, 8, 9, 12, 13, 15})
+        p[i] = 0.0f;
+    p[14] = -1.0f;
+    p[0] = cot / bitsFloat(0x3FD55555);   // the aspect 5/3
+    p[5] = cot;
+    p[10] = bitsFloat(0x3F800347);   // 1.0001
+    p[11] = bitsFloat(0x3F800347);
+    quad8_orient(p, 0);   // 0x003E1A70
 }
 
 }  // namespace albw

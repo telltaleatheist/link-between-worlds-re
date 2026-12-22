@@ -86,10 +86,10 @@ public:
     virtual ~Layout() = default;
 
     // 0x004045A8: built from the file `data` with `accessor`, magnified 1.0, the control creator and the word given.
-    bool build(ResPtr data, ArcResourceAccessor* accessor, ControlCreator* creator, const void* m14);
+    bool build(ResPtr data, ResourceAccessor* accessor, ControlCreator* creator, const void* m14);
     // Slot +0x38 (0x00404664): built from `data` with `accessor`; `creator` and `m14` are the option's +0x10 and +0x14
     // (0x004045A8's, or a part's parent's build arguments), `parts` the part when this is a part's layout. Always true.
-    virtual bool buildImpl(ResPtr data, ArcResourceAccessor* accessor, ControlCreator* creator, const void* m14,
+    virtual bool buildImpl(ResPtr data, ResourceAccessor* accessor, ControlCreator* creator, const void* m14,
                            const PartBuildInfo* parts);
     // Slot +0x3C (0x0040415C): the pane block of `kind` made into its pane, null for another kind or no room. The
     // text box (txt1, 0x00405AE0) and the window (wnd1, 0x00405138) are not ported.
@@ -108,7 +108,7 @@ public:
     GroupContainer* groups = nullptr;   // +0x14
     uint32_t layoutSize[2] = {};   // +0x18: floats, as their bits (the lyt1 block's +0x0C)
     ResPtr name;                   // +0x20: the lyt1 block's +0x1C
-    ArcResourceAccessor* accessor = nullptr;   // +0x24
+    ResourceAccessor* accessor = nullptr;   // +0x24
     uint32_t partsCount = 0;       // +0x28
     ListLink partsPanes;           // +0x2C
 };

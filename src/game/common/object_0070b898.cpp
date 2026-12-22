@@ -143,6 +143,37 @@ void Object70B898::loadArchive(int32_t index, sead::Heap* heap) {
     }
 }
 
+nw::lyt::ResourceAccessor* Ring0070B898::entryAccessor(int32_t i, uint32_t reader) const {
+    int32_t at = ringHead + i;
+    if (ringSize <= at)
+        at -= ringSize;
+    const int32_t index = ringBuffer[at];
+    if (uint32_t(index) >= uint32_t(kEntries))
+        originalFaults(reader, "a layout archive index past the ring's 17 entries");
+    auto* const archive = dynamic_cast<LayoutArchiveResource*>(entries[index]);
+    if (!archive)
+        originalFaults(reader, "a layout archive asked of that was never loaded");
+    return &archive->accessor;
+}
+
+// 0x00359344
+nw::lyt::ResPtr Ring0070B898::getResourcePtr(uint32_t type, const char* name, uint32_t* size, uint32_t reader) {
+    for (int32_t i = 0; ringCount > i; ++i) {
+        const nw::lyt::ResPtr r = entryAccessor(i, 0x003593A4)->getResourcePtr(type, name, size, reader);   // +0x0C
+        if (r)
+            return r;
+    }
+    return {};
+}
+
+// 0x003592C4
+const nw::lyt::TexInfo* Ring0070B898::getTexture(const char* name, const char* nameEnd) {
+    for (int32_t i = 0; ringCount > i; ++i)
+        if (const nw::lyt::TexInfo* t = entryAccessor(i, 0x00359318)->getTexture(name, nameEnd))   // slot +0x14
+            return t;
+    return nullptr;
+}
+
 // 0x0058FAA0, falling into 0x0058FAAC
 void* Allocator0070B898::alloc(uint32_t size, uint32_t alignment, std::size_t hostSize) {
     return sead::tryAllocFromCurrentHeap(size, int32_t(alignment), hostSize);

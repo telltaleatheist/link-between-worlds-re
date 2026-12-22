@@ -66,7 +66,7 @@ Group::Group(ResPtr res, Pane* root) {
 }
 
 // 0x004045A8
-bool Layout::build(ResPtr data, ArcResourceAccessor* accessor_, ControlCreator* creator, const void* m14) {
+bool Layout::build(ResPtr data, ResourceAccessor* accessor_, ControlCreator* creator, const void* m14) {
     return buildImpl(data, accessor_, creator, m14, nullptr);   // slot +0x38
 }
 
@@ -74,11 +74,11 @@ bool Layout::build(ResPtr data, ArcResourceAccessor* accessor_, ControlCreator* 
 ResPtr Layout::getLayoutResource(const char* name_) const {
     char path[0x48];
     albw::boundedFormat(path, 0x48, 0x47, "%s.bflyt", name_);   // 0x003E6AA8
-    return ResPtr::of(accessor->extractor, accessor->getResource(kBlyt, path, nullptr));   // slot +0x0C
+    return accessor->getResourcePtr(kBlyt, path, nullptr, 0x00404738);   // slot +0x0C
 }
 
 // 0x00404664
-bool Layout::buildImpl(ResPtr data, ArcResourceAccessor* accessor_, ControlCreator* creator, const void* m14,
+bool Layout::buildImpl(ResPtr data, ResourceAccessor* accessor_, ControlCreator* creator, const void* m14,
                        const PartBuildInfo* parts) {
     accessor = accessor_;
     nw::font::isValidBinaryFile(data.bytes(0, 0x10, 0x003E6604), kind("FLYT"), 0x03000000, 1);   // its answer unused

@@ -3082,7 +3082,7 @@ address	status	ported_where	reaching_tests	story	note
 005883B0	full	src/game/sound/sound_commands.cpp albw::sound::SoundSystem::soundPlayerId	startup_sound_commands	ALBW-146	decompiled by hand from the machine code; against the original in Unicorn after main (startup_sound_commands): the archive's answer hooked alike on both sides and compared with its arguments; no archive (the original reads through null)
 00588174	full	src/game/sound/sound_commands.cpp albw::sound::SoundSystem::soundUserParam	startup_sound_commands	ALBW-146	decompiled by hand from the machine code; against the original in Unicorn after main (startup_sound_commands): the archive's answer hooked alike on both sides and compared with its arguments; no archive (the original reads through null)
 00569710	replacement	src/game/sound/sound_library.h SoundLibrary::soundPlayerId; src/platform/audio/game_sound_library.cpp albw_audio::GameSoundLibrary::soundPlayerId	gamesound_info,startup_sound_commands	ALBW-146	nw::snd's sound info read (0x0056CC94; its +4 the player): answered from the player's archive (FIX (A)); against the original's read in Unicorn on the archive's info block for every sound and ids that are not sounds
-0014BDE0	partial	src/game/sead/task_scene.cpp sead::TaskRender::prepare	startup_render_setup,startup_root_prepare,startup_main_loop	ALBW-154	up to the call after the camera-to-layout singletons: the render manager, the second singleton and its reset, the render singleton, the effect holder, its set-up and its start (JackAll.ptcl's set-up included), the asset singleton with the post-effect filter's set-up on the way, the light singleton with its two lights, then start-ups C to F (0x0050450C to 0x0012DF9C, ALBW-272's wiring), 0x0012D18C (a stop until G-b, ALBW-283), and start-up H1's tail (the singleton at 0x0070A500 and its set-up, the CaptureFader heap, the fader set and its tasks, whose first factory 0x006883B0 stops until H2, ALBW-286); only the stop is compared, in heaps with every amount of room
+0014BDE0	partial	src/game/sead/task_scene.cpp sead::TaskRender::prepare	startup_render_setup,startup_root_prepare,startup_main_loop	ALBW-154	up to the call after the camera-to-layout singletons: the render manager, the second singleton and its reset, the render singleton, the effect holder, its set-up and its start (JackAll.ptcl's set-up included), the asset singleton with the post-effect filter's set-up on the way, the light singleton with its two lights, then start-ups C to F (0x0050450C to 0x0012DF9C, ALBW-272's wiring), 0x0012D18C, and start-up H1's tail (the singleton at 0x0070A500 and its set-up, the CaptureFader heap, the fader set and its tasks, whose first factory 0x006883B0 stops until H2, ALBW-286); only the stop is compared, in heaps with every amount of room
 00569884	replacement	src/game/sound/sound_library.h SoundLibrary::soundUserParam; src/platform/audio/game_sound_library.cpp albw_audio::GameSoundLibrary::soundUserParam; SoundLibrary::soundUserParamOf, GameSoundLibrary::soundUserParamOf	gamesound_info,startup_sound_commands,gamesound_3d_info,sound_3d_start	ALBW-146	nw::snd's sound user parameter (0x0056CDA0 into 0x0056B904 and 0x0056D40C): answered from the player's archive (FIX (A)); against the original's read in Unicorn for every sound and ids that are not sounds
 00504C5C	full	src/game/graphics/render_mgr.cpp albw::display::RenderMgr::createInstance	startup_render_setup	ALBW-154	decompiled by hand from the machine code; against the original in Unicorn after main and the run (startup_render_setup): the blocks made, the instance words and the resource manager's factory list; made twice; no room
 0050547C	full	src/game/graphics/render_mgr.cpp albw::display::RenderMgr::RenderMgr	startup_render_setup	ALBW-154	decompiled by hand from the machine code; against the original in Unicorn after main and the run (startup_render_setup): the two factories registered, the command buffer and records in heaps short of each
@@ -4299,16 +4299,16 @@ address	status	ported_where	reaching_tests	story	note
 0011E728	full	src/game/message/lms.cpp lms::styleWord0C	startup_messages	ALBW-272	
 0011E87C	full	src/game/message/lms.cpp lms::sourceCount	startup_messages	ALBW-272	
 00120024	full	src/game/common/object_0070a500.cpp albw::lightSettingName	startup_h_tasks	ALBW-286	by hand from the disassembly; the 64 SafeStrings at 0x00735044 as texts, the guard 0x00709E18 kept
-0014A168	partial	src/game/common/fader_set.cpp albw::FaderSet::makeTasks		ALBW-286	by hand from the disassembly, whole, but no test reaches it: the start-up stops before it, and the first task it makes (0x006883B0, H2) is a stop
+0014A168	partial	src/game/common/fader_set.cpp albw::FaderSet::makeTasks	startup_render_setup	ALBW-286	by hand from the disassembly; runs to its first task (0x006883B0), a stop until H2 (ALBW-276): what comes after is not reached
 0014A250	full	src/game/common/fader_set.cpp albw::FaderSet::createInstance	startup_h_tasks	ALBW-286	by hand from the disassembly; its constructor inlined
 0034B60C	full	src/game/common/fader_tasks.cpp albw::BootLoadFader::BootLoadFader	startup_h_tasks	ALBW-286	by hand from the disassembly
 0037AD48	full	src/game/common/fader_tasks.cpp albw::TaskCircleWipe::TaskCircleWipe	startup_h_tasks	ALBW-286	by hand from the disassembly
-003A0528	partial	src/game/common/fader_tasks.cpp albw::LoadingFaderLayout::LoadingFaderLayout	startup_h_tasks	ALBW-286	by hand from the disassembly; stops at the layout (0x0043BDF4, H2) or at 0x004B9958 (G-b)
+003A0528	partial	src/game/common/fader_tasks.cpp albw::LoadingFaderLayout::LoadingFaderLayout	startup_h_tasks	ALBW-286	by hand from the disassembly; stops at the layout (0x0043BDF4, H2); with no room for it, faults in 0x004B9958 as the original does
 003AA5D0	full	src/game/common/fader_tasks.cpp albw::LoadingFader::LoadingFader	startup_h_tasks	ALBW-286	by hand from the disassembly; the states' handlers (0x006A4AF4) are stops
 003AF0E4	full	src/game/common/fader_tasks.cpp albw::MosaicFader::MosaicFader	startup_h_tasks	ALBW-286	by hand from the disassembly; kind 0x006E904C
 003BC2F0	full	src/game/common/fader_tasks.cpp albw::CaptureFader::CaptureFader	startup_h_tasks	ALBW-286	by hand from the disassembly; the pairs' constructor 0x00678708 as members
 003BC894	full	src/game/common/fader_tasks.cpp albw::LoadingFaderBattleOut::LoadingFaderBattleOut	startup_h_tasks	ALBW-286	by hand from the disassembly
-003BCA74	partial	src/game/common/fader_tasks.cpp albw::TaskCircleWipeLayout::TaskCircleWipeLayout	startup_h_tasks	ALBW-286	by hand from the disassembly; stops at the layout (0x00462CB0, H2) or at 0x004B9958 (G-b)
+003BCA74	partial	src/game/common/fader_tasks.cpp albw::TaskCircleWipeLayout::TaskCircleWipeLayout	startup_h_tasks	ALBW-286	by hand from the disassembly; stops at the layout (0x00462CB0, H2); with no room for it, faults in 0x004B9958 as the original does
 003C209C	full	src/game/common/fader_tasks.cpp albw::MosaicFader::MosaicFader	startup_h_tasks	ALBW-286	by hand from the disassembly; kind 0x006EAA90
 003C21F4	full	src/game/common/fader_tasks.cpp albw::SimpleFader::SimpleFader	startup_h_tasks	ALBW-286	by hand from the disassembly
 003C49EC	full	src/game/common/fader_tasks.cpp albw::MosaicFader::MosaicFader	startup_h_tasks	ALBW-286	by hand from the disassembly; kind 0x006EAD94, FIX (A) on +0x94 with no capture
@@ -4365,7 +4365,7 @@ address	status	ported_where	reaching_tests	story	note
 0049840C	full	src/game/graphics/camera_reset.cpp albw::display::PerspectiveProjection::set	startup_h_enter	ALBW-286	by hand from the disassembly
 0057D258	full	src/game/graphics/camera_reset.cpp albw::display::PerspectiveProjection::matrix	startup_h_enter	ALBW-286	by hand from the disassembly; the projection's slots +0x14 and +0x18 called as the perspective's (0x0057F6C0, 0x0057D3E0), the only kind it is given here
 00493EE0	full	src/game/graphics/camera_reset.cpp albw::display::DirectProjection::set	startup_h_enter	ALBW-286	by hand from the disassembly; every pivot ('rdpj')
-00115224	full	src/game/graphics/camera_reset.cpp albw::display::DirectProjection::set (std::memcpy)	startup_h_enter	ALBW-286	the 4x4 copy, inlined as std::memcpy
+00115224	full	src/game/graphics/camera_reset.cpp albw::display::DirectProjection::set (std::memcpy)	startup_h_enter,startup_game_ui_setup	ALBW-286	the 4x4 copy, inlined as std::memcpy
 00522E1C	full	src/game/graphics/bch_model.cpp albw::display::BchModel::buildSkeleton	startup_h_enter,startup_model_instance	ALBW-286	decompiled by hand with 0x002C2D00 (ALBW-237) and run by its test, listed here; against the original in Unicorn through the start's instances
 00522F44	full	src/game/graphics/bch_model.cpp albw::display::BchModel::buildBits	startup_h_enter,startup_model_instance	ALBW-286	decompiled by hand with 0x002C2D00 (ALBW-237) and run by its test, listed here; against the original in Unicorn through the start's instances
 005666D4	full	src/game/sdk/h3d_model.cpp albw::display::h3dBuildBits	startup_h_enter,startup_model_instance	ALBW-286	decompiled by hand with 0x002C2D00 (ALBW-237) and run by its test, listed here; against the original in Unicorn through the start's instances
@@ -4471,3 +4471,41 @@ address	status	ported_where	reaching_tests	story	note
 0040411C	full	src/game/graphics/font_rect_drawer.cpp font::freeFirst	startup_layout_build	ALBW-275	ends in the allocator's free (0x00503BDC), not ported: it stops there; the build never gives a block back (its callers do only for an object that already has one)
 0058FBE8	full	src/game/layout/material.cpp Material::reserveMem (the font shadow's four bytes of 0xFF)	startup_layout_build	ALBW-275	
 00404360	full	src/game/layout/layout.cpp Layout::buildPartsLayout		ALBW-275	never called; preserved: no base layout is ever made (0x00404C78's callers set the game's vtable)
+0012D18C	full	src/game/common/object_0070b800.cpp Object70B800::setUp	startup_game_ui_setup	ALBW-283	
+00400A64	full	src/game/common/object_0070b800.cpp FontDrawer::initialize	startup_game_ui_setup	ALBW-283	
+0041E7C4	full	src/game/common/object_0070b800.cpp FontDrawer::setRectDrawer	startup_game_ui_setup	ALBW-283	
+0012D58C	full	src/game/common/object_0070b800.cpp Object70B800::setUpCameras	startup_game_ui_setup	ALBW-283	
+0012ED04	full	src/game/common/object_0070b800.cpp Object70B800::addNode	startup_game_ui_setup	ALBW-283	
+004388EC	full	src/game/common/layout_holder.cpp HomeButtonNode::HomeButtonNode	startup_game_ui_setup	ALBW-283	
+0044578C	full	src/game/common/layout_holder.cpp LoadIconNode::LoadIconNode	startup_game_ui_setup	ALBW-283	
+0016739C	full	src/game/common/layout_holder.cpp loadNodeLayout	startup_game_ui_setup	ALBW-283	
+00168434	full	src/game/common/layout_holder.h LayoutHolder::LayoutHolder	startup_game_ui_setup	ALBW-283	
+001673D0	partial	src/game/common/layout_holder.cpp LayoutHolder::load	startup_game_ui_setup	ALBW-283	a game text box's message (0x00167588 on) is not ported: our stop
+001677CC	partial	src/game/common/layout_holder.cpp LayoutHolder::localizePicture	startup_game_ui_setup	ALBW-283	a "Localize" picture's texture (0x001678B8 on) is not ported: our stop
+0016773C	full	src/game/common/layout_holder.cpp LayoutHolder::allocAnims	startup_game_ui_setup	ALBW-283	
+00168204	full	src/game/common/layout_holder.h LayoutAnim::LayoutAnim	startup_game_ui_setup	ALBW-283	
+00166C20	partial	src/game/common/layout_holder.cpp LayoutHolder::bindAnim	startup_game_ui_setup	ALBW-283	an animation's shares (0x00166CF4 on) are not ported: our stop
+004B9958	full	src/game/common/layout_holder.cpp registerNode	startup_game_ui_setup	ALBW-283	
+003FD6F4	full	src/game/common/layout_holder.cpp nextPane	startup_game_ui_setup	ALBW-283	
+00359344	full	src/game/common/object_0070b898.cpp Ring0070B898::getResourcePtr	startup_game_ui_setup	ALBW-283	
+003592C4	full	src/game/common/object_0070b898.cpp Ring0070B898::getTexture	startup_game_ui_setup	ALBW-283	
+00568B4C	full	src/game/layout/pane.h Pane::typeInfo3ds	startup_game_ui_setup	ALBW-283	
+00569248	full	src/game/layout/pane.h Picture::typeInfo3ds	startup_game_ui_setup	ALBW-283	
+00569238	full	src/game/layout/pane.h Picture::getMaterialNum	startup_game_ui_setup	ALBW-283	
+00569228	full	src/game/layout/pane.h Picture::getMaterial	startup_game_ui_setup	ALBW-283	
+003FFF48	full	src/game/layout/pane.cpp Pane::findMaterialByName	startup_game_ui_setup	ALBW-283	
+003FD888	full	src/game/layout/animation.cpp AnimResource::set	startup_game_ui_setup	ALBW-283	
+005689B4	full	src/game/layout/animation.cpp AnimResource::groupCount	startup_game_ui_setup	ALBW-283	
+005689C4	full	src/game/layout/animation.cpp AnimResource::groupNames	startup_game_ui_setup	ALBW-283	
+005689D8	full	src/game/layout/animation.cpp AnimResource::shareCount	startup_game_ui_setup	ALBW-283	
+00404550	full	src/game/layout/animation.cpp createAnimTransform	startup_game_ui_setup	ALBW-283	
+003FF044	full	src/game/layout/animation.h AnimTransformBasic::AnimTransformBasic	startup_game_ui_setup	ALBW-283	
+003FE298	full	src/game/layout/animation.cpp AnimTransformBasic::setResource	startup_game_ui_setup	ALBW-283	
+003FE2A8	full	src/game/layout/animation.cpp AnimTransformBasic::setResource (with a count)	startup_game_ui_setup	ALBW-283	
+003FDF90	full	src/game/layout/animation.cpp findGroupByName	startup_game_ui_setup	ALBW-283	
+003FDD84	full	src/game/layout/animation.cpp bindAnimation	startup_game_ui_setup	ALBW-283	
+003FEF0C	full	src/game/layout/animation.cpp AnimTransformBasic::bindGroup	startup_game_ui_setup	ALBW-283	
+003FE664	full	src/game/layout/animation.cpp AnimTransformBasic::bindMaterial	startup_game_ui_setup	ALBW-283	
+00561C34	full	src/game/graphics/state_commands.cpp display::stateBlockCommands	render_state_block_commands,startup_game_ui_setup	ALBW-283	
+00562060	full	src/game/graphics/state_commands.cpp display::depthMapCommands	render_state_block_commands,startup_game_ui_setup	ALBW-283	
+0049663C	replacement	src/game/graphics/gpu_memory.h gpu::MemoryHooks::allocate (a virtual call)	startup_game_ui_setup	ALBW-283	the GPU manager's allocate hook, which calls the graphics allocator's slot +0x08 (0x00714FC0's); ours calls the allocator through the interface

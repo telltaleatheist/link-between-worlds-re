@@ -1895,3 +1895,70 @@ compares every written byte of every block made (tests/objects/layout_build_imag
 block before a text box or a window, and its two-map materials use stage modes 0, 1, 2 and 5 only, so the op `rpat`
 changes the loaded file in memory on both sides, the changes worked out from the dump at run time: txt1 and wnd1
 blocks made pan1 blocks, a material's map count, stage count and modes. Nothing derived from the dump is committed.
+
+## Start-up G-b (ALBW-283): the interface object's set-up and its first two layouts
+
+Right after making it (F3), the prepare sets up the singleton at `0x0070B800` with `0x0012D18C`
+(src/game/common/object_0070b800.cpp, `Object70B800::setUp`). In order:
+
+- Its node list (+0xE10) emptied, then two GPU memory objects (`0x002FEA9C`, 0x48 bytes each from the current heap,
+  0x4000 and 0x18000 bytes of commands), each built even when there was no room for it (`0x002FE7B4`).
+- Both drawers given the layout singleton's rect drawer (`0x00400A64`, which calls `0x0041E7C4`): its buffers' 13
+  bytes each are copied only when the drawer has none yet, so a second set-up keeps the first's. The matrices' +0xAC
+  points at that rect drawer, +0xC0 at the first drawer, and the byte at +0xC4 loses its bit 1 (a byte store); +0x44
+  gets the 3x4 identity (behind its guard, which the constructor took already).
+- A state block on the stack and three command lists, one per screen viewport (the top's at the render task's +0x1B0
+  for the first two, the bottom's at +0x1B4 for the third): the viewport's commands, its scissor, the whole block's
+  (`0x00561C34`, which calls `0x00561EB4`, `0x00562530`, `0x00562060` and `0x00562280`), padded with two zero words to
+  16 bytes, then copied to a block of the current heap aligned to 0x10 (`0x0058FAAC`).
+- Six 4x4 identities (+0x169C), then the cameras (`0x0012D58C`): a camera 1505.2083 units out (+0x181C) with its
+  view (+0x143C) and a frustum (+0x149C); a second view (+0x146C) at 120 over the tangent of half the field of view
+  (pi/4, from the static initializer `0x005A5A38`; +0x1820) with a perspective (+0x14DC).
+- The screen's projection (+0x151C): a frustum of 320 by 240 at the first camera's distance, seen from a near plane of
+  0.1, as far as twice that distance (`0x003E18CC`, mode 1), and its product with the first view (+0x179C).
+- The HOME button's node (`0x004388EC`, 0x74 bytes) and, the first time only, the loading icon's (`0x0044578C`, 0x80
+  bytes) after loading Lyt_Boot (`0x00503CA4` with 0), each put in the node list (`0x004B9958`, `0x0012ED04`, a
+  shaker sort on the nodes' +0x0F) with an order of 0x10 and 8.
+
+Each node makes a layout holder (`0x0016739C`, 0x74 bytes, `0x00168434`) and loads its layout through the layout
+singleton's ring of archives (`0x001673D0`): Cm_HomeBtnB from Lyt_Common and Mn_LoadIconT from Lyt_Boot (the names
+are static SafeStrings, `0x005E4354` and `0x005ECE88`). The ring (`0x00359344`, `0x003592C4`) is a common accessor
+(vtable `0x006EFE98`) over the archives loaded, searched in load order. After the build, each pane under the root is
+looked at: a game text box would get its message (`0x00167588`, not ported; the build stops at text boxes before
+this, start-up G-a2), and a picture whose user name is "Localize" would get the texture of the player's language
+(`0x001678B8`, not ported; no picture of these two layouts has it, and in the whole dump only 13 pictures do, in
+Ed_EpilogueT, Gm_GameOverT, Gm_MGCommonText and Gm_SRCJudgeT).
+
+Then the animations: room for one (HOME: InOut) or three (the loading icon: Loop, In and Out), 0x38 bytes each
+(`0x0016773C`), and each bound (`0x00166C20`): "<layout>_<name>.bflan" found through the ring, its blocks read
+(`0x003FD888`), a transform made in the layout (`0x00404550`, 0x24 bytes, `0x003FF044`) and given the contents
+(`0x003FE2A8`: the textures the file names, found through the ring, and room for one link per content), then bound
+to each group the file's tag names (`0x003FDF90`, `0x003FEF0C`): a pane's content to the group's pane of its name, a
+material's to the first of the group's panes with a material of its name (`0x003FFF48`), if the material can take
+every target of every part (`0x003FE664`). The checks there are per kind of part: a material color (FLMC) needs an
+index under 8; a texture transform (FLTS) one under 3 and under the material's count; a texture pattern (FLTP) one of
+the material's maps and every texture loaded; the indirect (FLIM), alpha test (FLAC) and font shadow (FLFS) parts need
+the material to have them. Every part but FLTP needs a curve type of 2, FLTP 1. Kinds the code does not name pass.
+An animation with shares (pah1) binds them (`0x00166CF4`, not ported; none of these files has any).
+
+All 41 functions of the tree were traced in the original. 35 are ported in full here (6.29 KB), and three in part,
+each to a stop of ours where it goes on to code not ported: the load (`0x001673D0`) at a game text box, the
+"Localize" picture's texture (`0x001677CC`) and the bind (`0x00166C20`) at shares. The GPU manager's allocator hook
+(`0x0049663C`) is replaced: ours calls the graphics allocator through its interface, and the C library's array constructor and guard
+(`0x00100118`, `0x00100174`) are C++'s own (src/crt/cxa.h).
+`0x00561C34` and `0x00562060` are also tested on their own as leaves (render_state_block_commands, in
+tests/differential/test_render_commands.py), as the set-up only ever gives them one state block.
+
+### The test
+
+startup_game_ui_setup (tests/differential/test_game_ui_setup.py) runs 'rgui 0 1' (tests/objects/startup_render.py):
+the singleton made and set up, the set-up's static initializers run first in the original. It is set up once, twice,
+and with the heap's room cut before each of its own blocks; each cut stops where the original then uses a null
+object. 'rlhold' loads a layout into a holder and binds one animation to it, so that a changed animation file in a
+Lyt_Boot loaded first can be bound ('rpat' with a fifth word a changes an animation file): each material kind with
+targets that pass and fail, no groups, two groups, the root group, no contents, contents naming nothing in the group,
+an unread version, a tag turned into shares or a block of no kind, a texture in no archive, a bounding root pane, no
+archive in the ring, an animation in no archive, and a picture's user name of "Lz" and of "Localize". Both ops run the
+set-up's static initializers first, the pane kinds' type information among them: without the bounding box's
+(`0x005B9410`) the original's walk up a bounding pane's types ends a step early. The GPU memory objects' own blocks are compared by the GPU
+state line, as in the render singleton's test.

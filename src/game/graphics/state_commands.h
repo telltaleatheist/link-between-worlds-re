@@ -68,6 +68,14 @@ uint32_t* lightingHeadCommands(uint32_t* out, bool head);
 // 0x003CBC1C: with `head` the same four; then 0x08F given 0, 0x1C6 given 1 and 0x1C2 given 0.
 uint32_t* lightingEnableCommands(uint32_t* out, bool head);
 
+// 0x00562060, on +0x64: the register 0x06D (1 when +0x64 is 0.0, else 0), then 0x04D and 0x04E as 24-bit floats: with
+// +0x64 at 0.0, +0x70 less +0x74 and +0x70 (less, with +0x68 set, that difference times 128 times +0x6C over 2^+0x78
+// less 1); else -+0x64 and, with +0x68 set, +0x6C over 2^+0x78 less 1 (times 128 over 2^24 less 1 at 24), or 0.
+uint32_t* depthMapCommands(const StateBlock& block, uint32_t* out);
+// 0x00561C34: the whole block's commands, as the writers above with no `more` (cull, blend, alpha test, depth range
+// with its head, logic op, stencil, depth), 0x00562060 and 0x00562280 for the block's +0x7C with `head`.
+uint32_t* stateBlockCommands(const StateBlock& block, uint32_t* out, bool head);
+
 // 0x003CBA44: 0x040 given 0, 0x100 (mask 3) 0xE40100, 0x101 0x01010000, 0x104 and 0x105 0, 0x107 0xF40; with `head`
 // 0x111 and 0x110 given 1; then 0x112 to 0x115 given 0xF, 0xF, 0 and 0, and a padding word.
 uint32_t* stateDefaultCommands(uint32_t* out, bool head);

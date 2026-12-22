@@ -222,7 +222,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
                                        "rlword", "rlbyte", "rlname", "rlredo", "rlstate", "rlblend",
                                        "rlyo", "rlyt", "rarc", "rshb", "rlytn", "rtex", "rtmax", "rcre", "rlay", "rpat", "rfree",
                                        "rbot", "rvpf", "rvp0", "rstart", "rsclr", "rdpj",
-                                       "rtop", "rfont", "rpause", "r850", "r898", "rpage", "rshow", "rff", "rgui",
+                                       "rtop", "rfont", "rpause", "r850", "r898", "rpage", "rshow", "rff", "rgui", "rlhold",
                                        "rbuf", "rmsg", "rpset", "rtset", "rproj", "rtxt", "rtree", "rput",
                                        "fk", "fs", "fo", "ff", "f60", "fc", "fr", "fb", "fst", "fdrop", "fhand", "fslot", "fempty", "fcl", "fpool", "fset", "fsbusy", "fsnone", "fslist", "fsgo"};
     bool known = false;
@@ -800,18 +800,21 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         answer = "-";
         return true;
     }
-    if (op == "rpat") {   // bytes of "<name>.bflyt" in archive slot i changed where it is loaded, at an offset into it
+    if (op == "rpat") {   // bytes of "<name>.bflyt" (with a fifth word a, "<name>.bflan") in archive slot i changed where
+                          // it is loaded, at an offset into it
         auto* const r = dynamic_cast<albw::LayoutArchiveResource*>(albw::Object70B898::sInstance->archives[x(0)]);
         std::string path;
         for (size_t i = 0; i + 1 < words[1].size(); i += 2)
             path.push_back(char(std::stoul(words[1].substr(i, 2), nullptr, 16)));
-        path += ".bflyt";
+        const bool anim = words.size() > 4 && words[4] == "a";   // an animation, "<name>.bflan"
+        path += anim ? ".bflan" : ".bflyt";
         nw::lyt::ResPtr data;
         {
             sead::ScopedCurrentHeapSetter current(gHeap);
             char* name = static_cast<char*>(sead::allocFromCurrentHeap(uint32_t(path.size() + 1), path.size() + 1));
             std::memcpy(name, path.c_str(), path.size() + 1);
-            data = nw::lyt::ResPtr::of(r->accessor.extractor, r->accessor.getResource(0x626C7974, name, nullptr));
+            data = nw::lyt::ResPtr::of(r->accessor.extractor,
+                                       r->accessor.getResource(anim ? 0x616E696D : 0x626C7974, name, nullptr));
         }
         const std::string& b = words[3];
         auto* at = const_cast<uint8_t*>(data.bytes(int64_t(x(2)), uint32_t(b.size() / 2), 0));
@@ -960,20 +963,68 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         blocks = print(image);
         return true;
     }
+    if (op == "rlhold") {   // a layout holder loaded with layout n, room for one animation, animation a bound to it
+        auto text = [&](const std::string& h) {
+            std::string t;
+            for (size_t i = 0; i + 1 < h.size(); i += 2)
+                t.push_back(char(std::stoul(h.substr(i, 2), nullptr, 16)));
+            return t;
+        };
+        const std::string name = text(words[0]), anim = text(words[1]);
+        albw::LayoutHolder* h = nullptr;
+        {
+            sead::ScopedCurrentHeapSetter current(gHeap);
+            if (void* block = sead::allocFromCurrentHeap(albw::LayoutHolder::k3dsSize, sizeof(albw::LayoutHolder))) {
+                h = new (block) albw::LayoutHolder();   // 0x00168434
+                h->load(sead::SafeString(name.c_str()), nullptr);
+                h->allocAnims(1);
+                h->bindAnim(0, sead::SafeString(anim.c_str()), nullptr);
+            }
+        }
+        answer = hex(addr(h));
+        BlockImage image;
+        if (h)
+            game_ui_image::layoutHolder(image, *h, game_ui_image::ring3ds());
+        blocks = print(image);
+        return true;
+    }
     if (op == "rgui") {   // the singleton at 0x0070B800 made (0x0012DF9C with no heap), the task's heap current
         if (x(0))
             albw::display::identityMatrix();   // 0x003E2134 first: the 3x4 identity made
         const bool had = albw::Object70B800::sInstance != nullptr;
         const bool had44 = albw::gIdentity44Guard != 0, had34 = albw::display::gIdentityGuard != 0;
         const bool read = albw::display::stereoCameraBlockRead();
+        const bool localize = albw::gLocalizeGuard != 0;
+        albw::Object70B898* const lay = albw::Object70B898::sInstance;
+        const int32_t count = lay ? lay->ring.ringCount : 0;
+        const sead::NamedResource* const archive0 = lay ? lay->archives[0] : nullptr;
+        albw::Object70B800* const before = albw::Object70B800::sInstance;
+        const bool loadIcon = !before || !before->m1848;
+        if (before) {   // what this call takes of the rect drawer is its own
+            before->drawers20.rectTaken = false;
+            before->drawers77C.rectTaken = false;
+        }
         {
             sead::ScopedCurrentHeapSetter current(gHeap);
-            answer = hex(addr(albw::Object70B800::createInstance(nullptr)));
+            albw::Object70B800* const o = albw::Object70B800::createInstance(nullptr);
+            answer = hex(addr(o));
+            if (x(1)) {   // 0x0012D18C
+                if (!o)
+                    albw::originalFaults(0x0012D1A8, "the interface object set up through null");
+                o->setUp();
+            }
         }
         BlockImage image;
         if (albw::Object70B800::sInstance && !had)
             game_ui_image::singleton(image, *albw::Object70B800::sInstance);
+        else if (before && x(1))
+            game_ui_image::setUpPart(image, image.block(before), *before, loadIcon);
         game_ui_image::globals(image, !had, !had44 && albw::gIdentity44Guard, !had34 && albw::display::gIdentityGuard);
+        if (x(1)) {
+            game_ui_image::setUpGlobals(image, !localize && albw::gLocalizeGuard);
+            if (lay && lay->archives[0] != archive0)   // the loading icon's archive (0x00503CA4 with 0)
+                layout_image::archiveLoad(image, *lay, 0, count, true);
+        }
         render_image::renderSingletonGlobals(image, false, false, !read && albw::display::stereoCameraBlockRead());
         blocks = print(image);
         return true;

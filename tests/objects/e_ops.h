@@ -100,18 +100,25 @@ inline bool op(const std::string& op, const std::vector<std::string>& words, sea
                sead::GameFrameworkCtr* fw, std::string& answer, std::string& blocks) {
     auto x = [&](size_t i) { return i < words.size() ? uint32_t(std::stoul(words[i], nullptr, 16)) : 0u; };
     if (op == "rtop") {   // the task made the instance (0x0014B1B0, the root task's callback 0x004ECDA8 for it), and the
-                          // top screen's viewport (layer 6, in VRAM) made as the prepare makes it, at the task's +0x1B0
+                          // top screen's viewport (layer 6, in VRAM) made as the prepare makes it, at the task's +0x1B0; with 1, the bottom's
         using albw::display::RenderViewport;
         task->makeInstance();
         sead::ScopedCurrentHeapSetter current(heap);
-        RenderViewport* v = nullptr;
-        if (void* block = sead::allocFromCurrentHeap(RenderViewport::k3dsSize, sizeof(RenderViewport))) {
-            const albw::display::ScreenTarget* t = fw->screenTarget(6);
-            RenderViewport::checkTarget(t);
-            v = new (block) RenderViewport(*t, true);
+        auto make = [&](uint32_t layer) {
+            RenderViewport* v = nullptr;
+            if (void* block = sead::allocFromCurrentHeap(RenderViewport::k3dsSize, sizeof(RenderViewport))) {
+                const albw::display::ScreenTarget* t = fw->screenTarget(layer);
+                RenderViewport::checkTarget(t);
+                v = new (block) RenderViewport(*t, true);
+            }
+            return v;
+        };
+        task->m1B0 = make(6);
+        answer = hex(addr(task->m1B0));
+        if (x(0)) {   // the bottom screen's (layer 9) at +0x1B4
+            task->m1B4 = make(9);
+            answer += "," + hex(addr(task->m1B4));
         }
-        task->m1B0 = v;
-        answer = hex(addr(v));
         return true;
     }
     if (op == "rpage") {   // another page (0x00494CF8, named as the pause menu's own, 0x84 bytes from the task's heap)

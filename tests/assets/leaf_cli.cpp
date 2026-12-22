@@ -121,6 +121,12 @@ static void stateBlocks(const std::vector<uint8_t>& b, albw::display::StateBlock
         s.m5C = b[o + 0x5C];
         s.m5D = b[o + 0x5D];
         s.m5E = b[o + 0x5E];
+        memcpy(&s.m64, &b[o + 0x64], 4);
+        s.m68 = b[o + 0x68];
+        memcpy(&s.m6C, &b[o + 0x6C], 4);
+        memcpy(&s.m70, &b[o + 0x70], 4);
+        memcpy(&s.m74, &b[o + 0x74], 4);
+        s.m78 = b[o + 0x78];
         s.m0C = block(o + 0x0C);
         s.m14 = block(o + 0x14);
         s.m2C = block(o + 0x2C);
@@ -424,6 +430,18 @@ static std::map<std::string, std::function<void(Call&)>> table() {
         commands(c, c.b[1], [&](uint32_t* out) {
             return albw::display::depthRangeCommands(s[at / 0x80], out, c.i[2] != 0, c.i[3] != 0);
         });
+    };
+    t["pica_depth_map"] = [](Call& c) {   // r0 points at a block's +0x64
+        albw::display::StateBlock s[2];
+        stateBlocks(c.b[0], s);
+        const uint32_t at = (c.i[0] - 0x100) >> 12;
+        commands(c, c.b[1], [&](uint32_t* out) { return albw::display::depthMapCommands(s[at / 0x80], out); });
+    };
+    t["pica_state_block"] = [](Call& c) {   // r0 a block, r2 the head flag
+        albw::display::StateBlock s[2];
+        stateBlocks(c.b[0], s);
+        const uint32_t at = (c.i[0] - 0x100) >> 12;
+        commands(c, c.b[1], [&](uint32_t* out) { return albw::display::stateBlockCommands(s[at / 0x80], out, c.i[2] != 0); });
     };
     // the combiner's 0x94 bytes in buffer 0, the output in buffer 1
     t["pica_combiner"] = [](Call& c) {

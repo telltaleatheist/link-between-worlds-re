@@ -3,6 +3,7 @@
 
 #include <new>
 
+#include "game/common/layout_holder.h"
 #include "game/common/not_ported.h"
 #include "game/sead/heap.h"
 #include "game/sead/safe_string.h"
@@ -132,7 +133,7 @@ TaskCircleWipeLayout::TaskCircleWipeLayout(const sead::TaskFactoryArg& arg, uint
     : FaderTaskBase(makeOf(arg), arg.mgr, "TaskCircleWipe", address3ds, arg.parameter) {
     if (sead::allocFromCurrentHeap(0x98, 0x98))   // 0x0010BAB4
         notPorted(0x00462CB0);   // the layout's constructor
-    notPorted(0x004B9958);   // the layout given to the singleton at 0x0070B800 (0x0012ED04), its +0x1C set to 8
+    registerNode(nullptr, 8);   // 0x004B9958: no room for the layout
 }
 
 // 0x003A0528; the name's text is at 0x003A05A4.
@@ -140,7 +141,7 @@ LoadingFaderLayout::LoadingFaderLayout(const sead::TaskFactoryArg& arg, uint32_t
     : FaderTaskBase(makeOf(arg), arg.mgr, "LoadingFader", address3ds, arg.parameter) {
     if (sead::allocFromCurrentHeap(0x8C, 0x8C))   // 0x0010BAB4
         notPorted(0x0043BDF4);   // the layout's constructor
-    notPorted(0x004B9958);
+    registerNode(nullptr, 8);   // 0x004B9958: no room for the layout
 }
 
 void* createTask006883B0(void*) {

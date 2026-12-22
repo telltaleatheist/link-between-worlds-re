@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "game/layout/arc_extractor.h"
+#include "game/layout/res_ptr.h"
 #include "game/sead/safe_string.h"
 #include "game/sead/str_tree_map.h"
 
@@ -69,11 +70,26 @@ struct FontRefLink {
     uint32_t nameLength = 0;       // ours: the bytes written before the name's 0
 };
 
+// What a layout asks for its files and textures (vtable 0x006EFE98): an archive's accessor, or the layout singleton's
+// ring of them (object_0070b898.h).
+class ResourceAccessor {
+public:
+    ResourceAccessor() = default;
+    ResourceAccessor(const ResourceAccessor&) = delete;
+    ResourceAccessor& operator=(const ResourceAccessor&) = delete;
+    virtual ~ResourceAccessor() = default;
+
+    // Slot +0x0C: the file "<type>/<name>" as a place in the archive holding it, its size into `size` when given; null
+    // when there is none. A file whose archive's data start was never set stops at `reader` (FIX (A)).
+    virtual ResPtr getResourcePtr(uint32_t type, const char* name, uint32_t* size, uint32_t reader) = 0;
+    // Slot +0x14: the loaded texture named `name` (a text ending at most at `nameEnd`), null when there is none.
+    virtual const TexInfo* getTexture(const char* name, const char* nameEnd) = 0;
+};
+
 // The layout archives' accessor's base (vtable 0x006EFF18 over 0x006EFE98, 0x7C bytes; 0x003FF260).
-class ArcResourceAccessor {
+class ArcResourceAccessor : public ResourceAccessor {
 public:
     ArcResourceAccessor() = default;   // 0x003FF260
-    virtual ~ArcResourceAccessor() = default;
 
     // 0x003FF1AC: the archive's tables found and the archive kept, the root copied (at most 63 characters); false,
     // with neither kept, when the archive is refused. `size` is ours (FIX (A)).
@@ -85,9 +101,12 @@ public:
     // Slot +0x0C (0x003FF0D8): the file "<root>/<type>/<name>" ("<type>/<name>" when the root is "."), its size into
     // `size` when given; null when the archive has no such file.
     virtual DataRef getResource(uint32_t type, const char* name, uint32_t* size);
+    ResPtr getResourcePtr(uint32_t type, const char* name, uint32_t* size, uint32_t reader) override {
+        return ResPtr::of(extractor, getResource(type, name, size), reader);
+    }
     // Slot +0x14: the loaded texture named `name` (a text ending at most at `nameEnd`), null when there is none. The
     // base's (0x003FF088) is not ported.
-    virtual const TexInfo* getTexture(const char* name, const char* nameEnd);
+    const TexInfo* getTexture(const char* name, const char* nameEnd) override;
     // Slot +0x18 (0x003FE0B8): the texture "timg/<name>" loaded into `info`; false when there is none or it is empty or
     // not a texture.
     virtual bool loadTexture(TexInfo* info, const char* name);

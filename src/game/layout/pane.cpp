@@ -4,6 +4,7 @@
 #include <cstring>
 #include <new>
 
+#include "crt/cxa.h"
 #include "game/graphics/font_rect_drawer.h"
 #include "game/graphics/light_buffers.h"
 #include "game/layout/material.h"
@@ -35,6 +36,25 @@ bool sameName(const char* own, const char* name, const char* nameEnd, uint32_t r
 }
 
 }  // namespace
+
+uint32_t typeInfoParent3ds(uint32_t typeInfo) {
+    switch (typeInfo) {
+    case 0x00714C94:
+    case 0x00714C90:
+    case 0x00714C6C:
+    case 0x00714CA0:
+        return Pane::kTypeInfo;
+    default:
+        return 0;
+    }
+}
+
+bool isDerivedFrom(uint32_t typeInfo, uint32_t base) {
+    for (uint32_t t = typeInfo; t; t = typeInfoParent3ds(t))
+        if (t == base)
+            return true;
+    return false;
+}
 
 // 0x004001B4
 void Pane::init() {
@@ -134,6 +154,36 @@ Pane* Pane::findPaneByName(const char* name_, const char* nameEnd, bool recursiv
     return nullptr;
 }
 
+// 0x00568B34: a plain pane has none.
+uint8_t Pane::getMaterialNum() const { return 0; }
+// 0x00568A60
+Material* Pane::getMaterial(uint32_t) const { return nullptr; }
+
+// 0x003FFF48
+Material* Pane::findMaterialByName(ResPtr name_, bool recursive) const {
+    const uint8_t n = getMaterialNum();   // slot +0x24
+    for (uint32_t i = 0; i < n; ++i) {
+        Material* const m = getMaterial(i);   // slot +0x28
+        if (!m)
+            continue;
+        bool same = true;
+        for (uint32_t k = 0; k < 0x1C; ++k) {
+            const int8_t a = int8_t(m->name[k]), b = int8_t(name_.u8(k, 0x003FFF9C));
+            if (a != b) {
+                same = false;
+                break;
+            }
+            if (a == 0)
+                break;
+        }
+        if (same)
+            return m;
+    }
+    if (recursive && children.prev != &children)
+        albw::notPorted(0x003FFFF8);   // each child's slot +0x50
+    return nullptr;
+}
+
 // 0x003FF898
 void Pane::appendChild(Pane* child) {
     children.insertAfter(&child->link, childCount);   // 0x00112364
@@ -176,8 +226,7 @@ void TexCoordAry::copy(ResPtr src, uint8_t n) {
 
 // 0x004054E4
 Picture::Picture(ResPtr block, ResPtr override, const BuildArgSet& args) : Pane(block, args) {
-    for (uint32_t& c : vtxColors)   // 0x003E6760 each
-        c = 0xFFFFFFFF;
+    albw_crt::vecCtor<uint32_t>(vtxColors, [](uint32_t* c) { *c = 0xFFFFFFFF; }, 4);   // 0x003E6760 each
     ResPtr src = override;
     const ResBlockSet* set;
     if (override) {

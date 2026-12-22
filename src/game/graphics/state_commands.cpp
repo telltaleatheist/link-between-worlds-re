@@ -2,6 +2,8 @@
 
 #include <cstring>
 
+#include "crt/arm_mul_fz.h"
+#include "game/engine/viewport_math.h"
 #include "game/sdk/gr_render_parts.h"
 
 namespace albw {
@@ -15,6 +17,19 @@ uint32_t* fill(uint32_t* out, int words) {
     for (int i = 0; i < words; ++i)
         *out++ = kFiller;
     return out;
+}
+
+// The 24-bit float of `f` (the conversion 0x00562060 inlines, as 0x00563A5C's).
+uint32_t f24(float f) {
+    uint32_t b;
+    std::memcpy(&b, &f, 4);
+    return viewport_f24(b);
+}
+
+// 2^`shift` less 1 as a signed word, the shift taken as ARM's by a register: 32 and more give 0, so -1.
+float lowBits(uint8_t shift) {
+    const uint32_t n = shift >= 32 ? 0u : 1u << shift;
+    return float(int32_t(n - 1));
 }
 
 }  // namespace
@@ -228,6 +243,45 @@ uint32_t* stencilCommands(const StateBlock& b, uint32_t* out, bool more) {
     if (!more)
         return out;
     return writeMaskCommands(*b.m4C->m7C, out, true);
+}
+
+// 0x00562060
+uint32_t* depthMapCommands(const StateBlock& b, uint32_t* out) {
+    if (b.m64 == 0.0f) {
+        *out++ = 1;
+        *out++ = 0x000F006D;
+        *out++ = f24(b.m70 - b.m74);
+        *out++ = 0x000F004D;
+        float offset = b.m70;
+        if (b.m68 != 0)
+            offset = b.m70 - albw_f32_mul_fz(albw_f32_mul_fz(b.m70 - b.m74, 128.0f), b.m6C) / lowBits(b.m78);
+        *out++ = f24(offset);
+    } else {   // NaN as well: vcmp's not-equal
+        *out++ = 0;
+        *out++ = 0x000F006D;
+        *out++ = f24(-b.m64);
+        *out++ = 0x000F004D;
+        uint32_t w = 0;
+        // The word goes through vcvt.f32.u32 and back, exact below 2^24, which a 24-bit float always is.
+        if (b.m68 != 0)
+            w = b.m78 == 0x18 ? f24(albw_f32_mul_fz(b.m6C, 128.0f) / 16777215.0f) : f24(b.m6C / lowBits(b.m78));
+        *out++ = w;
+    }
+    *out++ = 0x000F004E;
+    return out;
+}
+
+// 0x00561C34
+uint32_t* stateBlockCommands(const StateBlock& b, uint32_t* out, bool head) {
+    out = cullCommands(b, out, false);
+    out = blendCommands(b, out, false);
+    out = alphaTestCommands(b, out, false);
+    out = depthRangeCommands(b, out, false, true);
+    out = logicOpCommands(b, out, false);
+    out = stencilCommands(b, out, false);
+    out = depthCommands(b, out, false);
+    out = depthMapCommands(b, out);
+    return writeMaskCommands(*b.m7C, out, head);
 }
 
 // 0x00563918

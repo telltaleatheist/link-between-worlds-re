@@ -134,8 +134,9 @@ docs/render-task.md) on the original's side of startup_run.py, after main and th
                      halfwords at +8), +0x1C s and +0x1D d
   'rltab k'          0x003FA6B0 on the last 'rlbuf' table with its pair k current (+0x48): the block, every byte
                      the call wrote
-  'rtop'             the render task made TaskRender's instance (0x0014B1B0, as the root task's callback does), and
-                     the top screen's viewport made as the prepare makes it (0x0014BE28 to 0x0014BE64) at its +0x1B0
+  'rtop b'           the render task made TaskRender's instance (0x0014B1B0, as the root task's callback does), and
+                     the top screen's viewport made as the prepare makes it (0x0014BE28 to 0x0014BE64) at its +0x1B0;
+                     with b 1, the bottom screen's too (to 0x0014BEA8) at its +0x1B4
   'rfont h'          the font holder made (0x0013B418 with no heap) with the task's heap current, then its fonts
                      loaded (0x0013B020, in the task's heap when h is 1, else none given): the holder (its disposer
                      when new), each font made and its file whole, the holder's two words, the table's guard
@@ -152,10 +153,16 @@ docs/render-task.md) on the original's side of startup_run.py, after main and th
   'rff <hex>|- a'    a font file of the test's own in a block of the task's heap (alignment 0x80; '-' the last one
                      again), and a ResFont made in the heap (0x00421244) and given it (0x00420F0C), twice when a is 1:
                      the two answers; the font, and the file whole
-  'rgui i'           the singleton at 0x0070B800 made in the task's heap (0x0012DF9C with no heap), after the 3x4
-                     identity is made (0x003E2134) when i is 1: its address; every
-                     block the call made, the instance words, the identity matrices and their guards when made the
-                     first time, and the stereo settings when read the first time
+  'rlhold n a'       a layout holder (0x00168434, 0x74 bytes from the task's heap) loaded with layout n (0x001673D0, the
+                     name's bytes), room for one animation (0x0016773C) and animation a bound to it (0x00166C20, no
+                     group), the task's heap current, the set-up's static initializers run the first time (as 'rgui'):
+                     its address; every block made
+  'rgui i s'         the singleton at 0x0070B800 made in the task's heap (0x0012DF9C with no heap), after the 3x4
+                     identity is made (0x003E2134) when i is 1, and set up (0x0012D18C) when s is 1, its static
+                     initializers run the first time (SET_UP_INITS): its address; every block the calls made, the
+                     instance words, the identity matrices and their guards when made the first time, the stereo
+                     settings when read the first time, and with s the guard of "Localize" and its string when made
+                     and the layout singleton when written
   'r70a'             the singleton at 0x0070A500 made with no heap (0x004C8E10) and set up with the task's heap
                      (0x004C870C), that heap current: its address and its six name lists' texts; every block the
                      calls made (each pair's name word left out), the instance words and the light names' guard
@@ -219,7 +226,7 @@ OPS = ('rtask', 'rprep', 'rpwire', 'rinst', 'r70a', 'rfaders', 'rfmk', 'rscene',
        'rsym', 'runi', 'rfind', 'rfill', 'rgx', 'rsing', 'rcfg', 'rm1c', 'rcull', 'rsleep', 'rpskip', 'rasset', 'rdata', 'renv', 'rsw', 'rclr', 'rfset', 'rdef', 'rlcut', 'rlight', 'rlbuf', 'rlent', 'rltab', 'rcam', 'rshd', 'rnames', 'rgrp', 'rload', 'rshw',
        'rlword', 'rlbyte', 'rlname', 'rlredo', 'rlstate', 'rlblend', 'rlyo', 'rlyt', 'rarc', 'rshb', 'rlytn', 'rtex', 'rtmax', 'rcre', 'rlay', 'rpat', 'rfree',
        'rbot', 'rvpf', 'rvp0', 'rstart', 'rsclr', 'rdpj',
-       'rtop', 'rfont', 'rpause', 'r850', 'r898', 'rpage', 'rshow', 'rff', 'rgui',
+       'rtop', 'rfont', 'rpause', 'r850', 'r898', 'rpage', 'rshow', 'rff', 'rgui', 'rlhold',
        'rbuf', 'rmsg', 'rpset', 'rtset', 'rproj', 'rtxt', 'rtree', 'rput') + startup_fade.OPS
 # A test's own objects: a pause listener whose one slot is a function that only returns, and a vtable copied to change.
 PAUSE_LISTENER, OWN_VTABLE = arm_original.HEAP + 0x780, arm_original.HEAP + 0x800
@@ -266,7 +273,13 @@ MAKE_PAGE, ADD_PAGE, SHOW_PAGE = 0x00494CF8, 0x004A0988, 0x004A09C4
 MAKE_INSTANCE = 0x0014B1B0   # the render task made TaskRender's instance (0x00712F70)
 OBJ850, MAKE_850, OBJ898, MAKE_898 = 0x0070B850, 0x001664CC, LAYOUT, MAKE_LAYOUT
 PAUSE_INIT, PAUSE_INIT_WORDS, VIEW_INIT, VIEW = 0x005E6138, (0x0070BD48, 0x20), 0x005C25FC, 0x0079DBA0
-GAME_UI, MAKE_GAME_UI = 0x0070B800, 0x0012DF9C
+GAME_UI, MAKE_GAME_UI, SET_UP_GAME_UI = 0x0070B800, 0x0012DF9C, 0x0012D18C
+# 0x0012D18C's static initializers: the cameras' angle (0x0070B808), the two layouts' names (0x00713BA0, 0x007135E0) and
+# the type information of the pane, the picture, the bounding box, the part and 0x00714CA0 (0x00714C8C, 0x00714C94,
+# 0x00714C6C, 0x00714C90, 0x00714CA0), each pane kind's parent read in the walk over the layout's panes
+SET_UP_INITS = [0x005A5A38, 0x005E4354, 0x005ECE88, 0x0059F778, 0x005AEB54, 0x005B9410, 0x005A3984, 0x005A851C]
+MAKE_HOLDER_74, LOAD_LAYOUT, ALLOC_ANIMS, BIND_ANIM = 0x00168434, 0x001673D0, 0x0016773C, 0x00166C20   # 'rlhold'
+LOCALIZE_GUARD = 0x0070B8B0   # the guard of 0x001677CC's static "Localize" (the SafeString after it)
 ACTOR_NAMES_INIT, ACTOR_NAMES, ACTOR_MODELS = 0x005D0FF8, 0x00729028, 0x00707C80
 ACTOR_GROUPS, ACTOR_COUNTS = 0x00693A60, 0x00693CE0
 SHADOWS, MAKE_SHADOWS = 0x0070BCD0, 0x001B8DCC
@@ -325,7 +338,8 @@ def prepare_statics(o):
     3DS runs them before main (docs/startup-world.md, "The static initializers each step reads"): the actors'
     profiles (the 388 that call 0x0019B51C) and names (0x005D0FF8), the shadow shapes' names (0x005CDBA8), and the
     pause menu's rectangle, texts, default view and the pointer not on the panel (0x005E6138, 0x005C25FC,
-    0x005EDD90), the ten options' names (0x0059A5F8) and the fader set's factories (0x005A7CEC). `o` is
+    0x005EDD90), the ten options' names (0x0059A5F8), the fader set's factories (0x005A7CEC) and what the game UI's
+    set-up reads (SET_UP_INITS). `o` is
     startup_run's original side, before main."""
     table, profiles = _profiles(o.code)
     o.o.write(PROFILES, table)
@@ -338,6 +352,8 @@ def prepare_statics(o):
     o.call(INVALID_POINTER_INIT, [])
     o.call(OPTIONS_INIT, [])
     o.call(FADER_TABLE_INIT, [])
+    for init in SET_UP_INITS:
+        o.call(init, [])
 
 
 VIEWPORT, NEW, NEW_IN = 0x0016E5A0, 0x0010BAB4, 0x0010CEE0
@@ -351,13 +367,11 @@ UPLOAD_GPU, UPLOAD_END = 0x00504F4C, 0x0050505C
 # them itself lets that call through (RenderOps.direct).
 STOPS = [0x00387E0C, 0x00387D10, 0x00300780, 0x0030059C, 0x00270920, 0x00272DC0, 0x0016B880,
          0x00232F40,
-         # the game UI's set-up (start-up G-b, ALBW-283)
-         0x0012D18C,
          # the lights' state handlers not ported (light_ctrl.cpp)
          0x0026F81C, 0x0026F550, 0x0026FCC0, 0x0026F67C, 0x0026F8A4, 0x0026F654,
-         # start-up H1's calls into the layouts (H2, ALBW-276; G-b, ALBW-283): the layout task's factory, the circle
-         # wipe's and the loading fader's layouts, and the layouts given to the singleton at 0x0070B800
-         0x006883B0, 0x00462CB0, 0x0043BDF4, 0x004B9958]
+         # start-up H1's calls into the layouts (H2, ALBW-276): the layout task's factory, and the circle wipe's and the
+         # loading fader's layouts
+         0x006883B0, 0x00462CB0, 0x0043BDF4]
 LIGHT_HANDLERS = [0x0026F4D8, 0x0026F788, 0x0026F8D0]   # 'rlstate': executeSleep, enterLoop, enterFadeOut
 # Start-up H1: the singleton at 0x0070A500 (its maker and set-up), the light names' guard, the fader set and its table
 OBJ70A, MAKE_70A, SET_UP_70A, LIGHT_NAMES_GUARD = 0x0070A500, 0x004C8E10, 0x004C870C, 0x00709E18
@@ -407,6 +421,7 @@ class RenderOps:
         self.task, self.heap, self.holder, self.pages = 0, 0, [], []
         self.stereo, self.tail = 0, 1
         self.direct = None   # the stop an op calls itself, not stopped at
+        self.set_up_inits = False
 
     def close(self):
         self.fade.close()
@@ -1107,14 +1122,16 @@ class RenderOps:
             o.call(0x0040411C, [blk])
             return '-', [], False
         if kind == 'rpat':   # bytes of "<name>.bflyt" in archive slot i (the name's bytes) changed where it is loaded,
-            # at an offset into the file: a layout the dump doesn't have, made at run time (test_layout_build.py)
+            # at an offset into the file: a layout the dump doesn't have, made at run time (test_layout_build.py); with
+            # a fifth word a, of "<name>.bflan"
             res = o.u32(o.u32(LAYOUT) + 0x10 + 4 * int(words[0], 16))
-            path = bytes.fromhex(words[1]) + b'.bflyt'
+            anim = len(words) > 4 and words[4] == 'a'   # an animation, "<name>.bflan"
+            path = bytes.fromhex(words[1]) + (b'.bflan' if anim else b'.bflyt')
 
             def find():
                 at = o.call(0x0010BA78, [len(path) + 1])
                 o.o.write(at, path + b'\0')
-                return o.call(GET_RESOURCE, [res + 0xB4, 0x626C7974, at, 0])
+                return o.call(GET_RESOURCE, [res + 0xB4, 0x616E696D if anim else 0x626C7974, at, 0])
             data, _ = self._in_heap(find)
             o.o.write(data + int(words[2], 16), bytes.fromhex(words[3]))
             return '-', [], False
@@ -1164,17 +1181,66 @@ class RenderOps:
                 o.uc.hook_del(h)
             o.bl = block_compare.blocks_line(o.o, self.watch, made)
             return ','.join(calls) or '-', [], False
+        if kind == 'rlhold':   # a layout holder (0x00168434, 0x74 bytes from the task's heap) loaded with the layout named
+            # (0x001673D0, the name's bytes), room for one animation made (0x0016773C) and the animation named bound to
+            # it (0x00166C20, no group), the task's heap current, the set-up's static initializers run the first time
+            # (as 'rgui'): its address; every block made
+            name, anim = bytes.fromhex(words[0]), bytes.fromhex(words[1])
+            if not self.set_up_inits:   # the pane kinds' type information the load walks
+                for a in SET_UP_INITS:
+                    o.call(a, [])
+                self.set_up_inits = True
+            o.o.write(ENV_NAME, struct.pack('<II', 0x006F5988, ENV_NAME + 8) + name + b'\0')
+            o.o.write(ENV_NAME + 0x80, struct.pack('<II', 0x006F5988, ENV_NAME + 0x88) + anim + b'\0')
+
+            def hold():
+                h = o.call(NEW, [0x74])
+                if not h:
+                    return 0
+                o.call(MAKE_HOLDER_74, [h])
+                o.call(LOAD_LAYOUT, [h, ENV_NAME, 0], budget=PREPARE_BUDGET)
+                o.call(ALLOC_ANIMS, [h, 1])
+                o.call(BIND_ANIM, [h, 0, ENV_NAME + 0x80, 0], budget=PREPARE_BUDGET)
+                return h
+
+            got, made = self._in_heap(hold)
+            o.bl = block_compare.blocks_line(o.o, self.watch, made)
+            return '%x' % got, [], False
         if kind == 'rgui':
             if words and int(words[0], 16):
                 o.call(0x003E2134, [])
-            had = o.u32(GAME_UI)
+            set_up = len(words) > 1 and int(words[1], 16)
+            if set_up and not self.set_up_inits:   # the static initializers the set-up reads
+                for a in SET_UP_INITS:
+                    o.call(a, [])
+                self.set_up_inits = True
+            had, localize = o.u32(GAME_UI), o.u32(LOCALIZE_GUARD)
             guards = [o.u32(g) for g, _ in IDENTITIES]
-            got, made = self._in_heap(lambda: o.call(MAKE_GAME_UI, [0], budget=PREPARE_BUDGET))
+
+            def make():
+                got = o.call(MAKE_GAME_UI, [0], budget=PREPARE_BUDGET)
+                if set_up:
+                    o.call(SET_UP_GAME_UI, [got], budget=PREPARE_BUDGET)
+                return got
+
+            logged = len(o.calls)
+            got, made = self._in_heap(make)
+            # the GPU memory blocks' nodes and memory, from the graphics allocator, are the state line's
+            gpu = {int(c.split('=')[1], 16) for c in o.calls[logged:] if c.startswith('a') and '=' in c}
+            made = [b for b in made if b[0] not in gpu]
             whole = [] if had else [(GAME_UI, 8)]
             for (g, m), was in zip(IDENTITIES, guards):
                 if not was and o.u32(g):
                     whole += [(g, 4), m]
+            if not localize and o.u32(LOCALIZE_GUARD):
+                whole += [(LOCALIZE_GUARD, 0xC)]
             pieces = made + [(a, n) for a, n in SINGLETON_GLOBALS if any(a + i in self.watch.written for i in range(n))]
+            if set_up and had:   # the singleton set up again: what the set-up wrote in it
+                pieces.append((had, 0x1850))
+            if set_up:   # the layout singleton, when the loading icon's archive was loaded into it
+                lay = o.u32(LAYOUT)
+                if lay and any(lay + i in self.watch.written for i in range(0x170)):
+                    pieces.append((lay, 0x170))
             o.bl = ' '.join(x for x in (block_compare.blocks_line(o.o, self.watch, pieces), self._whole(whole)) if x)
             return '%x' % got, [], False
         if kind in ('rtex', 'rtmax'):   # the resource: Lyt_Common's, or with c the last one 'rcre' made
@@ -1225,16 +1291,21 @@ class RenderOps:
             got, made = self._in_heap(lambda: o.call(MAKE_SHADERS, [0], budget=PREPARE_BUDGET))
             o.bl = self._line(*self._shd_pieces(had, made))
             return '%x' % got, [], False
-        if kind == 'rtop':   # the top screen's viewport as the prepare makes it (0x0014BE28 to 0x0014BE64)
-            def make():
+        if kind == 'rtop':   # the top screen's viewport as the prepare makes it (0x0014BE28 to 0x0014BE64); with 1,
+            # the bottom's too (to 0x0014BEA8)
+            def make(layer):
                 block = o.call(NEW, [0x4C])
                 if not block:
                     return 0
-                return o.call(VIEWPORT, [block, o.call(SLOT_TARGET, [o.u32(FRAMEWORK), 6]), 1])
+                return o.call(VIEWPORT, [block, o.call(SLOT_TARGET, [o.u32(FRAMEWORK), layer]), 1])
 
             o.call(MAKE_INSTANCE, [self.task])
-            got, _ = self._in_heap(make)
+            got, _ = self._in_heap(lambda: make(6))
             o.put(self.task + 0x1B0, got)
+            if words and int(words[0], 16):
+                bottom, _ = self._in_heap(lambda: make(9))
+                o.put(self.task + 0x1B4, bottom)
+                return '%x,%x' % (got, bottom), [], False
             return '%x' % got, [], False
         if kind == 'rpage':
             menu = o.u32(o.u32(PAUSE) + 0x10)

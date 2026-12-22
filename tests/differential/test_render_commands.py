@@ -1,6 +1,6 @@
 """Differential tests of the render singleton's leaf functions (src/game/graphics/state_commands.cpp, render_cameras.cpp):
 the GPU command builders 0x003CD000, 0x00561EB4, 0x00562280 and 0x00562488 over two made-up state blocks that point at
-each other, and the lights' (0x00561F74, 0x00561FF0, 0x00562530, 0x00562430, 0x00561E28, 0x00563918, 0x003CD350,
+each other, the depth map's (0x00562060) and the whole block's (0x00561C34), and the lights' (0x00561F74, 0x00561FF0, 0x00562530, 0x00562430, 0x00561E28, 0x00563918, 0x003CD350,
 0x003CBC1C), and the cameras' matrices (slot +0x10 of the look-at camera, 0x0057DAC0, and of the direct one, 0x0057D9FC).
 Each is run as the original's machine code in Unicorn and as ours on the same bytes, every instruction and both outcomes
 of every condition reached (tests/leaf/leaf_run.py)."""
@@ -131,6 +131,37 @@ def _camera(eye, target, up, rng):
     b = bytearray(rng.randrange(256) for _ in range(0x58))
     struct.pack_into('<9f', b, 0x34, *(eye + target + up))
     return bytes(b)
+
+
+def _map_blocks(rng):
+    """_light_blocks with the depth map's fields drawn from the values that matter: its scale (+0x64) 0.0 or not, the
+    offset's flag (+0x68), the floats +0x6C, +0x70, +0x74, and the bits (+0x78) 24, others below 32, or past it."""
+    b = bytearray(_light_blocks(rng))
+    for o in (0, 0x80):
+        struct.pack_into('<I', b, o + 0x64, rng.choice([0, 0, 0x80000000, _float(rng)]))
+        b[o + 0x68] = rng.choice([0, 1, 0x80])
+        for f in (0x6C, 0x70, 0x74):
+            struct.pack_into('<I', b, o + f, _float(rng))
+        b[o + 0x78] = rng.choice([0x18, 0x18, 0, 1, 16, 31, 32, 33, 0xFF, rng.randrange(256)])
+    return bytes(b)
+
+
+# a scale (+0x64) of -0.0 equals 0.0 and takes the other path, so the scale negated is never a zero here
+WAIVE_DEPTH_MAP = [(0x0056218C, 'held')]
+
+
+@test('render_state_block_commands', sources=LIGHT_PICA_SRC + ['src/crt/arm_mul_fz.h'])
+def state_block_commands(c):
+    rng = random.Random(0x00561C34)
+    out = lambda n: bytes(rng.randrange(256) for _ in range(n))
+    for name, addr, size, at in (('pica_depth_map', 0x00562060, 544, 0x64), ('pica_state_block', 0x00561C34, 500, 0)):
+        cases = []
+        for _ in range(2000):
+            which = rng.choice([0, 0x80])
+            cases.append({'ints': [0, 0, rng.choice([0, 1, 0x100]), 0], 'ptr_regs': [4, 1, 0],
+                          'bufs': [_map_blocks(rng), out(0x100), b''], 'alias': {2: (0, which + at)}})
+        leaf_run.run(c, addr, name, [], cases, regs=('r0',), size=size, post=_end_offset(1),
+                     waive=WAIVE_DEPTH_MAP if addr == 0x00562060 else ())
 
 
 @test('render_camera_matrix', sources=CAMERA_SRC)

@@ -547,8 +547,9 @@ The prepare's next two calls, after the shadow shapes (docs/startup-world.md, "S
 Then start-up E's and F's: the font holder (`0x0013B418`) and its fonts (`0x0013B020`, given the task's first heap),
 the pause menu's holder (`0x004AB4D0`), the singleton at `0x0070B850` (`0x001664CC`), the layout singleton
 (`0x00503BE4`) and its set-up (`0x00503A8C`), and the game UI's singleton (`0x0012DF9C`). None is conditional; the
-calls from `0x0014BF28` to `0x0014C008` take no heap but the fonts'. The next, `0x0012D18C` (start-up G-b), stops
-the port; start-up H's part runs from there to the prepare's end (below).
+calls from `0x0014BF28` to `0x0014C008` take no heap but the fonts'. The next, `0x0012D18C`, is start-up G-b's
+(docs/startup-world.md); start-up H's part runs from there to the prepare's end (below), and the port stops in it, at the
+fader set's first task (`0x006883B0`, H2).
 
 With no room for the camera holder, the original stores the light singleton's buffers through null (`0x0014BF4C`); with
 no light singleton it stores 0x10 there, null's +0x10, where ours stores null. With no layout singleton, its set-up
@@ -707,7 +708,7 @@ The static initializer `0x005A7CEC` makes the table, 15 entries of kind 2, a fac
 |---|---|---|---|---|
 | 0 | `0x006883B0` | the layout task | | not ported: H2 (ALBW-276) |
 | 1 | `0x00688420` | "TaskCircleWipe" (`0x0037AD48`) | 0x1EC | nothing more |
-| 2 | `0x006885D8` | "TaskCircleWipe" (`0x003BCA74`) | 0x1F0 | a layout (`0x00462CB0`, H2), given to the singleton at `0x0070B800` (`0x004B9958`, G-b) |
+| 2 | `0x006885D8` | "TaskCircleWipe" (`0x003BCA74`) | 0x1F0 | a layout (`0x00462CB0`, H2), given to the singleton at `0x0070B800` (`0x004B9958`) |
 | 3 | `0x00688490` | "LoadingFader" (`0x003A0528`) | 0x2D8 | a default render state, a layout (`0x0043BDF4`, H2), given on as above |
 | 4 | `0x006884C8` | "LoadingFader" (`0x003AA5D0`) | 0x320 | a capture fader with six states (cState_MatAnim, _Wait, _TopIn, _InfoIn, _Out, _WipeOpen; their handlers the table at `0x006A4AF4`) and a default render state |
 | 5, 6 | `0x00688648`, `0x00688690` | "SimpleBlack", "SimpleWhite" (`0x003C21F4`) | 0x208 | a color (0, 0, 0, 1; white's 0.9, 0.9, 0.9, 1) and three counts |

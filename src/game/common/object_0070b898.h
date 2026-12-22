@@ -10,6 +10,7 @@
 #include <cstdint>
 
 #include "game/graphics/font_rect_drawer.h"
+#include "game/layout/resource_accessor.h"
 #include "game/sead/resource_mgr.h"
 #include "game/sead/singleton.h"
 
@@ -21,10 +22,18 @@ namespace albw {
 
 // The part at +0x54 (vtable 0x006E36D4 over its base's 0x006EFE98, 0x003FE194): a ring of indices into the 17 entries
 // after it (sead's RingBuffer layout: the buffer, its size, the head and the count).
-struct Ring0070B898 {
+struct Ring0070B898 : nw::lyt::ResourceAccessor {
     static constexpr int32_t kEntries = 0x11;
     // 0x003FE194, then the rest of 0x00503E54 from 0x00503E60.
     Ring0070B898();
+
+    // Slot +0x0C (0x00359344): the first of the ring's archives, oldest first, that has the file.
+    nw::lyt::ResPtr getResourcePtr(uint32_t type, const char* name, uint32_t* size, uint32_t reader) override;
+    // Slot +0x14 (0x003592C4): the first of the ring's archives, oldest first, that has the texture.
+    const nw::lyt::TexInfo* getTexture(const char* name, const char* nameEnd) override;
+    // The accessor of the archive the ring's `i`th index names (FIX (A): a null archive's, the word 0xB4, is called
+    // through at `reader`).
+    nw::lyt::ResourceAccessor* entryAccessor(int32_t i, uint32_t reader) const;
 
     int32_t* ringBuffer;      // +0x04: the indices at +0x14
     int32_t ringSize;         // +0x08: 17

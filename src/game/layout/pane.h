@@ -31,7 +31,7 @@ struct ResBlockSet {
     ResPtr textureList;                       // +0x00
     ResPtr fontList;                          // +0x04
     ResPtr materialList;                      // +0x08
-    ArcResourceAccessor* accessor = nullptr;  // +0x0C
+    ResourceAccessor* accessor = nullptr;  // +0x0C
     Layout* layout = nullptr;                 // +0x10
 };
 
@@ -50,6 +50,13 @@ struct BuildArgSet {
     Pane* parentPane = nullptr;               // +0x2C
     ResPtr userData;                          // +0x30: the usd1 block after the pane's, or the property's
 };
+
+// The word a type information holds, its parent's (0 for none), as the static initializers set them: the picture's
+// (0x005AEB54), the part's (0x005A3984), the bounding box's (0x005B9410) and 0x00714CA0's (0x005A851C) are the pane's;
+// the pane's (0x0059F778) and the rest are 0.
+uint32_t typeInfoParent3ds(uint32_t typeInfo);
+// Whether the type information `typeInfo` is `base` or has it among its parents.
+bool isDerivedFrom(uint32_t typeInfo, uint32_t base);
 
 // A pane (0xA4 bytes; 0x00400254, vtable 0x006EFF40).
 class Pane {
@@ -70,9 +77,16 @@ public:
     virtual Pane* findPaneByNameChild(const char* name, const char* nameEnd);
     // The vtable word the original stores.
     virtual uint32_t vtable3ds() const { return 0x006EFF40; }
+    // Slot +0x24: the pane's materials (the base's 0x00568B34: none).
+    virtual uint8_t getMaterialNum() const;
+    // Slot +0x28: its material `i` (the base's 0x00568A60: null).
+    virtual Material* getMaterial(uint32_t i) const;
 
     // Slot +0x2C (0x003FFEA8; no class overrides it): as slot +0x4C, the children searched only when `recursive`.
     Pane* findPaneByName(const char* name, const char* nameEnd, bool recursive);
+    // Slot +0x30 (0x003FFF48; no class overrides it): its material named `name` (up to 28 characters of the file's
+    // text), else with `recursive` the first found under its children (their slot +0x50, not ported); null when none.
+    Material* findMaterialByName(ResPtr name, bool recursive) const;
     // 0x003FF898: `child` put last among the children, this its parent, its flag 0x10 set.
     void appendChild(Pane* child);
 
@@ -123,6 +137,10 @@ public:
 
     uint32_t typeInfo3ds() const override { return 0x00714C94; }   // 0x00569248
     uint32_t vtable3ds() const override { return 0x006F00EC; }
+    // 0x00569238: one when it has its material.
+    uint8_t getMaterialNum() const override { return material ? 1 : 0; }
+    // 0x00569228: its material for 0, null for any other.
+    Material* getMaterial(uint32_t i) const override { return i == 0 ? material : nullptr; }
 
     Material* material = nullptr;  // +0xA4: null when there was no room
     uint32_t vtxColors[4] = {};    // +0xA8: 0x003E6760 each, then the block's

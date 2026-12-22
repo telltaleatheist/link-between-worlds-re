@@ -1,0 +1,95 @@
+// The game's holder of one layout and its animations (0x74 bytes; 0x00168434), and the two interface nodes the
+// singleton at 0x0070B800 makes with one each at start-up: the HOME button's (Cm_HomeBtnB) and the loading icon's
+// (Mn_LoadIconT) (docs/startup-world.md, "Start-up G-b"). The binary has no type names; these are ours.
+#ifndef ALBW_GAME_COMMON_LAYOUT_HOLDER_H
+#define ALBW_GAME_COMMON_LAYOUT_HOLDER_H
+
+#include <cstdint>
+
+#include "game/common/object_0070b800.h"
+#include "game/layout/animation.h"
+#include "game/layout/layout.h"
+#include "game/sead/safe_string.h"
+
+namespace albw {
+
+// One of the holder's animations (0x38 bytes; 0x00168204 after 0x003FD92C).
+struct LayoutAnim {
+    LayoutAnim() = default;   // 0x00168204
+
+    nw::lyt::AnimResource res;                   // +0x00
+    nw::lyt::AnimTransformBasic* anim = nullptr; // +0x10: cleared by 0x0016773C, not by the constructor
+    float m14 = 0.0f, m18 = 0.0f;                // +0x14
+    float m1C = 1.0f;                            // +0x1C
+    float frames = 0.0f;                         // +0x20: the animation's frame count, once bound
+    uint32_t m24 = 0;                            // +0x24
+    uint8_t loop = 0;                            // +0x28: the animation's loop byte is 1, once bound
+    uint32_t m2C = 0;                            // +0x2C: written only when bound
+    float m30 = -3.40282347e+38f;                // +0x30: -FLT_MAX (0x0016825C)
+    uint8_t m34 = 1, m35 = 0;                    // +0x34
+    bool bound = false;                          // ours: +0x2C written
+};
+
+// The static SafeString 0x001677CC makes the first time behind its guard (0x0070B8B0): "Localize" at 0x0070B8B4.
+extern uint32_t gLocalizeGuard;
+
+class LayoutHolder {
+public:
+    static constexpr uint32_t k3dsSize = 0x74;
+    LayoutHolder() = default;   // 0x00168434
+    LayoutHolder(const LayoutHolder&) = delete;
+    LayoutHolder& operator=(const LayoutHolder&) = delete;
+
+    // 0x001673D0: the name kept, a game layout made from the current heap and built from "<name>.bflyt" through the
+    // layout singleton's ring of archives (with `m14`, or an object of the caller's stack when null), then each text
+    // box and picture under its root looked at in turn.
+    void load(const sead::SafeString& name_, const void* m14);
+    // 0x0016773C: room for `n` animations from the current heap (none for 0 or less), each one's transform cleared.
+    void allocAnims(int32_t n);
+    // 0x00166C20: animation `index` (the first for one past the count) read from "<name>_<anim>.bflan", a transform made
+    // for it in the layout and bound to `group`, or with none to each group its tag names, disabled.
+    void bindAnim(int32_t index, const sead::SafeString& anim, nw::lyt::Group* group);
+    // 0x001677CC: a picture whose user name is "Localize" given the texture of the player's language.
+    void localizePicture(nw::lyt::Picture* picture);
+
+    nw::lyt::GameLayout* layout = nullptr;   // +0x00: null when there was no room
+    uint32_t m04 = 0;                        // +0x04
+    uint32_t animCount = 0;                  // +0x08
+    LayoutAnim* anims = nullptr;             // +0x0C
+    uint32_t m10 = 0;                        // +0x10
+    nw::lyt::ListLink m14;                   // +0x14: a list, empty
+    uint32_t m1C = 0;                        // +0x1C: its count
+    uint32_t m20 = 0;                        // +0x20: -1, then 0
+    sead::FixedSafeString<0x40> name;        // +0x24 (vtable 0x006F5C98)
+    uint8_t m70 = 0;                         // +0x70
+};
+
+// 0x0016739C (both nodes' slot +0x38): a holder from the current heap kept at +0x1C, then loaded (0x001673D0) with
+// `name` and `m14`. FIX (A): with no room, the original loads it through null.
+LayoutHolder* loadNodeLayout(UiNode4B9A10& node, const sead::SafeString& name, const void* m14);
+
+// The HOME button's node (0x74 bytes; 0x004388EC, vtable 0x006F137C, its disposer's 0x006F13D0): Cm_HomeBtnB and its
+// animation InOut.
+struct HomeButtonNode : UiNode4B9A10 {
+    static constexpr uint32_t k3dsSize = 0x74;
+    explicit HomeButtonNode(uint32_t address3ds);
+};
+
+// The loading icon's node (0x80 bytes; 0x0044578C, vtable 0x006F19E8, its disposer's 0x006F1A3C): Mn_LoadIconT and its
+// animations Loop, In and Out.
+struct LoadIconNode : UiNode4B9A10 {
+    static constexpr uint32_t k3dsSize = 0x80;
+    explicit LoadIconNode(uint32_t address3ds);
+
+    uint16_t m74 = 0;                        // +0x74
+    uint16_t m76 = 0xFFFF;                   // +0x76: then 0
+    float m78 = 0.0f;                        // +0x78
+    LayoutHolder* m7C = nullptr;             // +0x7C
+};
+
+// 0x004B9958: `node` put in the singleton's list of nodes (0x0012ED04), its +0x68 set to `order`.
+void registerNode(UiNode4B9A10* node, uint32_t order);
+
+}  // namespace albw
+
+#endif

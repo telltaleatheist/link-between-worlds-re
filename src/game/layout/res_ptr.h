@@ -19,12 +19,12 @@ struct ResPtr {
 
     ResPtr() = default;
     ResPtr(const ArcExtractor* ex_, uint64_t at_) : ex(ex_), at(at_) {}
-    // A file the accessor found (null when it found none).
-    static ResPtr of(const ArcExtractor& ex_, const DataRef& data) {
+    // A file the accessor found (null when it found none); `reader` is where the original first reads the file.
+    static ResPtr of(const ArcExtractor& ex_, const DataRef& data, uint32_t reader = 0x00404738) {
         if (data.null)
             return {};
         if (data.outside)   // the data's start was never set: the file's start is no memory of ours
-            albw::originalFaults(0x00404738, "a layout file whose archive's data start was never set");
+            albw::originalFaults(reader, "a layout file whose archive's data start was never set");
         return {&ex_, data.offset};
     }
 
