@@ -19,6 +19,7 @@
 #include "game/graphics/model_instance.h"
 #include "game/graphics/model_instance2.h"
 #include "game/graphics/render_singleton.h"
+#include "game/sead/exp_heap.h"
 #include "game/sead/heap.h"
 
 namespace objtest {
@@ -322,14 +323,14 @@ inline void writeModelInstance2(BlockImage& image, const albw::display::ModelIns
 // not written) and of the runs' block (their place, count and how many were used) and each run used.
 inline void writeCulling(BlockImage& image, const albw::display::BchCulling& c) {
     using namespace albw::display;
-    if (c.boxesBlock && c.boxCount) {
+    if (c.boxesBlock) {
         const BlockImage::Writer x = image.block(c.boxesBlock);
         for (uint32_t j = 0; j < c.boxCount; ++j) {
             x.u32(8 * j, c.boxes[j].at);
             x.u32(8 * j + 4, c.boxes[j].count);
         }
     }
-    if (c.runsBlock && c.runCount) {
+    if (c.runsBlock) {
         const BlockImage::Writer x = image.block(c.runsBlock);
         for (uint32_t j = 0; j < c.runCount; ++j) {
             const H3dRuns& r = c.runs[j];
@@ -342,6 +343,20 @@ inline void writeCulling(BlockImage& image, const albw::display::BchCulling& c) 
             }
         }
     }
+}
+
+// A slot of a model with no records asks for its bytes all the same (none of them) and keeps no address: the block
+// made just after its runs' block, in the heap both are in.
+inline void writeNoBytes(BlockImage& image, const albw::display::BchCulling& c) {
+    const auto* heap = dynamic_cast<const sead::ExpHeap*>(sead::Heap::owner(c.runsBlock));
+    const uint32_t runs = sead::Heap::address3ds(c.runsBlock);
+    if (!heap)
+        return;
+    for (const sead::ListNode* n = heap->useList.front(); n != heap->useList.end(); n = n->next)
+        if (static_cast<const sead::ExpHeapMemBlock*>(n)->dataAddress() == runs && n->next != heap->useList.end()) {
+            image.at(static_cast<const sead::ExpHeapMemBlock*>(n->next)->dataAddress());
+            return;
+        }
 }
 
 // What 0x002335E0 (and, with mode 1, 0x001B8048 and 0x001B7F54) wrote in the render holder's first arrays: in each
@@ -394,6 +409,8 @@ inline void writeCullingSlots(BlockImage& image, const albw::display::ModelInsta
         y.u8(0x6C, e.m6C);
         y.u8(0x6D, e.m6D);
         writeCulling(image, c);
+        if (c.runsBlock && !c.runCount)
+            writeNoBytes(image, c);
     }
     if (!(inst.flags & 0x1000))
         return;

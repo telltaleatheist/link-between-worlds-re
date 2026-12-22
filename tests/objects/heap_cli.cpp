@@ -395,6 +395,23 @@ int main() {
                     bury(s, {}, {int(a[0])});
                     r = ".";
                 }
+            } else if (kind == 'e') {   // a list node with or without neighbors taken out, or another put before it
+                sead::ListNode n[4];   // the one before, the node, the one after, the one put in
+                if (a[1] & 1) {
+                    n[1].prev = &n[0];
+                    n[0].next = &n[1];
+                }
+                if (a[1] & 2) {
+                    n[1].next = &n[2];
+                    n[2].prev = &n[1];
+                }
+                if (a[0])
+                    n[1].insertFront_(&n[3]);
+                else
+                    n[1].erase_();
+                auto at = [&](const sead::ListNode* p) { return p ? std::to_string(p - n) : std::string("-"); };
+                for (const sead::ListNode& x : n)
+                    r += at(x.prev) + at(x.next) + ".";
             } else if (kind == 'h') {
                 sead::Thread* savedThread = threadMgr.getCurrentThread();
                 if (a[2] == 1)
@@ -559,6 +576,23 @@ int main() {
                     overwrites = blockSize(s, e.host, h).size != h->size || (0 < front && front < 0x10);
                 }
                 r = overwrites ? "-" : hex(h->adjust());
+            } else if (kind == 'k') {   // adjust with a list's own ends null (heap_run.py)
+                ExpHeap* e = s.heaps[size_t(a[0])].kind == 'Z' ? nullptr : static_cast<ExpHeap*>(h);
+                if (!e || ((a[1] & 2) && e->useList.count > 1)) {
+                    r = "-";
+                } else {
+                    sead::ListImpl* const lists[2] = {&e->freeList, &e->useList};
+                    sead::ListNode kept[2];
+                    for (int i = 0; i < 2; ++i) {
+                        kept[i] = lists[i]->startEnd;
+                        if (a[1] >> i & 1)
+                            lists[i]->startEnd = sead::ListNode();
+                    }
+                    r = hex(h->adjust());
+                    for (int i = 0; i < 2; ++i)
+                        if (a[1] >> i & 1)
+                            lists[i]->startEnd = kept[i];
+                }
             } else {
                 std::fprintf(stderr, "an operation the tests do not know: %s\n", word.c_str());
                 return 2;

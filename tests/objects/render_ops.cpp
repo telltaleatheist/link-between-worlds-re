@@ -418,13 +418,13 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         return false;
     static const char* const kOps[] = {"rtask", "rprep", "rpwire", "rinst", "r70a", "rfaders", "rfmk", "rscene", "rsenter", "rfexec", "rfirst", "rbefore", "rent", "rfs", "rts", "rmtat", "rtpar", "rt61", "rroot", "rosel", "ros", "ropar", "ropd", "ro61", "rmk", "rvp", "rslot", "rmt", "rpos", "rtgt", "rvram",
                                        "rcur", "rhold", "rreset", "rtab", "rsym", "runi", "rfind", "rfill", "rgx",
-                                       "rsing", "rcfg", "rm1c", "rcull", "rsleep", "rpskip", "rasset", "rdata", "renv", "rsw", "rclr", "rfset", "rdef", "rlight", "rlcut", "rlbuf", "rlent", "rltab", "rcam", "rshd", "rnames", "rgrp", "rload", "rshw",
+                                       "rsing", "rcfg", "rm1c", "rcull", "rsleep", "rpskip", "rroots", "rasset", "rdata", "renv", "rsw", "rclr", "rfset", "rdef", "rlight", "rlcut", "rlbuf", "rlent", "rltab", "rcam", "rshd", "rnames", "rgrp", "rload", "rshw",
                                        "rlword", "rlbyte", "rlname", "rlredo", "rlstate", "rlblend",
-                                       "rlyo", "rlyt", "rarc", "rshb", "rlytn", "rtex", "rtmax", "rcre", "rlay", "rfmsg", "rntext", "rlabel", "ruinfo", "rfit", "rreuse", "rdefer", "rcolor", "rring", "rkern", "rtabl", "rwrite", "rfarc", "rldraw", "rldrawg", "rldrawer", "rtdraw", "rtbox", "rtmat", "rpad", "rplace", "rldframe", "rlwmat", "rpat", "rfree",
+                                       "rlyo", "rlyt", "rarc", "rshb", "rlytn", "rtex", "rtmax", "rtred", "rattach", "rregf", "rcre", "rlay", "rfmsg", "rntext", "rlabel", "ruinfo", "rfit", "rreuse", "rdefer", "rcolor", "rring", "rkern", "rtabl", "rwrite", "rfarc", "rldraw", "rldrawg", "rldrawer", "rtdraw", "rtbox", "rtmat", "rpad", "rplace", "rldframe", "rlwmat", "rpat", "rfree",
                                        "rbot", "rvpf", "rvp0", "rstart", "rsclr", "rdpj",
                                        "rcw", "rcb", "rcs", "rcf", "rcdev", "rcup", "rcov", "rcset", "rcent", "rcnt", "rcnone", "rcgo",
                                        "rtop", "rfont", "rpause", "r850", "r898", "rpage", "rshow", "rff", "rgui", "rlhold", "rtypes",
-                                       "rbuf", "rmsg", "rpset", "rtset", "rproj", "rtxt", "rtree", "rput", "ranim",
+                                       "rbuf", "rmsg", "rpset", "rtset", "rproj", "rcol", "rflow", "rtxt", "rtree", "rput", "ranim",
                                        "fk", "fs", "fo", "ff", "f60", "fc", "fr", "fb", "fst", "fdrop", "fhand", "fslot", "fempty", "fcl", "fpool", "fset", "ftake", "fsbusy", "fsnone", "fslist", "fsgo",
                                        "rzinit", "rzframe", "rzput", "rzslot", "rzexec", "rzto", "rzstate", "rznext", "rzask", "rzfrom", "rzsame", "rzone", "rzkind", "rzself", "rzeff", "rzfind", "rzown", "rzroot", "rzstreet", "rztext", "rzbox", "rzrel"};
     bool known = false;
@@ -705,6 +705,33 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         blocks = print(image);
         return true;
     }
+    if (op == "rflow") {   // the flow chart read again, the bytes given over its file's in the archive
+        albw::MsgMgr* const m = albw::MsgMgr::sInstance;
+        const size_t n = words[0].size() / 2;
+        sead::ScopedCurrentHeapSetter current(gHeap);
+        auto* bytes = const_cast<uint8_t*>(m->flowChart->data);
+        for (size_t i = 0; i < n; ++i)
+            bytes[i] = uint8_t(std::stoul(words[0].substr(2 * i, 2), nullptr, 16));
+        m->fileCount = 0;
+        m->files = nullptr;
+        m->flowEntries = albw::FlowEntries();
+        m->readFlowChart();
+        answer = std::to_string(m->fileCount) + (m->files ? "" : "-");
+        for (int32_t i = 0; i < m->fileCount; ++i) {
+            const auto* name = m->files[i].name;
+            answer += ";" + std::string(name ? name->buffer : "-") + "," + hex(name ? uint32_t(name->size) : 0) + "," +
+                      std::to_string(m->files[i].state);
+        }
+        answer += ";" + treeText(m->flowEntries, [](int32_t v) { return uint32_t(v); });
+        return true;
+    }
+    if (op == "rcol") {   // 0x0011E7CC on the last project read
+        uint8_t color[4] = {0xAA, 0xAA, 0xAA, 0xAA};
+        answer = hex(uint32_t(albw::lms::color(*static_cast<albw::MsgProject*>(gMadeUp)->project, int32_t(x(0)), color))) + ",";
+        for (uint8_t v : color)
+            answer += std::string(v < 16 ? "0" : "") + hex(v);
+        return true;
+    }
     if (op == "rtree") {   // a tree of kind k (0 the flow entries', 1 the message files') with n nodes
         const uint32_t n = x(0);
         void* block = sead::allocFromHeap(0x14, gHeap, 4, x(1) ? sizeof(albw::MessageTexts) : sizeof(albw::FlowEntries));
@@ -785,10 +812,17 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         return true;
     }
     if (op == "rpskip") {   // a test-only cut: the render task's prepare stood in for by a log line
-        sead::TaskRoot::sMakeRenderTask = [](sead::TaskMgr*, const sead::TaskCreateArg&) -> sead::TaskBase* {
-            gCalls->push_back("RP:");
+        sead::TaskRoot::sMakeRenderTask = [](sead::TaskMgr*, const sead::TaskCreateArg& arg) -> sead::TaskBase* {
+            std::string line = "RP:";
+            for (int i = 0; i < 2; ++i)
+                line += hex(addr(arg.entries[i].parentHeap)) + "," + std::to_string(int(arg.entries[i].adjust)) + ";";
+            gCalls->push_back(line);
             return nullptr;
         };
+        return true;
+    }
+    if (op == "rroots") {   // the root heap array's count alone
+        sead::HeapMgr::sRootHeaps.count = int32_t(x(0));
         return true;
     }
     if (op == "rm1c") {
@@ -2055,6 +2089,8 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
     }
     // The layout archive resource 'rtex' and 'rtmax' work on: Lyt_Common's, or with c the last one 'rcre' made.
     static albw::LayoutArchiveResource* sMade = nullptr;
+    static const uint8_t* sMadeFile = nullptr;   // what it was created from
+    static uint32_t sMadeSize = 0;
     auto archiveFor = [&](uint32_t c) {
         return c ? sMade : dynamic_cast<albw::LayoutArchiveResource*>(albw::Object70B898::sInstance->archives[2]);
     };
@@ -2081,6 +2117,46 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
     }
     if (op == "rtmax") {   // the limit of the texture tree set (its +0x10); with c, rcre's
         archiveFor(x(1))->accessor.textures.most = int32_t(x(0));
+        return true;
+    }
+    if (op == "rtred") {   // made up: the color of the node of a key, in rtree's tree, or with c in rcre's textures'
+        auto color = [&](auto& map) {
+            for (int32_t i = 0; i < map.count; ++i)
+                if (words[0] == map.nodes[i].keyBuffer)
+                    map.nodes[i].red = uint8_t(x(1));
+        };
+        if (words.size() > 2)
+            color(sMade->accessor.textures);
+        else if (gFlowTree)
+            color(*gFlowTree);
+        else
+            color(*gTextTree);
+        return true;
+    }
+    if (op == "rattach") {   // rcre's accessor attached to its archive again (0x003FF1AC) with the root given
+        std::string text;
+        for (size_t i = 0; i + 1 < words[0].size(); i += 2)
+            text.push_back(char(std::stoul(words[0].substr(i, 2), nullptr, 16)));
+        {
+            sead::ScopedCurrentHeapSetter current(gHeap);   // the original's side has the text in the heap
+            sead::allocFromCurrentHeap(uint32_t(text.size() + 1), text.size() + 1);
+        }
+        answer = hex(sMade->accessor.attach(sMadeFile, sMadeSize, text.c_str()));
+        BlockImage image;
+        layout_image::archiveResource(image, *sMade, sMade->accessor.holders.size(), false, false);
+        blocks = print(image);
+        return true;
+    }
+    if (op == "rregf") {   // the layout archives' factory registered again (0x0048B8B8) under the name given
+        sead::ResourceFactory& f = albw::Object70B898::sInstance->factory;
+        sead::ResourceMgr* const mgr = sead::ResourceMgr::sInstance;
+        {
+            sead::ScopedCurrentHeapSetter current(gHeap);
+            sead::allocFromCurrentHeap(uint32_t(words[0].size() + 9), words[0].size() + 9);
+        }
+        mgr->registerFactory(&f, sead::SafeString(words[0].c_str()));
+        answer = std::string(f.ext.cstr()) + "," + std::to_string(mgr->factories.count) + "," +
+                 std::to_string(mgr->factories.startEnd.prev == &f.listNode);
         return true;
     }
     if (op == "rcre") {   // a resource made by the archive factory (0x006892D0) and created (0x0023288C) from the bytes
@@ -2112,6 +2188,8 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
                 made->create_(file, n, x(1) ? gHeap : nullptr);
         }
         sMade = dynamic_cast<albw::LayoutArchiveResource*>(made);
+        sMadeFile = file;
+        sMadeSize = n;
         answer = hex(addr(made));
         BlockImage image;
         if (sMade)

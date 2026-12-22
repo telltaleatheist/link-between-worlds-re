@@ -618,7 +618,7 @@ bool resloadOp(const std::string& text, std::string& answer, std::string& blocks
                                        "bfull", "bmodels", "brel", "cfull", "bmgr", "bfall", "bmap", "minst", "mshow", "mattach",
                                        "mword",
                                        "mworld", "mmode", "mslot", "mclaim", "mfree", "mflags", "mattflag", "mlist", "mdel", "mtake", "mnomesh", "mcount", "mtwin", "mbb18",
-                                       "mbox", "mcull", "mlayer", "mgive"};
+                                       "mbox", "mcull", "mlayer", "mgive", "ctex", "atex"};
     bool known = false;
     for (const char* k : kOps)
         known = known || op == k;
@@ -637,7 +637,7 @@ bool resloadOp(const std::string& text, std::string& answer, std::string& blocks
             gRom.queue[words[0][0]].push_back(std::stoull(words[j], nullptr, 16));
         return true;
     }
-    if (op[0] == 'c' && op != "cfull")
+    if (op[0] == 'c' && op != "cfull" && op != "ctex")
         return deviceOp(op, words, answer, blocks);
 
     if (op == "lres") {
@@ -1157,6 +1157,34 @@ bool resloadOp(const std::string& text, std::string& answer, std::string& blocks
         std::ostringstream out;
         image.print(out);
         blocks = out.str();
+        return true;
+    }
+    if (op == "ctex") {   // 0x0011E4B4 alone, some of what it is given null
+        int32_t levels = int32_t(0xAAAAAAAA);
+        uint32_t sizes[albw::display::kCtpkLevelRoom];
+        std::fill(std::begin(sizes), std::end(sizes), 0xAAAAAAAAu);
+        const uint32_t w = x(1);
+        answer = hex(albw::display::ctpkTextureImage(w & 1 ? nullptr : &levels, w & 2 ? nullptr : sizes,
+                                                     w & 4 ? nullptr : gBchFile, gBchSize,
+                                                     sead::Heap::address3dsOf(gBchFile), int32_t(x(0))));
+        answer += "," + hex(uint32_t(levels));
+        for (int i = 0; i < 4; ++i)
+            answer += "," + hex(sizes[i]);
+        return true;
+    }
+    if (op == "atex") {   // 0x003FB084 alone on an animation's record, with an array made up here
+        using namespace albw::display;
+        const auto* bch = dynamic_cast<BchResource*>(gLast);
+        const auto* anim = static_cast<const BchAnimation*>(bch->animations.ptrs[x(0)]);
+        static const H3dResource there;
+        std::vector<BchWordFrom> data(x(1));
+        for (size_t i = 0; i < data.size(); ++i)
+            if (x(2 + i))
+                data[i].file = &there;
+        H3dTextures t{data.data(), uint32_t(data.size())};
+        answer = hex(h3dBindTextures(t, *anim->h3d, anim->record, *anim->model->h3d));
+        for (const BchWordFrom& v : data)
+            answer += "," + (v.file == &there ? std::string("m") : hex(bchWordFrom(v)));
         return true;
     }
     if (op == "cfull") {

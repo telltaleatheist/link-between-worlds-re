@@ -34,6 +34,12 @@ with a hook that answers and logs, and resload_ops.cpp has the same objects on o
                     a ninth word the buffer's size (0x66 without)
   'cfull [0]'       the .ctpk resource's create_ (0x0023480C) on the last resource, with the file 'bfile' took and slot
                     0's heap (none with 0): every block made, and the resource's words written meanwhile
+  'ctex i w'        0x0011E4B4 alone on that file's texture i (hex, a negative one as 32 bits), with its place for the
+                    levels (w 1), its place for the sizes (2) or the file (4) null: the address it answers, the levels
+                    and the first four sizes (aaaaaaaa unwritten)
+  'atex k n v...'   0x003FB084 on the last .bch resource's animation k (its record and its model's file) with an array
+                    of n words made up here, each 0 or a word already there (v 1): what it answers, then each word: 0,
+                    'm' the one there, or the texture found
   'lnew k h al [c]' the slot +0x1C of a factory of kind k, in heap h at alignment al; with c, slot 0's heap made the
                     current heap meanwhile (0x0010983C)
   'ldel'            the last resource made deleted (its slot +0x0C)
@@ -116,7 +122,7 @@ OPS = ('lres', 'lslot', 'lcnt', 'lmax', 'lsh', 'lcur', 'lch', 'lrec', 'lzdev', '
        'bcreate', 'bsetup', 'bfull', 'bmodels', 'brel', 'cfull', 'bmgr', 'bfall', 'bmap', 'minst', 'mshow', 'mattach',
        'mword',
        'mworld', 'mmode', 'mslot', 'mclaim', 'mfree', 'mflags', 'mattflag', 'mlist', 'mdel', 'mtake', 'mnomesh', 'mcount', 'mtwin', 'mbb18',
-       'mbox', 'mcull', 'mlayer', 'mgive')
+       'mbox', 'mcull', 'mlayer', 'mgive', 'ctex', 'atex')
 ROOT_PTR = 0x00712538
 LOAD, FIND, FIND_DEVICE = 0x001E1EDC, 0x001E1064, 0x001E2444
 THREAD_MGR = 0x00715430
@@ -149,6 +155,7 @@ MWORLD, WORLD_PTR, WORLD_E0, SHADOW_MODE = L + 0x6300, 0x00706E20, 0x1234, 0x007
 # 'mbb18': the object at 0x0070BB18 placed so that its +0xF74 (the only word read of it) is at MBB18, the object that
 # names at MBB18 + 0x10 and its +0x14's at MBB18 + 0x30
 MBB18, BB18_PTR = L + 0x6400, 0x0070BB18
+TEX_OUT, TEXTURE_IMAGE, BIND_TEXTURES = L + 0x6600, 0x0011E4B4, 0x003FB084   # 'ctex' and 'atex': their places
 MVIEW, CULL_MESH = L + 0x6500, 0x005688C0   # 'mcull': the view (0x80 bytes) and the culling of a mesh
 SHOW, ATTACH, STATE_WORD, TAKE_SLOT, CLAIM_SLOT = 0x004CF478, 0x004CE68C, 0x00584CA8, 0x001300D4, 0x0023328C
 MAKE_INSTANCE, SINGLETON_PTR, HOLDER_PTR = 0x002C2D00, 0x0070B960, 0x0070B928   # 'bmap': an object at 0x0070C8E0, as far as its +0x7728
@@ -512,6 +519,20 @@ class ResLoad:
                 o.o.write(MAP + 0x7728, struct.pack('<I', self.last))
             o.o.write(MAP_PTR, struct.pack('<I', MAP if n else 0))
             return '-', [], False
+        if kind == 'ctex':
+            i, w = (int(v, 16) for v in words)
+            o.o.write(TEX_OUT, struct.pack('<5I', *[0xAAAAAAAA] * 5))
+            r = o.call(TEXTURE_IMAGE, [0 if w & 1 else TEX_OUT, 0 if w & 2 else TEX_OUT + 4,
+                                       0 if w & 4 else self.bch_file[0], i])
+            return ','.join('%x' % v for v in (r,) + struct.unpack('<5I', o.o.read(TEX_OUT, 20))), [], False
+        if kind == 'atex':
+            k, n, there = int(words[0], 16), int(words[1], 16), [int(w) for w in words[2:]]
+            anim = o.u32(o.u32(self.last + 0xDC) + 4 * k)
+            data = TEX_OUT + 8
+            o.o.write(TEX_OUT, struct.pack('<2I', data, n) + b''.join(struct.pack('<I', 0x5A5A5A5A * v) for v in there))
+            r = o.call(BIND_TEXTURES, [TEX_OUT, o.u32(anim), o.u32(o.u32(anim + 4) + 4)])
+            got = struct.unpack('<%dI' % n, o.o.read(data, 4 * n))
+            return ','.join(['%x' % r] + ['m' if v == 0x5A5A5A5A else '%x' % v for v in got]), [], False
         if kind == 'cfull':
             res, (file, size) = self.last, self.bch_file
             heap = 0 if words and words[0] == '0' else o.u32(root + SLOTS)

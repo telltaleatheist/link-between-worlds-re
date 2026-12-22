@@ -443,20 +443,21 @@ ANIM_CASES = [
     # a visibility animation with a track of kind 0x30 and a name not found
     MGR + full(DEMO7, (0x3AE70, 0x30), (0x3AE71, 0), (0x3AE88, 0xCD), (0x3AE89, 0x07)),
 ]
+# GtEvNet's texture binder (0x003FB084) alone, with arrays no object has: room for none, fewer than its two textures, as
+# many, and more, some of the words there already
+ANIM_CASES += [MGR + full(NET) + ['atex 0 %x %s' % (len(v), ' '.join(map(str, v))) for v in
+                                  ([], [0], [1], [0, 0], [1, 0], [0, 1], [1, 1], [0, 0, 0, 1])]]
 # ... no room in the heap for the animation's object, its targets, its textures
 ANIM_CASES += [MGR + full(NET, fill=k) for k in (0x7C8, 0x7F8, 0x808)]
-ROOMY = ('each array is made for the very count its binder reads (the record\'s +0x10 or +0x1C), so there are never '
+ROOMY = ('each array is made for the very count its binder reads (the record\'s +0x10), so there are never '
          'more tracks than room, nor room past them to fill')
-FRESH = '0x003FB198 zeroed every texture word just before, and 0x003FB084 runs once an object'
 BELOW = 'a kind from 1 to 11, less one, is always below 11'
 TABLE = 'the words from 0x00567610 to 0x0056767F are 0x005675BC\'s jump table, data and not code'
 ANIM_WAIVE = ([(0x00133614, 'failed')] + [(a, 'run') for a in range(0x00133618, 0x00133628, 4)] +          # HEAP
-              [(a, k) for a in (0x003FA0D4, 0x003FA0D8, 0x003FA1EC, 0x003FA1F0, 0x003FA304, 0x003FA308, 0x003FB0A8,
-                                0x003FB0AC, 0x003FA17C, 0x003FA294, 0x003FB0E8) for k in ('held',)] +
-              [(a, 'failed') for a in (0x003FA180, 0x003FA298, 0x003FA3AC, 0x003FB0EC)] +
-              [(a, 'run') for b in (0x003FA184, 0x003FA29C, 0x003FA3B0) for a in range(b, b + 0x20, 4)] +
-              [(a, 'run') for a in range(0x003FB0F0, 0x003FB10C, 4)] +                                    # ROOMY
-              [(0x003FB0C8, 'failed')] +                                                                  # FRESH
+              [(a, k) for a in (0x003FA0D4, 0x003FA0D8, 0x003FA1EC, 0x003FA1F0, 0x003FA304, 0x003FA308, 0x003FA17C,
+                                0x003FA294) for k in ('held',)] +
+              [(a, 'failed') for a in (0x003FA180, 0x003FA298, 0x003FA3AC)] +
+              [(a, 'run') for b in (0x003FA184, 0x003FA29C, 0x003FA3B0) for a in range(b, b + 0x20, 4)] +    # ROOMY
               [(0x0056769C, 'failed'), (0x005676A0, 'held')] +                                            # BELOW
               [(a, 'run') for a in range(0x00567610, 0x00567680, 4)])                                     # TABLE
 

@@ -46,6 +46,10 @@ CASES = [
     (BASE + ['lfill 188', 'cfull'], 'fault@563230'),
     (BASE + ['lfill 300', 'cfull'], 'fault@563230'),
     (BASE + ['lfill 3c0', 'cfull'], None),
+    # 0x0011E4B4 alone, as 0x0023480C never asks: each texture, one past the count, negative numbers; and with no place
+    # for the levels, none for the sizes, no file, none of the three
+    (BASE + ['ctex %s %d' % a for a in (('0', 0), ('1', 0), ('2', 0), ('7fffffff', 0), ('ffffffff', 0), ('80000000', 0),
+                                        ('0', 1), ('0', 2), ('0', 4), ('1', 7))], None),
 ]
 
 # Not reached, each for the reason given (docs/texture-files.md, "How the game reads a CTPK"):
@@ -53,15 +57,12 @@ NO_COMMANDS = ('no room for the commands\' array (12 bytes a texture) leaves non
                'either, so the units are written through null (0x00234958) before the commands are looked at again')
 ROOM = ('the command writer writes at most 52 words (gr_texture.h, kTextureCommandWords), and each list has room '
         'for 0x40')
-OWN = ('0x0023480C gives its own frame\'s places and a file it read a count above 0 from, and asks for each texture '
-       'below that count, at most 0x7FFF (ours stops past that, FIX (A)); the entry\'s address is 0 only by wrapping')
+OWN = 'the entry\'s address is 0 only by wrapping'
 WAIVE = ([(0x002349BC, 'failed'), (0x002349C0, 'failed'), (0x002349D0, 'held'), (0x002349D8, 'held'),
           (0x00234A04, 'failed'), (0x00234A08, 'failed'), (0x00234A10, 'failed'),
           (0x00234A14, 'held')] +                                                                          # NO_COMMANDS
          [(0x00234A28, 'failed')] +                                                                        # ROOM
-         [(0x0011E4B8, 'failed'), (0x0011E4BC, 'failed'), (0x0011E4C4, 'held'), (0x0011E4CC, 'failed'),
-          (0x0011E4D0, 'failed'), (0x0011E4D4, 'held'), (0x0011E4E0, 'held')] +
-         [(a, 'run') for a in (0x0011E550, 0x0011E554, 0x0011E558)])                                       # OWN
+         [(0x0011E4E0, 'held')])                                                                           # OWN
 
 
 @test('startup_ctpk', sources=startup_run.SOURCES + ME)

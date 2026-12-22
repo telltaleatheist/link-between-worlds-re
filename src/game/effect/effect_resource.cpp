@@ -543,9 +543,13 @@ void EffectResource::release(EffectHeap* given) {
         EffectShader* const sh = shaders[i];
         if (!sh)
             originalFaults(0x003F6F88, "no shader object: read through null");
-        // 0x003F6F80: a binary the set-up did not mark would be given back; the set-up marks every one it sets.
-        if (sh->binary.address3ds && sh->size && !sh->set)
-            originalFaults(0x003F6FB4, "a shader's binary inside the file, given back to the heap");
+        // 0x003F6F80: a binary with no mark (+0x0C) is given back; the set-up marks every one it sets, all of them in the
+        // file. FIX (A): one in the file, no block of the heap's, stops where the heap unlinks it (docs/fixes.md).
+        if (sh->binary.address3ds && sh->size && !sh->set) {
+            if (!sh->binary.host || (sh->binary.host >= data && sh->binary.host < data + size))
+                originalFaults(0x0010F204, "a shader's binary inside the file, given back to the heap");
+            h->free(sh->binary.host);
+        }
         h->free(sh);
     }
     if (!h)

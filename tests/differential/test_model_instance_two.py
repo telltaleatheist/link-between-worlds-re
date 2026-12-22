@@ -50,11 +50,9 @@ WAIVE = (
     # init: a model with no materials faults in its meshes' constructor (0x001712B4) first
     [(0x002C12E4, 'failed'), (0x002C12E8, 'failed'), (0x002C12EC, 'held')] +
     # the models tested (FrescoBase, BowA, HookshotA's three, dgn_MiniCommon): no material's third texture word
-    # (+0x150) is set; every first shape's commands start with 0x2B0's; every first texture's commands are there and
-    # hold 0x85's and 0x82's
+    # (+0x150) is set; every first shape's commands start with 0x2B0's
     [(0x002C1360, 'failed')] + [(a, 'run') for a in range(0x002C1364, 0x002C1370, 4)] +
     [(0x002C13C8, 'failed')] + [(a, 'run') for a in range(0x002C13CC, 0x002C13E0, 4)] +
-    [(0x002C141C, 'held'), (0x002C1474, 'failed')] +
     # the meshes' constructor: the type object's guard as above; the mesh's instance (+0x8C) is the instance making it,
     # of type 2
     [(0x002C14E4, 'held'), (0x002C1504, 'held'), (0x002C151C, 'failed'), (0x002C1520, 'run')] +
@@ -88,6 +86,12 @@ CASES = [
     # commands none (their count at 0x4DC)
     (BASE + fresco((0x274, 0)) + ['mbb18 3 5', T2], 'fault@1713c8'),
     (BASE + fresco((0x4DC, 0)) + ['mbb18 3 5', T2], None),
+    # its first texture's commands without 0x85's (the register at 0xBE4 made 0x84), without 0x82's (0xBD4 made 0x81),
+    # without either, and none (their count at 0x550)
+    (BASE + fresco((0xBE4, 0x84)) + ['mbb18 3 5', T2], None),
+    (BASE + fresco((0xBD4, 0x81)) + ['mbb18 3 5', T2], None),
+    (BASE + fresco((0xBE4, 0x84), (0xBD4, 0x81)) + ['mbb18 3 5', T2], None),
+    (BASE + fresco((0x550, 0)) + ['mbb18 3 5', T2], None),
     # room in the heap for less and less: the instance alone; and its three arrays' object; and its indices; and each
     # pass's arrays in turn; and the first pass's commands
     # the second instance (its states and skeleton the first's) with room in the heap for less and less: none for the

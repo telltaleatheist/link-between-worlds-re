@@ -17,6 +17,7 @@ prepared (0x0048D288):
                            (0x0048F7D4) worked out from `prev`, the pointer off before: the blocks as for 'icalc'
   'ibound x0 y0 x1 y1 f'   the controller's pointer bound set and `f` put in its pointer flags (both as sead's
                            setPointerBound and invalidatePointer leave them): the blocks
+  'itkey b'                made up (every maker gives bit 15): the touch key's pad bit (+0x104) set to b: the blocks
   'irep d p'               every pad bit's repeat delay and pulse set, as sead's setPadRepeat leaves them: the blocks
   'iclamp m0 m1 m2 M0 M1 M2 mode range scale radius speed last change'
                            the pad reader's clamp (+0x0C of the reader at +0x14 of the device) set: the three minimums
@@ -187,7 +188,7 @@ class InputPrep:
                     o.bl = ' '.join(x for x in (block_compare.blocks_line(o.o, self.watch, made),
                                                 self.whole([(INSTANCE, 4)])) if x)
             return answer, [o.root()], False
-        if kind in ('icalc', 'istick', 'ibound', 'irep'):
+        if kind in ('icalc', 'istick', 'ibound', 'itkey', 'irep'):
             x = [int(w, 16) for w in rest.split()] + [0] * 18
             if not self.task:
                 return '-', [], False
@@ -211,6 +212,8 @@ class InputPrep:
                     o.o.write(base + 0xFC, struct.pack('<2I', 0x14, 0x18))
                     o.o.write(base + 0x118, struct.pack('<4I', *x[:4]))
                     o.call(0x0048F7D4, [base, x[4], 0])
+                elif kind == 'itkey':
+                    o.put(base + 0x104, x[0])
                 elif kind == 'irep':
                     o.o.write(base + 0xA8, bytes([x[0] & 0xFF] * 32 + [x[1] & 0xFF] * 32))
                 else:

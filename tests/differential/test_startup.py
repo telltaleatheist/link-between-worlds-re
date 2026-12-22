@@ -101,6 +101,8 @@ def tasks(c):
            ['a2 0 -2', 'run'], ['a2 0 5', 'run']]
     cases = [(NORMAL, o) for o in ops]
     cases += [({'prio': 0x10, 'id': 7, 'rom': 0x2000}, ['run'])]
+    # a tree node taken out alone (0x0049FB60): with and without a previous sibling, a parent and a next one
+    cases += [(NORMAL, ['run'] + ['mdet %d' % n for n in range(8)])]
     startup_run.run(c, 'startup_tasks', cases, waive=TASK_WAIVE, functions=startup_run.TASK_FUNCTIONS)
 
 
@@ -525,7 +527,7 @@ def _pause_delegate_calls(first, count, last):
     for i in range(count):
         a = first + 0x3C * i
         out.append((a, 'failed'))
-        out += [(x, 'run') for x in range(a + 4, a + 0x1C, 4) if x < (last + 4 if last else 1 << 32)]
+        out += [(x, 'run') for x in range(a + 4, a + 0x18, 4) if x < (last + 4 if last else 1 << 32)]
     return out
 
 
@@ -562,9 +564,7 @@ TASK_WAIVE = (_w(NO_ROOM, (0x0049CEB4, 'held'), (0x0049CEC4, 'run'), (0x0049E098
               + _w(NO_DELEGATE, *_pause_delegate_calls(0x0049A328, 11, 0x0049A584), *_pause_delegate_calls(0x00495538, 4, 0))
               + _w(NO_ROOM, (0x0049AEA4, 'held'), (0x0049AEB0, 'run'))
               + _w(NEVER_ZERO, (0x001096FC, 'held'))
-              + _w(NEW_NODE_TREE, (0x0049FB6C, 'failed'), *[(a, 'run') for a in range(0x0049FB70, 0x0049FB94, 4)],
-                   (0x0049FBA0, 'held'), (0x0049FBA4, 'held'), (0x0049FBB0, 'failed'),
-                   *[(a, 'run') for a in range(0x0049FBB4, 0x0049FBC4, 4)], (0x00490A48, 'held'), (0x00490A4C, 'held'),
+              + _w(NEW_NODE_TREE, (0x00490A48, 'held'), (0x00490A4C, 'held'),
                    (0x00490A50, 'failed'), *[(a, 'run') for a in range(0x00490A54, 0x00490A8C, 4)])
               + _w('no node here gets a fourth child: the walk to the last child goes round the loop at most once',
                    (0x0049FC0C, 'held'))
@@ -976,8 +976,8 @@ INPUT_FRAME_WAIVE = (
     [(0x0048BE4C, 'held'), (0x0048BEB0, 'failed')] + _runs(0x0048BEB4, 0x0048BECC) +
     # The accelerometer addon (0x004982DC) is the controller's only addon and always answers 0.
     [(0x00489B98, 'held'), (0x00489BBC, 'held')] +
-    # Both makers of a controller base (0x00489C50, 0x00498258) give 28 pad bits and the touch key at bit 15.
-    [(0x0048F8BC, 'held'), (0x0048F778, 'held')] +
+    # Both makers of a controller base (0x00489C50, 0x00498258) give 28 pad bits.
+    [(0x0048F8BC, 'held')] +
     # The pointer is on only through 0x0048F6C4, which then holds the touch key's bit (the read gives touchKeyBound 1),
     # so nothing held means the pointer off; the right stick and both triggers are set only to 0 (0x0048D4B4).
     [(0x0048F34C, 'held'), (0x0048F38C, 'held'), (0x0048F3A0, 'held'), (0x0048F3B4, 'failed'),
@@ -1042,6 +1042,9 @@ def input_frame(c):
                   _frame(1, rp=1, hold=1), _frame(1, rp=1, hold=1), _frame(1, rp=1, hold=1), _frame(3, rp=1, hold=1)]),
         (NORMAL, [P, 'irep 0 0', _frame(3, rp=1, hold=0x8000001)]),
         (NORMAL, [P, 'irep ff 1', _frame(3, rp=1, hold=0x80)]),
+        # No touch key (every maker gives bit 15): the touch sets no pad bit; then bit 0, then bit 31
+        (NORMAL, [P, 'itkey ffffffff', _frame(rt=1, tx=5, ty=6, tt=1), _frame(rt=1, tx=5, ty=6, tt=0), 'itkey 0',
+                  _frame(rt=1, tx=5, ty=6, tt=1), 'itkey 1f', _frame(rt=1, tx=5, ty=6, tt=1)]),
         # The pointer's bound: inside, its edges, outside, an empty bound, NaN in it; the invalidation flag (8)
         (NORMAL, [P, _bound(10, 20, 100, 200), _frame(rt=1, tx=50, ty=60, tt=1)]),
         (NORMAL, [P, _bound(10, 20, 100, 200), _frame(rt=1, tx=10, ty=20, tt=1), _frame(rt=1, tx=100, ty=200, tt=1)]),
@@ -1606,8 +1609,9 @@ BOOT_DELEGATE = ('the two delegates are non-virtual members of the singleton wit
 BOOT_EXISTS = ('the check that the file exists answers true only through 0x0048C590 (the file device, not ported: it '
                'stops the program); the other answers are all tested')
 BOOT_GAP = ('TEST GAP: reachable, but no case does it (a second, older singleton destroyed while the instance is another; '
-            'the first listener registered, which nothing in this story does; a name past 0x40000 characters, which the '
-            'harness cannot run)')
+            'a name past 0x40000 characters, which the harness cannot run)')
+BOOT_LENGTH = ('the scan at 0x001E099C to 0x001E09A8 leaves its count at 0x40000 or less when it finds the text\'s end, '
+               'the only way to 0x001E09B0')
 BOOT_WRAP = 'the address of the member is never 0 (an object at 0xFFFFFFDC would wrap)'
 BOOT_NAME = ('a record is made only from a file in the player\'s dump, whose name (without "Archive/" or the region\'s '
              'folder) is far shorter than the string\'s 127 characters')
@@ -1620,9 +1624,9 @@ BOOT_SLOT44 = ('slot +0x44 of the render task (0x0048FDA4) is not ported: the ca
 # store of 0x0014A9B4 (read by nothing here), and 0x0048BAB8 with a decompressor in a list (nothing ported puts one
 # there). The record's archive, its name and its two bytes are compared by startup_archive (test_boot_archive.py).
 BOOT_WAIVE = (
-    _w(BOOT_GAP, (0x0014A8B4, 'held'), (0x0014A92C, 'failed'), *_runs(0x0014A930, 0x0014A954), (0x00688950, 'held'),
-       (0x00688A18, 'failed'), *_runs(0x00688A1C, 0x00688A44), (0x001E09A8, 'failed'), (0x001E09B4, 'failed'),
-       (0x001E09AC, 'run'), (0x001E09B8, 'run'), (0x00297CCC, 'failed'), (0x00297D7C, 'failed')) +
+    _w(BOOT_GAP, (0x0014A8B4, 'held'), (0x00688950, 'held'), (0x001E09A8, 'failed'), (0x001E09AC, 'run'),
+       (0x001E09B8, 'run'), (0x00297CCC, 'failed'), (0x00297D7C, 'failed')) +
+    _w(BOOT_LENGTH, (0x001E09B4, 'failed')) +
     [(0x0014A8EC, 'held'), (0x00688964, 'held')] +    # a registered listener always has its list
     _w(BOOT_WRAP, (0x0014AF00, 'held'), (0x0014AF08, 'held'), (0x0014AF60, 'held')) +
     _w(BOOT_GUARD, (0x001E1418, 'held')) +
@@ -1680,6 +1684,12 @@ def boot_records(c):
      (NORMAL, ['bsing 20000', 'bsing 20000', 'bsing 20000']),
      (NORMAL, ['bsing 20000', 'blis 0']),
      (NORMAL, ['bsing 20000', 'blis 1']),
+     # made up: the first listener connected (nothing here connects it), in a list with another node or in none, let go
+     # by its own destructor and by the singleton's
+     (NORMAL, ['bsing 20000', 'bjoin 0', 'blis 0', 'bjoined']),
+     (NORMAL, ['bsing 20000', 'bjoin 1', 'blis 0', 'bjoined']),
+     (NORMAL, ['bsing 20000', 'bjoin 0', 'bdel', 'bjoined']),
+     (NORMAL, ['bsing 20000', 'bjoin 1', 'bdel', 'bjoined']),
      (NORMAL, ['bsing 20000', 'binv 5']),
      (NORMAL, ['ktask r 20000', 'kinst', 'bsing 20000', 'binv 5']),
      (NORMAL, ['bsing 20000', 'brec 0 Boot.szs', 'brec 1 Boot.szs', 'brec 2 Boot.szs', 'brecf 4 Boot']),
@@ -2068,6 +2078,12 @@ def sound_commands(c):
     # 0x00258ED4: no sound; a sound; held
     cases += [one(p77, 'sm3e 0 3e800000'), one(p77, 'sm3h 0 5', 'sm3e 0 3e800000'),
               one(p77, 'sm3h 0 5', 'sm3 0 6a 1', 'sm3e 0 3e800000')]
+    # Made up: the second machine's lists with a count and nothing in them (0x00296D70, 0x00296A38), which their own
+    # erase and push never leave; and only two nodes of its three (0x00293CF0, 0x00293DA0), so the third's ramp is
+    # set through null
+    cases += [one('sm2w 1c 1', 'sm2w 2c 1', 'sm2w 3c 1', 'scmd 3 0', 'scmd 3 5', 'scmd b 0'),
+              (*ch('sm2w 164 2', 'sm3 0 38 40', 'sm3c 0 5'), 'fault@10c7f8'),
+              (*one(p77, 'bsing 4000', 'sscene 2', 'slab x', 'sm2w 164 2', 'sm3 0 38 1', 'sm3c 0 5'), 'fault@10c7f8')]
     # The first machine's setBit (0x00259CC4, set_flag_of_96): a bit of the first word, then of the second (the
     # first word overwritten); -1 and 0x40; 0x3F and a negative
     cases += [one('sbit 3', 'sbit 21'), one('sbit ffffffff', 'sbit 40'), one('sbit 3f', 'sbit 80000000')]
@@ -2525,17 +2541,14 @@ def _field_cases(one, p5):
     return cases
 
 
-# A list's count is never above 0 with the list empty: the lists change only through their own erase and push.
-SCMD_EMPTY = [(0x00296A90, 'held'), (0x00296DD8, 'failed'), (0x00296DDC, 'failed'), (0x00296DE0, 'held'),
-              (0x00296ED8, 'held'), (0x00296F90, 'held')]
 # 0x00296A40's index test against the five lists: it runs over the first three only.
 SCMD_THREE = [(0x00296A54, 'failed'), (0x00296A6C, 'failed'), (0x00296A78, 'failed')]
 # 0x0025B970's walk of the ring's list: its one caller (0x0025BDA4) returns before it for the id 0xFFFFFFFF, so the id
 # test never fails; and the walk's end is reached only after 0x0052EF04 (a stop) or with a count above 0 and the list
-# empty (as SCMD_EMPTY).
+# empty (as SCMD_EMPTY2).
 SCMD_RING = [(0x0025BA08, 'failed'), (0x0025BA0C, 'failed'), (0x0025BA2C, 'held')]
-# The walks of 0x0025BCE8, 0x00540568, 0x005405D4 and 0x0054030C end at once only with a count above 0 and the list empty (as
-# SCMD_EMPTY); 0x00297140's first free machine is never at address 0.
+# The walks of 0x0025BCE8, 0x00540568, 0x005405D4 and 0x0054030C end at once only with a count above 0 and the list empty, which
+# no caller leaves: the lists change only through their own erase and push. 0x00297140's first free machine is never at address 0.
 SCMD_EMPTY2 = [(0x0025BD2C, 'held'), (0x00540594, 'held'), (0x00540600, 'held'), (0x002971C0, 'held'),
                (0x00540334, 'held')]
 # 0x0025BCE8's two callers (0x0025BCAC from command 1, and 0x0025B970) pass the frames 0 and an id that is not
@@ -2563,18 +2576,15 @@ SCMD_PLAY = [(0x002944A8, 'held')]
 SCMD_HELD2 = [(0x00258578, 'failed'), (0x00258584, 'failed'), (0x00258590, 'held'), (0x00258D68, 'failed'),
               (0x00258D6C, 'held'), (0x00258D94, 'failed'), (0x00258DA0, 'failed'), (0x00258DA4, 'held'),
               (0x00258D88, 'held')]
-# Lists whose count is above 0 while empty (as SCMD_EMPTY), and a first free machine at address 0 (as SCMD_EMPTY2).
+# Lists whose count is above 0 while empty (as SCMD_EMPTY2), and a first free machine at address 0 (as SCMD_EMPTY2).
 SCMD_EMPTY3 = [(0x00293EF4, 'failed'), (0x00293EF8, 'held'), (0x00295E80, 'held'), (0x00295F20, 'held'),
                (0x00295D80, 'held'), (0x005402B8, 'held'), (0x005404B8, 'held'), (0x00540398, 'held')]
 # 0x00257528 tests +0x6A again after the state's change; no state's start changes it.
 SCMD_STATE = [(0x002579D0, 'held')]
-# The second machine keeps three nodes (as SCMD_NODES): 0x00293CF0's and 0x00293DA0's test for a third never fails.
-SCMD_NODES3 = [(0x00293CFC, 'failed'), (0x00293D00, 'failed'), (0x00293D04, 'held'), (0x00293DAC, 'failed'),
-               (0x00293DB0, 'failed'), (0x00293DB4, 'held')]
 # 0x004CDF40's one ported caller sets flag 0xA6 (bit 0xC2, never 0) on.
 SCMD_FLAG = [(0x004CDF58, 'held'), (0x004CDF78, 'held'), (0x004CDF7C, 'failed')]
 # The second machine's part. Every row of 0x007120E4 has a +4 of 0 or more (read from the player's code.bin), so
-# command 2's test of it never fails; a list whose count is above 0 while empty (as SCMD_EMPTY); 0x0029678C's index
+# command 2's test of it never fails; a list whose count is above 0 while empty (as SCMD_EMPTY2); 0x0029678C's index
 # test against the five lists (it runs over the first three); the second machine keeps four ramps, so 0x00296434's
 # test for a second never fails; 0x00294D18 tests +0x1A4 again with nothing between that changes it; 0x00320E80's
 # callers pass the players 4, 8, 9 and 10 (never below 0x04000000), and the prepare makes a volume ramp for every
@@ -2608,7 +2618,7 @@ SCMD_MASK = [(0x00296E08, 'failed'), (0x00296F2C, 'failed'), (0x00297044, 'faile
 # have tested for an entry (0x00539200). The second machine always has four ramps (0x00107018), so 0x00294F54's
 # third is always there; 0x00256878's callers pass 60 frames. 0x0010C7F8's ramps here have no delegate: its call of
 # one, in 0 frames, is covered by startup_sound_prepare. A list whose count is above 0 is never empty (as
-# SCMD_EMPTY).
+# SCMD_EMPTY2).
 SCMD_MACHINE1 = [(0x0053902C, 'held'), (0x0025BB54, 'held'),
                  (0x0025BB78, 'held'), (0x001E0690, 'held'), (0x0025B840, 'held'), (0x0025B848, 'run'),
                  (0x00294F5C, 'failed'), (0x00294F60, 'failed'), (0x00294F64, 'held'), (0x0025689C, 'held'),
@@ -2617,7 +2627,7 @@ SCMD_MACHINE1 = [(0x0053902C, 'held'), (0x0025BB54, 'held'),
 # The sound entries (docs/sound.md, "The sound entries"):
 # - 0x001E0098 and 0x001E0364 always get a handle: their callers (0x001E0090, 0x001E035C, 0x001E02B4) pass the entry's
 #   own (+0x20), and 0x00199C7C calls 0x001E0628 only with one; so begin's prepare for another handle never runs.
-# - A pool's or list's count is above 0 only with an entry in it (as SCMD_EMPTY): 0x002DEB3C, 0x00379B54, 0x0029767C,
+# - A pool's or list's count is above 0 only with an entry in it (as SCMD_EMPTY2): 0x002DEB3C, 0x00379B54, 0x0029767C,
 #   0x005704A4, 0x00379AF4, 0x0019A848.
 # - A free entry is never in a list: 0x002DEAD0 keeps a listed entry out of the free list, so the takers' loops
 #   (0x00199C7C, 0x0025BAE4) never meet a listed one.
@@ -2661,7 +2671,7 @@ SCMD_ENTRIES = [(0x001E00D8, 'held'), (0x001E0398, 'held'), (0x001E054C, 'failed
 # handlers"):
 # - Mountain, WaterFall and WaterFallPre call the record's auto-stop (0x0025B788) only once 0x00539200 found its
 #   entry.
-# - The pool's stops: a list whose count is above 0 is never empty (as SCMD_EMPTY); 0x002DF0B8's two callers pass 120
+# - The pool's stops: a list whose count is above 0 is never empty (as SCMD_EMPTY2); 0x002DF0B8's two callers pass 120
 #   and 300 frames, 0x002DF17C's one (0x0025B970) passes 0.
 # - The entry's setters 0x001DF5C4, 0x001DF80C and 0x001E02FC: their callers pass 0 or 60 frames, and an entry always
 #   has its five ramps (0x00109A64).
@@ -2677,9 +2687,9 @@ SCMD_FIELD = [(0x0025B790, 'held'), (0x002DF108, 'held'), (0x002DF1B8, 'held'), 
               (0x0025BE04, 'failed'), (0x0025BE08, 'failed'), (0x0025BE50, 'held')] + \
     _waive_runs(0x0025B798, 0x0025B798) + _waive_runs(0x001DF68C, 0x001DF68C) + _waive_runs(0x001DF980, 0x001DF980) + \
     _waive_runs(0x0025BE0C, 0x0025BE2C) + _waive_runs(0x0025BE7C, 0x0025BE90)
-SCMD_WAIVE = SCMD_FIELD + SCMD_ENTRIES + SCMD_MACHINE1 + SCMD_MASK + SCMD_MACHINE3 + SCMD_MACHINE2 + SCMD_EMPTY + SCMD_THREE + SCMD_RING + SCMD_EMPTY2 + SCMD_STOPPERS + SCMD_HELD + \
+SCMD_WAIVE = SCMD_FIELD + SCMD_ENTRIES + SCMD_MACHINE1 + SCMD_MASK + SCMD_MACHINE3 + SCMD_MACHINE2 + SCMD_THREE + SCMD_RING + SCMD_EMPTY2 + SCMD_STOPPERS + SCMD_HELD + \
     SCMD_TEXT + SCMD_NODES + SCMD_PLAY + SCMD_HELD2 + SCMD_EMPTY3 + SCMD_STATE + \
-    SCMD_NODES3 + SCMD_FLAG
+    SCMD_FLAG
 
 
 # The room music's choice (docs/sound.md, "Room music"): the chooser and every function it reaches, whole.
@@ -2701,7 +2711,7 @@ ROOM_WAIVE = ROOM_DATA + [
     (0x0052F104, 'failed'), (0x0052F164, 'held'), (0x0052F16C, 'held'), (0x0052F170, 'held'), (0x0052F174, 'held'),
     (0x0052F180, 'held'), (0x0052F190, 'held'), (0x0052F194, 'held'), (0x0052F198, 'held'), (0x0052F1A0, 'held'),
     (0x0052F1AC, 'held'), (0x0052F1DC, 'failed'), (0x0052F1E0, 'failed'), (0x0052F1E4, 'run'),
-    # A list whose count is above 0 while empty (as SCMD_EMPTY).
+    # A list whose count is above 0 while empty (as SCMD_EMPTY2).
     (0x005471E4, 'held'), (0x00540AA8, 'held'),
     # 0x00537DB4 reads the handle's sound again once it holds one: never null there.
     (0x00537DDC, 'failed'), (0x00537DE4, 'held'),
@@ -3846,30 +3856,17 @@ EFFECT_WAIVE = (
     # 0x003F8600 sets up only with the configuration's heap, which it checks is there: the set-up's own test of it
     # never finds it missing.
     [(0x003F7520, 'held')] +
-    # The renderer's set-up (0x003F3854) gets to its six lists only on its first success, and never runs again after
-    # it: each list is still empty then, with no heap (none to free, never the same heap or count), and its count is
-    # never 0 (18 words, or the state's, which always begin with the blend and mask commands).
-    [(a, 'run') for a in (0x003F3C1C, 0x003F3C20, 0x003F3C24, 0x003F3C28, 0x003F3CC8, 0x003F3CCC, 0x003F3CD0,
-                        0x003F3CD4, 0x003F3DDC, 0x003F3DE0, 0x003F3DE4, 0x003F3DE8, 0x003F3E60, 0x003F3E64,
-                        0x003F3E68, 0x003F3E6C, 0x003F3FF0, 0x003F3FF4, 0x003F3FF8, 0x003F3FFC, 0x003F4150,
-                        0x003F4154, 0x003F4158, 0x003F415C)] +
-    [(a, 'held') for a in (0x003F3C0C, 0x003F3CB8, 0x003F3DCC, 0x003F3E50, 0x003F3FE0, 0x003F4004, 0x003F4140,
-                        0x003F4164)] +
-    [(a, 'failed') for a in (0x003F3BF8, 0x003F3C04, 0x003F3C08, 0x003F3C18, 0x003F3C7C, 0x003F3C80, 0x003F3CA4,
-                        0x003F3CB0, 0x003F3CB4, 0x003F3CC4, 0x003F3D04, 0x003F3D08, 0x003F3DB8, 0x003F3DC4,
-                        0x003F3DC8, 0x003F3DD8, 0x003F3E1C, 0x003F3E20, 0x003F3E3C, 0x003F3E48, 0x003F3E4C,
-                        0x003F3E5C, 0x003F3EA0, 0x003F3EA4, 0x003F3FCC, 0x003F3FD8, 0x003F3FDC, 0x003F3FEC,
-                        0x003F4038, 0x003F403C, 0x003F412C, 0x003F4138, 0x003F413C, 0x003F414C, 0x003F4194, 0x003F4198)] +
+    # Each of the six lists the renderer's set-up (0x003F3854) makes has 18 words, or the state's, which always begin
+    # with the blend and mask commands: never 0.
+    [(a, 'held') for a in (0x003F4004, 0x003F4164)] +
+    [(a, 'failed') for a in (0x003F3C7C, 0x003F3C80, 0x003F3D04, 0x003F3D08, 0x003F3E1C, 0x003F3E20, 0x003F3EA0,
+                             0x003F3EA4, 0x003F4038, 0x003F403C, 0x003F4194, 0x003F4198)] +
     # With no room for the indices the vertices are freed: they were made just before, so they are always there.
     [(a, 'held') for a in (0x003F3F3C,)] +
     # The renderer's two attribute objects are made with no constant set, and its set-up sets none.
     [(a, 'run') for a in (0x003F3F94, 0x003F3F98, 0x003F3F9C, 0x003F3FA0, 0x003F3FA4, 0x003F40F4, 0x003F40F8,
                         0x003F40FC, 0x003F4100, 0x003F4104)] +
     [(a, 'failed') for a in (0x003F3F90, 0x003F40F0)] +
-    # 0x003F3668's only caller reaches it with neither table in VRAM: a failed placement leaves none, and a successful
-    # one is the set-up's last.
-    [(a, 'run') for a in (0x003F3690, 0x003F3694, 0x003F3698, 0x003F36B0, 0x003F36B4, 0x003F36B8)] +
-    [(a, 'failed') for a in (0x003F368C, 0x003F36AC)] +
     # The second table's place is never 0 when the first's was not: read where it is, it is the heap's block, and the
     # graphics allocator (0x001B7C24) hands out VRAM from a cursor with no limit, so after the first table's 0x2B0
     # bytes from a multiple of 0x20 it never rounds to 0.
@@ -3895,6 +3892,10 @@ def effect_setup(c):
                'ecfg 1 1 1 1 1 0 0 0 0 0')]
     cases += [(NORMAL, ['run', 'eheap 40000', small, 'esys', 'ecfg 1 2 1 1 1 0 0 0 5', 'esys'])]
     cases += [(NORMAL, ['run', 'eheap 40000 0', small, 'esys'])]
+    # The renderer set up again, which no caller asks: its lists, blocks and tables there already (kept, or the old given
+    # back first when a list's count or the blocks changed), the tables in VRAM bank A, in bank B or where they are
+    cases += [(NORMAL, ['run', 'eheap 40000', cfg, 'esys', 'eredo 0', 'eredo 1', 'eredo 2'])
+              for cfg in (small, 'ecfg 2 2 3 4 1 0 1 2 0', 'ecfg 2 2 3 4 1 0 1 0 0')]
     cases += [(NORMAL, ['run', 'eheap 40000', small, 'efill %x' % k, 'esys']) for k in range(0, 0x10000, 0x200)]
     cases += [(NORMAL, ['run', 'eheap 40000', small, 'esys'] +
                ['eword %x %x %x' % (lo, hi, 0x100 + lo) for lo, hi in ((0, 0), (7, 0), (3, 0), (8, 0), (9, 0),
@@ -3975,10 +3976,8 @@ RESOURCE_WAIVE = (
     [(0x003F9618, 'held'), (0x003F96C0, 'held'), (0x003F9780, 'held')] +
     # The primitives' table is made only for a count above 0 (0x003F87E8)
     [(0x003F9858, 'failed'), (0x003F985C, 'failed'), (0x003F9860, 'held')] +
-    # 0x003F6EC0 is reached only from 0x003F41C8, which has checked the same two words; its +0x0C is set (0x003F6F5C)
-    # whenever its +0x04 and +0x08 are, so 0x003F6F80 never gives a shader back
-    [(0x003F6ED0, 'failed'), (0x003F6ED4, 'failed'), (0x003F6ED8, 'held'), (0x003F6FA4, 'failed')] +
-    _runs(0x003F6FA8, 0x003F6FB4) +
+    # 0x003F6EC0 is reached only from 0x003F41C8, which has checked the same two words
+    [(0x003F6ED0, 'failed'), (0x003F6ED4, 'failed'), (0x003F6ED8, 'held'), ] +
     # The copy to VRAM is called only for areas 1 and 2
     [(0x003F9AD4, 'failed')] +
     # The tiling as 0x003EEF24 calls it: a source and a destination (checked there), formats 0x64 and 0x65 only
@@ -4034,6 +4033,10 @@ def effect_resource(c):
                   [(1, 4, 1, 2), (0, 0, 0, 0), (2, 3, 1, 0)],
                   [{'count': 3, 'colors': ('copy', 48), 'tex': 24}, {'count': 2}])
     cases += [(NORMAL, base + [again, 'eres 0 1', 'eres 0 1'])]
+    # The mark of the first shader's binary cleared, which nothing does: the release gives the binary back, one in a
+    # block of the heap's; then one still in the file, which the heap cannot unlink
+    cases += [(NORMAL, base + [again, 'eres 0 1', 'eunset 0 0 1', 'eres 0 1'])]
+    cases += [(NORMAL, base + [again, 'eres 0 1', 'eunset 0 0 0', 'eres 0 1'], 'fault@10f204')]
     cases += [(NORMAL, base + [_ptcl([], []), 'eres 0'])]
     # Sets with no shaders or primitives; emitters of type 1 without bit 0 of +0x548, and type 0 with it; the command
     # tables' headers that differ from "MATC" in each of its four bytes; textures that do not tile (sizes not a multiple
@@ -4341,11 +4344,14 @@ ROOT_PREPARE_CASES = [
     # prepare runs (the primitive renderer, adjustAllHeaps and +0x10C); the next calc enters the root task (its slots)
     # and faults asking for the first scene (0x0014ADB4): no render task, so no fader set.
     (ROOT_PREPARE_BASE + ['rpskip', 'bcalc', 'bcalc', 'acalc', 'lsleep 1', 'bcalc'], 'fault@14a368'),
+    # The same with one root heap in the array (main makes two): TaskRender's one entry, in the root task's first heap.
+    (ROOT_PREPARE_BASE + ['rpskip', 'bcalc', 'rroots 1', 'bcalc', 'acalc', 'lsleep 1', 'rroots 2', 'bcalc'],
+     'fault@14a368'),
 ]
 ROOT_FRAMEWORK = 'the task manager\'s framework is always set, and always the AppFramework'
 ROOT_SOUND = 'the sound system\'s singleton is made by main before the run (0x0058806C faults when it is not)'
-ROOT_HEAPS = ('the root task has two heaps (main\'s two root heaps): its count is never 0 or 1, so every heap entry is '
-              'adjusted and entry 1 gets heap 1')
+ROOT_HEAPS = ('with no root heap at all the prepare never gets here: its first request (the input task\'s) makes its task in a '
+              'heap 0x0049CEC8 never set, whatever the stack held')
 ROOT_NONE = ('the input task\'s request always makes its task (the heap has room), and Singleton00716638 is made once, in a '
              'heap with room')
 ROOT_ATTACH = ('a task asking for its own place (+0x61) or with no parent, and pausing (0x0048D02C), are not ported: every '
@@ -4356,8 +4362,7 @@ ROOT_PREPARE_WAIVE = (_w(ROOT_GUARD, (0x004ECA68, 'held'), (0x004ECA78, 'held'),
                          (0x004ECCC0, 'held'), (0x004ECCD4, 'held'), (0x0048E780, 'held'), (0x0048E790, 'held'))
                       + _w(ROOT_FRAMEWORK, (0x004ECA98, 'held'), (0x004ECAB0, 'failed'), (0x004ECAB4, 'run'))
                       + _w(ROOT_SOUND, (0x004ECB90, 'held'))
-                      + _w(ROOT_HEAPS, (0x004ECC40, 'failed'), (0x004ECC44, 'held'), (0x004ECC74, 'failed'),
-                           (0x004ECC78, 'held'), (0x004ECC80, 'failed'))
+                      + _w(ROOT_HEAPS, (0x004ECC40, 'failed'), (0x004ECC44, 'held'))
                       + _w(ROOT_NONE, (0x0048E7B0, 'held'), (0x0048C1B0, 'held'), (0x0048C1C8, 'held'))
                       + _w(ROOT_ATTACH, (0x0048CF98, 'failed'), (0x0048CFA0, 'failed'), (0x0048D028, 'failed'))
                       + _w(SCENE_PAUSE, (0x0048D070, 'held'))
@@ -4418,10 +4423,11 @@ MESSAGE_FUNCTIONS = [(0x002C3034, 100), (0x004AE0E0, 100), (0x002C3304, 408), (0
 MESSAGE_ROOM = (0x20, 0x30, 0x100, 0x140, 0xA84, 0x2396, 0x3560, 0x3578, 0x3598, 0x5B60, 0x5F00, 0x5F06, 0xC004)
 MSG_FILES = ("the player's Message.byaml and FlowChart.byaml: every key there, every list longer than one, every "
     'entry a string (or a name and a number), every name under 0x30 characters (so under 0x40000), and '
-    'every Load/Boot name in the file list')
+    "every Load/Boot name in the file list (FlowChart.byaml's Table without them is made up: MADE_UP_FLOWS)")
 MSG_POOLS = "literal pools and texts inside the functions' ranges"
 MSG_GETTERS = ("0x00490724 asks LibMessageStudio's getters for a place only below the count it just read from the "
-    'same section, so a missing section, a place past the count and a null place never reach them')
+    'same section, so a missing section, a place past the count (but the colors\', asked alone: \'rcol\') and a null '
+    'place never reach them')
 MSG_FOUR = '0x0011F2BC compares every section type as four letters: an odd or empty count never occurs'
 MSG_FORMAT = "every formatted path fits its 64 bytes and the host's vsnprintf reports no error"
 MSG_PAD = "the holder's command list is the same length every time: one padding"
@@ -4432,21 +4438,17 @@ MSG_FIRST_FAULT = ("with no room for a message file's object the original faults
     'null test')
 MSG_TREE_RULES = ("the trees' own rules: below its most a tree always has a free node, a tree is full only with "
                   "every name in or with no nodes (so the start-up's find never finds), a new node is never already "
-                  'in the tree, the colours flip only on a black node with two red children, and the compare is '
-                  'always given 0x40000 and two different texts shorter than that')
+                  'in the tree, the color flip finds its children red (0x00688078 and 0x00688090 check both just '
+                  'before), and the compare is always given 0x40000 and two different texts shorter than that')
 MSG_SIZES = "a flow file's name's size is its length plus one: never 0 or less, never at most its length"
 MSG_COPIES = "the file list holds copies of the names, never the Load/Boot list's own text"
 MESSAGE_WAIVE = (_w(MSG_FILES, (0x004AE200, 'held'), (0x004AE218, 'held'), (0x004AE244, 'failed'), (0x004AE248,
                  'failed'), (0x004AE250, 'held'), (0x004AE280, 'held'), (0x004AE2A8, 'held'), (0x004AE3F0, 'failed'),
-                 (0x004AE3F4, 'run'), (0x004AE3FC, 'failed'), (0x004AE400, 'run'), (0x004AE410, 'held'), (0x004AE8F4,
-                 'held'), (0x004AE90C, 'held'), (0x004AE954, 'held'), (0x004AE97C, 'held'), (0x004AE9DC, 'failed'),
+                 (0x004AE3F4, 'run'), (0x004AE3FC, 'failed'), (0x004AE400, 'run'), (0x004AE410, 'held'), (0x004AE9DC, 'failed'),
                  (0x004AE9E0, 'run'), (0x004AE9E8, 'failed'), (0x004AE9EC, 'run'), (0x004AEA4C, 'failed'),
                  (0x004AEA50, 'run'), (0x004AEA58, 'failed'), (0x004AEA5C, 'run'), (0x004AEAC8, 'failed'),
-                 (0x004AEACC, 'run'), (0x004AEAD4, 'failed'), (0x004AEAD8, 'run'), (0x004AEB5C, 'held'), (0x004AEB74,
-                 'held'), (0x004AEBAC, 'failed'), (0x004AEBB4, 'failed'), (0x004AEBB8, 'held'), (0x004AEBE8,
-                 'failed'), (0x004AEBF0, 'held'), (0x004AEC14, 'held'), (0x004AEC88, 'held'), (0x004AECA8, 'held'),
-                 (0x004AED64, 'failed'), (0x004AED68, 'run'), (0x004AED70, 'failed'), (0x004AED74, 'run'),
-                 (0x004AED84, 'held'), (0x004AEE3C, 'held'), (0x004AEE54, 'held'), (0x004AEE78, 'held'), (0x004AEFB0,
+                 (0x004AEACC, 'run'), (0x004AEAD4, 'failed'), (0x004AEAD8, 'run'), (0x004AEBAC, 'failed'), (0x004AEBB4, 'failed'), (0x004AEBB8, 'held'), (0x004AED64, 'failed'), (0x004AED68, 'run'), (0x004AED70, 'failed'), (0x004AED74, 'run'),
+                 (0x004AED84, 'held'), (0x004AEE3C, 'held'), (0x004AEE78, 'held'), (0x004AEFB0,
                  'failed'), (0x004AEFBC, 'failed'), (0x004AEF40, 'held'))
                  + _w(MSG_POOLS, (0x004AE4B4, 'run'), (0x004AE4B8, 'run'), (0x004AE4BC, 'run'), (0x004AE4C0, 'run'),
                  (0x004AE4C4, 'run'), (0x004AE4CC, 'run'), (0x004AE4D0, 'run'), (0x004AE4D8, 'run'), (0x004AE4DC,
@@ -4467,7 +4469,7 @@ MESSAGE_WAIVE = (_w(MSG_FILES, (0x004AE200, 'held'), (0x004AE218, 'held'), (0x00
                  'failed'), (0x0011E6E4, 'run'), (0x0011E6F4, 'held'), (0x0011E708, 'held'), (0x0011E718, 'failed'),
                  (0x0011E71C, 'failed'), (0x0011E720, 'run'), (0x0011E730, 'held'), (0x0011E744, 'held'), (0x0011E754,
                  'held'), (0x0011E768, 'run'), (0x0011E76C, 'run'), (0x0011E7D4, 'held'), (0x0011E7D8, 'held'),
-                 (0x0011E7EC, 'held'), (0x0011E7F0, 'held'), (0x0011E9AC, 'held'), (0x0011E9C0, 'held'), (0x0011E9D0,
+                 (0x0011E9AC, 'held'), (0x0011E9C0, 'held'), (0x0011E9D0,
                  'held'), (0x0011E9E4, 'run'), (0x0011E9E8, 'run'), (0x0011EA70, 'held'), (0x0011EA84, 'held'),
                  (0x0011EA94, 'failed'), (0x0011EA98, 'failed'), (0x0011EA9C, 'run'), (0x0011EAF0, 'held'),
                  (0x0011EB04, 'held'), (0x0011EB14, 'failed'), (0x0011EB18, 'failed'), (0x0011EB1C, 'run'))
@@ -4487,8 +4489,7 @@ MESSAGE_WAIVE = (_w(MSG_FILES, (0x004AE200, 'held'), (0x004AE218, 'held'), (0x00
                  + _w(MSG_FIRST_FAULT, (0x004AE334, 'held'))
                  + _w(MSG_TREE_RULES, (0x004AE360, 'held'), (0x004AE364, 'held'), (0x004AE488, 'failed'), (0x004AE48C,
                  'run'), (0x004AE490, 'run'), (0x004AECD8, 'held'), (0x004AECDC, 'held'), (0x004AEDF4, 'held'),
-                 (0x004AEDF8, 'held'), (0x004AEDFC, 'held'), (0x00687FA0, 'held'), (0x006880A0, 'failed'),
-                 (0x006880A4, 'held'), (0x006880B8, 'held'), (0x006880BC, 'failed'), (0x006880D0, 'held'),
+                 (0x004AEDF8, 'held'), (0x004AEDFC, 'held'), (0x00687FA0, 'held'), (0x006880B8, 'held'), (0x006880BC, 'failed'), (0x006880D0, 'held'),
                  (0x006880D4, 'failed'), (0x006914F0, 'failed'), (0x006914F4, 'failed'), (0x006914F8, 'held'),
                  (0x00691538, 'failed'), (0x00691958, 'held'), (0x00691960, 'held'), (0x00691964, 'held'),
                  (0x00691968, 'held'), (0x00691974, 'held'), (0x006919CC, 'failed'))
@@ -4521,6 +4522,15 @@ def _attributes(*attributes):
     return _counted(len(attributes), *(struct.pack('<B3xi', t, off) for t, off in attributes))
 
 
+def _flow(**table):
+    """'rflow' with a FlowChart.byaml of this Table, and nothing for the start-up to load."""
+    return 'rflow ' + _Byaml({'Table': table, 'Load': {'Boot': []}}).bytes().hex()
+
+
+# Files and entries; no files, no File, no entries, no Entry; entries that are not lists, or not a name and a number
+MADE_UP_FLOWS = [_flow(File=['one', 'two'], Entry=[['e1', 3], ['e2', 4]]), _flow(File=[], Entry=[['e1', 3], ['e2', 4]]),
+                 _flow(Entry=[['e1', 3], ['e2', 4]]), _flow(File=['one'], Entry=[]), _flow(File=['one']),
+                 _flow(File=['one', 5], Entry=[['e1', 3], 5, ['e2', 'x'], [4, 4]])]
 PROJECT = b'MsgPrjBn'
 # Made-up message projects: every section, the colors, styles (-1 and other negatives in each word) and attributes;
 # none; each list empty; each count negative; and the lists alone after an odd-sized section, a three-letter type and
@@ -4565,6 +4575,7 @@ def messages(c):
     cases = [(NORMAL, render + ['rbuf'], None), (NORMAL, render + ['rbuf', 'rbuf'], None)]
     language = render + ['brec 1 LanguageBoot.szs']
     cases += [(NORMAL, language + ['rmsg'], None), (NORMAL, language + ['rmsg', 'rmsg'], None)]
+    cases += [(NORMAL, language + ['rmsg'] + MADE_UP_FLOWS)]
     cases += [(NORMAL, render + ['rfill %x' % k, 'rbuf']) for k in (0, 0x27, 0x28, 0x100, 0x200, 0x300)]
     cases += [(NORMAL, language + ['rfill %x' % k, 'rmsg']) for k in (0, 0x67, 0x68, 0x100)]
     cases += [(NORMAL, language + ['rfill %x' % (0xF4 + r), 'rmsg']) for r in MESSAGE_ROOM]
@@ -4573,12 +4584,17 @@ def messages(c):
         made_up += ['rpset ' + data, 'rproj %d' % (i & 1), 'rpset ' + data, 'rproj %d' % (1 - (i & 1))]
     for i, data in enumerate(MESSAGE_FILES):
         made_up += ['rtset ' + data, 'rtxt %d' % (i & 1), 'rtset ' + data, 'rtxt %d' % (1 - (i & 1))]
+    # a project's colors asked for alone, at each place, past the last and before the first
+    made_up += ['rpset ' + PROJECTS[0], 'rproj 1'] + ['rcol ' + i for i in ('0', '1', '2', '3', '4', '7fffffff', 'ffffffff')]
     cases += [(NORMAL, made_up)]
     trees = render + ['rtree 0 0', 'rput a 1']   # no nodes: a full tree, the key not found in an empty one
     for kind, puts in ((0, TREE_PUTS), (1, TREE_PUTS[:8])):
         trees += ['rtree 6 %d' % kind] + ['rput %s %x' % p for p in puts]
     trees += ['rtree 8 0'] + ['rput %s %x' % (k, i) for i, k in enumerate('abcdefgh')]      # in order: rotations
     trees += ['rtree 8 1'] + ['rput %s %x' % (k, i) for i, k in enumerate('hgfedcba')]      # the other way
+    for kind in (0, 1):   # a black node over two red ones, which no put leaves: a put below flips their colors
+        trees += ['rtree 8 %d' % kind] + ['rput %s %x' % (k, i) for i, k in enumerate('abcdefg')]
+        trees += ['rtred b 1', 'rtred a 1', 'rtred c 1', 'rput c 9']
     trees += ['rtree 3 0', 'rput %s 1' % ('k' * 0x30 + 'X'), 'rput %s 2' % ('k' * 0x31), 'rput %s 3' % ('k' * 0x2F),
               'rput %s 4' % ('k' * 0x40)]   # keys cut to 0x30 characters: the second takes the first's place
     cases += [(NORMAL, trees)]

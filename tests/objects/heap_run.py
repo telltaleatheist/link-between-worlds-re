@@ -51,6 +51,12 @@ doesn't exist (or is destroyed) answers '-' on both sides.
                                     0x00580270 getFreeSize, 0x0058035C getMaxAllocatableSize, 0x0058073C isInclude,
                                     0x0049C924 adjust; '-' (no call) for a frame heap whose adjust has the original write
                                     over its object (adjust_overwrites)
+  ('k', h, lists)                   adjust with the free (lists 1), used (2) or both (3) lists' own ends made null, their
+                                    counts kept, and put back after: a state nothing makes. '-' (no call) for a frame
+                                    heap, and for the used list with more than one block, whose sort faults
+  ('e', put, links)                 0x0010F1F8 on a made-up list node with a node before it (links 1), after it (2), both
+                                    (3) or none, or (put 1) 0x0010F1DC putting a fourth node before it: the four nodes'
+                                    links
 
 What an operation destroys is worked out on each side from its own heaps before it, by one rule: destroying a heap destroys
 it and, emptying it (freeAll) destroys, every heap and disposer that belongs to it (as a disposer) or lives in its memory, and
@@ -85,6 +91,7 @@ SOURCES = CLI_SOURCES + ['tests/objects/heap_run.py', 'tests/native/quiet_faults
                          'src/game/common/not_ported.h', 'src/game/sdk/ctr_host.h']
 
 BASE = arm_original.HEAP
+NODES = BASE + 0x380                 # the four list nodes of 'e' operations
 ARENAS = BASE + 0x400                # the arenas of 'A' operations, {start, size} each
 CB_OBJ = BASE + 0x040                # the callback object; its vtable's slot 0 is a stub
 CB_VT = BASE + 0x050
@@ -111,7 +118,7 @@ F = dict(create_at=0x0010CC7C, create=0x0010B954, alloc=0x0049CBE4, free=0x0049C
          resize_front=0x0049C334, free_all=0x0049CB68, free_size=0x00580270, max_size=0x0058035C,
          include=0x0058073C, adjust=0x0049C924, destroy=0x0049CAF8, dispose=0x0049B044, find_in=0x0010EF18,
          find=0x0010E2A4, init_size=0x0010D978, init_arena=0x0010D8FC, disposer=0x0010DA7C, disposer0=0x0010CE7C,
-         disposer_dtor=0x004A1520)
+         disposer_dtor=0x004A1520, insert_front=0x0010F1DC, erase=0x0010F1F8)
 # A frame heap's functions, by the ExpHeap function each stands for
 FRAME = dict(create=0x004A107C, alloc=0x004A0E58, free=0x004A0C38, resize_back=0x004A0C28, resize_front=0x004A0C30,
              free_all=0x004A0DC8, free_size=0x00580E64, max_size=0x00580EC4, include=0x00580F4C, adjust=0x004A0C3C,
@@ -385,6 +392,18 @@ class _Original:
                 return '-'
             self.call('disposer_dtor', [self.bares[j]['obj']])
             return '.' + self.bury(set(), {j})
+        if kind == 'e':
+            at = [NODES + 8 * i for i in range(4)]
+            links = [[0, 0] for _ in at]
+            if a[1] & 1:
+                links[1][0], links[0][1] = at[0], at[1]
+            if a[1] & 2:
+                links[1][1], links[2][0] = at[2], at[1]
+            self.o.write(NODES, struct.pack('<8I', *sum(links, [])))
+            self.call(*(('insert_front', [at[1], at[3]]) if a[0] else ('erase', [at[1]])))
+            words = struct.unpack('<8I', self.o.read(NODES, 32))
+            name = lambda w: '%d' % at.index(w) if w else '-'
+            return ''.join(name(words[2 * i]) + name(words[2 * i + 1]) + '.' for i in range(4))
         if kind == 'h':
             g, o, mode = a
             if mode == 1:
@@ -506,6 +525,17 @@ class _Original:
             if self.adjust_overwrites(h):
                 return '-'
             return '%x' % self.call_on(h, 'adjust', [obj])
+        if kind == 'k':
+            if self.heaps[h]['kind'] == 'Z' or (a[1] & 2 and self.u32(obj + 0x90) > 1):
+                return '-'
+            broken = [obj + at for i, at in enumerate((0x78, 0x88)) if a[1] >> i & 1]
+            kept = [self.o.read(at, 8) for at in broken]
+            for at in broken:
+                self.o.write(at, bytes(8))
+            r = self.call('adjust', [obj])
+            for at, links in zip(broken, kept):
+                self.o.write(at, links)
+            return '%x' % r
         raise RuntimeError('an operation the tests do not know: %r' % (op,))
 
     def callbacks(self):

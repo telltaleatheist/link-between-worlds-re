@@ -73,21 +73,16 @@ WAIVE = (
      (0x002C3E44, 'failed'), (0x002C3E78, 'failed'), (0x002C3E7C, 'held'), (0x002C3E80, 'failed')] +
     # 0x002335E0: its one caller always gives a heap (the current one when +0x28 is null); the second half is reached
     # only from the loop's end (r5 1); the search only reads below the count, its answer is never -1 and always below
-    # the count; a model with culling records has one
-    # for each mesh (1,228 of 1,228 in the dump), so the runs are never 0
+    # the count
     [(0x002335FC, 'held'), (0x00233600, 'held'), (0x00233804, 'held'), (0x002336A4, 'held'), (0x002336B0, 'held'),
      (0x002336B4, 'held'), (0x00233620, 'failed'), (0x00233624, 'held'),
-     (0x00233658, 'failed'), (0x0023365C, 'failed'), (0x00233660, 'held'), (0x00233744, 'held')] +
+     (0x00233658, 'failed'), (0x0023365C, 'failed'), (0x00233660, 'held')] +
     # no room for the runs (0x00566E28 from address 0) or the bytes (0x002335E0): with the heap's one free block
     # probed from 0x2C0 to 0x6C0 bytes (0x10 apart near the edge), the boxes (0xF0 bytes) had no room up to 0x4F0 and
     # every block of both halves found room from 0x500 on, the smaller blocks fitting where the boxes did not
-    [(0x00566E9C, 'held'), (0x0023374C, 'held'), (0x00233770, 'failed'), (0x0023377C, 'held'),
-     (0x002337CC, 'held')] +
+    [(0x00566E9C, 'held'), (0x0023374C, 'held'), (0x00233770, 'failed'), (0x002337CC, 'held')] +
     # 0x001B7F54: the init calls it right after 0x001B8048 took the entry for the instance
     [(0x001B7F84, 'held'), (0x001B7F9C, 'held')] +
-    # 0x00566D08 and 0x00566E28: a model with bit 2 has records (as above)
-    [(0x00566D68, 'held'), (0x00566D9C, 'failed'), (0x00566DA0, 'held'), (0x00566E8C, 'held'),
-     (0x00566ED4, 'held')] +
     # 0x00567198: whether a node is inside is 0 or 1, never below 0; a run is extended only below a node a plane
     # crossed, so the second part always has planes
     [(0x0056734C, 'failed'), (0x005674E0, 'failed'), (0x0056740C, 'held')])
@@ -165,6 +160,7 @@ def edge_view(sides):
 QUICKSAND = 'World/Actor/Quicksand.bch'
 CULL_SAND = BASE + HOLDER + ['brec 2 DungeonSand1.szs'] + full(QUICKSAND, dev='a2')
 CULL = BASE + HOLDER + ['brec 2 DungeonWater2.szs'] + full(WATER, dev='a2')
+NO_RECORDS = lambda *pokes: BASE + HOLDER + ['brec 2 DungeonWater2.szs'] + full(WATER, *pokes, dev='a2')
 CULL_VR = BASE + HOLDER + ['brec 2 ActorCommon.szs'] + full(VR_BLACK, dev='a2')
 
 CASES = [
@@ -254,6 +250,11 @@ CASES = [
     (CULL + ['minst 1 0 1 0 0 0 h H'], None),
     (CULL + ['minst 1 1 1 0 0 0'], None),
     (CULL_VR + ['minst 1 1 1 0 0 0'], None),
+    # made up: WaterFlowB1Ea with no culling records (their count at 0x288), and with no meshes too (0x260): nothing to
+    # cull; its meshes with no records are culled from no records, the first one's answer written at address 8. (Every
+    # model of the dump with bit 2 has a record for each mesh.)
+    (NO_RECORDS((0x288, 0), (0x260, 0)) + ['minst 1 1 1 0 0 0', 'minst 0 0 1 0 0 0'], None),
+    (NO_RECORDS((0x288, 0)) + ['minst 1 1 1 0 0 0'], 'fault@568920'),
     # type 0 on them; its layer set again with +0x154 below 1.0, negative, 1.0 and NaN (its bits as a number)
     (CULL + ['minst 0 0 1 0 0 0', 'minst 0 1 1 0 0 0', 'mlayer 7 3f000000', 'mlayer ff bf800000', 'mlayer 1 3f800000',
              'mlayer 2 7fc00000'], None),

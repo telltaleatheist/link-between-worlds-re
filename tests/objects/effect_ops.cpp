@@ -520,7 +520,7 @@ bool effectOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
     std::stringstream in(text);
     std::string op;
     in >> op;
-    static const char* const kOps[] = {"eheap", "efill", "ecfg", "esys", "eword", "erec", "esine", "ehold", "emake", "egpu", "evram", "efile", "eres"};
+    static const char* const kOps[] = {"eheap", "efill", "ecfg", "esys", "eredo", "eword", "erec", "esine", "ehold", "emake", "egpu", "evram", "efile", "eres", "eunset"};
     bool known = false;
     for (const char* k : kOps)
         known = known || op == k;
@@ -542,6 +542,19 @@ bool effectOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
             for (uint32_t i = 0; i < gFileSize; ++i)
                 gFile[i] = uint8_t(std::stoul(h.substr(2 * i, 2), nullptr, 16));
         answer = hex(addr(gFile));
+        heaps.push_back(gHeap);
+        return true;
+    }
+    if (op == "eunset") {   // resource x(1)'s shader x(0) not marked, and with x(2) its binary a block of the heap
+        EffectShader* const sh = gSystem->resources[x(1)]->shaders[x(0)];
+        sh->set = 0;
+        if (x(2)) {
+            sh->binary.host = static_cast<uint8_t*>(sead::allocFromHeap(0x40, gHeap, 0x80, 0x40));
+            sh->binary.address3ds = addr(sh->binary.host);
+            answer = hex(sh->binary.address3ds);
+        } else {
+            answer = "0";
+        }
         heaps.push_back(gHeap);
         return true;
     }
@@ -613,6 +626,21 @@ bool effectOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         if (gSystem)
             writeSystem(image, *gSystem);
         globals(image);
+        blocks = print(image);
+        heaps.push_back(gHeap);
+        return true;
+    }
+    if (op == "eredo") {   // the renderer's set-up again, its done byte cleared (startup_effect.py)
+        gRenderer->ready = 0;
+        for (CommandCopy* lists : {gRenderer->lists, gRenderer->lists2})
+            for (int i = 0; i < 3; ++i)
+                if (x(0) == 1)
+                    lists[i].count = 1;
+                else if (x(0) == 2)
+                    lists[i].list = nullptr;
+        answer = hex(gRenderer->setUp(&gAdapter, gSystem->m4F0, uint8_t(gSystem->m4EC)));
+        BlockImage image;
+        renderer(image, *gRenderer);
         blocks = print(image);
         heaps.push_back(gHeap);
         return true;

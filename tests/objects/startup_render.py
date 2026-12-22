@@ -66,6 +66,17 @@ docs/render-task.md) on the original's side of startup_run.py, after main and th
                      current: what 'rmsg' compares of a project, the object's block whole
   'rtxt h'           0x00490988 on the message file's object and file, the same way: the object's block whole, its
                      LibMessageStudio message and section table
+  'rtred key color [c]'  made up: the color of the texture tree's node of that key ('rcre''s archive's with c), or of
+                     'rtree''s, set (1 red)
+  'rattach root'     'rcre''s accessor attached to its archive again (0x003FF1AC) at this folder (hex)
+  'rregf name'       the layout archives' factory registered again (0x0048B8B8) under this extension: the extension kept,
+                     the factories' count and whether the factory is their first
+  'rcol i'           0x0011E7CC on the last project 'rproj' read, the color i (hex, a negative one as 32 bits): what it
+                     answers and the four bytes (aa unwritten)
+  'rflow hex'        made up: 0x004AE81C again on the message manager, its file list and entries cleared first, with the
+                     bytes `hex` over the start of FlowChart.byaml's in its archive in memory: the
+                     files' count ('-' after it with no array for them), each one's name, size and state, and the
+                     entries' tree as 'rput' gives one
   'rtree n k'        a tree map (0x14 bytes) with n nodes from the task's heap, its nodes as the message manager's
                      (k 0 the flow entries', 1 the message files'), made as 0x004AE81C makes them inline
   'rput key value'   the key and value put in it as 0x004AE81C puts them inline (0x00687F18 to insert, 0x0069149C to
@@ -81,8 +92,10 @@ docs/render-task.md) on the original's side of startup_run.py, after main and th
   'rcfg f'           nn::cfg answering the stereo camera settings' read (0x00108630, between 0x0010140C and 0x001024E0,
                      each returning at once) with the bytes f + i, logged 'cs:'
   'rpskip'           a test-only cut: from now on the root task's prepare makes no render task (its call of createTask
-                     at 0x004ECCAC skipped, null its answer), logged 'RP:', so it runs past the render task's prepare,
-                     which is not ported to its end (startup_prepare_thread; docs/startup-world.md)
+                     at 0x004ECCAC skipped, null its answer), logged 'RP:' with the argument's first two heap entries
+                     (their parent heap and shrink byte), so it runs past the render task's prepare, which is not ported
+                     to its end (startup_prepare_thread; docs/startup-world.md)
+  'rroots n'         made up (main's two root heaps are always there): the root heap array's count (0x0079E048) set to n
   'rasset c'         the asset singleton made in the task's heap (0x00272570; c 1: its instance pointers cleared
                      first, so the filter's holder is there already): its address; then the singleton, its
                      environments, the post-effect filter's holder, the filter and its task, and the two singletons'
@@ -228,11 +241,11 @@ import startup_scene
 import startup_sound
 
 OPS = ('rtask', 'rprep', 'rpwire', 'rinst', 'r70a', 'rfaders', 'rfmk', 'rscene', 'rsenter', 'rfexec', 'rfirst', 'rbefore', 'rent', 'rfs', 'rts', 'rmtat', 'rtpar', 'rt61', 'rroot', 'rosel', 'ros', 'ropar', 'ropd', 'ro61', 'rmk', 'rvp', 'rslot', 'rmt', 'rpos', 'rtgt', 'rvram', 'rcur', 'rhold', 'rreset', 'rtab',
-       'rsym', 'runi', 'rfind', 'rfill', 'rgx', 'rsing', 'rcfg', 'rm1c', 'rcull', 'rsleep', 'rpskip', 'rasset', 'rdata', 'renv', 'rsw', 'rclr', 'rfset', 'rdef', 'rlcut', 'rlight', 'rlbuf', 'rlent', 'rltab', 'rcam', 'rshd', 'rnames', 'rgrp', 'rload', 'rshw',
-       'rlword', 'rlbyte', 'rlname', 'rlredo', 'rlstate', 'rlblend', 'rlyo', 'rlyt', 'rarc', 'rshb', 'rlytn', 'rtex', 'rtmax', 'rcre', 'rlay', 'rfmsg', 'rntext', 'rlabel', 'ruinfo', 'rfit', 'rreuse', 'rdefer', 'rcolor', 'rring', 'rkern', 'rtabl', 'rwrite', 'rfarc', 'rldraw', 'rldrawg', 'rldrawer', 'rtdraw', 'rtbox', 'rtmat', 'rpad', 'rplace', 'rldframe', 'rlwmat', 'rpat', 'rfree',
+       'rsym', 'runi', 'rfind', 'rfill', 'rgx', 'rsing', 'rcfg', 'rm1c', 'rcull', 'rsleep', 'rpskip', 'rroots', 'rasset', 'rdata', 'renv', 'rsw', 'rclr', 'rfset', 'rdef', 'rlcut', 'rlight', 'rlbuf', 'rlent', 'rltab', 'rcam', 'rshd', 'rnames', 'rgrp', 'rload', 'rshw',
+       'rlword', 'rlbyte', 'rlname', 'rlredo', 'rlstate', 'rlblend', 'rlyo', 'rlyt', 'rarc', 'rshb', 'rlytn', 'rtex', 'rtmax', 'rtred', 'rattach', 'rregf', 'rcre', 'rlay', 'rfmsg', 'rntext', 'rlabel', 'ruinfo', 'rfit', 'rreuse', 'rdefer', 'rcolor', 'rring', 'rkern', 'rtabl', 'rwrite', 'rfarc', 'rldraw', 'rldrawg', 'rldrawer', 'rtdraw', 'rtbox', 'rtmat', 'rpad', 'rplace', 'rldframe', 'rlwmat', 'rpat', 'rfree',
        'rbot', 'rvpf', 'rvp0', 'rstart', 'rsclr', 'rdpj',
        'rtop', 'rfont', 'rpause', 'r850', 'r898', 'rpage', 'rshow', 'rff', 'rgui', 'rlhold', 'rtypes',
-       'rbuf', 'rmsg', 'rpset', 'rtset', 'rproj', 'rtxt', 'rtree', 'rput') + startup_calc.OPS + startup_fade.OPS + startup_layout_anim.OPS + startup_first.OPS
+       'rbuf', 'rmsg', 'rpset', 'rtset', 'rproj', 'rcol', 'rflow', 'rtxt', 'rtree', 'rput') + startup_calc.OPS + startup_fade.OPS + startup_layout_anim.OPS + startup_first.OPS
 # 'rtdraw': its parameters, a caller's list and two colors, on the original's side
 PARAMS = arm_original.HEAP + 0x900
 _F32 = lambda v: struct.unpack('<f', struct.pack('<f', v))[0]
@@ -263,6 +276,7 @@ START_WORDS = (0x2BE4, 0x2C2C, 0x2C30)
 DIRECT_SET = 0x00493EE0
 DPJ_MATRIX = (0x3F800000, 0x40000000, 0x40400000, 0x40800000, 0x80000000, 0x7FC00000, 0x40E00000, 0x41000000,
               0x7F800000, 0x41200000, 0xC1300000, 0x41400000, 0x41500000, 0x41600000, 0x41700000, 0x00000000)
+ROOT_HEAPS = 0x0079E048
 MAKE_RENDER_TASK = 0x004ECCAC   # the root task's prepare's call of createTask for the render task
 RENDER_MGR, HOLDER = 0x0070BC28, 0x0070B928
 MAKE_MGR, MAKE_HOLDER, RESET_HOLDER = 0x00504C5C, 0x002330F8, 0x00232CA8
@@ -271,6 +285,8 @@ CAMERAS, MAKE_CAMERAS = 0x0070B9E8, 0x0050450C
 SHADERS, MAKE_SHADERS = 0x0070BA08, 0x002C2574
 LAYOUT, MAKE_LAYOUT, SET_UP_LAYOUT, LOAD_ARCHIVE = 0x0070B898, 0x00503BE4, 0x00503A8C, 0x00503CA4
 NEW_ARCHIVE, CREATE_ARCHIVE, ADD_TEXTURE = 0x006892D0, 0x0023288C, 0x0026E810
+GET_COLOR, READ_FLOW = 0x0011E7CC, 0x004AE81C
+ATTACH, REGISTER_FACTORY = 0x003FF1AC, 0x0048B8B8
 # Start-up G-a: the layout build (0x004045A8), a layout's constructor (0x00404C78) and the game's layout vtable; the
 # control creator's slot +0x08 the test gives (0x002319CC, which does nothing and nothing in the build calls)
 DEFAULT_TAGS, DEFAULT_TAGS_INIT = 0x00725968, 0x005EFB5C   # nw::font's default tag processor and its initializer
@@ -627,6 +643,12 @@ class RenderOps:
             root = self._in_heap(lambda: o.call(TREE_INSERT, [m, u(m), x]))[0]
             o.put(m, root)
             o.o.write(root + 0xC, b'\0')
+        return self._tree_text(m, vtable)
+
+    def _tree_text(self, m, vtable):
+        o = self.orig
+        u = o.u32
+        signed = lambda v: v - (1 << 32) if v & 0x80000000 else v
         nodes, most = u(m + 8), signed(u(m + 0x10))
         at = lambda n: str((n - nodes) // 0x54) if n else '-1'
         out = '%d,%d,%s,%s' % (signed(u(m + 0xC)), most, at(u(m + 4)), at(u(m)))
@@ -1343,6 +1365,21 @@ class RenderOps:
             o.bl = ' '.join(x for x in (block_compare.blocks_line(o.o, self.watch, pieces),
                                         self._whole([(obj, size)])) if x)
             return '%x' % got, [], False
+        if kind == 'rflow':
+            blob, s = bytes.fromhex(words[0]), o.u32(MESSAGES)
+            o.o.write(o.u32(o.u32(s + 0x14) + 0x14), blob)
+            o.o.write(s + 0x1C, bytes(0x1C))
+            self._in_heap(lambda: o.call(READ_FLOW, [s], budget=PREPARE_BUDGET))
+            files, out = o.u32(s + 0x20), []
+            for i in range(o.u32(s + 0x1C)):
+                e = o.u32(files + 8 * i)
+                out.append('%s,%x,%d' % (o.cstr(o.u32(e + 4)) if e else '-', o.u32(e + 8) if e else 0,
+                                         o.u8(files + 8 * i + 4)))
+            return ';'.join(['%d%s' % (len(out), '' if files else '-')] + out + [self._tree_text(s + 0x24, NODE_VTABLES[0])]), [], False
+        if kind == 'rcol':
+            o.o.write(PARAMS, b'\xaa' * 4)
+            got = o.call(GET_COLOR, [o.u32(self.made_up[0] + 4), int(words[0], 16), PARAMS])
+            return '%x,%s' % (got, o.o.read(PARAMS, 4).hex()), [], False
         if kind == 'rtree':
             n, k = int(words[0], 16), int(words[1], 16)
             m = o.call(NEW_IN, [0x14, self.heap, 4])
@@ -2086,6 +2123,29 @@ class RenderOps:
         if kind == 'rtmax':   # the limit of the texture tree set (its +0x10)
             o.put(res + 0xB4 + 0x7C + 0x10, int(words[0], 16))
             return '-', [], False
+        if kind == 'rtred':   # made up: the color of the node of a key, in rtree's tree, or with c in rcre's textures'
+            nodes, step, at, n = ((self.made_archive + 0x144, 0x64, 0x20, o.u32(self.made_archive + 0x13C)) if
+                                  len(words) > 2 else (o.u32(self.tree[0] + 8), 0x54, 0x20, o.u32(self.tree[0] + 0xC)))
+            for i in range(n):
+                if o.cstr(nodes + step * i + at) == words[0]:
+                    o.o.write(nodes + step * i + 0xC, bytes([int(words[1], 16)]))
+            return '-', [], False
+        if kind == 'rattach':   # rcre's accessor attached to its archive again (0x003FF1AC) with the root given
+            res = self.made_archive
+            text = bytes.fromhex(words[0])
+            name, _ = self._in_heap(lambda: o.call(0x0010BA78, [len(text) + 1]))
+            o.o.write(name, text + b'\0')
+            got, _ = self._in_heap(lambda: o.call(ATTACH, [res + 0xB4, o.u32(res + 0xB4 + 0x20), name]))
+            self.watch.written.update(range(res, res + 0x9744))
+            o.bl = block_compare.blocks_line(o.o, self.watch, [(res, 0x9744)])
+            return '%x' % got, [], False
+        if kind == 'rregf':   # the layout archives' factory registered again (0x0048B8B8) under the name given
+            f, mgr = o.u32(LAYOUT) + 0x120, o.u32(RESOURCE_MGR)
+            text = words[0].encode()
+            name, _ = self._in_heap(lambda: o.call(0x0010BA78, [len(text) + 9]))
+            o.o.write(name, struct.pack('<II', SAFE_STRING, name + 8) + text + b'\0')
+            o.call(REGISTER_FACTORY, [mgr, f, name])
+            return '%s,%d,%d' % (o.cstr(o.u32(f + 0x24)), o.u32(mgr + 0x18), o.u32(mgr + 0x10) == f + 0x10), [], False
         if kind == 'rcre':   # a resource made by the archive factory (0x006892D0) and created (0x0023288C) from the
             # bytes given ('-': none; 'null': no archive at all), copied into the task's heap; with h, created in the
             # task's heap; with k, the heap then filled to leave k bytes (as 'rfill')
@@ -2379,10 +2439,15 @@ class RenderOps:
             from unicorn import UC_HOOK_CODE
 
             def skip(uc, pc, size, user):
-                o.calls.append('RP:')
+                arg = uc.reg_read(o.A.UC_ARM_REG_R1) + 8
+                o.calls.append('RP:' + ''.join('%x,%d;' % (o.u32(arg + 0x14 * i), o.u8(arg + 0x14 * i + 0x10))
+                                               for i in range(2)))
                 uc.reg_write(o.A.UC_ARM_REG_R0, 0)
                 uc.reg_write(o.A.UC_ARM_REG_PC, MAKE_RENDER_TASK + 4)
             self.hooks.append(o.uc.hook_add(UC_HOOK_CODE, skip, None, MAKE_RENDER_TASK, MAKE_RENDER_TASK))
+            return '-', [], False
+        if kind == 'rroots':
+            o.put(ROOT_HEAPS, int(words[0], 16))
             return '-', [], False
         if kind == 'rm1c':
             e = o.u32(ENGINE)

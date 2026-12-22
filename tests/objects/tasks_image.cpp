@@ -649,8 +649,9 @@ void writeRun(BlockImage& img, const sead::Framework105C64& fw) {
             w.ptr(0x30 + 12 * i, tm->lists[i].startEnd.next);
             w.u32(0x34 + 12 * i, uint32_t(tm->lists[i].count));
         }
-        for (int i = 0; i < sead::HeapMgr::sRootHeaps.count; ++i)
-            w.u32(0x74 + 4 * i, objectAddr(tm->heaps[i]));
+        for (int i = 0; i < sead::TaskMgr::kMaxRootHeaps; ++i)   // one for each root heap there was as it was made ('rroots')
+            if (tm->heaps[i] || i < sead::HeapMgr::sRootHeaps.count)
+                w.u32(0x74 + 4 * i, objectAddr(tm->heaps[i]));
         w.u32(0x84, tm->m84);
         w.u32(0x88, uint32_t(tm->heapIndex));
         w.u32(0x8C, blockAddr(tm->pool));

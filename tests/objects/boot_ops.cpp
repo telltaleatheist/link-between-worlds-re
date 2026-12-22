@@ -509,6 +509,25 @@ bool bootOp(const std::string& text, sead::Heap* root, std::vector<std::string>&
             image.at(boot_image::kListeners);   // never in the list: nothing written
         }
         image_used = true;
+    } else if (op == "bjoin" || op == "bjoined") {   // the first listener connected to a list of the test's own; the list
+        static sead::ListImpl list;
+        static sead::TListMember<sead::TaskEvent::Slot> other(nullptr);
+        if (op == "bjoined") {
+            answer = std::to_string(list.count) + "," +
+                     std::to_string(list.startEnd.next == &other && list.startEnd.prev == &other &&
+                                    other.next == &list.startEnd && other.prev == &list.startEnd);
+        } else {
+            unsigned long none = 0;
+            words >> std::hex >> none;
+            sead::TaskEvent::Slot& listener = albw::EngineSingleton::sInstance->listenerA;
+            list.pushBackMember(&listener.node);
+            list.pushBackMember(&other);
+            if (none) {   // in no list: its own links null, the list's as they were
+                listener.node.list = nullptr;
+                listener.node.prev = listener.node.next = nullptr;
+            }
+            listener.connected = true;
+        }
     } else if (op == "brecf") {   // boot record i (3 or 4) with the name formatted as its caller formats it
         unsigned long i = 0;
         words >> std::hex >> i;

@@ -58,7 +58,9 @@ of startup_run.py, after main has made the sound system:
   'sm3c k id'      third machine k's choice of state (0x00257528) for the id; the words and the calls
   'sm3e k v'       third machine k's 0x00258ED4 with the float of bits v; the words and the calls
   'sm3st k n'      third machine k's state changed to n (0x0010CF7C on its +0x14); the words and the calls
-  'sm2w off v'     the second machine's byte +0x1A4 or +0x1A5 (off 1a4, 1a5) or word +0x128 or +0x1A8 set to v
+  'sm2w off v'     the second machine's byte +0x1A4 or +0x1A5 (off 1a4, 1a5) or word +0x128 or +0x1A8 set to v; or,
+                   made up, its nodes' count (164) or one of its five lists' (1c, 2c, 3c, 4c, 5c), the nodes and the
+                   lists left as they are
   'sbit v'         the first machine's setBit (0x00259CC4) with v; the words and the calls
   'sdemo v'        the demo (0x0070A210) made (1) or none (0)
   'ssave v'        the object at 0x0070B728 made with its flags clear and a +0x44 (an object of its own) when v is

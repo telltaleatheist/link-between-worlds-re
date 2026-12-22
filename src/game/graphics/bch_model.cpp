@@ -317,12 +317,13 @@ void BchModel::buildCulling(BchCulling& c, sead::Heap* heap, sead::Heap* runsHea
     cullMeshes(c, H3dCullView(), 0x00523098);
 }
 
-// FIX (A): a mesh past the runs' entries is written past them by the original; ours stops (docs/fixes.md).
+// FIX (A): a mesh past the runs' entries is written past them by the original, or at address 8 (0x00568920) when a
+// model has no records, so no entries; ours stops (docs/fixes.md).
 void BchModel::cullMeshes(BchCulling& c, const H3dCullView& view, uint32_t faultAt) const {
     const uint32_t meshes = le32(bchBytes(*h3d, model, 0x48, faultAt) + 0x44);
     for (uint32_t i = 0; i < meshes; ++i) {
         if (i >= c.runCount)
-            originalFaults(faultAt, "a mesh past its model's culling runs: written past them");
+            originalFaults(c.runCount ? faultAt : 0x00568920, "a mesh past its model's culling runs: written past them");
         const H3dNodeBoxes none;   // a mesh past the boxes' entries: read past them only when the view has a box or planes
         const BchTarget list = bchTarget(*h3d, BchRef{model.section, model.offset + 0x40}, faultAt);
         h3dCullMesh(*list.file, BchRef{list.ref.section, list.ref.offset + 0x38 * i}, c.runs[i],

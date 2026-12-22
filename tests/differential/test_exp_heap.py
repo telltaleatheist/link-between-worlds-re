@@ -97,6 +97,8 @@ def alloc_free(c):
                 ops.append(('g', h))
         seqs.append({'cb': rng.choice([0, 1, 2, 2]), 'ops': ops,
                      'what': 'root 0x%X%s, %d operations' % (size, ', a child' if child else '', len(ops))})
+    # a made-up list node with no neighbor before it, after it or either: taken out, and another put before it
+    seqs.append({'cb': 0, 'ops': [('e', put, links) for put in (0, 1) for links in range(4)], 'what': 'list nodes'})
     heap_run.run(c, 'alloc_free', seqs,
                  [(0x49CBE4, 640), (0x5804EC, 156), (0x580588, 204), (0x580654, 224), (0x49C4BC, 256),
                   (0x49C5BC, 360), (0x49C724, 264), (0x10F0A8, 136), (0x10F130, 172), (0x49C840, 228),
@@ -112,8 +114,6 @@ def alloc_free(c):
                         (0x580444, 'held'), (0x580454, 'held'), (0x58045C, 'failed'),
                         (0x10F1D4, 'failed'),   # the merge runs just after a block went in: the list is never empty
                         (0x58043C, 'held'),     # every free block holds 4 bytes or more here (exp_heap_resize makes less)
-                        (0x10F1F0, 'failed'), (0x10F200, 'failed'), (0x10F204, 'failed'), (0x10F210, 'failed'),
-                        (0x10F214, 'failed'),
                         (0x49C868, 'held'), (0x49C8AC, 'held')]                    # NOT_OURS, RECORD
                  + [(a, 'run') for a in list(range(0x49C8F8, 0x49C918, 4)) + list(range(0x580460, 0x58047C, 4))])
 
@@ -160,6 +160,13 @@ def resize(c):
             # block now runs into the next header, and later allocations would write over it. Last, then.
             ops.append(('r', h, rng.randrange(0, 50), rng.choice([4, 8, 0xC])))
         seqs.append({'cb': rng.choice([0, 2]), 'ops': ops, 'what': '%d operations%s' % (len(ops), ' in a child' if h else '')})
+    # adjust with the free list's, the used list's or both lists' own ends null under a count above 0 (a state nothing
+    # makes), in a child laid out from its start and one from its end, with one block in use
+    for direction in (1, -1):
+        for lists in (1, 3, 2):
+            seqs.append({'cb': 0, 'ops': [('R', heap_run.HEAPS_FROM, 0x2000, 0), ('C', 0x400, 0, direction, 0),
+                                          ('a', 1, 0x40, 4), ('k', 1, lists)],
+                         'what': 'adjust with null list ends, direction %d, lists %d' % (direction, lists)})
     heap_run.run(c, 'resize', seqs,
                  [(0x49C208, 300), (0x49C334, 392), (0x49C924, 468), (0x49F434, 204), (0x49C82C, 20)],
                  waive=[(0x49C2F4, 'held'), (0x49C434, 'held'),                                     # NULL_HEADER
@@ -167,11 +174,7 @@ def resize(c):
                         (0x49C22C, 'held'), (0x49C358, 'held'),                                     # NOT_OURS
                         (0x49C274, 'held'), (0x49C3A0, 'held')]                                     # RECORD
                  + [(a, 'run') for a in list(range(0x49C2CC, 0x49C2E0, 4)) + list(range(0x49C41C, 0x49C430, 4))]
-                 + [(0x49C990, 'failed'), (0x49C994, 'failed'), (0x49C998, 'failed'), (0x49C99C, 'run'),  # NEVER_NULL
-                    (0x49C9BC, 'failed'), (0x49C9C0, 'failed'), (0x49C9C4, 'failed'),
-                    (0x49C9E0, 'failed'), (0x49C9E4, 'failed'), (0x49C9E8, 'failed'),
-                    (0x49CA60, 'failed'), (0x49CA64, 'failed'), (0x49CA68, 'failed'),
-                    (0x49F450, 'failed'), (0x49F454, 'held'), (0x49F458, 'failed'), (0x49F460, 'failed'),
+                 + [(0x49F450, 'failed'), (0x49F454, 'held'), (0x49F458, 'failed'), (0x49F460, 'failed'),
                     (0x49F464, 'held'), (0x49F4B8, 'failed'), (0x49F4BC, 'failed'), (0x49F4C8, 'failed'),
                     (0x49F4CC, 'failed'), (0x49F4EC, 'failed')]
                  # the parent's resize of the child's own block cannot fail (RECORD, NOT_OURS)

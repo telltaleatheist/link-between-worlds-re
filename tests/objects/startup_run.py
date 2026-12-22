@@ -181,6 +181,7 @@ SINGLETON_WORD = 0x00712468 + 8                   # main's copy of the second si
 GX_STATE, DISPLAY = 0x00715918, 0x0079CAB8        # the SDK's graphics state (+1 the VRAM flag) and display state
 GFX_MEMORY = 0x00322CF4                           # the framework's slot +0x98: the GPU's memory manager
 MGR = 0x0079CAB8                                   # the GPU manager's object (+0x10: started, +0x11: busy)
+LINKS = arm_original.HEAP + 0x500   # 'mdet': four tree nodes
 SIZES = arm_original.HEAP + 0x500                  # the two screens' sizes, for 'gfx'
 SOUND = startup_sound.SOUND                       # the sound system's start
 SOUND_PTR = 0x00711F50                            # its instance and disposer
@@ -1080,7 +1081,7 @@ class _Original:
             self.bl = ''
             return got
         kind, _, rest = op.partition(' ')
-        n = int(rest, 16) if rest and (kind in 'RFMTnxvqledD' or kind == 'sound' and rest != 'again') else 0
+        n = int(rest, 16) if rest and (kind in 'RFMTnxvqledD' or kind == 'mdet' or kind == 'sound' and rest != 'again') else 0
         if kind == 'main':
             try:
                 self.run_main()
@@ -1139,10 +1140,10 @@ class _Original:
             return self.scmd.op(kind, rest)
         if kind in ('aopen', 'aset', 'aprep', 'afade', 'aslot', 'adel', 'aheap', 'abus', 'atick'):   # startup_audioprep.py
             return self.aprep.op(kind, rest)
-        if kind in ('ihook', 'iprep', 'idel', 'icalc', 'istick', 'ibound', 'irep', 'iclamp', 'iatan', 'ymake', 'ybuf', 'yen', 'yreg',
+        if kind in ('ihook', 'iprep', 'idel', 'icalc', 'istick', 'ibound', 'itkey', 'irep', 'iclamp', 'iatan', 'ymake', 'ybuf', 'yen', 'yreg',
                     'ydel', 'ysize'):   # startup_inputprep.py
             return self.iprep.op(kind, rest)
-        if kind in ('bsing', 'bdel', 'bheap', 'bsave', 'bsagain', 'bsdel', 'brand', 'bcfg', 'bcfgset', 'bcoinset', 'bprep', 'bwake', 'bresume', 'bquit', 'bsend', 'bsleep', 'bask', 'bspend', 'bunpark', 'bbusy', 'bcoin', 'btdel', 'btfree', 'bsv', 'bsopen', 'bsstep', 'bsfill', 'bsput', 'bfs', 'bfinfo', 'bfpoke', 'bfcrc', 'bftrunc', 'bev', 'binv', 'bfake', 'brec', 'bagain', 'bcur', 'bany0', 'bmake', 'bnomgr', 'bperm0', 'bsplit', 'bfind', 'bunreg', 'blis', 'brecf', 'brfind', 'bslot'):   # startup_boot.py
+        if kind in ('bsing', 'bdel', 'bheap', 'bsave', 'bsagain', 'bsdel', 'brand', 'bcfg', 'bcfgset', 'bcoinset', 'bprep', 'bwake', 'bresume', 'bquit', 'bsend', 'bsleep', 'bask', 'bspend', 'bunpark', 'bbusy', 'bcoin', 'btdel', 'btfree', 'bsv', 'bsopen', 'bsstep', 'bsfill', 'bsput', 'bfs', 'bfinfo', 'bfpoke', 'bfcrc', 'bftrunc', 'bev', 'binv', 'bfake', 'brec', 'bagain', 'bcur', 'bany0', 'bmake', 'bnomgr', 'bperm0', 'bsplit', 'bfind', 'bunreg', 'blis', 'bjoin', 'bjoined', 'brecf', 'brfind', 'bslot'):   # startup_boot.py
             return self.boot.op(kind, rest)
         if kind == 'noalloc':   # the framework's creation argument without the graphics allocator
             self.put(self.u32(FRAMEWORK) + 0x8C, 0)
@@ -1153,6 +1154,14 @@ class _Original:
         if kind == 'vflag':   # the VRAM flag (0x00715919) set
             self.o.write(GX_STATE + 1, b'\1')
             return '-', [], False
+        if kind == 'mdet':   # a made-up tree node taken out (0x0049FB60): its previous sibling there (1), parent (2), next (4)
+            at = [LINKS + 0x10 * i for i in range(4)]   # the node, its parent, its next and its previous sibling
+            links = [[at[1] if n & 2 else 0, 0, at[2] if n & 4 else 0, at[3] if n & 1 else 0], [0, at[0], 0, 0],
+                     [0, 0, 0, at[0]], [0, 0, at[0], 0]]
+            self.o.write(LINKS, struct.pack('<16I', *sum(links, [])))
+            self.call(0x0049FB60, [LINKS])
+            words = struct.unpack('<16I', self.o.read(LINKS, 0x40))
+            return ''.join('%d' % at.index(w) if w else '-' for w in words), [], False
         if kind == 'gsp':   # whether the GPU service starts
             self.gsp_ok = int(rest, 16) != 0
             return '-', [], False

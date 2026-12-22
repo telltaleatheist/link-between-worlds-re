@@ -1810,7 +1810,7 @@ int main() {
         } else if (op == "sm3st") {   // third machine n's state changed to m
             albw::sound::SoundSystem::sInstance->machine2->machines.at(int32_t(n))->state.changeState(int32_t(m));
             blocks = soundCmdAfter();
-        } else if (op == "sm2w") {   // the second machine's +0x1A4 (a byte), +0x128 or +0x1A8
+        } else if (op == "sm2w") {   // the second machine's +0x1A4 (a byte), +0x128 or +0x1A8, or a count alone
             albw::sound::MusicMachine2* m2 = albw::sound::SoundSystem::sInstance->machine2;
             if (n == 0x1A4)
                 m2->m1A4 = uint8_t(m);
@@ -1818,6 +1818,10 @@ int main() {
                 m2->m1A5 = uint8_t(m);
             else if (n == 0x128)
                 m2->m128 = uint32_t(m);
+            else if (n == 0x164)
+                m2->nodes.ptrNum = int32_t(m);
+            else if (n < 0x64)
+                m2->lists[(n - 0x1C) / 0x10].count = int32_t(m);
             else
                 m2->m1A8 = uint32_t(m);
         } else if (op == "sbit") {   // the first machine's setBit
@@ -2298,7 +2302,7 @@ int main() {
                 }
             }
             heaps.push_back(root());
-        } else if (op == "icalc" || op == "istick" || op == "ibound" || op == "irep") {
+        } else if (op == "icalc" || op == "istick" || op == "ibound" || op == "itkey" || op == "irep") {
             // 'icalc n v0..v16': n frames of the task's method with the reads' answers; 'istick lx ly rx ry prev hold
             // release': the controller's derived bits with stick directions on; 'ibound x0 y0 x1 y1 flag': its pointer's
             // bound and flag bits set; 'irep d p': every pad bit's repeat delay and pulse (tests/objects/startup_inputprep.py)
@@ -2324,6 +2328,8 @@ int main() {
                     b.leftStickHoldThreshold = b.rightStickHoldThreshold = TestInput::f(x[5]);
                     b.leftStickReleaseThreshold = b.rightStickReleaseThreshold = TestInput::f(x[6]);
                     b.updateDerivativeParams(x[4], false);
+                } else if (op == "itkey") {   // made up: the touch key's pad bit
+                    b.touchKeyBit = int32_t(x[0]);
                 } else if (op == "irep") {   // as sead's setPadRepeat leaves them
                     for (int i = 0; i < 32; ++i) {
                         b.padRepeatDelays[i] = uint8_t(x[0]);
@@ -2681,6 +2687,17 @@ int main() {
             nn::gx::sVramFlag = 1;
         } else if (op == "noalloc") {   // the framework's creation argument without the graphics allocator
             fw->createArg.allocator = nullptr;
+        } else if (op == "mdet") {   // a made-up tree node taken out (startup_run.py)
+            sead::TreeNode t[4];   // the node, its parent, its next and its previous sibling
+            t[0].parent = n & 2 ? &t[1] : nullptr;
+            t[0].next = n & 4 ? &t[2] : nullptr;
+            t[0].prev = n & 1 ? &t[3] : nullptr;
+            t[1].child = t[2].prev = t[3].next = &t[0];
+            t[0].detachSubTree();
+            answer.clear();
+            for (const sead::TreeNode& one : t)
+                for (const sead::TreeNode* p : {one.parent, one.child, one.next, one.prev})
+                    answer += p ? std::to_string(p - t) : std::string("-");
         } else if (op == "gsp") {   // whether the GPU service starts
             gDriver.gspOk = n != 0;
         } else if (op == "gfx" || op == "gfxagain") {   // a heap of n bytes for "GraphicSystem", and the framework's slot +0x98 run anew

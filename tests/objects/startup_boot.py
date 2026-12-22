@@ -6,6 +6,10 @@
                  wrote in the globals (the instance, the list the listeners join) are compared
   'bdel'         the singleton's destructor (0x0014A898) run on the instance
   'bheap'        the heap 'bsing' made destroyed, so its disposers' destructors run
+  'blis k'       the first (k 0, 0x00688A00) or the second (1, 0x00688938) listener's destructor on its own
+  'bjoin m'      made up (nothing here connects it): the first listener connected, in a list of the test's own with
+                 another node after it (m 0), or in no list (m 1)
+  'bjoined'      that list's count, whether its first node is the listener and the other node its only one
   'binv v'       the first listener's delegate called with v (0x0068B380): it sets a word and asks the render task
   'bsave n [t]'  a heap of n bytes in the first root heap (with t 1 as 'bsing'), current meanwhile, and the save data made in it (0x004C3914
                  given 0, as its one caller does); the blocks it made, its two words (0x00711DE8), the CRC table and its
@@ -111,6 +115,7 @@ AT = arm_original.HEAP + 0x68000
 NAME_ARG, TABLE, ARG = AT, AT + 0x400, AT + 0x500
 TEXT, NEEDLE = AT + 0x10010, AT + 0x70010     # up to 0x50000 bytes each
 FORMAT, WORLD = AT + 0x200, AT + 0x240
+JOIN_LIST, JOIN_OTHER = AT + 0x300, AT + 0x310   # 'bjoin': a list and a node
 
 
 class Boot:
@@ -503,6 +508,22 @@ class Boot:
                 self.watch.stop()
             o.bl = block_compare.blocks_line(o.o, self.watch, [(LISTENERS, 12)])
             return '-', [o.root()], False
+        if kind == 'bjoin':
+            listener = o.u32(ENGINE) + 0x10B0
+            node = listener + 0x10
+            o.o.write(JOIN_LIST, struct.pack('<3I', JOIN_OTHER, node, 2))
+            o.o.write(JOIN_OTHER, struct.pack('<4I', node, JOIN_LIST, 0, JOIN_LIST))
+            if int(words[0], 16):
+                o.put(node + 0xC, 0)
+            else:
+                o.o.write(node, struct.pack('<2I', JOIN_LIST, JOIN_OTHER))
+                o.put(node + 0xC, JOIN_LIST)
+            o.o.write(listener + 0x38, b'\1')
+            return '-', [o.root()], False
+        if kind == 'bjoined':
+            only = (o.u32(JOIN_LIST), o.u32(JOIN_LIST + 4), o.u32(JOIN_OTHER), o.u32(JOIN_OTHER + 4)) == (
+                JOIN_OTHER, JOIN_OTHER, JOIN_LIST, JOIN_LIST)
+            return '%d,%d' % (o.u32(JOIN_LIST + 8), only), [o.root()], False
         if kind == 'brecf':
             index, base = int(words[0], 16), rest[len(words[0]) + 1:] if len(words) > 1 else ''
             o.o.write(TEXT, base.encode() + b'\0')

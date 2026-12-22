@@ -9,6 +9,9 @@
   'esys'             a 0x4F8-byte block from the heap (0x0010CEE0, alignment 4) and the system made in it (0x003F8600):
                      the blocks made (with the renderer's set-up, 0x003F3854: the renderer and the blocks it points
                      at, every byte written since they were made) and the effect globals
+  'eredo k'          made up (nothing does it): the renderer's set-up again with its done byte (+0x04) cleared, its six
+                     lists as they were (k 0), their counts 1 (k 1), or their blocks forgotten (k 2): the renderer and
+                     the blocks it points at
   'eword lo hi v'    0x003F8500 on that system with the 64-bit index hi:lo and the word v: its eight words
   'erec b0 b1 h'     a 0x60-byte record (an emitter slot's, 0x003F35A8's layout) from the heap, its two buffers made
                      (0x40 bytes each through the effect heap's slot +8, 0x001DB4F4) where b0 and b1 say, its words set,
@@ -31,6 +34,8 @@
                      its option's texture and primitive areas (at AT + 0x60, no block) or none: every block made (the
                      resource, its tables, shaders, primitives and their buffers, its sets' records, its tiled
                      textures), the file and the system's table
+  'eunset i r b'     made up (the set-up marks every shader): resource r's shader i with its mark (+0x0C)
+                     cleared, and with b its binary a block of 0x40 bytes of the heap, which the release gives back
 
 Before 'esys' the stack below the call is cleared, and at each call of 0x003F35A8 its object (on the stack, r0): the
 original copies 0x60 bytes of a stack object of which 0x003F35A8 sets only some (docs/effects.md), and ours has zeros
@@ -42,11 +47,12 @@ import arm_original
 import block_compare
 import startup_sound
 
-OPS = ('eheap', 'efill', 'ecfg', 'esys', 'eword', 'erec', 'esine', 'ehold', 'emake', 'egpu', 'evram', 'efile', 'eres')
+OPS = ('eheap', 'efill', 'ecfg', 'esys', 'eredo', 'eword', 'erec', 'esine', 'ehold', 'emake', 'egpu', 'evram', 'efile', 'eres', 'eunset')
 AT = arm_original.HEAP + 0x70000
 ADAPTER, CFG, OPTION = AT, AT + 0x20, AT + 0x60
 ADAPTER_VT, CFG_VT, SYSTEM_VT = 0x006D1A70, 0x006EFE5C, 0x006EFE74
 MAKE, SET_WORD, RELEASE = 0x003F8600, 0x003F8500, 0x003F3600
+SET_UP_RENDERER = 0x003F3854
 RENDERER, RENDERER_SIZE = 0x00716270, 0x1118
 GPU_MGR = 0x0079CAB8
 RELEASE_VRAM = 0x003F9A00
@@ -156,6 +162,17 @@ class EffectOps:
             whole = [self.file, (table, (o.u32(self.system + 0x10) << 2) + 0x40)]
             o.bl = ' '.join(x for x in (block_compare.blocks_line(o.o, self.watch, made), self._whole(whole)) if x)
             return '%x' % o.u32(table + 4 * words[0]), [self.heap], False
+        if kind == 'eunset':
+            i, r, b = words
+            shader = o.u32(o.u32(o.u32(o.u32(self.system + 0xC) + 4 * r) + 0x20) + 4 * i)
+            o.o.write(shader + 0xC, b'\0')
+            got = 0
+            if b:
+                before = self._used()
+                got = o.call(NEW_IN, [0x40, self.heap, 0x80])
+                self.resource_blocks[r] |= self._used() - before
+                o.put(shader + 4, got)
+            return '%x' % got, [self.heap], False
         if kind == 'eheap':
             tm = self._tm()
             heap = o.call(0x0010B954, [words[0], self.name, o.u32(tm + 0x74), 1, 0])
@@ -193,6 +210,27 @@ class EffectOps:
             made = sorted(set(self._used() - before) | set(self._renderer_pieces()))
             o.bl = ' '.join(x for x in (block_compare.blocks_line(o.o, self.watch, made), self._whole(GLOBALS)) if x)
             return '%x' % block, [self.heap], False
+        if kind == 'eredo':
+            r, k = o.u32(RENDERER), words[0]
+            o.o.write(r + 4, b'\0')
+            for at in (0x10, 0x1C, 0x28, 0x958, 0x964, 0x970):
+                if k == 1:
+                    o.put(r + at + 4, 1)
+                elif k == 2:
+                    o.put(r + at, 0)
+            kept = {a for a in self.watch.written if r <= a < r + RENDERER_SIZE}
+            self.watch.clear()
+            self.watch.written |= kept
+            self.watch.start()
+            try:
+                got = o.call(SET_UP_RENDERER, [r, ADAPTER, o.u32(self.system + 0x4F0), o.u8(self.system + 0x4EC)])
+            finally:
+                self.watch.stop()
+            for at, n in self._renderer_pieces():   # a list left in its block: the rounding's bytes are not written
+                if n != RENDERER_SIZE:
+                    self.watch.written.update(range(at, at + n))
+            o.bl = block_compare.blocks_line(o.o, self.watch, self._renderer_pieces())
+            return '%x' % (got & 0xFF), [self.heap], False
         if kind == 'eword':
             o.call(SET_WORD, [self.system, 0, words[0], words[1], words[2]])
             o.bl = self._whole([(self.system + 0x4C0, 0x20)])

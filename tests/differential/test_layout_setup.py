@@ -42,8 +42,7 @@ PAST = ('an index past the 17 names faults reading its name (the word after them
 WRAP = ('the ring\'s index wraps only past its head, which nothing here moves from 0: the count and the head stay below '
         '17')
 ONCE = '0x00420574 is called only by 0x003FDFF4, which sets +0x28 and +0x2C together: +0x28 is never found set'
-NAME = ('the factory is named "arc", three characters, never 0x40000 long nor as long as its 32-byte buffer; the '
-        'factory is the singleton\'s own, never null')
+NAME = ('no extension is 0x40000 characters long; and the factory was read (0x0048B8CC) before its test against null')
 FORMAT = ('an archive\'s path is formatted from a name of at most 11 characters: it fits the 128 bytes, and '
           'vsnprintf never fails')
 WAIVE = (_runs(0x00503B9C, 0x00503B9C) + _runs(0x00503BB0, 0x00503BD4) + _runs(0x00503E3C, 0x00503E4C) +
@@ -91,6 +90,9 @@ CASES = [
     # the set-up with its archive load cut, then again: the factory already in the list, the drawer already built
     (BASE + ['rlyt 1'], None),
     (BASE + ['rlyt 1', 'rlyt 1'], None),
+    # the factory registered again under other extensions (the game's are three letters): 31 characters, all its text
+    # holds, then 32 and 40 (cut to 31)
+    (BASE + ['rlyt 1', 'rregf ' + 'n' * 31, 'rregf ' + 'm' * 32, 'rregf ' + 'k' * 40, 'rregf arc'], None),
     # the set-up whole, with the fonts it needs: Lyt_Common loaded through to its textures (no font holder is
     # startup_layout_archive's)
     (BASE + ['rfont 1', 'rlyt 0'], None),
@@ -215,6 +217,11 @@ def tex(name, made=0):
     return 'rtex %s %d' % (name.hex() if name else '-', made)
 
 
+def root(name):
+    """'rattach': the last archive's accessor attached to it again, at this folder."""
+    return 'rattach ' + name.hex()
+
+
 LAYOUT = BASE + ['rfont 1', 'rlyt 1']
 COMMON = LAYOUT + ['rarc 2 1']
 WHITE, WOOD = b'8x8White_00.bflim', b'Wood128_01.bflim'
@@ -243,9 +250,8 @@ F2_GIVEN = 'the texture load always passes the range and the size'
 F2_ZERO = 'the entries\' address (the archive\'s plus 0x20) and the tree\'s nodes\' (the resource\'s plus 0x144) are never 0'
 F2_PATH = ('the path is always "timg/" and a name (never empty), and the search\'s middle is never -1 (both bounds stay '
            '0 or more)')
-F2_ROOT = 'the root is always "." (create_\'s, the only attach): one character, and the two-part path'
-F2_LLRB = ('a node is never put in twice, and a color flip finds its node black and its children red (the left-leaning '
-           'tree\'s rotations come first; the flip\'s own check needs red children)')
+F2_LLRB = ('a node is never put in twice, and the color flip finds its children red (0x00688078 and 0x00688090 check both '
+           'just before)')
 
 
 def _list(kind, *addrs):
@@ -270,10 +276,7 @@ F2_WAIVE = (_list('failed', 0x002329B0, 0x002329BC, 0x002329F0, 0x002329FC, 0x00
             _list('held', 0x003FD96C) + _list('failed', 0x003FF170, 0x003FF174) +                         # F2_GIVEN
             _list('failed', 0x003FDA88, 0x003FDA8C) + _list('held', 0x00689374) +                          # F2_ZERO
             _list('held', 0x003FDB2C, 0x003FDB74) +                                                        # F2_PATH
-            _list('failed', 0x003FF118, 0x003FF11C, 0x003FF120) + _list('run', *range(0x003FF124, 0x003FF13C, 4)) +
-            _list('held', 0x003FF1F4, 0x003FF1F8, 0x003FF1FC) +                                            # F2_ROOT
-            _list('held', 0x00687FA0, 0x006880A4, 0x006880B8, 0x006880D0) +
-            _list('failed', 0x006880A0, 0x006880BC, 0x006880D4))                                           # F2_LLRB
+            _list('held', 0x00687FA0, 0x006880B8, 0x006880D0) + _list('failed', 0x006880BC, 0x006880D4))  # F2_LLRB
 
 F2_CASES = [
     # Lyt_Common, its 90 textures in the tree; again, then Lyt_Boot (a second archive: the tree's other shapes)
@@ -345,6 +348,15 @@ F2_CASES = [
     (LAYOUT + [cre(sarc([(b'timg/z', b''), (b'timg/a', flim())]), 1, 0x97F0)], None),
     (LAYOUT + [cre(sarc([(b'timg/z', b''), (b'timg/a', flim())]), 1, 0x97C0)], 'fault@3fd848'),
     (LAYOUT + [cre(sarc([(b'timg/t%d' % i, flim()) for i in range(10)]), 1, 0x9A00)], 'fault@26e86c'),
+    # a black node over two red ones, which no put leaves: a put below flips their colors
+    (LAYOUT + [cre(sarc([(b'timg/%c' % k, flim()) for k in b'abcdefg'])), 'rtred b 1 1', 'rtred a 1 1', 'rtred c 1 1',
+               tex(b'c', 1)], None),
+    # the archive attached again at other roots (create_'s, the only attach, gives "."): three characters, more than
+    # the accessor's 0x40, "./", "..", and "." again
+    (LAYOUT + [cre(sarc([(b'timg/a', flim()), (b'x/y/timg/q', flim(w=0x20)), (b'x' * 0x3F + b'/timg/q', flim(w=0x40)),
+                         (b'./timg/q', flim(w=0x10))])),
+               root(b'x/y'), tex(b'q', 1), root(b'x' * 0x50), tex(b'q', 1), root(b'./'), tex(b'q', 1), root(b'..'),
+               tex(b'zz', 1), root(b'.'), tex(b'a', 1)], None),
 ]
 
 
