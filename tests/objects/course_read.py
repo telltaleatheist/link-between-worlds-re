@@ -56,6 +56,10 @@ class Overlay:
     def __init__(self, base):
         self.base, self.made = base, {}
 
+    @property
+    def paths(self):   # the dump's own
+        return self.base.paths
+
     def find(self, path):
         at = self.base.normalize(path)
         if at in self.made:
