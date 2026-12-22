@@ -538,10 +538,7 @@ uint32_t* FontDrawer::picture(uint32_t* commands, nw::lyt::Picture& p, Object70B
     float* const size = uniforms[kTexRows + texRow];
     size[0] = p.size[0];
     size[1] = p.size[1];
-    // 0x00568B68: its corner from its origin
-    const uint32_t x = p.basePosition & 3, y = p.basePosition >> 2 & 3;
-    size[2] = x == 0 ? p.size[0] * -0.5f : x == 2 ? -p.size[0] : 0.0f;
-    size[3] = y == 0 ? p.size[1] * 0.5f : y == 2 ? p.size[1] : 0.0f;
+    p.cornerFromOrigin(size + 2);   // 0x00568B68
     texRow = uint8_t(texRow + 1);
     cornerColors(p.vtxColors, p.globalAlpha);
     appendVertex();   // 0x0041F5E4

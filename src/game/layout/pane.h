@@ -117,6 +117,9 @@ public:
     // Slot +0x40 (0x003FF964; the game's part's is its own): its alpha and matrix from its parent's, when it or a parent
     // changed (flag 0x10) or with `force`, then its children's.
     virtual void calculateMtx(MatrixContext& context, bool force);
+    bool startMtx(const MatrixContext& context, bool force);
+    // 0x00568B68: the upper left corner, from the origin (+0x47).
+    void cornerFromOrigin(float out[2]) const;
     // Slot +0x44 (0x003FFE90): what `visitor` draws for its class.
     virtual bool accept(DrawVisitor& visitor);
     // 0x003FF898: `child` put last among the children, this its parent, its flag 0x10 set.
@@ -251,7 +254,7 @@ public:
 
     uint32_t typeInfo3ds() const override { return 0x0070B884; }
     uint32_t vtable3ds() const override { return 0x006D77FC; }
-    void calculateMtx(MatrixContext& context, bool force) override;   // 0x0026E1B0 (not ported)
+    void calculateMtx(MatrixContext& context, bool force) override;   // 0x0026E1B0
 
     uint32_t mB0 = 0;              // +0xB0
     uint32_t mB4[3] = {};          // +0xB4

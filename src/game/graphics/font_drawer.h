@@ -16,6 +16,7 @@ namespace lyt {
 class Layout;
 class Material;
 class Picture;
+class Window;
 struct TexCoordAry;
 }
 }
@@ -103,12 +104,24 @@ struct FontDrawer : FontDrawerBase {
 
     // Slot +0x2C (0x00400AB4): a picture's settings sent where they change, its rectangle added to those waiting.
     uint32_t* picture(uint32_t* commands, nw::lyt::Picture& p, Object70B800Matrices& info);
+    // Slot +0x30 (0x00400748): a window's frames and content, the same way (src/game/layout/drawer_window.cpp).
+    uint32_t* window(uint32_t* commands, nw::lyt::Window& w, Object70B800Matrices& info);
     // 0x004030E4: the rectangles waiting sent when there is no room for `quads` more or for that many rows.
     uint32_t* reserve(uint32_t* commands, uint32_t quads, uint32_t matrices, uint32_t textures, bool again);
     uint32_t* drawWaiting(uint32_t* commands);   // 0x00401D90
     uint32_t* drawIfWaiting(uint32_t* commands);   // 0x004010C8: the same, when any wait
     // 0x00401498: a rectangle's corner colors as four rows, or, all white or none given, its alpha alone.
     void cornerColors(const uint32_t* colors, uint8_t alpha);
+
+    // A window's frames, by their number and whether they surround the content, stand beside it or stand alone.
+    uint32_t* borderOfOne(uint32_t* commands, const nw::lyt::Window& w, const Object70B800Matrices& info,
+                          const float corner[2], const float frame[4]);             // 0x00402470
+    uint32_t* borderOfFour(uint32_t* commands, const nw::lyt::Window& w, const Object70B800Matrices& info,
+                           const float corner[2], const float frame[4]);            // 0x0040279C
+    uint32_t* sidesOfOne(uint32_t* commands, const nw::lyt::Window& w, const Object70B800Matrices& info,
+                         const float corner[2], const float frame[4], const uint32_t settings[2]);   // 0x00403694
+    uint32_t* sidesOfTwo(uint32_t* commands, const nw::lyt::Window& w, const Object70B800Matrices& info,
+                         const float corner[2], const float frame[4]);              // 0x00403BEC
 
     uint32_t m61C[3] = {};                    // +0x61C: +0x624 the texture rows a rectangle has
     uint8_t m628 = 0, m629 = 0;               // +0x628: the usual blending and no alpha test are set
@@ -126,6 +139,18 @@ private:
     uint32_t* texCoords(uint32_t* commands, const Object70B800Matrices& info, nw::lyt::Material& material,
                         const nw::lyt::TexCoordAry* coords);                        // 0x00401C98
     uint32_t* sendColors(uint32_t* commands, uint32_t white, uint32_t black, bool always);   // 0x004032F0
+
+    void rectangleFlags(uint32_t setting);                                          // 0x00401434
+    void addRectangle(float width, float height, float x, float y);
+    uint32_t* frameTextures(uint32_t* commands, nw::lyt::Material& material);       // 0x00403360
+    uint32_t* frameTexCoords(uint32_t* commands, const Object70B800Matrices& info,
+                             nw::lyt::Material& material);                          // 0x00403444
+    uint32_t* frameMaterial(uint32_t* commands, const Object70B800Matrices& info, nw::lyt::Material& material);
+    static void borderRectangles(float out[4][4], const nw::lyt::Window& w, const float corner[2],
+                                 const float frame[4]);
+    void windowContent(const nw::lyt::Window& w, const float corner[2], const float frame[4]);       // 0x00402F68
+    uint32_t* framedContent(uint32_t* commands, const nw::lyt::Window& w, const Object70B800Matrices& info,
+                            const float corner[2]);                                 // 0x00403154, 0x00403534
 };
 
 // The singleton's two drawers (0x694 bytes, vtable 0x006EE410; its constructor inlined in 0x0012EEE8, which writes

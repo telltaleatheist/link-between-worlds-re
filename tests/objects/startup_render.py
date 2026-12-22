@@ -225,7 +225,7 @@ import startup_sound
 
 OPS = ('rtask', 'rprep', 'rpwire', 'rinst', 'r70a', 'rfaders', 'rfmk', 'rscene', 'rsenter', 'rfexec', 'rfirst', 'rbefore', 'rent', 'rfs', 'rts', 'rmtat', 'rtpar', 'rt61', 'rroot', 'rosel', 'ros', 'ropar', 'ropd', 'ro61', 'rmk', 'rvp', 'rslot', 'rmt', 'rpos', 'rtgt', 'rvram', 'rcur', 'rhold', 'rreset', 'rtab',
        'rsym', 'runi', 'rfind', 'rfill', 'rgx', 'rsing', 'rcfg', 'rm1c', 'rcull', 'rsleep', 'rpskip', 'rasset', 'rdata', 'renv', 'rsw', 'rclr', 'rfset', 'rdef', 'rlcut', 'rlight', 'rlbuf', 'rlent', 'rltab', 'rcam', 'rshd', 'rnames', 'rgrp', 'rload', 'rshw',
-       'rlword', 'rlbyte', 'rlname', 'rlredo', 'rlstate', 'rlblend', 'rlyo', 'rlyt', 'rarc', 'rshb', 'rlytn', 'rtex', 'rtmax', 'rcre', 'rlay', 'rreuse', 'rdefer', 'rcolor', 'rring', 'rkern', 'rtabl', 'rwrite', 'rfarc', 'rldraw', 'rldrawg', 'rldrawer', 'rpat', 'rfree',
+       'rlword', 'rlbyte', 'rlname', 'rlredo', 'rlstate', 'rlblend', 'rlyo', 'rlyt', 'rarc', 'rshb', 'rlytn', 'rtex', 'rtmax', 'rcre', 'rlay', 'rreuse', 'rdefer', 'rcolor', 'rring', 'rkern', 'rtabl', 'rwrite', 'rfarc', 'rldraw', 'rldrawg', 'rldrawer', 'rldframe', 'rlwmat', 'rpat', 'rfree',
        'rbot', 'rvpf', 'rvp0', 'rstart', 'rsclr', 'rdpj',
        'rtop', 'rfont', 'rpause', 'r850', 'r898', 'rpage', 'rshow', 'rff', 'rgui', 'rlhold',
        'rbuf', 'rmsg', 'rpset', 'rtset', 'rproj', 'rtxt', 'rtree', 'rput') + startup_fade.OPS
@@ -277,7 +277,7 @@ MAKE_INSTANCE = 0x0014B1B0   # the render task made TaskRender's instance (0x007
 OBJ850, MAKE_850, OBJ898, MAKE_898 = 0x0070B850, 0x001664CC, LAYOUT, MAKE_LAYOUT
 PAUSE_INIT, PAUSE_INIT_WORDS, VIEW_INIT, VIEW = 0x005E6138, (0x0070BD48, 0x20), 0x005C25FC, 0x0079DBA0
 COMMAND_CURSOR = 0x00715480   # what 0x0041F7CC gives and 0x0041F7DC sets
-PICTURE_VTABLE = 0x006F00EC
+PICTURE_VTABLE, WINDOW_VTABLE, PART_VTABLE = 0x006F00EC, 0x006F0090, 0x006D77FC
 ALONE_COMMANDS = 0x1000   # the same for 'rldrawer'
 DRAW_COMMANDS = 0x8000   # the bytes 'rldraw' gives a layout's commands
 GAME_UI, MAKE_GAME_UI, SET_UP_GAME_UI = 0x0070B800, 0x0012DF9C, 0x0012D18C
@@ -871,6 +871,42 @@ class RenderOps:
                 link = self.orig.u32(link)
         return out
 
+    def _materials(self, p):
+        """The materials of the picture or window at p, the content's before the frames'."""
+        o = self.orig
+        if o.u32(p) == PICTURE_VTABLE:
+            found = [o.u32(p + 0xA4)]
+        elif o.u32(p) == WINDOW_VTABLE:
+            found = [o.u32(p + 0xD4)] + [o.u32(o.u32(p + 0xD0) + 8 * i + 4) for i in range(o.o.read(p + 0xCD, 1)[0])]
+        else:
+            found = []
+        return [m for m in found if m]
+
+    def _change(self, lay, change):
+        """render_ops.cpp's changeMaterials, made in the original's memory."""
+        o = self.orig
+        for p in self._panes(lay):
+            kind = o.u32(p)
+            if kind == PICTURE_VTABLE:
+                m = o.u32(p + 0xA4)
+                if change == 1:
+                    o.put(p + 0xA4, 0)
+                elif change == 0xB:
+                    o.o.write(m + 0x66, b'\x01')
+                    cap, n = o.u32(m + 0x74), o.u32(m + 0x78) >> 4 & 3
+                    for i in range(n):
+                        o.o.write(o.u32(m + 0x7C) + (cap & 3) * 0x20 + (cap >> 2 & 3) * 0x14 + 8 * i + 1, b'\x03')
+                elif change <= 3 and o.u32(m + 0x78) & 3 > change - 2:
+                    o.o.write(o.u32(m + 0x7C) + 0x20 * (change - 2) + 9, b'\x01')
+            elif kind == WINDOW_VTABLE:
+                if change in (4, 6):
+                    for i in range(change == 6, o.o.read(p + 0xCD, 1)[0]):
+                        o.put(o.u32(p + 0xD0) + 8 * i + 4, 0)
+                if change == 5:
+                    o.put(p + 0xD4, 0)
+            elif kind == PART_VTABLE and 7 <= change <= 10:
+                o.o.write(p + (0xC0 if change in (7, 9) else 0xC1), b'\x01')
+
     def _drawing_state(self, ui, lay, made):
         """render_ops.cpp's drawingState, read from the original's memory; and every byte the draw wrote in the task's heap
         is in what it covers or in the blocks `made`."""
@@ -882,15 +918,14 @@ class RenderOps:
             flags, alpha = o.o.read(p + 0x44, 1)[0], o.o.read(p + 0x46, 1)[0]
             out += ';p%x,%x' % (flags, alpha) + words(p + 0x48, 12)
             covered.append((p + 0x44, p + 0x78))
-            m = o.u32(p + 0xA4) if o.u32(p) == PICTURE_VTABLE else 0
-            if m:
+            for m in self._materials(p):
                 done = o.o.read(m + 0x9E, 1)[0]
-                out += ';m%x' % done
-                covered.append((m + 0x9E, m + 0x9F))
+                out += ';m%x,%x' % (done, o.u32(m + 0x68) >> 16)
+                covered += [(m + 0x9E, m + 0x9F), (m + 0x6A, m + 0x6C)]
                 if done & 4:
                     count, gens = o.o.read(m + 0x64, 1)[0], o.u32(m + 0x78) >> 4 & 3
                     out += ',%x' % count + ''.join(',%x' % b for b in o.o.read(m + 0x65, 2))
-                    out += ',%x' % (o.u32(m + 0x68) >> 16) + ''.join(',%x' % b for b in o.o.read(m + 0x67, gens))
+                    out += ''.join(',%x' % b for b in o.o.read(m + 0x67, gens))
                     out += words(m + 4, 4 * count)
                     covered.append((m + 4, m + 0x6C))
         info, d = ui + 0x6B4, ui + 0x20
@@ -1586,27 +1621,21 @@ class RenderOps:
             # words: 1 to force every matrix; the draw info's flags (+0xC4), its scale (+0xA4) then 1.5 by 0.75; the
             # options of the drawer's begin and end; 1 to give each pane with flag 0x20 the projection's first three rows
             # as its matrix (+0x78); 1 to take the pictures' materials away (+0xA4), 2 or 3 to give their first or
-            # second texture map (+9) the format 1, which no texture of the game has; b to mark
-            # their materials as having projected rows, their generators' kinds changed to 3
+            # second texture map (+9) the format 1, which no texture of the game has; 4 to take the windows' frames'
+            # materials away, 6 all but the first's, 5 their contents'; 7 or 8 to set the parts' +0xC0 or +0xC1, 9 or 10
+            # the same once the matrices are made; b to mark the pictures' materials as having projected rows, their
+            # generators' kinds changed to 3, then too
             force, options = (int(words[i], 16) if len(words) > i else 0 for i in (0, 2))
             if len(words) > 1:
                 o.o.write(info + 0xC4, bytes([int(words[1], 16)]))
                 o.o.write(info + 0xA4, struct.pack('<ff', 1.5, 0.75))
 
             change = int(words[4], 16) if len(words) > 4 else 0
-            for p in self._panes(lay) if change else ():
-                if o.u32(p) != PICTURE_VTABLE:
-                    continue
-                m = o.u32(p + 0xA4)
-                if change == 1:
-                    o.put(p + 0xA4, 0)
-                elif change == 0xB:
-                    o.o.write(m + 0x66, b'\x01')
-                    cap, n = o.u32(m + 0x74), o.u32(m + 0x78) >> 4 & 3
-                    for i in range(n):
-                        o.o.write(o.u32(m + 0x7C) + (cap & 3) * 0x20 + (cap >> 2 & 3) * 0x14 + 8 * i + 1, b'\x03')
-                elif o.u32(m + 0x78) & 3 > change - 2:
-                    o.o.write(o.u32(m + 0x7C) + 0x20 * (change - 2) + 9, b'\x01')
+            for m in (m for p in self._panes(lay) for m in self._materials(p)):   # render_ops.cpp's clearKinds
+                if not o.o.read(m + 0x9E, 1)[0] & 4:
+                    o.o.write(m + 0x6A, b'\0\0')
+            if 0 < change < 9:
+                self._change(lay, change)
             if len(words) > 3 and int(words[3], 16):
                 for p in self._panes(lay):
                     if o.o.read(p + 0x44, 1)[0] & 0x20:
@@ -1623,6 +1652,8 @@ class RenderOps:
                 o.o.write(drawer + 0x88, b'\0' * 0x570)   # the rows and colors nothing writes when it is made
                 o.o.write(drawer + 0x62C, b'\0' * 8)
                 slot(lay, 0x30, [info, force])
+                if change >= 9:
+                    self._change(lay, change)
                 o.call(0x001150B0, [info, ui + 0x179C])
                 o.put(COMMAND_CURSOR, buf)
                 o.put(COMMAND_CURSOR, slot(drawer, 0x20, [o.u32(COMMAND_CURSOR), info, options]))
@@ -1636,6 +1667,49 @@ class RenderOps:
                 o.put(COMMAND_CURSOR, cursor)
             o.bl = block_compare.blocks_line(o.o, self.watch, made)
             return '%x' % got + self._drawing_state(ui, lay, made), [], False
+        if kind == 'rldframe':   # a frame function called by itself (render_ops.cpp says what the words are)
+            ui, lay = o.u32(GAME_UI), self.built_layout
+            d, info = ui + 0x20, ui + 0x6B4
+            n = [int(w, 16) for w in words]
+            window = next(p for p in self._panes(lay) if o.u32(p) == WINDOW_VTABLE)
+            for m in (m for p in self._panes(lay) for m in self._materials(p)):   # render_ops.cpp's clearKinds
+                if not o.o.read(m + 0x9E, 1)[0] & 4:
+                    o.o.write(m + 0x6A, b'\0\0')
+            counts = []
+
+            def alone():
+                buf = o.call(0x0010BA78, [DRAW_COMMANDS])
+                places = buf + DRAW_COMMANDS - 0x18   # past any command
+                o.o.write(buf, b'\0' * DRAW_COMMANDS)
+                o.o.write(places, struct.pack('<6f', -10.0, 5.5, 16.0, 12.0, 8.0, 20.0))
+                o.o.write(d + 0x88, b'\0' * 0x570)
+                o.o.write(d + 0x62C, b'\0' * 8)
+                o.call(o.u32(o.u32(lay) + 0x30), [lay, info, 0], budget=PREPARE_BUDGET)
+                at = o.call(0x00403F7C, [d, buf, info, 0])
+                at = o.call(0x00400748, [d, at, window, info])
+                count = o.o.read(window + 0xCD, 1)
+                o.o.write(window + 0xCD, bytes(n[1:2]))
+                o.o.write(d + 0x30, bytes([n[2], n[3], n[3], n[4], n[4]]))
+                if len(n) > 5:
+                    o.put(d + 0x624, n[5])
+                frames = (0x00402470, 0x0040279C, 0x00403694, 0x00403A38, 0x00403BEC)
+                at = o.call(frames[n[0]], [d, at, window, info, places, places + 8])
+                o.o.write(window + 0xCD, count)
+                b = o.o.read(d + 0x30, 4)
+                counts.append('%x,%x,%x,%x' % (at - buf, b[0], b[1], b[3]))
+                at = o.call(0x00403F18, [d, at, info, 0])
+
+            _, made = self._in_heap(alone)
+            o.bl = block_compare.blocks_line(o.o, self.watch, made)
+            return counts[0] + self._drawing_state(ui, lay, made), [], False
+        if kind == 'rlwmat':   # each window's materials asked for by number (render_ops.cpp says which)
+            out = ''
+            for p in self._panes(self.built_layout):
+                if o.u32(p) == WINDOW_VTABLE:
+                    n = o.call(o.u32(WINDOW_VTABLE + 0x24), [p])
+                    out += ';%x' % n + ''.join(',%x' % o.call(o.u32(WINDOW_VTABLE + 0x28), [p, i])
+                                               for i in (*range(n + 1), 0x100, 0x101))
+            return out, [], False
         if kind == 'rldrawer':   # the first drawer alone, from counts no layout leaves it at (render_ops.cpp says what the
             # words are)
             d = o.u32(GAME_UI) + 0x20

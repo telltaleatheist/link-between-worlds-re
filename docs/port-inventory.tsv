@@ -13536,17 +13536,17 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00400254	728	unmatched		unknown	no evidence	src/game/layout/pane.cpp Pane::Pane	startup_layout_build				
 0040052C	20	honest	src/work5/templater/gen/func_0014D9C4.cpp	unknown	no evidence	src/work5/templater/gen/func_0014D9C4.cpp (upstream source, built natively)	upstream_unknown_11		free		
 00400540	244	unmatched		unknown	no evidence	src/game/layout/layout.cpp Group::Group	startup_layout_build				
-00400634	24	honest	src/work7/gpt19/func_00400634.cpp	unknown	no evidence				layout		
+00400634	24	honest	src/work7/gpt19/func_00400634.cpp	unknown	no evidence	src/game/layout/drawer.cpp Parts::accept	startup_layout_windows		layout		
 0040064C	68	unmatched		unknown	no evidence	src/game/layout/pane.cpp Parts::findPaneByNameChild	startup_layout_build				
 00400690	140	honest	src/work8/lead/matched_1020/00400690.cpp	unknown	no evidence				layout		
 0040071C	44	honest	src/work7/gpt19/func_0040071C.cpp	unknown	no evidence	src/game/layout/pane.h Parts::Parts	startup_layout_build		layout		
-00400748	796	unmatched		unknown	no evidence						
+00400748	796	unmatched		unknown	no evidence	src/game/layout/drawer_window.cpp FontDrawer::window	startup_layout_windows				
 00400A64	80	honest	src/work7/ds5/func_00400A64.cpp	unknown	no evidence	src/game/common/object_0070b800.cpp FontDrawer::initialize	startup_game_ui_setup		free		
 00400AB4	460	unmatched		unknown	no evidence	src/game/layout/drawer_picture.cpp FontDrawer::picture	startup_layout_pictures				
 00400C80	1096	unmatched		unknown	no evidence						
 004010C8	152	unmatched		unknown	no evidence	src/game/layout/drawer_picture.cpp FontDrawer::drawIfWaiting	startup_layout_pictures				
 00401160	724	unmatched		unknown	no evidence						
-00401434	100	honest	src/work7/ds5/func_00401434.cpp	unknown	no evidence	src/work7/ds5/func_00401434.cpp (upstream source, built natively)	upstream_unknown_11		free		
+00401434	100	honest	src/work7/ds5/func_00401434.cpp	unknown	no evidence	src/game/layout/drawer_window.cpp FontDrawer::rectangleFlags	startup_layout_windows		free		
 00401498	612	unmatched		unknown	no evidence	src/game/layout/drawer_picture.cpp FontDrawer::cornerColors	startup_layout_pictures				
 004016FC	428	unmatched		unknown	no evidence	src/game/layout/drawer_picture.cpp FontDrawer::blending	startup_layout_pictures				
 004018A8	496	unmatched		unknown	no evidence	src/game/layout/drawer_picture.cpp FontDrawer::textures	startup_layout_pictures				
@@ -13556,20 +13556,20 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00401E14	48	honest	src/work7/gpt27/func_00401E14.cpp	unknown	no evidence				free		
 00401E44	716	unmatched		unknown	no evidence	src/game/layout/drawer_picture.cpp FontDrawer::twoTextures	startup_layout_pictures				
 00402110	864	unmatched		unknown	no evidence						
-00402470	812	unmatched		unknown	no evidence						
-0040279C	1020	unmatched		unknown	no evidence						
+00402470	812	unmatched		unknown	no evidence	src/game/layout/drawer_window.cpp FontDrawer::borderOfOne	startup_layout_windows				
+0040279C	1020	unmatched		unknown	no evidence	src/game/layout/drawer_window.cpp FontDrawer::borderOfFour	startup_layout_windows				
 00402B98	976	unmatched		unknown	no evidence						
-00402F68	380	unmatched		unknown	no evidence						
+00402F68	380	unmatched		unknown	no evidence	src/game/layout/drawer_window.cpp FontDrawer::windowContent	startup_layout_windows				
 004030E4	112	honest	src/work8/lead/matched_1020/004030E4_replace_residue_1211.c	unknown	no evidence	src/game/layout/drawer_picture.cpp FontDrawer::reserve	startup_layout_pictures		layout		
 00403154	412	unmatched		unknown	no evidence						
 004032F0	112	unmatched		unknown	no evidence	src/game/layout/drawer_picture.cpp FontDrawer::sendColors	startup_layout_pictures				
-00403360	228	unmatched		unknown	no evidence						
-00403444	240	unmatched		unknown	no evidence						
+00403360	228	unmatched		unknown	no evidence	src/game/layout/drawer_window.cpp FontDrawer::frameTextures	startup_layout_windows				
+00403444	240	unmatched		unknown	no evidence	src/game/layout/drawer_window.cpp FontDrawer::frameTexCoords	startup_layout_windows				
 00403534	352	no_source		unknown	no evidence						
-00403694	436	unmatched		unknown	no evidence						
+00403694	436	unmatched		unknown	no evidence	src/game/layout/drawer_window.cpp FontDrawer::sidesOfOne	startup_layout_windows				
 00403848	496	unmatched		unknown	no evidence						
-00403A38	436	unmatched		unknown	no evidence						
-00403BEC	496	unmatched		unknown	no evidence						
+00403A38	436	unmatched		unknown	no evidence	src/game/layout/drawer_window.cpp FontDrawer::sidesOfOne	startup_layout_windows				
+00403BEC	496	unmatched		unknown	no evidence	src/game/layout/drawer_window.cpp FontDrawer::sidesOfTwo	startup_layout_windows				
 00403DDC	88	unmatched		unknown	no evidence						
 00403E34	108	unmatched		unknown	no evidence						
 00403EA0	120	unmatched		unknown	no evidence						
@@ -13598,7 +13598,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00404F24	100	honest	src/work7/ds5/func_00404F24.cpp	unknown	no evidence	src/game/layout/material.cpp texmap::set	startup_layout_build		free		
 00404F88	52	honest	src/work7/gpt19/func_00404F88.cpp	unknown	no evidence	src/game/layout/material.cpp texmap::setFilter	startup_layout_build		free		
 00404FBC	80	honest	src/work8/lead/matched_1020/00404FBC_replace_pragma1126.c	unknown	no evidence	src/game/layout/material.cpp texmap::construct	startup_layout_build		free		
-0040500C	24	honest	src/work7/gpt19/func_0040500C.cpp	unknown	no evidence				layout		
+0040500C	24	honest	src/work7/gpt19/func_0040500C.cpp	unknown	no evidence	src/game/layout/drawer.cpp Window::accept	startup_layout_windows		layout		
 00405024	252	unmatched		unknown	no evidence						
 00405120	24	honest	src/work7/gpt19/func_00405120.cpp	unknown	no evidence				free*: wraps		
 00405138	892	unmatched		unknown	no evidence	src/game/layout/pane.cpp nw::lyt::Window::Window	startup_layout_build				
@@ -14623,7 +14623,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004371D0	4	honest	src/work8/opus_tiny/fempty.cpp	unknown	no evidence	src/work8/opus_tiny/fempty.cpp (upstream source, built natively)	upstream_unknown_13		free		
 004371D4	4	honest	src/work8/opus_tiny/fempty.cpp	unknown	no evidence	src/work8/opus_tiny/fempty.cpp (upstream source, built natively)	upstream_unknown_13		free		
 004371D8	108	honest	src/work8/lead/matched_1020/004371D8_replace_pragma1126.c	unknown	no evidence				casts		
-00437244	88	honest	src/work7/ds5/func_00437244.cpp	unknown	no evidence				layout		
+00437244	88	honest	src/work7/ds5/func_00437244.cpp	unknown	no evidence	src/game/layout/drawer.cpp DrawVisitor::window	startup_layout_windows		layout		
 0043729C	88	honest	src/work7/ds5/func_0043729C.cpp	unknown	no evidence	src/game/layout/drawer_picture.cpp DrawVisitor::picture	startup_layout_pictures		layout		
 004372F4	88	honest	src/work7/ds5/func_004372F4.cpp	unknown	no evidence				layout		
 0043734C	32	honest	src/work7/ds5/func_0043734C.cpp	unknown	no evidence	src/work7/ds5/func_0043734C.cpp (upstream source, built natively)	upstream_unknown_13		free		
@@ -20484,12 +20484,12 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00568B3C	16	honest	src/work7/gpt21/func_00568B3C.cpp	unknown	no evidence				layout		
 00568B4C	12	honest	src/work5/templater/gen/func_00568B4C.cpp	unknown	no evidence	src/game/layout/pane.h Pane::typeInfo3ds	startup_game_ui_setup		free		
 00568B58	16	honest	src/work7/gpt21/func_00568B58.cpp	unknown	no evidence				layout		
-00568B68	100	honest	src/work8/H2/func_00568B68.cpp	unknown	no evidence	src/game/layout/drawer_picture.cpp FontDrawer::picture	startup_layout_pictures		free		
+00568B68	100	honest	src/work8/H2/func_00568B68.cpp	unknown	no evidence	src/game/layout/drawer.cpp Pane::cornerFromOrigin	startup_layout_pictures,startup_layout_windows		free		
 00568BCC	12	honest	src/work5/templater/gen/func_00568BCC.cpp	unknown	no evidence				free		
 00568BD8	1520	unmatched		unknown	no evidence	src/game/layout/drawer_picture.cpp Material::makeTexCoords	startup_layout_pictures				
 005691C8	12	honest	src/work5/templater/gen/func_005691C8.cpp	unknown	no evidence				free		
-005691D4	56	honest	src/work7/gpt29/func_005691D4.cpp	unknown	no evidence				layout		
-0056920C	16	honest	src/work7/gpt21/func_0056920C.cpp	unknown	no evidence				layout		
+005691D4	56	honest	src/work7/gpt29/func_005691D4.cpp	unknown	no evidence	src/game/layout/pane.cpp Window::getMaterial	startup_layout_windows		layout		
+0056920C	16	honest	src/work7/gpt21/func_0056920C.cpp	unknown	no evidence	src/game/layout/pane.h Window::getMaterialNum	startup_layout_windows		layout		
 0056921C	12	honest	src/work5/templater/gen/func_0056921C.cpp	unknown	no evidence				free		
 00569228	16	honest	src/work7/gpt21/func_00569228.cpp	unknown	no evidence	src/game/layout/pane.h Picture::getMaterial	startup_game_ui_setup		layout		
 00569238	16	honest	src/work5/templater/gen/func_00569238.cpp	unknown	no evidence	src/game/layout/pane.h Picture::getMaterialNum	startup_game_ui_setup		layout		

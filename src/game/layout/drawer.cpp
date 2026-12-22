@@ -45,20 +45,35 @@ void Layout::calculateMtx(const albw::Object70B800Matrices& info, bool force) {
     rootPane->calculateMtx(context, force);   // slot +0x40
 }
 
-// 0x003FF964. FIX (A): a pane placed by its parent's size with no parent, or with flag 0x20 and no matrix, reads
-// through null in the original.
-void Pane::calculateMtx(MatrixContext& context, bool force) {
+// 0x00568B68
+void Pane::cornerFromOrigin(float out[2]) const {
+    const uint32_t x = basePosition & 3, y = basePosition >> 2 & 3;
+    out[0] = x == 0 ? size[0] * -0.5f : x == 2 ? -size[0] : 0.0f;
+    out[1] = y == 0 ? size[1] * 0.5f : y == 2 ? size[1] : 0.0f;
+}
+
+// The pane's alpha with its parents', or false for one left out: hidden, or its alpha 0 and passed down (inlined in both
+// computations). One left out that was to be computed is marked for the next time.
+bool Pane::startMtx(const MatrixContext& context, bool force) {
     if (!(flags & 1) && !context.invisible) {
         if (force)
             flags = uint8_t((flags & 0xEF) | 0x10);
-        return;
+        return false;
     }
     globalAlpha = context.influenced && parent ? uint8_t(albw_f32_to_u32(float(alpha) * context.alpha)) : alpha;
     if (alpha == 0 && (flags & 2) && !context.transparent) {
         if (force)
             flags = uint8_t((flags & 0xEF) | 0x10);
-        return;
+        return false;
     }
+    return true;
+}
+
+// 0x003FF964. FIX (A): a pane placed by its parent's size with no parent, or with flag 0x20 and no matrix, reads
+// through null in the original.
+void Pane::calculateMtx(MatrixContext& context, bool force) {
+    if (!startMtx(context, force))
+        return;
     bool dirty = (flags & 0x10) || force;
     const float* const p = parent ? parent->mtx : context.view;
     if (flags & 0x40) {   // its matrix is set by someone else
@@ -141,7 +156,17 @@ void Pane::calculateMtx(MatrixContext& context, bool force) {
     }
 }
 
-void GameParts::calculateMtx(MatrixContext&, bool) { albw::notPorted(0x0026E1B0); }
+// 0x0026E1B0. The two bytes are for a part that is drawn apart from its layout's panes (0x0067F578).
+void GameParts::calculateMtx(MatrixContext& context, bool force) {
+    if (mC0 && !mC1) {
+        if (startMtx(context, force))
+            albw::notPorted(0x0067F578);
+        return;
+    }
+    Pane::calculateMtx(context, force);   // 0x003FF964
+    if (mC1)
+        albw::notPorted(0x0067F578);
+}
 
 // Slots +0x44: 0x003FFE90, 0x00405EEC, 0x004054B4, 0x0040500C, 0x00400634
 bool Pane::accept(DrawVisitor& v) { return v.pane(*this); }
@@ -152,8 +177,23 @@ bool Parts::accept(DrawVisitor& v) { return v.parts(*this); }
 
 bool DrawVisitor::pane(Pane& p) { return !(p.flags & 2) || p.alpha != 0; }
 bool DrawVisitor::bounding(Bounding& p) { return !(p.flags & 2) || p.alpha != 0; }
-bool DrawVisitor::window(Window&) { albw::notPorted(0x00437244); }
-bool DrawVisitor::parts(Parts&) { albw::notPorted(0x004371D8); }
+bool DrawVisitor::window(Window& w) {
+    if (w.globalAlpha)
+        commands = drawer->window(commands, w, *info);   // slot +0x30
+    return !(w.flags & 2) || w.alpha != 0;
+}
+// The game's part's bytes are read of any part; a part of the library's own class is smaller.
+bool DrawVisitor::parts(Parts& p) {
+    auto& part = static_cast<GameParts&>(p);
+    if (part.mC0)
+        return false;
+    if (part.mC1) {
+        if (part.globalAlpha)
+            albw::notPorted(0x005036A0);
+        return false;
+    }
+    return !(part.flags & 2) || part.alpha != 0;
+}
 
 // 0x0067F3A8
 void walkPanes(DrawVisitor& visitor, Pane& root) {

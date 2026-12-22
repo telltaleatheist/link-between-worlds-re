@@ -1903,7 +1903,7 @@ address	status	ported_where	reaching_tests	story	note
 003FF700	full	src/work7/ds5/func_003FF5B8.cpp (upstream source, built natively)	upstream_unknown_11	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 00400018	full	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_11	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 0040052C	full	src/work5/templater/gen/func_0014D9C4.cpp (upstream source, built natively)	upstream_unknown_11	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
-00401434	full	src/work7/ds5/func_00401434.cpp (upstream source, built natively)	upstream_unknown_11	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
+00401434	full	src/game/layout/drawer_window.cpp FontDrawer::rectangleFlags	startup_layout_windows	ALBW-296	
 00406660	full	src/work7/gpt19/func_00406660.cpp (upstream source, built natively)	upstream_unknown_11	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 00407524	full	src/work5/templater/gen/func_00407524.cpp (upstream source, built natively)	upstream_unknown_11	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 00407788	full	src/work8/lead/matched_1020/00407788.c (upstream source, built natively)	upstream_unknown_11	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
@@ -4612,7 +4612,25 @@ address	status	ported_where	reaching_tests	story	note
 0041F6F8	full	src/game/layout/drawer_picture.cpp FontDrawer::drawWaiting	startup_layout_pictures	ALBW-295	
 0056F468	full	src/game/layout/drawer_picture.cpp FontDrawer::drawWaiting	startup_layout_pictures	ALBW-295	
 00568A68	full	src/game/layout/drawer_picture.cpp FontDrawer::picture	startup_layout_pictures	ALBW-295	
-00568B68	full	src/game/layout/drawer_picture.cpp FontDrawer::picture	startup_layout_pictures	ALBW-295	
+00568B68	full	src/game/layout/drawer.cpp Pane::cornerFromOrigin	startup_layout_pictures,startup_layout_windows	ALBW-295	
 0040659C	full	src/game/layout/drawer_picture.cpp textureTransform	startup_layout_pictures	ALBW-295	
 003FF2A8	full	src/game/layout/drawer_picture.cpp Material::projectTexture	startup_layout_pictures	ALBW-295	
 00568BD8	full	src/game/layout/drawer_picture.cpp Material::makeTexCoords	startup_layout_pictures	ALBW-295	
+00400748	full	src/game/layout/drawer_window.cpp FontDrawer::window	startup_layout_windows	ALBW-296	
+00402470	full	src/game/layout/drawer_window.cpp FontDrawer::borderOfOne	startup_layout_windows	ALBW-296	
+0040279C	full	src/game/layout/drawer_window.cpp FontDrawer::borderOfFour	startup_layout_windows	ALBW-296	FIX (A): a flip past the table stops
+00402F68	full	src/game/layout/drawer_window.cpp FontDrawer::windowContent	startup_layout_windows	ALBW-296	
+00403154	partial	src/game/layout/drawer_window.cpp FontDrawer::framedContent	startup_layout_windows	ALBW-296	stops at eight frames (0x00402B98, not ported)
+00403360	full	src/game/layout/drawer_window.cpp FontDrawer::frameTextures	startup_layout_windows	ALBW-296	FIX (A): no texture stops
+00403444	full	src/game/layout/drawer_window.cpp FontDrawer::frameTexCoords	startup_layout_windows	ALBW-296	
+00403534	partial	src/game/layout/drawer_window.cpp FontDrawer::framedContent	startup_layout_windows	ALBW-296	stops at two or four frames (0x00403848, not ported)
+00403694	full	src/game/layout/drawer_window.cpp FontDrawer::sidesOfOne	startup_layout_windows	ALBW-296	
+00403A38	full	src/game/layout/drawer_window.cpp FontDrawer::sidesOfOne	startup_layout_windows	ALBW-296	
+00403BEC	full	src/game/layout/drawer_window.cpp FontDrawer::sidesOfTwo	startup_layout_windows	ALBW-296	FIX (A): a flip past the table stops
+0040500C	full	src/game/layout/drawer.cpp Window::accept	startup_layout_windows	ALBW-296	
+00400634	full	src/game/layout/drawer.cpp Parts::accept	startup_layout_windows	ALBW-296	
+00437244	full	src/game/layout/drawer.cpp DrawVisitor::window	startup_layout_windows	ALBW-296	
+004371D8	partial	src/game/layout/drawer.cpp DrawVisitor::parts	startup_layout_windows	ALBW-296	stops at a part that draws itself (0x005036A0, not ported)
+005691D4	full	src/game/layout/pane.cpp Window::getMaterial	startup_layout_windows	ALBW-296	
+0056920C	full	src/game/layout/pane.h Window::getMaterialNum	startup_layout_windows	ALBW-296	
+0026E1B0	partial	src/game/layout/drawer.cpp GameParts::calculateMtx	startup_layout_windows	ALBW-296	stops at a part that draws itself (0x0067F578, not ported); with only +0xC0 set, after the alpha: before that path's own copy of the matrix (0x0026E2B8 to 0x0026E620) and its children's alphas

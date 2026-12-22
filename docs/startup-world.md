@@ -2010,8 +2010,7 @@ one of alpha 0 that passes it down, and has each pane call back by its class (th
 vtable `0x0069C5F4`). A plain pane and a bounding box draw nothing; so a layout with nothing shown is 0x8A0 bytes of
 commands, all from the begin and the end.
 
-A window (`0x00437244`), a part (`0x004371D8`) and the game's part's matrices (`0x0026E1B0`) are stops, on both sides.
-Pictures are the next section's.
+Pictures, then windows and parts, are the next sections'.
 
 ### The test
 
@@ -2060,3 +2059,36 @@ absent, and corner colors. Generators asking for a texture, transform, projectio
 there, which none of the dump's 1,528 materials do, stop ours. 'rldrawer' runs the drawer's sending alone from counts no layout leaves it at. Besides
 the commands it compares each material's rows, the drawer's constants and what it remembers as sent; those are cleared before each
 draw on both sides, since nothing writes them when the drawer is made.
+
+## Windows and parts (ALBW-296)
+
+A window with an alpha (`0x00437244`) is drawn by the drawer's slot +0x30 (`0x00400748`, src/game/layout/drawer_window.cpp):
+frames around a content, each one rectangle, with a picture's materials and the same waiting rectangles. It sets the
+window's matrix and colors once, then goes by the window's kind (+0xCC) and its number of frames (+0xCD):
+
+| Kind | Frames | Drawn by |
+|---|---|---|
+| 0, a border and a content (`0x00403154`) | 1, turned for each side | `0x00402470` |
+| | 4, one a side | `0x0040279C` |
+| | 8 | `0x00402B98`, a stop |
+| 1, a frame at each side of a content (`0x00403534`) | 1, turned over for the right | `0x00403694` |
+| | 2 or 4 | `0x00403848`, a stop |
+| 2, the frames alone | 1 | `0x00403A38`, the same code with its own table |
+| | 2 or 4 | `0x00403BEC` |
+
+The dump's layouts have 251 windows, of kinds 0 to 2, all with one frame or four, and none of kind 1 with four.
+
+- **A frame** has one setting word (`0x00401434`): where its rectangle lies and how its texture is turned, from the file's flip.
+  It sends its textures' sizes (`0x00403360`), from which the shader repeats the texture along the side, and its texture
+  coordinates are made with no corners of its own (`0x00403444`). Without flag 1 (+0xCE) the frames take the window's
+  colors; with it, theirs. With flag 2 the first frame's material stands for all four, but for the textures.
+- **The content** (`0x00402F68`) fills the inside of the frames, larger by the inflation in sixteenths, unless flag 4 leaves
+  it out. In kind 1 its own combiner is not sent: it keeps the frames'.
+- **With no content**, a frame's material is not checked for a texture, and one without stops the original (fixes.md).
+
+A part (`0x004371D8`) is walked like a plain pane, into its own layout's panes. Two bytes of the game's part (+0xC0, +0xC1)
+have it drawn apart instead: its matrices are then followed by `0x0067F578`, and its drawing is `0x005036A0`. Both are
+stops; building a layout leaves the two bytes 0.
+
+startup_layout_windows (tests/differential/test_layout_windows.py) draws layouts of the dump and, for the rest, the pause
+screen's window changed in memory. 'rldframe' calls a frame function by itself, from counts no layout leaves.

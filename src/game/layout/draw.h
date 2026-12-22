@@ -39,8 +39,8 @@ struct DrawVisitor {
     bool pane(Pane& p);           // slot +0x00 (0x0043736C): drawn unless it passes down an alpha of 0
     bool bounding(Bounding& p);   // slot +0x04 (0x0043734C): the same
     bool picture(Picture& p);     // slot +0x08 (0x0043729C): drawn unless its alpha is 0
-    bool window(Window& p);       // slot +0x10 (0x00437244, not ported)
-    bool parts(Parts& p);         // slot +0x14 (0x004371D8, not ported)
+    bool window(Window& p);       // slot +0x10 (0x00437244): the same as a picture's
+    bool parts(Parts& p);         // slot +0x14 (0x004371D8): its layout's panes, unless it draws itself
 
     uint32_t* commands;                  // +0x04
     albw::Object70B800Matrices* info;    // +0x08

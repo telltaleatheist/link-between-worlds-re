@@ -177,6 +177,22 @@ nw::lyt::Layout* gBuiltLayout = nullptr;
 constexpr uint32_t kDrawCommands = 0x8000;
 constexpr uint32_t kAloneCommands = 0x1000;   // 'rldrawer''s
 
+// The maps' kinds cleared in the materials whose coordinates are still to be made, on both sides: the constructor does
+// not write them, and the draw makes them again.
+void clearKinds(nw::lyt::Layout& layout) {
+    std::vector<nw::lyt::Pane*> todo{layout.rootPane};
+    while (!todo.empty()) {
+        nw::lyt::Pane* const p = todo.back();
+        todo.pop_back();
+        if (p->vtable3ds() == 0x006F00EC || dynamic_cast<nw::lyt::Window*>(p))
+            for (uint32_t i = 0; i < p->getMaterialNum(); ++i)
+                if (nw::lyt::Material* const m = p->getMaterial(i); m && !(m->m9E & 4))
+                    m->textureKinds = 0;
+        for (nw::lyt::ListLink* l = p->children.prev; l != &p->children; l = l->prev)
+            todo.push_back(static_cast<nw::lyt::ItemLink<nw::lyt::Pane>*>(l)->owner);
+    }
+}
+
 void changeMaterials(nw::lyt::Layout& layout, uint32_t change) {
     std::vector<nw::lyt::Pane*> todo{layout.rootPane};
     while (!todo.empty()) {
@@ -190,9 +206,19 @@ void changeMaterials(nw::lyt::Layout& layout, uint32_t change) {
                 m->texProjected = 1;
                 for (uint32_t i = 0; i < m->used.texCoordGen(); ++i)
                     m->mem[m->cap.texCoordGenAt() + 8 * i + 1] = 3;
-            }
-            else if (m->used.texMap() > change - 2)
+            } else if (change <= 3 && m->used.texMap() > change - 2) {
                 m->mem[0x20 * (change - 2) + 9] = 1;
+            }
+        }
+        if (auto* const window = dynamic_cast<nw::lyt::Window*>(p)) {
+            for (uint32_t i = change == 6; (change == 4 || change == 6) && i < window->frameNum; ++i)
+                window->frames[i].material = nullptr;
+            if (change == 5)
+                window->contentMaterial = nullptr;
+        }
+        if (auto* const part = dynamic_cast<nw::lyt::GameParts*>(p)) {
+            part->mC0 = change == 7 || change == 9 ? 1 : part->mC0;
+            part->mC1 = change == 8 || change == 10 ? 1 : part->mC1;
         }
         for (nw::lyt::ListLink* l = p->children.prev; l != &p->children; l = l->prev)
             todo.push_back(static_cast<nw::lyt::ItemLink<nw::lyt::Pane>*>(l)->owner);
@@ -213,10 +239,10 @@ void giveMatrices(nw::lyt::Layout& layout, const float* matrix) {
 
 // What a draw makes in a material: the texture rows, whose they are and the maps' kinds.
 void materialState(std::string& out, const nw::lyt::Material& m) {
-    out += ";m" + hex(m.m9E);
+    out += ";m" + hex(m.m9E) + "," + hex(m.textureKinds);
     if (!(m.m9E & 4))
         return;
-    out += "," + hex(m.texRowCount) + "," + hex(m.texRowBits) + "," + hex(m.texProjected) + "," + hex(m.textureKinds);
+    out += "," + hex(m.texRowCount) + "," + hex(m.texRowBits) + "," + hex(m.texProjected);
     for (uint32_t i = 0; i < m.used.texCoordGen(); ++i)
         out += "," + hex(m.texRow[i]);
     for (uint32_t r = 0; r < m.texRowCount; ++r)
@@ -245,6 +271,10 @@ std::string drawingState(const albw::Object70B800& ui, const nw::lyt::Layout& la
             f(v);
         if (p->vtable3ds() == 0x006F00EC && p->getMaterialNum())
             materialState(out, *p->getMaterial(0));
+        if (auto* const window = dynamic_cast<const nw::lyt::Window*>(p))
+            for (uint32_t i = 0; i < window->getMaterialNum(); ++i)
+                if (const nw::lyt::Material* const m = window->getMaterial(i))
+                    materialState(out, *m);
         for (const nw::lyt::ListLink* l = p->children.prev; l != &p->children; l = l->prev)
             todo.push_back(static_cast<const nw::lyt::ItemLink<nw::lyt::Pane>*>(l)->owner);
     }
@@ -369,7 +399,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
                                        "rcur", "rhold", "rreset", "rtab", "rsym", "runi", "rfind", "rfill", "rgx",
                                        "rsing", "rcfg", "rm1c", "rcull", "rsleep", "rpskip", "rasset", "rdata", "renv", "rsw", "rclr", "rfset", "rdef", "rlight", "rlcut", "rlbuf", "rlent", "rltab", "rcam", "rshd", "rnames", "rgrp", "rload", "rshw",
                                        "rlword", "rlbyte", "rlname", "rlredo", "rlstate", "rlblend",
-                                       "rlyo", "rlyt", "rarc", "rshb", "rlytn", "rtex", "rtmax", "rcre", "rlay", "rreuse", "rdefer", "rcolor", "rring", "rkern", "rtabl", "rwrite", "rfarc", "rldraw", "rldrawg", "rldrawer", "rpat", "rfree",
+                                       "rlyo", "rlyt", "rarc", "rshb", "rlytn", "rtex", "rtmax", "rcre", "rlay", "rreuse", "rdefer", "rcolor", "rring", "rkern", "rtabl", "rwrite", "rfarc", "rldraw", "rldrawg", "rldrawer", "rldframe", "rlwmat", "rpat", "rfree",
                                        "rbot", "rvpf", "rvp0", "rstart", "rsclr", "rdpj",
                                        "rtop", "rfont", "rpause", "r850", "r898", "rpage", "rshow", "rff", "rgui", "rlhold",
                                        "rbuf", "rmsg", "rpset", "rtset", "rproj", "rtxt", "rtree", "rput",
@@ -1586,8 +1616,10 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         // info: the bytes of commands, then what drawingState gives; the commands. Words: 1 to force every matrix; the draw
         // info's flags (+0xC4), its scale (+0xA4) then 1.5 by 0.75; the options of the drawer's begin and end; 1 to give
         // each pane with flag 0x20 the projection's first three rows as its matrix; 1 to take the pictures' materials away, 2 or 3 to
-        // give their first or second texture map the format 1, which no texture of the game has;
-        // b to mark their materials as having projected rows, their generators' kinds changed to 3
+        // give their first or second texture map the format 1, which no texture of the game has; 4 to take the windows'
+        // frames' materials away, 6 all but the first's, 5 their contents'; 7 or 8 to set the parts' +0xC0 or +0xC1, 9
+        // or 10 the same once the matrices are made; b to mark the pictures' materials as having projected rows, their
+        // generators' kinds changed to 3, then too
         albw::Object70B800* const ui = albw::Object70B800::sInstance;
         uint32_t *buffer, *at;
         {
@@ -1600,11 +1632,14 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
                 ui->matrices.mA4 = 1.5f;
                 ui->matrices.mA8 = 0.75f;
             }
-            if (x(4))
+            clearKinds(*gBuiltLayout);
+            if (x(4) && x(4) < 9)
                 changeMaterials(*gBuiltLayout, x(4));
             if (x(3))
                 giveMatrices(*gBuiltLayout, ui->m169C[2][0]);
             gBuiltLayout->calculateMtx(ui->matrices, x(0) != 0);
+            if (x(4) >= 9)
+                changeMaterials(*gBuiltLayout, x(4));
             std::memcpy(ui->matrices.m04, ui->m169C[2][0], sizeof ui->matrices.m04);   // 0x001150B0
             at = ui->drawers20.begin(buffer, ui->matrices, x(2));
             at = ui->drawers20.draw(at, gBuiltLayout, ui->matrices);
@@ -1615,6 +1650,77 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         BlockImage image;
         image.block(buffer).bytes(0, buffer, bytes);
         blocks = print(image);
+        return true;
+    }
+    if (op == "rldframe") {   // a frame function called by itself on the last layout's first window, from counts no layout
+        // leaves: the window drawn whole first, so that its settings are sent, then words the function (0 0x00402470, 1
+        // 0x0040279C, 2 0x00403694, 3 0x00403A38, 4 0x00403BEC), the window's number of frames, the rectangles waiting,
+        // the matrix and the texture rows in use (all of them sent), and with a seventh the texture rows a rectangle has
+        albw::Object70B800* const ui = albw::Object70B800::sInstance;
+        albw::UiTextDrawer& d = ui->drawers20;
+        nw::lyt::Window* window = nullptr;
+        std::vector<nw::lyt::Pane*> todo{gBuiltLayout->rootPane};
+        while (!window) {
+            nw::lyt::Pane* const p = todo.back();
+            todo.pop_back();
+            window = dynamic_cast<nw::lyt::Window*>(p);
+            for (nw::lyt::ListLink* l = p->children.prev; l != &p->children; l = l->prev)
+                todo.push_back(static_cast<nw::lyt::ItemLink<nw::lyt::Pane>*>(l)->owner);
+        }
+        static const uint32_t kBeside[2] = {0x403, 0x503}, kByThemselves[2] = {0xC13, 0x503};   // 0x006F8210, 0x006F8230
+        static const float kCorner[2] = {-10.0f, 5.5f}, kFrame[4] = {16.0f, 12.0f, 8.0f, 20.0f};
+        uint32_t *buffer, *at;
+        {
+            sead::ScopedCurrentHeapSetter current(gHeap);
+            buffer = static_cast<uint32_t*>(sead::allocFromCurrentHeap(kDrawCommands, kDrawCommands));
+            std::memset(buffer, 0, kDrawCommands);
+            clearRows(d);
+            clearKinds(*gBuiltLayout);
+            gBuiltLayout->calculateMtx(ui->matrices, false);
+            at = d.begin(buffer, ui->matrices, 0);
+            at = d.window(at, *window, ui->matrices);
+            const uint8_t frames = window->frameNum;
+            window->frameNum = uint8_t(x(1));
+            d.vertexCount() = uint8_t(x(2));
+            d.colorRow = d.colorRowFlushed = uint8_t(x(3));
+            d.texRow = d.texRowFlushed = uint8_t(x(4));
+            if (words.size() > 5)
+                d.m61C[2] = x(5);
+            const albw::Object70B800Matrices& info = ui->matrices;
+            switch (x(0)) {
+            case 0: at = d.borderOfOne(at, *window, info, kCorner, kFrame); break;
+            case 1: at = d.borderOfFour(at, *window, info, kCorner, kFrame); break;
+            case 2: at = d.sidesOfOne(at, *window, info, kCorner, kFrame, kBeside); break;
+            case 3: at = d.sidesOfOne(at, *window, info, kCorner, kFrame, kByThemselves); break;
+            default: at = d.sidesOfTwo(at, *window, info, kCorner, kFrame); break;
+            }
+            window->frameNum = frames;
+            answer = hex(uint32_t(at - buffer) * 4) + "," + hex(d.vertexCount()) + "," + hex(d.colorRow) + "," + hex(d.texRow);
+            at = d.end(at, ui->matrices, 0);
+        }
+        const uint32_t bytes = uint32_t(at - buffer) * 4;
+        answer += drawingState(*ui, *gBuiltLayout);
+        BlockImage image;
+        image.block(buffer).bytes(0, buffer, bytes);
+        blocks = print(image);
+        return true;
+    }
+    if (op == "rlwmat") {   // each window of the last layout asked how many materials it has (slot +0x24) and for each by
+        // number (slot +0x28), one past them, and 0x100 and 0x101: the numbers and the materials' addresses
+        answer.clear();
+        std::vector<const nw::lyt::Pane*> todo{gBuiltLayout->rootPane};
+        while (!todo.empty()) {
+            const nw::lyt::Pane* const p = todo.back();
+            todo.pop_back();
+            if (dynamic_cast<const nw::lyt::Window*>(p)) {
+                const uint32_t n = p->getMaterialNum();
+                answer += ";" + hex(n);
+                for (uint32_t i = 0; i < n + 3; ++i)
+                    answer += "," + hex(addr(p->getMaterial(i <= n ? i : 0x100 + i - n - 1)));
+            }
+            for (const nw::lyt::ListLink* l = p->children.prev; l != &p->children; l = l->prev)
+                todo.push_back(static_cast<const nw::lyt::ItemLink<nw::lyt::Pane>*>(l)->owner);
+        }
         return true;
     }
     if (op == "rldrawer") {   // the first drawer alone, from counts no layout leaves it at: words the rectangles waiting,
