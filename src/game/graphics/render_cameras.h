@@ -47,6 +47,10 @@ struct PerspectiveProjection : Projection {
     // 0x0057D258, sead's Projection::getProjectionMatrix with the kind's slots: when dirty the base matrix made
     // (0x0057F6C0), then when +0x05 is set the finished one (0x0057D3E0); the base matrix answered.
     const float* matrix();
+    // 0x0057D5C4: the same, the finished matrix answered.
+    const float* finishedMatrix();
+    // 0x00498470: the field of view, aspect and lens shift of a frustum with these sides at the near distance (+0x94).
+    void setSides(float top, float bottom, float left, float right);
     float nearZ = 0, farZ = 0;   // +0x94
     float fovy = 0;              // +0x9C
     float sinHalf = 0, cosHalf = 0, tanHalf = 0;   // +0xA0
@@ -74,6 +78,9 @@ struct DirectProjection : Projection {
     // the first negated; 2: swapped and the second negated; 3: both negated; 4: the first; 5: the second; 0 and 6 up:
     // as it is), and dirty set.
     void set(const float m[16], uint32_t pivot);
+    // 0x0057D258 and 0x0057D5C4 with the kind's slots: the base matrix a copy of the given one (0x0057EEA8).
+    const float* baseMatrix();
+    const float* finishedMatrix();
     float matrix[16];   // +0x94
 };
 
@@ -115,13 +122,21 @@ struct CameraSet {
     // render task's bottom viewport (TaskRender +0x1B4), its matrix made and given to the direct projection. A stereo
     // set's is its own (0x00388090).
     void updateProjection();
+    // Slot +0x10 (0x0049224C; a stereo set's 0x003880E8), once a frame: the inverses of the view and the projection used.
+    void calc();
+    // Slot +0x14 (0x0053AB8C; a stereo set's 0x0055A3DC): both cameras, both projections, the inverse view and the flags
+    // copied to `other`, and between stereo sets the depth, the strength and +0x800.
+    void copyTo(CameraSet& other) const;
+    // The camera the flags at +0x2C8 name (bit 0): the direct one, or the look-at one.
+    const Camera& usedCamera() const { return m2C8 & 1 ? static_cast<const Camera&>(direct) : lookAt; }
     sead::IDisposer disposer;            // +0x000
     LookAtCamera lookAt;                 // +0x010
     PerspectiveProjection perspective;   // +0x068
     float inverseView[12] = {};          // +0x120: the look-at camera's matrix inverted (0x0011558C), once reset
+    float inverseProjection[16] = {};    // +0x150: the used projection's matrix inverted, once calculated
     DirectCamera direct;                 // +0x190
     DirectProjection directProjection;   // +0x1F4
-    uint32_t m2C8 = 0;                   // +0x2C8
+    uint32_t m2C8 = 0;                   // +0x2C8: bit 0 the direct camera used, bit 1 the direct projection
     uint8_t m2CC[5] = {};                // +0x2CC
     uint8_t cleared[0x210] = {};         // +0x2D4
     uint32_t m4E4[11] = {};              // +0x4E4 to +0x50C
@@ -131,12 +146,34 @@ struct CameraSet {
     uint8_t isStereo = 0;                // ours: a StereoCameraSet (vtable 0x006E632C, not 0x006D7880)
 };
 
-// What 0x003E22D4 gives the stereo set's +0x798 (0x60 bytes; 0x003E2E74 sets +0x50 and +0x5C first): every float 0 but
-// +0x48, the fifth float of the console's stereo camera settings.
+// The two eyes' matrices, the left one's first.
+struct StereoMatrices {
+    float projection[2][16];
+    float view[2][12];
+};
+
+// What the game's two eyes are made from (0x60 bytes, the stereo set's +0x798; 0x003E2E74 sets +0x50 and +0x5C first,
+// then 0x003E22D4): every float 0 but +0x48, the fifth float of the console's stereo camera settings.
 struct StereoParams {
     StereoParams();   // 0x003E2E74, then 0x003E22D4
-    float values[24];   // +0x00 to +0x5C
+    void setFrustum(const float projection[16]);   // 0x0048A2C4
+    void setView(const float view[12]);            // 0x003E23A4
+    // 0x003E27CC: the eyes to each side of the camera, their pictures meeting at `depth`; `strength` from 0 to 1.
+    void makeEyes(float depth, float strength, StereoMatrices& out);
+    // 0x003E2B04: the same, the cameras first moved so that `depth` is as far off as the screen is from the player.
+    void makeEyesAtScreen(float depth, float strength, StereoMatrices& out);
+    // 0x00564688: +0x48 over the third float of the console's settings, halved, times the slider.
+    float sliderDistance() const;
+
+    float left = 0, right = 0, bottom = 0, top = 0, nearZ = 0, farZ = 0;   // +0x00: the frustum
+    float at[3] = {}, rightward[3] = {}, up[3] = {}, forward[3] = {};      // +0x18: the camera
+    float eyeDistance = 0;             // +0x48
+    float screenWidth = 0;             // +0x4C
+    float screenDepth = 0;             // +0x50
+    float eyeNear = 0, eyeFar = 0;     // +0x54
+    float shift = 0;                   // +0x5C: how far each eye is to its side
 };
+static_assert(sizeof(StereoParams) == 0x60, "the tests read it as the 3DS's 24 floats");
 
 // 0x00388254 (0x80C bytes, vtable 0x006E632C): a camera set, then two direct projections (+0x528, +0x5FC) and two
 // direct cameras (+0x6D0, +0x734) (0x004956E0), the stereo parameters at +0x798, and floats.
@@ -146,12 +183,18 @@ struct StereoCameraSet : CameraSet {
     // Slot +0x28 (0x00388090): the perspective set as the camera set's, with the aspect of the top viewport
     // (TaskRender +0x1B0); its matrix is not made.
     void updateStereoProjection();
+    // Slot +0x10 (0x003880E8): the two eyes made for the camera and projection used, then both inverses; the inverse
+    // projection is of the same frustum with its near and far distances at +0x804.
+    void calcStereo();
+    // 0x00495670 and 0x004956A8, by 0x0048E924: the eyes' projections and cameras from a projection's base matrix and a
+    // view. Answers 0x00564688's, which no caller reads.
+    float updateEyes(const float base[16], const float view[12], bool atScreen, float depth, float strength);
     DirectProjection projections[2];   // +0x528, +0x5FC
     DirectCamera cameras[2];           // +0x6D0, +0x734
     StereoParams stereo;               // +0x798
-    float m7F8 = 5.0f, m7FC = 1.0f;    // +0x7F8
-    uint8_t m800 = 0;                  // +0x800
-    float m804 = 1.0f, m808 = 1000.0f; // +0x804
+    float m7F8 = 5.0f, m7FC = 1.0f;    // +0x7F8: the depth the eyes' pictures meet at, and the strength
+    uint8_t m800 = 0;                  // +0x800: the eyes made by 0x003E2B04
+    float m804 = 1.0f, m808 = 1000.0f; // +0x804: the near and far distances of the inverse projection
 };
 
 // 0x003E22D4's first part, done once (the flag at 0x00714A68): nn::cfg's stereo camera settings (config block 0x50005,

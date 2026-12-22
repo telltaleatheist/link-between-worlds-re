@@ -120,7 +120,7 @@ inline void pool40(BlockImage& img, const albw::Pool40* p) {
     w.u32(0x18, uint32_t(p->count));
     w.u32(0x1C, p->m1C);
     w.u32(0x20, p3(p->system));
-    w.u32(0x24, p->m24);
+    w.u32(0x24, p->counters ? p3(p->counters) : 0);
     w.u32(0x28, p3(p->groups));
     w.u32(0x2C, p3(p->bits));
     w.u32(0x30, p->m30);
@@ -223,7 +223,7 @@ inline void faderSet(BlockImage& img, const albw::FaderSet& s) {
         w.u32(0x10 + 4 * uint32_t(i), p3(s.tasks[i]));
     w.u32(0x4C, me + 0x4C);
     w.u32(0x50, me + 0x4C);
-    w.u32(0x54, uint32_t(s.listCount));
+    w.u32(0x54, uint32_t(s.list.count));
     w.u32(0x58, uint32_t(s.m58));
     w.u8(0x5C, s.m5C);
 }

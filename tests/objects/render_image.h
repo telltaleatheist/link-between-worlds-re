@@ -460,7 +460,7 @@ inline void stereoCameraSet(BlockImage& img, const StereoCameraSet& s) {
             c.f32(0x34 + 4 * i, s.cameras[k].matrix[i]);
     }
     for (uint32_t i = 0; i < 24; ++i)
-        w.f32(0x798 + 4 * i, s.stereo.values[i]);
+        w.f32(0x798 + 4 * i, reinterpret_cast<const float*>(&s.stereo)[i]);
     w.f32(0x7F8, s.m7F8);
     w.f32(0x7FC, s.m7FC);
     w.u8(0x800, s.m800);

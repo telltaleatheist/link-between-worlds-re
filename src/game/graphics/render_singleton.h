@@ -113,6 +113,17 @@ struct HeapCommands {
     uint32_t words = 0;
 };
 
+// The space the two eyes see together (0x003FB1D0): the box round it and its six planes, each a unit normal and a
+// distance. The planes' constructor (0x00421450) is empty: they are left as the heap's memory was.
+struct CullingVolume {
+    // 0x003FB1D0: from the left and the right eye's finished projections and inverse views, and the distances the
+    // space starts and ends at.
+    void make(const float left[16], const float right[16], const float leftInverse[12], const float rightInverse[12],
+              float nearZ, float farZ);
+    float least[3] = {}, most[3] = {};   // +0x00
+    float planes[6][4] = {};             // +0x18
+};
+
 class RenderSingleton {
 public:
     static constexpr uint32_t k3dsSize = 0x2C34;
@@ -139,6 +150,13 @@ public:
     // the two stencil instances made once from the first model file of actor 0x167, hidden, given 0.0 at +0x134 and
     // the layers 0xF1 and 0xF2 (docs/render-task.md, "The render singleton's start").
     void start();
+
+    // 0x001312BC, from the render task's calc: the cameras, then the lights (0x0016AAAC, not ported).
+    static void calc(RenderSingleton* self, bool covered);
+    // Its code up to the lights: the engine singleton's +0x22 kept at +0x2C1D; when `covered` is false and
+    // bit 1 of +0x2C1F clear, all that is drawn first (0x001315B8, not ported); the six camera sets' calcs, the second
+    // of each three first given the first's cameras unless bit 0 of +0x2C1F is set; then the two volumes.
+    static void updateCameras(RenderSingleton* self, bool covered);
 
     // 0x001329C4: `instance` put at the end of the list at +0x50 (its node at +0x10), leaving any list it was in.
     void addInstance(ModelInstance* instance);
@@ -185,8 +203,7 @@ public:
     CameraSet* cameraSets[3] = {};                               // +0x28DC
     uint32_t m28E8 = 0;                                          // +0x28E8
     CullingThread* culling = nullptr;                            // +0x28EC
-    // +0x2908 and +0x2984: six slots of 0x10 bytes each, which their constructor (0x00421450, empty) leaves as the
-    // heap's memory was
+    CullingVolume volumes[2];                                    // +0x28F0, +0x296C: 0x78 bytes each, then a byte pair
     uint8_t m2968 = 0, m2969 = 0;                                // +0x2968
     uint8_t m29E4 = 0, m29E5 = 0;                                // +0x29E4
     float m29E8[3] = {0.0f, 0.0f, 0.0f};                         // +0x29E8: sead's Vector3f::zero (0x007A9260)

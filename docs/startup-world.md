@@ -818,7 +818,7 @@ The order is the prepare's order, because each singleton's start reads what the 
 | 0010AF18 | 12 | a | - | 16E5A0 | Returns the address of the global at 0x71592C (from the literal pool), with no other work. |
 | 0010BE9C | 24 | b | - | 504C5C | Bare svc 0x22 wrapper: loads two stack arguments into r4 and r5 and issues SVC 0x22. |
 | 0010BEB4 | 16 | c | - | 12DF9C | Sets r2 to 1, loads a float from the literal pool into s0, and tail-calls 0x10DBBC (176 B, graphics-code); what the float is for is not visible here. |
-| 0010C1B8 | 8 | b | - | 12F77C | Returns 0 (mov r0,#0 plus a nop); the callers use it as a result hook, its own purpose is not visible. |
+| 0010C1B8 | 8 | b | - | 12F77C | A panic: sets r0 to 0 and falls into 0x0010C1C0, which ends in svc 0x3C (Break). |
 | 0010C1C0 | 80 | c | - | 12F77C | If the callback pointer at 0x71495C is set, clears it and calls it with zeros, then tail-calls 0x10D0EC (svc 0x3c wrapper); the callback's identity is not visible. |
 | 0010C210 | 40 | b | - | 12F77C | IPC request in the TLS buffer with header 0x00120000: svc 0x32 on the handle pointed to by r0; returns reply word +4 on success. |
 | 0010C238 | 328 | b | - | 12F77C | Walks a block list at [r0+0x24] for a fit of size r2 with alignment r1 and splits a block through 0x10D18C (484 B, engine); looks like an allocator, whether game logic or runtime is not decided here. |
@@ -854,7 +854,7 @@ The order is the prepare's order, because each singleton's start reads what the 
 | 001104E4 | 556 | b | - | 16E5A0 | Integer divide routine (shift-subtract, signed and unsigned): quotient in r0, remainder in r1; a zero divisor goes to 0x110700, which calls 0x110384 (4 B, ported). |
 | 00110710 | 48 | b | - | 2E2F78 | Entry into the divide loop of 0x1104E4: picks a starting shift by comparing r0 with r1 shifted by 2, 5, 8, 12 or 16, then branches into that loop. |
 | 00110740 | 56 | b | - | 2E2F78 | IPC request in the TLS buffer with header 0x08630000: svc 0x32 on the handle at [r0]; on success stores the word +8 through the pointer in r1 and returns the word +4. |
-| 00110778 | 96 | a | - | 12F77C | Sets the vtable word 0x006EFD10 at [r0], calls 0x10C1B8 (returns 0) when +0xc or +0x10 is set, clears the links of the list at [r0+0x10] and its head; returns r0-0x10. |
+| 00110778 | 96 | a | - | 12F77C | Sets the vtable word 0x006EFD10 at [r0], panics (0x10C1B8) when +0xc or +0x10 is set, clears the links of the list at [r0+0x10] and its head; returns r0-0x10. |
 | 001107D8 | 112 | c | - | 16B550 | Calls 0x111008 (108 B, graphics-code), builds a stack argument block with the float at [sp+0x30], and calls 0x110DF0 (248 B, graphics-code); no GPU writes visible here. |
 | 00110848 | 104 | a | - | 16B550 | Sets bit 3 and clears bit 2 of the word at obj+0x3c; when the object at +0xc has byte +0x34 set and its child at +0x20 matches, sets byte +0x280 of that child. Flag update only. |
 | 001108B0 | 216 | c | - | 16B550 | Builds an output record at r5 from r1: if the byte at +0x38 is set calls two virtual methods, else uses the ranges at [r4+4]/[r4+8] and [r3+0x40]/[r3+0x48] and 0x110924; graphics-code, purpose not decided. |
@@ -1408,7 +1408,7 @@ with the root's slots) leaves out what it reaches through the task manager.
 | F | 6.24 | 28 | `0x00503A8C`, `0x0012DF9C` | the "World" resource from the boot record, and `0x0012DF9C`'s singleton (`0x0070B800`) | the same, to `0x0012D18C` | E; `0x005A123C` |
 | G | 7.47 | 29 | `0x0012D18C`, `0x004C8E10` | the game-UI object | the same, to `0x004C870C` | F; five initializers |
 | H | 6.08 | 21 | `0x004C870C`, `0x0014A250`, `0x0014A168`, `0x0014B768` | the screen faders (15, from the table at `0x00796774`) and TaskRender's enter: the render task's prepare runs to its end | the same, to the root's attach (`0x0049B800`) | G; four initializers |
-| I | 4.11 | 39 | `0x0049B800`, `0x0049B88C`, `0x0049B968`, `0x0049B9D0`, `0x0049B918`, `0x0049B920`, `0x0049B928`, `0x0014ADB4`, `0x00322460` | the root task attached and unpaused, the first scene asked for, and the game's frame: the start-up's first frame | startup_main_loop's door, to TaskRender's calc (`0x0014B610`) | H; `0x005F00A8` |
+| I | 4.11 | 39 | `0x0049B800`, `0x0049B88C`, `0x0049B968`, `0x0049B9D0`, `0x0049B918`, `0x0049B920`, `0x0049B928`, `0x0014ADB4`, `0x00322460` | the root task attached and unpaused, the first scene asked for, and the game's frame: the start-up's first frame | startup_main_loop's door, to the lights in TaskRender's calc (`0x0016AAAC`, since K1) | H; `0x005F00A8` |
 | J | survey | | `0x0014B610` (72 KB unported by direct calls, 179 functions; `0x001312BC` alone 48 KB) | TaskRender's calc, cut into stories, and the 3D slider read (`0x1FF81080`, `0x1FF81084`) answered by the platform layer | — | I |
 
 A to I come to 53.4 KB. Every class here is game or sead code read from the subsystem column; the GPU buffer

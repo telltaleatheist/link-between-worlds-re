@@ -81,6 +81,35 @@ const float* PerspectiveProjection::matrix() {
     return base;
 }
 
+// 0x0057D5C4
+const float* PerspectiveProjection::finishedMatrix() {
+    matrix();
+    return finished;
+}
+
+// 0x0057D258 with the direct kind's slots +0x14 (0x0057EEA8) and +0x18 (0x0057D3E0)
+const float* DirectProjection::baseMatrix() {
+    if (dirty) {
+        std::memcpy(base, matrix, sizeof base);   // 0x00115224
+        dirty = 0;
+        m05 = 1;
+    }
+    if (m05) {
+        uint8_t o[0x94] = {};
+        std::memcpy(o + 0x8C, &zScale, 4);
+        std::memcpy(o + 0x90, &zOffset, 4);
+        projection_finish_matrix(o, finished, base, posture);
+        m05 = 0;
+    }
+    return base;
+}
+
+// 0x0057D5C4
+const float* DirectProjection::finishedMatrix() {
+    baseMatrix();
+    return finished;
+}
+
 // 0x00493EE0
 void DirectProjection::set(const float m[16], uint32_t pivot) {
     std::memcpy(matrix, m, sizeof matrix);   // 0x00115224

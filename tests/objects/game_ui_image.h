@@ -494,7 +494,7 @@ inline void singleton(BlockImage& img, const albw::Object70B800& s) {
     w.u32(0x1434, s.capture ? a3(s.capture) : 0);
     w.u8(0x1438, s.m1438);
     for (uint32_t i = 0; i < 24; ++i)
-        w.f32(0x155C + 4 * i, s.stereo.values[i]);
+        w.f32(0x155C + 4 * i, reinterpret_cast<const float*>(&s.stereo)[i]);
     for (uint32_t i = 0; i < 3; ++i) {   // cleared; the set-up fills them
         w.u32(0x182C + 8 * i, 0);
         w.u32(0x1830 + 8 * i, 0);

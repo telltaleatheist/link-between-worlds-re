@@ -4763,3 +4763,32 @@ address	status	ported_where	reaching_tests	story	note
 00445754	full	src/game/common/layout_holder.cpp LoadIconNode::startIn	startup_layout_nodes	ALBW-302	
 00445774	full	src/game/common/layout_holder.cpp LoadIconNode::hide	startup_layout_nodes	ALBW-302	
 0012C7F8	full	src/game/common/layout_holder.cpp UiNode4B9A10::step	startup_layout_frame	ALBW-302	the same code as 0x004B99AC
+0014A5B8	full	src/game/sead/task_scene.cpp sead::TaskRender::slot58	startup_render_calc	ALBW-301	by hand from the disassembly; inlined
+0014B610	full	src/game/sead/task_scene.cpp sead::TaskRender::slot58	startup_render_calc	ALBW-301	by hand from the disassembly; the walk of the fader set's list as FaderSet::step; the calls with no port stop the program; FIX (A) where the original reads through null
+003880E8	full	src/game/graphics/camera_calc.cpp albw::display::StereoCameraSet::calcStereo	startup_render_calc	ALBW-301	by hand from the disassembly
+003E23A4	full	src/game/graphics/camera_calc.cpp albw::display::StereoParams::setView	startup_render_calc	ALBW-301	by hand from the disassembly
+003E27CC	full	src/game/graphics/camera_calc.cpp albw::display::StereoParams::makeEyes	startup_render_calc	ALBW-301	by hand from the disassembly; FIX (A): the range check's panic (0x0010C1B8) as a named stop; the slider through nn::os::Get3DSlider
+003E2B04	full	src/game/graphics/camera_calc.cpp albw::display::StereoParams::makeEyesAtScreen	startup_render_calc	ALBW-301	by hand from the disassembly; FIX (A): the range check's panic (0x0010C1B8) as a named stop; the slider through nn::os::Get3DSlider
+003E2E88	full	src/game/graphics/camera_calc.cpp albw::display::StereoParams::setView	startup_render_calc	ALBW-301	by hand from the disassembly; FIX (A): zeros where the original reads its stack, for a view with no inverse
+003FB1D0	full	src/game/graphics/camera_calc.cpp albw::display::CullingVolume::make	startup_render_calc	ALBW-301	by hand from the disassembly
+00421398	full	src/game/graphics/camera_calc.cpp planeThrough	startup_render_calc	ALBW-301	by hand from the disassembly
+0048A2C4	full	src/game/graphics/camera_calc.cpp albw::display::StereoParams::setFrustum	startup_render_calc	ALBW-301	by hand from the disassembly
+0048E924	full	src/game/graphics/camera_calc.cpp albw::display::StereoCameraSet::updateEyes	startup_render_calc	ALBW-301	by hand from the disassembly
+0049224C	full	src/game/graphics/camera_calc.cpp albw::display::CameraSet::calc	startup_render_calc	ALBW-301	by hand from the disassembly
+00492298	full	src/game/graphics/camera_calc.cpp mtx44_inverse	startup_render_calc	ALBW-301	by hand from the disassembly
+00495670	full	src/game/graphics/camera_calc.cpp albw::display::StereoCameraSet::updateEyes	startup_render_calc	ALBW-301	by hand from the disassembly; with atScreen false
+004956A8	full	src/game/graphics/camera_calc.cpp albw::display::StereoCameraSet::updateEyes	startup_render_calc	ALBW-301	by hand from the disassembly; with atScreen true
+00498470	full	src/game/graphics/camera_calc.cpp albw::display::PerspectiveProjection::setSides	startup_render_calc	ALBW-301	by hand from the disassembly
+004A3B14	full	src/game/common/object_0070a500.cpp albw::Object70A500::stepCounters	startup_render_calc	ALBW-301	by hand from the disassembly
+004A7528	full	src/game/common/object_0070a500.cpp albw::Object70A500::stepCounters	startup_render_calc	ALBW-301	by hand from the disassembly; its last load has no effect; FIX (A) where the original reads through null
+00520A8C	full	src/game/common/fader_set.cpp albw::FaderSet::covered	startup_render_calc	ALBW-301	by hand from the disassembly; FIX (A) where the original reads through null
+0053AB8C	full	src/game/graphics/camera_calc.cpp albw::display::CameraSet::copyTo	startup_render_calc	ALBW-301	by hand from the disassembly
+0055A3B0	full	src/game/graphics/camera_calc.cpp albw::display::RenderSingleton::updateCameras	startup_render_calc	ALBW-301	by hand from the disassembly; the stereo set's two projections, read as members
+0055A3C8	full	src/game/graphics/camera_calc.cpp albw::display::RenderSingleton::updateCameras	startup_render_calc	ALBW-301	by hand from the disassembly; the stereo set's two cameras, read as members
+0055A3DC	full	src/game/graphics/camera_calc.cpp albw::display::CameraSet::copyTo	startup_render_calc	ALBW-301	by hand from the disassembly
+0055A52C	full	src/game/graphics/camera_calc.cpp albw::display::CameraSet::copyTo	startup_render_calc	ALBW-301	by hand from the disassembly; sead's type check as CameraSet::isStereo
+00564688	full	src/game/graphics/camera_calc.cpp albw::display::StereoParams::sliderDistance	startup_render_calc	ALBW-301	by hand from the disassembly; the slider through nn::os::Get3DSlider
+0057D5C4	full	src/game/graphics/camera_reset.cpp albw::display::PerspectiveProjection::finishedMatrix	startup_render_calc	ALBW-301	by hand from the disassembly; and DirectProjection::finishedMatrix
+0057EEA8	full	src/game/graphics/camera_reset.cpp albw::display::DirectProjection::baseMatrix	startup_render_calc	ALBW-301	by hand from the disassembly
+0058FBCC	full	src/game/graphics/camera_calc.cpp albw::display::CameraSet::copyTo	startup_render_calc	ALBW-301	by hand from the disassembly
+001312BC	partial	src/game/graphics/camera_calc.cpp albw::display::RenderSingleton::calc	startup_render_calc	ALBW-301	by hand from the disassembly: the cameras and the culling volumes (0x001312BC to 0x001315B8, 764 bytes); missing: all that is drawn when the screen is not covered (0x001315B8 to the end), a stop

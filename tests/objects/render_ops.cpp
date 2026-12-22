@@ -40,6 +40,7 @@
 #include "game/sead/task_mgr.h"
 #include "game/sead/task_scene.h"
 #include "e_ops.h"
+#include "calc_ops.h"
 #include "fade_ops.h"
 #include "layout_anim_ops.h"
 #include "h_ops.h"
@@ -417,6 +418,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
                                        "rlword", "rlbyte", "rlname", "rlredo", "rlstate", "rlblend",
                                        "rlyo", "rlyt", "rarc", "rshb", "rlytn", "rtex", "rtmax", "rcre", "rlay", "rreuse", "rdefer", "rcolor", "rring", "rkern", "rtabl", "rwrite", "rfarc", "rldraw", "rldrawg", "rldrawer", "rtdraw", "rtbox", "rtmat", "rpad", "rplace", "rldframe", "rlwmat", "rpat", "rfree",
                                        "rbot", "rvpf", "rvp0", "rstart", "rsclr", "rdpj",
+                                       "rcw", "rcb", "rcs", "rcf", "rcdev", "rcup", "rcov", "rcset", "rcent", "rcnt", "rcnone", "rcgo",
                                        "rtop", "rfont", "rpause", "r850", "r898", "rpage", "rshow", "rff", "rgui", "rlhold",
                                        "rbuf", "rmsg", "rpset", "rtset", "rproj", "rtxt", "rtree", "rput", "ranim",
                                        "fk", "fs", "fo", "ff", "f60", "fc", "fr", "fb", "fst", "fdrop", "fhand", "fslot", "fempty", "fcl", "fpool", "fset", "ftake", "fsbusy", "fsnone", "fslist", "fsgo"};
@@ -432,6 +434,8 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
     sead::TaskMgr* tm = fw ? fw->taskMgr : nullptr;
     answer = "-";
     if (e_ops::op(op, words, gHeap, gTask, fw, answer, blocks))
+        return true;
+    if (calc_ops::op(op, words, x, gTask, answer))
         return true;
     if (h_ops::op(op, words, x, gHeap, tm, gTask, answer, blocks))
         return true;

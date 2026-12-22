@@ -203,12 +203,15 @@ public:
     uint32_t m1C8 = 3;            // +0x1C8
     uint32_t m1CC = 0;            // +0x1CC
     uint32_t m1D0 = 0;            // +0x1D0
-    uint8_t m210 = 0;             // +0x210
+    uint8_t m210 = 0;             // +0x210: the faders cover the screen
     uint8_t m211 = 0;             // +0x211
     uint32_t m214 = 0;            // +0x214
     uint32_t m218[3] = {};        // +0x218: three words, each made by 0x0010BE38 (zero)
     uint32_t m224 = 0;            // +0x224
-    void slot58() override;       // 0x0014B610
+    // 0x0014B610, the task's calc, once a frame: whether the faders cover the screen, the cameras' step
+    // (RenderSingleton::calc), then what of the effects, the scene and the layouts is not covered; +0x214's bits each
+    // leave a part out. docs/render-task.md, "The calc".
+    void slot58() override;
     void slot60() override;       // 0x0014B788
     void slot68() override;       // 0x0014C804
 };

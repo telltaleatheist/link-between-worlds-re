@@ -65,7 +65,7 @@ OPS = [
     # the wait for the first task with the test's maker, then the whole slot +0x2C to the game's frame
     ['run', 'rfac', 'wait1', 'door'],
     # the whole slot +0x2C with the root task, the libraries its prepare calls answering as in startup_root_prepare:
-    # the prepare whole, TaskRender's in it, then the frame to the render task's calc (0x0014B610, not ported)
+    # the prepare whole, TaskRender's in it, then the frame to the lights in the render task's calc (0x0016AAAC, not ported)
     ['run', 'ihook', 'rcfg 0', 'bcfgset 1 1 31 1 0 0', 'bcoinset 0 5 0 4', 'popen 3 1 6000001 7 1 1 0 0',
      'aopen 1 1 1 100 80 200 300 40 180 1', 'door'],
     # whole frames, their three slots with no port answered ('gframe', startup_run.py): each count and flag's edges, and
@@ -160,5 +160,5 @@ WAIVE = _waive() + [
 @test('startup_main_loop', sources=startup_run.SOURCES + ME)
 def main_loop(c):
     whole = next(o for o in OPS if o[-1] == 'door' and 'rfac' not in o)
-    cases = [(NORMAL, o, 'notported@14b610') if o is whole else (NORMAL, o) for o in OPS]
+    cases = [(NORMAL, o, 'notported@16aaac') if o is whole else (NORMAL, o) for o in OPS]
     startup_run.run(c, 'startup_main_loop', cases, waive=WAIVE, functions=FUNCTIONS)

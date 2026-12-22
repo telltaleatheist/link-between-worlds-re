@@ -467,7 +467,24 @@ void TaskRender::attachDraw() {
 void TaskRender::detachCalc() { albw::notPorted(0x0048FDA4); }
 void TaskRender::detachDraw() { albw::notPorted(0x0049FDD4); }
 
-void TaskRender::slot58() { albw::notPorted(0x0014B610); }
+// 0x0014B610
+void TaskRender::slot58() {
+    m210 = albw::FaderSet::covered(faderSet);                                  // 0x00520A8C
+    albw::Object70A500::stepCounters(albw::Object70A500::sInstance);           // 0x004A7528
+    if (!(m214 & 1))
+        albw::display::RenderSingleton::calc(albw::display::RenderSingleton::sInstance, m210 != 0);   // 0x001312BC
+    if (m210 == 0) {
+        if (!(m214 & 4))
+            albw::notPorted(0x004C8F04);   // then 0x002E3DF4, the effects'
+        if (!(m214 & 1))
+            albw::notPorted(0x001B9410);   // then 0x002C329C, the scene's
+        if (!(m214 & 2))
+            albw::notPorted(0x004AB57C);
+    }
+    if (!(m214 & 0x20) && albw::Object70B800::sInstance)   // 0x0014A5B8
+        albw::Object70B800::sInstance->stepLateNodes();
+    albw::FaderSet::step(albw::FaderSet::sInstance);
+}
 void TaskRender::slot60() { albw::notPorted(0x0014B788); }
 void TaskRender::slot68() { albw::notPorted(0x0014C804); }
 

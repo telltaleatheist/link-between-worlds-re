@@ -146,10 +146,7 @@ bool stereoCameraBlockRead() { return gStereoBlockRead; }
 
 // 0x003E2E74 (+0x50 and +0x5C), then 0x003E22D4
 StereoParams::StereoParams() {
-    const float* block = stereoCameraBlock();
-    for (float& v : values)
-        v = 0.0f;
-    values[0x48 / 4] = block[4];
+    eyeDistance = stereoCameraBlock()[4];
 }
 
 // 0x00388254 (0x004956E0 for the two projections and cameras)

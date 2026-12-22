@@ -37,7 +37,7 @@ void FaderSet::deleteSingleton_() { sInstance = nullptr; }
 
 // 0x0014A28C to 0x0014A2E8
 FaderSet::FaderSet(sead::Heap* disposerHeap, uint32_t address3ds)
-    : singletonDisposer(disposerHeap, address3ds), listNext(&listNext), listPrev(&listNext) {}
+    : singletonDisposer(disposerHeap, address3ds) {}
 
 void* (*const kFaderFactories[FaderSet::kTasks])(void*) = {
     createTask006883B0, createTask00688420, createTask006885D8, createTask00688490,
@@ -56,7 +56,7 @@ sead::Task* FaderSet::start(int32_t i) {
         if (static_cast<sead::Task*>(t)->m1E9 != 0)
             return nullptr;
     }
-    if (listCount > 0)
+    if (list.count > 0)
         return nullptr;
     auto* fader = static_cast<FaderTaskBase*>(tasks[i]);
     fader->reset();
@@ -64,6 +64,49 @@ sead::Task* FaderSet::start(int32_t i) {
         originalFaults(0x0014A3B0, "no engine singleton: the framework is read through null");
     static_cast<AppFramework*>(EngineSingleton::sInstance->m1C)->m168 |= 7;
     return i == 12 ? nullptr : fader;
+}
+
+namespace {
+
+FaderSetEntry& entryOf(sead::ListNode* node) { return *static_cast<sead::TListNode<FaderSetEntry>*>(node)->data; }
+
+}  // namespace
+
+// 0x00520A8C
+bool FaderSet::covered(const FaderSet* set) {
+    if (!set)
+        originalFaults(0x00520A9C, "no fader set: its first task read through null");
+    for (sead::TaskBase* t : set->tasks) {
+        if (!t)
+            originalFaults(0x00520AA0, "a place of the fader set with no task: its vtable read through null");
+        if (static_cast<FaderTaskBase*>(t)->covers())
+            return true;
+    }
+    if (set->list.count <= 0)
+        return false;
+    bool first = false, second = false;
+    for (sead::ListNode* n = set->list.front(); n != set->list.end(); n = n->next) {
+        const FaderSetEntry& e = entryOf(n);
+        if (e.m10 != 0 || e.m12 == 0)
+            continue;
+        if (e.m17 & 1)
+            first = true;
+        if (e.m17 & 2)
+            second = true;
+    }
+    return first && second;
+}
+
+// 0x0014B6DC to 0x0014B744
+void FaderSet::step(FaderSet* set) {
+    if (!set)
+        originalFaults(0x0014B6E8, "no fader set: its list read through null");
+    for (sead::ListNode* n = set->list.front(); n != set->list.end();) {
+        sead::ListNode* const next = n->next;
+        if (entryOf(n).finished())
+            set->list.erase(n);   // 0x0010F1F8
+        n = next;
+    }
 }
 
 // 0x0014A168

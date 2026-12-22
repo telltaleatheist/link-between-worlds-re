@@ -271,7 +271,7 @@ inline bool op(const std::string& op, const std::vector<std::string>& w, sead::H
         return true;
     }
     if (op == "fslist") {
-        albw::FaderSet::sInstance->listCount = int32_t(x(0));
+        albw::FaderSet::sInstance->list.count = int32_t(x(0));
         return true;
     }
     if (op == "fsgo") {   // 0x0014A354 with the framework's +0x168 set to v

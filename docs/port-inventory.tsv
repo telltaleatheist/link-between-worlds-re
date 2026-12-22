@@ -2548,7 +2548,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0014A354	132	unmatched		unknown	no evidence	src/game/common/fader_set.cpp albw::FaderSet::start	startup_fader_set				
 0014A3D8	52	honest	src/work8/nm1/func_0014A3D8.cpp	unknown	no evidence				layout		
 0014A40C	428	unmatched		unknown	no evidence						
-0014A5B8	28	honest	src/work7/gpt15/variants/0014A5B8/v0.cpp	unknown	no evidence				layout		
+0014A5B8	28	honest	src/work7/gpt15/variants/0014A5B8/v0.cpp	unknown	no evidence	src/game/sead/task_scene.cpp sead::TaskRender::slot58	startup_render_calc		layout		
 0014A5D4	208	unmatched		unknown	no evidence						
 0014A6A4	104	honest	src/work7/ds1/func_0014A6A4.cpp	unknown	no evidence	src/game/app/engine_singleton.cpp albw::EngineSingleton::prepare	startup_engine_prepare		layout		
 0014A70C	28	honest	src/work7/gpt15/variants/0014A70C/v0.cpp	unknown	no evidence				layout		
@@ -2585,7 +2585,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0014B258	280	unmatched		unknown	no evidence						
 0014B370	104	honest	src/work7/ds1/func_0014B370.cpp	unknown	no evidence				layout		
 0014B3D8	568	unmatched		unknown	no evidence						
-0014B610	344	unmatched		unknown	no evidence						
+0014B610	344	unmatched		unknown	no evidence	src/game/sead/task_scene.cpp sead::TaskRender::slot58	startup_render_calc				
 0014B768	32	honest	src/work7/gpt15/variants/0014B768/v0.cpp	unknown	no evidence	src/game/sead/task_scene.cpp sead::TaskRender::enter	startup_h_enter		layout		
 0014B788	1624	unmatched		unknown	no evidence						
 0014BDE0	808	unmatched		unknown	no evidence	src/game/sead/task_scene.cpp sead::TaskRender::prepare	startup_render_setup,startup_root_prepare,startup_main_loop				
@@ -11300,7 +11300,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00388008	32	honest	src/work7/gpt18/func_00388008.cpp	unknown	no evidence				layout		
 00388028	104	honest	src/work8/lead/matched_1020/00388028_replace_arity2.cpp	unknown	no evidence				layout		
 00388090	88	unmatched		unknown	no evidence	src/game/graphics/camera_reset.cpp albw::display::StereoCameraSet::updateStereoProjection	startup_h_enter				
-003880E8	364	unmatched		unknown	no evidence						
+003880E8	364	unmatched		unknown	no evidence	src/game/graphics/camera_calc.cpp albw::display::StereoCameraSet::calcStereo	startup_render_calc				
 00388254	108	honest	src/work8/game_re2/float/barrier/pass/dehacked/00388254.cpp	unknown	no evidence	src/game/graphics/render_cameras.cpp StereoCameraSet::StereoCameraSet	startup_render_singleton		free		
 003882C0	88	honest	src/work8/lead/matched_1020/003882C0.cpp	unknown	no evidence				layout		
 00388318	4	honest	src/work4/agent1/func_001E2800.cpp	unknown	no evidence				free		
@@ -13154,14 +13154,14 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003E2298	52	honest	src/work8/lead/matched_1020/003E2298.cpp	engine	sdk: albw-native area 'math'	src/game/engine/vec_leaves.cpp cross_product	hand_cross_product_3e2298		free		
 003E22CC	8	honest	src/work5/templater/gen/func_003E22CC.cpp	sdk/system	sdk: albw-native area 'cfg'	src/game/graphics/render_cameras.cpp StereoParams::StereoParams	startup_render_singleton		free		003E22D4
 003E22D4	208	unmatched		sdk/system	sdk: albw-native area 'cfg'	src/game/graphics/render_cameras.cpp stereoCameraBlock, StereoParams::StereoParams	startup_render_singleton				
-003E23A4	80	honest	src/work7/ds4/f_3E23A4.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'				free		
+003E23A4	80	honest	src/work7/ds4/f_3E23A4.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/graphics/camera_calc.cpp albw::display::StereoParams::setView	startup_render_calc		free		
 003E23F4	984	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'						
-003E27CC	824	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'						
-003E2B04	868	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'						
+003E27CC	824	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/graphics/camera_calc.cpp albw::display::StereoParams::makeEyes	startup_render_calc				
+003E2B04	868	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/graphics/camera_calc.cpp albw::display::StereoParams::makeEyesAtScreen	startup_render_calc				
 003E2E68	8	honest	src/work7/gpt18/func_003E2E68.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'				free		003E2E70
 003E2E70	4	honest	src/work7/ds7/hid_empty.cpp	graphics-code	sandwich: 1 unlabelled between 003E2E68 and 003E2E74	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_graphics_code_1		free		
 003E2E74	20	honest	src/work5/templater/gen/func_003E2E74.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'	src/work5/templater/gen/func_003E2E74.cpp (upstream source, built natively)	upstream_graphics_code_1		free		
-003E2E88	308	unmatched		graphics-code	callers: all 2 callers are graphics-code						
+003E2E88	308	unmatched		graphics-code	callers: all 2 callers are graphics-code	src/game/graphics/camera_calc.cpp albw::display::StereoParams::setView	startup_render_calc				
 003E2FBC	80	unmatched		unknown	no evidence						
 003E300C	208	unmatched		unknown	no evidence						
 003E30DC	264	honest	src/work8/lead/matched_1020/003E30DC.c	unknown	no evidence				free		
@@ -13454,7 +13454,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003FAFD8	172	unmatched		unknown	no evidence	src/game/sdk/command_iterator.cpp albw::display::CommandIterator::next	instance_two_leaves,startup_model_instance_two				
 003FB084	276	unmatched		unknown	no evidence	src/game/sdk/h3d_animation.cpp albw::display::h3dBindTextures	startup_bch_animations,startup_bch_models,startup_bch_objects				
 003FB198	56	honest	src/work7/gpt19/func_003FB198.cpp	unknown	no evidence	src/game/sdk/h3d_animation.cpp albw::display::h3dInitTextures	startup_bch_animations,startup_bch_models,startup_bch_objects		layout		
-003FB1D0	816	unmatched		unknown	no evidence						
+003FB1D0	816	unmatched		unknown	no evidence	src/game/graphics/camera_calc.cpp albw::display::CullingVolume::make	startup_render_calc				
 003FB500	60	honest	src/work8/lead/matched_1020/003FB500.c	unknown	no evidence	src/game/sdk/h3d_model.cpp albw::display::take	startup_bch_objects,startup_bch_models				
 003FB53C	4	honest	src/work7/ds7/hid/_bulk_00103c0c.cpp	unknown	no evidence	src/work7/ds7/hid/_bulk_00103c0c.cpp (upstream source, built natively)	upstream_unknown_11		free		
 003FB540	112	unmatched		unknown	no evidence	src/game/engine/geometry_leaves.cpp mtx34_z_rotation_of_column1	geometry_leaves				
@@ -14320,7 +14320,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0042125C	48	honest	src/work7/gpt19/func_0042125C.cpp	unknown	no evidence	src/game/graphics/res_font.cpp nw::font::ResFont::~ResFont	startup_text_box		layout		
 0042128C	80	honest	src/work8/lead/matched_1020/0042128C.c	unknown	no evidence	src/game/graphics/res_font.cpp nw::font::TextureObject::set	startup_e_singletons		free		
 004212DC	188	honest	src/work8/lead/matched_1020/004212DC.cpp	unknown	no evidence	src/work8/lead/matched_1020/004212DC.cpp (upstream source, built natively)	upstream_unknown_12		free		
-00421398	184	unmatched		unknown	no evidence						
+00421398	184	unmatched		unknown	no evidence	src/game/graphics/camera_calc.cpp planeThrough	startup_render_calc				
 00421450	4	honest	src/work7/ds7/hid/_bulk_00103c0c.cpp	unknown	no evidence	src/work7/ds7/hid/_bulk_00103c0c.cpp (upstream source, built natively)	upstream_unknown_13		free		
 00421454	64	unmatched		game-ui	vtable: 11 labelled in its table(s) agree						
 00421494	124	unmatched		game-ui	vtable: 10 labelled in its table(s) agree						
@@ -16007,7 +16007,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0048A298	4	honest	src/work7/ds7/hid_empty.cpp	sdk/system	sandwich: 1 unlabelled between 0048A294 and 0048A29C	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_sdk_system_2		free		
 0048A29C	4	honest	src/work7/ds7/hid_empty.cpp	sdk/system	vtable: 3 labelled in its table(s) agree	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_sdk_system_2		free		
 0048A2A0	36	honest	src/work7/gpt27/func_0048A2A0.cpp	unknown	no evidence				layout		
-0048A2C4	176	honest	src/work8/lead/matched_1020/0048A2C4.cpp	unknown	no evidence				free		
+0048A2C4	176	honest	src/work8/lead/matched_1020/0048A2C4.cpp	unknown	no evidence	src/game/graphics/camera_calc.cpp albw::display::StereoParams::setFrustum	startup_render_calc		free		
 0048A374	368	unmatched		unknown	no evidence						
 0048A4E4	160	honest	src/work8/lead/matched_1020/0048A4E4.cpp	unknown	no evidence				layout		
 0048A584	328	unmatched		unknown	no evidence						
@@ -16171,7 +16171,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0048E8D8	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_14		free		
 0048E8DC	60	honest	src/work7/ds6/func_0048E8DC.cpp	unknown	no evidence	src/game/sead/task.cpp sead::NullFaderTask::NullFaderTask	startup_tasks		layout		
 0048E918	12	honest	src/work8/audit_reloc/fix/src/0048E918.cpp	unknown	no evidence				free		
-0048E924	408	unmatched		graphics-code	callers: all 2 callers are graphics-code						
+0048E924	408	unmatched		graphics-code	callers: all 2 callers are graphics-code	src/game/graphics/camera_calc.cpp albw::display::StereoCameraSet::updateEyes	startup_render_calc				
 0048EABC	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/game/sound/sound_parts.h albw::sound::Part10B64C::start	startup_audio_prepare		free		
 0048EAC0	84	unmatched		unknown	no evidence						
 0048EB14	108	honest	src/work8/sol1/0048EB14.cpp	unknown	no evidence	src/game/sound/sound_parts.cpp albw::sound::Part10B64C::setUp	startup_audio_prepare		layout		
@@ -16280,8 +16280,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00491F5C	284	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/mtx_math.cpp mtx33_mul_mtx34	leaf_ptr_multiply				
 00492078	244	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/mtx_math.cpp mtx34_mul_mtx33	leaf_ptr_multiply				
 0049216C	224	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/euler_angles.cpp mtx34_from_euler_pitch_y_translation	euler_angles				
-0049224C	76	honest	src/work8/lead/matched_1020/0049224C.cpp	engine	sandwich: 1 unlabelled between 0049216C and 00492298				free		00492298
-00492298	876	unmatched		engine	sdk: albw-native area 'math'						
+0049224C	76	honest	src/work8/lead/matched_1020/0049224C.cpp	engine	sandwich: 1 unlabelled between 0049216C and 00492298	src/game/graphics/camera_calc.cpp albw::display::CameraSet::calc	startup_render_calc		free		00492298
+00492298	876	unmatched		engine	sdk: albw-native area 'math'	src/game/graphics/camera_calc.cpp mtx44_inverse	startup_render_calc				
 00492604	380	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/mtx_math.cpp mtx44_mul_mtx34	leaf_ptr_multiply				
 00492780	72	unmatched		unknown	no evidence						
 004927C8	192	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'						
@@ -16355,8 +16355,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004952F8	256	unmatched		graphics-code	sandwich: 4 unlabelled between 004952C0 and 00495670						
 004953F8	116	honest	src/work8/lead/matched_1020/004953F8_replace_prov1.cpp	graphics-code	sandwich: 4 unlabelled between 004952C0 and 00495670	src/game/sead/method_tree.cpp sead::MethodTreeMgr49546C::pauseAll	startup_main_loop		layout		
 0049546C	516	honest	src/work8/lead/matched_1020/0049546C_replace_drafter_1211.cpp	graphics-code	sandwich: 4 unlabelled between 004952C0 and 00495670	src/game/sead/method_tree.cpp sead::MethodTreeMgr49546C::MethodTreeMgr49546C	startup_tasks				
-00495670	56	honest	src/work7/gpt20/func_00495670.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'				free		
-004956A8	56	honest	src/work7/gpt28/func_004956A8.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'				free		
+00495670	56	honest	src/work7/gpt20/func_00495670.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/graphics/camera_calc.cpp albw::display::StereoCameraSet::updateEyes	startup_render_calc		free		
+004956A8	56	honest	src/work7/gpt28/func_004956A8.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/graphics/camera_calc.cpp albw::display::StereoCameraSet::updateEyes	startup_render_calc		free		
 004956E0	128	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/graphics/render_cameras.cpp StereoCameraSet::StereoCameraSet (its projection and camera pairs)	startup_render_singleton				
 00495760	72	honest	src/work8/lead/matched_1020/00495760.cpp	graphics-code	sandwich: 1 unlabelled between 004956E0 and 004957A8				layout		004957A8
 004957A8	52	honest	src/work7/gpt28/func_004957A8.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'				layout		
@@ -16425,7 +16425,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004982DC	228	honest	src/work8/lead/matched_1020/004982DC.cpp	engine	sandwich: 1 unlabelled between 00498290 and 004983C0	src/game/sead/controller_mgr.cpp sead::AccelerometerAddon::calc	startup_input_frame		layout		
 004983C0	76	hack	src/work8/perm_server/004983C0_match.cpp	engine	sdk: albw-native area 'framework'	src/game/sead/controller_mgr.h sead::AccelerometerAddon::AccelerometerAddon	startup_input_prepare		layout		
 0049840C	100	hack	src/work8/sol2/variants/0049840C_0.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/graphics/camera_reset.cpp albw::display::PerspectiveProjection::set	startup_h_enter		free		
-00498470	164	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'						
+00498470	164	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/graphics/camera_calc.cpp albw::display::PerspectiveProjection::setSides	startup_render_calc				
 00498514	80	honest	src/work7/ds6/func_00498514.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'				free		
 00498564	192	honest	src/work8/lead/matched_1020/00498564.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/graphics/render_cameras.cpp PerspectiveProjection::PerspectiveProjection	startup_world_singletons		layout		
 00498624	220	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/graphics/render_cameras.cpp PerspectiveProjection::PerspectiveProjection	startup_render_singleton				
@@ -16720,7 +16720,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004A3954	20	honest	src/work5/templater/gen/func_004A3954.cpp	unknown	no evidence				layout		
 004A3968	348	unmatched		unknown	no evidence						
 004A3AC4	80	honest	src/work7/ds6/func_004A3AC4.cpp	unknown	no evidence				layout		
-004A3B14	20	honest	src/work5/templater/gen/func_004A3B14.cpp	unknown	no evidence				layout		
+004A3B14	20	honest	src/work5/templater/gen/func_004A3B14.cpp	unknown	no evidence	src/game/common/object_0070a500.cpp albw::Object70A500::stepCounters	startup_render_calc		layout		
 004A3B28	208	unmatched		unknown	no evidence	src/game/common/object_0070a500.cpp albw::Pool40::Pool40	startup_h_tasks				
 004A3BF8	100	honest	src/work7/ds7/hid/tick_4a3bf8.cpp	unknown	no evidence	src/work7/ds7/hid/tick_4a3bf8.cpp (upstream source, built natively)	upstream_unknown_14		free		
 004A3C5C	108	honest	src/work8/lead/matched_1020/004A3C5C.c	unknown	no evidence				layout		
@@ -16805,7 +16805,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004A72F4	396	unmatched		unknown	no evidence						
 004A7480	88	honest	src/work8/lead/matched_1020/004A7480_replace_pragma1126.c	unknown	no evidence				casts		004A74D8
 004A74D8	80	honest	src/work7/ds6/func_004A74D8.cpp	unknown	no evidence				layout		
-004A7528	28	honest	src/work7/gpt20/func_004A7528.cpp	unknown	no evidence				layout		004A7544
+004A7528	28	honest	src/work7/gpt20/func_004A7528.cpp	unknown	no evidence	src/game/common/object_0070a500.cpp albw::Object70A500::stepCounters	startup_render_calc		layout		004A7544
 004A7544	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_14		free		
 004A7548	184	unmatched		unknown	no evidence	src/game/common/object_0070a500.cpp albw::Pool48::Pool48	startup_h_tasks				
 004A7600	32	honest	src/work7/ds7/hid/init10.cpp	unknown	no evidence	src/work7/ds7/hid/init10.cpp (upstream source, built natively)	upstream_unknown_14		free		
@@ -18755,7 +18755,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00520828	92	honest	src/work8/lead/matched_1020/00520828_replace_tools4e_1127.cpp	unknown	no evidence	src/work8/lead/matched_1020/00520828_replace_tools4e_1127.cpp (upstream source, built natively)	upstream_unknown_15		free		
 00520884	260	honest	src/work7/ds7/chain3base.cpp	unknown	no evidence				layout		
 00520988	260	honest	src/work7/ds7/chain3base.cpp	unknown	no evidence				layout		
-00520A8C	188	honest	src/work8/lead/matched_1020/00520A8C_replace_pragma1126.c	unknown	no evidence				casts		
+00520A8C	188	honest	src/work8/lead/matched_1020/00520A8C_replace_pragma1126.c	unknown	no evidence	src/game/common/fader_set.cpp albw::FaderSet::covered	startup_render_calc		casts		
 00520B48	60	honest	src/work8/lead/matched_1020/00520B48_replace_pragma1126.c	unknown	no evidence				casts		
 00520B84	20	honest	src/work5/templater/gen/func_00520B84.cpp	unknown	no evidence				layout		
 00520B98	260	honest	src/work7/ds7/chain3base.cpp	unknown	no evidence	C++ dynamic_cast (src/game/sead/resource_mgr.h, the load's check of what the factory made)	startup_layout_archive		layout		
@@ -19315,7 +19315,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0053AB58	12	honest	src/work5/templater/gen/func_0053AB58.cpp	unknown	no evidence				free		
 0053AB64	20	honest	src/work7/gpt20/func_0053AB64.cpp	unknown	no evidence				free		
 0053AB78	20	honest	src/work7/gpt20/func_0053AB78.cpp	unknown	no evidence				free		
-0053AB8C	380	unmatched		unknown	no evidence						
+0053AB8C	380	unmatched		unknown	no evidence	src/game/graphics/camera_calc.cpp albw::display::CameraSet::copyTo	startup_render_calc				
 0053AD08	92	honest	src/work8/lead/matched_1020/0053AD08.cpp	unknown	no evidence				free		
 0053AD64	24	honest	src/work7/gpt20/template_0053AD64_0.cpp	unknown	no evidence				layout		
 0053AD7C	36	honest	src/work7/gpt28/func_0053AD7C.cpp	unknown	no evidence				layout		
@@ -20168,11 +20168,11 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0055A32C	52	honest	src/work7/gpt29/func_0055A32C.cpp	unknown	no evidence				layout		
 0055A360	56	honest	src/work7/gpt29/func_0055A360.cpp	unknown	no evidence				free		
 0055A398	24	honest	src/work7/gpt21/func_0055A398.cpp	unknown	no evidence	src/work7/gpt21/func_0055A398.cpp (upstream source, built natively)	upstream_unknown_16		free		
-0055A3B0	24	honest	src/work7/gpt21/func_0055A3B0.cpp	unknown	no evidence				free		
-0055A3C8	20	honest	src/work7/gpt21/func_0055A3C8.cpp	unknown	no evidence				free		
-0055A3DC	156	honest	src/work8/lead/matched_1020/0055A3DC_replace_audit_1210.cpp	unknown	no evidence				layout		
+0055A3B0	24	honest	src/work7/gpt21/func_0055A3B0.cpp	unknown	no evidence	src/game/graphics/camera_calc.cpp albw::display::RenderSingleton::updateCameras	startup_render_calc		free		
+0055A3C8	20	honest	src/work7/gpt21/func_0055A3C8.cpp	unknown	no evidence	src/game/graphics/camera_calc.cpp albw::display::RenderSingleton::updateCameras	startup_render_calc		free		
+0055A3DC	156	honest	src/work8/lead/matched_1020/0055A3DC_replace_audit_1210.cpp	unknown	no evidence	src/game/graphics/camera_calc.cpp albw::display::CameraSet::copyTo	startup_render_calc		layout		
 0055A478	180	unmatched		unknown	no evidence						
-0055A52C	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence				layout		
+0055A52C	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence	src/game/graphics/camera_calc.cpp albw::display::CameraSet::copyTo	startup_render_calc		layout		
 0055A5E0	340	honest	src/work7/ds7/chain4base.cpp	unknown	no evidence				layout		
 0055A734	264	honest	src/work8/lead/matched_1020/0055A734_replace_gnu_p2_00628810.cpp	unknown	no evidence				layout		
 0055A83C	340	honest	src/work7/ds7/chain4base.cpp	unknown	no evidence				layout		
@@ -20433,7 +20433,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0056463C	60	honest	src/work8/lead/matched_1020/0056463C.c	unknown	no evidence				layout		
 00564678	8	honest	src/work8/nm1/fh_00564678.cpp	unknown	no evidence				layout		00564680
 00564680	8	honest	src/work8/nm1/r_00564678.cpp	unknown	no evidence	src/work8/nm1/r_00564678.cpp (upstream source, built natively)	upstream_unknown_16		free		
-00564688	68	unmatched		unknown	no evidence						
+00564688	68	unmatched		unknown	no evidence	src/game/graphics/camera_calc.cpp albw::display::StereoParams::sliderDistance	startup_render_calc				
 005646CC	264	unmatched		unknown	no evidence						
 005647D4	248	unmatched		unknown	no evidence						
 005648CC	8	honest	src/work4/agent5/b6/func_001E6948.cpp	unknown	no evidence	src/work4/agent5/b6/func_001E6948.cpp (upstream source, built natively)	upstream_unknown_16		free		
@@ -21009,7 +21009,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0057D258	108	unmatched		unknown	no evidence	src/game/graphics/camera_reset.cpp albw::display::PerspectiveProjection::matrix	startup_h_enter				
 0057D2C4	284	unmatched		unknown	no evidence						
 0057D3E0	484	unmatched		unknown	no evidence	src/game/engine/projection_math.cpp projection_finish_matrix	projection_math				
-0057D5C4	108	honest	src/work8/lead/matched_1020/0057D5C4.cpp	unknown	no evidence				layout		
+0057D5C4	108	honest	src/work8/lead/matched_1020/0057D5C4.cpp	unknown	no evidence	src/game/graphics/camera_reset.cpp albw::display::PerspectiveProjection::finishedMatrix	startup_render_calc		layout		
 0057D630	92	honest	src/work8/lead/matched_1020/0057D630.cpp	unknown	no evidence				free		
 0057D68C	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence				layout		
 0057D740	40	honest	src/work7/gpt29/func_0057D740.cpp	unknown	no evidence	src/game/graphics/display.cpp selectTarget	startup_gfx		layout		
@@ -21059,7 +21059,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0057EC7C	340	honest	src/work7/ds7/chain4base.cpp	unknown	no evidence				layout		
 0057EDD0	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence				layout		
 0057EE84	36	honest	src/work7/gpt21/func_0057EE84.cpp	unknown	no evidence	src/game/sound/sound_parts.cpp albw::sound::Part493EAC::slot14	startup_audio_prepare		free		
-0057EEA8	16	honest	src/work7/gpt21/func_0057EEA8.cpp	unknown	no evidence				free		
+0057EEA8	16	honest	src/work7/gpt21/func_0057EEA8.cpp	unknown	no evidence	src/game/graphics/camera_reset.cpp albw::display::DirectProjection::baseMatrix	startup_render_calc		free		
 0057EEB8	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence				layout		
 0057EF6C	8	honest	src/work4/agent2/b5/func_001E536C.cpp	unknown	no evidence	src/game/sead/archive_res.h sead::ArchiveFileDevice::isAvailable_	startup_archive,startup_boot		free		
 0057EF74	76	honest	src/work8/H6/func_0057EF74.cpp	unknown	no evidence				layout		
@@ -21690,7 +21690,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0058FB74	20	honest	src/work8/opus_tiny/f58FB74.cpp	unknown	no evidence				layout		
 0058FB88	48	honest	src/work7/gpt21/func_0058FB88.cpp	unknown	no evidence				free*: wraps		0058FBB8
 0058FBB8	20	honest	src/work8/opus_tiny/f58FBB8.cpp	unknown	no evidence	src/work8/opus_tiny/f58FBB8.cpp (upstream source, built natively)	upstream_unknown_18		free		
-0058FBCC	28	honest	src/work8/opus_tiny/f58FBCC.cpp	unknown	no evidence				layout		
+0058FBCC	28	honest	src/work8/opus_tiny/f58FBCC.cpp	unknown	no evidence	src/game/graphics/camera_calc.cpp albw::display::CameraSet::copyTo	startup_render_calc		layout		
 0058FBE8	20	honest	src/work7/gpt21/func_0058FBE8.cpp	unknown	no evidence	src/game/layout/material.cpp Material::reserveMem (the font shadow's four bytes of 0xFF)	startup_layout_build		layout		
 0058FBFC	44	honest	src/work7/gpt21/func_0058FBFC.cpp	unknown	no evidence	src/work7/gpt21/func_0058FBFC.cpp (upstream source, built natively)	upstream_unknown_18		free		
 0058FC28	1688	honest	src/work8/lead/matched_1020/0058FC28.cpp	unknown	no evidence				free		005902C0

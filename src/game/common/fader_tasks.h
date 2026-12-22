@@ -7,6 +7,7 @@
 
 #include <cstdint>
 
+#include "crt/arm_arith.h"
 #include "game/common/object_0070b800.h"
 #include "game/common/state_mgr.h"
 #include "game/graphics/display.h"
@@ -29,6 +30,8 @@ public:
     void detachDraw() override {}      // +0x48: 0x0025D850
     // +0x68, before a fade: how many steps its fade out, its wait and its fade in take (0x0048E118 here).
     virtual void reset() { setSteps(0x28, 2, 0x1E); }
+    // +0x64: whether it covers the screen: half of it or more is covered (0x00539404, the float compared as a word).
+    virtual bool covers() const { return albw_f32_bits_s(m1E4) >= 0x3F000000; }
 
 protected:
     void setSteps(int32_t out, int32_t wait, int32_t in);   // 0x0048E128
@@ -101,6 +104,7 @@ public:
     };
     MosaicFader(const sead::TaskFactoryArg& arg, Kind kind_, uint32_t address3ds);
     void pauseCalc(bool) override {}   // +0x10: 0x003AF0E0, nothing
+    bool covers() const override { return m1E9 == 2; }   // 0x0055F1A8: in the wait between its two fades
     void reset() override { setSteps(0x1E, 5, 0x1E); }   // 0x003AEF6C
     Kind kind;
     MosaicCapture* capture = nullptr;   // +0x1EC

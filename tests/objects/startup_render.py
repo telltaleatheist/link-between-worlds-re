@@ -219,6 +219,7 @@ import struct
 
 import arm_original
 import block_compare
+import startup_calc
 import startup_fade  # noqa: E402
 import startup_layout_anim  # noqa: E402
 import startup_scene
@@ -229,7 +230,7 @@ OPS = ('rtask', 'rprep', 'rpwire', 'rinst', 'r70a', 'rfaders', 'rfmk', 'rscene',
        'rlword', 'rlbyte', 'rlname', 'rlredo', 'rlstate', 'rlblend', 'rlyo', 'rlyt', 'rarc', 'rshb', 'rlytn', 'rtex', 'rtmax', 'rcre', 'rlay', 'rreuse', 'rdefer', 'rcolor', 'rring', 'rkern', 'rtabl', 'rwrite', 'rfarc', 'rldraw', 'rldrawg', 'rldrawer', 'rtdraw', 'rtbox', 'rtmat', 'rpad', 'rplace', 'rldframe', 'rlwmat', 'rpat', 'rfree',
        'rbot', 'rvpf', 'rvp0', 'rstart', 'rsclr', 'rdpj',
        'rtop', 'rfont', 'rpause', 'r850', 'r898', 'rpage', 'rshow', 'rff', 'rgui', 'rlhold',
-       'rbuf', 'rmsg', 'rpset', 'rtset', 'rproj', 'rtxt', 'rtree', 'rput') + startup_fade.OPS + startup_layout_anim.OPS
+       'rbuf', 'rmsg', 'rpset', 'rtset', 'rproj', 'rtxt', 'rtree', 'rput') + startup_calc.OPS + startup_fade.OPS + startup_layout_anim.OPS
 # 'rtdraw': its parameters, a caller's list and two colors, on the original's side
 PARAMS = arm_original.HEAP + 0x900
 _F32 = lambda v: struct.unpack('<f', struct.pack('<f', v))[0]
@@ -431,6 +432,7 @@ class RenderOps:
         self.made_archive = 0   # the resource the last 'rcre' made
         self.fade = startup_fade.FadeOps(self)
         self.anim = startup_layout_anim.AnimOps(self)
+        self.calc = startup_calc.CalcOps(self)
         self.reset()
 
     def reset(self):
@@ -2173,6 +2175,8 @@ class RenderOps:
             return '-', [], False
         if kind in startup_layout_anim.OPS:
             return self.anim.op(words)
+        if kind in startup_calc.OPS:
+            return self.calc.op(kind, words), [], False
         if kind in startup_fade.OPS:
             return self.fade.op(kind, words), [], False
         if kind == 'rroot':

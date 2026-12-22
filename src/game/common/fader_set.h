@@ -5,6 +5,7 @@
 
 #include <cstdint>
 
+#include "game/sead/list.h"
 #include "game/sead/singleton.h"
 
 namespace sead {
@@ -15,6 +16,17 @@ class TaskMgr;
 }  // namespace sead
 
 namespace albw {
+
+// An entry of the set's list (its node at +0x30). Which classes the game puts there: not checked; nothing ported does.
+class FaderSetEntry {
+public:
+    virtual ~FaderSetEntry() = default;
+    virtual bool finished() = 0;   // slot +0x08, once a frame: true takes the entry off the list
+    uint16_t m10 = 0;              // +0x10
+    uint16_t m12 = 0;              // +0x12
+    uint8_t m17 = 0;               // +0x17: bit 0 and bit 1, the two halves of a cover
+    sead::TListNode<FaderSetEntry> node{this};   // +0x30
+};
 
 class FaderSet {
 public:
@@ -36,16 +48,21 @@ public:
     // when a fader of the set is not idle or the list has an entry; null for the 13th, FaderNone, too, once it is reset.
     sead::Task* start(int32_t i);
 
+    // 0x00520A8C: whether the screen is covered: a fader's slot +0x64 says so, or, when the list holds entries, those
+    // with +0x10 clear and +0x12 set have bit 0 and bit 1 of +0x17 between them. FIX (A): with no set or an empty place
+    // the original reads through null.
+    static bool covered(const FaderSet* set);
+    // 0x0014B6DC to 0x0014B744, inlined in the render task's calc: each entry asked whether it is finished, and taken
+    // off when it is. FIX (A): with no set the original reads its list through null.
+    static void step(FaderSet* set);
+
     // Inlined in 0x0014A250, after the disposer.
     FaderSet(sead::Heap* disposerHeap, uint32_t address3ds);
 
     sead::SingletonDisposer<FaderSet> singletonDisposer;   // +0x00 (vtable 0x006EF5C8)
     sead::TaskBase* tasks[kTasks] = {};                    // +0x10
-    // +0x4C: an empty list's head (its two links at itself, its count 0)
-    void* listNext;                                        // +0x4C
-    void* listPrev;                                        // +0x50
-    int32_t listCount = 0;                                 // +0x54
-    int32_t m58 = 0x30;                                    // +0x58: -1, then 0x30
+    sead::ListImpl list;                                   // +0x4C
+    int32_t m58 = 0x30;                                    // +0x58: -1, then the offset of an entry's node
     uint8_t m5C = 0;                                       // +0x5C
 };
 

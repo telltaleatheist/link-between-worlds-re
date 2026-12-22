@@ -141,6 +141,28 @@ void Object70A500::deleteSingleton_() { sInstance = nullptr; }
 Object70A500::Object70A500(sead::Heap* disposerHeap, uint32_t address3ds)
     : singletonDisposer(disposerHeap, address3ds) {}
 
+// 0x004A3BF8
+void PoolCounters::step() {
+    if (held != 0 || most <= 0)
+        return;
+    for (Counter& c : counters)
+        if (c.running) {
+            c.count = int32_t(uint32_t(c.count) + 1);
+            if (most <= c.count)
+                c.running = 0;
+        }
+}
+
+// 0x004A7528
+void Object70A500::stepCounters(Object70A500* self) {
+    if (!self)
+        originalFaults(0x004A7530, "no singleton at 0x0070A500: its first pool read through null");
+    if (!self->pool40)
+        originalFaults(0x004A3B14, "no first pool: its counters read through null");
+    if (self->pool40->counters)
+        self->pool40->counters->step();
+}
+
 // 0x004C870C. FIX (A): where the original reads or writes through a null it would fault at, ours stops with its
 // address (docs/fixes.md).
 void Object70A500::setUp(sead::Heap* heap) {

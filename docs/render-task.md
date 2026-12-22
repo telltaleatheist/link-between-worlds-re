@@ -549,8 +549,7 @@ the pause menu's holder (`0x004AB4D0`), the singleton at `0x0070B850` (`0x001664
 (`0x00503BE4`) and its set-up (`0x00503A8C`), and the game UI's singleton (`0x0012DF9C`). None is conditional; the
 calls from `0x0014BF28` to `0x0014C008` take no heap but the fonts'. The next, `0x0012D18C`, is start-up G-b's
 (docs/startup-world.md); start-up H's part runs from there to the prepare's end (below). With the prepare whole, the
-start-up goes on into the game's frame and stops in the render task's calc (`0x0014B610`, its slot +0x58, not ported;
-startup_main_loop).
+start-up goes on into the game's frame and stops in the render task's calc at the lights (`0x0016AAAC`, not ported; "The calc" below, startup_main_loop).
 
 With no room for the camera holder, the original stores the light singleton's buffers through null (`0x0014BF4C`); with
 no light singleton it stores 0x10 there, null's +0x10, where ours stores null. With no layout singleton, its set-up
@@ -799,13 +798,57 @@ as after every operation. It runs twice, with each instance word cleared between
 infinite and -0; with each missing piece; and 'rdpj' runs `0x00493EE0` for every pivot on a matrix holding a -0, a NaN
 and an infinity.
 
+## The calc (`0x0014B610`)
+
+The render task's slot +0x58, once a frame, from the method tree. In order:
+
+1. **Is the screen covered?** (`0x00520A8C`) Yes when any of the fader set's 15 faders says so (its slot +0x64: half or
+   more of the screen, `0x00539404`; for the four mosaics, the wait between their two fades, `0x0055F1A8`). Or when the
+   set's list holds entries which between them have bits 0 and 1 of +0x17, counting those with +0x10 clear and +0x12
+   set. Nothing ported puts an entry there. The answer is kept at +0x210.
+2. The counters of the first pool at `0x0070A500` (`0x004A7528`), when it has any. Nothing ported makes them.
+3. **The cameras and the lights** (`0x001312BC`), unless bit 0 of +0x214 is set.
+4. Only when the screen is not covered: `0x004C8F04` and the effects (`0x002E3DF4`) unless bit 2 is set, the scene
+   (`0x001B9410`, `0x002C329C`) unless bit 0 is, `0x004AB57C` unless bit 1 is. None is ported: each stops the program.
+5. The interface's late step (`0x0012ED94`, docs/startup-world.md, "Layouts' animations") unless bit 5 is set or there is
+   no interface.
+6. Each entry of the fader set's list asked whether it is finished, and taken off when it is.
+
+### The cameras (`0x001312BC` to `0x001315B8`)
+
+With the screen not covered and bit 1 of the render singleton's +0x2C1F clear, everything that is drawn is worked out
+first (`0x001315B8`, not ported). On the first frame a fader covers the screen, so the start-up goes past it.
+
+The three stereo sets, then the three others: the second of each three first gets the first one's cameras and
+projections (slot +0x14) unless bit 0 of +0x2C1F is set, then each set's calc runs (slot +0x10). A set uses its direct
+camera or its look-at camera (bit 0 of +0x2C8), and its direct projection or its perspective one (bit 1).
+
+- **A plain set** (`0x0049224C`) keeps the inverse of its view (+0x120) and of its finished projection (+0x150,
+  `0x00492298`: by cofactors, the identity when the determinant is 0).
+- **A stereo set** (`0x003880E8`) first makes its two eyes. `0x0048A2C4` reads the frustum back out of the projection's
+  matrix and `0x003E23A4` the camera's place and axes out of its view. `0x003E27CC` then puts an eye to each side and
+  skews each frustum so that the two pictures meet at the depth at +0x7F8 (0.1 at least). The distance to each side is
+  the frustum's height at that depth over the screen's, times the settings' eye distance, times far / (far - depth) (0
+  when the far distance is not beyond the depth), times the strength at +0x7FC, times half the slider. With +0x800 set,
+  `0x003E2B04` does it instead: the camera is moved back or forward so that the depth lies where the screen is, by the
+  console's settings. Nothing the first frames run sets it. Both ways panic when the strength is not from 0 to 1
+  (`0x003E2810`, `0x003E2B4C`). The set's inverse projection is of the same frustum with
+  the near and far distances at +0x804.
+
+Then two volumes, each a box and six planes (`0x003FB1D0`), round what the two eyes of the first stereo set see together
+between the distances at +0x2C10 and +0x2C14: +0x28F0 as it is, and +0x296C with both cameras moved along their view's
+third axis by +0x29F4 (2.0). The planes' normals point as the original's do; which side counts as inside is not checked.
+
+With the slider at 0, as ours has it, both eyes are in the same place, and the code above is otherwise the original's.
+The tests move the slider: startup_render_calc compares all of this with the original's bit for bit.
+
 ## The 3D slider
 
 The cameras of the game's frame read the 3DS's 3D slider from the kernel's second shared page: the byte at `0x1FF81084`
 and, when it is 0, the float at `0x1FF81080` (0 all the way down, 1 all the way up). Any other byte makes the slider 0.
 Three functions of the first frame read it so: `0x003E27CC` (at `0x003E2884`) and `0x00564688` (at `0x005646A0`) in the
 render task's calc, and `0x003E23F4` (at `0x003E2590`) in its draw. The slider scales how far apart the two eyes' cameras
-are. `0x003E2B04`, the cameras' other projection, holds the page's address too; the first frames do not run it.
+are. `0x003E2B04`, the cameras' other way to make the two eyes, reads it the same way; the first frames do not run it.
 
 Ours has one screen and no 3D, so `nn::os::Get3DSlider` (src/game/sdk/os_slider.h) answers 0, the slider all the way
 down: the original's own code then puts both eyes in the same place. The byte's rule is in that function, and only the

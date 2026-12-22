@@ -76,6 +76,20 @@ struct PoolEntry48 {
     uint32_t m3C, m40, m44;
 };
 
+// Six counters that stop at one count (0x3C8 bytes). Nothing ported makes one: the first pool's +0x24 is null.
+struct PoolCounters {
+    // 0x004A3BF8 (upstream's matched copy is the one counted): each running counter one up, stopped at `most`; nothing
+    // while held or when `most` is 0 or below.
+    void step();
+    struct Counter {
+        uint8_t running = 0;   // +0x00: what follows, to +0x9B, is not named
+        int32_t count = 0;     // +0x9C
+    };
+    Counter counters[6];   // +0x000, 0xA0 bytes each
+    int32_t most = 0;      // +0x3C0
+    int32_t held = 0;      // +0x3C4
+};
+
 // The first pool (0x40 bytes, vtable 0x006F7E40; 0x004A3B28): an empty list, `count` entries from the heap behind an
 // array cookie, and a word set of 16.
 struct Pool40 {
@@ -91,7 +105,7 @@ struct Pool40 {
     int32_t count;                    // +0x18
     uint32_t m1C = 0;                 // +0x1C
     effect::EffectSystem* system;     // +0x20
-    uint32_t m24 = 0;                 // +0x24
+    PoolCounters* counters = nullptr;   // +0x24
     NameList* groups = nullptr;       // +0x28: the singleton's +0x14, stored by its set-up
     WordSet* bits = nullptr;          // +0x2C
     uint32_t m30 = 0;                 // +0x30
@@ -140,6 +154,10 @@ public:
 
     // Inlined in 0x004C8E10, after the disposer.
     Object70A500(sead::Heap* disposerHeap, uint32_t address3ds);
+
+    // 0x004A7528, from the render task's calc: the first pool's counters stepped when it has them (0x004A3B14). FIX (A):
+    // with no singleton or no pool the original reads through null.
+    static void stepCounters(Object70A500* self);
 
     // 0x004C870C: the pools and the name lists, from the current heap and `heap`; its third argument is not read.
     void setUp(sead::Heap* heap);
