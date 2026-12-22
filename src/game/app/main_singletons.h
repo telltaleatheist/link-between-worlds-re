@@ -76,6 +76,11 @@ public:
     // 0x002DF3F0: once (+0x17), the console told that the program can be suspended (0x00102A2C with 1, which readies its
     // applet calls, 0x00105820). FIX (A): a PC has no applets, so only +0x17 is set.
     void allowApplets() { m14[3] = 1; }
+    // 0x002DF2B4, at each frame's end: the console closed (+0x10 is 1) and the program asked to sleep. It waits until
+    // nothing is busy (+0x14, +0x16, the Save thread) and has not been for +0x34 frames, says yes and stops here until the
+    // console is opened (the event); or, when it may not (+0x15, or +0x17 not set yet), shows the LCDs again and says no.
+    // FIX (A): on a PC nothing asks.
+    static void step(Singleton00712588* self);
 
     sead::SingletonDisposer<Singleton00712588> singletonDisposer;   // +0x00
     uint32_t m10 = 0;                                               // +0x10

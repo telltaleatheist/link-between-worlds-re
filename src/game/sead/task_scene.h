@@ -227,6 +227,8 @@ public:
     uint32_t m224 = 0;            // +0x224
     // 0x0014B1D4: bit 0 of the three words at +0x218 set or cleared, and with `more` bit 2 of those and of +0x214.
     void leaveOut(bool out, bool more);
+    // 0x0014B370, once the last frame's pictures are the screens': the parts that keep something of a drawn frame told.
+    void endFrame();
     // 0x0014B610, the task's calc, once a frame: whether the faders cover the screen, the cameras' step
     // (RenderSingleton::calc), then what of the effects, the scene and the layouts is not covered; +0x214's bits each
     // leave a part out. docs/render-task.md, "The calc".

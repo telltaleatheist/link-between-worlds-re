@@ -5214,3 +5214,26 @@ address	status	ported_where	reaching_tests	story	note
 003D0710	replacement	src/game/sdk/cec.h albw::CecService::deleteBox; src/platform/system/streetpass_service.cpp albw_system::StreetPassService::deleteBox	startup_save_box,streetpass_sp_service	ALBW-335	the StreetPass service answered by the platform (FIX (A), docs/fixes.md)
 003CFDAC	replacement	src/game/sdk/cec.h albw::CecService::close; src/platform/system/streetpass_service.cpp albw_system::StreetPassService::close	startup_save_box,streetpass_sp_service	ALBW-335	the StreetPass service answered by the platform (FIX (A), docs/fixes.md); runs on into 0x003CFDB4 (the close itself, with 0), answered by the same call
 003CEC70	replacement	src/game/sdk/cec.h albw::CecService::finalize; src/platform/system/streetpass_service.cpp albw_system::StreetPassService::finalize	startup_save_box,streetpass_sp_service	ALBW-335	the StreetPass service answered by the platform (FIX (A), docs/fixes.md)
+0032259C	partial	src/game/app/app_framework.cpp AppFramework::showFrame	startup_frame_show,startup_frame_asked	ALBW-352	ported but for what POWER does (0x00322690 to 0x003226FC), which stops at its first call, 0x0010173C
+00322880	full	src/game/app/app_framework.cpp AppFramework::waitForRefresh	startup_frame_wait	ALBW-352	the wait itself is the driver's, FIX (A)
+00322944	partial	src/game/app/app_framework.cpp AppFramework::answerHome	startup_frame_asked	ALBW-352	HOME refused; the HOME menu (from 0x00322A08) stops at its first call, 0x0010173C
+0032274C	partial	src/game/app/app_framework.cpp AppFramework::answerKeyboard	startup_frame_asked	ALBW-352	whether the keyboard is asked for; the keyboard (from 0x00322780) stops at its first call, 0x0010173C
+002DF2B4	full	src/game/app/main_singletons.cpp Singleton00712588::step	startup_frame_asked	ALBW-352	0x004C76D4, StreetPass after a sleep, is not ported and stops
+0012E448	full	src/game/common/object_0070b800.cpp Object70B800::showHomeSign	startup_frame_asked	ALBW-352	
+006017F0	full	src/game/graphics/gpu_frame.cpp gpu::waitForList	startup_frame_show	ALBW-352	the wait itself is the driver's, FIX (A)
+00601600	full	src/game/graphics/gpu_frame.cpp gpu::stopList	startup_frame_show	ALBW-352	
+005FF760	full	src/game/graphics/gpu_frame.cpp gpu::resetBlock	startup_frame_show	ALBW-352	
+00601658	full	src/game/graphics/gpu_frame.cpp gpu::showPictures	startup_frame_show	ALBW-352	the screens' registers are the driver's, FIX (A)
+00601934	replacement	src/game/graphics/gpu_memory.h gpu::GpuDriver::showPicture	startup_frame_show	ALBW-352	passes its arguments on to 0x003E34D8
+003E34D8	replacement	src/game/graphics/gpu_memory.h gpu::GpuDriver::showPicture	startup_frame_show	ALBW-352	FIX (A)
+0060188C	full	src/game/graphics/gpu_frame.cpp gpu::waitForVBlank	startup_frame_wait	ALBW-352	the wait itself is the driver's, FIX (A)
+0048AE64	full	src/game/graphics/display.cpp DisplayState::waitForRefresh	startup_frame_wait	ALBW-352	
+0014B370	full	src/game/sead/task_scene.cpp TaskRender::endFrame	startup_frame_show	ALBW-352	0x0016B6A4 is not ported and stops
+002C2FFC	full	src/game/graphics/holder_2c3034.cpp Holder2C3034::endFrame	startup_frame_show	ALBW-352	
+0014A310	full	src/game/common/fader_set.cpp FaderSet::endFrame	startup_frame_show	ALBW-352	
+0026E024	full	src/game/common/object_0070b800.cpp Object70B800::endFrame	startup_frame_show	ALBW-352	runs on into 0x0026E034
+0026E034	full	src/game/common/object_0070b800.cpp CaptureNode::endFrame	startup_frame_show	ALBW-352	
+003E46A4	replacement	src/game/sdk/ctr_host.h sdk::Host::homePressed	startup_frame_asked	ALBW-352	FIX (A): answered by the host table, no on a PC
+00105804	replacement	src/game/sdk/ctr_host.h sdk::Host::forgetHomePress	startup_frame_asked	ALBW-352	FIX (A): the press forgotten and the applet calls made ready; runs on into 0x00105820, which is the last of it, so ours does that part too
+00104F68	replacement	src/game/sdk/ctr_host.h sdk::Host::sleepAsked	startup_frame_asked	ALBW-352	FIX (A)
+00104A2C	replacement	src/game/sdk/ctr_host.h sdk::Host::answerSleep	startup_frame_asked	ALBW-352	FIX (A)

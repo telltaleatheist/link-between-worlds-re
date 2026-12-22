@@ -26,12 +26,6 @@ public:
     void unlockQueue() override {}
 };
 
-GpuDriver& driver() {
-    static NullDriver none;
-    State& s = st();
-    return s.driver ? *s.driver : none;
-}
-
 // What 0x00714820 holds when called: the allocate hook's answer, 0 with none.
 uint32_t hookAllocate(uint32_t kind, uint32_t id, uint32_t size) {
     State& s = st();
@@ -118,6 +112,12 @@ bool failStart() {
 }
 
 }  // namespace
+
+GpuDriver& driver() {
+    static NullDriver none;
+    State& s = State::instance();
+    return s.driver ? *s.driver : none;
+}
 
 DriverObjects& driverObjects() {
     static DriverObjects o;

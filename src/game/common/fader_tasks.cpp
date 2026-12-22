@@ -229,6 +229,8 @@ void MosaicFader::onStep(const int32_t&) {
     case kB0CC: notPorted(0x00429D40);
     }
 }
+void MosaicFader::frameEnded() { notPorted(0x002FE724); }
+void CaptureFader::frameEnded() { notPorted(0x00323A64); }
 void CaptureFader::onCount() { notPorted(0x003BC2A8); }
 void CaptureFader::onStep(const int32_t&) { notPorted(0x003BBBD4); }
 

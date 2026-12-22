@@ -1,17 +1,25 @@
 // The game's framework object and main's start, decompiled by hand.
 #include "game/app/app_framework.h"
 
+#include "game/app/engine_singleton.h"
+#include "game/app/game_input.h"
+#include "game/app/game_threads.h"
 #include "game/app/resource_root.h"
+#include "game/app/save_data.h"
+#include "game/common/object_0070b800.h"
 #include "game/graphics/display.h"
+#include "game/graphics/gpu_frame.h"
 #include "game/graphics/gpu_memory.h"
 #include "game/graphics/gpu_start.h"
 #include "game/common/not_ported.h"
 #include "game/graphics/gx_allocator.h"
+#include "game/sdk/ctr_host.h"
 #include "game/sdk/gx.h"
 #include "game/sdk/os_memory.h"
 #include "game/sead/exp_heap.h"
 #include "game/sead/heap.h"
 #include "game/sead/method_tree.h"
+#include "game/sead/task_scene.h"
 #include "game/sound/sound_system.h"
 
 namespace albw {
@@ -199,10 +207,10 @@ void AppFramework::frame() {
             (this->*own)();
     };
     slot(0x00323180, &AppFramework::drawScreens);   // +0x68
-    slot(0x0032259C, &AppFramework::slot78);
+    slot(0x0032259C, &AppFramework::showFrame);
     display->release();
     m158 = 0;
-    slot(0x00322880, &AppFramework::slot7C);
+    slot(0x00322880, &AppFramework::waitForRefresh);
     display->acquire();
     if (!m158)
         m158 = 1;
@@ -230,8 +238,6 @@ void AppFramework::calc() {
 }
 
 void (*AppFramework::sFrameSlot)(AppFramework*, uint32_t) = nullptr;
-void AppFramework::slot78() { notPorted(0x0032259C); }
-void AppFramework::slot7C() { notPorted(0x00322880); }
 
 // 0x00323180
 void AppFramework::drawScreens() {
@@ -285,6 +291,98 @@ void AppFramework::copyRight() {
 }
 void AppFramework::copyBottom() {
     display::copyScreen(frameBuffer(buffers13C, m124, 0x0049AAB0), screens, int32_t(createArg.m18), int32_t(createArg.m1C), 0x500, 0);
+}
+
+// 0x0032259C
+void AppFramework::showFrame() {
+    if (int32_t(m14C) <= 0)
+        return;
+    gpu::selectBlock(blocks128[1 - m148]);
+    uint32_t busy = 0;
+    gpu::query(0x201, &busy);
+    if (busy)
+        gpu::waitForList();
+    gpu::stopList();
+    gpu::resetBlock();
+    const uint32_t last = uint32_t(int32_t(m124 + 2) % 3);
+    if (last > 2)   // FIX (A)
+        originalFaults(0x00322610, "a frame below 0: a buffer's id read before the three");
+    gpu::selectActive(0x400);
+    gpu::selectBuffer(buffers130[last]);
+    gpu::selectActive(0x410);
+    gpu::selectBuffer(buffers15C[last]);
+    uint32_t screens = 0x400;
+    if (!m18A) {
+        gpu::selectActive(0x401);
+        gpu::selectBuffer(buffers13C[last]);
+        screens = 0x402;
+    }
+    gpu::showPictures(screens);
+    answerHome();
+    answerKeyboard();
+    Singleton00712588::step(Singleton00712588::sInstance);
+    if (sdk::host().powerPressed())
+        notPorted(0x0010173C);
+    if (sead::TaskRender* const render = sead::TaskRender::sInstance)
+        render->endFrame();
+    gpu::selectBlock(blocks128[m148]);
+}
+
+// 0x00322944
+void AppFramework::answerHome() {
+    const sdk::Host& console = sdk::host();
+    if (!console.homePressed())
+        return;
+    Object70B800* const ui = Object70B800::sInstance;
+    const bool signOn = ui && ui->homeSignOn();
+    const Singleton00712588* const sleep = Singleton00712588::sInstance;
+    if (!sleep)   // FIX (A)
+        originalFaults(0x00322988, "no sleep state: read through null");
+    const EngineSingleton* const engine = EngineSingleton::sInstance;
+    if (!engine)   // FIX (A)
+        originalFaults(0x003229A0, "no engine singleton: its Save thread read through null");
+    if (!engine->save)   // FIX (A)
+        originalFaults(0x003229A4, "no Save thread: its state read through null");
+    const SaveData* const data = SaveData::sInstance;
+    const bool saving = engine->save->state != 0 || (data && data->m9C0 != 1);
+    if (sleep->m10 == 0 && !saving && !signOn)
+        notPorted(0x0010173C);
+    console.forgetHomePress();
+    if (ui && !signOn)
+        ui->showHomeSign();
+}
+
+// 0x0032274C
+void AppFramework::answerKeyboard() {
+    const GameInput* const input = GameInput::sInstance;
+    if (!input)   // FIX (A)
+        originalFaults(0x00322760, "no input: whether the keyboard is asked for read through null");
+    if (!input->m671)
+        return;
+    const Singleton00712588* const sleep = Singleton00712588::sInstance;
+    if (!sleep)   // FIX (A)
+        originalFaults(0x00322774, "no sleep state: read through null");
+    if (sleep->m10 == 0)
+        notPorted(0x0010173C);
+}
+
+// 0x00322880
+void AppFramework::waitForRefresh() {
+    m18A = m189;
+    m188 = 1;
+    const int32_t last = int32_t(mA0), now = gpu::vblankCount(0x402);
+    // the count goes back to 0 after 0x7FFFFFFE
+    uint32_t passed = last <= now ? uint32_t(now) - uint32_t(last) : 0x7FFFFFFEu - uint32_t(last) + uint32_t(now);
+    while (createArg.m20 > passed) {
+        display::DisplayState* const display = display::DisplayState::sInstance;
+        if (!display)   // FIX (A)
+            originalFaults(0x003228DC, "no display state: its vtable read through null");
+        display->waitForRefresh();
+        m188 = 0;
+        ++passed;
+    }
+    m189 = m188 && m18B ? m189 == 0 : 0;
+    mA0 = uint32_t(gpu::vblankCount(0x402));
 }
 
 // 0x00103198

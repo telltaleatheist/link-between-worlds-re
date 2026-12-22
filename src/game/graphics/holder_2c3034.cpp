@@ -47,6 +47,12 @@ Holder2C3034* Holder2C3034::createInstance(sead::Heap* heap) {
 // 0x002C30B4
 void Holder2C3034::deleteSingleton_() { sInstance = nullptr; }
 
+// 0x002C2FFC
+void Holder2C3034::endFrame() {
+    for (sead::ListNode* n = list.front(); n != list.end(); n = n->next)
+        static_cast<sead::TListNode<Holder2C3034Entry>*>(n)->data->frameEnded(true);
+}
+
 // 0x002C3304. The list is the shader holder's fixed part (0x003CBF44) up to its twelve entries, padded and ended; the
 // mode's commands come from 0x003CB2E0, which enters 0x003CB2EC, the same code as 0x003CD000.
 Holder2C3034::Holder2C3034(sead::Heap* disposerHeap, uint32_t address3ds) : singletonDisposer(disposerHeap, address3ds) {

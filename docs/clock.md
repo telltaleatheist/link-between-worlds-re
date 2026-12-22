@@ -1,9 +1,8 @@
 # The game's clock
 
 `src/platform/clock/` decides when the game runs a logic step (decision #812). The game reads its system tick from it
-(`albw_ctr::installHost`), and its refresh hook counts both screens' vblanks (`src/app/main.cpp`, ALBW-117); nothing runs
-its steps yet: the platform layer will call it from its frame loop, and the engine's vblank wait will be fed by that hook
-(`docs/platform-replacements.md`, section 4, graphics timing).
+(`albw_ctr::installHost`), and its refresh hook counts both screens' vblanks (`src/app/main.cpp`). The game's own loop runs the
+steps, one a frame, where it waits for the screens ("The frame's wait", below).
 
 ## What it does
 
@@ -30,6 +29,20 @@ its steps yet: the platform layer will call it from its frame loop, and the engi
   pause or a 144 Hz display do not change what the game reads from `svcGetSystemTick` (the wrappers of
   `docs/platform-replacements.md`). Inside a step the tick includes that step.
 - Time going backwards adds nothing.
+
+## The frame's wait
+
+The game's loop is the original's: it never returns, and once a frame it waits for the screens' refresh (0x00322880, over 0x0060188C;
+`docs/native-objects.md`, "The end of a frame"). Our GPU driver (`src/platform/ctr/gpu_driver.h`) answers that wait with
+`StepWait::wait_for_step` (`step_wait.h`):
+
+1. the game's other threads run for the step's length of the game's own time (the kernel's virtual time; 60 steps are exactly a second);
+2. while the clock owes no step, the host thread rests 1 ms at a time;
+3. one step is taken: the hook pumps the input, counts both vblanks and updates the sound.
+
+So the game takes one step a frame, whatever the display does. After a stall the steps owed (at most the cap) are taken without a rest
+between them. Drawing apart from the steps, and skipping it while steps are owed, belong to the renderer, which does not exist yet:
+until it does, every step draws. The host's clock, rest and threads are functions given to `StepWait`, so `clock_step_wait` runs with a made-up host.
 
 ## Evidence
 

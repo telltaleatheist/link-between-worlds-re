@@ -65,6 +65,7 @@
 #include "render_ops.h"
 #include "game/common/not_ported.h"
 #include "frame_draw_ops.h"
+#include "frame_end_ops.h"
 #include "prim_ops.h"
 #include "resload_ops.h"
 #include "byaml_ops.h"
@@ -1373,6 +1374,23 @@ public:
     void flushDataCache(const void*, uint32_t address, uint32_t size) override {
         gCalls.push_back("Q" + hex(address) + "," + hex(size));
     }
+    void waitForGpu() override {
+        if (objtest::frame_end_ops::gBusyWaits)
+            --objtest::frame_end_ops::gBusyWaits;
+        else
+            State_clearBusy();
+        if (timed)
+            albw::sdk::kernel::sleepThread(1000000);   // startup_run.py's LISTS_NS
+    }
+    void waitForRefresh() override {
+        objtest::frame_end_ops::countRefresh();
+        albw::sdk::kernel::sleepThread(16715000);   // its VBLANK_NS
+    }
+    void showPicture(const Picture& p) override {
+        gCalls.push_back("I" + hex(p.screen) + "," + hex(p.buffer) + "," + hex(p.left) + "," + hex(p.right) + "," +
+                         hex(p.stride) + "," + hex(p.format) + "," + hex(p.buffer));
+    }
+    bool timed = false;   // the wait for the GPU takes time: not in its manager's start, which runs before any thread
     void applyScreen(const sead::ScreenSetup& screen) override { gCalls.push_back("A" + screens(screen, 0)); }
     void uploadToVram(const void* src, uint32_t dst, uint32_t size) override {
         std::string bytes;
@@ -1644,6 +1662,7 @@ int main() {
         objtest::setTestFactory(nullFaderMaker, 0x203FF140);   // startup_make.py's stub: slot 5 of the scratch code
     }
     albw::sdk::Host host = {tick, threadId, priority, fsInit, romSize, mountRom, startThread, threadIdOf};
+    objtest::frame_end_ops::setConsole(host, gCalls);
     albw::sdk::installHost(host);
     objtest::installTestRom(&gCalls);   // the dump's RomFS, as startup_romfs.py answers the original's
     albw::GxAllocator::observer = &gAllocLog;
@@ -2896,6 +2915,9 @@ int main() {
                 heaps.push_back(HeapMgr::sRootHeaps.items[i]);
         } else if (objtest::frame_draw_ops::op(text, *fw, gCalls,
                        [](const albw::display::ScreenTarget& t) { return screens(t.setup, addr(&t) + 0x1C); }, answer)) {
+        } else if (text.compare(0, 2, "fe") == 0) {
+            gDriver.timed = true;
+            objtest::frame_end_ops::op(text, *fw, gCalls, answer);
         } else if (op == "send" || op == "quit" || op == "wait" || op == "qw" || op == "qw20" || op == "state" ||
                    op == "tbyte" || op == "treq" || op == "tentry" || op == "task" || op == "ins" || op == "lock" || op == "unlock" ||
                    op == "tryjam" || op == "trydq" || op == "tpool" || op == "sleep" || op == "lsleep" || op == "bcalc" || op == "acalc" ||

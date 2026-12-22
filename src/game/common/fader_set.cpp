@@ -72,6 +72,17 @@ FaderSetEntry& entryOf(sead::ListNode* node) { return *static_cast<sead::TListNo
 
 }  // namespace
 
+// 0x0014A310
+void FaderSet::endFrame() {
+    for (sead::TaskBase* t : tasks) {
+        if (!t)
+            originalFaults(0x0014A324, "a place of the fader set with no task: its state read through null");
+        auto* const fader = static_cast<FaderTaskBase*>(t);
+        if (fader->m1E9 != 0)
+            fader->frameEnded();
+    }
+}
+
 // 0x00520A8C
 bool FaderSet::covered(const FaderSet* set) {
     if (!set)

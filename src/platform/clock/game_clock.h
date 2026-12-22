@@ -1,6 +1,6 @@
 // The game's clock (decision #812): logic runs in exact 1/60 s steps, owed from the host's monotonic clock with the
 // remainder carried over; a stall is capped; the 3DS refresh signal is sent once per step; the 3DS system tick is
-// derived from game time, never from wall time. Not called by the game yet. docs/clock.md has the evidence.
+// derived from game time, never from wall time. The frame's wait takes the steps (step_wait.h). docs/clock.md has the evidence.
 //
 // Usage, once per drawn frame:
 //     int owed = clock.begin_frame(now_ns);      // host monotonic nanoseconds

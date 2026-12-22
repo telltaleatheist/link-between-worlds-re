@@ -34,6 +34,12 @@ struct Host {
     uint32_t (*startThread)(const ThreadStart& start);
     // svc 0x37 GetThreadId on a thread's handle.
     uint32_t (*threadId)(uint32_t handle);
+    // The console's own requests, as nn::applet keeps them. A PC has none: the stand-ins answer no.
+    bool (*homePressed)();         // 0x003E46A4: the HOME button, not answered yet
+    void (*forgetHomePress)();     // 0x00105804
+    bool (*powerPressed)();        // 0x003E5120
+    bool (*sleepAsked)();          // 0x00104F68: the console closed, and the program asked whether it may sleep
+    void (*answerSleep)(bool yes);   // 0x00104A2C
 };
 
 const Host& host();

@@ -229,6 +229,9 @@ struct CaptureNode : UiNode4B9A10 {
     void startOut() override;       // 0x0026DFF4
     bool outEnded() override;       // 0x0026DF90
     void hide() override;           // 0x0026E108
+    // 0x0026E034: with its picture just taken (the capture's state 2, +0x8C still 0), the render task's drawing let go
+    // on again, its flag 4 cleared.
+    void endFrame();
 
     ScreenCapture* capture = nullptr;         // +0x74: null when there was no room
     uint32_t frame = 0, frames = 0;           // +0x7C: of going out
@@ -283,6 +286,8 @@ public:
 
     // 0x0051E4EC: whether the HOME button's sign is on, or about to be (its state or its next one not hidden).
     bool homeSignOn() const;
+    void showHomeSign();   // 0x0012E448: that sign brought in, when it is hidden and not coming
+    void endFrame();       // 0x0026E024, runs on into 0x0026E034 with the capture's node
 
     static Object70B800* sInstance;                                    // 0x0070B800
     static sead::SingletonDisposer<Object70B800>* sSingletonDisposer_;   // 0x0070B804

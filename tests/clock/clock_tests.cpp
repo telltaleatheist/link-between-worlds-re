@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "../../src/platform/clock/game_clock.h"
+#include "../../src/platform/clock/step_wait.h"
 #include "../native/quiet_faults.h"
 
 using namespace albw_clock;
@@ -187,6 +188,51 @@ static void test_refresh_hook_once_per_step() {
     CHECK(!GameClock().next_step(), "no step owed: next_step is false");
 }
 
+// The frame's wait, with a host whose clock moves only when the test or a rest moves it.
+static void test_step_wait() {
+    uint64_t now = 5000000000ull, rests = 0, threads_ns = 0;
+    std::vector<char> order;
+    GameClock clock;
+    clock.set_refresh_hook([&](uint64_t) { order.push_back('s'); });
+    StepWait wait(&clock, {[&] { return now; },
+                           [&](uint64_t ns) { now += ns; rests++; order.push_back('r'); },
+                           [&](int64_t ns) { threads_ns += (uint64_t)ns; order.push_back('t'); }});
+    wait.wait_for_step();   // the first only starts the clock: a whole step is waited for
+    CHECK(clock.steps_run() == 1 && rests == 17 && now == 5017000000ull, "the first wait: 17 rests of 1 ms, then one step");
+    CHECK(order.front() == 't' && order.back() == 's' && order.size() == 19, "the threads run first, the step comes last");
+    for (int i = 0; i < 59; i++) wait.wait_for_step();
+    CHECK(clock.steps_run() == 60 && threads_ns == 1000000000ull, "60 waits: 60 steps, exactly a second of the game's time");
+    CHECK(now >= 6000000000ull && now < 6001000000ull, "and a second of the host's, to within a rest");
+    // A frame that took longer than a step: the step owed is taken at once.
+    order.clear();
+    now += 17000000;
+    wait.wait_for_step();
+    CHECK(std::string(order.begin(), order.end()) == "ts", "a step owed is taken with no rest");
+    // A stall of ten seconds: 15 steps at once (the cap), then the pace again. One step a wait throughout.
+    GameClock stalled;
+    rests = 0;
+    StepWait after(&stalled, {[&] { return now; }, [&](uint64_t ns) { now += ns; rests++; }, [](int64_t) {}});
+    after.wait_for_step();
+    rests = 0;
+    now += 10000000000ull;
+    int at_once = 0;
+    while (rests == 0) {
+        const uint64_t before = stalled.steps_run();
+        after.wait_for_step();
+        CHECK(stalled.steps_run() == before + 1, "one step a wait after a stall");
+        if (rests == 0) at_once++;
+    }
+    CHECK(at_once == 15 && stalled.stalls() == 1, "ten seconds away owe 15 steps");
+    uint64_t sum = 0;
+    bool near = true;
+    for (uint64_t i = 0; i < 60; i++) {
+        const int64_t ns = StepWait::step_ns(120 + i);
+        near = near && (ns == 16666666 || ns == 16666667);
+        sum += (uint64_t)ns;
+    }
+    CHECK(near && sum == 1000000000ull, "steps of 16,666,666 or 16,666,667 ns, a second for every 60");
+}
+
 static void test_config() {
     std::vector<std::string> problems;
     ClockConfig d = parse_clock_config(default_settings_section(), &problems);
@@ -218,6 +264,7 @@ int main(int argc, char** argv) {
         {"stall_is_capped", test_stall_is_capped},
         {"tick_follows_game_time", test_tick_follows_game_time},
         {"refresh_hook_once_per_step", test_refresh_hook_once_per_step},
+        {"step_wait", test_step_wait},
         {"config", test_config},
     };
     for (const T& t : tests) {

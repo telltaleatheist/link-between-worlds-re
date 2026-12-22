@@ -568,6 +568,18 @@ void TaskRender::leaveOut(bool out, bool more) {
         set(w, 4);
 }
 
+// 0x0014B370
+void TaskRender::endFrame() {
+    if (albw::display::Holder2C3034* const holder = albw::display::Holder2C3034::sInstance)
+        holder->endFrame();
+    if (albw::Object70BB18::sInstance && !m210)
+        albw::notPorted(0x0016B6A4);   // the lights' part, once a scene is on the screen
+    if (faderSet)
+        faderSet->endFrame();
+    if (albw::Object70B800* const ui = albw::Object70B800::sInstance)
+        ui->endFrame();
+}
+
 void TaskRender::pushCapture(const CaptureRequest& request) {
     if (m1D0 >= m1C8)
         return;

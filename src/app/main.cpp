@@ -12,6 +12,7 @@
 #include "../game/app/app_framework.h"
 #include "../game/common/game_tables.h"
 #include "../game/graphics/gpu_memory.h"
+#include "../game/sdk/kernel.h"
 #include "../game/sound/sound_library.h"
 #include "../platform/audio/audio_output.h"
 #include "../platform/audio/game_sound_library.h"
@@ -25,7 +26,9 @@
 #include "../platform/system/console_settings.h"
 #include "../game/sead/heap.h"
 #include "../platform/clock/game_clock.h"
+#include "../platform/clock/step_wait.h"
 #include "../platform/ctr/ctr_host.h"
+#include "../platform/ctr/gpu_driver.h"
 #include "../platform/system/float_mode.h"
 
 namespace {
@@ -145,6 +148,11 @@ int main(int argc, char** argv) {
             output.submit_frame(lr);
         }
     });
+    // The frame's wait for the screens takes the clock's next step (step_wait.h), on this thread, SDL's main one.
+    albw_clock::StepWait steps(&clock, {[] { return SDL_GetTicksNS(); }, [](uint64_t ns) { SDL_DelayNS(ns); },
+                                        [](int64_t ns) { albw::sdk::kernel::sleepThread(ns); }});
+    albw_ctr::ClockedGpuDriver gpuDriver(&steps);
+    albw::gpu::State::instance().driver = &gpuDriver;
     albw::StartUp made = albw::runStartUp();
     std::printf("main's start-up ran; the framework was %s\n", made.framework ? "made" : "not made");
     for (int32_t i = 0; i < sead::HeapMgr::sRootHeaps.count; ++i)

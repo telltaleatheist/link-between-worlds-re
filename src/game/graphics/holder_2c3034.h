@@ -17,6 +17,13 @@ class Heap;
 namespace albw {
 namespace display {
 
+// What the holder's list holds, as far as the frame's end calls it. Which classes the game puts there: not checked.
+struct Holder2C3034Entry {
+    virtual ~Holder2C3034Entry() = default;
+    virtual void frameEnded(bool on) = 0;   // slot +0x10
+    sead::TListNode<Holder2C3034Entry> node{this};
+};
+
 class Holder2C3034 {
 public:
     static constexpr uint32_t k3dsSize = 0x28;
@@ -33,6 +40,9 @@ public:
     static Holder2C3034* createInstance(sead::Heap* heap);
     // 0x002C30B4, the disposer's destructor past its check: the instance let go.
     static void deleteSingleton_();
+
+    // 0x002C2FFC: each entry of the list told, with true.
+    void endFrame();
 
     // 0x002C3304
     Holder2C3034(sead::Heap* disposerHeap, uint32_t address3ds);

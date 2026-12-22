@@ -55,6 +55,9 @@ public:
     // 0x0014B6DC to 0x0014B744, inlined in the render task's calc: each entry asked whether it is finished, and taken
     // off when it is. FIX (A): with no set the original reads its list through null.
     static void step(FaderSet* set);
+    // 0x0014A310: each fader that is fading (+0x1E9 not 0) told that the frame has ended (its slot +0x70). FIX (A): an
+    // empty place is read through null.
+    void endFrame();
 
     // Inlined in 0x0014A250, after the disposer.
     FaderSet(sead::Heap* disposerHeap, uint32_t address3ds);

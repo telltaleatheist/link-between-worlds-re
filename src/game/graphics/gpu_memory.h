@@ -58,6 +58,18 @@ public:
     virtual void registerInterrupt(uint32_t index) { (void)index; }   // 0x003E3C28: the seven handlers 0x0060213C ...
     virtual void programDisplay() {}                            // 0x003E3B68 and 0x006019B4: the LCDs' registers
     virtual void waitForGpu() { State_clearBusy(); }            // 0x003E336C: until the lists are processed
+    // 0x003E336C again, where a screen's refresh is waited for (0x006018FC): returns once at least one has been counted
+    // (countVBlank). The default counts both screens' at once, as a program with no clock.
+    virtual void waitForRefresh();
+    // 0x003E34D8 (the GSP's shared memory): a screen's next picture, by the 3DS addresses the game keeps its buffers at.
+    struct Picture {
+        uint32_t screen;        // 0 the top, 1 the bottom
+        uint32_t buffer;        // which of the screen's two registers takes it: 0 or 1, in turn
+        uint32_t left, right;   // the picture, and the right eye's (0: none)
+        uint32_t stride;        // the bytes in a line
+        uint32_t format;        // bits 0 to 2 the pixel's (pictureFormat); 0x20 with a right eye's, 0x40 without; 0x100, 0x300
+    };
+    virtual void showPicture(const Picture& picture) { (void)picture; }
     // The contents of the objects the start makes (their sizes and the allocations are the game's, in startManager).
     virtual int32_t initShaderObject(uint32_t address) { (void)address; return 0; }       // 0x00592D0C
     virtual int32_t initRegisterShadow(uint32_t address) { (void)address; return 0; }     // 0x00591B0C
@@ -182,6 +194,10 @@ public:
     BufferNode* buffers[32] = {};    // +0xA4
     uint32_t activeIndex = 0;        // +0x124
     BufferNode* active[3] = {};      // +0x128, +0x12C, +0x130: the buffer each active index (0x400, 0x401, 0x410) works on
+    // +0x134 and +0x140: where in its buffer each picture starts, in pixels: the top's, the bottom's, the right eye's. No
+    // writer of either was found: they stay 0.
+    uint32_t pictureX[3] = {}, pictureY[3] = {};
+    uint32_t nextPicture[2] = {};    // +0x14C, +0x150: which of a screen's two registers its next picture goes to
 };
 
 // Each function of the original, on the global state.
@@ -241,7 +257,11 @@ int32_t vblankCount(uint32_t code);
 // buffer of 0x8010 bytes the hook gives (`bufferAddress`, as the hook gave it). False when there was none.
 bool startDisplayRecord(uint32_t* bufferAddress);
 // 0x006012D0 to 0x006012F8, the start's last use of the list block: its record before the next marked.
-void markListBlockRecord();
+void markListBlockRecord(uint32_t faultPc = 0x006012F4);
+// A picture format's code, and its bytes a pixel as the copies count them: 2 for 0x8D62, 0x8057 and 0x8056, 3 for 0x8051,
+// 4 for 0x8058. False for any other, and neither set.
+bool pictureFormat(uint32_t format, uint32_t* code, uint32_t* bytes);
+GpuDriver& driver();   // the driver set, or one that does nothing (gpu_start.cpp)
 
 }  // namespace gpu
 }  // namespace albw

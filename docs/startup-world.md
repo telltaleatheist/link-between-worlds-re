@@ -2714,7 +2714,7 @@ frame. Branches it does not take are not counted.
 | 2 | what the three draws open with: `0x0014A40C` and under it, `0x0014B3D8` | 4,248 | | each called on each screen's target, the commands compared | 1 |
 | 3 | the top screen: `0x0014C108`, with what it shares with the right eye's (`0x0012DCF4`, `0x003E23F4`, `0x005FFDC0`, `0x0012DB6C`, `0x00462B00`) | 4,932 | 7,752: `0x001321B8`, `0x00130C1C`, `0x002E39E8`, `0x00132784`, `0x0012E048` ... | the draw after the start-up's first calc | 2 |
 | 4 | the right eye's (`0x0014C804`) and the bottom screen (`0x0014B788`, `0x0012D9A8`, `0x0012E00C`) | 3,832 | 656: `0x00330390`, `0x0012EA48`, `0x0016AA24` ... | the same | 3 |
-| 5 | the frame's end: slots +0x78 (`0x0032259C`) and +0x7C (`0x00322880`); their waits (`0x006017F0`, `0x0060188C`) are our own clock | 3,356 | 80: `0x0016B6A4` | `startup_main_loop` over three frames | 1 |
+| 5 | the frame's end: slots +0x78 (`0x0032259C`) and +0x7C (`0x00322880`); their waits (`0x006017F0`, `0x0060188C`) are our own clock (docs/native-objects.md, "The end of a frame"). Ported but for `0x0016B6A4` | 3,356 | 80: `0x0016B6A4` | `startup_frame_show`, `startup_frame_asked`, `startup_frame_wait` | 1 |
 
 Ported already, and only called by these: the layouts' drawing (ALBW-292, 295, 296, 297, reached through `0x0023248C` and `0x004B98C8`), the
 GPU's state commands (ALBW-155, 191, 263, 269), the viewports and cameras (ALBW-70, 79, 154, 301), and the command list (ALBW-122).

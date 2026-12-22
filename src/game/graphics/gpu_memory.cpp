@@ -597,10 +597,6 @@ void queryBuffer(uint32_t code, uint32_t* out) {
         *out = buffer->count2;
 }
 
-namespace {
-
-// A picture format's code in a copy record, and its bytes a pixel as the copy counts them: 2 for 0x8D62, 0x8057 and
-// 0x8056, 3 for 0x8051, 4 for 0x8058. False for any other.
 bool pictureFormat(uint32_t format, uint32_t* code, uint32_t* bytes) {
     switch (format) {
     case 0x8058: *code = 0; *bytes = 4; return true;
@@ -611,8 +607,6 @@ bool pictureFormat(uint32_t format, uint32_t* code, uint32_t* bytes) {
     default: return false;
     }
 }
-
-}  // namespace
 
 // 0x005FF018, 0x00601AF0
 void appendPictureCopy(const PictureCopy& c) {
@@ -800,6 +794,11 @@ void startList() {
 
 void GpuDriver::State_clearBusy() { State::instance().m11 = 0; }
 
+void GpuDriver::waitForRefresh() {
+    countVBlank(0);
+    countVBlank(1);
+}
+
 bool startDisplayRecord(uint32_t* bufferAddress) {
     State& s = st();
     BlockNode* sl = mustHaveBlock(0x00600F88);
@@ -829,12 +828,12 @@ bool startDisplayRecord(uint32_t* bufferAddress) {
     return true;
 }
 
-void markListBlockRecord() {
+void markListBlockRecord(uint32_t faultPc) {
     State& s = st();
     BlockNode* b = s.listBlock;
     if (!b)
         return;
-    uint32_t off = blockOffset(*b, b->recordsAddress + kRecordBytes * (b->m24 - 1) + 2, 1, 0x006012F4);
+    uint32_t off = blockOffset(*b, b->recordsAddress + kRecordBytes * (b->m24 - 1) + 2, 1, faultPc);
     b->memory[off] = 1;
     s.m18 = 1;
 }

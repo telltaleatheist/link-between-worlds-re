@@ -32,6 +32,8 @@ public:
     virtual void reset() { setSteps(0x28, 2, 0x1E); }
     // +0x64: whether it covers the screen: half of it or more is covered (0x00539404, the float compared as a word).
     virtual bool covers() const { return albw_f32_bits_s(m1E4) >= 0x3F000000; }
+    // +0x70, at a frame's end while it fades: nothing (0x0025D854), but for the faders that hold a picture of the screen.
+    virtual void frameEnded() {}
 
 protected:
     void setSteps(int32_t out, int32_t wait, int32_t in);   // 0x0048E128
@@ -115,6 +117,7 @@ public:
     void reset() override { setSteps(0x1E, 5, 0x1E); }   // 0x003AEF6C
     void onCount() override;                 // +0x58: 0x003AF0BC, not ported
     void onStep(const int32_t&) override;    // +0x5C, each class its own, none ported
+    void frameEnded() override;              // +0x70: 0x002FE724, not ported
     Kind kind;
     MosaicCapture* capture = nullptr;   // +0x1EC
 };
@@ -128,6 +131,7 @@ public:
     void reset() override { setSteps(0x1E, 2, 0x1E); }   // 0x003BC09C
     void onCount() override;                 // +0x58: 0x003BC2A8, not ported
     void onStep(const int32_t&) override;    // +0x5C: 0x003BBBD4, not ported
+    void frameEnded() override;              // +0x70: 0x00323A64, not ported
     ScreenCapture* capture = nullptr;     // +0x1EC
     uint8_t m1F0 = 1, m1F1 = 0, m1F2 = 1; // +0x1F0: 1, 1, 1, then 1, 0, 1
     uint32_t m1F4 = 0, m1F8 = 0, m1FC = 0;

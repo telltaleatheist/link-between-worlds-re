@@ -573,8 +573,8 @@ The run's last call, slot +0x2C (0x00496678), calls slot +0x58 and then slot +0x
 
 **Timing.** The tick the loop reads is the game clock's (`src/platform/clock`, decision #812, installed by
 `albw_ctr::installHost`), and each clock step counts both screens' vblanks (0x006020AC, 0x006020F0, as the GPU's
-interrupts do; `src/app/main.cpp` sets the hook). Nothing drives the clock's steps: the frame's wait for the refresh, slot
-+0x7C (0x00322880), is not ported.
+interrupts do; `src/app/main.cpp` sets the hook). The frame's wait for the refresh, slot +0x7C (0x00322880), takes the steps, one
+a frame ("The end of a frame", below; `docs/clock.md`, "The frame's wait").
 
 **The game's frame (ALBW-277).** `AppFramework::frame` (0x00322460), once a frame, for ever:
 
@@ -588,9 +588,33 @@ interrupts do; `src/app/main.cpp` sets the hook). Nothing drives the clock's ste
 Slot +0x6C (0x00323164, over 0x00496734) is the calc: the task manager's beforeCalc, the calc tree (RootCalc, with every
 task's calc under it), its afterCalc, then the threads waiting on the singleton at 0x007125B0 woken. Slot +0x68
 (0x00323180) draws the screens (docs/startup-world.md, "The frame's drawing"); the program stops at its first draw. Slots
-+0x78 (0x0032259C) and +0x7C (0x00322880) are not ported. The second counts
-the vblanks (0x402) passed since +0xA0, so the frame's wait for the refresh is there. `startup_main_loop` runs whole
-frames on both sides with the three answered.
++0x78 and +0x7C are "The end of a frame", below. `startup_main_loop` runs whole frames on both sides with the three answered,
+`startup_frame_wait` with only the drawing answered.
+
+**The end of a frame.** Slot +0x78 (0x0032259C, `AppFramework::showFrame`) does nothing before the second frame. From then on:
+
+1. The other command block, the last frame's, is made current. If the GPU still has it (query 0x201), it is waited for
+   (0x006017F0, `gpu::waitForList`: until the manager's +0x11 is 0, or for the time at +0x178 when one is set, which nothing found
+   sets). It is then taken off the list (0x00601600: +0x12 cleared) and emptied (0x005FF760).
+2. The buffers of the frame before, (+0x124 + 2) mod 3, are given to the screens (0x00601658, `gpu::showPictures`): the top's, the
+   right eye's (only in display mode 0x702) and the bottom's, unless +0x18A says the last frame did not draw it. Each
+   screen has two registers and takes them in turn (+0x14C, +0x150). So a picture is on the screen two frames after its calc.
+3. What the player and the console ask for: HOME (0x00322944), the console's keyboard (0x0032274C), sleep (0x002DF2B4) and
+   POWER (0x003E5120, by what follows it: not checked further). HOME is refused while the game saves, while the console's sleep is being handled and while the sign for it shows: the press is forgotten and the
+   sign brought in. `sdk::Host` answers no to each question on a PC, and where the original opens the HOME menu, the keyboard or the
+   power-off (each first calls 0x0010173C) ours stops.
+4. The render task's end of a frame (0x0014B370): the entries of the holder at 0x0070BBD8 told, the lights' part (0x0016B6A4, not
+   ported; it runs once a scene is on the screen), each fader that is fading told (slot +0x70; only those that hold a picture of
+   the screen do anything, 0x002FE724 and 0x00323A64, not ported), and the interface's screen capture.
+
+Slot +0x7C (0x00322880, `AppFramework::waitForRefresh`) counts the refreshes since +0xA0 (0x7FFFFFFE is the count's last value) and
+waits for each still missing of the +0x70 a frame lasts (1), through the display state's slot +0x4C, which waits until both screens'
+counts have changed (0x0060188C, `gpu::waitForVBlank`). Then +0xA0 is the count now. **A frame that comes late is not made up for on
+the 3DS**: the game runs slower for as long as its frames take longer than a refresh. With no wait needed +0x188 stays 1, and with +0x18B set (the first
+frame's calc sets it, 0x0014A984) +0x189 turns over: the bottom screen is left out of every other frame until one is on time.
+
+In ours the counts move only when a step is taken, and the wait takes exactly one, so the game never sees a late frame: it neither
+slows down nor leaves the bottom screen out. A host that falls behind owes steps, and they are run at once.
 
 **The root task (ALBW-168).** The first request's factory, 0x00103C10, makes "TaskRoot" (`sead::TaskRoot`, vtable
 0x006ED7DC, 0x110 bytes aligned to 4) in the task's heap of the argument's index: the two-node task of 0x00105C7C
@@ -726,14 +750,9 @@ game thread waits and at least one waits with a timeout. It moves to the earlies
 become ready in the order of their timeouts; the highest priority runs. When every game thread waits with no timeout,
 the 3DS would hang: ours stops with code 94 (below).
 
-When the frame loop is ported (ALBW-117 on), virtual time will also advance at the start of each 1/60 s logic step, as
-the clock takes the step (`docs/clock.md`), to that step's time. Then, in the 3DS's order:
-1. the timeouts due by that time are reached;
-2. the step's OS events (the refresh signal, decision #812) are signalled;
-3. the highest-priority ready thread runs.
-
-The order among the events themselves (vblank, GSP, DSP) is read from the 3DS's code when each event is ported: not
-checked yet. Inside a step virtual time stands still, so a thread that sleeps wakes at a step boundary.
+The main thread's wait for the refresh is such a wait: it sleeps one step of virtual time (`StepWait`, `docs/clock.md`), so while it
+waits the other threads run and their timeouts fall due, in order, up to the step's end. Then the step is taken: the refresh
+is counted, and the main thread goes on. The order among a step's events (vblank, GSP, DSP) on the 3DS is not checked.
 
 **Which threads join.** Only threads that run game code join the scheduler. So far there are two:
 

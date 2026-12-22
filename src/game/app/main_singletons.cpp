@@ -3,10 +3,14 @@
 
 #include <new>
 
+#include "game/app/engine_singleton.h"
 #include "game/app/game_threads.h"
+#include "game/app/streetpass.h"
 #include "game/common/not_ported.h"
+#include "game/graphics/gpu_memory.h"
 #include "game/sead/heap.h"
 #include "game/sead/task_scene.h"
+#include "game/sdk/ctr_host.h"
 
 namespace albw {
 
@@ -84,6 +88,58 @@ void Singleton007125B0::wakeAll() {
 
 // 0x00101FBC
 Singleton00712588* Singleton00712588::createInstance(sead::Heap* heap) { return createSingleton<Singleton00712588>(heap); }
+
+// 0x002DF2B4
+void Singleton00712588::step(Singleton00712588* self) {
+    if (!self)   // FIX (A)
+        originalFaults(0x002DF2BC, "no sleep state: read through null");
+    const sdk::Host& console = sdk::host();
+    switch (self->m10) {
+    case 1: {
+        if (!console.sleepAsked()) {
+            self->m10 = 3;
+            return;
+        }
+        bool busy = self->m14[0] || self->m14[2];
+        if (!busy) {
+            const EngineSingleton* const engine = EngineSingleton::sInstance;
+            if (!engine)   // FIX (A)
+                originalFaults(0x002DF348, "no engine singleton: its Save thread read through null");
+            busy = engine->save && engine->save->state != 0;
+        }
+        if (busy) {
+            self->m34 = 0xF;
+            return;
+        }
+        if (int32_t(self->m34) > 0) {
+            --self->m34;
+            return;
+        }
+        if (!self->m14[1] && self->m14[3]) {
+            console.answerSleep(true);
+            self->event38.Wait();
+            self->m10 = 2;
+            return;
+        }
+        gpu::driver().showLcds();   // 0x00104914
+        self->m10 = 0;
+        if (console.sleepAsked())
+            console.answerSleep(false);
+        return;
+    }
+    case 2:
+        self->m10 = 3;
+        return;
+    case 3:
+        gpu::driver().showLcds();   // 0x00104914
+        self->m10 = 0;
+        if (StreetPassMgr::sPlay)
+            notPorted(0x004C76D4);
+        return;
+    default:
+        return;
+    }
+}
 
 void Singleton00712588::deleteSingleton_() {
     notPorted(0x002DF418);

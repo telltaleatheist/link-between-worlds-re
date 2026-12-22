@@ -26,6 +26,9 @@ int32_t standInPriority() { return kMainThreadPriority; }
 void standInFsInitialize() {}
 uint32_t standInRomSize(int32_t, int32_t, bool) { return kStandInRomWorkSize; }
 int32_t standInMountRom(int32_t, int32_t, void*, uint32_t, bool) { return 0; }
+bool never() { return false; }
+void nothing() {}
+void noAnswer(bool) {}
 
 constexpr int32_t kMaxStandInThreads = 16;
 ThreadStart sStarted[kMaxStandInThreads];
@@ -39,12 +42,16 @@ uint32_t standInStartThread(const ThreadStart& start) {
 }
 
 Host sHost = {standInTick,    standInThreadId, standInPriority,    standInFsInitialize,
-              standInRomSize, standInMountRom, standInStartThread, standInThreadIdOf};
+              standInRomSize, standInMountRom, standInStartThread, standInThreadIdOf,
+              never,         nothing,         never,             never,
+              noAnswer};
 
 }  // namespace
 
 const Host kStandIns = {standInTick,    standInThreadId, standInPriority,    standInFsInitialize,
-                        standInRomSize, standInMountRom, standInStartThread, standInThreadIdOf};
+                        standInRomSize, standInMountRom, standInStartThread, standInThreadIdOf,
+                        never,         nothing,         never,             never,
+                        noAnswer};
 
 const ThreadStart* standInStartedThreads(int32_t* count) {
     *count = sStartedCount < kMaxStandInThreads ? sStartedCount : kMaxStandInThreads;

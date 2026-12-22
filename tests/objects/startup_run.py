@@ -71,6 +71,7 @@ import startup_effect  # noqa: E402
 import startup_resload  # noqa: E402
 import startup_archive  # noqa: E402
 import startup_frame_draw  # noqa: E402
+import startup_frame_end  # noqa: E402
 import startup_prim  # noqa: E402
 import startup_romfs  # noqa: E402
 import startup_byaml  # noqa: E402
@@ -106,7 +107,7 @@ GAME = ['src/game/app/app_framework.cpp', 'src/game/app/engine_singleton.cpp', '
         'src/game/effect/effect_renderer.cpp', 'src/game/effect/effect_resource.cpp', 'src/game/sdk/gx_tiling.cpp', 'src/game/sdk/gr_vertex.cpp', 'src/game/sdk/gr_shader.cpp',
         'src/game/effect/effect_holder.cpp', 'src/game/sdk/rom_fs.cpp',
         'src/game/sdk/gr_shader_full.cpp', 'src/game/sdk/gr_render_parts.cpp', 'src/game/sdk/gr_texture.cpp', 'src/game/sdk/h3d_model.cpp', 'src/game/sdk/h3d_animation.cpp',
-        'src/game/graphics/primitive_renderer.cpp',
+        'src/game/graphics/primitive_renderer.cpp', 'src/game/graphics/gpu_frame.cpp',
         'src/game/graphics/primitive_util.cpp']
 # The RomFS the CLI reads (src/platform/fs/rom_host.h over romfs.h and the setup kit's 3DS reader), built apart: the kit's
 # headers are C++20.
@@ -151,7 +152,7 @@ SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_ima
                          'tests/objects/effect_ops.h',
                          'tests/objects/startup_resload.py', 'tests/objects/startup_cull.py', 'tests/objects/cull_ops.h', 'tests/objects/resload_ops.h',
                          'tests/objects/startup_archive.py', 'tests/objects/archive_ops.h',
-                         'tests/objects/startup_prim.py', 'tests/objects/startup_frame_draw.py', 'tests/objects/frame_draw_ops.h', 'tests/objects/prim_ops.h', 'tests/objects/prim_image.h',
+                         'tests/objects/startup_prim.py', 'tests/objects/startup_frame_draw.py', 'tests/objects/frame_draw_ops.h', 'tests/objects/startup_frame_end.py', 'tests/objects/frame_end_ops.h', 'src/game/graphics/gpu_frame.h', 'tests/objects/prim_ops.h', 'tests/objects/prim_image.h',
                          'src/game/graphics/primitive_renderer.h', 'src/game/sdk/gr_shader_full.h',
                          'src/game/sdk/gr_render_parts.h', 'src/game/sdk/gr_texture.h', 'src/game/sdk/h3d_model.h', 'src/game/sdk/h3d_animation.h', 'src/game/graphics/primitive_util.h',
                          'tests/objects/startup_byaml.py', 'tests/objects/byaml_ops.h', 'tests/objects/course_read.py', 'tests/objects/course_ops.h', 'tests/objects/stage_read.py', 'tests/objects/stage_ops.h', 'tests/objects/kind_ready.py', 'tests/objects/kind_ops.h', 'tests/objects/camera_read.py', 'tests/objects/camera_ops.h', 'tests/objects/actor_make.py', 'tests/objects/actor_ops.h', 'tests/objects/quiet_actor.h', 'tests/objects/life_run.py', 'tests/objects/life_ops.h', 'src/game/common/stage_lookups.h', 'src/game/common/game_view.h', 'src/game/actor/area_change_clip.h', 'src/game/collision/shape.h', 'src/game/collision/collider.h', 'src/game/collision/collision_mgr.h', 'src/game/engine/sin_cos_table.h', 'src/game/engine/mtx_math.h', 'src/game/engine/vec_math.h', 'src/game/sound/actor_sounds.h', 'src/game/sead/unit_heap.h', 'src/game/sead/delegate_event.h', 'src/game/common/camera_area.h', 'src/game/common/stage_file.h', 'src/game/common/stage_object.h', 'src/game/common/entry_actor.h', 'src/game/common/actors.h', 'src/game/common/byaml_iter.h'] + ROM_SOURCES + ROM_HEADERS
@@ -230,7 +231,8 @@ NOT_PORTED = [0x0049F6F4,
               0x00402110, 0x00402B98, 0x00403848, 0x005036A0, 0x0067F578,   # drawing no layout asks for (drawer*.cpp)
               0x004E9A08, 0x0025BF64,   # the sound system's parts of the frame (sound_system.cpp)
               0x0019CDBC,   # the StreetPass managers' shadows from a save (streetpass.cpp)
-              0x0032259C, 0x00322880]   # the frame's slots +0x78 and +0x7C (app_framework.cpp)
+              0x0010173C, 0x004C76D4,   # the HOME menu, POWER and the keyboard (app_framework.cpp); StreetPass after a sleep
+              0x0016B6A4, 0x002FE724, 0x00323A64]   # the end of a frame's lights (task_scene.cpp) and faders (fader_tasks.cpp)
 FRAME_SLOTS = (0x00323180, 0x0032259C, 0x00322880)   # its slots +0x68, +0x78 and +0x7C, which 'gframe' answers
 HOST_ENDIAN = 0x007166E0
 RUN_END = 0x004A13A8                                # the run's call of slot +0x2C, where the port stops
@@ -339,6 +341,7 @@ class _Original:
         self.o, self.uc, self.A, self.code = o, o.uc, A, code
         self.calls, self.skipped = [], []
         self.gsp_ok = True
+        self.console, self.refreshes, self.busy_waits = [0, 0, 0, 0], [], 0   # startup_frame_end.py's 'feask' and 'fewaits'
         self.sizes = [400.0, 240.0, 320.0, 240.0]
         self.answers = {}
         self.tick = 0
@@ -349,7 +352,9 @@ class _Original:
                     0x003E31E4: self.on_gsp_zero, 0x003E3B9C: self.on_gsp_one, 0x003E3C74: self.on_gsp_zero,
                     0x003E3C28: self.on_gsp_nop, 0x003E3B68: self.on_gsp_nop, 0x006019B4: self.on_gsp_nop,
                     0x003E336C: self.on_gsp_wait, 0x003E3F00: self.on_gsp_lock, 0x003E3F10: self.on_gsp_unlock,
-                    0x0060226C: self.on_gsp_send, 0x003E35DC: self.on_gsp_flush_cache, 0x00108AA4: self.on_gsp_black, 0x004995A4: self.on_unported, 0x00499590: self.on_unported}
+                    0x0060226C: self.on_gsp_send, 0x003E35DC: self.on_gsp_flush_cache, 0x00108AA4: self.on_gsp_black, 0x003E34D8: self.on_gsp_picture,
+                    0x003E46A4: self.on_home, 0x00105804: self.on_forget_home, 0x003E5120: self.on_power,
+                    0x00104F68: self.on_sleep_asked, 0x00104A2C: self.on_answer_sleep, 0x004995A4: self.on_unported, 0x00499590: self.on_unported}
         self.patched = {a: o.read(a, 4) for a in handlers}
         for a in handlers:
             o.write(a, struct.pack('<I', BX_LR))
@@ -362,7 +367,8 @@ class _Original:
         self.hooks.append(self.uc.hook_add(UC_HOOK_CODE, self._wrap(self.on_halt), None, 0x0010C1B8, 0x0010C1B8))
         self.hooks.append(self.uc.hook_add(UC_HOOK_CODE, self._wrap(self.on_thread_exit), None, THREAD_EXIT,
                                            THREAD_EXIT))
-        self.hooks.append(self.uc.hook_add(UC_HOOK_CODE, self._frame_slot, None, FRAME_SLOTS[0], FRAME_SLOTS[0]))
+        for a in FRAME_SLOTS:
+            self.hooks.append(self.uc.hook_add(UC_HOOK_CODE, self._frame_slot, None, a, a))
         for a in NOT_PORTED:
             self.hooks.append(self.uc.hook_add(UC_HOOK_CODE, self._not_ported, None, a, a))
         self.kernel = ctr_kernel.Kernel(self.uc, TLS)
@@ -392,6 +398,7 @@ class _Original:
         self.resload = startup_resload.ResLoad(self, DEVICE, DEVICE_SIZE, ROOTS, Fault)
         self.archive = startup_archive.Archive(self, Fault)
         self.frame_draw = startup_frame_draw.FrameDrawOps(self)
+        self.frame_end = startup_frame_end.FrameEndOps(self)
         self.prim = startup_prim.PrimOps(self, NAME, HEAP_MGR_PTR, DEVICE, DEVICE_SIZE, ROOTS, Fault)
         self.byaml = startup_byaml.ByamlOps(self, HEAP_MGR_PTR)
         self.course = course_read.CourseOps(self, NAME, HEAP_MGR_PTR, DEVICE, DEVICE_SIZE)
@@ -511,9 +518,6 @@ class _Original:
     def _not_ported(self, uc, pc, size, user):
         if pc in self.until:   # the test's call ends here (call_until())
             return
-        if self.frame158 is not None and pc in FRAME_SLOTS:
-            self._frame_slot(uc, pc, size, user)
-            return
         if self.sound_parts and pc in (0x004E9A08, 0x0025BF64):   # 'pcalc' and 'atick' answer them
             self.calls.append('M%x,%x' % (pc, self.reg(0)))
             uc.reg_write(self.A.UC_ARM_REG_PC, uc.reg_read(self.A.UC_ARM_REG_LR))
@@ -588,10 +592,16 @@ class _Original:
         other threads run meanwhile. The manager's start (0x0060132C) runs before any other thread: no time passes."""
         back = self.uc.reg_read(self.A.UC_ARM_REG_LR)
         if back == VBLANK_WAIT:
-            for at in (GPU_STATE + 0x154, GPU_STATE + 0x158):
+            which = self.refreshes.pop(0) if self.refreshes else 3
+            if which == 0xF:
+                raise Fault('stuck: every game thread waits, for a refresh no screen counts')
+            for at in [GPU_STATE + 0x154 + 4 * i for i in (0, 1) if which >> i & 1]:
                 self.put(at, (self.u32(at) + 1) % 0x7FFFFFFF)   # as 0x006020AC and 0x006020F0 count
         else:
-            self.o.write(MGR + 0x11, b'\0')
+            if self.busy_waits:
+                self.busy_waits -= 1
+            else:
+                self.o.write(MGR + 0x11, b'\0')
             if back != LISTS_WAIT:
                 return
         self.uc.reg_write(self.A.UC_ARM_REG_PC, back)
@@ -608,6 +618,26 @@ class _Original:
 
     def on_gsp_black(self):   # 0x00108AA4 (the GSP's SetLcdForceBlack), given 0: the LCDs shown
         self.calls.append('L' if self.reg(1) == 0 else 'L%x' % self.reg(1))
+
+    def on_gsp_picture(self):   # 0x003E34D8: a screen's next picture
+        self.calls.append('I%x,%x,%x,%x,%x,%x,%x' % (self.reg(0), self.reg(1), self.reg(2), self.reg(3), self.stack(0),
+                                                     self.stack(1), self.stack(2)))
+
+    def on_home(self):
+        self.ret(self.console[0])
+
+    def on_forget_home(self):
+        self.calls.append('home-')
+
+    def on_power(self):
+        self.ret(self.console[1])
+
+    def on_sleep_asked(self):   # the second answer from the second time on
+        self.ret(self.console[2])
+        self.console[2] = self.console[3]
+
+    def on_answer_sleep(self):
+        self.calls.append('sleep%x' % self.reg(0))
 
     def on_gsp_flush_cache(self):   # 0x003E35DC (the GSP's FlushDataCache): the address and size
         self.calls.append('Q%x,%x' % (self.reg(0), self.reg(1)))
@@ -713,6 +743,7 @@ class _Original:
         self.iprep.reset()
         self.boot.reset()
         self.gsp_ok = True
+        self.console, self.refreshes, self.busy_waits = [0, 0, 0, 0], [], 0   # startup_frame_end.py's 'feask' and 'fewaits'
         self.sizes = [400.0, 240.0, 320.0, 240.0]
         self._end_run_watch()
         self.kernel = ctr_kernel.Kernel(self.uc, TLS)
@@ -1167,6 +1198,8 @@ class _Original:
             return self.archive.op(kind, rest)
         if kind in startup_frame_draw.OPS:   # startup_frame_draw.py
             return self.frame_draw.op(kind, rest)
+        if kind in startup_frame_end.OPS:   # startup_frame_end.py
+            return self.frame_end.op(kind, rest)
         if kind in startup_prim.OPS:   # startup_prim.py
             return self.prim.op(kind, rest)
         if kind in startup_soundcmd.OPS:   # startup_soundcmd.py

@@ -300,6 +300,31 @@ bool Object70B800::homeSignOn() const {
     return n && (n->state != 0 || n->next != 0);
 }
 
+// 0x0012E448
+void Object70B800::showHomeSign() {
+    UiNode* const n = m1844;
+    if (n && n->state == UiNode::kHidden && n->next == UiNode::kHidden)
+        n->next = UiNode::kIn;
+}
+
+// 0x0026E024
+void Object70B800::endFrame() {
+    if (!capture)   // FIX (A)
+        originalFaults(0x0026E03C, "no capture node: its capture read through null");
+    capture->endFrame();
+}
+
+// 0x0026E034
+void CaptureNode::endFrame() {
+    if (!capture)   // FIX (A)
+        originalFaults(0x0026E040, "no screen capture: its state read through null");
+    if (capture->state.current != 2 || m8C != 0)
+        return;
+    sead::TaskRender::sInstance->leaveOut(true, false);
+    m18 &= ~4u;
+    ++m8C;
+}
+
 // 0x0012E878
 void Object70B800::stepNodes() {
     const bool paused = EngineSingleton::sInstance->m22 != 0;

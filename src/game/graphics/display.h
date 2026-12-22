@@ -138,6 +138,7 @@ public:
     virtual void onUpdate() = 0;   // slot +0x08
     virtual void onEnter() = 0;    // slot +0x44, when the lock is first taken
     virtual void onLeave() = 0;    // slot +0x48, when it is let go
+    virtual void waitForRefresh() = 0;   // slot +0x4C
     // 0x0010E0E0: the lock taken, or taken again by the thread holding it (onEnter when first taken); with a function
     // set at +0x34, that function given true instead.
     void acquire();
@@ -157,6 +158,7 @@ public:
     void onUpdate() override {}   // 0x0048AD04
     void onEnter() override {}    // 0x0048AEB4
     void onLeave() override {}    // 0x0048AF0C
+    void waitForRefresh() override;   // 0x0048AE64: both screens' next refresh
     StateBlock block;             // +0x54
     uint32_t mD4 = 0, mD8 = 0, mDC = 0xF0, mE0 = 0x140;
     uint8_t mE4 = 1;

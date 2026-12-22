@@ -6,6 +6,7 @@
 #include "crt/arm_arith.h"
 #include "game/common/not_ported.h"
 #include "game/graphics/gpu_memory.h"
+#include "game/graphics/gpu_frame.h"
 #include "game/graphics/gpu_start.h"
 #include "game/sdk/gx.h"
 #include "game/sead/thread.h"
@@ -319,6 +320,8 @@ DisplayState* DisplayState::sInstance;   // 0x00715160
 
 // 0x0048B040
 DisplayState::DisplayState(uint32_t address3ds) : Guarded(address3ds) {}
+
+void DisplayState::waitForRefresh() { gpu::waitForVBlank(0x402); }
 
 DisplayState::~DisplayState() { notPorted(0x0049F410); }
 

@@ -12,7 +12,8 @@ import native
 from check import test
 
 ROOT = native.ROOT
-MODULE = ['src/platform/clock/game_clock.h', 'src/platform/clock/game_clock.cpp', 'src/platform/input/toml_lite.h',
+MODULE = ['src/platform/clock/game_clock.h', 'src/platform/clock/game_clock.cpp', 'src/platform/clock/step_wait.h',
+          'src/platform/clock/step_wait.cpp', 'src/platform/input/toml_lite.h',
           'src/platform/input/toml_lite.cpp', 'tests/clock/clock_tests.cpp', 'tests/native/quiet_faults.h']
 _exe = []
 
@@ -53,5 +54,5 @@ def _t(name):
 
 
 for _n in ['steps_per_second_at_any_refresh', 'zero_one_or_two_steps_per_frame', 'stall_is_capped',
-           'tick_follows_game_time', 'refresh_hook_once_per_step', 'config']:
+           'tick_follows_game_time', 'refresh_hook_once_per_step', 'step_wait', 'config']:
     _t(_n)

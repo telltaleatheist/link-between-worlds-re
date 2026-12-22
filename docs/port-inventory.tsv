@@ -224,13 +224,13 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001049A8	20	honest	src/work7/gpt15/func_001049A8.cpp	sdk/system	sandwich: 6 unlabelled between 00104914 and 00104A2C	src/work7/gpt15/func_001049A8.cpp (upstream source, built natively)	upstream_sdk_system_1		free		
 001049BC	32	honest	src/work7/gpt15/variants/001049BC/v0.cpp	sdk/system	sandwich: 6 unlabelled between 00104914 and 00104A2C	src/work7/gpt15/variants/001049BC/v0.cpp (upstream source, built natively)	upstream_sdk_system_1		free		
 001049DC	80	honest	src/work7/gpt15/variants/001049DC/v0.cpp	sdk/system	sandwich: 6 unlabelled between 00104914 and 00104A2C				free		00104A2C
-00104A2C	68	honest	src/work7/gpt23/func_00104A2C.cpp	sdk/system	sdk: albw-native area 'apt'				free		
+00104A2C	68	honest	src/work7/gpt23/func_00104A2C.cpp	sdk/system	sdk: albw-native area 'apt'	src/game/sdk/ctr_host.h sdk::Host::answerSleep	startup_frame_asked		free		
 00104A70	16	honest	src/work5/templater/gen/func_00104A70.cpp	sdk/system	sandwich: 1 unlabelled between 00104A2C and 00104A80	src/work5/templater/gen/func_00104A70.cpp (upstream source, built natively)	upstream_sdk_system_1		free		
 00104A80	16	honest	src/work5/templater/gen/func_00104A80.cpp	sdk/system	sdk: albw-native area 'apt'	src/work5/templater/gen/func_00104A80.cpp (upstream source, built natively)	upstream_sdk_system_1		free		
 00104A90	16	honest	src/work5/templater/gen/func_00104A90.cpp	sdk/system	sandwich: 3 unlabelled between 00104A80 and 00104F68	src/work5/templater/gen/func_00104A90.cpp (upstream source, built natively)	upstream_sdk_system_1		free		
 00104AA0	1208	unmatched		sdk/system	sandwich: 3 unlabelled between 00104A80 and 00104F68						
 00104F58	16	honest	src/work5/templater/gen/func_00104F58.cpp	sdk/system	sandwich: 3 unlabelled between 00104A80 and 00104F68	src/work5/templater/gen/func_00104F58.cpp (upstream source, built natively)	upstream_sdk_system_1		free		
-00104F68	20	honest	src/work7/gpt15/func_00104F68.cpp	sdk/system	sdk: albw-native area 'apt'				free		
+00104F68	20	honest	src/work7/gpt15/func_00104F68.cpp	sdk/system	sdk: albw-native area 'apt'	src/game/sdk/ctr_host.h sdk::Host::sleepAsked	startup_frame_asked		free		
 00104F7C	20	honest	src/work5/templater/gen/func_00104F7C.cpp	sdk/system	sandwich: 5 unlabelled between 00104F68 and 001053A8	src/work5/templater/gen/func_00104F7C.cpp (upstream source, built natively)	upstream_sdk_system_1		free		
 00104F90	856	unmatched		sdk/system	sandwich: 5 unlabelled between 00104F68 and 001053A8						
 001052E8	20	honest	src/work5/templater/gen/func_001052E8.cpp	sdk/system	sandwich: 5 unlabelled between 00104F68 and 001053A8	src/work5/templater/gen/func_001052E8.cpp (upstream source, built natively)	upstream_sdk_system_1		free		
@@ -240,7 +240,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001057A0	44	honest	src/work7/gpt15/variants/001057A0/v8.cpp	sdk/system	sandwich: 3 unlabelled between 001053A8 and 00105804				free		
 001057CC	40	honest	src/work7/gpt23/func_001057CC.cpp	sdk/system	sandwich: 3 unlabelled between 001053A8 and 00105804				free		
 001057F4	16	honest	src/work7/gpt15/func_001057F4.cpp	sdk/system	sandwich: 3 unlabelled between 001053A8 and 00105804				free		
-00105804	28	honest	src/work7/gpt15/func_00105804.cpp	sdk/system	sdk: albw-native area 'apt'				free		00105820
+00105804	28	honest	src/work7/gpt15/func_00105804.cpp	sdk/system	sdk: albw-native area 'apt'	src/game/sdk/ctr_host.h sdk::Host::forgetHomePress	startup_frame_asked		free		00105820
 00105820	44	honest	src/work7/gpt15/variants/00105820/v4.cpp	sdk/system	sandwich: 2 unlabelled between 00105804 and 0010585C	src/game/app/main_singletons.h Singleton00712588::allowApplets (no applet call)	startup_first_scene_start		free		
 0010584C	16	honest	src/work5/templater/gen/func_0010584C.cpp	sdk/system	sandwich: 2 unlabelled between 00105804 and 0010585C	src/work5/templater/gen/func_0010584C.cpp (upstream source, built natively)	upstream_sdk_system_1		free		
 0010585C	16	honest	src/work5/templater/gen/func_0010585C.cpp	sdk/system	sdk: albw-native area 'apt'	src/work5/templater/gen/func_0010585C.cpp (upstream source, built natively)	upstream_sdk_system_1		free		
@@ -2181,7 +2181,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0012DF9C	112	honest	src/work7/ds1/func_0012DF9C.cpp	game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38	src/game/common/object_0070b800.cpp albw::Object70B800::createInstance	startup_game_ui		layout		
 0012E00C	60	honest	src/work8/lead/matched_1020/0012E00C.cpp	game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38				layout		
 0012E048	1024	unmatched		game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38						
-0012E448	60	unmatched		game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38						
+0012E448	60	unmatched		game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38	src/game/common/object_0070b800.cpp Object70B800::showHomeSign	startup_frame_asked				
 0012E484	392	unmatched		game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38						
 0012E60C	224	honest	src/work8/lead/matched_1020/0012E60C_replace_pragma1126.c	game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38				layout		
 0012E6EC	28	honest	src/work7/gpt15/variants/0012E6EC/v0.cpp	game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38				layout		
@@ -2544,7 +2544,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0014A168	156	unmatched		unknown	no evidence	src/game/common/fader_set.cpp albw::FaderSet::makeTasks	startup_render_setup				
 0014A204	76	honest	src/work7/gpt23/func_0014A204.cpp	unknown	no evidence	src/game/player/action_stage.cpp tellEntries	link_stage_frame,link_stage_frame_others		layout		
 0014A250	192	unmatched		unknown	no evidence	src/game/common/fader_set.cpp albw::FaderSet::createInstance	startup_h_tasks				
-0014A310	68	honest	src/work8/nm2/c0014A310/vC.cpp	unknown	no evidence				layout		
+0014A310	68	honest	src/work8/nm2/c0014A310/vC.cpp	unknown	no evidence	src/game/common/fader_set.cpp FaderSet::endFrame	startup_frame_show		layout		
 0014A354	132	unmatched		unknown	no evidence	src/game/common/fader_set.cpp albw::FaderSet::start	startup_fader_set				
 0014A3D8	52	honest	src/work8/nm1/func_0014A3D8.cpp	unknown	no evidence				layout		
 0014A40C	428	unmatched		unknown	no evidence						
@@ -2583,7 +2583,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0014B1B0	36	honest	src/work8/auto/var/v_0014B1B0_from_0048D1EC.cpp	unknown	no evidence	src/game/sead/task_scene.cpp sead::TaskRender::makeInstance	startup_scene		layout		
 0014B1D4	132	honest	src/work8/sol2/session5/0014B1D4_dh.cpp	unknown	no evidence	src/game/sead/task_scene.cpp sead::TaskRender::leaveOut	startup_layout_capture		free		
 0014B258	280	unmatched		unknown	no evidence						
-0014B370	104	honest	src/work7/ds1/func_0014B370.cpp	unknown	no evidence				layout		
+0014B370	104	honest	src/work7/ds1/func_0014B370.cpp	unknown	no evidence	src/game/sead/task_scene.cpp TaskRender::endFrame	startup_frame_show		layout		
 0014B3D8	568	unmatched		unknown	no evidence						
 0014B610	344	unmatched		unknown	no evidence	src/game/sead/task_scene.cpp sead::TaskRender::slot58	startup_render_calc				
 0014B768	32	honest	src/work7/gpt15/variants/0014B768/v0.cpp	unknown	no evidence	src/game/sead/task_scene.cpp sead::TaskRender::enter	startup_h_enter		layout		
@@ -7013,8 +7013,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0026DF10	128	honest	src/work8/lead/matched_1020/0026DF10.cpp	game-ui	vtable: 8 labelled in its table(s) agree	src/game/common/object_0070b800.cpp CaptureNode::startIn	startup_layout_capture		casts		
 0026DF90	100	honest	src/work7/ds3/func_0026DF90.cpp	game-ui	vtable: 11 labelled in its table(s) agree	src/game/common/object_0070b800.cpp CaptureNode::outEnded	startup_layout_capture		free		
 0026DFF4	48	honest	src/work7/gpt25/best/func_0026DFF4.cpp	game-ui	vtable: 10 labelled in its table(s) agree	src/game/common/object_0070b800.cpp CaptureNode::startOut	startup_layout_capture		layout		
-0026E024	16	honest	src/work5/templater/gen/func_0026E024.cpp	game-ui	sandwich: 2 unlabelled between 0026DFF4 and 0026E088				layout		0026E034
-0026E034	84	honest	src/work7/ds3/func_0026E034.cpp	game-ui	sandwich: 2 unlabelled between 0026DFF4 and 0026E088				layout		
+0026E024	16	honest	src/work5/templater/gen/func_0026E024.cpp	game-ui	sandwich: 2 unlabelled between 0026DFF4 and 0026E088	src/game/common/object_0070b800.cpp Object70B800::endFrame	startup_frame_show		layout		0026E034
+0026E034	84	honest	src/work7/ds3/func_0026E034.cpp	game-ui	sandwich: 2 unlabelled between 0026DFF4 and 0026E088	src/game/common/object_0070b800.cpp CaptureNode::endFrame	startup_frame_show		layout		
 0026E088	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	vtable: 7 labelled in its table(s) agree	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_1		free		
 0026E08C	124	honest	src/work8/opus_tp3b/func_0026E08C.cpp	game-ui	vtable: 6 labelled in its table(s) agree	src/game/common/object_0070b800.cpp CaptureNode::step	startup_layout_frame		layout		
 0026E108	44	honest	src/work7/gpt25/best/func_0026E108_nw.cpp	game-ui	vtable: 12 labelled in its table(s) agree	src/game/common/object_0070b800.cpp CaptureNode::hide	startup_layout_capture		layout		
@@ -8448,7 +8448,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002C2C9C	100	honest	src/work8/lead/matched_1020/002C2C9C_replace_pragma1126.c	unknown	no evidence				casts		
 002C2D00	648	unmatched		unknown	no evidence						
 002C2F88	116	honest	src/work8/lead/matched_1020/002C2F88_replace_arity2.cpp	unknown	no evidence				layout		
-002C2FFC	56	honest	src/work7/gpt17/func_002C2FFC.cpp	unknown	no evidence				layout		
+002C2FFC	56	honest	src/work7/gpt17/func_002C2FFC.cpp	unknown	no evidence	src/game/graphics/holder_2c3034.cpp Holder2C3034::endFrame	startup_frame_show		layout		
 002C3034	100	honest	src/work7/ds3/func_002C3034_nw.cpp	unknown	no evidence	src/game/graphics/holder_2c3034.cpp Holder2C3034::createInstance	startup_messages		layout		
 002C3098	28	unmatched		unknown	no evidence						
 002C30B4	52	honest	src/work8/lead/matched_1020/002C30B4_replace_prov1.cpp	unknown	no evidence	src/game/graphics/holder_2c3034.cpp Holder2C3034::deleteSingleton_ (the singleton disposer's destructor)	startup_messages		layout		
@@ -8867,7 +8867,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002DF174	8	honest	src/work5/templater/gen/func_002DF174.cpp	unknown	no evidence	src/game/sound/sound_entries.cpp SoundSystem::stopPoolSound	startup_sound_commands		layout		002DF17C
 002DF17C	164	honest	src/work8/lead/matched_1020/002DF17C.cpp	unknown	no evidence	src/game/sound/sound_entries.cpp Pool107AF8::stopById	startup_sound_commands		layout		
 002DF220	148	unmatched		unknown	no evidence						
-002DF2B4	304	honest	src/work8/opus2/002DF2B4.cpp	unknown	no evidence				layout		
+002DF2B4	304	honest	src/work8/opus2/002DF2B4.cpp	unknown	no evidence	src/game/app/main_singletons.cpp Singleton00712588::step	startup_frame_asked		layout		
 002DF3E4	12	honest	src/work5/templater/gen/func_002DF3E4.cpp	unknown	no evidence	src/work5/templater/gen/func_002DF3E4.cpp (upstream source, built natively)	upstream_unknown_7		free		
 002DF3F0	40	honest	src/work7/gpt25/best/func_002DF3F0.cpp	unknown	no evidence	src/game/app/main_singletons.h Singleton00712588::allowApplets	startup_first_scene_start		free		
 002DF418	52	honest	src/work8/lead/matched_1020/002DF418_replace_prov1.cpp	unknown	no evidence				layout		
@@ -9826,7 +9826,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00322460	316	unmatched		engine	vtable: 1 labelled in its table(s) agree	src/game/app/app_framework.cpp albw::AppFramework::frame	startup_main_loop				
 0032259C	432	honest	src/work8/lead/matched_1020/0032259C_replace_drafter_1211.cpp	engine	vtable: 6 labelled in its table(s) agree				layout		
 0032274C	308	honest	src/work8/H8/func_0032274C.cpp	engine	sandwich: 1 unlabelled between 0032259C and 00322880				layout		
-00322880	192	no_source		engine	vtable: 7 labelled in its table(s) agree						
+00322880	192	no_source		engine	vtable: 7 labelled in its table(s) agree	src/game/app/app_framework.cpp AppFramework::waitForRefresh	startup_frame_wait				
 00322940	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_8		free		
 00322944	632	unmatched		unknown	no evidence						
 00322BBC	52	honest	src/work7/gpt17/func_00322BBC.cpp	sdk/system	vtable: 3 labelled in its table(s) agree				layout		
@@ -13172,7 +13172,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003E3370	16	honest	src/work8/nm2/func_003E3370.cpp	sdk/system	sandwich: 3 unlabelled between 003E336C and 003E34D8	src/game/graphics/gpu_memory.h GpuDriver::waitForGpu	startup_gfx		free		
 003E3380	96	unmatched		sdk/system	sandwich: 3 unlabelled between 003E336C and 003E34D8						
 003E33E0	248	unmatched		sdk/system	sandwich: 3 unlabelled between 003E336C and 003E34D8	src/game/graphics/gpu_memory.h GpuDriver::sendRecords	startup_effect_setup				
-003E34D8	148	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'						
+003E34D8	148	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/graphics/gpu_memory.h gpu::GpuDriver::showPicture	startup_frame_show				
 003E356C	112	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/graphics/gpu_memory.h GpuDriver::sendRecords	startup_effect_setup				
 003E35DC	4	honest	src/work8/lead/matched_1020/003E35DC.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/graphics/gpu_memory.h GpuDriver::flushDataCache	startup_effect_setup		free		
 003E35E0	48	honest	src/work8/lead/matched_1020/003E35E0_replace_pragma1126.c	sdk/system	sandwich: 1 unlabelled between 003E35DC and 003E3610	src/game/graphics/gpu_memory.h GpuDriver::flushDataCache	startup_effect_setup		free		
@@ -13221,7 +13221,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003E4540	16	honest	src/work5/templater/gen/func_003E4540.cpp	sdk/system	sandwich: 4 unlabelled between 003E4488 and 003E46A4	src/work5/templater/gen/func_003E4540.cpp (upstream source, built natively)	upstream_sdk_system_1		free		
 003E4550	128	unmatched		sdk/system	sandwich: 4 unlabelled between 003E4488 and 003E46A4						
 003E45D0	212	honest	src/work8/opus7/003E45D0.cpp	sdk/system	sandwich: 4 unlabelled between 003E4488 and 003E46A4				layout		
-003E46A4	36	honest	src/work7/gpt19/func_003E46A4.cpp	sdk/system	sdk: albw-native area 'apt'				free		
+003E46A4	36	honest	src/work7/gpt19/func_003E46A4.cpp	sdk/system	sdk: albw-native area 'apt'	src/game/sdk/ctr_host.h sdk::Host::homePressed	startup_frame_asked		free		
 003E46C8	56	honest	src/work7/gpt27/func_003E46C8.cpp	sdk/system	sandwich: 8 unlabelled between 003E46A4 and 003E4D3C				free		
 003E4700	312	unmatched		sdk/system	sandwich: 8 unlabelled between 003E46A4 and 003E4D3C						
 003E4838	100	honest	src/work7/ds5/func_003E4838.cpp	sdk/system	sandwich: 8 unlabelled between 003E46A4 and 003E4D3C				free		
@@ -16030,7 +16030,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0048AD08	140	unmatched		unknown	no evidence						
 0048AD94	80	honest	src/work8/H6/func_0048AD94.cpp	unknown	no evidence				free		
 0048ADE4	128	unmatched		unknown	no evidence						
-0048AE64	12	honest	src/work7/gpt19/func_0048AE64.cpp	unknown	no evidence				free		
+0048AE64	12	honest	src/work7/gpt19/func_0048AE64.cpp	unknown	no evidence	src/game/graphics/display.cpp DisplayState::waitForRefresh	startup_frame_wait		free		
 0048AE70	68	honest	src/work7/ds5/func_0048AE70.cpp	unknown	no evidence				free		
 0048AEB4	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_13		free		
 0048AEB8	84	no_source		unknown	no evidence						
@@ -22969,7 +22969,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 005FF580	92	honest	src/work8/sol2/session3/005FF580.cpp	engine	vtable: 4 labelled in its table(s) agree				layout		005FF5DC
 005FF5DC	264	honest	src/work8/opus4/005FF5DC.cpp	unknown	no evidence	src/game/graphics/gpu_memory.cpp selectBuffer	gpu_memory_buffers		layout		
 005FF6E4	124	unmatched		engine	callers: all 5 callers are engine	src/game/graphics/gpu_memory.cpp albw::gpu::vblankCount	startup_main_loop				
-005FF760	144	honest	src/work8/lead/matched_1020/005FF760_replace_pragma1126.c	unknown	no evidence				layout		
+005FF760	144	honest	src/work8/lead/matched_1020/005FF760_replace_pragma1126.c	unknown	no evidence	src/game/graphics/gpu_frame.cpp gpu::resetBlock	startup_frame_show		layout		
 005FF7F0	96	honest	src/work8/lead/matched_1020/005FF7F0_replace_pragma1126.cpp	unknown	no evidence	src/game/graphics/render_mgr.cpp albw::display::CommandList::clear	startup_render_setup		layout		
 005FF850	232	unmatched		unknown	no evidence	src/game/graphics/gpu_memory.cpp buildBlock	gpu_memory_blocks				
 005FF938	116	unmatched		unknown	no evidence	src/game/graphics/render_mgr.cpp albw::display::CommandList::init	startup_render_setup				
@@ -22996,15 +22996,15 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 006013F0	96	honest	src/work8/H5/func_006013F0.cpp	unknown	no evidence				free		
 00601450	24	honest	src/work7/gpt21/func_00601450.cpp	unknown	no evidence	src/game/graphics/gpu_memory.cpp setBlockWord38	gpu_memory_blocks		free		
 00601468	408	unmatched		unknown	no evidence	src/game/graphics/gpu_memory.cpp appendRecord	gpu_memory_records				
-00601600	88	honest	src/work8/lead/matched_1020/00601600_replace_pragma1126.c	unknown	no evidence				layout		
-00601658	408	unmatched		unknown	no evidence						
-006017F0	156	unmatched		unknown	no evidence						
-0060188C	136	unmatched		unknown	no evidence						
+00601600	88	honest	src/work8/lead/matched_1020/00601600_replace_pragma1126.c	unknown	no evidence	src/game/graphics/gpu_frame.cpp gpu::stopList	startup_frame_show		layout		
+00601658	408	unmatched		unknown	no evidence	src/game/graphics/gpu_frame.cpp gpu::showPictures	startup_frame_show				
+006017F0	156	unmatched		unknown	no evidence	src/game/graphics/gpu_frame.cpp gpu::waitForList	startup_frame_show				
+0060188C	136	unmatched		unknown	no evidence	src/game/graphics/gpu_frame.cpp gpu::waitForVBlank	startup_frame_wait				
 00601914	4	honest	src/work8/audit_reloc/fix/src/00601914.cpp	unknown	no evidence				free		
 00601918	4	honest	src/work8/audit_reloc/fix/src/00601918.cpp	unknown	no evidence				free		
 0060191C	4	honest	src/work8/audit_reloc/fix/src/0060191C.cpp	unknown	no evidence				free		
 00601920	20	honest	src/work8/audit_reloc/fix/src/00601920.cpp	unknown	no evidence	src/game/graphics/gpu_memory.h GpuDriver::sendRecords	startup_effect_setup		free		
-00601934	32	honest	src/work7/gpt29/func_00601934_nw.cpp	unknown	no evidence				free		
+00601934	32	honest	src/work7/gpt29/func_00601934_nw.cpp	unknown	no evidence	src/game/graphics/gpu_memory.h gpu::GpuDriver::showPicture	startup_frame_show		free		
 00601954	32	honest	src/work8/game_re2/families/src/rm/00601954_from_00601934.cpp	unknown	no evidence	src/game/graphics/gpu_memory.h GpuDriver::sendRecords	startup_effect_setup		free		
 00601974	32	honest	src/work8/game_re2/families/src/rm/00601974_from_00601994.cpp	unknown	no evidence	src/game/graphics/gpu_memory.h GpuDriver::sendRecords	startup_effect_setup		free		
 00601994	32	honest	src/work7/gpt29/func_00601994.cpp	unknown	no evidence	src/game/graphics/gpu_memory.h GpuDriver::sendRecords	startup_effect_setup		free		
