@@ -117,6 +117,10 @@ every piece's first unwritten byte leaves startup_file_devices passing; the same
   the SHA-1 of the `code.bin` it runs against, with what those sources reach and the C++ standard (below, "What a
   fingerprint covers"). A test that passed on its fingerprint is skipped. Change one test's sources and only it reruns;
   change the harness and all do.
+- **A test module never reads the player's dump while it is imported.** The ledger lists the tests (`run_tests.py
+  --list`) with `ALBW_DUMP` taken out of the runner's environment, so a module that reads the dump at import fails
+  every listing, with the dump or without it, and the listing and fingerprints are the same on every machine. A test
+  whose cases come from the dump makes them when it runs (test_layout_build.py's `cases()`).
 - A run without `--tests` (everything), `--force`, and a run the ledger estimates at 30 minutes or more each need a
   `--reason`, written on the ledger's lines.
 - **A stopped run keeps what it finished.** Each test's line goes into the ledger the moment the test ends, with the

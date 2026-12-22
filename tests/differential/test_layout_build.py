@@ -330,156 +330,161 @@ WAIVE = ([(0x00405374, 'held'), (0x00405380, 'failed'), (0x00405384, 'failed')] 
          _runs(0x00407164, 0x00407164))
 
 GAME_BASE = BASE + ['rarc %x 1' % GAME]
-CASES = [
-    (BASE + [lay(COMMON, 'Cm_ScreenB')], None),
-    (GAME_BASE + [lay(GAME, 'Gm_SelectItemEmptyBtn')], None),
-    (GAME_BASE + [lay(GAME, 'Gm_SelectItemEmptyBtn', 'c')], None),
-    (GAME_BASE + [lay(GAME, 'Gm_RupeeT', 'c')], None),
-    (GAME_BASE + [lay(GAME, 'Gm_Key')], None),
-    (GAME_BASE + [lay(GAME, 'Gm_DoButton')], GAME_TEXT),
-    (BASE + [lay(COMMON, 'Cm_SelectFrame')], None),
-    (GAME_BASE + panes_for_stops(GAME, 'Gm_DoButton') + [lay(GAME, 'Gm_DoButton', 'c')], None),
-    (BASE + panes_for_stops(COMMON, 'Cm_MessageWindowNomalT') + [lay(COMMON, 'Cm_MessageWindowNomalT', 'c')], None),
-    (GAME_BASE + panes_for_stops(GAME, 'Gm_GameOverT') + [lay(GAME, 'Gm_GameOverT')], None),
-] + [
-    # the shader kinds (0x004066B4's end): two maps by stage 0's mode through the jump table at 0x00407388 (past 8 and
-    # not 9 to 11, kind 3), a stage of mode 9 to 11 (12), three maps (0, 11, 13, and 14 by stage 1's mode 11)
-    # three maps and one stage: stage 1 is read all the same, past the block here (FIX (A), docs/fixes.md)
-    (GAME_BASE + shader(GAME, 'Gm_Key', maps, stages) + [lay(GAME, 'Gm_Key')],
-     'ours@4071e8' if (maps, stages) == (3, [9]) else None)
-    for maps, stages in [(2, [m]) for m in (1, 3, 4, 5, 6, 7, 8, 12, 0xFF, 9)] + [
-        (2, [0, 10]), (2, [0, 11]), (3, [0]), (3, [4, 5, 1, 2]), (3, [6]), (3, [0, 3]), (3, [9]), (3, [0, 11]),
-        (3, [10, 0])]
-] + [
-    # its part's layout (Cm_ItemIcon) is Lyt_Common's: the game finds it through its own accessor over more than one
-    # archive (vtable 0x006E36D4, ALBW-283), where this case moves; through Lyt_Game's alone there is no file, read
-    # through null (0x003E6600)
-    (GAME_BASE + [lay(GAME, 'Gm_SelectItemBtn')], 'fault@3e6604'),
-] + [
-    # Made-up inputs from here on (see above): the loaded files changed in memory, never the game's own layouts.
-    # kinds the loader skips, in the place of blocks whose loss changes nothing but the groups
-    (GAME_BASE + unknown_kinds(i) + [lay(GAME, EMPTY_BTN)], None)
-    for i in range(0, len(UNKNOWN), 4)
-] + [
-    (BASE + [pat(COMMON, 'Cm_ScreenB', 0x10, b'\0\0'), lay(COMMON, 'Cm_ScreenB')], None),   # no blocks
-    (BASE + [pat(COMMON, 'Cm_ScreenB', 0x10, b'\x06\0'), lay(COMMON, 'Cm_ScreenB')], None),   # a picture last
-    # the groups after the second grp1 one level further down (it made a grs1): not made
-    (GAME_BASE + [retype(GAME, 'Gm_RupeeNum', block(GAME, 'Gm_RupeeNum', 'grp1', 1), 'grs1'),
-                  pat(GAME, 'Gm_RupeeNum', block(GAME, 'Gm_RupeeNum', 'grp1', 2) + 0x20, b'\0\0'),
-                  lay(GAME, 'Gm_RupeeNum')], None),
-    (GAME_BASE + [pat(GAME, 'Gm_RupeeNum', block(GAME, 'Gm_RupeeNum', 'grp1', 1) + 0x20, b'\0\0'),
-                  lay(GAME, 'Gm_RupeeNum')], None),   # a group of no panes
-    (GAME_BASE + rupee_parts() + [lay(GAME, 'Gm_RupeeT')], None),
-    # a part with no properties: its layout's name where the first would be
-    (GAME_BASE + [pat(GAME, 'Gm_RupeeT', block(GAME, 'Gm_RupeeT', 'prt1') + 0x54, b'\0\0\0\0'),
-                  name24(GAME, 'Gm_RupeeT', block(GAME, 'Gm_RupeeT', 'prt1') + 0x60, 'Gm_RupeeNum\0'),
-                  lay(GAME, 'Gm_RupeeT')], None),
-    (GAME_BASE + key_groups() + [lay(GAME, 'Gm_Key')], None),
-    # a texture name no texture has (the first name's place moved to the first material's name)
-    (GAME_BASE + [pat(GAME, 'Gm_Key', block(GAME, 'Gm_Key', 'txl1') + 0xC, struct.pack(
-        '<I', block(GAME, 'Gm_Key', 'mat1') + u32(layout_file(GAME, 'Gm_Key'), block(GAME, 'Gm_Key', 'mat1') + 0xC)
-        - block(GAME, 'Gm_Key', 'txl1') - 0xC)), lay(GAME, 'Gm_Key')], None),
-    # every part of a material: alpha compare, both blend modes, indirect, 3 projection maps, the font shadow, 7
-    # stages (6 kept), the 0x800 flag, coordinates of the projection kinds; and one blend mode alone
-    (GAME_BASE + key_material(0x200 | 0x400 | 0x800 | 0x1000 | 0x4000 | 3 << 15 | 0x20000 | 7 << 6, [3, 4])
-     + [lay(GAME, 'Gm_Key')], None),
-    (GAME_BASE + key_material(0x400, [5, 1]) + [lay(GAME, 'Gm_Key')], None),
-    # textures of the formats 3, 5, 9 and 10
-    (GAME_BASE + [lay(GAME, 'Gm_HeartActive')], None),
-    (BASE + ['rarc %x 1' % MENU, lay(MENU, 'Mn_TitleB')], GAME_TEXT),   # its textures before its text box
-    (BASE + ['rarc %x 1' % FIELD, lay(FIELD, 'Gm_PinSticked')], None),
-    (BASE + ['rarc %x 1' % FIELD, lay(FIELD, 'Gm_LinkChecker')], None),
-] + [
-    # no room: from the first pane on, and from each next block of Cm_ScreenB's build on (each block 0x10 more)
-    # (no room for the root pane: the pae1 after its children reads the null parent's parent, 0x00404B5C)
-    (BASE + [lay(COMMON, 'Cm_ScreenB', 'f%x' % room)], 'fault@404b5c' if room == 0 else None)
-    for room in (0, 0xB4, 0x184, 0x1B4, 0x264, 0x2A0, 0x2BC, 0x300, 0x310, 0xC4, 0x194, 0x1C4, 0x274, 0x2B0, 0x2CC,
-                 0x320)
-] + [
-    # room for Gm_SelectItemEmptyBtn's root pane alone (the bounding box not made); for Gm_RupeeT's four panes before
-    # its first part (the part not made), and for the part but not its layout (FIX (A): built through null)
-    (GAME_BASE + [lay(GAME, EMPTY_BTN, 'fb4')], None),
-    (GAME_BASE + [lay(GAME, 'Gm_RupeeT', 'f2d0')], None),
-    (GAME_BASE + [lay(GAME, 'Gm_RupeeT', 'f3a4')], 'fault@503914'),
-    # the fill's own block takes 0x10 of the room: the same, each 0x10 more
-    (GAME_BASE + [lay(GAME, EMPTY_BTN, 'fc4')], None),
-    (GAME_BASE + [lay(GAME, 'Gm_RupeeT', 'f2e0')], None),
-    (GAME_BASE + [lay(GAME, 'Gm_RupeeT', 'f3b4')], 'fault@503914'),
-] + [
-    (GAME_BASE + [lay(GAME, 'Gm_RupeeT', 'f0')], 'fault@404b5c'),
-    (GAME_BASE + [lay(GAME, 'Gm_DoButton', 'f0')], 'fault@404b5c'),
-    # room for Gm_DoButton's four panes and picture (its coordinates, material and the material's block), not for its
-    # text box (0x14C)
-    (GAME_BASE + [lay(GAME, 'Gm_DoButton', 'f580')], None),
-    (BASE + [lay(COMMON, 'Cm_SelectFrame', 'f0')], 'fault@404b5c'),
-    # a texture name shorter than the tree's (its 4th character 0) with the maps' filters 0 and wraps 1 and 2 (the map
-    # left as made: its bits not straight), and one longer (its 0 made a character)
-    (GAME_BASE + key_texture_name(3, b'\0') + key_map_bytes('P_Bright_00', 0, 0x01, 0x02) + [lay(GAME, 'Gm_Key')],
-     None),
-    (GAME_BASE + key_texture_name(len('Bright_00.bflim'), b'Z') + [lay(GAME, 'Gm_Key')], None),
-    # a wrap of 3 and a magnification filter of 2: past the original's tables on its stack (FIX (A))
-    (GAME_BASE + key_map_bytes('P_Key_00', 0, 0x03, 0x00) + [lay(GAME, 'Gm_Key')], 'ours@404e60'),
-    (GAME_BASE + key_map_bytes('P_Key_00', 0, 0x08, 0x00) + [lay(GAME, 'Gm_Key')], 'ours@404e20'),
-    # materials with nothing (no block made), no maps, no transforms, no coordinate generators, no stages, and three
-    # maps with no stages
-    (GAME_BASE + key_material_set(0) + [lay(GAME, 'Gm_Key')], None),
-    (GAME_BASE + key_material_set(~3) + [lay(GAME, 'Gm_Key')], None),
-    (GAME_BASE + key_material_set(~0xC) + [lay(GAME, 'Gm_Key')], None),
-    (GAME_BASE + key_material_set(~0x30) + [lay(GAME, 'Gm_Key')], None),
-    # (two maps and no stages: stage 0's mode is read all the same, past the block here: FIX (A), docs/fixes.md)
-    (GAME_BASE + key_material_set(~0x1C0) + [lay(GAME, 'Gm_Key')], 'ours@40737c'),
-    (GAME_BASE + key_material_set(~0x1C3, 3) + [lay(GAME, 'Gm_Key')], None),
-    # materials of one part each, no maps (reserveMem's compares one by one), and two projection maps
-] + [
-    (GAME_BASE + key_material_set(0, part) + [lay(GAME, 'Gm_Key')], None)
-    for part in (0x4, 0x10, 0x40, 0x200, 0x400, 0x1000, 0x4000, 1 << 15, 0x20000)
-] + [
-    (GAME_BASE + key_material(2 << 15, []) + [lay(GAME, 'Gm_Key')], None),
-    # the root pane with no children (its pas1, pic1 and pae1 made kinds the loader skips): the group finds nothing
-    (BASE + [retype(COMMON, 'Cm_ScreenB', block(COMMON, 'Cm_ScreenB', 'pas1'), 'qas1'),
-             retype(COMMON, 'Cm_ScreenB', block(COMMON, 'Cm_ScreenB', 'pic1'), 'qic1'),
-             retype(COMMON, 'Cm_ScreenB', block(COMMON, 'Cm_ScreenB', 'pae1'), 'qae1'), lay(COMMON, 'Cm_ScreenB')], None),
-    # the root pane named by all 24 bytes, and a group naming it so
-    (GAME_BASE + [name24(GAME, 'Gm_Key', pane_block(GAME, 'Gm_Key', 'RootPane') + 0xC, LONG),
-                  name24(GAME, 'Gm_Key', block(GAME, 'Gm_Key', 'grp1', 1) + 0x24, LONG), lay(GAME, 'Gm_Key')], None),
-    # groups naming a part, by its name and by all 24 bytes of one
-    (GAME_BASE + [name24(GAME, 'Gm_RupeeT', block(GAME, 'Gm_RupeeT', 'grp1', 1) + 0x24, 'L_Num_00\0'),
-                  name24(GAME, 'Gm_RupeeT', block(GAME, 'Gm_RupeeT', 'grp1', 2) + 0x24, LONG),
-                  name24(GAME, 'Gm_RupeeT', block(GAME, 'Gm_RupeeT', 'prt1', 1) + 0xC, LONG),
-                  lay(GAME, 'Gm_RupeeT')], None),
-    # a block given back: the allocator's free, not ported; before the layout singleton sets the allocators, none
-    (BASE + ['rfree'], 'notported@503bdc'),
-    (BASE[:5] + ['rfree'], 'fault@404128'),
-] + [
-    # Windows (0x00405138; docs/layout-raster.md "Window constructor"). Cm_SelectFrame's window (kind 0, one frame,
-    # flags 0x11, no texture coordinates) changed: each inflation alone, the last one negative; kinds 1, 2 and 3; flags
-    # 0, 2 and 3; no frames; one and four (three read) sets of texture coordinates
-    (BASE + [wpat(COMMON, 'Cm_SelectFrame', off, data), lay(COMMON, 'Cm_SelectFrame')], None)
-    for off, data in ((0x54, '0100'), (0x56, '0100'), (0x58, '0100'), (0x5A, 'ffff'), (0x65, '15'), (0x65, '19'),
-                      (0x65, '1d'), (0x65, '00'), (0x65, '02'), (0x65, '03'), (0x64, '00'), ('c12', '01'),
-                      ('c12', '04'))
-] + [
-    # kind 2 with the pane's width under the frame's, zero, negative, not a number and past 16 bits
-    (BASE + [wpat(COMMON, 'Cm_SelectFrame', 0x65, '19'), wpat(COMMON, 'Cm_SelectFrame', 0x4C, w),
-             lay(COMMON, 'Cm_SelectFrame')], None)
-    for w in ('00008040', '00000000', '0000a0c0', '0000c07f', '00a08c47')
-] + [
-    # the dump's other kinds of window: kind 1 with coordinates; kind 2 with one frame and with four; kind 0 with flags
-    # 1 and coordinates, four frames and flags 0x11, and a part whose property overrides a window; kind 0 with four
-    # frames, flags 2 and coordinates (their text boxes made plain panes)
-    (BASE + ['rarc %x 1' % FIELD, lay(FIELD, 'Gm_PinMenuWindow')], None),
-    (GAME_BASE + [lay(GAME, 'Gm_CategoryIconBtn')], None),
-    (GAME_BASE + [lay(GAME, 'Gm_HangonGaugeL')], None),
-    (GAME_BASE + panes_for_stops(GAME, 'Gm_MainSystemCollectB') + [lay(GAME, 'Gm_MainSystemCollectB')], None),
-    (BASE + ['rarc %x 1' % MENU] + panes_for_stops(MENU, 'Mn_FileSelectBtn') + [lay(MENU, 'Mn_FileSelectBtn')], None),
-] + [
-    # no room for Cm_SelectFrame's window, its content's material, its frames, its frame's material and that
-    # material's block; each 0x10 more
-    (BASE + [lay(COMMON, 'Cm_SelectFrame', 'f%x' % (room + more))], None)
-    for room in (0x168, 0x250, 0x300, 0x318, 0x3C8) for more in (0, 0x10)
-]
+def cases():
+    """The cases, made when the test runs: they read the player's dump, which listing the tests never needs."""
+    return [
+        (BASE + [lay(COMMON, 'Cm_ScreenB')], None),
+        (GAME_BASE + [lay(GAME, 'Gm_SelectItemEmptyBtn')], None),
+        (GAME_BASE + [lay(GAME, 'Gm_SelectItemEmptyBtn', 'c')], None),
+        (GAME_BASE + [lay(GAME, 'Gm_RupeeT', 'c')], None),
+        (GAME_BASE + [lay(GAME, 'Gm_Key')], None),
+        (GAME_BASE + [lay(GAME, 'Gm_DoButton')], GAME_TEXT),
+        (BASE + [lay(COMMON, 'Cm_SelectFrame')], None),
+        (GAME_BASE + panes_for_stops(GAME, 'Gm_DoButton') + [lay(GAME, 'Gm_DoButton', 'c')], None),
+        (BASE + panes_for_stops(COMMON, 'Cm_MessageWindowNomalT') + [lay(COMMON, 'Cm_MessageWindowNomalT', 'c')], None),
+        (GAME_BASE + panes_for_stops(GAME, 'Gm_GameOverT') + [lay(GAME, 'Gm_GameOverT')], None),
+    ] + [
+        # the shader kinds (0x004066B4's end): two maps by stage 0's mode through the jump table at 0x00407388 (past 8
+        # and not 9 to 11, kind 3), a stage of mode 9 to 11 (12), three maps (0, 11, 13, and 14 by stage 1's mode 11)
+        # three maps and one stage: stage 1 is read all the same, past the block here (FIX (A), docs/fixes.md)
+        (GAME_BASE + shader(GAME, 'Gm_Key', maps, stages) + [lay(GAME, 'Gm_Key')],
+         'ours@4071e8' if (maps, stages) == (3, [9]) else None)
+        for maps, stages in [(2, [m]) for m in (1, 3, 4, 5, 6, 7, 8, 12, 0xFF, 9)] + [
+            (2, [0, 10]), (2, [0, 11]), (3, [0]), (3, [4, 5, 1, 2]), (3, [6]), (3, [0, 3]), (3, [9]), (3, [0, 11]),
+            (3, [10, 0])]
+    ] + [
+        # its part's layout (Cm_ItemIcon) is Lyt_Common's: the game finds it through its own accessor over more than one
+        # archive (vtable 0x006E36D4, ALBW-283), where this case moves; through Lyt_Game's alone there is no file, read
+        # through null (0x003E6600)
+        (GAME_BASE + [lay(GAME, 'Gm_SelectItemBtn')], 'fault@3e6604'),
+    ] + [
+        # Made-up inputs from here on (see above): the loaded files changed in memory, never the game's own layouts.
+        # kinds the loader skips, in the place of blocks whose loss changes nothing but the groups
+        (GAME_BASE + unknown_kinds(i) + [lay(GAME, EMPTY_BTN)], None)
+        for i in range(0, len(UNKNOWN), 4)
+    ] + [
+        (BASE + [pat(COMMON, 'Cm_ScreenB', 0x10, b'\0\0'), lay(COMMON, 'Cm_ScreenB')], None),   # no blocks
+        (BASE + [pat(COMMON, 'Cm_ScreenB', 0x10, b'\x06\0'), lay(COMMON, 'Cm_ScreenB')], None),   # a picture last
+        # the groups after the second grp1 one level further down (it made a grs1): not made
+        (GAME_BASE + [retype(GAME, 'Gm_RupeeNum', block(GAME, 'Gm_RupeeNum', 'grp1', 1), 'grs1'),
+                      pat(GAME, 'Gm_RupeeNum', block(GAME, 'Gm_RupeeNum', 'grp1', 2) + 0x20, b'\0\0'),
+                      lay(GAME, 'Gm_RupeeNum')], None),
+        (GAME_BASE + [pat(GAME, 'Gm_RupeeNum', block(GAME, 'Gm_RupeeNum', 'grp1', 1) + 0x20, b'\0\0'),
+                      lay(GAME, 'Gm_RupeeNum')], None),   # a group of no panes
+        (GAME_BASE + rupee_parts() + [lay(GAME, 'Gm_RupeeT')], None),
+        # a part with no properties: its layout's name where the first would be
+        (GAME_BASE + [pat(GAME, 'Gm_RupeeT', block(GAME, 'Gm_RupeeT', 'prt1') + 0x54, b'\0\0\0\0'),
+                      name24(GAME, 'Gm_RupeeT', block(GAME, 'Gm_RupeeT', 'prt1') + 0x60, 'Gm_RupeeNum\0'),
+                      lay(GAME, 'Gm_RupeeT')], None),
+        (GAME_BASE + key_groups() + [lay(GAME, 'Gm_Key')], None),
+        # a texture name no texture has (the first name's place moved to the first material's name)
+        (GAME_BASE + [pat(GAME, 'Gm_Key', block(GAME, 'Gm_Key', 'txl1') + 0xC, struct.pack(
+            '<I', block(GAME, 'Gm_Key', 'mat1') + u32(layout_file(GAME, 'Gm_Key'), block(GAME, 'Gm_Key', 'mat1') + 0xC)
+            - block(GAME, 'Gm_Key', 'txl1') - 0xC)), lay(GAME, 'Gm_Key')], None),
+        # every part of a material: alpha compare, both blend modes, indirect, 3 projection maps, the font shadow, 7
+        # stages (6 kept), the 0x800 flag, coordinates of the projection kinds; and one blend mode alone
+        (GAME_BASE + key_material(0x200 | 0x400 | 0x800 | 0x1000 | 0x4000 | 3 << 15 | 0x20000 | 7 << 6, [3, 4])
+         + [lay(GAME, 'Gm_Key')], None),
+        (GAME_BASE + key_material(0x400, [5, 1]) + [lay(GAME, 'Gm_Key')], None),
+        # textures of the formats 3, 5, 9 and 10
+        (GAME_BASE + [lay(GAME, 'Gm_HeartActive')], None),
+        (BASE + ['rarc %x 1' % MENU, lay(MENU, 'Mn_TitleB')], GAME_TEXT),   # its textures before its text box
+        (BASE + ['rarc %x 1' % FIELD, lay(FIELD, 'Gm_PinSticked')], None),
+        (BASE + ['rarc %x 1' % FIELD, lay(FIELD, 'Gm_LinkChecker')], None),
+    ] + [
+        # no room: from the first pane on, and from each next block of Cm_ScreenB's build on (each block 0x10 more)
+        # (no room for the root pane: the pae1 after its children reads the null parent's parent, 0x00404B5C)
+        (BASE + [lay(COMMON, 'Cm_ScreenB', 'f%x' % room)], 'fault@404b5c' if room == 0 else None)
+        for room in (0, 0xB4, 0x184, 0x1B4, 0x264, 0x2A0, 0x2BC, 0x300, 0x310, 0xC4, 0x194, 0x1C4, 0x274, 0x2B0, 0x2CC,
+                     0x320)
+    ] + [
+        # room for Gm_SelectItemEmptyBtn's root pane alone (the bounding box not made); for Gm_RupeeT's four panes
+        # before its first part (the part not made), and for the part but not its layout (FIX (A): built through null)
+        (GAME_BASE + [lay(GAME, EMPTY_BTN, 'fb4')], None),
+        (GAME_BASE + [lay(GAME, 'Gm_RupeeT', 'f2d0')], None),
+        (GAME_BASE + [lay(GAME, 'Gm_RupeeT', 'f3a4')], 'fault@503914'),
+        # the fill's own block takes 0x10 of the room: the same, each 0x10 more
+        (GAME_BASE + [lay(GAME, EMPTY_BTN, 'fc4')], None),
+        (GAME_BASE + [lay(GAME, 'Gm_RupeeT', 'f2e0')], None),
+        (GAME_BASE + [lay(GAME, 'Gm_RupeeT', 'f3b4')], 'fault@503914'),
+    ] + [
+        (GAME_BASE + [lay(GAME, 'Gm_RupeeT', 'f0')], 'fault@404b5c'),
+        (GAME_BASE + [lay(GAME, 'Gm_DoButton', 'f0')], 'fault@404b5c'),
+        # room for Gm_DoButton's four panes and picture (its coordinates, material and the material's block), not for
+        # its text box (0x14C)
+        (GAME_BASE + [lay(GAME, 'Gm_DoButton', 'f580')], None),
+        (BASE + [lay(COMMON, 'Cm_SelectFrame', 'f0')], 'fault@404b5c'),
+        # a texture name shorter than the tree's (its 4th character 0) with the maps' filters 0 and wraps 1 and 2 (the
+        # map left as made: its bits not straight), and one longer (its 0 made a character)
+        (GAME_BASE + key_texture_name(3, b'\0') + key_map_bytes('P_Bright_00', 0, 0x01, 0x02) + [lay(GAME, 'Gm_Key')],
+         None),
+        (GAME_BASE + key_texture_name(len('Bright_00.bflim'), b'Z') + [lay(GAME, 'Gm_Key')], None),
+        # a wrap of 3 and a magnification filter of 2: past the original's tables on its stack (FIX (A))
+        (GAME_BASE + key_map_bytes('P_Key_00', 0, 0x03, 0x00) + [lay(GAME, 'Gm_Key')], 'ours@404e60'),
+        (GAME_BASE + key_map_bytes('P_Key_00', 0, 0x08, 0x00) + [lay(GAME, 'Gm_Key')], 'ours@404e20'),
+        # materials with nothing (no block made), no maps, no transforms, no coordinate generators, no stages, and three
+        # maps with no stages
+        (GAME_BASE + key_material_set(0) + [lay(GAME, 'Gm_Key')], None),
+        (GAME_BASE + key_material_set(~3) + [lay(GAME, 'Gm_Key')], None),
+        (GAME_BASE + key_material_set(~0xC) + [lay(GAME, 'Gm_Key')], None),
+        (GAME_BASE + key_material_set(~0x30) + [lay(GAME, 'Gm_Key')], None),
+        # (two maps and no stages: stage 0's mode is read all the same, past the block here: FIX (A), docs/fixes.md)
+        (GAME_BASE + key_material_set(~0x1C0) + [lay(GAME, 'Gm_Key')], 'ours@40737c'),
+        (GAME_BASE + key_material_set(~0x1C3, 3) + [lay(GAME, 'Gm_Key')], None),
+        # materials of one part each, no maps (reserveMem's compares one by one), and two projection maps
+    ] + [
+        (GAME_BASE + key_material_set(0, part) + [lay(GAME, 'Gm_Key')], None)
+        for part in (0x4, 0x10, 0x40, 0x200, 0x400, 0x1000, 0x4000, 1 << 15, 0x20000)
+    ] + [
+        (GAME_BASE + key_material(2 << 15, []) + [lay(GAME, 'Gm_Key')], None),
+        # the root pane with no children (its pas1, pic1 and pae1 made kinds the loader skips): the group finds nothing
+        (BASE + [retype(COMMON, 'Cm_ScreenB', block(COMMON, 'Cm_ScreenB', 'pas1'), 'qas1'),
+                 retype(COMMON, 'Cm_ScreenB', block(COMMON, 'Cm_ScreenB', 'pic1'), 'qic1'),
+                 retype(COMMON, 'Cm_ScreenB', block(COMMON, 'Cm_ScreenB', 'pae1'), 'qae1'),
+                 lay(COMMON, 'Cm_ScreenB')], None),
+        # the root pane named by all 24 bytes, and a group naming it so
+        (GAME_BASE + [name24(GAME, 'Gm_Key', pane_block(GAME, 'Gm_Key', 'RootPane') + 0xC, LONG),
+                      name24(GAME, 'Gm_Key', block(GAME, 'Gm_Key', 'grp1', 1) + 0x24, LONG),
+                      lay(GAME, 'Gm_Key')], None),
+        # groups naming a part, by its name and by all 24 bytes of one
+        (GAME_BASE + [name24(GAME, 'Gm_RupeeT', block(GAME, 'Gm_RupeeT', 'grp1', 1) + 0x24, 'L_Num_00\0'),
+                      name24(GAME, 'Gm_RupeeT', block(GAME, 'Gm_RupeeT', 'grp1', 2) + 0x24, LONG),
+                      name24(GAME, 'Gm_RupeeT', block(GAME, 'Gm_RupeeT', 'prt1', 1) + 0xC, LONG),
+                      lay(GAME, 'Gm_RupeeT')], None),
+        # a block given back: the allocator's free, not ported; before the layout singleton sets the allocators, none
+        (BASE + ['rfree'], 'notported@503bdc'),
+        (BASE[:5] + ['rfree'], 'fault@404128'),
+    ] + [
+        # Windows (0x00405138; docs/layout-raster.md "Window constructor"). Cm_SelectFrame's window (kind 0, one frame,
+        # flags 0x11, no texture coordinates) changed: each inflation alone, the last one negative; kinds 1, 2 and 3;
+        # flags 0, 2 and 3; no frames; one and four (three read) sets of texture coordinates
+        (BASE + [wpat(COMMON, 'Cm_SelectFrame', off, data), lay(COMMON, 'Cm_SelectFrame')], None)
+        for off, data in ((0x54, '0100'), (0x56, '0100'), (0x58, '0100'), (0x5A, 'ffff'), (0x65, '15'), (0x65, '19'),
+                          (0x65, '1d'), (0x65, '00'), (0x65, '02'), (0x65, '03'), (0x64, '00'), ('c12', '01'),
+                          ('c12', '04'))
+    ] + [
+        # kind 2 with the pane's width under the frame's, zero, negative, not a number and past 16 bits
+        (BASE + [wpat(COMMON, 'Cm_SelectFrame', 0x65, '19'), wpat(COMMON, 'Cm_SelectFrame', 0x4C, w),
+                 lay(COMMON, 'Cm_SelectFrame')], None)
+        for w in ('00008040', '00000000', '0000a0c0', '0000c07f', '00a08c47')
+    ] + [
+        # the dump's other kinds of window: kind 1 with coordinates; kind 2 with one frame and with four; kind 0 with
+        # flags 1 and coordinates, four frames and flags 0x11, and a part whose property overrides a window; kind 0 with
+        # four frames, flags 2 and coordinates (their text boxes made plain panes)
+        (BASE + ['rarc %x 1' % FIELD, lay(FIELD, 'Gm_PinMenuWindow')], None),
+        (GAME_BASE + [lay(GAME, 'Gm_CategoryIconBtn')], None),
+        (GAME_BASE + [lay(GAME, 'Gm_HangonGaugeL')], None),
+        (GAME_BASE + panes_for_stops(GAME, 'Gm_MainSystemCollectB') + [lay(GAME, 'Gm_MainSystemCollectB')], None),
+        (BASE + ['rarc %x 1' % MENU] + panes_for_stops(MENU, 'Mn_FileSelectBtn') + [lay(MENU, 'Mn_FileSelectBtn')],
+         None),
+    ] + [
+        # no room for Cm_SelectFrame's window, its content's material, its frames, its frame's material and that
+        # material's block; each 0x10 more
+        (BASE + [lay(COMMON, 'Cm_SelectFrame', 'f%x' % (room + more))], None)
+        for room in (0x168, 0x250, 0x300, 0x318, 0x3C8) for more in (0, 0x10)
+    ]
 
 
 @test('startup_layout_build', sources=startup_run.SOURCES + ME)
 def layout_build(c):
-    startup_run.run(c, 'startup_layout_build', [(NORMAL, o, s) for o, s in CASES], waive=WAIVE, functions=FUNCTIONS)
+    startup_run.run(c, 'startup_layout_build', [(NORMAL, o, s) for o, s in cases()], waive=WAIVE, functions=FUNCTIONS)

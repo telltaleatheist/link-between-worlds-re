@@ -91,10 +91,16 @@ def python_for(root):
 
 
 def list_tests(root):
-    """{test: {module, sources}} as the runner reports it."""
-    r = subprocess.run([python_for(root), str(root / RUNNER), '--list'], capture_output=True, text=True, cwd=str(root))
+    """{test: {module, sources}} as the runner reports it. The runner lists without ALBW_DUMP, so a test module that
+    reads the player's dump while it is imported fails here on every machine, not only on one without the dump: the
+    listing, and so every fingerprint, is the same with the dump or without it."""
+    env = dict(os.environ)
+    env.pop('ALBW_DUMP', None)
+    r = subprocess.run([python_for(root), str(root / RUNNER), '--list'], capture_output=True, text=True, cwd=str(root),
+                       env=env)
     if r.returncode:
-        die('the runner could not list its tests (is the `unicorn` Python package installed?): '
+        die('the runner could not list its tests (is the `unicorn` Python package installed? does a test module read '
+            'the dump while it is imported? it must read it when the test runs): '
             + (r.stderr.strip() or r.stdout.strip())[-400:])
     return json.loads(r.stdout.strip().splitlines()[-1])
 
@@ -571,6 +577,8 @@ root = Path(__file__).resolve().parents[2]
 TESTS = {'alpha': ('test_a.py', ['src/a.txt']), 'beta': ('test_b.py', ['src/b.txt']), 'delta': ('test_d.py', ['src/d.cpp']),
          'epsilon': ('test_e.py', ['tests/leaf/e_run.py'])}
 if '--list' in sys.argv:
+    if 'ALBW_DUMP' in os.environ:   # as a test module that reads the dump at import when it is given one
+        sys.exit('read the dump while listing')
     print(json.dumps({n: {'module': m, 'sources': s} for n, (m, s) in TESTS.items()}))
     sys.exit(0)
 want = [t for t in os.environ.get('ALBW_TEST', '').split(',') if t]
@@ -1086,6 +1094,9 @@ def selftest():
         r = subprocess.run(me + ['run', '--tests', 'alpha', '--local-ledger'], **dict(quiet, env=bare))
         check('--local-ledger runs on the repo\'s own file and says so', r.returncode == 0 and
               'ledger: ' in r.stdout and 'not set' in r.stdout and (root / 'build/test-ledger.jsonl').is_file(), r.stdout + r.stderr)
+        r = subprocess.run(me + ['status'], **dict(quiet, env=dict(env, ALBW_DUMP=str(tmp / 'dump.3ds'))))
+        check('the tests are listed without the dump, given or not (a module reading it at import fails every listing)',
+              r.returncode == 0 and 'alpha: not run' in r.stdout, r.stdout + r.stderr)
         r = run('status', '--tests', 'alpha')
         check('status without the variable warns',
               'warning: ALBW_TEST_LEDGER is not set' in subprocess.run(me + ['status', '--tests', 'alpha'], **dict(quiet, env=bare)).stdout, '')
