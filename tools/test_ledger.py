@@ -47,6 +47,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from pathlib import Path
 
@@ -737,6 +738,71 @@ def jobs_selftest(root, ledger, me, quiet, check):
               '2 of 2 recorded' in r.stdout and not list((root / 'build/difftests/jobs').iterdir()), r.stdout)
 
 
+# A job for share_selftest: it builds 'old' as a cached program does (the program, then its manifest) unless it was
+# handed one, says so, and stays until it is let go.
+SHARE_JOB = r'''import os, sys, time
+from pathlib import Path
+out, go = Path(os.environ['ALBW_TEST_BUILD']), Path(sys.argv[1])
+had = (out / 'prog.manifest').read_text() if (out / 'prog.manifest').is_file() else 'nothing'
+(out / 'prog').write_text('old')
+(out / 'prog.manifest').write_text('old')
+Path(sys.argv[2]).write_text(had)
+while not go.exists():
+    time.sleep(0.02)
+print('ok   one')
+'''
+
+
+def share_selftest(tmp, check):
+    """The programs jobs hand on: a program built by hand while a job that holds an older one runs is still there when
+    the job ends, and the next run's job gets the finished job's program."""
+    root = tmp / 'share'
+    base, go, had = root / 'build', root / 'go', root / 'had'
+    base.mkdir(parents=True)
+
+    def start():
+        had.unlink(missing_ok=True)
+        r = test_jobs.Run(root, 'r', [test_jobs.Job(['one'], 0)], 1, [sys.executable, '-c', SHARE_JOB, str(go), str(had)],
+                          dict(os.environ, ALBW_TEST_BUILD=str(base)), root / 'slots', lambda *a: None, lambda text: None)
+        t = threading.Thread(target=r.go)
+        t.start()
+        started = _wait(had.is_file)
+        return r, t, started
+
+    def hand():
+        return [(base / n).read_text() if (base / n).is_file() else 'nothing' for n in ('prog', 'prog.manifest')]
+    r, t, started = start()
+    try:
+        (base / 'prog').write_text('new')
+        (base / 'prog.manifest').write_text('new')
+    finally:
+        go.write_text('')
+        t.join(30)
+    check('a program built by hand while a job holding an older one runs is still there when the job ends',
+          started and not r.trouble and hand() == ['new', 'new'], (started, r.trouble, hand()))
+    for n in ('prog', 'prog.manifest'):
+        (base / n).unlink()
+    r, t, started = start()
+    t.join(30)
+    check('a finished job\'s program is handed to the next run\'s job, and not to the hand runs\' folder',
+          started and had.read_text() == 'old' and hand() == ['nothing', 'nothing'],
+          (started, had.is_file() and had.read_text(), hand()))
+    if test_jobs.fcntl:   # a build under way: its new program in place, its manifest still the old one's
+        source, target = root / 'source', root / 'target'
+        for d in (source, target):
+            d.mkdir()
+        (source / 'prog').write_text('new')
+        (source / 'prog.manifest').write_text('old')
+        lock = test_jobs._try_lock(source / 'prog.lock')
+        test_jobs._share(source, target)
+        during = sorted(p.name for p in target.iterdir())
+        lock.close()
+        test_jobs._share(source, target)
+        after = sorted(p.name for p in target.iterdir())
+        check('a program is not copied while it is being built, and is after',
+              during == [] and after == ['prog', 'prog.manifest'], (during, after))
+
+
 def includes_selftest(root, run, lines, check):
     """ALBW-231: a test is fingerprinted over what its sources include, to the end, and over the C++ standard."""
     r = run('run', '--tests', 'delta')
@@ -1153,6 +1219,7 @@ def selftest():
         jobs_selftest(root, tmp / 'ledger.jsonl', me, quiet, check)
         includes_selftest(root, run, lines, check)
         imports_selftest(root, run, check)
+        share_selftest(tmp, check)
         carry_selftest(tmp, check)
         guard_selftest(check)
         submodule_selftest(tmp, check)

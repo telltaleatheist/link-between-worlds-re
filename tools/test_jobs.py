@@ -100,10 +100,16 @@ def _sweep(folder):
 def _share(source, target):
     """Copy each cached program (a manifest and its program) from one build folder to another that lacks it. The cache
     checks the manifest's key against the files before it uses a program; here the manifest is read again after the
-    copy, so a program replaced meanwhile is not paired with the old one's manifest."""
+    copy, so a program replaced meanwhile is not paired with the old one's manifest. One being built (its lock taken,
+    tests/objects/build_cache.py) is left out: its program is put in place before its manifest."""
     for m in source.glob('*.manifest'):
         name = m.name[:-len('.manifest')]
+        lock = None
         try:
+            if fcntl:
+                lock = _try_lock(source / (name + '.lock'))
+                if not lock:
+                    continue
             key = m.read_bytes()
             if (target / m.name).is_file() and (target / m.name).read_bytes() == key:
                 continue
@@ -118,6 +124,9 @@ def _share(source, target):
             os.replace(target / (m.name + '.copy'), target / m.name)
         except OSError:
             continue   # gone or being replaced: the job builds its own
+        finally:
+            if lock:
+                lock.close()
 
 
 class Run:
@@ -129,6 +138,9 @@ class Run:
         self.slots, self.record, self.emit = slots, record, emit
         self.base = Path(env.get('ALBW_TEST_BUILD') or root / 'build' / 'difftests')
         self.folder = self.base / 'jobs' / run_id
+        # The programs jobs built, kept for later jobs and runs. Never copied into self.base: a run by hand starts its
+        # program there by path, and must find the one it built.
+        self.shared = self.base / 'shared'
         self.lock = threading.Lock()   # the lists below, the ledger and the output
         self.stopping = False
         self.running = {}              # job number -> (process, build folder)
@@ -159,7 +171,7 @@ class Run:
             with self.lock:
                 if self.stopping:
                     return
-                for source in [self.base] + [d for _, d in self.running.values()]:
+                for source in [self.base, self.shared] + [d for _, d in self.running.values()]:
                     _share(source, folder)
                 env = dict(self.env, ALBW_TEST=','.join(job.tests), ALBW_TEST_BUILD=str(folder))
                 # The job keeps the slot's file open too: the slot stays taken until its processes are gone.
@@ -172,7 +184,8 @@ class Run:
             with self.lock:
                 self.running.pop(number, None)
                 if folder.is_dir():
-                    _share(folder, self.base)
+                    self.shared.mkdir(parents=True, exist_ok=True)
+                    _share(folder, self.shared)
             shutil.rmtree(folder, ignore_errors=True)
             if slot:
                 slot.close()

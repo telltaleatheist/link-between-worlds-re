@@ -163,6 +163,8 @@ the game's; the game's next write marks it again. Heap state is compared by the 
   - Tests that declare the same file holding a compile command share a build and stay in one job, one after another. A
     test that declares a cached build (`tests/objects/build_cache.py`) is a job by itself: the built program is copied
     from job to job. A test that declares neither stays with its module's.
+  - The programs jobs built are kept in `shared/` in the build folder. They are never copied into the build folder
+    itself: a run by hand builds its program there and starts it by path, so it always runs the one it built.
   - Every requested test is in exactly one job, checked before the run. A job that ends without a result for one of its
     tests fails the run, whatever its exit code, and is named.
   - Over the whole machine at most 12 jobs run at once (`ALBW_TEST_MACHINE_JOBS`), for every run that shares a ledger:
