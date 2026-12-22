@@ -57,6 +57,27 @@ BlockNode* mustHaveBlock(uint32_t pc) {
     return b;
 }
 
+// The end of each function that fills the block's next record in: under the queue's lock it is counted, and the records
+// sent when the block is the one being sent and none are on their way.
+void countRecord(BlockNode* blk) {
+    State& s = st();
+    if (s.driver)
+        s.driver->lockQueue();   // 0x003E3F00
+    blk->recordCount += 1;
+    if (s.listBlock == blk && s.m12 != 0 && s.m11 == 0) {
+        s.m11 = 1;
+        if (s.driver)
+            s.driver->sendRecords();   // 0x0060226C
+    }
+    if (s.driver)
+        s.driver->unlockQueue();   // 0x003E3F10
+}
+
+void putHalf(std::vector<uint8_t>& m, uint32_t off, uint32_t v) {
+    const uint16_t h = static_cast<uint16_t>(v);
+    std::memcpy(m.data() + off, &h, 2);
+}
+
 }  // namespace
 
 State& State::instance() {
@@ -523,39 +544,20 @@ void appendRecord() {
         flags |= 1;
     putWord(blk->memory, rec + 0xC, flags);
     blk->m14 = blk->used;
-    if (s.driver)
-        s.driver->lockQueue();   // 0x003E3F00
-    blk->recordCount += 1;
-    if (s.listBlock == blk && s.m12 != 0 && s.m11 == 0) {
-        s.m11 = 1;
-        if (s.driver)
-            s.driver->sendRecords();
-    }
-    if (s.driver)
-        s.driver->unlockQueue();   // 0x003E3F10
+    countRecord(blk);
 }
 
 namespace {
 
 // 0x005FF314 and 0x005FF398 past their block.
 void appendCopyRecord(BlockNode* blk, uint32_t src, uint32_t dst, uint32_t size, uint32_t pc) {
-    State& s = st();
     const uint32_t rec = recordOffset(*blk, blk->recordCount, pc);
     blk->memory[rec] = 0;
     putWord(blk->memory, rec + 4, src);
     putWord(blk->memory, rec + 8, dst);
     putWord(blk->memory, rec + 0xC, size);
     putWord(blk->memory, rec + 0x10, getWord(blk->memory, rec + 0x10) | 1);
-    if (s.driver)
-        s.driver->lockQueue();   // 0x003E3F00
-    blk->recordCount += 1;
-    if (s.listBlock == blk && s.m12 != 0 && s.m11 == 0) {
-        s.m11 = 1;
-        if (s.driver)
-            s.driver->sendRecords();   // 0x0060226C
-    }
-    if (s.driver)
-        s.driver->unlockQueue();   // 0x003E3F10
+    countRecord(blk);
 }
 
 }  // namespace
@@ -570,6 +572,120 @@ void appendCopyTo(BlockNode* block, uint32_t src, uint32_t dst, uint32_t size) {
     if (!block)
         originalFaults(0x005FF39C, "no block: its record count is read through null");
     appendCopyRecord(block, src, dst, size, 0x005FF3B0);
+}
+
+// 0x005FFC18
+void splitList() {
+    BlockNode* const blk = mustHaveBlock(0x005FFC2C);
+    blk->used = st().cursor - blk->base;
+    if (blk->m14 != blk->used)
+        appendRecord();
+}
+
+// 0x006005BC
+void queryBuffer(uint32_t code, uint32_t* out) {
+    const BufferNode* const buffer = st().active[st().activeIndex];
+    if (!buffer)
+        return;
+    if (code == 0x600)
+        *out = buffer->address;
+    else if (code == 0x601)
+        *out = buffer->type;
+    else if (code == 0x602)
+        *out = buffer->count1;
+    else if (code == 0x603)
+        *out = buffer->count2;
+}
+
+namespace {
+
+// A picture format's code in a copy record, and its bytes a pixel as the copy counts them: 2 for 0x8D62, 0x8057 and
+// 0x8056, 3 for 0x8051, 4 for 0x8058. False for any other.
+bool pictureFormat(uint32_t format, uint32_t* code, uint32_t* bytes) {
+    switch (format) {
+    case 0x8058: *code = 0; *bytes = 4; return true;
+    case 0x8051: *code = 1; *bytes = 3; return true;
+    case 0x8D62: *code = 2; *bytes = 2; return true;
+    case 0x8057: *code = 3; *bytes = 2; return true;
+    case 0x8056: *code = 4; *bytes = 2; return true;
+    default: return false;
+    }
+}
+
+}  // namespace
+
+// 0x005FF018, 0x00601AF0
+void appendPictureCopy(const PictureCopy& c) {
+    BlockNode* const blk = st().current;
+    uint32_t across, down;   // the sizes in the record are the picture's before it is made smaller
+    if (c.scale == 0x500)
+        across = down = 1;
+    else if (c.scale == 0x501)
+        across = 2, down = 1;
+    else if (c.scale == 0x502)
+        across = down = 2;
+    else
+        return;
+    uint32_t code, outCode, bytes, unused;
+    if (!pictureFormat(c.format, &code, &unused) || !pictureFormat(c.outFormat, &outCode, &bytes))
+        return;
+    if (c.width == 0 || c.height == 0 || c.outWidth == 0 || c.outHeight == 0)
+        return;
+    if (!blk)
+        originalFaults(0x00601C38, "no current block: its record count is read through null");
+    const uint32_t rec = recordOffset(*blk, blk->recordCount, 0x00601C58);
+    const uint32_t width = c.width & 0xFFFF, height = c.height & 0xFFFF;
+    const uint32_t outWidth = c.outWidth * across & 0xFFFF, outHeight = c.outHeight * down & 0xFFFF;
+    uint32_t dst = c.dst;
+    uint32_t flags = (getWord(blk->memory, rec + 0x14) & ~0x3Fu) | code | outCode << 3;
+    if (c.flip) {
+        if (outWidth < width || outHeight < height) {   // a cut picture is written from its last line up
+            uint32_t cut = width - outWidth;
+            if (across == 2) {
+                const uint32_t block = bytes == 3 ? 0x10 : 8;
+                if (cut & block)
+                    cut -= block;
+                dst -= uint32_t(int32_t(cut * (c.outHeight - 1) * bytes) / 2);
+            } else {
+                dst -= cut * (outHeight - 1) * bytes;
+            }
+        }
+        flags |= 0x40;
+    } else {
+        flags &= ~0x40u;
+    }
+    flags = (flags & ~0x180u) | (c.scale - 0x500) << 7;
+    flags = (c.block == 0x20 ? flags | 0x200 : flags & ~0x200u) & ~0xC00u;
+    blk->memory[rec] = 3;
+    putWord(blk->memory, rec + 4, c.src);
+    putWord(blk->memory, rec + 8, dst);
+    putHalf(blk->memory, rec + 0xC, width);
+    putHalf(blk->memory, rec + 0xE, height);
+    putHalf(blk->memory, rec + 0x10, outWidth);
+    putHalf(blk->memory, rec + 0x12, outHeight);
+    putWord(blk->memory, rec + 0x14, flags);
+    countRecord(blk);
+}
+
+// 0x005FF2C8, 0x00601F38
+void appendFill(const Fill& first, const Fill& second) {
+    BlockNode* const blk = mustHaveBlock(0x00601F50);
+    const uint32_t rec = recordOffset(*blk, blk->recordCount, 0x00601F70);
+    // A piece's size and its width's code in one word, what other bits it had kept (bits 23 and 24 too for another width).
+    const auto sizeWord = [&](uint32_t off, const Fill& f) {
+        uint32_t word = (getWord(blk->memory, off) & 0xFF800000u) | (f.size & 0x7FFFFFu);
+        if (f.width == 0x10 || f.width == 0x18 || f.width == 0x20)
+            word = (word & ~0x1800000u) | (f.width - 0x10) << 20;
+        putWord(blk->memory, off, word);
+    };
+    blk->memory[rec] = 2;
+    putWord(blk->memory, rec + 4, first.address);
+    putWord(blk->memory, rec + 8, first.value);
+    sizeWord(rec + 0xC, first);
+    putWord(blk->memory, rec + 0x10, second.address);
+    putWord(blk->memory, rec + 0x14, second.value);
+    sizeWord(rec + 0x18, second);
+    countRecord(blk);
 }
 
 // 0x00600614

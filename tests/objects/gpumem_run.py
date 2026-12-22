@@ -15,6 +15,9 @@ An operation is one text line (the same on both sides):
   rl ids...           0x005FF9AC
   tb type c1 c2 mem   0x005FFAF0
   rf i                0x005FFBDC
+  sp, qb code         0x005FFC18, 0x006005BC
+  pc w1 .. w11        0x005FF018: a picture's copy (its arguments in order)
+  fi w1 .. w8         0x005FF2C8: two pieces of memory filled
   ln, os, sa code, ac n, w38 v, sl, cl key, mkb a b, ap, cr k, q code   the other functions
   set name value      a field only the game's other code writes (see the CLI)
   lset i e w v, lnode  the list's nodes' words, a node added last
@@ -54,7 +57,8 @@ REGISTER = 0xA5A50000
 F = dict(make_blocks=0x00600148, make_buffers=0x0060027C, select_block=0x005FF418, select_buffer=0x005FF5DC,
          build=0x005FF850, release=0x005FF9AC, typed=0x005FFAF0, flag=0x005FFBDC, list_node=0x005FEEAC,
          one_shot=0x005FEF14, active=0x005FEF2C, advance=0x00601378, w38=0x00601450, start_list=0x00590520,
-         clear=0x00106030, make_block=0x00496204, append=0x00601468, close=0x00602214, query=0x006003D8)
+         clear=0x00106030, make_block=0x00496204, append=0x00601468, close=0x00602214, query=0x006003D8,
+         split=0x005FFC18, query_buffer=0x006005BC, picture=0x005FF018, fill=0x005FF2C8)
 _exe = []
 
 
@@ -206,6 +210,17 @@ class _Original:
             ans = '%x' % self.call('make_block', a[0], a[1])
         elif op == 'ap':
             self.call('append')
+        elif op == 'sp':
+            self.call('split')
+        elif op == 'qb':
+            out = arm_original.HEAP + 0x200000
+            self.put(out, 0xDEAD0001)
+            self.call('query_buffer', a[0], out)
+            ans = '%x' % self.u32(out)
+        elif op == 'pc':
+            self.call('picture', *a)
+        elif op == 'fi':
+            self.call('fill', *a)
         elif op == 'cr':
             cur = self.u32(MGR + 0x9C)
             self.call('close', cur, self.u32(cur + 0x18) + 28 * a[0])

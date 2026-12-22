@@ -467,6 +467,7 @@ address	upstream_source	left_out	ours	story
 00322274	src/work8/lead/matched_1020/00322274_replace_arity2.c	yes	src/game/sound/sound_entries.cpp	ALBW-182
 003223B8	src/work8/lead/matched_1020/003223B8_replace_tools4m_1127.cpp	yes	src/game/sound/sound_entries.cpp	ALBW-182
 00323164	src/work7/gpt17/func_00323164.cpp	yes	src/game/app/app_framework.cpp	ALBW-277
+00323180	src/work8/lead/matched_1020/00323180_replace_audit_1210.cpp	yes	src/game/app/app_framework.cpp	ALBW-348
 00323BF0	src/work7/gpt17/func_00323BF0.cpp	yes	src/game/common/fader_tasks.cpp	ALBW-276
 00328938	src/work8/lead/matched_1020/00328938.cpp	yes	src/game/app/streetpass.h	ALBW-299
 00347F08	src/work7/gpt26/func_00347F08.cpp	yes	src/game/player/action_items.cpp	ALBW-232
@@ -587,6 +588,7 @@ address	upstream_source	left_out	ours	story
 003CA35C	src/work7/gpt18/func_003CA35C.cpp	yes	src/game/sdk/gx_tiling.cpp	ALBW-236
 003CB2E0	src/work5/templater/gen/func_003CB2E0.cpp	yes	src/game/graphics/state_commands.cpp	ALBW-272
 003CB558	src/work7/gpt18/func_003CB558.cpp	yes	src/game/sdk/gr_shader.h	ALBW-190
+003CB588	src/work8/H2/func_003CB588.cpp	yes	src/game/graphics/display.cpp	ALBW-348
 003CBC1C	src/work8/lead/matched_1020/003CBC1C_replace_pragma1126.c	yes	src/game/graphics/state_commands.cpp	ALBW-269
 003CBC74	src/work7/ds7/hid/auto_003cbc74_0.cpp	yes	src/game/graphics/light_buffers.cpp	ALBW-269
 003CC030	src/work7/gpt18/func_003CC030.cpp	yes	src/game/graphics/viewport.cpp	ALBW-154
@@ -932,6 +934,7 @@ address	upstream_source	left_out	ours	story
 00490A00	src/work8/lead/matched_1020/00490A00_replace_arity2.cpp	yes	src/game/message/msg_mgr.cpp	ALBW-272
 00490A04	src/work7/ds7/hid/_bulk_00490974.cpp	no	src/game/message/msg_mgr.cpp	ALBW-272
 00490AB8	src/work8/lead/matched_1020/00490AB8_replace_pragma1126.c	yes	src/game/sead/method_tree.cpp	ALBW-277
+00490B58	src/work5/templater/gen/func_00490B58.cpp	yes	src/game/app/app_framework.cpp	ALBW-348
 00490B60	src/work8/sol1/00490B60.cpp	yes	src/game/sead/method_tree.cpp	ALBW-117
 00490BD8	src/work8/lead/matched_1020/00490BD8_replace_pragma1126.c	yes	src/game/sead/method_tree.cpp	ALBW-277
 00490C38	src/work8/lead/matched_1020/00490C38.c	yes	src/game/sead/method_tree.cpp	ALBW-135
@@ -964,6 +967,7 @@ address	upstream_source	left_out	ours	story
 004957DC	src/work7/ds6/func_004957DC.cpp	yes	src/game/sound/sound_parts.cpp	ALBW-149
 00495C2C	src/work8/sol1/00495C2C.cpp	yes	src/game/sound/sound_parts.cpp	ALBW-149
 00496204	src/work7/gpt20/func_00496204.cpp	yes	src/game/graphics/gpu_memory.cpp	ALBW-122
+004963A8	src/work8/lead/matched_1020/004963A8_replace_spell_1128.cpp	yes	src/game/app/app_framework.cpp	ALBW-348
 0049663C	src/work7/gpt20/func_0049663C.cpp	yes	src/game/graphics/gpu_memory.h	ALBW-283
 00496678	src/work7/gpt20/func_00496678.cpp	yes	src/game/sead/framework.cpp	ALBW-117
 004966A4	src/work7/gpt28/func_004966A4.cpp	yes	src/game/graphics/gpu_start.cpp	ALBW-123
@@ -990,9 +994,16 @@ address	upstream_source	left_out	ours	story
 00499E80	src/work8/H5/func_00499E80.cpp	yes	src/game/sead/method_tree.cpp	ALBW-143
 00499EF4	src/work8/lead/matched_1020/00499EF4.cpp	yes	src/game/sead/method_tree.cpp	ALBW-277
 0049A010	src/work5/templater/gen/func_0049A010.cpp	yes	src/game/sead/framework.cpp	ALBW-277
+0049A018	src/work5/templater/gen/func_0049A018.cpp	yes	src/game/app/app_framework.cpp	ALBW-348
+0049A020	src/work8/lead/matched_1020/0049A020.cpp	yes	src/game/app/app_framework.cpp	ALBW-348
+0049A024	src/work5/templater/gen/func_0049A024.cpp	yes	src/game/app/app_framework.cpp	ALBW-348
 0049A02C	src/work8/lead/matched_1020/0049A02C.cpp	yes	src/game/sead/method_tree.cpp	ALBW-117
 0049A188	src/work8/lead/matched_1020/0049A188_replace_drafter_1211.cpp	yes	src/game/sead/method_tree.cpp	ALBW-116
+0049AA90	src/work7/gpt20/func_0049AA90.cpp	yes	src/game/app/app_framework.cpp	ALBW-348
+0049AAC8	src/work7/gpt20/func_0049AAC8.cpp	yes	src/game/app/app_framework.cpp	ALBW-348
 0049AD58	src/work7/gpt20/func_0049AD58.cpp	yes	src/game/sead/framework.cpp	ALBW-117
+0049AE4C	src/work5/templater/gen/func_0049AE4C.cpp	yes	src/game/app/app_framework.cpp	ALBW-348
+0049AE58	src/work7/gpt20/func_0049AE58.cpp	yes	src/game/app/app_framework.cpp	ALBW-348
 0049AE90	src/work7/gpt20/func_0049AE90.cpp	yes	src/game/sead/method_tree.cpp	ALBW-116
 0049AFD0	src/work7/gpt20/func_0049AFD0.cpp	yes	src/game/engine/projection_math.cpp	ALBW-77
 0049B194	src/work7/gpt20/func_0049B194.cpp	yes	src/game/sead/heap.cpp	ALBW-112
@@ -1025,6 +1036,7 @@ address	upstream_source	left_out	ours	story
 0049E92C	src/work8/lead/matched_1020/0049E92C_replace_pragma1126.c	yes	src/game/sound/audio_mgr.cpp	ALBW-145
 0049EBF8	src/work8/lead/matched_1020/0049EBF8_replace_pragma1126.c	yes	src/game/sound/audio_mgr.cpp	ALBW-145
 0049EC8C	src/work8/lead/matched_1020/0049EC8C_replace_pragma1126.c	yes	src/game/sound/audio_mgr.cpp	ALBW-145
+0049F3C4	src/work7/gpt20/func_0049F3C4.cpp	yes	src/game/app/app_framework.cpp	ALBW-348
 0049F3DC	src/work7/gpt20/func_0049F3DC.cpp	yes	src/game/graphics/display.cpp	ALBW-123
 0049F434	src/work8/lead/matched_1020/0049F434.c	yes	src/game/sead/list.cpp	ALBW-110
 0049F5FC	src/work7/gpt20/func_0049F5FC.cpp	yes	src/game/sead/list.cpp	ALBW-110
@@ -1043,6 +1055,7 @@ address	upstream_source	left_out	ours	story
 0049FC64	src/work8/lead/matched_1020/0049FC64_replace_fable_q14.cpp	yes	src/game/sead/method_tree.cpp	ALBW-323
 0049FCA8	src/work8/lead/matched_1020/0049FCA8_replace_fable_q14.cpp	yes	src/game/sead/method_tree.cpp	ALBW-135
 0049FCE8	src/work8/lead/matched_1020/0049FCE8_replace_fable_q14.cpp	yes	src/game/sead/method_tree.cpp	ALBW-135
+0049FDEC	src/work5/templater/gen/func_0049FDEC.cpp	yes	src/game/sead/task_scene.h	ALBW-348
 0049FE00	src/work8/lead/matched_1020/0049FE00.cpp	yes	src/game/sead/task_scene.cpp	ALBW-286
 004A064C	src/work8/lead/matched_1020/004A064C.c	yes	src/game/graphics/viewport.cpp	ALBW-154
 004A07BC	src/work8/lead/matched_1020/004A07BC.cpp	yes	src/game/sead/task_scene.cpp	ALBW-135
@@ -1410,11 +1423,13 @@ address	upstream_source	left_out	ours	story
 005FEEAC	src/work8/sol1/005FEEAC.cpp	yes	src/game/graphics/gpu_memory.cpp	ALBW-122
 005FEF14	src/work7/gpt21/func_005FEF14.cpp	yes	src/game/graphics/gpu_memory.cpp	ALBW-122
 005FEF2C	src/work7/gpt21/func_005FEF2C.cpp	yes	src/game/graphics/gpu_memory.cpp	ALBW-122
+005FF2C8	src/work8/lead/matched_1020/005FF2C8_replace_pragma1126.c	yes	src/game/graphics/gpu_memory.cpp	ALBW-348
 005FF314	src/work8/lead/matched_1020/005FF314_replace_arity2.c	yes	src/game/graphics/gpu_memory.cpp	ALBW-165
 005FF5DC	src/work8/opus4/005FF5DC.cpp	yes	src/game/graphics/gpu_memory.cpp	ALBW-122
 005FF7F0	src/work8/lead/matched_1020/005FF7F0_replace_pragma1126.cpp	yes	src/game/graphics/render_mgr.cpp	ALBW-154
 005FFBDC	src/work7/ds7/probe_batch15.cpp	yes	src/game/graphics/gpu_memory.cpp	ALBW-122
 006003D8	src/work8/lead/matched_1020/006003D8_replace_flags_1128.c	yes	src/game/graphics/gpu_memory.cpp	ALBW-122
+006005BC	src/work8/H6/func_006005BC.cpp	yes	src/game/graphics/gpu_memory.cpp	ALBW-348
 00600614	src/work5/templater/gen/func_00600614.cpp	yes	src/game/graphics/gpu_memory.cpp	ALBW-165
 00600660	src/work8/H9/func_00600660.cpp	yes	src/game/graphics/display.cpp	ALBW-123
 00601378	src/work7/gpt21/func_00601378.cpp	yes	src/game/graphics/gpu_memory.cpp	ALBW-122
@@ -1513,6 +1528,7 @@ address	upstream_source	left_out	ours	story
 0068AEE0	src/work7/gpt22/func_0068AEE0.cpp	yes	src/game/sead/delegate.h	ALBW-277
 0068AF30	src/work7/gpt22/func_0068AF30.cpp	yes	src/game/sead/delegate.h	ALBW-277
 0068AF80	src/work7/gpt22/func_0068AF80.cpp	yes	src/game/sead/delegate.h	ALBW-277
+0068AFD0	src/work7/gpt22/func_0068AFD0.cpp	yes	src/game/sead/delegate.h	ALBW-348
 0068B070	src/work8/lead/matched_1020/0068B070.cpp	yes	src/game/sound/sound_3d.cpp	ALBW-239
 0068B380	src/work7/gpt22/func_0068B380.cpp	yes	src/game/sead/delegate.h	ALBW-136
 0068BB24	src/work7/gpt22/func_0068BB24.cpp	yes	src/game/sead/delegate.h	ALBW-138

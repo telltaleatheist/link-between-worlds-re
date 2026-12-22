@@ -3,6 +3,7 @@
 
 #include <cstring>
 
+#include "crt/arm_arith.h"
 #include "game/common/not_ported.h"
 #include "game/graphics/gpu_memory.h"
 #include "game/graphics/gpu_start.h"
@@ -115,6 +116,111 @@ void selectTarget(ScreenTarget* target) {
         originalFaults(0x0057D748, "no screen target: the original reads its vtable through a null pointer");
     target->apply();
     gCurrentTarget = target;
+}
+
+// 0x003CB588
+void ScreenTarget::clear(uint32_t flags, const float color[4], float depth, uint8_t stencil) {
+    setup.m10 = color[0];
+    setup.m14 = color[1];
+    setup.m18 = color[2];
+    setup.m1C = color[3];
+    setup.m34 = depth;
+    setup.m38 = stencil;
+    gpu::splitList();
+    clearScreen(setup, flags & 7, false);
+}
+
+namespace {
+
+// 0 to 1 as the original cuts it: below 0 is 0, and above 1 is told by the bits, so a NaN is 1 without its sign bit and
+// itself with it.
+float clampUnit(float v) {
+    if (albw_fcmp_lo(v, 0.0f))
+        return 0.0f;
+    return albw_f32_bits_s(v) > 0x3F800000 ? 1.0f : v;
+}
+
+uint32_t colorByte(float v) { return albw_f32_to_u8(albw_vfp_mla(0.5f, clampUnit(v), 255.0f)); }
+
+// A depth as `bits` bits: 0 for one of 0, an infinity or a NaN, else the top one from 1 up.
+uint32_t depthWord(float v, uint32_t bits) {
+    const uint32_t top = (1u << bits) - 1;
+    if (albw_fcmp_ls(v, 0.0f) || (albw_f32_bits(v) << 1) >> 24 == 0xFF)
+        return 0;
+    const float scaled = v * float(1u << bits);
+    return albw_f32_bits_s(scaled) < albw_f32_bits_s(float(1u << bits)) ? albw_f32_to_u32(scaled) : top;
+}
+
+}  // namespace
+
+// 0x003CB5F0
+void clearScreen(sead::ScreenSetup& s, uint32_t flags, bool split) {
+    gpu::Fill color, depth;
+    if (flags & 1) {
+        const uint32_t pixels = uint32_t(s.m08) * uint32_t(s.m0C);
+        const uint32_t r = colorByte(s.m10), g = colorByte(s.m14), b = colorByte(s.m18), a = colorByte(s.m1C);
+        switch (s.m04) {
+        case 0:
+            color = {0, pixels * 4, r << 24 | g << 16 | b << 8 | a, 0x20};
+            break;
+        case 2:
+            color = {0, pixels * 2, r >> 3 << 11 | g >> 3 << 6 | b >> 3 << 1 | (a > 0x7F ? 1u : 0u), 0x10};
+            break;
+        case 3:
+            color = {0, pixels * 2, r >> 3 << 11 | g >> 2 << 5 | b >> 3, 0x10};
+            break;
+        case 4:
+            color = {0, pixels * 2, r >> 4 << 12 | g >> 4 << 8 | b >> 4 << 4 | a >> 4, 0x10};
+            break;
+        }
+        color.address = s.m00;
+    }
+    if (flags & 6) {
+        const uint32_t pixels = uint32_t(s.m2C) * uint32_t(s.m30);
+        if (albw_f32_bits_s(s.m34) > 0x3F800000)
+            s.m34 = 1.0f;
+        else if (albw_fcmp_lo(s.m34, 0.0f))
+            s.m34 = 0.0f;
+        switch (s.m28) {
+        case 0:
+            depth = {0, pixels * 2, depthWord(s.m34, 16), 0x10};
+            break;
+        case 2:
+            depth = {0, pixels * 3, depthWord(s.m34, 24), 0x18};
+            break;
+        case 3:
+            depth = {0, pixels * 4, depthWord(s.m34, 24) | uint32_t(s.m38) << 24, 0x20};
+            break;
+        }
+        depth.address = s.m24;
+    }
+    if (!(flags & 3))
+        return;
+    if (split)
+        gpu::appendRecord();
+    gpu::appendFill(color, depth);
+}
+
+// 0x004964F8
+void copyScreen(uint32_t bufferId, const sead::ScreenSetup& s, int32_t x, int32_t y, uint32_t scale, uint32_t flip) {
+    // The picture formats of a color buffer's (+0x04): none for another number, which makes no copy.
+    static const uint32_t kFormats[5] = {0x8058, 0, 0x8057, 0x8D62, 0x8056};
+    gpu::selectBuffer(bufferId);
+    gpu::PictureCopy c = {};
+    gpu::queryBuffer(0x600, &c.dst);
+    gpu::queryBuffer(0x601, &c.outFormat);
+    gpu::queryBuffer(0x602, &c.outWidth);
+    gpu::queryBuffer(0x603, &c.outHeight);
+    const uint32_t line = uint32_t(s.m0C) - c.outHeight - uint32_t(y);
+    c.src = s.m00 + (uint32_t(s.m08) * line + uint32_t(x)) * colorBytes(s.m04);
+    gpu::splitList();
+    c.width = uint32_t(s.m08);
+    c.height = uint32_t(s.m0C);
+    c.format = s.m04 < 5 ? kFormats[s.m04] : 0;
+    c.scale = scale;
+    c.flip = flip;
+    c.block = s.m05 ? 0x20 : 8;
+    gpu::appendPictureCopy(c);
 }
 
 ScreenTarget* currentTarget() { return gCurrentTarget; }

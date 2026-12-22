@@ -2306,7 +2306,7 @@ are tested by direct calls on state made for them, as effect_frame_update is.
 | K18 | 7,988 | 16 | 0 | never | `0x00169A80`, `0x00168E9C` (under `0x0016D47C`) | models play their animations, 1 of 2: a clip starts and its tracks are bound | direct calls with the game's own models and clips | K6, K7 |
 | K19 | 2,068 | 4 | 0 | never | `0x00567588`, `0x0068FDFC`, `0x003FD364` | models play their animations, 2 of 2: the curves | the same, a clip read at every frame and between frames | K18 |
 With K1, K2 and the root task's step ported ("The root task's step") the first frame's calc runs to its end. The frame then
-stops at its slot +0x68 (`0x00323180`, not ported), which draws. K7, K8
+goes on to its slot +0x68 (`0x00323180`), which draws ("The frame's drawing"). K7, K8
 and K10 to K14 are the same system as docs/effects.md, whose emitter update and particle start are ported. K16 to K19
 never ran: everything about them is read, not seen. K16's needs an area list from a stage's files, and no such stage was
 loaded here.
@@ -2667,10 +2667,55 @@ is not ported either.
 `startup_root_step` runs it after the whole start: each button held and pressed or not, each thing that refuses it, each race, and
 each null pointer it can read through.
 
-**What comes next in the frame.** After the calc, slot +0x68 (`0x00323180`, 296 bytes) draws each screen: it binds the target, clears it,
-and walks the draw trees, which run TaskRender's draws at `0x0014B788`, `0x0014C108` and `0x0014C804` (5,108 bytes, and what they call).
-Then slots +0x78 (`0x0032259C`) and +0x7C (`0x00322880`), with the frame's two waits. In a trace of the original, 79 functions with no
-port (17,062 bytes) run in the first frame after this step.
+What comes next in the frame is its drawing (below).
+
+## The frame's drawing (ALBW-348)
+
+After the calc, the framework's slot +0x68 (`0x00323180`, `AppFramework::drawScreens`) draws three pictures, in this order:
+
+| Picture | Target | Cleared as layer | Draw tree | TaskRender's draw | Copied to |
+|---|---|---|---|---|---|
+| the top screen | +0x11C | 0xC, `+0x168` bit 0 | TopRootDraw | slot +0x64, `0x0014C108` | +0x130 |
+| the top screen's right eye | +0x11C | 0xF, bit 1 | RightRootDraw | slot +0x68, `0x0014C804` | +0x15C |
+| the bottom screen, unless +0x189 is set | +0x120 | 9, bit 2 | BtmRootDraw | slot +0x60, `0x0014B788` | +0x13C |
+
+Each is the same four steps: the target made current, cleared (`0x00496358`), its draw tree called, and its picture copied out of the
+GPU's memory (`0x004964F8`) to one of three buffers, picked by the frame's count at +0x124. All three are drawn in the same memory,
+one after the other, so each copy must be made before the next clear.
+
+- **The clear** (`0x003CB588`, `0x003CB5F0`) is one record of the GPU's, a memory fill of two pieces: the color buffer and the depth and
+  stencil buffer, each value packed for its format. Colors and the depth are first cut to 0 to 1. A NaN color with no sign bit counts
+  as 1, and with one as 0; an unknown format fills nothing.
+- **The copy** (`0x005FF018`, `0x00601AF0`) is another, a display transfer from the buffer's own format to the format of the typed buffer.
+- Before either, the commands written so far are closed into a record (`0x005FFC18`), so the GPU does them in order. With none written
+  there is no record.
+
+Ours gives a target's own commands to the renderer (`GpuDriver::applyScreen`, docs/fixes.md) and doesn't write them in the block, so a
+split just after a change of target makes no record unless something was drawn.
+
+`startup_frame_draw` runs the slot and each part of it; `gpu_memory_pictures` runs the records.
+
+**The right eye's picture and the 3D slider.** The original draws it in every frame, wherever the slider is: the slot has no test
+of the slider, nor has the draw. In the trace, with the slider at 0, `0x0014C804` ran in all 138 frames. The slider only moves the two
+eyes' cameras apart (`0x003E23F4` in the draw). What the draws leave out goes by other things: while the faders cover the screen
+(TaskRender's +0x210), both skip the scene, and the words at +0x214 and +0x218 leave parts out. So a build with one flat screen has
+no rule of the original's to follow here. At slider 0 the two pictures are from the same place.
+
+**The rest, cut into stories.** Measured by running the original alone through its first 138 frames and noting which draw each function
+ran under (functions with no port, bytes; those that run straight on from the one before are counted). "First frames" is what
+the first three run; "with the scene" is what first runs in frame 137, when the first scene is on the screen. The trace stops in that
+frame. Branches it does not take are not counted.
+
+| # | Story | First frames | With the scene | Test | After |
+|---|---|---|---|---|---|
+| 1 | the slot, its clears and copies | 3,980 | | `startup_frame_draw`, `gpu_memory_pictures` | |
+| 2 | what the three draws open with: `0x0014A40C` and under it, `0x0014B3D8` | 4,248 | | each called on each screen's target, the commands compared | 1 |
+| 3 | the top screen: `0x0014C108`, with what it shares with the right eye's (`0x0012DCF4`, `0x003E23F4`, `0x005FFDC0`, `0x0012DB6C`, `0x00462B00`) | 4,932 | 7,752: `0x001321B8`, `0x00130C1C`, `0x002E39E8`, `0x00132784`, `0x0012E048` ... | the draw after the start-up's first calc | 2 |
+| 4 | the right eye's (`0x0014C804`) and the bottom screen (`0x0014B788`, `0x0012D9A8`, `0x0012E00C`) | 3,832 | 656: `0x00330390`, `0x0012EA48`, `0x0016AA24` ... | the same | 3 |
+| 5 | the frame's end: slots +0x78 (`0x0032259C`) and +0x7C (`0x00322880`); their waits (`0x006017F0`, `0x0060188C`) are our own clock | 3,356 | 80: `0x0016B6A4` | `startup_main_loop` over three frames | 1 |
+
+Ported already, and only called by these: the layouts' drawing (ALBW-292, 295, 296, 297, reached through `0x0023248C` and `0x004B98C8`), the
+GPU's state commands (ALBW-155, 191, 263, 269), the viewports and cameras (ALBW-70, 79, 154, 301), and the command list (ALBW-122).
 
 ## Layouts' animations (ALBW-302)
 

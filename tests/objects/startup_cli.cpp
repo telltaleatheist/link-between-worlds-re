@@ -63,6 +63,7 @@
 #include "effect_ops.h"
 #include "render_ops.h"
 #include "game/common/not_ported.h"
+#include "frame_draw_ops.h"
 #include "prim_ops.h"
 #include "resload_ops.h"
 #include "byaml_ops.h"
@@ -2863,6 +2864,8 @@ int main() {
             blocks = printed.str();
             for (int32_t i = 0; i < HeapMgr::sRootHeaps.count; ++i)
                 heaps.push_back(HeapMgr::sRootHeaps.items[i]);
+        } else if (objtest::frame_draw_ops::op(text, *fw, gCalls,
+                       [](const albw::display::ScreenTarget& t) { return screens(t.setup, addr(&t) + 0x1C); }, answer)) {
         } else if (op == "send" || op == "quit" || op == "wait" || op == "qw" || op == "qw20" || op == "state" ||
                    op == "tbyte" || op == "treq" || op == "tentry" || op == "task" || op == "ins" || op == "lock" || op == "unlock" ||
                    op == "tryjam" || op == "trydq" || op == "tpool" || op == "sleep" || op == "lsleep" || op == "bcalc" || op == "acalc" ||

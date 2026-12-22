@@ -251,6 +251,66 @@ def list_(c):
     gpumem_run.run(c, 'gpu_memory_list', seqs, FUNCTIONS_LIST, waive=WAIVE_LIST)
 
 
+@test('gpu_memory_pictures', sources=gpumem_run.SOURCES + ME)
+def pictures(c):
+    """0x005FFC18 splitting the list (a record only when commands were written since the last), 0x005FF018 with 0x00601AF0
+    copying a picture (every pair of formats, each scale, upside down and not, cut to a smaller one, 32-pixel blocks, sides
+    of 0 and past 16 bits), 0x005FF2C8 with 0x00601F38 filling two pieces (each width), and 0x006005BC's four answers; over
+    records whose bytes were drawn before, for the bits each keeps."""
+    rng = random.Random(2205)
+    word = lambda: rng.randrange(0, 1 << 32)
+    formats = [0x8051, 0x8056, 0x8057, 0x8058, 0x8D62]
+    others = [0, 0x8050, 0x8052, 0x8055, 0x8059, 0x8D61, 0x8D63, 0x80008057, 0xFFFFFFFF]
+    side = lambda: rng.choice([1, 7, 8, 0x10, 0xF0, 0x100, 0x140, 0x190, rng.randrange(1, 0x400), rng.randrange(1, 0x20000)])
+
+    def picture(form, out, scale=None, w=None, h=None, ow=None, oh=None, flip=None):
+        return 'pc ' + hx(word(), side() if w is None else w, side() if h is None else h, form, word(),
+                          side() if ow is None else ow, side() if oh is None else oh, out,
+                          rng.choice([0x500, 0x501, 0x502]) if scale is None else scale,
+                          rng.choice([0, 0, 1, 1, 0x100]) if flip is None else flip, rng.choice([8, 0x20, 0x20, 0x10, 0]))
+
+    def seq(ops, what):
+        size, records = 0x40, len(ops) + 1
+        fill = ['set cmd %x %x' % (at, word()) for at in range(size, size + 28 * records, 4)]
+        return {'ops': [reset(rng), 'mkb %x %x' % (size, records)] + fill + ops, 'what': what}
+    seqs = [seq([picture(a, b, s, flip=f) for s in (0x500, 0x501, 0x502) for f in (0, 1)], 'pictures %x to %x' % (a, b))
+            for a in formats for b in formats]
+    seqs += [seq([picture(a, 0x8058) for a in others] + [picture(0x8058, a) for a in others] +
+                 [picture(0x8058, 0x8051, s) for s in (0x4FF, 0x503, 0, 0xFFFFFFFF)], 'what there is no code for')]
+    seqs += [seq([picture(0x8058, 0x8051, None, *z) for z in ((0, 8, 8, 8), (8, 0, 8, 8), (8, 8, 0, 8), (8, 8, 8, 0),
+                                                             (0x10000, 8, 8, 8), (8, 8, 0x10000, 8))], 'a side of 0')]
+    # upside down, cut each way: as wide and as high, narrower by 8 and 16 and an odd number, lower, wider but lower
+    seqs += [seq([picture(0x8058, out, s, w, h, ow, oh, 1) for w, h, ow, oh in (
+        (0xF0, 0x190, 0xF0 // k, 0x190), (0x100, 0x190, 0xF0 // k, 0x190), (0xF8, 0x190, 0xF0 // k, 0x190),
+        (0xFB, 0x33, 0x78 // k, 0x41), (0xF0, 0x190, 0x100, 0x20), (0xF0, 0x190, 0xF0 // k, 0x18F), (0xF1, 0x190, 0xF0 // k, 1))],
+                 'cut pictures to %x at %x' % (out, s)) for out in formats for s, k in ((0x500, 1), (0x501, 2), (0x502, 2))]
+    seqs += [seq(['fi ' + hx(word(), word(), word(), w, word(), word(), word(), v) for v in (0x10, 0x18, 0x20, 0, 8, 0x30)],
+                 'fills of %x' % w) for w in (0x10, 0x18, 0x20, 0, 8, 0x30)]
+    for m12, m11 in ((0, 0), (1, 0), (1, 1)):
+        for lb in ('ffffffff', '0'):
+            on = ['set lb ' + lb, 'set m12 %d' % m12, 'set m11 %d' % m11]
+            seqs += [seq(on + [x] + ['set m11 %d' % m11, x], 'the list sent %d %d %s' % (m12, m11, lb)) for x in (
+                picture(0x8058, 0x8051), 'fi ' + hx(*([1] * 8)), 'ac 8')]
+            seqs += [{'ops': [reset(rng), 'mkb 200 8'] + on + ['ac 8', 'sp', 'ac 10', 'sp', 'sp'], 'what': 'a split sent'}]
+    # splits: nothing written; an odd and an even number of pairs; the end of the commands reached; a packet to close
+    for first in (0, 8, 0x10, 0x18, 0x40, 0x68, 0x70, 0x78, 0x80, 0x88):
+        for m3d in (0, 1):
+            seqs.append({'ops': [reset(rng), 'mkb 80 4', 'sp', 'set m3d %d' % m3d, 'ac %x' % first, 'sp', 'sp',
+                                 'ac 8', 'sp'], 'what': 'splits at %x' % first})
+    base = Alloc()
+    base.take(0x44)
+    at = base.take(0x200 + 28 * 4)
+    seqs.append({'ops': ['reset 1 1 1 1', 'mkb 200 4', 'ac 20', 'set m30 40', 'set m34 %x' % (at + 8), 'sp', 'ac 10', 'sp'],
+                 'what': 'a split closing a packet'})
+    seqs.append({'ops': ['reset 1 1 1 1', 'qb 600'] +
+                 ['sk 3', 'tb 8051 f0 190 10000'] + ['qb %x' % q for q in (0x5FF, 0x600, 0x601, 0x602, 0x603, 0x604, 0)] +
+                 ['sa 401', 'qb 601', 'sk 4', 'qb 600', 'qb 601', 'sa 400', 'qb 603']})
+    gpumem_run.run(c, 'gpu_memory_pictures', seqs, FUNCTIONS_PICTURES, waive=WAIVE_PICTURES)
+
+
+FUNCTIONS_PICTURES = [(0x005FFC18, 0x188), (0x006005BC, 84), (0x005FF018, 72), (0x00601AF0, 0x2A0), (0x005FF2C8, 72),
+                      (0x00601F38, 0x130)]
+WAIVE_PICTURES = ()
 FUNCTIONS_BLOCKS = [(0x00600148, 308), (0x005FF418, 360), (0x005FF850, 232), (0x005FF9AC, 324), (0x005FFBDC, 60),
                     (0x005FEF14, 24), (0x00601378, 24), (0x00601450, 24), (0x00496204, 52)]
 FUNCTIONS_BUFFERS = [(0x0060027C, 312), (0x005FF5DC, 264), (0x005FEF2C, 48), (0x005FFAF0, 236)]

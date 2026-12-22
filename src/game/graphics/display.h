@@ -84,6 +84,9 @@ public:
     // 0x0057E870: the screen's commands written when anything the game compares has changed since the last target, which
     // the driver gets (FIX (A): the command space is the renderer's).
     virtual void apply();
+    // Slot +0x14 (0x003CB588): the color, depth and stencil kept in the setup, the command list split, then the target
+    // filled with them. `flags` 1 the color buffer, 2 or 4 the depth and stencil buffer.
+    virtual void clear(uint32_t flags, const float color[4], float depth, uint8_t stencil);
     float m04 = 0;      // +0x04
     float m08 = 0;      // +0x08
     float rect[4];      // +0x0C: x0, y0, x1, y1
@@ -93,6 +96,14 @@ public:
 // 0x0057D740: the target applied, then kept as the current one (0x00715148).
 void selectTarget(ScreenTarget* target);
 ScreenTarget* currentTarget();   // 0x00715148
+
+// 0x003CB5F0: a screen's buffers filled with the setup's clear values, by one record of the GPU's; `split` with the
+// commands before it closed into a record first. The depth is kept in the setup cut to 0 to 1. Nothing with neither
+// flag 1 nor 2 set.
+void clearScreen(sead::ScreenSetup& setup, uint32_t flags, bool split);
+// 0x004964F8: the screen's picture copied to the buffer `bufferId` (its size and format are the buffer's), from (x, y)
+// counted from the bottom, once the commands before it are closed into a record.
+void copyScreen(uint32_t bufferId, const sead::ScreenSetup& setup, int32_t x, int32_t y, uint32_t scale, uint32_t flip);
 
 // The setup the last applied target left (0x0079DF64, 0x48 bytes of the static memory, zero before): what 0x0057E870
 // compares the next with.

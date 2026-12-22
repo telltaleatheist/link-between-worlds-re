@@ -110,7 +110,8 @@ public:
     ~Task49FE74() override = default;   // 0x0049FF98: the fourth node, then what 0x00490298 does
 
     MethodTreeNode node3;   // +0x15C
-    void slot5C() override;   // 0x0049FDEC. Not ported: stops the program.
+    void slot5C() override { slot64(); }   // 0x0049FDEC
+    virtual void slot64() {}  // 0x0049FDF8: bx lr
     virtual void slot68();    // 0x0049FDFC, empty
     // +0x14 (0x0049FE00): the base's, then the fourth node's.
     void pauseDraw(bool pause) override;
@@ -231,6 +232,7 @@ public:
     // leave a part out. docs/render-task.md, "The calc".
     void slot58() override;
     void slot60() override;       // 0x0014B788
+    void slot64() override;       // 0x0014C108
     void slot68() override;       // 0x0014C804
 };
 

@@ -5048,3 +5048,26 @@ address	status	ported_where	reaching_tests	story	note
 0014A098	full	src/game/sound/sound_parts.cpp albw::sound::Part1064F8::useSecondFloats	startup_sound_pause	ALBW-341	by hand from the disassembly; against the original in Unicorn after main: as Link's answer changes
 0014A0FC	full	src/game/sound/sound_parts.cpp albw::sound::Part1064F8::useFirstFloats	startup_sound_pause	ALBW-341	by hand from the disassembly; against the original in Unicorn after main: as Link's answer changes; the constructor has its body inlined
 00407AF4	replacement	src/game/sound/sound_library.h SoundLibrary::pauseAllSounds; src/platform/audio/game_sound_library.cpp albw_audio::GameSoundLibrary	gamesound_play	ALBW-341	a sound player's sounds each paused, or let go of, through 0x0040DA3C; on the PC the sounds whose archive entry names that player
+00323180	full	src/game/app/app_framework.cpp AppFramework::drawScreens	startup_frame_draw	ALBW-348	
+00496358	full	src/game/app/app_framework.cpp AppFramework::clearLayer	startup_frame_draw	ALBW-348	runs on into 0x004963A8, which our function does too
+004963A8	full	src/game/app/app_framework.cpp AppFramework::clearLayer	startup_frame_draw	ALBW-348	what 0x00496358 runs on into
+0049F3C4	full	src/game/app/app_framework.cpp AppFramework::clearLayer	startup_frame_draw	ALBW-348	the current target's slot +0x14, inlined
+003CB588	full	src/game/graphics/display.cpp ScreenTarget::clear	startup_frame_draw	ALBW-348	runs on into 0x003CB5F0, written as a call
+003CB5F0	full	src/game/graphics/display.cpp clearScreen	startup_frame_draw	ALBW-348	
+004964F8	full	src/game/graphics/display.cpp copyScreen	startup_frame_draw	ALBW-348	
+0049A018	full	src/game/app/app_framework.cpp AppFramework::drawScreens	startup_frame_draw	ALBW-348	the address of one tree's root, inlined
+0049A020	full	src/game/app/app_framework.cpp AppFramework::drawScreens	startup_frame_draw	ALBW-348	the address of one tree's root, inlined
+0049A024	full	src/game/app/app_framework.cpp AppFramework::drawScreens	startup_frame_draw	ALBW-348	the address of one tree's root, inlined
+00490B58	full	src/game/app/app_framework.cpp AppFramework::drawScreens	startup_frame_draw	ALBW-348	the address of one tree's root, inlined; runs on into 0x00490B60, written as a call
+0049AE4C	full	src/game/app/app_framework.cpp AppFramework::copyTop	startup_frame_draw	ALBW-348	the call of slot +0x70
+0049AAC8	full	src/game/app/app_framework.cpp AppFramework::copyTop	startup_frame_draw	ALBW-348	
+0049AE58	full	src/game/app/app_framework.cpp AppFramework::copyRight	startup_frame_draw	ALBW-348	
+0049AA90	full	src/game/app/app_framework.cpp AppFramework::copyBottom	startup_frame_draw	ALBW-348	
+005FFC18	full	src/game/graphics/gpu_memory.cpp splitList	gpu_memory_pictures	ALBW-348	
+006005BC	full	src/game/graphics/gpu_memory.cpp queryBuffer	gpu_memory_pictures	ALBW-348	
+005FF018	full	src/game/graphics/gpu_memory.cpp appendPictureCopy	gpu_memory_pictures	ALBW-348	
+00601AF0	full	src/game/graphics/gpu_memory.cpp appendPictureCopy	gpu_memory_pictures	ALBW-348	
+005FF2C8	full	src/game/graphics/gpu_memory.cpp appendFill	gpu_memory_pictures	ALBW-348	
+00601F38	full	src/game/graphics/gpu_memory.cpp appendFill	gpu_memory_pictures	ALBW-348	
+0049FDEC	full	src/game/sead/task_scene.h sead::Task49FE74::slot5C	startup_main_loop	ALBW-348	
+0068AFD0	replacement	src/game/sead/delegate.h sead::Delegate::invoke	startup_main_loop	ALBW-348	the call of a method tree node's delegate, a pointer to a member kept as two words; delegates are native C++ (#865)

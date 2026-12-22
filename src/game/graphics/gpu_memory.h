@@ -203,6 +203,24 @@ int32_t startRecordList(ListHead* head);                    // 0x00590520: 0, or
 void clearListEntries(uint32_t key);                        // 0x00106030
 uint32_t makeBlock(uint32_t commandBytes, uint32_t records);   // 0x00496204: the new block's id, made current and built
 void appendRecord();                                        // 0x00601468
+void splitList();   // 0x005FFC18: appendRecord, when commands have been written since the last record
+void queryBuffer(uint32_t code, uint32_t* out);   // 0x006005BC: the active buffer's address, type, count1, count2 (0x600 on)
+// 0x005FF018 (over 0x00601AF0), a copy of a picture out of the GPU's tiled memory (a type-3 record): `width` by `height`
+// at `src`, of the format `format`, to `dst` as `outWidth` by `outHeight` of `outFormat`. `scale` 0x500 as it is, 0x501
+// half as wide, 0x502 half as wide and high; `flip` upside down; `block` 0x20 the picture in 32-pixel blocks. A format or
+// a scale it has no code for, or a side of 0, and there is no record.
+struct PictureCopy {
+    uint32_t src, width, height, format;
+    uint32_t dst, outWidth, outHeight, outFormat;
+    uint32_t scale, flip, block;
+};
+void appendPictureCopy(const PictureCopy& copy);
+// 0x005FF2C8 (over 0x00601F38), memory filled by the GPU (a type-2 record), two pieces: `size` bytes at `address` with
+// `value`, `width` bits (0x10, 0x18, 0x20) at a time; an address of 0 is no piece.
+struct Fill {
+    uint32_t address = 0, size = 0, value = 0, width = 0;
+};
+void appendFill(const Fill& first, const Fill& second);
 // 0x005FF314 and 0x005FF398: a copy of `size` bytes from `src` to `dst` (3DS addresses) put in the current block's
 // next record (type 0), or in `block`'s, and the records sent when that block is the one being sent.
 void appendCopy(uint32_t src, uint32_t dst, uint32_t size);

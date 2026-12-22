@@ -32,10 +32,22 @@ public:
     void frame() override;
     // Slot +0x6C (0x00323164): the base's calc, then the threads waiting on the singleton at 0x007125B0 woken.
     void calc() override;
-    void slot68() { sFrameSlot(this, 0x00323180); }   // slot +0x68, of the frame: not ported
-    void slot78() { sFrameSlot(this, 0x0032259C); }   // slot +0x78, of the frame: not ported
-    void slot7C() { sFrameSlot(this, 0x00322880); }   // slot +0x7C, of the frame: not ported
-    // What the three slots with no port do: stop the program at the slot's address. The tests answer them.
+    // Slot +0x68 (0x00323180), the frame's drawing (docs/startup-world.md, "The frame's drawing"): the top screen, its
+    // right eye's picture, then the bottom screen unless +0x189 is set, each with its target made current and cleared, its
+    // draw tree called and its picture copied out to this frame's buffer (+0x124 of three).
+    virtual void drawScreens();
+    // Slot +0x80 (0x00496358): the target of the draw layer made current, its color and depth cleared to the creation
+    // argument's color (+0x74) and 1. Layers 0xC, 0xF and 9 (the top, the right eye's, the bottom) only when +0x168 has
+    // bit 0, 1 or 2 set.
+    void clearLayer(int32_t layer);
+    // Slots +0x90 (0x0049AE4C, over +0x70 at 0x0049AAC8), +0x94 (0x0049AE58) and +0x74 (0x0049AA90): the picture copied
+    // out for the top screen, the right eye and the bottom screen.
+    void copyTop();
+    void copyRight();
+    void copyBottom();
+    virtual void slot78();   // 0x0032259C, of the frame: not ported
+    virtual void slot7C();   // 0x00322880, of the frame: not ported
+    // The tests' answer to the frame's three slots, in their place when it is set.
     static void (*sFrameSlot)(AppFramework* framework, uint32_t address);
     // 0x00103198: the top screen's display mode, 0x702 when asked with true, else 0x700 (it reads nothing of the
     // framework it is given).

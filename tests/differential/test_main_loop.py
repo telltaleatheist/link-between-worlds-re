@@ -5,8 +5,8 @@ for the first task (slot +0x58, 0x0048E7E4) with the task manager's two calls ea
 display state's lock (0x0010E0E0, 0x0010E15C, through the framework's callback 0x0010D3D0), the sleep (0x0049BCF4,
 0x00104338), the vblank counts and their query (0x006020AC, 0x006020F0, 0x005FF6E4), and the loop's door (0x0049AD58)
 and the game's frame (0x00322460) with its calc (0x00323164, 0x00496734), the calc tree called (0x0049A010) and the
-list handed to the GPU (0x00601390); from the loop's door both stop at the frame's slot +0x68 (0x00323180, not ported),
-and whole frames run with the three slots that have no port answered. The run's blocks are compared after every
+list handed to the GPU (0x00601390); from the loop's door both stop in the frame's slot +0x68 (0x00323180), at the first
+of the draws (0x0014C108, not ported), and whole frames run with the frame's three slots answered. The run's blocks are compared after every
 operation."""
 import startup_run
 from check import test
@@ -65,11 +65,11 @@ OPS = [
     # the wait for the first task with the test's maker, then the whole slot +0x2C to the game's frame
     ['run', 'rfac', 'wait1', 'door'],
     # the whole slot +0x2C with the root task, the libraries its prepare calls answering as in startup_root_prepare:
-    # the prepare whole, TaskRender's in it, then the frame, through its whole calc, to where it is drawn
-    # (its slot +0x68, 0x00323180, not ported)
+    # the prepare whole, TaskRender's in it, then the frame, through its whole calc, the top screen's clear, and to its draw (0x0014C108, not
+    # ported)
     ['run', 'ihook', 'rcfg 0', 'bcfgset 1 1 31 1 0 0', 'bcoinset 0 5 0 4', 'popen 3 1 6000001 7 1 1 0 0',
      'aopen 1 1 1 100 80 200 300 40 180 1', 'door'],
-    # whole frames, their three slots with no port answered ('gframe', startup_run.py): each count and flag's edges, and
+    # whole frames, their three slots answered ('gframe', startup_run.py): each count and flag's edges, and
     # the frame's block with nothing to send, a record to send, another mode, an index below 0, the manager busy
     ['run', 'rfac', 'wait1', 'gframe 1 0 0 0 f', 'gframe 1 1 1 1 f', 'gframe 1 2 7 2 f 0 0 0 1', 'gframe 2 3 0 0 f',
      'gframe 1 2 0 fffffffe f 0 0 0 1'],
@@ -104,7 +104,7 @@ NOT_ZERO = ('the lock\'s owner is this thread only while its count is above 0: t
             'clears the owner')
 CALLBACKS = ('nothing sets the GPU state\'s vblank callbacks (+0x15C, +0x160): the 4 KB before each of the 45 '
              'literals of the state\'s address (0x0079CAB8) hold no store to either')
-FRAME = 'the frame stops both sides at its first slot with no port (0x00323180), so the loop\'s jump back never runs'
+FRAME = 'the frame stops both sides at its first draw with no port (0x0014C108), so the loop\'s jump back never runs'
 ONE_CLASS = ('dead: the framework\'s own slot +0x30 made the manager, always of the class asked for, and the check\'s '
              'static guard is taken by the one thread that runs it')
 ROOM = ('the root task\'s heap is made by 0x0049CEC8 just before, from main\'s argument, with all of the manager\'s '
@@ -161,5 +161,5 @@ WAIVE = _waive() + [
 @test('startup_main_loop', sources=startup_run.SOURCES + ME)
 def main_loop(c):
     whole = next(o for o in OPS if o[-1] == 'door' and 'rfac' not in o)
-    cases = [(NORMAL, o, 'notported@323180') if o is whole else (NORMAL, o) for o in OPS]
+    cases = [(NORMAL, o, 'notported@14c108') if o is whole else (NORMAL, o) for o in OPS]
     startup_run.run(c, 'startup_main_loop', cases, waive=WAIVE, functions=FUNCTIONS)

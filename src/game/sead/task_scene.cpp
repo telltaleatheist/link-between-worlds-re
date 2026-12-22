@@ -347,7 +347,6 @@ Task49FE74::Task49FE74(const TaskFactoryArg& arg, const char* name_, uint32_t ad
     setUpNode(node3, &delegate3, name_);
 }
 
-void Task49FE74::slot5C() { albw::notPorted(0x0049FDEC); }
 void Task49FE74::slot68() {}   // 0x0049FDFC
 
 // 0x0049FE00
@@ -500,6 +499,7 @@ void TaskRender::slot58() {
     albw::FaderSet::step(albw::FaderSet::sInstance);
 }
 void TaskRender::slot60() { albw::notPorted(0x0014B788); }
+void TaskRender::slot64() { albw::notPorted(0x0014C108); }
 void TaskRender::slot68() { albw::notPorted(0x0014C804); }
 
 // 0x0014B1B0

@@ -161,6 +161,24 @@ int main() {
             answer = hex(makeBlock(a, num()));
         } else if (op == "ap") {
             appendRecord();
+        } else if (op == "sp") {
+            splitList();
+        } else if (op == "qb") {
+            uint32_t out = 0xDEAD0001;
+            queryBuffer(num(), &out);
+            answer = hex(out);
+        } else if (op == "pc") {   // the picture copy's eleven words in its order
+            PictureCopy c;
+            for (uint32_t* w : {&c.src, &c.width, &c.height, &c.format, &c.dst, &c.outWidth, &c.outHeight, &c.outFormat,
+                                &c.scale, &c.flip, &c.block})
+                *w = num();
+            appendPictureCopy(c);
+        } else if (op == "fi") {   // the two pieces, as 0x005FF2C8 takes them: address, size, value, width of each
+            Fill pieces[2];
+            for (Fill& p : pieces)
+                for (uint32_t* w : {&p.address, &p.size, &p.value, &p.width})
+                    *w = num();
+            appendFill(pieces[0], pieces[1]);
         } else if (op == "cr") {
             closeRecord(s.current, num());
         } else if (op == "q") {

@@ -70,6 +70,7 @@ import startup_render  # noqa: E402
 import startup_effect  # noqa: E402
 import startup_resload  # noqa: E402
 import startup_archive  # noqa: E402
+import startup_frame_draw  # noqa: E402
 import startup_prim  # noqa: E402
 import startup_romfs  # noqa: E402
 import startup_byaml  # noqa: E402
@@ -148,7 +149,7 @@ SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_ima
                          'tests/objects/effect_ops.h',
                          'tests/objects/startup_resload.py', 'tests/objects/resload_ops.h',
                          'tests/objects/startup_archive.py', 'tests/objects/archive_ops.h',
-                         'tests/objects/startup_prim.py', 'tests/objects/prim_ops.h', 'tests/objects/prim_image.h',
+                         'tests/objects/startup_prim.py', 'tests/objects/startup_frame_draw.py', 'tests/objects/frame_draw_ops.h', 'tests/objects/prim_ops.h', 'tests/objects/prim_image.h',
                          'src/game/graphics/primitive_renderer.h', 'src/game/sdk/gr_shader_full.h',
                          'src/game/sdk/gr_render_parts.h', 'src/game/sdk/gr_texture.h', 'src/game/sdk/h3d_model.h', 'src/game/sdk/h3d_animation.h', 'src/game/graphics/primitive_util.h',
                          'tests/objects/startup_byaml.py', 'tests/objects/byaml_ops.h', 'tests/objects/course_read.py', 'tests/objects/course_ops.h', 'tests/objects/stage_read.py', 'tests/objects/stage_ops.h', 'tests/objects/kind_ready.py', 'tests/objects/kind_ops.h', 'tests/objects/camera_read.py', 'tests/objects/camera_ops.h', 'tests/objects/actor_make.py', 'tests/objects/actor_ops.h', 'tests/objects/quiet_actor.h', 'src/game/common/camera_area.h', 'src/game/common/stage_file.h', 'src/game/common/stage_object.h', 'src/game/common/entry_actor.h', 'src/game/common/actors.h', 'src/game/common/byaml_iter.h'] + ROM_SOURCES + ROM_HEADERS
@@ -203,7 +204,7 @@ NOT_PORTED = [0x0049F6F4,
               0x00489CA0,   # +0x2C, +0x30, +0x34 and +0x48 (file_device.cpp)
               # what each race runs as it ends (world_objects.cpp)
               0x00171C1C, 0x001720D0, 0x00171F08, 0x001718C8, 0x001721F4, 0x00171D64,
-              0x0014B788, 0x0014C804,   # the render task's slots +0x60 and +0x68 (task_scene.cpp)
+              0x0014B788, 0x0014C108, 0x0014C804,   # the render task's slots +0x60, +0x64 and +0x68 (task_scene.cpp)
               # what its calc calls: the effects, the scene, 0x0070BD68's, and the parts of the cameras' (calc_parts.cpp)
               0x004C8F04, 0x001B9410, 0x004AB57C, 0x00273210, 0x0026F910, 0x001B74C0, 0x0026FB60, 0x00270D04, 0x004CEF4C,
               0x004D033C, 0x002330A4, 0x002331F0, 0x002333F4, 0x00233450, 0x004CEAF0, 0x00504804, 0x00564B90, 0x00169A80, 0x00168E9C,
@@ -224,7 +225,8 @@ NOT_PORTED = [0x0049F6F4,
               0x00402110, 0x00402B98, 0x00403848, 0x005036A0, 0x0067F578,   # drawing no layout asks for (drawer*.cpp)
               0x004E9A08, 0x0025BF64,   # the sound system's parts of the frame (sound_system.cpp)
               0x0019CDBC,   # the StreetPass managers' shadows from a save (streetpass.cpp)
-              0x00323180, 0x0032259C, 0x00322880]   # the frame's slots +0x68, +0x78 and +0x7C (app_framework.cpp)
+              0x0032259C, 0x00322880]   # the frame's slots +0x78 and +0x7C (app_framework.cpp)
+FRAME_SLOTS = (0x00323180, 0x0032259C, 0x00322880)   # its slots +0x68, +0x78 and +0x7C, which 'gframe' answers
 HOST_ENDIAN = 0x007166E0
 RUN_END = 0x004A13A8                                # the run's call of slot +0x2C, where the port stops
 THREAD_CREATE, TASK_FIRST = 0x00104248, 0x0049E064   # nn::os's thread start; the part that makes the first task
@@ -355,6 +357,7 @@ class _Original:
         self.hooks.append(self.uc.hook_add(UC_HOOK_CODE, self._wrap(self.on_halt), None, 0x0010C1B8, 0x0010C1B8))
         self.hooks.append(self.uc.hook_add(UC_HOOK_CODE, self._wrap(self.on_thread_exit), None, THREAD_EXIT,
                                            THREAD_EXIT))
+        self.hooks.append(self.uc.hook_add(UC_HOOK_CODE, self._frame_slot, None, FRAME_SLOTS[0], FRAME_SLOTS[0]))
         for a in NOT_PORTED:
             self.hooks.append(self.uc.hook_add(UC_HOOK_CODE, self._not_ported, None, a, a))
         self.kernel = ctr_kernel.Kernel(self.uc, TLS)
@@ -383,6 +386,7 @@ class _Original:
         self.rom = startup_romfs.RomHooks(self, Fault)
         self.resload = startup_resload.ResLoad(self, DEVICE, DEVICE_SIZE, ROOTS, Fault)
         self.archive = startup_archive.Archive(self, Fault)
+        self.frame_draw = startup_frame_draw.FrameDrawOps(self)
         self.prim = startup_prim.PrimOps(self, NAME, HEAP_MGR_PTR, DEVICE, DEVICE_SIZE, ROOTS, Fault)
         self.byaml = startup_byaml.ByamlOps(self, HEAP_MGR_PTR)
         self.course = course_read.CourseOps(self, NAME, HEAP_MGR_PTR, DEVICE, DEVICE_SIZE)
@@ -488,16 +492,21 @@ class _Original:
     def on_thread_exit(self):
         self.kernel.thread_exit()
 
+    def _frame_slot(self, uc, pc, size, user):   # 'gframe': the frame's slots answered
+        if self.frame158 is None:
+            return
+        fw = self.u32(FRAMEWORK)
+        self.calls.append('F%x,%x,%x,%x' % (pc, self.o.read(fw + 0x158, 1)[0], self.u32(self.u32(MGR + 0x9C)),
+                                            self.u32(self.u32(0x00715160) + 0x14)))
+        if pc == 0x00322880:
+            self.o.write(fw + 0x158, bytes([self.frame158]))
+        uc.reg_write(self.A.UC_ARM_REG_PC, uc.reg_read(self.A.UC_ARM_REG_LR))
+
     def _not_ported(self, uc, pc, size, user):
         if pc in self.until:   # the test's call ends here (call_until())
             return
-        if self.frame158 is not None and pc in NOT_PORTED[-3:]:   # 'gframe': the frame's slots answered
-            fw = self.u32(FRAMEWORK)
-            self.calls.append('F%x,%x,%x,%x' % (pc, self.o.read(fw + 0x158, 1)[0], self.u32(self.u32(MGR + 0x9C)),
-                                                self.u32(self.u32(0x00715160) + 0x14)))
-            if pc == 0x00322880:
-                self.o.write(fw + 0x158, bytes([self.frame158]))
-            uc.reg_write(self.A.UC_ARM_REG_PC, uc.reg_read(self.A.UC_ARM_REG_LR))
+        if self.frame158 is not None and pc in FRAME_SLOTS:
+            self._frame_slot(uc, pc, size, user)
             return
         if self.sound_parts and pc in (0x004E9A08, 0x0025BF64):   # 'pcalc' and 'atick' answer them
             self.calls.append('M%x,%x' % (pc, self.reg(0)))
@@ -998,7 +1007,7 @@ class _Original:
             self.call(0x00601390, [])
             self.put(MGR + 0x9C, kept)
             answer = '%d,%x,%x' % (self.u32(MGR + 0xA0) != 0, self.o.read(MGR + 0x11, 1)[0], self.o.read(MGR + 0x12, 1)[0])
-        elif kind == 'gframe':   # one whole frame (0x00322460), its three slots with no port answered: the framework's
+        elif kind == 'gframe':   # one whole frame (0x00322460), its three slots answered: the framework's
             # +0x28, +0x14C, what slot +0x7C leaves at +0x158, +0x124; the frame's block's next record to send, records
             # and mode (the first F: left as they are); the GPU manager busy; the graphics library running
             fw, v = self.u32(FRAMEWORK), args + [0] * (9 - len(args))
@@ -1148,6 +1157,8 @@ class _Original:
             return self.actors.op(kind, rest)
         if kind in startup_archive.OPS:   # startup_archive.py
             return self.archive.op(kind, rest)
+        if kind in startup_frame_draw.OPS:   # startup_frame_draw.py
+            return self.frame_draw.op(kind, rest)
         if kind in startup_prim.OPS:   # startup_prim.py
             return self.prim.op(kind, rest)
         if kind in startup_soundcmd.OPS:   # startup_soundcmd.py

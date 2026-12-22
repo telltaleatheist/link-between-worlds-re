@@ -11,6 +11,7 @@
 #include "game/sdk/os_memory.h"
 #include "game/sead/exp_heap.h"
 #include "game/sead/heap.h"
+#include "game/sead/method_tree.h"
 #include "game/sound/sound_system.h"
 
 namespace albw {
@@ -191,11 +192,17 @@ void AppFramework::frame() {
     display->acquire();
     gpu::selectBlock(blocks128[m148]);
     calc();     // slot +0x6C
-    slot68();
-    slot78();
+    const auto slot = [this](uint32_t address, void (AppFramework::*own)()) {
+        if (sFrameSlot)
+            sFrameSlot(this, address);
+        else
+            (this->*own)();
+    };
+    slot(0x00323180, &AppFramework::drawScreens);   // +0x68
+    slot(0x0032259C, &AppFramework::slot78);
     display->release();
     m158 = 0;
-    slot7C();
+    slot(0x00322880, &AppFramework::slot7C);
     display->acquire();
     if (!m158)
         m158 = 1;
@@ -222,7 +229,63 @@ void AppFramework::calc() {
     Singleton007125B0::sInstance->wakeAll();   // main has made it
 }
 
-void (*AppFramework::sFrameSlot)(AppFramework*, uint32_t) = [](AppFramework*, uint32_t address) { notPorted(address); };
+void (*AppFramework::sFrameSlot)(AppFramework*, uint32_t) = nullptr;
+void AppFramework::slot78() { notPorted(0x0032259C); }
+void AppFramework::slot7C() { notPorted(0x00322880); }
+
+// 0x00323180
+void AppFramework::drawScreens() {
+    // sead's DynamicCast to the dual-screen manager (its type record 0x0072766C)
+    auto* const trees = dynamic_cast<sead::MethodTreeMgr49546C*>(methodTreeMgr);
+    display::selectTarget(m11C);
+    clearLayer(0xC);
+    if (!trees)
+        originalFaults(0x00490B68, "no dual-screen method tree manager: its tree's lock is read through null");
+    trees->topRootDraw.call();     // 0x0049A020
+    copyTop();
+    display::selectTarget(m11C);
+    clearLayer(0xF);
+    trees->rightRootDraw.call();   // 0x00490B58
+    copyRight();
+    if (!m189) {
+        display::selectTarget(m120);
+        clearLayer(9);
+        trees->btmRootDraw.call();   // 0x0049A018
+        copyBottom();
+    }
+    display::selectTarget(m11C);
+}
+
+// 0x00496358
+void AppFramework::clearLayer(int32_t layer) {
+    if ((layer == 9 && !(m168 & 4)) || (layer == 0xC && !(m168 & 1)) || (layer == 0xF && !(m168 & 2)))
+        return;
+    display::selectTarget(screenTarget(layer));   // slot +0x18
+    const float color[4] = {createArg.m24, createArg.m28, createArg.m2C, createArg.m30};
+    display::currentTarget()->clear(7, color, 1.0f, 0);   // 0x0049F3C4
+}
+
+namespace {
+
+// This frame's of a screen's three buffers, read at `pc`. For a +0x124 above 2, which the frame never leaves, the
+// original reads the word after the three.
+uint32_t frameBuffer(const uint32_t (&buffers)[3], uint32_t frame, uint32_t pc) {
+    if (frame > 2)   // FIX (A)
+        originalFaults(pc, "a frame above 2: a buffer's id read past the three");
+    return buffers[frame];
+}
+
+}  // namespace
+
+void AppFramework::copyTop() {
+    display::copyScreen(frameBuffer(buffers130, m124, 0x0049AAE8), screens, int32_t(createArg.m10), int32_t(createArg.m14), 0x500, 0);
+}
+void AppFramework::copyRight() {
+    display::copyScreen(frameBuffer(buffers15C, m124, 0x0049AE78), screens, int32_t(createArg.m10), int32_t(createArg.m14), 0x500, 0);
+}
+void AppFramework::copyBottom() {
+    display::copyScreen(frameBuffer(buffers13C, m124, 0x0049AAB0), screens, int32_t(createArg.m18), int32_t(createArg.m1C), 0x500, 0);
+}
 
 // 0x00103198
 void AppFramework::selectDisplayMode(bool second) {

@@ -573,8 +573,9 @@ interrupts do; `src/app/main.cpp` sets the hook). Nothing drives the clock's ste
 | after | on the third frame, once the wait has set +0x28 to 1, the LCDs shown (0x00104914: the GSP's SetLcdForceBlack with 0) and +0x28 set to 2; +0x14C counted up to 3 |
 
 Slot +0x6C (0x00323164, over 0x00496734) is the calc: the task manager's beforeCalc, the calc tree (RootCalc, with every
-task's calc under it), its afterCalc, then the threads waiting on the singleton at 0x007125B0 woken. Slots +0x68
-(0x00323180), +0x78 (0x0032259C) and +0x7C (0x00322880) are not ported: the program stops at the first. The third counts
+task's calc under it), its afterCalc, then the threads waiting on the singleton at 0x007125B0 woken. Slot +0x68
+(0x00323180) draws the screens (docs/startup-world.md, "The frame's drawing"); the program stops at its first draw. Slots
++0x78 (0x0032259C) and +0x7C (0x00322880) are not ported. The second counts
 the vblanks (0x402) passed since +0xA0, so the frame's wait for the refresh is there. `startup_main_loop` runs whole
 frames on both sides with the three answered.
 
