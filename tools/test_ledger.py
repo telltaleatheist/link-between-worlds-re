@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The test ledger: a test that passed is not run again on the same code.
 
-    tools/test_ledger.py run [--tests a,b,...] [--force] [--reason TEXT] [--mem-gb N] [--secs N]
+    tools/test_ledger.py run [--tests a,b,...] [--force] [--reason TEXT] [--jobs N] [--mem-gb N] [--secs N]
     tools/test_ledger.py status [--tests a,b,...]
     tools/test_ledger.py selftest
 
@@ -15,8 +15,8 @@ against (its SHA-1: the original is the other side of every comparison). A chang
 or sources marks only that test "not run on this code"; a change to the harness marks them all.
 
 `run` skips each requested test (all of them, without --tests) whose last result on this fingerprint is a pass, runs
-the rest in one process under tests/differential/run_capped.py (ALBW_TEST names them), and adds one line to the ledger
-for each `ok` or `FAIL` the runner prints. A test that failed, or never ran on this code, runs. --force runs them all
+the rest side by side (tools/test_jobs.py: --jobs at once), each job under tests/differential/run_capped.py (ALBW_TEST
+names its tests), and adds one line to the ledger for each `ok` or `FAIL` the runner prints. A test that failed, or never ran on this code, runs. --force runs them all
 and marks its lines "forced", with the --reason it requires. Two runs need a --reason too, logged on their lines: one
 without --tests (the whole suite) and one the ledger estimates at 30 minutes or more (the sum of each test's last
 recorded time, from any code; a test with no time recorded counts as none).
@@ -42,8 +42,8 @@ import hashlib
 import importlib.util
 import json
 import os
-import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -59,15 +59,15 @@ TOOL_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import cxx_standard  # noqa: E402
 import source_closure  # noqa: E402
+import test_jobs  # noqa: E402
 RUNNER = 'tests/differential/run_tests.py'
 HARNESS_DIRS = ('tests/differential', 'tests/native')
 # Harness files that are not in any fingerprint. run_capped.py only watches a run and kills it: the runner gets the
 # ledger's output, environment, folder and arguments unchanged, and run_capped prints nothing but `run_capped:` lines,
-# which RESULT_LINE never reads. So a change to it can make a run fail (killed, or a non-zero exit) but never make a
+# which test_jobs.RESULT_LINE never reads. So a change to it can make a run fail (killed, or a non-zero exit) but never make a
 # failing test read `ok`; it does not reach what a test checks, and changing it does not send every test back to
 # "not run". A change that breaks those conditions (filtering the output, setting the environment) puts it back here.
 NOT_FINGERPRINTED = {'tests/differential/run_capped.py'}
-RESULT_LINE = re.compile(r'^(ok|FAIL)\s+(\S+)\s*$')
 LONG_RUN_SECS = 30 * 60
 
 
@@ -310,13 +310,9 @@ def append_ledger(path, rows):
             fcntl.flock(f, fcntl.LOCK_UN)
 
 
-def estimate_secs(rows, repo, tests):
-    """The sum of each test's last recorded time in this repo, on any code (none recorded: 0)."""
-    last = {}
-    for r in rows:
-        if r.get('repo') == repo and 'secs' in r:
-            last[r['test']] = r['secs']
-    return sum(last.get(t, 0) for t in tests)
+def last_secs(rows, repo):
+    """{test: its last recorded time in this repo, on any code}."""
+    return {r['test']: r['secs'] for r in rows if r.get('repo') == repo and 'test' in r and 'secs' in r}
 
 
 def last_results(rows, test, fp):
@@ -412,54 +408,62 @@ def cmd_run(args, root):
     if not to_run:
         print('test_ledger: all %d passed on this code; nothing run' % len(requested))
         return 0
-    est = estimate_secs(rows_before, repo, to_run)
+    secs = last_secs(rows_before, repo)
+    est = sum(secs.get(t, 0) for t in to_run)
     if est >= LONG_RUN_SECS and not reason:
         die('%d to run, about %.0f min from their last times: a run of 30 min or more needs --reason "why" '
             '(it goes in the ledger)' % (len(to_run), est / 60))
     env = dict(os.environ)
     env.pop('ALBW_TEST', None)
-    every = set(to_run) == set(tests)
-    if not every:
-        env['ALBW_TEST'] = ','.join(to_run)
     env.setdefault('SDL_VIDEO_DRIVER', 'dummy')
     env.setdefault('SDL_AUDIO_DRIVER', 'dummy')
     if args.force:
         print('test_ledger: --force: %d run whatever the ledger says; logged as forced: %s' % (len(to_run), reason))
-    capped = root / 'tests' / 'differential' / 'run_capped.py'
-    cmd = [sys.executable, str(capped), '--mem-gb', str(args.mem_gb), '--secs', str(args.secs), '--',
-           python_for(root), str(root / RUNNER)] + (['--all'] if every else [])
-    proc = subprocess.Popen(cmd, env=env, cwd=str(root), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                            text=True, errors='replace', bufsize=1)
+    jobs = test_jobs.split(WorkTree(root).read, tests, to_run, secs)
     commit = git(root, 'rev-parse', '--short=12', 'HEAD')
     run_id = '%s-%d' % (utc_now().strftime('%Y%m%dT%H%M%SZ'), os.getpid())
     seen = {}
-    mark = time.monotonic()
-    for line in proc.stdout:
-        m = RESULT_LINE.match(line.rstrip('\n'))
-        if m and m.group(2) in fps:   # recorded before anything else, so a run stopped later keeps it
-            t, now_m = m.group(2), time.monotonic()
-            row = {'test': t, 'repo': repo, 'fingerprint': fps[t], 'result': m.group(1), 'time': local_now(),
-                   'commit': commit, 'secs': round(now_m - mark, 2), 'run': run_id, 'of': len(to_run)}
-            if reason:
-                row['reason'] = reason
-            if args.force:
-                row['forced'] = True
-            append_ledger(path, [row])
-            seen[t] = m.group(1)
-            mark = now_m
-        sys.stdout.write(line)
-        if m:
-            sys.stdout.flush()
-    code = proc.wait()
-    append_ledger(path, [{'run': run_id, 'repo': repo, 'commit': commit, 'ended': local_now(), 'recorded': len(seen),
-                          'of': len(to_run), 'exit': code}])
+
+    def record(t, result, took):
+        row = {'test': t, 'repo': repo, 'fingerprint': fps[t], 'result': result, 'time': local_now(), 'commit': commit,
+               'secs': took, 'run': run_id, 'of': len(to_run)}
+        if reason:
+            row['reason'] = reason
+        if args.force:
+            row['forced'] = True
+        append_ledger(path, [row])
+        seen[t] = result
+
+    def emit(text):
+        sys.stdout.write(text)
+        sys.stdout.flush()
+    emit('test_ledger: %d tests in %d jobs, %d at once, about %.0f min of test time\n'
+         % (len(to_run), len(jobs), min(args.jobs, len(jobs)), est / 60))
+    run = test_jobs.Run(root, run_id, jobs, args.jobs,
+                        test_jobs.capped_command(root, python_for(root), RUNNER, args.mem_gb, args.secs), env,
+                        path.with_name(path.name + '.slots'), record, emit)
+    test_jobs.stop_on_signals()
+    started = time.monotonic()
+    try:
+        run.go()
+    except KeyboardInterrupt:
+        print('test_ledger: stopped: %d of %d recorded in %s' % (len(seen), len(to_run), path))
+        return 130
+    wall = time.monotonic() - started
     missing = [t for t in to_run if t not in seen]
+    append_ledger(path, [{'run': run_id, 'repo': repo, 'commit': commit, 'ended': local_now(), 'recorded': len(seen),
+                          'of': len(to_run), 'exit': run.code, 'jobs': args.jobs, 'wall': round(wall, 1)}])
     failed = [t for t, r in seen.items() if r != 'ok']
-    print('test_ledger: %d recorded in %s; %d failed%s%s' % (
-        len(seen), path, len(failed),
-        '; not reported (left out, or the run stopped): ' + ', '.join(missing) if missing else '',
-        '; run_capped exit %d' % code if code else ''))
-    return 1 if failed or missing or code else 0
+    trouble = list(run.trouble)
+    if len(seen) + len(missing) != len(to_run):
+        trouble.append('%d recorded and %d missing are not the %d asked for' % (len(seen), len(missing), len(to_run)))
+    for line in trouble:
+        print('test_ledger: ' + line)
+    print('test_ledger: %d of %d recorded in %s; %d failed%s%s; %.1f min, largest job %.2f GB' % (
+        len(seen), len(to_run), path, len(failed),
+        '; not reported (their job stopped): ' + ', '.join(missing) if missing else '',
+        '; a job exited %d' % run.code if run.code else '', wall / 60, run.peak))
+    return 1 if failed or missing or trouble or run.code else 0
 
 
 # carry: the move of passes across a harness change that cannot alter what a test computes (first for ALBW-201, when
@@ -577,9 +581,21 @@ for n, (m, s) in sorted(TESTS.items()):
     if want and n not in want:
         continue
     ok = (root / s[0]).read_text().strip() != 'broken'
+    log = root / 'order.log'
+    with open(log, 'a') as f:
+        f.write('+%s %d\n' % (n, os.getpid()))
+    if (root / ('die_' + n)).exists():   # a job that ends with no result
+        os._exit(0)
+    if (root / 'slow').exists():
+        print('   %s one' % n, flush=True)
+        time.sleep(0.4)
+        print('   %s two' % n, flush=True)
     while (root / ('hold_' + n)).exists():   # a test that does not end while its file is there
         time.sleep(0.05)
     print('%s %s' % ('ok  ' if ok else 'FAIL', n), flush=True)
+    print('     1 checks, 0 failed, 0.0 s', flush=True)
+    with open(log, 'a') as f:
+        f.write('-%s %d\n' % (n, os.getpid()))
     bad += not ok
 sys.exit(1 if bad else 0)
 '''
@@ -614,6 +630,103 @@ def stopped_run_selftest(root, ledger, me, quiet, check):
           and (new[1]['recorded'], new[1]['of'], new[1]['exit']) == (1, 1, 0), r.stdout + str(new))
     out = subprocess.run(me + ['status', '--tests', 'beta'], **quiet).stdout
     check('status names no run that ended', 'beta: passed' in out and 'no end marker' not in out, out)
+
+
+def _gone(pid):
+    try:
+        os.kill(pid, 0)
+        return False
+    except ProcessLookupError:
+        return True
+
+
+def _wait(until, secs=15):
+    limit = time.monotonic() + secs
+    while not until() and time.monotonic() < limit:
+        time.sleep(0.05)
+    return until()
+
+
+def jobs_selftest(root, ledger, me, quiet, check):
+    """Side by side (tools/test_jobs.py): the split, a job that dies, a stop partway, the machine limit, the output."""
+    order = root / 'order.log'
+    before = {f: (root / f).read_text() for f in ('src/a.txt', 'src/b.txt', 'src/d.cpp', 'tests/leaf/e_run.py')}
+
+    def fresh(text):   # every test unrun again
+        for f, was in before.items():
+            (root / f).write_text(was + ('// %s\n' if f.endswith('.cpp') else '# %s\n') % text)
+        if order.is_file():
+            order.unlink()
+
+    def run(*a, **env):
+        return subprocess.run(me + ['run', '--reason', 'jobs'] + list(a), **dict(quiet, env=dict(quiet['env'], **env)))
+
+    def log():
+        return order.read_text().splitlines() if order.is_file() else []
+    tests = {t: {'module': m, 'sources': s} for t, m, s in (
+        ('one', 'm1.py', ['h1.py']), ('two', 'm2.py', ['h1.py', 'h2.py']), ('three', 'm3.py', ['h2.py']),
+        ('four', 'm4.py', []), ('five', 'm4.py', []), ('six', 'm5.py', ['c.py', 'h1.py']), ('seven', 'm5.py', ['c.py', 'h1.py']))}
+    text = {'h1.py': b'native.compiler()', 'h2.py': b'native.compiler()', 'c.py': b'cached_build(x)'}
+    jobs = test_jobs.split(text.get, tests, list(tests), {'four': 9, 'seven': 5})
+    check('tests that share a build are one job, also through a third; a cached build\'s go alone; the longest first',
+          [j.tests for j in jobs] == [['four', 'five'], ['seven'], ['one', 'two', 'three'], ['six']], jobs)
+    for what, bad in (('dropped', [['one']]), ('doubled', [['one', 'two'], ['two']]), ('added', [['one', 'two', 'six']])):
+        try:
+            test_jobs.check_split([test_jobs.Job(ts, 0) for ts in bad], ['one', 'two'])
+            caught = False
+        except RuntimeError:
+            caught = True
+        check('a split with a test %s is refused' % what, caught)
+    everyone = 'alpha,beta,delta,epsilon'
+    fresh('slow')
+    (root / 'slow').write_text('')
+    r = run('--tests', everyone)
+    (root / 'slow').unlink()
+    out = r.stdout.splitlines()
+    together = all(out[i:i + 4] == ['   %s one' % n, '   %s two' % n, 'ok   ' + n, '     1 checks, 0 failed, 0.0 s']
+                   for n in everyone.split(',') for i in [out.index('   %s one' % n) if '   %s one' % n in out else 0])
+    first_end = next((i for i, l in enumerate(log()) if l[0] == '-'), 0)
+    check('four tests run side by side, each one\'s lines together', r.returncode == 0 and '4 of 4 recorded' in r.stdout and
+          together and first_end > 1, r.stdout + str(log()))
+    fresh('die')
+    (root / 'die_beta').write_text('')
+    r = run('--tests', everyone)
+    (root / 'die_beta').unlink()
+    check('a job that dies without a result fails the run and is named, though it exits 0', r.returncode == 1 and
+          '3 of 4 recorded' in r.stdout and 'without a result for: beta' in r.stdout and
+          'not reported (their job stopped): beta' in r.stdout, r.stdout)
+    if not test_jobs.fcntl:
+        print('     (no machine-wide limit and no parent watch on this system: not checked)')
+        return
+    fresh('limit')
+    (root / 'slow').write_text('')
+    r = run('--tests', everyone, ALBW_TEST_MACHINE_JOBS='1')
+    (root / 'slow').unlink()
+    check('the machine limit holds: with 1 no two jobs overlap', r.returncode == 0 and len(log()) == 8 and
+          all(a[0] == '+' and b[0] == '-' and a[1:] == b[1:] for a, b in zip(log()[::2], log()[1::2])), r.stdout + str(log()))
+    for how, sig in (('stopped', 'SIGTERM'), ('killed outright', 'SIGKILL')):
+        fresh(how)
+        holds = [root / 'hold_beta', root / 'hold_delta']
+        for h in holds:
+            h.write_text('')
+        p = subprocess.Popen(me + ['run', '--reason', 'jobs', '--tests', 'alpha,beta,delta'], cwd=quiet['cwd'],
+                             env=dict(quiet['env'], ALBW_TEST_MACHINE_JOBS='3'), stdout=subprocess.PIPE, text=True)
+        try:
+            _wait(lambda: len(log()) == 4)
+            pids = [int(l.split()[1]) for l in log() if l.split()[0] in ('+beta', '+delta')]
+            p.send_signal(getattr(signal, sig))
+            p.communicate(timeout=30)
+            over = _wait(lambda: all(map(_gone, pids)))
+            check('a run %s partway takes its jobs\' processes with it' % how, len(pids) == 2 and over, (pids, log()))
+        finally:
+            for h in holds:
+                h.unlink()
+        r = subprocess.run(me + ['status', '--tests', 'alpha,beta,delta'], **quiet)
+        check('and keeps what had ended', 'alpha: passed' in r.stdout and 'beta: not run' in r.stdout and
+              'delta: not run' in r.stdout and '1 of its 3 tests recorded' in r.stdout, r.stdout)
+        r = run('--tests', 'alpha,beta,delta', ALBW_TEST_MACHINE_JOBS='1')
+        check('its places in the machine limit are free again, and the rest runs', r.returncode == 0 and
+              '2 of 2 recorded' in r.stdout and not list((root / 'build/difftests/jobs').iterdir()), r.stdout)
 
 
 def includes_selftest(root, run, lines, check):
@@ -738,7 +851,7 @@ def carry_selftest(tmp, check):
         (root / d).mkdir(parents=True)
     here = Path(__file__).resolve()
     shutil.copy(here.parent.parent / 'tests/differential/run_capped.py', root / 'tests/differential/run_capped.py')
-    for helper in ('test_ledger.py', 'cxx_standard.py', 'source_closure.py'):
+    for helper in ('test_ledger.py', 'cxx_standard.py', 'source_closure.py', 'test_jobs.py'):
         shutil.copy(here.parent / helper, root / 'tools' / helper)
     (root / RUNNER).write_text(SELF_RUNNER)
     for n in ('test_a.py', 'test_b.py', 'test_d.py'):
@@ -881,7 +994,7 @@ def submodule_selftest(tmp, check):
         (root / d).mkdir(parents=True)
     here = Path(__file__).resolve()
     shutil.copy(here.parent.parent / 'tests/differential/run_capped.py', root / 'tests/differential/run_capped.py')
-    for helper in ('test_ledger.py', 'cxx_standard.py', 'source_closure.py'):
+    for helper in ('test_ledger.py', 'cxx_standard.py', 'source_closure.py', 'test_jobs.py'):
         shutil.copy(here.parent / helper, root / 'tools' / helper)
     (root / RUNNER).write_text(SELF_RUNNER)
     for n in ('test_a.py', 'test_b.py', 'test_d.py'):
@@ -956,7 +1069,7 @@ def selftest():
         env = dict(os.environ, ALBW_TEST_LEDGER=str(tmp / 'ledger.jsonl'), ALBW_CODE_BIN=str(fake))
         quiet = dict(capture_output=True, text=True, cwd=str(root), env=env)
         # the ledger finds the project from its own place: copy it in
-        for helper in ('test_ledger.py', 'cxx_standard.py', 'source_closure.py'):
+        for helper in ('test_ledger.py', 'cxx_standard.py', 'source_closure.py', 'test_jobs.py'):
             shutil.copy(Path(__file__).resolve().parent / helper, root / 'tools' / helper)
         me = [sys.executable, str(root / 'tools/test_ledger.py')]
 
@@ -1026,6 +1139,7 @@ def selftest():
         check('status says what passed on this code and what did not', r.returncode == 0 and
               'beta: passed' in r.stdout and 'alpha: not run' in r.stdout, r.stdout)
         stopped_run_selftest(root, tmp / 'ledger.jsonl', me, quiet, check)
+        jobs_selftest(root, tmp / 'ledger.jsonl', me, quiet, check)
         includes_selftest(root, run, lines, check)
         imports_selftest(root, run, check)
         carry_selftest(tmp, check)
@@ -1050,7 +1164,10 @@ def main():
                                             '30 min or more; written to the ledger')
             p.add_argument('--local-ledger', action='store_true',
                            help='use the repo\'s own ledger when ALBW_TEST_LEDGER is not set (otherwise the run is refused)')
-            p.add_argument('--mem-gb', type=float, default=4)
+            p.add_argument('--jobs', type=int, default=test_jobs.DEFAULT_JOBS,
+                           help='how many jobs at once (default %d; %d over every run on the machine)'
+                                % (test_jobs.DEFAULT_JOBS, test_jobs.MACHINE_JOBS))
+            p.add_argument('--mem-gb', type=float, default=4, help='the memory cap of each job')
             p.add_argument('--secs', type=float, default=1800)
     p = sub.add_parser('carry', help='carry passes across a harness change that cannot alter what a test computes (the lead runs it)')
     p.add_argument('--from', dest='base', required=True, help='the commit whose passes are carried')
@@ -1061,6 +1178,8 @@ def main():
     p.add_argument('--dry-run', action='store_true', help='say what would be carried, write nothing')
     sub.add_parser('selftest')
     args = ap.parse_args()
+    if args.cmd == 'run' and args.jobs < 1:
+        die('--jobs is at least 1')
     if args.cmd == 'selftest':
         return selftest()
     if args.cmd == 'carry':

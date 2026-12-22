@@ -116,7 +116,21 @@ every piece's first unwritten byte leaves startup_file_devices passing; the same
   (stopped, or still going) and how many of its tests it recorded.
 - Start a long run detached, in a session of its own (`setsid`; on macOS, Python's `subprocess.Popen(...,
   start_new_session=True)`), so it outlives the terminal or program that started it.
-- Every run is capped (`--mem-gb`, default 4, and `--secs`, default 1800) by `tests/differential/run_capped.py`. The cap
+- **Side by side.** `run` splits its tests into jobs (`tools/test_jobs.py`) and runs `--jobs` of them at once (default 6),
+  the longest first by each test's last recorded time. A job is one runner process with a memory cap, a time limit and
+  a build folder of its own, so no two jobs write the same program.
+  - Tests that declare the same file holding a compile command share a build and stay in one job, one after another. A
+    test that declares a cached build (`tests/objects/build_cache.py`) is a job by itself: the built program is copied
+    from job to job. A test that declares neither stays with its module's.
+  - Every requested test is in exactly one job, checked before the run. A job that ends without a result for one of its
+    tests fails the run, whatever its exit code, and is named.
+  - Over the whole machine at most 12 jobs run at once (`ALBW_TEST_MACHINE_JOBS`), for every run that shares a ledger:
+    each holds a lock on a file in `<ledger>.slots/`, which the system releases when the job's processes are gone,
+    however they ended. Windows has no such limit.
+  - Stopping a run stops its jobs' processes, a `kill -9` of the ledger included (`run_capped.py --parent`; not on
+    Windows).
+  - A test must not fail because other tests run beside it: that is a bug in the test, not a reason to run it again.
+- Each job of a run is capped (`--mem-gb`, default 4, and `--secs`, default 1800) by `tests/differential/run_capped.py`. The cap
   counts the run's whole family: its process group, every descendant (a process that starts a session of its own, as
   REA does with Ghidra's JVM, included) and anything it left behind that is still the same process, and kills all of it
   past a limit or when the run ends. It only watches and kills, so the ledger leaves it out of the fingerprints
@@ -127,7 +141,7 @@ every piece's first unwritten byte leaves startup_file_devices passing; the same
   commit. It refuses unless the harness differs from the base only in the allowed files, and per test unless its module
   and sources read the same; each carried row names the allowed files and the reason. Carry is a judgment on the diff:
   only the lead runs it, after reading the change. `run_tests.py` itself refuses to run with no `ALBW_TEST` unless
-  `--all` is given (the ledger passes it for a whole run), so a mistyped flag never starts every test.
+  `--all` is given (the ledger always names its tests), so a mistyped flag never starts every test.
 - The ledger is `$ALBW_TEST_LEDGER` (one file shared by all checkouts on a machine), else `build/test-ledger.jsonl`. Every
   `run` and `status` prints `ledger: <path>` on its first line. `run` is refused without `ALBW_TEST_LEDGER` unless
   `--local-ledger` is given (for a throwaway checkout), because a private ledger makes tests that already passed look unrun;

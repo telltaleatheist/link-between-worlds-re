@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run a test with a memory cap and a wall-clock limit.
 
-    python3 tests/differential/run_capped.py [--mem-gb 4] [--secs 1800] [--log FILE] -- cmd args...
+    python3 tests/differential/run_capped.py [--mem-gb 4] [--secs 1800] [--log FILE] [--parent PID] -- cmd args...
 
 macOS does not enforce `ulimit -v`, so this polls the resident size (ps) of
 the child's whole family twice a second and kills the family past either
@@ -13,7 +13,8 @@ that exited is counted and killed too. With --log, the size is written every
 10 s, to see where a run grows. Exit code: the child's (128 + N when signal N
 killed it), or 124 on timeout, 125 over the memory cap. Ctrl+C, SIGTERM or
 SIGHUP to the wrapper kill the family too, and whatever of it is left when the
-child ends is killed then.
+child ends is killed then. With --parent, so does the end of that process, this
+one's parent, however it ended (POSIX; exit 130).
 
 It only watches and kills: the child gets this process's output, environment,
 folder and arguments as they are, and this prints nothing but `run_capped:`
@@ -184,7 +185,7 @@ def stop(signum, frame):
 
 def main():
     argv = sys.argv[1:]
-    mem_gb, secs, log = 4.0, 1800.0, None
+    mem_gb, secs, log, parent = 4.0, 1800.0, None, None
     while argv and argv[0] != '--':
         flag, val = argv[0], argv[1]
         argv = argv[2:]
@@ -194,6 +195,8 @@ def main():
             secs = float(val)
         elif flag == '--log':
             log = open(val, 'a')
+        elif flag == '--parent' and not WINDOWS:
+            parent = int(val)
     cmd = argv[1:]
     for sig in (signal.SIGTERM, getattr(signal, 'SIGHUP', None)):
         if sig is not None:
@@ -202,7 +205,7 @@ def main():
     job = Job(child) if WINDOWS else Family(child)
     started = time.time()
     try:
-        code, t0, peak = watch(child, mem_gb, secs, log, job)
+        code, t0, peak = watch(child, mem_gb, secs, log, job, parent)
     except KeyboardInterrupt:
         code, t0, peak = 130, started, 0
         print('run_capped: interrupted, killing the test', file=sys.stderr, flush=True)
@@ -218,7 +221,7 @@ def main():
     return code
 
 
-def watch(child, mem_gb, secs, log, job=None):
+def watch(child, mem_gb, secs, log, job=None, parent=None):
     t0 = last_log = time.time()
     peak = 0
     code = None
@@ -227,6 +230,10 @@ def watch(child, mem_gb, secs, log, job=None):
         code = child.poll()
         if code is not None:
             break
+        if parent is not None and os.getppid() != parent:   # nobody reads this any more: nothing is printed
+            job.kill()
+            child.wait()
+            return 130, t0, peak
         try:
             kb = job.kb()
         except OSError:
