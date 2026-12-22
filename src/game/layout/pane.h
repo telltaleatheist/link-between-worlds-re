@@ -41,8 +41,8 @@ struct TextSearchResult {
 };
 
 // The object a layout's build is given (+0x14 of the build's arguments) that finds each text box's text by its text
-// ID. The game always passes one (0x0016753C: the caller's, or one of vtable 0x006EF5F8, whose slot +8 is 0x00167E48,
-// the message files' lookup); docs/text.md.
+// ID. The game always passes one (0x0016753C: the caller's, or the message files' lookup, app_text_searcher.h);
+// docs/text.md.
 class TextSearcher {
 public:
     virtual ~TextSearcher() = default;
@@ -148,6 +148,9 @@ public:
     char userInfo[9];              // +0x99: written up to its 0
     uint32_t nameLength = 0;       // ours: the bytes copied before the name's 0
     uint32_t userInfoLength = 0;   // ours
+
+    // 0x003FF924: the user data's text replaced by `text`, its first 8 characters at most.
+    void setUserInfo(const char* text);
 
 private:
     void init();   // 0x004001B4

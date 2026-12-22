@@ -115,9 +115,10 @@ black cover, and the bell moved beside the screen.
   64 room kinds' names are asked for, the first by name that lists the layout taken.
 - A box inside a part (a button) is found as the parts' names joined by `_`, then the box's label: `L_Btn_00` + `_` + `T_Name_00`. When that is not a label of
   the file, the plain label is tried; and a part's own layout name is tried as a second file.
-- **Not found in the game's code:** the function that takes a text box's label and fetches the message. It is not a direct call from anywhere that was followed
-  (0x0011EBA8, the by-label find, has no caller or table entry; 0x0011E898, the label to index step, is called only from 0x0030A0A4, and 0x0011EAA4, the index to text step, only from 0x0030A0A4, 0x0030BCD4 and 0x0030BE08: all in the event system's flow-file class, which loads `%s.msbf`).
-  The rule above was checked against the data instead: the English pages show their words (Collect, OK, ...).
+- The game's own lookup of a box's words is `0x00167E48` (docs/text.md, "Where a box's words come from"), through the message manager's
+  `0x005826A4`. It has no second try: the file is the layout's, the label the box's text ID. The library's find by label, `0x0011EBA8`, is reached from
+  the end of `0x0011EB7C`, which runs into it. (0x0011E898 and 0x0011EAA4 are the event system's, for its flow files.)
+  The viewer's rule above was checked against the data instead: the English pages show their words (Collect, OK, ...).
 
 **The font** is `MessageFont.bffnt`. The game's font table at 0x0013B020 registers `MessageFont.bffnt` and `HyliaFont.bffnt` (names at 0x0013B3D4 and 0x0013B3E8) with the
 path format `%s/Font` (0x0013B40C). The boot archive's two fonts are hash-named, and the hash of `US/Font/MessageFont.bffnt` is the larger font's (274,400 bytes,

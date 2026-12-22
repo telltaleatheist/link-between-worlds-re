@@ -77,6 +77,14 @@ void close(Binary* b);
 
 // A message's text count: the TXT2 section's first word, -1 when it has none (0x0011EC80).
 int32_t textCount(const Message& m);
+// 0x0011EBA8: the text number of the message labelled `label` (LBL1's hash table: 0x0011F198 picks the bucket, then
+// length and characters), -1 when no label is it, -2 when the file has no LBL1.
+int32_t labelIndex(const Message& m, const char* label);
+// 0x0011EB40: text `i` of TXT2 (in the file's encoding), null past the count (compared signed) or with no TXT2.
+const uint8_t* text(const Message& m, int32_t i);
+// 0x0011EC9C: the bytes text `i` takes before its 0, its tags (0x0E, stepped over by their parameters' size, and 0x0F)
+// counted whole; -1 with no such text, or in an encoding that is none of 0 (bytes), 1 (UTF-16) and 2 (UTF-32).
+int32_t textLength(const Message& m, int32_t i);
 
 // The project's getters, each -1 or the like for a place past the section's count or a missing section.
 uint32_t colorCount(const Project& p);                                // 0x0011E824: 0 with no CLR1

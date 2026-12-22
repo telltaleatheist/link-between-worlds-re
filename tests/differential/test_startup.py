@@ -3721,7 +3721,7 @@ def first_scene_slots(c):
     # the StreetPass object: no room for it, for its receiver, for the heaps, for the thread's parts
     C += [(NORMAL, b + ['rfill %x' % n, 'rzstreet']) for n in (0, 0x500, 0x800, 0x1340, 0x1380, 0x1400)]
     C.append((NORMAL, ['run', 'rtask 200000', 'bsing 20000 1', 'bcfg 1 1 31 1 0 0', 'brec 0 RegionBoot.szs', 'rgx 1', 'rmk',
-                       'brec 1 LanguageBoot.szs', 'rmsg', 'rzinit', 'rzstreet'], 'notported@5826a4'))
+                       'brec 1 LanguageBoot.szs', 'rmsg', 'rzinit', 'rzstreet'], None))
     # a class found among the running tasks
     find = ['rzfind ' + w for w in ('2 3', '2 4', '1 7', '1 8', '3 one', '3 two', '5 1')] + ['rzself 1']
     C += [(NORMAL, s + ['fk - -', 'fk - -', 'rzkind %s 1' % k] + find + ['fst 1 4'] + find + ['f60 1 5'] + find)
@@ -3747,7 +3747,7 @@ def first_scene_slots(c):
     startup_run.run(c, 'startup_first_scene_slots', C, waive=FIRST_SLOT_WAIVE, functions=FIRST_SLOT_FUNCTIONS)
 
 
-FIRST_START_FUNCTIONS = [(0x0025D920, 12), (0x003C0308, 0x74), (0x0025D994, 12), (0x002DF3F0, 40), (0x0037AE48, 136), (0x0037AED4, 96),
+FIRST_START_FUNCTIONS = [(0x0025D920, 12), (0x0025D994, 12), (0x002DF3F0, 40), (0x0037AE48, 136), (0x0037AED4, 96),
                          (0x0037B080, 0x24), (0x0037B2B8, 88), (0x0019AA9C, 96), (0x0049816C, 56), (0x0066777C, 324)]
 FIRST_START_WAIVE = (
     _w('the constructor 0x0037B310 gives each of the nine states an enter and a frame handler, plain functions, and none an exit',
@@ -3764,7 +3764,7 @@ WHOLE_START = ROOT_PREPARE_BASE + ['bcalc', 'bcalc', 'acalc', 'lsleep 1']
 @test('startup_first_scene_start', sources=startup_run.SOURCES + ME)
 def first_scene_start(c):
     """The first scene after the whole start, against the original (tests/objects/startup_first.py): the root task entered,
-    the scene asked for, made and prepared as the game does it, to the first text it wants (0x005826A4, not ported); then
+    the scene asked for, made and prepared as the game does it, to its first sound (0x002DF790, not ported); then
     a scene past its prepare: entered, and its frames with the save data's step and Save at work behind them, until the
     next scene is asked for, with a good save, none, an archive not formatted or not the game's own, and each file
     damaged. The files, the save data and the task are compared after each frame. The Wait state's enter and frame by
@@ -3775,7 +3775,7 @@ def first_scene_start(c):
     R = ['bsput 9b8 0 0 0 0 0 0 0 0 0 0 0 0 0', 'bsleep 100000']
     MADE = R + ['bsv 2', 'bsleep 100000', 'bsput 4dd8' + ' 0' * 12, 'bsput 9b8 0 0 0 0 0 0 0 0 0 0 0 0 0']
     GO = ['rzto 0', 'rzslot 30'] + ['rzslot 58', 'bsstep', 'bsleep 100000'] * 6 + ['rzslot 58']
-    C = [(NORMAL, W + ['rzinit', 'rzframe', 'rzframe', 'rzq bsleep 1'], 'notported@5826a4'),
+    C = [(NORMAL, W + ['rzinit', 'rzframe', 'rzframe', 'rzq bsleep 1'], 'notported@2df790'),
          (NORMAL, N + ['rzrel 2 1', 'rzrel 2 5', 'rzput i670 1', 'rzrel 2 1', 'rzrel 0 2', 'rzrel 0 1'], None)]
     C += [(NORMAL, N + q(o + GO), 'notported@4eb6bc') for o in (
         [MADE, R, R + ['bfs m c8a04554']] +

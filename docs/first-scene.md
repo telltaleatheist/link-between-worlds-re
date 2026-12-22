@@ -188,7 +188,7 @@ The runs reached these too. They are left out above, and the scene does not run 
 |---|---|---|
 | layouts built, stepped and drawn, text boxes, and the start-up's frame | 147 functions, 37,226 bytes ran | ported, not on main yet: ALBW-275, 283, 284, 285, 292, 295, 296, 302 and the start-up's stories |
 | the rest of the interface object's tree (`0x00166C20`, `0x001673D0`, `0x001677CC`) | 8 functions, 4,680 bytes ran; 6, 1,120 read | ALBW-283; `0x001673D0` runs on from `0x0016739C` |
-| a message found by its label (`0x005826A4`) and the text searcher (`0x00167E48`) | 10, 1,836 ran; 2, 160 read | ALBW-289. The scene's messages and the StreetPass object use the first directly |
+| a message found by its label (`0x005826A4`) and the text searcher (`0x00167E48`) | 10, 1,836 ran; 2, 160 read | ported on ALBW-289 (docs/messages.md, docs/text.md). The scene's messages and the StreetPass object use the first directly |
 | the rest of how layouts step each frame | 25, 5,316 ran; 2, 140 read | ALBW-302 |
 | the rest of how text is drawn | 9, 3,252 ran; 3, 472 read | ALBW-297 |
 | layout functions no list names | 9, 1,300 ran; 3, 1,412 read | none yet: `0x002325F8`, `0x003FF904`, `0x00401160`, `0x00401E14`, `0x00402110`, `0x0040449C`, `0x00405024`, `0x004371D8`, `0x005036A0`, `0x0051E5AC`, `0x0053AB58`, `0x0056921C`. Built or drawn by this window's layout; ask the layout stories |

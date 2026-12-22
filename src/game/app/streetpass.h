@@ -22,7 +22,7 @@ struct DefaultShadowLink {
 
     DefaultShadowLink();   // 0x00370A9C
     // 0x003C02E0: row `i` of the game's table at 0x00694940, then its two texts, from the message set "DefaultShadowLink"
-    // when there is a message manager: "dls_player_<i>", put at +0x10, and "dls_user_name", put at +0x28.
+    // when there is a message manager: "dsl_player_<i, two digits>", put at +0x10, and "dsl_user_name", put at +0x28.
     void load(int32_t i);
     void setName(const char16_t* text);     // 0x003706B0
     void setComment(const char16_t* text);  // 0x00370608: and +0x3E cleared

@@ -1918,11 +1918,11 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0011EACC	28	honest	src/work7/gpt15/variants/0011EACC/v0.cpp	engine	sandwich: 4 unlabelled between 0011EAA4 and 0011EB7C				layout		
 0011EAE8	60	honest	src/work7/gpt15/variants/0011EAE8/v1.cpp	engine	sandwich: 4 unlabelled between 0011EAA4 and 0011EB7C	src/game/message/lms.cpp lms::styleWord00	startup_messages		layout		
 0011EB24	28	honest	src/work7/gpt15/variants/0011EB24/v0.cpp	engine	sandwich: 4 unlabelled between 0011EAA4 and 0011EB7C	src/game/message/lms.cpp lms::styleCount	startup_messages		layout		
-0011EB40	60	honest	src/work7/gpt23/func_0011EB40.cpp	engine	sandwich: 4 unlabelled between 0011EAA4 and 0011EB7C				layout		
-0011EB7C	44	honest	src/work7/gpt23/func_0011EB7C.cpp	engine	sdk: albw-native area 'framework'				layout		0011EBA8
-0011EBA8	216	honest	src/work8/lead/matched_1020/0011EBA8_replace_pragma1126.c	unknown	no evidence				layout		
+0011EB40	60	honest	src/work7/gpt23/func_0011EB40.cpp	engine	sandwich: 4 unlabelled between 0011EAA4 and 0011EB7C	src/game/message/lms.cpp lms::text	startup_text_search		layout		
+0011EB7C	44	honest	src/work7/gpt23/func_0011EB7C.cpp	engine	sdk: albw-native area 'framework'	src/game/message/msg_mgr.cpp albw::MsgText::labelIndex	startup_text_search		layout		0011EBA8
+0011EBA8	216	honest	src/work8/lead/matched_1020/0011EBA8_replace_pragma1126.c	unknown	no evidence	src/game/message/lms.cpp lms::labelIndex	startup_text_search		layout		
 0011EC80	28	honest	src/work7/gpt15/variants/0011EC80/v0.cpp	unknown	no evidence	src/game/message/lms.cpp lms::textCount	startup_messages		layout		
-0011EC9C	264	unmatched		unknown	no evidence						
+0011EC9C	264	unmatched		unknown	no evidence	src/game/message/lms.cpp lms::textLength	startup_text_search				
 0011EDA4	136	honest	src/work7/ds1/func_0011EDA4.cpp	unknown	no evidence				casts		
 0011EE2C	164	honest	src/work7/ds1/func_0011EE2C.cpp	unknown	no evidence	src/game/message/lms.cpp lms::initMessage	startup_messages		casts		
 0011EED0	388	honest	src/work7/ds1/func_0011EED0.cpp	unknown	no evidence	src/game/message/lms.cpp lms::initProject	startup_messages		casts		
@@ -3088,7 +3088,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001677CC	1592	unmatched		unknown	no evidence						
 00167E04	64	honest	src/work8/lead/matched_1020/00167E04.cpp	unknown	no evidence	src/game/common/layout_holder.cpp LayoutHolder::setVisible	startup_layout_faders		free		
 00167E44	4	unmatched		unknown	no evidence					padding	
-00167E48	696	unmatched		game-ui	callers: all 5 callers are game-ui						
+00167E48	696	unmatched		game-ui	callers: all 5 callers are game-ui	src/game/layout/app_text_searcher.cpp albw::AppTextSearcher::searchText	startup_text_search				
 00168100	228	honest	src/work8/lead/matched_1020/00168100_replace_tools3h_1127.cpp	unknown	no evidence				layout		
 001681E4	32	honest	src/work7/gpt16/func_001681E4.cpp	unknown	no evidence				layout		
 00168204	92	honest	src/work8/lead/matched_1020/00168204_replace_fheld_1128.cpp	unknown	no evidence	src/game/common/layout_holder.h LayoutAnim::LayoutAnim	startup_game_ui_setup		layout		
@@ -12301,7 +12301,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003C0228	84	unmatched		enemies	sandwich: 7 unlabelled between 003BFB18 and 003C027C	src/game/player/effect_slots.cpp albw::player::EffectSlotPair::update	link_slots_pair				
 003C027C	32	honest	src/work8/audit_reloc/fix/src/003C027C.cpp	enemies	vtable: 2 labelled in its table(s) agree				free		
 003C029C	68	honest	src/work8/lead/matched_1020/003C029C_replace_pragma1126.c	unknown	no evidence				casts		
-003C02E0	296	unmatched		unknown	no evidence						
+003C02E0	296	unmatched		unknown	no evidence	src/game/app/streetpass.cpp albw::DefaultShadowLink::load	startup_text_search,startup_first_scene_slots,startup_first_scene_start				
 003C0408	240	unmatched		unknown	no evidence						
 003C04F8	200	unmatched		unknown	no evidence						
 003C05C0	156	honest	src/work7/ds4/f_3C05C0.cpp	player	vtable: 14 labelled in its table(s) agree				layout		
@@ -13530,7 +13530,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003FF898	56	honest	src/work8/lead/matched_1020/003FF898.cpp	unknown	no evidence	src/game/layout/pane.cpp Pane::appendChild	startup_layout_build		layout		
 003FF8D0	52	honest	src/work7/gpt19/func_003FF8D0.cpp	unknown	no evidence				layout		
 003FF904	32	honest	src/work7/gpt19/func_003FF904.cpp	game-ui	callers: all 16 callers are game-ui				free		
-003FF924	64	unmatched		unknown	no evidence						
+003FF924	64	unmatched		unknown	no evidence	src/game/layout/pane.cpp Pane::setUserInfo	startup_text_search				
 003FF964	1232	unmatched		unknown	no evidence	src/game/layout/drawer.cpp Pane::calculateMtx	startup_layout_draw				
 003FFE34	56	honest	src/work8/lead/matched_1020/003FFE34_replace_arity2.cpp	game-ui	callers: all 4 callers are game-ui				layout		
 003FFE6C	36	honest	src/work7/gpt27/func_003FFE6C.cpp	unknown	no evidence				free		
@@ -20786,7 +20786,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0056F704	8	honest	src/work5/templater/gen/func_0056F704.cpp	unknown	no evidence	src/work5/templater/gen/func_0056F704.cpp (upstream source, built natively)	upstream_unknown_17		free		
 0056F70C	56	unmatched		unknown	no evidence	src/game/graphics/res_font.cpp nw::font::ResFontBase::getGlyph	startup_text_box				0056F744
 0056F744	272	unmatched		unknown	no evidence	src/game/graphics/res_font.cpp nw::font::ResFontBase::getGlyphFromIndex	startup_text_box				
-0056F854	12	honest	src/work5/templater/gen/func_0056F854.cpp	unknown	no evidence				layout		
+0056F854	12	honest	src/work5/templater/gen/func_0056F854.cpp	unknown	no evidence	src/game/graphics/res_font.cpp nw::font::ResFontBase::getDefaultCharWidths	startup_text_search		layout		
 0056F860	24	honest	src/work5/templater/gen/func_0056F860.cpp	unknown	no evidence	src/game/graphics/res_font.h nw::font::ResFontBase::isLinearFilter	startup_text_box		layout		
 0056F878	12	honest	src/work5/templater/gen/func_0056F878.cpp	unknown	no evidence	src/game/graphics/res_font.h nw::font::ResFontBase::getWidth	startup_text_box		layout		
 0056F884	12	honest	src/work5/templater/gen/func_0056F884.cpp	unknown	no evidence	src/game/graphics/res_font.h nw::font::ResFontBase::getAscent	startup_text_box		layout		
@@ -21049,7 +21049,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0057E7BC	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence				layout		
 0057E870	372	unmatched		unknown	no evidence	src/game/graphics/display.cpp ScreenTarget::apply	startup_gfx				
 0057E9E4	16	honest	src/work5/templater/gen/func_0057E9E4.cpp	unknown	no evidence	src/game/sead/file_device.cpp sead::MainFileDevice::isMatchDevice_	startup_archive,startup_boot,startup_file_devices		layout		
-0057E9F4	28	honest	src/work7/gpt21/func_0057E9F4.cpp	unknown	no evidence				layout		
+0057E9F4	28	honest	src/work7/gpt21/func_0057E9F4.cpp	unknown	no evidence	src/game/message/msg_mgr.cpp albw::MsgText::lengthOf	startup_text_search		layout		
 0057EA10	100	unmatched		actor-base	callers: all 2 callers are actor-base						
 0057EA74	68	honest	src/work8/lead/matched_1020/0057EA74.cpp	engine	callers: all 3 callers are engine	src/game/sead/method_tree.cpp setCriticalSectionRecursively	startup_scene		layout		
 0057EAB8	8	honest	src/work4/agent5/b6/func_001E6948.cpp	unknown	no evidence	src/game/sound/sound_parts.h albw::sound::AudioMember::slot2C	startup_audio_prepare		free		
@@ -21177,12 +21177,12 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00582250	16	honest	src/work5/templater/gen/func_00582250.cpp	unknown	no evidence				layout		
 00582260	64	honest	src/work8/lead/matched_1020/00582260.c	enemies	sandwich-wide: 20 unlabelled between 005821DC and 005830CC	src/game/common/world_objects.cpp albw::Object0070C8E0::row	startup_room_music		layout		
 005822A0	136	unmatched		unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070C8E0::flagOf	startup_sound_commands				
-00582328	96	honest	src/work8/sol1/00582328.cpp	enemies	sandwich-wide: 20 unlabelled between 005821DC and 005830CC				layout		
+00582328	96	honest	src/work8/sol1/00582328.cpp	enemies	sandwich-wide: 20 unlabelled between 005821DC and 005830CC	src/game/message/msg_mgr.cpp albw::MsgMgr::findTexts	startup_text_search		layout		
 00582388	88	honest	src/work8/sol2/session5/00582388.cpp	enemies	sandwich-wide: 20 unlabelled between 005821DC and 005830CC	src/game/layout/text_box.cpp projectColor	startup_text_box		layout		
 005823E0	708	unmatched		enemies	sandwich-wide: 20 unlabelled between 005821DC and 005830CC						
-005826A4	436	honest	src/work8/lead/matched_1020/005826A4_replace_drafter_1211.cpp	unknown	no evidence				layout		
-00582858	48	honest	src/work7/gpt29/func_00582858.cpp	enemies	sandwich-wide: 20 unlabelled between 005821DC and 005830CC				layout		
-00582888	32	honest	src/work7/gpt29/func_00582888.cpp	enemies	sandwich-wide: 20 unlabelled between 005821DC and 005830CC				free		
+005826A4	436	honest	src/work8/lead/matched_1020/005826A4_replace_drafter_1211.cpp	unknown	no evidence	src/game/message/msg_mgr.cpp albw::MsgMgr::findMessage	startup_text_search		layout		
+00582858	48	honest	src/work7/gpt29/func_00582858.cpp	enemies	sandwich-wide: 20 unlabelled between 005821DC and 005830CC	src/game/message/msg_mgr.cpp albw::MsgText::text	startup_text_search		layout		
+00582888	32	honest	src/work7/gpt29/func_00582888.cpp	enemies	sandwich-wide: 20 unlabelled between 005821DC and 005830CC	src/game/message/msg_mgr.cpp albw::MsgText::textLength	startup_text_search		free		
 005828A8	420	honest	src/work7/ds7/chain5base.cpp	enemies	sandwich-wide: 20 unlabelled between 005821DC and 005830CC				layout		
 00582A4C	20	honest	src/work8/lead/matched_1020/00582A4C_replace_pragma1126.c	enemies	sandwich-wide: 20 unlabelled between 005821DC and 005830CC				casts		00582A60
 00582A60	560	unmatched		enemies	sandwich-wide: 20 unlabelled between 005821DC and 005830CC						

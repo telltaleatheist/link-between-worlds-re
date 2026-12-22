@@ -229,7 +229,7 @@ import startup_sound
 
 OPS = ('rtask', 'rprep', 'rpwire', 'rinst', 'r70a', 'rfaders', 'rfmk', 'rscene', 'rsenter', 'rfexec', 'rfirst', 'rbefore', 'rent', 'rfs', 'rts', 'rmtat', 'rtpar', 'rt61', 'rroot', 'rosel', 'ros', 'ropar', 'ropd', 'ro61', 'rmk', 'rvp', 'rslot', 'rmt', 'rpos', 'rtgt', 'rvram', 'rcur', 'rhold', 'rreset', 'rtab',
        'rsym', 'runi', 'rfind', 'rfill', 'rgx', 'rsing', 'rcfg', 'rm1c', 'rcull', 'rsleep', 'rpskip', 'rasset', 'rdata', 'renv', 'rsw', 'rclr', 'rfset', 'rdef', 'rlcut', 'rlight', 'rlbuf', 'rlent', 'rltab', 'rcam', 'rshd', 'rnames', 'rgrp', 'rload', 'rshw',
-       'rlword', 'rlbyte', 'rlname', 'rlredo', 'rlstate', 'rlblend', 'rlyo', 'rlyt', 'rarc', 'rshb', 'rlytn', 'rtex', 'rtmax', 'rcre', 'rlay', 'rreuse', 'rdefer', 'rcolor', 'rring', 'rkern', 'rtabl', 'rwrite', 'rfarc', 'rldraw', 'rldrawg', 'rldrawer', 'rtdraw', 'rtbox', 'rtmat', 'rpad', 'rplace', 'rldframe', 'rlwmat', 'rpat', 'rfree',
+       'rlword', 'rlbyte', 'rlname', 'rlredo', 'rlstate', 'rlblend', 'rlyo', 'rlyt', 'rarc', 'rshb', 'rlytn', 'rtex', 'rtmax', 'rcre', 'rlay', 'rfmsg', 'rntext', 'rlabel', 'ruinfo', 'rreuse', 'rdefer', 'rcolor', 'rring', 'rkern', 'rtabl', 'rwrite', 'rfarc', 'rldraw', 'rldrawg', 'rldrawer', 'rtdraw', 'rtbox', 'rtmat', 'rpad', 'rplace', 'rldframe', 'rlwmat', 'rpat', 'rfree',
        'rbot', 'rvpf', 'rvp0', 'rstart', 'rsclr', 'rdpj',
        'rtop', 'rfont', 'rpause', 'r850', 'r898', 'rpage', 'rshow', 'rff', 'rgui', 'rlhold', 'rtypes',
        'rbuf', 'rmsg', 'rpset', 'rtset', 'rproj', 'rtxt', 'rtree', 'rput') + startup_calc.OPS + startup_fade.OPS + startup_layout_anim.OPS + startup_first.OPS
@@ -310,6 +310,8 @@ ACTOR_NAMES_INIT, ACTOR_NAMES, ACTOR_MODELS = 0x005D0FF8, 0x00729028, 0x00707C80
 ACTOR_GROUPS, ACTOR_COUNTS = 0x00693A60, 0x00693CE0
 SHADOWS, MAKE_SHADOWS = 0x0070BCD0, 0x001B8DCC
 SCREEN_BUFFER, MAKE_SCREEN_BUFFER = 0x0070BBD8, 0x002C3034
+APP_TEXT_SEARCHER, UNWRITTEN = 0x006EF5F8, 0xAAAAAAAA
+MATERIAL_INIT = 0x00406674
 MESSAGES, MAKE_MESSAGES = 0x0070D7D0, 0x004AE0E0
 READ_PROJECT, READ_TEXT = 0x00490724, 0x00490988
 PROJECT_VTABLE, TEXT_VTABLE = 0x006F5920, 0x006F4F10
@@ -1495,6 +1497,76 @@ class RenderOps:
             if len(words) > 1:
                 o.put(mgr + 0x18, project)
             return '%x' % o.u32(out), [], False
+        if kind == 'rfmsg':   # a message looked for (0x00582328, then 0x005826A4) by its file's name and its label ('-': an
+            # empty name); words after them: n, no place for the answer; p<at>.<word> and q<at>.<word>, for the calls, a
+            # word of the message file's object and of its LibMessageStudio message. The answer: the file, whether found, and
+            # the four words written ('u': left as it was), the text as its bytes and the two after them
+            names = [b'' if w == '-' else bytes.fromhex(w) for w in words[:2]]
+            mgr = o.u32(MESSAGES)
+
+            def find_message():
+                at = o.call(0x0010BA78, [0x20])
+                strings = []
+                for i, name in enumerate(names):
+                    s = o.call(0x0010BA78, [len(name) + 1])
+                    o.o.write(s, name + b'\0')
+                    o.o.write(at + 0x10 + 8 * i, struct.pack('<2I', SAFE_STRING, s))
+                    strings.append(at + 0x10 + 8 * i)
+                o.o.write(at, struct.pack('<4I', *[UNWRITTEN] * 4))
+                file = o.call(0x00582328, [mgr, strings[0]])
+                kept = []
+                for w in words[2:]:
+                    if w[0] in 'pq':
+                        off, v = (int(x, 16) for x in w[1:].split('.'))
+                        a = (file if w[0] == 'p' else o.u32(file + 8)) + off
+                        kept.append((a, o.u32(a)))
+                        o.put(a, v)
+                got = o.call(0x005826A4, [mgr, 0 if 'n' in words[2:] else at, *strings])
+                for a, v in reversed(kept):
+                    o.put(a, v)
+                return file, got, [o.u32(at + 4 * i) for i in range(4)]
+            (file, got, out), _ = self._in_heap(find_message)
+            show = ['u' if v == UNWRITTEN else '%x' % v for v in out]
+            if out[0] not in (UNWRITTEN, 0):
+                n = out[2] if out[2] < 0x80000000 else 0
+                show[0] = o.o.read(out[0], n + 2).hex()
+            return ','.join(['%x' % file, '%x' % got] + show), [], False
+        if kind == 'rlabel':   # a file's label's number (0x0011EB7C); '-': an empty label
+            name, label = (b'' if w == '-' else bytes.fromhex(w) for w in words)
+
+            def label_at():
+                at = o.call(0x0010BA78, [18 + len(name) + len(label)])
+                o.o.write(at, struct.pack('<4I', SAFE_STRING, at + 16, SAFE_STRING, at + 17 + len(name)) + name + b'\0' +
+                          label + b'\0')
+                return o.call(0x0011EB7C, [o.call(0x00582328, [o.u32(MESSAGES), at]), at + 8])
+            return '%x' % self._in_heap(label_at)[0], [], False
+        if kind == 'rntext':   # a file's text by its number (a word), as the game's other callers of the two getters ask:
+            # its length (0x00582888), and its bytes and the two after them (0x00582858; '-': none); with a third word, the
+            # length alone from the function under it (0x0057E9F4)
+            name = bytes.fromhex(words[0]) + b'\0'
+
+            def text_at():
+                at = o.call(0x0010BA78, [8 + len(name)])
+                o.o.write(at, struct.pack('<2I', SAFE_STRING, at + 8) + name)
+                file = o.call(0x00582328, [o.u32(MESSAGES), at])
+                n = int(words[1], 16)
+                if len(words) > 2:
+                    return o.call(0x0057E9F4, [file + 4, n]), None
+                return o.call(0x00582888, [file, n]), o.call(0x00582858, [file, n])
+            (n, at), _ = self._in_heap(text_at)
+            if at is None:
+                return '%x' % n, [], False
+            return '%x,%s' % (n, o.o.read(at, n + 2).hex() if at else '-'), [], False
+        if kind == 'ruinfo':   # the user data of the first of the last 'rlay's game boxes set (0x003FF924) to a text: what
+            # it is after, up to its 0
+            text_ = bytes.fromhex(words[0]) + b'\0' if words[0] != '-' else b'\0'
+
+            def set_info():
+                at = o.call(0x0010BA78, [len(text_) + 1])
+                o.o.write(at, text_ + b'\0')
+                o.call(0x003FF924, [self.box, at])
+            self._in_heap(set_info)
+            return o.o.read(self.box + 0x99, 9).split(b'\0')[0].hex() or '-', [], False
         if kind == 'rring':   # the layout singleton's ring of archives (its +0x54): its head, then the archives in it
             head, *slots = [int(w, 16) for w in words]
             ring = o.u32(LAYOUT) + 0x54
@@ -1539,8 +1611,9 @@ class RenderOps:
             creator = 'c' in words[2:]
             fill = [int(w[1:], 16) for w in words[2:] if w[0] == 'f']   # f<room>: the heap filled to that room first
             # s<length>.<buffer length>.<text>: a text searcher, an object of a made-up vtable whose slot +8 is a stub
-            # ('bx lr' in its own block) the hook below answers; ALBW-289 ports the game's own (0x00167E48)
+            # ('bx lr' in its own block) the hook below answers; m: the game's own (0x00167E48), as 0x001673D0 gives it
             search = [w[1:].split('.') for w in words[2:] if w[0] == 's']
+            own = 'm' in words[2:]
             # p: a plain layout (NintendoWare's vtable); o<lines>.<most>.<place>.<2C>.<3C>: made up, after the build each
             # game box (by address) given an owner (0x40 bytes, cleared, those fields, its text the box's), then every
             # text box's commands built (0x00405810) by the UI singleton's second drawer; after them, optionally
@@ -1559,6 +1632,9 @@ class RenderOps:
                     o.put(cre, cre + 4)
                     o.put(cre + 4 + 8, CREATE_CONTROL)
                 srch = text = 0
+                if own:
+                    srch = o.call(0x0010BA78, [4])
+                    o.put(srch, APP_TEXT_SEARCHER)
                 if search:   # the object (its vtable at +4, slot +8 at +0xC) and the stub at +0x10
                     srch = o.call(0x0010BA78, [0x14])
                     o.put(srch, srch + 4)
@@ -1592,7 +1668,11 @@ class RenderOps:
             from unicorn import UC_HOOK_CODE
             h = o.uc.hook_add(UC_HOOK_CODE, control, None, CREATE_CONTROL, CREATE_CONTROL)
             hooks = [h, o.uc.hook_add(UC_HOOK_CODE, box_made, None, TEXT_BOX, TEXT_BOX)]
-            if srch:
+
+            def material_made(uc, pc, size, user):   # its two counts: 0x00406660 keeps the bits from 17, the heap's
+                o.o.write(o.reg(0) + 0x74, bytes(8))   # leftovers, which nothing reads; ours are 0
+            hooks.append(o.uc.hook_add(UC_HOOK_CODE, material_made, None, MATERIAL_INIT, MATERIAL_INIT))
+            if search:
                 hooks.append(o.uc.hook_add(UC_HOOK_CODE, searched, None, srch + 0x10, srch + 0x10))
 
             def build():
@@ -1606,6 +1686,10 @@ class RenderOps:
                     if room > fill[0]:
                         o.call(NEW_IN, [room - fill[0], self.heap, 4])
                 o.call(BUILD_LAYOUT, [lay, data, acc, cre, srch], budget=PREPARE_BUDGET)
+                for box in boxes if own else []:   # a box filled later: past its empty text the original's buffer has
+                    if o.u8(box + 0x99) == 0x40 and o.u32(box + 0xA4):   # the code after 0x001680F8, ours zeros (FIX (A))
+                        room = struct.unpack('<H', o.o.read(box + 0xCC, 2))[0]
+                        o.o.write(o.u32(box + 0xA4) + 2, bytes(2 * room - 2))
                 self.built_layout = lay
                 games = [b for b in sorted(boxes) if o.u32(b) == GAME_TEXT_BOX_VTABLE]
                 self.box = games[0] if games else 0

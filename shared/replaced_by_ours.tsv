@@ -130,6 +130,9 @@ address	upstream_source	left_out	ours	story
 0011EA68	src/work7/gpt15/variants/0011EA68/v3.cpp	yes	src/game/message/lms.cpp	ALBW-272
 0011EAE8	src/work7/gpt15/variants/0011EAE8/v1.cpp	yes	src/game/message/lms.cpp	ALBW-272
 0011EB24	src/work7/gpt15/variants/0011EB24/v0.cpp	yes	src/game/message/lms.cpp	ALBW-272
+0011EB40	src/work7/gpt23/func_0011EB40.cpp	yes	src/game/message/lms.cpp	ALBW-289
+0011EB7C	src/work7/gpt23/func_0011EB7C.cpp	yes	src/game/message/msg_mgr.cpp	ALBW-289
+0011EBA8	src/work8/lead/matched_1020/0011EBA8_replace_pragma1126.c	yes	src/game/message/lms.cpp	ALBW-289
 0011EC80	src/work7/gpt15/variants/0011EC80/v0.cpp	yes	src/game/message/lms.cpp	ALBW-272
 0011EE2C	src/work7/ds1/func_0011EE2C.cpp	yes	src/game/message/lms.cpp	ALBW-272
 0011EED0	src/work7/ds1/func_0011EED0.cpp	yes	src/game/message/lms.cpp	ALBW-272
@@ -1233,6 +1236,7 @@ address	upstream_source	left_out	ours	story
 0056F56C	src/work7/gpt29/func_0056F56C.cpp	yes	src/game/graphics/res_font.cpp	ALBW-284
 0056F600	src/work8/lead/matched_1020/0056F600_replace_pragma1126.c	yes	src/game/graphics/res_font.cpp	ALBW-284
 0056F6F8	src/work5/templater/gen/func_0056F6F8.cpp	yes	src/game/graphics/res_font.h	ALBW-284
+0056F854	src/work5/templater/gen/func_0056F854.cpp	yes	src/game/graphics/res_font.cpp	ALBW-289
 0056F860	src/work5/templater/gen/func_0056F860.cpp	yes	src/game/graphics/res_font.h	ALBW-284
 0056F878	src/work5/templater/gen/func_0056F878.cpp	yes	src/game/graphics/res_font.h	ALBW-284
 0056F884	src/work5/templater/gen/func_0056F884.cpp	yes	src/game/graphics/res_font.h	ALBW-284
@@ -1255,6 +1259,7 @@ address	upstream_source	left_out	ours	story
 0057E254	src/work8/lead/matched_1020/0057E254.cpp	yes	src/game/sead/file_device.cpp	ALBW-169
 0057E4A4	src/work7/ds7/chain2base.cpp	no	src/game/sound/audio_mgr.h	ALBW-277
 0057E9E4	src/work5/templater/gen/func_0057E9E4.cpp	yes	src/game/sead/file_device.cpp	ALBW-186
+0057E9F4	src/work7/gpt21/func_0057E9F4.cpp	yes	src/game/message/msg_mgr.cpp	ALBW-289
 0057EA74	src/work8/lead/matched_1020/0057EA74.cpp	yes	src/game/sead/method_tree.cpp	ALBW-135
 0057EAB8	src/work4/agent5/b6/func_001E6948.cpp	no	src/game/sound/sound_parts.h	ALBW-88
 0057EE84	src/work7/gpt21/func_0057EE84.cpp	yes	src/game/sound/sound_parts.cpp	ALBW-145
@@ -1270,7 +1275,11 @@ address	upstream_source	left_out	ours	story
 005808BC	src/work8/lead/matched_1020/005808BC_replace_flags_1128.cpp	yes	src/game/actor/actor_profile.cpp	ALBW-271
 005808E0	src/work7/ds7/chain3base.cpp	no	src/game/sead/task_scene.cpp	ALBW-286
 00582260	src/work8/lead/matched_1020/00582260.c	yes	src/game/common/world_objects.cpp	ALBW-126
+00582328	src/work8/sol1/00582328.cpp	yes	src/game/message/msg_mgr.cpp	ALBW-289
 00582388	src/work8/sol2/session5/00582388.cpp	yes	src/game/layout/text_box.cpp	ALBW-284
+005826A4	src/work8/lead/matched_1020/005826A4_replace_drafter_1211.cpp	yes	src/game/message/msg_mgr.cpp	ALBW-289
+00582858	src/work7/gpt29/func_00582858.cpp	yes	src/game/message/msg_mgr.cpp	ALBW-289
+00582888	src/work7/gpt29/func_00582888.cpp	yes	src/game/message/msg_mgr.cpp	ALBW-289
 005841A8	src/work7/gpt29/func_005841A8.cpp	yes	src/game/common/actors.cpp	ALBW-180
 00584B94	src/work8/sol1/00584B94.cpp	yes	src/game/common/world_objects.cpp	ALBW-126
 0058791C	src/work8/H5/func_0058791C.cpp	yes	src/game/sound/music_machine2.cpp	ALBW-181

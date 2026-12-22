@@ -30,6 +30,7 @@
 #include "game_ui_image.h"
 #include "game/common/object_0070b800.h"
 #include "layout_build_image.h"
+#include "game/layout/app_text_searcher.h"
 #include "game/layout/layout.h"
 #include "game/common/object_0070b898.h"
 #include "game/graphics/font_holder.h"
@@ -419,7 +420,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
                                        "rcur", "rhold", "rreset", "rtab", "rsym", "runi", "rfind", "rfill", "rgx",
                                        "rsing", "rcfg", "rm1c", "rcull", "rsleep", "rpskip", "rasset", "rdata", "renv", "rsw", "rclr", "rfset", "rdef", "rlight", "rlcut", "rlbuf", "rlent", "rltab", "rcam", "rshd", "rnames", "rgrp", "rload", "rshw",
                                        "rlword", "rlbyte", "rlname", "rlredo", "rlstate", "rlblend",
-                                       "rlyo", "rlyt", "rarc", "rshb", "rlytn", "rtex", "rtmax", "rcre", "rlay", "rreuse", "rdefer", "rcolor", "rring", "rkern", "rtabl", "rwrite", "rfarc", "rldraw", "rldrawg", "rldrawer", "rtdraw", "rtbox", "rtmat", "rpad", "rplace", "rldframe", "rlwmat", "rpat", "rfree",
+                                       "rlyo", "rlyt", "rarc", "rshb", "rlytn", "rtex", "rtmax", "rcre", "rlay", "rfmsg", "rntext", "rlabel", "ruinfo", "rreuse", "rdefer", "rcolor", "rring", "rkern", "rtabl", "rwrite", "rfarc", "rldraw", "rldrawg", "rldrawer", "rtdraw", "rtbox", "rtmat", "rpad", "rplace", "rldframe", "rlwmat", "rpat", "rfree",
                                        "rbot", "rvpf", "rvp0", "rstart", "rsclr", "rdpj",
                                        "rcw", "rcb", "rcs", "rcf", "rcdev", "rcup", "rcov", "rcset", "rcent", "rcnt", "rcnone", "rcgo",
                                        "rtop", "rfont", "rpause", "r850", "r898", "rpage", "rshow", "rff", "rgui", "rlhold", "rtypes",
@@ -1333,6 +1334,116 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         answer = "-";
         return true;
     }
+    if (op == "rlabel") {   // a file's label's number (startup_render.py)
+        const std::vector<uint8_t> b = unhex(words[0]), l = words[1] == "-" ? std::vector<uint8_t>() : unhex(words[1]);
+        const std::string name(b.begin(), b.end()), label(l.begin(), l.end());
+        const albw::MsgText* const t = albw::MsgMgr::sInstance->findTexts(sead::SafeString(name.c_str()));
+        answer = hex(uint32_t(t->labelIndex(sead::SafeString(label.c_str()))));
+        return true;
+    }
+    if (op == "rntext") {   // a file's text by its number (startup_render.py)
+        const std::vector<uint8_t> b = unhex(words[0]);
+        const std::string name(b.begin(), b.end());
+        const albw::MsgText* const t = albw::MsgMgr::sInstance->findTexts(sead::SafeString(name.c_str()));
+        const int32_t i = int32_t(x(1)), length = words.size() > 2 ? t->lengthOf(uint32_t(i)) : t->textLength(i);
+        if (words.size() > 2) {
+            answer = hex(uint32_t(length));
+            return true;
+        }
+        const uint8_t* const p = t->text(i);
+        answer = hex(uint32_t(length)) + ",";
+        if (!p)
+            answer += "-";
+        for (int32_t k = 0; p && k < length + 2; ++k) {
+            char two[3];
+            std::snprintf(two, sizeof two, "%02x", p[k]);
+            answer += two;
+        }
+        return true;
+    }
+    if (op == "rfmsg") {   // a message looked for by its file's name and its label (startup_render.py)
+        sead::ScopedCurrentHeapSetter current(gHeap);
+        sead::allocFromCurrentHeap(0x20, 0x20);
+        const char* names[2];
+        for (int i = 0; i < 2; ++i) {
+            const std::vector<uint8_t> b = words[i] == "-" ? std::vector<uint8_t>() : unhex(words[i]);
+            auto* s = static_cast<char*>(sead::allocFromCurrentHeap(uint32_t(b.size() + 1), b.size() + 1));
+            std::copy(b.begin(), b.end(), s);
+            s[b.size()] = '\0';
+            names[i] = s;
+        }
+        const albw::MsgMgr& mgr = *albw::MsgMgr::sInstance;
+        const sead::SafeString file(names[0]), label(names[1]);
+        auto* const t = const_cast<albw::MsgText*>(mgr.findTexts(file));
+        constexpr int32_t kUnset = int32_t(0xAAAAAAAA);
+        const uint16_t unsetText = 0;
+        const albw::MsgText unsetFile;
+        albw::FoundMessage out;
+        out.text = &unsetText;
+        out.file = &unsetFile;
+        out.length = out.index = kUnset;
+        bool place = true;
+        albw::MsgText kept;
+        albw::lms::Message keptMessage;
+        if (t) {
+            kept = *t;
+            if (t->message)
+                keptMessage = *t->message;
+        }
+        for (size_t i = 2; i < words.size(); ++i) {
+            if (words[i] == "n") {
+                place = false;
+                continue;
+            }
+            const size_t dot = words[i].find('.');
+            const uint32_t at = uint32_t(std::stoul(words[i].substr(1, dot - 1), nullptr, 16));
+            const uint32_t v = uint32_t(std::stoul(words[i].substr(dot + 1), nullptr, 16));
+            if (words[i][0] == 'p' && at == 0)
+                t->data = nullptr;
+            else if (words[i][0] == 'p')
+                t->textCount = int32_t(v);
+            else
+                t->message->txt2 = int32_t(v);
+        }
+        const bool got = mgr.findMessage(place ? &out : nullptr, file, label);
+        if (t) {
+            if (t->message)
+                *t->message = keptMessage;
+            *t = kept;
+        }
+        std::string text = out.text == &unsetText ? "u" : "0";
+        if (out.text && out.text != &unsetText) {
+            text.clear();
+            const auto* b = reinterpret_cast<const uint8_t*>(out.text);
+            for (int32_t i = 0; i < (out.length < 0 ? 0 : out.length) + 2; ++i) {
+                char h[3];
+                std::snprintf(h, sizeof h, "%02x", b[i]);
+                text += h;
+            }
+        }
+        auto word = [&](int32_t v) { return v == kUnset ? std::string("u") : hex(uint32_t(v)); };
+        answer = hex(t ? addr(t) : 0) + "," + (got ? "1" : "0") + "," + text + "," +
+                 (out.file == &unsetFile ? std::string("u") : hex(addr(out.file))) + "," + word(out.length) + "," +
+                 word(out.index);
+        return true;
+    }
+    if (op == "ruinfo") {   // the first game box's user data set (0x003FF924)
+        const std::vector<uint8_t> b = words[0] == "-" ? std::vector<uint8_t>() : unhex(words[0]);
+        sead::ScopedCurrentHeapSetter current(gHeap);
+        auto* s = static_cast<char*>(sead::allocFromCurrentHeap(uint32_t(b.size() + 2), b.size() + 2));
+        std::copy(b.begin(), b.end(), s);
+        s[b.size()] = s[b.size() + 1] = '\0';
+        gBox->setUserInfo(s);
+        answer.clear();
+        for (const char* p = gBox->userInfo; *p; ++p) {
+            char h[3];
+            std::snprintf(h, sizeof h, "%02x", uint8_t(*p));
+            answer += h;
+        }
+        if (answer.empty())
+            answer = "-";
+        return true;
+    }
     if (op == "rcolor") {   // the message project's color x(0) (0x00582388); with x(1), the manager without its project
         albw::MsgMgr* const mgr = albw::MsgMgr::sInstance;
         albw::MsgProject* const project = mgr ? mgr->project : nullptr;
@@ -1432,7 +1543,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         };
         const bool ring = std::find(words.begin() + 2, words.end(), "g") != words.end();
         // The test's searcher: on the original's side an object of a made-up vtable whose slot +8 is a stub the test
-        // answers (startup_render.py). ALBW-289 ports the game's own (0x00167E48), which replaces it.
+        // answers (startup_render.py); with m, the game's own (0x00167E48).
         struct Searcher : nw::lyt::TextSearcher {
             const uint16_t* text = nullptr;
             const uint16_t* textEnd = nullptr;
@@ -1454,6 +1565,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         };
         Creator* creator = nullptr;
         Searcher* searcher = nullptr;
+        albw::AppTextSearcher* own = nullptr;
         nw::lyt::ResPtr data;
         {
             sead::ScopedCurrentHeapSetter current(gHeap);
@@ -1461,6 +1573,8 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
             std::memcpy(name, path.c_str(), path.size() + 1);
             if (std::find(words.begin() + 2, words.end(), "c") != words.end())
                 creator = new (sead::allocFromCurrentHeap(0x10, sizeof(Creator))) Creator;
+            if (std::find(words.begin() + 2, words.end(), "m") != words.end())
+                own = new (sead::allocFromCurrentHeap(4, sizeof(albw::AppTextSearcher))) albw::AppTextSearcher;
             for (size_t i = 2; i < words.size(); ++i) {
                 if (words[i][0] != 's')
                     continue;
@@ -1514,7 +1628,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
             }
             nw::lyt::ResourceAccessor* const from =
                 ring ? static_cast<nw::lyt::ResourceAccessor*>(&albw::Object70B898::sInstance->ring) : &r->accessor;
-            lay->build(data, from, creator, searcher);
+            lay->build(data, from, creator, own ? static_cast<nw::lyt::TextSearcher*>(own) : searcher);
         }
         std::vector<nw::lyt::TextBox*> built;
         if (lay->rootPane)

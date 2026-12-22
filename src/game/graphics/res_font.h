@@ -102,6 +102,7 @@ public:
     virtual int32_t getHeight() const = 0;                        // +0x10
     virtual int32_t getAscent() const = 0;                        // +0x14
     virtual int32_t getLineFeed() const = 0;                      // +0x28
+    virtual CharWidths getDefaultCharWidths() const = 0;          // +0x2C
     virtual int32_t getCharWidth(uint16_t c) const = 0;           // +0x3C
     virtual CharWidths getCharWidths(uint16_t c) const = 0;       // +0x40
     virtual void getGlyph(Glyph* glyph, uint16_t c) const = 0;    // +0x44
@@ -130,6 +131,7 @@ public:
     int32_t getHeight() const override;                           // 0x0056F890: +0x01
     int32_t getAscent() const override;                           // 0x0056F884: +0x03
     int32_t getLineFeed() const override;                         // 0x0056F560: +0x04, signed
+    CharWidths getDefaultCharWidths() const override;             // 0x0056F854: +0x08
     // 0x0056F56C: the character's advance (its widths' third byte, through slot +0x40).
     int32_t getCharWidth(uint16_t c) const override;
     // 0x0056F588: the widths of the character's glyph (0x0056F600's index, the alternate character's when it has none)

@@ -381,5 +381,16 @@ void Window::setVtxColorElement(uint8_t type, uint8_t value) {
     reinterpret_cast<uint8_t*>(contentColors)[type] = value;
 }
 
+// 0x003FF924. The first character is copied whatever it is.
+void Pane::setUserInfo(const char* text) {
+    uint32_t n = 0;
+    do {
+        userInfo[n] = text[n];
+        ++n;
+    } while (text[n] && n < sizeof(userInfo) - 1);
+    userInfo[n] = '\0';
+    userInfoLength = n;
+}
+
 }  // namespace lyt
 }  // namespace nw

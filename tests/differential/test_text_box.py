@@ -5,7 +5,7 @@ boxes' text layout writes into the UI singleton's second drawer, against the ori
 run.
 
 A text box's text is its block's own unless the build's text searcher gives one. The game always passes a searcher
-(0x0016753C), whose lookup (0x00167E48, the message files') is its own story; here the searcher is the test's
+(0x0016753C), whose lookup in the message files (0x00167E48) is test_text_search.py's; here the searcher is the test's
 ('rlay ... s'), giving every box one text: real strings from the dump's message files, read at run time.
 
 The cases after the dump's own (those with 'rpat') are made-up inputs, not the game's data.

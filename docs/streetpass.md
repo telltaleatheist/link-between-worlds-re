@@ -28,7 +28,8 @@ that receives (`0x00152B6C`, 0xDF8 bytes), with two heaps of its own ("CecHeap",
 which this does not start.
 
 - Each default is a row of 0x40 bytes of the table at `0x00694940`, then two texts of up to 10 characters found by their
-  labels in the message set "DefaultShadowLink" (`0x005826A4`, not ported). Its bytes +0x05 and +0x06 are kept over the row.
+  labels in the message file "DefaultShadowLink" (`0x005826A4`): "dsl_player_00" to "dsl_player_19", and "dsl_user_name" for all of
+  them. A label not found leaves the row's own bytes. Its bytes +0x05 and +0x06 are kept over the row.
 - The receiver's ring holds **20** records, in the object itself, from +0x930.
 - On a PC the two flags that say the console's service is started stay 0 (FIX (A)).
 - It is one of three managers that share a base (`0x0019CE50`): this one is the file select's, the others are the one in play

@@ -1947,8 +1947,7 @@ Each node makes a layout holder (`0x0016739C`, 0x74 bytes, `0x00168434`) and loa
 singleton's ring of archives (`0x001673D0`): Cm_HomeBtnB from Lyt_Common and Mn_LoadIconT from Lyt_Boot (the names
 are static SafeStrings, `0x005E4354` and `0x005ECE88`). The ring (`0x00359344`, `0x003592C4`) is a common accessor
 (vtable `0x006EFE98`) over the archives loaded, searched in load order. After the build, each pane under the root is
-looked at: a game text box has its user data read and may get its message (docs/text.md, "Text boxes"; the build stops
-before this, at the text box's lookup in the message files, `0x00167E48`), and a picture whose user name is "Localize" would get the texture of the player's language
+looked at: a game text box has its user data read and may get its message (docs/text.md, "Text boxes"), and a picture whose user name is "Localize" would get the texture of the player's language
 (`0x001678B8`, not ported; no picture of these two layouts has it, and in the whole dump only 13 pictures do, in
 Ed_EpilogueT, Gm_GameOverT, Gm_MGCommonText and Gm_SRCJudgeT).
 
@@ -1965,7 +1964,7 @@ the material to have them. Every part but FLTP needs a curve type of 2, FLTP 1. 
 An animation with shares (pah1) binds them (`0x00166CF4`, not ported; none of these files has any).
 
 All 41 functions of the tree were traced in the original. 35 are ported in full here (6.29 KB), and three in part,
-each to a stop of ours where it goes on to code not ported: the load (`0x001673D0`) at a game text box's message lookup (`0x00167E48`), the
+each to a stop of ours where it goes on to code not ported: the load (`0x001673D0`) at a game text box's message set (`0x001675BC`), the
 "Localize" picture's texture (`0x001677CC`) and the bind (`0x00166C20`) at shares. The GPU manager's allocator hook
 (`0x0049663C`) is replaced: ours calls the graphics allocator through its interface, and the C library's array constructor and guard
 (`0x00100118`, `0x00100174`) are C++'s own (src/crt/cxa.h).

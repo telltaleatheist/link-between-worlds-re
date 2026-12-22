@@ -72,10 +72,24 @@ struct MsgText {
     // 0x00490988: the message read from `data` with `heap` the library's (the current heap when null); false (the
     // message closed again) when it has no TXT2.
     bool read(const uint8_t* data, sead::Heap* heap);
+    // 0x0011EB7C: the number of the text labelled `label`, below 0 for none (lms::labelIndex).
+    int32_t labelIndex(const sead::SafeString& label) const;
+    const uint8_t* text(int32_t i) const;    // 0x00582858: text `i`, null for a number outside the count or with no file
+    int32_t textLength(int32_t i) const;     // 0x00582888: its bytes before its 0, 0 for a number outside the count
+    int32_t lengthOf(uint32_t i) const;      // 0x0057E9F4 (on the object's +0x04): the same, with a check of its own
 
     const uint8_t* data = nullptr;       // +0x00
     lms::Message* message = nullptr;     // +0x08
     int32_t textCount = 0;               // +0x0C
+};
+
+// A message found (0x10 bytes on the caller's stack), as the lookup fills it.
+struct FoundMessage {
+    const uint16_t* text = nullptr;      // +0x00
+    const MsgText* file = nullptr;       // +0x04
+    int32_t length = 0;                  // +0x08: the text's bytes before its 0
+    int32_t index = -1;                  // +0x0C: its number in the file
+    const uint16_t* textEnd = nullptr;   // ours: the end of the memory the text is in
 };
 
 // The manager's three sead FixedStrTreeMaps (str_tree_map.h), keys of at most 0x30 characters (nodes of 0x54 bytes):
@@ -89,6 +103,8 @@ public:
 
     static MsgMgr* sInstance;                                // 0x0070D7D0
     static sead::SingletonDisposer<MsgMgr>* sSingletonDisposer_;   // 0x0070D7D4
+    static const char16_t* sNoLabelText;                     // 0x0070D7D8: what a label not found gives
+    static const char16_t* sNoFileText;                      // 0x0070D7DC: what a file not found gives
     // 0x004AE0E0: made once in `heap` (the current heap when null); with no room, null.
     static MsgMgr* createInstance(sead::Heap* heap);
     // 0x004AE7E8, the disposer's destructor past its check: the instance let go.
@@ -104,6 +120,12 @@ public:
     // the current heap; nothing when the map has nodes already or the file has no such set. Its one caller, 0x004ADFE4
     // (not ported), makes the frame heap "MsgMgr::Course" around it.
     void readSet(const sead::SafeString& name);
+    // 0x00582328: the message file named `name`: the course's, else the start-up's; null for none.
+    const MsgText* findTexts(const sead::SafeString& name) const;
+    // 0x005826A4: the message labelled `label` of the file named `file`. False with `out` null, either name empty (`out`
+    // left as it is), no such file or no such label (then `out`'s text and length are the developers' own text for
+    // that, sNoFileText or sNoLabelText).
+    bool findMessage(FoundMessage* out, const sead::SafeString& file, const sead::SafeString& label) const;
 
     sead::SingletonDisposer<MsgMgr> singletonDisposer;   // +0x00 (vtable 0x006F8020)
     sead::NamedResource* messageByaml = nullptr;         // +0x10: World/Byaml/Message.byaml

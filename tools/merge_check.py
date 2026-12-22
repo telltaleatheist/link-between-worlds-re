@@ -99,7 +99,6 @@ _LEAF = "a leaf no program calls: its differential test builds it"
 _PARTICLES = "the particles' frame, which no program calls: the effect tests build it"
 OUTSIDE_PROGRAMS = {
     "src/game/common/bit_count.cpp": _LEAF,
-    "src/game/common/record_leaves.cpp": _LEAF,
     "src/game/effect/effect_emit.cpp": _PARTICLES,
     "src/game/effect/effect_frame.cpp": _PARTICLES,
     "src/game/effect/effect_shapes.cpp": _PARTICLES,

@@ -197,6 +197,17 @@ uint16_t ResFontBase::findGlyphIndex(uint16_t c) const {
     }
 }
 
+namespace {
+
+CharWidths defaultWidths(const FontInformation& i) {
+    return CharWidths{int8_t(i.defaultWidth & 0xFF), uint8_t(i.defaultWidth >> 8), i.defaultAdvance};
+}
+
+}  // namespace
+
+// 0x0056F854
+CharWidths ResFontBase::getDefaultCharWidths() const { return defaultWidths(information(0x0056F858)); }
+
 // 0x0056F588
 CharWidths ResFontBase::getCharWidths(uint16_t c) const {
     const FontInformation i = information(0x0056F598);
@@ -211,7 +222,7 @@ CharWidths ResFontBase::getCharWidths(uint16_t c) const {
         }
         w = le32(b + 4);
     }
-    return CharWidths{int8_t(i.defaultWidth & 0xFF), uint8_t(i.defaultWidth >> 8), i.defaultAdvance};
+    return defaultWidths(i);
 }
 
 // 0x0056F70C

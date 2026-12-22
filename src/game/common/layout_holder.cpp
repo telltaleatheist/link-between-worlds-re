@@ -6,6 +6,7 @@
 #include "crt/cxa.h"
 #include "game/common/not_ported.h"
 #include "game/common/object_0070b898.h"
+#include "game/layout/app_text_searcher.h"
 #include "game/layout/text_box.h"
 #include "game/sead/heap.h"
 #include "game/sound/sound_system.h"
@@ -25,15 +26,6 @@ const sead::SafeString kHomeButton("Cm_HomeBtnB");
 const sead::SafeString kLoadIcon("Mn_LoadIconT");
 const sead::SafeString kFaderLoadIcon("Cm_LoadIconT");
 const sead::SafeString kWipe("Cm_Wipe");
-
-// What 0x001673D0 passes the build when its caller gives nothing: an object of its stack (vtable 0x006EF5F8) that
-// looks each text box's text up in the message files.
-struct MessageSearcher : nw::lyt::TextSearcher {
-    void searchText(nw::lyt::TextSearchResult*, const char*, nw::lyt::Layout*, nw::lyt::TextBox*,
-                    nw::lyt::Layout*) override {
-        notPorted(0x00167E48);
-    }
-};
 
 Ring0070B898& layoutRing(uint32_t reader) {
     if (!Object70B898::sInstance)   // FIX (A)
@@ -67,7 +59,7 @@ void LayoutHolder::load(const sead::SafeString& name_, nw::lyt::TextSearcher* se
     Ring0070B898& ring = layoutRing(0x001674FC);
     const sead::FormatFixedSafeString<128> path("%s.bflyt", name.cstr());   // 0x00689578
     const nw::lyt::ResPtr res = ring.getResourcePtr(kBlyt, path.cstr(), nullptr, 0x00404738);   // slot +0x0C
-    MessageSearcher stack;
+    AppTextSearcher stack;   // vtable 0x006EF5F8
     if (!layout)
         originalFaults(0x004045E0, "a layout built through null");
     layout->build(res, &ring, nullptr, searcher ? searcher : &stack);   // 0x004045A8

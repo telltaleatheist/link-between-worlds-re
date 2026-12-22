@@ -169,6 +169,23 @@ table (`0x0011F0E4`), Message.byaml (`0x004AE1D8`), a message file's object (`0x
 (`0x004AEA84`), the file list (`0x004AEB34`), a flow file left with no name (`0x004AEF48`), and a tree's free node
 (`0x00691918`, or `0x00687F64` for an empty tree).
 
+### A message found
+
+`src/game/message/msg_mgr.cpp` and `lms.cpp`; tests `startup_text_search`, `startup_first_scene_slots`.
+
+- **The file** (`0x00582328`): by its name, in the course's tree when there is one, then in the start-up's.
+- **The label** (`0x0011EB7C`, falling into the library's `0x0011EBA8`): its bucket's labels in order, compared by length and
+  bytes; -1 when it is not there, -2 when the file has no LBL1.
+- **The text** (`0x00582858`, `0x0011EB40`) and its length in bytes (`0x00582888`, `0x0057E9F4`, `0x0011EC9C`), tags stepped over
+  whole; none, and a length of 0, for a number below 0 or past the file's texts.
+- **All of it** (`0x005826A4`): from a file's name and a label, the text, the file, the length and the number. An empty
+  name or label, or no place for the answer, writes nothing. A file or a label not found gives one of two Japanese texts
+  of the game's own, and answers false: most callers then leave their text as it was.
+
+Who asks: the layouts' text boxes (docs/text.md), the default Shadow Links' names (docs/streetpass.md), and
+other callers not ported. In a file whose texts were not kept (no TXT2) the label is read through null
+(`0x0011EBB4`), where ours stops.
+
 ## Sources
 
 - The game's own library, in code.bin (USA): reader `0x0011F064`, find by label `0x0011EBA8`, hash `0x0011F198`, text walk

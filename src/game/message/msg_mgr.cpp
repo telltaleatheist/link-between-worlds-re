@@ -164,8 +164,29 @@ bool MsgText::read(const uint8_t* data_, sead::Heap* heap) {
     return n >= 0;
 }
 
+// 0x0011EB7C, going on into 0x0011EBA8. A file read with no TXT2 has no library message (0x00490988).
+int32_t MsgText::labelIndex(const sead::SafeString& label) const {
+    label.assureTermination();
+    if (!message)   // FIX (A): docs/fixes.md
+        originalFaults(0x0011EBB4, "a label looked for in a message file with no texts: read through null");
+    return lms::labelIndex(*message, label.cstr());
+}
+
+// 0x00582858
+const uint8_t* MsgText::text(int32_t i) const {
+    return data && i >= 0 && i < textCount ? lms::text(*message, i) : nullptr;
+}
+
+// 0x0057E9F4
+int32_t MsgText::lengthOf(uint32_t i) const { return uint32_t(textCount) <= i ? 0 : lms::textLength(*message, int32_t(i)); }
+
+// 0x00582888
+int32_t MsgText::textLength(int32_t i) const { return i >= 0 && i < textCount ? lengthOf(uint32_t(i)) : 0; }
+
 MsgMgr* MsgMgr::sInstance;
 sead::SingletonDisposer<MsgMgr>* MsgMgr::sSingletonDisposer_;
+const char16_t* MsgMgr::sNoLabelText = u"指定されたラベルは見つかりませんでした.";    // 0x006FC366
+const char16_t* MsgMgr::sNoFileText = u"指定されたファイルは見つかりませんでした.";   // 0x006FC33A
 
 // 0x004AE0E0
 MsgMgr* MsgMgr::createInstance(sead::Heap* heap) {
@@ -269,6 +290,49 @@ void MsgMgr::readSet(const sead::SafeString& name) {
         text->load(sead::SafeString(path.cstr()), 3, nullptr);   // answers true, so the original's delete never runs
         courseTexts.put(sead::SafeString(file), text);
     }
+}
+
+// 0x00582328
+const MsgText* MsgMgr::findTexts(const sead::SafeString& name) const {
+    if (courseTexts.nodes)
+        if (const MessageTexts::Node* const node = courseTexts.find(name.cstr()))   // 0x0069149C
+            return node->value;
+    const MessageTexts::Node* const node = texts.find(name.cstr());
+    return node ? node->value : nullptr;
+}
+
+namespace {
+
+// The length 0x005826A4 counts for the texts of its own, in bytes: up to 0x40000 characters.
+int32_t bytesOf(const char16_t* text) {
+    for (int32_t i = 0; i <= sead::SafeString::kMaximumLength; ++i)
+        if (!text[i])
+            return 2 * i;
+    return 0;
+}
+
+}  // namespace
+
+// 0x005826A4
+bool MsgMgr::findMessage(FoundMessage* out, const sead::SafeString& file, const sead::SafeString& label) const {
+    if (!label.cstr()[0] || !file.cstr()[0] || !out)
+        return false;
+    const MsgText* const texts_ = findTexts(file);
+    const int32_t i = texts_ ? texts_->labelIndex(label) : -1;
+    if (i < 0) {
+        const char16_t* const text = texts_ ? sNoLabelText : sNoFileText;
+        out->text = reinterpret_cast<const uint16_t*>(text);
+        out->length = bytesOf(text);
+        out->textEnd = out->text + out->length / 2 + 1;
+        return false;
+    }
+    out->length = texts_->textLength(i);
+    out->text = reinterpret_cast<const uint16_t*>(texts_->text(i));
+    out->file = texts_;
+    out->index = i;
+    const lms::Message& m = *texts_->message;
+    out->textEnd = out->text ? reinterpret_cast<const uint16_t*>(m.data + (m.fileSize & ~1u)) : nullptr;
+    return true;
 }
 
 // 0x004AE81C

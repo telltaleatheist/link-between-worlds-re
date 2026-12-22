@@ -684,8 +684,7 @@ What the task does, through its base:
   with a flag of the object at `0x00709DF8` set. Else the manager is asked to fade from this task to the new one.
 - **Exit** (`0x0025D92C`): the effects cleared, the resource root's scene slot closed.
 
-**Where it stops.** The whole start stops in the scene's prepare at the first default Shadow Link's name, which is
-looked up by its label (`0x005826A4`). Past that the prepare stops at its first sound call (`0x002DF790`). A scene past its
+**Where it stops.** The whole start stops in the scene's prepare at its first sound call (`0x002DF790`). A scene past its
 prepare, which the tests set up, stops as the next scene is asked for, where the music is told (`0x004EB6BC`).
 
 The tests: `startup_first_scene` compares the task as it is made and the request; `startup_first_scene_slots` the prepare,

@@ -15,13 +15,29 @@ character and line spacing, text position (horizontal in bits 0-1, vertical 2-3)
 shadow, material and its buffer length.
 
 Its text is the build's text searcher's, when the build has one and it finds one (slot +8, given the block's text ID),
-else the block's own. The game always passes a searcher (0x0016753C), whose message lookup (0x00167E48) is not ported
-yet. A searcher's answer is a text, its length (0: up to its first 0), a buffer length (0: the length) and a cap (the
+else the block's own. The game always passes its own searcher (0x0016753C; below). A searcher's answer is a text, its length (0: up to its first 0), a buffer length (0: the length) and a cap (the
 block's buffer length when its +0x5E bit 1 is set).
 
 Each box keeps three buffers from the font allocator: the text (one character more than its room, cleared), a display
 buffer (0x0041E728's size: a 0x44 header, 32 bytes a character, a bit a character) and, unless the box is told not to,
 a command list (0x0041E710's size: 78 words a character, rounded).
+
+### Where a box's words come from
+
+The game's searcher (`0x00167E48`, `src/game/layout/app_text_searcher.cpp`; "AppTextSearcher" in a text of its own) looks a
+box's words up in the message files (docs/messages.md, "A message found"), in this order:
+
+1. **A box filled later**, its user data starting with "@": an empty text, with room for three characters for each that
+   fits the box by the font's default advance and its line height, and 16 more, from 32 to 256.
+2. No text ID, one starting with "@", no message manager, or no message file of the layout's name: nothing is given, and
+   the box keeps the block's own text.
+3. **A message**: the file is named as the layout (as the whole layout, for a box inside a part), the label is the box's
+   text ID. A label the file does not have, an empty one too, gives a text saying so, in Japanese. The text's room is its characters up to the first 0,
+   16 more for each tag, rounded up to 16, 32, 64, 128 or 256; and a text with a tag sets the pane's user data to "!"
+   (`0x003FF924`), so it is not laid out as it is built. A tag's group is often 0, so the count of the characters can end at the first tag.
+
+Of the 108 text boxes in the five layout archives, 50 are filled later, 32 find a message, 22 have no message file and
+4 have no text ID. Test: `startup_text_search`, every one of those layouts and made-up texts, labels and sizes.
 
 Once the layout is loaded, `0x001673D0` goes through its panes and reads each game box's user data (`0x0012F1DC`: the
 `usd1` block right after the box's, a list of named values) for three names. "RubyMode" and "RubyColor" do nothing;

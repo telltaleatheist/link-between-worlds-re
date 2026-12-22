@@ -4825,7 +4825,7 @@ address	status	ported_where	reaching_tests	story	note
 0037AFFC	partial	src/game/common/scene_tasks.cpp albw::TaskFileFormatCheck::prepareScene	startup_first_scene_slots	ALBW-299	by hand from the disassembly; stops at the first of its two sound calls (0x002DF790, not ported)
 0037B080	full	src/game/common/scene_tasks.cpp albw::TaskFileFormatCheck::enterWait	startup_first_scene_start	ALBW-299	by hand from the disassembly
 0037B2B8	full	src/game/common/scene_tasks.cpp albw::TaskFileFormatCheck::executeWait	startup_first_scene_start	ALBW-299	by hand from the disassembly
-003C02E0	partial	src/game/app/streetpass.cpp albw::DefaultShadowLink::load	startup_first_scene_slots,startup_first_scene_start	ALBW-299	by hand from the disassembly; stops at the first text looked up by its label (0x005826A4, ALBW-289) once there is a message manager
+003C02E0	full	src/game/app/streetpass.cpp albw::DefaultShadowLink::load	startup_text_search,startup_first_scene_slots,startup_first_scene_start	ALBW-299, ALBW-289	by hand from the disassembly
 003C7DEC	replacement	src/game/sdk/save_fs.h albw::SaveFileSystem::describe; src/platform/fs/game_save_fs.cpp albw_fs::GameSaveFs::describe	startup_save_open,startup_first_scene_start,gamefs_no_format	ALBW-299	the save archive's own format: always 4 files, 1 directory and duplicate data on a PC, since the game wipes every save for anything else
 003C97F4	replacement	src/game/sdk/save_fs.h albw::SaveFileSystem::describe; src/platform/fs/game_save_fs.cpp albw_fs::GameSaveFs::describe	startup_save_open	ALBW-299	the service request behind 0x003C7DEC; the tests answer its caller, so the original does not run it
 003CEACC	full	src/game/app/streetpass.cpp albw::CecBox::serviceStarted	startup_first_scene_slots	ALBW-299	by hand from the disassembly
@@ -4900,3 +4900,15 @@ address	status	ported_where	reaching_tests	story	note
 0049FC64	full	src/game/sead/method_tree.cpp sead::TreeNode::pushBackSibling	camera_rails	ALBW-323	decompiled by hand from the machine code; against the original in Unicorn after main: the paths' trees, and 16 nodes moved at random
 004AD1F4	partial	src/game/common/world_objects.cpp albw::Object0070C8E0::visitFloor	dungeon_floors	ALBW-323	decompiled by hand from the machine code; against the original in Unicorn after main: rings of 0 to 8 places from every start, and ones that hold more than they can; what follows the call of 0x004ACBA0 (0x004AD498 to 0x004AD4C4, the oldest floor taken out) is ported and not run: the call is not ported and stops by name
 002E0024	full	src/game/common/world_objects.cpp albw::MapKind::floorPlace	dungeon_floors	ALBW-323	decompiled by hand from the machine code; against the original in Unicorn after main: seven first and five second numbers of "FLR", four floors each
+0011EB40	full	src/game/message/lms.cpp lms::text	startup_text_search	ALBW-289	by hand from the disassembly; against the original in Unicorn
+0011EB7C	full	src/game/message/msg_mgr.cpp albw::MsgText::labelIndex	startup_text_search	ALBW-289	by hand from the disassembly; against the original in Unicorn
+0011EBA8	full	src/game/message/lms.cpp lms::labelIndex	startup_text_search	ALBW-289	by hand from the disassembly; against the original in Unicorn; reached from the end of 0x0011EB7C
+0011EC9C	full	src/game/message/lms.cpp lms::textLength	startup_text_search	ALBW-289	by hand from the disassembly; against the original in Unicorn; FIX (A): a text with no 0 in its file
+00167E48	full	src/game/layout/app_text_searcher.cpp albw::AppTextSearcher::searchText	startup_text_search	ALBW-289	by hand from the disassembly; against the original in Unicorn; FIX (A): the empty text's bytes past its 0
+003FF924	full	src/game/layout/pane.cpp Pane::setUserInfo	startup_text_search	ALBW-289	by hand from the disassembly; against the original in Unicorn
+0056F854	full	src/game/graphics/res_font.cpp nw::font::ResFontBase::getDefaultCharWidths	startup_text_search	ALBW-289	by hand from the disassembly; against the original in Unicorn
+0057E9F4	full	src/game/message/msg_mgr.cpp albw::MsgText::lengthOf	startup_text_search	ALBW-289	by hand from the disassembly; against the original in Unicorn
+00582328	full	src/game/message/msg_mgr.cpp albw::MsgMgr::findTexts	startup_text_search	ALBW-289	by hand from the disassembly; against the original in Unicorn
+005826A4	full	src/game/message/msg_mgr.cpp albw::MsgMgr::findMessage	startup_text_search	ALBW-289	by hand from the disassembly; against the original in Unicorn
+00582858	full	src/game/message/msg_mgr.cpp albw::MsgText::text	startup_text_search	ALBW-289	by hand from the disassembly; against the original in Unicorn
+00582888	full	src/game/message/msg_mgr.cpp albw::MsgText::textLength	startup_text_search	ALBW-289	by hand from the disassembly; against the original in Unicorn

@@ -5,6 +5,7 @@
 #include <new>
 
 #include "game/common/not_ported.h"
+#include "game/common/record_leaves.h"
 
 namespace albw {
 namespace lms {
@@ -138,6 +139,60 @@ int32_t textCount(const Message& m) {
     if (m.txt2 == -1)
         return -1;
     return int32_t(u32At(sectionAt(m, m.txt2)));
+}
+
+// 0x0011EBA8
+int32_t labelIndex(const Message& m, const char* label) {
+    if (m.lbl1 == -1)
+        return -2;
+    int32_t length = 0;
+    while (label[length])
+        ++length;
+    const uint8_t* const s = sectionAt(m, m.lbl1);
+    const uint32_t bucket = string_hash_mod(reinterpret_cast<const int8_t*>(label), u32At(s));   // 0x0011F198
+    const uint32_t n = u32At(s + 4 + 8 * std::size_t(bucket));
+    const uint8_t* at = s + u32At(s + 8 + 8 * std::size_t(bucket));
+    for (uint32_t i = 0; i < n; ++i) {   // each a length, that many characters (no 0) and its number, unaligned
+        const uint8_t size = *at;
+        if (size == length && sameChars(label, reinterpret_cast<const char*>(at + 1), size))   // 0x0011F1E8
+            return int32_t(u32At(at + 1 + size));
+        at += size + 5u;
+    }
+    return -1;
+}
+
+// 0x0011EB40
+const uint8_t* text(const Message& m, int32_t i) {
+    if (m.txt2 == -1)
+        return nullptr;
+    const uint8_t* const s = sectionAt(m, m.txt2);
+    if (int32_t(u32At(s)) <= i)
+        return nullptr;
+    return s + u32At(s + 4 + 4 * i);
+}
+
+// 0x0011EC9C. An end tag takes 6 bytes in every encoding. FIX (A): with no 0 before the file's end the original reads on.
+int32_t textLength(const Message& m, int32_t i) {
+    const uint8_t* const start = text(m, i);
+    if (!start || m.encoding > 2)
+        return -1;
+    static constexpr uint32_t kRead[] = {0x0011ED00, 0x0011ED34, 0x0011ED68}, kSizeRead[] = {0x0011ED24, 0x0011ED58, 0x0011ED8C};
+    const uint32_t unit = 1u << m.encoding;
+    const uint8_t* const end = m.data + m.fileSize;
+    const uint8_t* p = start;
+    for (;;) {
+        if (end - p < std::ptrdiff_t(unit))
+            originalFaults(kRead[m.encoding], "a message's length counted past the end of its file");
+        const uint32_t c = unit == 1 ? *p : unit == 2 ? u16At(p) : u32At(p);
+        if (c == 0)
+            return int32_t(p - start);
+        if (c == 0xE) {   // its group and type, half-words, then its parameters' size
+            if (end - p < std::ptrdiff_t(unit + 6))
+                originalFaults(kSizeRead[m.encoding], "a message's tag read past the end of its file");
+            p += unit + 4 + 2 + u16At(p + unit + 4);
+        } else
+            p += c == 0xF ? 6 : unit;
+    }
 }
 
 // 0x0011E824

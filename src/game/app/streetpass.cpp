@@ -36,6 +36,21 @@ void setText(char16_t* out, const char16_t* text) {
     out[n] = 0;
 }
 
+// A found message's text, null when it has none. FIX (A): one with no 0 before its file's end reads on in the original,
+// from `reader`.
+const char16_t* textOf(const FoundMessage& found, uint32_t reader) {
+    if (!found.text)
+        return nullptr;
+    const uint16_t* p = found.text;
+    for (int32_t n = 0; n <= 0x40000; ++n, ++p) {
+        if (p >= found.textEnd)
+            originalFaults(reader, "a default Shadow Link's text read past the end of its file");
+        if (!*p)
+            break;
+    }
+    return reinterpret_cast<const char16_t*>(found.text);
+}
+
 }  // namespace
 
 // 0x00370A9C
@@ -61,9 +76,21 @@ void DefaultShadowLink::setComment(const char16_t* text) {
 
 // 0x003C02E0
 void DefaultShadowLink::load(int32_t i) {
-    if (MsgMgr::sInstance)
-        notPorted(0x005826A4);   // the two texts by their labels, then setName and setComment with those found
+    const char16_t *nameText = nullptr, *commentText = nullptr;
+    if (const MsgMgr* const messages = MsgMgr::sInstance) {
+        const sead::SafeString file("DefaultShadowLink");                               // 0x00709EA8
+        const sead::FormatFixedSafeString<32> label("%s%02d", "dsl_player_", int(i));   // 0x00694E40, 0x00709EB0
+        FoundMessage found;
+        if (messages->findMessage(&found, file, sead::SafeString(label.cstr())))   // 0x005826A4
+            nameText = textOf(found, 0x003706F0);
+        if (messages->findMessage(&found, file, sead::SafeString("dsl_user_name")))   // 0x00709EB8
+            commentText = textOf(found, 0x0037064C);
+    }
     std::memcpy(static_cast<void*>(this), gameTables().defaultShadowLinks[i], sizeof *this);
+    if (nameText)
+        setName(nameText);
+    if (commentText)
+        setComment(commentText);
 }
 
 // 0x003CEACC
