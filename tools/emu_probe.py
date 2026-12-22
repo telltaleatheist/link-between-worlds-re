@@ -10,10 +10,13 @@ The emulator comes from ALBW_EMU (the azahar executable), the dump from ALBW_DUM
 bytes; what it saves goes to --out, outside the repo.
 """
 import argparse
+import contextlib
 import json
 import os
 import random
+import re
 import select
+import signal
 import socket
 import struct
 import subprocess
@@ -23,7 +26,11 @@ import time
 from pathlib import Path
 
 DEFAULT_PORT = 24689
-DEFAULT_RPC_PORT = 45987
+DEFAULT_RPC_PORT = 45987   # fixed in the emulator (its rpc/udp_server.cpp)
+DEFAULT_IDLE_MINUTES = 30.0
+SETTINGS = Path(__file__).with_name("emu_probe.toml")
+STUCK = "was killed but is stuck in its exit (only the system can finish that)"
+OWN_RUN_IDLE = 10.0   # seconds an emulator lives on when the run that owns it was killed
 
 
 class GdbError(RuntimeError):
@@ -308,15 +315,204 @@ def emulator_env(home, offscreen):
     return env
 
 
-def start_emulator(emu, dump, home, port, offscreen=True):
-    home = Path(home)
+def idle_minutes(path=SETTINGS):
+    """idle_minutes from the settings file, or the default without one."""
+    try:
+        text = Path(path).read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return DEFAULT_IDLE_MINUTES
+    found = re.search(r"^\s*idle_minutes\s*=\s*([^#\n]*)", text, re.M)
+    try:
+        return positive(found.group(1).strip()) if found else DEFAULT_IDLE_MINUTES
+    except argparse.ArgumentTypeError as e:
+        sys.exit(f"{path}: {e}")
+
+
+def positive(text):
+    try:
+        value = float(text)
+    except ValueError:
+        value = 0.0
+    if not 0 < value < float("inf"):
+        raise argparse.ArgumentTypeError(f"idle_minutes must be a number above 0, not {text!r}")
+    return value
+
+
+def identity(pid):
+    """What tells a process from a later one with the same PID: its start time and command line. None when no such
+    process runs (one that has ended and waits for its parent counts as ended)."""
+    env = dict(os.environ, LC_ALL="C", TZ="UTC")   # the start time reads the same whoever asks, in any season
+    row = subprocess.run(["ps", "-ww", "-o", "stat=,lstart=,command=", "-p", str(pid)], env=env,
+                         capture_output=True, text=True, errors="replace").stdout.split(None, 6)
+    if len(row) < 7 or row[0].startswith("Z"):
+        return None
+    return {"pid": pid, "started": " ".join(row[1:6]), "command": row[6].strip()}
+
+
+def read_record(home):
+    """The emulator recorded in <home>/emulator.pid, or None without a record that identifies one."""
+    try:
+        record = json.loads((Path(home) / "emulator.pid").read_text())
+    except (FileNotFoundError, ValueError):
+        return None
+    if not isinstance(record, dict) or not all(isinstance(record.get(k), str) for k in ("started", "command")):
+        return None
+    pid = record.get("pid")
+    return record if type(pid) is int and pid > 1 else None
+
+
+def is_running(record):
+    """Whether the recorded emulator itself still runs, not another program that got its PID."""
+    return identity(record["pid"]) == record
+
+
+def forget(home, record):
+    """Removes the record, unless a newer emulator has written its own."""
+    if read_record(home) == record:
+        for name in ("emulator.fresh", "emulator.pid"):
+            (Path(home) / name).unlink(missing_ok=True)
+
+
+def end_process(pid, alive, grace=5.0, after_kill=10.0):
+    """SIGTERM, then SIGKILL after `grace` seconds (Azahar ignores the first). True once the process is gone. `alive` is
+    asked before each signal, so a PID whose process has ended is not signaled."""
+    for sig, wait in ((signal.SIGTERM, grace), (signal.SIGKILL, after_kill)):
+        if not alive():
+            return True
+        try:
+            os.kill(pid, sig)
+        except ProcessLookupError:
+            return True
+        deadline = time.monotonic() + wait
+        while time.monotonic() < deadline:
+            if not alive():
+                return True
+            time.sleep(0.1)
+    return not alive()
+
+
+@contextlib.contextmanager
+def home_lock(home, exclusive=False):
+    """A lock on the emulator's home, which the system releases however its holder ends. A run holds it shared for as
+    long as it uses the emulator; the watcher takes it exclusive to look and to end it. Yields False when `exclusive`
+    and someone holds it."""
+    import fcntl   # not on Windows, where the rest of this file can still be imported
+    Path(home).mkdir(parents=True, exist_ok=True)
+    with open(Path(home) / "emulator.lock", "a") as f:
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB if exclusive else fcntl.LOCK_SH)
+            held = True
+        except BlockingIOError:
+            held = False
+        yield held
+
+
+# A TCP or UDP row of macOS's `netstat -anv`: protocol, addresses, TCP state, bytes received, and the process's PID.
+SOCKET_ROW = re.compile(r"(tcp|udp)\S*\s+\d+\s+\d+\s+(\S+)\s+(\S+)\s+(?:([A-Z]\w*)\s+)?(\d+)\s+\d+\s+\d+\s+\d+\s+"
+                        r"\S.*?:(\d+)\s+[0-9a-f]{5}\s")
+
+
+def parse_traffic(text, pid, gdb_port, rpc_port=DEFAULT_RPC_PORT):
+    """(whether a debugger is connected to the emulator, a value that changes with every scripting request and debugger
+    connection), from netstat's text. None when the text can't be read."""
+    connected, trace, seen = False, [], set()
+    for line in text.splitlines():
+        if not line.startswith(("tcp", "udp")):
+            continue
+        row = SOCKET_ROW.match(line)
+        if row is None:
+            if re.search(rf":{pid}\s", line):
+                return None
+            continue
+        proto, local, remote, state, received, owner = row.groups()
+        seen.add(proto)
+        if int(owner) != pid:
+            continue
+        port = local.rpartition(".")[2]
+        if proto == "udp" and port == str(rpc_port):
+            trace.append((proto, local, received))
+        elif proto == "tcp" and port == str(gdb_port):
+            connected = connected or state == "ESTABLISHED"
+            trace.append((proto, remote, state))
+    return (connected, sorted(trace)) if seen == {"tcp", "udp"} else None
+
+
+def read_traffic(pid, gdb_port):
+    try:
+        done = subprocess.run(["netstat", "-anv"], capture_output=True, text=True, errors="replace")
+    except OSError:
+        return None
+    return parse_traffic(done.stdout, pid, gdb_port) if done.returncode == 0 else None
+
+
+class IdleClock:
+    """Counts the seconds since the emulator was last in use (docs/emulator.md, "When it ends")."""
+
+    def __init__(self, limit, now):
+        self.limit, self.last, self.trace = limit, now, None
+
+    def spent(self, held, traffic, now):
+        """Whether the limit has passed. `held`: a run uses the emulator. `traffic`: parse_traffic's answer, where None
+        (can't be read) counts as use."""
+        connected, trace = traffic or (True, self.trace)
+        if held or connected or trace != self.trace:
+            self.last = now
+        self.trace = trace
+        return now - self.last >= self.limit
+
+
+def launch(command, home, env, log):
+    """Starts `command` as nobody's child and returns its PID. Azahar opens a warning dialog, and waits on it, when its
+    parent is still there (its apple_utils.cpp takes that for a terminal); offscreen nobody can answer it."""
+    done = subprocess.run(["/bin/sh", "-c", 'log=$1; shift; "$@" </dev/null >"$log" 2>&1 & echo $!', "sh", str(log),
+                           *command], cwd=home, env=env, stdout=subprocess.PIPE, text=True, start_new_session=True,
+                          check=True)
+    return int(done.stdout)
+
+
+def start_emulator(emu, dump, home, port, offscreen=True, idle=None):
+    """Starts the emulator, records it in its home and returns the record; with `idle`, a watcher ends it after that
+    many seconds unused."""
+    home = Path(home).resolve()
     home.mkdir(parents=True, exist_ok=True)
-    log = open(home / "emulator.log", "wb")
-    proc = subprocess.Popen([emu, "-g", str(port), str(dump)], cwd=home, env=emulator_env(home, offscreen),
-                            stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
-    (home / "emulator.pid").write_text(str(proc.pid))
-    (home / "emulator.fresh").write_text("")
-    return proc
+    running = read_record(home)
+    if running and is_running(running):
+        sys.exit(f"an emulator already runs in this home, pid {running['pid']} (stop it with: emu_probe.py stop)")
+    pid = launch([emu, "-g", str(port), str(dump)], home, emulator_env(home, offscreen), home / "emulator.log")
+    try:
+        record = identity(pid)
+        while record and record["command"].startswith("/bin/sh "):   # the shell has not become the emulator yet
+            time.sleep(0.02)
+            record = identity(pid)
+        if record is None:
+            sys.exit(f"the emulator ended at once (see {home / 'emulator.log'})")
+        (home / "emulator.fresh").write_text("")
+        (home / "emulator.pid").write_text(json.dumps(record))
+        if idle is not None:
+            with open(home / "watch.log", "wb") as log:
+                subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "watch", "--home", str(home),
+                                  "--port", str(port), "--idle-minutes", repr(idle / 60)], cwd=home,
+                                 stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+    except BaseException:
+        end_process(pid, lambda: identity(pid) is not None)
+        raise
+    return record
+
+
+@contextlib.contextmanager
+def own_emulator(emu, dump, home, port, offscreen):
+    """An emulator that lives as long as the block, however the block ends. Its watcher is for a run killed outright."""
+    for sig in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(sig, lambda number, _: sys.exit(128 + number))
+    record = start_emulator(emu, dump, home, port, offscreen, idle=OWN_RUN_IDLE)
+    try:
+        yield
+    finally:
+        for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+            signal.signal(sig, signal.SIG_IGN)   # nothing cuts the ending short
+        if not end_process(record["pid"], lambda: is_running(record)):
+            print(f"the emulator, pid {record['pid']}, {STUCK}", file=sys.stderr)
+        forget(home, record)
 
 
 def parse_range(text):
@@ -336,8 +532,17 @@ def settings(args):
 def cmd_serve(args):
     """Starts the emulator and leaves it running; later runs attach and reset it."""
     emu, dump, home = settings(args)
-    proc = start_emulator(emu, dump, home, args.port, offscreen=not args.window)
-    print(f"emulator running, pid {proc.pid} (stop it with: emu_probe.py stop)")
+    minutes = args.idle_minutes or idle_minutes()
+    # Someone playing in a window makes no request, so a window is left alone.
+    pid = start_emulator(emu, dump, home, args.port, offscreen=not args.window,
+                         idle=None if args.window else minutes * 60)["pid"]
+    print(f"emulator running, pid {pid} (stop it with: emu_probe.py stop)")
+    if args.window:
+        print("it has a window, so it does not end by itself")
+    elif read_traffic(pid, args.port) is None:
+        print("it will not end by itself: this system's netstat does not show its requests")
+    else:
+        print(f"it ends by itself after {minutes:g} minutes unused")
 
 
 def cmd_stop(args):
@@ -345,17 +550,38 @@ def cmd_stop(args):
     pid_file = Path(home) / "emulator.pid"
     if not pid_file.exists():
         sys.exit("no emulator started by emu_probe.py")
-    pid = int(pid_file.read_text())
-    try:
-        os.kill(pid, 15)
-        for _ in range(50):
-            os.kill(pid, 0)
-            time.sleep(0.1)
-        os.kill(pid, 9)
-    except ProcessLookupError:
-        pass
-    pid_file.unlink()
-    print(f"stopped {pid}")
+    record = read_record(home)
+    if record is None:
+        sys.exit(f"nothing stopped: {pid_file} does not say which process it means")
+    now = identity(record["pid"])
+    if now is None:
+        forget(home, record)
+        print(f"{record['pid']} had already ended")
+        return
+    if now != record:
+        sys.exit(f"nothing stopped: pid {record['pid']} is another process now, not the emulator started here")
+    gone = end_process(record["pid"], lambda: is_running(record))
+    forget(home, record)
+    if not gone:
+        sys.exit(f"{record['pid']} {STUCK}")
+    print(f"stopped {record['pid']}")
+
+
+def cmd_watch(args):
+    """Ends the emulator recorded in the home once it has gone unused for the idle time; quits when it ends."""
+    home = Path(args.home)
+    record = read_record(home)
+    limit = args.idle_minutes * 60
+    clock = IdleClock(limit, time.monotonic())
+    while record and is_running(record):
+        # A run that attaches now waits for the lock, so none starts between the look and the end.
+        with home_lock(home, exclusive=True) as free:
+            if clock.spent(not free, read_traffic(record["pid"], args.port), time.monotonic()):
+                gone = end_process(record["pid"], lambda: is_running(record))
+                forget(home, record)
+                print(f"unused for {limit:g} s: {record['pid']} {'ended' if gone else STUCK}")
+                return
+        time.sleep(min(10.0, limit / 4))   # a closed debugger connection stays listed for 30 s, so none is missed
 
 
 def cmd_shot(args):
@@ -389,87 +615,90 @@ def cmd_run(args):
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     steps = parse_script(args.script) if args.script else []
-    proc = None
+    with home_lock(home):
+        if args.attach:
+            attach(args, home)
+            probe(args, out, steps)
+        else:
+            with own_emulator(emu, dump, home, args.port, offscreen=not args.window):
+                probe(args, out, steps)
+
+
+def attach(args, home):
     fresh = Path(home) / "emulator.fresh"
-    if args.attach and fresh.exists():
+    if fresh.exists():
         fresh.unlink()   # just started by serve: it waits at its first boot already, no reset needed
-    elif args.attach:
-        # The running emulator powers the 3DS off and on (the same game from its start), and the new boot waits
-        # for the debugger again.
-        deadline = time.monotonic() + args.connect_for
-        while not Rpc(args.rpc_port).reset(timeout=5):
-            if time.monotonic() > deadline:
-                sys.exit("the emulator refused the reset (is it running, with the scripting server on?)")
-            time.sleep(1)
-        time.sleep(2)
-    else:
-        proc = start_emulator(emu, dump, home, args.port, offscreen=not args.window)
+        return
+    # The running emulator powers the 3DS off and on (the same game from its start), and the new boot waits
+    # for the debugger again.
+    deadline = time.monotonic() + args.connect_for
+    while not Rpc(args.rpc_port).reset(timeout=5):
+        if time.monotonic() > deadline:
+            sys.exit("the emulator refused the reset (is it running, with the scripting server on?)")
+        time.sleep(1)
+    time.sleep(2)
+
+
+def probe(args, out, steps):
+    """Sets the breakpoints, runs to each stop and saves what was asked for."""
     report = {"breaks": []}
-    try:
-        gdb = Gdb(args.port, timeout=args.wait, connect_for=args.connect_for)
-        gdb.ask("?")   # the stub attaches to the game's process on the first packet; breakpoints need that
+    gdb = Gdb(args.port, timeout=args.wait, connect_for=args.connect_for)
+    gdb.ask("?")   # the stub attaches to the game's process on the first packet; breakpoints need that
+    for addr in args.breaks:
+        gdb.set_break(addr)
+    stop_taps = threading.Event()
+    if args.taps:
+        # Input through the scripting server while the game runs (the window, if any, never gets keys).
+        threading.Thread(target=tapper, args=(Rpc(args.rpc_port), args.taps, args.every, 0.15, stop_taps),
+                         daemon=True).start()
+    script = None
+    if steps:
+        report["script"] = []
+        if not args.breaks:
+            # Nothing to stop at: the debugger lets go and the script plays while the game runs.
+            gdb.ask("D")
+            play(Rpc(args.rpc_port), steps, out, report["script"], stop_taps)
+            stop_taps.set()
+            (out / "report.json").write_text(json.dumps(report, indent=2))
+            return
+        script = threading.Thread(target=play, args=(Rpc(args.rpc_port), steps, out, report["script"],
+                                                     stop_taps), daemon=True)
+    last = None
+    for hit in range(args.hits):
+        try:
+            if last is not None:
+                gdb.clear_break(last)
+                gdb._send("s")
+                gdb._receive()
+                gdb.set_break(last)
+            gdb._send("c")
+            if script is not None and not script.is_alive() and script.ident is None:
+                script.start()   # once the game runs: the script's waits are the game's running time
+            stop = next_stop(gdb, script, args.wait)
+        except socket.timeout:
+            print(f"no stop within {args.wait:g} s after {hit} stop(s)", flush=True)
+            report["timed_out_after"] = hit
+            break
+        regs = gdb.registers()
+        entry = {"stop": stop, "registers": {k: f"0x{v:08X}" for k, v in regs.items()}}
+        pc = regs["r15"]
+        for start, size in args.dumps:
+            name = f"hit{hit}_{pc:08X}_{start:08X}.bin"
+            (out / name).write_bytes(gdb.read(start, size))
+            entry.setdefault("memory", []).append({"start": f"0x{start:08X}", "size": size, "file": name})
+        report["breaks"].append(entry)
+        print(f"stop {hit}: pc=0x{pc:08X} ({stop})", flush=True)
+        last = pc if pc in args.breaks else None
+        if args.once_each and last is not None:
+            gdb.clear_break(pc)
+            last = None
+    stop_taps.set()
+    Rpc(args.rpc_port).set_input(0)
+    (out / "report.json").write_text(json.dumps(report, indent=2))
+    if "timed_out_after" not in report:   # a timed-out stub is still running the game and answers nothing more
         for addr in args.breaks:
-            gdb.set_break(addr)
-        stop_taps = threading.Event()
-        if args.taps:
-            # Input through the scripting server while the game runs (the window, if any, never gets keys).
-            threading.Thread(target=tapper, args=(Rpc(args.rpc_port), args.taps, args.every, 0.15, stop_taps),
-                             daemon=True).start()
-        script = None
-        if steps:
-            report["script"] = []
-            if not args.breaks:
-                # Nothing to stop at: the debugger lets go and the script plays while the game runs.
-                gdb.ask("D")
-                play(Rpc(args.rpc_port), steps, out, report["script"], stop_taps)
-                stop_taps.set()
-                (out / "report.json").write_text(json.dumps(report, indent=2))
-                return
-            script = threading.Thread(target=play, args=(Rpc(args.rpc_port), steps, out, report["script"],
-                                                         stop_taps), daemon=True)
-        last = None
-        for hit in range(args.hits):
-            try:
-                if last is not None:
-                    gdb.clear_break(last)
-                    gdb._send("s")
-                    gdb._receive()
-                    gdb.set_break(last)
-                gdb._send("c")
-                if script is not None and not script.is_alive() and script.ident is None:
-                    script.start()   # once the game runs: the script's waits are the game's running time
-                stop = next_stop(gdb, script, args.wait)
-            except socket.timeout:
-                print(f"no stop within {args.wait:g} s after {hit} stop(s)", flush=True)
-                report["timed_out_after"] = hit
-                break
-            regs = gdb.registers()
-            entry = {"stop": stop, "registers": {k: f"0x{v:08X}" for k, v in regs.items()}}
-            pc = regs["r15"]
-            for start, size in args.dumps:
-                name = f"hit{hit}_{pc:08X}_{start:08X}.bin"
-                (out / name).write_bytes(gdb.read(start, size))
-                entry.setdefault("memory", []).append({"start": f"0x{start:08X}", "size": size, "file": name})
-            report["breaks"].append(entry)
-            print(f"stop {hit}: pc=0x{pc:08X} ({stop})", flush=True)
-            last = pc if pc in args.breaks else None
-            if args.once_each and last is not None:
-                gdb.clear_break(pc)
-                last = None
-        stop_taps.set()
-        Rpc(args.rpc_port).set_input(0)
-        (out / "report.json").write_text(json.dumps(report, indent=2))
-        if "timed_out_after" not in report:   # a timed-out stub is still running the game and answers nothing more
-            for addr in args.breaks:
-                gdb.clear_break(addr)
-            gdb.ask("D")   # detach: the game runs on until the next reset
-    finally:
-        if proc is not None:
-            proc.terminate()
-            try:
-                proc.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                proc.kill()
+            gdb.clear_break(addr)
+        gdb.ask("D")   # detach: the game runs on until the next reset
 
 
 def main():
@@ -485,10 +714,17 @@ def main():
 
     serve = sub.add_parser("serve", help="start the emulator and leave it running")
     common(serve)
+    serve.add_argument("--idle-minutes", type=positive,
+                       help="end it after this long unused (default: idle_minutes in tools/emu_probe.toml)")
     serve.set_defaults(func=cmd_serve)
     stop = sub.add_parser("stop", help="stop the emulator serve started")
     common(stop)
     stop.set_defaults(func=cmd_stop)
+    watch = sub.add_parser("watch", help="what serve leaves beside the emulator to end it when it is unused")
+    watch.add_argument("--home", required=True)
+    watch.add_argument("--port", type=int, required=True)
+    watch.add_argument("--idle-minutes", type=positive, required=True)
+    watch.set_defaults(func=cmd_watch)
     run = sub.add_parser("run", help="run to breakpoints and save registers and memory")
     common(run)
     run.add_argument("--attach", action="store_true", help="reset the running emulator instead of starting one")

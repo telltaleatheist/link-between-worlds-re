@@ -31,6 +31,8 @@ game runs under the emulator.
   file; `--check` and `--find HEXBYTES` on the command line), for tests that need real data. Its own tests build Yaz0 and SARC data themselves; the check
   of the whole dump reads the file named by `ALBW_DUMP` and is skipped without it. The archives mostly keep no file names, only hashes: an inner file is
   named by its index and hash.
+- `emuprobe_*` in `tests/differential/test_emuprobe.py`: how `tools/emu_probe.py` ends an emulator (`tools/test_emu_probe.py`): which
+  process a PID file means, and the idle clock. No emulator runs.
 - Python with `unicorn` (`pip install unicorn`), a C++ compiler on the path (`CXX`, default `clang++`). The same shape as the
   other rebuilds' differential tests: Python for drawing inputs and comparing, ctypes for the native side.
 

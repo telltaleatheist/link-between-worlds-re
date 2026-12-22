@@ -1,0 +1,6 @@
+# tools/emu_probe.py's settings (docs/emulator.md, "When it ends"). Only `key = number` lines and # comments; an unknown
+# key is ignored and a missing one takes its default.
+
+# How long an emulator started by `serve` may go without a scripting request, a debugger or a run of emu_probe.py
+# before it is ended, in minutes. `serve --idle-minutes N` wins over it for one emulator.
+idle_minutes = 30

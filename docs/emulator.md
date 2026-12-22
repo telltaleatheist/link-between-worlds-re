@@ -47,6 +47,36 @@ sets the breakpoints, runs to each stop, and saves the registers (`report.json`)
 Without `--attach` it starts and stops an emulator of its own. `--window` shows the emulator's window instead (not
 during streams).
 
+### When it ends
+
+No emulator outlives its use. Azahar ignores SIGTERM, so every ending is SIGTERM, 5 seconds, then SIGKILL, and it waits
+until the process is gone.
+
+- `emu_probe.py stop` ends the one `serve` started. `serve` writes `<home>/emulator.pid`: the PID with the process's
+  start time and command line. `stop` signals the PID only while all three still match, so a PID that another program
+  has since been given is refused, and so is a file without them. One home holds one running emulator.
+- A run without `--attach` ends its own emulator however the run ends: at its end, on an error, on Ctrl-C or SIGTERM.
+  If the run itself is killed outright, the emulator's watcher ends it about 10 seconds later.
+- **A served emulator ends by itself after 30 minutes unused**: `idle_minutes` in `tools/emu_probe.toml`, or
+  `serve --idle-minutes N` for one emulator. `serve` leaves a small watcher process beside it (`emu_probe.py watch`; its
+  last words are in `<home>/watch.log`), which quits when the emulator ends.
+
+The emulator is in use, and the idle time starts again, while any of these holds:
+
+- **A debugger is connected**: the system lists an established TCP connection to the emulator's debugger port. A
+  session sitting at a breakpoint sends nothing for hours, but its connection stays, so it is never ended.
+- **A scripting request or a debugger came since the last look.** The system counts the bytes each socket has received
+  (`rxbytes` in `netstat -anv`), and a request to the scripting port always raises the count, whoever sent it. A debugger that
+  came and went between two looks (at most 10 seconds apart) is still seen: its closed connection stays listed for 30.
+- **A run of `emu_probe.py run` is using it**: it holds a lock on `<home>/emulator.lock` for as long as it lives (a drive
+  script may `wait` longer than the idle time with nothing sent). The watcher ends an emulator only while it holds that
+  lock alone, so no run attaches in between.
+
+These come from the system and not from what our tools say they did, so another debugger or script counts too. CPU use
+says nothing: a forgotten game runs at full speed. What can't be seen is left alone: with `--window` someone may be
+playing, so that emulator has no idle time, and where `netstat` doesn't show the counts (anything but macOS), `serve` says that the
+emulator will not end by itself.
+
 The probe sets `ALBW_EMU_KEYBOARD_TEXT=Link` and `ALBW_EMU_SW_THREADS=1` unless they are set already;
 `ALBW_EMU_DRAW_EVERY` is left to the command (60 for driving the game, unset for frame comparisons).
 
@@ -90,9 +120,10 @@ What doesn't work:
 - **The HOME menu**: blind A and Start taps once made the system try to start the HOME menu (about 90 s in), which
   isn't installed, and the emulator hung. Drive with screenshots, not blind taps.
 - **The GPU renderer**: Vulkan has no surface offscreen and hangs. Software rendering only (`graphics_api=0`).
-- **Started from a background task** (an agent's background shell, through emu_probe's `start_emulator`), the emulator
-  hung before its debugger listened, with empty logs, three times of three (ALBW-219). Start it from a foreground
-  command, detached with `&`; it listens within seconds, and a probe can then attach (`--attach`) from the background.
+- **As the child of a running program**: Azahar takes a living parent for a terminal (`getppid() != 1`, its
+  `apple_utils.cpp`), opens a warning dialog before the game starts and waits on it; offscreen nobody can answer, and
+  the debugger's port never opens. `emu_probe.py` therefore starts it through a shell that ends at once. Before that
+  every run with an emulator of its own hung here, and probably so did the starts from a background task in ALBW-219.
 
 ## Running beside other work
 
@@ -114,6 +145,10 @@ stream.
   and both walked him down to the door and then right to the wall, the screenshots matching step for step (his last
   position a few pixels apart: the taps land on whichever frame the computer's clock gives them). With every frame
   drawn the game ran at 1 frame a second in the dream (GetPerfStats); with one frame in 15 drawn, 16 a second.
+- 2026-12-22 (ALBW-188), with `ps` before and after: `stop`, a run's own end, SIGTERM and SIGKILL to a run, and the
+  idle time (12 s for the check) each ended the emulator. In use for longer than that idle time it stayed: 30 s at a
+  breakpoint, 24 s of a request every 4 s, and a 30 s `wait` of an attached run. `stop` refused a PID file naming another
+  program. `tools/test_emu_probe.py` has the parts that need no emulator.
 
 ## Limits
 
