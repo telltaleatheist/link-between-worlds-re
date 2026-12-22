@@ -1,6 +1,7 @@
 """A layout's text boxes gone through once it is loaded (the end of 0x001673D0, 0x0012F1DC;
 src/game/common/layout_holder.cpp, src/game/layout/text_box.cpp): each game text box's user data looked through for
-"RubyMode", "RubyColor" and "AutoScale", and whether its message is then set, our stop (0x001675BC). A holder is loaded
+"RubyMode", "RubyColor" and "AutoScale", and whether its message is then looked up (0x001675BC;
+test_layout_auto_scale.py goes on from there; here there is no message manager). A holder is loaded
 with a layout of the player's own copy, or one changed at run time ('rpat': made-up inputs), and every byte written of
 every block made compared (tests/objects/startup_render.py, 'rlhold ... - s': a text searcher that gives no text, so the
 boxes keep their own), against the original in Unicorn after main and the run.
@@ -21,7 +22,7 @@ from test_text_box import GAME_BASE, MENU_BASE, UI  # noqa: E402
 
 ME = ['tests/differential/test_layout_user_data.py', 'tests/differential/test_text_box.py',
       'tests/differential/test_layout_build.py', 'tests/differential/test_layout_setup.py']
-# 0x0012F1DC and what it calls, and 0x001673D0's own lines from its call to our stop
+# 0x0012F1DC and what it calls, and 0x001673D0's own lines from its call to 0x001675BC
 FUNCTIONS = [(0x0012F1DC, 0x170), (0x00568B3C, 12), (0x00568B58, 16), (0x00167588, 0x34)]
 # What no input can make the original do, read from its code:
 DEAD = [(0x0012F208, 'held'),     # the names' guard, found clear, is taken: one thread at a time loads layouts
@@ -30,7 +31,6 @@ DEAD = [(0x0012F208, 'held'),     # the names' guard, found clear, is taken: one
         (0x0012F304, 'failed'),   # the code's names are nine characters at most: the compare has ended by then
         (0x001675AC, 'held'),     # a box is at no address of -0x99
         (0x0012F338, 'held')]     # the name found is the first, second or third, and the first two have just left
-MESSAGE = 'notported@1675bc'
 BTN = 'Mn_FileMenuBtn'   # one text box, its user data "AutoScale" alone, no user name
 
 
@@ -67,7 +67,7 @@ def cases():
         # the player's own: "RubyMode" and "RubyColor"; "AutoScale" alone and after those, the user name "@" and none
         (common + [hold('Cm_MessageWindowSystemT'), hold('Cm_MessageWindowNomalT')], None),
         (GAME_BASE + [hold('Gm_DoButton'), hold('Gm_GetWindowBronzeT'), hold('Gm_MainSystemItemTutorialT')], None),
-        (made(), MESSAGE),
+        (made(), None),
         # one name, each of the three; none of them: cut short, longer, its last letter other, none at all
         (made(named(b'RubyMode')), None),
         (made(named(b'RubyColor')), None),

@@ -3,10 +3,12 @@
 #include <cstring>
 #include <new>
 
+#include "crt/arm_float.h"
 #include "game/common/mem_copy.h"
 #include "game/common/not_ported.h"
 #include "game/common/object_0070b800.h"
 #include "game/graphics/font_drawer.h"
+#include "game/graphics/font_holder.h"
 #include "game/graphics/font_rect_drawer.h"
 #include "game/layout/layout.h"
 #include "game/layout/material.h"
@@ -513,6 +515,77 @@ void GameTextBox::readUserData() {
             break;
         }
     }
+}
+
+namespace {
+
+// 0x00583678: how much of `width` the message's widest line takes by `font`'s advances (the game's first font with none);
+// -1 with no text. A tag takes no width, and a line feed adds its own character's to the line after it.
+float widthTaken(const albw::FoundMessage& found, const nw::font::Font* font, float width) {
+    if (!found.text)
+        return -1.0f;
+    const albw::FontHolder* const fonts = albw::FontHolder::sInstance;
+    if (!fonts)   // FIX (A)
+        albw::originalFaults(0x005836B0, "a message measured with no font holder: read through null");
+    if (!font)
+        font = fonts->fonts[0];
+    const auto* const start = reinterpret_cast<const uint8_t*>(found.text);
+    const auto* const end = reinterpret_cast<const uint8_t*>(found.textEnd);
+    const auto unitAt = [end](const uint8_t* p, uint32_t reader) {
+        if (end - p < 2)   // FIX (A): the original reads on
+            albw::originalFaults(reader, "a message measured past the end of its file");
+        uint16_t v;
+        std::memcpy(&v, p, 2);
+        return v;
+    };
+    float line = 0.0f, widest = 0.0f;
+    const uint8_t* p = start;
+    for (;;) {
+        const uint16_t c = unitAt(p, 0x005836B8);
+        if (!c || uint32_t(found.length) <= uint32_t(p - start))
+            break;
+        if (c == 0xA) {
+            if (widest < line)
+                widest = line;
+            line = 0.0f;
+        }
+        if (c == 0xE || c == 0xF) {
+            p += c == 0xE ? 8 + unitAt(p + 6, 0x0058371C) : 6;
+            continue;
+        }
+        if (!font)   // FIX (A)
+            albw::originalFaults(0x00583760, "a message measured with no font: read through null");
+        line = float(font->getCharWidth(c)) + line;   // slot +0x3C
+        p += 2;
+    }
+    if (widest < line)
+        widest = line;
+    return albw_f32_canon(widest / width);
+}
+
+}  // namespace
+
+// 0x0012F0E0. The two tests against 1 and 0.8 are of the numbers' bits, as whole numbers, so no number counts as wide.
+void GameTextBox::narrowToFit(const albw::FoundMessage& found) {
+    if (!tags.m34)   // 0x0012F08C
+        return;
+    float width = keptFontSize[0];
+    const float taken = widthTaken(found, font, size[0] * scale[0]);
+    if (int32_t(albw_f32_bits(taken)) > 0x3F800000) {
+        float share = albw_f32_canon(1.0f / taken);
+        if (int32_t(albw_f32_bits(share)) < 0x3F4CCCCD)
+            share = 0.8f;
+        const float hundredths = keptFontSize[0] * share * 100.0f;
+        int32_t n = albw_f32_to_s32(hundredths);
+        if (float(n) != hundredths && !(hundredths >= 0.0f))   // rounded down
+            n = int32_t(uint32_t(n) - 1u);
+        width = float(n) * 0.01f;
+    }
+    if (fontSize[0] == width && fontSize[1] == keptFontSize[1])
+        return;
+    bits |= 4;
+    fontSize[0] = width;
+    fontSize[1] = keptFontSize[1];
 }
 
 }  // namespace lyt

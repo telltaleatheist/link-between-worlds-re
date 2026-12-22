@@ -420,7 +420,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
                                        "rcur", "rhold", "rreset", "rtab", "rsym", "runi", "rfind", "rfill", "rgx",
                                        "rsing", "rcfg", "rm1c", "rcull", "rsleep", "rpskip", "rasset", "rdata", "renv", "rsw", "rclr", "rfset", "rdef", "rlight", "rlcut", "rlbuf", "rlent", "rltab", "rcam", "rshd", "rnames", "rgrp", "rload", "rshw",
                                        "rlword", "rlbyte", "rlname", "rlredo", "rlstate", "rlblend",
-                                       "rlyo", "rlyt", "rarc", "rshb", "rlytn", "rtex", "rtmax", "rcre", "rlay", "rfmsg", "rntext", "rlabel", "ruinfo", "rreuse", "rdefer", "rcolor", "rring", "rkern", "rtabl", "rwrite", "rfarc", "rldraw", "rldrawg", "rldrawer", "rtdraw", "rtbox", "rtmat", "rpad", "rplace", "rldframe", "rlwmat", "rpat", "rfree",
+                                       "rlyo", "rlyt", "rarc", "rshb", "rlytn", "rtex", "rtmax", "rcre", "rlay", "rfmsg", "rntext", "rlabel", "ruinfo", "rfit", "rreuse", "rdefer", "rcolor", "rring", "rkern", "rtabl", "rwrite", "rfarc", "rldraw", "rldrawg", "rldrawer", "rtdraw", "rtbox", "rtmat", "rpad", "rplace", "rldframe", "rlwmat", "rpat", "rfree",
                                        "rbot", "rvpf", "rvp0", "rstart", "rsclr", "rdpj",
                                        "rcw", "rcb", "rcs", "rcf", "rcdev", "rcup", "rcov", "rcset", "rcent", "rcnt", "rcnone", "rcgo",
                                        "rtop", "rfont", "rpause", "r850", "r898", "rpage", "rshow", "rff", "rgui", "rlhold", "rtypes",
@@ -1425,6 +1425,22 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         answer = hex(t ? addr(t) : 0) + "," + (got ? "1" : "0") + "," + text + "," +
                  (out.file == &unsetFile ? std::string("u") : hex(addr(out.file))) + "," + word(out.length) + "," +
                  word(out.index);
+        return true;
+    }
+    if (op == "rfit") {   // the first game box's font narrowed to fit a text (startup_render.py)
+        const std::vector<uint8_t> b = unhex(words[1]);
+        std::vector<uint16_t> units(b.size() / 2);
+        std::memcpy(units.data(), b.data(), b.size());
+        albw::FoundMessage found;
+        found.text = units.data();
+        found.textEnd = units.data() + units.size();
+        found.length = int32_t(b.size() - 2);
+        gBox->tags.m34 = uint8_t(x(0));
+        gBox->bits &= uint8_t(~4);
+        gBox->narrowToFit(found);
+        uint32_t size[2];
+        std::memcpy(size, gBox->fontSize, sizeof size);
+        answer = hex(size[0]) + "," + hex(size[1]) + "," + hex(gBox->bits);
         return true;
     }
     if (op == "ruinfo") {   // the first game box's user data set (0x003FF924)

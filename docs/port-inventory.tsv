@@ -2201,9 +2201,9 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0012EEE8	328	unmatched		unknown	no evidence	src/game/common/object_0070b800.cpp albw::Object70B800::Object70B800	startup_game_ui				
 0012F030	80	honest	src/work7/gpt23/func_0012F030.cpp	unknown	no evidence				layout		
 0012F080	12	honest	src/work7/gpt15/func_0012F080.cpp	unknown	no evidence	src/work7/gpt15/func_0012F080.cpp (upstream source, built natively)	upstream_unknown_1		free		
-0012F08C	20	honest	src/work7/gpt15/func_0012F08C.cpp	unknown	no evidence				free		
+0012F08C	20	honest	src/work7/gpt15/func_0012F08C.cpp	unknown	no evidence	src/game/layout/text_box.cpp nw::lyt::GameTextBox::narrowToFit (its first test)	startup_layout_auto_scale		free		
 0012F0A0	64	honest	src/work7/gpt15/variants/0012F0A0/v0.cpp	unknown	no evidence	src/game/layout/text_box.cpp nw::lyt::GameTextBox::setupWriter	startup_text_box		free		
-0012F0E0	252	unmatched		unknown	no evidence						
+0012F0E0	252	unmatched		unknown	no evidence	src/game/layout/text_box.cpp nw::lyt::GameTextBox::narrowToFit	startup_layout_auto_scale				
 0012F1DC	428	unmatched		unknown	no evidence	src/game/layout/text_box.cpp nw::lyt::GameTextBox::readUserData	startup_layout_user_data				
 0012F388	220	honest	src/work8/lead/matched_1020/0012F388.cpp	unknown	no evidence				layout		
 0012F464	112	unmatched		unknown	no evidence						
@@ -3083,7 +3083,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00167244	180	unmatched		game-ui	vtable: 305 labelled in its table(s) agree	src/game/common/layout_holder.cpp UiNode1B6E04::startBack	startup_layout_nodes				001672F8
 001672F8	164	honest	src/work8/lead/matched_1020/001672F8.cpp	game-ui	sandwich: 1 unlabelled between 00167244 and 0016739C	src/game/common/layout_holder.cpp LayoutHolder::play	startup_layout_play		layout		
 0016739C	52	honest	src/work7/gpt16/func_0016739C.cpp	game-ui	vtable: 981 labelled in its table(s) agree	src/game/common/layout_holder.cpp loadNodeLayout	startup_game_ui_setup		layout		001673D0
-001673D0	876	unmatched		game-ui	callers: all 3 callers are game-ui						
+001673D0	876	unmatched		game-ui	callers: all 3 callers are game-ui	src/game/common/layout_holder.cpp LayoutHolder::load	startup_game_ui_setup,startup_layout_user_data,startup_layout_auto_scale				
 0016773C	144	unmatched		unknown	no evidence	src/game/common/layout_holder.cpp LayoutHolder::allocAnims	startup_game_ui_setup				
 001677CC	1592	unmatched		unknown	no evidence						
 00167E04	64	honest	src/work8/lead/matched_1020/00167E04.cpp	unknown	no evidence	src/game/common/layout_holder.cpp LayoutHolder::setVisible	startup_layout_faders		free		
@@ -21198,7 +21198,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 005832CC	340	honest	src/work7/ds7/chain4base.cpp	unknown	no evidence				layout		
 00583420	340	honest	src/work7/ds7/chain4base.cpp	unknown	no evidence				layout		
 00583574	260	honest	src/work7/ds7/chain3base.cpp	unknown	no evidence				layout		
-00583678	284	unmatched		unknown	no evidence						
+00583678	284	unmatched		unknown	no evidence	src/game/layout/text_box.cpp widthTaken	startup_layout_auto_scale				
 00583794	376	unmatched		unknown	no evidence						
 0058390C	184	honest	src/work8/lead/matched_1020/0058390C_replace_weak2tmpl_1127.cpp	unknown	no evidence				layout		
 005839C4	344	unmatched		actor-base	actor-base: in 166 classes' vtables, player only by vtable						

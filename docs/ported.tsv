@@ -4480,7 +4480,7 @@ address	status	ported_where	reaching_tests	story	note
 0044578C	full	src/game/common/layout_holder.cpp LoadIconNode::LoadIconNode	startup_game_ui_setup	ALBW-283	
 0016739C	full	src/game/common/layout_holder.cpp loadNodeLayout	startup_game_ui_setup	ALBW-283	
 00168434	full	src/game/common/layout_holder.h LayoutHolder::LayoutHolder	startup_game_ui_setup	ALBW-283	
-001673D0	partial	src/game/common/layout_holder.cpp LayoutHolder::load	startup_game_ui_setup,startup_layout_user_data	ALBW-283	a game text box's message set (0x001675BC on) is not ported: our stop
+001673D0	full	src/game/common/layout_holder.cpp LayoutHolder::load	startup_game_ui_setup,startup_layout_user_data,startup_layout_auto_scale	ALBW-283, ALBW-308, ALBW-325	
 001677CC	partial	src/game/common/layout_holder.cpp LayoutHolder::localizePicture	startup_game_ui_setup	ALBW-283	a "Localize" picture's texture (0x001678B8 on) is not ported: our stop
 0016773C	full	src/game/common/layout_holder.cpp LayoutHolder::allocAnims	startup_game_ui_setup	ALBW-283	
 00168204	full	src/game/common/layout_holder.h LayoutAnim::LayoutAnim	startup_game_ui_setup	ALBW-283	
@@ -4925,3 +4925,6 @@ address	status	ported_where	reaching_tests	story	note
 001681E4	full	src/game/common/layout_holder.cpp LayoutHolder::update (the parents past the first)	startup_layout_play	ALBW-319	the original calls itself for each parent; ours loops
 004A1CC8	full	src/game/common/state_mgr.h StateLogA::setFrame	startup_layout_frame	ALBW-319	
 004A66FC	full	src/game/common/state_mgr.h StateLogB::setFrame	startup_layout_frame	ALBW-319	
+0012F08C	full	src/game/layout/text_box.cpp nw::lyt::GameTextBox::narrowToFit (its first test)	startup_layout_auto_scale	ALBW-325	by hand from the disassembly; against the original in Unicorn
+0012F0E0	full	src/game/layout/text_box.cpp nw::lyt::GameTextBox::narrowToFit	startup_layout_auto_scale	ALBW-325	by hand from the disassembly; against the original in Unicorn
+00583678	full	src/game/layout/text_box.cpp widthTaken	startup_layout_auto_scale	ALBW-325	by hand from the disassembly; against the original in Unicorn; FIX (A): no font holder, no font, a text read past its file

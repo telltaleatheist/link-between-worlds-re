@@ -152,6 +152,7 @@ address	upstream_source	left_out	ours	story
 0012DF9C	src/work7/ds1/func_0012DF9C.cpp	yes	src/game/common/object_0070b800.cpp	ALBW-281
 0012E878	src/work8/lead/matched_1020/0012E878_replace_drafter_1211.cpp	yes	src/game/common/object_0070b800.cpp	ALBW-302
 0012ED04	src/work7/gpt15/variants/0012ED04/v1.cpp	yes	src/game/common/object_0070b800.cpp	ALBW-283
+0012F08C	src/work7/gpt15/func_0012F08C.cpp	yes	src/game/layout/text_box.cpp	ALBW-325
 0012F0A0	src/work7/gpt15/variants/0012F0A0/v0.cpp	yes	src/game/layout/text_box.cpp	ALBW-284
 0012F77C	src/work7/ds1/func_0012F77C.cpp	yes	src/game/graphics/render_singleton.cpp	ALBW-155
 001329C4	src/work8/lead/matched_1020/001329C4_replace_arity2.cpp	yes	src/game/graphics/render_singleton.cpp	ALBW-237

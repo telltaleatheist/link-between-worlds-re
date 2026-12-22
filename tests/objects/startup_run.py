@@ -208,7 +208,6 @@ NOT_PORTED = [0x0049F6F4,
               0x0037B224, 0x0037AFC4,   # its states Preparing and Ask entered (scene_tasks.cpp)
               0x00297974, 0x00152CB4, 0x0029FB90,   # the StreetPass object's (streetpass.cpp)
               0x004EB6BC, 0x00109630,   # a scene asked for: the music told, a task's slot +0x18 (engine_singleton.cpp)
-              0x001675BC,   # a text box's message set (layout_holder.cpp)
               0x00166CF4, 0x001678B8,   # an animation's shares bound, a "Localize" picture's texture (layout_holder.cpp)
               0x00402110, 0x00402B98, 0x00403848, 0x005036A0, 0x0067F578,   # drawing no layout asks for (drawer*.cpp)
               # the faders' circle wipe (layout_holder.cpp)

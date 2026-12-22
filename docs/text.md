@@ -42,7 +42,16 @@ Of the 108 text boxes in the five layout archives, 50 are filled later, 32 find 
 Once the layout is loaded, `0x001673D0` goes through its panes and reads each game box's user data (`0x0012F1DC`: the
 `usd1` block right after the box's, a list of named values) for three names. "RubyMode" and "RubyColor" do nothing;
 "AutoScale" sets the box's +0x148. A box with that byte set, a text ID and a user name that does not start with "@" then
-has its message looked up again and set (from `0x001675BC`, not ported: our stop). Of the layouts of
+has its message found again, from the file named as the layout, and its font narrowed to fit (`0x0012F0E0`; the text itself is
+not set again):
+
+- The message's width is its widest line's, each character by its advance in the box's font (`0x00583678`), or in the
+  game's first font for a box without one. Tags take no width; a line feed adds its own character's advance to the line after it.
+- When that is wider than the box (its width by its pane's scale), the font's width becomes the one the box was made with, by
+  the box's width over the message's, but not under 0.8 of it, rounded down to a hundredth. A longer message runs over.
+- Else the font has the width it was made with. The height never changes.
+
+Of the layouts of
 Lyt_Common, Lyt_Dungeon, Lyt_Field, Lyt_Game and Lyt_Menu, three have a box with "AutoScale" and no "@": Mn_FileMenuBtn
 (which gets there in the test), Mn_FileSelectT and Mn_KeyBoardGuideT.
 

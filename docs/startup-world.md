@@ -1963,8 +1963,8 @@ the material's maps and every texture loaded; the indirect (FLIM), alpha test (F
 the material to have them. Every part but FLTP needs a curve type of 2, FLTP 1. Kinds the code does not name pass.
 An animation with shares (pah1) binds them (`0x00166CF4`, not ported; none of these files has any).
 
-All 41 functions of the tree were traced in the original. 35 are ported in full here (6.29 KB), and three in part,
-each to a stop of ours where it goes on to code not ported: the load (`0x001673D0`) at a game text box's message set (`0x001675BC`), the
+All 41 functions of the tree were traced in the original. 36 are ported in full here, and two in part,
+each to a stop of ours where it goes on to code not ported: the
 "Localize" picture's texture (`0x001677CC`) and the bind (`0x00166C20`) at shares. The GPU manager's allocator hook
 (`0x0049663C`) is replaced: ours calls the graphics allocator through its interface, and the C library's array constructor and guard
 (`0x00100118`, `0x00100174`) are C++'s own (src/crt/cxa.h).

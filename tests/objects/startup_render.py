@@ -229,7 +229,7 @@ import startup_sound
 
 OPS = ('rtask', 'rprep', 'rpwire', 'rinst', 'r70a', 'rfaders', 'rfmk', 'rscene', 'rsenter', 'rfexec', 'rfirst', 'rbefore', 'rent', 'rfs', 'rts', 'rmtat', 'rtpar', 'rt61', 'rroot', 'rosel', 'ros', 'ropar', 'ropd', 'ro61', 'rmk', 'rvp', 'rslot', 'rmt', 'rpos', 'rtgt', 'rvram', 'rcur', 'rhold', 'rreset', 'rtab',
        'rsym', 'runi', 'rfind', 'rfill', 'rgx', 'rsing', 'rcfg', 'rm1c', 'rcull', 'rsleep', 'rpskip', 'rasset', 'rdata', 'renv', 'rsw', 'rclr', 'rfset', 'rdef', 'rlcut', 'rlight', 'rlbuf', 'rlent', 'rltab', 'rcam', 'rshd', 'rnames', 'rgrp', 'rload', 'rshw',
-       'rlword', 'rlbyte', 'rlname', 'rlredo', 'rlstate', 'rlblend', 'rlyo', 'rlyt', 'rarc', 'rshb', 'rlytn', 'rtex', 'rtmax', 'rcre', 'rlay', 'rfmsg', 'rntext', 'rlabel', 'ruinfo', 'rreuse', 'rdefer', 'rcolor', 'rring', 'rkern', 'rtabl', 'rwrite', 'rfarc', 'rldraw', 'rldrawg', 'rldrawer', 'rtdraw', 'rtbox', 'rtmat', 'rpad', 'rplace', 'rldframe', 'rlwmat', 'rpat', 'rfree',
+       'rlword', 'rlbyte', 'rlname', 'rlredo', 'rlstate', 'rlblend', 'rlyo', 'rlyt', 'rarc', 'rshb', 'rlytn', 'rtex', 'rtmax', 'rcre', 'rlay', 'rfmsg', 'rntext', 'rlabel', 'ruinfo', 'rfit', 'rreuse', 'rdefer', 'rcolor', 'rring', 'rkern', 'rtabl', 'rwrite', 'rfarc', 'rldraw', 'rldrawg', 'rldrawer', 'rtdraw', 'rtbox', 'rtmat', 'rpad', 'rplace', 'rldframe', 'rlwmat', 'rpat', 'rfree',
        'rbot', 'rvpf', 'rvp0', 'rstart', 'rsclr', 'rdpj',
        'rtop', 'rfont', 'rpause', 'r850', 'r898', 'rpage', 'rshow', 'rff', 'rgui', 'rlhold', 'rtypes',
        'rbuf', 'rmsg', 'rpset', 'rtset', 'rproj', 'rtxt', 'rtree', 'rput') + startup_calc.OPS + startup_fade.OPS + startup_layout_anim.OPS + startup_first.OPS
@@ -1557,6 +1557,15 @@ class RenderOps:
             if at is None:
                 return '%x' % n, [], False
             return '%x,%s' % (n, o.o.read(at, n + 2).hex() if at else '-'), [], False
+        if kind == 'rfit':   # the font of the first of the last 'rlay's game boxes narrowed to fit a text (0x0012F08C), with
+            # its +0x148 set to a byte and its +0xF4 bit 2 cleared first: its font size and its +0xF4 after
+            text_ = bytes.fromhex(words[1])
+            at = self._in_heap(lambda: o.call(0x0010BA78, [0x10 + len(text_)]))[0]
+            o.o.write(at, struct.pack('<4I', at + 0x10, 0, len(text_) - 2, 0) + text_)
+            o.o.write(self.box + 0x148, bytes([int(words[0], 16)]))
+            o.o.write(self.box + 0xF4, bytes([o.u8(self.box + 0xF4) & ~4]))
+            o.call(0x0012F08C, [self.box, at])
+            return '%x,%x,%x' % (o.u32(self.box + 0xB8), o.u32(self.box + 0xBC), o.u8(self.box + 0xF4)), [], False
         if kind == 'ruinfo':   # the user data of the first of the last 'rlay's game boxes set (0x003FF924) to a text: what
             # it is after, up to its 0
             text_ = bytes.fromhex(words[0]) + b'\0' if words[0] != '-' else b'\0'

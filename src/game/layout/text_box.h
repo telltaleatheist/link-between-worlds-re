@@ -14,6 +14,7 @@
 #include "game/sead/disposer.h"
 
 namespace albw {
+struct FoundMessage;
 struct FontDrawerBase;
 class MsgMgr;
 }
@@ -159,6 +160,10 @@ public:
     // 0x0012F1DC: the box's user data gone through for "RubyMode", "RubyColor" and "AutoScale"; the first two do nothing,
     // the third sets +0x148.
     void readUserData();
+
+    // 0x0012F0E0, through 0x0012F08C: when `found` is wider than the box, the font narrowed to fit it, to four fifths of
+    // the width it was made with at the least, in hundredths; else back to that width. Nothing without "AutoScale".
+    void narrowToFit(const albw::FoundMessage& found);
 
     float penStart[2] = {};                 // +0x104
     float keptFontSize[2] = {};             // +0x10C

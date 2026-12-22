@@ -8,6 +8,7 @@
 #include "game/common/object_0070b898.h"
 #include "game/layout/app_text_searcher.h"
 #include "game/layout/text_box.h"
+#include "game/message/msg_mgr.h"
 #include "game/sead/heap.h"
 #include "game/sound/sound_system.h"
 
@@ -67,8 +68,13 @@ void LayoutHolder::load(const sead::SafeString& name_, nw::lyt::TextSearcher* se
         if (nw::lyt::isDerivedFrom(pane->typeInfo3ds(), kGameTextBoxTypeInfo)) {
             auto* const box = static_cast<nw::lyt::GameTextBox*>(pane);
             box->readUserData();   // 0x0012F1DC
-            if (box->tags.m34 && box->textId && box->userInfo[0] != '@')
-                notPorted(0x001675BC);   // its message looked up and set (0x005826A4, 0x0012F08C)
+            if (box->tags.m34 && box->textId && box->userInfo[0] != '@') {
+                const char* const id = box->textId.text(0, 0x001675EC);
+                FoundMessage found;
+                if (id[0] && id[0] != '@' && MsgMgr::sInstance &&
+                    MsgMgr::sInstance->findMessage(&found, name_, sead::SafeString(id)))   // 0x005826A4
+                    box->narrowToFit(found);   // 0x0012F08C
+            }
         }
         if (nw::lyt::isDerivedFrom(pane->typeInfo3ds(), 0x00714C94))   // the picture's
             localizePicture(static_cast<nw::lyt::Picture*>(pane));
