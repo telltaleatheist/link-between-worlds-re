@@ -30,8 +30,10 @@ python3 tools/native_report.py build --log build.log                  # sort the
   `shared/include`, `-include src/crt/armcc_compat.h`, warnings off. `-ferror-limit=20` caps the errors shown per file.
   Each file is compiled through `tools/native_cc.py` (see Result).
 - Upstream's sources for the functions ported by hand in our tree (`shared/hand_ported.tsv`, 25 files;
-  docs/arm-arithmetic.md, "How each is handled") are left out of `albw_game`, so it builds 15,824 of the list's files (the table's rows with no upstream source are
+  docs/arm-arithmetic.md, "How each is handled") are left out of `albw_game` (the table's rows with no upstream source are
   initializers upstream never matched).
+- So are the ones our own code took over since (`shared/replaced_by_ours.tsv`, generated; docs/upstream-linked.md, "Replaced
+  by ours").
 - The sources come from `shared/native_sources.txt`, made by `tools/native_sources.py` from upstream's `functions.json` (in `extern/albw-decomp-ai`; the paths in the table are relative to it): every
   function with status `honest`, plus `hack` ones whose only reasons are source-shape tricks (`identical_arms`, `perm_t`,
   `dummy_local`, `volatile_dummy`, `__schedule_barrier`). Left out: `hack` with `asm` or `weak` (68 functions),

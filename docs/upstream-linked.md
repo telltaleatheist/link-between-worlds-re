@@ -45,6 +45,24 @@ Free-class functions that turn out to depend on the pointer size after all get a
 integer where the callee has a pointer, or the reverse). Other declarations that differ from the callee's (upstream only had
 to match registers: `void` against a `bool` result, a missing parameter) leave the caller out of the batch without a note.
 
+## Replaced by ours
+
+When our own code takes over a function, upstream's copy goes: `shared/replaced_by_ours.tsv` lists each one, with what replaces
+it and the story. It is generated from `docs/ported.tsv` (a `full` or `replacement` row whose place is in our tree) by
+`tools/replaced_by_ours.py`, which `tools/inventory.py` runs, so a story that regenerates the inventory has nothing more to
+do. Three things follow from it:
+
+- CMake leaves the copy's source out of `albw_game`, unless its file also has a function that is still upstream's
+  (`left_out` says no);
+- the function leaves its upstream test (it stays in `shared/upstream_linked.tsv`, and another function's test that calls it
+  still builds it). The tests' groups are cut before it is dropped, so only its own group changes. A function that goes back
+  to upstream's copy needs its group's run forced (`--force`, with a reason) when the group's functions, or their callees,
+  already use its source file (`hid_empty.cpp` serves many): the group's files, and so its fingerprint, don't change;
+- `tools/merge_check.py` fails when the list is not what `docs/ported.tsv` gives, or when such a row names only an upstream
+  test.
+
+`shared/hand_ported.tsv` stays the list of the functions ported by hand for their arithmetic, and is not repeated there.
+
 ## How each is checked
 
 `tests/differential/test_upstream_linked.py` registers one ledger test per group of up to 60 functions of a subsystem

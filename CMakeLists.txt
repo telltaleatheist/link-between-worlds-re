@@ -236,6 +236,18 @@ foreach(line IN LISTS hand_lines)
   list(REMOVE_ITEM game_sources "${ALBW_UPSTREAM}/${replaced}")
 endforeach()
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS shared/hand_ported.tsv)
+# And the ones our own code took over since (shared/replaced_by_ours.tsv, generated): one copy of each function is built.
+file(STRINGS shared/replaced_by_ours.tsv replaced_lines REGEX "^[0-9A-F]+\t[^\t]*\tyes\t")
+set(replaced_sources "")
+foreach(line IN LISTS replaced_lines)
+  string(REPLACE "\t" ";" fields "${line}")
+  list(GET fields 1 replaced)            # the upstream_source column
+  list(APPEND replaced_sources "${ALBW_UPSTREAM}/${replaced}")
+endforeach()
+if(replaced_sources)
+  list(REMOVE_ITEM game_sources ${replaced_sources})
+endif()
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS shared/replaced_by_ours.tsv)
 # Not in the default build: about 550 of upstream's sources fail on purpose until the 64-bit plan (docs/build-native.md), so a
 # plain `ninja` builds the program and the tests, and this is built by name: ninja -k 0 albw_game.
 add_library(albw_game OBJECT EXCLUDE_FROM_ALL ${game_sources})

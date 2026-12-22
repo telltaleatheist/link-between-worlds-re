@@ -83,18 +83,27 @@ def rows():
 
 
 GROUP = 60
+REPLACED = 'shared/replaced_by_ours.tsv'
+
+
+def replaced():
+    """The addresses our own code took over (tools/replaced_by_ours.py writes the list): upstream's copy is not run."""
+    return {l.split('\t')[0] for l in (ROOT / REPLACED).read_text().splitlines() if re.match(r'[0-9A-F]{8}\t', l)}
 
 
 def groups(all_rows):
-    """Ledger test name -> its addresses: up to GROUP functions of one subsystem, in address order."""
+    """Ledger test name -> its addresses: up to GROUP functions of one subsystem, in address order, less
+    the ones our own code took over. The groups are cut before those are dropped, so that dropping one moves no other
+    function to another test: only its own group changes. (REPLACED is therefore not among the tests' sources.)"""
+    ours = replaced()
     by_sub = {}
     for a in sorted(all_rows):
         by_sub.setdefault(re.sub(r'\W', '_', all_rows[a]['subsystem']), []).append(a)
     out = {}
     for sub, addrs in sorted(by_sub.items()):
         for k in range(0, len(addrs), GROUP):
-            out['upstream_%s_%d' % (sub, k // GROUP + 1)] = addrs[k:k + GROUP]
-    return out
+            out['upstream_%s_%d' % (sub, k // GROUP + 1)] = [a for a in addrs[k:k + GROUP] if a not in ours]
+    return {name: addrs for name, addrs in out.items() if addrs}
 
 
 def canonical(all_rows):

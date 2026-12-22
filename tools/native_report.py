@@ -140,6 +140,7 @@ def main():
     failed = parse(text)
     total = sum(1 for _ in open(os.path.join(ROOT, "shared", "native_sources.txt")) if not _.startswith("#"))
     total -= sum(1 for _ in open(os.path.join(ROOT, "shared", "hand_ported.tsv")) if _[:1].isdigit() and _.split("\t")[2] != "-")   # left out of albw_game
+    total -= len({_.split("\t")[1] for _ in open(os.path.join(ROOT, "shared", "replaced_by_ours.tsv")) if _[:1].isdigit() and _.split("\t")[2] == "yes"})
     if a.histogram:
         h = collections.Counter(normalize(m) for m, _, _ in failed.values() if m)
         for k, n in h.most_common(80):

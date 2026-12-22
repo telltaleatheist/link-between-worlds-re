@@ -19,6 +19,10 @@ code is 1 when any check fails, else 0; `look` alone does not fail. The checks, 
   inventory      docs/inventory.md's ported headline (functions and KB) is what tools/port_progress.py gives from
                  docs/ported.tsv and docs/port-inventory.tsv at the commit: a stale one fails, naming the stale number
                  and the command that regenerates it (ALBW-228: twice the headline lagged ported.tsv)
+  replaced       shared/replaced_by_ours.tsv (upstream's copies our code took over, left out of the build and of the
+                 upstream tests) is what tools/replaced_by_ours.py makes from the commit's docs/ported.tsv: a missing or stale
+                 row fails, naming it (ALBW-293). So does a row of docs/ported.tsv there whose only tests are upstream_ ones:
+                 those no longer run it
   addresses      3DS code addresses as data in src (not in comments, notPorted(), noLibrary() or originalFaults()):
                  look. A named constant, define or enumerator set to one is a look of its own kind (an enum of vtable
                  addresses once slipped past as a "named constant": ALBW-221), and so is a name like Vtable6E88C4 or
@@ -51,6 +55,7 @@ import tempfile
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(REPO, "tools"))
 import port_progress  # noqa: E402   the owner of the ported totals and of the headline's form
+import replaced_by_ours  # noqa: E402   the list of upstream's copies our code took over
 import rea_session  # noqa: E402   where REA and code.bin are on this machine
 
 # What is ALBW's; another game gives its own with the flags of the same names.
@@ -62,6 +67,9 @@ GAME = {
     "ported": "docs/ported.tsv",
     "inventory_md": "docs/inventory.md",
     "inventory_tsv": "docs/port-inventory.tsv",
+    "replaced": "shared/replaced_by_ours.tsv",
+    "native_sources": "shared/native_sources.txt",
+    "hand_ported": "shared/hand_ported.tsv",
     "regenerate": "python3 tools/inventory.py --analysis <the Ghidra exports>",
     "code_load": "0x100000",   # code.bin's first byte
     "code_end": "0x69211C",    # the end of its code (the text segment's last function)
@@ -263,6 +271,32 @@ def check_inventory(git, rep, sha, game):
              "regenerate: %s" % game["regenerate"]])
 
 
+def check_replaced(git, rep, sha, game):
+    names = [game[k] for k in ("replaced", "inventory_tsv", "ported", "native_sources", "hand_ported")]
+    shown = [git("show", "%s:%s" % (sha, p), check=False) for p in names]
+    if any(r.returncode for r in shown[1:]):
+        rep.add("replaced", "pass", "no upstream build list in this commit")
+        return
+    have, tsv, ported, native, hand = [r.stdout for r in shown]
+    rows = port_progress.parse_ported(ported)
+    want = replaced_by_ours.replaced_by_ours(port_progress.read_rows(tsv)[1], rows, native, hand)
+
+    def entries(text):
+        return {l.split("\t")[0]: l for l in text.splitlines() if re.match(r"[0-9A-F]{8}\t", l)}
+    h, w = entries(have), entries(want)
+    lines = ["%s: ours in %s, but upstream's copy is still built (%s)" % (a, rows[a]["ported_where"], w[a].split("\t")[1])
+             for a in sorted(set(w) - set(h))]
+    lines += ["%s: listed, but its code isn't ours in %s" % (a, game["ported"]) for a in sorted(set(h) - set(w))]
+    lines += ["%s: its row is stale" % a for a in sorted(set(h) & set(w)) if h[a] != w[a]]
+    lines = lines and lines + ["regenerate: python3 tools/replaced_by_ours.py"]
+    for a in sorted(w):
+        tests = [t for t in rows[a]["reaching_tests"].split(",") if t]
+        if tests and all(t.startswith("upstream_") for t in tests):
+            lines.append("%s: only %s tests it, which no longer runs it: name the test of our code" % (a, ", ".join(tests)))
+    rep.add("replaced", "fail" if lines else "pass", "%s does not match %s" % (game["replaced"], game["ported"]) if lines else
+            "%d upstream copies our code took over, none run" % len(w), lines)
+
+
 def check_functions(git, rep, sha, game, environ=None):
     """REA's audit of the function list at sha (ALBW-288). environ (for the tests) replaces os.environ."""
     r = git("show", "%s:%s" % (sha, game["inventory_tsv"]), check=False)
@@ -420,6 +454,7 @@ def run(argv=None, repo=None, status_cmd=None):
     check_ported(git, rep, sha, game)
     check_stops(git, rep, sha, game)
     check_inventory(git, rep, sha, game)
+    check_replaced(git, rep, sha, game)
     if a.no_audit:
         rep.add("functions", "look", "not checked (--no-audit)")
     else:

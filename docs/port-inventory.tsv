@@ -11802,7 +11802,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003AA040	64	honest	src/work7/ds4/f_3AA040.cpp	unknown	no evidence				layout		
 003AA080	24	honest	src/work7/gpt18/func_003AA080.cpp	unknown	no evidence				layout		
 003AA098	104	honest	src/work8/lead/matched_1020/003AA098_replace_weak2tmpl_1127.cpp	unknown	no evidence				layout		
-003AA100	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/game/common/fader_tasks.cpp albw::LoadingFader::executeWipeOpen	upstream_player_3		free		
+003AA100	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence				free		
 003AA104	44	honest	src/work7/gpt18/func_003AA104.cpp	unknown	no evidence				layout		
 003AA130	24	honest	src/work7/gpt18/func_003AA130.cpp	unknown	no evidence				layout		
 003AA148	40	honest	src/work8/lead/matched_1020/003AA148_replace_weak2tmpl_1127.cpp	unknown	no evidence				layout		
@@ -13743,7 +13743,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0040C584	8	honest	src/work5/templater/gen/func_0040C584.cpp	unknown	no evidence				layout		0040C58C
 0040C58C	52	honest	src/work7/gpt27/func_0040C58C.cpp	sound-lib	callers: all 2 callers are sound-lib				layout		
 0040C5C0	144	unmatched		sound-lib	callers: all 2 callers are sound-lib						
-0040C650	68	honest	src/work7/ds5/func_0040C650.cpp	sound-lib	sandwich-wide: 39 unlabelled between 0040C5C0 and 0040D914	src/game/sound/sound_3d.cpp albw::sound::lineAt	sound_3d_update,sound_3d_start,upstream_sound_lib_1		free		
+0040C650	68	honest	src/work7/ds5/func_0040C650.cpp	sound-lib	sandwich-wide: 39 unlabelled between 0040C5C0 and 0040D914	src/game/sound/sound_3d.cpp albw::sound::lineAt	sound_3d_update,sound_3d_start		free		
 0040C694	168	unmatched		sound-lib	sandwich-wide: 39 unlabelled between 0040C5C0 and 0040D914						
 0040C73C	256	honest	src/work8/lead/matched_1020/0040C73C_replace_drafter_1211.cpp	sound-lib	sandwich-wide: 39 unlabelled between 0040C5C0 and 0040D914				layout		
 0040C83C	8	honest	src/work8/nm1/fh_0040C83C.cpp	sound-lib	sandwich-wide: 39 unlabelled between 0040C5C0 and 0040D914				layout		0040C844
@@ -16512,7 +16512,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0049BD40	12	honest	src/work5/templater/gen/func_0049BD40.cpp	sdk/system	vtable: 3 labelled in its table(s) agree	src/game/app/game_threads.cpp albw::GameThread::start	startup_engine_prepare		free		0049BD4C
 0049BD4C	260	unmatched		sdk/system	vtable: 17 labelled in its table(s) agree	src/game/sead/thread.cpp sead::Thread::start	startup_tasks				
 0049BE50	76	unmatched		sdk/system	sdk: albw-native area 'os-threads/sync'						
-0049BE9C	16	honest	src/work7/gpt20/func_0049BE9C.cpp	sdk/system	sdk: albw-native area 'os-threads/sync'	src/game/sead/thread.h sead::Thread::setIdealProcessor (by hand, ALBW-137); src/work7/gpt20/func_0049BE9C.cpp (upstream source, built natively)	upstream_sdk_system_2,startup_engine_prepare		free		
+0049BE9C	16	honest	src/work7/gpt20/func_0049BE9C.cpp	sdk/system	sdk: albw-native area 'os-threads/sync'	src/game/sead/thread.h sead::Thread::setIdealProcessor	startup_engine_prepare		free		
 0049BEAC	344	unmatched		engine	sdk: albw-native area 'os-memory/heap'	src/game/sead/thread.cpp sead::Thread::Thread (a thread of its own)	startup_tasks				
 0049C004	4	honest	src/work8/lead/matched_1020/0049C004.cpp	engine	sandwich: 2 unlabelled between 0049BEAC and 0049C154				free		
 0049C008	332	unmatched		engine	sandwich: 2 unlabelled between 0049BEAC and 0049C154	src/game/sead/thread.cpp sead::Thread::~Thread	startup_engine_prepare				
@@ -22981,7 +22981,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00600660	80	honest	src/work8/H9/func_00600660.cpp	unknown	no evidence	src/game/graphics/display.cpp bankStart	startup_gfx		free		
 006006B0	3236	unmatched		unknown	no evidence						
 00601354	36	honest	src/work7/gpt29/func_00601354.cpp	unknown	no evidence				layout		00601378
-00601378	24	honest	src/work7/gpt21/func_00601378.cpp	unknown	no evidence	src/game/graphics/gpu_memory.cpp advanceCursor	gpu_memory_blocks,upstream_unknown_18		free		
+00601378	24	honest	src/work7/gpt21/func_00601378.cpp	unknown	no evidence	src/game/graphics/gpu_memory.cpp advanceCursor	gpu_memory_blocks		free		
 00601390	96	honest	src/work8/H5/tmp/r2.cpp	unknown	no evidence				free		
 006013F0	96	honest	src/work8/H5/func_006013F0.cpp	unknown	no evidence				free		
 00601450	24	honest	src/work7/gpt21/func_00601450.cpp	unknown	no evidence	src/game/graphics/gpu_memory.cpp setBlockWord38	gpu_memory_blocks		free		

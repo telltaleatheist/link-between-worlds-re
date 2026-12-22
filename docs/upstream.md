@@ -17,7 +17,7 @@ the tools read it from.
 ## What is read from it
 
 Every path in our tables that names one of upstream's files is relative to its root: `shared/native_sources.txt`, `native_includes.tsv`,
-`hand_ported.tsv`, `upstream_linked.tsv`, `upstream_excluded.tsv`, `pointer_classes.tsv`, `arith_patterns.tsv`, `game_globals.tsv`, `global_users.tsv`
+`hand_ported.tsv`, `replaced_by_ours.tsv`, `upstream_linked.tsv`, `upstream_excluded.tsv`, `pointer_classes.tsv`, `arith_patterns.tsv`, `game_globals.tsv`, `global_users.tsv`
 and the `file` columns of `docs/port-inventory.tsv` (`src/work8/...`). Upstream's data files are read from it too: `functions.json`, `funcs.json`,
 `shared/symbols.jsonl` and `shared/include/` (headers every source includes). Tests that list an upstream source as a ledger source write it as
 `native.UP + '/src/work8/...'`, so the ledger fingerprints the file in the submodule.

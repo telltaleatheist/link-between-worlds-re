@@ -18,7 +18,7 @@ ROOT = native.ROOT
 sys.path.insert(0, str(ROOT / 'tools'))
 import merge_check  # noqa: E402
 
-SRC = ['tests/differential/test_merge_check.py', 'tools/merge_check.py', 'tools/port_progress.py', 'tools/rea_session.py']
+SRC = ['tests/differential/test_merge_check.py', 'tools/merge_check.py', 'tools/port_progress.py', 'tools/replaced_by_ours.py', 'tools/rea_session.py']
 NOREPLY = merge_check.GAME['noreply']
 PASSED = [sys.executable, '-c', "print('  t1: passed on this code 2026 (fingerprint a)'); print('  t2: passed on this code 2026 (fingerprint b)')"]
 
@@ -64,7 +64,7 @@ def _each(c):
 
         ok = fresh({'src/b.cpp': 'int b = 1;  // fine\n'})
         code, v, out = check(repo, ok, base, extra=[])
-        c.check(code == 0 and set(v.values()) == {'pass'} and len(v) == 11, 'a clean commit passes every check: %s' % v)
+        c.check(code == 0 and set(v.values()) == {'pass'} and len(v) == 12, 'a clean commit passes every check: %s' % v)
         c.check('all 2 tests passed' in out, 'the ledger line counts the passes')
 
         # fast-forward: two commits, and a commit not on the base
@@ -206,6 +206,48 @@ AUDIT_CODE = [0xE92D4010, 0xE1A04000, 0xE3540000, 0x0A000001, 0xE3A00000, 0xE8BD
               0xE92D4010, 0xEBFFFFF5, 0xE8BD8010, 0xE1A00000]                          # 0x00100020: push; bl 0x00100000; pop
 GOOD_LIST = 'address\tsize\n00100000\t32\n00100020\t16\n'
 PLANTED = 'address\tsize\n00100000\t24\n00100018\t8\n00100020\t16\n'   # 0x00100018: reached only by 0x00100000's beq
+
+
+@test('merge_check_replaced', sources=SRC)
+def _replaced(c):
+    """Upstream's copies our code took over: the list must be what docs/ported.tsv gives (ALBW-293)."""
+    import port_progress
+    import replaced_by_ours
+    cols = 'address\tsize\tupstream_status\tupstream_source\tsubsystem\tevidence\tported_where\treaching_tests\n'
+    inv = cols + ''.join('%s\t16\thonest\t%s\tx\tx\t\t\n' % r for r in (
+        ('00401000', 'up/one.c'), ('00402000', 'up/two.c'), ('00403000', 'up/two.c'), ('00404000', 'up/four.c'), ('00405000', 'up/five.c')))
+    native = '# a comment\nup/one.c\thonest\t1\nup/two.c\thonest\t2\nup/four.c\thonest\t1\nup/five.c\thonest\t1\n'
+    hand = 'address\tours\tupstream_source\n00405000\tsrc/h.cpp\tup/five.c\n'
+
+    def ported(tests='startup_one'):
+        return ('address\tstatus\tported_where\treaching_tests\tstory\tnote\n'
+                '00401000\tfull\tsrc/a.cpp One\t%s\tS-1\t\n00402000\treplacement\tsrc/b.cpp Two\t\tS-2\t\n'
+                '00403000\tpartial\tsrc/b.cpp Three\tt3\tS-2\thalf\n'
+                '00404000\tfull\tup/four.c (upstream source, built natively)\tupstream_x_1\tS-3\t\n'
+                '00405000\tfull\tsrc/h.cpp Five\tt5\tS-3\t\n') % tests
+    good = replaced_by_ours.replaced_by_ours(port_progress.read_rows(inv)[1], port_progress.parse_ported(ported()), native, hand)
+    listed = [l.split('\t')[:3] for l in good.splitlines() if l[:2] == '00']
+    c.check(listed == [['00401000', 'up/one.c', 'yes'], ['00402000', 'up/two.c', 'no']],
+            "ours is listed, a file with a function still upstream's is kept, upstream's own, partial and hand rows are not: %s" % listed)
+    with tempfile.TemporaryDirectory() as repo:
+        git(repo, 'init', '-q', '-b', 'main')
+        files = {'docs/port-inventory.tsv': inv, 'shared/native_sources.txt': native, 'shared/hand_ported.tsv': hand}
+        base = commit(repo, dict(files, **{'docs/ported.tsv': ported()}), 'base')
+
+        def verdict(text, tests='startup_one'):
+            git(repo, 'checkout', '-q', '--detach', base)
+            sha = commit(repo, {'shared/replaced_by_ours.tsv': text, 'docs/ported.tsv': ported(tests), 'src/x.cpp': 'int x;\n'})
+            _, v, out = check(repo, sha, base)
+            return v['replaced'], out
+        c.check(verdict(good)[0] == 'pass', 'the generated list passes')
+        v, out = verdict(''.join(l for l in good.splitlines(True) if not l.startswith('00401000')))
+        c.check(v == 'fail' and '00401000: ours in src/a.cpp One' in out and 'up/one.c' in out, 'an entry removed is named: %s' % out)
+        v, out = verdict(good + '00404000\tup/four.c\tyes\tsrc/z.cpp\tS-9\n')
+        c.check(v == 'fail' and '00404000: listed' in out, 'an entry whose code is still upstream\'s is named')
+        v, out = verdict(good.replace('up/two.c\tno', 'up/two.c\tyes'))
+        c.check(v == 'fail' and '00402000: its row is stale' in out, 'a stale row is named')
+        v, out = verdict(good, 'upstream_x_2')
+        c.check(v == 'fail' and '00401000: only upstream_x_2' in out, 'a row tested only by an upstream test is named')
 
 
 @test('merge_check_functions', sources=SRC)

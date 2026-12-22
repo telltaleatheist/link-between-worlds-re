@@ -34,6 +34,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import port_progress  # noqa: E402
+import replaced_by_ours  # noqa: E402
 import starts as start_list  # noqa: E402
 import upstream_root  # noqa: E402
 
@@ -360,6 +361,7 @@ def main():
             f.write("\t".join(str(x) for x in r) + "\t%s\t%s\t%s\t%s\n" % (
                 inl.get(r[0]) or "", pcl.get(r[0], ""), kinds.get(int(r[0], 16), ""), falls.get(r[0], "")))
     write_md(a.out_md, rows, held, inl)
+    replaced_by_ours.write(rows, ported)
     kinds = collections.Counter(r[5].split(":")[0] for r in rows)
     print("functions %d; labelled %d; unknown %d" % (len(rows), sum(1 for r in rows if r[4] != "unknown"),
                                                       kinds["no evidence"]))

@@ -93,12 +93,15 @@ def compile_ir(entry, target, outdir):
 
 
 def game_entries(build):
-    """The compile commands of albw_game's sources, plus upstream's sources that our hand ports keep out of albw_game
-    (shared/hand_ported.tsv), each given the command of another source in the same language, so the measures still see them."""
+    """The compile commands of albw_game's sources, plus upstream's sources that our own code keeps out of albw_game
+    (shared/hand_ported.tsv, shared/replaced_by_ours.tsv), each given the command of another source in the same language, so the measures still see them."""
     entries = [e for e in json.load(open(os.path.join(build, "compile_commands.json"))) if "albw_game.dir" in e["command"]]
     have = {os.path.normpath(e["file"]) for e in entries}
     with open(os.path.join(REPO, "shared", "hand_ported.tsv")) as f:
         replaced = [line.rstrip("\n").split("\t")[2] for line in f if re.match(r"[0-9A-F]{8}\t", line)]
+    with open(os.path.join(REPO, "shared", "replaced_by_ours.tsv")) as f:
+        ours = [line.split("\t") for line in f if re.match(r"[0-9A-F]{8}\t", line)]
+    replaced += sorted({r[1] for r in ours if r[2] == "yes"})
     replaced = [r for r in replaced if r != "-"]     # unmatched upstream: no source to add back
     for rel in replaced:
         path = os.path.normpath(upstream_root.up(rel))
