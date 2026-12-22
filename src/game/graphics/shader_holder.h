@@ -23,12 +23,14 @@ namespace display {
 class ShaderDraw1 : public DrawItem {
 public:
     ShaderDraw1();
+    bool draw(uint32_t kind, gpu::CommandCursor& cursor) override;   // 0x002C1E4C. Not ported, stops.
 };
 
 // The holder's second draw item (vtable 0x006EF708): the base, then its layer 0xF1, +0x88 0 and +0x89 1.
 class ShaderDraw2 : public DrawItem {
 public:
     ShaderDraw2();
+    bool draw(uint32_t kind, gpu::CommandCursor& cursor) override;   // 0x002C21E0. Not ported, stops.
 };
 
 // sead::FixedPtrArray<T, 4> (0x1C bytes, 0x00688BD4): an empty PtrArray over four pointers of its own.

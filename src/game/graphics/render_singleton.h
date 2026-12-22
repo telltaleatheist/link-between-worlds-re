@@ -232,8 +232,12 @@ public:
     // `kind`: 0 the first layer's, 2 the array at +0x207C, 1, 3, 4 and 5 the list chosen, in which 1 with +0x2C19 clear leaves out
     // some. The original is given the first camera set too, which it does not read.
     void drawMeshes(gpu::CommandCursor& cursor, int kind);
-    void drawArray(gpu::CommandCursor& cursor, int kind);              // 0x00130160. Not ported, stops.
-    void drawList(gpu::CommandCursor& cursor, int kind, bool all);     // 0x001304F0. Not ported, stops.
+    // 0x00130160: the meshes of the array sorted by their keys (0x0048C428), then each drawn (its slot +0x08), the last one
+    // drawn kept. Going from the picture's own layers (above 0xF0) back to the world's, the GPU's state is begun again.
+    void drawArray(gpu::CommandCursor& cursor, int kind);
+    // 0x001304F0: the same with the list (0x0049F434); without `all`, only the meshes of the layers above 0xF0.
+    void drawList(gpu::CommandCursor& cursor, int kind, bool all);
+    void beginStateAgain(gpu::CommandCursor& cursor);   // inline in both
     static uint32_t sNoMeshes;   // 0x0070B968: only drawMeshes names its address
     // Each draws its layer over the screen's picture (0 the top screen, 1 its right eye, 2 the bottom): the eye's camera and
     // projection given to the shaders (drawView), then the layer's recorded list played back, nothing with nothing recorded. The
@@ -265,7 +269,7 @@ public:
     uint16_t m1A = 0xFFFF;                                       // +0x1A
     const DrawItem* lastMesh = nullptr;                          // +0x1C: the last mesh drawn
     const float* layerView = nullptr;                            // +0x20: the view of the layer worked on, written with it
-    const LightBuffers* lights = nullptr;                        // +0x24
+    LightBuffers* lights = nullptr;                              // +0x24
     uint32_t m28 = 0;                                            // +0x28 to +0x2E: begun again before a layer's meshes, as +0x14 is
     uint8_t m2C = 0, m2D = 0;
     uint16_t m2E = 0;

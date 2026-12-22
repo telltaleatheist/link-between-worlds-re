@@ -224,6 +224,10 @@ RenderSingleton& layersOf(RenderSingleton* rs) {
     return *rs;
 }
 
+constexpr uint8_t kLastWorldLayer = 0xF0;   // a mesh's layer above it is drawn over the world, in the picture's own state
+
+DrawItem* itemOf(const sead::ListNode* n) { return static_cast<const sead::TListNode<DrawItem>*>(n)->data; }
+
 }  // namespace
 
 // 0x001309A4
@@ -248,8 +252,46 @@ void RenderSingleton::drawMeshes(gpu::CommandCursor& cursor, int kind) {
     lockA->unlock();
 }
 
-void RenderSingleton::drawArray(gpu::CommandCursor&, int) { notPorted(0x00130160); }
-void RenderSingleton::drawList(gpu::CommandCursor&, int, bool) { notPorted(0x001304F0); }
+void RenderSingleton::beginStateAgain(gpu::CommandCursor& cursor) {
+    m14 = 0;
+    m18 = m1A = 0xFFFF;
+    if (stateListVram)
+        cursor.call(stateListVram, 4 * stateListWords);
+}
+
+// 0x00130160
+void RenderSingleton::drawArray(gpu::CommandCursor& cursor, int kind) {
+    if (!layerMeshes)
+        originalFaults(0x0048C430, "no layer chosen: its meshes read through null");
+    layerMeshes->array.heapSort(&DrawItem::compare);   // 0x00429EE4
+    for (int32_t i = 0; i < layerMeshes->array.ptrNum; ++i) {
+        DrawItem* const item = static_cast<DrawItem*>(layerMeshes->array.ptrs[i]);
+        if (lastMesh && lastMesh->layer > kLastWorldLayer && item->layer <= kLastWorldLayer)
+            beginStateAgain(cursor);
+        if (item->draw(uint8_t(kind), cursor))
+            lastMesh = item;
+    }
+}
+
+// 0x001304F0
+void RenderSingleton::drawList(gpu::CommandCursor& cursor, int kind, bool all) {
+    if (!layerList)
+        originalFaults(0x0049F444, "no layer chosen: its meshes read through null");
+    layerList->sort(+[](const sead::ListNode* a, const sead::ListNode* b) -> int {   // 0x00429F14
+        return DrawItem::compare(itemOf(a), itemOf(b));
+    });
+    for (const sead::ListNode* n = layerList->front(); n != layerList->end();) {
+        DrawItem* const item = itemOf(n);
+        if (!(all || item->layer > kLastWorldLayer) || !item->draw(uint8_t(kind), cursor)) {
+            n = n->next;
+            continue;
+        }
+        lastMesh = item;
+        n = n->next;
+        if (item->layer > kLastWorldLayer && n != layerList->end() && itemOf(n)->layer <= kLastWorldLayer)
+            beginStateAgain(cursor);
+    }
+}
 
 // 0x0013066C
 void RenderSingleton::recordLayer0(RenderSingleton* self) {

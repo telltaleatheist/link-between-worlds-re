@@ -1,0 +1,122 @@
+// A mesh put on the screen (docs/bch.md, "A mesh's drawing"): what a mesh of a model instance writes into the GPU's
+// commands, its material (its shader, lights, colors and textures) and then its shape (its place or its bones, and its
+// triangles). The binary has no type names; these names are ours.
+#ifndef ALBW_GAME_GRAPHICS_MESH_DRAW_H
+#define ALBW_GAME_GRAPHICS_MESH_DRAW_H
+
+#include <cstdint>
+
+#include "game/graphics/bch_file.h"
+#include "game/graphics/model_instance.h"
+#include "game/sead/disposer.h"
+#include "game/sdk/h3d_model.h"
+
+namespace albw {
+
+struct Object70BB18;
+
+namespace gpu {
+struct CommandCursor;
+}
+
+namespace display {
+
+struct LightBuffers;
+class RenderSingleton;
+
+// What is attached to a mesh is given this when the mesh's material is written (8 bytes on 0x001708A0's stack).
+struct MeshDrawing {
+    gpu::CommandCursor* cursor;   // +0x00
+    BchMaterialState* state;      // +0x04: the mesh's material's
+};
+
+// An attachment that calls a list of commands of its own (vtable 0x006E16C8).
+struct CommandsTask : sead::IDisposer {
+    using IDisposer::IDisposer;
+    void drawn(MeshDrawing& drawing);   // 0x00330018, its slot +0x08. Not ported, stops.
+    MeshAttachment attachment;          // +0x10 to +0x38
+};
+
+// A material as its writers read it: the entry (0x2C bytes) in its file.
+struct MaterialPlace {
+    const H3dResource& file;
+    BchRef at;
+};
+
+// The material (mesh_material.cpp).
+
+// 0x001708A0: the material of `mesh`, but for what the mesh drawn before it (the render singleton's +0x1C) left as it is wanted:
+// its shader (with `shader`), its lights and its uniforms; then what is attached to the mesh. Not ported, stops.
+void giveMaterial(MeshDraw& mesh, gpu::CommandCursor& cursor, bool shader);
+// 0x00170378: the shader, when it isn't the one in use (+0x14 to +0x1A of `render`), and the view it reads. Not ported, stops.
+void giveShader(const MeshDraw& mesh, gpu::CommandCursor& cursor, RenderSingleton& render, const float* view);
+// 0x0016B658: whether light `number`'s row was filled anew. Not ported, stops.
+bool lightChanged(const Object70BB18& lights, uint32_t number);
+// 0x00565130: the fog of the material's environment, whole or, when `last` is its number already, its switch alone. Its number.
+// Not ported, stops.
+uint16_t giveFog(const MaterialPlace& material, gpu::CommandCursor& cursor, const BchMaterialState& state,
+                 const LightBuffers& lights, uint16_t last);
+// 0x00565B8C: the material's lights written there and then, for an instance with bit 13 of its flags. Not ported, stops.
+void giveLightsNow(const MaterialPlace& material, gpu::CommandCursor& cursor, BchMaterialState& state, LightBuffers& lights);
+// 0x00565A10: the material's lighting tables. `light` is the lighting state of the light's row (+0x04). Not ported, stops.
+void giveLightTables(const MaterialPlace& material, gpu::CommandCursor& cursor, const uint8_t* light);
+// 0x004CF6E0: the instance's own two colors (+0x150). Not ported, stops.
+void giveInstanceColors(const ModelInstance& instance, gpu::CommandCursor& cursor, const BchMaterialState& state);
+// 0x00565904: the tables of the row's eight lights, for their cones and their distances. Not ported, stops.
+void giveSpotTables(const MaterialPlace& material, gpu::CommandCursor& cursor, const BchMaterialState& state,
+                    const LightBuffers& lights);
+// 0x003FC2F8: the row's commands in the lights' table called. Not ported, stops.
+void giveLightRow(gpu::CommandCursor& cursor, const BchMaterialState& state, const LightBuffers& lights);
+// 0x003CBAE4: four words, the GPU's stored colors and depths let go of. Not ported, stops.
+uint32_t* flushColorCommands(uint32_t* out);
+
+// The material's lights (mesh_lights.cpp).
+
+// 0x00564DA0: the row's lights' colors, each times the material's. Not ported, stops.
+void colorLights(const MaterialPlace& material, LightBuffers& lights, const BchMaterialState& state);
+// 0x005626C0: the lighting state's own registers, after the lights turned on with `head`; the end. Not ported, stops.
+uint32_t* lightingCommands(const uint8_t* light, uint32_t* out, bool head);
+// 0x00562930: each of its lights in use (0x00562978), and one of them; the end. Not ported, stop.
+uint32_t* lightsCommands(const uint8_t* light, uint32_t* out);
+uint32_t* lightCommands(const uint8_t* part, uint32_t* out);
+// 0x0056497C: how far the material is moved in depth, by the depth buffer's format (`lights` +0x50); the end. Not ported, stops.
+uint32_t* depthOffsetCommands(const LightBuffers& lights, uint32_t* out, float offset);
+// 0x005655D0: the material's lights, written into its state's work array and called, or that called again. Not ported, stops.
+void giveLights(const MaterialPlace& material, gpu::CommandCursor& cursor, BchMaterialState& state, LightBuffers& lights);
+// 0x00564C14: the ones its state's work array holds. Not ported, stops.
+void giveKeptLights(const MaterialPlace& material, gpu::CommandCursor& cursor, const BchMaterialState& state,
+                    const LightBuffers& lights);
+
+// The material's uniforms (mesh_uniforms.cpp).
+
+// 0x00565204: the state's colors, texture matrices and light colors, those it has. Not ported, stops.
+void giveUniforms(const MaterialPlace& material, gpu::CommandCursor& cursor, BchMaterialState& state, LightBuffers& lights);
+// 0x003CBE84: `rows` rows of floats from the shader's register `first`; the end. Not ported, stops.
+uint32_t* rowCommands(uint32_t* out, uint8_t first, const float* values, uint32_t rows);
+// 0x00565D80: the row's lights' colors times the material's changed ones. Not ported, stops.
+void giveLightColors(const MaterialPlace& material, gpu::CommandCursor& cursor, LightBuffers& lights,
+                     const BchMaterialState& state);
+// 0x00562A88: one light's four colors; the end. Not ported, stops.
+uint32_t* lightColorCommands(const uint8_t* part, uint32_t* out);
+// 0x003FA8AC: the state's texture matrices made again where they changed; whether any did. Its plain mappings are in
+// game/engine/texcoord_math.h. Not ported, stops.
+bool makeTextureMatrices(BchMaterialState& state, const LightBuffers& lights);
+
+// The shape (mesh_draw.cpp). Each calls the mesh's opening commands first and its closing ones last (its record's +0x08 and
+// +0x18), and stands between them what its kind of mesh needs.
+
+// 0x005681C0: a mesh with no bones, whole: its first group's triangles.
+void drawWhole(const MeshDraw& mesh, gpu::CommandCursor& cursor);
+// 0x005683D0: a mesh with bones, whole: for each group its bones' matrices, then its triangles. A smooth group's are from the
+// pose the model was made in (each vertex follows several bones); a rigid one's, and the one of a group that is neither, are the
+// skeleton's own.
+void drawPosed(const MeshDraw& mesh, gpu::CommandCursor& cursor);
+// 0x00568798: a mesh with no bones, only its segments the camera sees (`runs`; docs/bch.md, "A model's culling trees").
+void drawSeen(const MeshDraw& mesh, gpu::CommandCursor& cursor, const H3dRuns* runs);
+// 0x00568224: the same of a mesh with bones, placed by its culling tree's bone.
+void drawSeenPosed(const MeshDraw& mesh, gpu::CommandCursor& cursor, const H3dRuns* runs);
+
+}  // namespace display
+}  // namespace albw
+
+#endif

@@ -37,6 +37,7 @@ public:
     static constexpr uint32_t k3dsSize = 0x98;
     // 0x005189DC
     ShadowDraw(ShadowShapes* owner, BchModel* shape, uint8_t first, uint8_t second);
+    bool draw(uint32_t kind, gpu::CommandCursor& cursor) override;   // 0x00518694. Not ported, stops.
 
     ShadowShapes* owner;   // +0x8C
     BchModel* shape;       // +0x90

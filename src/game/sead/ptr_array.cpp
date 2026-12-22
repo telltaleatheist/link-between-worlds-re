@@ -91,4 +91,33 @@ void PtrArrayImpl::shakerSort(int32_t (*compare)(const void* a, const void* b)) 
     }
 }
 
+namespace {
+
+// `held` let down from the place `at` (counted from 1) of the heap's first `n`: past every child it goes before.
+void siftDown(void** heap, int32_t n, int32_t at, void* held, int32_t (*compare)(const void* a, const void* b)) {
+    for (int32_t child = at * 2; child <= n; child = at * 2) {
+        if (child < n && compare(heap[child - 1], heap[child]) < 0)
+            ++child;
+        if (compare(held, heap[child - 1]) >= 0)
+            break;
+        heap[at - 1] = heap[child - 1];
+        at = child;
+    }
+    heap[at - 1] = held;
+}
+
+}  // namespace
+
+void PtrArrayImpl::heapSort(int32_t (*compare)(const void* a, const void* b)) {
+    int32_t n = ptrNum;
+    for (int32_t i = n / 2; i >= 1; --i)
+        siftDown(ptrs, n, i, ptrs[i - 1], compare);
+    while (n > 1) {
+        void* const held = ptrs[n - 1];
+        ptrs[n - 1] = ptrs[0];
+        --n;
+        siftDown(ptrs, n, 1, held, compare);
+    }
+}
+
 }  // namespace sead

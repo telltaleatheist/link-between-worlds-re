@@ -2224,13 +2224,13 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00130040	148	unmatched		unknown	no evidence	src/game/graphics/render_singleton.cpp albw::display::RenderSingleton::addToList2	startup_instance_down,startup_post_filter				
 001300D4	96	unmatched		unknown	no evidence	src/game/graphics/render_singleton.cpp albw::display::RenderSingleton::takeSlot	startup_model_instance				
 00130134	44	honest	src/work7/gpt23/func_00130134.cpp	unknown	no evidence	src/game/graphics/area_change.cpp albw::display::RenderSingleton::tellLights	startup_area		layout		
-00130160	328	unmatched		unknown	no evidence						
+00130160	328	unmatched		unknown	no evidence	src/game/graphics/render_singleton.cpp RenderSingleton::drawArray	startup_meshes_walked				
 001302A8	116	unmatched		unknown	no evidence	src/game/graphics/render_singleton.cpp albw::display::RenderSingleton::removeFromList2	startup_instance_down,startup_post_filter				
 0013031C	24	honest	src/work5/templater/gen/func_0013031C.cpp	unknown	no evidence	src/game/graphics/camera_reset.cpp albw::display::RenderSingleton::setStereo	play_camera_step		layout		
 00130334	148	unmatched		unknown	no evidence	src/game/graphics/render_singleton.cpp RenderSingleton::chooseLayer	startup_layers_recorded				
 001303C8	216	unmatched		unknown	no evidence						
 001304A0	80	honest	src/work7/gpt15/variants/001304A0/v0.cpp	unknown	no evidence				layout		
-001304F0	380	unmatched		unknown	no evidence						
+001304F0	380	unmatched		unknown	no evidence	src/game/graphics/render_singleton.cpp RenderSingleton::drawList	startup_meshes_walked				
 0013066C	120	hack	src/work8/perm_local/imported/func_0013066C.c	unknown	no evidence	src/game/graphics/render_singleton.cpp RenderSingleton::recordLayer0	startup_layers_recorded		free		
 001306E4	148	unmatched		unknown	no evidence	src/game/graphics/render_singleton.cpp albw::display::RenderSingleton::addToList4	startup_instance_down,startup_post_filter				
 00130778	148	unmatched		unknown	no evidence	src/game/graphics/render_singleton.cpp albw::display::RenderSingleton::addToList3	startup_instance_down,startup_post_filter				
@@ -3194,9 +3194,9 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0016FAB0	644	unmatched		enemies	vtable: 7 labelled in its table(s) agree						
 0016FD34	1484	unmatched		unknown	no evidence						
 00170300	40	honest	src/work7/gpt16/func_001BCC28.cpp	unknown	no evidence				layout		
-00170328	80	honest	src/work8/nm3/f_00170328.cpp	unknown	no evidence				layout		
+00170328	80	honest	src/work8/nm3/f_00170328.cpp	unknown	no evidence	src/game/graphics/mesh_draw.cpp MeshDraw::draw	startup_mesh_shape		layout		
 00170378	480	unmatched		unknown	no evidence						
-00170558	836	unmatched		unknown	no evidence						
+00170558	836	unmatched		unknown	no evidence	src/game/graphics/mesh_draw.cpp MeshDraw::drawShape	startup_mesh_shape				
 0017089C	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_3		free		
 001708A0	2092	unmatched		unknown	no evidence						
 001710CC	488	unmatched		unknown	no evidence	src/game/graphics/model_cull.cpp albw::MeshDraw::update	startup_model_cull,startup_calc_draw				
@@ -12553,7 +12553,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003CBF44	236	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/graphics/state_commands.cpp shaderStateCommands	startup_world_singletons				
 003CC030	36	honest	src/work7/gpt18/func_003CC030.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/graphics/viewport.cpp albw::display::endCommands	startup_render_setup,startup_bch_file		free		
 003CC054	60	honest	src/work8/lead/matched_1020/003CC054_replace_pragma1126.c	sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/graphics/gpu_memory.cpp CommandCursor::moveTo	startup_recorded_lists		layout		
-003CC090	148	honest	src/work8/lead/matched_1020/003CC090_replace_pragma1126.c	sdk/system	sdk: albw-native area 'gsp/graphics'				casts		
+003CC090	148	honest	src/work8/lead/matched_1020/003CC090_replace_pragma1126.c	sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/graphics/mesh_draw.cpp callListAt	startup_mesh_shape		casts		
 003CC124	28	honest	src/work7/gpt18/func_003CC124.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'	src/work7/gpt18/func_003CC124.cpp (upstream source, built natively)	upstream_sdk_system_1		free		
 003CC140	164	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/common/numeric_leaves.cpp float_to_fixed12	leaf_float_to_fixed12				
 003CC1E4	76	honest	src/work8/lead/matched_1020/003CC1E4.c	sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/sdk/gx_command_call.cpp nn::gx::padList	startup_layout_text_draw		free		
@@ -14517,7 +14517,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00429EA8	12	honest	src/work8/audit_reloc/fix/src/00429EA8.cpp	unknown	no evidence				free		
 00429EB4	48	honest	src/work7/ds7/hid/cmp64_78f.cpp	unknown	no evidence	src/work7/ds7/hid/cmp64_78f.cpp (upstream source, built natively)	upstream_unknown_13		free		
 00429EE4	48	honest	src/work7/ds7/hid/cmp64_78g.cpp	unknown	no evidence	src/work7/ds7/hid/cmp64_78g.cpp (upstream source, built natively)	upstream_unknown_13		free		
-00429F14	60	honest	src/work8/lead/matched_1020/00429F14.cpp	unknown	no evidence				layout		
+00429F14	60	honest	src/work8/lead/matched_1020/00429F14.cpp	unknown	no evidence	src/game/graphics/render_singleton.cpp RenderSingleton::drawList	startup_meshes_walked		layout		
 00429F50	4	honest	src/work7/gpt19/func_00429F50.cpp	unknown	no evidence	src/work7/gpt19/func_00429F50.cpp (upstream source, built natively)	upstream_unknown_13		free		
 00429F54	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_13		free		
 00429F58	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_13		free		
@@ -16086,7 +16086,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0048C320	88	honest	src/work8/sol1/0048C320.c	unknown	no evidence	src/game/sead/ptr_array.cpp sead::PtrArrayImpl::erase	startup_engine_prepare		layout		
 0048C378	100	honest	src/work8/lead/matched_1020/0048C378_replace_rauto_1211.c	unknown	no evidence	src/game/sead/ptr_array.cpp sead::PtrArrayImpl::insert	native_objects_ptr_array_insert,native_objects_demo_queue34		casts		
 0048C3DC	76	honest	src/work7/ds5/f_0048C3DC.cpp	unknown	no evidence				layout		
-0048C428	308	honest	src/work8/M4/func_0048C428.cpp	unknown	no evidence				layout		
+0048C428	308	honest	src/work8/M4/func_0048C428.cpp	unknown	no evidence	src/game/sead/ptr_array.cpp sead::PtrArrayImpl::heapSort	startup_meshes_walked		layout		
 0048C55C	52	honest	src/work7/gpt19/func_0048C55C.cpp	unknown	no evidence	src/game/graphics/primitive_renderer.h PrimitiveTextureDirect	startup_fader_covers		layout		
 0048C590	48	honest	src/work7/gpt27/func_0048C590.cpp	unknown	no evidence	src/game/sead/file_device.cpp sead::AnyFileDevice::doIsExistFile_	startup_file_devices,startup_resource_load,startup_render_setup		layout		
 0048C5C0	44	honest	src/work7/gpt27/func_0048C5C0.cpp	unknown	no evidence	src/game/sead/file_device.cpp sead::AnyFileDevice::doLoad_	startup_file_devices,startup_resource_load,startup_render_setup		layout		
@@ -20477,10 +20477,10 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00567F30	312	unmatched		unknown	no evidence						
 00568068	56	hack	src/work7/gpt21/func_00568068.cpp	unknown	no evidence						005680A0
 005680A0	288	unmatched		unknown	no evidence						
-005681C0	100	hack	src/work8/sol2/variants/005681C0_0.cpp	unknown	no evidence						
-00568224	428	unmatched		unknown	no evidence						
-005683D0	968	unmatched		unknown	no evidence						
-00568798	296	unmatched		unknown	no evidence						
+005681C0	100	hack	src/work8/sol2/variants/005681C0_0.cpp	unknown	no evidence	src/game/graphics/mesh_draw.cpp drawWhole	startup_mesh_shape				
+00568224	428	unmatched		unknown	no evidence	src/game/graphics/mesh_draw.cpp drawSeenPosed	startup_mesh_shape				
+005683D0	968	unmatched		unknown	no evidence	src/game/graphics/mesh_draw.cpp drawPosed	startup_mesh_shape				
+00568798	296	unmatched		unknown	no evidence	src/game/graphics/mesh_draw.cpp drawSeen	startup_mesh_shape				
 005688C0	244	unmatched		unknown	no evidence	src/game/sdk/h3d_model.cpp albw::display::h3dCullMesh	startup_model_instance				
 005689B4	16	honest	src/work7/gpt21/func_005689B4.cpp	unknown	no evidence	src/game/layout/animation.cpp AnimResource::groupCount	startup_game_ui_setup		layout		
 005689C4	20	honest	src/work7/gpt21/func_005689C4.cpp	unknown	no evidence	src/game/layout/animation.cpp AnimResource::groupNames	startup_game_ui_setup		layout		

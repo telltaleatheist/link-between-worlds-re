@@ -10,6 +10,7 @@
 #include "game/graphics/bch_file.h"
 #include "game/graphics/draw_item.h"
 #include "game/sdk/h3d_model.h"
+#include "game/sead/delegate.h"
 #include "game/sead/disposer.h"
 #include "game/sead/list.h"
 #include "game/sead/ptr_array.h"
@@ -29,6 +30,7 @@ namespace display {
 class BchModel;
 class BchResource;
 struct BchCulling;
+struct MeshDrawing;
 class MeshDraw;
 class ModelInstance;
 union PoolSlot;
@@ -86,6 +88,7 @@ struct MeshLinks {
 // What 0x004CE68C attaches to a mesh: its node at +0x10 (the list at +0x1C) and whether it is attached (+0x38).
 struct MeshAttachment {
     sead::TListMember<MeshAttachment> node{this};   // +0x10
+    sead::IDelegate1<MeshDrawing&>* onDraw = nullptr;   // +0x20: called when the mesh's material is written, when set
     uint8_t attached = 0;                           // +0x38
 };
 
@@ -96,6 +99,11 @@ public:
     static constexpr uint32_t k3dsSize = 0xB0;
     MeshDraw(ModelInstance* instance, const H3dResource& file, BchRef mesh);   // 0x001712B4
 
+    // Slot +0x08 (0x00170328): in a pass but 0, only when it is drawn in it (slot +0x10); its material, then its shape.
+    bool draw(uint32_t kind, gpu::CommandCursor& cursor) override;
+    // 0x00170558: where its instance stands, when the mesh drawn before was not the same one's, then the mesh: all of it, or
+    // with bit 25 of the instance's flags the segments the camera sees.
+    void drawShape(gpu::CommandCursor& cursor) const;
     // Slot +0x10 (0x005234B8): whether it is drawn in the pass `pass`: its instance's +0x168 has the pass's bit and it is
     // in view (+0x9C), or, in the pass 7, its instance's bits show it.
     virtual bool drawnIn(int32_t pass) const;
@@ -138,6 +146,7 @@ protected:
 class MeshDraw0First : public MeshDraw0 {
 public:
     MeshDraw0First(ModelInstance* instance, const H3dResource& file, BchRef mesh);
+    bool draw(uint32_t kind, gpu::CommandCursor& cursor) override;   // 0x00330B40. Not ported, stops.
     bool drawnIn(int32_t pass) const override;   // 0x00550954: not with depth writes off, nor when the instance is faded out
     void updated() override;                     // 0x00330D80: the second's +0x9C the same
 };
@@ -147,6 +156,7 @@ public:
 class MeshDraw0Second : public MeshDraw0 {
 public:
     MeshDraw0Second(ModelInstance* instance, const H3dResource& file, BchRef mesh, MeshDraw0First* first);
+    bool draw(uint32_t kind, gpu::CommandCursor& cursor) override;   // 0x003308E0. Not ported, stops.
     bool drawnIn(int32_t pass) const override;   // 0x005507F0: with depth writes off or the instance partly faded
 };
 

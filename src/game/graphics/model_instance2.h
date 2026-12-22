@@ -47,6 +47,7 @@ class ModelInstance2;
 class MeshDraw2 : public MeshDraw {
 public:
     MeshDraw2(ModelInstance2* instance, const H3dResource& file, BchRef mesh);
+    bool draw(uint32_t kind, gpu::CommandCursor& cursor) override;   // 0x00171510. Not ported, stops.
     ModelInstance2* instance2 = nullptr;   // +0xAC
 };
 

@@ -9,6 +9,11 @@
 #include "game/sead/list.h"
 
 namespace albw {
+
+namespace gpu {
+struct CommandCursor;
+}
+
 namespace display {
 
 class DrawItem;
@@ -30,9 +35,12 @@ public:
     // Virtual, as on the 3DS (each kind has its own vtable): a kind is told apart by its class, and the vtable pointer
     // leads the object, so a DrawItem* is its block's address.
     virtual ~DrawItem() = default;
+    // Slot +0x08: written at `cursor` for the GPU in the pass `kind` (0 the first layer's array; docs/startup-world.md); whether it
+    // was drawn.
+    virtual bool draw(uint32_t kind, gpu::CommandCursor& cursor) = 0;
     DrawItem(const DrawItem&) = delete;
     DrawItem& operator=(const DrawItem&) = delete;
-    // 0x00429EB4: the keys compared as unsigned 64-bit numbers: 1 above, 0 the same, -1 below.
+    // 0x00429EB4, and its copy 0x00429EE4: the keys compared as unsigned 64-bit numbers: 1 above, 0 the same, -1 below.
     static int32_t compare(const void* a, const void* b);
     // +0x7C from the bytes +0x84 to +0x89 (inlined in 0x001712B4, 0x002C2610 and 0x004CF230).
     uint32_t packed() const;

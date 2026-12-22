@@ -30,9 +30,13 @@ namespace display {
 // +0x38 whether attached) and writes the first entry.
 struct FilterTask : sead::IDisposer {
     static constexpr uint32_t k3dsSize = 0x58;
-    explicit FilterTask(uint32_t address3ds_) : sead::IDisposer(address3ds_), address3ds(address3ds_) {}
+    explicit FilterTask(uint32_t address3ds_) : sead::IDisposer(address3ds_), address3ds(address3ds_) {
+        attachment.onDraw = &onDraw;
+    }
+    void drawn(MeshDrawing& drawing);   // 0x0038789C, its slot +0x08. Not ported, stops.
     uint32_t address3ds;
     MeshAttachment attachment;   // +0x10 to +0x38
+    sead::Delegate1<FilterTask, MeshDrawing&> onDraw{this, &FilterTask::drawn};   // +0x24 (vtable 0x006F7B6C)
     struct Entry {
         uint32_t word = 0xFFFFFFFF;   // +0x00 (unaligned on the 3DS)
         uint8_t flag = 0;             // +0x04

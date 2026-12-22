@@ -5493,7 +5493,7 @@ address	status	ported_where	reaching_tests	story	note
 0013066C	full	src/game/graphics/render_singleton.cpp RenderSingleton::recordLayer0	startup_layers_recorded	ALBW-354	
 00130AA0	full	src/game/graphics/render_singleton.cpp RenderSingleton::recordLayer1	startup_layers_recorded	ALBW-354	
 0013117C	full	src/game/graphics/render_singleton.cpp RenderSingleton::recordLayer2	startup_layers_recorded	ALBW-354	
-001309A4	full	src/game/graphics/render_singleton.cpp RenderSingleton::drawMeshes	startup_layers_recorded	ALBW-354	stops by address at the meshes: 0x00130160, 0x001304F0
+001309A4	full	src/game/graphics/render_singleton.cpp RenderSingleton::drawMeshes	startup_layers_recorded	ALBW-354	
 0016B6A4	full	src/game/graphics/light_calc.cpp albw::Object70BB18::turnTable	startup_layers_recorded,startup_frame_show	ALBW-354	
 0016B990	full	src/game/graphics/light_calc.cpp albw::Object70BB18::giveLastRows	startup_last_rows,startup_layers_recorded	ALBW-354	
 002C30E8	full	src/game/graphics/holder_2c3034.cpp Holder2C3034::drawViews	startup_views_drawn	ALBW-354	a view's own two slots stop by address: 0x002FF4C0, 0x002FF5D0
@@ -5512,13 +5512,13 @@ address	status	ported_where	reaching_tests	story	note
 0012ED38	full	src/game/common/object_0070b800.cpp albw::Object70B800::removeNode	startup_scene_change	ALBW-369	by hand from the disassembly; against the original in Unicorn
 0058E960	full	src/game/layout/text_box.h GameTagProcessor (its disposer's own destructor)	startup_scene_change	ALBW-369	by hand from the disassembly; against the original in Unicorn
 0037B814	full	src/game/common/scene_tasks.h albw::TaskFileFormatCheck (its default destructor)	startup_scene_change	ALBW-369	by hand from the disassembly; against the original in Unicorn; a branch into 0x0048D1B0
-001321B8	full	src/game/graphics/render_singleton.cpp RenderSingleton::drawLayer0	startup_world_drawn	ALBW-366	the bottom screen's stops by address at the meshes: 0x001304F0
+001321B8	full	src/game/graphics/render_singleton.cpp RenderSingleton::drawLayer0	startup_world_drawn	ALBW-366	
 0012FC20	full	src/game/graphics/render_singleton.cpp RenderSingleton::chooseEye	startup_world_drawn	ALBW-366	
 0055A478	full	src/game/graphics/camera_calc.cpp StereoCameraSet::eyeFrustum	startup_world_drawn	ALBW-366	
 00494EAC	full	src/game/graphics/camera_calc.cpp StereoCameraSet::eyeFrustum	startup_world_drawn	ALBW-366	inline there
 00130C1C	full	src/game/graphics/render_singleton.cpp RenderSingleton::drawView	startup_world_drawn	ALBW-366	
 001326D8	full	src/game/graphics/render_singleton.cpp RenderSingleton::drawLayer1	startup_world_drawn	ALBW-366	
-00132784	full	src/game/graphics/render_singleton.cpp RenderSingleton::drawLayer2	startup_world_drawn	ALBW-366	the bottom screen's stops by address at the meshes: 0x001304F0
+00132784	full	src/game/graphics/render_singleton.cpp RenderSingleton::drawLayer2	startup_world_drawn	ALBW-366	
 00323158	full	src/game/graphics/display.cpp clearLastScreen	startup_world_drawn	ALBW-366	a branch to 0x003CB5F0
 003C1C74	full	src/game/graphics/holder_2c3034.cpp EyeView::layUnder	startup_world_drawn	ALBW-366	
 0016C058	full	src/game/graphics/light_calc.cpp albw::Object70BB18::giveLastRowsFor	startup_world_lights,startup_world_drawn	ALBW-366	
@@ -5717,3 +5717,14 @@ address	status	ported_where	reaching_tests	story	note
 00496ABC	full	src/game/graphics/primitive_renderer.cpp PrimitiveRendererCTR::drawTexturedQuad	startup_fader_covers,startup_scene_ui	ALBW-383	by hand from the disassembly; against the original in Unicorn after main, on made-up fades and pictures
 0048C55C	full	src/game/graphics/primitive_renderer.h PrimitiveTextureDirect	startup_fader_covers	ALBW-383	by hand from the disassembly; against the original in Unicorn after main, on made-up fades and pictures
 0048AC50	full	src/game/graphics/primitive_renderer.h PrimitiveTexture	startup_fader_covers	ALBW-383	by hand from the disassembly; against the original in Unicorn after main, on made-up fades and pictures
+00130160	full	src/game/graphics/render_singleton.cpp RenderSingleton::drawArray	startup_meshes_walked	ALBW-375	
+001304F0	full	src/game/graphics/render_singleton.cpp RenderSingleton::drawList	startup_meshes_walked	ALBW-375	
+0048C428	full	src/game/sead/ptr_array.cpp sead::PtrArrayImpl::heapSort	startup_meshes_walked	ALBW-375	
+00429F14	full	src/game/graphics/render_singleton.cpp RenderSingleton::drawList	startup_meshes_walked	ALBW-375	inline there
+00170328	full	src/game/graphics/mesh_draw.cpp MeshDraw::draw	startup_mesh_shape	ALBW-375	stops by address at the material, 0x001708A0, for a mesh the pass draws
+00170558	full	src/game/graphics/mesh_draw.cpp MeshDraw::drawShape	startup_mesh_shape	ALBW-375	
+005681C0	full	src/game/graphics/mesh_draw.cpp drawWhole	startup_mesh_shape	ALBW-375	
+005683D0	full	src/game/graphics/mesh_draw.cpp drawPosed	startup_mesh_shape	ALBW-375	
+00568224	full	src/game/graphics/mesh_draw.cpp drawSeenPosed	startup_mesh_shape	ALBW-375	
+00568798	full	src/game/graphics/mesh_draw.cpp drawSeen	startup_mesh_shape	ALBW-375	
+003CC090	full	src/game/graphics/mesh_draw.cpp callListAt	startup_mesh_shape	ALBW-375	over CommandCursor::call; the same for the state's list in RenderSingleton::beginStateAgain

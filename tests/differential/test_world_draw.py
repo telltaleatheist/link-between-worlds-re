@@ -136,8 +136,8 @@ def world_drawn(c):
               (['lyput light 0', 'lyplay 2 0'], '132828'), (['rqgone 2', 'lyplay 2 0'], '132830'), (['lyput light 0', 'lyplay 2 2'], '16aa30'),
               (lists + ['lyput light 0', 'lyplay 2 2'], '16c068')]
     cases += [(NORMAL, START + list(x), 'fault@' + at) for x, at in stops]
-    cases += [(NORMAL, START + lists + recorded(1) + x, 'notported@' + at) for x, at in (
-        (['lyplay 0 2'], '1304f0'), (['lyplay 2 2'], '1304f0'))]
+    things = ['mdthings'] + ['mditem %x %x 0 %x 1' % (i, 5 - i, 0xF1 if i % 2 else 0x70) for i in range(4)]
+    cases.append((NORMAL, START + things + ['mdfill 3 0 1', 'mdfill 6 2 3 1'] + recorded(1) + ['lyplay 0 2', 'lyplay 2 2'], None))   # meshes on the bottom screen
     startup_run.run(c, 'startup_world_drawn', cases, functions=DRAW_FUNCTIONS, dead=DRAW_DEAD, start=START)
 
 

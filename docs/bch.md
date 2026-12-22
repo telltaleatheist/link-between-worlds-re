@@ -467,6 +467,41 @@ one the game's cameras make: the camera passes by an instance until it is out of
 the thread at work between two calcs. `startup_culling_thread` runs the thread's work by itself, by direct calls and by the thread, with the
 main thread holding each lock in turn and changing what it guards.
 
+## A mesh's drawing
+
+A mesh is drawn by calling lists of commands that were made when its file was loaded. What the game writes each frame is only what can have
+changed since: src/game/graphics/mesh_draw.cpp. A mesh is asked for with the kind of pass (`0x00170328`, its slot +0x08); one that isn't in
+that pass (slot +0x10) says no and writes nothing.
+
+**The material** (`0x001708A0`) comes first: the shader, the fog, the lights and the values the shader reads.
+
+**Where it stands** (`0x00170558`). The shader keeps a matrix for the instance and, for a mesh with bones, up to 20 more. With the last mesh
+drawn one of the same instance, the first is there already. Otherwise it is given again: the instance's own (+0x104), or for one with
+bones no movement at all, since each bone's matrix has it in it.
+
+**The shape** is the mesh's opening list, then its triangles, then its closing list. There are four ways:
+
+| Bones | A culling tree (+0x164 bit 25) | |
+|---|---|---|
+| no | no | `0x005681C0`: the first group's list, all of it |
+| no | yes | `0x00568798`: only the segments the camera sees, each a run of the list of corners |
+| yes | no | `0x005683D0`: each group's matrices, then its list |
+| yes | yes | `0x00568224`: one bone's matrix, then the segments seen |
+
+**The groups.** A mesh with bones is cut into groups, each with the numbers of its bones: at most 20, which is all its record in the file and
+the game's own memory have room for. Bit 0 of a group's first byte says its corners are shared between bones (smooth): each matrix is the
+bone's now times the inverse of where it was when the model was made (the bone's +0x2C). Bit 1 says each corner has one bone (rigid): the
+bone's matrix as it is. With neither, only the first bone's is given. Of the 4,027 models looked at (each archive's copies counted), no
+mesh with bones has a group with neither bit, with no bones or with more than 20.
+
+**The segments.** The slot of the instance in the render holder has the runs `0x005688C0` found ("What the camera sees"), of the half looked at
+last, or of the other while that one isn't done. Each run is nine words for the GPU, each with the
+register it is for: where the run starts, how long it is, and the order to draw. The table's
+entry for the mesh (0x1C bytes, the model's record +0x68) has the shader's switches at +0x18 and the bone at +0x1A.
+
+`startup_mesh_shape` (tests/differential/test_mesh_draw.py) compares every word written, for BowA, BowR, TitleLogo, GtEvBottleFairy, Bee,
+WaterFlowB1Ea and Quicksand, posed anyhow, with bytes of the first ones' groups changed for what no file has.
+
 ## Letting a file go (`0x003FD0C8`, `0x003FC784`)
 
 A .bch resource's delete (`0x002347C8`) calls `0x003FD0C8` on its prepared file when the last load's +0x37 was set

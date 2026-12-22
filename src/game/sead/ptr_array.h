@@ -33,6 +33,8 @@ public:
     // 0x0048C258: sorted by `compare` (above 0: the first goes after the second), passing up and down in turn (a
     // shaker sort), each pass ending at the last swap.
     void shakerSort(int32_t (*compare)(const void* a, const void* b));
+    // 0x0048C428: sorted by `compare` as a heap: pointers it calls the same don't keep their order.
+    void heapSort(int32_t (*compare)(const void* a, const void* b));
     // 0x0048C320: `num` pointers from `idx` taken out, those after moved down; nothing for a negative index or count
     // or a range past the end.
     void erase(int32_t idx, int32_t num);

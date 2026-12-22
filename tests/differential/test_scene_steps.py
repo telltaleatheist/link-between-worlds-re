@@ -1,7 +1,7 @@
 """The steps around the scene's drawing (docs/startup-world.md, "The lists recorded once") against the original after the whole
 start: the views that follow an instance drawn into the frame's list (0x002C30E8), the scene's three layers recorded
-(0x0013066C, 0x00130AA0, 0x0013117C) and the light table turned at a frame's end (0x0016B6A4). A layer's meshes themselves
-are not ported: it is recorded whole with bit 0 of 0x0070B968 set, and stops at them without."""
+(0x0013066C, 0x00130AA0, 0x0013117C) and the light table turned at a frame's end (0x0016B6A4). Most cases leave the
+layers' meshes out by bit 0 of 0x0070B968; a few have things made up to draw (test_mesh_draw.py is about those)."""
 import startup_run
 
 from check import test
@@ -22,7 +22,6 @@ VIEW_DEAD = [
     (0x002C31B0, 'failed'), *[(a, 'run') for a in range(0x002C31B4, 0x002C31C8, 4)], (0x002C31E0, 'held'),
     (0x002C3230, 'held'),   # the fog alone is 16 bytes
     (0x0054D27C, 'failed'), (0x0054D284, 'failed')]   # the pair's number, just made 0 or 1, is below 2
-LAYER_WAIVE = [(a, 'run') for a in range(0x00130A40, 0x00130A4C, 4)] + [(a, 'run') for a in range(0x00130A80, 0x00130A8C, 4)]   # after both stops
 
 
 @test('startup_views_drawn', sources=startup_run.SOURCES + ME)
@@ -69,12 +68,14 @@ def layers_recorded(c):
         for flag in (0, 1, 0xFE, 0xFF):
             cases.append((NORMAL, START + lit + ['rcp lfa7 1 %x' % off, 'lyput flag 7 %x' % flag] +
                           sum([['lylayer %x' % k, 'rqseen'] for k in (1, 2, 0, 1)], []), None))
-    cases += [(NORMAL, START + full + ['lylayer %x' % k], 'notported@' + at) for k, at in ((0, '130160'), (1, '1304f0'), (2, '1304f0'))]
-    cases += [(NORMAL, START + ['lyput flag 1 %x' % f, 'lymeshes %x' % k], 'notported@' + at) for f in (0, 1) for k, at in (
-        (0, '130160'), (1, '1304f0'), (2, '130160'), (3, '1304f0'), (4, '1304f0'))]
-    cases += [(NORMAL, START + ['fdtask 210 0', 'fdtask 214 %x' % a, 'fdtask 218 4', 'fdslot'], 'notported@' + at) for a, at in ((0, '12e048'), (3, '12ec04'))]
+    things = ['mdthings'] + ['mditem %x %x 0 %x 1' % (i, 9 - i, 0x70 if i % 2 else 0xF1) for i in range(6)]
+    things += ['mdfill 0 0 1 2', 'mdfill 4 3 4 5', 'mdfill 5 5 0']   # something to draw in each layer (startup_mesh_draw.py)
+    cases += [(NORMAL, START + things + ['lylayer %x' % k for k in (0, 1, 2, 0, 1, 2)], None)]
+    cases += [(NORMAL, START + ['lyput flag 1 %x' % f, 'lymeshes %x' % k], at and 'fault@' + at) for f in (0, 1) for k, at in (
+        (0, '48c430'), (1, '49f444'), (2, None), (3, '49f444'), (4, '49f444'))]
+    cases += [(NORMAL, START + ['fdtask 210 0', 'fdtask 214 %x' % a, 'fdtask 218 4', 'fdslot'], None) for a in (0, 3)]   # the scene's interface recorded, played back
     cases += [(NORMAL, START + ['lyput rs 0', 'lylayer %x' % k], 'fault@130344') for k in (0, 1, 2)]
-    startup_run.run(c, 'startup_layers_recorded', cases, functions=LAYER_FUNCTIONS, waive=LAYER_WAIVE, start=START)
+    startup_run.run(c, 'startup_layers_recorded', cases, functions=LAYER_FUNCTIONS, start=START)
 
 
 @test('startup_last_rows', sources=startup_run.SOURCES + ME)

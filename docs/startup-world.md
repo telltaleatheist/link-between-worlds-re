@@ -2822,8 +2822,37 @@ when it is first drawn, in frame 137.
 - **Lights.** The first layer uses the lights as the calc left them. The third is seen by a camera of its own, so the last three of the
   51 rows of lights are filled again for that camera's two eyes before it is recorded (`0x0016B990`). The second does the same only with bit
   0 of +0x2C1F.
-- **The meshes** (`0x001309A4`) are written under the singleton's lock, with everything it keeps about the last mesh begun again. The
-  two walks through them, `0x00130160` and `0x001304F0`, are not ported and stop by address.
+- **The meshes** (`0x001309A4`) are written under the singleton's lock, with everything it keeps about the last mesh begun again. "The
+  meshes drawn", below, has the two walks through them.
+
+**The meshes drawn** (ALBW-375). The gathered meshes are an array (`0x00130160`), the others are lists (`0x001304F0`), and both are
+walked the same way: sorted by their keys, then each asked to draw itself (slot +0x08), given the kind of pass and the cursor. One
+that says it drew is the last mesh drawn from then on, and the next leaves out what that one has set already.
+
+- **Over the world.** A mesh of a layer above 0xF0 draws over the world in a state of its own. When the next is one of the world's again,
+  the state every mesh counts on is set anew (`0x00130160` before that next one, `0x001304F0` straight after the one above). A list
+  may also be walked for its meshes above 0xF0 alone.
+- **The order.** The array is sorted by swapping within itself (a heap sort, `0x0048C428`): two meshes with the same key may come out
+  in either order, but always in the same one. The lists' sort keeps such meshes as they were.
+- **What draws a mesh** (docs/bch.md, "A mesh's drawing") is its material, `0x001708A0`, then its shape, `0x00170558`. The material isn't
+  ported yet and stops by address.
+
+Six kinds of thing draw themselves. Which of them the start needs was measured over 25 saved runs of the original's start. The first scene draws no mesh at all. The title and the file select do, from calc 430 on:
+
+| What | Its draw | In play at the title |
+|---|---|---|
+| a model's mesh, type 1 | `0x00170328` | yes, from the array only |
+| type 0's pair | `0x00330B40`, `0x003308E0` | yes, from the array and the lists |
+| type 2's mesh | `0x00171510` | no |
+| an instance's shadow | `0x00518694` | yes, from calc 431 |
+| the two drawn by a shader alone | `0x002C1E4C`, `0x002C21E0` | no |
+| what is attached to a mesh, called through its delegate | `0x00330018` | yes, from calc 430 |
+| the picture's filter attached to a mesh | `0x0038789C` | no |
+
+Of a mesh's own drawing three functions never ran there: a mesh with bones and a culling tree (`0x00568224`), lights written there and
+then (`0x00565B8C`) and `0x003CBAE4`. In all, 18,432 of the 21,572 bytes counted are needed for the title.
+
+`startup_meshes_walked` runs the two walks on made-up things to draw, `startup_mesh_shape` the shapes on the game's models.
 
 **The layers drawn** (ALBW-366). Each is drawn over the top screen, over its right eye and over the bottom: `0x001321B8`, `0x001326D8` and
 `0x00132784`, given 0, 1 or 2.
@@ -2842,8 +2871,7 @@ when it is first drawn, in frame 137.
   cleared and the picture copied over it before the first layer. `0x002FD5E4` has them made (`0x0012F914`), and the event that takes
   Link into another area (docs/world-frame.md, `0x002FDBC4`) lets them go (`0x0012F62C`); none of these is ported yet.
 
-`startup_world_drawn` and `startup_world_lights` run them, with recordings and views of the test's own. The meshes stop by address in
-the bottom screen's too.
+`startup_world_drawn` and `startup_world_lights` run them, with recordings and views of the test's own.
 
 **The views that follow a model** (`0x002C30E8`) come before the layers: small pictures of their own, kept by the holder at `0x0070BBD8`.
 Each is cleared, and its commands are the scene's fog (`0x0026EB74`), the holder's fixed list called, the view's own and the framework's
