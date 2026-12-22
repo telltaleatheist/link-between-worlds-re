@@ -162,8 +162,8 @@ names are ours.
 
 - **Set-up** (`0x003CC530`): the binary read, every shader's constants written (`0x003CD0F0`, the same commands as
   `0x003CB3DC` writes), the pair chosen and its outputs written (`0x003CC61C`). `0x003CC61C` is the same machine code
-  as `0x003CA75C` but for where the DVLE pointers sit and its jump tables' addresses, so ours runs gr_shader.cpp's
-  port on a `Shader` carrying the fields it reads.
+  as `0x003CA75C` but for where the DVLE pointers sit (+0x0C, not +0x10) and its jump tables' addresses, so both objects
+  use one function, `nn::gr::writeOutputCommands` (gr_shader.cpp).
 - **Commands** (`0x00562B24`): the fixed part (`0x003CD000`); with a geometry shader its code (all of it), its
   descriptors, its constants and its bool mask; then the vertex shader's code (0x200 words at most), descriptors,
   constants and mask, the two stage switches and the outputs. Each run of words goes out through `0x00562D5C`: a
@@ -171,6 +171,8 @@ names are ours.
 - **Symbols** (`0x00562DFC`): a name looked up in the vertex or geometry shader's symbol table matches a symbol that
   starts with it and then ends or goes on with a '.'; its first register byte gives the file (inputs below 0x10, float
   uniforms to 0x6F, ints to 0x77, bools to 0x87), and the registers are kept counted from the file's start.
+  `0x005616A0` is the same machine code for the smaller object, again but for the pointers' place, so both use
+  `nn::gr::searchSymbol` (gr_shader.cpp).
 
 Quirk kept: a pair of 0x32 output words runs two words past the room for 0x30, over the count (written again after it)
 and the first shader's first constant word; the commands then carry that word, as the original's do. Where the

@@ -10,19 +10,10 @@
 #include <cstdint>
 #include <vector>
 
+#include "game/sdk/gr_shader.h"
+
 namespace nn {
 namespace gr {
-
-// A name the shader binds (8 bytes): which shader's table it is looked up in (1 the geometry shader's, else the
-// vertex shader's), the kind of register it must be (1 an input, 2 a float uniform, 3 an int, 4 a bool), its first and
-// last register, and its name in the binary.
-struct BindSymbol {
-    uint8_t table = 0;           // +0x00
-    uint8_t kind = 2;            // +0x01
-    uint8_t first = 0xFF;        // +0x02
-    uint8_t last = 0xFF;         // +0x03
-    const char* name = nullptr;  // +0x04: inside the binary
-};
 
 struct FullShader {
     static constexpr uint32_t k3dsSize = 0x128E8;

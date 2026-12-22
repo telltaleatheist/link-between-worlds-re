@@ -65,16 +65,8 @@ struct BchCursors {
     uint32_t bSize = 0;
 };
 
-// One of a uniform record's eight slots, and of a shader object's seven (8 bytes; 0x003CBE60 makes one): which shader
-// table and what kind of register it wants, the register range found (as the PICA200's numbers less the kind's base)
-// and the symbol's name.
-struct UniformSlot {
-    uint8_t table = 0;            // +0x00
-    uint8_t kind = 2;             // +0x01: 1 boolean, 2 float vector, 3 integer, 4 the last band
-    uint8_t first = 0xFF;         // +0x02
-    uint8_t last = 0xFF;          // +0x03
-    const char* name = nullptr;   // +0x04
-};
+// One of a uniform record's eight slots, and of a shader object's seven (8 bytes; 0x003CBE60 makes one).
+using UniformSlot = nn::gr::BindSymbol;
 
 // The object 0x003FC8DC makes for a shader record (0x104 bytes in block A on the 3DS): the SDK's shader set up from
 // the record's binary, and the slots of the uniforms TexMtx0, TexMtx1, TexMtx2, TexTran, TexcMap, MatAmbi and MatDiff.

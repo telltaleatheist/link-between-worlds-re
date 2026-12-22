@@ -1036,6 +1036,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         shader.count = 2;
         shader.dvle[0] = gTables[0].empty() ? nullptr : gTables[0].data();
         shader.dvle[1] = gTables[1].empty() ? nullptr : gTables[1].data();
+        shader.binaryEnd = gTables[0].data() + gTables[0].size();   // a record's eight slots all name table 0
         gUniform.object = &gObject;
         return true;
     }
@@ -1074,6 +1075,9 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         slot.table = uint8_t(x(0));
         slot.kind = uint8_t(x(1));
         const std::string name = words.size() > 2 ? words[2] : "";
+        // The two made-up shaders are in blocks of their own: the binary's end is the one looked in.
+        const std::vector<uint8_t>& in = gTables[slot.table == 1 ? 1 : 0];
+        gObject.shader.binaryEnd = in.data() + in.size();
         const bool got = findUniform(gObject.shader, slot, name.c_str());
         const uint32_t at = nameAt(slot.name);
         const uint32_t table = kTables3ds[slot.table == 1 ? 1 : 0];

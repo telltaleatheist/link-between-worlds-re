@@ -10,6 +10,31 @@
 namespace nn {
 namespace gr {
 
+// A name looked up in a shader's symbols (8 bytes): which shader's table it is looked up in (1 the geometry shader's,
+// else the vertex shader's), the kind of register it must be (1 an input, 2 a float uniform, 3 an int, 4 a bool), its
+// first and last register, and its name in the binary.
+struct BindSymbol {
+    uint8_t table = 0;           // +0x00
+    uint8_t kind = 2;            // +0x01
+    uint8_t first = 0xFF;        // +0x02
+    uint8_t last = 0xFF;         // +0x03
+    const char* name = nullptr;  // +0x04: inside the binary
+};
+
+// The binary holds the next two functions twice each, once for each shader object (this file's and gr_shader_full.h's):
+// the same machine code but for where the object keeps its DVLE pointers (and the jump tables' addresses). `at` is the
+// copy run, for the address a stop names.
+
+// 0x005616A0 (Shader) and 0x00562DFC (FullShader): `name` (up to its end or a '.') looked up in the symbol table of the
+// shader `dvle`, in the binary ending at `binaryEnd`. When found, the symbol's name and registers are set, and the
+// answer is whether they are of the symbol's kind.
+bool searchSymbol(const uint8_t* dvle, const uint8_t* binaryEnd, BindSymbol& symbol, const char* name, uint32_t at);
+
+// 0x003CA75C (Shader) and 0x003CC61C (FullShader): the output commands for the vertex shader `vertex` with the geometry
+// shader `geometry`, read when `hasGeometry` (the object's own geometry shader is not -1).
+void writeOutputCommands(uint32_t* out, const uint8_t* const* dvle, const uint8_t* binaryEnd, uint32_t vertex,
+                         int32_t geometry, bool hasGeometry, uint32_t at);
+
 struct Shader {
     static constexpr uint32_t kMaxShaders = 32;   // the DVLE pointers' room, +0x10 to +0x8C
     int32_t vertexIndex = 0;                  // +0x00

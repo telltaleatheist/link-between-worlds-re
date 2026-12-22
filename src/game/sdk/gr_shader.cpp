@@ -168,30 +168,86 @@ void Shader::writeConstants() {
     }
 }
 
-// 0x003CA75C. The output map (seven GPU registers 0x50 to 0x56, a byte per component, 0x1F for none) from the last
-// stage's outputs: with a geometry shader whose +7 is set, the outputs both stages share first (numbered in
+// 0x005616A0, 0x00562DFC. A name matches a symbol that starts with it and goes on with its end or a '.'. The symbol's
+// first byte gives the register file: below 0x10 the inputs, to 0x6F the float uniforms (0x10 on), to 0x77 the ints
+// (0x70 on), to 0x87 the bools (0x78 on); the registers kept are counted from the file's start.
+bool searchSymbol(const uint8_t* dvle, const uint8_t* binaryEnd, BindSymbol& symbol, const char* name, uint32_t at) {
+    // FIX (A): the table and the names are read only inside the binary (docs/fixes.md).
+    auto need = [&](const uint8_t* p, uint32_t bytes, uint32_t offset, const char* what) {
+        if (p < dvle || p > binaryEnd || bytes > uint64_t(binaryEnd - p))
+            albw::originalFaults(at + offset, what);
+    };
+    need(dvle, 0x3C, 0x20, "a shader's symbol table header past the end of the binary");
+    const uint8_t* names = dvle + le32(dvle + 0x38);
+    uint32_t rows;
+    const uint8_t* entries = table(dvle, 0x30, 8, binaryEnd, rows, at + 0x50);
+    const size_t length = std::strlen(name);   // 0x00103CBC
+    for (uint32_t i = 0; i < rows; ++i) {
+        const uint8_t* e = entries + 8 * i;
+        const uint8_t* s = names + le32(e);
+        bool same = true;   // 0x0011629C
+        for (size_t k = 0; k < length && same; ++k) {
+            need(s + k, 1, 0x64, "a symbol's name past the end of the binary");
+            same = s[k] == static_cast<uint8_t>(name[k]);
+        }
+        if (!same)
+            continue;
+        need(s + length, 1, 0x78, "a symbol's name past the end of the binary");
+        const signed char after = static_cast<signed char>(s[length]);
+        if (after != 0 && after != '.')
+            continue;
+        symbol.name = reinterpret_cast<const char*>(s);
+        const uint32_t word = le32(e + 4);
+        const uint8_t first = uint8_t(word);
+        const uint8_t last = uint8_t(word >> 16);
+        symbol.first = first;
+        symbol.last = last;
+        if (first >= 0x88)
+            return false;
+        uint8_t base, kind;
+        if (first >= 0x78) {
+            base = 0x78;
+            kind = 4;
+        } else if (first >= 0x70) {
+            base = 0x70;
+            kind = 3;
+        } else if (first >= 0x10) {
+            base = 0x10;
+            kind = 2;
+        } else {
+            return symbol.kind == 1;
+        }
+        symbol.first = uint8_t(first - base);
+        symbol.last = uint8_t(last - base);
+        return symbol.kind == kind;
+    }
+    return false;
+}
+
+// 0x003CA75C, 0x003CC61C. The output map (seven GPU registers 0x50 to 0x56, a byte per component, 0x1F for none) from
+// the last stage's outputs: with a geometry shader whose +7 is set, the outputs both stages share first (numbered in
 // order), then the geometry shader's others, then the vertex shader's; else the last stage's own table. Then the
 // commands: the stages' entry points, output masks and counts, the map and the clock and texture-use registers.
-void Shader::writeOutputs(uint32_t* out, uint32_t vertex, int32_t geometry) {
+void writeOutputCommands(uint32_t* out, const uint8_t* const* dvle, const uint8_t* binaryEnd, uint32_t vertex,
+                         int32_t geometry, bool hasGeometry, uint32_t at) {
     struct Entry {
         uint16_t type, reg, mask, pad;
     };
     Entry e[64];   // the original's 0x200 bytes of stack (sp to sp+0x1FF; its output count follows, 0x003CA790)
-    const bool hasGeometry = geometryIndex >= 0;
     const uint8_t* last = dvle[hasGeometry ? uint32_t(geometry) : vertex];
     const uint8_t* vd = dvle[vertex];
     int32_t n = 0;
     auto add = [&](uint16_t type, uint16_t mask) {
         if (n >= 64)
-            albw::originalFaults(0x003CA8A0, "more than 64 shader outputs: the stack table overflows");
+            albw::originalFaults(at + 0x144, "more than 64 shader outputs: the stack table overflows");
         e[n] = {type, uint16_t(n), mask, 0};
         ++n;
     };
     auto unusable = [](uint16_t t) { return t >= 9 || t == 7; };
     if (hasGeometry && last[7] != 0) {
         uint32_t lc, vc;
-        const uint8_t* lo = table(last, 0x28, 8, binaryEnd, lc, 0x003CA834);
-        const uint8_t* vo = table(vd, 0x28, 8, binaryEnd, vc, 0x003CA86C);
+        const uint8_t* lo = table(last, 0x28, 8, binaryEnd, lc, at + 0xD8);
+        const uint8_t* vo = table(vd, 0x28, 8, binaryEnd, vc, at + 0x110);
         uint32_t lastMatched = 0, vertexMatched = 0;
         for (uint32_t i = 0; i < lc; ++i) {
             if (unusable(le16(lo + 8 * i)) || vc == 0)
@@ -199,7 +255,7 @@ void Shader::writeOutputs(uint32_t* out, uint32_t vertex, int32_t geometry) {
             // The original tests the type of the vertex shader's output i, not j: kept. FIX (A): when i is past the
             // vertex shader's table, that read stops at the binary's end.
             if (uint64_t(vo - vd) + 8 * uint64_t(i) + 2 > uint64_t(binaryEnd - vd))
-                albw::originalFaults(0x003CA86C, "a vertex shader output read past the end of the binary");
+                albw::originalFaults(at + 0x110, "a vertex shader output read past the end of the binary");
             for (uint32_t j = 0; j < vc; ++j) {
                 if (unusable(le16(vo + 8 * i)) || le16(lo + 8 * i) != le16(vo + 8 * j))
                     continue;
@@ -216,9 +272,9 @@ void Shader::writeOutputs(uint32_t* out, uint32_t vertex, int32_t geometry) {
                 add(le16(vo + 8 * j), le16(vo + 8 * j + 4));
     } else {
         uint32_t lc;
-        const uint8_t* lo = table(last, 0x28, 8, binaryEnd, lc, 0x003CA9D4);
+        const uint8_t* lo = table(last, 0x28, 8, binaryEnd, lc, at + 0x278);
         if (lc > 64)
-            albw::originalFaults(0x003CAA00, "more than 64 shader outputs: the stack table overflows");
+            albw::originalFaults(at + 0x2A4, "more than 64 shader outputs: the stack table overflows");
         for (uint32_t i = 0; i < lc; ++i)
             e[i] = {le16(lo + 8 * i), le16(lo + 8 * i + 2), le16(lo + 8 * i + 4), le16(lo + 8 * i + 6)};
         n = int32_t(lc);
@@ -261,7 +317,7 @@ void Shader::writeOutputs(uint32_t* out, uint32_t vertex, int32_t geometry) {
     if (hasGeometry) {
         // The vertex shader's own map, of which only the registers used are counted.
         uint32_t vc;
-        const uint8_t* vo = table(vd, 0x28, 8, binaryEnd, vc, 0x003CAC3C);
+        const uint8_t* vo = table(vd, 0x28, 8, binaryEnd, vc, at + 0x4E0);
         uint32_t vertexCount = 0, vertexMask = 0;
         for (uint32_t r = 0; r < 16; ++r) {
             uint32_t map = kUnused;
@@ -370,6 +426,10 @@ void Shader::writeOutputs(uint32_t* out, uint32_t vertex, int32_t geometry) {
         *p++ = 0;
         *p++ = 0x0008025E;
     }
+}
+
+void Shader::writeOutputs(uint32_t* out, uint32_t vertex, int32_t geometry) {
+    writeOutputCommands(out, dvle, binaryEnd, vertex, geometry, geometryIndex >= 0, 0x003CA75C);
 }
 
 // 0x003CA380. The DVLB: the number of DVLEs (its low byte) at +4, their offsets from +8, then the DVLP (code offset

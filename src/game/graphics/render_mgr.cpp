@@ -633,45 +633,7 @@ bool findUniform(const nn::gr::Shader& shader, UniformSlot& slot, const char* na
     // in a fresh block, read through at 0x005616C0) or its other fields, which ours keeps elsewhere (docs/fixes.md).
     if (which < 0 || which >= shader.count)
         originalFaults(0x005616C0, "a uniform looked for in a shader the binary doesn't have");
-    const uint8_t* table = shader.dvle[which];
-    const uint8_t* names = table + le32(table + 0x38);
-    const uint8_t* entries = table + le32(table + 0x30);
-    const uint32_t length = uint32_t(std::strlen(name));   // 0x00103CBC
-    const uint32_t count = le32(table + 0x34);
-    for (uint32_t i = 0; i < count; ++i) {
-        const uint8_t* e = entries + 8 * i;
-        const char* symbol = reinterpret_cast<const char*>(names + le32(e));
-        if (std::strncmp(name, symbol, length) != 0)   // 0x0011629C
-            continue;
-        const signed char after = static_cast<signed char>(symbol[length]);
-        if (after != 0 && after != '.')
-            continue;
-        slot.name = symbol;
-        const uint32_t word = le32(e + 4);
-        uint8_t first = uint8_t(word);
-        uint8_t last = uint8_t(word >> 16);
-        slot.first = first;
-        slot.last = last;
-        if (first >= 0x88)
-            return false;
-        uint8_t base, kind;
-        if (first >= 0x78) {
-            base = 0x78;
-            kind = 4;
-        } else if (first >= 0x70) {
-            base = 0x70;
-            kind = 3;
-        } else if (first >= 0x10) {
-            base = 0x10;
-            kind = 2;
-        } else {
-            return slot.kind == 1;
-        }
-        slot.first = uint8_t(first - base);
-        slot.last = uint8_t(last - base);
-        return slot.kind == kind;
-    }
-    return false;
+    return nn::gr::searchSymbol(shader.dvle[which], shader.binaryEnd, slot, name, 0x005616A0);
 }
 
 // 0x00504ED0

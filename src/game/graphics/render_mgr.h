@@ -148,11 +148,8 @@ struct UniformRecord {
     UniformSlot slots[8];                     // +0x08
 };
 
-// 0x005616A0: the symbol named `name` (up to its end or a '.') looked for in the symbol table of the shader the slot
-// names (its table byte 1: the geometry shader, else the vertex shader). A shader (DVLE) holds the table: +0x30 the
-// offset of its entries (8 bytes each: a name's offset and a word), +0x34 how many, +0x38 the offset of the names.
-// When found, its name and register range are put in the slot, and the answer is whether the range is of the slot's
-// kind.
+// 0x005616A0: the symbol named `name` looked up for the slot in the shader it names (its table byte 1: the geometry
+// shader, else the vertex shader); nn::gr::searchSymbol has the rest.
 bool findUniform(const nn::gr::Shader& shader, UniformSlot& slot, const char* name);
 
 class RenderMgr {

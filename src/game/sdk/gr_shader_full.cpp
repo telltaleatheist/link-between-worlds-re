@@ -1,8 +1,6 @@
 // The SDK's larger shader object (gr_shader_full.h), decompiled by hand.
 #include "game/sdk/gr_shader_full.h"
 
-#include <cstring>
-
 #include "game/common/not_ported.h"
 #include "game/graphics/state_commands.h"
 #include "game/sdk/gr_shader.h"
@@ -71,27 +69,6 @@ void writeBlock(std::vector<uint32_t>& out, uint32_t reg, Word word, uint32_t n)
     }
 }
 
-// 0x003CC61C, the output commands, is the same machine code as 0x003CA75C (nn::gr::Shader::writeOutputs, gr_shader.cpp)
-// for the other object's layout: the two differ only in where the DVLE pointers sit (+0x0C here, +0x10 there) and in
-// their jump tables' addresses (compared instruction by instruction). So it is run on a Shader carrying the fields it
-// reads: the shaders, the chosen geometry shader (it tests it for a pair) and the binary's end (for its checks).
-// Gives the number of words written: 0x26 for a vertex shader alone, 0x30 with a geometry shader, 0x32 when that
-// shader's +0x14 is 1 and its +0x16 is not 0 (gr_shader.cpp's own count for a pair, Shader::setUp).
-uint32_t writeOutputs(const FullShader& s, uint32_t* out, int32_t vertex, int32_t geometry) {
-    Shader view;
-    view.count = s.count;
-    for (uint32_t i = 0; i < s.count; ++i)
-        view.dvle[i] = s.dvle[i];
-    view.vertexIndex = vertex;
-    view.geometryIndex = geometry;
-    view.binaryEnd = s.binaryEnd;
-    view.writeOutputs(out, uint32_t(vertex), geometry);
-    if (geometry < 0)
-        return 0x26;
-    const uint8_t* g = s.dvle[geometry];
-    return g[0x14] == 1 && g[0x16] != 0 ? 0x32 : 0x30;
-}
-
 }  // namespace
 
 // 0x003CC530
@@ -139,7 +116,12 @@ void FullShader::setUp(const uint8_t* binary, uint32_t size, int32_t vertex, int
     if (vertex < 0 || vertex >= int32_t(count) || geometry >= int32_t(count))
         originalFaults(0x003CC5F8, "a shader chosen that the binary does not have");
     uint32_t words[0x32];
-    outputWords = writeOutputs(*this, words, vertex, geometry);
+    writeOutputCommands(words, dvle, binaryEnd, uint32_t(vertex), geometry, geometryIndex >= 0, 0x003CC61C);
+    // The words written: 0x26 for a vertex shader alone, 0x30 with a geometry shader, 0x32 when that shader's +0x14 is 1
+    // and its +0x16 is not 0 (as Shader::setUp counts a pair).
+    outputWords = 0x26;
+    if (geometry >= 0)
+        outputWords = dvle[geometry][0x14] == 1 && dvle[geometry][0x16] != 0 ? 0x32 : 0x30;
     // A pair of 0x32 words runs over the count (written after it) and the first shader's first constant word.
     for (uint32_t i = 0; i < outputWords && i < kOutputWords; ++i)
         outputs[i] = words[i];
@@ -193,61 +175,13 @@ void FullShader::writeConstants() {
     }
 }
 
-// 0x00562DFC. A name matches a symbol that starts with it and goes on with its end or a '.'. The symbol's first byte
-// gives the register file: below 0x10 the inputs, to 0x6F the float uniforms (0x10 on), to 0x77 the ints (0x70 on),
-// to 0x87 the bools (0x78 on); the registers kept are counted from the file's start.
+// 0x00562DFC
 bool FullShader::searchBindSymbol(BindSymbol& symbol, const char* name) const {
     const int32_t which = symbol.table == 1 ? geometryIndex : vertexIndex;
     // FIX (A): a shader the object does not hold is a pointer its memory held, or the count's word (geometry -1).
     if (which < 0 || which >= int32_t(count))
         originalFaults(0x00562E18, "a symbol looked up in a shader the object does not hold");
-    const uint8_t* d = dvle[which];
-    need(d, binaryEnd, 0x3C, 0x00562E18, "a shader's symbol table header past the end of the binary");
-    const uint8_t* names = d + le32(d + 0x38);
-    uint32_t rows;
-    const uint8_t* entries = table(d, 0x30, 8, binaryEnd, rows, 0x00562E4C);
-    const size_t length = std::strlen(name);   // 0x00103CBC
-    for (uint32_t i = 0; i < rows; ++i) {
-        const uint8_t* e = entries + 8 * i;
-        const uint8_t* s = names + le32(e);
-        // The comparison (0x0011629C) and the byte after the name, read only inside the binary (FIX (A)).
-        bool same = true;
-        for (size_t k = 0; k < length && same; ++k) {
-            need(s + k, binaryEnd, 1, 0x00562E60, "a symbol's name past the end of the binary");
-            same = s[k] == static_cast<uint8_t>(name[k]);
-        }
-        if (!same)
-            continue;
-        need(s + length, binaryEnd, 1, 0x00562E74, "a symbol's name past the end of the binary");
-        const signed char after = static_cast<signed char>(s[length]);
-        if (after != 0 && after != '.')
-            continue;
-        symbol.name = reinterpret_cast<const char*>(s);
-        const uint32_t word = le32(e + 4);
-        const uint8_t first = uint8_t(word);
-        const uint8_t last = uint8_t(word >> 16);
-        symbol.first = first;
-        symbol.last = last;
-        if (first >= 0x88)
-            return false;
-        uint8_t base, kind;
-        if (first >= 0x78) {
-            base = 0x78;
-            kind = 4;
-        } else if (first >= 0x70) {
-            base = 0x70;
-            kind = 3;
-        } else if (first >= 0x10) {
-            base = 0x10;
-            kind = 2;
-        } else {
-            return symbol.kind == 1;
-        }
-        symbol.first = uint8_t(first - base);
-        symbol.last = uint8_t(last - base);
-        return symbol.kind == kind;
-    }
-    return false;
+    return searchSymbol(dvle[which], binaryEnd, symbol, name, 0x00562DFC);
 }
 
 // 0x00562B24. The geometry stage's code is written whole; the vertex stage's at most 0x200 words.
