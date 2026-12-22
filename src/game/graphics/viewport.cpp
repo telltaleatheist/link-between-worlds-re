@@ -117,6 +117,23 @@ void Viewport::sizeOn(const ScreenTarget& target, float out[2]) const {
     out[1] = (target.rect[3] - target.rect[1]) * out[1];
 }
 
+// 0x00580CE4
+void Viewport::apply(const Viewport* viewport) {
+    const ScreenTarget* const target = currentTarget();   // 0x00715148
+    if (!target)
+        return;
+    if (!viewport)
+        originalFaults(0x00580AE8, "no viewport: its corner read through null");
+    float at[2], size[2];
+    viewport->positionOn(*target, at);
+    viewport->sizeOn(*target, size);
+    DisplayState* const state = DisplayState::sInstance;   // 0x00715160
+    if (!state)
+        originalFaults(0x00580D28, "no display state: its vtable read through null");
+    state->setViewport(at[0], at[1], size[0], size[1]);
+    state->setScissor(at[0], at[1], size[0], size[1]);
+}
+
 // 0x00563170
 uint32_t* scissorCommands(const Scissor& s, uint32_t* out) {
     const int32_t x1 = int32_t(uint32_t(s.x) + uint32_t(s.w) - 1);

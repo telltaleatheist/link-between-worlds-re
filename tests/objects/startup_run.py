@@ -204,6 +204,9 @@ LONG_RUN = 2_000_000_000
 TASK_ARG = arm_original.HEAP + 0x500   # 'task': the heaps {heap, 0, 0, 0, 0, 0} and the argument {heaps, manager, 0}
 # Functions ours stops at as not ported (notPorted), which an operation can reach: the original stops there too.
 NOT_PORTED = [0x0049F6F4,
+              0x0012D9A8, 0x0012DCF4, 0x0012DB6C,   # the interface's part of a screen's drawing (fader_set.cpp)
+              0x0037A9E8, 0x0034B520, 0x003C2184, 0x003AEF7C, 0x003BC218, 0x003BC77C, 0x003AA330, 0x003BC9B4,
+              0x003A0464,   # the covers of the faders the start-up does not use (fader_tasks.cpp)
               0x0057DE24, 0x0057DDE0, 0x0048C5EC, 0x0048A07C, 0x0048C630,   # the 'any' device's slots +0x20, +0x24,
               0x00489CA0,   # +0x2C, +0x30, +0x34 and +0x48 (file_device.cpp)
               # what each race runs as it ends (world_objects.cpp)

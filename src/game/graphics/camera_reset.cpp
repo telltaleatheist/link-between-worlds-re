@@ -110,6 +110,57 @@ const float* DirectProjection::finishedMatrix() {
     return finished;
 }
 
+// 0x004927C8
+OrthoProjection::OrthoProjection(const Viewport* viewport, float nearZ_, float farZ_) : nearZ(nearZ_), farZ(farZ_) {
+    if (!viewport)
+        originalFaults(0x00492810, "no viewport: its rectangle read through null");
+    const float h = viewport->max[1] - viewport->min[1];
+    const float w = viewport->max[0] - viewport->min[0];
+    top = h * 0.5f;
+    bottom = -(h * 0.5f);
+    left = -(w * 0.5f);
+    right = w * 0.5f;
+    posture = viewport->posture;
+}
+
+// 0x0057D5C4
+const float* OrthoProjection::finishedMatrix() {
+    uint8_t o[0xAC] = {};
+    auto put = [&](uint32_t off, float v) { std::memcpy(o + off, &v, 4); };
+    put(0x8C, zScale);
+    put(0x90, zOffset);
+    put(0x94, nearZ);
+    put(0x98, farZ);
+    put(0x9C, top);
+    put(0xA0, bottom);
+    put(0xA4, left);
+    put(0xA8, right);
+    if (dirty) {
+        projection_ortho_matrix(o, base);   // 0x0057EAFC
+        dirty = 0;
+        m05 = 1;
+    }
+    if (m05) {
+        projection_finish_matrix(o, finished, base, posture);   // 0x0057D3E0
+        m05 = 0;
+    }
+    return finished;
+}
+
+// 0x0048B130
+LookAtCamera::LookAtCamera(const OrthoProjection& ortho) {
+    eye[0] = (ortho.left + ortho.right) * 0.5f;
+    eye[1] = (ortho.top + ortho.bottom) * 0.5f;
+    eye[2] = ortho.nearZ;
+    target[0] = eye[0];
+    target[1] = eye[1];
+    target[2] = ortho.nearZ - 1.0f;
+    up[0] = 0.0f;
+    up[1] = 1.0f;
+    up[2] = 0.0f;
+    vec3_normalize(up);   // 0x00115DC8
+}
+
 // 0x00493EE0
 void DirectProjection::set(const float m[16], uint32_t pivot) {
     std::memcpy(matrix, m, sizeof matrix);   // 0x00115224

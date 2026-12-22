@@ -57,7 +57,11 @@ class GfxStart:
         self.stack.clear()
         self.stack.start()
 
+    direct = False   # True: the state's commands are written, not stood in for
+
     def _on_state(self, uc, pc, size, user):
+        if self.direct:
+            return
         from unicorn import arm_const as A
         at = uc.reg_read(A.UC_ARM_REG_R0) - 0x68
         self.stack.stop()

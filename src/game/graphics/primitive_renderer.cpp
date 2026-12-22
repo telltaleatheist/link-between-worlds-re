@@ -5,9 +5,15 @@
 #include <new>
 #include <vector>
 
+#include "crt/arm_arith.h"
 #include "game/common/not_ported.h"
 #include "game/engine/camera_math.h"
+#include "game/engine/mtx_math.h"
+#include "game/graphics/display.h"
 #include "game/graphics/gpu_memory.h"
+#include "game/graphics/state_commands.h"
+#include "game/graphics/viewport.h"
+#include "game/sdk/gr_texture.h"
 #include "game/sdk/gx.h"
 #include "game/sead/file_device.h"
 #include "game/sead/heap.h"
@@ -319,6 +325,245 @@ void PrimitiveRenderer::prepare(Heap* heap, const SafeString& path) {
     if (!impl)
         originalFaults(0x00495114, "no room for the primitive renderer's implementation: its vtable is read through null");
     impl->prepareImpl(heap, path);
+}
+
+namespace {
+
+// Four floats given to a shader's uniform as they are, the last first (six words).
+uint32_t* writeUniform(uint32_t* out, uint8_t reg, const float v[4]) {
+    *out++ = reg | 0x80000000;
+    *out++ = 0x804F02C0;
+    for (int i = 3; i >= 0; --i)
+        std::memcpy(out++, &v[i], 4);
+    return out;
+}
+
+// A whole matrix given to a shader's uniform. The word after it is left as the block had it, as the original does.
+uint32_t* writeMatrix(uint32_t* out, uint8_t reg, const float m[16]) {
+    out[0] = reg | 0x80000000;
+    out[1] = 0x000F02C0;
+    albw::mtx44_to_shader_constants(out + 2, m, 0x00FF02C1);   // 0x00115108
+    return out + 20;
+}
+
+}  // namespace
+
+uint32_t* PrimitiveRendererCTR::space(uint32_t words, uint32_t pc) const {
+    return albw::gpu::commandSpace(commands, words, pc);
+}
+
+// 0x00496CBC
+void PrimitiveRendererCTR::setCamera(const albw::display::Camera& camera) {
+    std::memcpy(view, camera.view, sizeof view);   // 0x001151EC
+}
+
+// 0x00496F2C
+void PrimitiveRendererCTR::setProjection(albw::display::OrthoProjection& p) {
+    std::memcpy(projection, p.finishedMatrix(), sizeof projection);   // 0x0057D5C4, 0x00115224
+}
+
+// 0x00497DBC
+void PrimitiveRendererCTR::begin() {
+    m324 = kNone;
+    lastMesh = nullptr;
+    texture = nullptr;
+    commands = start = albw::gpu::State::instance().cursor;   // 0x006003D8 with 0x208
+    uint32_t* out = space(4 + 0x26 + 12 * 6, 0x00497E08);
+    *out++ = 0;
+    *out++ = 0x000F0201;
+    *out++ = 0;
+    *out++ = 0x000F0202;
+    std::memset(out, 0, 4 * 0x26);   // 0x00110490
+    out[1] = 0x823F0203;
+    out += 0x26;
+    for (uint32_t i = 0; i < 12; ++i) {
+        *out++ = i;
+        *out++ = 0x803F0232;
+        for (int k = 0; k < 4; ++k)
+            *out++ = 0;
+    }
+    wrote(4 + 0x26 + 12 * 6);
+}
+
+// 0x00601354
+void PrimitiveRendererCTR::end() { albw::gpu::advanceCursor((commands - start) & ~3u); }
+
+void PrimitiveRendererCTR::forgetMesh(uint32_t pc) {
+    uint32_t words[12 * 10];
+    const uint32_t count = uint32_t(lastMesh->vertex.makeDisableCommands(words) - words);   // 0x005630C8
+    std::memcpy(space(count, pc), words, 4 * count);
+    wrote(count);
+}
+
+// A shader's list, then its first two uniforms: the view and projection in one, and the identity.
+void PrimitiveRendererCTR::writeShader(const Pass& pass, const nn::gr::BindSymbol* symbols, uint32_t pc) {
+    static const float kRow[4] = {0.0f, 0.0f, 0.0f, 1.0f};   // 0x007A93A8
+    static const float kIdentity[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};   // 0x007A9860
+    if (lastMesh) {
+        forgetMesh(0x00563108);
+        lastMesh = nullptr;
+    }
+    std::memcpy(space(pass.words, pc), pass.commands, 4 * pass.words);   // 0x0010E3C4
+    wrote(pass.words);
+    float view44[16], both[16];
+    albw::mtx44_from_mtx34_row(view44, view, kRow);      // 0x00115234
+    albw::mtx44_multiply(both, projection, view44);      // 0x00115960
+    uint32_t* const out = space(40, pc);
+    writeMatrix(writeMatrix(out, symbols[0].first, both), symbols[1].first, kIdentity);
+    wrote(40);
+}
+
+// 0x004979CC
+void PrimitiveRendererCTR::setKind(uint32_t kind, const PrimitiveTexture* picture) {
+    static const float kZero[4] = {0.0f, 0.0f, 0.0f, 0.0f};   // 0x007A93F8
+    static const float kOne[4] = {1.0f, 1.0f, 1.0f, 1.0f};    // 0x007A93E8
+    if (kind == kPlain || kind == kTextured) {
+        if (m324 != kPlain && m324 != kTextured)
+            writeShader(shapes, shapeSymbols, 0x00497A58);
+    } else if (kind == kLines) {
+        if (m324 != kLines) {
+            writeShader(lines, lineSymbols, 0x00497B1C);
+            const albw::display::DisplayState* const d = albw::display::DisplayState::sInstance;   // 0x00715160
+            if (!d)
+                originalFaults(0x00497BB4, "no display state: its viewport's size read through null");
+            uint32_t* const out = space(6, 0x00497BB8);
+            const float v[4] = {float(d->mDC), float(d->mE0), float(d->mDC * d->mE0), 2.0f};
+            out[0] = lineSymbols[9].first | 0x80000000;
+            out[1] = 0x804F0290;
+            for (int i = 0; i < 4; ++i)
+                std::memcpy(out + 2 + i, &v[3 - i], 4);
+            wrote(6);
+        } else {
+            uint32_t* const out = space(2, 0x00497C08);
+            out[0] = 0;
+            out[1] = 0x00030280;
+            wrote(2);
+        }
+    }
+
+    uint32_t words[128];
+    uint32_t* out = words;
+    if (kind == kPlain || kind == kLines) {
+        if (m324 != kPlain && m324 != kLines) {
+            out = nn::gr::writeTextureCommands(units[0], out, true);      // 0x00563710
+            out = albw::display::combinerCommands(combiners[0], out);    // 0x00563918
+            out = writeUniform(out, lineSymbols[4].first, kZero);
+            out = writeUniform(out, lineSymbols[5].first, kOne);
+        }
+    } else if (kind == kTextured) {
+        if (texture != picture) {
+            if (!picture)
+                originalFaults(0x00497CEC, "no picture for a textured shape: its vtable read through null");
+            nn::gr::Unit& u = units[1].first.unit;
+            u.m00 = picture->address();
+            u.m04 = picture->width();
+            u.m06 = picture->height();
+            u.m08 = picture->format();
+            u.m14[1] = picture->lastLevel();
+            out = nn::gr::writeTextureCommands(units[1], out, true);
+        }
+        if (m324 != kTextured)
+            out = albw::display::combinerCommands(combiners[1], out);
+    }
+    const uint32_t count = uint32_t(out - words);
+    std::memcpy(space(count, 0x00563230), words, 4 * count);
+    wrote(count);
+    m324 = uint8_t(kind);
+    texture = picture;
+}
+
+// 0x004968B4
+void PrimitiveRendererCTR::drawMesh(PrimitiveMesh& mesh, const IndexStream& index) {
+    if (lastMesh != &mesh) {
+        if (lastMesh)
+            forgetMesh(0x00563108);
+        nn::gr::Vertex& v = mesh.vertex;
+        if (v.m000 == 0)
+            v.m000 = uint32_t(v.makeEnableCommands(v.commands) - v.commands);   // 0x00113388
+        std::memcpy(space(v.m000, 0x0049692C), v.commands, 4 * v.m000);          // 0x00110D44
+        wrote(v.m000);
+    }
+    nn::gr::IndexStream s;
+    s.address = index.physical;
+    s.count = index.count;
+    s.bytes = index.m0C;
+    uint32_t* const out = space(18, 0x00113314);
+    wrote(uint32_t(nn::gr::makeDrawCommands(out, s) - out));   // 0x001132E8
+    lastMesh = &mesh;
+}
+
+// 0x00496A28
+void PrimitiveRendererCTR::drawQuad(const float model[12], const float color0[4], const float color1[4]) {
+    setKind(kPlain, nullptr);
+    uint32_t* const out = space(28, 0x00496A64);
+    out[0] = shapeSymbols[1].first | 0x80000000;
+    out[1] = 0x000F02C0;
+    albw::mtx34_to_shader_constants(out + 2, model, 0x00BF02C1);   // 0x001150CC; the word after it left as it was
+    writeUniform(writeUniform(out + 16, shapeSymbols[2].first, color0), shapeSymbols[3].first, color1);   // 0x004A1828
+    wrote(28);
+    drawMesh(meshes[0], meshes[0].index);
+}
+
+// 0x004950C4
+PrimitiveRenderer::Quad& PrimitiveRenderer::Quad::setColor(const float c0[4], const float c1[4]) {
+    turned = 0;
+    std::memcpy(color0, c0, sizeof color0);
+    std::memcpy(color1, c1, sizeof color1);
+    return *this;
+}
+
+PrimitiveRenderer::Quad PrimitiveRenderer::quadOver(const albw::display::Viewport& v, const float color[4]) {
+    Quad q;
+    q.size[0] = v.max[0] - v.min[0];
+    q.size[1] = v.max[1] - v.min[1];
+    q.setColor(color, color);
+    return q;
+}
+
+namespace {
+
+PrimitiveRendererCTR& implOf(PrimitiveRenderer* r, uint32_t pc, uint32_t implPc) {
+    if (!r)
+        originalFaults(pc, "no primitive renderer: its implementation read through null");
+    if (!r->impl)
+        originalFaults(implPc, "no implementation of the primitive renderer: its vtable read through null");
+    return *r->impl;
+}
+
+}  // namespace
+
+// 0x00494F50
+void PrimitiveRenderer::setProjection(PrimitiveRenderer* r, albw::display::OrthoProjection& projection) {
+    implOf(r, 0x00494F50, 0x00494F54).setProjection(projection);
+}
+
+// 0x004952C0
+void PrimitiveRenderer::setCamera(PrimitiveRenderer* r, const albw::display::Camera& camera) {
+    implOf(r, 0x004952C0, 0x004952C4).setCamera(camera);
+}
+
+// 0x00495090
+void PrimitiveRenderer::begin(PrimitiveRenderer* r) { implOf(r, 0x00495090, 0x00495094).begin(); }
+
+// 0x00495080
+void PrimitiveRenderer::end(PrimitiveRenderer* r) { implOf(r, 0x00495080, 0x00495084).end(); }
+
+// 0x00495028
+void PrimitiveRenderer::setModel(const float m[12]) { std::memcpy(modelMtx, m, sizeof modelMtx); }   // 0x001151EC
+
+// 0x00495130
+void PrimitiveRenderer::drawQuad(const Quad& q) {
+    float place[12], model[12];
+    if (q.turned) {
+        const float scale[3] = {q.size[1], q.size[0], 1.0f};
+        const float turn[3] = {0.0f, 0.0f, albw_f32_from_bits(0x3FC90FDB)};   // a quarter turn
+        albw::mtx34_from_srt(place, scale, turn, q.position);   // 0x00491D78
+    } else {
+        const float scale[3] = {q.size[0], q.size[1], 1.0f};
+        albw::mtx34_from_scale(place, scale, q.position);       // 0x0068B134
+    }
+    albw::mtx34_multiply(model, modelMtx, place);               // 0x001157FC
+    implOf(this, 0x004951C0, 0x004951CC).drawQuad(model, q.color0, q.color1);
 }
 
 }  // namespace sead

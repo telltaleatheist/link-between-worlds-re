@@ -5,9 +5,12 @@
 
 #include "crt/arm_arith.h"
 #include "game/common/not_ported.h"
+#include "game/engine/viewport_math.h"
 #include "game/graphics/gpu_memory.h"
 #include "game/graphics/gpu_frame.h"
 #include "game/graphics/gpu_start.h"
+#include "game/graphics/state_commands.h"
+#include "game/graphics/viewport.h"
 #include "game/sdk/gx.h"
 #include "game/sead/thread.h"
 
@@ -225,6 +228,7 @@ void copyScreen(uint32_t bufferId, const sead::ScreenSetup& s, int32_t x, int32_
 }
 
 ScreenTarget* currentTarget() { return gCurrentTarget; }
+void clearTarget() { gCurrentTarget = nullptr; }
 
 const LastScreen& lastScreen() { return gLastScreen; }
 
@@ -324,6 +328,77 @@ DisplayState::DisplayState(uint32_t address3ds) : Guarded(address3ds) {}
 void DisplayState::waitForRefresh() { gpu::waitForVBlank(0x402); }
 
 DisplayState::~DisplayState() { notPorted(0x0049F410); }
+
+namespace {
+
+// What each of the next does: the commands `write` makes put at the frame's cursor, which goes past them. `pc` is the
+// writer's first store.
+template <class Write>
+void putCommands(uint32_t pc, const Write& write) {
+    uint32_t words[128];
+    const uint32_t count = uint32_t(write(words) - words);
+    std::memcpy(gpu::commandSpace(st().cursor, count, pc), words, 4 * count);
+    gpu::advanceCursor(4 * count);
+}
+
+}  // namespace
+
+// 0x0057EAC0
+void RenderStateObject::writeCommands() const {
+    putCommands(0x00561FC4, [&](uint32_t* out) { return stateBlockCommands(block, out, true); });   // 0x00561C34
+}
+
+// 0x0048AD94
+void DisplayState::setViewport(float x, float y, float w, float h) {
+    mD4 = uint32_t(albw_f32_to_s32(x));
+    mD8 = uint32_t(albw_f32_to_s32(y));
+    mDC = uint32_t(albw_f32_to_s32(w));
+    mE0 = uint32_t(albw_f32_to_s32(h));
+    putCommands(0x00563BB4, [&](uint32_t* out) {
+        const uint32_t rect[4] = {mD4, mD8, mDC, mE0};
+        viewport_commands(reinterpret_cast<const uint8_t*>(rect), out);   // 0x00563A5C
+        return out + 10;
+    });
+}
+
+// 0x0048AD08
+void DisplayState::setScissor(float x, float y, float w, float h) {
+    mE8 = uint32_t(albw_f32_to_s32(x));
+    mEC = uint32_t(albw_f32_to_s32(y));
+    mF0 = uint32_t(albw_f32_to_s32(w));
+    mF4 = uint32_t(albw_f32_to_s32(h));
+    mF8 = uint32_t(lastScreen().m40);   // 0x0079DFA4
+    mFC = uint32_t(lastScreen().m44);
+    putCommands(0x005631A8, [&](uint32_t* out) {
+        Scissor s;
+        s.enabled = mE4;
+        s.x = int32_t(mE8);
+        s.y = int32_t(mEC);
+        s.w = int32_t(mF0);
+        s.h = int32_t(mF4);
+        s.limitX = int32_t(mF8);
+        s.limitY = int32_t(mFC);
+        return scissorCommands(s, out);   // 0x00563170
+    });
+}
+
+// 0x0048AF10
+void DisplayState::setDepthTest(bool on) {
+    block.m54 = on;
+    putCommands(0x005624FC, [&](uint32_t* out) { return depthCommands(block, out, true); });   // 0x00562488
+}
+
+// 0x0048AFA8
+void DisplayState::setDepthWrite(bool on) {
+    block.m55 = on;
+    putCommands(0x005624FC, [&](uint32_t* out) { return depthCommands(block, out, true); });
+}
+
+// 0x0048AE70
+void DisplayState::setBlend(bool on) {
+    block.m00 = on;
+    putCommands(0x00561ECC, [&](uint32_t* out) { return blendCommands(block, out, true); });   // 0x00561EB4
+}
 
 // 0x00600660
 uint32_t bankStart(uint32_t area) { return bankStartWithFlag(area, nn::gx::vramFlag()); }

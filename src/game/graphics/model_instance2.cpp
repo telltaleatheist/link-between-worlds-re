@@ -140,11 +140,11 @@ ModelInstance2::ModelInstance2(uint32_t address3ds) : ModelInstance(address3ds) 
         symbol.reg = symbol.m3 = 1;
         v.enableArray(symbol, physical(p.attr1), 0xB);
         uint32_t words[0x150 / 4];
-        std::memcpy(words, v.cleared, sizeof words);
+        std::memcpy(words, v.commands, sizeof words);
         if (v.m000 == 0) {
             const uint32_t* const e = v.makeEnableCommands(words);   // 0x00113388, into the object's +0x04
             v.m000 = uint32_t(e - words);
-            std::memcpy(v.cleared, words, sizeof words);
+            std::memcpy(v.commands, words, sizeof words);
         }
         uint32_t buf[kStackWords];
         mem_copy(buf, words, v.m000 * 4);   // 0x00110D44

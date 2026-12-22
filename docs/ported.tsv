@@ -597,7 +597,7 @@ address	status	ported_where	reaching_tests	story	note
 00494504	full	src/work5/templater/gen/func_00494504.cpp (upstream source, built natively)	upstream_engine_1	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 00495ED4	full	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_engine_1	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 00496674	full	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_engine_1	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
-00496CBC	full	src/work7/gpt20/v496_0.cpp (upstream source, built natively)	upstream_engine_1	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
+00496CBC	full	src/game/graphics/primitive_renderer.cpp PrimitiveRendererCTR::setCamera	startup_frame_opening	ALBW-349	
 0049B960	full	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_engine_1	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 0049B964	full	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_engine_1	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 0049BB30	full	src/work8/lead/matched_1020/0049BB30.cpp (upstream source, built natively)	upstream_engine_1	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
@@ -801,7 +801,7 @@ address	status	ported_where	reaching_tests	story	note
 00491254	full	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_graphics_code_1	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 00491258	full	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_graphics_code_1	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 0049125C	full	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_graphics_code_1	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
-0068B134	full	src/work7/gpt30/func_0068B134.cpp (upstream source, built natively)	upstream_graphics_code_1	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
+0068B134	full	src/game/engine/mtx_math.cpp mtx34_from_scale	startup_frame_opening	ALBW-349	
 00188184	full	src/work5/templater/gen/func_00188184.cpp (upstream source, built natively)	upstream_objects_1	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 00188190	full	src/work7/gpt16/func_00188190.cpp (upstream source, built natively)	upstream_objects_1	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 00188320	full	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_objects_1	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
@@ -1574,7 +1574,7 @@ address	status	ported_where	reaching_tests	story	note
 0025D854	full	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_5	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 0025D858	full	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_5	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 0025D85C	full	src/game/common/fader_tasks.h albw::FaderNone::reset	startup_fader_set	ALBW-277	by hand from the disassembly; upstream's matched copy, which nothing native runs, was tested in ALBW-88
-0025D86C	full	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_5	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
+0025D86C	full	src/game/common/fader_tasks.h FaderNone::drawCover	startup_frame_opening	ALBW-349	does nothing
 0025D910	full	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_5	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 0025D914	full	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_6	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 0025D918	full	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_6	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
@@ -2754,7 +2754,7 @@ address	status	ported_where	reaching_tests	story	note
 0049F2C4	full	src/game/graphics/display.cpp Guarded::updateRenderState	startup_gfx	ALBW-123	no case sets the override hook or enters the guard twice: those branches are ported, not run
 0057D740	full	src/game/graphics/display.cpp selectTarget	startup_gfx	ALBW-123	
 0057E870	full	src/game/graphics/display.cpp ScreenTarget::apply	startup_gfx	ALBW-123	the command-stream writer 0x00561B30 inside it goes to GpuDriver::applyScreen (FIX (A)); the cache hit (the same setup as the last screen) is ported, not run
-0057EAC0	partial	src/game/graphics/display.cpp Guarded::updateRenderState (the render-state part)	startup_gfx	ALBW-123	only the part the display state's update runs; its command-stream writer 0x00561C34 goes to GpuDriver::applyRenderState (FIX (A))
+0057EAC0	full	src/game/graphics/display.cpp RenderStateObject::writeCommands; Guarded::updateRenderState	startup_frame_opening,startup_gfx	ALBW-123	in a frame the commands are written; at the start-up they go to GpuDriver::applyRenderState (FIX (A))
 00561B30	full	src/game/graphics/display.cpp writeScreenCommands	startup_gfx	ALBW-123	the game's own 0x80-byte word buffers; the cursor of the manager's list is not advanced for the driver's copy (FIX (A))
 00600660	full	src/game/graphics/display.cpp bankStart	startup_gfx	ALBW-123	used by the fallback hooks only
 004966A4	full	src/game/graphics/gpu_start.cpp startManagerWith	startup_gfx	ALBW-123	
@@ -5237,3 +5237,33 @@ address	status	ported_where	reaching_tests	story	note
 00105804	replacement	src/game/sdk/ctr_host.h sdk::Host::forgetHomePress	startup_frame_asked	ALBW-352	FIX (A): the press forgotten and the applet calls made ready; runs on into 0x00105820, which is the last of it, so ours does that part too
 00104F68	replacement	src/game/sdk/ctr_host.h sdk::Host::sleepAsked	startup_frame_asked	ALBW-352	FIX (A)
 00104A2C	replacement	src/game/sdk/ctr_host.h sdk::Host::answerSleep	startup_frame_asked	ALBW-352	FIX (A)
+0014A40C	full	src/game/common/fader_set.cpp FaderSet::draw	startup_frame_opening	ALBW-349	
+0014B3D8	full	src/game/common/fader_set.cpp FaderSet::drawCovers	startup_frame_opening	ALBW-349	
+00580CDC	full	src/game/graphics/viewport.cpp Viewport::apply	startup_frame_opening	ALBW-349	enters 0x00580CE4 with its second argument
+00580CE4	full	src/game/graphics/viewport.cpp Viewport::apply	startup_frame_opening	ALBW-349	
+0048AD94	full	src/game/graphics/display.cpp DisplayState::setViewport	startup_frame_opening	ALBW-349	
+0048AD08	full	src/game/graphics/display.cpp DisplayState::setScissor	startup_frame_opening	ALBW-349	
+0048AF10	full	src/game/graphics/display.cpp DisplayState::setDepthTest	startup_frame_opening	ALBW-349	
+0048AFA8	full	src/game/graphics/display.cpp DisplayState::setDepthWrite	startup_frame_opening	ALBW-349	
+0048AE70	full	src/game/graphics/display.cpp DisplayState::setBlend	startup_frame_opening	ALBW-349	
+004927C8	full	src/game/graphics/camera_reset.cpp OrthoProjection::OrthoProjection	startup_frame_opening	ALBW-349	
+0048B130	full	src/game/graphics/camera_reset.cpp LookAtCamera::LookAtCamera	startup_frame_opening	ALBW-349	
+00494F50	full	src/game/graphics/primitive_renderer.cpp PrimitiveRenderer::setProjection	startup_frame_opening	ALBW-349	
+00496F2C	full	src/game/graphics/primitive_renderer.cpp PrimitiveRendererCTR::setProjection	startup_frame_opening	ALBW-349	
+004952C0	full	src/game/graphics/primitive_renderer.cpp PrimitiveRenderer::setCamera	startup_frame_opening	ALBW-349	
+00495028	full	src/game/graphics/primitive_renderer.cpp PrimitiveRenderer::setModel	startup_frame_opening	ALBW-349	
+00495090	full	src/game/graphics/primitive_renderer.cpp PrimitiveRenderer::begin	startup_frame_opening	ALBW-349	
+00497DBC	full	src/game/graphics/primitive_renderer.cpp PrimitiveRendererCTR::begin	startup_frame_opening	ALBW-349	
+00495080	full	src/game/graphics/primitive_renderer.cpp PrimitiveRenderer::end	startup_frame_opening	ALBW-349	
+00601354	full	src/game/graphics/primitive_renderer.cpp PrimitiveRendererCTR::end	startup_frame_opening	ALBW-349	runs on into 0x00601378
+004950C4	full	src/game/graphics/primitive_renderer.cpp PrimitiveRenderer::Quad::setColor	startup_frame_opening	ALBW-349	
+00495130	full	src/game/graphics/primitive_renderer.cpp PrimitiveRenderer::drawQuad	startup_frame_opening	ALBW-349	
+00496A28	full	src/game/graphics/primitive_renderer.cpp PrimitiveRendererCTR::drawQuad	startup_frame_opening	ALBW-349	
+004979CC	full	src/game/graphics/primitive_renderer.cpp PrimitiveRendererCTR::setKind	startup_frame_opening	ALBW-349	
+004A1828	full	src/game/graphics/primitive_renderer.cpp writeUniform	startup_frame_opening	ALBW-349	
+004968B4	full	src/game/graphics/primitive_renderer.cpp PrimitiveRendererCTR::drawMesh	startup_frame_opening	ALBW-349	
+005630C8	full	src/game/sdk/gr_vertex.cpp nn::gr::Vertex::makeDisableCommands	startup_frame_opening	ALBW-349	
+00491D78	full	src/game/engine/mtx_math.cpp mtx34_from_srt	startup_frame_opening	ALBW-349	
+003A10E0	full	src/game/common/fader_set.cpp drawOver	startup_frame_opening	ALBW-349	
+00323BFC	full	src/game/common/fader_tasks.cpp LoadingFaderSteps::drawCover	startup_frame_opening	ALBW-349	
+00539418	full	src/game/common/fader_tasks.cpp LoadingFaderSteps::drawCover	startup_frame_opening	ALBW-349	inlined

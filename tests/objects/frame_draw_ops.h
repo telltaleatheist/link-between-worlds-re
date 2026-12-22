@@ -10,8 +10,13 @@
 
 #include "crt/arm_arith.h"
 #include "game/app/app_framework.h"
+#include "game/common/fader_set.h"
+#include "game/common/object_0070b800.h"
+#include "game/engine/mtx_math.h"
 #include "game/graphics/display.h"
 #include "game/graphics/gpu_memory.h"
+#include "game/graphics/primitive_renderer.h"
+#include "game/graphics/viewport.h"
 #include "game/sead/method_tree.h"
 
 namespace objtest {
@@ -59,6 +64,122 @@ std::string answer(const albw::AppFramework& fw, const Screens& screens) {
            bytes(b->memory.data() + b->size, 28 * b->recordCount) + ";" + screens(*fw.m11C) + ";" + screens(*fw.m120);
 }
 
+struct Picture : sead::PrimitiveTexture {
+    Picture(uint16_t w_, uint16_t h_, uint32_t a, uint8_t f, uint8_t l) : w(w_), h(h_), at(a), form(f), last(l) {}
+    uint16_t width() const override { return w; }
+    uint16_t height() const override { return h; }
+    uint32_t address() const override { return at; }
+    uint8_t format() const override { return form; }
+    uint8_t lastLevel() const override { return last; }
+    uint16_t w, h;
+    uint32_t at;
+    uint8_t form, last;
+};
+
+inline std::string floats(const float* p, size_t n) { return bytes(reinterpret_cast<const uint8_t*>(p), 4 * n); }
+
+// The block, then what the renderer wrote past the cursor, its state and the display state's.
+template <class Screens>
+std::string drawn(const albw::AppFramework& fw, const Screens& screens, const Picture* pictures) {
+    const albw::gpu::State& g = albw::gpu::State::instance();
+    std::string out = answer(fw, screens);
+    const sead::PrimitiveRenderer* const r = sead::PrimitiveRenderer::sInstance;
+    if (r && r->impl) {
+        const sead::PrimitiveRendererCTR& p = *r->impl;
+        const uint32_t over = p.commands - g.cursor;
+        out += ";" + (over && over < 0x4000 ? bytes(g.current->memory.data() + (g.cursor - g.current->base), over) : "-");
+        std::string mesh = "-";
+        for (uint32_t i = 0; i < 9; ++i)
+            if (p.lastMesh == (i < 7 ? &p.meshes[i] : &p.moreMeshes[i - 7]))
+                mesh = hx(i);
+        out += ";" + hx(p.m324) + "," +
+               hx(p.texture ? uint32_t(static_cast<const Picture*>(p.texture) - pictures) + 1 : 0) + "," + mesh + "," +
+               hx(p.commands) + "," + hx(p.start) + "," + floats(p.view, 12) + floats(p.projection, 16) + "," +
+               floats(r->modelMtx, 12);
+        const uint8_t* const unit = reinterpret_cast<const uint8_t*>(&p.units[1].first.unit);   // but its padding
+        out += "," + bytes(unit, 0xD) + bytes(unit + 0x10, 0xA);
+    }
+    const albw::display::DisplayState& d = *albw::display::DisplayState::sInstance;
+    const uint32_t kept[10] = {d.mD4, d.mD8, d.mDC, d.mE0, d.mE8, d.mEC, d.mF0, d.mF4, d.mF8, d.mFC};
+    return out + ";" + hx(d.block.m00) + "," + hx(d.block.m54) + "," + hx(d.block.m55) + "," +
+           bytes(reinterpret_cast<const uint8_t*>(kept), sizeof kept);
+}
+
+// The drawing's opening; false for an op that is none of these.
+template <class Screens>
+bool opening(const std::string& kind, const std::vector<uint32_t>& v, albw::AppFramework& fw, const Screens& screens,
+             std::string& out) {
+    using sead::PrimitiveRenderer;
+    static albw::display::Viewport view(*fw.m11C);
+    static const Picture pictures[2] = {{0x40, 0x20, 0x18001000, 3, 0}, {0x100, 0x80, 0x18012340, 0xC, 4}};
+    PrimitiveRenderer*& r = PrimitiveRenderer::sInstance;
+    albw::FaderSet*& faders = albw::FaderSet::sInstance;
+    const auto f = [&](size_t i) { return albw_f32_from_bits(v.at(i)); };
+    if (kind == "fdsrt") {
+        const float scale[3] = {f(0), f(1), f(2)}, turn[3] = {f(3), f(4), f(5)}, move[3] = {f(6), f(7), f(8)};
+        float m[12];
+        albw::mtx34_from_srt(m, scale, turn, move);
+        out = floats(m, 12);
+        return true;
+    }
+    if (kind == "fdui") {
+        albw::Object70B800::sInstance = nullptr;
+    } else if (kind == "fdnone") {
+        switch (v.at(0)) {
+        case 0: r = nullptr; break;
+        case 1: r->impl = nullptr; break;
+        case 2: albw::display::DisplayState::sInstance = nullptr; break;
+        case 3: albw::display::clearTarget(); break;
+        case 4: faders = nullptr; break;
+        case 6: faders->list.count = 1; break;
+        default: faders->tasks[14] = nullptr; break;
+        }
+    } else if (kind == "fdfresh") {
+        albw::gpu::State& g = albw::gpu::State::instance();
+        std::memset(g.current->memory.data() + (g.cursor - g.current->base), 0xCD, g.end - g.cursor);
+    } else if (kind == "fdconst") {
+        nn::gr::Vertex& m = (v.at(0) < 7 ? r->impl->meshes[v[0]] : r->impl->moreMeshes[v[0] - 7]).vertex;
+        m.m000 = 0;
+        m.consts[v.at(1)].set = 1;
+    } else if (kind == "fdview") {
+        view.min[0] = f(0);
+        view.min[1] = f(1);
+        view.max[0] = f(2);
+        view.max[1] = f(3);
+        view.posture = uint8_t(v.at(4));
+    } else if (kind == "fdtint") {
+        auto* const node = static_cast<sead::TListNode<albw::FaderSetEntry>*>(faders->list.back());
+        for (size_t i = 0; i < 4; ++i)
+            node->data->color[i] = f(i);
+    } else {
+        if (kind == "fdopen") {
+            const albw::ScreenDraw arg = {uint8_t(v.at(0)), v.at(1) ? &view : nullptr};
+            albw::FaderSet::draw(faders, arg);
+        } else if (kind == "fdcovers") {
+            albw::FaderSet::drawCovers(faders, v.at(1) ? &view : nullptr, v.at(0) != 0);
+        } else if (kind == "fdbegin") {
+            PrimitiveRenderer::begin(r);
+        } else if (kind == "fdend") {
+            PrimitiveRenderer::end(r);
+        } else if (kind == "fdquad") {
+            PrimitiveRenderer::Quad q;
+            for (size_t i = 0; i < 13; ++i)
+                (i < 3 ? q.position[i] : i < 5 ? q.size[i - 3] : i < 9 ? q.color0[i - 5] : q.color1[i - 9]) = f(i + 1);
+            q.turned = uint8_t(v.at(0));
+            r->drawQuad(q);
+        } else if (kind == "fdkind") {
+            r->impl->setKind(v.at(0), v.at(1) ? &pictures[v[1] - 1] : nullptr);
+        } else if (kind == "fdmesh") {
+            sead::PrimitiveMesh& m = v.at(0) < 7 ? r->impl->meshes[v[0]] : r->impl->moreMeshes[v[0] - 7];
+            r->impl->drawMesh(m, m.index);
+        } else {
+            return false;
+        }
+        out = drawn(fw, screens, pictures);
+    }
+    return true;
+}
+
 template <class Screens>
 bool op(const std::string& line, albw::AppFramework& fw, std::vector<std::string>& calls, const Screens& screens,
         std::string& out) {
@@ -93,6 +214,8 @@ bool op(const std::string& line, albw::AppFramework& fw, std::vector<std::string
         }
         return true;
     }
+    if (opening(kind, v, fw, screens, out))
+        return true;
     if (kind == "fdblock") {
         albw::gpu::selectBlock(v.at(0) < 2 ? fw.blocks128[v[0]] : 0);
         return true;

@@ -7,6 +7,9 @@
 #include "game/app/engine_singleton.h"
 #include "game/common/not_ported.h"
 #include "game/common/fader_tasks.h"
+#include "game/graphics/display.h"
+#include "game/graphics/primitive_renderer.h"
+#include "game/graphics/viewport.h"
 #include "game/sead/heap.h"
 #include "game/sead/task.h"
 #include "game/sead/task_mgr.h"
@@ -134,6 +137,92 @@ void FaderSet::makeTasks(FaderSet* set, sead::TaskBase* parent, sead::TaskMgr* m
             originalFaults(0x0014A1EC, "no fader set: its first task stored through null");
         set->tasks[i] = made;
     }
+}
+
+namespace {
+
+const float kIdentity34[12] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};   // 0x007A96F0
+
+display::DisplayState& displayState(uint32_t pc) {
+    display::DisplayState* const d = display::DisplayState::sInstance;   // 0x00715160
+    if (!d)
+        originalFaults(pc, "no display state: its vtable read through null");
+    return *d;
+}
+
+// What a cover is drawn with: no depth test, the depth written, blended.
+void setCoverState(uint32_t pc) {
+    display::DisplayState& d = displayState(pc);
+    d.setDepthTest(false);
+    d.setDepthWrite(true);
+    d.setBlend(true);
+}
+
+// 0x003A10E0: the primitive renderer set to draw over `viewport`, a unit deep.
+void drawOver(const display::Viewport* viewport) {
+    sead::PrimitiveRenderer* const r = sead::PrimitiveRenderer::sInstance;   // 0x00715190
+    display::OrthoProjection projection(viewport, 0.0f, 1.0f);
+    display::LookAtCamera camera(projection);
+    camera.updateMatrix(camera.view);   // slot +0x10 (0x0057DAC0)
+    display::Viewport::apply(viewport);
+    sead::PrimitiveRenderer::setProjection(r, projection);
+    sead::PrimitiveRenderer::setCamera(r, camera);
+    r->setModel(kIdentity34);
+}
+
+}  // namespace
+
+// 0x0014A40C
+void FaderSet::draw(const FaderSet* set, const ScreenDraw& arg) {
+    if (Object70B800::sInstance)   // 0x0070B800
+        notPorted(arg.screen == 2 ? 0x0012D9A8 : 0x0012DCF4);
+    bool begun = false;
+    for (int i = 0; i < kTasks; ++i) {
+        if (!set)
+            originalFaults(0x0014A468, "no fader set: its first task read through null");
+        FaderTaskBase* const fader = static_cast<FaderTaskBase*>(set->tasks[i]);
+        if (!fader)
+            originalFaults(0x0014A46C, "a place of the fader set with no task: its +0x1E9 is read through null");
+        if (fader->m1E9 == 0)
+            continue;
+        if (!begun) {
+            sead::PrimitiveRenderer* const r = sead::PrimitiveRenderer::sInstance;   // 0x00715190
+            display::Viewport::apply(arg.viewport);
+            display::OrthoProjection projection(arg.viewport, 0.0f, 1.0f);
+            sead::PrimitiveRenderer::setProjection(r, projection);
+            const display::LookAtCamera camera(projection);   // its matrix not made: the identity is given
+            sead::PrimitiveRenderer::setCamera(r, camera);
+            r->setModel(kIdentity34);
+            setCoverState(0x0014A4E0);
+            begun = true;
+        }
+        fader->drawCover(arg);
+    }
+    if (begun) {
+        display::DisplayState& d = displayState(0x0014A564);
+        d.setDepthTest(true);
+        d.setDepthWrite(true);
+    }
+}
+
+// 0x0014B3D8
+void FaderSet::drawCovers(const FaderSet* set, const display::Viewport* viewport, bool first) {
+    if (!set)
+        originalFaults(0x0014B3F4, "no fader set: its list read through null");
+    if (set->list.count <= 0)
+        return;
+    drawOver(viewport);
+    setCoverState(0x0014B414);
+    sead::PrimitiveRenderer* const r = sead::PrimitiveRenderer::sInstance;
+    displayState(0x0010E0E0).acquire();
+    sead::PrimitiveRenderer::begin(r);
+    for (sead::ListNode* n = set->list.front(); n != set->list.end(); n = n->next) {
+        const FaderSetEntry& e = entryOf(n);
+        if (e.m17 & (first ? 1 : 2))
+            r->drawQuad(sead::PrimitiveRenderer::quadOver(*viewport, e.color));
+    }
+    sead::PrimitiveRenderer::end(r);
+    displayState(0x0010E15C).release();
 }
 
 }  // namespace albw

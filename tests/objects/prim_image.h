@@ -99,7 +99,7 @@ inline void indexStream(const W& w, const sead::IndexStream& s) {
 // The attribute object as 0x0049790C leaves it (effect_ops.cpp writes the effect renderer's the same way).
 inline void vertexObject(const W& w, const nn::gr::Vertex& v) {
     w.u32(0, v.m000);
-    w.bytes(4, v.cleared, sizeof v.cleared);
+    w.bytes(4, v.commands, sizeof v.commands);
     for (uint32_t i = 0; i < 12; ++i) {
         w.u8(0x154 + i, v.enabled[i]);
         const nn::gr::LoadArray& a = v.arrays[i];

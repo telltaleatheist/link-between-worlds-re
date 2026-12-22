@@ -214,6 +214,9 @@ ListNode* makeListNode();                                   // 0x005FEEAC
 uint32_t takeOneShot();                                     // 0x005FEF14
 void selectActive(uint32_t code);                           // 0x005FEF2C: 0x400, 0x401 and 0x410 pick an index
 void advanceCursor(uint32_t bytes);                         // 0x00601378
+// `words` of the current block's commands at `address`, for a writer whose first store is at `pc`. FIX (A): the original
+// writes wherever its cursor points, with no block or past its end.
+uint32_t* commandSpace(uint32_t address, uint32_t words, uint32_t pc);
 void setBlockWord38(BlockCallback value);                   // 0x00601450
 int32_t startRecordList(ListHead* head);                    // 0x00590520: 0, or -1 with no room for a node
 void clearListEntries(uint32_t key);                        // 0x00106030

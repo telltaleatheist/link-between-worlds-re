@@ -17,6 +17,9 @@ class Heap;
 namespace albw {
 namespace display {
 
+class Viewport;
+struct OrthoProjection;
+
 // The screen's z flip every projection copies when it is made: 0x00715168 (-1) and 0x0071516C (0).
 extern float gDeviceZScale;    // 0x00715168
 extern float gDeviceZOffset;   // 0x0071516C
@@ -67,6 +70,11 @@ struct FrustumProjection : Projection {
 // 0x004928E8 (vtable 0x006F5CBC, 0xAC bytes): near 0, far 1, top 0.5, bottom -0.5, left -0.5, right 0.5.
 struct OrthoProjection : Projection {
     OrthoProjection();
+    // 0x004927C8: near and far, the sides half the viewport's height and width either way, and the viewport's posture.
+    OrthoProjection(const Viewport* viewport, float nearZ, float farZ);
+    // 0x0057D5C4 with the kind's slots (0x0057EAFC, 0x0057D3E0): both matrices made when they are to be, the finished
+    // one answered.
+    const float* finishedMatrix();
     float nearZ, farZ, top, bottom, left, right;   // +0x94
 };
 
@@ -93,6 +101,9 @@ struct Camera {
 // The look-at camera (vtable 0x006F5108, 0x58 bytes): its eye, target and up.
 struct LookAtCamera : Camera {
     LookAtCamera() = default;
+    // 0x0048B130: in the middle of what `ortho` shows, at its near distance and looking one further, up +y. Its matrix
+    // is left the identity.
+    explicit LookAtCamera(const OrthoProjection& ortho);
     // Slot +0x10 (0x0057DAC0): the view matrix from the eye, target and up into `out`; nothing when the eye and the
     // target are equal.
     void updateMatrix(float out[12]) const;

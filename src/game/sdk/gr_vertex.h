@@ -51,8 +51,12 @@ struct Vertex {
     // The object is read only.
     uint32_t* makeEnableCommands(uint32_t* out) const;
 
-    uint32_t m000 = 0;                // +0x000: 0 whenever an attribute changes
-    uint8_t cleared[0x150] = {};      // +0x004
+    // 0x005630C8: the commands that take them back, from `out` on: each load array with an address emptied (four words),
+    // each other one's size word alone (two), and each constant set given zeros (six). The end is returned.
+    uint32_t* makeDisableCommands(uint32_t* out) const;
+
+    uint32_t m000 = 0;                // +0x000: the words kept at +0x004; 0 whenever an attribute changes
+    uint32_t commands[0x54] = {};     // +0x004: makeEnableCommands' words, once drawn
     uint8_t enabled[12] = {};         // +0x154: by register
     LoadArray arrays[12];             // +0x160
     ConstAttribute consts[12];        // +0x6A0: by register

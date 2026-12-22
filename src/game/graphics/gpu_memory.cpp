@@ -451,6 +451,11 @@ void selectActive(uint32_t code) {
 // 0x00601378
 void advanceCursor(uint32_t bytes) { st().cursor += bytes; }
 
+uint32_t* commandSpace(uint32_t address, uint32_t words, uint32_t pc) {
+    BlockNode* const b = mustHaveBlock(pc);
+    return reinterpret_cast<uint32_t*>(b->memory.data() + blockOffset(*b, address, 4 * words, pc));
+}
+
 // 0x00601450
 void setBlockWord38(BlockCallback value) {
     if (BlockNode* b = st().current)

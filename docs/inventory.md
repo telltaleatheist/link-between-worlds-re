@@ -81,7 +81,7 @@ Caveats: labels follow a function's own evidence or its neighbors', so a wrong d
 
 ## What we have ported
 
-From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **4969 functions, 685.73 KB of 5704 KB (12.02%); 204 functions, 23.99 KB replaced; 4994.6 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
+From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **5000 functions, 690.50 KB of 5704 KB (12.10%); 204 functions, 23.99 KB replaced; 4989.8 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
 
 **The rule:** a story that ports a function fills `docs/ported.tsv` in the same commit (address, `full`, where, the ledger test names, story) and runs `python3 tools/port_progress.py --fill`. Full means every branch is reproduced and checked; one branch, one table or one piece of a function is `partial` with what is missing. Our platform code that does an SDK function's job differently is `replacement`: counted apart as replaced, never as ported, and not as work left. A check-in's size is the KB of the story's `full` rows (`tools/port_progress.py --stories`).
 
@@ -99,7 +99,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-116 | 17 | 4.78 |
 | ALBW-117 | 16 | 1.68 |
 | ALBW-122 | 19 | 3.47 |
-| ALBW-123 | 18 | 3.68 |
+| ALBW-123 | 19 | 3.74 |
 | ALBW-125 | 60 | 13.29 |
 | ALBW-126 | 17 | 5.54 |
 | ALBW-127 | 28 | 3.06 |
@@ -241,6 +241,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-342 | 1 | 0.28 |
 | ALBW-343 | 19 | 6.34 |
 | ALBW-348 | 22 | 3.73 |
+| ALBW-349 | 33 | 4.82 |
 | ALBW-352 | 14 | 1.79 |
 | ALBW-63 | 2 | 0.70 |
 | ALBW-66 | 15 | 3.46 |
@@ -252,7 +253,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-78 | 2 | 0.49 |
 | ALBW-79 | 1 | 0.41 |
 | ALBW-80 | 1 | 0.22 |
-| ALBW-88 | 2200 | 32.05 |
+| ALBW-88 | 2197 | 31.95 |
 | ALBW-88, ALBW-259 | 1 | 0.04 |
 | ALBW-93 | 6 | 0.45 |
 | ALBW-98 | 16 | 0.71 |
@@ -274,7 +275,6 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `0010BB50` | src/game/common/state_mgr.h albw::StateMgr::changeState | ported whole; checked only from no state to state 0 without handlers: the exit and enter calls and the timeline (0x0010BEB4, not ported) run once the handlers are ported |
 | `0010BC94` | src/game/common/state_mgr.h albw::StateMgr::changeState | ported whole; checked only from no state to state 0 without handlers: the exit and enter calls and the timeline (0x0010BEB4, not ported) run once the handlers are ported |
 | `0010CF7C` | src/game/common/state_mgr.h albw::StateMgr::changeState | ported whole; checked from no state or state 0 to state 0 without handlers, and between the third machine's states with their start handlers (startup_sound_commands); the timeline (0x0010BEB4, not ported) runs only once one is set, which nothing ported sets |
-| `0057EAC0` | src/game/graphics/display.cpp Guarded::updateRenderState (the render-state part) | only the part the display state's update runs; its command-stream writer 0x00561C34 goes to GpuDriver::applyRenderState (FIX (A)) |
 | `006006B0` | src/game/graphics/gpu_start.cpp startManager | the bookkeeping and allocation half; the GPU service and register-write blocks (0x00600944 to 0x00600F7C) and the driver's objects (0x00592D0C, 0x005FEB58, 0x00591B0C, 0x005FE8B4, 0x00592430, 0x00602598, 0x006024D0 contents) are GpuDriver's (FIX (A)); a time limit for the wait stops the program at 0x00115F28 |
 | `0049E3C8` | src/game/sead/task_mgr.cpp sead::TaskMgr::prepareThreadMain | every path checked but one: the pool holds one request here, so the walk past a first request that is not the task's is not run |
 | `0049BE50` | src/game/sead/thread.cpp sead::Thread::waitDone | checked on a started thread; waiting for a thread never started (+0x78 0) is not run |

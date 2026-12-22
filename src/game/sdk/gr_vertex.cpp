@@ -196,6 +196,28 @@ uint32_t attributeBase() {
     return nn::gx::virtualToPhysical(albw::display::bankStartWithFlag(nn::gx::kAreaVramA, 0)) >> 3;   // 0x001139F8
 }
 
+// 0x005630C8
+uint32_t* Vertex::makeDisableCommands(uint32_t* out) const {
+    for (uint32_t i = 0; i < 12; ++i) {
+        if (arrays[i].address != 0) {
+            *out++ = 0;
+            *out++ = 0x802F0203 + 3 * i;
+            *out++ = 0;
+            *out++ = 0;
+        } else {
+            *out++ = 0;
+            *out++ = 0x000F0205 + 3 * i;
+        }
+        if (consts[i].set != 0) {
+            *out++ = i;
+            *out++ = 0x803F0232;
+            for (int k = 0; k < 4; ++k)
+                *out++ = 0;
+        }
+    }
+    return out;
+}
+
 // 0x001132E8
 uint32_t* makeDrawCommands(uint32_t* out, const IndexStream& s) {
     const uint32_t words[18] = {1,       0x000F025F, (s.bytes ? 0 : 0x80000000u) | (s.address - (attributeBase() << 3)),

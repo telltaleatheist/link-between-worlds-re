@@ -16,6 +16,9 @@ class TaskMgr;
 }  // namespace sead
 
 namespace albw {
+namespace display {
+class Viewport;
+}
 
 // An entry of the set's list (its node at +0x30). Which classes the game puts there: not checked; nothing ported does.
 class FaderSetEntry {
@@ -25,7 +28,14 @@ public:
     uint16_t m10 = 0;              // +0x10
     uint16_t m12 = 0;              // +0x12
     uint8_t m17 = 0;               // +0x17: bit 0 and bit 1, the two halves of a cover
+    float color[4] = {};           // +0x20: what the cover is drawn in
     sead::TListNode<FaderSetEntry> node{this};   // +0x30
+};
+
+// Which screen is drawn, for what draws over it (8 bytes).
+struct ScreenDraw {
+    uint8_t screen;                          // +0x00: 0 the top, 1 its right eye's picture, 2 the bottom
+    const display::Viewport* viewport;       // +0x04
 };
 
 class FaderSet {
@@ -58,6 +68,13 @@ public:
     // 0x0014A310: each fader that is fading (+0x1E9 not 0) told that the frame has ended (its slot +0x70). FIX (A): an
     // empty place is read through null.
     void endFrame();
+
+    // 0x0014A40C, what every screen's drawing opens with: the interface's part (0x0012D9A8 for the bottom screen,
+    // 0x0012DCF4 for the others), then each fader not idle draws its cover (its slot +0x6C), the display state, the
+    // projection and the camera set once before the first.
+    static void draw(const FaderSet* set, const ScreenDraw& arg);
+    // 0x0014B3D8: the list's covers drawn, those with bit 0 of +0x17 for `first`, those with bit 1 otherwise.
+    static void drawCovers(const FaderSet* set, const display::Viewport* viewport, bool first);
 
     // Inlined in 0x0014A250, after the disposer.
     FaderSet(sead::Heap* disposerHeap, uint32_t address3ds);

@@ -28,6 +28,10 @@ public:
     // 0x00580C50: the rectangle's size on the target's buffer, likewise.
     void sizeOn(const ScreenTarget& target, float out[2]) const;
 
+    // 0x00580CE4 (0x00580CDC enters it with the viewport in the second register): the display state's viewport and
+    // scissor set to where `viewport` lies on the current target; nothing with no target.
+    static void apply(const Viewport* viewport);
+
     float min[2];          // +0x04
     float max[2];          // +0x0C
     uint8_t posture;       // +0x14

@@ -10,6 +10,7 @@
 #include <cstdint>
 
 #include "game/graphics/primitive_util.h"
+#include "game/graphics/render_cameras.h"
 #include "game/sdk/gr_render_parts.h"
 #include "game/sdk/gr_shader_full.h"
 #include "game/sdk/gr_vertex.h"
@@ -39,6 +40,17 @@ struct PrimitiveMesh {
     float* colorRates = nullptr;  // +0x7A8: one for each vertex
 };
 
+// What a textured shape reads of its picture (sead's texture for this GPU), by the slot.
+class PrimitiveTexture {
+public:
+    virtual ~PrimitiveTexture() = default;
+    virtual uint16_t width() const = 0;     // +0x10
+    virtual uint16_t height() const = 0;    // +0x14
+    virtual uint32_t address() const = 0;   // +0x18: physical
+    virtual uint8_t format() const = 0;     // +0x1C
+    virtual uint8_t lastLevel() const = 0;  // +0x20
+};
+
 class PrimitiveRendererCTR {
 public:
     static constexpr uint32_t k3dsSize = 0x48F4;
@@ -57,6 +69,25 @@ public:
     // on what was read.
     virtual void prepareImpl(Heap* heap, const SafeString& path);
 
+    // Slot +0x08 (0x00496CBC): the camera's view matrix kept.
+    virtual void setCamera(const albw::display::Camera& camera);
+    // Slot +0x0C (0x00496F2C): the projection's finished matrix kept.
+    virtual void setProjection(albw::display::OrthoProjection& projection);
+    // Slot +0x10 (0x00497DBC), before the shapes: from the frame's cursor on, every vertex attribute turned off.
+    virtual void begin();
+    // Slot +0x14 (0x00601354), after them: the frame's cursor moved past what they wrote.
+    virtual void end();
+    // Slot +0x18 (0x00496A28): the quad drawn with the model matrix `model`, its two colors the shader's.
+    virtual void drawQuad(const float model[12], const float color0[4], const float color1[4]);
+
+    // What a shape is drawn with (+0x324).
+    enum Kind : uint8_t { kPlain, kTextured, kLines, kNone };
+    // 0x004979CC: the commands that change what is drawn from the last kind to `kind`: the shader's list and matrices
+    // when it changes between shapes and lines, the texture unit and combiner when the picture does.
+    void setKind(uint32_t kind, const PrimitiveTexture* texture);
+    // 0x004968B4: `mesh`'s attributes given, when the last draw's were another's, and its indices `index` drawn.
+    void drawMesh(PrimitiveMesh& mesh, const IndexStream& index);
+
     // A command list and the symbols bound with it.
     struct Pass {
         uint32_t* commands = nullptr;   // +0x00
@@ -73,8 +104,20 @@ public:
     PrimitiveMesh meshes[7];               // +0x32C: quad, line, cube, two spheres, two circles
     IndexStream indexStreams[4];           // +0x38E0: the constructor sets all but the indices
     PrimitiveMesh moreMeshes[2];           // +0x3920: two cylinders
+    // Set from the first draw on; the constructor leaves them as memory had them.
+    const PrimitiveTexture* texture = nullptr;   // +0x328
+    PrimitiveMesh* lastMesh = nullptr;     // +0x4878: whose attributes the GPU has
+    uint32_t commands = 0;                 // +0x487C: where the next command goes, a 3DS address
+    uint32_t start = 0;                    // +0x4880: where `begin` found the cursor
+    float view[12] = {};                   // +0x4884
+    float projection[16] = {};             // +0x48B4
 
 private:
+    // Up to `words` commands at +0x487C; `wrote` moves it past them.
+    uint32_t* space(uint32_t words, uint32_t pc) const;
+    void wrote(uint32_t words) { commands += 4 * words; }
+    void forgetMesh(uint32_t pc);
+    void writeShader(const Pass& pass, const nn::gr::BindSymbol* symbols, uint32_t pc);
     // The meshes' part of slot 0 (0x00497378 to 0x004978B8): each mesh's arrays made in `heap` (the current heap when
     // null) and filled from its table, and the four index lists of the outlines (docs/render-task.md).
     void makeMeshes(Heap* heap);
@@ -110,6 +153,28 @@ public:
 
     // 0x004950E8: the implementation made (0x48F4 bytes from `heap`) and kept, then its slot +0x04 run.
     void prepare(Heap* heap, const SafeString& path);
+
+    // A quad to draw (0x38 bytes): its middle, its size, its two colors, and whether it lies on its side.
+    struct Quad {
+        float position[3] = {0.0f, 0.0f, 0.0f};   // +0x00 (sead's Vector3f::zero, 0x007A9260)
+        float size[2];                            // +0x0C
+        float color0[4];                          // +0x14
+        float color1[4];                          // +0x24
+        uint8_t turned = 0;                       // +0x34
+        // 0x004950C4: both colors, and not turned.
+        Quad& setColor(const float c0[4], const float c1[4]);
+    };
+    // A quad of one color over all of `viewport`.
+    static Quad quadOver(const albw::display::Viewport& viewport, const float color[4]);
+
+    // The renderer's calls into its implementation. FIX (A): with no renderer or implementation the original reads
+    // through null.
+    static void setProjection(PrimitiveRenderer* r, albw::display::OrthoProjection& projection);   // 0x00494F50
+    static void setCamera(PrimitiveRenderer* r, const albw::display::Camera& camera);              // 0x004952C0
+    static void begin(PrimitiveRenderer* r);                                                       // 0x00495090
+    static void end(PrimitiveRenderer* r);                                                         // 0x00495080
+    void setModel(const float m[12]);   // 0x00495028
+    void drawQuad(const Quad& quad);    // 0x00495130
 
     PrimitiveRenderer(Heap* heap, uint32_t address3ds);
     PrimitiveRenderer(const PrimitiveRenderer&) = delete;

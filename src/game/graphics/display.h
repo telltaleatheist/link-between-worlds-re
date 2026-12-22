@@ -69,6 +69,8 @@ struct RenderStateObject {
     float m44 = 0.0f;
     uint8_t m48 = 1, m49 = 1, m4A = 1, m4B = 1, m4C = 0;
     uint32_t m50 = 0, m54 = 0, m58 = 0xFFFFFFFF, m5C = 0, m60 = 0, m64 = 0;
+    // 0x0057EAC0: the block's commands written at the frame's cursor.
+    void writeCommands() const;
     StateBlock block;   // +0x68
 };
 
@@ -96,6 +98,7 @@ public:
 // 0x0057D740: the target applied, then kept as the current one (0x00715148).
 void selectTarget(ScreenTarget* target);
 ScreenTarget* currentTarget();   // 0x00715148
+void clearTarget();              // no current target, as before the first
 
 // 0x003CB5F0: a screen's buffers filled with the setup's clear values, by one record of the GPU's; `split` with the
 // commands before it closed into a record first. The depth is kept in the setup cut to 0 to 1. Nothing with neither
@@ -159,6 +162,15 @@ public:
     void onEnter() override {}    // 0x0048AEB4
     void onLeave() override {}    // 0x0048AF0C
     void waitForRefresh() override;   // 0x0048AE64: both screens' next refresh
+    // What a draw sets, each written at the frame's cursor:
+    // Slot +0x0C (0x0048AD94): the rectangle drawn in, on the target's buffer.
+    virtual void setViewport(float x, float y, float w, float h);
+    // Slot +0x10 (0x0048AD08): the rectangle nothing is drawn outside of, within the size the last applied target left
+    // (LastScreen, +0x40 and +0x44).
+    virtual void setScissor(float x, float y, float w, float h);
+    virtual void setDepthTest(bool on);    // slot +0x14 (0x0048AF10)
+    virtual void setDepthWrite(bool on);   // slot +0x18 (0x0048AFA8)
+    virtual void setBlend(bool on);        // slot +0x28 (0x0048AE70)
     StateBlock block;             // +0x54
     uint32_t mD4 = 0, mD8 = 0, mDC = 0xF0, mE0 = 0x140;
     uint8_t mE4 = 1;

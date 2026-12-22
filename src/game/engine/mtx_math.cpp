@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "../../crt/arm_float.h"
+#include "../../crt/arm_mathf.h"
 #include "../../crt/arm_arith.h"
 
 namespace albw {
@@ -358,6 +359,32 @@ void quat_from_axis_angle(const SinCosTable& table, float out[4], const float ax
     out[2] = z;
     out[0] = x;
     out[1] = y;
+}
+
+// 0x00491D78
+void mtx34_from_srt(float out[12], const float scale[3], const float turn[3], const float move[3]) {
+    const float sx = albw_crt::sinf(turn[0]), sy = albw_crt::sinf(turn[1]), sz = albw_crt::sinf(turn[2]);
+    const float cx = albw_crt::cosf(turn[0]), cy = albw_crt::cosf(turn[1]), cz = albw_crt::cosf(turn[2]);
+    const float cxsz = cx * sz, sxsz = sx * sz, sxsy = sx * sy, cysz = cy * sz, cxcz = cx * cz, cycz = cy * cz;
+    const float sxcy = sx * cy, cxcy = cx * cy;
+    const float r[9] = {cycz * scale[0], (sxsy * cz - cxsz) * scale[1], (sxsz + cxcz * sy) * scale[2],
+                        cysz * scale[0], (cxcz + sxsy * sz) * scale[1], (sy * cxsz - sx * cz) * scale[2],
+                        -(scale[0] * sy), sxcy * scale[1], cxcy * scale[2]};
+    for (int i = 0; i < 3; ++i) {
+        for (int j = 0; j < 3; ++j)
+            out[4 * i + j] = r[3 * i + j];
+        std::memcpy(&out[4 * i + 3], &move[i], 4);
+    }
+}
+
+// 0x0068B134
+void mtx34_from_scale(float out[12], const float scale[3], const float move[3]) {
+    for (int i = 0; i < 3; ++i) {
+        for (int j = 0; j < 3; ++j)
+            out[4 * i + j] = 0.0f;
+        std::memcpy(&out[5 * i], &scale[i], 4);
+        std::memcpy(&out[4 * i + 3], &move[i], 4);
+    }
 }
 
 }  // namespace albw

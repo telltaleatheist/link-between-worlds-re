@@ -29,6 +29,11 @@ void mtx44_transpose(float m[16]);                                      // 0x001
 void mtx34_to_shader_constants(uint32_t out[13], const float m[12], uint32_t word);   // 0x001150CC
 void mtx44_to_shader_constants(uint32_t out[17], const float m[16], uint32_t word);   // 0x00115108
 
+// 0x00491D78: a 3x4 that scales, then turns by `turn` (radians about x, then y, then z), then moves. 0x0068B134: one
+// that scales, then moves.
+void mtx34_from_srt(float out[12], const float scale[3], const float turn[3], const float move[3]);
+void mtx34_from_scale(float out[12], const float scale[3], const float move[3]);
+
 // Points and vectors by a 3x4: the first with the translation (0x00115074 and its copy 0x00115CA8), the second without it
 // (0x00115D18), then a 3x3 by a vector (0x00115CE4).
 void mtx34_transform_point(float out[3], const float m[12], const float v[3]);

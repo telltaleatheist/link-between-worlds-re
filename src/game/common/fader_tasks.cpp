@@ -3,8 +3,11 @@
 
 #include <new>
 
+#include "game/common/fader_set.h"
 #include "game/common/layout_holder.h"
 #include "game/common/not_ported.h"
+#include "game/graphics/primitive_renderer.h"
+#include "game/graphics/viewport.h"
 #include "game/sead/heap.h"
 #include "game/sead/safe_string.h"
 
@@ -233,5 +236,29 @@ void MosaicFader::frameEnded() { notPorted(0x002FE724); }
 void CaptureFader::frameEnded() { notPorted(0x00323A64); }
 void CaptureFader::onCount() { notPorted(0x003BC2A8); }
 void CaptureFader::onStep(const int32_t&) { notPorted(0x003BBBD4); }
+
+void TaskCircleWipe::drawCover(const ScreenDraw&) { notPorted(0x0037A9E8); }
+void BootLoadFader::drawCover(const ScreenDraw&) { notPorted(0x0034B520); }
+void SimpleFader::drawCover(const ScreenDraw&) { notPorted(0x003C2184); }
+void MosaicFader::drawCover(const ScreenDraw&) { notPorted(0x003AEF7C); }
+void CaptureFader::drawCover(const ScreenDraw&) { notPorted(0x003BC218); }
+void LoadingFaderBattleOut::drawCover(const ScreenDraw&) { notPorted(0x003BC77C); }
+void LoadingFader::drawCover(const ScreenDraw&) { notPorted(0x003AA330); }
+void TaskCircleWipeLayout::drawCover(const ScreenDraw&) { notPorted(0x003BC9B4); }
+void LoadingFaderLayout::drawCover(const ScreenDraw&) { notPorted(0x003A0464); }
+
+// 0x00323BFC
+void LoadingFaderSteps::drawCover(const ScreenDraw& arg) {
+    renderState.writeCommands();   // 0x0057EAC0
+    const float twice = m1E4 * 2.0f;
+    const float color[4] = {0.0f, 0.0f, 0.0f, albw_fcmp_hs(twice, 1.0f) ? 1.0f : twice};
+    // 0x00539418: one quad over the viewport
+    sead::PrimitiveRenderer* const r = sead::PrimitiveRenderer::sInstance;   // 0x00715190
+    sead::PrimitiveRenderer::begin(r);
+    r->drawQuad(sead::PrimitiveRenderer::quadOver(*arg.viewport, color));
+    sead::PrimitiveRenderer::end(r);
+    if (arg.screen != 2)
+        notPorted(0x0012DB6C);
+}
 
 }  // namespace albw
