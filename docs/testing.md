@@ -133,7 +133,8 @@ every piece's first unwritten byte leaves startup_file_devices passing; the same
   report says "0 not run" over all of them. Rerunning only your own tests after the last edit misses them the same way.
 - **`python3 tools/merge_check.py <sha>` runs the lead's whole review checklist on the commit to send**, that status
   included: one commit on a fetched `origin/main`, the noreply author and no AI trailer, the privacy grep of the added
-  lines, `docs/ported.tsv` without an address twice, REA's `audit-function-list` on `docs/port-inventory.tsv` with no error (a
+  lines, `docs/ported.tsv` without an address twice, no `notPorted()` in `src/` at an address it counts as fully
+  ported (a full row means the game runs our port; ALBW-290), REA's `audit-function-list` on `docs/port-inventory.tsv` with no error (a
   hidden function, false start or short end fails, naming the fix; on a machine without REA or code.bin it is a look line
   saying so, and `--no-audit` skips it), 3DS addresses and integer pointer casts in `src/` to read, and the
   ledger's status in a throwaway worktree (submodules taken from this checkout, removed afterwards). A dev runs it before

@@ -64,7 +64,7 @@ def _each(c):
 
         ok = fresh({'src/b.cpp': 'int b = 1;  // fine\n'})
         code, v, out = check(repo, ok, base, extra=[])
-        c.check(code == 0 and set(v.values()) == {'pass'} and len(v) == 10, 'a clean commit passes every check: %s' % v)
+        c.check(code == 0 and set(v.values()) == {'pass'} and len(v) == 11, 'a clean commit passes every check: %s' % v)
         c.check('all 2 tests passed' in out, 'the ledger line counts the passes')
 
         # fast-forward: two commits, and a commit not on the base
@@ -106,6 +106,23 @@ def _each(c):
         sha = fresh({'docs/ported.tsv': 'address\tstatus\n00401000\tfull\n00402000\tfull\n00401000\tpartial\n'})
         code, v, out = check(repo, sha, base)
         c.check(v['ported'] == 'fail' and '00401000: lines 2 and 4' in out, 'an address twice in ported.tsv fails')
+
+        # stops (ALBW-290): a notPorted() at an address the base's ported.tsv counts as full (00401000)
+        code, v, out = check(repo, fresh({'src/s.cpp': 'void f() { albw::notPorted(0x00401000); }\n'}), base)
+        c.check(v['stops'] == 'fail' and code == 1 and 'src/s.cpp:1' in out and '0x00401000' in out,
+                'a notPorted() at a full row fails, naming the call and the address: %s' % out[-300:])
+        sha = fresh({'src/s.cpp': 'void f() { notPorted(0x401000); }\n'})
+        c.check(check(repo, sha, base)[1]['stops'] == 'fail', 'and with the address written short')
+        sha = fresh({'src/s.cpp': 'void f() { albw::notPorted(0x00401000); }\n',
+                     'docs/ported.tsv': 'address\tstatus\n00401000\treplacement\n'})
+        c.check(check(repo, sha, base)[1]['stops'] == 'pass', 'a replacement row is not a full one')
+        for text, what in (('// was albw::notPorted(0x00401000);\n', 'a comment'),
+                           ('void f() { albw::noLibrary(0x00401000, "sound library"); }\n', 'noLibrary'),
+                           ('void f() { albw::notPorted(0x00402000); }\n', 'an address with no row'),
+                           ('void f() { albw::originalFaults(0x00401000, "x"); }\n', 'originalFaults')):
+            c.check(check(repo, fresh({'src/s.cpp': text}), base)[1]['stops'] == 'pass', 'no stops fail for %s' % what)
+        c.check(check(repo, fresh({'docs/s.md': 'albw::notPorted(0x00401000);\n'}), base)[1]['stops'] == 'pass',
+                'docs are not code')
 
         # inventory.md's headline against ported.tsv (ALBW-228): one function of 1 KB of 3 KB ported at the base
         inv = 'address\tsize\tupstream_status\tupstream_source\tsubsystem\n00401000\t1024\t-\t-\tplayer\n00402000\t2048\t-\t-\tenemies\n'

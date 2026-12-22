@@ -13,6 +13,9 @@ code is 1 when any check fails, else 0; `look` alone does not fail. The checks, 
                  email that isn't the noreply one, or a word from MERGE_CHECK_PRIVATE_WORDS fail; TODO, WIP, "for now",
                  "claude" and "AI" are a look
   ported         no address twice in docs/ported.tsv
+  stops          a notPorted() call in src at an address docs/ported.tsv counts as fully ported fails, naming the call
+                 and the row: a full row says the game runs our port, the call says it stops there (ALBW-290). Calls
+                 in comments are not counted; noLibrary() (no platform library set) is not a notPorted
   inventory      docs/inventory.md's ported headline (functions and KB) is what tools/port_progress.py gives from
                  docs/ported.tsv and docs/port-inventory.tsv at the commit: a stale one fails, naming the stale number
                  and the command that regenerates it (ALBW-228: twice the headline lagged ported.tsv)
@@ -203,6 +206,33 @@ def check_ported(git, rep, sha, game):
     rep.add("ported", "fail" if dups else "pass", "addresses listed twice in %s" % game["ported"] if dups else "no address twice", dups)
 
 
+STOP_CALL = re.compile(r"\bnotPorted\s*\(\s*0x([0-9A-Fa-f]{6,8})\s*\)")
+
+
+def check_stops(git, rep, sha, game):
+    """A full row says the game runs our port; a notPorted() at the same address says it stops there."""
+    r = git("show", "%s:%s" % (sha, game["ported"]), check=False)
+    if r.returncode:
+        rep.add("stops", "pass", "no %s in this commit" % game["ported"])
+        return
+    full = {a.strip().upper(): row for a, row in port_progress.parse_ported(r.stdout).items() if row.get("status") == "full"}
+    dirs = [d.strip() for d in game["code_dirs"].split(",") if d.strip()]
+    g = git("grep", "-n", "-I", "-E", r"notPorted[[:space:]]*\(", sha, "--", *dirs, check=False)
+    bad = []
+    for line in g.stdout.splitlines():
+        path, n, text = line[len(sha) + 1:].split(":", 2)
+        if not path.endswith(CODE_EXT):
+            continue
+        code, _ = strip_comments(text, False)
+        for a in STOP_CALL.findall(code):
+            a = a.upper().rjust(8, "0")
+            if a in full:
+                where = full[a].get("ported_where", "") or "no ported_where"
+                bad.append("%s:%s stops at 0x%s, which %s counts as ported (%s)" % (path, n, a, game["ported"], where[:100]))
+    rep.add("stops", "fail" if bad else "pass", "notPorted() at an address with a full row: wire the call to the port, or "
+            "correct the row" if bad else "no notPorted() at a full row's address", bad)
+
+
 def check_inventory(git, rep, sha, game):
     def show(path):
         r = git("show", "%s:%s" % (sha, path), check=False)
@@ -388,6 +418,7 @@ def run(argv=None, repo=None, status_cmd=None):
     rows = added_lines(git, base, sha)
     check_privacy(rep, rows, game, words)
     check_ported(git, rep, sha, game)
+    check_stops(git, rep, sha, game)
     check_inventory(git, rep, sha, game)
     if a.no_audit:
         rep.add("functions", "look", "not checked (--no-audit)")
