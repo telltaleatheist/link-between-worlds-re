@@ -32,7 +32,8 @@ ROOT = native.ROOT
 SRC = ['tests/differential/test_gr_shader_full.py', 'tests/leaf/leaf_run.py', 'tests/assets/gr_shader_full_cli.cpp',
        'tests/native/quiet_faults.h', 'src/game/sdk/gr_shader_full.h', 'src/game/sdk/gr_shader_full.cpp',
        'src/game/sdk/gr_shader.h', 'src/game/sdk/gr_shader.cpp', 'src/game/graphics/state_commands.h',
-       'src/game/graphics/state_commands.cpp', 'src/game/common/not_ported.h', 'src/game/common/not_ported.cpp',
+       'src/game/graphics/state_commands.cpp', 'src/game/engine/viewport_math.h', 'src/game/engine/viewport_math.cpp',
+       'src/game/common/not_ported.h', 'src/game/common/not_ported.cpp',
        'tools/szs_reader.py']
 CTOR, SET_UP, COMMANDS, SEARCH = 0x003CD294, 0x003CC530, 0x00562B24, 0x00562DFC
 FUNCTIONS = [(0x003CD294, 76), (0x003CC530, 236), (0x003CD0F0, 420), (0x003CC61C, 2520), (0x00562B24, 568),
@@ -234,7 +235,7 @@ def _ours(cases):
     cmd = [native.compiler(), native.std_flag(), '-O2', '-fwrapv', '-ffp-contract=off', '-Wall', '-I' + str(ROOT / 'src'),
            str(ROOT / 'tests/assets/gr_shader_full_cli.cpp'), str(ROOT / 'src/game/sdk/gr_shader_full.cpp'),
            str(ROOT / 'src/game/sdk/gr_shader.cpp'), str(ROOT / 'src/game/graphics/state_commands.cpp'),
-           str(ROOT / 'src/game/common/not_ported.cpp'), '-o', str(exe)]
+           str(ROOT / 'src/game/engine/viewport_math.cpp'), str(ROOT / 'src/game/common/not_ported.cpp'), '-o', str(exe)]
     r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode:
         raise RuntimeError('gr_shader_full_cli did not build:\n' + r.stderr[-2000:])
