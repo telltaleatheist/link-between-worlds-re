@@ -57,7 +57,7 @@ def frame_show(c):
     stops = [('fault@601690', ['fenull buf 0 2', SHOW]), ('fault@601690', ['fenull buf 2 2', SHOW]),
              ('fault@601790', ['fenull buf 1 2', 'feput mode 702', SHOW]), ('fault@14a324', ['fenull fader 7', SHOW]),
              ('fault@26e03c', ['fenull capnode', SHOW]), ('fault@26e040', ['fenull capture', SHOW]),
-             ('notported@16b6a4', ['feput covered 0', SHOW]),
+             ('notported@16b6a4', ['feput covered 0', SHOW]), ('notported@2ff4c0', ['feview', SHOW]),
              ('ours@322610', ['feput frame fffffffd', SHOW]), ('ours@5ff79c', ['feblk 1 20 ffff', 'fdblock 1', 'fereset'])]
     stops += [('notported@%s' % at, ['feput fader %x 1' % i, SHOW]) for at, which in (('323a64', (4, 0xB, 0xD)), ('2fe724', (7, 8, 9, 0xA)))
               for i in which]

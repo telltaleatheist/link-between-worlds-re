@@ -85,6 +85,14 @@ public:
     // raised to it); wrapper 2 is made idle too when +0x670 is set. Its caller 0x0014AA1C asks for wrapper 2 and 1 frame.
     void release(int32_t i, int32_t frames);
 
+    // 0x004AB57C, from the render task's calc: wrappers 0 and 1, the menus' input (0x00166720), the interface's nodes stepped
+    // (0x0012E878), then wrapper 2; +0x670 set while the first of it runs. FIX (A): with no singleton the original
+    // writes through null.
+    static void step();
+    // 0x0019ADE8: wrapper `i` following the input task's first controller, or let go of it while a fader works or a scene's
+    // own object or the engine singleton (+0x22) asks (docs/input.md, "The menus' input"); its count from +0x650 one less.
+    void follow(int32_t i);
+
     GamePadWrapper* wrapper(int32_t i) { return reinterpret_cast<GamePadWrapper*>(wrapperStorage[i]); }
     const GamePadWrapper* wrapper(int32_t i) const { return reinterpret_cast<const GamePadWrapper*>(wrapperStorage[i]); }
 

@@ -27,10 +27,9 @@ FUNCTIONS = [
     (0x0057D5C4, 108), (0x0057EEA8, 16), (0x0058FBCC, 28)]
 BOOTS = 4   # how many boots the camera cases share
 WAIVE = (
-    _w('behind 0x004C8F04 or 0x001B9410, which are not ported: the calc stops at the first of each pair of calls. The scene\'s '
-       'pair is reached only with bit 0 clear, and then the cameras\' step stops before it: its singletons are not made here',
-       (0x0014B674, 'failed'), (0x0014B678, 'run'), (0x0014B67C, 'run'), (0x0014B680, 'run'), (0x0014B68C, 'failed'),
-       (0x0014B690, 'run'), (0x0014B694, 'run'), (0x0014B698, 'run'), (0x0014B6A4, 'failed'), (0x0014B6A8, 'run'),
+    _w('the shadows\' and the views\' steps: reached only with bit 0 clear, and then the cameras\' step stops before them, its '
+       'singletons not made here. startup_calc_input runs them after the whole start, in the game\'s own first scene',
+       (0x0014B68C, 'failed'), (0x0014B690, 'run'), (0x0014B694, 'run'), (0x0014B698, 'run'), (0x0014B6A4, 'failed'), (0x0014B6A8, 'run'),
        (0x0014B6AC, 'run'), (0x0014B6B0, 'run')) +
     _w('the loops\' own bounds: two rows of three sets',
        *[(pc, 'failed') for pc in (0x00131380, 0x0013138C, 0x001313A8, 0x001313B0)]) +
@@ -155,8 +154,8 @@ def calc_cases():
     # Each part left out by its bit, and where each stops that has no port.
     cover = 'rcov 3 3f800000 0'
     cases += [([cover, 'rcgo 21'], None), ([cover, 'rcgo 0'], 'fault@16aad0'), ([cover, 'rcgo 1'], None), ([cover, 'rcgo 26'], 'fault@16aad0'),
-              (['rcgo 0'], 'fault@232d48'), (['rcf 2 0', 'rcgo 0'], 'fault@16aad0'), (['rcgo 1'], 'notported@4c8f04'),
-              (['rcgo 5'], 'notported@4ab57c'), (['rcgo 7'], None), (['rcgo 3'], 'notported@4c8f04')]
+              (['rcgo 0'], 'fault@232d48'), (['rcf 2 0', 'rcgo 0'], 'fault@16aad0'), (['rcgo 1'], 'fault@4ab594'),
+              (['rcgo 5'], 'fault@4ab594'), (['rcgo 7'], None), (['rcgo 3'], None)]
     # A strength outside 0 to 1 panics, whichever way the eyes are made.
     cases += [([cover, 'rcb 0 800 %x' % eyes, 'rcw 0 7fc ' + v, 'rcgo 0'], stop) for eyes, stop in enumerate(('fault@3e2810', 'fault@3e2b4c'))
               for v in (F(1.5), F(-0.5), NAN, '3f800001', '80800000')]

@@ -205,6 +205,21 @@ the emitter's first list, and the record's heap logs each block given back. The 
 `effect_update_shapes` (in test_effect_emit.py) runs the update and the emission by distance over the game's own shapes
 on both sides, on the shapes' scenes with the frame's members drawn as `effect_frame_update` draws them.
 
+### The holder's step (`0x002E3DF4`)
+
+Once a frame, from the render task's calc, while the screen isn't covered. Nothing at all happens while bit 0 of the word at `0x0070A524` is set.
+
+1. The system's counters start the frame at 0 (`0x003F6FBC`).
+2. With +0x16 of the object at `0x00712588` set, the four pools are emptied. Otherwise, with the engine singleton's +0x22 or the holder's +0xA0
+   set, the pools and their commands stay as the last frame left them: the effects stand still but are still drawn.
+3. Otherwise the other of the two command blocks is taken (0x80000 bytes each, used in turn). Each of the first twelve groups' effect sets
+   goes in the group's pool with its distance along the first camera's view; one more than the pool holds is left out. The pool is put in
+   order, the lowest number first (a heap sort, so sets as far as each other end up in an order of the sort's own; ours is the same sort, step for step).
+   Each set then writes its commands (`0x003F8250`, not ported: it stops the program). A group not in use is told so, unless +0xA1 is set and the effect's
+   file says otherwise.
+4. Only the first three pools get commands. The fourth is filled and not made ready to draw; no other use of it was found. When a block is full, the pools left keep the commands of an older frame.
+5. The holder's frame count goes up, held or not.
+
 ## A particle's start
 
 `src/game/effect/effect_emit.cpp`. A shape takes a free particle for each one it makes, sets the particle's position

@@ -418,6 +418,9 @@ struct Object0070FB60 {
     // 0x00556E7C: whether +0x14's +0x42 (a signed halfword) is `value`.
     bool part14Is(int32_t value) const;
 
+    // 0x0053FF30, which runs on into 0x0053FF38: whether the state +0x14's +0x42 numbers has flag 0x4000 (kStates).
+    bool stateFlag4000() const;
+
     // 0x005569BC and 0x00556A04: whether it is 0x67; whether it is 0x68, 0x69 or 0x6A.
     bool part14Is67() const;
     bool part14Is68To6A() const;

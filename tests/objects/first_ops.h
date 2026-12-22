@@ -232,7 +232,8 @@ inline std::string effects(const std::vector<std::string>* counts) {
             junk(s.emitterLists[i]);
             junk(s.setLists[i]);
         }
-        std::memset(s.block120, 0x5A, sizeof s.block120);
+        for (auto*& head : s.drawn)
+            junk(head);
         std::memset(s.block220, 0x5A, sizeof s.block220);
         for (int i = 0; i < 4; ++i) {
             junk(s.emitters[i].handler);
@@ -252,7 +253,7 @@ inline std::string effects(const std::vector<std::string>* counts) {
         left[1] += s.setLists[i] != nullptr;
     }
     for (size_t i = 0; i < 0x100; ++i) {
-        left[2] += reinterpret_cast<const uint8_t*>(s.block120)[i] != 0;
+        left[2] += s.drawn[i / 4] != nullptr;
         left[3] += reinterpret_cast<const uint8_t*>(s.block220)[i] != 0;
     }
     std::string out;

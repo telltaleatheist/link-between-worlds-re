@@ -4,9 +4,13 @@
 #include <new>
 
 #include "game/common/not_ported.h"
+#include "game/engine/mtx_math.h"
+#include "game/graphics/asset_singleton.h"
 #include "game/graphics/bch_model.h"
+#include "game/graphics/calc_parts.h"
 #include "game/graphics/model_instance.h"
 #include "game/graphics/render_mgr.h"
+#include "game/graphics/render_singleton.h"
 #include "game/sead/heap.h"
 #include "game/sead/resource_mgr.h"
 #include "game/sead/safe_string.h"
@@ -164,6 +168,50 @@ void ShadowShapes::setUp() {
         draws[i] = block ? new (block) ShadowDraw(this, kinds[i].model, kinds[i].first, kinds[i].second) : nullptr;
     }
     ready = 1;
+}
+
+namespace {
+
+// 0x0074F7B8, made on the first step behind the guard 0x0070BCD8: 16 times as large, one unit in front of the camera.
+constexpr float kPlaneInView[12] = {16.0f, 0, 0, 0, 0, 16.0f, 0, 0, 0, 0, 16.0f, -1.0f};
+
+}  // namespace
+
+// 0x001B9410
+void ShadowShapes::step(ShadowShapes* self) {
+    if (!self)
+        originalFaults(0x001B941C, "no shadow shapes: +0x150 read through null");
+    if (!self->ready)
+        return;
+    RenderSingleton* const render = RenderSingleton::sInstance;
+    for (int kind = 0; kind < 2; ++kind) {
+        const bool on = self->lists[kind].count != 0 && self->m151 == 0;
+        ModelInstance* const plane = kind == 0 ? self->plane : self->plane2;
+        plane->setShown(on);   // 0x004CF478
+        if (on) {
+            if (!render)
+                originalFaults(0x001329BC, "no render singleton: its first camera set read through null");
+            plane->flags |= 0x40000000;
+            mtx34_multiply(plane->matrix80, render->stereoSets[0]->inverseView, kPlaneInView);   // 0x001157FC
+            gCalcParts.placeInstance(plane);                                                     // 0x004CEAF0
+        }
+        for (int i = 0; i < 2; ++i) {
+            ShadowDraw* const draw = self->draws[2 * kind + i];
+            if (!draw)   // FIX (A): docs/fixes.md
+                originalFaults(0x001B9558, "no draw for a kind of shadow: its +0x95 written through null");
+            draw->m95 = on;
+            if (on)
+                RenderSingleton::listDraw(render, draw, false);
+            else
+                RenderSingleton::unlistDraw(render, draw, false);
+        }
+    }
+    AssetSingleton* const assets = AssetSingleton::sInstance;
+    if (!assets)
+        originalFaults(0x001B9614, "no scene singleton: its colors read through null");
+    const uint32_t* const colors = assets->colors.list(2);
+    self->plane->states->states[0].m50 = colors[0];
+    self->plane2->states->states[0].m50 = colors[assets->colors.counts[2] > 1 ? 1 : 0];
 }
 
 }  // namespace display

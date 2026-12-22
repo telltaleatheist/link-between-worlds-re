@@ -62,6 +62,8 @@ public:
     // with +0x10 clear and +0x12 set have bit 0 and bit 1 of +0x17 between them. FIX (A): with no set or an empty place
     // the original reads through null.
     static bool covered(const FaderSet* set);
+    // 0x00520B48: whether a fader of the set is not idle or the list has an entry. FIX (A): as covered.
+    static bool busy(const FaderSet* set);
     // 0x0014B6DC to 0x0014B744, inlined in the render task's calc: each entry asked whether it is finished, and taken
     // off when it is. FIX (A): with no set the original reads its list through null.
     static void step(FaderSet* set);

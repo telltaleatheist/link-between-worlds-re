@@ -78,6 +78,7 @@ struct GpuMemoryObject {
     uint8_t m44 = 0, m45 = 0, m46 = 0, m47 = 0;   // +0x44
 };
 
+class DrawItem;
 class MeshDraw;
 class ModelInstance;
 
@@ -166,6 +167,11 @@ public:
     // look-at camera, and no longer the direct one (+0x2C8).
     void usePerspective(const PerspectiveProjection& projection);
     void useLookAt(const LookAtCamera& camera);
+
+    // `item`'s first slot put at the end of the first list when it is linked in none, leaving any list it still names; or
+    // taken out of the list it names. With `lock`, under the lock at +0x2BAC. The singleton may be null, as below.
+    static void listDraw(RenderSingleton* rs, DrawItem* item, bool lock);     // 0x00130B74
+    static void unlistDraw(RenderSingleton* rs, DrawItem* item, bool lock);   // 0x001310F4
 
     // A mesh put in one of the lists at +0x288C, under the lock at +0x2BAC, when it is in no list (its slot's node
     // unlinked), leaving the list its slot names first; or taken out of the list its slot names when its node is

@@ -5,6 +5,7 @@
 
 #include "game/app/app_framework.h"
 #include "game/app/engine_singleton.h"
+#include "game/app/game_input.h"
 #include "game/app/main_singletons.h"
 #include "game/app/resource_root.h"
 #include "game/common/not_ported.h"
@@ -487,12 +488,16 @@ void TaskRender::slot58() {
     if (!(m214 & 1))
         albw::display::RenderSingleton::calc(albw::display::RenderSingleton::sInstance, m210 != 0);   // 0x001312BC
     if (m210 == 0) {
-        if (!(m214 & 4))
-            albw::notPorted(0x004C8F04);   // then 0x002E3DF4, the effects'
-        if (!(m214 & 1))
-            albw::notPorted(0x001B9410);   // then 0x002C329C, the scene's
+        if (!(m214 & 4)) {
+            albw::Object70A500::stepLinks(albw::Object70A500::sInstance);         // 0x004C8F04
+            albw::effect::EffectHolder::step(albw::effect::EffectHolder::sInstance);   // 0x002E3DF4
+        }
+        if (!(m214 & 1)) {
+            albw::display::ShadowShapes::step(albw::display::ShadowShapes::sInstance);   // 0x001B9410
+            albw::display::Holder2C3034::step(albw::display::Holder2C3034::sInstance);   // 0x002C329C
+        }
         if (!(m214 & 2))
-            albw::notPorted(0x004AB57C);
+            albw::GameInput::step();   // 0x004AB57C
     }
     if (!(m214 & 0x20) && albw::Object70B800::sInstance)   // 0x0014A5B8
         albw::Object70B800::sInstance->stepLateNodes();

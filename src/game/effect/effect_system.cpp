@@ -83,7 +83,8 @@ void EffectSystem::setUp(EffectHeap* heap_, const EffectConfig& config) {
     // 0x00110490 on each of the four 0x100-byte blocks
     for (auto& head : emitterLists)
         head = nullptr;
-    mem_clear(block120, sizeof block120);
+    for (Slot288*& head : drawn)
+        head = nullptr;
     mem_clear(block220, sizeof block220);
     for (auto& head : setLists)
         head = nullptr;
@@ -181,11 +182,18 @@ void EffectSystem::setUp(EffectHeap* heap_, const EffectConfig& config) {
     ready = 1;
 }
 
+// 0x003F6FBC
+void EffectSystem::startFrame() {
+    m460 = m464 = m468 = m46C = m470 = m47C = m480 = m488 = m48C = m4E0 = 0;
+    particlesTaken = 0;
+}
+
 // 0x003F7D78
 void EffectSystem::clear() {
     for (EmitterSlot*& head : emitterLists)
         head = nullptr;
-    mem_clear(block120, sizeof block120);
+    for (Slot288*& head : drawn)
+        head = nullptr;
     mem_clear(block220, sizeof block220);
     for (SetSlot*& head : setLists)
         head = nullptr;

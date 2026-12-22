@@ -216,4 +216,37 @@ void Object70A500::setUp(sead::Heap* heap) {
         pool48 = new (block) Pool48(heap);
 }
 
+Object70A500::LinkParts Object70A500::sLinkParts = {
+    [](void*) { notPorted(0x003524B0); },
+    [](void*, Slot::Object*, const float*) { notPorted(0x00352034); },
+};
+
+Object70A500::Slot& Object70A500::slot(int32_t i) {
+    if (uint32_t(i) >= uint32_t(count))
+        return buffer[0];
+    const int32_t at = first + i;
+    return buffer[at >= most ? at - most : at];
+}
+
+// 0x004C8F04
+void Object70A500::stepLinks(Object70A500* self) {
+    if (!self)
+        originalFaults(0x004C8F0C, "no singleton at 0x0070A500: +0x298 read through null");
+    if (!self->m298)
+        return;
+    for (sead::ListNode* n = self->list.front(); n != self->list.end(); n = n->next)
+        sLinkParts.step(static_cast<sead::TListNode<void>*>(n)->data);
+    for (int32_t i = 0; i < self->count;) {
+        Slot& s = self->slot(i);
+        if (s.m04->m04 > 0) {
+            sLinkParts.place(s.m00, s.m04, &s.m08);
+            ++i;
+            continue;
+        }
+        for (int32_t k = i; k < self->count - 1; ++k)
+            self->slot(k) = self->slot(k + 1);
+        --self->count;
+    }
+}
+
 }  // namespace albw

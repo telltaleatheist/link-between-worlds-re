@@ -9,6 +9,7 @@
 #include <cstdint>
 
 #include "game/sead/safe_string.h"
+#include "game/sead/list.h"
 #include "game/sead/singleton.h"
 
 namespace sead {
@@ -145,6 +146,18 @@ class Object70A500 {
 public:
     static constexpr uint32_t k3dsSize = 0x29C;
 
+    // An element of the array at +0x58 (0x18 bytes; 0x004C86E8 makes each).
+    struct Slot {
+        static constexpr uint32_t k3dsSize = 0x18;
+        struct Object {
+            int32_t m04;   // +0x04: 0 or less once it is over
+        };
+        void* m00;      // +0x00: left as the heap had it, as the next
+        Object* m04;    // +0x04
+        float m08 = 0.0f, m0C = 0.0f, m10 = 0.0f;   // +0x08
+        float m14 = 1.0f;                           // +0x14
+    };
+
     static Object70A500* sInstance;                                    // 0x0070A500
     static sead::SingletonDisposer<Object70A500>* sSingletonDisposer_;   // 0x0070A504
     // 0x004C8E10: made once in `heap` (the current heap when null); with no room, null.
@@ -159,16 +172,20 @@ public:
     // with no singleton or no pool the original reads through null.
     static void stepCounters(Object70A500* self);
 
+    // 0x004C8F04, from the render task's calc, while +0x298 is set: each object of the list at +0x3C stepped (0x003524B0), then
+    // the ring's slots: one whose object is over taken out, the ones after it moved up, else 0x00352034 with it. FIX (A):
+    // with no singleton the original reads +0x298 through null.
+    static void stepLinks(Object70A500* self);
+    // The two it calls, not ported: each stops at its address; the tests put their own answers in their place.
+    struct LinkParts {
+        void (*step)(void* object);                                             // 0x003524B0
+        void (*place)(void* m00, Slot::Object* object, const float* position);   // 0x00352034
+    };
+    static LinkParts sLinkParts;
+    Slot& slot(int32_t i);   // inlined: the ring's `i`th; its buffer's first past the count
+
     // 0x004C870C: the pools and the name lists, from the current heap and `heap`; its third argument is not read.
     void setUp(sead::Heap* heap);
-
-    // An element of the array at +0x58 (0x18 bytes; 0x004C86E8 makes each).
-    struct Slot {
-        static constexpr uint32_t k3dsSize = 0x18;
-        // +0x00 to +0x07 are left as the heap had them
-        float m08 = 0.0f, m0C = 0.0f, m10 = 0.0f;   // +0x08
-        float m14 = 1.0f;                           // +0x14
-    };
 
     sead::SingletonDisposer<Object70A500> singletonDisposer;   // +0x00 (vtable 0x006F8070)
     Pool40* pool40 = nullptr;              // +0x10
@@ -182,17 +199,14 @@ public:
     Pool48* pool48 = nullptr;              // +0x30
     NameList* materialsByNumber = nullptr; // +0x34
     NameList* optionsByNumber = nullptr;   // +0x38
-    // +0x3C: an empty list's head (its two links at itself, its count 0)
-    void* listNext = &listNext;            // +0x3C
-    void* listPrev = &listNext;            // +0x40
-    int32_t listCount = 0;                 // +0x44
-    // +0x48: an array over the slots: its buffer, its most (0x18), its count and a word
+    sead::ListImpl list;                   // +0x3C: the objects stepped each frame (their nodes' owners)
+    // +0x48: a ring over the slots: its buffer, its most (0x18), the first one's place and its count
     Slot* buffer = slots;                  // +0x48
     int32_t most = 0x18;                   // +0x4C
-    int32_t count = 0;                     // +0x50
-    uint32_t m54 = 0;                      // +0x54
+    int32_t first = 0;                     // +0x50
+    int32_t count = 0;                     // +0x54
     Slot slots[0x18];                      // +0x58
-    uint8_t m298 = 0;                      // +0x298
+    uint8_t m298 = 0;                      // +0x298: whether its links are stepped
 };
 
 }  // namespace albw

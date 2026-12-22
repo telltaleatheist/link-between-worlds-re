@@ -357,6 +357,41 @@ void RenderSingleton::addInstance(ModelInstance* instance) {
     list50.pushBackMember(&instance->singletonNode);
 }
 
+// 0x00130B74. FIX (A): no item, or no singleton to link it in, read through null.
+void RenderSingleton::listDraw(RenderSingleton* rs, DrawItem* item, bool lock) {
+    if (!item)
+        originalFaults(0x00130B84, "no item to put in the first draw list: its slot read through null");
+    DrawItemSlot& n = item->slots[0];
+    if (n.next || n.prev)
+        return;
+    if (!rs)
+        originalFaults(lock ? 0x0010C0CC : 0x0010F1DC, "no render singleton: its first list written through null");
+    if (lock)
+        rs->lockA->lock();
+    rs->lists[0].pushBackMember(&n);
+    if (lock)
+        rs->lockA->unlock();
+}
+
+// 0x001310F4: the first list's count lowered, whichever list the slot named. FIX (A) as above.
+void RenderSingleton::unlistDraw(RenderSingleton* rs, DrawItem* item, bool lock) {
+    if (!item)
+        originalFaults(0x00131104, "no item to take out of the first draw list: its slot read through null");
+    DrawItemSlot& n = item->slots[0];
+    if (!n.next && !n.prev)
+        return;
+    if (!rs)
+        originalFaults(lock ? 0x0010C0CC : 0x00131158, "no render singleton: its first list's count read through null");
+    if (lock)
+        rs->lockA->lock();
+    if (n.list) {
+        n.list = nullptr;
+        rs->lists[0].erase(&n);
+    }
+    if (lock)
+        rs->lockA->unlock();
+}
+
 // 0x001300D4
 namespace {
 

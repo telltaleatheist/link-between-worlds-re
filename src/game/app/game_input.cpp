@@ -5,7 +5,12 @@
 #include <new>
 
 #include "game/common/mem_copy.h"
+#include "game/app/engine_singleton.h"
+#include "game/common/fader_set.h"
 #include "game/common/not_ported.h"
+#include "game/common/object_0070b800.h"
+#include "game/common/object_0070b850.h"
+#include "game/common/world_objects.h"
 #include "game/sdk/ctr_host.h"
 #include "game/sead/heap.h"
 
@@ -130,6 +135,62 @@ void GameInput::release(int32_t i, int32_t frames) {
     wrapper(i)->unregister();
     if (m670 != 0 && i == 2)
         wrapper(2)->setIdle();   // slot +0x14
+}
+
+// 0x0019ADE8. FIX (A): the original takes any index, and reads its singletons through null when there are none.
+void GameInput::follow(int32_t i) {
+    if (uint32_t(i) >= uint32_t(kWrappers))
+        originalFaults(0x0019AE54, "a wrapper past the four");
+    bool letGo = false;
+    if (i != 3) {
+        if (FaderSet::busy(FaderSet::sInstance)) {   // 0x00520B48
+            letGo = true;
+        } else if (i != 1 && Object0070B728::sInstance && Object0070B728::sInstance->m44) {
+            letGo = true;
+        } else {
+            if (!EngineSingleton::sInstance)
+                originalFaults(0x0019AE3C, "no engine singleton: its +0x22 read through null");
+            letGo = EngineSingleton::sInstance->m22 != 0 && i <= 1;
+        }
+    }
+    GamePadWrapper& w = *wrapper(i);
+    if (!letGo) {
+        if (released[i] <= 1) {
+            sead::ControllerMgr* const mgr = sead::ControllerMgr::sInstance;
+            if (!mgr)
+                originalFaults(0x0019AE70, "no input task: its controllers' count read through null");
+            w.registerWith(mgr->controllers.ptrNum != 0 ? mgr->controllers.at(0) : nullptr, true);
+        }
+    } else {
+        w.unregister();
+        const Object0070FB60* const link = Object0070FB60::sInstance;
+        if (link && link->stateFlag4000())
+            w.base.leftStick[0] = w.base.leftStick[1] = 0.0f;
+        else
+            w.setIdle();   // slot +0x14
+        if (!Object70B850::sInstance)
+            originalFaults(0x00166488, "no menus' stack: its count read through null");
+        Object70B850::sInstance->restartFor(i);
+    }
+    if (released[i] > 0)
+        --released[i];
+}
+
+// 0x004AB57C
+void GameInput::step() {
+    if (!sInstance)
+        originalFaults(0x004AB594, "no input singleton: +0x670 written through null");
+    sInstance->m670 = 1;
+    sInstance->follow(0);
+    sInstance->follow(1);
+    if (!Object70B850::sInstance)
+        originalFaults(0x0016672C, "no menus' stack: +0xA4 read through null");
+    Object70B850::sInstance->step();
+    if (!Object70B800::sInstance)
+        originalFaults(0x0012E878, "no interface: its nodes read through null");
+    Object70B800::sInstance->stepNodes();   // 0x0012E878
+    sInstance->m670 = 0;
+    sInstance->follow(2);
 }
 
 }  // namespace albw

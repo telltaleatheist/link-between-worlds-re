@@ -111,6 +111,19 @@ bool FaderSet::covered(const FaderSet* set) {
     return first && second;
 }
 
+// 0x00520B48
+bool FaderSet::busy(const FaderSet* set) {
+    if (!set)
+        originalFaults(0x00520B50, "no fader set: its first task read through null");
+    for (sead::TaskBase* t : set->tasks) {
+        if (!t)
+            originalFaults(0x00520B54, "a place of the fader set with no task: its +0x1E9 is read through null");
+        if (static_cast<sead::Task*>(t)->m1E9 != 0)
+            return true;
+    }
+    return set->list.count > 0;
+}
+
 // 0x0014B6DC to 0x0014B744
 void FaderSet::step(FaderSet* set) {
     if (!set)

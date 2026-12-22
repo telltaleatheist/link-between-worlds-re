@@ -1,6 +1,6 @@
 // The 0xA8-byte singleton the render task's prepare makes at 0x0070B850 (0x001664CC): a pair of floats, then an array
-// of up to 32 pointers kept inside it, and two flags (docs/startup-world.md, "Start-up E"). What it is for is not known
-// yet: the binary has no type names, and these names are ours.
+// of up to 32 pointers kept inside it, and two flags (docs/startup-world.md, "Start-up E"): the stack of the open menus, the
+// top one given the player's input (docs/input.md, "The menus' input"). The binary has no type names; these are ours.
 #ifndef ALBW_GAME_COMMON_OBJECT_0070B850_H
 #define ALBW_GAME_COMMON_OBJECT_0070B850_H
 
@@ -14,6 +14,8 @@ class Heap;
 }
 
 namespace albw {
+
+struct UiNode4B9A10;
 
 class Object70B850 {
 public:
@@ -29,12 +31,19 @@ public:
     // Inlined in 0x001664CC, after the disposer.
     Object70B850(sead::Heap* disposerHeap, uint32_t address3ds);
 
+    // 0x00166720, once a frame: the top menu's inputs, first the shortcuts, then the selected one's buttons, then touch,
+    // the first to answer ending it; then its cursor put there, or moved by the directions, and what it is on selected.
+    void step();
+    // 0x00166488: wrapper `wrapper` was made idle: the top menu, when it listens to it and has flag 0x100, starts over.
+    void restartFor(int32_t wrapper);
+    UiNode4B9A10* top() const;   // inlined: null with none
+
     sead::SingletonDisposer<Object70B850> singletonDisposer;   // +0x00
-    float m10[2];                                              // +0x10: sead's Vector2f::zero (0x0072599C)
+    float m10[2];                                              // +0x10: where the panel was last touched, from its center, up positive
     sead::PtrArrayImpl m18;                                    // +0x18: over the pointers at +0x24
-    void* m24[32];                                             // +0x24: left as the heap's memory was
-    uint8_t mA4 = 1;                                           // +0xA4
-    uint8_t mA5 = 0;                                           // +0xA5
+    void* m24[32];                                             // +0x24: UiNode4B9A10s; left as the heap's memory was
+    uint8_t mA4 = 1;                                           // +0xA4: whether it takes input
+    uint8_t mA5 = 0;                                           // +0xA5: the top menu starts over
 };
 
 }  // namespace albw

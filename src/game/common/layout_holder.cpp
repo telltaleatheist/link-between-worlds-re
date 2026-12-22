@@ -560,6 +560,8 @@ void UiInput::setUp(UiNode* node_, LayoutHolder* layout) {
     }
 }
 
+void UiNode4B9A10::slot48() { notPorted(0x004B9704); }
+
 // 0x004B99AC (0x0012C7F8 is the same code): the visible nodes under it, then itself.
 void UiNode4B9A10::step() {
     for (sead::ListNode* l = m48.front(); l != m48.end(); l = l->next)

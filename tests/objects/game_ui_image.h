@@ -153,7 +153,7 @@ inline void node4B9A10(BlockImage& img, W w, const albw::UiNode4B9A10& n, uint32
     sound_image::offsetList(img, w, 0x48, n.m48);
     sound_image::offsetList(img, w, 0x58, n.m58);
     w.u32(0x68, n.m68);
-    w.u32(0x6C, n.m6C);
+    w.u32(0x6C, n.m6C ? a3(n.m6C) : 0);
     w.u8(0x70, n.m70);
 }
 

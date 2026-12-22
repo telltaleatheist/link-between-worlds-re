@@ -34,14 +34,20 @@ struct EffectConfig {
     gpu::BlockNode* m20 = nullptr;   // +0x20: the GPU block the renderer's tables are copied in, or the current one
 };
 
-// 0x003E7050 (0x288 bytes): the system at +0, words and floats; the rest is left as the heap's memory was.
+// A set of what is drawn together (0x288 bytes; 0x003E7050): the system at +0, words and floats; the rest is left as the
+// heap's memory was.
 struct Slot288 {
     class EffectSystem* system = nullptr;   // +0x000, written by the set-up's loop
     uint32_t m04 = 0, m08 = 0, m0C = 0;     // +0x004
     uint32_t words[16] = {};                // +0x010
+    int32_t resource;                       // +0x190: its effect file's number in the system's table
+    int32_t record;                         // +0x194: its record in that file (EffectSetRecord)
+    uint32_t group;                         // +0x198: its list among the system's twelve drawn, in the low byte
+    float matrix[12];                       // +0x19C
     float m22C = 0.0f, m230 = 0.0f, m234 = 0.0f, m238 = 1.0f;   // +0x22C
     float m264 = 0.0f, m268 = 0.0f, m26C = 0.0f;               // +0x264
     uint32_t m274 = 0;                                         // +0x274
+    Slot288* next;                                             // +0x278: in its group's list
 };
 
 // The 0x60 bytes at +0x23C of each emitter slot: a copy of a stack object 0x003F35A8 builds. The bytes it does not set
@@ -338,6 +344,8 @@ public:
     // 0x003F8500: the function for `index` of the eight at +0x4C0 (an index of 8 or more, as a signed 64-bit number,
     // is ignored).
     void setSlotWord(int64_t index, SlotHandler handler);
+    // 0x003F6FBC: the frame's counters cleared.
+    void startFrame();
     // 0x003F7D78 (0x003F7D70 from the holder): every emitter, particle and set made free and every list emptied, at once.
     void clear();
 
@@ -351,7 +359,7 @@ public:
     int32_t slotsC = 0;                  // +0x018
     uint32_t slotsCLast = 0;             // +0x01C
     EmitterSlot* emitterLists[64] = {};  // +0x020: the heads of the emitters' lists, by group
-    uint8_t block120[0x100] = {};        // +0x120
+    Slot288* drawn[64] = {};             // +0x120: the heads of the lists of what is drawn, by group
     uint8_t block220[0x100] = {};        // +0x220
     EmitterSlot* emitters = nullptr;     // +0x320
     uint32_t m324 = 0;                   // +0x324
@@ -371,6 +379,7 @@ public:
     int32_t m474 = 0;                    // +0x474: sets with emitters alive
     int32_t particlesTaken = 0;          // +0x478: particles taken (0x003F856C); the set-up leaves it as the heap was
     uint32_t m47C = 0, m480 = 0, m490 = 0;
+    uint32_t m488, m48C, m4E0;           // +0x488, +0x48C, +0x4E0: the set-up leaves them as the heap was
     Callback24* callbacks[3] = {};       // +0x494 and +0x4A8
     int32_t m4B8 = -1, m4BC = -1;        // +0x4B8
     SlotHandler slotWords[8] = {};       // +0x4C0

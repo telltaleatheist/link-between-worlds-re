@@ -60,13 +60,18 @@ public:
     ShadowShapes(sead::Heap* disposerHeap, uint32_t address3ds);
     // 0x001B8EDC
     void setUp();
+    // 0x001B9410, from the render task's calc, once set up: each kind's plane shown and placed in front of the camera, and its two
+    // draws put in the render singleton's first list, while its list has shadows (and +0x151 is clear), else taken out; then
+    // both planes given their colors, the first two of the scene's third list. FIX (A): with no singleton the original
+    // reads +0x150 through null.
+    static void step(ShadowShapes* self);
 
     sead::SingletonDisposer<ShadowShapes> singletonDisposer;   // +0x000 (vtable 0x006EF64C)
     BchModel* shapes[8] = {};                                   // +0x010: the first five set
     BchModel* coneF = nullptr;                                  // +0x030: "cone_f"
     BchModel* coneB = nullptr;                                  // +0x034: "cone_b"
     ShapeBounds bounds[8];                                      // +0x038: the first five set
-    sead::OffsetList lists[2];                                  // +0x118: offset 0x10
+    sead::OffsetList lists[2];                                  // +0x118: offset 0x10: each kind's shadows
     ModelInstance* plane = nullptr;                             // +0x138
     ModelInstance* plane2 = nullptr;                            // +0x13C: sharing the first's model and states
     ShadowDraw* draws[4] = {};                                  // +0x140

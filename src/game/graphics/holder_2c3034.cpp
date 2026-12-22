@@ -6,7 +6,12 @@
 
 #include "crt/arm_memcpy.h"
 #include "game/common/not_ported.h"
+#include "game/engine/mtx_math.h"
+#include "game/engine/vec_leaves.h"
+#include "game/engine/vec_math.h"
+#include "game/effect/effect_tables.h"
 #include "game/graphics/gx_allocator.h"
+#include "game/graphics/model_instance.h"
 #include "game/graphics/state_commands.h"
 #include "game/graphics/viewport.h"
 #include "game/sead/heap.h"
@@ -50,7 +55,7 @@ void Holder2C3034::deleteSingleton_() { sInstance = nullptr; }
 // 0x002C2FFC
 void Holder2C3034::endFrame() {
     for (sead::ListNode* n = list.front(); n != list.end(); n = n->next)
-        static_cast<sead::TListNode<Holder2C3034Entry>*>(n)->data->frameEnded(true);
+        static_cast<sead::TListNode<FollowingView>*>(n)->data->clear(true);
 }
 
 // 0x002C3304. The list is the shader holder's fixed part (0x003CBF44) up to its twelve entries, padded and ended; the
@@ -87,6 +92,58 @@ Holder2C3034::Holder2C3034(sead::Heap* disposerHeap, uint32_t address3ds) : sing
         originalFaults(crt::memcpyFirstAccess(0, kStackList3ds, bytes), "no room for the holder's command list: copied into null");
     commands = static_cast<uint32_t*>(copy);
     std::memcpy(commands, start, bytes);   // 0x0010E3C4
+}
+
+void FollowingView::clear(bool) { notPorted(0x002FF4C0); }
+
+// 0x002FFDE8
+void FollowingView::step() {
+    if (flags & 0x40000000)
+        return;
+    if (instance) {
+        const float* const at = instance->matrix104;
+        float s, k, turned[9];
+        // 0x004D8A88: the turn about y, from the table at 0x006C3AB8, which holds the effects' first 256 rows
+        static_assert(sizeof(effect::SineRow) == 16, "a row is four floats");
+        angle_table_pair(*reinterpret_cast<const SinCosTable*>(effect::sineRows()), &s, &k, turn);   // 0x00115154
+        const float about[9] = {k, 0.0f, s, 0.0f, 1.0f, 0.0f, -s, 0.0f, k};
+        multiply_mtx34_mtx33(reinterpret_cast<uint8_t*>(turned), reinterpret_cast<const uint8_t*>(at),
+                             reinterpret_cast<const uint8_t*>(about));   // 0x004916EC
+        mtx34_transform_point_copy(camera.target, at, offset);           // 0x00115CA8
+        const float back[3] = {turned[2], turned[5], turned[8]};
+        vec3_sub(camera.eye, camera.target, back);                       // 0x00115C70
+        camera.up[0] = at[1];
+        camera.up[1] = at[5];
+        camera.up[2] = at[9];
+        vec3_normalize(camera.up);                                       // 0x00115DC8
+        camera.updateMatrix(camera.view);                                // slot +0x10
+        mtx34_inverse(inverse, camera.view);                             // 0x0011558C
+    }
+    if (!(flags & 8))
+        return;
+    flags &= ~8u;
+    if (!rectangle)
+        originalFaults(0x002FFF00, "a view with no rectangle: its size read through null");
+    const float top = 1.0f / m164;
+    const float aspect = (rectangle->high[0] - rectangle->low[0]) / (rectangle->high[1] - rectangle->low[1]);
+    const float right = aspect * top, left = -(aspect * top), bottom = -top;
+    const float overHeight = 1.0f / (top - bottom), overWidth = 1.0f / (right - left);
+    std::memset(projection, 0, sizeof projection);
+    projection[0] = overWidth * 2.0f;
+    projection[3] = -((right + left) * overWidth);
+    projection[5] = overHeight * 2.0f;
+    projection[7] = -((top + bottom) * overHeight);
+    projection[10] = 0.025f;   // 0x002FFFB8
+    projection[11] = -0.25f;
+    projection[15] = 1.0f;
+}
+
+// 0x002C329C
+void Holder2C3034::step(Holder2C3034* self) {
+    if (!self)
+        originalFaults(0x002C32A4, "no holder of the views: its list read through null");
+    for (sead::ListNode* n = self->list.front(); n != self->list.end(); n = n->next)
+        static_cast<sead::TListNode<FollowingView>*>(n)->data->step();
 }
 
 }  // namespace display

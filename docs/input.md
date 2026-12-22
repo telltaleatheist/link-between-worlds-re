@@ -207,6 +207,58 @@ On the PC the HID layer's entry is PadInput's state (src/platform/input/game_inp
 Circle Pad from -154 to 154, which the game's own clamp then holds inside 105, as on the 3DS. The touch panel's read
 gives an untouched panel and the accelerometer's gives nothing.
 
+### The menus' input
+
+Every frame the render task's calc ends with `0x004AB57C`: the first two wrappers follow the controller or let go of it, the
+open menu reads its buttons, touch and cursor (`0x00166720`), the interface's nodes step, and the third wrapper follows.
+Ours: `src/game/common/ui_input.cpp`, and `GameInput::follow` and `step` in `src/game/app/game_input.cpp`.
+
+**Who listens.** The open menus are a stack (at `0x0070B850`), and only the one on top listens. Each of its buttons is an
+input object: the buttons of the controller that press it when it is selected, shortcut buttons that press it at any time,
+a pane to touch, and a level, its place in the menu's grid.
+
+**One frame of the menu on top.** The first of these to answer is what the player used:
+
+1. A shortcut button, looked for only while the menu's wrapper follows a controller. The button it belongs to is selected too.
+2. The selected button's own buttons.
+3. Touch, when the menu takes it (+0x68 has 4).
+
+If something with a level was used, the cursor goes there: the level divided by the number of columns is the row, what is
+left over the column. If not, the directions move the cursor. Then the button whose level is row times columns plus column is
+selected, if it is fully shown and not disabled, and every other one is not. So the cursor can stand on a place where
+nothing is selected: it doesn't step over a missing or disabled button.
+
+**How the cursor chooses the next button** (`0x001684B8`). It knows nothing of where the buttons are on the screen. It has a
+number of columns and rows, a place to start, and a rule for each axis's edges:
+
+| Rule | At the edge |
+|---|---|
+| 0 | goes round to the other end of the same row or column |
+| 1 | stays |
+| 2 | goes round, and moves one along the other axis too, whose own rule holds at its edge |
+
+- Only one direction counts a frame: left before right, right before up, up before down. The circle pad's directions and the
+  cross's are the same to it.
+- Up adds a row and down takes one away, so row 0 is the lowest.
+- A direction held repeats only when the cursor's flag 1 is set.
+- With rule 2, going forward off the end of a row counts the other axis as past its end one place too early: on coming to
+  its last row, not on leaving it. With rule 0 or 2 there it goes straight back to row 0. Backward it is right. Any other
+  number for a rule leaves the place outside the grid. Both are kept as they are.
+
+**Touch** (`0x002BFF00`). It starts only when a touch begins on the pane, its edges included; sliding onto a button does
+nothing. While it lasts the button counts its frames. It ends as "let go" when the pen is lifted, or "slid off" when it leaves the
+pane, each told for one frame. A button that isn't fully shown forgets its touch.
+
+**Letting go of the controller** (`0x0019ADE8`). A wrapper stops following while a fader works; while the object at
+`0x0070B728` has one at +0x44 (not the second wrapper); or while the engine singleton's +0x22 is set (the first two). What it held is then cleared. In those of
+Link's states with flag 0x4000 only the stick is, so a held button is still held afterward. A menu on top with flag
+0x100 starts over then: its buttons forget everything and the cursor goes to its start. The fourth wrapper always follows. A count at
+the input singleton's +0x650 keeps a wrapper as it is for as many frames.
+
+A menu without flag 0x80 has its own way of reading input (slot +0x48, `0x004B9704`), which is not ported. startup_calc_input
+compares all of this with the original's: every rule on both axes from every place of seven grids and from outside them, each
+direction, held and repeated; touch in, out, slid off and let go; none, one and many buttons.
+
 ### Not ported yet
 
 The calc task's other slots (0x0048CF74, 0x0048D008, 0x0048D01C, 0x00109630), and the teardown: the controller's

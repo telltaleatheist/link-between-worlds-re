@@ -878,7 +878,7 @@ The render task's slot +0x58, once a frame, from the method tree. In order:
 2. The counters of the first pool at `0x0070A500` (`0x004A7528`), when it has any. Nothing ported makes them.
 3. **The cameras and the lights** (`0x001312BC`), unless bit 0 of +0x214 is set.
 4. Only when the screen is not covered: `0x004C8F04` and the effects (`0x002E3DF4`) unless bit 2 is set, the scene
-   (`0x001B9410`, `0x002C329C`) unless bit 0 is, `0x004AB57C` unless bit 1 is. None is ported: each stops the program.
+   (`0x001B9410`, `0x002C329C`) unless bit 0 is, and the input (`0x004AB57C`) unless bit 1 is. "After the drawing", below.
 5. The interface's late step (`0x0012ED94`, docs/startup-world.md, "Layouts' animations") unless bit 5 is set or there is
    no interface.
 6. Each entry of the fader set's list asked whether it is finished, and taken off when it is.
@@ -1048,6 +1048,27 @@ whose model has "$scroll" (+0x36) moves its two textures: each by its own drift,
 rates at `0x0070BBA0` (its static initializer is `0x005AB0E0`), kept from -5 to 5. A filter with an animation steps it
 (`0x00169A80`, `0x00168E9C`). The holder's fade (`0x00270954`) starts a filter's 30 frames to a clear color.
 
+### After the drawing (`0x004C8F04`, `0x002E3DF4`, `0x001B9410`, `0x002C329C`, `0x004AB57C`)
+
+1. **What the effects are tied to** (`0x004C8F04`), while the singleton at `0x0070A500` has +0x298 set. Each object of its list at +0x3C is
+   stepped (`0x003524B0`). Then its ring of up to 24 links (+0x48): one whose object's count (+0x04) is 0 or less is taken out, the
+   later ones moved up; each other is placed (`0x00352034`). Neither function is ported: each stops the program, so an empty list and
+   ring go through.
+2. **The effects** (`0x002E3DF4`): docs/effects.md, "The holder's step".
+3. **The shadows** (`0x001B9410`). There are two kinds, and each has a list of what casts it. When a list holds something, and
+   +0x151 is clear, the kind's plane is shown and put in front of the camera, one unit away and 16 times its size, turned
+   as the camera is: it is what the shadow's color is painted on, over the whole picture. Its two draws join the render singleton's first list,
+   and leave it when there is nothing. The planes' colors are the first two of the area's third color list, the
+   second taking the first's when there is only one.
+4. **The views that follow a model** (`0x002C329C`, `0x002FFDE8`): each view in the holder's list looks at a point beside
+   its model, from one unit away, turned about the model's own upright by the view's angle. Its projection is made again
+   only when flag 8 asks, once. At a frame's end each is told to clear what it draws into (`0x002C2FFC`, its slot +0x10,
+   `0x002FF4C0`, not ported).
+5. **The input**: docs/input.md, "The menus' input".
+
+Ours: `Object70A500::stepLinks`, `EffectHolder::step`, `ShadowShapes::step`, `Holder2C3034::step`, `GameInput::step`.
+startup_calc_input compares them.
+
 Ours: camera_calc.cpp, light_calc.cpp, holder_50450c.cpp and filter_calc.cpp in `src/game/graphics/`. The 10 functions
 called above with no port are in one table, `gCalcParts` (calc_parts.h), each of which stops with its address, and so does
 the step of an area entry's two objects (`Object006E62DC::step`, `0x003879FC`).
@@ -1132,6 +1153,13 @@ against the original's `0x005D0FF8` run); group 0's 81 model files loaded (op `r
 initializers leave them), every allocation and call compared and each profile's slots; and `0x0019B064` on single
 profiles (op `rload`: a group-1 actor, the any-device path, a given heap, a profile already loaded, one with no files).
 One case loads the whole group (about 2.6 s; docs/startup-world.md, "What the actors' loads cost the tests").
+
+startup_calc_input (tests/objects/startup_calc_input.py and calc_input_ops.h) runs the steps after the drawing on the objects the
+whole start makes: each with menus, buttons, views, effects and links of its own, the four functions with no port answered on both sides and noted. Then the game's
+own first scene: once its fader is in, 49 calcs. The calc's own calls are ported that far. Two things under
+them are not, and stop it: the message window's hidden buttons on the interface's third step (`0x004258DC`), so the input's step
+is left out of the calcs between; and the culling thread's work (`0x00232F40`), which the calc hands over from its second frame on, so
+the test's frames don't sleep.
 
 ## What was found
 

@@ -18,6 +18,7 @@
 #include "game/sead/singleton.h"
 
 namespace sead {
+struct ControllerBase;
 class Heap;
 }
 
@@ -79,6 +80,7 @@ class ScreenCapture;
 struct UiNode;
 struct UiNode4B9A10;
 struct UiInput;
+struct UiCursor;
 
 // A node is hidden, coming in, going back out the way it came, shown or going out; each has a slot that starts it, and one
 // asked each frame (whether it has ended, for the three that end).
@@ -147,7 +149,7 @@ struct UiNode232540 : UiNode {
     LayoutHolder* m1C = nullptr;   // +0x1C: the node's layout, for the nodes that have one
 };
 
-// What a node takes input with (0x20 bytes; 0x002C0294). Its use is not ported; the names are read from how it is set up.
+// What a node takes input with (0x20 bytes; 0x002C0294; docs/input.md, "The menus' input").
 struct UiInput {
     static constexpr uint32_t k3dsSize = 0x20;
     UiInput() = default;   // 0x002C0294
@@ -157,14 +159,42 @@ struct UiInput {
     // none, flag 0x40 then set.
     void setUp(UiNode* node_, LayoutHolder* layout);
 
+    enum Flag : uint16_t {
+        kDisabled = 1, kSelected = 2, kActive = 4, kTouched = 8, kLetGo = 0x10, kSlidOff = 0x20, kHasPane = 0x40,
+        kHeld = 0x80, kRepeats = 0x100
+    };
+    void reset();                                       // 0x002C00A8: nothing held, touched or used
+    bool press(const sead::ControllerBase& pad);        // 0x002C0174: used, when it is selected and a button of its mask is pressed
+    bool pressShortcut(const sead::ControllerBase& pad);   // 0x002C020C: used, selected or not, by its other mask
+    bool selectable() const;                            // 0x005438EC: its node is shown and stays so, and it isn't disabled
+    // 0x002BFF00: whether it is touched: from a touch that starts on its pane (`first`) for as long as it stays there (`on`).
+    bool touch(bool on, bool first, const float point[2]);
+
     UiNode* node = nullptr;                   // +0x00
     nw::lyt::Pane* pane = nullptr;            // +0x04
-    uint32_t m08 = 0;                         // +0x08
+    uint32_t m08 = 0;                         // +0x08: the frames it has been touched
     uint32_t buttons = 0;                     // +0x0C: a mask
-    uint32_t m10 = 0;                         // +0x10
+    uint32_t m10 = 0;                         // +0x10: the mask that uses it from anywhere
     int8_t level = -1;                        // +0x14
     uint16_t flags = 0;                       // +0x16
     sead::TListNode<UiInput> link{this};      // +0x18: in the list of the node its node is under
+};
+
+// A menu's cursor: a place in a grid of columns and rows (docs/input.md, "The menus' input"). The size is not known: these
+// are the bytes 0x001684B8 and 0x00166720 use.
+struct UiCursor {
+    enum Rule : uint8_t { kWrap = 0, kStay = 1, kWrapOn = 2 };   // at an edge; kWrapOn moves along the other axis too
+    static constexpr uint32_t kUp = 0x110000, kDown = 0x220000, kLeft = 0x440000, kRight = 0x880000;
+
+    bool move(const sead::ControllerBase& pad);   // 0x001684B8: whether it moved
+
+    uint8_t columns = 0;                      // +0x00
+    uint8_t columnRule = kWrap;               // +0x01
+    uint8_t rows = 0;                         // +0x02
+    uint8_t rowRule = kWrap;                  // +0x03
+    int16_t startColumn = 0, startRow = 0;    // +0x04
+    int16_t column = 0, row = 0;              // +0x08
+    uint8_t flags = 0;                        // +0x0C: 1 a held direction repeats
 };
 
 // How a node plays one of a layout's animations (0xC bytes).
@@ -209,12 +239,15 @@ struct UiNode4B9A10 : UiNode1B6E04 {
     // 0x004B948C: `node` put under this one, sorted by +0x0F, highest first; its input object, when it has one, in the list of
     // them, sorted by level, a level below 0 made the count of those before it.
     void addChild(UiNode* node);
+    // slot +0x48: run in place of the menus' own input when flag 0x80 is clear (not ported)
+    virtual void slot48();   // 0x004B9704
 
     sead::IDisposer disposer;                 // +0x38 (0x0010DA7C with no heap and option 3)
     sead::OffsetList m48;                     // +0x48: its offset 4
     sead::OffsetList m58;                     // +0x58: its offset 0x18: their input objects
-    uint32_t m68 = 2, m6C = 0;                // +0x68
-    uint8_t m70;                              // +0x70
+    uint32_t m68 = 2;                         // +0x68: 4 its inputs can be touched
+    UiCursor* m6C = nullptr;                  // +0x6C
+    uint8_t m70;                              // +0x70: the wrapper of the input singleton it listens to
 };
 
 // The capture's holder (0x90 bytes; 0x0026E134, vtable 0x006D7798, its disposer's 0x006D77EC).

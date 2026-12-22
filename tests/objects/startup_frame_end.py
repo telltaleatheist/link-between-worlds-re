@@ -17,6 +17,7 @@ end of a frame") on the original's side of startup_run.py; frame_end_ops.h is ou
   'fenull what ...'   a pointer taken away: small, engine, thread, data, input, screens, home, lights, render, capnode,
                       capture, display, set (the render task's fader set), fader i, holder, buf w i (a buffer's id)
   'feent n'           n entries in the list of the holder at 0x0070BBD8, each noted as it is told
+  'feview'           one entry in that list, a view of the game's own class
   'feask h p s t'     what the console answers: HOME pressed, POWER pressed, sleep asked for the first time and later on
   'fewaits n m ...'   the GPU stays busy for n waits; the coming refreshes count screens m (1 top, 2 bottom, 3 both; f: none
                       ever, the original's endless wait)
@@ -33,7 +34,7 @@ import zlib
 
 import arm_original
 
-OPS = ('feput', 'febuf', 'feblk', 'fesel', 'felst', 'fecb', 'fenull', 'feent', 'feask', 'fewaits', 'feshow', 'fewait', 'fevb',
+OPS = ('feput', 'febuf', 'feblk', 'fesel', 'felst', 'fecb', 'fenull', 'feent', 'feview', 'feask', 'fewaits', 'feshow', 'fewait', 'fevb',
        'felist', 'festop', 'fereset', 'fepic', 'fesign', 'feloop')
 FRAMEWORK, MGR, CURSOR, END = 0x00714FA8, 0x0079CAB8, 0x00715480, 0x00715484
 SMALL, ENGINE, SAVE, INPUT, SCREENS, LIGHTS, RENDER, DISPLAY, HOLDER, PLAY = \
@@ -42,6 +43,7 @@ SHOW, WAIT, VBLANK, LIST, STOP, RESET, PICTURES, FRAME, DRAW, SELECT = \
     0x0032259C, 0x00322880, 0x0060188C, 0x006017F0, 0x00601600, 0x005FF760, 0x00601658, 0x00322460, 0x00323180, 0x005FF418
 APPEND = 0x00601468
 AT = arm_original.HEAP + 0x1E0000   # the entries' vtable, then the entries, clear of the other modules' areas
+VIEW_VTABLE = 0x006DE858   # FollowingView's (holder_2c3034.h)
 BX_LR = 0xE12FFF1E
 GX_STATE = 0x00715918   # startup_run.py's
 HOME_SIGN = 0x0012E448
@@ -209,6 +211,9 @@ class FrameEndOps:
             o.put(MGR + 0x170, stub)
         elif kind == 'feent':
             self._entries(v[0])
+        elif kind == 'feview':
+            self._entries(1)
+            o.put(AT + 0x40, VIEW_VTABLE)
         elif kind == 'feask':
             o.console = v
         elif kind == 'fewaits':

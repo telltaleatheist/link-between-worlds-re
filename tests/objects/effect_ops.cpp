@@ -197,7 +197,8 @@ void writeSystem(BlockImage& image, const EffectSystem& s) {
         w.ptr(0x20 + 4 * i, s.emitterLists[i]);
         w.ptr(0x340 + 4 * i, s.setLists[i]);
     }
-    w.bytes(0x120, s.block120, 0x100);
+    for (uint32_t i = 0; i < 64; ++i)
+        w.ptr(0x120 + 4 * i, s.drawn[i]);
     w.bytes(0x220, s.block220, 0x100);
     w.u32(0x320, addr(s.emitters));
     w.u32(0x324, s.m324);
@@ -496,11 +497,11 @@ void writeHolder(BlockImage& image, const EffectHolder& h, bool setUp) {
     for (uint32_t i = 0; i < 4; ++i) {
         const EffectPool& p = h.pools[i];
         const BlockImage::Writer x = w.sub(0xA4 + 0x14 * i);
-        x.u32(0, p.m00);
-        x.u32(4, p.count);
+        x.u32(0, uint32_t(p.used));
+        x.u32(4, uint32_t(p.count));
         x.u32(8, addr(p.entries));
-        x.u32(0xC, p.m0C);
-        x.u32(0x10, p.m10);
+        x.u32(0xC, addr(p.commands));
+        x.u32(0x10, uint32_t(p.words));
     }
     if (!setUp)
         return;

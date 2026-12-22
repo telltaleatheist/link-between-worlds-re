@@ -126,9 +126,9 @@ inline void fail(const std::string& what) {
     std::exit(2);
 }
 
-struct Entry : albw::display::Holder2C3034Entry {
+struct Entry : albw::display::FollowingView {
     uint32_t i = 0;
-    void frameEnded(bool on) override { gLog->push_back("entry:" + hx(i) + "," + hx(on)); }
+    void clear(bool on) override { gLog->push_back("entry:" + hx(i) + "," + hx(on)); }
 };
 
 struct PlayedStreetPass : albw::StreetPassMgr {};
@@ -253,6 +253,9 @@ inline void op(const std::string& line, albw::AppFramework& fw, std::vector<std:
             entries.back()->i = i;
             albw::display::Holder2C3034::sInstance->list.pushBack(&entries.back()->node);
         }
+    } else if (kind == "feview") {
+        static albw::display::FollowingView view;
+        albw::display::Holder2C3034::sInstance->list.pushBack(&view.node);
     } else if (kind == "feask") {
         for (int i = 0; i < 4; ++i)
             gConsole[i] = v.at(size_t(i));

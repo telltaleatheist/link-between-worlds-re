@@ -17,14 +17,22 @@ namespace albw {
 namespace effect {
 
 class EffectSystem;
+struct Slot288;
 
-// 0x002E3DD8 (0x14 bytes, five words cleared): a block of 8-byte entries and their count.
+// One of the sets a pool draws, with how far in front of the camera it is: the view's third row at its place, so the
+// farthest is the least.
+struct EffectEntry {
+    Slot288* set;   // +0x00
+    float depth;    // +0x04
+};
+
+// 0x002E3DD8 (0x14 bytes, five words cleared): the sets drawn together this frame, and their GPU commands.
 struct EffectPool {
-    uint32_t m00 = 0;        // +0x00
-    uint32_t count = 0;      // +0x04
-    void* entries = nullptr; // +0x08: `count` entries of 8 bytes from the current heap, left as its memory was
-    uint32_t m0C = 0;        // +0x0C
-    uint32_t m10 = 0;        // +0x10
+    int32_t used = 0;               // +0x00
+    int32_t count = 0;              // +0x04
+    EffectEntry* entries = nullptr; // +0x08: `count` entries of 8 bytes from the current heap, left as its memory was
+    uint32_t* commands = nullptr;   // +0x0C
+    int32_t words = 0;              // +0x10
 };
 
 // One of the twelve slots at +0x34: the pool it uses and a flag. The set-up writes both; bytes +5 to +7 are never
@@ -66,19 +74,29 @@ public:
     // What setUp calls at its end: start. Tests set it to stand in for the call.
     static void (*sStart)(EffectHolder* holder);
 
+    // 0x002E3DF4, from the render task's calc: unless +0xA0 or the engine singleton's +0x22 holds them, each group's sets put in
+    // their pool with their depth, then each pool's sorted and drawn into the frame's command block (docs/effects.md, "The
+    // holder's step"); the frame counted either way. Nothing while bit 0 of 0x0070A524 is set. FIX (A): with no holder the
+    // original reads through null.
+    static void step(EffectHolder* self);
+    // 0x003F8250: `set`'s commands written at `commands`, their end returned. Not ported, stops the program; the tests put their
+    // own answer in its place.
+    static uint32_t* (*sDraw)(EffectSystem* system, uint32_t* commands, Slot288* set, bool hidden);
+    static uint32_t sHold;   // 0x0070A524: cleared by the static initializer 0x005DE8E0
+
     EffectHolder(sead::Heap* disposerHeap, uint32_t address3ds);
 
     sead::SingletonDisposer<EffectHolder> singletonDisposer;   // +0x00 (vtable 0x006EF780)
     EffectSystem* system = nullptr;   // +0x10
     uint32_t m14 = 0;                 // +0x14
-    uint32_t m18 = 0;                 // +0x18
+    uint32_t m18 = 0;                 // +0x18: the frames stepped
     EffectHeap heap;                  // +0x1C: the system's heap; its sead heap (+0x20) is the one setUp makes
     EffectHeap heap2;                 // +0x24
     uint32_t heapCount = 0;           // +0x2C
     EffectHeap* heaps = nullptr;      // +0x30: the two of an EffectHeapPair
     EffectPoolUse uses[12];           // +0x34: left as the heap's memory was until setUp
-    void* blocks[2];                  // +0x94: 0x80000 bytes each at alignment 0x10, left until setUp
-    uint32_t m9C;                     // +0x9C: left until setUp
+    void* blocks[2];                  // +0x94: each other frame's commands, 0x80000 bytes each at alignment 0x10, left until setUp
+    uint32_t m9C;                     // +0x9C: the block in use; left until setUp
     uint8_t bA0 = 0;                  // +0xA0
     uint8_t bA1 = 0;                  // +0xA1
     EffectPool pools[4];              // +0xA4 (0x002E3DD8 each, through the C library's array constructor)

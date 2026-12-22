@@ -10,6 +10,7 @@
 #include "game/common/game_tables.h"
 #include "game/common/not_ported.h"
 #include "game/common/stage_object.h"
+#include "game/player/player_states.h"
 #include "game/crt/runtime_leaves.h"
 #include "game/sead/heap.h"
 #include "game/sead/resource_mgr.h"
@@ -399,6 +400,15 @@ bool Object0070FB60::part14Is(int32_t value) const {
     if (!m14)
         originalFaults(0x00556E80, "no part at Link's +0x14");
     return m14->m42 == value;
+}
+
+// 0x0053FF30. FIX (A): a state past the table (or below 0) stops; the original reads the words that lie there.
+bool Object0070FB60::stateFlag4000() const {
+    if (!m14)
+        originalFaults(0x0053FF38, "no part at Link's +0x14");
+    if (uint32_t(int32_t(m14->m42)) >= uint32_t(player::kStateCount))
+        originalFaults(0x0053FF44, "a state past the table of Link's states");
+    return (player::kStates[m14->m42].flags & 0x4000) != 0;
 }
 
 namespace {

@@ -2239,9 +2239,9 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00130930	116	unmatched		unknown	no evidence	src/game/graphics/render_singleton.cpp albw::display::RenderSingleton::removeFromList3	startup_instance_down,startup_post_filter				
 001309A4	252	unmatched		unknown	no evidence						
 00130AA0	212	honest	src/work8/lead/matched_1020/00130AA0_replace_pragma1126.c	unknown	no evidence				casts		
-00130B74	168	unmatched		unknown	no evidence						
+00130B74	168	unmatched		unknown	no evidence	src/game/graphics/render_singleton.cpp albw::display::RenderSingleton::listDraw	startup_calc_input				
 00130C1C	1240	unmatched		unknown	no evidence						
-001310F4	136	unmatched		unknown	no evidence						
+001310F4	136	unmatched		unknown	no evidence	src/game/graphics/render_singleton.cpp albw::display::RenderSingleton::unlistDraw	startup_calc_input				
 0013117C	200	honest	src/work8/lead/matched_1020/0013117C_replace_pragma1126.c	unknown	no evidence				casts		
 00131244	120	honest	src/work8/lead/matched_1020/00131244_replace_pragma1126.c	unknown	no evidence				casts		
 001312BC	3836	unmatched		unknown	no evidence	src/game/graphics/camera_calc.cpp albw::display::RenderSingleton::calc	startup_render_calc,startup_calc_draw				
@@ -3071,12 +3071,12 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0016625C	352	unmatched		unknown	no evidence						
 001663BC	164	honest	src/work8/lead/matched_1020/001663BC.cpp	unknown	no evidence				layout		
 00166460	40	honest	src/work7/gpt16/func_00166460.cpp	unknown	no evidence				layout		
-00166488	68	honest	src/work7/gpt16/func_00166488.cpp	unknown	no evidence				layout		
+00166488	68	honest	src/work7/gpt16/func_00166488.cpp	unknown	no evidence	src/game/common/ui_input.cpp albw::Object70B850::restartFor	startup_calc_input		layout		
 001664CC	160	honest	src/work8/lead/matched_1020/001664CC.cpp	unknown	no evidence	src/game/common/object_0070b850.cpp Object70B850::createInstance	startup_e_singletons		layout		
 0016656C	180	honest	src/work8/lead/matched_1020/0016656C_replace_drafter_1211.cpp	unknown	no evidence				layout		
 00166620	204	honest	src/work8/lead/matched_1020/00166620_replace_drafter_1211.cpp	unknown	no evidence				layout		
 001666EC	52	honest	src/work7/gpt16/func_001666EC.cpp	unknown	no evidence	src/game/common/object_0070b850.cpp Object70B850::deleteSingleton_			layout		
-00166720	1248	unmatched		unknown	no evidence						
+00166720	1248	unmatched		unknown	no evidence	src/game/common/ui_input.cpp albw::Object70B850::step	startup_calc_input				
 00166C00	32	honest	src/work7/gpt16/func_00166C00.cpp	game-ui	callers: all 37 callers are game-ui	src/work7/gpt16/func_00166C00.cpp (upstream source, built natively)	upstream_game_ui_1		free		
 00166C20	1216	unmatched		unknown	no evidence						
 001670E0	356	unmatched		unknown	no evidence	src/game/common/layout_holder.cpp LayoutHolder::update	startup_layout_play				
@@ -3096,7 +3096,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001682A8	324	unmatched		unknown	no evidence	src/game/common/layout_holder.cpp LayoutHolder::step	startup_layout_play				
 001683EC	72	honest	src/work8/lead/matched_1020/001683EC_replace_audit_1210.c	game-ui	callers: all 2 callers are game-ui	src/game/common/layout_holder.cpp LayoutHolder::stopAll	startup_layout_play		layout		
 00168434	132	unmatched		unknown	no evidence	src/game/common/layout_holder.h LayoutHolder::LayoutHolder	startup_game_ui_setup				
-001684B8	1236	unmatched		unknown	no evidence						
+001684B8	1236	unmatched		unknown	no evidence	src/game/common/ui_input.cpp albw::UiCursor::move	startup_calc_input				
 0016898C	980	unmatched		unknown	no evidence						
 00168D60	160	unmatched		unknown	no evidence						
 00168E00	156	honest	src/work8/lead/matched_1020/00168E00_replace_pragma1126.cpp	unknown	no evidence				layout		00168E9C
@@ -3828,7 +3828,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0019AC24	164	unmatched		unknown	no evidence						
 0019ACC8	136	honest	src/work7/ds2/f_0019ACC8.cpp	unknown	no evidence	src/game/app/game_input.cpp albw::GameInput::prepareBuffer	startup_game_input		casts		
 0019AD50	152	unmatched		unknown	no evidence						
-0019ADE8	356	unmatched		unknown	no evidence						
+0019ADE8	356	unmatched		unknown	no evidence	src/game/app/game_input.cpp albw::GameInput::follow	startup_calc_input				
 0019AF4C	256	unmatched		unknown	no evidence	src/game/app/game_input.cpp albw::GameInput::GameInput	startup_game_input				
 0019B04C	24	honest	src/work7/gpt16/func_0019B04C.cpp	unknown	no evidence	src/game/actor/actor_profile.cpp actorProfile	startup_world_singletons		free		
 0019B064	1136	unmatched		unknown	no evidence	src/game/actor/actor_profile.cpp loadActorModels	startup_world_singletons				
@@ -4288,7 +4288,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001B8EDC	1176	unmatched		unknown	no evidence	src/game/graphics/shadow_shapes.cpp ShadowShapes::setUp	startup_world_singletons				
 001B9374	104	unmatched		enemies	callers: all 4 callers are enemies						
 001B93DC	52	honest	src/work7/gpt16/func_001B93DC.cpp	unknown	no evidence	src/game/graphics/shadow_shapes.cpp ShadowShapes::deleteSingleton_			layout		
-001B9410	604	unmatched		unknown	no evidence						
+001B9410	604	unmatched		unknown	no evidence	src/game/graphics/shadow_shapes.cpp albw::display::ShadowShapes::step	startup_calc_input				
 001B966C	24	honest	src/work7/gpt16/func_001B966C.cpp	unknown	no evidence				free		
 001B9684	4	honest	src/work8/audit_reloc/fix/src/001B9684.cpp	unknown	no evidence				free		
 001B9688	212	unmatched		unknown	no evidence						
@@ -8413,14 +8413,14 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002BFB44	76	honest	src/work7/ds3/func_002BFB44_nw.cpp	unknown	no evidence				layout		
 002BFB90	96	honest	src/work7/ds3/func_002BFB90_nw.cpp	unknown	no evidence				layout		
 002BFBF0	784	unmatched		game-ui	callers: all 2 callers are game-ui						
-002BFF00	296	honest	src/work8/lead/matched_1020/002BFF00_replace_drafter_1211.cpp	unknown	no evidence				layout		
+002BFF00	296	honest	src/work8/lead/matched_1020/002BFF00_replace_drafter_1211.cpp	unknown	no evidence	src/game/common/ui_input.cpp albw::UiInput::touch	startup_calc_input		layout		
 002C0028	28	honest	src/work8/opus_tiny/f2C0028.cpp	unknown	no evidence	src/work8/opus_tiny/f2C0028.cpp (upstream source, built natively)	upstream_unknown_7		free		
 002C0044	100	honest	src/work8/lead/matched_1020/002C0044.cpp	unknown	no evidence				layout		002C00A8
-002C00A8	24	honest	src/work7/gpt17/func_002C00A8.cpp	unknown	no evidence				free		
+002C00A8	24	honest	src/work7/gpt17/func_002C00A8.cpp	unknown	no evidence	src/game/common/ui_input.cpp albw::UiInput::reset	startup_calc_input		free		
 002C00C0	20	honest	src/work7/gpt17/func_002C00C0.cpp	game-ui	callers: all 2 callers are game-ui				layout		002C00D4
 002C00D4	160	honest	src/work8/lead/matched_1020/002C00D4_replace_fwall_1127.cpp	game-ui	callers: all 22 callers are game-ui	src/game/common/layout_holder.cpp UiInput::setUp	startup_message_window		layout		
-002C0174	152	honest	src/work8/lead/matched_1020/002C0174_replace_drafter_1211.cpp	unknown	no evidence				layout		
-002C020C	136	honest	src/work8/lead/matched_1020/002C020C_replace_drafter_1211.cpp	unknown	no evidence				layout		
+002C0174	152	honest	src/work8/lead/matched_1020/002C0174_replace_drafter_1211.cpp	unknown	no evidence	src/game/common/ui_input.cpp albw::UiInput::press	startup_calc_input		layout		
+002C020C	136	honest	src/work8/lead/matched_1020/002C020C_replace_drafter_1211.cpp	unknown	no evidence	src/game/common/ui_input.cpp albw::UiInput::pressShortcut	startup_calc_input		layout		
 002C0294	48	honest	src/work7/gpt17/func_002C0294.cpp	game-ui	callers: all 25 callers are game-ui	src/game/common/object_0070b800.h UiInput::UiInput	startup_message_window		free		
 002C02C4	1652	unmatched		unknown	no evidence						
 002C0938	380	unmatched		game-ui	vtable: 9 labelled in its table(s) agree						
@@ -8453,7 +8453,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002C3098	28	unmatched		unknown	no evidence						
 002C30B4	52	honest	src/work8/lead/matched_1020/002C30B4_replace_prov1.cpp	unknown	no evidence	src/game/graphics/holder_2c3034.cpp Holder2C3034::deleteSingleton_ (the singleton disposer's destructor)	startup_messages		layout		
 002C30E8	436	unmatched		unknown	no evidence						
-002C329C	44	honest	src/work7/gpt17/func_002C329C.cpp	unknown	no evidence				layout		
+002C329C	44	honest	src/work7/gpt17/func_002C329C.cpp	unknown	no evidence	src/game/graphics/holder_2c3034.cpp albw::display::Holder2C3034::step	startup_calc_input		layout		
 002C32C8	60	honest	src/work7/ds3/func_002C32C8.cpp	unknown	no evidence				free		
 002C3304	408	unmatched		unknown	no evidence	src/game/graphics/holder_2c3034.cpp Holder2C3034::Holder2C3034	startup_messages				
 002C349C	8	honest	src/work5/templater/gen/func_002C349C.cpp	unknown	no evidence				layout		002C34A4
@@ -8979,11 +8979,11 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002E3608	20	honest	src/work7/gpt17/func_002E3608.cpp	unknown	no evidence	src/work7/gpt17/func_002E3608.cpp (upstream source, built natively)	upstream_unknown_8		free		
 002E361C	708	unmatched		unknown	no evidence						
 002E38E0	176	honest	src/work8/lead/matched_1020/002E38E0.cpp	unknown	no evidence	src/game/effect/effect_holder.cpp EffectHolder::createInstance	startup_effect_holder		layout		
-002E3990	36	honest	src/work7/ds7/hid/f3cmp_b.cpp	unknown	no evidence	src/work7/ds7/hid/f3cmp_b.cpp (upstream source, built natively)	upstream_unknown_8		free		
+002E3990	36	honest	src/work7/ds7/hid/f3cmp_b.cpp	unknown	no evidence	src/game/effect/effect_holder.cpp albw::effect::compareDepth (inlined)	startup_calc_input		free		
 002E39B4	52	honest	src/work7/gpt17/func_002E39B4.cpp	unknown	no evidence				layout		
 002E39E8	1008	unmatched		unknown	no evidence						
 002E3DD8	28	honest	src/work7/ds7/hid/auto_002e3dd8_0.cpp	unknown	no evidence	src/work7/ds7/hid/auto_002e3dd8_0.cpp (upstream source, built natively)	upstream_unknown_8		free		
-002E3DF4	1328	unmatched		unknown	no evidence						
+002E3DF4	1328	unmatched		unknown	no evidence	src/game/effect/effect_holder.cpp albw::effect::EffectHolder::step	startup_calc_input				
 002E4324	124	honest	src/work8/lead/matched_1020/002E4324_replace_pragma1126.c	unknown	no evidence				casts		
 002E43A0	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_8		free		
 002E43A4	36	honest	src/work7/gpt25/best/func_002E43A4_nw.cpp	unknown	no evidence				free		
@@ -9324,7 +9324,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002FF74C	132	unmatched		unknown	no evidence						
 002FF7D0	212	unmatched		unknown	no evidence						
 002FF8A4	1348	unmatched		unknown	no evidence						
-002FFDE8	472	unmatched		unknown	no evidence						
+002FFDE8	472	unmatched		unknown	no evidence	src/game/graphics/holder_2c3034.cpp albw::display::FollowingView::step	startup_calc_input				
 002FFFC0	4	honest	src/work8/audit_reloc/fix/src/002FFFC0.cpp	unknown	no evidence				free		
 002FFFC4	100	unmatched		unknown	no evidence						
 00300028	44	unmatched		unknown	no evidence	src/game/crt/c_string.cpp boundedFormat, src/game/sead/safe_string.h (the host's vsnprintf)	startup_room_music,startup_layout			thumb	
@@ -13412,7 +13412,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003F6EC0	192	unmatched		unknown	no evidence	src/game/effect/effect_resource.cpp EffectResource::EffectResource	startup_effect_resource,startup_render_setup				
 003F6F80	4	honest	src/work8/lead/matched_1020/003F6F80.cpp	unknown	no evidence	src/game/effect/effect_resource.cpp EffectResource::release	startup_effect_resource		free		
 003F6F84	56	unmatched		unknown	no evidence						
-003F6FBC	56	honest	src/work8/lead/matched_1020/003F6FBC.cpp	unknown	no evidence	src/work8/lead/matched_1020/003F6FBC.cpp (upstream source, built natively)	upstream_unknown_11		free		
+003F6FBC	56	honest	src/work8/lead/matched_1020/003F6FBC.cpp	unknown	no evidence	src/game/effect/effect_system.cpp albw::effect::EffectSystem::startFrame	startup_calc_input		free		
 003F6FF4	1984	unmatched		unknown	no evidence	src/game/effect/effect_system.cpp albw::effect::EffectSystem::setUp	startup_effect_setup				
 003F77B4	856	unmatched		unknown	no evidence	src/game/effect/effect_frame.cpp albw::effect::updateEmitter	effect_frame_update,effect_update_shapes				003F7B0C
 003F7B0C	220	honest	src/work8/opus6/003F7B0C.cpp	unknown	no evidence	src/game/effect/effect_frame.cpp albw::effect::killEmitter	effect_frame_lists,effect_frame_update		layout		
@@ -13639,7 +13639,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00407524	20	honest	src/work5/templater/gen/func_00407524.cpp	unknown	no evidence	src/work5/templater/gen/func_00407524.cpp (upstream source, built natively)	upstream_unknown_11		free		
 00407538	592	unmatched		unknown	no evidence						
 00407788	92	honest	src/work8/lead/matched_1020/00407788.c	unknown	no evidence	src/work8/lead/matched_1020/00407788.c (upstream source, built natively)	upstream_unknown_11		free		
-004077E4	156	honest	src/work8/lead/matched_1020/004077E4_replace_drafter_1211.cpp	unknown	no evidence				free		
+004077E4	156	honest	src/work8/lead/matched_1020/004077E4_replace_drafter_1211.cpp	unknown	no evidence	src/game/common/ui_input.cpp albw::onPane	startup_calc_input		free		
 00407880	28	honest	src/work7/ds5/func_00407880.cpp	unknown	no evidence	src/game/sound/sound_system.cpp SoundSystem::setUpActor	gamesound_limits		layout		0040789C
 0040789C	96	honest	src/work8/lead/matched_1020/0040789C_replace_pragma1126.c	unknown	no evidence	src/game/sound/sound_entries.cpp Part10C428::initialize	gamesound_limits		casts		
 004078FC	64	honest	src/work7/ds5/func_004078FC.cpp	unknown	no evidence	src/game/sound/sound_entries.cpp albw::sound::Part10C428::setupSound	gamesound_limits,sound_3d_start		layout		
@@ -16843,7 +16843,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004AB348	392	unmatched		unknown	no evidence						
 004AB4D0	120	honest	src/work8/opus_tp3b/func_004AB4D0.cpp	unknown	no evidence	src/game/input/pause_menu.cpp PauseMenuHolder::createInstance	startup_e_singletons		layout		
 004AB548	52	honest	src/work7/gpt28/func_004AB548.cpp	unknown	no evidence	src/game/input/pause_menu.cpp PauseMenuHolder::deleteSingleton_			layout		
-004AB57C	116	unmatched		unknown	no evidence						
+004AB57C	116	unmatched		unknown	no evidence	src/game/app/game_input.cpp albw::GameInput::step	startup_calc_input				
 004AB5F0	8	honest	src/work5/templater/gen/func_004AB5F0.cpp	unknown	no evidence				layout		
 004AB5F8	176	honest	src/work8/lead/matched_1020/004AB5F8_replace_pragma1126.c	unknown	no evidence				casts		
 004AB6A8	96	unmatched		unknown	no evidence						
@@ -17254,7 +17254,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004C8DE8	40	honest	src/work8/nm2/c004C8DE8/vA.cpp	unknown	no evidence				layout		
 004C8E10	192	unmatched		unknown	no evidence	src/game/common/object_0070a500.cpp albw::Object70A500::createInstance	startup_h_tasks				
 004C8ED0	52	honest	src/work7/gpt20/func_004C8ED0.cpp	unknown	no evidence				layout		
-004C8F04	416	unmatched		unknown	no evidence						
+004C8F04	416	unmatched		unknown	no evidence	src/game/common/object_0070a500.cpp albw::Object70A500::stepLinks	startup_calc_input				
 004C90A4	40	honest	src/work7/gpt28/func_004C90A4.cpp	unknown	no evidence				layout		
 004C90CC	28	honest	src/work7/gpt28/func_004C90CC.cpp	unknown	no evidence				layout		
 004C90E8	224	unmatched		unknown	no evidence						
@@ -17456,7 +17456,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004D8650	716	unmatched		enemies	sandwich-wide: 27 unlabelled between 004D7538 and 004D9310						
 004D891C	156	unmatched		enemies	sandwich-wide: 27 unlabelled between 004D7538 and 004D9310						
 004D89B8	208	unmatched		enemies	sandwich-wide: 27 unlabelled between 004D7538 and 004D9310						
-004D8A88	100	honest	src/work8/perm_server/004D8A88_match_dh.cpp	enemies	sandwich-wide: 27 unlabelled between 004D7538 and 004D9310				free		
+004D8A88	100	honest	src/work8/perm_server/004D8A88_match_dh.cpp	enemies	sandwich-wide: 27 unlabelled between 004D7538 and 004D9310	src/game/graphics/holder_2c3034.cpp albw::display::FollowingView::step (inlined)	startup_calc_input		free		
 004D8AEC	128	honest	src/work8/lead/matched_1020/004D8AEC_replace_pragma1126.c	unknown	no evidence	src/game/player/effect_slots.cpp albw::player::mtx34_rotate_y_at	link_slots_arrow		casts		
 004D8B6C	248	unmatched		enemies	sandwich-wide: 27 unlabelled between 004D7538 and 004D9310						
 004D8C64	4	honest	src/work7/ds7/hid_empty.cpp	enemies	sandwich-wide: 27 unlabelled between 004D7538 and 004D9310	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_enemies_6		free		
@@ -18756,7 +18756,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00520884	260	honest	src/work7/ds7/chain3base.cpp	unknown	no evidence				layout		
 00520988	260	honest	src/work7/ds7/chain3base.cpp	unknown	no evidence				layout		
 00520A8C	188	honest	src/work8/lead/matched_1020/00520A8C_replace_pragma1126.c	unknown	no evidence	src/game/common/fader_set.cpp albw::FaderSet::covered	startup_render_calc		casts		
-00520B48	60	honest	src/work8/lead/matched_1020/00520B48_replace_pragma1126.c	unknown	no evidence				casts		
+00520B48	60	honest	src/work8/lead/matched_1020/00520B48_replace_pragma1126.c	unknown	no evidence	src/game/common/fader_set.cpp albw::FaderSet::busy	startup_calc_input		casts		
 00520B84	20	honest	src/work5/templater/gen/func_00520B84.cpp	unknown	no evidence				layout		
 00520B98	260	honest	src/work7/ds7/chain3base.cpp	unknown	no evidence	C++ dynamic_cast (src/game/sead/resource_mgr.h, the load's check of what the factory made)	startup_layout_archive		layout		
 00520C9C	340	honest	src/work7/ds7/chain4base.cpp	unknown	no evidence				layout		
@@ -19453,8 +19453,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0053FEE8	8	honest	src/work8/nm1/fh_0053FEE8.cpp	unknown	no evidence				layout		0053FEF0
 0053FEF0	28	honest	src/work8/nm1/real53FEE8.cpp	unknown	no evidence				layout		
 0053FF0C	36	honest	src/work7/gpt21/func_0053FF0C.cpp	unknown	no evidence				free		
-0053FF30	8	honest	src/work8/nm2/fwd/f_0053FF30.cpp	unknown	no evidence				layout		0053FF38
-0053FF38	32	honest	src/work8/auto/var/v_0053FF38_from_0053F910.cpp	unknown	no evidence				free		
+0053FF30	8	honest	src/work8/nm2/fwd/f_0053FF30.cpp	unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070FB60::stateFlag4000 (runs on into 0x0053FF38)	startup_calc_input		layout		0053FF38
+0053FF38	32	honest	src/work8/auto/var/v_0053FF38_from_0053F910.cpp	unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070FB60::stateFlag4000 (with 0x0053FF30)	startup_calc_input		free		
 0053FF58	180	honest	src/work8/lead/matched_1020/0053FF58_replace_pragma1126.c	unknown	no evidence				layout		
 0054000C	60	honest	src/work7/ds7/probe_batch2.cpp	unknown	no evidence				layout		
 00540048	60	honest	src/work8/lead/matched_1020/00540048_replace_pragma1126.c	unknown	no evidence				casts		
@@ -19558,7 +19558,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0054377C	8	honest	src/work5/templater/gen/func_0054377C.cpp	game-ui	vtable: 33 labelled in its table(s) agree	src/work5/templater/gen/func_0054377C.cpp (upstream source, built natively)	upstream_game_ui_3		free		
 00543784	340	honest	src/work7/ds7/chain4base.cpp	unknown	no evidence				layout		
 005438D8	20	honest	src/work5/templater/gen/func_005438D8.cpp	unknown	no evidence				layout		
-005438EC	48	honest	src/work7/gpt29/func_005438EC.cpp	unknown	no evidence				layout		
+005438EC	48	honest	src/work7/gpt29/func_005438EC.cpp	unknown	no evidence	src/game/common/ui_input.cpp albw::UiInput::selectable	startup_calc_input		layout		
 0054391C	1016	unmatched		unknown	no evidence						
 00543D14	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence	src/game/graphics/model_instance2.cpp MeshDraw2::MeshDraw2 (dynamic_cast<ModelInstance2*>)	startup_model_instance_two		layout		
 00543DC8	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence				layout		
@@ -20489,7 +20489,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 005689FC	100	unmatched		unknown	no evidence						
 00568A60	8	honest	src/work4/agent5/b6/func_001E6948.cpp	unknown	no evidence	src/work4/agent5/b6/func_001E6948.cpp (upstream source, built natively)	upstream_unknown_16		free		
 00568A68	60	honest	src/work7/ds7/probe_batch15.cpp	unknown	no evidence	src/game/layout/drawer_picture.cpp FontDrawer::picture	startup_layout_pictures		layout		
-00568AA4	144	honest	src/work8/lead/matched_1020/00568AA4.cpp	unknown	no evidence				free		
+00568AA4	144	honest	src/work8/lead/matched_1020/00568AA4.cpp	unknown	no evidence	src/game/layout/drawer.cpp nw::lyt::Pane::cornerFromOrigin, and src/game/common/ui_input.cpp albw::onPane	startup_calc_input		free		
 00568B34	8	honest	src/work4/agent5/b6/func_001E6948.cpp	unknown	no evidence	src/work4/agent5/b6/func_001E6948.cpp (upstream source, built natively)	upstream_unknown_16		free		
 00568B3C	16	honest	src/work7/gpt21/func_00568B3C.cpp	unknown	no evidence	src/game/layout/text_box.cpp nw::lyt::GameTextBox::readUserData (the count)	startup_layout_user_data		layout		
 00568B4C	12	honest	src/work5/templater/gen/func_00568B4C.cpp	unknown	no evidence	src/game/layout/pane.h Pane::typeInfo3ds	startup_game_ui_setup		free		
