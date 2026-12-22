@@ -3314,6 +3314,59 @@ def e_singletons(c):
     startup_run.run(c, 'startup_e_singletons', cases, waive=E_WAIVE, functions=E_FUNCTIONS)
 
 
+# Start-up H1 (docs/render-task.md, "Start-up H"): the singleton at 0x0070A500 and its set-up, the fader set, and the
+# fader tasks its factories make.
+H_FUNCTIONS = [(0x004C8E10, 192), (0x004C86E8, 36), (0x004C870C, 0x348), (0x004A3B28, 208), (0x004A3734, 84),
+               (0x004A2704, 68), (0x004A261C, 52), (0x004A25E4, 56), (0x004A6C98, 52), (0x004B070C, 16),
+               (0x004A6C60, 56), (0x00120024, 0x374), (0x004A7548, 184), (0x004A72B4, 64), (0x004A6D24, 68),
+               (0x0014A250, 192), (0x00688420, 56), (0x0037AD48, 0x48), (0x006885D8, 56), (0x003BCA74, 0x78),
+               (0x00688490, 56), (0x003A0528, 0x7C), (0x006884C8, 56), (0x003AA5D0, 0x33C), (0x003BC2F0, 216),
+               (0x00688648, 0x3C), (0x003C21F4, 132), (0x00688690, 0x58), (0x00688500, 56), (0x003AF0E4, 160),
+               (0x00688700, 56), (0x003C49EC, 180), (0x00688610, 56), (0x003C209C, 172), (0x00688738, 56),
+               (0x00429DF4, 180), (0x00688538, 0x50), (0x0068828C, 0x68), (0x006885A0, 56), (0x003BC894, 0x40),
+               (0x006883E8, 56), (0x0034B60C, 0x50)]
+# Each function's code alone: the texts after it (its names, read with `add rX, pc`) are not code.
+# Room left in the task's heap when each of the singleton's and its set-up's 22 blocks is asked for (each with its
+# 0x10-byte header), so that block is the first with no room.
+H_ROOM = (0, 0x2AC, 0x2FC, 0x4E14, 0x4E34, 0x4E84, 0x4EA0, 0x4F10, 0x4F2C, 0x5004, 0x5020, 0x50F8, 0x5114, 0x5174,
+          0x5190, 0x51F0, 0x520C, 0x541C, 0x5430, 0x5468, 0x9C80, 0x9CA0)
+H_WAIVE = (
+    _w('0x004C8E10 builds its array of 0x18 slots in place (0x00100118 on the singleton\'s own +0x58): never null',
+       (0x004C8EA8, 'failed'), (0x004C8EAC, 'failed')) +
+    _w('the light names\' guard (0x00709E18) is taken by 0x00100174, which on the 3DS\'s one thread answers not 0 at '
+       'its first ask', (0x00120054, 'held')) +
+    _w('0x003AA5D0 makes its six states\' tables with the count a constant (6): the loops\' counts are never 0 or odd',
+       (0x003AA68C, 'held'), (0x003AA698, 'failed'), (0x003AA6B0, 'held'), (0x003AA6E8, 'held'),
+       *[(a, 'run') for a in range(0x003AA69C, 0x003AA6AC, 4)]) +
+    _w('the circle wipe\'s and the loading fader\'s returns come after 0x004B9958, a stop until G-b (ALBW-283)',
+       *[(a, 'run') for a in (0x003BCAE0, 0x003BCAE4, 0x003BCAE8, 0x003A0598, 0x003A059C, 0x003A05A0)]))
+# The 3DS sizes of the tasks factories 1 to 14 make.
+H_TASK_SIZES = (0x1EC, 0x1F0, 0x2D8, 0x320, 0x208, 0x208, 0x1F0, 0x1F0, 0x1F0, 0x1F0, 0x210, 0x1EC, 0x2FC, 0x2D4)
+
+
+@test('startup_h_tasks', sources=startup_run.SOURCES + ME)
+def h_tasks(c):
+    """Start-up H1's pieces each made against the original after main, the run and a task's heap
+    (tests/objects/startup_render.py): the singleton at 0x0070A500 (0x004C8E10) and its set-up's pools and name lists
+    (0x004C870C), the fader set (0x0014A250), and each of the 14 fader tasks its table's factories make; in heaps with
+    and without room."""
+    base = ['run', 'rtask 80000']
+    # The set-up reads the effect system from the effect holder (0x0070A518): made and set up, made only, and none.
+    held = ['run', 'eheap 200000', 'ehold', 'emake 1 1', 'rtask 80000']
+    cases = [(NORMAL, held + ['r70a']), (NORMAL, held + ['r70a', 'r70a']), (NORMAL, held[:3] + ['rtask 80000', 'r70a']),
+             (NORMAL, base + ['r70a'])]
+    cases += [(NORMAL, base + ['rfaders']), (NORMAL, base + ['rfaders', 'rfaders']), (NORMAL, base + ['rfill 0', 'rfaders'])]
+    cases += [(NORMAL, held + ['rfill %x' % k, 'r70a']) for k in H_ROOM]
+    cases += [(NORMAL, base + ['rfmk %x' % i]) for i in range(1, 15)]
+    # No room for the task, and room for the task alone.
+    cases += [(NORMAL, base + ['rfill 0', 'rfmk %x' % i]) for i in range(1, 15)]
+    cases += [(NORMAL, base + ['rfill %x' % (n + 0x10), 'rfmk %x' % i]) for i, n in enumerate(H_TASK_SIZES, 1)]
+    # The loading fader (factory 4) with room for the task and each of its capture's blocks, its states' tables and
+    # its names in turn.
+    cases += [(NORMAL, base + ['rfill %x' % k, 'rfmk 4']) for k in range(0x340, 0x700, 0x10)]
+    startup_run.run(c, 'startup_h_tasks', cases, waive=H_WAIVE, functions=H_FUNCTIONS)
+
+
 # The effect system's set-up (docs/effects.md).
 EFFECT_FUNCTIONS = [(0x003F8600, 96), (0x003F8500, 24), (0x003F6FF4, 1984), (0x003E70C8, 452), (0x003ECB98, 208),
                     (0x003F3600, 104), (0x001DB4F4, 16), (0x001DB4E4, 16), (0x003E7050, 120), (0x005648E4, 8),

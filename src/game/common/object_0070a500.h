@@ -1,0 +1,182 @@
+// The 0x29C-byte singleton the render task's prepare makes at 0x0070A500 (0x004C8E10) and then sets up (0x004C870C):
+// two pools of entries with their bit sets, and the name lists the game looks things up by: the twelve pause groups
+// ("Default", "Join_Dark" ...), the 25 ground materials ("Ground", "Soil" ...), ten options ("Option_0" to "Option_9")
+// and the 64 light settings ("FieldLight" ...). docs/render-task.md, "Start-up H". The binary has no type names for
+// these; the names are ours.
+#ifndef ALBW_GAME_COMMON_OBJECT_0070A500_H
+#define ALBW_GAME_COMMON_OBJECT_0070A500_H
+
+#include <cstdint>
+
+#include "game/sead/safe_string.h"
+#include "game/sead/singleton.h"
+
+namespace sead {
+class Heap;
+}
+
+namespace albw {
+
+namespace effect {
+class EffectSystem;
+}
+
+// A list of names, each with a number (0xC bytes): its most entries, its count and the pairs, from a heap. 0x004A261C
+// makes it and 0x004A25E4 adds to it; 0x004A6C98 and 0x004A6C60 are the same code for the lists looked up the other
+// way (by number).
+struct NameList {
+    static constexpr uint32_t k3dsSize = 0xC;
+    struct Pair {
+        const char* name;   // +0x00
+        int32_t number;     // +0x04
+    };
+    // 0x004A261C (0x004A6C98): the pairs from `heap` (the current heap when null); none when it has no room.
+    NameList(int32_t most_, sead::Heap* heap);
+    // 0x004A25E4 (0x004A6C60): the pair put at the count, which goes up; there is no check against the most. `code`
+    // is the one of the two the caller calls, for the address a write through null faults at.
+    void add(const char* name, int32_t number, uint32_t code);
+
+    int32_t most;            // +0x00
+    int32_t count = 0;       // +0x04
+    Pair* pairs = nullptr;   // +0x08
+};
+
+// A set of words, all 0, kept for an owner (0x10 bytes; vtable 0x006F7E34 from 0x004A2704, 0x006F7FD8 from 0x004A6D24).
+struct WordSet {
+    static constexpr uint32_t k3dsSize = 0x10;
+    // 0x004A2704 (0x004A6D24): `count` words from `heap`, cleared (0x001164F4).
+    WordSet(uint32_t vtable_, const void* owner_, sead::Heap* heap, int32_t count_);
+
+    uint32_t vtable;            // +0x00
+    int32_t count;              // +0x04
+    uint32_t* words = nullptr;  // +0x08
+    const void* owner;          // +0x0C
+};
+
+// An entry of the first pool (0x40 bytes; 0x004A3734).
+struct PoolEntry40 {
+    static constexpr uint32_t k3dsSize = 0x40;
+    PoolEntry40();
+    uint32_t m00, m04;          // +0x00
+    uint32_t m18, m1C, m20;     // +0x18
+    float m28, m2C, m30;        // +0x28: 0.0 (0x006A8B44)
+    float m34;                  // +0x34: 1.0 (0x006A8B40)
+    uint32_t m38, m3C;          // +0x38
+};
+
+// An entry of the second pool (0x48 bytes; 0x004A72B4).
+struct PoolEntry48 {
+    static constexpr uint32_t k3dsSize = 0x48;
+    PoolEntry48();
+    uint32_t m00, m04, m08, m0C, m10;
+    int32_t m14;                // -1
+    uint8_t m18;
+    uint32_t m1C, m20;
+    uint8_t m24;
+    uint32_t m3C, m40, m44;
+};
+
+// The first pool (0x40 bytes, vtable 0x006F7E40; 0x004A3B28): an empty list, `count` entries from the heap behind an
+// array cookie, and a word set of 16.
+struct Pool40 {
+    static constexpr uint32_t k3dsSize = 0x40;
+    // 0x004A3B28: the sixth argument (0x320 from the set-up) is not read.
+    Pool40(effect::EffectSystem* system_, sead::Heap* heap, int32_t count_);
+
+    void* listNext;                   // +0x04: the list's head, pointing at itself
+    void* listPrev;                   // +0x08
+    int32_t listCount = 0;            // +0x0C
+    uint32_t m10 = 0;                 // +0x10
+    PoolEntry40* entries = nullptr;   // +0x14: after its cookie (0x40, the count)
+    int32_t count;                    // +0x18
+    uint32_t m1C = 0;                 // +0x1C
+    effect::EffectSystem* system;     // +0x20
+    uint32_t m24 = 0;                 // +0x24
+    NameList* groups = nullptr;       // +0x28: the singleton's +0x14, stored by its set-up
+    WordSet* bits = nullptr;          // +0x2C
+    uint32_t m30 = 0;                 // +0x30
+    void* m38 = nullptr;              // +0x38: the singleton's +0x24, stored by its set-up
+    uint8_t m3C = 0;                  // +0x3C
+};
+
+// The second pool (0x28 bytes, vtable 0x006F7FE4; 0x004A7548): an empty list, 256 entries behind a cookie, a word set
+// of 16.
+struct Pool48 {
+    static constexpr uint32_t k3dsSize = 0x28;
+    explicit Pool48(sead::Heap* heap);   // 0x004A7548: its third argument is not read
+
+    void* listNext;                   // +0x04
+    void* listPrev;                   // +0x08
+    int32_t listCount = 0;            // +0x0C
+    uint32_t m10 = 0;                 // +0x10
+    PoolEntry48* entries = nullptr;   // +0x14
+    int32_t count = 0x100;            // +0x18
+    uint32_t m1C = 0;                 // +0x1C
+    WordSet* bits = nullptr;          // +0x20
+    uint32_t m24 = 0;                 // +0x24
+};
+
+// The ten options' names (sead::SafeStrings at 0x00735DE4, "Option_0" to "Option_9"), as the static initializer
+// 0x0059A5F8 makes them.
+extern const sead::SafeString kOptionNames[10];
+// 0x00120024: the light setting `index`'s name, from a table of 64 (sead::SafeStrings at 0x00735044) made on the first
+// call behind its guard word (0x00709E18, set by the C library's 0x00100174 and never set back).
+sead::SafeString lightSettingName(int32_t index);
+extern uint32_t gLightNamesGuard;            // 0x00709E18
+extern sead::SafeString gLightNames[64];     // 0x00735044
+// 0x004B070C: the ground material `index`'s name (the table at 0x00709B0C, 25 names).
+const char* groundMaterialName(uint32_t index);
+
+class Object70A500 {
+public:
+    static constexpr uint32_t k3dsSize = 0x29C;
+
+    static Object70A500* sInstance;                                    // 0x0070A500
+    static sead::SingletonDisposer<Object70A500>* sSingletonDisposer_;   // 0x0070A504
+    // 0x004C8E10: made once in `heap` (the current heap when null); with no room, null.
+    static Object70A500* createInstance(sead::Heap* heap);
+    // 0x004C8ED0, the disposer's destructor past its check: the instance let go.
+    static void deleteSingleton_();
+
+    // Inlined in 0x004C8E10, after the disposer.
+    Object70A500(sead::Heap* disposerHeap, uint32_t address3ds);
+
+    // 0x004C870C: the pools and the name lists, from the current heap and `heap`; its third argument is not read.
+    void setUp(sead::Heap* heap);
+
+    // An element of the array at +0x58 (0x18 bytes; 0x004C86E8 makes each).
+    struct Slot {
+        static constexpr uint32_t k3dsSize = 0x18;
+        // +0x00 to +0x07 are left as the heap had them
+        float m08 = 0.0f, m0C = 0.0f, m10 = 0.0f;   // +0x08
+        float m14 = 1.0f;                           // +0x14
+    };
+
+    sead::SingletonDisposer<Object70A500> singletonDisposer;   // +0x00 (vtable 0x006F8070)
+    Pool40* pool40 = nullptr;              // +0x10
+    NameList* groups = nullptr;            // +0x14: "Default" ... "StopWallIn" to 0 ... 11
+    NameList* materials = nullptr;         // +0x18: each ground material's name to its number
+    NameList* options = nullptr;           // +0x1C
+    NameList* lights = nullptr;            // +0x20
+    uint32_t* m24 = nullptr;               // +0x24: a 4-byte object, its vtable 0x006D2490 (none with no room)
+    // +0x28: an object's vtable (0x006E36FC); its +0x2C is left as the heap's memory was
+    uint32_t m28 = 0x006E36FC;             // +0x28
+    Pool48* pool48 = nullptr;              // +0x30
+    NameList* materialsByNumber = nullptr; // +0x34
+    NameList* optionsByNumber = nullptr;   // +0x38
+    // +0x3C: an empty list's head (its two links at itself, its count 0)
+    void* listNext = &listNext;            // +0x3C
+    void* listPrev = &listNext;            // +0x40
+    int32_t listCount = 0;                 // +0x44
+    // +0x48: an array over the slots: its buffer, its most (0x18), its count and a word
+    Slot* buffer = slots;                  // +0x48
+    int32_t most = 0x18;                   // +0x4C
+    int32_t count = 0;                     // +0x50
+    uint32_t m54 = 0;                      // +0x54
+    Slot slots[0x18];                      // +0x58
+    uint8_t m298 = 0;                      // +0x298
+};
+
+}  // namespace albw
+
+#endif

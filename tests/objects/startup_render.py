@@ -156,6 +156,12 @@ docs/render-task.md) on the original's side of startup_run.py, after main and th
                      identity is made (0x003E2134) when i is 1: its address; every
                      block the call made, the instance words, the identity matrices and their guards when made the
                      first time, and the stereo settings when read the first time
+  'r70a'             the singleton at 0x0070A500 made with no heap (0x004C8E10) and set up with the task's heap
+                     (0x004C870C), that heap current: its address and its six name lists' texts; every block the
+                     calls made (each pair's name word left out), the instance words and the light names' guard
+  'rfaders'          the fader set made with no heap (0x0014A250), the task's heap current: the blocks made, its words
+  'rfmk i'           the fader set's factory i (the table at 0x00796774) given the task's heap: the task's address
+                     and the blocks made
 
 0x00504ED0's part that runs the GPU (0x00504F4C to 0x00505058) is the renderer's on our side: the original's is
 skipped and logged as 'V<dst>,<size>,<the bytes>'.
@@ -167,7 +173,7 @@ import block_compare
 import startup_scene
 import startup_sound
 
-OPS = ('rtask', 'rprep', 'rpwire', 'rinst', 'rmk', 'rvp', 'rslot', 'rmt', 'rpos', 'rtgt', 'rvram', 'rcur', 'rhold', 'rreset', 'rtab',
+OPS = ('rtask', 'rprep', 'rpwire', 'rinst', 'r70a', 'rfaders', 'rfmk', 'rmk', 'rvp', 'rslot', 'rmt', 'rpos', 'rtgt', 'rvram', 'rcur', 'rhold', 'rreset', 'rtab',
        'rsym', 'runi', 'rfind', 'rfill', 'rgx', 'rsing', 'rcfg', 'rm1c', 'rcull', 'rsleep', 'rpskip', 'rasset', 'rdata', 'renv', 'rsw', 'rclr', 'rfset', 'rdef', 'rlcut', 'rlight', 'rlbuf', 'rlent', 'rltab', 'rcam', 'rshd', 'rnames', 'rgrp', 'rload', 'rshw',
        'rlword', 'rlbyte', 'rlname', 'rlredo', 'rlstate', 'rlblend', 'rlyo', 'rlyt', 'rarc', 'rshb', 'rlytn',
        'rtop', 'rfont', 'rpause', 'r850', 'r898', 'rpage', 'rshow', 'rff', 'rgui',
@@ -262,7 +268,8 @@ def prepare_statics(o):
     3DS runs them before main (docs/startup-world.md, "The static initializers each step reads"): the actors'
     profiles (the 388 that call 0x0019B51C) and names (0x005D0FF8), the shadow shapes' names (0x005CDBA8), and the
     pause menu's rectangle, texts, default view and the pointer not on the panel (0x005E6138, 0x005C25FC,
-    0x005EDD90). `o` is startup_run's original side, before main."""
+    0x005EDD90), the ten options' names (0x0059A5F8) and the fader set's factories (0x005A7CEC). `o` is
+    startup_run's original side, before main."""
     table, profiles = _profiles(o.code)
     o.o.write(PROFILES, table)
     for at, data in profiles:
@@ -272,6 +279,8 @@ def prepare_statics(o):
     o.call(PAUSE_INIT, [])
     o.call(VIEW_INIT, [])
     o.call(INVALID_POINTER_INIT, [])
+    o.call(OPTIONS_INIT, [])
+    o.call(FADER_TABLE_INIT, [])
 
 
 VIEWPORT, NEW, NEW_IN = 0x0016E5A0, 0x0010BAB4, 0x0010CEE0
@@ -288,8 +297,15 @@ STOPS = [0x00387E0C, 0x00387D10, 0x00300780, 0x0030059C, 0x00270920, 0x00272DC0,
          # the layout archives' factory's resource (0x006892D0, its newResource_; ALBW-280)
          0x006892D0,
          # the lights' state handlers not ported (light_ctrl.cpp)
-         0x0026F81C, 0x0026F550, 0x0026FCC0, 0x0026F67C, 0x0026F8A4, 0x0026F654]
+         0x0026F81C, 0x0026F550, 0x0026FCC0, 0x0026F67C, 0x0026F8A4, 0x0026F654,
+         # start-up H1's calls into the layouts (H2, ALBW-276; G-b, ALBW-283): the layout task's factory, the circle
+         # wipe's and the loading fader's layouts, and the layouts given to the singleton at 0x0070B800
+         0x006883B0, 0x00462CB0, 0x0043BDF4, 0x004B9958]
 LIGHT_HANDLERS = [0x0026F4D8, 0x0026F788, 0x0026F8D0]   # 'rlstate': executeSleep, enterLoop, enterFadeOut
+# Start-up H1: the singleton at 0x0070A500 (its maker and set-up), the light names' guard, the fader set and its table
+OBJ70A, MAKE_70A, SET_UP_70A, LIGHT_NAMES_GUARD = 0x0070A500, 0x004C8E10, 0x004C870C, 0x00709E18
+FADERS, MAKE_FADERS, FADER_TABLE = 0x00712450, 0x0014A250, 0x00796774
+OPTIONS_INIT, FADER_TABLE_INIT = 0x0059A5F8, 0x005A7CEC
 LIGHT, MAKE_LIGHT, LIGHT_LOOP, LIGHT_NEXT = 0x0070BB18, 0x0016B550, 0x0016CD58, 0x0016CE10
 ID_GUARD, IDENTITY = 0x007270F4, 0x007AF2A4
 IDENTITIES = [(0x007270F8, (0x007AF2D4, 0x40)), (ID_GUARD, (IDENTITY, 0x30))]   # each guard and its matrix
@@ -1065,6 +1081,43 @@ class RenderOps:
             had = o.u32(glob)
             got, made = self._in_heap(lambda: o.call(maker, [0], budget=PREPARE_BUDGET))
             o.bl = self._line(*self._single_pieces(kind, had, made))
+            return '%x' % got, [], False
+        if kind == 'r70a':
+            had = o.u32(OBJ70A)
+            guard = o.u32(LIGHT_NAMES_GUARD)
+
+            def make():
+                inst = o.call(MAKE_70A, [0], budget=PREPARE_BUDGET)
+                if inst:
+                    o.call(SET_UP_70A, [inst, self.heap, 0], budget=PREPARE_BUDGET)
+                return inst
+
+            got, made = self._in_heap(make)
+            answer = '%x' % got
+            inst = o.u32(OBJ70A)
+            if inst:
+                # the six lists' names as text: their words are the texts' addresses, which ours cannot give
+                for off in (0x14, 0x18, 0x1C, 0x20, 0x34, 0x38):
+                    answer += ';'
+                    lst = o.u32(inst + off)
+                    pairs = o.u32(lst + 8) if lst else 0
+                    for i in range(o.u32(lst + 4) if pairs else 0):
+                        answer += o.cstr(o.u32(pairs + 8 * i)) + ','
+                        self.watch.written.difference_update(range(pairs + 8 * i, pairs + 8 * i + 4))
+            whole = [(OBJ70A, 8)] + ([(LIGHT_NAMES_GUARD, 4)] if not guard and o.u32(LIGHT_NAMES_GUARD) else [])
+            o.bl = self._line(made + ([(had, 0x29C)] if had else []), whole)
+            return answer, [], False
+        if kind == 'rfaders':
+            had = o.u32(FADERS)
+            got, made = self._in_heap(lambda: o.call(MAKE_FADERS, [0], budget=PREPARE_BUDGET))
+            o.bl = self._line([] if had else made, [(FADERS, 8)])
+            return '%x' % got, [], False
+        if kind == 'rfmk':
+            factory = o.u32(FADER_TABLE + 8 * int(words[0], 16) + 4)
+            o.o.write(startup_scene.MAKE, struct.pack('<6I', self.heap, 0, 0, 0, 0, 0))
+            o.o.write(startup_scene.CTX, struct.pack('<3I', startup_scene.MAKE, self._tm(), PARAM))
+            got, made = self._in_heap(lambda: o.call(factory, [startup_scene.CTX], budget=PREPARE_BUDGET))
+            o.bl = block_compare.blocks_line(o.o, self.watch, made)
             return '%x' % got, [], False
         if kind == 'rcfg':
             self.stereo = int(words[0], 16)

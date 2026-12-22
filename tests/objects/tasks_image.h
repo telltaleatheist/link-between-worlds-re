@@ -65,6 +65,9 @@ void writeThreadList(BlockImage& image, const sead::ListNode* oldLast);
 
 // A task made after the run (the start-up test's 'task'), as writeRun writes the first.
 void writeTask(BlockImage& image, const sead::NullFaderTask& task);
+// A sead::Task's 0x1EC bytes with the vtable of the class it is, its name's text at `nameAddr`: the writer of its block,
+// for the class's own fields after.
+BlockImage::Writer writeSeadTask(BlockImage& image, const sead::Task& task, uint32_t vtable, uint32_t nameAddr);
 
 }  // namespace objtest
 

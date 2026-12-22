@@ -1,3 +1,4 @@
+#include <cstring>
 #include "tasks_image.h"
 
 #include <cstdio>
@@ -505,10 +506,16 @@ void writeThreadList(BlockImage& img, const sead::ListNode* oldLast) {
         img.at(threadNodeAddr(oldLast) + 4).u32(0, threadNodeAddr(oldLast->next));
 }
 
-void writeTask(BlockImage& img, const sead::NullFaderTask& t) {
+void writeTask(BlockImage& img, const sead::NullFaderTask& t) { writeSeadTask(img, t, 0x006F5654, literal(t.name.cstr())); }
+
+BlockImage::Writer writeSeadTask(BlockImage& img, const sead::Task& t, uint32_t vtable, uint32_t nameAddr) {
     const Writer w = img.block(&t);
     const uint32_t me = w.address();
-    writeTaskBase(img, w, t, 0x006F5654, literal(t.name.cstr()));
+    // The name's text and the nodes' are the one the constructor was given, at `nameAddr`.
+    auto nameOf = [&](const sead::SafeString& s) {
+        return std::strcmp(s.cstr(), t.name.cstr()) == 0 ? nameAddr : literal(s.cstr());
+    };
+    writeTaskBase(img, w, t, vtable, nameAddr);
     w.u8(0x6C, t.state);
     w.u32(0x70, t.m70);
     // The create argument: 0x0049FA78 sets all but the bytes a word or an entry leaves over.
@@ -534,8 +541,8 @@ void writeTask(BlockImage& img, const sead::NullFaderTask& t) {
     h.u32(0x20, me + 0x11C);
     writeDelegate(h.sub(0x24), &t.holder.delegate, 0x006F7C08);
     h.u8(0x38, t.holder.m38);
-    writeNode(w.sub(0x134), t.prepareNode, literal(t.prepareNode.name.cstr()), 0, &t.prepareDelegate);
-    writeNode(w.sub(0x184), t.calcNode, literal(t.calcNode.name.cstr()), 0, &t.calcDelegate);
+    writeNode(w.sub(0x134), t.prepareNode, nameOf(t.prepareNode.name), 0, &t.prepareDelegate);
+    writeNode(w.sub(0x184), t.calcNode, nameOf(t.calcNode.name), 0, &t.calcDelegate);
     w.u32(0x1D4, t.m1D4);
     w.u32(0x1D8, t.m1D8);
     w.u32(0x1DC, t.m1DC);
@@ -543,6 +550,7 @@ void writeTask(BlockImage& img, const sead::NullFaderTask& t) {
     w.f32(0x1E4, t.m1E4);
     w.u8(0x1E8, t.m1E8);
     w.u8(0x1E9, t.m1E9);
+    return w;
 }
 
 // A method tree node a scene task makes in place, its method a delegate of the task's own virtual function (the
@@ -780,7 +788,7 @@ void writeTask(BlockImage& img, const sead::TaskRender& t) {
     w.ptr(0x1B4, t.m1B4);
     w.u32(0x1B8, t.m1B8);
     w.u32(0x1BC, t.m1BC);
-    w.u32(0x1C0, t.m1C0);
+    w.u32(0x1C0, t.captureFader ? t.captureFader->objectAddress3ds : 0);
     w.u32(0x1C4, me + 0x1D4);
     w.u32(0x1C8, t.m1C8);
     w.u32(0x1CC, t.m1CC);

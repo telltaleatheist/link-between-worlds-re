@@ -129,8 +129,8 @@ inline void displayState(BlockImage& img, const DisplayState& d) {
 
 // The default render state the guard makes on its stack (0x00491260), at a made-up address both sides use.
 constexpr uint32_t kRenderStateAt = 0xE8000000;
-inline void renderState(BlockImage& img, const RenderStateObject& r) {
-    W w = img.at(kRenderStateAt);
+// A default render state at `w` (0x00491260): its block's own pointers point inside it.
+inline void renderStateAt(BlockImage& img, W w, const RenderStateObject& r) {
     w.u32(0, 0x006F5CAC);
     w.u8(0x04, r.m04);
     w.u8(0x05, r.m05);
@@ -161,14 +161,15 @@ inline void renderState(BlockImage& img, const RenderStateObject& r) {
     w.u32(0x5C, r.m5C);
     w.u32(0x60, r.m60);
     w.u32(0x64, r.m64);
-    // The block's own pointers point inside it: the made-up address's
     W b = w.sub(0x68);
     struct Named {
         const StateBlock* p;
     } named{&r.block};
-    img.name(named.p, kRenderStateAt + 0x68);
+    img.name(named.p, w.address() + 0x68);
     stateBlock(b, r.block, named.p);
 }
+
+inline void renderState(BlockImage& img, const RenderStateObject& r) { renderStateAt(img, img.at(kRenderStateAt), r); }
 
 // The words of the last screen applied (0x0079DF64) and the three words the slot sets.
 inline void globals(BlockImage& img, const LastScreen& l) {

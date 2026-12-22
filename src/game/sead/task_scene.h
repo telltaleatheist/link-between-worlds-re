@@ -31,7 +31,7 @@ public:
     ~Task48D088() override = default;   // 0x0048D1B0: the node, then the task (0x0049FAD8)
 
     MethodTreeNode node;   // +0x6C: its method (+0x98) is slot58Delegate
-    virtual void slot58();   // slot +0x58: 0x0048D018. Not ported: stops the program.
+    virtual void slot58();   // slot +0x58: 0x0048D018, empty
     Delegate<Task48D088> slot58Delegate{this, &Task48D088::slot58};
 
     // The slots the task manager calls, shared by the tasks made on this base (the vtables of ControllerMgr,
@@ -81,9 +81,9 @@ public:
     MethodTreeNode node0;   // +0x6C
     MethodTreeNode node1;   // +0xBC
     MethodTreeNode node2;   // +0x10C
-    virtual void slot58();   // 0x0048FF78. Not ported: stops the program.
-    virtual void slot5C();   // 0x0048FF80
-    virtual void slot60();   // 0x0048FF7C
+    virtual void slot58();   // 0x0048FF78, empty
+    virtual void slot5C();   // 0x0048FF80, empty
+    virtual void slot60();   // 0x0048FF7C, empty
     Delegate<Task4900D0> delegate0{this, &Task4900D0::slot58};   // node0's method (+0x98)
     Delegate<Task4900D0> delegate1{this, &Task4900D0::slot5C};   // node1's (+0xE8)
     Delegate<Task4900D0> delegate2{this, &Task4900D0::slot60};   // node2's (+0x138)
@@ -99,7 +99,7 @@ public:
 
     MethodTreeNode node3;   // +0x15C
     void slot5C() override;   // 0x0049FDEC. Not ported: stops the program.
-    virtual void slot68();    // 0x0049FDFC
+    virtual void slot68();    // 0x0049FDFC, empty
     Delegate<Task49FE74> delegate3{this, &Task49FE74::slot68};   // node3's method (+0x188)
 };
 
@@ -180,7 +180,7 @@ public:
     albw::display::RenderViewport* m1B4 = nullptr;   // +0x1B4: the bottom's (layer 9)
     uint32_t m1B8 = 0;            // +0x1B8
     uint32_t m1BC = 0;            // +0x1BC
-    uint32_t m1C0 = 0;            // +0x1C0
+    Heap* captureFader = nullptr; // +0x1C0: "CaptureFader", 0x140294 bytes in the task's first heap (0x0014C064)
     // +0x1C4: a pointer to a buffer at +0x1D4 and 3, then zeros; the buffer's bytes (+0x1D4 to +0x20F) are left as
     // memory had them.
     uint32_t m1C8 = 3;            // +0x1C8

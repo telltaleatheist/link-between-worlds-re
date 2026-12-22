@@ -1,0 +1,173 @@
+// The start-up's fader tasks: the 14 the fader set makes after the layout's (fader_set.h), each a sead::Task with a
+// name, made by its factory in the heap its make argument names (docs/render-task.md, "Start-up H"). The binary names
+// each task by its text; two texts serve two classes each ("TaskCircleWipe", "LoadingFader"), and four classes share
+// "MosaicFader", so the class names past the text are ours.
+#ifndef ALBW_GAME_COMMON_FADER_TASKS_H
+#define ALBW_GAME_COMMON_FADER_TASKS_H
+
+#include <cstdint>
+
+#include "game/common/object_0070b800.h"
+#include "game/common/state_mgr.h"
+#include "game/graphics/display.h"
+#include "game/sead/task.h"
+
+namespace albw {
+
+// "TaskCircleWipe" (0x1EC bytes, vtable 0x006E5AC4; 0x0037AD48).
+class TaskCircleWipe : public sead::Task {
+public:
+    static constexpr uint32_t k3dsSize = 0x1EC;
+    TaskCircleWipe(const sead::TaskFactoryArg& arg, uint32_t address3ds);
+};
+
+// "FaderNone" (0x1EC bytes, vtable 0x006D6AA0; inlined in its factory 0x0068828C).
+class FaderNone : public sead::Task {
+public:
+    static constexpr uint32_t k3dsSize = 0x1EC;
+    FaderNone(const sead::TaskFactoryArg& arg, uint32_t address3ds);
+};
+
+// "BootLoadFader" (0x2D4 bytes, vtable 0x006E3194; 0x0034B60C): a default render state.
+class BootLoadFader : public sead::Task {
+public:
+    static constexpr uint32_t k3dsSize = 0x2D4;
+    BootLoadFader(const sead::TaskFactoryArg& arg, uint32_t address3ds);
+    display::RenderStateObject renderState;   // +0x1EC
+};
+
+// "SimpleBlack" (0x208 bytes, vtable 0x006EAB10; 0x003C21F4 with the name its factory gives): a color and two counts.
+class SimpleFader : public sead::Task {
+public:
+    static constexpr uint32_t k3dsSize = 0x208;
+    SimpleFader(const sead::TaskFactoryArg& arg, const char* name_, uint32_t address3ds);
+    float color[4] = {0.0f, 0.0f, 0.0f, 1.0f};   // +0x1EC: the alpha is the word at 0x006A8B40 (1.0)
+    int32_t m1FC = 0x1E;                         // +0x1FC
+    int32_t m200 = 2;                            // +0x200
+    int32_t m204 = 0x1E;                         // +0x204
+};
+
+// "SimpleWhite" (vtable 0x006EAB8C; inlined in its factory 0x00688690): the red, green and blue 0.9.
+class SimpleWhite : public SimpleFader {
+public:
+    SimpleWhite(const sead::TaskFactoryArg& arg, uint32_t address3ds);
+};
+
+// The screen capture a mosaic fader holds (0x98 bytes, vtable 0x006DE82C).
+class MosaicCapture : public ScreenCapture {
+public:
+    static constexpr uint32_t k3dsSize = 0x98;
+    MosaicCapture() = default;
+    // +0x84 to +0x8B, +0x90, +0x91 and +0x95 to +0x97 are left as the heap had them.
+    uint32_t m8C = 0;   // +0x8C
+    uint8_t m92 = 4;    // +0x92
+    uint8_t m93 = 0;    // +0x93
+    uint8_t m94 = 1;    // +0x94
+};
+
+// "MosaicFader" (0x1F0 bytes): its capture from the current heap, null when there is no room. The four classes made
+// with this text differ in their vtable, and two of them clear the capture's +0x94.
+class MosaicFader : public sead::Task {
+public:
+    static constexpr uint32_t k3dsSize = 0x1F0;
+    enum Kind : uint8_t {
+        k904C,   // vtable 0x006E904C (0x003AF0E4)
+        kAD94,   // vtable 0x006EAD94 (0x003C49EC), +0x94 cleared
+        kAA90,   // vtable 0x006EAA90 (0x003C209C)
+        kB0CC,   // vtable 0x006EB0CC (0x00429DF4), +0x94 cleared
+    };
+    MosaicFader(const sead::TaskFactoryArg& arg, Kind kind_, uint32_t address3ds);
+    Kind kind;
+    MosaicCapture* capture = nullptr;   // +0x1EC
+};
+
+// The base of the capture faders (0x210 bytes, vtable 0x006E9E38; 0x003BC2F0): a screen capture from the current heap
+// (null with no room), three flags and two zeroed pairs.
+class CaptureFader : public sead::Task {
+public:
+    static constexpr uint32_t k3dsSize = 0x210;
+    CaptureFader(const sead::TaskFactoryArg& arg, const sead::SafeString& name_, uint32_t address3ds);
+    ScreenCapture* capture = nullptr;     // +0x1EC
+    uint8_t m1F0 = 1, m1F1 = 0, m1F2 = 1; // +0x1F0: 1, 1, 1, then 1, 0, 1
+    uint32_t m1F4 = 0, m1F8 = 0, m1FC = 0;
+    uint32_t pairs[2][2] = {};            // +0x200: each made by 0x00678708
+};
+
+// "CapFader_UraOmote" (the base as it is; inlined in its factory 0x00688538).
+class CapFaderUraOmote : public CaptureFader {
+public:
+    CapFaderUraOmote(const sead::TaskFactoryArg& arg, uint32_t address3ds);
+};
+
+// "LoadingFaderBattleOut" (0x2FC bytes, vtable 0x006E9EC4; 0x003BC894): a default render state.
+class LoadingFaderBattleOut : public CaptureFader {
+public:
+    static constexpr uint32_t k3dsSize = 0x2FC;
+    LoadingFaderBattleOut(const sead::TaskFactoryArg& arg, uint32_t address3ds);
+    display::RenderStateObject renderState;   // +0x210
+    uint32_t m2F8 = 0;                        // +0x2F8
+};
+
+// "LoadingFader" (0x320 bytes, vtable 0x006E8994; 0x003AA5D0): a machine of six states and a default render state.
+class LoadingFader : public CaptureFader {
+public:
+    static constexpr uint32_t k3dsSize = 0x320;
+    enum State : int8_t { MatAnim, Wait, TopIn, InfoIn, Out, WipeOpen };
+    LoadingFader(const sead::TaskFactoryArg& arg, uint32_t address3ds);
+
+    // The states' handlers (the table at 0x006A4AF4): executeWipeOpen does nothing; each other stops the program.
+    void executeMatAnim();   // 0x003AA098
+    void executeWait();      // 0x003AA594
+    void enterTopIn();       // 0x003AA104
+    void executeTopIn();     // 0x003A9FB0
+    void enterInfoIn();      // 0x003AA130
+    void executeInfoIn();    // 0x003A9FF8
+    void enterOut();         // 0x003AA080
+    void executeOut();       // 0x003AA540
+    void enterWipeOpen();    // 0x003AA2D4
+    void executeWipeOpen();  // 0x003AA100
+
+    StateMgr<LoadingFader> state;             // +0x210
+    display::RenderStateObject renderState;   // +0x234
+};
+
+// "TaskCircleWipe" (0x1F0 bytes, vtable 0x006E9F50; 0x003BCA74): a layout (0x98 bytes from the current heap, built by
+// 0x00462CB0), which is not ported and stops the program.
+class TaskCircleWipeLayout : public sead::Task {
+public:
+    static constexpr uint32_t k3dsSize = 0x1F0;
+    TaskCircleWipeLayout(const sead::TaskFactoryArg& arg, uint32_t address3ds);
+    void* layout = nullptr;   // +0x1EC
+};
+
+// "LoadingFader" (0x2D8 bytes, vtable 0x006E80B0; 0x003A0528): a default render state, then a layout (0x0043BDF4),
+// which is not ported and stops the program.
+class LoadingFaderLayout : public sead::Task {
+public:
+    static constexpr uint32_t k3dsSize = 0x2D8;
+    LoadingFaderLayout(const sead::TaskFactoryArg& arg, uint32_t address3ds);
+    void* layout = nullptr;                   // +0x1EC
+    display::RenderStateObject renderState;   // +0x1F0
+};
+
+// The factories (`void* (*)(void*)` as the task manager calls them): the task in the heap its make argument names,
+// null when it is full.
+void* createTask006883B0(void* arg);   // the layout's task: not ported, stops the program
+void* createTask00688420(void* arg);
+void* createTask006885D8(void* arg);
+void* createTask00688490(void* arg);
+void* createTask006884C8(void* arg);
+void* createTask00688648(void* arg);
+void* createTask00688690(void* arg);
+void* createTask00688500(void* arg);
+void* createTask00688700(void* arg);
+void* createTask00688610(void* arg);
+void* createTask00688738(void* arg);
+void* createTask00688538(void* arg);
+void* createTask0068828C(void* arg);
+void* createTask006885A0(void* arg);
+void* createTask006883E8(void* arg);
+
+}  // namespace albw
+
+#endif

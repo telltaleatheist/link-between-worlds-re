@@ -120,6 +120,8 @@ Object70B800* Object70B800::createInstance(sead::Heap* heap) {
 
 void Object70B800::deleteSingleton_() { notPorted(0x0012E744); }
 
+void Object70B800::setUp() { notPorted(0x0012D18C); }
+
 // 0x0012EEE8. The arrays at +0x143C (two of 0x30 bytes), +0x149C (two of 0x40) and +0x169C (three of 0x80) are made by
 // constructors that do nothing (0x0068B188, 0x0068B18C, 0x0068C550), so they are not kept here.
 Object70B800::Object70B800(sead::Heap* heap, uint32_t address3ds)

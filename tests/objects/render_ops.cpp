@@ -35,6 +35,7 @@
 #include "game/sead/task_mgr.h"
 #include "game/sead/task_scene.h"
 #include "e_ops.h"
+#include "h_ops.h"
 #include "render_image.h"
 #include "tasks_image.h"
 
@@ -210,7 +211,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
     in >> op;
     if (op.size() < 2 || op[0] != 'r')
         return false;
-    static const char* const kOps[] = {"rtask", "rprep", "rpwire", "rinst", "rmk", "rvp", "rslot", "rmt", "rpos", "rtgt", "rvram",
+    static const char* const kOps[] = {"rtask", "rprep", "rpwire", "rinst", "r70a", "rfaders", "rfmk", "rmk", "rvp", "rslot", "rmt", "rpos", "rtgt", "rvram",
                                        "rcur", "rhold", "rreset", "rtab", "rsym", "runi", "rfind", "rfill", "rgx",
                                        "rsing", "rcfg", "rm1c", "rcull", "rsleep", "rpskip", "rasset", "rdata", "renv", "rsw", "rclr", "rfset", "rdef", "rlight", "rlcut", "rlbuf", "rlent", "rltab", "rcam", "rshd", "rnames", "rgrp", "rload", "rshw",
                                        "rlword", "rlbyte", "rlname", "rlredo", "rlstate", "rlblend",
@@ -229,6 +230,8 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
     sead::TaskMgr* tm = fw ? fw->taskMgr : nullptr;
     answer = "-";
     if (e_ops::op(op, words, gHeap, gTask, fw, answer, blocks))
+        return true;
+    if (h_ops::op(op, words, x, gHeap, tm, answer, blocks))
         return true;
 
     if (op == "rtask") {

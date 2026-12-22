@@ -547,9 +547,9 @@ The prepare's next two calls, after the shadow shapes (docs/startup-world.md, "S
 Then start-up E's and F's: the font holder (`0x0013B418`) and its fonts (`0x0013B020`, given the task's first heap),
 the pause menu's holder (`0x004AB4D0`), the singleton at `0x0070B850` (`0x001664CC`), the layout singleton
 (`0x00503BE4`) and its set-up (`0x00503A8C`), and the game UI's singleton (`0x0012DF9C`). None is conditional; the
-calls from `0x0014BF28` to `0x0014C008` take no heap but the fonts'. The port stops at the next one, `0x0012D18C`
-(start-up G); until ALBW-280 both sides stop earlier, inside the layout's set-up at its archive's resource
-(`0x006892D0`).
+calls from `0x0014BF28` to `0x0014C008` take no heap but the fonts'. The next, `0x0012D18C` (start-up G-b), stops
+the port, then start-up H runs to the prepare's end (below); until ALBW-280 both sides stop earlier, inside the
+layout's set-up at its archive's resource (`0x006892D0`).
 
 With no room for the camera holder, the original stores the light singleton's buffers through null (`0x0014BF4C`); with
 no light singleton it stores 0x10 there, null's +0x10, where ours stores null. With no layout singleton, its set-up
@@ -586,6 +586,75 @@ registers set is not checked.
 
 With no graphics allocator the original reads its slot through null (`0x002C335C`); with no room for the copy it
 copies the list into null (faulting in the copy). Ours stops at both (FIX (A)).
+
+## The prepare's end (start-up H)
+
+After `0x0012D18C` the prepare (`0x0014C014` on) makes:
+
+1. The singleton at `0x0070A500` (`0x004C8E10`, with no heap) and its set-up (`0x004C870C`, given the task's first
+   heap), below.
+2. The task's +0x1C0: an ExpHeap named "CaptureFader" of `0x003239BC`'s size (0x140294 bytes) in the task's first heap,
+   from its top (`0x0010B954`).
+3. The fader set at `0x00712450` (`0x0014A250`, with no heap) and its 15 tasks (`0x0014A168`), each made by the task
+   manager under the render task.
+4. +0x214 to +0x220 cleared, then the current heap put back when the prepare changed it.
+
+The names of what follows are ours: the binary keeps the tasks' names as texts but no type names.
+
+### The singleton at `0x0070A500` (0x29C bytes)
+
+src/game/common/object_0070a500. Its singleton disposer is at +0x00 (vtable `0x006F8070`). Its constructor, inlined in
+the maker, sets +0x28 to a vtable (`0x006E36FC`), an empty list at +0x3C, and an array at +0x48 over 0x18 slots of 0x18
+bytes at +0x58. Each slot (`0x004C86E8`) has three 0.0 floats and a 1.0. +0x298 is cleared.
+
+Its set-up makes, from the current heap (the lists' pairs too) except where a heap is named:
+
+| Offset | What |
+|---|---|
+| +0x10 | a pool (`0x004A3B28`, 0x40 bytes, vtable `0x006F7E40`). It holds 300 entries of 0x40 bytes (`0x004A3734`) and a set of 16 words (`0x004A2704`), both from the heap given. It also keeps the effect holder's system (its +0x10). |
+| +0x14 | a name list of 12 (`0x004A261C`): the pause groups "Default", "Join_Dark", "NoJoin_NoDark", "Join_NoDark", "StopSword", "PostEffect", "LayoutTop", "LayoutBtm", "OnlyGetPause", "PlayerJoin_Dark", "PlayerJoin_NoDark", "StopWallIn", numbered 0 to 11. The pool keeps it at its +0x28. |
+| +0x18, +0x34 | the 25 ground materials ("Default", "Ground", "Soil" ... "Close2", from the table at `0x00709B0C` through `0x004B070C`), in a list looked up by name (`0x004A25E4`) and one looked up by number (`0x004A6C60`) |
+| +0x1C, +0x38 | "Option_0" to "Option_9", the same two ways, from the SafeStrings the static initializer `0x0059A5F8` makes at `0x00735DE4` |
+| +0x20 | the 64 light settings' names (`0x00120024`): "FieldLight", "FieldDark" ... "Dummy64", made on the first call behind the guard `0x00709E18` |
+| +0x24 | a 4-byte object (vtable `0x006D2490`), which the pool also keeps at its +0x38 |
+| +0x30 | a second pool (`0x004A7548`, 0x28 bytes, vtable `0x006F7FE4`). It holds 256 entries of 0x48 bytes (`0x004A72B4`) and a set of 16 words (`0x004A6D24`), from the heap given. |
+
+A list's add (`0x004A25E4`, `0x004A6C60`) does not check its count against its size. Where the original reads or writes
+through null (no effect holder, no first pool, a list or its pairs or a word set's words with no room), ours stops with
+the original's fault address (FIX (A), docs/fixes.md).
+
+### The fader set (`0x00712450`, 0x60 bytes) and its tasks
+
+src/game/common/fader_set, src/game/common/fader_tasks. The set's singleton disposer is at +0x00 (vtable
+`0x006EF5C8`). It has 15 task pointers at +0x10, an empty list at +0x4C, 0x30 at +0x58 and a cleared byte at +0x5C.
+`0x0014A168` fills a TaskCreateArg (`0x0049FA78`) with every root heap's entry marked "adjust" and the render task as
+parent. It then makes each task of the table at `0x00796774` through the manager's `0x0049D4A8`, storing each in the set.
+The static initializer `0x005A7CEC` makes the table, 15 entries of kind 2, a factory each:
+
+| # | Factory | Task | Bytes | What it holds |
+|---|---|---|---|---|
+| 0 | `0x006883B0` | the layout task | | not ported: H2 (ALBW-276) |
+| 1 | `0x00688420` | "TaskCircleWipe" (`0x0037AD48`) | 0x1EC | nothing more |
+| 2 | `0x006885D8` | "TaskCircleWipe" (`0x003BCA74`) | 0x1F0 | a layout (`0x00462CB0`, H2), given to the singleton at `0x0070B800` (`0x004B9958`, G-b) |
+| 3 | `0x00688490` | "LoadingFader" (`0x003A0528`) | 0x2D8 | a default render state, a layout (`0x0043BDF4`, H2), given on as above |
+| 4 | `0x006884C8` | "LoadingFader" (`0x003AA5D0`) | 0x320 | a capture fader with six states (cState_MatAnim, _Wait, _TopIn, _InfoIn, _Out, _WipeOpen; their handlers the table at `0x006A4AF4`) and a default render state |
+| 5, 6 | `0x00688648`, `0x00688690` | "SimpleBlack", "SimpleWhite" (`0x003C21F4`) | 0x208 | a color (0, 0, 0, 1; white's 0.9, 0.9, 0.9, 1) and three counts |
+| 7 to 10 | `0x00688500`, `0x00688700`, `0x00688610`, `0x00688738` | "MosaicFader" (four classes) | 0x1F0 | a screen capture of 0x98 bytes (vtable `0x006DE82C`). The second and fourth clear its +0x94, even when there was no room for it. |
+| 11 | `0x00688538` | "CapFader_UraOmote" | 0x210 | the capture fader base (`0x003BC2F0`): a screen capture (`0x00231EE4`) and flags |
+| 12 | `0x0068828C` | "FaderNone" | 0x1EC | nothing more |
+| 13 | `0x006885A0` | "LoadingFaderBattleOut" (`0x003BC894`) | 0x2FC | the capture fader base and a default render state |
+| 14 | `0x006883E8` | "BootLoadFader" (`0x0034B60C`) | 0x2D4 | a default render state |
+
+The first factory is H2's layout task, so through the prepare the set stops at its first task until H2 lands.
+
+The tests (startup_h_tasks) make each piece on both sides after main, the run and a task's heap, and compare every
+block byte for byte:
+- 'r70a': the singleton and its set-up, with the effect holder made and set up, made only, or missing, and with the
+  room to fail at each of its 22 blocks. The lists' name words point at texts ours keeps elsewhere, so those words are
+  left out and the names are compared as text in the answer.
+- 'rfaders': the fader set.
+- 'rfmk i': each of the 14 factories, with no room, with room for the task alone, and (the loading fader) with room
+  for each of its blocks in turn.
 
 ## The tests
 

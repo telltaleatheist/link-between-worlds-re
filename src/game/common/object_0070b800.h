@@ -162,6 +162,8 @@ public:
     static sead::SingletonDisposer<Object70B800>* sSingletonDisposer_;   // 0x0070B804
     // 0x0012DF9C: made once in `heap` (the current heap when null).
     static Object70B800* createInstance(sead::Heap* heap);
+    // 0x0012D18C: the render task's prepare sets it up after it is made. Not ported: stops the program.
+    void setUp();
     // What the singleton disposer's destructor (vtable 0x006EF598, 0x0012E744) does past its check. Not ported, stops
     // the program.
     static void deleteSingleton_();

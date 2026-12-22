@@ -1,0 +1,408 @@
+// Start-up H1's ops on our side of startup_render.py ('r70a', 'rfaders', 'rfmk'): the singleton at 0x0070A500 and its
+// set-up, the fader set, and each fader task its factory makes, written in the 3DS layout (docs/render-task.md,
+// "Start-up H"). The bytes each writer marks are the ones the original writes.
+#ifndef ALBW_TESTS_OBJECTS_H_OPS_H
+#define ALBW_TESTS_OBJECTS_H_OPS_H
+
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <string>
+#include <vector>
+
+#include "block_image.h"
+#include "e_image.h"
+#include "e_ops.h"
+#include "game/common/fader_set.h"
+#include "game/common/fader_tasks.h"
+#include "game/common/object_0070a500.h"
+#include "game/sead/heap.h"
+#include "game/sead/task_mgr.h"
+#include "game_ui_image.h"
+#include "gfx_image.h"
+#include "sound_image.h"
+#include "tasks_image.h"
+
+namespace objtest {
+namespace h_ops {
+
+using W = BlockImage::Writer;
+using sound_image::a3;
+using e_ops::print;
+
+inline uint32_t p3(const void* p) { return p ? a3(p) : 0; }
+inline std::string hx(uint32_t v) {
+    char b[16];
+    std::snprintf(b, sizeof b, "%x", v);
+    return b;
+}
+
+// A name list: its three words, and each pair's number (the name's word is the text's address, compared as text in
+// the op's answer).
+inline void nameList(BlockImage& img, const albw::NameList* l) {
+    if (!l)
+        return;
+    W w = img.block(l);
+    w.u32(0, uint32_t(l->most));
+    w.u32(4, uint32_t(l->count));
+    w.u32(8, p3(l->pairs));
+    if (l->pairs) {
+        W p = img.block(l->pairs);
+        for (int32_t i = 0; i < l->count; ++i)
+            p.u32(8 * uint32_t(i) + 4, uint32_t(l->pairs[i].number));
+    }
+}
+
+inline void wordSet(BlockImage& img, const albw::WordSet* s) {
+    if (!s)
+        return;
+    W w = img.block(s);
+    w.u32(0, s->vtable);
+    w.u32(4, uint32_t(s->count));
+    w.u32(8, p3(s->words));
+    w.u32(0xC, p3(s->owner));
+    if (s->words) {
+        W b = img.block(s->words);
+        for (int32_t i = 0; i < s->count; ++i)
+            b.u32(4 * uint32_t(i), 0);
+    }
+}
+
+// An array made with its cookie: the block's 3DS address holds the element's size and the count, the elements after.
+template <class T, class F>
+uint32_t cookieArray(BlockImage& img, const T* a, uint32_t count, F element) {
+    if (!a)
+        return 0;
+    W b = img.at(a3(a));
+    b.u32(0, T::k3dsSize);
+    b.u32(4, count);
+    for (uint32_t i = 0; i < count; ++i)
+        element(b.sub(8 + T::k3dsSize * i), a[i]);
+    return b.address() + 8;
+}
+
+inline void pool40(BlockImage& img, const albw::Pool40* p) {
+    if (!p)
+        return;
+    W w = img.block(p);
+    const uint32_t me = w.address();
+    w.u32(0, 0x006F7E40);
+    w.u32(4, me + 4);
+    w.u32(8, me + 4);
+    w.u32(0xC, uint32_t(p->listCount));
+    w.u32(0x10, p->m10);
+    w.u32(0x14, cookieArray(img, p->entries, uint32_t(p->count), [](W e, const albw::PoolEntry40& x) {
+        e.u32(0, x.m00);
+        e.u32(4, x.m04);
+        e.u32(0x18, x.m18);
+        e.u32(0x1C, x.m1C);
+        e.u32(0x20, x.m20);
+        e.f32(0x28, x.m28);
+        e.f32(0x2C, x.m2C);
+        e.f32(0x30, x.m30);
+        e.f32(0x34, x.m34);
+        e.u32(0x38, x.m38);
+        e.u32(0x3C, x.m3C);
+    }));
+    w.u32(0x18, uint32_t(p->count));
+    w.u32(0x1C, p->m1C);
+    w.u32(0x20, p3(p->system));
+    w.u32(0x24, p->m24);
+    w.u32(0x28, p3(p->groups));
+    w.u32(0x2C, p3(p->bits));
+    w.u32(0x30, p->m30);
+    w.u32(0x38, p3(p->m38));
+    w.u8(0x3C, p->m3C);
+    wordSet(img, p->bits);
+}
+
+inline void pool48(BlockImage& img, const albw::Pool48* p) {
+    if (!p)
+        return;
+    W w = img.block(p);
+    const uint32_t me = w.address();
+    w.u32(0, 0x006F7FE4);
+    w.u32(4, me + 4);
+    w.u32(8, me + 4);
+    w.u32(0xC, uint32_t(p->listCount));
+    w.u32(0x10, p->m10);
+    w.u32(0x14, cookieArray(img, p->entries, uint32_t(p->count), [](W e, const albw::PoolEntry48& x) {
+        e.u32(0, x.m00);
+        e.u32(4, x.m04);
+        e.u32(8, x.m08);
+        e.u32(0xC, x.m0C);
+        e.u32(0x10, x.m10);
+        e.u32(0x14, uint32_t(x.m14));
+        e.u8(0x18, x.m18);
+        e.u32(0x1C, x.m1C);
+        e.u32(0x20, x.m20);
+        e.u8(0x24, x.m24);
+        e.u32(0x3C, x.m3C);
+        e.u32(0x40, x.m40);
+        e.u32(0x44, x.m44);
+    }));
+    w.u32(0x18, uint32_t(p->count));
+    w.u32(0x1C, p->m1C);
+    w.u32(0x20, p3(p->bits));
+    w.u32(0x24, p->m24);
+    wordSet(img, p->bits);
+}
+
+// The singleton at 0x0070A500 as its maker leaves it, and what its set-up made when `setUp` is set.
+inline void object70A500(BlockImage& img, const albw::Object70A500& o) {
+    W w = img.block(&o);
+    const uint32_t me = w.address();
+    sound_image::disposer(w, 0x006F8070, o.singletonDisposer);
+    w.u32(0x28, o.m28);
+    w.u32(0x3C, me + 0x3C);
+    w.u32(0x40, me + 0x3C);
+    w.u32(0x44, uint32_t(o.listCount));
+    w.u32(0x48, me + 0x58);
+    w.u32(0x4C, uint32_t(o.most));
+    w.u32(0x50, uint32_t(o.count));
+    w.u32(0x54, o.m54);
+    for (uint32_t i = 0; i < 0x18; ++i) {
+        W s = w.sub(0x58 + 0x18 * i);
+        s.f32(8, o.slots[i].m08);
+        s.f32(0xC, o.slots[i].m0C);
+        s.f32(0x10, o.slots[i].m10);
+        s.f32(0x14, o.slots[i].m14);
+    }
+    w.u8(0x298, o.m298);
+}
+
+inline void object70A500SetUp(BlockImage& img, const albw::Object70A500& o) {
+    W w = img.block(&o);
+    w.u32(0x10, p3(o.pool40));
+    w.u32(0x14, p3(o.groups));
+    w.u32(0x18, p3(o.materials));
+    w.u32(0x1C, p3(o.options));
+    w.u32(0x20, p3(o.lights));
+    w.u32(0x24, p3(o.m24));
+    w.u32(0x30, p3(o.pool48));
+    w.u32(0x34, p3(o.materialsByNumber));
+    w.u32(0x38, p3(o.optionsByNumber));
+    pool40(img, o.pool40);
+    pool48(img, o.pool48);
+    for (const albw::NameList* l : {o.groups, o.materials, o.options, o.lights, o.materialsByNumber, o.optionsByNumber})
+        nameList(img, l);
+    if (o.m24)
+        img.block(o.m24).u32(0, *o.m24);
+}
+
+// The six lists' names, as the answer gives them (the original's side reads the texts its pairs point at).
+inline std::string names(const albw::Object70A500& o) {
+    std::string out;
+    for (const albw::NameList* l : {o.groups, o.materials, o.options, o.lights, o.materialsByNumber, o.optionsByNumber}) {
+        out += ";";
+        if (l && l->pairs)
+            for (int32_t i = 0; i < l->count; ++i)
+                out += std::string(l->pairs[i].name) + ",";
+    }
+    return out;
+}
+
+inline void faderSet(BlockImage& img, const albw::FaderSet& s) {
+    W w = img.block(&s);
+    const uint32_t me = w.address();
+    sound_image::disposer(w, 0x006EF5C8, s.singletonDisposer);
+    for (int i = 0; i < albw::FaderSet::kTasks; ++i)
+        w.u32(0x10 + 4 * uint32_t(i), p3(s.tasks[i]));
+    w.u32(0x4C, me + 0x4C);
+    w.u32(0x50, me + 0x4C);
+    w.u32(0x54, uint32_t(s.listCount));
+    w.u32(0x58, uint32_t(s.m58));
+    w.u8(0x5C, s.m5C);
+}
+
+// A handler of the loading fader's table (0x006A4AF4): none is virtual, so each is its address and 0.
+inline uint32_t loadingHandler(albw::StateMgr<albw::LoadingFader>::Func f) {
+    using L = albw::LoadingFader;
+    const struct {
+        albw::StateMgr<L>::Func f;
+        uint32_t at;
+    } k[] = {{&L::executeMatAnim, 0x003AA098}, {&L::executeWait, 0x003AA594},     {&L::enterTopIn, 0x003AA104},
+             {&L::executeTopIn, 0x003A9FB0},   {&L::enterInfoIn, 0x003AA130},     {&L::executeInfoIn, 0x003A9FF8},
+             {&L::enterOut, 0x003AA080},       {&L::executeOut, 0x003AA540},      {&L::enterWipeOpen, 0x003AA2D4},
+             {&L::executeWipeOpen, 0x003AA100}};
+    if (!f)
+        return 0;
+    for (const auto& h : k)
+        if (h.f == f)
+            return h.at;
+    std::fprintf(stderr, "h_ops: a loading fader handler with no address\n");
+    std::exit(2);
+}
+
+inline void loadingState(BlockImage& img, W w, const albw::StateMgr<albw::LoadingFader>& s) {
+    w.u32(0, s.count);
+    w.u8(4, uint8_t(s.current));
+    w.u8(5, uint8_t(s.previous));
+    w.u8(6, s.stateCount);
+    w.u32(8, uint32_t(s.nameNum));
+    w.u32(0x10, 0);
+    w.ptr(0x14, s.owner);
+    const uint32_t n = s.stateCount;
+    if (s.names) {
+        W nb = img.at(a3(s.names));
+        w.u32(0xC, nb.address() + 8);
+        nb.u32(0, albw::StateMgrBase::kName3dsSize);
+        nb.u32(4, uint32_t(s.nameNum));
+        for (int32_t i = 0; i < s.nameNum; ++i) {
+            W r = nb.sub(8 + albw::StateMgrBase::kName3dsSize * uint32_t(i));
+            const char* text = s.names[i].buffer;
+            r.u32(0, 0x006F5BBC);
+            r.u32(4, r.address() + 0xC);
+            r.u32(8, 24);
+            r.u8(0xC + 23, uint8_t(text[23]));
+            r.bytes(0xC, text, uint32_t(std::strlen(text)) + 1);
+        }
+    } else {
+        w.u32(0xC, 0);
+    }
+    W t = img.at(a3(s.enter));
+    w.u32(0x18, t.address());
+    w.u32(0x1C, t.address() + 8 * n);
+    for (uint32_t i = 0; i < n; ++i) {
+        t.u32(8 * i, loadingHandler(s.enter[i]));
+        t.u32(8 * i + 4, 0);
+        t.u32(8 * (n + i), loadingHandler(s.execute[i]));
+        t.u32(8 * (n + i) + 4, 0);
+    }
+    W x = img.at(a3(s.exit));
+    w.u32(0x20, x.address());
+    for (uint32_t i = 0; i < n; ++i) {
+        x.u32(8 * i, 0);
+        x.u32(8 * i + 4, 0);
+    }
+}
+
+inline void captureFader(BlockImage& img, W w, const albw::CaptureFader& t) {
+    w.u32(0x1EC, p3(t.capture));
+    if (t.capture)
+        game_ui_image::screenCapture(img, *t.capture);
+    w.u8(0x1F0, t.m1F0);
+    w.u8(0x1F1, t.m1F1);
+    w.u8(0x1F2, t.m1F2);
+    w.u32(0x1F4, t.m1F4);
+    w.u32(0x1F8, t.m1F8);
+    w.u32(0x1FC, t.m1FC);
+    for (uint32_t i = 0; i < 4; ++i)
+        w.u32(0x200 + 4 * i, t.pairs[i / 2][i % 2]);
+}
+
+// A task one of the 14 factories made, by its class.
+inline void faderTask(BlockImage& img, const sead::Task* task) {
+    using namespace albw;
+    if (auto* t = dynamic_cast<const TaskCircleWipe*>(task)) {
+        writeSeadTask(img, *t, 0x006E5AC4, 0x0037AD90);
+    } else if (auto* t = dynamic_cast<const FaderNone*>(task)) {
+        writeSeadTask(img, *t, 0x006D6AA0, 0x006882F4);
+    } else if (auto* t = dynamic_cast<const BootLoadFader*>(task)) {
+        W w = writeSeadTask(img, *t, 0x006E3194, 0x0034B65C);
+        gfx_image::renderStateAt(img, w.sub(0x1EC), t->renderState);
+    } else if (auto* t = dynamic_cast<const SimpleFader*>(task)) {
+        const bool white = dynamic_cast<const SimpleWhite*>(task) != nullptr;
+        W w = writeSeadTask(img, *t, white ? 0x006EAB8C : 0x006EAB10, white ? 0x006886E8 : 0x00688684);
+        for (uint32_t i = 0; i < 4; ++i)
+            w.f32(0x1EC + 4 * i, t->color[i]);
+        w.u32(0x1FC, uint32_t(t->m1FC));
+        w.u32(0x200, uint32_t(t->m200));
+        w.u32(0x204, uint32_t(t->m204));
+    } else if (auto* t = dynamic_cast<const MosaicFader*>(task)) {
+        const uint32_t vt[] = {0x006E904C, 0x006EAD94, 0x006EAA90, 0x006EB0CC};
+        W w = writeSeadTask(img, *t, vt[t->kind], 0x006A48B8);
+        w.u32(0x1EC, p3(t->capture));
+        if (const MosaicCapture* c = t->capture) {
+            game_ui_image::screenCapture(img, *c);
+            W cw = img.block(c);
+            cw.u32(0, 0x006DE82C);
+            cw.u32(0x8C, c->m8C);
+            cw.u8(0x92, c->m92);
+            cw.u8(0x93, c->m93);
+            cw.u8(0x94, c->m94);
+        }
+    } else if (auto* t = dynamic_cast<const LoadingFader*>(task)) {
+        W w = writeSeadTask(img, *t, 0x006E8994, 0x003AA90C);
+        captureFader(img, w, *t);
+        loadingState(img, w.sub(0x210), t->state);
+        gfx_image::renderStateAt(img, w.sub(0x234), t->renderState);
+    } else if (auto* t = dynamic_cast<const LoadingFaderBattleOut*>(task)) {
+        W w = writeSeadTask(img, *t, 0x006E9EC4, 0x003BC8D4);
+        captureFader(img, w, *t);
+        gfx_image::renderStateAt(img, w.sub(0x210), t->renderState);
+        w.u32(0x2F8, t->m2F8);
+    } else if (auto* t = dynamic_cast<const CapFaderUraOmote*>(task)) {
+        W w = writeSeadTask(img, *t, 0x006E9E38, 0x00688588);
+        captureFader(img, w, *t);
+    } else {
+        std::fprintf(stderr, "h_ops: a fader task of no class known\n");
+        std::exit(2);
+    }
+}
+
+template <class X>
+bool op(const std::string& op, const std::vector<std::string>& words, X x, sead::Heap* heap, sead::TaskMgr* tm,
+        std::string& answer, std::string& blocks) {
+    (void)words;
+    if (op == "r70a") {   // 0x004C8E10 with no heap, then 0x004C870C with the task's heap, that heap current
+        const bool had = albw::Object70A500::sInstance != nullptr;
+        const bool hadGuard = albw::gLightNamesGuard != 0;
+        {
+            sead::ScopedCurrentHeapSetter current(heap);
+            albw::Object70A500* o = albw::Object70A500::createInstance(nullptr);
+            if (o)
+                o->setUp(heap);
+            answer = hx(p3(o));
+        }
+        BlockImage image;
+        if (albw::Object70A500* o = albw::Object70A500::sInstance) {
+            if (!had)
+                object70A500(image, *o);
+            object70A500SetUp(image, *o);
+            answer += names(*o);
+        }
+        e_image::words<albw::Object70A500>(image, 0x0070A500);
+        if (!hadGuard && albw::gLightNamesGuard)
+            image.at(0x00709E18).u32(0, albw::gLightNamesGuard);
+        blocks = print(image);
+        return true;
+    }
+    if (op == "rfaders") {   // 0x0014A250 with no heap, the task's heap current
+        const bool had = albw::FaderSet::sInstance != nullptr;
+        {
+            sead::ScopedCurrentHeapSetter current(heap);
+            answer = hx(p3(albw::FaderSet::createInstance(nullptr)));
+        }
+        BlockImage image;
+        if (albw::FaderSet::sInstance && !had)
+            faderSet(image, *albw::FaderSet::sInstance);
+        e_image::words<albw::FaderSet>(image, 0x00712450);
+        blocks = print(image);
+        return true;
+    }
+    if (op == "rfmk") {   // factory i of the fader set's table, the task's heap in the make argument and current
+        const uint32_t i = x(0);
+        sead::TaskBase::MakeArg make;
+        make.heaps[0] = heap;
+        sead::TaskFactoryArg arg{&make, tm, reinterpret_cast<const void*>(uintptr_t(0x1234))};
+        void* made;
+        {
+            sead::ScopedCurrentHeapSetter current(heap);
+            made = albw::kFaderFactories[i](&arg);
+        }
+        answer = hx(p3(made));
+        BlockImage image;
+        if (made)
+            faderTask(image, static_cast<const sead::Task*>(made));
+        blocks = print(image);
+        return true;
+    }
+    return false;
+}
+
+}  // namespace h_ops
+}  // namespace objtest
+
+#endif

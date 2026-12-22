@@ -32,6 +32,10 @@
 #include "game/sound/audio_mgr.h"
 #include "game/sound/sound_system.h"
 #include "game/sead/task_mgr.h"
+#include "game/common/object_0070a500.h"
+#include "game/common/fader_set.h"
+#include "game/common/numeric_leaves.h"
+#include "game/sead/exp_heap.h"
 
 namespace sead {
 
@@ -56,7 +60,7 @@ Task48D088::Task48D088(const TaskFactoryArg& arg, const char* name_, uint32_t ad
     setUpNode(node, &slot58Delegate, name_);
 }
 
-void Task48D088::slot58() { albw::notPorted(0x0048D018); }
+void Task48D088::slot58() {}   // 0x0048D018
 
 // 0x0048D01C. Pausing (0x0048D02C on) is not ported: nothing pauses a task yet.
 void Task48D088::pauseCalc(bool pause) {
@@ -125,9 +129,9 @@ Task4900D0::Task4900D0(const TaskFactoryArg& arg, const char* name_, uint32_t ad
     setUpNode(node2, &delegate2, name_);
 }
 
-void Task4900D0::slot58() { albw::notPorted(0x0048FF78); }
-void Task4900D0::slot5C() { albw::notPorted(0x0048FF80); }
-void Task4900D0::slot60() { albw::notPorted(0x0048FF7C); }
+void Task4900D0::slot58() {}   // 0x0048FF78
+void Task4900D0::slot5C() {}   // 0x0048FF80
+void Task4900D0::slot60() {}   // 0x0048FF7C
 
 // 0x00105C7C
 Task105C7C::Task105C7C(const TaskFactoryArg& arg, const char* name_, uint32_t address3ds)
@@ -233,7 +237,7 @@ Task49FE74::Task49FE74(const TaskFactoryArg& arg, const char* name_, uint32_t ad
 }
 
 void Task49FE74::slot5C() { albw::notPorted(0x0049FDEC); }
-void Task49FE74::slot68() { albw::notPorted(0x0049FDFC); }
+void Task49FE74::slot68() {}   // 0x0049FDFC
 
 TaskRender* TaskRender::sInstance = nullptr;
 
@@ -266,12 +270,13 @@ albw::display::RenderViewport* makeViewport(TaskBase& task, int32_t layer) {
 
 }  // namespace
 
-// 0x0014BDE0, up to 0x0012D18C (not ported).
+// 0x0014BDE0
 void TaskRender::prepare() {
     using namespace albw::display;
     m224 = 0;
-    if (made.heaps[0])
-        HeapMgr::setCurrentHeap_(made.heaps[0]);   // put back at the prepare's end
+    // The current heap the task's first heap replaces, put back at the end (none when the task has no heap).
+    const bool switched = made.heaps[0] != nullptr;
+    Heap* const previous = switched ? HeapMgr::setCurrentHeap_(made.heaps[0]) : nullptr;
     RenderMgr::createInstance(nullptr);
     m1B0 = makeViewport(*this, 6);
     m1B4 = makeViewport(*this, 9);
@@ -315,7 +320,20 @@ void TaskRender::prepare() {
         albw::originalFaults(0x0048B8CC, "no layout singleton: its factory registered from null's +0x120");
     albw::Object70B898::sInstance->setUp();   // 0x00503A8C
     albw::Object70B800::createInstance(nullptr);
-    albw::notPorted(0x0012D18C);
+    albw::Object70B800::sInstance->setUp();   // 0x0012D18C
+    // Start-up H: the singleton at 0x0070A500 and its set-up, the capture fader's heap, the faders' holder and its 15
+    // tasks (docs/render-task.md, "Start-up H").
+    albw::Object70A500::createInstance(nullptr);
+    if (!albw::Object70A500::sInstance)   // FIX (A)
+        albw::originalFaults(0x004C8754, "no singleton at 0x0070A500: its set-up stores through null");
+    albw::Object70A500::sInstance->setUp(made.heaps[0]);
+    captureFader = ExpHeap::create(albw::size_constant_140294(), "CaptureFader", made.heaps[0], 1, false);
+    albw::FaderSet::createInstance(nullptr);
+    albw::FaderSet::makeTasks(albw::FaderSet::sInstance, this, taskMgr);
+    m214 = 0;
+    m218[0] = m218[1] = m218[2] = 0;
+    if (switched)
+        HeapMgr::setCurrentHeap_(previous);
 }
 void TaskRender::enter() { albw::notPorted(0x0014B768); }
 void TaskRender::attachCalc() { albw::notPorted(0x0048FC48); }
