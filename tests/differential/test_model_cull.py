@@ -198,6 +198,66 @@ HOLDER_CASES = [
     (SAND + [T1, 'vnone 0', 'vcull 2 0'], 'fault@3a4090'),
 ]
 
+SLEEP = 'rsleep 200000'   # the main thread sleeps 2 ms and more: the Culling thread runs
+
+
+def placed(slots, half=1):
+    """The half `half`, the one not drawn, given each slot of both arrays with the last instance and its matrix."""
+    return ['vflip 1 %d' % (1 - half), 'vmade 0 1 1', 'vmade 1 1 1', 'mcount 0 2 %x' % slots, 'mcount 1 2 %x' % slots] + [
+        op for i in range(slots) for op in ('vcull 0 %x' % i, 'vcull 2 %x 1' % i)]
+
+
+def handed(half=1, a=1, b=1):
+    return ['vmade %d 0 0' % half, 'vhand %d %d %d' % (half, a, b)]
+
+
+own = random.Random(361)
+
+
+def drawn(n, reach):
+    return [own.uniform(-reach, reach) for _ in range(n)]
+
+
+SIDE = [(1, 0, 0, -9)]   # all of the model is on its inner side
+OUT = [(1, 0, 0, 90)]    # and here on its outer
+MANY = WATER + [T1, T1, T1, matrix(*IDENTITY), 'vi 140 ' + bits(0.0, 0.0, 0.0, 2.0)] + placed(3)
+THREAD = MANY + [view(1, 1, SIDE), view(1, 2, OUT), 'rcull 0', SLEEP, 'rcull 1', 'vtimes 9 3 4']
+
+WORK_CASES = [
+    # a half handed over in both of its bytes, in one, in none; the other half; the count of calcs only when the calc said so
+    (MANY + [view(1, 1, SIDE), view(1, 2, SIDE)] + [op for a, b in ((0, 0), (0, 1), (1, 0), (1, 1), (2, 80)) for op in
+                                                   handed(1, a, b) + ['vtimes %x 2 3' % (7 + a), 'vwork']] +
+     handed() + ['vflip 0 0', 'vtimes 30 1 2', 'vwork'] + placed(3, 0) + handed(0) + ['vflip 1 1', 'vtimes 31 1 2', view(0, 1, OUT), view(0, 2, OUT), 'vwork', 'vwork'],
+     None),
+    # each slot in view or not, not taken, of no instance, given back; no slots, or fewer than none; no bytes for its meshes
+    (MANY + [op for planes in (SIDE, OUT) for i in range(3) for op in
+             [view(1, 1, planes), view(1, 2, planes)] + [o for a, b, own in ((0, 0, 1), (1, 0, 0), (1, 1, 1), (1, 0, 1)) for o in
+                                                         ['vslot 1 1 %x %x %x %x' % (i, a, b, own), 'vslot 1 2 %x %x %x %x 5' % (i, a, b, own)] +
+                                                         handed() + ['vwork']]] +
+     [op for n in ('0', 'ffffffff', '1', '3') for op in ['mcount 1 1 ' + n, 'mcount 1 2 ' + n] + handed() + ['vwork']] +
+     ['vslotn 1 1 0'] + handed() + ['vwork', 'vslotn 1 1 3', 'vi 13c ffffffff'] + handed() + ['vwork', 'vi 13c fffffffe'] + handed() + ['vwork'], None),
+    # drawn views and places, and NaN and infinite ones
+    (MANY + [op for k in range(24) for op in
+             [matrix(*(drawn(12, 2.0) if k < 20 else (NAN, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0) if k == 20 else (1, 0, 0, INF, 0, 1, 0, 0, 0, 0, 1, 0)))] +
+             placed(3) + [view(1, 1, [drawn(3, 1.0) + drawn(1, 8.0) for _ in range(own.randrange(7))]),
+                          view(1, 2, [drawn(3, 1.0) + drawn(1, 8.0) for _ in range(own.randrange(7))] if k != 22 else [(NAN, 0, 0, 0), (0, 0, 0, NAN)])] +
+             handed() + ['vwork']], None),
+    # the first array's slots alone, with the holder's lock or none
+    (MANY + [op for lock in (0, 1) for planes in (SIDE, OUT) for op in [view(1, 1, planes)] + handed() + ['vslots 1 %d' % lock]], None),
+    # by the Culling thread, with the half handed over or not
+    (THREAD + handed() + [SLEEP, 'vsee', view(1, 2, SIDE), SLEEP, 'vsee'] + handed() + ['rcull 0', SLEEP, 'vsee', 'rcull 1', SLEEP, 'vsee'], None),
+    # the thread waits for a lock the main thread has. The holder's second: which half is drawn is read once it has it
+    (THREAD + handed(0) + handed(1) + [view(0, 2, SIDE), 'vhold 1 0', SLEEP, 'vsee', 'vflip 1 1', 'vfree 1 0', 'vsee', SLEEP, 'vsee'], None),
+    # its first: a slot past the count by then is the first one, not taken before; then the second again at its end, the count of calcs read after
+    (THREAD + ['vslot 1 2 0 0 0 1 5'] + handed() + ['vhold 0 0', SLEEP, 'vsee', 'vslot 1 2 0 1 0 1 5', 'vslot 1 2 1 1 1 1 5', 'mcount 1 2 1', 'vhold 1 0', 'vfree 0 0',
+                                                  'vsee', SLEEP, 'vsee', 'vtimes 20 3 4', 'vfree 1 0', SLEEP, 'vsee'], None),
+    # a slot's own, the same way, the slot given back meanwhile and culled all the same
+    (THREAD + ['vslot 1 1 0 0 0 1', view(1, 1, OUT)] + handed() + ['vhold 2 1', SLEEP, 'vsee', 'vslot 1 1 0 1 0 1', 'vslot 1 1 1 0 1 1', 'mcount 1 1 1', 'vfree 2 1', SLEEP, 'vsee'], None),
+    # its instance gone meanwhile
+    (THREAD + handed() + ['vhold 0 0', SLEEP, 'vslot 1 2 0 1 0 0 5', 'vfree 0 0', SLEEP], 'fault@4cf608'),
+    (THREAD + handed() + ['vhold 2 0', SLEEP, 'vslot 1 1 0 1 0 0', 'vfree 2 0', SLEEP], 'fault@4cfa38'),
+]
+
 PASS_CASES = [
     # frames one after another and one missed; hidden; each pass its own or not; faded out, and a NaN or negative
     (WATER + [T1, 'vpick 1', 'vpick 2', 'vpick 4', 'vpick 5', 'vpick 5', 'vb 30 0', 'vpick 6', 'vb 30 1', 'vpick 7', flags(SLOT | 0x55),
@@ -363,3 +423,15 @@ CASES = [c for first in (WATER, SAND, FRESCO) for c in CASES if c[0][:len(first)
 def model_cull(c):
     startup_run.run(c, 'startup_model_cull', [(NORMAL, o, s) for o, s in CASES], functions=FUNCTIONS, dead=DEAD,
                     start=[WATER, SAND, FRESCO])
+
+
+WORK_FUNCTIONS = [(0x00232F40, 356), (0x001B7E40, 276)]
+# the holder's own lock, an address in it, is never null; a mesh's byte read with its place checked again, inline
+WORK_DEAD = [(0x00233004, 'failed'), (0x00233024, 'failed'), (0x001B7EF0, 'failed'), (0x001B7EF8, 'held'), (0x001B7EFC, 'failed')]
+
+
+@test('startup_culling_thread', sources=startup_run.SOURCES + ME)
+def culling_thread(c):
+    """The Culling thread's work (0x00232F40, 0x001B7E40): by direct calls on halves handed over in every way, and by the thread
+    itself (0x0025ED4C) under the kernel both sides share, the main thread holding each of the locks it waits for."""
+    startup_run.run(c, 'startup_culling_thread', [(NORMAL, o, s) for o, s in WORK_CASES], functions=WORK_FUNCTIONS, dead=WORK_DEAD, start=WATER)

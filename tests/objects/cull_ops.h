@@ -3,6 +3,7 @@
 #ifndef ALBW_TESTS_OBJECTS_CULL_OPS_H
 #define ALBW_TESTS_OBJECTS_CULL_OPS_H
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
@@ -111,6 +112,29 @@ inline std::string holder(const ModelInstance& inst, uint32_t slot) {
             out += "|" + hx(e.culling.runs[t].used) + ":" + words(e.culling.runs[t].runs, 2 * e.culling.runs[t].used);
     }
     return out;
+}
+
+// The holder's own part of a half handed over and made, then every slot of both arrays.
+inline std::string halves(const ModelInstance& inst) {
+    const Holder2330F8& all = *Holder2330F8::sInstance;
+    std::string out;
+    uint32_t slots = 0;
+    for (uint32_t h = 0; h < 2; ++h) {
+        const Half2334E0& part = half(h);
+        out += hx(part.m7C) + "," + hx(part.m7D) + "," + hx(part.m1608) + "," + hx(part.m1609) + "," + hx(part.m5C18) + ";";
+        for (uint32_t n : {part.count, part.count2})
+            slots = std::max(slots, int32_t(n) > 0 ? n : 0u);
+    }
+    for (const sead::CriticalSection* lock : {&all.lockA, &all.lockB})
+        out += lock->cs.owner ? "1" : "0";
+    for (uint32_t i = 0; i < std::min(slots, 8u); ++i)
+        out += "/" + holder(inst, i);
+    return out;
+}
+
+inline sead::CriticalSection& lockOf(uint32_t k, uint32_t slot) {
+    Holder2330F8& all = *Holder2330F8::sInstance;
+    return k == 0 ? all.lockA : k == 1 ? all.lockB : half(1 - all.mB848).array[slot].lock;
 }
 
 inline void unset(uint32_t slot) {
@@ -354,12 +378,31 @@ bool op(const std::string& kind, const std::vector<std::string>& text, X x, Mode
         RenderSingleton::sInstance->m2C18[7] = uint8_t(x(0));
     } else if (kind == "vcull") {
         const int32_t slot = int32_t(x(1));
-        unset(uint32_t(slot));
+        if (!x(2))
+            unset(uint32_t(slot));
         void (Holder2330F8::*const fns[4])(ModelInstance*, int32_t) = {
             &Holder2330F8::placeSlot, &Holder2330F8::cullPlacedSlot, &Holder2330F8::placeShadowSlot,
             &Holder2330F8::cullPlacedShadowSlot};
         (holderNow->*fns[x(0)])(inst, slot);
         answer = holder(*inst, uint32_t(slot));
+        return true;
+    } else if (kind == "vhand") {
+        half(x(0)).m7D = uint8_t(x(1));
+        half(x(0)).m1609 = uint8_t(x(2));
+    } else if (kind == "vtimes") {
+        holderNow->mB8C8 = x(0);
+        half(0).m5C18 = x(1);
+        half(1).m5C18 = x(2);
+    } else if (kind == "vhold") {
+        lockOf(x(0), x(1)).lock();
+    } else if (kind == "vfree") {
+        lockOf(x(0), x(1)).unlock();
+    } else if (kind == "vwork" || kind == "vslots" || kind == "vsee") {
+        if (kind == "vwork")
+            holderNow->cullHandedOver();
+        else if (kind == "vslots")
+            Holder2330F8::cullSlots(half(x(0)), x(1) ? &holderNow->lockA : nullptr);
+        answer = halves(*inst);
         return true;
     } else if (kind == "vpick") {
         got = hx(uint32_t(inst->choosePasses(x(0))));

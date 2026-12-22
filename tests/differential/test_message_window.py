@@ -17,7 +17,7 @@ UI = BASE + ['brec 1 LanguageBoot.szs', 'rmsg', 'rgui', 'rzput room 0']
 FUNCTIONS = [(0x00111EF0, 44), (0x00168100, 228), (0x0017A520, 360), (0x002313DC, 104), 
              (0x0023248C, 112), (0x00254ECC, 12), (0x00254EFC, 368), (0x002C00D4, 160), 
              (0x002C0294, 48), (0x002DF790, 124), (0x003FF904, 32), (0x0040449C, 100), 
-             (0x0041F7CC, 16), (0x0041F7DC, 16), (0x004259EC, 24), (0x00425D24, 1384), 
+             (0x0041F7CC, 16), (0x0041F7DC, 16), (0x004258DC, 120), (0x004259EC, 24), (0x00425D24, 1384), 
              (0x00428AB4, 12), (0x00441330, 1508), (0x0047353C, 488), (0x00487AFC, 260), 
              (0x00488234, 2192), (0x004B948C, 156), (0x004B98C8, 104), (0x004B9930, 40), 
              (0x0066C19C, 324), (0x0066C748, 324)]
@@ -68,7 +68,7 @@ NOT_PORTED = [
     ('w 0 5', 0x00487EB0), ('w 1 5', 0x0048798C)]
 SLOTS = [('w 14', 0x00473468), ('w 24', 0x004878F8), ('w 28', 0x00473148), ('w 2c', 0x00487A88), ('w 30', 0x00487A0C),
          ('w 34', 0x00441298), ('i 14', 0x002313C4), ('i 24', 0x00254E90), ('i 28', 0x00254E18), ('i 34', 0x00254ED8),
-         ('b 28', 0x004258DC), ('b 34', 0x00425CC8)]
+         ('b 34', 0x00425CC8)]
 
 
 SYSTEM, PLAIN, BUTTON = 'Cm_MessageWindowSystemT', 'Cm_MessageWindowNomalT', 'Cm_MessageWindowBtn'
@@ -107,6 +107,13 @@ def cases():
     # the handlers that do nothing, and the first button's Idle; the machines' changes
     c.append((W + ['rzwex ' + w for w in ('b 0 1', 'b 1 1', 'b 0 5', 'b 1 5', 'B 0 0', 'B 1 0', 'B 1 4', 'w 0 0', 'w 1 0',
                                           'w 1 1', 'w 0 3', 'w 1 4')] + ['rzwslot b 2c', 'rzwto b 1 1', 'rzwto b 5 1', 'rzwto B 2 0'], None))
+    # the first button's step while it shows: each state's handler, one that is a virtual member, and none; the frames counted past
+    # what the logs' numbers and a float hold, told to each log or not
+    c.append((W + ['rzwslot b 28', 'rzwstep 1 0 5', 'rzwstep 5 7 5', 'rzwstep 1 ffffffff 5', 'rzwstep 1 3 2'] +
+              ['rzwstep 1 %x 5 %x %x %x %x' % (n, a, b, x, y) for n in (4, 0x7FFFFFFF, 0xFFFFFFFE, 0xFFFFFFFF, 0x1000000, 0x1000002)
+               for a, b, x, y in ((1, 1, 1, 1), (1, 0, 1, 1), (0, 1, 1, 1), (1, 1, 0, 1), (1, 1, 1, 0), (0, 0, 1, 1))], None))
+    c += [(W + ['rzwstep %x 2 5' % s], 'notported@%x' % at) for s, at in ((0, 0x0042599C), (2, 0x00425B48), (3, 0x00425A04), (4, 0x00425954))]
+    c += [(W + ['rzwstep 1 2 3'], 'notported@425cc8'), (W + ['rzwstep 1 2 0'], 'fault@42591c')]
     c += [(W + ['rzwto b 3 1'], 'notported@425b94'), (W + ['rzwto B 1 0'], 'notported@440f14')]
     c.append((W + ['rzwhold ' + i for i in ('0', '8', '9', 'ffff', '-')] + ['rzwchild %s L_ArrowIcon_00 w' % l for l in ('ff', '-', '0', '7', '80')], None))
     c.append((UI + ['rzwtext ' + w for w in ('80 0', '80 1', '0 0', '0 1')], None))

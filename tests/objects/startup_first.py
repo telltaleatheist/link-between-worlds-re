@@ -36,6 +36,9 @@ tests/objects/first_ops.h has ours.
                      enter, frame and exit handler of state i, from its table; 'rzwto m a b': machine B or b, in state a,
                      changed to b (0x0066C748, 0x0066C19C)
   'rzwslot n s'      the slot at vtable offset s of the window (w), its icon (i) or its first button (b)
+  'rzwstep i n f [a b x y]'   that button's step while it shows (its slot +0x28): its machine in state i for n frames, the state's
+                     handler its own (f 5), none (0) or a virtual member, its slot +0x2C (2) or +0x34 (3); given a logger, its two
+                     logs there or not (a, b) and told or not (x, y): the machine then, and each log's two lines' frames
   'rzwhold i'        0x002313DC for animation i of the window's layout (- for no layout), each of its animations at frame 1
                      and more before: its animations' frames
   'rzwchild l p h [n]'   one more icon made and put under the window (0x004B948C), its input's level l first (- for no input), of
@@ -68,7 +71,7 @@ import startup_fade
 import startup_scene
 
 OPS = ('rzinit', 'rzframe', 'rzput', 'rzslot', 'rzexec', 'rzto', 'rzstate', 'rznext', 'rzask', 'rzfrom', 'rzsame', 'rzone', 'rzkind', 'rzself', 'rzeff', 'rzfind',
-       'rzown', 'rzroot', 'rzstreet', 'rztext', 'rzbox', 'rzrel', 'rzwin', 'rzplace', 'rzwex', 'rzwto', 'rzwslot', 'rzwhold',
+       'rzown', 'rzroot', 'rzstreet', 'rztext', 'rzbox', 'rzrel', 'rzwin', 'rzplace', 'rzwex', 'rzwto', 'rzwslot', 'rzwstep', 'rzwhold',
        'rzwchild', 'rzwtext', 'rzwdraw', 'rzwbase', 'rzwinput', 'rzwpart', 'rzattach')
 SCENES = (0x00688340, 0x00688308, 0x00688378, 0x00688254, 0x00688458, 0x0068821C)
 AT = arm_original.HEAP + 0x6F800   # the made-up object (0x80 bytes), an argument (0x80), two classes, a box, texts
@@ -230,6 +233,33 @@ class FirstOps:
             node = self.base if words[0] == 'B' else {'w': w, 'i': u(w + 0xDC), 'b': u(w + 0x13C)}[words[0]]
             self._stopping(lambda: o.call(u(u(node) + x(1)), [node], budget=BUDGET))
             return '-', [], False
+        if what == 'step':
+            button, log = u(w + 0x13C), AT + 0x200
+            m, lines = button + 0x38, log + 0x100
+            o.o.write(log, bytes(0x140))
+            o.o.write(m + 4, bytes([x(0)]))
+            o.put(m, x(1))
+            row = u(m + 0x1C) + 8 * x(0)
+            own = o.o.read(row, 8)
+            if x(2) != 5:
+                o.o.write(row, struct.pack('<2I', *{0: (0, 0), 2: (0x2C, 1), 3: (0x34, 1)}[x(2)]))
+            if len(words) > 3:
+                o.o.write(log + 0x20, struct.pack('<2I', log + 0x40 if x(3) else 0, log + 0x80 if x(4) else 0))
+                o.o.write(log + 0x3B, bytes([x(5), x(6)]))
+                o.put(log + 0x40 + 0x38, lines)
+                o.put(log + 0x80 + 0x24, lines + 0x18)
+                o.put(m + 0x10, log)
+            try:
+                self._stopping(lambda: o.call(u(u(button) + 0x28), [button], budget=BUDGET))
+            except Exception as e:
+                if str(e) == 'fault@0':   # a call through null: named by the call, in the line kept for the stop too
+                    at = 'fault@%x' % (o.uc.reg_read(o.A.UC_ARM_REG_LR) - 4)
+                    o.stop_line = (at + o.stop_line[0][len('fault@0'):],) + tuple(o.stop_line[1:])
+                    raise type(e)(at) from e
+                raise
+            o.o.write(row, own)
+            o.put(m + 0x10, 0)
+            return ','.join('%x' % v for v in [u(m), b(m + 4), b(m + 5)] + [u(lines + 12 * k + 4) for k in range(4)]), [], False
         if what == 'hold':
             holder = u(w + 0x1C)
             count, anims = u(holder + 8), u(holder + 0xC)

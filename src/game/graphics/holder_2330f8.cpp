@@ -217,15 +217,67 @@ void Holder2330F8::cullPlacedShadowSlot(ModelInstance* instance, int32_t slot) {
         e.m35 = uint8_t(e.owner->inView(e.matrix, h.view2) ^ 1);
 }
 
-void Holder2330F8::cullOwner(int half, int32_t slot) {
-    Entry1B80C0& e = firstArrayEntry(halves[half], slot);
+namespace {
+
+// What 0x001B7D64 and 0x001B7E40 do with an entry of the first array, under its lock and first `outer` when given. FIX (A):
+// an owner taken away while the thread waited for a lock is read through null.
+void cullEntry(Entry1B80C0& e, const H3dCullView& view, sead::CriticalSection* outer) {
     if (!e.m6C || !e.owner || e.m6D)
         return;
+    if (outer)
+        outer->lock();
     e.lock.lock();
-    e.owner->cull(e.culling, e.matrix, halves[half].view);
+    if (!e.owner)
+        originalFaults(0x004CFA38, "a slot whose instance went while its lock was waited for: read through null");
+    e.owner->cull(e.culling, e.matrix, view);
     for (int32_t i = 0; i < int32_t(e.visibleCount); ++i)
         e.visible[i] = e.culling.runs[i].used == 0;
+    if (outer)
+        outer->unlock();
     e.lock.unlock();
+}
+
+}  // namespace
+
+void Holder2330F8::cullOwner(int half, int32_t slot) {
+    cullEntry(firstArrayEntry(halves[half], slot), halves[half].view, nullptr);
+}
+
+// 0x001B7E40
+void Holder2330F8::cullSlots(Half2334E0& half, sead::CriticalSection* lock) {
+    const int32_t count = int32_t(half.count);
+    for (int32_t i = 0; i < count; ++i)
+        cullEntry(firstArrayEntry(half, i), half.view, lock);
+    half.m7D = 0;
+    half.m7C = 1;
+}
+
+// 0x00232F40. FIX (A): as cullEntry.
+void Holder2330F8::cullHandedOver() {
+    lockB.lock();
+    Half2334E0& half = halves[1 - mB848];
+    lockB.unlock();
+    if (!half.m7D || !half.m1609)
+        return;
+    const int32_t count = int32_t(half.count2);
+    for (int32_t i = 0; i < count; ++i) {
+        Entry3A40D0& e = half.array2[half.count2 > uint32_t(i) ? i : 0];
+        if (!e.used || !e.owner || e.m36)
+            continue;
+        lockA.lock();
+        if (!e.owner)
+            originalFaults(0x004CF608, "a shadow slot whose instance went while the lock was waited for: read through null");
+        e.m35 = uint8_t(e.owner->inView(e.matrix, half.view2) ^ 1);
+        lockA.unlock();
+    }
+    half.m1609 = 0;
+    half.m1608 = 1;
+    cullSlots(half, &lockA);
+    if (mB904) {
+        lockB.lock();
+        half.m5C18 = mB8C8;
+        lockB.unlock();
+    }
 }
 
 // 0x001B7F54. The view is the function's stack: its box and planes are left as they were, and neither is used.

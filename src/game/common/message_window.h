@@ -67,7 +67,7 @@ struct MessageButton : UiNode1B6E04 {
     static constexpr uint32_t k3dsSize = 0x7C;
     enum State : int8_t { ToIdle, Idle, ToSelected, Selected, Decide, Decided, kStates };
     MessageButton(LayoutHolder* window, const sead::SafeString& part);
-    void shown() override;        // 0x004258DC, not ported
+    void shown() override;        // 0x004258DC
     void startOut() override {}   // 0x004259E4
     void hide() override;         // 0x00425CC8, not ported
 

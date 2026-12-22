@@ -118,8 +118,9 @@ Its constructor (`0x00132A20`), in order:
    +0x207C), each a sead array (`0x0010B3EC`). Six lists, a delegate to its own `0x0012FDB4` (+0x30), two
    projections (a frustum `0x00494EC0` and an orthographic one `0x004928E8`) and constants.
 2. **The "Culling" thread** (`0x0025EDD0`, 0x90 bytes): priority 0x10, a 0x1000-byte stack, a queue of 0x20
-   messages it takes without waiting, on the second processor. Each pass of its loop (`0x0025ED4C`) runs the second
-   singleton's culling (`0x00232F40`, not ported) when its byte +0x8C is set, then sleeps a millisecond of the system
+   messages it takes without waiting. It asks for the second processor, but the game may use only the first
+   (docs/native-objects.md, "Threads"). Each pass of its loop (`0x0025ED4C`) runs the second
+   singleton's culling (`0x00232F40`; docs/bch.md, "The Culling thread") when its byte +0x8C is set, then sleeps a millisecond of the system
    tick (kept at `0x0070B938` the first time, behind the guard `0x0070B934`). Its priority 0x10 is kernel priority
    0x30, the main thread's, so it only runs when main waits.
 3. Two locks, after the thread (their place in the heap's list of disposers depends on it).
@@ -718,8 +719,7 @@ the exit and what they and the request for the next scene call; `startup_first_s
 the saves at work behind it; `startup_first_scene_whole` the scene as the game makes it after the whole start, for every
 kind of save in docs/first-scene.md's first table. The fader that brings the scene in must finish before the scene can
 ask for the next one: 151 frames, the start-up's loading icon coming in meanwhile. The test steps the fader and the two
-loading icons by themselves: the game UI's whole frame reaches the hidden window's buttons (`0x004258DC`, not ported) on the
-third.
+loading icons by themselves; the game UI's whole frame is in startup_calc_input's frames of the scene.
 
 ### The message window
 
@@ -732,6 +732,8 @@ made by `0x004B9930` and hidden. The windows are three classes, each built on th
 | the window | 0x164 | `0x00488234` | one of ten layouts by its kind, four buttons "L_Btn_00" to "L_Btn_03", a machine of six states |
 | the system's | 0x164 | `0x0047353C` | the layout "Cm_MessageWindowSystemT", its save icons shown by the kind of room Link is in |
 
+- A button's step while it shows (`0x004258DC`) is its machine's: the state's handler, the frames counted, and the count told to a
+  logger when there is one (`0x00352210`). In a hidden window each button stays in Idle, whose handler does nothing.
 - Each button and the arrow is a node of its own over a **part** of the window's layout (`0x00168100`): it draws and steps
   nothing by itself (flag 0x10), the window's layout does.
 - A node under another (`0x004B948C`) takes the next level of its parent's list and is sorted by it, and so does its input
@@ -1157,10 +1159,11 @@ One case loads the whole group (about 2.6 s; docs/startup-world.md, "What the ac
 
 startup_calc_input (tests/objects/startup_calc_input.py and calc_input_ops.h) runs the steps after the drawing on the objects the
 whole start makes: each with menus, buttons, views, effects and links of its own, the four functions with no port answered on both sides and noted. Then the game's
-own first scene: once its fader is in, 49 calcs. The calc's own calls are ported that far. Two things under
-them are not, and stop it: the message window's hidden buttons on the interface's third step (`0x004258DC`), so the input's step
-is left out of the calcs between; and the culling thread's work (`0x00232F40`), which the calc hands over from its second frame on, so
-the test's frames don't sleep.
+own first scene, once its fader is in: 50 calcs, from the third on with the four hidden buttons of the message window stepping
+(`0x004258DC`), from the second on with the Culling thread working on the half the calc handed over (`0x00232F40`; the scene has no model with a
+slot, so it finds nothing to cull). Nothing stops the scene while it waits: 500 calcs in a row were run once, the same on both sides.
+Then its end: with the next scene's fader ("BootLoadFader") a step a frame from the 13th calc on, the calc runs 43 times, and the step after
+it takes the scene's StreetPass object down (`0x0029FB90`, not ported).
 
 ## What was found
 

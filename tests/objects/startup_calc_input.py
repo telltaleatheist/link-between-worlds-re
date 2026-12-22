@@ -19,6 +19,8 @@ the objects it makes, with menus, buttons, views and effects of the test's own. 
   'rkcalc f'         the start's own render task's calc (its slot +0x58) with its flags f: whether the screen is covered, the menus' stack,
                      the wrappers, the frame counts of the effects, the planes and the draws
   'rkgive a b f'     the shadows of each kind counted, and the last view's flags, for the calc to step; 'rkseen': the view's flags
+  'rkwork'           what the frame's other steps left: each button of the system's message window, its machine's frames and state;
+                     and both of the culling holder's halves, their four bytes and the calc each was done in
   'rkiwrap w h x y'   wrapper w's held buttons and left stick
   'rksh a b c r'      the shadows of each kind counted, +0x151, ready, then 0x001B9410
   'rkscol n a b'      the third color list's count and first two
@@ -35,10 +37,11 @@ import struct
 import arm_original
 
 OPS = ('rkion', 'rkinode', 'rkiin', 'rkicur', 'rkipad', 'rkistate', 'rkistep', 'rkicalc', 'rkifollow', 'rkimove', 'rkiset', 'rkiwrap', 'rksh', 'rkscol',
-       'rkv', 'rkvm', 'rkeset', 'rkerec', 'rkecap', 'rkeuse', 'rkestep', 'rkeclear', 'rkl', 'rkdraw', 'rkvn', 'rkcalc', 'rkgive', 'rkseen')
+       'rkv', 'rkvm', 'rkeset', 'rkerec', 'rkecap', 'rkeuse', 'rkestep', 'rkeclear', 'rkl', 'rkdraw', 'rkvn', 'rkcalc', 'rkgive', 'rkseen', 'rkwork')
 INPUT, STACK, ENGINE, FADERS, GAME, LINK = 0x007124F0, 0x0070B850, 0x00712468, 0x00712450, 0x0070B728, 0x0070FB60
 HOLDER, POOLS, SHADOWS, VIEWS, RENDER, ASSETS, BUSY, HOLD = (0x0070A518, 0x0070A500, 0x0070BCD0, 0x0070BBD8, 0x0070B960, 0x0070BC60,
                                                              0x00712588, 0x0070A524)
+WINDOW, CULLING = 0x00714248, 0x0070B928   # the system's message window's holder, the culling holder
 AT = arm_original.HEAP + 0x1FA000
 NODE, CURSOR, INPUTS, NODES, PANES, OTHER, VIEW, LINKS = AT, AT + 0x100, AT + 0x200, AT + 0x600, AT + 0x1000, AT + 0x2000, AT + 0x2400, AT + 0x3000
 PLACE, DRAW, LINK_STEP, LINK_PLACE = 0x004CEAF0, 0x003F8250, 0x003524B0, 0x00352034
@@ -263,6 +266,13 @@ class InputOps:
             put(VIEW + 0x188, x[2])
         elif kind == 'rkseen':
             return hx(u(VIEW + 0x188)) + self._took()
+        elif kind == 'rkwork':
+            window, holder, b = u(u(WINDOW) + 0x14), u(CULLING), lambda a: o.o.read(a, 1)[0]
+            buttons = [u(window + 0x13C + 4 * i) for i in range(4)]
+            out = ''.join(('%x,%x' % (u(n + 0x38), b(n + 0x3C)) if n else '-') + ';' for n in buttons)
+            for half in (holder + 0x10, holder + 0x10 + 0x5C1C):
+                out += ''.join('%x,' % v for v in [b(half + at) for at in (0x7C, 0x7D, 0x1608, 0x1609)] + [u(half + 0x5C18)])
+            return out
         elif kind == 'rkvn':
             return self._views(x[0])
         elif kind == 'rkeset':

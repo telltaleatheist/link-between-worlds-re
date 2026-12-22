@@ -442,7 +442,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
                                        "rbot", "rvpf", "rvp0", "rstart", "rsclr", "rdpj",
                                        "rcw", "rcb", "rcs", "rcf", "rcdev", "rcup", "rcov", "rcset", "rcent", "rcnt", "rcnone", "rcgo",
                                        "rcon", "rcall", "rcp", "rcshow", "rcinst", "rcslot", "rclist", "rcrow", "rcscene", "rcf74", "rcsc", "rclink",
-                                       "rkion", "rkinode", "rkiin", "rkicur", "rkipad", "rkistate", "rkistep", "rkicalc", "rkifollow", "rkimove", "rkiset", "rkiwrap", "rksh", "rkscol", "rkv", "rkvm", "rkeset", "rkerec", "rkecap", "rkeuse", "rkestep", "rkeclear", "rkl", "rkdraw", "rkvn", "rkcalc", "rkgive", "rkseen",
+                                       "rkion", "rkinode", "rkiin", "rkicur", "rkipad", "rkistate", "rkistep", "rkicalc", "rkifollow", "rkimove", "rkiset", "rkiwrap", "rksh", "rkscol", "rkv", "rkvm", "rkeset", "rkerec", "rkecap", "rkeuse", "rkestep", "rkeclear", "rkl", "rkdraw", "rkvn", "rkcalc", "rkgive", "rkseen", "rkwork",
                                        "rcmode", "rcfil", "rcplay", "rcentry", "rcgone", "rcwire", "rcents", "rcnull", "rcnum", "rchand",
                                        "rkput", "rknull", "rkrace", "rkstep", "rkmove", "rkrend",
                                        "rqfill", "rqp", "rqview", "rqinst", "rqrow", "rqlog", "rqlut", "rqlist", "rqset", "rqent", "rqef", "rqpts", "rqmap", "rqenv", "rqgone", "rqc", "rqstep", "rqgive", "rqhold", "rqh", "rqent1", "rqlg", "rqig", "rqmove", "rqmix", "rqarea",
@@ -450,7 +450,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
                                        "rbuf", "rmsg", "rpset", "rtset", "rproj", "rcol", "rflow", "rtxt", "rtree", "rput", "ranim",
                                        "fk", "fs", "fo", "ff", "f60", "fc", "fr", "fb", "fst", "fdrop", "fhand", "fslot", "fempty", "fcl", "fpool", "fset", "ftake", "fsbusy", "fsnone", "fslist", "fsgo", "fg", "fsslot", "ficon", "fscap", "fnull", "frun", "fcall", "ftrees",
                                        "rzinit", "rzframe", "rzput", "rzslot", "rzexec", "rzto", "rzstate", "rznext", "rzask", "rzfrom", "rzsame", "rzone", "rzkind", "rzself", "rzeff", "rzfind", "rzown", "rzroot", "rzstreet", "rztext", "rzbox", "rzrel", "rzwin", "rzplace", "rzwex", "rzwto",
-                                       "rzwslot", "rzwhold", "rzwchild", "rzwtext", "rzwdraw", "rzwbase", "rzwinput", "rzwpart", "rzattach", "rtitle"};
+                                       "rzwslot", "rzwstep", "rzwhold", "rzwchild", "rzwtext", "rzwdraw", "rzwbase", "rzwinput", "rzwpart", "rzattach", "rtitle"};
     bool known = false;
     for (const char* k : kOps)
         known = known || op == k;

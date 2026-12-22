@@ -11,6 +11,7 @@
 #include "game/app/game_input.h"
 #include "game/app/main_singletons.h"
 #include "game/common/fader_set.h"
+#include "game/common/message_window.h"
 #include "game/common/object_0070a500.h"
 #include "game/common/object_0070b800.h"
 #include "game/common/object_0070b850.h"
@@ -20,6 +21,7 @@
 #include "game/effect/effect_system.h"
 #include "game/graphics/asset_singleton.h"
 #include "game/graphics/calc_parts.h"
+#include "game/graphics/holder_2330f8.h"
 #include "game/graphics/holder_2c3034.h"
 #include "game/graphics/render_singleton.h"
 #include "game/graphics/shadow_shapes.h"
@@ -308,6 +310,15 @@ inline bool op(const std::string& op, const std::vector<std::string>& words, X x
         gView.flags = x(2);
     } else if (op == "rkseen") {
         answer = hx(gView.flags) + took();
+    } else if (op == "rkwork") {
+        answer.clear();
+        for (const albw::MessageButton* b : albw::SystemMessage::sInstance->window->buttons)
+            answer += (b ? hx(b->state.count) + "," + hx(uint8_t(b->state.current)) : "-") + ";";
+        for (uint32_t h = 0; h < 2; ++h) {
+            const Half2334E0& half = Holder2330F8::sInstance->halves[h];
+            for (uint32_t v : {uint32_t(half.m7C), uint32_t(half.m7D), uint32_t(half.m1608), uint32_t(half.m1609), half.m5C18})
+                answer += hx(v) + ",";
+        }
     } else if (op == "rkvn") {
         answer = views(x(0));
     } else if (op == "rkdraw") {

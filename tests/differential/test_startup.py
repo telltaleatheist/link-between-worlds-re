@@ -3156,7 +3156,7 @@ def render_singleton(c):
              (NORMAL, engine + ['rm1c 1234', 'rsing 1']),
              # main sleeps 2 ms: the Culling thread (as high as main) runs its calc twice, the first time keeping its wait
              (NORMAL, base + ['rsing 0', 'rsleep 1e8480', 'rsleep 1e8480']),
-             (NORMAL, base + ['rsing 0', 'rcull 1', 'rsleep 1e8480'])]
+             (NORMAL, base + ['rsing 0', 'rcull 1', 'rsleep 1e8480'], 'fault@10c0cc')]   # its work, with no culling singleton
     # The room each block needs, from the singleton's own (0x2C44) to the last command list's (0xE5F10): a case with
     # each just short, and one with nothing left.
     need = [0x2C44, 0x2CE4, 0x2D74, 0x3D84, 0x3D9C, 0x45B8, 0x4AF0, 0x530C, 0x5844, 0x6060, 0x6598, 0x65F0, 0x6644,

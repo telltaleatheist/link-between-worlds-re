@@ -60,6 +60,15 @@ listener. The view itself comes from one of several kinds by its handle (`0x001E
 The camera that follows Link is `0x0034F96C`, 7,560 bytes in one piece. It also ran on the title: for the first 661 calcs, before the
 tour begins, and for two after a change of room. With it the camera's step comes to about 21 KB, without it to about 4.4 KB.
 
+**The Culling thread reads what the step writes, but never at the same time.** For each model with a slot it works from copies of the
+model's place and of the view, which the picture's calc made. The rest it reads from the model as it is then: its size (+0x74) and
+the ball round it (+0x140), and a jointed one's joints (what +0x24 points at). The joints are placed by `0x004CEAF0`, which the
+code calls from 437 places. Of those whose part of the game is known, most are enemies', Link's and objects' code, so everything alive (10);
+244 are not placed yet. What keeps the two apart is the
+console: every game thread shares one processor, and this one has the main thread's own priority, so it runs only while the main thread
+waits (docs/bch.md, "The Culling thread"). One such wait is known inside the step, at its very end (15), when the next stage waits for
+the picture's commands; whether there are others is not checked. A model taken down marks its slot under the slot's lock (`0x00232C04`), and the thread passes it by.
+
 ## Made and made ready
 
 All of this runs on the thread that prepares tasks, while the fader covers the picture.
@@ -217,7 +226,6 @@ call in the code. So the unseen half of a function that ran is counted, but a cl
 - What each function of the camera that follows Link works out: W10 to W13 are cut by who calls whom. Which cases W13's are for, too.
 - `0x004C40E8`, called for one stage of kind 8, was not looked into.
 - What fills the list at `0x00706CC8`.
-- The Culling thread (`0x0025ED4C`, `0x00232F40`), which runs beside the frame: whether it reads what the world's step writes at the same time.
 - Real saves (every slot was empty or just made), and a real console: the threads' order here is the harness's.
 
 ## The functions

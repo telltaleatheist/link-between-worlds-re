@@ -408,6 +408,39 @@ the slot's byte for a mesh is 1 when nothing of it is left.
 of the instance's three scales. It is out of the view when it is wholly outside one plane; touching counts as in view,
 and so does a NaN.
 
+**The Culling thread** (`0x0025ED4C`, `0x00232F40`, `0x001B7E40`). When the camera is still, the calc only places the
+instances in the half that is not drawn and hands it over (`0x00233828`: +0x7D and +0x1609 set, +0x7C and +0x1608 cleared). The thread
+wakes every millisecond and, with its byte +0x8C set (the calc writes there whether the camera was still), takes the half
+that is not drawn:
+
+1. Which half that is, read under the holder's second lock (+0xB8E8). Nothing more unless both +0x7D and +0x1609 are set.
+2. The second array: each slot used, of an instance and not given back gets its +0x35 from `0x004CF600`, under the holder's
+   first lock (+0xB8CC), taken and let go for each slot. Then +0x1609 is cleared and +0x1608 set.
+3. The first array (`0x001B7E40`): each such slot's meshes culled as `0x001B7D64` does, under the first lock and the
+   slot's own, the first let go first. Then +0x7D cleared and +0x7C set.
+4. With +0xB904 still set, the half's +0x5C18 is the number of the calc (+0xB8C8), under the second lock. The next calc
+   draws from the half with the higher number and fills the other.
+
+Both loops run to the count there was at their start, and look at the first slot for one past the count by then. Whether a slot is
+in use and whose it is are read before its lock is waited for: a slot given back meanwhile is culled all the same.
+
+What both threads touch, and what guards it:
+
+| What | The main thread | The Culling thread | Guard |
+|---|---|---|---|
+| the half drawn, +0xB848, and the halves' +0x5C18 | chosen and written in `0x00232D34` | read, and its half's +0x5C18 written | the second lock where the camera is still; the camera moved: none |
+| a half's four bytes | read in `0x00232D34` and by whoever draws; set by `0x00233828` | read first, turned round when done | none |
+| a half's views, its slots' matrices and instances | written before the half is handed over | read | the four bytes: a half handed over is not written until it is done |
+| the slots' instances, forgotten before a half is filled again | `0x00232D34`, only in a half that is done where the camera is still | read | the first lock there; the camera moved: none |
+| a slot given back, +0x6D and +0x6C | `0x00232C04` | read | the slot's lock for the write, none for the read |
+| a second array's slot given back, +0x36 and +0x34 | `0x00233370` | read | none |
+| the counts and the thread's +0x8C | the calc, and an instance made or taken down | read | none |
+| the instance's size, ball and joints | everything alive | read | none |
+
+Where it says none, the one processor is the guard: the thread has the main thread's own priority (0x30 to the kernel), so it runs only
+while the main thread waits, and the other way round (docs/native-objects.md, "Threads"). The same holds for ours, whose threads
+hand the core over under one host mutex, so nothing is read on one while it is written on the other.
+
 **Made ready** (`0x004D033C`), for an instance some pass draws:
 
 - The first time (bit 23), an instance with an actor and no number for its states yet (+0x15C below 0) asks for one: the
@@ -430,7 +463,9 @@ faded out; the second (`0x005507F0`) when it doesn't, or while the instance is p
 WaterFlowB1Ea, Quicksand (skinned) and FrescoBase, with the views, actors, rooms, lights and colors made up. It
 compares everything these functions can write; on the original's side a write anywhere else fails the test
 (tests/objects/startup_cull.py). `startup_calc_draw` runs it inside the game's own calc (`0x001312BC`), where the view is the
-one the game's cameras make: the camera passes by an instance until it is out of view on each side, moved and still.
+one the game's cameras make: the camera passes by an instance until it is out of view on each side, moved and still, and with
+the thread at work between two calcs. `startup_culling_thread` runs the thread's work by itself, by direct calls and by the thread, with the
+main thread holding each lock in turn and changing what it guards.
 
 ## Letting a file go (`0x003FD0C8`, `0x003FC784`)
 

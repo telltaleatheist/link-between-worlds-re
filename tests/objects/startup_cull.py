@@ -29,10 +29,17 @@ side. Every value is a hexadecimal word, a float its bits. What sets the scene (
                      the instance's colors, 5 the asset singleton, 6 its slot's bytes in both halves, 7 its bits
   'vdrawn n', 'vback v'   the render singleton's count of meshes to draw, and its +0x2C1F
 
+  'vhand h a b'      half h's +0x7D and +0x1609; 'vtimes n a b': the holder's +0xB8C8 and the halves' +0x5C18
+  'vhold k i', 'vfree k i'   the main thread takes or lets go of a lock: the holder's first (k 0) or second (1), or that of the
+                     half not drawn's slot i (2)
+
   'vpast'            the next call may write past what is compared: a tree grown past the room made for its boxes
 
 What calls the original (compared: what it answers and everything it can write, and any other write fails the test):
-  'vcull f slot'     f 0 0x002330A4, 1 0x002331F0, 2 0x002333F4, 3 0x00233450, for that slot
+  'vcull f slot [1]'   f 0 0x002330A4, 1 0x002331F0, 2 0x002333F4, 3 0x00233450, for that slot; what it writes marked
+                     first, or left as it is (1)
+  'vwork'            0x00232F40, the Culling thread's work; 'vslots h l': 0x001B7E40 on half h, given the holder's lock (l 1) or
+                     none; 'vsee': nothing called. Each: both halves' bytes and counts of calcs, the holder's two locks, every slot
   'vpick frame'      0x004CEF4C; 'vdraw u' 0x004D033C, the camera's view and its inverse zeros
   'vfade a f'        the instance's slot +0x18; 'vstep force' 0x0026EEE0 on its colors
   'vseen l i pass'   mesh i's slot +0x10; 'vmesh l i force' 0x001710CC; 'vput l i lock' 0x0012F880
@@ -45,12 +52,14 @@ import arm_original
 
 OPS = ('vflip', 'vmade', 'vview', 'vslot', 'vslotn', 'vi', 'vb', 'vme', 'vbits', 'vst', 'vco', 'venv', 'vsteps', 'vactors', 'vactor',
        'vpair', 'vlink', 'vmap', 'vstage', 'vroom', 'vlights', 'vlset', 'vskel', 'vskelf', 'vnone', 'vdrawn', 'vback', 'vcull', 'vpast',
-       'vpick', 'vdraw', 'vfade', 'vstep', 'vseen', 'vput', 'vmesh', 'vact', 'vlit', 'vroomn', 'vroomc')
+       'vpick', 'vdraw', 'vfade', 'vstep', 'vseen', 'vput', 'vmesh', 'vact', 'vlit', 'vroomn', 'vroomc',
+       'vhand', 'vtimes', 'vwork', 'vslots', 'vsee', 'vhold', 'vfree')
 HOLDER, SINGLETON, ACTORS, LINK, MAP, LIGHTS, ASSETS, STEPS = (0x0070B928, 0x0070B960, 0x00706E20, 0x0070FB60, 0x0070C8E0,
                                                              0x0070BB18, 0x0070BC60, 0x0070BA28)
 CULLS = (0x002330A4, 0x002331F0, 0x002333F4, 0x00233450)
 PICK, DRAW, STEP, PUT, MESH = 0x004CEF4C, 0x004D033C, 0x0026EEE0, 0x0012F880, 0x001710CC
 LIT, ROOM_N, ROOM_NOW, ACTOR_NUMBER = (0x00522E00, 0x00522C70, 0x00522D28), 0x00581B24, 0x00581C5C, 0x00588C58
+WORK, SLOTS, LOCK, UNLOCK, LOCKS = 0x00232F40, 0x001B7E40, 0x0010C0B8, 0x0010EEE0, (0xB8CC, 0xB8E8)
 HALF, ROOMS, ROOM = 0x5C1C, 0x183C, 0x50C
 UNSET = 0x7F812345   # cull_ops.h's kUnset
 AT, SIZE = 0x2A000000, 0x61000   # this module's own memory
@@ -159,6 +168,25 @@ class CullOps:
                 out += '|%x:%s' % (used, words(o.u32(r), 2 * used) if used else '')
         return out
 
+    def _slots(self):
+        o = self.resload.orig
+        counts = [o.u32(self._half(h) + at) for h in range(2) for at in (0x80, 0x160C)]
+        return range(min(8, max(n if n < 0x80000000 else 0 for n in counts)))
+
+    def halves(self, inst):
+        o, out = self.resload.orig, ''
+        for h in range(2):
+            half = self._half(h)
+            out += '%x,%x,%x,%x,%x;' % (o.u8(half + 0x7C), o.u8(half + 0x7D), o.u8(half + 0x1608), o.u8(half + 0x1609), o.u32(half + 0x5C18))
+        out += ''.join('%d' % (o.u32(o.u32(HOLDER) + at + 0x14) != 0) for at in LOCKS)
+        return out + ''.join('/' + self.holder(inst, i) for i in self._slots())
+
+    def _lock(self, k, slot):
+        o = self.resload.orig
+        if k < 2:
+            return o.u32(HOLDER) + LOCKS[k]
+        return o.u32(self._half(1 - o.u8(o.u32(HOLDER) + 0xB848)) + 0x88) + 0x70 * slot + 0x50
+
     def unset(self, slot):
         o = self.resload.orig
         for h in range(2):
@@ -173,6 +201,13 @@ class CullOps:
         o, inst = self.resload.orig, self.resload.instance
         out = [(arm_original.STACK_TOP - arm_original.STACK_SIZE, arm_original.STACK_SIZE), (inst + 0x20, 4), (inst + 0x58, 4),
                (inst + 0x154, 4), (inst + 0x15C, 4), (inst + 0x164, 7), (o.u32(inst + 0x50), 0x104)]
+        if slot == 'all':
+            for i in self._slots():
+                out += self._places(i)[7:]
+            holder = o.u32(HOLDER)
+            for h in range(2):
+                out += [(self._half(h) + at, n) for at, n in ((0x7C, 2), (0x1608, 2), (0x5C18, 4))]
+            return out + [(holder + at, 0x1C) for at in LOCKS]
         if slot is not None:
             for h in range(2):
                 e = self._entry(h, 1, slot)
@@ -332,9 +367,25 @@ class CullOps:
         elif kind == 'vback':
             write(o.u32(SINGLETON) + 0x2C1F, bytes([x[0]]))
         elif kind == 'vcull':
-            self.unset(x[1])
+            if len(x) < 3:
+                self.unset(x[1])
             self._call(CULLS[x[0]], [o.u32(HOLDER), inst, x[1]], slot=x[1])
             return self.holder(inst, x[1])
+        elif kind == 'vhand':
+            write(self._half(x[0]) + 0x7D, bytes([x[1]]))
+            write(self._half(x[0]) + 0x1609, bytes([x[2]]))
+        elif kind == 'vtimes':
+            put(o.u32(HOLDER) + 0xB8C8, x[0])
+            for h in range(2):
+                put(self._half(h) + 0x5C18, x[1 + h])
+        elif kind in ('vhold', 'vfree'):
+            o.call(LOCK if kind == 'vhold' else UNLOCK, [self._lock(*x)])
+        elif kind in ('vwork', 'vslots', 'vsee'):
+            if kind == 'vwork':
+                self._call(WORK, [o.u32(HOLDER)], slot='all')
+            elif kind == 'vslots':
+                self._call(SLOTS, [self._half(x[0]), o.u32(HOLDER) + LOCKS[0] if x[1] else 0], slot='all')
+            return self.halves(inst)
         elif kind == 'vact':
             a = o.u32(PLACES + 4 * x[0])
             return '%x' % self._call(o.u32(o.u32(a) + 0x2C), [a, inst])

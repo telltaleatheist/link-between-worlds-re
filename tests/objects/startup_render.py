@@ -115,7 +115,7 @@ docs/render-task.md) on the original's side of startup_run.py, after main and th
                      animation's object and its two arrays; each of the instance's material states' flags (+0x00), and
                      the instance's +0x134 and +0x164
   'rm1c v'           the engine singleton's word at +0x1C set to the framework (v not 0) or null
-  'rcull v'          the Culling thread's byte at +0x8C set to v (its calc then calls 0x00232F40, not ported)
+  'rcull v'          the Culling thread's byte at +0x8C set to v (its calc then calls 0x00232F40)
   'rsleep n'         the main thread sleeps n nanoseconds (0x00106394), so the Culling thread runs: the singleton's
                      globals it wrote meanwhile (its wait, the first time) are compared
   'rsing t'          the third singleton made (0x0012F77C with no heap) with the task's heap current: every block made
@@ -412,10 +412,9 @@ RECORD, FIND = 0x0050525C, 0x005616A0
 POSTURE = 0x00715164
 SCRATCH, SCRATCH_SIZE = 0x0074F838, 0x100
 UPLOAD_GPU, UPLOAD_END = 0x00504F4C, 0x0050505C
-# Not ported: the scene environments' own slots and the singletons' disposers, the culling. An op that calls one of
+# Not ported: the scene environments' own slots and the singletons' disposers. An op that calls one of
 # them itself lets that call through (RenderOps.direct).
-STOPS = [0x00387E0C, 0x00387D10, 0x00300780, 0x0030059C, 0x00270920, 0x00272DC0, 0x0016B880,
-         0x00232F40]
+STOPS = [0x00387E0C, 0x00387D10, 0x00300780, 0x0030059C, 0x00270920, 0x00272DC0, 0x0016B880]
 LIGHT_HANDLERS = [0x0026F4D8, 0x0026F788, 0x0026F8D0]   # 'rlstate': executeSleep, enterLoop, enterFadeOut
 # Start-up H1: the singleton at 0x0070A500 (its maker and set-up), the light names' guard, the fader set and its table
 OBJ70A, MAKE_70A, SET_UP_70A, LIGHT_NAMES_GUARD = 0x0070A500, 0x004C8E10, 0x004C870C, 0x00709E18

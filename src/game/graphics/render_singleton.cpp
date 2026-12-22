@@ -86,8 +86,11 @@ CullingThread::CullingThread(uint32_t address3ds)
 
 // 0x0025ED4C
 void CullingThread::calc(sead::MessageQueue::Element) {
-    if (m8C)
-        notPorted(0x00232F40);   // on the second singleton (0x0070B928)
+    if (m8C) {
+        if (!Holder2330F8::sInstance)   // FIX (A)
+            originalFaults(0x0010C0CC, "no culling singleton: its lock (+0xB8E8) read through null");
+        Holder2330F8::sInstance->cullHandedOver();   // 0x00232F40
+    }
     if (!(gCullingWaitGuard & 1) && gCullingWaitGuard == 0) {   // 0x00100174: the guard taken
         gCullingWaitGuard = 1;
         gCullingWait = nn::os::kTicksPerSecond / 1000;   // 0x0011624C

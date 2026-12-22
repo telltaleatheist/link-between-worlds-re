@@ -545,6 +545,44 @@ bool op(const std::string& op, const std::vector<std::string>& words, X x, sead:
         }
         return true;
     }
+    if (op == "rzwstep") {
+        albw::MessageButton& b = *gWindow->buttons[0];
+        static albw::StateTimeline log;
+        static albw::StateLogA logA;
+        static albw::StateLogB logB;
+        static albw::StateLogLine lines[4];
+        for (albw::StateLogLine& line : lines)
+            line.frame = 0;
+        logA.lines = lines;
+        logB.lines = lines + 2;
+        b.state.current = int8_t(x(0));
+        b.state.count = x(1);
+        auto& handler = b.state.execute[x(0)];
+        const auto own = handler;
+        switch (x(2)) {
+        case 0: handler = nullptr; break;
+        case 2: handler = &albw::MessageButton::startOut; break;   // virtual members, by their slots
+        case 3: handler = &albw::MessageButton::hide; break;
+        }
+        const bool logged = words.size() > 3;
+        if (logged) {
+            log.m20 = x(3) ? &logA : nullptr;
+            log.m24 = x(4) ? &logB : nullptr;
+            log.m3B = uint8_t(x(5));
+            log.m3C = uint8_t(x(6));
+        }
+        b.state.timeline = logged ? &log : nullptr;
+        {
+            sead::ScopedCurrentHeapSetter current(heap);
+            static_cast<albw::UiNode&>(b).shown();
+        }
+        handler = own;
+        b.state.timeline = nullptr;
+        answer = hx(b.state.count) + "," + hx(uint8_t(b.state.current)) + "," + hx(uint8_t(b.state.previous));
+        for (const albw::StateLogLine& line : lines)
+            answer += "," + hx(uint32_t(line.frame));
+        return true;
+    }
     if (op == "rzwhold") {
         albw::LayoutHolder& h = *gWindow->m1C;
         for (uint32_t i = 0; i < h.animCount; ++i)

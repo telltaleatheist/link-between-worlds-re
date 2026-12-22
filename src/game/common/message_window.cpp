@@ -164,7 +164,8 @@ void MessageButton::enterIdle() {
     onOff.holdAtStart();   // 0x002313DC
 }
 
-void MessageButton::shown() { notPorted(0x004258DC); }
+// 0x004258DC
+void MessageButton::shown() { state.executeState(0x0042591C); }
 void MessageButton::hide() { notPorted(0x00425CC8); }
 void MessageButton::enterToIdle() { notPorted(0x00425B24); }
 void MessageButton::executeToIdle() { notPorted(0x0042599C); }

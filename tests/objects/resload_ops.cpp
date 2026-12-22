@@ -623,7 +623,8 @@ bool resloadOp(const std::string& text, std::string& answer, std::string& blocks
     static const char* const kCullOps[] = {"vflip", "vmade", "vview", "vslot", "vslotn", "vi", "vb", "vme", "vbits", "vst", "vco",   // cull_ops.h
                                            "venv", "vsteps", "vactors", "vactor", "vpair", "vlink", "vmap", "vstage", "vroom",
                                            "vlights", "vlset", "vskel", "vskelf", "vnone", "vdrawn", "vback", "vcull", "vpast", "vpick",
-                                           "vdraw", "vfade", "vstep", "vseen", "vput", "vmesh", "vact", "vlit", "vroomn", "vroomc"};
+                                           "vdraw", "vfade", "vstep", "vseen", "vput", "vmesh", "vact", "vlit", "vroomn", "vroomc",
+                                           "vhand", "vtimes", "vwork", "vslots", "vsee", "vhold", "vfree"};
     bool known = false;
     for (const char* k : kOps)
         known = known || op == k;

@@ -168,6 +168,13 @@ public:
     bool begin(const H3dCullView& space, bool still);
     // 0x00233828: that half handed over to be culled (+0x7D and +0x1609 set, +0x7C and +0x1608 cleared).
     void handOver();
+    // 0x00232F40, the Culling thread's: the half not drawn, once handed over: each of its shadow slots' +0x35 set as
+    // cullPlacedShadowSlot does, then its first array (cullSlots), and with +0xB904 set, the count of the calc it was done
+    // in (+0x5C18), by which `begin` chooses the half to draw. docs/bch.md, "The Culling thread".
+    void cullHandedOver();
+    // 0x001B7E40: each entry of the half's first array culled as cullOwner does, under `lock` too (null for none), and the
+    // half made (+0x7C set, +0x7D cleared).
+    static void cullSlots(Half2334E0& half, sead::CriticalSection* lock);
 
     sead::SingletonDisposer<Holder2330F8> singletonDisposer;   // +0x00 (vtable 0x006EF67C)
     AddressedArray<Half2334E0, 2, 0x5C1C> halves;                // +0x10

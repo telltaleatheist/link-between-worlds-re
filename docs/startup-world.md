@@ -2183,8 +2183,8 @@ measured, so K3 and K11 to K19 may still grow.
 functions `0x0012ED94` calls too: 44 functions, 10,360 bytes with `0x0012ED94`, 42 of them run. Ported on the layout
 stories' branch (ALBW-275 and 292), not yet on main: `0x0040001C`, `0x003FF964`, `0x0040430C`, `0x00404CF0`,
 `0x00404F24`. Named in ALBW-296: `0x0026E1B0`, `0x0067F578`. The rest, 37 functions, 6,448 bytes, step a layout and its
-animations as well as draw it. ALBW-302 ported 34 of them, ALBW-297 `0x00405614` and ALBW-319 `0x001681E4`; `0x004258DC` has no
-row yet: `0x0012C7F8`, `0x0012C85C`, `0x0012ED94`, `0x001670E0`, `0x001672F8`, `0x001681E4`, `0x00168260`,
+animations as well as draw it. ALBW-302 ported 34 of them, ALBW-297 `0x00405614`, ALBW-319 `0x001681E4` and ALBW-361
+`0x004258DC`: `0x0012C7F8`, `0x0012C85C`, `0x0012ED94`, `0x001670E0`, `0x001672F8`, `0x001681E4`, `0x00168260`,
 `0x001682A8`, `0x001683EC`, `0x001B6AFC`, `0x001B6C04`, `0x001B6CE4`, `0x001B6D40`, `0x001B6DE0`, `0x00231448`,
 `0x00231524`, `0x002317C0`, `0x00232384`, `0x0023251C`, `0x0026E08C`, `0x003FE3A8`, `0x003FE8C8`, `0x003FEE98`,
 `0x003FF720`, `0x003FFF2C`, `0x00405614`, `0x004258DC`, `0x00445754`, `0x00445774`, `0x00487030`, `0x00489174`,

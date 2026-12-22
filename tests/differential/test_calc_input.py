@@ -151,20 +151,21 @@ def effects():
     return ops
 
 
-def first_scene():
+def first_scene(leaving=False):
     """The game's own first scene, made, entered and its fader run to the end as startup_first_scene_whole does, with a good save;
-    then 47 of its frames with the render task's calc, nothing covering the screen. The input's step is in the first two and the last:
-    the interface's third step reaches the message window's hidden buttons (0x004258DC), which have no port. The frames don't sleep:
-    the culling's thread would run 0x00232F40, which has none either."""
+    then its frames with the render task's calc, the Culling thread at work while the main thread sleeps. First 48 with nothing
+    covering the screen; then `leaving`, the scene's end: the next scene's fader a step a frame beside the calc, until the first scene goes
+    and its StreetPass object is taken down (0x0029FB90, which has no port)."""
     none = ['bsput 9b8' + ' 0' * 13, 'bsleep 100000']
     good = none + ['bsv 2', 'bsleep 100000', 'bsput 4dd8' + ' 0' * 12, 'bsput 9b8' + ' 0' * 13]
     ops = WHOLE_START + ['rzinit', 'rzframe', 'rzframe', 'rzq bsleep 1', 'rzq bsfill'] + ['rzq ' + o for o in good]
     ops += ['rzframe', 'ftake 0', 'ftrees'] + SCENE_FRAME * 3 + ['frun 0 98']
-    for flags in (0, 0) + (2,) * 44 + (0,):
-        ops += SCENE_FRAME[:-1] + ['rkcalc %x' % flags]
+    frame = SCENE_FRAME[:-1] + ['rkcalc 0', 'rkwork'] + SCENE_FRAME[-1:] + ['rkwork']
+    if leaving:
+        return ops + frame * 12 + ['ftake e'] + (frame + ['frun 1 1']) * 31
     # before the last, a frame with a shadow of each kind and a view to step: the scene has none of its own
     given = ['rkion', 'rkv 0 0 0 0 0 1 3f800000 ' + FS(-200, -120, 200, 120), 'rkgive 1 1 8', 'rkcalc 2', 'rkseen', 'rksh 0 0 0 1', 'rkcalc 2']   # hidden again: a plane shown is an instance for 0x004CEF4C
-    return ops[:-len(SCENE_FRAME)] + given + ops[-len(SCENE_FRAME):]
+    return ops + frame * 47 + given + frame
 
 
 def links():
@@ -206,7 +207,7 @@ def calc_input(c):
     (0x002C329C), the effects' links (0x004C8F04) and step (0x002E3DF4), after the whole start; 0x004CEAF0, 0x003F8250, 0x003524B0 and
     0x00352034, which have no port, answered on both sides and noted with their arguments."""
     cases = [(NORMAL, BASE + menus() + wrappers() + shadows() + views() + links() + effects(), None), (NORMAL, BASE + cursors(), None)]
-    cases.append((NORMAL, first_scene(), 'notported@4258dc'))
+    cases += [(NORMAL, first_scene(), None), (NORMAL, first_scene(True), 'notported@29fb90')]
     cases += [(NORMAL, WHOLE_START + ops, stop) for ops, stop in (
         (['rkiset ctl 0 0', 'rkifollow 0'], 'fault@4981e0'), (['rkinode 0 6 0 0', 'rkistep'], 'notported@4b9704'), (['rksh 1 0 0 1'], 'notported@4ceaf0'), (['rkl 1 1 0'], 'notported@3524b0'),
         (['rkl 1 0 0 1'], 'notported@352034'), (['rkeset 0 0 0 0 ' + FS(1, 1, 1), 'rkestep 0 0 0 0 0 1'], 'notported@3f8250'))]

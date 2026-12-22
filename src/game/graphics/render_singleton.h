@@ -49,8 +49,8 @@ class CullingThread : public sead::Thread {
 public:
     static constexpr uint32_t k3dsSize = 0x90;
     explicit CullingThread(uint32_t address3ds);
-    // Slot +0x3C (0x0025ED4C): with +0x8C set, the second singleton's culling (0x00232F40, not ported); then a sleep
-    // of a millisecond of the system tick.
+    // Slot +0x3C (0x0025ED4C): with +0x8C set, the second singleton's culling (Holder2330F8::cullHandedOver); then
+    // a sleep of a millisecond of the system tick.
     void calc(sead::MessageQueue::Element message) override;
     uint8_t m8C = 0;   // +0x8C
 };

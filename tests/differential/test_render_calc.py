@@ -402,11 +402,22 @@ def seen(slot):
     return ops
 
 
+def beside(slot):
+    """That instance with the camera moved and then still: the calc hands a half over, the Culling thread works on it while the main
+    thread sleeps, and the next calc draws from it."""
+    ops = ['rcshow 4 1', 'rcinst 4 0 %x 3f800000' % (slot | 0x3E), far()] + ['rcp %s 1 1' % half for half in ('h8c', 'h1618', 'h5ca8', 'h7234')]
+    for x, y, z in ((0, 0, 30), (22, 0, 30), (60, 0, 30), (0, -14, 30), (3, 0, 3), (0, 1.8, 3), (0, 0, -3)):
+        ops += at(x, y, z + 30.0) + ['rcall 0', 'rcall 0', 'rcall 0', 'rsleep 200000', 'rcall 0', 'rsleep 200000', 'rcall 0']
+    return ops
+
+
 WATER, SAND = (['brec 2 ' + archive] + full(model, dev='a2') for archive, model in (
     ('DungeonWater2.szs', cull.WATER_FILE), ('DungeonSand1.szs', cull.SAND_FILE)))
 # WaterFlowB1Ea's meshes with their trees, drawn once and twice (type 0), and by the sphere round it; Quicksand's, by its bones
 SEEN = [WATER + [cull.T1, 'rcon'] + pools() + CALM + seen(cull.SLOT), WATER + [cull.T0, 'rcon'] + seen(cull.SLOT) + seen(cull.SHADOW),
         SAND + [cull.T1, 'rcon'] + seen(cull.SLOT)]
+# the same with the camera still and the Culling thread at work
+SEEN += [WATER + [cull.T1, 'rcon'] + beside(cull.SLOT), WATER + [cull.T1, 'rcon'] + beside(cull.SHADOW), SAND + [cull.T1, 'rcon'] + beside(cull.SLOT)]
 
 
 @test('startup_calc_draw', sources=startup_run.SOURCES + ME)

@@ -4273,7 +4273,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001B7C24	276	unmatched		unknown	no evidence	src/game/graphics/gx_allocator.cpp GxAllocator::allocate	startup_gfx				
 001B7D38	44	honest	src/work7/gpt24/func_001B7D38.cpp	unknown	no evidence				layout		
 001B7D64	220	unmatched		unknown	no evidence	src/game/graphics/holder_2330f8.cpp albw::Holder2330F8::cullOwner	startup_model_cull,startup_calc_draw				
-001B7E40	276	unmatched		unknown	no evidence						
+001B7E40	276	unmatched		unknown	no evidence	src/game/graphics/holder_2330f8.cpp albw::display::Holder2330F8::cullSlots	startup_culling_thread,startup_calc_draw,startup_calc_input				
 001B7F54	244	unmatched		unknown	no evidence	src/game/graphics/holder_2330f8.cpp albw::display::Holder2330F8::cullSlot	startup_model_instance				
 001B8048	120	honest	src/work7/ds2/f_001B8048.cpp	unknown	no evidence	src/game/graphics/holder_2330f8.cpp albw::display::Holder2330F8::setSlotOwner	startup_model_instance		layout		
 001B80C0	64	honest	src/work7/gpt16/func_001B80C0.cpp	unknown	no evidence	src/game/graphics/holder_2330f8.h albw::display::Entry1B80C0::Entry1B80C0	startup_render_setup		free		
@@ -6045,7 +6045,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00232C04	164	unmatched		enemies	callers: all 2 callers are enemies	src/game/graphics/holder_2330f8.cpp albw::display::Holder2330F8::releaseSlot	startup_instance_down				
 00232CA8	140	unmatched		enemies	sandwich-wide: 36 unlabelled between 00232C04 and 002353B8	src/game/graphics/holder_2330f8.cpp albw::display::Holder2330F8::reset	startup_render_setup				
 00232D34	524	unmatched		enemies	sandwich-wide: 36 unlabelled between 00232C04 and 002353B8	src/game/graphics/holder_2330f8.cpp albw::display::Holder2330F8::begin	startup_calc_draw				
-00232F40	356	unmatched		enemies	sandwich-wide: 36 unlabelled between 00232C04 and 002353B8						
+00232F40	356	unmatched		enemies	sandwich-wide: 36 unlabelled between 00232C04 and 002353B8	src/game/graphics/holder_2330f8.cpp albw::display::Holder2330F8::cullHandedOver	startup_culling_thread,startup_calc_draw,startup_calc_input				
 002330A4	84	honest	src/work8/lead/matched_1020/002330A4_replace_searcher.cpp	enemies	sandwich-wide: 36 unlabelled between 00232C04 and 002353B8	src/game/graphics/holder_2330f8.cpp albw::Holder2330F8::placeSlot	startup_model_cull,startup_calc_draw		free		
 002330F8	248	unmatched		enemies	sandwich-wide: 36 unlabelled between 00232C04 and 002353B8	src/game/graphics/holder_2330f8.cpp albw::display::Holder2330F8::createInstance	startup_render_setup				
 002331F0	36	honest	src/work8/nm2/sw2331_slotsidx.cpp	enemies	sandwich-wide: 36 unlabelled between 00232C04 and 002353B8	src/game/graphics/holder_2330f8.cpp albw::Holder2330F8::cullPlacedSlot	startup_model_cull,startup_calc_draw		free		
@@ -6761,7 +6761,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0025E63C	132	honest	src/work8/lead/matched_1020/0025E63C_replace_pragma1126.c	unknown	no evidence				casts		
 0025E6C0	1568	unmatched		unknown	no evidence						
 0025ECE0	108	honest	src/work8/audit_reloc/fix/src/0025ECE0.cpp	unknown	no evidence				layout		
-0025ED4C	132	unmatched		unknown	no evidence	src/game/graphics/render_singleton.cpp CullingThread::calc	startup_render_singleton				
+0025ED4C	132	unmatched		unknown	no evidence	src/game/graphics/render_singleton.cpp CullingThread::calc	startup_render_singleton,startup_culling_thread				
 0025EDD0	124	unmatched		unknown	no evidence	src/game/graphics/render_singleton.cpp CullingThread::CullingThread	startup_render_singleton				
 0025EE4C	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_6		free		
 0025EE50	1284	unmatched		unknown	no evidence						
@@ -14422,7 +14422,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0042533C	40	honest	src/work7/gpt19/func_0042533C_nw.cpp	game-ui	sandwich-wide: 16 unlabelled between 00424DD8 and 004258DC				free		
 00425364	36	honest	src/work7/gpt27/func_00425364_nw.cpp	game-ui	sandwich-wide: 16 unlabelled between 00424DD8 and 004258DC				layout		
 00425388	1364	unmatched		game-ui	sandwich-wide: 16 unlabelled between 00424DD8 and 004258DC						
-004258DC	120	honest	src/work7/ds5/func_pmf_3c.cpp	game-ui	vtable: 10 labelled in its table(s) agree				layout		
+004258DC	120	honest	src/work7/ds5/func_pmf_3c.cpp	game-ui	vtable: 10 labelled in its table(s) agree	src/game/common/message_window.cpp albw::MessageButton::shown	startup_message_window,startup_calc_input		layout		
 00425954	72	honest	src/work8/lead/matched_1020/00425954.cpp	game-ui	sandwich: 2 unlabelled between 004258DC and 004259E4				layout		
 0042599C	72	honest	src/work7/ds5/fmp_42599c_nw.cpp	game-ui	sandwich: 2 unlabelled between 004258DC and 004259E4				layout		
 004259E4	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	vtable: 11 labelled in its table(s) agree	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_2		free		
