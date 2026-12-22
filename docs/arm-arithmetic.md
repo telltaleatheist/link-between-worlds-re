@@ -80,7 +80,7 @@ ARM64 and MXCSR on x86-64). The differential tests' default, `0x03000000`, is th
 - Any thread the program starts later for the game's code calls `enter_game_float_mode()` first (rule 1).
 
 On x86-64 the mode differs from the VFP in one case, the result that rounds up to the smallest normal number ("A known
-x86-64 divergence" below): SSE flushes after rounding, the VFP before. It is not fixed (the reasons are in that section).
+x86-64 divergence" below): SSE flushes after rounding, the VFP before. It is accepted ("Flush to zero after rounding" has the reasons).
 
 Tests: `tests/differential/test_float_mode.py` (`tests/system/float_mode_tests.cpp`): a denormal operand and a denormal
 result flush on a game thread, not on a platform thread, and the audio device's callback, on SDL's dummy driver with the
@@ -140,14 +140,17 @@ test_convert.py`; the instruction words are the game's, each found in `code.bin`
 ### A known x86-64 divergence: results that round up to the smallest normal number
 
 The VFP and ARM64 decide that a result is too small (a denormal) before rounding, and flush it to zero. SSE's flush-to-zero
-decides after rounding. So an add, subtract, multiply, divide or square root whose exact result lies just under the
-smallest normal number (`FLT_MIN` for single, `DBL_MIN` for double) and rounds up to it gives 0 on the 3DS and the smallest
-normal number on x86-64. `tests/differential/plain_casts.py` shows it with `FLT_MIN * (1 - 2^-24)` (the exact product is
-halfway between the largest denormal and `FLT_MIN`, which rounds up): the VFP gives `0x00000000` and x86-64 gives
-`0x00800000`; the same for `DBL_MIN * (1 - 2^-53)` (`0` against `0x0010000000000000`). ARM64 agrees with the VFP in both.
+decides after rounding to 24 bits, as if the exponent had no floor. So a result whose exact size falls short of the smallest
+normal number (`FLT_MIN`, 2^-126) by 2^-151 or less, half the last place there, gives 0 on the 3DS and `FLT_MIN` on x86-64.
+Any smaller result gives 0 on both. Doubles follow the same rule at `DBL_MIN` (not run).
 
-It is not fixed: a fix needs a helper around every float operation, and the case needs a result within one rounding step
-of the smallest normal number, which a game reaches once in billions of operations. If it ever shows in play, it is a decision for the maintainer. The width conversions (`albw_f32_from_f64`) do handle it, because a narrowing is one operation we already wrap.
+Only a multiply, or a double cut to a single, can land in that gap: "Flush to zero after rounding" below has the proofs, the
+census of our code and what is done about it. `albw_f32_mul_fz` and `albw_f32_from_f64` decide as the VFP does.
+
+An earlier version of this page gave `FLT_MIN * (1 - 2^-24)` as an example, from `tests/differential/plain_casts.py`. It is not
+one: that product needs no rounding to 24 bits, so SSE flushes it too (`0x00000000`, on an Intel Core processor). The script
+prints `0x00800000` on x86-64 because in the test harness's `albw_t_fmul` the compiler puts the multiply after the instruction
+that restores the ordinary float mode (g++ 13.3 `-O2`: `ldmxcsr`, then `mulss`), so it measures a product with no flushing.
 
 ## NaN: where the game can see the difference
 
@@ -499,22 +502,72 @@ What was read from the machine code, not from upstream's source:
 
 ### Flush to zero after rounding
 
-SSE flushes a result after rounding, the VFP before it, so a result that is just below `FLT_MIN` and rounds up to it differs ("A known x86-64 divergence"). Which
-operations can land there:
+SSE flushes a result after rounding, the VFP before it ("A known x86-64 divergence"). The gap between them is a result whose
+exact size is in [2^-126 - 2^-151, 2^-126): `FLT_MIN` on x86-64, 0 on the 3DS.
+
+**What can land in the gap.** A float is a 24-bit significand (2^23 to 2^24 - 1) times a power of two.
 
 - **Add and subtract cannot**: the exact sum of two floats is a multiple of the smallest denormal (2^-149), so a sum below `FLT_MIN` is exactly representable and
   nothing rounds. **Square root cannot**: with denormals read as zero, the smallest input is `FLT_MIN` and its root is about 1e-19. Integer to float cannot (the smallest
   nonzero result is 1).
-- **Multiply and divide can**, and so can the multiply inside a multiply-accumulate (`vmla`, `vmls`, `vnmls`: the VFP rounds the product, then the sum). Narrowing
-  from double can; `albw_f32_from_f64` handles it.
-- **Census** of our game code (`src/game`, `src/crt`, `src/app`, each source compiled with `-O2 -emit-llvm` and its `fmul` and `fdiv` counted):
-  468 multiplies and divides in 15 files (`mtx_math` 134, `camera_math` 83, `euler_angles` 52, `projection_math` 49, `texcoord_math` 48, `interpolation` 34, `vec_math` 12,
-  `geometry_leaves` 11, `frame_times` 9, `fast_math` 7, `color_pack` 7, `fading_wave` 7, `viewport_math` 4, `numeric_leaves` 3, `step_motion` 1). The projection
-  matrices use `albw_f32_mul_fz`; the rest do not.
-- **Found by tests on x86: none further.** All of those files' tests pass on Linux x86-64 on the inputs they draw, which include `FLT_MIN`, the denormals and values one bit
-  from them, but a product within one step of `FLT_MIN` needs two operands chosen together, which the draws rarely make. So the other 400-odd sites are **not proven** safe or
-  unsafe: no input found reaching the edge, and none proven unable to. A test that draws operand pairs at the edge for every function with a float multiply or divide is the
-  open work; it needs each function's signature, and was not written here.
+- **Divide cannot.** A quotient just under a power of two has significands `ma < mb`, so it is at most (mb - 1) / mb of that power, short of it by more than 2^-24 of it. The
+  gap is only the last 2^-25.
+- **A square cannot.** `m * m` would have to be within 2^23 under 2^48 (2^-126 is an even power, so a square cannot approach it through 2^47), and the largest is
+  (2^24 - 1)^2 = 2^48 - 2^25 + 1.
+- **A multiply can**, and so can the multiply inside a multiply-accumulate (`vmla`, `vmls`, `vnmls`: the VFP rounds the product, then the sum): when `m1 * m2` is within 2^22
+  under 2^47. That is 2,907,534 pairs of significands, one in 24 million, and only when the two exponents also add up to exactly the right value.
+- **A multiply by a constant** of size 1 or more cannot (the other operand would have to be a denormal, which is read as 0). Under 1 it depends on the constant's
+  significand: most have no partner that lands in the gap (0.1, 0.5 and 0.3 do not, 1/60 has one, `0x00EFFFFF`).
+- **A double cut to a single** can. `albw_f32_from_f64` handles it.
+
+**What was run.** `flush_edge_host` (`tests/arith/flush_edge_cli.cpp`) tries, against integer arithmetic, every significand's products nearest to `FLT_MIN` on both sides
+(41,943,287), every divisor's quotients nearest under it (25,165,818), the squares of every float within a few powers of two of it, and 40 constants with every significand.
+On x86-64 hardware (an Intel Core processor, g++ 13.3 under WSL): the plain multiply differs from the VFP's rule on exactly the 2,907,534 products in the gap and on no other,
+`albw_f32_mul_fz` on none, the divides and squares on none. On ARM64 (the Mac) none differ. `flush_edge_vfp` compares the helper and the divide with the VFP itself, in Unicorn; its
+8,254 pairs were run on that x86-64 machine too: the helper and the divide gave the VFP's answer on all, the plain multiply differed on 351. An AMD processor was not tried.
+
+**Census** (`tools/flush_edge_census.py`, 2026-12-21, the 167 sources of `src/game`, `src/crt`, `src/app` and the sequencer in `src/platform/audio`; a site is one operator in the
+source, or one call of `albw_vfp_mla`, `_mls` or `_nmls`; the count of 468 in 15 files made on 2026-12-17 was of compiled instructions, and the code has grown since):
+
+| | Sites |
+|---|---:|
+| All multiplies, divides and narrowings | 1,415 in 61 files |
+| Divides: cannot | 155 |
+| Squares: cannot | 125 |
+| Multiplies by a constant with no partner: cannot | 210 |
+| Operands that cannot be small enough (integers, constants, sums and tables of them): cannot | 89 |
+| Inside the helpers: decided as the VFP does | 5 |
+| Open: the tool cannot rule them out | 831 |
+
+Ten of the open sites are narrowings that build fixed tables (`src/crt/game_sine.h`'s sines, `src/platform/audio/seq_math.cpp`'s pitch, amplitude and pan tables). Their values are 0 or
+above 10^-5, so they cannot either. The other 821 are multiplies of two values that come from memory or a caller, or by one of the constants with a partner; nothing in the code
+itself keeps them out of the gap. One of those is the start-up's own check of the float mode (`float_mode.h`), not game code. The tests' inputs do not aim at each of them.
+
+**What landing there needs, and what it does.** One operand has to be under 2^-63 (about 1e-19) without being 0. Positions, angles, colors, matrices and volumes do not get there by
+adding and subtracting ordinary numbers; a value multiplied down frame after frame does, passes the edge once, and hits the gap in about one pass of some millions. (That is
+reasoning, not a measurement: the values the game's code really holds in play were not recorded.) Then x86-64 has 1.18e-38 where the 3DS has 0, and:
+
+- **Added to anything of size 2^-101 (4e-31) or more, it is gone**: the sum is the same float. Multiplied by anything under 1 it is flushed on both; cut to an integer it is 0 on both. Stored
+  or drawn as it is, it is a length, an angle or a color of 1e-38. None of this can be seen. This is 702 of the 831, as
+  far as `--decisions` follows them: a store ends its search, so a value kept in memory and compared later is not counted below.
+- **It can change a decision** only where the result reaches a compare with something that small, a divisor, or a read of the float's bits, with everything added to it on the way
+  that small too. `--decisions` follows each open result through sums, calls and returns: 129 sites reach one, on 106 lines. By kind:
+
+  | Where | What it decides | What it would take |
+  |---|---|---|
+  | `mtx_math` (12) | the determinant is 0, so the inverse is the identity | every term of the determinant tiny: a matrix scaled to about 1e-13 on every axis |
+  | `camera_math`, `action_stage`, `action_wait`, `state_machine`, `h3d_model`, `sound_3d` (dot products, 28) | in front or behind, inside or outside, before or past an end | every term of the dot product under 4e-31, so a point exactly on the plane but for one coordinate of 1e-19 |
+  | `camera_math` 22 to 27, `effect_emit` 220 to 222, `geometry_leaves` (18) | the length a direction is divided by | the value is squared first, and its square is 0 on both, so the length is the same; only a camera looking exactly along its up vector (length 0, a division by 0 on both) then gives an infinity for a NaN |
+  | `projection_math` (4) | the size of the view, a divisor | a near plane or field of view of 1e-19 |
+  | the other 67: the effects' emission counts and angles, Link's speeds and rates, the pan and sound distances, volumes, the stick, light values | a rate, speed, volume or distance above 0, or the bits stored | a factor under 1e-19 that is not 0 |
+
+**Accepted** on that basis, not proven: the 820 stay plain products. The one full proof would be every open multiply through `albw_f32_mul_fz`, in 42 files; on x86-64 the helper costs 58 ns against
+9 ns for a 3x4 matrix product (24 ns with the exact check made only when the plain product is `FLT_MIN`; the same machine, `-O2`), which a frame would not notice. New code that compares a
+product with 0, or divides by one, and can meet values that small uses the helper.
+
+**The float mode is set for good.** No game code switches it around a region: each thread enters it once, before it calls any of the game's code (`src/app/main.cpp`, `src/platform/ctr/ctr_host.cpp`,
+`src/apps/viewer/viewer_app.cpp`), so no operation of the game's can be moved out of it. A test that sets the mode around operations in the same function can lose them, as `albw_t_fmul` does:
+such a function calls the code under test, or sets the mode in a call of its own.
 
 ### The harness on Windows
 

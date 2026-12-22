@@ -17,6 +17,8 @@ game runs under the emulator.
   `strlen_00103CBC` (a string helper), and `arm_fpscr_mode` (the harness's own mode). The helpers in `src/crt/arm_float.h`
   have their own: `conv_float_to_int`, `conv_int_to_float`, `conv_float_widths` and `nan_default`, each against the VFP
   conversion instruction itself, written into scratch code space as the instruction words the game uses.
+- `tests/differential/test_flush_edge.py`: the products just under the smallest normal number, where x86-64 and the 3DS flush differently. `tests/arith/flush_edge_cli.cpp` needs
+  no code.bin, so it also runs alone on an x86-64 machine: `products`, `quotients`, `squares` (docs/arm-arithmetic.md, "Flush to zero after rounding").
 - `tests/differential/test_upstream_linked.py`: upstream's linked functions (`upstream_<subsystem>_<n>`, up to 60 functions each),
   upstream's own sources built natively and compared with the original on drawn inputs that reach every instruction and both
   ways of every condition; the helper is `tests/upstream/upstream_run.py`. See `docs/upstream-linked.md`. They need
