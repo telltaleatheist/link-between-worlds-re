@@ -674,6 +674,7 @@ it sets the engine's +0x25 to 1 and the +0x16 of the singleton at `0x00712588`.
 
 None has an exit. Deleting's enter does nothing. The other handlers, the prepare (`0x0025D9A0`) and the other slots are not ported: each stops the program.
 `startup_first_scene` compares the task's blocks and the request, up to the stop at the prepare.
+What the states do, and what the game checks, asks and deletes in a save here: docs/first-scene.md.
 
 ### The singleton at `0x0070A500` (0x29C bytes)
 
