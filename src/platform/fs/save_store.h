@@ -7,6 +7,9 @@
 //     temporary file, synced and renamed into place), then replaces each file atomically (rename on POSIX, MoveFileEx on
 //     Windows), keeping the file's previous version as "<name>.bak". A crash at any step leaves the old save or the new one,
 //     never a torn file, and the next open() finishes or discards what the crash left;
+//   * a commit that deletes a file or makes it anew first keeps the old one, and its backup, as "<name>.old<N>" (never deleted,
+//     never overwritten); when a copy can't be kept the commit fails and the old state stands. Writes to a file that is there
+//     keep only the one backup;
 //   * a missing file is a fresh game (NotFound), never an error; a file that fails the caller's check is moved aside to
 //     "<name>.bad<N>" (never deleted, never overwritten) and the backup is offered instead.
 // Paths are UTF-8 on every system. The folder is whatever the caller gives (Folders::saves plus a subfolder): the module never
@@ -49,6 +52,8 @@ public:
     typedef std::function<SaveStatus(const char* step, int index)> Hook;
     // True when the bytes are a sound file of this name.
     typedef std::function<bool(const std::string& name, const uint8_t* data, size_t n)> Validator;
+    // True when two versions of this file hold the same save, so that one kept copy stands for both.
+    typedef std::function<bool(const std::string& name, const std::vector<uint8_t>& a, const std::vector<uint8_t>& b)> Same;
     typedef std::function<void(const std::string& line)> Logger;
 
     // Makes the folder (and its parents) and recovers from an earlier crash.
@@ -58,6 +63,7 @@ public:
 
     void set_hook(Hook h) { hook_ = h; }
     void set_validator(Validator v) { validator_ = v; }
+    void set_same(Same s) { same_ = s; }            // none: the same bytes
     void set_logger(Logger l) { logger_ = l; }
     const std::vector<std::string>& log() const { return log_; }
 
@@ -91,10 +97,11 @@ private:
         intptr_t handle = -1;
         uint64_t size = 0;
         bool removed = false;
-        bool created = false;        // not in the committed state
+        bool created = false;        // made by create(), not a changed copy of the committed file
     };
     SaveStatus step(const char* name, int index);
     SaveStatus stage(const std::string& name, Staged** out);
+    SaveStatus keep_old(const std::string& name, int index);
     SaveStatus roll_forward(const std::string& journal_path);
     void note(const std::string& line);
     std::string path_of(const std::string& name) const;
@@ -103,6 +110,7 @@ private:
     bool open_ = false, crashed_ = false, pending_ = false;
     Hook hook_;
     Validator validator_;
+    Same same_;
     Logger logger_;
     std::vector<std::string> log_;
     std::map<std::string, Staged> staged_;
@@ -116,5 +124,9 @@ uint32_t save_crc32(const uint8_t* data, size_t n);
 // other two parts of a slot are repaired by the game when they fail (0025CDE0 to 0025CE48), so they are not checked here.
 // A name that is neither is accepted.
 bool game_save_file_ok(const std::string& name, const uint8_t* data, size_t n);
+
+// The same bytes; or two sound slots alike but for the random id a new game draws (+0x260, 2 bytes, 0029386C), the first
+// part's CRC that covers it (+0xDFC) and the last 4 bytes, which are in no part. So one blank slot stands for them all.
+bool game_save_files_same(const std::string& name, const std::vector<uint8_t>& a, const std::vector<uint8_t>& b);
 
 }  // namespace albw_fs

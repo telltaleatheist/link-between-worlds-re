@@ -137,7 +137,7 @@ static void test_store_basic() {
     CHECK(s.create("D.bin", 8) == SaveStatus::Ok && s.remove("D.bin") == SaveStatus::Ok && !s.dirty(), "made and removed in one session leaves nothing");
     CHECK(s.commit() == SaveStatus::Ok, "empty commit");
     // nothing is left over
-    for (const std::string& n : names(dir)) CHECK(n == "A.bin.bak", "no temporary file or journal is left");
+    for (const std::string& n : names(dir)) CHECK(n == "A.bin.bak" || n == "A.bin.old1" || n == "A.bin.old2", "no temporary file or journal is left");
     // names
     for (const char* bad : {"", ".hidden", "a/b", "a\\b", "..", "x:y", "a*b", "tab\there", "A.bin.bak", "A.bin.bad2", "trail ", "nul\x01"})
         CHECK(s.create(bad, 1) == SaveStatus::BadName && s.write(bad, 0, "x", 1) == SaveStatus::BadName && s.remove(bad) == SaveStatus::BadName && s.read(bad, &r) == SaveStatus::BadName, "a bad name is refused");
@@ -414,6 +414,67 @@ static void test_store_corrupt() {
     CHECK(u.read("Save_0.bin", &r) == SaveStatus::Ok && r.data == broken, "no validator: the bytes come back as they are");
 }
 
+static void test_store_keep() {
+    // a commit that deletes a file or makes it anew keeps the old one and its backup under numbered names; other commits do not
+    std::string dir = fresh("keep/a");
+    setup_v1(dir);
+    SaveStore s;
+    SaveReadResult r;
+    CHECK(s.open(dir) == SaveStatus::Ok, "open");
+    auto again = [&](int v) {
+        SaveStatus st = s.remove("A.bin");
+        if (st == SaveStatus::Ok) st = s.create("A.bin", 64);
+        if (st == SaveStatus::Ok) st = s.write("A.bin", 0, filled((uint8_t)v).data(), 64);
+        return st == SaveStatus::Ok ? s.commit() : st;
+    };
+    CHECK(stage_version(s, 2, true) == SaveStatus::Ok && s.commit() == SaveStatus::Ok, "v2 written into the files, C made");
+    CHECK(names(dir) == std::set<std::string>({"A.bin", "B.bin", "C.bin", "A.bin.bak", "B.bin.bak"}), "writes into a file and a first create keep nothing more");
+    put(dir, "A.bin.old2", filled(77));      // a name already in use
+    const size_t lines = s.log().size();
+    CHECK(again(3) == SaveStatus::Ok && s.read("A.bin", &r) == SaveStatus::Ok && version_of(r.data) == 3, "A deleted and made again");
+    CHECK(version_of(slurp(dir, "A.bin.old1")) == 1 && version_of(slurp(dir, "A.bin.old3")) == 2, "its backup and the file itself are kept, the older first");
+    CHECK(version_of(slurp(dir, "A.bin.old2")) == 77, "a file at one of the names is not written over");
+    CHECK(version_of(slurp(dir, "A.bin.bak")) == 2, "the backup is the previous version, as after any commit");
+    CHECK(s.log().size() == lines + 2 && s.log().back().find("A.bin -> A.bin.old3") != std::string::npos, "each is logged");
+    CHECK(!has(dir, "B.bin.old1") && !has(dir, "C.bin.old1"), "the files the commit leaves alone are not copied");
+    CHECK(again(4) == SaveStatus::Ok && version_of(slurp(dir, "A.bin.old4")) == 3 && !has(dir, "A.bin.old5"), "again: only what is not kept yet");
+    CHECK(again(2) == SaveStatus::Ok && version_of(slurp(dir, "A.bin.old5")) == 4 && again(1) == SaveStatus::Ok && !has(dir, "A.bin.old6"), "a version kept before is not copied twice");
+    // deleted and not made again; then made by a later commit
+    CHECK(s.remove("B.bin") == SaveStatus::Ok && s.commit() == SaveStatus::Ok && version_of(slurp(dir, "B.bin.old1")) == 1 && version_of(slurp(dir, "B.bin.old2")) == 2, "a file deleted is kept too");
+    CHECK(s.remove("C.bin") == SaveStatus::Ok && s.commit() == SaveStatus::Ok && version_of(slurp(dir, "C.bin.old1")) == 2, "and one with no backup");
+    std::error_code ec;
+    fs::remove(fs::u8path(dir) / "A.bin", ec);
+    put(dir, "A.bin.bak", filled(9));
+    CHECK(s.create("A.bin", 64) == SaveStatus::Ok && s.commit() == SaveStatus::Ok && version_of(slurp(dir, "A.bin.old6")) == 9, "a missing file made: its backup is kept");
+    // the kept files are the store's own
+    CHECK(s.create("A.bin.old9", 1) == SaveStatus::BadName && s.read("A.bin.old1", &r) == SaveStatus::BadName && s.write("A.bin.old1", 0, "x", 1) == SaveStatus::BadName &&
+              s.remove("A.bin.old1") == SaveStatus::BadName && !s.exists("A.bin.old1"), "no caller reaches a kept file");
+    CHECK(s.create("A.older", 1) == SaveStatus::Ok && s.create("A.old", 1) == SaveStatus::Ok, "names only like them are plain");
+    s.rollback();
+    // no copy, no commit
+    for (const char* at : {"commit.keep", "commit.keep_rename"}) {
+        const std::set<std::string> before = names(dir);
+        s.set_hook([&](const char* step, int) { return !strcmp(step, at) ? SaveStatus::NoSpace : SaveStatus::Ok; });
+        put(dir, "A.bin", filled(50));
+        CHECK(again(51) == SaveStatus::NoSpace && !s.dirty(), "a copy that can't be made: the commit fails with its status");
+        CHECK(version_of(slurp(dir, "A.bin")) == 50 && names(dir) == before, "and the file stays, with nothing else left");
+        s.set_hook(nullptr);
+    }
+    // which saves count as the same
+    Bytes a(0x1604, 3), b;
+    auto seal = [](Bytes& x) { uint32_t c = save_crc32(x.data(), 0xDFC); memcpy(&x[0xDFC], &c, 4); };
+    seal(a);
+    b = a; b[0x260] ^= 1; b[0x261] ^= 1; b[0x1600] ^= 1; b[0x1603] ^= 1; seal(b);
+    CHECK(game_save_files_same("Save_0.bin", a, a) && game_save_files_same("Save_0.bin", a, b), "two slots alike but for the random id");
+    for (size_t at : {(size_t)0, (size_t)0x25F, (size_t)0x262, (size_t)0xDFB, (size_t)0xE00, (size_t)0x15FF}) {
+        b = a; b[at] ^= 1; seal(b);
+        CHECK(!game_save_files_same("Save_0.bin", a, b), "any other byte makes them two saves");
+    }
+    b = a; b[0x260] ^= 1;
+    CHECK(!game_save_files_same("Save_0.bin", a, b) && !game_save_files_same("Save_0.bin", b, a), "a damaged slot is like no other");
+    CHECK(!game_save_files_same("SaveCommon.bin", Bytes(0x200, 1), Bytes(0x200, 2)) && !game_save_files_same("Save_0.bin", a, Bytes()), "other files by their bytes");
+}
+
 static void test_store_readonly() {
 #ifndef _WIN32
     if (geteuid() == 0) { printf("skipped: running as root\n"); return; }
@@ -498,6 +559,7 @@ int main(int argc, char** argv) {
         {"store_exclusive", test_store_exclusive},
         {"store_recovery", test_store_recovery},
         {"store_corrupt", test_store_corrupt},
+        {"store_keep", test_store_keep},
         {"store_readonly", test_store_readonly},
 #ifndef _WIN32
         {"store_kill", test_store_kill},

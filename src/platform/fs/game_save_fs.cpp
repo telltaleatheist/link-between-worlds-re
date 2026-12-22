@@ -51,6 +51,7 @@ uint32_t GameSaveFs::mount(const char* name) {
         if (st != SaveStatus::Ok)
             return kMediaError;
         store_.set_validator(game_save_file_ok);
+        store_.set_same(game_save_files_same);
     }
     mounted_ = name;
     return 0;

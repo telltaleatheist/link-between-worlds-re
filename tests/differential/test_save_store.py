@@ -57,7 +57,7 @@ def _t(name):
     return _run
 
 
-_names = ['store_basic', 'store_crash', 'store_exclusive', 'store_recovery', 'store_corrupt', 'store_readonly']
+_names = ['store_basic', 'store_crash', 'store_exclusive', 'store_recovery', 'store_corrupt', 'store_keep', 'store_readonly']
 if sys.platform != 'win32':
     _names.append('store_kill')
 for _n in _names:

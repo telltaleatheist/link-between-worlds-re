@@ -62,6 +62,13 @@ bool game_save_file_ok(const std::string& name, const uint8_t* d, size_t n) {
     return true;
 }
 
+bool game_save_files_same(const std::string& name, const std::vector<uint8_t>& a, const std::vector<uint8_t>& b) {
+    if (a == b) return true;
+    if (a.size() != 0x1604 || b.size() != 0x1604 || !game_save_file_ok(name, a.data(), a.size()) || !game_save_file_ok(name, b.data(), b.size())) return false;
+    auto alike = [&](size_t from, size_t to) { return !memcmp(a.data() + from, b.data() + from, to - from); };
+    return alike(0, 0x260) && alike(0x262, 0xDFC) && alike(0xE00, 0x1600);
+}
+
 // ------------------------------------------------------------------------------------------------------- the system layer
 namespace {
 
@@ -317,8 +324,10 @@ bool plain_name(const std::string& n) {
     if (n.back() == ' ') return false;
     auto ends = [&](const char* s) { size_t l = strlen(s); return n.size() >= l && !n.compare(n.size() - l, l, s); };
     if (ends(".bak")) return false;
-    size_t p = n.rfind(".bad");
-    if (p != std::string::npos && p + 4 < n.size() && n.find_first_not_of("0123456789", p + 4) == std::string::npos) return false;
+    for (const char* kept : {".bad", ".old"}) {
+        size_t p = n.rfind(kept);
+        if (p != std::string::npos && p + 4 < n.size() && n.find_first_not_of("0123456789", p + 4) == std::string::npos) return false;
+    }
     return true;
 }
 
@@ -561,7 +570,7 @@ SaveStatus SaveStore::create(const std::string& name, uint64_t size) {
     s.temp = temp;
     s.handle = h;
     s.size = size;
-    s.created = it == staged_.end() || it->second.created;
+    s.created = true;
     std::vector<uint8_t> zeros(size > 65536 ? 65536 : (size_t)size, 0);
     for (uint64_t off = 0; off < size && st == SaveStatus::Ok; off += zeros.size()) {
         if ((st = step("stage.write", 0)) != SaveStatus::Ok) break;
@@ -573,7 +582,6 @@ SaveStatus SaveStore::create(const std::string& name, uint64_t size) {
         return st;
     }
     if (it != staged_.end()) {          // a file removed earlier in this session and made again
-        s.created = false;
         close_handle((Handle)it->second.handle);
         if (!it->second.temp.empty()) remove_file(it->second.temp);
     }
@@ -649,6 +657,38 @@ void SaveStore::rollback() {
     staged_.clear();
 }
 
+// FIX (B): the game makes a new save by deleting every file and making it again (0x0025CF08), and the one backup lasts only
+// until the next save; the file and its backup are both kept first (docs/saves.md, docs/fixes.md). Nothing here is judged: a
+// file that fails its check is kept as well.
+SaveStatus SaveStore::keep_old(const std::string& name, int index) {
+    for (const std::string& from : {name + ".bak", name}) {      // the older one first
+        std::vector<uint8_t> old, have;
+        SaveStatus st = read_all(path_of(from), &old);
+        if (st == SaveStatus::NotFound) continue;
+        if (st != SaveStatus::Ok) return st;
+        std::string kept;
+        bool there = false;
+        for (unsigned n = 1; !there; n++) {
+            kept = name + ".old" + std::to_string(n);
+            if (!file_exists(path_of(kept))) break;
+            there = read_all(path_of(kept), &have) == SaveStatus::Ok && (have == old || (same_ && same_(name, have, old)));
+        }
+        if (there) continue;
+        if ((st = step("commit.keep", index)) != SaveStatus::Ok) return st;
+        std::string tmp;
+        intptr_t h = -1;
+        if ((st = make_temp(dir_, name, &tmp, &h)) != SaveStatus::Ok) return st;
+        st = write_at((Handle)h, 0, old.data(), old.size());
+        if (st == SaveStatus::Ok) st = sync_handle((Handle)h);
+        close_handle((Handle)h);
+        if (st == SaveStatus::Ok) st = step("commit.keep_rename", index);
+        if (st == SaveStatus::Ok) st = rename_replace(tmp, path_of(kept));
+        if (st != SaveStatus::Ok) { if (!crashed_) remove_file(tmp); return st; }
+        note("a save file is about to be deleted or made anew; kept first: " + from + " -> " + kept);
+    }
+    return SaveStatus::Ok;
+}
+
 SaveStatus SaveStore::commit() {
     if (!open_) return SaveStatus::NotOpen;
     if (crashed_) return SaveStatus::Crashed;
@@ -668,6 +708,12 @@ SaveStatus SaveStore::commit() {
         std::vector<uint8_t> t;
         if ((st = read_all(s.temp, &t)) != SaveStatus::Ok) break;
         journal_text += "put\t" + kv.first + "\t" + s.temp.substr(dir_.size() + 1) + "\t" + std::to_string(t.size()) + "\t" + hex8(save_crc32(t.data(), t.size())) + "\n";
+        index++;
+    }
+    // what this commit deletes or makes anew is kept, on disk before the commit is decided
+    index = 0;
+    for (auto& kv : staged_) {
+        if (st == SaveStatus::Ok && (kv.second.removed || kv.second.created)) st = keep_old(kv.first, index);
         index++;
     }
     std::string jtmp;

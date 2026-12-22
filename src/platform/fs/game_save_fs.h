@@ -6,6 +6,8 @@
 //   * The format does nothing and succeeds: a PC folder is never wiped. The mount never asks for one.
 //   * Creates, writes and deletes are staged by the store and seen by readers after the commit; a commit that fails
 //     leaves every file as the last commit had it and gives a media error, which the game treats as fatal.
+//   * A file deleted and made again (the game's new save) is kept first, under a name the game never sees (save_store.h);
+//     when it can't be, the commit fails as above.
 //   * Reads see the last committed state, through the game's own checks (game_save_file_ok): a file that fails them is
 //     set aside, never deleted, and its backup is read instead when it passes; otherwise the file is not found, and the
 //     game makes a new save as it would have.

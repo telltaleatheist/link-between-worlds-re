@@ -64,7 +64,8 @@ the shared extra data (`003CDED0`, `003CE6EC`): **not checked**; the coin file i
   **If a file is already there** (failure code with module 0x11 and description 0xB4 to 0xC7) it **deletes it
   (`0x003C8A48`) and creates it again** (`0x0025D0B8` to `0x0025D1C4`, `0x00652414` to `0x0065253C`). This is also where the
   game goes when a load check fails: a file that fails its CRC is replaced by a fresh save, the other slots with it. **The game
-  itself overwrites a bad save without asking.** The store has to put it aside before the game reaches that point.
+  itself overwrites a bad save without asking.** The store puts the bad one aside before the game reaches that point, and keeps
+  the good ones when it does.
 - **Commit: yes, after every save.** `0x0025C92C` calls `0x003C7C28`, which calls `nn_fs_ControlArchive` (`0x003C98E4`, command
   word `0x080D0144`) on the open save archive with **action 0** (the stack argument at `0x003C7C64` to `0x003C7C70`; 0 is the
   console's "commit save data"). It is called from `0x0025C948` only, in the end of a save `0x0025C92C`, which ends states
@@ -95,9 +96,11 @@ mount that succeeds straight on to the load.
 - **The end of a save** (`0x0025C92C`): the commit; success sets the state to 0, a tolerated failure keeps it (so the same
   state runs again once the thread is resumed); then `+0x9C0` of the save data is 6 after a new save and 0xA after states 5
   and 6, the thread leaves the busy array (`0x002DF44C`) and +0x8F is set, so it waits.
-- **The requests** (`0x0025D3D8` 1, `0x0025D328` 2, `0x0025D430` 3, `0x0025D380` 5, `0x0025C464` 6; only 6 has a caller in
-  the binary found so far, `0x004C41DC`): when the state is 0, the state is set and a thread waiting after its work is resumed
-  (slot +0x44) and put in the busy array (`0x002DF504`); the answer is 1, or 0 when the thread was busy.
+- **The requests** (`0x0025D3D8` 1, `0x0025D328` 2, `0x0025D430` 3, `0x0025D380` 5, `0x0025C464` 6): `0x004C4110` calls
+  all five, by the save data's status word (docs/first-scene.md): at `0x004C4164`, `0x004C4180`, `0x004C4198`, `0x004C41C0` and
+  `0x004C41DC`, in that order. A scan of the binary for branches to them finds no other. When the state is 0, the
+  state is set and a thread waiting after its work is resumed (slot +0x44) and put in the busy array (`0x002DF504`); the
+  answer is 1, or 0 when the thread was busy.
 - **The results the states test**, all of the file system's module 0x11, by description: 0x64 to 0xB3 (not found and the like:
   a create taken as done, a commit tolerated), 0xB4 to 0xC7 (already exists: deleted and made again), 0x154 to 0x167 and 0x168
   to 0x185 (not formatted, bad format: format at the mount), 0x186 to 0x18F (format at the mount; at a create, state 1), 0xE6 to
@@ -195,15 +198,32 @@ nothing can write to a real folder by accident.
   number; it never opens an existing file). A first write to an existing file starts the temporary file as a copy of it.
   Nothing a reader sees changes until `commit()`.
 - **Commit, in order** (each step is a numbered hook for the tests):
-  1. every temporary file is flushed and synced (`fsync`, `F_FULLFSYNC` on macOS, `FlushFileBuffers` on Windows) and the folder is
-     synced;
-  2. a **journal** `.commit-journal` is written to a temporary file (the list of files with each temporary file's size and CRC, and its
+  1. every temporary file is flushed and synced (`fsync`, `F_FULLFSYNC` on macOS, `FlushFileBuffers` on Windows);
+  2. **what the commit deletes or makes anew is kept** (below), and the folder is synced;
+  3. a **journal** `.commit-journal` is written to a temporary file (the list of files with each temporary file's size and CRC, and its
      own CRC), synced, and renamed into place. **This rename decides the commit.** Before it, the old state stands; after it, the
      new state will win even if the process dies;
-  3. for each file: the old file is copied to `<name>.bak` (a temporary file, synced, renamed over the old backup: **one
+  4. for each file: the old file is copied to `<name>.bak` (a temporary file, synced, renamed over the old backup: **one
      backup is kept**), then the temporary file replaces the old one (**`rename` on POSIX; `MoveFileExW` with replace and
      write-through on Windows, retried briefly when a scanner holds the target**). A removed file is moved to its backup;
-  4. the folder is synced and the journal is removed.
+  5. the folder is synced and the journal is removed.
+- **A new save costs no old one** (FIX (B), docs/fixes.md). The game makes a new save by deleting each file and making it
+  again, and the one backup lasts only until the next save of that file. So before a commit that deletes a file, or makes one
+  with `create()`, is decided, the file's backup and the file itself are each copied to **`<name>.old<N>`** (the first free
+  number, the backup first, so the older has the lower number): a temporary file, synced, renamed into place. They are never
+  overwritten, never deleted and never read back, and each is logged. A commit that only writes into files that are there
+  keeps nothing more than its backup.
+  - A missing file's backup is kept the same way when the file is made: the game is not offered it (a missing file is a fresh
+    game), and the saves after would write over it.
+  - A file that fails its check is kept like any other: the load stops at the first bad file, so another one can still be
+    under its own name, and its backup may be the good one. Nothing is judged.
+  - What is already kept is not copied again. "The same" is the same bytes, or, for two sound slots, the same but for the
+    random id a new game draws (+0x260), the CRC over it and the last 4 bytes, which are in no part
+    (`game_save_files_same`). So a blank slot is kept once, however often the save is made new.
+  - A copy that can't be made (a full or read-only folder, a file that can't be read) fails the commit like any step before
+    the journal: rolled back, reported, the old files in place. To the game that is a failed commit, which is fatal.
+  - A crash after a copy and before the journal leaves the old save with a copy beside it, which the next run finds and does
+    not make again. After the journal every copy is on disk, so finishing the commit has nothing to keep.
 - **A crash at any step** leaves the old state or the new one, the same for every file of the commit (the journal covers the
   gap between the first file replaced and the last). The next `open()` finishes a decided commit (it checks each
   temporary file against the journal's size and CRC first, and leaves the commit undone, journal set aside as
@@ -217,7 +237,7 @@ nothing can write to a real folder by accident.
   `IoError`. A failure before the journal is in place rolls the commit back (the old state stands, the temporary files are
   removed); a failure after it leaves the journal, and the next read or commit finishes the job first.
 - Names are plain: no path separators, colons or other characters Windows refuses, nothing starting with a dot, 100 bytes at
-  most, and nothing that looks like one of the store's own files (`.bak`, `.bad<N>`).
+  most, and nothing that looks like one of the store's own files (`.bak`, `.bad<N>`, `.old<N>`).
 - Paths are UTF-8 on every system (the Windows code converts to UTF-16 for each call; long paths get the `\\?\` prefix).
   Tests use a folder name with accents, CJK, an emoji and spaces.
 
@@ -236,7 +256,10 @@ nothing can write to a real folder by accident.
 The Save thread's thirteen file calls (`src/game/sdk/save_fs.h`) are answered over the store (FIX (A), docs/fixes.md, with
 every address): the archive is the store's folder and a path is `data:/<name>`; the mount opens the store; the format does
 nothing; creates, writes and deletes are staged and made by the store's commit; reads see the last commit through the
-game's own checks (a bad file set aside, its backup read when it passes, else not found). A failed commit is a media error,
+game's own checks (a bad file set aside, its backup read when it passes, else not found). A new save over good files (state
+4) keeps each of them first, as above; the game's calls and their answers are the same as without it. The format doing nothing
+also means that the game's hidden "delete all save data" (docs/first-scene.md) deletes nothing here: the load after it finds
+the files and loads them. A failed commit is a media error,
 which the game treats as fatal, and the files stay as the last commit had them. The result codes are in `save_fs.h`
 (`fs_result`), each in the range the states test for that case.
 
@@ -248,7 +271,11 @@ arguments, and every byte of the save data compared after each step. `tests/fs/g
 `tests/differential/test_game_save_fs.py`, tests the platform's answers: `gamefs_codes` (each answer and the range the states
 test for it), `gamefs_save` (a save made and read back as the states do it, a damaged slot set aside and its backup read),
 `gamefs_failed_commit` (a save failing at each step of its staging and commit, three ways: the previous save reads back
-whole).
+whole). Four more run the Save thread's own states (`save_thread.cpp`) over it, with made-up saves, and look for every old
+file byte for byte after the new save and after two or more saves in every slot: `gamefs_wipe_damaged` (each file damaged with no good
+backup, after one save and after two; the calls the game made and their answers), `gamefs_wipe_missing` (each file missing),
+`gamefs_delete_all` (the format request; a new save over good files, again and again: blank files don't pile up),
+`gamefs_wipe_crash` (a crash and a full disk at each step of the new save, and a real read-only folder on POSIX).
 
 `tests/fs/save_store_tests.cpp`, registered by `tests/differential/test_save_store.py` (the program takes its scratch folder from
 `ALBW_WRITE_DIR` and refuses to run without one):
@@ -260,5 +287,6 @@ whole).
 | `store_exclusive` | files already at the temporary names are never opened or changed |
 | `store_recovery` | stray temporaries removed; a damaged journal set aside; a journal that does not match its files left undone; a decided commit finished by the next read; two stores in turn |
 | `store_corrupt` | the game's checks; a damaged file set aside with its bytes kept, numbered; the backup offered and put back; no good backup: `Corrupt`, then a fresh game; no check set: bytes as they are |
+| `store_keep` | a file made anew or deleted, and its backup, kept under numbered names; a name in use not written over; nothing copied twice; ordinary commits keep nothing; no caller reaches a kept file; no copy, no commit; which slots count as the same |
 | `store_readonly` | a real read-only folder is reported and nothing is lost (POSIX) |
 | `store_kill` | a real writer process killed 60 times at random moments (POSIX): every time both files are one whole version |

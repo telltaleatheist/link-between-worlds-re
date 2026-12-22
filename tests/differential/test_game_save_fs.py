@@ -1,6 +1,6 @@
 """The game's save archive on a PC (src/platform/fs/game_save_fs, tests/fs/game_save_fs_tests.cpp): the result codes
-the Save thread's states test, the store's commit behind the game's writes, and a failed commit leaving the previous
-save whole.
+the Save thread's states test, the store's commit behind the game's writes, a failed commit leaving the previous save
+whole, and the Save thread's own states (src/game/app/save_thread.cpp) making a new save over good files, each kept.
 
 Not a differential test: nothing here runs the original (startup_save_thread compares the states themselves). The
 tests are built into one program with the module's sources and run in a scratch write folder (ALBW_WRITE_DIR, made
@@ -19,6 +19,11 @@ ROOT = native.ROOT
 MODULE = ['src/platform/fs/game_save_fs.h', 'src/platform/fs/game_save_fs.cpp', 'src/game/sdk/save_fs.h',
           'src/platform/fs/save_store.h', 'src/platform/fs/save_store.cpp', 'tests/fs/game_save_fs_tests.cpp',
           'tests/native/quiet_faults.h']
+# The Save thread with the save data, and what their classes stand on.
+GAME = ['src/game/' + s + '.cpp' for s in (
+    'app/save_thread', 'app/save_data', 'app/game_threads', 'common/crc_table', 'common/mem_copy', 'common/not_ported', 'sdk/save_fs',
+    'sdk/ctr_host', 'sdk/kernel', 'sdk/os_sync', 'sdk/os_memory', 'sdk/game_coin_library', 'sead/thread', 'sead/heap',
+    'sead/exp_heap', 'sead/random', 'sead/disposer', 'sead/list', 'sead/safe_string', 'sead/ptr_array')]
 _exe = []
 
 
@@ -28,7 +33,8 @@ def exe():
         out.mkdir(parents=True, exist_ok=True)
         path = out / ('game_save_fs_tests.exe' if sys.platform == 'win32' else 'game_save_fs_tests')
         cmd = [native.compiler(), native.std_flag(), '-O1', '-Wall', '-D_CRT_SECURE_NO_WARNINGS', '-I' + str(ROOT)] + \
-              [str(ROOT / s) for s in MODULE if s.endswith('.cpp')] + ['-o', str(path)]
+              ['-I' + str(ROOT / 'src'), '-fno-fast-math', '-pthread'] + \
+              [str(ROOT / s) for s in MODULE + GAME if s.endswith('.cpp')] + ['-o', str(path)]
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode:
             raise RuntimeError('game_save_fs_tests did not build:\n' + r.stderr[-1500:])
@@ -54,11 +60,12 @@ def run(c, name):
 
 
 def _t(name):
-    @test(name, sources=MODULE)
+    @test(name, sources=MODULE + GAME)
     def _run(c, name=name):
         run(c, name)
     return _run
 
 
-for _n in ['gamefs_codes', 'gamefs_save', 'gamefs_failed_commit']:
+for _n in ['gamefs_codes', 'gamefs_save', 'gamefs_failed_commit', 'gamefs_wipe_damaged', 'gamefs_wipe_missing',
+           'gamefs_delete_all', 'gamefs_wipe_crash']:
     _t(_n)
