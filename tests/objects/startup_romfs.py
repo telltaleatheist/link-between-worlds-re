@@ -20,7 +20,8 @@ given back. (The paths are ASCII; what the console's C locale does with a byte a
 Paths print their units below 0x80 as characters, the rest as \\uXXXX. A call first takes the next answer queued for
 its letter by 'rq' (startup_resload.py): 'd' or 'o' a result the open gives with nothing opened, 'R' or 'S' a result
 the read or the size gives with nothing done (0: that call as usual), 'r' the most bytes the next read gives, 's' the
-size the next size call gives. Without ALBW_DUMP each call stops as not ported, as ours does with no file system set.
+size the next size call gives, 'b' a word or'd into the next file handle (1: one with a write not flushed, which the RomFS
+never gives). Without ALBW_DUMP each call stops as not ported, as ours does with no file system set.
 """
 import os
 import struct
@@ -147,7 +148,7 @@ class RomHooks:
                     got = 0
                     h = self._new()
                     self.files[h] = entry
-                    o.put(r[0], h)
+                    o.put(r[0], h | (self.take('b') or 0))
                 else:
                     got = WRONG_KIND if entry else NOT_FOUND
             o.calls.append('Ro:%s,%x=%x' % (text, r[2], got))

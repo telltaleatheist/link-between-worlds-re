@@ -237,7 +237,7 @@ private:
         const uint32_t h = next_;
         next_ += 0x10;
         open_[h] = Open{path, 0};
-        *handle = h;
+        *handle = h | take('b');
         return code;
     }
 };

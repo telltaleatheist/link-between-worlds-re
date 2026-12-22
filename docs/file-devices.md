@@ -116,7 +116,8 @@ through the whole load, and `startup_render_setup` makes record 0 and runs the r
 nn::fs is not ported. Its seven calls go to `src/game/sdk/rom_fs.h` (`albw::RomFileSystem`). The platform answers
 them from the player's dump (`src/platform/fs/rom_host.cpp` over the RomFS reader, docs/romfs.md). docs/fixes.md
 lists the codes it gives back. A write mode is refused, since the RomFS is read-only, so no file ever has unflushed
-writes. The console's own codes for these cases are not checked. Each is chosen on the side of the device's tests
+writes. The original panics when it closes one that has (`0x003C7ACC`, `0x00499E40`: `0x0010C1B8` ends in a Break), and
+ours stops there by name. The console's own codes for these cases are not checked. Each is chosen on the side of the device's tests
 that the case needs: failed or not, and "not found" or not.
 
 ## Tests

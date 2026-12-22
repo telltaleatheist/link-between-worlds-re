@@ -66,6 +66,14 @@ the shared extra data (`003CDED0`, `003CE6EC`): **not checked**; the coin file i
   game goes when a load check fails: a file that fails its CRC is replaced by a fresh save, the other slots with it. **The game
   itself overwrites a bad save without asking.** The store puts the bad one aside before the game reaches that point, and keeps
   the good ones when it does.
+- **A close with a write not flushed panics.** Bit 0 of a file's handle marks one: a write without its flush sets it, a
+  flushed write clears it (`0x003C9E08`, `0x003C9E0C`), and so does the flush (`0x003C8BA8`). Every close the states make
+  tests it and calls `0x0010C1B8`, which ends in a Break and halts the game. **No state gets there:** only a slot's pieces
+  are written without the flush, and the flush at `0x0025C7C8` comes before their close; every other write is flushed, and
+  the load writes nothing. Ours stops the program at the same places (docs/fixes.md). **Such a stop costs no save.** The load
+  has written nothing. The new save's closes and state 5's come before the commit, so what the folder had stays as it was, and
+  the next open removes the files staged since. State 6's close comes after its commit (`0x0025C414`, then `0x0025C42C`), so
+  the save it made is already in place.
 - **Commit: yes, after every save.** `0x0025C92C` calls `0x003C7C28`, which calls `nn_fs_ControlArchive` (`0x003C98E4`, command
   word `0x080D0144`) on the open save archive with **action 0** (the stack argument at `0x003C7C64` to `0x003C7C70`; 0 is the
   console's "commit save data"). It is called from `0x0025C948` only, in the end of a save `0x0025C92C`, which ends states

@@ -55,9 +55,9 @@ void setRomFileSystem(RomFileSystem* fs);
 // 0x0056137C, the stream's size: asked of the file system (0x003C8ACC) and kept in the stream (+0x0C), or 0 kept when
 // that fails; the size into `size` on success only.
 uint32_t romStreamSize(FsFile& file, int64_t* size);
-// What 0x003C7AB0 does to the stream's file: an unflushed one first goes through 0x0010C1B8 (which does nothing and
-// gives 0), then the file is closed (0x003C8BD8) and its word cleared.
-void romStreamFinalize(FsFile& file);
+// What 0x003C7AB0 does to the stream's file: one with a write not flushed panics (0x0010C1B8, called at `at`; FIX (A): ours
+// stops with the address), then the file is closed (0x003C8BD8) and its word cleared. The RomFS takes no writes.
+void romStreamFinalize(FsFile& file, uint32_t at);
 
 }  // namespace albw
 

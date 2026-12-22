@@ -42,9 +42,11 @@ uint32_t romStreamSize(FsFile& file, int64_t* size) {
 }
 
 // 0x003C7AB0's work on the stream's file
-void romStreamFinalize(FsFile& file) {
+void romStreamFinalize(FsFile& file, uint32_t at) {
     if ((file.handle & ~1u) == 0)
         return;
+    if (file.handle & 1)
+        originalFaults(at, "a file closed with a write not flushed: the original panics");
     romFileSystem().close(file.handle & ~1u);
     file.handle = 0;
 }

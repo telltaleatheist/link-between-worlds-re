@@ -23,6 +23,7 @@ its work: an open of a missing file without its create flag gives 0xC8804478 (no
 there 0xC82044BE (already exists), a delete of a missing one not found, and a read, write or seek on a handle that is
 not open 0xC8A044F0. Handles are 0x10, 0x20, ... in the order opened; a write without its flush sets the handle's
 bit 0 in the file word, and a flush clears it first, whatever it then gives back (as 0x003C8BA4 does). A stream's open sets its file word to 0 first, as 0x003C7D28 does.
+A result queued for 'b' is or'd into the next handle an open gives: 1 makes it one with a write not flushed, which no 3DS gives.
 """
 import binascii
 import struct
@@ -162,7 +163,7 @@ class ScriptFs:
                     if not create:
                         return o.ret(NOT_FOUND)
                     self.files[path] = bytearray()
-                put(r[0] + 4 if tag == 'o' else r[0], struct.pack('<I', self._new(path)))
+                put(r[0] + 4 if tag == 'o' else r[0], struct.pack('<I', self._new(path) | self.take('b')))
             elif tag == 'n':
                 path = wstr(r[0])
                 if path in self.files:

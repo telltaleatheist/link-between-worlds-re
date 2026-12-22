@@ -104,7 +104,10 @@ public:
     }
     uint32_t openFile(uint32_t* handle, const char16_t* path, uint32_t mode) override {
         uint64_t q;
-        const uint32_t got = take('o', &q) ? uint32_t(q) : host.openFile(handle, path, mode);
+        const bool queued = take('o', &q);
+        const uint32_t got = queued ? uint32_t(q) : host.openFile(handle, path, mode);
+        if (!queued && !albw::fs_result::failed(got) && take('b', &q))
+            *handle |= uint32_t(q);
         calls->push_back("Ro:" + unitsText(path) + "," + hex(mode) + "=" + hex(got));
         return got;
     }

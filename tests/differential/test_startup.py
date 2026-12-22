@@ -1363,8 +1363,6 @@ SAVE_ASCII = ('the paths are ASCII (formatted from "data:", "SaveCommon.bin" and
               'mbrtowc converts every byte and the loop ends at the terminator')
 SAVE_HANDLE = ('the inlined closes test the handle: a failed open leaves it as it was (0, cleared by the last close or '
                'never set), a file read or written was opened, and a close clears it, so a second test finds 0')
-SAVE_BIT0 = ('bit 0 of a handle is set only by a write without its flush; every such write is followed by the flush '
-             '(0x003C8BA4), which clears it first, and every other write here is flushed')
 SAVE_FAILED = ('reached only with a failure (bit 31 set): the test of bit 31 before 0x0010AC24 always passes')
 SAVE_FATAL = 'after nn::err\'s fatal error (0x0010AC24), which shows the error screen and never returns'
 SAVE_THREAD_WAIVE = (
@@ -1384,8 +1382,6 @@ SAVE_THREAD_WAIVE = (
        (0x0025CD2C, 'held'), (0x0025CD68, 'failed'), *_runs(0x0025CD6C, 0x0025CD78), (0x0025CEB0, 'failed'),
        *_runs(0x0025CEB4, 0x0025CEBC), (0x0025CEE8, 'failed'), *_runs(0x0025CEEC, 0x0025CEF8), (0x0025D274, 'failed'),
        *_runs(0x0025D278, 0x0025D290), (0x006525E8, 'failed'), *_runs(0x006525EC, 0x0065260C)) +
-    _w(SAVE_BIT0, (0x0025C42C, 'held'), (0x0025C7E0, 'held'), (0x0025C880, 'held'), (0x0025CB78, 'failed'),
-       (0x0025CB7C, 'run'), (0x0025CB94, 'held'), (0x0025CD38, 'held'), (0x0025D258, 'held'), (0x006525CC, 'held')) +
     _w(SAVE_FAILED, (0x0025C598, 'held'), (0x0025C5B8, 'failed'), (0x0025C990, 'failed')) +
     _w(SAVE_FATAL, *_runs(0x0025C5A4, 0x0025C5AC)) +
     # 0x0025C4BC: 0x0025C5BC is reached with a failed format's result (or after a fatal error, which never returns), so
@@ -1503,7 +1499,16 @@ def save_thread(c):
         (NORMAL, R + ['brand 17a4 4a03 13e400 12345678', 'bsv 2', 'bsleep 100000']),
         # and 0xDEAD drawn second, after another id: skipped for itself, not as a repeat
         (NORMAL, R + ['brand 13579 889d 1 2468ace0', 'bsv 2', 'bsleep 100000']),
+        # a handle with a write not flushed, which no state leaves: a slot's parts are flushed before the close
+        (NORMAL, LOAD + ['bsput 4dd8 1', 'bfs b 1', 'bsv 5', 'bsleep 100000'], None),
     ]
+    # and each close that finds one panics: the load's (after a failed read, the common file, a slot), the new save's (the
+    # common file, a slot), a slot's write and the common file's after it, and the common file's alone
+    cases += [(NORMAL, ops + ['bsleep 100000'], 'fault@' + at) for ops, at in (
+        (NEW + ['bfs b 1', 'bfs r ' + _MEDIA, 'bsv 3'], '25cb18'), (NEW + ['bfs b 1', 'bsv 3'], '25cb94'),
+        (NEW + ['bfs b 0 1', 'bsv 3'], '25cd38'), (R + ['bfs b 1', 'bsv 2'], '25d258'), (R + ['bfs b 0 1', 'bsv 2'], '6525cc'),
+        (LOAD + ['bsput 4dd8 7', 'bfs b 1', 'bsv 5'], '25c7e0'), (LOAD + ['bsput 4dd8 7', 'bfs b 0 1', 'bsv 5'], '25c880'),
+        (LOAD + ['bfs b 1', 'bsv 6'], '25c42c'))]
     startup_run.run(c, 'startup_save_thread', cases, waive=SAVE_THREAD_WAIVE, functions=SAVE_THREAD_FUNCTIONS)
 
 

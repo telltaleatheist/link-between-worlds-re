@@ -411,7 +411,7 @@ uint32_t CtrFileDevice::doIsExistFile_(int8_t* isExist, const SafeString& path) 
     lastResult = openStream(file, path, 1);
     const bool opened = !failed(lastResult);
     *isExist = opened ? 1 : 0;
-    albw::romStreamFinalize(file);   // 0x003C7AB0
+    albw::romStreamFinalize(file, 0x003C7ACC);   // 0x003C7AB0
     albw::romFileSystem().closeDirectory(directory);
     return opened ? 1 : 0;
 }
@@ -444,7 +444,7 @@ bool CtrFileDevice::doClose_(FileHandle* handle) {
         lastResult = albw::romFileSystem().flush(&s.file);   // 0x003C8BA4
         ok = !failed(lastResult);
     }
-    albw::romStreamFinalize(s.file);   // its own teardown, then 0x003C7AB0's (nothing left)
+    albw::romStreamFinalize(s.file, 0x00499E40);   // its own teardown, then 0x003C7AB0's (nothing left)
     return ok;
 }
 

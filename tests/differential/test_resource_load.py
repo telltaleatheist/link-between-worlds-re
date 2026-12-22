@@ -254,12 +254,13 @@ DEV_STOPS = [
     (['run', 'fload c %s any r r 20 0 0 0' % CTPK], None),
     # a read through the main device, whose open, size, read and close ask its "ctr" device
     (['run', 'cload %s main 0 0 r 20 0' % BYAML], None),
+    # a file closed with a write not flushed panics: the check's stream, then the device's
+    (['run', 'rq b 1', 'cex %s ctr' % BYAML], 'fault@3c7acc'),
+    (['run', 'rq b 0 1', 'copen %s 0' % BYAML, 'cclose'], 'fault@499e40'),
 ]
 POOL = 'the words are a literal pool after the function\'s return, not code'
 OVERFLOW = ('the C library\'s wide formatting (0x001006FC) gives -1 when the text does not fit, never the buffer\'s size or '
             'more')
-FLUSHED = ('bit 0 of a file\'s handle marks writes not yet flushed; the RomFS takes no writes (every write mode is refused, '
-           'rom_host.h), so it is never set')
 COUNT = 'a read\'s count is the bytes read, at most the size asked, and no RomFS file holds 2 GB: it is never negative'
 OWN = ('the device a "ctr" open gives is the device itself, which allows access throughout and closes a file it opened '
        'for reading (mode 0, the only mode 0x00489D04 asks); the main device\'s open gives its "ctr" device, which its '
@@ -267,7 +268,6 @@ OWN = ('the device a "ctr" open gives is the device itself, which allows access 
 DEV_WAIVE = ([(a, 'run') for a in (0x00499B8C, 0x00499B90, 0x00499B94, 0x00499B98, 0x00499C50, 0x00499C54,
                                    0x00499C58, 0x00499C5C, 0x0057FB1C, 0x0057E1C8)] +            # POOL
              [(0x00499530, 'failed')] +                                                         # OVERFLOW
-             [(0x003C7ACC, 'held'), (0x00499E40, 'held')] +                                     # FLUSHED
              [(0x00499DD4, 'failed')] +                                                         # COUNT
              [(0x00489DA8, 'held'), (0x00489E60, 'held'), (0x00489E7C, 'held'), (0x00489E98, 'held'),
               (0x00489EE8, 'run'), (0x00489EEC, 'run')])                                        # OWN

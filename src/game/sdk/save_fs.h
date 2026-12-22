@@ -68,7 +68,8 @@ public:
     virtual uint32_t flush(FsFile* file) = 0;
     // 0x003C8BD8: the file closed (the handle without bit 0).
     virtual void close(uint32_t handle) = 0;
-    // 0x003C9BCC: the SDK's check that the file system was started (a no-op assert when it was not).
+    // 0x003C9BCC: the SDK's check that the file system was started (a panic, 0x0010C1B8, when it was not). The platform's always is;
+    // with none set the call stops the program.
     virtual void checkReady() = 0;
 
 protected:

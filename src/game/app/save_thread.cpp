@@ -51,11 +51,14 @@ void put32(uint8_t* p, uint32_t v) {
         p[i] = uint8_t(v >> (8 * i));
 }
 
-// A stream's file closed the way each state's inlined teardown does: an unflushed one first goes through 0x0010C1B8
-// (which does nothing and gives 0), then 0x003C8BD8 on the handle without bit 0, and the handle cleared.
-void closeFile(FsFile& file) {
+// A stream's file closed the way each state's inlined teardown does: one with a write not flushed panics (0x0010C1B8,
+// called at `at`), then 0x003C8BD8 on the handle without bit 0, and the handle cleared. FIX (A): ours stops with the
+// address. No state closes a file so: each unflushed write is followed by the flush (docs/saves.md).
+void closeFile(FsFile& file, uint32_t at) {
     if ((file.handle & ~1u) == 0)
         return;
+    if (file.handle & 1)
+        originalFaults(at, "a save file closed with a write not flushed: the original panics");
     saveFileSystem().close(file.handle & ~1u);
     file.handle = 0;
 }
@@ -155,7 +158,7 @@ void SaveThread::loadState() {
         file.size = 0;
         if (fs_result::failed(fs.openFile(&file.handle, path16.c_str(), 1))) {
             state = 4;
-            closeFile(file);
+            closeFile(file, 0x0025CB18);
             return;
         }
         // The read asks for a slot's size into the common part's 0x200 bytes: a file longer than 0x200 would fill the
@@ -166,12 +169,12 @@ void SaveThread::loadState() {
         const uint32_t result = fs.read(&file, &got, buffer, kSlotSize);
         if (fs_result::failed(result)) {
             state = 4;
-            closeFile(file);
+            closeFile(file, 0x0025CB18);
             return;
         }
         if (got > 0)
             std::memcpy(save.files.common, buffer, static_cast<uint32_t>(got) < kCommonToEnd ? got : kCommonToEnd);
-        closeFile(file);
+        closeFile(file, 0x0025CB94);
     }
     uint8_t* common = save.files.common;
     const uint32_t stored = get32(common + 0x1FC);
@@ -179,7 +182,7 @@ void SaveThread::loadState() {
     put32(common + 0x1FC, crc);
     if (crc != stored || get32(common) != 4) {
         state = 4;
-        closeFile(file);
+        closeFile(file, 0x0025CB18);
         return;
     }
     for (uint32_t i = 0; i < 3; ++i) {
@@ -189,16 +192,16 @@ void SaveThread::loadState() {
         file.size = 0;
         if (fs_result::failed(fs.openFile(&file.handle, path16.c_str(), 1))) {
             state = 4;
-            closeFile(file);
+            closeFile(file, 0x0025CB18);
             return;
         }
         uint8_t* slot = save.files.slots[i].bytes();
         int32_t got = 0;
         fs.read(&file, &got, slot, kSlotSize);   // its result is not looked at: the count is
-        closeFile(file);
+        closeFile(file, 0x0025CD38);
         if (got != static_cast<int32_t>(kSlotSize)) {
             state = 4;
-            closeFile(file);
+            closeFile(file, 0x0025CB18);
             return;
         }
         const uint32_t first = get32(slot + 0xDFC);
@@ -223,7 +226,7 @@ void SaveThread::loadState() {
         }
         if (!good) {
             state = 4;
-            closeFile(file);
+            closeFile(file, 0x0025CB18);
             return;
         }
         save.files.m440C[i] |= 8;
@@ -232,7 +235,7 @@ void SaveThread::loadState() {
     state = 0;
     busyThreads(0x0025CE98).removeBusy(this);
     waitAfterWork = 1;
-    closeFile(file);
+    closeFile(file, 0x0025CB18);
 }
 
 // 0x006522F4: a slot's file made (0x1604 bytes) and written whole from `data`. A file that is there is deleted and made
@@ -263,7 +266,7 @@ void SaveThread::makeSlotFile(const char* path, const uint8_t* data) {
         int32_t done = 0;
         fs.write(&file, &done, data, kSlotSize, true);
     }
-    closeFile(file);
+    closeFile(file, 0x006525CC);
 }
 
 // 0x0025CF08: a new save (0x0029386C) made in memory and +0x9BA of the save data set; the common file made (0x200 bytes)
@@ -298,8 +301,8 @@ void SaveThread::newSaveState() {
             int32_t done = 0;
             fs.write(&file, &done, save.files.common, kCommonSize, true);
         }
-        closeFile(file);
-        closeFile(file);
+        closeFile(file, 0x0025D258);
+        closeFile(file, 0x0025D280);
     }
     for (uint32_t i = 0; i < 3; ++i) {
         const Path slot = slotPath(i);
@@ -350,7 +353,7 @@ void SaveThread::writeSlotState() {
             }
             fs.flush(&file);
         }
-        closeFile(file);
+        closeFile(file, 0x0025C7E0);
         const Path common = commonPath();
         fs.openStream(&file, common.text, false);
         uint8_t* part = save.files.common;
@@ -358,7 +361,7 @@ void SaveThread::writeSlotState() {
             put32(part + 4, index);
         sealPart(part, 0x1FC);
         fs.write(&file, &done, part, kCommonSize, true);
-        closeFile(file);
+        closeFile(file, 0x0025C880);
     }
     endSave(false);
 }
@@ -376,7 +379,7 @@ void SaveThread::writeCommonState() {
         fs.write(&file, &done, part, kCommonSize, true);
     }
     endSave(false);
-    closeFile(file);
+    closeFile(file, 0x0025C42C);
 }
 
 // 0x0025C92C: the archive committed. Done: state 0. A failure with descriptions 0x64 to 0xB3 leaves the state, so the
