@@ -4512,3 +4512,19 @@ address	status	ported_where	reaching_tests	story	note
 00100118	replacement	src/crt/cxa.h albw_crt::vecCtor	startup_game_ui_setup,startup_layout_build	ALBW-285	C++'s array new (src/crt/cxa.h) replaces the runtime's array constructor
 00100174	replacement	src/crt/cxa.h albw_crt::guardAcquire	startup_game_ui,startup_game_ui_setup	ALBW-285	C++'s static guard (src/crt/cxa.h) replaces the runtime's guard acquire
 00405138	full	src/game/layout/pane.cpp nw::lyt::Window::Window	startup_layout_build	ALBW-285	
+003FF964	full	src/game/layout/drawer.cpp Pane::calculateMtx	startup_layout_draw	ALBW-292	FIX (A): a matrix or a parent's size read through null stops
+003FFE90	full	src/game/layout/drawer.cpp Pane::accept	startup_layout_draw	ALBW-292	
+0040001C	full	src/game/layout/drawer.cpp MatrixContext::MatrixContext	startup_layout_draw	ALBW-292	
+00401E14	partial	src/game/layout/drawer.cpp FontDrawer::beginCommands	startup_layout_draw	ALBW-292	without its call of 0x0041F7EC, for a third argument the drawer's begin gives as 0
+00403F18	full	src/game/layout/drawer.cpp FontDrawer::end	startup_layout_draw	ALBW-292	
+00403F7C	full	src/game/layout/drawer.cpp FontDrawer::begin	startup_layout_draw	ALBW-292	
+0040430C	full	src/game/layout/drawer.cpp Layout::calculateMtx	startup_layout_draw	ALBW-292	
+00405EEC	full	src/game/layout/drawer.cpp Bounding::accept	startup_layout_draw	ALBW-292	
+0041F3C0	full	src/game/layout/drawer.cpp FontDrawer::vertexConstants	startup_layout_draw	ALBW-292	
+0041F734	full	src/game/layout/drawer.cpp FontDrawer::setProjection	startup_layout_draw	ALBW-292	
+0041FFA0	partial	src/game/layout/drawer.cpp FontDrawer::endCommands	startup_layout_draw	ALBW-292	stops at the state still to be sent (0x00401D90, not ported)
+0041FFDC	full	src/game/layout/drawer.cpp FontDrawer::endCommands	startup_layout_draw	ALBW-292	
+00420028	full	src/game/layout/drawer.cpp FontDrawer::beginCommands	startup_layout_draw	ALBW-292	
+00420074	full	src/game/layout/drawer.cpp FontDrawer::beginCommands	startup_layout_draw	ALBW-292	
+00503634	full	src/game/layout/drawer.cpp UiTextDrawer::draw	startup_layout_draw	ALBW-292	
+0067F3A8	full	src/game/layout/drawer.cpp walkPanes	startup_layout_draw	ALBW-292	

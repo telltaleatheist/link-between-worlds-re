@@ -1985,3 +1985,47 @@ archive in the ring, an animation in no archive, and a picture's user name of "L
 set-up's static initializers first, the pane kinds' type information among them: without the bounding box's
 (`0x005B9410`) the original's walk up a bounding pane's types ends a step early. The GPU memory objects' own blocks are compared by the GPU
 state line, as in the render singleton's test.
+
+## Layout drawing (ALBW-292): the matrices, the drawer and the pane walk
+
+A layout is drawn in two steps each frame (src/game/layout/drawer.cpp, draw.h). First its panes' matrices: the interface
+object (`0x0012ED94`, not ported) calls the layout's slot +0x30 (`0x0040430C`) with its draw info (+0x6B4), which makes the
+context the panes pass down (`0x0040001C`: the view, the scale for panes with flag 4, the alpha so far) and gives it to the root
+pane's slot +0x40 (`0x003FF964`). A pane there
+
+- takes its alpha, multiplied by its parents' where one passes its alpha down (flag 2), rounded down to a byte;
+- if hidden (flag 1 off), or of alpha 0 and passing it down, is left with its children as it is, only marked to be made
+  again (flag 0x10) when its parent changed; the draw info's flags 2 and 4 have such panes computed all the same;
+- makes its matrix again only when it is marked or its parent's was made again: from its place, moved by half its
+  parent's size for the origin bits (+0x47, bits 4 to 7), its turn about each axis and its scale. With no turn the
+  product is written out, and with a turn about z alone the matrix is; a pane with flag 0x20 takes a matrix given to it
+  whole (+0x78) and one with flag 0x40 keeps what it has;
+- does the same for its children.
+
+Then the commands (`0x0012D9A8`, not ported): the projection copied to the draw info, the drawer begun (`0x00403F7C`: eight
+words of GPU state and the shader's commands made by the set-up, then the projection as vertex constants c0 to c4 with the four
+floats after it), each layout drawn, and the drawer ended (`0x00403F18`: the commands of the set-up's tail). The drawer's
+draw (`0x00503634`) walks the panes (`0x0067F3A8`), parents before children and leaving out what is under a hidden pane or
+one of alpha 0 that passes it down, and has each pane call back by its class (the pane's slot +0x44, the visitor's
+vtable `0x0069C5F4`). A plain pane and a bounding box draw nothing; so a layout with nothing shown is 0x8A0 bytes of
+commands, all from the begin and the end.
+
+A picture (`0x0043729C`), a window (`0x00437244`), a part (`0x004371D8`) and the game's part's matrices (`0x0026E1B0`) are stops, on
+both sides. So is the drawer's sending of state still waiting at its end (`0x00401D90`), which only those set.
+
+### The test
+
+startup_layout_draw (tests/differential/test_layout_draw.py) builds a layout of the dump and draws it with 'rldraw'
+(tests/objects/startup_render.py). It compares the commands, and for each pane its flags, alpha and matrix, with the draw
+info's and the drawer's fields; it also fails if the original writes any other byte of the task's heap. A wrong matrix
+alone changes no command here, which is why the panes are compared for themselves. Most cases make the layout's
+pictures, windows, texts and parts plain panes in the loaded file and change one pane that has a parent and a child:
+hidden, each alpha, each origin, turned about each axis and all, the matrix given. 'rldrawg' gives the drawing what it
+refuses: no commands, a draw info not begun and a layout with no panes.
+
+Some layouts name parts that are in another archive. They are built as the game builds them, with the layout singleton's
+ring of archives as the accessor ('rlay ... g'), and six of them need a task heap of 6 MB ('rtask 600000') where 2 MB does
+for the rest: Lyt_Field's Gm_WarpChoices, Lyt_Stadium's Gm_StadiumT, and Lyt_Versus's Gm_SRCMainSystemBaseB,
+Gm_SRCResultT and Gm_SRCStartT, whose parts are in Lyt_Game, which does not fit in 2 MB, and Lyt_Game's own
+Gm_MainSystemItemB, which leaves no room there for its commands. With the second archive missing, the original reads
+through null at `0x003593A4`, looking a part up in the ring; ours stops there and names it.

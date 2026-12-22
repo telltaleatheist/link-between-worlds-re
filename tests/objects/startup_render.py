@@ -224,7 +224,7 @@ import startup_sound
 
 OPS = ('rtask', 'rprep', 'rpwire', 'rinst', 'r70a', 'rfaders', 'rfmk', 'rscene', 'rsenter', 'rfexec', 'rfirst', 'rbefore', 'rent', 'rfs', 'rts', 'rmtat', 'rtpar', 'rt61', 'rroot', 'rosel', 'ros', 'ropar', 'ropd', 'ro61', 'rmk', 'rvp', 'rslot', 'rmt', 'rpos', 'rtgt', 'rvram', 'rcur', 'rhold', 'rreset', 'rtab',
        'rsym', 'runi', 'rfind', 'rfill', 'rgx', 'rsing', 'rcfg', 'rm1c', 'rcull', 'rsleep', 'rpskip', 'rasset', 'rdata', 'renv', 'rsw', 'rclr', 'rfset', 'rdef', 'rlcut', 'rlight', 'rlbuf', 'rlent', 'rltab', 'rcam', 'rshd', 'rnames', 'rgrp', 'rload', 'rshw',
-       'rlword', 'rlbyte', 'rlname', 'rlredo', 'rlstate', 'rlblend', 'rlyo', 'rlyt', 'rarc', 'rshb', 'rlytn', 'rtex', 'rtmax', 'rcre', 'rlay', 'rpat', 'rfree',
+       'rlword', 'rlbyte', 'rlname', 'rlredo', 'rlstate', 'rlblend', 'rlyo', 'rlyt', 'rarc', 'rshb', 'rlytn', 'rtex', 'rtmax', 'rcre', 'rlay', 'rldraw', 'rldrawg', 'rpat', 'rfree',
        'rbot', 'rvpf', 'rvp0', 'rstart', 'rsclr', 'rdpj',
        'rtop', 'rfont', 'rpause', 'r850', 'r898', 'rpage', 'rshow', 'rff', 'rgui', 'rlhold',
        'rbuf', 'rmsg', 'rpset', 'rtset', 'rproj', 'rtxt', 'rtree', 'rput') + startup_fade.OPS
@@ -273,6 +273,8 @@ MAKE_PAGE, ADD_PAGE, SHOW_PAGE = 0x00494CF8, 0x004A0988, 0x004A09C4
 MAKE_INSTANCE = 0x0014B1B0   # the render task made TaskRender's instance (0x00712F70)
 OBJ850, MAKE_850, OBJ898, MAKE_898 = 0x0070B850, 0x001664CC, LAYOUT, MAKE_LAYOUT
 PAUSE_INIT, PAUSE_INIT_WORDS, VIEW_INIT, VIEW = 0x005E6138, (0x0070BD48, 0x20), 0x005C25FC, 0x0079DBA0
+COMMAND_CURSOR = 0x00715480   # what 0x0041F7CC gives and 0x0041F7DC sets
+DRAW_COMMANDS = 0x8000   # the bytes 'rldraw' gives a layout's commands
 GAME_UI, MAKE_GAME_UI, SET_UP_GAME_UI = 0x0070B800, 0x0012DF9C, 0x0012D18C
 # 0x0012D18C's static initializers: the cameras' angle (0x0070B808), the two layouts' names (0x00713BA0, 0x007135E0) and
 # the type information of the pane, the picture, the bounding box, the part and 0x00714CA0 (0x00714C8C, 0x00714C94,
@@ -848,6 +850,43 @@ class RenderOps:
             out.append('|'.join(parts))
         return ';'.join(out)
 
+    def _panes(self, lay):
+        """The layout's panes, as drawingState goes through them."""
+        todo, out = [self.orig.u32(lay + 0x10)], []
+        while todo:
+            p = todo.pop()
+            out.append(p)
+            link = self.orig.u32(p + 0x14)
+            while link != p + 0x14:
+                todo.append(link - 4)
+                link = self.orig.u32(link)
+        return out
+
+    def _drawing_state(self, ui, lay, made):
+        """render_ops.cpp's drawingState, read from the original's memory; and every byte the draw wrote in the task's heap
+        is in what it covers or in the blocks `made`."""
+        o, out, covered = self.orig, '', [(a, a + n) for a, n in made]
+
+        def words(at, n):
+            return ''.join(',%x' % o.u32(at + 4 * i) for i in range(n))
+        for p in self._panes(lay):
+            flags, alpha = o.o.read(p + 0x44, 1)[0], o.o.read(p + 0x46, 1)[0]
+            out += ';p%x,%x' % (flags, alpha) + words(p + 0x48, 12)
+            covered.append((p + 0x44, p + 0x78))
+        info, d = ui + 0x6B4, ui + 0x20
+        out += ';i%x,%x' % (o.u32(info + 0xB0) != 0, o.u32(info + 0xC0) != 0) + words(info + 4, 16)
+        out += ';d' + ''.join('%x.' % o.o.read(d + a, 1)[0] for a in (
+            0x30, 0x31, 0x32, 0x33, 0x34, 0x35, 0x5F8, 0x5F9, 0x5FA, 0x5FB, 0x628, 0x629, 0x62A, 0x62B))
+        out += words(d + 0x38, 20) + words(d + 0x60C, 1) + words(d + 0x61C, 3) + words(d + 0x634, 24)
+        covered += [(info + 4, info + 0x44), (info + 0xB0, info + 0xB4), (info + 0xC0, info + 0xC4), (d + 0x30, d + 0x78),
+                    (d + 0x5F8, d + 0x5FC), (d + 0x60C, d + 0x610), (d + 0x61C, d + 0x62C), (d + 0x634, d + 0x694)]
+        stray = [i for i in self.watch.written if not any(a <= i < b for a, b in covered)]
+        used = block_compare.used_blocks(o.u32, self.heap) if stray else []
+        for i in stray:
+            if any(a <= i < a + n for a, n in used):
+                raise AssertionError('rldraw: the original wrote %08x, which the state does not cover' % i)
+        return out
+
     def _in_heap(self, call):
         """`call` with the task's heap current; the blocks it made, the written bytes marked (the watch cleared)."""
         o = self.orig
@@ -1140,7 +1179,7 @@ class RenderOps:
             # (the control's name, counts and names, and the layout) are the answer; with f<room>, the heap filled to
             # that room (as 'rfill') after the layout is made, before the build
             res = o.u32(o.u32(LAYOUT) + 0x10 + 4 * int(words[0], 16))
-            acc = res + 0xB4
+            acc = o.u32(LAYOUT) + 0x54 if 'g' in words[2:] else res + 0xB4   # g: the ring, as 0x001673D0 gives it
             path = bytes.fromhex(words[1]) + b'.bflyt'
             creator = 'c' in words[2:]
             fill = [int(w[1:], 16) for w in words[2:] if w[0] == 'f']   # f<room>: the heap filled to that room first
@@ -1153,7 +1192,7 @@ class RenderOps:
                     cre = o.call(0x0010BA78, [0x10])
                     o.put(cre, cre + 4)
                     o.put(cre + 4 + 8, CREATE_CONTROL)
-                return o.call(GET_RESOURCE, [acc, 0x626C7974, at, 0]), cre
+                return o.call(GET_RESOURCE, [res + 0xB4, 0x626C7974, at, 0]), cre
             (data, cre), _ = self._in_heap(find)
             calls = []
 
@@ -1174,6 +1213,7 @@ class RenderOps:
                     if room > fill[0]:
                         o.call(NEW_IN, [room - fill[0], self.heap, 4])
                 o.call(BUILD_LAYOUT, [lay, data, acc, cre, 0], budget=PREPARE_BUDGET)
+                self.built_layout = lay
                 return lay
             try:
                 _, made = self._in_heap(build)
@@ -1181,6 +1221,68 @@ class RenderOps:
                 o.uc.hook_del(h)
             o.bl = block_compare.blocks_line(o.o, self.watch, made)
             return ','.join(calls) or '-', [], False
+        if kind == 'rldraw':   # the layout the last 'rlay' built drawn as the interface object draws a node's each frame,
+            # with its first drawer (+0x20) and draw info (+0x6B4): the matrices (0x0012ED94: the layout's slot +0x30),
+            # then 0x0012D9A8's projection copy, the drawer begun (slot +0x20), the layout drawn (0x0023248C: slot
+            # +0x24) and the drawer ended (0x00403F18), the command cursor over a cleared buffer of the task's heap:
+            # the bytes of commands written; the buffer and the blocks the draw writes
+            ui, lay = o.u32(GAME_UI), self.built_layout
+            drawer, info = ui + 0x20, ui + 0x6B4
+            # words: 1 to force every matrix; the draw info's flags (+0xC4), its scale (+0xA4) then 1.5 by 0.75; the
+            # options of the drawer's begin and end; 1 to give each pane with flag 0x20 the projection's first three rows
+            # as its matrix (+0x78)
+            force, options = (int(words[i], 16) if len(words) > i else 0 for i in (0, 2))
+            if len(words) > 1:
+                o.o.write(info + 0xC4, bytes([int(words[1], 16)]))
+                o.o.write(info + 0xA4, struct.pack('<ff', 1.5, 0.75))
+
+            if len(words) > 3 and int(words[3], 16):
+                for p in self._panes(lay):
+                    if o.o.read(p + 0x44, 1)[0] & 0x20:
+                        o.put(p + 0x78, ui + 0x179C)
+
+            def slot(obj, at, args):
+                return o.call(o.u32(o.u32(obj) + at), [obj] + args, budget=PREPARE_BUDGET)
+
+            def draw():
+                buf = o.call(0x0010BA78, [DRAW_COMMANDS])
+                if not buf:
+                    raise RuntimeError('rldraw: the heap has no room for the commands; draw fewer times in a case')
+                o.o.write(buf, b'\0' * DRAW_COMMANDS)
+                slot(lay, 0x30, [info, force])
+                o.call(0x001150B0, [info, ui + 0x179C])
+                o.put(COMMAND_CURSOR, buf)
+                o.put(COMMAND_CURSOR, slot(drawer, 0x20, [o.u32(COMMAND_CURSOR), info, options]))
+                o.put(COMMAND_CURSOR, slot(drawer, 0x24, [o.u32(COMMAND_CURSOR), lay, info]))
+                o.put(COMMAND_CURSOR, o.call(0x00403F18, [drawer, o.u32(COMMAND_CURSOR), info, options]))
+                return o.u32(COMMAND_CURSOR) - buf
+            cursor = o.u32(COMMAND_CURSOR)
+            try:
+                got, made = self._in_heap(draw)
+            finally:
+                o.put(COMMAND_CURSOR, cursor)
+            o.bl = block_compare.blocks_line(o.o, self.watch, made)
+            return '%x' % got + self._drawing_state(ui, lay, made), [], False
+        if kind == 'rldrawg':   # what the drawing refuses: no commands, a draw info not begun, no commands to end, and a
+            # layout with no panes
+            ui, lay = o.u32(GAME_UI), self.built_layout
+            drawer, info = ui + 0x20, ui + 0x6B4
+
+            def refused():
+                def slot(obj, off, args):
+                    return o.call(o.u32(o.u32(obj) + off), [obj] + args, budget=PREPARE_BUDGET)
+                got = [slot(drawer, 0x24, [0, lay, info]) == 0, slot(drawer, 0x24, [drawer, lay, info]) == drawer,
+                       o.call(0x00403F18, [drawer, 0, info, 0]) == 0]
+                root = o.u32(lay + 0x10)
+                o.put(lay + 0x10, 0)
+                slot(lay, 0x30, [info, 1])
+                o.put(info + 0xC0, drawer)
+                got.append(slot(drawer, 0x24, [drawer, lay, info]) == drawer)
+                o.put(info + 0xC0, 0)
+                o.put(lay + 0x10, root)
+                return got
+            got, made = self._in_heap(refused)
+            return ''.join('%x' % g for g in got) + self._drawing_state(ui, lay, made), [], False
         if kind == 'rlhold':   # a layout holder (0x00168434, 0x74 bytes from the task's heap) loaded with the layout named
             # (0x001673D0, the name's bytes), room for one animation made (0x0016773C) and the animation named bound to
             # it (0x00166C20, no group), the task's heap current, the set-up's static initializers run the first time

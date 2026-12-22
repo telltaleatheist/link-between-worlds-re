@@ -21,8 +21,15 @@ namespace sead {
 class Heap;
 }
 
+namespace nw {
+namespace lyt {
+class Layout;
+}
+}
+
 namespace albw {
 
+struct Object70B800Matrices;
 class LayoutHolder;
 struct HomeButtonNode;
 struct LoadIconNode;
@@ -47,9 +54,11 @@ struct FontDrawerBase {
 
     font::RectDrawer rect;                    // +0x04 (its +0x24 is not written)
     uint8_t m31 = 0, m32 = 0, m33 = 0, m34 = 0, m35 = 0;   // +0x31
+    float m38[16] = {};                       // +0x38: the projection it was last begun with
     float m78[4] = {};                        // +0x78: written by 0x0041E7C4 only
     bool m78Written = false;                  // ours
     bool rectTaken = false;                   // ours: +0x04 to +0x2D written by 0x0041E7C4
+    uint8_t m5F8[4] = {};                     // +0x5F8
     float m5FC[4] = {};                       // +0x5FC: 0.0 (0x00420188)
     uint32_t m60C[4] = {};                    // +0x60C
 };
@@ -65,6 +74,19 @@ struct FontDrawer : FontDrawerBase {
     // taken, +0x29 set; then the four floats at +0x78 cleared.
     void setRectDrawer(const font::RectDrawer& src);
 
+    // The drawing (src/game/layout/drawer.cpp): each writes GPU commands at `commands` and gives where the next go.
+    // Slot +0x20 (0x00403F7C): the drawer's commands and, without option 1, the draw info's projection; the draw info
+    // takes this drawer.
+    uint32_t* begin(uint32_t* commands, Object70B800Matrices& info, uint32_t options);
+    // 0x00403F18: slot +0x10, then the draw info's drawer and layout cleared.
+    uint32_t* end(uint32_t* commands, Object70B800Matrices& info, uint32_t options);
+    // Slots +0x0C (0x00420028) and +0x10 (0x0041FFA0), without option 1 the shader's load and draw state, and its tail.
+    uint32_t* beginCommands(uint32_t* commands, uint32_t options);
+    uint32_t* endCommands(uint32_t* commands, uint32_t options);
+    uint32_t* setProjection(uint32_t* commands, const float projection[16]);   // 0x0041F734
+    // 0x0041F3C0: `count` rows of four floats to the vertex shader's constants from `first`.
+    static uint32_t* vertexConstants(uint32_t* commands, const uint32_t* rows, uint8_t first, uint32_t count);
+
     uint32_t m61C[3] = {};                    // +0x61C
     uint8_t m628 = 0, m629 = 0, m62A = 0, m62B = 0;   // +0x628
     uint32_t m634[24] = {};                   // +0x634
@@ -75,6 +97,8 @@ struct FontDrawer : FontDrawerBase {
 // nothing past the base's).
 struct UiTextDrawer : FontDrawer {
     static constexpr uint32_t k3dsSize = 0x694;
+    // Slot +0x24 (0x00503634): `layout`'s visible panes; nothing with no commands, a draw info not begun or no panes.
+    uint32_t* draw(uint32_t* commands, nw::lyt::Layout* layout, Object70B800Matrices& info);
 };
 
 // 0x00405F20 (0xC8 bytes, vtable 0x006F021C): a 4x4 identity and two 3x4 identities, copied from the globals the
@@ -87,10 +111,10 @@ struct Object70B800Matrices {
     float m74[12];                            // +0x74
     float mA4 = 1.0f, mA8 = 1.0f;             // +0xA4 (0x004060C8)
     const font::RectDrawer* mAC = nullptr;    // +0xAC: the layout singleton's drawer, once set up
-    uint32_t mB0 = 0;                         // +0xB0
+    const nw::lyt::Layout* mB0 = nullptr;     // +0xB0: the layout being drawn
     uint8_t mB7 = 0, mB8 = 0, mB9 = 0, mBA = 0, mBB = 0;   // +0xB7
     uint32_t mBC = 0;                         // +0xBC
-    const UiTextDrawer* mC0 = nullptr;        // +0xC0: not written by the constructor; the first drawer, once set up
+    const FontDrawer* mC0 = nullptr;          // +0xC0: not written by the constructor; the first drawer, once set up
     uint32_t mC4 = 0;                         // +0xC4
     bool mC0Written = false;                  // ours
 };

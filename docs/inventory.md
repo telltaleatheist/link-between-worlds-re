@@ -81,7 +81,7 @@ Caveats: labels follow a function's own evidence or its neighbors', so a wrong d
 
 ## What we have ported
 
-From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **4305 functions, 524.65 KB of 5704 KB (9.20%); 155 functions, 19.29 KB replaced; 5160.3 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
+From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **4319 functions, 527.07 KB of 5704 KB (9.24%); 155 functions, 19.29 KB replaced; 5157.9 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
 
 **The rule:** a story that ports a function fills `docs/ported.tsv` in the same commit (address, `full`, where, the ledger test names, story) and runs `python3 tools/port_progress.py --fill`. Full means every branch is reproduced and checked; one branch, one table or one piece of a function is `partial` with what is missing. Our platform code that does an SDK function's job differently is `replacement`: counted apart as replaced, never as ported, and not as work left. A check-in's size is the KB of the story's `full` rows (`tools/port_progress.py --stories`).
 
@@ -203,6 +203,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-275 | 34 | 10.68 |
 | ALBW-283 | 34 | 6.27 |
 | ALBW-285 | 1 | 0.87 |
+| ALBW-292 | 14 | 2.42 |
 | ALBW-63 | 2 | 0.70 |
 | ALBW-66 | 15 | 3.46 |
 | ALBW-67 | 8 | 1.02 |
@@ -275,6 +276,8 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `001673D0` | src/game/common/layout_holder.cpp albw::LayoutHolder::load | decompiled by hand from the machine code; against the original in Unicorn after main and the run (startup_game_ui_setup); a game text box's message (0x00167588 on) stops |
 | `001677CC` | src/game/common/layout_holder.cpp albw::LayoutHolder::localizePicture | decompiled by hand; checked as above; a "Localize" picture's texture (0x001678B8 on) stops |
 | `00166C20` | src/game/common/layout_holder.cpp albw::LayoutHolder::bindAnim | decompiled by hand; checked as above; an animation's shares (0x00166CF4 on) stop |
+| `0041FFA0` | src/game/layout/drawer.cpp albw::FontDrawer::endCommands | decompiled by hand; against the original in Unicorn (startup_layout_draw); state still to be sent (0x00401D90) stops |
+| `00401E14` | src/game/layout/drawer.cpp albw::FontDrawer::beginCommands | decompiled by hand; checked as above; without its call of 0x0041F7EC, for a third argument the drawer's begin gives as 0 |
 
 **Not marked, not checked:** other game addresses appear in comments of our code (the saves and Play Coin files, the message, font, layout and region readers, the pan curve byte table 0x4140E4 inside 0x414038); they are read, tested by C++ tests or carry a FIX, and none has a differential run of the whole function or a recorded check of every path, so none is counted. **Replacements:** 155 functions (19.29 KB) are SDK or hardware code that our platform layer does differently (`docs/platform-replacements.md`): their rows in `docs/ported.tsv` say what answers each, and the headline counts them as replaced, apart from ported and from what is left.
 

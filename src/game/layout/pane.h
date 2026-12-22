@@ -13,6 +13,9 @@
 namespace nw {
 namespace lyt {
 
+struct DrawVisitor;
+struct MatrixContext;
+
 class Layout;
 class Material;
 
@@ -88,6 +91,11 @@ public:
     // of the file's text), else with `recursive` the first found under its children (their slot +0x50, not ported);
     // null when none.
     virtual Material* findMaterialByName(ResPtr name, bool recursive) const;
+    // Slot +0x40 (0x003FF964; the game's part's is its own): its alpha and matrix from its parent's, when it or a parent
+    // changed (flag 0x10) or with `force`, then its children's.
+    virtual void calculateMtx(MatrixContext& context, bool force);
+    // Slot +0x44 (0x003FFE90): what `visitor` draws for its class.
+    virtual bool accept(DrawVisitor& visitor);
     // 0x003FF898: `child` put last among the children, this its parent, its flag 0x10 set.
     void appendChild(Pane* child);
 
@@ -104,7 +112,7 @@ public:
     uint8_t globalAlpha = 0;       // +0x46
     uint8_t basePosition = 0;      // +0x47
     float mtx[12] = {};            // +0x48: the 3x4 identity (0x004001B4)
-    uint32_t m78 = 0;              // +0x78
+    const float* userMtx = nullptr;   // +0x78: the matrix flag 0x20 takes whole
     ResPtr userData;               // +0x7C
     char name[0x19];               // +0x80: written up to its 0
     char userInfo[9];              // +0x99: written up to its 0
@@ -138,6 +146,7 @@ public:
 
     uint32_t typeInfo3ds() const override { return 0x00714C94; }   // 0x00569248
     uint32_t vtable3ds() const override { return 0x006F00EC; }
+    bool accept(DrawVisitor& visitor) override;   // 0x004054B4
     // 0x00569238: one when it has its material.
     uint8_t getMaterialNum() const override { return material ? 1 : 0; }
     // 0x00569228: its material for 0, null for any other.
@@ -165,6 +174,7 @@ public:
 
     uint32_t typeInfo3ds() const override { return 0x00714CA0; }   // 0x0056921C
     uint32_t vtable3ds() const override { return 0x006F0090; }
+    bool accept(DrawVisitor& visitor) override;   // 0x0040500C
     // 0x0056920C: the content's material and one per frame.
     uint8_t getMaterialNum() const override { return uint8_t(frameNum + 1); }
     // 0x005691D4: 0 the content's material, i the frame i - 1's (as a byte), null past the frames.
@@ -189,6 +199,7 @@ public:
     Bounding(ResPtr block, const BuildArgSet& args) : Pane(block, args) {}
     uint32_t typeInfo3ds() const override { return 0x00714C6C; }   // 0x0056956C
     uint32_t vtable3ds() const override { return 0x006F01C0; }
+    bool accept(DrawVisitor& visitor) override;   // 0x00405EEC
 };
 
 // A part (0xB0 bytes; 0x0040071C, vtable 0x006EFFAC): a pane that holds another layout.
@@ -202,6 +213,7 @@ public:
     // 0x0040064C: this part when its name is `name`; its own children are not searched.
     Pane* findPaneByNameChild(const char* name, const char* nameEnd) override;
     uint32_t vtable3ds() const override { return 0x006EFFAC; }
+    bool accept(DrawVisitor& visitor) override;   // 0x00400634
 
     ItemLink<Parts> partsLink{this};   // +0xA4: in the layout's list of parts (+0x28)
     Layout* layout = nullptr;      // +0xAC: the layout it holds
@@ -216,6 +228,7 @@ public:
 
     uint32_t typeInfo3ds() const override { return 0x0070B884; }
     uint32_t vtable3ds() const override { return 0x006D77FC; }
+    void calculateMtx(MatrixContext& context, bool force) override;   // 0x0026E1B0 (not ported)
 
     uint32_t mB0 = 0;              // +0xB0
     uint32_t mB4[3] = {};          // +0xB4

@@ -66,7 +66,7 @@ void Pane::init() {
     const float* const identity = albw::display::identityMatrix();   // behind the guard at 0x007270F4
     for (int i = 0; i < 12; ++i)   // 0x001119F4
         mtx[i] = identity[i];
-    m78 = 0;
+    userMtx = nullptr;
 }
 
 // 0x00400254

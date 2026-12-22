@@ -131,6 +131,56 @@ StereoSettings gStereo;
 
 void tailLogged(RenderSingleton* s) { gCalls->push_back("T" + hex(addr(s))); }
 
+// 'rlay''s last layout, 'rldraw''s command room.
+nw::lyt::GameLayout* gBuiltLayout = nullptr;
+constexpr uint32_t kDrawCommands = 0x8000;
+
+void giveMatrices(nw::lyt::Layout& layout, const float* matrix) {
+    std::vector<nw::lyt::Pane*> todo{layout.rootPane};
+    while (!todo.empty()) {
+        nw::lyt::Pane* const p = todo.back();
+        todo.pop_back();
+        if (p->flags & 0x20)
+            p->userMtx = matrix;
+        for (nw::lyt::ListLink* l = p->children.prev; l != &p->children; l = l->prev)
+            todo.push_back(static_cast<nw::lyt::ItemLink<nw::lyt::Pane>*>(l)->owner);
+    }
+}
+
+// What a draw leaves in the panes, the draw info and the drawer: each pane's flags, alpha and matrix in the tree's
+// order (a part's layout's root is under its part), the draw info's projection and pointers, the drawer's words.
+std::string drawingState(const albw::Object70B800& ui, const nw::lyt::Layout& layout) {
+    std::string out;
+    auto f = [&](float v) { out += "," + hex(albw_f32_bits(v)); };
+    std::vector<const nw::lyt::Pane*> todo{layout.rootPane};
+    while (!todo.empty()) {
+        const nw::lyt::Pane* const p = todo.back();
+        todo.pop_back();
+        out += ";p" + hex(p->flags) + "," + hex(p->globalAlpha);
+        for (float v : p->mtx)
+            f(v);
+        for (const nw::lyt::ListLink* l = p->children.prev; l != &p->children; l = l->prev)
+            todo.push_back(static_cast<const nw::lyt::ItemLink<nw::lyt::Pane>*>(l)->owner);
+    }
+    out += ";i" + hex(ui.matrices.mB0 ? 1 : 0) + "," + hex(ui.matrices.mC0 ? 1 : 0);
+    for (float v : ui.matrices.m04)
+        f(v);
+    const albw::UiTextDrawer& d = ui.drawers20;
+    out += ";d";
+    for (uint8_t b : {d.rect.setUpDone, d.m31, d.m32, d.m33, d.m34, d.m35, d.m5F8[0], d.m5F8[1], d.m5F8[2], d.m5F8[3],
+                      d.m628, d.m629, d.m62A, d.m62B})
+        out += hex(b) + ".";
+    for (float v : d.m38)
+        f(v);
+    for (float v : d.m78)
+        f(v);
+    for (uint32_t v : {d.m60C[0], d.m61C[0], d.m61C[1], d.m61C[2]})
+        out += "," + hex(v);
+    for (uint32_t v : d.m634)
+        out += "," + hex(v);
+    return out;
+}
+
 void putLe(std::vector<uint8_t>& v, uint32_t at, uint32_t w) {
     for (int i = 0; i < 4; ++i)
         v[at + uint32_t(i)] = uint8_t(w >> (8 * i));
@@ -220,7 +270,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
                                        "rcur", "rhold", "rreset", "rtab", "rsym", "runi", "rfind", "rfill", "rgx",
                                        "rsing", "rcfg", "rm1c", "rcull", "rsleep", "rpskip", "rasset", "rdata", "renv", "rsw", "rclr", "rfset", "rdef", "rlight", "rlcut", "rlbuf", "rlent", "rltab", "rcam", "rshd", "rnames", "rgrp", "rload", "rshw",
                                        "rlword", "rlbyte", "rlname", "rlredo", "rlstate", "rlblend",
-                                       "rlyo", "rlyt", "rarc", "rshb", "rlytn", "rtex", "rtmax", "rcre", "rlay", "rpat", "rfree",
+                                       "rlyo", "rlyt", "rarc", "rshb", "rlytn", "rtex", "rtmax", "rcre", "rlay", "rldraw", "rldrawg", "rpat", "rfree",
                                        "rbot", "rvpf", "rvp0", "rstart", "rsclr", "rdpj",
                                        "rtop", "rfont", "rpause", "r850", "r898", "rpage", "rshow", "rff", "rgui", "rlhold",
                                        "rbuf", "rmsg", "rpset", "rtset", "rproj", "rtxt", "rtree", "rput",
@@ -824,7 +874,8 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         return true;
     }
     if (op == "rlay") {   // a game layout built (0x004045A8) from "<name>.bflyt" of archive slot i (the name's bytes);
-        // with c, a control creator given, whose calls are the answer; with f<room>, the heap filled to that room first
+        // with c, a control creator given, whose calls are the answer; with f<room>, the heap filled to that room first;
+        // with g, the layout singleton's ring its accessor, as the game gives it (0x001673D0)
         auto* const r = dynamic_cast<albw::LayoutArchiveResource*>(albw::Object70B898::sInstance->archives[x(0)]);
         std::string path;
         for (size_t i = 0; i + 1 < words[1].size(); i += 2)
@@ -839,6 +890,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
                 calls += line;
             }
         };
+        const bool ring = std::find(words.begin() + 2, words.end(), "g") != words.end();
         Creator* creator = nullptr;
         nw::lyt::ResPtr data;
         {
@@ -863,14 +915,66 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
                 if (room > want)
                     fill = sead::allocFromHeap(room - want, gHeap, 4, room - want);
             }
-            lay->build(data, &r->accessor, creator, nullptr);
+            nw::lyt::ResourceAccessor* const from =
+                ring ? static_cast<nw::lyt::ResourceAccessor*>(&albw::Object70B898::sInstance->ring) : &r->accessor;
+            lay->build(data, from, creator, nullptr);
         }
+        gBuiltLayout = lay;
         answer = creator && !creator->calls.empty() ? creator->calls : "-";
         BlockImage image;
-        layout_build_image::layout(image, *lay, addr(r) + albw::LayoutArchiveResource::kAccessorAt);
+        layout_build_image::layout(image, *lay,
+                                   ring ? addr(albw::Object70B898::sInstance) + 0x54
+                                        : addr(r) + albw::LayoutArchiveResource::kAccessorAt);
         if (fill)
             image.block(fill);
         blocks = print(image);
+        return true;
+    }
+    if (op == "rldraw") {   // the layout the last 'rlay' built drawn with the interface object's first drawer and draw
+        // info: the bytes of commands, then what drawingState gives; the commands. Words: 1 to force every matrix; the draw
+        // info's flags (+0xC4), its scale (+0xA4) then 1.5 by 0.75; the options of the drawer's begin and end; 1 to give
+        // each pane with flag 0x20 the projection's first three rows as its matrix
+        albw::Object70B800* const ui = albw::Object70B800::sInstance;
+        uint32_t *buffer, *at;
+        {
+            sead::ScopedCurrentHeapSetter current(gHeap);
+            buffer = static_cast<uint32_t*>(sead::allocFromCurrentHeap(kDrawCommands, kDrawCommands));
+            std::memset(buffer, 0, kDrawCommands);
+            if (words.size() > 1) {
+                ui->matrices.mC4 = (ui->matrices.mC4 & ~0xFFu) | x(1);
+                ui->matrices.mA4 = 1.5f;
+                ui->matrices.mA8 = 0.75f;
+            }
+            if (x(3))
+                giveMatrices(*gBuiltLayout, ui->m169C[2][0]);
+            gBuiltLayout->calculateMtx(ui->matrices, x(0) != 0);
+            std::memcpy(ui->matrices.m04, ui->m169C[2][0], sizeof ui->matrices.m04);   // 0x001150B0
+            at = ui->drawers20.begin(buffer, ui->matrices, x(2));
+            at = ui->drawers20.draw(at, gBuiltLayout, ui->matrices);
+            at = ui->drawers20.end(at, ui->matrices, x(2));
+        }
+        const uint32_t bytes = uint32_t(at - buffer) * 4;
+        answer = hex(bytes) + drawingState(*ui, *gBuiltLayout);
+        BlockImage image;
+        image.block(buffer).bytes(0, buffer, bytes);
+        blocks = print(image);
+        return true;
+    }
+    if (op == "rldrawg") {   // what the drawing refuses: no commands, a draw info not begun, no commands to end, and a
+        // layout with no panes; then drawingState
+        albw::Object70B800* const ui = albw::Object70B800::sInstance;
+        uint32_t word = 0;
+        const bool none = !ui->drawers20.draw(nullptr, gBuiltLayout, ui->matrices);
+        const bool notBegun = ui->drawers20.draw(&word, gBuiltLayout, ui->matrices) == &word;
+        const bool noEnd = !ui->drawers20.end(nullptr, ui->matrices, 0);
+        nw::lyt::Pane* const root = gBuiltLayout->rootPane;
+        gBuiltLayout->rootPane = nullptr;
+        gBuiltLayout->calculateMtx(ui->matrices, true);
+        ui->matrices.mC0 = &ui->drawers20;
+        const bool noPanes = ui->drawers20.draw(&word, gBuiltLayout, ui->matrices) == &word;
+        ui->matrices.mC0 = nullptr;
+        gBuiltLayout->rootPane = root;
+        answer = hex(none) + hex(notBegun) + hex(noEnd) + hex(noPanes) + drawingState(*ui, *gBuiltLayout);
         return true;
     }
     // The layout archive resource 'rtex' and 'rtmax' work on: Lyt_Common's, or with c the last one 'rcre' made.

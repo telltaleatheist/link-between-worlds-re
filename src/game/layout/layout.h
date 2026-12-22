@@ -11,6 +11,10 @@
 #include "game/layout/material.h"
 #include "game/layout/pane.h"
 
+namespace albw {
+struct Object70B800Matrices;
+}
+
 namespace nw {
 namespace lyt {
 
@@ -98,6 +102,9 @@ public:
     // the game makes is a GameLayout. Preserved.
     virtual Layout* buildPartsLayout(const char* name, const PartBuildInfo& info, const BuildArgSet& args);
     virtual uint32_t vtable3ds() const { return 0x006F0044; }
+
+    // Slot +0x30 (0x0040430C): its panes' alphas and matrices, from the draw info's view.
+    void calculateMtx(const albw::Object70B800Matrices& info, bool force);
 
     // 0x00404500: the file "<name>.bflyt" of the layout's accessor (slot +0x0C, type "blyt").
     ResPtr getLayoutResource(const char* name) const;

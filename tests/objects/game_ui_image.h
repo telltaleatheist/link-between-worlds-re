@@ -236,7 +236,7 @@ inline void matrices(W w, const albw::Object70B800Matrices& m, uint32_t drawerAC
     w.f32(0xA4, m.mA4);
     w.f32(0xA8, m.mA8);
     w.u32(0xAC, drawerAC);
-    w.u32(0xB0, m.mB0);
+    w.ptr(0xB0, m.mB0);
     w.u8(0xB7, m.mB7);
     w.u8(0xB8, m.mB8);
     w.u8(0xB9, m.mB9);

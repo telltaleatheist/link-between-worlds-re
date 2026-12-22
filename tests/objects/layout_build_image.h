@@ -90,7 +90,7 @@ inline void pane(BlockImage& img, const Pane& p, uint32_t accessor3ds) {
     w.u8(0x47, p.basePosition);
     for (uint32_t i = 0; i < 12; ++i)
         w.f32(0x48 + 4 * i, p.mtx[i]);
-    w.u32(0x78, p.m78);
+    w.ptr(0x78, p.userMtx);
     w.u32(0x7C, p.userData.address3ds());
     w.bytes(0x80, p.name, p.nameLength + 1);
     w.bytes(0x99, p.userInfo, p.userInfoLength + 1);

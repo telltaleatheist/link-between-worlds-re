@@ -543,12 +543,17 @@ address	upstream_source	left_out	ours	story
 003FF044	src/work8/lead/matched_1020/003FF044.cpp	yes	src/game/layout/animation.h	ALBW-283
 003FF260	src/work8/lead/matched_1020/003FF260.c	yes	src/game/layout/resource_accessor.h	ALBW-280
 003FF898	src/work8/lead/matched_1020/003FF898.cpp	yes	src/game/layout/pane.cpp	ALBW-275
+003FFE90	src/work7/gpt19/func_003FFE90.cpp	yes	src/game/layout/drawer.cpp	ALBW-292
+0040001C	src/work8/lead/matched_1020/0040001C.c	yes	src/game/layout/drawer.cpp	ALBW-292
 004001B4	src/work8/lead/matched_1020/004001B4.cpp	yes	src/game/layout/pane.cpp	ALBW-275
 0040071C	src/work7/gpt19/func_0040071C.cpp	yes	src/game/layout/pane.h	ALBW-275
 00400A64	src/work7/ds5/func_00400A64.cpp	yes	src/game/common/object_0070b800.cpp	ALBW-283
+00403F18	src/work7/gpt19/func_00403F18.cpp	yes	src/game/layout/drawer.cpp	ALBW-292
+00403F7C	src/work7/ds5/func_00403F7C.cpp	yes	src/game/layout/drawer.cpp	ALBW-292
 00403FCC	src/work7/gpt19/func_00403FCC.cpp	yes	src/game/common/object_0070b800.h	ALBW-281
 0040411C	src/work7/gpt19/func_0040411C.cpp	yes	src/game/graphics/font_rect_drawer.cpp	ALBW-275
 00404138	src/work7/gpt27/func_00404138.cpp	yes	src/game/graphics/font_rect_drawer.cpp	ALBW-280
+0040430C	src/work7/ds5/func_0040430C.cpp	yes	src/game/layout/drawer.cpp	ALBW-292
 00404350	src/work8/audit_reloc/fix/src/00404350.cpp	yes	src/game/graphics/font_rect_drawer.cpp	ALBW-274
 00404478	src/work7/gpt27/func_00404478.cpp	yes	src/game/graphics/font_rect_drawer.cpp	ALBW-274
 00404500	src/work7/ds5/func_00404500.cpp	yes	src/game/layout/layout.cpp	ALBW-275
@@ -557,6 +562,7 @@ address	upstream_source	left_out	ours	story
 00404F24	src/work7/ds5/func_00404F24.cpp	yes	src/game/layout/material.cpp	ALBW-275
 00404F88	src/work7/gpt19/func_00404F88.cpp	yes	src/game/layout/material.cpp	ALBW-275
 00404FBC	src/work8/lead/matched_1020/00404FBC_replace_pragma1126.c	yes	src/game/layout/material.cpp	ALBW-275
+00405EEC	src/work7/gpt19/func_00405EEC.cpp	yes	src/game/layout/drawer.cpp	ALBW-292
 00405F04	src/work7/ds5/func_00405F04.cpp	yes	src/game/layout/pane.h	ALBW-275
 00407880	src/work7/ds5/func_00407880.cpp	yes	src/game/sound/sound_system.cpp	ALBW-218
 0040789C	src/work8/lead/matched_1020/0040789C_replace_pragma1126.c	yes	src/game/sound/sound_entries.cpp	ALBW-218
@@ -611,6 +617,7 @@ address	upstream_source	left_out	ours	story
 0041CA24	src/work7/ds5/func_0041CA24.cpp	yes	src/platform/audio/seq_math.cpp	ALBW-70
 0041D66C	src/work7/gpt27/func_0041D66C.cpp	yes	src/platform/audio/seq_math.cpp	ALBW-70
 0041E7C4	src/work8/lead/matched_1020/0041E7C4.cpp	yes	src/game/common/object_0070b800.cpp	ALBW-283
+00420028	src/work8/sol2/session3/00420028.cpp	yes	src/game/layout/drawer.cpp	ALBW-292
 0042021C	src/work8/lead/matched_1020/0042021C_replace_pragma1126.c	yes	src/game/graphics/res_font.cpp	ALBW-273
 00420574	src/work7/gpt19/func_00420574.cpp	yes	src/game/graphics/font_rect_drawer.cpp	ALBW-274
 00420EE0	src/work7/ds5/func_00420EE0.cpp	yes	src/game/graphics/res_font.h	ALBW-273
