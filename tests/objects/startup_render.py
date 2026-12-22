@@ -234,6 +234,7 @@ import struct
 import arm_original
 import block_compare
 import startup_calc
+import startup_calc_draw
 import startup_fade  # noqa: E402
 import startup_layout_anim  # noqa: E402
 import startup_first  # noqa: E402
@@ -245,7 +246,7 @@ OPS = ('rtask', 'rprep', 'rpwire', 'rinst', 'r70a', 'rfaders', 'rfmk', 'rscene',
        'rlword', 'rlbyte', 'rlname', 'rlredo', 'rlstate', 'rlblend', 'rlyo', 'rlyt', 'rarc', 'rshb', 'rlytn', 'rtex', 'rtmax', 'rtred', 'rattach', 'rregf', 'rcre', 'rlay', 'rfmsg', 'rntext', 'rlabel', 'ruinfo', 'rfit', 'rreuse', 'rdefer', 'rcolor', 'rring', 'rkern', 'rtabl', 'rwrite', 'rfarc', 'rldraw', 'rldrawg', 'rldrawer', 'rtdraw', 'rtbox', 'rtmat', 'rpad', 'rplace', 'rldframe', 'rlwmat', 'rpat', 'rfree',
        'rbot', 'rvpf', 'rvp0', 'rstart', 'rsclr', 'rdpj',
        'rtop', 'rfont', 'rpause', 'r850', 'r898', 'rpage', 'rshow', 'rff', 'rgui', 'rlhold', 'rtypes',
-       'rbuf', 'rmsg', 'rpset', 'rtset', 'rproj', 'rcol', 'rflow', 'rtxt', 'rtree', 'rput') + startup_calc.OPS + startup_fade.OPS + startup_layout_anim.OPS + startup_first.OPS
+       'rbuf', 'rmsg', 'rpset', 'rtset', 'rproj', 'rcol', 'rflow', 'rtxt', 'rtree', 'rput') + startup_calc.OPS + startup_calc_draw.OPS + startup_fade.OPS + startup_layout_anim.OPS + startup_first.OPS
 # 'rtdraw': its parameters, a caller's list and two colors, on the original's side
 PARAMS = arm_original.HEAP + 0x900
 _F32 = lambda v: struct.unpack('<f', struct.pack('<f', v))[0]
@@ -456,6 +457,7 @@ class RenderOps:
         self.fade = startup_fade.FadeOps(self)
         self.anim = startup_layout_anim.AnimOps(self)
         self.calc = startup_calc.CalcOps(self)
+        self.draw = startup_calc_draw.DrawOps(self)
         self.first = startup_first.FirstOps(self)
         self.reset()
 
@@ -2396,6 +2398,8 @@ class RenderOps:
             return self.anim.op(words)
         if kind in startup_calc.OPS:
             return self.calc.op(kind, words), [], False
+        if kind in startup_calc_draw.OPS:
+            return self.draw.op(kind, words), [], False
         if kind in startup_fade.OPS:
             return self.fade.op(kind, words), [], False
         if kind in startup_first.OPS:

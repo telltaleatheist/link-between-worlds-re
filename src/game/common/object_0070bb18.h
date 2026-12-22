@@ -17,6 +17,7 @@ class LoadedResource;
 namespace albw {
 namespace display {
 class LightCtrl;
+struct LightList;
 }  // namespace display
 
 
@@ -37,7 +38,7 @@ struct Object70BB18Item {
 // A pair of colors and their settings (0x38 bytes, 0x00234AA4): 51 at +0x284 and 6 at +0xDAC.
 struct LightColorSet {
     static constexpr uint32_t k3dsSize = 0x38;
-    uint32_t m00 = 0;                              // +0x00 (+0x04 is not written)
+    display::LightList* m00 = nullptr;             // +0x00: its lights (+0x04 is not written)
     float m08 = 0.0f, m0C = 0.0f, m10 = 0.0f;      // +0x08 (the float at 0x00234B24)
     uint8_t m14 = 0, m15 = 1, m16 = 1, m17 = 1;    // +0x14
     float colors[2][4] = {{0, 0, 0, 1}, {0, 0, 0, 1}};   // +0x18 (0x006A8B44's 0.0 and 0x006A8B40's 1.0)
@@ -61,7 +62,13 @@ struct Object70BB18PartF74Part14 {
     uint16_t m04 = 0;   // +0x04
 };
 
+// What its +0x08 points to: +0x04, the number 0x00522E00 answers.
+struct Object70BB18PartF74Part08 {
+    uint32_t m04 = 0;   // +0x04
+};
+
 struct Object70BB18PartF74 {
+    Object70BB18PartF74Part08* m08 = nullptr;   // +0x08
     Object70BB18PartF74Part14* m14 = nullptr;   // +0x14
 };
 
@@ -80,6 +87,16 @@ struct Object70BB18 {
     // 0x00522DDC: +0xF74's +0x14's +0x04, or 3 when either is null. Type 2's model instances give it to
     // 0x004CE804 as their material states' number.
     uint32_t stateNumber() const;
+
+    // 0x00522E00: the color set in use (of the 51 at +0x284): +0xF74's +0x08's +0x04, or 0 when either is null.
+    uint32_t colorSetNumber() const;
+
+    // 0x0016AAAC, from the render singleton's calc: with a scene running and the lights on (+0xF74 set, +0xFA7 and
+    // +0xFA8 clear), the lights stepped, each color set's row of the GPU's lights filled from its lists, the table's
+    // commands written, and how much the first light looks along the camera kept at +0xF88. `left` and `right` are
+    // the first stereo set's two cameras' views.
+    static void calc(Object70BB18* self, const float left[12], const float right[12]);
+    void step(const float left[12], const float right[12]);
 
     uint32_t address3ds = 0;
     display::LightBuffers buffers;                             // +0x10

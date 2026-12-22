@@ -66,6 +66,13 @@ struct LightBuffers {
 // the block stops at the instruction that would read or write there.
 void writeLightTableCommands(LightBuffers& buffers);
 
+// Row `row` of the table's eight entries cleared (+0x1C), as the lights' step (0x0016AAAC) does it inline.
+void clearLightTableRow(LightBuffers& buffers, uint32_t row);
+
+// The first view (0x6C bytes) as the render singleton's calc (0x001312BC) writes it inline: marked in use, the light's
+// projection at +0x04, the camera's view at +0x34, and the near and far distances at +0x64.
+void writeFirstView(LightBuffers& buffers, const float projection[12], const float view[12], float nearZ, float farZ);
+
 }  // namespace display
 }  // namespace albw
 

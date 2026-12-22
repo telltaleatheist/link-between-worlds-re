@@ -41,6 +41,17 @@ private:
 
 class ModelInstance;
 
+// The space the two eyes see together (0x003FB1D0): the box round it and its six planes, each a unit normal and a
+// distance. The planes' constructor (0x00421450) is empty: they are left as the heap's memory was.
+struct CullingVolume {
+    // 0x003FB1D0: from the left and the right eye's finished projections and inverse views, and the distances the
+    // space starts and ends at.
+    void make(const float left[16], const float right[16], const float leftInverse[12], const float rightInverse[12],
+              float nearZ, float farZ);
+    float least[3] = {}, most[3] = {};   // +0x00
+    float planes[6][4] = {};             // +0x18
+};
+
 // 0x001B80C0 (0x70 bytes): an instance's slot for its model's culling (the init's &4 branch, 0x002335E0): seven words,
 // the instance at +0x4C, a lock at +0x50 and two bytes; +0x1C to +0x4B are left as the heap's memory was until
 // 0x001B8048.
@@ -75,6 +86,7 @@ struct Entry3A40D0 {
 class Half2334E0 {
 public:
     explicit Half2334E0(uint32_t address3ds) : entries(address3ds + 0x8C) { array = &entries[0]; }
+    CullingVolume volume;                               // +0x00: the space culled against
     uint8_t m78 = 1;                                    // +0x78
     uint8_t m79 = 4;                                    // +0x79
     uint8_t m7C = 0;                                    // +0x7C
@@ -83,6 +95,7 @@ public:
     uint32_t capacity = 0x30;                           // +0x84
     Entry1B80C0* array = nullptr;                       // +0x88
     AddressedArray<Entry1B80C0, 0x30, 0x70> entries;    // +0x8C
+    CullingVolume volume2;                              // +0x158C: and the shadows'
     uint8_t m1604 = 1;                                  // +0x1604
     uint8_t m1605 = 4;                                  // +0x1605
     uint8_t m1608 = 0;                                  // +0x1608
@@ -129,9 +142,18 @@ public:
     // (+0x34): +0x36 set and +0x34 cleared.
     void releaseShadowSlot(int32_t slot);
 
+    // 0x00232D34, from the render singleton's calc: the space to cull against given to the half to be culled next, whose
+    // entries lose their instances. `still`: the camera barely moves, so the Culling thread works on it and the half
+    // it made last is drawn; false when that thread has not finished (nothing given). Otherwise the half drawn is
+    // culled again in this frame.
+    bool begin(const CullingVolume& volume, uint8_t m78, uint8_t m79, bool still);
+    // 0x00233828: that half handed over to be culled (+0x7D and +0x1609 set, +0x7C and +0x1608 cleared).
+    void handOver();
+
     sead::SingletonDisposer<Holder2330F8> singletonDisposer;   // +0x00 (vtable 0x006EF67C)
     AddressedArray<Half2334E0, 2, 0x5C1C> halves;                // +0x10
-    uint8_t mB848 = 1;                                         // +0xB848: then six slots of 0x10 at +0xB864, as the halves'
+    uint8_t mB848 = 1;                                         // +0xB848: the half drawn
+    CullingVolume volume;                                      // +0xB84C: the last space given
     uint8_t mB8C4 = 1;                                         // +0xB8C4
     uint8_t mB8C5 = 4;                                         // +0xB8C5
     uint32_t mB8C8 = 0;                                        // +0xB8C8

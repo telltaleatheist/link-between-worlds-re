@@ -37,7 +37,7 @@ inline void* wordAt(CameraSet& c, uint32_t off) {
     const struct {
         uint32_t at, count;
         void* p;
-    } parts[] = {{0x14, 12, c.lookAt.view}, {0x70, 16, c.perspective.base}, {0xB0, 16, c.perspective.finished},
+    } parts[] = {{0x14, 12, c.lookAt.view}, {0xFC, 1, &c.perspective.nearZ}, {0x104, 1, &c.perspective.fovy}, {0x70, 16, c.perspective.base}, {0xB0, 16, c.perspective.finished},
                  {0x194, 12, c.direct.view}, {0x288, 16, c.directProjection.matrix}, {0x2C8, 1, &c.m2C8},
                  {0x7F8, 1, &s.m7F8}, {0x7FC, 1, &s.m7FC}, {0x804, 1, &s.m804}, {0x808, 1, &s.m808}};
     for (const auto& p : parts)

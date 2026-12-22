@@ -395,6 +395,22 @@ void Object0070FB60::setPart14Byte7C(Object0070FB60* object, uint8_t value) {
     object->m14->m7C = value;
 }
 
+// 0x005569BC
+bool Object0070FB60::part14Is67() const {
+    if (!m14)
+        originalFaults(0x005569C0, "no part at Link's +0x14");
+    return m14->m42 == 0x67;
+}
+
+// 0x00556A04
+bool Object0070FB60::part14Is68To6A() const {
+    if (!m14)
+        originalFaults(0x00556A08, "no part at Link's +0x14");
+    return m14->m42 >= 0x68 && m14->m42 <= 0x6A;
+}
+
+Object00708998* Object00708998::sInstance = nullptr;
+
 bool Object0070FB60::part28Not1() const {
     if (!m28)
         originalFaults(0x00556E68, "no part at +0x28");

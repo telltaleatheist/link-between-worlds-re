@@ -26,7 +26,7 @@ FUNCTIONS = [
 BOOTS = 4   # how many boots the camera cases share
 WAIVE = (
     _w('behind 0x004C8F04 or 0x001B9410, which are not ported: the calc stops at the first of each pair of calls. The scene\'s '
-       'pair is reached only with bit 0 clear, and then the cameras\' step stops at 0x001315B8 or 0x0016AAAC before it',
+       'pair is reached only with bit 0 clear, and then the cameras\' step stops before it: its singletons are not made here',
        (0x0014B674, 'failed'), (0x0014B678, 'run'), (0x0014B67C, 'run'), (0x0014B680, 'run'), (0x0014B68C, 'failed'),
        (0x0014B690, 'run'), (0x0014B694, 'run'), (0x0014B698, 'run'), (0x0014B6A4, 'failed'), (0x0014B6A8, 'run'),
        (0x0014B6AC, 'run'), (0x0014B6B0, 'run')) +
@@ -152,8 +152,8 @@ def calc_cases():
                    'rcnt ffffffff 0 1 0 1 0 1 0 1 0 1 0 1 0', leave], None))
     # Each part left out by its bit, and where each stops that has no port.
     cover = 'rcov 3 3f800000 0'
-    cases += [([cover, 'rcgo 21'], None), ([cover, 'rcgo 0'], 'notported@16aaac'), ([cover, 'rcgo 1'], None), ([cover, 'rcgo 26'], 'notported@16aaac'),
-              (['rcgo 0'], 'notported@1315b8'), (['rcf 2 0', 'rcgo 0'], 'notported@16aaac'), (['rcgo 1'], 'notported@4c8f04'),
+    cases += [([cover, 'rcgo 21'], None), ([cover, 'rcgo 0'], 'fault@16aad0'), ([cover, 'rcgo 1'], None), ([cover, 'rcgo 26'], 'fault@16aad0'),
+              (['rcgo 0'], 'fault@232d48'), (['rcf 2 0', 'rcgo 0'], 'fault@16aad0'), (['rcgo 1'], 'notported@4c8f04'),
               (['rcgo 5'], 'notported@4ab57c'), (['rcgo 7'], None), (['rcgo 3'], 'notported@4c8f04')]
     # A strength outside 0 to 1 panics, whichever way the eyes are made.
     cases += [([cover, 'rcb 0 800 %x' % eyes, 'rcw 0 7fc ' + v, 'rcgo 0'], stop) for eyes, stop in enumerate(('fault@3e2810', 'fault@3e2b4c'))
@@ -183,3 +183,224 @@ def render_calc(c):
     cases += [(NORMAL, STOP_BASE + ops, stop) for ops, stop in calc_cases() if stop is not None]
     cases.append((NORMAL, interface_case(), None))
     startup_run.run(c, 'startup_render_calc', cases, waive=WAIVE, functions=FUNCTIONS)
+
+
+# All that is drawn: the singletons the render task's prepare makes, in its order, and the parts with no port answered.
+DRAW_BASE = BASE + ['rhold', 'rcam', 'rasset', 'rlight', 'rcwire']
+DRAW_FUNCTIONS = [
+    (0x001312BC, 0xED8), (0x0016AAAC, 0x45C), (0x00232D34, 0x1FC), (0x00233828, 0x4C), (0x00503F50, 0x240), (0x002709CC, 0x60),
+    (0x00270954, 0x74), (0x0016D47C, 0x30C), (0x0016D7B8, 0x1E8), (0x0016D37C, 0xE8), (0x0051E940, 0x24), (0x005569BC, 0x18),
+    (0x00556A04, 0x28), (0x00522E00, 0x1C), (0x0051E6AC, 0x24), (0x0051E918, 0x14)]
+SHOWN = ['rcp f34 1 1', 'rcp f39 4 ff000000', 'rcp f1c 4 0']
+# What one part of a boot leaves set, put back before the next.
+CALM = ['rcf 0 0', 'rcp e25 1 0', 'rcp s2c1a 1 1', 'rclink 0', 'rcmode 0 0 0', 'rcf74 0 0', 'rcscene 0', 'rcs %s %s %s' % (F(0.1), F(1000.0), F(2.0)),
+        'rcw 0 7f8 ' + FS(5.0, 1.0), 'rcw 0 804 ' + FS(1.0, 1000.0)]
+DRAW_DEAD = (
+    _w('dead: 0x00232D34 answers 1 whenever the camera moved (0x00232F28), so the fourth copy of the instances\' loop, for no answer '
+       'and a moved camera, is never entered', (0x00131D54, 'held'), *[(pc, 'run') for pc in range(0x00131EB4, 0x0013200C, 4)]) +
+    _w('the loops\' own bounds: two rows of three sets, the instances\' count tested before each is read, two filters',
+       *[(pc, 'failed') for pc in (0x00131380, 0x0013138C, 0x001313A8, 0x001313B0, 0x0013160C, 0x00131618, 0x00131634, 0x0013163C,
+                                   0x00131BE0, 0x00131BE4, 0x00131C1C, 0x002709F8)] + [(0x00131BE8, 'held')]) +
+    _w('the loops\' own bounds: an index is tested against its count before the entry is read',
+       *[(pc, 'failed') for pc in (0x001319D8, 0x001319DC, 0x00131D9C, 0x00131DA0, 0x0016AB28, 0x0016AB30, 0x0016AB80, 0x0016AB90, 0x0016ABD0,
+                                   0x0016ABD8, 0x0016AC00, 0x0016AC08, 0x0016ADA8, 0x00232E38, 0x00232E3C, 0x00232E44, 0x00232EF0,
+                                   0x00232EF4, 0x00232EFC, 0x00504010, 0x00504018, 0x0050402C, 0x00504034, 0x0050404C, 0x00504054,
+                                   0x00270A10)],
+       *[(pc, 'held') for pc in (0x001319E0, 0x00131DA4, 0x0016AB94, 0x0016ABD4, 0x0016ADAC, 0x00232E48, 0x00232F00, 0x00504014,
+                                 0x00504030, 0x00504050)]) +
+    _w('dead: a slot is taken off the list once, and the count is above its index', (0x00131C20, 'held'), (0x00131C40, 'held'),
+       *[(pc, kind) for a in (0x00131A50, 0x00131DD8) for pc, kind in ((a, 'failed'), (a + 4, 'held'), (a + 0x24, 'held'))]) +
+    _w('dead: 0x0016AB40 has just marked every color set', (0x0016AC54, 'held')) +
+    _w('dead: the lock is at +0xB8CC of the singleton, so its address is never null',
+       *[(pc, 'failed') for pc in (0x00232E14, 0x00232E18, 0x00232E60, 0x00232E64)]) +
+    _w('dead: a fade steps only while its count is below its end, so neither is 0 after it', (0x0050409C, 'failed'), (0x005040A0, 'held'),
+       (0x005040AC, 'held'), (0x0016D4B4, 'failed'), (0x0016D4BC, 'held')) +
+    _w('dead: the guard of a run-time static answers 0 only when another thread set it up meanwhile; one thread runs here',
+       (0x0016D7D0, 'held')))
+
+
+def at(x, y, z):
+    """The first set's camera, unturned, so that the point 30 in front of it is (x, y, z)."""
+    v = [1, 0, 0, -x, 0, 1, 0, -y, 0, 0, 1, 30.0 - z]
+    return ['rcw 0 194 ' + FS(*v), 'rcw 0 2c8 1']
+
+
+def far():
+    return 'rcp s29e8 4 ' + F(1000.0)
+
+
+def moves():
+    """How far the camera moved: not at all, each side of 0.12 and 0.5, and a NaN; the byte that says one was drawn before."""
+    ops = at(1.0, 2.0, 3.0) + ['rcall 0', 'rcall 0', 'rcall 0']
+    x = 1.0
+    for d in (0.05, 0.119, 0.121, 0.3, 0.499, 0.501, 2.0):
+        for sign in (1, -1):
+            x += d * sign
+            ops += at(x, 2.0, 3.0) + ['rcall 0']
+    ops += at(0.0, 0.0, 0.0) + ['rcall 0', 'rcp s29e8 4 3df5c28f', 'rcall 0', 'rcp s29ec 4 3f000000', 'rcall 0', 'rcp s29f0 4 3f000001', 'rcall 0',
+                                'rcp s29f0 4 ' + NAN, 'rcall 0', 'rcp s2c1b 1 0', 'rcall 0', 'rcall 0', 'rcp s2c1b 1 80', 'rcall 0',
+                                'rcp s2c1a 1 0', 'rcall 0', 'rcp s2c1a 1 7', 'rcs %s %s %s' % (F(0.5), F(300.0), F(4.0)), 'rcall 0',
+                                'rcf 2 0', 'rcall 0', 'rcf 0 1', 'rcall 1', 'rcall 0', 'rcf 1 0', 'rcall 0', 'rcf 3 0', 'rcall 0', 'rcf 1 0', 'rcall 1']
+    return ops
+
+
+def halves():
+    """The culling singleton's halves: which was given last, and whether the other has been handed over."""
+    ops = at(1.0, 2.0, 3.0) + ['rcall 0']
+    for a, b in ((1, 2), (2, 1), (5, 5), (0xFFFFFFFF, 1)):
+        for given in range(4):
+            for k in (0x10, 0x5C2C):
+                ops += ['rcp h%x 1 %x' % (k + 0x7C, given & 1), 'rcp h%x 1 %x' % (k + 0x1608, given >> 1)]
+            ops += ['rcp h5c28 4 %x' % a, 'rcp hb844 4 %x' % b, 'rcall 0', 'rcall 0', far(), 'rcall 0']
+    # entries taken by no instance and by one: each loses it
+    return ops + ['rcp h90 4 2', 'rcp h5cac 4 3', far(), 'rcall 0', 'rcp h8c 1 1', 'rcp h1618 1 1', 'rcp h5ca8 1 1', 'rcp h7234 1 1', 'rcall 0', 'rcall 0']
+
+
+def pools():
+    """The instances: shown and hidden, taken down, with a shadow slot or none, each kind of shadow, seen and not."""
+    ready = ['rcp h8c 1 1', 'rcp h1618 1 1', 'rcp h5ca8 1 1', 'rcp h7234 1 1']
+    ops = at(1.0, 2.0, 3.0) + ['rcvis 0 0', 'rcall 0', 'rcshow 0 1', 'rcshow 1 1', 'rcshow 2 1', 'rcshow 3 1', 'rcall 0']
+    for shadow in ('0', '7', 'ffffffff'):
+        for flags in ('4000003f', '4200003f', '4400003f', '4600003f', '4200103f', '4400103f'):
+            ops += ['rcinst %d %s %s' % (k, shadow, flags) for k in range(3)]
+            for vis in ('ffffffff', '0', '55555555'):
+                ops += ['rcvis %s 0' % vis] + ready + ['rcall 0', far(), 'rcall 0', 'rcp h8c 1 0', 'rcp h5ca8 1 0', 'rcall 0']
+    ops += ['rclist 0 0', 'rcall 0', 'rclist 1 0', 'rclist 2 0', 'rcall 0', 'rcp s1874 4 2', 'rcall 0', far(), 'rcall 0', 'rcp s1874 4 0', 'rcall 0', 'rcp s1874 4 200'] + ready + ['rcall 0', 'rcp s1874 4 1'] + ready + ['rcall 0', 'rcp s1874 4 200']
+    # the game paused, which the last argument of 0x004D033C says, in each of the three loops; the volume handed over
+    # from either half, which the calc asks for only with the camera still
+    ops += ['rcinst %d 3 4600003f' % k for k in range(3)] + ['rcvis ffffffff 0']
+    for paused in (1, 0):
+        ops += ['rcf 0 %x' % paused] + \
+            ready + ['rcall 0', 'rcall 0', far(), 'rcall 0', 'rcp h8c 1 0', 'rcp h5ca8 1 0', 'rcall 0'] + ready + ['rcall 0']
+    for half in (0, 1):
+        for still in (0, 1):
+            ops += ['rcp hb848 1 %x' % half, 'rcp hb904 1 %x' % still, 'rchand']
+    # hidden, and taken down with their slot marked or not, from each place in the list
+    hide = [['rcshow 0 0'], ['rcshow 2 0', 'rcshow 1 0'], ['rcslot 0 0'], ['rcslot 1 1', 'rcshow 2 0'], ['rcshow 0 0', 'rcshow 1 0', 'rcshow 2 0', 'rcshow 3 0']]
+    for before in ([], ready, [far()], ['rcp h8c 1 0', 'rcp h5ca8 1 0']):
+        for h in hide:
+            ops += h + before + ['rcall 0'] + ['rcinst %d 3 4200003f' % k for k in range(3)] + ['rcshow %d 1' % k for k in range(4)]
+    return ops
+
+
+def color(i, which, own, dirty=0, lit=1, c=(1.0, 0.5, 0.25, 0.0), center=(1.0, 2.0, 3.0)):
+    return 'rcsc %x %x %x %x %x ' % (i, which, own, dirty, lit) + FS(*center) + ' ' + ' '.join(v if isinstance(v, str) else F(v) for v in c)
+
+
+def lights():
+    on = ['rcp lfa7 1 0', 'rcp lfa8 1 0', 'rcscene 1', 'rcf74 2 0', 'rcp lfa6 1 1']
+    ops = ['rcf74 0 0', 'rcnum', 'rcf74 1 0', 'rcnum', 'rcf74 2 7', 'rcnum', 'rcf74 0 0']
+    ops += at(1.0, 2.0, 3.0) + ['rcall 0', 'rcscene 1', 'rcall 1', 'rcp lfa8 1 0', 'rcall 1', 'rcp lfa7 1 0', 'rcall 1', 'rcf74 1 0', 'rcscene 0', 'rcall 1']
+    ops += on + [color(0, 1, 0), 'rcrow 0 0', 'rcrow 0 7', 'rcrow 5 3', 'rcrow 32 1', 'rcall 1', 'rcp lf78 4 9', 'rcall 0']
+    ops += ['rcvis 0 ffffffff', 'rcall 1', 'rcvis 0 55555555', 'rcall 1', 'rcvis 0 2', 'rcall 1']
+    # the game paused: the lights not stepped; each light's byte; the entries
+    ops += ['rcf 0 1', 'rcall 1', 'rcf 0 0', 'rcp k0 1 0', 'rcall 1', 'rcp k1 1 0', 'rcall 1', 'rcp k0 1 80', 'rcall 1', 'rcents 1', 'rcall 1', 'rcents 8', 'rcall 1', 'rcf 0 1', 'rcall 1', 'rcf 0 0', 'rcents ffffffff', 'rcall 1', 'rcents 0']
+    # the sets: with a color of their own, of every kind of number; one with no light given; which lists mark their row
+    ops += [color(1, 1, 1), color(2, 2, 0xFF, 1, 0), color(0x32, 4, 1, 0, 1, (1.001, -1.0, 2.0, 1e10)),
+            color(3, 4, 1, 1, 1, (NAN, INF, NEG_INF, 0.999)), color(4, 4, 0), color(5, 3, 0x80), color(6, 0, 1), 'rcall 1', 'rcall 0',
+            'rcp lfa4 1 0', color(7, 4, 0), color(8, 4, 0, 1), color(9, 1, 0), 'rcall 1', 'rcall 1']
+    # the light's way along the camera: the set in use, and Link's states that leave it
+    ops += ['rclink 1 3f800000 0']
+    for t in range(3):
+        r = random.Random(t)
+        ops += ['rcw 0 194 ' + FS(*view(r)), 'rcall 1']
+        for n in (0, 4, 0x32, 0x33, 0xFFFFFFFF):
+            ops += ['rcf74 2 %x' % n, 'rcall 1']
+    ops += ['rcf74 1 0', 'rcall 1', 'rcf74 2 0']
+    for scale, state in (('3f800000', 0x66), ('3f800000', 0x67), ('3f800000', 0x68), ('3f800000', 0x69), ('3f800000', 0x6A), ('3f800000', 0x6B),
+                         ('3f800000', 0xFF67), ('3f800001', 0), ('0', 0), (NAN, 0)):
+        ops += ['rcw 0 19c ' + F(state / 100.0), 'rclink 1 %s %x' % (scale, state), 'rcall 1']
+    return ops
+
+
+def environments():
+    """The camera holder's entries: off, on, fading over their steps, their bytes changed; the projection changed in each word."""
+    ops = at(1.0, 2.0, 3.0) + ['rcall 0', 'rcall 0']
+    e = lambda i, env, to, n, of, step, on, b, w, v=2.0: 'rcentry %x %x %s %x %x %s %x %x %x ff %x 12 fe %s' % (
+        i, env, F(to), n, of, step if isinstance(step, str) else F(step), on, b, w, 0x10 + i, F(v))
+    ops += [e(0, 0, 1.0, 0, 0, 0.5, 0, 1, 1), 'rcall 0', e(0, 0, 1.0, 0, 0, 0.5, 1, 1, 0), 'rcall 0', 'rcall 0']
+    ops += [e(0, 1, 5.0, 0, 4, 0.25, 1, 1, 0), e(1, 2, -5.0, 2, 3, 0.4, 0x80, 0, 0), e(2, 3, 9.0, 0, 1, 1.0, 1, 0, 0), e(3, 0, 9.0, 7, 7, 1.0, 1, 1, 0),
+            e(4, 1, 3.0, 0, 9, 3.0, 1, 0, 0), e(5, 3, 3.0, 0, 9, NAN, 1, 0, 0), e(6, 2, 3.0, 1, 0xFFFFFFFF, 0.9, 1, 0, 1),
+            e(7, 2, 3.0, 5, 9, 0.2, 0, 1, 1)] + ['rcall 0'] * 6
+    # the words of the inverse projection looked at, by the near and far distances it is of, and the view's scale
+    for w in ((1.0, 1000.0), (1.0, 900.0), (2.0, 900.0), (2.0, 900.0)):
+        ops += ['rcw 0 804 ' + FS(*w), 'rcall 0', 'rcall 0']
+    for word in ('n3c', 'n40', 'n4c', 'n50'):
+        ops += ['rcw 0 804 ' + FS(1.0, 1000.0), 'rcall 0', 'rcall 0', 'rcp %s 4 ' % word + F(0.25), 'rcall 0', 'rcall 0']
+    ops += ['rcw 0 804 %s %s' % (NAN, F(900.0)), 'rcall 0', 'rcall 0']
+    return ops
+
+
+def filters():
+    ops = at(1.0, 2.0, 3.0)
+    ops += ['rcall 0', 'rcp f34 1 1', 'rcp f39 4 ff000000', 'rcall 0', 'rcp e25 1 1', 'rcall 0', 'rcp e25 1 0', 'rcall 0', 'rcp f34 1 0', 'rcall 0', 'rcp f34 1 80', 'rcall 0']
+    # the color's steps: to each byte up and down, a step that is not a share, a count past its end
+    for word, to, n, of, step in (('0', 'ffffffff', 0, 4, 0.25), ('80402010', '10204080', 0, 3, 0.4), ('ff00ff01', '00ff00ff', 0, 1, 1.0),
+                                  ('80808080', '1', 3, 0xFFFFFFFF, 3.0), ('12345678', 'fedcba98', 0, 6, NAN), ('12345678', 'fedcba98', 0, 6, 3.0), ('ff', 'ff', 0xFFFFFFFE, 0xFFFFFFFF, 0.1)):
+        ops += ['rcp f39 4 ' + word, 'rcp f10 4 ' + to, 'rcp f18 4 %x' % n, 'rcp f1c 4 %x' % of,
+                'rcp f20 4 ' + (step if isinstance(step, str) else F(step))] + ['rcall 0'] * 4
+    ops += ['rcp f39 4 ff804020', 'rcp f1c 4 0', 'rcp f18 4 0', 'rcp f34 1 1']
+    # the fog's size by the field of view and the depth, below 1 and above, and a NaN
+    for on in (0, 1):
+        ops += ['rcp f37 1 %x' % on]
+        for fovy, depth in ((0.6, 5.0), (1.2, 20.0), (0.3, 1.0), (0.6, 900.0), (NAN, 5.0), (0.6, 0.2)):
+            ops += ['rcw 0 104 ' + (fovy if isinstance(fovy, str) else F(fovy)), 'rcw 0 7f8 ' + F(depth), 'rcall 0']
+    # the direct projection read as if it were a perspective
+    r = random.Random(7)
+    for _ in range(3):
+        ops += direct(0, r) + ['rcall 0']
+    ops += at(1.0, 2.0, 3.0) + ['rcw 0 104 ' + F(0.7), 'rcw 0 7f8 ' + F(12.0), 'rcall 0']
+    # the scroll: the camera moved each way along both, further than its bound and not, and the places wrapped
+    ops += ['rcp f36 1 1', 'rcall 0', 'rcp f37 1 0', 'rcp x8 4 ' + F(0.5), 'rcp xc 4 ' + F(-0.25)]
+    for mode in ('0 0 0', '1 0 0', '1 ffffffff 1', '1 5 1', '1 5 2', '1 5 3', '1 80000000 3', '1 7fffffff 2'):
+        ops += ['rcmode ' + mode]
+        for x, z in ((1.2, 3.0), (1.0, 3.3), (9.0, 30.0), (-9.0, -30.0), (-9.0, -30.0)):
+            ops += at(x, 2.0, z) + ['rcall 0']
+    for v in ('40a00000', '40a00001', 'c0a00000', 'c0a00001', '40c00000', 'c0c00000', NAN, 'ffc00000', INF, NEG_INF, F(4.999), F(-4.999)):
+        ops += ['rcp g%s 4 %s' % (k, v) for k in ('f8', 'fc', '110', '114')] + ['rcall 0']
+    # places that land on 5 and -5 themselves with the picture's own drift, the camera still: neither is wrapped
+    ops += ['rcp x%x 4 %s' % (0x10 + 4 * i, F(d)) for i, d in enumerate((0.0015, 0.0003, -0.0001, 0.0005))] + ['rcall 0']
+    for places in (('409ff3b6', '409ffd8b', '40a000d2', '409ffbe7'), ('c0a00c4a', 'c0a00275', 'c09fff2e', 'c0a00419')):
+        ops += ['rcp g%s 4 %s' % (k, v) for k, v in zip(('f8', 'fc', '110', '114'), places)] + ['rcall 0', 'rcall 0']
+    ops += ['rcp f28 4 ' + NAN, 'rcp f30 4 ' + NAN, 'rcall 0', 'rcall 0']
+    # more filters, and the first one's color taken away while the next one's comes
+    ops += ['rcp f36 1 0', 'rcfil 14 1', 'rcall 0', 'rcfil 18 1', 'rcall 0', 'rcfil 14 0', 'rcall 0', 'rcfil 18 0', 'rcp p5c 1 1',
+            'rcp f35 1 0', 'rcall 0', 'rcp f10 4 ff102030', 'rcp f39 4 ff102030', 'rcp f1c 4 5', 'rcp f18 4 4', 'rcp f35 1 1', 'rcall 0', 'rcp f35 1 1', 'rcp f34 1 0', 'rcall 0'] + ['rcall 0'] * 3
+    ops += ['rcfil 1c 1', 'rcp f18 4 1e', 'rcp f39 4 ff102030', 'rcp f35 1 1', 'rcall 0', 'rcp p5c 1 0'] + ['rcall 0'] * 3
+    return ops
+
+
+def animated():
+    """Filters with an animator: a material animation playing, whose materials are marked, a skeletal one, and one of a
+    cutscene's that shows and hides meshes (kind 2); the material one with its kind changed marks nothing."""
+    return ['rfset Environment/PEHildaFilter.bch 0'] + SHOWN + ['rcplay 0', 'rcall 0'] + \
+        [o for kind in (2, 0, 1) for o in ('rcp g0 2 0', 'rcp a5 1 %x' % kind, 'rcall 0')] + [ 'rfset Environment/TitleLogo.bch 0'] + \
+        SHOWN + [o for i in range(3) for o in ('rcplay %d' % i, 'rcall 0')] + \
+        ['rfset Demo/Demo7.bch 0'] + SHOWN + ['rcplay 23', 'rcall 0', 'rcplay 30', 'rcall 0']
+
+
+@test('startup_calc_draw', sources=startup_run.SOURCES + ME)
+def calc_draw(c):
+    """All that is drawn (0x001312BC past 0x001315B8): the camera's movement, the culling singleton given the space, the
+    instances shown, the lights' first view and their step (0x0016AAAC), the environments (0x00503F50) and the post-effect
+    filters (0x002709CC), with the calls that have no port answered on both sides and noted with their arguments."""
+    on = ['rcp lfa7 1 0', 'rcp lfa8 1 0', 'rcscene 1', 'rcf74 2 0']
+    cases = [(NORMAL, DRAW_BASE + ['rcon'] + [o for part in parts for o in part + CALM], None)
+             for parts in ((moves(), halves(), pools(), lights()), (environments(), filters(), animated()))]
+    cases += [(NORMAL, DRAW_BASE + ['rcon'] + ops, stop) for ops, stop in (
+        (['rcgone 0', 'rcall 0'], 'fault@13204c'), (['rcgone 1', 'rcall 0'], 'fault@503f68'), (['rcgone 5', 'rcall 0'], 'fault@503fd0'),
+        (['rcgone 2', 'rcall 0'], 'fault@2709d4'), (on + ['rcgone 4', 'rcall 1'], 'fault@16aba0'),
+        (on + ['rclink 1 3f800000 0', 'rcall 1'], 'fault@16aec8'), (on + [color(0, 3, 0), 'rclink 1 3f800000 0', 'rcall 1'], 'fault@16aedc'),
+        (on + ['rclink 2 3f800000 0', 'rcall 1'], 'fault@5569c0'), (on + ['rclink 3 3f800000 0', 'rcall 1'], 'fault@556e68'),
+        (SHOWN + ['rcp f36 1 1', 'rcmode 2 0 0', 'rcall 0'], 'fault@16d750'),
+        (['rfset Environment/PEHildaFilter.bch 0'] + SHOWN + ['rcall 0'], 'fault@51e940'),
+        (['rfset Environment/PEHildaFilter.bch 0'] + SHOWN + ['rcplay 0', 'rcnull 2 0', 'rcall 0'], 'fault@51e944'),
+        # an entry in use with no source: fading, and its bytes changed
+        (['rcentry 0 0 3f800000 0 4 3e800000 1 0 0 ff 1 12 fe 40000000', 'rcnull 0 0', 'rcall 0'], 'fault@5040ec'),
+        (['rcentry 0 0 3f800000 0 0 3e800000 1 1 0 ff 1 12 fe 40000000', 'rcall 0',
+          'rcentry 0 0 3f800000 0 0 3e800000 1 1 0 ff 1 12 fe 40000000', 'rcnull 0 0', 'rcall 0'], 'fault@504134'),
+        # an instance listed with no slot, in each copy of the loop: the camera moved; still, the culling's halves ready and not
+        (['rcshow 0 1', 'rcnull 1 0', 'rcall 0'], 'fault@131bec'),
+        (at(1.0, 2.0, 3.0) + ['rcshow 0 1', 'rcall 0', 'rcp h8c 1 1', 'rcp h1618 1 1', 'rcp h5ca8 1 1', 'rcp h7234 1 1', 'rcnull 1 0', 'rcall 0'], 'fault@1319e4'),
+        (at(1.0, 2.0, 3.0) + ['rcshow 0 1', 'rcall 0', 'rcp h8c 1 0', 'rcp h5ca8 1 0', 'rcnull 1 0', 'rcall 0'], 'fault@131da8'))]
+    startup_run.run(c, 'startup_calc_draw', cases, dead=DRAW_DEAD, start=DRAW_BASE, functions=DRAW_FUNCTIONS)

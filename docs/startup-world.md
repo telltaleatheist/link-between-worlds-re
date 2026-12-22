@@ -2304,7 +2304,8 @@ are tested by direct calls on state made for them, as effect_frame_update is.
 | K17 | 5,612 | 14 | 0 | never | `0x00504804`, `0x00564B90` (under `0x00503F50`); `0x003FA428` (under `0x004D033C`) | distance fog, and model parts that always face the camera | direct calls on the camera holder, and on a model whose joints have a billboard mode | K2, K5 |
 | K18 | 7,988 | 16 | 0 | never | `0x00169A80`, `0x00168E9C` (under `0x0016D47C`) | models play their animations, 1 of 2: a clip starts and its tracks are bound | direct calls with the game's own models and clips | K6, K7 |
 | K19 | 2,068 | 4 | 0 | never | `0x00567588`, `0x0068FDFC`, `0x003FD364` | models play their animations, 2 of 2: the curves | the same, a clip read at every frame and between frames | K18 |
-K1 stops at `0x0016AAAC`, so its door reaches less than a calc; its cameras are compared by the camera op too. K7, K8
+With K1 and K2 ported the door passes calc 1. The next calcs need the root task's own (`0x004EC9F8`, not ported), which
+follows the render task's in each frame. K7, K8
 and K10 to K14 are the same system as docs/effects.md, whose emitter update and particle start are ported. K16 to K19
 never ran: everything about them is read, not seen. K16's needs an area list from a stage's files, and no such stage was
 loaded here.

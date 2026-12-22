@@ -549,7 +549,8 @@ the pause menu's holder (`0x004AB4D0`), the singleton at `0x0070B850` (`0x001664
 (`0x00503BE4`) and its set-up (`0x00503A8C`), and the game UI's singleton (`0x0012DF9C`). None is conditional; the
 calls from `0x0014BF28` to `0x0014C008` take no heap but the fonts'. The next, `0x0012D18C`, is start-up G-b's
 (docs/startup-world.md); start-up H's part runs from there to the prepare's end (below). With the prepare whole, the
-start-up goes on into the game's frame and stops in the render task's calc at the lights (`0x0016AAAC`, not ported; "The calc" below, startup_main_loop).
+start-up goes on into the game's frame, through the render task's first calc ("The calc" below), and stops at the root
+task's own, which comes next in the same frame (`0x004EC9F8`, not ported; startup_main_loop).
 
 With no room for the camera holder, the original stores the light singleton's buffers through null (`0x0014BF4C`); with
 no light singleton it stores 0x10 there, null's +0x10, where ours stores null. With no layout singleton, its set-up
@@ -883,7 +884,7 @@ The render task's slot +0x58, once a frame, from the method tree. In order:
 ### The cameras (`0x001312BC` to `0x001315B8`)
 
 With the screen not covered and bit 1 of the render singleton's +0x2C1F clear, everything that is drawn is worked out
-first (`0x001315B8`, not ported). On the first frame a fader covers the screen, so the start-up goes past it.
+too ("What is drawn", below). On the first frame a fader covers the screen, so the start-up goes past it.
 
 The three stereo sets, then the three others: the second of each three first gets the first one's cameras and
 projections (slot +0x14) unless bit 0 of +0x2C1F is set, then each set's calc runs (slot +0x10). A set uses its direct
@@ -907,6 +908,58 @@ third axis by +0x29F4 (2.0). The planes' normals point as the original's do; whi
 
 With the slider at 0, as ours has it, both eyes are in the same place, and the code above is otherwise the original's.
 The tests move the slider: startup_render_calc compares all of this with the original's bit for bit.
+
+### What is drawn (`0x001315B8` to the end)
+
+After the same cameras and volumes, with nothing covering the screen:
+
+1. **Did the camera move?** The point 30 in front of the first stereo set's camera is compared with the last calc's
+   (+0x29E8). At most 0.5 away, and with something drawn before (+0x2C1B), the camera is still. The second volume's way
+   back (+0x29F4) then goes from 2 (moved 0.12 or less) to 15 (moved 0.5), for the next calc.
+2. **The culling singleton is given the second volume** (`0x00232D34`). It has two halves, which its own thread and the
+   calc take in turns. With the camera still, the half filled longer ago is taken when the thread is done with it (+0x7C
+   and +0x1608), and the answer is no when it is not. With the camera moved, the half whose number is at +0xB848 is taken as it is,
+   and the answer is always yes.
+3. **Each instance shown** (the singleton's pool A, +0x5C): one taken down leaves the list, its slot free again. For the
+   others, `0x004CEF4C` says whether it is seen; one seen that casts a shadow goes to one of four functions (flag
+   0x2000000 or 0x4000000, the camera still or moved); `0x004D033C` makes its matrices. The original has this loop four
+   times over. The fourth, for a moved camera and the answer no, never runs.
+4. The items of the singleton's first list (+0x288C) are put in pool B (+0x1870), as many as it holds.
+5. With the camera still and the answer yes, the half is handed to the thread (`0x00233828`).
+6. **The lights' first view**: the camera in use and a projection made from the constants at `0x0070B97C`, which the
+   static initializer `0x005A5A6C` sets (a field of view of 0.66, half the picture's size, its middle).
+
+Then the lights' step, the environments and the filters, below. The lights' step runs on a covered frame too.
+
+### The lights' step (`0x0016AAAC`)
+
+It does nothing but clear +0xFA6 and +0xFAB until the light singleton has a scene environment (+0xF74), the engine
+singleton a scene (+0x28), and +0xFA7 and +0xFA8 are clear. From then on: the area's environment (`0x00273210`); the two
+lights and the entries at +0x90, unless the game is paused; and the 51 color sets. Each set's row of the table is
+cleared, and a set with lights writes its color, marks its lights changed when it must, and gives its lights places (`0x0026FB60` for the
+two lights, `0x00270D04` for its own). The table's commands follow (`0x003FA6B0`). Last, +0xF88 is how far the first
+light of the set in use (`0x00522E00`) looks along the camera, left as it is in Link's states 0x67 to 0x6A and unless
+Link's +0x28 has 1.0 at +0x04.
+
+### The environments' step (`0x00503F50`)
+
+The camera holder keeps the last calc's inverse projection (+0x14); when one of four words of it changed, every entry is
+written again. Each entry's number names one of the light buffers' environments. An entry that is on fades one float
+toward its target, and is written whole (`0x00564B90`) when anything changed, or by its four small bytes when only they did.
+
+### The filters' step (`0x002709CC`, `0x0016D47C`)
+
+The post-effect filter's color goes to its target byte by byte. The filter is shown while its color's alpha is not 0 and
++0x34 is set. It is put right in front of the camera (`0x0016D37C`): at the set's depth, as large as the picture is there.
+The morning fog's (+0x37) is made larger by the picture's height at that depth: 1.7 times at 5.5, 0.7 less for each 3.1
+more, never below 1. One
+whose model has "$scroll" (+0x36) moves its two textures: each by its own drift, and against the camera's move at the
+rates at `0x0070BBA0` (its static initializer is `0x005AB0E0`), kept from -5 to 5. A filter with an animation steps it
+(`0x00169A80`, `0x00168E9C`). The holder's fade (`0x00270954`) starts a filter's 30 frames to a clear color.
+
+Ours: camera_calc.cpp, light_calc.cpp, holder_50450c.cpp and filter_calc.cpp in `src/game/graphics/`. The 16 functions
+called above with no port are in one table, `gCalcParts` (calc_parts.h), each of which stops with its address.
+startup_calc_draw answers them on both sides, notes their arguments, and compares what the calc leaves after each call.
 
 ## The 3D slider
 

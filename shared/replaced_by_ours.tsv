@@ -341,6 +341,7 @@ address	upstream_source	left_out	ours	story
 0026F4D8	src/work7/gpt17/func_0026F4D8.cpp	yes	src/game/graphics/light_ctrl.cpp	ALBW-290
 0026F788	src/work7/ds7/hid_empty.cpp	no	src/game/graphics/light_ctrl.cpp	ALBW-290
 0026F8D0	src/work7/ds7/hid_empty.cpp	no	src/game/graphics/light_ctrl.cpp	ALBW-290
+002709CC	src/work8/lead/matched_1020/002709CC_replace_pragma1126.c	yes	src/game/graphics/filter_calc.cpp	ALBW-332
 00270A2C	src/work8/lead/matched_1020/00270A2C_replace_tools3b_1127.cpp	yes	src/game/graphics/model_animator.h	ALBW-255
 00270B6C	src/work8/lead/matched_1020/00270B6C.cpp	yes	src/game/graphics/light_ctrl.cpp	ALBW-270
 00270DFC	src/work7/gpt17/func_00270DFC.cpp	yes	src/game/graphics/light_ctrl.cpp	ALBW-270
@@ -1100,9 +1101,13 @@ address	upstream_source	left_out	ours	story
 0051E57C	src/work7/gpt20/func_0051E57C.cpp	yes	src/game/common/object_0070b800.cpp	ALBW-334
 0051E5B8	src/work7/gpt20/func_0051E5B8.cpp	yes	src/game/graphics/render_cameras.h	ALBW-319
 0051E5D8	src/work7/gpt28/func_0051E5D8.cpp	yes	src/game/graphics/render_cameras.h	ALBW-319
+0051E6AC	src/work7/gpt20/func_0051E6AC.cpp	yes	src/game/graphics/light_calc.cpp	ALBW-332
+0051E918	src/work5/templater/gen/func_0051E918.cpp	yes	src/game/graphics/holder_50450c.cpp	ALBW-332
+0051E940	src/work7/gpt28/func_0051E940.cpp	yes	src/game/graphics/filter_calc.cpp	ALBW-332
 00520A8C	src/work8/lead/matched_1020/00520A8C_replace_pragma1126.c	yes	src/game/common/fader_set.cpp	ALBW-301
 00520B98	src/work7/ds7/chain3base.cpp	no	C++	ALBW-280
 005229AC	src/work7/ds6/func_005229AC.cpp	yes	src/game/common/layout_holder.cpp	ALBW-276
+00522E00	src/work8/lead/matched_1020/00522E00.cpp	yes	src/game/graphics/light_calc.cpp	ALBW-332
 00522E1C	src/work8/lead/matched_1020/00522E1C_replace_pragma1126.c	yes	src/game/graphics/bch_model.cpp	ALBW-286
 00522F44	src/work8/lead/matched_1020/00522F44_replace_pragma1126.c	yes	src/game/graphics/bch_model.cpp	ALBW-286
 005230BC	src/work7/gpt20/func_005230BC.cpp	yes	src/game/common/stage_object.cpp	ALBW-328
@@ -1204,6 +1209,8 @@ address	upstream_source	left_out	ours	story
 0054D11C	src/work7/gpt21/func_0054D11C.cpp	yes	src/game/player/player_buttons.cpp	ALBW-243
 005568B0	src/work5/templater/gen/func_005568B0.cpp	yes	src/game/common/world_objects.cpp	ALBW-181
 0055693C	src/work7/gpt21/func_0055693C.cpp	yes	src/game/common/world_objects.cpp	ALBW-319
+005569BC	src/work5/templater/gen/func_005569BC.cpp	yes	src/game/common/world_objects.cpp	ALBW-332
+00556A04	src/work7/gpt21/func_00556A04.cpp	yes	src/game/common/world_objects.cpp	ALBW-332
 00556E64	src/work5/templater/gen/func_00556E64.cpp	yes	src/game/common/world_objects.cpp	ALBW-177
 00556E7C	src/work7/gpt21/func_00556E7C.cpp	yes	src/game/common/world_objects.cpp	ALBW-179
 00556ED8	src/work7/ds7/chain2base.cpp	no	src/game/player/effect_slots.cpp	ALBW-214

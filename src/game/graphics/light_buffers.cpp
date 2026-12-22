@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstring>
 
+#include "crt/arm_float.h"
 #include "game/common/mem_copy.h"
 #include "game/common/not_ported.h"
 #include "game/graphics/state_commands.h"
@@ -275,6 +276,26 @@ void LightBuffers::setUpAt(uint8_t* block, uint32_t block3ds, const LightBufferP
     out = endCommands(out, true);                  // 0x003CC030
     putLe32(z + 0x10, uint32_t(out - start));
     putLe32(z + 0x0C, start3ds);
+}
+
+void clearLightTableRow(LightBuffers& buffers, uint32_t row) {
+    const Block b{buffers.block, sead::Heap::address3dsOf(buffers.block), buffers.blockSize};
+    const uint32_t rows = albw_ctr::le32(buffers.table);
+    for (uint32_t k = 0; k < 8; ++k)
+        *b.host(rows + (row << 8) + 0x20 * k + 0x1C, 1, 0x0016AC30) = 0;
+}
+
+void writeFirstView(LightBuffers& buffers, const float projection[12], const float view[12], float nearZ, float farZ) {
+    uint8_t* const v = buffers.views;
+    const auto put = [](uint8_t* at, float f) { putLe32(at, albw_f32_bits(f)); };
+    put(v + 0x64, nearZ);
+    put(v + 0x68, farZ);
+    v[0] |= 1;
+    v[1] = 0;
+    for (int i = 0; i < 12; ++i) {
+        put(v + 0x34 + 4 * i, view[i]);
+        put(v + 4 + 4 * i, projection[i]);
+    }
 }
 
 // 0x003FA6B0

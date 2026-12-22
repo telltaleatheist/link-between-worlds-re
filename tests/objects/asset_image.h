@@ -180,7 +180,7 @@ inline void animator(BlockImage& img, const ModelAnimator& a) {
             const AnimatorPlay& e = p.ptr[i];
             W y = x.sub(AnimatorPlay::k3dsSize * uint32_t(i));
             y.u32(0x00, uint32_t(e.m00));
-            y.u32(0x04, e.m04);
+            y.u32(0x04, e.m04 ? sound_image::a3(e.m04) : 0);
             y.f32(0x08, e.m08);
             y.f32(0x0C, e.m0C);
             y.f32(0x10, e.m10);
@@ -307,9 +307,9 @@ inline void holder(BlockImage& img, const PostEffectHolder& h) {
     W w = img.block(&h);
     sound_image::disposer(w, 0x006EF6AC, h.singletonDisposer);
     w.u32(0x10, h.filter ? h.filter->address3ds : 0);
-    w.u32(0x14, h.m14);
-    w.u32(0x18, h.m18);
-    w.u32(0x1C, h.m1C);
+    w.u32(0x14, h.m14 ? sound_image::a3(h.m14) : 0);
+    w.u32(0x18, h.m18 ? sound_image::a3(h.m18) : 0);
+    w.u32(0x1C, h.m1C ? sound_image::a3(h.m1C) : 0);
     w.u32(0x20, h.m20);
     w.u32(0x58, h.heap ? sound_image::a3(h.heap) : 0);
     w.u8(0x5C, h.m5C);

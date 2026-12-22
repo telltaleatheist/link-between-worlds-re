@@ -178,6 +178,52 @@ void Holder2330F8::cullSlot(int half, int32_t slot) {
     e.owner->model->cullMeshes(e.culling, H3dCullView(), 0x001B8028);
 }
 
+// 0x00232D34
+bool Holder2330F8::begin(const CullingVolume& space, uint8_t m78, uint8_t m79, bool still) {
+    ++mB8C8;
+    volume = space;
+    mB8C4 = m78;
+    mB8C5 = m79;
+    mB904 = still;
+    const auto give = [&](Half2334E0& half, bool locked) {
+        half.volume = space;
+        half.m78 = m78;
+        half.m79 = m79;
+        if (locked)
+            lockA.lock();
+        for (uint32_t i = 0; int32_t(i) < int32_t(half.count); ++i)
+            half.array[i].owner = nullptr;
+        if (locked)
+            lockA.unlock();
+        half.volume2 = space;
+        half.m1604 = m78;
+        half.m1605 = m79;
+    };
+    if (still) {
+        lockB.lock();
+        mB848 = halves[0].m5C18 <= halves[1].m5C18;
+        lockB.unlock();
+        Half2334E0& half = halves[1 - mB848];
+        if (!half.m7C || !half.m1608)
+            return false;
+        give(half, true);
+        return true;
+    }
+    Half2334E0& half = halves[mB848];
+    half.m5C18 = mB8C8;
+    give(half, false);
+    return true;
+}
+
+// 0x00233828
+void Holder2330F8::handOver() {
+    Half2334E0& half = halves[mB904 ? 1 - mB848 : mB848];
+    half.m7C = 0;
+    half.m7D = 1;
+    half.m1608 = 0;
+    half.m1609 = 1;
+}
+
 // 0x00232C04
 void Holder2330F8::releaseSlot(int32_t slot) {
     for (int h = 0; h < 2; ++h) {

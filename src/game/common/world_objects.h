@@ -31,11 +31,21 @@ public:
     virtual bool checkActor(const Actor& actor);
 };
 
-// The +0x44 whose run-time type is the object at 0x006F650C (0x004C5100 asks for it; which class that is has not been
-// traced).
+// The +0x44 whose run-time type is the object at 0x006F650C (0x004C5100 and 0x0016D47C ask for it; which class that is
+// has not been traced).
 class Object006F650C : public Object0070B728Part44 {
 public:
     uint8_t m7C = 0;   // +0x7C: 2 or 3, the queue's actors are made a few a frame; 3, those of "TYP" 9 all at once first
+};
+
+// The object at 0x00708998 (made by 0x004ED408, not ported), as far as the post-effect filter reads it.
+struct Object00708998 {
+    struct Part18 {
+        int32_t m10C = 0;   // +0x10C
+    };
+    Part18* m18 = nullptr;   // +0x18
+
+    static Object00708998* sInstance;   // 0x00708998
 };
 
 // The object at 0x0070B728: the live copy of the save's flag array is its +0x48 (docs/saves.md).
@@ -360,6 +370,10 @@ struct Object0070FB60 {
 
     // 0x00556E7C: whether +0x14's +0x42 (a signed halfword) is `value`.
     bool part14Is(int32_t value) const;
+
+    // 0x005569BC and 0x00556A04: whether it is 0x67; whether it is 0x68, 0x69 or 0x6A.
+    bool part14Is67() const;
+    bool part14Is68To6A() const;
 
     // 0x00361580: +0x14's byte +0x7C set to `value`.
     static void setPart14Byte7C(Object0070FB60* object, uint8_t value);

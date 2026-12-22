@@ -55,6 +55,11 @@ struct PostEffectFilter {
     void setUp(const sead::SafeString& path, sead::Heap* heap);
     static constexpr char kMorningFogPath[] = "Environment/PEMorningFog.bch";   // 0x0016D348
 
+    // 0x0016D47C, once a frame: its color a step nearer the one asked for (+0x10, over +0x1C steps), shown while that
+    // is not clear and +0x34 is set, then put before the camera, its texture moved with the camera ("$scroll") and its
+    // animator stepped.
+    void calc();
+
     uint32_t address3ds;
     ModelInstance* instance = nullptr;          // +0x00
     sead::LoadedResource* resource = nullptr;   // +0x04: the model file's resource
@@ -73,6 +78,21 @@ struct PostEffectFilter {
     uint8_t morningFog = 0;                     // +0x37: the path is "Environment/PEMorningFog.bch"
 };
 
+// 0x0016D37C: an instance put before the first stereo set's camera, as far off as the eyes' pictures meet times `scale`
+// (just past the near distance when that is further), turned with it and sized to fill the view there.
+void placeBeforeCamera(ModelInstance& instance, float scale);
+
+// 0x0051E940: a material animation's materials marked in the instance's states (0x005675BC); nothing for the other kinds.
+void markAnimated(BchAnimation* animation, ModelInstance& instance);
+
+// How far a filter's two textures move a frame: with the camera (0x0070BBA0, one pair or the other) and by themselves
+// (0x0070BBB0), as the static initializer 0x005AB0E0 leaves them.
+struct FilterScroll {
+    float rates[2][2];
+    float drifts[2][2];
+};
+extern FilterScroll gFilterScroll;
+
 // The filter's holder (0x002701E0, 0x60 bytes, its disposer's vtable 0x006EF6AC).
 class PostEffectHolder {
 public:
@@ -85,11 +105,15 @@ public:
     static void deleteSingleton_();
 
     PostEffectHolder(sead::Heap* heap, uint32_t address3ds);
+    // 0x002709CC, from the render singleton's calc: the fade below while +0x5C is set, then each filter's calc.
+    static void calc(PostEffectHolder* self);
+    // 0x00270954: with the filter shown and its color reached, it fades out over 30 frames, and the one at +0x1C in.
+    void fadeOut();
     sead::SingletonDisposer<PostEffectHolder> singletonDisposer;   // +0x00
     PostEffectFilter* filter = nullptr;   // +0x10
-    uint32_t m14 = 0;                     // +0x14
-    uint32_t m18 = 0;                     // +0x18
-    uint32_t m1C = 0;                     // +0x1C
+    PostEffectFilter* m14 = nullptr;      // +0x14: up to two filters more
+    PostEffectFilter* m18 = nullptr;      // +0x18
+    PostEffectFilter* m1C = nullptr;      // +0x1C: the one to fade in as the first fades out
     uint32_t m20 = 0;                     // +0x20
     sead::Heap* heap = nullptr;           // +0x58: "PEFilter"
     uint8_t m5C = 0;                      // +0x5C

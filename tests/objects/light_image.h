@@ -249,7 +249,7 @@ inline void singleton(BlockImage& img, const albw::LightSingleton& s) {
     for (uint32_t i = 0; i < 8; ++i)
         w.u32(0xA4 + 0x38 * i, i < 7 ? at + 0xA4 + 0x38 * (i + 1) : 0);
     auto colorSet = [&](W c, const albw::LightColorSet& x) {
-        c.u32(0, x.m00);
+        c.u32(0, x.m00 ? a3(x.m00) : 0);
         c.f32(0x08, x.m08);
         c.f32(0x0C, x.m0C);
         c.f32(0x10, x.m10);

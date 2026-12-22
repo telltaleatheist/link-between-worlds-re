@@ -5,11 +5,16 @@
 
 #include "crt/arm_arith.h"
 #include "crt/arm_mathf.h"
+#include "crt/game_sine.h"
 #include "game/app/engine_singleton.h"
 #include "game/common/not_ported.h"
+#include "game/common/object_0070bb18.h"
 #include "game/engine/camera_math.h"
 #include "game/engine/mtx_math.h"
 #include "game/engine/vec_math.h"
+#include "game/graphics/asset_singleton.h"
+#include "game/graphics/calc_parts.h"
+#include "game/graphics/holder_50450c.h"
 #include "game/graphics/render_singleton.h"
 #include "game/sdk/os_slider.h"
 
@@ -425,16 +430,102 @@ void CullingVolume::make(const float left[16], const float right[16], const floa
     }
 }
 
-// 0x001312BC to 0x001315A4. FIX (A): with no singleton or no engine singleton the original reads or writes through null. The camera
+namespace {
+
+// The light's view of a flat picture (the floats at 0x0070B97C and 0x0070B990 to 0x0070B99C, as the static initializer
+// 0x005A5A6C leaves them): its field of view, the two axes' scales and the two offsets.
+constexpr uint32_t kLightFovy = 0x3F28E45B;
+constexpr float kLightScale[2] = {0.5f, 0.5f}, kLightOffset[2] = {0.5f, 0.5f};
+
+// How far from where it was 30 in front of the camera is, and the second volume's way back with it.
+bool cameraStill(RenderSingleton& s) {
+    float ahead[3];
+    const float ez[3] = {0.0f, 0.0f, 1.0f};   // 0x007A9248
+    vec3_scale(ahead, ez, 30.0f);                                                // 0x00115D70
+    mtx34_transform_point_copy(ahead, s.stereoSets[0]->inverseView, ahead);   // 0x00115CA8
+    const float dx = ahead[0] - s.m29E8[0], dy = ahead[1] - s.m29E8[1], dz = ahead[2] - s.m29E8[2];
+    float sum = dx * dx;
+    sum = albw_vfp_mla(sum, dy, dy);
+    sum = albw_vfp_mla(sum, dz, dz);
+    const float moved = std::sqrt(sum);
+    const bool still = moved <= 0.5f;   // a NaN is not
+    if (still) {
+        const float least = albw_f32_from_bits(0x3DF5C28F);   // 0.12
+        if (moved <= least)
+            s.m29F4 = 2.0f;
+        else if (moved >= 0.5f)
+            s.m29F4 = 15.0f;
+        else
+            s.m29F4 = 13.0f * (moved - least) / albw_f32_from_bits(0x3EC28F5C) + 2.0f;   // 0.38
+    }
+    std::memcpy(s.m29E8, ahead, sizeof s.m29E8);
+    return still;
+}
+
+// The lights' first view: the camera used, and a projection onto the picture 0x0070B97C describes.
+void lightView(const RenderSingleton& s) {
+    Object70BB18* const lights = Object70BB18::sInstance;
+    if (!lights)
+        originalFaults(0x0013204C, "no light singleton: its views read through null");
+    float sine, cosine;
+    albw_crt::game_sin_cos(albw_f32_from_bits(kLightFovy) * 0.5f * albw_f32_from_bits(0x4222F983), &sine, &cosine);   // 0x003E183C
+    const float cot = 1.0f / (sine / cosine);
+    const float across = cot / albw_f32_from_bits(0x3FD55555) * kLightScale[0];   // 5/3
+    const float projection[12] = {across, 0, -kLightOffset[0], 0, 0, cot * kLightScale[1], -kLightOffset[1], 0, 0, 0, -1, 0};
+    writeFirstView(lights->buffers, projection, s.stereoSets[0]->usedCamera().view, s.m2C10, s.m2C14);
+}
+
+}  // namespace
+
+// 0x00131988 to 0x0013200C, which the original has four times over, for each answer of `ready` and `still`
+// (the camera moved is always ready, so the fourth, for neither, never runs).
+void RenderSingleton::stepInstances(bool ready, bool still) {
+    const float* const view = stereoSets[0]->usedCamera().view;
+    const float* const inverse = stereoSets[0]->inverseView;
+    Holder2330F8* const holder = Holder2330F8::sInstance;
+    const CalcParts& parts = gCalcParts;
+    sead::PtrArrayImpl& pool = poolA.array;
+    poolB.array.ptrNum = 0;
+    lockB->lock();
+    for (int32_t i = 0; i < pool.ptrNum;) {
+        PoolSlot* const slot = static_cast<PoolSlot*>(pool.ptrs[i]);
+        if (!slot)
+            originalFaults(!ready ? 0x00131DA8 : still ? 0x001319E4 : 0x00131BEC, "an instance listed with no slot: read through null");
+        ModelInstance* const instance = slot->taken.instance;
+        if (slot->taken.leaving || !instance) {
+            if (instance)
+                instance->poolSlot = nullptr;
+            slot->next = poolA.freeHead;
+            poolA.freeHead = slot;
+            pool.erase(i, 1);   // 0x0048C320
+            continue;
+        }
+        const bool visible = parts.updateInstance(instance, m28CC);   // 0x004CEF4C
+        if (ready && visible && instance->shadowSlot >= 0 && !(instance->flags & 0x1000)) {
+            if (instance->flags & 0x2000000)
+                (still ? parts.shadowStillA : parts.shadowMovedA)(holder, instance, instance->shadowSlot);
+            else if (instance->flags & 0x4000000)
+                (still ? parts.shadowStillB : parts.shadowMovedB)(holder, instance, instance->shadowSlot);
+        }
+        parts.instanceMatrices(instance, view, inverse, m2C18[5] == 0);   // 0x004D033C
+        ++i;
+    }
+    sead::PtrArrayImpl& items = poolB.array;
+    for (sead::ListNode* n = lists[0].front(); n != lists[0].end(); n = n->next)
+        if (items.ptrNum < items.ptrNumMax)
+            items.ptrs[items.ptrNum++] = static_cast<sead::TListNode<DrawItem>*>(n)->data;
+    lockB->unlock();
+}
+
+// 0x001312BC. FIX (A): with no singleton or no engine singleton the original reads or writes through null. The camera
 // sets are there: the start (0x00132384) stops the program without them.
-void RenderSingleton::updateCameras(RenderSingleton* self, bool covered) {
+bool RenderSingleton::updateCameras(RenderSingleton* self, bool covered) {
     if (!EngineSingleton::sInstance)
         originalFaults(0x00131308, "no engine singleton: its +0x22 read through null");
     if (!self)
         originalFaults(0x00131328, "no render singleton: its +0x2C1D written through null");
     self->m2C18[5] = EngineSingleton::sInstance->m22;
-    if (!covered && !(self->m2C18[7] & 2))
-        notPorted(0x001315B8);
+    const bool drawn = !covered && !(self->m2C18[7] & 2);
     CameraSet* const sets[2][3] = {{self->stereoSets[0], self->stereoSets[1], self->stereoSets[2]},
                                    {self->cameraSets[0], self->cameraSets[1], self->cameraSets[2]}};
     for (CameraSet* const(&row)[3] : sets)
@@ -443,6 +534,7 @@ void RenderSingleton::updateCameras(RenderSingleton* self, bool covered) {
                 row[0]->copyTo(*row[1]);   // slot +0x14
             row[j]->calc();                // slot +0x10
         }
+    const bool still = drawn && cameraStill(*self) && self->m2C18[3];
     StereoCameraSet& top = *self->stereoSets[0];
     const float* const left = top.projections[0].finishedMatrix();    // slot +0x20 with 1, 0x0057D5C4
     const float* const right = top.projections[1].finishedMatrix();   // with 0
@@ -461,12 +553,33 @@ void RenderSingleton::updateCameras(RenderSingleton* self, bool covered) {
     }
     self->m29E5 = 4;
     self->volumes[1].make(left, right, leftInverse, rightInverse, self->m2C10, self->m2C14);
+    if (!drawn)
+        return false;
+    if (!self->m2C18[2])
+        self->m29E5 = 0;
+    Holder2330F8* const holder = Holder2330F8::sInstance;
+    if (!holder)
+        originalFaults(0x00232D48, "no culling singleton: its count read through null");
+    const bool ready = holder->begin(self->volumes[1], self->m29E4, self->m29E5, still);   // 0x00232D34
+    self->culling->m8C = still;
+    ++self->m28CC;
+    self->stepInstances(ready, still);
+    if (ready && still)
+        holder->handOver();   // 0x00233828
+    self->m2C18[3] = 1;
+    lightView(*self);
+    return true;
 }
 
 // 0x001312BC
 void RenderSingleton::calc(RenderSingleton* self, bool covered) {
-    updateCameras(self, covered);
-    notPorted(0x0016AAAC);   // the lights, given the first stereo set's two cameras' views
+    const bool drawn = updateCameras(self, covered);
+    const StereoCameraSet& top = *self->stereoSets[0];
+    Object70BB18::calc(Object70BB18::sInstance, top.cameras[0].view, top.cameras[1].view);   // 0x0016AAAC
+    if (!drawn)
+        return;
+    Holder50450C::calc(Holder50450C::sInstance);           // 0x00503F50
+    PostEffectHolder::calc(PostEffectHolder::sInstance);   // 0x002709CC
 }
 
 }  // namespace display

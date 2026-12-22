@@ -20,7 +20,7 @@ class ModelInstance;
 struct AnimatorPlay {
     static constexpr uint32_t k3dsSize = 0x28;
     int32_t m00 = -1;      // +0x00
-    uint32_t m04 = 0;      // +0x04
+    BchAnimation* m04 = nullptr;   // +0x04: the animation playing
     float m08 = 0.0f;      // +0x08
     float m0C = 0.0f;      // +0x0C
     float m10 = 1.0f;      // +0x10
