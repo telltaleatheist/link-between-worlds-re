@@ -739,7 +739,7 @@ void TaskRender::endFrame() {
     if (albw::display::Holder2C3034* const holder = albw::display::Holder2C3034::sInstance)
         holder->endFrame();
     if (albw::Object70BB18::sInstance && !m210)
-        albw::notPorted(0x0016B6A4);   // the lights' part, once a scene is on the screen
+        albw::Object70BB18::sInstance->turnTable();   // 0x0016B6A4
     if (faderSet)
         faderSet->endFrame();
     if (albw::Object70B800* const ui = albw::Object70B800::sInstance)

@@ -665,18 +665,58 @@ void appendList(uint32_t address, uint32_t bytes) {
 // 0x003CC124
 CommandCursor::CommandCursor(uint32_t address) : at(address), start(address), piece(address) {}
 
+namespace {
+
+// The length of a piece ending at `end`, written where it was waited for: not always in the current block.
+void putPieceLength(const CommandCursor& c, uint32_t end, uint32_t pc) {
+    BlockNode* holder = nullptr;
+    for (BlockNode* n : st().blocks)
+        for (; n && !holder; n = n->next)
+            if (c.lengthSlot - n->base < n->memory.size())
+                holder = n;
+    if (!holder)
+        originalFaults(pc, "a piece's length written outside every block's memory");
+    putWord(holder->memory, blockOffset(*holder, c.lengthSlot, 4, pc), (end - c.piece) >> 3);
+}
+
+}  // namespace
+
+void CommandCursor::call(uint32_t target, uint32_t bytes) {
+    const uint32_t padded = ((at - piece) & ~3u) + 0x18;
+    if (padded & 0xF)
+        for (uint32_t n = 4 - (padded >> 2 & 3); n; --n, at += 4)
+            *commandSpace(at, 1, 0x003CC20C) = 0;
+    uint32_t* const out = commandSpace(at, 6, 0x003CC244);
+    const uint32_t after = at + 0x18;
+    out[0] = bytes >> 3;
+    out[1] = 0x804F0238;
+    out[2] = 0;
+    out[3] = nn::gx::virtualToPhysical(target) >> 3;
+    out[4] = nn::gx::virtualToPhysical(after) >> 3;
+    out[5] = 1;
+    if (lengthSlot)
+        putPieceLength(*this, after, 0x002C31C4);
+    lengthSlot = at + 8;
+    at = piece = after;
+    if (!firstBytes)
+        firstBytes = (at - start) & ~3u;
+}
+
+uint32_t CommandCursor::finish() {
+    const uint32_t written = (at - start) & ~3u, first = firstBytes;
+    if (!written)
+        return 0;
+    advanceCursor(written);
+    if (first)
+        endCallingList(first);
+    moveTo(st().cursor);
+    return first;
+}
+
 // 0x003CC054
 void CommandCursor::moveTo(uint32_t address) {
-    if (lengthSlot) {
-        BlockNode* holder = nullptr;   // not always the current block
-        for (BlockNode* n : st().blocks)
-            for (; n && !holder; n = n->next)
-                if (lengthSlot - n->base < n->memory.size())
-                    holder = n;
-        if (!holder)
-            originalFaults(0x003CC070, "a piece's length written outside every block's memory");
-        putWord(holder->memory, blockOffset(*holder, lengthSlot, 4, 0x003CC070), (address - piece) >> 3);
-    }
+    if (lengthSlot)
+        putPieceLength(*this, address, 0x003CC070);
     at = start = piece = address;
     lengthSlot = 0;
     firstBytes = 0;

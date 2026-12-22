@@ -147,10 +147,10 @@ def frame_opening(c):
 TOP_FUNCTIONS = [
     (0x0014C108, 1760), (0x0014B258, 252), (0x0012E6EC, 24), (0x0012DCF4, 464), (0x0012DB6C, 388), (0x0012D8DC, 200),
     (0x003E23F4, 956), (0x00462B00, 320), (0x001150B0, 8), (0x0041F7DC, 12)]   # 0x005FFDC0 and 0x005FF064: test_gpu_memory.py
-TOP_WAIVE = [   # after a stop: the same bit of +0x214 or +0x218 has sent the draw to a part that is not ported before
+TOP_WAIVE = [   # after a stop: the same bit of +0x214 or +0x218 has sent the draw to a part not ported, or with nothing to draw, before
     (0x0014C170, 'failed'), (0x0014C174, 'run'), (0x0014C178, 'run'), (0x0014C17C, 'run'),   # bit 0 of +0x218: 0x002C30E8
     (0x0014C1B8, 'failed'), (0x0014C1BC, 'run'), (0x0014C1C0, 'run'), (0x0014C1C4, 'run'),
-    (0x0014C1A8, 'held'), (0x0014C1AC, 'held'),   # bit 0 of +0x214: 0x0013066C
+    (0x0014C1A8, 'held'), (0x0014C1AC, 'held'),   # bit 0 of +0x214: 0x0013066C; its way on is startup_layers_recorded's
     (0x0014C1D0, 'failed'), (0x0014C1D4, 'run'), (0x0014C1D8, 'run'), (0x0014C1DC, 'run'), (0x0014C1E0, 'run'),   # bit 2 of +0x218:
     (0x0014C4E8, 'failed'), (0x0014C4EC, 'run'), (0x0014C4F0, 'run'), (0x0014C4F4, 'run'), (0x0014C4F8, 'run'),   # 0x002E39E8
     (0x0014C4A8, 'failed'), (0x0014C4AC, 'run'), (0x0014C4B0, 'run'), (0x0014C4B4, 'run'),   # bit 1 of +0x218: 0x0012EC04
@@ -235,8 +235,8 @@ def top_draw(c):
                                                  'fdtask 218 0'] + demo))
     cases.append((NORMAL, start + wipe + late + out + ['fdslot', 'rcov 0 %x 1' % bits(0.25), 'rcent 0 1 3 0', 'fdslot', 'rcent 0 1 1 0', 'fdslot',
                                                        'rcent 0 1 2 0', 'fdslot', 'fdtask 218 27', 'fdslot']))
-    cases += [(NORMAL, start + ['fdtask 214 %x' % a, 'fdtask 218 %x' % b, 'fdslot'], 'notported@' + at) for a, b, at in (
-        (0, 0, '2c30e8'), (2, 7, '13066c'), (3, 3, '2e39e8'), (1, 7, '12e048'), (3, 5, '12ec04'))]
+    cases += [(NORMAL, start + ['fdtask 214 %x' % a, 'fdtask 218 %x' % b, 'fdslot'], at) for a, b, at in (   # with no screen buffer holder and no render singleton
+        (0, 0, 'fault@2c30f4'), (2, 7, 'fault@130344'), (3, 3, 'notported@2e39e8'), (1, 7, 'notported@12e048'), (3, 5, 'notported@12ec04'))]
     # the pictures waiting: one or two of each, whole or half the size, from every place of the ring
     shots = [ranim('ui'), ranim('froom', 0x140294)]
     for mode, given, first in ((0, 0, 0), (0, 1, 2), (1, 0, 1), (1, 1, 2), (2, 0, 0), (2, 1, 1)):
@@ -280,6 +280,8 @@ def recorded_lists(c):
         # moved by less than a word, which counts as nothing written; a length still waited for when it is forgotten or begun again
         cases.append((NORMAL, start + keep(i, '1', '7 3', '4', '6', '1', '7 b', '4', '6', '1', '2 1', '3 8', '2 2', '5 0', '0', '6',
                                            '1', '3 8', '2 1', '8 18', '5 18', '1', '2 1', '4', '6')))
+        # taken into the block but left open, and ended as if closed
+        cases.append((NORMAL, start + keep(i, '1', '2 3', '9', '5 18', '6', '1', '2 1', '4', '6')))
     cases += [(NORMAL, start + x, 'fault@' + at) for x, at in (
         (['fdnone 2', 'fdkeep 0 1'], '10e0e8'), (['fdkeep 0 1', 'fdnone 2', 'fdkeep 0 4'], '10e160'),
         (keep(0, '1', '2 4', '4') + ['fdblock 2', 'fdkeep 0 6'], '5ff124'), (keep(0, '1', '3 8', '2 1', '4') + ['fdblock 2', 'fdkeep 0 6'], '5fef78'),

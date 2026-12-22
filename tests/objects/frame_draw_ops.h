@@ -109,6 +109,25 @@ std::string drawn(const albw::AppFramework& fw, const Screens& screens, const Pi
            bytes(reinterpret_cast<const uint8_t*>(kept), sizeof kept);
 }
 
+// A recorded list's object, its two blocks and the current one.
+template <class Screens>
+std::string kept(const albw::display::GpuMemoryObject& g, const albw::AppFramework& fw, const Screens& screens) {
+    using namespace albw;
+    const gpu::CommandCursor& c = g.cursor;
+    const uint32_t words[13] = {c.at, c.start, c.piece, c.lengthSlot, c.firstBytes, g.previous, g.blocks[0], g.blocks[1],
+                                g.ends[0], g.ends[1], g.starts[0], g.starts[1], g.firstBytes};
+    const uint8_t flags[4] = {g.next, g.built, g.recording, g.recorded};
+    std::string out = bytes(reinterpret_cast<const uint8_t*>(words), sizeof words) + bytes(flags, 4);
+    for (const uint32_t id : g.blocks) {
+        const gpu::BlockNode* b = gpu::State::instance().blocks[id & 31];
+        while (b->id != id)
+            b = b->next;
+        out += ";" + hx(b->recordCount) + "," + hx(b->used) + "," + hx(b->m14) + "," + bytes(b->memory.data(), 0x400) +
+               bytes(b->memory.data() + b->size, 28 * 3);
+    }
+    return out + ";" + answer(fw, screens);
+}
+
 // One step of a list recorded once (startup_frame_draw.py's keep), then its object and blocks.
 template <class Screens>
 std::string keep(const std::vector<uint32_t>& v, const albw::AppFramework& fw, const Screens& screens) {
@@ -142,20 +161,10 @@ std::string keep(const std::vector<uint32_t>& v, const albw::AppFramework& fw, c
     case 7: c.at += n; break;
     default:
         gpu::advanceCursor(c.at - c.start);
-        n ? gpu::endCallingList(n) : gpu::endList();
+        if (v[1] == 8)
+            n ? gpu::endCallingList(n) : gpu::endList();
     }
-    const uint32_t words[13] = {c.at, c.start, c.piece, c.lengthSlot, c.firstBytes, g.previous, g.blocks[0], g.blocks[1],
-                                g.ends[0], g.ends[1], g.starts[0], g.starts[1], g.firstBytes};
-    const uint8_t flags[4] = {g.next, g.built, g.recording, g.recorded};
-    std::string out = bytes(reinterpret_cast<const uint8_t*>(words), sizeof words) + bytes(flags, 4);
-    for (const uint32_t id : g.blocks) {
-        const gpu::BlockNode* b = gpu::State::instance().blocks[id & 31];
-        while (b->id != id)
-            b = b->next;
-        out += ";" + hx(b->recordCount) + "," + hx(b->used) + "," + hx(b->m14) + "," + bytes(b->memory.data(), 0x400) +
-               bytes(b->memory.data() + b->size, 28 * 3);
-    }
-    return out + ";" + answer(fw, screens);
+    return kept(g, fw, screens);
 }
 
 // A drawing of the interface's: the block, the renderer's and display state's, the eyes made for it and what its drawer

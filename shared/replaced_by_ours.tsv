@@ -173,7 +173,10 @@ address	upstream_source	left_out	ours	story
 0012F880	src/work8/perm_server/0012F880_match.cpp	yes	src/game/graphics/render_singleton.cpp	ALBW-333
 0012FD38	src/work8/lead/matched_1020/0012FD38_replace_pragma1126.c	yes	src/game/graphics/camera_reset.cpp	ALBW-356
 00130134	src/work7/gpt23/func_00130134.cpp	yes	src/game/graphics/area_change.cpp	ALBW-355
+0013066C	src/work8/perm_local/imported/func_0013066C.c	yes	src/game/graphics/render_singleton.cpp	ALBW-354
 0013080C	src/work8/lead/matched_1020/0013080C.cpp	yes	src/game/graphics/camera_reset.cpp	ALBW-356
+00130AA0	src/work8/lead/matched_1020/00130AA0_replace_pragma1126.c	yes	src/game/graphics/render_singleton.cpp	ALBW-354
+0013117C	src/work8/lead/matched_1020/0013117C_replace_pragma1126.c	yes	src/game/graphics/render_singleton.cpp	ALBW-354
 001329C4	src/work8/lead/matched_1020/001329C4_replace_arity2.cpp	yes	src/game/graphics/render_singleton.cpp	ALBW-237
 00133410	src/work7/ds1/func_00133410.cpp	yes	src/game/graphics/render_singleton.cpp	ALBW-155
 0013B418	src/work8/lead/matched_1020/0013B418.cpp	yes	src/game/graphics/font_holder.cpp	ALBW-273

@@ -421,6 +421,11 @@ bool op(const std::string& op, const std::vector<std::string>& words, X x, std::
             albw::Object70BB18::calc(&g, left, right);
             answer += (i ? "|" : "") + changed();
         }
+    } else if (op == "rqseen") {
+        answer = changed();
+    } else if (op == "rqrows") {
+        albw::Object70BB18::giveLastRows(&g, left, right);
+        answer = changed();
     } else if (op == "rqstep") {
         g.lights[x(0)]->step();
         answer = changed();

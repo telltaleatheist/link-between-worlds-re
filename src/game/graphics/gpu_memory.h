@@ -239,6 +239,12 @@ struct CommandCursor {
     explicit CommandCursor(uint32_t address);   // 0x003CC124
     // 0x003CC054: the piece's length written where it was waited for, and the cursor begun again at `address`.
     void moveTo(uint32_t address);
+    // Inline in 0x002C30E8 and its like: zero words up to a multiple of 16 bytes (0x003CC1E4), then a call of the `bytes` of
+    // commands at the 3DS address `target` (0x003CC230), which ends the piece.
+    void call(uint32_t target, uint32_t bytes);
+    // Inline in 0x002C30E8 and 0x002FE86C: what was written taken into the current block, closed into a
+    // record when it is in pieces, and the cursor begun again after it. Answers the first piece's bytes when it was closed.
+    uint32_t finish();
 
     uint32_t at = 0;           // +0x00
     uint32_t start = 0;        // +0x04

@@ -603,8 +603,8 @@ then single ones with the three answered; `startup_frame_wait` has only the draw
    POWER (0x003E5120, by what follows it: not checked further). HOME is refused while the game saves, while the console's sleep is being handled and while the sign for it shows: the press is forgotten and the
    sign brought in. `sdk::Host` answers no to each question on a PC, and where the original opens the HOME menu, the keyboard or the
    power-off (each first calls 0x0010173C) ours stops.
-4. The render task's end of a frame (0x0014B370): the entries of the holder at 0x0070BBD8 told, the lights' part (0x0016B6A4, not
-   ported; it runs once a scene is on the screen), each fader that is fading told (slot +0x70; only those that hold a picture of
+4. The render task's end of a frame (0x0014B370): the entries of the holder at 0x0070BBD8 told, the light table's other pair of
+   lists made the next one to fill (0x0016B6A4, once a scene is on the screen), each fader that is fading told (slot +0x70; only those that hold a picture of
    the screen do anything, 0x002FE724 and 0x00323A64, not ported), and the interface's screen capture.
 
 Slot +0x7C (0x00322880, `AppFramework::waitForRefresh`) counts the refreshes since +0xA0 (0x7FFFFFFE is the count's last value) and
@@ -627,8 +627,7 @@ is ported (docs/startup-world.md, "The root task's step"); +0x50 (0x0049B928) an
 
 **Where the program stops.** `albw_native`, with the player's dump and every service set, runs main's start-up, the
 tasks' prepare and the first 136 frames whole. In the 137th the first scene is on the screen, and the program stops at the first
-part of its picture, the views that follow a model (0x002C30E8, called by the top screen's draw 0x0014C108), which is not ported
-(exit 90). Checked with an empty saves folder; `startup_main_loop` stops both sides at the same place.
+layer of its picture (0x001321B8, called by the top screen's draw 0x0014C108), which is not ported (exit 90). Checked with an empty saves folder; `startup_main_loop` stops both sides at the same place.
 
 **The test** (`startup_main_loop`, `tests/differential/test_main_loop.py`) runs the operations of
 `tests/objects/startup_run.py` after the run on both sides: the lock taken and let go (with its count), the vblank

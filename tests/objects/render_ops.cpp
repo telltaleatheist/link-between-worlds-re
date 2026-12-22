@@ -446,7 +446,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
                                        "rcmode", "rcfil", "rcplay", "rcentry", "rcgone", "rcwire", "rcents", "rcnull", "rcnum", "rchand",
                                        "rkput", "rknull", "rkrace", "rkstep", "rkmove", "rkrend",
                                        "rqfill", "rqp", "rqview", "rqinst", "rqrow", "rqlog", "rqlut", "rqlist", "rqset", "rqent", "rqef", "rqpts", "rqmap", "rqenv", "rqgone", "rqc", "rqstep", "rqgive", "rqhold", "rqh", "rqent1", "rqlg", "rqig", "rqmove", "rqmix", "rqarea",
-                                       "rynew", "rymake", "ryanim", "ryp", "ryf74", "ryuse", "rytext", "ryread", "ryactors", "ryactor", "rypair", "rylink", "ryhis", "ryslot", "ryeye", "ryroom", "ryfil", "rygone", "ryfull", "rycall", "ryshow", "ryplay", "ryseen",
+                                       "rynew", "rymake", "ryanim", "ryp", "ryf74", "ryuse", "rytext", "ryread", "ryactors", "ryactor", "rypair", "rylink", "ryhis", "ryslot", "ryeye", "ryroom", "ryfil", "rygone", "ryfull", "rycall", "ryshow", "ryplay", "ryseen", "rqrows", "rqseen",
                                        "rtop", "rfont", "rpause", "r850", "r898", "rpage", "rshow", "rff", "rgui", "rlhold", "rtypes",
                                        "rbuf", "rmsg", "rpset", "rtset", "rproj", "rcol", "rflow", "rtxt", "rtree", "rput", "ranim",
                                        "fk", "fs", "fo", "ff", "f60", "fc", "fr", "fb", "fst", "fdrop", "fhand", "fslot", "fempty", "fcl", "fpool", "fset", "ftake", "fsbusy", "fsnone", "fslist", "fsgo", "fg", "fsslot", "ficon", "fscap", "fnull", "frun", "fcall", "ftrees",

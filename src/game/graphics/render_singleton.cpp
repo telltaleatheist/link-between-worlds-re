@@ -8,6 +8,7 @@
 #include "game/app/engine_singleton.h"
 #include "game/common/mem_copy.h"
 #include "game/common/not_ported.h"
+#include "game/common/object_0070bb18.h"
 #include "game/engine/mtx_math.h"
 #include "game/graphics/display.h"
 #include "game/graphics/gpu_frame.h"
@@ -29,6 +30,7 @@ int64_t gCullingWait = 0;
 
 RenderSingleton* RenderSingleton::sInstance;
 sead::SingletonDisposer<RenderSingleton>* RenderSingleton::sSingletonDisposer_;
+uint32_t RenderSingleton::sNoMeshes;
 void (*RenderSingleton::sTail)(RenderSingleton*) = &RenderSingleton::tail;
 
 namespace {
@@ -174,17 +176,7 @@ void GpuMemoryObject::finish() {
 
 // 0x002FE86C
 void GpuMemoryObject::end() {
-    firstBytes = 0;
-    if (const uint32_t written = (cursor.at - cursor.start) & ~3u) {
-        gpu::advanceCursor(written);
-        if (cursor.firstBytes) {
-            gpu::endCallingList(cursor.firstBytes);
-            firstBytes = cursor.firstBytes;
-        }
-        uint32_t at = 0;
-        gpu::query(0x208, &at);
-        cursor.moveTo(at);
-    }
+    firstBytes = cursor.finish();
     finish();
 }
 
@@ -211,9 +203,86 @@ void GpuMemoryObject::play() {
     }
 }
 
-void RenderSingleton::recordLayer0(RenderSingleton*) { notPorted(0x0013066C); }
-void RenderSingleton::recordLayer1(RenderSingleton*) { notPorted(0x00130AA0); }
-void RenderSingleton::recordLayer2(RenderSingleton*) { notPorted(0x0013117C); }
+// 0x00130334
+void RenderSingleton::chooseLayer(uint32_t layer) {
+    const uint32_t i = layer < 3 ? layer : 0;
+    layerView = stereoSets[i]->usedCamera().view;
+    if (layer == 0)
+        layerMeshes = &poolB;
+    else if (layer < 3)
+        layerList = &lists[layer + 1];
+    list4C = gpuMemory[i];
+}
+
+namespace {
+
+RenderSingleton& layersOf(RenderSingleton* rs) {
+    if (!rs)   // FIX (A)
+        originalFaults(0x00130344, "no render singleton: its cameras read through null");
+    return *rs;
+}
+
+}  // namespace
+
+// 0x001309A4
+void RenderSingleton::drawMeshes(gpu::CommandCursor& cursor, int kind) {
+    if (sNoMeshes & 1)
+        return;
+    m14 = 0;
+    m18 = m1A = 0xFFFF;
+    lastMesh = nullptr;
+    m2C = 0;
+    m2D = 0xFF;
+    m2E = 0xFFFF;
+    m28 = 0;
+    lights = Object70BB18::sInstance ? &Object70BB18::sInstance->buffers : nullptr;
+    lockA->lock();
+    if (kind == 2)
+        layerMeshes = &poolC;
+    if (kind == 0 || kind == 2)
+        drawArray(cursor, kind);
+    else
+        drawList(cursor, kind, kind != 1 || m2C18[1]);
+    lockA->unlock();
+}
+
+void RenderSingleton::drawArray(gpu::CommandCursor&, int) { notPorted(0x00130160); }
+void RenderSingleton::drawList(gpu::CommandCursor&, int, bool) { notPorted(0x001304F0); }
+
+// 0x0013066C
+void RenderSingleton::recordLayer0(RenderSingleton* self) {
+    RenderSingleton& rs = layersOf(self);
+    rs.chooseLayer(0);
+    if (!rs.layerMeshes->array.ptrNum || rs.m2C18[6] & 1)
+        return rs.list4C->forget();
+    rs.drawMeshes(rs.list4C->record(), 0);
+    rs.list4C->end();
+}
+
+// 0x00130AA0. The cameras' slot +0x18 gives an eye's: 1 the left one's (0x0055A3C8).
+void RenderSingleton::recordLayer1(RenderSingleton* self) {
+    RenderSingleton& rs = layersOf(self);
+    rs.chooseLayer(1);
+    if (!rs.layerList->count || rs.m2C18[6] & 8)
+        return rs.list4C->forget();
+    if (rs.m2C18[7] & 1)
+        Object70BB18::giveLastRows(Object70BB18::sInstance, rs.stereoSets[1]->cameras[0].view, rs.stereoSets[1]->cameras[1].view);
+    rs.drawMeshes(rs.list4C->record(), 3);
+    rs.list4C->end();
+}
+
+// 0x0013117C
+void RenderSingleton::recordLayer2(RenderSingleton* self) {
+    RenderSingleton& rs = layersOf(self);
+    rs.chooseLayer(2);
+    if (!rs.layerList->count || rs.m2C18[6] & 0x10)
+        return rs.list4C->forget();
+    gpu::CommandCursor& cursor = rs.list4C->record();
+    Object70BB18::giveLastRows(Object70BB18::sInstance, rs.stereoSets[2]->cameras[0].view, rs.stereoSets[2]->cameras[1].view);
+    rs.drawMeshes(cursor, 4);
+    rs.list4C->end();
+}
+
 void RenderSingleton::drawLayer0(RenderSingleton*, int) { notPorted(0x001321B8); }
 void RenderSingleton::drawLayer1(RenderSingleton*, int) { notPorted(0x001326D8); }
 void RenderSingleton::drawLayer2(RenderSingleton*, int) { notPorted(0x00132784); }

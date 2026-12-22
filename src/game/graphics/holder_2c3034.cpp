@@ -5,6 +5,8 @@
 #include <new>
 
 #include "crt/arm_memcpy.h"
+#include "game/app/app_framework.h"
+#include "game/app/engine_singleton.h"
 #include "game/common/not_ported.h"
 #include "game/engine/mtx_math.h"
 #include "game/engine/vec_leaves.h"
@@ -12,6 +14,7 @@
 #include "game/effect/effect_tables.h"
 #include "game/graphics/gx_allocator.h"
 #include "game/graphics/model_instance.h"
+#include "game/graphics/render_singleton.h"
 #include "game/graphics/state_commands.h"
 #include "game/graphics/viewport.h"
 #include "game/sead/heap.h"
@@ -94,9 +97,45 @@ Holder2C3034::Holder2C3034(sead::Heap* disposerHeap, uint32_t address3ds) : sing
     std::memcpy(commands, start, bytes);   // 0x0010E3C4
 }
 
-void Holder2C3034::drawViews(Holder2C3034*, int) { notPorted(0x002C30E8); }
+namespace {
+
+// 0x0054D264: the framework's words for a screen (+0x16C, the second pair for the bottom's) written at `at`; the end.
+uint32_t putFrameworkWords(uint32_t at, int screen) {
+    const auto& fw = *static_cast<const AppFramework*>(EngineSingleton::sInstance->m1C);
+    const AppFramework::Pair16C& words = fw.m16C[screen == 2];
+    const uint32_t bytes = 4 * words.m00;
+    if (bytes)
+        std::memcpy(gpu::commandSpace(at, words.m00, crt::memcpyFirstAccess(at, 0, bytes)), words.buffer, bytes);   // 0x0010E3C4
+    return at + bytes;
+}
+
+}  // namespace
+
+// 0x002C30E8
+void Holder2C3034::drawViews(Holder2C3034* self, int screen) {
+    if (!self)
+        originalFaults(0x002C30F4, "no screen buffer holder: the count of its views read through null");
+    if (!self->list.count)
+        return;
+    gpu::appendRecord();   // 0x00601468
+    RenderSingleton* const rs = RenderSingleton::sInstance;
+    for (sead::ListNode *n = self->list.front(), *next = n->next; n != self->list.end(); n = next, next = n->next) {
+        FollowingView& view = *static_cast<sead::TListNode<FollowingView>*>(n)->data;
+        gpu::CommandCursor cursor(gpu::State::instance().cursor);
+        view.clear(false);   // slot +0x10
+        cursor.at = rs->stereoSets[0]->putFog(cursor.at);   // 0x0026EB74
+        if (self->commands)
+            cursor.call(sead::Heap::address3dsOf(self->commands), 4 * self->commandWords);
+        view.draw(cursor);   // slot +0x14
+        cursor.at = putFrameworkWords(cursor.at, screen);
+        cursor.finish();
+    }
+    gpu::endList();   // 0x005FFDC0
+    rs->poolC.array.ptrNum = 0;
+}
 
 void FollowingView::clear(bool) { notPorted(0x002FF4C0); }
+void FollowingView::draw(gpu::CommandCursor&) { notPorted(0x002FF5D0); }
 
 // 0x002FFDE8
 void FollowingView::step() {

@@ -153,6 +153,13 @@ struct Object70BB18 {
     // the first stereo set's two cameras' views.
     static void calc(Object70BB18* self, const float left[12], const float right[12]);
     void step(const float left[12], const float right[12]);
+    // 0x0016B990, before a layer's meshes are drawn by a camera of its own: the last three color sets' rows filled as calc does,
+    // for that camera's eyes. Not while the lights are off (+0xFA7).
+    static void giveLastRows(Object70BB18* self, const float left[12], const float right[12]);
+    // Inline in both: row `row`'s lights given their places.
+    void giveRow(int32_t row, const float left[12], const float right[12]);
+    // 0x0016B6A4, at a frame's end: the table's other pair of lists used next, nothing written in it yet.
+    void turnTable();
 
     // 0x0016B5B8, from the change of area: the entry of the area `area` (by its +0x06) made the one shown, faded in from the
     // one before over `frames` frames, the model instances and Link told. Nothing when none is shown yet.

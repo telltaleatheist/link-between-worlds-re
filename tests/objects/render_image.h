@@ -540,10 +540,10 @@ inline void renderSingleton(BlockImage& img, const RenderSingleton& s) {
         w.u32(poolAt[k] + 4, uint32_t(pools[k]->array.ptrNumMax));
         w.u32(poolAt[k] + 8, pools[k]->array.ptrs ? at + poolAt[k] + 0xC : 0);
     }
-    w.u32(0x2888, s.m2888);
+    w.u32(0x2888, s.layerMeshes ? a3(&s) + (s.layerMeshes == &s.poolC ? 0x207C : 0x1870) : 0);
     for (uint32_t i = 0; i < 5; ++i)
         sound_image::listImpl(img, w, 0x288C + 0xC * i, s.lists[i]);
-    w.u32(0x28C8, s.m28C8);
+    w.u32(0x28C8, s.layerList ? a3(&s) + 0x288C + 0xC * uint32_t(s.layerList - s.lists) : 0);
     w.u32(0x28CC, s.m28CC);
     for (uint32_t i = 0; i < 3; ++i) {
         w.u32(0x28D0 + 4 * i, addrOf(s.stereoSets[i]));

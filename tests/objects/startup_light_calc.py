@@ -34,13 +34,15 @@ the singleton, its lights, their copies, the color sets, the entries made, the a
   'rqmove j s take t'  own light j moved toward a source as 'rqinst' names it (0x002FEC08)
   'rqmix t a.. b..'    0x0049C154
   'rqarea n'           0x00273210 with n
+  'rqrows'             0x0016B990: the last three rows given their lights
+  'rqseen'             nothing done: what other ops changed
 """
 import struct
 
 import arm_original
 
 OPS = ('rqfill', 'rqp', 'rqview', 'rqinst', 'rqrow', 'rqlog', 'rqlut', 'rqlist', 'rqset', 'rqent', 'rqef', 'rqpts', 'rqmap', 'rqenv', 'rqgone', 'rqc', 'rqstep',
-       'rqgive', 'rqhold', 'rqh', 'rqent1', 'rqlg', 'rqig', 'rqmove', 'rqmix', 'rqarea')
+       'rqgive', 'rqhold', 'rqh', 'rqent1', 'rqlg', 'rqig', 'rqmove', 'rqmix', 'rqarea', 'rqrows', 'rqseen')
 LIGHT, ASSETS, MAP, LIVE, EFFECTS = 0x0070BB18, 0x0070BC60, 0x0070C8E0, 0x0070B728, 0x0070BA40
 AT = arm_original.HEAP + 0x1F9000
 INST, LISTS, POINTS, VIEWS, OUT, OBJECTS = AT, AT + 0x1000, AT + 0x1200, AT + 0x1300, AT + 0x1380, AT + 0x2000
@@ -229,6 +231,11 @@ class LightOps:
                 o.call(0x0016AAAC, [g] + views, budget=BUDGET)
                 out.append(self._changed())
             return '|'.join(out)
+        elif kind == 'rqseen':
+            return self._changed()
+        elif kind == 'rqrows':
+            o.call(0x0016B990, [g] + views, budget=BUDGET)
+            return self._changed()
         elif kind == 'rqstep':
             o.call(0x0026F910, [light(x[0])])
             return self._changed()

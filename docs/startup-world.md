@@ -2726,7 +2726,8 @@ command and what the renderer and the display state keep.
 **The top screen's draw** (ALBW-350): `0x0014C108`, `TaskRender::slot64`. While the faders cover the screen (+0x210) the scene is skipped,
 and only the last four steps below run.
 
-1. The scene behind, the world and the effects: not ported, so each stops by address (`0x002C30E8`, `0x0013066C`, `0x002E39E8`). Bit 0
+1. The scene behind: the views that follow a model, then the scene's layers recorded and drawn ("The scene's layers" below), with the
+   effects between them. The drawing itself is not ported and stops by address (`0x001321B8`, `0x002E39E8`). Bit 0
    of +0x214 and bits 0 and 2 of +0x218 leave them out.
 2. **The pictures waiting** (ALBW-302's captures) that were asked for before the interface is drawn, of this screen. Each is copied from the
    screen's target: scaled by the GPU's own transfer when the target is wide enough, else line by line (`0x005FF064`) and then once more
@@ -2791,6 +2792,30 @@ render singleton has three, one for each layer of the scene (+0x40), and the int
 
 `startup_recorded_lists` runs them on the render singleton's three, and `gpu_memory_calls` the records on their own.
 
+**The scene's layers** (ALBW-354). The render singleton draws the scene in three layers, each with a camera set, a list of meshes and a
+recorded list of its own (`0x00130334` makes them the ones worked on): the meshes gathered by the calc (+0x1870), then lists 2 and 3
+(+0x28A4, +0x28B0). The top screen's draw records each (`0x0013066C`, `0x00130AA0`, `0x0013117C`). A layer with no meshes, or left out by
+bits 0, 3 and 4 of +0x2C1E, is forgotten instead. The first scene's first layer is empty
+when it is first drawn, in frame 137.
+
+- **Lights.** The first layer uses the lights as the calc left them. The third is seen by a camera of its own, so the last three of the
+  51 rows of lights are filled again for that camera's two eyes before it is recorded (`0x0016B990`). The second does the same only with bit
+  0 of +0x2C1F.
+- **The meshes** (`0x001309A4`) are written under the singleton's lock, with everything it keeps about the last mesh begun again. The
+  two walks through them, `0x00130160` and `0x001304F0`, are not ported and stop by address.
+
+**The views that follow a model** (`0x002C30E8`) come before the layers: small pictures of their own, kept by the holder at `0x0070BBD8`.
+Each is cleared, and its commands are the scene's fog (`0x0026EB74`), the holder's fixed list called, the view's own and the framework's
+words for the screen (`0x0054D264`). A view's own two steps, `0x002FF4C0` and `0x002FF5D0`, are not ported. There are no views when
+the first scene is first drawn.
+
+`startup_layers_recorded`, `startup_last_rows` and `startup_views_drawn` run them, the layers with the meshes skipped by the original's own
+switch (bit 0 of `0x0070B968`) and views of the test's own.
+
+**The save files are there by then.** With no save, the program has made four by frame 137. The first scene asks for the save data, and
+the Save thread, finding none, makes a new save in the scene's second calc (docs/first-scene.md): `SaveCommon.bin` and three empty slots.
+`PlayCoins.bin` beside them is ours, made at a first start (docs/saves.md).
+
 **The rest, cut into stories.** Measured by running the original alone through its first 138 frames and noting which draw each function
 ran under (functions with no port, bytes; those that run straight on from the one before are counted). "First frames" is what
 the first three run; "with the scene" is what first runs in frame 137, when the first scene is on the screen. The trace stops in that
@@ -2802,7 +2827,7 @@ frame. Branches it does not take are not counted.
 | 2 | what the three draws open with: `0x0014A40C` and under it, `0x0014B3D8` | 4,248 | | `startup_frame_opening` | 1 |
 | 3 | the top screen: `0x0014C108`, with what it shares with the right eye's (`0x0012DCF4`, `0x003E23F4`, `0x005FFDC0`, `0x0012DB6C`, `0x00462B00`) | 4,932 | 7,752: `0x001321B8`, `0x00130C1C`, `0x002E39E8`, `0x00132784`, `0x0012E048` ... | `startup_top_draw`, `gpu_memory_records` | 2 |
 | 4 | the right eye's (`0x0014C804`) and the bottom screen (`0x0014B788`, `0x0012D9A8`, `0x0012E00C`) | 3,832 | 656: `0x00330390`, `0x0012EA48`, `0x0016AA24` ... | `startup_other_draws` | 3 |
-| 5 | the frame's end: slots +0x78 (`0x0032259C`) and +0x7C (`0x00322880`); their waits (`0x006017F0`, `0x0060188C`) are our own clock (docs/native-objects.md, "The end of a frame"). Ported but for `0x0016B6A4` | 3,356 | 80: `0x0016B6A4` | `startup_frame_show`, `startup_frame_asked`, `startup_frame_wait` | 1 |
+| 5 | the frame's end: slots +0x78 (`0x0032259C`) and +0x7C (`0x00322880`); their waits (`0x006017F0`, `0x0060188C`) are our own clock (docs/native-objects.md, "The end of a frame"). | 3,356 | 80: `0x0016B6A4` | `startup_frame_show`, `startup_frame_asked`, `startup_frame_wait` | 1 |
 
 Ported already, and only called by these: the layouts' drawing (ALBW-292, 295, 296, 297, reached through `0x0023248C` and `0x004B98C8`), the
 GPU's state commands (ALBW-155, 191, 263, 269), the viewports and cameras (ALBW-70, 79, 154, 301), and the command list (ALBW-122).

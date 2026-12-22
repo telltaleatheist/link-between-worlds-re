@@ -48,8 +48,8 @@ and the display state's.
   'fdlines w*7'          0x005FF064
   'fdkeep i k n'         the render singleton's i'th recorded list: k 0 forgotten, 1 recorded, 2 n pairs of words written, 3 a call,
                          after which a new piece begins, 4 ended, 5 ended with n (the commands closed before), 6 played back,
-                         7 the cursor moved by n bytes, 8 the commands written closed; the answer is the object and its two blocks,
-                         then the current block
+                         7 the cursor moved by n bytes, 8 the commands written closed, 9 only taken into the block; the answer is
+                         the object and its two blocks, then the current block
   'fdsrt w*9'            0x00491D78 alone for a scale, a turn and a place; the answer is the matrix
 """
 import struct
@@ -136,7 +136,14 @@ class FrameDrawOps:
             o.put(g + 0x10, at + n)
         else:
             o.call(0x00601378, [at - u(g + 0x14)])
-            o.call(0x005FFF7C if n else 0x005FFDC0, [n])
+            if k == 8:
+                o.call(0x005FFF7C if n else 0x005FFDC0, [n])
+        return self.kept(i)
+
+    def kept(self, i):
+        """The i'th recorded list's object, its two blocks and the current one."""
+        o, u = self.o, self.o.u32
+        g = u(u(RENDER) + 0x40 + 4 * i)
         out = o.o.read(g + 0x10, 0x38).hex()
         for j in range(2):
             b = u(MGR + 0x1C + 4 * (u(g + 0x28 + 4 * j) & 31))

@@ -649,5 +649,19 @@ void RenderSingleton::calc(RenderSingleton* self, bool covered) {
     PostEffectHolder::calc(PostEffectHolder::sInstance);   // 0x002709CC
 }
 
+// 0x0026EB74
+uint32_t CameraSet::putFog(uint32_t at) {
+    m524 = 0;
+    const uint32_t bytes = m2CC[0] ? 0x220 : 0x10;
+    uint32_t* const out = gpu::commandSpace(at, bytes / 4, 0x0026EBAC);
+    out[0] = (m2CC[0] ? 5 : 0) | (m2CC[1] ? 1 : 0) << 16;
+    out[1] = 0x000500E0;
+    out[2] = m2CC[2] | uint32_t(m2CC[3]) << 8 | uint32_t(m2CC[4]) << 16;
+    out[3] = 0x000F00E1;
+    if (m2CC[0])
+        std::memcpy(out + 4, cleared, sizeof cleared);   // 0x00110D44
+    return at + bytes;
+}
+
 }  // namespace display
 }  // namespace albw

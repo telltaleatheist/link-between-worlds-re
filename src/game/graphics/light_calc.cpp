@@ -67,6 +67,59 @@ void Object70BB18Entry::step() {
         sets[3]->m14 = m20->m154 != 0;
 }
 
+void Object70BB18::giveRow(int32_t row, const float left[12], const float right[12]) {
+    const LightColorSet& c = colors284[row];
+    uint8_t* const light = buffers.lights + kLightBytes * uint32_t(row);
+    putLe32(light + 0x168, 0);
+    putLe32(light + 0x16C, 0);
+    uint32_t place = 0;
+    if (c.m17)
+        for (display::LightCtrl* const k : lights) {
+            if (!k)
+                originalFaults(0x0026FB7C, "a light never made: its +0x70 read through null");
+            if (k->give(buffers, uint16_t(row), uint16_t(place), left, right))   // 0x0026FB60
+                ++place;
+        }
+    const float center[3] = {c.m08, c.m0C, c.m10};
+    c.m00->give(buffers, row, place, center, left, right, c.m14 != 0);   // 0x00270D04
+}
+
+// 0x0016B990. FIX (A): as step's.
+void Object70BB18::giveLastRows(Object70BB18* self, const float left[12], const float right[12]) {
+    if (!self)
+        originalFaults(0x0016B9A4, "no light singleton: its +0xFA7 read through null");
+    if (self->mFA7) {
+        self->mFAB = 0;
+        return;
+    }
+    if (!self->buffers.table)
+        originalFaults(0x0016B9EC, "no light table: its rows read through null");
+    for (int32_t i = 0x30; i < kRows; ++i) {
+        LightColorSet& c = self->colors284[i];
+        display::clearLightTableRow(self->buffers, uint32_t(i));
+        if (c.m00)
+            self->giveRow(i, left, right);
+        c.m15 = 0;
+        c.m16 = 0;
+    }
+    display::writeLightTableCommands(self->buffers);   // 0x003FA6B0
+    self->mFAB = 1;
+}
+
+// 0x0016B6A4
+void Object70BB18::turnTable() {
+    uint8_t* const t = buffers.table;
+    if (!t)   // FIX (A)
+        originalFaults(0x0016B6A8, "no light table: its list in use read through null");
+    uint32_t next = albw_ctr::le32(t + 0x48) + 1;
+    if (next >= 2)
+        next = 0;
+    putLe32(t + 0x48, next);
+    t[8 + 0x20 * next + 0x1C] = 0;
+    putLe32(t + 8 + 0x20 * next + 0x10, 0);
+    putLe32(t + 8 + 0x20 * next + 0x14, 0);
+}
+
 // 0x0016AAAC. FIX (A): with no singleton, engine singleton, light or color set's list the original reads or writes
 // through null (docs/fixes.md).
 void Object70BB18::calc(Object70BB18* self, const float left[12], const float right[12]) {
@@ -114,18 +167,7 @@ void Object70BB18::step(const float left[12], const float right[12]) {
         putLe32(light + 0x234, c.m14 ? packed(c.colors[0]) : 0xFF000000u);
         if ((c.m00->flags & 2) || c.m16 || mFA4)
             light[0] |= 1;
-        putLe32(light + 0x168, 0);
-        putLe32(light + 0x16C, 0);
-        uint32_t place = 0;
-        if (c.m17)
-            for (display::LightCtrl* const k : lights) {
-                if (!k)
-                    originalFaults(0x0026FB7C, "a light never made: its +0x70 read through null");
-                if (k->give(buffers, uint16_t(i), uint16_t(place), left, right))   // 0x0026FB60
-                    ++place;
-            }
-        const float center[3] = {c.m08, c.m0C, c.m10};
-        c.m00->give(buffers, i, place, center, left, right, c.m14 != 0);   // 0x00270D04
+        giveRow(i, left, right);
         c.m15 = 0;
         c.m16 = 0;
     }

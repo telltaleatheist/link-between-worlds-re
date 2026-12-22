@@ -142,6 +142,9 @@ struct CameraSet {
     const Camera& usedCamera() const { return m2C8 & 1 ? static_cast<const Camera&>(direct) : lookAt; }
     // The base matrix of the projection they name (bit 1), made when it is to be: 0x0057D258's part of 0x0057D2C4.
     const float* usedProjection() { return m2C8 & 2 ? directProjection.baseMatrix() : perspective.matrix(); }
+    // 0x0026EB74: the set's fog written at the 3DS address `at` of the current block: whether there is any, its color and, with
+    // some, its table (+0x2D4). +0x524 is cleared. The end.
+    uint32_t putFog(uint32_t at);
     sead::IDisposer disposer;            // +0x000
     LookAtCamera lookAt;                 // +0x010
     PerspectiveProjection perspective;   // +0x068
@@ -150,8 +153,8 @@ struct CameraSet {
     DirectCamera direct;                 // +0x190
     DirectProjection directProjection;   // +0x1F4
     uint32_t m2C8 = 0;                   // +0x2C8: bit 0 the direct camera used, bit 1 the direct projection
-    uint8_t m2CC[5] = {};                // +0x2CC
-    uint8_t cleared[0x210] = {};         // +0x2D4
+    uint8_t m2CC[5] = {};                // +0x2CC: fog, turned with depth, its color
+    uint8_t cleared[0x210] = {};         // +0x2D4: the fog's table, as commands
     uint32_t m4E4[11] = {};              // +0x4E4 to +0x50C
     int32_t m510 = -1;                   // +0x510
     uint32_t m514[4] = {};               // +0x514 to +0x520

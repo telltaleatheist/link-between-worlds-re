@@ -7,6 +7,7 @@
 
 #include <cstdint>
 
+#include "game/graphics/gpu_memory.h"
 #include "game/graphics/render_cameras.h"
 #include "game/sead/list.h"
 #include "game/sead/singleton.h"
@@ -29,6 +30,8 @@ struct FollowingView {
     virtual ~FollowingView() = default;   // 0x003C1EA0: out of the list
     // Slot +0x10 (0x002FF4C0), at a frame's end with true: what it draws into cleared, by its flags. Not ported, stops.
     virtual void clear(bool atOnce);
+    // Slot +0x14 (0x002FF5D0): its picture's commands written at `cursor`. Not ported, stops.
+    virtual void draw(gpu::CommandCursor& cursor);
     // 0x002FFDE8: nothing while flag 0x40000000 is set. With an instance, its camera looks at the offset +0x16C from it,
     // from one unit away in the direction the turn +0x168 gives; with flag 8, once, its projection made again. FIX (A): with
     // no rectangle the original reads it through null.
@@ -67,7 +70,9 @@ public:
     // 0x002C30B4, the disposer's destructor past its check: the instance let go.
     static void deleteSingleton_();
 
-    // 0x002C30E8, first in the top screen's draw: each view's own picture drawn. Not ported, stops.
+    // 0x002C30E8, first in the top screen's draw: each view cleared (with false), then the scene's fog, the
+    // holder's own list called, the view's picture and the framework's words for `screen` (2 the bottom's), closed into the
+    // frame's list. FIX (A): with no holder the original reads the count of its views through null.
     static void drawViews(Holder2C3034* self, int screen);
 
     // 0x002C2FFC: each view of the list cleared (FollowingView::clear, with true).

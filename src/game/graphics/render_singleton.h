@@ -100,6 +100,7 @@ private:
 };
 
 class DrawItem;
+struct LightBuffers;
 class MeshDraw;
 class ModelInstance;
 
@@ -212,10 +213,19 @@ public:
     static void removeFromList4(RenderSingleton* rs, MeshDraw* mesh);   // 0x001308BC
 
     // The scene of a frame, drawn in three layers. The top screen's draw records each in the list of its number at +0x40, then plays
-    // it back; the right eye's plays it again, and the bottom screen's draws its own. Not ported: each stops the program.
+    // it back; the right eye's plays it again, and the bottom screen's draws its own. The three draws are not ported: each stops.
     static void recordLayer0(RenderSingleton* rs);            // 0x0013066C
     static void recordLayer1(RenderSingleton* rs);            // 0x00130AA0
     static void recordLayer2(RenderSingleton* rs);            // 0x0013117C
+    // 0x00130334: the layer's camera, meshes and recorded list made the ones worked on.
+    void chooseLayer(uint32_t layer);
+    // 0x001309A4: the layer's meshes written at `cursor`, under the lock at +0x2BAC; nothing while bit 0 of sNoMeshes is set.
+    // `kind`: 0 the first layer's, 2 the array at +0x207C, 1, 3 and 4 the list chosen, in which 1 with +0x2C19 clear leaves out
+    // some. The original is given the first camera set too, which it does not read.
+    void drawMeshes(gpu::CommandCursor& cursor, int kind);
+    void drawArray(gpu::CommandCursor& cursor, int kind);              // 0x00130160. Not ported, stops.
+    void drawList(gpu::CommandCursor& cursor, int kind, bool all);     // 0x001304F0. Not ported, stops.
+    static uint32_t sNoMeshes;   // 0x0070B968: only drawMeshes names its address
     static void drawLayer0(RenderSingleton* rs, int screen);   // 0x001321B8: 0 the top screen, 1 its right eye, 2 the bottom
     static void drawLayer1(RenderSingleton* rs, int screen);   // 0x001326D8: 0 or 1
     static void drawLayer2(RenderSingleton* rs, int screen);   // 0x00132784
@@ -230,6 +240,12 @@ public:
     uint32_t m14 = 0;                                            // +0x14
     uint16_t m18 = 0xFFFF;                                       // +0x18
     uint16_t m1A = 0xFFFF;                                       // +0x1A
+    const DrawItem* lastMesh = nullptr;                          // +0x1C: the last mesh drawn
+    const float* layerView = nullptr;                            // +0x20: the view of the layer worked on, written with it
+    const LightBuffers* lights = nullptr;                        // +0x24
+    uint32_t m28 = 0;                                            // +0x28 to +0x2E: begun again before a layer's meshes, as +0x14 is
+    uint8_t m2C = 0, m2D = 0;
+    uint16_t m2E = 0;
     sead::Delegate<RenderSingleton> delegate;                    // +0x30 (vtable 0x006F7AAC)
     GpuMemoryObject* gpuMemory[3] = {};                          // +0x40
     GpuMemoryObject* list4C = nullptr;                           // +0x4C: the one of the three a step works on
@@ -237,9 +253,9 @@ public:
     SlotPool poolA;                                              // +0x5C
     PointerPool poolB;                                           // +0x1870: the meshes to draw (addToDraw)
     PointerPool poolC;                                           // +0x207C
-    uint32_t m2888 = 0;                                          // +0x2888
+    PointerPool* layerMeshes = nullptr;                          // +0x2888: the first layer's meshes: the array at +0x1870
     sead::ListImpl lists[5];                                     // +0x288C, 0xC apart
-    uint32_t m28C8 = 0;                                          // +0x28C8
+    sead::ListImpl* layerList = nullptr;                         // +0x28C8: the other layers' meshes: list 2 or 3
     uint32_t m28CC = 0;                                          // +0x28CC
     // The first stereo set (0x0051E5B8 and 0x0051E5D8 take its camera and projection). FIX (A): with no singleton or no
     // set, the original reads through null.

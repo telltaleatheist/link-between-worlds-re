@@ -73,6 +73,7 @@ import startup_resload  # noqa: E402
 import startup_archive  # noqa: E402
 import startup_frame_draw  # noqa: E402
 import startup_frame_end  # noqa: E402
+import startup_scene_steps  # noqa: E402
 import startup_prim  # noqa: E402
 import startup_romfs  # noqa: E402
 import startup_byaml  # noqa: E402
@@ -154,7 +155,7 @@ SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_ima
                          'tests/objects/effect_ops.h',
                          'tests/objects/startup_resload.py', 'tests/objects/startup_cull.py', 'tests/objects/cull_ops.h', 'tests/objects/resload_ops.h',
                          'tests/objects/startup_archive.py', 'tests/objects/archive_ops.h',
-                         'tests/objects/startup_prim.py', 'tests/objects/startup_frame_draw.py', 'tests/objects/frame_draw_ops.h', 'tests/objects/startup_frame_end.py', 'tests/objects/frame_end_ops.h', 'src/game/graphics/gpu_frame.h', 'tests/objects/prim_ops.h', 'tests/objects/prim_image.h',
+                         'tests/objects/startup_prim.py', 'tests/objects/startup_frame_draw.py', 'tests/objects/frame_draw_ops.h', 'tests/objects/startup_frame_end.py', 'tests/objects/frame_end_ops.h', 'tests/objects/startup_scene_steps.py', 'tests/objects/scene_steps_ops.h', 'src/game/graphics/gpu_frame.h', 'tests/objects/prim_ops.h', 'tests/objects/prim_image.h',
                          'src/game/graphics/primitive_renderer.h', 'src/game/sdk/gr_shader_full.h',
                          'src/game/sdk/gr_render_parts.h', 'src/game/sdk/gr_texture.h', 'src/game/sdk/h3d_model.h', 'src/game/sdk/h3d_animation.h', 'src/game/graphics/primitive_util.h',
                          'tests/objects/play_camera_read.py', 'tests/objects/play_camera_ops.h', 'src/game/common/play_camera.h', 'src/game/common/follow_view.h', 'tests/objects/startup_byaml.py', 'tests/objects/byaml_ops.h', 'tests/objects/course_read.py', 'tests/objects/course_ops.h', 'tests/objects/stage_read.py', 'tests/objects/stage_ops.h', 'tests/objects/kind_ready.py', 'tests/objects/kind_ops.h', 'tests/objects/camera_read.py', 'tests/objects/camera_ops.h', 'tests/objects/actor_make.py', 'tests/objects/actor_ops.h', 'tests/objects/quiet_actor.h', 'tests/objects/life_run.py', 'tests/objects/life_ops.h', 'src/game/common/stage_lookups.h', 'src/game/actor/area_change_clip.h', 'src/game/collision/shape.h', 'src/game/collision/collider.h', 'src/game/collision/collision_mgr.h', 'src/game/engine/sin_cos_table.h', 'src/game/engine/mtx_math.h', 'src/game/engine/vec_math.h', 'src/game/sound/actor_sounds.h', 'src/game/sead/unit_heap.h', 'src/game/sead/delegate_event.h', 'src/game/common/camera_area.h', 'src/game/common/stage_file.h', 'src/game/common/stage_object.h', 'src/game/common/entry_actor.h', 'src/game/common/actors.h', 'src/game/common/byaml_iter.h'] + ROM_SOURCES + ROM_HEADERS
@@ -212,9 +213,9 @@ NOT_PORTED = [0x0049F6F4,
               0x00489CA0,   # +0x2C, +0x30, +0x34 and +0x48 (file_device.cpp)
               # what each race runs as it ends (world_objects.cpp)
               0x00171C1C, 0x001720D0, 0x00171F08, 0x001718C8, 0x001721F4, 0x00171D64,
-              0x002C30E8, 0x0013066C, 0x002E39E8, 0x0012E048, 0x0012EC04,   # the scene's part of the render
+              0x00130160, 0x001304F0, 0x002FF5D0, 0x002E39E8, 0x0012E048, 0x0012EC04,   # the scene's part of the render
               0x001321B8, 0x001326D8, 0x00132784, 0x0012EA48,   # task's three draws (task_scene.cpp)
-              0x00130AA0, 0x0013117C, 0x00330388, 0x004AB5F0,
+              0x00330388, 0x004AB5F0,
               # what its calc calls: the effects' links and drawing, a menu's own input, and the parts of the cameras' (calc_parts.cpp)
               0x003524B0, 0x00352034, 0x003F8250, 0x004B9704, 0x004CEAF0, 0x00504804, 0x00564B90, 0x00169A80, 0x00168E9C,
               0x0039ADF0, 0x0039A96C, 0x001DD1C0, 0x0010DBB4,   # an area's own light, an actor told of it, an animator's (area_change.cpp)
@@ -238,7 +239,7 @@ NOT_PORTED = [0x0049F6F4,
               0x0019CDBC,   # the StreetPass managers' shadows from a save (streetpass.cpp)
               *startup_title.NOT_PORTED,   # the title's (file_select.cpp, save_handout.cpp)
               0x0010173C, 0x004C76D4,   # the HOME menu, POWER and the keyboard (app_framework.cpp); StreetPass after a sleep
-              0x0016B6A4, 0x002FE724, 0x00323A64]   # the end of a frame's lights (task_scene.cpp) and faders (fader_tasks.cpp)
+              0x002FE724, 0x00323A64]   # the end of a frame's lights (task_scene.cpp) and faders (fader_tasks.cpp)
 FRAME_SLOTS = (0x00323180, 0x0032259C, 0x00322880)   # its slots +0x68, +0x78 and +0x7C, which 'gframe' answers
 HOST_ENDIAN = 0x007166E0
 RUN_END = 0x004A13A8                                # the run's call of slot +0x2C, where the port stops
@@ -405,6 +406,7 @@ class _Original:
         self.archive = startup_archive.Archive(self, Fault)
         self.frame_draw = startup_frame_draw.FrameDrawOps(self)
         self.frame_end = startup_frame_end.FrameEndOps(self)
+        self.scene_steps = startup_scene_steps.SceneStepsOps(self)
         self.prim = startup_prim.PrimOps(self, NAME, HEAP_MGR_PTR, DEVICE, DEVICE_SIZE, ROOTS, Fault)
         self.byaml = startup_byaml.ByamlOps(self, HEAP_MGR_PTR)
         self.course = course_read.CourseOps(self, NAME, HEAP_MGR_PTR, DEVICE, DEVICE_SIZE)
@@ -1205,6 +1207,8 @@ class _Original:
             return self.frame_draw.op(kind, rest)
         if kind in startup_frame_end.OPS:   # startup_frame_end.py
             return self.frame_end.op(kind, rest)
+        if kind in startup_scene_steps.OPS:   # startup_scene_steps.py
+            return self.scene_steps.op(kind, rest)
         if kind in startup_prim.OPS:   # startup_prim.py
             return self.prim.op(kind, rest)
         if kind in startup_soundcmd.OPS:   # startup_soundcmd.py
