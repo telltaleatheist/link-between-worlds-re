@@ -920,7 +920,7 @@ and 1,322 point into the game's data) and numbers (`docs/64bit.md`). The rule fo
 tests from `ALBW_CODE_BIN`; each word is put together a byte at a time. Code that needs a table reads it there, and with
 none loaded the program stops. Nothing copied from the game's bytes goes in git (decision #876): a table may be in our
 source only when our code computes it (a ported static initializer or a formula) and a test shows it matches the
-original bit for bit. It holds sead's atan table (0x006C53D8, ALBW-150) and nn::snd's reverb's default filter sizes
+original bit for bit. It holds sead's atan table (0x006C53D8, ALBW-150), its sine and cosine table (0x006C3AB8, 256 rows) and nn::snd's reverb's default filter sizes
 (0x00716150, three words), which the game's DSP reverb and the platform's mixer both read (ALBW-151), and the effect
 library's 71 lists of unit points (the table at 0x00716338 into the block at 0x006B4D88), which particle shapes 5 and 6
 read (docs/effects.md, "The shapes"), and the two tables that turn a stage file's entry into an actor (0x0069E248 and

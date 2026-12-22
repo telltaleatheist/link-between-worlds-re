@@ -11,6 +11,7 @@
 
 #include "crt/arm_float.h"
 #include "game/app/app_framework.h"
+#include "game/common/play_camera.h"
 #include "game/sdk/ctr_host.h"
 #include "game/sound/sound_library.h"
 #include "game/sound/sound_parts.h"
@@ -61,7 +62,7 @@ int main() {
     snd::Part10CAAC data;
     system->part24->part140 = &data;
     snd::Part1064F8& owner = *system->part34;   // its +0x18 is the game's engine, bound to it as on the 3DS
-    static int viewBox = 0;
+    alignas(albw::PlayCamera) static unsigned char camera[sizeof(albw::PlayCamera)];   // only whether there is one is read
     snd::Angles10C4E4 plain;
 
     std::string line;
@@ -72,7 +73,7 @@ int main() {
         const uint32_t flags = r.next();
         const uint32_t id = r.next();
         gUser = r.next();
-        snd::gView00708998 = r.next() ? &viewBox : nullptr;
+        albw::PlayCamera::sInstance = r.next() ? reinterpret_cast<albw::PlayCamera*>(camera) : nullptr;
         owner.mA2 = uint8_t(r.next());
         snd::Part109D78& game = *owner.part18;
         snd::Angles10C4E4& engine = (kind == 1 || kind == 2) ? static_cast<snd::Angles10C4E4&>(game) : plain;

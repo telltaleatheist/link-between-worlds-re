@@ -81,6 +81,7 @@ import kind_ready  # noqa: E402
 import actor_make  # noqa: E402
 import life_run  # noqa: E402
 import camera_read  # noqa: E402
+import play_camera_read  # noqa: E402
 import gpumem_run  # noqa: E402
 import ctr_kernel  # noqa: E402
 
@@ -96,7 +97,7 @@ GAME = ['src/game/app/app_framework.cpp', 'src/game/app/engine_singleton.cpp', '
         'src/game/sead/task.cpp', 'src/game/sead/task_mgr.cpp', 'src/game/sead/task_scene.cpp',
         'src/game/sead/thread.cpp',
         'src/game/common/state_mgr.cpp', 'src/game/sound/music_machines.cpp', 'src/game/sound/sound_parts.cpp', 'src/game/sound/sound_3d.cpp', 'src/game/sound/sound_commands.cpp', 'src/game/sound/music_choice.cpp', 'src/game/sound/music_machine2.cpp', 'src/game/sound/music_machine3_frames.cpp', 'src/game/sound/music_machine1_dungeons.cpp', 'src/game/sound/music_machine1_field.cpp', 'src/game/sound/sound_entries.cpp', 'src/game/sound/sound_pause.cpp', 'src/game/sound/scene_sound.cpp', 'src/game/common/actors.cpp', 'src/game/common/object_00709df8.cpp',
-        'src/game/common/world_objects.cpp', 'src/game/common/map_course.cpp', 'src/game/common/kind_ready.cpp', 'src/game/common/stage_file.cpp', 'src/game/common/stage_object.cpp', 'src/game/common/stage_entries.cpp', 'src/game/common/camera_area.cpp', 'src/game/common/actor_queue.cpp', 'src/game/common/entry_actor.cpp', 'src/game/common/byaml_iter.cpp',
+        'src/game/common/world_objects.cpp', 'src/game/common/map_course.cpp', 'src/game/common/kind_ready.cpp', 'src/game/common/stage_file.cpp', 'src/game/common/stage_object.cpp', 'src/game/common/stage_entries.cpp', 'src/game/common/camera_area.cpp', 'src/game/common/play_camera.cpp', 'src/game/common/follow_view.cpp', 'src/game/common/actor_queue.cpp', 'src/game/common/entry_actor.cpp', 'src/game/common/byaml_iter.cpp',
         'src/game/common/actors_start.cpp', 'src/game/common/stage_lookups.cpp', 'src/game/actor/actor.cpp', 'src/game/actor/area_change_clip.cpp', 'src/game/collision/shape.cpp', 'src/game/collision/collider.cpp', 'src/game/collision/collision_mgr.cpp', 'src/game/engine/sin_cos_table.cpp', 'src/game/sound/actor_sounds.cpp', 'src/game/demo/demo.cpp', 'src/game/crt/runtime_leaves.cpp',
         'src/game/common/bit_flags.cpp', 'src/game/globals/globals.cpp',
         'src/game/sound/sound_system.cpp', 'src/game/sound/sound_effects.cpp', 'src/game/sound/sound_library.cpp',
@@ -120,7 +121,7 @@ CLI_SOURCES = ['tests/objects/startup_cli.cpp', 'tests/objects/tasks_image.cpp',
                'tests/objects/render_ops.cpp', 'tests/objects/effect_ops.cpp',
                'tests/objects/resload_ops.cpp', 'tests/objects/archive_ops.cpp', 'tests/objects/prim_ops.cpp',
                'tests/objects/byaml_ops.cpp', 'tests/objects/course_ops.cpp', 'tests/objects/stage_ops.cpp',
-               'tests/objects/kind_ops.cpp', 'tests/objects/camera_ops.cpp', 'tests/objects/actor_ops.cpp', 'tests/objects/life_ops.cpp'] + GAME
+               'tests/objects/kind_ops.cpp', 'tests/objects/camera_ops.cpp', 'tests/objects/play_camera_ops.cpp', 'tests/objects/actor_ops.cpp', 'tests/objects/life_ops.cpp'] + GAME
 SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_image.h', 'tests/objects/asset_image.h', 'tests/objects/bch_image.h', 'tests/objects/instance_image.h', 'src/game/sead/delegate.h',
                          'tests/objects/block_compare.py', 'tests/objects/startup_run.py', 'tests/objects/build_cache.py', 'tests/native/quiet_faults.h', 'tests/objects/objects_run.py',
                          'src/game/app/app_framework.h', 'src/game/app/engine_singleton.h', 'src/game/app/game_input.h', 'src/game/app/game_threads.h', 'src/game/app/save_data.h', 'src/game/app/streetpass.h', 'src/game/common/crc_table.h', 'src/game/app/main_singletons.h',
@@ -155,7 +156,7 @@ SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_ima
                          'tests/objects/startup_prim.py', 'tests/objects/startup_frame_draw.py', 'tests/objects/frame_draw_ops.h', 'tests/objects/startup_frame_end.py', 'tests/objects/frame_end_ops.h', 'src/game/graphics/gpu_frame.h', 'tests/objects/prim_ops.h', 'tests/objects/prim_image.h',
                          'src/game/graphics/primitive_renderer.h', 'src/game/sdk/gr_shader_full.h',
                          'src/game/sdk/gr_render_parts.h', 'src/game/sdk/gr_texture.h', 'src/game/sdk/h3d_model.h', 'src/game/sdk/h3d_animation.h', 'src/game/graphics/primitive_util.h',
-                         'tests/objects/startup_byaml.py', 'tests/objects/byaml_ops.h', 'tests/objects/course_read.py', 'tests/objects/course_ops.h', 'tests/objects/stage_read.py', 'tests/objects/stage_ops.h', 'tests/objects/kind_ready.py', 'tests/objects/kind_ops.h', 'tests/objects/camera_read.py', 'tests/objects/camera_ops.h', 'tests/objects/actor_make.py', 'tests/objects/actor_ops.h', 'tests/objects/quiet_actor.h', 'tests/objects/life_run.py', 'tests/objects/life_ops.h', 'src/game/common/stage_lookups.h', 'src/game/common/game_view.h', 'src/game/actor/area_change_clip.h', 'src/game/collision/shape.h', 'src/game/collision/collider.h', 'src/game/collision/collision_mgr.h', 'src/game/engine/sin_cos_table.h', 'src/game/engine/mtx_math.h', 'src/game/engine/vec_math.h', 'src/game/sound/actor_sounds.h', 'src/game/sead/unit_heap.h', 'src/game/sead/delegate_event.h', 'src/game/common/camera_area.h', 'src/game/common/stage_file.h', 'src/game/common/stage_object.h', 'src/game/common/entry_actor.h', 'src/game/common/actors.h', 'src/game/common/byaml_iter.h'] + ROM_SOURCES + ROM_HEADERS
+                         'tests/objects/play_camera_read.py', 'tests/objects/play_camera_ops.h', 'src/game/common/play_camera.h', 'src/game/common/follow_view.h', 'tests/objects/startup_byaml.py', 'tests/objects/byaml_ops.h', 'tests/objects/course_read.py', 'tests/objects/course_ops.h', 'tests/objects/stage_read.py', 'tests/objects/stage_ops.h', 'tests/objects/kind_ready.py', 'tests/objects/kind_ops.h', 'tests/objects/camera_read.py', 'tests/objects/camera_ops.h', 'tests/objects/actor_make.py', 'tests/objects/actor_ops.h', 'tests/objects/quiet_actor.h', 'tests/objects/life_run.py', 'tests/objects/life_ops.h', 'src/game/common/stage_lookups.h', 'src/game/actor/area_change_clip.h', 'src/game/collision/shape.h', 'src/game/collision/collider.h', 'src/game/collision/collision_mgr.h', 'src/game/engine/sin_cos_table.h', 'src/game/engine/mtx_math.h', 'src/game/engine/vec_math.h', 'src/game/sound/actor_sounds.h', 'src/game/sead/unit_heap.h', 'src/game/sead/delegate_event.h', 'src/game/common/camera_area.h', 'src/game/common/stage_file.h', 'src/game/common/stage_object.h', 'src/game/common/entry_actor.h', 'src/game/common/actors.h', 'src/game/common/byaml_iter.h'] + ROM_SOURCES + ROM_HEADERS
 
 EXIT_NOT_PORTED, EXIT_ORIGINAL_FAULTS, EXIT_GAME_STOPPED, EXIT_ALL_THREADS_WAIT = 90, 91, 92, 94   # not_ported.h's
 MAIN, STOP = 0x00100F68, 0x00101288   # the framework's run (slot +0x10), not taken
@@ -408,6 +409,7 @@ class _Original:
         self.stage = stage_read.StageOps(self)
         self.kinds = kind_ready.KindOps(self, HEAP_MGR_PTR)
         self.cameras = camera_read.CameraOps(self)
+        self.play_camera = play_camera_read.PlayCameraOps(self)
         self.actors = actor_make.ActorOps(self)
         self.life = life_run.LifeOps(self)
         self.gfx = startup_gfx.GfxStart(o, self.u32, ROOTS, DEVICE, DEVICE_SIZE, lambda text: self.calls.append(text),
@@ -1193,6 +1195,8 @@ class _Original:
             return self.kinds.op(kind, rest)
         if kind in camera_read.OPS:   # camera_read.py
             return self.cameras.op(kind, rest)
+        if kind in play_camera_read.OPS:   # play_camera_read.py
+            return self.play_camera.op(kind, rest)
         if kind in actor_make.OPS:   # actor_make.py
             return self.actors.op(kind, rest)
         if kind in life_run.OPS:   # life_run.py

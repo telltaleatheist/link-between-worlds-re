@@ -1,0 +1,270 @@
+"""The play camera (src/game/common/play_camera.cpp, follow_view.cpp) on the original's side of startup_run.py, after main;
+tests/objects/play_camera_ops.cpp runs ours. The rooms are those of stage_read.py's 'tstage', with camera_read.py's areas and
+place, and the camera is made in the heap of course_read.py's 'jheap', its free bytes cleared, so what the original leaves unset
+reads 0. Numbers are hex, floats their bits.
+
+  'pvscreen x0 y0 x1 y1'   the render task has a top viewport of these corners; 'pvscreen none|bare': no render task; none in it.
+                           It runs the static initializers of the words the camera reads too, which the tests' boot leaves out
+  'pvrender [w]'           a render singleton whose top camera set is cleared, w its +0x2C8; 'pvrender none|bare': no singleton; no set
+  'pvrow now|own|flat|field v ...'   the ten words of a row of the values at 0x00708A50; 'pvrow none': none there
+  'pvlink [k=v ...]'       Link (0x0070FB60), upright but for what is given (LINK_FIELDS); 'pvlink no k': that part of him is not there
+  'pvtell'                 0x0052E94C: what he tells the camera
+  'pvmake'                 0x004ED408 with none made; 'pvagain' with one there
+  'pvdrop [old]'           0x004ED47C on its disposer, or on that of the one before it
+  'pvput k v'              the field k (FIELDS) is v
+  'pvback'                 0x004ED394
+  'pvplace'                0x004ED2F4
+  'pvkind'                 0x004ED868
+  'pvgo yaw [floor]'       0x0034F5B8 on the first view with what Link tells, or that room's floor
+  'pvreset yaw'            0x0034CC9C on it. 'pvflat': 0x0034E344
+  'pvhold x y z f f f d [l l l]'   0x003517A4: a place, the one followed, the distance, the last place
+  'pvlead held flags|-'    0x005581D4 on its +0x44
+  'pveye first d'          0x0034DF14 with the view's pose
+  'pvmore moving'          0x005548EC
+  'pvshow [proj|look]'     0x0013080C and 0x0012FD38 with the view's, or one of them
+  'pvaround x y z p y d', 'pvnear v v v g g g ratio least most', 'pvangle x z'   0x004D7FBC, 0x004D838C, 0x004904CC
+  'pvstack count start poses vectors [n ...]'   the ring of views has `count` stand-ins from `start` on, the first of them the last
+                           made, then 0x001E89AC: each stand-in left takes the next n (0) off the count itself. What was called
+                           on which, and the words after
+  'pvfull n'               the ring of views holds n at most
+  'pvwatch'                a stop from here on prints the camera as it is at the stop
+"""
+import struct
+
+import arm_original
+import stage_read
+
+OPS = ('pvscreen', 'pvrender', 'pvrow', 'pvlink', 'pvtell', 'pvmake', 'pvagain', 'pvdrop', 'pvput', 'pvback', 'pvplace', 'pvkind',
+       'pvgo', 'pvreset', 'pvflat', 'pvhold', 'pvlead', 'pveye', 'pvmore', 'pvshow', 'pvaround', 'pvnear', 'pvangle', 'pvstack',
+       'pvfull', 'pvwatch')
+AT = arm_original.HEAP + 0x360000   # apart from the other modules' areas
+VALUES, TASK, SCREEN, SUBJECT, ARGS = AT, AT + 0x800, AT + 0xA00, AT + 0xB00, AT + 0xC00
+SINGLETON, SET, SET_SIZE = AT + 0x1000, AT + 0x4000, 0x80C
+LINK, PLAYER, PART18, PART28 = AT + 0x5000, AT + 0x5100, AT + 0x5800, AT + 0x5E00
+PART5FC, PART604, PART614, PART618 = AT + 0x5E80, AT + 0x5F00, AT + 0x6300, AT + 0x6380
+STUB_TABLE, STUB_LEAVE, STUB_RESUME = AT + 0x7000, AT + 0x7100, AT + 0x7110
+CAMERA, DISPOSER, VALUES_PTR, TASK_PTR, SINGLETON_PTR, LINK_PTR = 0x00708998, 0x0070899C, 0x00708A50, 0x00712F70, 0x0070B960, 0x0070FB60
+CREATE, DROP, BACK, PLACE, KIND, TELL = 0x004ED408, 0x004ED47C, 0x004ED394, 0x004ED2F4, 0x004ED868, 0x0052E94C
+GO, RESET, FLAT, HOLD, LEAD, EYE, MORE = 0x0034F5B8, 0x0034CC9C, 0x0034E344, 0x003517A4, 0x005581D4, 0x0034DF14, 0x005548EC
+SHOW_PROJECTION, SHOW_LOOK, AROUND, NEAR, ANGLE, LEAVE_ALL = 0x0013080C, 0x0012FD38, 0x004D7FBC, 0x004D838C, 0x004904CC, 0x001E89AC
+INITIALIZERS = (0x005A3F14, 0x005EE298, 0x005E32F8)   # the words at 0x00708948, 0x00708920 and 0x00710DA8: stores only
+STOPS = (0x0034F534, 0x0034F96C, 0x0034F760, 0x003516F4, 0x00670D14, 0x0066FA50)
+SIZES = {'camera': 0x100, 'view': 0x1F8, 'shakes': 0x44, 'states': 0xF0C}
+STATE_SIZE = 0x2D0
+ROWS = {'now': 0x10, 'own': 0x538, 'flat': 0x560, 'field': 0x588}
+LINK_FIELDS = {'flat': (PART28 + 4, 'I'), 'fx': (PART28 + 8, 'I'), 'fz': (PART28 + 0x10, 'I'), 'own': (PLAYER + 0x5B0, 'I'),
+               'p24': (PART5FC + 0x24, 'I'), 'p2c': (PART5FC + 0x2C, 'I'), 't5c': (PART604 + 0x5C, 'I'), 't324': (PART604 + 0x324, 'B'),
+               't328': (PART604 + 0x328, 'H'), 'kind': (PART614 + 0x42, 'H'), 'z2c': (PART618 + 0x2C, 'B'), 'px': (PART618 + 0x14, 'I'),
+               'py': (PART618 + 0x18, 'I'), 'pz': (PART618 + 0x1C, 'I'), 'a3dc': (PLAYER + 0x3DC, 'I'), 'a3e4': (PLAYER + 0x3E4, 'I'),
+               'way': (PLAYER + 0x3E8, 'I'), 'v0': (PART18 + 0x4E4, 'I'), 'v1': (PART18 + 0x4E8, 'I'), 'v2': (PART18 + 0x4EC, 'I')}
+LINK_PARTS = {'link': LINK_PTR, 'part18': LINK + 0x18, 'part28': LINK + 0x28, 'player': LINK + 0x10, 'part5fc': PLAYER + 0x5FC,
+              'part604': PLAYER + 0x604, 'part614': PLAYER + 0x614, 'part618': PLAYER + 0x618}
+# a field: (the object, its offset, its width). c the camera, v its view, s its states, f the first of them
+FIELDS = {'more': ('c', 0x80, 'I'), 'm84': ('c', 0x84, 'I'), 'free': ('c', 0x95, 'B'), 'e1': ('c', 0xE1, 'B'), 'e2': ('c', 0xE2, 'B'),
+          'a3': ('c', 0xAC, 'I'), 'c7': ('c', 0xDC, 'I'), 'view': ('c', 0x18, 'I'), 'row': ('c', 0x10, 'I'),
+          'v10c': ('v', 0x10C, 'I'), 'v110': ('v', 0x110, 'I'), 'look': ('v', 0x118, 'I'), 'shakes': ('v', 0x184, 'I'),
+          'states': ('v', 0x1C8, 'I'), 'buffer': ('s', 0xE24, 'I'), 'start': ('s', 0xE2C, 'I'), 'id': ('s', 0x10, 'I'), 'poses': ('s', 0xEB4, 'I'), 'vectors': ('s', 0xEF4, 'I'),
+          'pitch': ('f', 8, 'I'), 'yaw': ('f', 0xC, 'I'), 'flat': ('f', 0x20, 'B'), 'm22': ('f', 0x22, 'B'), 'height': ('f', 0x24, 'I'),
+          'now0': ('f', 0x44, 'I'), 'now1': ('f', 0x48, 'I'), 'now2': ('f', 0x4C, 'I'), 'm58': ('f', 0x58, 'B'), 'room': ('f', 0x5C, 'H'),
+          'in0': ('f', 0x6C, 'I'), 'in1': ('f', 0x70, 'I'), 'in2': ('f', 0x74, 'I'), 'too0': ('f', 0x78, 'I'), 'too1': ('f', 0x7C, 'I'),
+          'too2': ('f', 0x80, 'I'), 'lim0': ('f', 0x84, 'I'), 'lim1': ('f', 0x88, 'I'), 'lim2': ('f', 0x8C, 'I'), 'm104': ('f', 0x104, 'I'),
+          'step': ('f', 0x110, 'I'), 'from': ('f', 0x114, 'I'), 'steps': ('f', 0x120, 'I'), 'too': ('f', 0x133, 'B'), 'm137': ('f', 0x137, 'B'),
+          'held0': ('f', 0x198, 'I'), 'held2': ('f', 0x1A0, 'I'), 'above': ('f', 0x24A, 'B'), 'm250': ('f', 0x250, 'B'),
+          'm264': ('f', 0x264, 'I'), 'moved0': ('f', 0x290, 'I'), 'm29e': ('f', 0x29E, 'H'), 'm2a0': ('f', 0x2A0, 'B'),
+          'm2a1': ('f', 0x2A1, 'B'), 'm2c8': ('f', 0x2C8, 'I')}
+BUDGET = 40_000_000
+
+
+class PlayCameraOps:
+    def __init__(self, orig):
+        from unicorn import UC_HOOK_CODE
+        self.orig = orig
+        self.made, self.log, self.taken, self.watching = [], [], [], False
+        for a in STOPS:
+            orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, orig._not_ported, None, a, a))
+        for a in (STUB_LEAVE, STUB_RESUME):
+            orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, self._stub, None, a, a))
+
+    def _stub(self, uc, pc, size, user):
+        o = self.orig
+        states = self._object('s')
+        slot = (o.reg(0) - states - 0x14) // STATE_SIZE
+        self.log.append(('leave' if pc == STUB_LEAVE else 'resume') + '%x' % slot)
+        if pc == STUB_LEAVE and self.taken:
+            o.put(states + 0xE30, o.u32(states + 0xE30) - self.taken.pop(0))
+
+    def _object(self, which):
+        u = self.orig.u32
+        at = u(CAMERA)
+        if which == 'c':
+            return at
+        at = u(at + 0x18)
+        if which == 'v':
+            return at
+        at = u(at + 0x1C8)
+        return at if which == 's' else at + 0x14
+
+    def _all(self):
+        """The camera and what it made, and what the top camera set was given."""
+        o = self.orig
+        u, read = o.u32, o.o.read
+        pieces = [(SET + 0x10, read(SET + 0x10, 0x58)), (SET + 0x68, read(SET + 0x68, 0xB8)), (SET + 0x2C8, read(SET + 0x2C8, 4))]
+        camera = u(CAMERA)
+        view = u(camera + 0x18) if camera else 0
+        for name, at in (('camera', camera), ('view', view), ('shakes', view and u(view + 0x184)), ('states', view and u(view + 0x1C8))):
+            if at:
+                pieces.append((at, read(at, SIZES[name])))
+        return o.course._whole(pieces)
+
+    def op(self, kind, rest):
+        o = self.orig
+        try:
+            return self._op(kind, rest)
+        except Exception as e:
+            if self.watching and type(e).__name__ == 'Fault':
+                o.stop_line = ('-', self._all())
+            raise
+
+    def _op(self, kind, rest):
+        o = self.orig
+        w = rest.split()
+        heaps = [o.course.heap] if o.course.heap else []
+        words = [int(e, 16) if all(c in '0123456789abcdef' for c in e) else 0 for e in w]
+        got = lambda a, n: ','.join('%x' % v for v in struct.unpack('<%dI' % n, o.o.read(a, 4 * n)))
+
+        def shown(answer='-'):
+            o.bl = self._all()
+            return answer, heaps, False
+
+        if kind == 'pvscreen':
+            for a in INITIALIZERS:
+                o.call(a, [])
+            o.o.write(TASK, bytes(0x300))
+            o.put(TASK_PTR, 0 if w[0] == 'none' else TASK)
+            if w[0] not in ('none', 'bare'):
+                o.put(TASK + 0x1B0, SCREEN)
+                o.o.write(SCREEN + 4, struct.pack('<4I', *words))
+            return '-', [], False
+        if kind == 'pvrender':
+            o.o.write(SET, bytes(SET_SIZE))
+            o.put(SINGLETON + 0x28D0, 0 if w == ['bare'] else SET)
+            o.put(SINGLETON_PTR, 0 if w == ['none'] else SINGLETON)
+            if w and w[0] not in ('none', 'bare'):
+                o.put(SET + 0x2C8, words[0])
+            return '-', [], False
+        if kind == 'pvrow':
+            o.put(VALUES_PTR, 0 if w[0] == 'none' else VALUES)
+            if w[0] != 'none':
+                o.o.write(VALUES + ROWS[w[0]], struct.pack('<10I', *words[1:]))
+            return '-', [], False
+        if kind == 'pvlink':
+            if w and w[0] == 'no':
+                o.put(LINK_PARTS[w[1]], 0)
+                return '-', [], False
+            o.o.write(LINK, bytes(0x1400))
+            for name, to in (('link', LINK), ('part18', PART18), ('part28', PART28), ('player', PLAYER), ('part5fc', PART5FC),
+                             ('part604', PART604), ('part614', PART614), ('part618', PART618)):
+                o.put(LINK_PARTS[name], to)
+            for field in ['flat=3f800000', 'own=3f800000'] + w:
+                name, _, v = field.partition('=')
+                at, width = LINK_FIELDS[name]
+                o.o.write(at, struct.pack('<' + width, int(v, 16)))
+            return '-', [], False
+        if kind == 'pvtell':
+            o.o.write(SUBJECT, bytes(0x34))
+            o.call(TELL, [o.u32(LINK_PTR), SUBJECT])
+            s = o.o.read(SUBJECT, 0x34)
+            return ','.join('%x' % v for v in struct.unpack('<B3x6I2H3IB', s[:0x2D])), [], False
+        if kind in ('pvmake', 'pvagain'):
+            if kind == 'pvmake':
+                o.o.write(CAMERA, bytes(8))
+            r = o.course._in_heap(lambda: o.call(CREATE, [o.course.heap], budget=BUDGET))
+            if r:
+                self.made.append(r)
+            return shown('%x,%x,%x' % (r, o.u32(CAMERA), o.u32(DISPOSER)))
+        if kind == 'pvdrop':
+            o.call(DROP, [self.made[-2] if w else o.u32(DISPOSER)])
+            return '%x,%x' % (o.u32(CAMERA), 1 if o.u32(DISPOSER) else 0), heaps, False
+        if kind == 'pvput':
+            which, off, width = FIELDS[w[0]]
+            o.o.write(self._object(which) + off, struct.pack('<' + width, words[1]))
+            return '-', [], False
+        if kind == 'pvback':
+            o.call(BACK, [o.u32(CAMERA)])
+            return shown()
+        if kind == 'pvplace':
+            o.call(PLACE, [o.u32(CAMERA)], budget=BUDGET)
+            return shown()
+        if kind == 'pvkind':
+            return '%x' % o.call(KIND, []), [], False
+        view, first = self._object('v') if o.u32(CAMERA) else 0, 0
+        if view and o.u32(view + 0x1C8):
+            first = self._object('f')
+        if kind == 'pvgo':
+            o.o.write(SUBJECT, bytes(0x34))
+            o.call(TELL, [o.u32(LINK_PTR), SUBJECT])
+            if len(w) > 1:
+                o.put(SUBJECT + 0x28, words[1])
+            o.call(GO, [first, view + 0xC8, words[0], SUBJECT], budget=BUDGET)
+            return shown()
+        if kind == 'pvreset':
+            o.call(RESET, [first, words[0]])
+            return shown()
+        if kind == 'pvflat':
+            o.call(FLAT, [first])
+            return shown()
+        if kind == 'pvhold':
+            o.o.write(ARGS, struct.pack('<9I', *(words[:6] + (words[7:] or [0, 0, 0]))))
+            o.call(HOLD, [first, ARGS, ARGS + 0xC, ARGS + 0x18 if len(w) > 7 else 0], [words[6]], budget=BUDGET)
+            return shown(got(ARGS, 9))
+        if kind == 'pvlead':
+            o.o.write(ARGS, bytes(12) + struct.pack('<I', words[1]))
+            o.call(LEAD, [first + 0x44, ARGS, words[0], 0 if w[1] == '-' else ARGS + 12])
+            return got(ARGS, 4), [], False
+        if kind == 'pveye':
+            o.call(EYE, [first, view + 0xC8, 0, words[0], 1], [words[1]])
+            return shown()
+        if kind == 'pvmore':
+            o.call(MORE, [first, words[0]])
+            return '%x' % o.uc.reg_read(o.A.UC_ARM_REG_S0), [], False
+        if kind == 'pvshow':
+            for name, call, off in (('proj', SHOW_PROJECTION, 0x10), ('look', SHOW_LOOK, 0x114)):
+                if not w or w[0] == name:
+                    o.call(call, [o.u32(SINGLETON_PTR), view + off])
+            return shown()
+        if kind == 'pvaround':
+            o.o.write(ARGS, bytes(12) + struct.pack('<3I', *words[:3]))
+            o.call(AROUND, [ARGS, ARGS + 12, words[3], words[4]], [words[5]])
+            return got(ARGS, 3), [], False
+        if kind == 'pvnear':
+            o.o.write(ARGS, struct.pack('<6I', *words[:6]))
+            r = o.call(NEAR, [ARGS, ARGS + 12], words[6:9])
+            return '%x,' % r + got(ARGS, 3), [], False
+        if kind == 'pvangle':
+            return '%x' % o.call(ANGLE, [], words), [], False
+        states = self._object('s')
+        if kind == 'pvfull':
+            o.put(states + 0xE28, words[0])
+            return '-', [], False
+        if kind == 'pvwatch':
+            self.watching = True
+            return '-', [], False
+        # 'pvstack'
+        o.o.write(STUB_TABLE, struct.pack('<6I', 0, 0, STUB_LEAVE, 0, 0, STUB_RESUME))
+        o.o.write(STUB_LEAVE, struct.pack('<8I', *[0xE12FFF1E] * 8))   # bx lr
+        for i in range(5):
+            o.put(states + 0x14 + STATE_SIZE * i, STUB_TABLE)
+        count, start = words[0], words[1]
+        o.put(states + 0xE2C, start)
+        o.put(states + 0xE30, count)
+        o.put(states + 0xE34, states + 0x14 + STATE_SIZE * ((start + count - 1) % 5) if count else 0)
+        o.put(states + 0xEB4, words[2])
+        o.put(states + 0xEF4, words[3])
+        if w[4:5] == ['none']:
+            o.put(states + 0xE34, 0)
+        self.log.clear()
+        self.taken[:] = [] if w[4:5] == ['none'] else words[4:]
+        o.call(LEAVE_ALL, [states])
+        now = o.u32(states + 0xE34)
+        return '%s;%x,%s,%x,%x' % (' '.join(self.log), o.u32(states + 0xE30), '%x' % ((now - states - 0x14) // STATE_SIZE) if now else '-',
+                                   o.u32(states + 0xEB4), o.u32(states + 0xEF4)), [], False

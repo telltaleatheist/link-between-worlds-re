@@ -2,10 +2,10 @@
 // 0x006C7D70), decompiled by hand. docs/stages.md, "What an actor is made of".
 #include "crt/arm_arith.h"
 #include "game/common/actors.h"
-#include "game/common/game_view.h"
 #include "game/common/not_ported.h"
 #include "game/common/object_00709df8.h"
 #include "game/common/object_0070a500.h"
+#include "game/common/play_camera.h"
 #include "game/common/stage_lookups.h"
 #include "game/collision/collision_mgr.h"
 #include "game/engine/mtx_math.h"
@@ -156,13 +156,13 @@ void Actor006F64F4::goAway(int32_t how, uint32_t number) {
 bool Actor006F64F4::inView() {
     if (albw_fcmp_lo(m3AC, 0.0f))
         return true;
-    const Object00708998* const view = Object00708998::instance();
-    if (!view)   // FIX (A): docs/fixes.md
-        originalFaults(0x0014F7BC, "no view at 0x00708998");
-    if (!view->m18)   // FIX (A): docs/fixes.md
-        originalFaults(0x00115CA8, "a view with no camera: its matrix read through null");
+    const PlayCamera* const camera = PlayCamera::sInstance;
+    if (!camera)   // FIX (A): docs/fixes.md
+        originalFaults(0x0014F7BC, "no play camera");
+    if (!camera->view)   // FIX (A): docs/fixes.md
+        originalFaults(0x00115CA8, "the play camera with no view: its matrix read through null");
     float seen[3];
-    mtx34_transform_point_copy(seen, view->m18->matrix, m3D0);                         // 0x0051D588
+    mtx34_transform_point_copy(seen, camera->view->lookAt.view, m3D0);                         // 0x0051D588
     const float distance = albw_vfp_mla(seen[0] * seen[0], seen[1], seen[1]);
     if (albw_fcmp_gt(distance, m3AC))
         return false;

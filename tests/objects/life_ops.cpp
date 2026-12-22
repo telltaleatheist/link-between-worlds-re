@@ -17,7 +17,7 @@
 #include "game/app/resource_root.h"
 #include "game/collision/collision_mgr.h"
 #include "game/common/actors.h"
-#include "game/common/game_view.h"
+#include "game/common/play_camera.h"
 #include "game/common/object_00709df8.h"
 #include "game/common/object_0070a500.h"
 #include "game/common/stage_lookups.h"
@@ -133,8 +133,8 @@ std::vector<std::pair<const albw::PlaceFlagGroup*, uint32_t>> gGroups;   // each
 std::unique_ptr<CollisionMgr> gMgr;
 std::array<std::unique_ptr<Target>, 12> gTargets;
 sead::DelegateEvent<uint32_t> gTold;
-albw::Object00708998 gView;
-albw::Object00708998::Part18 gCamera;
+alignas(albw::PlayCamera) unsigned char gCamera[sizeof(albw::PlayCamera)];   // only its view, and that one's matrix, are read
+alignas(albw::CameraView) unsigned char gView[sizeof(albw::CameraView)];
 albw::Object0070FB60 gLink;
 albw::Object0070FB60::Part1C gLinkPlace;
 albw::PlaceFlagList* gLists[16];
@@ -670,10 +670,12 @@ bool lifeOp(const std::string& text, std::string& answer, std::string& blocks, s
         albw::Object00709DF8::sInstance->m6A = uint16_t(x(1));
         return true;
     } else if (op == "lvview") {
-        albw::sound::gView00708998 = w.at(0) == "none" ? nullptr : &gView;
-        gView.m18 = w[0] == "bare" ? nullptr : &gCamera;
+        auto* const camera = reinterpret_cast<albw::PlayCamera*>(gCamera);
+        auto* const view = reinterpret_cast<albw::CameraView*>(gView);
+        albw::PlayCamera::sInstance = w.at(0) == "none" ? nullptr : camera;
+        camera->view = w[0] == "bare" ? nullptr : view;
         if (w.size() > 1)
-            words(w, 0, gCamera.matrix, 12);
+            words(w, 0, view->lookAt.view, 12);
         return true;
     } else if (op == "lvfx") {
         setUpEffects(w);

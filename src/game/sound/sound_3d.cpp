@@ -8,6 +8,7 @@
 #include "../../crt/arm_mathf.h"
 #include "game/common/game_tables.h"
 #include "game/common/not_ported.h"
+#include "game/common/play_camera.h"
 #include "game/engine/mtx_math.h"
 #include "game/engine/vec_math.h"
 #include "game/sound/sound_parts.h"
@@ -15,8 +16,6 @@
 
 namespace albw {
 namespace sound {
-
-const void* gView00708998 = nullptr;
 
 namespace {
 
@@ -312,7 +311,7 @@ void Angles10C4E4::updateAmbientParam(const Part10C51C& manager, const Sound3DPa
 // 0x002569FC
 void Part109D78::updateAmbientParam(const Part10C51C& manager, const Sound3DParam& arg, uint32_t id, uint32_t flags,
                                     AmbientParam& out) {
-    if (!gView00708998) {
+    if (!PlayCamera::sInstance) {
         out.volume = 0.0f;
         return;
     }

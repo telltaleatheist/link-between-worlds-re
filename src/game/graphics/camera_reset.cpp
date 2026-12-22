@@ -10,6 +10,7 @@
 #include "game/engine/mtx_math.h"
 #include "game/engine/projection_math.h"
 #include "game/engine/vec_math.h"
+#include "game/graphics/render_singleton.h"
 #include "game/graphics/viewport.h"
 #include "game/sead/task_scene.h"
 
@@ -243,6 +244,23 @@ void CameraSet::updateProjection() {
 void StereoCameraSet::updateStereoProjection() {
     const float aspect = viewportAspect(0x1B0, 0x003880A0, 0x003880A4);
     perspective.set(1.0f, 1000.0f, bits(0x3F490FDB), aspect);   // 0x0049840C
+}
+
+// FIX (A), here and in useLookAt: docs/fixes.md
+void RenderSingleton::usePerspective(const PerspectiveProjection& projection) {
+    StereoCameraSet* const set = stereoSets[0];
+    if (!set)
+        originalFaults(0x00130828, "the render singleton with no camera set: written through null");
+    set->perspective = projection;
+    set->m2C8 &= ~2u;
+}
+
+void RenderSingleton::useLookAt(const LookAtCamera& camera) {
+    StereoCameraSet* const set = stereoSets[0];
+    if (!set)
+        originalFaults(0x001151F0, "the render singleton with no camera set: written through null");
+    set->lookAt = camera;
+    set->m2C8 &= ~1u;
 }
 
 }  // namespace display

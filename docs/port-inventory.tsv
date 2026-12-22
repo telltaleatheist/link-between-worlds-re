@@ -1964,18 +1964,18 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00120F3C	128	unmatched		unknown	no evidence						
 00120FBC	816	unmatched		unknown	no evidence						
 001212EC	520	unmatched		unknown	no evidence						
-001214F4	168	unmatched		unknown	no evidence						
+001214F4	168	unmatched		unknown	no evidence	src/game/common/play_camera.cpp albw::CameraView::start	play_camera				
 0012159C	36	honest	src/work7/gpt15/variants/0012159C/v0.cpp	unknown	no evidence	src/work7/gpt15/variants/0012159C/v0.cpp (upstream source, built natively)	upstream_unknown_1		free		
 001215C0	116	honest	src/work8/lead/matched_1020/001215C0.cpp	unknown	no evidence	src/game/engine/vec_leaves.cpp copy_segment_and_measure	hand_copy_segment_and_measure_1215c0		free		
 00121634	1520	unmatched		unknown	no evidence						
-00121C24	428	unmatched		unknown	no evidence						
+00121C24	428	unmatched		unknown	no evidence	src/game/common/play_camera.cpp albw::CameraView::CameraView	play_camera				
 00121DD0	40	honest	src/work7/gpt15/variants/00121DD0/v0.cpp	unknown	no evidence				layout		
-00121DF8	124	honest	src/work8/game_re2/float/barrier/pass/new/00121DF8.cpp	unknown	no evidence				layout		
+00121DF8	124	honest	src/work8/game_re2/float/barrier/pass/new/00121DF8.cpp	unknown	no evidence	src/game/common/play_camera.cpp albw::CameraView::place	play_camera		layout		
 00121E74	8	honest	src/work5/templater/gen/func_00121E74.cpp	player	callers: all 2 callers are player	src/game/player/action_stage.cpp stairView	link_stage_stairs_out,link_stage_stairs_in		layout		00121E7C
 00121E7C	768	unmatched		unknown	no evidence	src/game/player/action_stage.cpp stairView, nearestStairs	link_stage_stairs_out,link_stage_stairs_in				
-0012217C	32	honest	src/work8/opus_tiny/f12217C.cpp	unknown	no evidence				free		
+0012217C	32	honest	src/work8/opus_tiny/f12217C.cpp	unknown	no evidence	src/game/common/play_camera.cpp albw::CameraView::setFlat	play_camera		free		
 0012219C	260	unmatched		unknown	no evidence						
-001222A0	284	unmatched		unknown	no evidence						
+001222A0	284	unmatched		unknown	no evidence	src/game/common/play_camera.cpp albw::CameraView::CameraView	play_camera				
 001223BC	40	honest	src/work7/gpt23/func_001223BC.cpp	unknown	no evidence				layout		
 001223E4	24	honest	src/work8/nm2/v_l3.cpp	unknown	no evidence				layout		001223FC
 001223FC	204	unmatched		unknown	no evidence						
@@ -2218,7 +2218,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0012F914	664	unmatched		unknown	no evidence						
 0012FBAC	116	unmatched		unknown	no evidence	src/game/graphics/render_singleton.cpp albw::display::RenderSingleton::removeFromList1	startup_instance_down,startup_post_filter				
 0012FC20	280	unmatched		unknown	no evidence						
-0012FD38	124	honest	src/work8/lead/matched_1020/0012FD38_replace_pragma1126.c	unknown	no evidence				casts		
+0012FD38	124	honest	src/work8/lead/matched_1020/0012FD38_replace_pragma1126.c	unknown	no evidence	src/game/graphics/camera_reset.cpp albw::display::RenderSingleton::useLookAt	play_camera		casts		
 0012FDB4	28	honest	src/work7/gpt15/variants/0012FDB4/v0.cpp	unknown	no evidence				layout		
 0012FDD0	624	unmatched		unknown	no evidence						
 00130040	148	unmatched		unknown	no evidence	src/game/graphics/render_singleton.cpp albw::display::RenderSingleton::addToList2	startup_instance_down,startup_post_filter				
@@ -2234,7 +2234,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0013066C	120	hack	src/work8/perm_local/imported/func_0013066C.c	unknown	no evidence				free		
 001306E4	148	unmatched		unknown	no evidence	src/game/graphics/render_singleton.cpp albw::display::RenderSingleton::addToList4	startup_instance_down,startup_post_filter				
 00130778	148	unmatched		unknown	no evidence	src/game/graphics/render_singleton.cpp albw::display::RenderSingleton::addToList3	startup_instance_down,startup_post_filter				
-0013080C	176	honest	src/work8/lead/matched_1020/0013080C.cpp	unknown	no evidence				layout		
+0013080C	176	honest	src/work8/lead/matched_1020/0013080C.cpp	unknown	no evidence	src/game/graphics/camera_reset.cpp albw::display::RenderSingleton::usePerspective	play_camera		layout		
 001308BC	116	unmatched		unknown	no evidence	src/game/graphics/render_singleton.cpp albw::display::RenderSingleton::removeFromList4	startup_instance_down,startup_post_filter				
 00130930	116	unmatched		unknown	no evidence	src/game/graphics/render_singleton.cpp albw::display::RenderSingleton::removeFromList3	startup_instance_down,startup_post_filter				
 001309A4	252	unmatched		unknown	no evidence						
@@ -2725,8 +2725,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00151B70	40	honest	src/work7/gpt16/func_00151B70_nw.cpp	enemies	sandwich-wide: 35 unlabelled between 00151870 and 0015375C				free		
 00151B98	1192	unmatched		enemies	sandwich-wide: 35 unlabelled between 00151870 and 0015375C						
 00152040	56	honest	src/work7/gpt16/func_00152040.cpp	enemies	sandwich-wide: 35 unlabelled between 00151870 and 0015375C				layout		
-00152078	56	honest	src/work7/gpt16/func_00152078.cpp	enemies	sandwich-wide: 35 unlabelled between 00151870 and 0015375C				free		
-001520B0	20	honest	src/work8/lead/matched_1020/001520B0.c	enemies	sandwich-wide: 35 unlabelled between 00151870 and 0015375C				free		
+00152078	56	honest	src/work7/gpt16/func_00152078.cpp	enemies	sandwich-wide: 35 unlabelled between 00151870 and 0015375C	src/game/common/follow_view.h albw::CameraPose	play_camera		free		
+001520B0	20	honest	src/work8/lead/matched_1020/001520B0.c	enemies	sandwich-wide: 35 unlabelled between 00151870 and 0015375C	src/game/common/follow_view.h albw::CameraPose	play_camera		free		
 001520C4	8	honest	src/work5/templater/gen/func_001520C4.cpp	enemies	sandwich-wide: 35 unlabelled between 00151870 and 0015375C	src/game/app/streetpass.cpp albw::StreetPass::deleteSent	startup_save_box		layout		001520CC
 001520CC	96	honest	src/work8/lead/matched_1020/001520CC.cpp	enemies	sandwich-wide: 35 unlabelled between 00151870 and 0015375C	src/game/app/streetpass.cpp albw::StreetPassReceiver::deleteSent	startup_save_box		layout		
 0015212C	236	honest	src/work8/opus5/0015212C.cpp	enemies	sandwich-wide: 35 unlabelled between 00151870 and 0015375C				layout		
@@ -5100,7 +5100,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001E7B4C	1168	unmatched		unknown	no evidence						
 001E7FDC	112	honest	src/work4/agent3/func_001E7FDC.cpp	unknown	no evidence				layout		
 001E804C	348	unmatched		unknown	no evidence						
-001E81A8	192	unmatched		unknown	no evidence						
+001E81A8	192	unmatched		unknown	no evidence	src/game/common/play_camera.cpp albw::CameraStates::restart	play_camera				
 001E8268	8	honest	src/work8/lead/matched_1020/001E8268_replace_prov1.cpp	unknown	no evidence				layout		001E8270
 001E8270	216	unmatched		unknown	no evidence						
 001E8348	8	honest	src/work8/lead/matched_1020/001E8348_replace_prov1.cpp	unknown	no evidence				layout		001E8350
@@ -5114,7 +5114,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001E8618	8	honest	src/work8/lead/matched_1020/001E8618_replace_prov1.cpp	unknown	no evidence				layout		001E8620
 001E8620	64	honest	src/work8/lead/matched_1020/001E8620_replace_prov1.cpp	unknown	no evidence				layout		
 001E8660	844	unmatched		unknown	no evidence						
-001E89AC	196	unmatched		unknown	no evidence						
+001E89AC	196	unmatched		unknown	no evidence	src/game/common/play_camera.cpp albw::CameraStates::leaveAll	play_camera				
 001E8A70	8	honest	src/work8/lead/matched_1020/001E8A70_replace_prov1.cpp	unknown	no evidence				layout		001E8A78
 001E8A78	168	unmatched		unknown	no evidence						
 001E8B20	8	honest	src/work8/lead/matched_1020/001E8B20_replace_prov1.cpp	unknown	no evidence				layout		001E8B28
@@ -5130,7 +5130,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001E8C74	8	honest	src/work8/lead/matched_1020/001E8C74_replace_prov1.cpp	unknown	no evidence				layout		001E8C7C
 001E8C7C	16	honest	src/work8/lead/matched_1020/001E8C7C_replace_prov1.cpp	unknown	no evidence				layout		
 001E8C8C	284	unmatched		unknown	no evidence						
-001E8DA8	160	unmatched		unknown	no evidence						
+001E8DA8	160	unmatched		unknown	no evidence	src/game/common/play_camera.cpp albw::CameraStates::CameraStates	play_camera				
 001E8E48	40	honest	src/work8/lead/matched_1020/001E8E48_replace_prov1.cpp	unknown	no evidence				free		
 001E8E70	432	unmatched		unknown	no evidence						
 001E9020	76	honest	src/work8/lead/matched_1020/001E9020.cpp	unknown	no evidence				free		
@@ -6820,7 +6820,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0026155C	4	honest	src/work8/lead/matched_1020/0026155C.cpp	enemies	sandwich-wide: 33 unlabelled between 00261300 and 00262004	src/work8/lead/matched_1020/0026155C.cpp (upstream source, built natively)	upstream_enemies_4		free		
 00261560	4	honest	src/work7/ds7/hid_empty.cpp	enemies	sandwich-wide: 33 unlabelled between 00261300 and 00262004	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_enemies_4		free		
 00261564	16	honest	src/work5/templater/gen/func_00261564.cpp	enemies	sandwich-wide: 33 unlabelled between 00261300 and 00262004	src/work5/templater/gen/func_00261564.cpp (upstream source, built natively)	upstream_enemies_4		free		
-00261574	64	unmatched		enemies	sandwich-wide: 33 unlabelled between 00261300 and 00262004						
+00261574	64	unmatched		enemies	sandwich-wide: 33 unlabelled between 00261300 and 00262004	src/game/common/follow_view.h albw::CameraState::CameraState	play_camera				
 002615B4	4	honest	src/work8/lead/matched_1020/002615B4.cpp	enemies	sandwich-wide: 33 unlabelled between 00261300 and 00262004	src/work8/lead/matched_1020/002615B4.cpp (upstream source, built natively)	upstream_enemies_4		free		
 002615B8	4	honest	src/work7/ds7/hid_empty.cpp	enemies	sandwich-wide: 33 unlabelled between 00261300 and 00262004	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_enemies_4		free		
 002615BC	164	honest	src/work8/lead/matched_1020/002615BC.cpp	enemies	sandwich-wide: 33 unlabelled between 00261300 and 00262004				layout		
@@ -7933,7 +7933,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0029F8FC	72	honest	src/work7/ds3/func_0029F8FC.cpp	unknown	no evidence				free		
 0029F944	4	honest	src/work4/agent1/func_001E2800.cpp	unknown	no evidence				free		
 0029F948	136	honest	src/work8/lead/matched_1020/0029F948.c	unknown	no evidence				layout		
-0029F9D0	76	honest	src/work8/lead/matched_1020/0029F9D0_replace_pragma1126.c	unknown	no evidence				layout		
+0029F9D0	76	honest	src/work8/lead/matched_1020/0029F9D0_replace_pragma1126.c	unknown	no evidence	src/game/common/follow_view.cpp albw::FollowView::Zoom::reset	play_camera		layout		
 0029FA1C	136	unmatched		unknown	no evidence						
 0029FAA4	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/game/common/camera_area.cpp albw::CameraArea::forget	camera_hold		free		
 0029FAA8	12	honest	src/work5/templater/gen/func_0029FAA8.cpp	unknown	no evidence	src/game/common/camera_area.cpp albw::CameraArea::holdMove	camera_hold		layout		
@@ -8944,10 +8944,10 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002E119C	4	honest	src/work4/agent1/func_001E2800.cpp	unknown	no evidence				free		
 002E11A0	12	honest	src/work8/audit_reloc/fix/src/002E11A0.cpp	unknown	no evidence				free		
 002E11AC	244	honest	src/work8/lead/matched_1020/002E11AC.cpp	unknown	no evidence				free		
-002E12A0	32	honest	src/work7/gpt25/best/func_002E12A0.cpp	unknown	no evidence	src/work7/gpt25/best/func_002E12A0.cpp (upstream source, built natively)	upstream_unknown_7		free		
+002E12A0	32	honest	src/work7/gpt25/best/func_002E12A0.cpp	unknown	no evidence	src/game/common/follow_view.cpp albw::FollowView::hold	play_camera		free		
 002E12C0	356	unmatched		unknown	no evidence						
 002E1424	356	unmatched		unknown	no evidence						
-002E1588	68	honest	src/work8/lead/matched_1020/002E1588_replace_diag_1128.c	unknown	no evidence				casts		
+002E1588	68	honest	src/work8/lead/matched_1020/002E1588_replace_diag_1128.c	unknown	no evidence	src/game/common/follow_view.h albw::FollowView::Bounds	play_camera		casts		
 002E15CC	824	unmatched		unknown	no evidence						
 002E1904	228	unmatched		unknown	no evidence						
 002E19E8	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_7		free		
@@ -10398,7 +10398,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0034CC3C	4	honest	src/work4/agent1/func_001E2800.cpp	unknown	no evidence				free		
 0034CC40	4	honest	src/work4/agent1/func_001E2800.cpp	unknown	no evidence				free		
 0034CC44	88	honest	src/work8/lead/matched_1020/0034CC44_replace_pragma1126.c	unknown	no evidence				casts		
-0034CC9C	372	honest	src/work8/lead/matched_1020/0034CC9C_replace_residue_1211.c	unknown	no evidence				casts		
+0034CC9C	372	honest	src/work8/lead/matched_1020/0034CC9C_replace_residue_1211.c	unknown	no evidence	src/game/common/follow_view.cpp albw::FollowView::reset	play_camera		casts		
 0034CE10	2312	unmatched		unknown	no evidence						
 0034D718	52	honest	src/work8/nm2/c0034D718/vA.cpp	unknown	no evidence				free		
 0034D74C	52	honest	src/work8/audit_reloc/fix/src/0034D74C.cpp	unknown	no evidence				free		
@@ -10406,9 +10406,9 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0034DC88	576	unmatched		unknown	no evidence						
 0034DEC8	16	honest	src/work5/templater/gen/func_0034DEC8.cpp	unknown	no evidence	src/work5/templater/gen/func_0034DEC8.cpp (upstream source, built natively)	upstream_unknown_9		free		
 0034DED8	60	honest	src/work7/gpt18/func_0034DED8.cpp	unknown	no evidence				free		
-0034DF14	292	unmatched		unknown	no evidence						
+0034DF14	292	unmatched		unknown	no evidence	src/game/common/follow_view.cpp albw::FollowView::putEye	play_camera				
 0034E038	780	unmatched		unknown	no evidence						
-0034E344	160	unmatched		unknown	no evidence						
+0034E344	160	unmatched		unknown	no evidence	src/game/common/follow_view.cpp albw::FollowView::turnFlat	play_camera				
 0034E3E4	124	unmatched		unknown	no evidence						
 0034E460	80	honest	src/work8/lead/matched_1020/0034E460_replace_pragma1126.c	unknown	no evidence				casts		
 0034E4B0	2396	unmatched		unknown	no evidence						
@@ -10418,18 +10418,18 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0034F508	8	honest	src/work5/templater/gen/func_0034F508.cpp	unknown	no evidence	src/work5/templater/gen/func_0034F508.cpp (upstream source, built natively)	upstream_unknown_9		free		
 0034F510	36	honest	src/work7/gpt26/func_0034F510.cpp	unknown	no evidence	src/work7/gpt26/func_0034F510.cpp (upstream source, built natively)	upstream_unknown_9		free		
 0034F534	132	unmatched		unknown	no evidence						
-0034F5B8	424	unmatched		unknown	no evidence						
+0034F5B8	424	unmatched		unknown	no evidence	src/game/common/follow_view.cpp albw::FollowView::place	play_camera				
 0034F760	524	unmatched		unknown	no evidence						
 0034F96C	7560	unmatched		unknown	no evidence						
 003516F4	176	honest	src/work8/lead/matched_1020/003516F4_replace_pragma1126.c	unknown	no evidence				casts		
-003517A4	448	unmatched		unknown	no evidence						
-00351964	648	unmatched		unknown	no evidence						
-00351BEC	4	honest	src/work8/audit_reloc/fix/src/00351BEC.cpp	unknown	no evidence				free		
+003517A4	448	unmatched		unknown	no evidence	src/game/common/follow_view.cpp albw::FollowView::hold	play_camera				
+00351964	648	unmatched		unknown	no evidence	src/game/common/follow_view.cpp albw::FollowView::FollowView	play_camera				
+00351BEC	4	honest	src/work8/audit_reloc/fix/src/00351BEC.cpp	unknown	no evidence	src/game/common/follow_view.h albw::CameraState::leave	play_camera		free		
 00351BF0	8	honest	src/work5/templater/gen/func_00351BF0.cpp	unknown	no evidence				layout		00351BF8
 00351BF8	132	unmatched		unknown	no evidence						
-00351C7C	52	honest	src/work8/lead/matched_1020/00351C7C.c	unknown	no evidence	src/work8/lead/matched_1020/00351C7C.c (upstream source, built natively)	upstream_unknown_9		free		
+00351C7C	52	honest	src/work8/lead/matched_1020/00351C7C.c	unknown	no evidence	src/game/common/play_camera.cpp albw::CameraShakes::stop	play_camera		free		
 00351CB0	72	honest	src/work8/lead/matched_1020/00351CB0.cpp	unknown	no evidence	src/game/engine/fading_wave.cpp step_two_fading_waves	decomp_two_fading_waves		free		
-00351CF8	68	honest	src/work8/lead/matched_1020/00351CF8_replace_pragma1126.c	unknown	no evidence				casts		
+00351CF8	68	honest	src/work8/lead/matched_1020/00351CF8_replace_pragma1126.c	unknown	no evidence	src/game/common/play_camera.cpp albw::CameraShakes::CameraShakes	play_camera		casts		
 00351D3C	4	honest	src/work8/audit_reloc/fix/src/00351D3C.cpp	unknown	no evidence				free		
 00351D40	556	unmatched		unknown	no evidence						
 00351F6C	80	unmatched		unknown	no evidence						
@@ -10916,9 +10916,9 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0036F590	312	unmatched		unknown	no evidence						
 0036F6C8	428	unmatched		unknown	no evidence						
 0036F874	424	unmatched		unknown	no evidence						
-0036FA1C	60	honest	src/work7/gpt18/func_0036FA1C.cpp	unknown	no evidence	src/work7/gpt18/func_0036FA1C.cpp (upstream source, built natively)	upstream_unknown_9		free		
+0036FA1C	60	honest	src/work7/gpt18/func_0036FA1C.cpp	unknown	no evidence	src/game/common/follow_view.cpp albw::FollowView::Lead::reset	play_camera		free		
 0036FA58	2672	unmatched		unknown	no evidence						
-003704C8	148	honest	src/work8/lead/matched_1020/003704C8.cpp	unknown	no evidence				free		
+003704C8	148	honest	src/work8/lead/matched_1020/003704C8.cpp	unknown	no evidence	src/game/common/follow_view.cpp albw::FollowView::Lead::Lead	play_camera		free		
 0037055C	68	honest	src/work7/ds4/f_37055C.cpp	unknown	no evidence				layout		
 003705A0	104	honest	src/work7/ds4/f_3705A0.cpp	unknown	no evidence				free		
 00370608	168	honest	src/work8/lead/matched_1020/00370608_replace_tools3_1127.cpp	unknown	no evidence	src/game/app/streetpass.cpp albw::DefaultShadowLink::setComment	startup_first_scene_slots		layout		
@@ -11485,10 +11485,10 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00394B90	52	honest	src/work8/lead/matched_1020/00394B90.cpp	unknown	no evidence	src/game/common/camera_area.cpp albw::CameraAreas::deleteSingleton_ (sead::SingletonDisposer)	camera_areas		layout		
 00394BC4	356	unmatched		unknown	no evidence	src/game/common/camera_area.cpp albw::CameraAreas::makeRailArea	camera_areas,camera_rails				
 00394D28	276	unmatched		unknown	no evidence	src/game/common/camera_area.cpp albw::CameraAreas::CameraAreas	camera_areas				
-00394E3C	28	honest	src/work7/gpt26/func_00394E3C.cpp	unknown	no evidence	src/work7/gpt26/func_00394E3C.cpp (upstream source, built natively)	upstream_unknown_10		free		
+00394E3C	28	honest	src/work7/gpt26/func_00394E3C.cpp	unknown	no evidence	src/game/common/play_camera.cpp albw::CameraShakes::stop	play_camera		free		
 00394E58	28	honest	src/work7/gpt26/func_00394E58.cpp	unknown	no evidence	src/work7/gpt26/func_00394E58.cpp (upstream source, built natively)	upstream_unknown_10		free		
 00394E74	300	unmatched		unknown	no evidence	src/game/engine/fading_wave.cpp fading_wave_step	decomp_fading_wave_step				
-00394FA0	44	honest	src/work7/ds7/hid/zerohalf4f.cpp	unknown	no evidence	src/work7/ds7/hid/zerohalf4f.cpp (upstream source, built natively)	upstream_unknown_10		free		
+00394FA0	44	honest	src/work7/ds7/hid/zerohalf4f.cpp	unknown	no evidence	src/game/common/play_camera.h albw::CameraShakes::Shake	play_camera		free		
 00394FCC	4	honest	src/work8/audit_reloc/fix/src/00394FCC.cpp	unknown	no evidence				free		
 00394FD0	356	unmatched		unknown	no evidence						
 00395134	88	unmatched		unknown	no evidence						
@@ -16230,7 +16230,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00490438	8	honest	src/work5/templater/gen/func_00490438.cpp	engine	sandwich: 6 unlabelled between 00490304 and 004904CC	src/game/sead/file_device.cpp sead::MainFileDevice::doClose_	startup_archive,startup_boot,startup_file_devices		layout		
 00490440	76	no_source		engine	sandwich: 6 unlabelled between 00490304 and 004904CC						
 0049048C	64	honest	src/work7/ds6/func_0049048C.cpp	engine	sandwich: 6 unlabelled between 00490304 and 004904CC				layout		
-004904CC	276	honest	src/work8/lead/matched_1020/004904CC.cpp	engine	sdk: albw-native area 'math'				free		
+004904CC	276	honest	src/work8/lead/matched_1020/004904CC.cpp	engine	sdk: albw-native area 'math'	src/game/sead/mathf.cpp sead::angleIdx	play_camera		free		
 004905E0	72	honest	src/work8/lead/matched_1020/004905E0_replace_pragma1126.c	engine	sdk: albw-native area 'math'	src/game/sead/mathf.cpp sead::atanIdx	startup_input_frame		casts		
 00490628	128	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/fast_math.cpp fast_exp	leaf_fast_exp				
 004906A8	124	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/fast_math.cpp fast_log	leaf_fast_log				
@@ -17443,13 +17443,13 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004D7E0C	164	honest	src/work8/lead/matched_1020/004D7E0C_replace_pragma1126.c	enemies	sandwich-wide: 27 unlabelled between 004D7538 and 004D9310	src/game/collision/shape.cpp albw::turnMatrix	actor_life		casts		
 004D7EB0	192	honest	src/work8/lead/matched_1020/004D7EB0_replace_pragma1126.c	unknown	no evidence				casts		
 004D7F70	76	honest	src/work8/lead/matched_1020/004D7F70.c	unknown	no evidence	src/game/player/effect_slots.cpp albw::player::vec3_rotate_y	link_slots_lamp		free		
-004D7FBC	152	unmatched		enemies	sandwich-wide: 27 unlabelled between 004D7538 and 004D9310						
+004D7FBC	152	unmatched		enemies	sandwich-wide: 27 unlabelled between 004D7538 and 004D9310	src/game/common/follow_view.cpp albw::placeAround	play_camera				
 004D8054	80	honest	src/work7/ds6/func_004D8054.cpp	unknown	no evidence				free		
 004D80A4	72	honest	src/work8/lead/matched_1020/004D80A4_replace_pragma1126.c	unknown	no evidence				casts		
 004D80EC	340	honest	src/work8/opus_tp3b/func_004D80EC.cpp	unknown	no evidence				free		
 004D8240	132	unmatched		enemies	sandwich-wide: 27 unlabelled between 004D7538 and 004D9310	src/game/collision/shape.cpp albw::turnVector	actor_life				
 004D82C4	200	unmatched		enemies	sandwich-wide: 27 unlabelled between 004D7538 and 004D9310						
-004D838C	260	honest	src/work8/lead/matched_1020/004D838C_replace_fnx.cpp	unknown	no evidence				free		
+004D838C	260	honest	src/work8/lead/matched_1020/004D838C_replace_fnx.cpp	unknown	no evidence	src/game/common/follow_view.cpp albw::approach	play_camera		free		
 004D8490	88	honest	src/work8/lead/matched_1020/004D8490.cpp	enemies	sandwich-wide: 27 unlabelled between 004D7538 and 004D9310				free		
 004D84E8	96	honest	src/work8/lead/matched_1020/004D84E8.cpp	enemies	sandwich-wide: 27 unlabelled between 004D7538 and 004D9310				free		
 004D8548	264	unmatched		enemies	sandwich-wide: 27 unlabelled between 004D7538 and 004D9310						
@@ -17816,12 +17816,12 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004ED120	4	honest	src/work8/lead/matched_1020/004ED120.cpp	unknown	no evidence				free		
 004ED124	104	honest	src/work8/lead/matched_1020/004ED124_replace_pragma1126.c	unknown	no evidence	src/game/common/actors.h albw::Actor::~Actor	actor_life		casts		
 004ED18C	360	honest	src/work8/lead/matched_1020/004ED18C.cpp	unknown	no evidence				layout		
-004ED2F4	160	unmatched		unknown	no evidence						
-004ED394	116	unmatched		unknown	no evidence						
-004ED408	100	honest	src/work8/audit_reloc/fix/src/004ED408.cpp	unknown	no evidence				layout		
+004ED2F4	160	unmatched		unknown	no evidence	src/game/common/play_camera.cpp albw::PlayCamera::placeForStage	play_camera				
+004ED394	116	unmatched		unknown	no evidence	src/game/common/play_camera.cpp albw::PlayCamera::setBack	play_camera				
+004ED408	100	honest	src/work8/audit_reloc/fix/src/004ED408.cpp	unknown	no evidence	src/game/common/play_camera.cpp albw::PlayCamera::createInstance	play_camera		layout		
 004ED46C	8	honest	src/work5/templater/gen/func_004ED46C.cpp	unknown	no evidence				layout		
 004ED474	8	honest	src/work5/templater/gen/func_004ED474.cpp	unknown	no evidence				layout		
-004ED47C	52	honest	src/work7/gpt28/func_004ED47C.cpp	unknown	no evidence				layout		
+004ED47C	52	honest	src/work7/gpt28/func_004ED47C.cpp	unknown	no evidence	src/game/common/play_camera.cpp albw::PlayCamera::deleteSingleton_	play_camera		layout		
 004ED4B0	36	honest	src/work7/gpt28/func_004ED4B0.cpp	unknown	no evidence				layout		
 004ED4D4	8	honest	src/work5/templater/gen/func_004ED4D4.cpp	unknown	no evidence				layout		
 004ED4DC	88	honest	src/work7/ds6/func_004ED4DC.cpp	unknown	no evidence				layout		
@@ -17835,8 +17835,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004ED714	8	honest	src/work5/templater/gen/func_004ED714.cpp	unknown	no evidence				layout		
 004ED71C	36	honest	src/work7/gpt20/func_004ED71C.cpp	unknown	no evidence				layout		
 004ED740	296	unmatched		unknown	no evidence						
-004ED868	48	honest	src/work7/gpt20/func_004ED868.cpp	unknown	no evidence				layout		
-004ED898	304	unmatched		unknown	no evidence						
+004ED868	48	honest	src/work7/gpt20/func_004ED868.cpp	unknown	no evidence	src/game/common/play_camera.cpp albw::PlayCamera::outdoors	play_camera		layout		
+004ED898	304	unmatched		unknown	no evidence	src/game/common/play_camera.cpp albw::PlayCamera::PlayCamera	play_camera				
 004ED9C8	44	honest	src/work7/gpt28/func_004ED9C8.cpp	unknown	no evidence	src/game/collision/collider.cpp albw::Collider::update	actor_life		layout		
 004ED9F4	188	unmatched		unknown	no evidence						
 004EDAB0	32	honest	src/work7/gpt20/func_004EDAB0.cpp	unknown	no evidence				layout		
@@ -19055,8 +19055,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0052E8B4	8	honest	src/work8/nm1/fh_0052E8B4.cpp	unknown	no evidence				layout		0052E8BC
 0052E8BC	100	honest	src/work8/lead/matched_1020/0052E8BC.cpp	unknown	no evidence				layout		
 0052E920	44	honest	src/work7/gpt20/func_0052E920.cpp	unknown	no evidence				layout		
-0052E94C	8	honest	src/work8/lead/matched_1020/0052E94C_replace_prov1.cpp	unknown	no evidence				layout		0052E954
-0052E954	300	unmatched		unknown	no evidence						
+0052E94C	8	honest	src/work8/lead/matched_1020/0052E94C_replace_prov1.cpp	unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070FB60::tellCamera	play_camera		layout		0052E954
+0052E954	300	unmatched		unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070FB60::tellCamera	play_camera				
 0052EA80	192	unmatched		unknown	no evidence						
 0052EB40	60	honest	src/work8/opus_tp2/func_0052EB40.cpp	unknown	no evidence				layout		
 0052EB7C	28	honest	src/work7/gpt28/func_0052EB7C.cpp	unknown	no evidence				layout		
@@ -19523,7 +19523,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 005420CC	12	honest	src/work5/templater/gen/func_005420CC.cpp	unknown	no evidence				free		
 005420D8	260	honest	src/work7/ds7/chain3base.cpp	unknown	no evidence				layout		
 005421DC	340	honest	src/work7/ds7/chain4base.cpp	unknown	no evidence				layout		
-00542330	32	honest	src/work7/gpt21/func_00542330.cpp	unknown	no evidence				layout		
+00542330	32	honest	src/work7/gpt21/func_00542330.cpp	unknown	no evidence	src/game/common/follow_view.cpp albw::FollowView::place	play_camera		layout		
 00542350	24	honest	src/work7/gpt21/func_00542350.cpp	unknown	no evidence	src/work7/gpt21/func_00542350.cpp (upstream source, built natively)	upstream_unknown_15		free		
 00542368	96	honest	src/work8/lead/matched_1020/00542368_replace_gnu_p5_rtti_rest.cpp	unknown	no evidence				layout		
 005423C8	340	honest	src/work7/ds7/chain4base.cpp	unknown	no evidence				layout		
@@ -19603,7 +19603,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00545F38	260	honest	src/work7/ds7/chain3base.cpp	unknown	no evidence				layout		
 0054603C	260	honest	src/work7/ds7/chain3base.cpp	unknown	no evidence				layout		
 00546140	260	honest	src/work7/ds7/chain3base.cpp	unknown	no evidence				layout		
-00546244	20	honest	src/work7/gpt21/func_00546244.cpp	unknown	no evidence				layout		
+00546244	20	honest	src/work7/gpt21/func_00546244.cpp	unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070FB60::tellCamera	play_camera		layout		
 00546258	12	honest	src/work8/auto/var/v_00546258_from_0053ED30.cpp	game-ui	callers: all 2 callers are game-ui				layout		00546264
 00546264	72	honest	src/work8/lead/matched_1020/00546264_replace_searcher.cpp	unknown	no evidence				free		
 005462AC	32	honest	src/work7/gpt21/func_005462AC.cpp	unknown	no evidence	src/game/player/player_buttons.cpp albw::player::item2Ready	link_buttons_gauge		free		
@@ -19973,7 +19973,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00553E4C	120	honest	src/work8/lead/matched_1020/00553E4C_replace_flags_1128.c	unknown	no evidence				casts		
 00553EC4	2368	unmatched		unknown	no evidence						
 00554804	232	unmatched		unknown	no evidence						
-005548EC	144	honest	src/work8/lead/matched_1020/005548EC_replace_rauto_1211.c	unknown	no evidence				casts		
+005548EC	144	honest	src/work8/lead/matched_1020/005548EC_replace_rauto_1211.c	unknown	no evidence	src/game/common/follow_view.cpp albw::FollowView::heightMore	play_camera		casts		
 0055497C	64	honest	src/work8/lead/matched_1020/0055497C_replace_prov1.cpp	unknown	no evidence				layout		
 005549BC	112	honest	src/work8/lead/matched_1020/005549BC.cpp	unknown	no evidence				layout		
 00554A2C	844	unmatched		unknown	no evidence						
@@ -20048,7 +20048,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00556A44	24	honest	src/work7/gpt21/func_00556A44.cpp	unknown	no evidence				layout		
 00556A5C	24	honest	src/work5/templater/gen/func_00556A5C.cpp	unknown	no evidence				layout		
 00556A74	12	honest	src/work5/templater/gen/func_00556A74.cpp	unknown	no evidence				layout		
-00556A80	16	honest	src/work5/templater/gen/func_00556A80.cpp	unknown	no evidence				layout		
+00556A80	16	honest	src/work5/templater/gen/func_00556A80.cpp	unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070FB60::tellCamera	play_camera		layout		
 00556A90	12	honest	src/work5/templater/gen/func_00556A90.cpp	unknown	no evidence				layout		
 00556A9C	12	honest	src/work5/templater/gen/func_00556A9C.cpp	unknown	no evidence				layout		
 00556AA8	28	honest	src/work7/gpt21/func_00556AA8.cpp	unknown	no evidence				layout		
@@ -20111,8 +20111,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00557E80	340	honest	src/work7/ds7/chain4base.cpp	unknown	no evidence				layout		
 00557FD4	12	honest	src/work5/templater/gen/func_00557FD4.cpp	enemies	vtable: 12 labelled in its table(s) agree				free		
 00557FE0	500	honest	src/work7/ds7/chain6base.cpp	unknown	no evidence				layout		
-005581D4	276	unmatched		unknown	no evidence						
-005582E8	136	honest	src/work8/lead/matched_1020/005582E8.cpp	unknown	no evidence				layout		
+005581D4	276	unmatched		unknown	no evidence	src/game/common/follow_view.cpp albw::FollowView::Lead::offset	play_camera				
+005582E8	136	honest	src/work8/lead/matched_1020/005582E8.cpp	unknown	no evidence	src/game/common/follow_view.cpp albw::FollowView::Lead::roomOffset	play_camera		layout		
 00558370	136	unmatched		unknown	no evidence						
 005583F8	288	honest	src/work8/opus3/005583F8.c	unknown	no evidence	src/game/streetpass/bounty_rule.cpp shadow_bounty	shadow_bounty_vs_original		free		
 00558518	24	honest	src/work7/gpt21/func_00558518.cpp	unknown	no evidence				layout		
@@ -21159,12 +21159,12 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00581C5C	64	honest	src/work7/ds7/probe_581_q2.cpp	unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070C8E0::currentRoom	startup_model_cull		casts		
 00581C9C	172	unmatched		unknown	no evidence	src/game/common/stage_lookups.cpp albw::roomShown	actor_life				
 00581D48	24	honest	src/work7/gpt21/func_00581D48.cpp	unknown	no evidence				layout		
-00581D60	76	unmatched		unknown	no evidence						
-00581DAC	76	honest	src/work8/lead/matched_1020/00581DAC_replace_pragma1126.c	unknown	no evidence				casts		
+00581D60	76	unmatched		unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070C8E0::roomNumber	play_camera				
+00581DAC	76	honest	src/work8/lead/matched_1020/00581DAC_replace_pragma1126.c	unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070C8E0::roomTurned	play_camera		casts		
 00581DF8	100	honest	src/work8/lead/matched_1020/00581DF8_replace_pragma1126.c	unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070C8E0::holdCamera	camera_hold		casts		
 00581E5C	248	unmatched		unknown	no evidence						
 00581F54	20	honest	src/work5/templater/gen/func_00581F54.cpp	unknown	no evidence	src/game/common/stage_lookups.cpp albw::findEntrance	actor_life		layout		
-00581F68	76	honest	src/work8/lead/matched_1020/00581F68.cpp	unknown	no evidence				layout		
+00581F68	76	honest	src/work8/lead/matched_1020/00581F68.cpp	unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070C8E0::roomFloor	play_camera		layout		
 00581FB4	96	honest	src/work8/lead/matched_1020/00581FB4_replace_prov1.cpp	unknown	no evidence						
 00582014	120	unmatched		unknown	no evidence	src/game/graphics/model_cull.cpp albw::ModelInstance::fadeByRoom	startup_model_cull				
 0058208C	60	honest	src/work7/ds7/probe_batch7.cpp	unknown	no evidence				layout		

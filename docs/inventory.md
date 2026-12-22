@@ -81,7 +81,7 @@ Caveats: labels follow a function's own evidence or its neighbors', so a wrong d
 
 ## What we have ported
 
-From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **5000 functions, 690.50 KB of 5704 KB (12.10%); 204 functions, 23.99 KB replaced; 4989.8 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
+From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **5044 functions, 697.69 KB of 5704 KB (12.23%); 204 functions, 23.99 KB replaced; 4982.6 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
 
 **The rule:** a story that ports a function fills `docs/ported.tsv` in the same commit (address, `full`, where, the ledger test names, story) and runs `python3 tools/port_progress.py --fill`. Full means every branch is reproduced and checked; one branch, one table or one piece of a function is `partial` with what is missing. Our platform code that does an SDK function's job differently is `replacement`: counted apart as replaced, never as ported, and not as work left. A check-in's size is the KB of the story's `full` rows (`tools/port_progress.py --stories`).
 
@@ -90,7 +90,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | Story | Functions | KB |
 |---|---:|---:|
 | ALBW-102 | 3 | 0.42 |
-| ALBW-103 | 64 | 1.41 |
+| ALBW-103 | 63 | 1.36 |
 | ALBW-104 | 6 | 0.53 |
 | ALBW-110 | 26 | 5.46 |
 | ALBW-112 | 19 | 2.23 |
@@ -243,6 +243,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-348 | 22 | 3.73 |
 | ALBW-349 | 33 | 4.82 |
 | ALBW-352 | 14 | 1.79 |
+| ALBW-356 | 49 | 7.40 |
 | ALBW-63 | 2 | 0.70 |
 | ALBW-66 | 15 | 3.46 |
 | ALBW-67 | 8 | 1.02 |
@@ -253,7 +254,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-78 | 2 | 0.49 |
 | ALBW-79 | 1 | 0.41 |
 | ALBW-80 | 1 | 0.22 |
-| ALBW-88 | 2197 | 31.95 |
+| ALBW-88 | 2193 | 31.80 |
 | ALBW-88, ALBW-259 | 1 | 0.04 |
 | ALBW-93 | 6 | 0.45 |
 | ALBW-98 | 16 | 0.71 |

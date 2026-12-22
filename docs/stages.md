@@ -362,7 +362,7 @@ What the original does that a reader should know:
 
 `StageRoom::forgetCamera` (`0x0016E87C`), which entering a room calls (`0x002769DC`, not ported), makes a ring and a path forget the last place.
 
-**Who asks**: `0x003517A4`, a part of the camera that follows Link. With the place the camera had last it goes by `0x005820C8`, without one by `0x00581DF8`; the original was run through both, in a room with a box (`FieldDark10`) and in one of the Tower of Hera's rings. It is called by `0x0034F96C` and `0x0034F5B8`; `0x0034F96C` and `0x00120FBC` also call `0x00581DF8` themselves. None of the four is ported, so no camera is held in our program yet.
+**Who asks**: `0x003517A4`, a part of the camera that follows Link. With the place the camera had last it goes by `0x005820C8`, without one by `0x00581DF8`; the original was run through both, in a room with a box (`FieldDark10`) and in one of the Tower of Hera's rings. It is called by `0x0034F96C` and `0x0034F5B8`; `0x0034F96C` and `0x00120FBC` also call `0x00581DF8` themselves. `0x003517A4` and `0x0034F5B8` are ported (below), the other two are not, and nothing in our program makes the play camera yet, so no camera is held in it.
 
 **The floors visited last** (`Object0070C8E0::visitFloor`, `0x004AD1F4`): in a dungeon the loader gives it the entered room's floor (`ARG` 2), and it is put in a ring at +0x7684. A floor that is not in the ring yet, when two or more are, drops the oldest, and what the
 game remembers of that floor's places is cleared (`0x004ACBA0`, L10's). **That call stops by name**, and what follows it, the oldest taken out, is ported and not run. Coming back to one of the two oldest puts it after the other. How many places the ring has was not found: what makes its memory was not traced.
@@ -371,6 +371,39 @@ game remembers of that floor's places is cleared (`0x004ACBA0`, L10's). **That c
 **Tests**: `camera_areas` makes the area of every room of every stage file of the player's on both sides, and of made-up rooms and camera files; `camera_rails` makes rings and paths from made-up rails, several in a room, drawn at random, branching, empty, coming back;
 `camera_hold` holds a camera in every room of the player's, at places drawn along its own walls, and in made-up boxes, rings and paths;
 `dungeon_floors` walks the floors' ring. Each compares every byte of the list, the areas and what they make. The world task's own call of `0x003947D0` is not ported, and nothing in our program asks for an area yet.
+
+### The play camera
+
+`src/game/common/play_camera.cpp` has the camera the player sees a stage through (`PlayCamera`, the object at `0x00708998`) and `follow_view.cpp` the view that follows Link, as far as putting it where a stage starts it. How it follows him each frame is not ported.
+
+| part | bytes | what it is |
+|---|---|---|
+| the camera (`0x004ED898`) | 0x100 | which numbers it goes by (+0x10), its view (+0x18), what is laid on those numbers (+0x80 a distance) |
+| its view, `CameraView` (`0x001222A0`) | 0x1F8 | a projection (near 0.2, far 40, 25 degrees) and a look-at camera, the pose they are made from (an eye, a target, degrees), two shakes and the states |
+| its states, `CameraStates` (`0x001E8DA8`) | 0xF0C | a ring of up to five views, the newest one used, with rings of four poses and four vectors |
+| a view that follows Link, `FollowView` (`0x00351964`) | 0x2D0 | two angles, how far away and how wide (+0x98), how far ahead of Link it looks (+0x44), what holds it in the room (+0x198, +0x290) |
+
+**A stage's numbers** are a row of 0x28 bytes in the object at `0x00708A50`, whose maker (`0x00328114`) is not ported: how far down it looks (degrees), how far away it is, how wide it sees (degrees), and bytes. There are three more rows for while Link is flat on a wall: `now`'s own +0x26 not 0 takes the one at +0x538; without it a place of the kind 0, 1 or 0x20 (`0x004ED868`) takes the one at +0x588 and any other the one at +0x560.
+
+**Put for a stage** (`0x004ED2F4`): Link tells where he is, which way he goes and his room's least height (`0x0052E94C`). Every view is left and a new one made (`0x001E81A8`), which stands so (`0x0034F5B8`):
+
+1. The target is Link's place, plus what the view looks ahead (nothing at first), 1.5 up (0.8 when he is flat).
+2. The target is held in the room's camera area, as the eye that looks at it stands ("The camera held in its area", above). A room whose ring is turned holds it by a part of the way at a time, but the first time.
+3. The eye goes as far from the target as the row says, up by its angle, toward +z (the yaw is 0 here). With the row's byte +0x24 set the eye's height is the row's distance itself (plus what is laid on it), whatever Link's height is, once the eye would stand at least that high: such a stage's camera does not rise and fall with him.
+
+Then the top screen's camera set is given the projection and the look-at camera (`0x0013080C`, `0x0012FD38`).
+
+What the original does that a reader should know:
+
+- **The view put for a stage is always a new one.** Its slot in the ring is used again, and the original does not clear it: `0x00351964` leaves a few numbers as the view before it had them. Ours are 0 (docs/fixes.md).
+- **With +0x24 set, the distance used for holding the target is the height of the eye over it**, turned to above 0 when it is not. The eye itself is put by the row's distance.
+- **`0x003517A4` with a last place** (which only `0x0034F96C` gives) starts from that place and adds eleven hundredths of what the area lets it move, 0.005 at least and 0.7 at most.
+
+**Stops, by name**: the view's step (`0x0034F96C`), its being taken up again (`0x0034F534`), what it does when it touches or crosses something (`0x0034F760`, `0x003516F4`), and the eye for a flat Link (`0x00670D14`, and `0x0066FA50`, each over 4,500 bytes): **a stage entered with Link flat on a wall stops there**. Nothing ported calls the camera's maker (its caller is `0x004EE6C8`), so the program has none yet.
+
+**Who reads it**: the post-effect filter's scroll (`0x0016D47C`: whether the view's +0x10C is 0 or more) and the 3D sounds (`0x002569FC`: whether there is a camera at all) read this object. Link's states read the view's +0x188 and +0x1BC through his own host (`src/game/player/state_machine.h`), as they do all the world's objects.
+
+**Test**: `play_camera` makes the camera and puts it, with made-up numbers for a stage, for each kind of place and of row, and at the edges of every number, and compares every byte of the four objects and of what the camera set is given; at a stop, what was done up to it.
 
 ### The actors made, ported
 
@@ -511,7 +544,8 @@ stories can take it further:
 - What the numbers of a room's and a rail's `ARG` mean beyond the uses named above, and what the rooms' layer numbers are for.
 - Leaving a room, a demo's slow queue and a taken serial: read only. (Stepping over into the next stage ran since: docs/world-frame.md.)
 - Which of the camera's callers a room with a box goes through in play: the camera that follows Link (`0x0034F96C`) does not run in the tests, as it reads the play mode's object, which nothing here makes yet. What sets the byte +0x7ABC of the object at `0x0070C8E0`, without which no camera is held, was not traced.
-- What a ring turned the other way (six of the Tower of Hera's) has on its stack when the camera moves along its first edge: `0x003A16F0` reads a place there that it did not write (docs/fixes.md). Ours reads 0.
+- What a ring turned the other way (six of the Tower of Hera's) has on its stack when the camera moves along its first edge: `0x003A16F0` reads a place there that it did not write (docs/fixes.md). Ours reads 0. Putting the camera for a stage does not go there (`0x0034F5B8` gives `0x003517A4` no last place); only `0x0034F96C` does.
+- The play camera with a stage's real numbers, and what the numbers named only by their offset are for.
 - What the constructors under the makers do, but for the ported kinds'.
 - Whether any maker but the first three kinds' makes another actor at once from inside itself (see "The actors made, ported").
 - What the queue holds with the profiles as the player's `Archive/ActorProfile.szs` changes them.

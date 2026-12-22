@@ -162,6 +162,11 @@ public:
     // 0x0012F880: a mesh put last in the array at +0x1870, nothing when it is full; under the lock at +0x2BAC with `lock`.
     static void addToDraw(RenderSingleton* rs, MeshDraw* mesh, int32_t lock);
 
+    // 0x0013080C, 0x0012FD38: the top screen's camera set (the first of stereoSets) given this projection, or this
+    // look-at camera, and no longer the direct one (+0x2C8).
+    void usePerspective(const PerspectiveProjection& projection);
+    void useLookAt(const LookAtCamera& camera);
+
     // A mesh put in one of the lists at +0x288C, under the lock at +0x2BAC, when it is in no list (its slot's node
     // unlinked), leaving the list its slot names first; or taken out of the list its slot names when its node is
     // linked, the count of the list the function is for lowered (whichever list it was in). The singleton is passed:

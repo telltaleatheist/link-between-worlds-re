@@ -5,8 +5,8 @@
 #include "crt/arm_arith.h"
 #include "crt/arm_mathf.h"
 #include "game/app/engine_singleton.h"
-#include "game/common/game_view.h"
 #include "game/common/not_ported.h"
+#include "game/common/play_camera.h"
 #include "game/common/world_objects.h"
 #include "game/engine/mtx_math.h"
 #include "game/engine/vec_math.h"
@@ -47,12 +47,12 @@ float wrapped(float v) {
 
 // Whether the scene has a camera of its own kind on and no exception to it: picks the second pair of rates.
 bool secondRates() {
-    const Object00708998* const play = Object00708998::instance();
+    const PlayCamera* const play = PlayCamera::sInstance;
     if (!play)
         return false;
-    if (!play->m18)
-        originalFaults(0x0016D750, "no part at +0x18 of the object at 0x00708998: read through null");
-    if (play->m18->m10C < 0)
+    if (!play->view)
+        originalFaults(0x0016D750, "the play camera with no view: read through null");
+    if (play->view->m10C < 0)
         return false;
     const Object0070B728* const game = Object0070B728::sInstance;
     return !(game && dynamic_cast<const Object006F650C*>(game->m44));

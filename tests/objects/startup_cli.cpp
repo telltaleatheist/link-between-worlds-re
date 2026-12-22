@@ -76,6 +76,7 @@
 #include "life_ops.h"
 #include "game/sound/actor_sounds.h"
 #include "camera_ops.h"
+#include "play_camera_ops.h"
 #include "quiet_actor.h"
 #include "archive_ops.h"
 #include "soundprep_image.h"
@@ -1611,7 +1612,7 @@ Heap* root() { return HeapMgr::sRootHeaps.count > 0 ? HeapMgr::sRootHeaps.items[
 // At a stop inside 'rpwire', its line: what the prepare made up to it (render_ops.h), then the state as after any op.
 void wireStop(uint32_t address, bool faults) {
     std::string answer, blocks;
-    if (objtest::wireStopLine(address, faults, answer, blocks))
+    if (objtest::wireStopLine(address, faults, answer, blocks) || objtest::playCameraStopLine(answer, blocks))
         std::cout << answer << " | " << state({}, nullptr) << (blocks.empty() ? "" : " | BL " + blocks) << "\n"
                   << std::flush;
 }
@@ -1703,6 +1704,8 @@ int main() {
             // a world, a set of caves or a dungeon made ready (tests/objects/kind_ready.py)
         } else if (objtest::cameraOp(text, answer, blocks, heaps)) {
             // the rooms' camera areas (tests/objects/camera_read.py)
+        } else if (objtest::playCameraOp(text, answer, blocks, heaps)) {
+            // the play camera (tests/objects/play_camera_read.py)
         } else if (objtest::actorOp(text, answer, blocks, heaps)) {
             // the actors made and run (tests/objects/actor_make.py)
         } else if (objtest::lifeOp(text, answer, blocks, heaps)) {

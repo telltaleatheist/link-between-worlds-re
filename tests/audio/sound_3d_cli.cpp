@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "game/app/app_framework.h"
+#include "game/common/play_camera.h"
 #include "game/sdk/ctr_host.h"
 #include "game/sound/sound_library.h"
 #include "game/sound/sound_parts.h"
@@ -161,7 +162,7 @@ int main() {
     snd::Part10CAAC data;
     system->part24->part140 = &data;
     snd::Part1064F8& owner = *system->part34;
-    static int viewBox = 0;
+    alignas(albw::PlayCamera) static unsigned char camera[sizeof(albw::PlayCamera)];   // only whether there is one is read
     std::string line;
     while (std::getline(std::cin, line)) {
         std::istringstream in(line);
@@ -174,7 +175,7 @@ int main() {
         Library lib;
         lib.c = &c;
         snd::setSoundLibrary(&lib);
-        snd::gView00708998 = c.view ? &viewBox : nullptr;
+        albw::PlayCamera::sInstance = c.view ? reinterpret_cast<albw::PlayCamera*>(camera) : nullptr;
         owner.mA2 = uint8_t(c.a2);
         owner.m5C[9] = 0.0f;
         owner.m5C[10] = -1.0f;

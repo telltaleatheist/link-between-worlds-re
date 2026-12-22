@@ -254,6 +254,11 @@ struct Object0070C8E0 {
 
     // 0x004ACC38: the room Link is in; null with no stage, or when the stage's +0x15B40 is no room of it.
     StageRoom* stageRoom() const;
+    // Of the room Link is in, whether a camera may be held in it or not (no stage, or no room: -1, 0 and 0.0): its number,
+    // its camera area's `turned` and the least height of its box.
+    static int32_t roomNumber(const Object0070C8E0* map);   // 0x00581D60
+    static int8_t roomTurned(const Object0070C8E0* map);    // 0x00581DAC
+    static float roomFloor(const Object0070C8E0* map);      // 0x00581F68
 
     StageObject* stage = nullptr;   // +0x38: the stage Link is in (stage_object.h)
     MapKind* m40 = nullptr;    // +0x40: the current kind, one of `kinds` (0x004AC03C)
@@ -328,15 +333,47 @@ struct Object007142C8 {
     static Object007142C8* sInstance;   // 0x007142C8
 };
 
+struct CameraSubject;
+
 // The object at 0x0070FB60: Link, for the rest of the game to ask about. The Player's constructor (0x001DEA54) makes it
 // (0x003614CC), and 0x003613F0 gives it the Player (+0x10) and places in him: +0x1C is the Player's +0x3D0.
 struct Object0070FB60 {
+    struct Part14 {
+        int16_t m42 = 0;    // +0x42
+        uint8_t m7C = 0;    // +0x7C
+    };
+    struct Part28 {
+        float m04 = 1.0f;   // +0x04: not 1 while Link is flat on a wall (not checked in play)
+        float m08 = 0.0f, m10 = 0.0f;   // +0x08, +0x10: x and z of a way, which the camera takes its own from then
+    };
+    // The Player, as far as others read him.
     struct Part10 {
+        struct Part5FC {
+            float m24 = 0.0f;     // +0x24
+            uint32_t m2C = 0;     // +0x2C: an angle
+        };
+        struct Part604 {
+            uint32_t m5C = 0;     // +0x5C
+            uint8_t m324 = 0;     // +0x324
+            uint16_t m328 = 0;    // +0x328
+        };
+        struct Part618 {
+            float place[3] = {};  // +0x14
+            uint8_t m2C = 0;      // +0x2C
+        };
         struct Part40C {
             int32_t m28 = 0;   // +0x28
         };
         Part40C part40C;   // +0x40C
-        uint8_t m598 = 0;  // +0x598
+        float m3DC = 0.0f;     // +0x3DC
+        float m3E4 = 0.0f;     // +0x3E4
+        uint32_t m3E8 = 0;     // +0x3E8: an angle
+        uint8_t m598 = 0;      // +0x598
+        Part28 m5AC;           // +0x5AC
+        Part5FC* m5FC = nullptr;   // +0x5FC
+        Part604* m604 = nullptr;   // +0x604
+        Part14* m614 = nullptr;    // +0x614
+        Part618* m618 = nullptr;   // +0x618
         // Link's model, as far as the circle wipe reads it: one joint's matrix (3x4) of its skeleton's.
         struct Model {
             struct Instance {
@@ -350,23 +387,20 @@ struct Object0070FB60 {
         };
         Model* model = nullptr;   // +0x600
     };
-    struct Part14 {
-        int16_t m42 = 0;    // +0x42
-        uint8_t m7C = 0;    // +0x7C
+    struct Part18 {
+        float m4E4[3] = {};   // +0x4E4
     };
     struct Part1C {
         float m00 = 0.0f;   // +0x00
         float m04 = 0.0f;   // +0x04
         float m08 = 0.0f;   // +0x08
     };
-    struct Part28 {
-        float m04 = 1.0f;   // +0x04
-    };
     struct Part2C {
         uint32_t m00 = 0;   // +0x00
     };
     Part10* m10 = nullptr;   // +0x10
     Part14* m14 = nullptr;   // +0x14
+    Part18* m18 = nullptr;   // +0x18
     Part1C* m1C = nullptr;   // +0x1C
     Part28* m28 = nullptr;   // +0x28
     Part2C* m2C = nullptr;   // +0x2C
@@ -394,7 +428,25 @@ struct Object0070FB60 {
     // 0x00556E64: whether +0x28's +0x04 is not exactly 1.0 (its bits compared).
     bool part28Not1() const;
 
+    // 0x0052E94C (falling into 0x0052E954): what the play camera asks of Link, all of it written.
+    static void tellCamera(CameraSubject& out);
+
     static Object0070FB60* sInstance;   // 0x0070FB60
+};
+
+// What the camera looks after, as Link tells it (0x34 bytes on the caller's stack: 0x004ED2F4, 0x004ED740).
+struct CameraSubject {
+    uint8_t m00 = 0;                 // +0x00: his +0x618's +0x2C
+    const float* place = nullptr;    // +0x04: where he is
+    float m08 = 0.0f;                // +0x08
+    uint32_t way = 0;                // +0x0C: the angle he goes by
+    float m10[3] = {};               // +0x10
+    uint16_t m1C = 0;                // +0x1C: bit 0, he stands still; bit 1, his +0x604's +0x324's bit 3
+    uint16_t m1E = 0;                // +0x1E
+    const Object0070FB60::Part28* m20 = nullptr;   // +0x20
+    uint32_t m24 = 0;                // +0x24
+    float floor = 0.0f;              // +0x28: his room's least height
+    uint8_t m2C = 0;                 // +0x2C: his +0x614's +0x42 is 0x67
 };
 
 }  // namespace albw

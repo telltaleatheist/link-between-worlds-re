@@ -315,12 +315,22 @@ float Object0070D858::fraction() const {
 namespace {
 
 // The room Link is in; null with none.
-StageRoom* roomNow(const Object0070C8E0& map, uint32_t reader) {
-    if (!map.m7ABC || !map.stage || map.stage->room < 0)
+StageRoom* linksRoom(const Object0070C8E0& map, uint32_t reader) {
+    if (!map.stage || map.stage->room < 0)
         return nullptr;
     if (map.stage->room >= StageObject::kRooms)   // FIX (A): docs/fixes.md
         originalFaults(reader, "a room past the stage's 64");
     return &map.stage->rooms[map.stage->room];
+}
+
+// The same when a camera may be held.
+StageRoom* roomNow(const Object0070C8E0& map, uint32_t reader) { return map.m7ABC ? linksRoom(map, reader) : nullptr; }
+
+// FIX (A): docs/fixes.md
+const Object0070C8E0& known(const Object0070C8E0* map, uint32_t reader) {
+    if (!map)
+        originalFaults(reader, "no object at 0x0070C8E0: its stage read through null");
+    return *map;
 }
 
 }  // namespace
@@ -331,6 +341,21 @@ StageRoom* Object0070C8E0::stageRoom() const {
     if (stage->room >= StageObject::kRooms)   // FIX (A): docs/fixes.md
         originalFaults(0x002734F8, "a room past the stage's 64");
     return &stage->rooms[stage->room];
+}
+
+int32_t Object0070C8E0::roomNumber(const Object0070C8E0* map) {
+    const StageRoom* const room = linksRoom(known(map, 0x00581D60), 0x00581D94);
+    return room ? room->number : -1;
+}
+
+int8_t Object0070C8E0::roomTurned(const Object0070C8E0* map) {
+    const StageRoom* const room = linksRoom(known(map, 0x00581DAC), 0x00581DE0);
+    return room ? int8_t(room->m3FF) : int8_t(0);
+}
+
+float Object0070C8E0::roomFloor(const Object0070C8E0* map) {
+    const StageRoom* const room = linksRoom(known(map, 0x00581F68), 0x00581F98);
+    return room ? room->boxMin[1] : 0.0f;
 }
 
 bool Object0070C8E0::holdCamera(float push[3], const float place[3], const float followed[3]) {
@@ -419,13 +444,7 @@ const StageRoom* Object0070C8E0::roomOf(int32_t number) const {
 }
 
 // 0x00581C5C. FIX (A): as roomOf.
-const StageRoom* Object0070C8E0::currentRoom() const {
-    if (!stage || stage->room < 0)
-        return nullptr;
-    if (stage->room >= StageObject::kRooms)
-        originalFaults(0x00581C90, "the room Link is in past the stage's rooms: read past them");
-    return &stage->rooms[stage->room];
-}
+const StageRoom* Object0070C8E0::currentRoom() const { return linksRoom(*this, 0x00581C90); }
 
 // 0x00581AD8. The rows are one block, so a serial past a row's bits is in the next ones.
 bool Object0070C8E0::serialTaken(int32_t serial) const {
@@ -463,6 +482,42 @@ bool Object0070FB60::part28Not1() const {
     if (!m28)
         originalFaults(0x00556E68, "no part at +0x28");
     return albw_f32_bits(m28->m04) != 0x3F800000u;
+}
+
+void Object0070FB60::tellCamera(CameraSubject& out) {
+    const Object0070FB60* const object = sInstance;   // FIX (A), here and below: docs/fixes.md
+    if (!object)
+        originalFaults(0x0052E94C, "no Link: the camera's look at him read through null");
+    const Part10* const p = object->m10;
+    if (!p)
+        originalFaults(0x0052E95C, "Link with no Player");
+    if (!p->m5FC)
+        originalFaults(0x0052E964, "the Player with no part at +0x5FC");
+    out.m08 = p->m5FC->m24;
+    if (!p->m614)
+        originalFaults(0x0052E970, "the Player with no part at +0x614");
+    const int16_t kind = p->m614->m42;
+    out.way = p->m3E8;
+    if (kind != 0x35 && kind != 0x37 && kind != 0x33 && kind != 0x2C && p->m5FC->m24 > 0.0f)   // 0x0054C998
+        out.way = p->m5FC->m2C + 59652324u;   // the word at 0x00710DBC, set at start-up: 5 degrees
+    if (!p->m604)
+        originalFaults(0x0052E9A8, "the Player with no part at +0x604");
+    out.m1E = p->m604->m328;
+    out.m20 = &p->m5AC;
+    out.m24 = p->m604->m5C;
+    out.floor = Object0070C8E0::roomFloor(Object0070C8E0::sInstance);
+    if (!object->m18)   // 0x00556A80
+        originalFaults(0x0052E9E8, "Link with no part at +0x18");
+    for (int i = 0; i < 3; ++i)
+        out.m10[i] = object->m18->m4E4[i];
+    out.m2C = kind == 0x67;
+    out.m1C = p->m3DC == 0.0f && p->m3E4 == 0.0f ? 1 : 0;
+    if (p->m604->m324 & 8)
+        out.m1C |= 2;
+    if (!p->m618)   // 0x00546244
+        originalFaults(0x00546244, "the Player with no part at +0x618");
+    out.m00 = p->m618->m2C;
+    out.place = p->m618->place;
 }
 
 }  // namespace albw

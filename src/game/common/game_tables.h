@@ -7,6 +7,8 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "game/engine/mtx_math.h"
+
 namespace albw {
 
 // One row of sead's atan table: the angle (a full turn is 2^32) at the row's start and its slope over the row.
@@ -61,6 +63,7 @@ constexpr int32_t kEntryPlaces = 570;
 
 struct GameTables {
     AtanRow atan[129];        // 0x006C53D8: atan(i / 128) for i from 0 to 128 (the last row's base is 0x20000000, 45 degrees)
+    SinCosTable sinCos;       // 0x006C3AB8: the sine and cosine of each 256th of a turn, with their slopes (0x00115154)
     uint32_t filterSizes[3];  // 0x00716150: nn::snd's reverb's default comb and all-pass lengths, in samples
     // The sound commands' names (docs/sound.md, "The sound commands"): the 71 at 0x00711FC8; the 13 rows at
     // 0x007120E4, rows 1 to 7 named as the static initializer 0x005E3428 sets them, from the words at 0x00711F90; and

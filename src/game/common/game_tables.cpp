@@ -12,6 +12,7 @@ namespace {
 
 constexpr uint32_t kCodeBase = 0x00100000;
 constexpr uint32_t kAtanTable = 0x006C53D8;
+constexpr uint32_t kSinCosTable = 0x006C3AB8;
 constexpr uint32_t kFilterSizes = 0x00716150;
 constexpr uint32_t kSoundNames = 0x00711FC8;
 constexpr uint32_t kSoundRows = 0x007120E4;
@@ -288,6 +289,9 @@ void loadFileRooms(const uint8_t* code) {
 bool loadGameTables(const uint8_t* code, std::size_t size) {
     if (size < kFilterSizes - kCodeBase + sizeof(gTables.filterSizes) || size < kEnd - kCodeBase)
         return false;
+    for (uint32_t i = 0; i < 256; ++i)
+        for (uint32_t k = 0; k < 4; ++k)
+            gTables.sinCos.row[i][k] = albw_f32_from_bits(word(code, kSinCosTable + 16 * i + 4 * k));
     for (uint32_t i = 0; i < 129; ++i) {
         gTables.atan[i].base = word(code, kAtanTable + 8 * i);
         const uint32_t bits = word(code, kAtanTable + 8 * i + 4);

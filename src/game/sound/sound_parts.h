@@ -998,11 +998,6 @@ public:
     uint8_t mA2 = 0;                   // +0xA2
 };
 
-// The game's view, the singleton at [0x00708998] (made by 0x004ED408 with 0x004ED898, from 0x004EE6C8; none of them
-// ported): the game's 3D update only asks whether there is one, and until it is made every sound through the game's
-// 3D engine is silent.
-extern const void* gView00708998;
-
 // The 3D engines' helpers (docs/sound.md, "The 3D update"), each on the listener (`l`) and the sound's parameters.
 // 0x00409940: the volume by distance past the listener's +0x4C over its +0x50 (curve 1: the ratio to that power;
 // curve 2: falling by 1 - ratio per unit, not below 0; else 1), and the priority, minus the quiet part of the
