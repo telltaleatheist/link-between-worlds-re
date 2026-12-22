@@ -1036,7 +1036,8 @@ static uint8_t prepareOn(GameSoundLibrary& lib, snd::Part10C428& actor, snd::Sou
 // The start's answers and who gives way (docs/sound.md, "Priority and the limits"), on the dump's own players: the
 // actor's set-up (0x00407880 into 0x0040789C), an actor not set up (0x10), an actor player past the four (0xE), a full
 // sound player (1, or the lowest giving way), a full actor player, a full pool (0xD, or the lowest stopped), a priority
-// past a byte that the check and the add read differently (0xFF), and a held sound of priority 0.
+// past a byte that the check and the add read differently (0xFF), and a held sound of priority 0. Then the lists put in
+// order each frame: a stream kept lower than it was checked, and a 3D sound gone far, give way.
 static void test_gamesound_limits() {
     Opened o;
     CHECK(useTables(o.lib), "the sound tables from code.bin");
@@ -1124,6 +1125,69 @@ static void test_gamesound_limits() {
               s[5].attached() && o.lib.pool(SoundKind::Stream).byPriority.size() == 4,
           "a fifth, equal: the first stopped");
 
+    // a priority past a byte: checked as 127, kept as 0x1E, so the pool has it last until the frame puts it first
+    snd::SoundHandle low, next;
+    CHECK(prepareOn(o.lib, actor, low, stream, 11, 0x11E, 0) == 0 && low.attached() && !s[1].attached() &&
+              o.lib.heldPriority(low) == 0x1E && o.lib.pool(SoundKind::Stream).byPriority.back() == low.sound,
+          "a stream of priority 0x11E: 127 at the start, 30 after, last in the pool");
+    o.lib.update();
+    CHECK(o.lib.pool(SoundKind::Stream).byPriority.front() == low.sound, "a frame later it is the pool's lowest");
+    CHECK(prepareOn(o.lib, actor, next, stream, 11, 64, 0) == 0 && !low.attached() && s[2].attached() && next.attached(),
+          "and gives way to the next one");
+
+    // two 3D sounds on a sound player of two: the second goes far away, so it, not the first started, gives way
+    uint32_t around = 0xFFFFFFFFu, two = 0;
+    snd::Sound3DInfo info;
+    for (size_t i = 0; i < g_csar.sounds().size() && around == 0xFFFFFFFFu; ++i) {
+        const uint32_t item = (uint32_t(kItemSound) << 24) | uint32_t(i);
+        CsarWaveRef r;
+        CsarFileView v;
+        WaveInfo w;
+        if (g_csar.sounds()[i].kind == SoundKind::Wave && o.lib.sound3DInfo(archivePlayer, item, &info) &&
+            (info.flags & 2u) && g_csar.resolve_wave(g_csar.sounds()[i], &r) && g_csar.wave_view(r, &v) &&
+            cwav_read(v.data, v.size, &w) == WaveStatus::Ok && w.encoding == WaveEncoding::DspAdpcm &&
+            w.sample_count >= w.sample_rate / 2)
+            around = item;
+    }
+    while (o.lib.playerSlots(two) && o.lib.playerSlots(two)->playable != 2)
+        ++two;
+    CHECK(around != 0xFFFFFFFFu && o.lib.playerSlots(two), "a wave whose priority follows its distance, a player of two");
+    if (around == 0xFFFFFFFFu || !o.lib.playerSlots(two))
+        return;
+    snd::Part10C51C manager;
+    snd::Params10C5EC listener;
+    const float identity[12] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
+    std::copy(identity, identity + 12, listener.m00);
+    listener.m48 = 6.0f;
+    manager.listeners.prev = manager.listeners.next = &listener.link;
+    listener.link.prev = listener.link.next = &manager.listeners;
+    manager.listenerCount = 1;
+    manager.m1C = 32;
+    snd::Part10C484 at[3];
+    snd::SoundHandle on[3];
+    const float near[3] = {0.5f, 0.0f, 0.0f}, far[3] = {-9.0f, 0.0f, 3.0f};
+    snd::setSoundLibrary(&o.lib);
+    for (snd::Part10C484& a3 : at) {
+        a3.setUp3D(&archivePlayer, &manager);
+        a3.setPosition(near);
+    }
+    snd::setSoundLibrary(nullptr);
+    auto begin = [&](int i) {
+        const uint8_t r = prepareOn(o.lib, at[i], on[i], around, two, 64, 0);
+        if (r == 0)
+            o.lib.startPrepared(*on[i].sound);
+        return r;
+    };
+    CHECK(begin(0) == 0 && begin(1) == 0 && o.lib.heldPriority(on[0]) == o.lib.heldPriority(on[1]), "two near ones, alike");
+    o.lib.update();
+    CHECK(o.lib.playerSlots(two)->byPriority.front() == on[0].sound, "in the order they started");
+    at[1].setPosition(far);
+    o.lib.update();
+    CHECK(o.lib.heldPriority(on[1]) < o.lib.heldPriority(on[0]) &&
+              o.lib.playerSlots(two)->byPriority.front() == on[1].sound &&
+              o.lib.playerSlots(two)->sounds.front() == on[0].sound,
+          "the second far away: the lowest, though the last started");
+    CHECK(begin(2) == 0 && on[0].attached() && !on[1].attached() && on[2].attached(), "a third: the far one gives way");
 }
 
 // What the limits read from the archive (docs/sound.md, "Priority and the limits"), for gamesound_limit_info: each sound's

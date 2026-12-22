@@ -883,6 +883,11 @@ void GameSoundLibrary::update() {
                 release(s.get());
                 break;
             }
+    // 0x00407DD8 for each sound player, then 0x0040BE4C to 0x0040C094 for the pools.
+    for (Slots& p : slots_)
+        sortByPriority(p.byPriority);
+    for (Pool& p : pools_)
+        sortByPriority(p.byPriority);
 }
 
 SoundRef GameSoundLibrary::playerSound(const albw::sound::LibrarySound& sound) const { return sound.ref; }

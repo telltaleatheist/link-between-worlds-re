@@ -1617,7 +1617,8 @@ lists; the start's order is in `GameSoundLibrary::prepare`.
 
 sound_limits_player, sound_limits_actor and sound_limits_drawn (test_sound_limits.py) run the sound player's and actor
 player's functions as the original in Unicorn on their own linked lists, and ours on the same moves, the sounds shut
-down and every list compared after each. gamesound_limit_info reads each sound's priority and actor player, each player's
+down and every list compared after each. sound_limits_frame runs the frame (`0x0040BE08`) on both, with priorities changing in the
+sounds' updates, and then who gives way on a full player and, through the start's own choice (`0x0040A9EC`), a full pool. gamesound_limit_info reads each sound's priority and actor player, each player's
 entry and the archive player info with nw::snd's own readers against ours; gamesound_limits checks the start's answers
 and who gives way on the dump's players.
 
@@ -1785,8 +1786,9 @@ How the AmbientParam the engines fill ("The 3D update") reaches a sound's voices
   ("Priority and the limits"): the update changes it, and later comparisons take the new one. The original's
   update then puts the lists by priority in order again, lowest first and equals as they were: each sound player's after
   its sounds (`0x00407DD8`, which `0x00407D4C` runs on into), then the three pools' (`0x0040BE4C` to `0x0040C094`).
-  **Not ported:** ours leaves a sound where it was put when it started, so once a 3D sound's priority has changed, the
-  first of a full list may not be the lowest, and another sound gives way than on the 3DS.
+  Ours does the same at the end of the library's update (`sortByPriority`), so the first of a full list is the lowest, and
+  a 3D sound that has gone far away gives way before nearer ones that started earlier (sound_limits_frame,
+  gamesound_limits).
 - **Command 8** (`0x0040D65C`): the volume is the player's volume, the volume ramp, the fade, the pause ramp, the
   AmbientParam's volume and the actor's volume, multiplied in that order; the pitch the AmbientParam's times the actor's;
   the pan the AmbientParam's plus the actor's; the surround pan the AmbientParam's span plus the sound's +0xE4; the

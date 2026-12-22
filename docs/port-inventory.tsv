@@ -13660,7 +13660,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00407CEC	44	honest	src/work7/gpt19/func_00407CEC.cpp	unknown	no evidence				layout		
 00407D18	52	honest	src/work7/gpt27/func_00407D18.cpp	unknown	no evidence				layout		
 00407D4C	140	unmatched		unknown	no evidence	src/platform/audio/sound_player.cpp albw_audio::SoundPlayer::update	gamesound_play				00407DD8
-00407DD8	288	unmatched		unknown	no evidence						
+00407DD8	288	unmatched		unknown	no evidence	src/platform/audio/sound_limits.h albw_audio::sortByPriority	sound_limits_frame,gamesound_limits				
 00407EF8	12	honest	src/work7/gpt19/func_00407EF8.cpp	unknown	no evidence				free*: wraps		
 00407F04	132	unmatched		unknown	no evidence						00407F88
 00407F88	28	honest	src/work7/ds5/func_00407F88.cpp	unknown	no evidence	src/game/common/float_leaves.cpp set_nonnegative_3c	hand_set_nonnegative_3c_407f88		free		

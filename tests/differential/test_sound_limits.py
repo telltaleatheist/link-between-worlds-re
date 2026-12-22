@@ -1,7 +1,8 @@
 """How many sounds may play at once, and which gives way (src/platform/audio/sound_limits.h, docs/sound.md, "Priority
 and the limits"): nw::snd's sound player and actor player run as the original in Unicorn, on their own linked lists,
 and as ours (tests/audio/sound_limits_cli.cpp) through the same moves: 0x00407C04, 0x00407B44 with 0x00112274,
-0x00407C6C, 0x00412814, 0x004128D8, 0x00412744 and 0x00412868. A sound's shutdown (its virtual +0x10) takes it off both
+0x00407C6C, 0x00412814, 0x004128D8, 0x00412744 and 0x00412868; and the frame that puts the lists in order again,
+0x0040BE08 with 0x00407D4C and 0x00407DD8, and the start's choice from a pool, 0x0040A9EC. A sound's shutdown (its virtual +0x10) takes it off both
 players on each side, and the order of the sounds shut down is compared, with every list and count after each move.
 Needs ALBW_CODE_BIN only."""
 import random
@@ -21,6 +22,10 @@ SRC = BUILT + ['src/platform/audio/sound_limits.h', 'src/game/common/not_ported.
                'tests/differential/test_sound_limits.py']
 CAN, ADD, SET = 0x00407C04, 0x00407B44, 0x00407C6C
 A_CAN, A_LOW, A_ADD, A_SET = 0x00412814, 0x004128D8, 0x00412744, 0x00412868
+FRAME, UPDATE, SOUND_UPDATE = 0x0040BE08, 0x00407D4C, 0x0040DB4C
+COMMANDS = (0x00412BB4, 0x00412E2C, 0x00412C8C)   # the frame's end: the sound commands sent to the sound thread
+TAKE, TAKEN, NONE_LEFT = 0x0040A9EC, 0x0040AAD8, 0x0040AE70   # the start's choice from the sequences' pool, and its two ends
+POOLS = (0x20, 0x6C, 0xB8)
 SOUND_SIZE = 0x120
 _exe = []
 
@@ -56,11 +61,16 @@ class Original:
     def __init__(self):
         self.o = o = arm_original.original()
         o.reset_heap()
-        self.player = o.alloc(0x60)
+        self.player = o.alloc(2 * 0x5C)
+        o.write(self.player, bytes(2 * 0x5C))
         self.actor = o.alloc(0x10)
         self.vtable = o.alloc(0x20)
         self.shut_fn = o.stub([0xE12FFF1E], slot=0)   # bx lr; the hook below does the shutdown
         o.write(self.vtable, struct.pack('<8I', *([self.shut_fn] * 8)))
+        self.w(self.vtable + 0xC, o.stub([0xE12FFF1E], slot=1))   # a sound from the pool made ready: nothing here
+        # an archive player with the sound player and one more, empty, and its pools
+        self.archive = o.alloc(0x110)
+        o.write(self.archive, bytes(0x110))
         w = self.w
         w(self.player, 0)
         self._empty(self.player + 4)
@@ -72,14 +82,76 @@ class Original:
         w(self.actor, 0)
         self._empty(self.actor + 4)
         w(self.actor + 0xC, 0)
+        for p in (self.player, self.player + 0x5C):
+            for at in (4, 0x10, 0x1C, 0x28):   # its sounds, its list by priority, its heaps free and in use
+                self._empty(p + at)
+        w(self.archive + 0x18, 2)
+        w(self.archive + 0x1C, self.player)
+        for at in POOLS:
+            self._empty(self.archive + at + 0xC)
+            self._empty(self.archive + at + 0x18)
+        self.pool_of, self.pending, self.ends = {}, {}, set()   # by address
         self.sounds = {}      # id -> address
         self.ids = {}
         self.shut = []
         self.hook = o.uc.hook_add(UC_HOOK_CODE, self._shutdown, begin=self.shut_fn, end=self.shut_fn)
+        self.hooks = [self.hook] + [o.uc.hook_add(UC_HOOK_CODE, f, begin=at, end=at) for f, at in (
+            (self._update, SOUND_UPDATE), (self._skip, COMMANDS[0]), (self._skip, COMMANDS[1]), (self._skip, COMMANDS[2]), (self._take, TAKE),
+            (self._took, TAKEN), (self._took, NONE_LEFT))]
         o.uc.ctl_flush_tb()
 
     def close(self):
-        self.o.uc.hook_del(self.hook)
+        for h in self.hooks:
+            self.o.uc.hook_del(h)
+
+    def _skip(self, uc, *_):
+        uc.reg_write(arm_original.A.UC_ARM_REG_PC, uc.reg_read(arm_original.A.UC_ARM_REG_LR))
+
+    def _update(self, uc, address, size, user):
+        """A sound's update, for what this test needs of it: its priority changes, or it ends."""
+        s = uc.reg_read(arm_original.A.UC_ARM_REG_R0)
+        if s in self.pending:
+            self._prio(s, *self.pending.pop(s))
+        if s in self.ends:
+            self._shutdown(uc, address, size, user)
+        else:
+            self._skip(uc)
+
+    def _prio(self, s, base, ambient):
+        self.o.write(s + 0x99, bytes([base & 0xFF]))
+        self.w(s + 0x50, ambient)
+
+    def _take(self, uc, *_):
+        """The start's registers and stack as it reaches the pool, once only (the loop goes back past it)."""
+        A = arm_original.A
+        base, ambient = self.start
+        sp = uc.reg_read(A.UC_ARM_REG_SP)
+        self.w(sp + 0x60, base + ambient)
+        self.w(sp + 0x9C, 0)
+        for reg, v in ((A.UC_ARM_REG_R4, self.archive), (A.UC_ARM_REG_R5, ambient), (A.UC_ARM_REG_R7, 0),
+                       (A.UC_ARM_REG_R9, base)):
+            uc.reg_write(reg, v & 0xFFFFFFFF)
+
+    def _took(self, uc, *_):
+        A = arm_original.A
+        uc.reg_write(A.UC_ARM_REG_R0, uc.reg_read(A.UC_ARM_REG_R7))
+        uc.reg_write(A.UC_ARM_REG_PC, arm_original.RETURN)
+
+    def _link_last(self, node, count_at):
+        end = count_at + 4
+        last = self.r(end + 4)
+        self.w(node, end)
+        self.w(node + 4, last)
+        self.w(last, node)
+        self.w(end + 4, node)
+        self.w(count_at, self.r(count_at) + 1)
+
+    def _new(self, i):
+        s = self.o.alloc(SOUND_SIZE)
+        self.o.write(s, bytes(SOUND_SIZE))
+        self.w(s, self.vtable)
+        self.sounds[i], self.ids[s] = s, i
+        return s
 
     def w(self, a, v):
         self.o.write(a, struct.pack('<I', v & 0xFFFFFFFF))
@@ -110,6 +182,10 @@ class Original:
         if a:
             self._unlink(s + 0x10C, a)
             self.w(s + 0x18, 0)
+        if s in self.pool_of:
+            at = self.archive + self.pool_of.pop(s)
+            self._unlink(s + 0xF4, at + 8)
+            self._link_last(s + 0xF4, at + 0x14)
         uc.reg_write(A.UC_ARM_REG_PC, uc.reg_read(A.UC_ARM_REG_LR))
 
     def walk(self, sentinel, offset):
@@ -135,12 +211,20 @@ class Original:
                 continue
             if cmd == 'sound':
                 i, base, ambient = args
-                s = self.o.alloc(SOUND_SIZE)
-                self.o.write(s, bytes(SOUND_SIZE))
-                self.w(s, self.vtable)
-                self.w(s + 0x50, ambient)
-                self.o.write(s + 0x99, bytes([base & 0xFF]))
-                self.sounds[i], self.ids[s] = s, i
+                self._prio(self._new(i), base, ambient)
+                continue
+            if cmd == 'prio':
+                self._prio(self.sounds[args[0]], *args[1:])
+                continue
+            if cmd == 'next':
+                self.pending[self.sounds[args[0]]] = args[1:]
+                continue
+            if cmd == 'end':
+                self.ends.add(self.sounds[args[0]])
+                continue
+            if cmd == 'free':
+                for n in range(args[1]):
+                    self._link_last(self._new('free') + 0xF4, self.archive + POOLS[args[0]] + 0x14)
                 continue
             self.shut = []
             a = args[0] if args else 0
@@ -162,6 +246,21 @@ class Original:
                 elif cmd == 'alow':
                     s = self.o.call(A_LOW, [self.actor])[0]
                     r = self.ids[s] if s else -1
+                elif cmd == 'frame':
+                    self.o.call(FRAME, [self.archive])
+                    r = 0
+                elif cmd == 'pput':
+                    s = self.sounds[args[1]]
+                    self.pool_of[s] = POOLS[a]
+                    self._link_last(s + 0xF4, self.archive + POOLS[a] + 8)
+                    r = 0
+                elif cmd == 'take':
+                    self.start = args[1:]
+                    s = self.o.call(TAKE, [])[0]
+                    if s:
+                        self.pool_of[s] = POOLS[0]
+                        self.sounds[a], self.ids[s] = s, a
+                    r = int(s != 0)
             except RuntimeError:
                 lines.append('fault')
                 return lines
@@ -172,6 +271,9 @@ class Original:
                           ' '.join(str(i) for i in self.walk(p + 4, 0xFC)),
                           ' '.join(str(i) for i in self.walk(p + 0x10, 0x104)),
                           ' '.join(str(i) for i in self.walk(act + 4, 0x10C)))]
+            if cmd in ('frame', 'pput', 'take'):
+                lines.append('p ' + ' '.join('| ' + ' '.join(str(i) for i in self.walk(self.archive + at + 0xC, 0xF4))
+                                             for at in POOLS))
         return lines
 
 
@@ -289,4 +391,60 @@ def drawn(c):
                 script.append('acan %d' % rnd.choice([0, 30, 31, 64, 127, rnd.randrange(-5, 140)]))
             else:
                 script.append('alow')
+        compare(c, 'drawn %d' % n, script)
+
+
+def on_all(prios, pool=0):
+    """The sounds on the sound player and in a pool's list, both in this order."""
+    n = len(prios)
+    return sounds(prios) + ['pset %d' % n] + [m for i in range(n) for m in ('padd %d' % i, 'pput %d %d' % (pool, i))]
+
+
+FRAME_CASES = {
+    'none': ['frame'],
+    'one, whatever its priority': on_all([(64, 0)]) + ['frame', 'next 0 0 -5', 'frame', 'next 0 255 9', 'frame'],
+    'one falls below the rest': on_all([(40, 0), (50, 0), (60, 0)]) + ['next 2 60 -40', 'frame', 'frame'],
+    'one rises above the rest': on_all([(40, 0), (50, 0), (60, 0)]) + ['next 0 40 50', 'frame'],
+    'ties stay as they were': on_all([(40, 0), (50, 0), (60, 0), (70, 0), (80, 0)]) + [
+        'next 3 40 0', 'next 1 40 0', 'next 4 40 0', 'frame', 'next 0 60 0', 'frame'],
+    'past 0 and past 127': on_all([(10, 0), (20, 0), (30, 0), (40, 0), (50, 0), (60, 0)]) + [
+        'next 5 5 -200', 'next 3 0 -1', 'next 1 0 0', 'next 0 255 1', 'next 2 127 0', 'next 4 100 28', 'frame'],
+    'a sum that wraps': on_all([(10, 0), (20, 0), (30, 0)]) + ['next 0 255 2147483647', 'next 2 1 2147483647', 'frame'],
+    'turned round': on_all([(10 * i, 0) for i in range(1, 9)]) + ['next %d %d 0' % (i, 90 - 10 * i) for i in range(8)] + ['frame'],
+    'sounds that end in their update': on_all([(10, 0), (20, 0), (30, 0), (40, 0)]) + [
+        'end 1', 'next 3 5 0', 'frame', 'end 3', 'end 0', 'end 2', 'frame', 'frame'],
+    'each pool by itself': sounds([(10, 0), (20, 0), (30, 0), (40, 0), (50, 0), (60, 0), (70, 0), (80, 0), (90, 0)]) + [
+        'pput %d %d' % (i % 3, i) for i in range(9)] + ['prio 6 0 0', 'prio 7 0 0', 'prio 8 0 0', 'frame', 'prio 3 0 0', 'frame'],
+    # who gives way after: the far one, not the first started
+    'a full player after a frame': on_all([(64, 0), (64, 0), (64, 0)]) + sounds([(64, 0)] * 6)[3:] + [
+        'next 1 64 -30', 'frame', 'padd 3', 'next 2 64 5', 'next 0 64 5', 'frame', 'padd 4', 'padd 5'],
+    'a full player with no frame between': on_all([(64, 0), (64, 0), (64, 0)]) + sounds([(64, 0)] * 4)[3:] + ['prio 1 64 -30', 'padd 3'],
+    'a full pool after a frame': ['free 0 3', 'take 0 64 0', 'take 1 64 0', 'take 2 64 0', 'prio 2 64 -30', 'take 3 63 0', 'frame',
+                                  'take 4 63 0', 'take 5 63 0', 'prio 0 64 10', 'frame', 'take 6 64 0', 'take 7 20 0'],
+    # a start's priority past a byte: checked as 127, kept as 30, so the pool has it last until the frame
+    'a priority past a byte in the pool': ['free 0 3', 'take 0 64 0', 'take 1 64 0', 'take 2 286 0', 'frame', 'take 3 64 0'],
+}
+
+
+@test('sound_limits_frame', sources=SRC)
+def frame(c):
+    """The lists by priority put in order again each frame (0x0040BE08), then who gives way on a full player and pool."""
+    for label, script in FRAME_CASES.items():
+        out = compare(c, label, script)
+        c.check('fault' not in out, '%s: the original ran to its end' % label)
+    rnd = random.Random(342)
+    draw = lambda: (rnd.choice([0, 1, 30, 31, 64, 127, 128, 255]), rnd.choice([0, 0, -1, 1, -40, 40, -300, 300]))
+    for n in range(40):
+        script = ['pset 5', 'free 0 4']
+        k, there = 0, []
+        for _ in range(50):
+            m = rnd.random()
+            if m < 0.4:
+                script += ['take %d %d %d' % (100 + k, *draw()), 'sound %d %d %d' % (k, *draw()), 'padd %d' % k]
+                there.append(k)
+                k += 1
+            elif m < 0.7 and there:
+                script.append('next %d %d %d' % (rnd.choice(there), *draw()))
+            else:
+                script.append('frame')
         compare(c, 'drawn %d' % n, script)

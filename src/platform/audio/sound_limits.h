@@ -5,6 +5,7 @@
 // sound shut down (its virtual +0x10, or a stop with no fade) is handed to `shut`, which must take it off every list here
 // before it returns.
 #pragma once
+#include <algorithm>
 #include <cstdint>
 #include <vector>
 
@@ -61,6 +62,15 @@ void insertByPriority(PlayerSlots<S>& p, S* s) {
             break;
     }
     p.byPriority.insert(at, s);
+}
+
+// 0x00407DD8 (which 0x00407D4C runs on into) for a sound player's list, 0x0040BE4C to 0x0040C094 for the pools': the list by
+// priority put in order again, lowest first and equals as they were. The original deals the sounds out to 128 lists, one a
+// priority, and joins those; it does so every frame, since an update can change a sound's ambient priority.
+template <class S>
+void sortByPriority(std::vector<S*>& byPriority) {
+    std::stable_sort(byPriority.begin(), byPriority.end(),
+                     [](const S* a, const S* b) { return soundPriority(*a) < soundPriority(*b); });
 }
 
 // 0x00407C04: whether a sound of `priority` may play on the player: there is room, or its lowest is of lower priority
