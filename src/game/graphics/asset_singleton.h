@@ -144,6 +144,17 @@ public:
     // second pool, numbered by its place there.
     void readSwitchEnvironments(int32_t kind, const sead::SafeString& name);
 
+    // 0x00273210, from the lights' step: the area's environments that wait on a flag (the first pool's, +0x578 the flag's
+    // bank and +0x576 its number) come on and go off, the last to come on is the area Link is in, and when that changes
+    // and `apply` is set the lights and the environment are told (docs/render-task.md, "The area's environment").
+    void changeArea(int32_t apply);
+
+    // The first pool's environment `i`, or its first past the count (the original's unsigned compare).
+    SwitchSceneEnv& environmentAt(int32_t i) { return pool[uint32_t(poolCount) > uint32_t(i) ? i : 0]; }
+
+    // The last of the list at +0x7CC4, read at `pc`. FIX (A): a count outside the list's ten reads the words around it.
+    int16_t lastOn(uint32_t pc) const;
+
     uint32_t address3ds;
     sead::SingletonDisposer<AssetSingleton> singletonDisposer;   // +0x0000
     SceneEnv* environments[3] = {};                              // +0x0010: 0x588, 0x588 and 0x5D4 bytes
@@ -156,10 +167,12 @@ public:
     AddressedArray<SwitchSceneEnv, 10, 0x620> switches;          // +0x3D80
     EnvColors colors;                                            // +0x7AC0
     sead::NamedResource* sceneEnv = nullptr;                     // +0x7CA8: SceneEnv.byaml
-    int32_t m7CAC = -1;                                          // +0x7CAC
+    int32_t m7CAC = -1;                                          // +0x7CAC: the environment in use, by its place in the pool
+    int16_t m7CB0 = 0;                                           // +0x7CB0: looked for in kind 3's numbers (not set by the maker)
     int32_t m7CB4 = 1;                                           // +0x7CB4
-    int32_t m7CB8 = 0;                                           // +0x7CB8 (+0x7CC0 points at +0x7CC4)
+    int32_t m7CB8 = 0;                                           // +0x7CB8: the environments on (+0x7CC0 points at +0x7CC4)
     int32_t m7CBC = 10;                                          // +0x7CBC
+    int16_t m7CC4[10] = {};                                      // +0x7CC4: in the order they came on
     uint32_t m7CD8 = 0;                                          // +0x7CD8
 };
 

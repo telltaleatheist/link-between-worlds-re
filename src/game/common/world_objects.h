@@ -262,6 +262,9 @@ struct Object0070C8E0 {
     const StageRoom* roomOf(int32_t number) const;
     const StageRoom* currentRoom() const;
 
+    // 0x004ACC38: the room Link is in; null with no stage, or when the stage's +0x15B40 is no room of it.
+    StageRoom* stageRoom() const;
+
     StageObject* stage = nullptr;   // +0x38: the stage Link is in (stage_object.h)
     MapKind* m40 = nullptr;    // +0x40: the current kind, one of `kinds` (0x004AC03C)
     MapKind kinds[0x40];       // +0x44

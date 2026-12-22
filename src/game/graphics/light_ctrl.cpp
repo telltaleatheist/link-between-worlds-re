@@ -5,8 +5,11 @@
 #include <cstring>
 #include <new>
 
+#include "crt/arm_arith.h"
 #include "crt/arm_float.h"
 #include "game/common/not_ported.h"
+#include "game/engine/vec_math.h"
+#include "game/graphics/light_buffers.h"
 #include "game/graphics/render_mgr.h"
 #include "game/sead/heap.h"
 #include "game/sead/safe_string.h"
@@ -20,6 +23,10 @@ const char* const kLightEffects[16] = {
     "getevent_normal", "rodfire", "rodfire_snow", "kandelaar", "rodfire", "treasurebox", "treasurebox",
     "rodfireball", "rodfireball_snow", "flash"};
 uint32_t gLightEffectWords[2] = {};
+// The +0x01 of each effect's 12 bytes at 0x0070BA58 (0x005C3F70): whether it holds once faded in, until no one asks
+// for it; the others fade out at once.
+static const bool kEffectHolds[16] = {false, false, false, false, false, false, true, true,
+                                      true, true, true, true, true, true, true, true};
 
 namespace {
 
@@ -47,6 +54,55 @@ CopiedWord copiedWord(const LightInstance::Source& s, uint32_t off, uint32_t pc)
 float sourceFloat(const LightInstance::Source& s, uint32_t off, uint32_t pc) {
     const CopiedWord w = copiedWord(s, off, pc);
     return albw_f32_from_bits(w.from.file ? bchWordAsRead(*w.from.file, w.from.at, pc) : albw_ctr::le32(w.bytes));
+}
+uint8_t sourceByte(const LightInstance::Source& s, uint32_t off, uint32_t pc) {
+    return copiedWord(s, off & ~3u, pc).bytes[off & 3];
+}
+// The word at `off` taken from the source as it is.
+void takeWord(LightInstance& to, const LightInstance::Source& s, uint32_t off, uint32_t pc) {
+    const CopiedWord w = copiedWord(s, off, pc);
+    std::memcpy(to.bytes + off, w.bytes, 4);
+    to.from[off / 4] = w.from;
+}
+// A color's byte as the VFP's conversion gives it, held to 0 to 255.
+uint8_t colorByte(float v) {
+    const int32_t i = albw_f32_to_s32(v);
+    return uint8_t(i < 0 ? 0 : i > 0xFF ? 0xFF : i);
+}
+// The bytes of the four colors, in the order both fades go through them.
+const uint8_t kColorBytes[12] = {0x34, 0x35, 0x36, 0x30, 0x31, 0x32, 0x38, 0x39, 0x3A, 0x3C, 0x3D, 0x3E};
+// Where a fade reads its source's words, for the stops with no source.
+struct SourceReads {
+    uint32_t take54, take58, move54, move58, word4C, direction[3];
+};
+// The rest of both fades: for a spot's kinds (`reach`) +0x54 and +0x58 taken or moved toward the source's and +0x4C
+// taken; for the kinds with a direction, that moved toward the source's and made unit length.
+void fadeRest(LightInstance& l, const LightInstance::Source& src, bool take, float t, bool reach, const SourceReads& at) {
+    if (reach) {
+        if (take) {
+            takeWord(l, src, 0x54, at.take54);
+            takeWord(l, src, 0x58, at.take58);
+        } else {
+            for (const auto& [off, pc] : {std::pair<uint32_t, uint32_t>{0x54, at.move54}, {0x58, at.move58}}) {
+                const float own = l.floatAt(off);
+                l.setWord(off, albw_f32_bits(albw_vfp_mla(own, sourceFloat(src, off, pc) - own, t)));
+            }
+        }
+        takeWord(l, src, 0x4C, at.word4C);
+    }
+    if (l.bytes[0x28] != 9 && l.bytes[0x28] != 0xB)
+        return;
+    float d[3];
+    for (uint32_t i = 0; i < 3; ++i) {
+        const float own = l.floatAt(0x40 + 4 * i);
+        d[i] = albw_vfp_mla(own, t, sourceFloat(src, 0x40 + 4 * i, at.direction[i]) - own);
+    }
+    float lengthSq = d[0] * d[0];
+    lengthSq = albw_vfp_mla(lengthSq, d[1], d[1]);
+    lengthSq = albw_vfp_mla(lengthSq, d[2], d[2]);
+    const float inverse = 1.0f / std::sqrt(lengthSq);
+    for (uint32_t i = 0; i < 3; ++i)
+        l.setWord(0x40 + 4 * i, albw_f32_bits(d[i] * inverse));
 }
 
 // One state's name and handlers (0x0069C664: the enter and execute handlers of each; every exit handler is +0x10's,
@@ -135,50 +191,24 @@ void LightInstance::copyFrom(const LightInstance& other) {
 
 // 0x002FF068
 void LightInstance::fadeToward(const Source& src, bool take, float t) {
-    static const uint8_t kColors[12] = {0x34, 0x35, 0x36, 0x30, 0x31, 0x32, 0x38, 0x39, 0x3A, 0x3C, 0x3D, 0x3E};
-    for (uint8_t off : kColors) {
+    for (uint8_t off : kColorBytes) {
         const int32_t c = bytes[off];
-        int32_t v = albw_f32_to_s32(float(c) + float(-c) * t);
-        if (v < 0)
-            v = 0;
-        else if (v > 0xFF)
-            v = 0xFF;
-        setByte(off, uint8_t(v));
+        setByte(off, colorByte(albw_vfp_mla(float(c), float(-c), t)));
     }
     const uint8_t kind = bytes[0x28];
-    if (kind == 0xA || kind == 0xB) {
-        if (take) {
-            for (const auto& [off, pc] : {std::pair<uint32_t, uint32_t>{0x54, 0x002FF3B4}, {0x58, 0x002FF3BC}}) {
-                const CopiedWord w = copiedWord(src, off, pc);
-                std::memcpy(bytes + off, w.bytes, 4);
-                from[off / 4] = w.from;
-            }
-        } else {
-            for (const auto& [off, pc] : {std::pair<uint32_t, uint32_t>{0x54, 0x002FF3CC}, {0x58, 0x002FF3DC}}) {
-                const float own = floatAt(off);
-                setWord(off, albw_f32_bits(own + (sourceFloat(src, off, pc) - own) * t));
-            }
-        }
-        const CopiedWord w = copiedWord(src, 0x4C, 0x002FF3F0);
-        std::memcpy(bytes + 0x4C, w.bytes, 4);
-        from[0x4C / 4] = w.from;
+    fadeRest(*this, src, take, t, kind == 0xA || kind == 0xB,
+             {0x002FF3B4, 0x002FF3BC, 0x002FF3CC, 0x002FF3DC, 0x002FF3F0, {0x002FF408, 0x002FF424, 0x002FF438}});
+}
+
+// 0x002FEC08
+void LightInstance::moveToward(const Source& src, bool take, float t) {
+    for (uint8_t off : kColorBytes) {
+        const int32_t c = bytes[off];
+        setByte(off, colorByte(albw_vfp_mla(float(c), float(sourceByte(src, off, 0x002FEC10) - c), t)));
     }
-    if (kind == 9 || kind == 0xB) {
-        float d[3];
-        static const uint32_t kPcs[3] = {0x002FF408, 0x002FF424, 0x002FF438};
-        for (uint32_t i = 0; i < 3; ++i) {
-            const float own = floatAt(0x40 + 4 * i);
-            d[i] = own + t * (sourceFloat(src, 0x40 + 4 * i, kPcs[i]) - own);
-            setWord(0x40 + 4 * i, albw_f32_bits(d[i]));
-        }
-        float lengthSq = d[0] * d[0];
-        lengthSq = lengthSq + d[1] * d[1];
-        lengthSq = lengthSq + d[2] * d[2];
-        const float inverse = 1.0f / std::sqrt(lengthSq);
-        setWord(0x40, albw_f32_bits(d[0] * inverse));
-        setWord(0x44, albw_f32_bits(d[1] * inverse));
-        setWord(0x48, albw_f32_bits(d[2] * inverse));
-    }
+    const uint8_t kind = bytes[0x28];
+    fadeRest(*this, src, take, t, (kind == 0xA || kind == 0xB) && sourceByte(src, 0x28, 0x002FEF7C) != 9,
+             {0x002FEF90, 0x002FEF98, 0x002FEFA8, 0x002FEFB8, 0x002FEFCC, {0x002FEFE4, 0x002FF000, 0x002FF014}});
 }
 
 // 0x00270DFC: the array over its own 16 places (0x0010B3EC).
@@ -323,14 +353,135 @@ void LightCtrl::executeSleep() {
         m71 = 1;
 }
 
-void LightCtrl::enterFadeIn() { notPorted(0x0026F81C); }
-void LightCtrl::executeFadeIn() { notPorted(0x0026F550); }
+const LightInstance* LightCtrl::effectLight(uint32_t noListAt, uint32_t noLightAt) const {
+    if (!lists[0])   // FIX (A): the original reads through null
+        originalFaults(noListAt, "no first list: read through null");
+    const LightInstance* const l = lists[0]->at(effects[m08 < 16 ? m08 : 0]);
+    if (!l)   // FIX (A): the original reads through null
+        originalFaults(noLightAt, "no light at the effect's index: its source read through null");
+    return l;
+}
+
+LightInstance& LightCtrl::copy(uint32_t noListAt, uint32_t noLightAt) const {
+    if (!lists[1])   // FIX (A): the original reads through null
+        originalFaults(noListAt, "no second list: read through null");
+    LightInstance* const l = lists[1]->at(0);
+    if (!l)   // FIX (A): the original reads or writes through null
+        originalFaults(noLightAt, "no copy in the second list: read or written through null");
+    return *l;
+}
+
+namespace {
+
+// Whether the effect `effect` holds. FIX (A): for a number that is no effect's (-1 with none) the original reads past
+// its table.
+bool holds(uint8_t effect, uint32_t readAt) {
+    if (effect >= 16)
+        originalFaults(readAt, "a fade with no effect: its row read outside the effects' table");
+    return kEffectHolds[effect];
+}
+
+// How far a fade of `frames` frames is once this frame, its `count`th, is done.
+float fadeShareOf(uint32_t count, float frames) { return float(int32_t(count + 1)) / frames; }
+
+// The end of a fade as the original tests it, on the float's bits as a signed word: a NaN ends it unless its sign is set.
+bool faded(float share) { return int32_t(albw_f32_bits(share)) >= 0x3F800000; }
+
+}  // namespace
+
+// The copy given everything of the effect's light but its colors, which start at 0.
+void LightCtrl::enterFadeIn() {
+    m73 = 0;
+    const LightInstance* const from = effectLight(0x0026F840, 0x0026F85C);
+    copy(0x0026F860, 0x002FF06C).fadeToward(from->source, true, 1.0f);   // 0x002FF068
+    copy(0x0026F880, 0x0026F898).setByte(0x29, 1);
+}
+
+void LightCtrl::executeFadeIn() {
+    const bool hold = holds(m08, 0x0026F570);
+    const float t = fadeShareOf(state.count, m08 == 0xF ? 60.0f : m08 == 0xC ? 30.0f : hold ? 8.0f : 3.0f);
+    const LightInstance* const from = effectLight(0x0026F5BC, 0x0026F5D8);
+    copy(0x0026F5DC, 0x002FEC0C).moveToward(from->source, true, t);   // 0x002FEC08
+    m71 = 1;
+    if (faded(t))
+        state.changeState(hold ? 2 : 3);
+}
+
 void LightCtrl::enterLoop() {}   // 0x0026F788: bx lr
-void LightCtrl::executeLoop() { notPorted(0x0026FCC0); }
+
+void LightCtrl::executeLoop() {
+    m71 = 1;
+    if (!m72)
+        state.changeState(3);
+}
+
 void LightCtrl::enterFadeOut() {}   // 0x0026F8D0: bx lr
-void LightCtrl::executeFadeOut() { notPorted(0x0026F67C); }
-void LightCtrl::enterManual() { notPorted(0x0026F8A4); }
-void LightCtrl::executeManual() { notPorted(0x0026F654); }
+
+void LightCtrl::executeFadeOut() {
+    const float t = fadeShareOf(state.count, holds(m08, 0x0026F6A4) ? 30.0f : 20.0f);
+    const LightInstance* const from = effectLight(0x0026F6D4, 0x0026F6F0);
+    copy(0x0026F6F4, 0x002FF06C).fadeToward(from->source, false, t);   // 0x002FF068
+    m71 = 1;
+    if (faded(t))
+        state.changeState(0);
+}
+
+void LightCtrl::enterManual() {
+    m73 = 0;
+    copy(0x0026F8B0, 0x0026F8C8).setByte(0x29, 1);
+}
+
+void LightCtrl::executeManual() {
+    m71 = 1;
+    if (!m72)
+        state.changeState(0);
+}
+
+// 0x0026F910
+void LightCtrl::step() {
+    if (!m70)
+        return;
+    if (m73)
+        m71 = 0;
+    state.executeState(0x0026F974);
+    const int32_t points = m50.ptrNum;
+    if ((m08 == 7 || m08 == 8) && state.current >= 1 && points != 0) {
+        const auto at = [this](int32_t i) { return static_cast<const float*>(m50.ptrs[i]); };
+        float middle[3] = {0.0f, 0.0f, 0.0f};   // 0x007A9260
+        for (int32_t i = 0; i < points; ++i) {
+            if (!at(i))   // FIX (A): the original reads through null
+                originalFaults(0x00115C58, "a light's point that is null: read through null");
+            vec3_add(middle, middle, at(i));
+        }
+        float spread = 0.0f;
+        if (points > 1) {
+            vec3_scale(middle, middle, 1.0f / float(points));
+            const float x = middle[0] - at(0)[0], y = middle[1] - at(0)[1], z = middle[2] - at(0)[2];
+            spread = std::sqrt(albw_vfp_mla(albw_vfp_mla(x * x, y, y), z, z));
+        }
+        const float share = 0.07f;   // 0x0026FB28
+        for (int i = 0; i < 3; ++i)
+            m44[i] = albw_vfp_mla(m44[i], middle[i] - m44[i], share);
+        m6C = albw_vfp_mla(m6C, spread - m6C, share);
+        LightInstance& l = copy(0x0026FAD4, 0x0026FAF4);
+        l.setWord(0x54, albw_f32_bits(m6C + albw_f32_from_bits(gLightEffectWords[0])));
+        l.setWord(0x58, albw_f32_bits(m6C + albw_f32_from_bits(gLightEffectWords[1])));
+    }
+    m72 = 0;
+    m50.ptrNum = 0;
+}
+
+// 0x0026F16C
+LightInstance* LightCtrl::hold(const float position[3]) {
+    m08 = 0xF;
+    m72 = 1;
+    std::memcpy(m44, position, sizeof m44);
+    if (state.current != 4)
+        state.changeState(4);   // inline
+    if (!lists[1])   // FIX (A): the original reads through null
+        originalFaults(0x0026F2D4, "no second list: read through null");
+    return lists[1]->at(0);
+}
 
 }  // namespace display
 }  // namespace albw

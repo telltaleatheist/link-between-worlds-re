@@ -278,7 +278,9 @@ in the heap given or the current one; with no room both words are cleared and no
 - **The entries' array** (+0x90, sead's ObjArray of 8 over its own slots at +0xA4, 0x38 bytes each, and pointers at
   +0x264): each free slot holds the next. Link's StageIn walks these entries (docs/link.md).
 - **Two arrays of color sets** made by `0x00234AA4`: 51 at +0x284 and 6 at +0xDAC (0x38 bytes each: +0x00 zero, +0x08
-  to +0x10 the float 0.0, +0x14 0 then three 1s, then two colors (0, 0, 0, 1)). +0x04 is not written.
+  to +0x10 the float 0.0, +0x14 0 then three 1s, then two colors (0, 0, 0, 1)). +0x04 is not written here: it is the
+  set's number among the 51, which an area's entry gives the sets it takes (`0x001B7960` in `0x001B78E0`, `0x001B7178`
+  and `0x001B72A4` in `0x001B7070`, neither ported): six times the entry's +0x04 and the set's place in the entry.
 - **Two objects of vtable `0x006CEEEC`** at +0xEFC and +0xF34 (0x38 bytes: halfwords -1 at +0x04 and +0x06, zeros, 1.0
   at +0x30). Its one slot (`0x001B7980`) gives back the blocks at +0x20 and +0x24.
 - +0xF74 and +0xF78 cleared, 1.0, 0.5, 1.0 and 0.85 from +0xF7C, then **two "LightHeap"s** of 0x2800 bytes made in the
@@ -388,9 +390,8 @@ and 0xB, +0x54 and +0x58 are the light's (`take`) or moved toward the light's by
 squares' sum, added in order).
 
 The light set at start-up (cmn_eflight.bch): 14 lights with bit 3 (whether it has others not checked), all of kind 0xA
-with +0x29 set, every one bound to the same LUT entry; every effect's name is found. The other states' handlers (`0x0026F4D8`, `0x0026F81C`,
-`0x0026F550`, `0x0026F788`, `0x0026FCC0`, `0x0026F8D0`, `0x0026F67C`, `0x0026F8A4`, `0x0026F654`) are not reached at
-start-up and not ported.
+with +0x29 set, every one bound to the same LUT entry; every effect's name is found. The states' handlers run in the
+lights' step ("The two lights' step", below).
 
 ## The primitive renderer (`0x00494F60`, 0x54 bytes, at `0x00715190`)
 
@@ -938,11 +939,98 @@ Then the lights' step, the environments and the filters, below. The lights' step
 
 It does nothing but clear +0xFA6 and +0xFAB until the light singleton has a scene environment (+0xF74), the engine
 singleton a scene (+0x28), and +0xFA7 and +0xFA8 are clear. From then on: the area's environment (`0x00273210`); the two
-lights and the entries at +0x90, unless the game is paused; and the 51 color sets. Each set's row of the table is
-cleared, and a set with lights writes its color, marks its lights changed when it must, and gives its lights places (`0x0026FB60` for the
-two lights, `0x00270D04` for its own). The table's commands follow (`0x003FA6B0`). Last, +0xF88 is how far the first
-light of the set in use (`0x00522E00`) looks along the camera, left as it is in Link's states 0x67 to 0x6A and unless
-Link's +0x28 has 1.0 at +0x04.
+lights (`0x0026F910`) and the entries at +0x90 (`0x001B74C0`), unless the game is paused; and the 51 color sets. Each
+set's row of the table is cleared, and a set with lights writes its color, marks its lights changed when it must, and
+gives its lights places ("How a light gets its place in the picture"). The table's commands follow (`0x003FA6B0`). Last,
++0xF88 is how far the first light of the set in use (`0x00522E00`) looks along the camera, left as it is in Link's
+states 0x67 to 0x6A and unless Link's +0x28 has 1.0 at +0x04.
+
+### The two lights' step (`0x0026F910`)
+
+Each of the two is a light an effect lends the scene: a sword's hit, a treasure chest, the fire rod's flame. It does
+nothing while +0x70 is 0. Its state's execute handler runs, then +0x72 (whether anyone still asks for it) and the
+points at +0x50 are cleared: whoever wants the light says so again each frame. +0x73 (it was given its place) clears
++0x71 (it changed) first. The states:
+
+- **Sleep** (`0x0026F78C`, `0x0026F4D8`): off, marked changed for two frames.
+- **FadeIn** (`0x0026F81C`, `0x0026F550`): the copy takes the reach of its effect's light and moves to its colors by
+  (frames + 1) / n each frame: n is 60 for effect 0xF ("flash"), 30 for 0xC, 8 for the others that hold and 3 for those
+  that do not. The step is a share of what is left, so the light comes up faster than evenly. At 1 or more it goes on to
+  Loop, or straight to FadeOut for an effect that does not hold (0 to 5; the byte +1 of its row at `0x0070BA58`).
+- **Loop** (`0x0026FCC0`): on until no one asks for it.
+- **FadeOut** (`0x0026F67C`): the copy toward black (`0x002FF068`) over 30 frames, or 20 for those that do not hold.
+- **Manual** (`0x0026F8A4`, `0x0026F654`): a caller keeps the light itself. `0x0026F16C` asks for it: effect 0xF's number,
+  the light's place, the state when it is another, and it answers the copy, for the caller to color. Not asked for in a
+  frame, it goes to Sleep.
+
+The end of a fade is tested on the float's bits as a signed word. An effect's number past 15 reads outside its row's
+table: a fade's handler stops there (FIX (A)).
+
+Effects 7 and 8 (the rod's fire) follow the points given that frame: the light's place (+0x44) and its spread (+0x6C, how
+far the middle of the points is from the first) each move 0.07 of the way to the points' middle and spread, and the
+light's reach (+0x54, +0x58) is "rodfire"'s own plus the spread. So the light drifts after the flames, and reaches
+farther the more they part.
+
+**A light moved toward another** (`0x002FEC08`; a copy, its source, `take`, t): each color byte moves to the source's by t,
+held to 0 to 255. +0x54, +0x58 and +0x4C go as in the fade, for kinds 0xA and 0xB and a source that is not of kind 9, and
+the direction as there.
+
+### The areas' lights (`0x001B74C0`)
+
+Each entry at +0x90 is the lights of an area (the one shown is at +0xF74, where `0x0016B5B8` puts it): up to six color
+sets (+0x08), and a fade (+0x34 on, +0x28 frames done of
++0x2C, +0x30 a frame's share). While it fades, every light of its sets moves toward the light it is a copy of, and each
+set's color toward its second one (`0x0049C154`), by the share the frame has reached; the set's lights are marked changed.
+A set with no list or no color of its own (+0x14) is passed over. Then the entry's two objects step (+0x24, +0x20;
+`0x003879FC`, not ported: ours stops there), and with +0x35 set, whether +0x20's +0x154 is 0 says whether the fourth set
+has a color.
+
+### The area's environment (`0x00273210`)
+
+The asset singleton's ten environments that wait on a flag (`SwitchSceneEnv`: +0x578 the flag's bank, +0x576 its number,
++0x579 the value waited for, below 0 in +0x578 none) come on when the flag has that value; kind 3 only when +0x7CB0 is
+one of its numbers. They are listed in the order they came on (+0x7CC4, +0x7CB8 of them, at most +0x7CBC). Only the last
+one goes off, when its flag changes back; the one before it then counts again. A count of them below 0 or past ten would
+read around the list; ours stops there (FIX (A)). All that waits on the map's flag 4 of bank 1.
+
+The last on the list is the environment in use (+0x7CAC). When it changes, its number (or, with none, the old one's)
+goes to +0x7CB4, its place in the pool to the room Link is in (`0x004ACC38`, the room's +0x3FC), and the lights and the
+asset singleton's four parts are told: `0x0016B5B8`, `0x0027355C`, `0x00271AB8`, `0x00271D94` and `0x00272C20`, not ported,
+each a stop.
+
+### How a light gets its place in the picture
+
+The GPU has eight lights, and what is drawn with a color set uses the eight of that set's row. A light gets one of them
+each frame, first come first served, in the order of the lists:
+
+1. **The two effect lights** first, when the set lets them in (+0x17). `0x0026FB60` writes a light only when it changed or
+   is not asleep, and marks the row changed. It answers whether the light is on, and only one that is on moves the next
+   light one place further: a light that is off is written over by the next.
+2. **The set's own list** next (`0x00270D04`), from the place reached: each light takes a place, on or off. They are
+   written off when the list is not filled (bit 0) or the set has no color of its own. All of them go to the set's
+   center (+0x08): the lights of a list shine from one place.
+
+**Nothing chooses among them.** No light is nearer, brighter or more important than another, distances are never
+compared, and no one counts to eight. A ninth light is written to a ninth place, which is the row's other fields (its
+colors over the row's own words, its entry over the next row's first). Whether any of the game's own lists is that long
+is not checked; the original's writes are kept as they are, up to the block's end.
+
+A light is written in two halves, each off with one byte when the light's +0x29 is 0:
+
+- **How it shines** (`0x00567904`), in the row's lighting state: on; for a spot (kind 0xB) its edge's LUT, with the two
+  halves of +0x2B and the LUT's first bit; for one that fades with distance (+0x2A bit 1) its LUT, and the bias and
+  scale that bring the distances +0x54 to +0x58 to 0 to 1, as the GPU's 20-bit floats; +0x2A's bit 0; and its four
+  colors. Nothing guards equal distances: the scale is infinite then, and its exponent, too big for those floats, runs
+  into their sign bit.
+- **Where it is** (`0x00567AFC`), in the table's row, once for each eye's view, and the left eye's in the state too: its
+  place, or for a light with only a direction (kind 9) the way back to it, as 16-bit floats (`0x003CBDDC`); for a spot
+  the way back too, in 12-bit fixed point (`0x003CC140`).
+
+The table's commands then send each row's places, one list for each eye.
+
+Ours: light_ctrl.cpp, light_give.cpp, light_calc.cpp and asset_singleton.cpp. startup_light_calc runs the step for many
+frames with the lights set up as the start-up does, and compares the light singleton, its lights and sets and the whole
+block after each.
 
 ### The environments' step (`0x00503F50`)
 
@@ -961,7 +1049,8 @@ rates at `0x0070BBA0` (its static initializer is `0x005AB0E0`), kept from -5 to 
 (`0x00169A80`, `0x00168E9C`). The holder's fade (`0x00270954`) starts a filter's 30 frames to a clear color.
 
 Ours: camera_calc.cpp, light_calc.cpp, holder_50450c.cpp and filter_calc.cpp in `src/game/graphics/`. The 10 functions
-called above with no port are in one table, `gCalcParts` (calc_parts.h), each of which stops with its address.
+called above with no port are in one table, `gCalcParts` (calc_parts.h), each of which stops with its address, and so does
+the step of an area entry's two objects (`Object006E62DC::step`, `0x003879FC`).
 startup_calc_draw answers them on both sides, notes their arguments, and compares what the calc leaves after each call.
 
 ## The 3D slider

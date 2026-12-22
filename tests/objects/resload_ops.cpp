@@ -899,10 +899,10 @@ bool resloadOp(const std::string& text, std::string& answer, std::string& blocks
     }
     if (op == "mbb18") {   // the object at 0x0070BB18 as startup_resload.py's 'mbb18' says
         static albw::Object70BB18 object;
-        static albw::Object70BB18PartF74 part;
-        static albw::Object70BB18Number part14;
+        static albw::Object70BB18Entry part;
+        static albw::LightColorSet part14;
         part14.m04 = 0xABCD0000 | x(1);
-        part.m14 = x(0) >= 3 ? &part14 : nullptr;
+        part.sets[3] = x(0) >= 3 ? &part14 : nullptr;
         object.mF74 = x(0) >= 2 ? &part : nullptr;
         albw::Object70BB18::sInstance = x(0) ? &object : nullptr;
         return true;

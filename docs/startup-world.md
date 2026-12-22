@@ -2306,7 +2306,9 @@ are tested by direct calls on state made for them, as effect_frame_update is.
 | K18 | 7,988 | 16 | 0 | never | `0x00169A80`, `0x00168E9C` (under `0x0016D47C`) | models play their animations, 1 of 2: a clip starts and its tracks are bound | direct calls with the game's own models and clips | K6, K7 |
 | K19 | 2,068 | 4 | 0 | never | `0x00567588`, `0x0068FDFC`, `0x003FD364` | models play their animations, 2 of 2: the curves | the same, a clip read at every frame and between frames | K18 |
 With K1, K2 and the root task's step ported ("The root task's step") the first frame's calc runs to its end. The frame then
-goes on to its slot +0x68 (`0x00323180`), which draws ("The frame's drawing"). K7, K8
+goes on to its slot +0x68 (`0x00323180`), which draws ("The frame's drawing"). K4 is ported too, with four handlers of the
+lights' states the survey's table lacks (`0x0026F81C`, `0x0026F550`, `0x0026FCC0`, `0x0026F67C`); its calls to K16's five
+and to `0x003879FC` (an area entry's two objects, slot +8 of `0x006E62DC` and `0x006E757C`) are stops. K7, K8
 and K10 to K14 are the same system as docs/effects.md, whose emitter update and particle start are ported. K16 to K19
 never ran: everything about them is read, not seen. K16's needs an area list from a stage's files, and no such stage was
 loaded here.

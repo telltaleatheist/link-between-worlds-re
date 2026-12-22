@@ -4263,7 +4263,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001B6F24	332	unmatched		unknown	no evidence						
 001B7070	784	unmatched		unknown	no evidence						
 001B7380	320	unmatched		unknown	no evidence						
-001B74C0	416	unmatched		unknown	no evidence						
+001B74C0	416	unmatched		unknown	no evidence	src/game/graphics/light_calc.cpp albw::Object70BB18Entry::step	startup_light_calc,startup_calc_draw				
 001B7660	640	unmatched		unknown	no evidence						
 001B78E0	160	unmatched		unknown	no evidence						
 001B7980	104	unmatched		unknown	no evidence						
@@ -7033,25 +7033,25 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0026EEE0	528	unmatched		unknown	no evidence	src/game/graphics/model_cull.cpp albw::ColorPair::step	startup_model_cull,startup_calc_draw				
 0026F0F0	52	unmatched		unknown	no evidence	src/game/graphics/model_instance.h albw::display::ColorSlot	startup_model_instance				
 0026F124	72	unmatched		unknown	no evidence	src/game/graphics/model_instance.cpp albw::display::ColorPair::ColorPair	startup_model_instance				
-0026F16C	392	honest	src/work8/lead/matched_1020/0026F16C.cpp	unknown	no evidence				layout		
+0026F16C	392	honest	src/work8/lead/matched_1020/0026F16C.cpp	unknown	no evidence	src/game/graphics/light_ctrl.cpp albw::display::LightCtrl::hold	startup_light_calc		layout		
 0026F2F4	484	unmatched		unknown	no evidence	src/game/graphics/light_ctrl.cpp albw::display::LightCtrl::setUp	startup_lights,startup_render_setup,startup_root_prepare,startup_main_loop				
 0026F4D8	20	honest	src/work7/gpt17/func_0026F4D8.cpp	unknown	no evidence	src/game/graphics/light_ctrl.cpp albw::display::LightCtrl::executeSleep	startup_lights,upstream_unknown_6		free		
 0026F4EC	100	honest	src/work8/lead/matched_1020/0026F4EC_replace_weak2tmpl_1127.cpp	unknown	no evidence				layout		
-0026F550	260	unmatched		unknown	no evidence						
-0026F654	40	honest	src/work8/lead/matched_1020/0026F654_replace_weak2tmpl_1127.cpp	unknown	no evidence				layout		
-0026F67C	204	unmatched		unknown	no evidence						
+0026F550	260	unmatched		unknown	no evidence	src/game/graphics/light_ctrl.cpp albw::display::LightCtrl::executeFadeIn	startup_light_calc				
+0026F654	40	honest	src/work8/lead/matched_1020/0026F654_replace_weak2tmpl_1127.cpp	unknown	no evidence	src/game/graphics/light_ctrl.cpp albw::display::LightCtrl::executeManual	startup_light_calc		layout		
+0026F67C	204	unmatched		unknown	no evidence	src/game/graphics/light_ctrl.cpp albw::display::LightCtrl::executeFadeOut	startup_light_calc				
 0026F748	64	honest	src/work8/nm3/v26.cpp	unknown	no evidence	src/work8/nm3/v26.cpp (upstream source, built natively)	upstream_unknown_6		free		
 0026F788	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/game/graphics/light_ctrl.cpp albw::display::LightCtrl::enterLoop	startup_lights,upstream_unknown_6		free		
 0026F78C	144	unmatched		unknown	no evidence	src/game/graphics/light_ctrl.cpp albw::display::LightCtrl::enterSleep	startup_lights,startup_render_setup,startup_root_prepare,startup_main_loop				
-0026F81C	136	unmatched		unknown	no evidence						
-0026F8A4	44	honest	src/work7/gpt25/best/func_0026F8A4.cpp	unknown	no evidence				layout		
+0026F81C	136	unmatched		unknown	no evidence	src/game/graphics/light_ctrl.cpp albw::display::LightCtrl::enterFadeIn	startup_light_calc				
+0026F8A4	44	honest	src/work7/gpt25/best/func_0026F8A4.cpp	unknown	no evidence	src/game/graphics/light_ctrl.cpp albw::display::LightCtrl::enterManual	startup_light_calc		layout		
 0026F8D0	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/game/graphics/light_ctrl.cpp albw::display::LightCtrl::enterFadeOut	startup_lights,upstream_unknown_6		free		
 0026F8D4	60	honest	src/work7/gpt17/func_0026F8D4.cpp	enemies	callers: all 2 callers are enemies				layout		
-0026F910	544	unmatched		unknown	no evidence						
+0026F910	544	unmatched		unknown	no evidence	src/game/graphics/light_ctrl.cpp albw::display::LightCtrl::step	startup_light_calc,startup_calc_draw				
 0026FB30	48	honest	src/work8/lead/matched_1020/0026FB30_replace_weak2tmpl_1127.cpp	unknown	no evidence				layout		
-0026FB60	192	unmatched		unknown	no evidence						
+0026FB60	192	unmatched		unknown	no evidence	src/game/graphics/light_give.cpp albw::display::LightCtrl::give	startup_light_calc,startup_calc_draw				
 0026FC20	160	no_source		unknown	no evidence						
-0026FCC0	40	honest	src/work8/lead/matched_1020/0026FCC0_replace_weak2tmpl_1127.cpp	unknown	no evidence				layout		
+0026FCC0	40	honest	src/work8/lead/matched_1020/0026FCC0_replace_weak2tmpl_1127.cpp	unknown	no evidence	src/game/graphics/light_ctrl.cpp albw::display::LightCtrl::executeLoop	startup_light_calc		layout		
 0026FCE8	960	unmatched		unknown	no evidence	src/game/graphics/light_ctrl.cpp albw::display::LightCtrl::LightCtrl	startup_lights,startup_render_setup,startup_root_prepare,startup_main_loop				
 002700A8	108	unmatched		unknown	no evidence						
 00270114	204	unmatched		unknown	no evidence						
@@ -7070,7 +7070,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00270B6C	140	honest	src/work8/lead/matched_1020/00270B6C.cpp	unknown	no evidence	src/game/graphics/light_ctrl.cpp albw::display::LightList::addCopy	startup_lights,startup_render_setup,startup_root_prepare,startup_main_loop		layout		
 00270BF8	28	honest	src/work7/gpt17/func_00270BF8.cpp	unknown	no evidence	src/work7/gpt17/func_00270BF8.cpp (upstream source, built natively)	upstream_unknown_6		free		
 00270C14	240	unmatched		unknown	no evidence	src/game/graphics/light_ctrl.cpp albw::display::LightList::fill	startup_lights,startup_render_setup,startup_root_prepare,startup_main_loop				
-00270D04	248	unmatched		unknown	no evidence						
+00270D04	248	unmatched		unknown	no evidence	src/game/graphics/light_give.cpp albw::display::LightList::give	startup_light_calc,startup_calc_draw				
 00270DFC	60	honest	src/work7/gpt17/func_00270DFC.cpp	unknown	no evidence	src/game/graphics/light_ctrl.cpp albw::display::LightList::LightList	startup_lights,startup_render_setup,startup_root_prepare,startup_main_loop		layout		
 00270E38	1320	unmatched		unknown	no evidence						
 00271360	60	honest	src/work7/gpt17/func_00271360.cpp	unknown	no evidence				layout		
@@ -7091,7 +7091,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00272DC0	112	honest	src/work8/lead/matched_1020/00272DC0.cpp	unknown	no evidence				layout		
 00272E30	372	unmatched		unknown	no evidence						
 00272FA4	620	unmatched		unknown	no evidence						
-00273210	844	unmatched		unknown	no evidence						
+00273210	844	unmatched		unknown	no evidence	src/game/graphics/asset_singleton.cpp albw::display::AssetSingleton::changeArea	startup_light_calc,startup_calc_draw				
 0027355C	852	unmatched		unknown	no evidence						
 002738B0	16	honest	src/work8/audit_reloc/fix/src/002738B0.cpp	unknown	no evidence				layout		
 002738C0	52	honest	src/work7/gpt25/best/func_002738C0.cpp	world	callers: all 2 callers are world				layout		
@@ -9313,8 +9313,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002FEA3C	96	honest	src/work8/lead/matched_1020/002FEA3C_replace_pragma1126.c	unknown	no evidence				casts		
 002FEA9C	96	honest	src/work8/lead/matched_1020/002FEA9C_replace_pragma1126.c	unknown	no evidence	src/game/graphics/render_singleton.cpp GpuMemoryObject::GpuMemoryObject	startup_render_singleton		casts		
 002FEAFC	124	honest	src/work8/lead/matched_1020/002FEAFC.cpp	unknown	no evidence				layout		
-002FEB78	144	unmatched		unknown	no evidence						
-002FEC08	1120	unmatched		unknown	no evidence						
+002FEB78	144	unmatched		unknown	no evidence	src/game/graphics/light_give.cpp albw::display::LightInstance::give	startup_light_calc,startup_calc_draw				
+002FEC08	1120	unmatched		unknown	no evidence	src/game/graphics/light_ctrl.cpp albw::display::LightInstance::moveToward	startup_light_calc				
 002FF068	1056	unmatched		unknown	no evidence	src/game/graphics/light_ctrl.cpp albw::display::LightInstance::fadeToward	startup_lights,startup_render_setup,startup_root_prepare,startup_main_loop				
 002FF488	56	unmatched		unknown	no evidence	src/game/graphics/light_ctrl.cpp albw::display::LightInstance::LightInstance	startup_lights,startup_render_setup,startup_root_prepare,startup_main_loop				
 002FF4C0	252	unmatched		unknown	no evidence						
@@ -10441,7 +10441,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003521A8	16	honest	src/work7/gpt18/func_003521A8.cpp	unknown	no evidence				layout		
 003521B8	56	honest	src/work7/gpt18/func_003521B8.cpp	enemies	vtable: 7 labelled in its table(s) agree				free		003521F0
 003521F0	32	honest	src/work7/gpt18/func_003521F0.cpp	unknown	no evidence				layout		
-00352210	108	hack	src/work8/sol2/variants/00352210_2.c	unknown	no evidence	src/game/common/state_mgr.cpp StateTimeline::logFrame	startup_layout_frame,link_stage_fissure_in		casts		
+00352210	108	hack	src/work8/sol2/variants/00352210_2.c	unknown	no evidence	src/game/common/state_mgr.cpp StateTimeline::logFrame	startup_layout_frame,link_stage_fissure_in,startup_light_calc		casts		
 0035227C	32	honest	src/work7/gpt26/func_0035227C.cpp	enemies	sandwich: 12 unlabelled between 003521B8 and 00352F0C				layout		
 0035229C	12	honest	src/work7/gpt18/func_0035229C.cpp	enemies	sandwich: 12 unlabelled between 003521B8 and 00352F0C				layout		003522A8
 003522A8	520	unmatched		enemies	sandwich: 12 unlabelled between 003521B8 and 00352F0C						
@@ -12546,7 +12546,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003CBC1C	88	honest	src/work8/lead/matched_1020/003CBC1C_replace_pragma1126.c	sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/graphics/state_commands.cpp lightingEnableCommands	startup_lights,render_light_pica_commands,startup_world_singletons		casts		
 003CBC74	104	honest	src/work7/ds7/hid/auto_003cbc74_0.cpp	sdk/system	sandwich: 1 unlabelled between 003CBC1C and 003CBCDC	src/game/graphics/light_buffers.cpp (in lightingState)	startup_lights		layout		
 003CBCDC	256	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/graphics/light_buffers.cpp (lightingState)	startup_lights				
-003CBDDC	68	honest	src/work7/ds4/f_3CBDDC.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'	src/work7/ds4/f_3CBDDC.cpp (upstream source, built natively)	upstream_sdk_system_1		free		
+003CBDDC	68	honest	src/work7/ds4/f_3CBDDC.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/graphics/light_give.cpp albw::display::float16	startup_light_calc		free		
 003CBE20	64	honest	src/work7/ds7/hid/fl_3cbe20.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'	src/work7/ds7/hid/fl_3cbe20.cpp (upstream source, built natively)	upstream_sdk_system_1		free		
 003CBE60	36	unmatched		sdk/system	sandwich: 1 unlabelled between 003CBE20 and 003CBE84	src/game/graphics/bch_file.h albw::display::UniformSlot (the defaults)	startup_bch_file,startup_render_setup				
 003CBE84	192	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'						
@@ -16526,7 +16526,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0049BEAC	344	unmatched		engine	sdk: albw-native area 'os-memory/heap'	src/game/sead/thread.cpp sead::Thread::Thread (a thread of its own)	startup_tasks				
 0049C004	4	honest	src/work8/lead/matched_1020/0049C004.cpp	engine	sandwich: 2 unlabelled between 0049BEAC and 0049C154				free		
 0049C008	332	unmatched		engine	sandwich: 2 unlabelled between 0049BEAC and 0049C154	src/game/sead/thread.cpp sead::Thread::~Thread	startup_engine_prepare				
-0049C154	128	honest	src/work8/lead/matched_1020/0049C154.cpp	engine	sdk: albw-native area 'math'				free		
+0049C154	128	honest	src/work8/lead/matched_1020/0049C154.cpp	engine	sdk: albw-native area 'math'	src/game/graphics/calc_parts.cpp albw::display::mixColors	startup_light_calc		free		
 0049C1D4	52	honest	src/work7/ds7/hid/vol3_0v.cpp	engine	sandwich-wide: 14 unlabelled between 0049C154 and 0049CE98				free		
 0049C208	300	unmatched		engine	sandwich-wide: 14 unlabelled between 0049C154 and 0049CE98	src/game/sead/exp_heap.cpp sead::ExpHeap::reserveResizeBack (resizeBack)	exp_heap_resize				
 0049C334	392	unmatched		engine	sandwich-wide: 14 unlabelled between 0049C154 and 0049CE98	src/game/sead/exp_heap.cpp sead::ExpHeap::reserveResizeFront (resizeFront)	exp_heap_resize				
@@ -16856,7 +16856,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004AC884	796	unmatched		unknown	no evidence						
 004ACBA0	92	unmatched		unknown	no evidence						
 004ACBFC	60	honest	src/work7/ds6/func_004ACBFC.cpp	unknown	no evidence	src/work7/ds6/func_004ACBFC.cpp (upstream source, built natively)	upstream_unknown_14		free		
-004ACC38	88	honest	src/work7/ds6/func_004ACC38.cpp	unknown	no evidence				casts		
+004ACC38	88	honest	src/work7/ds6/func_004ACC38.cpp	unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070C8E0::stageRoom	startup_light_calc		casts		
 004ACC90	304	unmatched		unknown	no evidence						
 004ACDC0	52	honest	src/work7/gpt20/func_004ACDC0.cpp	unknown	no evidence				layout		
 004ACDF4	44	honest	src/work7/gpt28/func_004ACDF4.cpp	unknown	no evidence	src/game/common/kind_ready.cpp albw::Object0070C8E0::clearFlags11C	kind_story		layout		
@@ -20472,8 +20472,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00567588	52	honest	src/work7/gpt21/func_00567588.cpp	unknown	no evidence				free		
 005675BC	376	honest	src/work8/opus5/005675BC.cpp	unknown	no evidence	src/game/sdk/h3d_animation.cpp albw::display::h3dMarkStates	startup_bch_animations,startup_bch_models,startup_bch_objects		layout		
 00567734	464	unmatched		unknown	no evidence						
-00567904	504	unmatched		unknown	no evidence						
-00567AFC	1076	unmatched		unknown	no evidence						
+00567904	504	unmatched		unknown	no evidence	src/game/graphics/light_give.cpp albw::display::LightInstance::writeState	startup_light_calc,startup_calc_draw				
+00567AFC	1076	unmatched		unknown	no evidence	src/game/graphics/light_give.cpp albw::display::LightInstance::writePlace	startup_light_calc,startup_calc_draw				
 00567F30	312	unmatched		unknown	no evidence						
 00568068	56	hack	src/work7/gpt21/func_00568068.cpp	unknown	no evidence						005680A0
 005680A0	288	unmatched		unknown	no evidence						

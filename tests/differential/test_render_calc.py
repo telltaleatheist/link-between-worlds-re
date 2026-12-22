@@ -296,7 +296,8 @@ def lights():
     ops = ['rcf74 0 0', 'rcnum', 'rcf74 1 0', 'rcnum', 'rcf74 2 7', 'rcnum', 'rcf74 0 0']
     ops += at(1.0, 2.0, 3.0) + ['rcall 0', 'rcscene 1', 'rcall 1', 'rcp lfa8 1 0', 'rcall 1', 'rcp lfa7 1 0', 'rcall 1', 'rcf74 1 0', 'rcscene 0', 'rcall 1']
     ops += on + [color(0, 1, 0), 'rcrow 0 0', 'rcrow 0 7', 'rcrow 5 3', 'rcrow 32 1', 'rcall 1', 'rcp lf78 4 9', 'rcall 0']
-    ops += ['rclit ffffffff', 'rcall 1', 'rclit 55555555', 'rcall 1', 'rclit 2', 'rcall 1']
+    for first, second in ((1, 1), (1, 0), (0, 1), (0, 0)):   # which of the two lights are on: the places after them
+        ops += ['rcp c0 1 %x' % first, 'rcp c1 1 %x' % second, 'rcall 1']
     # the game paused: the lights not stepped; each light's byte; the entries
     ops += ['rcf 0 1', 'rcall 1', 'rcf 0 0', 'rcp k0 1 0', 'rcall 1', 'rcp k1 1 0', 'rcall 1', 'rcp k0 1 80', 'rcall 1', 'rcents 1', 'rcall 1', 'rcents 8', 'rcall 1', 'rcf 0 1', 'rcall 1', 'rcf 0 0', 'rcents ffffffff', 'rcall 1', 'rcents 0']
     # the sets: with a color of their own, of every kind of number; one with no light given; which lists mark their row
@@ -420,7 +421,7 @@ def calc_draw(c):
     cases += [(NORMAL, DRAW_BASE + ops, None) for ops in SEEN]
     cases += [(NORMAL, DRAW_BASE + ['rcon'] + ops, stop) for ops, stop in (
         (['rcgone 0', 'rcall 0'], 'fault@13204c'), (['rcgone 1', 'rcall 0'], 'fault@503f68'), (['rcgone 5', 'rcall 0'], 'fault@503fd0'),
-        (['rcgone 2', 'rcall 0'], 'fault@2709d4'), (on + ['rcgone 4', 'rcall 1'], 'fault@16aba0'),
+        (['rcgone 2', 'rcall 0'], 'fault@2709d4'), (on + ['rcgone 4', 'rcall 1'], 'fault@26f920'),
         (on + ['rclink 1 3f800000 0', 'rcall 1'], 'fault@16aec8'), (on + [color(0, 3, 0), 'rclink 1 3f800000 0', 'rcall 1'], 'fault@16aedc'),
         (on + ['rclink 2 3f800000 0', 'rcall 1'], 'fault@5569c0'), (on + ['rclink 3 3f800000 0', 'rcall 1'], 'fault@556e68'),
         (SHOWN + ['rcp f36 1 1', 'rcmode 2 0 0', 'rcall 0'], 'fault@16d750'),

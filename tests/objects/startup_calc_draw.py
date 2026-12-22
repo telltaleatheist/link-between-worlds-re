@@ -9,9 +9,8 @@ answered on both sides; calc_draw_ops.h is our side. Every value is a hexadecima
                      first view, rows and lights; the environments and the camera holder; the filter and its instance
   'rcnum'            the number of the color set in use (0x00522E00)
   'rchand'           the culling singleton's volume handed over (0x00233828), answered as 'rcall' is
-  'rclit v'          what the next calls of 0x0026FB60 (a light given) answer, a bit each
   'rcp name n v'     n bytes at a field: s the singleton, h the culling singleton, l the lights', f the filter, g its first
-                     material's state, p its holder, e the engine singleton, k light 0 or 1's +0x71, n the camera holder, a the record of the filter's playing animation, x the scrolls' floats
+                     material's state, p its holder, e the engine singleton, k light 0 or 1's +0x71, c its copy's +0x29, n the camera holder, a the record of the filter's playing animation, x the scrolls' floats
                      (0x0070BBA0), then the offset
   'rcshow w v'       0x004CF478 on instance w (0 the surface, 1 and 2 the stencils, 3 the filter's, 4 the last 'minst' made)
   'rcinst w s f d'   its slot in the culling singleton (+0x13C), flags (+0x164) and how solid it is (+0x154); that slot's
@@ -34,15 +33,17 @@ answered on both sides; calc_draw_ops.h is our side. Every value is a hexadecima
                      5 the camera holder's light buffers, taken away
   'rcnull w i'       a pointer taken away: entry i's source (0), place i of the singleton's first pool's list (1), the record
                      of the filter's playing animation (2)
-  'rcents n'         the lights' array at +0x90 holding its eight slots from the last on, its count n
+  'rcents n'         the lights' array at +0x90 holding its eight slots from the last on, its count n; the slots not made yet
+                     ('rqent') cleared past their +0x07
   'rcwire'           the camera holder given the light buffers, as the prepare does
 """
 import struct
 
 import arm_original
+import startup_light_calc
 
-OPS = ('rcon', 'rcall', 'rclit', 'rcp', 'rcshow', 'rcinst', 'rcslot', 'rclist', 'rcrow', 'rcscene', 'rcf74', 'rcsc', 'rclink',
-       'rcmode', 'rcfil', 'rcplay', 'rcentry', 'rcgone', 'rcwire', 'rcents', 'rcnull', 'rcnum', 'rchand')
+OPS = ('rcon', 'rcall', 'rcp', 'rcshow', 'rcinst', 'rcslot', 'rclist', 'rcrow', 'rcscene', 'rcf74', 'rcsc', 'rclink',
+       'rcmode', 'rcfil', 'rcplay', 'rcentry', 'rcgone', 'rcwire', 'rcents', 'rcnull', 'rcnum', 'rchand') + startup_light_calc.OPS
 SINGLETON, ENGINE, LIGHT, CULLING, HOLDER, FILTERS, ASSETS = (0x0070B960, 0x00712468, 0x0070BB18, 0x0070B928, 0x0070B9E8,
                                                               0x0070BB80, 0x0070BC60)
 LINK, PLAY, GAME, SCROLLS, STATICS = 0x0070FB60, 0x00708998, 0x0070B728, 0x0070BBA0, 0x005A5A6C
@@ -50,7 +51,7 @@ CALC, SET_SHOWN, COLOR_NUMBER, HAND_OVER = 0x001312BC, 0x004CF478, 0x00522E00, 0
 AT = arm_original.HEAP + 0x1F8000
 SOURCES, PARTS, LISTS = AT, AT + 0x400, AT + 0xC00
 ANSWERS = (0x0010B3E4, 0x00109494)     # mov r0, #0 or #1, then bx lr
-STAND_INS = {0x00273210: 'A', 0x0026F910: 'L', 0x001B74C0: 'E', 0x0026FB60: 'l', 0x00270D04: 'i', 0x004CEAF0: 'P',
+STAND_INS = {0x0016B5B8: 'A', 0x0027355C: 'B', 0x00271AB8: 'C', 0x00271D94: 'D', 0x00272C20: 'F', 0x003879FC: 'E', 0x004CEAF0: 'P',
              0x00504804: 'e', 0x00564B90: 'w', 0x00169A80: 'a', 0x00168E9C: 'b'}
 
 
@@ -58,7 +59,7 @@ class DrawOps:
     def __init__(self, render):
         self.render = render
         self.log = []
-        self.adds = 0
+        self.lights = startup_light_calc.LightOps(self)
 
     def _stand_in(self, uc, pc, size, user):
         from unicorn import arm_const as A
@@ -67,20 +68,13 @@ class DrawOps:
         sp = uc.reg_read(A.UC_ARM_REG_SP)
         stack = lambda i: o.u32(sp + 4 * i)
         k, light = STAND_INS[pc], o.u32(LIGHT)
-        answer = 0
         h = lambda *v: ','.join('%x' % x for x in v)
         if k == 'A':
-            line = h(r[0] == o.u32(ASSETS), r[1])
-        elif k == 'L':
-            line = h(r[0])
+            line = h(r[0] == light, r[1], uc.reg_read(A.UC_ARM_REG_S0))
+        elif k in 'BCDF':
+            line = h(r[0] == o.u32(ASSETS))
         elif k == 'E':
-            line = h((r[0] - light - 0xA4) // 0x38)
-        elif k == 'l':
-            line = h(r[0], r[1] == light + 0x10, r[2], r[3]) + ',' + w(stack(0), 4) + ',' + w(stack(1), 4)
-            answer, self.adds = self.adds & 1, self.adds >> 1 | (self.adds & 1) << 31
-        elif k == 'i':
-            line = h(o.u32(r[0]), o.u8(r[0] + 0x50), r[1], r[2], r[3] == light + 0x10) + ',' + ','.join(
-                (w(stack(0), 3), w(stack(1), 4), w(stack(2), 4), h(stack(3))))
+            line = h((r[0] - startup_light_calc.OBJECTS) // 0x200)
         elif k == 'P':
             line = h(r[0]) + ',' + w(r[0] + 0x74, 3) + ',' + w(r[0] + 0x80, 12) + ',' + h(o.u32(r[0] + 0x164))
         elif k == 'e':
@@ -92,7 +86,7 @@ class DrawOps:
         else:
             line = h(r[0], r[1], r[2])
         self.log.append(k + line)
-        uc.reg_write(A.UC_ARM_REG_R0, answer)
+        uc.reg_write(A.UC_ARM_REG_R0, 0)
         uc.reg_write(A.UC_ARM_REG_PC, uc.reg_read(A.UC_ARM_REG_LR))
 
     def _instance(self, which):
@@ -106,6 +100,8 @@ class DrawOps:
         o, off = self.render.orig, int(name[1:], 16)
         if name[0] == 'k':
             return o.u32(o.u32(LIGHT) + 0xF9C + 4 * off) + 0x71
+        if name[0] == 'c':
+            return o.u32(o.u32(o.u32(o.u32(o.u32(LIGHT) + 0xF9C + 4 * off) + 4) + 8)) + 0x29
         if name[0] == 'n':
             return o.u32(HOLDER) + off
         if name[0] == 'a':
@@ -189,6 +185,8 @@ class DrawOps:
     def op(self, kind, words):
         o = self.render.orig
         put, u = o.put, o.u32
+        if kind in startup_light_calc.OPS:
+            return self.lights.op(kind, words)
         x = [int(v, 16) for v in words] if kind != 'rcp' else []
         s, g, n = u(SINGLETON), u(LIGHT), u(HOLDER)
         if kind == 'rcon':
@@ -205,8 +203,6 @@ class DrawOps:
         elif kind == 'rchand':
             o.call(HAND_OVER, [u(CULLING)])
             return self._line()
-        elif kind == 'rclit':
-            self.adds = x[0]
         elif kind == 'rcp':
             o.o.write(self._place(words[0]), int(words[2], 16).to_bytes(4, 'little')[:int(words[1], 16)])
         elif kind == 'rcshow':
@@ -294,6 +290,9 @@ class DrawOps:
         elif kind == 'rcents':
             o.o.write(u(g + 0x98), struct.pack('<8I', *[g + 0xA4 + 0x38 * (7 - i) for i in range(8)]))
             put(g + 0x90, x[0])
+            for i in range(8):
+                if i not in self.lights.entries:
+                    o.o.write(g + 0xA4 + 0x38 * i + 8, bytes(0x30))
         elif kind == 'rcwire':
             put(n + 0x10, g + 0x10)
         return '-'

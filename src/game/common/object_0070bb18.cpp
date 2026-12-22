@@ -123,8 +123,8 @@ LightSingleton::LightSingleton(sead::Heap* heap, uint32_t address3ds_) : singlet
 
 // 0x00522DDC
 uint32_t Object70BB18::stateNumber() const {
-    if (mF74 && mF74->m14)
-        return mF74->m14->m04;
+    if (mF74 && mF74->sets[3])
+        return mF74->sets[3]->m04;
     return 3;
 }
 
@@ -147,7 +147,7 @@ uint32_t Object70BB18::firstNumberOf(const Object70BB18* lights, int32_t room) {
     if (!lights)
         originalFaults(0x00522C9C, "no lights: their number read through null");
     if (const Object70BB18Entry* const e = entryOf(*lights, r ? r->m3FC : -1))
-        return e->m14 ? e->m14->m04 : 3;
+        return e->sets[3] ? e->sets[3]->m04 : 3;
     return lights->stateNumber();   // the same, inline here
 }
 
@@ -165,7 +165,7 @@ uint32_t Object70BB18::secondNumberOf(const Object70BB18* lights, int32_t room) 
     if (!lights)
         originalFaults(0x00522D68, "no lights: their number read through null");
     if (const Object70BB18Entry* const e = entryOf(*lights, kind))
-        return e->m08 ? e->m08->m04 : 0;
+        return e->sets[0] ? e->sets[0]->m04 : 0;
     return colorSetNumber(lights);
 }
 

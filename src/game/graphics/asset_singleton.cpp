@@ -5,8 +5,12 @@
 #include "game/app/resource_root.h"
 #include "game/common/byaml_iter.h"
 #include "game/common/not_ported.h"
+#include "game/common/object_0070bb18.h"
+#include "game/common/stage_object.h"
+#include "game/common/world_objects.h"
 #include "game/graphics/bch_animation.h"
 #include "game/graphics/bch_model.h"
+#include "game/graphics/calc_parts.h"
 #include "game/graphics/render_mgr.h"
 #include "game/sead/exp_heap.h"
 #include "game/sead/heap.h"
@@ -321,6 +325,71 @@ void AssetSingleton::readSwitchEnvironments(int32_t kind, const sead::SafeString
         env.m582 = uint16_t(switchCount - 1);
         env.read(entry);
     }
+}
+
+int16_t AssetSingleton::lastOn(uint32_t pc) const {
+    if (m7CB8 < 1 || m7CB8 > 10)
+        originalFaults(pc, "a count of environments on outside their list: read around the list");
+    return m7CC4[m7CB8 - 1];
+}
+
+// 0x00273210
+void AssetSingleton::changeArea(int32_t apply) {
+    const Object0070C8E0* const map = Object0070C8E0::sInstance;
+    const bool follow = map && map->flagOf(1, 4);
+    const int16_t lastPlace = m7CB8 != 0 ? lastOn(0x0027326C) : int16_t(-1);
+    if (follow && lastPlace >= 0) {
+        // The last to come on goes off when its flag changes back.
+        SwitchSceneEnv& last = environmentAt(lastPlace);
+        if (last.m578 >= 0 && int8_t(last.m579) != int32_t(map->flagOf(last.m576, uint8_t(last.m578)))) {
+            last.m584 = 0;
+            --m7CB8;   // the original only when it is above 0
+        }
+    }
+    if (follow) {
+        for (int32_t i = 0; i < poolCount; ++i) {
+            SwitchSceneEnv& env = pool[i];
+            if (env.m578 < 0)
+                continue;
+            const bool flag = map->flagOf(env.m576, uint8_t(env.m578));
+            if (env.kind == 3) {
+                bool listed = false;
+                for (int32_t k = 0; k < env.count && !listed; ++k)
+                    listed = env.numbers[k] == m7CB0;
+                if (!listed)
+                    continue;
+            }
+            if (env.m584 != 0 || int8_t(env.m579) != int32_t(flag))
+                continue;
+            env.m584 = 1;
+            if (m7CB8 < m7CBC)
+                m7CC4[m7CB8++] = int16_t(i);
+        }
+    }
+    const int32_t area = m7CB8 != 0 ? lastOn(0x00273420) : -1;
+    if (m7CAC == area)
+        return;
+    const SwitchSceneEnv* const old = m7CAC < 0 ? nullptr : &environmentAt(m7CAC);
+    const SwitchSceneEnv* const now = area < 0 ? nullptr : &environmentAt(area);
+    m7CAC = area;
+    if (!apply)
+        return;
+    int32_t number = 0;
+    if (now && now->m578 >= 0)
+        number = int16_t(now->m574);
+    else if (old && old->m578 >= 0)
+        number = int16_t(old->m574);
+    m7CB4 = number;
+    if (!map)   // FIX (A): the original reads the map's stage through null
+        originalFaults(0x004ACC38, "an area changed with no map: its stage read through null");
+    if (StageRoom* const room = map->stageRoom())
+        room->m3FC = int8_t(area);
+    const CalcParts& parts = gCalcParts;
+    parts.areaLights(Object70BB18::sInstance, area, float(number));   // 0x0016B5B8
+    parts.areaAssets27355C(this);
+    parts.areaAssets271AB8(this);
+    parts.areaAssets271D94(this);
+    parts.areaAssets272C20(this);
 }
 
 }  // namespace display

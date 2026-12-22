@@ -7,6 +7,7 @@
 #include "crt/arm_float.h"
 #include "game/common/mem_copy.h"
 #include "game/common/not_ported.h"
+#include "game/graphics/light_block.h"
 #include "game/graphics/state_commands.h"
 #include "game/graphics/viewport.h"
 #include "game/sdk/gr_render_parts.h"
@@ -36,22 +37,6 @@ void identity(uint8_t* at) {   // 0x003E2134's matrix, copied by 0x001119F4
         putLe32(at + 4 * i, bits);
     }
 }
-
-// The block, its 3DS address and size: a 3DS address in it found from there. FIX (A): the original reads and writes
-// wherever a word of the block points; past the block the bytes are not the original's, so ours stops at `pc`, the
-// instruction that would have touched them (docs/fixes.md).
-struct Block {
-    uint8_t* base;
-    uint32_t base3ds;
-    uint32_t size;
-    uint8_t* host(uint32_t at, uint32_t bytes, uint32_t pc) const {
-        const uint32_t off = at - base3ds;
-        if (off > size || bytes > size - off)
-            originalFaults(pc, "a word of the lights' block pointing outside it: read or written where it points");
-        return base + off;
-    }
-    void put32(uint32_t at, uint32_t v, uint32_t pc) const { putLe32(host(at, 4, pc), v); }
-};
 
 // 0x003FB500: `size` bytes at `alignment` from the cursor, the cursor moved past them; 0 for none.
 uint32_t take(uint32_t& cursor, uint32_t size, uint32_t alignment) {
@@ -96,7 +81,7 @@ void lightingState(uint8_t* x) {
 
 // 0x003FA4EC: the table at `y` laid out from the block's start: its two list pairs, its rows (8 entries of 0x20 each)
 // and two arrays of a pair of halfwords per row.
-void buildTable(const Block& b, uint8_t* y, uint32_t lights, uint32_t extra, uint8_t flag) {
+void buildTable(const LightBlock& b, uint8_t* y, uint32_t lights, uint32_t extra, uint8_t flag) {
     const uint32_t words = (extra + 15) & ~15u;
     putLe32(y + 0x50, words);
     uint32_t cursor = b.base3ds;
@@ -177,7 +162,7 @@ void LightBuffers::setUp(uint8_t* block, const LightBufferParams& p) {
 }
 
 void LightBuffers::setUpAt(uint8_t* block, uint32_t block3ds, const LightBufferParams& p) {
-    const Block b{block, block3ds, lightBufferSize(p)};
+    const LightBlock b{block, block3ds, lightBufferSize(p)};
     this->block = block;
     blockSize = b.size;
     uint32_t off = 0;
@@ -279,7 +264,7 @@ void LightBuffers::setUpAt(uint8_t* block, uint32_t block3ds, const LightBufferP
 }
 
 void clearLightTableRow(LightBuffers& buffers, uint32_t row) {
-    const Block b{buffers.block, sead::Heap::address3dsOf(buffers.block), buffers.blockSize};
+    const LightBlock b = LightBlock::of(buffers);
     const uint32_t rows = albw_ctr::le32(buffers.table);
     for (uint32_t k = 0; k < 8; ++k)
         *b.host(rows + (row << 8) + 0x20 * k + 0x1C, 1, 0x0016AC30) = 0;
@@ -301,7 +286,7 @@ void writeFirstView(LightBuffers& buffers, const float projection[12], const flo
 // 0x003FA6B0
 void writeLightTableCommands(LightBuffers& buffers) {
     uint8_t* const y = buffers.table;
-    const Block b{buffers.block, sead::Heap::address3dsOf(buffers.block), buffers.blockSize};
+    const LightBlock b = LightBlock::of(buffers);
     const uint32_t y3ds = b.base3ds + uint32_t(y - buffers.block);
     const uint32_t e = y3ds + 8 + 0x20 * albw_ctr::le32(y + 0x48);
     const auto word = [&](uint32_t at, uint32_t pc) { return albw_ctr::le32(b.host(at, 4, pc)); };

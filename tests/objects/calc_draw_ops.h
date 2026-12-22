@@ -20,6 +20,7 @@
 #include "game/graphics/render_singleton.h"
 #include "cull_ops.h"
 #include "h_ops.h"
+#include "light_calc_ops.h"
 #include "platform/ctr/le_bytes.h"
 #include "sound_image.h"
 
@@ -32,8 +33,7 @@ using albw::LightSingleton;
 using h_ops::floats;
 using h_ops::hx;
 
-inline std::string gLog;
-inline uint32_t gAdds = 0;
+using light_ops::gLog;
 
 inline uint32_t a3(const void* p) { return p ? sound_image::a3(p) : 0; }
 inline uint32_t at(const ModelInstance* m) { return m ? a3(dynamic_cast<const void*>(m)) : 0; }
@@ -60,22 +60,14 @@ inline void log(const std::string& line) { gLog += ";" + line; }
 
 inline void standIn() {
     CalcParts& p = gCalcParts;
-    p.environments = [](AssetSingleton* a, int32_t one) { log("A" + hx(a == AssetSingleton::sInstance) + "," + hx(uint32_t(one))); };
-    p.stepLight = [](LightCtrl* l) { log("L" + hx(a3(l))); };
-    p.stepLightEntry = [](albw::Object70BB18Entry* e) { log("E" + hx(uint32_t(e - lights().slotsA4))); };
-    p.addLight = [](LightCtrl* l, LightBuffers& b, uint16_t row, uint16_t place, const float* left, const float* right) {
-        log("l" + hx(a3(l)) + "," + hx(&b == &lights().buffers) + "," + hx(row) + "," + hx(place) + "," + floats(left, 4) + "," +
-            floats(right, 4));
-        const bool on = gAdds & 1;
-        gAdds = gAdds >> 1 | gAdds << 31;
-        return on;
+    light_ops::gStandIn = true;
+    p.areaLights = [](albw::Object70BB18* l, int32_t area, float number) {
+        log("A" + hx(l == albw::Object70BB18::sInstance) + "," + hx(uint32_t(area)) + "," + floats(&number, 1));
     };
-    p.addLights = [](LightList* l, int32_t row, uint32_t place, LightBuffers& b, const float* center, const float* left,
-                     const float* right, int32_t own) {
-        log("i" + hx(uint32_t(l->items.ptrNum)) + "," + hx(l->flags) + "," + hx(uint32_t(row)) + "," + hx(place) + "," +
-            hx(&b == &lights().buffers) + "," + floats(center, 3) + "," + floats(left, 4) + "," + floats(right, 4) + "," +
-            hx(uint32_t(own)));
-    };
+    p.areaAssets27355C = [](AssetSingleton* a) { log("B" + hx(a == AssetSingleton::sInstance)); };
+    p.areaAssets271AB8 = [](AssetSingleton* a) { log("C" + hx(a == AssetSingleton::sInstance)); };
+    p.areaAssets271D94 = [](AssetSingleton* a) { log("D" + hx(a == AssetSingleton::sInstance)); };
+    p.areaAssets272C20 = [](AssetSingleton* a) { log("F" + hx(a == AssetSingleton::sInstance)); };
     p.placeInstance = [](ModelInstance* m) {
         log("P" + hx(at(m)) + "," + floats(m->scale, 3) + "," + floats(m->matrix80, 12) + "," + hx(m->flags));
     };
@@ -165,6 +157,8 @@ inline void* place(const std::string& name) {
         return off == 0x22 ? &EngineSingleton::sInstance->m22 : &EngineSingleton::sInstance->m25;
     } else if (name[0] == 'k') {
         return &lights().lights[off]->m71;
+    } else if (name[0] == 'c') {
+        return &lights().lights[off]->lists[1]->at(0)->bytes[0x29];
     } else if (name[0] == 'a') {
         const BchAnimation& a = *filter().animator->plays0.ptr[0].m04;
         return const_cast<uint8_t*>(bchBytes(*a.h3d, a.record, off + 4, 0)) + off;
@@ -302,10 +296,6 @@ bool op(const std::string& op, const std::vector<std::string>& words, X x, std::
         answer = line();
         return true;
     }
-    if (op == "rclit") {
-        gAdds = x(0);
-        return true;
-    }
     if (op == "rcp") {
         const uint32_t size = uint32_t(std::stoul(words[1], nullptr, 16)), v = uint32_t(std::stoul(words[2], nullptr, 16));
         std::memcpy(place(words[0]), &v, size);
@@ -347,10 +337,10 @@ bool op(const std::string& op, const std::vector<std::string>& words, X x, std::
         return true;
     }
     if (op == "rcf74") {
-        static albw::Object70BB18PartF74 part;
-        static albw::Object70BB18Number part08;
+        static albw::Object70BB18Entry part;
+        static albw::LightColorSet part08;
         part08.m04 = x(1);
-        part.m08 = x(0) >= 2 ? &part08 : nullptr;
+        part.sets[0] = x(0) >= 2 ? &part08 : nullptr;
         lights().mF74 = x(0) ? &part : nullptr;
         return true;
     }
@@ -460,7 +450,7 @@ bool op(const std::string& op, const std::vector<std::string>& words, X x, std::
         Holder50450C::sInstance->m10 = &lights().buffers;
         return true;
     }
-    return false;
+    return light_ops::op(op, words, x, answer);
 }
 
 }  // namespace draw_ops

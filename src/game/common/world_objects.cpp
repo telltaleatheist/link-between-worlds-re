@@ -325,6 +325,14 @@ StageRoom* roomNow(const Object0070C8E0& map, uint32_t reader) {
 
 }  // namespace
 
+StageRoom* Object0070C8E0::stageRoom() const {
+    if (!stage || stage->room < 0 || stage->roomCount <= stage->room)
+        return nullptr;
+    if (stage->room >= StageObject::kRooms)   // FIX (A): docs/fixes.md
+        originalFaults(0x002734F8, "a room past the stage's 64");
+    return &stage->rooms[stage->room];
+}
+
 bool Object0070C8E0::holdCamera(float push[3], const float place[3], const float followed[3]) {
     StageRoom* const room = roomNow(*this, 0x005230C0);
     return room && room->holdCamera(push, place, followed);

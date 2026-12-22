@@ -18,6 +18,7 @@ namespace albw {
 namespace display {
 
 class BchResource;
+struct LightBuffers;
 
 // One light of the file, copied (0x70 bytes, 0x002FF488): the record's 0x6C bytes and the record or light it was
 // copied from (+0x6C). A word copied from the file keeps where it was read (BchWordFrom), so that a pointer in it is
@@ -48,6 +49,20 @@ struct LightInstance {
     // moved toward the source's and +0x4C taken; for kinds 9 and 0xB, the direction (+0x40) moved toward the
     // source's and made unit length.
     void fadeToward(const Source& from, bool take, float t);
+    // 0x002FEC08: moved toward `from` by `t`: its four colors toward the source's; the rest as fadeToward, but for kinds
+    // 0xA and 0xB nothing of a source of kind 9.
+    void moveToward(const Source& from, bool take, float t);
+
+    // How a light gets its place in the picture (docs/render-task.md): it is light `number` of row `row` of the GPU's
+    // buffers, seen by the two eyes' views.
+    // 0x002FEB78: put at `position` (+0x1C) and written, on when it is on itself (+0x29) and `on` is set.
+    void give(LightBuffers& to, uint16_t row, uint32_t number, const float position[3], const float left[12],
+              const float right[12], bool on);
+    // 0x00567904: the row's lighting state: whether it is on, its kind, its LUTs, its reach and its four colors.
+    void writeState(LightBuffers& to, uint16_t row, uint32_t number) const;
+    // 0x00567AFC: where it is (or which way it shines, kind 9), and which way a spot light looks (kind 0xB), for each eye
+    // into the table's row, the left one's into the lighting state too.
+    void writePlace(LightBuffers& to, uint16_t row, uint32_t number, const float left[12], const float right[12]) const;
 
     uint8_t bytes[0x6C] = {};
     BchWordFrom from[kWords];   // a word still the file's, where it was read
@@ -67,6 +82,10 @@ struct LightList {
     LightInstance* addCopy(sead::Heap* heap, const LightInstance* from);
     // 0x00270BF8 (upstream's matched copy is the one counted): emptied, its resource and flag bit 0 cleared.
     void clear();
+    // 0x00270D04: each of its lights given to row `row` from number `number` on, placed at `center`; on when it is on
+    // itself, the list is filled (flag bit 0) and `ownColor` is set.
+    void give(LightBuffers& to, int32_t row, uint32_t number, const float center[3], const float left[12],
+              const float right[12], bool ownColor);
     // The copy at `i`, or null past the count (the original's unsigned compare).
     LightInstance* at(int32_t i) const {
         return uint32_t(items.ptrNum) > uint32_t(i) ? static_cast<LightInstance*>(items.ptrs[i]) : nullptr;
@@ -92,28 +111,46 @@ public:
     // by name, the first copy made, then state 0 entered.
     void setUp(BchResource* lights, sead::Heap* heap);
 
+    // 0x0026F910, once a frame: its state's handler; then, for the two "rodfire" effects (7 and 8), its place and reach
+    // drawn toward the middle and the spread of the points it was given (+0x50).
+    void step();
+    // 0x0026FB60: its copy given to row `row` as light `number` while the light shows (+0x71, or any state but Sleep);
+    // whether the copy is on.
+    bool give(LightBuffers& to, uint16_t row, uint32_t number, const float left[12], const float right[12]);
+    // 0x0026F16C: the light held at `position` by its caller, who sets it up in the copy answered: state Manual, which
+    // lasts while this is called every frame.
+    LightInstance* hold(const float position[3]);
+
     // The states' handlers (the table at 0x0069C664).
     void enterSleep();     // 0x0026F78C
     void executeSleep();   // 0x0026F4D8
-    void enterFadeIn();    // 0x0026F81C, not ported
-    void executeFadeIn();  // 0x0026F550, not ported
+    void enterFadeIn();    // 0x0026F81C
+    void executeFadeIn();  // 0x0026F550
     void enterLoop();      // 0x0026F788
-    void executeLoop();    // 0x0026FCC0, not ported
+    void executeLoop();    // 0x0026FCC0
     void enterFadeOut();   // 0x0026F8D0
-    void executeFadeOut(); // 0x0026F67C, not ported
-    void enterManual();    // 0x0026F8A4, not ported
-    void executeManual();  // 0x0026F654, not ported
+    void executeFadeOut(); // 0x0026F67C
+    void enterManual();    // 0x0026F8A4
+    void executeManual();  // 0x0026F654
+
+    // The light of the effect at +0x08 (effect 0's for a number that is none).
+    const LightInstance* effectLight(uint32_t noListAt, uint32_t noLightAt) const;
+    // The copy faded, or a stop where the original reads or writes it through null.
+    LightInstance& copy(uint32_t noListAt, uint32_t noLightAt) const;
 
     LightList* lists[2] = {};          // +0x00: the file's lights; the copy faded
-    uint8_t m08 = 0xFF;                // +0x08
+    uint8_t m08 = 0xFF;                // +0x08: its effect (kLightEffects), -1 with none
     StateMgr<LightCtrl> state;         // +0x0C
     int8_t effects[16] = {};           // +0x30: the index of each effect's light (kLightEffects), 0 when not found
     uint32_t m40 = 0;                  // +0x40
-    float m44[3] = {};                 // +0x44: sead's Vector3f::zero (0x007A9260)
-    sead::PtrArrayImpl m50 = {0, 0, nullptr};   // +0x50: over the four at +0x5C
+    float m44[3] = {};                 // +0x44: its place (first sead's Vector3f::zero, 0x007A9260)
+    sead::PtrArrayImpl m50 = {0, 0, nullptr};   // +0x50: the points given this frame, over the four at +0x5C
     void* m5C[4] = {};                 // +0x5C
-    float m6C = 0.0f;                  // +0x6C
-    uint8_t m70 = 0, m71 = 1, m72 = 0, m73 = 0;   // +0x70
+    float m6C = 0.0f;                  // +0x6C: the points' spread
+    uint8_t m70 = 0;                   // +0x70: set up
+    uint8_t m71 = 1;                   // +0x71: it changed, so the rows it is in are marked and drawn anew
+    uint8_t m72 = 0;                   // +0x72: asked for again this frame
+    uint8_t m73 = 0;                   // +0x73: given to a row since its last change
 };
 
 // The sixteen effects whose lights are found by name (the static initializer 0x005C3F70 makes them as SafeStrings at

@@ -20,22 +20,37 @@ class LightCtrl;
 struct LightList;
 }  // namespace display
 
+struct LightColorSet;
 
-// What +0xF74's +0x08 and +0x14 point to, and an entry's of the array at +0x90: +0x04, a color set's number (of the 51 at
-// +0x284), which is the material states' number too.
-struct Object70BB18Number {
-    uint32_t m04 = 0;   // +0x04
+// What an entry's +0x24 is (0xA4 bytes, vtable 0x006E62DC, made in 0x001B7660), and its +0x20's base: Link's StageIn
+// gives each its place (0x003879AC).
+struct Object006E62DC {
+    virtual ~Object006E62DC() = default;
+    virtual void step();   // slot +0x08: 0x003879FC, not ported
+};
+// What its +0x20 is (vtable 0x006E757C).
+struct Object006E757C : Object006E62DC {
+    uint32_t m154 = 0;   // +0x154: not 0, and the entry's fourth color set has a color of its own
 };
 
-// One of the eight objects the array at +0x90 holds (0x38 bytes).
+// One of the eight objects the array at +0x90 holds (0x38 bytes, filled in by 0x001B78E0): the lights of an area.
 struct Object70BB18Entry {
     static constexpr uint32_t k3dsSize = 0x38;
+    // 0x001B74C0, once a frame: while its fade runs, each of its sets' lights moved toward the lights they are of and
+    // the set's color toward its second one; then its two objects' steps.
+    void step();
+
     Object70BB18Entry* m00 = nullptr;   // +0x00: the next free slot, while the slot is free
-    int16_t m06 = 0;       // +0x06: the rooms it is for, by their +0x3FC
-    const Object70BB18Number* m08 = nullptr;   // +0x08: the number of its second lights
-    const Object70BB18Number* m14 = nullptr;   // +0x14: and of its first
-    void* m20 = nullptr;   // +0x20: Link's StageIn gives each of these and +0x24 Link's place (0x003879AC)
-    void* m24 = nullptr;   // +0x24
+    int16_t m06 = 0;                    // +0x06: the rooms it is for, by their +0x3FC
+    // +0x08: its color sets; the first's number (+0x04) is secondNumberOf's answer, the fourth's firstNumberOf's
+    LightColorSet* sets[6] = {};
+    Object006E757C* m20 = nullptr;      // +0x20
+    Object006E62DC* m24 = nullptr;      // +0x24
+    uint32_t count = 0;                 // +0x28: the fade's frames done
+    uint32_t frames = 0;                // +0x2C: of these
+    float share = 0.0f;                 // +0x30: a frame's part of the whole
+    uint8_t fading = 0;                 // +0x34
+    uint8_t m35 = 0;                    // +0x35: whether +0x20 says if the fourth set has a color of its own
 };
 
 // One of the 32 objects the array at +0x7C holds (0x54 bytes).
@@ -47,10 +62,14 @@ struct Object70BB18Item {
 // A pair of colors and their settings (0x38 bytes, 0x00234AA4): 51 at +0x284 and 6 at +0xDAC.
 struct LightColorSet {
     static constexpr uint32_t k3dsSize = 0x38;
-    display::LightList* m00 = nullptr;             // +0x00: its lights (+0x04 is not written)
+    display::LightList* m00 = nullptr;             // +0x00: its lights
+    // +0x04: its number among the 51, which is the material states' number too: six times its entry's +0x04 and its place
+    // in it. 0x001B78E0 and 0x001B7070 write it with the entry; the constructor does not.
+    uint32_t m04 = 0;
     float m08 = 0.0f, m0C = 0.0f, m10 = 0.0f;      // +0x08 (the float at 0x00234B24)
     uint8_t m14 = 0, m15 = 1, m16 = 1, m17 = 1;    // +0x14
-    float colors[2][4] = {{0, 0, 0, 1}, {0, 0, 0, 1}};   // +0x18 (0x006A8B44's 0.0 and 0x006A8B40's 1.0)
+    // +0x18: its color, and the one it fades to (0x006A8B44's 0.0 and 0x006A8B40's 1.0)
+    float colors[2][4] = {{0, 0, 0, 1}, {0, 0, 0, 1}};
 };
 
 // The two 0x38-byte objects at +0xEFC (vtable 0x006CEEEC, whose one slot, 0x001B7980, gives back the blocks at +0x20
@@ -66,11 +85,6 @@ struct LightBlockPair {
     uint8_t m34 = 0, m35 = 0;                      // +0x34
 };
 
-struct Object70BB18PartF74 {
-    Object70BB18Number* m08 = nullptr;   // +0x08
-    Object70BB18Number* m14 = nullptr;   // +0x14
-};
-
 // The singleton's members past its disposer (+0x00, LightSingleton's): the tests' stand-ins are made as these alone.
 struct Object70BB18 {
     static constexpr uint32_t k3dsSize = 0xFAC;
@@ -83,7 +97,7 @@ struct Object70BB18 {
     Object70BB18(const Object70BB18&) = delete;
     Object70BB18& operator=(const Object70BB18&) = delete;
 
-    // 0x00522DDC: +0xF74's +0x14's +0x04, or 3 when either is null. Type 2's model instances give it to
+    // 0x00522DDC: +0xF74's fourth set's number, or 3 when either is null. Type 2's model instances give it to
     // 0x004CE804 as their material states' number.
     uint32_t stateNumber() const;
     // 0x00522C70 and 0x00522D28: the number for the room `room`, of the first entry (+0x90) for that room's kind (its
@@ -92,7 +106,7 @@ struct Object70BB18 {
     static uint32_t firstNumberOf(const Object70BB18* lights, int32_t room);
     static uint32_t secondNumberOf(const Object70BB18* lights, int32_t room);
 
-    // 0x00522E00: the color set in use (of the 51 at +0x284): +0xF74's +0x08's +0x04, or 0 when either is null.
+    // 0x00522E00: the color set in use (of the 51 at +0x284): +0xF74's first set's number, or 0 when either is null.
     static uint32_t colorSetNumber(const Object70BB18* lights);
 
     // 0x0016AAAC, from the render singleton's calc: with a scene running and the lights on (+0xF74 set, +0xFA7 and
@@ -120,7 +134,7 @@ struct Object70BB18 {
     LightColorSet colors284[51];           // +0x284
     LightColorSet colorsDAC[6];            // +0xDAC
     LightBlockPair pairs[2];               // +0xEFC
-    Object70BB18PartF74* mF74 = nullptr;   // +0xF74
+    Object70BB18Entry* mF74 = nullptr;     // +0xF74: the entry of the area shown (0x0016B5B8 finds it by its +0x06)
     uint32_t mF78 = 0;                     // +0xF78
     float mF7C = 1.0f, mF80 = 0.5f, mF84 = 1.0f, mF88 = 0.85f;   // +0xF7C
     sead::Heap* heaps[2] = {};             // +0xF8C: the two "LightHeap"s

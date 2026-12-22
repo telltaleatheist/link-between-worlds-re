@@ -19,7 +19,7 @@ using albw_ctr::putLe32;
 uint32_t Object70BB18::colorSetNumber(const Object70BB18* lights) {
     if (!lights)
         originalFaults(0x00522E00, "no lights: their number read through null");
-    return lights->mF74 && lights->mF74->m08 ? lights->mF74->m08->m04 : 0;
+    return lights->mF74 && lights->mF74->sets[0] ? lights->mF74->sets[0]->m04 : 0;
 }
 
 namespace {
@@ -36,6 +36,38 @@ uint32_t packed(const float c[4]) {
 }
 
 }  // namespace
+
+void Object006E62DC::step() { notPorted(0x003879FC); }
+
+// 0x001B74C0
+void Object70BB18Entry::step() {
+    if (fading && frames <= count) {
+        fading = 0;
+    } else if (fading) {
+        ++count;
+        const float way = display::fadeShare(count, frames, share);
+        for (LightColorSet* const set : sets) {
+            if (!set || !set->m14 || !set->m00)
+                continue;
+            display::LightList& list = *set->m00;
+            for (int32_t i = 0; i < list.items.ptrNum; ++i) {
+                display::LightInstance* const light = list.at(i);
+                if (!light)   // FIX (A): the original reads through null
+                    originalFaults(0x001B75A0, "a color set's light that is null: its source read through null");
+                light->moveToward(light->source, false, way);   // 0x002FEC08
+            }
+            display::mixColors(set->colors[0], set->colors[0], set->colors[1], way);   // 0x0049C154
+            list.flags |= 2;
+        }
+    }
+    if (m24)
+        m24->step();
+    if (!m20)
+        return;
+    m20->step();
+    if (m35 && sets[3])
+        sets[3]->m14 = m20->m154 != 0;
+}
 
 // 0x0016AAAC. FIX (A): with no singleton, engine singleton, light or color set's list the original reads or writes
 // through null (docs/fixes.md).
@@ -58,20 +90,22 @@ void Object70BB18::step(const float left[12], const float right[12]) {
         mFAB = 0;
         return;
     }
-    const display::CalcParts& parts = display::gCalcParts;
-    parts.environments(display::AssetSingleton::sInstance, 1);   // 0x00273210
+    display::AssetSingleton* const assets = display::AssetSingleton::sInstance;
+    if (!assets)
+        originalFaults(0x0027324C, "no asset singleton: its environments' count read through null");
+    assets->changeArea(1);   // 0x00273210
     for (LightColorSet& c : colors284)
         c.m15 = 1;
     if (!engine->m22) {
         for (display::LightCtrl* const light : lights) {
-            parts.stepLight(light);   // 0x0026F910
             if (!light)
-                originalFaults(0x0016ABA0, "a light never made: its +0x71 read through null");
+                originalFaults(0x0026F920, "a light never made: its +0x70 read through null");
+            light->step();   // 0x0026F910
             if (light->m71)
                 mFA6 = 1;
         }
         for (int32_t i = 0; i < m90; ++i)
-            parts.stepLightEntry(m98[i]);   // 0x001B74C0
+            m98[i]->step();   // 0x001B74C0
     }
     for (int32_t i = 0; i < kRows; ++i) {
         LightColorSet& c = colors284[i];
@@ -86,11 +120,14 @@ void Object70BB18::step(const float left[12], const float right[12]) {
         putLe32(light + 0x16C, 0);
         uint32_t place = 0;
         if (c.m17)
-            for (display::LightCtrl* const k : lights)
-                if (parts.addLight(k, buffers, uint16_t(i), uint16_t(place), left, right))   // 0x0026FB60
+            for (display::LightCtrl* const k : lights) {
+                if (!k)
+                    originalFaults(0x0026FB7C, "a light never made: its +0x70 read through null");
+                if (k->give(buffers, uint16_t(i), uint16_t(place), left, right))   // 0x0026FB60
                     ++place;
+            }
         const float center[3] = {c.m08, c.m0C, c.m10};
-        parts.addLights(c.m00, i, place, buffers, center, left, right, int8_t(c.m14));   // 0x00270D04
+        c.m00->give(buffers, i, place, center, left, right, c.m14 != 0);   // 0x00270D04
         c.m15 = 0;
         c.m16 = 0;
     }

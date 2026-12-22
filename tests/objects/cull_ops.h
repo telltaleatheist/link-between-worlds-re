@@ -154,10 +154,10 @@ struct World {
     albw::Object0070C8E0 map;
     albw::StageObject* stage = nullptr;
     albw::Object70BB18 lights;
-    albw::Object70BB18PartF74 part;
-    albw::Object70BB18Number numbers[2];
+    albw::Object70BB18Entry part;
+    albw::LightColorSet numbers[2];
     albw::Object70BB18Entry entries[8];
-    albw::Object70BB18Number entryNumbers[8][2];
+    albw::LightColorSet entryNumbers[8][2];
     albw::Object70BB18Entry* list[8] = {};
 };
 inline World& world() {
@@ -312,8 +312,8 @@ bool op(const std::string& kind, const std::vector<std::string>& text, X x, Mode
     } else if (kind == "vlights") {
         w.numbers[0].m04 = x(0) == 2 ? 0xABCD0000 | number(1) : 0;
         w.numbers[1].m04 = x(0) == 2 ? 0xABCD0000 | number(2) : 0;
-        w.part.m08 = x(0) == 2 && text[1] != "n" ? &w.numbers[0] : nullptr;
-        w.part.m14 = x(0) == 2 && text[2] != "n" ? &w.numbers[1] : nullptr;
+        w.part.sets[0] = x(0) == 2 && text[1] != "n" ? &w.numbers[0] : nullptr;
+        w.part.sets[3] = x(0) == 2 && text[2] != "n" ? &w.numbers[1] : nullptr;
         w.lights.mF74 = x(0) == 2 ? &w.part : nullptr;
         w.lights.m90 = 0;
         w.lights.m98 = w.list;
@@ -325,8 +325,8 @@ bool op(const std::string& kind, const std::vector<std::string>& text, X x, Mode
         e.m06 = int16_t(x(1));
         w.entryNumbers[i][0].m04 = 0xABCD0000 | number(2);
         w.entryNumbers[i][1].m04 = 0xABCD0000 | number(3);
-        e.m08 = text[2] != "n" ? &w.entryNumbers[i][0] : nullptr;
-        e.m14 = text[3] != "n" ? &w.entryNumbers[i][1] : nullptr;
+        e.sets[0] = text[2] != "n" ? &w.entryNumbers[i][0] : nullptr;
+        e.sets[3] = text[3] != "n" ? &w.entryNumbers[i][1] : nullptr;
         w.lights.m90 = int32_t(i + 1);
     } else if (kind == "vskel") {
         for (size_t i = 0; i < 12; ++i)

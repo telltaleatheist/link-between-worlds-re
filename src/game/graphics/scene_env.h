@@ -116,6 +116,7 @@ public:
 
     int32_t count = 0;            // +0x5D4
     int32_t capacity = 0x20;      // +0x5D8 (+0x5DC points at +0x5E0)
+    int16_t numbers[32] = {};     // +0x5E0: for kind 3, the AssetSingleton::m7CB0s it is for
 };
 
 }  // namespace display

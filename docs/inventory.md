@@ -81,7 +81,7 @@ Caveats: labels follow a function's own evidence or its neighbors', so a wrong d
 
 ## What we have ported
 
-From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **4851 functions, 665.21 KB of 5704 KB (11.66%); 191 functions, 22.51 KB replaced; 5016.5 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
+From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **4869 functions, 671.48 KB of 5704 KB (11.77%); 191 functions, 22.51 KB replaced; 5010.3 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
 
 **The rule:** a story that ports a function fills `docs/ported.tsv` in the same commit (address, `full`, where, the ledger test names, story) and runs `python3 tools/port_progress.py --fill`. Full means every branch is reproduced and checked; one branch, one table or one piece of a function is `partial` with what is missing. Our platform code that does an SDK function's job differently is `replacement`: counted apart as replaced, never as ported, and not as work left. A check-in's size is the KB of the story's `full` rows (`tools/port_progress.py --stories`).
 
@@ -237,6 +237,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-334 | 8 | 0.73 |
 | ALBW-341 | 20 | 2.11 |
 | ALBW-342 | 1 | 0.28 |
+| ALBW-343 | 19 | 6.34 |
 | ALBW-348 | 22 | 3.73 |
 | ALBW-63 | 2 | 0.70 |
 | ALBW-66 | 15 | 3.46 |
@@ -250,7 +251,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-80 | 1 | 0.22 |
 | ALBW-88 | 2201 | 32.08 |
 | ALBW-88, ALBW-259 | 1 | 0.04 |
-| ALBW-93 | 7 | 0.51 |
+| ALBW-93 | 6 | 0.45 |
 | ALBW-98 | 16 | 0.71 |
 
 A story's number here can differ from what its check-in claimed: ALBW-68 claimed 1.55 KB for 11 functions; 0x414730 (588 bytes) is partial and the two setters 0x413ECC and 0x414428 (140 bytes) belong to ALBW-67's tested path, so 0.84 KB counts under ALBW-68. ALBW-23's three functions are upstream's matched sources built natively and tested; ALBW-27's float helpers (`src/crt/arm_float.h`) are not game functions and have no row.
@@ -297,7 +298,7 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `0048D01C` | src/game/sead/task_scene.cpp sead::Task48D088::pauseCalc | decompiled by hand from the machine code; against the original in Unicorn after main (startup_root_prepare); only unpausing; pausing stops at 0x0048D02C |
 | `002C2D00` | src/game/graphics/model_instance.cpp albw::display::createModelInstance | decompiled by hand from the machine code; against the original in Unicorn after main and the run (startup_model_instance: model files from the dump, some bytes changed for the edges); type 2 stops at its own code (0x002C1754) |
 | `00584CA8` | src/game/graphics/model_instance.cpp albw::display::ModelInstance::stateWord | decompiled by hand from the machine code; against the original in Unicorn after main and the run (startup_model_instance: model files from the dump, some bytes changed for the edges); words 0 to 11 of a state (+0x24 to +0x50); past them stops |
-| `00660BA4` | src/game/common/state_mgr.h albw::StateMgr::changeState (the light's) | ported whole as the template; checked only from no state to state 0 with its enter handler: the exit call and the timeline (0x0010BEB4, not ported) are not reached |
+| `00660BA4` | src/game/common/state_mgr.h albw::StateMgr::changeState (the light's) | ported whole as the template: each form of enter and exit handler, from no state too; partial for the change logged by name (0x0010BEB4, not ported: a stop), which only a logger reaches and nothing sets one |
 | `0065EDC8` | src/game/common/state_mgr.h albw::StateMgr::changeState (the screen capture's) | ported whole as the template; checked here only from no state, with no logger and a virtual enter handler (the waivers in the test) |
 | `00668E44` | src/game/common/state_mgr.h albw::StateMgr::changeState | ported whole; checked only for LoadingFader into state 0, from no state and from 0 |
 | `001677CC` | src/game/common/layout_holder.cpp LayoutHolder::localizePicture | a "Localize" picture's texture (0x001678B8 on) is not ported: our stop |

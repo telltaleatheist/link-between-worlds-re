@@ -309,7 +309,7 @@ function-local static guard (`0x00100174`) are the C runtime's: ours are a loop 
 the instance as type 2, found by sead's type check through the instance's slot +0x08: C++'s `dynamic_cast` in ours.
 
 **Its init** (slot +0x1C, `0x002C1294`) runs type 1's (`0x004CE0BC`), then gives the states the number
-`0x00522DDC` answers (the object at 0x0070BB18: its +0xF74's +0x14's halfword +0x04, else 3) through `0x004CE804`.
+`0x00522DDC` answers (the object at 0x0070BB18: the number of its +0xF74's fourth color set, +0x04, else 3) through `0x004CE804`.
 Each material's parameters' +0xC4 of 0.0 becomes -3.0, in the file itself; a state whose texture words +0x140,
 +0x148 and +0x150 are set gets the flags 0x1000, 0x2000 and 0x4000. The first shape's +0x10 object's commands (+0x2C,
 +0x30 words) give the parameter word of 0x2B0 (+0x1E4, left as it was when there is none), and the first material's
