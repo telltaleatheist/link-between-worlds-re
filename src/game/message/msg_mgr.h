@@ -78,8 +78,8 @@ struct MsgText {
     int32_t textCount = 0;               // +0x0C
 };
 
-// The manager's two sead FixedStrTreeMaps (str_tree_map.h), keys of at most 0x30 characters (nodes of 0x54 bytes): the
-// flow chart's entries by name (their nodes' vtable 0x006F4F5C) and the message files by name (0x006F4F48).
+// The manager's three sead FixedStrTreeMaps (str_tree_map.h), keys of at most 0x30 characters (nodes of 0x54 bytes):
+// the flow chart's entries by name (their nodes' vtable 0x006F4F5C) and two of message files by name (0x006F4F48).
 using FlowEntries = sead::StrTreeMap<int32_t, 0x31>;
 using MessageTexts = sead::StrTreeMap<MsgText*, 0x31>;
 
@@ -100,6 +100,10 @@ public:
     void readProject(sead::Heap* heap);   // 0x004ADEDC
     void readTexts();                     // 0x004AE144
     void readFlowChart();                 // 0x004AE81C
+    // 0x004AE4E0: the message files of the set `name` of Message.byaml ("FieldLight" ...) read into courseTexts, from
+    // the current heap; nothing when the map has nodes already or the file has no such set. Its one caller, 0x004ADFE4
+    // (not ported), makes the frame heap "MsgMgr::Course" around it.
+    void readSet(const sead::SafeString& name);
 
     sead::SingletonDisposer<MsgMgr> singletonDisposer;   // +0x00 (vtable 0x006F8020)
     sead::NamedResource* messageByaml = nullptr;         // +0x10: World/Byaml/Message.byaml
@@ -109,7 +113,8 @@ public:
     FlowFile* files = nullptr;                           // +0x20
     FlowEntries flowEntries;                             // +0x24: the flow chart's entries (a name, a number)
     MessageTexts texts;                                  // +0x38: the start-up's message files by name
-    uint32_t m4C[7] = {};                                // +0x4C to +0x64
+    MessageTexts courseTexts;                            // +0x4C: the course's message files by name
+    uint32_t m60[2] = {};                                // +0x60, +0x64
 };
 
 }  // namespace albw

@@ -64,6 +64,7 @@
 #include "prim_ops.h"
 #include "resload_ops.h"
 #include "byaml_ops.h"
+#include "course_ops.h"
 #include "archive_ops.h"
 #include "soundprep_image.h"
 #include "tasks_image.h"
@@ -1512,6 +1513,8 @@ int main() {
             // the game's BYAML reader and Mapdata's read (tests/objects/startup_byaml.py)
             if (op == "mread")
                 heaps.push_back(root());
+        } else if (objtest::courseOp(text, fw && fw->taskMgr ? fw->taskMgr->heaps[0] : root(), gCalls, answer, blocks, heaps)) {
+            // a course's file and message set (tests/objects/course_read.py)
         } else if (objtest::archiveOp(text, root(), answer, heaps)) {
             // the boot records' archives (tests/objects/startup_archive.py)
         } else if (op == "S") {   // sead's start-up alone: n bytes of device memory for the root heap, or an arena of m bytes

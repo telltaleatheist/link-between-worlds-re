@@ -6,7 +6,7 @@
 #include "maker.h"
 
 Blob make_message_map() {
-    return build(H({{"Boot", A({S("Gm_AppleB")})}, {"FieldLight", A({S("Gm_ZooB")})}}));
+    return build(H({{"Boot", A({S("Gm_AppleB")})}, {"FieldLight", A({S("Gm_ZooB")})}}), false, 1);
 }
 
 static ByamlNode placed(const char* name, double sx, double ry, double tx, double tz) {
@@ -33,13 +33,6 @@ static ByamlNode maiamai_at(int number, double tx, double tz) {
 
 static Blob stage_of(std::vector<ByamlNode> objs) {
     return build(H({{"Objs", A(objs)}, {"Rails", A({})}, {"System", A({})}}), false, 1);
-}
-
-Blob make_map_course() {
-    return build(H({{"FLR", A({})},
-                    {"SET", A({H({{"NME", S("StageA")}, {"POS", A({F(10), F(0), F(20)})}}), H({{"NME", S("StageB")}, {"POS", A({F(-30), F(0), F(5)})}}),
-                               H({{"NME", S("StageMissing")}, {"POS", A({F(0), F(0), F(0)})}})})},
-                    {"KST", A({A({I(1), I(0)}), A({I(2), I(0)}), A({I(3), I(1)})})}}), false, 1);
 }
 
 Blob make_map_stage_a() { return stage_of({maiamai_at(2, 1, 2), placed("somewhere", 1, 0, 50, 50), maiamai_at(3, 3, -4)}); }

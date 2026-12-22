@@ -352,28 +352,11 @@ static void test_st_refuses() {
     CHECK(!stage_from_byaml(H({{"Objs", A({num_name})}, {"System", A({})}}), &s, &err), "a numeric NME is refused");
 }
 
-static void test_st_course() {
-    std::vector<CourseMaiamai> k; std::string err;
-    ByamlNode course = H({{"KST", A({A({I(38), I(6)}), A({I(27), I(4)}), A({I(1), I(0)})})}, {"FLR", A({I(1)})}});
-    CHECK(course_maiamai_from_byaml(course, &k, &err) && k.size() == 3 && k[0].number == 38 && k[0].group == 6 && k[2].group == 0, "a course's Maiamai table");
-    CHECK(course_maiamai_from_byaml(H({{"FLR", A({})}}), &k, &err) && k.empty(), "a course with no table has no Maiamai");
-    CHECK(!course_maiamai_from_byaml(H({{"KST", A({A({I(1)})})}}), &k, &err) && k.empty(), "an entry of one number is refused");
-    CHECK(!course_maiamai_from_byaml(H({{"KST", I(3)}}), &k, &err), "a KST that is not a list is refused");
-    CHECK(!course_maiamai_from_byaml(A({}), &k, &err), "a course whose root is a list is refused");
-    std::vector<CourseStage> cs;
-    ByamlNode set = H({{"SET", A({H({{"NME", S("FieldLight18")}, {"POS", A({F(0), F(0), F(0)})}}), H({{"NME", S("FieldLight27")}, {"POS", A({F(16), F(0), F(48)})}})})}});
-    CHECK(course_stages_from_byaml(set, &cs, &err) && cs.size() == 2 && cs[1].name == "FieldLight27" && cs[1].origin[0] == 16 && cs[1].origin[1] == 0 && cs[1].origin[2] == 48, "a course's stage list: name and origin");
-    CHECK(course_stages_from_byaml(H({{"FLR", A({})}}), &cs, &err) && cs.empty(), "a course with no stage list has no stages");
-    CHECK(!course_stages_from_byaml(H({{"SET", A({H({{"NME", S("a")}, {"POS", A({F(1), F(2)})}})})}}), &cs, &err) && cs.empty(), "an origin of two numbers is refused");
-    CHECK(!course_stages_from_byaml(H({{"SET", A({H({{"POS", A({F(1), F(2), F(3)})}})})}}), &cs, &err), "a stage with no name is refused");
-    CHECK(!course_stages_from_byaml(H({{"SET", I(1)}}), &cs, &err) && !course_stages_from_byaml(A({}), &cs, &err), "a stage list that is not a list, and a root that is not a hash, are refused");
-}
-
 int main(int argc, char** argv) {
     albw_test::installQuietFaults();   // a fault ends the program with its code, never by a signal
     struct T { const char* name; void (*fn)(); } tests[] = {
         {"by_all_types", test_by_all_types}, {"by_v1", test_by_v1}, {"by_roots", test_by_roots}, {"by_hostile", test_by_hostile},
-        {"by_limits", test_by_limits}, {"st_reads", test_st_reads}, {"st_refuses", test_st_refuses}, {"st_course", test_st_course}};
+        {"by_limits", test_by_limits}, {"st_reads", test_st_reads}, {"st_refuses", test_st_refuses}};
     int ran = 0;
     for (const T& t : tests)
         if (argc < 2 || strcmp(argv[1], t.name) == 0) { t.fn(); ran++; }

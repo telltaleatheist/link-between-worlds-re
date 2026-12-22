@@ -16,11 +16,11 @@
 #include "game_files.h"
 #include "hid_pad.h"
 #include "layout_anim.h"
-#include "byaml.h"
 #include "layout_raster.h"
 #include "message.h"
 #include "hud_draw.h"
 #include "map_load.h"
+#include "message_sets.h"
 #include "map_view.h"
 #include "menu.h"
 #include "message_text.h"
@@ -93,8 +93,12 @@ public:
     void set_hud(const std::string& toml_text);
     // The map page (docs/map.md): its view state, for tests and the app. Null until set_menu has run.
     albw_ui::MapView* map_view() { return map_.get(); }
-    // Tests only: the map's files are read through `fn` instead of the player's copy.
-    void use_map_reader(std::function<bool(const std::string&, std::vector<uint8_t>*)> fn) { map_read_ = std::move(fn); }
+    // Tests only: the map's files are read through `fn` instead of the player's copy, and its courses come from `course`
+    // instead of the game's side (game_side.h).
+    void use_map_reader(std::function<bool(const std::string&, std::vector<uint8_t>*)> fn, albw_viewer::CourseReader course) {
+        map_read_ = std::move(fn);
+        map_course_ = std::move(course);
+    }
     // The Maiamai the map has for the shown world (loaded when first asked for), and what could not be read.
     const albw_viewer::MapWorldData& map_data();
     int map_markers_drawn() const { return map_markers_drawn_; }   // markers the last map picture showed
@@ -222,6 +226,7 @@ private:
     bool map_loaded_[2] = {false, false};
     int map_markers_drawn_ = 0;
     std::function<bool(const std::string&, std::vector<uint8_t>*)> map_read_;
+    albw_viewer::CourseReader map_course_;
     std::unique_ptr<albw_ui::HudConfig> hud_;
     albw_ui::HudState hud_state_;
     void draw_game_view(albw_ui::RasterImage* canvas, int y0, int strength);   // the scene, or the stand-in color, over 400 x 240 at y0

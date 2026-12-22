@@ -4294,23 +4294,23 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001BA8C4	280	unmatched		unknown	no evidence						
 001BA9DC	48	honest	src/work7/gpt16/func_001BA9DC.cpp	unknown	no evidence				layout		
 001BAA0C	44	honest	src/work7/gpt17/func_00273CC8.cpp	unknown	no evidence				layout		
-001BAA38	88	unmatched		unknown	no evidence						
+001BAA38	88	unmatched		unknown	no evidence	src/game/common/world_objects.h albw::MapIcon (its member initializers)	course_read				
 001BAA90	44	honest	src/work7/gpt17/func_00273CC8.cpp	unknown	no evidence				layout		
 001BAABC	56	honest	src/work8/lead/matched_1020/001BAABC.cpp	unknown	no evidence	src/game/common/world_objects.h albw::MapRow (its constructor)	startup_byaml; viewer_room_music		layout		
 001BAAF4	412	unmatched		unknown	no evidence						
 001BAC90	104	unmatched		unknown	no evidence	src/game/common/world_objects.cpp albw::MapKind::allocate	startup_byaml; viewer_room_music				
 001BACF8	8	honest	src/work8/nm1/fh_001BACF8.cpp	unknown	no evidence				layout		001BAD00
 001BAD00	76	unmatched		unknown	no evidence						
-001BAD4C	2520	unmatched		unknown	no evidence						
+001BAD4C	2520	unmatched		unknown	no evidence	src/game/common/map_course.cpp albw::MapKind::readCourse and src/game/sead/str_tree_map.h sead::StrTreeMap::put (inlined)	course_read,viewer_game_files				
 001BB724	48	honest	src/work7/gpt16/func_001BB724.cpp	unknown	no evidence	src/work7/gpt16/func_001BB724.cpp (upstream source, built natively)	upstream_unknown_3		free		
 001BB754	52	hack	src/work8/perm_server/001BB754_match.cpp	unknown	no evidence	src/game/common/world_objects.cpp albw::MapKind::setFlag	startup_sound_commands		layout		
-001BB788	364	unmatched		unknown	no evidence						
+001BB788	364	unmatched		unknown	no evidence	src/game/common/map_course.cpp albw::MapKind::readMaiamai	course_read,viewer_game_files				
 001BB8F4	48	honest	src/work7/gpt16/func_001BB8F4.cpp	unknown	no evidence	src/work7/gpt16/func_001BB8F4.cpp (upstream source, built natively)	upstream_unknown_3		free		
-001BB924	1536	unmatched		unknown	no evidence						
+001BB924	1536	unmatched		unknown	no evidence	src/game/common/map_course.cpp albw::MapKind::readIcons	course_read				
 001BBF24	24	honest	src/work7/gpt16/func_001BBF24.cpp	unknown	no evidence				layout		
-001BBF3C	320	honest	src/work8/opus5/001BBF3C.cpp	unknown	no evidence				layout		
+001BBF3C	320	honest	src/work8/opus5/001BBF3C.cpp	unknown	no evidence	src/game/common/map_course.cpp albw::MapKind::loadFlags	course_read		layout		
 001BC07C	320	honest	src/work8/lead/matched_1020/001BC07C.cpp	unknown	no evidence				layout		
-001BC1BC	184	honest	src/work8/lead/matched_1020/001BC1BC_replace_diag_1128.c	unknown	no evidence				casts		
+001BC1BC	184	honest	src/work8/lead/matched_1020/001BC1BC_replace_diag_1128.c	unknown	no evidence	src/game/common/world_objects.h albw::MapKind (its member initializers)	course_read		casts		
 001BC274	448	unmatched		enemies	vtable: 7 labelled in its table(s) agree						
 001BC434	28	honest	src/work7/gpt16/func_001BC434.cpp	enemies	sandwich: 4 unlabelled between 001BC274 and 001BC8C8				layout		
 001BC450	732	unmatched		enemies	sandwich: 4 unlabelled between 001BC274 and 001BC8C8						
@@ -16868,7 +16868,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004ADFE4	252	unmatched		unknown	no evidence						
 004AE0E0	100	excluded_library		unknown	no evidence	src/game/message/msg_mgr.cpp MsgMgr::createInstance	startup_messages				
 004AE144	924	unmatched		unknown	no evidence	src/game/message/msg_mgr.cpp MsgMgr::readTexts and src/game/sead/str_tree_map.h sead::StrTreeMap::put (inlined)	startup_messages				
-004AE4E0	776	unmatched		unknown	no evidence						
+004AE4E0	776	unmatched		unknown	no evidence	src/game/message/msg_mgr.cpp MsgMgr::readSet and src/game/sead/str_tree_map.h sead::StrTreeMap::put (inlined)	course_messages				
 004AE7E8	52	honest	src/work7/gpt28/func_004AE7E8.cpp	unknown	no evidence	src/game/message/msg_mgr.cpp MsgMgr::deleteSingleton_ (the singleton disposer's destructor)	startup_messages		layout		
 004AE81C	2020	unmatched		unknown	no evidence	src/game/message/msg_mgr.cpp MsgMgr::readFlowChart and src/game/sead/str_tree_map.h sead::StrTreeMap::put (inlined)	startup_messages				
 004AF000	376	unmatched		unknown	no evidence						
@@ -20348,9 +20348,9 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00560DF0	108	honest	src/work8/H3/func_00560DF0.cpp	unknown	no evidence	src/game/common/byaml_iter.cpp keyIndex	startup_byaml		layout		
 00560E5C	24	no_source		unknown	no evidence	src/game/common/byaml_iter.cpp stringAt	startup_byaml				
 00560E74	60	honest	src/work7/ds7/probe_batch5.cpp	unknown	no evidence	src/game/common/byaml_iter.cpp albw::ByamlIter::tryGetIntByKey	startup_asset_singleton,startup_render_setup,startup_root_prepare,startup_main_loop		free		
-00560EB0	72	honest	src/work8/H8/func_00560EB0.cpp	unknown	no evidence				free		
+00560EB0	72	honest	src/work8/H8/func_00560EB0.cpp	unknown	no evidence	src/game/common/byaml_iter.cpp albw::ByamlIter::tryGetBoolByKey	byaml_by_key		free		
 00560EF8	108	hack	src/work8/perm_server/00560EF8_match.cpp	unknown	no evidence	src/game/common/byaml_iter.cpp albw::ByamlIter::tryGetIterByKey	startup_byaml		free		
-00560F64	60	honest	src/work7/ds7/probe_batch5.cpp	unknown	no evidence				free		
+00560F64	60	honest	src/work7/ds7/probe_batch5.cpp	unknown	no evidence	src/game/common/byaml_iter.cpp albw::ByamlIter::tryGetFloatByKey	byaml_by_key		free		
 00560FA0	60	honest	src/work8/audit_reloc/fix/src/00560FA0.cpp	unknown	no evidence	src/game/common/byaml_iter.cpp albw::ByamlIter::tryGetIntByIndex	startup_byaml		free		
 00560FDC	132	unmatched		unknown	no evidence	src/game/common/byaml_iter.cpp albw::ByamlIter::getByKey	startup_byaml				
 00561060	72	honest	src/work8/H5/func_00561060.cpp	unknown	no evidence	src/game/common/byaml_iter.cpp albw::ByamlIter::tryGetBoolByIndex	startup_asset_singleton		free		
@@ -25708,7 +25708,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 006874D4	24	honest	src/work8/opus_tiny/f6874D4.cpp	unknown	no evidence	src/game/sead/obj_array.h sead::OffsetList	startup_world_singletons		layout		
 006874EC	24	honest	src/work8/opus_tiny/f6874EC.cpp	unknown	no evidence				layout		
 00687504	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_18		free		
-00687508	32	honest	src/work7/gpt22/func_00687508.cpp	unknown	no evidence	src/game/sead/str_tree_map.h sead::StrTreeMap::Node::giveBack	startup_messages		layout		
+00687508	32	honest	src/work7/gpt22/func_00687508.cpp	unknown	no evidence	src/game/sead/str_tree_map.h sead::StrTreeMap::Node::giveBack	startup_messages,course_messages		layout		
 00687528	32	honest	src/work7/gpt22/func_00687528.cpp	unknown	no evidence	src/game/sead/str_tree_map.h sead::StrTreeMap::Node::giveBack	startup_messages		layout		
 00687548	32	honest	src/work7/gpt22/func_00687548.cpp	unknown	no evidence				layout		
 00687568	32	honest	src/work7/gpt22/func_00687568.cpp	unknown	no evidence	src/game/sead/str_tree_map.h sead::StrTreeMap::Node::giveBack (the layout textures' nodes' slot +0x08)	startup_layout_archive		layout		
@@ -25723,7 +25723,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00687DB0	120	honest	src/work7/gpt30/func_00687DB0.cpp	unknown	no evidence				layout		
 00687E28	120	honest	src/work7/gpt22/func_00687E28.cpp	npcs	callers: all 4 callers are npcs; npcs by all callers, beyond the NPC range				layout		
 00687EA0	120	honest	src/work8/lead/matched_1020/00687EA0.cpp	unknown	no evidence				layout		
-00687F18	460	unmatched		unknown	no evidence	src/game/sead/str_tree_map.h sead::StrTreeMap::insert	startup_messages,startup_layout_archive				
+00687F18	460	unmatched		unknown	no evidence	src/game/sead/str_tree_map.h sead::StrTreeMap::insert	startup_messages,startup_layout_archive,course_messages,course_read				
 006880E4	124	honest	src/work7/gpt22/probe_006880E4_tree1_nw.cpp	unknown	no evidence				layout		
 00688160	124	honest	src/work7/gpt30/func_00688160_nw.cpp	unknown	no evidence				layout		
 006881DC	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_19		free		
@@ -26031,13 +26031,13 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 006912A8	372	unmatched		unknown	no evidence						
 0069141C	56	honest	src/work7/gpt22/probe_0069141C_null0.cpp	unknown	no evidence	src/game/graphics/text_writer.cpp nw::font::TextWriter::lineHeight	startup_text_box		layout		
 00691454	72	honest	src/work7/gpt22/func_00691454.cpp	unknown	no evidence				free		
-0069149C	196	unmatched		unknown	no evidence	src/game/sead/str_tree_map.h sead::StrTreeMap::find	startup_messages				
+0069149C	196	unmatched		unknown	no evidence	src/game/sead/str_tree_map.h sead::StrTreeMap::find	startup_messages,course_messages,course_read				
 00691560	8	honest	src/work5/templater/gen/func_00691560.cpp	unknown	no evidence	src/work5/templater/gen/func_00691560.cpp (upstream source, built natively)	upstream_unknown_19		free		
 00691568	388	unmatched		unknown	no evidence	src/game/sead/safe_string.cpp sead::rfind	startup_boot				
 006916EC	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_19		free		
 006916F0	404	unmatched		unknown	no evidence	src/game/sead/safe_string.cpp sead::include	startup_sound_commands				
 00691884	136	honest	src/work7/gpt22/probe_00691884_signed2.cpp	unknown	no evidence				layout		
-0069190C	204	unmatched		unknown	no evidence	src/game/sead/str_tree_map.cpp sead::compareKeys	startup_messages,startup_layout_archive				
+0069190C	204	unmatched		unknown	no evidence	src/game/sead/str_tree_map.cpp sead::compareKeys	startup_messages,startup_layout_archive,course_messages,course_read				
 006919D8	404	unmatched		unknown	no evidence	src/game/sead/safe_string.cpp sead::findIndex	startup_resource_load				
 00691B6C	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_19		free		
 00691B70	8	honest	src/work5/templater/gen/func_00691B70.cpp	unknown	no evidence	src/work5/templater/gen/func_00691B70.cpp (upstream source, built natively)	upstream_unknown_19		free		

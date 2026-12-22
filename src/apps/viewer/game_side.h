@@ -2,11 +2,13 @@
 // (0x005382AC, src/game/sound/music_choice.cpp), asked of the game's own objects. Once per process the game's start-up
 // runs as main runs it (src/game/app/app_framework.h, runStartUp) over the player's dump, then the audio task's prepare
 // opens the sound archive, Mapdata.byaml is read into the game's Mapdata object (0x004AB7F0) and a save object stands
-// with a new file's flags. The game's objects are the process's, so the start is the first viewer's, over its dump.
+// with a new file's flags, beside the save data as a new game makes it (0x0029386C). The map page's courses come from the
+// same start (game_course). The game's objects are the process's, so the start is the first viewer's, over its dump.
 #pragma once
 #include <string>
 
 #include "game/common/object_00709df8.h"
+#include "map_load.h"
 
 namespace albw_viewer {
 
@@ -21,5 +23,10 @@ bool game_room(const std::string& stage, albw::Room* out);
 // The game's choice for `room` with the flag 1, as 0x00539000 asks it: the name, or "" when it chooses none (or the
 // archive has no sound by the name it made).
 std::string game_room_music(const albw::Room& room);
+
+// The course of the room kind `kind` as the game reads it (0x001BAD4C), once per process: its stages with their origins,
+// and its Maiamai, none found yet. False with *why when the player's copy lacks a file the read needs, or for a dungeon's
+// kind (9 to 0x15) with no object at 0x00709DF8, whose room the read sets. The game's side must have started.
+bool game_course(int32_t kind, MapCourse* out, std::string* why);
 
 }  // namespace albw_viewer

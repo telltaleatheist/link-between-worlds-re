@@ -109,9 +109,10 @@ black cover, and the bell moved beside the screen.
   the archives keep no names, and the SARC hash (key 0x65) of that name matches the file for **97 of the 97** layouts of `Boot` (checked against `US_English/LanguageBoot.szs`).
 - Which layouts a set holds is in `/World/Byaml/Message.byaml`: a hash of set name to a list of layout names (39 sets: `Boot` 97 layouts, the scene sets
   `FieldLight`, `FieldDark`, `CaveLight`, ... and test sets). The game's loader for a set is at 0x004ADFE4 (the one caller, 0x004EEEF4, passes the set's name);
-  0x004AE4E0 walks the set's list (it calls 0x00560EF8 and 0x0056122C for the list; not traced further) and builds each file's name with the format `%s.msbt` (0x004AE7DC, its other copy 0x004AE4D8
+  0x004AE4E0 (ported, docs/messages.md) walks the set's list and builds each file's name with the format `%s.msbt` (0x004AE7DC, its other copy 0x004AE4D8
   is used by 0x004AE144), opening it through 0x004AF2A0 and keeping the file in a map by name at offset 0x4C of the message manager. (The event system's flow files
-  use `%s.msbf`, 0x0030A1CC, 0x0069E940.)
+  use `%s.msbf`, 0x0030A1CC, 0x0069E940.) The viewer finds a layout's set in that file with the game's BYAML reader (`src/apps/viewer/message_sets.h`): `Boot` and the
+  64 room kinds' names are asked for, the first by name that lists the layout taken.
 - A box inside a part (a button) is found as the parts' names joined by `_`, then the box's label: `L_Btn_00` + `_` + `T_Name_00`. When that is not a label of
   the file, the plain label is tried; and a part's own layout name is tried as a second file.
 - **Not found in the game's code:** the function that takes a text box's label and fetches the message. It is not a direct call from anywhere that was followed

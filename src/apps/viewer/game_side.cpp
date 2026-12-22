@@ -12,7 +12,9 @@
 #include "../../platform/fs/rom_host.h"
 #include "../../platform/fs/romfs.h"
 #include "game/app/app_framework.h"
+#include "game/app/save_data.h"
 #include "game/common/game_tables.h"
+#include "game/common/object_0070a500.h"
 #include "game/common/world_objects.h"
 #include "game/sead/exp_heap.h"
 #include "game/sead/heap.h"
@@ -38,6 +40,7 @@ struct GameSide {
     albw::StartUp made;
     albw::Object0070C8E0 mapdata;
     albw::Object0070B728 save;   // a new file's flags: all clear (docs/viewer.md)
+    bool course_read[0x40] = {};
 };
 
 GameSide* side() {
@@ -90,6 +93,11 @@ bool run(GameSide& g, std::string* why) {
     }
     albw::Object0070C8E0::sInstance = &g.mapdata;
     albw::Object0070B728::sInstance = &g.save;
+
+    // The save data (0x004C3914) as a new game makes it (0x0029386C): a course read then finds no flags to load.
+    albw::SaveData* save = albw::SaveData::createInstance(root);
+    if (!save) { *why = "no room for the save data"; return false; }
+    save->files.makeNew();
     return true;
 }
 
@@ -129,6 +137,48 @@ std::string game_room_music(const albw::Room& room) {
     sead::BufferedSafeString buffered(name);
     if (!albw::sound::chooseRoomMusic(&buffered, room, 1)) return std::string();
     return name.cstr();
+}
+
+namespace {
+
+// The stages under a node, in the order of their names.
+template <class Node>
+void add_stages(const Node* n, MapCourse* out) {
+    if (!n) return;
+    add_stages(n->left, out);
+    MapCourse::Stage s;
+    s.name = n->key;
+    for (int k = 0; k < 3; k++) s.origin[k] = n->value.v[k];
+    out->stages.push_back(s);
+    add_stages(n->right, out);
+}
+
+}  // namespace
+
+bool game_course(int32_t kind, MapCourse* out, std::string* why) {
+    *out = MapCourse();
+    GameSide& g = *side();
+    if (!g.ok) { *why = "the game's side has not started"; return false; }
+    if (kind < 0 || kind >= 0x40) { *why = "no such kind"; return false; }
+    albw::MapKind& k = g.mapdata.kinds[kind];
+    if (!g.course_read[kind]) {
+        // The original reads a missing file through null (docs/fixes.md); here it is said instead. A field kind's read
+        // takes the other world's icons too.
+        std::vector<std::string> names = {albw::lightSettingName(kind).cstr()};
+        if (kind <= 5 || (kind >= 0x16 && kind <= 0x1A)) {
+            names.push_back("FieldLight");
+            names.push_back("FieldDark");
+        }
+        for (const std::string& n : names)
+            if (!g.romfs.is_file("World/Byaml/" + n + "_course.byaml")) { *why = n + "_course.byaml is not in the player's copy"; return false; }
+        if (kind >= 9 && kind <= 0x15 && !albw::Object00709DF8::sInstance) { *why = "a dungeon's course needs the object its room goes into"; return false; }
+        sead::ScopedCurrentHeapSetter current(sead::HeapMgr::sRootHeaps.items[0]);
+        k.readCourse(kind, k.m00);
+        g.course_read[kind] = true;
+    }
+    add_stages(k.stages.root, out);
+    for (uint32_t i = 0; i < k.counterCount; i++) out->maiamai += k.counters[i];
+    return true;
 }
 
 }  // namespace albw_viewer

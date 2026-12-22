@@ -33,9 +33,7 @@ Blob make_room_model(const char* name = "room_floor");
 // translation 0 0 -30); System "room_floor" (scale 1, translation 5 0 0).
 Blob make_scene_stage();
 
-// The map page's files, all made up: a light course (SET: StageA at origin 10 0 20, StageB at -30 0 5, StageMissing with no stage file; KST: three Maiamai, numbers
-// 1 to 3), StageA (number 2 at 1 0 2, number 3 at 3 0 -4 and another actor), StageB (number 1 at 4 0 6). No dark course.
-Blob make_map_course();
+// The map page's stage files, made up: StageA (Maiamai number 2 at 1 0 2, number 3 at 3 0 -4 and another actor), StageB (number 1 at 4 0 6).
 Blob make_map_stage_a();
 Blob make_map_stage_b();
 

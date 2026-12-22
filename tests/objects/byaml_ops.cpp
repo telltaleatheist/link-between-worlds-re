@@ -56,6 +56,8 @@ std::string pos(const void* p) {
 
 }  // namespace
 
+const uint8_t* byamlBytes(const std::string& word) { return at(word); }
+
 bool byamlOp(const std::string& text, std::string& answer, sead::Heap* root) {
     std::istringstream in(text);
     std::string op;
@@ -83,6 +85,8 @@ bool byamlOp(const std::string& text, std::string& answer, sead::Heap* root) {
     }
     if (op == "mread") {
         auto obj = std::make_unique<albw::Object0070C8E0>();
+        for (albw::MapKind& k : obj->kinds)   // the original's side reads into a cleared object
+            k.m00 = 0;
         sead::Heap* prev = sead::HeapMgr::setCurrentHeap_(root);
         obj->readMapdata();
         sead::HeapMgr::setCurrentHeap_(prev);

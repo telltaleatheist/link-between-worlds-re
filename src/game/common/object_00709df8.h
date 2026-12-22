@@ -15,6 +15,7 @@ struct Room {
     int8_t kind = 0;      // +0x00
     int32_t number = 0;   // +0x04
     int16_t m08 = 0;      // +0x08
+    uint8_t m0A = 0;      // +0x0A: 1 in the room 0x001BAD4C gives a dungeon (what reads it is not checked)
 };
 
 // The object at +0x14's +0xF4 (0x0031D8CC asks for it while the staff credits play; what it is has not been traced).
@@ -38,6 +39,7 @@ struct Object00709DF8Part14 {
 struct Object00709DF8 {
     Object00709DF8Part14* m14 = nullptr;   // +0x14
     Room room;                              // +0x18: the room the game is in
+    Room room30;                            // +0x30: the room a dungeon's course sets (0x001BAD4C)
 
     static Object00709DF8* sInstance;   // 0x00709DF8
 };

@@ -132,11 +132,15 @@ ours. Each file is found from a boot record down to record 0 (the load argument'
    words, the last two -1 when the library gives a negative one), the attributes (8 bytes: a type byte and an offset)
    and the source count (CTI1's first word, 0 when it is negative). The player's file: 12 colors, 293 styles, no
    attributes, 351 sources.
-2. **The start-up's message files** (`0x004AE144`): "Byaml/Message.byaml" from "World" (records 4 down) kept at +0x10,
+2. **The start-up's message files** (`0x004AE144`): "Byaml/Message.byaml" from "World" (records 4 down: on a US copy the one in
+   RegionBoot.szs, record 0, the same bytes as the loose file's) kept at +0x10,
    and its list "Boot" read: for each name, "<name>.msbt" from the folder the engine's language names ("US_English" on
    a US copy) from record 1 down (LanguageBoot.szs) into a 0x10-byte object (`0x004AF390`, `0x004AF2A0`), the library's
    message read by `0x00490988` (closed again when it has no TXT2), and the name and object put in a tree (+0x38). The
    player's list: 97 files.
+   **A course's message files** are read the same way later (`0x004AE4E0`, `MsgMgr::readSet`, called by `0x004ADFE4` with a room kind's name): the list of
+   that name in Message.byaml, each file from "<language>/" in the archive mounted for the set, into the tree at +0x4C, made with as many nodes as the list
+   has names. Test `course_messages`: 13 of the player's sets and made-up ones. `0x004ADFE4` itself is not ported.
 3. **The flow chart** (`0x004AE81C`): "Byaml/FlowChart.byaml" from "World" (records 4 down) at +0x14. Its "Table/File"
    list becomes an array at +0x20 (count +0x1C) of a name (a sead::HeapSafeString, 0xC bytes, its buffer zeroed and
    the name copied in) and a state, 2; its "Table/Entry" list (each a name and a number) a tree at +0x24. Then for each
@@ -144,7 +148,7 @@ ours. Each file is found from a boot record down to record 0 (the load argument'
    of that name in the array gets state 0. The player's chart: 148 files, 559 entries; how many "Load/Boot" names it
    has is not counted.
 
-The two trees are sead's fixed string tree maps (`src/game/sead/str_tree_map.h`; 0x14 bytes: root, free list, nodes,
+The trees are sead's fixed string tree maps (`src/game/sead/str_tree_map.h`; 0x14 bytes: root, free list, nodes,
 count, most), left-leaning red-black trees over nodes of 0x54 bytes made in one array (a node's key is a copy of at
 most 0x30 characters at its +0x20; the insert is `0x00687F18`, the compare `0x0069190C`, the find `0x0069149C`). A key put twice gives back the old
 node and takes its place; a full tree only finds the key and sets its value. Neither happens with the player's files.

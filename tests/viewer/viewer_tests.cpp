@@ -8,11 +8,14 @@
 #include <cstring>
 #include <functional>
 #include <map>
+#include <set>
 #include <string>
 
 #include "maker.h"
 #include "../objects/game_tables_env.h"
+#include "../../src/apps/viewer/game_side.h"
 #include "../../src/apps/viewer/map_load.h"
+#include "../../src/apps/viewer/message_sets.h"
 #include "../../src/apps/viewer/viewer.h"
 #include "../../src/apps/viewer/viewer_app.h"
 #include "../../src/platform/assets/byaml.h"
@@ -21,6 +24,7 @@
 #include "../../src/platform/input/hid_pad.h"
 #include "../../src/platform/input/toml_lite.h"
 #include "../../src/platform/settings/settings.h"
+#include "../../src/game/common/object_0070a500.h"
 #include "../native/quiet_faults.h"
 
 using namespace albw_viewer;
@@ -648,7 +652,6 @@ static void test_scene_viewer() {
 
 static std::function<bool(const std::string&, std::vector<uint8_t>*)> made_up_map_files() {
     std::map<std::string, Blob> f;
-    f["World/Byaml/FieldLight_course.byaml"] = make_map_course();
     f["World/Byaml/StageA_stage.byaml"] = make_map_stage_a();
     f["World/Byaml/StageB_stage.byaml"] = make_map_stage_b();
     return [f](const std::string& path, std::vector<uint8_t>* out) {
@@ -723,9 +726,17 @@ static void test_map_model() {
     CHECK(w.zoom_level() == 0, "a config with the whole world only does not zoom");
 }
 
+// A made-up light course: StageA at 10 0 20, StageB at -30 0 5, StageMissing with no stage file, three Maiamai; no dark one.
+static bool made_up_course(albw_ui::MapWorld world, albw_viewer::MapCourse* out, std::string* why) {
+    if (world != albw_ui::MapWorld::Hyrule) { *why = "made up: none"; return false; }
+    out->stages = {{"StageA", {10, 0, 20}}, {"StageB", {-30, 0, 5}}, {"StageMissing", {0, 0, 0}}};
+    out->maiamai = 3;
+    return true;
+}
+
 static void test_map_loader() {
     MapWorldData d;
-    load_map_world(made_up_map_files(), albw_ui::MapWorld::Hyrule, &d);
+    load_map_world(made_up_map_files(), made_up_course, albw_ui::MapWorld::Hyrule, &d);
     CHECK(d.stages_listed == 3 && d.stages_read == 2 && d.total == 3 && d.markers.size() == 3, "two stages read of three listed; three Maiamai placed of the three the course has");
     CHECK(d.markers.size() == 3 && d.markers[0].number == 1 && d.markers[1].number == 2 && d.markers[2].number == 3, "they come in number order, as the data numbers them");
     CHECK(d.markers.size() == 3 && d.markers[0].x == -26 && d.markers[0].z == 11 && d.markers[1].x == 11 && d.markers[1].z == 22 && d.markers[2].x == 13 && d.markers[2].z == 16,
@@ -738,16 +749,11 @@ static void test_map_loader() {
     }
     CHECK(missing && no_art && d.art.rgba.empty(), "the unreadable stage and the missing picture are said in notes, and the picture is left empty");
     MapWorldData dark;
-    load_map_world(made_up_map_files(), albw_ui::MapWorld::Lorule, &dark);
+    load_map_world(made_up_map_files(), made_up_course, albw_ui::MapWorld::Lorule, &dark);
     CHECK(dark.markers.empty() && dark.total == 0 && !dark.notes.empty(), "a world whose course file is missing has no markers and says so");
     MapWorldData none;
-    load_map_world([](const std::string&, std::vector<uint8_t>*) { return false; }, albw_ui::MapWorld::Hyrule, &none);
+    load_map_world([](const std::string&, std::vector<uint8_t>*) { return false; }, [](albw_ui::MapWorld, albw_viewer::MapCourse*, std::string*) { return false; }, albw_ui::MapWorld::Hyrule, &none);
     CHECK(none.markers.empty() && none.notes.size() == 2, "a copy with no map files gives two notes and nothing else");
-    // a stage list that is not the shape the game's is refused
-    albw_assets::ByamlNode bad;
-    std::vector<albw_assets::CourseStage> cs;
-    std::string err;
-    CHECK(!albw_assets::course_stages_from_byaml(bad, &cs, &err) && cs.empty(), "a course whose root is not a hash is refused");
 }
 
 static void test_map_viewer() {
@@ -756,7 +762,7 @@ static void test_map_viewer() {
     std::string why;
     CHECK(v.open(path, "", "", &why), "the made-up dump opens");
     CHECK(v.set_menu("[page.map]\nlayout = \"Gm_FieldMap\"\nlabel = \"menu.page.map\"\n[map]\nzoom_percent = [\"200\", \"400\"]\npan_speed = 8\n", &why), "the menu takes the map page");
-    v.use_map_reader(made_up_map_files());
+    v.use_map_reader(made_up_map_files(), made_up_course);
     CHECK(v.map_view() && !v.map_view()->maiamai_on(), "the map has its view, markers off");
     v.step(press(albw_input::kSelect));
     v.image();
@@ -893,6 +899,76 @@ static void test_dump_only() {
     CHECK(w.open(path, "dump_only_scratch/code.bin", "", &why) && !w.code_checked(), "an override file is used without a check, so it does not get the dump remembered");
 }
 
+// ---- the game's own readers over the player's files ----
+
+// Every course of the player's copy as the game reads it (game_course), and the message sets, against our own BYAML reader's tree of the same files.
+static void test_game_files() {
+    MapCourse c;
+    std::string why;
+    if (!albw::Object0070C8E0::sInstance) CHECK(!game_course(0, &c, &why) && !why.empty(), "no course is read before the game's side starts");
+    const char* dump = std::getenv("ALBW_DUMP");
+    CHECK(dump && *dump, "ALBW_DUMP names the player's dump");
+    if (!dump || !*dump) return;
+    albw_fs::RomFs fs;
+    CHECK(start_game_side(dump, &why) && fs.open(dump), "the game's side starts over the dump");
+    auto tree = [&](const std::string& path, Blob* bytes, albw_assets::ByamlNode* root) {
+        auto f = fs.open_file(path);
+        if (!f) return false;
+        bytes->resize((size_t)f->size());
+        std::string err;
+        return f->read_at(0, bytes->data(), bytes->size()) == bytes->size() && albw_assets::byaml_parse(bytes->data(), bytes->size(), root, &err);
+    };
+    CHECK(!game_course(9, &c, &why) && !game_course(-1, &c, &why) && !game_course(0x40, &c, &why), "a dungeon with no object for its room, and a kind outside the 64, are refused");
+    albw::Object00709DF8 rooms;
+    albw::Object00709DF8::sInstance = &rooms;
+    int read = 0, missing = 0, all = 0;
+    for (int32_t kind = 0; kind < 0x40; kind++) {
+        const std::string file = std::string(albw::lightSettingName(kind).cstr()) + "_course.byaml";
+        Blob bytes;
+        albw_assets::ByamlNode root;
+        if (!tree("World/Byaml/" + file, &bytes, &root)) {
+            CHECK(!game_course(kind, &c, &why) && why.find(file) != std::string::npos, "a course the copy lacks is refused by its file's name");
+            missing++;
+            continue;
+        }
+        std::map<std::string, std::vector<double>> want;
+        const albw_assets::ByamlNode* set = root.find("SET");
+        if (set)
+            for (const albw_assets::ByamlNode& e : set->items) {
+                std::vector<double>& at = want[e.find("NME")->s];
+                at.clear();
+                for (const albw_assets::ByamlNode& v : e.find("POS")->items) at.push_back(v.as_double());
+            }
+        const albw_assets::ByamlNode* kst = root.find("KST");
+        for (int again = 0; again < 2; again++) {
+            CHECK(game_course(kind, &c, &why), "the game reads the course");
+            bool same = c.stages.size() == want.size();
+            auto w = want.begin();
+            for (size_t i = 0; same && i < c.stages.size(); i++, ++w)
+                same = c.stages[i].name == w->first && w->second.size() == 3 && c.stages[i].origin[0] == w->second[0] && c.stages[i].origin[1] == w->second[1] &&
+                       c.stages[i].origin[2] == w->second[2];
+            CHECK(same, (file + ": its stages and origins are the file's, by name; a second ask gives the same").c_str());
+            CHECK(c.maiamai == (kst ? (int)kst->items.size() : 0), (file + ": its Maiamai are the file's").c_str());
+        }
+        read++;
+        all += c.maiamai;
+    }
+    albw::Object00709DF8::sInstance = nullptr;
+    CHECK(read == 26 && missing == 38 && all == 550, "26 courses, 11 of them listing their world's 50 Maiamai");
+    // the message sets
+    Blob bytes;
+    albw_assets::ByamlNode root;
+    CHECK(tree("World/Byaml/Message.byaml", &bytes, &root), "(setup) Message.byaml parses");
+    std::set<std::string> names = {"Boot"};
+    for (int32_t kind = 0; kind < 64; kind++) names.insert(albw::lightSettingName(kind).cstr());
+    std::map<std::string, std::string> want;
+    for (const auto& s : root.fields)
+        if (names.count(s.first))
+            for (const albw_assets::ByamlNode& it : s.second.items) want.insert({it.s, s.first});
+    CHECK(want.size() > 100 && read_message_sets(bytes) == want, "each layout's message set is the first of the game's that lists it");
+    CHECK(read_message_sets(Blob()).empty() && read_message_sets(Blob(64, 0)).empty(), "a file the reader does not take gives none");
+}
+
 // ---- room music (docs/viewer.md, "The room's music") ----
 
 static void room_scene_stub(Viewer& v) {
@@ -960,7 +1036,7 @@ int main(int argc, char** argv) {
     albw_test::installQuietFaults();   // a fault ends the program with its code, never by a signal
     albw_test::loadGameTablesFromEnv();   // the game's tables the sound's effects read
     struct T { const char* name; void (*fn)(); };
-    const T tests[] = {{"vw_pages", test_pages}, {"vw_focus", test_focus}, {"vw_refusals", test_refusals}, {"vw_music", test_music}, {"vw_headless", test_headless}, {"vw_args", test_args}, {"vw_text", test_text}, {"vw_menu", test_menu}, {"vw_sticks", test_sticks}, {"vw_hud", test_hud}, {"vw_scene_choose", test_scene_choose}, {"vw_scene_cache", test_scene_cache}, {"vw_scene_geometry", test_scene_geometry}, {"vw_scene_fallback", test_scene_render_falls_back}, {"vw_scene_loader", test_scene_loader}, {"vw_scene_viewer", test_scene_viewer}, {"vw_map_model", test_map_model}, {"vw_map_loader", test_map_loader}, {"vw_map_viewer", test_map_viewer}, {"vw_dump_only", test_dump_only}, {"vw_room_music", test_room_music}};
+    const T tests[] = {{"vw_pages", test_pages}, {"vw_focus", test_focus}, {"vw_refusals", test_refusals}, {"vw_music", test_music}, {"vw_headless", test_headless}, {"vw_args", test_args}, {"vw_text", test_text}, {"vw_menu", test_menu}, {"vw_sticks", test_sticks}, {"vw_hud", test_hud}, {"vw_scene_choose", test_scene_choose}, {"vw_scene_cache", test_scene_cache}, {"vw_scene_geometry", test_scene_geometry}, {"vw_scene_fallback", test_scene_render_falls_back}, {"vw_scene_loader", test_scene_loader}, {"vw_scene_viewer", test_scene_viewer}, {"vw_map_model", test_map_model}, {"vw_map_loader", test_map_loader}, {"vw_map_viewer", test_map_viewer}, {"vw_dump_only", test_dump_only}, {"vw_room_music", test_room_music}, {"vw_game_files", test_game_files}};
     if (!SDL_Init(SDL_INIT_AUDIO | SDL_INIT_VIDEO)) { printf("SDL_Init failed\n"); return 1; }
     int ran = 0;
     for (const T& t : tests)

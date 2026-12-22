@@ -184,6 +184,8 @@ address	upstream_source	left_out	ours	story
 001B93DC	src/work7/gpt16/func_001B93DC.cpp	yes	src/game/graphics/shadow_shapes.cpp	ALBW-271
 001BAABC	src/work8/lead/matched_1020/001BAABC.cpp	yes	src/game/common/world_objects.h	ALBW-184
 001BB754	src/work8/perm_server/001BB754_match.cpp	yes	src/game/common/world_objects.cpp	ALBW-185
+001BBF3C	src/work8/opus5/001BBF3C.cpp	yes	src/game/common/map_course.cpp	ALBW-195
+001BC1BC	src/work8/lead/matched_1020/001BC1BC_replace_diag_1128.c	yes	src/game/common/world_objects.h	ALBW-195
 001DB4E4	src/work5/agent6/func_001DB4E4.cpp	yes	src/game/effect/effect_heap.h	ALBW-156
 001DB4F4	src/work5/agent6/func_001DB4F4.cpp	yes	src/game/effect/effect_heap.h	ALBW-156
 001DB504	src/work5/agent6/func_001DB504.cpp	no	src/game/effect/effect_system.h	ALBW-155
@@ -1063,8 +1065,10 @@ address	upstream_source	left_out	ours	story
 00560D54	src/work8/lead/matched_1020/00560D54_replace_pragma1126.c	yes	src/game/common/byaml_iter.cpp	ALBW-184
 00560D98	src/work8/H10/func_00560D98.cpp	yes	src/game/common/byaml_iter.cpp	ALBW-184
 00560DF0	src/work8/H3/func_00560DF0.cpp	yes	src/game/common/byaml_iter.cpp	ALBW-184
-00560E74	src/work7/ds7/probe_batch5.cpp	no	src/game/common/byaml_iter.cpp	ALBW-242
+00560E74	src/work7/ds7/probe_batch5.cpp	yes	src/game/common/byaml_iter.cpp	ALBW-242
+00560EB0	src/work8/H8/func_00560EB0.cpp	yes	src/game/common/byaml_iter.cpp	ALBW-195
 00560EF8	src/work8/perm_server/00560EF8_match.cpp	yes	src/game/common/byaml_iter.cpp	ALBW-184
+00560F64	src/work7/ds7/probe_batch5.cpp	yes	src/game/common/byaml_iter.cpp	ALBW-195
 00560FA0	src/work8/audit_reloc/fix/src/00560FA0.cpp	yes	src/game/common/byaml_iter.cpp	ALBW-184
 00561060	src/work8/H5/func_00561060.cpp	yes	src/game/common/byaml_iter.cpp	ALBW-242
 005610A8	src/work8/perm_server/005610A8_match.cpp	yes	src/game/common/byaml_iter.cpp	ALBW-184

@@ -4270,10 +4270,10 @@ address	status	ported_where	reaching_tests	story	note
 00490A00	full	src/game/message/msg_mgr.cpp freeBlock	startup_messages	ALBW-272	the message's free
 004AF390	full	src/game/message/msg_mgr.h MsgText (its member initializers)	startup_messages	ALBW-272	the object's constructor
 004AF3B0	full	src/game/message/msg_mgr.cpp MsgMgr::readTexts	startup_messages	ALBW-272	the message file object's destructor, called only when 0x004AF2A0 answers 0, which it never does: folded away
-00687F18	full	src/game/sead/str_tree_map.h sead::StrTreeMap::insert	startup_messages,startup_layout_archive	ALBW-272	
-0069149C	full	src/game/sead/str_tree_map.h sead::StrTreeMap::find	startup_messages	ALBW-272	
-0069190C	full	src/game/sead/str_tree_map.cpp sead::compareKeys	startup_messages,startup_layout_archive	ALBW-272	
-00687508	full	src/game/sead/str_tree_map.h sead::StrTreeMap::Node::giveBack	startup_messages	ALBW-272	the message tree's nodes' slot +0x08
+00687F18	full	src/game/sead/str_tree_map.h sead::StrTreeMap::insert	startup_messages,startup_layout_archive,course_messages,course_read	ALBW-272	
+0069149C	full	src/game/sead/str_tree_map.h sead::StrTreeMap::find	startup_messages,course_messages,course_read	ALBW-272	
+0069190C	full	src/game/sead/str_tree_map.cpp sead::compareKeys	startup_messages,startup_layout_archive,course_messages,course_read	ALBW-272	
+00687508	full	src/game/sead/str_tree_map.h sead::StrTreeMap::Node::giveBack	startup_messages,course_messages	ALBW-272	the message tree's nodes' slot +0x08
 00687528	full	src/game/sead/str_tree_map.h sead::StrTreeMap::Node::giveBack	startup_messages	ALBW-272	the flow tree's nodes' slot +0x08, the same code
 00689794	full	src/game/sead/safe_string.h sead::FormatFixedSafeString<64>	startup_messages	ALBW-272	the formatting constructor at N = 64 (vsnprintf for 0x00111A20)
 001164A8	full	src/game/message/msg_mgr.cpp MsgMgr::readFlowChart (std::memset)	startup_messages	ALBW-272	the C runtime's memset; its one use here fills with 0
@@ -4700,3 +4700,12 @@ address	status	ported_where	reaching_tests	story	note
 003E3C2C	replacement	src/game/graphics/gpu_memory.h GpuDriver::registerInterrupt	startup_gfx	ALBW-300	the function of an interrupt set
 003E3C74	replacement	src/game/graphics/gpu_memory.h GpuDriver::gspHandle	startup_gfx	ALBW-300	a nop that runs on into 0x003E3C78: the GPU service's handle
 003E3C78	replacement	src/game/graphics/gpu_memory.h GpuDriver::gspHandle	startup_gfx	ALBW-300	the GPU service's handle
+001BAD4C	full	src/game/common/map_course.cpp albw::MapKind::readCourse and src/game/sead/str_tree_map.h sead::StrTreeMap::put (inlined)	course_read,viewer_game_files	ALBW-195	decompiled by hand from the machine code; against the original in Unicorn after main: every course of the player's dump under its kind and made-up files; no file, no room for its lists, no object at 0x00709DF8 or a kind of 0x40 and more stops (FIX (A))
+001BBF3C	full	src/game/common/map_course.cpp albw::MapKind::loadFlags	course_read	ALBW-195	decompiled by hand from the machine code; against the original in Unicorn after main: every kind from -1 to 0x22 and 0x3F, the slot's +0x1600 set and clear; no save data, no slot or a kind below -1 stops (FIX (A))
+001BAA38	full	src/game/common/world_objects.h albw::MapIcon (its member initializers)	course_read	ALBW-195	the icon's constructor; run by the array constructor in 0x001BB924
+001BB788	full	src/game/common/map_course.cpp albw::MapKind::readMaiamai	course_read,viewer_game_files	ALBW-195	decompiled by hand from the machine code; against the original in Unicorn after main: the player's courses and made-up lists; a number past the flags or the groups, or no room for the counters stops (FIX (A))
+001BB924	full	src/game/common/map_course.cpp albw::MapKind::readIcons	course_read	ALBW-195	decompiled by hand from the machine code; against the original in Unicorn after main: the player's courses and made-up lists; no room for the icons or a text stops (FIX (A))
+001BC1BC	full	src/game/common/world_objects.h albw::MapKind (its member initializers)	course_read	ALBW-195	the constructor, over cleared memory: it leaves the groups at +0x1C as they were (0 here)
+004AE4E0	full	src/game/message/msg_mgr.cpp MsgMgr::readSet and src/game/sead/str_tree_map.h sead::StrTreeMap::put (inlined)	course_messages	ALBW-195	decompiled by hand from the machine code; against the original in Unicorn after main: 13 of the player's sets and made-up ones; no Message.byaml, no file or no room for its object stops (FIX (A))
+00560EB0	full	src/game/common/byaml_iter.cpp albw::ByamlIter::tryGetBoolByKey	byaml_by_key	ALBW-195	decompiled by hand from the machine code; against the original on an entry of each type and a missing one
+00560F64	full	src/game/common/byaml_iter.cpp albw::ByamlIter::tryGetFloatByKey	byaml_by_key	ALBW-195	decompiled by hand from the machine code; against the original on an entry of each type and a missing one

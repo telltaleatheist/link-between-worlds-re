@@ -131,8 +131,12 @@ The choice is asked of the game's own objects, stood up once per run over the pl
 - the save object at `0x0070B728` with **a new file's flags: all clear.** A new game clears the slot's flags (`SaveSlot::newGame` `0x001DF478`, at
   `0x001DF564`), the save object is made with its flags cleared (`0x004CD6EC`, at `0x004CD780`) and the load copies the slot's into it (`0x004C3A70`,
   at `0x004C3AC8`), so a fresh file has none set;
+- the save data at `0x00711DE8` (`0x004C3914`) as a new game makes it (`0x0029386C`), which a course's read looks at first (docs/stages.md);
 - no Link and no race object: the choice tests both for null before every read of them and takes the ways with none (docs/sound.md, "The room's music,
   ported").
+
+The map page's courses are read by the same game's side, the first time each world is shown (`game_course`, `0x001BAD4C`): the stages' origins and how many Maiamai there are.
+When it cannot run, the page says so and has no markers.
 
 The game's side does not play: the viewer's own player does. The sound library tests (`tests/audio/game_sound_library_tests.cpp`) stand up only main's
 start-up on the SDK's stand-ins and open the library themselves, so they keep their own two lines rather than this helper.

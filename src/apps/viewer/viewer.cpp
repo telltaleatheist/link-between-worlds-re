@@ -202,15 +202,8 @@ void Viewer::load_messages() {
     SDL_free(locales);
     lang_folder_ = albw_assets::choose_language(region_.language_folders, language_setting_, system);
     std::vector<uint8_t> bytes;
-    albw_assets::ByamlNode root;
-    std::string err;
-    if (lang_folder_.empty() || !read_all("World/Byaml/Message.byaml", &bytes) || !albw_assets::byaml_parse(bytes.data(), bytes.size(), &root, &err)) {
-        notes_.push_back("The game's messages were not found: text boxes show their own default text.");
-        return;
-    }
-    for (const auto& set : root.fields)
-        for (const albw_assets::ByamlNode& it : set.second.items)
-            if (it.kind == albw_assets::ByamlKind::String) stem_set_.insert({it.s, set.first});
+    if (!lang_folder_.empty() && read_all("World/Byaml/Message.byaml", &bytes)) stem_set_ = read_message_sets(bytes);
+    if (stem_set_.empty()) notes_.push_back("The game's messages were not found: text boxes show their own default text.");
 }
 
 const albw_assets::MessageFile* Viewer::message_file(const std::string& stem) {
@@ -613,6 +606,9 @@ const albw_viewer::MapWorldData& Viewer::map_data() {
     if (!map_loaded_[w]) {
         map_loaded_[w] = true;
         albw_viewer::load_map_world(map_read_ ? map_read_ : [this](const std::string& path, std::vector<uint8_t>* out) { return read_all(path, out); },
+                                    map_course_ ? map_course_ : [this](albw_ui::MapWorld world, MapCourse* out, std::string* why) {
+                                        return start_game_side(dump_path_, why) && game_course(world == albw_ui::MapWorld::Lorule ? 1 : 0, out, why);
+                                    },
                                     w ? albw_ui::MapWorld::Lorule : albw_ui::MapWorld::Hyrule, &map_data_[w]);
         for (const std::string& n : map_data_[w].notes) notes_.push_back("map: " + n);
     }

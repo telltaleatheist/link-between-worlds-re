@@ -6,10 +6,13 @@
 #include <cstdint>
 
 #include "game/sead/safe_string.h"
+#include "game/sead/str_tree_map.h"
 
 namespace albw {
 
 class Actor;
+class ByamlIter;
+struct HeapSafeString;
 namespace display {
 class BchResource;
 }
@@ -55,8 +58,55 @@ struct MapRow {
     uint32_t m1C = 0;                // +0x1C
 };
 
-// The rows of one room kind (0x16C bytes on the 3DS; made by 0x001BC1BC, whose body 0x001BC1E0 clears +0x10 to +0x18
-// and +0xE8 to +0x16C). The object at 0x0070C8E0 keeps 0x40 of them and points at the current one (+0x40).
+// A stage of a course: the origin added to the places of everything in it (three floats on the 3DS).
+struct StageOrigin {
+    float v[3] = {};
+};
+
+}  // namespace albw
+
+template <>
+struct sead::TreeValue3ds<albw::StageOrigin> {
+    static constexpr uint32_t kSize = 0xC;
+};
+
+namespace albw {
+
+// An icon of a course's list (0x38 bytes on the 3DS; made by 0x001BAA38). The names follow the file's keys.
+struct MapIcon {
+    static constexpr uint32_t k3dsSize = 0x38;
+    float pos[3] = {};                // +0x00: "POS"
+    float scr[2] = {};                // +0x0C: "SCR"
+    uint32_t kind = 0x40000000;       // +0x14: a bit for the icon's kind ("ARG"'s first number, 0x001BBB20's table)
+    int16_t m18 = 0;                  // +0x18
+    int16_t m1A = 0;                  // +0x1A: "ARG" 1
+    int32_t index = -1;               // +0x1C: its place in the list
+    HeapSafeString* msg = nullptr;    // +0x20: "MSG", null with none
+    uint8_t m24 = 0;                  // +0x24: 0x001BB924's flag, 1 or 0
+    int32_t m28 = 0;                  // +0x28: "ARG" 2
+    int16_t m2C = 0;                  // +0x2C: "ARG" 3
+    uint8_t m2E = 0;                  // +0x2E
+    uint8_t m30 = 0;                  // +0x30: "ARG" 4 (this and the rest left as the heap had them when not in the file)
+    uint8_t m31 = 0;                  // +0x31: "ARG" 5
+    int16_t m32 = 0;                  // +0x32: "ARG" 6
+    int16_t m34 = 0;                  // +0x34: "ARG" 7
+};
+
+// A list of icons (8 bytes on the 3DS).
+struct MapIcons {
+    uint32_t count = 0;         // +0x00
+    MapIcon* icons = nullptr;   // +0x04
+};
+
+// An entry of a course's "CLP" (4 bytes; made by 0x002DFF6C).
+struct MapClip {
+    int16_t m00 = 0;
+    int16_t m02 = 0;
+};
+
+// The rows of one room kind, and the course file read for it (0x16C bytes on the 3DS; made by 0x001BC1BC, which sets
+// +0x00 to +0x0C and clears +0x10 to +0x18 and +0xE8 to +0x16C; the groups at +0x1C stay as the memory was there, 0
+// here). The object at 0x0070C8E0 keeps 0x40 of them and points at the current one (+0x40).
 struct MapKind {
     // 0x001BAC90: `rows` rows made in the current heap (new[], its cookie the size 0x20 and the count) when it is above
     // 0 and the heap has room; +0x00 is set to `rows` either way.
@@ -67,10 +117,36 @@ struct MapKind {
     bool flag(uint32_t id) const;
     void setFlag(uint32_t id, bool on);
 
-    int32_t m00 = 0;          // +0x00: the count asked for
+    // 0x001BAD4C: the course file of the kind `kind` (World/Byaml/<name>_course.byaml, the name 0x00120024's) read into
+    // this one, from the current heap: the kind's flags, its Maiamai and icons, the other world's icons (both for the
+    // field kinds, 0 to 5 and 0x16 to 0x1A), the floors, the stages' origins (at most `stageCount`) and the clips. A
+    // dungeon's kind (9 to 0x15) also sets the room at 0x00709DF8's +0x30. docs/stages.md, "The game's course reader".
+    void readCourse(int32_t kind, int32_t stageCount);
+    // 0x001BBF3C: the kind's flags from the save's entry `kind` into the set at +0x11C, and the set at +0x15C from the
+    // entry `kind`, or for a field kind its world's (0 Hyrule's, 1 Lorule's). Nothing when the save's current slot has
+    // +0x1600 set, nor for the kind -1 or one of 0x20 or more.
+    void loadFlags(int32_t kind);
+    // 0x001BB788: the course's "KST": nine counters made, and each Maiamai not yet in the set at +0x15C counted in its
+    // group (one past the counters in the first) and its group kept by its number.
+    void readMaiamai(const ByamlIter& course);
+    // 0x001BB924: the course's "ICN" read into `list`, each icon's +0x24 set when `flag` is not 0.
+    static void readIcons(MapIcons& list, const ByamlIter& course, uint32_t flag);
+
+    static constexpr uint32_t kMaiamaiNumbers = 0x66;   // up to +0xE8
+
+    int32_t m00 = -1;         // +0x00: the count asked for, -1 before any is
+    int16_t floors[5] = {1, 1, 1, 0, 0};   // +0x04: "FLR"
     MapRow* m10 = nullptr;    // +0x10: the current row (0x001BBF24: row n of the rows, the first past the count)
+    uint32_t counterCount = 0;       // +0x14
+    int32_t* counters = nullptr;     // +0x18: the Maiamai not yet found, by group
+    int16_t groups[kMaiamaiNumbers] = {};   // +0x1C: a Maiamai's group, by its number
     uint32_t count = 0;       // +0xE8
     MapRow* rows = nullptr;   // +0xEC
+    sead::StrTreeMap<StageOrigin, 0x41> stages;   // +0xF0: "SET", the stages by name
+    MapIcons icons;           // +0x104: its own icons
+    MapIcons otherIcons;      // +0x10C: the other world's
+    uint32_t clipCount = 0;   // +0x114
+    MapClip* clips = nullptr; // +0x118: "CLP"
     // +0x11C to +0x16C: three flag sets in one run, cleared together by 0x001BC1BC (0x001BC220 to 0x001BC26C): words 0
     // to 7 the set at +0x11C (0x0052A05C; 0x20 bytes, the length 0x001BBF84 copies to the save), 8 to 15 the one at
     // +0x13C (0x0052A1B4; up to the next), 16 to 19 the one at +0x15C (0x0052A01C; 0x10 bytes, copied by 0x001BC070).

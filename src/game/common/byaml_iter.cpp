@@ -266,6 +266,24 @@ bool ByamlIter::tryGetIntByKey(int32_t* out, const char* key) const {
     return true;
 }
 
+// 0x00560EB0
+bool ByamlIter::tryGetBoolByKey(bool* out, const char* key) const {
+    ByamlData d;
+    if (!getByKey(&d, key) || d.type != 0xD0)
+        return false;
+    *out = d.value != 0;
+    return true;
+}
+
+// 0x00560F64
+bool ByamlIter::tryGetFloatByKey(float* out, const char* key) const {
+    ByamlData d;
+    if (!getByKey(&d, key) || d.type != 0xD2)
+        return false;
+    std::memcpy(out, &d.value, 4);
+    return true;
+}
+
 // 0x00561060
 bool ByamlIter::tryGetBoolByIndex(bool* out, int32_t index) const {
     ByamlData d;

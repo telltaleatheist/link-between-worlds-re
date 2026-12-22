@@ -1,7 +1,8 @@
 // sead's FixedStrTreeMap (0x14 bytes): a left-leaning red-black tree of nodes from an array, keyed by a copy of a text
 // of at most KeyBuffer - 1 characters; a free node's first word names the next free one. The message manager has two
 // with keys of 0x31 bytes (nodes of 0x54, from a heap); each layout archive resource has one with keys of 0x41 bytes
-// (nodes of 0x64, inside the resource). Each map's nodes have a vtable of their own on the 3DS, whose slot +0x08
+// (nodes of 0x64, inside the resource); each course has one of its stages, whose value is three floats (nodes of 0x6C,
+// from a heap; map_course.cpp). Each map's nodes have a vtable of their own on the 3DS, whose slot +0x08
 // (0x00687508, 0x00687528, 0x00687568: the same code) gives a node back; here it is Node::giveBack.
 #ifndef ALBW_GAME_SEAD_STR_TREE_MAP_H
 #define ALBW_GAME_SEAD_STR_TREE_MAP_H
@@ -21,6 +22,12 @@ namespace sead {
 // text first; the same pointer, or `n` 0 or less, is equal.
 int32_t compareKeys(const char* a, const char* b, int32_t n);
 
+// A map's value's size on the 3DS: a word, unless its type says otherwise.
+template <class V>
+struct TreeValue3ds {
+    static constexpr uint32_t kSize = 4;
+};
+
 template <class V, int32_t KeyBuffer>
 class StrTreeMap {
 public:
@@ -28,7 +35,8 @@ public:
 
     class Node {
     public:
-        static constexpr uint32_t k3dsSize = (0x20 + uint32_t(KeyBuffer) + 3) & ~3u;
+        static constexpr uint32_t kMapAt = 0x18 + TreeValue3ds<V>::kSize;   // the offset of `map` below
+        static constexpr uint32_t k3dsSize = (kMapAt + 4 + uint32_t(KeyBuffer) + 3) & ~3u;
         virtual ~Node() = default;
         // Slot +0x08: back at the front of its map's free list, the map's count one less.
         virtual void giveBack() {
@@ -45,8 +53,8 @@ public:
         uint8_t red = 0;              // +0x0C
         const char* key = nullptr;    // +0x14 (a SafeString at +0x10)
         V value{};                    // +0x18
-        StrTreeMap* map = nullptr;    // +0x1C
-        char keyBuffer[KeyBuffer];    // +0x20
+        StrTreeMap* map = nullptr;    // +0x1C with a value of a word (kMapAt)
+        char keyBuffer[KeyBuffer];    // after it
         int32_t keyLength = 0;        // ours: how many of keyBuffer the copy wrote (then its zero)
         bool live = false;            // ours: in the tree, its first word the vtable
         bool used = false;            // ours: ever in the tree, its other words written
@@ -150,8 +158,9 @@ typename StrTreeMap<V, KeyBuffer>::Node* StrTreeMap<V, KeyBuffer>::find(const ch
     return nullptr;
 }
 
-// Inlined where a map is put in: 0x004AE144 (0x004AE338 to 0x004AE490), 0x004AE81C (0x004AECAC to 0x004AEDFC), and
-// 0x0026E810 (0x0026E888 to 0x0026EA54).
+// Inlined where a map is put in: 0x004AE144 (0x004AE338 to 0x004AE490), 0x004AE4E0 (0x004AE678 to 0x004AE7BC),
+// 0x004AE81C (0x004AECAC to 0x004AEDFC), 0x0026E810 (0x0026E888 to 0x0026EA54), and 0x001BAD4C (0x001BB3B8 to
+// 0x001BB5AC, the find inlined too).
 template <class V, int32_t KeyBuffer>
 void StrTreeMap<V, KeyBuffer>::put(const SafeString& key, const V& value) {
     if (count >= most) {

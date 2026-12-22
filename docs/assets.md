@@ -124,8 +124,8 @@ bytes decompressed; BCH 2,738, CTPK 24, BFLIM (footer found) 838 reachable insid
 
 ## BYAML, and which files nothing reaches
 
-`tools/byaml.py` reads BYAML for our own tools; it is not part of the program (the game parses BYAML itself, which is game
-code for later). Layout and sources are in the file's header. All 1,015 BYAML files in the dump (334 loose, the rest inside
+`tools/byaml.py` reads BYAML for our own tools; it is not part of the program (the game parses BYAML itself: "The game's own
+reader" below). Layout and sources are in the file's header. All 1,015 BYAML files in the dump (334 loose, the rest inside
 archives: 673 actor profiles, and others) are **version 1, little-endian**, and every one reads; names and counts only are kept
 here. Tests (`byaml_*`, 5 tests, 67 checks) use made-up files, in both byte orders and versions 1 to 3, with breaks for each
 rule. Break results: every rule has a break that is caught, except four checks that are redundant on purpose (an early
@@ -149,6 +149,9 @@ the dump has (all 1,015 files are version 1).
 each), then each row of `scene` (name, description, kind, number, author, group) fills its kind's row of that number (row 0
 when the number is past the count). A row that cannot be read ends the reading. The ways a file without these lists would
 go fault on the original and stop ours (docs/fixes.md); the cartridge's file never takes them.
+
+**Courses and message sets** are read with it too (`0x001BAD4C`, docs/stages.md; `0x004AE4E0`, docs/messages.md). The stage files
+are still read by `src/platform/assets/byaml.h`, ours, until the game's stage loader is ported.
 
 **Tests.** startup_byaml runs both sides on files made up in the test (each header and string-table check failing at
 each place, each call on each kind of node and at each edge of an index, binary searches over drawn hashes) and on the

@@ -245,6 +245,32 @@ void MsgMgr::readTexts() {
     }
 }
 
+// 0x004AE4E0
+void MsgMgr::readSet(const sead::SafeString& name) {
+    if (courseTexts.nodes)
+        return;
+    if (!messageByaml)   // FIX (A): docs/fixes.md
+        originalFaults(0x004AE500, "no Message.byaml: its bytes are read through null");
+    const ByamlIter root(messageByaml->data);   // 0x003C7A20
+    ByamlIter set;                              // 0x003C7A70
+    if (!root.tryGetIterByKey(&set, name.cstr()))
+        return;
+    const int32_t n = set.getSize();
+    courseTexts.makeNodes(n);
+    for (int32_t i = 0; i < n; ++i) {
+        const char* file = nullptr;
+        if (!set.tryGetStringByIndex(&file, i))
+            continue;
+        sead::FormatFixedSafeString<64> path(kMsbtFormat, file);   // 0x00689794
+        void* block = sead::allocFromHeap(MsgText::k3dsSize, nullptr, 4, sizeof(MsgText));   // 0x0010CF28
+        MsgText* const text = block ? new (block) MsgText : nullptr;   // 0x004AF390
+        if (!text)   // FIX (A): docs/fixes.md
+            originalFaults(0x004AF364, "no room for a message file's object: written through null");
+        text->load(sead::SafeString(path.cstr()), 3, nullptr);   // answers true, so the original's delete never runs
+        courseTexts.put(sead::SafeString(file), text);
+    }
+}
+
 // 0x004AE81C
 void MsgMgr::readFlowChart() {
     flowChart = loadFile(loadArg(kFlowChartByaml, kWorld, 4, 1));

@@ -41,9 +41,11 @@ public:
     bool tryGetIntByIndex(int32_t* out, int32_t index) const;
     // 0x0056122C: entry `index` when it is a string, from the file's string table.
     bool tryGetStringByIndex(const char** out, int32_t index) const;
-    // 0x00560E74 and 0x00560EB0: the entry under `key` when it is an int (0xD1), or a bool (0xD0, any word but 0 is
-    // true).
+    // 0x00560E74, 0x00560EB0 and 0x00560F64: the entry under `key` when it is an int (0xD1), a bool (0xD0, any word
+    // but 0 is true) or a float (0xD2, its word as the float's bits).
     bool tryGetIntByKey(int32_t* out, const char* key) const;
+    bool tryGetBoolByKey(bool* out, const char* key) const;
+    bool tryGetFloatByKey(float* out, const char* key) const;
     // 0x00561060: entry `index` when it is a bool.
     bool tryGetBoolByIndex(bool* out, int32_t index) const;
     // 0x00561114: the entry under `key` when it is a string; a null entry (0xFF) answers false as any other type does.

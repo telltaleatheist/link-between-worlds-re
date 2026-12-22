@@ -45,19 +45,16 @@ void load_art(const std::function<bool(const std::string&, std::vector<uint8_t>*
 
 }  // namespace
 
-void load_map_world(const std::function<bool(const std::string&, std::vector<uint8_t>*)>& rd, albw_ui::MapWorld world, MapWorldData* out) {
+void load_map_world(const std::function<bool(const std::string&, std::vector<uint8_t>*)>& rd, const CourseReader& read_course, albw_ui::MapWorld world, MapWorldData* out) {
     *out = MapWorldData();
     const std::string kind = world == albw_ui::MapWorld::Hyrule ? "Light" : "Dark";
     load_art(rd, kind, out);
-    albw_assets::ByamlNode course;
+    MapCourse course;
     std::string why;
-    if (!read_byaml(rd, "World/Byaml/Field" + kind + "_course.byaml", &course, &why)) { note(out, "the course file Field" + kind + "_course.byaml " + why + "; the map has no markers"); return; }
-    std::vector<albw_assets::CourseStage> stages;
-    if (!albw_assets::course_stages_from_byaml(course, &stages, &why)) { note(out, "the course file's stage list could not be read (" + why + "); the map has no markers"); return; }
-    std::vector<albw_assets::CourseMaiamai> kst;
-    if (albw_assets::course_maiamai_from_byaml(course, &kst, &why)) out->total = (int)kst.size();
-    out->stages_listed = (int)stages.size();
-    for (const albw_assets::CourseStage& cs : stages) {
+    if (!read_course(world, &course, &why)) { note(out, "the course file Field" + kind + "_course.byaml could not be read (" + why + "); the map has no markers"); return; }
+    out->total = course.maiamai;
+    out->stages_listed = (int)course.stages.size();
+    for (const MapCourse::Stage& cs : course.stages) {
         albw_assets::ByamlNode root;
         albw_assets::Stage st;
         if (!read_byaml(rd, "World/Byaml/" + cs.name + "_stage.byaml", &root, &why) || !albw_assets::stage_from_byaml(root, &st, &why)) {

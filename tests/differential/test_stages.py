@@ -1,5 +1,5 @@
 """The BYAML reader and the stage reader (src/platform/assets/byaml, stage; tests/assets/byaml_tests.cpp) on files made up in the test: every node type in both
-byte orders, hostile bytes, and a made-up stage and course. Not a differential test: nothing here runs the original. Each registered test names one function
+byte orders, hostile bytes, and a made-up stage. Not a differential test: nothing here runs the original. Each registered test names one function
 in the C++ program."""
 import subprocess
 import sys
@@ -41,5 +41,5 @@ def _t(name):
     return _run
 
 
-for _n in ['by_all_types', 'by_v1', 'by_roots', 'by_hostile', 'by_limits', 'st_reads', 'st_refuses', 'st_course']:
+for _n in ['by_all_types', 'by_v1', 'by_roots', 'by_hostile', 'by_limits', 'st_reads', 'st_refuses']:
     _t(_n)
