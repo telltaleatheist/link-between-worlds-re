@@ -247,7 +247,7 @@ import startup_sound
 
 OPS = ('rtask', 'rprep', 'rpwire', 'rinst', 'r70a', 'rfaders', 'rfmk', 'rscene', 'rsenter', 'rfexec', 'rfirst', 'rbefore', 'rent', 'rfs', 'rts', 'rmtat', 'rtpar', 'rt61', 'rroot', 'rosel', 'ros', 'ropar', 'ropd', 'ro61', 'rmk', 'rvp', 'rslot', 'rmt', 'rpos', 'rtgt', 'rvram', 'rcur', 'rhold', 'rreset', 'rtab',
        'rsym', 'runi', 'rfind', 'rfill', 'rgx', 'rsing', 'rcfg', 'rm1c', 'rcull', 'rsleep', 'rpskip', 'rroots', 'rasset', 'rdata', 'renv', 'rsw', 'rclr', 'rfset', 'rdef', 'rlcut', 'rlight', 'rlbuf', 'rlent', 'rltab', 'rcam', 'rshd', 'rnames', 'rgrp', 'rload', 'rshw',
-       'rlword', 'rlbyte', 'rlname', 'rlredo', 'rlstate', 'rlblend', 'rlyo', 'rlyt', 'rarc', 'rshb', 'rlytn', 'rtex', 'rtmax', 'rtred', 'rattach', 'rregf', 'rcre', 'rlay', 'rfmsg', 'rntext', 'rlabel', 'ruinfo', 'rfit', 'rreuse', 'rdefer', 'rcolor', 'rring', 'rkern', 'rtabl', 'rwrite', 'rfarc', 'rldraw', 'rldrawg', 'rldrawer', 'rtdraw', 'rtbox', 'rtmat', 'rpad', 'rplace', 'rldframe', 'rlwmat', 'rpat', 'rfree',
+       'rlword', 'rlbyte', 'rlname', 'rlredo', 'rlstate', 'rlblend', 'rlyo', 'rlyt', 'rarc', 'rshb', 'rlytn', 'rtex', 'rtmax', 'rtlong', 'rcmp', 'rtred', 'rattach', 'rregf', 'rcre', 'rlay', 'rfmsg', 'rntext', 'rlabel', 'ruinfo', 'rfit', 'rreuse', 'rdefer', 'rcolor', 'rring', 'rkern', 'rtabl', 'rwrite', 'rfarc', 'rldraw', 'rldrawg', 'rldrawer', 'rtdraw', 'rtbox', 'rtmat', 'rpad', 'rplace', 'rldframe', 'rlwmat', 'rpat', 'rfree',
        'rbot', 'rvpf', 'rvp0', 'rstart', 'rsclr', 'rdpj',
        'rtop', 'rfont', 'rpause', 'r850', 'r898', 'rpage', 'rshow', 'rff', 'rgui', 'rlhold', 'rtypes',
        'rbuf', 'rmsg', 'rpset', 'rtset', 'rproj', 'rcol', 'rflow', 'rtxt', 'rtree', 'rput') + startup_calc.OPS + startup_calc_draw.OPS + startup_calc_input.OPS + startup_effect_draw.OPS + startup_fade.OPS + startup_layout_anim.OPS + startup_first.OPS + startup_root_step.OPS + startup_title.OPS
@@ -299,6 +299,7 @@ DEFAULT_TAGS, DEFAULT_TAGS_INIT = 0x00725968, 0x005EFB5C   # nw::font's default 
 TEXT_BOX, GAME_TEXT_BOX_VTABLE, TEXT_BOX_VTABLE = 0x00405AE0, 0x006C6380, 0x006F014C
 BUILD_LAYOUT, MAKE_LAYOUT_OBJ, GAME_LAYOUT_VTABLE, GET_RESOURCE = 0x004045A8, 0x00404C78, 0x006EE450, 0x003FF0D8
 CREATE_CONTROL = 0x002319CC
+GET_TEXTURE, COMPARE_KEYS = 0x0026EA80, 0x0069190C
 LAYOUT_LOAD_CALL, FONT_ALLOCATORS, RESOURCE_MGR = 0x00503B90, 0x00714C80, 0x007153D0
 SET_UP_DRAWER, ARCHIVE_NAMES = 0x003FDFF4, 0x0074F5C0
 # Start-up E (docs/startup-world.md): the font holder and its loader, the table it fills and the table's guard; the
@@ -2184,6 +2185,42 @@ class RenderOps:
         if kind == 'rtmax':   # the limit of the texture tree set (its +0x10)
             o.put(res + 0xB4 + 0x7C + 0x10, int(words[0], 16))
             return '-', [], False
+        if kind == 'rtlong':   # made up: the root's key n L's and a name alike as far as counted ('g' looked up, 'p' added)
+            n = int(words[0], 16)
+            acc = o.u32(o.u32(LAYOUT) + 0x10 + 4 * 2) + 0xB4
+            tree = acc + 0x7C
+            node = o.u32(tree)
+            key, _ = self._in_heap(lambda: o.call(0x0010BA78, [n + 1]))
+            name, _ = self._in_heap(lambda: o.call(0x0010BA78, [n + 1]))
+            o.o.write(key, b'L' * n + b'\0')
+            text = bytearray(b'L' * n)
+            if n > 0x40000:
+                text[0x40000] = ord('M')   # past the last character compared
+            o.o.write(name, bytes(text) + b'\0')
+            had_key, had_value, most = o.u32(node + 0x14), o.u32(node + 0x18), o.u32(tree + 0x10)
+            o.put(node + 0x14, key)
+            if words[1] == 'g':
+                got = '%d' % (o.call(GET_TEXTURE, [acc, name], budget=PREPARE_BUDGET) == had_value)
+            else:
+                o.put(tree + 0x10, o.u32(tree + 0xC))
+                self._in_heap(lambda: o.call(ADD_TEXTURE, [acc, name], budget=PREPARE_BUDGET))
+                got = '%d,%x' % (o.u32(node + 0x18) != had_value, o.u32(tree + 0xC))
+                o.put(tree + 0x10, most)
+            o.put(node + 0x14, had_key)
+            o.put(node + 0x18, had_value)
+            return got, [], False
+        if kind == 'rcmp':   # two keys compared (0x0069190C) up to n
+            a = bytearray(b'L' * 0x40001)
+            b = bytearray(a)
+            b[1 if words[0] == 'd' else 0x40000] = ord('M')
+            texts = []
+            for t in (a, b):
+                at, _ = self._in_heap(lambda: o.call(0x0010BA78, [len(t) + 9]))
+                o.o.write(at, struct.pack('<II', SAFE_STRING, at + 8) + bytes(t) + b'\0')
+                texts.append(at)
+            got = o.call(COMPARE_KEYS, [texts[0], texts[0 if words[0] == 's' else 1], int(words[1], 16)],
+                         budget=PREPARE_BUDGET)
+            return str(got - (1 << 32) if got >> 31 else got), [], False
         if kind == 'rtred':   # made up: the color of the node of a key, in rtree's tree, or with c in rcre's textures'
             nodes, step, at, n = ((self.made_archive + 0x144, 0x64, 0x20, o.u32(self.made_archive + 0x13C)) if
                                   len(words) > 2 else (o.u32(self.tree[0] + 8), 0x54, 0x20, o.u32(self.tree[0] + 0xC)))

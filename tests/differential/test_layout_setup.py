@@ -42,15 +42,15 @@ PAST = ('an index past the 17 names faults reading its name (the word after them
 WRAP = ('the ring\'s index wraps only past its head, which nothing here moves from 0: the count and the head stay below '
         '17')
 ONCE = '0x00420574 is called only by 0x003FDFF4, which sets +0x28 and +0x2C together: +0x28 is never found set'
-NAME = ('no extension is 0x40000 characters long; and the factory was read (0x0048B8CC) before its test against null')
+NAME = ('the factory was read (0x0048B8CC) before its test against null; and a count whose text ends is at most 0x40000 '
+        '(0x0048B8E8 to 0x0048B8FC)')
 FORMAT = ('an archive\'s path is formatted from a name of at most 11 characters: it fits the 128 bytes, and '
           'vsnprintf never fails')
 WAIVE = (_runs(0x00503B9C, 0x00503B9C) + _runs(0x00503BB0, 0x00503BD4) + _runs(0x00503E3C, 0x00503E4C) +
          _runs(0x005A1348, 0x005A1350) + _runs(0x005A1358, 0x005A1408) +                    # TEXT
          [(0x00503E1C, 'failed'), (0x00503DB4, 'failed'), (0x00503DC0, 'failed')] +         # PAST
          [(0x00503E00, 'held')] +                                                           # WRAP
-         [(0x0048B8FC, 'failed'), (0x0048B900, 'run'), (0x0048B908, 'failed'), (0x0048B90C, 'run'),
-          (0x0048B918, 'held'), (0x0048B944, 'failed'), (0x0048B948, 'held')] +             # NAME
+         [(0x0048B908, 'failed'), (0x0048B944, 'failed'), (0x0048B948, 'held')] +           # NAME
          [(0x00420584, 'held')] +                                                           # ONCE
          [(0x00111A44, 'held'), (0x00111A4C, 'failed')] + _runs(0x00111A50, 0x00111A5C))   # FORMAT
 
@@ -93,6 +93,8 @@ CASES = [
     # the factory registered again under other extensions (the game's are three letters): 31 characters, all its text
     # holds, then 32 and 40 (cut to 31)
     (BASE + ['rlyt 1', 'rregf ' + 'n' * 31, 'rregf ' + 'm' * 32, 'rregf ' + 'k' * 40, 'rregf arc'], None),
+    # an extension of the most characters counted (cut to 31), and one more (empty then)
+    (BASE + ['rlyt 1', 'rregf ' + 'n' * 0x40000, 'rregf ' + 'm' * 0x40001], None),
     # the set-up whole, with the fonts it needs: Lyt_Common loaded through to its textures (no font holder is
     # startup_layout_archive's)
     (BASE + ['rfont 1', 'rlyt 0'], None),
@@ -232,8 +234,10 @@ FORMATS = [flim(fmt=k, w=w, h=hh, flags=f) for k, w, hh, f in
             (11, 0x4000, 0x8001, 0), (19, 0, 0, 0xFF), (20, 1, 1, 0), (24, 0x100, 0x100, 0)]]
 
 # Not reached, each for the reason given (docs/startup-world.md, "Start-up F2"):
-F2_CAPS = ('a length or compare capped at 0x40000 characters: the walk\'s names are at most 255 bytes and the tree\'s keys '
-           '64, and the compares are always given 0x40000')
+F2_NAMES = ("a name of the walk's is at most 255 characters (0x003FDC34 stops its copy there, 0x003FDCAC, and bounds "
+            'its "%08x" the same, 0x003FDD10), and the other text counted is "timg" of the code')
+F2_COUNT = ('a count whose text ends is at most 0x40000: the loop (0x0026E918 to 0x0026E92C) goes on only while it '
+            'is, so the test after its end always passes')
 F2_SAME = ('a text compared with itself: the walk\'s name is on the stack, "timg" in the code, and a name added is never '
            'a node\'s own key')
 F2_TIMG = ('"timg" is four characters, none of them 0, and the search stops four short of the name\'s end: the count is '
@@ -258,10 +262,10 @@ def _list(kind, *addrs):
     return [(a, kind) for a in addrs]
 
 
-F2_WAIVE = (_list('failed', 0x002329B0, 0x002329BC, 0x002329F0, 0x002329FC, 0x00232B2C, 0x0026E92C, 0x0026E938,
-                  0x0026EA38, 0x006919CC) +
-            _list('run', 0x002329B4, 0x002329C0, 0x002329F4, 0x00232A00, 0x00232B30, 0x0026E930, 0x0026E93C) +
-            _list('held', 0x00232B38, 0x00691958, 0x00691960, 0x00691964, 0x00691968, 0x00691974) +      # F2_CAPS
+F2_WAIVE = (_list('failed', 0x002329B0, 0x002329BC, 0x002329F0, 0x002329FC, 0x00232B2C) +
+            _list('run', 0x002329B4, 0x002329C0, 0x002329F4, 0x00232A00, 0x00232B30) +
+            _list('held', 0x00232B38) +                                                                   # F2_NAMES
+            _list('failed', 0x0026E938) +                                                                  # F2_COUNT
             _list('held', 0x00232A60, 0x0026E9F8) + _list('failed', 0x0026E9F0, 0x0026E9F4) +             # F2_SAME
             _list('held', 0x00232A68, 0x00232A6C, 0x00232A70, 0x00232A7C, 0x00232A8C, 0x00232A90, 0x00232A94,
                   0x00232A9C, 0x00232AA8) + _list('failed', 0x00232AD8, 0x00232ADC) +
@@ -358,6 +362,17 @@ F2_CASES = [
                root(b'x/y'), tex(b'q', 1), root(b'x' * 0x50), tex(b'q', 1), root(b'./'), tex(b'q', 1), root(b'..'),
                tex(b'zz', 1), root(b'.'), tex(b'a', 1)], None),
 ]
+
+
+# Texts of the most characters counted, and one more: names added (counted as empty then); the tree full, a name and a
+# node's key alike as far as counted; two keys compared at that cap, past it, at 0 and below, and one with itself
+# (those with a tree in a task heap of twice the size: the texts are a quarter of a megabyte each)
+ROOMY = ['rtask 400000' if op == 'rtask 200000' else op for op in COMMON]
+F2_CASES += [
+    (ROOMY + [tex(b'L' * 0x40000), tex(b'L' * 0x40001)], None),
+    (ROOMY + ['rtlong 40000 p'], None),
+    (ROOMY + ['rtlong 40001 p'], None),
+] + [(BASE + ['rcmp ' + w], None) for w in ('a 40000', 'a 40001', 'a 7fffffff', 's 40000', 'd 0', 'd ffffffff', 'd 1', 'd 3')]
 
 
 @test('startup_layout', sources=startup_run.SOURCES + ME)

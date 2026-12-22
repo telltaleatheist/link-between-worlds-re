@@ -271,8 +271,7 @@ def _runs(first, last):
 TREE = 'every layout archive of the dump holds textures (all 16 Lyt_*.arc have .bflim files): the tree is never empty'
 SAME = ("the tree's keys are the archive's own file names, never the layout file's text: a name is never the key's own "
         'address')
-LONG_TEXT = ('names 0x40000 characters alike: no archive holds that much; and the lookup ends at the compare only from a '
-             'node, never null')
+NODE = "the lookup ends at the compare only from a node, never null"   # 0x0026EAA4, 0x0026EB64
 RECURSIVE = "0x003FFEA8's one caller, 0x00400540, always searches the children"
 GUARD = ("the identity's guard gives 0 only when another thread finished its set-up between the two checks: the start-up "
          'is one thread there')
@@ -304,7 +303,7 @@ KINDS = ('the kinds after 12 and 13: three maps and an indexed stage always have
 WAIVE = ([(0x00405374, 'held'), (0x00405380, 'failed'), (0x00405384, 'failed')] +                             # FRAMES
          [(0x0026EAA4, 'held')] +                                                                          # TREE
          [(0x0026EAEC, 'failed'), (0x0026EAF0, 'failed'), (0x0026EAF4, 'held')] +                         # SAME
-         [(0x0026EB34, 'failed'), (0x0026EB3C, 'failed')] +                                               # LONG_TEXT
+         [(0x0026EB3C, 'failed')] +                                                                       # NODE
          [(0x003FFED0, 'held')] + [(0x004001E8, 'held')] + [(0x00400448, 'held')] +                       # RECURSIVE, GUARD, PARTS
          [(0x00404184, 'held'), (0x004041A4, 'held')] + _runs(0x004041AC, 0x004041C4) +                  # BASE_ONLY
          _runs(0x0040422C, 0x00404260) + _runs(0x004042CC, 0x004042FC) +
@@ -464,6 +463,8 @@ def cases():
         # a block given back: the allocator's free, not ported; before the layout singleton sets the allocators, none
         (BASE + ['rfree'], None),
         (BASE[:5] + ['rfree'], 'fault@404128'),
+        # a name and a texture's alike for the most characters counted, and for one more: found all the same
+        (BASE + ['rarc 2 1', 'rtlong 40000 g', 'rtlong 40001 g'], None),
     ] + [
         # Windows (0x00405138; docs/layout-raster.md "Window constructor"). Cm_SelectFrame's window (kind 0, one frame,
         # flags 0x11, no texture coordinates) changed: each inflation alone, the last one negative; kinds 1, 2 and 3;

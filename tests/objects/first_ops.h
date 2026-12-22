@@ -305,6 +305,42 @@ struct CloseCount final : albw::CecService {
     uint32_t count = 0;
 };
 
+// A change of state made up: from state a to state b, b with no enter handler (n) or one of the test's (e), a with an
+// exit handler of the test's (x), a logger set (l). Each of the test's handlers notes whether it was called on the
+// machine's owner, and the exit handler the state it was given.
+inline std::string gNotes;
+inline const void* gOwner = nullptr;
+template <class Owner>
+struct StandIns : Owner {
+    void enter() { gNotes += static_cast<Owner*>(this) == gOwner ? ";e1" : ";e0"; }
+    void exit(int32_t next) {
+        gNotes += static_cast<Owner*>(this) == gOwner ? ";x1," : ";x0,";
+        gNotes += std::to_string(next);
+    }
+};
+template <class Owner>
+void changeMadeUp(albw::StateMgr<Owner>& m, int8_t a, int8_t b, const std::string& how) {
+    static albw::StateTimeline logger;   // never read: ours stops at a logger's change
+    const auto has = [&](char c) { return how.find(c) != std::string::npos; };
+    gNotes.clear();
+    gOwner = m.owner;
+    m.current = a;
+    m.timeline = has('l') ? &logger : nullptr;
+    const auto enter = has('n') || has('e') ? m.enter[b] : nullptr;
+    const auto exit = has('x') ? m.exit[a] : nullptr;
+    if (has('n'))
+        m.enter[b] = nullptr;
+    if (has('e'))
+        m.enter[b] = static_cast<typename albw::StateMgr<Owner>::Func>(&StandIns<Owner>::enter);
+    if (has('x'))
+        m.exit[a] = static_cast<typename albw::StateMgr<Owner>::ExitFunc>(&StandIns<Owner>::exit);
+    m.changeState(b);
+    if (has('n') || has('e'))
+        m.enter[b] = enter;
+    if (has('x'))
+        m.exit[a] = exit;
+}
+
 template <class X>
 bool op(const std::string& op, const std::vector<std::string>& words, X x, sead::Heap* heap, sead::TaskMgr* tm,
         std::string& answer, std::string& blocks, std::vector<const sead::Heap*>& heaps) {
@@ -313,7 +349,7 @@ bool op(const std::string& op, const std::vector<std::string>& words, X x, sead:
     if (op == "rzinit")
         return true;
     sead::Heap* const before = sead::HeapMgr::getCurrentHeap();
-    sead::ScopedCurrentHeapSetter during(op == "rzslot" || op == "rzexec" || op == "rzto" || op == "rznext" || op == "rzask" ||
+    sead::ScopedCurrentHeapSetter during(op == "rzslot" || op == "rzexec" || op == "rzto" || op == "rzcap" || op == "rznext" || op == "rzask" ||
                                                  op == "rzfrom" || op == "rzroot"
                                              ? heap
                                              : before);
@@ -479,9 +515,20 @@ bool op(const std::string& op, const std::vector<std::string>& words, X x, sead:
         answer = state(tm);
         return true;
     }
-    if (op == "rzto") {
-        t->state.changeState(int8_t(x(0)));
-        answer = state(tm);
+    if (op == "rzto") {   // 'rzto b', or 'rzto a b how': a change made up
+        if (words.size() > 1) {
+            changeMadeUp(t->state, int8_t(x(0)), int8_t(x(1)), words.size() > 2 ? words[2] : "");
+            answer = state(tm) + gNotes;
+        } else {
+            t->state.changeState(int8_t(x(0)));
+            answer = state(tm);
+        }
+        return true;
+    }
+    if (op == "rzcap") {   // the screen capture's change made up ('rgui'), 0x0065EDC8
+        albw::ScreenCapture& c = *albw::Object70B800::sInstance->capture->capture;
+        changeMadeUp(c.state, int8_t(x(0)), int8_t(x(1)), words.size() > 2 ? words[2] : "");
+        answer = hx(c.state.count) + "," + hx(uint8_t(c.state.current)) + "," + hx(uint8_t(c.state.previous)) + gNotes;
         return true;
     }
     if (op == "rzstate") {

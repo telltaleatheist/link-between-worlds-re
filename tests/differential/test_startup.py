@@ -3772,13 +3772,12 @@ def first_scene_slots(c):
 
 FIRST_START_FUNCTIONS = [(0x0025D920, 12), (0x0025D994, 12), (0x002DF3F0, 40), (0x0037AE48, 136), (0x0037AED4, 96),
                          (0x0037B080, 0x24), (0x0037B2B8, 88), (0x0019AA9C, 96), (0x0049816C, 56), (0x0066777C, 324)]
-FIRST_START_WAIVE = (
-    _w('the constructor 0x0037B310 gives each of the nine states an enter and a frame handler, plain functions, and none an exit',
-       (0x0037AE80, 'failed'), *_ran(0x0037AE84, 0x0037AE90), (0x006677A8, 'held'), (0x006677B8, 'failed'),
-       *_ran(0x006677BC, 0x006677EC), (0x0066786C, 'failed'), *_ran(0x00667870, 0x00667888), (0x0066789C, 'failed'),
-       *_ran(0x006678A0, 0x006678A8), *_ran(0x006678B4, 0x006678BC)) +
-    _w('the change logged by name, only with a logger set, which nothing ported does',
-       (0x00667808, 'failed'), *_ran(0x0066780C, 0x0066785C)))
+FIRST_START_WAIVE = tuple(   # a virtual member as a handler, which our tables can't hold (the 3DS compiler's encoding)
+    _w('the per-frame handler virtual', (0x0037AE80, 'failed'), *_ran(0x0037AE84, 0x0037AE90)) +
+    _w('the exit handler virtual', (0x006677B8, 'failed'), *_ran(0x006677BC, 0x006677C4), (0x006677D8, 'failed'),
+       *_ran(0x006677DC, 0x006677E4)) +
+    _w('the enter handler virtual', (0x0066787C, 'failed'), *_ran(0x00667880, 0x00667888), (0x0066789C, 'failed'),
+       *_ran(0x006678A0, 0x006678A8)))
 # The whole start: the root task's prepare to its end, then the scene the game makes, or one of the test's with Save's
 # made-up files, as the console would have left them.
 WHOLE_START = ROOT_PREPARE_BASE + ['bcalc', 'bcalc', 'acalc', 'lsleep 1']
@@ -3850,6 +3849,10 @@ def first_scene_start(c):
     C.append((NORMAL, N + ['rzput 9c0 0', 'rzto 0', 'rzput tbc 5', 'rzput td0 1', 'rzslot 58', 'rzslot 58'], None))
     C.append((NORMAL, N + q(MADE + ['rzto 0', 'rzslot 30', 'rzput s16 1', 'rzput e20 0', 'rzslot 30', 'rzslot 58', 'rzput hold 1b',
                                     'rzslot 58']), 'notported@37afc4'))
+    # changes of state made up: an exit handler, no enter handler, both; with a logger set, to a state with a name and
+    # to one past the nine
+    C.append((NORMAL, N + ['rzput 9c0 0', 'rzto 1 0 x', 'rzto 2 3 n', 'rzto 0 1 xn', 'rzto 8 0 x'], None))
+    C += [(NORMAL, N + ['rzto ' + w], 'notported@10beb4') for w in ('0 1 l', '0 9 l', '2 0 xl')]
     startup_run.run(c, 'startup_first_scene_start', C, waive=FIRST_START_WAIVE, functions=FIRST_START_FUNCTIONS,
                     start=N)
 

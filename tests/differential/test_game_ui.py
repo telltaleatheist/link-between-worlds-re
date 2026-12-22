@@ -41,8 +41,8 @@ TAKEN = ('the C library\'s guard (0x00100174) is taken right after it is read cl
 THREE = 'the capture has three states, a number in the code: the tables\' loops always run as for three'
 NAMES = ('the names are 12 to 14 characters: never 0x40000 long nor cut to the 24-byte buffer; with no names the '
          'first is read through null before the second\'s index is checked')
-CHANGE = ('0x0065EDC8, the state machine\'s change (state_mgr.h, the same code as 0x00660BA4), runs once, from the '
-          'constructor: with no state before (no exit handler), no logger, and state 0\'s enter handler a virtual one')
+VIRTUAL = ("a virtual member as the exit handler, or as an enter handler at vtable offset 0: the 3DS compiler's encoding, "
+           "which our tables can't hold (0x0065EDC8)")
 WAIVE = ([(a, 'run') for a in range(0x002322EC, 0x00232320, 4)] +                                   # TEXT
          [(0x0012DFCC, 'held'), (0x0012DFEC, 'failed'), (0x0012DFF0, 'held'), (0x0012DFF4, 'failed')] +   # BLOCK
          [(0x00405F78, 'held')] +                                                                   # GUARD44
@@ -55,9 +55,8 @@ WAIVE = ([(a, 'run') for a in range(0x002322EC, 0x00232320, 4)] +               
           (0x0023219C, 'held'), (0x00232214, 'failed'), (0x00232218, 'held'), (0x0023221C, 'failed'),
           (0x00232248, 'failed'), (0x0023224C, 'run'), (0x00232254, 'failed'), (0x00232258, 'run'),
           (0x0023226C, 'held')] +                                                                   # NAMES
-         [(0x0065EDE4, 'failed')] + _runs(0x0065EDE8, 0x0065EE34) + [(0x0065EE54, 'failed')] +
-         _runs(0x0065EE58, 0x0065EEA4) + [(0x0065EEB8, 'failed')] + _runs(0x0065EEBC, 0x0065EED0) +
-         [(0x0065EEE8, 'held')] + _runs(0x0065EF00, 0x0065EF04))                                    # CHANGE
+         [(0x0065EE04, 'failed'), (0x0065EE08, 'run'), (0x0065EE0C, 'run'), (0x0065EE24, 'failed'),
+          (0x0065EE28, 'run'), (0x0065EE2C, 'run'), (0x0065EEC8, 'failed'), (0x0065EECC, 'run'), (0x0065EED0, 'run')])   # VIRTUAL
 
 CASES = [
     # made, then asked for again; made with the 3x4 identity already made
@@ -75,6 +74,10 @@ CASES = [
     (BASE + ['rfill 1a20', 'rgui'], 'fault@231fac'),
     (BASE + ['rfill 1b00', 'rgui'], 'fault@231fe8'),
     (BASE + ['rfill 1b20', 'rgui'], 'fault@232098'),
+    # the capture's changes of state made up: no enter handler, an enter and an exit handler of the test's
+    (BASE + ['rgui', 'rzcap 0 1', 'rzcap 1 0 e', 'rzcap 0 2 x', 'rzcap 2 1 x', 'rzcap 1 2 xn', 'rzcap 2 0'], None),
+] + [   # with a logger set, to a state with a name and to one past the three
+    (BASE + ['rgui', 'rzcap ' + w], 'notported@10beb4') for w in ('0 1 l', '0 3 l', '1 0 xl')
 ]
 
 

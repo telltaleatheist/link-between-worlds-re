@@ -14,6 +14,10 @@ tests/objects/first_ops.h has ours.
   'rzattach p'       its slot +0x3C, the root task made its parent first when p is 1: its node and the trees'
   'rzslot s'         the scene's slot at vtable offset s, the task's heap current
   'rzexec i'         its machine's per-frame handler of state i; 'rzto i': its machine to state i (0x0066777C)
+  'rzto a b [how]'   made up: from state a to state b, b with no enter handler (n) or one of the test's (e), a with an
+                     exit handler of the test's (x), a logger set (l); 'rzcap a b [how]': the same on the screen
+                     capture's machine (0x0065EDC8, after 'rgui'), its count and states then. Each of the test's
+                     handlers notes whether it was called on the machine's owner, the exit handler the state given
   'rzstate'          nothing called
   'rznext'           0x0014ABEC
   'rzask k x f'      0x0014AA1C for the class of kind k and x, with fader f. x: of kind 2 one of SCENES, of kind 3 a text (each
@@ -83,7 +87,7 @@ import startup_fade
 import startup_scene
 
 OPS = ('rzinit', 'rzframe', 'rzput', 'rzslot', 'rzexec', 'rzto', 'rzstate', 'rznext', 'rzask', 'rzfrom', 'rzsame', 'rzone', 'rzkind', 'rzself', 'rzeff', 'rzfind',
-       'rzown', 'rzroot', 'rzstreet', 'rztext', 'rzbox', 'rzrel', 'rzwin', 'rzplace', 'rzwex', 'rzwto', 'rzwslot', 'rzwstep', 'rzwhold',
+       'rzcap', 'rzown', 'rzroot', 'rzstreet', 'rztext', 'rzbox', 'rzrel', 'rzwin', 'rzplace', 'rzwex', 'rzwto', 'rzwslot', 'rzwstep', 'rzwhold',
        'rzwchild', 'rzwtext', 'rzwdraw', 'rzwbase', 'rzwinput', 'rzwpart', 'rzattach', 'rzbye', 'rzleft', 'rzdrop', 'rzcross', 'rzboxgone', 'rzother', 'rzwgone')
 SCENES = (0x00688340, 0x00688308, 0x00688378, 0x00688254, 0x00688458, 0x0068821C)
 AT = arm_original.HEAP + 0x6F800   # the made-up object (0x80 bytes), an argument (0x80), two classes, a box, texts
@@ -111,6 +115,10 @@ MAKE_TEXT, ADD_CHILD, ANIM_FRAME = 0x0017A520, 0x004B948C, 0x10   # the frame in
 PLACE_TEXT, FIND_PANE, NEW, SAFE_STRING, TEXT_BOX = 0x00487AFC, 0x005229AC, 0x0010BAB4, 0x006F5988, 0x00405AE0
 BUDGET = 200_000_000
 LONG_TEXT = arm_original.HEAP + 0x10000   # up to 0x40002 bytes, put back after
+# The made-up handlers: each stores r0 and r1 where its last word says (ldr ip, [pc, #4]; stm ip, {r0, r1}; bx lr).
+ENTERED, EXITED, NOTES = arm_original.HEAP + 0x6F600, arm_original.HEAP + 0x6F610, arm_original.HEAP + 0x6F620
+STAND_IN = (0xE59FC004, 0xE88C0003, 0xE12FFF1E)
+CAPTURE_CHANGE, GAME_UI = 0x0065EDC8, 0x0070B800
 
 
 class FirstOps:
@@ -455,6 +463,39 @@ class FirstOps:
             raise ValueError(what)
         return '-'
 
+    def _change_made_up(self, change, machine, words):
+        """`change` (0x0066777C's copy for `machine`) from state words[0] to words[1], made up by words[2]; then what
+        the test's handlers noted."""
+        o, u = self.o, self.o.u32
+        a, b = int(words[0], 16), int(words[1], 16)
+        how = words[2] if len(words) > 2 else ''
+        enter, leave = u(machine + 0x18) + 8 * b, u(machine + 0x20) + 8 * a
+        had_enter, had_exit = o.o.read(enter, 8), o.o.read(leave, 8)
+        for at, note in ((ENTERED, NOTES), (EXITED, NOTES + 8)):
+            o.o.write(at, struct.pack('<4I', *STAND_IN, note))
+        o.o.write(NOTES, bytes(0x10))
+        o.o.write(machine + 4, bytes([a]))
+        o.o.write(CLASS_A, bytes(0x40))
+        o.put(machine + 0x10, CLASS_A if 'l' in how else 0)
+        if 'n' in how:
+            o.o.write(enter, bytes(8))
+        if 'e' in how:
+            o.o.write(enter, struct.pack('<2I', ENTERED, 0))
+        if 'x' in how:
+            o.o.write(leave, struct.pack('<2I', EXITED, 0))
+        self._stopping(lambda: o.call(change, [machine, b], budget=BUDGET))
+        if 'n' in how or 'e' in how:
+            o.o.write(enter, had_enter)
+        if 'x' in how:
+            o.o.write(leave, had_exit)
+        owner, notes = u(machine + 0x14), ''
+        entered, exited, given = u(NOTES), u(NOTES + 8), u(NOTES + 12)
+        if exited:   # before the enter handler
+            notes += ';x%d,%d' % (exited == owner, given)
+        if entered:
+            notes += ';e%d' % (entered == owner)
+        return notes
+
     def _effects(self, counts):
         o, u = self.o, self.o.u32
         s, r = u(u(EFFECTS) + 0x10), u(RENDER)
@@ -589,8 +630,15 @@ class FirstOps:
             self._stopping(lambda: o.call(u(u(t + 0xDC) + 8 * x(0)), [t], budget=BUDGET))
             return (self.state(),) + none
         if kind == 'rzto':
+            if len(words) > 1:
+                notes = self._change_made_up(CHANGE, t + 0xC0, words)
+                return (self.state() + notes,) + none
             self._stopping(lambda: o.call(CHANGE, [t + 0xC0, x(0)], budget=BUDGET))
             return (self.state(),) + none
+        if kind == 'rzcap':
+            machine = u(u(u(GAME_UI) + 0x1434) + 0x74) + 0x4C
+            notes = self._change_made_up(CAPTURE_CHANGE, machine, words)
+            return ('%x,%x,%x' % (u(machine), self.b(machine + 4), self.b(machine + 5)) + notes,) + none
         if kind == 'rzstate':
             return (self.state(),) + none
         if kind == 'rznext':

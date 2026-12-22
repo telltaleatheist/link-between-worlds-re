@@ -7,6 +7,7 @@
 #include <sstream>
 #include <vector>
 
+#include "game/sead/str_tree_map.h"
 #include "game/sdk/gx_command_call.h"
 #include "game/app/app_framework.h"
 #include "game/app/engine_singleton.h"
@@ -440,7 +441,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
                                        "rcur", "rhold", "rreset", "rtab", "rsym", "runi", "rfind", "rfill", "rgx",
                                        "rsing", "rcfg", "rm1c", "rcull", "rsleep", "rpskip", "rroots", "rasset", "rdata", "renv", "rsw", "rclr", "rfset", "rdef", "rlight", "rlcut", "rlbuf", "rlent", "rltab", "rcam", "rshd", "rnames", "rgrp", "rload", "rshw",
                                        "rlword", "rlbyte", "rlname", "rlredo", "rlstate", "rlblend",
-                                       "rlyo", "rlyt", "rarc", "rshb", "rlytn", "rtex", "rtmax", "rtred", "rattach", "rregf", "rcre", "rlay", "rfmsg", "rntext", "rlabel", "ruinfo", "rfit", "rreuse", "rdefer", "rcolor", "rring", "rkern", "rtabl", "rwrite", "rfarc", "rldraw", "rldrawg", "rldrawer", "rtdraw", "rtbox", "rtmat", "rpad", "rplace", "rldframe", "rlwmat", "rpat", "rfree",
+                                       "rlyo", "rlyt", "rarc", "rshb", "rlytn", "rtex", "rtmax", "rtlong", "rcmp", "rtred", "rattach", "rregf", "rcre", "rlay", "rfmsg", "rntext", "rlabel", "ruinfo", "rfit", "rreuse", "rdefer", "rcolor", "rring", "rkern", "rtabl", "rwrite", "rfarc", "rldraw", "rldrawg", "rldrawer", "rtdraw", "rtbox", "rtmat", "rpad", "rplace", "rldframe", "rlwmat", "rpat", "rfree",
                                        "rbot", "rvpf", "rvp0", "rstart", "rsclr", "rdpj",
                                        "rcw", "rcb", "rcs", "rcf", "rcdev", "rcup", "rcov", "rcset", "rcent", "rcnt", "rcnone", "rcgo",
                                        "rcon", "rcall", "rcp", "rcshow", "rcinst", "rcslot", "rclist", "rcrow", "rcscene", "rcf74", "rcsc", "rclink",
@@ -454,7 +455,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
                                        "rtop", "rfont", "rpause", "r850", "r898", "rpage", "rshow", "rff", "rgui", "rlhold", "rtypes",
                                        "rbuf", "rmsg", "rpset", "rtset", "rproj", "rcol", "rflow", "rtxt", "rtree", "rput", "ranim",
                                        "fk", "fs", "fo", "ff", "f60", "fc", "fr", "fb", "fst", "fdrop", "fhand", "fslot", "fempty", "fcl", "fpool", "fset", "ftake", "fsbusy", "fsnone", "fslist", "fsgo", "fg", "fsslot", "ficon", "fscap", "fnull", "frun", "fcall", "ftrees",
-                                       "rzinit", "rzframe", "rzput", "rzslot", "rzexec", "rzto", "rzstate", "rznext", "rzask", "rzfrom", "rzsame", "rzone", "rzkind", "rzself", "rzeff", "rzfind", "rzown", "rzroot", "rzstreet", "rztext", "rzbox", "rzrel", "rzwin", "rzplace", "rzwex", "rzwto",
+                                       "rzinit", "rzframe", "rzput", "rzslot", "rzexec", "rzto", "rzstate", "rznext", "rzask", "rzfrom", "rzsame", "rzone", "rzkind", "rzself", "rzeff", "rzfind", "rzown", "rzroot", "rzstreet", "rztext", "rzbox", "rzrel", "rzwin", "rzplace", "rzwex", "rzwto", "rzcap",
                                        "rzwslot", "rzwstep", "rzwhold", "rzwchild", "rzwtext", "rzwdraw", "rzwbase", "rzwinput", "rzwpart", "rzattach", "rzbye", "rzleft", "rzdrop", "rzcross", "rzboxgone", "rzother", "rzwgone", "rtitle"};
     bool known = false;
     for (const char* k : kOps)
@@ -2201,6 +2202,52 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
     }
     if (op == "rtmax") {   // the limit of the texture tree set (its +0x10); with c, rcre's
         archiveFor(x(1))->accessor.textures.most = int32_t(x(0));
+        return true;
+    }
+    if (op == "rtlong") {   // made up: the key of the texture tree's root n L's, and a name alike as far as that is counted
+        const uint32_t n = x(0);
+        nw::lyt::LayoutResourceAccessor& a = archiveFor(0)->accessor;
+        auto* const node = a.textures.root;
+        char *key, *name;
+        {
+            sead::ScopedCurrentHeapSetter current(gHeap);
+            key = static_cast<char*>(sead::allocFromCurrentHeap(n + 1, n + 1));
+            name = static_cast<char*>(sead::allocFromCurrentHeap(n + 1, n + 1));
+        }
+        std::memset(key, 'L', n);
+        key[n] = '\0';
+        std::memcpy(name, key, n + 1);
+        if (n > sead::SafeString::kMaximumLength)
+            name[sead::SafeString::kMaximumLength] = 'M';   // past the last character compared
+        const char* const hadKey = node->key;
+        auto* const hadValue = node->value;
+        node->key = key;
+        if (words[1] == "g") {   // the name looked up (0x0026EA80)
+            answer = a.getTexture(name, nullptr) == hadValue ? "1" : "0";
+        } else {   // added to the tree full (0x0026E810): the node of its name takes the new texture
+            const int32_t most = a.textures.most;
+            a.textures.most = a.textures.count;
+            {
+                sead::ScopedCurrentHeapSetter current(gHeap);
+                a.addTexture(name);
+            }
+            answer = std::string(node->value != hadValue ? "1," : "0,") + hex(uint32_t(a.textures.count));
+            a.textures.most = most;
+        }
+        node->key = hadKey;
+        node->value = hadValue;
+        return true;
+    }
+    if (op == "rcmp") {   // two keys compared (0x0069190C) up to n: 'a' alike as far as counted, 'd' apart at their
+                          // second character, 's' one text
+        static std::string a, b;
+        a.assign(sead::SafeString::kMaximumLength + 1, 'L');
+        b = a;
+        if (words[0] == "d")
+            b[1] = 'M';
+        else
+            b.back() = 'M';
+        answer = std::to_string(sead::compareKeys(a.c_str(), words[0] == "s" ? a.c_str() : b.c_str(), int32_t(x(1))));
         return true;
     }
     if (op == "rtred") {   // made up: the color of the node of a key, in rtree's tree, or with c in rcre's textures'
