@@ -71,7 +71,8 @@ screens and `0x0019CDBC`, StreetPass's part of a file handed out. The tests answ
 
 | what | addresses |
 |---|---|
-| the file select's four screens | `0x0045E644`, `0x00475CC4`, `0x0045BB5C`, `0x0045020C` |
+| the file select's frame, file and guide screens | `0x0045E644`, `0x00475CC4`, `0x0045020C` |
+| the list's buttons, `draw`, handlers and slots (docs/file-select.md) | `0x00474FCC`, `0x00481F98`, `0x00482360`, `0x00482800` and more |
 | the 3D logo | `0x0025FCB4`, `0x0025F9FC`, `0x006600C4` |
 | the place behind and the camera | `0x0029C760`, `0x0029C430`, `0x00122C78`, `0x00122E08`, `0x0029CC88` |
 | the file select's steps | `0x0029B930` |
@@ -82,5 +83,5 @@ screens and `0x0019CDBC`, StreetPass's part of a file handed out. The tests answ
 `startup_scene_change` has the title made by the task manager as the first scene goes (docs/first-scene.md, "The scene goes"), with
 these answered.
 
-Not checked: the file select's real screens, the logo and the place behind; the tests' stand-ins only record what they
+Not checked: the file select's other screens and buttons, the logo and the place behind; the tests' stand-ins only record what they
 are told. The world around the scene is the real one, made, compared and left. Nothing here has been drawn: the title's screens are compared by their memory, animations and panes.

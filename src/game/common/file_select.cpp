@@ -10,6 +10,7 @@
 #include "game/app/save_data.h"
 #include "game/app/streetpass.h"
 #include "game/common/fader_set.h"
+#include "game/common/file_select_list.h"
 #include "game/common/layout_holder.h"
 #include "game/common/not_ported.h"
 #include "game/common/object_0070a500.h"
@@ -42,7 +43,10 @@ FileSelectParts gFileSelectParts = {
     [](FileSelectCamera*) { notPorted(0x00122C78); },
     [](FileSelectCamera*) { notPorted(0x00122E08); },
     [](TaskFileSelect*) { notPorted(0x0029CC88); },
-    [](void*) -> UiNode4B9A10* { notPorted(0x0045BB5C); },
+    [](void*, LayoutHolder*, const sead::SafeString&) -> UiNode232540* { notPorted(0x00482360); },
+    [](void*, LayoutHolder*, const sead::SafeString&) -> UiNode232540* { notPorted(0x00482800); },
+    [](void*, LayoutHolder*, const sead::SafeString&) -> UiNode232540* { notPorted(0x00481F98); },
+    [](void*, uint8_t) -> UiNode232540* { notPorted(0x00474FCC); },
     [](void*) -> UiNode4B9A10* { notPorted(0x0045020C); },
     [](void*) -> UiNode4B9A10* { notPorted(0x0045E644); },
     [](void*) -> UiNode4B9A10* { notPorted(0x00475CC4); },
@@ -141,7 +145,7 @@ void FileSelectScreens::makeScreens() {
     constexpr int32_t kMenuArchive = 0xA;   // Lyt_Menu
     there(Object70B898::sInstance, 0x00503CC4).loadArchive(kMenuArchive, nullptr);
     const FileSelectParts& p = gFileSelectParts;
-    makeScreen(files, 0x238, p.makeFiles, 4);
+    makeScreen(files, FileSelectList::k3dsSize, construct<FileSelectList>, 4);   // 0x0045BB5C
     makeScreen(frame, 0x80, p.makeFrame, 4);
     makeScreen(backdrop, UiNode6F400C::k3dsSize, construct<UiNode6F400C>, 4);   // 0x00486EE8
     makeScreen(file, 0x16C, p.makeFile, 2);
@@ -181,7 +185,7 @@ void FileSelectScreens::leaveTitle() {
 
 // 0x002DFD00
 void FileSelectScreens::dropFileSelect() {
-    for (UiNode4B9A10* const n : {file, files, frame, guide})
+    for (UiNode4B9A10* const n : {file, static_cast<UiNode4B9A10*>(files), frame, guide})
         if (n->state != UiNode::kHidden || n->next != UiNode::kHidden) {
             n->dismiss();   // 0x0012C790
             n->finish();    // 0x001B6B38

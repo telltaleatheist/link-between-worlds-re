@@ -9,6 +9,7 @@
 #include "game/common/scene_tasks.h"
 #include "game/common/state_mgr.h"
 #include "game/sead/delegate_event.h"
+#include "game/sead/safe_string.h"
 #include "game/sead/singleton.h"
 
 namespace sead {
@@ -17,10 +18,13 @@ class LoadedResource;
 
 namespace albw {
 
+class LayoutHolder;
 class Object0070B728Part44;
 class Object70A500;
 class TaskFileSelect;
+struct FileSelectList;
 struct TitleLogoNode;
+struct UiNode232540;
 struct UiNode4B9A10;
 struct UiNode6F4070;
 struct UiNode6F400C;
@@ -105,7 +109,7 @@ public:
     TitleLogoNode* logo = nullptr;      // +0x18: Mn_TitleLogoT (left as the heap had it)
     UiNode4B9A10* file = nullptr;       // +0x1C: Mn_FileSelectT
     UiNode4B9A10* guide = nullptr;      // +0x20: Mn_KeyBoardGuideT
-    UiNode4B9A10* files = nullptr;      // +0x24: Mn_FileSelectB
+    FileSelectList* files = nullptr;    // +0x24: Mn_FileSelectB
     UiNode4B9A10* frame = nullptr;      // +0x28: Cm_SelectFrame
     UiNode6F400C* backdrop = nullptr;   // +0x2C: Mn_TitleB
 };
@@ -188,8 +192,12 @@ struct FileSelectParts {
     void (*leaveCamera)(FileSelectCamera* camera);                    // 0x00122E08
     // The file select itself, and the way on to the main game.
     void (*fileSelect)(TaskFileSelect* task);                         // 0x0029CC88
-    // The constructors of the file select's four screens, in the order they are made.
-    UiNode4B9A10* (*makeFiles)(void* block);        // 0x0045BB5C
+    // The buttons of the file select's list, each in its block: the six of a choice, start, back, and a file's.
+    UiNode232540* (*makeChoice)(void* block, LayoutHolder* list, const sead::SafeString& part);   // 0x00482360
+    UiNode232540* (*makeStart)(void* block, LayoutHolder* list, const sead::SafeString& part);    // 0x00482800
+    UiNode232540* (*makeBack)(void* block, LayoutHolder* list, const sead::SafeString& part);     // 0x00481F98
+    UiNode232540* (*makeFileButton)(void* block, uint8_t file);                                   // 0x00474FCC
+    // The constructors of the file select's other three screens, in the order they are made.
     UiNode4B9A10* (*makeFrame)(void* block);        // 0x0045020C
     UiNode4B9A10* (*makeFile)(void* block);         // 0x0045E644
     UiNode4B9A10* (*makeGuide)(void* block);        // 0x00475CC4

@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "e_image.h"
+#include "file_list_image.h"
 #include "first_ops.h"
 #include "game/app/engine_singleton.h"
 #include "game/app/game_input.h"
@@ -17,6 +18,7 @@
 #include "game/app/save_data.h"
 #include "game/app/streetpass.h"
 #include "game/common/file_select.h"
+#include "game/common/file_select_list.h"
 #include "game/common/layout_holder.h"
 #include "game/common/object_0070a500.h"
 #include "game/common/object_0070b800.h"
@@ -124,6 +126,67 @@ inline void setPlay(albw::LayoutPlay& p) {
     p.layout = anim_ops::gHolders.empty() ? nullptr : anim_ops::gHolders[0];
 }
 
+inline int gButtonLack = 0;   // what a file's stand-in button lacks: 1 a root pane, 2 a layout, 3 a holder
+
+inline albw::UiNode232540* plainButton(uint32_t at, void* block, albw::LayoutHolder* list, const sead::SafeString& part) {
+    log(at, {sead::Heap::address3ds(block), p3(list), crc(part.cstr(), std::strlen(part.cstr()))});
+    static_assert(sizeof(albw::UiNode232540) <= sizeof(albw::UiNode4B9A10));
+    return new (block) albw::UiNode232540();
+}
+
+// A handler of the list's machines taken by one that notes where the machines stand.
+struct Recorder : albw::FileSelectList {
+    void enter() { log(5, {uint8_t(screenState.current), uint8_t(screenState.previous), screenState.count,
+                           uint8_t(headLineState.current), uint8_t(headLineState.previous), headLineState.count}); }
+    void leave(int32_t next) { log(6, {uint8_t(screenState.current), uint32_t(next)}); }
+};
+
+inline albw::FileSelectList& list() { return *static_cast<albw::FileSelectList*>(FileSelectScreens::sInstance->files); }
+
+// Every change from every state, none before any included, to every state of the list's machine `which`, with each
+// handler there is taken by the recorder's.
+inline void walk(uint32_t which) {
+    albw::StateMgr<albw::FileSelectList>& m = which ? list().headLineState : list().screenState;
+    using Func = albw::StateMgr<albw::FileSelectList>::Func;
+    using Exit = albw::StateMgr<albw::FileSelectList>::ExitFunc;
+    std::vector<Func> enter(m.enter, m.enter + m.stateCount);
+    std::vector<Exit> exit(m.exit, m.exit + m.stateCount);
+    for (int i = 0; i < m.stateCount; ++i) {
+        if (enter[i])
+            m.enter[i] = static_cast<Func>(&Recorder::enter);
+        if (exit[i])
+            m.exit[i] = static_cast<Exit>(&Recorder::leave);
+    }
+    for (int from = -1; from < m.stateCount; ++from)
+        for (int to = 0; to < m.stateCount; ++to) {
+            m.current = int8_t(from);
+            m.count = uint32_t(from + 7);
+            m.changeState(int8_t(to));
+            log(7, {uint8_t(m.current), uint8_t(m.previous), m.count});
+        }
+    std::copy(enter.begin(), enter.end(), m.enter);
+    std::copy(exit.begin(), exit.end(), m.exit);
+}
+
+// A pane of the loaded layout file given another name, whatever its kind.
+inline void rename(const std::string& layout, const std::string& from, const std::string& to) {
+    const nw::lyt::ResPtr res = albw::Object70B898::sInstance->ring.getResourcePtr(
+        0x626C7974, (layout + ".bflyt").c_str(), nullptr, 0x00404738);   // "blyt"
+    uint32_t off = res.u16(6, 0);
+    for (uint32_t i = 0, n = res.u16(0x10, 0); i < n; ++i, off += res.u32(off + 4, 0)) {
+        const uint8_t* const kind = res.bytes(off, 4, 0);
+        const bool pane = !std::memcmp(kind, "pan1", 4) || !std::memcmp(kind, "txt1", 4) || !std::memcmp(kind, "pic1", 4) ||
+                          !std::memcmp(kind, "wnd1", 4) || !std::memcmp(kind, "bnd1", 4) || !std::memcmp(kind, "prt1", 4);
+        if (!pane || std::strncmp(res.text(off + 0xC, 0), from.c_str(), 0x18) != 0)
+            continue;
+        uint8_t* const at = const_cast<uint8_t*>(res.bytes(off + 0xC, 0x18, 0));
+        std::memset(at, 0, 0x18);
+        std::memcpy(at, to.c_str(), to.size());
+        gLog += ";renamed";
+        return;
+    }
+}
+
 template <class Node>
 Node* screen(uint32_t at, void* block) {
     log(at, {sead::Heap::address3ds(block)});
@@ -186,7 +249,30 @@ inline void standIn() {
     p.stepCamera = [](albw::FileSelectCamera* c) { log(0x00122C78, {c == current()->camera, albw_f32_bits(c->m90)}); };
     p.leaveCamera = [](albw::FileSelectCamera* c) { log(0x00122E08, {c == current()->camera}); };
     p.fileSelect = [](albw::TaskFileSelect* t) { log(0x0029CC88, {t == current()}); };
-    p.makeFiles = [](void* b) { return screen<albw::UiNode4B9A10>(0x0045BB5C, b); };
+    // The list's buttons: its choices, start and back are blocks nothing reads; a file's is a node with a layout.
+    p.makeChoice = [](void* b, albw::LayoutHolder* list, const sead::SafeString& part) {
+        return plainButton(0x00482360, b, list, part);
+    };
+    p.makeStart = [](void* b, albw::LayoutHolder* list, const sead::SafeString& part) {
+        return plainButton(0x00482800, b, list, part);
+    };
+    p.makeBack = [](void* b, albw::LayoutHolder* list, const sead::SafeString& part) {
+        return plainButton(0x00481F98, b, list, part);
+    };
+    p.makeFileButton = [](void* block, uint8_t file) -> albw::UiNode232540* {
+        log(0x00474FCC, {sead::Heap::address3ds(block), file});
+        static_assert(sizeof(albw::UiNode232540) <= sizeof(albw::UiNode4B9A10));
+        auto* const n = new (block) albw::UiNode232540();
+        n->m1C = albw::game_new<albw::LayoutHolder>();
+        n->m1C->load(sead::SafeString("Mn_FileSelectBtn"), nullptr);
+        if (gButtonLack == 1)
+            n->m1C->layout->rootPane = nullptr;
+        if (gButtonLack == 2)
+            n->m1C->layout = nullptr;
+        if (gButtonLack == 3)
+            n->m1C = nullptr;
+        return n;
+    };
     p.makeFrame = [](void* b) { return screen<albw::UiNode4B9A10>(0x0045020C, b); };
     p.makeFile = [](void* b) { return screen<albw::UiNode4B9A10>(0x0045E644, b); };
     p.makeGuide = [](void* b) { return screen<albw::UiNode4B9A10>(0x00475CC4, b); };
@@ -229,6 +315,12 @@ inline std::string holders() {
 
 // One of the title's three screens made by itself, in a block of the current heap, and all it made.
 inline albw::UiNode4B9A10* makeAlone(uint32_t which, BlockImage& image) {
+    if (which == 3) {
+        void* const block = sead::allocFromCurrentHeap(albw::FileSelectList::k3dsSize, sizeof(albw::FileSelectList));
+        auto* const n = new (block) albw::FileSelectList(sead::Heap::address3ds(block));
+        file_list_image::list(image, *n);
+        return n;
+    }
     const uint32_t size = which == 1 ? albw::TitleLogoNode::k3dsSize : albw::UiNode6F4070::k3dsSize;
     void* const block = sead::allocFromCurrentHeap(size, sizeof(albw::TitleLogoNode));
     const uint32_t at = sead::Heap::address3ds(block);
@@ -335,7 +427,7 @@ inline std::string line() {
     }
     if (const FileSelectScreens* f = FileSelectScreens::sInstance)
         for (const albw::UiNode4B9A10* n : {static_cast<albw::UiNode4B9A10*>(f->title), static_cast<albw::UiNode4B9A10*>(f->logo),
-                                            f->file, f->guide, f->files, f->frame, static_cast<albw::UiNode4B9A10*>(f->backdrop)})
+                                            f->file, f->guide, static_cast<albw::UiNode4B9A10*>(f->files), f->frame, static_cast<albw::UiNode4B9A10*>(f->backdrop)})
             out += "|n" + node(n);
     if (const albw::Object70B800* ui = albw::Object70B800::sInstance)
         if (ui->capture)
@@ -477,6 +569,28 @@ bool op(const std::string& name, const std::vector<std::string>& words, X x0, se
         answer = hx(p3(n)) + line();
         gStopping = false;
         return true;
+    } else if (verb == "rename") {
+        rename(anim_ops::textOf(words.at(1)), anim_ops::textOf(words.at(2)), anim_ops::textOf(words.at(3)));
+    } else if (verb == "walk") {
+        walk(x(0));
+    } else if (verb == "lack") {
+        gButtonLack = int(x(0));
+    } else if (verb == "lchange") {   // the list's machine a from its state b to c, its handlers its own; d: a logger set
+        static albw::StateTimeline logger;
+        albw::StateMgr<albw::FileSelectList>& m = x(0) ? list().headLineState : list().screenState;
+        m.current = int8_t(x(1));
+        m.timeline = x(3) ? &logger : nullptr;
+        m.changeState(int8_t(x(2)));
+    } else if (verb == "lslot") {
+        albw::UiNode4B9A10& n = list();
+        albw::UiTextDrawer* const drawer = nullptr;
+        albw::Object70B800Matrices* const info = nullptr;
+        switch (x(0)) {
+        case 0x10: n.draw(*drawer, *info); break;
+        case 0x24: n.startShown(); break;
+        case 0x28: n.shown(); break;
+        case 0x34: n.hide(); break;
+        }
     } else if (verb == "patch") {
         patch(anim_ops::textOf(words.at(1)), anim_ops::textOf(words.at(2)), x(2));
     } else if (verb == "take") {   // the title the task manager made
@@ -507,6 +621,7 @@ bool op(const std::string& name, const std::vector<std::string>& words, X x0, se
         if ((x(0) == 0x28 || x(0) == 0x6C) && !had) {
             BlockImage image;
             screensImage(image, *FileSelectScreens::sInstance);
+            file_list_image::list(image, list());
             blocks = h_ops::print(image);
         }
     } else if (verb == "middle") {   // the class between's own: its enter, its makeScene

@@ -133,7 +133,8 @@ def title_made(c):
     cases += [(NORMAL, BASE + saved(1, 3, 5) + [put(slot + 0x1600, v) for slot in SLOT] + T('make', 'slot 28') + ['wowhole'] +
                T('slot 60', 'slot 64', 'put words 7', 'slot 68') + ['wowhole'] + T('gone 0'), None) for v in (0, 1)]
     # the exit: the render singleton's words, the capture dropped or not, each of the file select's four away or not
-    away = [(n, s, x) for n in range(2, 6) for s, x in ((3, 4), (4, 4), (1, 1), (2, 2), (0, 1), (3, 3), (0, 0))]
+    # (the list, place 4, is hidden by a handler of its own: a named stop)
+    away = [(n, s, x) for n in (2, 3, 5) for s, x in ((3, 4), (4, 4), (1, 1), (2, 2), (0, 1), (3, 3), (0, 0))]
     cases.append((NORMAL, MADE + T('put flags 1 ff 9', *['put state %x %x %x' % a for a in away[2::7]], 'put capture 3 3', 'slot 68',
                                    'put flags 0 0 0', 'put capture 0 0', 'slot 68', 'gone 0'), None))
     cases.append((NORMAL, MADE + T(*[o for a in away for o in ('put state %x %x %x' % a, 'slot 68')]), None))
@@ -155,17 +156,20 @@ def title_made(c):
     # its own prepare a second time, and left with no race's object; with no StreetPass of its own yet: made, and then a file
     # handed out to it
     cases.append((NORMAL, ALONE_MADE + T('slot 6c', 'put cur 1', 'slot 60', 'slot 68'), 'fault@320d34'))
+    cases.append((NORMAL, MADE + T('put state 4 3 4', 'slot 68'), 'notported@45b640'))
     cases.append((NORMAL, BASE + ['rzinit'] + saved(1, 3, 5) + T('make', 'pass 0', 'slot 28'), 'notported@19cdbc'))
     # too little room: for the task, for its camera, the place behind, its tables and names; for the holder of the
     # screens; for each screen in turn; for the logo
     cases += [(NORMAL, BASE + saved(1, 3, 5) + ['rfill %x' % n] + T('make'), stop) for n, stop in ROOM]
     cases.append((NORMAL, BASE + saved(1, 3, 5) + T('make') + ['rfill 0'] + T('slot 28'), 'fault@4ee6ec'))   # no world
     cases.append((NORMAL, BASE + saved(1, 3, 5) + T('make') + ['rfill 0'] + T('slot 6c'), 'fault@10da88'))
-    # what each screen keeps, its block's header included: the backdrop, the title and the logo keep their layouts too. No
-    # room for the block of the file, the title or the logo can't happen (MADE_WAIVE)
-    taken = [0x248, 0x90, 0xDF4, 0x17C, 0xF44, 0x1828, 0x8C]
-    cases += [(NORMAL, ALONE_MADE + ['rfill %x' % (sum(taken[:n]) + 0x20)] + T('screens'), 'fault@60b5c4') for n in (0, 1, 2, 6)]
-    cases.append((NORMAL, ALONE_MADE + ['rfill %x' % (sum(taken) + 0x40)] + T('slot 6c'), 'fault@29d350'))
+    # room for the list's block and not its texts; for the list whole and not a screen after it (the frame, the backdrop,
+    # the guide); and for every screen and not the logo. No room for the block of the file, the title or the logo can't
+    # happen (MADE_WAIVE)
+    cases += [(NORMAL, ALONE_MADE + ['rfill %x' % n] + T('screens'), 'fault@' + at)
+              for n, at in ((0x20, '60b5c4'), (0x250, '1673e4'), (0x50740, '60b5c4'), (0x507C0, '60b5c4'),
+                            (0x53F00, '60b5c4'))]
+    cases.append((NORMAL, ALONE_MADE + ['rfill %x' % 0x54000] + T('slot 6c'), 'fault@29d350'))
     run(c, 'title_made', cases, functions=MADE_FUNCTIONS, waive=MADE_WAIVE)
 
 
@@ -249,3 +253,57 @@ def title_stops(c):
               for v, stop in ((1, None), (0, 'fault@10e4d8'))]
     cases += [(NORMAL, START + ['rzq bsopen 1'] + saved(1, 3, 5) + T('clear', 'make'), 'notported@29c760')]
     run(c, 'title_stops', cases, functions=[(0x0029B99C, 4)])
+
+
+# The list's constructor between its literals, its change of state and the two parts of that.
+LIST_PARTS = ((0x45BB5C, 0x45BF28), (0x45BFC8, 0x45C3CC), (0x45C4C4, 0x45C878), (0x45C928, 0x45CE0C), (0x45CEE0, 0x45D2A0),
+              (0x45D374, 0x45D73C), (0x45D808, 0x45D954), (0x66D544, 0x66D614), (0x66D614, 0x66D778), (0x3931EC, 0x39326C))
+LIST_FUNCTIONS = [(a, b - a) for a, b in LIST_PARTS]
+LIST_LAYOUT = text('Mn_FileSelectB')
+# Too little room: for the list and not its texts; for its layout and buttons and not its states' tables; and for those
+# and not the states' names.
+NO_TEXTS = 0x260
+NO_TABLES = 0x4C800
+NO_NAMES = 0x50400
+LIST_WAIVE = (_w('the compiler\'s check of an index against the array\'s own length, which the loop\'s bound keeps it under',
+                 (0x45C764, 'failed'), (0x45C818, 'failed'), (0x45C824, 'failed'), (0x45CA24, 'failed'), (0x45CA2C, 'failed'),
+                 (0x45CA30, 'failed'), (0x45CA44, 'failed'))
+              + _w('a button\'s new failing: with the heap that short the layout\'s load before it has already faulted',
+                   (0x45C744, 'held'), (0x45C748, 'held'), (0x45C78C, 'held'), (0x45C7C4, 'held'), (0x45C7FC, 'held'),
+                   (0x45C800, 'held'))
+              + _w('the list\'s handlers are none virtual and every state has an enter handler', (0x66D57C, 'failed'),
+                   (0x66D580, 'run'), (0x66D584, 'run'), (0x66D59C, 'failed'), (0x66D5A0, 'run'),
+                   (0x66D5A4, 'run'), (0x66D5CC, 'failed'), (0x66D5D0, 'run'), (0x66D5D4, 'run'),
+                   (0x66D5D8, 'run'), (0x66D5DC, 'run'), (0x66D5E0, 'run'), (0x66D5E4, 'run'),
+                   (0x66D5FC, 'failed'), (0x66D600, 'run'), (0x66D604, 'run'), (0x66D610, 'run'))
+              + _w('the set-up is given 30 states and 3: the counts are constants, both above zero', (0x66D64C, 'held'),
+                   (0x66D674, 'held'), (0x66D6B8, 'held'), (0x66D6E4, 'held'), (0x66D728, 'held'))
+              + _w('the tables are two entries a state, an even count', (0x66D65C, 'failed'), (0x66D660, 'run'),
+                   (0x66D664, 'run'), (0x66D668, 'run'), (0x66D66C, 'run')))
+
+
+def renamed(pane, to):
+    return 'rename %s %s %s' % (LIST_LAYOUT, text(pane), text(to))
+
+
+@test('file_list', sources=startup_run.SOURCES + ME)
+def file_list(c):
+    """The file select's list (0x0045BB5C): made in the scene's prepare (with its world, and by itself) and alone, with the
+    player's layouts, every block it allocates compared; each of its two machines from every state to every state
+    (0x0066D544), and each stop its own handlers and slots make; a text box not there or not a text box; a file button lacking each thing; and too little room."""
+    cases = [(NORMAL, MADE, None), (NORMAL, ALONE_MADE + T('screen 3'), None), (NORMAL, ALONE_MADE + T('walk 0', 'walk 1'), None)]
+    stops = [('lchange 0 ff 0', '457440'), ('lchange 0 0 1', '45737c'), ('lchange 0 1 2', '45ab40'), ('lchange 1 ff 0', '45a898'),
+             ('lchange 1 0 2', '45a090'), ('lslot 10', '45b450'), ('lslot 24', '456d70'), ('lslot 28', '456c90'),
+             ('lslot 34', '45b640')]
+    cases += [(NORMAL, ALONE_MADE + T(op), 'notported@' + at) for op, at in stops]
+    # with a logger set: to a state with a name, and to one past the names
+    cases += [(NORMAL, ALONE_MADE + T('lchange 0 1 %x 1' % to), 'notported@10beb4') for to in (2, 40)]
+    boxes = (('T_HeadLineText_00', '45c9f4'), ('T_FileFull_00', '45ca08'), ('T_Delete_00', '45ca1c'))
+    for name, at in boxes:
+        cases.append((NORMAL, ALONE_MADE + T(renamed(name, 'x'), 'screen 3'), 'fault@' + at))
+        cases.append((NORMAL, ALONE_MADE + T(renamed('P_BG_00', name), 'screen 3'), 'fault@' + at))
+    cases.append((NORMAL, ALONE_MADE + T(renamed('N_FileOne_00', 'x'), 'screen 3'), 'fault@112364'))
+    cases += [(NORMAL, ALONE_MADE + T('lack %x' % n, 'screen 3'), 'fault@' + at) for n, at in ((1, '112368'), (2, '45c840'), (3, '45c834'))]
+    cases += [(NORMAL, ALONE_MADE + ['rfill %x' % n] + T('screen 3'), 'fault@' + at)
+              for n, at in ((NO_TEXTS, '1673e4'), (NO_TABLES, '66d690'), (NO_NAMES, '10bee4'))]
+    run(c, 'file_list', cases, functions=LIST_FUNCTIONS, waive=LIST_WAIVE)

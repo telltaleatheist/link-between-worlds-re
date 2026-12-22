@@ -23,6 +23,12 @@ answered on both sides; title_ops.h is our side. One op, 'rtitle' and a verb; nu
   hand               0x004C3A70 alone
   screens            the seven screens made again in the holder (0x002DFDA8)
   screen i           the title's screen i (0 Mn_TitleT, 1 Mn_TitleLogoT, 2 Mn_TitleB) made by itself: every block of it
+  screen 3           the file select's list made by itself: every block of it
+  rename l p q       in the loaded layout l the pane p, of any kind, named q; names in hex
+  walk m             the list's machine m (0, or the headline's 1) from every state to every state, its handlers stood in for
+  lchange m a b l    its machine m from its state a to b with its own handlers; with l, a logger set
+  lslot s            the list's slot at vtable offset s
+  lack n             what a file's stand-in button lacks from now on: 1 a root pane, 2 a layout, 3 a holder
   patch l p how      in the loaded layout l the pane p hidden (0) or renamed (1); names in hex
   drop v             0x0012E60C with v
   finish n s x       0x001B6B38 on screen n, its state s and next x
@@ -36,6 +42,8 @@ answered on both sides; title_ops.h is our side. One op, 'rtitle' and a verb; nu
 Each answers with the calls noted, then the state of the engine, the task, its camera, logo and room, the render singleton's
 bytes, the save data and what a save is handed out to, the screens and their holders' animations; at a stop, the same.
 """
+import pathlib
+import re
 import struct
 import zlib
 
@@ -53,6 +61,8 @@ PART, ORDER, OTHER, PLAYING = AT + 0x500, AT + 0x600, AT + 0xA00, AT + 0xE00
 KINDS, KIND = arm_original.HEAP + 0x1D8000, 0x16C   # the object at 0x0070C8E0: 0x40 kinds from +0x44
 LOGO_SETUP, LOGO_STEP, ROOM_STEP, MADE_NODE, EXITED = (CODE + 0x10 * i for i in range(5))
 LOGGER = AT + 0x3C0   # 0x40 bytes: a logger with nothing to tell
+BUTTON_NAME = AT + 0x2100   # a SafeString of the file button's layout's name, its text after it
+BUTTON_MADE, LIST_ENTER, LIST_EXIT = (CODE + 0x10 * i for i in range(5, 8))
 FACTORY, CHANGE, GONE, GIVE, SET, HAND, DROP = (0x00688340, 0x00661C18, 0x0029D990, 0x004C3DF4, 0x004C38B0, 0x004C3A70,
                                                 0x0012E60C)
 FINISH, END, REQUEST, MAKE_NODE, MIDDLE_ENTER, MIDDLE_SCENE = (0x001B6B38, 0x00231340, 0x0014AA1C, 0x004B9A10, 0x001E3134,
@@ -77,11 +87,21 @@ LIVE_PTR, PART_PTR, ORDER_PTR, OTHER_PTR, PLAYING_PTR, KINDS_PTR = (0x0070B728, 
 BUDGET = 400_000_000
 # The file select's screens' constructors: each makes a plain node.
 PLAIN = 0x006EB32C
-SCREENS = (0x0045BB5C, 0x0045020C, 0x0045E644, 0x00475CC4)
+SCREENS = (0x0045020C, 0x0045E644, 0x00475CC4)
+# The file select's list: its buttons' constructors (choices, start, back, a file's), answered as its screens are.
+BUTTONS = (0x00482360, 0x00482800, 0x00481F98, 0x00474FCC)
+LIST, LIST_SIZE, LOAD_LAYOUT = 0x0045BB5C, 0x238, 0x0016739C
+# What the list does once it comes in: its own slots, and its states' handlers (file_select_list.h).
+LIST_STOPS = (0x0045B450, 0x00456D70, 0x00456C90, 0x0045B640, 0x0045737C)
 CALLS = (0x004C8C3C, 0x004EFB10, 0x004EF418, 0x0025FCB4, 0x0025F9FC,
          0x006600C4, 0x0029C760, 0x0029C430, 0x0029B930, 0x00122C78, 0x00122E08, 0x0029CC88, 0x00320DB0)
 # What ours stops at when nothing answers (notPorted): the original is stopped there too (startup_run.NOT_PORTED).
-NOT_PORTED = list(CALLS) + list(SCREENS) + [0x002DFC88, 0x001DBCBC, 0x004C6A78]
+LIST_H = pathlib.Path(__file__).resolve().parents[2] / 'src/game/common/file_select_list.h'
+HANDLERS = [int(a, 16) for pair in re.findall(r'X\(\w+, +(0x\w+), +(0x\w+)\)', LIST_H.read_text()) for a in pair]
+NOT_PORTED = list(CALLS) + list(SCREENS) + list(BUTTONS) + list(LIST_STOPS) + HANDLERS + [0x002DFC88, 0x001DBCBC, 0x004C6A78]
+CHANGE_LIST = 0x0066D544
+EMPTY_TEXT = 0x001680F8   # the text of a box filled later, which its constructor copies by the box's room
+LIST_NAMES = 0x0058FC28   # the static initializer that makes the list's names (0x00713968, 0x0079C3E4 and 0x0079C414)
 SHADOWS = 0x0019CDBC
 
 
@@ -91,6 +111,7 @@ class TitleOps:
         self.title, self.making, self.log, self.plays, self.nodes = 0, 0, '', 0, []
         self.reached, self.ask, self.stops, self.own_pass = False, False, False, False
         self.world, self.live = 0, 0   # the scene's, once it is made, and its events
+        self.lack, self.button = 0, None
 
     def b(self, a):
         return self.o.o.read(a, 1)[0]
@@ -108,6 +129,16 @@ class TitleOps:
         return zlib.crc32(self.o.o.read(a, n))
 
     # --- the functions with no port ---
+    def _past_empty(self, made):
+        """A box filled later: past its empty text the original's buffer has the code after it, ours zeros (FIX (A))."""
+        o = self.o
+        code = bytes(o.o.read(EMPTY_TEXT, 0x202))
+        for at, size in made:
+            got = bytes(o.o.read(at, min(size, len(code))))
+            if len(got) >= 16 and got[:16] == code[:16]:
+                n = next((i for i in range(16, len(got)) if got[i] != code[i]), len(got))
+                o.o.write(at + 2, bytes(n - 2))
+
     def _answer(self, uc, pc, size, user):
         from unicorn import arm_const as A
         o, u, t = self.o, self.o.u32, self.title or self.making
@@ -153,6 +184,32 @@ class TitleOps:
             self.note(pc, r[0] == t)
         elif pc == 0x00320DB0:
             self.note(pc, r[0] - u(u(SAVE) + 0x14))
+        elif pc in BUTTONS[:3]:
+            self.note(pc, r[0], r[1], zlib.crc32(o.o.read(u(r[2] + 4), 16).split(b'\0')[0]))
+            answer = r[0]
+        elif pc == BUTTONS[3]:   # a node's layout loaded into it, then BUTTON_MADE
+            self.note(pc, r[0], r[1])
+            self.button = to, r[0]
+            for i, v in enumerate((r[0], BUTTON_NAME, 0)):
+                uc.reg_write(getattr(A, 'UC_ARM_REG_R%d' % i), v)
+            uc.reg_write(A.UC_ARM_REG_LR, BUTTON_MADE)
+            uc.reg_write(A.UC_ARM_REG_PC, LOAD_LAYOUT)
+            return
+        elif pc == BUTTON_MADE:
+            to, answer = self.button
+            holder = u(answer + 0x1C)
+            if self.lack == 1:
+                o.put(u(holder) + 0x10, 0)
+            elif self.lack == 2:
+                o.put(holder, 0)
+            elif self.lack == 3:
+                o.put(answer + 0x1C, 0)
+        elif pc in (LIST_ENTER, LIST_EXIT):
+            m, head = self._machine(0), self._machine(1)
+            if pc == LIST_ENTER:
+                self.note(5, self.b(m + 4), self.b(m + 5), u(m), self.b(head + 4), self.b(head + 5), u(head))
+            else:
+                self.note(6, self.b(m + 4), r[1])
         elif pc == SHADOWS:
             if r[0] != PASS and not self.own_pass:   # another manager's: ours stops there
                 return
@@ -196,8 +253,10 @@ class TitleOps:
         o = self.o
         o.o.write(AT, bytes(SIZE))
         o.rom.prepares = self.r._tm()
-        for a in (LOGO_SETUP, LOGO_STEP, ROOM_STEP, MADE_NODE, EXITED):
+        o.call(LIST_NAMES, [])
+        for a in (LOGO_SETUP, LOGO_STEP, ROOM_STEP, MADE_NODE, EXITED, BUTTON_MADE, LIST_ENTER, LIST_EXIT):
             o.put(a, 0xE12FFF1E)
+        o.o.write(BUTTON_NAME, struct.pack('<2I', 0x006F5988, BUTTON_NAME + 8) + b'Mn_FileSelectBtn\0')
         o.put(LOGO_VT + 0x5C, LOGO_SETUP)
         o.put(LOGO_VT + 0x60, LOGO_STEP)
         o.o.write(ROOM_TABLE, struct.pack('<2I', ROOM_STEP, 0))
@@ -206,10 +265,37 @@ class TitleOps:
         o.life.name_profiles()
         for a in play_camera_read.INITIALIZERS:   # the words the play camera reads
             o.call(a, [])
-        for a in CALLS + tuple(SCREENS) + (LOGO_SETUP, LOGO_STEP, ROOM_STEP, MADE_NODE, EXITED, SHADOWS):
+        for a in CALLS + SCREENS + BUTTONS + (LOGO_SETUP, LOGO_STEP, ROOM_STEP, MADE_NODE, EXITED, BUTTON_MADE,
+                                              LIST_ENTER, LIST_EXIT, SHADOWS):
             if a != SHADOWS:
                 o.until.add(a)   # answered below, not a stop
             o.uc.hook_add(UC_HOOK_CODE, self._answer, None, a, a)
+
+    def _list(self):
+        return self.o.u32(self.o.u32(HOLDER) + 0x24)
+
+    def _machine(self, which):
+        return self._list() + (0x1A0 if which else 0x17C)
+
+    def _walk(self, which):
+        """Every change from every state to every state of the list's machine, its handlers there taken by stubs."""
+        o, u = self.o, self.o.u32
+        m = self._machine(which)
+        n = self.b(m + 6)
+        tables = ((u(m + 0x18), LIST_ENTER), (u(m + 0x20), LIST_EXIT))
+        was = [o.o.read(t, 8 * n) for t, _ in tables]
+        for (t, stub), old in zip(tables, was):
+            for i in range(n):
+                if any(old[8 * i:8 * i + 8]):
+                    o.o.write(t + 8 * i, struct.pack('<2I', stub, 0))
+        for src in range(-1, n):
+            for to in range(n):
+                self.byte(m + 4, src)
+                o.put(m, src + 7)
+                self._run(lambda: o.call(CHANGE_LIST, [m, to], budget=BUDGET))
+                self.note(7, self.b(m + 4), self.b(m + 5), u(m))
+        for (t, _), old in zip(tables, was):
+            o.o.write(t, old)
 
     # --- the state ---
     def _play(self, at):
@@ -419,8 +505,10 @@ class TitleOps:
                 self.log += ';%x' % u(t + 0x6C + 0x44)
             if at == 0x50:
                 self.log += ';%x' % (got == t + 0x6C)
-            if at in (0x28, 0x6C) and not had:
-                o.bl = self.r._line([p for p in made if p[0] == u(HOLDER)], [(HOLDER, 8)])
+            if at in (0x28, 0x6C) and not had:   # the holder of the screens, the list and all it made
+                first, after = u(u(HOLDER) + 0x24), u(u(HOLDER) + 0x28)
+                self._past_empty(made)
+                o.bl = self.r._line([p for p in made if p[0] == u(HOLDER) or first <= p[0] < after], [(HOLDER, 8)])
         elif verb == 'middle':
             self._run(lambda: (o.call(MIDDLE_ENTER, [t]), o.call(MIDDLE_SCENE, [t])))
         elif verb == 'to':
@@ -466,10 +554,25 @@ class TitleOps:
         elif verb == 'screens':
             self._reading(lambda: o.call(MAKE_SCREENS, [u(HOLDER)], budget=BUDGET))
         elif verb == 'screen':
-            ctor, size = TITLE_SCREENS[x(0)]
-            got, made = self._run(lambda: o.call(ctor, [o.call(NEW, [size])], budget=BUDGET))
+            ctor, size = (TITLE_SCREENS + ((LIST, LIST_SIZE),))[x(0)]
+            got, made = self._reading(lambda: o.call(ctor, [o.call(NEW, [size])], budget=BUDGET))
+            self._past_empty(made)
             o.bl = block_compare.blocks_line(o.o, self.r.watch, made)
             return ('%x' % got + self.line(),) + none
+        elif verb == 'rename':
+            self._run(lambda: self._rename(*(bytes.fromhex(v).decode() for v in w)))
+        elif verb == 'walk':
+            self._walk(x(0))
+        elif verb == 'lack':
+            self.lack = x(0)
+        elif verb == 'lchange':
+            m = self._machine(x(0))
+            self.byte(m + 4, x(1))
+            o.put(m + 0x10, LOGGER if x(3) else 0)
+            self._run(lambda: o.call(CHANGE_LIST, [m, x(2)], budget=BUDGET))
+        elif verb == 'lslot':
+            n = self._list()
+            self._run(lambda: o.call(u(u(n) + x(0)), [n, 0, 0], budget=BUDGET))
         elif verb == 'patch':
             self._run(lambda: self._patch(bytes.fromhex(w[0]).decode(), bytes.fromhex(w[1]).decode(), x(2)))
         elif verb == 'order':
@@ -505,6 +608,22 @@ class TitleOps:
         else:
             raise ValueError(verb)
         return (self.line(),) + none
+
+    def _rename(self, layout, name, to):
+        """The pane `name` of the loaded layout file, of whatever kind, given the name `to`."""
+        o, u = self.o, self.o.u32
+        ring = u(RING) + 0x54
+        o.o.write(NAME, layout.encode() + b'.bflyt\0')
+        at = o.call(u(u(ring) + 0xC), [ring, GET_RESOURCE, NAME, 0], budget=BUDGET)
+        off = struct.unpack('<H', o.o.read(at + 6, 2))[0]
+        for _ in range(struct.unpack('<H', o.o.read(at + 0x10, 2))[0]):
+            s = at + off
+            if (o.o.read(s, 4) in (b'pan1', b'txt1', b'pic1', b'wnd1', b'bnd1', b'prt1')
+                    and o.o.read(s + 0xC, 0x18).split(b'\0')[0] == name.encode()):
+                o.o.write(s + 0xC, to.encode().ljust(0x18, b'\0'))
+                self.log += ';renamed'
+                return
+            off += u(s + 4)
 
     def _patch(self, layout, name, how):
         """The pane `name` of the loaded layout file, found through the ring as the game finds the file."""

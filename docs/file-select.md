@@ -109,6 +109,32 @@ hands the screens
 to the console's keyboard (`0x0019AAFC`) and takes them back after. The answer is the text and a
 cancel mark (+0x7B8). Both answers ran, given by the harness; the keyboard and those two functions' own code did not.
 
+## The list's screen
+
+`Mn_FileSelectB` is ported (`src/game/common/file_select_list.*`): the constructor `0x0045BB5C`, the set-up of its two
+state machines `0x0066D614` and their change of state `0x0066D544`. Test: `file_list` (`tests/differential/test_file_select.py`).
+
+The object is 0x238 bytes (vtable `0x006F205C`):
+
+| at | what |
+|---|---|
+| +0x74 | 11 icons, each its own animation of `Mn_FileSelectB` (the sages' and the emblem's) |
+| +0xF8, +0x158 | 6 and 3 more animations |
+| +0x140, +0x14C | the headline's coming and its text |
+| +0x17C | the screen's state machine, 30 states (table `0x006A5A34`); only Wait has a leaving handler (`0x0045737C`) |
+| +0x1A0 | the headline's, 3 states: HeadLineWait, HeadLineOut, HeadLineIn |
+| +0x1C4 | OK, Copy, Delete, NormalMode, HardMode, SetName |
+| +0x1DC, +0x1E0 | Start, Back |
+| +0x1E4 | the three files |
+| +0x1F0, +0x200, +0x208 | the headline, "file full" and "delete" texts, each a text of 0x400 bytes linked to its text box |
+
+No state is set when it is made. The screen's `shown` (`0x00456D70`, not ported) sets the first ones. The buttons (F2, F3),
+the handlers, `draw`, `startShown`, `shown` and `hide` are stops by address; the tests stand plain buttons in for the
+buttons on both sides.
+
+`0x00576194`, listed under F1 below, is not a change of state: it is the list's type check (its slot +0x00), which C++'s own
+type information replaces.
+
 ## The room behind
 
 The part at +0x138 (0xFC bytes, `0x0029C760`) picks the place, asks for it and changes it. Its states: Sleep, Wait, FadeOut,

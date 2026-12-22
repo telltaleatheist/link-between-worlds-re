@@ -674,6 +674,7 @@ address	upstream_source	left_out	ours	story
 0038B66C	src/work8/audit_reloc/fix/src/0038B66C.cpp	yes	src/game/player/action_items.cpp	ALBW-232
 0038F174	src/work7/gpt26/func_0038F174.cpp	yes	src/game/player/player_parts.cpp	ALBW-216
 0038F438	src/work7/gpt15/func_00105C64.cpp	no	src/game/app/game_input.h	ALBW-137
+003931EC	src/work8/opus_fam/a6/m0.cpp	yes	src/game/common/state_mgr.h	ALBW-347
 00394794	src/work7/gpt18/func_00394794.cpp	yes	src/game/common/camera_area.cpp	ALBW-323
 003947D0	src/work8/H3/func_003947D0.cpp	yes	src/game/common/camera_area.cpp	ALBW-323
 00394B90	src/work8/lead/matched_1020/00394B90.cpp	yes	src/game/common/camera_area.cpp	ALBW-323
@@ -1623,6 +1624,7 @@ address	upstream_source	left_out	ours	story
 0056F89C	src/work8/lead/matched_1020/0056F89C.c	yes	src/game/graphics/text_writer.cpp	ALBW-284
 0057049C	src/work5/templater/gen/func_0057049C.cpp	yes	src/game/sound/sound_entries.cpp	ALBW-182
 005704A4	src/work8/H1/func_005704A4.cpp	yes	src/game/sound/sound_entries.cpp	ALBW-182
+00576194	src/work7/ds7/chain5base.cpp	no	src/game/common/file_select_list.h	ALBW-347
 0057C8E0	src/work8/lead/matched_1020/0057C8E0_replace_gnu_p4_004B9748.cpp	yes	src/game/common/layout_holder.h	ALBW-346
 0057C940	src/work8/lead/matched_1020/0057C940_replace_gnu_p4_004B9748.cpp	yes	src/game/common/layout_holder.h	ALBW-346
 0057D058	src/work8/lead/matched_1020/0057D058_replace_gnu_p4_004B9748.cpp	yes	src/game/common/layout_holder.h	ALBW-346
@@ -1779,6 +1781,7 @@ address	upstream_source	left_out	ours	story
 00663BDC	src/work8/opus_fam/a1/006563C8.cpp	no	src/game/common/state_mgr.h	ALBW-216
 0066C19C	src/work8/opus_fam/a1/006563C8.cpp	no	src/game/common/state_mgr.h	ALBW-308
 0066C748	src/work8/opus_fam/a1/006563C8.cpp	no	src/game/common/state_mgr.h	ALBW-308
+0066D544	src/work8/lead/matched_1020/0066D544_replace_weak2tmpl_1127.cpp	yes	src/game/common/state_mgr.h	ALBW-347
 00676328	src/work7/gpt22/probe_00676328_separateload0.cpp	yes	src/game/sdk/os_sync.cpp	ALBW-127
 00676478	src/work7/gpt30/func_00676478_late.cpp	yes	src/game/sdk/os_sync.cpp	ALBW-127
 006766E8	src/work5/templater/gen/func_006766E8.cpp	yes	src/game/sdk/os_sync.h	ALBW-88

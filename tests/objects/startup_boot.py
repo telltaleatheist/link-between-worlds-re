@@ -437,7 +437,7 @@ class Boot:
                     o.o.write(threads[n] + 0x8D, b'\1')
                     self.watch.written.add(threads[n] + 0x8D)
                 elif kind == 'bsleep':
-                    o.call(SLEEP, [n & 0xFFFFFFFF, n >> 32])
+                    o.call(SLEEP, [n & 0xFFFFFFFF, n >> 32], budget=BIG_LOAD)   # a scene's prepare can run in it
                 elif kind == 'bask':
                     o.call(ASK_COUNT, [threads[2]])
                 elif kind == 'bspend':

@@ -11461,7 +11461,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00392E48	764	unmatched		unknown	no evidence						
 00393144	32	honest	src/work7/gpt18/func_00393144.cpp	objects	sandwich: 6 unlabelled between 00392B7C and 00393164				layout		00393164
 00393164	136	no_source		objects	string: SE_OBJ_FALL (1)						
-003931EC	132	honest	src/work8/opus_fam/a6/m0.cpp	unknown	no evidence				layout		
+003931EC	132	honest	src/work8/opus_fam/a6/m0.cpp	unknown	no evidence	src/game/common/state_mgr.h StateMgr::changeState (the previous and the current state, and the logger)	file_list		layout		
 00393270	416	unmatched		unknown	no evidence						
 00393410	248	unmatched		unknown	no evidence						
 00393508	316	unmatched		unknown	no evidence						
@@ -15250,7 +15250,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0045B450	496	unmatched		game-ui	vtable: 9 labelled in its table(s) agree						
 0045B640	524	honest	src/work8/lead/matched_1020/0045B640.cpp	game-ui	vtable: 12 labelled in its table(s) agree				layout		
 0045B84C	784	unmatched		game-ui	sandwich: 1 unlabelled between 0045B640 and 0045BB5C						
-0045BB5C	7756	unmatched		game-ui	string: L_Start_00 (2)						
+0045BB5C	7756	unmatched		game-ui	string: L_Start_00 (2)	src/game/common/file_select_list.cpp FileSelectList::FileSelectList	file_list,title_made				
 0045D9A8	520	unmatched		game-ui	vtable: 12 labelled in its table(s) agree						
 0045DBB0	72	honest	src/work8/lead/matched_1020/0045DBB0_replace_pragma1126.c	game-ui	vtable: 11 labelled in its table(s) agree				casts		
 0045DBF8	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich: 3 unlabelled between 0045DBB0 and 0045DCB0	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_2		free		
@@ -20903,7 +20903,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00576004	340	honest	src/work7/ds7/chain4base.cpp	unknown	no evidence				layout		
 00576158	8	honest	src/work5/templater/gen/func_00576158.cpp	unknown	no evidence				layout		00576160
 00576160	52	honest	src/work7/gpt21/func_00576160.cpp	unknown	no evidence				layout		
-00576194	420	honest	src/work7/ds7/chain5base.cpp	unknown	no evidence				layout		
+00576194	420	honest	src/work7/ds7/chain5base.cpp	unknown	no evidence	src/game/common/file_select_list.h FileSelectList (C++'s own type information)			layout		
 00576338	420	honest	src/work7/ds7/chain5base.cpp	unknown	no evidence				layout		
 005764DC	500	honest	src/work7/ds7/chain6base.cpp	unknown	no evidence				layout		
 005766D0	420	honest	src/work7/ds7/chain5base.cpp	unknown	no evidence				layout		
@@ -25214,8 +25214,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0066D168	324	honest	src/work8/opus_fam/a1/006563C8.cpp	game-ui	callers: all 5 callers are game-ui				layout		
 0066D2AC	324	honest	src/work8/opus_fam/a1/006563C8.cpp	game-ui	callers: all 11 callers are game-ui				layout		
 0066D3F0	340	honest	src/work8/lead/matched_1020/0066D3F0.cpp	unknown	no evidence				layout		
-0066D544	208	honest	src/work8/lead/matched_1020/0066D544_replace_weak2tmpl_1127.cpp	game-ui	callers: all 48 callers are game-ui				layout		
-0066D614	376	unmatched		unknown	no evidence						
+0066D544	208	honest	src/work8/lead/matched_1020/0066D544_replace_weak2tmpl_1127.cpp	game-ui	callers: all 48 callers are game-ui	src/game/common/state_mgr.h StateMgr::changeState (the file select list's two machines)	file_list		layout		
+0066D614	376	unmatched		unknown	no evidence	src/game/common/file_select_list.cpp setUp (the set-up of each of the two state machines)	file_list,title_made				
 0066D78C	324	honest	src/work8/opus_fam/a1/006563C8.cpp	game-ui	callers: all 10 callers are game-ui				layout		
 0066D8D0	344	no_source		unknown	no evidence						
 0066DA28	324	honest	src/work8/opus_fam/a1/006563C8.cpp	game-ui	callers: all 6 callers are game-ui				layout		
