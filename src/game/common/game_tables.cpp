@@ -32,6 +32,7 @@ constexpr uint32_t kEffectPoints = 0x006B4D88;
 constexpr uint32_t kStageInRows = 0x006A3490;
 constexpr uint32_t kStageOutRows = 0x006A3630;
 constexpr uint32_t kHeightScales = 0x006A36AC;
+constexpr uint32_t kDefaultShadowLinks = 0x00694940;
 constexpr uint32_t kActorGroups = 0x00693A60;
 constexpr uint32_t kActorModelCounts = 0x00693CE0;
 constexpr uint32_t kEntryIds = 0x0069E248;
@@ -267,6 +268,7 @@ bool loadGameTables(const uint8_t* code, std::size_t size) {
         const uint8_t* p = code + (kFlagBits - kCodeBase + 2 * i);
         gTables.flagBits[i] = static_cast<uint16_t>(p[0] | p[1] << 8);
     }
+    std::memcpy(gTables.defaultShadowLinks, code + (kDefaultShadowLinks - kCodeBase), sizeof gTables.defaultShadowLinks);
     loadStageRows(code, kStageInRows, gTables.stageInRows, 13);
     loadStageRows(code, kStageOutRows, gTables.stageOutRows, 3);
     if (!loadSoundNames(code, size) || !loadRoomMusicNames(code, size) || !loadEffectPoints(code) ||

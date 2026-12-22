@@ -338,6 +338,8 @@ public:
     // 0x003F8500: the function for `index` of the eight at +0x4C0 (an index of 8 or more, as a signed 64-bit number,
     // is ignored).
     void setSlotWord(int64_t index, SlotHandler handler);
+    // 0x003F7D78 (0x003F7D70 from the holder): every emitter, particle and set made free and every list emptied, at once.
+    void clear();
 
     uint8_t ready = 0;                   // +0x004
     EffectHeap* heap = nullptr;          // +0x008

@@ -40,6 +40,8 @@ struct Object00709DF8 {
     Object00709DF8Part14* m14 = nullptr;   // +0x14
     Room room;                              // +0x18: the room the game is in
     Room room30;                            // +0x30: the room a dungeon's course sets (0x001BAD4C)
+    uint8_t m60 = 0;                        // +0x60: either set, no scene is asked for (0x0014AA1C)
+    uint8_t m61 = 0;                        // +0x61
 
     static Object00709DF8* sInstance;   // 0x00709DF8
 };

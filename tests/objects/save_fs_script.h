@@ -22,8 +22,9 @@ public:
     std::vector<std::string>* calls = nullptr;
     std::map<std::string, std::vector<uint8_t>> files;
     std::map<char, std::deque<uint32_t>> queue;
+    uint32_t info[3] = {4, 1, 1};   // what the archive says it was formatted with: files, directories, duplicate data
 
-    // 'bfs', 'bfpoke', 'bfcrc' and 'bftrunc' (save_fs_script.py)
+    // 'bfs', 'bfinfo', 'bfpoke', 'bfcrc' and 'bftrunc' (save_fs_script.py)
     void op(const std::string& kind, std::stringstream& words) {
         std::string path;
         if (kind == "bfs") {
@@ -32,6 +33,11 @@ public:
             uint32_t code;
             while (words >> std::hex >> code)
                 queue[tag[0]].push_back(code);
+            return;
+        }
+        if (kind == "bfinfo") {
+            for (uint32_t& v : info)
+                words >> std::hex >> v;
             return;
         }
         words >> path;
@@ -65,6 +71,16 @@ public:
     uint32_t format(uint32_t files_, uint32_t directories, bool duplicate) override {
         log("ff:" + hex(files_) + "," + hex(directories) + "," + hex(duplicate));
         return take('f');
+    }
+    uint32_t describe(uint32_t* files_, uint32_t* directories, bool* duplicate) override {
+        log("fi:");
+        const uint32_t code = take('i');
+        if (!(code >> 31)) {
+            *files_ = info[0];
+            *directories = info[1];
+            *duplicate = info[2] != 0;
+        }
+        return code;
     }
     uint32_t commit(const char* name) override {
         log("fc:" + std::string(name));

@@ -79,7 +79,7 @@ import gpumem_run  # noqa: E402
 import ctr_kernel  # noqa: E402
 
 ROOT = native.ROOT
-GAME = ['src/game/app/app_framework.cpp', 'src/game/app/engine_singleton.cpp', 'src/game/app/game_input.cpp', 'src/game/app/game_threads.cpp', 'src/game/app/save_thread.cpp', 'src/game/app/save_data.cpp', 'src/game/common/crc_table.cpp', 'src/game/app/main_singletons.cpp', 'src/game/app/resource_root.cpp',
+GAME = ['src/game/app/app_framework.cpp', 'src/game/app/engine_singleton.cpp', 'src/game/app/game_input.cpp', 'src/game/app/game_threads.cpp', 'src/game/app/save_thread.cpp', 'src/game/app/save_data.cpp', 'src/game/app/streetpass.cpp', 'src/game/common/crc_table.cpp', 'src/game/app/main_singletons.cpp', 'src/game/app/resource_root.cpp',
         'src/game/common/mem_copy.cpp', 'src/game/common/not_ported.cpp', 'src/game/graphics/display.cpp', 'src/game/graphics/gpu_memory.cpp',
         'src/game/graphics/gpu_start.cpp', 'src/game/graphics/gx_allocator.cpp', 'src/game/sdk/ctr_host.cpp', 'src/game/sdk/kernel.cpp',
         'src/game/sdk/os_sync.cpp',
@@ -115,7 +115,7 @@ CLI_SOURCES = ['tests/objects/startup_cli.cpp', 'tests/objects/tasks_image.cpp',
                'tests/objects/byaml_ops.cpp', 'tests/objects/course_ops.cpp', 'tests/objects/stage_ops.cpp'] + GAME
 SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_image.h', 'tests/objects/asset_image.h', 'tests/objects/bch_image.h', 'tests/objects/instance_image.h', 'src/game/sead/delegate.h',
                          'tests/objects/block_compare.py', 'tests/objects/startup_run.py', 'tests/objects/build_cache.py', 'tests/native/quiet_faults.h', 'tests/objects/objects_run.py',
-                         'src/game/app/app_framework.h', 'src/game/app/engine_singleton.h', 'src/game/app/game_input.h', 'src/game/app/game_threads.h', 'src/game/app/save_data.h', 'src/game/common/crc_table.h', 'src/game/app/main_singletons.h',
+                         'src/game/app/app_framework.h', 'src/game/app/engine_singleton.h', 'src/game/app/game_input.h', 'src/game/app/game_threads.h', 'src/game/app/save_data.h', 'src/game/app/streetpass.h', 'src/game/common/crc_table.h', 'src/game/app/main_singletons.h',
                          'src/game/app/resource_root.h', 'src/game/common/not_ported.h', 'src/game/common/object_00709df8.h',
                          'src/game/common/world_objects.h', 'src/game/demo/demo.h', 'src/game/crt/runtime_leaves.h',
                          'src/game/common/bit_flags.h', 'src/game/globals/globals.h',
@@ -138,7 +138,7 @@ SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_ima
                          'src/game/sead/mathf.h', 'src/game/common/game_tables.h', 'src/game/actor/actor_names_0x005D0FF8.inc', 'src/platform/system/float_mode.h', 'tests/objects/game_tables_env.h', 'src/crt/arm_arith.h', 'src/crt/arm_float.h',
                          'tests/objects/startup_inputprep.py', 'tests/objects/inputprep_image.h',
                          'src/game/graphics/viewport.h', 'src/game/graphics/bch_file.h', 'src/game/graphics/bch_model.h', 'src/game/graphics/model_instance.h', 'src/game/graphics/draw_item.h', 'src/game/graphics/bch_animation.h', 'src/game/graphics/render_mgr.h', 'src/game/graphics/holder_2330f8.h', 'src/game/graphics/holder_50450c.h', 'src/game/common/object_0070b850.h', 'src/game/common/object_0070b898.h', 'src/game/graphics/res_font.h', 'src/game/graphics/font_holder.h', 'src/game/input/pause_menu.h', 'src/game/graphics/shader_holder.h', 'src/game/graphics/shadow_shapes.h', 'src/game/actor/actor_profile.h', 'src/game/graphics/scene_env.h', 'src/game/graphics/asset_singleton.h',
-                         'src/game/engine/viewport_math.h', 'tests/objects/startup_calc.py', 'tests/objects/calc_ops.h', 'tests/objects/startup_fade.py', 'tests/objects/fade_ops.h', 'tests/objects/startup_layout_anim.py', 'tests/objects/layout_anim_ops.h', 'tests/objects/startup_render.py', 'tests/objects/render_image.h', 'tests/objects/render_ops.h', 'tests/objects/e_ops.h', 'tests/objects/e_image.h', 'src/game/graphics/holder_2c3034.h', 'src/game/message/lms.h', 'src/game/message/msg_mgr.h', 'src/game/sead/str_tree_map.h', 'tests/objects/str_tree_image.h', 'src/game/graphics/text_writer.h', 'src/game/graphics/font_drawer.h', 'src/game/graphics/font_text_draw.h', 'src/game/graphics/color_pack.h', 'src/game/sdk/gx_command_call.h', 'src/game/layout/text_box.h',
+                         'src/game/engine/viewport_math.h', 'tests/objects/startup_calc.py', 'tests/objects/calc_ops.h', 'tests/objects/startup_fade.py', 'tests/objects/fade_ops.h', 'tests/objects/startup_layout_anim.py', 'tests/objects/layout_anim_ops.h', 'tests/objects/startup_first.py', 'tests/objects/first_ops.h', 'tests/objects/startup_render.py', 'tests/objects/render_image.h', 'tests/objects/render_ops.h', 'tests/objects/e_ops.h', 'tests/objects/e_image.h', 'src/game/graphics/holder_2c3034.h', 'src/game/message/lms.h', 'src/game/message/msg_mgr.h', 'src/game/sead/str_tree_map.h', 'tests/objects/str_tree_image.h', 'src/game/graphics/text_writer.h', 'src/game/graphics/font_drawer.h', 'src/game/graphics/font_text_draw.h', 'src/game/graphics/color_pack.h', 'src/game/sdk/gx_command_call.h', 'src/game/layout/text_box.h',
                          'src/game/effect/effect_heap.h', 'src/game/effect/effect_system.h', 'src/game/effect/effect_tables.h',
                          'src/game/crt/float_to_s64.h', 'src/crt/game_sine.h', 'tests/objects/startup_effect.py',
                          'tests/objects/effect_ops.h',
@@ -201,7 +201,10 @@ NOT_PORTED = [0x0049F6F4,
               0x0014B788, 0x0014C804,   # the render task's slots +0x60 and +0x68 (task_scene.cpp)
               # what its calc calls: all that is drawn, the lights, the effects, the scene, 0x0070BD68's, the interface
               0x001315B8, 0x0016AAAC, 0x004C8F04, 0x001B9410, 0x004AB57C,
-              0x0025D9A0,   # the first scene's prepare (scene_tasks.cpp)
+              0x002DF790,   # the first scene's own prepare, past the StreetPass object (scene_tasks.cpp)
+              0x0037B224, 0x0037AFC4,   # its states Preparing and Ask entered (scene_tasks.cpp)
+              0x005826A4, 0x00297974, 0x00152CB4, 0x0029FB90,   # the StreetPass object's (streetpass.cpp)
+              0x004EB6BC, 0x00109630,   # a scene asked for: the music told, a task's slot +0x18 (engine_singleton.cpp)
               0x00167E48, 0x00167588,   # a text box's words from the message files, and its message set (layout_holder.cpp)
               0x00166CF4, 0x001678B8,   # an animation's shares bound, a "Localize" picture's texture (layout_holder.cpp)
               0x00402110, 0x00402B98, 0x00403848, 0x005036A0, 0x0067F578,   # drawing no layout asks for (drawer*.cpp)
@@ -221,11 +224,11 @@ LITERALS = ['sead::RootCalc', 'sead::SysCalc', 'sead::AppCalc', 'sead::TopRootDr
             'sead::TopAppDraw', 'sead::TopAppDrawFinal', 'sead::BtmRootDraw', 'sead::BtmSysDraw', 'sead::BtmAppDraw',
             'sead::BtmAppDrawFinal', 'sead::RightRootDraw', 'sead::RightSysDraw', 'sead::RightAppDraw',
             'sead::RightAppDrawFinal', 'Prepare Thread', 'NullFader', 'NullFaderTask', 'calcCore_', 'BackgroundLoad',
-            'Save', 'GameCoin', 'Culling']
+            'Save', 'GameCoin', 'Culling', 'Cross', 'TaskFileFormatCheck']
 # Texts that follow code without a zero byte before them, and the game threads' names (in their makers' literal pools;
 # "Save" is also elsewhere).
 TEXT_AT_CODE = {'NullFaderTask': 0x0048E904, 'calcCore_': 0x0048E38C, 'BackgroundLoad': 0x003AE98C, 'Save': 0x0025D4E4,
-                'GameCoin': 0x0034B328, 'Culling': 0x0025EE3C}
+                'GameCoin': 0x0034B328, 'Culling': 0x0025EE3C, 'Cross': 0x00297A6C, 'TaskFileFormatCheck': 0x0037B6B8}
 # A 0x80-byte create argument copied from main's stack keeps what the stack held in its padding (the bytes after the
 # first, those after each entry's three, the three after +0x78): the test leaves them out.
 ARG_RESIDUE = [1, 2, 3] + [8 + 0x14 * e + 0x13 for e in range(4)] + [0x79, 0x7A, 0x7B]
@@ -1071,6 +1074,10 @@ class _Original:
 
     def op(self, op):
         """One operation: its answer and the heaps whose trees the state lists (and whether the framework goes in)."""
+        if op.startswith('rzq '):   # another op, its blocks not compared (startup_first.py)
+            got = self.op(op[4:])
+            self.bl = ''
+            return got
         kind, _, rest = op.partition(' ')
         n = int(rest, 16) if rest and (kind in 'RFMTnxvqledD' or kind == 'sound' and rest != 'again') else 0
         if kind == 'main':
@@ -1130,7 +1137,7 @@ class _Original:
         if kind in ('ihook', 'iprep', 'idel', 'icalc', 'istick', 'ibound', 'irep', 'iclamp', 'iatan', 'ymake', 'ybuf', 'yen', 'yreg',
                     'ydel', 'ysize'):   # startup_inputprep.py
             return self.iprep.op(kind, rest)
-        if kind in ('bsing', 'bdel', 'bheap', 'bsave', 'bsagain', 'bsdel', 'brand', 'bcfg', 'bcfgset', 'bcoinset', 'bprep', 'bwake', 'bresume', 'bquit', 'bsend', 'bsleep', 'bask', 'bspend', 'bunpark', 'bbusy', 'bcoin', 'btdel', 'btfree', 'bsv', 'bsfill', 'bsput', 'bfs', 'bfpoke', 'bfcrc', 'bftrunc', 'bev', 'binv', 'bfake', 'brec', 'bagain', 'bcur', 'bany0', 'bmake', 'bnomgr', 'bperm0', 'bsplit', 'bfind', 'bunreg', 'blis', 'brecf', 'brfind', 'bslot'):   # startup_boot.py
+        if kind in ('bsing', 'bdel', 'bheap', 'bsave', 'bsagain', 'bsdel', 'brand', 'bcfg', 'bcfgset', 'bcoinset', 'bprep', 'bwake', 'bresume', 'bquit', 'bsend', 'bsleep', 'bask', 'bspend', 'bunpark', 'bbusy', 'bcoin', 'btdel', 'btfree', 'bsv', 'bsopen', 'bsstep', 'bsfill', 'bsput', 'bfs', 'bfinfo', 'bfpoke', 'bfcrc', 'bftrunc', 'bev', 'binv', 'bfake', 'brec', 'bagain', 'bcur', 'bany0', 'bmake', 'bnomgr', 'bperm0', 'bsplit', 'bfind', 'bunreg', 'blis', 'brecf', 'brfind', 'bslot'):   # startup_boot.py
             return self.boot.op(kind, rest)
         if kind == 'noalloc':   # the framework's creation argument without the graphics allocator
             self.put(self.u32(FRAMEWORK) + 0x8C, 0)
@@ -1913,12 +1920,13 @@ def ours(exe, head, ops, what):
         raise OursHangs('%s: our side did not end in %g s and was stopped, %s' % (what, OURS_SECS, at)) from None
 
 
-def run(c, name, cases, waive=(), functions=None, dead=()):
+def run(c, name, cases, waive=(), functions=None, dead=(), start=()):
     """cases: [(answers, ops)] or [(answers, ops, stop)], `stop` where the original must stop ('notported@<hex>',
     'fault@<hex>', or None for no stop at all), or 'ours@<hex>': the original runs on and ours stops at its last op with
     originalFaults naming <hex> (a FIX (A) stop where the original reads on past our data). Ops after a fault are
     dropped. Coverage of FUNCTIONS is checked over all of them; `dead`: waived too, as what no input can make the original
-    do, so a case that does one fails."""
+    do, so a case that does one fails. `start`: ops most cases begin with: the state after them is kept too, and the
+    cases that begin with them go on from it."""
     from unicorn import UC_HOOK_CODE
     from unicorn import arm_const as A
     # A Uc of its own, not the one the process shares: its first state is a brand-new boot's, with nothing run before.
@@ -1959,6 +1967,8 @@ def run(c, name, cases, waive=(), functions=None, dead=()):
                     '%s case %d: the original stopped at %s, not %s' % (name, i, fault, cases[i][2]))
         r = ours(exe, header(answers), done, '%s case %d' % (name, i))
         got = r.stdout.splitlines()
+        if ours_stop and len(got) == len(lines) and got[-1].startswith('fault@' + cases[i][2].partition('@')[2] + ';'):
+            got.pop()   # the state at our stop: the original ran on, so there is nothing to compare it with
         what = '%s case %d (%s; %s)' % (name, i, header(answers).splitlines()[0], ' '.join(done[-3:]))
         for j, (w, g) in enumerate(zip(lines, got)):
             w, _, w_blocks = w.partition(' | BL ')   # the blocks: values and marks compared (block_compare.py)
@@ -2040,12 +2050,17 @@ def run(c, name, cases, waive=(), functions=None, dead=()):
     # must give back exactly the state its snapshot recorded; and SNAPSHOT_CHECKS of the cases run from a snapshot also
     # run as a boot in a brand-new Uc, where the two must leave the same lines, stop, memory, registers and test-side
     # state. They are the cases with the fewest ops (a reference reruns the whole case), the later first: a restore
-    # after more cases has more to undo.
+    # after more cases has more to undo. The snapshot is after main and `start` for a case that begins with `start`.
+    start = list(start)
+
+    def first_ops(case):
+        return start if start and list(case[1][:len(start)]) == start else []
+
     seen_keys, from_snapshot = set(), []
     for i, case in enumerate(cases):
         if case[1] and case[1][0].startswith('S'):
             continue
-        key = repr(sorted(case[0].items()))
+        key = repr((sorted(case[0].items()), first_ops(case)))
         if key in seen_keys:
             from_snapshot.append((len(case[1]), -i))
         seen_keys.add(key)
@@ -2061,21 +2076,22 @@ def run(c, name, cases, waive=(), functions=None, dead=()):
                 fault = play(list(ops), lines, done)
                 compare(i, answers, done, lines, fault)
                 continue
-            key = repr(sorted(answers.items()))
+            begin = first_ops(case)
+            key, ops = repr((sorted(answers.items()), begin)), ops[len(begin):]
             if key not in snapshots:
                 pristine.restore(orig)
                 orig.fresh(answers)
                 lines, done = [], []
-                fault = play(['main'], lines, done)
+                fault = play(['main'] + begin, lines, done)
                 while len(snapshots) >= SNAPSHOTS_KEPT:
                     del snapshots[next(iter(snapshots))]
-                snapshots[key] = (list(lines), fault, None if fault else _Snapshot(orig, A))
+                snapshots[key] = (list(lines), list(done), fault, None if fault else _Snapshot(orig, A))
                 if not fault:
                     fault = play(list(ops), lines, done)
                 compare(i, answers, done, lines, fault)
                 continue
-            main_lines, main_fault, snap = snapshots[key]
-            lines, done = list(main_lines), ['main']
+            main_lines, main_done, main_fault, snap = snapshots[key]
+            lines, done = list(main_lines), list(main_done)
             if main_fault:
                 compare(i, answers, done, lines, main_fault)
                 continue
@@ -2086,7 +2102,7 @@ def run(c, name, cases, waive=(), functions=None, dead=()):
             fault = play(list(ops), lines, done)
             if i in guarded:
                 after = _digest(orig.uc, A, orig, cover)
-                r_lines, r_fault, r_done, r_after = reference(answers, ops)
+                r_lines, r_fault, r_done, r_after = reference(answers, begin + list(ops))
                 apart = _digest_differs(after, r_after)
                 j = next((j for j, (x, y) in enumerate(zip(lines, r_lines)) if x != y), None)
                 if j is not None:

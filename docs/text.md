@@ -94,6 +94,11 @@ list of pieces (the drawer's +0x618): of the 9 functions that store at that offs
 Texts the game sets while it runs (messages, counts, names) were not followed: only the texts in the layout files are
 drawn by the tests. The menus that set them are to be checked when they are ported.
 
+Two of the words a text is drawn from keep bits of whatever lay in the heap before them: a material's capacity word
+(0x00406660, from bit 17) and a texture map's setting word (0x00404FBC, from bit 18). The original never sets those
+bits, and ours never reads them; the binary was not searched for other readers. In the run over every layout below,
+four layouts differed in them, and in nothing else.
+
 ## How it is tested
 
 `startup_text_box` builds layouts on both sides and compares every byte they write: real layouts of the dump, real

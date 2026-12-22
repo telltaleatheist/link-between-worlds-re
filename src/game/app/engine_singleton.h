@@ -12,6 +12,7 @@
 #include "game/sead/list.h"
 #include "game/sead/safe_string.h"
 #include "game/sead/singleton.h"
+#include "game/sead/task.h"
 
 namespace sead {
 class Heap;
@@ -109,6 +110,20 @@ public:
     // 0x0014ADB4, from the root task's enter: the first scene's task ("TaskFileFormatCheck") asked for, with the fader
     // set's first fader when it is free, the first listener told of it.
     void startFirstScene();
+    // 0x0014A70C: +0x20 and, on a change, the framework's +0x70 set to `on`.
+    void setM20(uint8_t on);
+    // 0x0014A814: +0x21 and, on a change, the top screen's display mode (0x00103198) set to `second`.
+    void setSecondDisplayMode(uint8_t second);
+    // 0x0014A980: the framework's +0x18B set to `on`.
+    void setM18B(uint8_t on);
+    // 0x0014ABEC: the scene after the first (0x00688340's task) asked for with fader 0.
+    void requestNextScene();
+    // 0x0014AA1C: the scene of class `id` asked for, the current one (+0x28) fading out by fader `fader` of the set. Some
+    // scenes have a fader of their own: 5 for the classes 0x00688308 and 0x00688378; 14 for 0x00688340 while no task of
+    // class 0x00688254 runs. True once asked: +0x28 is null until the new scene runs, and the sound system is told
+    // (0x004EB6BC, not ported). False, with nothing changed, while the object at 0x00709DF8 has +0x60 or +0x61 set, with
+    // no current scene, or with a fader of the set at work; false too when the fade cannot start.
+    bool requestScene(const sead::TaskClassId& id, int32_t fader);
     // 0x0014A728: the three game threads made in the root task's first heap (current meanwhile, when it has one),
     // each started and then told to wait after its work.
     void makeThreads(sead::TaskBase* rootTask);
@@ -118,12 +133,12 @@ public:
     sead::TaskMgr* m18 = nullptr;      // +0x18: the root task's task manager
     sead::Framework* m1C = nullptr;    // +0x1C: the framework (the task manager's +0x20)
     uint8_t m20 = 1;         // +0x20
-    uint8_t m21 = 0;         // +0x21
+    uint8_t m21 = 0;         // +0x21: the top screen's second display mode asked for
     uint8_t m22 = 0;         // +0x22
     uint8_t m23 = 0;         // +0x23
     uint8_t m24 = 1;         // +0x24
     uint8_t m25 = 0xFE;      // +0x25
-    sead::TaskBase* m28 = nullptr;   // +0x28: the first scene's task
+    sead::TaskBase* m28 = nullptr;   // +0x28: the current scene's task
     BootLocale locale;       // +0x2C
     sead::TaskSlot<EngineSingleton> listenerA;   // +0x10B0: told of the first scene's task
     EngineListener<sead::Delegate<EngineSingleton>> listenerB;   // +0x10EC: registered at the end

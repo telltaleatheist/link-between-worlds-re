@@ -45,7 +45,7 @@ CASES = [
     # the set with all its own faders: each made ready (0x0014A354), with its class's steps
     (UI + ['rm1c 1', 'fset 1'] + [o for i in range(15) for o in ('fsgo %x 0' % i, 'fsgo %x fffffff8' % i)], None),
     # the first scene asked for with its real fader (0x0014ADB4), then made, to the stop at its prepare
-    (UI + ['rm1c 1', 'fset 1', 'fdrop', 'rfirst', 'rfirst', 'rbefore', 'lsleep 1'], 'notported@25d9a0'),
+    (UI + ['rm1c 1', 'fset 1', 'fdrop', 'rfirst', 'rfirst', 'rbefore', 'lsleep 1'], 'fault@1323a8'),
 ]
 # A real fader's calc (0x0048DD08) in each state, below, at and past the state's last step, alone and between two tasks,
 # in two ways of changing them.

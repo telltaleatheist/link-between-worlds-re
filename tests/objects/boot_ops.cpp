@@ -306,7 +306,7 @@ bool bootOp(const std::string& text, sead::Heap* root, std::vector<std::string>&
             c.u32(8, 0);
             image_used = true;
         }
-    } else if (op == "bsfill" || op == "bsput" || op == "bfs" || op == "bfpoke" || op == "bfcrc" || op == "bftrunc") {
+    } else if (op == "bsfill" || op == "bsput" || op == "bfs" || op == "bfinfo" || op == "bfpoke" || op == "bfcrc" || op == "bftrunc") {
         albw::SaveData* s = albw::SaveData::sInstance;
         if (op == "bsfill" && s) {
             uint8_t* b = saveBytes(*s);
@@ -323,7 +323,7 @@ bool bootOp(const std::string& text, sead::Heap* root, std::vector<std::string>&
         }
     } else if (op == "bwake" || op == "bresume" || op == "bquit" || op == "bsend" || op == "bsleep" || op == "bask" ||
                op == "bspend" || op == "btdel" || op == "btfree" || op == "bunpark" || op == "bbusy" || op == "bcoin" ||
-               op == "bsv") {
+               op == "bsv" || op == "bsopen" || op == "bsstep") {
         // the game threads after the prepare: woken, resumed, told to quit, sent a message, run while main sleeps,
         // asked for coins, destroyed, unparked, put in or out of the busy array; or the coin library's answers set
         albw::EngineSingleton* e = albw::EngineSingleton::sInstance;
@@ -363,6 +363,12 @@ bool bootOp(const std::string& text, sead::Heap* root, std::vector<std::string>&
             } else if (op == "bcoin") {   // i is the read's result; then its count, the spend's result and count
                 gCoins.v[0] = uint32_t(i);
                 words >> std::hex >> gCoins.v[1] >> gCoins.v[2] >> gCoins.v[3];
+            } else if (op == "bsopen") {   // i not 0: with no thread
+                albw::SaveData* s = albw::SaveData::sInstance;
+                s->open(i ? nullptr : e->save);
+                answer = hex(s->thread == e->save);
+            } else if (op == "bsstep") {
+                albw::SaveData::sInstance->step();
             } else if (op == "bsv") {   // Save asked for state i through its request
                 albw::SaveThread* s = e->save;
                 bool got = false;

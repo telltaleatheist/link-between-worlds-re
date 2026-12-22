@@ -15,6 +15,8 @@ class Heap;
 
 namespace albw {
 
+class SaveThread;
+
 // 0x40 bytes, made by 0x00320B3C: its first twelve words cleared, the rest left as the heap had them.
 struct SaveEntry40 {
     void init();   // 0x00320B3C
@@ -50,6 +52,8 @@ struct SaveFiles {
     // 0xDEAD) from the global generator, each slot a new game with its id, its other parts cleared, +0x1600 set and
     // bit 3 of its word at +0x440C set; the common part cleared, 4 in its first word, its CRC at +0x1FC.
     void makeNew();
+    // 0x0029383C: each slot's byte at +0x1600 set.
+    void markSlots();
 
     SaveSlot slots[3];       // +0x0000
     uint8_t common[0x200];   // +0x420C: left as the heap had it
@@ -77,13 +81,21 @@ public:
     // slot set from its index.
     SaveData(sead::Heap* disposerHeap, uint32_t address3ds);
 
-    uint32_t m10;              // +0x10: 0
+    // 0x004C36DC, from the first scene's enter. The first time: `thread_` kept, then the archive's description asked for,
+    // and the status 3 (mount) when it is the game's own format, else 2 (format). Later: +0x9B8 cleared, the status 4
+    // (load) when the saves were read before (+0x9BA) and nothing is going on (a status of 0 or 1), and every slot marked.
+    void open(SaveThread* thread_);
+    // 0x004C4110, each frame of the start's scenes: what the status asks for asked of the Save thread, or its answer taken
+    // (docs/saves.md, "The status").
+    void step();
+
+    SaveThread* thread;        // +0x10: null until the first open
     SaveSlot* current;         // +0x14: &files.slots[currentIndex]
     SaveEntry40 entries[32];   // +0x18
     uint8_t m818[0x1A0];       // +0x818: left as the heap had them
-    uint8_t m9B8[4];           // +0x9B8: 0
+    uint8_t m9B8[4];           // +0x9B8: 0; +0x9B9 set once the saves are read, which clears +0x9BA
     uint32_t currentIndex;     // +0x9BC: 0
-    uint32_t m9C0;             // +0x9C0: 0
+    uint32_t m9C0;             // +0x9C0: 0; the status
     uint8_t m9C4;              // +0x9C4: 0
     uint32_t m9C8;             // +0x9C8: 0
     SaveFiles files;           // +0x9CC

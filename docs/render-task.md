@@ -671,8 +671,27 @@ it sets the engine's +0x25 to 1 and the +0x16 of the singleton at `0x00712588`.
 | cState_Deleted | `0x0037B1E0` | `0x0037AF94` |
 | cState_DeleteEnd | `0x0037B214` | `0x0037B0E8` |
 
-None has an exit. Deleting's enter does nothing. The other handlers, the prepare (`0x0025D9A0`) and the other slots are not ported: each stops the program.
-`startup_first_scene` compares the task's blocks and the request, up to the stop at the prepare.
+None has an exit. Deleting's enter does nothing. Wait's two are ported; the others are not, and each stops the program.
+
+What the task does, through its base:
+
+- **Prepare** (`0x0025D9A0`): the resource root's scene slot opened anew with three heaps in it, the render singleton
+  started again, the scene's own prepare, then the task's heap shrunk to what it holds. The scene's own
+  (`0x0037AFFC`) makes the StreetPass object (docs/streetpass.md) and makes two sound calls, then goes to Wait.
+- **Enter** (`0x0025D994`): the save data opened (docs/saves.md, "The status"), and the top screen's second mode set.
+- **Each frame** (`0x0025D920`): the state's handler. Wait lets six frames pass, then asks for the next scene each frame.
+- **The next scene asked for** (`0x0014ABEC`, `0x0014AA1C`): refused with no current scene, with no fader free, or
+  with a flag of the object at `0x00709DF8` set. Else the manager is asked to fade from this task to the new one.
+- **Exit** (`0x0025D92C`): the effects cleared, the resource root's scene slot closed.
+
+**Where it stops.** The whole start stops in the scene's prepare at the first default Shadow Link's name, which is
+looked up by its label (`0x005826A4`). Past that the prepare stops at its first sound call (`0x002DF790`). A scene past its
+prepare, which the tests set up, stops as the next scene is asked for, where the music is told (`0x004EB6BC`).
+
+The tests: `startup_first_scene` compares the task as it is made and the request; `startup_first_scene_slots` the prepare,
+the exit and what they and the request for the next scene call; `startup_first_scene_start` the whole start up to the
+stop, then the scene's enter and frames, the saves at work behind them, with made-up saves.
+
 What the states do, and what the game checks, asks and deletes in a save here: docs/first-scene.md.
 
 ### The singleton at `0x0070A500` (0x29C bytes)

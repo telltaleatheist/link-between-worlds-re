@@ -181,5 +181,26 @@ void EffectSystem::setUp(EffectHeap* heap_, const EffectConfig& config) {
     ready = 1;
 }
 
+// 0x003F7D78
+void EffectSystem::clear() {
+    for (EmitterSlot*& head : emitterLists)
+        head = nullptr;
+    mem_clear(block120, sizeof block120);
+    mem_clear(block220, sizeof block220);
+    for (SetSlot*& head : setLists)
+        head = nullptr;
+    for (int32_t i = 0; i < emitterMax; ++i)
+        emitters[i].handler = nullptr;
+    for (int32_t i = 0; i < particleMax; ++i)
+        particles[i].data = nullptr;
+    for (int32_t i = 0; i < setMax; ++i)
+        sets[i].data = nullptr;
+    for (int32_t i = 0; i < slotsC; ++i)
+        slots288[i].m04 = 0;
+    m474 = 0;
+    emitterCount = emitterMax;
+    m330 = 0;
+}
+
 }  // namespace effect
 }  // namespace albw

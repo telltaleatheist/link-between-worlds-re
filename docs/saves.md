@@ -111,6 +111,21 @@ mount that succeeds straight on to the load.
   are not looked at, so a slot that cannot be opened is written through a handle of 0; the common file's open in state 5 is
   not looked at either.
 
+### The status (`SaveData::open` and `step`, ALBW-299)
+
+The save data's +0x9C0 says what is to be done with the files, and nothing else tells the scenes.
+
+- **Opened** (`0x004C36DC`), from the first scene's enter. The first time it keeps the Save thread and asks the archive for
+  its description: status 3 (open) when it is the game's own, else 2 (format). Any later time it asks for a load
+  (status 4) when +0x9BA is set and nothing runs, and sets each slot's byte at +0x1600.
+- **Each frame** (`0x004C4110`): 2, 3, 4, 7 and 8 ask the thread (the table is in docs/first-scene.md) and go to 5, or 9 for the two
+  writes, once it takes the request; while it is busy they stay. 6 and 10 are the thread's answers, and go to 1.
+- FIX (A): with no thread, and at 10 with a current slot past the third, ours stops where the original goes through null or
+  past the slots.
+
+`startup_save_open` compares both, with a good save, none, and each file damaged, and sets by hand the statuses no start
+reaches.
+
 ### How the console's save archive behaves (from the above, and what we assume)
 
 The game writes, flushes and commits after every save; it never reads back a file it has just written without committing first
@@ -281,7 +296,7 @@ committed goes too.
 
 | what the game formats for | what ours answers |
 |---|---|
-| the archive's description (`0x003C7DEC`, asked by `0x004C36DC`) failing, or not 4 files, 1 directory and duplicate data | always those values, whatever the folder's state (`GameSaveFs::describe`; the caller is not ported) |
+| the archive's description (`0x003C7DEC`, asked by `0x004C36DC`) failing, or not 4 files, 1 directory and duplicate data | always those values, whatever the folder's state (`GameSaveFs::describe`) |
 | a mount failing with description 0x154 to 0x18F (`0x0025C4BC`) | a media error (240) for every failure, which is fatal |
 | a create failing with 0x186 to 0x18F (`0x0025CF08`, `0x006522F4`) | not found, already exists, not enough space or a media error: 120, 190, 205 or 240 |
 

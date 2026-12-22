@@ -1,4 +1,4 @@
-// The game's save archive on a PC: the thirteen nn::fs calls the Save thread makes (src/game/sdk/save_fs.h), answered
+// The game's save archive on a PC: the fourteen nn::fs calls the game's saves make (src/game/sdk/save_fs.h), answered
 // over the save store (save_store.h), whose atomic commit keeps the previous save whole when a write fails
 // (FIX (A), docs/fixes.md; docs/saves.md, "The game's file calls on a PC").
 //   * The archive is the store's folder; a path is "data:/<name>" and only the archive's root is used.
@@ -45,7 +45,7 @@ public:
     void checkReady() override {}
     // 0x003C7DEC: the archive as its format made it. The first scene (0x004C36DC) formats, asking nobody, on a failure or
     // any other values, so this never fails, whatever the folder's state: the mount after it reports that.
-    uint32_t describe(uint32_t* files, uint32_t* directories, bool* duplicate) const;
+    uint32_t describe(uint32_t* files, uint32_t* directories, bool* duplicate) override;
 
     SaveStore& store() { return store_; }
     size_t openFiles() const { return open_.size(); }

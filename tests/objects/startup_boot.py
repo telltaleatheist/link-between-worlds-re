@@ -45,6 +45,8 @@
                  request (0x0025D3D8, 0x0025D328, 0x0025D430, 0x0025D380, 0x0025C464); the answer is the request's. Save's
                  file calls are answered by the tests' archive (tests/objects/save_fs_script.py) from the first thread op
                  on, and nn::err's fatal error (0x0010AC24) stops both sides with its result
+  'bsopen n'     the save data opened (0x004C36DC) with Save (n not 0: with no thread); whether it keeps Save (+0x10)
+  'bsstep'       the save data's status step (0x004C4110)
                  once 'bsfill' has run, the save data from +0x9B8 to its end and the global random generator's state
                  are compared whole after each of these
   'btfree'       BackgroundLoad destroyed and given back through slot +0x04 (0x003AEAAC), after it ended
@@ -53,7 +55,8 @@
                  back), the busy array and its flag, the parked list and its lock compared
   'bsfill'       the save data from +0x9B8 to its end filled with a pattern (byte i is i * 0x3B + 0x11), not compared
   'bsput o b...' the bytes b written in the save data at +o (0x9B8 or more), not compared
-  'bfs t c...'   results c queued for the archive's calls of letter t; 'bfpoke p o b...' bytes b written in its file p
+  'bfs t c...'   results c queued for the archive's calls of letter t; 'bfinfo f d u' the archive described from now on
+                 as made with f files, d directories and duplicate data or not (4, 1, 1 until then); 'bfpoke p o b...' bytes b written in its file p
                  at o; 'bfcrc p o n' the CRC-32 of p's bytes o to o + n written after them; 'bftrunc p n' p cut to n
                  bytes (save_fs_script.py)
   'brand a b c d'  0x0049BB88 on the global random generator with the four words; its state compared
@@ -75,11 +78,12 @@ ENGINE, LISTENERS, ROOT_PTR = 0x00712468, 0x0079DB94, 0x00712538
 FRAMEWORK = 0x00714FA8   # the framework (its task manager at +0x1C)
 SAVE, CRC_TABLE, CRC_READY, RANDOM = 0x00711DE8, 0x0079D790, 0x00714E80, 0x00715388
 SAVE_MAKE, RANDOM_INIT = 0x004C3914, 0x0049BB88
+SAVE_OPEN, SAVE_STEP = 0x004C36DC, 0x004C4110
 READ_SETTINGS, PREPARE, WAKE_ALL = 0x00297AD8, 0x0014A6A4, 0x001E2720
 THREAD_SIZES = (0x110, 0xB4, 0xB8)
 THREAD_OPS = ('bwake', 'bresume', 'bquit', 'bsend', 'bsleep', 'bask', 'bspend', 'bunpark', 'bbusy', 'bcoin', 'btdel', 'btfree',
-              'bsv')
-SAVE_OPS = ('bsfill', 'bsput', 'bfs', 'bfpoke', 'bfcrc', 'bftrunc')
+              'bsv', 'bsopen', 'bsstep')
+SAVE_OPS = ('bsfill', 'bsput', 'bfs', 'bfinfo', 'bfpoke', 'bfcrc', 'bftrunc')
 # Save's requests by the state they ask for
 SAVE_ASK = {1: 0x0025D3D8, 2: 0x0025D328, 3: 0x0025D430, 5: 0x0025D380, 6: 0x0025C464}
 SAVE_FROM, SAVE_SIZE = 0x9B8, 0x4DEC
@@ -397,6 +401,11 @@ class Boot:
                     self.coin[:] = [int(w, 16) for w in words[:4]]
                 elif kind == 'bsv':
                     answer = '%x' % (o.call(SAVE_ASK[n], [threads[1]]) & 0xFF)
+                elif kind == 'bsopen':
+                    o.call(SAVE_OPEN, [o.u32(SAVE), 0 if n else threads[1]])
+                    answer = '%x' % (o.u32(o.u32(SAVE) + 0x10) == threads[1])
+                elif kind == 'bsstep':
+                    o.call(SAVE_STEP, [o.u32(SAVE)])
                 elif kind == 'btfree':   # BackgroundLoad through slot +0x04, its deleting destructor (0x003AEAAC)
                     self.freed.add(threads[0])
                     o.call(o.u32(o.u32(threads[0]) + 4), [threads[0]])

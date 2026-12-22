@@ -305,6 +305,7 @@ public:
         return r;
     }
     uint32_t format(uint32_t a, uint32_t b, bool c) override { return say("format", g.format(a, b, c)); }
+    uint32_t describe(uint32_t* f, uint32_t* d, bool* two) override { return say("describe", g.describe(f, d, two)); }
     uint32_t commit(const char* n) override {
         const uint32_t r = say("commit", g.commit(n));
         if (failed(r) && !fsIn(r, 0x64, 0xB3))
@@ -795,7 +796,7 @@ static void test_gamefs_no_format() {
         const uint32_t r = fs_result_of(s);
         CHECK(failed(r) && module(r) == kModuleFs && !fsIn(r, 0x154, 0x18F), save_status_text(s));
     }
-    auto described = [](const GameSaveFs& g) {
+    auto described = [](GameSaveFs& g) {
         uint32_t files = 0, directories = 0;
         bool duplicate = false;
         return !failed(g.describe(&files, &directories, &duplicate)) && files == 4 && directories == 1 && duplicate;

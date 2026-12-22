@@ -271,4 +271,51 @@ VramSlots::VramSlots() {
 void VramSlots::carveA(VramRegion* from, int32_t size) { carve(slots[0].a, from, size, 0x0010A5C4); }
 void VramSlots::carveB(VramRegion* from, int32_t size) { carve(slots[0].b, from, size, 0x0010A694); }
 
+// 0x001339A4
+void VramSlots::push(int32_t level) {
+    if (current >= level || level == 0)
+        return;
+    do {
+        VramSlot& before = slot(current);
+        ++current;
+        VramSlot& next = slot(current);
+        if (!before.a || !before.b)
+            originalFaults(before.a ? 0x001339F8 : 0x001339EC, "a VRAM slot without a region: its cursor is read through null");
+        const int32_t roomA = restOf(before.a), roomB = restOf(before.b);
+        carve(next.a, before.a, roomA, 0x00133ADC);
+        carve(next.b, before.b, roomB, 0x00133BA8);
+    } while (current < level);
+    GxAllocator* g = GxAllocator::sInstance;
+    if (!g)
+        originalFaults(0x00133C54, "no graphics allocator: its regions are written through null");
+    g->currentA = slot(current).a;
+    g->currentB = slot(current).b;
+}
+
+// 0x00133C7C
+void VramSlots::pop(int32_t level) {
+    if (level > current || level == 0)
+        return;
+    VramSlot& closed = slot(level);
+    current = level - 1;
+    VramSlot& open = slot(current);
+    if (!closed.a || !closed.b || !open.a || !open.b)
+        originalFaults(!closed.a ? 0x00133CA4 : !closed.b ? 0x00133CB4 : !open.a ? 0x00133CD8 : 0x00133CEC,
+                       "a VRAM slot without a region: read through null");
+    for (VramRegion* r : {closed.a, closed.b}) {
+        r->cursor = r->base;
+        r->mark = 0;
+    }
+    for (VramRegion* r : {open.a, open.b})
+        if (r->mark != 0) {
+            r->cursor = r->mark;
+            r->mark = 0;
+        }
+    GxAllocator* g = GxAllocator::sInstance;
+    if (!g)
+        originalFaults(0x00133D14, "no graphics allocator: its regions are written through null");
+    g->currentA = open.a;
+    g->currentB = open.b;
+}
+
 }  // namespace albw

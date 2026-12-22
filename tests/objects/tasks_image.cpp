@@ -298,7 +298,7 @@ void writeArgWords(const Writer& a, const sead::TaskCreateArg& g, uint32_t resul
     a.u32(0x5C, blockAddr(g.parent));
     a.u32(0x60, wordOf(g.parameter));
     a.u32(0x64, blockAddr(g.fader));
-    a.u32(0x68, g.m68);
+    a.ptr(0x68, g.from);
     a.u32(0x6C, resultAddr);
     a.u32(0x70, g.linked ? g.linked->objectAddress3ds : 0);
 }
@@ -581,7 +581,7 @@ void writeSceneNode(const Writer& w, const sead::MethodTreeNode& n, uint32_t nam
     w.u32(0x30, task);
     w.u32(0x34, slot);   // the virtual function's offset in the vtable
     w.u32(0x38, 1);      // the adjust word: virtual, no this-adjust
-    w.u32(0x3C, 0);
+    w.u32(0x3C, n.cs ? n.cs->objectAddress3ds : 0);
     w.u32(0x44, n.pauseFlag);
     w.u32(0x48, 0);
     w.u32(0x4C, 0);

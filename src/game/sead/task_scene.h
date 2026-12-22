@@ -187,6 +187,11 @@ public:
     // 0x0014B768: the fader set kept at +0x1BC, then the render singleton's start (0x00132384, not ported: it stops
     // the program).
     void enter() override;
+    // 0x0014B188, in a scene's prepare: the render singleton started again (0x00132384), then an empty function
+    // (0x001B8DC8) with the shadow shapes at 0x0070BCD0.
+    static void startScene();
+    // 0x0014CEA4, at a scene's exit: the effect system cleared (0x003F7D70), and the words from +0x214 on.
+    static void endScene();
     // 0x0010EE50: the nodes for 7, 0x10 and 0xA in the method tree as those kinds.
     void attachDraw() override;
     void detachCalc() override;            // 0x0048FDA4

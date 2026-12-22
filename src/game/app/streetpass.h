@@ -1,0 +1,142 @@
+// The game's StreetPass object (0x0029FAB4, 0x518 bytes at 0x00709EC0), which the first scene's prepare makes: the 20
+// Shadow Links the game brings itself, and the part that receives others' (docs/streetpass.md). The binary has no type
+// names; these names are ours.
+#ifndef ALBW_GAME_APP_STREETPASS_H
+#define ALBW_GAME_APP_STREETPASS_H
+
+#include <cstdint>
+
+#include "game/sead/disposer.h"
+#include "game/sead/singleton.h"
+#include "game/sead/thread.h"
+
+namespace sead {
+class Heap;
+}
+
+namespace albw {
+
+// A Shadow Link of the game's own (0x40 bytes; the array constructor's 0x00370A9C, then 0x003C02E0).
+struct DefaultShadowLink {
+    static constexpr int32_t kMaxText = 10;   // characters kept of either text
+
+    DefaultShadowLink();   // 0x00370A9C
+    // 0x003C02E0: row `i` of the game's table at 0x00694940, then its two texts, from the message set "DefaultShadowLink"
+    // when there is a message manager: "dls_player_<i>", put at +0x10, and "dls_user_name", put at +0x28.
+    void load(int32_t i);
+    void setName(const char16_t* text);     // 0x003706B0
+    void setComment(const char16_t* text);  // 0x00370608: and +0x3E cleared
+
+    uint8_t m00[0x10];       // +0x00
+    char16_t name[12];       // +0x10
+    char16_t comment[11];    // +0x28
+    uint8_t m3E;             // +0x3E
+    uint8_t m3F;             // +0x3F
+};
+static_assert(sizeof(DefaultShadowLink) == 0x40, "a default Shadow Link is 0x40 bytes on the 3DS");
+
+// The SDK's message box (0x8C0 bytes with the game's byte at +0x8BC; vtable 0x006EFC04).
+struct CecBox {
+    // 0x003D0ECC: closed; without `deferred`, the box's own sizes written and the service asked for as well (0x003CEACC,
+    // then 0x003D0FD8): +0x09 says whether it is there. The game always defers.
+    explicit CecBox(bool deferred);
+    // 0x003CEACC: whether the service is started, by either of two flags of the SDK's.
+    static int32_t serviceStarted();
+    // FIX (A): nothing starts the console's service on a PC, so both flags stay 0.
+    static uint8_t sStarted00714928;   // 0x00714928
+    static int8_t sStarted0071589C;    // 0x0071589C, what 0x003D0FD8 reads
+
+    // The SDK's own, 0x00714933 and 0x00714934: cleared with each box.
+    static uint8_t sFlags00714933[2];
+
+    uint32_t m004 = 0;        // +0x004: written only without `deferred`
+    uint8_t m008 = 0;         // +0x008: the service was asked for
+    uint8_t m009 = 0;         // +0x009: written only without `deferred`
+    uint8_t m00A = 0;         // +0x00A
+    uint8_t m00B = 0;         // +0x00B
+    uint16_t m1FC = 0;        // +0x1FC: 0x6262, written only without `deferred`
+    uint16_t m3AC = 0;        // +0x3AC: the same
+    uint16_t m55C = 0;        // +0x55C: 0x6767
+    uint32_t m87C[16] = {};   // +0x87C
+    uint8_t m8BC = 0;         // +0x8BC (0x004C65A0)
+};
+
+// The record after the box (0x40 bytes, 0x00328938).
+struct CecRecord {
+    uint8_t m00 = 1;
+    uint32_t words[15] = {};   // +0x04
+};
+
+// One Shadow Link received (0x3C bytes, 0x002E2EDC): the 60 bytes a message carries.
+struct ReceivedShadowLink {
+    uint32_t words[15] = {};
+};
+
+class StreetPassReceiver;
+
+// "Cross" (0x94 bytes, vtable 0x006DA4E4, 0x00297A04): the thread that asks the box, made here and started later.
+class CrossThread : public sead::Thread {
+public:
+    static constexpr uint32_t k3dsSize = 0x94;
+    CrossThread(sead::Heap* heap, StreetPassReceiver* owner_, uint32_t address3ds);
+    void calc(sead::MessageQueue::Element message) override;   // slot +0x3C: 0x00297974. Not ported.
+
+    StreetPassReceiver* owner;   // +0x8C
+    uint8_t m90 = 0;             // +0x90
+};
+
+// The part that receives (0xDF8 bytes, 0x00152B6C; vtable 0x006C7F9C, a second at +0x18, 0x006CE244).
+class StreetPassReceiver : public sead::IDisposer {
+public:
+    static constexpr uint32_t k3dsSize = 0xDF8;
+    static constexpr int32_t kRing = 20;
+
+    // `m10_` and `m14_`: 0 and 1 from its one caller. The disposer joins the current heap; "CecHeap" (0x28000 bytes) and
+    // "CrossHeap" (0x5000, with the thread in it) are made in it.
+    StreetPassReceiver(uint32_t m10_, uint8_t m14_, uint32_t address3ds);
+    ~StreetPassReceiver() override;   // 0x00152CB4. Not ported: stops the program.
+
+    uint32_t m10;                     // +0x10
+    uint8_t m14;                      // +0x14
+    sead::Heap* cecHeap;              // +0x1C
+    CecBox box{true};                 // +0x20
+    CecRecord record;                 // +0x8E0
+    // +0x920: the ring of what arrived, over `received`: its buffer, its size, its first and its count
+    ReceivedShadowLink* ring;         // +0x920
+    int32_t ringSize = kRing;         // +0x924
+    uint32_t ringFirst = 0;           // +0x928
+    uint32_t ringCount = 0;           // +0x92C
+    ReceivedShadowLink received[kRing];   // +0x930
+    uint8_t mDE0 = 1;                 // +0xDE0
+    uint32_t mDE4 = 0;                // +0xDE4
+    uint32_t mDE8 = 0;                // +0xDE8
+    uint8_t mDEC = 0;                 // +0xDEC
+    sead::Heap* crossHeap;            // +0xDF0
+    CrossThread* thread = nullptr;    // +0xDF4
+};
+
+// The object itself: the list (vtable 0x006CE25C, 0x0019CE50, then the class's own 0x006DAF94), the disposer at +0x504 and the
+// receiver at +0x514.
+class StreetPass {
+public:
+    static constexpr uint32_t k3dsSize = 0x518;
+    static constexpr uint32_t kDisposerOffset = 0x504;
+    static constexpr int32_t kDefaults = 20;
+
+    static StreetPass* sInstance;                                    // 0x00709EC0
+    static sead::SingletonDisposer<StreetPass>* sSingletonDisposer_;   // 0x00709EC4
+    // 0x0029FAB4: made once in `heap` (the current heap when null). With no room for it the original writes through null; with
+    // none for the receiver, the object has none.
+    static StreetPass* createInstance(sead::Heap* heap);
+    static void deleteSingleton_();   // the disposer's destructor (0x0029FB90) past its check: not ported
+
+    StreetPass(sead::Heap* disposerHeap, uint32_t address3ds);   // the disposer, then 0x0019CE50
+
+    DefaultShadowLink defaults[kDefaults];              // +0x004
+    sead::SingletonDisposer<StreetPass> singletonDisposer;   // +0x504
+    StreetPassReceiver* receiver = nullptr;              // +0x514
+};
+
+}  // namespace albw
+
+#endif

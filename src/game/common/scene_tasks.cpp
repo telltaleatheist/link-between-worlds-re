@@ -4,7 +4,11 @@
 #include <new>
 
 #include "game/app/engine_singleton.h"
+#include "game/app/game_input.h"
 #include "game/app/main_singletons.h"
+#include "game/app/resource_root.h"
+#include "game/app/save_data.h"
+#include "game/app/streetpass.h"
 #include "game/common/not_ported.h"
 #include "game/sead/heap.h"
 #include "game/sead/safe_string.h"
@@ -15,10 +19,40 @@ namespace albw {
 SceneTask25D9E8::SceneTask25D9E8(const sead::TaskFactoryArg& arg, const char* name_, uint32_t address3ds)
     : Task48D088(arg, name_, address3ds) {}
 
-void SceneTask25D9E8::prepare() { notPorted(0x0025D9A0); }
-void SceneTask25D9E8::enter() { notPorted(0x0025D994); }
-void SceneTask25D9E8::exit() { notPorted(0x0025D92C); }
-void SceneTask25D9E8::slot58() { notPorted(0x0025D920); }
+namespace {
+// A singleton the scene reads, which the start has made by then.
+template <class T>
+T& there(T* instance, uint32_t at) {
+    if (!instance)
+        originalFaults(at, "a singleton of the start is not made: read through null");
+    return *instance;
+}
+}  // namespace
+
+// 0x0025D9A0
+void SceneTask25D9E8::prepare() {
+    there(ResourceRoot::sInstance, 0x001E0F10).openScene();
+    sead::TaskRender::startScene();   // 0x0014B188 reads nothing of the task it is given
+    prepareScene();                   // slot +0x5C
+    adjustOwnHeap();                  // 0x0049F734
+}
+
+// 0x0025D994
+void SceneTask25D9E8::enter() { enterScene(); }
+
+// 0x0025D92C
+void SceneTask25D9E8::exit() {
+    sead::TaskRender::endScene();
+    exitScene();   // slot +0x68
+    there(ResourceRoot::sInstance, 0x001E0F10).closeScene();
+    EngineSingleton& engine = there(EngineSingleton::sInstance, 0x0014A814);
+    engine.setSecondDisplayMode(0);
+    engine.setM20(1);
+    engine.setM18B(0);
+}
+
+// 0x0025D920
+void SceneTask25D9E8::slot58() { calcScene(); }
 
 namespace {
 
@@ -58,11 +92,51 @@ TaskFileFormatCheck::TaskFileFormatCheck(const sead::TaskFactoryArg& arg, uint32
     }
     if (!Singleton00712588::sInstance)
         originalFaults(0x002DF3E8, "the singleton at 0x00712588 is not made: its +0x16 is written through null");
-    Singleton00712588::sInstance->m14[2] = 1;   // 0x002DF3E4
+    Singleton00712588::sInstance->setM16();
 }
 
-void TaskFileFormatCheck::enterWait() { notPorted(0x0037B080); }
-void TaskFileFormatCheck::executeWait() { notPorted(0x0037B2B8); }
+// 0x0037AFFC
+void TaskFileFormatCheck::prepareScene() {
+    if (!StreetPass::sInstance)
+        StreetPass::createInstance(nullptr);
+    notPorted(0x002DF790);   // then 0x004B9930, state.changeState(Wait) and Singleton00712588::setM16
+}
+
+// 0x0037AED4
+void TaskFileFormatCheck::enterScene() {
+    EngineSingleton& engine = there(EngineSingleton::sInstance, 0x0037AEE4);
+    there(SaveData::sInstance, 0x004C36E0).open(engine.save);
+    engine.setM20(1);
+    engine.setM18B(1);
+    engine.setSecondDisplayMode(1);
+    there(Singleton00712588::sInstance, 0x002DF3F8).allowApplets();
+}
+
+// 0x0037AE48
+void TaskFileFormatCheck::calcScene() {
+    there(Singleton00712588::sInstance, 0x002DF5C4).clearM16();
+    state.executeState(0x0037AE94);
+}
+
+// 0x0037B080
+void TaskFileFormatCheck::enterWait() {
+    if (there(SaveData::sInstance, 0x0037B088).m9C0 > 1)
+        state.changeState(Preparing);
+}
+
+// 0x0037B2B8
+void TaskFileFormatCheck::executeWait() {
+    constexpr uint32_t kDeleteButtons = 0x1B;
+    if (mBC <= 0) {
+        there(EngineSingleton::sInstance, 0x0014AA54).requestNextScene();
+        return;
+    }
+    --mBC;
+    // +0x5DC: the held buttons of the game's fourth wrapper
+    if ((there(GameInput::sInstance, 0x0037B2EC).wrapper(3)->base.padHold & kDeleteButtons) == kDeleteButtons)
+        state.changeState(Ask);
+}
+
 void TaskFileFormatCheck::enterPreparing() { notPorted(0x0037B224); }
 void TaskFileFormatCheck::executePreparing() { notPorted(0x0037B124); }
 void TaskFileFormatCheck::enterPrepared() { notPorted(0x0037B1F4); }
@@ -87,5 +161,10 @@ void* createTaskFileFormatCheck(void* arg) {
                                       sizeof(TaskFileFormatCheck));   // 0x0010CF28
     return block ? new (block) TaskFileFormatCheck(*a, sead::Heap::address3ds(block)) : nullptr;
 }
+
+void* createTask00688254(void*) { notPorted(0x00688254); }
+void* createTask00688308(void*) { notPorted(0x00688308); }
+void* createTask00688340(void*) { notPorted(0x00688340); }
+void* createTask00688378(void*) { notPorted(0x00688378); }
 
 }  // namespace albw

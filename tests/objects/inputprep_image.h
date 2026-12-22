@@ -191,10 +191,8 @@ inline void gameInput(BlockImage& img, const albw::GameInput& g) {
     sound_image::disposer(w, 0x006EF62C, g);
     for (int32_t i = 0; i < albw::GameInput::kWrappers; ++i)
         wrapper(img, w.sub(0x10 + 0x190 * uint32_t(i)), *g.wrapper(i));
-    w.u32(0x650, g.m650);
-    w.u32(0x654, g.m654);
-    w.u32(0x658, g.m658);
-    w.u32(0x65C, g.m65C);
+    for (uint32_t i = 0; i < 4; ++i)
+        w.u32(0x650 + 4 * i, uint32_t(g.released[i]));
     for (uint32_t i = 0; i < 4; ++i)
         w.u32(0x660 + 4 * i, g.random.state[i]);
     w.u8(0x670, g.m670);

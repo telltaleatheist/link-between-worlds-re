@@ -4,6 +4,7 @@ arguments, so the order and the arguments are compared:
 
   fm:<name>               the mount (0x003C7BAC)
   ff:<files>,<dirs>,<dup> the format (0x003C7C84)
+  fi:                     the archive's description (0x003C7DEC): 'bfinfo''s files, directories and duplicate data
   fc:<name>               the commit (0x003C7C28)
   fo:<path>,<create>      a stream opened for writing (0x003C7D28)
   fp:<path>,<mode>        a file opened (0x003C8874)
@@ -26,7 +27,7 @@ bit 0 in the file word, and a flush clears it first, whatever it then gives back
 import binascii
 import struct
 
-FS = {0x003C7BAC: 'm', 0x003C7C84: 'f', 0x003C7C28: 'c', 0x003C7D28: 'o', 0x003C8874: 'p', 0x003C89CC: 'n',
+FS = {0x003C7BAC: 'm', 0x003C7C84: 'f', 0x003C7C28: 'c', 0x003C7DEC: 'i', 0x003C7D28: 'o', 0x003C8874: 'p', 0x003C89CC: 'n',
       0x003C8A48: 'd', 0x003C9C94: 'r', 0x003C9DCC: 'w', 0x003C9D1C: 's', 0x003C8BA4: 'l', 0x003C8BD8: 'x',
       0x003C9BCC: 'y'}
 FATAL = 0x0010AC24   # nn::err's fatal error: ours stops with the result
@@ -45,16 +46,19 @@ class ScriptFs:
 
     def reset(self):
         self.files, self.queue, self.open, self.next = {}, {}, {}, 0x10
+        self.info = [4, 1, 1]
 
     def take(self, tag):
         q = self.queue.get(tag)
         return q.pop(0) if q else 0
 
     def op(self, words):
-        """'bfs t code...', 'bfpoke path off byte...', 'bfcrc path off len', 'bftrunc path size'"""
+        """'bfs t code...', 'bfinfo files dirs dup', 'bfpoke path off byte...', 'bfcrc path off len', 'bftrunc path size'"""
         kind = words[0]
         if kind == 'bfs':
             self.queue.setdefault(words[1], []).extend(int(w, 16) for w in words[2:])
+        elif kind == 'bfinfo':
+            self.info = [int(w, 16) for w in words[1:4]]
         elif kind == 'bfpoke':
             f = self.files.setdefault(words[1], bytearray())
             at = int(words[2], 16)
@@ -112,6 +116,14 @@ class ScriptFs:
                 o.calls.append('fm:' + o.cstr(r[0]))
             elif tag == 'f':
                 o.calls.append('ff:%x,%x,%x' % (r[0], r[1], r[2] & 0xFF))
+            elif tag == 'i':
+                o.calls.append('fi:')
+                code = self.take(tag)
+                if not code >> 31:
+                    put(r[0], struct.pack('<I', self.info[0]))
+                    put(r[1], struct.pack('<I', self.info[1]))
+                    put(r[2], bytes([self.info[2]]))
+                return o.ret(code)
             elif tag == 'c':
                 o.calls.append('fc:' + o.cstr(r[0]))
             elif tag == 'o':

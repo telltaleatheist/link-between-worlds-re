@@ -1612,7 +1612,7 @@ address	status	ported_where	reaching_tests	story	note
 002919F0	full	src/work7/gpt17/func_002919F0.cpp (upstream source, built natively)	upstream_unknown_6	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 00291CB4	full	src/work7/gpt17/func_00291CB4.cpp (upstream source, built natively)	upstream_unknown_6	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 00292184	full	src/work5/templater/gen/func_00292184.cpp (upstream source, built natively)	upstream_unknown_6	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
-0029383C	full	src/work7/gpt17/func_0029383C.cpp (upstream source, built natively)	upstream_unknown_6	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
+0029383C	full	src/game/app/save_data.cpp albw::SaveFiles::markSlots	startup_save_open	ALBW-299	by hand from the disassembly; upstream has it matched
 00293F30	full	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_6	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 002978EC	full	src/work7/gpt17/func_002978EC.cpp (upstream source, built natively)	upstream_unknown_6	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 0029A7F4	full	src/work5/templater/gen/func_0029A7F4.cpp (upstream source, built natively)	upstream_unknown_6	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
@@ -1806,7 +1806,7 @@ address	status	ported_where	reaching_tests	story	note
 0036F3DC	full	src/work7/gpt18/func_0036F3DC.cpp (upstream source, built natively)	upstream_unknown_9	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 0036F3F4	full	src/work5/templater/gen/func_0036F3F4.cpp (upstream source, built natively)	upstream_unknown_9	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 0036F488	full	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_9	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
-00370A9C	full	src/work8/sol2/variants/00370A9C_13.cpp (upstream source, built natively)	upstream_unknown_9	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
+00370A9C	full	src/game/app/streetpass.cpp albw::DefaultShadowLink::DefaultShadowLink	startup_first_scene_slots	ALBW-299	by hand from the disassembly; upstream has it matched
 00370B24	full	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_9	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 00370B60	full	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_9	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 00370CA8	full	src/work5/templater/gen/func_00370CA8.cpp (upstream source, built natively)	upstream_unknown_9	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
@@ -4792,3 +4792,54 @@ address	status	ported_where	reaching_tests	story	note
 0057EEA8	full	src/game/graphics/camera_reset.cpp albw::display::DirectProjection::baseMatrix	startup_render_calc	ALBW-301	by hand from the disassembly
 0058FBCC	full	src/game/graphics/camera_calc.cpp albw::display::CameraSet::copyTo	startup_render_calc	ALBW-301	by hand from the disassembly
 001312BC	partial	src/game/graphics/camera_calc.cpp albw::display::RenderSingleton::calc	startup_render_calc	ALBW-301	by hand from the disassembly: the cameras and the culling volumes (0x001312BC to 0x001315B8, 764 bytes); missing: all that is drawn when the screen is not covered (0x001315B8 to the end), a stop
+00102A2C	replacement	src/game/app/main_singletons.h Singleton00712588::allowApplets (no applet call)	startup_first_scene_start	ALBW-299	the console told whether the program can be suspended; a PC has no applets, so nothing (FIX (A)). The original's side answers it at once in the test
+00105820	replacement	src/game/app/main_singletons.h Singleton00712588::allowApplets (no applet call)	startup_first_scene_start	ALBW-299	the same, called by 0x00102A2C; the test answers its caller, so the original does not run it
+001339A4	full	src/game/graphics/gx_allocator.cpp albw::VramSlots::push	startup_first_scene_slots	ALBW-299	by hand from the disassembly
+00133C7C	full	src/game/graphics/gx_allocator.cpp albw::VramSlots::pop	startup_first_scene_slots	ALBW-299	by hand from the disassembly
+0014A70C	full	src/game/app/engine_singleton.cpp albw::EngineSingleton::setM20	startup_first_scene_slots,startup_first_scene_start	ALBW-299	by hand from the disassembly
+0014A814	full	src/game/app/engine_singleton.cpp albw::EngineSingleton::setSecondDisplayMode	startup_first_scene_slots,startup_first_scene_start	ALBW-299	by hand from the disassembly
+0014A980	full	src/game/app/engine_singleton.cpp albw::EngineSingleton::setM18B	startup_first_scene_slots,startup_first_scene_start	ALBW-299	by hand from the disassembly
+0014AA1C	partial	src/game/app/engine_singleton.cpp albw::EngineSingleton::requestScene	startup_first_scene_slots,startup_first_scene_start	ALBW-299	by hand from the disassembly; stops where the music is told (0x004EB6BC, not ported), after the scene is asked for, and where the current scene is paused with +0x22 set (0x00109630, not ported)
+0014ABEC	full	src/game/app/engine_singleton.cpp albw::EngineSingleton::requestNextScene	startup_first_scene_slots,startup_first_scene_start	ALBW-299	by hand from the disassembly
+0014B188	full	src/game/sead/task_scene.cpp sead::TaskRender::startScene	startup_first_scene_slots	ALBW-299	by hand from the disassembly; the function it ends in is empty
+0014CEA4	full	src/game/sead/task_scene.cpp sead::TaskRender::endScene	startup_first_scene_slots	ALBW-299	by hand from the disassembly
+00152B6C	full	src/game/app/streetpass.cpp albw::StreetPassReceiver::StreetPassReceiver	startup_first_scene_slots	ALBW-299	by hand from the disassembly
+0019AA9C	full	src/game/app/game_input.cpp albw::GameInput::release	startup_first_scene_start	ALBW-299	by hand from the disassembly
+0019CE50	full	src/game/app/streetpass.cpp albw::StreetPass::StreetPass	startup_first_scene_slots	ALBW-299	by hand from the disassembly
+001E0C5C	full	src/game/app/resource_root.cpp albw::ResourceRoot::openSlots	startup_first_scene_slots	ALBW-299	by hand from the disassembly
+001E0EF8	full	src/game/app/resource_root.h albw::ResourceRoot::closeScene	startup_first_scene_slots	ALBW-299	by hand from the disassembly
+001E0F00	full	src/game/app/resource_root.cpp albw::ResourceRoot::closeSlots	startup_first_scene_slots	ALBW-299	by hand from the disassembly
+001E1750	full	src/game/app/resource_root.cpp albw::ResourceRoot::openScene	startup_first_scene_slots	ALBW-299	by hand from the disassembly
+0025D920	full	src/game/common/scene_tasks.cpp albw::SceneTask25D9E8::slot58	startup_first_scene_start	ALBW-299	by hand from the disassembly
+0025D92C	full	src/game/common/scene_tasks.cpp albw::SceneTask25D9E8::exit	startup_first_scene_slots	ALBW-299	by hand from the disassembly; the first scene has no exit of its own (slot +0x68 is empty)
+0025D994	full	src/game/common/scene_tasks.cpp albw::SceneTask25D9E8::enter	startup_first_scene_start	ALBW-299	by hand from the disassembly
+0025D9A0	full	src/game/common/scene_tasks.cpp albw::SceneTask25D9E8::prepare	startup_first_scene_slots	ALBW-299	by hand from the disassembly; compared up to the scene's own prepare, which stops: its last call (0x0049F734) is compared by itself
+00297A04	full	src/game/app/streetpass.cpp albw::CrossThread::CrossThread	startup_first_scene_slots	ALBW-299	by hand from the disassembly; what the thread does (0x00297974) is not ported: nothing starts it yet
+0029FAB4	full	src/game/app/streetpass.cpp albw::StreetPass::createInstance	startup_first_scene_slots	ALBW-299	by hand from the disassembly
+002DF3F0	full	src/game/app/main_singletons.h Singleton00712588::allowApplets	startup_first_scene_start	ALBW-299	by hand from the disassembly; without its applet call
+00328938	full	src/game/app/streetpass.h albw::CecRecord	startup_first_scene_slots	ALBW-299	by hand from the disassembly
+00370608	full	src/game/app/streetpass.cpp albw::DefaultShadowLink::setComment	startup_first_scene_slots	ALBW-299	by hand from the disassembly
+003706B0	full	src/game/app/streetpass.cpp albw::DefaultShadowLink::setName	startup_first_scene_slots	ALBW-299	by hand from the disassembly
+0037AE48	full	src/game/common/scene_tasks.cpp albw::TaskFileFormatCheck::calcScene	startup_first_scene_start	ALBW-299	by hand from the disassembly
+0037AED4	full	src/game/common/scene_tasks.cpp albw::TaskFileFormatCheck::enterScene	startup_first_scene_start	ALBW-299	by hand from the disassembly
+0037AFFC	partial	src/game/common/scene_tasks.cpp albw::TaskFileFormatCheck::prepareScene	startup_first_scene_slots	ALBW-299	by hand from the disassembly; stops at the first of its two sound calls (0x002DF790, not ported)
+0037B080	full	src/game/common/scene_tasks.cpp albw::TaskFileFormatCheck::enterWait	startup_first_scene_start	ALBW-299	by hand from the disassembly
+0037B2B8	full	src/game/common/scene_tasks.cpp albw::TaskFileFormatCheck::executeWait	startup_first_scene_start	ALBW-299	by hand from the disassembly
+003C02E0	partial	src/game/app/streetpass.cpp albw::DefaultShadowLink::load	startup_first_scene_slots,startup_first_scene_start	ALBW-299	by hand from the disassembly; stops at the first text looked up by its label (0x005826A4, ALBW-289) once there is a message manager
+003C7DEC	replacement	src/game/sdk/save_fs.h albw::SaveFileSystem::describe; src/platform/fs/game_save_fs.cpp albw_fs::GameSaveFs::describe	startup_save_open,startup_first_scene_start,gamefs_no_format	ALBW-299	the save archive's own format: always 4 files, 1 directory and duplicate data on a PC, since the game wipes every save for anything else
+003C97F4	replacement	src/game/sdk/save_fs.h albw::SaveFileSystem::describe; src/platform/fs/game_save_fs.cpp albw_fs::GameSaveFs::describe	startup_save_open	ALBW-299	the service request behind 0x003C7DEC; the tests answer its caller, so the original does not run it
+003CEACC	full	src/game/app/streetpass.cpp albw::CecBox::serviceStarted	startup_first_scene_slots	ALBW-299	by hand from the disassembly
+003D0ECC	full	src/game/app/streetpass.cpp albw::CecBox::CecBox	startup_first_scene_slots	ALBW-299	by hand from the disassembly
+003F7D70	full	src/game/sead/task_scene.cpp sead::TaskRender::endScene	startup_first_scene_slots	ALBW-299	the effect holder's system cleared, folded into its caller
+003F7D78	full	src/game/effect/effect_system.cpp albw::effect::EffectSystem::clear	startup_first_scene_slots	ALBW-299	by hand from the disassembly
+0048DAB4	full	src/game/sead/task.cpp sead::Task::requestFrom	startup_first_scene_slots,startup_first_scene_start	ALBW-299	by hand from the disassembly
+0049816C	full	src/game/sead/controller_wrapper.cpp sead::ControllerWrapperBase::unregister	startup_first_scene_start	ALBW-299	by hand from the disassembly
+0049D884	full	src/game/sead/task_mgr.cpp sead::TaskMgr::requestTaskFrom	startup_first_scene_slots,startup_first_scene_start	ALBW-299	by hand from the disassembly
+0049E254	full	src/game/sead/task_mgr.cpp sead::TaskMgr::findTask	startup_first_scene_slots,startup_first_scene_start	ALBW-299	by hand from the disassembly
+0049F734	full	src/game/sead/task.cpp sead::TaskBase::adjustOwnHeap	startup_first_scene_slots	ALBW-299	by hand from the disassembly
+0049F79C	full	src/game/sead/task.h sead::TaskCreateArg	startup_first_scene_slots,startup_first_scene_start	ALBW-299	by hand from the disassembly; the caller's RunArg
+004A1688	full	src/game/sead/task.cpp sead::TaskClassId::isEqual	startup_first_scene_slots	ALBW-299	by hand from the disassembly
+004C36DC	full	src/game/app/save_data.cpp albw::SaveData::open	startup_save_open,startup_first_scene_start	ALBW-299	by hand from the disassembly
+004C4110	full	src/game/app/save_data.cpp albw::SaveData::step	startup_save_open,startup_first_scene_start	ALBW-299	by hand from the disassembly
+004C65A0	full	src/game/app/streetpass.h albw::CecBox	startup_first_scene_slots	ALBW-299	by hand from the disassembly
+0066777C	partial	src/game/common/state_mgr.h albw::StateMgr::changeState	startup_first_scene_start	ALBW-299	ported whole; the change logged by name (0x0010BEB4, not ported) runs only once a logger is set, and this machine's states have no exits

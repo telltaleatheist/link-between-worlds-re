@@ -1298,8 +1298,8 @@ std::string ptrArray(const sead::PtrArrayImpl& p, const void* own, uint32_t ownA
            hex(p.ptrs && static_cast<const void*>(p.ptrs) == own ? ownAt : addr(p.ptrs));
 }
 
-std::string slot(const albw::ResourceSlot& s, uint32_t at) {
-    return " s" + hex(addrOf(s.heap)) + "," + hex(addrOf(s.subHeap)) + "," + hex(addrOf(s.archiveHeap)) + "," + ptrArray(s.resources, s.buffer, at + 0x18);
+std::string slot(const albw::ResourceSlot& s, uint32_t at, bool scene) {
+    return " s" + hex(scene ? objtest::sceneHeapAddress(s.heap) : addrOf(s.heap)) + "," + hex(addrOf(s.subHeap)) + "," + hex(addrOf(s.archiveHeap)) + "," + ptrArray(s.resources, s.buffer, at + 0x18);
 }
 
 std::string vramSlots(const albw::VramSlots* v) {
@@ -1339,7 +1339,7 @@ std::string resourceRoot() {
                                          &r->slots[5], &r->slots[6], &r->m1628, &r->m1950, &r->m1C78};
     uint32_t current = addr(r->currentResources);
     for (int i = 0; i < 10; ++i) {
-        out += slot(*all[i], at + 0x10 + uint32_t(i) * 0x328);
+        out += slot(*all[i], at + 0x10 + uint32_t(i) * 0x328, i >= 7 || i == 0);
         if (r->currentResources == &all[i]->resources)
             current = at + 0x10 + uint32_t(i) * 0x328 + 0xC;
     }
@@ -1491,6 +1491,9 @@ int main() {
     albw::AppFramework* fw = nullptr;
     static albw::StartUp made;   // what main made; the run's arguments stay here for it
     while (std::getline(std::cin, text)) {
+        const bool quiet = text.rfind("rzq ", 0) == 0;   // another op, its blocks not compared (startup_first.py)
+        if (quiet)
+            text.erase(0, 4);
         std::string blocks;
         std::stringstream words(text);
         std::string op, word;
@@ -2654,7 +2657,7 @@ int main() {
                 for (uint8_t c : {e.adjust, e.fromTop, e.none})
                     answer += "," + hex(c);
             }
-            for (uint32_t w : {uint32_t(a.heapIndex), uint32_t(a.parent ? 1 : 0), uint32_t(reinterpret_cast<uintptr_t>(a.parameter)), uint32_t(a.fader ? 1 : 0), uint32_t(a.m68),
+            for (uint32_t w : {uint32_t(a.heapIndex), uint32_t(a.parent ? 1 : 0), uint32_t(reinterpret_cast<uintptr_t>(a.parameter)), uint32_t(a.fader ? 1 : 0), uint32_t(a.from ? 1 : 0),
                                uint32_t(a.result ? 1 : 0), uint32_t(a.linked ? 1 : 0)})
                 answer += "," + hex(w);
             answer += "," + hex(uint32_t(a.m74)) + "," + hex(a.m78) + "," + hex(a.callback ? 1 : 0) + "," + hex(made.runArg2.m00) +
@@ -3141,7 +3144,7 @@ int main() {
             heaps.push_back(root());
         }
         std::cout << answer << " | " << state(heaps, op == "main" || op == "run" || op == "gfx" || op == "gfxagain" ? fw : nullptr)
-                  << (blocks.empty() ? "" : " | BL " + blocks) << "\n" << std::flush;
+                  << (blocks.empty() || quiet ? "" : " | BL " + blocks) << "\n" << std::flush;
     }
     return 0;
 }

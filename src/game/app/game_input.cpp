@@ -122,4 +122,14 @@ uint32_t InputSettings::bufferSize(bool a, bool b) const {
     return (larger + 0xFFF) & ~0xFFFu;
 }
 
+// 0x0019AA9C. FIX (A): the original takes any index and works past the four wrappers.
+void GameInput::release(int32_t i, int32_t frames) {
+    if (uint32_t(i) >= uint32_t(kWrappers))
+        originalFaults(0x0019AAAC, "a wrapper past the four");
+    released[i] = released[i] <= frames ? frames : released[i];
+    wrapper(i)->unregister();
+    if (m670 != 0 && i == 2)
+        wrapper(2)->setIdle();   // slot +0x14
+}
+
 }  // namespace albw

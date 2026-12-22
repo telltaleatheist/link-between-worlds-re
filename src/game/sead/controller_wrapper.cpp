@@ -12,7 +12,10 @@ namespace sead {
 ControllerWrapperBase::ControllerWrapperBase(uint32_t address3ds) : IDisposer(address3ds), base(0x1C, -1, -1, 0xF) {}
 
 // 0x00498290
-ControllerWrapperBase::~ControllerWrapperBase() {
+ControllerWrapperBase::~ControllerWrapperBase() { unregister(); }
+
+// 0x0049816C
+void ControllerWrapperBase::unregister() {
     if (Controller* c = controller) {
         node.erase_();
         --c->wrappers.count;

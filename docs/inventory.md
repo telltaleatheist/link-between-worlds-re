@@ -81,7 +81,7 @@ Caveats: labels follow a function's own evidence or its neighbors', so a wrong d
 
 ## What we have ported
 
-From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **4553 functions, 593.19 KB of 5704 KB (10.40%); 185 functions, 22.06 KB replaced; 5089.0 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
+From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **4596 functions, 599.71 KB of 5704 KB (10.51%); 189 functions, 22.37 KB replaced; 5082.2 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
 
 **The rule:** a story that ports a function fills `docs/ported.tsv` in the same commit (address, `full`, where, the ledger test names, story) and runs `python3 tools/port_progress.py --fill`. Full means every branch is reproduced and checked; one branch, one table or one piece of a function is `partial` with what is missing. Our platform code that does an SDK function's job differently is `replacement`: counted apart as replaced, never as ported, and not as work left. A check-in's size is the KB of the story's `full` rows (`tools/port_progress.py --stories`).
 
@@ -211,6 +211,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-295 | 23 | 6.88 |
 | ALBW-296 | 15 | 5.03 |
 | ALBW-297 | 15 | 3.77 |
+| ALBW-299 | 45 | 6.66 |
 | ALBW-301 | 28 | 6.68 |
 | ALBW-302 | 49 | 7.36 |
 | ALBW-309 | 6 | 3.44 |
@@ -225,7 +226,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-78 | 2 | 0.49 |
 | ALBW-79 | 1 | 0.41 |
 | ALBW-80 | 1 | 0.22 |
-| ALBW-88 | 2212 | 32.63 |
+| ALBW-88 | 2210 | 32.49 |
 | ALBW-88, ALBW-259 | 1 | 0.04 |
 | ALBW-93 | 7 | 0.51 |
 | ALBW-98 | 16 | 0.71 |
@@ -289,6 +290,10 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `0026E1B0` | src/game/layout/drawer.cpp GameParts::calculateMtx | stops at a part that draws itself (0x0067F578, not ported); with only +0xC0 set, after the alpha: before that path's own copy of the matrix (0x0026E2B8 to 0x0026E620) and its children's alphas |
 | `00352210` | src/game/common/state_mgr.cpp StateTimeline::logFrame | its two calls (0x004A1CC8, 0x004A66FC) are not ported: our stops |
 | `001312BC` | src/game/graphics/camera_calc.cpp albw::display::RenderSingleton::calc | by hand from the disassembly: the cameras and the culling volumes (0x001312BC to 0x001315B8, 764 bytes); missing: all that is drawn when the screen is not covered (0x001315B8 to the end), a stop |
+| `0014AA1C` | src/game/app/engine_singleton.cpp albw::EngineSingleton::requestScene | by hand from the disassembly; stops where the music is told (0x004EB6BC, not ported), after the scene is asked for, and where the current scene is paused with +0x22 set (0x00109630, not ported) |
+| `0037AFFC` | src/game/common/scene_tasks.cpp albw::TaskFileFormatCheck::prepareScene | by hand from the disassembly; stops at the first of its two sound calls (0x002DF790, not ported) |
+| `003C02E0` | src/game/app/streetpass.cpp albw::DefaultShadowLink::load | by hand from the disassembly; stops at the first text looked up by its label (0x005826A4, ALBW-289) once there is a message manager |
+| `0066777C` | src/game/common/state_mgr.h albw::StateMgr::changeState | ported whole; the change logged by name (0x0010BEB4, not ported) runs only once a logger is set, and this machine's states have no exits |
 
-**Not marked, not checked:** other game addresses appear in comments of our code (the saves and Play Coin files, the message, font, layout and region readers, the pan curve byte table 0x4140E4 inside 0x414038); they are read, tested by C++ tests or carry a FIX, and none has a differential run of the whole function or a recorded check of every path, so none is counted. **Replacements:** 185 functions (22.06 KB) are SDK or hardware code that our platform layer does differently (`docs/platform-replacements.md`): their rows in `docs/ported.tsv` say what answers each, and the headline counts them as replaced, apart from ported and from what is left.
+**Not marked, not checked:** other game addresses appear in comments of our code (the saves and Play Coin files, the message, font, layout and region readers, the pan curve byte table 0x4140E4 inside 0x414038); they are read, tested by C++ tests or carry a FIX, and none has a differential run of the whole function or a recorded check of every path, so none is counted. **Replacements:** 189 functions (22.37 KB) are SDK or hardware code that our platform layer does differently (`docs/platform-replacements.md`): their rows in `docs/ported.tsv` say what answers each, and the headline counts them as replaced, apart from ported and from what is left.
 

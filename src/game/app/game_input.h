@@ -81,14 +81,15 @@ public:
     // `heap`, aligned to 0x1000.
     void prepareBuffer(sead::Heap* heap);
 
+    // 0x0019AA9C: wrapper `i` (0 to 3) let go of its controller for `frames` frames at least (its count from +0x650 on
+    // raised to it); wrapper 2 is made idle too when +0x670 is set. Its caller 0x0014AA1C asks for wrapper 2 and 1 frame.
+    void release(int32_t i, int32_t frames);
+
     GamePadWrapper* wrapper(int32_t i) { return reinterpret_cast<GamePadWrapper*>(wrapperStorage[i]); }
     const GamePadWrapper* wrapper(int32_t i) const { return reinterpret_cast<const GamePadWrapper*>(wrapperStorage[i]); }
 
     alignas(GamePadWrapper) unsigned char wrapperStorage[kWrappers][sizeof(GamePadWrapper)];   // +0x10, 0x190 each
-    uint32_t m650 = 0;         // +0x650
-    uint32_t m654 = 0;         // +0x654
-    uint32_t m658 = 0;         // +0x658
-    uint32_t m65C = 0;         // +0x65C
+    int32_t released[kWrappers] = {};   // +0x650
     sead::Random random;       // +0x660
     uint8_t m670 = 0;          // +0x670
     uint8_t m671 = 0;          // +0x671

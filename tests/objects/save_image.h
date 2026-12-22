@@ -36,7 +36,7 @@ inline void entry(W w, const albw::SaveEntry40& e) {
 inline void save(BlockImage& img, const albw::SaveData& s) {
     W w = img.block(&s);
     sound_image::disposer(w, 0x006F8040, s);
-    w.u32(0x10, s.m10);
+    w.ptr(0x10, s.thread);
     for (uint32_t k = 0; k < 3; ++k)
         img.name(&s.files.slots[k], w.address() + 0x9CC + 0x1604 * k);
     w.ptr(0x14, s.current);

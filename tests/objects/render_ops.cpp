@@ -43,6 +43,7 @@
 #include "calc_ops.h"
 #include "fade_ops.h"
 #include "layout_anim_ops.h"
+#include "first_ops.h"
 #include "h_ops.h"
 #include "render_image.h"
 #include "tasks_image.h"
@@ -421,7 +422,8 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
                                        "rcw", "rcb", "rcs", "rcf", "rcdev", "rcup", "rcov", "rcset", "rcent", "rcnt", "rcnone", "rcgo",
                                        "rtop", "rfont", "rpause", "r850", "r898", "rpage", "rshow", "rff", "rgui", "rlhold",
                                        "rbuf", "rmsg", "rpset", "rtset", "rproj", "rtxt", "rtree", "rput", "ranim",
-                                       "fk", "fs", "fo", "ff", "f60", "fc", "fr", "fb", "fst", "fdrop", "fhand", "fslot", "fempty", "fcl", "fpool", "fset", "ftake", "fsbusy", "fsnone", "fslist", "fsgo"};
+                                       "fk", "fs", "fo", "ff", "f60", "fc", "fr", "fb", "fst", "fdrop", "fhand", "fslot", "fempty", "fcl", "fpool", "fset", "ftake", "fsbusy", "fsnone", "fslist", "fsgo",
+                                       "rzinit", "rzframe", "rzput", "rzslot", "rzexec", "rzto", "rzstate", "rznext", "rzask", "rzfrom", "rzsame", "rzone", "rzkind", "rzself", "rzeff", "rzfind", "rzown", "rzroot", "rzstreet", "rztext", "rzbox", "rzrel"};
     bool known = false;
     for (const char* k : kOps)
         known = known || op == k;
@@ -441,6 +443,12 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         return true;
     if (anim_ops::op(op, words, gHeap, answer))
         return true;
+    if (op[1] == 'z') {
+        first_ops::gStopState = tm;
+        const bool done = first_ops::op(op, words, x, gHeap, tm, answer, blocks, heaps);
+        first_ops::gStopState = nullptr;
+        return done;
+    }
     if (op[0] == 'f') {
         answer.clear();
         fade_ops::op(op, words, gHeap, tm, calls, answer);
@@ -2343,7 +2351,14 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
     return false;
 }
 
+uint32_t sceneHeapAddress(const sead::Heap* heap) { return first_ops::sceneHeapAddress(heap); }
+
 bool wireStopLine(uint32_t address, bool faults, std::string& answer, std::string& blocks) {
+    if (sead::TaskMgr* tm = first_ops::gStopState) {   // one of startup_first.py's: the state it was reached with
+        first_ops::gStopState = nullptr;
+        answer = (faults ? "fault@" : "notported@") + hex(address) + ";" + first_ops::state(tm);
+        return true;
+    }
     if (!gWiring)
         return false;
     gWiring = false;

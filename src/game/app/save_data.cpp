@@ -3,10 +3,12 @@
 
 #include <new>
 
+#include "game/app/game_threads.h"
 #include "game/common/crc_table.h"
 #include "game/common/mem_copy.h"
 #include "game/common/not_ported.h"
 #include "game/sdk/ctr_host.h"
+#include "game/sdk/save_fs.h"
 #include "game/sead/heap.h"
 #include "game/sead/random.h"
 
@@ -142,7 +144,7 @@ void SaveFiles::makeNew() {
 // 0x004C4268
 SaveData::SaveData(sead::Heap* disposerHeap, uint32_t address3ds)
     : sead::SingletonDisposer<SaveData>(disposerHeap, address3ds) {
-    m10 = 0;
+    thread = nullptr;
     current = nullptr;
     for (SaveEntry40& e : entries)
         e.init();
@@ -161,6 +163,73 @@ SaveData::SaveData(sead::Heap* disposerHeap, uint32_t address3ds)
         originalFaults(0x0049BB9C, "no global random generator: its state is stored through null");
     random->init(static_cast<uint32_t>(tick), 0x67, static_cast<uint32_t>(tick >> 32), 0x11);
     current = &files.slots[currentIndex];
+}
+
+// 0x0029383C
+void SaveFiles::markSlots() {
+    for (SaveSlot& s : slots)
+        s.bytes()[0x1600] = 1;
+}
+
+// 0x004C36DC
+void SaveData::open(SaveThread* thread_) {
+    if (thread) {
+        m9B8[0] = 0;
+        if (m9B8[2] != 0 && m9C0 <= 1)
+            m9C0 = 4;
+        files.markSlots();
+        return;
+    }
+    thread = thread_;
+    uint32_t fileCount = 0, directories = 0;
+    bool duplicate = false;
+    const uint32_t result = saveFileSystem().describe(&fileCount, &directories, &duplicate);
+    const bool ours = !fs_result::failed(result) && fileCount == 4 && directories == 1 && duplicate;
+    m9C0 = ours ? 3 : 2;
+}
+
+// 0x004C4110
+void SaveData::step() {
+    // The first instruction of the request each status makes, which reads the thread's state.
+    const uint32_t reads[] = {0, 0, 0x0025D3E0, 0x0025D330, 0x0025D438, 0, 0, 0x0025D388, 0x0025C46C};
+    if (m9C0 < 9 && reads[m9C0] && !thread)
+        originalFaults(reads[m9C0], "no Save thread: its state is read through null");
+    switch (m9C0) {
+    case 2:
+        if (thread->askFormat())
+            m9C0 = 5;
+        break;
+    case 3:
+        if (thread->askMount())
+            m9C0 = 5;
+        break;
+    case 4:
+        if (thread->askLoad())
+            m9C0 = 5;
+        break;
+    case 6:
+        m9B8[1] = 1;
+        m9B8[2] = 0;
+        m9C0 = 1;
+        break;
+    case 7:
+        if (thread->askWriteSlot())
+            m9C0 = 9;
+        break;
+    case 8:
+        if (thread->askWriteCommon())
+            m9C0 = 9;
+        break;
+    case 10:
+        if (currentIndex >= 3)
+            originalFaults(0x004C4200, "a current slot past the third: its dirty word is read outside the three");
+        files.m440C[currentIndex] &= ~7u;
+        m9C0 = 1;
+        m9C4 = 0;
+        break;
+    default:   // 0, 1, 5, 9 (the thread at work) and anything past 10
+        break;
+    }
 }
 
 }  // namespace albw

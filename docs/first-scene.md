@@ -1,6 +1,7 @@
 # The first scene: what the game checks in a save, asks, and deletes
 
-Written 2026-12-22, at d6e5d3e2 (ALBW-305). A survey: nothing here is ported. The scene is "TaskFileFormatCheck"
+Written 2026-12-22, at d6e5d3e2 (ALBW-305), as a survey. Piece 1 of the list below is ported (ALBW-299;
+docs/render-task.md, "The first scene", says where it stops); the rest is not. The scene is "TaskFileFormatCheck"
 (constructor `0x0037B310`, vtable `0x006E5B40`); docs/render-task.md, "The first scene", has how it is made and its
 table of states. docs/saves.md has the files' format and the Save thread that reads and writes them.
 
@@ -74,7 +75,8 @@ everything not committed, as docs/saves.md assumes the console does.
    | 8 | write the common file (`0x0025C464`) | 9 |
    | 10 | nothing: a write is done | 1, the slot's three flag bits cleared |
 
-   5 and 9 mean "busy". 0 and 1 mean "nothing to do". Statuses 2, 3 and 6 ran; 4, 7, 8 and 10 are read only.
+   5 and 9 mean "busy". 0 and 1 mean "nothing to do". Statuses 2, 3 and 6 ran; no start reaches 4, 7, 8 and 10, which
+   ran only set by hand (`startup_save_open`, docs/saves.md, "The status").
 3. **The Save thread** formats, opens and loads in one go. The load (`0x0025C9CC`) wants `SaveCommon.bin` 0x200 bytes
    long with a right CRC-32 at +0x1FC and 4 in its first word, then each `Save_N.bin` 0x1604 bytes long with a right
    CRC-32 at +0xDFC. The first check that fails ends the load and starts a new save (`0x0025CF08`). There is no magic
@@ -191,7 +193,7 @@ The runs reached these too. They are left out above, and the scene does not run 
 | the rest of how text is drawn | 9, 3,252 ran; 3, 472 read | ALBW-297 |
 | layout functions no list names | 9, 1,300 ran; 3, 1,412 read | none yet: `0x002325F8`, `0x003FF904`, `0x00401160`, `0x00401E14`, `0x00402110`, `0x0040449C`, `0x00405024`, `0x004371D8`, `0x005036A0`, `0x0051E5AC`, `0x0053AB58`, `0x0056921C`. Built or drawn by this window's layout; ask the layout stories |
 | music for the next scene (`0x004EB6BC`) and the buttons' sounds (`0x00587BE0`) | read under the stand-ins: 36 functions, 5,348 bytes with both | none yet; the sound library's side |
-| getting an applet ready (`0x00108CDC`) | read under the stand-in: 10, 1,196 | a platform call; whether ours replaces it is not decided |
+| getting an applet ready (`0x00108CDC`) | read under the stand-in: 10, 1,196 | a platform call: ours leaves it out, a PC having no applets (docs/fixes.md) |
 | three partial rows of the task system (`0x00490A18`, `0x0049FB60`, `0x0049FBC4`) | 356 bytes | partial in docs/ported.tsv |
 
 Also left out: the C runtime (`0x00100118`, `0x0010E74C` and the like), the menus' input step `0x00520B48` (ALBW-278's
@@ -205,7 +207,7 @@ that none had here.
 - Two or more things wrong at once, beyond "all four damaged"; slots 0 and 2 short, missing or unreadable (only slot 1).
 - What the messages look like. Drawing was run, not looked at, and the sounds were answered for.
 - The touch screen: the answers were given with buttons only.
-- Who else uses the status word's 4, 7, 8 and 10, and the message window.
+- Who else sets the status word to 4, 7, 8 and 10, and who else uses the message window.
 - Calls through pointers in the 24 functions that never ran.
 
 ## The functions

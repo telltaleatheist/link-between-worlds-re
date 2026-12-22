@@ -1,6 +1,7 @@
 # StreetPass and Shadow Links
 
-Research and a proposal for decision #806 (built-in Shadow Links that arrive in StreetPass Meadow as you play). No module yet.
+Research and a proposal for decision #806 (built-in Shadow Links that arrive in StreetPass Meadow as you play). The game's own object is made
+("The object", below); nothing receives yet.
 Everything about the original is read from code.bin (USA); addresses are VMAs. Names and layouts only: no game text, no message
 data. **"Not checked"** means I did not read it.
 
@@ -19,6 +20,18 @@ data. **"Not checked"** means I did not read it.
   constants `0x00000EC3` and `0x1B95A30C` (at `0x00152234`, `0x00152238` and the same pair in `0x00152480`, `0x00152628`).
   The error codes it treats as "nothing to read" or "fine" are the list in `0x004C5E28` to `0x004C5F00`; anything else goes to
   the fatal-error path `0x00676AFC` / `0x00676B30`.
+
+### The object (`src/game/app/streetpass.cpp`, ALBW-299)
+
+The first scene's prepare makes it (`0x0029FAB4`, 0x518 bytes, at `0x00709EC0`): the 20 default Shadow Links, then the part
+that receives (`0x00152B6C`, 0xDF8 bytes), with two heaps of its own ("CecHeap", "CrossHeap") and a thread, "Cross",
+which this does not start.
+
+- Each default is a row of 0x40 bytes of the table at `0x00694940`, then two texts of up to 10 characters found by their
+  labels in the message set "DefaultShadowLink" (`0x005826A4`, not ported). Its bytes +0x05 and +0x06 are kept over the row.
+- The receiver's ring holds **20** records, in the object itself, from +0x930.
+- On a PC the two flags that say the console's service is started stay 0 (FIX (A)).
+- What "Cross" does (`0x00297974`), and the destructors, are not ported.
 
 ### How a received Shadow Link reaches the game
 
@@ -52,8 +65,8 @@ stored message, and `0x00152798`, sending its own). The object's class is about 
    - bits 26 to 31: 0 to 50 (`0x00560B6C` to `0x00560B78`; 50 is also the number of challenges).
 5. A good record is copied (15 words) into a ring of 60-byte entries on the object (`0x001526D8` to `0x00152728`): the entry
    array is at +0x920, its capacity at +0x924, the head at +0x928 and the count at +0x92C. A full ring drops the record. Then the
-   message is deleted from the box (`0x003CF8CC`). **The ring's capacity and who reads it** (the Meadow's signs) **are not
-   located.**
+   message is deleted from the box (`0x003CF8CC`). The ring holds 20 ("The object"). **Who reads it** (the Meadow's
+   signs) **is not located.**
 
 What the game sends (`0x00152798`): it builds a 60-byte body (`0x00152904`, a copy of 0x3C bytes at `0x001529C8`) and writes it with
 `0x004C5F84`. Offline nothing needs it.

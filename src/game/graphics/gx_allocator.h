@@ -121,6 +121,15 @@ public:
     void carveA(VramRegion* from, int32_t size);
     void carveB(VramRegion* from, int32_t size);
 
+    // 0x001339A4: from the current slot up to `level`, each slot's two regions given what the slot before it has free
+    // (its cursors saved), the last one current, its regions the allocator's. Nothing for 0 or a level already open.
+    void push(int32_t level);
+    // 0x00133C7C: slot `level`'s regions emptied, the slot before it current, its regions' saved cursors put back and the
+    // regions made the allocator's. Nothing for 0 or a level not open.
+    void pop(int32_t level);
+    // The slot at `i`, or slot 0 when i is outside 0..6.
+    VramSlot& slot(int32_t i) { return slots[uint32_t(i) < 7 ? i : 0]; }
+
     VramSlot slots[7];       // +0x00
     int32_t current = 0;     // +0x70
 };

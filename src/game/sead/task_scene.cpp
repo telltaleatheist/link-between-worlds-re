@@ -10,6 +10,7 @@
 #include "game/common/not_ported.h"
 #include "game/common/object_0070bb18.h"
 #include "game/effect/effect_holder.h"
+#include "game/effect/effect_system.h"
 #include "game/actor/actor_profile.h"
 #include "game/common/object_0070b800.h"
 #include "game/common/object_0070b850.h"
@@ -518,5 +519,28 @@ void* makeTask(void* arg) {
 void* createAudioTask(void* arg) { return makeTask<AudioTask>(arg); }
 // 0x0068821C
 void* createTaskRender(void* arg) { return makeTask<TaskRender>(arg); }
+
+// 0x0014B188
+void TaskRender::startScene() {
+    albw::display::RenderSingleton* const s = albw::display::RenderSingleton::sInstance;
+    if (!s)   // FIX (A)
+        albw::originalFaults(0x001323A8, "no render singleton: its +0x2C1E cleared at null");
+    s->start();
+}
+
+// 0x0014CEA4
+void TaskRender::endScene() {
+    const albw::effect::EffectHolder* effects = albw::effect::EffectHolder::sInstance;
+    if (!effects)
+        albw::originalFaults(0x003F7D70, "no effect holder: its system is read through null");
+    if (!effects->system)
+        albw::originalFaults(0x001104A0, "no effect system: its lists are cleared through null");
+    effects->system->clear();
+    if (!sInstance)
+        albw::originalFaults(0x0014CEC8, "no render task: its words are cleared through null");
+    sInstance->m214 = 0;
+    for (uint32_t& w : sInstance->m218)
+        w = 0;
+}
 
 }  // namespace sead

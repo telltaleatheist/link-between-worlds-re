@@ -1507,6 +1507,44 @@ def save_thread(c):
     startup_run.run(c, 'startup_save_thread', cases, waive=SAVE_THREAD_WAIVE, functions=SAVE_THREAD_FUNCTIONS)
 
 
+SAVE_OPEN_FUNCTIONS = [(0x004C36DC, 188), (0x004C4110, 0x24), (0x004C4160, 184), (0x0029383C, 44)]
+
+
+@test('startup_save_open', sources=startup_run.SOURCES + ME)
+def save_open(c):
+    """The save data opened by the first scene (0x004C36DC) and its status step (0x004C4110) on both sides, with Save at
+    work behind them as in 'startup_save_thread': an archive made as the game makes it and each way it can be another's or
+    fail to say; then each start to its end, one step and one sleep at a time, with a good save, none, an archive not
+    formatted and each file damaged; the data opened again; and each status set by hand, those no start reaches (4, 7, 8,
+    10) included, the asks refused while Save is busy too. The saves are the ones the new save makes, changed by the ops."""
+    P = ['iprep 20000', 'ktask r 40000', 'bsing 20000', 'bprep 5 6 1 1 31 1 0 0', 'bsfill']
+    R = P + ['bsput 9b8 0 0 0 0 0 0 0 0 0 0 0 0 0', 'bsleep 100000']   # as the start leaves it: no status, slot 0
+    MADE = R + ['bsv 2', 'bsleep 100000', 'bsput 4dd8' + ' 0' * 12, 'bsput 9b8 0 0 0 0 0 0 0 0 0 0 0 0 0']   # with saves
+    GO = ['bsopen 0'] + ['bsstep', 'bsleep 100000'] * 4
+    cases = [(NORMAL, MADE + GO), (NORMAL, R + GO), (NORMAL, R + ['bfs m c8a04554'] + GO)]
+    # the description: a failure, or not the game's own format
+    cases += [(NORMAL, MADE + [o] + GO) for o in ('bfs i ' + _NF, 'bfinfo 3 1 1', 'bfinfo 4 2 1', 'bfinfo 4 1 0')]
+    # damaged: each file's first part, a slot's second, a file missing or short
+    cases += [(NORMAL, MADE + [o] + GO) for o in (
+        'bfpoke %s 10 ff' % _COMMON, 'bfpoke %s 100 ff' % _S0, 'bfpoke %s 100 ff' % _S1, 'bfpoke %s f00 ff' % _S2,
+        'bfs p ' + _NF, 'bfs p 0 ' + _NF, 'bftrunc %s 1000' % _S1)]
+    # opened again: idle with the saves read before or not, and at work; and with no thread
+    AGAIN = MADE + GO + ['bsput 1fcc 0', 'bsput 35d0 0', 'bsput 4bd4 0']
+    cases += [(NORMAL, AGAIN + ['bsput 9b8 1 1 %s' % b, 'bsput 9c0 %s' % st, 'bsopen 0', 'bsstep', 'bsleep 100000', 'bsstep'])
+              for b, st in (('0', '1'), ('1', '1'), ('1', '0'), ('1', '5'))]
+    # each status by hand, then the answer taken; the asks refused while Save is busy
+    for st in range(13):
+        cases.append((NORMAL, MADE + GO + ['bsput 4dd8 f', 'bsput 4de0 f', 'bsput 9c4 1', 'bsput 9c0 %x' % st, 'bsstep',
+                                           'bsleep 100000', 'bsstep', 'bsstep']))
+    cases += [(NORMAL, MADE + GO + ['bsv 6', 'bsput 9c0 %x' % st, 'bsstep', 'bsleep 100000', 'bsput 9c0 %x' % st, 'bsstep'])
+              for st in (2, 3, 4, 7, 8)]
+    cases += [(NORMAL, MADE + GO + ['bsput 9bc %d' % i, 'bsput 4dd8 ff 0 0 0 fe 0 0 0 fd', 'bsput 9c0 a', 'bsstep']) for i in (1, 2)]
+    cases += [(NORMAL, MADE + ['bsopen 1', 'bsput 9c0 %x' % st, 'bsstep'], stop)
+              for st, stop in ((2, 'fault@25d3e0'), (3, 'fault@25d330'), (4, 'fault@25d438'), (7, 'fault@25d388'),
+                               (8, 'fault@25c46c'))]
+    startup_run.run(c, 'startup_save_open', cases, functions=SAVE_OPEN_FUNCTIONS)
+
+
 # The save data singleton (src/game/app/save_data.h), the CRC table and sead::Random's four-word seeding.
 SAVE_FUNCTIONS = [(0x004C3914, 104), (0x004C3DC0, 52), (0x004C4268, 252), (0x00293C24, 76), (0x004E9534, 80),
                   (0x00320B3C, 56), (0x004A13D4, 104), (0x0049BB88, 68)]
@@ -3594,16 +3632,161 @@ def first_scene(c):
     """The first scene (docs/render-task.md, "The first scene") against the original after main, the run and a task's
     heap: its task by its factory (0x00688458, 0x0037B310), every block, state table and name, in heaps with less and
     less room and with no engine; and the scene asked for (0x0014ADB4) with a fader, with the set busy and with no
-    place in the pool, then its task made by the manager, to the stop at its prepare (0x0025D9A0)."""
+    place in the pool, then its task made by the manager, to the fault in its prepare (0x0025D9A0), which needs the
+    render singleton. 'startup_first_scene_start' runs the prepare after the whole start."""
     b = H_SLOT_BASE + ['bsing 20000 1', 'rm1c 1']
     cases = [(NORMAL, b + ['rscene', 'rscene', 'rsenter 6']), (NORMAL, H_SLOT_BASE + ['rscene'], 'fault@37b36c'),
              # no room for the task, the state tables, the exit table, the names
              (NORMAL, b + ['rfill 0', 'rscene']), (NORMAL, b + ['rfill 100', 'rscene'], 'fault@37b3b4'),
              (NORMAL, b + ['rfill 1b0', 'rscene'], 'fault@37b3f0'), (NORMAL, b + ['rfill 200', 'rscene'], 'fault@10bee4')]
     ask = b + ['fset', 'fdrop']
-    cases += [(NORMAL, ask + ['rfirst', 'rfirst', 'rbefore', 'lsleep 1'], 'notported@25d9a0'),
+    cases += [(NORMAL, ask + ['rfirst', 'rfirst', 'rbefore', 'lsleep 1'], 'fault@1323a8'),
               (NORMAL, ask + ['fsbusy 4 1', 'rfirst', 'rbefore']), (NORMAL, ask + ['fpool 20', 'rfirst'])]
     startup_run.run(c, 'startup_first_scene', cases, waive=FIRST_WAIVE, functions=FIRST_FUNCTIONS)
+
+
+# What the root task's prepare needs from the libraries: nn::hid's (ihook), nn::cfg's (bcfgset), the Play Coin
+# library's (bcoinset), the sound archive's (popen) and the audio manager's (aopen) answers, and the GPU's (rcfg 0).
+ROOT_PREPARE_BASE = ['run', 'ihook', 'rcfg 0', 'bcfgset 1 1 31 1 0 0', 'bcoinset 0 5 0 4', 'popen 3 1 6000001 7 1 1 0 0',
+                     'aopen 1 1 1 100 80 200 300 40 180 1']
+
+
+# The first scene's slots and what they call (docs/render-task.md, "The first scene").
+FIRST_SLOT_FUNCTIONS = [
+    (0x001339A4, 728), (0x00133C7C, 184), (0x0014A70C, 28), (0x0014A814, 28), (0x0014A980, 12), (0x0014AA1C, 0x12C), (0x0014AB68, 0x4C), (0x0014ABC0, 0xC),
+    (0x0014ABEC, 48), (0x0014B188, 40), (0x0014CEA4, 64), (0x00152B6C, 0x128), (0x0019CE50, 160),
+    (0x001E0C5C, 0x001E0E30 - 0x001E0C5C), (0x001E0EF8, 8), (0x001E0F00, 312), (0x001E1750, 0xDC),
+    (0x0025D92C, 92), (0x0025D9A0, 0x30), (0x00297A04, 0x68), (0x0029FAB4, 0xC0), (0x00328938, 76), (0x00370608, 168),
+    (0x003706B0, 164), (0x00370A9C, 100), (0x0037AFFC, 0x24), (0x003C02E0, 0x28), (0x003C03A0, 0x1C), (0x003C03E8, 8), (0x003CEACC, 44),
+    (0x003D0ECC, 216), (0x003F7D70, 560), (0x0048DAB4, 232), (0x0049D884, 92), (0x0049E254, 372),
+    (0x0049F734, 56), (0x0049F79C, 28), (0x004A1688, 284), (0x004C65A0, 24)]
+ROOT_GUARD = ('the guarded static of a type\'s runtime check, set on its first use: each of these is the first and only '
+              'use in a run, and the guard\'s acquire always succeeds with one thread at it')
+LONG_TEXT = 'a text past 0x40000 characters reads as empty; the labels\' texts and the class names are far shorter'
+FIRST_SLOT_WAIVE = (
+    _w('the current scene was checked at 0x0014AA54', (0x0014AB34, 'held')) +
+    _w('the cursor is not below 0 where there is room left: one below 0 rounds past the region\'s end, which leaves none',
+       (0x00133AAC, 'held'), *[(p, 'run') for p in (0x00133AC4, 0x00133AC8, 0x00133ACC)],
+       (0x00133B78, 'held'), *[(p, 'run') for p in (0x00133B90, 0x00133B94, 0x00133B98)]) +
+    _w('a part carved ends where the region it comes from ends: bank A\'s in bank A, bank B\'s in bank B',
+       (0x00133B1C, 'failed'), (0x00133B20, 'failed'), (0x00133B30, 'failed'),
+       *[(p, 'run') for p in range(0x00133B34, 0x00133B54, 4)],
+       (0x00133BE8, 'held'), (0x00133BEC, 'held'), (0x00133C18, 'failed'), (0x00133C1C, 'failed')) +
+    _w(ROOT_GUARD, (0x001E0C8C, 'held'), (0x001E0CF8, 'held')) +
+    _w('the array\'s constructor gives back the array it is given, a member', (0x00152C18, 'failed'), (0x00152C1C, 'failed')) +
+    _w('the loop\'s first check: 0 against its 20', (0x0019CE94, 'held')) +
+    _w('0x504 past the block given is never 0, and with no block the disposer\'s write has faulted by then',
+       (0x0029FAEC, 'held'), (0x0029FB0C, 'held')) +
+    _w('r5 is 0 from 0x003D0EDC on', (0x003D0F68, 'held')) +
+    _w(LONG_TEXT, (0x00370660, 'failed'), (0x0037066C, 'failed'), (0x00370664, 'run'), (0x00370670, 'run'),
+       (0x00370704, 'failed'), (0x00370710, 'failed'), (0x00370708, 'run'), (0x00370714, 'run'),
+       (0x0049E398, 'failed'), (0x0049E39C, 'run'), (0x004A1798, 'failed'), (0x004A179C, 'run')))
+
+
+@test('startup_first_scene_slots', sources=startup_run.SOURCES + ME)
+def first_scene_slots(c):
+    """What the first scene's slots call, against the original after main, the run and a task's heap
+    (tests/objects/startup_first.py): the resource root's slots and the VRAM's opened and closed at every level; the
+    scene's prepare to its stop, and its exit; the next scene asked for each way 0x0014AA1C can answer, up to the music
+    call no one has ported; two task classes compared, and a running task found by its class; the fade from a task;
+    the StreetPass object in heaps with less and less room, its texts and the SDK's box."""
+    b = H_SLOT_BASE + ['bsing 20000 1', 'rm1c 1']
+    s = b + ['rroot', 'rscene', 'rzput e14 1', 'rzput e18 1', 'rzput e28 1', 'rzput r10c 1', 'fset']
+    e = H_ENTER_BASE + ['rm1c 1', 'rscene']
+    x = ['run', 'eheap 200000', 'ehold', 'emake 1 1', 'rtask 80000', 'bsing 20000 1', 'rm1c 1', 'rscene', 'rinst']
+    MUSIC, C = 'notported@4eb6bc', [(NORMAL, b + ops) for ops in (
+        ['rzroot o 0', 'rzroot o 1', 'rzroot v 0 1234', 'rzroot v 1 880', 'rzroot o 3', 'rzroot o 2', 'rzroot a 2',
+         'rzroot c 4', 'rzroot c 0', 'rzroot c 3', 'rzroot c 1', 'rzroot s 0', 'rzroot x 0'],
+        ['rzroot o 7', 'rzroot c 7'], ['rzroot p 8', 'rzroot q 8', 'rzroot p 9', 'rzroot q 9', 'rzroot q 3'], ['rzroot o 6', 'rzroot v 1 11', 'rzroot v 0 7', 'rzroot c 2', 'rzroot p 1', 'rzroot p 5', 'rzroot q 6',
+         'rzroot q 0', 'rzroot q 2'],
+        ['rzroot v 0 300000', 'rzroot o 2', 'rzroot c 1'], ['rzroot v 1 300000', 'rzroot o 2'],
+        # a cursor below 0, below VRAM, and 0
+        ['rzroot v 0 80000000', 'rzroot v 1 80000000', 'rzroot o 1'], ['rzroot v 0 ff000000', 'rzroot v 1 ff000000', 'rzroot o 1'],
+        ['rzroot v 0 e0f15980', 'rzroot v 1 e0bd3f80', 'rzroot o 1'], ['rzroot v 1 ffc00000', 'rzroot o 1'],
+        ['rzroot v 0 1e0000', 'rzroot v 1 200000', 'rzroot o 1', 'rzroot v 0 12345', 'rzroot o 2'],
+        # closed below 0, which leaves the level at -2, and opened again
+        ['rzroot o 2', 'rzroot q ffffffff', 'rzroot p 0', 'rzroot p ffffffff', 'rzroot q fffffffe', 'rzroot p 2'],
+        ['rzstreet', 'rzstreet'], ['rzbox 1', 'rzbox 0', 'rzput cec 1 0', 'rzbox 0', 'rzput cec 0 1', 'rzbox 0'],
+        ['rztext %d %s' % (w, t) for w in (0, 1) for t in ('0', '41', '90041', 'a0041', 'b0041', '200041 42', '3042 d83d')],
+        ['rzsame ' + p for p in ('2 0 2 0', '2 0 2 1', '1 5 1 5', '1 5 1 6', '1 5 2 0', '3 ab 3 ab', '3 ab 3 ac', '3 ab 3 abc',
+                                 '3 abc 3 ab', '0 5 0 5', '4 1 4 1')] + ['rzone 3 ab', 'rzone 2 1'],
+        ['rscene', 'rzown', 'rzown'])]
+    # a slot opened at -1: its name would be the words before the names' table (FIX (A))
+    C.append((NORMAL, b + ['rzroot o 2', 'rzroot c ffffffff', 'rzroot o 0', 'rzroot c ffffffff', 'rzroot o 1'], 'ours@1e0db4'))
+    # the StreetPass object: no room for it, for its receiver, for the heaps, for the thread's parts
+    C += [(NORMAL, b + ['rfill %x' % n, 'rzstreet']) for n in (0, 0x500, 0x800, 0x1340, 0x1380, 0x1400)]
+    C.append((NORMAL, ['run', 'rtask 200000', 'bsing 20000 1', 'bcfg 1 1 31 1 0 0', 'brec 0 RegionBoot.szs', 'rgx 1', 'rmk',
+                       'brec 1 LanguageBoot.szs', 'rmsg', 'rzinit', 'rzstreet'], 'notported@5826a4'))
+    # a class found among the running tasks
+    find = ['rzfind ' + w for w in ('2 3', '2 4', '1 7', '1 8', '3 one', '3 two', '5 1')] + ['rzself 1']
+    C += [(NORMAL, s + ['fk - -', 'fk - -', 'rzkind %s 1' % k] + find + ['fst 1 4'] + find + ['f60 1 5'] + find)
+          for k in ('2 3', '1 7', '3 one', '5 1')]
+    # the next scene asked for
+    C += [(NORMAL, s + ['rzask 2 %x %x' % kf], MUSIC) for kf in ((0, 0), (1, 0), (2, 0), (3, 7), (4, 1))]
+    C += [(NORMAL, s + ['fk - -', 'rzkind 2 3 0', 'fst 0 4', 'rzask 2 0 2'], MUSIC), (NORMAL, s + ['rzask 1 5 3'], MUSIC),
+          (NORMAL, s + ['rznext'], MUSIC), (NORMAL, s + ['rzput o60 0', 'rznext'], MUSIC),
+          (NORMAL, s + ['rzput e22 1', 'rznext'], 'notported@109630'),
+          (NORMAL, s + ['rzput t30 1', 'rznext']), (NORMAL, s + ['fsbusy 4 1', 'rznext']),
+          (NORMAL, s + ['rzput e28 0', 'rznext', 'rzput e28 1', 'rzput o60 1', 'rznext', 'rzput o61 1', 'rznext']),
+          (NORMAL, [o for o in s if o != 'fset'] + ['rznext'], 'fault@14a368')]
+    # a task made with a fade from the scene
+    C += [(NORMAL, s + ['rzfrom 1 1', 'rzfrom 2 1']), (NORMAL, s + ['rzfrom 0 1', 'rzput t30 0', 'rzfrom 0 1']),
+          (NORMAL, s + ['fsbusy 0 1', 'rzfrom 1 1']), (NORMAL, s + ['rzput t60 7', 'rzfrom 1 1']), (NORMAL, s + ['rzput t60 5', 'rzfrom 1 1']),
+          (NORMAL, s + ['rzfrom 1 0'], 'fault@49d8a4')]
+    # the prepare and the exit
+    C += [(NORMAL, e + ['rzslot 28'], 'notported@2df790'), (NORMAL, e + ['rzstreet', 'rzslot 5c'], 'notported@2df790'),
+          (NORMAL, x + ['rzput e20 0', 'rzput e21 1', 'rzroot o 3', 'rzeff 4 4 4 2', 'rzslot 34', 'rzeff', 'rzroot o 1', 'rzslot 68'] +
+           [o for n in ('3 3 3 1', '1 1 1 2', '0 0 0 0') for o in ('rzeff ' + n, 'rzslot 34', 'rzeff')]),
+          (NORMAL, [o for o in x if o != 'rinst'] + ['rzslot 34'], 'fault@14cec8'),
+          (NORMAL, b + ['rscene', 'rzslot 34'], 'fault@3f7d70')]
+    startup_run.run(c, 'startup_first_scene_slots', C, waive=FIRST_SLOT_WAIVE, functions=FIRST_SLOT_FUNCTIONS)
+
+
+FIRST_START_FUNCTIONS = [(0x0025D920, 12), (0x003C0308, 0x74), (0x0025D994, 12), (0x002DF3F0, 40), (0x0037AE48, 136), (0x0037AED4, 96),
+                         (0x0037B080, 0x24), (0x0037B2B8, 88), (0x0019AA9C, 96), (0x0049816C, 56), (0x0066777C, 324)]
+FIRST_START_WAIVE = (
+    _w('the constructor 0x0037B310 gives each of the nine states an enter and a frame handler, plain functions, and none an exit',
+       (0x0037AE80, 'failed'), *_ran(0x0037AE84, 0x0037AE90), (0x006677A8, 'held'), (0x006677B8, 'failed'),
+       *_ran(0x006677BC, 0x006677EC), (0x0066786C, 'failed'), *_ran(0x00667870, 0x00667888), (0x0066789C, 'failed'),
+       *_ran(0x006678A0, 0x006678A8), *_ran(0x006678B4, 0x006678BC)) +
+    _w('the change logged by name, only with a logger set, which nothing ported does',
+       (0x00667808, 'failed'), *_ran(0x0066780C, 0x0066785C)))
+# The whole start: the root task's prepare to its end, then the scene the game makes, or one of the test's with Save's
+# made-up files, as the console would have left them.
+WHOLE_START = ROOT_PREPARE_BASE + ['bcalc', 'bcalc', 'acalc', 'lsleep 1']
+
+
+@test('startup_first_scene_start', sources=startup_run.SOURCES + ME)
+def first_scene_start(c):
+    """The first scene after the whole start, against the original (tests/objects/startup_first.py): the root task entered,
+    the scene asked for, made and prepared as the game does it, to the first text it wants (0x005826A4, not ported); then
+    a scene past its prepare: entered, and its frames with the save data's step and Save at work behind them, until the
+    next scene is asked for, with a good save, none, an archive not formatted or not the game's own, and each file
+    damaged. The files, the save data and the task are compared after each frame. The Wait state's enter and frame by
+    hand: the save's status, the frames left, the four buttons; and a wrapper let go of."""
+    W = WHOLE_START
+    q = lambda ops: ['rzq ' + o if o.startswith('b') else o for o in ops]
+    N = W + q(['bsfill', 'rtask 80000', 'rscene', 'rroot', 'rzput e14 1', 'rzput e18 1', 'rzput e28 1'])
+    R = ['bsput 9b8 0 0 0 0 0 0 0 0 0 0 0 0 0', 'bsleep 100000']
+    MADE = R + ['bsv 2', 'bsleep 100000', 'bsput 4dd8' + ' 0' * 12, 'bsput 9b8 0 0 0 0 0 0 0 0 0 0 0 0 0']
+    GO = ['rzto 0', 'rzslot 30'] + ['rzslot 58', 'bsstep', 'bsleep 100000'] * 6 + ['rzslot 58']
+    C = [(NORMAL, W + ['rzinit', 'rzframe', 'rzframe', 'rzq bsleep 1'], 'notported@5826a4'),
+         (NORMAL, N + ['rzrel 2 1', 'rzrel 2 5', 'rzput i670 1', 'rzrel 2 1', 'rzrel 0 2', 'rzrel 0 1'], None)]
+    C += [(NORMAL, N + q(o + GO), 'notported@4eb6bc') for o in (
+        [MADE, R, R + ['bfs m c8a04554']] +
+        [MADE + [d] for d in ('bfs i ' + _NF, 'bfinfo 3 1 1', 'bfpoke %s 10 ff' % _COMMON, 'bfpoke %s 100 ff' % _S0,
+                              'bfpoke %s 100 ff' % _S1, 'bfpoke %s f00 ff' % _S2, 'bfs p ' + _NF, 'bftrunc %s 1000' % _S1)])]
+    # Wait entered and its frame: the save's status, the frames left, the four buttons
+    C += [(NORMAL, N + ['rzput 9c0 %x' % n, 'rzto 0'], stop) for n, stop in ((0, None), (1, None), (2, 'notported@37b224'))]
+    C += [(NORMAL, N + [o for h in ('1a', '19', '13', 'b', '1b') for o in ('rzput hold ' + h, 'rzexec 0')], 'notported@37afc4'),
+          (NORMAL, N + ['rzput hold ffffffff', 'rzput tbc 1', 'rzexec 0'], 'notported@37afc4'),
+          (NORMAL, N + ['rzput hold ffffffff', 'rzput tbc 0', 'rzexec 0'], 'notported@4eb6bc'), (NORMAL, N + ['rzput tbc ffff', 'rzexec 0'], 'notported@4eb6bc')]
+    C.append((NORMAL, N + ['rzput e22 1', 'rznext'], 'notported@109630'))
+    C.append((NORMAL, N + ['rzput 9c0 0', 'rzto 0', 'rzput tbc 5', 'rzput td0 1', 'rzslot 58', 'rzslot 58'], None))
+    C.append((NORMAL, N + q(MADE + ['rzto 0', 'rzslot 30', 'rzput s16 1', 'rzput e20 0', 'rzslot 30', 'rzslot 58', 'rzput hold 1b',
+                                    'rzslot 58']), 'notported@37afc4'))
+    startup_run.run(c, 'startup_first_scene_start', C, waive=FIRST_START_WAIVE, functions=FIRST_START_FUNCTIONS,
+                    start=N)
 
 
 # The render task's enter and the render singleton's start (docs/render-task.md, "The render singleton's start"), with
@@ -4146,10 +4329,6 @@ ROOT_PREPARE_FUNCTIONS = [(0x004ECA48, 0x004ECD48 - 0x004ECA48), (0x0048E670, 16
                           (0x0048CF74, 0x0048CFA4 - 0x0048CF74), (0x0048CFE4, 0x0048D000 - 0x0048CFE4),
                           (0x0048D01C, 0x0048D02C - 0x0048D01C), (0x0048D05C, 0x0048D084 - 0x0048D05C),
                           (0x00499E80, 0x00499E90 - 0x00499E80), (0x00499EEC, 8), (0x00499EF4, 8), (0x00499F2C, 12)]
-# What the root task's prepare needs from the libraries: nn::hid's (ihook), nn::cfg's (bcfgset), the Play Coin
-# library's (bcoinset), the sound archive's (popen) and the audio manager's (aopen) answers, and the GPU's (rcfg 0).
-ROOT_PREPARE_BASE = ['run', 'ihook', 'rcfg 0', 'bcfgset 1 1 31 1 0 0', 'bcoinset 0 5 0 4', 'popen 3 1 6000001 7 1 1 0 0',
-                     'aopen 1 1 1 100 80 200 300 40 180 1']
 ROOT_PREPARE_CASES = [
     # The whole prepare, run by the Prepare Thread once the first task's state has it start, TaskRender's prepare in it.
     (ROOT_PREPARE_BASE + ['bcalc', 'bcalc', 'acalc', 'lsleep 1'], None),
@@ -4158,8 +4337,6 @@ ROOT_PREPARE_CASES = [
     # and faults asking for the first scene (0x0014ADB4): no render task, so no fader set.
     (ROOT_PREPARE_BASE + ['rpskip', 'bcalc', 'bcalc', 'acalc', 'lsleep 1', 'bcalc'], 'fault@14a368'),
 ]
-ROOT_GUARD = ('the guarded static of a type\'s runtime check, set on its first use: each of these is the first and only '
-              'use in a run, and the guard\'s acquire always succeeds with one thread at it')
 ROOT_FRAMEWORK = 'the task manager\'s framework is always set, and always the AppFramework'
 ROOT_SOUND = 'the sound system\'s singleton is made by main before the run (0x0058806C faults when it is not)'
 ROOT_HEAPS = ('the root task has two heaps (main\'s two root heaps): its count is never 0 or 1, so every heap entry is '

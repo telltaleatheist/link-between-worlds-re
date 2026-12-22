@@ -150,6 +150,44 @@ bool Task::request(const TaskCreateArg& arg) {
     lock.unlock();
     return asked;
 }
+// 0x0048DAB4
+bool Task::requestFrom(TaskBase* task, const TaskCreateArg& arg) {
+    CriticalSection& lock = taskMgr->cs;
+    lock.lock();
+    bool started = false;
+    if (m1E9 == 0) {
+        state = 1;
+        if (taskMgr->changeTaskState(task, 5)) {
+            m70 = task;
+            task->m30 |= 1;
+            task->onFade({3});
+            createArg = arg;   // 0x00110D44
+            m1D4 = 0;
+            m1E9 = 1;
+            m1E8 = 0;
+            m1E4 = 0.0f;
+            attach();
+            started = true;
+        }
+    }
+    lock.unlock();
+    return started;
+}
+
+// 0x004A1688, inlined again in 0x0049E254
+bool TaskClassId::isEqual(const TaskClassId& other) const {
+    if (kind != other.kind)
+        return false;
+    if (kind == 1 || kind == 2)
+        return factory == other.factory;
+    if (kind == 3)
+        return SafeString(reinterpret_cast<const char*>(factory))
+            .isEqual(SafeString(reinterpret_cast<const char*>(other.factory)));
+    return false;
+}
+
+void TaskBase::pauseTree(bool) { albw::notPorted(0x00109630); }
+
 // 0x0048E0B0
 void Task::pauseCalc(bool pause) { prepareNode.setPauseFlag(pause ? 1 : 0); }
 
@@ -226,6 +264,13 @@ void TaskBase::adjustHeap(int32_t index, uint32_t size) {
     heap->adjust();                                                 // slot +0x14
     if (block)
         heap->free(block);                                          // slot +0x1C
+}
+
+// 0x0049F734
+void TaskBase::adjustOwnHeap() {
+    taskMgr->cs.lock();
+    adjustHeap(made.heapIndex, 0);
+    taskMgr->cs.unlock();
 }
 
 // 0x0049F838

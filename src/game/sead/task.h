@@ -42,7 +42,7 @@ struct TaskCreateArg {
     TaskBase* parent = nullptr;      // +0x5C: the task this one is made under, or none
     const void* parameter = nullptr; // +0x60: the word the factory is given: a number, or an object (0x00588054)
     Task* fader = nullptr;           // +0x64: the fader that makes the request itself (0x0049DBDC), or none
-    uint32_t m68 = 0;                // +0x68
+    TaskBase* from = nullptr;        // +0x68: the task its fader fades from, which dies for the new one (0x0049D884)
     TaskBase** result = nullptr;     // +0x6C: where the task made is stored, if anywhere
     TaskEvent::Slot* linked = nullptr;   // +0x70: a slot told of the task once it runs, or none
     int32_t m74 = -1;                // +0x74
@@ -50,9 +50,17 @@ struct TaskCreateArg {
     void (*callback)(TaskBase*) = nullptr;   // +0x7C: called with the task made, once it is ready to prepare
 };
 
+// What names a task's class: a kind and, by it, a number (1), a factory (2) or a text (3).
+struct TaskClassId {
+    uint8_t kind = 0;                    // +0x00
+    void* (*factory)(void*) = nullptr;   // +0x04: of the kinds 1 and 3, the number or the text in its place
+    // 0x004A1688: the same kind, 1 to 3, and the same number, factory or text.
+    bool isEqual(const TaskClassId& other) const;
+};
+
 // What a fader tells the scene tasks it fades between (slot +0x38; vtable 0x006F7E00, the kind at +0x04).
 struct TaskFadeEvent {
-    uint8_t kind;   // 0: shown again; 1: hidden; 2: shown; 4: the fade from it is over
+    uint8_t kind;   // 0: shown again; 1: hidden; 2: shown; 3: the fade from it starts; 4: it is over
 };
 
 // sead::TaskBase (vtable 0x006F78DC while it is built): a node of the task tree and its name, made by 0x00109868.
@@ -89,6 +97,7 @@ public:
     virtual void attachDraw();            // +0x40
     virtual void detachCalc();            // +0x44: when the task dies (state 6)
     virtual void detachDraw();            // +0x48
+    virtual void pauseTree(bool pause);   // +0x18: 0x00109630. Not ported: stops the program.
     // +0x50: the task's method tree node for `which` (sead's getMethodTreeNode), pure in sead's TaskBase.
     virtual MethodTreeNode* getMethodTreeNode(int32_t which);
     // 0x0049F8C4: its two attaches (slots +0x3C and +0x40).
@@ -97,6 +106,8 @@ public:
     // and it is not adjusted yet: marked, given a block of `size` bytes first when `size` is not 0, adjusted, and the
     // block freed.
     void adjustHeap(int32_t index, uint32_t size);
+    // 0x0049F734: adjustHeap under the manager's lock for the root heap it runs in (+0x58), with no block first.
+    void adjustOwnHeap();
     // 0x0049F838: each of its heaps not adjusted yet marked and adjusted, under the manager's lock.
     void adjustAllHeaps();
 
@@ -164,6 +175,10 @@ public:
     // 0x0048D9D0, under the manager's lock: when idle, `arg` kept and its task asked for, the screen covered at once
     // (state 2) and this task attached; false when it is not idle or the manager's pool is full.
     bool request(const TaskCreateArg& arg);
+    // 0x0048DAB4, under the manager's lock: when idle, the fade out from `task` started (state 1): that task moved to
+    // state 5, its +0x30 bit 0 set and told (slot +0x38, 3), `arg` kept for when the screen is covered, and this task
+    // attached; false when it is not idle or the task is in state 5 already.
+    bool requestFrom(TaskBase* task, const TaskCreateArg& arg);
 
     // The nodes' delegates (the 3DS keeps each inside its node, +0x2C).
     virtual void prepareMethod();   // vtable slot +0x60: 0x0048DBB0. Not ported: stops the program.

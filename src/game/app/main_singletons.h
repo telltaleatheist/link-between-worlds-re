@@ -69,6 +69,13 @@ public:
     // 0x002DF44C: `thread` taken out of the array (0x0048C320) when it is there, and the flag set to whether any is left;
     // a thread not there changes nothing.
     void removeBusy(GameThread* thread);
+    // 0x002DF3E4
+    void setM16() { m14[2] = 1; }
+    // 0x002DF5C4
+    void clearM16() { m14[2] = 0; }
+    // 0x002DF3F0: once (+0x17), the console told that the program can be suspended (0x00102A2C with 1, which readies its
+    // applet calls, 0x00105820). FIX (A): a PC has no applets, so only +0x17 is set.
+    void allowApplets() { m14[3] = 1; }
 
     sead::SingletonDisposer<Singleton00712588> singletonDisposer;   // +0x00
     uint32_t m10 = 0;                                               // +0x10

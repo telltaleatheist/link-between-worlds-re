@@ -106,14 +106,26 @@ public:
     // 0x001E2444: the device that has "World/<name>": boot record `index`'s archive when there is one, otherwise the
     // 'any' device (asked under the lock); null when the device has no such file.
     sead::FileDevice* findDevice(const sead::SafeString& name, int32_t index);
+    // 0x001E0C5C: the slots after the current one up to `level` opened: each takes all the heap before it has free as a
+    // heap of its own ("Res:Game", "Res:Course", "Res:StageHead", then the next table's), empty, and becomes the current
+    // one; then the VRAM slots' push. Nothing for 0 or a level already open.
+    void openSlots(int32_t level);
+    // 0x001E0F00: slot `level`'s heap destroyed, with those made in it; it and every slot after it emptied, the slot
+    // before it current; then the VRAM slots' pop. Nothing for 0 or a level not open.
+    void closeSlots(int32_t level);
+    // 0x001E0EF8: closeSlots(1), at a scene's exit.
+    void closeScene() { closeSlots(1); }
+    // 0x001E1750, first in a scene's prepare: slot 1 closed and opened again, then three heaps made in it: "Res:Get",
+    // "Res:PlayerItem" and "Res:LinkAnm2", each into a slot of its own.
+    void openScene();
     // Boot record `i` (0 to 6), read for the instruction at `at`; past the table the port stops (FIX (A)).
     ArchiveRecord* record(int32_t i, uint32_t at) const;
 
     sead::SingletonDisposer<ResourceRoot> singletonDisposer;   // +0x0000
     ResourceSlot slots[kSlots];                                // +0x0010
-    ResourceSlot m1628;                                        // +0x1628
-    ResourceSlot m1950;                                        // +0x1950
-    ResourceSlot m1C78;                                        // +0x1C78
+    ResourceSlot m1628;                                        // +0x1628: "Res:Get"
+    ResourceSlot m1950;                                        // +0x1950: "Res:PlayerItem"
+    ResourceSlot m1C78;                                        // +0x1C78: "Res:LinkAnm2"
     uint32_t m1FA0 = 0;                                        // +0x1FA0
     int32_t current = 0;                                       // +0x1FA4: the slot in use
     sead::Heap* currentHeap = nullptr;                         // +0x1FA8: its heap

@@ -189,6 +189,42 @@ bool TaskMgr::changeTaskState(TaskBase* task, int32_t state) {
     return changed;
 }
 
+// 0x0049D884
+bool TaskMgr::requestTaskFrom(const TaskCreateArg& arg) {
+    cs.lock();
+    if (!arg.from)
+        albw::originalFaults(0x0049D8A4, "no task to fade from: its +0x30 is read through null");
+    bool started = false;
+    if (!(arg.from->m30 & 1)) {
+        Task* fader = arg.fader ? arg.fader : nullFader;
+        if (!fader)
+            albw::originalFaults(0x0048DAC0, "no fader and no null fader: its manager is read through null");
+        started = fader->requestFrom(arg.from, arg);
+    }
+    cs.unlock();
+    return started;
+}
+
+// 0x0049E254
+TaskBase* TaskMgr::findTask(const TaskClassId& id) {
+    cs.lock();
+    TaskBase* found = nullptr;
+    for (ListNode* n = lists[2].front(); n != lists[2].end(); n = n->next) {
+        TaskBase* t = static_cast<TListMember<TaskBase>*>(n)->data;
+        if (t->m60 != 4)
+            continue;
+        TaskClassId own;
+        own.kind = static_cast<uint8_t>(t->m64);
+        own.factory = t->factory;
+        if (own.isEqual(id)) {
+            found = t;
+            break;
+        }
+    }
+    cs.unlock();
+    return found;
+}
+
 // 0x0049D0D8
 void TaskMgr::insertTask(ListImpl& list, TaskBase* task) {
     cs.lock();

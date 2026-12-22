@@ -66,6 +66,11 @@ public:
     bool addCreateRequest(const TaskCreateArg& arg, TaskEvent::Slot* slot = nullptr);
     // 0x0049DBDC, under the lock: the request made by the argument's fader (0x0048D9D0) when it names one, else added.
     bool requestTask(const TaskCreateArg& arg);
+    // 0x0049D884, under the lock: the fade from the argument's task (+0x68) started by its fader (+0x64), or by the
+    // manager's own when it names none; false when a fade has that task already (its +0x30 bit 0) or the fader will not.
+    bool requestTaskFrom(const TaskCreateArg& arg);
+    // 0x0049E254, under the lock: the first task running (state 4, list 2) of the class `id` names, or null.
+    TaskBase* findTask(const TaskClassId& id);
     // 0x0049E3C8, the Prepare Thread's delegate (each message): the first task of list 0 prepared in its own heap,
     // each of its root heaps its request asks for adjusted, the task moved to state 2; then the thread yields.
     void prepareThreadMain(Thread* thread, MessageQueue::Element message);

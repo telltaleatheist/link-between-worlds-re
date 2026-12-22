@@ -222,6 +222,7 @@ import block_compare
 import startup_calc
 import startup_fade  # noqa: E402
 import startup_layout_anim  # noqa: E402
+import startup_first  # noqa: E402
 import startup_scene
 import startup_sound
 
@@ -230,7 +231,7 @@ OPS = ('rtask', 'rprep', 'rpwire', 'rinst', 'r70a', 'rfaders', 'rfmk', 'rscene',
        'rlword', 'rlbyte', 'rlname', 'rlredo', 'rlstate', 'rlblend', 'rlyo', 'rlyt', 'rarc', 'rshb', 'rlytn', 'rtex', 'rtmax', 'rcre', 'rlay', 'rreuse', 'rdefer', 'rcolor', 'rring', 'rkern', 'rtabl', 'rwrite', 'rfarc', 'rldraw', 'rldrawg', 'rldrawer', 'rtdraw', 'rtbox', 'rtmat', 'rpad', 'rplace', 'rldframe', 'rlwmat', 'rpat', 'rfree',
        'rbot', 'rvpf', 'rvp0', 'rstart', 'rsclr', 'rdpj',
        'rtop', 'rfont', 'rpause', 'r850', 'r898', 'rpage', 'rshow', 'rff', 'rgui', 'rlhold',
-       'rbuf', 'rmsg', 'rpset', 'rtset', 'rproj', 'rtxt', 'rtree', 'rput') + startup_calc.OPS + startup_fade.OPS + startup_layout_anim.OPS
+       'rbuf', 'rmsg', 'rpset', 'rtset', 'rproj', 'rtxt', 'rtree', 'rput') + startup_calc.OPS + startup_fade.OPS + startup_layout_anim.OPS + startup_first.OPS
 # 'rtdraw': its parameters, a caller's list and two colors, on the original's side
 PARAMS = arm_original.HEAP + 0x900
 _F32 = lambda v: struct.unpack('<f', struct.pack('<f', v))[0]
@@ -433,12 +434,14 @@ class RenderOps:
         self.fade = startup_fade.FadeOps(self)
         self.anim = startup_layout_anim.AnimOps(self)
         self.calc = startup_calc.CalcOps(self)
+        self.first = startup_first.FirstOps(self)
         self.reset()
 
     def reset(self):
         self.made_archive = 0
         self.close()
         self.task, self.heap, self.holder, self.pages = 0, 0, [], []
+        self.scene = 0
         self.stereo, self.tail = 0, 1
         self.direct = None   # the stop an op calls itself, not stopped at
         self.set_up_inits = False
@@ -488,6 +491,7 @@ class RenderOps:
         for a in STOPS:
             self.hooks.append(o.uc.hook_add(UC_HOOK_CODE, stop(a), None, a, a))
         self.hooks.append(o.uc.hook_add(UC_HOOK_CODE, tail, None, TAIL, TAIL))
+        self.hooks.append(self.first.install())
         for a in (CFG_INIT, CFG_READ, CFG_END):
             self.patched[a] = o.o.read(a, 4)
             o.o.write(a, struct.pack('<I', BX_LR))
@@ -2179,6 +2183,8 @@ class RenderOps:
             return self.calc.op(kind, words), [], False
         if kind in startup_fade.OPS:
             return self.fade.op(kind, words), [], False
+        if kind in startup_first.OPS:
+            return self.first.op(kind, words)
         if kind == 'rroot':
             o.o.write(startup_scene.MAKE, struct.pack('<6I', self.heap, 0, 0, 0, 0, 0))
             o.o.write(startup_scene.CTX, struct.pack('<3I', startup_scene.MAKE, self._tm(), PARAM))

@@ -110,6 +110,8 @@ struct GameTables {
     // the index of its list's first point in the one block of 2163 points (x, y, z) from 0x006B4D88 to 0x006BB310.
     uint16_t effectPointLists[71];
     float effectPoints[2163][3];
+    // The 20 Shadow Links the game brings itself (0x00694940, 0x40 bytes each; game/app/streetpass.h).
+    uint8_t defaultShadowLinks[20][0x40];
     // The actors (docs/actors.md, "The actors' names"), one per id: the names the static initializer 0x005D0FF8 gives
     // them (the SafeStrings at 0x00729028), the group 0x002610A0 loads an actor's models in (the signed bytes at
     // 0x00693A60) and how many model files it has (the bytes at 0x00693CE0). Its model files' names are the

@@ -24,6 +24,10 @@ const char kSubHeapName[] = "Sub";         // 0x001E0AE0
 const char kSharc[] = "sharc";             // 0x001E14E0
 const char kArchivePath[] = "%s/%s";       // 0x001E2360
 const char kWorldPath[] = "World/%s";      // 0x001E251C
+// The slots' heaps (the table at 0x007967EC, texts at 0x001E0E34 on), and the table after it (0x0079680C), which a slot
+// past the fourth would take its name from.
+const char* const kSlotNames[] = {"Res:Root", "Res:Game", "Res:Course", "Res:StageHead",
+                                  "Dbg:Root", "Dbg:Game", "Dbg:Course", "Dbg:StageHead"};
 constexpr uint32_t kStackObject3ds = 0;    // objects on the stack are in no heap
 }  // namespace
 
@@ -407,6 +411,65 @@ sead::FileDevice* ResourceRoot::findDevice(const sead::SafeString& name, int32_t
     if (locked)
         cs.unlock();
     return device;
+}
+
+// 0x001E0C5C
+void ResourceRoot::openSlots(int32_t level) {
+    if (current >= level || level == 0)
+        return;
+    do {
+        ++current;
+        if (uint32_t(current) >= sizeof(kSlotNames) / sizeof(kSlotNames[0]))
+            originalFaults(0x001E0DB4, "a resource slot past the names' tables");
+        ResourceSlot& s = slot(current);
+        s.heap = sead::ExpHeap::create(0, kSlotNames[current], currentHeap, 1, false);
+        s.subHeap = nullptr;
+        s.archiveHeap = nullptr;
+        s.resources.ptrNum = 0;
+        currentHeap = s.heap;
+        currentResources = &s.resources;
+    } while (current < level);
+    if (!vramSlots)
+        originalFaults(0x001339AC, "no VRAM slots: their level is read through null");
+    vramSlots->push(level);
+}
+
+// 0x001E0F00
+void ResourceRoot::closeSlots(int32_t level) {
+    if (level > current || level == 0)
+        return;
+    sead::Heap* heap = slot(level).heap;
+    if (!heap)
+        originalFaults(0x001E0F44, "a resource slot with no heap: its vtable is read through null");
+    heap->destroy();   // slot +0x10
+    for (int32_t i = level; i < kSlots; ++i) {
+        ResourceSlot& s = slot(i);
+        s.heap = nullptr;
+        s.subHeap = nullptr;
+        s.archiveHeap = nullptr;
+        s.resources.ptrNum = 0;
+    }
+    current = level - 1;
+    currentHeap = slot(current).heap;
+    currentResources = &slot(current).resources;
+    if (!vramSlots)
+        originalFaults(0x00133C7C, "no VRAM slots: their level is read through null");
+    vramSlots->pop(level);
+}
+
+// 0x001E1750; the names' texts are at 0x001E182C, 0x001E1838 and 0x001E1848.
+void ResourceRoot::openScene() {
+    closeSlots(1);
+    openSlots(1);
+    const struct {
+        ResourceSlot& slot;
+        uint32_t size;
+        const char* name;
+    } heaps[] = {{m1628, 0xF000, "Res:Get"}, {m1950, 0xB4000, "Res:PlayerItem"}, {m1C78, 0x18000, "Res:LinkAnm2"}};
+    for (const auto& h : heaps) {
+        h.slot.heap = sead::ExpHeap::create(h.size, h.name, currentHeap, 1, false);
+        h.slot.resources.ptrNum = 0;
+    }
 }
 
 }  // namespace albw

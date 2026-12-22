@@ -4,6 +4,7 @@
 #include <cstring>
 #include <new>
 
+#include "game/app/app_framework.h"
 #include "game/app/game_input.h"
 #include "game/app/game_threads.h"
 #include "game/app/main_singletons.h"
@@ -11,6 +12,7 @@
 #include "game/common/mem_copy.h"
 #include "game/common/fader_set.h"
 #include "game/common/not_ported.h"
+#include "game/common/object_00709df8.h"
 #include "game/common/scene_tasks.h"
 #include "game/sead/heap.h"
 #include "game/sead/task.h"
@@ -162,5 +164,79 @@ void EngineSingleton::setM28(sead::TaskBase* made) {
 
 // 0x0014A830
 void EngineSingleton::nothing() {}
+
+namespace {
+AppFramework& frameworkOf(const EngineSingleton* e, uint32_t at) {
+    if (!e->m1C)
+        originalFaults(at, "no framework: a field of it is written through null");
+    return *static_cast<AppFramework*>(e->m1C);
+}
+}  // namespace
+
+// 0x0014A70C
+void EngineSingleton::setM20(uint8_t on) {
+    if (m20 == on)
+        return;
+    m20 = on;
+    frameworkOf(this, 0x0014A720).createArg.m20 = on;
+}
+
+// 0x0014A814: 0x00103198 reads nothing of the framework it is given.
+void EngineSingleton::setSecondDisplayMode(uint8_t second) {
+    if (m21 == second)
+        return;
+    m21 = second;
+    AppFramework::selectDisplayMode(second != 0);
+}
+
+// 0x0014A980
+void EngineSingleton::setM18B(uint8_t on) { frameworkOf(this, 0x0014A984).m18B = on; }
+
+// 0x0014ABEC
+void EngineSingleton::requestNextScene() {
+    sead::TaskClassId id;
+    id.kind = 2;
+    id.factory = createTask00688340;
+    requestScene(id, 0);
+}
+
+// 0x0014AA1C
+bool EngineSingleton::requestScene(const sead::TaskClassId& id, int32_t fader) {
+    const Object00709DF8* o = Object00709DF8::sInstance;
+    if (o && (o->m61 != 0 || o->m60 != 0))
+        return false;
+    if (!m28)
+        return false;
+    const auto factoryId = [](void* (*factory)(void*)) {
+        sead::TaskClassId c;
+        c.kind = 2;
+        c.factory = factory;
+        return c;
+    };
+    if (!m18->findTask(factoryId(createTask00688254)) && id.isEqual(factoryId(createTask00688340)))
+        fader = 14;
+    if (id.isEqual(factoryId(createTask00688308)) || id.isEqual(factoryId(createTask00688378)))
+        fader = 5;
+    if (!FaderSet::sInstance)
+        originalFaults(0x0014A368, "no fader set: its first task is read through null");
+    sead::Task* const task = FaderSet::sInstance->start(fader);
+    if (!task)
+        return false;
+    static_cast<sead::TaskRoot*>(rootTask)->m10C = 0;
+    if (m22 != 0) {
+        m28->pauseTree(false);   // slot +0x18
+        GameInput::sInstance->release(2, 1);
+        m23 = 1;
+        m22 = 0;
+    }
+    RunArg arg(id.kind, id.factory);   // 0x0049F79C
+    arg.fader = task;
+    arg.from = m28;
+    arg.linked = &listenerA;
+    if (!m18->requestTaskFrom(arg))
+        return false;
+    m28 = nullptr;
+    notPorted(0x004EB6BC);   // the sound system's music told of the change
+}
 
 }  // namespace albw

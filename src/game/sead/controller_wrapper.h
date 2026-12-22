@@ -31,6 +31,9 @@ public:
     // delays and pulses copied.
     void registerWith(Controller* c, bool copyRepeatSetting);
 
+    // 0x0049816C: out of the list of the controller it follows, if any.
+    void unregister();
+
     ControllerBase base;                           // +0x10
     Controller* controller = nullptr;              // +0x140
     uint8_t isEnable = 1;                          // +0x144
