@@ -152,16 +152,24 @@ struct FaderLoadIconNode : UiNode4B9A10 {
 struct WipeNode : UiNode4B9A10 {
     static constexpr uint32_t k3dsSize = 0x98;
     explicit WipeNode(uint32_t address3ds);
-    void startIn() override;      // 0x004626DC, not ported, as are the next five
+    void startIn() override;      // 0x004626DC
     bool inEnded() override;      // 0x00462590
     void startShown() override;   // 0x004626B4
     void shown() override;        // 0x00462548
     void startOut() override;     // 0x004628B0
     bool outEnded() override;     // 0x00462800
 
-    float m74 = 0.0f, m78 = 0.0f, m7C = 0.0f;   // +0x74
-    uint8_t m80 = 0, m81 = 0, m82 = 1;          // +0x80
-    // +0x83 to +0x93 are left as the heap had them.
+    void centerOnLink();   // 0x00462924: the circle's center where Link is on the screen, held within it; nothing with no Link
+    void center();         // 0x00462760: the circle back in the middle, and its picture's texture not moved
+
+    float centerX = 0.0f, centerY = 0.0f, depth = 0.0f;   // +0x74: -1 to 1 across the screen and up it
+    uint8_t onLink = 0;         // +0x80: the center is where Link was seen, not the middle
+    uint8_t follow = 0;         // +0x81: the circle stays on Link as he moves
+    uint8_t byPlace = 1;        // +0x82: Link's own place (+0x1C), or else a joint's of his model
+    // How many frames it comes in, stays and goes out in, each below 0 for as long as the animation takes, and how many it has
+    // been at it. Not written by the constructor.
+    float inFrames = 0.0f, shownFrames = 0.0f, outFrames = 0.0f;   // +0x84
+    uint32_t frame = 0;         // +0x90
     nw::lyt::Picture* wipe = nullptr;           // +0x94: null when the pane named is no picture
 };
 

@@ -114,6 +114,9 @@ struct UiNode {
     uint8_t m0F = 0x80;                       // +0x0F
     UiNode4B9A10* m10 = nullptr;              // +0x10: the object itself, once 0x004B9A10 has run
     uint32_t m14 = 0;                         // +0x14
+    // 0x0012C718: sent out, or back the way it came when it is not shown yet (or is not to stay shown).
+    void leave() { next = state == kShown && next == kShown ? kOut : kBack; }
+
     uint32_t m18 = 3;                         // +0x18: flags: 8 its layout not stepped, 0x40 stepped while paused
 };
 

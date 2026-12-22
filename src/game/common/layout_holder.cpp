@@ -1,15 +1,22 @@
 // The game's layout holder and the HOME button's and loading icon's nodes (docs/startup-world.md, "Start-up G-b").
 #include "game/common/layout_holder.h"
 
+#include <cstring>
 #include <new>
 
+#include "crt/arm_float.h"
 #include "crt/cxa.h"
 #include "game/common/not_ported.h"
 #include "game/common/object_0070b898.h"
+#include "game/common/world_objects.h"
+#include "game/engine/mtx_math.h"
+#include "game/graphics/render_singleton.h"
 #include "game/layout/app_text_searcher.h"
+#include "game/layout/material.h"
 #include "game/layout/text_box.h"
 #include "game/message/msg_mgr.h"
 #include "game/sead/heap.h"
+#include "game/sead/task_scene.h"
 #include "game/sound/sound_system.h"
 
 namespace albw {
@@ -654,12 +661,133 @@ WipeNode::WipeNode(uint32_t address3ds) : UiNode4B9A10(3, address3ds) {
         wipe = static_cast<nw::lyt::Picture*>(pane);
 }
 
-void WipeNode::startIn() { notPorted(0x004626DC); }
-bool WipeNode::inEnded() { notPorted(0x00462590); }
-void WipeNode::startShown() { notPorted(0x004626B4); }
-void WipeNode::shown() { notPorted(0x00462548); }
-void WipeNode::startOut() { notPorted(0x004628B0); }
-bool WipeNode::outEnded() { notPorted(0x00462800); }
+namespace {
+
+// The holder of a node about to move one of its animations; FIX (A): with none, the original reads through null.
+LayoutHolder& holderOf(const UiNode232540& node, uint32_t reader) {
+    if (!node.m1C)
+        originalFaults(reader, "an animation of a node with no layout");
+    return *node.m1C;
+}
+
+// Animation `index` given the speed that plays it in `frames` frames.
+void playIn(LayoutHolder& holder, int16_t index, float frames, uint32_t reader) {
+    LayoutAnim& a = holder.at(index, reader);
+    a.speed = a.frames / frames;
+}
+
+}  // namespace
+
+// 0x004626DC
+void WipeNode::startIn() {
+    UiNode1B6E04::startIn();
+    if (inFrames > 0.0f)
+        playIn(holderOf(*this, 0x00462704), in.index, inFrames, 0x00462724);
+    out.stop();
+    onLink = 1;
+    frame = 0;
+    centerOnLink();
+}
+
+// 0x00462590. The circle no longer follows Link in the animation's last 5 frames, and is in the middle from the last but one.
+bool WipeNode::inEnded() {
+    bool ended = UiNode1B6E04::inEnded();
+    if (follow && onLink) {
+        const LayoutAnim& a = holderOf(*this, 0x004625C0).at(in.index, 0x004625E8);
+        if (a.frame < a.frames - 5.0f)
+            centerOnLink();
+    }
+    const LayoutAnim& a = holderOf(*this, 0x00462610).at(in.index, 0x00462638);
+    if (a.frame >= a.frames - 1.0f)
+        center();
+    if (inFrames >= 0.0f && frame >= albw_f32_to_u32(inFrames)) {
+        in.holdAtEnd();
+        center();
+        ended = true;
+    }
+    ++frame;
+    return ended;
+}
+
+// 0x004626B4
+void WipeNode::startShown() {
+    UiNode232540::startShown();
+    in.holdAtEnd();
+    center();
+    frame = 0;
+}
+
+// 0x00462548
+void WipeNode::shown() {
+    if (shownFrames >= 0.0f && frame >= albw_f32_to_u32(shownFrames))
+        leave();
+    ++frame;
+}
+
+// 0x004628B0
+void WipeNode::startOut() {
+    UiNode1B6E04::startOut();
+    if (outFrames > 0.0f)
+        playIn(holderOf(*this, 0x004628D8), out.index, outFrames, 0x004628F8);
+    in.stop();
+    frame = 0;
+}
+
+// 0x00462800. Put on Link once if it was not, after the animation's first frame (its bits compared), and each frame when it
+// follows him.
+bool WipeNode::outEnded() {
+    bool ended = UiNode1B6E04::outEnded();
+    if (onLink ? follow != 0
+                 : albw_f32_bits_s(holderOf(*this, 0x0046283C).at(out.index, 0x00462850).frame) >= 0x3F800000)
+        centerOnLink();
+    if (outFrames >= 0.0f && frame >= albw_f32_to_u32(outFrames)) {
+        out.holdAtEnd();
+        ended = true;
+    }
+    ++frame;
+    return ended;
+}
+
+// 0x00462760, its material asked for twice: the first texture transform's move is 0, and its rows are made again.
+void WipeNode::center() {
+    if (wipe) {
+        nw::lyt::Material* const m = wipe->getMaterial(0);   // slot +0x28
+        if (!m)   // FIX (A)
+            originalFaults(0x00462790, "the wipe's picture has no material");
+        std::memset(m->mem + m->cap.texSRTAt(), 0, 8);
+        m->m9E &= 0xFB;
+    }
+    centerX = centerY = depth = 0.0f;
+    onLink = 0;
+}
+
+// 0x00462924. FIX (A): with no place for Link, no render task or no cameras, the original reads through null.
+void WipeNode::centerOnLink() {
+    const Object0070FB60* const link = Object0070FB60::sInstance;
+    if (!link)
+        return;
+    float place[3];
+    if (byPlace) {
+        if (!link->m1C)
+            originalFaults(0x00462950, "a wipe put on a Link with no place");
+        place[0] = link->m1C->m00;
+        place[1] = link->m1C->m04;
+        place[2] = link->m1C->m08;
+    } else {
+        link->jointPosition(place);
+    }
+    display::CameraSet& cameras = display::RenderSingleton::topCameras();
+    if (!sead::TaskRender::sInstance)
+        originalFaults(0x00462998, "a wipe put on Link with no render task");
+    float seen[3], at[3];
+    mtx34_transform_point_copy(seen, cameras.usedCamera().view, place);   // 0x005801EC
+    display::projectPoint(at, cameras.usedProjection(), seen);           // 0x0057D2C4
+    const auto held = [](float v) { return v < -1.0f ? -1.0f : v > 1.0f ? 1.0f : v; };
+    centerX = held(at[0]);
+    centerY = held(at[1]);
+    depth = at[2];
+    onLink = 1;
+}
 
 // 0x004B9958. FIX (A): with no singleton, or no node (there was no room), the original goes through null.
 void registerNode(UiNode4B9A10* node, uint32_t order) {

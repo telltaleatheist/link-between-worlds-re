@@ -11,10 +11,12 @@
 #include <vector>
 
 #include "crt/arm_float.h"
+#include "calc_ops.h"
 #include "e_ops.h"
 #include "game/app/engine_singleton.h"
 #include "game/common/layout_holder.h"
 #include "game/common/object_0070b800.h"
+#include "game/common/world_objects.h"
 #include "game/layout/animation.h"
 #include "game/layout/material.h"
 #include "game/sead/exp_heap.h"
@@ -107,6 +109,15 @@ inline void playState(std::string& out, const albw::LayoutPlay& p) {
            hex(addr(p.layout));
 }
 
+// The wipe's own words, and the cameras' set it looks through when there is one (startup_calc.py's line of set 0).
+inline void wipeState(std::string& out, const albw::WipeNode& n) {
+    for (float v : {n.centerX, n.centerY, n.depth, n.inFrames, n.shownFrames, n.outFrames})
+        out += "," + hex(albw_f32_bits(v));
+    out += "," + hex(n.onLink) + "," + hex(n.follow) + "," + hex(n.byPlace) + "," + hex(n.frame) + "," + hex(addr(n.wipe));
+    if (albw::display::RenderSingleton::sInstance)
+        out += ":" + calc_ops::setLine(0);
+}
+
 inline void captureState(std::string& out, const albw::CaptureNode& n) {
     const albw::ScreenCapture& c = *n.capture;
     out += "/" + hex(c.state.count) + "," + hex(uint8_t(c.state.current));
@@ -160,6 +171,8 @@ inline std::string state() {
         }
         if (n.extra)
             playState(out, *n.extra);
+        if (auto* const v = dynamic_cast<const albw::WipeNode*>(n.node))
+            wipeState(out, *v);
         if (n.stage)
             out += "/" + hex(*n.stage) + "," + hex(static_cast<const albw::TitleLogoNode*>(n.node)->m84);
         if (auto* const c = dynamic_cast<const albw::CaptureNode*>(n.node))
@@ -271,7 +284,7 @@ inline bool op(const std::string& name, const std::vector<std::string>& w, sead:
     } else if (verb == "lost") {
         const_cast<nw::lyt::TexInfo*>(gHolders.at(x(1))->anims[x(2)].anim->textures[x(3)])->physical = 0;
     } else if (verb == "node") {
-        static const uint32_t kSize[] = {0x74, 0x80, 0x88, 0x20, 0x38, 0x1C, 0x8C};
+        static const uint32_t kSize[] = {0x74, 0x80, 0x88, 0x20, 0x38, 0x1C, 0x8C, 0x98};
         const uint32_t k = x(1);
         void* const block = sead::allocFromCurrentHeap(kSize[k], sizeof(albw::WipeNode));
         switch (k) {
@@ -294,6 +307,12 @@ inline bool op(const std::string& name, const std::vector<std::string>& w, sead:
             gHolders.push_back(n->m1C);
             break;
         }
+        case 7: {
+            auto* const n = new (block) albw::WipeNode(addr(block));
+            gNodes.push_back({n, nullptr, nullptr});
+            gHolders.push_back(n->m1C);
+            break;
+        }
         default: gNodes.push_back({new (block) albw::UiNode(), nullptr, nullptr}); break;
         }
         got = addr(block);
@@ -303,7 +322,18 @@ inline bool op(const std::string& name, const std::vector<std::string>& w, sead:
         auto* const u = dynamic_cast<albw::UiNode232540*>(n.node);
         auto* const b = dynamic_cast<albw::UiNode1B6E04*>(n.node);
         auto* const c = dynamic_cast<albw::UiNode4B9A10*>(n.node);
-        if (auto* const s = dynamic_cast<albw::CaptureNode*>(n.node); s && at >= 0x7C) {
+        if (auto* const z = dynamic_cast<albw::WipeNode*>(n.node); z && at >= 0x74) {
+            switch (at) {
+            case 0x80: z->onLink = uint8_t(v); break;
+            case 0x81: z->follow = uint8_t(v); break;
+            case 0x82: z->byPlace = uint8_t(v); break;
+            case 0x84: z->inFrames = f(3); break;
+            case 0x88: z->shownFrames = f(3); break;
+            case 0x8C: z->outFrames = f(3); break;
+            case 0x90: z->frame = v; break;
+            default: z->wipe = nullptr; break;
+            }
+        } else if (auto* const s = dynamic_cast<albw::CaptureNode*>(n.node); s && at >= 0x7C) {
             switch (at) {
             case 0x7C: s->frame = v; break;
             case 0x80: s->frames = v; break;
@@ -419,6 +449,34 @@ inline bool op(const std::string& name, const std::vector<std::string>& w, sead:
             log->m3C = uint8_t(x(6));
             s.timeline = log;
         }
+    } else if (verb == "link") {
+        using Link = albw::Object0070FB60;
+        static Link link;
+        static Link::Part10 body;
+        static Link::Part10::Model model;
+        static Link::Part10::Model::Instance instance;
+        static Link::Part10::Model::Instance::Skeleton skeleton;
+        static Link::Part1C place;
+        static float matrices[3][12];
+        const uint32_t has = x(1);
+        for (int i = 0; i < 36; ++i)
+            matrices[i / 12][i % 12] = float(i);
+        place = {f(3), f(4), f(5)};
+        for (int i = 0; i < 3; ++i)
+            matrices[x(2)][4 * i + 3] = f(3 + size_t(i));
+        skeleton.matrices = has & 0x40 ? matrices : nullptr;
+        instance.skeleton = has & 0x20 ? &skeleton : nullptr;
+        model.instance = has & 0x10 ? &instance : nullptr;
+        model.joint = int32_t(x(2));
+        body.model = has & 8 ? &model : nullptr;
+        link.m10 = has & 4 ? &body : nullptr;
+        link.m1C = has & 2 ? &place : nullptr;
+        Link::sInstance = has & 1 ? &link : nullptr;
+    } else if (verb == "tset") {
+        nw::lyt::Material& m = *dynamic_cast<albw::WipeNode&>(*gNodes.at(x(1)).node).wipe->getMaterial(0);
+        const float moved[2] = {f(2), f(3)};
+        std::memcpy(m.mem + m.cap.texSRTAt(), moved, 8);
+        m.m9E |= 4;
     } else if (verb == "turn") {
         auto& n = dynamic_cast<albw::FaderLoadIconNode&>(*gNodes.at(gNodes.size() - x(1)).node);
         for (nw::lyt::Pane* p : {n.front, n.back, n.frontBack})

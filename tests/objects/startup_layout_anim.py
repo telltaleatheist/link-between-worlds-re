@@ -15,7 +15,8 @@ and nodes numbered as they were made.
   hset h at v            a holder's word: 0 its layout taken away, 4 its parent (0 none, else its number from 1), 10, 70 flags
   aset h i at v          an animation's: 20 its frame count, 28 its loop byte, 10 its transform's frame
   node kind              a node made: 0 to 2 of 0x004B9A10 (vtables 0x006EB32C, 0x006F4070, 0x006F4328), 3 of 0x00232540,
-                         4 of 0x001B6E04, 5 of 0x0012C9C4; 6 the faders' loading icon by its constructor, its holder next
+                         4 of 0x001B6E04, 5 of 0x0012C9C4; 6 the faders' loading icon and 7 their circle
+                         wipe by their constructors, its holder next
   nset n at v            a node's byte or word; a holder is its number from 1
   under n m              node m put in node n's list of nodes; list n: in the interface object's (0x0012ED04)
   lplay n at what speed  what a node plays at +at: 0 played, 1 held at its end, 2 stopped, 3 ended?, 4 playing?
@@ -29,6 +30,10 @@ and nodes numbered as they were made.
   moved l h              holder h put in list l; empty: the interface object's list of nodes said to have none
   capture n s a b c d    node n's screen capture put in state s; with more, given a log of two parts, each with four lines:
                          +0x20 (a) and +0x24 (b) none when 0, and bytes +0x3B and +0x3C c and d
+  link has j x y z       the object at 0x0070FB60 (bit 0 of has, else none), with a place at +0x1C (1) and +0x10 (2), its model
+                         (3), the model's instance (4) and that one's skeleton (5) with its matrices (6), whose
+                         joint j is at x, y, z too
+  tset n x y             wipe n's picture: its first texture moved by x and y, with its rows said to be made
   turn k                 the k'th last node, a faders' loading icon: each of its three pictures shown if hidden, else hidden
   cset n at v            node n's screen capture's count (4c), or its byte at 81 or 82
   make n g m i           node n's screen capture made ready (its slot +0x00) with that byte, mode and i: its pictures too
@@ -42,21 +47,23 @@ and every byte the call wrote in the task's heap is in what that covers.
 """
 import struct
 
+import arm_original
 import block_compare
 
 OPS = ('ranim',)
 CURVE, ANIMATE = 0x003FF720, 0x24
 PLAY, STOP, STOP_ALL, UPDATE, STEP = 0x001672F8, 0x00168260, 0x001683EC, 0x001670E0, 0x001682A8
 NODES = {0: (0x74, 0x006EB32C), 1: (0x80, 0x006F4070), 2: (0x88, 0x006F4328)}
-MADE = {6: (0x8C, 0x0043BDF4)}   # by their own constructors, which load their layouts
+MADE = {6: (0x8C, 0x0043BDF4), 7: (0x98, 0x00462CB0)}   # by their own constructors, which load their layouts
 SMALL = {3: (0x20, 0x00232540), 4: (0x38, 0x001B6E04), 5: (0x1C, 0x0012C9C4)}
 HELD, LOGO, LOAD_ICON, CAPTURE = 0x006F4070, 0x006F4328, 0x006F19E8, 0x006D7798
-FADER_ICON = 0x006F162C
-HAS_LAYOUTS_ANIMS = (FADER_ICON, 0x006EB32C, HELD, LOGO, LOAD_ICON, CAPTURE, 0x006F137C, 0x006CEEA8)
+FADER_ICON, WIPE = 0x006F162C, 0x006F24C8
+HAS_LAYOUTS_ANIMS = (FADER_ICON, WIPE, 0x006EB32C, HELD, LOGO, LOAD_ICON, CAPTURE, 0x006F137C, 0x006CEEA8)
 LISTED = 0x0012ED04
 SOUND_SYSTEM = 0x00711F50
 FRAME, LATE = 0x0012E878, 0x0012ED94
 LISTS = 0xF1C
+LINK, LINK_PTR = arm_original.HEAP + 0x1F8000, 0x0070FB60   # clear of the other modules' areas
 TASK_RENDER, FREE_SIZE, MAKE_HEAP, LEAVE_OUT = 0x00712F70, 0x00580270, 0x0010B954, 0x0014B1D4
 
 
@@ -148,6 +155,14 @@ class AnimOps:
                 out += self._play(n + 0x20, covered) + self._play(n + 0x2C, covered)
             if kind in (HELD, LOGO, LOAD_ICON, FADER_ICON):
                 out += self._play(n + 0x74, covered)
+            if kind == WIPE:
+                out += ''.join(',%x' % o.u32(n + a) for a in (0x74, 0x78, 0x7C, 0x84, 0x88, 0x8C))
+                out += ''.join(',%x' % o.u8(n + a) for a in (0x80, 0x81, 0x82)) + ',%x,%x' % (o.u32(n + 0x90), o.u32(n + 0x94))
+                covered.append((n + 0x74, n + 0x98))
+                if o.u32(sr.SINGLETON):
+                    cameras = o.u32(o.u32(sr.SINGLETON) + 0x28D0)
+                    out += ':' + self.r.calc._set_line(0)
+                    covered += [(cameras + 0x68, cameras + 0x120), (cameras + 0x1F4, cameras + 0x2C8)]
             if kind == LOGO:
                 out += '/%x,%x' % (o.u32(n + 0x80), o.u8(n + 0x84))
                 covered.append((n + 0x80, n + 0x85))
@@ -266,6 +281,8 @@ class AnimOps:
             self.nodes.append(got)
             if x(1) in MADE:
                 self.holders.append(o.u32(got + 0x1C))
+            if x(1) == 7:   # what the wipe's constructor does not write
+                o.o.write(got + 0x84, bytes(0x10))
             return '%x' % got + self._state()[0], [], False
         if verb == 'ui':
             self.nodes += [o.u32(ui + 0x1844), o.u32(ui + 0x1848), o.u32(ui + 0x1434)]
@@ -328,7 +345,8 @@ class AnimOps:
                 if at in (0x1C, 0x28, 0x34) or at == 0x7C and o.u32(n) != CAPTURE:
                     v = self._holder(v)
                 logo = o.u32(n) == LOGO and at == 0x84
-                put(n + at, v, 1 if at < 0x10 or at == 0x8E or logo else 2 if at in (0x20, 0x22, 0x2C, 0x2E, 0x74, 0x76) else 4)
+                small = o.u32(n) == WIPE and 0x80 <= at < 0x84
+                put(n + at, v, 1 if at < 0x10 or at == 0x8E or logo or small else 2 if at in (0x20, 0x22, 0x2C, 0x2E, 0x74, 0x76) else 4)
             elif verb == 'under':
                 n, link = self.nodes[x(1)] + 0x48, self.nodes[x(2)] + 4
                 last = o.u32(n)   # the list's end: +0 the last, +4 the first, as 0x004B9A10 leaves them
@@ -396,6 +414,26 @@ class AnimOps:
                     put(log + 0x20, x(3) and parts), put(log + 0x24, x(4) and parts)
                     put(log + 0x38, x(5) << 24), put(log + 0x3C, x(6))
                 put(c + 0x5C, log)
+            elif verb == 'link':
+                has, at = x(1), LINK
+                parts = [at + 0x90 * i for i in range(5)]   # the object, its place, its model, that one's instance and skeleton
+                body, joints = at + 0x300, at + 0xA00
+                o.o.write(at, bytes(0xB00))
+                o.o.write(joints, struct.pack('<36f', *range(36)))
+                o.o.write(parts[1], struct.pack('<3I', x(3), x(4), x(5)))
+                for i in range(3):
+                    o.put(joints + 0x30 * x(2) + 0x10 * i + 0xC, x(3 + i))
+                o.put(parts[0] + 0x1C, has & 2 and parts[1]), o.put(parts[0] + 0x10, has & 4 and body)
+                o.put(body + 0x600, has & 8 and parts[2])
+                o.put(parts[2] + 0x10, has & 0x10 and parts[3])
+                o.put(parts[2] + 0x80, x(2))
+                o.put(parts[3] + 0x24, has & 0x20 and parts[4])
+                o.put(parts[4] + 0x14, has & 0x40 and joints)
+                o.put(LINK_PTR, has & 1 and parts[0])
+            elif verb == 'tset':
+                m = self.r._materials(o.u32(self.nodes[x(1)] + 0x94))[0]
+                at = o.u32(m + 0x7C) + self._places(o.u32(m + 0x74))[0][0]
+                put(at, x(2)), put(at + 4, x(3)), put(m + 0x9E, o.u8(m + 0x9E) | 4, 1)
             elif verb == 'turn':
                 for at in (0x80, 0x84, 0x88):
                     pane = o.u32(self.nodes[-x(1)] + at)

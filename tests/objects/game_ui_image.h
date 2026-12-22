@@ -397,12 +397,12 @@ inline void faderLoadIconNode(BlockImage& img, const albw::FaderLoadIconNode& n)
 inline void wipeNode(BlockImage& img, const albw::WipeNode& n) {
     W w = img.block(&n);
     node4B9A10(img, w, n, 0x006F24C8, 0x006F251C);
-    w.f32(0x74, n.m74);
-    w.f32(0x78, n.m78);
-    w.f32(0x7C, n.m7C);
-    w.u8(0x80, n.m80);
-    w.u8(0x81, n.m81);
-    w.u8(0x82, n.m82);
+    w.f32(0x74, n.centerX);
+    w.f32(0x78, n.centerY);
+    w.f32(0x7C, n.depth);
+    w.u8(0x80, n.onLink);
+    w.u8(0x81, n.follow);
+    w.u8(0x82, n.byPlace);
     w.ptr(0x94, n.wipe);
     if (n.m1C)
         layoutHolder(img, *n.m1C, ring3ds());

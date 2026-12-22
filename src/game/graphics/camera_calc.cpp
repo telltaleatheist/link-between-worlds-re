@@ -269,6 +269,25 @@ float StereoCameraSet::updateEyes(const float base[16], const float view[12], bo
     return stereo.sliderDistance();
 }
 
+CameraSet& RenderSingleton::topCameras() {
+    if (!sInstance || !sInstance->stereoSets[0])
+        originalFaults(sInstance ? 0x0051E5C4 : 0x0051E5C0, "a point put on the screen with no cameras");
+    return *sInstance->stereoSets[0];
+}
+
+// 0x0057D2C4, in its order of rounding
+void projectPoint(float out[3], const float m[16], const float v[3]) {
+    const float x = v[0], y = v[1], z = v[2];
+    const auto row = [&](int r) {
+        return albw_vfp_mla(m[r + 1] * y, m[r + 2], z) + albw_vfp_mla(m[r + 3], m[r], x);
+    };
+    const float inverse = 1.0f / row(12);
+    const float px = row(0) * inverse, py = row(4) * inverse, pz = row(8) * inverse;
+    out[0] = px;
+    out[1] = py;
+    out[2] = pz;
+}
+
 // 0x0049224C; a stereo set's is 0x003880E8.
 void CameraSet::calc() {
     if (isStereo) {

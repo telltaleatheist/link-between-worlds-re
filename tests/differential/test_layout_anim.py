@@ -3,6 +3,7 @@ docs/startup-world.md, "Layouts' animations"), with the player's dump's own anim
 Unicorn ('ranim', tests/objects/startup_layout_anim.py).
 """
 import os
+import random
 import struct
 import sys
 
@@ -307,7 +308,7 @@ def layout_play(c):
         (0x001672F8, 164), (0x00168260, 72), (0x001683EC, 72), (0x001670E0, 356), (0x001681E4, 32), (0x001682A8, 324)])
 
 
-NODE, HELD, LOGO, PLAIN, IN_OUT, BASE_NODE, FADER_ICON = range(7)
+NODE, HELD, LOGO, PLAIN, IN_OUT, BASE_NODE, FADER_ICON, WIPE = range(8)
 HIDDEN, IN, BACK, SHOWN, OUT = range(5)
 PLAY_IN, PLAY_OUT, PLAY_OTHER = 0x20, 0x2C, 0x74
 
@@ -518,6 +519,88 @@ def layout_capture(c):
         (0x00231AE8, 'failed'), (0x00231AF8, 'held'), (0x00231B68, 'failed'), (0x00231B70, 'held'),
         # no frames, or the count past the last number: it was below the frames just before
         (0x0026DFAC, 'failed'), (0x0026DFB4, 'held'), (0x0026DFBC, 'held')])
+
+
+ON_LINK, FOLLOW, BY_PLACE, IN_FRAMES, SHOWN_FRAMES, OUT_FRAMES, AT_FRAME = 0x80, 0x81, 0x82, 0x84, 0x88, 0x8C, 0x90
+VIEW, DIRECT_VIEW, USED = 0x14, 0x194, 0x2C8   # words of the cameras' set (startup_calc.py's 'rcw')
+
+
+def wipe_cases():
+    r = random.Random(0x319)
+    start = base(GAME) + ['rgx 1', 'rcfg 40', 'rsing 0'] + node(WIPE, 0)
+    slot = lambda s: ranim('call', 0, s)
+    put = lambda at, v: ranim('nset', 0, at, v)
+    link = lambda x, y, z, joint=1, has=0x7F: ranim('link', has, joint, x, y, z)
+    moved = ranim('tset', 0, 0.25, -0.5)
+    words = lambda at, *v: 'rcw 0 %x ' % at + ' '.join('%x' % (bits(w) if isinstance(w, float) else w) for w in v)
+    look = [words(VIEW, 0.8, 0.0, 0.6, 1.0, 0.1, 0.9, -0.2, -0.5, -0.6, 0.1, 0.8, -12.0),
+            words(DIRECT_VIEW, 1.0, 0.1, 0.0, -2.0, 0.0, 1.0, 0.3, 0.25, 0.0, -0.3, 1.0, -9.0)]
+    slots = [0x14, 0x18, 0x1C, 0x20, 0x24, 0x28, 0x2C, 0x30, 0x34]
+    ends = (0.0, 1.0, 3.0, 2.99, -1.0, -0.0, 1e10)
+    anim = lambda at: [ranim('play', 0, i, at, 1.0) for i in (0, 1)]
+    return [(o, s) for o, s in (
+        # its slots with no Link, then with one; the whole of it, with the animations' own times and with times given,
+        # following Link or not
+        (start + look + [slot(s) for s in slots] + [link(0.5, 1.0, -2.0)] + [op for s in slots for op in (moved, slot(s))], None),
+        *[(start + look + [link(0.5, 1.0, -2.0), put(FOLLOW, follow)] + [put(at, t) for at in (IN_FRAMES, SHOWN_FRAMES, OUT_FRAMES)] +
+           [go(0, IN)] + [op for i in range(9) for op in [link(0.1 * i, 1.0, 0.2 * i - 2.0)] + turns(0, 1)] + [go(0, SHOWN)] +
+           turns(0, 5) + [go(0, OUT)] + [op for i in range(9) for op in [link(0.3 * i, 0.0, 1.0)] + turns(0, 1)], None)
+          for follow, t in ((0, -1.0), (1, -1.0), (0, 4.0), (1, 4.0))],
+        # where Link is: each side of the screen and past it, behind the camera and in its plane, and not a number; by his place
+        # and by a joint; with each of the four cameras and projections, made again or not
+        (start + look + [op for used in range(4) for op in [words(USED, used)] +
+         [o for by in (1, 0) for x, y, z in ((0.0, 0.0, 0.0), (30.0, 0.0, 0.0), (-30.0, 1.0, 0.0), (0.0, 30.0, -1.0), (1.0, -30.0, 0.0),
+                                             (0.0, 1.0, 40.0), (1e30, -1e30, 1e30))
+          for o in (put(BY_PLACE, by), link(x, y, z, used % 3), slot(0x14))]] +
+         ['rcb 0 6c 1', 'rcb 0 1f8 1', slot(0x14), words(USED, 0), slot(0x14), 'rcb 0 6d 1', slot(0x14), words(USED, 2),
+          'rcb 0 1f9 1', slot(0x14)] +
+         [op for at in ((NAN_BITS, 0, 0), (0, NAN_BITS, 0), (0x7F800000, 0, 0), (0, 0, 0x7F800000))
+          for op in ('ranim link 7f 0 %x %x %x' % at, slot(0x14))], None),
+        # a place exactly at the edge: the projection the identity, the camera at 0
+        (start + [words(USED, 3), words(DIRECT_VIEW, *[float(i % 5 == 0) for i in range(12)]),
+                  words(0x288, *[float(i % 5 == 0) for i in range(16)]), 'rcb 0 1f8 1'] +
+         [op for x, y in ((1.0, -1.0), (-1.0, 1.0), (1.0000001, -1.0000001), (-1.0000001, 1.0000001), (0.99999994, -0.0))
+          for op in (link(x, y, 0.25), slot(0x14))], None),
+        # a projection with every number in it, so that each sum's order of rounding shows
+        (start + look + [words(USED, 3), words(0x288, *[r.uniform(-0.3, 0.3) for _ in range(12)],
+                                               *[r.uniform(0.5, 1.5) for _ in range(4)]), 'rcb 0 1f8 1'] +
+         [op for _ in range(24) for op in (link(*[r.uniform(-2.0, 2.0) for _ in range(3)]), slot(0x14))], None),
+        # coming in: each way of following, with its frame before, at and after the last 5 and the last 1, and its time below, at
+        # and past what it is given
+        (start + look + [link(0.5, 1.0, -2.0)] +
+         [op for f, c in ((0, 0), (0, 1), (1, 0), (1, 1)) for back in (6.0, 5.0, 4.5, 1.0, 0.5, 0.0)
+          for op in (link(0.1 * back + f, 1.0, -2.0), moved, ranim('aset', 0, 0, 0x20, 20.0), play(0, 0, 20.0 - back, 1.0), put(FOLLOW, f), put(ON_LINK, c),
+                     put(IN_FRAMES, -1.0), slot(0x18))] +
+         [op for t in ends for n in (0, 1, 3, 0xFFFFFFFF)
+          for op in (play(0, 0, 0.0, 1.0), put(IN_FRAMES, t), put(AT_FRAME, n), slot(0x18), slot(0x14))] +
+         [put(IN_FRAMES, NAN_BITS), slot(0x14), slot(0x18), ranim('aset', 0, 0, 0x20, NAN_BITS), put(FOLLOW, 1), slot(0x18)], None),
+        # shown, and going out, the same; sent back when it is not to stay shown
+        (start + look + [link(0.5, 1.0, -2.0)] +
+         [op for t in ends for n in (0, 1, 3, 0xFFFFFFFF) for s, to in ((SHOWN, SHOWN), (SHOWN, IN), (IN, SHOWN))
+          for op in (put(0xD, s), put(0xE, to), put(SHOWN_FRAMES, t), put(AT_FRAME, n), slot(0x28))] +
+         [put(SHOWN_FRAMES, NAN_BITS), slot(0x28)] +
+         [op for f, c in ((0, 0), (0, 1), (1, 0), (1, 1)) for at in (0.0, 0.99999994, 1.0, 2.0, -3.0)
+          for op in (link(0.3 * at + f, 1.0, c - 2.0), play(0, 1, at, 1.0), put(FOLLOW, f), put(ON_LINK, c), put(OUT_FRAMES, -1.0), slot(0x30))] +
+         [op for t in ends for n in (0, 1, 3, 0xFFFFFFFF)
+          for op in (play(0, 1, 0.0, 1.0), put(OUT_FRAMES, t), put(AT_FRAME, n), slot(0x30), slot(0x2C))] +
+         [put(OUT_FRAMES, NAN_BITS), slot(0x2C), slot(0x30)], None),
+        # animations past the count (the first), and below 0; no picture
+        (start + look + [link(0.5, 1.0, -2.0)] + [put(at, 3.0) for at in (IN_FRAMES, SHOWN_FRAMES, OUT_FRAMES)] + [put(FOLLOW, 1)] +
+         [op for i in (9, 0xFFFF) for op in [put(PLAY_IN + 2, i), put(PLAY_OUT + 2, i)] + [slot(s) for s in slots]] +
+         [put(0x94, 0)] + [slot(s) for s in slots], None),
+        # no cameras, and a Link with parts of him missing
+        (base(GAME) + node(WIPE, 0) + [link(0.0, 0.0, 0.0), slot(0x14)], 'fault@51e5c0'),
+        *[(start + [put(BY_PLACE, by), link(0.0, 0.0, 0.0, 1, has), slot(0x14)], 'fault@' + at) for by, has, at in (
+            (1, 0x7D, '462950'), (0, 0x7B, '556948'), (0, 0x77, '53ecf8'), (0, 0x6F, '53ed00'), (0, 0x5F, '53ed08'),
+            (0, 0x3F, '556950'))])]
+
+
+@test('startup_layout_wipe', sources=startup_run.SOURCES + ME)
+def layout_wipe(c):
+    startup_run.run(c, 'startup_layout_wipe', [(NORMAL, o, s) for o, s in wipe_cases()], functions=[
+        (0x004626DC, 128), (0x00462590, 280), (0x004626B4, 40), (0x00462548, 68), (0x004628B0, 112), (0x00462800, 172),
+        (0x00462760, 156), (0x00462924, 252), (0x0012C718, 32), (0x0055693C, 48), (0x0053ECF8, 28), (0x0051E5B8, 32),
+        (0x0051E5D8, 32), (0x005801EC, 16), (0x0057D2C4, 280)])
 
 
 FLASH = 'SE_S_TITLE_LOGO_FLASH'

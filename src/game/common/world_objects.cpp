@@ -45,6 +45,25 @@ bool Object0070B728::flag(uint32_t id) const {
     return (flags[bit >> 5] >> (bit & 31) & 1) != 0;
 }
 
+// 0x0055693C, with 0x0053ECF8. FIX (A): with any part of the model missing, the original reads through null.
+void Object0070FB60::jointPosition(float out[3]) const {
+    if (!m10)
+        originalFaults(0x00556948, "Link's place asked with nothing at +0x10");
+    const Part10::Model* const model = m10->model;
+    if (!model)
+        originalFaults(0x0053ECF8, "Link's place asked with no model");
+    if (!model->instance)
+        originalFaults(0x0053ED00, "Link's place asked of a model with no instance");
+    if (!model->instance->skeleton)
+        originalFaults(0x0053ED08, "Link's place asked of a model with no skeleton");
+    if (!model->instance->skeleton->matrices)
+        originalFaults(0x00556950, "Link's place asked of a skeleton with no matrices");
+    const float* const m = model->instance->skeleton->matrices[model->joint];
+    out[0] = m[3];
+    out[1] = m[7];
+    out[2] = m[11];
+}
+
 // 0x00584B1C
 bool Object0070B728::checkActor(const Actor* actor) {
     if (!m44 || !actor || actor->m2D7 != 0)

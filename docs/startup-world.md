@@ -2682,8 +2682,19 @@ What takes the pictures out of the queue is not ported. Three calls of `0x00231A
 A state machine's log has two parts, each with a line per kind of state change, to which the frames in the state are written
 (`0x004A1CC8`, `0x004A66FC`). Nothing found makes such a log.
 
-Not ported, each a stop: the circle wipe's six slots (`0x004626DC`, `0x00462590`, `0x004626B4`, `0x00462548`, `0x004628B0`,
-`0x00462800`).
+**The circle wipe** (ALBW-319) closes on Link and opens again, by the animations of Cm_Wipe:
+
+- `0x00462924` finds where Link is on the top screen, through the first camera set's camera and projection
+  (`0x0057D2C4`), and keeps it at +0x74, across and up from -1 to 1 and held within that. Link's place is his object's
+  (`0x0070FB60`, made by the Player's constructor `0x001DEA54`; its +0x1C is the Player's +0x3D0) or, with +0x82 clear, a joint's of his model (`0x0055693C`). With no Link the center stays as it was.
+- `0x00462760` puts the center back in the middle and takes the texture's move off P_Wipe_00's material.
+- With +0x81 set the circle follows him: coming in, until 5 frames before the end; going out, all the way. Otherwise it is
+  put on him once: when it starts to come in, and in going out after the first frame. In the last frame of coming in, and
+  while it is shown, it is in the middle.
+- +0x84, +0x88 and +0x8C are how many frames it takes to come in, stays, and takes to go out; below 0 it waits for the
+  animation, and it stays until it is sent away. The constructor leaves them as the heap had them.
+
+What reads the center (+0x74) to move the circle was not found in these functions.
 
 125 of the dump's 907 layout animations are in format 2.2 (0x02020000). The loader (`0x003FD888`) takes only 3.0
 (0x03000000), and playing one of the others reads through null at 0x003FE2A0.
@@ -2700,4 +2711,5 @@ tests/differential/test_layout_anim.py, with tests/objects/startup_layout_anim.p
 | startup_layout_nodes | each kind of node through its states |
 | startup_layout_frame | the two passes of a frame: parents, pauses, the late nodes, the capture's node |
 | startup_layout_capture | the screen capture: every mode, its queue, its heap with too little room, its states and its node's frames |
+| startup_layout_wipe | the circle wipe: Link on every side of the screen and past it, by each camera and projection, with parts of him missing; its frames given or not, and following him or not |
 | startup_layout_flash | the title logo's flash with its sound, and a window's material search |

@@ -199,6 +199,9 @@ public:
     sead::ListImpl lists[5];                                     // +0x288C, 0xC apart
     uint32_t m28C8 = 0;                                          // +0x28C8
     uint32_t m28CC = 0;                                          // +0x28CC
+    // The first stereo set (0x0051E5B8 and 0x0051E5D8 take its camera and projection). FIX (A): with no singleton or no
+    // set, the original reads through null.
+    static CameraSet& topCameras();
     StereoCameraSet* stereoSets[3] = {};                         // +0x28D0
     CameraSet* cameraSets[3] = {};                               // +0x28DC
     uint32_t m28E8 = 0;                                          // +0x28E8

@@ -922,7 +922,7 @@ three, the name's id (no such name: none) is played by id.
 (`0x00540288`); with it, the held ones that play it are stopped over 10 frames first (`0x00295D34`, below). The machine
 is the third list's playing it, the second list's playing or about to (as the play by name finds them), or the first
 free one (none: no play). It leaves its list; the hold sets +0x6A. Then it starts now (`0x00258CF4`): started, it goes
-to the end of the first list and, when Link's object (`0x0070FB60`, by its use here: not checked) has a +0x28 whose
+to the end of the first list and, when Link's object (`0x0070FB60`) has a +0x28 whose
 +0x04 is not exactly 1.0 (`0x00556E64`), the machine's sound gets nw::snd's command 0x0B and its +0xE4 set to 0.25
 (`0x00258ED4`, not for a held machine; what either does is not checked); not started, it is reset and freed.
 

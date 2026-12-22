@@ -129,6 +129,8 @@ struct CameraSet {
     void copyTo(CameraSet& other) const;
     // The camera the flags at +0x2C8 name (bit 0): the direct one, or the look-at one.
     const Camera& usedCamera() const { return m2C8 & 1 ? static_cast<const Camera&>(direct) : lookAt; }
+    // The base matrix of the projection they name (bit 1), made when it is to be: 0x0057D258's part of 0x0057D2C4.
+    const float* usedProjection() { return m2C8 & 2 ? directProjection.baseMatrix() : perspective.matrix(); }
     sead::IDisposer disposer;            // +0x000
     LookAtCamera lookAt;                 // +0x010
     PerspectiveProjection perspective;   // +0x068
@@ -145,6 +147,10 @@ struct CameraSet {
     uint8_t m524 = 1;                    // +0x524
     uint8_t isStereo = 0;                // ours: a StereoCameraSet (vtable 0x006E632C, not 0x006D7880)
 };
+
+// 0x0057D2C4, once the projection's matrices are made: the point (as the camera sees it) on the screen, -1 to 1 across it
+// and up it, with its depth.
+void projectPoint(float out[3], const float projection[16], const float point[3]);
 
 // The two eyes' matrices, the left one's first.
 struct StereoMatrices {

@@ -293,7 +293,8 @@ struct Object007142C8 {
     static Object007142C8* sInstance;   // 0x007142C8
 };
 
-// The object at 0x0070FB60 (Link, by docs/sound.md's reading: not checked).
+// The object at 0x0070FB60: Link, for the rest of the game to ask about. The Player's constructor (0x001DEA54) makes it
+// (0x003614CC), and 0x003613F0 gives it the Player (+0x10) and places in him: +0x1C is the Player's +0x3D0.
 struct Object0070FB60 {
     struct Part10 {
         struct Part40C {
@@ -301,6 +302,18 @@ struct Object0070FB60 {
         };
         Part40C part40C;   // +0x40C
         uint8_t m598 = 0;  // +0x598
+        // Link's model, as far as the circle wipe reads it: one joint's matrix (3x4) of its skeleton's.
+        struct Model {
+            struct Instance {
+                struct Skeleton {
+                    const float (*matrices)[12] = nullptr;   // +0x14
+                };
+                Skeleton* skeleton = nullptr;   // +0x24
+            };
+            Instance* instance = nullptr;   // +0x10
+            int32_t joint = 0;              // +0x80
+        };
+        Model* model = nullptr;   // +0x600
     };
     struct Part14 {
         int16_t m42 = 0;    // +0x42
@@ -329,6 +342,9 @@ struct Object0070FB60 {
     // 0x005568B0: +0x10's byte +0x598 (what it is in play is not traced: the second music machine's PlayerDownResurge
     // waits for it).
     uint8_t part10Byte598() const;
+
+    // 0x0055693C (0x0053ECF8 inline): where the joint at the model's +0x80 is.
+    void jointPosition(float out[3]) const;
 
     // 0x00556E7C: whether +0x14's +0x42 (a signed halfword) is `value`.
     bool part14Is(int32_t value) const;

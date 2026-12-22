@@ -4928,3 +4928,18 @@ address	status	ported_where	reaching_tests	story	note
 0012F08C	full	src/game/layout/text_box.cpp nw::lyt::GameTextBox::narrowToFit (its first test)	startup_layout_auto_scale	ALBW-325	by hand from the disassembly; against the original in Unicorn
 0012F0E0	full	src/game/layout/text_box.cpp nw::lyt::GameTextBox::narrowToFit	startup_layout_auto_scale	ALBW-325	by hand from the disassembly; against the original in Unicorn
 00583678	full	src/game/layout/text_box.cpp widthTaken	startup_layout_auto_scale	ALBW-325	by hand from the disassembly; against the original in Unicorn; FIX (A): no font holder, no font, a text read past its file
+004626DC	full	src/game/common/layout_holder.cpp WipeNode::startIn	startup_layout_wipe	ALBW-319	
+00462590	full	src/game/common/layout_holder.cpp WipeNode::inEnded	startup_layout_wipe	ALBW-319	
+004626B4	full	src/game/common/layout_holder.cpp WipeNode::startShown	startup_layout_wipe	ALBW-319	
+00462548	full	src/game/common/layout_holder.cpp WipeNode::shown	startup_layout_wipe	ALBW-319	
+004628B0	full	src/game/common/layout_holder.cpp WipeNode::startOut	startup_layout_wipe	ALBW-319	
+00462800	full	src/game/common/layout_holder.cpp WipeNode::outEnded	startup_layout_wipe	ALBW-319	
+00462760	full	src/game/common/layout_holder.cpp WipeNode::center	startup_layout_wipe	ALBW-319	FIX (A): a picture with no material stops
+00462924	full	src/game/common/layout_holder.cpp WipeNode::centerOnLink	startup_layout_wipe	ALBW-319	FIX (A): a Link with no place, no render task or no cameras stops
+0012C718	full	src/game/common/object_0070b800.h UiNode232540::leave	startup_layout_wipe	ALBW-319	
+0055693C	full	src/game/common/world_objects.cpp albw::Object0070FB60::jointPosition	startup_layout_wipe	ALBW-319	FIX (A): with a part of the model missing stops
+0053ECF8	full	src/game/common/world_objects.cpp albw::Object0070FB60::jointPosition (the matrix)	startup_layout_wipe	ALBW-319	inline in its caller; FIX (A): the same
+0051E5B8	full	src/game/graphics/render_cameras.h albw::display::CameraSet::usedCamera	startup_layout_wipe	ALBW-319	FIX (A): with no cameras stops
+0051E5D8	full	src/game/graphics/render_cameras.h albw::display::CameraSet::usedProjection	startup_layout_wipe	ALBW-319	FIX (A): the same
+005801EC	full	src/game/engine/mtx_math.cpp mtx34_transform_point_copy	startup_layout_wipe	ALBW-319	a call of 0x00115CA8 with its arguments the other way
+0057D2C4	full	src/game/graphics/camera_calc.cpp albw::display::projectPoint	startup_layout_wipe	ALBW-319	

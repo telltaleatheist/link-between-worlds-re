@@ -2148,7 +2148,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0012C6B8	8	honest	src/work4/agent2/b5/func_001E536C.cpp	game-ui	vtable: 157 labelled in its table(s) agree	src/game/common/object_0070b800.h UiNode::outEnded	startup_layout_nodes		free		
 0012C6C0	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	vtable: 118 labelled in its table(s) agree	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_1		free		
 0012C6C4	84	honest	src/work7/ds1/func_0012C6C4.cpp	game-ui	sandwich: 4 unlabelled between 0012C6C0 and 0012C7E8				layout		0012C718
-0012C718	32	honest	src/work7/gpt15/variants/0012C718/v0.cpp	unknown	no evidence				free		
+0012C718	32	honest	src/work7/gpt15/variants/0012C718/v0.cpp	unknown	no evidence	src/game/common/object_0070b800.h UiNode232540::leave	startup_layout_wipe		free		
 0012C738	88	honest	src/work7/ds1/func_0012C738.cpp	game-ui	sandwich: 4 unlabelled between 0012C6C0 and 0012C7E8				layout		0012C790
 0012C790	88	honest	src/work8/lead/matched_1020/0012C790_replace_drafter_1211.cpp	unknown	no evidence				free		
 0012C7E8	8	honest	src/work4/agent2/b5/func_001E536C.cpp	game-ui	vtable: 86 labelled in its table(s) agree	src/game/common/object_0070b800.h UiNode::backEnded	startup_layout_nodes		free		
@@ -15336,14 +15336,14 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00461C84	84	honest	src/work8/lead/matched_1020/00461C84_replace_donor_alias.cpp	game-ui	vtable: 12 labelled in its table(s) agree				layout		
 00461CD8	320	unmatched		game-ui	sandwich: 2 unlabelled between 00461C84 and 00462548						
 00461E18	1840	unmatched		game-ui	sandwich: 2 unlabelled between 00461C84 and 00462548						
-00462548	72	hack	src/work8/perm_local/imported/func_00462548.c	game-ui	vtable: 10 labelled in its table(s) agree				casts		
-00462590	292	honest	src/work8/lead/matched_1020/00462590.cpp	game-ui	vtable: 8 labelled in its table(s) agree				layout		
-004626B4	40	honest	src/work7/gpt27/func_004626B4.cpp	game-ui	vtable: 9 labelled in its table(s) agree				layout		
-004626DC	132	honest	src/work8/lead/matched_1020/004626DC.cpp	game-ui	vtable: 7 labelled in its table(s) agree				layout		
-00462760	160	unmatched		game-ui	sandwich: 1 unlabelled between 004626DC and 00462800						
-00462800	176	honest	src/work8/lead/matched_1020/00462800.cpp	game-ui	vtable: 12 labelled in its table(s) agree				layout		
-004628B0	116	honest	src/work8/lead/matched_1020/004628B0.cpp	game-ui	vtable: 11 labelled in its table(s) agree				layout		
-00462924	272	unmatched		game-ui	sandwich: 3 unlabelled between 004628B0 and 00462B00						
+00462548	72	hack	src/work8/perm_local/imported/func_00462548.c	game-ui	vtable: 10 labelled in its table(s) agree	src/game/common/layout_holder.cpp WipeNode::shown	startup_layout_wipe		casts		
+00462590	292	honest	src/work8/lead/matched_1020/00462590.cpp	game-ui	vtable: 8 labelled in its table(s) agree	src/game/common/layout_holder.cpp WipeNode::inEnded	startup_layout_wipe		layout		
+004626B4	40	honest	src/work7/gpt27/func_004626B4.cpp	game-ui	vtable: 9 labelled in its table(s) agree	src/game/common/layout_holder.cpp WipeNode::startShown	startup_layout_wipe		layout		
+004626DC	132	honest	src/work8/lead/matched_1020/004626DC.cpp	game-ui	vtable: 7 labelled in its table(s) agree	src/game/common/layout_holder.cpp WipeNode::startIn	startup_layout_wipe		layout		
+00462760	160	unmatched		game-ui	sandwich: 1 unlabelled between 004626DC and 00462800	src/game/common/layout_holder.cpp WipeNode::center	startup_layout_wipe				
+00462800	176	honest	src/work8/lead/matched_1020/00462800.cpp	game-ui	vtable: 12 labelled in its table(s) agree	src/game/common/layout_holder.cpp WipeNode::outEnded	startup_layout_wipe		layout		
+004628B0	116	honest	src/work8/lead/matched_1020/004628B0.cpp	game-ui	vtable: 11 labelled in its table(s) agree	src/game/common/layout_holder.cpp WipeNode::startOut	startup_layout_wipe		layout		
+00462924	272	unmatched		game-ui	sandwich: 3 unlabelled between 004628B0 and 00462B00	src/game/common/layout_holder.cpp WipeNode::centerOnLink	startup_layout_wipe				
 00462A34	108	honest	src/work8/sol2/variants/00462A34_10.cpp	game-ui	sandwich: 3 unlabelled between 004628B0 and 00462B00				free		
 00462AA0	96	unmatched		game-ui	sandwich: 3 unlabelled between 004628B0 and 00462B00						
 00462B00	328	unmatched		game-ui	vtable: 6 labelled in its table(s) agree						
@@ -18709,8 +18709,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0051E548	52	honest	src/work7/gpt28/func_0051E548.cpp	enemies	sandwich-wide: 32 unlabelled between 0051DA04 and 0051EC78				layout		
 0051E57C	48	honest	src/work7/gpt20/func_0051E57C.cpp	enemies	sandwich-wide: 32 unlabelled between 0051DA04 and 0051EC78				layout		
 0051E5AC	12	honest	src/work5/templater/gen/func_0051E5AC.cpp	enemies	sandwich-wide: 32 unlabelled between 0051DA04 and 0051EC78				free		
-0051E5B8	32	honest	src/work7/gpt20/func_0051E5B8.cpp	enemies	sandwich-wide: 32 unlabelled between 0051DA04 and 0051EC78				layout		
-0051E5D8	32	honest	src/work7/gpt28/func_0051E5D8.cpp	enemies	sandwich-wide: 32 unlabelled between 0051DA04 and 0051EC78				layout		
+0051E5B8	32	honest	src/work7/gpt20/func_0051E5B8.cpp	enemies	sandwich-wide: 32 unlabelled between 0051DA04 and 0051EC78	src/game/graphics/render_cameras.h albw::display::CameraSet::usedCamera	startup_layout_wipe		layout		
+0051E5D8	32	honest	src/work7/gpt28/func_0051E5D8.cpp	enemies	sandwich-wide: 32 unlabelled between 0051DA04 and 0051EC78	src/game/graphics/render_cameras.h albw::display::CameraSet::usedProjection	startup_layout_wipe		layout		
 0051E5F8	180	unmatched		enemies	sandwich-wide: 32 unlabelled between 0051DA04 and 0051EC78						
 0051E6AC	36	honest	src/work7/gpt20/func_0051E6AC.cpp	enemies	sandwich-wide: 32 unlabelled between 0051DA04 and 0051EC78				layout		
 0051E6D0	112	unmatched		unknown	no evidence						
@@ -19381,7 +19381,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0053ECB4	28	honest	src/work7/gpt20/func_0053ECB4.cpp	unknown	no evidence				layout		
 0053ECD0	28	honest	src/work7/gpt28/func_0053ECD0.cpp	unknown	no evidence				layout		
 0053ECEC	12	honest	src/work5/templater/gen/func_0053ECEC.cpp	unknown	no evidence				layout		
-0053ECF8	28	honest	src/work7/gpt28/func_0053ECF8.cpp	unknown	no evidence				layout		
+0053ECF8	28	honest	src/work7/gpt28/func_0053ECF8.cpp	unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070FB60::jointPosition (the matrix)	startup_layout_wipe		layout		
 0053ED14	28	honest	src/work7/gpt20/func_0053ED14.cpp	unknown	no evidence				layout		
 0053ED30	12	honest	src/work5/templater/gen/func_0053ED30.cpp	unknown	no evidence				layout		0053ED3C
 0053ED3C	28	honest	src/work7/gpt28/func_0053ED3C.cpp	unknown	no evidence				layout		
@@ -20033,7 +20033,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 005568E8	12	honest	src/work5/templater/gen/func_005568E8.cpp	unknown	no evidence				layout		
 005568F4	32	honest	src/work7/gpt29/func_005568F4.cpp	unknown	no evidence				layout		
 00556914	40	honest	src/work7/gpt29/func_00556914.cpp	unknown	no evidence				layout		
-0055693C	48	honest	src/work7/gpt21/func_0055693C.cpp	unknown	no evidence				layout		
+0055693C	48	honest	src/work7/gpt21/func_0055693C.cpp	unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070FB60::jointPosition	startup_layout_wipe		layout		
 0055696C	24	honest	src/work7/gpt21/func_0055696C.cpp	unknown	no evidence				layout		
 00556984	12	honest	src/work5/templater/gen/func_00556984.cpp	unknown	no evidence				layout		
 00556990	20	honest	src/work7/gpt21/func_00556990.cpp	unknown	no evidence				layout		
@@ -21007,7 +21007,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0057D224	32	honest	src/work7/gpt29/func_0057D224.cpp	unknown	no evidence	src/game/sead/file_device.cpp sead::FileDevice::isAvailable	startup_file_devices,startup_resource_load,startup_render_setup		layout		
 0057D244	20	honest	src/work7/gpt21/func_0057D244.cpp	unknown	no evidence	src/game/sead/file_device.cpp sead::FileDevice::isMatchDevice_	startup_file_devices,startup_resource_load,startup_render_setup		layout		
 0057D258	108	unmatched		unknown	no evidence	src/game/graphics/camera_reset.cpp albw::display::PerspectiveProjection::matrix	startup_h_enter				
-0057D2C4	284	unmatched		unknown	no evidence						
+0057D2C4	284	unmatched		unknown	no evidence	src/game/graphics/camera_calc.cpp albw::display::projectPoint	startup_layout_wipe				
 0057D3E0	484	unmatched		unknown	no evidence	src/game/engine/projection_math.cpp projection_finish_matrix	projection_math				
 0057D5C4	108	honest	src/work8/lead/matched_1020/0057D5C4.cpp	unknown	no evidence	src/game/graphics/camera_reset.cpp albw::display::PerspectiveProjection::finishedMatrix	startup_render_calc		layout		
 0057D630	92	honest	src/work8/lead/matched_1020/0057D630.cpp	unknown	no evidence				free		
@@ -21088,7 +21088,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00580170	16	honest	src/work7/gpt21/func_00580170.cpp	unknown	no evidence	src/work7/gpt21/func_00580170.cpp (upstream source, built natively)	upstream_unknown_17		free		
 00580180	16	honest	src/work7/gpt21/func_00580180.cpp	unknown	no evidence	src/work7/gpt21/func_00580180.cpp (upstream source, built natively)	upstream_unknown_17		free		
 00580190	92	honest	src/work8/lead/matched_1020/00580190.cpp	unknown	no evidence				free		
-005801EC	16	honest	src/work7/gpt21/func_005801EC.cpp	unknown	no evidence				free		
+005801EC	16	honest	src/work7/gpt21/func_005801EC.cpp	unknown	no evidence	src/game/engine/mtx_math.cpp mtx34_transform_point_copy	startup_layout_wipe		free		
 005801FC	8	honest	src/work4/agent2/b5/func_001E536C.cpp	unknown	no evidence	src/game/sead/exp_heap.cpp sead::ExpHeap::isFreeable	exp_heap_tree		free		
 00580204	108	unmatched		unknown	no evidence						
 00580270	120	unmatched		unknown	no evidence	src/game/sead/exp_heap.cpp sead::ExpHeap::getFreeSize	exp_heap_alloc_free				
