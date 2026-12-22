@@ -4,6 +4,7 @@ Written 2026-12-22, at d6e5d3e2 (ALBW-305), as a survey. Pieces 1 and 2 of the l
 ALBW-308; docs/render-task.md, "The first scene", says where it stops); the rest is not. The scene is "TaskFileFormatCheck"
 (constructor `0x0037B310`, vtable `0x006E5B40`); docs/render-task.md, "The first scene", has how it is made and its
 table of states. docs/saves.md has the files' format and the Save thread that reads and writes them.
+docs/file-select.md has the scene it goes on to.
 
 "Ran" below means seen in the original, in the test harness, with saves made up for it. "Read" means read in the code
 and never seen running.
