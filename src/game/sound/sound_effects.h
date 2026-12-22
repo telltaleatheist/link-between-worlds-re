@@ -202,6 +202,9 @@ public:
     // 0x0048CA2C: each holder waiting, in order: a new work buffer, then handed to nw::snd (the framework part's slot
     // +0x24) and put at the end of the running list; one refused gives its buffer back and is in no list.
     void startWaiting();
+    // 0x0048C990: the holders of `from`, in order, moved to the end of `to`, each giving its work buffer back first when
+    // `release` is set; `from` cleared.
+    static void moveHolders(sead::OffsetList& to, sead::OffsetList& from, bool release);
 
     AudioMgr* owner = nullptr;      // +0x04
     int8_t busId = 0;               // +0x08

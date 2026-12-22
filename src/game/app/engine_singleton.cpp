@@ -13,13 +13,15 @@
 #include "game/common/fader_set.h"
 #include "game/common/not_ported.h"
 #include "game/common/object_00709df8.h"
+#include "game/common/object_0070b800.h"
 #include "game/common/scene_tasks.h"
+#include "game/common/world_objects.h"
 #include "game/sead/heap.h"
 #include "game/sead/task.h"
 #include "game/sead/task_mgr.h"
 #include "game/sead/task_scene.h"
-#include "game/sound/sound_system.h"
 #include "game/sdk/system_settings.h"
+#include "game/sound/sound_system.h"
 
 namespace albw {
 
@@ -201,6 +203,40 @@ void EngineSingleton::requestNextScene() {
     id.kind = 2;
     id.factory = createTask00688340;
     requestScene(id, 0);
+}
+
+// 0x0014AC44
+void EngineSingleton::step() {
+    m10 += 1;
+    if (!SaveData::sInstance)
+        originalFaults(0x004C4118, "no save data");
+    SaveData::sInstance->step();   // 0x004C4110
+    if (!Singleton00712588::sInstance)
+        originalFaults(0x0014AC7C, "no singleton at 0x00712588");
+    if (Singleton00712588::sInstance->m10 == 0) {
+        if (!GameInput::sInstance)
+            originalFaults(0x0014AC88, "no game input");
+        const sead::ControllerBase& pad = GameInput::sInstance->wrapper(3)->base;
+        constexpr uint32_t kReset = 0x6800;
+        if ((pad.padHold & kReset) == kReset && (pad.padTrig & kReset) != 0) {
+            const Object70B800* const screens = Object70B800::sInstance;
+            const bool sign = screens && screens->homeSignOn();
+            const bool saving = save && save->state != 0;
+            if (!sign && !saving && m25 != 1) {
+                if (!sound::SoundSystem::sInstance)
+                    originalFaults(0x0014AD00, "no sound system");
+                sound::SoundSystem::sInstance->m78[9] = 1;   // +0x81
+                Object0070D858* const race = Object0070D858::sInstance;
+                if (race && race->m70 != 9)
+                    race->cancel();
+                sead::TaskClassId id;
+                id.kind = 2;
+                id.factory = createTask00688340;
+                requestScene(id, 0);
+            }
+        }
+    }
+    m23 = 0;
 }
 
 // 0x0014AA1C

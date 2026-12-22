@@ -329,7 +329,16 @@ void TaskRoot::enter() {
         albw::originalFaults(0x00296AD4, "no sound system: the original reads its +0x38 through null");
     sound->setUpActors();   // 0x00296ACC
 }
-void TaskRoot::slot58() { albw::notPorted(0x004EC9F8); }
+
+// 0x004EC9F8
+void TaskRoot::slot58() {
+    if (!albw::EngineSingleton::sInstance)
+        albw::originalFaults(0x0014AC4C, "no engine singleton");
+    albw::EngineSingleton::sInstance->step();   // 0x0014AC44
+    if (!albw::sound::SoundSystem::sInstance)
+        albw::originalFaults(0x004E9A6C, "no sound system");
+    albw::sound::SoundSystem::sInstance->step();   // 0x004E9A68
+}
 
 // 0x0049FE74
 Task49FE74::Task49FE74(const TaskFactoryArg& arg, const char* name_, uint32_t address3ds)

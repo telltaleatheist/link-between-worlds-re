@@ -2535,11 +2535,11 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00149D44	76	honest	src/work8/lead/matched_1020/00149D44_replace_pragma1126.c	unknown	no evidence				casts		
 00149D90	8	honest	src/work5/templater/gen/func_00149D90.cpp	unknown	no evidence				layout		00149D98
 00149D98	768	unmatched		unknown	no evidence						
-0014A098	40	honest	src/work7/gpt23/func_0014A098.cpp	unknown	no evidence				layout		
+0014A098	40	honest	src/work7/gpt23/func_0014A098.cpp	unknown	no evidence	src/game/sound/sound_parts.cpp albw::sound::Part1064F8::useSecondFloats	startup_sound_pause		layout		
 0014A0C0	40	honest	src/work7/gpt15/variants/0014A0C0/v0.cpp	unknown	no evidence				layout		
 0014A0E8	12	honest	src/work8/nm1/split_14A0E8.cpp	player	callers: all 2 callers are player				layout		0014A0F4
 0014A0F4	8	honest	src/work8/auto/var/v_0014A0F4_from_0041134C.cpp	unknown	no evidence				free		
-0014A0FC	40	honest	src/work7/gpt15/variants/0014A0FC/v0.cpp	unknown	no evidence				layout		
+0014A0FC	40	honest	src/work7/gpt15/variants/0014A0FC/v0.cpp	unknown	no evidence	src/game/sound/sound_parts.cpp albw::sound::Part1064F8::useFirstFloats	startup_sound_pause		layout		
 0014A124	68	honest	src/work7/gpt15/variants/0014A124/v2.cpp	unknown	no evidence				free		
 0014A168	156	unmatched		unknown	no evidence	src/game/common/fader_set.cpp albw::FaderSet::makeTasks	startup_render_setup				
 0014A204	76	honest	src/work7/gpt23/func_0014A204.cpp	unknown	no evidence	src/game/player/action_stage.cpp tellEntries	link_stage_frame,link_stage_frame_others		layout		
@@ -2566,7 +2566,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0014ABEC	48	honest	src/work8/lead/matched_1020/0014ABEC.cpp	unknown	no evidence	src/game/app/engine_singleton.cpp albw::EngineSingleton::requestNextScene	startup_first_scene_slots,startup_first_scene_start		layout		
 0014AC1C	12	honest	src/work5/templater/gen/func_0014AC1C.cpp	unknown	no evidence	src/work5/templater/gen/func_0014AC1C.cpp (upstream source, built natively)	upstream_unknown_2		free		
 0014AC28	28	honest	src/work7/gpt15/variants/0014AC28/v5.cpp	unknown	no evidence				layout		
-0014AC44	296	unmatched		unknown	no evidence						
+0014AC44	296	unmatched		unknown	no evidence	src/game/app/engine_singleton.cpp albw::EngineSingleton::step	startup_root_step,startup_main_loop				
 0014AD6C	72	honest	src/work7/gpt23/func_0014AD6C.cpp	unknown	no evidence				layout		
 0014ADB4	104	honest	src/work8/lead/matched_1020/0014ADB4.c	unknown	no evidence	src/game/app/engine_singleton.cpp albw::EngineSingleton::startFirstScene	startup_first_scene,startup_root_prepare		layout		
 0014AE1C	100	honest	src/work7/ds1/func_0014AE1C.cpp	unknown	no evidence				layout		
@@ -3226,9 +3226,9 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00171F00	8	honest	src/work5/templater/gen/func_00171F00.cpp	unknown	no evidence				free		
 00171F08	264	unmatched		unknown	no evidence						
 00172010	8	honest	src/work5/templater/gen/func_00172010.cpp	unknown	no evidence				free		00172018
-00172018	168	unmatched		unknown	no evidence						
+00172018	168	unmatched		unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070D858::end	startup_root_step				
 001720C0	8	honest	src/work4/agent2/b5/func_001E536C.cpp	unknown	no evidence				free		
-001720C8	8	honest	src/work5/templater/gen/func_001720C8.cpp	unknown	no evidence				free		
+001720C8	8	honest	src/work5/templater/gen/func_001720C8.cpp	unknown	no evidence	src/game/common/world_objects.h albw::Object0070D858::cancel	startup_root_step		free		
 001720D0	292	unmatched		unknown	no evidence						
 001721F4	28	honest	src/work7/gpt16/func_001721F4.cpp	unknown	no evidence	src/work7/gpt16/func_001721F4.cpp (upstream source, built natively)	upstream_unknown_3		free		
 00172210	8	honest	src/work5/templater/gen/func_00172210.cpp	unknown	no evidence				free		
@@ -3808,7 +3808,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0019A2DC	16	honest	src/work5/templater/gen/func_0019A2DC.cpp	unknown	no evidence	src/game/sound/sound_parts.h Part109994::resetPosition	startup_sound_commands		layout		
 0019A2EC	120	honest	src/work8/lead/matched_1020/0019A2EC.cpp	unknown	no evidence				layout		
 0019A364	40	honest	src/work7/gpt16/func_0019A364.cpp	unknown	no evidence				free		
-0019A38C	136	honest	src/work8/sol2/session4/0019A38C.cpp	unknown	no evidence				layout		
+0019A38C	136	honest	src/work8/sol2/session4/0019A38C.cpp	unknown	no evidence	src/game/sound/sound_pause.cpp albw::sound::Entry109994::pauseSounds	startup_sound_pause		layout		
 0019A414	176	honest	src/work8/lead/matched_1020/0019A414.cpp	unknown	no evidence				layout		
 0019A4C4	16	honest	src/work5/templater/gen/func_0019A4C4.cpp	unknown	no evidence	src/game/sound/sound_parts.h Part109994::setPosition	startup_sound_commands		layout		
 0019A4D4	472	unmatched		unknown	no evidence						
@@ -4899,7 +4899,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001E007C	20	honest	src/work8/lead/matched_1020/001E007C_replace_prov1.cpp	sound-lib	symbol: SndObj::getModelSub()	src/game/sound/sound_entries.cpp Part10A464::entrySound	startup_sound_commands		layout		
 001E0090	8	honest	src/work8/lead/matched_1020/001E0090_replace_prov1.cpp	sound-lib	symbol: SndObj::start(s32 a, s32 id)	src/game/sound/sound_parts.h Entry109A64::hold	startup_sound_commands		free		001E0098
 001E0098	272	honest	src/work8/lead/matched_1020/001E0098_replace_prov1.cpp	sound-lib	symbol: SndObj::start(s32 a, s32 id, ModelHolder* holder)	src/game/sound/sound_entries.cpp Entry109A64::hold	startup_sound_commands		layout		
-001E01A8	28	honest	src/work8/lead/matched_1020/001E01A8_replace_t2audit.cpp	sound-lib	sandwich: 1 unlabelled between 001E0098 and 001E01C4				layout		
+001E01A8	28	honest	src/work8/lead/matched_1020/001E01A8_replace_t2audit.cpp	sound-lib	sandwich: 1 unlabelled between 001E0098 and 001E01C4	src/game/sound/sound_pause.cpp albw::sound::Entry109A64::pause	startup_sound_pause		layout		
 001E01C4	240	honest	src/work8/lead/matched_1020/001E01C4_replace_prov1.cpp	sound-lib	symbol: SndObj::reset()	src/game/sound/sound_entries.cpp Entry109A64::reset	startup_sound_commands		layout		
 001E02B4	72	honest	src/work8/lead/matched_1020/001E02B4_replace_prov1.cpp	sound-lib	symbol: bool SndObj::start(s32 a, const sead::SafeString& name) -> i				layout		
 001E02FC	96	honest	src/work8/lead/matched_1020/001E02FC_replace_prov1.cpp	sound-lib	sandwich: 2 unlabelled between 001E02B4 and 001E0364	src/game/sound/sound_entries.cpp Entry109A64::set11C	startup_sound_commands		layout		
@@ -6587,7 +6587,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00257E5C	68	honest	src/work7/gpt16/func_00257E5C.cpp	unknown	no evidence	src/game/sound/sound_commands.cpp MusicMachine3::enter00257E5C	startup_sound_commands		layout		
 00257EA0	168	honest	src/work8/lead/matched_1020/00257EA0_replace_pragma1126.cpp	unknown	no evidence				layout		
 00257F48	80	honest	src/work7/ds2/f_00257F48.cpp	unknown	no evidence				layout		
-00257F98	44	honest	src/work7/gpt24/func_00257F98.cpp	unknown	no evidence				free		
+00257F98	44	honest	src/work7/gpt24/func_00257F98.cpp	unknown	no evidence	src/game/sound/sound_pause.cpp albw::sound::MusicMachine3::pauseIfHeld	startup_sound_pause		free		
 00257FC4	116	unmatched		unknown	no evidence	src/game/sound/sound_commands.cpp MusicMachine3::playNext	startup_sound_commands				
 00258038	84	honest	src/work8/nm3/f_00258038.cpp	unknown	no evidence	src/game/sound/sound_commands.cpp MusicMachine3::setTrackVolume	startup_sound_commands		layout		
 0025808C	320	honest	src/work8/opus5/0025808C.cpp	unknown	no evidence	src/game/sound/music_machine3_frames.cpp MusicMachine3::execute0025808C	startup_sound_commands		layout		
@@ -7686,7 +7686,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00294D18	184	unmatched		unknown	no evidence	src/game/sound/music_machine2.cpp MusicMachine2::playIdHeld	startup_sound_commands				
 00294DD0	8	honest	src/work8/nm1/fh_00294DD0.cpp	unknown	no evidence				layout		00294DD8
 00294DD8	84	honest	src/work8/lead/matched_1020/00294DD8.cpp	unknown	no evidence				layout		
-00294E2C	84	honest	src/work8/lead/matched_1020/00294E2C.cpp	unknown	no evidence				layout		
+00294E2C	84	honest	src/work8/lead/matched_1020/00294E2C.cpp	unknown	no evidence	src/game/sound/sound_pause.cpp albw::sound::MusicMachine2::pauseHeld	startup_sound_pause		layout		
 00294E80	112	unmatched		unknown	no evidence						
 00294EF0	92	unmatched		unknown	no evidence						
 00294F4C	8	honest	src/work8/nm2/fwd/f_00294F4C.cpp	unknown	no evidence	src/game/sound/music_machine1_dungeons.cpp SoundSystem::setMusic2Ramp3	startup_sound_commands		layout		00294F54
@@ -7749,7 +7749,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00297450	36	honest	src/work7/gpt25/best/func_00297450.cpp	unknown	no evidence	src/game/sound/music_machine1_dungeons.cpp SoundSystem::setPoolRamp5C	startup_sound_commands		free		
 00297474	8	honest	src/work5/templater/gen/func_00297474.cpp	unknown	no evidence	src/game/sound/music_machine1_dungeons.cpp SoundSystem::setPoolRamp74	startup_sound_commands		layout		0029747C
 0029747C	36	honest	src/work7/gpt25/best/func_0029747C.cpp	unknown	no evidence	src/game/sound/music_machine1_dungeons.cpp SoundSystem::setPoolRamp74	startup_sound_commands		free		
-002974A0	80	honest	src/work8/audit_reloc/fix/src/002974A0.cpp	unknown	no evidence				layout		
+002974A0	80	honest	src/work8/audit_reloc/fix/src/002974A0.cpp	unknown	no evidence	src/game/sound/sound_pause.cpp albw::sound::Pool1078C0::pauseSounds	startup_sound_pause		layout		
 002974F0	68	honest	src/work7/ds3/func_002974F0.cpp	unknown	no evidence				layout		
 00297534	8	honest	src/work5/templater/gen/func_00297534.cpp	unknown	no evidence				layout		0029753C
 0029753C	56	honest	src/work7/gpt25/best/func_0029753C.cpp	unknown	no evidence				layout		
@@ -8846,8 +8846,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002DDEFC	2536	unmatched		unknown	no evidence	src/game/player/action_talk.cpp albw::player::TalkAction::frame	link_talk_frame,link_talk_flow				
 002DE8E4	140	unmatched		unknown	no evidence	src/game/player/action_talk.cpp albw::player::TalkAction::TalkAction	link_talk_enter				
 002DE970	92	honest	src/work8/lead/matched_1020/002DE970_replace_pragma1126.c	unknown	no evidence	src/game/player/action_talk.cpp albw::player::TalkAction::~TalkAction	link_talk_enter		casts		
-002DE9CC	96	hack	src/work8/sol1/002DE9CC.cpp	unknown	no evidence				casts		
-002DEA2C	156	honest	src/work8/lead/matched_1020/002DEA2C.cpp	unknown	no evidence				layout		
+002DE9CC	96	hack	src/work8/sol1/002DE9CC.cpp	unknown	no evidence	src/game/sound/sound_pause.cpp albw::sound::Pool107AF8::resumeAll	startup_sound_pause		casts		
+002DEA2C	156	honest	src/work8/lead/matched_1020/002DEA2C.cpp	unknown	no evidence	src/game/sound/sound_pause.cpp albw::sound::Pool107AF8::pauseAll	startup_sound_pause		layout		
 002DEAC8	8	honest	src/work5/templater/gen/func_002DEAC8.cpp	unknown	no evidence	src/game/sound/sound_entries.cpp SoundSystem::giveBackEntry	startup_sound_commands		layout		002DEAD0
 002DEAD0	100	honest	src/work8/lead/matched_1020/002DEAD0.cpp	unknown	no evidence	src/game/sound/sound_entries.cpp Pool107AF8::giveBack	startup_sound_commands		layout		
 002DEB34	8	honest	src/work5/templater/gen/func_002DEB34.cpp	unknown	no evidence	src/game/sound/sound_entries.cpp SoundSystem::takeEntry	startup_sound_commands		layout		002DEB3C
@@ -13651,7 +13651,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00407A60	44	honest	src/work7/gpt19/func_00407A60.cpp	unknown	no evidence				layout		
 00407A8C	44	honest	src/work7/gpt19/func_00407A8C.cpp	unknown	no evidence				layout		
 00407AB8	60	honest	src/work8/lead/matched_1020/00407AB8.cpp	unknown	no evidence	src/game/sound/sound_library.h SoundLibrary::stopAllSounds; src/platform/audio/game_sound_library.cpp albw_audio::GameSoundLibrary; src/platform/audio/sound_player.cpp albw_audio::SoundPlayer	gamesound_play		layout		
-00407AF4	68	honest	src/work8/lead/matched_1020/00407AF4.cpp	unknown	no evidence				layout		
+00407AF4	68	honest	src/work8/lead/matched_1020/00407AF4.cpp	unknown	no evidence	src/game/sound/sound_library.h SoundLibrary::pauseAllSounds; src/platform/audio/game_sound_library.cpp albw_audio::GameSoundLibrary	gamesound_play		layout		
 00407B38	12	honest	src/work7/gpt19/func_00407B38.cpp	unknown	no evidence	src/work7/gpt19/func_00407B38.cpp (upstream source, built natively)	upstream_unknown_11		free		
 00407B44	192	unmatched		unknown	no evidence	src/platform/audio/sound_limits.h albw_audio::playerAdd	sound_limits_player,sound_limits_drawn,gamesound_limits				
 00407C04	104	unmatched		unknown	no evidence	src/platform/audio/sound_limits.h albw_audio::playerCanPlay	sound_limits_player,sound_limits_drawn,gamesound_limits				
@@ -16101,14 +16101,14 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0048C7F8	292	unmatched		unknown	no evidence	src/game/sound/sound_effects.cpp albw::sound::EffectHolder::attachBuffer	startup_sound_prepare				
 0048C91C	100	honest	src/work7/ds5/func_0048C91C.cpp	unknown	no evidence	src/game/sound/sound_effects.cpp albw::sound::EffectHolder::releaseBuffer	startup_sound_prepare		layout		
 0048C980	16	honest	src/work5/templater/gen/func_0048C980.cpp	unknown	no evidence	src/game/sound/sound_effects.cpp albw::sound::EffectHolder::requiredMemSize	startup_sound_prepare		layout		
-0048C990	156	honest	src/work8/lead/matched_1020/0048C990.cpp	unknown	no evidence				layout		
+0048C990	156	honest	src/work8/lead/matched_1020/0048C990.cpp	unknown	no evidence	src/game/sound/sound_parts.cpp albw::sound::EffectBus::moveHolders	startup_sound_pause,startup_root_step		layout		
 0048CA2C	236	unmatched		unknown	no evidence	src/game/sound/sound_parts.cpp albw::sound::EffectBus::startWaiting	startup_audio_calc				
 0048CB18	228	unmatched		unknown	no evidence	src/game/sound/sound_parts.cpp albw::sound::Part1095EC::start	startup_audio_prepare				
 0048CBFC	264	honest	src/work8/lead/matched_1020/0048CBFC_replace_pragma1126.c	unknown	no evidence	src/game/sound/sound_parts.cpp albw::sound::Part1095EC::calc	startup_audio_calc		layout		
 0048CD04	8	honest	src/work5/templater/gen/func_0048CD04.cpp	unknown	no evidence	src/game/sound/sound_system.cpp albw::sound::SoundSystem::appendEffect	startup_sound_prepare		layout		0048CD0C
 0048CD0C	260	unmatched		unknown	no evidence	src/game/sound/sound_parts.cpp albw::sound::Part1095EC::appendEffect	startup_sound_prepare				
-0048CE10	52	honest	src/work7/gpt19/func_0048CE10.cpp	unknown	no evidence				layout		
-0048CE44	124	honest	src/work8/lead/matched_1020/0048CE44_replace_pragma1126.c	unknown	no evidence				layout		
+0048CE10	52	honest	src/work7/gpt19/func_0048CE10.cpp	unknown	no evidence	src/game/sound/sound_parts.cpp albw::sound::Part1095EC::releaseEffects	startup_sound_pause		layout		
+0048CE44	124	honest	src/work8/lead/matched_1020/0048CE44_replace_pragma1126.c	unknown	no evidence	src/game/sound/sound_parts.cpp albw::sound::Part1095EC::holdEffects	startup_sound_pause		layout		
 0048CEC0	144	honest	src/work8/lead/matched_1020/0048CEC0_replace_pragma1126.c	unknown	no evidence	src/game/sound/sound_parts.cpp Part1095EC::stop	startup_audio_prepare		layout		
 0048CF50	4	honest	src/work8/lead/matched_1020/0048CF50.cpp	unknown	no evidence	src/game/sound/sound_parts.h albw::sound::Part493EAC::attach	startup_audio_prepare		free		
 0048CF54	8	honest	src/work5/templater/gen/func_0048CF54.cpp	unknown	no evidence	src/game/sound/sound_parts.h albw::sound::Part493EAC::attach (its body)	startup_audio_prepare		free		
@@ -16173,7 +16173,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0048E918	12	honest	src/work8/audit_reloc/fix/src/0048E918.cpp	unknown	no evidence				free		
 0048E924	408	unmatched		graphics-code	callers: all 2 callers are graphics-code	src/game/graphics/camera_calc.cpp albw::display::StereoCameraSet::updateEyes	startup_render_calc				
 0048EABC	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/game/sound/sound_parts.h albw::sound::Part10B64C::start	startup_audio_prepare		free		
-0048EAC0	84	unmatched		unknown	no evidence						
+0048EAC0	84	unmatched		unknown	no evidence	src/game/sound/sound_pause.cpp albw::sound::Part10B64C::resumePlayers	startup_sound_pause				
 0048EB14	108	honest	src/work8/sol1/0048EB14.cpp	unknown	no evidence	src/game/sound/sound_parts.cpp albw::sound::Part10B64C::setUp	startup_audio_prepare		layout		
 0048EB80	104	honest	src/work8/H2/func_0048EB80.cpp	unknown	no evidence	src/game/sound/sound_parts.cpp albw::sound::Part10B64C::setUpWith	startup_audio_prepare		layout		
 0048EBE8	264	honest	src/work8/lead/matched_1020/0048EBE8.c	unknown	no evidence	src/game/sound/sound_parts.cpp albw::sound::Part10B64C::allocate	startup_audio_prepare		layout		
@@ -16181,7 +16181,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0048ECF4	80	honest	src/work7/ds6/func_0048ECF4.cpp	unknown	no evidence	src/game/sound/sound_parts.cpp albw::sound::Part10B64C::calc	startup_audio_calc		free		
 0048ED44	76	honest	src/work7/ds6/func_0048ED44.cpp	unknown	no evidence	src/game/sound/sound_parts.cpp albw::sound::Part10B64C::stopAllSounds	startup_audio_prepare		free		
 0048ED90	204	honest	src/work8/opus5/0048ED90.cpp	unknown	no evidence	src/game/sound/sound_parts.cpp Part10B64C::stop	startup_audio_prepare		layout		
-0048EE5C	84	unmatched		unknown	no evidence						
+0048EE5C	84	unmatched		unknown	no evidence	src/game/sound/sound_pause.cpp albw::sound::Part10B64C::pausePlayers	startup_sound_pause				
 0048EEB0	16	honest	src/work8/audit_reloc/fix/src/0048EEB0.cpp	unknown	no evidence	src/game/sound/sound_parts.cpp Part10B64C::destroy	startup_audio_prepare		free		
 0048EEC0	184	honest	src/work8/lead/matched_1020/0048EEC0_replace_pragma1126.cpp	unknown	no evidence	src/game/sound/sound_parts.cpp Part10B64C::destroy	startup_audio_prepare		layout		
 0048EF78	284	unmatched		unknown	no evidence	src/game/sound/sound_parts.cpp albw::sound::Part10B6E0::start	startup_audio_prepare				
@@ -17705,7 +17705,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004E99C8	20	honest	src/work7/gpt20/func_004E99C8.cpp	unknown	no evidence				layout		
 004E99DC	44	honest	src/work7/gpt28/func_004E99DC.cpp	unknown	no evidence				layout		
 004E9A08	96	honest	src/work7/ds6/func_004E9A08.cpp	unknown	no evidence				layout		
-004E9A68	388	unmatched		unknown	no evidence						
+004E9A68	388	unmatched		unknown	no evidence	src/game/sound/sound_pause.cpp albw::sound::SoundSystem::step	startup_sound_pause,startup_root_step				
 004E9BEC	20	honest	src/work5/templater/gen/func_004E9BEC.cpp	unknown	no evidence				layout		
 004E9C00	28	honest	src/work7/gpt28/func_004E9C00.cpp	unknown	no evidence				layout		
 004E9C1C	184	honest	src/work8/lead/matched_1020/004E9C1C_replace_pragma1126.c	unknown	no evidence				casts		
@@ -17795,7 +17795,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004EC8E8	160	unmatched		game-ui	callers: all 2 callers are game-ui						
 004EC988	108	honest	src/work8/sol1/004EC988.cpp	unknown	no evidence	src/game/sound/music_machine1_dungeons.cpp SoundSystem::startRecordNamed	startup_sound_commands		layout		
 004EC9F4	4	honest	src/work4/agent1/func_001E2800.cpp	unknown	no evidence				free		
-004EC9F8	40	honest	src/work7/gpt28/func_004EC9F8.cpp	unknown	no evidence				layout		
+004EC9F8	40	honest	src/work7/gpt28/func_004EC9F8.cpp	unknown	no evidence	src/game/sead/task_scene.cpp sead::TaskRoot::slot58	startup_root_step,startup_main_loop		layout		
 004ECA20	40	honest	src/work7/gpt20/func_004ECA20.cpp	unknown	no evidence	src/game/sead/task_scene.cpp sead::TaskRoot::enter	startup_root_enter		layout		
 004ECA48	924	unmatched		unknown	no evidence	src/game/sead/task_scene.cpp sead::TaskRoot::prepare	startup_root_prepare				
 004ECDE4	4	honest	src/work8/lead/matched_1020/004ECDE4.cpp	unknown	no evidence				free		
@@ -18704,7 +18704,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0051E300	60	honest	src/work7/ds6/func_0051E300.cpp	unknown	no evidence	src/game/common/object_0070b800.cpp UiNode::visible	startup_layout_nodes		free		
 0051E33C	92	honest	src/work8/lead/matched_1020/0051E33C.cpp	enemies	sandwich-wide: 32 unlabelled between 0051DA04 and 0051EC78				free		
 0051E398	340	honest	src/work7/ds7/chain4base.cpp	enemies	sandwich-wide: 32 unlabelled between 0051DA04 and 0051EC78				layout		
-0051E4EC	52	honest	src/work7/gpt28/func_0051E4EC.cpp	enemies	sandwich-wide: 32 unlabelled between 0051DA04 and 0051EC78				layout		
+0051E4EC	52	honest	src/work7/gpt28/func_0051E4EC.cpp	enemies	sandwich-wide: 32 unlabelled between 0051DA04 and 0051EC78	src/game/common/object_0070b800.cpp albw::Object70B800::homeSignOn	startup_root_step		layout		
 0051E520	40	honest	src/work7/gpt28/func_0051E520.cpp	enemies	sandwich-wide: 32 unlabelled between 0051DA04 and 0051EC78				layout		
 0051E548	52	honest	src/work7/gpt28/func_0051E548.cpp	enemies	sandwich-wide: 32 unlabelled between 0051DA04 and 0051EC78	src/game/common/object_0070b800.cpp Object70B800::loadIconHidden	startup_fader_step		layout		
 0051E57C	48	honest	src/work7/gpt20/func_0051E57C.cpp	enemies	sandwich-wide: 32 unlabelled between 0051DA04 and 0051EC78	src/game/common/object_0070b800.cpp Object70B800::loadIconShown	startup_fader_step		layout		

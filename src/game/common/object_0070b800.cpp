@@ -294,6 +294,12 @@ void placeLayouts(sead::PtrArrayImpl& list, const Object70B800Matrices& info) {
 
 }  // namespace
 
+// 0x0051E4EC
+bool Object70B800::homeSignOn() const {
+    const UiNode* const n = m1844;
+    return n && (n->state != 0 || n->next != 0);
+}
+
 // 0x0012E878
 void Object70B800::stepNodes() {
     const bool paused = EngineSingleton::sInstance->m22 != 0;

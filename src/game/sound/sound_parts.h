@@ -301,6 +301,9 @@ public:
     // clear, each entry whose sound's user parameter has 0x08000000, or that is in use with +0x10A set, stopped at
     // once; either way taken off its list when stopped at once. Then +0x38, +0x3C, +0x4C and +0x4D set back.
     void stopSounds();
+    // 0x0019A38C: with +0x48 set, each of its entries paused over one frame, but those whose sound's user parameter has
+    // 0x04000000.
+    void pauseSounds();
     // The object a node of its list belongs to.
     static Entry109994* objectOf(sead::ListNode* n) { return static_cast<sead::TListNode<Entry109994>*>(n)->data; }
 
@@ -344,6 +347,8 @@ public:
     void setUp3D();
     // 0x00297648: each entry's +0x4A cleared: startSound refuses until it is set.
     void refuseStarts();
+    // 0x002974A0: pauseSounds on each object of the second list.
+    void pauseSounds();
 
     sead::ObjArray<Entry109994> entries;          // +0x00
     sead::OffsetList list14;                      // +0x14
@@ -432,6 +437,8 @@ public:
     void set130(float value, int32_t frames);
     // 0x001E05CC: its sound let go of its pause over `frames` (0x0048BCF4), and +0x10C cleared.
     void unpause(int32_t frames);
+    // 0x001E01A8: its sound paused over `frames` (0x0048BCBC), and +0x10C set.
+    void pause(int32_t frames);
     // 0x001E0018: the player `player` kept (+0x40) and +0x34's bit 2 set, for the players 0x04000002 to 0x0400000A.
     void setPlayer(uint32_t player);
     // The entry a node belongs to.
@@ -515,11 +522,16 @@ public:
     // 0x002DEBA0: over the second list, each entry in use stopped over `frames` unless its sound's player is 2, and given
     // back with `frames` 0; one not in use given back.
     void stopForScene(int32_t frames);
+    // 0x002DEA2C: each entry of the second list in use whose sound is not on the sound player 2 or 3 paused over
+    // `frames`; +0x34 set.
+    void pauseAll(int32_t frames);
+    // 0x002DE9CC: each entry of the second list let go of its pause over `frames`; +0x34 cleared.
+    void resumeAll(int32_t frames);
 
     sead::ObjArray<Entry109A64> entries;   // +0x00
     sead::OffsetList list14;               // +0x14
     sead::OffsetList list24;               // +0x24
-    uint8_t m34 = 0;                       // +0x34
+    uint8_t m34 = 0;                       // +0x34: paused
 };
 
 // One of the 32 entries of Pool107E6C (0xAC bytes; 0x0010A4CC): a list and five ramps (the first at 1, the rest at 0).
@@ -696,6 +708,10 @@ public:
     void allocate(bool archive, uint32_t size, uint32_t userArg, uint32_t streamArg, sead::Heap* heap);
     // 0x0048ED44: every sound player's sounds stopped with `frames` of fade.
     void stopAllSounds(int32_t frames);
+    // 0x0048EE5C and 0x0048EAC0: every sound player's sounds paused, or let go of their pause, over `frames`, and +0x148
+    // set to 1 or 0; nothing with no sound players.
+    void pausePlayers(int32_t frames);
+    void resumePlayers(int32_t frames);
 
     uint32_t m08 = 0;                 // +0x08
     uint32_t m0C = 0x006F0410;        // +0x0C: a vtable word that no later constructor replaces (a member's)
@@ -743,7 +759,7 @@ public:
     uint32_t userSize = 0;            // +0x13C
     Part10CAAC* part140 = nullptr;    // +0x140: null when the heap had no room
     void* soundHeap = nullptr;        // +0x144: the library's sound heap (SoundLibrary::makeSoundHeap)
-    uint8_t m148 = 0;                 // +0x148
+    uint8_t m148 = 0;                 // +0x148: its sound players paused
     sead::CriticalSection cs;         // +0x14C
     uint8_t m168 = 0;                 // +0x168
 };
@@ -872,6 +888,11 @@ public:
     // the bus's owner's framework part asked to start it); a bus that is busy puts it at the end of its waiting list.
     // False when the buffer or nw::snd refuses.
     bool appendEffect(int32_t bus, EffectHolder* holder, sead::Heap* heap);
+    // 0x0048CE44: each bus's running effects cleared over `frames` and put back at the end of its waiting list, and the
+    // bus told to take none (+0x3C).
+    void holdEffects(int32_t frames);
+    // 0x0048CE10: every bus taking effects again; those waiting start at the next calc.
+    void releaseEffects();
 };
 
 // 0x3C bytes, vtables 0x006F02FC and 0x006F031C at +0x04 (0x0010C51C).
@@ -957,6 +978,11 @@ public:
     // Slot +0x18: 0x0048C7A0, the 3D manager finished and its work memory given back.
     void stop() override;
     void calc() override {}   // slot +0x1C: 0x00491168, bx lr
+    // 0x0014A098 and 0x0014A0FC: its 3D engine's +0x48 cleared and the second Floats6 given to the listener, or +0x48 set
+    // and the first given; +0xA0 says which (1 the first).
+    void useSecondFloats();
+    void useFirstFloats();
+    void giveFloats(const Floats6* f);   // 0x0010C58C: `f` into the listener's parameters
 
     Part10C51C* part0C = nullptr;      // +0x0C
     Params10C5EC* params = nullptr;    // +0x10

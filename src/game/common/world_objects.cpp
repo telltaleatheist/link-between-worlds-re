@@ -19,6 +19,8 @@ namespace albw {
 Object0070B728* Object0070B728::sInstance = nullptr;
 Object0070C8E0* Object0070C8E0::sInstance = nullptr;
 Object0070D858* Object0070D858::sInstance = nullptr;
+const uint32_t Object0070D858::kEnds[9] = {0x00171C1C, 0x001720D0, 0x001720D0, 0x00171F08, 0x001718C8,
+                                           0x001721F4, 0x00171D64, 0x00171D64, 0x00171D64};
 Object007142C8* Object007142C8::sInstance = nullptr;
 Object0070FB60* Object0070FB60::sInstance = nullptr;
 
@@ -261,6 +263,28 @@ void Object0070C8E0::readMapdata() {
         to.description = description;
         to.author = author;
     }
+}
+
+// 0x00172018
+void Object0070D858::end(int32_t how) {
+    if (m70 == 9)
+        return;
+    m2D8 = m2C8;
+    if (m2C0 == -1) {
+        m2DC = -1;
+    } else {
+        const int32_t left = int32_t(uint32_t(uint64_t(m2C0)) - m2C8);
+        m2DC = left < 0 ? 0 : left;
+    }
+    const int32_t kind = m70 < 9 ? m70 : 0;
+    if (!ends[kind])
+        notPorted(kEnds[kind]);
+    ends[kind]->invoke(how);
+    m70 = 9;
+    m2C0 = -1;
+    m2C8 = 0;
+    m2B4 &= ~2u;
+    m2D4 = uint8_t(how);
 }
 
 // 0x00523718

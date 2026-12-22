@@ -549,8 +549,9 @@ the pause menu's holder (`0x004AB4D0`), the singleton at `0x0070B850` (`0x001664
 (`0x00503BE4`) and its set-up (`0x00503A8C`), and the game UI's singleton (`0x0012DF9C`). None is conditional; the
 calls from `0x0014BF28` to `0x0014C008` take no heap but the fonts'. The next, `0x0012D18C`, is start-up G-b's
 (docs/startup-world.md); start-up H's part runs from there to the prepare's end (below). With the prepare whole, the
-start-up goes on into the game's frame, through the render task's first calc ("The calc" below), and stops at the root
-task's own, which comes next in the same frame (`0x004EC9F8`, not ported; startup_main_loop).
+start-up goes on into the game's frame, through the render task's first calc ("The calc" below) and the root task's
+(docs/startup-world.md, "The root task's step"), and stops where the frame is drawn (`0x00323180`, not ported;
+startup_main_loop).
 
 With no room for the camera holder, the original stores the light singleton's buffers through null (`0x0014BF4C`); with
 no light singleton it stores 0x10 there, null's +0x10, where ours stores null. With no layout singleton, its set-up

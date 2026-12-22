@@ -37,6 +37,9 @@ public:
     // 0x004E9A08 and 0x0025BF64, called around the archive player's update once a frame (0x00320F20) with the sound
     // system running: not ported, so sCalcPart stops the program at the address. The tests answer it.
     static void (*sCalcPart)(SoundSystem* system, uint32_t address);
+    // 0x004E9A68, from the root task's step each frame: the sounds paused and let go as +0x79 (every sound player's) and
+    // +0x7A (the tracked sounds') ask, then the 3D sounds' settings by Link's +0x28 (docs/sound.md, "The pause").
+    void step();
     // 0x00407880, falling into 0x0040789C: `actor` set up with the archive player at +0x24 (none when +0x24 is null).
     // The only way the game's plain actors are set up (docs/sound.md, "Priority and the limits").
     void setUpActor(Part10C428& actor) const;
@@ -223,7 +226,7 @@ public:
     int32_t m70 = -1;                                          // +0x70
     uint16_t m74 = 0xFFFF;                                     // +0x74
     uint16_t m76 = 0xFFFF;                                     // +0x76
-    uint8_t m78[12] = {};                                      // +0x78
+    uint8_t m78[12] = {};                                      // +0x78: +0x79 and +0x7A the pauses asked for
 };
 
 // The word at 0x00714CB8, which the sound system's start sets to 14 (docs/sound.md).

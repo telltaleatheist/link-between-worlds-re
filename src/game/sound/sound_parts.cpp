@@ -623,6 +623,52 @@ void EffectBus::startWaiting() {
     waiting.clear();
 }
 
+// 0x0048C990
+void EffectBus::moveHolders(sead::OffsetList& to, sead::OffsetList& from, bool release) {
+    if (from.count == 0)
+        return;
+    for (sead::ListNode* n = from.front(); n != from.end();) {
+        sead::ListNode* const next = n->next;
+        from.erase(n);
+        if (release)
+            holderOf(n)->releaseBuffer();
+        to.pushBack(n);
+        n = next;
+    }
+    from.clear();
+}
+
+// 0x0048CE44
+void Part1095EC::holdEffects(int32_t frames) {
+    for (int32_t i = 0; i < busCount; ++i) {
+        if (!buses)
+            originalFaults(0x0048CE6C, "no aux buses yet");
+        EffectBus* bus = buses[i];
+        if (!bus)
+            originalFaults(0x0048CE70, "an aux bus there was no room for");
+        if (bus->running.count != 0) {
+            if (!bus->owner)
+                originalFaults(0x0048CE84, "an aux bus with no audio manager");
+            if (!bus->owner->framework)
+                originalFaults(0x0048CE88, "an audio manager with no framework part");
+            bus->owner->framework->clearEffect(bus->busId, frames);
+            EffectBus::moveHolders(bus->waiting, bus->running, false);
+        }
+        bus->m3C = 1;
+    }
+}
+
+// 0x0048CE10
+void Part1095EC::releaseEffects() {
+    for (int32_t i = 0; i < busCount; ++i) {
+        if (!buses)
+            originalFaults(0x0048CE28, "no aux buses yet");
+        if (!buses[i])
+            originalFaults(0x0048CE30, "an aux bus there was no room for");
+        buses[i]->m3C = 0;
+    }
+}
+
 // 0x0048CD0C
 bool Part1095EC::appendEffect(int32_t bus, EffectHolder* holder, sead::Heap* heap) {
     if (!holder->heap)
@@ -670,22 +716,38 @@ Part1064F8::Part1064F8() : matrix{}, m5C{} {
                             0.0f, 1.0f, 0.0f, 0.0f, 20.0f, 0.0f, 25.0f, 25.0f};
     for (int i = 0; i < 17; ++i)
         m5C[i] = fill[i];
-    // 0x00109D6C
-    if (!part18)
-        originalFaults(0x00109D70, "no Part109D78");
-    part18->m48 = 1;
-    // 0x0010C58C: the first Floats6 into the parameters
-    if (!floats1C)
-        originalFaults(0x0010C59C, "no first Floats6");
+    useFirstFloats();   // 0x0014A0FC's body, inlined
+}
+
+void Part1064F8::giveFloats(const Floats6* f) {
     if (!params)
         originalFaults(0x0010C5A0, "no Params10C5EC");
-    params->m48 = floats1C->m00;
-    params->m4C = floats1C->m04;
-    params->m50 = floats1C->m08;
-    params->m54 = floats1C->m0C;
-    params->m58 = floats1C->m10;
-    params->m5C = floats1C->m14;
+    params->m48 = f->m00;
+    params->m4C = f->m04;
+    params->m50 = f->m08;
+    params->m54 = f->m0C;
+    params->m58 = f->m10;
+    params->m5C = f->m14;
+}
+
+void Part1064F8::useFirstFloats() {
+    if (!part18)
+        originalFaults(0x00109D70, "no Part109D78");
+    part18->m48 = 1;   // 0x00109D6C
+    if (!floats1C)
+        originalFaults(0x0010C59C, "no first Floats6");
+    giveFloats(floats1C);
     mA0 = 1;
+}
+
+void Part1064F8::useSecondFloats() {
+    if (!part18)
+        originalFaults(0x002569E4, "no Part109D78");
+    part18->m48 = 0;   // 0x002569E0
+    if (!floats20)
+        originalFaults(0x0010C59C, "no second Floats6");
+    giveFloats(floats20);
+    mA0 = 0;
 }
 
 // 0x00109D78

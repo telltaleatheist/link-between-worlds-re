@@ -1,7 +1,8 @@
 """The sound commands (0x0032178C and the seventeen it runs; src/game/sound/sound_commands.cpp) on the original's side
 of startup_run.py, after main has made the sound system:
 
-  'ssysn off'      the sound system's pointer at off (+0x24, +0x34, +0x38, +0x40 or +0x4C) set to null
+  'ssysn off'      the sound system's pointer at off (+0x24, +0x30, +0x34, +0x38, +0x3C, +0x40 or +0x4C) set to
+                   null
   'saudion'        the audio manager's archive player (+0x1C) set to null
   'senter'         after the run and the root task's prepare: the root task's enter (0x004ECA20) called, its first
                    call (0x0014ADB4, which needs the fader set) answered at once and logged as 'fs:<engine singleton>'; then the
@@ -179,7 +180,7 @@ nw::snd's sounds are the library's (src/game/sound/sound_library.h): the functio
 +0x14 is a stub, the id at +0xAC), logged in the calls with the sounds by their ids: 'st:<actor>,<handle>,<id>,<info>'
 (0x004090E0, the start info's words or 0; a sound that starts goes in the handle, else none), 'ss:' the same for
 0x004090A0, 'sg:<id>' (0x0040D80C), 'cb:<id>,<v>' (0x0040D864), 'e4:<id>,<bits>' (0x0040D8C0), 'pz:<id>,<pause>,
-<frames>' (0x0040DA3C), 'ri:<id>' (0x0056A1A4, answered as 'sstream' sets it), 'sp:<id>,<frames>'
+<frames>' (0x0040DA3C), 'pa:<sound player's number>,<pause>,<frames>' (0x00407AF4), 'ri:<id>' (0x0056A1A4, answered as 'sstream' sets it), 'sp:<id>,<frames>'
 (0x001110BC), 'v14:<id>' (the virtual +0x14), 'as:<id>' (0x00409BC8, - when the handle holds none), 'tv:<id>,<mask>,
 <volume>,<frames>' (0x0040ECC8), 'sd:<id>' (0x00409B8C), 'lb:<archive>,<id>' (0x0056CAD4), 'vo:<id>,<volume>,
 <frames>' (0x0040E1BC), 'po:<id>' (0x0056A1C0, answered as 'spos' sets it), 'hd:<actor>,<handle>,<id>' (0x00409100:
@@ -241,6 +242,7 @@ SAVE_PTR, RACE_PTR, LINK_PTR, DEMO_PTR = 0x0070B728, 0x0070D858, 0x0070FB60, 0x0
 MAP, ROWS, BUFFER, LINK_KIND = AT + 0x1B00, AT + 0x1C00, AT + 0x1D00, AT + 0x1D60   # 'smap', 'sroomm', 'slinkk'
 LINK_BYTE = AT + 0x1FA0                                    # 'slinkd': +0x10's byte +0x598
 MAP_PTR, SET_FLAG, STRING64, ROOM_MUSIC, DARK_RULE = 0x0070C8E0, 0x004CDF40, 0x00689024, 0x0053900C, 0x0058843C
+PAUSE_PLAYER = 0x00407AF4   # a sound player's sounds paused
 START2, PREPARED, CMD0B, SET_E4, PAUSE, STREAM_INFO = 0x004090A0, 0x0040D80C, 0x0040D864, 0x0040D8C0, 0x0040DA3C, \
     0x0056A1A4
 PLAY, PLAY_ID, STOP_ID, START_NOW, START_WAIT, CHOOSE, SET_E4_M3, SET_BIT = 0x00294404, 0x00293DC0, 0x00295D34, \
@@ -352,7 +354,7 @@ class SoundCommands:
         o = self.orig
         for a, h in ((START, self.on_start), (STOP, self.on_stop), (ATTACH, self.on_attach), (TRACKS, self.on_tracks),
                      (DETACH, self.on_detach), (START2, self.on_start2), (PREPARED, self.on_prepared),
-                     (CMD0B, self.on_cmd0b), (SET_E4, self.on_e4), (PAUSE, self.on_pause),
+                     (CMD0B, self.on_cmd0b), (SET_E4, self.on_e4), (PAUSE, self.on_pause), (PAUSE_PLAYER, self.on_pause_player),
                      (STREAM_INFO, self.on_stream_info), (POSITION, self.on_position), (VOLUME, self.on_volume),
                      (HOLD, self.on_hold), (SET_D8, self.on_d8), (SET_DC, self.on_dc), (AUTO_STOP, self.on_as), (SET_D0, self.on_d0), (TRACK2C, self.on_t2c),
                      (TRACK2D, self.on_t2d), (INFO_3D, self.on_info_3d)):
@@ -632,6 +634,14 @@ class SoundCommands:
     def on_pause(self, uc, pc, size, user):   # (sound, pause, frames)
         o = self.orig
         o.calls.append('pz:%s,%x,%x' % (self.sound_id(o.reg(0)), o.reg(1) & 0xFF, o.reg(2)))
+
+    def on_pause_player(self, uc, pc, size, user):   # (sound player, pause, frames)
+        o = self.orig
+        players = o.u32(o.u32(o.u32(SOUND_PTR) + 0x24) + 0x20)
+        if not players:   # the call's first read, of the player's list
+            raise self.fault('fault@407b00')
+        k = (o.reg(0) - players) // 0x5C
+        o.calls.append('pa:%x,%x,%x' % (k, o.reg(1) & 0xFF, o.reg(2)))
 
     def on_stream_info(self, uc, pc, size, user):   # (stream, info)
         o = self.orig

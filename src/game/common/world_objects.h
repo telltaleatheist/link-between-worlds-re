@@ -5,6 +5,7 @@
 
 #include <cstdint>
 
+#include "game/sead/delegate.h"
 #include "game/sead/ptr_array.h"
 #include "game/sead/safe_string.h"
 #include "game/sead/str_tree_map.h"
@@ -287,9 +288,23 @@ struct Object0070C8E0 {
 
 // The object at 0x0070D858 (the race's, by docs/sound.md's reading of the room music: not checked).
 struct Object0070D858 {
-    uint8_t m70 = 0;      // +0x70
+    uint8_t m70 = 0;      // +0x70: the race on, 0 to 8; 9 none
+    // +0x224: what each race runs as it ends, given how (the constructor 0x00172828, not ported, gives every one). A
+    // null one stops by its function's address (kEnds).
+    sead::IDelegate1<int32_t>* ends[9] = {};
+    static const uint32_t kEnds[9];   // from the table at 0x0069E980
+    uint32_t m2B4 = 4;    // +0x2B4
     int64_t m2C0 = -1;    // +0x2C0
     uint32_t m2C8 = 0;    // +0x2C8
+    uint8_t m2D4 = 5;     // +0x2D4: how the last one ended
+    uint32_t m2D8 = 0;    // +0x2D8: +0x2C8 as it ended
+    int32_t m2DC = 0;     // +0x2DC: the frames left as it ended, -1 with no limit (the constructor leaves it)
+
+    // 0x00172018: the race on, if any, ended as `how`: the frames it ran and had left kept, its end run, and none on
+    // from then.
+    void end(int32_t how);
+    // 0x001720C8
+    void cancel() { end(3); }
 
     // 0x00523958: +0x2C8 over +0x2C0 as floats, held to 0 to 1 (a NaN passed through); 0 when +0x70 is 9 or +0x2C0
     // is -1.

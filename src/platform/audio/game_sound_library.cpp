@@ -413,20 +413,30 @@ void GameSoundLibrary::clearEffect(int32_t bus, int32_t) {
 
 bool GameSoundLibrary::effectBusFree(int32_t bus) { return !mixer_ || !mixer_->aux_active(bus); }
 
-// 0x00407AB8: each sound on that player stopped (0x001110BC) with `frames` of fade. A sound's player is the one its entry in
-// the archive names.
-void GameSoundLibrary::stopAllSounds(albw::sound::SoundPlayer& player, int32_t frames) {
-    if (players_.empty() || &player < players_.data() || &player >= players_.data() + players_.size())
-        return;
-    const uint32_t index = uint32_t(&player - players_.data());
+// The sounds on a sound player: those whose entry in the archive names it.
+std::vector<albw::sound::LibrarySound*> GameSoundLibrary::soundsOn(const albw::sound::SoundPlayer& player) const {
     std::vector<albw::sound::LibrarySound*> on;
+    if (players_.empty() || &player < players_.data() || &player >= players_.data() + players_.size())
+        return on;
+    const uint32_t index = uint32_t(&player - players_.data());
     for (const auto& s : sounds_) {
         const uint32_t i = item_index(s->id);
         if (i < csar_.sounds().size() && item_index(csar_.sounds()[i].player_id) == index)
             on.push_back(s.get());
     }
-    for (albw::sound::LibrarySound* s : on)
+    return on;
+}
+
+// 0x00407AB8: each sound on that player stopped (0x001110BC) with `frames` of fade.
+void GameSoundLibrary::stopAllSounds(albw::sound::SoundPlayer& player, int32_t frames) {
+    for (albw::sound::LibrarySound* s : soundsOn(player))
         stopSound(*s, frames);
+}
+
+// 0x00407AF4: each sound on that player paused, or let go of its pause (0x0040DA3C).
+void GameSoundLibrary::pauseAllSounds(albw::sound::SoundPlayer& player, bool pause, int32_t frames) {
+    for (albw::sound::LibrarySound* s : soundsOn(player))
+        pauseSound(*s, pause, frames);
 }
 
 const albw::sound::LibrarySound* GameSoundLibrary::find(const albw::sound::LibrarySound& sound) const {

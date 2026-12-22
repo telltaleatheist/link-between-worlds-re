@@ -281,6 +281,9 @@ class Object70B800 {
 public:
     static constexpr uint32_t k3dsSize = 0x1850;
 
+    // 0x0051E4EC: whether the HOME button's sign is on, or about to be (its state or its next one not hidden).
+    bool homeSignOn() const;
+
     static Object70B800* sInstance;                                    // 0x0070B800
     static sead::SingletonDisposer<Object70B800>* sSingletonDisposer_;   // 0x0070B804
     // 0x0012DF9C: made once in `heap` (the current heap when null).

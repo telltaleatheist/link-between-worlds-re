@@ -461,6 +461,7 @@ struct TestLibrary final : albw::sound::SoundLibrary {
         p.soundHeap = &gSoundHeap;
     }
     void stopAllSounds(albw::sound::SoundPlayer& player, int32_t frames) override;
+    void pauseAllSounds(albw::sound::SoundPlayer& player, bool pause, int32_t frames) override;
     // The teardown's calls (startup_audioprep.py's 'adel' and 'aheap'): the archive player is available when the
     // archive is open and available.
     bool playerAvailable(albw::sound::Part10B64C& p) override {
@@ -608,6 +609,9 @@ bool TestLibrary::appendDspDelay(int32_t bus, albw::sound::DspDelay& effect, con
 void TestLibrary::stopAllSounds(albw::sound::SoundPlayer& player, int32_t frames) {
     gCalls.push_back("sa:" + hex(objtest::audioprep_image::kPlayers + 0x5C * uint32_t(&player - gPlayers.data())) + "," +
                      hex(uint32_t(frames)));
+}
+void TestLibrary::pauseAllSounds(albw::sound::SoundPlayer& player, bool pause, int32_t frames) {
+    gCalls.push_back("pa:" + hex(uint32_t(&player - gPlayers.data())) + "," + hex(pause ? 1 : 0) + "," + hex(uint32_t(frames)));
 }
 uint32_t addrOf(const IDisposer* d) { return d ? d->objectAddress3ds : 0; }
 // The heap a disposer belongs to, as the original reads it: 1 once the disposer is destroyed.
@@ -2257,8 +2261,10 @@ int main() {
             albw::sound::SoundSystem* sys = albw::sound::SoundSystem::sInstance;
             switch (n) {
             case 0x24: sys->part24 = nullptr; break;
+            case 0x30: sys->part30 = nullptr; break;
             case 0x34: sys->part34 = nullptr; break;
             case 0x38: sys->pool38 = nullptr; break;
+            case 0x3C: sys->pool3C = nullptr; break;
             case 0x40: sys->ring40 = nullptr; break;
             case 0x4C: sys->machine2 = nullptr; break;
             default: return 2;

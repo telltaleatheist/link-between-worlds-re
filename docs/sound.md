@@ -1425,6 +1425,32 @@ may change: every kind of room on each side of the change, the groups against +0
 state, each level kept or not; and a button's sound with each piece of its layout missing, at places on each side of
 the ends, with no number, and with the pool run out.
 
+### The pause (ALBW-341)
+
+Each frame the root task runs the sound system's own step (`0x004E9A68`, `SoundSystem::step`, `src/game/sound/sound_pause.cpp`).
+It compares the pauses asked for with what is held, and changes only what differs. Two bytes ask: +0x79 for everything, +0x7A for
+the tracked sounds. What sets them was not looked for. What is held: the archive player's +0x148, and +0x34 of the pool of
+tracked sounds.
+
+| Asked and held | What the step does |
+|---|---|
+| +0x79 set, the players not held | every sound player paused at once (`0x0048EE5C`), player 2 let go again (`0x00407AF4`), and each aux bus's effect taken off, its running effects back among the waiting (`0x0048CE44`) |
+| +0x79 set, held | nothing |
+| +0x79 clear, held | every player let go over 30 frames (`0x0048EAC0`). Then what should still be quiet is paused again: the tracked sounds if +0x7A is set and they were held (`0x002DEA2C`), the actors' sounds (`0x002974A0`), and the second music machine's held music (`0x00294E2C`). The buses take effects again (`0x0048CE10`) |
+| +0x79 clear, not held, +0x7A set | the tracked sounds paused at once, unless they are already, but for those of the players 2 and 3 |
+| +0x79 clear, not held, +0x7A clear | the tracked sounds, if held, let go over 30 frames (`0x002DE9CC`), and the actors' sounds paused again |
+
+An actor's sounds are paused only while its +0x48 is set, and not one whose archive entry has the user bit `0x04000000`.
+
+After that, with +0x58 set and bit 2 of +0x60 clear, the 3D sounds take one of two sets of six settings: the second while
+Link's `0x00556E64` answers 1, else the first (`0x0014A0FC`, `0x0014A098`), changed only when the answer does (+0x60 bit 0).
+
+With +0x79 set and fewer than three sound players, the original reads the third's list past the end of the players. Ours stops
+there (FIX (A), docs/fixes.md). The game's archive has more.
+
+`startup_sound_pause` (tests/differential/test_root_step.py) runs each row, with effects on the buses, music, tracked sounds and an
+actor's sounds, and compares nw::snd's calls in order. The library's own part of it is in gamesound_play.
+
 ## The library on the PC (ALBW-146)
 
 `src/platform/audio/game_sound_library.h`, `albw_audio::GameSoundLibrary`, answers every `SoundLibrary` call. The program
@@ -1449,6 +1475,7 @@ sound start-up is ALBW-117's.
 | every size the library asks for (`0x00408468`, `0x0040854C`, `0x0056A0D0`, `0x00569F3C`, `0x0056A0A0`, `0x00408F50`) | 0x20 bytes: ours keep their own memory (docs/fixes.md) | gamesound_system |
 | the 3D manager's start (`0x00408EC4`) | taken when an archive is open | gamesound_system |
 | a sound player's sounds stopped (`0x00407AB8`) | each sound whose archive entry names that player stopped as `0x001110BC` | gamesound_play |
+| a sound player's sounds paused or let go of (`0x00407AF4`) | each of the same sounds, as `0x0040DA3C` | gamesound_play |
 
 **The sound heap's sections** (`0x0041DB40` to `0x0041DCF0`): the frame heap is made with one section (`0x0041DB84`); a
 save records the state, pushes a section and answers the count less one (`0x0041DCAC`: 1 the first time), or -1 when

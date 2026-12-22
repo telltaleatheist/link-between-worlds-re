@@ -1363,11 +1363,12 @@ Two ways, which agree where both reach:
    reads a byte at `0x1FF81084` in the 3DS's shared page, next to the 3D slider at `0x1FF81080`. The harness maps
    only the page at `0x1FF80000`, so this is where the measuring stops.
 
-**Not reached on this boot**, so not cut here: the root task's slot +0x58 (`0x004EC9F8`), its detach slots
+**Not reached on this boot**, so not cut here: the root task's slot +0x58 (`0x004EC9F8`, now ported: "The root task's step"),
+its detach slots
 (`0x0049B918`, `0x0049B920`) and +0x50 (`0x0049B928`), TaskRender's +0x44 (`0x0048FDA4`) and its other slots
 (`0x0048FC48`, `0x0010EE50`, `0x0049FDD4`, `0x0014B788`, `0x0014C804`), the Task base's (`0x0048D960`, `0x0048D9C8`,
 `0x0048E0B0`, `0x0048DCD0`), `0x0049F6F4`, a request's listening slots (`0x0049D304`) and the 'any' device's slots.
-Whether the root's slot +0x58 runs later in the same frame is not checked: the measuring stops first.
+The root's slot +0x58 runs later in the same frame, after TaskRender's calc.
 
 ### The static initializers each step reads
 
@@ -2304,8 +2305,8 @@ are tested by direct calls on state made for them, as effect_frame_update is.
 | K17 | 5,612 | 14 | 0 | never | `0x00504804`, `0x00564B90` (under `0x00503F50`); `0x003FA428` (under `0x004D033C`) | distance fog, and model parts that always face the camera | direct calls on the camera holder, and on a model whose joints have a billboard mode | K2, K5 |
 | K18 | 7,988 | 16 | 0 | never | `0x00169A80`, `0x00168E9C` (under `0x0016D47C`) | models play their animations, 1 of 2: a clip starts and its tracks are bound | direct calls with the game's own models and clips | K6, K7 |
 | K19 | 2,068 | 4 | 0 | never | `0x00567588`, `0x0068FDFC`, `0x003FD364` | models play their animations, 2 of 2: the curves | the same, a clip read at every frame and between frames | K18 |
-With K1 and K2 ported the door passes calc 1. The next calcs need the root task's own (`0x004EC9F8`, not ported), which
-follows the render task's in each frame. K7, K8
+With K1, K2 and the root task's step ported ("The root task's step") the first frame's calc runs to its end. The frame then
+stops at its slot +0x68 (`0x00323180`, not ported), which draws. K7, K8
 and K10 to K14 are the same system as docs/effects.md, whose emitter update and particle start are ported. K16 to K19
 never ran: everything about them is read, not seen. K16's needs an area list from a stage's files, and no such stage was
 loaded here.
@@ -2639,6 +2640,37 @@ reaches it); "from" is the caller nearest the calc.
 | K19 | 005670D8 | 192 | unknown | - | 0068FDFC |
 | K19 | 00567588 | 52 | unknown | - | 00168E9C |
 | K19 | 0068FDFC | 1000 | unknown | - | 00567588 |
+
+## The root task's step (ALBW-341)
+
+The root task's calc (slot +0x58, `0x004EC9F8`; `sead::TaskRoot::slot58`) comes after TaskRender's in every frame. It
+runs the engine singleton's step (`0x0014AC44`, `EngineSingleton::step`), then the sound system's (`0x004E9A68`; docs/sound.md, "The
+pause").
+
+The engine's step counts the frame (+0x10), runs the save data's step (`0x004C4110`), and looks for **the soft reset**: L, R and
+Start all held on the pad, and one of the three pressed this frame. It is refused
+
+- while the singleton at `0x00712588` has +0x10 set;
+- while the HOME button's sign is on the screen or on its way (`0x0051E4EC`);
+- while Save has work (its +0x04 state not 0);
+- while the engine's +0x25 is 1, as it is through the first scene.
+
+Otherwise the sound system's +0x81 is set (a scene change then frees the heap to the prepare's level), a race that is on ends as 3
+(`0x001720C8`), and the scene after the first is asked for (`0x0014AA1C` with the factory `0x00688340`, no fader). Last, +0x23 is
+cleared, whether or not there was a reset.
+
+**A race's end** (`0x00172018`, on the object at `0x0070D858`) keeps the frames it ran (+0x2D8) and had left (+0x2DC, -1 with no limit),
+runs what that race does as it ends, and leaves none on. Six different functions serve the nine races (the table at `0x0069E980`);
+none is ported, so each stops by its own address. The object's constructor (`0x00172828`), which fills the table's delegates in,
+is not ported either.
+
+`startup_root_step` runs it after the whole start: each button held and pressed or not, each thing that refuses it, each race, and
+each null pointer it can read through.
+
+**What comes next in the frame.** After the calc, slot +0x68 (`0x00323180`, 296 bytes) draws each screen: it binds the target, clears it,
+and walks the draw trees, which run TaskRender's draws at `0x0014B788`, `0x0014C108` and `0x0014C804` (5,108 bytes, and what they call).
+Then slots +0x78 (`0x0032259C`) and +0x7C (`0x00322880`), with the frame's two waits. In a trace of the original, 79 functions with no
+port (17,062 bytes) run in the first frame after this step.
 
 ## Layouts' animations (ALBW-302)
 

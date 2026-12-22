@@ -42,6 +42,7 @@
 #include "game/sead/task_scene.h"
 #include "e_ops.h"
 #include "calc_draw_ops.h"
+#include "root_step_ops.h"
 #include "calc_ops.h"
 #include "fade_ops.h"
 #include "layout_anim_ops.h"
@@ -427,6 +428,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
                                        "rcw", "rcb", "rcs", "rcf", "rcdev", "rcup", "rcov", "rcset", "rcent", "rcnt", "rcnone", "rcgo",
                                        "rcon", "rcall", "rcvis", "rcp", "rcshow", "rcinst", "rcslot", "rclist", "rcrow", "rcscene", "rcf74", "rcsc", "rclink",
                                        "rcmode", "rcfil", "rcplay", "rcentry", "rcgone", "rcwire", "rcents", "rcnull", "rcnum", "rchand",
+                                       "rkput", "rknull", "rkrace", "rkstep", "rkmove", "rkrend",
                                        "rtop", "rfont", "rpause", "r850", "r898", "rpage", "rshow", "rff", "rgui", "rlhold", "rtypes",
                                        "rbuf", "rmsg", "rpset", "rtset", "rproj", "rcol", "rflow", "rtxt", "rtree", "rput", "ranim",
                                        "fk", "fs", "fo", "ff", "f60", "fc", "fr", "fb", "fst", "fdrop", "fhand", "fslot", "fempty", "fcl", "fpool", "fset", "ftake", "fsbusy", "fsnone", "fslist", "fsgo", "fg", "fsslot", "ficon", "fscap", "fnull", "frun", "fcall", "ftrees",
@@ -448,6 +450,8 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
     if (calc_ops::op(op, words, x, gTask, answer))
         return true;
     if (draw_ops::op(op, words, x, answer))
+        return true;
+    if (root_step_ops::op(op, words, x, gHeap, tm, calls, answer))
         return true;
     if (h_ops::op(op, words, x, gHeap, tm, gTask, answer, blocks))
         return true;

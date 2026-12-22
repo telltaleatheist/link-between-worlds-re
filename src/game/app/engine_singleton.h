@@ -110,6 +110,10 @@ public:
     // 0x0014ADB4, from the root task's enter: the first scene's task ("TaskFileFormatCheck") asked for, with the fader
     // set's first fader when it is free, the first listener told of it.
     void startFirstScene();
+    // 0x0014AC44, from the root task's step each frame: +0x10 one more and the save data's step; then the soft reset: with
+    // the bits 0x6800 all held on the input's fourth wrapper and one of them just pressed (docs/input.md), and nothing in
+    // the way, the race ended and the scene after the first (0x00688340's task) asked for. +0x23 cleared.
+    void step();
     // 0x0014A70C: +0x20 and, on a change, the framework's +0x70 set to `on`.
     void setM20(uint8_t on);
     // 0x0014A814: +0x21 and, on a change, the top screen's display mode (0x00103198) set to `second`.

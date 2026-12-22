@@ -56,6 +56,8 @@ public:
     // 0x00257A40: unless paused already (+0x66), the sound its handle holds paused over `frames` (none: nothing) and
     // +0x66 set.
     void pauseFor(int32_t frames);
+    // 0x00257F98: with +0x65, +0x66 or +0x67 set, the sound its handle holds paused at once.
+    void pauseIfHeld();
     // 0x00257528: once a sound is started: +0x64 marks whether it started, the words +0x40 to +0x5C are reset, the
     // stream's loop read (+0x6B, +0x62, +0x50), and, unless held (+0x6A), a state chosen from the music's name, the
     // room and the engine (docs/sound.md, "The music's states"); then the sound paused once (+0x65) when a machine of
@@ -176,6 +178,8 @@ public:
     // +0x128's 0x10 set, the sound `id` played held (playId), and the sound players' volumes set to 0.0 over 10
     // frames.
     void playIdHeld(uint32_t id);
+    // 0x00294E2C: each machine of the first list paused if it is held so (pauseIfHeld).
+    void pauseHeld();
     // 0x00296A40: every third machine in the first three lists marked (+0x38 |= 0x200, +0x6C = 1).
     void markListed();
     // 0x00296D70: the third machines that play `which` (any for -1) and that `mask` picks by their kinds (+0x38; all

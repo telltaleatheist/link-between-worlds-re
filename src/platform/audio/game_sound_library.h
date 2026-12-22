@@ -87,6 +87,7 @@ public:
     void setUpPlayer(albw::sound::Part10B64C& player, const albw::sound::PlayerSetup& setup) override;
     void makeSoundHeap(albw::sound::Part10B64C& player, uint32_t size, sead::Heap* heap) override;
     void stopAllSounds(albw::sound::SoundPlayer& player, int32_t frames) override;
+    void pauseAllSounds(albw::sound::SoundPlayer& player, bool pause, int32_t frames) override;
     bool playerAvailable(albw::sound::Part10B64C& player) override;
     void finishPlayer(albw::sound::Part10B64C& player) override;
     void releaseSoundHeap(albw::sound::Part10B64C& player) override;
@@ -214,6 +215,7 @@ private:
     uint8_t prepare(albw::sound::Part10C428& actor, albw::sound::SoundHandle& handle, uint32_t id,
                     const albw::sound::SoundStartInfo* info, bool hold);
     albw::sound::LibrarySound* find(albw::sound::LibrarySound& sound);
+    std::vector<albw::sound::LibrarySound*> soundsOn(const albw::sound::SoundPlayer& player) const;
     const albw::sound::LibrarySound* find(const albw::sound::LibrarySound& sound) const;
     void pushParams(albw::sound::LibrarySound& sound);
     void release(albw::sound::LibrarySound* sound);

@@ -3771,6 +3771,8 @@ FIRST_START_WAIVE = (
 # The whole start: the root task's prepare to its end, then the scene the game makes, or one of the test's with Save's
 # made-up files, as the console would have left them.
 WHOLE_START = ROOT_PREPARE_BASE + ['bcalc', 'bcalc', 'acalc', 'lsleep 1']
+# After it, a task's heap and a scene of the test's as the current one, with the root task's of its own.
+FIRST_START_BASE = WHOLE_START + ['rzq bsfill', 'rtask 80000', 'rscene', 'rroot', 'rzput e14 1', 'rzput e18 1', 'rzput e28 1']
 
 
 @test('startup_first_scene_start', sources=startup_run.SOURCES + ME)
@@ -3780,9 +3782,8 @@ def first_scene_start(c):
     with a good save, none, an archive not formatted or not the game's own, and each file damaged. The files, the save
     data and the task are compared after each frame. The Wait state's enter and frame by hand: the save's status, the
     frames left, the four buttons; and a wrapper let go of. startup_first_scene_whole has the scene the game makes."""
-    W = WHOLE_START
+    W, N = WHOLE_START, FIRST_START_BASE
     q = lambda ops: ['rzq ' + o if o.startswith('b') else o for o in ops]
-    N = W + q(['bsfill', 'rtask 80000', 'rscene', 'rroot', 'rzput e14 1', 'rzput e18 1', 'rzput e28 1'])
     R = ['bsput 9b8 0 0 0 0 0 0 0 0 0 0 0 0 0', 'bsleep 100000']
     MADE = R + ['bsv 2', 'bsleep 100000', 'bsput 4dd8' + ' 0' * 12, 'bsput 9b8 0 0 0 0 0 0 0 0 0 0 0 0 0']
     GO = ['rzto 0', 'rzslot 30'] + ['rzslot 58', 'bsstep', 'bsleep 100000'] * 6 + ['rzslot 58']

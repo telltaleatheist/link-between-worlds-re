@@ -192,6 +192,8 @@ public:
     virtual void makeSoundHeap(Part10B64C& player, uint32_t size, sead::Heap* heap) = 0;
     // 0x00407AB8 on the sound player: its sounds stopped with `frames` of fade.
     virtual void stopAllSounds(SoundPlayer& player, int32_t frames) = 0;
+    // 0x00407AF4 on the sound player: each of its sounds paused, or let go of its pause, over `frames` (0x0040DA3C).
+    virtual void pauseAllSounds(SoundPlayer& player, bool pause, int32_t frames) = 0;
     // 0x00569F1C on the archive player (its +0x04): whether nw::snd's archive player holds an archive (its +0x04) that
     // is available (0x00569658).
     virtual bool playerAvailable(Part10B64C& player) = 0;
@@ -345,6 +347,7 @@ public:
     void setUpPlayer(Part10B64C&, const PlayerSetup&) override { noLibrary(0x00409DE4, "sound library"); }
     void makeSoundHeap(Part10B64C&, uint32_t, sead::Heap*) override { noLibrary(0x00495760, "sound library"); }
     void stopAllSounds(SoundPlayer&, int32_t) override { noLibrary(0x00407AB8, "sound library"); }
+    void pauseAllSounds(SoundPlayer&, bool, int32_t) override { noLibrary(0x00407AF4, "sound library"); }
     bool playerAvailable(Part10B64C&) override { noLibrary(0x00569F1C, "sound library"); }
     void finishPlayer(Part10B64C&) override { noLibrary(0x0040C0CC, "sound library"); }
     void releaseSoundHeap(Part10B64C&) override { noLibrary(0x004945B0, "sound library"); }

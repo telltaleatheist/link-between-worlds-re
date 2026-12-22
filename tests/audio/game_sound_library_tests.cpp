@@ -718,6 +718,22 @@ static void test_gamesound_play() {
         archivePlayer.players[onPlayer].setVolume(0.5f);
         stepPeak(o.lib);
         CHECK(p->loudness(o.lib.playerSound(*h.sound)) == 0.5f, "the sound player's volume is in its loudness");
+        // the player's sounds paused together and let go of (0x00407AF4)
+        albw::sound::SoundPlayer &own = archivePlayer.players[onPlayer],
+                                 &other = archivePlayer.players[(onPlayer + 1) % archivePlayer.playerCount];
+        const auto heard = [&] {
+            int most = 0;
+            for (int i = 0; i < 10; ++i)
+                most = std::max(most, stepPeak(o.lib));
+            return most;
+        };
+        o.lib.pauseAllSounds(other, true, 0);
+        CHECK(archivePlayer.playerCount == 1 || heard() > 0, "another player's pause leaves it heard");
+        o.lib.pauseAllSounds(own, true, 0);
+        stepPeak(o.lib);
+        CHECK(heard() == 0 && h.attached(), "its own player's pause silences it, still held");
+        o.lib.pauseAllSounds(own, false, 0);
+        CHECK(heard() > 0, "and let go of, it is heard again");
         o.lib.stopAllSounds(archivePlayer.players[(onPlayer + 1) % archivePlayer.playerCount], 0);
         CHECK(archivePlayer.playerCount == 1 || h.attached(), "another player's stop leaves it");
         o.lib.stopAllSounds(archivePlayer.players[onPlayer], 0);
