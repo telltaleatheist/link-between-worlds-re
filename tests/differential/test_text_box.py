@@ -22,7 +22,8 @@ for _p in (os.path.join(_HERE, '..', 'objects'), os.path.join(_HERE, '..', '..',
 import startup_run  # noqa: E402
 from check import test  # noqa: E402
 from test_layout_setup import LAYOUT, flim, sarc  # noqa: E402
-from test_layout_build import (_runs, BASE, COMMON, GAME, MENU, NORMAL, block, blocks, lay, layout_file, pat, pane_block)  # noqa: E402,F401
+from test_layout_build import (_runs, by_start, BASE, COMMON, GAME, MENU, NORMAL, block, blocks, lay, layout_file,  # noqa: E402,F401
+                               pat, pane_block)
 
 ME = ['tests/differential/test_text_box.py', 'tests/differential/test_layout_build.py',
       'tests/differential/test_layout_setup.py']
@@ -466,4 +467,6 @@ def cases():
 
 @test('startup_text_box', sources=startup_run.SOURCES + ME)
 def text_box(c):
-    startup_run.run(c, 'startup_text_box', [(NORMAL, o, s) for o, s in cases()], functions=FUNCTIONS, dead=DEAD)
+    starts = [GAME_BASE + [lay(GAME, 'Gm_DoButton')], GAME_BASE, MESSAGES, LAYOUT, BASE]
+    startup_run.run(c, 'startup_text_box', [(NORMAL, o, s) for o, s in by_start(cases(), starts)], functions=FUNCTIONS,
+                    dead=DEAD, start=starts)

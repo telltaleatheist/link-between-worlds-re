@@ -107,6 +107,45 @@ original's mark is 1 (`if wm[i] == '1' and wd[i] != gd[i]`). No marks, no writte
 differed, so no recorded pass depended on case order. A break shows it: a stray byte planted on the original's side in
 every piece's first unwritten byte leaves startup_file_devices passing; the same in its first written byte fails it.
 
+### Hooks and limits
+
+Everything that runs the original does so in `arm_original.Emulator`, a class of its own on top of Unicorn's. The
+runner fails a test when one of the Python files its fingerprint covers makes Unicorn's own `Uc`, and `emulator_only`
+looks at every test and tool, so the rules here hold everywhere.
+
+**A hook sees all the code it is put on.** Unicorn builds the calls of hooks into the code it translates, and it keeps
+translated code. So a code, block or memory-read hook added after that code has run would see nothing, on every later
+run too. `Emulator.hook_add` takes care of it:
+
+- Between runs it drops all translated code. That costs about 9 microseconds.
+- In the middle of a run (a hook added from another hook) it drops the code at the hook's address, and the next pass
+  there is seen. This is how a hook at a return address works.
+- What dropping code can't help is refused with an error: a hook in the block that is running, a hook on a range, a
+  block hook, and a memory-read hook, all in the middle of a run. Add those before the run, and have the hook look at a
+  flag if it must start later.
+- A memory-write hook can be added at any time: translated code looks for those itself. `emulator_hooks` checks it on
+  the machine it runs on.
+
+A new test needs no `ctl_flush_tb()` after adding a hook. It still needs one after writing code over code that has run.
+
+**Every run has a limit in instructions** (`count=`), and none has a time limit: a clock would fail right code on a busy
+machine. The limit is not Unicorn's own count, which calls a helper on every instruction the original runs. A small
+block hook in C (`tests/native/block_count.c`) adds up the length of each block as it starts, and stops the run at the
+start of the block that would pass the limit. Two things follow:
+
+- An endless loop stops at the same place every time (`emulator_limit`). The place is the start of a block.
+- An instruction skipped because a hook moved the pc counts all the same, so a run can end a little sooner than by
+  Unicorn's count.
+
+The only clock is the one on the whole job (`run_capped.py --secs`). It reports a job that was killed, never a test's
+result.
+
+Measured on a loop of 6 instructions, on a busy Mac: 66 million instructions a second with Unicorn's count, 2,134 with
+the C hook, 1,743 with no hook. A Python hook on every block gave 17.5.
+
+**Translated code also keeps where a run ends.** A run to an address in the middle of a block that ran whole before
+would go past it, so the emulator drops translated code when a run ends somewhere else than the last one.
+
 ### What the watch marks
 
 On the original's side a start-up op's blocks are compared through a watch (tests/objects/block_compare.py,
@@ -131,6 +170,13 @@ the game's; the game's next write marks it again. Heap state is compared by the 
   (the instance's, not the class's) is wrapped while a watch runs and given back when the last one stops.
 - The breaks: with the skip off, Gm_KMapLight's materials differ at +0x98 (test_text_box.py); with the clearing off,
   the made-up op `rreuse` differs at +0x10.
+
+## Cases with a common start
+
+Most of a start-up test's time goes into the ops its cases begin with (the archives loaded, a layout built). Give
+`startup_run.run` those ops as `start=`, or a list of them, the longer before the shorter one it begins with: the state after
+them is kept and each case goes on from it. Only two such states are kept at once, so put the cases of each start one
+after another (`by_start`, tests/differential/test_layout_build.py).
 
 ## The test ledger
 

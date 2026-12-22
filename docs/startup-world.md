@@ -1341,8 +1341,8 @@ Two ways, which agree where both reach:
   the harness's, not the game's: the static initializer `0x005C3F70` fills the table at `0x0070BA58` (sixteen 12-byte
   entries: a string object at +4, its text at +8) that `0x0026F2F4` reads, and the harness runs only the few static
   initializers main needs. The game's init array (`0x006FD2C0` to `0x006FE5F8`, 1,230 entries, each an offset from
-  its own place) was found from that one, and with every entry run first (two, `0x005A39C8` and `0x005F30B8`, run past
-  the harness's instruction budget and were left as they stopped) the original runs to the frame.
+  its own place) was found from that one, and with every entry run first (two, `0x005A39C8` and `0x005F30B8`, stop at
+  system calls the harness doesn't answer, 0x27 at `0x00115F14` and 0x13 at `0x00115EFC`, and were left there) the original runs to the frame.
 
 ### The order (the original, every static initializer run)
 
@@ -2130,7 +2130,7 @@ Written 2026-12-22, at 92a859da. A survey, nothing ported: what the render task 
 ### How it was measured
 
 The original in the test harness, as in the ALBW-268 survey: every static initializer run first (the same two,
-`0x005A39C8` and `0x005F30B8`, stop at the harness's instruction budget), the port's stops cleared, then
+`0x005A39C8` and `0x005F30B8`, stop at system calls the harness doesn't answer), the port's stops cleared, then
 startup_main_loop's operations and the `door`. REA's trace-functions recorded each block that ran inside the calc, on
 the main thread. No other thread ran inside a calc.
 

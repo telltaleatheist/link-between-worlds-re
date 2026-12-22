@@ -350,7 +350,6 @@ def _profiles(code):
     global _profiles_made
     if _profiles_made is not None:
         return _profiles_made
-    from unicorn import UC_ARCH_ARM, UC_MODE_ARM, Uc
     from unicorn import arm_const as A
     base = 0x00100000
     starts = sorted({(INIT_TABLE + i + struct.unpack_from('<i', code, INIT_TABLE + i - base)[0]) & 0xFFFFFFFF
@@ -361,7 +360,7 @@ def _profiles(code):
         if w >> 24 == 0xEB and (base + off + 8 + (((w & 0xFFFFFF) ^ 0x800000) - 0x800000) * 4) == MAKE_PROFILE:
             sites.append(base + off)
     inits = sorted({max(s for s in starts if s <= site) for site in sites})
-    uc = Uc(UC_ARCH_ARM, UC_MODE_ARM)
+    uc = arm_original.Emulator()
     uc.mem_map(base, 0x900000)
     uc.mem_write(base, code)
     ret = 0x10000000
@@ -372,6 +371,8 @@ def _profiles(code):
         uc.reg_write(A.UC_ARM_REG_SP, ret + 0xF000)
         uc.reg_write(A.UC_ARM_REG_LR, ret)
         uc.emu_start(f, ret, count=1_000_000)
+        if uc.reg_read(A.UC_ARM_REG_PC) != ret:
+            raise RuntimeError('the static initializer %X did not return' % f)
     table = bytes(uc.mem_read(PROFILES, 4 * 0x280))
     ptrs = struct.unpack('<640I', table)
     bad = [i for i, p in enumerate(ptrs) if not p or struct.unpack('<I', uc.mem_read(p + 8, 4))[0] != i]

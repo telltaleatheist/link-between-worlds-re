@@ -218,10 +218,9 @@ class BlockWatch:
         def enter(uc, address, size, n):
             ret = uc.reg_read(UC_ARM_REG_LR) & ~1
             self.frames.append((ret, uc.reg_read(UC_ARM_REG_SP), uc.reg_read(UC_ARM_REG_R0), n))
-            if ret not in self._returns:   # a hook at the return, the code there translated again so it takes it
+            if ret not in self._returns:
                 self._returns.add(ret)
                 self.hooks.append(uc.hook_add(UC_HOOK_CODE, back, None, ret, ret))
-                uc.ctl_remove_cache(ret, ret + 4)
 
         for at, n in HEAP_ENTRIES:
             self.hooks.append(uc.hook_add(UC_HOOK_CODE, enter, n, at, at))

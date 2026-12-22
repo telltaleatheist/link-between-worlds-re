@@ -1100,7 +1100,7 @@ frames must be at least a refresh apart, and another thread must have run in a w
 - **The services**, in this test only: every service or kernel call the harness does not model succeeds with zeros,
   `0x00108CDC`, `0x00152220` and the buffer swap `0x003E34D8` give 0, and `0x003C7DEC` gives 0xC8A04554, no save yet.
   These are stand-ins, not what a 3DS would answer.
-- **The static initializers**: all but `0x005A39C8` and `0x005F30B8`, which use up the harness's instruction budget.
+- **The static initializers**: all but `0x005A39C8` and `0x005F30B8`, which stop at system calls the harness doesn't answer.
 
 Op `sl3d` of startup_main_loop sets the page on both sides and compares the slider `0x00564688` works with to ours.
 

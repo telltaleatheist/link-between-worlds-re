@@ -29,6 +29,7 @@ SOURCES = [
       '-Wno-pointer-to-int-cast']),
 ]
 HARNESS = 'tests/native/harness.cpp'
+BLOCKS = [('tests/native/block_count.c', ['-x', 'c'])]   # a library of its own: what runs the original needs nothing else built
 COMMON = ['-O2', '-fwrapv', '-ffp-contract=off', '-fno-fast-math', '-w', '-I' + str(ROOT / 'src' / 'crt')]
 if sys.platform != 'win32':
     COMMON.append('-fPIC')    # clang refuses -fPIC for the Windows target, where every object is position independent already
@@ -57,28 +58,28 @@ def compiler_version():
     return r.stdout.splitlines()[0] if r.stdout else ''
 
 
-def lib_name():
-    return 'albwnative.dll' if sys.platform == 'win32' else 'libalbwnative.dylib' if sys.platform == 'darwin' \
-        else 'libalbwnative.so'
+def lib_name(base='albwnative'):
+    return base + '.dll' if sys.platform == 'win32' else 'lib%s.dylib' % base if sys.platform == 'darwin' else 'lib%s.so' % base
 
 
-def stamp_of(inputs):
+def stamp_of(inputs, sources):
     h = hashlib.sha256(compiler_version().encode())
     for p in inputs:
         h.update(Path(p).read_bytes())
-    for flags in [s[1] for s in SOURCES]:
+    for flags in [s[1] for s in sources]:
         h.update(' '.join(flags).encode())
     return h.hexdigest()
 
 
-def build():
-    """Build the library if its sources changed; returns its path."""
+def build(base='albwnative', sources=None, headers=('tests/native/arm_intrinsics.h', 'src/crt/arm_float.h')):
+    """Build the shared library `base` from `sources` (a source and its flags each; the harness and the functions the tests
+    call when not given) if they or `headers` changed; returns its path."""
+    sources = sources or SOURCES + [(HARNESS, [])]
     out = build_dir()
     out.mkdir(parents=True, exist_ok=True)
-    srcs = [ROOT / s for s, _ in SOURCES] + [ROOT / HARNESS, ROOT / 'tests/native/arm_intrinsics.h', ROOT / 'src/crt/arm_float.h']
-    lib = out / lib_name()
-    stamp = out / 'stamp'
-    want = stamp_of(srcs)
+    lib = out / lib_name(base)
+    stamp = out / (base + '.stamp')
+    want = stamp_of([ROOT / s for s, _ in sources] + [ROOT / h for h in headers], sources)
     if lib.is_file() and stamp.is_file() and stamp.read_text() == want:
         return lib
     # Tests run side by side and each may find the stamp out of date: build in a private folder and move the results into place whole, so no
@@ -86,7 +87,7 @@ def build():
     work = Path(tempfile.mkdtemp(prefix='build-', dir=out))
     try:
         objs = []
-        for (src, flags) in SOURCES + [(HARNESS, [])]:
+        for (src, flags) in sources:
             obj = work / (Path(src).stem + '.o')
             cmd = [compiler(), '-c', *COMMON, *flags, str(ROOT / src), '-o', str(obj)]
             r = subprocess.run(cmd, capture_output=True, text=True)
@@ -103,6 +104,11 @@ def build():
     finally:
         shutil.rmtree(work, ignore_errors=True)
     return lib
+
+
+def block_counter():
+    """The library that limits a run of the original (arm_original.Emulator)."""
+    return build('albwblocks', BLOCKS, ())
 
 
 _lib = None

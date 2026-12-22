@@ -14,13 +14,17 @@ starts it differently, to see whether a result depends on it.
 Calls follow the VFP variant of the ARM calling convention, which the game's code uses: integer arguments in
 r0-r3 then the stack, floats in s0-s15, results in r0 (or r0:r1) and s0.
 """
+import ctypes
 import hashlib
 import os
 import struct
 from pathlib import Path
 
-from unicorn import UC_ARCH_ARM, UC_MODE_ARM, Uc, UcError
+import native
+from unicorn import UC_ARCH_ARM, UC_HOOK_BLOCK, UC_HOOK_CODE, UC_HOOK_MEM_WRITE, UC_MODE_ARM, UcError
 from unicorn import arm_const as A
+from unicorn.unicorn_py3.arch.arm import UcAArch32
+from unicorn.unicorn_py3.unicorn import uclib
 
 ROOT = Path(__file__).resolve().parents[2]
 SHA1 = 'e6ab7d66ee62e879248b0660aaf38d22202e604b'
@@ -59,6 +63,81 @@ def bits_f32(b):
     return struct.unpack('<f', struct.pack('<I', b & 0xFFFFFFFF))[0]
 
 
+class _Run(ctypes.Structure):
+    """tests/native/block_count.c's albw_run."""
+    _fields_ = [('left', ctypes.c_int64), ('address', ctypes.c_uint64), ('size', ctypes.c_uint32),
+                ('over', ctypes.c_uint32), ('stop', ctypes.c_void_p)]
+
+
+_counter = []
+
+
+def _count_block():
+    if not _counter:
+        _counter.append(ctypes.cast(ctypes.CDLL(str(native.block_counter())).albw_count_block, ctypes.c_void_p))
+    return _counter[0]
+
+
+class Emulator(UcAArch32):
+    """Unicorn's ARM emulator as every test runs the original in it (docs/testing.md, "Hooks and limits"). No code here
+    makes a plain Uc: this one has no way to add a hook that then misses code, and no run without a limit."""
+
+    def __new__(cls, cpu=None):   # Uc's own picks the class by the processor
+        return object.__new__(cls)
+
+    def __init__(self, cpu=None):
+        super().__init__(UC_ARCH_ARM, UC_MODE_ARM, cpu)
+        self._depth, self._until = 0, None
+        self._run = _Run(stop=ctypes.cast(uclib.uc_emu_stop, ctypes.c_void_p).value)
+        handle = ctypes.c_size_t()
+        status = uclib.uc_hook_add(self._uch, ctypes.byref(handle), UC_HOOK_BLOCK, _count_block(), ctypes.byref(self._run),
+                                   ctypes.c_uint64(1), ctypes.c_uint64(0))
+        if status:
+            raise UcError(status)
+
+    def emu_start(self, begin, until, timeout=0, count=0):
+        """Run from begin to until, or until `count` instructions have run (counted by whole blocks: it stops at the start
+        of the block that would pass it, the same one every time). As with Unicorn's own count, the caller sees that by
+        the pc. No timeout: a clock would make a result depend on the machine's load."""
+        if count <= 0 or timeout:
+            raise ValueError('a run of the original needs a limit in instructions (count=), and takes no other')
+        if until != self._until:   # translated code ends only at the address that was the end when it was translated
+            if self._depth:
+                raise RuntimeError('a run to %X started in the middle of one to %X would not stop there' % (until, self._until))
+            self.ctl_flush_tb()
+            self._until = until
+        run = self._run
+        before = run.left, run.address, run.size, run.over   # a run made from a hook of another
+        run.left, run.size, run.over = count, 0, 0
+        self._depth += 1
+        try:
+            super().emu_start(begin, until)
+        finally:
+            self._depth -= 1
+            run.left, run.address, run.size, run.over = before
+
+    def hook_add(self, htype, callback, user_data=None, begin=1, end=0, *aux):
+        """As Uc's. Unicorn builds the calls of hooks into the code it translates, so code translated before a hook was
+        added would run past it: that code is dropped here. In the middle of a run (from another hook) only the code at
+        the hook's address can be, so only two kinds are taken then: a code hook at one address outside the block that is
+        running (that block goes on as it is), and a memory-write hook, which translated code asks for itself."""
+        if not self._depth:
+            handle = super().hook_add(htype, callback, user_data, begin, end, *aux)
+            self.ctl_flush_tb()
+            return handle
+        if htype != UC_HOOK_MEM_WRITE:
+            if htype != UC_HOOK_CODE or begin != end:
+                raise RuntimeError('a hook of type %d on %X to %X added in the middle of a run would miss code: add it '
+                                   'before the run' % (htype, begin, end))
+            if self._run.address <= begin < self._run.address + self._run.size:
+                raise RuntimeError('a hook at %X added while its block is running would miss it: add it before the run'
+                                   % begin)
+        handle = super().hook_add(htype, callback, user_data, begin, end, *aux)
+        if htype == UC_HOOK_CODE:
+            self.ctl_remove_cache(begin, begin + 4)
+        return handle
+
+
 class Original:
     def __init__(self, path=None):
         self.path = Path(path) if path else code_bin_path()
@@ -69,8 +148,7 @@ class Original:
         if hashlib.sha1(data).hexdigest() != SHA1:
             raise SystemExit('%s is not %s' % (self.path, WHAT))
         cpu = {'1176': A.UC_CPU_ARM_1176}.get(os.environ.get('ALBW_CPU'), A.UC_CPU_ARM_11MPCORE)
-        self.uc = uc = Uc(UC_ARCH_ARM, UC_MODE_ARM)
-        uc.ctl_set_cpu_model(cpu)
+        self.uc = uc = Emulator(cpu)
         # code.bin is the three segments one after another, each a whole number of pages.
         t, r = up(TEXT_SIZE), up(RODATA_SIZE)
         uc.mem_map(TEXT, t)

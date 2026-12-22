@@ -132,9 +132,11 @@ def known_programs(root, build):
             if len(capture.programs) == before:
                 unknown.append((what, why))
             programs += [(path,) + p for p in capture.programs[before:]]
-        # The harness's own library, which native.build makes in steps of its own
-        shared = [(str(root / s), [*native.COMMON, *flags]) for s, flags in native.SOURCES + [(native.HARNESS, [])]]
-        programs.append(('tests/differential/native.py', native.lib_name(), native.compiler(), shared, ['-shared']))
+        # The harness's own libraries, which native.build makes in steps of its own
+        for name, sources in ((native.lib_name(), native.SOURCES + [(native.HARNESS, [])]),
+                              (native.lib_name('albwblocks'), native.BLOCKS)):
+            units = [(str(root / s), [*native.COMMON, *flags]) for s, flags in sources]
+            programs.append(('tests/differential/native.py', name, native.compiler(), units, ['-shared']))
     finally:
         subprocess.run, build_cache.cached_build = capture.real, real_build
     return programs, unknown

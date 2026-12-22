@@ -7,6 +7,7 @@ command: every test that lists that file reaches the build's whole list too (sou
 prints `ok <name>` or `FAIL <name>`.
 """
 import random
+import re
 import struct
 
 TESTS = {}
@@ -36,6 +37,19 @@ def sources_of(name):
         if holder in out:
             out |= set(files)
     return sorted(out)
+
+
+# What makes an emulator, or reaches Unicorn's library, past arm_original.Emulator (docs/testing.md, "Hooks and limits").
+_PAST = re.compile(r'\bUc\s*\(|\bUcAArch32\b|\bUcIntel\b|import[^\n#]*\bUc\b|\bunicorn\.Uc\b|\buclib\b|\bunicorn_py3\b'
+                   r'|\bunicorn\b[^\n]*import\s+\*')
+_EMULATOR = ('tests/differential/arm_original.py', 'tests/differential/test_emulator.py')   # it, and its own test
+
+
+def past_emulator(rel, text):
+    """The places in a Python file (its path in the repo, its text) that do."""
+    if rel in _EMULATOR:
+        return []
+    return [m.group(0) for line in text.splitlines() for m in [_PAST.search(line)] if m]
 
 
 class Checks:

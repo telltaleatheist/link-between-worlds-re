@@ -15,8 +15,11 @@ import os
 import struct
 import sys
 
-from unicorn import UC_ARCH_ARM, UC_HOOK_MEM_WRITE, UC_MODE_ARM, Uc
-from unicorn.arm_const import UC_ARM_REG_C1_C0_2, UC_ARM_REG_FPEXC, UC_ARM_REG_LR, UC_ARM_REG_SP
+from unicorn import UC_HOOK_MEM_WRITE
+from unicorn.arm_const import UC_ARM_REG_C1_C0_2, UC_ARM_REG_FPEXC, UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_SP
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tests', 'differential'))
+import arm_original  # noqa: E402
 
 BASE = 0x00100000
 INIT = 0x005D0FF8
@@ -38,7 +41,7 @@ HEADER = """// The rows of the static initializer 0x005D0FF8 (docs/actors.md, "T
 
 
 def run(code):
-    uc = Uc(UC_ARCH_ARM, UC_MODE_ARM)
+    uc = arm_original.Emulator()
     uc.mem_map(BASE, (len(code) + 0x100000 + 0xFFFF) & ~0xFFFF)
     uc.mem_write(BASE, code)
     uc.mem_map(RETURN, STACK - RETURN)
@@ -53,7 +56,9 @@ def run(code):
             stores[address] = (size, value)
 
     uc.hook_add(UC_HOOK_MEM_WRITE, write)
-    uc.emu_start(INIT, RETURN)
+    uc.emu_start(INIT, RETURN, count=10_000_000)
+    if uc.reg_read(UC_ARM_REG_PC) != RETURN:
+        sys.exit('0x%08X did not return' % INIT)
     return stores
 
 

@@ -97,7 +97,7 @@ Written 2026-12-22, at af0da8f4 (ALBW-306). A survey, nothing ported: how the ga
 ### How it was measured
 
 The original in the test harness, booted by itself with the stand-ins of docs/startup-world.md, "TaskRender's calc (ALBW-278)" (the vblank wait, the services, an empty save, no sound
-library). The static initializers run first; the same two (`0x005A39C8`, `0x005F30B8`) stop at the harness's instruction budget. At calc 183 the game loads a stage by itself, the
+library). The static initializers run first; the same two (`0x005A39C8`, `0x005F30B8`) stop at system calls the harness doesn't answer. At calc 183 the game loads a stage by itself, the
 one behind its title. For the others the next stage's three words were replaced as `0x004EECD4` read them (`0x004EED68`); everything after is the game's own code on the player's
 own files. The trace covers one thread from each function's entry to its return, through the first pass of the actors' queue that finds something in it.
 

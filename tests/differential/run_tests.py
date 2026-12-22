@@ -15,7 +15,8 @@ The guard: while a test runs, every compiler command it starts through subproces
 the files it reads, and each repo file among them that the test's fingerprint does not cover (its sources and their
 includes, as the ledger follows them) fails the test. So a build that compiles or includes more than its test lists
 fails at once instead of passing on code its fingerprint never saw. A build cached from an earlier test in the same
-run is not asked again.
+run is not asked again. It also fails a test one of whose Python files makes Unicorn's own emulator: the original runs
+in arm_original.Emulator (docs/testing.md, "Hooks and limits").
 """
 import argparse
 import importlib
@@ -147,6 +148,10 @@ def main(argv=None):
         for rel in sorted(_guard['stray']):
             c.check(False, 'its build reads %s, which its fingerprint does not cover: list it in the test\'s sources'
                            ' (or the build\'s, check.build)' % rel)
+        for rel in sorted(f for f in _guard['allowed'] if f.endswith('.py')):
+            for how in check.past_emulator(rel, (_read(rel) or b'').decode('utf-8', 'replace')):
+                c.check(False, '%s: %r: the original runs in arm_original.Emulator only (docs/testing.md, "Hooks and '
+                               'limits")' % (rel, how))
         _guard['allowed'] = None
         for line in c.lines:
             print('   ' + line)

@@ -8,7 +8,8 @@ import struct
 import startup_run
 
 CALC = 0x0014B610        # the render task's slot +0x58, once a frame
-# The static initializers: each entry an address less the entry's own. Two use up the harness's instruction budget.
+# The static initializers: each entry an address less the entry's own. Two make a system call
+# the harness doesn't answer (0x27 at 0x00115F14, 0x13 at 0x00115EFC), which ends them there.
 INIT_TABLE, INIT_TABLE_END, INITS_LEFT_OUT = 0x006FD2C0, 0x006FE5F8, (0x005A39C8, 0x005F30B8)
 ANSWERS = {0x00108CDC: 0,            # an applet made ready
            0x00152220: 0,            # StreetPass's start, on the Save thread: it waits for its service for good

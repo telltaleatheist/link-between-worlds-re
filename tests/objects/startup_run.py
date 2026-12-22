@@ -1659,10 +1659,9 @@ _PRIORITY_UC = []
 def kernel_priority(code, priority):
     """nn::os's mapping of the game's thread priority to the kernel's, run as the original's own instructions
     (0x001042B8 to 0x001042F0, inside the thread start the test hooks whole) in an emulator of its own."""
-    from unicorn import Uc, UC_ARCH_ARM, UC_MODE_ARM
     from unicorn import arm_const as A
     if not _PRIORITY_UC:
-        uc = Uc(UC_ARCH_ARM, UC_MODE_ARM)
+        uc = arm_original.Emulator()
         uc.mem_map(0x00104000, 0x1000)
         uc.mem_write(0x00104000, code[0x4000:0x5000])
         uc.mem_map(0x00200000, 0x1000)   # its stack: one word written
@@ -1670,7 +1669,7 @@ def kernel_priority(code, priority):
     uc = _PRIORITY_UC[0]
     uc.reg_write(A.UC_ARM_REG_SP, 0x00200800)
     uc.reg_write(A.UC_ARM_REG_R5, priority & 0xFFFFFFFF)
-    uc.emu_start(0x001042B8, 0x001042F0)
+    uc.emu_start(0x001042B8, 0x001042F0, count=1000)
     r0 = uc.reg_read(A.UC_ARM_REG_R0)
     return r0 - (1 << 32) if r0 >> 31 else r0
 
@@ -1748,6 +1747,7 @@ def _hooks(uc):
 # Read-only inputs, kept by identity in a snapshot: never copied or restored. The RomFS reader of the player's dump
 # holds the open file, seeks before every read (romfs_reader.RomFs._read) and changes nothing after it is made.
 _INPUTS = (startup_romfs.romfs_reader.RomFs,)
+_KEPT = _INPUTS + (arm_original.Emulator,)   # and the emulator, whose memory and registers a snapshot keeps itself
 
 
 _FILES = {}   # a module's __file__ -> the folder it is in, resolved
@@ -1777,7 +1777,7 @@ def _is_test_side(x):
     """An object of a class defined under tests/: the original's side keeps its state in these (the kernel, the hooks'
     owners)."""
     return (_in_folder(sys.modules.get(type(x).__module__), _TESTS) and hasattr(x, '__dict__') and not isinstance(x, type)
-            and not isinstance(x, _INPUTS))
+            and not isinstance(x, _KEPT))
 
 
 def _reachable(root):
@@ -1809,7 +1809,7 @@ def _reachable(root):
                     raise TypeError('%s holds a %s in its closure: the snapshot cannot restore it'
                                     % (x.__qualname__, type(held).__name__))
                 todo.append(held)
-        elif isinstance(x, (types.ModuleType, types.BuiltinFunctionType, type, _Hook) + _INPUTS) or \
+        elif isinstance(x, (types.ModuleType, types.BuiltinFunctionType, type, _Hook) + _KEPT) or \
                 type(x).__module__.split('.')[0] in ('unicorn', '_ctypes', 'ctypes'):
             atoms.append(x)
     return helpers, atoms

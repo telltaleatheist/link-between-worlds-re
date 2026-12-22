@@ -330,6 +330,16 @@ WAIVE = ([(0x00405374, 'held'), (0x00405380, 'failed'), (0x00405384, 'failed')] 
          _runs(0x00407164, 0x00407164))
 
 GAME_BASE = BASE + ['rarc %x 1' % GAME]
+
+
+def by_start(cases, starts):
+    """The cases, those that begin with each of `starts` one after another: startup_run.run keeps the state after a
+    start's ops, and only a few such states at once. `starts`: a longer one before the shorter one it begins with."""
+    def place(ops):
+        return next((k for k, s in enumerate(starts) if ops[:len(s)] == s), len(starts))
+    return sorted(cases, key=lambda case: place(case[0]))
+
+
 def cases():
     """The cases, made when the test runs: they read the player's dump, which listing the tests never needs."""
     return [
@@ -487,4 +497,6 @@ def cases():
 
 @test('startup_layout_build', sources=startup_run.SOURCES + ME)
 def layout_build(c):
-    startup_run.run(c, 'startup_layout_build', [(NORMAL, o, s) for o, s in cases()], waive=WAIVE, functions=FUNCTIONS)
+    starts = [GAME_BASE, BASE]
+    startup_run.run(c, 'startup_layout_build', [(NORMAL, o, s) for o, s in by_start(cases(), starts)], waive=WAIVE,
+                    functions=FUNCTIONS, start=starts)
