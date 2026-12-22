@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "crt/arm_float.h"
 #include "game/app/engine_singleton.h"
 #include "game/common/object_0070b800.h"
 #include "game/common/object_0070bb18.h"
@@ -282,7 +283,7 @@ bool op(const std::string& op, const std::vector<std::string>& words, X x, std::
         }
     } else if (op == "fxkill") {
         EmitterSlot& e = s.emitters[x(0)];
-        SetSlot& owner = s.sets[x(1)];
+        Slot288& owner = s.slots288[x(1)];
         owner.liveEmitters = 1;
         owner.fades = 1;
         e.set = &owner;
@@ -322,6 +323,34 @@ bool op(const std::string& op, const std::vector<std::string>& words, X x, std::
         }
     } else if (op == "fxeye") {
         eye(words, x);
+    } else if (op == "fxview") {
+        albw::display::StereoCameraSet& first = *RenderSingleton::sInstance->stereoSets[0];
+        float* const to[4] = {first.lookAt.view, first.direct.view, first.inverseView, first.inverseProjection};
+        for (size_t i = 0; i + 1 < words.size(); ++i) {
+            const uint32_t v = x(1 + i);
+            std::memcpy(to[x(0)] + i, &v, 4);
+        }
+    } else if (op == "fxwrap") {
+        EmitterSlot& e = s.emitters[0];
+        std::vector<ParticleSlot> list((words.size() - 1) / 3);
+        const uint32_t size = x(0);
+        gData[0] = EmitterData();
+        std::memcpy(&gData[0].size14, &size, 4);
+        e.data = &gData[0];
+        e.headA = list.data();
+        for (size_t i = 0; i < list.size(); ++i) {
+            for (size_t k = 0; k < 3; ++k) {
+                const uint32_t v = x(1 + 3 * i + k);
+                std::memcpy(&list[i].worldPosition[k], &v, 4);
+            }
+            list[i].next = i + 1 < list.size() ? &list[i + 1] : nullptr;
+        }
+        uint32_t commands[4] = {};
+        answer = hx(uint32_t(s.slotWords[0]({&e, commands}) - commands));
+        e.headA = nullptr;
+        for (const ParticleSlot& p : list)
+            for (size_t k = 0; k < 3; ++k)
+                answer += (k ? "," : "/") + hx(albw_f32_bits(albw_f32_canon(p.worldPosition[k])));
     } else if (op == "fxfog") {
         uint8_t* const env = albw::Object70BB18::sInstance->buffers.envs;
         for (size_t i = 0; i < 5; ++i)

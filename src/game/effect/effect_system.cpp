@@ -63,6 +63,20 @@ void EffectSystem::setSlotWord(int64_t index, SlotHandler handler) {
         slotWords[index] = handler;
 }
 
+// 0x003F8518
+EffectSystem::SlotHandler EffectSystem::slotHandler(const EmitterSlot* emitter) const {
+    int32_t index = m4B8;
+    if ((m4B8 & m4BC) == -1) {
+        index = emitter->data->slotHandler;
+        if (index == -1)
+            return nullptr;
+    }
+    // FIX (A): a number past the eight reads another word of the system, and its caller calls it.
+    if (index < 0 || index > 7)
+        originalFaults(0x003F018C, "an emitter's function past the system's eight");
+    return slotWords[index];
+}
+
 // 0x003F6FF4
 void EffectSystem::setUp(EffectHeap* heap_, const EffectConfig& config) {
     heap = heap_;
@@ -161,7 +175,7 @@ void EffectSystem::setUp(EffectHeap* heap_, const EffectConfig& config) {
     for (int32_t i = 0; i < setMax; ++i) {
         if (!sets)
             originalFaults(0x003F74A8, "no room for the emitter set slots: they are written through null");
-        sets[i].liveEmitters = 0;
+        sets[i].m04 = 0;
         sets[i].m08 = 0;
         sets[i].data = nullptr;
         sets[i].m587C = 0;

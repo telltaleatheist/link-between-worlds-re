@@ -341,7 +341,7 @@ inline bool op(const std::string& op, const std::vector<std::string>& words, X x
         s.record = int32_t(x(3));
         s.group = (words.size() > 7 ? x(7) : x(1)) | 0xAB00;
         for (size_t k = 0; k < 3; ++k)
-            s.matrix[4 * k + 3] = real(x(4 + k));
+            s.matrixScaled[4 * k + 3] = real(x(4 + k));
         s.next = holder->system->drawn[x(1)];
         holder->system->drawn[x(1)] = &s;
     } else if (op == "rkeclear") {

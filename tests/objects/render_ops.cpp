@@ -446,7 +446,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
                                        "rcw", "rcb", "rcs", "rcf", "rcdev", "rcup", "rcov", "rcset", "rcent", "rcnt", "rcnone", "rcgo",
                                        "rcon", "rcall", "rcp", "rcshow", "rcinst", "rcslot", "rclist", "rcrow", "rcscene", "rcf74", "rcsc", "rclink",
                                        "fxon", "fxset", "fxlink", "fxemit", "fxcount", "fxends", "fxspent", "fxstencil", "fxlack", "fxstate", "fxdraw", "fxunlink", "fxcall", "fxkill", "fxpool", "fxfill",
-                                       "fxeye", "fxfog", "fxuse", "fxfrom", "fxhold", "fxnone", "fxplay",
+                                       "fxeye", "fxfog", "fxuse", "fxfrom", "fxhold", "fxnone", "fxplay", "fxview", "fxwrap",
                                        "rkion", "rkinode", "rkiin", "rkicur", "rkipad", "rkistate", "rkistep", "rkicalc", "rkifollow", "rkimove", "rkiset", "rkiwrap", "rksh", "rkscol", "rkv", "rkvm", "rkeset", "rkerec", "rkecap", "rkeuse", "rkestep", "rkeclear", "rkl", "rkdraw", "rkvn", "rkcalc", "rkgive", "rkseen", "rkwork",
                                        "rcmode", "rcfil", "rcplay", "rcentry", "rcgone", "rcwire", "rcents", "rcnull", "rcnum", "rchand",
                                        "rkput", "rknull", "rkrace", "rkstep", "rkmove", "rkrend",

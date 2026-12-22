@@ -122,7 +122,7 @@ Arc arcOf(EmitterSlot* e) {
 // The size of a shape on each axis: the data's times the set's times the emitter's animated +0x1C0, +0x1C4, +0x1C8.
 void sizeOf(const EmitterSlot* e, float out[3]) {
     const EmitterData* d = e->data;
-    const SetSlot* s = e->set;
+    const Slot288* s = e->set;
     for (int k = 0; k < 3; ++k)
         out[k] = (d->size[k] * s->shapeScale[k]) * e->animated[22 + k];
 }
@@ -258,7 +258,7 @@ ParticleSlot* emitCircle(EmitterSlot* e) {
     if (count == 0)
         return nullptr;
     const EmitterData* d = e->data;
-    const SetSlot* s = e->set;
+    const Slot288* s = e->set;
     const float sizeZ = d->size[2] * s->shapeScale[2];
     const float sizeX = d->size[0] * s->shapeScale[0];
     const float speed = e->animated[15] * s->shapeSpeed;
@@ -328,7 +328,7 @@ ParticleSlot* emitDisc(EmitterSlot* e) {
     if (count == 0)
         return nullptr;
     const EmitterData* d = e->data;
-    const SetSlot* s = e->set;
+    const Slot288* s = e->set;
     const float speed = e->animated[15] * s->shapeSpeed;
     const float radiusX = (d->size[0] * s->shapeScale[0]) * e->animated[22];
     const float radiusZ = (d->size[2] * s->shapeScale[2]) * e->animated[23];   // the emitter's +0x1C4, as for y elsewhere
@@ -395,7 +395,7 @@ ParticleSlot* emitRectangle(EmitterSlot* e) {
     if (count == 0)
         return nullptr;
     const EmitterData* d = e->data;
-    const SetSlot* s = e->set;
+    const Slot288* s = e->set;
     const float speed = e->animated[15] * s->shapeSpeed;
     const float sizeX = (d->size[0] * s->shapeScale[0]) * e->animated[22];
     const float sizeZ = (d->size[2] * s->shapeScale[2]) * e->animated[23];   // the emitter's +0x1C4, as for y elsewhere
@@ -438,7 +438,7 @@ ParticleSlot* emitBox(EmitterSlot* e) {
     if (count == 0)
         return nullptr;
     const EmitterData* d = e->data;
-    const SetSlot* s = e->set;
+    const Slot288* s = e->set;
     const float speed = e->animated[15] * s->shapeSpeed;
     const float size[3] = {(d->size[0] * s->shapeScale[0]) * e->animated[22],
                            (d->size[1] * s->shapeScale[1]) * e->animated[23],
@@ -501,7 +501,7 @@ ParticleSlot* emitLine(EmitterSlot* e) {
     if (count == 0)
         return nullptr;
     const EmitterData* d = e->data;
-    const SetSlot* s = e->set;
+    const Slot288* s = e->set;
     const float length = (d->size[2] * s->shapeScale[2]) * e->animated[22];
     const float speed = e->animated[15] * s->shapeSpeed;
     const float spread = d->m280 * length;
@@ -521,7 +521,7 @@ ParticleSlot* emitSpacedCircle(EmitterSlot* e) {
     if (count == 0)
         return nullptr;
     const EmitterData* d = e->data;
-    const SetSlot* s = e->set;
+    const Slot288* s = e->set;
     const float speed = e->animated[15] * s->shapeSpeed;
     const float radiusX = (d->size[0] * s->shapeScale[0]) * e->animated[22];
     const float radiusZ = (d->size[2] * s->shapeScale[2]) * e->animated[23];
@@ -612,7 +612,7 @@ ParticleSlot* emitSpacedLine(EmitterSlot* e) {
     if (count == 0)
         return nullptr;
     const EmitterData* d = e->data;
-    const SetSlot* s = e->set;
+    const Slot288* s = e->set;
     const float length = (d->size[2] * s->shapeScale[2]) * e->animated[22];
     const float speed = e->animated[15] * s->shapeSpeed;
     const float spread = d->m280 * length;

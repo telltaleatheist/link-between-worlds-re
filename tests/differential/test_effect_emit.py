@@ -7,7 +7,7 @@ import struct
 
 from check import test
 import test_effect_frame as tf
-from test_effect_frame import Scene, bits, matrix, run_cases, SYS, SETS, EMIS, DATS, RATES, PARS, ALPHAS, SCALES, ANIMS
+from test_effect_frame import Scene, bits, matrix, run_cases, SYS, SETS, OWNS, EMIS, DATS, RATES, PARS, ALPHAS, SCALES, ANIMS
 
 SRC = tf.SRC + ['tests/differential/test_effect_emit.py', 'src/game/effect/effect_emit.h',
                 'src/game/effect/effect_emit.cpp', 'src/game/effect/effect_shapes.h', 'src/game/effect/effect_shapes.cpp', 'src/game/sead/random.h', 'src/game/sead/random.cpp',
@@ -119,14 +119,13 @@ def animation(scene):
 
 
 def set_ring(scene, e):
-    """The system's ring of sets (SETS[:2], the emitter's own first), each free or in use, the cursor, the most tried
+    """The system's ring of sets (SETS[:2]), each free or in use, the cursor, the most tried
     and the mask; the emitter's group and the list it heads."""
     rng = scene.rng
     n = rng.choice([1, 2, 2])
     for s in SETS[:n]:
         if s not in scene.objs:
             scene.add('set', s)
-            scene.put(s, 0, 'I', SYS)
         if rng.random() < 0.4:
             if DATS[4] not in scene.objs:
                 scene.add('dat', DATS[4])
@@ -150,8 +149,8 @@ def set_ring(scene, e):
 def start_scene(rng, simple):
     scene = Scene(rng)
     tf.system(scene)
-    s = SETS[0]
-    scene.add('set', s)
+    s = OWNS[0]
+    scene.add('own', s)
     scene.put(s, 0, 'I', SYS)
     matrix(scene, s, 0x1CC)
     floats(scene, s, 0x210, 2, 0, 3)
@@ -285,7 +284,7 @@ def shape_scene(rng, shape):
     """A particle start's scene (start_scene) with the system's ring of particles PARS[:n] (each with its alpha and
     scale blocks, free or in use) and the shape's members drawn: the emissions owed, the sizes, angles and push."""
     scene, e = start_scene(rng, True)
-    d, s, rate = DATS[0], SETS[0], RATES[0]
+    d, s, rate = DATS[0], OWNS[0], RATES[0]
     n = rng.choice([4, 8, 8, 16])
     for i, p in enumerate(PARS[:n]):
         if p not in scene.objs:

@@ -65,17 +65,17 @@ void record(const BlockImage::Writer& w, const Record60& r) {
     w.u32(0x0C, r.m08[1]);
     w.u32(0x10, r.m10[0]);
     w.u32(0x14, r.m10[1]);
-    w.u32(0x28, r.m28);
-    w.u32(0x2C, r.m2C);
+    w.u32(0x28, r.colorCommands[0]);
+    w.u32(0x2C, r.colorCommands[1]);
     w.u32(0x30, adapter3ds(r.heap));
     for (uint32_t i = 0; i < 4; ++i)
         w.u8(0x34 + i, r.b34[i]);
     w.u8(0x38, r.held[0]);
     w.u8(0x39, r.held[1]);
-    w.u32(0x40, r.m40);
-    w.u32(0x44, r.m44);
-    w.u32(0x48, r.m48);
-    w.u32(0x4C, r.m4C);
+    w.u32(0x40, uint32_t(r.colorRows[0][0]));
+    w.u32(0x44, uint32_t(r.colorRows[0][1]));
+    w.u32(0x48, uint32_t(r.colorRows[1][0]));
+    w.u32(0x4C, uint32_t(r.colorRows[1][1]));
 }
 
 void vertexObject(const BlockImage::Writer& w, const nn::gr::Vertex& v) {
@@ -150,7 +150,9 @@ void renderer(BlockImage& image, const EffectRenderer& r) {
 // The slot words' functions and the 3DS addresses the original's side gives them: the holder's (0x002E361C), and
 // stand-ins the 'eword' op sets for any other address it is given.
 template <int K>
-void standIn() {}
+uint32_t* standIn(const EffectSystem::SlotCall&) {
+    return nullptr;
+}
 constexpr int kStandIns = 8;
 const EffectSystem::SlotHandler kStandIn[kStandIns] = {standIn<0>, standIn<1>, standIn<2>, standIn<3>,
                                                        standIn<4>, standIn<5>, standIn<6>, standIn<7>};
@@ -160,7 +162,7 @@ EffectSystem::SlotHandler handlerFor(uint32_t address) {
     if (address == 0)
         return nullptr;
     if (address == 0x002E361C)
-        return holderSlotHandler;
+        return wrapRoundScreen;
     for (int i = 0; i < kStandIns; ++i)
         if (gStandInAddress[i] == address || gStandInAddress[i] == 0) {
             gStandInAddress[i] = address;
@@ -172,7 +174,7 @@ EffectSystem::SlotHandler handlerFor(uint32_t address) {
 uint32_t handlerAddress(EffectSystem::SlotHandler h) {
     if (!h)
         return 0;
-    if (h == holderSlotHandler)
+    if (h == wrapRoundScreen)
         return 0x002E361C;
     for (int i = 0; i < kStandIns; ++i)
         if (h == kStandIn[i])
@@ -252,14 +254,14 @@ void writeSystem(BlockImage& image, const EffectSystem& s) {
             x.u32(0xC, uint32_t(e.generation));
             for (uint32_t k = 0; k < 16; ++k)
                 x.ptr(0x10 + 4 * k, e.emitters[k]);
-            x.f32(0x22C, e.m22C);
-            x.f32(0x230, e.m230);
-            x.f32(0x234, e.m234);
-            x.f32(0x238, e.m238);
-            x.f32(0x264, e.m264);
-            x.f32(0x268, e.m268);
-            x.f32(0x26C, e.m26C);
-            x.u32(0x274, e.m274);
+            x.f32(0x22C, e.color[0]);
+            x.f32(0x230, e.color[1]);
+            x.f32(0x234, e.color[2]);
+            x.f32(0x238, e.alpha);
+            x.f32(0x264, e.angle[0]);
+            x.f32(0x268, e.angle[1]);
+            x.f32(0x26C, e.angle[2]);
+            x.u32(0x274, e.offsets ? 1 : 0);
         }
     }
     if (s.emitters) {
@@ -309,7 +311,7 @@ void writeSystem(BlockImage& image, const EffectSystem& s) {
         const BlockImage::Writer t = image.block(s.sets);
         for (int32_t i = 0; i < s.setMax; ++i) {
             const BlockImage::Writer x = t.sub(0x5880 * uint32_t(i));
-            x.u32(4, uint32_t(s.sets[i].liveEmitters));
+            x.u32(4, s.sets[i].m04);
             x.u32(8, s.sets[i].m08);
             x.u32(0x5814, addr(s.sets[i].data));
             x.u32(0x587C, s.sets[i].m587C);

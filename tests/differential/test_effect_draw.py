@@ -14,7 +14,7 @@ ME = ['tests/differential/test_effect_draw.py', 'tests/differential/test_startup
 F = lambda v: '%x' % struct.unpack('<I', struct.pack('<f', v))[0]
 FS = lambda *v: ' '.join(F(x) for x in v)
 FUNCTIONS = [(0x002E39E8, 0x3CC), (0x003F8250, 544), (0x003F8470, 144), (0x00689C8C, 364), (0x003EF0F8, 0x140), (0x003CBA0C, 0x30), (0x0012E7EC, 0x68),
-             (0x0051E92C, 20)]
+             (0x0051E92C, 20), (0x002E361C, 708)]
 START = WHOLE_START + ['fdblock 0', 'fdfresh']
 A, B, C = 1, 2, 3
 
@@ -140,6 +140,27 @@ DEAD = (
     _w('the sort\'s, of two or more: half of them is at least one, twice that no more than all', *HELD(0x00689CCC, 0x00689CE8, 0x00689D58)))
 
 
+def wraps():
+    """0x002E361C: the first camera set by its look-at camera and its perspective, or its direct ones with places near each edge in
+    the screen's own units; every margin, both edges of both axes, and numbers that are no place."""
+    rng = random.Random(0x2E361C)
+    ops = []
+    one = lambda k, n: ' '.join(F(k if i % (n // (3 if n == 12 else 4) + 1) == 0 else 0.0) for i in range(n))
+    drawn = lambda k: ' '.join(F(rng.uniform(-1, 1) if i % 5 else 1.0) for i in range(k))
+    for eye in (1, 2):
+        for v in range(4):   # nothing turned at first, then matrices of any kind
+            ops += [EYES[1] if eye == 1 else 'fxeye 2 3 ' + (one(1.0, 16) if not v else drawn(16))]
+            ops += ['fxview %x %s' % (k, (one(1.0, n) if not v else drawn(n))) for k, n in ((0, 12), (1, 12), (2, 12), (3, 16))]
+            for size in (0.0, -0.0, 0.45, 1.0, -2.0, 1e30, float('inf'), float('nan')):
+                at = []
+                for _ in range(12):
+                    at += [rng.choice((-1, 1)) * rng.choice((h, h + 9.0, h + 20.0, h + 20.5, 3 * h, 0.0, rng.uniform(0, 2 * h))) for h in (240.0, 200.0)]
+                    at += [rng.choice((0.0, 1.0, rng.uniform(-60, 60)))]
+                ops += ['fxwrap %s %s' % (F(size), FS(*at))]
+            ops += ['fxwrap %s %s' % (F(1.0), FS(*[rng.choice((float('nan'), float('inf'), float('-inf'), -0.0, 1e38, 230.0, -230.0)) for _ in range(36)]))]
+    return ops + ['fxwrap 0']
+
+
 def in_parts(ops, size=36):
     """The ops as cases of at most `size` drawings: a frame block holds only so many. What set the case up is played again before
     each: every op that is no drawing."""
@@ -160,7 +181,7 @@ def in_parts(ops, size=36):
 def effect_draw(c):
     """Sets drawn and taken off their lists; pools played back for each eye with the fog; the bottom screen's drawn there and
     then; each null pointer read through; and each handler's own slots, which stop where they have no port."""
-    cases = [(NORMAL, START + x) for x in (sets(), unlinks(), ['fxstencil 0', 'fxstencil 1'], *in_parts(played()), *in_parts(bottom()))]
+    cases = [(NORMAL, START + x) for x in (sets(), unlinks(), ['fxstencil 0', 'fxstencil 1'], wraps(), *in_parts(played()), *in_parts(bottom()))]
     # the three screens' draws, with nothing of the scene's but the effects: each of the seven calls
     # (the eyes told apart again before each: the faders' nodes make both anew, the same with the slider down)
     cases.append((NORMAL, START + ['fxon', 'fxfill 7', EYES[0], 'fxfog 1 0 1 2 3 4', 'fxpool 0 1 40 100', 'fxpool 1 1 48 200', 'fxpool 2 1 50 300', 'fxpool 3 1 0 - 0 0'] +
@@ -174,10 +195,11 @@ def effect_draw(c):
         (['fxnone 4', 'fxplay 2 1 0 0 0 0'], 'fault@3ef14c'), (['fxnone 4', 'fxplay 3 1 0 0 0 0'], 'fault@12e82c'), (['fxnone 7', 'fxplay 3 1 0 0 0 0'], 'fault@2e3c40'),
         (['fdcam 2', 'fxplay 3 1 0 0 0 0'], 'ours@3ef1cc'), (['fxlack 0 0', 'fxdraw 0 0'], 'fault@3f8358'), (['fxlack 0 1', 'fxdraw 0 1'], 'fault@3f837c'),
         (['fxemit 0 0 ff 0 0 0 0 0', 'fxdraw 0 0'], 'fault@3f82f0'), (fxset(1, n=17) + ['fxdraw 1 0'], 'fault@3f82f0'))]
+    cases += [(NORMAL, START + ['fxnone 0', 'fxwrap 0'], 'fault@51e6b4'), (NORMAL, START + ['fxnone 1', 'fxwrap 0'], 'fault@51e6b8')]
     # the handlers' own slots
     slots = lambda h: ['fxcall %x c 0' % h] + ['fxcall %x 14 %x' % (h, held) for held in (0, 1) if h != B]
     cases.append((NORMAL, START + one + [x for h in (A, B, C) for x in slots(h)] +
-                  [x for h in (A, B) for x in fxset(0, emitters=((0, h, 5, 1, 0, 0),)) + ['fxstate 0', 'fxkill 0 0', 'fxdraw 0 0', 'fxkill 0 0', 'fxcall %x 8 0' % h]]))
+                  [x for h in (A, B) for x in fxset(0, emitters=((0, h, 5, 1, 0, 0),)) + ['fxstate 0', 'fxkill 0 1', 'fxdraw 0 0', 'fxkill 0 1', 'fxcall %x 8 0' % h]]))
     cases += [(NORMAL, START + fxset(0, emitters=((0, h, 5, 1, 1, 1),)) + [x], 'notported@' + at) for h, x, at in (
         (A, 'fxdraw 0 1', '3f43dc'), (B, 'fxdraw 0 1', '3f5498'), (C, 'fxdraw 0 1', '3f4d34'), (C, 'fxdraw 0 0', '3f4a48'), (B, 'fxcall 2 14 1', '3f5734'))]
     startup_run.run(c, 'startup_effect_draw', cases, functions=FUNCTIONS, dead=DEAD, start=START)

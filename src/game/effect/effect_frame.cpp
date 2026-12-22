@@ -342,7 +342,7 @@ void emitOverDistance(EffectSystem*, const EmitterData* d, EmitterSlot* e) {
 
 // 0x003F77B4
 void updateEmitter(EffectSystem* system, EmitterSlot* e) {
-    SetSlot* const set = e->set;
+    Slot288* const set = e->set;
     const EmitterData* const d = e->data;
     bool emitting = true;
     if (set->fades) {

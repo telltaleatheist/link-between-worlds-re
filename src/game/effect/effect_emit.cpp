@@ -71,7 +71,7 @@ void addRandomVelocity(EmitterSlot* e, ParticleSlot* p) {
 }
 
 // The set's velocity (+0x248) through the set's matrix added; the velocity kept as the start's, the age 0.
-void addSetVelocity(const SetSlot* s, ParticleSlot* p) {
+void addSetVelocity(const Slot288* s, ParticleSlot* p) {
     const float* m = s->matrix;
     const float* v = s->velocity;
     const float x = albw_vfp_mla(v[1] * m[4], v[2], m[8]) + albw_vfp_mla(p->velocity[0], v[0], m[0]);
@@ -96,7 +96,7 @@ int32_t lifeOf(EmitterSlot* e) {
 // step of each, and the starting alpha and scale. `scale` is the data's or the emitter's curve-driven one.
 void startTimings(EmitterSlot* e, ParticleSlot* p, const float scale[2]) {
     const EmitterData* d = e->data;
-    const SetSlot* s = e->set;
+    const Slot288* s = e->set;
     const float kept = albw_vfp_mls(1.0f, d->scaleRandom, unitOf(drawSeed(e)));
     const float sx = s->particleScale[0] * kept;
     const float sy = s->particleScale[1] * kept;
@@ -141,7 +141,7 @@ void startTimings(EmitterSlot* e, ParticleSlot* p, const float scale[2]) {
 // time; then the two colors, the row drawn from the particle's random number where the data says so.
 void startAnglesAndColors(EmitterSlot* e, ParticleSlot* p) {
     const EmitterData* d = e->data;
-    const SetSlot* s = e->set;
+    const Slot288* s = e->set;
     for (int k = 0; k < 3; ++k)
         p->angle[k] = albw_vfp_mla(d->angle[k] + s->angle[k], d->spin[k], unitOf(drawSeed(e)));
     for (int k = 0; k < 3; ++k)
@@ -286,7 +286,7 @@ SetSlot* startParticleSet(EffectSystem* system, EmitterSlot* e, ParticleSlot* p)
     s->m580C = 0;
     s->m08 = 0;
     s->particle = p;
-    s->liveEmitters = 0;
+    s->m04 = 0;
     s->data = e->data;
     s->group = e->group;
     s->m5818 = 0;
@@ -331,7 +331,7 @@ sead::Random& effectRandom() { return gEffectRandom; }
 // 0x003E8730
 void startSimpleParticle(EmitterSlot* e, ParticleSlot* p) {
     const EmitterData* d = e->data;
-    const SetSlot* s = e->set;
+    const Slot288* s = e->set;
     const float kept = speedKept(e);
     const float speed = d->speed * s->speedScale;
     p->kind = 3;
@@ -362,7 +362,7 @@ void startSimpleParticle(EmitterSlot* e, ParticleSlot* p) {
 // 0x003E728C
 void startParticle(EmitterSlot* e, ParticleSlot* p) {
     const EmitterData* d = e->data;
-    const SetSlot* s = e->set;
+    const Slot288* s = e->set;
     const float kept = speedKept(e);
     const float speed = e->animated[16] * s->speedScale;
     // The original's stack under its inverse (sp+8, 12 floats): what the inverse leaves when it cannot invert. FIX (A):

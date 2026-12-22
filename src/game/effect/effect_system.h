@@ -35,9 +35,12 @@ struct EffectConfig {
 };
 
 struct EmitterSlot;
+struct EffectShader;
+struct EffectPrimitive;
 
-// A set of what is drawn together (0x288 bytes; 0x003E7050): one effect's emitters and where it is; what has no value here is
-// left as the heap's memory was.
+// A set of what is drawn together (0x288 bytes; 0x003E7050): one effect's emitters, where it is and what it changes of its
+// file's numbers (0x00111F1C fills it and points each of its emitters' +0x18 at it); what has no value here is left as the
+// heap's memory was.
 struct Slot288 {
     static constexpr int kEmitters = 16;
     class EffectSystem* system = nullptr;   // +0x000, written by the set-up's loop
@@ -48,14 +51,29 @@ struct Slot288 {
     int32_t resource;                       // +0x190: its effect file's number in the system's table
     int32_t record;                         // +0x194: its record in that file (EffectSetRecord)
     uint32_t group;                         // +0x198: its list among the system's twelve drawn, in the low byte
-    float matrix[12];                       // +0x19C
-    float m22C = 0.0f, m230 = 0.0f, m234 = 0.0f, m238 = 1.0f;   // +0x22C
-    float m264 = 0.0f, m268 = 0.0f, m26C = 0.0f;               // +0x264
-    uint32_t m274 = 0;                                         // +0x274
-    Slot288* next;                                             // +0x278: in its group's list
-    Slot288* prev;                                             // +0x27C
-    int8_t held;                                               // +0x282: drawn as it is, its emitters not stepped
-    uint8_t b283;                                              // +0x283: left out of the frame's counts; with `held`, not drawn
+    float matrixScaled[12];                 // +0x19C
+    float matrix[12];                       // +0x1CC
+    float particleScale[2];                 // +0x210
+    float m218[2];                          // +0x218: kept with its particles' draw (ParticleDraw::m30)
+    float shapeScale[3];                    // +0x220: times the data's +0x254
+    float color[3] = {0.0f, 0.0f, 0.0f};    // +0x22C: times its particles' colors
+    float alpha = 1.0f;                     // +0x238: times its emitters' own, in their shaders' constants
+    float shapeSpeed;                       // +0x23C: times the emitter's animated +0x1A4: the shapes' speed
+    float speedScale;                       // +0x240: times the data's speed
+    float speedRandomScale;                 // +0x244: times the data's random part of it
+    float velocity[3];                      // +0x248: added to every particle's, through the set's matrix
+    float direction[3];                     // +0x254: the particles' direction when +0x281 is set
+    int32_t startFrame;                     // +0x260
+    float angle[3] = {0.0f, 0.0f, 0.0f};    // +0x264: added to the data's
+    int32_t offsetCount;                    // +0x270
+    const float (*offsets)[3] = nullptr;    // +0x274: one emission per offset, each moving what it made
+    Slot288* next;                          // +0x278: in its group's list
+    Slot288* prev;                          // +0x27C
+    uint8_t fades;                          // +0x280: the emitters fade out instead of in
+    uint8_t hasDirection;                   // +0x281: the set's direction, not the data's
+    int8_t held;                            // +0x282: drawn as it is, its emitters not stepped
+    uint8_t b283;                           // +0x283: its particles moved but not drawn, and left out of the frame's counts; with
+                                            // `held`, nothing at all
 };
 
 // The 0x60 bytes at +0x23C of each emitter slot: a copy of a stack object 0x003F35A8 builds. The bytes it does not set
@@ -66,12 +84,20 @@ struct Record60 {
     void release();
 
     void* buffers[2] = {};              // +0x00
-    uint32_t m08[2] = {}, m10[2] = {};  // +0x08, +0x10
-    uint32_t m28 = 0, m2C = 0;          // +0x28
+    uint32_t m08[2] = {}, m10[2] = {};  // +0x08: the words in each buffer; +0x10
+    // For the emitter's particles, then for their children (0x00112F74, from the data's +0x150 and the children's):
+    const uint32_t* textureWords[2] = {};   // +0x18: the commands for their textures, in the effect file
+    uint32_t textureCount[2] = {};      // +0x20: how many words
+    uint32_t colorCommands[2] = {};     // +0x28: which of six constant colors are written (0x005647D4)
     EffectHeap* heap = nullptr;         // +0x30
     uint8_t b34[4] = {};                // +0x34
-    uint8_t held[2] = {};               // +0x38
-    uint32_t m40 = 0, m44 = 1, m48 = 0, m4C = 1;   // +0x40
+    uint8_t held[2] = {};               // +0x38: each particle drawn as a primitive, by the commands in the buffer
+    int32_t colorRows[2][2] = {{0, 1}, {0, 1}};   // +0x40: which of a particle's two colors goes in the constants, then in the
+                                                  // colors of +0x28
+    uint8_t b50[2] = {};                // +0x50: a particle's writer puts a 0 at +0x6C
+    uint8_t b52[2] = {};                // +0x52: it writes the particle's offset
+    uint8_t b54[2] = {};                // +0x54: it does not write the emitter's matrix
+    uint8_t b56 = 0;                    // +0x56
 };
 
 struct EffectCurve;
@@ -95,8 +121,12 @@ struct ColorRow {
 struct EmitterData {
     int32_t kind;                // +0x000: 1 may have child particles
     uint32_t flags;              // +0x004: 0x400 puts new particles at the end of the first list, not its head
+    float size14;                // +0x014: 0x002E361C lets particles this many twentieths past the screen (0: one)
+    int32_t slotHandler;         // +0x034: which of the system's eight functions is called before its particles are drawn, or -1
+    uint8_t worldGravity;        // +0x17B: gravity (+0x304) is in the world's directions, not the emitter's
     uint8_t keepsEmitting;       // +0x17D: 0 lets a fading emitter (set byte +0x280) go on emitting
     uint8_t pointList;           // +0x17E: shapes 5 and 6's list of points (the table at 0x00716338, from 0 and 10)
+    uint8_t drawsParticles;      // +0x180: 0 leaves the particles themselves undrawn (their children may be drawn)
     uint8_t byDistance;          // +0x181: emits along the path moved (0x003F44EC)
     uint8_t jitters;             // +0x183: new jitter and matrices after each emission (0x0011410C)
     uint8_t randomStart;         // +0x17F: the circle's and sphere's start angle drawn, not +0x260
@@ -128,6 +158,8 @@ struct EmitterData {
     float coneAngle;             // +0x2F0: the cone round the direction they spread over: heights 1 - this / 90 to 1
                                  // (0: none)
     float randomVelocity[3];     // +0x2F4: each axis of a random vector (0x00716454) added to the velocity
+    float drag;                  // +0x300: times the velocity, each frame
+    float gravity[3];            // +0x304: added to the velocity, each frame
     float randomOffset;          // +0x314: a random unit vector (0x00716458) this long added to the position
     float push;                  // +0x310: a push outward in the horizontal plane (the shapes)
     float inherit;               // +0x318: how much of the velocity is added to itself, and of the emitter's own motion
@@ -135,12 +167,22 @@ struct EmitterData {
                                  // the fade step is not positive)
     int32_t lifeRange;           // +0x320: the random part taken off the life (the emitter's animated +0x16C)
     int32_t childKind;           // +0x328: 5 gives each particle an emitter set of its own (0x003F80EC)
+    float m32C[2];               // +0x32C: constants of the particles' shader
+    float m334;                  // +0x334: another
+    uint8_t patternRandom;       // +0x339: each particle starts the texture's pattern at a place of its own
+    uint8_t patternOnce;         // +0x33A: the pattern plays once and stays at its last cell
     uint8_t cellsAcross;         // +0x33B: the texture's cells in a row
     uint8_t cellCount;           // +0x33D: cells to choose among at random (1 or less: the first)
+    int16_t patternFrames;       // +0x340: the frames each cell of the pattern stays (0: the pattern takes the particle's life)
+    int16_t patternCount;        // +0x342: its length
+    uint8_t patternCells[0x24];  // +0x344: its cells
     float cellSize[2];           // +0x368
-    uint32_t cellOffset[2];      // +0x374: the cell the simple particles (0x003E8730) take, as its bits
+    uint32_t cellOffset[2];      // +0x374: the cell the simple particles (0x003E8730) take, as its bits; as floats, what the
+                                 // texture scrolls by each frame
     DrawnPair m37C;              // +0x37C
+    float scroll2[2];            // +0x38C: added to the particle's +0x84 each frame
     DrawnPair m394;              // +0x394
+    float scroll70;              // +0x3A4: added to its +0x70 each frame
     float m3A8[2];               // +0x3A8: a base and a range, drawn as DrawnPair's
     uint8_t cellsAcross2;        // +0x3B3: the second texture's, as +0x33B
     uint8_t cellCount2;          // +0x3B5
@@ -150,6 +192,10 @@ struct EmitterData {
     float m420[2];               // +0x420: a base and a range
     int32_t colorChoice[2];      // +0x428: 1 picks each particle's row of the two colors below at random
     ColorRow colors[2][3];       // +0x430 and +0x460
+    int32_t colorMarks[3][2];    // +0x490, +0x498, +0x4A0: the hundredths of the life at which each color leaves its first row, is
+                                 // at its second and at its third
+    int32_t colorRepeat[2];      // +0x4A8: how many times over in the life
+    int32_t colorRandom[2];      // +0x4B0: nonzero starts each particle at a place of its own
     float alpha;                 // +0x4BC
     float alphaIn, alphaOut;     // +0x4C0: the alpha gained by the end of the fade in, lost from the fade out
     int32_t alphaInEnd;          // +0x4C8: in hundredths of the life
@@ -166,7 +212,10 @@ struct EmitterData {
     float angularVelocity[3];    // +0x520
     float angularRandom[3];      // +0x52C
     float fadeStep;              // +0x53C
-    uint32_t childFlags;         // +0x548: bit 0, the child particles are drawn
+    uint32_t childFlags;         // +0x548: bit 0, the child particles are drawn; bit 15, in the colors they were started with
+    float childColor[3];         // +0x63C: their color without that bit
+    float child6A4[2];           // +0x6A4: for them what +0x32C is
+    float childCellSize[2];      // +0x6D0: and +0x368
 };
 
 // How an emitter's particles are stepped and drawn (its +0xD4): one of the effect system's three 0x24-byte objects. The base
@@ -185,7 +234,11 @@ struct EmitterHandler {
     virtual uint32_t* drawChildren(uint32_t* commands, EmitterSlot* emitter, bool held) = 0;
 
     uint32_t m08 = 0, m10 = 0, m14 = 0;   // +0x08, +0x10, +0x14: what a draw adds to the system's +0x4E0, +0x46C and +0x480
-    uint8_t b18 = 0, b19 = 0;             // +0x18
+    // How it draws its emitter, as 0x003F0080 left it (it takes the object from +4 on):
+    uint8_t b18 = 0;                      // +0x18: nothing is written
+    uint8_t b19 = 0;                      // +0x19: the emitter's record's b56
+    uint8_t b1A = 0, b1B = 0, b1C = 0;    // +0x1A: its b54, b52 and b50
+    uint8_t b1D = 0;                      // +0x1D: its `held`
     float m20 = 0.0f;                     // +0x20
 };
 
@@ -250,6 +303,8 @@ struct ParticleSlot {
     float position[3];             // +0x008
     float startVelocity[3];        // +0x014
     float velocity[3];             // +0x020
+    float worldPosition[3];        // +0x02C
+    float offset[3];               // +0x038: written with its vertices when the record's b52 is set
     float angle[3];                // +0x044
     float angularVelocity[3];      // +0x050
     float alpha;                   // +0x05C
@@ -289,7 +344,7 @@ struct EmitterSlot {
                                    // 8 holds emission between waits, 0x10 has run a frame
     int32_t countA, countB;        // +0x00C: particles in each list
     int32_t group;                 // +0x014: its list among the system's 64 at +0x20
-    SetSlot* set;                  // +0x018
+    Slot288* set;                  // +0x018
     const EmitterRate* rate;       // +0x01C
     int32_t m20;                   // +0x020: its drawn set's generation, -1 once stopped
     float world[12];               // +0x024: the set's +0x1CC times the emitter's +0x1CC
@@ -311,6 +366,8 @@ struct EmitterSlot {
     ParticleSlot* headB;           // +0x0E0
     ParticleSlot* tailA;           // +0x0E4
     ParticleSlot* tailB;           // +0x0E8
+    const EffectShader* shaders[2];         // +0x0EC: its particles' and their children's
+    const EffectPrimitive* primitives[2];   // +0x0F4: the same; null for quads
     const EffectAnimation* animation;   // +0x0FC: its curves; one there runs them (0x003F4750)
     uint32_t curveCount;           // +0x100
     const EffectCurve* curves[kCurves];   // +0x104
@@ -319,36 +376,20 @@ struct EmitterSlot {
     float localScaled[12];         // +0x1FC: scale, angles and translation
     float emitted;                 // +0x22C: the emissions owed, a part of one carried to the next frame
     Record60 record;               // +0x23C
+    // How its particles move, turn and scroll (effect_motion.h): chosen by 0x00113F2C, when it is made, from what its data has.
+    uint8_t motion, turn, scroll;  // +0x2A8
 };
 
-// An emitter set's slot (0x5880 bytes). Members without an initializer are left as the heap's memory was.
+// The set a particle starts for itself (0x003F80EC; 0x5880 bytes). Members without an initializer are left as the heap's memory
+// was.
 struct SetSlot {
-    union {                        // +0x0000
-        class EffectSystem* system;
-        ParticleSlot* particle;    // a set started for a particle (0x003F80EC) holds the particle here
-    };
-    int32_t liveEmitters = 0;      // +0x0004
+    ParticleSlot* particle;        // +0x0000
+    uint32_t m04 = 0;              // +0x0004
     uint32_t m08 = 0;              // +0x0008
-    float m4C[3];                  // +0x004C: 0 in a set started for a particle (a function's static zeros)
-    float matrixScaled[12];        // +0x019C
-    float matrix[12];              // +0x01CC
-    float particleScale[2];        // +0x0210
-    float shapeScale[3];           // +0x0220: times the data's +0x254
-    float shapeSpeed;              // +0x023C: times the emitter's animated +0x1A4: the shapes' speed
-    float speedScale;              // +0x0240: times the data's speed
-    float speedRandomScale;        // +0x0244: times the data's random part of it
-    float velocity[3];             // +0x0248: added to every particle's, through the set's matrix
-    float direction[3];            // +0x0254: the particles' direction when +0x281 is set
-    int32_t startFrame;            // +0x0260
-    float angle[3];                // +0x0264: added to the data's
-    int32_t offsetCount;           // +0x0270
-    const float (*offsets)[3];     // +0x0274: one emission per offset, each moving what it made
-    uint8_t fades;                 // +0x0280: the emitters fade out instead of in
-    uint8_t hasDirection;          // +0x0281: the set's direction, not the data's
+    float m4C[3];                  // +0x004C: 0 (a function's static zeros)
     uint32_t m580C = 0;            // +0x580C
     int32_t group;                 // +0x5810: its list among the system's 64 at +0x340
-    const EmitterData* data = nullptr;   // +0x5814: nonzero while in use; a set started for a particle has its
-                                         // emitter's data
+    const EmitterData* data = nullptr;   // +0x5814: its emitter's; nonzero while in use
     uint32_t m5818 = 0;            // +0x5818
     SetSlot* prev;                 // +0x5870
     SetSlot* next;                 // +0x5874
@@ -363,9 +404,16 @@ public:
     EffectSystem(const EffectConfig& config);
     // 0x003F6FF4
     void setUp(EffectHeap* heap, const EffectConfig& config);
-    // What the eight words at +0x4C0 hold: functions (the game's only one is 0x002E361C). What calls them is not
-    // ported, so their arguments are not known yet.
-    using SlotHandler = void (*)();
+    // What the eight words at +0x4C0 hold: functions called before an emitter's particles are drawn, each given the emitter and
+    // where its commands go and answering where they go on (the game's only one, 0x002E361C, writes none).
+    struct SlotCall {
+        EmitterSlot* emitter;
+        uint32_t* commands;
+    };
+    using SlotHandler = uint32_t* (*)(const SlotCall& call);
+    // 0x003F8518: the emitter's function: the one the 64-bit number at +0x4B8 names, for every emitter, or with -1 there the
+    // one its data names; null for none.
+    SlotHandler slotHandler(const EmitterSlot* emitter) const;
     // 0x003F8500: the function for `index` of the eight at +0x4C0 (an index of 8 or more, as a signed 64-bit number,
     // is ignored).
     void setSlotWord(int64_t index, SlotHandler handler);

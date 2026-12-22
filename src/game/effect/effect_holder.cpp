@@ -4,6 +4,7 @@
 #include <new>
 
 #include "crt/arm_arith.h"
+#include "crt/arm_float.h"
 #include "game/app/engine_singleton.h"
 #include "game/app/main_singletons.h"
 #include "game/app/resource_root.h"
@@ -12,6 +13,7 @@
 #include "game/common/object_0070bb18.h"
 #include "game/effect/effect_resource.h"
 #include "game/effect/effect_system.h"
+#include "game/engine/mtx_math.h"
 #include "game/graphics/gpu_memory.h"
 #include "game/graphics/render_singleton.h"
 #include "game/graphics/viewport.h"
@@ -43,7 +45,42 @@ constexpr uint32_t kPoolOf[12] = {0, 0, 0, 0, 0, 1, 2, 3, 0, 0, 0, 0};
 }  // namespace
 
 // 0x002E361C
-void holderSlotHandler() { notPorted(0x002E361C); }
+uint32_t* wrapRoundScreen(const EffectSystem::SlotCall& call) {
+    display::RenderSingleton* const render = display::RenderSingleton::sInstance;
+    if (!render)
+        originalFaults(0x0051E6B4, "no render singleton: its first camera set is read through null");
+    if (!render->stereoSets[0])
+        originalFaults(0x0051E6B8, "no first camera set: read through null");
+    display::StereoCameraSet& set = *render->stereoSets[0];
+    const float* const view = set.usedCamera().view;                  // 0x0051E6AC
+    const float* const projection = set.usedFinishedProjection();     // 0x0051E5D8, then 0x0057D5C4
+    // Past the edge by less than the margin is not out yet. The compares are of the bits, as integers: past the low edge as
+    // unsigned numbers, past the high one as signed.
+    float margin = call.emitter->data->size14 * 20.0f;
+    if (albw_fcmp_eq(margin, 0.0f))
+        margin = 20.0f;
+    const auto wrap = [margin](float& at, float half) {
+        if (albw_f32_bits(albw_f32_canon(at + margin)) > albw_f32_bits(-half))
+            at = at + (margin + 2.0f * half);
+        else if (albw_f32_bits_s(albw_f32_canon(at - margin)) > albw_f32_bits_s(half))
+            at = at - (margin + 2.0f * half);
+        else
+            return false;
+        return true;
+    };
+    for (ParticleSlot* p = call.emitter->headA; p; p = p->next) {
+        float at[3];
+        mtx34_transform_point_copy(at, view, p->worldPosition);   // 0x00115CA8
+        display::projectPoint(at, projection, at);
+        const bool x = wrap(at[0], 200.0f), y = wrap(at[1], 120.0f);
+        if (!x && !y)
+            continue;
+        display::projectPoint(at, set.inverseProjection, at);            // 0x0051E918
+        mtx34_transform_point_copy(at, set.inverseView, at);             // 0x0051E92C
+        std::memcpy(p->worldPosition, at, sizeof at);
+    }
+    return call.commands;
+}
 
 void (*EffectHolder::sStart)(EffectHolder* holder) = EffectHolder::start;
 
@@ -145,7 +182,7 @@ void EffectHolder::setUp(sead::Heap* parent) {
     system = block ? new (block) EffectSystem(config) : nullptr;
     if (!system)
         originalFaults(0x003F8510, "no room for the effect system: its word is stored through null");
-    system->setSlotWord(0, holderSlotHandler);
+    system->setSlotWord(0, wrapRoundScreen);
 
     sead::Heap* previous = nullptr;
     if (parent)
@@ -334,7 +371,7 @@ void EffectHolder::step(EffectHolder* self) {
         const float* const view = display::RenderSingleton::sInstance->stereoSets[0]->usedCamera().view;   // 0x0051E6AC
         for (int group = 0; group < 12; ++group) {
             for (Slot288* s = system->drawn[group]; s; s = s->next) {
-                const float* const m = s->matrix;
+                const float* const m = s->matrixScaled;
                 const float x = albw_vfp_mla(view[11], view[8], m[3]);
                 const float depth = albw_vfp_mla(view[9] * m[7], view[10], m[11]) + x;
                 EffectPool& p = *self->uses[group].pool;

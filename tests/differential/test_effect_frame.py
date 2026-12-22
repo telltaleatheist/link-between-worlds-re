@@ -59,14 +59,16 @@ SIZES = {UPDATE: 856, DISTANCE: 404, ANIMATE: 760, JITTER: 1204, KILL: 220, UNLI
          0x003EE804: 1128, 0x003EBE38: 712}   # docs/port-inventory.tsv
 SHAPES = 0x007162E8
 LAST_SYSTEM, ERRNO = 0x00716288, 0x007A9140
+DRAW, RENDERER = 0x00716238, 0x00716270
 
 BASE = arm_original.HEAP + 0x200000
 SPAN = 0x20000
 SYS = BASE
 SETS = [BASE + 0x1000 + 0x5880 * i for i in range(3)]
 EMIS = [BASE + 0x12000 + 0x2B0 * i for i in range(5)]
-DATS = [BASE + 0x14000 + 0x600 * i for i in range(5)]
+DATS = [BASE + 0x14000 + 0x700 * i for i in range(5)]
 RATES = [BASE + 0x17000 + 0x10 * i for i in range(5)]
+OWNS = [BASE + 0x17800 + 0x288 * i for i in range(3)]   # the sets emitters are in; SETS are those particles start
 CURVES = BASE + 0x18000          # 0x100 bytes each
 OFFS = [BASE + 0x1B000 + 0x100 * i for i in range(3)]
 PARS = [BASE + 0x1C000 + 0x158 * i for i in range(24)]
@@ -75,11 +77,11 @@ SCALES = [BASE + 0x1E300 + 0x18 * i for i in range(24)]
 ANIMS = BASE + 0x1E600           # 0x200 bytes
 HEAP_OBJ, HEAP_VT = BASE + 0x1F000, BASE + 0x1F010
 HND_VT = BASE + 0x1F020          # an emitter's +0xD4 object's virtual table: +0xC answers the object's +4
-HNDS = [BASE + 0x1F040 + 8 * i for i in range(4)]
+HNDS = [BASE + 0x1F040 + 0x24 * i for i in range(4)]
 TABLES = BASE + SPAN             # the two tables of random vectors, 0x1800 bytes each (not watched: only read)
-KIND_SIZE = {'sys': 0x4F8, 'set': 0x5880, 'emi': 0x2B0, 'dat': 0x540, 'rate': 0xC, 'par': 0x158, 'pa': 0x10,
-             'ps': 0x18, 'heap': 4, 'hnd': 8}
-PRINTED = ('sys', 'set', 'emi', 'par', 'pa', 'ps')
+KIND_SIZE = {'sys': 0x4F8, 'set': 0x5880, 'own': 0x288, 'emi': 0x2B0, 'dat': 0x6D8, 'rate': 0x10, 'par': 0x158, 'pa': 0x10,
+             'ps': 0x18, 'heap': 4, 'hnd': 0x24, 'shd': 0x10, 'prm': 4, 'rnd': 0x34}
+PRINTED = ('sys', 'set', 'own', 'emi', 'par', 'pa', 'ps', 'hnd', 'cmd')
 VECTORS, DIRECTIONS = 0x00716454, 0x00716458
 EFFECT_RANDOM = 0x007A3548
 ZEROS_GUARD, ZEROS = 0x007270E0, 0x007270E4
@@ -134,6 +136,11 @@ class Scene:
         self.arg = None      # the particle (link, start, simple) or the kind (take)
         self.erand = None    # the effect random's four words
         self.guard = 1       # the word of the guard of the static zeros at 0x007270E4
+        self.entry = None    # (address, arguments) of a function run() has no name for
+        self.answers = False # whether its answer is compared
+        self.words = []      # and what ours is told of it, on the line
+        self.draw = None     # the 14 words at 0x00716238, answered after the call
+        self.renderer = 0    # the renderer at 0x00716270
         self.guard3 = 1      # the word of the guard of the static zeros at 0x007AF274
 
     def add(self, kind, at, size=None):
@@ -172,7 +179,8 @@ class Scene:
     def line(self, fn, target, times=1):
         parts = [fn, '%x' % target]
         for at, (kind, b) in sorted(self.objs.items()):
-            parts.append('%s@%x=%s' % (kind, at, '/'.join('%x:%s' % (o, c.hex()) for o, c in chunks(b))))
+            parts.append('%s@%x=%s' % (kind, at, '/'.join('%x:%s' % (o, c.hex()) for o, c in
+                                                                 (chunks(b) if kind not in ('cmd', 'raw') else [(0, bytes(b))]))))
         if self.last:
             parts.append('last=%x' % self.last)
         parts.append('pool=' + ','.join('%x' % p for p in self.pool))
@@ -181,6 +189,10 @@ class Scene:
             parts.append('arg=%x' % (self.arg & 0xFFFFFFFF))
         if self.erand is not None:
             parts.append('erand=' + ','.join('%x' % w for w in self.erand))
+        if self.draw is not None:
+            parts.append('draw=' + ','.join('%x' % w for w in self.draw))
+            parts.append('renderer=%x' % self.renderer)
+        parts += self.words
         return ' '.join(parts)
 
 
@@ -213,6 +225,10 @@ class Original:
         self.free_stub = o.stub([0xE12FFF1E], slot=0)   # bx lr
         self.kind_stub = o.stub([0xE5900004, 0xE12FFF1E], slot=1)   # ldr r0, [r0, #4]; bx lr
         self.hooks = []
+        # The functions a system's eight words may name in a scene (1 to 8 there): each logs its emitter and writes a word.
+        self.slot_stub = [o.stub([0xE12FFF1E], slot=2 + i) for i in range(2)]
+        for a in self.slot_stub:
+            self.hooks.append(o.uc.hook_add(UC_HOOK_CODE, self._slot, None, a, a))
         shapes = struct.unpack('<15I', o.read(SHAPES, 60))
         for i, a in enumerate(shapes):
             if stand_ins:
@@ -245,6 +261,14 @@ class Original:
     def _clear_stack(self, uc, pc, size, user):
         sp = uc.reg_read(self.A.UC_ARM_REG_SP)
         uc.mem_write(sp - 0x400, bytes(0x400))
+
+    def _slot(self, uc, pc, size, user):
+        e, at = struct.unpack('<2I', self.o.read(uc.reg_read(self.A.UC_ARM_REG_R0), 8))
+        n = self.slot_stub.index(pc) + 1
+        self.calls.append('K%x,%x' % (n, e))
+        self.w32(at, 0x51070000 | n)
+        uc.reg_write(self.A.UC_ARM_REG_R0, at + 4)
+        self._ret(uc)
 
     def _free(self, uc, pc, size, user):
         self.calls.append('F%x' % uc.reg_read(self.A.UC_ARM_REG_R1))
@@ -304,6 +328,13 @@ class Original:
         o.write(HEAP_VT, struct.pack('<4I', 0, 0, 0, self.free_stub))
         o.write(HND_VT, struct.pack('<4I', 0, 0, 0, self.kind_stub))
         self.w32(LAST_SYSTEM, scene.last)
+        if scene.draw is not None:
+            o.write(DRAW, struct.pack('<14I', *scene.draw))
+            self.w32(RENDERER, scene.renderer)
+            for at, (kind, b) in scene.objs.items():
+                for i in range(8 if kind == 'sys' else 0):
+                    n = self.u32(at + 0x4C0 + 4 * i)
+                    self.w32(at + 0x4C0 + 4 * i, self.slot_stub[n - 1] if n else 0)
         self.w32(ERRNO, 0)
         self.calls, self.pool, self.pool_next, self.shape_calls = [], list(scene.pool), 0, 0
         args = {'release': lambda: [target], 'release0': lambda: [target], 'unlinkset': lambda: [scene.last, target],
@@ -315,26 +346,31 @@ class Original:
         addr = {'release': RELEASE, 'release0': RELEASE_NOP, 'unlinkset': UNLINK_SET, 'kill': KILL,
                 'animate': ANIMATE, 'jitter': JITTER, 'distance': DISTANCE, 'update': UPDATE, 'take': TAKE,
                 'link': LINK, 'start': START, 'simple': START_SIMPLE,
-                'shape': SHAPE_FNS.get(scene.arg)}[fn]
+                'shape': SHAPE_FNS.get(scene.arg)}.get(fn) or scene.entry[0]
         self.watch.clear()
         self.watch.start()
         try:
             for n in range(times):
                 if n and self.u32(target + 0x20) == 0xFFFFFFFF:
                     break
-                r = o.call(addr, args[fn]())
+                r = o.call(addr, scene.entry[1] if scene.entry else args[fn]())
                 if fn in ('take', 'shape'):
                     self.calls.append('P%x' % r[0])
+                elif scene.answers:
+                    self.calls.append('A%x' % r[0])
         finally:
             self.watch.stop()
         if scene.erand is not None:
             self.calls.append('R%x,%x,%x,%x' % struct.unpack('<4I', o.read(EFFECT_RANDOM, 16)))
+        if scene.draw is not None:
+            d = struct.unpack('<14I', o.read(DRAW, 56))
+            self.calls.append('D' + ','.join('%x' % d[i] for i in (0, 1, 2, 3, 4, 5, 6, 12, 13)))
         lay = layout()
         pieces, modeled = [], set()
         for at, (kind, b) in sorted(scene.objs.items()):
             if kind not in PRINTED:
                 continue
-            offs = lay[kind]
+            offs = lay[kind] if kind != 'cmd' else range(len(b))
             end = max(offs) + 1
             data = bytearray(end)
             marks = ['0'] * end
@@ -464,6 +500,7 @@ def link(scene, items, head_at, prev_off, next_off):
 
 
 def sets(scene, n, groups=4):
+    """n sets that particles started, on the system's lists, and as many that emitters are in (OWNS)."""
     rng = scene.rng
     made = []
     by_group = {}
@@ -471,22 +508,23 @@ def sets(scene, n, groups=4):
         s = scene.add('set', SETS[i])
         g = rng.randrange(groups)
         scene.put(s, 0x5810, 'i', g)
-        scene.put(s, 0, 'I', SYS)
-        scene.put(s, 4, 'i', rng.choice([1, 1, 2, 3]))
+        own = scene.add('own', OWNS[i])
+        scene.put(own, 0, 'I', SYS)
+        scene.put(own, 4, 'i', rng.choice([1, 1, 2, 3]))
         if rng.random() < 0.8:   # in use: some emitter data
             if DATS[4] not in scene.objs:
                 scene.add('dat', DATS[4])
             scene.put(s, 0x5814, 'I', DATS[4])
-        matrix(scene, s, 0x19C)
-        matrix(scene, s, 0x1CC)
-        scene.put(s, 0x260, 'i', rng.choice([0, 0, 3, -2, 50]))
-        scene.put(s, 0x280, 'B', rng.choice([0, 0, 1]))
+        matrix(scene, own, 0x19C)
+        matrix(scene, own, 0x1CC)
+        scene.put(own, 0x260, 'i', rng.choice([0, 0, 3, -2, 50]))
+        scene.put(own, 0x280, 'B', rng.choice([0, 0, 1]))
         nofs = rng.choice([0, 0, 1, 2, 3])
-        scene.put(s, 0x270, 'i', nofs if rng.random() > 0.05 else -1)
+        scene.put(own, 0x270, 'i', nofs if rng.random() > 0.05 else -1)
         if nofs:
             scene.objs[OFFS[i]] = ['off', bytearray(struct.pack('<%dI' % (3 * nofs),
                                                                 *[scene.f(-5, 5, 0.03) for _ in range(3 * nofs)]))]
-            scene.put(s, 0x274, 'I', OFFS[i])
+            scene.put(own, 0x274, 'I', OFFS[i])
         by_group.setdefault(g, []).append(s)
         made.append(s)
     for g, items in by_group.items():
@@ -589,7 +627,7 @@ def lists_scene(rng):
     nxt = 0
     emis = EMIS[:rng.randint(1, 4)]
     for e in emis:
-        emitter_base(scene, e, rng.choice(made_sets), 0)
+        emitter_base(scene, e, rng.choice(OWNS[:len(made_sets)]), 0)
         g = rng.randrange(4)
         scene.put(e, 0x14, 'i', g)
         groups.setdefault(g, []).append(e)
@@ -638,7 +676,8 @@ def lists(c):
 def anim_scene(rng):
     scene = Scene(rng)
     system(scene)
-    s = sets(scene, 1)[0]
+    sets(scene, 1)
+    s = OWNS[0]
     e, d = EMIS[0], DATS[0]
     emitter_base(scene, e, s, d)
     data(scene, d)

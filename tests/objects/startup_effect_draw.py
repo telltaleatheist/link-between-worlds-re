@@ -19,13 +19,16 @@ hexadecimal. The three handlers have no port that draws yet, so both sides answe
   'fxstate a'          each of the system's counters set to a
   'fxdraw i hidden'    0x003F8250; 'fxunlink i': 0x003F8470
   'fxcall h slot held' a handler's own slot, not answered: 8 the step, c the kind, 10 the draw, 14 the child draw; of emitter 0
-  'fxkill e i'         emitter e, on its own in group 0's list, in the system's set i, faded out: its own step ends it
+  'fxkill e i'         emitter e, on its own in group 0's list, of the system's set i, faded out: its own step ends it
   'fxpool p used words at i d ...'   pool p: the sets in it with their depths, and its commands at word `at` of the first frame block
                        (or '-': none)
   'fxfill seed'        every camera the drawing reads filled with words drawn from the seed
   'fxeye k d v...'     the camera and projection drawn with: 0 the first stereo set's left eye by the frustum (its six numbers), 1
                        its look-at camera and perspective, 2 its direct ones (the 16 numbers given); d: bit 0 the base to be made,
                        bit 1 the finished one
+  'fxview k v...'      the first stereo set's look-at camera's view (0), its direct one's (1), its inverted view (2) or projection (3)
+  'fxwrap size x y z ...'   the system's own function (its first word) for emitter 0, its data's +0x14 `size`, on a list of particles at
+                       these places: where each is after, and how far the commands moved
   'fxfog a b c d e seed'   environment 0's fog
   'fxuse g v'          group g's flag
   'fxfrom'             places counted from the frame block's cursor as it is now, for a draw of the render task's
@@ -38,7 +41,7 @@ hexadecimal. The three handlers have no port that draws yet, so both sides answe
 import struct
 
 OPS = ('fxon', 'fxset', 'fxlink', 'fxemit', 'fxcount', 'fxends', 'fxspent', 'fxstencil', 'fxlack', 'fxstate', 'fxdraw', 'fxunlink', 'fxcall', 'fxkill', 'fxpool', 'fxfill',
-       'fxeye', 'fxfog', 'fxuse', 'fxfrom', 'fxhold', 'fxnone', 'fxplay')
+       'fxeye', 'fxfog', 'fxuse', 'fxfrom', 'fxhold', 'fxnone', 'fxplay', 'fxview', 'fxwrap')
 HOLDER, ENGINE, RENDER, UI, LIGHTS, HOLD = 0x0070A518, 0x00712468, 0x0070B960, 0x0070B800, 0x0070BB18, 0x0070A524
 MGR, CURSOR = 0x0079CAB8, 0x00715480   # the GPU memory's manager, and where its current block is written next
 STEPS = {0x003F77B4: 'a', 0x003F5494: 'b', 0x003F4A48: 'c'}
@@ -108,6 +111,9 @@ class EffectDrawOps:
             o.o.write(r[1], struct.pack('<%dI' % n, *[(0xC0 if kind == 'C' else 0xD0) << 8 | e] * n))
             uc.reg_write(A.UC_ARM_REG_R0, r[1] + 4 * n)
         uc.reg_write(A.UC_ARM_REG_PC, uc.reg_read(A.UC_ARM_REG_LR))
+
+    def _canon(self, b):
+        return hx(*[0x7FC00000 if v & 0x7FFFFFFF > 0x7F800000 else v for v in struct.unpack('<3I', b)])
 
     def _state(self):
         """What a call was answered and what it left: the counters, each list's ends and each set's links."""
@@ -193,7 +199,7 @@ class EffectDrawOps:
                 return '%x' % o.call(slot, [h])
             return '%x' % ((o.call(slot, [h, self.origin, self._emitter(0), x[2]]) - self.origin) // 4)
         elif kind == 'fxkill':
-            e, s, owner = self._emitter(x[0]), self._system(), u(self._system() + 0x33C) + 0x5880 * x[1]
+            e, s, owner = self._emitter(x[0]), self._system(), self._set(x[1])
             write(owner + 4, struct.pack('<I', 1))
             write(owner + 0x280, b'\1')
             put(e + 0x18, owner)
@@ -226,6 +232,23 @@ class EffectDrawOps:
             put(first + 0x2C8, 3 if x[0] == 2 else 0)
             write(projection + 4, bytes([x[1] & 1, x[1] >> 1]))
             write(projection + 0x94, struct.pack('<%dI' % (len(x) - 2), *x[2:]))
+        elif kind == 'fxview':
+            write(u(u(RENDER) + 0x28D0) + (0x14, 0x194, 0x120, 0x150)[x[0]], struct.pack('<%dI' % (len(x) - 1), *x[1:]))
+        elif kind == 'fxwrap':
+            e, data, n = self._emitter(0), self._data(0), (len(x) - 1) // 3
+            at = [self._spare(0x12000 + 0x158 * i) for i in range(n)] + [0]
+            put(e + 0xD8, data)
+            put(e + 0xDC, at[0])
+            put(data + 0x14, x[0])
+            for i in range(n):
+                write(at[i], b'\xCD' * 0x158)
+                write(at[i] + 0x2C, struct.pack('<3I', *x[1 + 3 * i:4 + 3 * i]))
+                put(at[i] + 0x140, at[i + 1])
+            call, to = self._spare(0x11F00), self._spare(0x11F80)
+            write(call, struct.pack('<2I', e, to))
+            end = o.call(u(self._system() + 0x4C0), [call])
+            put(e + 0xDC, 0)
+            return '%x' % ((end - to) // 4) + ''.join('/' + self._canon(o.o.read(p + 0x2C, 12)) for p in at[:n])
         elif kind == 'fxfog':
             write(u(u(LIGHTS) + 0x18), bytes(x[:5]) + b'\xEE\0\0' + struct.pack('<132I', *noise(x[5], 9, 132)))
         elif kind == 'fxuse':

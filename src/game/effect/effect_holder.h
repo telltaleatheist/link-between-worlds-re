@@ -7,6 +7,7 @@
 #include <cstdint>
 
 #include "game/effect/effect_heap.h"
+#include "game/effect/effect_system.h"
 #include "game/sead/singleton.h"
 
 namespace sead {
@@ -15,9 +16,6 @@ class Heap;
 
 namespace albw {
 namespace effect {
-
-class EffectSystem;
-struct Slot288;
 
 // One of the sets a pool draws, with how far in front of the camera it is: the view's third row at its place, so the
 // farthest is the least.
@@ -118,8 +116,9 @@ private:
 // GPU's caches. The end.
 uint32_t putStencilOff(uint32_t at, bool flush);
 
-// 0x002E361C, the function setUp gives the system's slot 0 (0x003F8500): not ported, stops the program.
-void holderSlotHandler();
+// 0x002E361C, the function setUp gives the system as its first (0x003F8500): the emitter's particles that have left the top
+// screen, by the first camera set, brought in again at the other side (their +0x2C). Writes no commands.
+uint32_t* wrapRoundScreen(const EffectSystem::SlotCall& call);
 
 }  // namespace effect
 }  // namespace albw
