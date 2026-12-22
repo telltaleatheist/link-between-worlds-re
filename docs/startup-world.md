@@ -2119,3 +2119,522 @@ stops; building a layout leaves the two bytes 0.
 
 startup_layout_windows (tests/differential/test_layout_windows.py) draws layouts of the dump and, for the rest, the pause
 screen's window changed in memory. 'rldframe' calls a frame function by itself, from counts no layout leaves.
+
+## TaskRender's calc (ALBW-278)
+
+Written 2026-12-22, at 92a859da. A survey, nothing ported: what the render task does in the game's frame
+(`0x0014B610`, its slot +0x58), cut into stories. It takes over where "The start-up's next stops" ended.
+
+### How it was measured
+
+The original in the test harness, as in the ALBW-268 survey: every static initializer run first (the same two,
+`0x005A39C8` and `0x005F30B8`, stop at the harness's instruction budget), the port's stops cleared, then
+startup_main_loop's operations and the `door`. REA's trace-functions recorded each block that ran inside the calc, on
+the main thread. No other thread ran inside a calc.
+
+The calc ran whole 898 times and was cut short in the 899th. The game got there by itself: the first scene (vtable
+`0x006E5B40`), then the next one it asks for (its task at vtable `0x006DAA14` enters at calc 183), loaded from the
+player's files.
+What the 3DS and its services would answer was made up, though, so these are **stand-ins, not the game's own state**:
+
+| Stand-in | Where | Answer |
+|---|---|---|
+| the shared page `0x1FF81000` | mapped, 0x1000 bytes | zeros; the slider and its byte set as below |
+| the vblank wait | `0x003E336C`, called from `0x0060188C` | both screens' counts (`0x0079CAB8`+0x154, +0x158) up by one, and a timed wait of 16.715 ms that lets the other threads run |
+| the command lists' wait | `0x003E336C`, called from `0x006017F0` | a timed wait of 1 ms |
+| the GPU service's functions | the inventory's from `0x003E31E4` to `0x003E3F10` | 0. Only the buffer swap `0x003E34D8` was called |
+| the save data | the tests' save_fs_script | an empty archive; `0x003C7DEC` answers 0xC8A04554, no save yet |
+| services and other kernel calls | the calls the harness does not know | success, with zeros |
+| getting an applet ready | `0x00108CDC` | 0 |
+| StreetPass's start | `0x00152220`, on the save thread | 0; else it waits for its service at `0x003D1240` for good |
+| music, a sound group's load, a sound link's start | `0x004EB6BC`, `0x0025B57C`, `0x0019A4D4` | 0, 1 and 0: the harness starts no sound library. The last only in a second run, to pass calc 898 |
+
+With no sound library the original faults in the 899th calc: at `0x0056CAE4` under `0x0019A4D4`, or, with that one
+answered, at `0x0056CDA4` when a layout plays a sound (`0x00587F74`).
+
+### Totals
+
+By direct calls the tree counts 196 functions, 75.7 KB (the survey's 72 KB and 179 functions, counted again at this
+commit). A walk of direct calls misses two things. A function that runs on into the next one: with the
+inventory's `falls_into` followed too it is 215 functions, 79.4 KB. And calls through pointers, which the trace shows:
+
+| | functions | bytes |
+|---|---|---|
+| ran, not ported yet | 206 | 72,104 |
+| of these, in the direct tree | 104 | 41,212 |
+| of these, reached only through pointers | 102 | 30,892 |
+| not run: the direct trees of everything that ran | 151 | 57,804 |
+| together | 357 | 129,908 |
+| left out: the layouts (below, without `0x0012ED94` itself, 340 bytes, which this table does not count) | 43 | 10,020 |
+| left out: the debug break (`0x0010C1B8`, `0x0010C1C0`, `0x0010D0EC`) and partial rows (`0x00660BA4` with its logger `0x0010BEB4`, `0x0058FA5C`) | 6 | 504 |
+| added: the second class of particle emitter (vtable `0x006EFE0C`), which `0x003F8250` calls through slots +8 and +0x10 and this boot never made | 5 | 2,948 |
+| **the stories** | **313** | **122,332** |
+| of these, ran | 165 | 62,652 |
+| of these, not run | 148 | 59,680 |
+
+So the calc is 119 KB (of 1,024 bytes), not 72. C++'s own runtime is counted nowhere above: `0x00100174`, `0x00100986`,
+`0x0010E74C` (memmove) and `0x0010FBAC` (memcmp). What the 148 functions that did not run reach through pointers is not
+measured, so K3 and K11 to K19 may still grow.
+
+**The layouts are not in the stories.** The calc's last step `0x0014A5B8` calls `0x0012ED94`, which draws the layouts
+(ALBW-292, 295, 296 and 297). The same object's per-frame step `0x0012E878` (K3) calls each layout's slots, whose
+functions `0x0012ED94` calls too: 44 functions, 10,360 bytes with `0x0012ED94`, 42 of them run. Ported on the layout
+stories' branch (ALBW-275 and 292), not yet on main: `0x0040001C`, `0x003FF964`, `0x0040430C`, `0x00404CF0`,
+`0x00404F24`. Named in ALBW-296: `0x0026E1B0`, `0x0067F578`. The rest, 37 functions, 6,448 bytes, step a layout and its
+animations as well as draw it, and neither ALBW-296 nor ALBW-297 names them (292's and 295's own lists were not
+compared): `0x0012C7F8`, `0x0012C85C`, `0x0012ED94`, `0x001670E0`, `0x001672F8`, `0x001681E4`, `0x00168260`,
+`0x001682A8`, `0x001683EC`, `0x001B6AFC`, `0x001B6C04`, `0x001B6CE4`, `0x001B6D40`, `0x001B6DE0`, `0x00231448`,
+`0x00231524`, `0x002317C0`, `0x00232384`, `0x0023251C`, `0x0026E08C`, `0x003FE3A8`, `0x003FE8C8`, `0x003FEE98`,
+`0x003FF720`, `0x003FFF2C`, `0x00405614`, `0x004258DC`, `0x00445754`, `0x00445774`, `0x00487030`, `0x00489174`,
+`0x00489230`, `0x004B9288`, `0x004B99AC`, `0x0050393C`, `0x00532BA0`, `0x00587F74`. The boot runs the first
+of them in calc 1, so the door does not pass it without them.
+
+### The order, and which state takes each branch
+
+`0x0014B610` (+0x214 is TaskRender's flags, +0x210 whether a fader covers the screen):
+
+1. `0x00520A8C`: is a fader running; kept at +0x210. Then `0x004A7528` on `0x0070A500`, always.
+2. Flag 1 clear: the render singleton's step `0x001312BC`, given the answer.
+3. No fader running: flag 4 clear, `0x004C8F04` (the effect and sound links) and `0x002E3DF4` (particles). Flag 1 clear,
+   `0x001B9410` (shadow shapes) and `0x002C329C` (the screen buffers). Flag 2 clear, `0x004AB57C` (input for the menus,
+   and the layouts' step).
+4. Flag 0x20 clear: `0x0014A5B8`, the layouts' drawing.
+5. The fader set's own list (+0x4C), each one's slot +8 (`0x0014B714`): never taken in this boot.
+
+`0x001312BC` splits by its own branches:
+
+| Part | Bytes | Taken when | Calcs in this boot |
+|---|---|---|---|
+| `0x001312BC` to `0x00131340` | 132 | always | all |
+| `0x00131340` to `0x001315B8` | 632 | a fader is running, or +0x2C1F has bit 1: six cameras, two inverses, two culling volumes, then `0x0016AAAC` | 1 to 136, and the fade between the two scenes |
+| `0x001315B8` to `0x00131988` | 976 | no fader: the cameras, how far the camera moved, the culling volumes, `0x00232D34` | from 137 |
+| `0x00131988` to `0x00131B90` | 520 | the camera is still, and the other thread's culling lists are ready | from 138 |
+| `0x00131B90` to `0x00131D58` | 456 | the camera moves (or was just set) | 137, 430, 845 |
+| `0x00131D58` to `0x00131EB4` | 348 | the camera is still and those lists are not ready (`0x00232D34` answers 0 at `0x00232E84`) | never |
+| `0x00131EB4` to `0x00132010` | 348 | the camera moves and `0x00232D34` answers 0. It can't: given a moving camera it answers 1 (`0x00232F28`) | never |
+| `0x00132010` on | 424 | after each loop: the shadow light's camera, `0x0016AAAC`, `0x00503F50`, then `0x002709CC` | from 137 |
+
+The four middle parts are one loop over the model instances each. The first scene has none: `0x004CEF4C` and
+`0x004D033C` first run at calc 430, in the second scene.
+
+Smaller branches that decide a story:
+
+- `0x0016AAAC` (lights) returns early until the light singleton's +0xF74 (the scene environment) and `0x00712468`'s
+  +0x28 are set: calc 184.
+- `0x00273210` goes on to K16 only when the area it finds is not the one it kept (`0x00273434`). It never was.
+- `0x0016D47C` plays its model's animation (K18) only with a pointer at +0x0C (`0x0016D964`). It had none.
+- `0x00503F50` works on the entries of the camera holder's array (+0x54). It was empty.
+- `0x004CEAF0` takes `0x00676F18` when the instance has something at +0x16C, else `0x00676BF4` (`0x004CEF14`). Only the
+  second ran, from calc 846.
+- `0x004D033C` ends in `0x003FA428` when the instance's +0x164 has 0x10000000 and its skeleton's first bit is set. Not
+  taken.
+- `0x003F5498` goes to `0x003F1AB8` when the emitter data's +0x328 is 5 and to `0x003F23C4` when it is 6
+  (`0x003F56F0`, `0x003F570C`). Neither ran.
+
+### The shared page: the 3D slider
+
+What the calc reads, with the page mapped: the byte at `0x1FF81084` and, when it is 0, the float at `0x1FF81080`; any
+other byte makes the slider 0.0. The slider then scales the distance between the two eyes' cameras. Two places in the
+calc, `0x003E27CC` (at `0x003E2884`) and `0x00564688` (at `0x005646A0`), and one in the draw, `0x003E23F4` (at
+`0x003E2590`), all read so in the first frame. A search of the whole binary for words from `0x1FF80000` to
+`0x1FF82000` found 13 in the functions already listed in docs/platform-replacements.md; of them only `0x003E2B04`, the
+cameras' other projection, is camera code that did not run. With a slider of 1.0 and the byte 0 or 1, the first calc ran
+the same blocks as with zeros: the slider changes values, never the path.
+
+**The platform layer's answer: one function that gives the slider, 0.0.** The game has one screen here and no 3D, and
+0.0 is the slider all the way down, so the original's own code then puts both eyes in the same place. The three
+functions are ported whole and call it where they read the page, as nn::os's memory call does for `0x1FF80040`
+(src/game/sdk/os_memory.h). The byte's rule belongs in that function, so the tests can compare it. It needs no setting.
+
+**What the harness must map and model** (K0):
+
+- `0x1FF81000`, 0x1000 bytes, next to `SHARED_PAGE` in tests/objects/startup_run.py, cleared at each reset, with an
+  op that sets the float and the byte. Cases: the slider at 0, between 0 and 1, and 1; the byte 0, 1 and 0xFF.
+- The vblank wait. docs/gfx-memory.md calls `0x003E336C` a 4-byte no-op, and the harness answers it so. It is a nop
+  that runs on into `0x003E3370`, a real wait (`0x003E3AB4`). With no wait the original loops for good at `0x0060188C`
+  after the first calc, and the thread that loads the next scene never gets the core. The same table's other eight
+  "no-ops" (`0x003E31E4`, `0x003E3610`, `0x003E3B68`, `0x003E3B9C`, `0x003E3C28`, `0x003E3C74`, `0x003E3F00`,
+  `0x003E3F10`) are nops in front of code too.
+- To pass calc 136, the stand-ins above for the services, the save data and the sound.
+
+### The static initializers it reads
+
+Found as before, with a read hook on during the calc only. It covers the same 898 calcs:
+
+| initializer | read first in calc | by | what |
+|---|---|---|---|
+| `0x005A8AD0` | 1 | `0x00498624` | the math library's constant vectors (docs/native-objects.md) |
+| `0x005A5A6C` | 137 | `0x001312BC` at `0x001320B8` | `0x0070B97C`, next to the render singleton's pointer |
+| `0x005DE8E0` | 137 | `0x002E3DF4` at `0x002E3E04` | `0x0070A524`, which skips the particles' step when bit 0 is set; it clears it |
+| `0x005EDD90` | 137 | `0x0048F3E0` | `0x00714EC8`, the pointer off the touch panel (docs/input.md) |
+| twelve: `0x0059B2A8`, `0x0059B738`, `0x0059B9F8`, `0x005A14CC`, `0x005A686C`, `0x005B41B4`, `0x005B448C`, `0x005B860C`, `0x005C4E14`, `0x005CE548`, `0x005E6938`, `0x005FE680` | 430 | `0x00588C58` at `0x00588C78` | the signed byte at +0x22 of a record of an actor's (its +0x2D0), in twelve tables from `0x00754242` to `0x00791AEE` |
+| `0x005A3A28` | 730 | `0x00111188` | `0x0079DFCC`, a new effect link's color |
+| `0x005A819C` | 730 | `0x00111F1C`, `0x001124C8`, `0x003F58E8` | `0x007A3548` (src/game/effect/effect_emit) |
+| `0x005EDAAC` | 730 | `0x003F0A54`, `0x003EF31C` | `0x00716268`, `0x0071626C` |
+| `0x005ECB0C` | 730 | `0x003F58E8` | `0x007270EC` |
+
+### The stories proposed
+
+In porting order, each 8 KB or less. "Ran" is what the trace saw of it, "calc" the first calc that needs it. The names
+of what a function does come from reading its code and its callers; a title says what a player sees of it. Tests on
+both sides can use the door only up to K3: from calc 184 on the second scene's own tasks drive the calc, and they are
+in no survey yet. The first scene's and the faders' (ALBW-277) must be in for K2 and K3 to use it. The later stories
+are tested by direct calls on state made for them, as effect_frame_update is.
+
+| story | bytes | fns | ran | calc | entries | for players | the test that reaches it | needs |
+|---|---|---|---|---|---|---|---|---|
+| K0 | harness | | | 1 | the shared page, the slider's function, the vblank wait | nothing to see: one screen, no 3D | startup_main_loop's door past `0x003E2884`; an op for the slider | |
+| K1 | 7,608 | 28 | 6,684 | 1 | `0x0014B610`, `0x00520A8C`, `0x001312BC` to `0x001315B8` (764 of its 3,836 bytes), the cameras `0x003880E8` and `0x0049224C`, the culling volume `0x003FB1D0` | the game's cameras are set every frame: the first frame's render step, under the opening fade | startup_main_loop's door with K0's harness, to `0x0016AAAC` in calc 1; a camera op on the render singleton for `0x003E2B04` and `0x004956A8`, which the boot does not take | K0 |
+| K2 | 7,288 | 14 | 6,996 | 1 | the rest of `0x001312BC` (3,072 bytes), `0x0016AAAC`, `0x00232D34`, `0x00503F50`, `0x0016D47C` | the frame the fade opens on: the scene's cameras, culling and screen filter step on | the door through calcs 1 to 136, then to `0x004C8F04` in calc 137 (it needs `0x0012ED94`, the layouts' own story); an op for the two loops the boot does not take | K1, the layouts' drawing |
+| K3 | 7,852 | 25 | 5,056 | 137 | `0x004C8F04`, `0x002E3DF4`, `0x001B9410`, `0x002C329C`, `0x004AB57C` | controllers, touch and the menus' cursor are read each frame, and shadows step | the door through calc 183, the whole first scene; ops on the input singleton and `0x0070B850` for the cursor (`0x001684B8`) and on the shadow shapes | K2, the layouts' calc |
+| K4 | 5,888 | 15 | 4,444 | 184 | `0x00273210`, `0x0026F910`, `0x001B74C0`, `0x0026FB60`, `0x00270D04` | the game's lights move, fade and reach the picture | an op on the light singleton after startup_root_prepare's light set-up (`0x00712468`'s +0x28 set, a scene environment in +0xF74), its GPU buffers compared | K2 |
+| K5 | 6,668 | 27 | 6,668 | 430 | `0x004CEF4C`, `0x004D033C`, `0x002330A4`, `0x002331F0`, `0x002333F4`, `0x00233450` | characters and objects appear: what the camera sees is chosen and handed to the picture | an op after startup_model_instance_two's set-up: instances in and out of view, then the draw lists compared | K2 |
+| K6 | 7,808 | 9 | 2,956 | 430 | `0x004CEAF0`, `0x00676F18`, `0x00676BF4` | characters and objects take their pose: every joint placed | direct calls on instances of the game's own models (startup_model_instance_two), with each scaling mode | K5 |
+| K7 | 8,032 | 29 | 5,396 | 430 | `0x003524B0`, `0x004A1F20`, `0x001107D8`, `0x0010DBB4` | actions start their effects at the right frame | an op on the pool of `0x0070A500` (startup_h_enter makes it) with links and a parameter file's events, the sets compared | K3 |
+| K8 | 6,624 | 17 | 6,300 | 730 | `0x00111AA0`, `0x00111F1C`, `0x001124C8`, `0x00113A34` | an effect's emitters are made when it starts | an op after startup_effect_setup over the game's own effect file: each emitter set made, the emitters and their GPU commands compared | K7 |
+| K9 | 3,988 | 11 | 2,004 | 730 | `0x00352034`, `0x0016BCBC`, `0x0016C0FC`, `0x001FFE2C`, `0x004A2828` | effects take the light of the place they are in, and give light themselves | direct calls on an emitter set in a made-up light set, with each flag of the effect's data | K4, K8 |
+| K10 | 7,560 | 13 | 4,032 | 730 | `0x003F8250`, `0x003F43DC`, `0x003F0080` | flat particles are drawn: smoke, sparkles and dust | effect_frame_update's scene, then this step on it: every particle and vertex compared | K3 |
+| K11 | 6,860 | 15 | 2,996 | 730 | `0x003F5498`, `0x003F0A54`, `0x003F6A10` | the third of the three kinds of particle moves and is drawn | the same, with emitters of the second kind | K10 |
+| K12 | 2,948 | 5 | 0 | never | `0x003F4A48`, `0x003F4D34` (the emitter class at vtable `0x006EFE0C`, slots +8 and +0x10) | the second of the three kinds of particle moves and is drawn | the same, with an emitter of that class; the boot made none | K11 |
+| K13 | 6,932 | 5 | 4,080 | 730 | `0x003F4E98`, `0x003F58E8`, `0x003F1AB8` | trails behind moving particles | the same, with the emitter data's +0x328 at 5 (each particle keeps a trail) | K11 |
+| K14 | 7,260 | 7 | 1,988 | 730 | `0x003F23C4`, `0x003F5734`, `0x003EF31C` | particles joined in one ribbon, and particles drawn one at a time | the same, with +0x328 at 6, and with particles on the emitter's second list | K13 |
+| K15 | 7,236 | 40 | 3,052 | 430 | `0x004A6784`, `0x004A67CC`, `0x004A7058`, `0x0010F9AC` | actions start their sounds at the right frame | an op on a sound link with a logging sound library, as the sound tests have: each start, stop, volume and pitch compared | K7 |
+| K16 | 6,112 | 19 | 0 | never | under `0x00273210` when the area under the player changes: `0x0016B5B8`, `0x0027355C`, `0x00271AB8`, `0x00271D94`, `0x00272C20` | crossing into another area changes its light, fog and colors | direct calls on the asset singleton (`0x0070BC60`) with a stage's own area list and light settings, two areas and back | K4 |
+| K17 | 5,612 | 14 | 0 | never | `0x00504804`, `0x00564B90` (under `0x00503F50`); `0x003FA428` (under `0x004D033C`) | distance fog, and model parts that always face the camera | direct calls on the camera holder, and on a model whose joints have a billboard mode | K2, K5 |
+| K18 | 7,988 | 16 | 0 | never | `0x00169A80`, `0x00168E9C` (under `0x0016D47C`) | models play their animations, 1 of 2: a clip starts and its tracks are bound | direct calls with the game's own models and clips | K6, K7 |
+| K19 | 2,068 | 4 | 0 | never | `0x00567588`, `0x0068FDFC`, `0x003FD364` | models play their animations, 2 of 2: the curves | the same, a clip read at every frame and between frames | K18 |
+K1 stops at `0x0016AAAC`, so its door reaches less than a calc; its cameras are compared by the camera op too. K7, K8
+and K10 to K14 are the same system as docs/effects.md, whose emitter update and particle start are ported. K16 to K19
+never ran: everything about them is read, not seen. K16's needs an area list from a stage's files, and no such stage was
+loaded here.
+
+### Not checked
+
+- A player's own scenes: the trace covers the first two scenes only, with no save, no input and no sound.
+- How the second scene's task and the threads that load it work, beyond that they ran.
+- Whether TaskRender's flags at +0x214 are ever set by later code.
+- What the 148 functions that did not run call through pointers.
+- What K11's, K12's and K14's kinds of particle look like. The kinds are the three emitter classes,
+  whose slot +0x10 is `0x003F43DC`, `0x003F4D34` and `0x003F5498`. K13's trails and K14's ribbon are read from the code:
+  a set of its own that keeps each particle's past places, and one strip through all of an emitter's particles.
+
+### The table
+
+"calc" is the first calc the function ran in (- when only a direct call from code that ran, or from one of these,
+reaches it); "from" is the caller nearest the calc.
+
+| story | address | bytes | subsystem | calc | from |
+|---|---|---|---|---|---|
+| K1 | 0014A5B8 | 28 | unknown | 1 | 0014B610 |
+| K1 | 0014B610 | 344 | unknown | 1 | 00000000 |
+| K1 | 003880E8 | 364 | unknown | 1 | 001312BC |
+| K1 | 003E23A4 | 80 | graphics-code | 1 | 0048E924 |
+| K1 | 003E27CC | 824 | graphics-code | 1 | 0048E924 |
+| K1 | 003E2E88 | 308 | graphics-code | 1 | 003E23A4 |
+| K1 | 003FB1D0 | 816 | unknown | 1 | 001312BC |
+| K1 | 00421398 | 184 | unknown | 1 | 003FB1D0 |
+| K1 | 0048A2C4 | 176 | unknown | 1 | 0048E924 |
+| K1 | 0048E924 | 408 | graphics-code | 1 | 00495670 |
+| K1 | 0049224C | 76 | engine | 1 | 001312BC |
+| K1 | 00492298 | 876 | engine | 1 | 003880E8 |
+| K1 | 00495670 | 56 | graphics-code | 1 | 003880E8 |
+| K1 | 00498470 | 164 | graphics-code | 1 | 003880E8 |
+| K1 | 004A3B14 | 20 | unknown | 1 | 004A7528 |
+| K1 | 004A7528 | 28 | unknown | 1 | 0014B610 |
+| K1 | 00520A8C | 188 | unknown | 1 | 0014B610 |
+| K1 | 0053AB8C | 380 | unknown | 1 | 001312BC |
+| K1 | 0055A3B0 | 24 | unknown | 1 | 001312BC |
+| K1 | 0055A3C8 | 20 | unknown | 1 | 001312BC |
+| K1 | 0055A3DC | 156 | unknown | 1 | 001312BC |
+| K1 | 0055A52C | 180 | unknown | 1 | 0055A3DC |
+| K1 | 00564688 | 68 | unknown | 1 | 0048E924 |
+| K1 | 0057D5C4 | 108 | unknown | 1 | 001312BC |
+| K1 | 0057EEA8 | 16 | unknown | 1 | 0057D5C4 |
+| K1 | 0058FBCC | 28 | unknown | 1 | 0055A3DC |
+| K1 | 003E2B04 | 868 | graphics-code | - | 0048E924 |
+| K1 | 004956A8 | 56 | graphics-code | - | 003880E8 |
+| K2 | 001312BC | 3836 | unknown | 1 | 0014B610 |
+| K2 | 0016AAAC | 1136 | unknown | 1 | 001312BC |
+| K2 | 0016D47C | 1348 | unknown | 137 | 002709CC |
+| K2 | 00232D34 | 524 | enemies | 137 | 001312BC |
+| K2 | 002709CC | 96 | unknown | 137 | 001312BC |
+| K2 | 00503F50 | 588 | unknown | 137 | 001312BC |
+| K2 | 0051E6AC | 36 | enemies | 137 | 002E3DF4 |
+| K2 | 0051E918 | 20 | enemies | 137 | 00503F50 |
+| K2 | 00233828 | 84 | enemies | 138 | 001312BC |
+| K2 | 00522E00 | 28 | unknown | 184 | 0016AAAC |
+| K2 | 005569BC | 24 | unknown | 184 | 0016AAAC |
+| K2 | 00556A04 | 40 | unknown | 184 | 0016AAAC |
+| K2 | 0016D37C | 256 | unknown | - | 0016D47C |
+| K2 | 0051E940 | 36 | enemies | - | 0016D47C |
+| K3 | 0012E878 | 448 | game-ui | 137 | 004AB57C |
+| K3 | 001310F4 | 136 | unknown | 137 | 001B9410 |
+| K3 | 00166488 | 68 | unknown | 137 | 0019ADE8 |
+| K3 | 00166720 | 1248 | unknown | 137 | 004AB57C |
+| K3 | 0019ADE8 | 356 | unknown | 137 | 004AB57C |
+| K3 | 001B9410 | 604 | unknown | 137 | 0014B610 |
+| K3 | 002C329C | 44 | unknown | 137 | 0014B610 |
+| K3 | 002E3DF4 | 1328 | unknown | 137 | 0014B610 |
+| K3 | 0049816C | 56 | engine | 137 | 0019ADE8 |
+| K3 | 004AB57C | 116 | unknown | 137 | 0014B610 |
+| K3 | 004C8F04 | 416 | unknown | 137 | 0014B610 |
+| K3 | 00520B48 | 60 | unknown | 137 | 0019ADE8 |
+| K3 | 00130B74 | 168 | unknown | 430 | 001B9410 |
+| K3 | 0053FF30 | 8 | unknown | 430 | 0019ADE8 |
+| K3 | 001684B8 | 1236 | unknown | - | 00166720 |
+| K3 | 002BFF00 | 296 | unknown | - | 00166720 |
+| K3 | 002C00A8 | 24 | unknown | - | 00166720 |
+| K3 | 002C0174 | 152 | unknown | - | 00166720 |
+| K3 | 002C020C | 136 | unknown | - | 00166720 |
+| K3 | 002FFDE8 | 472 | unknown | - | 002C329C |
+| K3 | 004077E4 | 156 | unknown | - | 002BFF00 |
+| K3 | 004D8A88 | 100 | enemies | - | 002FFDE8 |
+| K3 | 0053FF38 | 32 | unknown | - | 0053FF30 |
+| K3 | 005438EC | 48 | unknown | - | 00166720 |
+| K3 | 00568AA4 | 144 | unknown | - | 004077E4 |
+| K4 | 001B74C0 | 416 | unknown | 184 | 0016AAAC |
+| K4 | 0026F910 | 544 | unknown | 184 | 0016AAAC |
+| K4 | 0026FB60 | 192 | unknown | 184 | 0016AAAC |
+| K4 | 00270D04 | 248 | unknown | 184 | 0016AAAC |
+| K4 | 00273210 | 844 | unknown | 184 | 0016AAAC |
+| K4 | 002FEB78 | 144 | unknown | 184 | 0026FB60 |
+| K4 | 00567904 | 504 | unknown | 184 | 00270D04 |
+| K4 | 00567AFC | 1076 | unknown | 184 | 00270D04 |
+| K4 | 0026F16C | 392 | unknown | 731 | 001FFE2C |
+| K4 | 0026F8A4 | 44 | unknown | 731 | 0026F16C |
+| K4 | 0026F654 | 40 | unknown | 732 | 0026F910 |
+| K4 | 002FEC08 | 1120 | unknown | - | 001B74C0 |
+| K4 | 00352210 | 108 | unknown | - | 0026F910 |
+| K4 | 0049C154 | 128 | engine | - | 001B74C0 |
+| K4 | 004ACC38 | 88 | unknown | - | 00273210 |
+| K5 | 0012F880 | 104 | unknown | 430 | 004D033C |
+| K5 | 001710CC | 488 | unknown | 430 | 004D033C |
+| K5 | 001B7D64 | 220 | unknown | 430 | 002331F0 |
+| K5 | 002331F0 | 36 | enemies | 430 | 001312BC |
+| K5 | 00233450 | 144 | enemies | 430 | 001312BC |
+| K5 | 0026EEE0 | 528 | unknown | 430 | 004D033C |
+| K5 | 002C3EB4 | 484 | unknown | 430 | 00582014 |
+| K5 | 00330D80 | 24 | unknown | 430 | 001710CC |
+| K5 | 003A4060 | 112 | enemies | 430 | 002333F4 |
+| K5 | 004CEF4C | 460 | unknown | 430 | 001312BC |
+| K5 | 004CF600 | 224 | enemies | 430 | 00233450 |
+| K5 | 004CFA28 | 1280 | unknown | 430 | 001B7D64 |
+| K5 | 004D033C | 1224 | enemies | 430 | 001312BC |
+| K5 | 004ECF14 | 88 | enemies | 430 | 004CEF4C |
+| K5 | 00522C70 | 184 | unknown | 430 | 00588C58 |
+| K5 | 00522D28 | 180 | unknown | 430 | 00588C58 |
+| K5 | 005234B8 | 88 | unknown | 430 | 004D033C |
+| K5 | 0052FBA0 | 60 | unknown | 430 | 004CEF4C |
+| K5 | 005507F0 | 96 | unknown | 430 | 004D033C |
+| K5 | 00550954 | 72 | unknown | 430 | 004D033C |
+| K5 | 00581B24 | 52 | unknown | 430 | 00522C70 |
+| K5 | 00581C5C | 64 | unknown | 430 | 00522D28 |
+| K5 | 00582014 | 120 | unknown | 430 | 004ECF14 |
+| K5 | 00584150 | 88 | unknown | 430 | 004CEF4C |
+| K5 | 00588C58 | 72 | unknown | 430 | 004D033C |
+| K5 | 002330A4 | 84 | enemies | 431 | 001312BC |
+| K5 | 002333F4 | 92 | enemies | 431 | 001312BC |
+| K6 | 004CEAF0 | 1116 | unknown | 430 | 001B9410 |
+| K6 | 00676BF4 | 804 | unknown | 846 | 004CEAF0 |
+| K6 | 006772EC | 1036 | unknown | 846 | 00676BF4 |
+| K6 | 0051E5F8 | 180 | enemies | - | 004CEAF0 |
+| K6 | 0051E8AC | 108 | enemies | - | 0051E5F8 |
+| K6 | 00676F18 | 980 | unknown | - | 004CEAF0 |
+| K6 | 006776F8 | 1176 | unknown | - | 00676F18 |
+| K6 | 00677B90 | 1116 | unknown | - | 00676BF4 |
+| K6 | 00677FEC | 1292 | unknown | - | 00676F18 |
+| K7 | 003524B0 | 252 | enemies | 430 | 004C8F04 |
+| K7 | 004A1860 | 396 | unknown | 430 | 004A1F20 |
+| K7 | 004A1CC8 | 20 | unknown | 430 | 003524B0 |
+| K7 | 004A1F20 | 172 | enemies | 430 | 003524B0 |
+| K7 | 001107D8 | 112 | graphics-code | 730 | 004A1860 |
+| K7 | 00110DF0 | 248 | graphics-code | 730 | 001107D8 |
+| K7 | 00111008 | 108 | graphics-code | 730 | 001107D8 |
+| K7 | 00111188 | 288 | graphics-code | 730 | 00110DF0 |
+| K7 | 001112A8 | 100 | graphics-code | 730 | 00110DF0 |
+| K7 | 001113A0 | 288 | graphics-code | 730 | 004A2934 |
+| K7 | 0035229C | 12 | enemies | 730 | 00111188 |
+| K7 | 003522A8 | 520 | enemies | 730 | 0035229C |
+| K7 | 003E6DD4 | 396 | graphics-code | 730 | 004A2934 |
+| K7 | 00491D78 | 264 | engine | 730 | 004A323C |
+| K7 | 004A2934 | 1000 | unknown | 730 | 004A1F20 |
+| K7 | 004A323C | 1220 | unknown | 730 | 004A2934 |
+| K7 | 0010DBB4 | 8 | graphics-code | - | 00169A80 |
+| K7 | 0010DBBC | 176 | graphics-code | - | 0010DBB4 |
+| K7 | 0010F958 | 24 | unknown | - | 0010DBBC |
+| K7 | 0010F970 | 60 | unknown | - | 0010F958 |
+| K7 | 0010FD9C | 740 | unknown | - | 0010F970 |
+| K7 | 001102AC | 108 | graphics-code | - | 0010F970 |
+| K7 | 00110848 | 104 | graphics-code | - | 004A1860 |
+| K7 | 0011130C | 148 | graphics-code | - | 00110DF0 |
+| K7 | 00111C58 | 592 | graphics-code | - | 0011130C |
+| K7 | 003E6F60 | 240 | graphics-code | - | 004A2934 |
+| K7 | 003F7FA0 | 16 | unknown | - | 004A2934 |
+| K7 | 003F7FB0 | 316 | unknown | - | 003F7FA0 |
+| K7 | 004A6694 | 104 | unknown | - | 003522A8 |
+| K8 | 00111AA0 | 440 | graphics-code | 730 | 004A2934 |
+| K8 | 00111F1C | 816 | unknown | 730 | 00111AA0 |
+| K8 | 00112394 | 180 | unknown | 730 | 00111F1C |
+| K8 | 00112448 | 128 | unknown | 730 | 00111F1C |
+| K8 | 001124C8 | 2148 | unknown | 730 | 00111F1C |
+| K8 | 00112D2C | 64 | unknown | 730 | 00111F1C |
+| K8 | 00112F74 | 152 | sdk/system | 730 | 001124C8 |
+| K8 | 0011307C | 120 | sdk/system | 730 | 001124C8 |
+| K8 | 001130F4 | 460 | sdk/system | 730 | 001124C8 |
+| K8 | 001132C0 | 12 | sdk/system | 730 | 001124C8 |
+| K8 | 001132CC | 28 | sdk/system | 730 | 001124C8 |
+| K8 | 00113A34 | 1272 | sdk/system | 730 | 001124C8 |
+| K8 | 00113F2C | 480 | sdk/system | 730 | 001130F4 |
+| K8 | 00112EA0 | 152 | sdk/system | - | 001124C8 |
+| K8 | 00112F38 | 48 | sdk/system | - | 001124C8 |
+| K8 | 00112F68 | 12 | sdk/system | - | 001124C8 |
+| K8 | 0011300C | 112 | sdk/system | - | 001124C8 |
+| K9 | 001FFE2C | 1136 | unknown | 730 | 004A2934 |
+| K9 | 0020029C | 212 | unknown | 730 | 004A2828 |
+| K9 | 00351FC0 | 116 | unknown | 730 | 0020029C |
+| K9 | 003E6D64 | 112 | engine | 730 | 001FFE2C |
+| K9 | 004A2828 | 268 | unknown | 730 | 004A2934 |
+| K9 | 003EEF88 | 160 | graphics-code | 731 | 001FFE2C |
+| K9 | 0016BCBC | 840 | unknown | - | 00352034 |
+| K9 | 0016C004 | 84 | unknown | - | 00351FC0 |
+| K9 | 0016C0FC | 716 | unknown | - | 00352034 |
+| K9 | 0016C3C8 | 100 | unknown | - | 00351FC0 |
+| K9 | 00352034 | 244 | unknown | - | 004C8F04 |
+| K10 | 003ED794 | 1016 | graphics-code | 730 | 003F43DC |
+| K10 | 003EF244 | 184 | graphics-code | 730 | 003F43DC |
+| K10 | 003F0080 | 1624 | unknown | 730 | 003F43DC |
+| K10 | 003F43DC | 272 | unknown | 730 | 003F8250 |
+| K10 | 003F6E84 | 60 | unknown | 730 | 003F0080 |
+| K10 | 003F8250 | 544 | unknown | 730 | 002E3DF4 |
+| K10 | 003F8518 | 84 | unknown | 730 | 003F0080 |
+| K10 | 005647D4 | 248 | unknown | 730 | 003F0080 |
+| K10 | 003EF924 | 1884 | sdk/system | - | 003F43DC |
+| K10 | 003F13CC | 620 | unknown | - | 003F43DC |
+| K10 | 003F41F8 | 172 | unknown | - | 003EF924 |
+| K10 | 003F6B40 | 708 | unknown | - | 003EF924 |
+| K10 | 003F8470 | 144 | unknown | - | 003F8250 |
+| K11 | 003EAA08 | 128 | graphics-code | 730 | 003EDE3C |
+| K11 | 003F0A54 | 1892 | unknown | 730 | 003F5498 |
+| K11 | 003F5494 | 4 | unknown | 730 | 003F8250 |
+| K11 | 003F5498 | 668 | unknown | 730 | 003F8250 |
+| K11 | 003F6A10 | 16 | unknown | 730 | 003F5498 |
+| K11 | 003F6A20 | 108 | unknown | 730 | 003F6A10 |
+| K11 | 003F6A8C | 180 | unknown | 730 | 003F6A10 |
+| K11 | 003EB564 | 472 | graphics-code | - | 003EDE3C |
+| K11 | 003EBB60 | 428 | graphics-code | - | 003EDE3C |
+| K11 | 003EBD0C | 168 | graphics-code | - | 003EDE3C |
+| K11 | 003EBDB4 | 132 | graphics-code | - | 003EDE3C |
+| K11 | 003EC100 | 460 | graphics-code | - | 003EDE3C |
+| K11 | 003ECC68 | 288 | graphics-code | - | 003EDE3C |
+| K11 | 003EDE3C | 1292 | graphics-code | - | 003F5498 |
+| K11 | 003F17EC | 624 | unknown | - | 003F5498 |
+| K12 | 003EDB8C | 688 | graphics-code | - | 003F4D34 |
+| K12 | 003F06D8 | 892 | unknown | - | 003F4D34 |
+| K12 | 003F167C | 368 | unknown | - | 003F4D34 |
+| K12 | 003F4A48 | 748 | unknown | - | 003F8250 |
+| K12 | 003F4D34 | 252 | unknown | - | 003F8250 |
+| K13 | 003F4E98 | 1532 | unknown | 730 | 003F5498 |
+| K13 | 003F58E8 | 2548 | unknown | 730 | 003F4E98 |
+| K13 | 003F1AB8 | 1748 | unknown | - | 003F5498 |
+| K13 | 003F2234 | 400 | unknown | - | 003F1AB8 |
+| K13 | 003F2E98 | 704 | unknown | - | 003F1AB8 |
+| K14 | 003EF31C | 1544 | graphics-code | 730 | 003F5734 |
+| K14 | 003F5734 | 436 | unknown | 730 | 003F8250 |
+| K14 | 005648DC | 8 | unknown | 730 | 003E90EC |
+| K14 | 003ED284 | 1296 | graphics-code | - | 003F5734 |
+| K14 | 003F1234 | 408 | unknown | - | 003F5734 |
+| K14 | 003F23C4 | 2772 | unknown | - | 003F5498 |
+| K14 | 003F31AC | 796 | unknown | - | 003F23C4 |
+| K15 | 004A6354 | 444 | unknown | 430 | 004A6784 |
+| K15 | 004A66FC | 20 | unknown | 430 | 003524B0 |
+| K15 | 004A6784 | 72 | enemies | 430 | 003524B0 |
+| K15 | 004A67CC | 124 | unknown | 430 | 004A6784 |
+| K15 | 004A6DE0 | 96 | unknown | 430 | 004A67CC |
+| K15 | 004A6E40 | 480 | unknown | 430 | 004A67CC |
+| K15 | 0010F9AC | 412 | unknown | - | 0010DBBC |
+| K15 | 00110080 | 76 | graphics-code | - | 004A6354 |
+| K15 | 001100CC | 76 | graphics-code | 899 | 004A6354 |
+| K15 | 00110118 | 196 | graphics-code | - | 004A6354 |
+| K15 | 001101DC | 104 | graphics-code | - | 004A6354 |
+| K15 | 00110244 | 104 | graphics-code | - | 004A6354 |
+| K15 | 00110318 | 108 | graphics-code | - | 0010F9AC |
+| K15 | 001108B0 | 216 | graphics-code | - | 00110080 |
+| K15 | 00110988 | 312 | graphics-code | 899 | 001100CC |
+| K15 | 00110AC0 | 44 | graphics-code | - | 00110118 |
+| K15 | 00110AEC | 88 | graphics-code | 899 | 00110080 |
+| K15 | 00110EE8 | 184 | graphics-code | 899 | 00110988 |
+| K15 | 00110FA0 | 104 | graphics-code | 899 | 00110988 |
+| K15 | 001118B8 | 64 | graphics-code | 899 | 004A6DE0 |
+| K15 | 0014E640 | 48 | unknown | 899 | 0029788C |
+| K15 | 0014F0F8 | 1012 | unknown | - | 0019A4D4 |
+| K15 | 0019A020 | 540 | unknown | - | 0019A4D4 |
+| K15 | 0019A4D4 | 472 | unknown | 899 | 004A7058 |
+| K15 | 0019A6DC | 156 | unknown | - | 0014F0F8 |
+| K15 | 001DF624 | 84 | sound-lib | - | 0019A020 |
+| K15 | 001DF8F8 | 88 | sound-lib | - | 0019A4D4 |
+| K15 | 001E01A8 | 28 | sound-lib | - | 0019A020 |
+| K15 | 001E02B4 | 72 | sound-lib | - | 0019A020 |
+| K15 | 0029788C | 96 | unknown | 899 | 004A7058 |
+| K15 | 004A7058 | 364 | unknown | 899 | 004A6E40 |
+| K15 | 004A71C4 | 240 | unknown | - | 004A6E40 |
+| K15 | 00527794 | 136 | enemies | - | 0014F0F8 |
+| K15 | 00569834 | 80 | unknown | - | 0014F0F8 |
+| K15 | 0056B544 | 232 | unknown | - | 0056D3EC |
+| K15 | 0056D3E4 | 8 | unknown | 899 | 00587FCC |
+| K15 | 0056D3EC | 32 | unknown | - | 0056D3E4 |
+| K15 | 005819C8 | 64 | unknown | - | 004A6E40 |
+| K15 | 005881C8 | 92 | unknown | - | 0019A020 |
+| K15 | 00588354 | 68 | unknown | - | 0014F0F8 |
+| K16 | 00130134 | 44 | unknown | - | 0016B5B8 |
+| K16 | 001696F8 | 680 | unknown | - | 0027033C |
+| K16 | 0016A7E8 | 144 | unknown | - | 00271AB8 |
+| K16 | 0016B5B8 | 160 | unknown | - | 00273210 |
+| K16 | 0016B8DC | 180 | unknown | - | 0016B5B8 |
+| K16 | 001B6F24 | 332 | unknown | - | 0016B5B8 |
+| K16 | 001DD0C0 | 8 | player | - | 0016B8DC |
+| K16 | 001DD0C8 | 272 | player | - | 001DD0C0 |
+| K16 | 0027033C | 932 | unknown | - | 00271D94 |
+| K16 | 00270784 | 32 | unknown | - | 00271D94 |
+| K16 | 002707A4 | 212 | unknown | - | 0027033C |
+| K16 | 00271AB8 | 732 | unknown | - | 00273210 |
+| K16 | 00271D94 | 916 | unknown | - | 00273210 |
+| K16 | 00272C20 | 416 | unknown | - | 00273210 |
+| K16 | 0027355C | 852 | unknown | - | 00273210 |
+| K16 | 002D4194 | 28 | unknown | - | 001DD0C8 |
+| K16 | 004CE7F4 | 16 | unknown | - | 001DD0C8 |
+| K16 | 004CF51C | 148 | unknown | - | 00130134 |
+| K16 | 004D012C | 8 | unknown | - | 001DD0C8 |
+| K17 | 00270954 | 120 | unknown | - | 002709CC |
+| K17 | 003CC288 | 680 | sdk/system | - | 00564B90 |
+| K17 | 003FA428 | 144 | unknown | - | 004D033C |
+| K17 | 003FB5B0 | 424 | unknown | - | 003FBA70 |
+| K17 | 003FB758 | 428 | unknown | - | 003FBA70 |
+| K17 | 003FB904 | 364 | unknown | - | 003FBA70 |
+| K17 | 003FBA70 | 536 | unknown | - | 003FA428 |
+| K17 | 003FBD28 | 356 | unknown | - | 003FBA70 |
+| K17 | 003FBEE8 | 1000 | unknown | - | 00564B90 |
+| K17 | 0049EE1C | 104 | engine | - | 00504804 |
+| K17 | 00504804 | 744 | unknown | - | 00503F50 |
+| K17 | 0051E92C | 20 | enemies | - | 00504804 |
+| K17 | 00564B90 | 132 | unknown | - | 00503F50 |
+| K17 | 00590B1C | 560 | unknown | - | 003FBEE8 |
+| K18 | 00168E9C | 1116 | unknown | - | 0016D47C |
+| K18 | 00169344 | 692 | unknown | - | 00169A80 |
+| K18 | 00169A80 | 1452 | unknown | - | 0016D47C |
+| K18 | 003FAEF8 | 124 | unknown | - | 00169344 |
+| K18 | 00566F70 | 304 | unknown | - | 00567F30 |
+| K18 | 00567F30 | 312 | unknown | - | 00168E9C |
+| K18 | 005680A0 | 288 | unknown | - | 006905DC |
+| K18 | 006784F8 | 380 | unknown | - | 00678674 |
+| K18 | 00678674 | 148 | unknown | - | 00168E9C |
+| K18 | 0068FC18 | 256 | unknown | - | 005680A0 |
+| K18 | 0068FD18 | 228 | unknown | - | 005680A0 |
+| K18 | 006905DC | 416 | unknown | - | 00168E9C |
+| K18 | 0069077C | 864 | unknown | - | 00168E9C |
+| K18 | 00690ADC | 428 | unknown | - | 006905DC |
+| K18 | 00690F94 | 608 | unknown | - | 0069077C |
+| K18 | 006912A8 | 372 | unknown | - | 0069077C |
+| K19 | 003FD364 | 824 | unknown | - | 0068FDFC |
+| K19 | 005670D8 | 192 | unknown | - | 0068FDFC |
+| K19 | 00567588 | 52 | unknown | - | 00168E9C |
+| K19 | 0068FDFC | 1000 | unknown | - | 00567588 |
