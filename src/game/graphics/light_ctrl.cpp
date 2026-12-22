@@ -317,12 +317,17 @@ void LightCtrl::enterSleep() {
     m6C = 0.0f;
 }
 
-void LightCtrl::executeSleep() { notPorted(0x0026F4D8); }
+// 0x0026F4D8: the flag at +0x71 set again in the state's first two frames (a signed compare of the frame count).
+void LightCtrl::executeSleep() {
+    if (static_cast<int32_t>(state.count) <= 1)
+        m71 = 1;
+}
+
 void LightCtrl::enterFadeIn() { notPorted(0x0026F81C); }
 void LightCtrl::executeFadeIn() { notPorted(0x0026F550); }
-void LightCtrl::enterLoop() { notPorted(0x0026F788); }
+void LightCtrl::enterLoop() {}   // 0x0026F788: bx lr
 void LightCtrl::executeLoop() { notPorted(0x0026FCC0); }
-void LightCtrl::enterFadeOut() { notPorted(0x0026F8D0); }
+void LightCtrl::enterFadeOut() {}   // 0x0026F8D0: bx lr
 void LightCtrl::executeFadeOut() { notPorted(0x0026F67C); }
 void LightCtrl::enterManual() { notPorted(0x0026F8A4); }
 void LightCtrl::executeManual() { notPorted(0x0026F654); }

@@ -81,7 +81,7 @@ Caveats: labels follow a function's own evidence or its neighbors', so a wrong d
 
 ## What we have ported
 
-From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **4123 functions, 485.29 KB of 5704 KB (8.51%); 123 functions, 16.44 KB replaced; 5202.5 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
+From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **4116 functions, 485.20 KB of 5704 KB (8.51%); 130 functions, 16.53 KB replaced; 5202.5 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
 
 **The rule:** a story that ports a function fills `docs/ported.tsv` in the same commit (address, `full`, where, the ledger test names, story) and runs `python3 tools/port_progress.py --fill`. Full means every branch is reproduced and checked; one branch, one table or one piece of a function is `partial` with what is missing. Our platform code that does an SDK function's job differently is `replacement`: counted apart as replaced, never as ported, and not as work left. A check-in's size is the KB of the story's `full` rows (`tools/port_progress.py --stories`).
 
@@ -90,7 +90,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | Story | Functions | KB |
 |---|---:|---:|
 | ALBW-102 | 3 | 0.42 |
-| ALBW-103 | 65 | 1.43 |
+| ALBW-103 | 64 | 1.41 |
 | ALBW-104 | 6 | 0.53 |
 | ALBW-110 | 26 | 5.46 |
 | ALBW-112 | 19 | 2.23 |
@@ -196,6 +196,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-273 | 28 | 5.27 |
 | ALBW-274 | 17 | 3.82 |
 | ALBW-281 | 12 | 2.55 |
+| ALBW-290 | 3 | 0.03 |
 | ALBW-63 | 2 | 0.70 |
 | ALBW-66 | 15 | 3.46 |
 | ALBW-67 | 8 | 1.02 |
@@ -206,7 +207,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-78 | 2 | 0.49 |
 | ALBW-79 | 1 | 0.41 |
 | ALBW-80 | 1 | 0.22 |
-| ALBW-88 | 2236 | 33.13 |
+| ALBW-88 | 2227 | 33.03 |
 | ALBW-88, ALBW-259 | 1 | 0.04 |
 | ALBW-93 | 7 | 0.51 |
 | ALBW-98 | 16 | 0.71 |
@@ -269,5 +270,5 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `00660BA4` | src/game/common/state_mgr.h albw::StateMgr::changeState (the light's) | ported whole as the template; checked only from no state to state 0 with its enter handler: the exit call and the timeline (0x0010BEB4, not ported) are not reached |
 | `0065EDC8` | src/game/common/state_mgr.h albw::StateMgr::changeState (the screen capture's) | ported whole as the template; checked here only from no state, with no logger and a virtual enter handler (the waivers in the test) |
 
-**Not marked, not checked:** other game addresses appear in comments of our code (the saves and Play Coin files, the message, font, layout and region readers, the pan curve byte table 0x4140E4 inside 0x414038); they are read, tested by C++ tests or carry a FIX, and none has a differential run of the whole function or a recorded check of every path, so none is counted. **Replacements:** 123 functions (16.44 KB) are SDK or hardware code that our platform layer does differently (`docs/platform-replacements.md`): their rows in `docs/ported.tsv` say what answers each, and the headline counts them as replaced, apart from ported and from what is left.
+**Not marked, not checked:** other game addresses appear in comments of our code (the saves and Play Coin files, the message, font, layout and region readers, the pan curve byte table 0x4140E4 inside 0x414038); they are read, tested by C++ tests or carry a FIX, and none has a differential run of the whole function or a recorded check of every path, so none is counted. **Replacements:** 130 functions (16.53 KB) are SDK or hardware code that our platform layer does differently (`docs/platform-replacements.md`): their rows in `docs/ported.tsv` say what answers each, and the headline counts them as replaced, apart from ported and from what is left.
 

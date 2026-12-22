@@ -7,16 +7,16 @@ namespace albw {
 
 namespace {
 
-// The file system when none is set: each call stops the program at the SDK function it stands for.
+// The file system when none is set: each call stops the program (noLibrary) at the SDK function it stands for.
 class NoRomFileSystem final : public RomFileSystem {
 public:
-    uint32_t openDirectory(uint32_t*, const char16_t*) override { notPorted(0x003C8AF8); }
-    void closeDirectory(uint32_t) override { notPorted(0x003C8AB4); }
-    uint32_t openFile(uint32_t*, const char16_t*, uint32_t) override { notPorted(0x003C8874); }
-    uint32_t read(FsFile*, int32_t*, void*, uint32_t) override { notPorted(0x003C9C94); }
-    uint32_t getSize(uint32_t, int64_t*) override { notPorted(0x003C8ACC); }
-    uint32_t flush(FsFile*) override { notPorted(0x003C8BA4); }
-    void close(uint32_t) override { notPorted(0x003C8BD8); }
+    uint32_t openDirectory(uint32_t*, const char16_t*) override { noLibrary(0x003C8AF8, "ROM file system"); }
+    void closeDirectory(uint32_t) override { noLibrary(0x003C8AB4, "ROM file system"); }
+    uint32_t openFile(uint32_t*, const char16_t*, uint32_t) override { noLibrary(0x003C8874, "ROM file system"); }
+    uint32_t read(FsFile*, int32_t*, void*, uint32_t) override { noLibrary(0x003C9C94, "ROM file system"); }
+    uint32_t getSize(uint32_t, int64_t*) override { noLibrary(0x003C8ACC, "ROM file system"); }
+    uint32_t flush(FsFile*) override { noLibrary(0x003C8BA4, "ROM file system"); }
+    void close(uint32_t) override { noLibrary(0x003C8BD8, "ROM file system"); }
 };
 
 NoRomFileSystem gNoRomFileSystem;

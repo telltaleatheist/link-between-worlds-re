@@ -120,6 +120,8 @@ docs/render-task.md) on the original's side of startup_run.py, after main and th
   'rlword i to from' the light set's record i (the first light's first list's copy i's source) given its word at
                      `from` at `to` too (ours: its relocation and binding with it); 'rlbyte i off v' its byte set;
                      'rlname i k v' its name's byte k set: all before a light is set up again ('rlredo')
+  'rlstate k h n f'  the singleton's light k's frame count (+0x0C) set to n and +0x71 to f, then its state handler h: 0 executeSleep
+                     (0x0026F4D8), 1 enterLoop (0x0026F788), 2 enterFadeOut (0x0026F8D0); the light and what it holds
   'rlredo'           a light made in the task's heap (0x0010BAB4, 0x0026FCE8) and set up from the light set
                      (0x0026F2F4): its address; the light, what it made, the records' words it wrote and 0x0070BA40
   'rlblend k t d s'  0x002FF068 on two 0x70-byte blocks of the task's heap holding d and s (0x6C bytes each, the
@@ -167,7 +169,7 @@ import startup_sound
 
 OPS = ('rtask', 'rprep', 'rpwire', 'rinst', 'rmk', 'rvp', 'rslot', 'rmt', 'rpos', 'rtgt', 'rvram', 'rcur', 'rhold', 'rreset', 'rtab',
        'rsym', 'runi', 'rfind', 'rfill', 'rgx', 'rsing', 'rcfg', 'rm1c', 'rcull', 'rsleep', 'rpskip', 'rasset', 'rdata', 'renv', 'rsw', 'rclr', 'rfset', 'rdef', 'rlcut', 'rlight', 'rlbuf', 'rlent', 'rltab', 'rcam', 'rshd', 'rnames', 'rgrp', 'rload', 'rshw',
-       'rlword', 'rlbyte', 'rlname', 'rlredo', 'rlblend', 'rlyo', 'rlyt', 'rarc', 'rshb', 'rlytn',
+       'rlword', 'rlbyte', 'rlname', 'rlredo', 'rlstate', 'rlblend', 'rlyo', 'rlyt', 'rarc', 'rshb', 'rlytn',
        'rtop', 'rfont', 'rpause', 'r850', 'r898', 'rpage', 'rshow', 'rff', 'rgui',
        'rbuf', 'rmsg', 'rpset', 'rtset', 'rproj', 'rtxt', 'rtree', 'rput')
 SINGLETON, MAKE_SINGLETON = 0x0070B960, 0x0012F77C
@@ -286,8 +288,8 @@ STOPS = [0x00387E0C, 0x00387D10, 0x00300780, 0x0030059C, 0x00270920, 0x00272DC0,
          # the layout archives' factory's resource (0x006892D0, its newResource_; ALBW-280)
          0x006892D0,
          # the lights' state handlers not ported (light_ctrl.cpp)
-         0x0026F4D8, 0x0026F81C, 0x0026F550, 0x0026F788, 0x0026FCC0, 0x0026F8D0, 0x0026F67C, 0x0026F8A4,
-         0x0026F654]
+         0x0026F81C, 0x0026F550, 0x0026FCC0, 0x0026F67C, 0x0026F8A4, 0x0026F654]
+LIGHT_HANDLERS = [0x0026F4D8, 0x0026F788, 0x0026F8D0]   # 'rlstate': executeSleep, enterLoop, enterFadeOut
 LIGHT, MAKE_LIGHT, LIGHT_LOOP, LIGHT_NEXT = 0x0070BB18, 0x0016B550, 0x0016CD58, 0x0016CE10
 ID_GUARD, IDENTITY = 0x007270F4, 0x007AF2A4
 IDENTITIES = [(0x007270F8, (0x007AF2D4, 0x40)), (ID_GUARD, (IDENTITY, 0x30))]   # each guard and its matrix
@@ -1210,6 +1212,17 @@ class RenderOps:
         if kind == 'rlname':
             rec = self._light_record(int(words[0], 16))
             o.o.write(o.u32(rec) + int(words[1], 16), bytes([int(words[2], 16)]))
+            return '-', [], False
+        if kind == 'rlstate':
+            light = o.u32(o.u32(LIGHT) + 0xF9C + 4 * int(words[0], 16))
+            o.o.write(light + 0xC, struct.pack('<I', int(words[2], 16)))
+            o.o.write(light + 0x71, bytes([int(words[3], 16)]))
+            self.watch.start()   # not cleared, as 'renv': the light's bytes stay marked as 'rlight' wrote them
+            try:
+                o.call(LIGHT_HANDLERS[int(words[1], 16)], [light], budget=PREPARE_BUDGET)
+            finally:
+                self.watch.stop()
+            o.bl = block_compare.blocks_line(o.o, self.watch, self._one_light(o, light))
             return '-', [], False
         if kind == 'rlredo':
             lights = o.u32(o.u32(o.u32(LIGHT) + 0xF9C))   # the light set: the first light's first list's +0x4C

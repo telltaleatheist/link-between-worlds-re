@@ -140,6 +140,7 @@ def _each(c):
         c.check(v['addresses'] == 'look' and 'src/f.cpp:1' in out, 'a 3DS address as data is a look')
         for text, what in (('// was at 0x00412345\n', 'a comment'), ('int x; /* 0x00412345 */\n', 'a block comment'),
                            ('albw::notPorted(0x00412345);\n', 'notPorted'), ('albw::originalFaults(0x00412345, "x");\n', 'originalFaults'),
+                           ('albw::noLibrary(0x00412345, "sound library");\n', 'noLibrary'),
                            ('const char* s = "// 0x0"; int y = 0x10;\n', 'a small number'),
                            ('constexpr uint32_t kSize = 0x00000100;\n', 'a named constant of a small number'),
                            ('constexpr uint32_t kHeap = 0x00800000;\n', 'a constant just past the range'),

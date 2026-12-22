@@ -13,6 +13,7 @@
 
 #include "../../src/platform/input/pad_input.h"
 #include "../../src/platform/input/stick_repeat.h"
+#include "../../src/platform/input/game_input_library.h"
 #include "../native/quiet_faults.h"
 
 using namespace albw_input;
@@ -415,6 +416,24 @@ static void test_config() {
     CHECK(!problems.empty() && s.keyboard["b"] == std::vector<std::string>{"Space"}, "a broken line is reported, the rest read");
 }
 
+// The game's nn::hid on the PC: what it answers where the 3DS reads the HID layer's shared state (0x003CD750), the
+// touch panel and the accelerometer, and the pad read from the step's kept state.
+static void test_game_library() {
+    albw_input::GameInputLibrary lib;
+    const albw::PadSystemState state = lib.padSystemState();
+    CHECK(state.at7258EB == 0 && state.at71483A == 0 && state.at714859 == 0,
+          "the system state stops nothing: the pad read goes on and keeps its status");
+    albw::TouchPanelStatus touch = {1, 2, 3};
+    CHECK(lib.readTouchPanel(nullptr, &touch) && touch.x == 0 && touch.y == 0 && touch.touch == 0,
+          "the touch panel reads untouched");
+    CHECK(!lib.readAccelerometer(nullptr, nullptr), "the accelerometer gives nothing");
+    albw::PadStatus pad = {};
+    pad.hold = 0xFFFF;
+    CHECK(lib.readPadEntries(nullptr, &pad, 0) == 0 && pad.hold == 0xFFFF, "no entries asked: none read");
+    CHECK(lib.readPadEntries(nullptr, &pad, 1) == 1 && pad.hold == 0 && pad.stickX == 0,
+          "before a pump: one entry, nothing held");
+}
+
 int main(int argc, char** argv) {
     albw_test::installQuietFaults();   // a fault ends the program with its code, never by a signal
     struct T { const char* name; void (*fn)(); };
@@ -430,6 +449,7 @@ int main(int argc, char** argv) {
         {"config", test_config},
         {"both_sticks", test_both_sticks},
         {"stick_repeat", test_stick_repeat},
+        {"game_library", test_game_library},
     };
     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
     SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI, "0");

@@ -26,6 +26,15 @@ void notPorted(uint32_t address) {
     stopProgram(kExitNotPorted, line);
 }
 
+void noLibrary(uint32_t address, const char* what) {
+    if (sStopHook)
+        sStopHook(address, false);
+    char line[120];
+    std::snprintf(line, sizeof line, "no %s set: the game's call to 0x%08X has nothing to answer it", what,
+                  static_cast<unsigned>(address));
+    stopProgram(kExitNoLibrary, line);
+}
+
 void originalFaults(uint32_t address, const char* what) {
     if (sStopHook)
         sStopHook(address, true);

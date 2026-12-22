@@ -7,22 +7,24 @@ namespace albw {
 
 namespace {
 
-// The file system when none is set: each call stops the program at the SDK function it stands for.
+// The file system when none is set: each call stops the program (noLibrary) at the SDK function it stands for.
 class NoFileSystem final : public SaveFileSystem {
 public:
-    uint32_t mount(const char*) override { notPorted(0x003C7BAC); }
-    uint32_t format(uint32_t, uint32_t, bool) override { notPorted(0x003C7C84); }
-    uint32_t commit(const char*) override { notPorted(0x003C7C28); }
-    uint32_t openStream(FsFile*, const char*, bool) override { notPorted(0x003C7D28); }
-    uint32_t openFile(uint32_t*, const char16_t*, uint32_t) override { notPorted(0x003C8874); }
-    uint32_t createFile(const char16_t*, int64_t) override { notPorted(0x003C89CC); }
-    uint32_t deleteFile(const char16_t*) override { notPorted(0x003C8A48); }
-    uint32_t read(FsFile*, int32_t*, void*, uint32_t) override { notPorted(0x003C9C94); }
-    uint32_t write(FsFile*, int32_t*, const void*, uint32_t, bool) override { notPorted(0x003C9DCC); }
-    uint32_t seek(FsFile*, int64_t, uint32_t) override { notPorted(0x003C9D1C); }
-    uint32_t flush(FsFile*) override { notPorted(0x003C8BA4); }
-    void close(uint32_t) override { notPorted(0x003C8BD8); }
-    void checkReady() override { notPorted(0x003C9BCC); }
+    uint32_t mount(const char*) override { noLibrary(0x003C7BAC, "save file system"); }
+    uint32_t format(uint32_t, uint32_t, bool) override { noLibrary(0x003C7C84, "save file system"); }
+    uint32_t commit(const char*) override { noLibrary(0x003C7C28, "save file system"); }
+    uint32_t openStream(FsFile*, const char*, bool) override { noLibrary(0x003C7D28, "save file system"); }
+    uint32_t openFile(uint32_t*, const char16_t*, uint32_t) override { noLibrary(0x003C8874, "save file system"); }
+    uint32_t createFile(const char16_t*, int64_t) override { noLibrary(0x003C89CC, "save file system"); }
+    uint32_t deleteFile(const char16_t*) override { noLibrary(0x003C8A48, "save file system"); }
+    uint32_t read(FsFile*, int32_t*, void*, uint32_t) override { noLibrary(0x003C9C94, "save file system"); }
+    uint32_t write(FsFile*, int32_t*, const void*, uint32_t, bool) override {
+        noLibrary(0x003C9DCC, "save file system");
+    }
+    uint32_t seek(FsFile*, int64_t, uint32_t) override { noLibrary(0x003C9D1C, "save file system"); }
+    uint32_t flush(FsFile*) override { noLibrary(0x003C8BA4, "save file system"); }
+    void close(uint32_t) override { noLibrary(0x003C8BD8, "save file system"); }
+    void checkReady() override { noLibrary(0x003C9BCC, "save file system"); }
 };
 
 NoFileSystem gNoFileSystem;

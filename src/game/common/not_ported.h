@@ -13,14 +13,21 @@ constexpr int kExitNotPorted = 90;        // notPorted
 constexpr int kExitOriginalFaults = 91;   // originalFaults
 constexpr int kExitGameStopped = 92;      // sdk::panic, the game's own fatal stop
 constexpr int kExitAllThreadsWait = 94;   // sdk::kernel: every game thread waits for ever (the 3DS hangs)
+constexpr int kExitNoLibrary = 95;        // noLibrary
 
 [[noreturn]] void notPorted(uint32_t address);
 
-// Called by notPorted and originalFaults with the address (and whether the original faults there) before the program
-// ends; none by default. The tests' program reads what was made up to a stop with it (tests/objects/startup_cli.cpp);
-// it must return.
+// Called by notPorted, noLibrary and originalFaults with the address (and whether the original faults there) before
+// the program ends; none by default. The tests' program reads what was made up to a stop with it
+// (tests/objects/startup_cli.cpp); it must return.
 using StopHook = void (*)(uint32_t address, bool faults);
 void setStopHook(StopHook hook);
+
+// Where the game calls a 3DS library or SDK function through one of our platform interfaces (the sound and input
+// libraries, Play Coins, the ROM and save file systems) and no platform library is set: the stand-in each interface
+// keeps for that case stops, naming the library and the function (`what`: "sound library" and the like). The
+// function may well be ported or replaced; nothing was set to answer it.
+[[noreturn]] void noLibrary(uint32_t address, const char* what);
 
 // Where the original writes through a null pointer (and so the console faults): ours stops with the instruction's
 // address and what was missing (FIX (A), docs/fixes.md).

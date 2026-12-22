@@ -267,6 +267,7 @@ static void test_gamesound_system() {
     Opened o;
     snd::SystemParams params;
     CHECK(o.lib.systemWorkSize(params) == GameSoundLibrary::kWorkSize, "the work asked for is the library's own size");
+    CHECK(o.lib.userWorkSize(params) == GameSoundLibrary::kWorkSize, "the user work asked for (0x0040854C) is the same size");
     CHECK(!o.lib.systemStarted() && o.started == 0, "not started before");
     o.lib.startSystem(params, nullptr, GameSoundLibrary::kWorkSize);
     CHECK(o.lib.systemStarted() && o.started == 1, "the sound system's start starts the device");

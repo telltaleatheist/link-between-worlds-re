@@ -34,7 +34,9 @@ FUNCTIONS = [(0x0016B550, 104), (0x0016C9B0, 1264), (0x003F9B70, 1212), (0x003FA
              (0x003FC2D0, 40), (0x003E6760, 12),
              # the lights (ALBW-270)
              (0x0026FCE8, 960), (0x00270DFC, 60), (0x0026F2F4, 484), (0x00270C14, 240), (0x00270B6C, 140),
-             (0x002FF488, 56), (0x003FD1EC, 376), (0x0026F78C, 144), (0x002FF068, 1056)]
+             (0x002FF488, 56), (0x003FD1EC, 376), (0x0026F78C, 144), (0x002FF068, 1056),
+             # the state handlers (ALBW-290)
+             (0x0026F4D8, 20), (0x0026F788, 4), (0x0026F8D0, 4)]
 
 # Not reached, each for the reason given (docs/render-task.md, "The light singleton" and "The two lights"):
 ONE_THREAD = 'the guard\'s acquire (0x00100174) always succeeds with one thread at it'
@@ -171,6 +173,11 @@ CASES = [
     # the first light of kind 9, then 0xB: its copy in the second list and the Sleep state's fade by kind
     (BASE + ['rlight', 'rlbyte 0 28 9', 'rlbyte 1 28 9', 'rlredo'], None),
     (BASE + ['rlight', 'rlbyte 0 28 b', 'rlbyte 1 28 b', 'rlredo'], None),
+    # the state handlers ported in ALBW-290: executeSleep sets +0x71 at frame counts up to 1, signed (0, 1, 2, -1, the
+    # largest positive and negative), and keeps it when set; enterLoop and enterFadeOut do nothing
+    (BASE + ['rlight', 'rlstate 0 0 0 0', 'rlstate 0 0 1 0', 'rlstate 0 0 2 0', 'rlstate 0 0 ffffffff 0',
+             'rlstate 0 0 7fffffff 0', 'rlstate 0 0 80000000 0', 'rlstate 1 0 2 1', 'rlstate 0 1 5 0',
+             'rlstate 1 2 0 0'], None),
     # the fade alone (0x002FF068): every kind it tells apart, taken or moved, t past both ends, NaN, -0 and a denormal;
     # a direction of no length
     (BASE + [blend(1, 1.0, light(0xA, COLORS), light(0xA, COLORS[::-1], (1.0, 2.0, 3.0), (5, 0x40800000, 0x3F800000))),

@@ -213,7 +213,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
     static const char* const kOps[] = {"rtask", "rprep", "rpwire", "rinst", "rmk", "rvp", "rslot", "rmt", "rpos", "rtgt", "rvram",
                                        "rcur", "rhold", "rreset", "rtab", "rsym", "runi", "rfind", "rfill", "rgx",
                                        "rsing", "rcfg", "rm1c", "rcull", "rsleep", "rpskip", "rasset", "rdata", "renv", "rsw", "rclr", "rfset", "rdef", "rlight", "rlcut", "rlbuf", "rlent", "rltab", "rcam", "rshd", "rnames", "rgrp", "rload", "rshw",
-                                       "rlword", "rlbyte", "rlname", "rlredo", "rlblend",
+                                       "rlword", "rlbyte", "rlname", "rlredo", "rlstate", "rlblend",
                                        "rlyo", "rlyt", "rarc", "rshb", "rlytn",
                                        "rtop", "rfont", "rpause", "r850", "r898", "rpage", "rshow", "rff", "rgui",
                                        "rbuf", "rmsg", "rpset", "rtset", "rproj", "rtxt", "rtree", "rput"};
@@ -853,6 +853,19 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
             image.at(0x0070BA40).u32(0, albw::display::gLightEffectWords[0]);
             image.at(0x0070BA40).u32(4, albw::display::gLightEffectWords[1]);
         }
+        blocks = print(image);
+        return true;
+    }
+    if (op == "rlstate") {   // light k's state handler h (0 executeSleep, 1 enterLoop, 2 enterFadeOut), its frame count and +0x71 set
+        using albw::display::LightCtrl;
+        auto* const s = static_cast<albw::LightSingleton*>(albw::Object70BB18::sInstance);
+        LightCtrl* const light = s->lights[x(0)];
+        light->state.count = x(2);
+        light->m71 = uint8_t(x(3));
+        void (LightCtrl::*const handlers[3])() = {&LightCtrl::executeSleep, &LightCtrl::enterLoop, &LightCtrl::enterFadeOut};
+        (light->*handlers[x(1)])();
+        BlockImage image;
+        light_image::light(image, *light, true, 0);   // marked as 'rlight' left it: the set's records loaded with it
         blocks = print(image);
         return true;
     }

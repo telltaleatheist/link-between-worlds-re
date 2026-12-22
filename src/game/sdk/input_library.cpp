@@ -7,21 +7,23 @@ namespace albw {
 
 namespace {
 
-// The library when none is set: each call stops the program at the library function it stands for.
+// The library when none is set: each call stops the program (noLibrary) at the library function it stands for.
 class NoLibrary final : public InputLibrary {
 public:
-    void initialize() override { notPorted(0x00101434); }
-    const void* padDevice() override { notPorted(0x003D55A8); }
-    const void* touchPanelDevice() override { notPorted(0x003D37F4); }
-    AccelerometerReader* makeAccelerometerReader() override { notPorted(0x003D52C4); }
-    int32_t readPadEntries(const void*, PadStatus*, int32_t) override { notPorted(0x003E5F2C); }
-    PadSystemState padSystemState() override { notPorted(0x003CD750); }
-    bool readTouchPanel(TouchPanelReader*, TouchPanelStatus*) override { notPorted(0x003D48F4); }
-    bool readAccelerometer(AccelerometerReader*, AccelerometerStatus*) override { notPorted(0x003D4D38); }
-    void convertAccelerometer(AccelerometerReader*, float*, int32_t, const AccelerometerStatus*) override {
-        notPorted(0x003D4DFC);
+    void initialize() override { noLibrary(0x00101434, "input library"); }
+    const void* padDevice() override { noLibrary(0x003D55A8, "input library"); }
+    const void* touchPanelDevice() override { noLibrary(0x003D37F4, "input library"); }
+    AccelerometerReader* makeAccelerometerReader() override { noLibrary(0x003D52C4, "input library"); }
+    int32_t readPadEntries(const void*, PadStatus*, int32_t) override { noLibrary(0x003E5F2C, "input library"); }
+    PadSystemState padSystemState() override { noLibrary(0x003CD750, "input library"); }
+    bool readTouchPanel(TouchPanelReader*, TouchPanelStatus*) override { noLibrary(0x003D48F4, "input library"); }
+    bool readAccelerometer(AccelerometerReader*, AccelerometerStatus*) override {
+        noLibrary(0x003D4D38, "input library");
     }
-    bool readDebugPad(void*, void*) override { notPorted(0x003D3904); }
+    void convertAccelerometer(AccelerometerReader*, float*, int32_t, const AccelerometerStatus*) override {
+        noLibrary(0x003D4DFC, "input library");
+    }
+    bool readDebugPad(void*, void*) override { noLibrary(0x003D3904, "input library"); }
 };
 
 NoLibrary gNoLibrary;

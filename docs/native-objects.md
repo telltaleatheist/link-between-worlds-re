@@ -809,8 +809,9 @@ exits with a code leaves neither.
 | 92 | `albw::sdk::panic`: the game's own fatal stop (nn::dbg's panic, 0x0010A98C) | `the game stopped: <what> (result 0x…)` |
 | 93 | a test program faulted (`tests/native/quiet_faults.h`) | `the test program faulted: <signal> [at 0x…]` |
 | 94 | `albw::sdk::kernel`: every game thread waits with no timeout, where the 3DS would hang ("Threads") | `every game thread is waiting with no timeout: the 3DS would hang here` |
+| 95 | `albw::noLibrary`: the game called a library or SDK function through a platform interface with no library set (the sound and input libraries, Play Coins, the ROM and save file systems); the function itself may be ported or replaced | `no <library> set: the game's call to 0x… has nothing to answer it` |
 
-Before `notPorted` or `originalFaults` ends the program it calls the stop hook (`albw::setStopHook`), if one is set; the game sets none. The
+Before `notPorted`, `noLibrary` or `originalFaults` ends the program it calls the stop hook (`albw::setStopHook`), if one is set; the game sets none. The
 tests' program sets one that prints the line of an op that reads what was made up to the stop
 (`tests/objects/startup_cli.cpp`, 'rpwire' in `tests/objects/startup_render.py`) and returns, so the stop's frames
 are left as they are, as on the original's side, and nothing is unwound.
@@ -819,7 +820,7 @@ The tests that expect a stop check the code and the line:
 - `startup_chain` wants 91 and the faulting address for each case where the original faults.
 - `startup_prepare_thread` wants 90 and the function's address where the original reaches a function ours has not ported,
   and 94 where the original's threads all wait.
-- `quiet_faults` builds a small program and ends it each way: the four stops, a write through null, and a raised SIGBUS,
+- `quiet_faults` builds a small program and ends it each way: the five stops, a write through null, and a raised SIGBUS,
   SIGFPE, SIGILL and SIGABRT. On macOS it also checks that no crash report appears for that program.
 
 Code 93 is for the test programs that the differential tests start as child processes to run game code or the

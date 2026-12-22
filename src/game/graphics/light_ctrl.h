@@ -94,12 +94,12 @@ public:
 
     // The states' handlers (the table at 0x0069C664).
     void enterSleep();     // 0x0026F78C
-    void executeSleep();   // 0x0026F4D8, not ported
+    void executeSleep();   // 0x0026F4D8
     void enterFadeIn();    // 0x0026F81C, not ported
     void executeFadeIn();  // 0x0026F550, not ported
-    void enterLoop();      // 0x0026F788, not ported
+    void enterLoop();      // 0x0026F788
     void executeLoop();    // 0x0026FCC0, not ported
-    void enterFadeOut();   // 0x0026F8D0, not ported
+    void enterFadeOut();   // 0x0026F8D0
     void executeFadeOut(); // 0x0026F67C, not ported
     void enterManual();    // 0x0026F8A4, not ported
     void executeManual();  // 0x0026F654, not ported

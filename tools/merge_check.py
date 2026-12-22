@@ -16,9 +16,10 @@ code is 1 when any check fails, else 0; `look` alone does not fail. The checks, 
   inventory      docs/inventory.md's ported headline (functions and KB) is what tools/port_progress.py gives from
                  docs/ported.tsv and docs/port-inventory.tsv at the commit: a stale one fails, naming the stale number
                  and the command that regenerates it (ALBW-228: twice the headline lagged ported.tsv)
-  addresses      3DS code addresses as data in src (not in comments, notPorted() or originalFaults()): look. A named
-                 constant, define or enumerator set to one is a look of its own kind (an enum of vtable addresses once
-                 slipped past as a "named constant": ALBW-221), and so is a name like Vtable6E88C4 or Addr0040DB4C
+  addresses      3DS code addresses as data in src (not in comments, notPorted(), noLibrary() or originalFaults()):
+                 look. A named constant, define or enumerator set to one is a look of its own kind (an enum of vtable
+                 addresses once slipped past as a "named constant": ALBW-221), and so is a name like Vtable6E88C4 or
+                 Addr0040DB4C
   pointers       uintptr_t, and reinterpret_cast to an integer or float pointer, in src: look
   functions      REA's audit-function-list on docs/port-inventory.tsv at the commit, against the player's code.bin: any
                  error (a hidden function, a false start, a short end, an overlap, a padding entry) fails, naming each
@@ -76,7 +77,7 @@ WORDS = re.compile(r"\bTODO\b|\bWIP\b|\bAI\b|(?i:\bfor now\b|claude)")
 AI_TRAILER = re.compile(r"^\s*(Co-Authored-By|Claude-Session)\s*:", re.I | re.M)
 CONSTANT = re.compile(r"^\s*(#\s*define\b|(static\s+|inline\s+)*(constexpr|const)\b[^=;(]*=|[A-Za-z_]\w*\s*=\s*0x[0-9A-Fa-f]+\s*,?\s*(//.*)?$)")
 HEX = re.compile(r"\b0x([0-9A-Fa-f]+)\b")
-EXEMPT_CALL = re.compile(r"\b(notPorted|originalFaults)\s*\(")
+EXEMPT_CALL = re.compile(r"\b(notPorted|originalFaults|noLibrary)\s*\(")
 INT_PTR_CAST = re.compile(r"reinterpret_cast\s*<\s*(const\s+|volatile\s+)*(u?int(8|16|32|64)_t|[us](8|16|32|64)|float|double|f32|f64|"
                           r"(unsigned\s+)?(short|int|long)|uintptr_t)\s*(const\s*)?\*")
 

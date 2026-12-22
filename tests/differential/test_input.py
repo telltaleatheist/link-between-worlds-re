@@ -14,7 +14,8 @@ from check import test
 ROOT = native.ROOT
 MODULE = ['src/platform/input/hid_pad.h', 'src/platform/input/input_config.h', 'src/platform/input/input_config.cpp',
           'src/platform/input/toml_lite.h', 'src/platform/input/toml_lite.cpp', 'src/platform/input/pad_input.h',
-          'src/platform/input/pad_input.cpp', 'src/platform/input/stick_repeat.h', 'src/platform/input/stick_repeat.cpp', 'tests/input/input_tests.cpp', 'tests/native/quiet_faults.h']
+          'src/platform/input/pad_input.cpp', 'src/platform/input/stick_repeat.h', 'src/platform/input/stick_repeat.cpp', 'src/platform/input/game_input_library.h',
+          'src/platform/input/game_input_library.cpp', 'src/game/sdk/input_library.h', 'tests/input/input_tests.cpp', 'tests/native/quiet_faults.h']
 _exe = []
 
 
@@ -24,7 +25,7 @@ def exe():
         out.mkdir(parents=True, exist_ok=True)
         path = out / ('input_tests.exe' if sys.platform == 'win32' else 'input_tests')
         flags = subprocess.run(['pkg-config', '--cflags', '--libs', 'sdl3'], capture_output=True, text=True, check=True).stdout.split()
-        cmd = [native.compiler(), native.std_flag(), '-O1', '-Wall', '-I' + str(ROOT)] + \
+        cmd = [native.compiler(), native.std_flag(), '-O1', '-Wall', '-I' + str(ROOT), '-I' + str(ROOT / 'src')] + \
               [str(ROOT / s) for s in MODULE if s.endswith('.cpp')] + flags + ['-o', str(path)]
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode:
@@ -55,5 +56,6 @@ def _t(name):
 
 
 for _n in ['bit_layout', 'cpad_directions', 'keyboard_buttons_and_edges', 'keyboard_circle_pad', 'stick_scaling_and_dead_zone',
-           'gamepad_buttons_by_position', 'gamepad_circle_pad', 'hot_plug_and_several_pads', 'config', 'both_sticks', 'stick_repeat']:
+           'gamepad_buttons_by_position', 'gamepad_circle_pad', 'hot_plug_and_several_pads', 'config', 'both_sticks', 'stick_repeat',
+           'game_library']:
     _t(_n)

@@ -7,13 +7,13 @@ namespace albw {
 
 namespace {
 
-// The library when none is set: each call stops the program at the library function it stands for.
+// The library when none is set: each call stops the program (noLibrary) at the library function it stands for.
 class NoLibrary final : public GameCoinLibrary {
 public:
-    void open() override { notPorted(0x003CDEA4); }
-    uint32_t read(uint16_t*) override { notPorted(0x003CDDC8); }
-    uint32_t spend(uint16_t*, uint16_t) override { notPorted(0x003CDC80); }
-    void close() override { notPorted(0x003CDDA0); }
+    void open() override { noLibrary(0x003CDEA4, "Play Coin library"); }
+    uint32_t read(uint16_t*) override { noLibrary(0x003CDDC8, "Play Coin library"); }
+    uint32_t spend(uint16_t*, uint16_t) override { noLibrary(0x003CDC80, "Play Coin library"); }
+    void close() override { noLibrary(0x003CDDA0, "Play Coin library"); }
 };
 
 NoLibrary gNoLibrary;

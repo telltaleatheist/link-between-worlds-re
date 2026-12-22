@@ -41,9 +41,10 @@ int main(int argc, char** argv) {
     const char* what = argc > 1 ? argv[1] : "";
     std::printf("answered before the stop\n");   // the stops flush it; the fault handler can't (stdio is not safe in a handler)
     const bool stop = !std::strcmp(what, "notPorted") || !std::strcmp(what, "originalFaults") || !std::strcmp(what, "panic") ||
-                      !std::strcmp(what, "hang");
+                      !std::strcmp(what, "hang") || !std::strcmp(what, "noLibrary");
     if (!stop) std::fflush(stdout);
     if (!std::strcmp(what, "notPorted")) albw::notPorted(0x0049BD4C);
+    if (!std::strcmp(what, "noLibrary")) albw::noLibrary(0x0040D80C, "sound library");
     if (!std::strcmp(what, "originalFaults")) albw::originalFaults(0x0010DA88, "no room for the allocator");
     if (!std::strcmp(what, "panic")) albw::sdk::panic("a thread did not start", 0xC8A06C0D);
     if (!std::strcmp(what, "hang")) {   // the only game thread waits on a word no one will signal
@@ -64,6 +65,7 @@ CASES = [('notPorted', 90, "the original's function at 0x0049BD4C is not ported 
          ('originalFaults', 91, 'the original faults at 0x0010DA88 here: no room for the allocator'),
          ('panic', 92, 'the game stopped: a thread did not start (result 0xC8A06C0D)'),
          ('hang', 94, 'every game thread is waiting with no timeout: the 3DS would hang here'),
+         ('noLibrary', 95, "no sound library set: the game's call to 0x0040D80C has nothing to answer it"),
          ('null', 93, 'the test program faulted: SIGSEGV at 0x0000000000000000'),
          ('SIGFPE', 93, 'the test program faulted: SIGFPE'),
          ('SIGILL', 93, 'the test program faulted: SIGILL'),
