@@ -15,6 +15,9 @@
 #include "game/sead/str_tree_map.h"
 
 namespace nw {
+namespace font {
+class Font;
+}
 namespace lyt {
 
 // A link of a ring list (8 bytes: prev, then next); a list's head links to itself.
@@ -82,6 +85,8 @@ public:
     // Slot +0x0C: the file "<type>/<name>" as a place in the archive holding it, its size into `size` when given; null
     // when there is none. A file whose archive's data start was never set stops at `reader` (FIX (A)).
     virtual ResPtr getResourcePtr(uint32_t type, const char* name, uint32_t* size, uint32_t reader) = 0;
+    // Slot +0x10: the font named `name` (a text ending at most at `nameEnd`), loaded if it was not; null when there is none.
+    virtual const nw::font::Font* getFont(const char* name, const char* nameEnd) = 0;
     // Slot +0x14: the loaded texture named `name` (a text ending at most at `nameEnd`), null when there is none.
     virtual const TexInfo* getTexture(const char* name, const char* nameEnd) = 0;
 };
@@ -97,6 +102,16 @@ public:
     // 0x003FDE18 (0x003FDE0C's call): a link for `font` named `name` made with the font allocator and put first in the
     // list; null, with nothing listed, when the allocator has no room.
     FontRefLink* registerFont(const char* name, const void* font, uint8_t own);
+    // 0x003FDEA8: the font listed under `name` (the names compared as signed characters, up to 0x80 of them), the
+    // list walked from its last; null when none is. FIX (A): a name read past `nameEnd` stops the port.
+    const nw::font::Font* findFont(const char* name, const char* nameEnd) const;
+    // Slot +0x10 (0x003FF20C; no class overrides it): the font listed under `name`, else the one slot +0x1C loads,
+    // then listed as the accessor's own; null when there is none.
+    const nw::font::Font* getFont(const char* name, const char* nameEnd) override;
+    // Slot +0x1C (0x003FE108; no class overrides it): the file "font/<name>" made a font with the font allocator;
+    // null when there is no such file, it is empty, there is no room, or it is not a font (the font then destroyed
+    // and given back).
+    const nw::font::Font* loadFont(const char* name);
 
     // Slot +0x0C (0x003FF0D8): the file "<root>/<type>/<name>" ("<type>/<name>" when the root is "."), its size into
     // `size` when given; null when the archive has no such file.

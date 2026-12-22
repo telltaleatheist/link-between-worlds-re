@@ -93,7 +93,7 @@ GAME = ['src/game/app/app_framework.cpp', 'src/game/app/engine_singleton.cpp', '
         'src/game/sound/sound_system.cpp', 'src/game/sound/sound_effects.cpp', 'src/game/sound/sound_library.cpp',
         'src/game/sound/audio_mgr.cpp', 'src/game/sead/controller_mgr.cpp', 'src/game/sead/controller_wrapper.cpp', 'src/game/sdk/input_library.cpp', 'src/game/sdk/pad_reader.cpp', 'src/game/sdk/system_settings.cpp', 'src/game/sdk/game_coin_library.cpp', 'src/game/sdk/save_fs.cpp',
         'src/game/sead/mathf.cpp', 'src/game/common/game_tables.cpp', 'src/game/graphics/viewport.cpp',
-        'src/game/graphics/bch_file.cpp', 'src/game/graphics/bch_model.cpp', 'src/game/graphics/model_instance.cpp', 'src/game/graphics/model_instance2.cpp', 'src/game/sdk/command_iterator.cpp', 'src/game/common/object_0070bb18.cpp', 'src/game/graphics/model_animator.cpp', 'src/game/graphics/bch_animation.cpp', 'src/game/graphics/render_mgr.cpp', 'src/game/graphics/holder_2330f8.cpp', 'src/game/graphics/holder_50450c.cpp', 'src/game/graphics/shader_holder.cpp', 'src/game/graphics/shadow_shapes.cpp', 'src/game/actor/actor_profile.cpp', 'src/game/graphics/render_singleton.cpp', 'src/game/graphics/scene_env.cpp', 'src/game/graphics/asset_singleton.cpp', 'src/game/graphics/render_cameras.cpp', 'src/game/graphics/camera_reset.cpp', 'src/game/engine/projection_math.cpp', 'src/game/graphics/state_commands.cpp', 'src/game/graphics/light_buffers.cpp', 'src/game/graphics/light_ctrl.cpp', 'src/game/graphics/font_rect_drawer.cpp', 'src/game/common/object_0070b898.cpp', 'src/game/common/object_0070b800.cpp', 'src/game/common/layout_holder.cpp', 'src/game/common/object_0070b850.cpp', 'src/game/common/object_0070a500.cpp', 'src/game/common/fader_set.cpp', 'src/game/common/fader_tasks.cpp', 'src/game/common/scene_tasks.cpp', 'src/game/common/numeric_leaves.cpp', 'src/game/graphics/res_font.cpp', 'src/game/graphics/font_holder.cpp', 'src/game/input/pause_menu.cpp', 'src/game/engine/camera_math.cpp', 'src/game/engine/vec_math.cpp', 'src/game/engine/mtx_math.cpp', 'src/game/engine/viewport_math.cpp', 'src/game/graphics/holder_2c3034.cpp', 'src/game/message/lms.cpp', 'src/game/message/msg_mgr.cpp', 'src/game/sead/str_tree_map.cpp', 'src/game/layout/arc_extractor.cpp', 'src/game/layout/resource_accessor.cpp', 'src/game/layout/layout_resource.cpp', 'src/game/layout/pane.cpp', 'src/game/layout/material.cpp', 'src/game/layout/layout.cpp', 'src/game/layout/animation.cpp', 'src/game/layout/drawer.cpp', 'src/game/crt/c_string.cpp',
+        'src/game/graphics/bch_file.cpp', 'src/game/graphics/bch_model.cpp', 'src/game/graphics/model_instance.cpp', 'src/game/graphics/model_instance2.cpp', 'src/game/sdk/command_iterator.cpp', 'src/game/common/object_0070bb18.cpp', 'src/game/graphics/model_animator.cpp', 'src/game/graphics/bch_animation.cpp', 'src/game/graphics/render_mgr.cpp', 'src/game/graphics/holder_2330f8.cpp', 'src/game/graphics/holder_50450c.cpp', 'src/game/graphics/shader_holder.cpp', 'src/game/graphics/shadow_shapes.cpp', 'src/game/actor/actor_profile.cpp', 'src/game/graphics/render_singleton.cpp', 'src/game/graphics/scene_env.cpp', 'src/game/graphics/asset_singleton.cpp', 'src/game/graphics/render_cameras.cpp', 'src/game/graphics/camera_reset.cpp', 'src/game/engine/projection_math.cpp', 'src/game/graphics/state_commands.cpp', 'src/game/graphics/light_buffers.cpp', 'src/game/graphics/light_ctrl.cpp', 'src/game/graphics/font_rect_drawer.cpp', 'src/game/common/object_0070b898.cpp', 'src/game/common/object_0070b800.cpp', 'src/game/common/layout_holder.cpp', 'src/game/common/object_0070b850.cpp', 'src/game/common/object_0070a500.cpp', 'src/game/common/fader_set.cpp', 'src/game/common/fader_tasks.cpp', 'src/game/common/scene_tasks.cpp', 'src/game/common/numeric_leaves.cpp', 'src/game/graphics/res_font.cpp', 'src/game/graphics/font_holder.cpp', 'src/game/input/pause_menu.cpp', 'src/game/engine/camera_math.cpp', 'src/game/engine/vec_math.cpp', 'src/game/engine/mtx_math.cpp', 'src/game/engine/viewport_math.cpp', 'src/game/graphics/holder_2c3034.cpp', 'src/game/message/lms.cpp', 'src/game/message/msg_mgr.cpp', 'src/game/sead/str_tree_map.cpp', 'src/game/layout/arc_extractor.cpp', 'src/game/layout/resource_accessor.cpp', 'src/game/layout/layout_resource.cpp', 'src/game/layout/pane.cpp', 'src/game/layout/material.cpp', 'src/game/layout/layout.cpp', 'src/game/layout/animation.cpp', 'src/game/layout/drawer.cpp', 'src/game/crt/c_string.cpp', 'src/game/layout/text_box.cpp', 'src/game/graphics/text_writer.cpp', 'src/game/graphics/font_drawer.cpp',
         'src/game/effect/effect_system.cpp', 'src/game/effect/effect_tables.cpp', 'src/game/crt/float_to_s64.cpp',
         'src/game/effect/effect_renderer.cpp', 'src/game/effect/effect_resource.cpp', 'src/game/sdk/gx_tiling.cpp', 'src/game/sdk/gr_vertex.cpp', 'src/game/sdk/gr_shader.cpp',
         'src/game/effect/effect_holder.cpp', 'src/game/sdk/rom_fs.cpp',
@@ -136,7 +136,7 @@ SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_ima
                          'src/game/sead/mathf.h', 'src/game/common/game_tables.h', 'src/game/actor/actor_names_0x005D0FF8.inc', 'src/platform/system/float_mode.h', 'tests/objects/game_tables_env.h', 'src/crt/arm_arith.h', 'src/crt/arm_float.h',
                          'tests/objects/startup_inputprep.py', 'tests/objects/inputprep_image.h',
                          'src/game/graphics/viewport.h', 'src/game/graphics/bch_file.h', 'src/game/graphics/bch_model.h', 'src/game/graphics/model_instance.h', 'src/game/graphics/draw_item.h', 'src/game/graphics/bch_animation.h', 'src/game/graphics/render_mgr.h', 'src/game/graphics/holder_2330f8.h', 'src/game/graphics/holder_50450c.h', 'src/game/common/object_0070b850.h', 'src/game/common/object_0070b898.h', 'src/game/graphics/res_font.h', 'src/game/graphics/font_holder.h', 'src/game/input/pause_menu.h', 'src/game/graphics/shader_holder.h', 'src/game/graphics/shadow_shapes.h', 'src/game/actor/actor_profile.h', 'src/game/graphics/scene_env.h', 'src/game/graphics/asset_singleton.h',
-                         'src/game/engine/viewport_math.h', 'tests/objects/startup_fade.py', 'tests/objects/fade_ops.h', 'tests/objects/startup_render.py', 'tests/objects/render_image.h', 'tests/objects/render_ops.h', 'tests/objects/e_ops.h', 'tests/objects/e_image.h', 'src/game/graphics/holder_2c3034.h', 'src/game/message/lms.h', 'src/game/message/msg_mgr.h', 'src/game/sead/str_tree_map.h', 'tests/objects/str_tree_image.h',
+                         'src/game/engine/viewport_math.h', 'tests/objects/startup_fade.py', 'tests/objects/fade_ops.h', 'tests/objects/startup_render.py', 'tests/objects/render_image.h', 'tests/objects/render_ops.h', 'tests/objects/e_ops.h', 'tests/objects/e_image.h', 'src/game/graphics/holder_2c3034.h', 'src/game/message/lms.h', 'src/game/message/msg_mgr.h', 'src/game/sead/str_tree_map.h', 'tests/objects/str_tree_image.h', 'src/game/graphics/text_writer.h', 'src/game/graphics/font_drawer.h', 'src/game/layout/text_box.h',
                          'src/game/effect/effect_heap.h', 'src/game/effect/effect_system.h', 'src/game/effect/effect_tables.h',
                          'src/game/crt/float_to_s64.h', 'src/crt/game_sine.h', 'tests/objects/startup_effect.py',
                          'tests/objects/effect_ops.h',
@@ -194,9 +194,9 @@ NOT_PORTED = [0x0049F6F4,
               0x004EC9F8,   # the root task's slot +0x58 (task_scene.cpp)
               0x0025D9A0,   # the first scene's prepare (scene_tasks.cpp)
               0x00322460,   # the game's frame, the framework's slot +0x64 (app_framework.cpp)
-              0x0012F4D4,   # the game's text box (layout.cpp)
-              0x0043729C, 0x00437244, 0x004371D8, 0x0026E1B0,   # pictures, windows and parts drawn (drawer.cpp)
-              0x00503BDC]   # the layout singleton's allocator's free (object_0070b898.cpp)
+              0x00167E48, 0x00167588,   # a text box's words from the message files, and its message set (layout_holder.cpp)
+              0x00166CF4, 0x001678B8,   # an animation's shares bound, a "Localize" picture's texture (layout_holder.cpp)
+              0x0043729C, 0x00437244, 0x004371D8, 0x0026E1B0]   # pictures, windows and parts drawn (drawer.cpp)
 HOST_ENDIAN = 0x007166E0
 RUN_END = 0x004A13A8                                # the run's call of slot +0x2C, where the port stops
 THREAD_CREATE, TASK_FIRST = 0x00104248, 0x0049E064   # nn::os's thread start; the part that makes the first task
@@ -1790,11 +1790,12 @@ def ours(exe, head, ops, what):
         raise OursHangs('%s: our side did not end in %g s and was stopped, %s' % (what, OURS_SECS, at)) from None
 
 
-def run(c, name, cases, waive=(), functions=None):
+def run(c, name, cases, waive=(), functions=None, dead=()):
     """cases: [(answers, ops)] or [(answers, ops, stop)], `stop` where the original must stop ('notported@<hex>',
     'fault@<hex>', or None for no stop at all), or 'ours@<hex>': the original runs on and ours stops at its last op with
     originalFaults naming <hex> (a FIX (A) stop where the original reads on past our data). Ops after a fault are
-    dropped. Coverage of FUNCTIONS is checked over all of them."""
+    dropped. Coverage of FUNCTIONS is checked over all of them; `dead`: waived too, as what no input can make the original
+    do, so a case that does one fails."""
     from unicorn import UC_HOOK_CODE
     from unicorn import arm_const as A
     # A Uc of its own, not the one the process shares: its first state is a brand-new boot's, with nothing run before.
@@ -1985,7 +1986,11 @@ def run(c, name, cases, waive=(), functions=None):
         snapshots.clear()
         del pristine
         _BYTES_HASHED.clear()
-    waived = set(waive)
+    waived = set(waive) | set(dead)
+    apart = ['%08X' % a for a, k in dead if not any(f <= a < f + n for f, n in functions)]
+    c.check(not apart, '%s: waived as dead outside the functions watched: %s' % (name, ', '.join(apart)))
+    alive = ['%08X %s' % (a, k) for a, k in dead if seen.get(a, [0, 0, 0])[('run', 'held', 'failed').index(k)]]
+    c.check(not alive, '%s: waived as dead, but not: %s' % (name, '; '.join(alive)))
     missing = []
     for a, n in functions:
         lits = objects_run._literal_words(code, a, a + n)

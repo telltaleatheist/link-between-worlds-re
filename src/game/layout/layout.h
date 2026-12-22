@@ -89,14 +89,14 @@ public:
     Layout& operator=(const Layout&) = delete;
     virtual ~Layout() = default;
 
-    // 0x004045A8: built from the file `data` with `accessor`, magnified 1.0, the control creator and the word given.
-    bool build(ResPtr data, ResourceAccessor* accessor, ControlCreator* creator, const void* m14);
-    // Slot +0x38 (0x00404664): built from `data` with `accessor`; `creator` and `m14` are the option's +0x10 and +0x14
+    // 0x004045A8: built from the file `data` with `accessor`, magnified 1.0, the control creator and the text searcher
+    // given.
+    bool build(ResPtr data, ResourceAccessor* accessor, ControlCreator* creator, TextSearcher* searcher);
+    // Slot +0x38 (0x00404664): built from `data` with `accessor`; `creator` and `searcher` are the option's +0x10 and +0x14
     // (0x004045A8's, or a part's parent's build arguments), `parts` the part when this is a part's layout. Always true.
-    virtual bool buildImpl(ResPtr data, ResourceAccessor* accessor, ControlCreator* creator, const void* m14,
+    virtual bool buildImpl(ResPtr data, ResourceAccessor* accessor, ControlCreator* creator, TextSearcher* searcher,
                            const PartBuildInfo* parts);
-    // Slot +0x3C (0x0040415C): the pane block of `kind` made into its pane, null for another kind or no room. The
-    // text box (txt1, 0x00405AE0) is not ported.
+    // Slot +0x3C (0x0040415C): the pane block of `kind` made into its pane, null for another kind or no room.
     virtual Pane* buildPaneObj(uint32_t kind, ResPtr block, ResPtr override, const BuildArgSet& args);
     // Slot +0x40 (0x00404360): the layout named `name` of `accessor` built as a part's. Never called: every layout
     // the game makes is a GameLayout. Preserved.
@@ -124,7 +124,7 @@ public:
 class GameLayout : public Layout {
 public:
     // Slot +0x3C (0x005037FC): a part is the game's own (0x0026E7D4, 0xC4 bytes); a text box is the game's
-    // (0x0012F4D4, not ported); anything else as the base makes it.
+    // (0x0012F4D4); anything else as the base makes it.
     Pane* buildPaneObj(uint32_t kind, ResPtr block, ResPtr override, const BuildArgSet& args) override;
     // Slot +0x40 (0x0050389C): a GameLayout from the font allocator (cleared, then made) built from "<name>.bflyt";
     // with no room, the build runs through null.

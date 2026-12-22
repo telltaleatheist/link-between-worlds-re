@@ -1874,8 +1874,8 @@ the game layout's overrides), `pane.cpp` (panes, pictures and their texture coor
   grp1 makes the group list and later ones at depth 1 make groups (grs1 and gre1 count the depth). A standalone usd1
   is skipped.
 - **Pane kinds.** The game layout (vtable 0x006EE450, slot +0x3C 0x005037FC) makes its own part (0xC4 bytes) and its own
-  text box (0x0012F4D4, not ported); everything else goes to the base (0x0040415C). The base's text box (0x00405AE0)
-  is not ported (G-a2); the window (0x00405138) is, in G-a3 (below). No base layout is ever made, so the base's text
+  text box (0x0012F4D4, over the base's 0x00405AE0; docs/text.md); everything else goes to the base (0x0040415C), the
+  window (0x00405138) among it (G-a3, below). No base layout is ever made, so the base's text
   box and part paths and its part-layout build (0x00404360, ported, never called) are not reached.
 - **Parts.** A prt1 pane loads `<name>.bflyt` through the same accessor (0x00404500) and builds it with the part's
   properties (40 bytes each: a name, two usage bytes and three offsets into the prt1 block for an override pane, user
@@ -1947,8 +1947,8 @@ Each node makes a layout holder (`0x0016739C`, 0x74 bytes, `0x00168434`) and loa
 singleton's ring of archives (`0x001673D0`): Cm_HomeBtnB from Lyt_Common and Mn_LoadIconT from Lyt_Boot (the names
 are static SafeStrings, `0x005E4354` and `0x005ECE88`). The ring (`0x00359344`, `0x003592C4`) is a common accessor
 (vtable `0x006EFE98`) over the archives loaded, searched in load order. After the build, each pane under the root is
-looked at: a game text box would get its message (`0x00167588`, not ported; the build stops at text boxes before
-this, start-up G-a2), and a picture whose user name is "Localize" would get the texture of the player's language
+looked at: a game text box would get its message (`0x00167588`, not ported; the build stops before this, at
+the text box's lookup in the message files, `0x00167E48`), and a picture whose user name is "Localize" would get the texture of the player's language
 (`0x001678B8`, not ported; no picture of these two layouts has it, and in the whole dump only 13 pictures do, in
 Ed_EpilogueT, Gm_GameOverT, Gm_MGCommonText and Gm_SRCJudgeT).
 
@@ -1965,7 +1965,7 @@ the material to have them. Every part but FLTP needs a curve type of 2, FLTP 1. 
 An animation with shares (pah1) binds them (`0x00166CF4`, not ported; none of these files has any).
 
 All 41 functions of the tree were traced in the original. 35 are ported in full here (6.29 KB), and three in part,
-each to a stop of ours where it goes on to code not ported: the load (`0x001673D0`) at a game text box, the
+each to a stop of ours where it goes on to code not ported: the load (`0x001673D0`) at a game text box's message lookup (`0x00167E48`), the
 "Localize" picture's texture (`0x001677CC`) and the bind (`0x00166C20`) at shares. The GPU manager's allocator hook
 (`0x0049663C`) is replaced: ours calls the graphics allocator through its interface, and the C library's array constructor and guard
 (`0x00100118`, `0x00100174`) are C++'s own (src/crt/cxa.h).

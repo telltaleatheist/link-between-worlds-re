@@ -214,6 +214,7 @@ docs/render-task.md) on the original's side of startup_run.py, after main and th
 0x00504ED0's part that runs the GPU (0x00504F4C to 0x00505058) is the renderer's on our side: the original's is
 skipped and logged as 'V<dst>,<size>,<the bytes>'.
 """
+import contextlib
 import struct
 
 import arm_original
@@ -224,7 +225,7 @@ import startup_sound
 
 OPS = ('rtask', 'rprep', 'rpwire', 'rinst', 'r70a', 'rfaders', 'rfmk', 'rscene', 'rsenter', 'rfexec', 'rfirst', 'rbefore', 'rent', 'rfs', 'rts', 'rmtat', 'rtpar', 'rt61', 'rroot', 'rosel', 'ros', 'ropar', 'ropd', 'ro61', 'rmk', 'rvp', 'rslot', 'rmt', 'rpos', 'rtgt', 'rvram', 'rcur', 'rhold', 'rreset', 'rtab',
        'rsym', 'runi', 'rfind', 'rfill', 'rgx', 'rsing', 'rcfg', 'rm1c', 'rcull', 'rsleep', 'rpskip', 'rasset', 'rdata', 'renv', 'rsw', 'rclr', 'rfset', 'rdef', 'rlcut', 'rlight', 'rlbuf', 'rlent', 'rltab', 'rcam', 'rshd', 'rnames', 'rgrp', 'rload', 'rshw',
-       'rlword', 'rlbyte', 'rlname', 'rlredo', 'rlstate', 'rlblend', 'rlyo', 'rlyt', 'rarc', 'rshb', 'rlytn', 'rtex', 'rtmax', 'rcre', 'rlay', 'rldraw', 'rldrawg', 'rpat', 'rfree',
+       'rlword', 'rlbyte', 'rlname', 'rlredo', 'rlstate', 'rlblend', 'rlyo', 'rlyt', 'rarc', 'rshb', 'rlytn', 'rtex', 'rtmax', 'rcre', 'rlay', 'rreuse', 'rdefer', 'rcolor', 'rring', 'rkern', 'rtabl', 'rwrite', 'rfarc', 'rldraw', 'rldrawg', 'rpat', 'rfree',
        'rbot', 'rvpf', 'rvp0', 'rstart', 'rsclr', 'rdpj',
        'rtop', 'rfont', 'rpause', 'r850', 'r898', 'rpage', 'rshow', 'rff', 'rgui', 'rlhold',
        'rbuf', 'rmsg', 'rpset', 'rtset', 'rproj', 'rtxt', 'rtree', 'rput') + startup_fade.OPS
@@ -258,6 +259,8 @@ LAYOUT, MAKE_LAYOUT, SET_UP_LAYOUT, LOAD_ARCHIVE = 0x0070B898, 0x00503BE4, 0x005
 NEW_ARCHIVE, CREATE_ARCHIVE, ADD_TEXTURE = 0x006892D0, 0x0023288C, 0x0026E810
 # Start-up G-a: the layout build (0x004045A8), a layout's constructor (0x00404C78) and the game's layout vtable; the
 # control creator's slot +0x08 the test gives (0x002319CC, which does nothing and nothing in the build calls)
+DEFAULT_TAGS, DEFAULT_TAGS_INIT = 0x00725968, 0x005EFB5C   # nw::font's default tag processor and its initializer
+TEXT_BOX, GAME_TEXT_BOX_VTABLE = 0x00405AE0, 0x006C6380   # the text box's constructor, the game box's vtable
 BUILD_LAYOUT, MAKE_LAYOUT_OBJ, GAME_LAYOUT_VTABLE, GET_RESOURCE = 0x004045A8, 0x00404C78, 0x006EE450, 0x003FF0D8
 CREATE_CONTROL = 0x002319CC
 LAYOUT_LOAD_CALL, FONT_ALLOCATORS, RESOURCE_MGR = 0x00503B90, 0x00714C80, 0x007153D0
@@ -494,6 +497,10 @@ class RenderOps:
         u = self.orig.u32
         return {b for h in startup_sound.heaps(u, self.roots) if u(h) != FRAME_HEAP_VTABLE
                 for b in block_compare.used_blocks(u, h)}
+
+    def _sizes(self, blocks):
+        """The heaps' blocks among `blocks` (addresses, 0 for none), as (address, size)."""
+        return [b for b in self._used() if b[0] in blocks]
 
     def _filter_pieces(self, f):
         """What 'rfset' compares (the op's text above), as (address, size) pieces."""
@@ -916,6 +923,151 @@ class RenderOps:
         if not o.u32(INVALID_POINTER):   # the pointer not on the panel, which a controller wrapper copies
             o.call(INVALID_POINTER_INIT, [])
 
+    @contextlib.contextmanager
+    def _refusing(self, which):
+        """The font allocator's allocations (0x00404138) made meanwhile refused where `which` has their bit, in order."""
+        from unicorn import UC_HOOK_CODE
+        o, left = self.orig, [which]
+
+        def asked(uc, pc, size, user):
+            no, left[0] = left[0] & 1, left[0] >> 1
+            if no:
+                o.ret(0)
+                uc.reg_write(o.A.UC_ARM_REG_PC, uc.reg_read(o.A.UC_ARM_REG_LR))
+        h = o.uc.hook_add(UC_HOOK_CODE, asked, None, 0x00404138, 0x00404138) if which else None
+        try:
+            yield
+        finally:
+            if h:
+                o.uc.hook_del(h)
+
+    def _font_sheet(self, i):
+        """Font i of the font holder, and the address of its first texture sheet's data in its file (its sheet's offset
+        was made an address when the font was set up)."""
+        o = self.orig
+        font = o.u32(o.u32(FONTS) + 0x10 + 4 * i)
+        file = o.u32(font + 8)
+        block = file + struct.unpack('<H', o.o.read(file + 6, 2))[0]
+        for _ in range(struct.unpack('<H', o.o.read(file + 0x10, 2))[0]):
+            if o.u32(block) == 0x504C4754:   # "TGLP"
+                return font, o.u32(block + 0x1C)
+            block += o.u32(block + 4)
+        raise RuntimeError('font %d has no texture sheet' % i)
+
+    def _write_text(self, words):
+        """'rwrite <font> <text> [...]', made up: a text writer of the test's own (0x006806AC) printing the text (its
+        UTF-16 bytes with a last 0) into a display string buffer (0x0041E6F0), and the UI singleton's second drawer building
+        its commands (0x0041F270); every block is compared. The words after:
+          w<at>.<value>  a field of the writer (its offset)      G   the last layout's first game box's tag processor
+          n<characters>, k<bytes>  the buffer's and its commands' room      l<length>  the length printed
+          M   first: a line's height with no font (0x0069141C), the text's rectangle (0x0067FFC8), its first line's
+              (0x0067FB90); the pen is put back after
+          h<i>.<color>.<color>.<sheet>.<font>  a character laid out, changed before the commands are built
+          t<font>.<height>.<width>.<format>.<parameter>[.<physical>]  a font's texture object changed
+          c<font>.<4 or 5>.<value>  a font's byte +0x04 or +0x05
+          Y<answer>  a tag processor of the test's own, whose two slots do nothing and give that answer
+          d<flags>, S, m<byte>  the build's flags, a shadow given, the buffer's +0x07
+          v<address>  the drawer's vertex address      F<vertices>  after: one more batch flushed (0x0041F43C)
+          V<vertices>  the drawer's count of vertices when the build starts (left by nothing, but the build takes it)
+          D<words>  after: the build again (0x0041E948), its commands from that many words into the list
+          Xfont (only while measured), Xwriter, Xbuffer, Xcommands, Xblock  that one null"""
+        o = self.orig
+        new = lambda size: o.call(0x0010BA78, [size])
+        s0 = lambda: '%x' % o.uc.reg_read(o.A.UC_ARM_REG_S0)
+        fonts = [o.u32(o.u32(FONTS) + 0x10 + 4 * i) for i in range(2)]
+        font, text = fonts[int(words[0], 16)], bytes.fromhex(words[1])
+        opts = {}
+        for w in words[2:]:
+            opts.setdefault(w[0], []).append(w[1:] if w[0] == 'X' else [int(x, 16) for x in w[1:].split('.') if x])
+        one = lambda k, d: opts[k][0][0] if k in opts else d
+        length = one('l', len(text) // 2 - 1)
+        room, size = one('n', len(text) // 2 - 1), one('k', 0x3000)
+        without = opts.get('X', [''])[0]
+        drawer = o.u32(GAME_UI) + 0x77C
+        mark = lambda a, n: self.watch.written.update(range(a, a + n))
+
+        def put(a, data):
+            o.o.write(a, data)
+            mark(a, len(data))
+        if 'v' in opts:   # not compared: nothing the port has writes it
+            o.put(drawer + 0x28, one('v', 0))
+        for i, at, v in opts.get('c', []):
+            o.o.write(fonts[i] + at, bytes([v]))
+        for i, height, width, fmt, param, *physical in opts.get('t', []):
+            o.o.write(fonts[i] + 0x18, struct.pack('<HH', height, width))
+            o.o.write(fonts[i] + 0x1E, bytes([fmt]))
+            o.put(fonts[i] + 0x24, param)
+            if physical:
+                o.put(fonts[i] + 0x14, physical[0])
+        if not o.u32(DEFAULT_TAGS):
+            o.call(DEFAULT_TAGS_INIT, [])
+
+        def write():
+            out = []
+            t = new(len(text))
+            o.o.write(t, text)
+            commands = new(size)
+            block = new(o.call(0x0041E728, [room]))
+            if without == 'block':
+                return '%x' % o.call(0x0041E6F0, [0, commands, size, room])
+            buf = o.call(0x0041E6F0, [block, 0 if without == 'commands' else commands, size, room])
+            put(buf + 7, bytes([one('m', 0)]))
+            w = new(0x48)
+            o.call(0x006806AC, [w])
+            put(w + 0x24, struct.pack('<II', font, buf))
+            if 'Y' in opts:   # its vtable at +4 (slots +0x0C to +0x18), its code at +0x20
+                p = new(0x28)
+                o.o.write(p, struct.pack('<9I', p + 4, 0, 0, 0, p + 0x20, p + 0x20, p + 0x20, p + 0x20,
+                                         0xE3A00000 | one('Y', 0)) + struct.pack('<I', 0xE12FFF1E))
+                put(w + 0x44, struct.pack('<I', p))
+            if 'G' in opts:
+                put(w + 0x44, struct.pack('<I', self.box + 0x114))
+
+            def fields():
+                for at, v in opts.get('w', []):
+                    put(w + at, bytes([v]) if at == 0x2D else struct.pack('<I', v))
+            fields()
+            if 'M' in opts:
+                o.put(w + 0x24, 0)
+                o.call(0x0069141C, [w])
+                out.append(s0())
+                o.put(w + 0x24, 0 if without == 'font' else font)
+                rects = new(0x24)
+                o.call(0x0067FFC8, [w, rects, t, length])
+                out += ['%x' % o.u32(w + 0x10), '%x' % o.u32(w + 0x14)]
+                put(rects + 0x20, struct.pack('<I', t))
+                out.append('%x' % o.call(0x0067FB90, [w, rects + 0x10, rects + 0x20, length]))
+                put(w + 0x10, bytes(8))
+                fields()
+            o.call(0x0041E61C, [w])
+            o.call(0x006800B0, [w, t, length])
+            out.append(s0())
+            o.call(0x0041E744, [w])
+            for i, c0, c1, sheet, f in opts.get('h', []):
+                put(buf + 0x44 + 0x20 * i + 8, struct.pack('<II', c0, c1))
+                put(buf + 0x44 + 0x20 * i + 0x18, struct.pack('<I', fonts[f] + 0x10))
+                put(buf + 0x44 + 0x20 * i + 0x1E, struct.pack('<H', sheet))
+            shadow = 0
+            if 'S' in opts:   # in the test's scratch, outside what is compared
+                shadow = SCRATCH
+                o.o.write(shadow, struct.pack('<IIfffff', 0x10203040, 0x50607080, 1.0, 2.0, 0.5, 1.5, 3.75))
+            if without == 'buffer':
+                put(w + 0x28, bytes(4))
+            if 'V' in opts:
+                put(drawer + 0x30, bytes([one('V', 0)]))
+            o.call(0x0041F270, [drawer, 0 if without == 'writer' else w, shadow, one('d', 2)], budget=PREPARE_BUDGET)
+            if 'D' in opts:
+                out.append('%x' % ((o.call(0x0041E948, [drawer, commands + 4 * one('D', 0), 0, buf],
+                                           budget=PREPARE_BUDGET) - commands) // 4))
+            if 'F' in opts:
+                put(drawer + 0x30, bytes([one('F', 0)]))
+                out.append('%x' % ((o.call(0x0041F43C, [drawer, commands]) - commands) // 4))
+            return ','.join(out)
+        answer, made = self._in_heap(write)
+        built = [(drawer, 0x694)] if any(a in self.watch.written for a in range(drawer, drawer + 0x694)) else []
+        o.bl = block_compare.blocks_line(o.o, self.watch, made + built)
+        return answer
+
     def _scratch(self):
         written = sorted(a for a in self.watch.written if SCRATCH <= a < SCRATCH + SCRATCH_SIZE)
         return [(SCRATCH, written[-1] + 1 - SCRATCH)] if written else []
@@ -1160,6 +1312,100 @@ class RenderOps:
             blk, _ = self._in_heap(lambda: o.call(0x0010BA78, [0x10]))
             o.call(0x0040411C, [blk])
             return '-', [], False
+        if kind == 'rkern':   # made up: font i of the font holder given a kerning table (its bytes), written over the
+            # start of its first texture sheet's data in its file (no layout reads that); the font's +0x28 its address
+            font, sheet = self._font_sheet(int(words[0], 16))
+            o.o.write(sheet, bytes.fromhex(words[1]))
+            o.put(font + 0x28, sheet)
+            return '-', [], False
+        if kind == 'rtabl':   # made up: font i's tables: bytes written over its first texture sheet's data; then
+            # r<at>.<to>, the word at `at` of them made the address of `to`; w<at> and m<at>, its information's first width
+            # table and character map there (w and m alone: none); i<at>.<value>, a byte of its information
+            font, sheet = self._font_sheet(int(words[0], 16))
+            info = o.u32(font + 0xC)
+            o.o.write(sheet, bytes.fromhex(words[1]))
+            for w in words[2:]:
+                v = [int(x, 16) for x in w[1:].split('.') if x]
+                if w[0] == 'r':
+                    o.put(sheet + v[0], sheet + v[1])
+                elif w[0] in 'wm':
+                    o.put(info + (0x10 if w[0] == 'w' else 0x14), sheet + v[0] if v else 0)
+                elif w[0] == 'i':
+                    o.o.write(info + v[0], bytes([v[1]]))
+            return '-', [], False
+        if kind == 'rfarc':   # made up: a layout archive's resource made and created from the bytes given, copied into the
+            # task's heap (as 'rcre'), then fonts got by name from its accessor (0x003FF20C), g<name>; f<room>, the heap
+            # filled to that room first; e, the accessor's list of fonts emptied; h, the last one's texture handle made 1; N, the newest
+            # name in the list made 0x80 'n's, with no 0; x, the last one got destroyed (0x0042125C). The fonts' addresses, 0 for none
+            data = bytes.fromhex(words[0])
+
+            def resource():
+                got = o.call(0x0010BA78, [len(data)])
+                o.o.write(got, data)
+                r = o.call(NEW_ARCHIVE, [o.u32(LAYOUT) + 0x120, self.heap, 0x80])
+                o.call(CREATE_ARCHIVE, [r, got, len(data), self.heap], budget=PREPARE_BUDGET)
+                return r, [o.call(0x0010BA78, [0x100]) for _ in words[1:]]
+            (res, names), _ = self._in_heap(resource)
+
+            def get():
+                out = []
+                for w, name in zip(words[1:], names):
+                    if w[0] == 'f':
+                        o.call(NEW_IN, [o.call(0x0058035C, [self.heap, 4]) - int(w[1:], 16), self.heap, 4])
+                    elif w[0] == 'g':
+                        o.o.write(name, bytes.fromhex(w[1:]) + b'\0')
+                        out.append(o.call(0x003FF20C, [res + 0xB4, name]))
+                    elif w[0] == 'h':
+                        o.put(out[-1] + 0x10, 1)
+                    elif w[0] == 'N':
+                        e = o.u32(res + 0xE0)
+                        o.o.write(e + 8, b'n' * 0x80)
+                        self.watch.written.update(range(e + 8, e + 0x88))
+                    elif w[0] == 'e':
+                        o.put(res + 0xDC, res + 0xDC)
+                        o.put(res + 0xE0, res + 0xDC)
+                    else:
+                        o.call(0x0042125C, [out[-1]])
+                return out
+            got, made = self._in_heap(get)
+            # the accessor's list, which the new links go into
+            o.bl = block_compare.blocks_line(o.o, self.watch, made + [(res + 0xB4 + 0x24, 0xC)])
+            return ','.join('%x' % g for g in got), [], False
+        if kind == 'rwrite':
+            return self._write_text(words), [], False
+        if kind == 'rdefer':   # the byte at 0x0070B878 (the game's text boxes not laid out as they are built) set
+            o.o.write(0x0070B878, bytes([int(words[0], 16)]))
+            return '-', [], False
+        if kind == 'rcolor':   # the message project's color (0x00582388) asked for by index; a second word: the message
+            # manager without its project (its +0x18) for the call
+            mgr, out = o.u32(MESSAGES), arm_original.HEAP + 0x7F0
+            project = o.u32(mgr + 0x18) if len(words) > 1 else 0
+            if len(words) > 1:
+                o.put(mgr + 0x18, 0)
+            o.call(0x00582388, [out, mgr, int(words[0], 16)])
+            if len(words) > 1:
+                o.put(mgr + 0x18, project)
+            return '%x' % o.u32(out), [], False
+        if kind == 'rring':   # the layout singleton's ring of archives (its +0x54): its head, then the archives in it
+            head, *slots = [int(w, 16) for w in words]
+            ring = o.u32(LAYOUT) + 0x54
+            o.o.write(ring + 0xC, struct.pack('<2I', head, len(slots)))
+            for i, slot in enumerate(slots):
+                o.put(o.u32(ring + 4) + 4 * ((head + i) % o.u32(ring + 8)), slot)
+            return '-', [], False
+        if kind == 'rreuse':   # made up, for the watch (block_compare.BlockWatch): in the task's heap, 0x40 bytes made
+            # and cleared by the game's code (0x00110490), given back (0x0040411C), 0x10 made there and given back (the
+            # heap's header for the rest written inside the first block), and 0x40 made there again; the last block and
+            # how far it is from the first are the answer
+            def seq():
+                a = o.call(0x0010BA78, [0x40])
+                o.call(0x00110490, [a, 0x40])
+                o.call(0x0040411C, [a])
+                o.call(0x0040411C, [o.call(0x0010BA78, [0x10])])
+                return a, o.call(0x0010BA78, [0x40])
+            (first, last), made = self._in_heap(seq)
+            o.bl = block_compare.blocks_line(o.o, self.watch, made)
+            return '%x' % (last - first), [], False
         if kind == 'rpat':   # bytes of "<name>.bflyt" in archive slot i (the name's bytes) changed where it is loaded,
             # at an offset into the file: a layout the dump doesn't have, made at run time (test_layout_build.py); with
             # a fifth word a, of "<name>.bflan"
@@ -1183,6 +1429,17 @@ class RenderOps:
             path = bytes.fromhex(words[1]) + b'.bflyt'
             creator = 'c' in words[2:]
             fill = [int(w[1:], 16) for w in words[2:] if w[0] == 'f']   # f<room>: the heap filled to that room first
+            # s<length>.<buffer length>.<text>: a text searcher, an object of a made-up vtable whose slot +8 is a stub
+            # ('bx lr' in its own block) the hook below answers; ALBW-289 ports the game's own (0x00167E48)
+            search = [w[1:].split('.') for w in words[2:] if w[0] == 's']
+            # p: a plain layout (NintendoWare's vtable); o<lines>.<most>.<place>.<2C>.<3C>: made up, after the build each
+            # game box (by address) given an owner (0x40 bytes, cleared, those fields, its text the box's), then every
+            # text box's commands built (0x00405810) by the UI singleton's second drawer; after them, optionally
+            # .<1E>.<1F>.<20>, the tag processor's bytes; a, b, l, n and t, before those: each text box's own calls (below)
+            plain = 'p' in words[2:]
+            if not o.u32(DEFAULT_TAGS):   # the font library's default tag processor (a plain box's), as the 3DS makes it
+                o.call(DEFAULT_TAGS_INIT, [])   # before main; outside the watch, as ours is made on its first use
+            owner = [[int(v, 16) for v in w[1:].split('.')] for w in words[2:] if w[0] == 'o']
 
             def find():
                 at = o.call(0x0010BA78, [len(path) + 1])
@@ -1192,35 +1449,118 @@ class RenderOps:
                     cre = o.call(0x0010BA78, [0x10])
                     o.put(cre, cre + 4)
                     o.put(cre + 4 + 8, CREATE_CONTROL)
-                return o.call(GET_RESOURCE, [res + 0xB4, 0x626C7974, at, 0]), cre
-            (data, cre), _ = self._in_heap(find)
-            calls = []
+                srch = text = 0
+                if search:   # the object (its vtable at +4, slot +8 at +0xC) and the stub at +0x10
+                    srch = o.call(0x0010BA78, [0x14])
+                    o.put(srch, srch + 4)
+                    o.put(srch + 4 + 8, srch + 0x10)
+                    o.put(srch + 0x10, 0xE12FFF1E)
+                    if search[0][2] != '-':
+                        t = bytes.fromhex(search[0][2])
+                        text = o.call(0x0010BA78, [len(t)])
+                        o.o.write(text, t)
+                return o.call(GET_RESOURCE, [res + 0xB4, 0x626C7974, at, 0]), cre, srch, text
+            (data, cre, srch, text), _ = self._in_heap(find)
+            calls, searches, sets = [], [], []
 
             def control(uc, pc, size, user):
                 src = o.reg(1)
                 calls.append('%x:%x:%x:%x:%x:%x' % (o.u32(src), o.u32(src + 4) & 0xFFFF, o.u32(src + 4) >> 16, o.u32(src + 8),
                                                     o.u32(src + 0xC), o.reg(2)))
+            def searched(uc, pc, size, user):   # (out, id, layout, box, the set's layout)
+                out = o.reg(1)
+                sp = o.uc.reg_read(o.A.UC_ARM_REG_SP)   # the fourth and fifth arguments on the stack
+                searches.append('%x:%x:%x:%x:%x' % (o.reg(2), o.reg(3), o.u32(sp), o.u32(sp + 4),
+                                                    o.u32(out + 0xC)))
+                if text:
+                    o.put(out, text)
+                    o.put(out + 4, int(search[0][0], 16))
+                    o.put(out + 8, int(search[0][1], 16))
+            boxes = []
+
+            def box_made(uc, pc, size, user):   # every text box's constructor, the game's too
+                boxes.append(o.reg(0))
             from unicorn import UC_HOOK_CODE
             h = o.uc.hook_add(UC_HOOK_CODE, control, None, CREATE_CONTROL, CREATE_CONTROL)
+            hooks = [h, o.uc.hook_add(UC_HOOK_CODE, box_made, None, TEXT_BOX, TEXT_BOX)]
+            if srch:
+                hooks.append(o.uc.hook_add(UC_HOOK_CODE, searched, None, srch + 0x10, srch + 0x10))
 
             def build():
                 lay = o.call(0x0010BA78, [0x34])
                 o.o.write(lay, b'\0' * 0x34)
                 o.call(MAKE_LAYOUT_OBJ, [lay])
-                o.put(lay, GAME_LAYOUT_VTABLE)
+                if not plain:
+                    o.put(lay, GAME_LAYOUT_VTABLE)
                 if fill:
                     room = o.call(0x0058035C, [self.heap, 4])
                     if room > fill[0]:
                         o.call(NEW_IN, [room - fill[0], self.heap, 4])
-                o.call(BUILD_LAYOUT, [lay, data, acc, cre, 0], budget=PREPARE_BUDGET)
+                o.call(BUILD_LAYOUT, [lay, data, acc, cre, srch], budget=PREPARE_BUDGET)
                 self.built_layout = lay
+                games = [b for b in sorted(boxes) if o.u32(b) == GAME_TEXT_BOX_VTABLE]
+                self.box = games[0] if games else 0
+                for w in words[2:]:   # each text box's own calls, in the words' order
+                    if w[0] not in 'ablnqt':
+                        continue
+                    for box in sorted(boxes):
+                        if w[0] in 'aq':   # a<length>: room for a text (0x00403FE4); what the box had is given back, its
+                            # bytes left out of what is compared
+                            *which, n = [int(x, 16) for x in w[1:].split('.')]
+                            if n and n + 1 > struct.unpack('<H', o.o.read(box + 0xCC, 2))[0]:
+                                for at, size in self._sizes([o.u32(box + 0xA4), o.u32(box + 0xFC), o.u32(box + 0x100)]):
+                                    self.watch.written.difference_update(range(at, at + size))
+                            with self._refusing(which[0] if which else 0):   # q<which>.<length>: some refused
+                                o.call(0x00403FE4, [box, n])
+                        elif w[0] == 'b':   # b<bits>: its +0xF4
+                            o.o.write(box + 0xF4, bytes([int(w[1:], 16)]))
+                        elif w[0] == 'l':   # l<length>: its +0xCC
+                            o.o.write(box + 0xCC, struct.pack('<H', int(w[1:], 16)))
+                        elif w[0] == 'n':   # n: no font
+                            o.put(box + 0xB4, 0)
+                        else:   # t<from>.<text>: characters set (0x00405A44)
+                            at, _, text_ = w[1:].partition('.')
+                            data_ = bytes.fromhex(text_)
+                            p = o.call(0x0010BA78, [len(data_)])
+                            o.o.write(p, data_)
+                            sets.append('%x' % (o.call(0x00405A44, [box, p, int(at, 16), len(data_) // 2]) & 0xFFFF))
+                if owner:
+                    ui = o.u32(GAME_UI)
+                    for box in sorted(boxes):
+                        if o.u32(box) != GAME_TEXT_BOX_VTABLE:
+                            continue
+                        ow = o.call(0x0010BA78, [0x40])
+                        o.o.write(ow, bytes(0x40))
+                        lines, most, place, b2c, b3c, *proc = owner[0]
+                        o.o.write(ow + 0x22, struct.pack('<H', place))
+                        o.o.write(ow + 0x32, struct.pack('<HH', lines, most))
+                        o.o.write(ow + 0x2C, bytes([b2c]))
+                        o.o.write(ow + 0x3C, bytes([b3c]))
+                        o.put(ow + 8, o.u32(box + 0xA4))
+                        o.put(box + 0x114 + 0x14, ow)
+                        self.watch.written.update(range(ow, ow + 0x40))
+                        self.watch.written.update(range(box + 0x128, box + 0x12C))
+                        if proc:   # the tag processor's bytes +0x1E, +0x1F, +0x20
+                            o.o.write(box + 0x114 + 0x1E, bytes(proc))
+                            self.watch.written.update(range(box + 0x132, box + 0x132 + len(proc)))
+                    for box in sorted(boxes):
+                        o.call(0x00405810, [box, ui + 0x77C if ui else 0], budget=PREPARE_BUDGET)
                 return lay
             try:
                 _, made = self._in_heap(build)
             finally:
-                o.uc.hook_del(h)
-            o.bl = block_compare.blocks_line(o.o, self.watch, made)
-            return ','.join(calls) or '-', [], False
+                for x in hooks:
+                    o.uc.hook_del(x)
+            ui = o.u32(GAME_UI)
+            # what the game's text boxes wrote in the UI singleton's second drawer (0x694 bytes at +0x77C)
+            drawer = [(ui + 0x77C, 0x694)] if ui and any(a in self.watch.written for a in range(ui + 0x77C, ui + 0xE10)) \
+                else []
+            o.bl = block_compare.blocks_line(o.o, self.watch, made + drawer)
+            answer = ','.join(calls) or '-'
+            if search:
+                answer += ';' + (','.join(searches) or '-')
+            answer += ''.join(';' + x for x in sets)
+            return answer, [], False
         if kind == 'rldraw':   # the layout the last 'rlay' built drawn as the interface object draws a node's each frame,
             # with its first drawer (+0x20) and draw info (+0x6B4): the matrices (0x0012ED94: the layout's slot +0x30),
             # then 0x0012D9A8's projection copy, the drawer begun (slot +0x20), the layout drawn (0x0023248C: slot

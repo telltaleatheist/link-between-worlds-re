@@ -1,6 +1,9 @@
 // A layout and its build (docs/startup-world.md, "Start-up G-a").
 #include "game/layout/layout.h"
 
+#include "game/layout/text_box.h"
+#include "game/sead/heap.h"
+
 #include <cstring>
 #include <new>
 
@@ -66,8 +69,8 @@ Group::Group(ResPtr res, Pane* root) {
 }
 
 // 0x004045A8
-bool Layout::build(ResPtr data, ResourceAccessor* accessor_, ControlCreator* creator, const void* m14) {
-    return buildImpl(data, accessor_, creator, m14, nullptr);   // slot +0x38
+bool Layout::build(ResPtr data, ResourceAccessor* accessor_, ControlCreator* creator, TextSearcher* searcher) {
+    return buildImpl(data, accessor_, creator, searcher, nullptr);   // slot +0x38
 }
 
 // 0x00404500
@@ -78,7 +81,7 @@ ResPtr Layout::getLayoutResource(const char* name_) const {
 }
 
 // 0x00404664
-bool Layout::buildImpl(ResPtr data, ResourceAccessor* accessor_, ControlCreator* creator, const void* m14,
+bool Layout::buildImpl(ResPtr data, ResourceAccessor* accessor_, ControlCreator* creator, TextSearcher* searcher,
                        const PartBuildInfo* parts) {
     accessor = accessor_;
     nw::font::isValidBinaryFile(data.bytes(0, 0x10, 0x003E6604), kind("FLYT"), 0x03000000, 1);   // its answer unused
@@ -94,7 +97,7 @@ bool Layout::buildImpl(ResPtr data, ResourceAccessor* accessor_, ControlCreator*
         args.magnify[0] = args.magnify[1] = 0x3F800000;   // 1.0
     }
     args.controlCreator = creator;
-    args.m14 = m14;
+    args.searcher = searcher;
     args.layout = this;
     args.resBlockSet = &set;
     int32_t groupDepth = 0;
@@ -241,9 +244,8 @@ Pane* Layout::buildPaneObj(uint32_t k, ResPtr block, ResPtr override, const Buil
         return mem ? new (mem) Window(block, override, args) : nullptr;
     }
     if (k == kTxt1) {
-        if (!allocateFirst(0x104, 4, 0x104))
-            return nullptr;
-        albw::notPorted(0x00405AE0);   // the text box
+        void* mem = allocateFirst(TextBox::k3dsSize, 4, sizeof(TextBox));
+        return mem ? new (mem) TextBox(block, override, args, false) : nullptr;   // 0x00405AE0
     }
     if (k == kPrt1) {
         void* mem = allocateFirst(Parts::k3dsSize, 4, sizeof(Parts));
@@ -259,7 +261,7 @@ Layout* Layout::buildPartsLayout(const char* name_, const PartBuildInfo& info, c
     if (!mem)
         albw::originalFaults(0x00404420, "no room for a part's layout: built through null");
     Layout* child = new (mem) Layout;
-    child->buildImpl(data, accessor, args.controlCreator, args.m14, &info);   // slot +0x38
+    child->buildImpl(data, accessor, args.controlCreator, args.searcher, &info);   // slot +0x38
     return child;
 }
 
@@ -270,9 +272,8 @@ Pane* GameLayout::buildPaneObj(uint32_t k, ResPtr block, ResPtr override, const 
         return mem ? new (mem) GameParts(block, args) : nullptr;                             // 0x0026E7D4
     }
     if (k == kTxt1) {
-        if (!albw::font::allocateFirst(0x14C, 4, 0x14C))
-            return nullptr;
-        albw::notPorted(0x0012F4D4);   // the game's text box
+        void* mem = albw::font::allocateFirst(GameTextBox::k3dsSize, 4, sizeof(GameTextBox));   // 0x00404138
+        return mem ? new (mem) GameTextBox(block, override, args, sead::Heap::address3dsOf(mem)) : nullptr;   // 0x0012F4D4
     }
     return Layout::buildPaneObj(k, block, override, args);
 }
@@ -284,7 +285,7 @@ Layout* GameLayout::buildPartsLayout(const char* name_, const PartBuildInfo& inf
     if (!mem)
         albw::originalFaults(0x00503914, "no room for a part's layout: built through null");
     Layout* child = new (mem) GameLayout;   // cleared, 0x00404C78, then the vtable 0x006EE450
-    child->buildImpl(data, accessor, args.controlCreator, args.m14, &info);   // slot +0x38
+    child->buildImpl(data, accessor, args.controlCreator, args.searcher, &info);   // slot +0x38
     return child;
 }
 

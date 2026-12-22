@@ -48,6 +48,7 @@ struct TextureObject {
     uint8_t format = 0;      // +0x0E
     uint8_t m0F = 0;         // +0x0F
     uint32_t size8 = 0;      // +0x10: a sheet's size in eight-byte units
+    uint32_t param = 6;      // +0x14: the texture unit's parameter word (GPU register 0x83), 6 from 0x00420308
 };
 
 // The font information a .bcfnt font copies into itself (+0x2C), laid out as NintendoWare's run-time FontInformation:
@@ -67,7 +68,29 @@ struct FontInformation {
     uint32_t maps = 0;             // +0x14: the first CMAP's (+0x10), 0 for none
 };
 
-// nw::font::Font (vtable 0x006F0A74, 0x00420EE0).
+// A character's widths (3 bytes): where its glyph starts from the pen, how wide the glyph is, how far the pen moves.
+struct CharWidths {
+    int8_t left = 0;
+    uint8_t glyphWidth = 0;
+    uint8_t charWidth = 0;
+};
+
+// A character's glyph as the font gives it (0x18 bytes on the caller's stack).
+struct Glyph {
+    uint32_t texture3ds = 0;               // +0x00: its sheet's 3DS address
+    CharWidths widths;                     // +0x04
+    uint8_t height = 0;                    // +0x07: the cell's height
+    uint16_t texWidth = 0;                 // +0x08: the sheet's
+    uint16_t texHeight = 0;                // +0x0A
+    uint16_t cellX = 0;                    // +0x0C: the cell's place in its sheet, in texels
+    uint16_t cellY = 0;                    // +0x0E
+    uint8_t texFormat = 0;                 // +0x10
+    uint16_t sheetNo = 0;                  // +0x12
+    const struct TextureObject* textureObject = nullptr;   // +0x14: the font's (its +0x10)
+};
+
+// nw::font::Font (vtable 0x006F0A74, 0x00420EE0). The slots the text code calls, by their place in ResFont's vtable
+// (0x006F0AF8); Font's own are pure.
 class Font {
 public:
     Font() = default;
@@ -75,24 +98,65 @@ public:
     Font(const Font&) = delete;
     Font& operator=(const Font&) = delete;
 
-    uint8_t m04 = 1;   // +0x04
+    virtual int32_t getWidth() const = 0;                         // +0x0C
+    virtual int32_t getHeight() const = 0;                        // +0x10
+    virtual int32_t getAscent() const = 0;                        // +0x14
+    virtual int32_t getLineFeed() const = 0;                      // +0x28
+    virtual int32_t getCharWidth(uint16_t c) const = 0;           // +0x3C
+    virtual CharWidths getCharWidths(uint16_t c) const = 0;       // +0x40
+    virtual void getGlyph(Glyph* glyph, uint16_t c) const = 0;    // +0x44
+    virtual int32_t getKerning(uint16_t c0, uint16_t c1) const = 0;   // +0x4C
+    virtual int32_t getEncoding() const = 0;                      // +0x50
+    virtual int32_t getBaselineOffset() const = 0;                // +0x54
+    virtual bool isLinearFilter() const = 0;                      // +0x78
+
+    uint8_t m04 = 1;   // +0x04: kerning used (0x0056F490)
     uint8_t m05 = 1;   // +0x05
 };
 
 // nw::font::ResFontBase (vtable 0x006F09A4, 0x00420308).
 class ResFontBase : public Font {
 public:
-    // 0x00420308: no file, the texture object empty with format 8, +0x24 6. Its branch for a font that has a file
+    // 0x00420308: no file, the texture object empty with format 8 and parameter 6. Its branch for a font that has a file
     // (from 0x00420370) is never taken: the file was cleared just before.
     ResFontBase();
+    // 0x004203E0: the texture object emptied as the constructor leaves it, then the font's (0x00420EFC, nothing).
+    ~ResFontBase() override;
 
     // Slot +0x7C, 0x0056F704: the sheets' count.
     virtual uint16_t sheetCount() const { return sheets; }
+
+    int32_t getWidth() const override;                            // 0x0056F878: the information's +0x02
+    int32_t getHeight() const override;                           // 0x0056F890: +0x01
+    int32_t getAscent() const override;                           // 0x0056F884: +0x03
+    int32_t getLineFeed() const override;                         // 0x0056F560: +0x04, signed
+    // 0x0056F56C: the character's advance (its widths' third byte, through slot +0x40).
+    int32_t getCharWidth(uint16_t c) const override;
+    // 0x0056F588: the widths of the character's glyph (0x0056F600's index, the alternate character's when it has none)
+    // from the first width block that holds the index, else the font's default widths.
+    CharWidths getCharWidths(uint16_t c) const override;
+    // 0x0056F70C over 0x0056F744: the glyph of the character's index (the alternate's when it has none).
+    void getGlyph(Glyph* glyph, uint16_t c) const override;
+    // 0x0056F490: the kerning of `c1` after `c0`, from the KRNG block by two binary searches; 0 with none, or with
+    // kerning off (+0x04).
+    int32_t getKerning(uint16_t c0, uint16_t c1) const override;
+    int32_t getEncoding() const override;                         // 0x0056F6F8: +0x0B
+    int32_t getBaselineOffset() const override { return baseline; }   // 0x0056F6F0: +0x46
+    bool isLinearFilter() const override;                         // 0x0056F860: the font type is 2
+    // 0x0056F600: the glyph index of `c` from the character maps (direct, table or scan), 0xFFFF for none.
+    uint16_t findGlyphIndex(uint16_t c) const;
+    // 0x0056F744: the glyph at `index`.
+    void getGlyphFromIndex(Glyph* glyph, uint16_t index) const;
+
+    // The information the original reads through +0x0C: the copy, or the file's FINF body in the same layout.
+    FontInformation information(uint32_t reader) const;
 
     // 0x0042021C: the file, its information (the FINF block's body, at `infoOffset`) and its kerning (0 for none)
     // kept; a .bcfnt font's information copied into the font (+0x2C) and kept from there, its sheets' count and
     // baseline from the glyphs' block. A .bffnt font's are read from the glyphs' block too.
     void setResourceBuffer(const FontFile& file_, uint32_t infoOffset, uint32_t kerningOffset);
+    // 0x004202DC: the file taken off the font (its information and kerning with it); the file it had.
+    FontFile takeFile();
     // 0x004201B8: the texture object set from the glyphs' block: the sheet, its format, width, height and size, and
     // the sheets' count.
     void initTextureObject();
@@ -104,8 +168,7 @@ public:
     FontFile file;                // +0x08: the file's bytes (null before setResource)
     uint32_t infoOffset = 0;      // +0x0C: the information's place in the file, when not the copy
     bool infoIsCopy = false;      // +0x0C: the copy at +0x2C instead
-    TextureObject texture;        // +0x10
-    uint32_t m24 = 6;             // +0x24
+    TextureObject texture;        // +0x10 (its parameter word at +0x24)
     uint32_t kerningOffset = 0;   // +0x28: the KRNG block's body, 0 for none
     FontInformation info;         // +0x2C: a .bcfnt font's copy
     uint16_t sheets = 0;          // +0x44
@@ -118,6 +181,8 @@ public:
     static constexpr uint32_t k3dsSize = 0x48;
 
     ResFont() = default;
+    // 0x0042125C: a font with a file has it taken off first.
+    ~ResFont() override;
 
     // 0x00420F0C: the font made from the loaded file `file_`: false when the font has one already, when the file is
     // not a font this reader takes, or when it has no FINF block. A .bcfnt (version 3) or .bffnt (version 4) file is

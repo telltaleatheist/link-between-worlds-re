@@ -104,6 +104,31 @@ original's mark is 1 (`if wm[i] == '1' and wd[i] != gd[i]`). No marks, no writte
 differed, so no recorded pass depended on case order. A break shows it: a stray byte planted on the original's side in
 every piece's first unwritten byte leaves startup_file_devices passing; the same in its first written byte fails it.
 
+### What the watch marks
+
+On the original's side a start-up op's blocks are compared through a watch (tests/objects/block_compare.py,
+BlockWatch): every byte the original writes in the watched memory while the op runs is marked, and a marked byte is
+compared, whatever block holds it when the op ends. So a byte the game wrote in a block it gave back, and that a block
+made later holds, is still marked, and our image writes it too where it can know it (the game's text box writes its
+commands into a list it gives back and takes a smaller one in its place: tests/objects/layout_build_image.h,
+leftInGivenBack).
+
+A heap's own bookkeeping is not compared there: while one of the heap entry points in `HEAP_ENTRIES` runs, a write
+outside the heap object itself clears the byte's mark (an ExpHeap's block headers and free list; our ExpHeap keeps its
+headers as host records, so our image cannot have them). A byte the game wrote and the heap then wrote over is no longer
+the game's; the game's next write marks it again. Heap state is compared by the heap tests (heap_run.py).
+
+- `HEAP_ENTRIES` is ExpHeap's vtable slots +0x14 to +0x28 (adjust, alloc, free, the two resizes, free all) and
+  FrameHeap's (vtable 0x006F7D40; it keeps no records in its memory, so its entries write only its object). Not
+  covered: making and destroying a heap (ExpHeap 0x0010CC7C and the like), which no op runs inside a watch over memory
+  it reuses.
+- A heap call ends at its return address (a code hook there), or when the emulation stops: a call the harness makes
+  returns to 0x08000000, where nothing runs, and so does a heap call a harness-called function ends in by a tail call
+  (0x0040411C ends in the heap's free with the harness's return address). For that, the emulator's own `emu_start`
+  (the instance's, not the class's) is wrapped while a watch runs and given back when the last one stops.
+- The breaks: with the skip off, Gm_KMapLight's materials differ at +0x98 (test_text_box.py); with the clearing off,
+  the made-up op `rreuse` differs at +0x10.
+
 ## The test ledger
 
 `tools/test_ledger.py` runs them and remembers what passed.

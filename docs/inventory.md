@@ -81,7 +81,7 @@ Caveats: labels follow a function's own evidence or its neighbors', so a wrong d
 
 ## What we have ported
 
-From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **4319 functions, 527.07 KB of 5704 KB (9.24%); 155 functions, 19.29 KB replaced; 5157.9 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
+From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **4383 functions, 541.38 KB of 5704 KB (9.49%); 155 functions, 19.29 KB replaced; 5143.6 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
 
 **The rule:** a story that ports a function fills `docs/ported.tsv` in the same commit (address, `full`, where, the ledger test names, story) and runs `python3 tools/port_progress.py --fill`. Full means every branch is reproduced and checked; one branch, one table or one piece of a function is `partial` with what is missing. Our platform code that does an SDK function's job differently is `replacement`: counted apart as replaced, never as ported, and not as work left. A check-in's size is the KB of the story's `full` rows (`tools/port_progress.py --stories`).
 
@@ -195,15 +195,16 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-272 | 48 | 7.94 |
 | ALBW-273 | 28 | 5.27 |
 | ALBW-274 | 17 | 3.82 |
+| ALBW-275 | 34 | 10.68 |
 | ALBW-277 | 34 | 5.77 |
 | ALBW-280 | 20 | 3.96 |
 | ALBW-281 | 12 | 2.55 |
+| ALBW-283 | 34 | 6.27 |
+| ALBW-284 | 66 | 14.46 |
+| ALBW-285 | 1 | 0.87 |
 | ALBW-286 | 69 | 11.30 |
 | ALBW-290 | 3 | 0.03 |
-| ALBW-275 | 34 | 10.68 |
-| ALBW-283 | 34 | 6.27 |
-| ALBW-285 | 1 | 0.87 |
-| ALBW-292 | 14 | 2.42 |
+| ALBW-292 | 13 | 2.30 |
 | ALBW-63 | 2 | 0.70 |
 | ALBW-66 | 15 | 3.46 |
 | ALBW-67 | 8 | 1.02 |
@@ -214,7 +215,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-78 | 2 | 0.49 |
 | ALBW-79 | 1 | 0.41 |
 | ALBW-80 | 1 | 0.22 |
-| ALBW-88 | 2220 | 32.95 |
+| ALBW-88 | 2219 | 32.91 |
 | ALBW-88, ALBW-259 | 1 | 0.04 |
 | ALBW-93 | 7 | 0.51 |
 | ALBW-98 | 16 | 0.71 |
@@ -273,11 +274,11 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `003A0528` | src/game/common/fader_tasks.cpp albw::LoadingFaderLayout::LoadingFaderLayout | by hand from the disassembly; stops at the layout (0x0043BDF4, H2); with no room for it, faults in 0x004B9958 as the original does |
 | `003BCA74` | src/game/common/fader_tasks.cpp albw::TaskCircleWipeLayout::TaskCircleWipeLayout | by hand from the disassembly; stops at the layout (0x00462CB0, H2); with no room for it, faults in 0x004B9958 as the original does |
 | `00668E44` | src/game/common/state_mgr.h albw::StateMgr::changeState | ported whole; checked only for LoadingFader into state 0, from no state and from 0 |
-| `001673D0` | src/game/common/layout_holder.cpp albw::LayoutHolder::load | decompiled by hand from the machine code; against the original in Unicorn after main and the run (startup_game_ui_setup); a game text box's message (0x00167588 on) stops |
-| `001677CC` | src/game/common/layout_holder.cpp albw::LayoutHolder::localizePicture | decompiled by hand; checked as above; a "Localize" picture's texture (0x001678B8 on) stops |
-| `00166C20` | src/game/common/layout_holder.cpp albw::LayoutHolder::bindAnim | decompiled by hand; checked as above; an animation's shares (0x00166CF4 on) stop |
-| `0041FFA0` | src/game/layout/drawer.cpp albw::FontDrawer::endCommands | decompiled by hand; against the original in Unicorn (startup_layout_draw); state still to be sent (0x00401D90) stops |
-| `00401E14` | src/game/layout/drawer.cpp albw::FontDrawer::beginCommands | decompiled by hand; checked as above; without its call of 0x0041F7EC, for a third argument the drawer's begin gives as 0 |
+| `001673D0` | src/game/common/layout_holder.cpp LayoutHolder::load | a game text box's message (0x00167588 on) is not ported: our stop |
+| `001677CC` | src/game/common/layout_holder.cpp LayoutHolder::localizePicture | a "Localize" picture's texture (0x001678B8 on) is not ported: our stop |
+| `00166C20` | src/game/common/layout_holder.cpp LayoutHolder::bindAnim | an animation's shares (0x00166CF4 on) are not ported: our stop |
+| `00401E14` | src/game/layout/drawer.cpp FontDrawer::beginCommands | without its call of 0x0041F7EC, for a third argument the drawer's begin gives as 0 |
+| `0041FFA0` | src/game/layout/drawer.cpp FontDrawer::endCommands | stops at the state still to be sent (0x00401D90, not ported) |
 
 **Not marked, not checked:** other game addresses appear in comments of our code (the saves and Play Coin files, the message, font, layout and region readers, the pan curve byte table 0x4140E4 inside 0x414038); they are read, tested by C++ tests or carry a FIX, and none has a differential run of the whole function or a recorded check of every path, so none is counted. **Replacements:** 155 functions (19.29 KB) are SDK or hardware code that our platform layer does differently (`docs/platform-replacements.md`): their rows in `docs/ported.tsv` say what answers each, and the headline counts them as replaced, apart from ported and from what is left.
 

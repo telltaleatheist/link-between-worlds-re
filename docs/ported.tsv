@@ -1421,7 +1421,7 @@ address	status	ported_where	reaching_tests	story	note
 001770DC	full	src/work5/templater/gen/func_001770DC.cpp (upstream source, built natively)	upstream_unknown_3	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 001770E8	full	src/work7/gpt16/func_001770E8.cpp (upstream source, built natively)	upstream_unknown_3	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 00177130	full	src/work7/gpt16/func_00177130.cpp (upstream source, built natively)	upstream_unknown_3	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
-0017A4F8	full	src/work7/gpt16/func_0017A4F8.cpp (upstream source, built natively)	upstream_unknown_3	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
+0017A4F8	full	src/game/layout/text_box.cpp nw::lyt::TagOwner::tag8	startup_text_box	ALBW-284	by hand from the disassembly; upstream's copy (src/work7/gpt16/func_0017A4F8.cpp, tested by upstream_unknown_3) built but uncalled
 0017AB84	full	src/work5/templater/gen/func_0017AB84.cpp (upstream source, built natively)	upstream_unknown_3	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 0017AC44	full	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_3	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 0017AC48	full	src/work5/templater/gen/func_0017AC48.cpp (upstream source, built natively)	upstream_unknown_3	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
@@ -4405,7 +4405,7 @@ address	status	ported_where	reaching_tests	story	note
 003FDD44	full	src/game/layout/arc_extractor.h nw::lyt::ArcExtractor::ArcExtractor	startup_layout_archive	ALBW-280	decompiled by hand; against the original in Unicorn after main and the run (startup_layout_archive)
 003FDD6C	full	src/game/layout/arc_extractor.h nw::lyt::ArcExtractor::clearEntries	startup_layout_archive	ALBW-280	decompiled by hand; against the original in Unicorn after main and the run (startup_layout_archive)
 003FDE0C	full	src/game/layout/resource_accessor.cpp nw::lyt::ArcResourceAccessor::registerFont (its call, own 0)	startup_layout_archive	ALBW-280	decompiled by hand; against the original in Unicorn after main and the run (startup_layout_archive)
-003FDE18	full	src/game/layout/resource_accessor.cpp nw::lyt::ArcResourceAccessor::registerFont	startup_layout_archive	ALBW-280	decompiled by hand; against the original in Unicorn after main and the run (startup_layout_archive)
+003FDE18	full	src/game/layout/resource_accessor.cpp nw::lyt::ArcResourceAccessor::registerFont	startup_layout_archive,startup_text_box	ALBW-280	decompiled by hand; against the original in Unicorn after main and the run (startup_layout_archive)
 003FF1AC	full	src/game/layout/resource_accessor.cpp nw::lyt::ArcResourceAccessor::attach	startup_layout_archive	ALBW-280	decompiled by hand; against the original in Unicorn after main and the run (startup_layout_archive)
 003FF260	full	src/game/layout/resource_accessor.h nw::lyt::ArcResourceAccessor::ArcResourceAccessor	startup_layout_archive	ALBW-280	decompiled by hand; against the original in Unicorn after main and the run (startup_layout_archive)
 003E6680	full	src/game/layout/resource_accessor.cpp nw::lyt::nextBlock	startup_layout_archive	ALBW-280	decompiled by hand; against the original in Unicorn after main and the run (startup_layout_archive)
@@ -4468,7 +4468,7 @@ address	status	ported_where	reaching_tests	story	note
 00404500	full	src/game/layout/layout.cpp Layout::getLayoutResource	startup_layout_build	ALBW-275	
 003FD69C	full	src/game/layout/layout.cpp ControlSrc::set	startup_layout_build	ALBW-275	
 0040064C	full	src/game/layout/pane.cpp Parts::findPaneByNameChild	startup_layout_build	ALBW-275	
-0040411C	full	src/game/graphics/font_rect_drawer.cpp font::freeFirst	startup_layout_build	ALBW-275	ends in the allocator's free (0x00503BDC), not ported: it stops there; the build never gives a block back (its callers do only for an object that already has one)
+0040411C	full	src/game/graphics/font_rect_drawer.cpp font::freeFirst	startup_layout_build	ALBW-275	ends in the allocator's free (0x00503BDC); the build never gives a block back (its callers do only for an object that already has one)
 0058FBE8	full	src/game/layout/material.cpp Material::reserveMem (the font shadow's four bytes of 0xFF)	startup_layout_build	ALBW-275	
 00404360	full	src/game/layout/layout.cpp Layout::buildPartsLayout		ALBW-275	never called; preserved: no base layout is ever made (0x00404C78's callers set the game's vtable)
 0012D18C	full	src/game/common/object_0070b800.cpp Object70B800::setUp	startup_game_ui_setup	ALBW-283	
@@ -4520,7 +4520,7 @@ address	status	ported_where	reaching_tests	story	note
 00403F7C	full	src/game/layout/drawer.cpp FontDrawer::begin	startup_layout_draw	ALBW-292	
 0040430C	full	src/game/layout/drawer.cpp Layout::calculateMtx	startup_layout_draw	ALBW-292	
 00405EEC	full	src/game/layout/drawer.cpp Bounding::accept	startup_layout_draw	ALBW-292	
-0041F3C0	full	src/game/layout/drawer.cpp FontDrawer::vertexConstants	startup_layout_draw	ALBW-292	
+0041F3C0	full	src/game/graphics/font_drawer.cpp albw::FontDrawerBase::loadUniforms	startup_text_box,startup_layout_draw	ALBW-284	by hand from the disassembly
 0041F734	full	src/game/layout/drawer.cpp FontDrawer::setProjection	startup_layout_draw	ALBW-292	
 0041FFA0	partial	src/game/layout/drawer.cpp FontDrawer::endCommands	startup_layout_draw	ALBW-292	stops at the state still to be sent (0x00401D90, not ported)
 0041FFDC	full	src/game/layout/drawer.cpp FontDrawer::endCommands	startup_layout_draw	ALBW-292	
@@ -4528,3 +4528,67 @@ address	status	ported_where	reaching_tests	story	note
 00420074	full	src/game/layout/drawer.cpp FontDrawer::beginCommands	startup_layout_draw	ALBW-292	
 00503634	full	src/game/layout/drawer.cpp UiTextDrawer::draw	startup_layout_draw	ALBW-292	
 0067F3A8	full	src/game/layout/drawer.cpp walkPanes	startup_layout_draw	ALBW-292	
+0012F0A0	full	src/game/layout/text_box.cpp nw::lyt::GameTextBox::setupWriter	startup_text_box	ALBW-284	by hand from the disassembly
+0012F4D4	full	src/game/layout/text_box.cpp nw::lyt::GameTextBox::GameTextBox	startup_text_box	ALBW-284	by hand from the disassembly
+00178D58	full	src/game/layout/text_box.cpp nw::lyt::TagOwner::newLine	startup_text_box	ALBW-284	by hand from the disassembly
+002CB1A4	full	src/game/layout/text_box.cpp nw::lyt::GameTagProcessor::processTag	startup_text_box	ALBW-284	by hand from the disassembly
+002CB3B0	full	src/game/layout/text_box.cpp nw::lyt::GameTagProcessor::process	startup_text_box	ALBW-284	by hand from the disassembly
+002CB4D8	full	src/game/layout/text_box.cpp nw::lyt::GameTagProcessor::calcRect	startup_text_box	ALBW-284	by hand from the disassembly
+002CB6D8	full	src/game/layout/text_box.cpp nw::lyt::GameTagProcessor::GameTagProcessor	startup_text_box	ALBW-284	by hand from the disassembly
+003FDEA8	full	src/game/layout/resource_accessor.cpp nw::lyt::ArcResourceAccessor::findFont	startup_text_box	ALBW-284	by hand from the disassembly
+003FE108	full	src/game/layout/resource_accessor.cpp nw::lyt::ArcResourceAccessor::loadFont	startup_text_box	ALBW-284	by hand from the disassembly
+003FF20C	full	src/game/layout/resource_accessor.cpp nw::lyt::ArcResourceAccessor::getFont	startup_text_box	ALBW-284	by hand from the disassembly
+00403FE4	full	src/game/layout/text_box.cpp nw::lyt::TextBox::allocStringBuffer	startup_text_box	ALBW-284	by hand from the disassembly
+00405684	full	src/game/layout/text_box.cpp nw::lyt::TextBox::setupWriter	startup_text_box	ALBW-284	by hand from the disassembly
+00405790	full	src/game/layout/text_box.cpp nw::lyt::TextBox::freeStringBuffer	startup_text_box	ALBW-284	by hand from the disassembly
+00405810	full	src/game/layout/text_box.cpp nw::lyt::TextBox::updateCommands	startup_text_box	ALBW-284	by hand from the disassembly
+00405910	full	src/game/layout/text_box.cpp nw::lyt::TextBox::initMembers	startup_text_box	ALBW-284	by hand from the disassembly
+00405A44	full	src/game/layout/text_box.cpp nw::lyt::TextBox::setString	startup_text_box	ALBW-284	by hand from the disassembly
+00405AE0	full	src/game/layout/text_box.cpp nw::lyt::TextBox::TextBox	startup_text_box	ALBW-284	by hand from the disassembly
+0041E2D8	full	src/game/graphics/text_writer.cpp (0x0041E2D8)	startup_text_box	ALBW-284	by hand from the disassembly
+0041E368	full	src/game/graphics/text_writer.cpp (0x0041E368, a character placed)	startup_text_box	ALBW-284	by hand from the disassembly
+0041E61C	full	src/game/graphics/text_writer.cpp nw::font::CharWriter::startPrint	startup_text_box	ALBW-284	by hand from the disassembly
+0041E694	full	src/game/graphics/text_writer.cpp nw::font::CharWriter::setFontSize	startup_text_box	ALBW-284	by hand from the disassembly
+0041E6F0	full	src/game/graphics/text_writer.cpp nw::font::DispStringBuffer::make	startup_text_box	ALBW-284	by hand from the disassembly
+0041E710	full	src/game/graphics/text_writer.h nw::font::DispStringBuffer::commandBufferSize	startup_text_box	ALBW-284	by hand from the disassembly
+0041E750	full	src/game/graphics/text_writer.h nw::font::CharWriter::CharWriter	startup_text_box	ALBW-284	by hand from the disassembly
+0041E840	full	src/game/graphics/font_drawer.cpp albw::FontDrawerBase::setColors	startup_text_box	ALBW-284	by hand from the disassembly
+0041E948	full	src/game/graphics/font_drawer.cpp albw::FontDrawerBase::buildCommands	startup_text_box	ALBW-284	by hand from the disassembly
+0041F270	full	src/game/graphics/font_drawer.cpp (0x0041F270, the draw's settings)	startup_text_box	ALBW-284	by hand from the disassembly
+0041F43C	full	src/game/graphics/font_drawer.cpp albw::FontDrawerBase::flush	startup_text_box	ALBW-284	by hand from the disassembly
+004202DC	full	src/game/graphics/res_font.cpp nw::font::ResFontBase::takeFile	startup_text_box	ALBW-284	by hand from the disassembly
+004203E0	full	src/game/graphics/res_font.cpp nw::font::ResFontBase::~ResFontBase	startup_text_box	ALBW-284	by hand from the disassembly
+004204D8	full	src/game/graphics/text_writer.cpp (the UTF-16 character reader)	startup_text_box	ALBW-284	by hand from the disassembly
+00420500	full	src/game/graphics/text_writer.cpp nw::font::DispStringBuffer (set up)	startup_text_box	ALBW-284	by hand from the disassembly
+0042125C	full	src/game/graphics/res_font.cpp nw::font::ResFont::~ResFont	startup_text_box	ALBW-284	by hand from the disassembly
+00503BDC	full	src/game/common/object_0070b898.cpp (the font allocator's free)	startup_text_box	ALBW-284	by hand from the disassembly
+00545248	full	src/game/layout/text_box.cpp nw::lyt::GameTextBox::setupWriter (the owner's +0x2C, inlined)	startup_text_box	ALBW-284	by hand from the disassembly
+0056F3E4	full	src/game/graphics/text_writer.h nw::font::CharWriter::fontWidth	startup_text_box	ALBW-284	by hand from the disassembly
+0056F410	full	src/game/graphics/text_writer.h nw::font::CharWriter::fontAscent	startup_text_box	ALBW-284	by hand from the disassembly
+0056F43C	full	src/game/graphics/text_writer.h nw::font::CharWriter::fontHeight	startup_text_box	ALBW-284	by hand from the disassembly
+0056F490	full	src/game/graphics/res_font.cpp nw::font::ResFontBase::getKerning	startup_text_box	ALBW-284	by hand from the disassembly
+0056F560	full	src/game/graphics/res_font.h nw::font::ResFontBase::getLineFeed	startup_text_box	ALBW-284	by hand from the disassembly
+0056F56C	full	src/game/graphics/res_font.cpp nw::font::ResFontBase::getCharWidth	startup_text_box	ALBW-284	by hand from the disassembly
+0056F588	full	src/game/graphics/res_font.cpp nw::font::ResFontBase::getCharWidths	startup_text_box	ALBW-284	by hand from the disassembly
+0056F600	full	src/game/graphics/res_font.cpp nw::font::ResFontBase::findGlyphIndex	startup_text_box	ALBW-284	by hand from the disassembly
+0056F6F8	full	src/game/graphics/res_font.h nw::font::ResFontBase::getEncoding	startup_text_box	ALBW-284	by hand from the disassembly
+0056F70C	full	src/game/graphics/res_font.cpp nw::font::ResFontBase::getGlyph	startup_text_box	ALBW-284	by hand from the disassembly
+0056F744	full	src/game/graphics/res_font.cpp nw::font::ResFontBase::getGlyphFromIndex	startup_text_box	ALBW-284	by hand from the disassembly
+0056F860	full	src/game/graphics/res_font.h nw::font::ResFontBase::isLinearFilter	startup_text_box	ALBW-284	by hand from the disassembly
+0056F878	full	src/game/graphics/res_font.h nw::font::ResFontBase::getWidth	startup_text_box	ALBW-284	by hand from the disassembly
+0056F884	full	src/game/graphics/res_font.h nw::font::ResFontBase::getAscent	startup_text_box	ALBW-284	by hand from the disassembly
+0056F890	full	src/game/graphics/res_font.h nw::font::ResFontBase::getHeight	startup_text_box	ALBW-284	by hand from the disassembly
+0056F89C	full	src/game/graphics/text_writer.cpp (the font's character reader)	startup_text_box	ALBW-284	by hand from the disassembly
+00582388	full	src/game/layout/text_box.cpp projectColor	startup_text_box	ALBW-284	by hand from the disassembly
+0067F944	full	src/game/graphics/text_writer.cpp nw::font::TextWriter (the pen to the text's start)	startup_text_box	ALBW-284	by hand from the disassembly
+0067FB14	full	src/game/graphics/text_writer.cpp (the writer copied for measuring)	startup_text_box	ALBW-284	by hand from the disassembly
+0067FB90	full	src/game/graphics/text_writer.cpp (a line measured)	startup_text_box	ALBW-284	by hand from the disassembly
+0067FFC8	full	src/game/graphics/text_writer.cpp (the text's rectangle)	startup_text_box	ALBW-284	by hand from the disassembly
+006800B0	full	src/game/graphics/text_writer.cpp nw::font::TextWriter::print	startup_text_box	ALBW-284	by hand from the disassembly
+0068010C	full	src/game/graphics/text_writer.cpp (the text printed)	startup_text_box	ALBW-284	by hand from the disassembly
+006806AC	full	src/game/graphics/text_writer.h nw::font::TextWriter::TextWriter	startup_text_box	ALBW-284	by hand from the disassembly
+00680708	full	src/game/graphics/text_writer.cpp nw::font::TagProcessor::process	startup_text_box	ALBW-284	by hand from the disassembly
+006807B0	full	src/game/graphics/text_writer.cpp nw::font::TagProcessor::calcRect	startup_text_box	ALBW-284	by hand from the disassembly
+00680960	full	src/game/graphics/text_writer.h nw::font::TagProcessor::TagProcessor	startup_text_box	ALBW-284	by hand from the disassembly
+0069141C	full	src/game/graphics/text_writer.cpp nw::font::TextWriter::lineHeight	startup_text_box	ALBW-284	by hand from the disassembly
+003593D4	full	src/game/common/object_0070b898.cpp Ring0070B898::getFont	startup_text_box	ALBW-284	by hand from the disassembly

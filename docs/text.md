@@ -1,0 +1,99 @@
+# Text
+
+How the game puts text on screen: the layouts' text boxes, the font code that lays a text out, and the message files'
+tags. The code is `src/game/layout/text_box.cpp`, `src/game/graphics/text_writer.cpp`, `font_drawer.cpp` and
+`res_font.cpp`; the tests are `tests/differential/test_text_box.py` (startup_text_box).
+
+## Text boxes
+
+A layout's `txt1` block becomes a text box when the layout is built. NintendoWare's box (0x104 bytes, 0x00405AE0) is
+made by the base factory; the game's factory makes its own (0x14C bytes, 0x0012F4D4) over it. From the block (or a
+part's property override): its two colors, font (by index into the file's `fnl1` names,
+found through the resource accessor 0x003FF20C, loaded from the archive by 0x003FE108 when not registered yet), size,
+character and line spacing, text position (horizontal in bits 0-1, vertical 2-3), line alignment, italic ratio,
+shadow, material and its buffer length.
+
+Its text is the build's text searcher's, when the build has one and it finds one (slot +8, given the block's text ID),
+else the block's own. The game always passes a searcher (0x0016753C), whose message lookup (0x00167E48) is not ported
+yet. A searcher's answer is a text, its length (0: up to its first 0), a buffer length (0: the length) and a cap (the
+block's buffer length when its +0x5E bit 1 is set).
+
+Each box keeps three buffers from the font allocator: the text (one character more than its room, cleared), a display
+buffer (0x0041E728's size: a 0x44 header, 32 bytes a character, a bit a character) and, unless the box is told not to,
+a command list (0x0041E710's size: 78 words a character, rounded).
+
+## Laid out at build time
+
+The game's box lays its text out once, as it is built, into the second drawer of the UI singleton at 0x0070B800
+(+0x77C): the characters placed into the display buffer by the font's width tables, then the GPU commands for them
+built. It then gives its command list back and takes one exactly as long as the commands were, unwritten; what fills
+it is the box's draw, which is not ported yet (not checked). It does not lay out when the byte at 0x0070B878 is set, the pane's user data starts
+with `!`, or the block's +0x5E bit 1 is set.
+
+For our own HUD:
+
+- A text is laid out when it is set, not each frame. Changing a text means setting it again: the box's set (slot
+  +0x60, 0x00405A44) marks it changed (+0xF4 bit 2); the game's own set (0x0012F464) is not ported yet, so how the
+  game lays a changed text out again is not checked.
+- Widths come from the font's width tables (each character's left, glyph and advance widths), scaled by the box's font
+  size over the font's own, plus the character spacing; a line feed is the font's line feed scaled, plus the line
+  spacing. With the width limit (the box's +0xF4 bit 6, from its block) a line breaks before the character that would
+  end past the pane's width.
+
+## Tags
+
+The message files' texts hold tags: 0x0E, a group, a type, the parameters' size in bytes, then the parameters (16-bit
+words). The game's tag processor (0x002CB3B0, its tag 0x002CB1A4) takes 0x09 (tab) and 0x0A (new line) as the default
+processor does, and of the tags:
+
+| Group, type | What it does |
+|---|---|
+| 0, 2 (size) | The text's scale from here: ×0.9 for a parameter below 100, ×1.3 above 100, ×1.0 at 100, of the scale before the first size tag. Only while the processor takes size tags (+0x1F). |
+| 0, 3 (color) | A parameter below 12: both colors from the message project's color table, entry by that index (0x00582388: its RGBA, black when the index is past the table), the color before the first change kept. 12 or more (the files use 0xFFFF): the kept color back. |
+| 1, 8 | Given to the text's owner (0x0017A4F8): its ID set to the parameter when it has none and its count has reached its limit; the count one more. |
+| 1, 0x0C | The color kept and color 9 (11 when +0x20 is set), when the processor takes color tags (+0x1E). |
+| 1, 0x0D | The kept color back, when the processor takes color tags. |
+| 1, 0x11 | The pen moved to the two parameters (signed) as x and y. |
+
+Group 1 acts only when the processor has an owner (+0x14, an object that shows a text line by line); a layout's boxes
+have none. With an owner a new line also counts a line on it (0x00178D58), and when it has shown as many as it may, it
+moves its place back to the last new line before it.
+
+0x0F ends a tag: the processor reads the group and type after it and takes its "parameter" from the
+second character after them (it reads at +8; the text goes on at +6).
+No US English message uses it (checked over every US_English message file of the dump).
+
+When laying a line out, the width pass (0x002CB4D8) skips the tags without acting on them.
+
+## How it is tested
+
+`startup_text_box` builds layouts on both sides and compares every byte they write: real layouts of the dump, real
+messages read from the player's copy at run time, and made-up cases where no real data reaches a path, each named as
+made up in the test:
+
+- an owner for the game boxes' tag processor, given after the build (`rlay ... o<fields>` in
+  `tests/objects/render_ops.cpp` and `startup_render.py`), which group 1's tags and the owner's newline need;
+- a plain NintendoWare layout (`rlay ... p`), whose boxes use the default tag processor;
+- a kerning table given to the message font (`rkern`): neither of the game's two fonts has one (checked: no KRNG
+  block in either .bffnt of RegionBoot.szs);
+- box settings no layout of the game has (italic: none of the 170 text boxes; the shadow's flags; spacing below 0);
+- a text writer of the test's own (`rwrite`), with settings no box gives one: a fixed character width, other tab widths,
+  scales below 0, a width limit with every alignment; and its characters changed before the commands are built, so that
+  the batches end on each of their limits and characters of different textures follow each other;
+- other width tables and character maps in a font (`rtabl`): the four kinds of map, tables that miss a character;
+- a build that starts with vertices left in the batch, or writes its commands from an odd word on: the callers never do,
+  the builder (0x0041E948) takes both;
+- the box's own calls after the build (`rlay ... a, b, l, n, q, t`): its room asked for again, some of its allocations
+  refused, characters set;
+- an archive with fonts of its own (`rfarc`), got, got again, and destroyed: no layout archive of the game has one.
+
+The original's default tag processor (0x00725968) is made by a static initializer (0x005EFB5C) before main; the test
+runs it before a build when it has not run yet.
+
+The message manager is made (`rmsg`, from the game's own files) for the cases with a message's color; without it the
+original faults, and so do we. Some layouts are built through the ring of loaded archives (`rlay ... g`), as the game
+builds them: a font is asked of each archive's accessor in turn (0x003593D4). Every archive is given the game's two
+fonts when it is loaded, so the first asked always has them; a made-up name goes through them all.
+
+What stays uncovered is what no input can make the original do, listed in the test (`DEAD`) with its proof. A case that
+does run something listed there fails the test.

@@ -166,7 +166,30 @@ inline void captureNode(BlockImage& img, const albw::CaptureNode& n) {
 }
 
 // A drawer (0x00420110 and 0x00403FCC, its last vtable `vtable`).
-inline void drawer(W w, const albw::FontDrawer& d, uint32_t vtable) {
+// What a command build (0x0041E948) writes in a drawer: its rows' counters, the vertices and uniform rows it wrote,
+// the deltas and the next vertex's base; written only when it had characters to build (commandsBuilt, reset by the
+// test before the build).
+inline void drawerBuild(W w, const albw::FontDrawerBase& d) {
+    w.u8(0x30, d.vertexCount());
+    w.u8(0x31, d.colorRow);
+    w.u8(0x32, d.colorRowFlushed);
+    w.u8(0x33, d.texRow);
+    w.u8(0x34, d.texRowFlushed);
+    for (uint32_t i = 0; i < albw::FontDrawerBase::kVertices; ++i)
+        if (d.verticesWritten[i])
+            for (uint32_t j = 0; j < 4; ++j)
+                w.f32(0x88 + 0x10 * i + 4 * j, d.vertices[i][j]);
+    for (uint32_t i = 0; i < albw::FontDrawerBase::kUniforms; ++i)
+        if (d.uniformsWritten[i])
+            for (uint32_t j = 0; j < 4; ++j)
+                w.f32(0x1F8 + 0x10 * i + 4 * j, d.uniforms[i][j]);
+    for (uint32_t j = 0; j < 4; ++j) {
+        w.u8(0x5F8 + j, d.deltas[j]);
+        w.f32(0x5FC + 4 * j, d.m5FC[j]);
+    }
+}
+
+inline void drawer(W w, const albw::FontDrawerBase& d, uint32_t vtable) {
     w.u32(0, vtable);
     const uint32_t block3ds = d.rect.block ? a3(d.rect.block) : 0;
     w.u32(4, block3ds);
@@ -180,12 +203,23 @@ inline void drawer(W w, const albw::FontDrawer& d, uint32_t vtable) {
     }
     w.u8(0x2C, d.rect.built);
     w.u8(0x2D, d.rect.m29);
-    w.u8(0x30, d.rect.setUpDone);
-    w.u8(0x31, d.m31);
-    w.u8(0x32, d.m32);
-    w.u8(0x33, d.m33);
-    w.u8(0x34, d.m34);
+    w.u8(0x30, d.vertexCount());
+    w.u8(0x31, d.colorRow);
+    w.u8(0x32, d.colorRowFlushed);
+    w.u8(0x33, d.texRow);
+    w.u8(0x34, d.texRowFlushed);
     w.u8(0x35, d.m35);
+    for (uint32_t i = 0; i < albw::FontDrawerBase::kVertices; ++i)
+        if (d.verticesWritten[i])
+            for (uint32_t j = 0; j < 4; ++j)
+                w.f32(0x88 + 0x10 * i + 4 * j, d.vertices[i][j]);
+    for (uint32_t i = 0; i < albw::FontDrawerBase::kUniforms; ++i)
+        if (d.uniformsWritten[i])
+            for (uint32_t j = 0; j < 4; ++j)
+                w.f32(0x1F8 + 0x10 * i + 4 * j, d.uniforms[i][j]);
+    if (d.commandsBuilt)
+        for (uint32_t j = 0; j < 4; ++j)
+            w.u8(0x5F8 + j, d.deltas[j]);
     for (uint32_t i = 0; i < 4; ++i) {
         w.f32(0x5FC + 4 * i, d.m5FC[i]);
         w.u32(0x60C + 4 * i, d.m60C[i]);

@@ -134,26 +134,108 @@ class WrittenSet:
         return sum(bin(int.from_bytes(m, 'little')).count('1') for m in self.maps if m is not None) + len(self.extra)
 
 
-class BlockWatch:
-    """The bytes the original writes inside the ranges, between start() and stop()."""
+# The sead heaps' entry points through their vtables (slots +0x14 adjust, +0x18 alloc, +0x1C free, +0x20 and +0x24
+# resize, +0x28 free all), with the size of the heap object: while one runs, what it writes outside its own object is
+# its bookkeeping (an ExpHeap's block headers and free list), not the game's (docs/testing.md, "What the watch marks").
+# Not covered: a heap's making and destroying (ExpHeap 0x0010CC7C and the like, FrameHeap's), which no op runs inside a
+# watch over memory it reuses.
+HEAP_ENTRIES = [
+    # sead::ExpHeap (vtable 0x006F7584, 0x98 bytes)
+    (0x0049C924, 0x98), (0x0049CBE4, 0x98), (0x0049C840, 0x98), (0x0049C334, 0x98), (0x0049C208, 0x98),
+    (0x0049CB68, 0x98),
+    # sead::FrameHeap (vtable 0x006F7D40, 0x7C bytes): it keeps no record in its memory, so these write only its object
+    (0x004A0C3C, 0x7C), (0x004A0E58, 0x7C), (0x004A0C38, 0x7C), (0x004A0C30, 0x7C), (0x004A0C28, 0x7C),
+    (0x004A0DC8, 0x7C),
+]
 
-    def __init__(self, uc, ranges):
+
+def _ends_with_emulation(uc):
+    """The watches whose heap calls end when `uc`'s emulation does: this emulator's own emu_start (the instance's, not
+    the class's) wrapped while one is running to clear them, and given back when the last stops (_watch_ended)."""
+    watches = getattr(uc, '_heap_watches', None)
+    if watches is None:
+        watches = uc._heap_watches = set()
+        run = uc.emu_start
+
+        def emu_start(*a, **k):
+            try:
+                return run(*a, **k)
+            finally:
+                for w in watches:
+                    w.frames = []
+        uc.emu_start = emu_start
+    return watches
+
+
+def _watch_ended(uc, watch):
+    watches = getattr(uc, '_heap_watches', None)
+    if watches is None:
+        return
+    watches.discard(watch)
+    if not watches:
+        del uc.emu_start   # the class's again
+        del uc._heap_watches
+
+
+class BlockWatch:
+    """The bytes the original writes inside the ranges, between start() and stop(). A write a heap makes while it runs
+    (HEAP_ENTRIES), outside its own object, clears the byte's mark: memory the heap wrote over is not the game's
+    unless the game writes it again (docs/testing.md, "What the watch marks"). `skip_heap` and `heap_writes_clear` are
+    turned off only by the breaks that show they matter."""
+
+    def __init__(self, uc, ranges, skip_heap=True, heap_writes_clear=True):
         self.uc, self.ranges, self.hooks = uc, list(ranges), []
         self.written = WrittenSet(self.ranges)
+        self.skip_heap, self.heap_writes_clear = skip_heap, heap_writes_clear
+        self.frames = []   # the heap calls running: (return address, sp at the entry, the heap object, its size)
+        self._returns = set()
 
     def start(self):
-        from unicorn import UC_HOOK_MEM_WRITE
+        from unicorn import UC_HOOK_CODE, UC_HOOK_MEM_WRITE
+        from unicorn.arm_const import UC_ARM_REG_LR, UC_ARM_REG_R0, UC_ARM_REG_SP
+        uc = self.uc
+        self.frames, self._returns = [], set()
 
         def on_write(uc, access, address, size, value, k):
+            if self.frames:
+                _, _, heap, n = self.frames[-1]
+                if not heap <= address < heap + n:
+                    if self.heap_writes_clear:
+                        self.written.difference_update(range(address, address + size))
+                    return
             self.written.mark(k, address, size)
 
-        self.hooks = [self.uc.hook_add(UC_HOOK_MEM_WRITE, on_write, k, a, a + n - 1)
+        self.hooks = [uc.hook_add(UC_HOOK_MEM_WRITE, on_write, k, a, a + n - 1)
                       for k, (a, n) in enumerate(self.ranges)]
+        if not self.skip_heap:
+            return
+
+        def back(uc, address, size, user):
+            sp = uc.reg_read(UC_ARM_REG_SP)
+            while self.frames and self.frames[-1][0] == address and sp >= self.frames[-1][1]:
+                self.frames.pop()
+
+        def enter(uc, address, size, n):
+            ret = uc.reg_read(UC_ARM_REG_LR) & ~1
+            self.frames.append((ret, uc.reg_read(UC_ARM_REG_SP), uc.reg_read(UC_ARM_REG_R0), n))
+            if ret not in self._returns:   # a hook at the return, the code there translated again so it takes it
+                self._returns.add(ret)
+                self.hooks.append(uc.hook_add(UC_HOOK_CODE, back, None, ret, ret))
+                uc.ctl_remove_cache(ret, ret + 4)
+
+        for at, n in HEAP_ENTRIES:
+            self.hooks.append(uc.hook_add(UC_HOOK_CODE, enter, n, at, at))
+
+        # A call the harness makes ends with no code run at its return address, so its heap calls (a function it calls
+        # that ends in one keeps the harness's return address) end when the emulation does.
+        _ends_with_emulation(uc).add(self)
 
     def stop(self):
         for h in self.hooks:
             self.uc.hook_del(h)
         self.hooks = []
+        self.frames = []
+        _watch_ended(self.uc, self)
 
     def clear(self):
         self.written = WrittenSet(self.ranges)

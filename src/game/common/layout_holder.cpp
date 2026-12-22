@@ -22,10 +22,13 @@ constexpr uint32_t kGameTextBoxTypeInfo = 0x0070B880;
 const sead::SafeString kHomeButton("Cm_HomeBtnB");
 const sead::SafeString kLoadIcon("Mn_LoadIconT");
 
-// What 0x001673D0 passes the build when its caller gives nothing: an object of its stack (vtable 0x006EF5F8) the build
-// only passes on.
-struct StackCreator {
-    uint32_t vtable = 0x006EF5F8;
+// What 0x001673D0 passes the build when its caller gives nothing: an object of its stack (vtable 0x006EF5F8) that
+// looks each text box's text up in the message files.
+struct MessageSearcher : nw::lyt::TextSearcher {
+    void searchText(nw::lyt::TextSearchResult*, const char*, nw::lyt::Layout*, nw::lyt::TextBox*,
+                    nw::lyt::Layout*) override {
+        notPorted(0x00167E48);
+    }
 };
 
 Ring0070B898& layoutRing(uint32_t reader) {
@@ -53,17 +56,17 @@ nw::lyt::Pane* nextPane(nw::lyt::Pane* pane) {
 uint32_t gLocalizeGuard = 0;
 
 // 0x001673D0. FIX (A): with no room for the layout, the original builds it through null.
-void LayoutHolder::load(const sead::SafeString& name_, const void* m14) {
+void LayoutHolder::load(const sead::SafeString& name_, nw::lyt::TextSearcher* searcher) {
     name.copy(name_);
     void* const block = sead::allocFromCurrentHeap(nw::lyt::Layout::k3dsSize, sizeof(nw::lyt::GameLayout));
     layout = block ? new (block) nw::lyt::GameLayout() : nullptr;   // cleared, 0x00404C78, then vtable 0x006EE450
     Ring0070B898& ring = layoutRing(0x001674C4);
     const sead::FormatFixedSafeString<128> path("%s.bflyt", name.cstr());   // 0x00689578
     const nw::lyt::ResPtr res = ring.getResourcePtr(kBlyt, path.cstr(), nullptr, 0x00404738);   // slot +0x0C
-    const StackCreator stack;
+    MessageSearcher stack;
     if (!layout)
         originalFaults(0x004045E0, "a layout built through null");
-    layout->build(res, &ring, nullptr, m14 ? m14 : &stack);   // 0x004045A8
+    layout->build(res, &ring, nullptr, searcher ? searcher : &stack);   // 0x004045A8
     for (nw::lyt::Pane* pane = layout->rootPane; pane; pane = nextPane(pane)) {
         if (nw::lyt::isDerivedFrom(pane->typeInfo3ds(), kGameTextBoxTypeInfo)) {
             notPorted(0x00167588);   // the text box's message set (0x0012F1DC, 0x005826A4, 0x0012F08C)
@@ -146,13 +149,13 @@ void LayoutHolder::localizePicture(nw::lyt::Picture* picture) {
     notPorted(0x001678B8);   // the texture "World/Layout/<language>/<name>00.bflim" loaded and set
 }
 
-LayoutHolder* loadNodeLayout(UiNode4B9A10& node, const sead::SafeString& name, const void* m14) {
+LayoutHolder* loadNodeLayout(UiNode4B9A10& node, const sead::SafeString& name, nw::lyt::TextSearcher* searcher) {
     void* const block = sead::allocFromCurrentHeap(LayoutHolder::k3dsSize, sizeof(LayoutHolder));
     LayoutHolder* const holder = block ? new (block) LayoutHolder() : nullptr;   // 0x00168434
     node.m1C = holder;
     if (!holder)
         originalFaults(0x001673E4, "a layout loaded into no holder");
-    holder->load(name, m14);
+    holder->load(name, searcher);
     return holder;
 }
 

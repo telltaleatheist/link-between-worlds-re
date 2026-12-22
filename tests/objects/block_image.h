@@ -91,6 +91,22 @@ public:
         names_[{host, space}] = addr3ds;
     }
     bool has(uint32_t addr3ds) const { return blocks_.count(addr3ds) != 0; }
+    // A byte an earlier write left at `a`, in memory given back since that the block `block` of `size` bytes now
+    // holds: marked written unless the block's own writes cover it (the original's side marks every byte written
+    // during the call, whatever held it then).
+    void under(uint32_t block, uint32_t size, uint32_t a, uint8_t v) {
+        auto it = blocks_.find(block);
+        if (it == blocks_.end() || a < block || a >= block + size)
+            return;
+        std::vector<Byte>& bytes = it->second;
+        const uint32_t off = a - block;
+        if (off >= bytes.size())
+            bytes.resize(off + 1);
+        if (bytes[off].written)
+            return;
+        bytes[off].value = v;
+        bytes[off].written = true;
+    }
 
     // One line, the blocks in address order: "B<addr>:<bytes>:<marks>", the bytes in hex and a mark (1 or 0) for
     // each, from the block's start to its last byte written; a byte not written prints as 00 with a mark of 0. A

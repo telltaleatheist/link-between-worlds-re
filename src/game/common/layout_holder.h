@@ -41,9 +41,9 @@ public:
     LayoutHolder& operator=(const LayoutHolder&) = delete;
 
     // 0x001673D0: the name kept, a game layout made from the current heap and built from "<name>.bflyt" through the
-    // layout singleton's ring of archives (with `m14`, or an object of the caller's stack when null), then each text
+    // layout singleton's ring of archives (with `searcher`, or an object of the caller's stack when null), then each text
     // box and picture under its root looked at in turn.
-    void load(const sead::SafeString& name_, const void* m14);
+    void load(const sead::SafeString& name_, nw::lyt::TextSearcher* searcher);
     // 0x0016773C: room for `n` animations from the current heap (none for 0 or less), each one's transform cleared.
     void allocAnims(int32_t n);
     // 0x00166C20: animation `index` (the first for one past the count) read from "<name>_<anim>.bflan", a transform made
@@ -65,8 +65,8 @@ public:
 };
 
 // 0x0016739C (both nodes' slot +0x38): a holder from the current heap kept at +0x1C, then loaded (0x001673D0) with
-// `name` and `m14`. FIX (A): with no room, the original loads it through null.
-LayoutHolder* loadNodeLayout(UiNode4B9A10& node, const sead::SafeString& name, const void* m14);
+// `name` and `searcher`. FIX (A): with no room, the original loads it through null.
+LayoutHolder* loadNodeLayout(UiNode4B9A10& node, const sead::SafeString& name, nw::lyt::TextSearcher* searcher);
 
 // The HOME button's node (0x74 bytes; 0x004388EC, vtable 0x006F137C, its disposer's 0x006F13D0): Cm_HomeBtnB and its
 // animation InOut.

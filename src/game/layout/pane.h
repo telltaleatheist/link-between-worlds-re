@@ -27,6 +27,29 @@ struct ItemLink : ListLink {
 };
 class Pane;
 class ControlCreator;
+class TextBox;
+
+// What a text search gives (0x10 bytes on 0x00405AE0's stack): the text (null for none), its length (0: up to its
+// 0), the buffer's length wanted (0: the text's), and the box's longest text (0xFFFFFFFF unless the box's block has
+// +0x5E bit 1).
+struct TextSearchResult {
+    const uint16_t* text = nullptr;   // +0x00
+    uint32_t length = 0;              // +0x04: its low halfword is used
+    uint32_t bufferLength = 0;        // +0x08
+    uint32_t maxLength = 0xFFFFFFFF;  // +0x0C
+    const uint16_t* textEnd = nullptr;   // ours: the end of the memory the text is in, past which a read stops
+};
+
+// The object a layout's build is given (+0x14 of the build's arguments) that finds each text box's text by its text
+// ID. The game always passes one (0x0016753C: the caller's, or one of vtable 0x006EF5F8, whose slot +8 is 0x00167E48,
+// the message files' lookup); docs/text.md.
+class TextSearcher {
+public:
+    virtual ~TextSearcher() = default;
+    // Slot +0x08: the text for the box `box` named `textId` in `layout` (`setLayout` the layout its blocks are from).
+    virtual void searchText(TextSearchResult* out, const char* textId, Layout* layout, TextBox* box,
+                            Layout* setLayout) = 0;
+};
 
 // The blocks of the layout file being built that its panes take their materials and textures from (0x14 bytes on the
 // build's stack): its txl1, fnl1 and mat1, its accessor and its layout.
@@ -43,7 +66,7 @@ struct BuildArgSet {
     uint32_t magnify[2] = {};                 // +0x00: floats, as their bits
     uint32_t partsSize[2] = {};               // +0x08: floats, as their bits (the part layout's lyt1 +0x14)
     ControlCreator* controlCreator = nullptr; // +0x10
-    const void* m14 = nullptr;                // +0x14: passed on from the caller, not read by the build
+    TextSearcher* searcher = nullptr;         // +0x14: passed on from the caller to the text boxes
     Layout* layout = nullptr;                 // +0x18
     ResBlockSet* resBlockSet = nullptr;       // +0x1C
     ResBlockSet* overrideResBlockSet = nullptr;   // +0x20: the part's, in a part's layout

@@ -31,6 +31,7 @@
 #include "layout_build_image.h"
 #include "game/layout/layout.h"
 #include "game/common/object_0070b898.h"
+#include "game/graphics/font_holder.h"
 #include "game/graphics/font_rect_drawer.h"
 #include "game/sead/exp_heap.h"
 #include "game/sead/framework.h"
@@ -109,6 +110,46 @@ uint32_t nameAt(const char* name) {
 }
 
 std::vector<std::string>* gCalls = nullptr;
+nw::lyt::GameTextBox* gBox = nullptr;   // the first game box (by address) of the last layout 'rlay' built
+
+// Font `f`'s file: the offset of its first texture sheet's data (no layout reads it; made-up tables go there).
+uint32_t sheetOffset(const nw::font::ResFont& f) {
+    const uint8_t* file = f.file.bytes;
+    auto le16 = [&](uint32_t o) { return uint32_t(file[o] | file[o + 1] << 8); };
+    auto le32 = [&](uint32_t o) { return le16(o) | le16(o + 2) << 16; };
+    uint32_t block = le16(6);
+    for (uint32_t k = 0, count = le16(0x10); k < count; ++k, block += le32(block + 4))
+        if (le32(block) == 0x504C4754)   // "TGLP"
+            return le32(block + 0x1C);
+    return 0;
+}
+
+std::vector<uint8_t> unhex(const std::string& w) {
+    std::vector<uint8_t> out;
+    for (size_t i = 0; i + 1 < w.size(); i += 2)
+        out.push_back(uint8_t(std::stoul(w.substr(i, 2), nullptr, 16)));
+    return out;
+}
+
+// "<a>.<b>...": the numbers, in hex.
+std::vector<uint32_t> dotted(const std::string& w) {
+    std::vector<uint32_t> out;
+    std::istringstream in(w);
+    for (std::string x; std::getline(in, x, '.');)
+        out.push_back(uint32_t(std::stoul(x, nullptr, 16)));
+    return out;
+}
+
+float fromBits(uint32_t v) {
+    float f;
+    std::memcpy(&f, &v, 4);
+    return f;
+}
+std::string bitsOf(float f) {
+    uint32_t v;
+    std::memcpy(&v, &f, 4);
+    return hex(v);
+}
 
 // nn::cfg's stereo camera read answered as 'rcfg' sets: the bytes (f + i), logged with startup_render.py's tag.
 class StereoSettings final : public albw::SystemSettings {
@@ -132,7 +173,7 @@ StereoSettings gStereo;
 void tailLogged(RenderSingleton* s) { gCalls->push_back("T" + hex(addr(s))); }
 
 // 'rlay''s last layout, 'rldraw''s command room.
-nw::lyt::GameLayout* gBuiltLayout = nullptr;
+nw::lyt::Layout* gBuiltLayout = nullptr;
 constexpr uint32_t kDrawCommands = 0x8000;
 
 void giveMatrices(nw::lyt::Layout& layout, const float* matrix) {
@@ -167,7 +208,7 @@ std::string drawingState(const albw::Object70B800& ui, const nw::lyt::Layout& la
         f(v);
     const albw::UiTextDrawer& d = ui.drawers20;
     out += ";d";
-    for (uint8_t b : {d.rect.setUpDone, d.m31, d.m32, d.m33, d.m34, d.m35, d.m5F8[0], d.m5F8[1], d.m5F8[2], d.m5F8[3],
+    for (uint8_t b : {d.vertexCount(), d.colorRow, d.colorRowFlushed, d.texRow, d.texRowFlushed, d.m35, d.deltas[0], d.deltas[1], d.deltas[2], d.deltas[3],
                       d.m628, d.m629, d.m62A, d.m62B})
         out += hex(b) + ".";
     for (float v : d.m38)
@@ -270,7 +311,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
                                        "rcur", "rhold", "rreset", "rtab", "rsym", "runi", "rfind", "rfill", "rgx",
                                        "rsing", "rcfg", "rm1c", "rcull", "rsleep", "rpskip", "rasset", "rdata", "renv", "rsw", "rclr", "rfset", "rdef", "rlight", "rlcut", "rlbuf", "rlent", "rltab", "rcam", "rshd", "rnames", "rgrp", "rload", "rshw",
                                        "rlword", "rlbyte", "rlname", "rlredo", "rlstate", "rlblend",
-                                       "rlyo", "rlyt", "rarc", "rshb", "rlytn", "rtex", "rtmax", "rcre", "rlay", "rldraw", "rldrawg", "rpat", "rfree",
+                                       "rlyo", "rlyt", "rarc", "rshb", "rlytn", "rtex", "rtmax", "rcre", "rlay", "rreuse", "rdefer", "rcolor", "rring", "rkern", "rtabl", "rwrite", "rfarc", "rldraw", "rldrawg", "rpat", "rfree",
                                        "rbot", "rvpf", "rvp0", "rstart", "rsclr", "rdpj",
                                        "rtop", "rfont", "rpause", "r850", "r898", "rpage", "rshow", "rff", "rgui", "rlhold",
                                        "rbuf", "rmsg", "rpset", "rtset", "rproj", "rtxt", "rtree", "rput",
@@ -840,6 +881,377 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         blocks = print(image);
         return true;
     }
+    if (op == "rkern") {   // made up: font i of the font holder given a kerning table (its bytes), written over the
+        // start of its first texture sheet's data in its file (no layout reads that), as startup_render.py's 'rkern'
+        albw::GameFont* f = albw::FontHolder::sInstance->fonts[x(0)];
+        uint8_t* file = f->file.bytes;
+        const uint32_t sheet = sheetOffset(*f);
+        for (size_t i = 0; i + 1 < words[1].size(); i += 2)
+            file[sheet + i / 2] = uint8_t(std::stoul(words[1].substr(i, 2), nullptr, 16));
+        f->kerningOffset = sheet;
+        answer = "-";
+        return true;
+    }
+    if (op == "rtabl") {   // made up: font i's tables, as startup_render.py's 'rtabl': bytes over its first sheet's data,
+        // the words at some offsets of them made places in the file, the first width table and character map there, and
+        // bytes of its information changed
+        albw::GameFont* f = albw::FontHolder::sInstance->fonts[x(0)];
+        uint8_t* file = f->file.bytes;
+        const uint32_t sheet = sheetOffset(*f);
+        const std::vector<uint8_t> blob = unhex(words[1]);
+        std::copy(blob.begin(), blob.end(), file + sheet);
+        auto put32 = [&](uint32_t at, uint32_t v) {
+            for (uint32_t i = 0; i < 4; ++i)
+                file[at + i] = uint8_t(v >> (8 * i));
+        };
+        for (size_t i = 2; i < words.size(); ++i) {
+            const std::vector<uint32_t> v = dotted(words[i].substr(1));
+            switch (words[i][0]) {
+            case 'r': put32(sheet + v[0], sheet + v[1]); break;
+            case 'w': put32(f->infoOffset + 0x10, v.empty() ? 0 : sheet + v[0]); break;
+            case 'm': put32(f->infoOffset + 0x14, v.empty() ? 0 : sheet + v[0]); break;
+            case 'i': file[f->infoOffset + v[0]] = uint8_t(v[1]); break;
+            default: break;
+            }
+        }
+        answer = "-";
+        return true;
+    }
+    if (op == "rfarc") {   // made up: fonts got from an archive of the test's bytes, and one destroyed, as
+        // startup_render.py's 'rfarc'
+        const std::vector<uint8_t> bytes = unhex(words[0]);
+        sead::ScopedCurrentHeapSetter current(gHeap);
+        auto* data = static_cast<uint8_t*>(sead::allocFromCurrentHeap(uint32_t(bytes.size()), bytes.size()));
+        std::copy(bytes.begin(), bytes.end(), data);
+        auto* const r = dynamic_cast<albw::LayoutArchiveResource*>(
+            albw::Object70B898::sInstance->factory.newResource_(gHeap, 0x80));
+        r->create_(data, uint32_t(bytes.size()), gHeap);
+        std::vector<char*> names;
+        for (size_t i = 1; i < words.size(); ++i)
+            names.push_back(static_cast<char*>(sead::allocFromCurrentHeap(0x100, 0x100)));
+        const uint32_t before = r->accessor.fontCount;
+        const void* fill = nullptr;
+        bool emptied = false;
+        std::vector<const nw::font::Font*> got;
+        std::vector<const void*> destroyed;
+        answer.clear();
+        for (size_t i = 1; i < words.size(); ++i) {
+            if (words[i][0] == 'f') {
+                const uint32_t size = gHeap->getMaxAllocatableSize(4) - uint32_t(std::stoul(words[i].substr(1), nullptr, 16));
+                fill = sead::allocFromHeap(size, gHeap, 4, size);
+            } else if (words[i][0] == 'g') {
+                const std::vector<uint8_t> name = unhex(words[i].substr(1));
+                std::copy(name.begin(), name.end(), names[i - 1]);
+                names[i - 1][name.size()] = 0;
+                got.push_back(r->accessor.getFont(names[i - 1], names[i - 1] + 0x100));
+                answer += (answer.empty() ? "" : ",") + hex(got.back() ? sead::Heap::address3dsOf(got.back()) : 0);
+            } else if (words[i][0] == 'h') {
+                const_cast<nw::font::ResFont*>(static_cast<const nw::font::ResFont*>(got.back()))->texture.handle = 1;
+            } else if (words[i][0] == 'N') {
+                auto* f = reinterpret_cast<nw::lyt::FontRefLink*>(r->accessor.fonts.next);
+                std::memset(f->name, 'n', sizeof f->name);
+                f->nameLength = sizeof f->name - 1;
+            } else if (words[i][0] == 'e') {
+                r->accessor.fonts.prev = r->accessor.fonts.next = &r->accessor.fonts;
+                emptied = true;
+            } else {
+                const_cast<nw::font::Font*>(got.back())->~Font();   // its memory kept, and read below
+                destroyed.push_back(got.back());
+            }
+        }
+        BlockImage image;
+        if (fill)
+            image.block(fill);
+        const uint32_t list = addr(r) + albw::LayoutArchiveResource::kAccessorAt + 0x24;
+        auto at = [&](const nw::lyt::ListLink* l) {
+            return l == &r->accessor.fonts ? list + 4 : sead::Heap::address3ds(l);
+        };
+        auto head = image.at(list);
+        if (r->accessor.fontCount != before) {
+            head.u32(0, r->accessor.fontCount);
+            if (emptied)   // else the oldest is still the last
+                head.u32(4, at(r->accessor.fonts.prev));
+            head.u32(8, at(r->accessor.fonts.next));
+        }
+        std::vector<const void*> written;
+        auto font = [&](const nw::font::Font* f) {
+            if (!f || std::find(written.begin(), written.end(), f) != written.end())
+                return;
+            written.push_back(f);
+            auto w = e_image::resFont(image, *static_cast<const nw::font::ResFont*>(f));
+            if (std::find(destroyed.begin(), destroyed.end(), f) != destroyed.end()) {
+                w.u32(0, 0x006F09A4);   // the base's, whose destructor ran last
+                w.u16(0x44, static_cast<const nw::font::ResFont*>(f)->sheets);
+                w.u16(0x46, uint16_t(static_cast<const nw::font::ResFont*>(f)->baseline));
+            }
+        };
+        const nw::lyt::ListLink* l = r->accessor.fonts.next;   // the newest first
+        for (uint32_t i = before; i < r->accessor.fontCount; ++i, l = l->next) {
+            const auto* f = reinterpret_cast<const nw::lyt::FontRefLink*>(l);
+            auto b = image.block(f);
+            b.u32(0, at(f->link.prev));
+            b.u32(4, at(f->link.next));
+            b.bytes(8, f->name, f->nameLength + 1);
+            b.u32(0x88, sead::Heap::address3dsOf(f->font));
+            b.u8(0x8C, f->own);
+            font(static_cast<const nw::font::Font*>(f->font));
+        }
+        for (const nw::font::Font* f : got)
+            font(f);
+        blocks = print(image);
+        return true;
+    }
+    if (op == "rwrite") {   // made up: a text written by a text writer of the test's own, measured and its commands built
+        // (startup_render.py's 'rwrite' has the words)
+        using namespace nw::font;
+        sead::ScopedCurrentHeapSetter current(gHeap);
+        const std::vector<uint8_t> bytes = unhex(words[1]);
+        int32_t length = int32_t(bytes.size() / 2) - 1;
+        uint32_t room = uint32_t(length), commandBytes = 0x3000, flags = 2, m07 = 0, flushCount = 0;
+        bool measure = false, shadow = false, flushed = false, again = false;
+        uint32_t from = 0, vertices = 0;
+        std::string without;
+        std::vector<std::pair<uint32_t, uint32_t>> set;
+        std::vector<std::vector<uint32_t>> changes;
+        auto& drawer = albw::Object70B800::sInstance->drawers77C;
+        TagProcessor* tags = &TagProcessor::defaultInstance();
+        struct Fixed final : TagProcessor {   // Y<answer>
+            Operation answer = kOpDefault;
+            Operation process(uint16_t, PrintContext*) override { return answer; }
+            Operation calcRect(Rect*, uint16_t, PrintContext*) override { return answer; }
+        };
+        static Fixed fixed;
+        uint32_t tags3ds = 0x00725968;
+        for (size_t i = 2; i < words.size(); ++i) {
+            const std::string rest = words[i].substr(1);
+            const std::vector<uint32_t> v = words[i][0] == 'X' ? std::vector<uint32_t>{} : dotted(rest);
+            switch (words[i][0]) {
+            case 'w': set.push_back({v[0], v[1]}); break;
+            case 'n': room = v[0]; break;
+            case 'k': commandBytes = v[0]; break;
+            case 'l': length = int32_t(v[0]); break;
+            case 'd': flags = v[0]; break;
+            case 'm': m07 = v[0]; break;
+            case 'h': changes.push_back(v); break;
+            case 'v': drawer.rect.vertexAddress = v[0]; break;
+            case 'F': flushed = true; flushCount = v[0]; break;
+            case 'V': vertices = v[0]; break;
+            case 'D': again = true; from = v[0]; break;
+            case 'M': measure = true; break;
+            case 'S': shadow = true; break;
+            case 'G':
+                tags = &gBox->tags;
+                tags3ds = addr(gBox) + 0x114;
+                break;
+            case 'X': without = rest; break;
+            case 't': {   // font i's texture object: its size, format, bytes a sheet and parameter
+                TextureObject& t = albw::FontHolder::sInstance->fonts[v[0]]->texture;
+                t.height = uint16_t(v[1]);
+                t.width = uint16_t(v[2]);
+                t.format = uint8_t(v[3]);
+                t.param = v[4];
+                if (v.size() > 5)
+                    t.physical = v[5];
+                break;
+            }
+            case 'c': {
+                albw::GameFont* f = albw::FontHolder::sInstance->fonts[v[0]];
+                (v[1] == 4 ? f->m04 : f->m05) = uint8_t(v[2]);
+                break;
+            }
+            case 'Y':
+                fixed.answer = Operation(v[0]);
+                tags = &fixed;
+                break;
+            default: break;
+            }
+        }
+        std::fill(std::begin(drawer.uniformsWritten), std::end(drawer.uniformsWritten), false);
+        std::fill(std::begin(drawer.verticesWritten), std::end(drawer.verticesWritten), false);
+        drawer.commandsBuilt = false;
+        const Font* font = albw::FontHolder::sInstance->fonts[x(0)];
+        auto* text = static_cast<uint16_t*>(sead::allocFromCurrentHeap(uint32_t(bytes.size()), bytes.size()));
+        std::memcpy(text, bytes.data(), bytes.size());
+        auto* commands = static_cast<uint32_t*>(sead::allocFromCurrentHeap(commandBytes, commandBytes));
+        void* block = sead::allocFromCurrentHeap(DispStringBuffer::blockSize(room), DispStringBuffer::hostSize(room));
+        if (without == "block") {
+            answer = DispStringBuffer::make(nullptr, room, commands, commandBytes) ? "1" : "0";
+            BlockImage image;
+            image.block(text);
+            image.block(commands);
+            image.block(block);
+            blocks = print(image);
+            return true;
+        }
+        DispStringBuffer* buffer = DispStringBuffer::make(block, room, without == "commands" ? nullptr : commands, commandBytes);
+        buffer->m07 = uint8_t(m07);
+        auto* w = new (sead::allocFromCurrentHeap(0x48, sizeof(TextWriter))) TextWriter;
+        const void* const fixedAt = tags == &fixed ? sead::allocFromCurrentHeap(0x28, 0x28) : nullptr;
+        w->font = font;
+        w->buffer = buffer;
+        w->tagProcessor = tags;
+        w->readLimit = text + bytes.size() / 2;
+        auto apply = [&] {
+            for (const auto& [off, v] : set) {
+                switch (off) {
+                case 0x00: w->colors[0] = v; break;
+                case 0x04: w->colors[1] = v; break;
+                case 0x08: w->scaleX = fromBits(v); break;
+                case 0x0C: w->scaleY = fromBits(v); break;
+                case 0x10: w->cursorX = fromBits(v); break;
+                case 0x14: w->cursorY = fromBits(v); break;
+                case 0x1C: w->fixedWidth = fromBits(v); break;
+                case 0x20: w->italicRatio = fromBits(v); break;
+                case 0x2D: w->useFixedWidth = uint8_t(v); break;
+                case 0x30: w->widthLimit = fromBits(v); break;
+                case 0x34: w->charSpace = fromBits(v); break;
+                case 0x38: w->lineSpace = fromBits(v); break;
+                case 0x3C: w->tabWidth = int32_t(v); break;
+                case 0x40: w->drawFlag = v; break;
+                default: std::fprintf(stderr, "rwrite: no writer field at %x\n", off); std::exit(2);
+                }
+            }
+        };
+        apply();
+        BlockImage image;
+        answer.clear();
+        if (measure) {
+            w->font = nullptr;   // a line's height with no font is the line spacing
+            answer = bitsOf(w->lineHeight()) + ",";
+            w->font = without == "font" ? nullptr : font;
+            auto* rects = static_cast<uint32_t*>(sead::allocFromCurrentHeap(0x24, 0x24));
+            Rect all, line;
+            w->calcStringRectImpl(&all, text, length);
+            answer += bitsOf(w->cursorX) + "," + bitsOf(w->cursorY) + ",";
+            const uint16_t* at = text;
+            const int32_t broken = w->calcLineRectImpl(&line, &at, length);
+            answer += hex(uint32_t(broken)) + ",";
+            auto b = image.block(rects);
+            const Rect* const both[2] = {&all, &line};
+            for (uint32_t k = 0; k < 2; ++k) {
+                b.f32(0x10 * k, both[k]->left);
+                b.f32(0x10 * k + 4, both[k]->top);
+                b.f32(0x10 * k + 8, both[k]->right);
+                b.f32(0x10 * k + 0xC, both[k]->bottom);
+            }
+            b.u32(0x20, addr(text) + uint32_t(at - text) * 2);
+            w->cursorX = 0.0f;
+            w->cursorY = 0.0f;
+            apply();
+        }
+        w->startPrint();
+        answer += bitsOf(w->print(text, length));
+        w->endPrint();
+        for (const std::vector<uint32_t>& v : changes) {   // h<i>.<color>.<color>.<sheet>.<font>
+            DispChar& c = buffer->chars[v[0]];
+            c.colors[0] = v[1];
+            c.colors[1] = v[2];
+            c.sheet = uint16_t(v[3]);
+            c.texture = &albw::FontHolder::sInstance->fonts[v[4]]->texture;
+        }
+        ShadowParams s;
+        s.colors[0] = 0x10203040;
+        s.colors[1] = 0x50607080;
+        s.offset[0] = 1.0f;
+        s.offset[1] = 2.0f;
+        s.scale[0] = 0.5f;
+        s.scale[1] = 1.5f;
+        s.italic = 3.75f;
+        if (without == "buffer")
+            w->buffer = nullptr;
+        if (vertices)
+            drawer.vertexCount() = uint8_t(vertices);
+        drawer.buildTextCommands(without == "writer" ? nullptr : w, shadow ? &s : nullptr, uint8_t(flags));
+        uint32_t written = buffer->commandCount;
+        if (again) {
+            const uint32_t n = uint32_t(drawer.buildCommands(commands + from, buffer) - commands);
+            answer += "," + hex(n);
+            written = std::max(written, n);
+        }
+        if (flushed) {
+            drawer.vertexCount() = uint8_t(flushCount);
+            drawer.commandEnd = commands + commandBytes / 4;
+            const uint32_t n = uint32_t(drawer.flush(commands) - commands);
+            drawer.commandEnd = nullptr;
+            answer += "," + hex(n);
+            written = std::max(written, n);
+        }
+        image.block(text);
+        auto c = image.block(commands);
+        for (uint32_t i = 0; i < written; ++i)
+            c.u32(4 * i, commands[i]);
+        layout_build_image::dispBuffer(image, *buffer, font);
+        auto o = image.block(w);
+        const float fields[] = {w->scaleX, w->scaleY, w->cursorX, w->cursorY, w->cursorZ, w->fixedWidth, w->italicRatio};
+        o.u32(0, w->colors[0]);
+        o.u32(4, w->colors[1]);
+        for (uint32_t i = 0; i < 7; ++i)
+            o.f32(8 + 4 * i, fields[i]);
+        o.u32(0x24, sead::Heap::address3dsOf(font));
+        o.ptr(0x28, w->buffer);
+        o.u8(0x2C, w->m2C);
+        o.u8(0x2D, w->useFixedWidth);
+        o.u8(0x2E, w->m2E);
+        o.f32(0x30, w->widthLimit);
+        o.f32(0x34, w->charSpace);
+        o.f32(0x38, w->lineSpace);
+        o.u32(0x3C, uint32_t(w->tabWidth));
+        o.u32(0x40, w->drawFlag);
+        if (tags == &fixed)
+            tags3ds = addr(fixedAt);
+        o.u32(0x44, tags3ds);
+        if (fixedAt)
+            image.block(fixedAt);
+        if (drawer.commandsBuilt)
+            game_ui_image::drawerBuild(image.at(addr(albw::Object70B800::sInstance) + 0x77C), drawer);
+        blocks = print(image);
+        return true;
+    }
+    if (op == "rdefer") {   // the byte at 0x0070B878 set
+        nw::lyt::gTextBoxesDeferred = uint8_t(x(0));
+        answer = "-";
+        return true;
+    }
+    if (op == "rcolor") {   // the message project's color x(0) (0x00582388); with x(1), the manager without its project
+        albw::MsgMgr* const mgr = albw::MsgMgr::sInstance;
+        albw::MsgProject* const project = mgr ? mgr->project : nullptr;
+        if (words.size() > 1)
+            mgr->project = nullptr;
+        answer = hex(nw::lyt::projectColor(mgr, int32_t(x(0))));
+        if (words.size() > 1)
+            mgr->project = project;
+        return true;
+    }
+    if (op == "rring") {   // the archive ring's head set to x(0) and the archives in it to the rest
+        albw::Ring0070B898& r = albw::Object70B898::sInstance->ring;
+        r.ringHead = int32_t(x(0));
+        r.ringCount = int32_t(words.size()) - 1;
+        for (int32_t i = 0; i < r.ringCount; ++i)
+            r.ringBuffer[(r.ringHead + i) % r.ringSize] = int32_t(x(uint32_t(i) + 1));
+        answer = "-";
+        return true;
+    }
+    if (op == "rreuse") {   // made up, for the watch: startup_render.py's 'rreuse' in our heap
+        uint8_t *first, *last;
+        {
+            sead::ScopedCurrentHeapSetter current(gHeap);
+            first = static_cast<uint8_t*>(sead::allocFromCurrentHeap(0x40, 0x40));
+            std::memset(first, 0, 0x40);   // 0x00110490
+            albw::font::freeFirst(first);
+            albw::font::freeFirst(sead::allocFromCurrentHeap(0x10, 0x10));
+            last = static_cast<uint8_t*>(sead::allocFromCurrentHeap(0x40, 0x40));
+        }
+        answer = hex(uint32_t(sead::Heap::address3ds(last) - sead::Heap::address3ds(first)));
+        // The first block's zeros, still in the last where the heap wrote nothing: its header for what was left after
+        // the 0x10 block is at +0x10 to +0x1F.
+        BlockImage image;
+        auto b = image.block(last);
+        for (uint32_t i = 0; i < 0x40; ++i)
+            if (i < 0x10 || i >= 0x20)
+                b.u8(i, 0);
+        blocks = print(image);
+        return true;
+    }
     if (op == "rfree") {   // a block of 0x10 made in the task's heap and given back through 0x0040411C
         void* blk;
         {
@@ -876,6 +1288,13 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
     if (op == "rlay") {   // a game layout built (0x004045A8) from "<name>.bflyt" of archive slot i (the name's bytes);
         // with c, a control creator given, whose calls are the answer; with f<room>, the heap filled to that room first;
         // with g, the layout singleton's ring its accessor, as the game gives it (0x001673D0)
+        // with s<length>.<buffer length>.<text>, a text searcher giving every box that text (its UTF-16 bytes, '-':
+        // none) and those two numbers, its calls after the creator's; with p, a plain layout (NintendoWare's, whose boxes
+        // have no tag processor and are not laid out as they are built); with o<lines>.<most>.<place>.<2C>.<3C>, made
+        // up: after the build each game box (by address) given an owner (0x40 bytes, cleared, those fields, its text the
+        // box's), then every text box's commands built (0x00405810) by the UI singleton's second drawer; after them,
+        // optionally .<1E>.<1F>.<20>, the tag processor's bytes (1, 1 and 0 as the box makes it); before those, with
+        // a, b, l, n and t, each text box's own calls (below)
         auto* const r = dynamic_cast<albw::LayoutArchiveResource*>(albw::Object70B898::sInstance->archives[x(0)]);
         std::string path;
         for (size_t i = 0; i + 1 < words[1].size(); i += 2)
@@ -891,7 +1310,29 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
             }
         };
         const bool ring = std::find(words.begin() + 2, words.end(), "g") != words.end();
+        // The test's searcher: on the original's side an object of a made-up vtable whose slot +8 is a stub the test
+        // answers (startup_render.py). ALBW-289 ports the game's own (0x00167E48), which replaces it.
+        struct Searcher : nw::lyt::TextSearcher {
+            const uint16_t* text = nullptr;
+            const uint16_t* textEnd = nullptr;
+            uint32_t length = 0, bufferLength = 0;
+            std::string calls;
+            void searchText(nw::lyt::TextSearchResult* out, const char* id, nw::lyt::Layout* l, nw::lyt::TextBox* box,
+                            nw::lyt::Layout* setLayout) override {
+                char line[96];
+                std::snprintf(line, sizeof line, "%s%x:%x:%x:%x:%x", calls.empty() ? "" : ",",
+                              id ? sead::Heap::address3dsOf(id) : 0, addr(l), addr(box), addr(setLayout), out->maxLength);
+                calls += line;
+                if (!text)
+                    return;
+                out->text = text;
+                out->textEnd = textEnd;
+                out->length = length;
+                out->bufferLength = bufferLength;
+            }
+        };
         Creator* creator = nullptr;
+        Searcher* searcher = nullptr;
         nw::lyt::ResPtr data;
         {
             sead::ScopedCurrentHeapSetter current(gHeap);
@@ -899,14 +1340,49 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
             std::memcpy(name, path.c_str(), path.size() + 1);
             if (std::find(words.begin() + 2, words.end(), "c") != words.end())
                 creator = new (sead::allocFromCurrentHeap(0x10, sizeof(Creator))) Creator;
+            for (size_t i = 2; i < words.size(); ++i) {
+                if (words[i][0] != 's')
+                    continue;
+                searcher = new (sead::allocFromCurrentHeap(0x14, sizeof(Searcher))) Searcher;
+                const std::string& w = words[i];
+                const size_t d1 = w.find('.'), d2 = w.find('.', d1 + 1);
+                searcher->length = uint32_t(std::stoul(w.substr(1, d1 - 1), nullptr, 16));
+                searcher->bufferLength = uint32_t(std::stoul(w.substr(d1 + 1, d2 - d1 - 1), nullptr, 16));
+                const std::string hex = w.substr(d2 + 1);
+                if (hex != "-") {
+                    const uint32_t n = uint32_t(hex.size() / 2);
+                    auto* t = static_cast<uint8_t*>(sead::allocFromCurrentHeap(n, n));
+                    for (uint32_t k = 0; k < n; ++k)
+                        t[k] = uint8_t(std::stoul(hex.substr(2 * k, 2), nullptr, 16));
+                    searcher->text = reinterpret_cast<const uint16_t*>(t);
+                    searcher->textEnd = searcher->text + n / 2;
+                }
+            }
             data = nw::lyt::ResPtr::of(r->accessor.extractor, r->accessor.getResource(0x626C7974, name, nullptr));
         }
-        nw::lyt::GameLayout* lay;
+        // The drawer the game's boxes build their commands with: what this build writes into it is compared.
+        albw::Object70B800* const ui = albw::Object70B800::sInstance;
+        if (ui) {
+            albw::FontDrawerBase& d = ui->drawers77C;
+            std::fill(std::begin(d.uniformsWritten), std::end(d.uniformsWritten), false);
+            std::fill(std::begin(d.verticesWritten), std::end(d.verticesWritten), false);
+            d.commandsBuilt = false;
+        }
+        // Each loaded archive's fonts: the build may load one through any of them (the ring asks the oldest first).
+        std::vector<std::pair<const albw::LayoutArchiveResource*, uint32_t>> fontsBefore;
+        for (sead::NamedResource* a : albw::Object70B898::sInstance->archives)
+            if (const auto* from = dynamic_cast<const albw::LayoutArchiveResource*>(a))
+                fontsBefore.emplace_back(from, from->accessor.fontCount);
+        nw::lyt::Layout* lay;
         void* fill = nullptr;   // the block filling the heap (f<room>)
+        const bool plain = std::find(words.begin() + 2, words.end(), "p") != words.end();
         {
             sead::ScopedCurrentHeapSetter current(gHeap);
-            lay = new (sead::allocFromCurrentHeap(nw::lyt::Layout::k3dsSize, sizeof(nw::lyt::GameLayout)))
-                nw::lyt::GameLayout;
+            void* mem = sead::allocFromCurrentHeap(nw::lyt::Layout::k3dsSize, sizeof(nw::lyt::GameLayout));
+            if (plain)
+                lay = new (mem) nw::lyt::Layout;
+            else
+                lay = new (mem) nw::lyt::GameLayout;
             for (size_t i = 2; i < words.size(); ++i) {   // f<room>: the heap filled to that room first
                 if (words[i][0] != 'f')
                     continue;
@@ -917,14 +1393,132 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
             }
             nw::lyt::ResourceAccessor* const from =
                 ring ? static_cast<nw::lyt::ResourceAccessor*>(&albw::Object70B898::sInstance->ring) : &r->accessor;
-            lay->build(data, from, creator, nullptr);
+            lay->build(data, from, creator, searcher);
+        }
+        std::vector<nw::lyt::TextBox*> built;
+        if (lay->rootPane)
+            layout_build_image::textBoxes(*lay->rootPane, built);
+        std::sort(built.begin(), built.end(), [](auto* a, auto* b) { return addr(a) < addr(b); });
+        gBox = nullptr;
+        for (nw::lyt::TextBox* t : built)
+            if (auto* g = dynamic_cast<nw::lyt::GameTextBox*>(t); g && !gBox)
+                gBox = g;
+        std::vector<const void*> given;   // the strings a t<from>.<text> set
+        std::string setAnswers;
+        for (size_t i = 2; i < words.size(); ++i) {   // each text box's own calls, in the words' order
+            const char k = words[i][0];
+            if (k != 'a' && k != 'b' && k != 'l' && k != 'n' && k != 'q' && k != 't')
+                continue;
+            const std::string rest = words[i].substr(1);
+            sead::ScopedCurrentHeapSetter current(gHeap);
+            for (nw::lyt::TextBox* t : built) {
+                if (k == 'a') {   // a<length>: room for a text (0x00403FE4)
+                    t->allocStringBuffer(uint16_t(std::stoul(rest, nullptr, 16)));
+                } else if (k == 'q') {   // q<which>.<length>: a, some of its allocations refused (a bit each, in order)
+                    struct Refusing final : albw::font::Allocator {
+                        albw::font::Allocator* real = albw::font::gAllocators[0];
+                        uint32_t which = 0;
+                        void* alloc(uint32_t size, uint32_t alignment, std::size_t hostSize) override {
+                            const bool no = which & 1;
+                            which >>= 1;
+                            return no ? nullptr : real->alloc(size, alignment, hostSize);
+                        }
+                        void free(void* block) override { real->free(block); }
+                    } refusing;
+                    const std::vector<uint32_t> v = dotted(rest);
+                    refusing.which = v[0];
+                    albw::font::gAllocators[0] = &refusing;
+                    t->allocStringBuffer(uint16_t(v[1]));
+                    albw::font::gAllocators[0] = refusing.real;
+                } else if (k == 'b') {   // b<bits>: its +0xF4
+                    t->bits = uint8_t(std::stoul(rest, nullptr, 16));
+                } else if (k == 'l') {   // l<length>: its +0xCC
+                    t->bufferLength = uint16_t(std::stoul(rest, nullptr, 16));
+                } else if (k == 'n') {   // n: no font
+                    t->font = nullptr;
+                } else {   // t<from>.<text>: characters set (0x00405A44)
+                    const size_t dot = rest.find('.');
+                    const std::vector<uint8_t> str = unhex(rest.substr(dot + 1));
+                    auto* p = static_cast<uint8_t*>(sead::allocFromCurrentHeap(uint32_t(str.size()), str.size()));
+                    std::copy(str.begin(), str.end(), p);
+                    given.push_back(p);
+                    const auto* u = reinterpret_cast<const uint16_t*>(p);
+                    setAnswers += ";" + hex(t->setString(u, uint16_t(std::stoul(rest.substr(0, dot), nullptr, 16)),
+                                                         uint16_t(str.size() / 2), u + str.size() / 2));
+                }
+            }
+        }
+        std::vector<nw::lyt::TagOwner*> owners;
+        for (size_t i = 2; i < words.size(); ++i) {   // o<lines>.<most>.<place>.<2C>.<3C>
+            if (words[i][0] != 'o')
+                continue;
+            uint32_t f[8] = {0, 0, 0, 0, 0, 1, 1, 0};
+            size_t at = 1;
+            for (uint32_t k = 0; k < 8 && at != 0; ++k) {
+                const size_t dot = words[i].find('.', at);
+                f[k] = uint32_t(std::stoul(words[i].substr(at, dot - at), nullptr, 16));
+                at = dot + 1;   // 0 after the last
+            }
+            for (nw::lyt::TextBox* t : built) {
+                auto* g = dynamic_cast<nw::lyt::GameTextBox*>(t);
+                if (!g)
+                    continue;
+                sead::ScopedCurrentHeapSetter current(gHeap);
+                auto* ow = new (sead::allocFromCurrentHeap(0x40, sizeof(nw::lyt::TagOwner))) nw::lyt::TagOwner;
+                ow->lines = uint16_t(f[0]);
+                ow->maxLines = uint16_t(f[1]);
+                ow->place = uint16_t(f[2]);
+                ow->m2C = int8_t(f[3]);
+                ow->idAfter = uint8_t(f[4]);
+                ow->text = g->text;
+                g->tags.owner = ow;
+                g->tags.colorTags = uint8_t(f[5]);
+                g->tags.sizeTags = uint8_t(f[6]);
+                g->tags.altColor = uint8_t(f[7]);
+                owners.push_back(ow);
+            }
+            for (nw::lyt::TextBox* t : built) {
+                t->updateCommands(ui ? &ui->drawers77C : nullptr);
+                // a game box's list now holds these commands, not the build's
+                auto* g = dynamic_cast<nw::lyt::GameTextBox*>(t);
+                if (g && g->commands && g->builtCommandsAt3ds == addr(g->commands) && g->dispBuffer)
+                    g->builtCommands.assign(g->commands, g->commands + g->dispBuffer->commandCount);
+            }
         }
         gBuiltLayout = lay;
         answer = creator && !creator->calls.empty() ? creator->calls : "-";
+        if (searcher)
+            answer += ";" + (searcher->calls.empty() ? std::string("-") : searcher->calls);
+        answer += setAnswers;
         BlockImage image;
+        for (const void* p : given)
+            image.block(p);
         layout_build_image::layout(image, *lay,
                                    ring ? addr(albw::Object70B898::sInstance) + 0x54
                                         : addr(r) + albw::LayoutArchiveResource::kAccessorAt);
+        // the fonts the build loaded, and their links in their accessor's list (newest first)
+        for (const auto& [from, before] : fontsBefore) {
+            const nw::lyt::ListLink* const list = &from->accessor.fonts;
+            const uint32_t list3ds = addr(from) + albw::LayoutArchiveResource::kAccessorAt + 0x28;
+            auto at = [&](const nw::lyt::ListLink* x) { return x == list ? list3ds : sead::Heap::address3ds(x); };
+            const nw::lyt::ListLink* l = list->next;
+            for (uint32_t i = before; i < from->accessor.fontCount; ++i, l = l->next) {
+                const auto* f = reinterpret_cast<const nw::lyt::FontRefLink*>(l);
+                auto b = image.block(f);
+                b.u32(0, at(f->link.prev));
+                b.u32(4, at(f->link.next));
+                b.bytes(8, f->name, f->nameLength + 1);
+                b.u32(0x88, f->font ? sead::Heap::address3dsOf(f->font) : 0);
+                b.u8(0x8C, f->own);
+                if (f->own && f->font)
+                    e_image::resFont(image, *static_cast<const nw::font::ResFont*>(f->font));
+            }
+        }
+        if (ui && ui->drawers77C.commandsBuilt)
+            game_ui_image::drawerBuild(image.at(addr(ui) + 0x77C), ui->drawers77C);
+        layout_build_image::leftInGivenBack(image, *lay);
+        for (const nw::lyt::TagOwner* ow : owners)
+            layout_build_image::tagOwner(image, *ow);
         if (fill)
             image.block(fill);
         blocks = print(image);

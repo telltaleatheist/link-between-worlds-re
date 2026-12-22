@@ -2192,12 +2192,12 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0012F030	80	honest	src/work7/gpt23/func_0012F030.cpp	unknown	no evidence				layout		
 0012F080	12	honest	src/work7/gpt15/func_0012F080.cpp	unknown	no evidence	src/work7/gpt15/func_0012F080.cpp (upstream source, built natively)	upstream_unknown_1		free		
 0012F08C	20	honest	src/work7/gpt15/func_0012F08C.cpp	unknown	no evidence				free		
-0012F0A0	64	honest	src/work7/gpt15/variants/0012F0A0/v0.cpp	unknown	no evidence				free		
+0012F0A0	64	honest	src/work7/gpt15/variants/0012F0A0/v0.cpp	unknown	no evidence	src/game/layout/text_box.cpp nw::lyt::GameTextBox::setupWriter	startup_text_box		free		
 0012F0E0	252	unmatched		unknown	no evidence						
 0012F1DC	428	unmatched		unknown	no evidence						
 0012F388	220	honest	src/work8/lead/matched_1020/0012F388.cpp	unknown	no evidence				layout		
 0012F464	112	unmatched		unknown	no evidence						
-0012F4D4	312	unmatched		unknown	no evidence						
+0012F4D4	312	unmatched		unknown	no evidence	src/game/layout/text_box.cpp nw::lyt::GameTextBox::GameTextBox	startup_text_box				
 0012F60C	32	honest	src/work7/gpt15/variants/0012F60C/v0.cpp	unknown	no evidence				layout		
 0012F62C	304	unmatched		unknown	no evidence						
 0012F75C	32	honest	src/work7/gpt15/variants/0012F75C/v0.cpp	unknown	no evidence				layout		
@@ -3332,7 +3332,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00178B54	8	honest	src/work5/templater/gen/func_00178B54.cpp	unknown	no evidence				layout		00178B5C
 00178B5C	380	unmatched		game-ui	callers: all 3 callers are game-ui						
 00178CD8	128	honest	src/work8/lead/matched_1020/00178CD8.cpp	unknown	no evidence				layout		
-00178D58	88	hack	src/work8/perm_server/00178D58_match.cpp	unknown	no evidence				layout		
+00178D58	88	hack	src/work8/perm_server/00178D58_match.cpp	unknown	no evidence	src/game/layout/text_box.cpp nw::lyt::TagOwner::newLine	startup_text_box		layout		
 00178DB0	400	unmatched		unknown	no evidence						
 00178F40	452	unmatched		unknown	no evidence						
 00179104	140	hack	src/work8/sol2/variants/00179104_7.c	unknown	no evidence				casts		
@@ -3342,7 +3342,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0017988C	824	unmatched		world	string: LocationNameUpper (2)						
 00179BC4	1484	unmatched		unknown	no evidence						
 0017A190	872	unmatched		unknown	no evidence						
-0017A4F8	40	honest	src/work7/gpt16/func_0017A4F8.cpp	unknown	no evidence	src/work7/gpt16/func_0017A4F8.cpp (upstream source, built natively)	upstream_unknown_3		free		
+0017A4F8	40	honest	src/work7/gpt16/func_0017A4F8.cpp	unknown	no evidence	src/game/layout/text_box.cpp nw::lyt::TagOwner::tag8	startup_text_box		free		
 0017A520	360	unmatched		unknown	no evidence						
 0017A688	24	honest	src/work7/gpt16/func_0017A688.cpp	actor-base	actor-base: in 3 classes' vtables, player only by vtable				free		
 0017A6A0	56	honest	src/work7/gpt16/func_0017A6A0.cpp	actor-base	sandwich: 1 unlabelled between 0017A688 and 0017A6D8				free		
@@ -8604,10 +8604,10 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002CB118	20	honest	src/work8/nm2/func_002CB118.cpp	unknown	no evidence				layout		
 002CB12C	48	honest	src/work7/gpt17/func_002CB12C.cpp	unknown	no evidence				layout		
 002CB15C	72	honest	src/work8/lead/matched_1020/002CB15C_replace_pragma1126.c	unknown	no evidence				casts		
-002CB1A4	524	unmatched		unknown	no evidence						
-002CB3B0	296	honest	src/work8/lead/matched_1020/002CB3B0.cpp	unknown	no evidence				layout		
-002CB4D8	512	unmatched		unknown	no evidence						
-002CB6D8	116	unmatched		unknown	no evidence						
+002CB1A4	524	unmatched		unknown	no evidence	src/game/layout/text_box.cpp nw::lyt::GameTagProcessor::processTag	startup_text_box				
+002CB3B0	296	honest	src/work8/lead/matched_1020/002CB3B0.cpp	unknown	no evidence	src/game/layout/text_box.cpp nw::lyt::GameTagProcessor::process	startup_text_box		layout		
+002CB4D8	512	unmatched		unknown	no evidence	src/game/layout/text_box.cpp nw::lyt::GameTagProcessor::calcRect	startup_text_box				
+002CB6D8	116	unmatched		unknown	no evidence	src/game/layout/text_box.cpp nw::lyt::GameTagProcessor::GameTagProcessor	startup_text_box				
 002CB74C	12	honest	src/work8/audit_reloc/fix/src/002CB74C.cpp	unknown	no evidence				free		
 002CB758	240	honest	src/work8/lead/matched_1020/002CB758.cpp	unknown	no evidence				layout		
 002CB848	12	honest	src/work8/audit_reloc/fix/src/002CB848.cpp	unknown	no evidence				free		
@@ -10506,7 +10506,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00358FB8	780	unmatched		unknown	no evidence						
 003592C4	128	honest	src/work8/lead/matched_1020/003592C4_replace_pragma1126.c	engine	vtable: 4 labelled in its table(s) agree	src/game/common/object_0070b898.cpp Ring0070B898::getTexture	startup_game_ui_setup		casts		
 00359344	144	honest	src/work8/lead/matched_1020/00359344.cpp	engine	vtable: 2 labelled in its table(s) agree	src/game/common/object_0070b898.cpp Ring0070B898::getResourcePtr	startup_game_ui_setup		layout		
-003593D4	128	honest	src/work8/lead/matched_1020/003593D4_replace_pragma1126.c	engine	vtable: 3 labelled in its table(s) agree				casts		
+003593D4	128	honest	src/work8/lead/matched_1020/003593D4_replace_pragma1126.c	engine	vtable: 3 labelled in its table(s) agree	src/game/common/object_0070b898.cpp Ring0070B898::getFont	startup_text_box		casts		
 00359454	316	unmatched		unknown	no evidence						
 00359590	68	unmatched		unknown	no evidence						
 003595D4	328	no_source		unknown	no evidence						
@@ -13484,15 +13484,15 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003FDD84	60	honest	src/work7/gpt19/func_003FDD84.cpp	unknown	no evidence	src/game/layout/animation.cpp bindAnimation	startup_game_ui_setup		layout		
 003FDDC0	76	honest	src/work7/ds5/f_003FDDC0.cpp	unknown	no evidence				layout		
 003FDE0C	12	honest	src/work7/gpt19/func_003FDE0C.cpp	unknown	no evidence	src/game/layout/resource_accessor.cpp nw::lyt::ArcResourceAccessor::registerFont (its call, own 0)	startup_layout_archive		free		003FDE18
-003FDE18	144	unmatched		unknown	no evidence	src/game/layout/resource_accessor.cpp nw::lyt::ArcResourceAccessor::registerFont	startup_layout_archive				
-003FDEA8	100	unmatched		unknown	no evidence						
+003FDE18	144	unmatched		unknown	no evidence	src/game/layout/resource_accessor.cpp nw::lyt::ArcResourceAccessor::registerFont	startup_layout_archive,startup_text_box				
+003FDEA8	100	unmatched		unknown	no evidence	src/game/layout/resource_accessor.cpp nw::lyt::ArcResourceAccessor::findFont	startup_text_box				
 003FDF0C	132	unmatched		unknown	no evidence						
 003FDF90	100	honest	src/work8/lead/matched_1020/003FDF90.cpp	unknown	no evidence	src/game/layout/animation.cpp findGroupByName	startup_game_ui_setup		layout		
 003FDFF4	80	honest	src/work7/ds5/func_003FDFF4.cpp	unknown	no evidence	src/game/graphics/font_rect_drawer.cpp albw::font::RectDrawer::setUp	startup_layout		casts		
 003FE044	44	honest	src/work7/gpt19/func_003FE044.cpp	unknown	no evidence	src/game/graphics/font_rect_drawer.h font::RectDrawer (its members' defaults)	startup_e_singletons		free		
 003FE070	72	honest	src/work8/lead/matched_1020/003FE070.c	unknown	no evidence				casts		
 003FE0B8	80	honest	src/work8/lead/matched_1020/003FE0B8_replace_w2_1126.c	engine	vtable: 5 labelled in its table(s) agree	src/game/layout/resource_accessor.cpp nw::lyt::ArcResourceAccessor::loadTexture	startup_layout_archive		layout		
-003FE108	140	honest	src/work8/lead/matched_1020/003FE108_replace_pragma1126.c	engine	vtable: 9 labelled in its table(s) agree				layout		
+003FE108	140	honest	src/work8/lead/matched_1020/003FE108_replace_pragma1126.c	engine	vtable: 9 labelled in its table(s) agree	src/game/layout/resource_accessor.cpp nw::lyt::ArcResourceAccessor::loadFont	startup_text_box		layout		
 003FE194	16	honest	src/work7/ds7/hid/ptr1.cpp	engine	sandwich: 11 unlabelled between 003FE108 and 003FF088	src/game/common/object_0070b898.h Ring0070B898::Ring0070B898	startup_e_singletons		layout		
 003FE1A4	148	unmatched		engine	sandwich: 11 unlabelled between 003FE108 and 003FF088						
 003FE238	96	honest	src/work8/lead/matched_1020/003FE238_replace_pragma1126.c	engine	sandwich: 11 unlabelled between 003FE108 and 003FF088				casts		
@@ -13507,7 +13507,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003FF088	80	honest	src/work7/ds5/func_003FF088.cpp	engine	vtable: 4 labelled in its table(s) agree				layout		
 003FF0D8	212	unmatched		engine	string: %s/%s (1)	src/game/layout/resource_accessor.cpp nw::lyt::ArcResourceAccessor::getResource	startup_layout_archive				
 003FF1AC	96	unmatched		engine	sandwich: 1 unlabelled between 003FF0D8 and 003FF20C	src/game/layout/resource_accessor.cpp nw::lyt::ArcResourceAccessor::attach	startup_layout_archive				
-003FF20C	84	honest	src/work7/ds5/func_003FF20C.cpp	engine	vtable: 2 labelled in its table(s) agree				layout		
+003FF20C	84	honest	src/work7/ds5/func_003FF20C.cpp	engine	vtable: 2 labelled in its table(s) agree	src/game/layout/resource_accessor.cpp nw::lyt::ArcResourceAccessor::getFont	startup_text_box		layout		
 003FF260	72	honest	src/work8/lead/matched_1020/003FF260.c	unknown	no evidence	src/game/layout/resource_accessor.h nw::lyt::ArcResourceAccessor::ArcResourceAccessor	startup_layout_archive		casts		
 003FF2A8	784	unmatched		unknown	no evidence						
 003FF5B8	32	honest	src/work7/ds5/func_003FF5B8.cpp	unknown	no evidence	src/work7/ds5/func_003FF5B8.cpp (upstream source, built natively)	upstream_unknown_11		free		
@@ -13577,7 +13577,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00403F40	60	unmatched		unknown	no evidence						
 00403F7C	80	honest	src/work7/ds5/func_00403F7C.cpp	unknown	no evidence	src/game/layout/drawer.cpp FontDrawer::begin	startup_layout_draw		layout		
 00403FCC	24	honest	src/work7/gpt19/func_00403FCC.cpp	unknown	no evidence	src/game/common/object_0070b800.h albw::FontDrawer	startup_game_ui		free		
-00403FE4	312	unmatched		unknown	no evidence						0040411C
+00403FE4	312	unmatched		unknown	no evidence	src/game/layout/text_box.cpp nw::lyt::TextBox::allocStringBuffer	startup_text_box				0040411C
 0040411C	28	honest	src/work7/gpt19/func_0040411C.cpp	unknown	no evidence	src/game/graphics/font_rect_drawer.cpp font::freeFirst	startup_layout_build		layout		
 00404138	36	honest	src/work7/gpt27/func_00404138.cpp	unknown	no evidence	src/game/graphics/font_rect_drawer.cpp albw::font::allocateFirst	startup_layout_archive,startup_game_ui_setup,startup_layout_build		layout		
 0040415C	432	unmatched		unknown	no evidence	src/game/layout/layout.cpp Layout::buildPaneObj	startup_layout_build				
@@ -13608,14 +13608,14 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00405614	4	honest	src/work8/lead/matched_1020/00405614.cpp	unknown	no evidence				free		
 00405618	84	honest	src/work7/ds5/func_00405618.cpp	unknown	no evidence				layout		
 0040566C	24	honest	src/work7/gpt19/func_0040566C.cpp	unknown	no evidence				layout		
-00405684	268	honest	src/work8/lead/matched_1020/00405684_replace_drafter_1211.cpp	unknown	no evidence				layout		
-00405790	76	honest	src/work7/ds5/f_00405790.cpp	unknown	no evidence				layout		
+00405684	268	honest	src/work8/lead/matched_1020/00405684_replace_drafter_1211.cpp	unknown	no evidence	src/game/layout/text_box.cpp nw::lyt::TextBox::setupWriter	startup_text_box		layout		
+00405790	76	honest	src/work7/ds5/f_00405790.cpp	unknown	no evidence	src/game/layout/text_box.cpp nw::lyt::TextBox::freeStringBuffer	startup_text_box		layout		
 004057DC	52	honest	src/work7/gpt27/func_004057DC.cpp	unknown	no evidence				free		
-00405810	256	honest	src/work8/lead/matched_1020/00405810_replace_drafter_1211.cpp	unknown	no evidence				layout		
-00405910	136	unmatched		unknown	no evidence						
+00405810	256	honest	src/work8/lead/matched_1020/00405810_replace_drafter_1211.cpp	unknown	no evidence	src/game/layout/text_box.cpp nw::lyt::TextBox::updateCommands	startup_text_box		layout		
+00405910	136	unmatched		unknown	no evidence	src/game/layout/text_box.cpp nw::lyt::TextBox::initMembers	startup_text_box				
 00405998	172	unmatched		unknown	no evidence						
-00405A44	156	unmatched		unknown	no evidence						
-00405AE0	1036	unmatched		unknown	no evidence						
+00405A44	156	unmatched		unknown	no evidence	src/game/layout/text_box.cpp nw::lyt::TextBox::setString	startup_text_box				
+00405AE0	1036	unmatched		unknown	no evidence	src/game/layout/text_box.cpp nw::lyt::TextBox::TextBox	startup_text_box				
 00405EEC	24	honest	src/work7/gpt19/func_00405EEC.cpp	unknown	no evidence	src/game/layout/drawer.cpp Bounding::accept	startup_layout_draw		layout		
 00405F04	28	honest	src/work7/ds5/func_00405F04.cpp	unknown	no evidence	src/game/layout/pane.h Bounding::Bounding	startup_layout_build		free		
 00405F20	448	unmatched		unknown	no evidence	src/game/common/object_0070b800.cpp albw::Object70B800Matrices::Object70B800Matrices, identityMatrix44	startup_game_ui				
@@ -14250,25 +14250,25 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0041E1C4	48	honest	src/work7/gpt19/func_0041E1C4.cpp	unknown	no evidence				free		
 0041E1F4	64	honest	src/work8/lead/matched_1020/0041E1F4.cpp	unknown	no evidence				layout		
 0041E234	164	unmatched		unknown	no evidence						
-0041E2D8	144	honest	src/work8/lead/matched_1020/0041E2D8_replace_drafter_1211.cpp	unknown	no evidence				layout		
-0041E368	692	unmatched		unknown	no evidence						
-0041E61C	120	honest	src/work7/ds5/func_0041E61C.cpp	unknown	no evidence				layout		
-0041E694	92	honest	src/work8/lead/matched_1020/0041E694_replace_pragma1126.c	unknown	no evidence				casts		
-0041E6F0	32	honest	src/work7/ds5/func_0041E6F0.cpp	unknown	no evidence				free		
-0041E710	24	honest	src/work7/gpt19/func_0041E710.cpp	unknown	no evidence				layout		
+0041E2D8	144	honest	src/work8/lead/matched_1020/0041E2D8_replace_drafter_1211.cpp	unknown	no evidence	src/game/graphics/text_writer.cpp (0x0041E2D8)	startup_text_box		layout		
+0041E368	692	unmatched		unknown	no evidence	src/game/graphics/text_writer.cpp (0x0041E368, a character placed)	startup_text_box				
+0041E61C	120	honest	src/work7/ds5/func_0041E61C.cpp	unknown	no evidence	src/game/graphics/text_writer.cpp nw::font::CharWriter::startPrint	startup_text_box		layout		
+0041E694	92	honest	src/work8/lead/matched_1020/0041E694_replace_pragma1126.c	unknown	no evidence	src/game/graphics/text_writer.cpp nw::font::CharWriter::setFontSize	startup_text_box		casts		
+0041E6F0	32	honest	src/work7/ds5/func_0041E6F0.cpp	unknown	no evidence	src/game/graphics/text_writer.cpp nw::font::DispStringBuffer::make	startup_text_box		free		
+0041E710	24	honest	src/work7/gpt19/func_0041E710.cpp	unknown	no evidence	src/game/graphics/text_writer.h nw::font::DispStringBuffer::commandBufferSize	startup_text_box		layout		
 0041E728	28	honest	src/work7/ds5/func_0041E728.cpp	unknown	no evidence	src/work7/ds5/func_0041E728.cpp (upstream source, built natively)	upstream_unknown_12		free		
 0041E744	12	honest	src/work5/templater/gen/func_0041E744.cpp	unknown	no evidence	src/work5/templater/gen/func_0041E744.cpp (upstream source, built natively)	upstream_unknown_12		free		
-0041E750	108	honest	src/work8/lead/matched_1020/0041E750_replace_flags_1128.c	unknown	no evidence				casts		
+0041E750	108	honest	src/work8/lead/matched_1020/0041E750_replace_flags_1128.c	unknown	no evidence	src/game/graphics/text_writer.h nw::font::CharWriter::CharWriter	startup_text_box		casts		
 0041E7BC	4	honest	src/work8/nm1/fwd_41E7BC.cpp	unknown	no evidence	src/work8/nm1/fwd_41E7BC.cpp (upstream source, built natively)	upstream_unknown_12		free		
 0041E7C0	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_12		free		
 0041E7C4	124	honest	src/work8/lead/matched_1020/0041E7C4.cpp	unknown	no evidence	src/game/common/object_0070b800.cpp FontDrawer::setRectDrawer	startup_game_ui_setup		free		
-0041E840	216	unmatched		unknown	no evidence						
+0041E840	216	unmatched		unknown	no evidence	src/game/graphics/font_drawer.cpp albw::FontDrawerBase::setColors	startup_text_box				
 0041E918	48	honest	src/work7/gpt27/func_0041E918.cpp	unknown	no evidence				layout		
-0041E948	2344	unmatched		unknown	no evidence						
-0041F270	204	unmatched		unknown	no evidence						
+0041E948	2344	unmatched		unknown	no evidence	src/game/graphics/font_drawer.cpp albw::FontDrawerBase::buildCommands	startup_text_box				
+0041F270	204	unmatched		unknown	no evidence	src/game/graphics/font_drawer.cpp (0x0041F270, the draw's settings)	startup_text_box				
 0041F33C	132	unmatched		unknown	no evidence	src/game/graphics/font_rect_drawer.cpp albw::font::RectDrawer::blockSize	startup_layout				
-0041F3C0	124	unmatched		unknown	no evidence	src/game/layout/drawer.cpp FontDrawer::vertexConstants	startup_layout_draw				
-0041F43C	272	unmatched		unknown	no evidence						
+0041F3C0	124	unmatched		unknown	no evidence	src/game/graphics/font_drawer.cpp albw::FontDrawerBase::loadUniforms	startup_text_box,startup_layout_draw				
+0041F43C	272	unmatched		unknown	no evidence	src/game/graphics/font_drawer.cpp albw::FontDrawerBase::flush	startup_text_box				
 0041F54C	92	unmatched		unknown	no evidence						
 0041F5A8	60	honest	src/work7/ds5/func_0041F5A8.cpp	unknown	no evidence				free		
 0041F5E4	232	honest	src/work8/lead/matched_1020/0041F5E4.cpp	unknown	no evidence	src/game/common/float_leaves.cpp append_vertex	hand_append_vertex_41f5e4		free		
@@ -14288,14 +14288,14 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0042018C	44	honest	src/work7/gpt27/func_0042018C.cpp	unknown	no evidence				layout		
 004201B8	100	unmatched		unknown	no evidence	src/game/graphics/res_font.cpp nw::font::ResFontBase::initTextureObject	startup_e_singletons				
 0042021C	192	honest	src/work8/lead/matched_1020/0042021C_replace_pragma1126.c	unknown	no evidence	src/game/graphics/res_font.cpp nw::font::ResFontBase::setResourceBuffer	startup_e_singletons		layout		
-004202DC	44	honest	src/work7/gpt27/func_004202DC.cpp	unknown	no evidence				layout		
+004202DC	44	honest	src/work7/gpt27/func_004202DC.cpp	unknown	no evidence	src/game/graphics/res_font.cpp nw::font::ResFontBase::takeFile	startup_text_box		layout		
 00420308	216	unmatched		unknown	no evidence	src/game/graphics/res_font.cpp nw::font::ResFontBase::ResFontBase	startup_e_singletons				
-004203E0	84	unmatched		unknown	no evidence						
+004203E0	84	unmatched		unknown	no evidence	src/game/graphics/res_font.cpp nw::font::ResFontBase::~ResFontBase	startup_text_box				
 00420434	56	unmatched		unknown	no evidence						
 0042046C	108	unmatched		unknown	no evidence						
-004204D8	20	honest	src/work7/gpt19/func_004204D8.cpp	unknown	no evidence				layout		
+004204D8	20	honest	src/work7/gpt19/func_004204D8.cpp	unknown	no evidence	src/game/graphics/text_writer.cpp (the UTF-16 character reader)	startup_text_box		layout		
 004204EC	20	honest	src/work7/gpt19/func_004204EC.cpp	unknown	no evidence				layout		
-00420500	116	unmatched		unknown	no evidence						
+00420500	116	unmatched		unknown	no evidence	src/game/graphics/text_writer.cpp nw::font::DispStringBuffer (set up)	startup_text_box				
 00420574	48	honest	src/work7/gpt19/func_00420574.cpp	unknown	no evidence	src/game/graphics/font_rect_drawer.cpp albw::font::RectDrawer::build	startup_layout		free		
 004205A4	1784	unmatched		unknown	no evidence	src/game/graphics/font_rect_drawer.cpp albw::font::RectDrawer::buildCommands	startup_layout				
 00420C9C	28	honest	src/work7/ds5/func_00420C9C.cpp	unknown	no evidence				layout		
@@ -14307,7 +14307,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00420F0C	424	unmatched		unknown	no evidence	src/game/graphics/res_font.cpp nw::font::ResFont::setResource	startup_e_singletons				
 004210B4	400	unmatched		unknown	no evidence	src/game/graphics/res_font.cpp nw::font::rebuild	startup_e_singletons				
 00421244	24	honest	src/work7/gpt15/func_00105C64.cpp	unknown	no evidence	src/game/graphics/res_font.h nw::font::ResFont::ResFont	startup_e_singletons		free		
-0042125C	48	honest	src/work7/gpt19/func_0042125C.cpp	unknown	no evidence				layout		
+0042125C	48	honest	src/work7/gpt19/func_0042125C.cpp	unknown	no evidence	src/game/graphics/res_font.cpp nw::font::ResFont::~ResFont	startup_text_box		layout		
 0042128C	80	honest	src/work8/lead/matched_1020/0042128C.c	unknown	no evidence	src/game/graphics/res_font.cpp nw::font::TextureObject::set	startup_e_singletons		free		
 004212DC	188	honest	src/work8/lead/matched_1020/004212DC.cpp	unknown	no evidence	src/work8/lead/matched_1020/004212DC.cpp (upstream source, built natively)	upstream_unknown_12		free		
 00421398	184	unmatched		unknown	no evidence						
@@ -18241,7 +18241,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0050393C	52	honest	src/work7/gpt28/func_0050393C.cpp	unknown	no evidence				layout		
 00503970	284	unmatched		unknown	no evidence						
 00503A8C	336	unmatched		unknown	no evidence	src/game/common/object_0070b898.cpp albw::Object70B898::setUp	startup_layout				
-00503BDC	8	honest	src/work7/gpt20/func_00503BDC.cpp	unknown	no evidence				free		
+00503BDC	8	honest	src/work7/gpt20/func_00503BDC.cpp	unknown	no evidence	src/game/common/object_0070b898.cpp (the font allocator's free)	startup_text_box		free		
 00503BE4	100	honest	src/work8/audit_reloc/fix/src/00503BE4.cpp	unknown	no evidence	src/game/common/object_0070b898.cpp Object70B898::createInstance	startup_e_singletons		layout		
 00503C48	92	honest	src/work8/lead/matched_1020/00503C48_replace_prov1.cpp	unknown	no evidence				layout		
 00503CA4	432	unmatched		unknown	no evidence	src/game/common/object_0070b898.cpp albw::Object70B898::loadArchive	startup_layout				
@@ -19574,7 +19574,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00544E4C	420	honest	src/work7/ds7/chain5base.cpp	unknown	no evidence				layout		
 00544FF0	260	honest	src/work7/ds7/chain3base.cpp	unknown	no evidence				layout		
 005450F4	340	honest	src/work7/ds7/chain4base.cpp	unknown	no evidence				layout		
-00545248	16	honest	src/work7/gpt21/func_00545248.cpp	unknown	no evidence				layout		
+00545248	16	honest	src/work7/gpt21/func_00545248.cpp	unknown	no evidence	src/game/layout/text_box.cpp nw::lyt::GameTextBox::setupWriter (the owner's +0x2C, inlined)	startup_text_box		layout		
 00545258	124	honest	src/work8/lead/matched_1020/00545258.cpp	unknown	no evidence				layout		005452D4
 005452D4	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	callers: all 4 callers are game-ui	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_3		free		
 005452D8	184	honest	src/work8/lead/matched_1020/005452D8_replace_gnu_p2_00628810.cpp	unknown	no evidence				layout		
@@ -20762,26 +20762,26 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0056F33C	104	unmatched		unknown	no evidence						
 0056F3A4	52	honest	src/work7/gpt29/func_0056F3A4.cpp	unknown	no evidence	src/work7/gpt29/func_0056F3A4.cpp (upstream source, built natively)	upstream_unknown_17		free		
 0056F3D8	12	honest	src/work5/templater/gen/func_0056F3D8.cpp	unknown	no evidence				free		
-0056F3E4	44	honest	src/work7/gpt21/func_0056F3E4.cpp	unknown	no evidence				layout		
-0056F410	44	honest	src/work7/gpt29/func_0056F410.cpp	unknown	no evidence				layout		
-0056F43C	44	honest	src/work7/gpt21/func_0056F43C.cpp	unknown	no evidence				layout		
+0056F3E4	44	honest	src/work7/gpt21/func_0056F3E4.cpp	unknown	no evidence	src/game/graphics/text_writer.h nw::font::CharWriter::fontWidth	startup_text_box		layout		
+0056F410	44	honest	src/work7/gpt29/func_0056F410.cpp	unknown	no evidence	src/game/graphics/text_writer.h nw::font::CharWriter::fontAscent	startup_text_box		layout		
+0056F43C	44	honest	src/work7/gpt21/func_0056F43C.cpp	unknown	no evidence	src/game/graphics/text_writer.h nw::font::CharWriter::fontHeight	startup_text_box		layout		
 0056F468	40	honest	src/work7/gpt29/func_0056F468.cpp	unknown	no evidence				free		
-0056F490	208	unmatched		unknown	no evidence						
-0056F560	12	honest	src/work5/templater/gen/func_0056F560.cpp	unknown	no evidence				layout		
-0056F56C	28	honest	src/work7/gpt29/func_0056F56C.cpp	unknown	no evidence				layout		
-0056F588	120	unmatched		unknown	no evidence						
-0056F600	240	honest	src/work8/lead/matched_1020/0056F600_replace_pragma1126.c	unknown	no evidence				casts		
+0056F490	208	unmatched		unknown	no evidence	src/game/graphics/res_font.cpp nw::font::ResFontBase::getKerning	startup_text_box				
+0056F560	12	honest	src/work5/templater/gen/func_0056F560.cpp	unknown	no evidence	src/game/graphics/res_font.h nw::font::ResFontBase::getLineFeed	startup_text_box		layout		
+0056F56C	28	honest	src/work7/gpt29/func_0056F56C.cpp	unknown	no evidence	src/game/graphics/res_font.cpp nw::font::ResFontBase::getCharWidth	startup_text_box		layout		
+0056F588	120	unmatched		unknown	no evidence	src/game/graphics/res_font.cpp nw::font::ResFontBase::getCharWidths	startup_text_box				
+0056F600	240	honest	src/work8/lead/matched_1020/0056F600_replace_pragma1126.c	unknown	no evidence	src/game/graphics/res_font.cpp nw::font::ResFontBase::findGlyphIndex	startup_text_box		casts		
 0056F6F0	8	honest	src/work5/templater/gen/func_0056F6F0.cpp	unknown	no evidence	src/work5/templater/gen/func_0056F6F0.cpp (upstream source, built natively)	upstream_unknown_17		free		
-0056F6F8	12	honest	src/work5/templater/gen/func_0056F6F8.cpp	unknown	no evidence				layout		
+0056F6F8	12	honest	src/work5/templater/gen/func_0056F6F8.cpp	unknown	no evidence	src/game/graphics/res_font.h nw::font::ResFontBase::getEncoding	startup_text_box		layout		
 0056F704	8	honest	src/work5/templater/gen/func_0056F704.cpp	unknown	no evidence	src/work5/templater/gen/func_0056F704.cpp (upstream source, built natively)	upstream_unknown_17		free		
-0056F70C	56	unmatched		unknown	no evidence						0056F744
-0056F744	272	unmatched		unknown	no evidence						
+0056F70C	56	unmatched		unknown	no evidence	src/game/graphics/res_font.cpp nw::font::ResFontBase::getGlyph	startup_text_box				0056F744
+0056F744	272	unmatched		unknown	no evidence	src/game/graphics/res_font.cpp nw::font::ResFontBase::getGlyphFromIndex	startup_text_box				
 0056F854	12	honest	src/work5/templater/gen/func_0056F854.cpp	unknown	no evidence				layout		
-0056F860	24	honest	src/work5/templater/gen/func_0056F860.cpp	unknown	no evidence				layout		
-0056F878	12	honest	src/work5/templater/gen/func_0056F878.cpp	unknown	no evidence				layout		
-0056F884	12	honest	src/work5/templater/gen/func_0056F884.cpp	unknown	no evidence				layout		
-0056F890	12	honest	src/work5/templater/gen/func_0056F890.cpp	unknown	no evidence				layout		
-0056F89C	64	honest	src/work8/lead/matched_1020/0056F89C.c	unknown	no evidence				layout		
+0056F860	24	honest	src/work5/templater/gen/func_0056F860.cpp	unknown	no evidence	src/game/graphics/res_font.h nw::font::ResFontBase::isLinearFilter	startup_text_box		layout		
+0056F878	12	honest	src/work5/templater/gen/func_0056F878.cpp	unknown	no evidence	src/game/graphics/res_font.h nw::font::ResFontBase::getWidth	startup_text_box		layout		
+0056F884	12	honest	src/work5/templater/gen/func_0056F884.cpp	unknown	no evidence	src/game/graphics/res_font.h nw::font::ResFontBase::getAscent	startup_text_box		layout		
+0056F890	12	honest	src/work5/templater/gen/func_0056F890.cpp	unknown	no evidence	src/game/graphics/res_font.h nw::font::ResFontBase::getHeight	startup_text_box		layout		
+0056F89C	64	honest	src/work8/lead/matched_1020/0056F89C.c	unknown	no evidence	src/game/graphics/text_writer.cpp (the font's character reader)	startup_text_box		layout		
 0056F8DC	340	honest	src/work7/ds7/chain4base.cpp	unknown	no evidence				layout		
 0056FA30	340	honest	src/work7/ds7/chain4base.cpp	unknown	no evidence				layout		
 0056FB84	260	honest	src/work7/ds7/chain3base.cpp	unknown	no evidence				layout		
@@ -21168,7 +21168,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00582260	64	honest	src/work8/lead/matched_1020/00582260.c	enemies	sandwich-wide: 20 unlabelled between 005821DC and 005830CC	src/game/common/world_objects.cpp albw::Object0070C8E0::row	startup_room_music		layout		
 005822A0	136	unmatched		unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070C8E0::flagOf	startup_sound_commands				
 00582328	96	honest	src/work8/sol1/00582328.cpp	enemies	sandwich-wide: 20 unlabelled between 005821DC and 005830CC				layout		
-00582388	88	honest	src/work8/sol2/session5/00582388.cpp	enemies	sandwich-wide: 20 unlabelled between 005821DC and 005830CC				layout		
+00582388	88	honest	src/work8/sol2/session5/00582388.cpp	enemies	sandwich-wide: 20 unlabelled between 005821DC and 005830CC	src/game/layout/text_box.cpp projectColor	startup_text_box		layout		
 005823E0	708	unmatched		enemies	sandwich-wide: 20 unlabelled between 005821DC and 005830CC						
 005826A4	436	honest	src/work8/lead/matched_1020/005826A4_replace_drafter_1211.cpp	unknown	no evidence				layout		
 00582858	48	honest	src/work7/gpt29/func_00582858.cpp	enemies	sandwich-wide: 20 unlabelled between 005821DC and 005830CC				layout		
@@ -25441,20 +25441,20 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0067F858	124	honest	src/work8/lead/matched_1020/0067F858_replace_weak2tmpl_1127.cpp	unknown	no evidence				layout		
 0067F8D4	80	honest	src/work8/sol2/session4/0067F8D4.cpp	unknown	no evidence				free		
 0067F924	32	honest	src/work7/ds7/hid/init4.cpp	unknown	no evidence				free		
-0067F944	464	honest	src/work8/lead/matched_1020/0067F944_replace_drafter_1211.cpp	unknown	no evidence				free		
-0067FB14	124	honest	src/work7/gpt30/func_0067FB14_named.cpp	unknown	no evidence				layout		
-0067FB90	1080	unmatched		unknown	no evidence						
-0067FFC8	232	honest	src/work8/lead/matched_1020/0067FFC8_replace_drafter_1211.cpp	unknown	no evidence				layout		
-006800B0	92	honest	src/work7/gpt22/func_006800B0.cpp	unknown	no evidence				free		
-0068010C	1440	unmatched		unknown	no evidence						
-006806AC	68	honest	src/work7/ds8/func_006806AC.cpp	unknown	no evidence				layout		
+0067F944	464	honest	src/work8/lead/matched_1020/0067F944_replace_drafter_1211.cpp	unknown	no evidence	src/game/graphics/text_writer.cpp nw::font::TextWriter (the pen to the text's start)	startup_text_box		free		
+0067FB14	124	honest	src/work7/gpt30/func_0067FB14_named.cpp	unknown	no evidence	src/game/graphics/text_writer.cpp (the writer copied for measuring)	startup_text_box		layout		
+0067FB90	1080	unmatched		unknown	no evidence	src/game/graphics/text_writer.cpp (a line measured)	startup_text_box				
+0067FFC8	232	honest	src/work8/lead/matched_1020/0067FFC8_replace_drafter_1211.cpp	unknown	no evidence	src/game/graphics/text_writer.cpp (the text's rectangle)	startup_text_box		layout		
+006800B0	92	honest	src/work7/gpt22/func_006800B0.cpp	unknown	no evidence	src/game/graphics/text_writer.cpp nw::font::TextWriter::print	startup_text_box		free		
+0068010C	1440	unmatched		unknown	no evidence	src/game/graphics/text_writer.cpp (the text printed)	startup_text_box				
+006806AC	68	honest	src/work7/ds8/func_006806AC.cpp	unknown	no evidence	src/game/graphics/text_writer.h nw::font::TextWriter::TextWriter	startup_text_box		layout		
 006806F0	16	honest	src/work7/ds7/hid/ptr1.cpp	unknown	no evidence				layout		
 00680700	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_18		free		
 00680704	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_18		free		
-00680708	168	honest	src/work8/sol1/00680708_dh.cpp	unknown	no evidence				layout		
-006807B0	428	unmatched		unknown	no evidence						
+00680708	168	honest	src/work8/sol1/00680708_dh.cpp	unknown	no evidence	src/game/graphics/text_writer.cpp nw::font::TagProcessor::process	startup_text_box		layout		
+006807B0	428	unmatched		unknown	no evidence	src/game/graphics/text_writer.cpp nw::font::TagProcessor::calcRect	startup_text_box				
 0068095C	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_18		free		
-00680960	16	honest	src/work7/ds7/hid/ptr1.cpp	unknown	no evidence				layout		
+00680960	16	honest	src/work7/ds7/hid/ptr1.cpp	unknown	no evidence	src/game/graphics/text_writer.h nw::font::TagProcessor::TagProcessor	startup_text_box		layout		
 00680970	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_18		free		
 00680974	96	honest	src/work7/gpt30/variants/680974/v12.cpp	unknown	no evidence				layout		
 006809D4	96	honest	src/work7/gpt22/probe_006809D4_common_header.cpp	unknown	no evidence				layout		
@@ -26029,7 +26029,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 006911F4	64	honest	src/work7/gpt22/probe_006911F4_mask0.cpp	unknown	no evidence				free		
 00691234	116	honest	src/work7/gpt22/probe_00691234_commonfloat0.cpp	unknown	no evidence				layout		
 006912A8	372	unmatched		unknown	no evidence						
-0069141C	56	honest	src/work7/gpt22/probe_0069141C_null0.cpp	unknown	no evidence				layout		
+0069141C	56	honest	src/work7/gpt22/probe_0069141C_null0.cpp	unknown	no evidence	src/game/graphics/text_writer.cpp nw::font::TextWriter::lineHeight	startup_text_box		layout		
 00691454	72	honest	src/work7/gpt22/func_00691454.cpp	unknown	no evidence				free		
 0069149C	196	unmatched		unknown	no evidence	src/game/sead/str_tree_map.h sead::StrTreeMap::find	startup_messages				
 00691560	8	honest	src/work5/templater/gen/func_00691560.cpp	unknown	no evidence	src/work5/templater/gen/func_00691560.cpp (upstream source, built natively)	upstream_unknown_19		free		

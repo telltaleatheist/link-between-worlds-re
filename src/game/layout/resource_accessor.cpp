@@ -25,6 +25,7 @@ using albw_ctr::le32;
 constexpr uint32_t kMagicFlim = 0x4D494C46;   // "FLIM"
 constexpr uint32_t kBlockImag = 0x67616D69;   // "imag"
 constexpr uint32_t kTypeTimg = 0x74696D67;    // 'timg'
+constexpr uint32_t kTypeFont = 0x666F6E74;    // 'font' (0x003FE190)
 
 // The least size of a texture's side for each of the 25 formats (the u16 at +0x0C of the 20-byte rows at 0x006A8864;
 // formats 20 to 24 have 0).
@@ -135,6 +136,58 @@ FontRefLink* ArcResourceAccessor::registerFont(const char* name, const void* fon
     link->own = own;
     fonts.insertAfter(&link->link, fontCount);   // 0x00112364
     return link;
+}
+
+// 0x003FDEA8
+const nw::font::Font* ArcResourceAccessor::findFont(const char* name, const char* nameEnd) const {
+    for (const ListLink* l = fonts.prev; l != &fonts; l = l->prev) {
+        const auto* link = reinterpret_cast<const FontRefLink*>(l);   // the link is the entry's start
+        for (int32_t i = 0;; ++i) {
+            if (nameEnd && name + i >= nameEnd)
+                albw::originalFaults(0x003FDEC4, "a font's name read past its file");
+            const int8_t c = int8_t(name[i]);
+            if (c != int8_t(link->name[i]))
+                break;
+            if (c == 0 || i + 1 >= 0x80)
+                return static_cast<const nw::font::Font*>(link->font);
+        }
+    }
+    return nullptr;
+}
+
+// 0x003FF20C
+const nw::font::Font* ArcResourceAccessor::getFont(const char* name, const char* nameEnd) {
+    if (const nw::font::Font* font = findFont(name, nameEnd))   // 0x003FDEA8
+        return font;
+    const nw::font::Font* font = loadFont(name);   // slot +0x1C
+    if (font)
+        registerFont(name, font, 1);   // 0x003FDE18
+    return font;
+}
+
+// 0x003FE108
+const nw::font::Font* ArcResourceAccessor::loadFont(const char* name) {
+    uint32_t size = 0;
+    const DataRef data = getResource(kTypeFont, name, &size);   // slot +0x0C
+    if (data.null || !size)
+        return nullptr;
+    if (data.outside)   // the data's start was never set: the file's start is no memory of ours
+        albw::originalFaults(0x003FE15C, "a font file whose archive's data start was never set");
+    void* block = albw::font::allocateFirst(nw::font::ResFont::k3dsSize, 4, sizeof(nw::font::ResFont));   // 0x00404138
+    if (!block)
+        return nullptr;
+    auto* font = new (block) nw::font::ResFont;   // 0x00421244
+    nw::font::FontFile file;
+    // The archive is in the heap the resource read it into, as on the 3DS, where the font's set-up converts it in
+    // place.
+    file.bytes = const_cast<uint8_t*>(extractor.read(data, 0, size, 0x00420F24));
+    file.size = size;
+    file.address3ds = extractor.address3ds(uint32_t(data.offset));
+    if (font->setResource(file))   // 0x00420F0C
+        return font;
+    font->~ResFont();   // slot +0x04, 0x0042125C
+    albw::font::freeFirst(block);   // 0x0040411C
+    return nullptr;
 }
 
 // 0x003FF0D8

@@ -34,7 +34,7 @@ BASE = ['run', 'rtask 200000', 'bsing 20000 1', 'bcfg 1 1 31 1 0 0', 'brec 0 Reg
         'rlyt 0']
 COMMON, DUNGEON, FIELD, GAME, MENU = 2, 5, 7, 8, 10   # archive slots (kLayoutArchives)
 ARCHIVES = {COMMON: 'Lyt_Common', DUNGEON: 'Lyt_Dungeon', FIELD: 'Lyt_Field', GAME: 'Lyt_Game', MENU: 'Lyt_Menu'}
-GAME_TEXT = 'notported@12f4d4'
+NO_UI = 'fault@4058d0'   # a game's text box laid out with no UI singleton
 
 
 def u32(b, o):
@@ -260,7 +260,7 @@ FUNCTIONS = [(0x00404138, 36), (0x00405138, 892),
              (0x0040064C, 68), (0x0058FBE8, 20), (0x0040411C, 28)]
 # 0x0040411C (a block given back) is reached on its own ('rfree'): the build's two callers, 0x004074A4 and 0x004060E0,
 # give back a block only when the object already has one, and the build calls each once on a new object. It ends in
-# the allocator's free (0x00503BDC), not ported, where both sides stop.
+# the allocator's free (0x00503BDC).
 
 
 def _runs(first, last):
@@ -338,7 +338,7 @@ def cases():
         (GAME_BASE + [lay(GAME, 'Gm_SelectItemEmptyBtn', 'c')], None),
         (GAME_BASE + [lay(GAME, 'Gm_RupeeT', 'c')], None),
         (GAME_BASE + [lay(GAME, 'Gm_Key')], None),
-        (GAME_BASE + [lay(GAME, 'Gm_DoButton')], GAME_TEXT),
+        (GAME_BASE + [lay(GAME, 'Gm_DoButton')], NO_UI),
         (BASE + [lay(COMMON, 'Cm_SelectFrame')], None),
         (GAME_BASE + panes_for_stops(GAME, 'Gm_DoButton') + [lay(GAME, 'Gm_DoButton', 'c')], None),
         (BASE + panes_for_stops(COMMON, 'Cm_MessageWindowNomalT') + [lay(COMMON, 'Cm_MessageWindowNomalT', 'c')], None),
@@ -388,7 +388,7 @@ def cases():
         (GAME_BASE + key_material(0x400, [5, 1]) + [lay(GAME, 'Gm_Key')], None),
         # textures of the formats 3, 5, 9 and 10
         (GAME_BASE + [lay(GAME, 'Gm_HeartActive')], None),
-        (BASE + ['rarc %x 1' % MENU, lay(MENU, 'Mn_TitleB')], GAME_TEXT),   # its textures before its text box
+        (BASE + ['rarc %x 1' % MENU, lay(MENU, 'Mn_TitleB')], NO_UI),   # its textures, then its text box
         (BASE + ['rarc %x 1' % FIELD, lay(FIELD, 'Gm_PinSticked')], None),
         (BASE + ['rarc %x 1' % FIELD, lay(FIELD, 'Gm_LinkChecker')], None),
     ] + [
@@ -452,7 +452,7 @@ def cases():
                       name24(GAME, 'Gm_RupeeT', block(GAME, 'Gm_RupeeT', 'prt1', 1) + 0xC, LONG),
                       lay(GAME, 'Gm_RupeeT')], None),
         # a block given back: the allocator's free, not ported; before the layout singleton sets the allocators, none
-        (BASE + ['rfree'], 'notported@503bdc'),
+        (BASE + ['rfree'], None),
         (BASE[:5] + ['rfree'], 'fault@404128'),
     ] + [
         # Windows (0x00405138; docs/layout-raster.md "Window constructor"). Cm_SelectFrame's window (kind 0, one frame,

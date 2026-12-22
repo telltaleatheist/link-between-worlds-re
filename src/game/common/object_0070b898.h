@@ -29,6 +29,8 @@ struct Ring0070B898 : nw::lyt::ResourceAccessor {
 
     // Slot +0x0C (0x00359344): the first of the ring's archives, oldest first, that has the file.
     nw::lyt::ResPtr getResourcePtr(uint32_t type, const char* name, uint32_t* size, uint32_t reader) override;
+    // Slot +0x10 (0x003593D4): the first font the ring's archives, oldest first, give.
+    const nw::font::Font* getFont(const char* name, const char* nameEnd) override;
     // Slot +0x14 (0x003592C4): the first of the ring's archives, oldest first, that has the texture.
     const nw::lyt::TexInfo* getTexture(const char* name, const char* nameEnd) override;
     // The accessor of the archive the ring's `i`th index names (FIX (A): a null archive's, the word 0xB4, is called
@@ -57,7 +59,7 @@ public:
 struct Allocator0070B898 : font::Allocator {
     // 0x0058FAA0: a block from the current heap (0x0058FAAC); null with no room.
     void* alloc(uint32_t size, uint32_t alignment, std::size_t hostSize) override;
-    // 0x00503BDC: given back (0x0058FA5C); not ported.
+    // 0x00503BDC: given back (0x0058FA5C).
     void free(void* block) override;
 };
 

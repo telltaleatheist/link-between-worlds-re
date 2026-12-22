@@ -166,6 +166,14 @@ nw::lyt::ResPtr Ring0070B898::getResourcePtr(uint32_t type, const char* name, ui
     return {};
 }
 
+// 0x003593D4
+const nw::font::Font* Ring0070B898::getFont(const char* name, const char* nameEnd) {
+    for (int32_t i = 0; ringCount > i; ++i)
+        if (const nw::font::Font* f = entryAccessor(i, 0x00359424)->getFont(name, nameEnd))   // slot +0x10
+            return f;
+    return nullptr;
+}
+
 // 0x003592C4
 const nw::lyt::TexInfo* Ring0070B898::getTexture(const char* name, const char* nameEnd) {
     for (int32_t i = 0; ringCount > i; ++i)
@@ -179,6 +187,7 @@ void* Allocator0070B898::alloc(uint32_t size, uint32_t alignment, std::size_t ho
     return sead::tryAllocFromCurrentHeap(size, int32_t(alignment), hostSize);
 }
 
-void Allocator0070B898::free(void*) { notPorted(0x00503BDC); }
+// 0x00503BDC
+void Allocator0070B898::free(void* block) { sead::freeBlock(block); }   // 0x0058FA5C
 
 }  // namespace albw

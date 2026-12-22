@@ -136,7 +136,7 @@ inline W resFont(BlockImage& img, const nw::font::ResFont& g) {
     x.u8(0xE, t.format);
     x.u8(0xF, t.m0F);
     x.u32(0x10, t.size8);
-    w.u32(0x24, g.m24);
+    w.u32(0x24, g.texture.param);
     w.u32(0x28, g.kerningOffset ? file + g.kerningOffset : 0);
     if (g.file.bytes) {
         if (g.infoIsCopy) {

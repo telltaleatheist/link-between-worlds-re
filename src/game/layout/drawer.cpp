@@ -219,7 +219,7 @@ uint32_t* FontDrawer::beginCommands(uint32_t* commands, uint32_t options) {
     }
     m35 = 1;
     m60C[0] = 0;
-    for (uint8_t& b : m5F8)
+    for (uint8_t& b : deltas)
         b = 0;
     return commands;
 }
@@ -228,22 +228,10 @@ uint32_t* FontDrawer::beginCommands(uint32_t* commands, uint32_t options) {
 // from c0 (0x0041F3C0, five rows)
 uint32_t* FontDrawer::setProjection(uint32_t* commands, const float projection[16]) {
     std::memcpy(m38, projection, sizeof m38);
-    uint32_t rows[20];
+    float rows[5][4];
     std::memcpy(rows, m38, sizeof m38);
-    std::memcpy(rows + 16, m78, sizeof m78);
-    return vertexConstants(commands, rows, 0, 5);
-}
-
-// 0x0041F3C0
-uint32_t* FontDrawer::vertexConstants(uint32_t* commands, const uint32_t* rows, uint8_t first, uint32_t count) {
-    const uint32_t words = 4 * count;
-    commands[0] = 0x80000000u | first;
-    commands[1] = 0x000F02C0;
-    commands[2] = rows[0];
-    commands[3] = 0x000F02C1 | ((words << 20) - 0x100000);
-    std::memcpy(commands + 4, rows + 1, 4 * (words - 1));
-    commands[3 + words] = 0;
-    return commands + 4 + words;
+    std::memcpy(rows[4], m78, sizeof m78);
+    return loadUniforms(commands, rows, 0, 5);
 }
 
 // 0x00503634 (the game's drawer's slot +0x24)
@@ -269,13 +257,13 @@ uint32_t* FontDrawer::end(uint32_t* commands, Object70B800Matrices& info, uint32
 uint32_t* FontDrawer::endCommands(uint32_t* commands, uint32_t options) {
     if (!commands)
         return nullptr;
-    if (rect.setUpDone)   // +0x30: what is still to be sent
+    if (vertexCount())   // what is still to be sent
         notPorted(0x00401D90);
     m35 = 0;
-    m31 = 0;
-    m32 = 0;
-    m33 = 0;
-    m34 = 0;
+    colorRow = 0;
+    colorRowFlushed = 0;
+    texRow = 0;
+    texRowFlushed = 0;
     return options & 1 ? commands : appendBuffer(commands, rect.tail);
 }
 

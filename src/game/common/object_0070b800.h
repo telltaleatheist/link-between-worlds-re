@@ -9,7 +9,7 @@
 #include <cstdint>
 
 #include "game/common/state_mgr.h"
-#include "game/graphics/font_rect_drawer.h"
+#include "game/graphics/font_drawer.h"
 #include "game/graphics/render_cameras.h"
 #include "game/graphics/render_mgr.h"
 #include "game/graphics/shader_holder.h"
@@ -46,60 +46,6 @@ extern float gUiFovy;
 extern uint32_t gIdentity44Guard;
 extern float gIdentity44[16];
 const float* identityMatrix44();
-
-// The font code's drawer (0x61C bytes; 0x00420110, vtable 0x006F097C): a rectangle drawer of F1's kind at +4 (its
-// constructor 0x003FE044 inlined) and the bytes, floats and words after it.
-struct FontDrawerBase {
-    FontDrawerBase() = default;   // 0x00420110
-
-    font::RectDrawer rect;                    // +0x04 (its +0x24 is not written)
-    uint8_t m31 = 0, m32 = 0, m33 = 0, m34 = 0, m35 = 0;   // +0x31
-    float m38[16] = {};                       // +0x38: the projection it was last begun with
-    float m78[4] = {};                        // +0x78: written by 0x0041E7C4 only
-    bool m78Written = false;                  // ours
-    bool rectTaken = false;                   // ours: +0x04 to +0x2D written by 0x0041E7C4
-    uint8_t m5F8[4] = {};                     // +0x5F8
-    float m5FC[4] = {};                       // +0x5FC: 0.0 (0x00420188)
-    uint32_t m60C[4] = {};                    // +0x60C
-};
-
-// 0x00403FCC (vtable 0x006F0008).
-struct FontDrawer : FontDrawerBase {
-    FontDrawer() = default;
-
-    // 0x00400A64: the rectangle drawer `src` taken (0x0041E7C4), then the words and bytes after the base set and the
-    // table at 0x006A858C copied to +0x634.
-    void initialize(const font::RectDrawer& src);
-    // 0x0041E7C4: when this one's drawer is not built, `src`'s block, command buffers, vertex address and built flag
-    // taken, +0x29 set; then the four floats at +0x78 cleared.
-    void setRectDrawer(const font::RectDrawer& src);
-
-    // The drawing (src/game/layout/drawer.cpp): each writes GPU commands at `commands` and gives where the next go.
-    // Slot +0x20 (0x00403F7C): the drawer's commands and, without option 1, the draw info's projection; the draw info
-    // takes this drawer.
-    uint32_t* begin(uint32_t* commands, Object70B800Matrices& info, uint32_t options);
-    // 0x00403F18: slot +0x10, then the draw info's drawer and layout cleared.
-    uint32_t* end(uint32_t* commands, Object70B800Matrices& info, uint32_t options);
-    // Slots +0x0C (0x00420028) and +0x10 (0x0041FFA0), without option 1 the shader's load and draw state, and its tail.
-    uint32_t* beginCommands(uint32_t* commands, uint32_t options);
-    uint32_t* endCommands(uint32_t* commands, uint32_t options);
-    uint32_t* setProjection(uint32_t* commands, const float projection[16]);   // 0x0041F734
-    // 0x0041F3C0: `count` rows of four floats to the vertex shader's constants from `first`.
-    static uint32_t* vertexConstants(uint32_t* commands, const uint32_t* rows, uint8_t first, uint32_t count);
-
-    uint32_t m61C[3] = {};                    // +0x61C
-    uint8_t m628 = 0, m629 = 0, m62A = 0, m62B = 0;   // +0x628
-    uint32_t m634[24] = {};                   // +0x634
-    bool initialized = false;                 // ours: +0x61C to +0x693 written
-};
-
-// The singleton's two drawers (0x694 bytes, vtable 0x006EE410; its constructor inlined in 0x0012EEE8, which writes
-// nothing past the base's).
-struct UiTextDrawer : FontDrawer {
-    static constexpr uint32_t k3dsSize = 0x694;
-    // Slot +0x24 (0x00503634): `layout`'s visible panes; nothing with no commands, a draw info not begun or no panes.
-    uint32_t* draw(uint32_t* commands, nw::lyt::Layout* layout, Object70B800Matrices& info);
-};
 
 // 0x00405F20 (0xC8 bytes, vtable 0x006F021C): a 4x4 identity and two 3x4 identities, copied from the globals the
 // constructor makes behind their guards (0x001150B8, 0x001119F4), then floats and words.
