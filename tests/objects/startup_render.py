@@ -9,6 +9,13 @@ docs/render-task.md) on the original's side of startup_run.py, after main and th
   'rprep'            the task's prepare (0x0014BDE0): it stops where the port does (the resource root's load
                      0x001E1EDC, through the factory loader 0x0049A778 to a device's read), so only the stop is
                      compared
+  'rinst'            the task made TaskRender's instance (0x0014B1B0, at 0x00712F70), as the root task's callback
+                     (0x004ECDA8) does before the prepare
+  'rpwire'           the task's prepare to its stop, and there what start-ups C to F made, read as each one's own op
+                     reads it ('rcam', 'rshd', 'rgrp 0', 'rshw', 'rbuf', 'rmsg', 'rfont 1', 'rpause', 'r850', 'r898'),
+                     each call's blocks those made between its call and its return (0x0014BF34 to 0x0014BFF4); the
+                     line is the stop's, with the state (the boot records among it). The layout singleton's set-up
+                     is half done at the stop, so of 0x0070B898 only its two words are compared.
   'rmk'              the render manager made (0x00504C5C with no heap) with the task's heap current: the blocks made,
                      its two words (0x0070BC28) and the resource manager's list of factories (its head and each node)
   'rvp l f'          with the task's heap current, a 0x4C-byte block (0x0010BAB4) and in it the viewport of the
@@ -158,7 +165,7 @@ import block_compare
 import startup_scene
 import startup_sound
 
-OPS = ('rtask', 'rprep', 'rmk', 'rvp', 'rslot', 'rmt', 'rpos', 'rtgt', 'rvram', 'rcur', 'rhold', 'rreset', 'rtab',
+OPS = ('rtask', 'rprep', 'rpwire', 'rinst', 'rmk', 'rvp', 'rslot', 'rmt', 'rpos', 'rtgt', 'rvram', 'rcur', 'rhold', 'rreset', 'rtab',
        'rsym', 'runi', 'rfind', 'rfill', 'rgx', 'rsing', 'rcfg', 'rm1c', 'rcull', 'rsleep', 'rpskip', 'rasset', 'rdata', 'renv', 'rsw', 'rclr', 'rfset', 'rdef', 'rlcut', 'rlight', 'rlbuf', 'rlent', 'rltab', 'rcam', 'rshd', 'rnames', 'rgrp', 'rload', 'rshw',
        'rlword', 'rlbyte', 'rlname', 'rlredo', 'rlblend', 'rlyo', 'rlyt', 'rarc', 'rshb', 'rlytn',
        'rtop', 'rfont', 'rpause', 'r850', 'r898', 'rpage', 'rshow', 'rff', 'rgui',
@@ -170,6 +177,9 @@ ENGINE, THREAD_MGR = 0x00712468, 0x00715430
 SINGLETON_GLOBALS = [(0x0070B934, 0xC), (0x0070B960, 8), (0x00714A68, 1), (0x0079D13C, 0x20)]
 BX_LR = 0xE12FFF1E
 FACTORY, PREPARE = 0x0068821C, 0x0014BDE0
+# 'rpwire': where the prepare's start-up C to F calls return; the first (the light singleton's) starts the count
+WIRE_RETURNS = (0x0014BF2C, 0x0014BF38, 0x0014BF58, 0x0014BF7C, 0x0014BF88, 0x0014BF94, 0x0014BFA0, 0x0014BFAC,
+                0x0014BFB8, 0x0014BFD0, 0x0014BFDC, 0x0014BFE8, 0x0014BFF4)
 PREPARE_BUDGET = 2_000_000_000
 MAKE_RENDER_TASK = 0x004ECCAC   # the root task's prepare's call of createTask for the render task
 RENDER_MGR, HOLDER = 0x0070BC28, 0x0070B928
@@ -245,6 +255,23 @@ def _profiles(code):
                            'ids %s' % (len(sites), len(inits), bad[:10]))
     _profiles_made = (table, [(p, bytes(uc.mem_read(p, PROFILE_SIZE))) for p in ptrs])
     return _profiles_made
+def prepare_statics(o):
+    """The static initializers TaskRender's prepare reads from the camera holder to the layout singleton, run as the
+    3DS runs them before main (docs/startup-world.md, "The static initializers each step reads"): the actors'
+    profiles (the 388 that call 0x0019B51C) and names (0x005D0FF8), the shadow shapes' names (0x005CDBA8), and the
+    pause menu's rectangle, texts, default view and the pointer not on the panel (0x005E6138, 0x005C25FC,
+    0x005EDD90). `o` is startup_run's original side, before main."""
+    table, profiles = _profiles(o.code)
+    o.o.write(PROFILES, table)
+    for at, data in profiles:
+        o.o.write(at, data)
+    o.call(ACTOR_NAMES_INIT, [], budget=PREPARE_BUDGET)
+    o.call(SHAPES_INIT, [])
+    o.call(PAUSE_INIT, [])
+    o.call(VIEW_INIT, [])
+    o.call(INVALID_POINTER_INIT, [])
+
+
 VIEWPORT, NEW, NEW_IN = 0x0016E5A0, 0x0010BAB4, 0x0010CEE0
 SLOT_TARGET = 0x0057FEF0
 VRAM = 0x001B79FC
@@ -252,11 +279,10 @@ RECORD, FIND = 0x0050525C, 0x005616A0
 POSTURE = 0x00715164
 SCRATCH, SCRATCH_SIZE = 0x0074F838, 0x100
 UPLOAD_GPU, UPLOAD_END = 0x00504F4C, 0x0050505C
-# Not ported: the scene environments' own slots and the singletons' disposers, the light singleton's lights (and the
-# prepare's call after it, task_scene.cpp), the culling. An op that calls one of them itself (rcam) lets that call
-# through (RenderOps.direct).
+# Not ported: the scene environments' own slots and the singletons' disposers, the culling. An op that calls one of
+# them itself lets that call through (RenderOps.direct).
 STOPS = [0x00387E0C, 0x00387D10, 0x00300780, 0x0030059C, 0x00270920, 0x00272DC0, 0x0016B880,
-         0x0050450C, 0x00232F40,
+         0x00232F40,
          # the layout archives' factory's resource (0x006892D0, its newResource_; ALBW-280)
          0x006892D0,
          # the lights' state handlers not ported (light_ctrl.cpp)
@@ -285,6 +311,7 @@ PARAM = 0x1234
 class RenderOps:
     def __init__(self, orig, name, heap_mgr_ptr, device, device_size, roots, fault):
         self.orig, self.name, self.hm, self.roots, self.fault = orig, name, heap_mgr_ptr, roots, fault
+        self.device = (device, device_size)
         self.watch = block_compare.BlockWatch(orig.uc, [(device, device_size), (SCRATCH, SCRATCH_SIZE)] +
                                               SINGLETON_GLOBALS + [(ASSET, 8), (PE_HOLDER, 8),
                                               (LIGHT, 8), (ID_GUARD, 4), (IDENTITY, 0x30), (0x0070BA40, 8),
@@ -492,6 +519,139 @@ class RenderOps:
                 pieces.append((at, size * n))
         return pieces
 
+    def _line(self, pieces, whole):
+        """The blocks line of `pieces` (the watched bytes marked) and of `whole` (every byte compared)."""
+        return ' '.join(x for x in (block_compare.blocks_line(self.orig.o, self.watch, pieces), self._whole(whole)) if x)
+
+    # What each start-up C to F singleton's op compares, given what its call made ('rpwire' reads them all at once).
+    def _cam_pieces(self, got, made):
+        s = self.orig.u32(CAMERAS)
+        if got and s == got:   # the projection's two matrices, copied from the constructor's stack (0x00504770)
+            self.watch.written.difference_update(range(s + 0x664, s + 0x6E4))
+        return made, [(CAMERAS, 8)]
+
+    def _shd_pieces(self, had, made):
+        o = self.orig
+        s = o.u32(SHADERS)
+        pieces = []
+        if s and not had:   # the holder and its copy of the file; the load's own blocks are the load's
+            pieces.append((s, 0x37CA0))
+            b = o.u32(s + 0x10)
+            pieces += [p for p in made if p[0] == b]
+        return pieces, [(SHADERS, 8)] + self._cursors()
+
+    def _shw_pieces(self, had):
+        """The shadow shapes' pieces, and their two plane instances' set-up as text for the answer."""
+        o = self.orig
+        s = o.u32(SHADOWS)
+        pieces, planes = [], ''
+        if s and not had:
+            pieces.append((s, 0x154))
+            pieces += [(o.u32(s + 0x140 + 4 * i), 0x98) for i in range(4) if o.u32(s + 0x140 + 4 * i)]
+            for inst in (o.u32(s + 0x138), o.u32(s + 0x13C)):
+                planes += ';%x:%x:%x:%x' % (inst, o.u8(inst + 0x16A), o.u32(inst + 0x164),
+                                            struct.unpack('<H', o.o.read(o.u32(o.u32(inst + 0x20)), 2))[0])
+                meshes = o.u32(inst + 0x64)
+                for i in range(o.u32(inst + 0x5C)):
+                    d = o.u32(meshes + 4 * i)
+                    planes += ',%x/%x/%x' % (o.u32(d + 0x7C), o.u8(d + 0x87), o.u8(d + 0x89))
+        return pieces, [(SHADOWS, 8)], planes
+
+    def _buf_pieces(self, had):
+        o = self.orig
+        s = o.u32(SCREEN_BUFFER)
+        pieces = []
+        if s and not had:
+            pieces.append((s, 0x28))
+            if o.u32(s + 0x20):
+                pieces.append((o.u32(s + 0x20), 4 * o.u32(s + 0x24)))
+        return pieces, [(SCREEN_BUFFER, 0x20)] + self._cursors()
+
+    def _group_answer(self, g):
+        """Each id of group g with model files, and its loaded files' addresses."""
+        o = self.orig
+        parts = []
+        for i in range(0x280):
+            n = o.u8(ACTOR_COUNTS + i)
+            if n and (o.u8(ACTOR_GROUPS + i) ^ 0x80) - 0x80 == g:
+                p = o.u32(PROFILES + 4 * i)
+                parts.append('%d:%s;' % (i, ','.join('%x' % o.u32(p + 0x1C8 + 4 * k) for k in range(n))))
+        return ''.join(parts)
+
+    def _font_pieces(self, before):
+        o = self.orig
+        s = o.u32(FONTS)
+        pieces = [(s, 0x18)] if s else []
+        for i in range(2):
+            f = o.u32(s + 0x10 + 4 * i) if s else 0
+            if f and f != before[i]:
+                pieces.append((f, 0x50))
+                file = o.u32(f + 8)
+                if file:   # the words the conversion turned into addresses, and its magic
+                    pieces.append((file, o.u32(file + 0xC)))
+        return pieces, [(FONTS, 8), (FONT_GUARD, 4)] + ([(FONT_TABLE, 0x20)] if o.u32(FONT_GUARD) else [])
+
+    def _single_pieces(self, kind, had, made):
+        glob = {'rpause': PAUSE, 'r850': OBJ850, 'r898': OBJ898}[kind]
+        return [] if had else made, [(glob, 8)] + ([(VIEW + 0x118, 4)] if kind == 'rpause' else [])
+
+    def _wire(self):
+        """'rpwire': the prepare to its stop, each start-up C to F call's blocks split at its return."""
+        from unicorn import UC_HOOK_CODE
+        o = self.orig
+        had = {g: o.u32(g) for g in (CAMERAS, SHADERS, SHADOWS, SCREEN_BUFFER, MESSAGES, FONTS, PAUSE, OBJ850, OBJ898)}
+        used = {}
+
+        def at(uc, pc, size, user):
+            # Writes into blocks a call made and freed again (a file's load buffer) are not what any op compares: only
+            # the marks inside the blocks still in use are kept, as each op's own watch would see them.
+            now = self._used()
+            used[pc] = now
+            # The blocks that hold no other: a heap's own block holds its blocks, and its free room is no block.
+            blocks = sorted(now)
+            leaves = [(b, n) for i, (b, n) in enumerate(blocks)
+                      if not (i + 1 < len(blocks) and blocks[i + 1][0] < b + n)]
+            end = self.device[0]
+            for b, n in leaves + [(self.device[0] + self.device[1], 0)]:
+                if b > end:
+                    self.watch.written.difference_update(range(end, b))
+                end = max(end, b + n)
+        hooks = [o.uc.hook_add(UC_HOOK_CODE, at, None, a, a) for a in WIRE_RETURNS]
+        self.watch.clear()
+        self.watch.start()
+        try:
+            o.call(PREPARE, [self.task], budget=PREPARE_BUDGET)
+            stop = None
+        except self.fault as e:
+            stop = str(e)
+        finally:
+            self.watch.stop()
+            for h in hooks:
+                o.uc.hook_del(h)
+        made, prev = {}, None
+        for a in WIRE_RETURNS:
+            if a in used:
+                made[a] = sorted(used[a] - prev) if prev is not None else []
+                prev = used[a]
+        get = lambda a: made.get(a, [])
+        lines, answer = [], []
+        cam = o.u32(CAMERAS)
+        lines.append(self._line(*self._cam_pieces(cam, get(0x0014BF38))))
+        lines.append(self._line(*self._shd_pieces(had[SHADERS], get(0x0014BF58))))
+        answer.append(self._group_answer(0) if 0x0014BF94 in used else '-')   # once the shadow shapes after it are made
+        pieces, whole, planes = self._shw_pieces(had[SHADOWS])
+        answer.append(planes)
+        lines.append(self._line(pieces, whole))
+        lines.append(self._line(*self._buf_pieces(had[SCREEN_BUFFER])))
+        s = o.u32(MESSAGES)
+        lines.append(self._line(self._message_pieces(s) if s and not had[MESSAGES] else [], [(MESSAGES, 8)]))
+        lines.append(self._line(*self._font_pieces([0, 0])))
+        lines.append(self._line(*self._single_pieces('rpause', had[PAUSE], get(0x0014BFDC))))
+        lines.append(self._line(*self._single_pieces('r850', had[OBJ850], get(0x0014BFE8))))
+        # the layout singleton's set-up is half done at the stop: its two words only
+        lines.append(self._whole([(OBJ898, 8)]))
+        return stop, ' '.join(answer), ' '.join(x for x in lines if x)
+
     def _whole(self, pieces):
         o = self.orig
         return ' '.join('B%x:%s:%s' % (at, o.o.read(at, n).hex(), '1' * n) for at, n in sorted(pieces))
@@ -614,6 +774,16 @@ class RenderOps:
         if kind == 'rgx':
             o.put(o.u32(GX_ALLOCATOR) + 0x28, self.heap if int(words[0], 16) else 0)
             return '-', [], False
+        if kind == 'rinst':
+            o.call(MAKE_INSTANCE, [self.task])
+            return '-', [], False
+        if kind == 'rpwire':
+            stop, answer, blocks = self._wire()
+            if stop is None:
+                o.bl = blocks
+                return '- ' + answer, [], False
+            o.stop_line = (stop + ' ' + answer, blocks)   # startup_run.run: the stop's own line
+            raise self.fault(stop)
         if kind == 'rprep':
             if self.task:
                 # The effect file's set-up (0x002E32DC) runs far past the default budget: JackAll.ptcl's 782 sets
@@ -675,16 +845,8 @@ class RenderOps:
                                         self._whole([(HOLDER, 8)])) if x)
             return '%x' % got, [], False
         if kind == 'rcam':
-            self.direct = MAKE_CAMERAS
-            try:
-                got, made = self._in_heap(lambda: o.call(MAKE_CAMERAS, [0]))
-            finally:
-                self.direct = None
-            s = o.u32(CAMERAS)
-            if got and s == got:   # the projection's two matrices, copied from the constructor's stack (0x00504770)
-                self.watch.written.difference_update(range(s + 0x664, s + 0x6E4))
-            o.bl = ' '.join(x for x in (block_compare.blocks_line(o.o, self.watch, made),
-                                        self._whole([(CAMERAS, 8)])) if x)
+            got, made = self._in_heap(lambda: o.call(MAKE_CAMERAS, [0]))
+            o.bl = self._line(*self._cam_pieces(got, made))
             return '%x' % got, [], False
         if kind == 'rnames':   # 0x005D0FF8 run as the start-up runs it, then each actor's names read back
             o.call(ACTOR_NAMES_INIT, [], budget=PREPARE_BUDGET)
@@ -710,32 +872,13 @@ class RenderOps:
                 o.call(SHAPES_INIT, [])
             had = o.u32(SHADOWS)
             got, made = self._in_heap(lambda: o.call(MAKE_SHADOWS, [0], budget=PREPARE_BUDGET))
-            s = o.u32(SHADOWS)
-            pieces, answer = [], '%x' % got
-            if s and not had:
-                pieces.append((s, 0x154))
-                pieces += [(o.u32(s + 0x140 + 4 * i), 0x98) for i in range(4) if o.u32(s + 0x140 + 4 * i)]
-                for inst in (o.u32(s + 0x138), o.u32(s + 0x13C)):
-                    answer += ';%x:%x:%x:%x' % (inst, o.u8(inst + 0x16A), o.u32(inst + 0x164),
-                                                struct.unpack('<H', o.o.read(o.u32(o.u32(inst + 0x20)), 2))[0])
-                    meshes = o.u32(inst + 0x64)
-                    for i in range(o.u32(inst + 0x5C)):
-                        d = o.u32(meshes + 4 * i)
-                        answer += ',%x/%x/%x' % (o.u32(d + 0x7C), o.u8(d + 0x87), o.u8(d + 0x89))
-            o.bl = ' '.join(x for x in (block_compare.blocks_line(o.o, self.watch, pieces),
-                                        self._whole([(SHADOWS, 8)])) if x)
-            return answer, [], False
+            pieces, whole, planes = self._shw_pieces(had)
+            o.bl = self._line(pieces, whole)
+            return '%x' % got + planes, [], False
         if kind == 'rbuf':
             had = o.u32(SCREEN_BUFFER)
             got, made = self._in_heap(lambda: o.call(MAKE_SCREEN_BUFFER, [0]))
-            s = o.u32(SCREEN_BUFFER)
-            pieces = []
-            if s and not had:
-                pieces.append((s, 0x28))
-                if o.u32(s + 0x20):
-                    pieces.append((o.u32(s + 0x20), 4 * o.u32(s + 0x24)))
-            o.bl = ' '.join(x for x in (block_compare.blocks_line(o.o, self.watch, pieces),
-                                        self._whole([(SCREEN_BUFFER, 0x20)] + self._cursors())) if x)
+            o.bl = self._line(*self._buf_pieces(had))
             return '%x' % got, [], False
         if kind in ('rpset', 'rtset'):
             blob = bytes.fromhex(words[0])
@@ -777,11 +920,7 @@ class RenderOps:
             had = o.u32(MESSAGES)
             got, made = self._in_heap(lambda: o.call(MAKE_MESSAGES, [0], budget=PREPARE_BUDGET))
             s = o.u32(MESSAGES)
-            pieces = []
-            if s and not had:
-                pieces = self._message_pieces(s)
-            o.bl = ' '.join(x for x in (block_compare.blocks_line(o.o, self.watch, pieces),
-                                        self._whole([(MESSAGES, 8)])) if x)
+            o.bl = self._line(self._message_pieces(s) if s and not had else [], [(MESSAGES, 8)])
             return '%x' % got, [], False
         if kind == 'rload':
             i, a, h = (int(w, 16) for w in words)
@@ -792,13 +931,7 @@ class RenderOps:
             g = int(words[0], 16)
             g = g - 0x100000000 if g & 0x80000000 else g
             self._in_heap(lambda: o.call(LOAD_GROUP, [g & 0xFFFFFFFF], budget=PREPARE_BUDGET))
-            parts = []
-            for i in range(0x280):
-                n = o.u8(ACTOR_COUNTS + i)
-                if n and (o.u8(ACTOR_GROUPS + i) ^ 0x80) - 0x80 == g:
-                    p = o.u32(PROFILES + 4 * i)
-                    parts.append('%d:%s;' % (i, ','.join('%x' % o.u32(p + 0x1C8 + 4 * k) for k in range(n))))
-            return ''.join(parts), [], False
+            return self._group_answer(g), [], False
         if kind == 'rlyo':
             got, _ = self._in_heap(lambda: o.call(MAKE_LAYOUT, [0]))
             return '%x' % got, [], False
@@ -860,14 +993,7 @@ class RenderOps:
         if kind == 'rshd':
             had = o.u32(SHADERS)
             got, made = self._in_heap(lambda: o.call(MAKE_SHADERS, [0], budget=PREPARE_BUDGET))
-            s = o.u32(SHADERS)
-            pieces = []
-            if s and not had:   # the holder and its copy of the file; the load's own blocks are the load's
-                pieces.append((s, 0x37CA0))
-                b = o.u32(s + 0x10)
-                pieces += [p for p in made if p[0] == b]
-            o.bl = ' '.join(x for x in (block_compare.blocks_line(o.o, self.watch, pieces),
-                                        self._whole([(SHADERS, 8)] + self._cursors())) if x)
+            o.bl = self._line(*self._shd_pieces(had, made))
             return '%x' % got, [], False
         if kind == 'rtop':   # the top screen's viewport as the prepare makes it (0x0014BE28 to 0x0014BE64)
             def make():
@@ -928,18 +1054,7 @@ class RenderOps:
                 return got
 
             got, made = self._in_heap(make)
-            s = o.u32(FONTS)
-            pieces = [(s, 0x18)] if s else []
-            for i in range(2):
-                f = o.u32(s + 0x10 + 4 * i) if s else 0
-                if f and f != before[i]:
-                    pieces.append((f, 0x50))
-                    file = o.u32(f + 8)
-                    if file:   # the words the conversion turned into addresses, and its magic
-                        pieces.append((file, o.u32(file + 0xC)))
-            o.bl = ' '.join(x for x in (block_compare.blocks_line(o.o, self.watch, pieces),
-                                        self._whole([(FONTS, 8), (FONT_GUARD, 4)] +
-                                                    ([(FONT_TABLE, 0x20)] if o.u32(FONT_GUARD) else []))) if x)
+            o.bl = self._line(*self._font_pieces(before))
             return '%x' % got, [], False
         if kind in ('rpause', 'r850', 'r898'):
             if kind == 'rpause':
@@ -947,9 +1062,7 @@ class RenderOps:
             glob, maker = {'rpause': (PAUSE, MAKE_PAUSE), 'r850': (OBJ850, MAKE_850), 'r898': (OBJ898, MAKE_898)}[kind]
             had = o.u32(glob)
             got, made = self._in_heap(lambda: o.call(maker, [0], budget=PREPARE_BUDGET))
-            whole = [(glob, 8)] + ([(VIEW + 0x118, 4)] if kind == 'rpause' else [])
-            o.bl = ' '.join(x for x in (block_compare.blocks_line(o.o, self.watch, [] if had else made),
-                                        self._whole(whole)) if x)
+            o.bl = self._line(*self._single_pieces(kind, had, made))
             return '%x' % got, [], False
         if kind == 'rcfg':
             self.stereo = int(words[0], 16)

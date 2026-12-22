@@ -58,6 +58,7 @@
 #include "boot_ops.h"
 #include "effect_ops.h"
 #include "render_ops.h"
+#include "game/common/not_ported.h"
 #include "prim_ops.h"
 #include "resload_ops.h"
 #include "byaml_ops.h"
@@ -1413,8 +1414,17 @@ Heap* root() { return HeapMgr::sRootHeaps.count > 0 ? HeapMgr::sRootHeaps.items[
 
 }  // namespace
 
+// At a stop inside 'rpwire', its line: what the prepare made up to it (render_ops.h), then the state as after any op.
+void wireStop(uint32_t address, bool faults) {
+    std::string answer, blocks;
+    if (objtest::wireStopLine(address, faults, answer, blocks))
+        std::cout << answer << " | " << state({}, nullptr) << (blocks.empty() ? "" : " | BL " + blocks) << "\n"
+                  << std::flush;
+}
+
 int main() {
     albw_test::installQuietFaults();
+    albw::setStopHook(wireStop);
     // The game's code runs in the 3DS's float mode, on this thread and any the kernel starts, as the program's main and
     // platform host set it (src/app/main.cpp, src/platform/ctr/ctr_host.cpp).
     albw::enter_game_float_mode(nullptr);

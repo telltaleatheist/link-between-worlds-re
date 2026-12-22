@@ -5,6 +5,12 @@
 
 namespace albw {
 
+namespace {
+StopHook sStopHook = nullptr;
+}  // namespace
+
+void setStopHook(StopHook hook) { sStopHook = hook; }
+
 void stopProgram(int code, const char* line) {
     std::fflush(stdout);   // what the program answered before the stop stays readable
     std::fprintf(stderr, "%s\n", line);
@@ -13,12 +19,16 @@ void stopProgram(int code, const char* line) {
 }
 
 void notPorted(uint32_t address) {
+    if (sStopHook)
+        sStopHook(address, false);
     char line[80];
     std::snprintf(line, sizeof line, "the original's function at 0x%08X is not ported yet", static_cast<unsigned>(address));
     stopProgram(kExitNotPorted, line);
 }
 
 void originalFaults(uint32_t address, const char* what) {
+    if (sStopHook)
+        sStopHook(address, true);
     std::fprintf(stderr, "the original faults at 0x%08X here: ", static_cast<unsigned>(address));
     stopProgram(kExitOriginalFaults, what);
 }

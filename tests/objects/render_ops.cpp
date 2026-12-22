@@ -133,6 +133,75 @@ void putLe(std::vector<uint8_t>& v, uint32_t at, uint32_t w) {
 
 }  // namespace
 
+namespace {
+
+// The shadow shapes' two plane instances as their set-up leaves them ('rshw').
+std::string shadowPlanes(const albw::display::ShadowShapes& s) {
+    std::string out;
+    for (const albw::display::ModelInstance* inst : {s.plane, s.plane2}) {
+        out += ";" + hex(sead::Heap::address3dsOf(dynamic_cast<const void*>(inst))) + ":" + hex(inst->layer) + ":" +
+               hex(inst->flags) + ":" + hex(inst->states->states[0].flags);
+        for (int32_t i = 0; i < inst->meshes.ptrNum; ++i) {
+            const auto* d = static_cast<const albw::display::MeshDraw*>(inst->meshes.ptrs[i]);
+            out += "," + hex(d->keyHigh) + "/" + hex(d->layer) + "/" + hex(d->mesh07);
+        }
+    }
+    return out;
+}
+
+// Each id of group g with model files, and its loaded files' addresses ('rgrp').
+std::string groupLine(int32_t g) {
+    const albw::GameTables& t = albw::gameTables();
+    std::string line;
+    for (uint32_t id = 0; id < albw::kActorIds; ++id) {
+        const uint32_t n = t.actorModelCounts[id];
+        if (!n || t.actorGroups[id] != g)
+            continue;
+        line += std::to_string(id) + ":";
+        for (uint32_t k = 0; k < n; ++k)
+            line += (k ? "," : "") + hex(addr(albw::actorProfile(id)->models[k]));
+        line += ";";
+    }
+    return line;
+}
+
+bool gWiring = false;   // 'rpwire' is running the prepare
+
+// What start-ups C to F made, each read as its own op reads a new one ('rcam', 'rshd', 'rgrp 0', 'rshw', 'rbuf',
+// 'rmsg', 'rfont', 'rpause', 'r850'), and of the layout singleton, its set-up half done at the stop, its two words.
+void wireBlocks(std::string& answer, std::string& blocks) {
+    using albw::display::Holder2C3034;
+    using albw::display::ShadowShapes;
+    BlockImage image;
+    if (Holder50450C::sInstance) {
+        render_image::holder50450C(image, *Holder50450C::sInstance);
+        if (const albw::Object70BB18* light = albw::Object70BB18::sInstance)   // its +0x10, the light buffers
+            image.name(Holder50450C::sInstance->m10, sead::Heap::address3dsOf(light) + 0x10);
+    }
+    render_image::holder50450CWords(image);
+    if (ShaderHolder::sInstance)
+        render_image::shaderHolder(image, *ShaderHolder::sInstance);
+    render_image::shaderHolderWords(image);
+    render_image::cursors(image);
+    // the group's files, once the shadow shapes after them are made
+    answer += " " + (ShadowShapes::sInstance ? groupLine(0) : std::string("-")) + " ";
+    if (ShadowShapes::sInstance) {
+        render_image::shadowShapes(image, *ShadowShapes::sInstance);
+        answer += shadowPlanes(*ShadowShapes::sInstance);
+    }
+    render_image::shadowShapesWords(image);
+    if (Holder2C3034::sInstance)
+        render_image::holder2C3034(image, *Holder2C3034::sInstance);
+    render_image::holder2C3034Words(image);
+    if (albw::MsgMgr::sInstance)
+        render_image::msgMgr(image, *albw::MsgMgr::sInstance);
+    render_image::msgMgrWords(image);
+    blocks = print(image);
+    blocks += " " + e_ops::wireBlocks();
+}
+
+}  // namespace
+
 bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<std::string>& calls, std::string& answer,
               std::string& blocks, std::vector<const sead::Heap*>& heaps) {
     gCalls = &calls;
@@ -141,7 +210,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
     in >> op;
     if (op.size() < 2 || op[0] != 'r')
         return false;
-    static const char* const kOps[] = {"rtask", "rprep", "rmk", "rvp", "rslot", "rmt", "rpos", "rtgt", "rvram",
+    static const char* const kOps[] = {"rtask", "rprep", "rpwire", "rinst", "rmk", "rvp", "rslot", "rmt", "rpos", "rtgt", "rvram",
                                        "rcur", "rhold", "rreset", "rtab", "rsym", "runi", "rfind", "rfill", "rgx",
                                        "rsing", "rcfg", "rm1c", "rcull", "rsleep", "rpskip", "rasset", "rdata", "renv", "rsw", "rclr", "rfset", "rdef", "rlight", "rlcut", "rlbuf", "rlent", "rltab", "rcam", "rshd", "rnames", "rgrp", "rload", "rshw",
                                        "rlword", "rlbyte", "rlname", "rlredo", "rlblend",
@@ -195,6 +264,18 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
     if (op == "rprep") {
         if (gTask)
             gTask->prepare();
+        return true;
+    }
+    if (op == "rinst") {   // the task made TaskRender's instance (0x0014B1B0), as the root's callback does
+        gTask->makeInstance();
+        return true;
+    }
+    if (op == "rpwire") {   // the prepare; at a stop, wireStopLine answers for it (startup_cli.cpp's stop hook)
+        gWiring = true;
+        if (gTask)
+            gTask->prepare();
+        gWiring = false;
+        wireBlocks(answer, blocks);
         return true;
     }
     if (op == "rdef") {   // the manager's default files (0x00505094), the task's heap current
@@ -335,16 +416,8 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
             answer = hex(addr(ShadowShapes::createInstance(nullptr)));
         }
         if (ShadowShapes::sInstance && !had) {
-            const ShadowShapes& s = *ShadowShapes::sInstance;
-            render_image::shadowShapes(image, s);
-            for (const albw::display::ModelInstance* inst : {s.plane, s.plane2}) {   // what the set-up did to them
-                answer += ";" + hex(sead::Heap::address3dsOf(dynamic_cast<const void*>(inst))) + ":" + hex(inst->layer) + ":" + hex(inst->flags) + ":" +
-                          hex(inst->states->states[0].flags);
-                for (int32_t i = 0; i < inst->meshes.ptrNum; ++i) {
-                    const auto* d = static_cast<const albw::display::MeshDraw*>(inst->meshes.ptrs[i]);
-                    answer += "," + hex(d->keyHigh) + "/" + hex(d->layer) + "/" + hex(d->mesh07);
-                }
-            }
+            render_image::shadowShapes(image, *ShadowShapes::sInstance);
+            answer += shadowPlanes(*ShadowShapes::sInstance);
         }
         render_image::shadowShapesWords(image);
         blocks = print(image);
@@ -459,18 +532,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
             sead::ScopedCurrentHeapSetter current(gHeap);
             albw::loadActorGroup(g);
         }
-        const albw::GameTables& t = albw::gameTables();
-        std::string line;
-        for (uint32_t id = 0; id < albw::kActorIds; ++id) {
-            const uint32_t n = t.actorModelCounts[id];
-            if (!n || t.actorGroups[id] != g)
-                continue;
-            line += std::to_string(id) + ":";
-            for (uint32_t k = 0; k < n; ++k)
-                line += (k ? "," : "") + hex(addr(albw::actorProfile(id)->models[k]));
-            line += ";";
-        }
-        answer = line;
+        answer = groupLine(g);
         return true;
     }
     if (op == "rshd") {   // the shader holder made (0x002C2574 with no heap), the task's heap current
@@ -1003,6 +1065,15 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         return true;
     }
     return false;
+}
+
+bool wireStopLine(uint32_t address, bool faults, std::string& answer, std::string& blocks) {
+    if (!gWiring)
+        return false;
+    gWiring = false;
+    answer = (faults ? "fault@" : "notported@") + hex(address);
+    wireBlocks(answer, blocks);
+    return true;
 }
 
 }  // namespace objtest

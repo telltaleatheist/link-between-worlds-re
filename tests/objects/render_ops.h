@@ -15,6 +15,10 @@ namespace objtest {
 bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<std::string>& calls, std::string& answer,
               std::string& blocks, std::vector<const sead::Heap*>& heaps);
 
+// After 'rpwire' ran the prepare to a stop at `address`: true, with the stop's answer and what start-ups C to F made
+// (startup_render.py, 'rpwire'); false when no 'rpwire' is running.
+bool wireStopLine(uint32_t address, bool faults, std::string& answer, std::string& blocks);
+
 }  // namespace objtest
 
 #endif

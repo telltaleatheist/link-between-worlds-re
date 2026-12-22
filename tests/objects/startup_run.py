@@ -641,6 +641,9 @@ class _Original:
         self.call(0x005CDB6C, [])
         # The attribute buffers' base (0x005A3960: 0x007149BC from VRAM bank A's start, the VRAM flag still 0)
         self.call(0x005A3960, [])
+        # The statics TaskRender's prepare reads from start-up C on (startup_render.prepare_statics)
+        import startup_render
+        startup_render.prepare_statics(self)
         self.answers = answers
         self.calls, self.skipped, self.tick = [], [], 0
         self.created, self.bl = 0, ''
@@ -1755,6 +1758,16 @@ def _digest_differs(a, b):
     return out
 
 
+def stop_line(orig, lines):
+    """An op that reads what was made up to a stop (startup_render 'rpwire') leaves its line for the stop: added as
+    ours prints it from the stop's hook (startup_cli.cpp, before it exits)."""
+    line = getattr(orig, 'stop_line', None)
+    if line:
+        orig.stop_line = None
+        orig.bl = line[1]
+        lines.append(line[0] + ' | ' + orig.state([], None))
+
+
 def run(c, name, cases, waive=(), functions=None):
     """cases: [(answers, ops)] or [(answers, ops, stop)], `stop` where the original must stop ('notported@<hex>',
     'fault@<hex>', or None for no stop at all), or 'ours@<hex>': the original runs on and ours stops at its last op with
@@ -1846,6 +1859,7 @@ def run(c, name, cases, waive=(), functions=None):
             try:
                 answer, heaps, fw = orig.op(op)
             except Fault as e:
+                stop_line(orig, lines)
                 return str(e)
             lines.append(answer + ' | ' + orig.state(heaps, fw))
         return None
@@ -1866,6 +1880,7 @@ def run(c, name, cases, waive=(), functions=None):
                 try:
                     answer, heaps, fw = r.op(op)
                 except Fault as e:
+                    stop_line(r, r_lines)
                     r_fault = str(e)
                     break
                 r_lines.append(answer + ' | ' + r.state(heaps, fw))

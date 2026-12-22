@@ -64,6 +64,38 @@ std::string singleton(sead::Heap* heap, uint32_t words, std::string& answer, Mak
     return print(image);
 }
 
+// What the prepare's start-up E and F calls made, read as 'rfont 1', 'rpause' and 'r850' read a new one; of the layout
+// singleton, only its two words ('rpwire', render_ops.cpp).
+inline std::string wireBlocks() {
+    using albw::FontHolder;
+    BlockImage image;
+    if (FontHolder* h = FontHolder::sInstance) {
+        fontsLoaded() = true;   // the prepare loads its fonts right after making it
+        bool made[2];
+        for (int i = 0; i < 2; ++i)
+            made[i] = h->fonts[i] != nullptr;
+        e_image::fontHolder(image, *h, true, made);
+        for (int i = 0; i < 2; ++i) {
+            if (!made[i])
+                continue;
+            e_image::font(image, *h->fonts[i]);
+            if (h->fonts[i]->file.bytes)
+                e_image::fontFile(image, h->fonts[i]->file);
+        }
+    }
+    e_image::words<FontHolder>(image, e_image::kFontHolder);
+    e_image::fontTable(image, fontsLoaded());
+    if (albw::PauseMenuHolder::sInstance)
+        e_image::pauseHolder(image, *albw::PauseMenuHolder::sInstance);
+    e_image::words<albw::PauseMenuHolder>(image, e_image::kPauseHolder);
+    e_image::defaultView(image);
+    if (albw::Object70B850::sInstance)
+        e_image::object850(image, *albw::Object70B850::sInstance);
+    e_image::words<albw::Object70B850>(image, e_image::kObject850);
+    e_image::words<albw::Object70B898>(image, e_image::kObject898);
+    return print(image);
+}
+
 inline bool op(const std::string& op, const std::vector<std::string>& words, sead::Heap* heap, sead::TaskRender* task,
                sead::GameFrameworkCtr* fw, std::string& answer, std::string& blocks) {
     auto x = [&](size_t i) { return i < words.size() ? uint32_t(std::stoul(words[i], nullptr, 16)) : 0u; };

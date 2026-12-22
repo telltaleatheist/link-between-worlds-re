@@ -544,6 +544,22 @@ lacks would have its box read through null (`0x001B900C`); ours stops there (FIX
 
 The prepare's next two calls, after the shadow shapes (docs/startup-world.md, "Start-up D"): the screen buffer holder
 (`0x002C3034`, below) and the message manager (`0x004AE0E0`, docs/messages.md, "The message manager at start-up").
+Then start-up E's and F's: the font holder (`0x0013B418`) and its fonts (`0x0013B020`, given the task's first heap),
+the pause menu's holder (`0x004AB4D0`), the singleton at `0x0070B850` (`0x001664CC`), the layout singleton
+(`0x00503BE4`) and its set-up (`0x00503A8C`), and the game UI's singleton (`0x0012DF9C`). None is conditional; the
+calls from `0x0014BF28` to `0x0014C008` take no heap but the fonts'. The port stops at the next one, `0x0012D18C`
+(start-up G); until ALBW-280 both sides stop earlier, inside the layout's set-up at its archive's resource
+(`0x006892D0`).
+
+With no room for the camera holder, the original stores the light singleton's buffers through null (`0x0014BF4C`); with
+no light singleton it stores 0x10 there, null's +0x10, where ours stores null. With no layout singleton, its set-up
+registers its factory from null's +0x120 and faults reading +0x24 of it (`0x0048B8CC`); with no resource root,
+`0x001E06D0` faults at its first read through it (`0x001E0750`). Ours stops at each (docs/fixes.md).
+
+The tests' harness runs the static initializers these calls read before main, as the 3DS does
+(`startup_render.prepare_statics`: the actors' profiles and names, the shadow shapes' names, the pause menu's statics).
+At the stop, what C to F made is compared ('rpwire', startup_render_setup), each piece as that singleton's own op
+compares it, so a wrong argument from the prepare (the boot record's index, the group, the fonts' heap) shows.
 
 ### The screen buffer holder (`0x002C3034`, 0x28 bytes, at `0x0070BBD8`)
 

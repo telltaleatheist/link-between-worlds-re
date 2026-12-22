@@ -10,7 +10,18 @@
 #include "game/common/not_ported.h"
 #include "game/common/object_0070bb18.h"
 #include "game/effect/effect_holder.h"
+#include "game/actor/actor_profile.h"
+#include "game/common/object_0070b800.h"
+#include "game/common/object_0070b850.h"
+#include "game/common/object_0070b898.h"
 #include "game/graphics/asset_singleton.h"
+#include "game/graphics/font_holder.h"
+#include "game/graphics/holder_2c3034.h"
+#include "game/graphics/holder_50450c.h"
+#include "game/graphics/shader_holder.h"
+#include "game/graphics/shadow_shapes.h"
+#include "game/input/pause_menu.h"
+#include "game/message/msg_mgr.h"
 #include "game/graphics/holder_2330f8.h"
 #include "game/graphics/primitive_renderer.h"
 #include "game/graphics/render_singleton.h"
@@ -255,7 +266,7 @@ albw::display::RenderViewport* makeViewport(TaskBase& task, int32_t layer) {
 
 }  // namespace
 
-// 0x0014BDE0, up to 0x0050450C (not ported).
+// 0x0014BDE0, up to 0x0012D18C (not ported).
 void TaskRender::prepare() {
     using namespace albw::display;
     m224 = 0;
@@ -278,7 +289,33 @@ void TaskRender::prepare() {
     effects->setUp(made.heaps[0]);
     AssetSingleton::createInstance(nullptr);
     albw::Object70BB18::createInstance(nullptr);   // 0x0016B550, the light singleton
-    albw::notPorted(0x0050450C);
+    // Start-up C (docs/render-task.md): the camera holder gets the light singleton's buffers (+0x10).
+    Holder50450C::createInstance(nullptr);
+    if (!Holder50450C::sInstance)   // FIX (A)
+        albw::originalFaults(0x0014BF4C, "no camera holder: the light buffers stored through null");
+    // FIX (A): with no light singleton the original stores 0x10 (null's +0x10); ours stores null (docs/fixes.md).
+    albw::Object70BB18* const light = albw::Object70BB18::sInstance;
+    Holder50450C::sInstance->m10 = light ? &static_cast<albw::LightSingleton*>(light)->buffers : nullptr;
+    ShaderHolder::createInstance(nullptr);
+    if (!albw::ResourceRoot::sInstance)   // FIX (A)
+        albw::originalFaults(0x001E0750, "no resource root: the boot record's slot read through null");
+    albw::ResourceRoot::sInstance->makeBootRecord(2, sead::SafeString("ActorCommon.szs"));   // 0x001E06D0
+    albw::loadActorGroup(0);   // 0x002610A0
+    ShadowShapes::createInstance(nullptr);
+    // Start-up D: the screen buffer holder and the message manager.
+    Holder2C3034::createInstance(nullptr);
+    albw::MsgMgr::createInstance(nullptr);
+    // Start-up E and F: the fonts, the pause menu, the layout and the game UI's singletons.
+    albw::FontHolder::createInstance(nullptr);
+    albw::FontHolder::loadFonts(albw::FontHolder::sInstance, made.heaps[0]);   // 0x0013B020
+    albw::PauseMenuHolder::createInstance(nullptr);
+    albw::Object70B850::createInstance(nullptr);
+    albw::Object70B898::createInstance(nullptr);
+    if (!albw::Object70B898::sInstance)   // FIX (A)
+        albw::originalFaults(0x0048B8CC, "no layout singleton: its factory registered from null's +0x120");
+    albw::Object70B898::sInstance->setUp();   // 0x00503A8C
+    albw::Object70B800::createInstance(nullptr);
+    albw::notPorted(0x0012D18C);
 }
 void TaskRender::enter() { albw::notPorted(0x0014B768); }
 void TaskRender::attachCalc() { albw::notPorted(0x0048FC48); }

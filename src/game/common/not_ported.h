@@ -16,6 +16,12 @@ constexpr int kExitAllThreadsWait = 94;   // sdk::kernel: every game thread wait
 
 [[noreturn]] void notPorted(uint32_t address);
 
+// Called by notPorted and originalFaults with the address (and whether the original faults there) before the program
+// ends; none by default. The tests' program reads what was made up to a stop with it (tests/objects/startup_cli.cpp);
+// it must return.
+using StopHook = void (*)(uint32_t address, bool faults);
+void setStopHook(StopHook hook);
+
 // Where the original writes through a null pointer (and so the console faults): ours stops with the instruction's
 // address and what was missing (FIX (A), docs/fixes.md).
 [[noreturn]] void originalFaults(uint32_t address, const char* what);

@@ -810,6 +810,11 @@ exits with a code leaves neither.
 | 93 | a test program faulted (`tests/native/quiet_faults.h`) | `the test program faulted: <signal> [at 0x…]` |
 | 94 | `albw::sdk::kernel`: every game thread waits with no timeout, where the 3DS would hang ("Threads") | `every game thread is waiting with no timeout: the 3DS would hang here` |
 
+Before `notPorted` or `originalFaults` ends the program it calls the stop hook (`albw::setStopHook`), if one is set; the game sets none. The
+tests' program sets one that prints the line of an op that reads what was made up to the stop
+(`tests/objects/startup_cli.cpp`, 'rpwire' in `tests/objects/startup_render.py`) and returns, so the stop's frames
+are left as they are, as on the original's side, and nothing is unwound.
+
 The tests that expect a stop check the code and the line:
 - `startup_chain` wants 91 and the faulting address for each case where the original faults.
 - `startup_prepare_thread` wants 90 and the function's address where the original reaches a function ours has not ported,
