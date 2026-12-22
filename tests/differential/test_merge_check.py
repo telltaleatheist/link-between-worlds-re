@@ -18,7 +18,7 @@ ROOT = native.ROOT
 sys.path.insert(0, str(ROOT / 'tools'))
 import merge_check  # noqa: E402
 
-SRC = ['tests/differential/test_merge_check.py', 'tools/merge_check.py', 'tools/port_progress.py', 'tools/replaced_by_ours.py', 'tools/rea_session.py']
+SRC = ['tests/differential/test_merge_check.py', 'tools/merge_check.py', 'tools/test_programs.py', 'tests/objects/build_cache.py', 'tools/port_progress.py', 'tools/replaced_by_ours.py', 'tools/rea_session.py']
 NOREPLY = merge_check.GAME['noreply']
 PASSED = [sys.executable, '-c', "print('  t1: passed on this code 2026 (fingerprint a)'); print('  t2: passed on this code 2026 (fingerprint b)')"]
 
@@ -64,7 +64,7 @@ def _each(c):
 
         ok = fresh({'src/b.cpp': 'int b = 1;  // fine\n'})
         code, v, out = check(repo, ok, base, extra=[])
-        c.check(code == 0 and set(v.values()) == {'pass'} and len(v) == 14, 'a clean commit passes every check: %s' % v)
+        c.check(code == 0 and set(v.values()) == {'pass'} and len(v) == 15, 'a clean commit passes every check: %s' % v)
         c.check('all 2 tests passed' in out, 'the ledger line counts the passes')
 
         # fast-forward: two commits, and a commit not on the base
@@ -199,7 +199,7 @@ def _each(c):
         code, v, _ = check(repo, ok, base, extra=['--no-ledger', '--no-audit'])
         c.check(v['functions'] == 'look' and code == 0, '--no-audit says it did not check')
         code, v, _ = check(repo, ok, base, extra=['--no-ledger', '--no-build'])
-        c.check(v['programs'] == 'look' and code == 0, '--no-build says it did not check')
+        c.check(v['programs'] == v['test-programs'] == 'look' and code == 0, '--no-build says it did not check')
 
 
 # A made-up code image for REA's audit: 0x00100000 tests r0 and returns 0 or r0 + 1 by two paths, and 0x00100020 calls it.
@@ -350,6 +350,83 @@ def _programs(c):
         os.rename(os.path.join(repo, 'extern', 'kit', '.git'), os.path.join(repo, 'extern', 'kit', 'git-gone'))
         v, out = verdict(good)
         c.check(v == 'fail' and 'extern/kit is not initialized' in out, 'a submodule this checkout lacks fails, saying so: %s' % out)
+
+
+# Two test programs as the tests build theirs: one with its whole command, one through the build cache. Running either
+# would leave a file beside it.
+ONE_TEST = '''import subprocess
+import native
+
+ROOT = native.ROOT
+
+
+def exe():
+    path = native.build_dir() / 'one'
+    path.parent.mkdir(parents=True, exist_ok=True)
+    r = subprocess.run([native.compiler(), native.std_flag(), '-O1', '-I' + str(ROOT / 'src'), str(ROOT / 'tests/assets/one.cpp'),
+                        str(ROOT / 'src/a.cpp'), '-o', str(path)], capture_output=True, text=True)
+    if r.returncode:
+        raise RuntimeError(r.stderr)
+    return subprocess.run([str(path)], capture_output=True, text=True).stdout.split()[0]
+'''
+TWO_RUN = '''import build_cache
+import native
+
+
+def build_cli(extra):
+    return build_cache.cached_build(native.build_dir(), 'two', native.compiler(),
+                                    [(str(native.ROOT / 'tests/objects/two.cpp'), [native.std_flag()])], [])
+'''
+RAN = '#include <cstdio>\nint main() { std::fclose(std::fopen("%s", "w")); return %s; }\n'
+
+
+@test('merge_check_test_programs', sources=SRC)
+def _test_programs(c):
+    """The test programs a change touches are built with this machine's compiler, the others are not, and none is run
+    (ALBW-326)."""
+    game = dict(merge_check.GAME, submodules='')
+    with tempfile.TemporaryDirectory() as tmp:
+        repo, temps, ran = os.path.join(tmp, 'repo'), os.path.join(tmp, 'temps'), os.path.join(tmp, 'ran')
+        for d in (repo, temps):
+            os.makedirs(d)
+        git(repo, 'init', '-q', '-b', 'main')
+        real = {p: (ROOT / p).read_text() for p in ('tests/differential/native.py', 'tests/objects/build_cache.py', 'tools/source_closure.py',
+                                                    'tools/upstream_root.py', 'tools/cxx_standard.py', 'CMakeLists.txt')}
+        one = '#include "a.h"\n' + RAN % (ran, 'a()')
+        commit(repo, dict(real, **{'tests/differential/test_one.py': ONE_TEST, 'tests/objects/two_run.py': TWO_RUN, 'tests/assets/one.cpp': one,
+                                   'src/a.h': 'int a();\n', 'src/a.cpp': '#include "a.h"\nint a() { return 0; }\n', 'src/no_test.h': 'int n();\n',
+                                   'tests/objects/two.cpp': RAN % (ran, '0'), 'notes.md': 'notes\n'}), 'two test programs')
+
+        def verdict(files, environ=None):
+            base = git(repo, 'rev-parse', 'HEAD')
+            sha = commit(repo, files, 'a change')
+            old, tempfile.tempdir = tempfile.tempdir, temps
+            try:
+                v, out = report(merge_check.check_test_programs, merge_check.Git(repo), base, sha, game, environ=environ)
+            finally:
+                tempfile.tempdir = old
+            c.check(os.listdir(temps) == [], 'the build folder is removed: %s' % os.listdir(temps))
+            c.check(not os.path.exists(ran), 'no test program is run')
+            return v, out
+        v, out = verdict({'notes.md': 'more notes\n'})
+        c.check(v == 'pass' and 'no source, header or test helper' in out, 'a change with no source builds nothing: %s' % out)
+        v, out = verdict({'src/no_test.h': 'int n(int);\n'})
+        c.check(v == 'pass' and 'no test program reads a changed file' in out, 'a header no test program reads builds nothing: %s' % out)
+        v, out = verdict({'src/a.h': 'int a();   // changed\n'})
+        c.check(v == 'pass' and ' one compile and link, not run' in out, 'a header builds the one program that includes it: %s' % out)
+        v, out = verdict({'tests/objects/two_run.py': TWO_RUN + '# changed\n'})
+        c.check(v == 'pass' and ' two compile and link, not run' in out, 'a helper builds the program it makes: %s' % out)
+        v, out = verdict({'tests/assets/one.cpp': one.replace('return a()', 'return first + second'), 'tests/objects/two.cpp': RAN % (ran, '1')})
+        c.check(v == 'fail' and '1 of the 2' in out and "'first'" in out and "'second'" not in out and 'tests/assets/one.cpp:3:' in out and 'merge-check-tests-' not in out,
+                'a test source that does not compile fails with the first error alone, naming its line: %s' % out)
+        v, out = verdict({'tests/assets/one.cpp': one, 'src/a.cpp': '#include "a.h"\n'})
+        c.check(v == 'fail' and 'did not link' in out and 'a()' in out, 'a program that does not link fails with the linker\'s words: %s' % out)
+        v, out = verdict({'src/a.cpp': '#include "a.h"\nint a() { return 0; }\n',
+                          'tests/objects/three_run.py': 'import native\n\n\ndef build(what):\n    return native.compiler() + what["name"]\n'})
+        c.check(v == 'look' and 'three_run.build: not asked for its program: ' in out and ' one compile and link' in out,
+                'a function that gives no command is a look, and the rest is built: %s' % out)
+        v, out = verdict({'src/a.h': 'int a();\n'}, environ=dict(os.environ, CXX='no-such-compiler'))
+        c.check(v == 'look' and 'no-such-compiler not found' in out, 'no compiler is a look saying so, not a pass: %s' % out)
 
 
 @test('merge_check_functions', sources=SRC)

@@ -42,6 +42,12 @@ code is 1 when any check fails, else 0; `look` alone does not fail. The checks, 
                  not compile or link fails with the first errors (ALBW-316). It needs cmake, ninja and SDL3 (found as CMake
                  finds it, CMAKE_PREFIX_PATH included); without cmake or ninja it is a look line saying so, not a pass.
                  docs/testing.md has the time it takes
+  test-programs  the test programs whose sources the change against --base touches (a source, a header it includes, or the
+                 Python file that builds it), found and built from an export of the commit by tools/test_programs.py, and not
+                 run: one that does not compile or link fails with the compiler's first error (ALBW-326). A change that touches
+                 none builds nothing. A function that builds a test program and could not be asked for its command is a look.
+                 It needs the tests' Python (ALBW_TEST_PYTHON) and compiler; without the compiler it is a look saying so.
+                 --no-build leaves this out too
   ledger         tools/test_ledger.py status on this exact commit, in a throwaway worktree with the submodules initialized
                  from this checkout's (no network), under a memory cap: every test passed on it, or fail with those that
                  weren't. The worktree is removed whatever happens.
@@ -374,6 +380,28 @@ def build_errors(log):
     return [line[:240] for line in out or [l for l in lines if l.strip()][-20:]]
 
 
+def export(git, sha, game, tmp, to):
+    """The commit's own files, and its submodules' pinned commits from this checkout's, in `to`; what is missing, or None."""
+    parts = [(git, sha, to)]
+    for sub in (s.strip() for s in game["submodules"].split(",") if s.strip()):
+        here = os.path.join(git.repo, sub)
+        if not os.path.exists(os.path.join(here, ".git")):
+            return "not checked: %s is not initialized in this checkout, to copy from (note #895)" % sub
+        parts.append((Git(here), git("rev-parse", "%s:%s" % (sha, sub)).stdout.strip(), os.path.join(to, sub)))
+    for from_git, commit, folder in parts:
+        tar = os.path.join(tmp, "export.tar")
+        from_git("archive", "--format=tar", "-o", tar, commit)
+        os.makedirs(folder, exist_ok=True)
+        subprocess.run(["tar", "-xf", tar, "-C", folder], check=True)
+        os.unlink(tar)
+    return None
+
+
+def capped(game):
+    """What a build's command goes after: the memory cap and half an hour."""
+    return [sys.executable, os.path.join(REPO, "tests", "differential", "run_capped.py"), "--mem-gb", game["mem_gb"], "--secs", "1800", "--"]
+
+
 def check_programs(git, rep, sha, game, environ=None):
     """The programs built from an export of sha, always removed. environ (for the tests) replaces os.environ."""
     if git("cat-file", "-e", "%s:%s" % (sha, game["cmake_lists"]), check=False).returncode:
@@ -389,23 +417,13 @@ def check_programs(git, rep, sha, game, environ=None):
     start = time.monotonic()
     try:
         src, build = os.path.join(tmp, "src"), os.path.join(tmp, "build")
-        parts = [(git, sha, src)]
-        for sub in (s.strip() for s in game["submodules"].split(",") if s.strip()):
-            here = os.path.join(git.repo, sub)
-            if not os.path.exists(os.path.join(here, ".git")):
-                rep.add("programs", "fail", "not checked: %s is not initialized in this checkout, to copy from (note #895)" % sub)
-                return
-            parts.append((Git(here), git("rev-parse", "%s:%s" % (sha, sub)).stdout.strip(), os.path.join(src, sub)))
-        for from_git, commit, to in parts:
-            tar = os.path.join(tmp, "export.tar")
-            from_git("archive", "--format=tar", "-o", tar, commit)
-            os.makedirs(to, exist_ok=True)
-            subprocess.run(["tar", "-xf", tar, "-C", to], check=True)
-            os.unlink(tar)
-        capped = [sys.executable, os.path.join(REPO, "tests", "differential", "run_capped.py"), "--mem-gb", game["mem_gb"], "--secs", "1800", "--"]
+        missing = export(git, sha, game, tmp, src)
+        if missing:
+            rep.add("programs", "fail", missing)
+            return
         for what, cmd in (("configure", [tools["cmake"], "-S", src, "-B", build, "-G", "Ninja", "-DFETCHCONTENT_FULLY_DISCONNECTED=ON"]),
                           ("build", [tools["ninja"], "-C", build, "-k", "0", "-j", game["build_jobs"]] + programs)):
-            r = subprocess.run(capped + cmd, capture_output=True, text=True, errors="replace", env=env)
+            r = subprocess.run(capped(game) + cmd, capture_output=True, text=True, errors="replace", env=env)
             if r.returncode:
                 log = (r.stdout + r.stderr).replace(os.path.realpath(src) + os.sep, "").replace(src + os.sep, "")
                 rep.add("programs", "fail", "%s did not %s (exit %d)" % (", ".join(programs), what, r.returncode), build_errors(log))
@@ -416,6 +434,53 @@ def check_programs(git, rep, sha, game, environ=None):
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     rep.add("programs", "pass", "%s compile and link (%.0f s)" % (", ".join(programs), time.monotonic() - start))
+
+
+def check_test_programs(git, rep, base, sha, game, environ=None):
+    """The test programs the change touches, built by tools/test_programs.py from an export of sha, always removed, and not
+    run. environ (for the tests) replaces os.environ."""
+    changed = git("diff", "--name-only", "--no-renames", base, sha).stdout.splitlines()
+    subs = [s.strip() for s in game["submodules"].split(",") if s.strip()]
+    if not any(p.endswith(CODE_EXT) or p in subs or p.startswith("tests/") and p.endswith(".py") for p in changed):
+        rep.add("test-programs", "pass", "nothing to build: no source, header or test helper in the change")
+        return
+    if git("cat-file", "-e", "%s:tests/objects/build_cache.py" % sha, check=False).returncode:
+        rep.add("test-programs", "pass", "no tests/objects/build_cache.py in this commit")
+        return
+    env = dict(os.environ if environ is None else environ)
+    compiler = env.get("CXX", "clang++")   # as tests/differential/native.py
+    if not shutil.which(compiler, path=env.get("PATH")):
+        rep.add("test-programs", "look", "not checked: %s not found on this machine" % compiler)
+        return
+    tmp = tempfile.mkdtemp(prefix="merge-check-tests-")
+    start = time.monotonic()
+    try:
+        src, out = os.path.join(tmp, "src"), os.path.join(tmp, "answer.json")
+        missing = export(git, sha, game, tmp, src)
+        if missing:
+            rep.add("test-programs", "fail", missing)
+            return
+        r = subprocess.run(capped(game) + [env.get("ALBW_TEST_PYTHON") or sys.executable, os.path.join(REPO, "tools", "test_programs.py"),
+                                           "--root", src, "--build", os.path.join(tmp, "build"), "--out", out, "--jobs", game["build_jobs"]],
+                           input="\n".join(changed), capture_output=True, text=True, errors="replace", env=env)
+        if not os.path.isfile(out):
+            rep.add("test-programs", "fail", "tools/test_programs.py did not finish (exit %d)" % r.returncode, (r.stdout + r.stderr).splitlines()[-15:])
+            return
+        with open(out, encoding="utf-8") as f:
+            answer = json.load(f)
+    except (RuntimeError, OSError, subprocess.CalledProcessError) as e:
+        rep.add("test-programs", "fail", "the commit could not be exported and built: %s" % e)
+        return
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    built, failed = answer["built"], answer["failed"]
+    unknown = ["%s: not asked for its program: %s" % (what, why) for what, why in answer["unknown"]]
+    if failed:
+        rep.add("test-programs", "fail", "%d of the %d test programs the change touches did not build" % (len(failed), len(failed) + len(built)),
+                [line[:240] for name, said in failed for line in ["%s:" % name] + said.splitlines()[:12]] + unknown)
+    else:
+        done = "%s compile and link, not run (%.0f s)" % (", ".join(name for name, _ in built), time.monotonic() - start)
+        rep.add("test-programs", "look" if unknown else "pass", done if built else "nothing to build: no test program reads a changed file", unknown)
 
 
 def check_functions(git, rep, sha, game, environ=None):
@@ -555,7 +620,7 @@ def run(argv=None, repo=None, status_cmd=None):
     ap.add_argument("--base", default="origin/main", help="what the commit must fast-forward (default origin/main; fetch first)")
     ap.add_argument("--no-ledger", action="store_true", help="skip the ledger's status (it says so)")
     ap.add_argument("--no-audit", action="store_true", help="skip REA's audit of the function list (it says so)")
-    ap.add_argument("--no-build", action="store_true", help="skip the programs' build (it says so)")
+    ap.add_argument("--no-build", action="store_true", help="skip the programs' and the test programs' build (it says so)")
     for k, v in GAME.items():
         ap.add_argument("--" + k.replace("_", "-"), default=v, dest=k, help="per game (default %s)" % v)
     a = ap.parse_args(argv)
@@ -589,8 +654,10 @@ def run(argv=None, repo=None, status_cmd=None):
     check_code(rep, rows, game)
     if a.no_build:
         rep.add("programs", "look", "not checked (--no-build)")
+        rep.add("test-programs", "look", "not checked (--no-build)")
     else:
         check_programs(git, rep, sha, game)
+        check_test_programs(git, rep, base, sha, game)
     if a.no_ledger:
         rep.add("ledger", "look", "not checked (--no-ledger)")
     else:

@@ -202,7 +202,7 @@ the game's; the game's next write marks it again. Heap state is compared by the 
   hidden function, false start or short end fails, naming the fix; REA gets each row's kind, so it reads the Thumb ones as
   Thumb; on a machine without REA or code.bin it is a look line
   saying so, and `--no-audit` skips it), 3DS addresses and integer pointer casts in `src/` to read, every ported `.cpp` in
-  `CMakeLists.txt` and the programs built (below), and the
+  `CMakeLists.txt`, the programs and the test programs the change touches built (below), and the
   ledger's status in a throwaway worktree (submodules taken from this checkout, removed afterwards). A dev runs it before
   sending and puts its last line in the report; the lead runs it before merging. `fail` stops the merge, `look` lines
   are read. It needs the same environment as `status`, plus `MERGE_CHECK_PRIVATE_WORDS`: a file outside the repository
@@ -215,8 +215,16 @@ the game's; the game's next write marks it again. Heap state is compared by the 
   calls can go on the tool's `OUTSIDE_PROGRAMS` list instead, with the reason. `programs` exports the commit and its
   submodules' pinned commits into a temporary folder, configures and builds `albw_startup`, `albw_viewer` and
   `albw_native` there from nothing with 4 jobs, and shows the first compile or link errors. The build adds about 40
-  seconds (measured on an M1 Ultra busy with other runs, export and configuring included). `--no-build` leaves it out and
-  says so with a look line.
+  seconds (measured on an M1 Ultra busy with other runs, export and configuring included). `--no-build` leaves it and the
+  next check out and says so with look lines.
+- **Its `test-programs` check builds the test programs the change touches** (ALBW-326), so a commit whose test source does
+  not compile fails before any test is run. `tools/test_programs.py` asks each function that builds a test program for its
+  compiler command, without running it, and builds those that read a changed file (a source, a header it includes, or the
+  Python file that builds it) through `tests/objects/build_cache.py`, in an export of the commit; nothing it builds is run.
+  A new test needs nothing for this when its program is built by a function of its own that gives `native.compiler()` or
+  `build_cache.cached_build` its command; one whose arguments must be real ones goes in the tool's `CALLS`.
+  A change to one test's own source takes seconds; one to a source the big test programs compile builds eleven of them in about
+  5 minutes (4 jobs, on an M1 Ultra busy with other runs), with the tests' own flags, so what links here links there.
 
 Every new test is shown to fail: break the source it compares, see the failing checks, restore from a saved copy, touch
 it, and see the ledger find the restored code's earlier pass.
