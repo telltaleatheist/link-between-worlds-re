@@ -119,6 +119,10 @@ public:
                                  int32_t* heldBase, int32_t* ambientOut);
     // The command 0x0A byte the sound was last given (for the tests).
     uint8_t soundCommand0AByte(const albw::sound::LibrarySound& sound) const;
+    float soundVolume(const albw::sound::LibrarySound& sound) override;
+    void setSoundC8(albw::sound::LibrarySound& sound, float value) override;
+    void setSoundCC(albw::sound::LibrarySound& sound, float value) override;
+    void setSequenceTempo(albw::sound::LibrarySound& sound, float ratio) override;
     void setSoundE4(albw::sound::LibrarySound& sound, float value) override;
     void setSoundD8(albw::sound::LibrarySound& sound, float value) override;
     void setSoundDC(albw::sound::LibrarySound& sound, uint32_t index, float value) override;
@@ -147,8 +151,8 @@ public:
     bool setSequenceTablesFromCode(const uint8_t* code, size_t size);
     void setSequenceTables(const SeqTables& tables);
     // nw::snd's SoundArchivePlayer::Update (0x0040BE08), once per game frame: each held sound's auto-stop count (0x0040DBD8),
-    // then the player's update, and the handles of the sounds that ended let go. The start-up stops before the game's
-    // own call (0x0048ECF4, updatePlayer): the program makes it once per logic step (src/app/main.cpp).
+    // then the player's update, and the handles of the sounds that ended let go. The game's own frame calls it
+    // (0x0048ECF4, updatePlayer).
     void update();
     // One DSP frame (160 stereo samples, left and right) mixed into `lr`: the sequences advance a frame, then the mixer runs.
     // Silence when there is no mixer.

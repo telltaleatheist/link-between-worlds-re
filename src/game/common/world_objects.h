@@ -340,6 +340,7 @@ struct CameraSubject;
 struct Object0070FB60 {
     struct Part14 {
         int16_t m42 = 0;    // +0x42
+        const Object0070B728Part44* m70 = nullptr;   // +0x70
         uint8_t m7C = 0;    // +0x7C
     };
     struct Part28 {
@@ -423,6 +424,8 @@ struct Object0070FB60 {
 
     // 0x005569BC and 0x00556A04: whether it is 0x67; whether it is 0x68, 0x69 or 0x6A.
     bool part14Is67() const;
+    // 0x00556D48: whether +0x14's +0x70 is the +0x44 of the object at 0x0070B728, when that has one.
+    bool part14Has44() const;
     bool part14Is68To6A() const;
 
     // 0x00361580: +0x14's byte +0x7C set to `value`.

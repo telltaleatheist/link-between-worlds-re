@@ -80,7 +80,7 @@ def _t(name):
 
 
 for _n in ['gamesound_open', 'gamesound_players', 'gamesound_heap', 'gamesound_effects', 'gamesound_system',
-           'gamesound_play', 'gamesound_finish', 'gamesound_handle', 'gamesound_limits', 'gamesound_3d']:
+           'gamesound_play', 'gamesound_finish', 'gamesound_handle', 'gamesound_frame', 'gamesound_limits', 'gamesound_3d']:
     _t(_n)
 
 

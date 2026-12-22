@@ -19,6 +19,8 @@
 
 #include "game_tables_env.h"
 #include "../native/quiet_faults.h"
+#include "game/common/play_camera.h"
+#include "game/common/stage_object.h"
 #include "game/app/app_framework.h"
 #include "game/app/main_singletons.h"
 #include "game/app/resource_root.h"
@@ -205,6 +207,7 @@ public:
     explicit LibrarySound(uint32_t id_) : id(id_) {}
     uint32_t id;
     uint32_t p38 = 0, p3C = 0;   // its +0x38 and +0x3C ('ssp30')
+    uint32_t p30 = 0, p40 = 0, p44 = 0, volume = 0;   // its +0x30, +0x40, +0x44 and its volume now ('sfsnd')
 };
 }  // namespace sound
 }  // namespace albw
@@ -298,10 +301,33 @@ struct TestLibrary final : albw::sound::SoundLibrary {
         gCalls.push_back("au:" + soundText(&sound) + "," + hex(uint32_t(frames)));
     }
     float soundPart30(const albw::sound::LibrarySound& sound, uint32_t offset) override {
-        const uint32_t bits = offset == 8 ? sound.p38 : sound.p3C;
+        const uint32_t bits = offset == 0      ? sound.p30
+                              : offset == 8    ? sound.p38
+                              : offset == 0x10 ? sound.p40
+                              : offset == 0x14 ? sound.p44
+                                               : sound.p3C;
         float v;
         std::memcpy(&v, &bits, 4);
         return v;
+    }
+    // startup_sound_frame.py's: once one of its ops ran, a start also logs its info's +0x0C to +0x14.
+    bool frameInfo = false;
+    bool empty = false, plain = false;   // 'sfput empty' and 'sfput plain'
+    float soundVolume(const albw::sound::LibrarySound& sound) override {
+        gCalls.push_back("cu:" + soundText(&sound));
+        float v;
+        std::memcpy(&v, &sound.volume, 4);
+        return v;
+    }
+    void setSoundC8(albw::sound::LibrarySound& sound, float value) override {
+        gCalls.push_back("c8:" + soundText(&sound) + "," + bitsText(value));
+    }
+    void setSoundCC(albw::sound::LibrarySound& sound, float value) override {
+        gCalls.push_back("cc:" + soundText(&sound) + "," + bitsText(value));
+    }
+    void setSequenceTempo(albw::sound::LibrarySound& sound, float value) override {
+        if (!plain)
+            gCalls.push_back("tm:" + soundText(&sound) + "," + bitsText(value));
     }
     void streamTrack2C(albw::sound::LibrarySound& stream, uint32_t mask, float value) override {
         gCalls.push_back("t2c:" + soundText(&stream) + "," + hex(mask) + "," + bitsText(value));
@@ -322,12 +348,14 @@ struct TestLibrary final : albw::sound::SoundLibrary {
                        bool, const albw::sound::SoundStartInfo*) override {
         albw::notPorted(0x0040A7EC);
     }
+    albw::sound::Sound3DInfo info3DRest;   // 'sfinfo'
     int32_t info3D = -1;   // 'sinfo3': the flags, or -1 for a sound with none
     bool sound3DInfo(albw::sound::Part10B64C& player, uint32_t item, albw::sound::Sound3DInfo* out) override {
         gCalls.push_back("ar:" + hex(addr(player.part140)));
         gCalls.push_back("i3:" + hex(objtest::soundprep_image::kArchive) + "," + hex(item));
         if (info3D == -1)
             return false;
+        *out = info3DRest;
         out->flags = uint32_t(info3D);
         return true;
     }
@@ -595,10 +623,12 @@ uint8_t TestLibrary::start(const char* tag, albw::sound::Part10C428& actor, albw
         text.clear();
         for (uint32_t v : w)
             text += (text.empty() ? "" : ".") + hex(v);
+        if (frameInfo && std::string(tag) == "ss:")
+            text += "/" + hex(info->m0C[0]) + "." + hex(info->m0C[1]) + "." + hex(info->m0C[2]);
     }
     (void)m2;
     gCalls.push_back(tag + hex(startableAddr(&actor)) + "," + hex(handleAddr(&handle)) + "," + hex(item) + "," + text);
-    handle.sound = startResult == 0 ? newSound(item) : nullptr;
+    handle.sound = startResult == 0 && !empty ? newSound(item) : nullptr;
     return uint8_t(startResult);
 }
 
@@ -783,6 +813,8 @@ std::string sceneSoundAfter() {
     image.print(printed);
     return printed.str();
 }
+
+#include "sound_frame_ops.h"
 
 // The ops on the sound at a scene change and the buttons' sounds (startup_soundcmd.py's SCENE_OPS).
 bool sceneSoundOp(const std::string& op, const std::string& text, std::string& answer, std::string& blocks) {
@@ -2302,6 +2334,8 @@ int main() {
             std::memcpy(&x->m100, &bits, 4);
             x->m108 = uint8_t(a);
             x->m110 = uint8_t(b);
+        } else if (sound_frame_ops::op(op, text, answer, blocks)) {
+            // the sound system's work at the start of its frame (startup_sound_frame.py)
         } else if (sceneSoundOp(op, text, answer, blocks)) {
             // the sound at a scene change (startup_soundcmd.py)
         } else if (soundEntryOp(op, word, text, answer, blocks)) {

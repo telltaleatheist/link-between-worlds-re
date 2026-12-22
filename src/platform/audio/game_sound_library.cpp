@@ -27,7 +27,9 @@ public:
     bool autoStop = false;                   // +0x96
     int32_t autoStopCount = 0;               // +0xA0
     albw_audio::StartParams params;
-    albw_audio::SoundParams own;             // +0xD0 to +0xE4 and command 0x0B's byte, kept from the prepare on
+    // +0xB4 while only prepared: the volume's move, whose steps begin with the sound (0x0040DC44).
+    albw_audio::Ramp waitingVolume;
+    albw_audio::SoundParams own;             // +0xC8 to +0xE4 and command 0x0B's byte, kept from the prepare on
     // +0x1C to +0x60: the 3D part (sound_parts.h), its AmbientParam at +0x30 to +0x54 as 0x0040D440 sets it until a 3D
     // update fills it (docs/sound.md, "A 3D sound each frame").
     SoundAmbient3D a3d;
@@ -638,15 +640,48 @@ void GameSoundLibrary::startPrepared(albw::sound::LibrarySound& sound) {
     if (player_->start_item(s->id, s->params, &ref) == PlayStatus::Ok) {
         s->ref = ref;
         player_->set_params(ref, s->own);
+        player_->set_volume(ref, s->waitingVolume.origin, 0);
+        player_->set_volume(ref, s->waitingVolume.target, s->waitingVolume.frames);
     } else
         s->autoStop = true, s->autoStopCount = 0;
 }
 
-// The sound's own parameters (0x0040D5E4, 0x0040D5EC, 0x0040E1B0, 0x0040D8C0): each kept and handed to the player's sound,
-// whose voices take them at its next update, as nw::snd's update sends them in its command 8 (0x0040D65C).
+// The sound's own parameters (0x0040DB44, 0x0040E1A8, 0x0040D5E4, 0x0040D5EC, 0x0040E1B0, 0x0040D8C0): each kept and handed
+// to the player's sound, whose voices take them at its next update, as nw::snd's update sends them in its command 8 (0x0040D65C).
 void GameSoundLibrary::pushParams(albw::sound::LibrarySound& s) {
     if (s.ref && player_)
         player_->set_params(s.ref, s.own);
+}
+
+// 0x0040DB44
+void GameSoundLibrary::setSoundC8(albw::sound::LibrarySound& sound, float value) {
+    if (albw::sound::LibrarySound* s = find(sound)) {
+        s->own.pan = value;
+        pushParams(*s);
+    }
+}
+
+// 0x0040E1A8
+void GameSoundLibrary::setSoundCC(albw::sound::LibrarySound& sound, float value) {
+    if (albw::sound::LibrarySound* s = find(sound)) {
+        s->own.pitch = value;
+        pushParams(*s);
+    }
+}
+
+// 0x00410260. The game asks for it only right after a start; one not started has no sequence to give it to.
+void GameSoundLibrary::setSequenceTempo(albw::sound::LibrarySound& sound, float ratio) {
+    albw::sound::LibrarySound* s = find(sound);
+    if (s && s->ref && player_)
+        player_->set_tempo_ratio(s->ref, ratio);
+}
+
+// 0x0056A138
+float GameSoundLibrary::soundVolume(const albw::sound::LibrarySound& sound) {
+    const albw::sound::LibrarySound* s = find(sound);
+    if (!s)
+        return 1.0f;
+    return s->ref && player_ ? player_->volume(s->ref) : s->waitingVolume.value();
 }
 
 // 0x0040D5EC
@@ -845,8 +880,12 @@ void GameSoundLibrary::streamTrack2D(albw::sound::LibrarySound& stream, uint32_t
 // 0x0040E1BC on the player's sound.
 void GameSoundLibrary::setVolume(albw::sound::LibrarySound& sound, float volume, int32_t frames) {
     albw::sound::LibrarySound* s = find(sound);
-    if (s && s->ref && player_)
+    if (!s)
+        return;
+    if (s->ref && player_)
         player_->set_volume(s->ref, volume, frames);
+    else
+        s->waitingVolume.move(volume < 0.0f ? 0.0f : volume, frames);   // 0x0040E1C8; a NaN is kept
 }
 // 0x0056A1C0: -1 with nothing playing.
 int32_t GameSoundLibrary::streamPosition(const albw::sound::LibrarySound& stream) {

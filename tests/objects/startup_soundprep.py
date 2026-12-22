@@ -27,7 +27,7 @@ and the effect functions the prepare reaches, called alone on the first music ma
   'pput h b l'             holder h, taken from the running list the prepare put it in, put at the end of bus b's list l (0 waiting, 1 running, 2 being taken off)
   'pset k v n'             the k'th volume ramp set to the float with bits v over n frames (0x0010C7F8)
   'pcalc w'                a frame: the bus part's calc (w 0, 0x0048CBFC) or the archive player's (1, 0x00320F20), the
-                           sound system's two parts with no port (0x004E9A08, 0x0025BF64) answered
+                           sound system's part with no port (0x0025BF64) answered
   'pappend h b n'          the effect handed to aux bus b (0x0048CD04)
   'phand h b'              the framework part's hand-off to bus b (0x0048F0B0) alone; h 2 for no holder
 

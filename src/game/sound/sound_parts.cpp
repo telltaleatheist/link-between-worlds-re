@@ -45,6 +45,18 @@ void Ramp::step1() {
         onDone->invoke(value);
 }
 
+// 0x00489A8C
+void Ramp::setBySteps(float to, float by) {
+    if (albw_fcmp_eq(value, to)) {
+        frames = 0;
+        return;
+    }
+    target = to;
+    const float gap = albw_f32_canon(value - to);
+    step = albw_fcmp_lo(gap, 0.0f) ? albw_f32_from_bits(albw_f32_bits(by) ^ 0x80000000u) : by;
+    frames = albw_f32_to_u32(gap / step) + 1u;
+}
+
 // 0x0010C4E4
 Angles10C4E4::Angles10C4E4() : a04(0.785398185f), a08(0.523598790f), a0C(2.09439516f), a10(0.0f) {}
 
@@ -131,11 +143,20 @@ Entry109A64::Entry109A64()
         ramps.at(i)->onDone = &delegates[i];
 }
 
-void Entry109A64::handle0048BCD8(float) {
-    notPorted(0x0048BCD8);
+// 0x0048BCD8 (falling into 0x0048BCE0): the first ramp's: its sound's float +0xC8 (0x0040DB44) given the value, when its
+// handle holds one.
+void Entry109A64::handle0048BCD8(float value) {
+    if (!handle)
+        originalFaults(0x0048BCE0, "an entry with no handle");
+    if (handle->sound)
+        soundLibrary().setSoundC8(*handle->sound, value);   // 0x0040DB44
 }
-void Entry109A64::handle001DFEB4(float) {
-    notPorted(0x001DFEB4);
+// 0x001DFEB4: the second ramp's: its sound's float +0xE4 (0x0040D8C0) given the value, when its handle holds one.
+void Entry109A64::handle001DFEB4(float value) {
+    if (!handle)
+        originalFaults(0x001DFEB8, "an entry with no handle");
+    if (handle->sound)
+        soundLibrary().setSoundE4(*handle->sound, value);
 }
 // 0x001DF678: the third ramp's: its sound's float +0xD0 (0x0040D5E4) given the value, when its handle holds one.
 void Entry109A64::handle001DF678(float value) {
@@ -361,7 +382,9 @@ void Part107C90::calc() {
         return;
     for (int32_t i = 0; i < volumes.size(); ++i)
         volumes.at(i)->step1();
-    SoundSystem::sCalcPart(SoundSystem::sInstance, 0x004E9A08);
+    if (!SoundSystem::sInstance)
+        originalFaults(0x004E9A10, "no sound system");
+    SoundSystem::sInstance->startFrame();   // 0x004E9A08
     Part10B64C::calc();   // 0x0048ECF4
     SoundSystem::sCalcPart(SoundSystem::sInstance, 0x0025BF64);
 }

@@ -70,6 +70,7 @@ struct Run {
 }  // namespace
 
 int main() {
+    albw_float_mode_set();   // the 3DS's float mode: flush to zero, default NaN
     albw_test::installQuietFaults();   // a fault ends the program with its code, never by a signal
     if (!albw_test::loadGameTablesFromEnv()) {
         std::printf("ALBW_CODE_BIN must name the player's code.bin\n");
@@ -194,6 +195,8 @@ int main() {
         own.fx_send[0] = f(r.next());
         own.fx_send[1] = f(r.next());
         own.surround_pan = f(r.next());
+        own.pan = f(r.next());
+        own.pitch = f(r.next());
 
         snd::SoundAmbient3D& s = u.sound;
         s.update(u.id, u.soundActor ? &u.actor : nullptr);

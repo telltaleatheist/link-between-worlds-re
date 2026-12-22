@@ -81,7 +81,7 @@ Caveats: labels follow a function's own evidence or its neighbors', so a wrong d
 
 ## What we have ported
 
-From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **5067 functions, 704.86 KB of 5704 KB (12.36%); 204 functions, 23.99 KB replaced; 4975.4 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
+From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **5098 functions, 710.71 KB of 5704 KB (12.46%); 208 functions, 24.10 KB replaced; 4969.5 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
 
 **The rule:** a story that ports a function fills `docs/ported.tsv` in the same commit (address, `full`, where, the ledger test names, story) and runs `python3 tools/port_progress.py --fill`. Full means every branch is reproduced and checked; one branch, one table or one piece of a function is `partial` with what is missing. Our platform code that does an SDK function's job differently is `replacement`: counted apart as replaced, never as ported, and not as work left. A check-in's size is the KB of the story's `full` rows (`tools/port_progress.py --stories`).
 
@@ -245,6 +245,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-349 | 33 | 4.82 |
 | ALBW-352 | 14 | 1.79 |
 | ALBW-356 | 49 | 7.40 |
+| ALBW-363 | 33 | 5.86 |
 | ALBW-63 | 2 | 0.70 |
 | ALBW-66 | 15 | 3.46 |
 | ALBW-67 | 8 | 1.02 |
@@ -255,7 +256,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-78 | 2 | 0.49 |
 | ALBW-79 | 1 | 0.41 |
 | ALBW-80 | 1 | 0.22 |
-| ALBW-88 | 2191 | 31.71 |
+| ALBW-88 | 2189 | 31.70 |
 | ALBW-88, ALBW-259 | 1 | 0.04 |
 | ALBW-93 | 6 | 0.45 |
 | ALBW-98 | 16 | 0.71 |
@@ -328,6 +329,7 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `0032259C` | src/game/app/app_framework.cpp AppFramework::showFrame | ported but for what POWER does (0x00322690 to 0x003226FC), which stops at its first call, 0x0010173C |
 | `00322944` | src/game/app/app_framework.cpp AppFramework::answerHome | HOME refused; the HOME menu (from 0x00322A08) stops at its first call, 0x0010173C |
 | `0032274C` | src/game/app/app_framework.cpp AppFramework::answerKeyboard | whether the keyboard is asked for; the keyboard (from 0x00322780) stops at its first call, 0x0010173C |
+| `004E9A08` | src/game/sound/sound_frame.cpp albw::sound::SoundSystem::startFrame | by hand from the disassembly; stops at 0x004EA1E4, with +0x83 set |
 
-**Not marked, not checked:** other game addresses appear in comments of our code (the saves and Play Coin files, the message, font, layout and region readers, the pan curve byte table 0x4140E4 inside 0x414038); they are read, tested by C++ tests or carry a FIX, and none has a differential run of the whole function or a recorded check of every path, so none is counted. **Replacements:** 204 functions (23.99 KB) are SDK or hardware code that our platform layer does differently (`docs/platform-replacements.md`): their rows in `docs/ported.tsv` say what answers each, and the headline counts them as replaced, apart from ported and from what is left.
+**Not marked, not checked:** other game addresses appear in comments of our code (the saves and Play Coin files, the message, font, layout and region readers, the pan curve byte table 0x4140E4 inside 0x414038); they are read, tested by C++ tests or carry a FIX, and none has a differential run of the whole function or a recorded check of every path, so none is counted. **Replacements:** 208 functions (24.10 KB) are SDK or hardware code that our platform layer does differently (`docs/platform-replacements.md`): their rows in `docs/ported.tsv` say what answers each, and the headline counts them as replaced, apart from ported and from what is left.
 

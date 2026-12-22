@@ -96,7 +96,7 @@ GAME = ['src/game/app/app_framework.cpp', 'src/game/app/engine_singleton.cpp', '
         'src/game/sead/random.cpp', 'src/game/sead/resource_mgr.cpp', 'src/game/sead/archive_res.cpp', 'src/game/sead/szs_decompressor.cpp', 'src/game/common/lz_leaves.cpp', 'src/game/sead/safe_string.cpp',
         'src/game/sead/task.cpp', 'src/game/sead/task_mgr.cpp', 'src/game/sead/task_scene.cpp',
         'src/game/sead/thread.cpp',
-        'src/game/common/state_mgr.cpp', 'src/game/sound/music_machines.cpp', 'src/game/sound/sound_parts.cpp', 'src/game/sound/sound_3d.cpp', 'src/game/sound/sound_commands.cpp', 'src/game/sound/music_choice.cpp', 'src/game/sound/music_machine2.cpp', 'src/game/sound/music_machine3_frames.cpp', 'src/game/sound/music_machine1_dungeons.cpp', 'src/game/sound/music_machine1_field.cpp', 'src/game/sound/sound_entries.cpp', 'src/game/sound/sound_pause.cpp', 'src/game/sound/scene_sound.cpp', 'src/game/common/actors.cpp', 'src/game/common/object_00709df8.cpp',
+        'src/game/common/state_mgr.cpp', 'src/game/sound/music_machines.cpp', 'src/game/sound/sound_parts.cpp', 'src/game/sound/sound_3d.cpp', 'src/game/sound/sound_commands.cpp', 'src/game/sound/music_choice.cpp', 'src/game/sound/music_machine2.cpp', 'src/game/sound/music_machine3_frames.cpp', 'src/game/sound/music_machine1_dungeons.cpp', 'src/game/sound/music_machine1_field.cpp', 'src/game/sound/sound_entries.cpp', 'src/game/sound/sound_pause.cpp', 'src/game/sound/sound_frame.cpp', 'src/game/engine/fast_math.cpp', 'src/game/sound/scene_sound.cpp', 'src/game/common/actors.cpp', 'src/game/common/object_00709df8.cpp',
         'src/game/common/world_objects.cpp', 'src/game/common/map_course.cpp', 'src/game/common/kind_ready.cpp', 'src/game/common/stage_file.cpp', 'src/game/common/stage_object.cpp', 'src/game/common/stage_entries.cpp', 'src/game/common/camera_area.cpp', 'src/game/common/play_camera.cpp', 'src/game/common/follow_view.cpp', 'src/game/common/actor_queue.cpp', 'src/game/common/entry_actor.cpp', 'src/game/common/byaml_iter.cpp',
         'src/game/common/actors_start.cpp', 'src/game/common/stage_lookups.cpp', 'src/game/actor/actor.cpp', 'src/game/actor/area_change_clip.cpp', 'src/game/collision/shape.cpp', 'src/game/collision/collider.cpp', 'src/game/collision/collision_mgr.cpp', 'src/game/engine/sin_cos_table.cpp', 'src/game/sound/actor_sounds.cpp', 'src/game/demo/demo.cpp', 'src/game/crt/runtime_leaves.cpp',
         'src/game/common/bit_flags.cpp', 'src/game/globals/globals.cpp',
@@ -140,7 +140,7 @@ SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_ima
                          'src/game/sound/sound_system.h', 'src/game/sound/sound_effects.h', 'src/game/sound/sound_library.h',
                          'src/game/sound/audio_mgr.h',
                          'tests/objects/sound_image.h',
-                         'tests/objects/startup_sound.py', 'tests/objects/startup_scene.py', 'tests/objects/startup_soundprep.py', 'tests/objects/startup_soundcmd.py',
+                         'tests/objects/startup_sound.py', 'tests/objects/startup_scene.py', 'tests/objects/startup_soundprep.py', 'tests/objects/startup_soundcmd.py', 'tests/objects/startup_sound_frame.py', 'tests/objects/sound_frame_ops.h', 'src/game/engine/fast_math.h',
                          'tests/objects/startup_audioprep.py', 'tests/objects/audioprep_image.h',
                          'tests/objects/startup_boot.py', 'tests/objects/save_fs_script.py', 'tests/objects/save_fs_script.h', 'tests/objects/boot_image.h', 'tests/objects/save_image.h', 'tests/objects/boot_ops.h',
                          'src/game/sead/task_scene.h', 'src/game/sead/controller_mgr.h', 'src/game/sead/controller_wrapper.h', 'src/game/sdk/input_library.h', 'src/game/sdk/pad_reader.h', 'src/game/sdk/system_settings.h', 'src/game/sdk/game_coin_library.h', 'src/game/sdk/save_fs.h', 'src/game/sdk/cec.h',
@@ -234,7 +234,7 @@ NOT_PORTED = [0x0049F6F4,
               0x0010BEB4,   # a machine's change of state logged by name (state_mgr.h)
               0x00166CF4, 0x001678B8,   # an animation's shares bound, a "Localize" picture's texture (layout_holder.cpp)
               0x00402110, 0x00402B98, 0x00403848, 0x005036A0, 0x0067F578,   # drawing no layout asks for (drawer*.cpp)
-              0x004E9A08, 0x0025BF64,   # the sound system's parts of the frame (sound_system.cpp)
+              0x004EA1E4, 0x0025BF64,   # the sound system's parts of the frame (sound_frame.cpp, sound_system.cpp)
               0x0019CDBC,   # the StreetPass managers' shadows from a save (streetpass.cpp)
               0x0010173C, 0x004C76D4,   # the HOME menu, POWER and the keyboard (app_framework.cpp); StreetPass after a sleep
               0x0016B6A4, 0x002FE724, 0x00323A64]   # the end of a frame's lights (task_scene.cpp) and faders (fader_tasks.cpp)
@@ -524,7 +524,7 @@ class _Original:
     def _not_ported(self, uc, pc, size, user):
         if pc in self.until:   # the test's call ends here (call_until())
             return
-        if self.sound_parts and pc in (0x004E9A08, 0x0025BF64):   # 'pcalc' and 'atick' answer them
+        if self.sound_parts and pc == 0x0025BF64:   # 'pcalc' and 'atick' answer it
             self.calls.append('M%x,%x' % (pc, self.reg(0)))
             uc.reg_write(self.A.UC_ARM_REG_PC, uc.reg_read(self.A.UC_ARM_REG_LR))
             return

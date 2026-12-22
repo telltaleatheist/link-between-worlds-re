@@ -703,8 +703,8 @@ and the sound archive's open (ALBW-144)". Ported in src/game/sound/audio_mgr.h a
   (`0x0049E89C`), once started, in this order:
   - **the archive player's** (the game's `0x00320F20`), only with nw::snd's sound system running (`0x00408458`): a step of
     each sound player's volume ramp (`0x00489AD8`), the sound system's `0x004E9A08`, the library player's update
-    (`0x0048ECF4`, under the player's lock when its +0x168 is set), the sound system's `0x0025BF64`. The two sound system
-    functions are not ported: the program stops there;
+    (`0x0048ECF4`, under the player's lock when its +0x168 is set), the sound system's `0x0025BF64`. The first is ported
+    ("The start of the sound's frame", below); the last is not, and the program stops there;
   - **the third part's update** (`0x00493D8C`: once the fade at `0x007A3AAC` reaches 0 with its state 1 and +0x08 at 1,
     every sound player's sounds are stopped, `0x0048ED44`). The fade is part of an object of nw::snd's (`0x007A3AA8`),
     whose static initializer (`0x005F00A8` into `0x004188A4`) starts its four words at 0, as ours does;
@@ -1296,8 +1296,8 @@ record.
   entry's +0x11C, +0x124 and +0x12C to 0; in any other state the volume to 0.5, +0x124 to -0.5 and +0x12C to 0.8.
   They do it at once when the last hold started a new sound (+0x111, `0x005391D8`), over 60 frames when the state
   changed, and not at all otherwise. Each of those three values moves one of the entry's ramps (the first, third and
-  fourth), whose end passes the value to the sound (`0x0040D5E4`, `0x0040E1B0`; the first ramp's `0x0048BCD8`, not
-  ported, is never reached: nothing here moves that ramp off 0). WalkwayLowrule in state 2, while a machine of the
+  fourth), whose end passes the value to the sound (`0x0040D5E4`, `0x0040E1B0`; the first ramp's `0x0048BCD8`
+  is never reached: nothing here moves that ramp off 0). WalkwayLowrule in state 2, while a machine of the
   second machine's first list is not held (`0x00540304`), also sets the music's third ramp at once by Link's +0x00:
   0 above 60, 1.0 at 15 or below, (60 less it) / 45 between.
 - **ForestSword** starts its sound once (+0x54 set) while the save's +0x44 is null and no such music is unheld, and
@@ -1451,6 +1451,53 @@ there (FIX (A), docs/fixes.md). The game's archive has more.
 `startup_sound_pause` (tests/differential/test_root_step.py) runs each row, with effects on the buses, music, tracked sounds and an
 actor's sounds, and compares nw::snd's calls in order. The library's own part of it is in gamesound_play.
 
+### The start of the sound's frame (ALBW-363)
+
+Each frame, before the library's update, the sound system does its own work (`0x004E9A08`, `SoundSystem::startFrame`,
+`src/game/sound/sound_frame.cpp`), in this order:
+
+1. **A room's change of sounds**, only with +0x83 set: `0x004EA1E4` (not ported, a stop), then +0x83 cleared. One function
+   sets +0x83, `0x004E985C`, when +0x82 is 0; it is reached through `0x0014B0C0`, a slot in the vtable word at `0x006C7C74`.
+   The start-up doesn't come there, and the program passes this point without the stop.
+2. **The music's volume** (`0x00407F04` on the second machine). Its tree of ramps (+0x16C) steps, the parent before its
+   children (`0x0048F288`), and the least value of the nodes that count is taken (`0x0057E558` in mode 2; the modes 0, 1 and
+   3 are the product, the sum and the most): a node's own, its parent's when the parent's +0x18 is 1, and those of the
+   children whose +0x18 is 2. It is multiplied by each of the four ramps at +0x178, each stepped first, and given to the
+   machine's sound player (+0xBC).
+3. **The room's own sound** (`0x0025AF44` on the first machine, in any state but 0). It keeps the room's numbers (the room
+   record's +0x4A at +0x44, +0x46 at +0x48, whether +0x5C is 0 at +0xD9; the last frame's beside them), runs the state,
+   and for a number of 4, 5 or 6 at +0x44 keeps the sound named at `0x0025B194` going on the record at +0x78, at volume 1,
+   0.75 or 0.5: at once in the first frame, over 60 frames after a change. With 4, in a scene of kind 7 or 0x25, it isn't
+   started while the object at +0x44 of the one at `0x0070B728` is the one Link's +0x14 keeps at +0x70 (`0x00556D48`).
+4. **The sounds waiting to start** (`0x0049F5A8`, +0x44's list): each entry that isn't held back (+0x10A) and has no wait left
+   (+0xF0, +0xE8) starts (`0x001DFB30`), and the list is emptied. A start lets go the sound that was prepared, or starts one
+   through the actor with +0x34 to +0x7B as nw::snd's start info, and then gives it all that was set on the entry before:
+   the volume, the pitch (`0x0040E1A8`), the five ramps, the main send and a sequence's tempo (`0x00410260`).
+5. **The groups** (`0x00429AA4`): below.
+6. **The 3D engine's ramp** (`0x00257130`): a step, its value kept at +0x44, and +0x1C
+   is the height of the play camera's eye (`0x00588F14`, docs/stages.md, "The play camera"), once there is one. The 3D
+   update measures a sound's height from it for the engine's own way of spreading sounds ("The 3D update", below).
+
+**The groups.** A group with no sound left goes back to the free ones, set back (`0x003221DC`). The others step
+(`0x003222C4`): the sounds no longer in use leave, and the rest are counted, but for one in the first frame of its start.
+What happens then is up to the group's marks (+0x18):
+
+| Mark | What it does |
+|---|---|
+| 0x10 (`0x00321A24`) | one sound, the archive's item the group is named for, is kept playing through the ring in the place of the group's: as loud and where they are together. Paused when they all are. |
+| 8 (the first part of `0x00321D9C`) | several sounds that come in at once are stopped, and one is started for them: the archive's item for that many (the format at `0x00322140`), or else for any number (`0x00322148`). With neither they start as they are. |
+| 1 | each new sound is quieter for those before it: times 0.9 less 0.2 for each, at least 0.3 |
+| 2 | each new sound waits until two frames after the one before |
+| 4 (`0x00321900`) | with volumes that add up to more than 1, each is multiplied by 1 / (ln(sum) + 1), moving there by 0.05 a frame |
+
+Volumes together add up; above 1 the loudness is ln(sum) + 1, at most 1.3. The place, the surround pan and the sends are
+the sounds' own, weighed by their volumes. For a sound that hasn't started, these come from the 3D engine asked by itself
+(`0x002568BC` through `0x004EA174`). The logarithm is the engine's table one (`fast_log`).
+
+**Tests.** `startup_sound_frame` (tests/differential/test_sound_frame.py) makes up the sounds, groups, trees and rooms on
+both sides, runs the frame many times and each function by itself, and compares the whole entries, groups, ramps and
+machines and nw::snd's calls in order. `startup_audio_calc` runs it inside the audio's frame.
+
 ## The library on the PC (ALBW-146)
 
 `src/platform/audio/game_sound_library.h`, `albw_audio::GameSoundLibrary`, answers every `SoundLibrary` call. The program
@@ -1464,6 +1511,7 @@ sound start-up is ALBW-117's.
 | the open (`0x004959A8` kind 1, `0x00495834` kind 3, by the holder's path) | the dump's file at the path after `rom:`, read with our reader; a path not in the dump, or bytes that are not an archive, leave none open | gamesound_open |
 | the open from memory (`0x00495B14`, kind 2) | stops as not ported (the game opens by path) | gamesound_kind2 |
 | a sound prepared or started on an actor (`0x004090E0`, `0x004090A0`), held (`0x00409100`), a prepared sound's start (`0x0040D80C`), its auto-stop count (`0x0040D9C8`), its id, its virtual +0x14, its stop (`0x001110BC`), its volume (`0x0040E1BC`), a stream handle made from it and let go (`0x00409BC8`, `0x00409B8C`), its tracks' volume (`0x0040ECC8`) | played through our sound player: "The sounds played (ALBW-178)", below | gamesound_play |
+| where a sound's volume is (`0x0056A138`), its own pan and pitch (`0x0040DB44`, `0x0040E1A8`), a sequence's tempo ratio (`0x00410260`) | the volume's ramp (kept for a sound only prepared, whose steps begin with it); the pan is added and the pitch multiplied in command 8; the ratio goes to the sequence's clock (command 0x11), and to nothing before the start or for another kind of sound | gamesound_frame, sound_ambient |
 | an item's label (`0x0056CAD4`), command 0x0B (`0x0040D864`), the sound's +0xD0, +0xD8, +0xDC and +0xE4 (`0x0040D5E4`, `0x0040D5EC`, `0x0040E1B0`, `0x0040D8C0`), its pause (`0x0040DA3C`), a stream's info and position (`0x0056A1A4`, `0x0056A1C0`), a start offset of a kind other than samples | stop as not ported: what each sets in nw::snd is not read yet | not run (a stop) |
 | whether there is an archive (`0x0057F260`), whether it is available (`0x00569658`) | whether one is open | gamesound_open |
 | an item's id by name (`0x0056D3E4`) | the reader's `find` | sound_archive_ids (every name, against the original), gamesound_open |
@@ -1503,12 +1551,10 @@ count. What nw::snd does was read from the binary where named; the rest is marke
   origin + (target - origin) * count / frames in that order; `0x0040E1BC` and `0x0040ECC8` set one from where it is now,
   below 0 taken as 0 (a NaN kept). `Ramp` in `sound_player.h` is that.
 - **The update** (`0x0040BE08`, SoundArchivePlayer::Update, which the game calls once a frame from `0x0048ECF4`,
-  a call the start-up does not reach): per sound (`0x0040DB4C`), a held sound's auto-stop count runs down, and at 0 the sound shuts down at once
+  in its audio task): per sound (`0x0040DB4C`), a held sound's auto-stop count runs down, and at 0 the sound shuts down at once
   (`0x0040DBD8`, `0x0040DC2C`); then the fade, the volume and (for a stream, `0x0040ED7C`) the tracks it has each step
   (`0x0040D8C8`); then the loudness goes to the voices; then a stopping sound whose fade count has reached its frames
-  shuts down (`0x0040DE90`). The program (`src/app/main.cpp`) makes the update once per logic step from the clock's
-  refresh hook, before the step's DSP frames are mixed; on the 3DS the game's own call comes in its frame's audio task,
-  so within a step the order against the game's other work is not the 3DS's (at most one frame apart).
+  shuts down (`0x0040DE90`).
 - **Loudness** (`0x0040D65C`): the sound's player's volume (its +0x3C), times the volume ramp, times the fade, in that
   order; a stream's track ramp multiplies the voices of that track. The archive's own volume for the sound (and a stream
   track's) is applied as before (`build` in `sound_player.cpp`). The pause fade (+0x74) is below (ALBW-196), and a 3D
@@ -1558,6 +1604,8 @@ sound player. Each was a stop as not ported before.
 - **The loudness** (`0x0040D65C`): the pause ramp multiplies it after the fade.
 - **The sound's own parameters**, each kept by the library from the prepare on and handed to the player, whose voices
   take them at the next update as nw::snd's update sends them in its command 8 (`0x0040FC8C`):
+  - +0xC8 (`0x0040DB44`), added to the pan (+0x1C);
+  - +0xCC (`0x0040E1A8`), which the pitch (+0x18) is multiplied by;
   - +0xD0 (`0x0040D5E4`), added to the voices' one-pole filter value (the command's +0x24);
   - +0xD8 (`0x0040D5EC`), added to the main send (+0x30);
   - +0xDC and +0xE0 (`0x0040E1B0`), added to the sends to effect buses A and B (+0x34, +0x38, through `0x004195A8`);
@@ -1751,7 +1799,7 @@ sets the volume to 0. Otherwise:
   0.05), choosing the way by the difference's bits.
 - With its +0x48 set, the engine hears the sound from where the line from the listener along its owner's +0x80 meets the
   sound's level, not from the listener: across the ground it takes off a spread (its +0x20 and +0x24 times the height
-  between its +0x1C and the sound), and a sound below the listener counts 0.75 of its depth, times a row of the table at
+  between its +0x1C, the play camera's eye, and the sound), and a sound below the listener counts 0.75 of its depth, times a row of the table at
   `0x006A36AC` (0.9, 0.7, 0.5, 0.3, 0.1, 1.5, 2.0, then 0) picked by the user parameter's bits 18 to 21. Its own pan:
   the sound's side distance over the spread times 0.6 inside the spread, rising to the manager's +0x20 at 1.5 times the
   spread, the span 0. The user parameter's bit 29 drops the spread.

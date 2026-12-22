@@ -75,6 +75,8 @@ public:
     void set(float to, uint32_t frameCount);
     // Slot +0x08: 0x00489AD8, one frame of the move: at the last the value is the target. The delegate gets each value.
     void step1();
+    // 0x00489A8C: on its way to `to` by `by` each frame, or by the rest on the last; nothing left to do when there.
+    void setBySteps(float to, float by);
 
     float value;                           // +0x04
     float target;                          // +0x08
@@ -380,10 +382,10 @@ public:
     static constexpr uint32_t k3dsSize = 0x138;
     Entry109A64();
 
-    void handle0048BCD8(float value);   // not ported
-    void handle001DFEB4(float value);   // not ported
-    void handle001DF678(float value);   // not ported
-    void handle001DF968(float value);   // not ported
+    void handle0048BCD8(float value);
+    void handle001DFEB4(float value);
+    void handle001DF678(float value);
+    void handle001DF968(float value);
     void handle001DF7F0(float value);
 
     // 0x0052EF94: whether it is in use (+0x109 set, or its handle holding a sound) and the archive's label for its
@@ -424,11 +426,25 @@ public:
     void command0B(int8_t value);
     // 0x001DF690: +0x128 set, and given to its sound (0x0040D5EC) when its handle holds one.
     void set128(float value);
-    // 0x001E02FC, 0x001DF5C4 and 0x001DF80C: +0x11C, +0x124 or +0x12C set, and its first, third or fourth ramp moved
+    // 0x001E02FC, 0x001DF984, 0x001DF5C4 and 0x001DF80C: +0x11C, +0x120, +0x124 or +0x12C set, and that ramp moved
     // to it over `frames` (below 0 taken as 0) when its handle holds a sound.
     void set11C(float value, int32_t frames);
+    void set120(float value, int32_t frames);
     void set124(float value, int32_t frames);
     void set12C(float value, int32_t frames);
+    // 0x001DFB30: the entry begun (+0x109) started through its actor: the sound begin prepared let go, or one started
+    // with +0x34 as its start info; then all that was set on the entry before given to the sound. False when it was not
+    // begun, has no actor or was refused.
+    bool start();
+    // 0x001DFE4C: start, unless it waits (+0xF0, +0xE8) or is held back (+0x10A).
+    bool startIfReady();
+    // 0x001E0040: not yet started, to wait `delay` frames (+0xF0; 0 for 0x1000000 or more), or started now with none,
+    // unless +0xE8 is set.
+    void startIn(uint32_t delay);
+    // 0x001DFFA8: the volume it is to start at (+0x100) times `by`; nothing once started.
+    void scaleStart(float by);
+    // 0x001DF9E4: its volume (+0x100) times `by`: kept so before the start, given to its sound (+0x104) after.
+    void scaleVolume(float by);
     // 0x001DFEE0: with +0x10D set and `frames` above 0, its sound's auto-stop count set to `frames` (0x0040D9C8), once
     // it is in use (+0x109) or its handle holds a sound, and when the handle holds one.
     void setAutoStop(int32_t frames);
@@ -453,8 +469,14 @@ public:
     Entry109994* owner = nullptr;               // +0x28: the actor's sound object that started it
     Part10A464* record = nullptr;               // +0x2C: the record keeping it
     uint8_t m30 = 0xFF;                         // +0x30: the last hold's or preparing's answer
+    // +0x34 to +0x7B are the start's info as nw::snd takes it (SoundStartInfo), used when +0x34 is not 0. FIX (A):
+    // +0x38, +0x3C, +0x44 and +0x48 are left unset by the constructor; 0 here (docs/fixes.md).
     uint32_t m34 = 0;                           // +0x34
+    uint8_t m38 = 0;                            // +0x38
+    int32_t m3C = 0;                            // +0x3C
     uint32_t m40 = 0;                           // +0x40
+    uint32_t m44 = 0;                           // +0x44
+    uint32_t m48 = 0;                           // +0x48
     uint32_t m4C = 0;                           // +0x4C
     uint32_t m50 = 0;                           // +0x50
     int32_t m54 = -1;                           // +0x54
@@ -476,16 +498,16 @@ public:
     uint32_t mF0 = 0;                           // +0xF0
     uint32_t mF4 = 0x00FFFFFF;                  // +0xF4
     uint32_t mF8 = 0;                           // +0xF8
-    uint32_t mFC = 0;                           // +0xFC
+    uint32_t mFC = 0;                           // +0xFC: 0 in the frame of its start
     float m100 = 1.0f;                          // +0x100
     float m104 = 1.0f;                          // +0x104
     uint8_t m108 = 0;                           // +0x108: set once it has joined its group
     uint8_t m109 = 0;                           // +0x109: in use
-    uint8_t m10A = 0;                           // +0x10A
+    uint8_t m10A = 0;                           // +0x10A: held back
     uint8_t m10B = 0;                           // +0x10B: a sound prepared by begin
     uint8_t m10C = 0;                           // +0x10C
     uint8_t m10D = 0;                           // +0x10D
-    uint8_t m10E = 0;                           // +0x10E
+    uint8_t m10E = 0;                           // +0x10E: its group has seen to its start
     uint8_t m10F = 0;                           // +0x10F
     uint8_t m110 = 0;                           // +0x110
     uint8_t m111 = 0;                           // +0x111: the last hold's sound differed from the one before
@@ -546,6 +568,24 @@ public:
     // +0x24 becomes the archive's item named by the format at 0x00322458 over the label of its +0x28; none clears
     // +0x18.
     void mark(uint32_t bits);
+    // 0x003221DC: everything set back as the pool hands it out.
+    void reset();
+    // 0x003222C4, each frame (docs/sound.md, "The groups"): the sounds no longer in use taken off its list, +0x1C the
+    // number of the rest that count (not started yet, or past their first frame) and +0x20 the last frame's; then, by
+    // +0x18, playAsOne (0x10), or startWaiting (1, 2, 8) and shareVolume (4).
+    void step();
+    // 0x00321900: the first ramp aimed at 1 / (ln(sum) + 1) for the sum of its sounds' volumes (1.0 up to a sum of 1.0),
+    // stepped, and each sound's volume scaled by it.
+    void shareVolume();
+    // 0x00321D9C: with bit 8, joinStarts; then each new sound started: with bit 1 quieter by 0.2 for each before it,
+    // from 0.9 down to 0.3, and with bit 2 two frames or more after the one before.
+    void startWaiting();
+    // Its first part, up to 0x00322058: several sounds started together stopped, and the archive's item for that many
+    // of them, or its "bind" one, started in their place, as loud and where they would have been.
+    void joinStarts();
+    // 0x00321A24: the group's own item (+0x24) kept playing through the ring in the place of its sounds, as loud and
+    // where they are together (their own voices are not touched here).
+    void playAsOne();
 
     // The group a node of Pool107E6C's lists belongs to.
     static Entry10A4CC* entryOf(sead::ListNode* n) { return static_cast<sead::TListNode<Entry10A4CC>*>(n)->data; }
@@ -589,6 +629,9 @@ public:
     bool anyIsSound(uint32_t id);
     // 0x00429A80 (through 0x00429A78): `e` at the end of +0x34's list.
     void keep(Entry109A64* e);
+    // 0x00429AA4 (falling into 0x0049F5FC): a step of each group, one with no sound left given back to the first list;
+    // then +0x34's list emptied.
+    void calc();
 };
 
 // The audio manager's framework part (0x8C bytes, vtables 0x006F572C and 0x006F5778; 0x0010B6E0): the settings nw::snd's
@@ -954,10 +997,12 @@ public:
     // new one by a step after the first update; and the send ramped by distance unless the user parameter's bit 30.
     void updateAmbientParam(const Part10C51C& manager, const Sound3DParam& arg, uint32_t id, uint32_t flags,
                             AmbientParam& out) override;
+    // 0x00257130: a step of its ramp, whose value +0x44 keeps, and +0x1C the height of the play camera's eye when there is one.
+    void calc();
 
     Part1064F8* owner;        // +0x14
     float* at80;              // +0x18: the owner's +0x80
-    float m1C = 0.0f;         // +0x1C
+    float m1C = 0.0f;         // +0x1C: how high the play camera's eye is
     float m20 = 0.29641333f;  // +0x20 (the word 0x3E97C37D)
     float m24 = 0.29641333f;  // +0x24
     Ramp ramp;                // +0x28, at 1
@@ -982,6 +1027,11 @@ public:
     // and the first given; +0xA0 says which (1 the first).
     void useSecondFloats();
     void useFirstFloats();
+    // 0x00257128 (falling into 0x00257130): its 3D engine's calc.
+    void stepEngine();
+    // 0x002568B4 (falling into 0x002568BC): `out` as the 3D engine gives it for the sound `id` where `object` is, all
+    // but the pitch, the filter and the priority, and with no send of the engine's own.
+    void ambientFor(uint32_t id, const Entry109994& object, AmbientParam& out);
     void giveFloats(const Floats6* f);   // 0x0010C58C: `f` into the listener's parameters
 
     Part10C51C* part0C = nullptr;      // +0x0C
@@ -1084,6 +1134,8 @@ public:
 struct List107AE0 : sead::OffsetList {
     static constexpr uint32_t k3dsSize = 0x10;
     List107AE0() { offset = 0x18; }
+    // 0x0049F5A8 (falling into 0x0049F5FC): each entry started if it is ready (startIfReady), then the list emptied.
+    void startAll();
 };
 
 // A part of the first music machine (vtable 0x006D68BC; 0x0010A464): a disposer in the current heap.
@@ -1142,6 +1194,11 @@ class Node10B7D8 : public Ramp {
 public:
     static constexpr uint32_t k3dsSize = 0x38;
     Node10B7D8(float v, uint8_t b) : Ramp(v), m18(b) { children.offset = 0x30; }   // 0x0010B7D8
+    // 0x0048F288: its ramp's step, then its children's.
+    void stepAll();
+    // 0x0057E558: its value with its parent's when the parent's +0x18 is 1 and those of its children whose +0x18 is 2: the
+    // product (mode 0), the sum (1), the least (2) or the most (3).
+    float combined(uint32_t mode) const;
     // 0x0010B7A4: `child` goes at the end of the children, with this as its parent.
     void addChild(Node10B7D8* child) {
         children.pushBack(&child->childNode);

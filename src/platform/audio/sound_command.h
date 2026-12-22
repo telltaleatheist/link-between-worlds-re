@@ -48,9 +48,11 @@ struct SoundAmbient {
     float actor_pan = 0.0f;      // +0x60
 };
 
-// The sound's own parameters the game sets (nw::snd's BasicSound +0xD0 to +0xE4; docs/sound.md, "The sound's parameters"),
+// The sound's own parameters the game sets (nw::snd's BasicSound +0xC8 to +0xE4; docs/sound.md, "The sound's parameters"),
 // and its 3D part.
 struct SoundParams {
+    float pan = 0.0f;               // +0xC8 (0x0040DB44): added to the pan
+    float pitch = 1.0f;             // +0xCC (0x0040E1A8): the pitch is multiplied by it
     float lowpass = 0.0f;           // +0xD0 (0x0040D5E4): added to the voices' one-pole filter value
     float main_send = 0.0f;         // +0xD8 (0x0040D5EC): added to the main send
     float fx_send[2] = {0.0f, 0.0f};   // +0xDC, +0xE0 (0x0040E1B0): added to the sends to effect buses A and B
@@ -72,8 +74,7 @@ struct SoundCommand {
 };
 
 // 0x0040D65C, with what ours never sets at the values 0x0040D440 and the sound player's constructor (0x00407FA4) give
-// it: the sound's +0xC4 (1), its +0x84 ramp (1), +0x9E (0, so never silenced), its own pan +0xC8 (0) and pitch +0xCC
-// (1), its biquad +0x9A (-1) and +0xD4; the sound player's +0x40 to +0x54 (0, its biquad kind -1). `volume`, `fade` and
+// it: the sound's +0xC4 (1), its +0x84 ramp (1), +0x9E (0, so never silenced), its biquad +0x9A (-1) and +0xD4; the sound player's +0x40 to +0x54 (0, its biquad kind -1). `volume`, `fade` and
 // `pause` are the ramps' values (+0xB4, +0x64, +0x74, Ramp::value). Each sum and product in the original's order.
 inline SoundCommand sound_command(float player_volume, float volume, float fade, float pause, const SoundParams& own) {
     auto v = [](float x) { return albw_f32_canon(x); };
@@ -86,8 +87,8 @@ inline SoundCommand sound_command(float player_volume, float volume, float fade,
     g = v(1.0f * g);
     g = v(a.volume * g);
     c.volume = v(a.actor_volume * g);
-    c.pitch = v(a.actor_pitch * v(a.pitch * 1.0f));
-    c.pan = v(a.actor_pan + v(a.pan + 0.0f));
+    c.pitch = v(a.actor_pitch * v(a.pitch * own.pitch));
+    c.pan = v(a.actor_pan + v(a.pan + own.pan));
     c.span = v(a.span + own.surround_pan);
     c.lowpass = v(0.0f + v(a.lowpass + own.lowpass));
     c.biquad_kind = a.filter_kind;   // the sound's and the player's kinds are -1: the 3D part's

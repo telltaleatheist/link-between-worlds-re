@@ -264,6 +264,16 @@ public:
     // The float at +0x30 + `offset` of the sound (nw::snd's; 0x00257A68 reads +0x38 and +0x3C). What they are is not
     // checked.
     virtual float soundPart30(const LibrarySound& sound, uint32_t offset) = 0;
+    // 0x0056A138 (0x00111EA8 on its +0xB4): the sound's volume now, on its way or there.
+    virtual float soundVolume(const LibrarySound& sound) = 0;
+    // 0x0040DB44: the sound's float +0xC8, its own pan (0x0040D65C adds it to the pan).
+    virtual void setSoundC8(LibrarySound& sound, float value) = 0;
+    // 0x0040E1A8 (from 0x0048BD10): the sound's float +0xCC, its own pitch (0x0040D65C multiplies the pitch by it).
+    virtual void setSoundCC(LibrarySound& sound, float value) = 0;
+    // 0x00410260, between 0x0040C5C0 and 0x0040C58C (nw::snd's SequenceSoundHandle from a SoundHandle by their shape:
+    // not checked): when the sound is a sequence, command 0x11 queued for it with `ratio`, which its player keeps at
+    // +0x64 and multiplies the tempo by (0x0040FDA8). Nothing for another sound.
+    virtual void setSequenceTempo(LibrarySound& sound, float ratio) = 0;
     // 0x0040D8C0: the sound's float +0xE4 set. What it is is not checked.
     virtual void setSoundE4(LibrarySound& sound, float value) = 0;
     // 0x0040DA3C (from 0x0048BCBC, nw::snd's SoundHandle::Pause by its shape: not checked): the sound paused when
@@ -375,6 +385,10 @@ public:
     }
     bool sound3DInfo(Part10B64C&, uint32_t, Sound3DInfo*) override { noLibrary(0x005697E0, "sound library"); }
     uint32_t soundUserParamOf(Part10B64C&, uint32_t) override { noLibrary(0x00569884, "sound library"); }
+    float soundVolume(const LibrarySound&) override { noLibrary(0x0056A138, "sound library"); }
+    void setSoundC8(LibrarySound&, float) override { noLibrary(0x0040DB44, "sound library"); }
+    void setSoundCC(LibrarySound&, float) override { noLibrary(0x0040E1A8, "sound library"); }
+    void setSequenceTempo(LibrarySound&, float) override { noLibrary(0x00410260, "sound library"); }
     void setSoundE4(LibrarySound&, float) override { noLibrary(0x0040D8C0, "sound library"); }
     void setSoundD8(LibrarySound&, float) override { noLibrary(0x0040D5EC, "sound library"); }
     void setSoundDC(LibrarySound&, uint32_t, float) override { noLibrary(0x0040E1B0, "sound library"); }

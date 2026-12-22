@@ -89,6 +89,10 @@ public:
     void stop(SoundRef ref, int32_t frames);
     // 0x0040E1BC (BasicSound::SetVolume): below 0 is 0; the volume moves there over `frames`.
     void set_volume(SoundRef ref, float volume, int32_t frames);
+    // 0x0056A138: the volume that ramp is at now; 1 for a sound not there.
+    float volume(SoundRef ref) const;
+    // Command 0x11 (0x00410260): the tempo ratio of the sequence `ref` plays. Nothing for another sound.
+    void set_tempo_ratio(SoundRef ref, float ratio);
     // 0x0040ECC8 (StreamSound::SetTrackVolume): each of the stream's tracks (up to four) in `mask` moves to `volume` (below
     // 0 is 0) over `frames`. Nothing for a sound that is not a stream.
     void set_track_volume(SoundRef ref, uint32_t mask, float volume, int32_t frames);

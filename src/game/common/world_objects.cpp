@@ -465,6 +465,16 @@ bool Object0070C8E0::serialTaken(int32_t serial) const {
     return (states[word / StageState::kWords].bits[word % StageState::kWords] >> (uint32_t(serial) & 31) & 1) != 0;
 }
 
+// 0x00556D48
+bool Object0070FB60::part14Has44() const {
+    if (!m14)
+        originalFaults(0x00556D54, "no +0x14 on the Link object");
+    if (!Object0070B728::sInstance)
+        originalFaults(0x00556D58, "no object at 0x0070B728");
+    const Object0070B728Part44* const other = Object0070B728::sInstance->m44;
+    return other && other == m14->m70;
+}
+
 // 0x00361580
 void Object0070FB60::setPart14Byte7C(Object0070FB60* object, uint8_t value) {
     if (!object)

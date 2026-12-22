@@ -146,6 +146,9 @@ public:
     static constexpr uint8_t kStateCount = 3;
     MusicMachine2();
 
+    // 0x00407F04 (falling into 0x00407F88): the volume tree stepped, then sound player 0 given the least of the tree's
+    // values (Node10B7D8::combined with 2) times the four ramps, each stepped first.
+    void calc();
     // 0x00293F30 (Normal): nothing.
     void execute00293F30();
     // 0x00295ABC (PlayerDown): once +0x1A5 is set and the sound named by the text in its code (read from the player's
@@ -283,6 +286,11 @@ public:
     static constexpr uint8_t kStateCount = 19;
     explicit MusicMachine1(uint32_t address3ds);
 
+    // 0x0025AF44, each frame but in state 0: the room's numbers kept (+0x44, +0x4C) with the last frame's beside them,
+    // +0xD9 and whether it changed (+0xDA); the state's handler; then, in a room of number 4, 5 or 6 there, the sound
+    // of the code's own text kept going on the record, its volume moved to 1.0, 0.75 or 0.5 when the number changed:
+    // over 60 frames, or at once coming from none (docs/sound.md, "The start of the sound's frame").
+    void calc();
     // 0x0025B324: the effects' heap made and the effects started, once.
     void setUpEffects();
     // 0x0025B1B4: the heap emptied, the reverb's and the delay's parameters set, each effect built and handed to its

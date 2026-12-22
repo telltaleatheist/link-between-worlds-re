@@ -115,7 +115,6 @@ OUTSIDE_PROGRAMS = {
     "src/game/effect/effect_shapes.cpp": _PARTICLES,
     "src/game/enemies/point_slots.cpp": _LEAF,
     "src/game/engine/fading_wave.cpp": _LEAF,
-    "src/game/engine/fast_math.cpp": _LEAF,
     "src/game/engine/geometry_leaves.cpp": _LEAF,
     "src/game/engine/interpolation.cpp": _LEAF,
     "src/game/engine/step_motion.cpp": _LEAF,

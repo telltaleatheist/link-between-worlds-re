@@ -986,6 +986,128 @@ static void test_gamesound_handle() {
           "no label for no id, or a sound past the table");
 }
 
+// The updates until `h`'s sound ends by itself, `most` at most.
+static int updatesUntilEnd(GameSoundLibrary& lib, const snd::SoundHandle& h, int most) {
+    int n = 0;
+    while (h.attached() && n < most) {
+        stepPeak(lib);
+        ++n;
+    }
+    return n;
+}
+
+// What the sound's work at the start of a frame asks for: where the volume is, the sound's own pan and pitch, and a
+// sequence's tempo.
+static void test_gamesound_frame() {
+    Opened o;
+    CHECK(useTables(o.lib), "the sound tables from code.bin");
+    snd::Part10B64C archivePlayer(0);
+    snd::PlayerSetup setup{};
+    setup.archive = true;
+    o.lib.setUpPlayer(archivePlayer, setup);
+    snd::Part10C428 actor;
+    setUpActor(actor, o.lib, archivePlayer);
+    const uint32_t stream = pickSound(SoundKind::Stream), wave = pickSound(SoundKind::Wave);
+    const SoundPlayer* p = o.lib.player();
+    CHECK(stream != 0xFFFFFFFFu && wave != 0xFFFFFFFFu && p, "a looping stream, a short wave and the player");
+    if (stream == 0xFFFFFFFFu || wave == 0xFFFFFFFFu || !p)
+        return;
+
+    // 0x0056A138: where the volume's ramp is, on a sound playing
+    snd::SoundHandle h;
+    CHECK(o.lib.startSound(actor, h, stream, nullptr) == 0 && h.attached(), "the stream starts");
+    CHECK(o.lib.soundVolume(*h.sound) == 1.0f, "at volume 1");
+    o.lib.setVolume(*h.sound, 0.5f, 10);
+    CHECK(o.lib.soundVolume(*h.sound) == 1.0f, "a move given: still at 1");
+    for (int i = 0; i < 5; ++i)
+        stepPeak(o.lib);
+    CHECK(o.lib.soundVolume(*h.sound) == 0.75f, "halfway through the move");
+    for (int i = 0; i < 5; ++i)
+        stepPeak(o.lib);
+    CHECK(o.lib.soundVolume(*h.sound) == 0.5f, "and there");
+    o.lib.setVolume(*h.sound, 1.0f, 0);
+
+    // 0x0040DB44 and 0x0040E1A8: the pan and the pitch
+    int left = 0, right = 0;
+    o.lib.setSoundC8(*h.sound, -1.0f);
+    CHECK(p->params(o.lib.playerSound(*h.sound))->pan == -1.0f, "the pan handed on");
+    sidePeaks(o.lib, 2, &left, &right);
+    sidePeaks(o.lib, 20, &left, &right);
+    CHECK(left > 64 && right * 4 < left * 3, "panned left: the right quieter");
+    o.lib.setSoundC8(*h.sound, 1.0f);
+    sidePeaks(o.lib, 2, &left, &right);
+    sidePeaks(o.lib, 20, &left, &right);
+    CHECK(right > 64 && left * 4 < right * 3, "and right: the left quieter");
+    o.lib.stopSound(*h.sound, 0);
+    CHECK(o.lib.startSound(actor, h, wave, nullptr) == 0, "a wave");
+    const int whole = updatesUntilEnd(o.lib, h, 120);
+    CHECK(o.lib.startSound(actor, h, wave, nullptr) == 0, "again");
+    o.lib.setSoundCC(*h.sound, 0.5f);
+    const int half = updatesUntilEnd(o.lib, h, 240);
+    CHECK(whole > 6 && half > 2 * whole - 6 && half < 2 * whole + 3, "at half its pitch it lasts twice as long");
+
+    // set on a sound only prepared: kept, and the volume's move begins with the sound
+    CHECK(o.lib.prepareSound(actor, h, stream, nullptr) == 0, "prepared");
+    CHECK(o.lib.soundVolume(*h.sound) == 1.0f, "a prepared sound's volume is 1");
+    o.lib.setVolume(*h.sound, 0.0f, 0);
+    CHECK(o.lib.soundVolume(*h.sound) == 0.0f, "one set on it is kept");
+    o.lib.setVolume(*h.sound, 0.5f, 4);
+    o.lib.setSoundC8(*h.sound, 0.25f);
+    o.lib.setSoundCC(*h.sound, 2.0f);
+    o.lib.setSequenceTempo(*h.sound, 2.0f);   // no sequence yet: nothing
+    o.lib.update();
+    CHECK(o.lib.soundVolume(*h.sound) == 0.0f, "its move waits for the start");
+    o.lib.startPrepared(*h.sound);
+    const SoundRef ref = o.lib.playerSound(*h.sound);
+    CHECK(p->params(ref)->pan == 0.25f && p->params(ref)->pitch == 2.0f, "its pan and pitch are the started sound's");
+    stepPeak(o.lib);
+    stepPeak(o.lib);
+    CHECK(o.lib.soundVolume(*h.sound) == 0.25f, "two of its four frames after the start");
+    o.lib.setSequenceTempo(*h.sound, 2.0f);   // a stream has none: nothing
+    stepPeak(o.lib);
+    stepPeak(o.lib);
+    CHECK(h.attached() && o.lib.soundVolume(*h.sound) == 0.5f, "and there at the fourth");
+    o.lib.setVolume(*h.sound, -1.0f, 0);
+    CHECK(o.lib.soundVolume(*h.sound) == 0.0f, "below 0 is 0");
+    o.lib.stopSound(*h.sound, 0);
+    CHECK(o.lib.prepareSound(actor, h, stream, nullptr) == 0, "prepared again");
+    o.lib.setVolume(*h.sound, -1.0f, 0);
+    CHECK(o.lib.soundVolume(*h.sound) == 0.0f, "below 0 is 0 before the start too");
+    o.lib.stopSound(*h.sound, 0);
+
+    // 0x00410260: a sequence that ends by itself in half a second to two ends sooner at four times the tempo
+    bool found = false;
+    for (size_t i = 0; i < g_csar.sounds().size() && !found; ++i) {
+        const CsarSound& s = g_csar.sounds()[i];
+        const uint32_t id = (uint32_t(kItemSound) << 24) | uint32_t(i);
+        if (s.kind != SoundKind::Sequence || s.volume == 0 || o.lib.startSound(actor, h, id, nullptr) != 0)
+            continue;
+        const int once = updatesUntilEnd(o.lib, h, 120);
+        if (h.attached())
+            o.lib.stopSound(*h.sound, 0);
+        if (once < 30 || once >= 120)
+            continue;
+        if (o.lib.startSound(actor, h, id, nullptr) != 0)
+            continue;
+        o.lib.setSequenceTempo(*h.sound, 1.0f);
+        const int same = updatesUntilEnd(o.lib, h, 120);
+        if (same < once - 1 || same > once + 1 || o.lib.startSound(actor, h, id, nullptr) != 0)
+            continue;   // one with a part drawn at random
+        o.lib.setSequenceTempo(*h.sound, 0.0f);
+        const int stopped = updatesUntilEnd(o.lib, h, 120);
+        if (h.attached())
+            o.lib.stopSound(*h.sound, 0);
+        if (stopped < 120)
+            continue;   // its notes end by themselves
+        CHECK(o.lib.startSound(actor, h, id, nullptr) == 0, "the sequence again");
+        o.lib.setSequenceTempo(*h.sound, 4.0f);
+        const int fast = updatesUntilEnd(o.lib, h, 120);
+        CHECK(fast < once, "at four times the tempo it ends sooner, at none it never does");
+        found = true;
+    }
+    CHECK(found, "the archive has such a sequence");
+}
+
 static int dumpInfo() {
     auto u16 = [&](size_t at) { return uint32_t(g_bytes[at] | g_bytes[at + 1] << 8); };
     auto u32 = [&](size_t at) { return u16(at) | u16(at + 2) << 16; };
@@ -1267,7 +1389,7 @@ int main(int argc, char** argv) {
         {"gamesound_heap", test_gamesound_heap},       {"gamesound_effects", test_gamesound_effects},
         {"gamesound_system", test_gamesound_system},   {"gamesound_play", test_gamesound_play},
         {"gamesound_finish", test_gamesound_finish},      {"gamesound_handle", test_gamesound_handle},
-        {"gamesound_limits", test_gamesound_limits},   {"gamesound_3d", test_gamesound_3d},
+        {"gamesound_frame", test_gamesound_frame},     {"gamesound_limits", test_gamesound_limits},   {"gamesound_3d", test_gamesound_3d},
     };
     for (const T& t : tests) {
         bool want = argc < 2;

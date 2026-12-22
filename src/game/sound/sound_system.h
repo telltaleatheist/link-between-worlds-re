@@ -34,8 +34,11 @@ public:
     // 0x004EC564, from the root task's prepare, once: a volume ramp for each sound player, the effects started, the
     // archive's "GROUP_STATIC" loaded and the sound heap's state saved (its level in +0x10).
     void prepare();
-    // 0x004E9A08 and 0x0025BF64, called around the archive player's update once a frame (0x00320F20) with the sound
-    // system running: not ported, so sCalcPart stops the program at the address. The tests answer it.
+    // 0x004E9A08, at the start of the sound's frame (0x00320F20): with +0x83 set, 0x004EA1E4 (not ported) and +0x83
+    // cleared; then the second music machine's volume, the first's room sound, the sounds waiting to start, the groups
+    // and the 3D engine's ramp (docs/sound.md, "The start of the sound's frame").
+    void startFrame();
+    // 0x0025BF64, at its end: not ported, so sCalcPart stops the program at the address. The tests answer it.
     static void (*sCalcPart)(SoundSystem* system, uint32_t address);
     // 0x004E9A68, from the root task's step each frame: the sounds paused and let go as +0x79 (every sound player's) and
     // +0x7A (the tracked sounds') ask, then the 3D sounds' settings by Link's +0x28 (docs/sound.md, "The pause").
@@ -63,6 +66,12 @@ public:
     uint32_t itemId(const sead::SafeString& name);
     // 0x005883F8: whether the archive has no item named `name`.
     bool lacksItem(const sead::SafeString& name);
+    // 0x00588354: whether it has one.
+    bool hasItem(const sead::SafeString& name);
+    // 0x005697B8 (falling into 0x005697E0): the 3D information of the archive's sound `id`; false when it has none.
+    bool sound3DInfo(uint32_t id, Sound3DInfo* out);
+    // 0x004EA174 (a jump to 0x002568B4): +0x34's ambientFor.
+    void ambientFor(uint32_t id, const Entry109994& object, AmbientParam& out);
     // 0x00588154: the archive's label for item `id`, null when it has none.
     const char* itemLabel(uint32_t id);
     // 0x005883B0: the player id of the archive's sound `id`, 0xFFFFFFFF when none.
@@ -226,7 +235,7 @@ public:
     int32_t m70 = -1;                                          // +0x70
     uint16_t m74 = 0xFFFF;                                     // +0x74
     uint16_t m76 = 0xFFFF;                                     // +0x76
-    uint8_t m78[12] = {};                                      // +0x78: +0x79 and +0x7A the pauses asked for
+    uint8_t m78[12] = {};                                      // +0x78: +0x79 and +0x7A the pauses asked for; +0x83 what startFrame looks at
 };
 
 // The word at 0x00714CB8, which the sound system's start sets to 14 (docs/sound.md).

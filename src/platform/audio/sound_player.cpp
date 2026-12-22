@@ -446,6 +446,16 @@ void SoundPlayer::set_volume(SoundRef ref, float volume, int32_t frames) {
     s->volume.move(volume, frames);
 }
 
+float SoundPlayer::volume(SoundRef ref) const {
+    const Sound* s = find_sound(ref);
+    return s ? s->volume.value() : 1.0f;
+}
+
+void SoundPlayer::set_tempo_ratio(SoundRef ref, float ratio) {
+    for (auto& q : seqs_)
+        if (ref && q->owner == ref) q->seq.set_tempo_ratio(ratio);
+}
+
 void SoundPlayer::set_track_volume(SoundRef ref, uint32_t mask, float volume, int32_t frames) {
     Sound* s = find_sound(ref);
     if (!s || !s->stream) return;

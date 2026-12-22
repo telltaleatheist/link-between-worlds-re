@@ -194,6 +194,7 @@ answered as 'ssnd' sets it, a new sound in the handle when it holds; a handle al
 import struct
 
 import arm_original
+import startup_sound_frame
 
 SOUND_PTR = 0x00711F50
 SCENE_PTR = 0x00709DF8
@@ -225,7 +226,7 @@ OPS = ('saudion', 'ssysn', 'senter', 'sactors', 'scmd', 'smove', 'sm3', 'sm3h', 
        'ssysw', 'sm3x', 'sm3l', 'sm1x', 'slink14', 'smap1', 'smapb', 'sflagset', 'sflagof', 'srec', 'sentv', 'ssp30', 'sapos',
        'sobj', 'srecw', 'sebyte', 'sehold', 'sebegin', 'sring1', 'segive', 'setake', 'sostart', 'sostop', 'sopause',
        'sounpause', 'sostate', 'sogone', 'socount', 'soget', 'soback', 'sasnd', 'srtake', 'srdrop', 'srcmd', 'sgmark', 'snext', 'slevels', 'slevel', 'sstart', 'schange',
-       'sm1st', 'sinfo3', 'sbutton', 'spstop', 'sobjs', 'sering', 'slcount', 'srstart')
+       'sm1st', 'sinfo3', 'sbutton', 'spstop', 'sobjs', 'sering', 'slcount', 'srstart') + startup_sound_frame.OPS
 INFO, USER_PARAM = 0x00569710, 0x00569884   # the archive's sound info and user parameter (startup_soundprep's ARCHIVE)
 USER_WORD = 0x005699DC                      # the archive's word for a sound (0x00588194 asks with 1)
 HOLD, SET_D8, SET_DC, TRACK2C, TRACK2D = 0x00409100, 0x0040D5EC, 0x0040E1B0, 0x0040EBA8, 0x0040EE34
@@ -301,10 +302,12 @@ class SoundCommands:
         self.orig, self.fault = orig, fault
         self.hooks, self.info_hooks, self.lib_hooks = [], [], []
         self.patched = {}
+        self.frame = startup_sound_frame.SoundFrameOps(self)
         self.reset()
 
     def reset(self):
         self.close()
+        self.frame.reset()
         self.info = (0xFFFFFFFF, 0, 0)
         self.info3d = 0xFFFFFFFF
         self.label = None
@@ -523,6 +526,8 @@ class SoundCommands:
         if self.info3d == 0xFFFFFFFF:
             return o.ret(0)
         o.put(o.reg(2), self.info3d)
+        if self.frame.ready:
+            o.o.write(o.reg(2) + 4, struct.pack('<IBB', *self.frame.info))
         o.ret(1)
 
     def scene_op(self, kind, args):
@@ -626,10 +631,10 @@ class SoundCommands:
             u, b = o.u32, lambda at: o.o.read(at, 1)[0]
             words = [u(info), b(info + 4), u(info + 8)] + [u(info + k) for k in range(0x18, 0x3C, 4)] + \
                 [b(info + 0x3C), b(info + 0x3D), u(info + 0x44)]
-            text = '.'.join('%x' % w for w in words)
+            text = '.'.join('%x' % w for w in words) + ('/' + self.frame.info_text(info) if self.frame.ready and tag == 'ss' else '')
         o.calls.append('%s:%x,%x,%x,%s' % (tag, o.reg(0), o.reg(1), o.reg(2), text))
         result = self.answers[0]
-        o.put(o.reg(1), self.new_sound(o.reg(2)) if result == 0 else 0)
+        o.put(o.reg(1), self.new_sound(o.reg(2)) if result == 0 and not self.frame.empty else 0)
         o.ret(result)
 
     def on_start2(self, uc, pc, size, user):
@@ -951,6 +956,8 @@ class SoundCommands:
             return self.answer_machine(o.call(PLAY, [m2, NAME2, f, a, b])), [], False
         if kind == 'sasnd':
             return self.entry_op(kind, args, [])
+        if kind in startup_sound_frame.OPS:
+            return self.frame.op(kind, args)
         if kind in SCENE_OPS:
             return self.scene_op(kind, args)
         if kind == 'sactor':

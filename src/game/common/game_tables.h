@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "game/engine/fast_math.h"
 #include "game/engine/mtx_math.h"
 
 namespace albw {
@@ -117,6 +118,14 @@ struct GameTables {
     char fieldSounds[12][64];
     // The format 0x003223B8 names a group's sound by (0x00322458): one "%s" (the item's label) and no other '%'.
     char groupNameFormat[64];
+    // The formats 0x00321D9C names the sound by that takes the place of several started at once (0x00322140, 0x00322148):
+    // one "%s" (the item's label) with a "%d" after it (how many), and one "%s" alone.
+    char groupCountFormat[64];
+    char groupBindFormat[64];
+    // The sound the first music machine keeps going in the rooms that ask for it (0x0025B194).
+    char roomSound[64];
+    // The engine's table-driven exp and log (0x006C4AC8, 0x006C4BD0).
+    FastMathTables fastMath;
     // The sound BardSong starts for its two actors (0x00257E44).
     char bardSongSound[64];
     // The bit of each event flag id (0x00120B44's table at 0x0069BC52, the ids 0 to 0x406, whose bits run 0 to 1,016;

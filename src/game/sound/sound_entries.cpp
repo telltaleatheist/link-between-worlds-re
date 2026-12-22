@@ -253,7 +253,7 @@ void Entry109A64::set130(float value, int32_t frames) {
 
 namespace {
 
-// 0x001E02FC, 0x001DF5C4 and 0x001DF80C: `slot` set, then the ramp `index` moved to it when the handle holds a sound.
+// 0x001E02FC, 0x001DF984, 0x001DF5C4 and 0x001DF80C: `slot` set, then the ramp `index` moved to it when the handle holds a sound.
 void setRamped(Entry109A64& e, float& slot, uint32_t index, float value, int32_t frames) {
     slot = value;
     if (!e.handle)
@@ -270,6 +270,9 @@ void setRamped(Entry109A64& e, float& slot, uint32_t index, float value, int32_t
 
 // 0x001E02FC
 void Entry109A64::set11C(float value, int32_t frames) { setRamped(*this, m11C[0], 0, value, frames); }
+
+// 0x001DF984
+void Entry109A64::set120(float value, int32_t frames) { setRamped(*this, m11C[1], 1, value, frames); }
 
 // 0x001DF5C4
 void Entry109A64::set124(float value, int32_t frames) { setRamped(*this, m11C[2], 2, value, frames); }

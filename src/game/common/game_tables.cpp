@@ -39,6 +39,8 @@ constexpr uint32_t kActorGroups = 0x00693A60;
 constexpr uint32_t kActorModelCounts = 0x00693CE0;
 constexpr uint32_t kEntryIds = 0x0069E248;
 constexpr uint32_t kFileRoomRows = 0x00712978;
+constexpr uint32_t kExpTable = 0x006C4AC8;
+constexpr uint32_t kLogTable = 0x006C4BD0;
 constexpr uint32_t kEnd = kEffectPointLists + sizeof(GameTables::effectPointLists) / 2 * 4;
 
 GameTables gTables;
@@ -47,6 +49,14 @@ bool gLoaded = false;
 uint32_t word(const uint8_t* code, uint32_t address) {
     const uint8_t* p = code + (address - kCodeBase);
     return uint32_t(p[0]) | uint32_t(p[1]) << 8 | uint32_t(p[2]) << 16 | uint32_t(p[3]) << 24;
+}
+
+// Whether the format `f`, which goes to the host's formatter, has the conversions `wanted` names and no other '%'.
+bool takes(const char* f, const char* wanted) {
+    for (const char* p = f; (p = std::strchr(p, '%')) != nullptr; p += 2, wanted += 2)
+        if (!wanted[0] || p[1] != wanted[1])
+            return false;
+    return !wanted[0];
 }
 
 // The text at `address` into `out` (64 bytes with its zero); false when it is outside the code or longer.
@@ -163,12 +173,11 @@ bool loadRoomMusicNames(const uint8_t* code, std::size_t size) {
             return false;
     if (!text(code, size, 0x00322458, gTables.groupNameFormat) || !text(code, size, 0x00257E44, gTables.bardSongSound))
         return false;
-    // The format is handed to the host's formatter: it must hold one "%s" and nothing else for it.
-    const char* f = gTables.groupNameFormat;
-    const char* s = std::strstr(f, "%s");
-    if (!s || std::strchr(f, '%') != s || std::strchr(s + 2, '%'))
+    if (!text(code, size, 0x00322140, gTables.groupCountFormat) || !text(code, size, 0x00322148, gTables.groupBindFormat) ||
+        !text(code, size, 0x0025B194, gTables.roomSound))
         return false;
-    return true;
+    return takes(gTables.groupNameFormat, "%s") && takes(gTables.groupBindFormat, "%s") &&
+           takes(gTables.groupCountFormat, "%s%d");
 }
 
 void loadStageRows(const uint8_t* code, uint32_t at, StageRow* rows, uint32_t count) {
@@ -304,6 +313,14 @@ bool loadGameTables(const uint8_t* code, std::size_t size) {
         gTables.flagBits[i] = static_cast<uint16_t>(p[0] | p[1] << 8);
     }
     std::memcpy(gTables.defaultShadowLinks, code + (kDefaultShadowLinks - kCodeBase), sizeof gTables.defaultShadowLinks);
+    const auto pairs = [code](uint32_t at, float (*out)[2], uint32_t n) {
+        for (uint32_t i = 0; i < 2 * n; ++i) {
+            const uint32_t bits = word(code, at + 4 * i);
+            std::memcpy(&out[i / 2][i % 2], &bits, 4);
+        }
+    };
+    pairs(kExpTable, gTables.fastMath.exp_table, 33);
+    pairs(kLogTable, gTables.fastMath.log_table, 256);
     loadStageRows(code, kStageInRows, gTables.stageInRows, 13);
     loadStageRows(code, kStageOutRows, gTables.stageOutRows, 3);
     loadFileRooms(code);

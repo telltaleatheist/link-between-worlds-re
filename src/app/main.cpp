@@ -169,8 +169,8 @@ int main(int argc, char** argv) {
     sClock = &clock;
     albw::setStopHook(printSteps);
     // Each logic step is one 3DS refresh: both screens' vblanks counted, as the GPU's interrupts count them
-    // (0x006020AC, 0x006020F0); the main loop's door reads them (0x005FF6E4). The sound library's update runs once a step
-    // (the start-up stops before the game's own call, 0x0048ECF4), then the DSP frames the step owes are mixed and sent out.
+    // (0x006020AC, 0x006020F0); the main loop's door reads them (0x005FF6E4). Then the DSP frames the step owes are mixed and
+    // sent out; the sound library's update is the game's own call (0x0048ECF4).
     // The input's events are pumped here too, once a step: the hook runs on the thread that steps the clock, which must
     // be SDL's main thread (game_input_library.h).
     clock.set_refresh_hook([&](uint64_t step) {
@@ -187,7 +187,6 @@ int main(int argc, char** argv) {
         }
         albw::gpu::countVBlank(0);
         albw::gpu::countVBlank(1);
-        sound.update();
         int16_t lr[2 * albw_audio::kFrameSamples];
         for (int i = output.frames_owed_this_step(); i > 0; i--) {
             sound.mixFrame(lr);

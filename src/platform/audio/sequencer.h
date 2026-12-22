@@ -132,6 +132,8 @@ public:
     void set_player_command(const SoundCommand& c);
     // Command 0x0B's byte (the player's +0x2E), which a track takes when it is opened (0x0041BF28).
     void set_track_byte(uint8_t b) { track_byte_ = b; }
+    // Command 0x11 (0x0040FDA8): the player's +0x64, which the tempo is multiplied by.
+    void set_tempo_ratio(float r) { ratio_ = r; }
     // Every track has ended and the voices have played out.
     bool finished() const { return !running_ && voices_.empty(); }
     bool tracks_done() const { return !running_; }

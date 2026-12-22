@@ -221,7 +221,8 @@ class Original:
         w32(snd + 0x74, fr['pause'])
         w32(snd + 0xB4, fr['volume'])
         w32(snd + 0xD0, [fr['own'][0]])
-        w32(snd + 0xD8, fr['own'][1:])
+        w32(snd + 0xD8, fr['own'][1:5])
+        w32(snd + 0xC8, fr['own'][5:])
         self.cmd = None
         o.call(UPDATE, [snd])
         if self.cmd is None:
@@ -318,7 +319,8 @@ def runs():
             if rng.random() < 0.5:   # the listener walks
                 lpos = [f32(t3d_struct_f(v) + rng.uniform(-2, 2)) for v in lpos]
             speed = [fl(-2, 2), 0, fl(-2, 2)] if rng.random() < 0.3 else [0, 0, 0]
-            own = [0, 0, 0, 0, 0] if rng.random() < 0.6 else [fl(-1, 1), fl(-1, 0.5), fl(0, 1), fl(0, 1), fl(-1, 1)]
+            own = [0, 0, 0, 0, 0, 0, f32(1.0)] if rng.random() < 0.6 else [fl(-1, 1), fl(-1, 0.5), fl(0, 1), fl(0, 1), fl(-1, 1),
+                                                                          fl(-1, 1), fl(0.5, 2)]
             actor = [f32(1.0), f32(1.0), 0] if rng.random() < 0.7 else [fl(0, 1.5), fl(0.5, 2), fl(-1, 1)]
             fr = dict(listener=lpos + speed, at=list(at), user=rng.choice([0, 0, 0x40000000, 5 << 18]),
                       actor=actor, playerVolume=rng.choice([f32(1.0), fl(0, 1.5)]),
