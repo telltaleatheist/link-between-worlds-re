@@ -199,6 +199,7 @@ void LightBuffers::setUpAt(uint8_t* block, uint32_t block3ds, const LightBufferP
     const uint32_t lightBytes = uint32_t(p.lights) * 0x278;
     lightCount = lightBytes / 0x278;
     lights = block + off;
+    tables.assign(16 * size_t(lightCount), BchWordFrom{});
     for (uint32_t i = 0; i < lightCount; ++i) {
         uint8_t* const l = lights + 0x278 * i;
         l[0] = 0;

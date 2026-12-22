@@ -473,7 +473,25 @@ A mesh is drawn by calling lists of commands that were made when its file was lo
 changed since: src/game/graphics/mesh_draw.cpp. A mesh is asked for with the kind of pass (`0x00170328`, its slot +0x08); one that isn't in
 that pass (slot +0x10) says no and writes nothing.
 
-**The material** (`0x001708A0`) comes first: the shader, the fog, the lights and the values the shader reads.
+**The material** (`0x001708A0`, src/game/graphics/mesh_material.cpp) comes first. The render singleton remembers what the last mesh drawn left
+in the GPU, and only what differs is written:
+
+| What | Written | |
+|---|---|---|
+| the shader | when it isn't the last one's (`0x00170378`) | its lists are made when the file is loaded: one with the whole program for another file's shader, one for another shader of the same file, and one more for when a geometry shader comes or goes (none of the default file's 60 has one). The view of the layer goes with it |
+| the fog (flags bit 4) | its switch and color always; its table of 128 steps when the environment is another (`0x00565130`) | without the bit, fog is turned off |
+| the lights, the tables and the textures | nothing for the same material again; for one with the same name and the same light, the material's own lists only | otherwise the lights whole, from what the material's state kept (`0x00564C14`), or written anew when the light's row was filled for this frame (`0x005655D0`) |
+| the values the shader reads | for a material that has some (flags bits 9 to 15, +0xE4) | `0x00565204` |
+| the instance's own two colors (instance flags bit 18) | always | in each of the six stages that takes one of them (`0x004CF6E0`); bits 19 and 16 leave one out |
+| the tables of the eight lights | when the light is another one and changed this frame | how a cone fades to its edge, and a light with distance (`0x00565904`) |
+| the stencil | for an instance with bit 21, 20 or 15 | with the first two the mesh leaves the mark 0x80 or 0x40 wherever it is drawn; with the last it is drawn only where the mark 0x20 is already, and leaves it. The word at `0x0070BB6C` says which of the bits count: all three, and nothing found changes it |
+
+An instance with bit 13 has its lights written there and then each time (`0x00565B8C`). Last, what is attached to the mesh is called, in its
+order. A lighting table is looked up for the size of an angle alone or for both its signs: that is a bit of the table's own first byte,
+gathered for all six in one word (`0x00565A10`).
+
+`startup_mesh_material` (tests/differential/test_mesh_material.py) compares it on dgn_MiniCommon's twelve materials, Demo10's, TitleLogo's,
+BowA's and GtEvBottleBee's, each after itself, after another and after nothing, with the lights the game makes.
 
 **Where it stands** (`0x00170558`). The shader keeps a matrix for the instance and, for a mesh with bones, up to 20 more. With the last mesh
 drawn one of the same instance, the first is there already. Otherwise it is given again: the instance's own (+0x104), or for one with

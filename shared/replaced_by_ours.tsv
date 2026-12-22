@@ -243,6 +243,7 @@ address	upstream_source	left_out	ours	story
 0016A2A4	src/work8/ghidra_srv/func_0016A2A4.c	yes	src/game/graphics/model_animator.cpp	ALBW-255
 0016A2FC	src/work8/lead/matched_1020/0016A2FC_replace_fnx.cpp	yes	src/game/graphics/model_animator.cpp	ALBW-255
 0016B550	src/work8/audit_reloc/fix/src/0016B550.cpp	yes	src/game/common/object_0070bb18.cpp	ALBW-269
+0016B658	src/work7/gpt16/func_0016B658.cpp	yes	src/game/graphics/mesh_material.cpp	ALBW-377
 0016B8DC	src/work8/lead/matched_1020/0016B8DC.c	yes	src/game/graphics/area_change.cpp	ALBW-355
 0016E87C	src/work7/gpt16/func_0016E87C.cpp	yes	src/game/common/stage_object.cpp	ALBW-328
 0016E9D4	src/work8/lead/matched_1020/0016E9D4.cpp	yes	src/game/common/stage_object.cpp	ALBW-323
@@ -765,6 +766,7 @@ address	upstream_source	left_out	ours	story
 003CB558	src/work7/gpt18/func_003CB558.cpp	yes	src/game/sdk/gr_shader.h	ALBW-190
 003CB588	src/work8/H2/func_003CB588.cpp	yes	src/game/graphics/display.cpp	ALBW-348
 003CBA0C	src/work7/gpt26/func_003CBA0C.cpp	yes	src/game/effect/effect_holder.cpp	ALBW-368
+003CBAE4	src/work7/gpt26/func_003CBAE4.cpp	yes	src/game/graphics/mesh_material.cpp	ALBW-377
 003CBC1C	src/work8/lead/matched_1020/003CBC1C_replace_pragma1126.c	yes	src/game/graphics/state_commands.cpp	ALBW-269
 003CBC74	src/work7/ds7/hid/auto_003cbc74_0.cpp	yes	src/game/graphics/light_buffers.cpp	ALBW-269
 003CBDDC	src/work7/ds4/f_3CBDDC.cpp	yes	src/game/graphics/light_give.cpp	ALBW-343
@@ -880,6 +882,7 @@ address	upstream_source	left_out	ours	story
 003FB198	src/work7/gpt19/func_003FB198.cpp	yes	src/game/sdk/h3d_animation.cpp	ALBW-193
 003FB500	src/work8/lead/matched_1020/003FB500.c	yes	src/game/sdk/h3d_model.cpp	ALBW-192
 003FC2D0	src/work7/gpt19/func_003FC2D0.cpp	yes	src/game/graphics/light_buffers.cpp	ALBW-269
+003FC2F8	src/work8/lead/matched_1020/003FC2F8_replace_flags_1128.c	yes	src/game/graphics/mesh_material.cpp	ALBW-377
 003FD69C	src/work7/gpt27/func_003FD69C.cpp	yes	src/game/layout/layout.cpp	ALBW-275
 003FD6D8	src/work7/ds5/func_003FD6D8.cpp	yes	src/game/graphics/font_rect_drawer.cpp	ALBW-274
 003FD888	src/work8/lead/matched_1020/003FD888.c	yes	src/game/layout/animation.cpp	ALBW-283

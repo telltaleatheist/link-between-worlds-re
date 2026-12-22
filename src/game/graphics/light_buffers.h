@@ -5,6 +5,9 @@
 #define ALBW_GAME_GRAPHICS_LIGHT_BUFFERS_H
 
 #include <cstdint>
+#include <vector>
+
+#include "game/sdk/h3d_model.h"
 
 namespace albw {
 namespace display {
@@ -58,6 +61,9 @@ struct LightBuffers {
     // Ours: the block laid out last and its size (0x003FA02C's), which bound every address of the block read from it.
     uint8_t* block = nullptr;
     uint32_t blockSize = 0;
+    // Ours: whose word each light's two tables are (+0x238 to +0x274 of its row, 16 a row): the number there names no place on
+    // the PC.
+    std::vector<BchWordFrom> tables;
 };
 
 // 0x003FA6B0: the table's commands for its current list pair (+0x48): for each row, its eight entries' registers

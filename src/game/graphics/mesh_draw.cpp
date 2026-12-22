@@ -29,27 +29,11 @@ constexpr uint32_t kGroupBones = 20;   // a group's room for bones' numbers, and
 
 BchRef plus(BchRef r, uint32_t off) { return {r.section, r.offset + off}; }
 
-// 0x003CC090 on a list named in the file: its address at `at`, its words after it. Nothing with no list.
-void callListAt(const H3dResource& h, BchRef at, gpu::CommandCursor& cursor, uint32_t faultAt) {
-    const uint32_t address = bchWordAsRead(h, at, faultAt);
-    const uint32_t words = le32(bchBytes(h, plus(at, 4), 4, faultAt));
-    if (address)
-        cursor.call(address, 4 * words);
-}
 void open(const MeshDraw& mesh, gpu::CommandCursor& cursor, uint32_t faultAt) {
     callListAt(*mesh.meshFile, plus(mesh.mesh, 0x08), cursor, faultAt);
 }
 void close(const MeshDraw& mesh, gpu::CommandCursor& cursor, uint32_t faultAt) {
     callListAt(*mesh.meshFile, plus(mesh.mesh, 0x18), cursor, faultAt);
-}
-
-// A matrix given to the shader from the register `slot` names (0x40 bytes: its last word is left as it was).
-void giveMatrix(gpu::CommandCursor& cursor, const UniformSlot& slot, const float m[12], uint32_t pc) {
-    uint32_t* const out = gpu::commandSpace(cursor.at, 0x40 / 4, pc);
-    out[0] = slot.first | 0x80000000u;
-    out[1] = 0x000F02C0;
-    mtx34_to_shader_constants(out + 2, m, 0x00BF02C1);   // 0x001150CC
-    cursor.at += 0x40;
 }
 
 // The skeleton's matrix of bone `bone`. FIX (A): with no skeleton the original reads through null, and past its bones whatever
@@ -128,6 +112,22 @@ const H3dRuns* runsOf(const MeshDraw& mesh, uint32_t holderAt) {
 }
 
 }  // namespace
+
+// 0x003CC090
+void callListAt(const H3dResource& h, BchRef at, gpu::CommandCursor& cursor, uint32_t faultAt) {
+    const uint32_t address = bchWordAsRead(h, at, faultAt);
+    const uint32_t words = le32(bchBytes(h, plus(at, 4), 4, faultAt));
+    if (address)
+        cursor.call(address, 4 * words);
+}
+
+void giveMatrix(gpu::CommandCursor& cursor, const UniformSlot& slot, const float m[12], uint32_t pc) {
+    uint32_t* const out = gpu::commandSpace(cursor.at, 0x40 / 4, pc);
+    out[0] = slot.first | 0x80000000u;
+    out[1] = 0x000F02C0;
+    mtx34_to_shader_constants(out + 2, m, 0x00BF02C1);   // 0x001150CC
+    cursor.at += 0x40;
+}
 
 // 0x00170328
 bool MeshDraw::draw(uint32_t kind, gpu::CommandCursor& cursor) {

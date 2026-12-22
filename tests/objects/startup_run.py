@@ -220,7 +220,8 @@ NOT_PORTED = [0x0049F6F4,
               0x00489CA0,   # +0x2C, +0x30, +0x34 and +0x48 (file_device.cpp)
               # what each race runs as it ends (world_objects.cpp)
               0x00171C1C, 0x001720D0, 0x00171F08, 0x001718C8, 0x001721F4, 0x00171D64,
-              0x001708A0, 0x003308E0, 0x00330B40, 0x00171510, 0x00518694, 0x002C1E4C, 0x002C21E0,   # a mesh's material, the other things drawn (mesh_draw.cpp)
+              0x003308E0, 0x00330B40, 0x00171510, 0x00518694, 0x002C1E4C, 0x002C21E0,   # the other things drawn (mesh_draw.cpp)
+              0x00564DA0, 0x005626C0, 0x00562930, 0x00562978, 0x0056497C, 0x005655D0, 0x00564C14, 0x00565204, 0x00330018, 0x0038789C,   # a mesh's lights and uniforms (mesh_lights.cpp, mesh_uniforms.cpp), what is attached to it
               0x002FF5D0,   # the scene's part of the render task's three draws (task_scene.cpp)
               0x00494850,   # a menu's page (pause_menu.cpp)
               # what its calc calls: the effects' links and drawing, a menu's own input, and the parts of the cameras' (calc_parts.cpp)

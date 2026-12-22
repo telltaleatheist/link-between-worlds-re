@@ -11,6 +11,8 @@
 
 #include "cull_ops.h"
 #include "frame_draw_ops.h"
+#include "game/common/object_0070bb18.h"
+#include "game/graphics/light_block.h"
 #include "game/graphics/mesh_draw.h"
 
 namespace objtest {
@@ -45,6 +47,8 @@ struct Thing : DrawItem {
 };
 inline Thing gThings[0x40];
 
+inline LightBuffers& lights() { return albw::Object70BB18::sInstance->buffers; }
+
 inline std::string name(const DrawItem* p) {
     if (!p)
         return "-";
@@ -74,9 +78,30 @@ inline void fill(uint32_t w, const std::vector<uint32_t>& items) {
         list.pushBack(&gThings[i].slots[w - 2]);
 }
 
+// Something attached to a mesh: its call noted, and one pair of words written.
+struct Attached : MeshAttachment, sead::IDelegate1<MeshDrawing&> {
+    uint32_t k = 0;
+    bool leaves = false;
+    void invoke(MeshDrawing& d) override {
+        gNotes->push_back("attached:" + hx(k) + "," + hx(d.cursor->at - d.cursor->start) + "," +
+                          hx(uint32_t(d.state - gInstance->states->states)));
+        uint32_t* const out = albw::gpu::commandSpace(d.cursor->at, 2, 0);
+        out[0] = 0x700 + k;
+        out[1] = 0x000F0000 + k;
+        d.cursor->at += 8;
+        if (leaves)
+            node.prev = node.next = nullptr;
+    }
+};
+inline Attached gAttached[8];
+
 // The word at `at` of the file made 0, as if nothing had been relocated there.
 inline void clearWord(const H3dResource& file, BchRef at) {
     auto& all = const_cast<H3dResource&>(file).relocations;
+    auto& set = const_cast<H3dResource&>(file).textureLists;
+    set.erase(std::remove_if(set.begin(), set.end(), [&](const BchTextureList& l) {
+        return l.at.section == at.section && l.at.offset == at.offset;
+    }), set.end());
     all.erase(std::remove_if(all.begin(), all.end(), [&](const BchRelocation& r) {
         return r.at.section == at.section && r.at.offset == at.offset;
     }), all.end());
@@ -95,7 +120,8 @@ inline bool op(const std::string& line, std::vector<std::string>& calls, std::st
     std::istringstream in(line);
     std::string kind;
     in >> kind;
-    static const char* const kOps[] = {"mdthings", "mditem", "mdfill", "mdwalk", "mdlast", "mdother", "mdruns", "mdnolist", "mddraw", "mdshape"};
+    static const char* const kOps[] = {"mdthings", "mditem", "mdfill", "mdwalk", "mdlast", "mdother", "mdruns", "mdnolist", "mddraw", "mdshape",
+                                       "mdview", "mdkeep", "mdstate", "mdblock", "mdplace", "mdlinks", "mdgeometry", "mdgone", "mdtables", "mdrow", "mdgive", "mdmark", "mdtable", "mdmarks", "mdsame"};
     if (std::none_of(std::begin(kOps), std::end(kOps), [&](const char* k) { return kind == k; }))
         return false;
     std::vector<std::string> words;
@@ -133,7 +159,18 @@ inline bool op(const std::string& line, std::vector<std::string>& calls, std::st
     } else if (kind == "mdnolist") {
         const MeshDraw& d = *mesh(gInstance, x(0));
         const auto past = [](BchRef r, uint32_t n) { return BchRef{r.section, r.offset + n}; };
-        if (words[1] == "o" || words[1] == "c") {
+        const auto fileOf = [](const BchTarget& t) { return const_cast<H3dResource*>(t.file); };
+        if (words[1] == "s") {
+            const BchTarget shader = bchTarget(*d.materialFile, past(bchTarget(*d.materialFile, d.material, 0).ref, 8), 0);
+            auto& made = fileOf(shader)->shaders;
+            made.erase(std::remove_if(made.begin(), made.end(), [&](const BchShaderSetUp& s) {
+                return s.record.section == shader.ref.section && s.record.offset == shader.ref.offset;
+            }), made.end());
+        } else if (words[1] == "p") {
+            clearWord(*d.materialFile, past(bchTarget(*d.materialFile, d.material, 0).ref, 0xC8));
+        } else if (words[1] == "t") {
+            clearWord(*d.materialFile, past(d.material, 0x10));
+        } else if (words[1] == "o" || words[1] == "c") {
             clearWord(*d.meshFile, past(d.mesh, words[1] == "o" ? 0x08 : 0x18));
         } else {
             const BchTarget groups = bchTarget(*d.meshFile, past(d.mesh, 0x10), 0);
@@ -142,9 +179,119 @@ inline bool op(const std::string& line, std::vector<std::string>& calls, std::st
     } else if (kind == "mdwalk") {
         rs->drawMeshes(rs->gpuMemory[0]->cursor, int(x(0)));
         out = written();
-    } else if (kind == "mddraw") {
-        const bool yes = static_cast<DrawItem*>(mesh(gInstance, x(0)))->draw(x(1), rs->gpuMemory[0]->cursor);
-        out = hx(yes) + ";" + written();
+    } else if (kind == "mdmark") {
+        MeshDraw& d = *mesh(gInstance, x(0));
+        d.mA4 = uint16_t(x(1));
+        d.mA6 = uint16_t(x(2));
+    } else if (kind == "mddraw" || kind == "mdgive") {
+        static albw::gpu::CommandCursor none;
+        MeshDraw& d = *mesh(gInstance, x(0));
+        albw::gpu::CommandCursor& cursor = rs ? rs->gpuMemory[0]->cursor : none;
+        bool yes = false;
+        if (kind == "mddraw")
+            yes = static_cast<DrawItem&>(d).draw(x(1), cursor);
+        else
+            giveMaterial(d, cursor, x(1) != 0);
+        const uint16_t shader[2] = {rs->m18, rs->m1A};
+        uint8_t kept[4] = {rs->m2C, rs->m2D};
+        std::memcpy(kept + 2, &rs->m2E, 2);
+        uint16_t state;
+        std::memcpy(&state, bchBytes(*d.meshFile, d.mesh, 2, 0), 2);
+        out = hx(yes) + ";" + hx(rs->m14) + "," + bytes(reinterpret_cast<const uint8_t*>(shader), 4) + "," + hx(rs->m28) + "," + bytes(kept, 4) +
+              ";" + bytes(reinterpret_cast<const uint8_t*>(&gInstance->states->states[state].flags), 2) + ";" + written();
+    } else if (kind == "mdview") {
+        static float view[12];
+        for (size_t i = 0; i < 12; ++i) {
+            const uint32_t w = x(i);
+            std::memcpy(view + i, &w, 4);
+        }
+        rs->layerView = view;
+        rs->lights = &lights();
+    } else if (kind == "mdkeep") {
+        const uint32_t v = x(1);
+        switch (x(0)) {
+        case 0x14: rs->m14 = v; break;
+        case 0x18: rs->m18 = uint16_t(v); break;
+        case 0x1A: rs->m1A = uint16_t(v); break;
+        case 0x28: rs->m28 = v; break;
+        case 0x2C: rs->m2C = uint8_t(v); break;
+        case 0x2D: rs->m2D = uint8_t(v); break;
+        case 0x2E: rs->m2E = uint16_t(v); break;
+        default: std::abort();
+        }
+    } else if (kind == "mdstate") {
+        BchMaterialState& s = gInstance->states->states[x(0)];
+        switch (x(1)) {
+        case 0x08: s.m08 = x(2); break;
+        case 0x22: s.m22 = uint16_t(x(2)); break;
+        case 0xE4: s.mE4 = uint8_t(x(2)); break;
+        default: s.textureWords[(x(1) - 0x13C) / 4] = {}; break;   // the list's address, taken away
+        }
+    } else if (kind == "mdblock") {
+        LightBuffers& b = lights();
+        uint8_t* const at = x(0) == 0 ? b.lights + 0x278 * x(1) : x(0) == 1 ? b.envs + 0x218 * x(1) : b.table;
+        const uint32_t v = x(4);
+        std::memcpy(at + x(2), &v, x(3));
+    } else if (kind == "mdplace") {
+        LightBuffers& b = lights();
+        for (uint32_t k = 0; k < 2; ++k) {
+            uint32_t places;
+            std::memcpy(&places, b.table + 8 + 0x20 * k, 4);
+            const uint16_t v[2] = {uint16_t(x(1)), uint16_t(x(2))};
+            std::memcpy(LightBlock::of(b).host(places + 4 * x(0), 4, 0), v, 4);
+        }
+    } else if (kind == "mdlinks") {
+        MeshLinks& links = *mesh(gInstance, x(0))->links;
+        links.list.startEnd.prev = links.list.startEnd.next = &links.list.startEnd;
+        links.list.count = 0;
+        links.m10 = uint8_t(x(1));
+        for (size_t i = 2; i < words.size(); ++i) {
+            Attached& a = gAttached[x(i)];
+            a.k = x(i);
+            a.leaves = words[i].back() == 'u';
+            a.onDraw = words[i].back() == 'n' ? nullptr : &a;
+            links.list.pushBack(&a.node);
+        }
+    } else if (kind == "mdgeometry") {
+        const MeshDraw& d = *mesh(gInstance, x(0));
+        const BchTarget p = bchTarget(*d.materialFile, d.material, 0);
+        const BchTarget shader = bchTarget(*p.file, {p.ref.section, p.ref.offset + 8}, 0);
+        const uint16_t v = uint16_t(x(1));
+        std::memcpy(const_cast<uint8_t*>(bchBytes(*shader.file, {shader.ref.section, shader.ref.offset + 0x22}, 2, 0)), &v, 2);
+    } else if (kind == "mdtable") {
+        const MeshDraw& d = *mesh(gInstance, x(0));
+        const BchTarget p = bchTarget(*d.materialFile, d.material, 0);
+        const BchTarget table = bchTarget(*p.file, {p.ref.section, p.ref.offset + 0x8C + 4 * x(1)}, 0);
+        const_cast<uint8_t*>(bchBytes(*table.file, table.ref, 1, 0))[0] = uint8_t(x(2));
+    } else if (kind == "mdsame") {
+        const MeshDraw& d = *mesh(gInstance, x(0));
+        const BchTarget p = bchTarget(*d.materialFile, d.material, 0);
+        const auto place = [&](uint32_t i) { return BchRef{p.ref.section, p.ref.offset + 0x8C + 4 * i}; };
+        const BchTarget table = bchTarget(*p.file, place(x(2)), 0);
+        BchBinding b;
+        b.at = place(x(1));
+        b.file = table.file;
+        b.to = table.ref;
+        b.place = table.place;
+        const_cast<H3dResource*>(p.file)->bindings.push_back(b);
+    } else if (kind == "mdmarks") {
+        gMarkFlags = x(0);
+    } else if (kind == "mdgone") {
+        switch (x(0)) {
+        case 0: albw::Object70BB18::sInstance = nullptr; break;
+        case 1: rs->lights = nullptr; break;
+        case 2: lights().table = nullptr; break;
+        case 3: mesh(gInstance, x(1))->links = nullptr; break;
+        case 4: rs->layerView = nullptr; break;
+        default: std::abort();
+        }
+    } else if (kind == "mdtables") {
+        const MeshDraw& d = *mesh(gInstance, x(0));
+        giveLightTables({*d.materialFile, d.material}, rs->gpuMemory[0]->cursor, lights().lights + 0x278 * x(1) + 4);
+        out = written();
+    } else if (kind == "mdrow") {
+        giveLightRow(rs->gpuMemory[0]->cursor, gInstance->states->states[x(0)], lights());
+        out = written();
     } else if (kind == "mdshape") {
         static albw::gpu::CommandCursor none;
         mesh(gInstance, x(0))->drawShape(rs ? rs->gpuMemory[0]->cursor : none);

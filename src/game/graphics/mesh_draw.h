@@ -43,31 +43,38 @@ struct MaterialPlace {
     BchRef at;
 };
 
+// 0x003CC090 on a list named in a file: its address at `at`, its words after it. Nothing with no list.
+void callListAt(const H3dResource& h, BchRef at, gpu::CommandCursor& cursor, uint32_t faultAt);
+// A matrix given to the shader from the register `slot` names (0x40 bytes: its last word is left as it was); inline in many.
+void giveMatrix(gpu::CommandCursor& cursor, const UniformSlot& slot, const float m[12], uint32_t pc);
+
 // The material (mesh_material.cpp).
 
 // 0x001708A0: the material of `mesh`, but for what the mesh drawn before it (the render singleton's +0x1C) left as it is wanted:
-// its shader (with `shader`), its lights and its uniforms; then what is attached to the mesh. Not ported, stops.
+// its shader (with `shader`), its lights and its uniforms; then what is attached to the mesh.
 void giveMaterial(MeshDraw& mesh, gpu::CommandCursor& cursor, bool shader);
-// 0x00170378: the shader, when it isn't the one in use (+0x14 to +0x1A of `render`), and the view it reads. Not ported, stops.
+// 0x00170378: the shader, when it isn't the one in use (+0x14 to +0x1A of `render`), and the view it reads.
 void giveShader(const MeshDraw& mesh, gpu::CommandCursor& cursor, RenderSingleton& render, const float* view);
-// 0x0016B658: whether light `number`'s row was filled anew. Not ported, stops.
+// 0x0016B658: whether light `number`'s row was filled anew.
 bool lightChanged(const Object70BB18& lights, uint32_t number);
 // 0x00565130: the fog of the material's environment, whole or, when `last` is its number already, its switch alone. Its number.
-// Not ported, stops.
+//
 uint16_t giveFog(const MaterialPlace& material, gpu::CommandCursor& cursor, const BchMaterialState& state,
                  const LightBuffers& lights, uint16_t last);
-// 0x00565B8C: the material's lights written there and then, for an instance with bit 13 of its flags. Not ported, stops.
+// 0x00565B8C: the material's lights written there and then, for an instance with bit 13 of its flags.
 void giveLightsNow(const MaterialPlace& material, gpu::CommandCursor& cursor, BchMaterialState& state, LightBuffers& lights);
-// 0x00565A10: the material's lighting tables. `light` is the lighting state of the light's row (+0x04). Not ported, stops.
+// 0x00565A10: the material's lighting tables. `light` is the lighting state of the light's row (+0x04).
 void giveLightTables(const MaterialPlace& material, gpu::CommandCursor& cursor, const uint8_t* light);
-// 0x004CF6E0: the instance's own two colors (+0x150). Not ported, stops.
+// 0x004CF6E0: the instance's own two colors (+0x150).
 void giveInstanceColors(const ModelInstance& instance, gpu::CommandCursor& cursor, const BchMaterialState& state);
-// 0x00565904: the tables of the row's eight lights, for their cones and their distances. Not ported, stops.
+// 0x00565904: the tables of the row's eight lights, for their cones and their distances.
 void giveSpotTables(const MaterialPlace& material, gpu::CommandCursor& cursor, const BchMaterialState& state,
                     const LightBuffers& lights);
-// 0x003FC2F8: the row's commands in the lights' table called. Not ported, stops.
+// 0x003FC2F8: the row's commands in the lights' table called.
 void giveLightRow(gpu::CommandCursor& cursor, const BchMaterialState& state, const LightBuffers& lights);
-// 0x003CBAE4: four words, the GPU's stored colors and depths let go of. Not ported, stops.
+// 0x0070BB6C: the bits of an instance's flags that have its meshes mark the stencil. Nothing found writes it.
+extern uint32_t gMarkFlags;
+// 0x003CBAE4: four words, the GPU's stored colors and depths let go of.
 uint32_t* flushColorCommands(uint32_t* out);
 
 // The material's lights (mesh_lights.cpp).

@@ -93,6 +93,11 @@ void LightInstance::writeState(LightBuffers& to, uint16_t row, uint32_t number) 
     const LightBlock& b = p.block;
     const uint32_t flags = p.state + number;
     const uint32_t luts = p.light + 4 * number;
+    const auto keep = [&](uint32_t first, const BchWordFrom& w) {
+        const size_t at = 16 * size_t(row) + first + number;
+        if (first + number < 16 && at < to.tables.size())   // past its row's sixteen, no table's word
+            to.tables[at] = w;
+    };
     if (!bytes[0x29]) {
         b.put8(flags + 0x164, 0, 0x00567930);
         return;
@@ -101,6 +106,7 @@ void LightInstance::writeState(LightBuffers& to, uint16_t row, uint32_t number) 
     if (bytes[0x28] == 0xB) {   // a spot light: the LUT of how it fades to its edge
         b.put8(flags + 0x16C, 1, 0x00567A34);
         b.put32(luts + 0x238, word(0x50), 0x00567A48);
+        keep(0, from[0x50 / 4]);
         b.put8(p.state + 0x19C, bytes[0x2B] & 0xF, 0x00567A54);
         b.put8(p.state + 0x19E, bytes[0x2B] >> 4, 0x00567A60);
         const BchWordFrom& lut = from[0x50 / 4];
@@ -110,6 +116,7 @@ void LightInstance::writeState(LightBuffers& to, uint16_t row, uint32_t number) 
     } else {
         b.put8(flags + 0x16C, 0, 0x00567950);
         b.put32(luts + 0x238, 0, 0x00567960);
+        keep(0, BchWordFrom{});
     }
     if (bytes[0x2A] & 2) {   // it fades with distance: the LUT, and the distances +0x54 to +0x58 brought to 0 to 1
         b.put8(flags + 0x174, 1, 0x00567978);
@@ -119,9 +126,11 @@ void LightInstance::writeState(LightBuffers& to, uint16_t row, uint32_t number) 
         b.put32(p.part + 0x20, float20(albw_f32_bits(scale)), 0x005679DC);
         b.put32(p.part + 0x1C, float20(albw_f32_bits(bias)), 0x00567A18);
         b.put32(luts + 0x258, word(0x4C), 0x00567A2C);
+        keep(8, from[0x4C / 4]);
     } else {
         b.put8(flags + 0x174, 0, 0x00567A78);
         b.put32(luts + 0x258, 0, 0x00567A88);
+        keep(8, BchWordFrom{});
     }
     const bool bit0 = bytes[0x2A] & 1;
     b.put8(p.part + 1, bit0, bit0 ? 0x00567A98 : 0x00567A9C);

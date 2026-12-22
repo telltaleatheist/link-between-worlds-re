@@ -1,7 +1,7 @@
 """The meshes drawn (src/game/graphics/mesh_draw.cpp and render_singleton.cpp's walks; docs/bch.md, "A mesh's drawing") against the
 original: a layer's meshes sorted and drawn one by one (0x00130160, 0x001304F0), on things made up to draw, after the whole start;
 and a mesh's shape written for the GPU (0x00170558), on instances 0x002C2D00 made of the game's own models, after main and the run.
-What a mesh writes of its material (0x001708A0) is not ported: a mesh drawn whole stops there."""
+What it writes of its material before is test_mesh_material.py's."""
 import os
 import random
 import struct
@@ -28,13 +28,12 @@ TITLE = 'World/Environment/TitleLogo.bch'          # four meshes: three rigid of
 BEE = 'World/Actor/Bee.bch'                        # one mesh of four smooth groups, five bones (Archive/ActorCommon.szs)
 FAIRY = 'World/GetItem/GtEvBottleFairy.bch'        # three meshes, one of them rigid of several bones
 WALK_FUNCTIONS = [(0x00130160, 328), (0x001304F0, 380), (0x0048C428, 308), (0x00429F14, 60)]
-SHAPE_FUNCTIONS = [(0x00170328, 80), (0x00170558, 836), (0x005683D0, 968), (0x00568224, 428), (0x005681C0, 100), (0x00568798, 296)]
+SHAPE_FUNCTIONS = [(0x00170558, 836), (0x005683D0, 968), (0x00568224, 428), (0x005681C0, 100), (0x00568798, 296)]
 
 WALK_DEAD = [
     (0x00130198, 'failed'), (0x0013019C, 'held'), (0x001301A0, 'failed'),   # the place is below the count, compared just before
     (0x0048C45C, 'held')]   # twice a number up to half the count is not past it
 SHAPE_DEAD = [(0x0017058C, 'held'), (0x00170628, 'held')]   # the guard is taken when its bit is clear, as just seen
-SHAPE_WAIVE = [(a, 'run') for a in range(0x00170364, 0x00170374, 4)]   # after the material's stop
 
 draw = random.Random(375)
 
@@ -144,7 +143,7 @@ def mesh_shape(c):
     """Meshes with bones and without, after a mesh of the same instance, of another, a thing that is no mesh and nothing; groups that
     are rigid, smooth and neither, of one bone, several, twenty and none, one group a mesh, several and none; with the segments the
     camera sees, none of them, one and all, from either half of the render holder; lists of commands there and not; and a mesh
-    drawn whole up to its material."""
+    in none of the passes asked for."""
     a, r, b = File(BOWA), File(BOWR), File(BEE, 'Archive/ActorCommon.szs')
     bee = lambda *pokes: BASE + ['brec 2 ActorCommon.szs'] + full(BEE, *pokes, dev='a2') + [MADE] + pose(5)
     thing = item(0, 0, 0, 1, 1)
@@ -155,8 +154,6 @@ def mesh_shape(c):
         (BASE + full(TITLE) + [MADE] + pose(8) + shapes(4, ('-', 'm2')), None),
         (BASE + full(FAIRY) + [MADE] + pose(9) + shapes(3), None),
         (bee() + shapes(1, ('-', 'm0')), None),
-        (BASE + full(BOWR) + [MADE, 'vb 168 0', 'mddraw 0 0'], 'notported@1708a0'),
-        (BASE + full(BOWR) + [MADE, 'vb 168 ff', 'vme 0 1 9c 1', 'mddraw 1 3'], 'notported@1708a0'),
         (BASE + full(BOWR) + [MADE, 'vb 168 0', 'mddraw 0 1', 'mddraw 1 ff', 'vb 168 ff', 'vme 0 0 9c 0', 'mddraw 0 3'], None),
     ]
     # BowA's one group made each kind; the bee's four made several
@@ -209,5 +206,5 @@ def mesh_shape(c):
     for flags, at in ((1, 'ours@568440'), (2, 'fault@5685cc')):   # (the rigid ones' room ends at the stack's end)
         more = a.bones(0, flags, *([0, 1] * 10)) + [(a.group(0) + 2, 21)]
         cases.append((BASE + full(BOWA, *more) + [MADE] + pose(2) + begin + ['mdshape 0'], at))
-    startup_run.run(c, 'startup_mesh_shape', [(NORMAL, ops, at) for ops, at in cases], functions=SHAPE_FUNCTIONS, dead=SHAPE_DEAD, waive=SHAPE_WAIVE,
+    startup_run.run(c, 'startup_mesh_shape', [(NORMAL, ops, at) for ops, at in cases], functions=SHAPE_FUNCTIONS, dead=SHAPE_DEAD,
                     start=[BASE + HOLDER + ['brec 2 DungeonWater2.szs'], BASE])

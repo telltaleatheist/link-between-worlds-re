@@ -2834,8 +2834,8 @@ that says it drew is the last mesh drawn from then on, and the next leaves out w
   may also be walked for its meshes above 0xF0 alone.
 - **The order.** The array is sorted by swapping within itself (a heap sort, `0x0048C428`): two meshes with the same key may come out
   in either order, but always in the same one. The lists' sort keeps such meshes as they were.
-- **What draws a mesh** (docs/bch.md, "A mesh's drawing") is its material, `0x001708A0`, then its shape, `0x00170558`. The material isn't
-  ported yet and stops by address.
+- **What draws a mesh** (docs/bch.md, "A mesh's drawing") is its material, `0x001708A0`, then its shape, `0x00170558`. Of the
+  material, what the lights and the uniforms write isn't ported yet and stops by address.
 
 Six kinds of thing draw themselves. Which of them the start needs was measured over 25 saved runs of the original's start. The first scene draws no mesh at all. The title and the file select do, from calc 430 on:
 
@@ -2852,7 +2852,8 @@ Six kinds of thing draw themselves. Which of them the start needs was measured o
 Of a mesh's own drawing three functions never ran there: a mesh with bones and a culling tree (`0x00568224`), lights written there and
 then (`0x00565B8C`) and `0x003CBAE4`. In all, 18,432 of the 21,572 bytes counted are needed for the title.
 
-`startup_meshes_walked` runs the two walks on made-up things to draw, `startup_mesh_shape` the shapes on the game's models.
+`startup_meshes_walked` runs the two walks on made-up things to draw, `startup_mesh_shape` the shapes on the game's models and
+`startup_mesh_material` what they write of their materials.
 
 **The layers drawn** (ALBW-366). Each is drawn over the top screen, over its right eye and over the bottom: `0x001321B8`, `0x001326D8` and
 `0x00132784`, given 0, 1 or 2.
