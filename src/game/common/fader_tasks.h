@@ -78,6 +78,8 @@ public:
     void drawCover(const ScreenDraw&) override;   // +0x6C: 0x003C2184, not ported
     SimpleFader(const sead::TaskFactoryArg& arg, const char* name_, uint32_t address3ds);
     void reset() override { setSteps(m1FC, m200, m204); }   // 0x003C2178
+    // 0x003C2154; 0x003C2160 with the times it is made with: how long the next fades take.
+    void setTimes(int32_t out, int32_t wait, int32_t in) { m1FC = out, m200 = wait, m204 = in; }
     float color[4] = {0.0f, 0.0f, 0.0f, 1.0f};   // +0x1EC: the alpha is the word at 0x006A8B40 (1.0)
     int32_t m1FC = 0x1E;                         // +0x1FC
     int32_t m200 = 2;                            // +0x200

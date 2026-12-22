@@ -4,6 +4,7 @@
 #define ALBW_TESTS_OBJECTS_FIRST_OPS_H
 
 #include <cstdlib>
+#include <cstring>
 #include <string>
 #include <type_traits>
 #include <vector>
@@ -131,23 +132,31 @@ inline std::string heapAt(const sead::Heap* h) { return hx(h ? h->objectAddress3
 inline const sead::Heap* gSceneHeaps[4];
 inline uint32_t gSceneHeapAt[4];
 
-inline uint32_t sceneHeapAddress(const sead::Heap* h) {
-    for (int i = 0; i < 4; ++i)
-        if (h && h == gSceneHeaps[i])
-            return gSceneHeapAt[i];
-    return h ? h->objectAddress3ds : 0;
-}
-
 inline void keepSceneHeaps() {
     const albw::ResourceRoot* const r = albw::ResourceRoot::sInstance;
     if (!r || !r->slots[1].heap)   // closed: what they point at is gone
         return;
     const albw::ResourceSlot* const made[3] = {&r->m1628, &r->m1950, &r->m1C78};
-    for (int i = 0; i < 3; ++i)
-        if (made[i]->heap) {
-            gSceneHeaps[i] = made[i]->heap;
-            gSceneHeapAt[i] = made[i]->heap->objectAddress3ds;
-        }
+    const char* const names[3] = {"Res:Get", "Res:PlayerItem", "Res:LinkAnm2"};
+    // Slot 1 opened again without them leaves the old pointers, and a new heap may lie where one pointed: only a heap in slot 1's
+    // with the right name is read.
+    const sead::ListImpl& live = r->slots[1].heap->children;
+    for (const sead::ListNode* n = live.front(); n != live.end(); n = n->next) {
+        const sead::Heap* const heap = static_cast<const sead::TListNode<sead::Heap>*>(n)->data;
+        for (int i = 0; i < 3; ++i)
+            if (heap == made[i]->heap && std::strcmp(heap->name, names[i]) == 0) {
+                gSceneHeaps[i] = heap;
+                gSceneHeapAt[i] = heap->objectAddress3ds;
+            }
+    }
+}
+
+inline uint32_t sceneHeapAddress(const sead::Heap* h) {
+    keepSceneHeaps();   // the scene's three may have been made since, on the prepare thread
+    for (int i = 0; i < 4; ++i)
+        if (h && h == gSceneHeaps[i])
+            return gSceneHeapAt[i];
+    return h ? h->objectAddress3ds : 0;
 }
 
 inline std::string rootState() {

@@ -16,6 +16,7 @@
 #include "game/common/object_0070a500.h"
 #include "game/common/object_0070b800.h"
 #include "game/common/object_0070b898.h"
+#include "game/common/world_objects.h"
 #include "game/effect/effect_holder.h"
 #include "game/graphics/render_mgr.h"
 #include "game/graphics/render_singleton.h"
@@ -37,9 +38,7 @@ FileSelectParts gFileSelectParts = {
     [](void*) -> TitleLogo* { notPorted(0x0025FCB4); },
     [](TitleLogo*, bool) { notPorted(0x0025F9FC); },
     [](TitleLogo*, int8_t) { notPorted(0x006600C4); },
-    [](void*, TaskFileSelect*) -> FileSelectRoom* { notPorted(0x0029C760); },
-    [](FileSelectRoom*, const Room&) { notPorted(0x0029C430); },
-    [](TaskFileSelect*) { notPorted(0x0029B930); },
+    [](TaskFileSelect*) { notPorted(0x0029B9CC); },
     [](FileSelectCamera*) { notPorted(0x00122C78); },
     [](FileSelectCamera*) { notPorted(0x00122E08); },
     [](TaskFileSelect*) { notPorted(0x0029CC88); },
@@ -236,7 +235,7 @@ TaskFileSelect::TaskFileSelect(const sead::TaskFactoryArg& arg, uint32_t address
     void* const cameraBlock = sead::allocFromCurrentHeap(FileSelectCamera::k3dsSize, sizeof(FileSelectCamera));
     camera = cameraBlock ? new (cameraBlock) FileSelectCamera() : nullptr;
     void* const roomBlock = sead::allocFromCurrentHeap(FileSelectRoom::k3dsSize, sizeof(FileSelectRoom));
-    m138 = roomBlock ? gFileSelectParts.makeRoom(roomBlock, this) : nullptr;
+    m138 = roomBlock ? new (roomBlock) FileSelectRoom(this, sead::Heap::address3ds(roomBlock)) : nullptr;
     EngineSingleton& engine = *EngineSingleton::sInstance;
     engine.m25 = 2;
     Singleton00712588::sInstance->setM16();
@@ -274,7 +273,7 @@ void TaskFileSelect::makeScene() {
         roomE0.m08 = int16_t(albw_ctr::le16(file.head + 8));
         roomE0.m0A = int32_t(albw_ctr::le32(file.head + 8)) < 0 ? 0 : 1;
     }
-    gFileSelectParts.setRoom(room(), roomE0);
+    there(room(), 0x0029C43C).giveEventFlags(roomE0);
 
     sead::LoadedResource* const model = loadModel("Environment/TitleLogo.bch");
     void* const block = sead::allocFromCurrentHeap(TitleLogo::k3dsSize, sizeof(TitleLogo));   // 0x0010BAB4
@@ -283,7 +282,14 @@ void TaskFileSelect::makeScene() {
     cameraFile = loadModel("Environment/TitleCamera.bch");
 }
 
-void TaskFileSelect::enterScene() { gFileSelectParts.enterScene(this); }
+// 0x0029B930
+void TaskFileSelect::enterScene() {
+    SceneTask1E3228::enterScene();
+    Object0070FB60::putAt(kLinkAway, 0);
+    there(room(), 0x0029BD94).giveFlags(roomE0);
+    Object0070B728::connect(Object0070B728::sInstance, listener);
+    gFileSelectParts.startTour(this);
+}
 
 // 0x0029B698
 void TaskFileSelect::calcScene() {

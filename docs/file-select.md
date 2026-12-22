@@ -137,14 +137,16 @@ type information replaces.
 
 ## The room behind
 
+Ported since: docs/title-scene.md, "The room behind", has the states and the pick in full. The camera's tour is not.
+
 The part at +0x138 (0xFC bytes, `0x0029C760`) picks the place, asks for it and changes it. Its states: Sleep, Wait, FadeOut,
 FadeOut2, Change, PreFileChange, FileChange.
 
 - **At the start** it is the place of the last used file, or Hyrule's room 0x11 for a file never played.
 - **On the title** a camera tours it. When the tour ends (3,175 calcs after the fade opens) the scene asks for the main game,
   as above.
-- **In the file select** the end of the tour brings another place, drawn at random from the 27 in the table at `0x00712978`,
-  one not shown lately (`0x0029C0B8`). Ran once.
+- **In the file select** the end of the tour brings another place, drawn at random from one of six short lists, by how
+  far the story is, one not shown lately (`0x0029C0B8`). Ran once.
 - **When the cursor goes to another file** the room changes to that file's place. Ran, with two files never played.
 
 Which flags the place is shown with is ported (docs/stages.md, "The place behind the file select").
@@ -185,7 +187,7 @@ scene's own classes that did not run. Shared code that already has a story is le
 | M3 | The curves an animation is made of, 1 of 2 | 6,732 | 11 | the logo and everything else moves as on the 3DS | each evaluator called on the clips of the player's copy and on made-up ones | K18, K19 |
 | M4 | The curves an animation is made of, 2 of 2 | 7,916 | 6 | the same | the same | M3 |
 | T3 | The 3D logo and the opening's camera | 6,528 | 21 | the logo's opening, and it leaving | the scene from calc 429 to 1100 with A pressed | T1, M1 to M4 |
-| P1 | The room behind: which one, and when it changes | 4,348 | 23 | the place you saved in is behind your file | the part's seven states with the loader answered; the random draw with a fixed seed | T1, L8, L10 |
+| P1 (ported, ALBW-382) | The room behind: which one, and when it changes | 4,348 | 23 | the place you saved in is behind your file | the part's seven states with the loader answered; the random draw with a fixed seed | T1, L8, L10 |
 | P2 | The room's camera tour, and its end | 7,964 | 22 | the camera moves through the room; an untouched title goes on by itself | the tour run whole, and the title left for 3,176 calcs | P1 |
 | **all** | | **108,924** | **392** | | | |
 

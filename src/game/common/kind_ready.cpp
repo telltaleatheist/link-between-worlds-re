@@ -169,40 +169,55 @@ void Object0070C8E0::loadKindModel(int32_t kind) {
     display::RenderMgr::load(display::RenderMgr::sInstance, display::RenderMgr::loadArg(sead::SafeString(path)));
 }
 
+uint8_t* Object00709DF8Part138::slot(uint32_t at) const {
+    if (!SaveData::sInstance)   // FIX (A): docs/fixes.md
+        originalFaults(at, "no save data: a slot of it taken through null");
+    if (m00->slot13C >= 3)   // FIX (A): docs/fixes.md
+        originalFaults(at, "a save slot past the three: the original takes what lies there for one");
+    return SaveData::sInstance->files.slots[m00->slot13C].bytes();
+}
+
+bool Object00709DF8Part138::slotHas(uint32_t bit, uint32_t at) const {
+    return (slot(at)[0x40 + (bit >> 3)] >> (bit & 7) & 1) != 0;
+}
+
+void Object00709DF8Part138::giveLiveFlags(const FileRoomRow& row, uint32_t storyAt, uint32_t ownAt) const {
+    uint32_t flags[32] = {};
+    // the latest part of the story the slot has reached, with every flag before it
+    for (uint16_t id : row.story) {
+        const uint32_t bit = flagBit(id);
+        if (!slotHas(bit, storyAt))
+            continue;
+        for (uint32_t i = 0; i <= bit; ++i)
+            flags[i >> 5] |= 1u << (i & 31);
+        break;
+    }
+    for (uint16_t id : row.own) {
+        const uint32_t bit = flagBit(id);
+        if (slotHas(bit, ownAt))
+            flags[bit >> 5] |= 1u << (bit & 31);
+    }
+    if (Object0070B728* const live = Object0070B728::sInstance)
+        std::memcpy(live->flags, flags, sizeof flags);   // 0x0010E3C4
+}
+
+// 0x0029C430
+void Object00709DF8Part138::giveEventFlags(const Room& room) const {
+    if (!m00)   // FIX (A): docs/fixes.md
+        originalFaults(0x0029C448, "no owner at the first word: its +0x13C read through null");
+    for (const FileRoomRow& row : gameTables().fileRooms)
+        if (row.number == room.number && row.kind == room.kind)
+            giveLiveFlags(row, 0x0029C4C0, 0x0029C51C);
+}
+
 // 0x0029BD88
 void Object00709DF8Part138::giveFlags(const Room& room) {
     if (!m00)   // FIX (A): docs/fixes.md
         originalFaults(0x0029BDA0, "no owner at the first word: its +0x13C read through null");
-    // The chosen slot, for the read at `at`.
-    auto slot = [this](uint32_t at) -> uint8_t* {
-        if (!SaveData::sInstance)   // FIX (A): docs/fixes.md
-            originalFaults(at, "no save data: a slot of it taken through null");
-        if (m00->slot13C >= 3)   // FIX (A): docs/fixes.md
-            originalFaults(at, "a save slot past the three: the original takes what lies there for one");
-        return SaveData::sInstance->files.slots[m00->slot13C].bytes();
-    };
-    auto slotHas = [&slot](uint32_t bit, uint32_t at) { return (slot(at)[0x40 + (bit >> 3)] >> (bit & 7) & 1) != 0; };
-
-    uint32_t flags[32] = {};
-    for (const FileRoomRow& row : gameTables().fileRooms) {
+    for (const FileRoomRow& row : gameTables().fileRooms) {   // each room has one row at most
         if (row.number != room.number || row.kind != room.kind)
             continue;
-        // the latest part of the story the slot has reached, with every flag before it
-        for (uint16_t id : row.story) {
-            const uint32_t bit = flagBit(id);
-            if (!slotHas(bit, 0x0029BE18))
-                continue;
-            for (uint32_t i = 0; i <= bit; ++i)
-                flags[i >> 5] |= 1u << (i & 31);
-            break;
-        }
-        for (uint16_t id : row.own) {
-            const uint32_t bit = flagBit(id);
-            if (slotHas(bit, 0x0029BE74))
-                flags[bit >> 5] |= 1u << (bit & 31);
-        }
-        if (Object0070B728* const live = Object0070B728::sInstance)
-            std::memcpy(live->flags, flags, sizeof flags);   // 0x0010E3C4
+        giveLiveFlags(row, 0x0029BE18, 0x0029BE74);
         Object0070C8E0* const map = Object0070C8E0::sInstance;
         if (map)
             map->clearFlags11C();

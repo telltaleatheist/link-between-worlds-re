@@ -3,6 +3,7 @@
 
 #include <new>
 
+#include "crt/arm_arith.h"
 #include "game/app/app_framework.h"
 #include "game/app/engine_singleton.h"
 #include "game/common/not_ported.h"
@@ -84,6 +85,68 @@ void FaderSet::endFrame() {
         if (fader->m1E9 != 0)
             fader->frameEnded();
     }
+}
+
+// 0x003673F4; a frame's part is the word at 0x0036745C.
+ScreenCover::ScreenCover(HeapNullOption option, uint32_t address3ds) : IDisposer(nullptr, option, address3ds) {
+    m10 = 0x1E;
+    m12 = 2;
+    m17 = 3;
+    inStep = outStep = albw_f32_from_bits(0x3D088889);   // 1/30
+}
+
+// 0x0036746C. FIX (A): with no set the original reads its list through null.
+ScreenCover::~ScreenCover() {
+    if (!FaderSet::sInstance)
+        originalFaults(0x0036748C, "no fader set: its list read through null");
+    sead::ListImpl& list = FaderSet::sInstance->list;
+    if (list.indexOf(&node) >= 0)
+        list.erase(&node);
+}
+
+// 0x0036720C. FIX (A): as above.
+void ScreenCover::start(uint32_t in, uint32_t hold, uint32_t out, uint32_t color_, uint8_t screens, bool add) {
+    m17 = screens;
+    m10 = uint16_t(in);
+    m12 = uint16_t(hold);
+    m14 = uint16_t(out);
+    if (color_ <= kGray) {
+        const float shade = color_ == kBlack ? 0.0f : color_ == kWhite ? 1.0f : 0.91f;
+        color[0] = color[1] = color[2] = shade;
+        color[3] = 0.0f;
+    }
+    inStep = in == 0 ? 0.0f : 1.0f / float(in);
+    outStep = out == 0 ? 0.0f : 1.0f / float(out);
+    if (!add)
+        return;
+    if (!FaderSet::sInstance)
+        originalFaults(0x003672D8, "no fader set: its list read through null");
+    sead::ListImpl& list = FaderSet::sInstance->list;
+    if (list.indexOf(&node) < 0)
+        list.pushBack(&node);
+}
+
+// 0x00367328
+bool ScreenCover::finished() {
+    if (paused)
+        return false;
+    if (m10 != 0) {
+        --m10;
+        color[3] = albw_vfp_mls(1.0f, float(m10), inStep);
+        if (m10 == 0)
+            covered();
+    } else if (m12 != 0) {
+        --m12;
+        color[3] = 1.0f;
+    } else if (m14 != 0) {
+        --m14;
+        color[3] = float(m14) * outStep;
+        if (m14 == 0) {
+            ended();
+            return true;
+        }
+    }
+    return false;
 }
 
 // 0x00520A8C

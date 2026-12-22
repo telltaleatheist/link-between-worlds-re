@@ -711,8 +711,8 @@ What the task does, through its base:
 
 **Where it stops.** The whole start runs the scene until it asks for the next one and tells the sound system (docs/sound.md,
 "A scene change"). The next scene's fader ("BootLoadFader") then fades out over 31 frames, the first scene goes with everything it made
-(docs/first-scene.md, "The scene goes"), and the title is made on the next frame, up to the place behind it (`0x0029C760`;
-docs/title-scene.md, "Where it stops"). A scene that formats the archive because its description is wrong empties the
+(docs/first-scene.md, "The scene goes"), and the title is made on the next frame, up to the first thing its prepare asks of the world
+(`0x004C8C3C`; docs/title-scene.md, "Where it stops"). A scene that formats the archive because its description is wrong empties the
 StreetPass box after the format (`0x00152220`, docs/streetpass.md) and goes on.
 
 The tests: `startup_first_scene` compares the task as it is made and the request; `startup_first_scene_slots` the prepare,

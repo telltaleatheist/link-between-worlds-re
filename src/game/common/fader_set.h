@@ -5,6 +5,7 @@
 
 #include <cstdint>
 
+#include "game/sead/disposer.h"
 #include "game/sead/list.h"
 #include "game/sead/singleton.h"
 
@@ -20,7 +21,7 @@ namespace display {
 class Viewport;
 }
 
-// An entry of the set's list (its node at +0x30). Which classes the game puts there: not checked; nothing ported does.
+// An entry of the set's list (its node at +0x30). ScreenCover puts itself there; whether other classes do is not checked.
 class FaderSetEntry {
 public:
     virtual ~FaderSetEntry() = default;
@@ -30,6 +31,31 @@ public:
     uint8_t m17 = 0;               // +0x17: bit 0 and bit 1, the two halves of a cover
     float color[4] = {};           // +0x20: what the cover is drawn in
     sead::TListNode<FaderSetEntry> node{this};   // +0x30
+};
+
+// A color laid over the screens and taken away again (0x38 bytes, vtable 0x006E4A50): it comes in, holds and goes, each for a
+// number of frames. The binary has no name for it; ours.
+class ScreenCover : public sead::IDisposer, public FaderSetEntry {
+public:
+    static constexpr uint32_t k3dsSize = 0x38;
+    enum Color : uint32_t { kBlack, kWhite, kGray };   // kGray is 0.91 of white
+
+    ScreenCover(HeapNullOption option, uint32_t address3ds);   // 0x003673F4
+    ~ScreenCover() override;                                   // 0x0036746C: off the set's list when it is on it
+
+    // 0x0036720C: in over `in` frames, held for `hold`, out over `out`, in the color `color` (any other keeps the one it has),
+    // over the screens whose bits `screens` has (+0x17). With `add` it joins the set's list, unless it is on it.
+    void start(uint32_t in, uint32_t hold, uint32_t out, uint32_t color, uint8_t screens, bool add);
+    // Slot +0x08, 0x00367328: a frame of it. True as its last one ends.
+    bool finished() override;
+    virtual void covered() {}   // slot +0x0C (0x00367324): all in
+    virtual void ended() {}     // slot +0x10 (0x003673F0): all gone
+
+    // +0x10 and +0x12 are the frames left of coming in and of holding.
+    uint16_t m14 = 0x1E;        // +0x14: and of going
+    uint8_t paused = 0;         // +0x16: set, it stays as it is
+    float inStep = 0.0f;        // +0x18: a frame's part of coming in (0 for none)
+    float outStep = 0.0f;       // +0x1C: and of going
 };
 
 // Which screen is drawn, for what draws over it (8 bytes).

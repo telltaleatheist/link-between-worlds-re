@@ -225,6 +225,12 @@ void Object006E62DC::step() {
     flags = uint16_t(onStairs ? flags | kPlaced | kMoved : (flags | kPlaced) & ~kMoved);
 }
 
+// 0x003879AC
+void Object006E62DC::putFrom(const float link[3]) {
+    for (int i = 0; i < 3; ++i)
+        places[0][i] = way[i] * distance + link[i];
+}
+
 // 0x00387CE4
 void Object006E62DC::readFollow() {
     distance = follow == 1 ? 0.0f : 4.8f;

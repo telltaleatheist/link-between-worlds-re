@@ -164,6 +164,8 @@ address	upstream_source	left_out	ours	story
 0012E00C	src/work8/lead/matched_1020/0012E00C.cpp	yes	src/game/common/object_0070b800.cpp	ALBW-351
 0012E60C	src/work8/lead/matched_1020/0012E60C_replace_pragma1126.c	yes	src/game/common/object_0070b800.cpp	ALBW-345
 0012E6EC	src/work7/gpt15/variants/0012E6EC/v0.cpp	yes	src/game/common/object_0070b800.cpp	ALBW-350
+0012E708	src/work7/gpt23/func_0012E708.cpp	yes	src/game/common/object_0070b800.cpp	ALBW-382
+0012E794	src/work7/gpt23/func_0012E794.cpp	yes	src/game/common/object_0070b800.cpp	ALBW-382
 0012E7BC	src/work7/gpt15/variants/0012E7BC/v0.cpp	yes	src/game/common/object_0070b800.cpp	ALBW-334
 0012E7EC	src/work8/lead/matched_1020/0012E7EC_replace_pragma1126.c	yes	src/game/effect/effect_holder.cpp	ALBW-368
 0012E85C	src/work7/gpt15/variants/0012E85C/v0.cpp	yes	src/game/common/object_0070b800.cpp	ALBW-334
@@ -285,6 +287,8 @@ address	upstream_source	left_out	ours	story
 001DB504	src/work5/agent6/func_001DB504.cpp	no	src/game/effect/effect_system.h	ALBW-155
 001DB5B4	src/work5/agent6/func_001DB5B4.cpp	yes	src/game/player/action_items.cpp	ALBW-232
 001DBC94	src/work8/lead/matched_1020/001DBC94.cpp	yes	src/game/common/world_objects.cpp	ALBW-345
+001DBE44	src/work8/lead/matched_1020/001DBE44_replace_prov1.cpp	yes	src/game/common/world_objects.cpp	ALBW-382
+001DBE4C	src/work5/agent6/func_001DBE4C.cpp	yes	src/game/common/world_objects.cpp	ALBW-382
 001DD0C0	src/work8/lead/matched_1020/001DD0C0_replace_prov1.cpp	yes	src/game/graphics/area_change.cpp	ALBW-355
 001DD0C8	src/work8/lead/matched_1020/001DD0C8_replace_prov1.cpp	yes	src/game/graphics/area_change.cpp	ALBW-355
 001DF478	src/work8/lead/matched_1020/001DF478_replace_prov1.cpp	yes	src/game/app/save_data.cpp	ALBW-162
@@ -331,6 +335,7 @@ address	upstream_source	left_out	ours	story
 001E5810	src/work4/agent2/b5/func_001E5810.cpp	yes	src/game/common/actor_queue.cpp	ALBW-327
 001E5B00	src/work4/agent2/b5/func_001E5B00.cpp	yes	src/game/common/actors_start.cpp	ALBW-337
 001E6720	src/work4/agent5/b6/func_001E6720.cpp	yes	src/game/player/action_talk.cpp	ALBW-244
+001FE81C	src/work5/agent7/func_001FE81C.cpp	yes	src/game/common/object_00709df8.h	ALBW-382
 002313DC	src/work8/lead/matched_1020/002313DC_replace_retype.cpp	yes	src/game/common/layout_holder.cpp	ALBW-308
 00231448	src/work7/gpt16/func_00231448.cpp	yes	src/game/common/layout_holder.cpp	ALBW-302
 00231524	src/work8/lead/matched_1020/00231524.c	yes	src/game/common/layout_holder.cpp	ALBW-302
@@ -493,7 +498,18 @@ address	upstream_source	left_out	ours	story
 00297A7C	src/work8/lead/matched_1020/00297A7C_replace_pragma1126.c	yes	src/game/app/streetpass.cpp	ALBW-369
 00297AD8	src/work8/lead/matched_1020/00297AD8_replace_drafter_1211.cpp	yes	src/game/app/engine_singleton.cpp	ALBW-137
 0029B8D0	src/work7/ds3/func_0029B8D0.cpp	yes	src/game/common/file_select.cpp	ALBW-345
+0029B930	src/work8/lead/matched_1020/0029B930.cpp	yes	src/game/common/file_select.cpp	ALBW-382
 0029B99C	src/work8/lead/matched_1020/0029B99C_replace_weak2tmpl_1127.cpp	yes	src/game/common/file_select.cpp	ALBW-345
+0029BCE4	src/work8/lead/matched_1020/0029BCE4_replace_weak2tmpl_1127.cpp	yes	src/game/common/file_select_room.cpp	ALBW-382
+0029BD08	src/work8/lead/matched_1020/0029BD08_replace_weak2tmpl_1127.cpp	yes	src/game/common/file_select_room.cpp	ALBW-382
+0029BF74	src/work8/lead/matched_1020/0029BF74_replace_weak2tmpl_1127.cpp	yes	src/game/common/file_select_room.cpp	ALBW-382
+0029BFA8	src/work8/lead/matched_1020/0029BFA8_replace_weak2tmpl_1127.cpp	yes	src/game/common/file_select_room.cpp	ALBW-382
+0029BFC8	src/work8/lead/matched_1020/0029BFC8_replace_pragma1126.c	yes	src/game/common/file_select_room.cpp	ALBW-382
+0029C0A8	src/work7/gpt17/func_0029C0A8.cpp	yes	src/game/common/file_select_room.cpp	ALBW-382
+0029C3C4	src/work5/templater/gen/func_0029C3C4.cpp	yes	src/game/common/file_select_room.cpp	ALBW-382
+0029C3D8	src/work8/lead/matched_1020/0029C3D8_replace_weak2tmpl_1127.cpp	yes	src/game/common/file_select_room.cpp	ALBW-382
+0029C420	src/work7/gpt17/func_0029C0A8.cpp	yes	src/game/common/file_select_room.cpp	ALBW-382
+0029C594	src/work7/gpt17/func_0029C594.cpp	yes	src/game/common/file_select_room.cpp	ALBW-382
 0029CBF8	src/work7/ds3/func_0029CBF8.cpp	yes	src/game/common/file_select.cpp	ALBW-345
 0029CC38	src/work8/lead/matched_1020/0029CC38_replace_weak2tmpl_1127.cpp	yes	src/game/common/file_select.cpp	ALBW-345
 0029D0DC	src/work7/ds7/hid_empty.cpp	no	src/game/common/file_select.h	ALBW-345
@@ -646,6 +662,7 @@ address	upstream_source	left_out	ours	story
 0036613C	src/work7/gpt18/func_0036613C.cpp	yes	src/game/player/action_items.cpp	ALBW-232
 003665B4	src/work7/gpt18/func_003665B4.cpp	yes	src/game/player/action_items.cpp	ALBW-232
 003665D4	src/work8/lead/matched_1020/003665D4.cpp	yes	src/game/player/action_items.cpp	ALBW-232
+00367328	src/work8/lead/matched_1020/00367328_replace_pragma1126.c	yes	src/game/common/fader_set.cpp	ALBW-382
 0036FA1C	src/work7/gpt18/func_0036FA1C.cpp	yes	src/game/common/follow_view.cpp	ALBW-356
 003704C8	src/work8/lead/matched_1020/003704C8.cpp	yes	src/game/common/follow_view.cpp	ALBW-356
 00370608	src/work8/lead/matched_1020/00370608_replace_tools3_1127.cpp	yes	src/game/app/streetpass.cpp	ALBW-299
@@ -1404,6 +1421,7 @@ address	upstream_source	left_out	ours	story
 0051C84C	src/work8/lead/matched_1020/0051C84C_replace_pragma1126.c	yes	src/game/common/world_objects.cpp	ALBW-345
 0051D134	src/work7/ds6/func_0051D134.cpp	yes	src/game/common/float_leaves.cpp	ALBW-232
 0051D588	src/work8/lead/matched_1020/0051D588.c	yes	src/game/actor/actor.cpp	ALBW-337
+0051D5CC	src/work7/gpt28/func_0051D5CC.cpp	yes	src/game/common/file_select_room.cpp	ALBW-382
 0051E300	src/work7/ds6/func_0051E300.cpp	yes	src/game/common/object_0070b800.cpp	ALBW-302
 0051E4EC	src/work7/gpt28/func_0051E4EC.cpp	yes	src/game/common/object_0070b800.cpp	ALBW-341
 0051E548	src/work7/gpt28/func_0051E548.cpp	yes	src/game/common/object_0070b800.cpp	ALBW-334
@@ -1816,6 +1834,7 @@ address	upstream_source	left_out	ours	story
 0065888C	src/work8/opus_fam/a1/006563C8.cpp	no	src/game/common/state_mgr.h	ALBW-311
 00661C18	src/work8/lead/matched_1020/00661C18_replace_weak2tmpl_1127.cpp	yes	src/game/common/state_mgr.h	ALBW-345
 00663BDC	src/work8/opus_fam/a1/006563C8.cpp	no	src/game/common/state_mgr.h	ALBW-216
+0066BD18	src/work8/lead/matched_1020/0066BD18_replace_weak2tmpl_1127.cpp	yes	src/game/common/state_mgr.h	ALBW-382
 0066C19C	src/work8/opus_fam/a1/006563C8.cpp	no	src/game/common/state_mgr.h	ALBW-308
 0066C748	src/work8/opus_fam/a1/006563C8.cpp	no	src/game/common/state_mgr.h	ALBW-308
 0066D544	src/work8/lead/matched_1020/0066D544_replace_weak2tmpl_1127.cpp	yes	src/game/common/state_mgr.h	ALBW-347

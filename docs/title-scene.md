@@ -2,14 +2,15 @@
 
 The scene after the first one is the title screen and the file select in one task, "TaskFileSelect" (made by
 `0x00688340`, constructor `0x0029D43C`, 0x158 bytes). It is ported in `src/game/common/file_select.cpp`: the task, its
-states, and the holder of its seven screens (`0x007142B0`), with the title's three screens ("The title's screens"). The
-file select's four screens, the 3D logo, the camera and the place behind are functions of their own that are not ported,
-listed at the end; the scene calls them through one table, `gFileSelectParts`.
+states, and the holder of its seven screens (`0x007142B0`), with the title's three screens ("The title's screens"); and in
+`file_select_room.cpp` which room is behind it and when it changes ("The room behind"). The file select's four screens, the 3D
+logo and the camera of the room behind are functions of their own that are not ported, listed at the end; the scene calls them
+through one table, `gFileSelectParts`.
 
 ## The scene itself
 
 The states are at +0xBC, changed by `0x00661C18`. A frame (`0x0029B698`) looks at the buttons first, then steps the
-logo, the state, and from state 1 on the camera and the place behind.
+logo, the state, and from state 1 on the camera and the room behind.
 
 | state | name in the code | what happens | goes on when |
 |---|---|---|---|
@@ -17,19 +18,64 @@ logo, the state, and from state 1 on the camera and the place behind.
 | 1 | cState_TriForce | BGM_TITLE starts over 60 frames; the 3D logo plays its opening, and once it says so (+0x195) the flat logo comes in | the flat logo is in place (`0x0054743C`), or a button |
 | 2 | cState_Wait | the title and the "press a button" line play | a button |
 | 3 | cState_LogoFadeOut | both logos and the line leave | the 3D logo is asleep |
-| 4 | cState_FileSelect | the file select (`0x0029B930`, not ported) | |
+| 4 | cState_FileSelect | the file select (`0x0029CC88`, not ported) | |
 
 - **What counts as a button:** A, B, X, Y and Start (mask 0x81B, bits 0x1, 0x2, 0x8, 0x10 and 0x800), or a touch
   (bit 1 of the pointer's flags), on the frame it goes down. The other bits do nothing.
 - **A button in state 0 or 1 skips the opening**: the logo is moved to its end and the state is 2. A second one goes on.
 - **While a fader runs (`0x00520B48`) buttons are not looked at**, in any state. The states go on.
-- **State 1 can end by itself, state 2 can't.** Left alone, the title is ended by the place behind: when its camera's
+- **State 1 can end by itself, state 2 can't.** Left alone, the title is ended by the room behind: when its camera's
   path is over, it asks for TaskMainGame (`0x0014AA1C`), and the scene is left like any other.
 - **Leaving** (`0x0029B8D0`): the camera goes, the screen capture is dropped at once, and each of the file select's four
   screens that is not hidden is hidden at once (`0x001B6B38`).
 
 The base class (`0x001E3228`) is the scenes that have a world: its prepare, enter, frame and exit call the scene's own
-in between, and they make, step and drop the world.
+in between, and they make, step and drop the world. This scene's own enter (`0x0029B930`) puts Link out of the way, gives the
+flags of the room shown, has the scene told as events start and end, and starts the camera's tour (`0x0029B9CC`, not ported).
+
+## The room behind
+
+The part at +0x138 of the scene (0xFC bytes, made by `0x0029C760`; `src/game/common/file_select_room.cpp`) says which room is behind
+the title and the files, asks for it and changes it. The scene steps it after its own state, from state 1 on.
+
+| state | name in the code | what happens | goes on when |
+|---|---|---|---|
+| 0 | cState_Sleep | nothing | the scene is past its state 0 |
+| 1 | cState_Wait | the camera tours the room | the tour is over (below) |
+| 2 | cState_FadeOut | the next room is picked; the screen's picture is taken and laid over it | the state's fourth frame: the new room's flags are given, then Change |
+| 3 | cState_FadeOut2 | the picture alone, the room as it is | the fourth frame, then Change. Nothing found enters it |
+| 4 | cState_Change | the room is asked for (the scene's +0x144) | three frames, and the world is not on its way any more (+0x60 of `0x00709DF8`): the camera starts anew and the picture fades, unless a file is chosen (step 4 on); then Wait |
+| 5 | cState_PreFileChange | a gray cover (0.91 of white) comes in over the top screen in 20 frames. The file select's own frame enters it (`0x0029CC88`) | the cover is all in, before its last frame of holding: it is held there and the flags are given, then FileChange |
+| 6 | cState_FileChange | the room is asked for | as Change, but it is the cover that is let go; the rooms shown so far are forgotten but for this one |
+
+**The end of the tour** (`0x0029C5C8`), when the camera is at the end of its path or past it:
+
+- with a file chosen (the scene's step 4 on) the same tour starts again;
+- with the files on the screen another room is picked;
+- on the title, the main game is asked for at kind 8, number 9, with the black fader, which goes out over 120 frames this once
+  instead of 30. The tour starts again when that was taken, so the camera does not stand still while the screen goes black.
+
+**The pick** (`0x0029C0B8`). Six lists of rooms, one for each part of the story: the latest of five event flags the chosen file has
+says which. The table at `0x006A4A88` has the counts and flags (read from code.bin); the rooms are written by the static
+initializer `0x005CAAD4`. They are fewer than the 27 rooms with flags of their own (docs/stages.md): kinds and numbers in hex.
+
+| from the event flag | rooms (kind, number) |
+|---|---|
+| the start | 0,11 0,1A |
+| 0x69 | 0,11 0,1A 0,14 |
+| 0xD2 | 0,11 0,1A |
+| 0x134 | 0,11 0,18 0,14 0,F |
+| 0x19A | 0,11 0,18 0,14 0,D 0,1 0,6 0,F |
+| 0x1FE | 0,11 1,11 0,18 0,14 0,D 0,1 0,6 0,F |
+
+A room is drawn, and turned down when it is among the last ten shown. The game numbers the rooms in a ring and takes the drawn number
+out before it draws again, as if to never draw one twice. But it uses the drawn place itself as the room's, not the number that
+lies there, so each room turned down leaves the *last* of the list out of the next draw instead. A room late in the list can
+only come early in the draw, and the draw can run out with a room not shown yet. When it runs out, all that were shown are
+forgotten and any room but the present one is drawn. Ours does the same.
+
+**Link** is put at (1000, 1000, 1000) as the scene and state 1 are entered (`0x001DBE44`), far from any room, and the lights that
+follow him are moved along (`0x003879AC`).
 
 ## The title's screens
 
@@ -53,7 +99,7 @@ animations, as each constructor hands them out:
 ## A file handed out
 
 A save slot is not what the game plays from: `0x004C3A70` copies its parts to the objects that keep them while playing.
-The title does this for the file used last, as soon as the scene is prepared, so the place behind it can look as the
+The title does this for the file used last, as soon as the scene is prepared, so the room behind it can look as the
 player left it.
 
 - Nothing is handed out before the saves are read, with no StreetPass manager, or with no game object at `0x00709DF8`.
@@ -65,17 +111,17 @@ player left it.
 
 ## Where it stops
 
-In the program the scene stops in its constructor, at `0x0029C760`: the place behind it. Past that, the next stops are
-`0x004C8C3C`, the first thing its base's prepare calls for the world, and in the scene's own prepare the file select's
-screens and `0x0019CDBC`, StreetPass's part of a file handed out. The tests answer the calls below and go on past them.
+The scene is made whole. Its first stop is `0x004C8C3C`, the first thing its base's prepare calls for the world; next is
+`0x00271494`, the first of those inside the world's making; past them, in the scene's own prepare, the file select's screens and `0x0019CDBC`, StreetPass's part of a file handed out; and as it is
+entered, `0x0029B9CC`, the camera's tour. The tests answer the calls below and go on past them.
 
 | what | addresses |
 |---|---|
 | the file select's frame, file and guide screens | `0x0045E644`, `0x00475CC4`, `0x0045020C` |
 | the list's buttons, `draw`, handlers and slots (docs/file-select.md) | `0x00474FCC`, `0x00481F98`, `0x00482360`, `0x00482800` and more |
 | the 3D logo | `0x0025FCB4`, `0x0025F9FC`, `0x006600C4` |
-| the place behind and the camera | `0x0029C760`, `0x0029C430`, `0x00122C78`, `0x00122E08`, `0x0029CC88` |
-| the file select's steps | `0x0029B930` |
+| the camera of the room behind | `0x0029B9CC` (its tour started), `0x00122C78` (a frame of it), `0x00122E08` (let go) |
+| the file select's steps | `0x0029CC88` |
 | the world | `0x004C8C3C`, `0x004EFB10`, `0x004EF418`; and the stops inside the making of the world (docs/world-frame.md) |
 | a file handed out | `0x0019CDBC` (StreetPass), `0x00320DB0` (the file's name), `0x004C6A78` (StreetPass at play), `0x002554A0` (the flags in the main game) |
 | never reached | `0x002DFC88` (the holder of the screens deleted) |
@@ -83,5 +129,5 @@ screens and `0x0019CDBC`, StreetPass's part of a file handed out. The tests answ
 `startup_scene_change` has the title made by the task manager as the first scene goes (docs/first-scene.md, "The scene goes"), with
 these answered.
 
-Not checked: the file select's other screens and buttons, the logo and the place behind; the tests' stand-ins only record what they
-are told. The world around the scene is the real one, made, compared and left. Nothing here has been drawn: the title's screens are compared by their memory, animations and panes.
+Not checked: the file select's other screens and buttons, the logo and the room behind's camera; the tests' stand-ins only record what they
+are told, and `title_room` sets the camera's path and the world's way by hand. The world around the scene is the real one, made, compared and left. Nothing here has been drawn: the title's screens are compared by their memory, animations and panes.

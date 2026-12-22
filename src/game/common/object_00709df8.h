@@ -42,17 +42,30 @@ public:
     uint8_t m169 = 0;                       // +0x169
 };
 
+struct FileRoomRow;
 struct Object00709DF8Part14;
 
-// The object at +0x14's +0x138 (what it is has not been traced; its first word leads back to the object that keeps it).
+// The object at +0x14's +0x138: the room behind the file select (FileSelectRoom, file_select.h). Its first word leads back to
+// the scene that keeps it.
 struct Object00709DF8Part138 {
     // 0x0029BD88: the story's flags as the room `room` is shown behind the file select for the save slot at +0x13C of its
     // owner: made up from the slot's own and the game's table (GameTables::fileRooms) into the live ones, with a few of
     // the kind's own flags (+0x11C's); then the slot's StreetPass part given to the StreetPass manager there is.
     // docs/stages.md, "The place behind the file select".
     void giveFlags(const Room& room);
+    // 0x0029C430: the live event flags alone, made up the same way.
+    void giveEventFlags(const Room& room) const;
 
     Object00709DF8Part14* m00 = nullptr;   // +0x00
+
+protected:
+    // The save slot at +0x13C of the owner, and whether it has the event flag of `bit` (flagBit), for the read at `at`.
+    uint8_t* slot(uint32_t at) const;
+    bool slotHas(uint32_t bit, uint32_t at) const;
+
+private:
+    // Inlined in both: the live event flags as `row`'s place is shown with them. The slot is read at `storyAt` and `ownAt`.
+    void giveLiveFlags(const FileRoomRow& row, uint32_t storyAt, uint32_t ownAt) const;
 };
 
 // The scene the world is made for, as the world reads it.

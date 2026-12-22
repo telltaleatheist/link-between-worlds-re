@@ -3,9 +3,9 @@ answered on both sides; title_ops.h is our side. One op, 'rtitle' and a verb; nu
 
   clear              the save data's 32 entries cleared
   on                 from now on those functions (file_select.h's FileSelectParts) are answered: each call is noted with its
-                     arguments. The file select's four screens they make are nodes of the interface's with nothing of their own, whose
+                     arguments. Link's object and his Player are the test's, clear. The file select's four screens they make are nodes of the interface's with nothing of their own, whose
                      animations are, in the order they are made, those of the first holder 'ranim hold' made, and whose
-                     holder is the second; the 3D logo's two slots, and the room's one state, are noted too. The world is
+                     holder is the second; the 3D logo's two slots are noted too. The world is
                      the real one: world_read.py answers what its making calls
   pass v             a StreetPass manager that notes what it is given (1), or none (0); 2: the game's own does, for the rest
                      of the case
@@ -17,6 +17,16 @@ answered on both sides; title_ops.h is our side. One op, 'rtitle' and a verb; nu
   to i / exec i      its machine to state i (0x00661C18); its state i's frame handler
   change a b how     the same from state a to b on a machine made up: with an n, b has no enter handler; with an x, a has an
                      exit handler, noted with its argument; with an l, a logger is set
+  rto s / rchange a b how   the same of the room behind's machine (0x0066BD18)
+  rexec s n          the room behind's state s's frame handler, n frames in
+  place k n          0x0029C430 with the room n of kind k
+  cover i h o c s a  0x0036720C on the room's cover: frames in, held and out, color, screens, and whether it joins the list
+  coverframe n       n frames of it (0x00367328), each one's answer
+  covergone          it destroyed (0x0036746C): the set's list's count after
+  grab v / fadeaway  0x0012E708 with v; 0x0012E794
+  putlink x y z a    0x001DBE44: Link at that place (floats' bits), turned by a
+  again              0x00122670 on the camera
+  listen             0x004CDA94 with the task's listener
   event              its listener put in an event that is then told, and taken out
   gone v             the task destroyed (0x0029D990), its listener in an event (1), only said to be in one (2) or not: the event's count before and after
   give / set i       the save data's 0x004C3DF4; 0x004C38B0 with i
@@ -55,17 +65,17 @@ import startup_scene
 OPS = ('rtitle',)
 AT = arm_original.HEAP + 0x1E8000   # clear of the other modules' areas
 SIZE = 0x3000
-CODE, LOGO_VT, ROOM_TABLE, CLASS, PASS, PASS_VT, EVENT, PLAY = (
-    AT + 0x100, AT + 0x200, AT + 0x280, AT + 0x2C0, AT + 0x300, AT + 0x320, AT + 0x340, AT + 0x380)
+CODE, LOGO_VT, PATH, PASS, PASS_VT, EVENT, PLAY = (
+    AT + 0x100, AT + 0x200, AT + 0x280, AT + 0x300, AT + 0x320, AT + 0x340, AT + 0x380)
 PART, ORDER, OTHER, PLAYING = AT + 0x500, AT + 0x600, AT + 0xA00, AT + 0xE00
 KINDS, KIND = arm_original.HEAP + 0x1D8000, 0x16C   # the object at 0x0070C8E0: 0x40 kinds from +0x44
-LOGO_SETUP, LOGO_STEP, ROOM_STEP, MADE_NODE, EXITED = (CODE + 0x10 * i for i in range(5))
+LOGO_SETUP, LOGO_STEP, MADE_NODE, EXITED = (CODE + 0x10 * i for i in range(4))
 LOGGER = AT + 0x3C0   # 0x40 bytes: a logger with nothing to tell
-BUTTON_NAME = AT + 0x2100   # a SafeString of the file button's layout's name, its text after it
+BUTTON_NAME = AT + 0x2C00   # a SafeString of the file button's layout's name, its text after it
 BUTTON_MADE, LIST_ENTER, LIST_EXIT = (CODE + 0x10 * i for i in range(5, 8))
 FACTORY, CHANGE, GONE, GIVE, SET, HAND, DROP = (0x00688340, 0x00661C18, 0x0029D990, 0x004C3DF4, 0x004C38B0, 0x004C3A70,
                                                 0x0012E60C)
-FINISH, END, REQUEST, MAKE_NODE, MIDDLE_ENTER, MIDDLE_SCENE = (0x001B6B38, 0x00231340, 0x0014AA1C, 0x004B9A10, 0x001E3134,
+FINISH, END, MAKE_NODE, MIDDLE_ENTER, MIDDLE_SCENE = (0x001B6B38, 0x00231340, 0x004B9A10, 0x001E3134,
                                                                0x001E3168)
 MAKE_SCREENS = 0x002DFDA8
 # The title's three screens: their constructors and sizes, and their nodes' vtables.
@@ -73,12 +83,16 @@ TITLE_SCREENS = ((0x00487038, 0x8C), (0x00489264, 0x88), (0x00486EE8, 0x8C))
 TITLE_NODES = (0x006F4070, 0x006F4328, 0x006F400C)
 GET_RESOURCE, RING = 0x626C7974, 0x0070B898
 NAME = AT + 0x2000   # a file's name, for the ring
+LINK, PLAYER, PLACE, AREAS, AREA_PTRS, AREA_OBJECTS = (AT + 0x2100, AT + 0x2140, AT + 0x2600, AT + 0x2640, AT + 0x2700, AT + 0x2740)
+(CHANGE_ROOM, GIVE_EVENTS, COVER, COVER_FRAME, COVER_GONE, GRAB, FADE_AWAY, PUT_LINK, LISTEN, ROOM_LISTS) = (
+    0x0066BD18, 0x0029C430, 0x0036720C, 0x00367328, 0x0036746C, 0x0012E708, 0x0012E794, 0x001DBE44, 0x004CDA94, 0x005CAAD4)
+MAKE_ROOM, FLAG_BIT, RESTART, LET_GO = 0x0029C760, 0x00120B44, 0x00122670, 0x0010F1F8
+LINK_PTR, LIGHTS, RANDOM = 0x0070FB60, 0x0070BB18, 0x00715388
 TAKE_ORDER, FRAME, NEW, MAKE_LOCK, MAKE_TREE_NODE, ATTACH_CHILD = (0x0051C84C, 0x0012E878, 0x0010BAB4, 0x0010B830, 0x001096AC,
                                                                   0x00490A18)
 # 'attach': each node's lock (0, 1, or 2 none) and the node it is put under, in order: a tree of six put under another
 # lock's node; then two with no lock.
 ATTACHED = ((0, None), (0, 0), (0, 0), (0, 0), (0, 1), (0, 1), (0, 2), (1, None), (1, 7), (2, None), (2, 9))
-PLAY_FACTORY = 0x00688254
 ENGINE, SMALL, RENDER, SAVE, INPUT, UI, FADERS, HOLDER = (0x00712468, 0x00712588, 0x0070B960, 0x00711DE8, 0x007124F0,
                                                           0x0070B800, 0x00712450, 0x007142B0)
 WORLD_PTR, A500, STREET, EFFECTS = 0x00709DF8, 0x0070A500, 0x00709EC0, 0x0070A518
@@ -94,7 +108,7 @@ LIST, LIST_SIZE, LOAD_LAYOUT = 0x0045BB5C, 0x238, 0x0016739C
 # What the list does once it comes in: its own slots, and its states' handlers (file_select_list.h).
 LIST_STOPS = (0x0045B450, 0x00456D70, 0x00456C90, 0x0045B640, 0x0045737C)
 CALLS = (0x004C8C3C, 0x004EFB10, 0x004EF418, 0x0025FCB4, 0x0025F9FC,
-         0x006600C4, 0x0029C760, 0x0029C430, 0x0029B930, 0x00122C78, 0x00122E08, 0x0029CC88, 0x00320DB0)
+         0x006600C4, 0x0029B9CC, 0x00122C78, 0x00122E08, 0x0029CC88, 0x00320DB0)
 # What ours stops at when nothing answers (notPorted): the original is stopped there too (startup_run.NOT_PORTED).
 LIST_H = pathlib.Path(__file__).resolve().parents[2] / 'src/game/common/file_select_list.h'
 HANDLERS = [int(a, 16) for pair in re.findall(r'X\(\w+, +(0x\w+), +(0x\w+)\)', LIST_H.read_text()) for a in pair]
@@ -109,7 +123,7 @@ class TitleOps:
     def __init__(self, render):
         self.r, self.o = render, render.orig
         self.title, self.making, self.log, self.plays, self.nodes = 0, 0, '', 0, []
-        self.reached, self.ask, self.stops, self.own_pass = False, False, False, False
+        self.reached, self.stops, self.own_pass, self.areas = False, False, False, False
         self.world, self.live = 0, 0   # the scene's, once it is made, and its events
         self.lack, self.button = 0, None
 
@@ -163,19 +177,8 @@ class TitleOps:
         elif pc == 0x006600C4:
             self.note(pc, r[0] == u(t + 0xEC) + 0x48, r[1] & 0xFF)
             self.byte(r[0] + 4, r[1])
-        elif pc == 0x0029C760:
-            self.note(pc, r[0], r[1])
-            self.making = r[1]
-            o.o.write(r[0], bytes(0xFC))
-            o.put(r[0], r[1])
-            o.put(r[0] + 0x18, r[0])
-            o.put(r[0] + 0x20, ROOM_TABLE)
-            answer = r[0]
-        elif pc == 0x0029C430:
-            self.note(pc, r[0] == u(t + 0x138), r[1] == t + 0xE0, self.b(r[1]), u(r[1] + 4), self.h(r[1] + 8), self.b(r[1] + 0xA))
-        elif pc == 0x0029B930:
+        elif pc == 0x0029B9CC:
             self.note(pc, r[0] == t)
-            to, answer = MIDDLE_ENTER, r[0]
         elif pc == 0x00122C78:
             self.note(pc, r[0] == u(t + 0xF4), u(r[0] + 0x90))
         elif pc == 0x00122E08:
@@ -218,16 +221,8 @@ class TitleOps:
             self.note(1, r[1] != 0)
         elif pc == LOGO_STEP:
             self.note(2, self.b(r[0] + 0x4C))
-        elif pc == ROOM_STEP:
-            self.note(3, u(r[0] + 4))
-            if self.ask:
-                o.o.write(CLASS, struct.pack('<2I', 2, PLAY_FACTORY))
-                to = REQUEST
-                for i, v in enumerate((u(ENGINE), CLASS, 5)):
-                    uc.reg_write(getattr(A, 'UC_ARM_REG_R%d' % i), v)
-                answer = u(ENGINE)
         elif pc == EXITED:
-            self.note(4, r[0] == t, r[1] & 0xFF)
+            self.note(4, r[0] in (t, u(t + 0x138)), r[1] & 0xFF)
         elif pc in SCREENS:   # the node's own constructor, then what makes it the screen's (MADE_NODE)
             self.note(pc, r[0])
             self.back = to, pc
@@ -248,24 +243,33 @@ class TitleOps:
         uc.reg_write(A.UC_ARM_REG_R0, int(answer) & 0xFFFFFFFF)
         uc.reg_write(A.UC_ARM_REG_PC, to)
 
+    def _made_for(self, uc, pc, size, user):
+        """The task the room behind is being made for: the task manager's own, when that is who makes it."""
+        from unicorn import arm_const as A
+        self.making = uc.reg_read(A.UC_ARM_REG_R1)
+
     def _on(self):
         from unicorn import UC_HOOK_CODE
         o = self.o
         o.o.write(AT, bytes(SIZE))
         o.rom.prepares = self.r._tm()
         o.call(LIST_NAMES, [])
-        for a in (LOGO_SETUP, LOGO_STEP, ROOM_STEP, MADE_NODE, EXITED, BUTTON_MADE, LIST_ENTER, LIST_EXIT):
+        if not self.b(0x0079B878 + 0xA):
+            o.call(ROOM_LISTS, [])   # the rooms picked from, as the 3DS writes them before main
+        o.put(LINK + 0x10, PLAYER)
+        o.put(LINK_PTR, LINK)
+        for a in (LOGO_SETUP, LOGO_STEP, MADE_NODE, EXITED, BUTTON_MADE, LIST_ENTER, LIST_EXIT):
             o.put(a, 0xE12FFF1E)
         o.o.write(BUTTON_NAME, struct.pack('<2I', 0x006F5988, BUTTON_NAME + 8) + b'Mn_FileSelectBtn\0')
         o.put(LOGO_VT + 0x5C, LOGO_SETUP)
         o.put(LOGO_VT + 0x60, LOGO_STEP)
-        o.o.write(ROOM_TABLE, struct.pack('<2I', ROOM_STEP, 0))
         o.put(OTHER + 0x2B4, 4)   # as ours is made
         o.world.answer(PART, ORDER, OTHER)
         o.life.name_profiles()
         for a in play_camera_read.INITIALIZERS:   # the words the play camera reads
             o.call(a, [])
-        for a in CALLS + SCREENS + BUTTONS + (LOGO_SETUP, LOGO_STEP, ROOM_STEP, MADE_NODE, EXITED, BUTTON_MADE,
+        o.uc.hook_add(UC_HOOK_CODE, self._made_for, None, MAKE_ROOM, MAKE_ROOM)
+        for a in CALLS + SCREENS + BUTTONS + (LOGO_SETUP, LOGO_STEP, MADE_NODE, EXITED, BUTTON_MADE,
                                               LIST_ENTER, LIST_EXIT, SHADOWS):
             if a != SHADOWS:
                 o.until.add(a)   # answered below, not a stop
@@ -296,6 +300,28 @@ class TitleOps:
                 self.note(7, self.b(m + 4), self.b(m + 5), u(m))
         for (t, _), old in zip(tables, was):
             o.o.write(t, old)
+    def _frame(self, cover):
+        got = self.o.call(COVER_FRAME, [cover], budget=BUDGET)
+        self.log += ';%x' % (got & 0xFF)
+
+    def _unheard(self, listener):
+        """The listener out of the event it is in."""
+        o = self.o
+        event = o.u32(listener + 0x1C)
+        if self.b(listener + 0x38) and event:
+            o.call(LET_GO, [listener + 0x10])
+            o.put(event + 8, o.u32(event + 8) - 1)
+            o.put(listener + 0x1C, 0)
+        self.byte(listener + 0x38, 0)
+
+    def _place_in(self, head, node):
+        """The place of a node in a list, from the front; -1 (as 32 bits) when it is not there."""
+        n, i = self.o.u32(head + 4), 0
+        while n != head:
+            if n == node:
+                return i
+            n, i = self.o.u32(n + 4), i + 1
+        return 0xFFFFFFFF
 
     # --- the state ---
     def _play(self, at):
@@ -342,7 +368,25 @@ class TitleOps:
             if l:
                 out += add(b(l + 0x4C), b(l + 0x194), b(l + 0x195))
             if r:
-                out += add(u(r + 4), b(r + 0xE8))
+                size, first, count = (u(r + a) for a in (0x2C, 0x30, 0x34))
+                out += '|r' + add(u(r + 4), b(r + 8), b(r + 9), b(r + 0xE8), b(r + 0xE9), size, first, count, h(r + 0xC0), h(r + 0xC2),
+                                  h(r + 0xC4), b(r + 0xC6), b(r + 0xC7), u(r + 0xC8), u(r + 0xCC), *(u(r + 0xD0 + 4 * i) for i in range(4)))
+                for i in range(min(count, 10)):
+                    a = u(r + 0x28) + 12 * ((first + i) - (size if first + i >= size else 0))
+                    out += add(b(a), u(a + 4), h(a + 8), b(a + 0xA))
+                if u(FADERS):
+                    out += add(u(u(FADERS) + 0x54), self._place_in(u(FADERS) + 0x4C, r + 0xE0))
+                    black = u(u(FADERS) + 0x24)   # the black fader: its last steps, and the times it is made ready with
+                    if black:
+                        out += add(*(u(black + a) for a in (0x1D8, 0x1DC, 0x1E0, 0x1FC, 0x200, 0x204)))
+            if c:
+                out += add(u(c) != 0, u(c + 0x8C))
+            out += add(b(t + 0x134), u(EVENT + 8) if u(EVENT) else 0)
+        if u(LINK_PTR) and u(LINK + 0x10):
+            out += '|l' + add(*(u(PLAYER + a) for a in (0x368, 0x36C, 0x370, 0x3D0, 0x3D4, 0x3D8, 0x3E8)))
+            if self.areas:
+                out += add(*(u(AREA_OBJECTS + 0xA4 * i + 0x58 + 4 * k) for i in range(6) for k in range(3)))
+        out += add(b(e + 0x1138), u(e + 0x113C), h(e + 0x1140), b(e + 0x1142))
         r = u(RENDER)
         if r:
             out += '|r' + add(b(r + 0x2C1B), b(r + 0x2C1F), u(r + 0x1870))
@@ -360,7 +404,7 @@ class TitleOps:
             out += '|b' + add(self.crc(u(words + 8), 4 * u(words + 4)))
         o = u(LIVE_PTR)
         if o:
-            out += '|f' + add(self.crc(o + 0x48, 0x80))
+            out += '|f' + add(self.crc(o + 0x48, 0x80), u(o + 0x40))
         o = u(ORDER_PTR)
         if o:
             out += '|o' + add(self.crc(o + 0x136, 0x200))
@@ -374,11 +418,13 @@ class TitleOps:
             if kind < 0x40:
                 k = o + 0x44 + KIND * kind
                 out += add(u(k), self.crc(k + 0x11C, 0x50))
+            if u(o + 0x40):
+                out += add(self.crc(u(o + 0x40) + 0x11C, 0x50))
         out += ''.join('|n' + self._node(n) for n in self._screens())
         ui = u(UI)
         if ui and u(ui + 0x1434):
             c = u(ui + 0x1434)
-            out += '|c%x,%x' % (b(c + 0xD), b(c + 0xE))
+            out += '|c%x,%x,%x' % (b(c + 0xD), b(c + 0xE), b(c + 0x8E))
         return out + self._holders()
 
     def _holders(self):
@@ -411,8 +457,66 @@ class TitleOps:
             o.put(u(t + 0x138) + 0x14, LOGGER if v & 2 else 0)
         elif what == 'fast':   # the room's +0xE8
             self.byte(u(t + 0x138) + 0xE8, v)
-        elif what == 'ask':   # the room's step asks for the main game, as its own does at the tour's end
-            self.ask = bool(v)
+        elif what == 'path':   # the camera's path: how long (none: ffffffff), and how far along it is
+            o.put(PATH + 8, v)
+            o.put(u(t + 0xF4), 0 if v == 0xFFFFFFFF else PATH)
+            o.put(u(t + 0xF4) + 0x8C, x(2))
+        elif what == 'seed':
+            s, state = v, []
+            for i in range(4):   # as 0x0049BB30 makes the four words of a seed
+                s = (0x6C078965 * (s ^ s >> 30) + i + 1) & 0xFFFFFFFF
+                state.append(s)
+            o.o.write(u(RANDOM), struct.pack('<4I', *state))
+        elif what == 'busy':   # the world on its way to another room (+0x60), and what turns a scene down with it (+0x61)
+            self.byte(self.world + 0x60, v)
+            self.byte(self.world + 0x61, x(2))
+        elif what == 'kind':   # the map's current kind, as the world's loader leaves it
+            o.put(u(KINDS_PTR) + 0x40, u(KINDS_PTR) + 0x44 + KIND * v)
+        elif what == 'at':   # the room shown
+            self.byte(t + 0xE0, v)
+            o.put(t + 0xE4, x(2))
+        elif what == 'slot':
+            o.put(t + 0x13C, v)
+        elif what == 'story':   # the event flag v of the chosen save: x(2)
+            bit = o.call(FLAG_BIT, [v], budget=BUDGET)
+            at = u(SAVE) + 0x9CC + 0x1604 * u(t + 0x13C) + 0x40 + (bit >> 3)
+            self.byte(at, self.b(at) & ~(1 << (bit & 7)) | (1 << (bit & 7) if x(2) else 0))
+        elif what == 'shown':   # the ring: its first and count, then each room
+            r = u(t + 0x138)
+            size = u(r + 0x2C)
+            o.o.write(r + 0x30, struct.pack('<2I', v, x(2)))
+            for i in range(x(2)):
+                a = u(r + 0x28) + 12 * ((v + i) - (size if v + i >= size else 0))
+                self.byte(a, x(3 + 2 * i))
+                o.put(a + 4, x(4 + 2 * i))
+        elif what == 'coverat':   # its frames left of coming in, holding and going, and whether it is held
+            r = u(t + 0x138)
+            o.o.write(r + 0xC0, struct.pack('<3HB', v, x(2), x(3), x(4)))
+        elif what == 'link':   # 0 no object, 1 it and the Player, 2 it alone
+            o.put(LINK + 0x10, PLAYER if v == 1 else 0)
+            o.put(LINK_PTR, LINK if v else 0)
+        elif what == 'areas':   # n areas: the first with both its places' objects, then the second's, then the first's alone
+            self.areas = True
+            o.o.write(AREAS, bytes(3 * 0x38))
+            for i in range(3):
+                o.put(AREA_PTRS + 4 * i, AREAS + 0x38 * i)
+                for k in range(2):
+                    at = AREA_OBJECTS + 0xA4 * (2 * i + k)
+                    if (i, k) not in ((1, 0), (2, 1)):
+                        o.put(AREAS + 0x38 * i + 0x20 + 4 * k, at)
+                    single = lambda f: struct.unpack('<f', struct.pack('<f', f))[0]
+                    o.o.write(at + 0x7C, struct.pack('<f', single(4.8) + i))
+                    o.o.write(at + 0x94, struct.pack('<3f', 0.25 * (i + 1), -0.7, single(single(0.1) + k)))
+            o.put(u(LIGHTS) + 0x98, AREA_PTRS)
+            o.put(u(LIGHTS) + 0x90, v)
+        elif what == 'heard':   # the listener said to be in a list (v), and in the event (v2)
+            l = t + 0xFC
+            self._unheard(l)
+            o.o.write(EVENT, struct.pack('<3I', EVENT, EVENT, 0))
+            if x(2):
+                o.o.write(EVENT, struct.pack('<3I', l + 0x10, l + 0x10, 1))
+                o.o.write(l + 0x10, struct.pack('<4I', EVENT, EVENT, l, EVENT))
+            self.byte(l + 0x38, v)
         elif what == 'reach':
             self.reached = bool(v)
         elif what == 'here':    # the world there or not, its room's kind
@@ -449,9 +553,11 @@ class TitleOps:
                 o.o.write(KINDS, bytes(0x44 + 0x40 * KIND))
                 for i in range(0x40):
                     o.put(KINDS + 0x44 + KIND * i, v)
+                o.put(KINDS + 0x40, KINDS + 0x44)
             o.put(KINDS_PTR, 0 if v == 0xFFFFFFFF else KINDS)
         elif what == 'lose':
-            o.put((FADERS, INPUT, RENDER, HOLDER, t + 0xF4, t + 0x138, u(UI) + 0x1434, UI, t + 0xEC, SAVE, u(FADERS) + 0x18)[v], 0)
+            o.put((FADERS, INPUT, RENDER, HOLDER, t + 0xF4, t + 0x138, u(UI) + 0x1434, UI, t + 0xEC, SAVE, u(FADERS) + 0x18, WORLD_PTR,
+                   LIVE_PTR, LIGHTS, RANDOM, u(t + 0x138) if v == 0xF else 0)[v], 0)
         else:
             raise ValueError(what)
 
@@ -486,8 +592,9 @@ class TitleOps:
                 return o.call(FACTORY, [startup_scene.CTX], budget=BUDGET)
             got, made = self._run(call)
             self.title = got
-            if got:
-                made = [p for p in made if p[0] != u(got + 0x138)]
+            if got and u(got + 0x138):   # the bytes between the members of the room copied into the ring: whatever lay there
+                shown = u(got + 0x138) + 0x38
+                self.r.watch.written.difference_update((shown + 1, shown + 2, shown + 3, shown + 0xB))
             o.bl = block_compare.blocks_line(o.o, self.r.watch, made)
             return ('%x' % got + self.line(),) + none
         if verb == 'take':
@@ -513,20 +620,47 @@ class TitleOps:
             self._run(lambda: (o.call(MIDDLE_ENTER, [t]), o.call(MIDDLE_SCENE, [t])))
         elif verb == 'to':
             self._run(lambda: o.call(CHANGE, [t + 0xBC, x(0)], budget=BUDGET))
-        elif verb == 'change':
+        elif verb in ('change', 'rchange'):
             how = w[2] if len(w) > 2 else ''
-            enter, leave = u(t + 0xD4) + 8 * x(1), u(t + 0xDC) + 8 * x(0)
+            machine, change = (t + 0xBC, CHANGE) if verb == 'change' else (u(t + 0x138) + 4, CHANGE_ROOM)
+            enter, leave = u(machine + 0x18) + 8 * x(1), u(machine + 0x20) + 8 * x(0)
             was = o.o.read(enter, 8)
-            self.byte(t + 0xC0, x(0))
-            o.put(t + 0xCC, LOGGER if 'l' in how else 0)
+            self.byte(machine + 4, x(0))
+            o.put(machine + 0x10, LOGGER if 'l' in how else 0)
             if 'n' in how:
                 o.o.write(enter, bytes(8))
             if 'x' in how:
                 o.o.write(leave, struct.pack('<2I', EXITED, 0))
-            self._run(lambda: o.call(CHANGE, [t + 0xBC, x(1)], budget=BUDGET))
+            self._run(lambda: o.call(change, [machine, x(1)], budget=BUDGET))
             o.o.write(enter, was)
             if 'x' in how:
                 o.o.write(leave, bytes(8))
+        elif verb == 'rto':
+            self._run(lambda: o.call(CHANGE_ROOM, [u(t + 0x138) + 4, x(0)], budget=BUDGET))
+        elif verb == 'rexec':
+            r = u(t + 0x138)
+            o.put(r + 4, x(1))
+            self._run(lambda: o.call(u(u(r + 0x20) + 8 * x(0)), [r], budget=BUDGET))
+        elif verb == 'place':
+            o.o.write(PLACE, struct.pack('<4I', x(0) & 0xFF, x(1), 0, 0))
+            self._run(lambda: o.call(GIVE_EVENTS, [u(t + 0x138), PLACE], budget=BUDGET))
+        elif verb == 'cover':
+            self._run(lambda: o.call(COVER, [u(t + 0x138) + 0xB0, x(0), x(1), x(2), x(3), x(4), x(5)], budget=BUDGET))
+        elif verb == 'coverframe':
+            self._run(lambda: [self._frame(u(t + 0x138) + 0xB0) for _ in range(x(0))])
+        elif verb == 'covergone':
+            self._run(lambda: o.call(COVER_GONE, [u(t + 0x138) + 0xB0], budget=BUDGET))
+            self.log += ';%x' % u(u(FADERS) + 0x54)
+            o.put(t + 0x138, 0)
+        elif verb in ('grab', 'fadeaway'):
+            self._run(lambda: o.call(GRAB if verb == 'grab' else FADE_AWAY, [u(UI), x(0)], budget=BUDGET))
+        elif verb == 'putlink':
+            o.o.write(PLACE, struct.pack('<3I', x(0), x(1), x(2)))
+            self._run(lambda: o.call(PUT_LINK, [u(LINK_PTR), PLACE, x(3)], budget=BUDGET))
+        elif verb == 'again':
+            self._run(lambda: o.call(RESTART, [u(t + 0xF4)], budget=BUDGET))
+        elif verb == 'listen':
+            self._run(lambda: o.call(LISTEN, [u(LIVE_PTR), t + 0xFC], budget=BUDGET))
         elif verb == 'exec':
             self._run(lambda: o.call(u(u(t + 0xD8) + 8 * x(0)), [t], budget=BUDGET))
         elif verb == 'event':
@@ -534,8 +668,10 @@ class TitleOps:
             self._run(lambda: o.call(u(u(d)), [d, 0], budget=BUDGET))
         elif verb == 'gone':
             l = t + 0xFC
+            if x(0) != 3:
+                self._unheard(l)
             o.o.write(EVENT, struct.pack('<3I', EVENT, EVENT, 0))
-            if x(0):
+            if x(0) in (1, 2):
                 o.o.write(EVENT, struct.pack('<3I', l + 0x10, l + 0x10, 1))
                 o.o.write(l + 0x10, struct.pack('<4I', EVENT, EVENT, l, EVENT))
                 self.byte(l + 0x38, 1)

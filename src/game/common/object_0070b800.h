@@ -379,6 +379,11 @@ public:
     // 0x0012E60C: the capture gone at once when it is shown and to stay so (UiNode1B6E04::finish); with `step`, what is
     // still to be seen of it stepped four times.
     void dropCapture(bool step);
+    // 0x0012E708: the screen's picture taken and laid over it, when none is and none is asked for. Without `clear` the
+    // capture's memory is not emptied first (+0x8E).
+    void takeCapture(bool clear);
+    // 0x0012E794: the picture told to fade away, when it is shown and to stay so.
+    void leaveCapture();
 
     // The interface that belongs to the scene, drawn before the faders (docs/startup-world.md, "The scene's interface"). FIX (A),
     // these three: with no game UI the original reads it through null.

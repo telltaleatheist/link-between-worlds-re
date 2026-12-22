@@ -431,6 +431,25 @@ void Object70B800::dropCapture(bool step) {
             capture->step();   // slot +0x0C
 }
 
+// 0x0012E708
+void Object70B800::takeCapture(bool clear) {
+    if (!capture)
+        originalFaults(0x0012E714, "no node for the screen capture: its state is read through null");
+    if (capture->state != UiNode::kHidden || capture->next != UiNode::kHidden)
+        return;
+    if (!clear)
+        capture->m8E = 0;
+    capture->next = UiNode::kIn;
+}
+
+// 0x0012E794
+void Object70B800::leaveCapture() {
+    if (!capture)
+        originalFaults(0x0012E7A0, "no node for the screen capture: its state is read through null");
+    if (capture->state == UiNode::kShown && capture->next == UiNode::kShown)
+        capture->leave();   // 0x0012C718
+}
+
 // 0x0012ED38
 void Object70B800::removeNode(const UiNode* node) {
     const int32_t at = mE10.array.indexOf(node);

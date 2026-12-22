@@ -68,6 +68,19 @@ struct MapArea {
 };
 constexpr int32_t kMapAreas = 0x28;
 
+// A row of the table at 0x006A4A88 (12 bytes): the rooms one of which is shown behind the file select next, from the event
+// flag on.
+struct FileRoomPicks {
+    struct Place {
+        int8_t kind;
+        int32_t number;
+    };
+    Place rooms[8];    // the list the row points to (12 bytes each on the 3DS), written by the static initializer 0x005CAAD4
+    int32_t count;     // +0x04
+    uint16_t flag;     // +0x08: 0 in the first row
+};
+constexpr int32_t kFileRoomPicks = 6;
+
 // How many places the stage files' IDs have (the tables at 0x0069E248 and 0x0070C998).
 constexpr int32_t kEntryPlaces = 570;
 
@@ -164,6 +177,8 @@ struct GameTables {
     FileRoomRow fileRooms[kFileRooms];
     // The field's areas, which 0x001B9688 lays over the squares of its map.
     MapArea mapAreas[kMapAreas];
+    // The rooms picked from as the story goes on.
+    FileRoomPicks fileRoomPicks[kFileRoomPicks];
 };
 
 // Fills the tables from the player's code.bin (the code segment mapped at 0x00100000); false if it is too short.

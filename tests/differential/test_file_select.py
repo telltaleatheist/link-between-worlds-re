@@ -64,13 +64,15 @@ def pressed(what, state):
 
 ALONE = T('slot 64', 'slot 64', 'put logo 1 1 0', 'slot 64', 'put logo 1 1 1', 'slot 64', 'put logo 1 1 0', 'frames 1', 'frames 40',
           'slot 64', 'frames 100', 'slot 64', 'frames 100', 'slot 64', 'put fast 1', 'slot 64', 'put fast 0', 'slot 64')
-ROOM = ((0, None), (0x170, 'fault@29d660'), (0x1C0, 'fault@29d660'), (0x280, 'fault@29d69c'), (0x2D0, 'fault@10bee4'), (0x320, 'fault@29d660'))
+ROOM = ((0, None), (0x170, 'fault@29d660'), (0x1D0, 'fault@29d69c'), (0x200, 'fault@10bee4'), (0x210, 'fault@29d660'), (0x270, 'fault@29d69c'),
+        (0x2B0, 'fault@10bee4'))
+ENDED = 'put path 42c80000 42c80000'   # the camera at the end of its path, 100 frames long
 HANDLERS = 'every handler is a plain function: the table at 0x006A4978 the constructor 0x0029D43C copies has no virtual one'
 SCENE_WAIVE = (
     _w(HANDLERS, (0x0029B77C, 'failed'), *_ran(0x0029B780, 0x0029B78C), (0x00661C54, 'failed'), *_ran(0x00661C58, 0x00661C60),
        (0x00661C74, 'failed'), *_ran(0x00661C78, 0x00661C80), (0x00661D18, 'failed'), *_ran(0x00661D1C, 0x00661D24),
        (0x00661D38, 'failed'), *_ran(0x00661D3C, 0x00661D44)) +
-    _w('the place behind\'s seven frame handlers are plain functions too: its constructor 0x0029C760 copies them from 0x006A49D0',
+    _w('the room behind\'s seven frame handlers are plain functions too: its constructor 0x0029C760 copies them from 0x006A49D0',
        (0x0029B814, 'failed'), *_ran(0x0029B818, 0x0029B824)))
 MADE_WAIVE = (
     _w('the constructor\'s own number of states, 5', (0x0029D684, 'held'), (0x0029D690, 'held'), (0x0029D6A8, 'held'),
@@ -93,11 +95,11 @@ MADE_FUNCTIONS = [
 @test('title_scene', sources=startup_run.SOURCES + ME)
 def title_scene(c):
     """The scene made, prepared and entered with a save's file, then its frames: left alone from Standby through the logo's
-    opening to the wait, until it asks for the main game (0x0014AA1C), as the room behind it does at the tour's end; each
+    opening to the wait, until the room behind it asks for the main game at its tour's end; each
     button and a touch in each state, and those that do nothing; while a fade is on; and its state machine on states made up."""
-    cases = [(NORMAL, MADE + ALONE + T('put ask 1', 'slot 64') + ['rzstate'] + T('put trig 1', 'slot 64'), None),
+    cases = [(NORMAL, MADE + ALONE + T('put busy 0', ENDED, 'slot 64') + ['rzstate'] + T('put trig 1', 'slot 64'), None),
              # the same with the current scene paused as the next one is asked for
-             (NORMAL, MADE + T('to 2', 'put m22 1', 'put ask 1', 'slot 64', 'slot 10 0', 'slot 18 0', 'slot 10 1', 'slot 18 1',
+             (NORMAL, MADE + T('to 2', 'put m22 1', 'put busy 0', 'slot 64', ENDED, 'slot 64', 'slot 10 0', 'slot 18 0', 'slot 10 1', 'slot 18 1',
                                'slot 50 0', 'slot 50 1', 'slot 50 2', 'slot 50 ffffffff'), None),
              (NORMAL, MADE + [o for w in GOES for s in (0, 1) for o in pressed(w, s)], None),
              (NORMAL, MADE + [o for w in GOES for s in (2, 3, 4) for o in pressed(w, s)], None),
@@ -128,7 +130,7 @@ def title_made(c):
             'bsput 9b8 0 0 0 0 0 0 0 0 0 0 0 0 0']
     # the save read by Save, a new file's, then the scene
     cases = [(NORMAL, BASE + ['rzq ' + o for o in good] + T('make') + ['rzq bsstep', 'rzq bsleep 100000'] * 6 +
-              T('slot 28') + ['wowhole'] + T('slot 60', 'slot 64'), None)]
+              T('slot 28') + ['wowhole'] + T('put kind 0', 'slot 60', 'slot 64'), None)]
     # the world made whole for the scene, with the save handed out to it by the world's making too, or not; the scene's end
     cases += [(NORMAL, BASE + saved(1, 3, 5) + [put(slot + 0x1600, v) for slot in SLOT] + T('make', 'slot 28') + ['wowhole'] +
                T('slot 60', 'slot 64', 'put words 7', 'slot 68') + ['wowhole'] + T('gone 0'), None) for v in (0, 1)]
@@ -152,13 +154,13 @@ def title_made(c):
     cases.append((NORMAL, MADE + T(*[o for m in (0, 1) for r in (0, 1) for s in (0, 3, 4, 0xFF) for o in (
         'put m144 %x' % m, 'put reach %x' % r, 'put step %x' % s, 'event')]) + T('middle', 'exec 0', 'exec 2'), None))
     cases.append((NORMAL, BASE + T('attach'), None))
-    cases += [(NORMAL, MADE + T('gone %x' % v), None) for v in (1, 2)]
+    cases += [(NORMAL, MADE + T('gone %x' % v), None) for v in (1, 2, 3)]
     # its own prepare a second time, and left with no race's object; with no StreetPass of its own yet: made, and then a file
     # handed out to it
-    cases.append((NORMAL, ALONE_MADE + T('slot 6c', 'put cur 1', 'slot 60', 'slot 68'), 'fault@320d34'))
+    cases.append((NORMAL, ALONE_MADE + T('slot 6c', 'put cur 1', 'slot 68'), 'fault@320d34'))
     cases.append((NORMAL, MADE + T('put state 4 3 4', 'slot 68'), 'notported@45b640'))
     cases.append((NORMAL, BASE + ['rzinit'] + saved(1, 3, 5) + T('make', 'pass 0', 'slot 28'), 'notported@19cdbc'))
-    # too little room: for the task, for its camera, the place behind, its tables and names; for the holder of the
+    # too little room: for the task, for its camera, its tables and names, with the room behind made or not; for the holder of the
     # screens; for each screen in turn; for the logo
     cases += [(NORMAL, BASE + saved(1, 3, 5) + ['rfill %x' % n] + T('make'), stop) for n, stop in ROOM]
     cases.append((NORMAL, BASE + saved(1, 3, 5) + T('make') + ['rfill 0'] + T('slot 28'), 'fault@4ee6ec'))   # no world
@@ -251,7 +253,7 @@ def title_stops(c):
     # a place that is none: only the kind's flags need the object at 0x0070C8E0
     cases += [(NORMAL, MADE + saved(1, 0x1B, 0)[2:] + [put(SLOT[1] + 0x1600, v)] + T('put maps ffffffff', 'hand'), stop)
               for v, stop in ((1, None), (0, 'fault@10e4d8'))]
-    cases += [(NORMAL, START + ['rzq bsopen 1'] + saved(1, 3, 5) + T('clear', 'make'), 'notported@29c760')]
+    cases += [(NORMAL, START + ['rzq bsopen 1'] + saved(1, 3, 5) + T('clear', 'make', 'slot 28'), 'notported@4c8c3c')]
     run(c, 'title_stops', cases, functions=[(0x0029B99C, 4)])
 
 

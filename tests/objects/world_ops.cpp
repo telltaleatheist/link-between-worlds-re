@@ -275,6 +275,10 @@ void image(BlockImage& img, const Events& o) {
     sound_image::offsetList(img, w, 0x14, o.queues[0]);
     sound_image::offsetList(img, w, 0x24, o.queues[1]);
     w.u32(0x34, 0x006F54CC);
+    for (const sead::ListNode* n = o.changed.slots.front(); n != o.changed.slots.end(); n = n->next)   // those of others than the world
+        if (const auto* const slot = static_cast<const sead::TListMember<Events::Event::Slot>*>(n)->data;
+            !World::sInstance || slot != &World::sInstance->listener)
+            img.name(n, slot->objectAddress3ds + 0x10, sound_image::kNodes);
     sound_image::listImpl(img, w, 0x38, o.changed.slots);
     for (uint32_t i = 0; i < 32; ++i)
         w.u32(0x48 + 4 * i, o.flags[i]);
@@ -356,7 +360,7 @@ void image(BlockImage& img, const Map& o) {
     w.u32(0x34, o.m34);
     w.u32(0x38, a3(o.stage));
     w.u32(0x3C, o.m3C);
-    w.u32(0x40, o.m40 ? 1 : 0);
+    w.u32(0x40, o.m40 ? w.address() + 0x44 + 0x16C * uint32_t(o.m40 - o.kinds) : 0);
     for (uint32_t i = 0; i < 0x40; ++i)
         image(img, w.sub(0x44 + 0x16C * i), o.kinds[i]);
     w.u32(0x5B50, o.stageNumber);

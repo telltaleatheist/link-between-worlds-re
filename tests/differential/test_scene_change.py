@@ -41,12 +41,12 @@ def scene_change(c):
     thread and enters it; then its first frames. Every heap with its blocks, free blocks and disposers, the two singletons'
     words, the open menus, the interface's nodes, the resource root and the method trees are compared after each step.
     The world is the real one, compared whole. Answered on both sides (startup_title.py, world_read.py): what the world's making
-    calls that has no port, the light behind it, the 3D logo, the place behind the title, the camera's step, the file select's
-    three other screens and its list's buttons, the StreetPass part of a file, a file's name. No frame is drawn. By hand: a node leaving each list from every place, or not in it; the window going with either
+    calls that has no port, the light behind it, the 3D logo, the tour and the step of the camera of the room behind the title, the
+    file select's three other screens and its list's buttons, the StreetPass part of a file, a file's name. No frame is drawn. By hand: a node leaving each list from every place, or not in it; the window going with either
     list's object gone; the message box with each of its flags; the StreetPass thread not started, ended, waited for, and said to be
     running still (what it does, 0x00297974, has no port, so it is told to quit before it starts); and
     either singleton with a disposer the game doesn't know."""
-    title = ['rzframe'] + _BEHIND * 2 + ['rtitle take', 'wowhole', 'ftake 2', 'ftrees', 'rzleft'] + (['rtitle slot 58', 'frun 2 1'] + _BEHIND) * 3 + ['rtitle take']
+    title = ['rzframe'] + _BEHIND + ['rtitle put kind 0'] + _BEHIND + ['rtitle take', 'wowhole', 'ftake 2', 'ftrees', 'rzleft'] + (['rtitle slot 58', 'frun 2 1'] + _BEHIND) * 3 + ['rtitle take']
     cases = [(NORMAL, LEAVING + ANSWERED + GOES + title, None)]
     cases += [(NORMAL, LEAVING + ['rzother %x' % m] + GOES, None) for m in (0, 1)]
     drops = ['rzdrop %x %x %s' % (l, n, '-' if p == n else '%x' % p) for l in (0, 1) for n in range(6) for p in range(n + 1)]

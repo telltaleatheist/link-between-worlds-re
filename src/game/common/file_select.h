@@ -5,6 +5,7 @@
 
 #include <cstdint>
 
+#include "game/common/fader_set.h"
 #include "game/common/object_00709df8.h"
 #include "game/common/scene_tasks.h"
 #include "game/common/state_mgr.h"
@@ -60,7 +61,14 @@ struct TitleLogo {
 // parts are for is in its own code (0x00122C78), which is not ported.
 struct FileSelectCamera {
     static constexpr uint32_t k3dsSize = 0x98;
-    uint32_t m00 = 0;
+    // What it goes along, as far as its end is asked for.
+    struct Path {
+        float frames = 0.0f;   // +0x08
+    };
+    bool ended() const;   // 0x0051D5CC: at its path's end, or past it; false with no path
+    void restart();       // 0x00122670: at its path's start again, when it has one
+
+    const Path* path = nullptr;   // +0x00
     uint32_t m04 = 0;          // +0x04: a handle's value (0x002E1BB4), and at +0x0A its halfword; +0x08 is left as it was
     uint16_t m0A = 0;
     uint32_t m0C[4] = {};
@@ -75,12 +83,55 @@ struct FileSelectCamera {
     uint8_t m95 = 0;
 };
 
-// The room behind (0xFC bytes, made by 0x0029C760): which place it is and when it changes. Only what the scene itself
-// reads is here; its code is not ported.
+// The room behind (0xFC bytes): which place it is and when it changes (docs/title-scene.md, "The room behind").
 struct FileSelectRoom : Object00709DF8Part138 {
     static constexpr uint32_t k3dsSize = 0xFC;
-    StateMgr<FileSelectRoom> state;   // +0x04: seven states
+    enum State : int8_t { Sleep, Wait, FadeOut, FadeOut2, Change, PreFileChange, FileChange, kStates };
+
+    FileSelectRoom(TaskFileSelect* owner, uint32_t address3ds);   // 0x0029C760
+
+    // The states' handlers (the table at 0x006A49D0; Sleep has no enter, none has an exit).
+    void executeSleep();           // 0x0029BCE4: on once the title's own state is past Standby
+    void enterWait();              // 0x0029BFC8
+    // 0x0029C5C8: at the end of the camera's tour: the main game asked for while the title waits, another room once the
+    // files are there, the tour again once a file is chosen.
+    void executeWait();
+    void enterFadeOut();           // 0x0029C0B8: another room picked, the picture held
+    void executeFadeOut();         // 0x0029BF74: its flags given on the fourth frame
+    void enterFadeOut2();          // 0x0029C3C4: the picture held, the room as it is
+    void executeFadeOut2();        // 0x0029BFA8
+    void enterChange();            // 0x0029C0A8: the room asked for
+    void executeChange();          // 0x0029BD08: once it is there, the camera's tour of it and the picture let go
+    void enterPreFileChange();     // 0x0029C594: the top screen covered in gray
+    void executePreFileChange();   // 0x0029C3D8: all covered, the cover held and the room's flags given
+    void enterFileChange();        // 0x0029C420: the room asked for
+    void executeFileChange();      // 0x0029C008: once it is there, the camera's tour of it and the cover let go
+
+    // The rooms shown so far, a ring of ten.
+    struct Shown {
+        static constexpr int32_t kRoom = 10;
+        // `room` put at the end; nothing with the ring full.
+        void add(const Room& room);
+        bool has(int8_t kind, int32_t number) const;
+        void clear() { first = count = 0; }
+        Room& at(int32_t i) { return rooms[first + i >= size ? first + i - size : first + i]; }
+        const Room& at(int32_t i) const { return const_cast<Shown*>(this)->at(i); }
+
+        Room* rooms = storage;    // +0x00
+        int32_t size = kRoom;     // +0x04
+        int32_t first = 0;        // +0x08
+        int32_t count = 0;        // +0x0C
+        Room storage[kRoom];      // +0x10
+    };
+
+    TaskFileSelect* owner() const;
+    void showCamera();   // inlined in both changes: the camera let go of the last room and started on this one
+
+    StateMgr<FileSelectRoom> state;   // +0x04
+    Shown shown;                      // +0x28
+    ScreenCover cover;                // +0xB0
     uint8_t mE8 = 0;                  // +0xE8: set, the camera goes fifteen times as fast
+    uint8_t mE9 = 0;                  // +0xE9: cleared as it waits; what sets it is not traced
 };
 
 // The seven screens (0x30 bytes, vtable 0x006DD908), a singleton at 0x007142B0. The screens' layouts are named in
@@ -129,7 +180,9 @@ public:
     // 0x0029D1F4: the StreetPass object and the screens made, the save's last used file made the current one, the room
     // behind told its place (a file never played shows Link's house), the 3D logo and its camera's animation loaded.
     void makeScene() override;
-    void enterScene() override;   // 0x0029B930, not ported
+    // 0x0029B930: the base's enter, Link put out of the way, the room behind's flags given, the events listened to, the
+    // camera's tour started.
+    void enterScene() override;
     // 0x0029B698: a button or a touch taken when no fade is on, the logo's step, the state's, the camera's and the room's
     // (from TriForce on), then the world's frame.
     void calcScene() override;
@@ -184,10 +237,8 @@ struct FileSelectParts {
     TitleLogo* (*makeLogo)(void* block);                           // 0x0025FCB4
     void (*finishLogo)(TitleLogo* logo, bool now);                 // 0x0025F9FC
     void (*changeLogo)(TitleLogo* logo, int8_t next);              // 0x006600C4
-    // The room behind's and its camera's.
-    FileSelectRoom* (*makeRoom)(void* block, TaskFileSelect* task);   // 0x0029C760
-    void (*setRoom)(FileSelectRoom* room, const Room& place);         // 0x0029C430
-    void (*enterScene)(TaskFileSelect* task);                         // 0x0029B930
+    // The room behind's camera's.
+    void (*startTour)(TaskFileSelect* task);                          // 0x0029B9CC
     void (*stepCamera)(FileSelectCamera* camera);                     // 0x00122C78
     void (*leaveCamera)(FileSelectCamera* camera);                    // 0x00122E08
     // The file select itself, and the way on to the main game.
@@ -203,6 +254,9 @@ struct FileSelectParts {
     UiNode4B9A10* (*makeGuide)(void* block);        // 0x00475CC4
 };
 extern FileSelectParts gFileSelectParts;
+
+// Where Link is put while a room is shown without him.
+constexpr float kLinkAway[3] = {1000.0f, 1000.0f, 1000.0f};
 
 }  // namespace albw
 

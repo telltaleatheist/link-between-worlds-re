@@ -40,6 +40,7 @@ constexpr uint32_t kActorModelCounts = 0x00693CE0;
 constexpr uint32_t kEntryIds = 0x0069E248;
 constexpr uint32_t kFileRoomRows = 0x00712978;
 constexpr uint32_t kMapAreaRows = 0x0070C4C8;
+constexpr uint32_t kFileRoomPickRows = 0x006A4A88;
 constexpr uint32_t kExpTable = 0x006C4AC8;
 constexpr uint32_t kLogTable = 0x006C4BD0;
 constexpr uint32_t kEnd = kEffectPointLists + sizeof(GameTables::effectPointLists) / 2 * 4;
@@ -294,6 +295,31 @@ void loadFileRooms(const uint8_t* code) {
     }
 }
 
+// 0x005CAAD4, its part that writes the lists the six rows at 0x006A4A88 point to (0x0079B878 to 0x0079B9AF): each room's +0x08
+// 0 and +0x0A 1. False when a row is not of the size of its list.
+bool loadFileRoomPicks(const uint8_t* code) {
+    static const struct {
+        int32_t count;
+        FileRoomPicks::Place rooms[8];
+    } kLists[kFileRoomPicks] = {
+        {2, {{0, 0x11}, {0, 0x1A}}},
+        {3, {{0, 0x11}, {0, 0x1A}, {0, 0x14}}},
+        {2, {{0, 0x11}, {0, 0x1A}}},
+        {4, {{0, 0x11}, {0, 0x18}, {0, 0x14}, {0, 0x0F}}},
+        {7, {{0, 0x11}, {0, 0x18}, {0, 0x14}, {0, 0x0D}, {0, 0x01}, {0, 0x06}, {0, 0x0F}}},
+        {8, {{0, 0x11}, {1, 0x11}, {0, 0x18}, {0, 0x14}, {0, 0x0D}, {0, 0x01}, {0, 0x06}, {0, 0x0F}}}};
+    for (int32_t i = 0; i < kFileRoomPicks; ++i) {
+        FileRoomPicks& r = gTables.fileRoomPicks[i];
+        const uint32_t at = kFileRoomPickRows + 0xC * uint32_t(i);
+        std::memcpy(r.rooms, kLists[i].rooms, sizeof r.rooms);
+        r.count = static_cast<int32_t>(word(code, at + 4));
+        r.flag = half(code, at + 8);
+        if (r.count != kLists[i].count)
+            return false;
+    }
+    return true;
+}
+
 }  // namespace
 
 bool loadGameTables(const uint8_t* code, std::size_t size) {
@@ -329,7 +355,7 @@ bool loadGameTables(const uint8_t* code, std::size_t size) {
         const uint8_t* const p = code + (kMapAreaRows + 0x18 * uint32_t(i) + 0xC - kCodeBase);
         gTables.mapAreas[i] = {p[0], p[1], p[2], p[3]};
     }
-    if (!loadSoundNames(code, size) || !loadRoomMusicNames(code, size) || !loadEffectPoints(code) ||
+    if (!loadFileRoomPicks(code) || !loadSoundNames(code, size) || !loadRoomMusicNames(code, size) || !loadEffectPoints(code) ||
         !loadActorNames(code, size) || !loadEntryActors(code, size))
         return false;
     gLoaded = true;

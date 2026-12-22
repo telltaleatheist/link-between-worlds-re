@@ -24,6 +24,8 @@
 #include "game/common/object_0070b800.h"
 #include "game/common/object_0070b898.h"
 #include "game/common/world_objects.h"
+#include "game/common/object_0070bb18.h"
+#include "game/sead/random.h"
 #include "game/effect/effect_holder.h"
 #include "game/graphics/render_singleton.h"
 #include "game_ui_image.h"
@@ -55,6 +57,26 @@ inline uint32_t handlerAt(albw::StateMgr<albw::TaskFileSelect>::Func f) {
     std::exit(2);
 }
 
+// The same for the room behind's (0x006A49D0).
+inline uint32_t handlerAt(albw::StateMgr<albw::FileSelectRoom>::Func f) {
+    using T = albw::FileSelectRoom;
+    const struct {
+        albw::StateMgr<T>::Func f;
+        uint32_t at;
+    } k[] = {{&T::executeSleep, 0x0029BCE4},       {&T::enterWait, 0x0029BFC8},          {&T::executeWait, 0x0029C5C8},
+             {&T::enterFadeOut, 0x0029C0B8},       {&T::executeFadeOut, 0x0029BF74},     {&T::enterFadeOut2, 0x0029C3C4},
+             {&T::executeFadeOut2, 0x0029BFA8},    {&T::enterChange, 0x0029C0A8},        {&T::executeChange, 0x0029BD08},
+             {&T::enterPreFileChange, 0x0029C594}, {&T::executePreFileChange, 0x0029C3D8},
+             {&T::enterFileChange, 0x0029C420},    {&T::executeFileChange, 0x0029C008}};
+    if (!f)
+        return 0;
+    for (const auto& h : k)
+        if (h.f == f)
+            return h.at;
+    std::fprintf(stderr, "title_ops: a handler of the room behind with no address\n");
+    std::exit(2);
+}
+
 }  // namespace h_ops
 
 namespace title_ops {
@@ -66,17 +88,18 @@ using albw::FileSelectScreens;
 
 inline std::string gLog;
 inline albw::TaskFileSelect* gTitle = nullptr;
-inline albw::TaskFileSelect* gMaking = nullptr;   // the last task to ask for the place behind
 inline bool gStopping = false;   // while a call runs: a stop answers with its name and line()
 inline sead::Heap* gBefore = nullptr;   // the current heap a stop leaves
 inline int gPlays = 0;           // the next stand-in screen's animation
-inline bool gReached = false, gAsk = false;
+inline bool gReached = false;
 inline albw::Object00709DF8* gWorld = nullptr;   // the scene's, once it is made
 inline albw::Object0070B728* gLive = nullptr;    // and its events
 inline void keepWorld() {
     gWorld = albw::Object00709DF8::sInstance;
     gLive = albw::Object0070B728::sInstance;
 }
+
+inline sead::DelegateEvent<albw::Object0070B728Part44*> gEvent;
 
 inline void log(uint32_t at, std::initializer_list<uint32_t> args) {
     gLog += ";" + hx(at);
@@ -99,18 +122,22 @@ struct Logo : albw::TitleLogo {
     void step() override { log(2, {uint8_t(state)}); }
 };
 
-struct RoomBehind : albw::FileSelectRoom {
-    void execute() {
-        log(3, {state.count});
-        if (gAsk)
-            albw::EngineSingleton::sInstance->requestScene(sead::TaskClassId{2, albw::createTask00688254}, 5);
-    }
-};
-
-// An exit handler: the title's own states have none.
+// An exit handler: the title's own states have none, nor the room behind's.
 struct Exits : albw::TaskFileSelect {
     void exit(int32_t next) { log(4, {static_cast<albw::TaskFileSelect*>(this) == gTitle, uint8_t(next)}); }
 };
+struct RoomExits : albw::FileSelectRoom {
+    void exit(int32_t next) { log(4, {static_cast<albw::FileSelectRoom*>(this) == gTitle->room(), uint8_t(next)}); }
+};
+
+// Link, his Player, the camera's path and three areas' lights: the test's own, clear until a case says otherwise.
+inline albw::Object0070FB60 gLink;
+inline albw::Object0070FB60::Part10 gPlayer;
+inline albw::FileSelectCamera::Path gPath;
+inline albw::Object70BB18Entry gAreas[3];
+inline albw::Object006E757C gFirst[3];
+inline albw::Object006E62DC gSecond[3];
+inline bool gHasAreas = false;
 
 struct Pass : albw::StreetPass {
     void takeShadows(const uint8_t* part) override {
@@ -198,8 +225,10 @@ Node* screen(uint32_t at, void* block) {
     return n;
 }
 
-// The title at work: the test's own, or the one the task manager is making.
-inline albw::TaskFileSelect* current() { return gTitle ? gTitle : gMaking; }
+// The title at work: the test's own, or the one the task manager is making, which the world is made for.
+inline albw::TaskFileSelect* current() {
+    return gTitle ? gTitle : static_cast<albw::TaskFileSelect*>(albw::Object00709DF8::sInstance->m14);
+}
 
 // What the world's makers that are not ported make, and a StreetPass at play: startup_title.py's PART, ORDER, OTHER and PLAYING.
 constexpr uint32_t kAt = 0x201E8000;
@@ -227,25 +256,9 @@ inline void standIn() {
         log(0x006600C4, {l == current()->logo, uint8_t(next)});
         l->state = next;
     };
-    p.makeRoom = [](void* block, albw::TaskFileSelect* t) -> albw::FileSelectRoom* {
-        log(0x0029C760, {sead::Heap::address3ds(block), p3(t)});
-        gMaking = t;
-        static albw::StateMgr<albw::FileSelectRoom>::Func table[1] = {
-            static_cast<albw::StateMgr<albw::FileSelectRoom>::Func>(&RoomBehind::execute)};
-        auto* const r = new (block) RoomBehind();
-        r->m00 = t;
-        r->state.current = 0;
-        r->state.owner = r;
-        r->state.execute = table;
-        return r;
-    };
-    p.setRoom = [](albw::FileSelectRoom* r, const albw::Room& at) {
-        log(0x0029C430, {r == current()->m138, &at == &current()->roomE0, uint8_t(at.kind), uint32_t(at.number), uint16_t(at.m08), uint8_t(at.m0A)});
-    };
-    p.enterScene = [](albw::TaskFileSelect* t) {
-        log(0x0029B930, {t == current()});
-        t->albw::SceneTask1E3228::enterScene();
-    };
+    p.startTour = [](albw::TaskFileSelect* t) { log(0x0029B9CC, {t == current()}); };
+    gLink.m10 = &gPlayer;
+    albw::Object0070FB60::sInstance = &gLink;
     p.stepCamera = [](albw::FileSelectCamera* c) { log(0x00122C78, {c == current()->camera, albw_f32_bits(c->m90)}); };
     p.leaveCamera = [](albw::FileSelectCamera* c) { log(0x00122E08, {c == current()->camera}); };
     p.fileSelect = [](albw::TaskFileSelect* t) { log(0x0029CC88, {t == current()}); };
@@ -392,9 +405,44 @@ inline std::string line() {
             add({albw_f32_bits(c->m90), c->m94, c->m95});
         if (const albw::TitleLogo* l = t->logo)
             add({uint8_t(l->state), l->m194, l->m195});
-        if (const albw::FileSelectRoom* r = t->room())
-            add({r->state.count, r->mE8});
+        if (const albw::FileSelectRoom* r = t->room()) {
+            const auto& s = r->shown;
+            const albw::ScreenCover& c = r->cover;
+            out += "|r";
+            add({r->state.count, uint8_t(r->state.current), uint8_t(r->state.previous), r->mE8, r->mE9, uint32_t(s.size),
+                 uint32_t(s.first), uint32_t(s.count), c.m10, c.m12, c.m14, c.paused, c.m17, albw_f32_bits(c.inStep),
+                 albw_f32_bits(c.outStep)});
+            for (float f : c.color)
+                add({albw_f32_bits(f)});
+            for (int32_t i = 0; i < s.count && i < 10; ++i) {
+                const albw::Room& at = s.at(i);
+                add({uint8_t(at.kind), uint32_t(at.number), uint16_t(at.m08), uint8_t(at.m0A)});
+            }
+            if (const albw::FaderSet* f = albw::FaderSet::sInstance) {
+                add({uint32_t(f->list.count), uint32_t(f->list.indexOf(&c.node))});
+                if (f->tasks[5]) {   // the black fader: its last steps, and the times it is made ready with
+                    const auto& black = *static_cast<const albw::SimpleFader*>(f->tasks[5]);
+                    for (int32_t v : {black.m1D8, black.m1DC, black.m1E0, black.m1FC, black.m200, black.m204})
+                        add({uint32_t(v)});
+                }
+            }
+        }
+        if (t->camera)
+            add({t->camera->path != nullptr, albw_f32_bits(t->camera->m8C)});
+        add({t->listener.connected, uint32_t(gEvent.slots.count)});
     }
+    if (albw::Object0070FB60::sInstance && gLink.m10) {
+        out += "|l";
+        for (float f : gPlayer.m368)
+            add({albw_f32_bits(f)});
+        add({albw_f32_bits(gPlayer.m3D0.m00), albw_f32_bits(gPlayer.m3D0.m04), albw_f32_bits(gPlayer.m3D0.m08), gPlayer.m3E8});
+        for (int i = 0; gHasAreas && i < 3; ++i)
+            for (const albw::Object006E62DC* o : {static_cast<const albw::Object006E62DC*>(&gFirst[i]),
+                                                  static_cast<const albw::Object006E62DC*>(&gSecond[i])})
+                for (float f : o->places[0])
+                    add({albw_f32_bits(f)});
+    }
+    add({e.m1138, e.m113C, e.m1140, e.m1142});
     if (const albw::display::RenderSingleton* r = albw::display::RenderSingleton::sInstance) {
         out += "|r";
         add({r->m2C18[3], r->m2C18[7], uint32_t(r->poolB.array.ptrNum)});
@@ -414,7 +462,7 @@ inline std::string line() {
         if (o->pool40 && o->pool40->bits)
             out += "|b", add({crc(o->pool40->bits->words, 4 * size_t(o->pool40->bits->count))});
     if (const albw::Object0070B728* o = albw::Object0070B728::sInstance)
-        out += "|f", add({crc(o->flags, sizeof o->flags)});
+        out += "|f", add({crc(o->flags, sizeof o->flags), uint32_t(o->changed.slots.count)});
     if (const albw::Object007142C8* o = albw::Object007142C8::sInstance)
         out += "|o", add({crc(o->m136, sizeof o->m136)});
     if (const albw::Object0070D858* o = albw::Object0070D858::sInstance)
@@ -424,6 +472,8 @@ inline std::string line() {
         const int32_t kind = gWorld ? gWorld->room.kind : -1;
         if (uint32_t(kind) < 0x40)
             add({uint32_t(o->kinds[kind].m00), crc(o->kinds[kind].bits11C, sizeof o->kinds[kind].bits11C)});
+        if (o->m40)
+            add({crc(o->m40->bits11C, sizeof o->m40->bits11C)});
     }
     if (const FileSelectScreens* f = FileSelectScreens::sInstance)
         for (const albw::UiNode4B9A10* n : {static_cast<albw::UiNode4B9A10*>(f->title), static_cast<albw::UiNode4B9A10*>(f->logo),
@@ -431,7 +481,7 @@ inline std::string line() {
             out += "|n" + node(n);
     if (const albw::Object70B800* ui = albw::Object70B800::sInstance)
         if (ui->capture)
-            out += "|c" + hx(uint8_t(ui->capture->state)) + "," + hx(uint8_t(ui->capture->next));
+            out += "|c" + hx(uint8_t(ui->capture->state)) + "," + hx(uint8_t(ui->capture->next)) + "," + hx(ui->capture->m8E);
     return out + holders();
 }
 
@@ -468,7 +518,7 @@ inline void taskImage(BlockImage& image, const albw::TaskFileSelect& t) {
     w.u8(0x150, t.m150);
     if (const albw::FileSelectCamera* c = t.camera) {
         const W b = image.block(c);
-        b.u32(0, c->m00);
+        b.u32(0, 0);
         b.u32(4, c->m04);
         b.u16(0xA, c->m0A);
         for (uint32_t i = 0; i < 4; ++i)
@@ -489,6 +539,39 @@ inline void taskImage(BlockImage& image, const albw::TaskFileSelect& t) {
     }
 }
 
+inline void roomImage(BlockImage& image, const albw::FileSelectRoom& r) {
+    const W w = image.block(&r);
+    w.u32(0, p3(r.owner()));
+    h_ops::stateMachine(image, w.sub(4), r.state);
+    w.u32(0x28, w.address() + 0x38);
+    w.u32(0x2C, uint32_t(r.shown.size));
+    w.u32(0x30, uint32_t(r.shown.first));
+    w.u32(0x34, uint32_t(r.shown.count));
+    for (uint32_t i = 0; i < 10; ++i) {
+        const albw::Room& at = r.shown.storage[i];
+        const W b = w.sub(0x38 + 0xC * i);
+        b.u8(0, uint8_t(at.kind));
+        b.u32(4, uint32_t(at.number));
+        b.u16(8, uint16_t(at.m08));
+        b.u8(0xA, at.m0A);
+    }
+    const W c = w.sub(0xB0);
+    sound_image::disposer(c, 0x006E4A50, r.cover);
+    c.u16(0x10, r.cover.m10);
+    c.u16(0x12, r.cover.m12);
+    c.u16(0x14, r.cover.m14);
+    c.u8(0x16, r.cover.paused);
+    c.u8(0x17, r.cover.m17);
+    c.f32(0x18, r.cover.inStep);
+    c.f32(0x1C, r.cover.outStep);
+    for (uint32_t i = 0; i < 4; ++i)
+        c.f32(0x20 + 4 * i, r.cover.color[i]);
+    c.u32(0x30, 0);
+    c.u32(0x34, 0);
+    w.u8(0xE8, r.mE8);
+    w.u8(0xE9, r.mE9);
+}
+
 inline void screensImage(BlockImage& image, const FileSelectScreens& f) {
     const W w = image.block(&f);
     w.u32(0, 0x006DD908);
@@ -503,7 +586,24 @@ inline void screensImage(BlockImage& image, const FileSelectScreens& f) {
     e_image::words<FileSelectScreens>(image, 0x007142B0);
 }
 
-inline sead::DelegateEvent<albw::Object0070B728Part44*> gEvent;
+// The change of state of either machine made up: b with no enter (n), a with an exit (x), a logger (l).
+template <class Owner>
+void change(albw::StateMgr<Owner>& m, uint32_t a, uint32_t b, const std::string& how, typename albw::StateMgr<Owner>::ExitFunc exit) {
+    const auto has = [&](char c) { return how.find(c) != std::string::npos; };
+    static albw::StateTimeline logger;
+    m.current = int8_t(a);
+    m.timeline = has('l') ? &logger : nullptr;
+    const auto enter = has('n') ? m.enter[b] : nullptr;
+    if (has('n'))
+        m.enter[b] = nullptr;
+    if (has('x'))
+        m.exit[a] = exit;
+    m.changeState(int8_t(b));
+    if (has('n'))
+        m.enter[b] = enter;
+    if (has('x'))
+        m.exit[a] = nullptr;
+}
 
 // Nodes of the method tree put under others: startup_title.py's ATTACHED.
 inline void attach() {
@@ -558,6 +658,8 @@ bool op(const std::string& name, const std::vector<std::string>& words, X x0, se
         BlockImage image;
         if (gTitle)
             taskImage(image, *gTitle);
+        if (gTitle && gTitle->room())
+            roomImage(image, *gTitle->room());
         blocks = h_ops::print(image);
         answer = hx(p3(gTitle)) + line();
         gStopping = false;
@@ -594,7 +696,7 @@ bool op(const std::string& name, const std::vector<std::string>& words, X x0, se
     } else if (verb == "patch") {
         patch(anim_ops::textOf(words.at(1)), anim_ops::textOf(words.at(2)), x(2));
     } else if (verb == "take") {   // the title the task manager made
-        gTitle = gMaking;
+        gTitle = title_ops::current();
         keepWorld();
         answer = hx(p3(gTitle)) + "," + hx(gTitle->m60) + "," + hx(gTitle->state.current) + line();
         gStopping = false;
@@ -629,31 +731,49 @@ bool op(const std::string& name, const std::vector<std::string>& words, X x0, se
         t->albw::SceneTask1E3228::makeScene();
     } else if (verb == "to") {
         t->state.changeState(int8_t(x(0)));
-    } else if (verb == "change") {   // the same from state a to b, made up: b with no enter (n), a with an exit (x), a logger (l)
-        const uint32_t a = x(0), b = x(1);
-        const std::string how = words.size() > 3 ? words[3] : "";
-        const auto has = [&](char c) { return how.find(c) != std::string::npos; };
-        auto& m = t->state;
-        static albw::StateTimeline logger;
-        m.current = int8_t(a);
-        m.timeline = has('l') ? &logger : nullptr;
-        const auto enter = has('n') ? m.enter[b] : nullptr;
-        if (has('n'))
-            m.enter[b] = nullptr;
-        if (has('x'))
-            m.exit[a] = static_cast<albw::StateMgr<albw::TaskFileSelect>::ExitFunc>(&Exits::exit);
-        m.changeState(int8_t(b));
-        if (has('n'))
-            m.enter[b] = enter;
-        if (has('x'))
-            m.exit[a] = nullptr;
+    } else if (verb == "change") {
+        change(t->state, x(0), x(1), words.size() > 3 ? words[3] : "",
+               static_cast<albw::StateMgr<albw::TaskFileSelect>::ExitFunc>(&Exits::exit));
+    } else if (verb == "rchange") {
+        change(t->room()->state, x(0), x(1), words.size() > 3 ? words[3] : "",
+               static_cast<albw::StateMgr<albw::FileSelectRoom>::ExitFunc>(&RoomExits::exit));
+    } else if (verb == "rto") {
+        t->room()->state.changeState(int8_t(x(0)));
+    } else if (verb == "rexec") {
+        t->room()->state.count = x(1);
+        (t->room()->*t->room()->state.execute[x(0)])();
+    } else if (verb == "place") {   // 0x0029C430
+        albw::Room at;
+        at.kind = int8_t(x(0));
+        at.number = int32_t(x(1));
+        t->room()->giveEventFlags(at);
+    } else if (verb == "cover") {
+        t->room()->cover.start(x(0), x(1), x(2), x(3), uint8_t(x(4)), x(5) != 0);
+    } else if (verb == "coverframe") {
+        for (uint32_t i = 0; i < x(0); ++i)
+            gLog += ";" + hx(t->room()->cover.finished());
+    } else if (verb == "covergone") {
+        t->room()->cover.~ScreenCover();
+        gLog += ";" + hx(uint32_t(albw::FaderSet::sInstance->list.count));
+        t->m138 = nullptr;
+    } else if (verb == "grab") {
+        albw::Object70B800::sInstance->takeCapture(x(0) != 0);
+    } else if (verb == "fadeaway") {
+        albw::Object70B800::sInstance->leaveCapture();
+    } else if (verb == "putlink") {
+        const float at[3] = {albw_f32_from_bits(x(0)), albw_f32_from_bits(x(1)), albw_f32_from_bits(x(2))};
+        albw::Object0070FB60::putAt(at, x(3));
+    } else if (verb == "again") {
+        t->camera->restart();
+    } else if (verb == "listen") {
+        albw::Object0070B728::connect(albw::Object0070B728::sInstance, t->listener);
     } else if (verb == "exec") {
         (t->*t->state.execute[x(0)])();
     } else if (verb == "event") {
-        gEvent.connect(&t->listener);
-        gEvent.fire(nullptr);
-        t->listener.release();
-    } else if (verb == "gone") {   // the task destroyed, its listener in an event or not
+        t->listener.delegate.invoke(nullptr);
+    } else if (verb == "gone") {   // the task destroyed, its listener in the test's event or not, or where it is (3)
+        if (x(0) != 3)
+            t->listener.release();
         if (x(0) == 1)
             gEvent.connect(&t->listener);
         else if (x(0) == 2)   // said to be in one, with none
@@ -708,7 +828,65 @@ bool op(const std::string& name, const std::vector<std::string>& words, X x0, se
             t->room()->state.timeline = v & 2 ? &quiet : nullptr;
         }
         else if (what == "fast") t->room()->mE8 = uint8_t(v);
-        else if (what == "ask") gAsk = v != 0;
+        else if (what == "path") {   // the camera's path: how long (none: ffffffff), and how far along it is
+            gPath.frames = albw_f32_from_bits(v);
+            t->camera->path = v == 0xFFFFFFFF ? nullptr : &gPath;
+            t->camera->m8C = albw_f32_from_bits(v2);
+        }
+        else if (what == "seed") sead::GlobalRandom::sInstance->init(v);
+        else if (what == "busy") { gWorld->m60 = uint8_t(v); gWorld->m61 = uint8_t(v2); }
+        else if (what == "kind")   // the map's current kind, as the world's loader leaves it
+            albw::Object0070C8E0::sInstance->m40 = &albw::Object0070C8E0::sInstance->kinds[v];
+        else if (what == "at") { t->roomE0.kind = int8_t(v); t->roomE0.number = int32_t(v2); }
+        else if (what == "slot") t->slot13C = v;
+        else if (what == "story") {   // the event flag v of the chosen save: v2
+            const uint32_t bit = albw::flagBit(uint16_t(v));
+            uint8_t& byte = albw::SaveData::sInstance->files.slots[t->slot13C].bytes()[0x40 + (bit >> 3)];
+            byte = uint8_t(v2 ? byte | 1u << (bit & 7) : byte & ~(1u << (bit & 7)));
+        }
+        else if (what == "shown") {   // the ring: its first and count, then each room
+            auto& s = t->room()->shown;
+            s.first = int32_t(v);
+            s.count = int32_t(v2);
+            for (int32_t i = 0; i < s.count; ++i) {
+                s.at(i).kind = int8_t(x(3 + 2 * size_t(i)));
+                s.at(i).number = int32_t(x(4 + 2 * size_t(i)));
+            }
+        }
+        else if (what == "coverat") {   // its frames left, and whether it is held
+            albw::ScreenCover& c = t->room()->cover;
+            c.m10 = uint16_t(v);
+            c.m12 = uint16_t(v2);
+            c.m14 = uint16_t(v3);
+            c.paused = uint8_t(x(4));
+        }
+        else if (what == "link") {   // 0 no object, 1 it and the Player, 2 it alone
+            gLink.m10 = v == 1 ? &gPlayer : nullptr;
+            albw::Object0070FB60::sInstance = v ? &gLink : nullptr;
+        }
+        else if (what == "areas") {   // n areas: the first with both its places' objects, then the second's, then the first's alone
+            gHasAreas = true;
+            for (int i = 0; i < 3; ++i) {
+                static albw::Object70BB18Entry* all[3] = {&gAreas[0], &gAreas[1], &gAreas[2]};
+                gAreas[i].m20 = i != 1 ? &gFirst[i] : nullptr;
+                gAreas[i].m24 = i != 2 ? &gSecond[i] : nullptr;
+                for (int k = 0; k < 2; ++k) {
+                    albw::Object006E62DC& o = k == 0 ? static_cast<albw::Object006E62DC&>(gFirst[i]) : gSecond[i];
+                    o.distance = 4.8f + float(i);
+                    o.way[0] = 0.25f * float(i + 1), o.way[1] = -0.7f, o.way[2] = 0.1f + float(k);
+                }
+                albw::Object70BB18::sInstance->m98 = all;
+            }
+            albw::Object70BB18::sInstance->m90 = int32_t(v);
+        }
+        else if (what == "heard") {   // the listener said to be in a list (v), and in the event (v2)
+            t->listener.release();
+            if (v2) {
+                t->listener.node.list = &gEvent.slots;
+                gEvent.slots.pushBack(&t->listener.node);
+            }
+            t->listener.connected = v != 0;
+        }
         else if (what == "reach") gReached = v != 0;
         else if (what == "here") { gWorld->room.kind = int8_t(v2); albw::Object00709DF8::sInstance = v ? gWorld : nullptr; }
         else if (what == "m144") t->m144 = uint8_t(v);
@@ -742,6 +920,7 @@ bool op(const std::string& name, const std::vector<std::string>& words, X x0, se
             static albw::Object0070C8E0 kinds;
             for (albw::MapKind& k : kinds.kinds)
                 k.m00 = int32_t(v);
+            kinds.m40 = &kinds.kinds[0];
             albw::Object0070C8E0::sInstance = v == 0xFFFFFFFF ? nullptr : &kinds;
         } else if (what == "lose") {   // a singleton taken away
             switch (v) {
@@ -756,6 +935,11 @@ bool op(const std::string& name, const std::vector<std::string>& words, X x0, se
             case 8: t->logo = nullptr; break;
             case 9: albw::SaveData::sInstance = nullptr; break;
             case 0xA: albw::FaderSet::sInstance->tasks[2] = nullptr; break;
+            case 0xB: albw::Object00709DF8::sInstance = nullptr; break;
+            case 0xC: albw::Object0070B728::sInstance = nullptr; break;
+            case 0xD: albw::Object70BB18::sInstance = nullptr; break;
+            case 0xE: sead::GlobalRandom::sInstance = nullptr; break;
+            case 0xF: t->room()->m00 = nullptr; break;
             }
         } else {
             std::fprintf(stderr, "title_ops: nothing called %s\n", what.c_str());

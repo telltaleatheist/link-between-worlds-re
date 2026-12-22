@@ -2185,9 +2185,9 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0012E484	392	unmatched		game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38	src/game/common/object_0070b800.cpp Object70B800::drawBottomNode	startup_other_draws				
 0012E60C	224	honest	src/work8/lead/matched_1020/0012E60C_replace_pragma1126.c	game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38	src/game/common/object_0070b800.cpp albw::Object70B800::dropCapture	title_made		layout		
 0012E6EC	28	honest	src/work7/gpt15/variants/0012E6EC/v0.cpp	game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38	src/game/common/object_0070b800.cpp Object70B800::drawLoadIcon	startup_top_draw		layout		
-0012E708	60	honest	src/work7/gpt23/func_0012E708.cpp	game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38				layout		
+0012E708	60	honest	src/work7/gpt23/func_0012E708.cpp	game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38	src/game/common/object_0070b800.cpp albw::Object70B800::takeCapture	title_room_parts,title_room		layout		
 0012E744	80	honest	src/work7/gpt15/variants/0012E744/v0.cpp	game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38				layout		
-0012E794	40	honest	src/work7/gpt23/func_0012E794.cpp	game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38				layout		
+0012E794	40	honest	src/work7/gpt23/func_0012E794.cpp	game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38	src/game/common/object_0070b800.cpp albw::Object70B800::leaveCapture	title_room_parts,title_room		layout		
 0012E7BC	48	honest	src/work7/gpt15/variants/0012E7BC/v0.cpp	game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38	src/game/common/object_0070b800.cpp Object70B800::dropLoadIcon	startup_fader_step,world_start		layout		
 0012E7EC	112	honest	src/work8/lead/matched_1020/0012E7EC_replace_pragma1126.c	game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38	src/game/effect/effect_holder.cpp albw::effect::putUiView	startup_effect_draw		casts		
 0012E85C	28	honest	src/work7/gpt15/variants/0012E85C/v0.cpp	game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38	src/game/common/object_0070b800.cpp Object70B800::dismissLoadIcon	startup_fader_step		layout		
@@ -4814,8 +4814,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001DBD7C	88	honest	src/work5/agent6/func_001DBD7C.cpp	player	sandwich-wide: 15 unlabelled between 001DB544 and 001DBEE4				layout		
 001DBDD4	8	honest	src/work8/lead/matched_1020/001DBDD4_replace_prov1.cpp	player	sandwich-wide: 15 unlabelled between 001DB544 and 001DBEE4				layout		001DBDDC
 001DBDDC	104	honest	src/work5/agent6/func_001DBDDC.cpp	player	sandwich-wide: 15 unlabelled between 001DB544 and 001DBEE4				layout		
-001DBE44	8	honest	src/work8/lead/matched_1020/001DBE44_replace_prov1.cpp	player	sandwich-wide: 15 unlabelled between 001DB544 and 001DBEE4				layout		001DBE4C
-001DBE4C	152	honest	src/work5/agent6/func_001DBE4C.cpp	player	sandwich-wide: 15 unlabelled between 001DB544 and 001DBEE4				layout		
+001DBE44	8	honest	src/work8/lead/matched_1020/001DBE44_replace_prov1.cpp	player	sandwich-wide: 15 unlabelled between 001DB544 and 001DBEE4	src/game/common/world_objects.cpp albw::Object0070FB60::putAt	title_room_parts,title_room		layout		001DBE4C
+001DBE4C	152	honest	src/work5/agent6/func_001DBE4C.cpp	player	sandwich-wide: 15 unlabelled between 001DB544 and 001DBEE4	src/game/common/world_objects.cpp albw::Object0070FB60::putAt (the part 0x001DBE44 runs on into)	title_room_parts,title_room		layout		
 001DBEE4	112	honest	src/work5/agent6/func_001DBEE4.cpp	player	vtable: 3 labelled in its table(s) agree				layout		
 001DBF54	1136	unmatched		player	sandwich: 3 unlabelled between 001DBEE4 and 001DC804						
 001DC3C4	260	honest	src/work8/lead/matched_1020/001DC3C4_replace_prov1.cpp	player	sandwich: 3 unlabelled between 001DBEE4 and 001DC804				layout		
@@ -5146,7 +5146,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001FE514	364	honest	src/work5/agent7/func_001FE514.cpp	unknown	no evidence	src/work5/agent7/func_001FE514.cpp (upstream source, built natively)	upstream_player_1		free		
 001FE680	72	honest	src/work8/lead/matched_1020/001FE680_replace_prov1.cpp	unknown	no evidence				free		
 001FE6C8	340	unmatched		unknown	no evidence						
-001FE81C	24	honest	src/work5/agent7/func_001FE81C.cpp	unknown	no evidence				free		
+001FE81C	24	honest	src/work5/agent7/func_001FE81C.cpp	unknown	no evidence	src/game/common/object_00709df8.h albw::Room	title_room		free		
 001FE834	244	unmatched		world	callers: all 2 callers are world						
 001FE928	28	honest	src/work5/agent7/func_001FE928.cpp	unknown	no evidence				layout		
 001FE944	160	honest	src/work5/agent7/func_001FE944.cpp	unknown	no evidence				layout		
@@ -7843,25 +7843,25 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0029B694	4	honest	src/work4/agent1/func_001E2800.cpp	unknown	no evidence				free		
 0029B698	568	unmatched		unknown	no evidence	src/game/common/file_select.cpp albw::TaskFileSelect::calcScene	title_scene				
 0029B8D0	96	honest	src/work7/ds3/func_0029B8D0.cpp	unknown	no evidence	src/game/common/file_select.cpp albw::TaskFileSelect::exitScene	title_made		layout		
-0029B930	108	honest	src/work8/lead/matched_1020/0029B930.cpp	unknown	no evidence				layout		
+0029B930	108	honest	src/work8/lead/matched_1020/0029B930.cpp	unknown	no evidence	src/game/common/file_select.cpp albw::TaskFileSelect::enterScene	title_room,startup_scene_change		layout		
 0029B99C	48	honest	src/work8/lead/matched_1020/0029B99C_replace_weak2tmpl_1127.cpp	unknown	no evidence	src/game/common/file_select.cpp albw::TaskFileSelect::executeStandby	title_scene		layout		
 0029B9CC	792	unmatched		unknown	no evidence						
-0029BCE4	36	honest	src/work8/lead/matched_1020/0029BCE4_replace_weak2tmpl_1127.cpp	unknown	no evidence				layout		
-0029BD08	128	honest	src/work8/lead/matched_1020/0029BD08_replace_weak2tmpl_1127.cpp	unknown	no evidence				layout		
+0029BCE4	36	honest	src/work8/lead/matched_1020/0029BCE4_replace_weak2tmpl_1127.cpp	unknown	no evidence	src/game/common/file_select_room.cpp albw::FileSelectRoom::executeSleep	title_room		layout		
+0029BD08	128	honest	src/work8/lead/matched_1020/0029BD08_replace_weak2tmpl_1127.cpp	unknown	no evidence	src/game/common/file_select_room.cpp albw::FileSelectRoom::executeChange	title_room		layout		
 0029BD88	492	unmatched		unknown	no evidence	src/game/common/kind_ready.cpp albw::Object00709DF8Part138::giveFlags	kind_story,kind_ready				
-0029BF74	52	honest	src/work8/lead/matched_1020/0029BF74_replace_weak2tmpl_1127.cpp	unknown	no evidence				layout		
-0029BFA8	32	honest	src/work8/lead/matched_1020/0029BFA8_replace_weak2tmpl_1127.cpp	unknown	no evidence				layout		
-0029BFC8	64	honest	src/work8/lead/matched_1020/0029BFC8_replace_pragma1126.c	unknown	no evidence				casts		
-0029C008	160	hack	src/work8/sol1/0029C008.c	unknown	no evidence						
-0029C0A8	16	honest	src/work7/gpt17/func_0029C0A8.cpp	unknown	no evidence				layout		
-0029C0B8	780	unmatched		unknown	no evidence						
-0029C3C4	20	honest	src/work5/templater/gen/func_0029C3C4.cpp	unknown	no evidence				layout		
-0029C3D8	72	honest	src/work8/lead/matched_1020/0029C3D8_replace_weak2tmpl_1127.cpp	unknown	no evidence				layout		
-0029C420	16	honest	src/work7/gpt17/func_0029C0A8.cpp	unknown	no evidence				layout		
-0029C430	356	unmatched		unknown	no evidence						
-0029C594	52	honest	src/work7/gpt17/func_0029C594.cpp	unknown	no evidence				free		
-0029C5C8	408	unmatched		unknown	no evidence						
-0029C760	1176	unmatched		unknown	no evidence						
+0029BF74	52	honest	src/work8/lead/matched_1020/0029BF74_replace_weak2tmpl_1127.cpp	unknown	no evidence	src/game/common/file_select_room.cpp albw::FileSelectRoom::executeFadeOut	title_room		layout		
+0029BFA8	32	honest	src/work8/lead/matched_1020/0029BFA8_replace_weak2tmpl_1127.cpp	unknown	no evidence	src/game/common/file_select_room.cpp albw::FileSelectRoom::executeFadeOut2	title_room		layout		
+0029BFC8	64	honest	src/work8/lead/matched_1020/0029BFC8_replace_pragma1126.c	unknown	no evidence	src/game/common/file_select_room.cpp albw::FileSelectRoom::enterWait	title_room		casts		
+0029C008	160	hack	src/work8/sol1/0029C008.c	unknown	no evidence	src/game/common/file_select_room.cpp albw::FileSelectRoom::executeFileChange	title_room				
+0029C0A8	16	honest	src/work7/gpt17/func_0029C0A8.cpp	unknown	no evidence	src/game/common/file_select_room.cpp albw::FileSelectRoom::enterChange	title_room		layout		
+0029C0B8	780	unmatched		unknown	no evidence	src/game/common/file_select_room.cpp albw::FileSelectRoom::enterFadeOut	title_room_pick				
+0029C3C4	20	honest	src/work5/templater/gen/func_0029C3C4.cpp	unknown	no evidence	src/game/common/file_select_room.cpp albw::FileSelectRoom::enterFadeOut2	title_room		layout		
+0029C3D8	72	honest	src/work8/lead/matched_1020/0029C3D8_replace_weak2tmpl_1127.cpp	unknown	no evidence	src/game/common/file_select_room.cpp albw::FileSelectRoom::executePreFileChange	title_room		layout		
+0029C420	16	honest	src/work7/gpt17/func_0029C0A8.cpp	unknown	no evidence	src/game/common/file_select_room.cpp albw::FileSelectRoom::enterFileChange	title_room		layout		
+0029C430	356	unmatched		unknown	no evidence	src/game/common/kind_ready.cpp albw::Object00709DF8Part138::giveEventFlags	title_room,title_places				
+0029C594	52	honest	src/work7/gpt17/func_0029C594.cpp	unknown	no evidence	src/game/common/file_select_room.cpp albw::FileSelectRoom::enterPreFileChange	title_room		free		
+0029C5C8	408	unmatched		unknown	no evidence	src/game/common/file_select_room.cpp albw::FileSelectRoom::executeWait	title_room,title_scene				
+0029C760	1176	unmatched		unknown	no evidence	src/game/common/file_select_room.cpp albw::FileSelectRoom::FileSelectRoom	title_room,title_made				
 0029CBF8	64	honest	src/work7/ds3/func_0029CBF8.cpp	unknown	no evidence	src/game/common/file_select.cpp albw::TaskFileSelect::enterWait	title_scene		layout		
 0029CC38	80	honest	src/work8/lead/matched_1020/0029CC38_replace_weak2tmpl_1127.cpp	unknown	no evidence	src/game/common/file_select.cpp albw::TaskFileSelect::executeTriForce	title_scene		layout		
 0029CC88	1108	unmatched		unknown	no evidence						
@@ -10743,13 +10743,13 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00366FC8	384	unmatched		unknown	no evidence						
 00367148	64	honest	src/work7/ds4/f_367148.cpp	unknown	no evidence				layout		
 00367188	132	honest	src/work8/lead/matched_1020/00367188.cpp	unknown	no evidence				layout		
-0036720C	280	unmatched		unknown	no evidence						
+0036720C	280	unmatched		unknown	no evidence	src/game/common/fader_set.cpp albw::ScreenCover::start	title_room_parts				
 00367324	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_9		free		
-00367328	200	honest	src/work8/lead/matched_1020/00367328_replace_pragma1126.c	unknown	no evidence				casts		
+00367328	200	honest	src/work8/lead/matched_1020/00367328_replace_pragma1126.c	unknown	no evidence	src/game/common/fader_set.cpp albw::ScreenCover::finished	title_room_parts		casts		
 003673F0	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_9		free		
-003673F4	116	unmatched		unknown	no evidence						
+003673F4	116	unmatched		unknown	no evidence	src/game/common/fader_set.cpp albw::ScreenCover::ScreenCover	title_room,title_made				
 00367468	4	honest	src/work8/lead/matched_1020/00367468.cpp	unknown	no evidence				free		
-0036746C	96	unmatched		unknown	no evidence						
+0036746C	96	unmatched		unknown	no evidence	src/game/common/fader_set.cpp albw::ScreenCover::~ScreenCover	title_room_parts				
 003674CC	4	honest	src/work8/lead/matched_1020/003674CC.cpp	enemies	vtable: 3 labelled in its table(s) agree				free		
 003674D0	604	unmatched		unknown	no evidence						
 0036772C	192	honest	src/work8/lead/matched_1020/0036772C_replace_pragma1126.c	unknown	no evidence				casts		
@@ -11290,7 +11290,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0038793C	20	honest	src/work8/lead/matched_1020/0038793C_replace_pragma1126.cpp	unknown	no evidence				free		
 00387950	88	honest	src/work7/gpt30/variants/6888E0/v120.cpp	unknown	no evidence				layout		
 003879A8	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_10		free		
-003879AC	80	no_source		player	callers: all 5 callers are player						
+003879AC	80	no_source		player	callers: all 5 callers are player	src/game/graphics/area_change.cpp albw::Object006E62DC::putFrom	title_room_parts				
 003879FC	744	unmatched		unknown	no evidence	src/game/graphics/area_change.cpp albw::Object006E62DC::step	startup_area				
 00387CE4	44	unmatched		unknown	no evidence	src/game/graphics/area_change.cpp albw::Object006E62DC::readFollow	startup_area				
 00387D10	252	unmatched		unknown	no evidence						
@@ -17330,7 +17330,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004CD960	176	honest	src/work8/lead/matched_1020/004CD960.cpp	unknown	no evidence				layout		
 004CDA10	52	unmatched		unknown	no evidence						
 004CDA44	80	honest	src/work7/ds6/func_004CDA44.cpp	unknown	no evidence				layout		
-004CDA94	152	unmatched		unknown	no evidence						
+004CDA94	152	unmatched		unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070B728::connect	title_room_parts,title_room				
 004CDB2C	192	honest	src/work8/lead/matched_1020/004CDB2C.cpp	unknown	no evidence				layout		
 004CDBEC	512	unmatched		unknown	no evidence						
 004CDDEC	340	unmatched		unknown	no evidence						
@@ -18685,7 +18685,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0051D588	52	honest	src/work8/lead/matched_1020/0051D588.c	unknown	no evidence	src/game/actor/actor.cpp albw::Actor006F64F4::inView (the place seen from the camera)	actor_life		free		
 0051D5BC	8	honest	src/work4/agent5/b6/func_001E6948.cpp	game-ui	vtable: 20 labelled in its table(s) agree	src/work4/agent5/b6/func_001E6948.cpp (upstream source, built natively)	upstream_game_ui_3		free		
 0051D5C4	8	honest	src/work4/agent2/b5/func_001E536C.cpp	game-ui	vtable: 19 labelled in its table(s) agree				free		
-0051D5CC	44	honest	src/work7/gpt28/func_0051D5CC.cpp	unknown	no evidence				layout		
+0051D5CC	44	honest	src/work7/gpt28/func_0051D5CC.cpp	unknown	no evidence	src/game/common/file_select_room.cpp albw::FileSelectCamera::ended	title_room		layout		
 0051D5F8	340	honest	src/work7/ds7/chain4base.cpp	unknown	no evidence				layout		
 0051D74C	96	honest	src/work8/lead/matched_1020/0051D74C_replace_gnu_p5_rtti_rest.cpp	unknown	no evidence				layout		
 0051D7AC	96	honest	src/work8/lead/matched_1020/0051D7AC_replace_gnu_p5_rtti_rest.cpp	unknown	no evidence				layout		
@@ -25193,7 +25193,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0066B94C	324	honest	src/work8/opus_fam/a1/006563C8.cpp	unknown	no evidence				layout		
 0066BA90	324	honest	src/work8/opus_fam/a1/006563C8.cpp	unknown	no evidence				layout		
 0066BBD4	324	honest	src/work8/opus_fam/a1/006563C8.cpp	unknown	no evidence				layout		
-0066BD18	324	honest	src/work8/lead/matched_1020/0066BD18_replace_weak2tmpl_1127.cpp	unknown	no evidence				layout		
+0066BD18	324	honest	src/work8/lead/matched_1020/0066BD18_replace_weak2tmpl_1127.cpp	unknown	no evidence	src/game/common/state_mgr.h albw::StateMgr::changeState	title_room		layout		
 0066BE5C	208	honest	src/work8/opus7/0066BE5C.cpp	unknown	no evidence				layout		
 0066BF2C	208	honest	src/work8/opus7/0066BE5C.cpp	unknown	no evidence				layout		
 0066BFFC	208	honest	src/work8/lead/matched_1020/0066BFFC_replace_weak2tmpl_1127.cpp	unknown	no evidence				layout		

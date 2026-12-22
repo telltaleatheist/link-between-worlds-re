@@ -11,6 +11,7 @@
 #include "game/common/game_tables.h"
 #include "game/common/mem_copy.h"
 #include "game/common/not_ported.h"
+#include "game/common/object_0070bb18.h"
 #include "game/common/object_00709df8.h"
 #include "game/common/stage_object.h"
 #include "game/graphics/model_instance.h"
@@ -112,6 +113,38 @@ void Object0070B728::setFlag(uint32_t id, bool value) {
 bool Object0070B728::flag(uint32_t id) const {
     const uint32_t bit = flagBit(id);
     return (flags[bit >> 5] >> (bit & 31) & 1) != 0;
+}
+
+// 0x004CDA94
+void Object0070B728::connect(Object0070B728* self, Event::Slot& slot) {
+    if (!self) {
+        slot.release();
+        originalFaults(0x0010F1DC, "nothing at 0x0070B728 to listen to: its list read through null");
+    }
+    self->changed.connect(&slot);
+}
+
+// 0x001DBE44, with 0x001DBE4C
+void Object0070FB60::putAt(const float place[3], uint32_t angle) {
+    if (!sInstance)
+        originalFaults(0x001DBE44, "Link put somewhere with no object at 0x0070FB60");
+    Part10* const player = sInstance->m10;
+    if (!player)
+        originalFaults(0x001DBE5C, "Link put somewhere with no Player");
+    for (int i = 0; i < 3; ++i)
+        player->m368[i] = place[i];
+    player->m3D0 = {place[0], place[1], place[2]};
+    player->m3E8 = angle;
+    const Object70BB18* const lights = Object70BB18::sInstance;
+    if (!lights)
+        originalFaults(0x001DBE88, "Link put somewhere with no lights at 0x0070BB18");
+    for (int32_t i = 0; i < lights->m90; ++i) {
+        const Object70BB18Entry& area = *lights->m98[i];
+        if (area.m20)
+            area.m20->putFrom(place);
+        if (area.m24)
+            area.m24->putFrom(place);
+    }
 }
 
 // 0x0055693C, with 0x0053ECF8. FIX (A): with any part of the model missing, the original reads through null.

@@ -32,6 +32,7 @@ struct Object006E62DC {
     virtual void step();
     virtual void readFollow();    // slot +0x14, 0x00387CE4: how far from Link, and how fast, by +0xA2
     virtual void beforeStep() {}   // slot +0x18, 0x003879A8
+    void putFrom(const float link[3]);   // 0x003879AC: the first place put on its way from Link at `link`
 
     // A color set to put at one of the places (4 bytes on the 3DS).
     struct Item {

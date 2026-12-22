@@ -70,6 +70,8 @@ struct Object0070B728 {
     // 0x004CD7C8: `slot` told of the events from now on, unless the engine's +0x25 is 2. FIX (A): with no object the original
     // reads the list through null.
     static void listen(Object0070B728* self, Event::Slot& slot);
+    // 0x004CDA94: the same whatever the engine's byte. FIX (A): the same.
+    static void connect(Object0070B728* self, Event::Slot& slot);
 
     // 0x00584B1C: false with no +0x44, no actor or an actor passed over (+0x2D7); true when the actor's +0x2E0 has
     // bit 2 or its +0x2CC is the word Link's object's +0x2C points to; otherwise +0x44's virtual +0x2C's answer.
@@ -531,6 +533,11 @@ struct Object0070FB60 {
         float m04 = 1.0f;   // +0x04: not 1 while Link is flat on a wall (not checked in play)
         float m08 = 0.0f, m10 = 0.0f;   // +0x08, +0x10: x and z of a way, which the camera takes its own from then
     };
+    struct Part1C {
+        float m00 = 0.0f;   // +0x00
+        float m04 = 0.0f;   // +0x04
+        float m08 = 0.0f;   // +0x08
+    };
     // The Player, as far as others read him.
     struct Part10 {
         struct Part5FC {
@@ -553,6 +560,8 @@ struct Object0070FB60 {
         struct Part40C {
             int32_t m28 = 0;   // +0x28
         };
+        float m368[3] = {};    // +0x368: his place, as he was last put somewhere
+        Part1C m3D0;           // +0x3D0: his place
         Part40C part40C;   // +0x40C
         float m3DC = 0.0f;     // +0x3DC
         float m3E4 = 0.0f;     // +0x3E4
@@ -577,11 +586,6 @@ struct Object0070FB60 {
     struct Part18 {
         float m4E4[3] = {};   // +0x4E4
     };
-    struct Part1C {
-        float m00 = 0.0f;   // +0x00
-        float m04 = 0.0f;   // +0x04
-        float m08 = 0.0f;   // +0x08
-    };
     struct Part2C {
         uint32_t m00 = 0;   // +0x00
     };
@@ -596,6 +600,10 @@ struct Object0070FB60 {
     // states, `set0` for his own and those he holds at +0x630, `set3` for +0x604's, whose meshes' +0x89 is told `own`;
     // then slot +0x68 of the actor +0x620 names, when it is of the class 0x006F6314.
     static void setLights(const Object0070FB60* link, uint32_t set0, uint32_t set3, uint8_t own);
+
+    // 0x001DBE44 (falling into 0x001DBE4C): Link put at `place`, turned by `angle`, and the lights of each area with him.
+    // FIX (A): with no object, no Player or no lights the original goes through null.
+    static void putAt(const float place[3], uint32_t angle);
 
     // 0x00537B38 (falling into 0x00537B48): +0x10's +0x40C's +0x28 as a kind: 2 to 5 give 0 to 3, any other 4.
     int32_t part10Kind() const;

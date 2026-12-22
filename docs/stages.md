@@ -82,8 +82,9 @@ initializer `0x005CAAD4`. For the row of the room shown:
 They replace the live event flags (`0x0070B728`) and the kind's. A room the table lacks changes nothing. Then the slot's part at +0xE00 is given to the StreetPass manager there is (`0x004F042C`): the one in play, else the file
 select's (docs/streetpass.md), else the staff roll's. That function (`0x0019CDBC`, and `0x004C6A08` for the one in play) is not ported and stops.
 
-Read only, not run: when a slot is picked, the room shown is the slot's first two words, its kind and number, and Hyrule's room 0x11 for a new game (`0x0029CFAC` to `0x0029CFF4`); after that rooms are drawn at random, one not
-shown lately (`0x0029C248` to `0x0029C3AC`).
+`0x0029C430` (`giveEventFlags`) gives the live event flags alone, made up the same way; the scene's prepare calls it.
+
+Read only, not run: when a slot is picked, the room shown is the slot's first two words, its kind and number, and Hyrule's room 0x11 for a new game (`0x0029CFAC` to `0x0029CFF4`). Which rooms come after it: docs/title-scene.md, "The room behind".
 
 **Tests** (`tests/differential/test_kind_ready.py`, with `tests/objects/kind_ready.py`), each against the original after main, every instruction and both ways of every condition covered but those no input can reach (each with its
 proof in the test): `kind_ready` runs all 64 kinds on the player's own courses and models, with made-up courses for the 38 kinds the copy has none for, and compares the state rows, the lists, the kind, the model and the heaps;

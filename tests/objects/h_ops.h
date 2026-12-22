@@ -273,6 +273,7 @@ inline uint32_t handlerAt(albw::StateMgr<albw::TaskFileFormatCheck>::Func f) {
 }
 
 uint32_t handlerAt(albw::StateMgr<albw::TaskFileSelect>::Func f);   // title_ops.h
+uint32_t handlerAt(albw::StateMgr<albw::FileSelectRoom>::Func f);   // title_ops.h
 
 // A state machine with its names and tables, no exit handler in it.
 template <class T>
