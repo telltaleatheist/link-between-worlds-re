@@ -129,6 +129,54 @@ Task4900D0::Task4900D0(const TaskFactoryArg& arg, const char* name_, uint32_t ad
     setUpNode(node2, &delegate2, name_);
 }
 
+// 0x0048FF84
+void Task4900D0::pauseCalc(bool pause) { node0.setPauseFlag(pause ? 1 : 0); }
+
+// 0x0048FFEC
+void Task4900D0::pauseDraw(bool pause) {
+    node1.setPauseFlag(pause ? 1 : 0);
+    node2.setPauseFlag(pause ? 1 : 0);
+}
+
+// 0x0048FC48, under the method tree's lock.
+void Task4900D0::attachCalc() {
+    MethodTreeMgr* trees = taskMgr->framework->methodTreeMgr;   // 0x00580850
+    CriticalSection& lock = trees->cs;
+    lock.lock();
+    TaskBase* parent = treeNode.parent ? static_cast<TTreeNode<TaskBase*>*>(treeNode.parent)->data : nullptr;
+    if (m61 == 0)
+        trees->attachMethod(0, &node0);   // 0x0049F9B0
+    else if (parent)
+        parent->getMethodTreeNode(1)->attachChild(&node0);   // 0x00490A18
+    else
+        trees->attachMethod(1, &node0);
+    lock.unlock();
+}
+
+// 0x0048FE08. For 2 to 4 the screen is the one the method tree names (+0x390, +0x391), read through sead's runtime type
+// check of the manager (0x0048FE54 to 0x0048FEB8; ours dynamic_cast): node2 for the bottom screen, node1 for any other.
+MethodTreeNode* Task4900D0::getMethodTreeNode(int32_t which) {
+    switch (static_cast<uint32_t>(which)) {
+    case 0:
+    case 1: return &node0;
+    case 2:
+    case 3:
+    case 4: {
+        auto* trees = dynamic_cast<MethodTreeMgr49A188*>(taskMgr->framework->methodTreeMgr);
+        if (!trees)   // FIX (A)
+            albw::originalFaults(which == 2 ? 0x0048FEBC : 0x0048FF38, "no method tree of the kind: its screen read through null");
+        return (which == 2 ? trees->m390 : trees->m391) != 0 ? &node2 : &node1;
+    }
+    case 5:
+    case 6:
+    case 7: return &node1;
+    case 8:
+    case 9:
+    case 10: return &node2;
+    default: return nullptr;
+    }
+}
+
 void Task4900D0::slot58() {}   // 0x0048FF78
 void Task4900D0::slot5C() {}   // 0x0048FF80
 void Task4900D0::slot60() {}   // 0x0048FF7C
@@ -239,6 +287,22 @@ Task49FE74::Task49FE74(const TaskFactoryArg& arg, const char* name_, uint32_t ad
 void Task49FE74::slot5C() { albw::notPorted(0x0049FDEC); }
 void Task49FE74::slot68() {}   // 0x0049FDFC
 
+// 0x0049FE00
+void Task49FE74::pauseDraw(bool pause) {
+    Task4900D0::pauseDraw(pause);   // 0x0048FFEC
+    node3.setPauseFlag(pause ? 1 : 0);
+}
+
+// 0x0048FDC8: 0xB to 0xD as 6, 0xE to 0x10 the fourth node, the rest as the base's.
+MethodTreeNode* Task49FE74::getMethodTreeNode(int32_t which) {
+    const uint32_t k = static_cast<uint32_t>(which) - 0xB;
+    if (k < 3)
+        return Task4900D0::getMethodTreeNode(6);
+    if (k < 6)
+        return &node3;
+    return Task4900D0::getMethodTreeNode(which);
+}
+
 TaskRender* TaskRender::sInstance = nullptr;
 
 // 0x0014CEE4
@@ -247,8 +311,6 @@ TaskRender::TaskRender(const TaskFactoryArg& arg, uint32_t address3ds) : Task49F
 void AudioTask::prepare() { albw::sound::AudioMgr::prepareTask(m2C); }
 void AudioTask::exit() { albw::notPorted(0x004A07FC); }
 
-void TaskRender::pauseCalc(bool) { albw::notPorted(0x0048FF84); }
-void TaskRender::pauseDraw(bool) { albw::notPorted(0x0049FE00); }
 namespace {
 
 // What the prepare makes for each screen (0x0014BE28 to 0x0014BE64): a viewport of the framework's target for `layer`,
@@ -335,9 +397,21 @@ void TaskRender::prepare() {
     if (switched)
         HeapMgr::setCurrentHeap_(previous);
 }
-void TaskRender::enter() { albw::notPorted(0x0014B768); }
-void TaskRender::attachCalc() { albw::notPorted(0x0048FC48); }
-void TaskRender::attachDraw() { albw::notPorted(0x0010EE50); }
+// 0x0014B768
+void TaskRender::enter() {
+    faderSet = albw::FaderSet::sInstance;
+    albw::notPorted(0x00132384);   // the render singleton's (0x0070B960) start
+}
+
+// 0x0010EE50, under the method tree's lock: the nodes for 7, 0x10 and 0xA put in the tree as those kinds.
+void TaskRender::attachDraw() {
+    MethodTreeMgr* trees = taskMgr->framework->methodTreeMgr;   // 0x00580850
+    CriticalSection& lock = trees->cs;
+    lock.lock();
+    for (int32_t kind : {7, 0x10, 0xA})
+        trees->attachMethod(kind, getMethodTreeNode(kind));   // 0x0049F9B0
+    lock.unlock();
+}
 void TaskRender::detachCalc() { albw::notPorted(0x0048FDA4); }
 void TaskRender::detachDraw() { albw::notPorted(0x0049FDD4); }
 

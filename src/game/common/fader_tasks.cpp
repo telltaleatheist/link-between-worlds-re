@@ -26,19 +26,19 @@ void* makeTask(void* arg) {
 
 // 0x0037AD48; the name's text is at 0x0037AD90.
 TaskCircleWipe::TaskCircleWipe(const sead::TaskFactoryArg& arg, uint32_t address3ds)
-    : sead::Task(makeOf(arg), arg.mgr, "TaskCircleWipe", address3ds, arg.parameter) {}
+    : FaderTaskBase(makeOf(arg), arg.mgr, "TaskCircleWipe", address3ds, arg.parameter) {}
 
 // 0x006882B8 to 0x006882E8; the name's text is at 0x006882F4.
 FaderNone::FaderNone(const sead::TaskFactoryArg& arg, uint32_t address3ds)
-    : sead::Task(makeOf(arg), arg.mgr, "FaderNone", address3ds, arg.parameter) {}
+    : FaderTaskBase(makeOf(arg), arg.mgr, "FaderNone", address3ds, arg.parameter) {}
 
 // 0x0034B60C; the name's text is at 0x0034B65C.
 BootLoadFader::BootLoadFader(const sead::TaskFactoryArg& arg, uint32_t address3ds)
-    : sead::Task(makeOf(arg), arg.mgr, "BootLoadFader", address3ds, arg.parameter) {}
+    : FaderTaskBase(makeOf(arg), arg.mgr, "BootLoadFader", address3ds, arg.parameter) {}
 
 // 0x003C21F4
 SimpleFader::SimpleFader(const sead::TaskFactoryArg& arg, const char* name_, uint32_t address3ds)
-    : sead::Task(makeOf(arg), arg.mgr, name_, address3ds, arg.parameter) {}
+    : FaderTaskBase(makeOf(arg), arg.mgr, name_, address3ds, arg.parameter) {}
 
 // 0x006886B8 to 0x006886E0; the name's text is at 0x006886E8.
 SimpleWhite::SimpleWhite(const sead::TaskFactoryArg& arg, uint32_t address3ds)
@@ -50,7 +50,7 @@ SimpleWhite::SimpleWhite(const sead::TaskFactoryArg& arg, uint32_t address3ds)
 // 0x003AF0E4, 0x003C49EC, 0x003C209C and 0x00429DF4; the name's text is at 0x006A48B8. FIX (A): two of them clear
 // the capture's +0x94 even when there was no room for it, a write through null.
 MosaicFader::MosaicFader(const sead::TaskFactoryArg& arg, Kind kind_, uint32_t address3ds)
-    : sead::Task(makeOf(arg), arg.mgr, "MosaicFader", address3ds, arg.parameter), kind(kind_) {
+    : FaderTaskBase(makeOf(arg), arg.mgr, "MosaicFader", address3ds, arg.parameter), kind(kind_) {
     if (void* block = sead::allocFromCurrentHeap(MosaicCapture::k3dsSize, sizeof(MosaicCapture)))   // 0x0010BAB4
         capture = new (block) MosaicCapture();   // 0x00231EE4, then the class's own fields
     if (kind == kAD94 || kind == kB0CC) {
@@ -62,7 +62,7 @@ MosaicFader::MosaicFader(const sead::TaskFactoryArg& arg, Kind kind_, uint32_t a
 
 // 0x003BC2F0
 CaptureFader::CaptureFader(const sead::TaskFactoryArg& arg, const sead::SafeString& name_, uint32_t address3ds)
-    : sead::Task(makeOf(arg), arg.mgr, name_.cstr(), address3ds, arg.parameter) {
+    : FaderTaskBase(makeOf(arg), arg.mgr, name_.cstr(), address3ds, arg.parameter) {
     if (void* block = sead::allocFromCurrentHeap(ScreenCapture::k3dsSize, sizeof(ScreenCapture)))   // 0x0010BAB4
         capture = new (block) ScreenCapture();   // 0x00231EE4
 }
@@ -122,7 +122,7 @@ void LoadingFader::executeWipeOpen() {}   // 0x003AA100: bx lr
 
 // 0x003BCA74; the name's text is at 0x003BCAEC.
 TaskCircleWipeLayout::TaskCircleWipeLayout(const sead::TaskFactoryArg& arg, uint32_t address3ds)
-    : sead::Task(makeOf(arg), arg.mgr, "TaskCircleWipe", address3ds, arg.parameter) {
+    : FaderTaskBase(makeOf(arg), arg.mgr, "TaskCircleWipe", address3ds, arg.parameter) {
     if (sead::allocFromCurrentHeap(0x98, 0x98))   // 0x0010BAB4
         notPorted(0x00462CB0);   // the layout's constructor
     notPorted(0x004B9958);   // the layout given to the singleton at 0x0070B800 (0x0012ED04), its +0x1C set to 8
@@ -130,7 +130,7 @@ TaskCircleWipeLayout::TaskCircleWipeLayout(const sead::TaskFactoryArg& arg, uint
 
 // 0x003A0528; the name's text is at 0x003A05A4.
 LoadingFaderLayout::LoadingFaderLayout(const sead::TaskFactoryArg& arg, uint32_t address3ds)
-    : sead::Task(makeOf(arg), arg.mgr, "LoadingFader", address3ds, arg.parameter) {
+    : FaderTaskBase(makeOf(arg), arg.mgr, "LoadingFader", address3ds, arg.parameter) {
     if (sead::allocFromCurrentHeap(0x8C, 0x8C))   // 0x0010BAB4
         notPorted(0x0043BDF4);   // the layout's constructor
     notPorted(0x004B9958);

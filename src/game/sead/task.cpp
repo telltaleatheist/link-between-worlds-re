@@ -4,6 +4,7 @@
 #include <cstdio>
 
 #include "game/common/not_ported.h"
+#include "game/sead/framework.h"
 #include "game/sead/heap.h"
 #include "game/sead/task_mgr.h"
 
@@ -16,10 +17,28 @@ TaskDelegateHolder::TaskDelegateHolder(Task* task, uint32_t address3ds)
 void Task::prepareMethod() { albw::notPorted(0x0048DBB0); }
 void Task::calc() { albw::notPorted(0x0048DD08); }
 void Task::holderFunction() { albw::notPorted(0x0048D934); }
-void Task::pauseCalc(bool) { albw::notPorted(0x0048E0B0); }
-void Task::enter() { albw::notPorted(0x0048DCD0); }
-void Task::attachCalc() { albw::notPorted(0x0048D960); }
-void Task::detachCalc() { albw::notPorted(0x0048D9C8); }
+// 0x0048E0B0
+void Task::pauseCalc(bool pause) { prepareNode.setPauseFlag(pause ? 1 : 0); }
+
+// 0x0048DCD0
+void Task::enter() {
+    m1E9 = 0;
+    detachCalc();
+    detachDraw();
+}
+
+// 0x0048D960
+void Task::attachCalc() {
+    taskMgr->node130.attachChild(&calcNode);                              // 0x00490A18
+    taskMgr->framework->methodTreeMgr->attachMethod(1, &prepareNode);   // 0x0049F9B0
+    prepareNode.setPauseFlag(0);
+}
+
+// 0x0048D9C8
+void Task::detachCalc() { prepareNode.detachAll(); }
+
+// 0x0048DB9C
+MethodTreeNode* Task::getMethodTreeNode(int32_t which) { return which == 0 || which == 1 ? &prepareNode : nullptr; }
 
 namespace {
 

@@ -580,8 +580,6 @@ JUST_LEFT = 'the task has just left its list (0x0049D0F0): the second look finds
 JUMP_TABLE = 'the words of the jump table at 0x0049DA3C: data, not code'
 HAS_THREAD = 'the run always makes the Prepare Thread'
 HAS_RESOURCES = 'main always makes the resource manager'
-ATTACH_NOT_PORTED = ('after the task\'s attachCalc or detachCalc (0x0048D960, 0x0048D9C8), which are not ported: the '
-                     'cases stop there on both sides')
 LIST_LINKS = 'a list holding requests always has a first link'
 ONE_REQUEST = 'the pool holds only the request the start-up made: no second to look at'
 SECOND_SENDER = ('only the main thread sends here and only it calls this: while it waits as a sender it cannot take a '
@@ -607,8 +605,6 @@ PREPARE_WAIVE = (
     + _w(JUMP_TABLE, *[(a, 'run') for a in range(0x0049DA40, 0x0049DA5C, 4)])
     + _w(HAS_THREAD, (0x0049DA84, 'held'))
     + _w(HAS_RESOURCES, (0x0049DB20, 'failed'))
-    + _w(ATTACH_NOT_PORTED, (0x0049DB34, 'run'), *[(a, 'run') for a in range(0x0049DB74, 0x0049DBA0, 4)],
-         *[(a, 'run') for a in range(0x0049F7EC, 0x0049F838, 4)])
     + _w(LIST_LINKS, (0x0049E454, 'failed'), (0x0049E458, 'held'))
     + _w(ONE_REQUEST, (0x0049E478, 'held'), (0x0049E47C, 'held'))
     + _w(ROOT_COUNT, (0x0049E494, 'held'))
@@ -3367,6 +3363,64 @@ def h_tasks(c):
     startup_run.run(c, 'startup_h_tasks', cases, waive=H_WAIVE, functions=H_FUNCTIONS)
 
 
+# The slots the task manager calls on the new tasks (0x0049F7D4 calls the attaches, the pauses and the enter), the
+# method trees' attach by kind (0x00499E80 into 0x00499EF4) and the node's detach (0x00490C38): the fader tasks' (sead's
+# Task, their draw slots empty) and the render task's (its bases').
+H_SLOT_FUNCTIONS = [(0x0049F7D4, 0x60), (0x0048D960, 104), (0x0049F9B0, 24), (0x0048E0AC, 4), (0x0048E0B0, 104),
+                    (0x0048DCD0, 52), (0x0048D9C8, 8), (0x00490C38, 0x70), (0x0048DB9C, 0x14), (0x0025D84C, 8), (0x0025D858, 4),
+                    (0x003AF0E0, 4), (0x0048FF84, 104), (0x0048FFEC, 228), (0x0049FE00, 116), (0x0048FC48, 140),
+                    (0x0010EE50, 144), (0x0048FDC8, 64), (0x0048FE08, 368), (0x00580850, 16),
+                    (0x00499E80, 0x74), (0x00499EF4, 0x0049A010 - 0x00499EF4)]
+H_SLOT_WAIVE = (
+    _w('the nodes\' pause delegate (+0x48) is never set: nothing in the start-up sets one',
+       *[(pc, 'failed') for pc in (0x0048D9A0, 0x0048E0D4, 0x0048FFA8, 0x00490014, 0x00490050, 0x00490080, 0x0049FE30)],
+       *[(pc, 'held') for pc in (0x0048E104, 0x0048FFD8, 0x004900BC, 0x0049FE60)],
+       *[(pc, 'run') for start in (0x0048D9A4, 0x0048E0D8, 0x0048FFAC, 0x00490018, 0x00490054, 0x00490084, 0x0049FE34)
+         for pc in range(start, start + 0x18, 4) if pc not in (0x0048D9B8, 0x0049002C, 0x00490098)]) +
+    _w('the words of the jump tables at 0x0048FDD8, 0x0048FE1C, 0x00499E90 and 0x00499F00: data, not code',
+       *[(pc, 'run') for pc in list(range(0x0048FDDC, 0x0048FDF0, 4)) + list(range(0x0048FE20, 0x0048FE48, 4))
+         + list(range(0x00499E94, 0x00499EA8, 4)) + list(range(0x00499F04, 0x00499F2C, 4))]) +
+    _w('the method tree is always the game\'s (0x0049546C): sead\'s check of its type never answers no, and the '
+       'check\'s guarded static is taken at its first ask (0x00100174 on the 3DS\'s one thread)',
+       (0x0048FE7C, 'held'), (0x0048FE9C, 'held'), (0x0048FEB4, 'failed'), (0x0048FEB8, 'run'), (0x0048FEF8, 'held'),
+       (0x0048FF18, 'held'), (0x0048FF30, 'failed'), (0x0048FF34, 'run')))
+H_SLOT_BASE = ['run', 'rtask 80000']
+H_SLOT_STOP = 'notported@490ab8'
+
+
+@test('startup_h_slots', sources=startup_run.SOURCES + ME)
+def h_slots(c):
+    """The slots the task manager calls when it enters the start-up's new tasks, against the original after main, the
+    run and a task's heap (tests/objects/startup_render.py): each fader task made and entered as the manager enters it
+    (0x0049F7D4), one after another; a fader's slots one by one (sead's Task: the calc node under the manager's +0x130,
+    the prepare node in the method tree's AppCalc and out again, the pauses, the node got for each kind); the render
+    task's (the nodes' pauses, its calc node in the tree as kind 0, as 1, or under its parent's node, its draw nodes as
+    7, 0x10 and 0xA, the node got for each kind, the screens of kinds 2 to 4 both ways); and the method tree's attach
+    for every kind, kinds 2 to 4 stopping at the push at the front (0x00490AB8, not ported) where a screen is named.
+    Each answer gives every node's links, lock and pause flag."""
+    made = [1] + list(range(4, 15))   # factories 2 and 3 stop at their layouts (H2, G-b)
+    cases = [(NORMAL, H_SLOT_BASE + ['rfmk %x' % i, 'rent']) for i in made]
+    cases.append((NORMAL, H_SLOT_BASE + ['rfmk 6', 'rent', 'rfmk 7', 'rent', 'rfmk 8', 'rent']))
+    fader = ['rfs 3c', 'rfs 40', 'rfs 10 1', 'rfs 14 1', 'rfs 10 0', 'rfs 14 0', 'rfs 50 0', 'rfs 50 1', 'rfs 50 2',
+             'rfs 50 ffffffff', 'rfs 44', 'rfs 48', 'rfs 3c', 'rfs 30']
+    cases += [(NORMAL, H_SLOT_BASE + ['rfmk %x' % i] + fader) for i in (6, 7)]
+    # The prepare node detached with the render task's calc node after it in AppCalc, then with that node under it
+    # (the render task's parent the fader), and again with no lock.
+    cases.append((NORMAL, H_SLOT_BASE + ['rfmk 6', 'rfs 3c', 'rts 3c', 'rfs 44']))
+    cases.append((NORMAL, H_SLOT_BASE + ['rfmk 6', 'rfs 3c', 'rtpar', 'rts 3c', 'rfs 44', 'rfs 44']))
+    kinds = ['rts 50 %x' % k for k in list(range(0x12)) + [0xFFFFFFFF]]
+    cases.append((NORMAL, H_SLOT_BASE + ['rts 3c', 'rts 40', 'rts 10 1', 'rts 14 1', 'rts 10 0', 'rts 14 0'] + kinds
+                  + ['rmt 0 0', 'rmt 1 1', 'rts 50 2', 'rts 50 3', 'rts 50 4']))
+    cases += [(NORMAL, H_SLOT_BASE + ['rts 50 %x' % k]) for k in (3, 4)]   # the type check's guard first taken here
+    cases.append((NORMAL, H_SLOT_BASE + ['rt61 0', 'rts 3c']))
+    cases.append((NORMAL, H_SLOT_BASE + ['rfmk 6', 'rtpar', 'rts 3c']))
+    attach = ['rmtat %x' % k for k in [0, 1] + list(range(5, 0x12)) + [0xFFFFFFFF]]
+    cases.append((NORMAL, H_SLOT_BASE + attach + ['rmt 0 2', 'rmt 1 2', 'rmtat 2', 'rmtat 3', 'rmtat 4']))
+    for kind in (2, 3, 4):
+        for screen in (0, 1):
+            cases.append((NORMAL, H_SLOT_BASE + ['rmt %d %d' % (kind != 2, screen), 'rmtat %x' % kind], H_SLOT_STOP))
+    startup_run.run(c, 'startup_h_slots', cases, waive=H_SLOT_WAIVE, functions=H_SLOT_FUNCTIONS)
+
 # The effect system's set-up (docs/effects.md).
 EFFECT_FUNCTIONS = [(0x003F8600, 96), (0x003F8500, 24), (0x003F6FF4, 1984), (0x003E70C8, 452), (0x003ECB98, 208),
                     (0x003F3600, 104), (0x001DB4F4, 16), (0x001DB4E4, 16), (0x003E7050, 120), (0x005648E4, 8),
@@ -3889,8 +3943,8 @@ ROOT_NONE = ('the input task\'s request always makes its task (the heap has room
              'heap with room')
 ROOT_ATTACH = ('a task asking for its own place (+0x61) or with no parent, and pausing (0x0048D02C), are not ported: every '
                'start-up task has the root as its parent and +0x61 clear, and none is paused')
-ROOT_KINDS = ('the managers\' attach is asked only for kind 0 (sysCalc); the other kinds and the right screen\'s are not '
-              'ported (each stops at its case)')
+ROOT_KINDS = ('the root task\'s prepare asks the managers\' attach only for kind 0 (sysCalc): the other kinds are '
+              'startup_h_tasks\'s')
 ROOT_PREPARE_WAIVE = (_w(ROOT_GUARD, (0x004ECA68, 'held'), (0x004ECA78, 'held'), (0x004ECB5C, 'held'), (0x004ECB70, 'held'),
                          (0x004ECCC0, 'held'), (0x004ECCD4, 'held'), (0x0048E780, 'held'), (0x0048E790, 'held'))
                       + _w(ROOT_FRAMEWORK, (0x004ECA98, 'held'), (0x004ECAB0, 'failed'), (0x004ECAB4, 'run'))

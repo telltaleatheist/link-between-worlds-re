@@ -64,6 +64,9 @@ public:
     // 0x00490CA8 (0x00490C38, then the disposer's): the lock of the child and of the next node is cleared, the children
     // are cut loose under the node's own lock, and the node holds none.
     ~MethodTreeNode() override;
+    // 0x00490C38: out of its tree, every node below it cut loose with its links cleared, under the lock it held; it
+    // holds none after.
+    void detachAll();
 
     // 0x00490A18: `node` leaves its tree and becomes this node's last child, with this node's lock over its subtree.
     void attachChild(MethodTreeNode* node);

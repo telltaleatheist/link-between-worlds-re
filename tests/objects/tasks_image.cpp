@@ -1,12 +1,13 @@
-#include <cstring>
 #include "tasks_image.h"
 
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 
 #include "game/app/engine_singleton.h"
 #include "game/app/game_threads.h"
 #include "game/app/main_singletons.h"
+#include "game/common/fader_set.h"
 #include "game/sdk/kernel.h"
 #include "game/sead/controller_mgr.h"
 #include "game/sead/exp_heap.h"
@@ -171,7 +172,7 @@ void writeNode(const Writer& w, const sead::MethodTreeNode& n, uint32_t nameAddr
         }
         writeEmptyDelegate(w.sub(0x2C));
     }
-    w.u32(0x3C, csAddr);
+    w.u32(0x3C, csAddr ? csAddr : n.cs ? n.cs->objectAddress3ds : 0);   // a task's nodes take their tree's lock
     w.u32(0x44, n.pauseFlag);
     w.u32(0x48, 0);
     w.u32(0x4C, 0);
@@ -787,7 +788,7 @@ void writeTask(BlockImage& img, const sead::TaskRender& t) {
     w.ptr(0x1B0, t.m1B0);
     w.ptr(0x1B4, t.m1B4);
     w.u32(0x1B8, t.m1B8);
-    w.u32(0x1BC, t.m1BC);
+    w.u32(0x1BC, t.faderSet ? t.faderSet->singletonDisposer.objectAddress3ds : 0);
     w.u32(0x1C0, t.captureFader ? t.captureFader->objectAddress3ds : 0);
     w.u32(0x1C4, me + 0x1D4);
     w.u32(0x1C8, t.m1C8);

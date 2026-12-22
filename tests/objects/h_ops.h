@@ -1,6 +1,7 @@
-// Start-up H1's ops on our side of startup_render.py ('r70a', 'rfaders', 'rfmk'): the singleton at 0x0070A500 and its
-// set-up, the fader set, and each fader task its factory makes, written in the 3DS layout (docs/render-task.md,
-// "Start-up H"). The bytes each writer marks are the ones the original writes.
+// Start-up H1's ops on our side of startup_render.py ('r70a', 'rfaders', 'rfmk', 'rent', 'rfs', 'rts', 'rmtat',
+// 'rtpar', 'rt61'): the singleton at 0x0070A500 and its set-up, the fader set, each fader task its factory makes, written in the
+// 3DS layout (the bytes each writer marks are the ones the original writes), and the tasks' slots that put them in the
+// method trees, answered by the nodes' links (docs/render-task.md, "Start-up H").
 #ifndef ALBW_TESTS_OBJECTS_H_OPS_H
 #define ALBW_TESTS_OBJECTS_H_OPS_H
 
@@ -17,8 +18,11 @@
 #include "game/common/fader_set.h"
 #include "game/common/fader_tasks.h"
 #include "game/common/object_0070a500.h"
+#include "game/sead/framework.h"
 #include "game/sead/heap.h"
+#include "game/sead/method_tree.h"
 #include "game/sead/task_mgr.h"
+#include "game/sead/task_scene.h"
 #include "game_ui_image.h"
 #include "gfx_image.h"
 #include "sound_image.h"
@@ -342,10 +346,32 @@ inline void faderTask(BlockImage& img, const sead::Task* task) {
     }
 }
 
+// A method tree node's links as the tree keeps them (each the 3DS address of a TreeNode, +0x10 of its node), its lock
+// and its pause flag.
+inline uint32_t linkOf(const sead::TreeNode* t) {
+    return t ? static_cast<const sead::TTreeNode<sead::MethodTreeNode*>*>(t)->data->objectAddress3ds + 0x10 : 0;
+}
+inline std::string node(const sead::MethodTreeNode& n) {
+    const sead::TreeNode& t = n.treeNode;
+    return hx(linkOf(t.parent)) + "," + hx(linkOf(t.child)) + "," + hx(linkOf(t.next)) + "," + hx(linkOf(t.prev)) + "," +
+           hx(n.cs ? n.cs->objectAddress3ds : 0) + "," + hx(n.pauseFlag);
+}
+// The nodes the slots attach to: the manager's +0x130, then the method tree's SysCalc, AppCalc, TopAppDrawFinal,
+// BtmAppDrawFinal and RightAppDrawFinal.
+inline std::string trees(sead::TaskMgr* tm) {
+    auto* m = static_cast<sead::MethodTreeMgr49546C*>(tm->framework->methodTreeMgr);
+    std::string out = node(tm->node130);
+    for (const sead::MethodTreeNode* n :
+         {&m->sysCalc, &m->appCalc, &m->topAppDrawFinal, &m->btmAppDrawFinal, &m->rightAppDrawFinal})
+        out += ";" + node(*n);
+    return out;
+}
+
+inline sead::Task* gFader = nullptr;   // the task 'rfmk' made last
+
 template <class X>
 bool op(const std::string& op, const std::vector<std::string>& words, X x, sead::Heap* heap, sead::TaskMgr* tm,
-        std::string& answer, std::string& blocks) {
-    (void)words;
+        sead::TaskRender* task, std::string& answer, std::string& blocks) {
     if (op == "r70a") {   // 0x004C8E10 with no heap, then 0x004C870C with the task's heap, that heap current
         const bool had = albw::Object70A500::sInstance != nullptr;
         const bool hadGuard = albw::gLightNamesGuard != 0;
@@ -394,9 +420,69 @@ bool op(const std::string& op, const std::vector<std::string>& words, X x, sead:
         }
         answer = hx(p3(made));
         BlockImage image;
+        gFader = static_cast<sead::Task*>(made);
         if (made)
-            faderTask(image, static_cast<const sead::Task*>(made));
+            faderTask(image, gFader);
         blocks = print(image);
+        return true;
+    }
+    if (op == "rent") {   // the fader task 'rfmk' made entered as the task manager enters a task (0x0049F7D4)
+        gFader->enterCommon();
+        answer = hx(gFader->m1E9) + ";" + node(gFader->prepareNode) + ";" + node(gFader->calcNode) + ";" + trees(tm);
+        return true;
+    }
+    if (op == "rfs") {   // the fader task's slot at vtable offset s, with the argument a
+        const uint32_t slot = x(0), a = words.size() > 1 ? x(1) : 0;
+        answer = "-";
+        switch (slot) {
+        case 0x10: gFader->pauseCalc(a != 0); break;
+        case 0x14: gFader->pauseDraw(a != 0); break;
+        case 0x30: gFader->enter(); break;
+        case 0x3C: gFader->attachCalc(); break;
+        case 0x40: gFader->attachDraw(); break;
+        case 0x44: gFader->detachCalc(); break;
+        case 0x48: gFader->detachDraw(); break;
+        case 0x50: {
+            const sead::MethodTreeNode* n = gFader->getMethodTreeNode(int32_t(a));
+            answer = hx(n ? n->objectAddress3ds : 0);
+            break;
+        }
+        default: std::fprintf(stderr, "h_ops: no slot %x\n", slot); std::exit(2);
+        }
+        answer += ";" + hx(gFader->m1E9) + ";" + node(gFader->prepareNode) + ";" + node(gFader->calcNode) + ";" + trees(tm);
+        return true;
+    }
+    if (op == "rts") {   // the render task's slot at vtable offset s, with the argument a
+        const uint32_t slot = x(0), a = words.size() > 1 ? x(1) : 0;
+        answer = "-";
+        switch (slot) {
+        case 0x10: task->pauseCalc(a != 0); break;
+        case 0x14: task->pauseDraw(a != 0); break;
+        case 0x3C: task->attachCalc(); break;
+        case 0x40: task->attachDraw(); break;
+        case 0x50: {
+            const sead::MethodTreeNode* n = task->getMethodTreeNode(int32_t(a));
+            answer = hx(n ? n->objectAddress3ds : 0);
+            break;
+        }
+        default: std::fprintf(stderr, "h_ops: no slot %x\n", slot); std::exit(2);
+        }
+        for (const sead::MethodTreeNode* n : {&task->node0, &task->node1, &task->node2, &task->node3})
+            answer += ";" + node(*n);
+        answer += ";" + trees(tm);
+        return true;
+    }
+    if (op == "rmtat") {   // the render task's fourth node put in the method tree as kind k (slot +0x10)
+        tm->framework->methodTreeMgr->attachMethod(int32_t(x(0)), &task->node3);
+        answer = node(task->node3) + ";" + trees(tm);
+        return true;
+    }
+    if (op == "rtpar") {   // the render task under the task 'rfmk' made last (0x0049FBC4), as the manager would put it
+        gFader->treeNode.pushBackChild(&task->treeNode);
+        return true;
+    }
+    if (op == "rt61") {   // the render task's +0x61
+        task->m61 = uint8_t(x(0));
         return true;
     }
     return false;

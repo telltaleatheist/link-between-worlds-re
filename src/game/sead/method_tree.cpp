@@ -94,8 +94,11 @@ MethodTreeNode::MethodTreeNode(CriticalSection* cs_, uint32_t address3ds) : IDis
     treeNode.data = this;
 }
 
-// 0x00490C38 inside 0x00490CA8
-MethodTreeNode::~MethodTreeNode() {
+// 0x00490CA8: 0x00490C38, then the disposer's.
+MethodTreeNode::~MethodTreeNode() { detachAll(); }
+
+// 0x00490C38
+void MethodTreeNode::detachAll() {
     CriticalSection* held = cs;
     cs = nullptr;
     if (MethodTreeNode* below = dataOf(treeNode.child))
@@ -140,30 +143,42 @@ void MethodTreeNode::attachChild(MethodTreeNode* node) {
         cs->unlock();
 }
 
-// 0x00499EF4: a node put in the tree for its kind (a jump table of 11). Only kind 0, sysCalc, is ported: the other
-// kinds stop at their case's code (the start-up's tasks all ask for 0).
+// 0x00499EF4: a node put in the tree for its kind (a jump table of 11).
 void MethodTreeMgr49A188::attachMethod(int32_t kind, MethodTreeNode* node) {
     switch (static_cast<uint32_t>(kind)) {
     case 0: sysCalc.attachChild(node); return;   // 0x00499F2C
-    case 1: albw::notPorted(0x00499F38);           // appCalc
-    case 2: albw::notPorted(0x00499F8C);           // the system draw's, by +0x390, at the front
-    case 3: albw::notPorted(0x00499FB8);           // the app draw's, by +0x391, at the front
-    case 4: albw::notPorted(0x00499FE4);           // the app draw final's, by +0x391, at the front
-    case 5: albw::notPorted(0x00499F44);           // 5 to 10: the top and bottom screens' draw nodes
-    case 6: albw::notPorted(0x00499F50);
-    case 7: albw::notPorted(0x00499F5C);
-    case 8: albw::notPorted(0x00499F68);
-    case 9: albw::notPorted(0x00499F74);
-    case 10: albw::notPorted(0x00499F80);
-    default: albw::notPorted(0x00499EFC);          // none
+    case 1: appCalc.attachChild(node); return;   // 0x00499F38
+    // 2 to 4 at the front of the screen's SysDraw, AppDraw or AppDrawFinal that +0x390 or +0x391 names, 0 the top and 1
+    // the bottom (0x00499F8C, 0x00499FB8, 0x00499FE4; the push at the front, 0x00490AB8, is not ported: no start-up
+    // task asks for these kinds)
+    case 2:
+    case 3:
+    case 4:
+        if ((kind == 2 ? m390 : m391) <= 1)
+            albw::notPorted(0x00490AB8);
+        return;
+    case 5: topSysDraw.attachChild(node); return;        // 0x00499F44
+    case 6: topAppDraw.attachChild(node); return;        // 0x00499F50
+    case 7: topAppDrawFinal.attachChild(node); return;   // 0x00499F5C
+    case 8: btmSysDraw.attachChild(node); return;        // 0x00499F68
+    case 9: btmAppDraw.attachChild(node); return;        // 0x00499F74
+    case 10: btmAppDrawFinal.attachChild(node); return;  // 0x00499F80
+    default: return;                                     // 0x00499EFC: none
     }
 }
 
 // 0x00499E80, which runs on into 0x00499EF4: kinds 0xB to 0x10 are the right screen's (0xB to 0xD as 5 to 7, 0xE to
 // 0x10 its own three draw nodes), not ported; any other is the base's.
 void MethodTreeMgr49546C::attachMethod(int32_t kind, MethodTreeNode* node) {
-    if (static_cast<uint32_t>(kind) - 0xB < 6)
-        albw::notPorted(0x00499E88);
+    switch (static_cast<uint32_t>(kind)) {
+    case 0xB: kind = 5; break;   // 0x00499EA8
+    case 0xC: kind = 6; break;
+    case 0xD: kind = 7; break;
+    case 0xE: rightSysDraw.attachChild(node); return;        // 0x00499EC0
+    case 0xF: rightAppDraw.attachChild(node); return;        // 0x00499ECC
+    case 0x10: rightAppDrawFinal.attachChild(node); return;  // 0x00499EDC
+    default: break;
+    }
     MethodTreeMgr49A188::attachMethod(kind, node);   // 0x00499EF4, run on into
 }
 

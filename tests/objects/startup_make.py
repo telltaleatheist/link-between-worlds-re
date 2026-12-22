@@ -23,8 +23,9 @@ RESULT = HEAP + 0x6B0    # where an argument's result goes
 CBWORD = HEAP + 0x6B4    # what the callback was given
 PAIR = HEAP + 0x6C0      # the kind word and the factory 0x0049F920 reads
 FRAMEWORK = 0x00714FA8
-# Task's slots the manager calls on entering a task (attachCalc, detachCalc, pauseCalc, enter): not ported, so they stop
-# anywhere else; here they return at once on both sides (the original's patched to return, the test's task class's empty).
+# Task's slots the manager calls on entering a task (attachCalc, detachCalc, pauseCalc, enter): these tests compare the
+# manager's own bookkeeping, so the slots return at once on both sides (the original's patched to return, the test's task
+# class's empty); startup_h_slots and startup_prepare_thread compare the slots themselves.
 TASK_SLOTS = (0x0048D960, 0x0048D9C8, 0x0048E0B0, 0x0048DCD0)
 SLOT_MAKER, SLOT_CB = 5, 7
 OPS = ('tcreate', 'theaps', 'tmake', 'tkill', 'tdestroy', 'tadj', 'targ2', 'tfill', 'mtctr', 'mttry')

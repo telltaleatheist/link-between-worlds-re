@@ -647,6 +647,32 @@ The static initializer `0x005A7CEC` makes the table, 15 entries of kind 2, a fac
 
 The first factory is H2's layout task, so through the prepare the set stops at its first task until H2 lands.
 
+### The tasks' slots when the manager enters them
+
+When a task's state becomes 4, the task manager enters it (`0x0049F7D4`): its slots +0x3C and +0x40 attach it to the
+method trees, +0x10 and +0x14 clear its pauses, and +0x30 is its enter.
+
+- **The fader tasks** (sead's Task): the calc node (+0x184) goes last under the task manager's node at +0x130
+  (`0x0048D960`), the prepare node (+0x134) into the method tree as kind 1 (AppCalc) with its pause flag cleared. Their
+  draw slots do nothing (`0x0025D84C`, `0x0025D850`, `0x0025D858`), nor does the mosaic faders' pause (`0x003AF0E0`).
+  The enter (`0x0048DCD0`) clears +0x1E9 and detaches: the prepare node leaves AppCalc again (`0x00490C38`). So an
+  entered fader runs only under the manager's node, until something attaches it again.
+- **The render task**: its first node (+0x6C) goes into the method tree as kind 0 (SysCalc) when its +0x61 is clear;
+  with +0x61 set, under its parent task's node for 1, or as kind 1 with no parent (`0x0048FC48`). Its draw slot
+  (`0x0010EE50`) puts its nodes for kinds 7, 0x10 and 0xA in the tree as those kinds: +0xBC under TopAppDrawFinal,
+  +0x15C under RightAppDrawFinal, +0x10C under BtmAppDrawFinal (`0x0048FDC8`, `0x0048FE08`, `0x00499E80`). Its pauses set
+  the first node's flag, then the other three's. Its enter (`0x0014B768`) keeps the fader set at +0x1BC and starts the
+  render singleton (`0x00132384`, not ported).
+- **The method tree's attach** (`0x00499E80` into `0x00499EF4`): kinds 0 and 1 under SysCalc and AppCalc, 5 to 10 under
+  the top and bottom screens' SysDraw, AppDraw and AppDrawFinal, 0xB to 0xD as 5 to 7, 0xE to 0x10 under the right eye's,
+  any other kind nowhere. Kinds 2 to 4 go at the front of the screen's SysDraw, AppDraw or AppDrawFinal that +0x390
+  (2) or +0x391 (3, 4) names (0 the top, 1 the bottom); that push (`0x00490AB8`) is not ported, as no start-up task
+  asks for those kinds.
+
+startup_h_slots compares them against the original: 'rent' enters each fader task as the manager does, 'rfs' and 'rts'
+call a fader's and the render task's slots one by one, 'rmtat' attaches a node as every kind. Each answer is every
+node's four links, its lock and its pause flag.
+
 The tests (startup_h_tasks) make each piece on both sides after main, the run and a task's heap, and compare every
 block byte for byte:
 - 'r70a': the singleton and its set-up, with the effect holder made and set up, made only, or missing, and with the

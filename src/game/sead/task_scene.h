@@ -14,6 +14,7 @@
 
 namespace albw {
 class EngineSingleton;
+class FaderSet;
 namespace display {
 class RenderViewport;
 }
@@ -78,6 +79,17 @@ public:
     Task4900D0(const TaskFactoryArg& arg, const char* name_, uint32_t address3ds);   // 0x004900D0
     ~Task4900D0() override = default;   // 0x00490298: the three nodes, then the task
 
+    // +0x10 (0x0048FF84): the first node's pause flag, 1 when `pause`.
+    void pauseCalc(bool pause) override;
+    // +0x14 (0x0048FFEC): the second's and the third's.
+    void pauseDraw(bool pause) override;
+    // +0x3C (0x0048FC48): the first node in the method tree as kind 0, or (when +0x61 is set) under the parent task's
+    // node for 1, or as kind 1 with no parent.
+    void attachCalc() override;
+    // +0x50 (0x0048FE08): the first node for 0 and 1, the second for 5 to 7, the third for 8 to 10; for 2 to 4 the third
+    // when the method tree's screen for it (+0x390, +0x391) is not 0, else the second; else none.
+    MethodTreeNode* getMethodTreeNode(int32_t which) override;
+
     MethodTreeNode node0;   // +0x6C
     MethodTreeNode node1;   // +0xBC
     MethodTreeNode node2;   // +0x10C
@@ -100,6 +112,10 @@ public:
     MethodTreeNode node3;   // +0x15C
     void slot5C() override;   // 0x0049FDEC. Not ported: stops the program.
     virtual void slot68();    // 0x0049FDFC, empty
+    // +0x14 (0x0049FE00): the base's, then the fourth node's.
+    void pauseDraw(bool pause) override;
+    // +0x50 (0x0048FDC8): 0xB to 0xD as the base's 6, 0xE to 0x10 the fourth node, the rest as the base's.
+    MethodTreeNode* getMethodTreeNode(int32_t which) override;
     Delegate<Task49FE74> delegate3{this, &Task49FE74::slot68};   // node3's method (+0x188)
 };
 
@@ -165,13 +181,12 @@ public:
     void makeInstance();
     static TaskRender* sInstance;   // 0x00712F70
 
-    // The slots the task manager calls, none ported yet: they stop the program with the original's address.
-    void pauseCalc(bool pause) override;   // 0x0048FF84
-    void pauseDraw(bool pause) override;   // 0x0049FE00
     void prepare() override;               // 0x0014BDE0
-    void enter() override;                 // 0x0014B768
-    void attachCalc() override;            // 0x0048FC48
-    void attachDraw() override;            // 0x0010EE50
+    // 0x0014B768: the fader set kept at +0x1BC, then the render singleton's start (0x00132384, not ported: it stops
+    // the program).
+    void enter() override;
+    // 0x0010EE50: the nodes for 7, 0x10 and 0xA in the method tree as those kinds.
+    void attachDraw() override;
     void detachCalc() override;            // 0x0048FDA4
     void detachDraw() override;            // 0x0049FDD4
 
@@ -179,7 +194,7 @@ public:
     albw::display::RenderViewport* m1B0 = nullptr;   // +0x1B0: the top screen's viewport (layer 6), made by the prepare
     albw::display::RenderViewport* m1B4 = nullptr;   // +0x1B4: the bottom's (layer 9)
     uint32_t m1B8 = 0;            // +0x1B8
-    uint32_t m1BC = 0;            // +0x1BC
+    albw::FaderSet* faderSet = nullptr;   // +0x1BC: set by the enter
     Heap* captureFader = nullptr; // +0x1C0: "CaptureFader", 0x140294 bytes in the task's first heap (0x0014C064)
     // +0x1C4: a pointer to a buffer at +0x1D4 and 3, then zeros; the buffer's bytes (+0x1D4 to +0x20F) are left as
     // memory had them.

@@ -154,10 +154,17 @@ public:
     uint8_t m1E8 = 0;             // +0x1E8
     uint8_t m1E9 = 0;             // +0x1E9
 
-    void pauseCalc(bool pause) override;   // +0x10: 0x0048E0B0
-    void enter() override;                 // +0x30: 0x0048DCD0
-    void attachCalc() override;            // +0x3C: 0x0048D960
-    void detachCalc() override;            // +0x44: 0x0048D9C8
+    // +0x10 (0x0048E0B0): the prepare node's pause flag, 1 when `pause`.
+    void pauseCalc(bool pause) override;
+    // +0x30 (0x0048DCD0): +0x1E9 cleared, then the task's detaches (+0x44, +0x48).
+    void enter() override;
+    // +0x3C (0x0048D960): the calc node under the manager's node at +0x130, the prepare node in the method tree as kind
+    // 1, its pause flag cleared.
+    void attachCalc() override;
+    // +0x44 (0x0048D9C8): the prepare node out of its tree (0x00490C38).
+    void detachCalc() override;
+    // +0x50 (0x0048DB9C): the prepare node for 0 and 1, else none.
+    MethodTreeNode* getMethodTreeNode(int32_t which) override;
 
     // The nodes' delegates (the 3DS keeps each inside its node, +0x2C): the original's functions are not ported, so
     // calling one stops the program.

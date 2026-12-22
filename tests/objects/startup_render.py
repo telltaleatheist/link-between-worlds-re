@@ -162,6 +162,17 @@ docs/render-task.md) on the original's side of startup_run.py, after main and th
   'rfaders'          the fader set made with no heap (0x0014A250), the task's heap current: the blocks made, its words
   'rfmk i'           the fader set's factory i (the table at 0x00796774) given the task's heap: the task's address
                      and the blocks made
+  'rent'             the task 'rfmk' made last entered as the task manager enters one (0x0049F7D4): its +0x1E9, its
+                     two nodes, and the nodes it can join (the manager's +0x130, SysCalc, AppCalc and the three
+                     AppDrawFinals), each node as its four links, its lock and its pause flag
+  'rfs s a'          the slot at vtable offset s of the task 'rfmk' made last, with the argument a (the node got for
+                     +0x50): its +0x1E9 and nodes and the nodes they can join, as 'rent'
+  'rts s a'          the render task's slot at vtable offset s with the argument a (the node got for +0x50): its four
+                     nodes and the nodes they can join, as 'rent'
+  'rmtat k'          the render task's fourth node put in the method tree as kind k (its slot +0x10): that node and
+                     the nodes it can join, as 'rent'
+  'rtpar'            the render task put last under the task 'rfmk' made last (0x0049FBC4)
+  'rt61 v'           the render task's +0x61 set to v
 
 0x00504ED0's part that runs the GPU (0x00504F4C to 0x00505058) is the renderer's on our side: the original's is
 skipped and logged as 'V<dst>,<size>,<the bytes>'.
@@ -173,7 +184,7 @@ import block_compare
 import startup_scene
 import startup_sound
 
-OPS = ('rtask', 'rprep', 'rpwire', 'rinst', 'r70a', 'rfaders', 'rfmk', 'rmk', 'rvp', 'rslot', 'rmt', 'rpos', 'rtgt', 'rvram', 'rcur', 'rhold', 'rreset', 'rtab',
+OPS = ('rtask', 'rprep', 'rpwire', 'rinst', 'r70a', 'rfaders', 'rfmk', 'rent', 'rfs', 'rts', 'rmtat', 'rtpar', 'rt61', 'rmk', 'rvp', 'rslot', 'rmt', 'rpos', 'rtgt', 'rvram', 'rcur', 'rhold', 'rreset', 'rtab',
        'rsym', 'runi', 'rfind', 'rfill', 'rgx', 'rsing', 'rcfg', 'rm1c', 'rcull', 'rsleep', 'rpskip', 'rasset', 'rdata', 'renv', 'rsw', 'rclr', 'rfset', 'rdef', 'rlcut', 'rlight', 'rlbuf', 'rlent', 'rltab', 'rcam', 'rshd', 'rnames', 'rgrp', 'rload', 'rshw',
        'rlword', 'rlbyte', 'rlname', 'rlredo', 'rlstate', 'rlblend', 'rlyo', 'rlyt', 'rarc', 'rshb', 'rlytn',
        'rtop', 'rfont', 'rpause', 'r850', 'r898', 'rpage', 'rshow', 'rff', 'rgui',
@@ -300,11 +311,14 @@ STOPS = [0x00387E0C, 0x00387D10, 0x00300780, 0x0030059C, 0x00270920, 0x00272DC0,
          0x0026F81C, 0x0026F550, 0x0026FCC0, 0x0026F67C, 0x0026F8A4, 0x0026F654,
          # start-up H1's calls into the layouts (H2, ALBW-276; G-b, ALBW-283): the layout task's factory, the circle
          # wipe's and the loading fader's layouts, and the layouts given to the singleton at 0x0070B800
-         0x006883B0, 0x00462CB0, 0x0043BDF4, 0x004B9958]
+         0x006883B0, 0x00462CB0, 0x0043BDF4, 0x004B9958,
+         0x00490AB8]   # the method tree's push at the front, for kinds 2 to 4 (method_tree.cpp)
 LIGHT_HANDLERS = [0x0026F4D8, 0x0026F788, 0x0026F8D0]   # 'rlstate': executeSleep, enterLoop, enterFadeOut
 # Start-up H1: the singleton at 0x0070A500 (its maker and set-up), the light names' guard, the fader set and its table
 OBJ70A, MAKE_70A, SET_UP_70A, LIGHT_NAMES_GUARD = 0x0070A500, 0x004C8E10, 0x004C870C, 0x00709E18
 FADERS, MAKE_FADERS, FADER_TABLE = 0x00712450, 0x0014A250, 0x00796774
+# 'rent', 'rts': a task entered as the task manager enters it, and a tree node put last under another
+ENTER_COMMON, PUSH_BACK_CHILD = 0x0049F7D4, 0x0049FBC4
 OPTIONS_INIT, FADER_TABLE_INIT = 0x0059A5F8, 0x005A7CEC
 LIGHT, MAKE_LIGHT, LIGHT_LOOP, LIGHT_NEXT = 0x0070BB18, 0x0016B550, 0x0016CD58, 0x0016CE10
 ID_GUARD, IDENTITY = 0x007270F4, 0x007AF2A4
@@ -393,6 +407,16 @@ class RenderOps:
             self.hooks.append(o.uc.hook_add(UC_HOOK_CODE, cfg, None, a, a))
         self.hooks.append(o.uc.hook_add(UC_HOOK_CODE, upload, None, UPLOAD_GPU, UPLOAD_GPU))
         o.uc.ctl_flush_tb()
+
+    def _node(self, at):
+        """a method tree node's links, its lock and its pause flag, as h_ops.h's node() answers them"""
+        o = self.orig
+        return ','.join('%x' % o.u32(at + off) for off in (0x10, 0x14, 0x18, 0x1C, 0x3C, 0x44))
+
+    def _trees(self):
+        """the task manager's node at +0x130, then the method tree's SysCalc, AppCalc and the three AppDrawFinals"""
+        mt = self.orig.u32(self.orig.u32(FRAMEWORK) + 0x20)
+        return ';'.join([self._node(self._tm() + 0x130)] + [self._node(mt + at) for at in (0x70, 0xC0, 0x200, 0x340, 0x484)])
 
     def _tm(self):
         return self.orig.u32(self.orig.u32(FRAMEWORK) + 0x1C)
@@ -1118,7 +1142,35 @@ class RenderOps:
             o.o.write(startup_scene.CTX, struct.pack('<3I', startup_scene.MAKE, self._tm(), PARAM))
             got, made = self._in_heap(lambda: o.call(factory, [startup_scene.CTX], budget=PREPARE_BUDGET))
             o.bl = block_compare.blocks_line(o.o, self.watch, made)
+            self.fader = got
             return '%x' % got, [], False
+        if kind == 'rent':
+            o.call(ENTER_COMMON, [self.fader])
+            t = self.fader
+            return ';'.join(['%x' % o.o.read(t + 0x1E9, 1)[0], self._node(t + 0x134), self._node(t + 0x184),
+                             self._trees()]), [], False
+        if kind == 'rfs':
+            slot, a = int(words[0], 16), int(words[1], 16) if len(words) > 1 else 0
+            t = self.fader
+            got = o.call(o.u32(o.u32(t) + slot), [t, a])
+            return ';'.join(['%x' % got if slot == 0x50 else '-', '%x' % o.o.read(t + 0x1E9, 1)[0], self._node(t + 0x134),
+                             self._node(t + 0x184), self._trees()]), [], False
+        if kind == 'rts':
+            slot, a = int(words[0], 16), int(words[1], 16) if len(words) > 1 else 0
+            t = self.task
+            got = o.call(o.u32(o.u32(t) + slot), [t, a])
+            answer = '%x' % got if slot == 0x50 else '-'
+            return ';'.join([answer] + [self._node(t + at) for at in (0x6C, 0xBC, 0x10C, 0x15C)] + [self._trees()]), [], False
+        if kind == 'rmtat':
+            mt, t = o.u32(o.u32(FRAMEWORK) + 0x20), self.task
+            o.call(o.u32(o.u32(mt) + 0x10), [mt, int(words[0], 16), t + 0x15C])
+            return ';'.join([self._node(t + 0x15C), self._trees()]), [], False
+        if kind == 'rtpar':
+            o.call(PUSH_BACK_CHILD, [self.fader + 0x10, self.task + 0x10])
+            return '-', [], False
+        if kind == 'rt61':
+            o.o.write(self.task + 0x61, bytes([int(words[0], 16) & 0xFF]))
+            return '-', [], False
         if kind == 'rcfg':
             self.stereo = int(words[0], 16)
             return '-', [], False

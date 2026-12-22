@@ -211,7 +211,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
     in >> op;
     if (op.size() < 2 || op[0] != 'r')
         return false;
-    static const char* const kOps[] = {"rtask", "rprep", "rpwire", "rinst", "r70a", "rfaders", "rfmk", "rmk", "rvp", "rslot", "rmt", "rpos", "rtgt", "rvram",
+    static const char* const kOps[] = {"rtask", "rprep", "rpwire", "rinst", "r70a", "rfaders", "rfmk", "rent", "rfs", "rts", "rmtat", "rtpar", "rt61", "rmk", "rvp", "rslot", "rmt", "rpos", "rtgt", "rvram",
                                        "rcur", "rhold", "rreset", "rtab", "rsym", "runi", "rfind", "rfill", "rgx",
                                        "rsing", "rcfg", "rm1c", "rcull", "rsleep", "rpskip", "rasset", "rdata", "renv", "rsw", "rclr", "rfset", "rdef", "rlight", "rlcut", "rlbuf", "rlent", "rltab", "rcam", "rshd", "rnames", "rgrp", "rload", "rshw",
                                        "rlword", "rlbyte", "rlname", "rlredo", "rlstate", "rlblend",
@@ -231,7 +231,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
     answer = "-";
     if (e_ops::op(op, words, gHeap, gTask, fw, answer, blocks))
         return true;
-    if (h_ops::op(op, words, x, gHeap, tm, answer, blocks))
+    if (h_ops::op(op, words, x, gHeap, tm, gTask, answer, blocks))
         return true;
 
     if (op == "rtask") {

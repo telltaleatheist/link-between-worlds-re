@@ -81,7 +81,7 @@ Caveats: labels follow a function's own evidence or its neighbors', so a wrong d
 
 ## What we have ported
 
-From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **4158 functions, 492.91 KB of 5704 KB (8.64%); 130 functions, 16.53 KB replaced; 5194.8 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
+From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **4175 functions, 495.04 KB of 5704 KB (8.68%); 130 functions, 16.53 KB replaced; 5192.7 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
 
 **The rule:** a story that ports a function fills `docs/ported.tsv` in the same commit (address, `full`, where, the ledger test names, story) and runs `python3 tools/port_progress.py --fill`. Full means every branch is reproduced and checked; one branch, one table or one piece of a function is `partial` with what is missing. Our platform code that does an SDK function's job differently is `replacement`: counted apart as replaced, never as ported, and not as work left. A check-in's size is the KB of the story's `full` rows (`tools/port_progress.py --stories`).
 
@@ -102,7 +102,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-123 | 18 | 3.68 |
 | ALBW-125 | 60 | 13.29 |
 | ALBW-126 | 17 | 5.54 |
-| ALBW-127 | 26 | 2.50 |
+| ALBW-127 | 28 | 3.06 |
 | ALBW-128 | 50 | 3.70 |
 | ALBW-133 | 29 | 3.00 |
 | ALBW-133, ALBW-183 | 1 | 0.24 |
@@ -114,7 +114,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-140 | 5 | 3.42 |
 | ALBW-141 | 19 | 6.50 |
 | ALBW-142 | 11 | 5.48 |
-| ALBW-143 | 5 | 1.37 |
+| ALBW-143 | 6 | 1.48 |
 | ALBW-145 | 30 | 4.30 |
 | ALBW-146 | 2 | 0.09 |
 | ALBW-146, ALBW-183 | 1 | 0.31 |
@@ -196,7 +196,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-273 | 28 | 5.27 |
 | ALBW-274 | 17 | 3.82 |
 | ALBW-281 | 12 | 2.55 |
-| ALBW-286 | 43 | 7.71 |
+| ALBW-286 | 58 | 9.17 |
 | ALBW-290 | 3 | 0.03 |
 | ALBW-63 | 2 | 0.70 |
 | ALBW-66 | 15 | 3.46 |
@@ -208,7 +208,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-78 | 2 | 0.49 |
 | ALBW-79 | 1 | 0.41 |
 | ALBW-80 | 1 | 0.22 |
-| ALBW-88 | 2226 | 33.03 |
+| ALBW-88 | 2225 | 33.02 |
 | ALBW-88, ALBW-259 | 1 | 0.04 |
 | ALBW-93 | 7 | 0.51 |
 | ALBW-98 | 16 | 0.71 |
@@ -236,14 +236,12 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `0057EAC0` | src/game/graphics/display.cpp Guarded::updateRenderState (the render-state part) | only the part the display state's update runs; its command-stream writer 0x00561C34 goes to GpuDriver::applyRenderState (FIX (A)) |
 | `006006B0` | src/game/graphics/gpu_start.cpp startManager | the bookkeeping and allocation half; the GPU service and register-write blocks (0x00600944 to 0x00600F7C) and the driver's objects (0x00592D0C, 0x005FEB58, 0x00591B0C, 0x005FE8B4, 0x00592430, 0x00602598, 0x006024D0 contents) are GpuDriver's (FIX (A)); a time limit for the wait stops the program at 0x00115F28 |
 | `0049E3C8` | src/game/sead/task_mgr.cpp sead::TaskMgr::prepareThreadMain | every path checked but one: the pool holds one request here, so the walk past a first request that is not the task's is not run |
-| `0049DA04` | src/game/sead/task_mgr.cpp sead::TaskMgr::changeTaskState | every state checked, but states 4 and 6 only up to the task's attachCalc and detachCalc (0x0048D960, 0x0048D9C8), not ported: the rest of those two paths is not checked |
 | `0049BE50` | src/game/sead/thread.cpp sead::Thread::waitDone | checked on a started thread; waiting for a thread never started (+0x78 0) is not run |
 | `00676500` | src/game/sead/thread.cpp sead::MessageQueue::pop | the waiting receive checked; receiving without waiting (the thread's +0x6C set) is not run |
 | `0048C098` | src/game/sead/thread.cpp sead::MessageQueue::jam | jamming with waiting checked; without waiting is not run (quit always waits) |
 | `0067629C` | src/game/sdk/os_sync.cpp nn::os::BlockingQueue::TryDequeue | checked with no sender waiting; waking a waiting sender is not run |
 | `003CD868` | src/game/sdk/os_sync.cpp nn::os::LightSemaphore::Release | every path checked but the clamp at its most (0x7FFF): a queue's semaphores never count near it |
 | `0048B7E4` | src/game/sead/resource_mgr.cpp sead::ResourceMgr::processList1C | checked with its list empty; a list with entries stops at 0x0049F6F4, not ported |
-| `0049F7D4` | src/game/sead/task.cpp sead::TaskBase::enterCommon | checked up to its first call, sead::Task's attachCalc (0x0048D960), not ported |
 | `00490298` | src/game/sead/task_scene.cpp sead::Task4900D0::~Task4900D0 | not called by the tasks made here (0x0049FF98 inlines the same node sequence, which is checked); this function itself is not run |
 | `00490CA8` | src/game/sead/method_tree.cpp sead::MethodTreeNode::~MethodTreeNode | its body is 0x00490C38 behind one vtable word; the call itself is not run by the tests |
 | `0049FAD8` | src/game/sead/task.cpp sead::TaskBase::~TaskBase | checked with no task manager: the children-destroyed-by-manager loop (0x0049D83C) is not run |
@@ -264,14 +262,14 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `004957A8` | src/game/sound/sound_parts.cpp Part10B64C::stop (inlined) | only its path for 0 (the value stored), the one 0x0048ED90 takes |
 | `0048CF74` | src/game/sead/task_scene.cpp sead::Task48D088::attachCalc | decompiled by hand from the machine code; against the original in Unicorn after main (startup_root_prepare); only the path for +0x61 clear (sysCalc); a task asking for its own place stops at 0x0048CFA4 |
 | `0048D01C` | src/game/sead/task_scene.cpp sead::Task48D088::pauseCalc | decompiled by hand from the machine code; against the original in Unicorn after main (startup_root_prepare); only unpausing; pausing stops at 0x0048D02C |
-| `00499E80` | src/game/sead/method_tree.cpp sead::MethodTreeMgr49546C::attachMethod | decompiled by hand from the machine code; against the original in Unicorn after main (startup_root_prepare); the right screen's kinds (0xB to 0x10) stop at 0x00499E88; runs on into 0x00499EF4, written as a call |
-| `00499EF4` | src/game/sead/method_tree.cpp sead::MethodTreeMgr49A188::attachMethod | decompiled by hand from the machine code; against the original in Unicorn after main (startup_root_prepare); only kind 0 (sysCalc); each other kind stops at its case |
+| `00499EF4` | src/game/sead/method_tree.cpp sead::MethodTreeMgr49A188::attachMethod | decompiled by hand from the machine code; against the original in Unicorn after main, every kind; kinds 2 to 4 stop at the push at the front (0x00490AB8) when +0x390 or +0x391 names a screen |
 | `002C2D00` | src/game/graphics/model_instance.cpp albw::display::createModelInstance | decompiled by hand from the machine code; against the original in Unicorn after main and the run (startup_model_instance: model files from the dump, some bytes changed for the edges); type 2 stops at its own code (0x002C1754) |
 | `00584CA8` | src/game/graphics/model_instance.cpp albw::display::ModelInstance::stateWord | decompiled by hand from the machine code; against the original in Unicorn after main and the run (startup_model_instance: model files from the dump, some bytes changed for the edges); words 0 to 11 of a state (+0x24 to +0x50); past them stops |
 | `00660BA4` | src/game/common/state_mgr.h albw::StateMgr::changeState (the light's) | ported whole as the template; checked only from no state to state 0 with its enter handler: the exit call and the timeline (0x0010BEB4, not ported) are not reached |
 | `0065EDC8` | src/game/common/state_mgr.h albw::StateMgr::changeState (the screen capture's) | ported whole as the template; checked here only from no state, with no logger and a virtual enter handler (the waivers in the test) |
 | `003A0528` | src/game/common/fader_tasks.cpp albw::LoadingFaderLayout::LoadingFaderLayout | by hand from the disassembly; stops at the layout (0x0043BDF4, H2) or at 0x004B9958 (G-b) |
 | `003BCA74` | src/game/common/fader_tasks.cpp albw::TaskCircleWipeLayout::TaskCircleWipeLayout | by hand from the disassembly; stops at the layout (0x00462CB0, H2) or at 0x004B9958 (G-b) |
+| `0014B768` | src/game/sead/task_scene.cpp sead::TaskRender::enter | by hand from the disassembly; the fader set kept at +0x1BC, then it stops at the render singleton's start (0x00132384); no test reaches it |
 
 **Not marked, not checked:** other game addresses appear in comments of our code (the saves and Play Coin files, the message, font, layout and region readers, the pan curve byte table 0x4140E4 inside 0x414038); they are read, tested by C++ tests or carry a FIX, and none has a differential run of the whole function or a recorded check of every path, so none is counted. **Replacements:** 130 functions (16.53 KB) are SDK or hardware code that our platform layer does differently (`docs/platform-replacements.md`): their rows in `docs/ported.tsv` say what answers each, and the headline counts them as replaced, apart from ported and from what is left.
 
