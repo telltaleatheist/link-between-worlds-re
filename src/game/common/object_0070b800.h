@@ -361,12 +361,16 @@ public:
     void addNode(UiNode* node);
 
     // 0x0012DCF4, the interface's part of a drawing of the top screen: the nodes shown there (bit 3 of +0x68) in the list's
-    // order, for the left eye.
+    // order. The right eye's picture gets the same, by the left eye's matrix.
     void drawTop();
+    // 0x0012D9A8: the same for the bottom screen (bit 4), which has one matrix.
+    void drawBottom();
     // 0x0012DB6C: one node, with the matrix the drawer last had.
     void drawNode(UiNode* node);
+    void drawBottomNode(UiNode* node);   // 0x0012E484: the same on the bottom screen
     // 0x0012E6EC: the start-up's loading icon, when there is one.
     static void drawLoadIcon(Object70B800* ui);
+    static void drawHomeSign(Object70B800* ui);   // 0x0012E00C: the HOME button's sign, while it is on
     // 0x0012D8DC: both eyes made for the camera +0x1438 names, their projections times their views at +0x171C.
     void makeEyes();
 
@@ -403,7 +407,7 @@ public:
     uint32_t m184C = 0;                       // +0x184C: where the last drawing's commands began
 
 private:
-    void drawNodes(UiNode* const* nodes, int32_t count, uint32_t reader);
+    void drawNodes(const CommandBlock& list, UiNode* const* nodes, int32_t count, uint32_t reader);
 
 public:
     bool setUpDone = false;                   // ours: setUp has run (+0x143C to +0x1528 and +0x169C to +0x1844 written)

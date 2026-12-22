@@ -5400,3 +5400,8 @@ address	status	ported_where	reaching_tests	story	note
 00462B00	full	src/game/common/layout_holder.cpp WipeNode::draw	startup_top_draw	ALBW-350	
 001150B0	full	src/game/common/object_0070b800.cpp Object70B800::drawTop, drawNode	startup_top_draw	ALBW-350	a copy, inlined; runs on into 0x001150B8, the copy itself
 0041F7DC	full	src/game/common/object_0070b800.cpp Object70B800::drawNodes	startup_top_draw	ALBW-350	inlined
+0014C804	full	src/game/sead/task_scene.cpp TaskRender::slot68	startup_other_draws	ALBW-351	stops by address at the scene's part: 0x001321B8, 0x002E39E8, 0x001326D8, 0x0012EC04, 0x00132784
+0014B788	full	src/game/sead/task_scene.cpp TaskRender::slot60	startup_other_draws	ALBW-351	stops by address at the scene's part: 0x001321B8, 0x0012EA48, 0x00132784, 0x002E39E8
+0012D9A8	full	src/game/common/object_0070b800.cpp Object70B800::drawBottom	startup_other_draws	ALBW-351	
+0012E00C	full	src/game/common/object_0070b800.cpp Object70B800::drawHomeSign	startup_other_draws	ALBW-351	
+0012E484	full	src/game/common/object_0070b800.cpp Object70B800::drawBottomNode	startup_other_draws	ALBW-351	

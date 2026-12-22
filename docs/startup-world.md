@@ -2031,7 +2031,7 @@ pane's slot +0x40 (`0x003FF964`). A pane there
   whole (+0x78) and one with flag 0x40 keeps what it has;
 - does the same for its children.
 
-Then the commands (`0x0012D9A8`, not ported): the projection copied to the draw info, the drawer begun (`0x00403F7C`: eight
+Then the commands (`0x0012D9A8`): the projection copied to the draw info, the drawer begun (`0x00403F7C`: eight
 words of GPU state and the shader's commands made by the set-up, then the projection as vertex constants c0 to c4 with the four
 floats after it), each layout drawn, and the drawer ended (`0x00403F18`: the commands of the set-up's tail). The drawer's
 draw (`0x00503634`) walks the panes (`0x0067F3A8`), parents before children and leaving out what is under a hidden pane or
@@ -2704,7 +2704,7 @@ eyes' cameras apart (`0x003E23F4` in the draw). What the draws leave out goes by
 no rule of the original's to follow here. At slider 0 the two pictures are from the same place.
 
 **What each draw opens with** (ALBW-349). `0x0014A40C` (`FaderSet::draw`) first has the interface draw its part (`0x0012D9A8` for the
-bottom screen, not ported; `0x0012DCF4` for the others, below). Then each fader that is not idle draws its cover, a slot of its own (+0x6C). Before
+bottom screen, `0x0012DCF4` for the others, both below). Then each fader that is not idle draws its cover, a slot of its own (+0x6C). Before
 the first of them, once, the display state is set to the viewport with no depth test and blending on, and the primitive renderer is
 given a flat projection a unit deep. After the last the depth test is on again. `0x0014B3D8` (`FaderSet::drawCovers`) does the same for the
 covers in the set's list, each one quad over the whole viewport in its own color: those with bit 0 of +0x17, or with the flag clear those
@@ -2747,6 +2747,31 @@ screen. The interface uses the first.
 
 `startup_top_draw` runs the whole draw and each part of it, and compares every command and record, the eyes, the drawer and the ring.
 
+**The right eye's draw** (ALBW-351): `0x0014C804`, `TaskRender::slot68`, has the top screen's steps in the same order with a word of its
+own, +0x21C. Three parts still go by the top's +0x218: `0x001326D8`, `0x00132784` and the second `0x002E39E8`. It takes the pictures
+asked for with screen 1. The interface's nodes are drawn with the left eye's matrix here too, so what is drawn over the scene is at the
+same place for both eyes.
+
+**The bottom screen's** (ALBW-351): `0x0014B788`, `TaskRender::slot60`, goes by the word +0x220 and takes the pictures of screen 2. While
+the faders don't cover the screen it then empties the ring, so a picture nobody took is never taken. The interface's nodes are those with
+bit 4 of +0x68 (`0x0012D9A8`), with one matrix and no eyes to make. There is no demo's color. Last comes the HOME button's sign
+(`0x0012E00C`), while it is on or about to be, drawn like the loading icon (`0x0012E484`).
+
+**What the right eye's draw leaves behind**, besides its commands and its picture. Measured by recording every write of the original's
+draw in the test's cases; the scene's parts, not ported, are not in it.
+
+| What it writes | Who reads it later |
+|---|---|
+| the pictures waiting for screen 1: taken out of the ring (+0x1CC to +0x20F), and each marked as taken (+0x81 of the capture) | the capture's own step (`0x002319D0`) waits for the mark; the bottom's draw empties the ring |
+| the interface's two eyes and their matrices (+0x155C to +0x179B) | the next frame's top draw uses the left one before it makes them again. The top's draw has just made the same ones, unless the slider moved in between |
+| the interface's drawer (+0x50 to +0x777), the primitive renderer, the display state (viewport, blending, depth) | the bottom's draw: each keeps what the GPU was last given and writes only what changes |
+| the interface's +0x184C, where its drawer's commands begin | nobody after it: a node that reads it (`0x002C0E38`) is drawn inside a draw that has just written it |
+| the cursor, the frame's block and its records | the bottom's draw goes on from there |
+| the drawn layouts' pictures, coordinates made ready for the GPU | the top's draw has made the same ones |
+| the render task's +0x1B8, the viewport being drawn | nobody: null again at the end |
+
+`startup_other_draws` runs both draws and the bottom's parts, and compares the same things as `startup_top_draw`.
+
 **The rest, cut into stories.** Measured by running the original alone through its first 138 frames and noting which draw each function
 ran under (functions with no port, bytes; those that run straight on from the one before are counted). "First frames" is what
 the first three run; "with the scene" is what first runs in frame 137, when the first scene is on the screen. The trace stops in that
@@ -2757,7 +2782,7 @@ frame. Branches it does not take are not counted.
 | 1 | the slot, its clears and copies | 3,980 | | `startup_frame_draw`, `gpu_memory_pictures` | |
 | 2 | what the three draws open with: `0x0014A40C` and under it, `0x0014B3D8` | 4,248 | | `startup_frame_opening` | 1 |
 | 3 | the top screen: `0x0014C108`, with what it shares with the right eye's (`0x0012DCF4`, `0x003E23F4`, `0x005FFDC0`, `0x0012DB6C`, `0x00462B00`) | 4,932 | 7,752: `0x001321B8`, `0x00130C1C`, `0x002E39E8`, `0x00132784`, `0x0012E048` ... | `startup_top_draw`, `gpu_memory_records` | 2 |
-| 4 | the right eye's (`0x0014C804`) and the bottom screen (`0x0014B788`, `0x0012D9A8`, `0x0012E00C`) | 3,832 | 656: `0x00330390`, `0x0012EA48`, `0x0016AA24` ... | the same | 3 |
+| 4 | the right eye's (`0x0014C804`) and the bottom screen (`0x0014B788`, `0x0012D9A8`, `0x0012E00C`) | 3,832 | 656: `0x00330390`, `0x0012EA48`, `0x0016AA24` ... | `startup_other_draws` | 3 |
 | 5 | the frame's end: slots +0x78 (`0x0032259C`) and +0x7C (`0x00322880`); their waits (`0x006017F0`, `0x0060188C`) are our own clock (docs/native-objects.md, "The end of a frame"). Ported but for `0x0016B6A4` | 3,356 | 80: `0x0016B6A4` | `startup_frame_show`, `startup_frame_asked`, `startup_frame_wait` | 1 |
 
 Ported already, and only called by these: the layouts' drawing (ALBW-292, 295, 296, 297, reached through `0x0023248C` and `0x004B98C8`), the

@@ -2174,15 +2174,15 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0012D18C	1024	unmatched		game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38	src/game/common/object_0070b800.cpp Object70B800::setUp	startup_game_ui_setup				
 0012D58C	848	unmatched		game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38	src/game/common/object_0070b800.cpp Object70B800::setUpCameras	startup_game_ui_setup				
 0012D8DC	204	unmatched		game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38	src/game/common/object_0070b800.cpp Object70B800::makeEyes	startup_top_draw				
-0012D9A8	452	unmatched		game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38						
+0012D9A8	452	unmatched		game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38	src/game/common/object_0070b800.cpp Object70B800::drawBottom	startup_other_draws				
 0012DB6C	392	unmatched		game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38	src/game/common/object_0070b800.cpp Object70B800::drawNode	startup_top_draw				
 0012DCF4	468	unmatched		game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38	src/game/common/object_0070b800.cpp Object70B800::drawTop	startup_top_draw				
 0012DEC8	212	unmatched		game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38						
 0012DF9C	112	honest	src/work7/ds1/func_0012DF9C.cpp	game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38	src/game/common/object_0070b800.cpp albw::Object70B800::createInstance	startup_game_ui		layout		
-0012E00C	60	honest	src/work8/lead/matched_1020/0012E00C.cpp	game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38				layout		
+0012E00C	60	honest	src/work8/lead/matched_1020/0012E00C.cpp	game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38	src/game/common/object_0070b800.cpp Object70B800::drawHomeSign	startup_other_draws		layout		
 0012E048	1024	unmatched		game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38						
 0012E448	60	unmatched		game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38	src/game/common/object_0070b800.cpp Object70B800::showHomeSign	startup_frame_asked				
-0012E484	392	unmatched		game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38						
+0012E484	392	unmatched		game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38	src/game/common/object_0070b800.cpp Object70B800::drawBottomNode	startup_other_draws				
 0012E60C	224	honest	src/work8/lead/matched_1020/0012E60C_replace_pragma1126.c	game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38				layout		
 0012E6EC	28	honest	src/work7/gpt15/variants/0012E6EC/v0.cpp	game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38	src/game/common/object_0070b800.cpp Object70B800::drawLoadIcon	startup_top_draw		layout		
 0012E708	60	honest	src/work7/gpt23/func_0012E708.cpp	game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38				layout		
@@ -2587,10 +2587,10 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0014B3D8	568	unmatched		unknown	no evidence	src/game/common/fader_set.cpp FaderSet::drawCovers	startup_frame_opening				
 0014B610	344	unmatched		unknown	no evidence	src/game/sead/task_scene.cpp sead::TaskRender::slot58	startup_render_calc				
 0014B768	32	honest	src/work7/gpt15/variants/0014B768/v0.cpp	unknown	no evidence	src/game/sead/task_scene.cpp sead::TaskRender::enter	startup_h_enter		layout		
-0014B788	1624	unmatched		unknown	no evidence						
+0014B788	1624	unmatched		unknown	no evidence	src/game/sead/task_scene.cpp TaskRender::slot60	startup_other_draws				
 0014BDE0	808	unmatched		unknown	no evidence	src/game/sead/task_scene.cpp sead::TaskRender::prepare	startup_render_setup,startup_root_prepare,startup_main_loop				
 0014C108	1788	unmatched		unknown	no evidence	src/game/sead/task_scene.cpp TaskRender::slot64	startup_top_draw				
-0014C804	1696	unmatched		unknown	no evidence						
+0014C804	1696	unmatched		unknown	no evidence	src/game/sead/task_scene.cpp TaskRender::slot68	startup_other_draws				
 0014CEA4	64	honest	src/work7/gpt15/variants/0014CEA4/v0.cpp	unknown	no evidence	src/game/sead/task_scene.cpp sead::TaskRender::endScene	startup_first_scene_slots		layout		
 0014CEE4	140	unmatched		unknown	no evidence	src/game/sead/task_scene.cpp sead::TaskRender::TaskRender	startup_scene				
 0014CF70	48	honest	src/work7/gpt23/func_0014CF70.cpp	unknown	no evidence	src/game/sead/task_scene.cpp sead::TaskRender::~TaskRender	startup_scene		layout		

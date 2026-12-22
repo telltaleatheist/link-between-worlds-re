@@ -587,9 +587,9 @@ a frame ("The end of a frame", below; `docs/clock.md`, "The frame's wait").
 
 Slot +0x6C (0x00323164, over 0x00496734) is the calc: the task manager's beforeCalc, the calc tree (RootCalc, with every
 task's calc under it), its afterCalc, then the threads waiting on the singleton at 0x007125B0 woken. Slot +0x68
-(0x00323180) draws the screens (docs/startup-world.md, "The frame's drawing"); the program stops at its first draw. Slots
-+0x78 and +0x7C are "The end of a frame", below. `startup_main_loop` runs whole frames on both sides with the three answered,
-`startup_frame_wait` with only the drawing answered.
+(0x00323180) draws the screens (docs/startup-world.md, "The frame's drawing"). Slots
++0x78 and +0x7C are "The end of a frame", below. `startup_main_loop` runs the first 136 frames whole on both sides, with no save, and
+then single ones with the three answered; `startup_frame_wait` has only the drawing answered.
 
 **The end of a frame.** Slot +0x78 (0x0032259C, `AppFramework::showFrame`) does nothing before the second frame. From then on:
 
@@ -625,10 +625,10 @@ docs/startup-world.md, "The root prepare"), and so is its enter (+0x30, 0x004ECA
 system's actors set up"), whose first call, the first scene (0x0014ADB4), stops the program; its slot +0x58 (0x004EC9F8)
 is ported (docs/startup-world.md, "The root task's step"); +0x50 (0x0049B928) and the base's pause, attach and detach slots stop it too.
 
-**Where the program stops.** `albw_native`, with the player's dump and every service set, runs main's start-up and the
-tasks' prepare and goes into the first frame. That frame's calc runs to its end, the sound's included, and its drawing begins; it stops there,
-before the first step of the clock: the render task's slot +0x64 (0x0014C108), which draws the top screen, is not ported
-(exit 90). Checked with an empty saves folder; whether the game has asked for its save data by then is not.
+**Where the program stops.** `albw_native`, with the player's dump and every service set, runs main's start-up, the
+tasks' prepare and the first 136 frames whole. In the 137th the first scene is on the screen, and the program stops at the first
+part of its picture, the views that follow a model (0x002C30E8, called by the top screen's draw 0x0014C108), which is not ported
+(exit 90). Checked with an empty saves folder; `startup_main_loop` stops both sides at the same place.
 
 **The test** (`startup_main_loop`, `tests/differential/test_main_loop.py`) runs the operations of
 `tests/objects/startup_run.py` after the run on both sides: the lock taken and let go (with its count), the vblank

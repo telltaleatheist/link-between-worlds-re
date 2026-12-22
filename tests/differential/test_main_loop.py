@@ -5,13 +5,14 @@ for the first task (slot +0x58, 0x0048E7E4) with the task manager's two calls ea
 display state's lock (0x0010E0E0, 0x0010E15C, through the framework's callback 0x0010D3D0), the sleep (0x0049BCF4,
 0x00104338), the vblank counts and their query (0x006020AC, 0x006020F0, 0x005FF6E4), and the loop's door (0x0049AD58)
 and the game's frame (0x00322460) with its calc (0x00323164, 0x00496734), the calc tree called (0x0049A010) and the
-list handed to the GPU (0x00601390); from the loop's door both stop in the frame's slot +0x68 (0x00323180), at the first
-of the draws not ported (the right eye's, 0x0014C804), and whole frames run with the frame's three slots answered. The run's blocks are compared after every
+list handed to the GPU (0x00601390); from the loop's door both run the game's first 136 frames whole and stop in the next at the
+first part of the first scene's picture (0x002C30E8, not ported), and whole frames run with the frame's three slots answered. The run's blocks are compared after every
 operation."""
 import startup_run
 from check import test
+from test_startup import ROOT_PREPARE_BASE, WHOLE_START
 
-ME = ['tests/differential/test_main_loop.py']
+ME = ['tests/differential/test_main_loop.py', 'tests/differential/test_startup.py']
 NORMAL = {'prio': 0x30, 'id': 0x20, 'rom': 0x1000}
 FUNCTIONS = [(0x00496678, 44), (0x0048E7E4, 200), (0x0049AD58, 56), (0x0049D1E8, 4), (0x0049D1EC, 492),
              (0x0049D8E0, 4), (0x0049D8E4, 288), (0x0049D060, 120), (0x00490B60, 120), (0x00490BD8, 88),
@@ -24,6 +25,10 @@ FUNCTIONS = [(0x00496678, 44), (0x0048E7E4, 200), (0x0049AD58, 56), (0x0049D1E8,
 # for tasks asked to die): the pool's request taken, then given back.
 FIRST = ['rfac', 'bcalc', 'sleep 1', 'bcalc']
 
+# The whole slot +0x2C with the root task, the libraries its prepare calls answering as in startup_root_prepare: the
+# original alone goes on from here (test_first_frames.py).
+DOOR = ROOT_PREPARE_BASE + ['door']
+WHOLE = WHOLE_START + ['rzinit', 'rzq bsleep 1', 'rzq bsfill', 'rzq bsput 9b8' + ' 0' * 13, 'rzq bsleep 100000', 'door']
 OPS = [
     # the display state's lock, taken twice and let go twice by the framework's callback
     ['run', 'dcb 1', 'dcb 1', 'dcb 0', 'dcb 0', 'dcb 1', 'dcb 0'],
@@ -64,11 +69,6 @@ OPS = [
                        'acalc'],
     # the wait for the first task with the test's maker, then the whole slot +0x2C to the game's frame
     ['run', 'rfac', 'wait1', 'door'],
-    # the whole slot +0x2C with the root task, the libraries its prepare calls answering as in startup_root_prepare:
-    # the prepare whole, TaskRender's in it, then the frame, through its whole calc, the top screen's clear and draw, and to the right
-    # eye's (0x0014C804, not ported)
-    ['run', 'ihook', 'rcfg 0', 'bcfgset 1 1 31 1 0 0', 'bcoinset 0 5 0 4', 'popen 3 1 6000001 7 1 1 0 0',
-     'aopen 1 1 1 100 80 200 300 40 180 1', 'door'],
     # whole frames, their three slots answered ('gframe', startup_run.py): each count and flag's edges, and
     # the frame's block with nothing to send, a record to send, another mode, an index below 0, the manager busy
     ['run', 'rfac', 'wait1', 'gframe 1 0 0 0 f', 'gframe 1 1 1 1 f', 'gframe 1 2 7 2 f 0 0 0 1', 'gframe 2 3 0 0 f',
@@ -82,6 +82,9 @@ OPS = [
      'gframe 0 0 0 0 f', 'cflag 0 2', 'gframe 0 0 0 0 f'],
     # the wait with +0x28 already set: one pass, the task made and not yet prepared
     ['run', 'fbyte 28 1', 'rfac', 'wait1'],
+    # the game's own first 136 frames, whole, after the whole start and with no save: the first scene is made, asks for the save
+    # and shows itself, and both stop in the 137th at the first part of its picture (0x002C30E8, not ported).
+    WHOLE,
 ]
 
 # Instructions no case can reach, each with its reason.
@@ -92,8 +95,8 @@ ROOT_HEAPS = 'there is always a root heap (the run has two)'
 EVERY_HEAP = ('the start-up\'s only request is main\'s, which asks for a heap in each root heap: no word of the made '
               'task\'s array is null below the root heaps\' count')
 ONE_REQUEST = 'main\'s request, the only one, always has its result word (the manager\'s +0x94)'
-HOLDERS = ('main\'s request, the only one here, has no slot listening (the first one to is the first scene\'s): '
-           'startup_fader_calc runs these')
+HOLDERS = ('main\'s request has no slot listening, and the first scene\'s and the next have theirs in use: '
+           'startup_fader_calc runs one with no delegate or no holder')
 RECHECK = ('the flag tested again under the lock: only another thread could have cleared it since, and none touches '
            'a task\'s flags')
 CHILD_LOOP = ('a child that may die makes the loop ask the same child again, forever (the original reads no next '
@@ -104,7 +107,6 @@ NOT_ZERO = ('the lock\'s owner is this thread only while its count is above 0: t
             'clears the owner')
 CALLBACKS = ('nothing sets the GPU state\'s vblank callbacks (+0x15C, +0x160): the 4 KB before each of the 45 '
              'literals of the state\'s address (0x0079CAB8) hold no store to either')
-FRAME = 'the frame stops both sides at its first draw with no port (0x0014C804), so the loop\'s jump back never runs'
 ONE_CLASS = ('dead: the framework\'s own slot +0x30 made the manager, always of the class asked for, and the check\'s '
              'static guard is taken by the one thread that runs it')
 ROOM = ('the root task\'s heap is made by 0x0049CEC8 just before, from main\'s argument, with all of the manager\'s '
@@ -120,8 +122,6 @@ def _waive():
 
     def run(a, b):
         w.extend((pc, 'run') for pc in range(a, b, 4))
-    run(0x0049D304, 0x0049D328)   # HOLDERS
-    run(0x0049D364, 0x0049D3A0)   # HOLDERS
     run(0x004967A0, 0x004967A4)   # ONE_CLASS
     for at in (0x00495428, 0x0049A054, 0x0049A090, 0x0049A0CC, 0x0049A0FC, 0x0049A138):   # NO_HOOK
         w.append((at, 'failed'))
@@ -142,7 +142,7 @@ WAIVE = _waive() + [
     (0x0049D298, 'held'),     # ROOT_HEAPS
     (0x0049D2A8, 'held'),     # EVERY_HEAP
     (0x0049D2F8, 'failed'),   # ONE_REQUEST
-    (0x0049D334, 'held'), (0x0049D3A8, 'held'),   # HOLDERS
+    (0x0049D314, 'held'), (0x0049D374, 'held'), (0x0049D384, 'held'),   # HOLDERS
     (0x0049D934, 'failed'),   # RECHECK
     (0x0049D968, 'held'), (0x0049D0B4, 'held'),   # CHILD_LOOP
     (0x00496764, 'held'), (0x00496784, 'held'), (0x0049679C, 'failed'),   # ONE_CLASS
@@ -151,7 +151,6 @@ WAIVE = _waive() + [
     (0x0010E16C, 'failed'), (0x0010E170, 'run'), (0x0010E174, 'run'), (0x0010E178, 'run'),   # OVERRIDE
     (0x0010E128, 'failed'), (0x0010E12C, 'failed'),   # NOT_ZERO
     (0x006020BC, 'held'), (0x006020C0, 'held'), (0x00602100, 'held'), (0x00602104, 'held'),   # CALLBACKS
-    (0x0049AD88, 'run'),      # FRAME
     (0x00103C34, 'held'),     # ROOM
     (0x00105D40, 'held'), (0x00105D80, 'held'),   # IN_PLACE
     (0x00105D60, 'failed'), (0x00105DA0, 'failed'),   # NAMED
@@ -160,6 +159,5 @@ WAIVE = _waive() + [
 
 @test('startup_main_loop', sources=startup_run.SOURCES + ME)
 def main_loop(c):
-    whole = next(o for o in OPS if o[-1] == 'door' and 'rfac' not in o)
-    cases = [(NORMAL, o, 'notported@14c804') if o is whole else (NORMAL, o) for o in OPS]
+    cases = [(NORMAL, o, 'notported@2c30e8') if o is WHOLE else (NORMAL, o) for o in OPS]
     startup_run.run(c, 'startup_main_loop', cases, waive=WAIVE, functions=FUNCTIONS)

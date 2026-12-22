@@ -233,13 +233,13 @@ public:
     // (RenderSingleton::calc), then what of the effects, the scene and the layouts is not covered; +0x214's bits each
     // leave a part out. docs/render-task.md, "The calc".
     void slot58() override;
-    void slot60() override;       // 0x0014B788
+    void slot60() override;       // 0x0014B788: the bottom screen
     void slot64() override;       // 0x0014C108: the top screen
-    // The part inlined twice in 0x0014C108: the pictures waiting that were asked for with `given` of the top screen, copied
-    // from the current target and taken out of the ring.
-    void takeCaptures(uint8_t given);
+    // The part inlined twice in each of the three draws: the pictures waiting that were asked for with `given` of `screen`
+    // (0 the top, 1 its right eye's, 2 the bottom), copied from the current target and taken out of the ring.
+    void takeCaptures(uint8_t given, uint8_t screen);
     void drawDemoCover();         // 0x0014B258: the demo's color over the viewport, when it has one
-    void slot68() override;       // 0x0014C804
+    void slot68() override;       // 0x0014C804: the top screen's right eye
 };
 
 // 0x006887E0 and 0x0068821C: the factories the root task hands the task manager, `void* (*)(void*)` as the manager

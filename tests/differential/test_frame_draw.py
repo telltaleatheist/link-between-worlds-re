@@ -108,7 +108,7 @@ def frame_opening(c):
     cases = [(NORMAL, LOADING + x) for x in loading]
     cases += [(NORMAL, LOADING + [view(TOP), 'rcov 0 %x 1' % bits(0.5), 'fdopen 0 1'], 'fault@1150c0'),
               (NORMAL, LOADING[:-8] + DRAW + ['fdclean', view(TOP), 'fdopen 0 1', 'rcov 0 %x 1' % bits(0.5), 'fdopen 0 1', 'fdopen 1 1']),
-              (NORMAL, LOADING[:-8] + DRAW + [view(TOP), 'fdopen 2 1'], 'notported@12d9a8')]
+              (NORMAL, LOADING[:-8] + DRAW + ['fdclean', view(BOTTOM), 'fdlayer 9', 'fdopen 2 1'])]
     turns = [[view(r, p), 'fdlayer %x' % layer, 'rcov c 0 1', 'fdopen %x 1' % screen, 'rcent', 'rcent 0 1 3 0', 'fdtint ' + color(), 'fdcovers 1 1']
              for r, layer, screen in ((TOP, 6, 0), (BOTTOM, 9, 2)) for p in range(8)]
     turns += [[view([rng.uniform(-50, 500) for _ in range(4)], rng.randrange(0, 7)), 'rcent', 'rcent 0 1 2 0', 'fdtint ' + color(), 'fdcovers 0 1']
@@ -258,3 +258,76 @@ def top_draw(c):
         (1, 1, ['fdnone 3'], '14c580'), (0, 0, ['fdnone 3'], '14c340'), (1, 0, ['fdnone 3'], '14c658'))]
     cases += [(NORMAL, start + ['fdtask 210 1', 'fdtask 218 20', 'fddemo 1 0 0 0 0', 'fdnone 2', 'fdslot'], 'fault@580d28')]
     startup_run.run(c, 'startup_top_draw', cases, functions=TOP_FUNCTIONS, waive=TOP_WAIVE, dead=TOP_DEAD, start=RENDER_TASK)
+
+
+OTHER_FUNCTIONS = [(0x0014C804, 1672), (0x0014B788, 1600), (0x0012D9A8, 448), (0x0012E00C, 56), (0x0012E484, 388)]
+OTHER_WAIVE = [   # after a stop on the same bit, as in TOP_WAIVE
+    (0x0014C890, 'failed'), (0x0014C894, 'run'), (0x0014C898, 'run'), (0x0014C89C, 'run'), (0x0014C8A0, 'run'),   # bit 2 of +0x21C: 0x002E39E8
+    (0x0014CB5C, 'failed'), (0x0014CB60, 'run'), (0x0014CB64, 'run'), (0x0014CB68, 'run')]   # bit 1 of +0x21C: 0x0012EC04
+OTHER_DEAD = [
+    # as in TOP_DEAD: the place is below the count, and there is one to take away
+    *[(a, 'held') for a in (0x0014C8C8, 0x0014C8CC, 0x0014CBC8, 0x0014CBCC, 0x0014B7FC, 0x0014B800, 0x0014BB08, 0x0014BB0C,
+                            0x0014C97C, 0x0014C984, 0x0014C98C, 0x0014CA84, 0x0014CA8C, 0x0014CA94, 0x0014CC7C, 0x0014CC84, 0x0014CC8C,
+                            0x0014CD84, 0x0014CD8C, 0x0014CD94, 0x0014B8B0, 0x0014B8B8, 0x0014B8C0, 0x0014B9B8, 0x0014B9C0, 0x0014B9C8,
+                            0x0014BBBC, 0x0014BBC4, 0x0014BBCC, 0x0014BCC0, 0x0014BCC8, 0x0014BCD0)],
+    (0x0012DAE8, 'held'),   # an empty list has left at 0x0012DA50
+    (0x0012DAF8, 'failed'), (0x0012DAFC, 'held'), (0x0012DB00, 'failed'),   # the loop runs below the count
+    # 0x0012E484's own list: made empty with room for 0x40, then one node put in it
+    (0x0012E4D4, 'held'), (0x0012E588, 'held'), (0x0012E598, 'failed'), (0x0012E59C, 'held'), (0x0012E5A0, 'failed'), (0x0012E5C8, 'held')]
+
+
+@test('startup_other_draws', sources=startup_run.SOURCES + ME + ['tests/differential/test_layout_anim.py'])
+def other_draws(c):
+    """The top screen's draw for the right eye and the bottom screen's, each whole: while the faders cover the screen and while
+    they do not, each part of the scene left out or stopped at, the pictures waiting for that screen copied each way and those
+    for another left. The interface's part of the bottom screen: no node, one and several, drawn or not, and the HOME
+    button's sign, off, on and coming."""
+    ranim = anim.ranim
+    top = RENDER_TASK + ['fset 1'] + DRAW + ['fdclean', view(TOP), 'fdtask 1bc 1']
+    low = top + ['fdlayer 9', view(BOTTOM)]
+    shown = lambda n, order: [ranim('nset', n, 0x68, order), ranim('nset', n, 0x18, 3), ranim('call', n, 0x24), ranim('list', n)]
+    mine = [ranim('ui'), ranim('theirs'), ranim('node', 7)]   # after the interface's three and the faders'
+    late = [ranim('late')]
+    sign = lambda state, following: [ranim('nset', 0, 0xD, state), ranim('nset', 0, 0xE, following), 'fdicon 1']
+    # the interface's part of the bottom screen
+    cases = [(NORMAL, low + ['fdtop 1'] + mine + shown(6, 0x10) + late + ['fdtop 1', ranim('nset', 6, 0x18, 1), 'fdtop 1',
+              ranim('nset', 6, 0x18, 3), ranim('nset', 6, 0x68, 8), 'fdtop 1']),
+             (NORMAL, low + mine + shown(6, 0x10) + [ranim('node', 7)] + shown(7, 0x18) + late + ['fdtop 1', ranim('nset', 7, 0x18, 1), 'fdtop 1',
+              ranim('empty'), 'fdtop 1']),
+             (NORMAL, low + mine + [ranim('nset', 0, 0x18, 3), ranim('call', 0, 0x24)] + late + ['fdone 0 1', 'fdone 1 1'] + sign(0, 0) + sign(1, 0) +
+              sign(0, 1) + sign(3, 2) + [ranim('nset', 0, 0x18, 1)] + sign(1, 1) + ['fdnohome', 'fdicon 1'])]
+    cases += [(NORMAL, low + ['fdone ff 1'], 'fault@12e5a4'), (NORMAL, low + ['fdui', 'fdicon 1'], 'fault@12e010'),
+              (NORMAL, low + mine + shown(6, 0x10) + ['fdblock 2', 'fdtop 1'], 'fault@5ffdd4')]
+    # each draw whole
+    out = {1: ['fdtask 218 7', 'fdtask 21c 7'], 2: ['fdtask 218 4', 'fdtask 220 3']}
+    start = {1: top, 2: low}
+    word = {1: '21c', 2: '220'}
+    for s in (1, 2):
+        begin = start[s] + mine + shown(6, 0x18) + late
+        draw = 'fdslot %d' % s
+        cases.append((NORMAL, begin + ['fdtask 210 1', draw, 'rcov 0 %x 1' % bits(0.4), draw, 'fdtask %s 20' % word[s], draw, 'fdtask %s 0' % word[s],
+                                       'fddemo 1 %x 0 %x %x' % (bits(1.0), bits(0.25), bits(0.5)), draw]))
+        cases.append((NORMAL, begin + out[s] + [draw, 'rcov 0 %x 1' % bits(0.25)] +
+                      [x for flags in (3, 1, 2) for x in ('rcent 0 1 %x 0' % flags, draw)] +
+                      sign(1, 0)[:2] + [draw, 'fdtask %s 27' % word[s], draw, 'fdtask 218 6', 'fdtask 211 1'] + [draw] * (s == 2)))
+    cases += [(NORMAL, top + ['fdtask 218 %x' % a, 'fdtask 21c %x' % b, 'fdslot 1'], 'notported@' + at) for a, b, at in (
+        (7, 6, '1321b8'), (7, 3, '2e39e8'), (6, 7, '1326d8'), (7, 5, '12ec04'), (5, 7, '132784'), (3, 7, '2e39e8'))]
+    cases += [(NORMAL, low + ['fdtask 218 %x' % a, 'fdtask 211 %x' % m, 'fdtask 220 %x' % b, 'fdslot 2'], 'notported@' + at) for a, m, b, at in (
+        (7, 0, 2, '1321b8'), (7, 0, 1, '12ea48'), (7, 1, 1, '132784'), (3, 0, 3, '2e39e8'))]
+    # the pictures waiting for the screen, and for another: one alone from each place of the ring, then three, all the
+    # screen's or all but one
+    # (few draws a case, so that their commands stay in the block)
+    for s, given, (mode, wide) in ((s, g, m) for s in (1, 2) for g in (0, 1) for m in ((0, 0x100), (1, 0xF0), (1, 0x100), (1, 0x200))):
+        ring = [ranim('ui'), ranim('froom', 0x140294)]
+        for first in (0, 1, 2):
+            made = [ranim('ring', first, 0), ranim('make', 2, given, mode, 1), 'fdset %d 40 %x' % (s, wide), 'fdset %d 8 %x' % (s, 0xF0 if first else 0x100)]
+            ring += made + ['fdask %x d %x' % (first, s), 'fdslot %d' % s]
+            three = made + ['fdask %x 11 %x' % ((first + 2) % 3, first), 'fdask 0 12 3'] + ['fdask %x c %x' % (i, given) for i in range(3)]
+            for other in (3, first):
+                ring += three + ['fdask %x d %x' % (i, 0 if i == other else s) for i in range(3)] + ['fdslot %d' % s]
+        cases.append((NORMAL, start[s] + out[s] + ring))
+    ask = [ranim('ui'), ranim('froom', 0x140294), ranim('ring', 0, 0)]
+    where = {1: (('14c908', '14c924', '14c9fc'), ('14cc0c', '14cc24', '14ccf4')), 2: (('14b83c', '14b858', '14b930'), ('14bb4c', '14bb64', '14bc3c'))}
+    cases += [(NORMAL, start[s] + out[s] + ask + [ranim('make', 2, given, mode, 1), 'fdask 0 d %x' % s, x, 'fdslot %d' % s], 'fault@' + where[s][given][n])
+              for s in (1, 2) for given in (0, 1) for n, mode, x in ((0, 0, 'fdask 0 10 0'), (1, 1, 'fdnone 3'), (2, 0, 'fdnone 3'))]
+    startup_run.run(c, 'startup_other_draws', cases, functions=OTHER_FUNCTIONS, waive=OTHER_WAIVE, dead=OTHER_DEAD, start=RENDER_TASK)

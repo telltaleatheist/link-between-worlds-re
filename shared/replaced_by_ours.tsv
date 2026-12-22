@@ -160,6 +160,7 @@ address	upstream_source	left_out	ours	story
 0012C7F8	src/work8/lead/matched_1020/0012C7F8.cpp	yes	src/game/common/layout_holder.cpp	ALBW-302
 0012C9C4	src/work8/lead/matched_1020/0012C9C4.cpp	yes	src/game/common/object_0070b800.h	ALBW-281
 0012DF9C	src/work7/ds1/func_0012DF9C.cpp	yes	src/game/common/object_0070b800.cpp	ALBW-281
+0012E00C	src/work8/lead/matched_1020/0012E00C.cpp	yes	src/game/common/object_0070b800.cpp	ALBW-351
 0012E6EC	src/work7/gpt15/variants/0012E6EC/v0.cpp	yes	src/game/common/object_0070b800.cpp	ALBW-350
 0012E85C	src/work7/gpt15/variants/0012E85C/v0.cpp	yes	src/game/common/object_0070b800.cpp	ALBW-334
 0012E878	src/work8/lead/matched_1020/0012E878_replace_drafter_1211.cpp	yes	src/game/common/object_0070b800.cpp	ALBW-302

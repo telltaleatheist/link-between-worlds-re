@@ -189,8 +189,9 @@ void FaderSet::drawOver(const display::Viewport* viewport) {
 void FaderSet::draw(const FaderSet* set, const ScreenDraw& arg) {
     if (Object70B800* const ui = Object70B800::sInstance) {   // 0x0070B800
         if (arg.screen == 2)
-            notPorted(0x0012D9A8);
-        ui->drawTop();
+            ui->drawBottom();
+        else
+            ui->drawTop();
     }
     bool begun = false;
     for (int i = 0; i < kTasks; ++i) {

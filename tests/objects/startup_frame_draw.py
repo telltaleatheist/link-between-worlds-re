@@ -32,15 +32,18 @@ What a screen's drawing opens with, after 'primprep' and, for the faders, 'fset'
 The answer of the last seven is the block's too, with the commands past the cursor, the renderer's state, its texture unit
 and the display state's.
   'fdclean'              the interface's first drawer's rows cleared, which nothing writes when it is made
-  'fdcam i', 'fdlist n'  the interface's camera (+0x1438), and the words of the state its drawings start from
-  'fdtask at v'          the render task's +0x210, +0x214 or +0x218; 1bc: given the fader set, or none
+  'fdnohome'             the interface's node of the HOME button's sign taken away
+  'fdcam i', 'fdlist n s' the interface's camera (+0x1438), and the words of the state its drawings of screen s start from
+  'fdtask at v'          the render task's +0x210, +0x211, +0x214, +0x218, +0x21C or +0x220; 1bc: given the fader set, or none
   'fdask i at v'         a field of a picture waiting (from 'ranim make'); 10: nowhere to say it was taken; 11: made
                          as the v'th; 12: how many wait
   'fddemo on r g b a'    a demo, with its color laid over the top screen or not
   'fdeyes d s f e w*28'  0x003E23F4: the depth, the strength, moved to the screen or not, the eyes' distance, then a projection
                          and a view; the answer is what it gives, the parameters and both eyes' matrices
-  'fdtop'                0x0012DCF4; 'fdone i' 0x0012DB6C for the i'th node listed (ff: none); 'fdicon' 0x0012E6EC
-  'fdslot'               the task's slot +0x64, 0x0014C108: the pictures waiting too
+  'fdtop'                0x0012DCF4; 'fdone i' 0x0012DB6C for the i'th node listed (ff: none); 'fdicon' 0x0012E6EC; with a
+                         1 more, the bottom screen's: 0x0012D9A8, 0x0012E484 and 0x0012E00C
+  'fdslot n'             the task's slot +0x64, 0x0014C108; with 1 its +0x68, 0x0014C804, with 2 its +0x60, 0x0014B788: the
+                         pictures waiting too
   'fdends a'             0x005FFDC0, or with a 1 0x00601468; 'fdopen34 n b': a packet left open before them, b the block's +0x3D
   'fdlines w*7'          0x005FF064
   'fdsrt w*9'            0x00491D78 alone for a scale, a turn and a place; the answer is the matrix
@@ -52,7 +55,7 @@ import startup_render
 
 OPS = ('fdblock', 'fdset', 'fdput', 'fddraw', 'fdlayer', 'fdclear', 'fdfill', 'fdout', 'fdcopy',
        'fdui', 'fdnone', 'fdview', 'fdtint', 'fdopen', 'fdcovers', 'fdbegin', 'fdend', 'fdquad', 'fdkind', 'fdmesh',
-       'fdfresh', 'fdconst', 'fdsrt', 'fdclean', 'fdcam', 'fdlist', 'fdtask', 'fdask', 'fddemo', 'fdeyes', 'fdtop', 'fdone',
+       'fdfresh', 'fdconst', 'fdsrt', 'fdclean', 'fdnohome', 'fdcam', 'fdlist', 'fdtask', 'fdask', 'fddemo', 'fdeyes', 'fdtop', 'fdone',
        'fdicon', 'fdslot', 'fdends', 'fdopen34', 'fdlines')
 TASK_RENDER, DEMO = 0x00712F70, 0x0070A210
 PRIM, DISPLAY, TARGET, UI, FADERS = 0x00715190, 0x00715160, 0x00715148, 0x0070B800, 0x00712450
@@ -123,13 +126,15 @@ class FrameDrawOps:
         if kind == 'fdclean':
             o.o.write(ui + 0x20 + 0x88, bytes(0x570))
             o.o.write(ui + 0x20 + 0x62C, bytes(8))
+        elif kind == 'fdnohome':
+            o.put(ui + 0x1844, 0)
         elif kind == 'fdcam':
             o.o.write(ui + 0x1438, bytes([v[0]]))
         elif kind == 'fdlist':
-            o.put(ui + 0x1838, v[0])
+            o.put(ui + 0x182C + 8 * (v[1] if len(v) > 1 else 1) + 4, v[0])
         elif kind == 'fdtask':
-            if v[0] == 0x210:
-                o.o.write(task + 0x210, bytes([v[1]]))
+            if v[0] in (0x210, 0x211):
+                o.o.write(task + v[0], bytes([v[1]]))
             else:
                 o.put(task + v[0], (u(FADERS) if v[1] else 0) if v[0] == 0x1BC else v[1])
         elif kind == 'fdask' and v[1] == 0x11:
@@ -154,13 +159,13 @@ class FrameDrawOps:
             o.call(VECTORS, [])
             o.gfx.direct = True
             if kind == 'fdtop':
-                call(0x0012DCF4, [ui])
+                call(0x0012D9A8 if v else 0x0012DCF4, [ui])
             elif kind == 'fdone':
-                call(0x0012DB6C, [ui, 0 if v[0] == 0xFF else u(u(ui + 0xE18) + 4 * v[0])])
+                call(0x0012E484 if len(v) > 1 else 0x0012DB6C, [ui, 0 if v[0] == 0xFF else u(u(ui + 0xE18) + 4 * v[0])])
             elif kind == 'fdicon':
-                call(0x0012E6EC, [ui])
+                call(0x0012E00C if v else 0x0012E6EC, [ui])
             else:
-                call(0x0014C108, [task])
+                call((0x0014C108, 0x0014C804, 0x0014B788)[v[0] if v else 0], [task])
             o.gfx.direct = False
             out = self.ui_drawn()
             if kind == 'fdslot':

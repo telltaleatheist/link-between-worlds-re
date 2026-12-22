@@ -126,17 +126,21 @@ bool top(const std::string& kind, const std::vector<uint32_t>& v, albw::AppFrame
     albw::Object70B800* const ui = albw::Object70B800::sInstance;
     sead::TaskRender* const task = sead::TaskRender::sInstance;
     const auto f = [&](size_t i) { return albw_f32_from_bits(v.at(i)); };
+    const bool bottom = kind == "fdone" ? v.size() > 1 && v[1] : !v.empty() && v[0];   // of 'fdtop', 'fdone' and 'fdicon'
     if (kind == "fdclean") {
         clearDrawerRows(*ui);
+    } else if (kind == "fdnohome") {
+        ui->m1844 = nullptr;
     } else if (kind == "fdcam") {
         ui->m1438 = uint8_t(v.at(0));
     } else if (kind == "fdlist") {
-        ui->m182C[1].words = v.at(0);
+        ui->m182C[v.size() > 1 ? v[1] : 1].words = v[0];
     } else if (kind == "fdtask") {
         switch (v.at(0)) {
         case 0x210: task->m210 = uint8_t(v.at(1)); break;
         case 0x214: task->m214 = v.at(1); break;
-        case 0x218: task->m218[0] = v.at(1); break;
+        case 0x211: task->m211 = uint8_t(v.at(1)); break;
+        case 0x218: case 0x21C: case 0x220: task->m218[(v[0] - 0x218) / 4] = v.at(1); break;
         default: task->faderSet = v.at(1) ? albw::FaderSet::sInstance : nullptr; break;
         }
     } else if (kind == "fdask") {
@@ -167,16 +171,18 @@ bool top(const std::string& kind, const std::vector<uint32_t>& v, albw::AppFrame
         const float got = p.makeEyesFor(f(0), f(1), projection, view, v.at(2) != 0, eyes);
         out = floats(&got, 1) + "," + floats(&p.left, 24) + "," + floats(eyes.view[0], 24) + "," + floats(eyes.projection[0], 32);
     } else if (kind == "fdtop") {
-        ui->drawTop();
+        bottom ? ui->drawBottom() : ui->drawTop();
         out = uiDrawn(fw, screens, pictures);
     } else if (kind == "fdone") {
-        ui->drawNode(v.at(0) == 0xFF ? nullptr : static_cast<albw::UiNode4B9A10*>(ui->mE10.array.ptrs[v[0]]));
+        auto* const n = v.at(0) == 0xFF ? nullptr : static_cast<albw::UiNode4B9A10*>(ui->mE10.array.ptrs[v[0]]);
+        bottom ? ui->drawBottomNode(n) : ui->drawNode(n);
         out = uiDrawn(fw, screens, pictures);
     } else if (kind == "fdicon") {
-        albw::Object70B800::drawLoadIcon(ui);
+        bottom ? albw::Object70B800::drawHomeSign(ui) : albw::Object70B800::drawLoadIcon(ui);
         out = uiDrawn(fw, screens, pictures);
     } else if (kind == "fdslot") {
-        task->slot64();
+        const uint32_t which = v.empty() ? 0 : v[0];
+        which == 1 ? task->slot68() : which == 2 ? task->slot60() : task->slot64();
         out = uiDrawn(fw, screens, pictures) + ";" + hx(uint32_t(task->m1CC)) + "," + hx(uint32_t(task->m1D0)) + "," + hx(task->m1B8 != nullptr);
         for (const auto& c : task->captures)
             out += "," + hx(sead::Heap::address3dsOf(c.images[0])) + "." + hx(sead::Heap::address3dsOf(c.images[1])) + "." +

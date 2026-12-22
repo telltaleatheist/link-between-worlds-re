@@ -675,13 +675,24 @@ void Object70B800::makeEyes() {
     mtx44_mul_mtx34(m169C[1][1], eyes.projection[1], eyes.view[1]);
 }
 
-// What 0x0012DCF4 and 0x0012DB6C both do with the nodes they picked: the top screen's state, then the drawer begun, each
+namespace {
+
+// The nodes listed with `bit` of +0x68 set, and not left out by +0x0F, in the list's order.
+void pickNodes(PtrArrayBuffer<0x40>& shown, const sead::PtrArrayImpl& list, uint32_t bit) {
+    auto* const* const nodes = reinterpret_cast<UiNode4B9A10* const*>(list.ptrs);
+    for (int32_t i = 0; i < list.ptrNum; ++i)
+        if ((nodes[i]->m68 & bit) && nodes[i]->m0F && shown.array.ptrNum < shown.array.ptrNumMax)
+            shown.array.ptrs[shown.array.ptrNum++] = static_cast<UiNode*>(nodes[i]);
+}
+
+}  // namespace
+
+// What the four draws below do with the nodes they picked: the screen's state (`list`), then the drawer begun, each
 // node drawn and the drawer ended, as a record of its own. `reader` is where a node is first read.
-void Object70B800::drawNodes(UiNode* const* nodes, int32_t count, uint32_t reader) {
+void Object70B800::drawNodes(const CommandBlock& list, UiNode* const* nodes, int32_t count, uint32_t reader) {
     gpu::endList();   // 0x005FFDC0
     gpu::State& g = gpu::State::instance();
     m184C = g.cursor;   // 0x006003D8's 0x208
-    const CommandBlock& list = m182C[1];
     if (list.words) {
         const uint32_t first = crt::memcpyFirstAccess(g.cursor, 0, 4 * list.words);
         if (!list.commands)
@@ -715,20 +726,32 @@ void Object70B800::drawNodes(UiNode* const* nodes, int32_t count, uint32_t reade
 void Object70B800::drawTop() {
     std::memcpy(matrices.m04, m169C[1][0], sizeof matrices.m04);   // 0x001150B0
     PtrArrayBuffer<0x40> shown;
-    UiNode4B9A10* const* const nodes = reinterpret_cast<UiNode4B9A10* const*>(mE10.array.ptrs);
-    for (int32_t i = 0; i < mE10.array.ptrNum; ++i)
-        if ((nodes[i]->m68 & 8) && nodes[i]->m0F && shown.array.ptrNum < shown.array.ptrNumMax)
-            shown.array.ptrs[shown.array.ptrNum++] = static_cast<UiNode*>(nodes[i]);
+    pickNodes(shown, mE10.array, 8);
     if (shown.array.ptrNum == 0)
         return;
     makeEyes();
-    drawNodes(reinterpret_cast<UiNode* const*>(shown.array.ptrs), shown.array.ptrNum, 0x0012DE60);
+    drawNodes(m182C[1], reinterpret_cast<UiNode* const*>(shown.array.ptrs), shown.array.ptrNum, 0x0012DE60);
+}
+
+// 0x0012D9A8
+void Object70B800::drawBottom() {
+    std::memcpy(matrices.m04, m169C[2][0], sizeof matrices.m04);
+    PtrArrayBuffer<0x40> shown;
+    pickNodes(shown, mE10.array, 0x10);
+    if (shown.array.ptrNum != 0)
+        drawNodes(m182C[2], reinterpret_cast<UiNode* const*>(shown.array.ptrs), shown.array.ptrNum, 0x0012DB04);
 }
 
 // 0x0012DB6C
 void Object70B800::drawNode(UiNode* node) {
     std::memcpy(matrices.m04, m169C[1][0], sizeof matrices.m04);
-    drawNodes(&node, 1, 0x0012DC8C);
+    drawNodes(m182C[1], &node, 1, 0x0012DC8C);
+}
+
+// 0x0012E484
+void Object70B800::drawBottomNode(UiNode* node) {
+    std::memcpy(matrices.m04, m169C[2][0], sizeof matrices.m04);
+    drawNodes(m182C[2], &node, 1, 0x0012E5A4);
 }
 
 // 0x0012E6EC
@@ -737,6 +760,14 @@ void Object70B800::drawLoadIcon(Object70B800* ui) {
         originalFaults(0x0012E6F0, kNoUi);
     if (ui->m1848)
         ui->drawNode(ui->m1848);
+}
+
+// 0x0012E00C
+void Object70B800::drawHomeSign(Object70B800* ui) {
+    if (!ui)   // FIX (A)
+        originalFaults(0x0012E010, "no game UI: its HOME button's sign is read through null");
+    if (ui->m1844 && (ui->m1844->state != 0 || ui->m1844->next != 0))
+        ui->drawBottomNode(ui->m1844);
 }
 
 }  // namespace albw

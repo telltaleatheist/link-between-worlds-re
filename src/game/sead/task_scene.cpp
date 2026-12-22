@@ -505,24 +505,27 @@ void TaskRender::slot58() {
         albw::Object70B800::sInstance->stepLateNodes();
     albw::FaderSet::step(albw::FaderSet::sInstance);
 }
-void TaskRender::slot60() { albw::notPorted(0x0014B788); }
 
-void TaskRender::takeCaptures(uint8_t given) {
+void TaskRender::takeCaptures(uint8_t given, uint8_t screen) {
     using albw::originalFaults;
+    // where each reads a picture's +0x10, and the target for two pictures and for one
+    static const uint32_t kReaders[3][2][3] = {{{0x0014C24C, 0x0014C268, 0x0014C340}, {0x0014C568, 0x0014C580, 0x0014C658}},
+                                               {{0x0014C908, 0x0014C924, 0x0014C9FC}, {0x0014CC0C, 0x0014CC24, 0x0014CCF4}},
+                                               {{0x0014B83C, 0x0014B858, 0x0014B930}, {0x0014BB4C, 0x0014BB64, 0x0014BC3C}}};
+    const uint32_t* const readers = kReaders[screen][given];
     for (int32_t i = 0; i < m1D0;) {
         const auto place = [&](int32_t k) { return m1CC + k >= m1C8 ? m1CC + k - m1C8 : m1CC + k; };
         const CaptureRequest& c = captures[place(i)];
-        if (c.given != given || c.screen != 0) {
+        if (c.given != given || c.screen != screen) {
             ++i;
             continue;
         }
         if (!c.taken)   // FIX (A)
-            originalFaults(given ? 0x0014C568 : 0x0014C24C, "a picture asked for with nowhere to say it was taken");
+            originalFaults(readers[0], "a picture asked for with nowhere to say it was taken");
         *c.taken = 1;
         const albw::display::ScreenTarget* const target = albw::display::currentTarget();   // 0x00715148
         if (!target)   // FIX (A)
-            originalFaults(c.two ? (given ? 0x0014C580 : 0x0014C268) : (given ? 0x0014C658 : 0x0014C340),
-                           "no target to take a picture of");
+            originalFaults(readers[c.two ? 1 : 2], "no target to take a picture of");
         const ScreenSetup& s = target->setup;
         const uint32_t image = Heap::address3dsOf(c.images[0]);
         if (c.two && s.m40 >= c.width) {
@@ -570,12 +573,12 @@ void TaskRender::slot64() {
             albw::notPorted(0x0013066C);   // 0x001321B8, with bit 0 of +0x218, comes after it
         if (!(m218[0] & 4))
             albw::notPorted(0x002E39E8);   // the effects'; 0x00130AA0 and 0x001326D8 after them
-        takeCaptures(0);
+        takeCaptures(0, 0);
         if (!(m214 & 2))
             albw::notPorted(0x0012E048);
         if (!(m218[0] & 2))
             albw::notPorted(0x0012EC04);   // then 0x00330388, 0x0013117C and 0x00132784
-        takeCaptures(1);
+        takeCaptures(1, 0);
     }
     if (!(m218[0] & 0x20))
         albw::FaderSet::draw(faderSet, {0, m1B8});
@@ -584,7 +587,57 @@ void TaskRender::slot64() {
     albw::Object70B800::drawLoadIcon(albw::Object70B800::sInstance);
     m1B8 = nullptr;
 }
-void TaskRender::slot68() { albw::notPorted(0x0014C804); }
+
+// 0x0014C804: the top screen again for the right eye, with its own word at +0x21C; some parts go by +0x218's.
+void TaskRender::slot68() {
+    m1B8 = m1B0;
+    if (!m210) {
+        if (!(m218[1] & 1))
+            albw::notPorted(0x001321B8);
+        if (!(m218[1] & 4))
+            albw::notPorted(0x002E39E8);   // with 0, then again with 1 (0x0014C8A0)
+        if (!(m218[0] & 1))
+            albw::notPorted(0x001326D8);
+        takeCaptures(0, 1);
+        if (!(m218[1] & 2))
+            albw::notPorted(0x0012EC04);   // then 0x004AB5F0
+        if (!(m218[0] & 2))
+            albw::notPorted(0x00132784);
+        if (!(m218[0] & 4))
+            albw::notPorted(0x002E39E8);
+        takeCaptures(1, 1);
+    }
+    if (!(m218[1] & 0x20))
+        albw::FaderSet::draw(faderSet, {1, m1B8});
+    drawDemoCover();
+    albw::FaderSet::drawCovers(faderSet, m1B8, true);
+    albw::Object70B800::drawLoadIcon(albw::Object70B800::sInstance);
+    m1B8 = nullptr;
+}
+
+// 0x0014B788: the bottom screen. What still waits to be captured after it is dropped.
+void TaskRender::slot60() {
+    m1B8 = m1B4;
+    if (!m210) {
+        if (!(m218[2] & 1))
+            albw::notPorted(0x001321B8);
+        takeCaptures(0, 2);
+        if (!m211 && !(m218[2] & 2))
+            albw::notPorted(0x0012EA48);
+        if (!(m218[2] & 2))
+            albw::notPorted(0x00132784);
+        if (!(m218[0] & 4))
+            albw::notPorted(0x002E39E8);
+        takeCaptures(1, 2);
+        m1D0 = 0;
+        m1CC = 0;
+    }
+    if (!(m218[2] & 0x20))
+        albw::FaderSet::draw(faderSet, {2, m1B8});
+    albw::FaderSet::drawCovers(faderSet, m1B8, false);
+    albw::Object70B800::drawHomeSign(albw::Object70B800::sInstance);
+    m1B8 = nullptr;
+}
 
 // 0x0014B1B0
 void TaskRender::makeInstance() {
