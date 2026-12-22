@@ -21,9 +21,12 @@ and marks its lines "forced", with the --reason it requires. Two runs need a --r
 without --tests (the whole suite) and one the ledger estimates at 30 minutes or more (the sum of each test's last
 recorded time, from any code; a test with no time recorded counts as none).
 
-The ledger is one JSON line a result: test, repo, fingerprint, result, time, commit, secs, "reason" when one was given,
-and "forced" when forced. It is $ALBW_TEST_LEDGER (one file shared by every checkout and worktree on the machine, so a
-test passed in one is not run again in another), else build/test-ledger.jsonl in the repo. Every `run` and `status` prints
+The ledger is one JSON line a result: test, repo, fingerprint, result, time, commit, secs, the run's id ("run") and how
+many tests it set out to run ("of"), "reason" when one was given, and "forced" when forced. Each line is written the
+moment its test ends, so a run that is stopped keeps what it finished: a pass stands on its own line. A run that ends
+adds one line without a test, its end marker ("run", "ended", "recorded", "of", "exit"); `status` names the runs behind
+the results it shows that have none. The ledger is $ALBW_TEST_LEDGER (one file shared by every checkout and worktree on
+the machine, so a test passed in one is not run again in another), else build/test-ledger.jsonl in the repo. Every `run` and `status` prints
 `ledger: <path>` first, so a wrong file shows at once. `run` without $ALBW_TEST_LEDGER is refused unless --local-ledger says
 the repo's own file is meant (a private ledger makes every test look unrun, and they get run again for nothing).
 `run` and `status` are refused too in a checkout whose submodules are not checked out or not at their pinned commits
@@ -324,6 +327,18 @@ def last_results(rows, test, fp):
     return last
 
 
+def unended_runs(rows, wanted):
+    """The runs that recorded a result under one of `wanted` (test, fingerprint) and have no end marker, as
+    [(run, results recorded, how many it set out to run, commit, last time)]. Rows from before runs had ids have none."""
+    ended = {r['run'] for r in rows if 'run' in r and 'ended' in r}
+    left = {}
+    for r in rows:
+        if 'run' in r and 'test' in r and r['run'] not in ended:
+            left.setdefault(r['run'], []).append(r)
+    return [(run, len(rs), rs[-1]['of'], rs[-1]['commit'], rs[-1]['time']) for run, rs in left.items()
+            if any((r['test'], r['fingerprint']) in wanted for r in rs)]
+
+
 def prepare(args, root):
     tests = list_tests(root)
     fps = fingerprints(root, tests)
@@ -355,11 +370,18 @@ def cmd_status(args, root):
             print('  %s: FAILED on this code %s' % (t, r['time']))
         else:
             print('  %s: not run on this code (fingerprint %s)' % (t, fps[t]))
+    for run, n, of, commit, when in unended_runs(rows, {(t, fps[t]) for t in requested}):
+        print('run %s at %s has no end marker (stopped, or still going): %d of its %d tests recorded, the last %s'
+              % (run, commit, n, of, when))
     return 0
 
 
 def utc_now():
     return datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0)
+
+
+def local_now():
+    return datetime.datetime.now().astimezone().isoformat(timespec='seconds')
 
 
 def cmd_run(args, root):
@@ -408,31 +430,29 @@ def cmd_run(args, root):
            python_for(root), str(root / RUNNER)] + (['--all'] if every else [])
     proc = subprocess.Popen(cmd, env=env, cwd=str(root), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                             text=True, errors='replace', bufsize=1)
-    seen, secs = {}, {}
+    commit = git(root, 'rev-parse', '--short=12', 'HEAD')
+    run_id = '%s-%d' % (utc_now().strftime('%Y%m%dT%H%M%SZ'), os.getpid())
+    seen = {}
     mark = time.monotonic()
     for line in proc.stdout:
-        sys.stdout.write(line)
         m = RESULT_LINE.match(line.rstrip('\n'))
-        if m:
-            now_m = time.monotonic()
-            seen[m.group(2)] = m.group(1)
-            secs[m.group(2)] = round(now_m - mark, 2)
+        if m and m.group(2) in fps:   # recorded before anything else, so a run stopped later keeps it
+            t, now_m = m.group(2), time.monotonic()
+            row = {'test': t, 'repo': repo, 'fingerprint': fps[t], 'result': m.group(1), 'time': local_now(),
+                   'commit': commit, 'secs': round(now_m - mark, 2), 'run': run_id, 'of': len(to_run)}
+            if reason:
+                row['reason'] = reason
+            if args.force:
+                row['forced'] = True
+            append_ledger(path, [row])
+            seen[t] = m.group(1)
             mark = now_m
+        sys.stdout.write(line)
+        if m:
+            sys.stdout.flush()
     code = proc.wait()
-    now = datetime.datetime.now().astimezone().isoformat(timespec='seconds')
-    commit = git(root, 'rev-parse', '--short=12', 'HEAD')
-    rows = []
-    for t, result in seen.items():
-        if t not in fps:
-            continue
-        row = {'test': t, 'repo': repo, 'fingerprint': fps[t], 'result': result, 'time': now, 'commit': commit,
-               'secs': secs[t]}
-        if reason:
-            row['reason'] = reason
-        if args.force:
-            row['forced'] = True
-        rows.append(row)
-    append_ledger(path, rows)
+    append_ledger(path, [{'run': run_id, 'repo': repo, 'commit': commit, 'ended': local_now(), 'recorded': len(seen),
+                          'of': len(to_run), 'exit': code}])
     missing = [t for t in to_run if t not in seen]
     failed = [t for t, r in seen.items() if r != 'ok']
     print('test_ledger: %d recorded in %s; %d failed%s%s' % (
@@ -513,7 +533,7 @@ def carry(root, base, reason, repo, dry_run=False, allow=()):
     new_fps = fingerprints(root, tests)
     rows = read_ledger(ledger_path(root))
     commit = git(root, 'rev-parse', '--short=12', 'HEAD')
-    now = datetime.datetime.now().astimezone().isoformat(timespec='seconds')
+    now = local_now()
     out, counts = [], collections.Counter()
     for name in sorted(tests):
         changed = [f for f in source_closure.closure(new_tree.read, test_files(tests[name])) if old_tree.read(f) != new_tree.read(f)]
@@ -541,7 +561,7 @@ def carry(root, base, reason, repo, dry_run=False, allow=()):
 
 
 # The self-test: a small project with the same layout, two tests, a runner that prints the same lines.
-SELF_RUNNER = r'''import json, os, sys
+SELF_RUNNER = r'''import json, os, sys, time
 from pathlib import Path
 root = Path(__file__).resolve().parents[2]
 TESTS = {'alpha': ('test_a.py', ['src/a.txt']), 'beta': ('test_b.py', ['src/b.txt']), 'delta': ('test_d.py', ['src/d.cpp']),
@@ -557,10 +577,43 @@ for n, (m, s) in sorted(TESTS.items()):
     if want and n not in want:
         continue
     ok = (root / s[0]).read_text().strip() != 'broken'
-    print('%s %s' % ('ok  ' if ok else 'FAIL', n))
+    while (root / ('hold_' + n)).exists():   # a test that does not end while its file is there
+        time.sleep(0.05)
+    print('%s %s' % ('ok  ' if ok else 'FAIL', n), flush=True)
     bad += not ok
 sys.exit(1 if bad else 0)
 '''
+
+
+def stopped_run_selftest(root, ledger, me, quiet, check):
+    """A run killed while its second test goes on: the first test's pass is kept, and status says the run left it."""
+    for n in ('a', 'b'):
+        (root / 'src' / (n + '.txt')).write_text('stopped run\n')
+    hold = root / 'hold_beta'
+    hold.write_text('')
+    before = len(read_ledger(ledger))
+    p = subprocess.Popen(me + ['run', '--tests', 'alpha,beta', '--reason', 'to be stopped', '--repo', 'another-name'],
+                         cwd=quiet['cwd'], env=quiet['env'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        limit = time.monotonic() + 10
+        while len(read_ledger(ledger)) == before and p.poll() is None and time.monotonic() < limit:
+            time.sleep(0.05)
+        p.kill()
+        p.wait()
+    finally:
+        hold.unlink()   # what the killed run left behind ends by itself
+    new = read_ledger(ledger)[before:]
+    check('a run killed in its second test has recorded the first, and no end', [r.get('test') for r in new] == ['alpha'], new)
+    out = subprocess.run(me + ['status', '--tests', 'alpha,beta'], **quiet).stdout
+    check('status then has the first test passed and the other not run', 'alpha: passed' in out and 'beta: not run' in out, out)
+    check('status says how many of its tests the stopped run left', 'no end marker' in out and '1 of its 2 tests recorded' in out, out)
+    r = subprocess.run(me + ['run', '--tests', 'alpha,beta', '--reason', 'the rest'], **quiet)
+    new = read_ledger(ledger)[before + 1:]
+    check('the next run runs only the rest, and ends with its marker', r.returncode == 0 and len(new) == 2 and
+          new[0].get('test') == 'beta' and new[1].get('run') == new[0]['run'] and 'ended' in new[1]
+          and (new[1]['recorded'], new[1]['of'], new[1]['exit']) == (1, 1, 0), r.stdout + str(new))
+    out = subprocess.run(me + ['status', '--tests', 'beta'], **quiet).stdout
+    check('status names no run that ended', 'beta: passed' in out and 'no end marker' not in out, out)
 
 
 def includes_selftest(root, run, lines, check):
@@ -912,7 +965,7 @@ def selftest():
 
         def lines():
             p = tmp / 'ledger.jsonl'
-            return p.read_text().splitlines() if p.is_file() else []
+            return [l for l in p.read_text().splitlines() if 'test' in json.loads(l)] if p.is_file() else []
         bare = dict(env); bare.pop('ALBW_TEST_LEDGER')
         r = subprocess.run(me + ['run', '--tests', 'alpha'], **dict(quiet, env=bare))
         check('a run without ALBW_TEST_LEDGER is refused and names the private file', r.returncode == 2 and
@@ -972,6 +1025,7 @@ def selftest():
         r = run('status', '--tests', 'alpha,beta')
         check('status says what passed on this code and what did not', r.returncode == 0 and
               'beta: passed' in r.stdout and 'alpha: not run' in r.stdout, r.stdout)
+        stopped_run_selftest(root, tmp / 'ledger.jsonl', me, quiet, check)
         includes_selftest(root, run, lines, check)
         imports_selftest(root, run, check)
         carry_selftest(tmp, check)

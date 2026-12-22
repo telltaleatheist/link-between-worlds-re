@@ -110,6 +110,12 @@ every piece's first unwritten byte leaves startup_file_devices passing; the same
   change the harness and all do.
 - A run without `--tests` (everything), `--force`, and a run the ledger estimates at 30 minutes or more each need a
   `--reason`, written on the ledger's lines.
+- **A stopped run keeps what it finished.** Each test's line goes into the ledger the moment the test ends, with the
+  run's id, and counts by itself: after a kill, a crash or a restart, `run` with the same list runs only the rest. A run
+  that ends adds an end marker, a line with no test; `status` names each run behind the results it shows that has none
+  (stopped, or still going) and how many of its tests it recorded.
+- Start a long run detached, in a session of its own (`setsid`; on macOS, Python's `subprocess.Popen(...,
+  start_new_session=True)`), so it outlives the terminal or program that started it.
 - Every run is capped (`--mem-gb`, default 4, and `--secs`, default 1800) by `tests/differential/run_capped.py`. The cap
   counts the run's whole family: its process group, every descendant (a process that starts a session of its own, as
   REA does with Ghidra's JVM, included) and anything it left behind that is still the same process, and kills all of it
