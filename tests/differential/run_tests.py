@@ -8,8 +8,8 @@ ALBW_TEST names the tests to run (comma-separated, whole names). Each prints `ok
 failing checks). --list prints the tests and the repo sources each reaches (check.sources_of), as JSON; the ledger
 follows their includes (tools/source_closure.py). With no ALBW_TEST it runs nothing
 and refuses, unless --all asks for every test (hours of machine time). An unknown argument is refused. Run through
-tools/test_ledger.py, which skips what passed on unchanged code and passes --all itself. Needs the Python package
-`unicorn` and a code.bin (tests/differential/arm_original.py).
+tools/test_ledger.py, which skips what passed on unchanged code and names the tests in ALBW_TEST. Needs the Python
+package `unicorn` and a code.bin (tests/differential/arm_original.py).
 
 The guard: while a test runs, every compiler command it starts through subprocess.run is asked again with -MM for
 the files it reads, and each repo file among them that the test's fingerprint does not cover (its sources and their
@@ -118,7 +118,7 @@ def main(argv=None):
     args = ap.parse_args(argv)   # --help prints this and exits; an unknown argument is refused (exit 2)
     want = [t for t in os.environ.get('ALBW_TEST', '').split(',') if t]
     if not args.list and not want and not args.all:
-        print('run_tests: no ALBW_TEST: name the tests, or give --all to run every one (the ledger does that itself)',
+        print('run_tests: no ALBW_TEST: name the tests, or give --all to run every one (the ledger names them itself)',
               file=sys.stderr)
         return 2
     load()

@@ -95,55 +95,6 @@ class Family:
         return procs
 
     def members(self, procs):
-        """The family now: the child, its group, what was seen before and is still that process, and all their
-        descendants. Each is remembered with its start time."""
-        kids = {}
-        for pid, (ppid, _, _, _) in procs.items():
-            kids.setdefault(ppid, []).append(pid)
-        todo = [self.root] + [pid for pid, (_, pgid, _, _) in procs.items() if pgid == self.root]
-        todo += [pid for pid, start in self.seen.items() if pid in procs and procs[pid][3] == start]
-        mine = set()
-        while todo:   # each pid once
-            p = todo.pop()
-            if p not in mine:
-                mine.add(p)
-                todo.extend(kids.get(p, []))
-        mine = {p for p in mine if p in procs and p != os.getpid()}
-        for p in mine:
-            self.seen[p] = procs[p][3]
-        return mine
-
-    def kb(self):  # the job's committed memory now is not given; its peak is, and it only grows
-        from ctypes import wintypes
-        info = self.Extended()
-        self.k.QueryInformationJobObject(wintypes.HANDLE(self.h), 9, self.ctypes.byref(info), self.ctypes.sizeof(info), None)
-        return info.job_peak // 1024
-
-    def close(self):  # once: the handle value may be reused after
-        from ctypes import wintypes
-        if self.h:
-            self.k.CloseHandle(wintypes.HANDLE(self.h))
-            self.h = None
-
-
-class Family:
-    """POSIX: the child's process group, its descendants, and what was seen of them before (pid and start time)."""
-
-    def __init__(self, child):
-        self.root = child.pid
-        self.seen = {}   # pid -> start time; bounded by the processes the run starts
-
-    def _ps(self):
-        out = subprocess.run(['ps', '-axo', 'pid=,ppid=,pgid=,rss=,lstart='], capture_output=True, text=True,
-                             env=dict(os.environ, LC_ALL='C')).stdout
-        procs = {}
-        for line in out.splitlines():
-            f = line.split(None, 4)
-            if len(f) == 5 and all(x.isdigit() for x in f[:4]):
-                procs[int(f[0])] = (int(f[1]), int(f[2]), int(f[3]), f[4].strip())
-        return procs
-
-    def members(self, procs):
         kids = {}
         for pid, (ppid, _, _, _) in procs.items():
             kids.setdefault(ppid, []).append(pid)

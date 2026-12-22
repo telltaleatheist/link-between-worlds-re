@@ -1768,6 +1768,26 @@ def stop_line(orig, lines):
         lines.append(line[0] + ' | ' + orig.state([], None))
 
 
+OURS_SECS = 600   # the longest one case may take on our side
+
+
+class OursHangs(Exception):
+    """Our side of a case did not end in OURS_SECS."""
+
+
+def ours(exe, head, ops, what):
+    """Our program run on one case. One that does not end is stopped, and the test with it (the next cases would most
+    likely hang too), naming the op it was in: the program prints an op's line as soon as it is done."""
+    try:
+        return subprocess.run([exe], input=head + ''.join(op + '\n' for op in ops), capture_output=True, text=True,
+                              timeout=OURS_SECS)
+    except subprocess.TimeoutExpired as e:
+        out = e.stdout or b''   # bytes, whatever text= says
+        n = out.count(b'\n' if isinstance(out, bytes) else '\n')
+        at = 'in op %d %r' % (n, ops[n]) if n < len(ops) else 'after its last op'
+        raise OursHangs('%s: our side did not end in %g s and was stopped, %s' % (what, OURS_SECS, at)) from None
+
+
 def run(c, name, cases, waive=(), functions=None):
     """cases: [(answers, ops)] or [(answers, ops, stop)], `stop` where the original must stop ('notported@<hex>',
     'fault@<hex>', or None for no stop at all), or 'ours@<hex>': the original runs on and ours stops at its last op with
@@ -1811,8 +1831,7 @@ def run(c, name, cases, waive=(), functions=None):
         if len(cases[i]) > 2:
             c.check(fault == (None if ours_stop else cases[i][2]),
                     '%s case %d: the original stopped at %s, not %s' % (name, i, fault, cases[i][2]))
-        r = subprocess.run([exe], input=header(answers) + ''.join(op + '\n' for op in done), capture_output=True,
-                           text=True, timeout=600)
+        r = ours(exe, header(answers), done, '%s case %d' % (name, i))
         got = r.stdout.splitlines()
         what = '%s case %d (%s; %s)' % (name, i, header(answers).splitlines()[0], ' '.join(done[-3:]))
         for j, (w, g) in enumerate(zip(lines, got)):

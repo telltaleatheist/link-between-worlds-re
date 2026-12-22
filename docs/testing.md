@@ -67,6 +67,13 @@ write by luck. While `bsave` makes the save data (tests/objects/boot_ops.cpp), t
 new` (the allocation sead::Heap uses for its blocks) fills new memory with 0xA5, so such a member shows as a difference.
 It is the test program's replacement only, on only while that operation runs; the game's code is unchanged.
 
+### A start-up case that hangs
+
+Our program has 600 s for a case (`startup_run.OURS_SECS`). One that takes longer is stopped and its test ends there,
+failed, naming the case and the operation it was in; the ledger records the failure and goes on to the next test. The
+test's later cases don't run: a port that loops in one would most likely cost 600 s in each. `startup_hang` checks it
+with programs that loop.
+
 ### Each case's boot in the start-up tests
 
 Every start-up case begins from the state of a boot in a brand-new Unicorn instance. `startup_run.run` takes a Uc of its
