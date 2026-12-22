@@ -171,6 +171,8 @@ public:
     // 0x00504D48: the file `name` names loaded through the resource root with the .bch factory.
     struct LoadArg;
     static sead::LoadedResource* load(RenderMgr* mgr, const LoadArg& arg);
+    // 0x00504BC4: the argument for the file `name` in the "World" archive, looked for in boot record 4 and those below it.
+    static LoadArg loadArg(const sead::SafeString& name);
     // 0x0050525C: a record for uniform `index`, made in `heap` (the current heap when null) and kept in the table at
     // that index (at 0 when the index is past the table's end).
     UniformRecord* makeUniformRecord(uint32_t index, const BchShaderSetUp* uniform, sead::Heap* heap);

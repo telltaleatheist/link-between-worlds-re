@@ -33,6 +33,27 @@ int32_t entryActor(int32_t place) {
     return gameTables().entryActors[place];
 }
 
+// 0x00527AC0
+bool actorMadeAtOnce(uint32_t actor) {
+    switch (actor) {
+    case 347:   // the word at 0x006935CC
+    case 355:   // 0x006935EC
+    case 348:   // 0x006935D0
+    case 0:     // 0x00693060
+    case 354:   // 0x006935E8
+    case 196:   // 0x00693370
+    case 359:   // 0x006935FC
+        return true;
+    default:
+        return false;
+    }
+}
+
+// 0x00527B5C
+bool actorIsMapVR(uint32_t actor) {
+    return actor == 351 || actor == 352 || actor == 353;   // the words at 0x006935DC, 0x006935E0 and 0x006935E4
+}
+
 int32_t actorOfEntryId(int32_t id) {
     if (id < 0)
         return -1;

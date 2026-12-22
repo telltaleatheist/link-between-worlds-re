@@ -1,9 +1,12 @@
 """The game's reads of a stage file (World/Byaml/<stage>_stage.byaml): its rails (0x00279BDC, 0x0027A604, 0x0027B0F0), and
 the place and numbers of an entry of its lists (0x0027BA50, 0x0027ACA4), src/game/common/stage_file.cpp; and the stage
 object with the rooms, entrances and blocks its "System" list makes (src/game/common/stage_object.cpp). docs/stages.md,
-"The game's stage loader". Each against the original in Unicorn after main: every stage file of the player's dump, then
-made-up files for what the player's do not reach (tests/objects/stage_read.py)."""
+"The game's stage loader"; and which entries of its "Objs" are there now, by the save, and where they go
+(src/game/common/stage_entries.cpp, actor_queue.cpp). Each against the original in Unicorn after main: every stage file of
+the player's dump, then made-up files for what the player's do not reach (tests/objects/stage_read.py)."""
+import functools
 import os
+import random
 import struct
 import sys
 
@@ -11,6 +14,7 @@ _OBJECTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'objec
 if _OBJECTS not in sys.path:
     sys.path.insert(0, _OBJECTS)
 
+import arm_original  # noqa: E402
 import byaml_file  # noqa: E402
 import startup_romfs  # noqa: E402
 import startup_run  # noqa: E402
@@ -408,3 +412,255 @@ def stage_system(c):
     """0x00277240 and what 0x0027AE98 makes of "System" in every stage file of the player's and in made-up ones: every byte
     of the stage object, its rooms, entrances, blocks and texts, and of what each room allocates."""
     startup_run.run(c, 'stage_system', system_cases(), waive=SYSTEM_WAIVE, functions=SYSTEM_FUNCTIONS)
+
+
+# --- the entries: what is there now ---
+
+ENTRY_FUNCTIONS = [(0x0027AE98, 480), (0x00279C14, 1940), (0x00547578, 200), (0x00581AD8, 76), (0x005474CC, 36), (0x00547B0C, 20),
+                   (0x005474F0, 36), (0x00547550, 40), (0x00527AC0, 156), (0x00527B5C, 76), (0x00504BC4, 152), (0x00361580, 12),
+                   (0x004C43E0, 412)]
+# Dead by the functions' own code or a called one's, each for the reason given (DATA as above):
+AN_ACTOR = ('0x003C5604 answers a number of its table, which its own code fills with the constants from 0x00693060 on, or for -1 the '
+            'word 0 before it (0x0070C994): never below 0')
+NO_NUMBER = ('0x0052FBDC is asked for the number -351 (the word at 0x006935DC, negated at 0x0027A370), and answers none for any '
+             'of 0 or below (0x0052FBE4)')
+MADE_NOW = '0x004C4AF4, called just before, is not ported and stops; what follows is a jump to the end'
+ENTRY_WAIVE = ([(a, 'run') for a in (0x00279F20, 0x00279F24, 0x00279F30, 0x00279F38, 0x00279F40, 0x00279F44, 0x00279F48,
+                                     0x00279F4C, 0x00279F50, 0x00504C54, 0x00504C58)] +   # DATA
+               [(0x0027B038, 'held')] +                 # AN_ACTOR
+               [(0x0027A384, 'held')] +                 # NO_NUMBER
+               _runs(0x0027A320, 0x0027A328))           # MADE_NOW
+RENDER = ['run', 'rtask 200000', 'rgx 1', 'rmk']   # a render manager and no archive: every model's load gives none
+ARCHIVES = ['run', 'rtask 200000', 'bsing 20000 1', 'bcfg 1 1 31 1 0 0', 'brec 0 RegionBoot.szs', 'rgx 1', 'rmk', 'rdef',
+            'brec 2 ActorCommon.szs']
+ENTRY_HEAP, FULL_HEAP = 0x40000, 0x80000   # for what the made-up files hold; for a stage's most entries
+RECORD = 0x2D4             # a record's block
+PLACE_IDS, PLACES, PLACE_ACTOR = 0x0069E248, 570, 0x003C5604
+SHOPMAN_MAGIC, CROSS_BOARD, MINI_GAME, GIRI, GIRI_BACK, CUCCO, SHOPMAN, OLD_MAN, SHADOW_LINK = TOLD = (
+    0x1A, 0x126, 0x12B, 0x13C, 0x15D, 0x17F, 0x1BB, 0x212, 0x22A)
+FLOAT_ROOM, FLOAT_FLOOR, FLOAT_ALWAYS, PARTS_MOVE, HERA_FLOOR = 0, 1, 2, 5, 196
+FIELD, DUNGEON, VR_SIMPLE, VR_HERA, VR_SKY, MAP_BLOCK, FIXED, AREA_CHANGE = 347, 348, 351, 352, 353, 354, 355, 359
+AT_ONCE = (FIELD, FIXED, DUNGEON, FLOAT_ROOM, MAP_BLOCK, HERA_FLOOR, AREA_CHANGE)
+WALL = 0x15                # an actor with two model files
+STAND_IN, FISSURE = 6, 0x167
+
+
+@functools.lru_cache(None)
+def entry_ids():
+    """The IDs of a stage file's entries by place, and a place of each actor, from the player's code.bin."""
+    o = arm_original.Original()
+    ids = struct.unpack('<%dH' % PLACES, o.read(PLACE_IDS, 2 * PLACES))
+    actors = {}
+    for place, i in enumerate(ids[:PLACES - 1]):
+        if ids.index(i) == place:
+            actors.setdefault(o.call(PLACE_ACTOR, [place])[0], place)
+    return ids, actors
+
+
+def id_of(actor):
+    ids, actors = entry_ids()
+    return ids[actors[actor]]
+
+
+def words(rng, count, chance):
+    """That many words, each bit set with that chance."""
+    return ''.join('%08x' % sum((rng.random() < chance) << b for b in range(32)) for _ in range(count))
+
+
+def world(seed, flags, taken, number=0, rows=1):
+    """'tworld' with a chance for each flag, and one for each serial, to be set."""
+    rng = random.Random(seed)
+    return 'tworld %s %s %s %s %x %x %s' % (words(rng, 32, flags), words(rng, 2, flags), words(rng, 20, flags), words(rng, 1, flags),
+                                            number, rows, words(rng, 14 * rows, taken) if rows else 'none')
+
+
+NOTHING = world(0, 0, 0)
+
+
+def thing(serial, *links, **parts):
+    """An entry of "Objs"; a key given as `...` is left out."""
+    e = dict({'ID': id_of(WALL), 'UNQ': 1000 + serial, 'SER': serial, 'SRT': SRT, 'TYP': 1, 'ARG': list(range(13)) + [2.5],
+              'FLG': [0, 0, 0, 0], 'LNK': [list(k) if isinstance(k, tuple) else k for k in links], 'RIL': [], 'CLP': 0}, **parts)
+    return {k: v for k, v in e.items() if v is not ...}
+
+
+def load(things, rooms=None, state=NOTHING, heap=ENTRY_HEAP, queue='1 40 0 0', told='f', before=(), after='', origin=ORIGIN):
+    """A file of these read whole, over a room 0 when no other is given."""
+    return [made(Objs=things, System=[room(0, 1)] if rooms is None else rooms), 'jheap %x' % heap, 'tstage 2', state,
+            'tactors ' + queue, 'tlinks ' + told] + list(before) + ['tobjs ' + origin + after]
+
+
+def drawn_things(rng, count):
+    """Entries of every kind, flags, serials and links drawn."""
+    ids, _ = entry_ids()
+    special = [id_of(a) for a in (FLOAT_ROOM, FLOAT_FLOOR, FLOAT_ALWAYS)] + [ids[p] for p in TOLD]
+    out = []
+    for i in range(count):
+        flags = [rng.randrange(6), rng.randrange(6), rng.choice((0, rng.randrange(1, 32))), rng.choice((0, 0, rng.randrange(1, 32)))]
+        links = [(rng.choice((1, 2, 3, 4, 50, 0)),) for _ in range(rng.randrange(4))]
+        out.append(thing(rng.randrange(448), *links, UNQ=rng.randrange(1, 60), ID=rng.choice(special + [rng.choice(ids[:-1])] * 9),
+                         TYP=rng.choice((1, 2, 3, 3, 4, 5, 6, 7, 7, 8, 9, 0xA)), FLG=flags, CLP=rng.choice((-1, -1, 0, 1, 5)),
+                         **({'NME': 'Thing%d' % i} if rng.random() < .7 else {}),
+                         SRT=[rng.uniform(-400, 400) for _ in range(9)]))
+    return out
+
+
+def entry_cases():
+    out = []
+
+    def case(ops, stop=None, start=RENDER):
+        out.append((NORMAL, start + list(ops), stop))
+
+    ids, _ = entry_ids()
+    case(['tids', 'tloadarg abc', 'tloadarg ' + 'n' * 100])
+    # the player's: with a save where nothing is set, then with half its flags and a fifth of the serials
+    paths = stage_paths()
+    for i in range(0, len(paths), 15):
+        ops = ['tmodel all']
+        for k, p in enumerate(paths[i:i + 15]):
+            for state in (NOTHING, world(i + k, .5, .2, (i + k) % 7, 6)):
+                ops += ['tfile ' + p, 'jheap %x' % FULL_HEAP, 'tstage 2', state, 'tactors 1 40 0 0', 'tlinks f', 'tobjs ' + ORIGIN,
+                        'tagain']
+        case(ops)
+
+    # drawn entries under drawn saves
+    rooms = [room(0, 1), room(3, 2), room(63, 3), entrance(1, 4)]
+    for seed in range(6):
+        rng = random.Random(1000 + seed)
+        ops = ['tmodel all'] if seed % 2 else []
+        for k in range(6):
+            ops += load(drawn_things(rng, 60), rooms if k % 3 else rooms[1:], world(2000 + 10 * seed + k, .5, .3 * (k % 2), k, 5),
+                        queue='1 50 %x %x' % (rng.randrange(0x50), rng.randrange(0x30))) + ['tagain']
+        case(ops)
+
+    # each part missing or of another type, for the kinds of "TYP" that read a name and one that does not
+    ops = []
+    for kind in (1, 3, 5, 6, 7, 0xA):
+        ops += load([thing(i, **dict({'TYP': kind, 'NME': 'Thing'}, **{key: v})) for i, (key, v) in enumerate(
+            (key, v) for key in ('UNQ', 'SER', 'SRT', 'TYP', 'ARG', 'FLG', 'LNK', 'RIL', 'CLP', 'NME')
+            for v in (..., 3, 1.0, [], [1], 'x'))])
+    # "Objs" missing, none, empty, no list; its entries no hash; an ID missing or no number ends the reading; below 0, past 16
+    # bits, and in no table
+    ops += [made(System=[]), 'jheap 40000', 'tstage 2', NOTHING, 'tactors 1 40 0 0', 'tlinks f', 'tobjs ' + ORIGIN]
+    for things in (None, [], 3, [5], [thing(0), {'UNQ': 1}, thing(1)], [thing(0), thing(1, ID=1.0), thing(2)],
+                   [thing(0, ID=-1), thing(1, ID=-0x80000000), thing(2, ID=0x10000 + id_of(WALL)), thing(3, ID=0xFFFF)]):
+        ops += load(things)
+    ops += ['tfile none', 'jheap 40000', 'tstage 2', 'tobjs ' + ORIGIN]
+    ops += load([thing(0)], [system(GRASS, 0, 50, ID=...), room(0, 1), 5, system(GRASS, 1, 51, ID=1.0)])   # those have no ID: passed over
+    # numbers that do not fit: UNQ and SER cut to 16 bits, the greatest of each kept whole; rising and falling
+    ops += load([thing(5, UNQ=0x12345), thing(3, UNQ=0x12346), thing(9, UNQ=-7), thing(0x1300, UNQ=0)], state=world(1, 0, .1, 2, 100))
+    ops += load([thing(0x8003), thing(0x8004, CLP=-1), thing(0x10005)], state=world(2, 0, 0, 0, 200))
+    case(ops)
+
+    # places: what rounds, NaN, zeros, what is too small to keep; angles past a turn
+    odd = [[NAN] * 9, [-0.0] * 9, [DENORMAL] * 9, [3e38] * 9, [1.1, 0.3, 7.7, 359.9, -720.5, 1e10, 0.1, 1000.3, -5.7],
+           [1e-3, 1e6, 3.3, 1e25, float('inf'), float('-inf'), 1e7, 0.7, 16777217.0]]
+    ops = []
+    for o in (ORIGIN, bits(0.0, -0.0, 1e-40), bits(3e38, float('inf'), float('nan'))):
+        ops += load([thing(i, SRT=v) for i, v in enumerate(odd)], origin=o)
+    # whether the stage has a room 0, by its box: none, one the wrong way round on an axis, a NaN on each
+    plain = [100.0, 100.0, 100.0, 0.0, 0.0, 0.0, 5.0, 5.0, 5.0]
+    boxes = [None, plain] + [plain[:k] + [v] + plain[k + 1:] for k in range(3) for v in (-100.0, 0.0, NAN)]
+    for b in boxes:
+        ops += load([thing(0, CLP=-1), thing(1, CLP=2), thing(2, (7,), CLP=-1)], [room(2, 7)] + ([room(0, 1, SRT=b)] if b else []))
+    case(ops)
+
+    # the save's flags: each set of them, a flag that must be set and one that must not, each set and not, for each "TYP"
+    # with a rule of its own and the four actors with one. No ID is MapPartsMove's: another's profile says it is that one
+    ops = ['tprof %x 1 1 %x' % (STAND_IN, PARTS_MOVE)]
+    for state in (NOTHING, world(3, 1, 0), world(4, .5, 0)):
+        things = [thing(i, TYP=t, NME='x', ID=id_of(a), FLG=[b, b, on, off])
+                  for i, (t, a, b, on, off) in enumerate((t, a, b, on, off) for t, a in (
+                      (1, WALL), (3, WALL), (7, WALL), (7, FLOAT_ROOM), (7, FLOAT_FLOOR), (7, FLOAT_ALWAYS), (7, STAND_IN), (1, FLOAT_ROOM))
+                      for b in range(6) for on, off in ((0, 0), (7, 0), (0, 7), (7, 9)))]
+        ops += load(things, state=state) + ['tagain']
+    case(ops)
+
+    # links: the first that names a room, among others; one of 0 or below ends them; 0x60 that name none; two rooms with one
+    # UNQ; the last room; then "CLP"
+    ops = []
+    links = [(), ((7,),), ((99,), (8,), (7,)), ((0,), (7,)), ((-1,), (7,)), tuple((99,) for _ in range(0x5F)) + ((7,),),
+             tuple((99,) for _ in range(0x60)), tuple((99,) for _ in range(0x60)) + ((7,),), ((9,),), ((0x10007,),)]
+    things = [thing(i, *k, CLP=clp) for i, (k, clp) in enumerate((k, clp) for k in links for clp in (-1, 0, 5, 0x18000, ...))]
+    for first in ([room(0, 1)], []):
+        ops += load(things, first + [room(5, 7), room(6, 7), room(63, 8), room(2, 9)])
+    case(ops)
+
+    # what an entry waits as: by its profile's two bytes, with a room and without, and by a serial below 0 once cut
+    ops = ['tprof %x %x %x' % (WALL, a, b) for a, b in ((1, 1),)]
+    for a, b in ((0, 1), (2, 1), (1, 0), (1, 2), (1, 3), (1, 1)):
+        ops += ['tprof %x %x %x' % (WALL, a, b)] + load([thing(0), thing(1, CLP=-1)]) + ['tagain']
+    many = [thing(0x8000 + i, ID=id_of(a)) for i, a in enumerate((WALL, 6, 173))]
+    # asked again once every serial is marked: one below 0 is not looked up
+    ops += load(many, state=world(5, 0, 0, 0, 200)) + ['tagain', world(5, 0, 1, 0, 200), 'tagain']
+    for a in (VR_SIMPLE, VR_HERA, VR_SKY):
+        ops += ['tprof %x 1 0' % a] + load([thing(0, ID=id_of(a))])
+    case(ops)
+    for a in AT_ONCE:
+        case(['tprof %x 1 0' % a] + load([thing(0), thing(1, ID=id_of(a))]), 'notported@4c4af4')
+
+    # more kept than the stage has places for; a queue with room, filling, full, past its end, of none; its model files
+    ops = ['tmodel all'] + load([thing(i % 448) for i in range(0x183)], heap=FULL_HEAP)
+    away = [thing(i, CLP=-1) for i in range(6)]
+    for queue in ('1 8 0 0', '1 8 6 0', '1 8 5 3', '1 8 7 6', '1 3 0 0', '1 3 2 3', '1 0 0 0', '1 8 0 ffffffff'):
+        ops += load(away, [], queue=queue)
+        ops += load(away, queue=queue)
+    case(ops)
+    ops = load([thing(0), thing(1, ID=id_of(6))]) + ['tqueue 0', 'tqueue 1']
+    for slots in ((), ((0, 1),), ((1, 1),), ((0, 1), (1, 1))):
+        ops += ['tmodel %x %x %x' % (WALL, k, any(s[0] == k for s in slots)) for k in (0, 1)] + ['tqueue 0']
+    case(ops)
+    case(load([thing(0)]) + ['tqueue none'], 'fault@4c43f0')
+    case(load(away, queue='none'), 'fault@4c4420')
+    case(load(away, queue='0 8 0 0'), 'fault@4c445c')
+
+    # the nine actors told of, each at its place, dropped for its links after that or not; with what they are told to missing
+    ops = []
+    for p in TOLD:
+        ops += load([thing(0, ID=ids[p])]) + load([thing(0, ID=ids[p], LNK=...)]) + load([thing(0, ID=ids[p], FLG=...)])
+    ops += load([thing(i, ID=ids[p]) for i, p in enumerate(TOLD)])
+    case(ops)
+    for p, at in ((OLD_MAN, 0x27A0E4), (CROSS_BOARD, 0x27A0F4), (SHADOW_LINK, 0x27A104)):
+        case(load([thing(0, ID=ids[p])], told='e'), 'fault@%x' % at)
+        case(load([thing(0, ID=ids[p])], told='d'), 'fault@%x' % (at + 4))
+    for p, at in ((SHOPMAN, 0x27A114), (MINI_GAME, 0x27A124), (GIRI, 0x27A134), (GIRI_BACK, 0x27A134), (CUCCO, 0x27A154),
+                  (SHOPMAN_MAGIC, 0x27A170)):
+        case(load([thing(0, ID=ids[p])], told='e'), 'fault@%x' % at)
+    case(load([thing(0, ID=ids[CUCCO])], told='b'), 'fault@361580')
+    case(load([thing(0, ID=ids[CUCCO])], told='7'), 'fault@361584')
+
+    # no object, no stage; a serial below 0; one past the rows (ours stops), with rows there past it; no rows
+    file = [made(Objs=[thing(0)], System=[]), 'jheap 40000']
+    case(file + ['tstage 0', 'tobjs ' + ORIGIN], 'fault@27af44')
+    case(file + ['tstage 1', 'tobjs ' + ORIGIN], 'fault@27af60')
+    case(load([thing(-1)]), 'fault@581b0c')
+    case(load([thing(448)], after=' past'), 'ours@581b0c')
+    case(load([thing(0)], state=world(0, 0, 0, 0, 0)), 'fault@581b0c')
+    ops = load([thing(i) for i in range(440, 460)], state=world(6, 0, .5, 1, 3))
+    for number, rows in ((2, 3), (3, 3), (0xFFFFFFFF, 3)):   # past the rows: the first
+        ops += load([thing(i) for i in range(0, 448, 3)], state=world(7, 0, .5, number, rows))
+    case(ops)
+
+    # no room for a record (an entry with no "SER" has been passed over by then), for a name's object, for its text
+    case(load([thing(0, SER=...), thing(1, UNQ=...)], heap=WHOLE), None)
+    case(load([thing(0)], heap=WHOLE), 'fault@279ca8')
+    case(load([thing(0), thing(1)], heap=WHOLE + RECORD), 'fault@279ca8')
+    for kind in (3, 5, 6, 0xA):
+        case(load([thing(0, TYP=kind, NME='Name'), thing(1, SER=...)], heap=WHOLE + RECORD))
+    case(load([thing(0, TYP=7, NME='Name')], heap=WHOLE + RECORD), 'fault@279eb8')
+    # names of any length: the path is cut at 127 characters
+    case(load([thing(i, TYP=t, NME='n' * n) for i, (t, n) in enumerate((t, n) for t in (3, 7) for n in (0, 1, 113, 114, 115, 300))]))
+
+    # the player's archives: the models of a room's actors, and one a "TYP" 7 names, which takes textures from the kind's own
+    for name in ('CaveDark13', 'CaveLight12', 'AttractionLight1'):
+        case(['brec 4 %s.szs' % name, 'rload %x 0 1' % WALL, 'rload %x 0 1' % FISSURE, 'tfile World/Byaml/%s_stage.byaml' % name,
+              'jheap %x' % ENTRY_HEAP, 'tstage 2', NOTHING, 'tcommon %x %x' % (WALL, FISSURE), 'tactors 1 40 0 0', 'tlinks f', 'tobjs ' + ORIGIN],
+             start=ARCHIVES)
+    return out
+
+
+@test('stage_entries', sources=startup_run.SOURCES + ME)
+def stage_entries(c):
+    """0x0027AE98 whole, over every stage file of the player's under two saves and over made-up ones: what is kept for its
+    room and what is queued, every byte of the records, the stage object, the queue and what else the entries set."""
+    startup_run.run(c, 'stage_entries', entry_cases(), waive=ENTRY_WAIVE, functions=ENTRY_FUNCTIONS)

@@ -7159,13 +7159,13 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00279B84	44	honest	src/work7/gpt25/best/func_00279B84.cpp	unknown	no evidence				layout		
 00279BB0	44	honest	src/work7/gpt25/best/func_00279BB0.cpp	unknown	no evidence				layout		
 00279BDC	56	honest	src/work7/gpt17/func_00279BDC.cpp	unknown	no evidence	src/game/common/stage_file.cpp albw::StageRails::readFile	stage_rails		layout		
-00279C14	1940	unmatched		unknown	no evidence						
+00279C14	1940	unmatched		unknown	no evidence	src/game/common/stage_entries.cpp albw::StageObject::readObject	stage_entries				
 0027A3A8	308	unmatched		unknown	no evidence						
 0027A4DC	296	honest	src/work8/lead/matched_1020/0027A4DC_replace_drafter_1211.cpp	unknown	no evidence				layout		
 0027A604	1696	unmatched		unknown	no evidence	src/game/common/stage_file.cpp albw::StageRails::read	stage_rails				
 0027ACA4	376	unmatched		unknown	no evidence	src/game/common/stage_file.cpp albw::Placement::readNumbers	stage_numbers,viewer_stage_files				
 0027AE1C	124	honest	src/work8/lead/matched_1020/0027AE1C_replace_pragma1126.c	unknown	no evidence				casts		
-0027AE98	480	unmatched		unknown	no evidence						
+0027AE98	480	unmatched		unknown	no evidence	src/game/common/stage_entries.cpp albw::StageObject::readLists	stage_entries				
 0027B078	48	honest	src/work7/gpt25/best/func_0027B078.cpp	unknown	no evidence				layout		
 0027B0A8	72	honest	src/work8/lead/matched_1020/0027B0A8.cpp	unknown	no evidence				casts		
 0027B0F0	1180	unmatched		unknown	no evidence	src/game/common/stage_file.cpp albw::StageRails::join	stage_rails				
@@ -10672,7 +10672,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003614CC	136	honest	src/work8/lead/matched_1020/003614CC.cpp	unknown	no evidence				layout		
 00361554	32	honest	src/work7/gpt26/func_00361554.cpp	unknown	no evidence				layout		
 00361574	12	honest	src/work5/templater/gen/func_00361574.cpp	unknown	no evidence				layout		
-00361580	12	honest	src/work5/templater/gen/func_00361580.cpp	unknown	no evidence				layout		
+00361580	12	honest	src/work5/templater/gen/func_00361580.cpp	unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070FB60::setPart14Byte7C	stage_entries		layout		
 0036158C	12	honest	src/work5/templater/gen/func_0036158C.cpp	unknown	no evidence				layout		
 00361598	12	honest	src/work5/templater/gen/func_00361598.cpp	unknown	no evidence				layout		
 003615A4	52	honest	src/work7/gpt18/func_003615A4.cpp	unknown	no evidence				layout		
@@ -17177,7 +17177,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004C4218	80	honest	src/work7/ds6/func_004C4218.cpp	unknown	no evidence				layout		
 004C4268	252	unmatched		unknown	no evidence	src/game/app/save_data.cpp albw::SaveData::SaveData	startup_save_data				
 004C4364	124	honest	src/work8/lead/matched_1020/004C4364_replace_flags_1128.c	unknown	no evidence				casts		
-004C43E0	412	unmatched		unknown	no evidence						
+004C43E0	412	unmatched		unknown	no evidence	src/game/common/actor_queue.cpp albw::Object00706E20::queueRecord	stage_entries				
 004C457C	72	honest	src/work8/lead/matched_1020/004C457C_replace_pragma1126.c	unknown	no evidence				layout		
 004C45C4	176	unmatched		unknown	no evidence						004C4674
 004C4674	148	unmatched		unknown	no evidence						
@@ -18266,7 +18266,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00504698	364	unmatched		unknown	no evidence	src/game/graphics/holder_50450c.cpp Holder50450C::Holder50450C	startup_world_singletons				
 00504804	744	unmatched		unknown	no evidence						
 00504AEC	216	unmatched		unknown	no evidence						
-00504BC4	152	unmatched		unknown	no evidence						
+00504BC4	152	unmatched		unknown	no evidence	src/game/graphics/render_mgr.cpp albw::display::RenderMgr::loadArg	stage_entries				
 00504C5C	100	honest	src/work8/lead/matched_1020/00504C5C.cpp	unknown	no evidence	src/game/graphics/render_mgr.cpp albw::display::RenderMgr::createInstance	startup_render_setup		free		
 00504CC0	136	honest	src/work8/lead/matched_1020/00504CC0_replace_audit_1210.cpp	unknown	no evidence	src/game/graphics/model_instance.cpp albw::display::findBchResource	startup_model_instance		layout		
 00504D48	392	unmatched		unknown	no evidence	src/game/graphics/render_mgr.cpp albw::display::RenderMgr::load	startup_render_setup				
@@ -18934,8 +18934,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00527934	200	honest	src/work8/lead/matched_1020/00527934.cpp	enemies	sandwich-wide: 21 unlabelled between 0052732C and 005283C8				layout		
 005279FC	8	honest	src/work5/templater/gen/func_005279FC.cpp	enemies	sandwich-wide: 21 unlabelled between 0052732C and 005283C8				layout		00527A04
 00527A04	188	honest	src/work8/lead/matched_1020/00527A04.cpp	enemies	sandwich-wide: 21 unlabelled between 0052732C and 005283C8				layout		
-00527AC0	156	honest	src/work8/lead/matched_1020/00527AC0_replace_pragma1126.c	enemies	sandwich-wide: 21 unlabelled between 0052732C and 005283C8				casts		
-00527B5C	76	honest	src/work7/ds6/func_00527B5C.cpp	enemies	sandwich-wide: 21 unlabelled between 0052732C and 005283C8				free		
+00527AC0	156	honest	src/work8/lead/matched_1020/00527AC0_replace_pragma1126.c	enemies	sandwich-wide: 21 unlabelled between 0052732C and 005283C8	src/game/common/entry_actor.cpp albw::actorMadeAtOnce	stage_entries		casts		
+00527B5C	76	honest	src/work7/ds6/func_00527B5C.cpp	enemies	sandwich-wide: 21 unlabelled between 0052732C and 005283C8	src/game/common/entry_actor.cpp albw::actorIsMapVR	stage_entries		free		
 00527BA8	340	honest	src/work7/ds7/chain4base.cpp	enemies	sandwich-wide: 21 unlabelled between 0052732C and 005283C8				layout		
 00527CFC	260	honest	src/work7/ds7/chain3base.cpp	enemies	sandwich-wide: 21 unlabelled between 0052732C and 005283C8				layout		
 00527E00	56	unmatched		enemies	sandwich-wide: 21 unlabelled between 0052732C and 005283C8						
@@ -19657,12 +19657,12 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00547454	44	honest	src/work7/gpt29/func_00547454.cpp	unknown	no evidence				layout		
 00547480	40	honest	src/work7/gpt29/func_00547480.cpp	unknown	no evidence				layout		
 005474A8	36	honest	src/work7/gpt21/func_005474A8.cpp	unknown	no evidence				layout		
-005474CC	36	honest	src/work7/gpt29/func_005474CC.cpp	unknown	no evidence				layout		
-005474F0	36	honest	src/work7/gpt21/func_005474F0.cpp	unknown	no evidence				layout		
+005474CC	36	honest	src/work7/gpt29/func_005474CC.cpp	unknown	no evidence	src/game/common/stage_entries.cpp albw::Placement::taken	stage_entries		layout		
+005474F0	36	honest	src/work7/gpt21/func_005474F0.cpp	unknown	no evidence	src/game/common/stage_entries.cpp albw::Placement::waitsAs(1)	stage_entries		layout		
 00547514	36	honest	src/work7/gpt29/func_00547514.cpp	unknown	no evidence				layout		
 00547538	24	honest	src/work7/gpt21/func_00547538.cpp	unknown	no evidence				layout		
-00547550	40	honest	src/work7/gpt21/func_00547550.cpp	unknown	no evidence				layout		
-00547578	200	honest	src/work8/lead/matched_1020/00547578.cpp	unknown	no evidence				layout		
+00547550	40	honest	src/work7/gpt21/func_00547550.cpp	unknown	no evidence	src/game/common/stage_entries.cpp albw::Placement::waitsAs(2)	stage_entries		layout		
+00547578	200	honest	src/work8/lead/matched_1020/00547578.cpp	unknown	no evidence	src/game/common/stage_entries.cpp albw::Placement::leftOut	stage_entries		layout		
 00547640	228	honest	src/work8/lead/matched_1020/00547640.cpp	unknown	no evidence				layout		
 00547724	12	honest	src/work5/templater/gen/func_00547724.cpp	unknown	no evidence				layout		
 00547730	340	unmatched		unknown	no evidence						
@@ -19672,7 +19672,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00547994	304	unmatched		unknown	no evidence						
 00547AC4	36	honest	src/work7/gpt21/func_00547AC4.cpp	unknown	no evidence				layout		
 00547AE8	36	honest	src/work7/gpt29/func_00547AE8.cpp	unknown	no evidence	src/work7/gpt29/func_00547AE8.cpp (upstream source, built natively)	upstream_unknown_16		free		
-00547B0C	20	honest	src/work7/gpt21/func_00547B0C.cpp	unknown	no evidence				layout		
+00547B0C	20	honest	src/work7/gpt21/func_00547B0C.cpp	unknown	no evidence	src/game/common/stage_entries.cpp albw::StageObject::readObject (inlined)	stage_entries		layout		
 00547B20	40	honest	src/work7/gpt21/func_00547B20.cpp	unknown	no evidence				layout		
 00547B48	36	honest	src/work7/gpt21/func_00547B48.cpp	unknown	no evidence				layout		
 00547B6C	48	unmatched		unknown	no evidence						
@@ -21151,7 +21151,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 005819C8	64	honest	src/work7/ds7/probe_batch14.cpp	unknown	no evidence				layout		
 00581A08	16	honest	src/work5/templater/gen/func_00581A08.cpp	unknown	no evidence	src/work5/templater/gen/func_00581A08.cpp (upstream source, built natively)	upstream_unknown_17		free		
 00581A18	192	unmatched		unknown	no evidence						
-00581AD8	76	unmatched		unknown	no evidence						
+00581AD8	76	unmatched		unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070C8E0::serialTaken	stage_entries				
 00581B24	52	honest	src/work7/gpt21/func_00581B24.cpp	unknown	no evidence				layout		
 00581B58	68	hack	src/work8/perm_local/imported/func_00581B58.cpp	unknown	no evidence				layout		
 00581B9C	36	honest	src/work7/gpt21/func_00581B9C.cpp	unknown	no evidence				layout		

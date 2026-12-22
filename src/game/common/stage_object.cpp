@@ -21,10 +21,9 @@ namespace {
 constexpr uint16_t kEntranceId = 7;
 constexpr uint16_t kRoomId = 0x1B;
 
-// Degrees to the game's 32-bit angle: by 0x4B360B61 (2^32 / 360), cut to 64 bits, the low word kept.
-uint32_t angleOf(float degrees) { return uint32_t(float_bits_to_s64(albw_f32_bits(degrees * 11930465.0f))); }
-
 }  // namespace
+
+uint32_t entryAngle(float degrees) { return uint32_t(float_bits_to_s64(albw_f32_bits(degrees * 11930465.0f))); }
 
 // 0x006890C8
 HeapSafeString* makeHeapText(void* block, sead::Heap* heap, const sead::SafeString& text) {
@@ -185,7 +184,7 @@ void StageObject::readSystem(uint16_t id, const ByamlIter& entry, const float or
         const int16_t number = int16_t(record.arg0);
         StageEntrance e;
         std::memcpy(e.position, position, sizeof position);
-        e.angle = angleOf(rotation[1]);
+        e.angle = entryAngle(rotation[1]);
         e.arg1 = record.arg1;
         e.room = int16_t(room);
         e.unique = int16_t(unique);
@@ -221,7 +220,7 @@ void StageObject::readSystem(uint16_t id, const ByamlIter& entry, const float or
     std::memcpy(block->position, position, sizeof position);
     std::memcpy(block->scale, scale, sizeof scale);
     for (int32_t i = 0; i < 3; ++i)
-        block->angles[i] = angleOf(rotation[i]);
+        block->angles[i] = entryAngle(rotation[i]);
     block->arg0 = record.arg0;
     block->arg1 = record.arg1;
     block->arg2 = record.arg2;

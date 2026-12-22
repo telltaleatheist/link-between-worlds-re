@@ -18,6 +18,9 @@ constexpr uint32_t kActorIds = 0x280;
 
 struct ActorProfile {
     uint32_t id = 0;                                // +0x08
+    uint8_t m20 = 1;                                // +0x20 (0x003250B4): 1, an entry of a room file is made at all
+    // +0x21 (0x003250B8): how an entry with a serial waits for its room: 1 or 2 in the stage's list, else it does not
+    uint8_t m21 = 1;
     sead::LoadedResource* models[0x20] = {};        // +0x1C8: 0x0019B51C clears them
 };
 

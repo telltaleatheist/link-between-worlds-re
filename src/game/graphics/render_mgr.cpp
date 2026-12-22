@@ -574,6 +574,24 @@ void RenderMgr::loadDefaults(RenderMgr* mgr) {
     mgr->lut = load(mgr, a);
 }
 
+// 0x00504BC4
+RenderMgr::LoadArg RenderMgr::loadArg(const sead::SafeString& name) {
+    LoadArg a;
+    a.arg.path = sead::SafeString(kNoPath);
+    a.arg.alignment = 0x20;
+    a.arg.archiveName = sead::SafeString("World");   // 0x00504C54
+    a.arg.b34 = 7;
+    a.arg.b35 = 4;
+    a.arg.b36 = 0;
+    a.arg.b37 = 0;
+    a.arg.b38 = 0;
+    a.name = sead::SafeString(name.cstr());
+    a.heap = nullptr;
+    a.device = nullptr;
+    a.m4C = 1;
+    return a;
+}
+
 // 0x00504D48: the resource root's load with the .bch factory (the factory at 0x18 with no manager), kept when it is
 // a .bch resource (the original's type check through slot 0 against 0x007261F8).
 sead::LoadedResource* RenderMgr::load(RenderMgr* mgr, const LoadArg& a) {

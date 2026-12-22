@@ -32,6 +32,28 @@ original leaves unset reads 0), a pointer by the block it names.
   'ttext n h'             0x006890C8 with a text of n characters and the object's block made in the heap, the buffer from the
                           heap as the current one (h 0) or given it with another current (1): the object and its buffer
 
+  'tworld s o k r n c b'  the flags and state rows the checks read, on the object of 'tstage' (hex words): the save's flag array
+                          (32; 'none': no save), the object's own set (2), its kind's sets (20 from +0x11C), the kind's row's
+                          (1); the stage's number n, the count c of state rows, and the rows (14 each; 'none': null)
+  'tcommon i|none j|none'   the kind's common model file (the object's +0x7728) and the one at 0x0070BC24: the first of the
+                          actor i's and of the actor j's, loaded before; after 'tworld', which gives none
+  'tactors 1|0|none n f c'   the object at 0x00706E20 with a queue of n records, cleared, the first f and c in it; with no
+                          memory for them (0); no object
+  'tlinks m'              the objects at 0x007142C8 (bit 0) with its +0x12C (1) and at 0x0070FB60 (2) with its +0x14 (3),
+                          cleared; none of what m leaves out
+  'tprof i a b [n]'       the profile of the actor i given the bytes a at +0x20 and b at +0x21, and the actor's number n
+  'tmodel i k v'          its model slot k then holds a file (v 1: the word 1) or none; 'tmodel all': every slot of all
+  'tobjs x y z'           0x0027AE98 whole with the origin x, y, z: its answer, the bytes it sets in 0x0070C8E0 (+0x7ABE), in
+                          'tlinks''s objects, the model files loaded, the word at 0x0070BC24, and each .bch resource in
+                          any heap with the file its last textures were looked for in (+0xE0); the stage object as 'tsystem' has it with the
+                          kept records and their names, and the queue. 'tobjs x y z past': nothing is read back
+  'tagain'                0x005474CC, 0x00547578, 0x005474F0 and 0x00547550 on each kept and queued record, a bit each
+  'tids'                  0x00527AC0 and 0x00527B5C on each of the 640 profiles, a bit each
+  'tloadarg name'         what 0x00504BC4 makes for a file of that name
+  'tqueue i|none'         0x004C43E0 on the kept record i, or on a cleared one: as 'tobjs'
+
+A record's profile is compared as its actor's number and one. 0x004C4AF4 stops, as ours does.
+
 0x0027BA50 keeps its nine numbers on the stack without clearing them, so what an entry leaves out would be what earlier
 calls left there: its frame is cleared as it starts, as ours starts from 0 (docs/fixes.md).
 """
@@ -39,9 +61,11 @@ import struct
 
 import arm_original
 import startup_romfs
+import startup_sound
 
 OPS = ('tfile', 'tnew', 'trails', 'tjoin', 'tself', 'tlink', 'tcount', 'tdrop', 'tnums', 'tparts', 'tstage', 'tsystem', 'tmeet',
-       'tstate', 'ttext')
+       'tstate', 'ttext', 'tworld', 'tactors', 'tlinks', 'tprof', 'tmodel', 'tobjs', 'tagain', 'tids', 'tloadarg', 'tqueue',
+       'tcommon')
 AT = arm_original.HEAP + 0x2B0000   # apart from the other modules' areas
 FILE, FILE_SIZE = AT, 0x40000
 LIST, ORIGIN, ITER, SUB, ENTRY, KEY = AT + 0x40000, AT + 0x40010, AT + 0x40020, AT + 0x40028, AT + 0x40030, AT + 0x40040
@@ -53,7 +77,16 @@ LINKS_PART, RAILS_PART = slice(0x58, 0x29A), slice(0x29C, 0x2BC)
 MAKE_ITER, BY_KEY, SIZE, BY_INDEX = 0x003C7A20, 0x00560EF8, 0x0056128C, 0x005610A8
 PLACE_FRAME = 0x48   # six registers and 0x30 bytes (0x0027BA50, 0x0027BA54)
 RAIL_SIZE, POINT_SIZE = 0x2C, 0xB4
-OBJECT, TEXT = AT + 0x41000, AT + 0x41100   # the object at 0x0070C8E0 as far as its +0x40; a SafeString
+TEXT = AT + 0x41100   # a SafeString
+SAVE, ROW, LINK, LINK_PART, PLAYER, PLAYER_PART = (AT + 0x42000 + 0x400 * i for i in range(6))
+LOAD_ARG, STATE_ROWS, OBJECT, OBJECT_SIZE = AT + 0x43800, AT + 0x44000, AT + 0x50000, 0x7AC0   # the object at 0x0070C8E0
+ACTORS, QUEUE = AT + 0x58000, AT + 0x60000
+SAVE_PTR, ACTORS_PTR, LINK_PTR, PLAYER_PTR, PROFILES = 0x0070B728, 0x00706E20, 0x007142C8, 0x0070FB60, 0x00727C28
+MODEL_COUNTS, ACTOR_COUNT = 0x00693CE0, 0x280
+MADE_AT_ONCE, IS_MAP_VR, MAKE_LOAD_ARG, QUEUE_RECORD = 0x00527AC0, 0x00527B5C, 0x00504BC4, 0x004C43E0
+ROOTS, MODEL_FALLBACK, BCH_RESOURCE = 0x0079E048, 0x0070BC24, 0x006D3BC8   # a .bch resource's vtable (0x00234768)
+RECORD_CHECKS = (0x005474CC, 0x00547578, 0x005474F0, 0x00547550)
+MAKE_NOW = 0x004C4AF4   # not ported
 OBJECT_PTR, NEW = 0x0070C8E0, 0x0010BAB4
 MAKE_STAGE, STAGE_SIZE = 0x00277240, 0x15B74
 LOAD, LOAD_END, MEET = 0x0027AE98, 0x0027AF50, 0x002766D0
@@ -70,9 +103,10 @@ class StageOps:
     def __init__(self, orig):
         from unicorn import UC_HOOK_CODE
         self.orig = orig
-        self.file = 0
+        self.file = self.queued = 0
         orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, self._clear_frame, None, PLACE, PLACE))
-        orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, orig._not_ported, None, LOG_STATE, LOG_STATE))
+        for a in (LOG_STATE, MAKE_NOW):
+            orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, orig._not_ported, None, a, a))
 
     def _clear_frame(self, uc, pc, size, user):
         sp = uc.reg_read(self.orig.A.UC_ARM_REG_SP)
@@ -109,7 +143,16 @@ class StageOps:
         o = self.orig
         pieces += [(s, o.o.read(s, 0xC)), (o.u32(s + 4), o.o.read(o.u32(s + 4), o.u32(s + 8)))]
 
-    def _stage(self):
+    def _record(self, at, pieces):
+        """The record at `at`, its profile as its actor's number and one, and its name."""
+        o = self.orig
+        profile, name = o.u32(at), o.u32(at + 0x2BC)
+        number = o.u32(profile + 8) + 1 if profile else 0
+        pieces.append((at, struct.pack('<I', number) + bytes(o.o.read(at + 4, RECORD_SIZE - 4))))
+        if name:
+            self._text(name, pieces)
+
+    def _stage(self, actors=False):
         o = self.orig
         u, read = o.u32, o.o.read
         at = u(OBJECT + 0x38)
@@ -124,7 +167,36 @@ class StageOps:
             if name:
                 self._text(name, pieces)
         pieces += [(b, read(b, BLOCK_SIZE)) for b in self._array(at + BLOCKS, pieces)]
+        for k in self._array(at + KEPT, pieces):
+            self._record(k, pieces)
+        if actors:
+            pieces.append((ACTORS, read(ACTORS, 0x38)))
+            for i in range(self.queued):
+                self._record(QUEUE + RECORD_SIZE * i, pieces)
         return o.course._whole(pieces)
+
+    def _told(self):
+        o = self.orig
+        b = lambda at: o.o.read(at, 1)[0]
+        out = ',%x,%x,%x%x%x,%x' % (b(OBJECT + 0x7ABE), b(LINK + 0x340), b(LINK_PART + 0x10), b(LINK_PART + 0x11),
+                                    b(LINK_PART + 0x12), b(PLAYER_PART + 0x7C))
+        table = struct.unpack('<%dI' % ACTOR_COUNT, o.o.read(PROFILES, 4 * ACTOR_COUNT))
+        counts = o.o.read(MODEL_COUNTS, ACTOR_COUNT)
+        for i, (p, n) in enumerate(zip(table, counts)):
+            for k, m in enumerate(struct.unpack('<%dI' % n, o.o.read(p + 0x1C8, 4 * n))):
+                if m > 1:
+                    out += ';%x.%x=%x' % (i, k, m)
+        out += '|%x' % o.u32(MODEL_FALLBACK)
+        found = []
+        for heap in startup_sound.heaps(o.u32, ROOTS):
+            node = o.u32(heap + 0x44)
+            while node != heap + 0x40:   # its disposers, each one's node at +8
+                if o.u32(node - 8) == BCH_RESOURCE + 0x2C:
+                    found.append(node - 8 - 0xB4)
+                node = o.u32(node + 4)
+        for b in sorted(found):
+            out += ';%x>%x' % (b, o.u32(b + 0xE0))
+        return out
 
     def _load(self, origin):
         """0x0027AE98 up to where it is done with "System"."""
@@ -212,6 +284,90 @@ class StageOps:
                 return '-', [], False
             o.bl = self._stage()
             return '-', heaps, False
+        if kind == 'tworld':
+            words = lambda s: b''.join(struct.pack('<I', int(s[i:i + 8], 16)) for i in range(0, len(s), 8))
+            put = o.o.write
+            put(OBJECT + 0x44, bytes(OBJECT_SIZE - 0x44))
+            put(SAVE, bytes(0x48) + (words(w[0]) if w[0] != 'none' else b''))
+            o.put(SAVE_PTR, SAVE if w[0] != 'none' else 0)
+            put(OBJECT + 0x76A4, words(w[1]))
+            current = OBJECT + 0x44
+            put(current + 0x11C, words(w[2]))
+            put(ROW, bytes(0x1C) + words(w[3]))
+            for at, v in ((current + 0xE8, 1), (current + 0xEC, ROW), (current + 0x10, ROW), (OBJECT + 0x40, current),
+                          (OBJECT + 0x5B50, x(4)), (OBJECT + 0x769C, x(5)), (OBJECT + 0x76A0, 0 if w[6] == 'none' else STATE_ROWS)):
+                o.put(at, v)
+            if w[6] != 'none':
+                put(STATE_ROWS, words(w[6]))
+            return '-', [], False
+        if kind == 'tcommon':
+            for at, i in ((OBJECT + 0x7728, w[0]), (MODEL_FALLBACK, w[1])):
+                o.put(at, 0 if i == 'none' else o.u32(o.u32(PROFILES + 4 * int(i, 16)) + 0x1C8))
+            return '-', [], False
+        if kind == 'tactors':
+            self.queued = 0
+            o.o.write(ACTORS, bytes(0x38))
+            o.put(ACTORS_PTR, 0 if w[0] == 'none' else ACTORS)
+            if w[0] != 'none':
+                self.queued = x(1) if w[0] != '0' else 0
+                o.o.write(QUEUE, bytes(RECORD_SIZE * self.queued))
+                o.o.write(ACTORS + 0x28, struct.pack('<4I', QUEUE if self.queued else 0, x(1), x(2), x(3)))
+            return '-', [], False
+        if kind == 'tlinks':
+            for at in (LINK, LINK_PART, PLAYER, PLAYER_PART):
+                o.o.write(at, bytes(0x400))
+            m = x(0)
+            for bit, at, v in ((1, LINK_PTR, LINK), (2, LINK + 0x12C, LINK_PART), (4, PLAYER_PTR, PLAYER),
+                               (8, PLAYER + 0x14, PLAYER_PART)):
+                o.put(at, v if m & bit else 0)
+            return '-', [], False
+        if kind == 'tprof':
+            p = o.u32(PROFILES + 4 * x(0))
+            o.o.write(p + 0x20, bytes([x(1), x(2)]))
+            if len(w) > 3:
+                o.put(p + 8, x(3))
+            return '-', [], False
+        if kind == 'tmodel':
+            if w[0] == 'all':
+                for i in range(ACTOR_COUNT):
+                    o.o.write(o.u32(PROFILES + 4 * i) + 0x1C8, struct.pack('<32I', *[1] * 32))
+            else:
+                o.put(o.u32(PROFILES + 4 * x(0)) + 0x1C8 + 4 * x(1), x(2))
+            return '-', [], False
+        if kind == 'tobjs':
+            o.o.write(ORIGIN, struct.pack('<3I', x(0), x(1), x(2)))
+            got = o.course._in_heap(lambda: o.call(LOAD, [self.file, ORIGIN], budget=BUDGET))
+            if len(w) > 3:
+                return '-', [], False
+            o.bl = self._stage(actors=True)
+            return '%x%s' % (got & 0xFF, self._told()), heaps, False
+        if kind == 'tagain':
+            kept = self._array(o.u32(OBJECT + 0x38) + KEPT, [])
+            queued = [q for q in range(QUEUE, QUEUE + RECORD_SIZE * self.queued, RECORD_SIZE) if o.u32(q)]
+            ask = lambda at: '%x' % sum((1 if o.call(f, [at]) & 0xFF else 0) << i for i, f in enumerate(RECORD_CHECKS))
+            return ''.join(map(ask, kept)) + '.' + ''.join(map(ask, queued)), [], False
+        if kind == 'tids':
+            ask = lambda p: '%x' % (o.call(MADE_AT_ONCE, [p]) + 2 * o.call(IS_MAP_VR, [p]))
+            return ''.join(ask(o.u32(PROFILES + 4 * i)) for i in range(ACTOR_COUNT)), [], False
+        if kind == 'tloadarg':
+            o.o.write(KEY, w[0].encode() + b'\0')
+            o.o.write(TEXT, struct.pack('<2I', SAFE_STRING, KEY))
+            o.o.write(LOAD_ARG, b'\xAA' * 0x50)
+            got = o.call(MAKE_LOAD_ARG, [LOAD_ARG, TEXT])
+            v = struct.unpack('<20I', o.o.read(LOAD_ARG, 0x50))
+            assert got == LOAD_ARG and v[0] == v[11] == v[15] == SAFE_STRING
+            b = o.o.read(LOAD_ARG + 0x34, 5)
+            return '%s|%x|%x|%x|%x|%x|%x|%x|%x|%x|%s|%x%x%x%x%x|%s|%x|%x|%x' % (
+                (o.cstr(v[1]),) + v[2:11] + (o.cstr(v[12]),) + tuple(b) + (o.cstr(v[16]), v[17], v[18], v[19] & 0xFF)), [], False
+        if kind == 'tqueue':
+            at = RECORD
+            if w[0] == 'none':
+                o.o.write(RECORD, bytes(RECORD_SIZE))
+            else:
+                at = self._array(o.u32(OBJECT + 0x38) + KEPT, [])[x(0)]
+            o.course._in_heap(lambda: o.call(QUEUE_RECORD, [o.u32(ACTORS_PTR), at], budget=BUDGET))
+            o.bl = self._stage(actors=True)
+            return self._told(), heaps, False
         if kind == 'tmeet':
             o.call(MEET, [o.u32(OBJECT + 0x38)], budget=BUDGET)
             o.bl = self._stage()

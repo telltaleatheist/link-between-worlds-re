@@ -18,6 +18,7 @@ namespace albw {
 Object0070B728* Object0070B728::sInstance = nullptr;
 Object0070C8E0* Object0070C8E0::sInstance = nullptr;
 Object0070D858* Object0070D858::sInstance = nullptr;
+Object007142C8* Object007142C8::sInstance = nullptr;
 Object0070FB60* Object0070FB60::sInstance = nullptr;
 
 // 0x00120B44. FIX (A): an id past the table stops (the original reads the halfword that lies there).
@@ -271,6 +272,24 @@ bool Object0070C8E0::flagOf(uint32_t id, uint32_t bank) const {
     if (bank == 3)
         return flagBit(m40->bits11C, 0, id, 0x0052A064);
     return m40->flag(id);
+}
+
+// 0x00581AD8. The rows are one block, so a serial past a row's bits is in the next ones.
+bool Object0070C8E0::serialTaken(int32_t serial) const {
+    const uint32_t row = stateCount > stageNumber ? stageNumber : 0;
+    const uint64_t word = uint64_t(row) * StageState::kWords + (uint32_t(serial) >> 5);
+    if (!states || word / StageState::kWords >= stateCount)   // FIX (A): docs/fixes.md
+        originalFaults(0x00581B0C, "a serial past the kind's state rows: the original reads on past the block");
+    return (states[word / StageState::kWords].bits[word % StageState::kWords] >> (uint32_t(serial) & 31) & 1) != 0;
+}
+
+// 0x00361580
+void Object0070FB60::setPart14Byte7C(Object0070FB60* object, uint8_t value) {
+    if (!object)
+        originalFaults(0x00361580, "no object at 0x0070FB60");
+    if (!object->m14)
+        originalFaults(0x00361584, "no part at +0x14");
+    object->m14->m7C = value;
 }
 
 bool Object0070FB60::part28Not1() const {

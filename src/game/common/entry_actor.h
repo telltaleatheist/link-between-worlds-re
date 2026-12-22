@@ -18,7 +18,13 @@ int32_t entryPlace(uint32_t id);
 // 0x003C5604: the number of the actor at a place of the table at 0x0070C998. -1, an unknown ID's place, gives 0.
 int32_t entryActor(int32_t place);
 
-// The two as the game's loader calls them for an `Objs` entry (0x0027B010 to 0x0027B038): -1 for a negative ID, which it
+// 0x00527AC0: an actor the loader makes at once instead of queueing it, when it does not wait for its room: MapFloatRoom,
+// MojFloorBreakHera, MapField, MapDungeon, MapBlock, MapFixed and AreaChangeScene.
+bool actorMadeAtOnce(uint32_t actor);
+// 0x00527B5C: MapVRSimple, MapVRHera and MapVRSky.
+bool actorIsMapVR(uint32_t actor);
+
+// 0x003C79C0 and 0x003C5604 as the game's loader calls them for an `Objs` entry (0x0027B010 to 0x0027B038): -1 for a negative ID, which it
 // passes over.
 int32_t actorOfEntryId(int32_t id);
 

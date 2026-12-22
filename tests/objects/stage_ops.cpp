@@ -3,14 +3,20 @@
 
 #include <cstdio>
 #include <cstring>
+#include <map>
 #include <sstream>
 
 #include "block_image.h"
 #include "course_ops.h"
+#include "game/actor/actor_profile.h"
+#include "game/common/actors.h"
 #include "game/common/byaml_iter.h"
+#include "game/common/entry_actor.h"
+#include "game/common/game_tables.h"
 #include "game/common/stage_file.h"
 #include "game/common/stage_object.h"
 #include "game/common/world_objects.h"
+#include "game/graphics/render_mgr.h"
 #include "game/message/msg_mgr.h"
 #include "game/sdk/rom_fs.h"
 #include "sound_image.h"
@@ -20,6 +26,7 @@ namespace objtest {
 namespace {
 
 constexpr uint32_t kList = 0x202F0000;   // stage_read.py's LIST
+constexpr uint32_t kActors = 0x20308000, kQueue = 0x20310000;   // its ACTORS and QUEUE
 constexpr uint8_t kUnwritten = 0xAA;
 using Writer = BlockImage::Writer;
 
@@ -27,6 +34,16 @@ std::vector<uint8_t> gFile;
 bool gHasFile = false;
 albw::StageRails gRails;
 albw::Object0070C8E0 gObject;
+albw::Object0070B728 gSave;
+albw::Object00706E20 gActors;
+std::vector<albw::Placement> gQueue;
+std::vector<albw::StageState> gStates;
+albw::MapRow gRow;
+albw::Object007142C8 gLink;
+albw::Object007142C8::Part12C gLinkPart;
+albw::Object0070FB60 gPlayer;
+albw::Object0070FB60::Part14 gPlayerPart;
+char gLoaded;   // what stands for a model file already loaded
 
 std::string hex(uint32_t v) {
     char b[12];
@@ -242,8 +259,11 @@ void heapText(BlockImage& img, const albw::HeapSafeString& s) {
     img.block(s.buffer).bytes(0, s.buffer, uint32_t(s.size));
 }
 
+// A profile is told by its actor's number and one.
 void placement(const Writer& w, const albw::Placement& p) {
     clear(w, 0x2C4);
+    w.u32(0, p.profile ? p.profile->id + 1 : 0);
+    w.u32(0x2BC, a3(p.name));
     for (uint32_t i = 0; i < 3; ++i) {
         w.f32(4 + 4 * i, p.position[i]);
         w.f32(0x10 + 4 * i, p.scale[i]);
@@ -333,7 +353,7 @@ void room(BlockImage& img, const Writer& w, const Room& r) {
     w.u32(0x508, r.m508);
 }
 
-std::string stage(const albw::StageObject& s) {
+std::string stage(const albw::StageObject& s, bool withActors = false) {
     BlockImage img;
     const Writer w = img.block(&s);
     clear(w, s.k3dsSize);
@@ -341,6 +361,26 @@ std::string stage(const albw::StageObject& s) {
     w.u32(0x10, uint32_t(s.kept.ptrNum));
     w.u32(0x14, uint32_t(s.kept.ptrNumMax));
     w.u32(0x18, w.address() + 0x1C);
+    for (uint32_t i = 0; i < uint32_t(s.kMostKept); ++i)
+        if (const auto* p = static_cast<const albw::Placement*>(s.keptBuffer[i])) {
+            w.u32(0x1C + 4 * i, a3(p));
+            placement(img.block(p), *p);
+            if (p->name)
+                heapText(img, *p->name);
+        }
+    if (withActors) {
+        const Writer a = img.at(kActors);
+        clear(a, 0x38);
+        a.u32(0x28, gActors.queue ? kQueue : 0);
+        a.u32(0x2C, uint32_t(gActors.queueRoom));
+        a.u32(0x30, uint32_t(gActors.queueFirst));
+        a.u32(0x34, uint32_t(gActors.queueCount));
+        for (size_t i = 0; i < gQueue.size(); ++i) {
+            placement(img.at(uint32_t(kQueue + 0x2C4 * i)), gQueue[i]);
+            if (gQueue[i].name)
+                heapText(img, *gQueue[i].name);
+        }
+    }
     for (uint32_t i = 0; i < 5; ++i)
         w.u32(0x61C + 4 * i, s.m61C[i]);
     w.u32(0x630, uint32_t(s.blocks.ptrNum));
@@ -404,6 +444,34 @@ std::string stage(const albw::StageObject& s) {
     return out.str();
 }
 
+// Each .bch resource of the heap and those under it, with the file its last textures were looked for in.
+void findResources(const sead::Heap& heap, std::map<uint32_t, uint32_t>& out) {
+    for (const sead::ListNode* n = heap.disposers.front(); n != heap.disposers.end(); n = n->next)
+        if (const auto* r = dynamic_cast<const albw::display::BchResource*>(static_cast<const sead::TListNode<sead::IDisposer>*>(n)->data))
+            out[a3(r)] = a3(r->fallback);
+    for (const sead::ListNode* n = heap.children.front(); n != heap.children.end(); n = n->next)
+        findResources(*static_cast<const sead::TListNode<sead::Heap>*>(n)->data, out);
+}
+
+// 'tobjs''s answer after its own: the bytes it sets, and the model files the profiles have.
+std::string told() {
+    std::string out = "," + hex(gObject.m7ABE) + "," + hex(gLink.m340) + "," + hex(gLinkPart.m10) + hex(gLinkPart.m11) +
+                      hex(gLinkPart.m12) + "," + hex(gPlayerPart.m7C);
+    for (uint32_t id = 0; id < albw::kActorIds; ++id) {
+        const albw::ActorProfile& p = *albw::actorProfile(id);
+        for (uint32_t k = 0; k < albw::gameTables().actorModelCounts[id]; ++k)
+            if (p.models[k] && static_cast<void*>(p.models[k]) != &gLoaded)
+                out += ";" + hex(id) + "." + hex(k) + "=" + hex(a3(p.models[k]));
+    }
+    out += "|" + hex(a3(albw::display::gModelFallback));
+    std::map<uint32_t, uint32_t> resources;
+    for (int32_t i = 0; i < sead::HeapMgr::sRootHeaps.count; ++i)
+        findResources(*sead::HeapMgr::sRootHeaps.items[i], resources);
+    for (const auto& [at, fallback] : resources)
+        out += ";" + hex(at) + ">" + hex(fallback);
+    return out;
+}
+
 // 'tstate': the room's machine to a state, with other handlers for the while.
 void changeState(Room& r, int8_t to, const std::string& leaving, const std::string& entering, const std::string& names) {
     albw::StateMgr<Room>& m = r.state;
@@ -434,7 +502,9 @@ bool stageOp(const std::string& text, std::vector<std::string>& calls, std::stri
     in >> op;
     if (op != "tfile" && op != "tnew" && op != "trails" && op != "tjoin" && op != "tself" && op != "tlink" &&
         op != "tcount" && op != "tdrop" && op != "tnums" && op != "tparts" && op != "tstage" && op != "tsystem" &&
-        op != "tmeet" && op != "tstate" && op != "ttext")
+        op != "tmeet" && op != "tstate" && op != "ttext" && op != "tworld" && op != "tactors" && op != "tlinks" &&
+        op != "tprof" && op != "tmodel" && op != "tobjs" && op != "tagain" && op != "tids" && op != "tloadarg" &&
+        op != "tqueue" && op != "tcommon")
         return false;
     std::vector<std::string> w;
     for (std::string s; in >> s;)
@@ -499,6 +569,149 @@ bool stageOp(const std::string& text, std::vector<std::string>& calls, std::stri
                 gObject.stage->joinRooms();
         }
         blocks = stage(*gObject.stage);
+        heaps.push_back(courseHeap());
+        return true;
+    }
+    if (op == "tworld") {
+        auto words = [&](size_t i, uint32_t* to, size_t n) {
+            for (size_t k = 0; k < n; ++k)
+                to[k] = uint32_t(std::stoul(w.at(i).substr(8 * k, 8), nullptr, 16));
+        };
+        gSave = albw::Object0070B728();
+        if (w.at(0) != "none")
+            words(0, gSave.flags, 32);
+        albw::Object0070B728::sInstance = w[0] == "none" ? nullptr : &gSave;
+        words(1, gObject.m76A4, 2);
+        albw::MapKind& kind = gObject.kinds[0];
+        words(2, kind.bits11C, 20);
+        gRow = albw::MapRow();
+        words(3, &gRow.m1C, 1);
+        kind.count = 1;
+        kind.rows = kind.m10 = &gRow;
+        gObject.m40 = &kind;
+        gObject.stageNumber = x(4);
+        gObject.stateCount = x(5);
+        gStates.clear();
+        if (w.at(6) != "none") {
+            gStates.resize(w[6].size() / 8 / albw::StageState::kWords);
+            for (size_t r = 0; r < gStates.size(); ++r)
+                for (size_t k = 0; k < albw::StageState::kWords; ++k)
+                    gStates[r].bits[k] = uint32_t(std::stoul(w[6].substr(8 * (r * albw::StageState::kWords + k), 8), nullptr, 16));
+        }
+        gObject.states = gStates.empty() ? nullptr : gStates.data();
+        gObject.m7ABE = 0;
+        gObject.bch7728 = nullptr;
+        return true;
+    }
+    if (op == "tcommon") {
+        auto model = [&](size_t i) {
+            return w.at(i) == "none" ? nullptr : dynamic_cast<albw::display::BchResource*>(albw::actorProfile(x(i))->models[0]);
+        };
+        gObject.bch7728 = model(0);
+        albw::display::gModelFallback = model(1);
+        return true;
+    }
+    if (op == "tactors") {
+        gActors = albw::Object00706E20();
+        gQueue.clear();
+        albw::Object00706E20::sInstance = w.at(0) == "none" ? nullptr : &gActors;
+        if (w[0] == "none")
+            return true;
+        gActors.queueRoom = int32_t(x(1));
+        gActors.queueFirst = int32_t(x(2));
+        gActors.queueCount = int32_t(x(3));
+        if (w[0] != "0") {
+            gQueue.resize(x(1));
+            for (albw::Placement& p : gQueue) {   // as the original's side: zeros
+                std::memset(p.scale, 0, sizeof p.scale);
+                p.room = p.m52 = p.unique = p.serial = 0;
+            }
+            gActors.queue = gQueue.empty() ? nullptr : gQueue.data();
+        }
+        return true;
+    }
+    if (op == "tlinks") {
+        gLink = albw::Object007142C8();
+        gLinkPart = albw::Object007142C8::Part12C();
+        gPlayer = albw::Object0070FB60();
+        gPlayerPart = albw::Object0070FB60::Part14();
+        albw::Object007142C8::sInstance = x(0) & 1 ? &gLink : nullptr;
+        gLink.m12C = x(0) & 2 ? &gLinkPart : nullptr;
+        albw::Object0070FB60::sInstance = x(0) & 4 ? &gPlayer : nullptr;
+        gPlayer.m14 = x(0) & 8 ? &gPlayerPart : nullptr;
+        return true;
+    }
+    if (op == "tprof") {
+        albw::ActorProfile& p = *albw::actorProfile(x(0));
+        p.m20 = uint8_t(x(1));
+        p.m21 = uint8_t(x(2));
+        if (w.size() > 3)
+            p.id = x(3);
+        return true;
+    }
+    if (op == "tmodel") {
+        auto* const loaded = reinterpret_cast<sead::LoadedResource*>(&gLoaded);
+        if (w.at(0) == "all") {
+            for (uint32_t id = 0; id < albw::kActorIds; ++id)
+                for (sead::LoadedResource*& m : albw::actorProfile(id)->models)
+                    m = loaded;
+        } else {
+            albw::actorProfile(x(0))->models[x(1)] = x(2) ? loaded : nullptr;
+        }
+        return true;
+    }
+    if (op == "tobjs") {
+        const uint32_t bits[3] = {x(0), x(1), x(2)};
+        float origin[3];
+        std::memcpy(origin, bits, sizeof origin);
+        {
+            sead::ScopedCurrentHeapSetter current(courseHeap());
+            answer = hex(albw::StageObject::readLists(gHasFile ? gFile.data() : nullptr, origin) ? 1 : 0);
+        }
+        answer += told();
+        blocks = stage(*gObject.stage, true);
+        heaps.push_back(courseHeap());
+        return true;
+    }
+    if (op == "tagain") {
+        std::string out;
+        auto ask = [&](const albw::Placement& p) {
+            out += hex((p.taken(gObject) ? 1 : 0) | (p.leftOut(gObject) ? 2 : 0) | (p.waitsAs(1) ? 4 : 0) |
+                       (p.waitsAs(2) ? 8 : 0));
+        };
+        for (int32_t i = 0; i < gObject.stage->kept.ptrNum; ++i)
+            ask(*gObject.stage->kept.at(i));
+        out += ".";
+        for (const albw::Placement& p : gQueue)
+            if (p.profile)
+                ask(p);
+        answer = out;
+        return true;
+    }
+    if (op == "tids") {
+        std::string out;
+        for (uint32_t id = 0; id < albw::kActorIds; ++id)
+            out += hex((albw::actorMadeAtOnce(id) ? 1 : 0) | (albw::actorIsMapVR(id) ? 2 : 0));
+        answer = out;
+        return true;
+    }
+    if (op == "tloadarg") {
+        const albw::display::RenderMgr::LoadArg a = albw::display::RenderMgr::loadArg(sead::SafeString(w.at(0).c_str()));
+        char b[256];
+        std::snprintf(b, sizeof b, "%s|%x|%x|%x|%x|%x|%x|%x|%x|%x|%s|%x%x%x%x%x|%s|%x|%x|%x", a.arg.path.cstr(), a3(a.arg.heap),
+                      a3(a.arg.heap2), unsigned(a.arg.alignment), unsigned(a.arg.loadAlignment), a.arg.loadBuffer != nullptr,
+                      unsigned(a.arg.loadBufferSize), a.arg.factory != nullptr, a.arg.device != nullptr, unsigned(a.arg.divSize),
+                      a.arg.archiveName.cstr(), a.arg.b34, a.arg.b35, a.arg.b36, a.arg.b37, a.arg.b38, a.name.cstr(), a3(a.heap),
+                      a.device != nullptr, a.m4C);
+        answer = b;
+        return true;
+    }
+    if (op == "tqueue") {   // 0x004C43E0 on the kept record n, or on a cleared one
+        static const albw::Placement cleared;
+        sead::ScopedCurrentHeapSetter current(courseHeap());
+        albw::Object00706E20::queueRecord(albw::Object00706E20::sInstance, w.at(0) == "none" ? cleared : *gObject.stage->kept.at(int32_t(x(0))));
+        answer = told();
+        blocks = stage(*gObject.stage, true);
         heaps.push_back(courseHeap());
         return true;
     }

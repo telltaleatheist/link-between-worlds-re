@@ -118,6 +118,10 @@ struct StageRoom {
     uint32_t m508 = 0;             // +0x508
 };
 
+// Degrees to the game's 32-bit angle: by 0x4B360B61 (2^32 / 360), cut to 64 bits, the low word kept (inlined in 0x0027BAFC
+// and 0x00279C14).
+uint32_t entryAngle(float degrees);
+
 // The stage object (0x15B74 bytes on the 3DS, vtable 0x006D79E4), made by 0x004ABA98 for each stage; it goes with its
 // heap.
 class StageObject : public sead::IDisposer {
@@ -136,6 +140,15 @@ public:
     // object at 0x0070C8E0's): 7 an entrance, 0x1B a room, any other a block of scenery. An entry that lacks what its kind
     // needs is passed over.
     static void readSystem(uint16_t id, const ByamlIter& entry, const float origin[3]);
+
+    // 0x0027AE98 (stage_entries.cpp): a stage file's "System" read, its rooms joined, then its "Objs", each place moved by
+    // `origin`. False at an entry of "Objs" with no "ID", which ends the reading.
+    static bool readLists(const uint8_t* file, const float origin[3]);
+    // 0x00279C14: an entry of "Objs" of the actor `actor`, whose "ID" is at `place` of the game's table, checked against the
+    // save and, if it belongs there now, kept for its room or handed on to be made. Without `firstRoom` (the stage has no
+    // room 0) an entry that names no room is given the room 0.
+    static void readObject(Object0070C8E0& map, const ByamlIter& entry, int32_t actor, int32_t place, bool firstRoom,
+                           const float origin[3]);
 
     void setEntrance(int16_t number, const StageEntrance& entrance);   // 0x00276950
     // 0x002767E8: the room of the entry's number set up, its box standing on the entry's place, as big as its scale.

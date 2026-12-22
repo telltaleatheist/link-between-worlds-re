@@ -155,9 +155,10 @@ the table the original reads what lies beside it, and ours stops (FIX (A), docs/
 3. `SRT` can be read, and the profile's byte +0x20 is 1 (`0x00547B0C`).
 4. The flags (`0x00547578`). `TYP` 3 passes always. **The fourth `FLG` number (+0x3A) is a flag that must not be set, the third (+0x38) one that must be**, 0 being no flag; the second and the
    first say which set each is in (`0x005822A0`, ported: 0 the stage's own bits, 1 to 3 three sets of the kind's, 4 the save's flag array, `0x00584B94`). `TYP` 7 with one of four actors passes without the third.
+5. `NME`, for `TYP` 7 (it names the model to load, `World/MapActor/<name>.bch`) and 0xA. For 3, 5 and 6 it is read when it is there. **`TYP` 0xA is dropped here in any case** (`0x0027A0AC`).
+6. `LNK` and `RIL` can be read.
 
-Then `NME` is read for `TYP` 3, 5, 6, 7 and 0xA; for 7 it names the model to load (`World/MapActor/<name>.bch`). A few actors change something of Link's object here. Last come the links, the rails and the
-room: the one a link names, else `CLP`, else none.
+Between the last two, nine places of the `ID` table (the place, not the actor) set something in other objects. The room is the one a link names, else `CLP`, else none.
 
 **When it is made:**
 
@@ -166,6 +167,9 @@ room: the one a link names, else `CLP`, else none.
 | has a room, a serial, and a profile whose byte +0x21 is 1 or 2 (`0x005474F0`, `0x00547550`) | kept in the stage's list, its models loaded (`0x0019B064`, ported); made when Link enters the room or one beside it, the flags asked again | `0x0027A3A8`, from the room's states `0x0016E8F8` and `0x0016E930` |
 | one of seven actors (`0x00527AC0`) | made at once | `0x004C4AF4` |
 | any other | its record copied into the queue | `0x004C43E0` |
+
+One with a serial and such a profile but no room goes straight to the queue: the seven actors are asked about only when the serial is below 0 or the byte is another. The static initializers set the byte to 1 for all 640 profiles
+(as +0x20), and no serial of the player's files is below 0. So, unless something changes a profile later (not checked), **each of their entries that passes either waits for its room or is queued**.
 
 **The queue** is a ring of placement records in the actors' manager (+0x28 its memory, +0x2C how many fit, +0x30 the first, +0x34 how many). The world's frame (`0x004EFB10`) calls `0x004C5100`, which empties it, or takes at most 8
 a frame (3 in one mode) while a demo runs. For each, `0x004C4884` picks a heap and **calls the function at +4 of the profile** (`0x004C4A70`): the maker, a few instructions that allocate the
@@ -235,6 +239,49 @@ The player's 295 files have 523 rooms (26 at most in a stage; 42 stages have mor
 object, of what each of its 64 rooms allocates, and of the blocks and texts. The machine's change of state (`0x0065888C`) is also run between states whose enter handlers are ported, with handlers for leaving one that the game's rooms do not have,
 and the links and rails of made-up entries are read into a record by themselves, for what a room passed over does not show.
 
+### What is in a room now, ported
+
+`src/game/common/stage_entries.cpp` has L4's loop: `StageObject::readLists` (`0x0027AE98`, the whole file) and `StageObject::readObject` (`0x00279C14`, one entry), with what they ask of a record (`Placement::leftOut`, `taken`, `waitsAs`).
+`actor_queue.cpp` has the queue's one way in, `Object00706E20::queueRecord` (`0x004C43E0`). The rest are where what they ask about is: `actorMadeAtOnce` and `actorIsMapVR` in `entry_actor.cpp`, `Object0070C8E0::serialTaken` in `world_objects.cpp`,
+`RenderMgr::loadArg` in `render_mgr.cpp`. **Making an actor at once (`0x004C4AF4`) is L5's and stops by name.**
+
+The player's 295 files have 10,126 `Objs` entries, 408 at most in one. With a save in which nothing is set, 9,376 wait for a room, 140 are queued, 585 stay away for want of a flag and 25 have an `ID` below 0.
+837 of those there have a flag that takes them away again. (Counted from the files by the rules above; the original, run over all of them, kept 9,372 and queued 140: the next list says where the four went.) The serials go to 407, and a state row holds 448.
+
+What the loader does that a reader of the files should know:
+
+- **An entry of `Objs` with no `ID` ends the reading** (`0x0027B00C`: the answer is false); an `ID` below 0 is passed over. In `System` an entry with no `ID` is passed over.
+- **A serial is looked up before it is checked.** The stage's greatest serial counts it even when it is taken, and a serial below 0 is looked up all the same, far outside the rows, which faults (`0x00581B0C`). The record keeps
+  its low 16 bits, so 0x8000 is looked up as itself and kept as below 0.
+- **A serial of 448 or more is read from the next stage's row** (`0x00581AD8`). A stage number with no row uses the first row.
+- **An entry with no room in a stage with no room 0 is given the room 0** (`0x0027A184`): whether there is one is told by its box, which a room not in the file has the wrong way round. All the player's stages have one.
+- **A link to 0 or below ends an entry's links**, as it does a room's.
+- **The kept list has 384 places, and the 385th entry is dropped without a word** (`0x0027A2AC`), its models loaded all the same. **It happens in the Ice Ruins** (`DungeonIce1`): with nothing set in the save 388 of its entries belong in the
+  list, and the original drops the last four, one each of `MassTileIce`, `MassPotSkull`, `MassFloorBg` and `MassRupee`. 68 of the 388 have a flag that takes them away, so once a few of those are set the four fit. No other stage
+  comes near (367 is the next). Not checked: what is set in a real save by the time Link first comes there, and whether anything else makes the four.
+- **A full queue takes no more**: the actor is never made (`0x004C442C`).
+- An entry that is dropped leaves its record in the stage's heap.
+- For `TYP` 0xA the original makes the argument for a model's load and does not load it. No entry of the player's has it.
+- `0x00547AC4` (L8) is called for an entry with no room; it changes nothing and its answer is not used. `0x0052FBDC` (L8) is asked for the actor of the number -351 after each queued entry; it answers none for any number of 0 or
+  below, so the byte it would set never is. Neither call is in ours.
+
+**What nine places tell other objects**, before the links are read, so an entry dropped for those has still told:
+
+| the entry | what is set |
+|---|---|
+| `NpcCrossOldMan`, `MojCrossBoard`, `NpcShadowLink` | the bytes +0x10, +0x11, +0x12 of the part at +0x12C of the object at `0x007142C8` |
+| `NpcShopManKinSta` | bit 0 of that object's +0x340 |
+| `MiniGameRSMgr` | bit 2 |
+| `NpcGameGiriGiri`, `NpcGameGiriGiriUra` | bit 3 |
+| `ObjKokkoMiniGame` | bits 4 and 5, and the byte +0x7C of the part at +0x14 of the object at `0x0070FB60` (`0x00361580`) |
+| `NpcShopManMagic` | bit 6 |
+
+What reads them was not traced.
+
+**Test**: `stage_entries` runs `0x0027AE98` whole on both sides, on every stage file of the player's under two saves (nothing set; half the flags and a fifth of the serials, drawn) and on made-up files, and compares every byte of the stage object, its
+rooms, the kept records and their names, the queue with its records, what the nine places set, which model files each profile has, and the heap. For most cases no archive is there, so a model's load asks for its file and gets none; three of the player's stages are
+read with their own archives. `MapPartsMove`, one of the four actors `TYP` 7 has a rule for, has no `ID` in the table: the test gives another actor's profile its number.
+
 ### The stories proposed
 
 In porting order, 8 KB or less each, but for L3: one function of 9,148 bytes that only fills a table. L1 to L4 read the file; L5 to L8 make the actors, light, cameras and rooms, L8 being the loader itself; L9 and L10 are what comes before it. "Ran" is what the traces saw of it.
@@ -244,7 +291,7 @@ In porting order, 8 KB or less each, but for L3: one function of 9,148 bytes tha
 | L1 (ported) | A stage file's rails and an entry's numbers | 3,524 | 6 | 3,480 | `0x0027A604`, `0x0027B0F0`, `0x0027ACA4`, `0x0027BA50` | the paths that platforms, guards and cameras follow; where each thing stands, how big, turned which way | a new op beside `course_read`'s (tests/objects/course_read.py): each function called on every stage file of the player's copy and on made-up ones, the lists compared byte for byte |  |
 | L2 (ported, with `0x006890C8` of L8) | Rooms, entrances and scenery blocks | 4,592 | 14 | 4,592 | `0x0016ECBC`, `0x0027BAFC`, `0x0016EA5C`, `0x0065888C` | the rooms of a stage, the doors Link comes in by, and the grass, bushes, rocks and trees laid out by the block | the same op over every `System` entry, the whole stage object (0x15B74 bytes) compared | L1 |
 | L3 (ported, ALBW-310) | Which actor an entry is | 9,244 | 2 | 9,244 | `0x003C5604`, `0x003C79C0` | every enemy and object in a file gets its class and name; heart pieces and Maiamai can be told by name | every number of 16 bits through `0x003C79C0` and every row through `0x003C5604`. Rows generated from the player's code.bin, as the actors' names are |  |
-| L4 | Whether an entry is there now | 3,636 | 13 | 3,624 | `0x00279C14`, `0x0027AE98`, `0x004C43E0`, `0x00547578` | what is hidden, taken or not yet open stays away; the rest is lined up to be made | `0x0027AE98` on every stage with flags and state rows drawn, the kept list and the queue compared | L1, L2, L3 |
+| L4 (ported) | Whether an entry is there now | 3,636 | 13 | 3,624 | `0x00279C14`, `0x0027AE98`, `0x004C43E0`, `0x00547578` | what is hidden, taken or not yet open stays away; the rest is lined up to be made | `0x0027AE98` on every stage with flags and state rows drawn, the kept list and the queue compared | L1, L2, L3 |
 | L5 | The queue that makes the actors | 4,084 | 8 | 3,804 | `0x004C5100`, `0x004C4884`, `0x001E5884`, `0x004C4AF4` | enemies, chests and people come into being, a few a frame during a scene | the queue filled by L4, with made-up profiles whose maker both sides answer; then with the first ported actor | L4 |
 | L6 | A room's own light | 6,712 | 18 | 6,712 | `0x00270E38`, `0x001B7070`, `0x001B7660`, `0x00272FA4` | light, fog and colors change with the room | an op on the light singleton after K4's set-up, over the player's environments | K4, K16 |
 | L7 | Each room's camera area | 5,316 | 13 | 3,692 | `0x003A1FB0`, `0x004AD1F4`, `0x00394834`, `0x0037E190` | the camera stops at a room's edges or follows its rail | the areas made for every room of every stage, compared; made-up rails for the two kinds | L2 |

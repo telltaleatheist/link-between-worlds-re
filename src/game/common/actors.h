@@ -12,6 +12,7 @@ namespace albw {
 namespace sound {
 class Entry109994;
 }
+struct Placement;
 
 // The object an actor's +0x2D0 points to.
 struct ActorInfo {
@@ -65,14 +66,23 @@ struct Object3DBDC {
     uint32_t m30 = 0;   // +0x30
 };
 
-// The object at 0x00706E20 (the world's actors, by what the music code asks of it: not checked).
+// The object at 0x00706E20: the world's actors and the queue of those to be made (docs/stages.md, "How an entry becomes an
+// actor").
 struct Object00706E20 {
+    // 0x004C43E0 (actor_queue.cpp): the actor's model files loaded when one is not yet, then a copy of the record put last
+    // in the queue. A full queue takes no more: the actor is never made.
+    static void queueRecord(Object00706E20* actors, const Placement& record);
+
     // 0x0052FCA4 on +0x3DBBC: the first slot from `from` whose actor is there, not passed over (+0x2D7) and answers
     // `pred`; the end when none does, or when `from` is outside the actors.
     Actor** findIf(Actor** from, const ActorPredicate& pred);
     // 0x005841A8: the first slot whose actor is of the kind; the end when none is.
     Actor** findKind(uint32_t kind);
 
+    Placement* queue = nullptr;   // +0x28: a ring of records
+    int32_t queueRoom = 0;        // +0x2C: how many it holds at most
+    int32_t queueFirst = 0;       // +0x30: the next to be made
+    int32_t queueCount = 0;       // +0x34
     Actor** begin = nullptr;   // +0x3DBC0
     Actor** end = nullptr;     // +0x3DBC8
     const Object3DBDC* m3DBDC = nullptr;   // +0x3DBDC

@@ -159,6 +159,14 @@ private:
     uint32_t& flagWord(uint32_t id, uint32_t at) const;
 };
 
+// What the game remembers of one stage of the current kind (0x38 bytes on the 3DS): a bit for each entry's serial, set once
+// the thing is taken, opened or used up for good.
+struct StageState {
+    static constexpr uint32_t k3dsSize = 0x38;
+    static constexpr uint32_t kWords = 14;
+    uint32_t bits[kWords] = {};
+};
+
 // The object at 0x0070C8E0, which keeps Mapdata.byaml's rows by their kind (read in by 0x004AB7F0).
 struct Object0070C8E0 {
     // 0x005822A0: flag `id` of the set `bank`: 0 its own (+0x76A4), 1 to 3 +0x40's (MapKind::flag, +0x13C, +0x11C),
@@ -166,13 +174,21 @@ struct Object0070C8E0 {
     // bank. A flag past its set reads the next set of the run, up to +0x40's +0x16C (docs/fixes.md).
     bool flagOf(uint32_t id, uint32_t bank) const;
 
+    // 0x00581AD8: whether the serial's bit is set in the current stage's row (the first with no row for the stage). A serial
+    // of 448 or more reads the next rows'.
+    bool serialTaken(int32_t serial) const;
+
     StageObject* stage = nullptr;   // +0x38: the stage Link is in (stage_object.h)
     MapKind* m40 = nullptr;    // +0x40: the current kind, one of `kinds` (0x004AC03C)
     MapKind kinds[0x40];       // +0x44
+    uint32_t stageNumber = 0;       // +0x5B50: the stage's number in its kind
+    uint32_t stateCount = 0;        // +0x769C
+    StageState* states = nullptr;   // +0x76A0: a row for each stage of the kind (made by 0x004AC000)
     uint32_t m76A4[2] = {};    // +0x76A4: 64 flag bits (both words cleared at 0x004ABB04; +0x76AC is a list)
     // +0x7728: a .bch resource the models' names are looked for in last, when 0x0070BC24 has none (0x00234610; what
     // sets it is not checked)
     display::BchResource* bch7728 = nullptr;
+    uint8_t m7ABE = 0;   // +0x7ABE: set when a MapVRSimple, MapVRHera or MapVRSky is queued by the loader
 
     // 0x00582260: the row `number` of the kind `kind`. A kind of 0x40 or more (unsigned) is read as 2, and a number
     // below 0 or not below the kind's +0x00 as 0; the first row when the number is not below the count. Null when
@@ -203,6 +219,20 @@ struct Object0070D858 {
     static Object0070D858* sInstance;   // 0x0070D858
 };
 
+// The object at 0x007142C8, as far as the stage loader tells it which of nine actors a stage's file has (0x00279FF8 to
+// 0x0027A178). What it is has not been traced.
+struct Object007142C8 {
+    struct Part12C {
+        uint8_t m10 = 0;   // +0x10
+        uint8_t m11 = 0;   // +0x11
+        uint8_t m12 = 0;   // +0x12
+    };
+    Part12C* m12C = nullptr;   // +0x12C
+    uint8_t m340 = 0;          // +0x340
+
+    static Object007142C8* sInstance;   // 0x007142C8
+};
+
 // The object at 0x0070FB60 (Link, by docs/sound.md's reading: not checked).
 struct Object0070FB60 {
     struct Part10 {
@@ -214,6 +244,7 @@ struct Object0070FB60 {
     };
     struct Part14 {
         int16_t m42 = 0;    // +0x42
+        uint8_t m7C = 0;    // +0x7C
     };
     struct Part1C {
         float m00 = 0.0f;   // +0x00
@@ -241,6 +272,9 @@ struct Object0070FB60 {
 
     // 0x00556E7C: whether +0x14's +0x42 (a signed halfword) is `value`.
     bool part14Is(int32_t value) const;
+
+    // 0x00361580: +0x14's byte +0x7C set to `value`.
+    static void setPart14Byte7C(Object0070FB60* object, uint8_t value);
 
     // 0x00556E64: whether +0x28's +0x04 is not exactly 1.0 (its bits compared).
     bool part28Not1() const;

@@ -10,7 +10,9 @@
 namespace albw {
 
 class ByamlIter;
+struct ActorProfile;
 struct HeapSafeString;
+struct Object0070C8E0;
 
 // 0x0027BA50: an entry's "SRT": its scale, its angles in degrees and its place. False, and nothing written, with no
 // "SRT". Of the nine numbers one that is no float is 0 here (FIX (A), docs/fixes.md: the original gives what its stack
@@ -20,6 +22,7 @@ bool readPlace(float scale[3], float rotation[3], float position[3], const Byaml
 // The record an entry is made into before its actor is (0x2C4 bytes on the 3DS). A new one is as 0x002DFF7C clears it:
 // zeros, the four halfwords from +0x50 -1 and the scale 1, 1, 1. docs/stages.md, "What the loader does, in order".
 struct Placement {
+    static constexpr uint32_t k3dsSize = 0x2C4;
     static constexpr int32_t kMostLinks = 0x60;
     static constexpr int32_t kMostRails = 4;
 
@@ -44,7 +47,16 @@ struct Placement {
     // over, its pair left at 0, 0.
     bool readRails(const ByamlIter& entry);
 
-    void* profile = nullptr;   // +0x00: the actor's profile
+    // What the loader asks of a whole record (stage_entries.cpp). `map` is the object at 0x0070C8E0, `profile` is there.
+    // 0x00547578: whether the save's flags keep the entry out now: its fourth "FLG" is set, or its third is not. A "TYP"
+    // of 3 is never kept out, and one of 7 with one of four actors only by the fourth.
+    bool leftOut(const Object0070C8E0& map) const;
+    // 0x005474CC: it has a serial, and that is marked in the stage's state row.
+    bool taken(const Object0070C8E0& map) const;
+    // 0x005474F0 (`how` 1) and 0x00547550 (`how` 2): it has a serial, and its profile's +0x21 is `how`.
+    bool waitsAs(uint8_t how) const;
+
+    ActorProfile* profile = nullptr;   // +0x00: the actor's profile
     float position[3] = {};    // +0x04
     float scale[3] = {1.0f, 1.0f, 1.0f};   // +0x10
     uint32_t angles[3] = {};   // +0x1C
