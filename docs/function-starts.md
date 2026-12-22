@@ -58,12 +58,43 @@ evidence. The inventory's `kind` column marks them `thumb` or `veneer`; Ghidra's
 (876 to 320), 0x00300780 (1,260 to 492), 0x00300E2C (84 to 30), 0x00300E80 (580 to 516). None is ported. The total KB
 is unchanged; the count is 26,061.
 
-Not settled, left as they are:
+Settled by ALBW-287 (below): 0x003007D2 and 0x00300E40 are Thumb functions of their own after ARM code and its pool,
+and the five words into 0x00100340 are linker veneers (`ldr pc, [pc, #-4]` at 0x003C90D0 to 0x003C90F0) into Thumb
+functions there. 0x0030002E stays as it was: two odd pointers (0x0069B4C4, 0x0069BCAC) name it, six bytes into
+0x00300028, past its push; the words around them are pairs of small numbers, so they are data, and it is not a start.
 
-- 0x00300780 is ARM at its start, but Thumb returns sit at 0x003007D0 and 0x00300862 before 0x0030096C. No BL, BLX or
-  odd pointer names a start there.
-- 0x00300E2C is 16 bytes of ARM, then a Thumb leaf at 0x00300E40 to 0x00300E49 that nothing calls directly.
-- 0x00100340 runs on to 0x001006E0 (928 bytes). Five odd words in the image point inside it (0x00100460, 0x001004D4,
-  0x001004F0, 0x00100542, 0x0010057A), which may be a jump table or more entries.
-- 0x0030002E: two odd pointers (0x0069B4C4, 0x0069BCAC) name it, six bytes into 0x00300028, past its push. It is not a
-  start of its own.
+## Wrong bounds (ALBW-287)
+
+REA's `audit-function-list` (REA-13) reads each listed function's control flow and reports a listed start that only
+another function's branches reach (a false start), a branch or pool load past a function's end (a short end) and
+called code inside a listed range (a hidden function). On the inventory before this story it gave 19 errors, each
+read again in the machine code. The fixes are in `shared/our_starts.txt`:
+
+- **A start that is part of the function before it** gets the kind `inside`, and `tools/starts.py` leaves it out, so
+  the function runs on over it. Fifteen: 0x0010E524, 0x0010E5D0 and 0x0010E66C in memcpy (0x0010E3C4, now 904 bytes);
+  0x0010E8C0, 0x0010E96C and 0x0010EA08 in memmove (0x0010E74C, 924 bytes); 0x00114C40 and 0x00114CB8 in the fplib
+  routine 0x00114B1C; 0x00140A60, 0x002A87FC, 0x003F0010 and 0x004008C8, each reached only by branches of the one
+  before and reading its registers; 0x004100E4, a case of 0x0040FAC4's switch; 0x00591550, powf's tail; 0x00692084, the
+  remainder's infinities and NaNs at 0x00691F88. Each is reached by nothing but branches from its owner: no call, and
+  no word in the image names it but 0x004100E4's, its owner's own jump table (0x0040FB98) and 0x0069E3E4, which sits in
+  a table of halfword pairs and only reads as its address. The audit named 0x0010E66C, 0x0010E96C, 0x0010EA08, 0x00114CB8 and 0x00692084 only
+  as short ends of their neighbors, or after the first fixes; they are the same shape.
+- **Hidden functions** become starts: 0x00104248 (nn::os's thread start, 7 callers; 0x00104244 before it is a 4-byte
+  function of its own, one `bl` to 0x002FFFC0, whose address 0x001041E4 stores), 0x00114A40 (a second fplib routine
+  after 0x001146F8's byte table) and 0x0044B0E0 (a class table word at 0x006F1A5C).
+- **Thumb functions** the start list lacked, 18 more, each after a return or an unconditional branch: 0x001000BC,
+  0x001002F4, 0x0010032E, 0x00100404, 0x00100448, 0x00100460, 0x0010047C, 0x001004D4, 0x001004F0, 0x00100542,
+  0x0010057A, 0x00100658, 0x00100A24, 0x00100A7A, 0x00100ABA, 0x003004F4, 0x003007D2 and 0x00300E40. Each is a Thumb
+  BL target, a veneer's target, named by a word, or has its address taken pc-relative (`ldr rN, [pc, ...]; add rN, pc`,
+  as vsnprintf at 0x00100150 does for its output callback 0x0010032E), except 0x00100448, a push right after a return.
+  REA-19's trace of the start-up found the first three as `blx r1` and `blx r2` targets; the rest came from the same
+  rules run over every Thumb function. Five more places follow a Thumb return with code that nothing found names
+  (0x0010008A, 0x001000A4, 0x00100532, 0x0010056A, 0x0010073C): not starts until something reaches them.
+
+The audit on the regenerated inventory gives 0 errors. Its notes stay: 16 starts reached only by a tail call, one entry
+sharing the next function's body (0x00691F28 into 0x00691F30), the functions that run on into the next, and 11 gaps,
+which are Thumb code read as ARM (the audit reads every row as ARM). Three more places are entered in the middle, from
+outside their function, and are not starts: 0x00110494, memclear's fill with a value in r2 (0x00110490 sets r2 to 0
+first), which mem_clr (0x001164F4) branches to at 0x00116504 and 0x0011651C; 0x00110570, inside the signed divide
+0x001104E4, which the unsigned one (0x00110710) branches to at 0x00110730; and 0x0010E704, memcpy's tail, now inside
+memcpy. The count is 26,067; the total size is unchanged.

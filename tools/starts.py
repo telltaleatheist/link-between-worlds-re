@@ -2,7 +2,9 @@
 its kind, and which functions run on into the next (shared/falls_into.tsv). docs/function-starts.md has the evidence.
 
 Kinds: "" an ARM function (the default), "thumb" a Thumb function, "veneer" an ARM-to-Thumb veneer the linker made
-(`add ip, pc, #n; bx ip`), "padding" a start upstream lists that is not code (a filler word before an aligned function).
+(`add ip, pc, #n; bx ip`), "padding" a start upstream lists that is not code (a filler word before an aligned function),
+"inside" a start upstream lists that is part of the function before it (a block only its own branches reach): load()
+leaves it out, so that function runs on over it.
 """
 import json
 import os
@@ -12,7 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import upstream_root  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-KINDS = ("arm", "thumb", "veneer", "padding")
+KINDS = ("arm", "thumb", "veneer", "padding", "inside")
 
 
 def our_starts(path=None):
@@ -29,11 +31,11 @@ def our_starts(path=None):
     return out
 
 
-def load():
-    """address -> kind for every start, sorted by address."""
+def load(ours=None):
+    """address -> kind for every start, sorted by address, without the "inside" ones."""
     kinds = {a: "" for a in json.load(open(upstream_root.up("funcs.json")))["starts"]}
-    kinds.update(our_starts())
-    return dict(sorted(kinds.items()))
+    kinds.update(our_starts(ours))
+    return dict(sorted((a, k) for a, k in kinds.items() if k != "inside"))
 
 
 def falls_into(path=None):

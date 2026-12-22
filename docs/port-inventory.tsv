@@ -5,7 +5,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0010004C	8	unmatched		unknown	no evidence					veneer	
 00100054	28	unmatched		unknown	no evidence					thumb	
 00100070	8	unmatched		unknown	no evidence					veneer	
-00100078	72	unmatched		unknown	no evidence					thumb	
+00100078	68	unmatched		unknown	no evidence					thumb	
+001000BC	4	unmatched		unknown	no evidence					thumb	
 001000C0	80	unmatched		unknown	no evidence					thumb	
 00100110	8	unmatched		unknown	no evidence					veneer	
 00100118	36	unmatched		unknown	no evidence					thumb	
@@ -17,10 +18,21 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0010024C	8	unmatched		unknown	no evidence					veneer	
 00100254	112	unmatched		unknown	no evidence					thumb	
 001002C4	8	unmatched		unknown	no evidence					veneer	
-001002CC	50	unmatched		unknown	no evidence					thumb	
+001002CC	40	unmatched		unknown	no evidence					thumb	
+001002F4	10	unmatched		unknown	no evidence					thumb	
 001002FE	38	unmatched		unknown	no evidence					thumb	
-00100324	28	unmatched		unknown	no evidence					thumb	
-00100340	928	unmatched		unknown	no evidence					thumb	
+00100324	10	unmatched		unknown	no evidence					thumb	
+0010032E	18	unmatched		unknown	no evidence					thumb	
+00100340	196	unmatched		unknown	no evidence					thumb	
+00100404	68	unmatched		unknown	no evidence					thumb	
+00100448	24	unmatched		unknown	no evidence					thumb	
+00100460	28	unmatched		unknown	no evidence					thumb	
+0010047C	88	unmatched		unknown	no evidence					thumb	
+001004D4	28	unmatched		unknown	no evidence					thumb	
+001004F0	82	unmatched		unknown	no evidence					thumb	
+00100542	56	unmatched		unknown	no evidence					thumb	
+0010057A	222	unmatched		unknown	no evidence					thumb	
+00100658	136	unmatched		unknown	no evidence					thumb	
 001006E0	28	unmatched		unknown	no evidence					thumb	
 001006FC	72	unmatched		unknown	no evidence					thumb	
 00100744	76	unmatched		unknown	no evidence					thumb	
@@ -38,10 +50,13 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00100974	8	unmatched		unknown	no evidence					veneer	
 0010097C	10	unmatched		unknown	no evidence					thumb	
 00100986	14	unmatched		unknown	no evidence					thumb	
-00100994	242	unmatched		unknown	no evidence					thumb	
+00100994	144	unmatched		unknown	no evidence					thumb	
+00100A24	86	unmatched		unknown	no evidence					thumb	
+00100A7A	12	unmatched		unknown	no evidence					thumb	
 00100A86	42	unmatched		unknown	no evidence					thumb	
 00100AB0	8	unmatched		unknown	no evidence					veneer	
-00100AB8	12	unmatched		unknown	no evidence					thumb	
+00100AB8	2	unmatched		unknown	no evidence					thumb	
+00100ABA	10	unmatched		unknown	no evidence					thumb	
 00100AC4	192	unmatched		unknown	no evidence						
 00100B84	4	honest	src/work8/lead/matched_1020/00100B84.cpp	unknown	no evidence				free		
 00100B88	8	unmatched		unknown	no evidence						
@@ -172,9 +187,10 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00103E9C	656	unmatched		unknown	no evidence	src/game/app/resource_root.cpp albw::ResourceRoot::ResourceRoot	startup_chain				
 0010412C	56	honest	src/work8/lead/matched_1020/0010412C.cpp	unknown	no evidence				casts		
 00104164	52	unmatched		sdk/system	sdk: albw-native area 'os-threads/sync'	src/game/sdk/os_sync.cpp nn::os::LightEvent::Initialize	startup_chain,startup_engine_prepare				
-00104198	76	honest	src/work8/lead/matched_1020/00104198.cpp	sdk/system	sandwich: 4 unlabelled between 00104164 and 00104368				casts		
-001041E4	96	hack	src/work7/ds1/func_001041E4.cpp	sdk/system	sandwich: 4 unlabelled between 00104164 and 00104368						
-00104244	244	unmatched		sdk/system	sandwich: 4 unlabelled between 00104164 and 00104368	src/game/sdk/ctr_host.cpp nn::os::StartThread, nn::os::KernelPriority	startup_chain,startup_tasks,startup_prepare_thread				
+00104198	76	honest	src/work8/lead/matched_1020/00104198.cpp	sdk/system	sandwich: 5 unlabelled between 00104164 and 00104368				casts		
+001041E4	96	hack	src/work7/ds1/func_001041E4.cpp	sdk/system	sandwich: 5 unlabelled between 00104164 and 00104368						
+00104244	4	unmatched		sdk/system	sandwich: 5 unlabelled between 00104164 and 00104368						
+00104248	240	unmatched		sdk/system	sandwich: 5 unlabelled between 00104164 and 00104368	src/game/sdk/ctr_host.cpp nn::os::StartThread, nn::os::KernelPriority	startup_chain,startup_tasks,startup_prepare_thread				
 00104338	48	honest	src/work7/gpt23/func_00104338.cpp	unknown	no evidence	src/game/sdk/ctr_host.cpp nn::os::Sleep	startup_main_loop		free		
 00104368	176	honest	src/work8/lead/matched_1020/00104368.c	sdk/system	string: cfg:u (1)	src/game/sdk/system_settings.h SystemSettings::stereoCamera; src/platform/system/console_settings.cpp ConsoleSettings::stereoCamera	startup_render_singleton,console_settings		layout		
 00104418	152	unmatched		sdk/system	sandwich: 3 unlabelled between 00104368 and 00104560						
@@ -510,14 +526,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0010E294	16	honest	src/work8/lead/matched_1020/0010E294.cpp	sdk/system	sdk: albw-native area 'os-threads/sync'	src/game/sead/thread.cpp ThreadMgr::getCurrentThread (a C++ thread_local)	native_objects_demo_queue34,startup_chain		casts		
 0010E2A4	268	honest	src/work8/lead/matched_1020/0010E2A4_replace_drafter_1211.cpp	engine	sdk: albw-native area 'os-memory/heap'	src/game/sead/heap.cpp sead::HeapMgr::findContainHeap	exp_heap_tree		layout		
 0010E3B0	20	honest	src/work7/gpt15/func_0010E3B0.cpp	crt/runtime	sdk: albw-native area 'crt/libc'				free		0010E3C4
-0010E3C4	352	unmatched		crt/runtime	sdk: albw-native area 'crt/libc'	src/game/common/mem_copy.cpp albw::mem_cpy	mem_cpy,startup_render_singleton				
-0010E524	172	unmatched		crt/runtime	sandwich: 3 unlabelled between 0010E3C4 and 0010E74C	src/game/common/mem_copy.cpp albw::mem_cpy	mem_cpy				
-0010E5D0	156	unmatched		crt/runtime	sandwich: 3 unlabelled between 0010E3C4 and 0010E74C	src/game/common/mem_copy.cpp albw::mem_cpy	mem_cpy				
-0010E66C	224	unmatched		crt/runtime	sandwich: 3 unlabelled between 0010E3C4 and 0010E74C	src/game/common/mem_copy.cpp albw::mem_cpy	mem_cpy				
-0010E74C	372	unmatched		crt/runtime	sdk: albw-native area 'crt/libc'						
-0010E8C0	172	unmatched		unknown	no evidence						
-0010E96C	156	unmatched		unknown	no evidence						
-0010EA08	224	unmatched		unknown	no evidence						
+0010E3C4	904	unmatched		crt/runtime	sdk: albw-native area 'crt/libc'	src/game/common/mem_copy.cpp albw::mem_cpy	mem_cpy,startup_render_singleton				
+0010E74C	924	unmatched		crt/runtime	sdk: albw-native area 'crt/libc'						
 0010EAE8	24	unmatched		unknown	no evidence	src/game/sdk/ctr_host.cpp nn::os::GetCurrentThreadId	startup_chain				
 0010EB00	348	unmatched		unknown	no evidence						
 0010EC5C	352	unmatched		unknown	no evidence						
@@ -639,10 +649,9 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0011466C	24	unmatched		crt/runtime	sandwich: 3 unlabelled between 00114608 and 001146F8	src/game/crt/float_to_s64.cpp float_bits_to_s64	hand_float_bits_to_s64_114608				
 00114684	12	honest	src/work8/opus_tiny/f114684.cpp	crt/runtime	sandwich: 3 unlabelled between 00114608 and 001146F8	src/work8/opus_tiny/f114684.cpp (upstream source, built natively)	upstream_crt_runtime_1,hand_float_bits_to_s64_114608		free		
 00114690	104	unmatched		crt/runtime	sandwich: 3 unlabelled between 00114608 and 001146F8						
-001146F8	1060	unmatched		crt/runtime	sdk: albw-native area 'crt/libc'						
-00114B1C	292	unmatched		crt/runtime	sdk: albw-native area 'crt/libc'						
-00114C40	120	unmatched		crt/runtime	sandwich: 2 unlabelled between 00114B1C and 00114D80						
-00114CB8	200	unmatched		crt/runtime	sandwich: 2 unlabelled between 00114B1C and 00114D80						
+001146F8	840	unmatched		crt/runtime	sdk: albw-native area 'crt/libc'						
+00114A40	220	unmatched		crt/runtime	sandwich: 1 unlabelled between 001146F8 and 00114B1C						
+00114B1C	612	unmatched		crt/runtime	sdk: albw-native area 'crt/libc'						
 00114D80	160	unmatched		crt/runtime	sdk: albw-native area 'crt/libc'						
 00114E20	84	unmatched		unknown	no evidence	src/game/crt/runtime_leaves.cpp normalize_mantissa	leaf_normalize_mantissa				
 00114E74	228	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/mtx_math.cpp albw::mtx34_multiply	leaf_ptr_multiply,effect_frame_update				
@@ -2414,8 +2423,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0013FE38	860	unmatched		unknown	no evidence						
 00140194	552	unmatched		unknown	no evidence						
 001403BC	656	unmatched		unknown	no evidence						
-0014064C	1044	unmatched		unknown	no evidence						
-00140A60	64	unmatched		unknown	no evidence						
+0014064C	1108	unmatched		unknown	no evidence						
 00140AA0	244	unmatched		unknown	no evidence						
 00140B94	592	unmatched		unknown	no evidence						
 00140DE4	132	honest	src/work8/lead/matched_1020/00140DE4_replace_retype.cpp	unknown	no evidence				layout		
@@ -8011,18 +8019,17 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002A6014	56	honest	src/work7/gpt17/func_002A6014.cpp	enemies	sandwich: 4 unlabelled between 002A5C14 and 002A6084				free		
 002A604C	56	honest	src/work7/gpt17/func_002A604C.cpp	enemies	sandwich: 4 unlabelled between 002A5C14 and 002A6084				free		
 002A6084	1764	unmatched		enemies	vtable: 1 labelled in its table(s) agree						
-002A6768	296	honest	src/work8/lead/matched_1020/002A6768.cpp	enemies	sandwich: 12 unlabelled between 002A6084 and 002A8BF4				free		
-002A6890	708	unmatched		enemies	sandwich: 12 unlabelled between 002A6084 and 002A8BF4						
-002A6B54	60	unmatched		enemies	sandwich: 12 unlabelled between 002A6084 and 002A8BF4						
-002A6B90	8	honest	src/work5/templater/gen/func_002A6B90.cpp	enemies	sandwich: 12 unlabelled between 002A6084 and 002A8BF4				layout		
-002A6B98	4	honest	src/work8/audit_reloc/fix/src/002A6B98.cpp	enemies	sandwich: 12 unlabelled between 002A6084 and 002A8BF4				free		
-002A6B9C	208	honest	src/work8/lead/matched_1020/002A6B9C.cpp	enemies	sandwich: 12 unlabelled between 002A6084 and 002A8BF4				free		
-002A6C6C	816	unmatched		enemies	sandwich: 12 unlabelled between 002A6084 and 002A8BF4						
-002A6F9C	704	unmatched		enemies	sandwich: 12 unlabelled between 002A6084 and 002A8BF4						
-002A725C	720	unmatched		enemies	sandwich: 12 unlabelled between 002A6084 and 002A8BF4						
-002A752C	4816	unmatched		enemies	sandwich: 12 unlabelled between 002A6084 and 002A8BF4						
-002A87FC	928	unmatched		enemies	sandwich: 12 unlabelled between 002A6084 and 002A8BF4						
-002A8B9C	88	unmatched		enemies	sandwich: 12 unlabelled between 002A6084 and 002A8BF4						
+002A6768	296	honest	src/work8/lead/matched_1020/002A6768.cpp	enemies	sandwich: 11 unlabelled between 002A6084 and 002A8BF4				free		
+002A6890	708	unmatched		enemies	sandwich: 11 unlabelled between 002A6084 and 002A8BF4						
+002A6B54	60	unmatched		enemies	sandwich: 11 unlabelled between 002A6084 and 002A8BF4						
+002A6B90	8	honest	src/work5/templater/gen/func_002A6B90.cpp	enemies	sandwich: 11 unlabelled between 002A6084 and 002A8BF4				layout		
+002A6B98	4	honest	src/work8/audit_reloc/fix/src/002A6B98.cpp	enemies	sandwich: 11 unlabelled between 002A6084 and 002A8BF4				free		
+002A6B9C	208	honest	src/work8/lead/matched_1020/002A6B9C.cpp	enemies	sandwich: 11 unlabelled between 002A6084 and 002A8BF4				free		
+002A6C6C	816	unmatched		enemies	sandwich: 11 unlabelled between 002A6084 and 002A8BF4						
+002A6F9C	704	unmatched		enemies	sandwich: 11 unlabelled between 002A6084 and 002A8BF4						
+002A725C	720	unmatched		enemies	sandwich: 11 unlabelled between 002A6084 and 002A8BF4						
+002A752C	5744	unmatched		enemies	sandwich: 11 unlabelled between 002A6084 and 002A8BF4						
+002A8B9C	88	unmatched		enemies	sandwich: 11 unlabelled between 002A6084 and 002A8BF4						
 002A8BF4	4	honest	src/work8/audit_reloc/fix/src/002A8BF4.cpp	enemies	vtable: 2 labelled in its table(s) agree				free		
 002A8BF8	592	unmatched		enemies	sandwich: 4 unlabelled between 002A8BF4 and 002A8F9C						
 002A8E48	104	unmatched		enemies	sandwich: 4 unlabelled between 002A8BF4 and 002A8F9C						
@@ -9319,30 +9326,33 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00300180	152	unmatched		unknown	no evidence	src/game/crt/runtime_leaves.cpp divide_u64_by_10	leaf_divide_u64_by_10				
 00300218	20	honest	src/work5/templater/gen/func_00300218.cpp	unknown	no evidence				layout		
 0030022C	320	unmatched		unknown	no evidence						
-0030036C	460	unmatched		unknown	no evidence					thumb	
+0030036C	392	unmatched		unknown	no evidence					thumb	
+003004F4	68	unmatched		unknown	no evidence					thumb	
 00300538	16	unmatched		unknown	no evidence					thumb	
 00300548	80	unmatched		unknown	no evidence						
 00300598	4	honest	src/work7/ds7/hid/tail4.cpp	unknown	no evidence	src/work7/ds7/hid/tail4.cpp (upstream source, built natively)	upstream_unknown_8		free		
 0030059C	388	unmatched		unknown	no evidence						
 00300720	48	unmatched		unknown	no evidence						
 00300750	48	unmatched		unknown	no evidence						
-00300780	492	unmatched		unknown	no evidence						
+00300780	82	unmatched		unknown	no evidence						
+003007D2	410	unmatched		unknown	no evidence					thumb	
 0030096C	632	unmatched		unknown	no evidence					thumb	
 00300BE4	136	unmatched		unknown	no evidence	src/game/graphics/scene_env.h albw::display::SwitchSceneEnv::SwitchSceneEnv	startup_asset_singleton,startup_render_setup,startup_root_prepare,startup_main_loop				
 00300C6C	92	honest	src/work8/lead/matched_1020/00300C6C_replace_flags_1128.c	unknown	no evidence				casts		
 00300CC8	356	unmatched		enemies	vtable: 28 labelled in its table(s) agree						
-00300E2C	30	unmatched		enemies	sandwich: 12 unlabelled between 00300CC8 and 003018BC						
-00300E4A	38	unmatched		enemies	sandwich: 12 unlabelled between 00300CC8 and 003018BC					thumb	
-00300E70	16	unmatched		enemies	sandwich: 12 unlabelled between 00300CC8 and 003018BC					thumb	
-00300E80	516	unmatched		enemies	sandwich: 12 unlabelled between 00300CC8 and 003018BC						
-00301084	64	unmatched		enemies	sandwich: 12 unlabelled between 00300CC8 and 003018BC					thumb	
-003010C4	12	honest	src/work8/lead/matched_1020/003010C4.c	enemies	sandwich: 12 unlabelled between 00300CC8 and 003018BC				free		
-003010D0	284	unmatched		enemies	sandwich: 12 unlabelled between 00300CC8 and 003018BC						
-003011EC	848	unmatched		enemies	sandwich: 12 unlabelled between 00300CC8 and 003018BC						
-0030153C	572	unmatched		enemies	sandwich: 12 unlabelled between 00300CC8 and 003018BC						
-00301778	172	honest	src/work8/lead/matched_1020/00301778_replace_pragma1126.cpp	enemies	sandwich: 12 unlabelled between 00300CC8 and 003018BC				layout		
-00301824	16	honest	src/work7/gpt17/func_00301824.cpp	enemies	sandwich: 12 unlabelled between 00300CC8 and 003018BC	src/work7/gpt17/func_00301824.cpp (upstream source, built natively)	upstream_enemies_5		free		
-00301834	136	unmatched		enemies	sandwich: 12 unlabelled between 00300CC8 and 003018BC						
+00300E2C	20	unmatched		enemies	sandwich-wide: 13 unlabelled between 00300CC8 and 003018BC						
+00300E40	10	unmatched		enemies	sandwich-wide: 13 unlabelled between 00300CC8 and 003018BC					thumb	
+00300E4A	38	unmatched		enemies	sandwich-wide: 13 unlabelled between 00300CC8 and 003018BC					thumb	
+00300E70	16	unmatched		enemies	sandwich-wide: 13 unlabelled between 00300CC8 and 003018BC					thumb	
+00300E80	516	unmatched		enemies	sandwich-wide: 13 unlabelled between 00300CC8 and 003018BC						
+00301084	64	unmatched		enemies	sandwich-wide: 13 unlabelled between 00300CC8 and 003018BC					thumb	
+003010C4	12	honest	src/work8/lead/matched_1020/003010C4.c	enemies	sandwich-wide: 13 unlabelled between 00300CC8 and 003018BC				free		
+003010D0	284	unmatched		enemies	sandwich-wide: 13 unlabelled between 00300CC8 and 003018BC						
+003011EC	848	unmatched		enemies	sandwich-wide: 13 unlabelled between 00300CC8 and 003018BC						
+0030153C	572	unmatched		enemies	sandwich-wide: 13 unlabelled between 00300CC8 and 003018BC						
+00301778	172	honest	src/work8/lead/matched_1020/00301778_replace_pragma1126.cpp	enemies	sandwich-wide: 13 unlabelled between 00300CC8 and 003018BC				layout		
+00301824	16	honest	src/work7/gpt17/func_00301824.cpp	enemies	sandwich-wide: 13 unlabelled between 00300CC8 and 003018BC	src/work7/gpt17/func_00301824.cpp (upstream source, built natively)	upstream_enemies_5		free		
+00301834	136	unmatched		enemies	sandwich-wide: 13 unlabelled between 00300CC8 and 003018BC						
 003018BC	136	honest	src/work8/lead/matched_1020/003018BC_replace_pragma1126.c	enemies	vtable: 32 labelled in its table(s) agree				free		
 00301944	140	unmatched		enemies	sandwich: 6 unlabelled between 003018BC and 00301CB0						
 003019D0	40	honest	src/work7/gpt16/func_001BCC28.cpp	enemies	sandwich: 6 unlabelled between 003018BC and 00301CB0				layout		
@@ -13331,8 +13341,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003EF244	184	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'						
 003EF2FC	32	honest	src/work8/lead/matched_1020/003EF2FC_replace_arity2.cpp	graphics-code	sandwich: 1 unlabelled between 003EF244 and 003EF31C				layout		
 003EF31C	1544	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'						
-003EF924	1772	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'						
-003F0010	112	unmatched		unknown	no evidence						
+003EF924	1884	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'						
 003F0080	1624	unmatched		unknown	no evidence						
 003F06D8	892	unmatched		unknown	no evidence						
 003F0A54	1892	unmatched		unknown	no evidence						
@@ -13531,8 +13540,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0040064C	68	unmatched		unknown	no evidence						
 00400690	140	honest	src/work8/lead/matched_1020/00400690.cpp	unknown	no evidence				layout		
 0040071C	44	honest	src/work7/gpt19/func_0040071C.cpp	unknown	no evidence				layout		
-00400748	384	unmatched		unknown	no evidence						
-004008C8	412	unmatched		unknown	no evidence						
+00400748	796	unmatched		unknown	no evidence						
 00400A64	80	honest	src/work7/ds5/func_00400A64.cpp	unknown	no evidence				free		
 00400AB4	460	unmatched		unknown	no evidence						
 00400C80	1096	unmatched		unknown	no evidence						
@@ -13846,8 +13854,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0040FA70	16	honest	src/work7/ds7/hid/mvnstm.cpp	unknown	no evidence	src/work7/ds7/hid/mvnstm.cpp (upstream source, built natively)	upstream_unknown_11		free		
 0040FA80	48	honest	src/work7/gpt27/func_0040FA80.cpp	unknown	no evidence				free		
 0040FAB0	20	honest	src/work8/lead/matched_1020/0040FAB0.c	unknown	no evidence				free		
-0040FAC4	1568	unmatched		unknown	no evidence						
-004100E4	340	unmatched		unknown	no evidence						
+0040FAC4	1908	unmatched		unknown	no evidence						
 00410238	36	honest	src/work7/gpt27/func_00410238.cpp	unknown	no evidence				free		
 0041025C	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_11		free		
 00410260	80	honest	src/work8/game_re2/float/barrier/pass/new/00410260.cpp	sound-lib	callers: all 2 callers are sound-lib				layout		
@@ -14977,7 +14984,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0044AEC8	200	honest	src/work8/lead/matched_1020/0044AEC8.cpp	game-ui	callers: all 5 callers are game-ui				free		
 0044AF90	4	honest	src/work7/ds7/hid/_bulk_00103c0c.cpp	unknown	no evidence	src/work7/ds7/hid/_bulk_00103c0c.cpp (upstream source, built natively)	upstream_unknown_13		free		
 0044AF94	84	honest	src/work8/lead/matched_1020/0044AF94_replace_flags_1128.c	unknown	no evidence				casts		0044AFE8
-0044AFE8	636	unmatched		unknown	no evidence						
+0044AFE8	248	unmatched		unknown	no evidence						
+0044B0E0	388	unmatched		unknown	no evidence						
 0044B264	412	honest	src/work8/lead/matched_1020/0044B264_replace_drafter_1211.cpp	unknown	no evidence				layout		
 0044B400	556	unmatched		game-ui	vtable: 9 labelled in its table(s) agree						
 0044B62C	300	honest	src/work8/LS4/func_0044B62C.cpp	game-ui	sandwich: 3 unlabelled between 0044B400 and 0044BB94				layout		
@@ -21688,8 +21696,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00590B1C	560	unmatched		unknown	no evidence						
 00590D4C	160	unmatched		unknown	no evidence	src/game/crt/runtime_leaves.cpp game_floorf	leaf_game_floorf				
 00590DEC	220	unmatched		unknown	no evidence	src/crt/arm_mathf.h albw_crt::fmodf	mathf_fmodf,effect_curve,effect_frame_matrices,effect_frame_update				
-00590EC8	1672	unmatched		unknown	no evidence	src/crt/arm_mathf.h albw_crt::powf	mathf_powf				
-00591550	236	unmatched		unknown	no evidence	src/crt/arm_mathf.h albw_crt::powf (its tail)	mathf_powf				
+00590EC8	1908	unmatched		unknown	no evidence	src/crt/arm_mathf.h albw_crt::powf	mathf_powf				
 0059163C	456	unmatched		unknown	no evidence	src/crt/arm_mathf.h albw_crt::sinf	mathf_sinf				
 00591804	432	unmatched		unknown	no evidence	src/crt/arm_mathf.h albw_crt::tanf	mathf_tanf				
 005919B4	16	honest	src/work8/opus_tiny/f5919B4.cpp	unknown	no evidence	src/work8/opus_tiny/f5919B4.cpp (upstream source, built natively)	upstream_unknown_18		free		
@@ -26055,8 +26062,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00691F18	16	unmatched		unknown	no evidence	src/game/crt/runtime_leaves.cpp float_bits_to_u32	leaf_float_bits_to_u32				
 00691F28	8	honest	src/work5/templater/gen/func_00691F28.cpp	unknown	no evidence				free		
 00691F30	88	unmatched		unknown	no evidence	src/game/crt/runtime_leaves.cpp s64_to_float_bits	leaf_s64_to_float_bits				
-00691F88	252	unmatched		unknown	no evidence	src/crt/arm_mathf.h albw_crt::mathf_detail::remainderBits	mathf_fmodf,effect_curve,effect_frame_matrices,effect_frame_update				
-00692084	44	unmatched		unknown	no evidence	src/crt/arm_mathf.h albw_crt::mathf_detail::remainderBits	mathf_fmodf				
+00691F88	296	unmatched		unknown	no evidence	src/crt/arm_mathf.h albw_crt::mathf_detail::remainderBits	mathf_fmodf,effect_curve,effect_frame_matrices,effect_frame_update				
 006920B0	72	unmatched		unknown	no evidence						
 006920F8	24	unmatched		unknown	no evidence						
 00692110	4	honest	src/work8/opus_tiny/f692110.cpp	unknown	no evidence	src/work8/opus_tiny/f692110.cpp (upstream source, built natively)	upstream_unknown_19		free		

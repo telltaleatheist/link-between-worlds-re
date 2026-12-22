@@ -27,8 +27,8 @@ import objects_run  # noqa: E402  (the condition test and the literal finder)
 ROOT = native.ROOT
 SIN, COS, TAN, POW, RRED, ATAN2, CLASSIFY = 0x0059163C, 0x005909A0, 0x00591804, 0x00590EC8, 0x005919C4, 0x0059069C, 0x0058FBFC
 ERRNO = 0x007A9140
-FMOD, REM, REM_SPECIAL, CASES = 0x00590DEC, 0x00691F88, 0x00692084, 0x00114D80
-SIZES = {SIN: 456, COS: 380, TAN: 432, RRED: 324, POW: 1672, 0x00591550: 236, FMOD: 220, REM: 252, REM_SPECIAL: 44,
+FMOD, REM, CASES = 0x00590DEC, 0x00691F88, 0x00114D80
+SIZES = {SIN: 456, COS: 380, TAN: 432, RRED: 324, POW: 1908, FMOD: 220, REM: 296,
          CASES: 160, ATAN2: 624, CLASSIFY: 44}   # docs/port-inventory.tsv
 SRC = ['src/crt/arm_mathf.h', 'src/crt/arm_mathf_tables.h', 'src/crt/arm_float.h', 'src/crt/arm_mul_fz.h', 'tests/assets/mathf_cli.cpp',
        'tests/native/quiet_faults.h', 'tests/differential/test_mathf.py']
@@ -239,7 +239,7 @@ def reduce_large(c):
 def powf(c):
     o = arm_original.original()
     ps = pow_pairs()
-    cover = Coverage(o, [POW, 0x00591550])
+    cover = Coverage(o, [POW])
     theirs = [original(o, POW, [x, y]) for x, y in ps]
     cover.check(c, 'powf', POW_WAIVE)
     compare(c, 'powf', ps, run_native(['pow %08x %08x' % p for p in ps]), theirs)
@@ -361,7 +361,7 @@ def fmodf(c):
     0x00692084 over 0x00114D80) called on its own, so an infinite x reaches it too."""
     o = arm_original.original()
     ps = fmod_pairs()
-    cover = Coverage(o, [FMOD, REM, REM_SPECIAL, CASES])
+    cover = Coverage(o, [FMOD, REM, CASES])
     theirs = [original(o, FMOD, [x, y]) for x, y in ps]
     rems = [(o.call(REM, [x, y])[0], 0) for x, y in ps]
     cover.check(c, 'fmodf', FMOD_WAIVE)

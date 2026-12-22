@@ -462,9 +462,13 @@ def _falls_into(c):
     with tempfile.TemporaryDirectory() as tmp:
         ours = os.path.join(tmp, 'our_starts.txt')
         open(ours, 'w').write('# a comment\n00100110 veneer add ip, pc, #1\n00100118 thumb 769 BLX\n00300548 arm a push\n'
-                              '00167E44 padding a filler word\n00400000 no kind word\n')
-        c.check(starts.our_starts(ours) == {0x100110: 'veneer', 0x100118: 'thumb', 0x300548: '', 0x167E44: 'padding', 0x400000: ''},
+                              '00167E44 padding a filler word\n00400000 no kind word\n0010E524 inside only memcpy reaches it\n')
+        c.check(starts.our_starts(ours) == {0x100110: 'veneer', 0x100118: 'thumb', 0x300548: '', 0x167E44: 'padding', 0x400000: '',
+                                            0x10E524: 'inside'},
                 'kinds read, ARM and a missing kind as empty: %s' % starts.our_starts(ours))
+        loaded = starts.load(ours)
+        c.check(0x10E524 not in loaded and 0x10E3C4 in loaded and loaded.get(0x100118) == 'thumb' and 0x400000 in loaded,
+                'load leaves an "inside" start out and keeps upstream\'s and the other kinds')
         fl = os.path.join(tmp, 'falls_into.tsv')
         open(fl, 'w').write('# generated\nfrom\tinto\n00407880\t0040789C\n')
         c.check(starts.falls_into(fl) == {0x407880: 0x40789C}, 'the pairs read past the comment and header')

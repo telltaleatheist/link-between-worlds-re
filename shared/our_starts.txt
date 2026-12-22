@@ -63,3 +63,42 @@
 00167E44 padding 0xFFFFFFFF after the return at 0x00167E40 and its pool, before an 8-aligned function; nothing loads or points to it
 0059F7E4 padding 0xFFFFFFFF after the return at 0x0059F7D8 and its pool, before an 8-aligned function; nothing loads or points to it
 005A8ACC padding 0xFFFFFFFF after the return at 0x005A8AC0 and its pool, before an 8-aligned function; nothing loads or points to it
+
+# ALBW-287: REA's audit-function-list (REA-13) and the Thumb entries REA-19's decoder found, each checked in the machine
+# code (docs/function-starts.md, "Wrong bounds").
+00104248 arm     push after 0x00104244's one bl to 0x002FFFC0; 7 BL callers (0x001015C0, 0x00102DBC, 0x003DCF3C, ...)
+00114A40 arm     a second fplib routine after 0x001146F8's byte table; BL from 0x00300744 and 0x00300774
+0044B0E0 arm     push after 0x0044AFE8's return; the class table word at 0x006F1A5C points to it
+0010E524 inside  memcpy (0x0010E3C4): only its bne at 0x0010E4B8 reaches it
+0010E5D0 inside  memcpy (0x0010E3C4): only the beq at 0x0010E52C reaches it
+0010E66C inside  memcpy (0x0010E3C4): only the bhi at 0x0010E530 reaches it; it ends with b 0x0010E704, memcpy's tail
+0010E8C0 inside  memmove (0x0010E74C): only its bne at 0x0010E854 reaches it
+0010E96C inside  memmove (0x0010E74C): only the beq at 0x0010E8C8 reaches it
+0010EA08 inside  memmove (0x0010E74C): only the bhi at 0x0010E8CC reaches it; it ends with b 0x0010EAA0, memmove's tail
+00114C40 inside  0x00114B1C: only its beq at 0x00114B44 reaches it (fplib: its registers are 0x00114B1C's)
+00114CB8 inside  0x00114B1C: only its beq at 0x00114B3C reaches it (fplib, the same)
+00140A60 inside  0x0014064C: only its 5 branches (0x001408CC to 0x001409BC) reach it, and it reads r4 unset
+002A87FC inside  0x002A752C: only its b at 0x002A872C reaches it, and it reads r4 unset
+003F0010 inside  0x003EF924: only its beq at 0x003EFF5C reaches it, and it reads r4 unset
+004008C8 inside  0x00400748: only its beq at 0x00400800 reaches it, and it reads r5 and r7 unset
+004100E4 inside  0x0040FAC4: a case of its switch at 0x0040FADC
+00591550 inside  powf (0x00590EC8): only its bhs at 0x005914B4 reaches it, and it pops what powf pushed
+00692084 inside  0x00691F88: only its beq at 0x00691F94 reaches it
+001000BC thumb   blx 0x002FFFC0 after the return at 0x001000B8; the word at 0x00100108 points to it
+001002F4 thumb   after the return at 0x001002F2; 0x001002FE takes its address pc-relative (0x0010030C)
+0010032E thumb   after the return at 0x0010032C; vsnprintf (0x0010013C) takes its address pc-relative (0x00100150)
+00100404 thumb   Thumb BL from 0x0010045A
+00100448 thumb   push {r4, lr} after the return at 0x00100446
+00100460 thumb   after the return at 0x0010045E; the veneer at 0x003C90E8 jumps to it
+0010047C thumb   Thumb BL from 0x001004EA
+001004D4 thumb   push after the branch at 0x001004D2; the veneer at 0x003C90F0 jumps to it
+001004F0 thumb   after the return at 0x001004EE; the veneer at 0x003C90E0 jumps to it
+00100542 thumb   after the branch at 0x00100540; the veneer at 0x003C90D8 jumps to it
+0010057A thumb   after the branch at 0x00100578; the veneer at 0x003C90D0 jumps to it
+00100658 thumb   Thumb BL from 0x003009B0
+00100A24 thumb   Thumb BL from 0x0010055C
+00100A7A thumb   Thumb BL from 0x00100ABE
+00100ABA thumb   after the return at 0x00100AB8; the words at 0x006A45B4 to 0x006A45C0 point to it
+003004F4 thumb   Thumb BL from 0x00100362 and 0x001003BC
+003007D2 thumb   after ARM 0x00300780's pool; Thumb BL from 0x003009E6, 0x00300A08 and 0x00300A48
+00300E40 thumb   after ARM 0x00300E2C's pool; 0x00300E4A takes its address pc-relative (0x00300E58)
