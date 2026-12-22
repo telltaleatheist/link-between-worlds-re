@@ -62,6 +62,7 @@ using albw::FileSelectScreens;
 
 inline std::string gLog;
 inline albw::TaskFileSelect* gTitle = nullptr;
+inline albw::TaskFileSelect* gMaking = nullptr;   // the last task to ask for the place behind
 inline bool gStopping = false;   // while a call runs: a stop answers with its name and line()
 inline sead::Heap* gBefore = nullptr;   // the current heap a stop leaves
 inline int gPlays = 0;           // the next stand-in screen's animation
@@ -127,6 +128,9 @@ Node* screen(uint32_t at, void* block) {
     return n;
 }
 
+// The title at work: the test's own, or the one the task manager is making.
+inline albw::TaskFileSelect* current() { return gTitle ? gTitle : gMaking; }
+
 inline void standIn() {
     albw::FileSelectParts& p = albw::gFileSelectParts;
     p.clearObject70A500 = [](albw::Object70A500* o) { log(0x004C8C3C, {o == albw::Object70A500::sInstance}); };
@@ -135,9 +139,9 @@ inline void standIn() {
         albw::Object00709DF8::sInstance = gHasWorld ? &world() : nullptr;
     };
     p.makeWorld = [](albw::Object00709DF8* w, sead::TaskMgr* m, albw::SceneTask1E3228* s) {
-        log(0x004EE6C8, {isWorld(w), m == s->taskMgr, s == gTitle});
+        log(0x004EE6C8, {isWorld(w), m == s->taskMgr, s == current()});
         if (w)
-            w->m14 = gTitle;
+            w->m14 = current();
         s->makeScene();
     };
     p.stepWorld = [](albw::Object00709DF8* w) { log(0x004EFB10, {isWorld(w)}); };
@@ -145,7 +149,7 @@ inline void standIn() {
     p.leaveEffects = [](albw::effect::EffectHolder* e) { log(0x002E4324, {e == albw::effect::EffectHolder::sInstance}); };
     p.leaveObject70A500 = [](albw::Object70A500* o) { log(0x004C90A4, {o == albw::Object70A500::sInstance}); };
     p.roomReached = [](albw::Object00709DF8* w, const albw::Room& r, int32_t a, int32_t b) {
-        log(0x004EF418, {isWorld(w), &r == &gTitle->roomE0, uint32_t(a), uint32_t(b)});
+        log(0x004EF418, {isWorld(w), &r == &current()->roomE0, uint32_t(a), uint32_t(b)});
         return gReached;
     };
     p.makeLogo = [](void* block) -> albw::TitleLogo* {
@@ -153,13 +157,14 @@ inline void standIn() {
         static_assert(sizeof(Logo) == sizeof(albw::TitleLogo));
         return new (block) Logo();
     };
-    p.finishLogo = [](albw::TitleLogo* l, bool now) { log(0x0025F9FC, {l == gTitle->logo, now}); };
+    p.finishLogo = [](albw::TitleLogo* l, bool now) { log(0x0025F9FC, {l == current()->logo, now}); };
     p.changeLogo = [](albw::TitleLogo* l, int8_t next) {
-        log(0x006600C4, {l == gTitle->logo, uint8_t(next)});
+        log(0x006600C4, {l == current()->logo, uint8_t(next)});
         l->state = next;
     };
     p.makeRoom = [](void* block, albw::TaskFileSelect* t) -> albw::FileSelectRoom* {
         log(0x0029C760, {sead::Heap::address3ds(block), p3(t)});
+        gMaking = t;
         static albw::StateMgr<albw::FileSelectRoom>::Func table[1] = {
             static_cast<albw::StateMgr<albw::FileSelectRoom>::Func>(&RoomBehind::execute)};
         auto* const r = new (block) RoomBehind();
@@ -170,15 +175,15 @@ inline void standIn() {
         return r;
     };
     p.setRoom = [](albw::FileSelectRoom* r, const albw::Room& at) {
-        log(0x0029C430, {r == gTitle->m138, &at == &gTitle->roomE0, uint8_t(at.kind), uint32_t(at.number), uint16_t(at.m08), uint8_t(at.m0A)});
+        log(0x0029C430, {r == current()->m138, &at == &current()->roomE0, uint8_t(at.kind), uint32_t(at.number), uint16_t(at.m08), uint8_t(at.m0A)});
     };
     p.enterScene = [](albw::TaskFileSelect* t) {
-        log(0x0029B930, {t == gTitle});
+        log(0x0029B930, {t == current()});
         t->albw::SceneTask1E3228::enterScene();
     };
-    p.stepCamera = [](albw::FileSelectCamera* c) { log(0x00122C78, {c == gTitle->camera, albw_f32_bits(c->m90)}); };
-    p.leaveCamera = [](albw::FileSelectCamera* c) { log(0x00122E08, {c == gTitle->camera}); };
-    p.fileSelect = [](albw::TaskFileSelect* t) { log(0x0029CC88, {t == gTitle}); };
+    p.stepCamera = [](albw::FileSelectCamera* c) { log(0x00122C78, {c == current()->camera, albw_f32_bits(c->m90)}); };
+    p.leaveCamera = [](albw::FileSelectCamera* c) { log(0x00122E08, {c == current()->camera}); };
+    p.fileSelect = [](albw::TaskFileSelect* t) { log(0x0029CC88, {t == current()}); };
     p.makeFiles = [](void* b) { return screen<albw::UiNode4B9A10>(0x0045BB5C, b); };
     p.makeFrame = [](void* b) { return screen<albw::UiNode4B9A10>(0x0045020C, b); };
     p.makeFile = [](void* b) { return screen<albw::UiNode4B9A10>(0x0045E644, b); };
@@ -437,7 +442,10 @@ bool op(const std::string& name, const std::vector<std::string>& words, X x0, se
     } else if (verb == "clear") {
         std::memset(save->entries, 0, sizeof save->entries);
     } else if (verb == "pass") {
-        albw::StreetPass::sInstance = x(0) ? &gPass : nullptr;
+        if (x(0) == 2)
+            albw::StreetPassMgr::sTakeShadows = [](const uint8_t* part) { gPass.takeShadows(part); };
+        else
+            albw::StreetPass::sInstance = x(0) ? &gPass : nullptr;
     } else if (verb == "make") {
         sead::TaskBase::MakeArg make;
         make.heaps[0] = heap;
@@ -459,12 +467,18 @@ bool op(const std::string& name, const std::vector<std::string>& words, X x0, se
         return true;
     } else if (verb == "patch") {
         patch(anim_ops::textOf(words.at(1)), anim_ops::textOf(words.at(2)), x(2));
+    } else if (verb == "take") {   // the title the task manager made
+        gTitle = gMaking;
+        answer = hx(p3(gTitle)) + "," + hx(gTitle->m60) + "," + hx(gTitle->state.current) + line();
+        gStopping = false;
+        return true;
     } else if (verb == "slot") {
         const bool had = FileSelectScreens::sInstance != nullptr;
         switch (x(0)) {
         case 0x10: t->pauseCalc(x(1) != 0); break;
         case 0x18: t->pauseTree(x(1) != 0); break;
         case 0x28: t->prepare(); break;
+        case 0x58: t->slot58(); break;
         case 0x50: gLog += ";" + hx(t->getMethodTreeNode(int32_t(x(1))) ? 1 : 0); break;
         case 0x60: t->enterScene(); break;
         case 0x64: t->calcScene(); break;

@@ -237,6 +237,14 @@ struct UiNode1B6E04 : UiNode232540 {
 // it is given.
 struct UiNode4B9A10 : UiNode1B6E04 {
     UiNode4B9A10(uint8_t m70_, uint32_t address3ds);
+    // 0x004B9AA0, which the disposer's destructor (0x004B9A98) runs on into: out of the open menus and out of the
+    // interface's list, then the disposer's own. A heap destroys the node through it.
+    struct Disposer : sead::IDisposer {
+        Disposer(UiNode4B9A10* node_, uint32_t address3ds)
+            : IDisposer(nullptr, HeapNullOption::CurrentHeap, address3ds), node(node_) {}
+        ~Disposer() override;
+        UiNode4B9A10* node;
+    };
     void update() override;   // 0x004B9288
     void step() override;     // 0x004B99AC
     void draw(UiTextDrawer& drawer, Object70B800Matrices& info) override;   // 0x004B98C8: its own, then the nodes' under it
@@ -246,7 +254,7 @@ struct UiNode4B9A10 : UiNode1B6E04 {
     // slot +0x48: run in place of the menus' own input when flag 0x80 is clear (not ported)
     virtual void slot48();   // 0x004B9704
 
-    sead::IDisposer disposer;                 // +0x38 (0x0010DA7C with no heap and option 3)
+    Disposer disposer;                        // +0x38 (0x0010DA7C with no heap and option 3)
     sead::OffsetList m48;                     // +0x48: its offset 4
     sead::OffsetList m58;                     // +0x58: its offset 0x18: their input objects
     uint32_t m68 = 2;                         // +0x68: 4 its inputs can be touched
@@ -360,6 +368,8 @@ public:
     void stepNodes();
     // 0x0012ED94, before the drawing: the same for the nodes of order 8 and 0x10.
     void stepLateNodes();
+    // 0x0012ED38: `node` taken out of the list at +0xE10; nothing when it isn't in it.
+    void removeNode(const UiNode* node);
     // 0x0012ED04: `node` put last in the list at +0xE10 when there is room, then the list sorted by each node's +0x0F,
     // highest first (0x0048C258 with 0x0060B5C4).
     void addNode(UiNode* node);

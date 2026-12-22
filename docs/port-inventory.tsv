@@ -2196,7 +2196,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0012EA48	444	unmatched		unknown	no evidence						
 0012EC04	256	honest	src/work8/lead/matched_1020/0012EC04.c	unknown	no evidence				layout		
 0012ED04	52	honest	src/work7/gpt15/variants/0012ED04/v1.cpp	unknown	no evidence	src/game/common/object_0070b800.cpp Object70B800::addNode	startup_game_ui_setup		layout		
-0012ED38	92	unmatched		unknown	no evidence						
+0012ED38	92	unmatched		unknown	no evidence	src/game/common/object_0070b800.cpp albw::Object70B800::removeNode	startup_scene_change				
 0012ED94	340	unmatched		unknown	no evidence	src/game/common/object_0070b800.cpp Object70B800::stepLateNodes	startup_layout_frame				
 0012EEE8	328	unmatched		unknown	no evidence	src/game/common/object_0070b800.cpp albw::Object70B800::Object70B800	startup_game_ui				
 0012F030	80	honest	src/work7/gpt23/func_0012F030.cpp	unknown	no evidence				layout		
@@ -2740,7 +2740,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0015287C	396	unmatched		enemies	sandwich-wide: 35 unlabelled between 00151870 and 0015375C						
 00152A08	356	unmatched		enemies	sandwich-wide: 35 unlabelled between 00151870 and 0015375C						
 00152B6C	328	unmatched		enemies	sandwich-wide: 35 unlabelled between 00151870 and 0015375C	src/game/app/streetpass.cpp albw::StreetPassReceiver::StreetPassReceiver	startup_first_scene_slots				
-00152CB4	32	honest	src/work8/lead/matched_1020/00152CB4_replace_prov1.cpp	enemies	sandwich-wide: 35 unlabelled between 00151870 and 0015375C				layout		
+00152CB4	32	honest	src/work8/lead/matched_1020/00152CB4_replace_prov1.cpp	enemies	sandwich-wide: 35 unlabelled between 00151870 and 0015375C	src/game/app/streetpass.h albw::StreetPassReceiver::~StreetPassReceiver	startup_scene_change		layout		
 00152CD4	108	no_source		enemies	sandwich-wide: 35 unlabelled between 00151870 and 0015375C						
 00152D40	584	unmatched		enemies	sandwich-wide: 35 unlabelled between 00151870 and 0015375C						
 00152F88	8	honest	src/work5/agent8/func_002009A0.cpp	enemies	sandwich-wide: 35 unlabelled between 00151870 and 0015375C				free		
@@ -3074,7 +3074,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00166488	68	honest	src/work7/gpt16/func_00166488.cpp	unknown	no evidence	src/game/common/ui_input.cpp albw::Object70B850::restartFor	startup_calc_input		layout		
 001664CC	160	honest	src/work8/lead/matched_1020/001664CC.cpp	unknown	no evidence	src/game/common/object_0070b850.cpp Object70B850::createInstance	startup_e_singletons		layout		
 0016656C	180	honest	src/work8/lead/matched_1020/0016656C_replace_drafter_1211.cpp	unknown	no evidence				layout		
-00166620	204	honest	src/work8/lead/matched_1020/00166620_replace_drafter_1211.cpp	unknown	no evidence				layout		
+00166620	204	honest	src/work8/lead/matched_1020/00166620_replace_drafter_1211.cpp	unknown	no evidence	src/game/common/object_0070b850.cpp albw::Object70B850::remove	startup_scene_change		layout		
 001666EC	52	honest	src/work7/gpt16/func_001666EC.cpp	unknown	no evidence	src/game/common/object_0070b850.cpp Object70B850::deleteSingleton_			layout		
 00166720	1248	unmatched		unknown	no evidence	src/game/common/ui_input.cpp albw::Object70B850::step	startup_calc_input				
 00166C00	32	honest	src/work7/gpt16/func_00166C00.cpp	game-ui	callers: all 37 callers are game-ui	src/work7/gpt16/func_00166C00.cpp (upstream source, built natively)	upstream_game_ui_1		free		
@@ -7775,7 +7775,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00297950	36	honest	src/work7/gpt25/best/func_00297950.cpp	unknown	no evidence	src/game/sound/sound_entries.cpp SoundSystem::listEntry	startup_sound_commands		layout		
 00297974	144	honest	src/work7/ds3/func_00297974.cpp	unknown	no evidence				layout		
 00297A04	120	unmatched		enemies	callers: all 4 callers are enemies	src/game/app/streetpass.cpp albw::CrossThread::CrossThread	startup_first_scene_slots				
-00297A7C	92	honest	src/work8/lead/matched_1020/00297A7C_replace_pragma1126.c	unknown	no evidence				layout		
+00297A7C	92	honest	src/work8/lead/matched_1020/00297A7C_replace_pragma1126.c	unknown	no evidence	src/game/app/streetpass.cpp albw::CrossThread::~CrossThread	startup_scene_change		layout		
 00297AD8	364	honest	src/work8/lead/matched_1020/00297AD8_replace_drafter_1211.cpp	unknown	no evidence	src/game/app/engine_singleton.cpp albw::BootLocale::readSystemSettings	startup_engine_prepare		layout		
 00297C44	484	unmatched		unknown	no evidence	src/game/app/engine_singleton.cpp albw::BootLocale::BootLocale	startup_boot				
 00297E28	1020	unmatched		unknown	no evidence						
@@ -7938,7 +7938,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0029FAA4	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/game/common/camera_area.cpp albw::CameraArea::forget	camera_hold		free		
 0029FAA8	12	honest	src/work5/templater/gen/func_0029FAA8.cpp	unknown	no evidence	src/game/common/camera_area.cpp albw::CameraArea::holdMove	camera_hold		layout		
 0029FAB4	220	unmatched		unknown	no evidence	src/game/app/streetpass.cpp albw::StreetPass::createInstance	startup_first_scene_slots				
-0029FB90	52	honest	src/work8/lead/matched_1020/0029FB90_replace_prov1.cpp	unknown	no evidence				layout		
+0029FB90	52	honest	src/work8/lead/matched_1020/0029FB90_replace_prov1.cpp	unknown	no evidence	src/game/app/streetpass.cpp albw::StreetPass::deleteSingleton_	startup_scene_change		layout		
 0029FBC4	24	honest	src/work5/lead/dtors/func_0029FBC4.cpp	unknown	no evidence				layout		
 0029FBDC	2264	unmatched		unknown	no evidence						
 002A04B4	528	unmatched		unknown	no evidence						
@@ -8884,7 +8884,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002DF790	124	honest	src/work8/lead/matched_1020/002DF790.cpp	unknown	no evidence	src/game/common/message_window.cpp SystemMessage::createInstance	startup_message_window		layout		
 002DF80C	120	honest	src/work8/lead/matched_1020/002DF80C.cpp	unknown	no evidence				layout		
 002DF884	120	honest	src/work8/lead/matched_1020/002DF884.cpp	unknown	no evidence				layout		
-002DF8FC	80	honest	src/work7/gpt15/variants/0012E744/v0.cpp	unknown	no evidence				layout		
+002DF8FC	80	honest	src/work7/gpt15/variants/0012E744/v0.cpp	unknown	no evidence	src/game/common/message_window.cpp albw::SystemMessage::deleteSingleton_	startup_scene_change		layout		
 002DF94C	120	honest	src/work8/lead/matched_1020/002DF94C.cpp	unknown	no evidence				layout		
 002DF9C4	120	honest	src/work8/lead/matched_1020/002DF9C4.cpp	unknown	no evidence				layout		
 002DFA3C	128	honest	src/work8/lead/matched_1020/002DFA3C.cpp	unknown	no evidence				layout		
@@ -11107,7 +11107,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0037B254	100	honest	src/work8/lead/matched_1020/0037B254_replace_weak2tmpl_1127.cpp	unknown	no evidence				layout		
 0037B2B8	88	no_source		unknown	no evidence	src/game/common/scene_tasks.cpp albw::TaskFileFormatCheck::executeWait	startup_first_scene_start				
 0037B310	1284	unmatched		unknown	no evidence	src/game/common/scene_tasks.cpp albw::TaskFileFormatCheck::TaskFileFormatCheck	startup_first_scene				
-0037B814	4	honest	src/work8/audit_reloc/fix/src/0037B814.cpp	unknown	no evidence				free		
+0037B814	4	honest	src/work8/audit_reloc/fix/src/0037B814.cpp	unknown	no evidence	src/game/common/scene_tasks.h albw::TaskFileFormatCheck (its default destructor)	startup_scene_change		free		
 0037B818	72	honest	src/work8/F1/gen21/a_named.cpp	unknown	no evidence				casts		
 0037B860	96	honest	src/work8/sol2/session3/0037B860.cpp	game-ui	vtable: 51 labelled in its table(s) agree				layout		
 0037B8C0	244	unmatched		game-ui	vtable: 45 labelled in its table(s) agree						
@@ -12643,9 +12643,9 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003D0C84	144	unmatched		sdk/system	sandwich: 10 unlabelled between 003D0710 and 003D0ECC						
 003D0D14	132	unmatched		sdk/system	sandwich: 10 unlabelled between 003D0710 and 003D0ECC						
 003D0D98	120	unmatched		sdk/system	sandwich: 10 unlabelled between 003D0710 and 003D0ECC						
-003D0E10	188	unmatched		sdk/system	sandwich: 10 unlabelled between 003D0710 and 003D0ECC						
+003D0E10	188	unmatched		sdk/system	sandwich: 10 unlabelled between 003D0710 and 003D0ECC	src/game/app/streetpass.cpp albw::CecBox::~CecBox	startup_scene_change				
 003D0ECC	216	unmatched		sdk/system	sdk: albw-native area 'system-other'	src/game/app/streetpass.cpp albw::CecBox::CecBox	startup_first_scene_slots				
-003D0FA4	36	honest	src/work7/gpt18/func_003D0FA4.cpp	sdk/system	sdk: albw-native area 'system-other'				free		
+003D0FA4	36	honest	src/work7/gpt18/func_003D0FA4.cpp	sdk/system	sdk: albw-native area 'system-other'	src/game/app/streetpass.cpp albw::CecBox::~CecBox	startup_scene_change		free		
 003D0FC8	16	honest	src/work8/lead/matched_1020/003D0FC8.c	sdk/system	sandwich: 6 unlabelled between 003D0FA4 and 003D1168	src/work8/lead/matched_1020/003D0FC8.c (upstream source, built natively)	upstream_sdk_system_1		free		
 003D0FD8	16	honest	src/work5/templater/gen/func_003D0FD8.cpp	sdk/system	sandwich: 6 unlabelled between 003D0FA4 and 003D1168	src/work5/templater/gen/func_003D0FD8.cpp (upstream source, built natively)	upstream_sdk_system_1		free		
 003D0FE8	96	unmatched		sdk/system	sandwich: 6 unlabelled between 003D0FA4 and 003D1168						
@@ -14858,7 +14858,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004412DC	84	honest	src/work7/ds5/func_004412DC.cpp	game-ui	vtable: 66 labelled in its table(s) agree				layout		
 00441330	1508	unmatched		game-ui	sandwich: 2 unlabelled between 004412DC and 0044191C	src/game/common/message_window.cpp MessageWindowBase::MessageWindowBase	startup_message_window				
 00441914	8	honest	src/work8/lead/matched_1020/00441914.cpp	game-ui	sandwich: 2 unlabelled between 004412DC and 0044191C				layout		0044191C
-0044191C	24	honest	src/work7/gpt19/func_0044191C.cpp	game-ui	vtable: 13 labelled in its table(s) agree				layout		
+0044191C	24	honest	src/work7/gpt19/func_0044191C.cpp	game-ui	vtable: 13 labelled in its table(s) agree	src/game/common/object_0070b800.cpp albw::UiNode4B9A10::Disposer::~Disposer	startup_scene_change		layout		
 00441934	468	unmatched		game-ui	string: T_GmOvr_00 (1)						
 00441B08	40	honest	src/work8/lead/matched_1020/00441B08.cpp	game-ui	sandwich: 1 unlabelled between 00441934 and 00441B30				layout		
 00441B30	120	honest	src/work7/ds5/func_pmf_9c.cpp	game-ui	vtable: 10 labelled in its table(s) agree				layout		
@@ -17005,7 +17005,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004B99AC	100	honest	src/work8/lead/matched_1020/004B99AC.cpp	game-ui	vtable: 527 labelled in its table(s) agree	src/game/common/layout_holder.cpp UiNode4B9A10::step	startup_layout_nodes		layout		
 004B9A10	136	unmatched		unknown	no evidence	src/game/common/object_0070b800.cpp albw::UiNode4B9A10::UiNode4B9A10	startup_game_ui				
 004B9A98	8	honest	src/work8/lead/matched_1020/004B9A98.cpp	game-ui	sandwich: 2 unlabelled between 004B99AC and 004B9AA0				layout		004B9AA0
-004B9AA0	84	honest	src/work8/nm3/v_4b9a_base.cpp	game-ui	vtable: 13 labelled in its table(s) agree				layout		
+004B9AA0	84	honest	src/work8/nm3/v_4b9a_base.cpp	game-ui	vtable: 13 labelled in its table(s) agree	src/game/common/object_0070b800.cpp albw::UiNode4B9A10::Disposer::~Disposer	startup_scene_change		layout		
 004B9AF4	36	honest	src/work7/gpt28/func_004B9AF4.cpp	unknown	no evidence				layout		
 004B9B18	660	unmatched		enemies	vtable: 7 labelled in its table(s) agree						
 004B9DAC	364	honest	src/work8/lead/matched_1020/004B9DAC_replace_audit_1210.cpp	enemies	sandwich: 6 unlabelled between 004B9B18 and 004BA6BC				layout		
@@ -21511,7 +21511,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0058E8D8	64	unmatched		unknown	no evidence						
 0058E918	56	honest	src/work8/lead/matched_1020/0058E918_replace_pragma1126.c	unknown	no evidence				casts		
 0058E950	16	honest	src/work7/gpt21/func_0058E950.cpp	unknown	no evidence				layout		
-0058E960	40	honest	src/work7/gpt29/func_0058E960.cpp	unknown	no evidence				layout		
+0058E960	40	honest	src/work7/gpt29/func_0058E960.cpp	unknown	no evidence	src/game/layout/text_box.h GameTagProcessor (its disposer's own destructor)	startup_scene_change		layout		
 0058E988	20	honest	src/work7/gpt21/func_0058E988.cpp	unknown	no evidence				layout		
 0058E99C	84	honest	src/work8/lead/matched_1020/0058E99C.cpp	unknown	no evidence	src/game/sound/sound_3d.cpp albw::sound::SoundAmbient3D::setInfo	sound_ambient		free		
 0058E9F0	112	honest	src/work8/sol1/0058E9F0.cpp	unknown	no evidence				layout		
@@ -21575,7 +21575,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0058ED78	8	honest	src/work8/audit_reloc/fix/src/0058ED78.cpp	unknown	no evidence				layout		
 0058ED80	8	honest	src/work8/audit_reloc/fix/src/0058ED80.cpp	unknown	no evidence				layout		
 0058ED88	24	honest	src/work7/gpt21/func_0058ED88.cpp	unknown	no evidence				layout		
-0058EDA0	24	honest	src/work7/gpt21/func_0058EDA0.cpp	unknown	no evidence				layout		
+0058EDA0	24	honest	src/work7/gpt21/func_0058EDA0.cpp	unknown	no evidence	src/game/common/object_0070b800.cpp albw::UiNode4B9A10::Disposer::~Disposer	startup_scene_change		layout		
 0058EDB8	8	honest	src/work8/audit_reloc/fix/src/0058EDB8.cpp	unknown	no evidence				layout		
 0058EDC0	8	honest	src/work8/audit_reloc/fix/src/0058EDC0.cpp	unknown	no evidence				layout		
 0058EDC8	8	honest	src/work8/audit_reloc/fix/src/0058EDC8.cpp	unknown	no evidence				layout		

@@ -58,6 +58,18 @@ tests/objects/first_ops.h has ours.
   'rztext w u...'    a default Shadow Link's name (w 0, 0x003706B0) or comment (1, 0x00370608) set to units u (n in the high half:
                      n of them)
   'rzbox d'          the SDK's message box made (0x003D0ECC), deferred when d is 1
+  'rzbye'            the scene is about to go: nothing looks at it from here on
+  'rzleft'           what a scene leaves: the StreetPass object's and the messages' words, the open menus and the interface's nodes, the
+                     resource root, the trees, and every heap
+  'rzdrop l n p'     the window taken out of the open menus (l 0, 0x00166620) or of the interface's list (1, 0x0012ED38), the list made
+                     up for it: n entries, the window at place p (- not in it); then the list as it was
+  'rzother m'        the StreetPass object (0) or the messages (1) with another disposer than the one the game knows of
+  'rzwgone n'        the window's disposer called as its heap does (0x0058EDA0), with the object of the open menus (1) or the
+                     interface (2) gone, or both there (0): what is left; at a stop only its name
+  'rzcross w'        the StreetPass object's own thread: start, quit, wait, gone (its destructor 0x00297A7C), or its
+                     state said to be n (as n): its state then, and the messages in its queue
+  'rzboxgone o a f g'   a message box destroyed (0x003D0FA4): open (o), asked for (a), the SDK's two flags (f, g): how often it was
+                     closed (0x003CFDB4, answered), then its words
   'rzrel i n'        0x0019AA9C, the third wrapper's held buttons 0xFFF before it
 
 The scene's ops answer with state(); a stop leaves its name and the state it was reached with.
@@ -72,7 +84,7 @@ import startup_scene
 
 OPS = ('rzinit', 'rzframe', 'rzput', 'rzslot', 'rzexec', 'rzto', 'rzstate', 'rznext', 'rzask', 'rzfrom', 'rzsame', 'rzone', 'rzkind', 'rzself', 'rzeff', 'rzfind',
        'rzown', 'rzroot', 'rzstreet', 'rztext', 'rzbox', 'rzrel', 'rzwin', 'rzplace', 'rzwex', 'rzwto', 'rzwslot', 'rzwstep', 'rzwhold',
-       'rzwchild', 'rzwtext', 'rzwdraw', 'rzwbase', 'rzwinput', 'rzwpart', 'rzattach')
+       'rzwchild', 'rzwtext', 'rzwdraw', 'rzwbase', 'rzwinput', 'rzwpart', 'rzattach', 'rzbye', 'rzleft', 'rzdrop', 'rzcross', 'rzboxgone', 'rzother', 'rzwgone')
 SCENES = (0x00688340, 0x00688308, 0x00688378, 0x00688254, 0x00688458, 0x0068821C)
 AT = arm_original.HEAP + 0x6F800   # the made-up object (0x80 bytes), an argument (0x80), two classes, a box, texts
 OBJECT, ARG, CLASS_A, CLASS_B, LINK, TEXT = AT, AT + 0x80, AT + 0x100, AT + 0x110, AT + 0x120, AT + 0x180
@@ -91,6 +103,9 @@ CEC_FLAGS, CEC_OWN = (0x00714928, 0x0071589C), 0x00714933
 MESSAGE, MAKE_MESSAGE, MAKE_MESSAGE_WINDOW, MAKE_WINDOW = 0x00714248, 0x002DF790, 0x004B9930, 0x00488234
 CHANGE_BUTTON, CHANGE_BASE, HOLD, MAKE_ICON = 0x0066C19C, 0x0066C748, 0x002313DC, 0x00254EFC
 ATTACH, REMOVE_CHILD, APPEND_CHILD = 0x00168100, 0x003FF904, 0x003FF898
+STACK, UI, LEAVE_STACK, LEAVE_UI = 0x0070B850, 0x0070B800, 0x00166620, 0x0012ED38
+BOX_GONE, BOX_CLOSE, BOX_OPEN, BOX_LOCKS_INIT = 0x003D0FA4, 0x003CFDB4, 0x00714930, 0x005CB510
+OTHERS = arm_original.HEAP + 0x6F700   # 0x40 addresses for a list's other entries: nothing reads them
 MAKE_BASE, MAKE_INPUT_OBJECT, SET_UP_INPUT = 0x00441330, 0x002C0294, 0x002C00D4
 MAKE_TEXT, ADD_CHILD, ANIM_FRAME = 0x0017A520, 0x004B948C, 0x10   # the frame in an animation's transform
 PLACE_TEXT, FIND_PANE, NEW, SAFE_STRING, TEXT_BOX = 0x00487AFC, 0x005229AC, 0x0010BAB4, 0x006F5988, 0x00405AE0
@@ -173,6 +188,13 @@ class FirstOps:
             out += ';' + self._region(u(v + 0x10 * i)) + ',' + self._region(u(v + 0x10 * i + 4))
         g = u(ALLOCATOR)
         return out + ';%x,%x' % (u(g + 0x20), u(g + 0x24))
+
+    def left(self):
+        u, b = self.o.u32, self.b
+        out = '%x,%x,%x,%x' % (u(STREET), u(STREET + 4) != 0, u(MESSAGE), u(MESSAGE + 4) != 0)
+        nodes = lambda a: ';%x' % u(a) + ''.join(',%x' % u(u(a + 8) + 4 * i) for i in range(u(a)))
+        out += nodes(u(STACK) + 0x18) + ',%x' % b(u(STACK) + 0xA5) + nodes(u(UI) + 0xE10)
+        return out + ';' + self.root_state() + ';' + self.r._trees()
 
     def _window_made(self, make):
         """`make` in the task's heap, the blocks it made; and past each text box's empty text zeros, as ours has: the
@@ -477,6 +499,7 @@ class FirstOps:
         none = ([], False)
         if kind == 'rzinit':
             o.call(TEXTS_INIT, [])
+            o.call(BOX_LOCKS_INIT, [])   # the locks the message box is destroyed under
             return ('-',) + none
         if kind == 'rzframe':
             tm = self.r._tm()
@@ -496,6 +519,62 @@ class FirstOps:
                     o.stop_line = ('%s;%s' % (e, self.state()), '')
                 raise
             return ('%s;%x' % (self.state(), self.r.scene),) + none
+        if kind == 'rzbye':
+            self.r.scene = 0
+            return ('-',) + none
+        if kind == 'rzleft':
+            return self.left(), [o.root()], False
+        if kind == 'rzdrop':
+            node = u(u(MESSAGE) + 0x14)
+            stack, n = u(STACK), x(1)
+            a = u(UI) + 0xE10 if x(0) else stack + 0x18
+            kept = o.o.read(a, 4), o.o.read(u(a + 8), 4 * u(a + 4))
+            o.put(a, n)
+            for i in range(n):
+                o.put(u(a + 8) + 4 * i, node if words[2] != '-' and i == x(2) else OTHERS + i)
+            o.o.write(stack + 0xA5, b'\0')
+            o.call(LEAVE_UI if x(0) else LEAVE_STACK, [u(UI) if x(0) else stack, node])
+            entries = [u(u(a + 8) + 4 * i) for i in range(u(a))]
+            out = '%x,%x' % (u(a), self.b(stack + 0xA5)) + ''.join(',n' if e == node else ',%x' % (e - OTHERS) for e in entries)
+            o.o.write(a, kept[0])
+            o.o.write(u(a + 8), kept[1])
+            return (out,) + none
+        if kind == 'rzother':
+            o.put((MESSAGE if x(0) else STREET) + 4, 0)
+            return ('-',) + none
+        if kind == 'rzwgone':
+            disposer = u(u(MESSAGE) + 0x14) + 0x38
+            if x(0):
+                o.put(STACK if x(0) == 1 else UI, 0)
+            o.call(u(u(disposer)), [disposer])
+            return (self.left(),) + none
+        if kind == 'rzcross':
+            t = u(u(u(STREET) + 0x514) + 0xDF4)
+            if words[0] == 'as':
+                o.put(t + 0x78, x(1))
+                return ('%x,%x' % (u(t + 0x78), u(t + 0x48)),) + none
+            at, a = {'start': (0x14, []), 'quit': (0x18, [0]), 'wait': (0x1C, []), 'gone': (0, [])}[words[0]]
+            o.call(u(u(t) + at), [t] + a, budget=BUDGET)
+            return ('%x,%x' % (u(t + 0x78), u(t + 0x48)),) + none
+        if kind == 'rzboxgone':
+            from unicorn import UC_HOOK_CODE
+            o.o.write(BOX, bytes(0x8C0))
+            o.call(MAKE_BOX, [BOX, 1])
+            o.put(BOX + 4, 0xEC300 if x(0) else 0)
+            o.o.write(BOX + 8, bytes([x(1)]))
+            o.o.write(BOX_OPEN, bytes([x(0), x(0)]))
+            o.o.write(CEC_OWN, bytes([x(2), x(3)]))
+            closes = []
+
+            def close(uc, pc, size, user):
+                closes.append(o.reg(1))
+                o.uc.reg_write(o.A.UC_ARM_REG_PC, o.uc.reg_read(o.A.UC_ARM_REG_LR))
+            h = o.uc.hook_add(UC_HOOK_CODE, close, None, BOX_CLOSE, BOX_CLOSE)
+            o.call(BOX_GONE, [BOX], budget=BUDGET)
+            o.uc.hook_del(h)
+            out = '%x,%x,%x,%x,%x' % (len(closes), u(BOX + 4), self.b(BOX + 8), self.b(CEC_OWN), self.b(CEC_OWN + 1))
+            o.o.write(BOX_OPEN, bytes(2))
+            return (out,) + none
         if kind == 'rzattach':
             if x(0):
                 o.call(PUSH_BACK_CHILD, [self.r.root_tasks[0] + 0x10, t + 0x10])

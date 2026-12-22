@@ -40,6 +40,10 @@ struct CecBox {
     // 0x003D0ECC: closed; without `deferred`, the box's own sizes written and the service asked for as well (0x003CEACC,
     // then 0x003D0FD8): +0x09 says whether it is there. The game always defers.
     explicit CecBox(bool deferred);
+    // 0x003D0FA4, with 0x003D0E10: closed when it is open.
+    ~CecBox();
+    CecBox(const CecBox&) = delete;
+    CecBox& operator=(const CecBox&) = delete;
     // 0x003CEACC: whether the service is started, by either of two flags of the SDK's.
     static int32_t serviceStarted();
     // FIX (A): nothing starts the console's service on a PC, so both flags stay 0.
@@ -95,6 +99,9 @@ class CrossThread : public sead::Thread {
 public:
     static constexpr uint32_t k3dsSize = 0x94;
     CrossThread(sead::Heap* heap, StreetPassReceiver* owner_, uint32_t address3ds);
+    // 0x00297A7C: a thread that was started told to quit and waited for, or only waited for once it has ended; then
+    // sead::Thread's.
+    ~CrossThread() override;
     void calc(sead::MessageQueue::Element message) override;   // slot +0x3C: 0x00297974. Not ported.
 
     StreetPassReceiver* owner;   // +0x8C
@@ -110,7 +117,8 @@ public:
     // `m10_` and `m14_`: 0 and 1 from its one caller. The disposer joins the current heap; "CecHeap" (0x28000 bytes) and
     // "CrossHeap" (0x5000, with the thread in it) are made in it.
     StreetPassReceiver(uint32_t m10_, uint8_t m14_, uint32_t address3ds);
-    ~StreetPassReceiver() override;   // 0x00152CB4. Not ported: stops the program.
+    // 0x00152CB4: the box's destructor, then the disposer's. The two heaps go with the heap they are in.
+    ~StreetPassReceiver() override = default;
 
     // 0x00152220: the message box deleted whole and the player's own Shadow Link forgotten, when the box opens. A save
     // made anew does this.
@@ -143,8 +151,9 @@ class StreetPassMgr {
 public:
     virtual ~StreetPassMgr() = default;
     // The virtual at +0x00: the shadows of a save slot's second part (+0xE00) taken in. Not ported: 0x0019CDBC, and the
-    // one in play's own, 0x004C6A08. Stops.
+    // one in play's own, 0x004C6A08. It stops the program; the tests answer it.
     virtual void takeShadows(const uint8_t* secondPart);
+    static void (*sTakeShadows)(const uint8_t* secondPart);
 
     static StreetPassMgr* sPlay;        // 0x00709F30
     static StreetPassMgr* sStaffRoll;   // 0x0070A1A8
@@ -165,7 +174,7 @@ public:
     // 0x0029FAB4: made once in `heap` (the current heap when null). With no room for it the original writes through null; with
     // none for the receiver, the object has none.
     static StreetPass* createInstance(sead::Heap* heap);
-    static void deleteSingleton_();   // the disposer's destructor (0x0029FB90) past its check: not ported
+    static void deleteSingleton_();   // the disposer's destructor (0x0029FB90) past its check: the instance let go
 
     // 0x00152218: the receiver's emptyBox (runs on into 0x00152220).
     void emptyBox();

@@ -222,7 +222,7 @@ NOT_PORTED = [0x0049F6F4,
               0x003FA428,   # a model instance's parts that face the camera (model_cull.cpp)
               0x002FF4C0,   # a view that follows a model cleared at the frame's end (holder_2c3034.cpp)
               0x0037B224, 0x0037AFC4,   # its states Preparing and Ask entered (scene_tasks.cpp)
-              0x00297974, 0x00152CB4, 0x0029FB90,   # the StreetPass object's (streetpass.cpp)
+              0x00297974,   # the StreetPass object's (streetpass.cpp)
               0x003AF0BC, 0x003AEEB4, 0x003C4950, 0x003C1FC4, 0x00429D40, 0x003BC2A8, 0x003BBBD4,
               0x002FE1B4, 0x002FE3D0, 0x002FE2DC, 0x002FE0A4, 0x0048D8CC,   # faders' own (fader_tasks.cpp), and any fader's +0x18
               0x00503970,   # the start-up's icon let go of (object_0070b800.cpp)

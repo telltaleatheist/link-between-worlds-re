@@ -196,7 +196,7 @@ public:
     static sead::SingletonDisposer<SystemMessage>* sSingletonDisposer_;   // 0x0071424C
     // 0x002DF790: made once in `heap` (the current heap when null).
     static SystemMessage* createInstance(sead::Heap* heap);
-    static void deleteSingleton_();   // 0x002DF8FC, not ported
+    static void deleteSingleton_();   // 0x002DF8FC, the disposer's destructor past its check: the instance let go
 
     SystemMessage(sead::Heap* heap, uint32_t address3ds) : singletonDisposer(heap, address3ds + 4) {}
     // 0x004B9930: the window made and put in the interface's list of nodes with order 2.

@@ -174,6 +174,8 @@ stage loader and are of little use before the actors.
   (`0x004EFB10`, `0x004EEFA0` and what they call) are in docs/world-frame.md.
 - **The scene's end** (the last table, "end"): what tears the place down, mostly small destructors. It is in
   docs/world-frame.md. With no room behind there is nothing to tear down.
+  What the first scene's end shares with it (the StreetPass object, its box and thread, a node of the interface) is ported: docs/first-scene.md,
+  "The scene goes".
 - **Shared** (the last table, "shared"): small functions of the C++ runtime, containers and layout drawing that several stories
   meet first. Each goes with the story that needs it.
 - **What the main game does after it is asked for**: 145 KB ran only then. It is the next survey.

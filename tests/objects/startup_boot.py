@@ -211,7 +211,7 @@ class Boot:
         answer = self.fs.hooks(o, self.watch.written)
 
         def hook(*given):
-            if not o.rom.active:
+            if not o.rom.mine():
                 answer(*given)
 
         def fatal(uc, pc, size, user):

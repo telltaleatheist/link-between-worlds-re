@@ -14,9 +14,12 @@
 #include "game/app/save_data.h"
 #include "game/app/streetpass.h"
 #include "game/common/object_00709df8.h"
+#include "game/common/object_0070b800.h"
+#include "game/common/object_0070b850.h"
 #include "game/effect/effect_holder.h"
 #include "game/effect/effect_system.h"
 #include "game/graphics/gx_allocator.h"
+#include "game/sdk/cec.h"
 #include "fade_ops.h"
 #include "h_ops.h"
 #include "message_window_image.h"
@@ -79,6 +82,10 @@ inline sead::TaskClassId classId(uint32_t kind, const std::string& what) {
     return id;
 }
 
+// The scene that went ('rzbye') and the address it had: the next scene's request still names it.
+inline const sead::TaskBase* gGone = nullptr;
+inline uint32_t gGoneAt = 0;
+
 inline std::string state(sead::TaskMgr* tm) {
     const albw::EngineSingleton* e = albw::EngineSingleton::sInstance;
     std::string out;
@@ -105,7 +112,7 @@ inline std::string state(sead::TaskMgr* tm) {
             out += ";" + hx(f->m1E9) + "," + hx(f->m1E8) + "," + hx(f->state) + "," + hx(uint32_t(f->m1D4)) + "," +
                    hx(covered) + "," + hx(p3(f->m70));
             if (f->m1E9)
-                out += "," + hx(a.m00) + "," + hx(sceneAddress(a.factory)) + "," + hx(p3(a.fader)) + "," + hx(p3(a.from)) +
+                out += "," + hx(a.m00) + "," + hx(sceneAddress(a.factory)) + "," + hx(p3(a.fader)) + "," + hx(a.from && a.from == gGone ? gGoneAt : p3(a.from)) +
                        "," + hx(e && a.linked == &e->listenerA);
         }
     return out;
@@ -268,6 +275,35 @@ inline std::string effects(const std::vector<std::string>* counts) {
     return out;
 }
 
+// What a scene leaves behind: the StreetPass object's and the messages' two words each, the open menus and the interface's
+// nodes, the resource root's slots and the trees.
+inline uint32_t gKept[2];   // 'rzother': the address of an object whose pointer outlives it
+inline std::string left(sead::TaskMgr* tm) {
+    const auto word = [](uint32_t kept, const auto* p) { return hx(kept ? kept : p && !p3(p) ? 1 : p3(p)); };   // 1: what it points at is gone
+    std::string out = word(gKept[0], albw::StreetPass::sInstance) + "," + hx(albw::StreetPass::sSingletonDisposer_ != nullptr) + "," +
+                      word(gKept[1], albw::SystemMessage::sInstance) + "," + hx(albw::SystemMessage::sSingletonDisposer_ != nullptr);
+    const auto nodes = [&](const sead::PtrArrayImpl& a) {
+        out += ";" + hx(uint32_t(a.ptrNum));
+        for (int32_t i = 0; i < a.ptrNum; ++i)
+            out += "," + hx(p3(static_cast<const albw::UiNode*>(a.ptrs[i])));
+    };
+    nodes(albw::Object70B850::sInstance->m18);
+    out += "," + hx(albw::Object70B850::sInstance->mA5);
+    nodes(albw::Object70B800::sInstance->mE10.array);
+    return out + ";" + rootState() + ";" + h_ops::trees(tm);
+}
+
+// The StreetPass service, its closes counted.
+struct CloseCount final : albw::CecService {
+    void start() override {}
+    void restart() override {}
+    uint32_t open(uint32_t, uint32_t, uint32_t*) override { return 0; }
+    uint32_t deleteBox() override { return 0; }
+    void close() override { ++count; }
+    void finalize() override {}
+    uint32_t count = 0;
+};
+
 template <class X>
 bool op(const std::string& op, const std::vector<std::string>& words, X x, sead::Heap* heap, sead::TaskMgr* tm,
         std::string& answer, std::string& blocks, std::vector<const sead::Heap*>& heaps) {
@@ -292,6 +328,85 @@ bool op(const std::string& op, const std::vector<std::string>& words, X x, sead:
         if (h_ops::gScene)
             keepSceneHeaps();
         answer = state(tm) + ";" + hx(p3(h_ops::gScene));
+        return true;
+    }
+    if (op == "rzbye") {   // the scene is about to go: not looked at from here on
+        gGone = t;
+        gGoneAt = p3(t);
+        h_ops::gScene = nullptr;
+        return true;
+    }
+    if (op == "rzleft") {
+        answer = left(tm);
+        heaps.push_back(sead::HeapMgr::sRootHeaps.items[0]);
+        return true;
+    }
+    if (op == "rzdrop") {   // the window's node taken out of a list made up: startup_first.py
+        static char others[0x40];
+        sead::PtrArrayImpl& a = x(0) ? albw::Object70B800::sInstance->mE10.array : albw::Object70B850::sInstance->m18;
+        albw::UiNode4B9A10* const node = albw::SystemMessage::sInstance->window;
+        void* kept[0x40];
+        const int32_t had = a.ptrNum;
+        std::memcpy(kept, a.ptrs, size_t(a.ptrNumMax) * sizeof(void*));
+        a.ptrNum = int32_t(x(1));
+        for (uint32_t i = 0; i < x(1); ++i)
+            a.ptrs[i] = words.at(2) != "-" && i == x(2) ? static_cast<void*>(node) : &others[i];
+        albw::Object70B850::sInstance->mA5 = 0;
+        x(0) ? albw::Object70B800::sInstance->removeNode(node) : albw::Object70B850::sInstance->remove(node);
+        answer = hx(uint32_t(a.ptrNum)) + "," + hx(albw::Object70B850::sInstance->mA5);
+        for (int32_t i = 0; i < a.ptrNum; ++i)
+            answer += "," + (a.ptrs[i] == node ? std::string("n") : hx(uint32_t(static_cast<char*>(a.ptrs[i]) - others)));
+        a.ptrNum = had;
+        std::memcpy(a.ptrs, kept, size_t(a.ptrNumMax) * sizeof(void*));
+        return true;
+    }
+    if (op == "rzother") {   // a singleton whose disposer isn't the one the game knows
+        if (x(0)) {
+            gKept[1] = p3(albw::SystemMessage::sInstance);
+            albw::SystemMessage::sSingletonDisposer_ = nullptr;
+        } else {
+            gKept[0] = p3(albw::StreetPass::sInstance);
+            albw::StreetPass::sSingletonDisposer_ = nullptr;
+        }
+        return true;
+    }
+    if (op == "rzwgone") {   // the window's disposer as its heap calls it, the menus' (1) or the interface's (2) object gone
+        albw::UiNode4B9A10* const node = albw::SystemMessage::sInstance->window;
+        if (x(0) == 1)
+            albw::Object70B850::sInstance = nullptr;
+        else if (x(0) == 2)
+            albw::Object70B800::sInstance = nullptr;
+        node->disposer.~Disposer();
+        answer = left(tm);
+        return true;
+    }
+    if (op == "rzcross") {   // the StreetPass object's own thread
+        albw::CrossThread* const c = albw::StreetPass::sInstance->receiver->thread;
+        const std::string& what = words.at(0);
+        if (what == "start") c->start();
+        else if (what == "quit") c->quit(false);
+        else if (what == "wait") c->waitDone();
+        else if (what == "as") c->m78 = x(1);
+        else if (what == "gone") c->~CrossThread();
+        const auto* const after = reinterpret_cast<const volatile albw::CrossThread*>(c);   // destroyed, its block still there
+        answer = hx(uint32_t(after->m78)) + "," + hx(uint32_t(after->messageQueue.queue.count));
+        return true;
+    }
+    if (op == "rzboxgone") {   // a message box destroyed: an open one, one asked for, the SDK's two flags
+        alignas(albw::CecBox) unsigned char at[sizeof(albw::CecBox)];
+        auto* const b = new (at) albw::CecBox(true);
+        b->m004 = x(0) ? 0xEC300 : 0;
+        b->m008 = uint8_t(x(1));
+        albw::CecBox::sFlags00714933[0] = uint8_t(x(2));
+        albw::CecBox::sFlags00714933[1] = uint8_t(x(3));
+        CloseCount closes;
+        albw::CecService* const service = &albw::cecService();
+        albw::setCecService(&closes);
+        b->~CecBox();
+        albw::setCecService(service);
+        const auto* const gone = reinterpret_cast<const volatile albw::CecBox*>(at);
+        answer = hx(closes.count) + "," + hx(gone->m004) + "," + hx(gone->m008) + "," + hx(albw::CecBox::sFlags00714933[0]) + "," +
+                 hx(albw::CecBox::sFlags00714933[1]);
         return true;
     }
     if (op == "rzattach") {   // the scene's slot +0x3C, under the root task first (1) or as it is (0)

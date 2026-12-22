@@ -3864,8 +3864,8 @@ def first_scene_whole(c):
     """The game's first scene as the game runs it, against the original: after the whole start the root task asks for it,
     and it is made, prepared (the StreetPass object, the message window with its four buttons) and entered by the task
     manager; then its frames with Save at work, the fader that brought it in run to its end with the start-up's loading
-    icon coming in, until it asks for the next scene and tells the sound; then the fader of the next, out to its last step. A
-    step more and the scene goes, which stops at its StreetPass object (0x0029FB90). The method trees are compared once the
+    icon coming in, until it asks for the next scene and tells the sound; then the fader of the next, out to its last
+    step (startup_scene_change has the scene going). The method trees are compared once the
     scene is made: the render task's calc is put back after it. Once for each kind of save in docs/first-scene.md's first
     table: the files, what Save calls, the save data and the tasks compared after each step; where the game formats the archive, the
     StreetPass box it empties then (0x00152220), and on from it. And its exit, after its first frames."""
@@ -3889,7 +3889,6 @@ def first_scene_whole(c):
         # opening the archive failing once
         ['bfs m c8a04554'], ['bfs m c8a04587'])]
     cases = [(NORMAL, made + q(k + rest + out), None) for k in kinds]
-    cases.append((NORMAL, made + q(good + rest + out + ['frun 1 4']), 'notported@29fb90'))
     # the archive's description not read, or not the game's; the format failing: the StreetPass box emptied after it
     cases += [(NORMAL, made + q(good + d + rest + out), None) for d in (
         ['bfs i ' + _MEDIA], ['bfs i c8a04554'], ['bfinfo 3 1 1'], ['bfinfo 4 1 0'], ['bfinfo 3 1 1', 'bfs f ' + _MEDIA])]

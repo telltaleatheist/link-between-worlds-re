@@ -710,9 +710,10 @@ What the task does, through its base:
 - **Exit** (`0x0025D92C`): the effects cleared, the resource root's scene slot closed.
 
 **Where it stops.** The whole start runs the scene until it asks for the next one and tells the sound system (docs/sound.md,
-"A scene change"). The next scene's fader ("BootLoadFader") then fades out, and as the first scene goes its StreetPass object is
-taken down, which stops (`0x0029FB90`). A scene that formats the archive because its description is wrong stops after the
-format, where the game empties its StreetPass box (`0x00152220`, docs/streetpass.md).
+"A scene change"). The next scene's fader ("BootLoadFader") then fades out over 31 frames, the first scene goes with everything it made
+(docs/first-scene.md, "The scene goes"), and the title is made on the next frame, up to the place behind it (`0x0029C760`;
+docs/title-scene.md, "Where it stops"). A scene that formats the archive because its description is wrong empties the
+StreetPass box after the format (`0x00152220`, docs/streetpass.md) and goes on.
 
 The tests: `startup_first_scene` compares the task as it is made and the request; `startup_first_scene_slots` the prepare,
 the exit and what they and the request for the next scene call; `startup_first_scene_start` a scene past its prepare,
@@ -1197,7 +1198,7 @@ own first scene, once its fader is in: 50 calcs, from the third on with the four
 (`0x004258DC`), from the second on with the Culling thread working on the half the calc handed over (`0x00232F40`; the scene has no model with a
 slot, so it finds nothing to cull). Nothing stops the scene while it waits: 500 calcs in a row were run once, the same on both sides.
 Then its end: with the next scene's fader ("BootLoadFader") a step a frame from the 13th calc on, the calc runs 43 times, and the step after
-it takes the scene's StreetPass object down (`0x0029FB90`, not ported).
+it takes the scene away.
 
 ## What was found
 

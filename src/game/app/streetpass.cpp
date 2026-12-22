@@ -119,6 +119,18 @@ CecBox::CecBox(bool deferred) {
     m008 = 1;
 }
 
+// 0x003D0E10. The SDK tells an open box by a flag of its own (0x00714930); ours by the box's id. Its flag at 0x00714931 has a
+// call that is under way in the service stopped (0x003CEAF8): ours has none. The two buffers its flags at 0x00714933 give
+// back (0x003D225C) are never made in ours.
+CecBox::~CecBox() {
+    if (m004 != 0)
+        cecService().close();   // 0x003CFDB4
+    m004 = 0;
+    sFlags00714933[0] = 0;
+    sFlags00714933[1] = 0;
+    m008 = 0;
+}
+
 // 0x004C5D80: the session is started with the receiver's +0x18 (0x003CE8AC), which ours has no use for.
 void CecBox::start() {
     if (m8BC)
@@ -221,6 +233,16 @@ void StreetPass::deleteSent(uint16_t saveId) {
 CrossThread::CrossThread(sead::Heap* heap, StreetPassReceiver* owner_, uint32_t address3ds)
     : Thread("Cross", heap, {0xB, 1, 0x7FFFFFFF, 0x1000, 0x20}, address3ds), owner(owner_) {}
 
+// 0x00297A7C
+CrossThread::~CrossThread() {
+    if (m78 == 0)
+        return;
+    if (m78 == 3 || m78 == 4)
+        Thread::waitDone();   // 0x0049BE50
+    else
+        Thread::quitAndWaitDone(true);   // slot +0x24
+}
+
 void CrossThread::calc(sead::MessageQueue::Element) { notPorted(0x00297974); }
 
 // 0x00152B6C; the heaps' names are at 0x00694938 and 0x00152CA8.
@@ -232,8 +254,6 @@ StreetPassReceiver::StreetPassReceiver(uint32_t m10_, uint8_t m14_, uint32_t add
         thread = new (block) CrossThread(crossHeap, this, sead::Heap::address3ds(block));
 }
 
-StreetPassReceiver::~StreetPassReceiver() { notPorted(0x00152CB4); }
-
 // 0x004F042C
 StreetPassMgr* StreetPassMgr::current() {
     if (sPlay)
@@ -241,7 +261,8 @@ StreetPassMgr* StreetPassMgr::current() {
     return StreetPass::sInstance ? StreetPass::sInstance : sStaffRoll;
 }
 
-void StreetPassMgr::takeShadows(const uint8_t*) { notPorted(0x0019CDBC); }
+void (*StreetPassMgr::sTakeShadows)(const uint8_t*) = [](const uint8_t*) { notPorted(0x0019CDBC); };
+void StreetPassMgr::takeShadows(const uint8_t* secondPart) { sTakeShadows(secondPart); }
 
 // 0x0019CE50: each entry's +0x05 and +0x06 are kept over its row.
 StreetPass::StreetPass(sead::Heap* disposerHeap, uint32_t address3ds)
@@ -271,6 +292,7 @@ StreetPass* StreetPass::createInstance(sead::Heap* heap) {
     return s;
 }
 
-void StreetPass::deleteSingleton_() { notPorted(0x0029FB90); }
+// 0x0029FB90
+void StreetPass::deleteSingleton_() { sInstance = nullptr; }
 
 }  // namespace albw

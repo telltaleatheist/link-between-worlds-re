@@ -6,8 +6,10 @@ answered on both sides; title_ops.h is our side. One op, 'rtitle' and a verb; nu
                      arguments. The file select's four screens they make are nodes of the interface's with nothing of their own, whose
                      animations are, in the order they are made, those of the first holder 'ranim hold' made, and whose
                      holder is the second; the 3D logo's two slots, and the room's one state, are noted too
-  pass v             a StreetPass manager that notes what it is given (1), or none (0)
+  pass v             a StreetPass manager that notes what it is given (1), or none (0); 2: the game's own does, for the rest
+                     of the case
   make               the task by its factory (0x00688340) in the task's heap: its block, tables, names and camera
+  take               the scene is the one the task manager made: its address, its state as the manager keeps it, its own
   slot s [v]         its slot at vtable offset s, with the argument v; after 10 and 18 its node's pause flag; 28 and 6c: the
                      holder of the screens too
   middle             the enter and the empty +0x6C of the class it is made from (0x001E3134, 0x001E3168)
@@ -84,8 +86,8 @@ SHADOWS = 0x0019CDBC
 class TitleOps:
     def __init__(self, render):
         self.r, self.o = render, render.orig
-        self.title, self.log, self.plays, self.nodes = 0, '', 0, []
-        self.reached, self.ask, self.has_world, self.stops = False, False, True, False
+        self.title, self.making, self.log, self.plays, self.nodes = 0, 0, '', 0, []
+        self.reached, self.ask, self.has_world, self.stops, self.own_pass = False, False, True, False, False
 
     def b(self, a):
         return self.o.o.read(a, 1)[0]
@@ -160,7 +162,7 @@ class TitleOps:
         elif pc == 0x00320DB0:
             self.note(pc, r[0] - u(u(SAVE) + 0x14))
         elif pc == SHADOWS:
-            if r[0] != PASS:   # another manager's: ours stops there
+            if r[0] != PASS and not self.own_pass:   # another manager's: ours stops there
                 return
             self.note(pc, r[1] - u(u(SAVE) + 0x14))
         elif pc == LOGO_SETUP:
@@ -201,6 +203,7 @@ class TitleOps:
         from unicorn import UC_HOOK_CODE
         o = self.o
         o.o.write(AT, bytes(SIZE))
+        o.rom.prepares = self.r._tm()
         for a in (LOGO_SETUP, LOGO_STEP, ROOM_STEP, MADE_NODE, EXITED):
             o.put(a, 0xE12FFF1E)
         o.put(LOGO_VT + 0x5C, LOGO_SETUP)
@@ -371,7 +374,10 @@ class TitleOps:
         if verb == 'pass':
             o.put(PASS, PASS_VT)
             o.put(PASS_VT, SHADOWS)
-            o.put(STREET, PASS if x(0) else 0)
+            if x(0) == 2:
+                self.own_pass = True
+            else:
+                o.put(STREET, PASS if x(0) else 0)
             (o.until.add if x(0) else o.until.discard)(SHADOWS)   # answered, or the stop it is
             return (self.line(),) + none
         if verb == 'put':
@@ -389,6 +395,9 @@ class TitleOps:
                 made = [p for p in made if p[0] != u(got + 0x138)]
             o.bl = block_compare.blocks_line(o.o, self.r.watch, made)
             return ('%x' % got + self.line(),) + none
+        if verb == 'take':
+            self.title = t = self.making
+            return ('%x,%x,%x' % (t, self.b(t + 0x60), self.b(t + 0xC0)) + self.line(),) + none
         if verb == 'slot':
             at = x(0)
             had = u(HOLDER)

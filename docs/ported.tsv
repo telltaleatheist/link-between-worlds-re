@@ -5499,3 +5499,16 @@ address	status	ported_where	reaching_tests	story	note
 002C30E8	full	src/game/graphics/holder_2c3034.cpp Holder2C3034::drawViews	startup_views_drawn	ALBW-354	a view's own two slots stop by address: 0x002FF4C0, 0x002FF5D0
 0026EB74	full	src/game/graphics/camera_calc.cpp CameraSet::putFog	startup_views_drawn	ALBW-354	
 0054D264	full	src/game/graphics/holder_2c3034.cpp putFrameworkWords	startup_views_drawn	ALBW-354	
+0029FB90	full	src/game/app/streetpass.cpp albw::StreetPass::deleteSingleton_	startup_scene_change	ALBW-369	by hand from the disassembly; against the original in Unicorn
+00152CB4	full	src/game/app/streetpass.h albw::StreetPassReceiver::~StreetPassReceiver	startup_scene_change	ALBW-369	by hand from the disassembly; against the original in Unicorn
+003D0FA4	full	src/game/app/streetpass.cpp albw::CecBox::~CecBox	startup_scene_change	ALBW-369	by hand from the disassembly; against the original in Unicorn; calls 0x003D0E10, one destructor here
+003D0E10	full	src/game/app/streetpass.cpp albw::CecBox::~CecBox	startup_scene_change	ALBW-369	by hand from the disassembly; against the original in Unicorn; what it asks of the SDK (0x003CEAF8, 0x003D225C) is the platform's (FIX (A))
+00297A7C	full	src/game/app/streetpass.cpp albw::CrossThread::~CrossThread	startup_scene_change	ALBW-369	by hand from the disassembly; against the original in Unicorn; runs on into 0x0049C008, the base destructor
+002DF8FC	full	src/game/common/message_window.cpp albw::SystemMessage::deleteSingleton_	startup_scene_change	ALBW-369	by hand from the disassembly; against the original in Unicorn
+0058EDA0	full	src/game/common/object_0070b800.cpp albw::UiNode4B9A10::Disposer::~Disposer	startup_scene_change	ALBW-369	by hand from the disassembly; against the original in Unicorn; the window's disposer to its destructor, 0x0044191C
+0044191C	full	src/game/common/object_0070b800.cpp albw::UiNode4B9A10::Disposer::~Disposer	startup_scene_change	ALBW-369	by hand from the disassembly; against the original in Unicorn; the message window's class sets its vtables and goes on into 0x004B9AA0
+004B9AA0	full	src/game/common/object_0070b800.cpp albw::UiNode4B9A10::Disposer::~Disposer	startup_scene_change	ALBW-369	by hand from the disassembly; against the original in Unicorn
+00166620	full	src/game/common/object_0070b850.cpp albw::Object70B850::remove	startup_scene_change	ALBW-369	by hand from the disassembly; against the original in Unicorn
+0012ED38	full	src/game/common/object_0070b800.cpp albw::Object70B800::removeNode	startup_scene_change	ALBW-369	by hand from the disassembly; against the original in Unicorn
+0058E960	full	src/game/layout/text_box.h GameTagProcessor (its disposer's own destructor)	startup_scene_change	ALBW-369	by hand from the disassembly; against the original in Unicorn
+0037B814	full	src/game/common/scene_tasks.h albw::TaskFileFormatCheck (its default destructor)	startup_scene_change	ALBW-369	by hand from the disassembly; against the original in Unicorn; a branch into 0x0048D1B0

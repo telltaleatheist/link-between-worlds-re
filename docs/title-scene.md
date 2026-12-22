@@ -79,5 +79,8 @@ screens and `0x0019CDBC`, StreetPass's part of a file handed out. The tests answ
 | a file handed out | `0x0019CDBC` (StreetPass), `0x00320DB0` (the file's name), `0x004C6A78` (StreetPass at play), `0x002554A0` (the flags in the main game) |
 | never reached | `0x002DFC88` (the holder of the screens deleted) |
 
+`startup_scene_change` has the title made by the task manager as the first scene goes (docs/first-scene.md, "The scene goes"), with
+these answered.
+
 Not checked: the file select's real screens, the logo and the place behind; the tests' stand-ins only record what they
 are told. Nothing here has been drawn: the title's screens are compared by their memory, animations and panes.

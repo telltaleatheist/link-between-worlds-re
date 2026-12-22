@@ -29,6 +29,16 @@ Object70B850* Object70B850::createInstance(sead::Heap* heap) {
 // 0x001666EC
 void Object70B850::deleteSingleton_() { sInstance = nullptr; }
 
+// 0x00166620
+void Object70B850::remove(const UiNode4B9A10* node) {
+    const int32_t at = m18.indexOf(node);
+    if (at < 0)
+        return;
+    if (m18.ptrs[m18.ptrNum - 1] == node)
+        mA5 = 1;
+    m18.erase(at, 1);   // 0x0048C320
+}
+
 // 0x00166510 to 0x00166550: sead's Vector2f::zero copied, the array emptied and given the 32 pointers (0x0010B3EC).
 Object70B850::Object70B850(sead::Heap* disposerHeap, uint32_t address3ds)
     : singletonDisposer(disposerHeap, address3ds), m10{0.0f, 0.0f} {

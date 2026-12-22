@@ -73,6 +73,14 @@ class RomHooks:
         self.files, self.dirs, self.next, self.queue = {}, set(), FIRST_HANDLE, {}
         # Off while the save tests answer the same SDK addresses for the save data (startup_boot.py, _fs_hooks).
         self.active = True
+        self.prepares = None   # the task manager whose prepare thread reads the game's files all the same (startup_title.py)
+
+    def mine(self):
+        """Whether a call at these addresses, as the running thread makes it, is for the game's files."""
+        if self.active or not self.prepares:
+            return self.active
+        o = self.orig
+        return o.kernel.current.handle == o.u32(o.u32(o.u32(self.prepares + 0x24) + 0x7C))
 
     def close(self):
         for h in self.hooks:
@@ -109,7 +117,7 @@ class RomHooks:
         return h
 
     def _hook(self, uc, pc, size, user):
-        if not self.active:
+        if not self.mine():
             return
         o = self.orig
         fs = romfs()

@@ -37,7 +37,8 @@ which this does not start.
   (docs/stages.md, "The place behind the file select").
 - After Save formats the archive (docs/saves.md, state 1), the whole box is deleted and the player's own link forgotten
   (section 7): shadows waiting go with the saves.
-- What "Cross" does (`0x00297974`), and the destructors, are not ported.
+- It goes with the scene it was made in (`0x0029FB90`), an open message box closed first (`0x003D0E10`). The title makes another.
+- What "Cross" does (`0x00297974`) is not ported.
 
 ### How a received Shadow Link reaches the game
 

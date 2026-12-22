@@ -204,6 +204,21 @@ Also left out: the C runtime (`0x00100118`, `0x0010E74C` and the like), the menu
 K3), and the state machines' optional log (`0x0010BEB4` and what it calls), which needs an object at the machine's +0x10
 that none had here.
 
+## The scene goes
+
+The next scene's fader covers the screen in 30 steps. On the one after them the task manager ends the first scene (`0x0049D774`):
+
+1. The scene's exit (`0x0025D92C`): the effects cleared, the resource root's scene slot closed with its three heaps.
+2. Its heap destroyed, which destroys what was made in it, each through its disposer: the StreetPass object
+   (`0x0029FB90`), its receiver (`0x00152CB4`) with the message box closed if it is open (`0x003D0E10`), the receiver's
+   thread (`0x00297A7C`), the messages (`0x002DF8FC`) and their window (`0x0044191C`).
+3. The window leaves two lists as it goes: the open menus (`0x00166620`; the menu left on top starts over if the one that went was on
+   top) and the interface's nodes (`0x0012ED38`). Every node of the interface does.
+
+The heap goes back whole to the one it was made in, and both singletons' words are null. The title is made on the next
+frame. It makes a StreetPass object of its own. `startup_scene_change` compares every heap, list and tree across the change, up to the
+title's first frames.
+
 ## Not checked
 
 - A real save, or a real console: how its archive fails, and whether a failing read of the description happens in

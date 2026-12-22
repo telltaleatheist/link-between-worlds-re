@@ -332,7 +332,8 @@ SystemMessage* SystemMessage::createInstance(sead::Heap* heap) {
     return made;
 }
 
-void SystemMessage::deleteSingleton_() { notPorted(0x002DF8FC); }
+// 0x002DF8FC: the instance's own destructor (0x002DFB34) does nothing. Its window goes as the heap's own disposers do.
+void SystemMessage::deleteSingleton_() { sInstance = nullptr; }
 
 // 0x004B9930, falling into 0x004B9958
 void SystemMessage::makeWindow() {

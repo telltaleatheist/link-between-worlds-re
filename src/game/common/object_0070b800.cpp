@@ -11,6 +11,7 @@
 #include "game/app/engine_singleton.h"
 #include "game/common/layout_holder.h"
 #include "game/common/not_ported.h"
+#include "game/common/object_0070b850.h"
 #include "game/common/object_0070b898.h"
 #include "game/engine/mtx_math.h"
 #include "game/engine/viewport_math.h"
@@ -83,11 +84,21 @@ UiNode232540::UiNode232540() { m18 |= 4; }
 
 // 0x004B9A10
 UiNode4B9A10::UiNode4B9A10(uint8_t m70_, uint32_t address3ds)
-    : disposer(nullptr, sead::IDisposer::HeapNullOption::CurrentHeap, address3ds + 0x38), m70(m70_) {
+    : disposer(this, address3ds + 0x38), m70(m70_) {
     m48.offset = 4;
     m58.offset = 0x18;
     m10 = this;
     m18 |= 0x180;
+}
+
+// 0x004B9AA0. FIX (A): with either singleton gone the original reads through null.
+UiNode4B9A10::Disposer::~Disposer() {
+    if (!Object70B850::sInstance)
+        originalFaults(0x00166628, "a node destroyed with no open menus at 0x0070B850: read through null");
+    Object70B850::sInstance->remove(node);
+    if (!Object70B800::sInstance)
+        originalFaults(0x0012ED3C, "a node destroyed with no interface at 0x0070B800: read through null");
+    Object70B800::sInstance->removeNode(node);
 }
 
 // 0x0026E134: the capture from the current heap (0x0010BAB4), not made when there is no room.
@@ -418,6 +429,13 @@ void Object70B800::dropCapture(bool step) {
     for (int i = 0; step && i < 4; ++i)
         if (capture->visible())
             capture->step();   // slot +0x0C
+}
+
+// 0x0012ED38
+void Object70B800::removeNode(const UiNode* node) {
+    const int32_t at = mE10.array.indexOf(node);
+    if (at >= 0)
+        mE10.array.erase(at, 1);   // 0x0048C320
 }
 
 // 0x0012ED04. FIX (A): a node that was never made (null) is put in the list; the sort reads it through null.
