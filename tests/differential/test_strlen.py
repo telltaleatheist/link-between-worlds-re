@@ -13,7 +13,7 @@ ADDR = 0x00103CBC
 SRC = native.UP + '/src/work8/lead/matched_1020/00103CBC.c'
 
 
-@test('strlen_00103CBC', sources=[SRC, 'tests/native/arm_intrinsics.h'])
+@test('strlen_00103CBC', sources=[SRC, 'tests/native/arm_intrinsics.h', 'src/crt/arm_float.h'])
 def strlen_(c):
     o = arm_original.original()
     lib = native.load()

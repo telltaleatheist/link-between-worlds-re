@@ -18,7 +18,7 @@ def vec(rng, pool):
     return [rng.choice(pool) for _ in range(3)]
 
 
-@test('cross_003E2298', sources=[SRC])
+@test('cross_003E2298', sources=[SRC, 'src/crt/arm_float.h'])
 def cross(c):
     o = arm_original.original()
     lib = native.load()
