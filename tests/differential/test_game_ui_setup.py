@@ -177,4 +177,5 @@ CASES = [
 
 @test('startup_game_ui_setup', sources=startup_run.SOURCES + ME)
 def game_ui_setup(c):
-    startup_run.run(c, 'startup_game_ui_setup', [(NORMAL, o, s) for o, s in CASES], waive=WAIVE, functions=FUNCTIONS)
+    startup_run.run(c, 'startup_game_ui_setup', [(NORMAL, o, s) for o, s in CASES], waive=WAIVE, functions=FUNCTIONS,
+                    start=BASE)

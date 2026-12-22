@@ -101,4 +101,5 @@ WAIVE = (
 
 @test('startup_instance_down', sources=startup_run.SOURCES + ME)
 def instance_down(c):
-    startup_run.run(c, 'startup_instance_down', [(NORMAL, o, s) for o, s in CASES], waive=WAIVE, functions=FUNCTIONS)
+    startup_run.run(c, 'startup_instance_down', [(NORMAL, o, s) for o, s in CASES], waive=WAIVE, functions=FUNCTIONS,
+                    start=BASE)

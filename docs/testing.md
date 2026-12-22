@@ -176,7 +176,28 @@ the game's; the game's next write marks it again. Heap state is compared by the 
 Most of a start-up test's time goes into the ops its cases begin with (the archives loaded, a layout built). Give
 `startup_run.run` those ops as `start=`, or a list of them, the longer before the shorter one it begins with: the state after
 them is kept and each case goes on from it. Only two such states are kept at once, so put the cases of each start one
-after another (`by_start`, tests/differential/test_layout_build.py).
+after another (`by_start`, tests/differential/test_layout_build.py). With one start, or two that every case begins with,
+there are never more than two states, and the order does not matter.
+
+Each kept state but the first is one "restored state" check fewer (its first case has none). Times in seconds through
+the ledger on a busy Mac (M1 Ultra), before and after these tests were given a start. "Counted" times are from before
+the harness stopped counting every instruction ("Hooks and limits"), so those rows gain from both changes.
+
+| Test | Before | After |
+|---|---|---|
+| startup_e_singletons | 1810 (counted) | 92 |
+| startup_game_ui_setup | 1388 (counted) | 116 |
+| startup_layout_archive | 1287 (counted) | 58 |
+| startup_asset_singleton | 1180 (counted) | 34 |
+| startup_h_enter | 962 (counted) | 59 |
+| startup_model_instance | 928 | 142 |
+| startup_instance_down | 923 (counted) | 63 |
+| stage_entries (3 of its 72 cases share a costly start) | 722 (counted) | 291 |
+| startup_bch_models | 691 (counted) | 123 |
+| startup_layout | 663 (counted) | 46 |
+| startup_layout_windows | 655 | 123 |
+| startup_layout_capture | 636 (counted) | 42 |
+| startup_messages | 601 | 58 |
 
 ## The test ledger
 

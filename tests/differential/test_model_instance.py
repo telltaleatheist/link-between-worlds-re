@@ -309,4 +309,5 @@ CASES = [
 
 @test('startup_model_instance', sources=startup_run.SOURCES + ME)
 def model_instance(c):
-    startup_run.run(c, 'startup_model_instance', [(NORMAL, o, s) for o, s in CASES], waive=WAIVE, functions=FUNCTIONS)
+    startup_run.run(c, 'startup_model_instance', [(NORMAL, o, s) for o, s in CASES], waive=WAIVE, functions=FUNCTIONS,
+                    start=[BASE + HOLDER + ['brec 2 DungeonWater2.szs'], BASE])

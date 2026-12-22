@@ -362,7 +362,8 @@ F2_CASES = [
 
 @test('startup_layout', sources=startup_run.SOURCES + ME)
 def layout(c):
-    startup_run.run(c, 'startup_layout', [(NORMAL, o, s) for o, s in CASES], waive=WAIVE, functions=FUNCTIONS)
+    startup_run.run(c, 'startup_layout', [(NORMAL, o, s) for o, s in CASES], waive=WAIVE, functions=FUNCTIONS,
+                    start=BASE)
 
 
 @test('startup_layout_archive', sources=startup_run.SOURCES + ME)
@@ -373,4 +374,4 @@ def layout_archive(c):
     links, its textures' holders and infos and the singleton is compared (tests/objects/startup_render.py 'rarc',
     'rlyt', 'rcre', 'rtex'), against the original in Unicorn after main and the run."""
     startup_run.run(c, 'startup_layout_archive', [(NORMAL, o, s) for o, s in F2_CASES], waive=F2_WAIVE,
-                    functions=F2_FUNCTIONS)
+                    functions=F2_FUNCTIONS, start=BASE)

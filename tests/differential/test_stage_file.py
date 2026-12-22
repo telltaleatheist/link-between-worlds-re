@@ -667,4 +667,5 @@ def entry_cases():
 def stage_entries(c):
     """0x0027AE98 whole, over every stage file of the player's under two saves and over made-up ones: what is kept for its
     room and what is queued, every byte of the records, the stage object, the queue and what else the entries set."""
-    startup_run.run(c, 'stage_entries', entry_cases(), waive=ENTRY_WAIVE, functions=ENTRY_FUNCTIONS)
+    startup_run.run(c, 'stage_entries', entry_cases(), waive=ENTRY_WAIVE, functions=ENTRY_FUNCTIONS,
+                    start=ARCHIVES)

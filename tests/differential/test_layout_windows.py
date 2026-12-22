@@ -186,5 +186,6 @@ DEAD = [(0x00402994, 'failed'), (0x0040299C, 'failed'), (0x004029A8, 'held'),   
 
 @test('startup_layout_windows', sources=startup_run.SOURCES + ME)
 def layout_windows(c):
+    starts = [BASE, [{'rtask 200000': 'rtask 600000'}.get(op, op) for op in BASE]]   # the two task heaps
     startup_run.run(c, 'startup_layout_windows', [(NORMAL, o, s) for o, s in cases()], waive=WAIVE, dead=DEAD,
-                    functions=FUNCTIONS)
+                    functions=FUNCTIONS, start=starts)

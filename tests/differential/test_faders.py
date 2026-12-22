@@ -61,7 +61,8 @@ WAIVE = []
 
 @test('startup_layout_faders', sources=startup_run.SOURCES + ME)
 def layout_faders(c):
-    startup_run.run(c, 'startup_layout_faders', [(NORMAL, o, s) for o, s in CASES], waive=WAIVE, functions=FUNCTIONS)
+    startup_run.run(c, 'startup_layout_faders', [(NORMAL, o, s) for o, s in CASES], waive=WAIVE, functions=FUNCTIONS,
+                    start=UI)
 
 
 STEP_FUNCTIONS = [(0x0048DBB0, 0x118), (0x0012C6C4, 0x54), (0x0034B4F0, 0x1C), (0x0034B58C, 0x7C), (0x0051E548, 0x34),

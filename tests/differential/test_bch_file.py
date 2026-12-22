@@ -332,7 +332,7 @@ MODEL_WAIVE = ([(0x002345BC, 'held')] +                                         
 @test('startup_bch_models', sources=startup_run.SOURCES + ME)
 def bch_models(c):
     startup_run.run(c, 'startup_bch_models', [(NORMAL, o) for o in MODEL_CASES], waive=MODEL_WAIVE,
-                    functions=MODEL_FUNCTIONS)
+                    functions=MODEL_FUNCTIONS, start=MGR)
 
 
 BOWA = 'World/PlayerItem/BowA.bch'                 # one model, one material, two bones; no animations

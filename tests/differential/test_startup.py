@@ -3029,7 +3029,8 @@ def asset_singleton(c):
               (NORMAL, made + ['rclr ' + byaml_file.build(_CLR_FULL).hex(),
                                       'rclr ' + byaml_file.build(_CLR_SPARSE).hex(),
                                       'rclr ' + byaml_file.build(['mat']).hex()])]
-    startup_run.run(c, 'startup_asset_singleton', cases, waive=ASSET_WAIVE, functions=ASSET_FUNCTIONS)
+    startup_run.run(c, 'startup_asset_singleton', cases, waive=ASSET_WAIVE, functions=ASSET_FUNCTIONS,
+                    start=base)
 
 
 @test('startup_render_setup', sources=startup_run.SOURCES + ME)
@@ -3371,7 +3372,8 @@ def e_singletons(c):
     # and no boot record for the region's archive (the file not found: its bytes read through null).
     cases += [(NORMAL, render + ['rfill %x' % k, 'rfont 1']) for k in (0, 0x18)]
     cases += [(NORMAL, ['run', 'rtask 200000', 'bsing 20000 1', 'bcfg 1 1 31 1 0 0', 'rfont 1'])]
-    startup_run.run(c, 'startup_e_singletons', cases, waive=E_WAIVE, functions=E_FUNCTIONS)
+    startup_run.run(c, 'startup_e_singletons', cases, waive=E_WAIVE, functions=E_FUNCTIONS,
+                    start=['run', 'rtask 200000'] + region)
 
 
 # Start-up H1 (docs/render-task.md, "Start-up H"): the singleton at 0x0070A500 and its set-up, the fader set, and the
@@ -3936,7 +3938,8 @@ def h_enter(c):
               (NORMAL, [o for o in b if o != 'rtop'] + ['rstart'], 'fault@3880a0'),
               (NORMAL, [o for o in b if o != 'rsing 0'] + ['rstart'], 'fault@1323a8')]
     cases.append((NORMAL, b + ['rdpj %x' % k for k in list(range(8)) + [0xFFFFFFFF]]))
-    startup_run.run(c, 'startup_h_enter', cases, waive=H_ENTER_WAIVE, functions=H_ENTER_FUNCTIONS)
+    startup_run.run(c, 'startup_h_enter', cases, waive=H_ENTER_WAIVE, functions=H_ENTER_FUNCTIONS,
+                    start=b[:b.index('rsing 0')])
 
 # The effect system's set-up (docs/effects.md).
 EFFECT_FUNCTIONS = [(0x003F8600, 96), (0x003F8500, 24), (0x003F6FF4, 1984), (0x003E70C8, 452), (0x003ECB98, 208),
@@ -4693,4 +4696,5 @@ def messages(c):
               'rput %s 4' % ('k' * 0x40)]   # keys cut to 0x30 characters: the second takes the first's place
     cases += [(NORMAL, trees)]
     cases += [(NORMAL, render + ['rpset ' + PROJECTS[0], 'rfill %x' % k, 'rproj 1'], stop) for k, stop in PROJECT_ROOM]
-    startup_run.run(c, 'startup_messages', cases, waive=MESSAGE_WAIVE, functions=MESSAGE_FUNCTIONS)
+    startup_run.run(c, 'startup_messages', cases, waive=MESSAGE_WAIVE, functions=MESSAGE_FUNCTIONS,
+                    start=render)

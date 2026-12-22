@@ -518,7 +518,7 @@ def layout_capture(c):
         # a picture's width and height, each above 0 by the function itself
         (0x00231AE8, 'failed'), (0x00231AF8, 'held'), (0x00231B68, 'failed'), (0x00231B70, 'held'),
         # no frames, or the count past the last number: it was below the frames just before
-        (0x0026DFAC, 'failed'), (0x0026DFB4, 'held'), (0x0026DFBC, 'held')])
+        (0x0026DFAC, 'failed'), (0x0026DFB4, 'held'), (0x0026DFBC, 'held')], start=base(GAME) + ['ranim ui'])
 
 
 ON_LINK, FOLLOW, BY_PLACE, IN_FRAMES, SHOWN_FRAMES, OUT_FRAMES, AT_FRAME = 0x80, 0x81, 0x82, 0x84, 0x88, 0x8C, 0x90
