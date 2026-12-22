@@ -324,7 +324,7 @@ static std::map<std::string, std::function<void(Call&)>> table() {
     t["mtx34_try_inverse"] = [](Call& c) { c.r[0] = mtx34_try_inverse(c.P(0), c.P(1)) ? 1 : 0; };
     t["mtx34_inverse_transpose_rotation"] = [](Call& c) { mtx34_inverse_transpose_rotation(c.P(0), c.P(1)); };
     t["angle_table_pair"] = [](Call& c) { angle_table_pair(g_sincos, c.P(0), c.P(1), c.i[2]); };
-    t["vec2_normalize"] = [](Call& c) { vec2_normalize(c.P(0)); };
+    t["vec2_normalize"] = [](Call& c) { c.ret_f(vec2_normalize(c.P(0))); };
     t["vec3_normalize"] = [](Call& c) { c.ret_f(vec3_normalize(c.P(0))); };
     t["vec3_add"] = [](Call& c) { vec3_add(c.P(0), c.P(1), c.P(2)); };
     t["vec3_sub"] = [](Call& c) { vec3_sub(c.P(0), c.P(1), c.P(2)); };

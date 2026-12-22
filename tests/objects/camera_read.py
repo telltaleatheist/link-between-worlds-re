@@ -1,7 +1,7 @@
 """The camera's limit areas (src/game/common/camera_area.cpp) on the original's side of startup_run.py, after main;
 tests/objects/camera_ops.cpp runs ours. The rooms are those of stage_read.py's 'tstage' and 'tsystem', the rails those of its
 'trails', and everything is made in the heap of course_read.py's 'jheap', its free bytes cleared, so what the original leaves
-unset reads 0.
+unset reads 0. 0x003A16F0's frame is cleared as it starts too: it can read a place it never wrote (docs/fixes.md).
 
   'cmgr'                  0x003947D0: the object at 0x00708974 made anew (none before), its file read: the object
   'cagain'                0x003947D0 with one there
@@ -26,6 +26,19 @@ unset reads 0.
   'cfloor a b x'          0x002E0024 for the floor x with a and b the first two of the current kind's "FLR"
   'cseen most first count [v ...]'   the ring of the floors visited last: its words, and its places' values from the first place
   'cvisit v n'            0x004AD1F4 for the floor v, the flag n: the ring's words
+  'cnow i b'              Link is in the room i (a halfword), and the byte +0x7ABC of the object at 0x0070C8E0 is b
+  'chold p t f ...'       0x00581DF8 with a push, a place and the place followed, three floats each, as many times as given: each
+                          answer, the push, and what the room's area remembers
+  'cmove p t f g ...'     0x005820C8, the same with the place the camera comes from
+  'cback i'               0x0016E87C on the room i
+  'cray n d s w most [0]' 0x0042CF00: a plane's normal and distance, a ray's start and way, the most; 0: with nowhere for the hit
+  'cbare i' / 'cturn i t' the area of the room i is in no room; the ring of the room i has the byte +0x29 t
+  'cwalk i seed n'        the area of the room i held n times at places drawn along its own walls, near and far from them, with
+                          0x00581DF8 and then 0x005820C8 from the last place. 'cwander seed': Link in each room of the stage in
+                          turn, and that: 8 times in a box, 60 in the others
+  'cstage'                no stage at the object's +0x38
+  'tmid i x y z'          the middle of the room i
+  'cnormal i k x y z'     the normal of the edge k of the room i's ring
 
 0x00394834 keeps the six numbers of a box on the stack without clearing them: its frame is cleared as it starts, as ours starts
 from 0 (docs/fixes.md). 0x004ACBA0 stops, as ours does.
@@ -37,7 +50,8 @@ import startup_romfs  # noqa: F401  (the dump's files, which the object's own is
 import stage_read
 
 OPS = ('cmgr', 'cagain', 'cletgo', 'cfile', 'cplace', 'careas', 'carea', 'crail', 'cmake', 'cset', 'cempty', 'cis', 'cslots', 'cuses',
-       'cnext', 'cfloor', 'cseen', 'cvisit', 'cfresh', 'cnodes')
+       'cnext', 'cfloor', 'cseen', 'cvisit', 'cfresh', 'cnodes', 'cnow', 'chold', 'cmove', 'cback', 'cray', 'cbare', 'cturn', 'cwalk', 'cwander',
+       'cstage', 'tmid', 'cnormal')
 AT = arm_original.HEAP + 0x330000   # apart from the other modules' areas
 FILE, FILE_SIZE = AT, 0x20000
 ROOM, ROWS, NAME, SEEN, NODES = AT + 0x20000, AT + 0x20100, AT + 0x20200, AT + 0x20400, AT + 0x20600
@@ -47,6 +61,10 @@ MAKE, MAKE_RAIL, SET = 0x00394834, 0x00394BC4, 0x0016E9D4
 RING_MAKE, PATH_MAKE = 0x003A1FB0, 0x0037E190
 FLOOR, VISIT, FORGET = 0x002E0024, 0x004AD1F4, 0x004ACBA0
 MAKE_FRAME = 0x60   # seven registers and 0x44 bytes (0x00394834, 0x0039483C)
+HOLD, HOLD_MOVE, FORGET_PLACE, RAY = 0x00581DF8, 0x005820C8, 0x0016E87C, 0x0042CF00
+RING_MOVE, RING_MOVE_FRAME = 0x003A16F0, 0x1D8   # 13 registers, 12 floats and 0x174 bytes
+PLACES, HIT = AT + 0x20800, AT + 0x20900
+ALONG, OFF = (0.0, 0.25, 0.5, 1.0), (0.0, 0.0, 0.05, -0.05, 0.5, -0.5, 3.0, -3.0, 40.0, -40.0)
 MANAGER_SIZE = 0x228
 BOX, PATH, RING = 0x006E5F14, 0x006E5F34, 0x006E820C   # the classes' vtables
 SIZES = {BOX: 0x28, PATH: 0x44, RING: 0x2C}
@@ -65,11 +83,69 @@ class CameraOps:
         self.orig = orig
         self.made = []
         orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, self._clear_frame, None, MAKE, MAKE))
+        orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, self._clear_move_frame, None, RING_MOVE, RING_MOVE))
         orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, orig._not_ported, None, FORGET, FORGET))
 
     def _clear_frame(self, uc, pc, size, user):
         sp = uc.reg_read(self.orig.A.UC_ARM_REG_SP)
         uc.mem_write(sp - MAKE_FRAME, bytes(MAKE_FRAME))
+
+    def _clear_move_frame(self, uc, pc, size, user):
+        sp = uc.reg_read(self.orig.A.UC_ARM_REG_SP)
+        uc.mem_write(sp - RING_MOVE_FRAME, bytes(RING_MOVE_FRAME))
+
+    def _held(self, answer, at):
+        """What a camera held did: the answer, the push at `at` and what the room's area remembers."""
+        o = self.orig
+        words = lambda a, n: list(struct.unpack('<%dI' % n, o.o.read(a, 4 * n)))
+        out = [answer] + words(at, 3)
+        stage = o.u32(OBJECT + 0x38)
+        i = struct.unpack('<h', o.o.read(stage + 0x15B40, 2))[0] if stage else -1
+        a = o.u32(self._room(i) + 0x3D0) if i >= 0 else 0
+        if a and o.u32(a) == RING:
+            out += words(a + 0x1C, 3) + [o.u8(a + 0x28)]
+        elif a and o.u32(a) == PATH:
+            out += words(a + 0x1C, 7)
+        return ','.join('%x' % v for v in out)
+
+    def _hold(self, push, place, followed, start=None):
+        """0x00581DF8, or 0x005820C8 when the camera comes from `start`; each three words."""
+        o = self.orig
+        o.o.write(PLACES, struct.pack('<12I', *push, *place, *followed, *(start or (0, 0, 0))))
+        at = [PLACES + 12 * i for i in range(4)]
+        r = o.call(HOLD_MOVE if start else HOLD, [OBJECT] + at[:4 if start else 3])
+        return self._held(r, PLACES)
+
+    def _walk(self, i, seed, steps):
+        o = self.orig
+        room = self._room(i)
+        floats = lambda a, n=3: struct.unpack('<%df' % n, o.o.read(a, 4 * n))
+        a, middle, anchors = o.u32(room + 0x3D0), floats(room + 0x3C4), []
+        if o.u32(a) == BOX:
+            anchors = [[m + c for m, c in zip(middle, floats(a + at))] for at in (0x10, 0x1C)]
+        elif o.u32(a) == RING:
+            anchors = [floats(o.u32(o.u32(a + 0x18) + EDGE_SIZE * k) + 0x18) for k in range(o.u32(a + 0x10))]
+        else:
+            anchors = [floats(o.u32(o.u32(o.u32(a + 0x18) + 4 * k) + at) + 0x18) for k in range(o.u32(a + 0x10)) for at in (0x14, 0x18)]
+
+        def draw(n):
+            nonlocal seed
+            seed = (seed * 1103515245 + 12345) & 0xFFFFFFFF
+            return (seed >> 16) % n
+
+        def place():
+            a = draw(len(anchors))
+            b = (a + 1) % len(anchors) if draw(2) else draw(len(anchors))
+            t = ALONG[draw(4)]
+            v = [anchors[a][k] + (anchors[b][k] - anchors[a][k]) * t + OFF[draw(10)] for k in range(3)]
+            return struct.unpack('<3I', struct.pack('<3f', *v))
+
+        out, start = [], place()
+        for _ in range(steps):
+            to, followed = place(), place()
+            out.append(self._hold((0, 0, 0), to, followed) + '/' + self._hold((0, 0, 0), to, followed, start))
+            start = to
+        return ';'.join(out)
 
     def _room(self, i):
         o = self.orig
@@ -201,6 +277,49 @@ class CameraOps:
         if kind == 'cnext':
             o.put(o.u32(o.stage._point(x(0), x(1)) + 0x9C) + 4 * x(2), 0)
             return '-', [], False
+        if kind == 'cnow':
+            o.o.write(o.u32(OBJECT + 0x38) + 0x15B40, struct.pack('<H', x(0)))
+            o.o.write(OBJECT + 0x7ABC, bytes([x(1)]))
+            return '-', [], False
+        if kind in ('chold', 'cmove'):
+            v = [int(e, 16) for e in w]
+            each = 9 if kind == 'chold' else 12
+            return ';'.join(self._hold(*[v[at + k:at + k + 3] for k in range(0, each, 3)]) for at in range(0, len(v), each)), [], False
+        if kind == 'cback':
+            o.call(FORGET_PLACE, [self._room(x(0))])
+            o.o.write(PLACES, bytes(12))
+            return self._held(0, PLACES), [], False
+        if kind == 'cray':
+            o.o.write(PLACES, bytes(0x58) + struct.pack('<10I', *[int(e, 16) for e in w[:10]]))
+            o.o.write(HIT, bytes(0x20))
+            r = o.call(RAY, [PLACES, PLACES + 0x68, PLACES + 0x74, 0 if len(w) > 11 else HIT], [x(10)])
+            return '%x' % r + ''.join(',%x' % e for e in struct.unpack('<7I', o.o.read(HIT + 4, 0x1C))), [], False
+        if kind == 'cbare':
+            o.put(o.u32(self._room(x(0)) + 0x3D0) + 0xC, 0)
+            return '-', [], False
+        if kind == 'cturn':
+            o.o.write(o.u32(self._room(x(0)) + 0x3D0) + 0x29, bytes([x(1)]))
+            return '-', [], False
+        if kind == 'cwander':
+            stage, out = o.u32(OBJECT + 0x38), ''
+            o.o.write(OBJECT + 0x7ABC, b'\x01')
+            for i in range(o.u32(stage + 0x15B3C)):
+                o.o.write(stage + 0x15B40, struct.pack('<H', i))
+                box = o.u32(o.u32(self._room(i) + 0x3D0)) == BOX
+                out += '|' + self._walk(i, (x(0) * 64 + i) & 0xFFFFFFFF, 8 if box else 60)
+            return out, [], False
+        if kind == 'cstage':
+            o.put(OBJECT + 0x38, 0)
+            return '-', [], False
+        if kind == 'tmid':
+            o.o.write(self._room(x(0)) + 0x3C4, struct.pack('<3I', x(1), x(2), x(3)))
+            return '-', [], False
+        if kind == 'cnormal':
+            edges = o.u32(o.u32(self._room(x(0)) + 0x3D0) + 0x18)
+            o.o.write(edges + EDGE_SIZE * x(1) + 4, struct.pack('<3I', x(2), x(3), x(4)))
+            return '-', [], False
+        if kind == 'cwalk':
+            return self._walk(x(0), x(1), x(2)), [], False
         if kind == 'cfloor':
             o.o.write(OBJECT + 0x44 + 4, struct.pack('<2H', x(0), x(1)))
             o.put(OBJECT + 0x40, OBJECT + 0x44)

@@ -81,6 +81,11 @@ struct StageRoom {
     void addEntrance(int16_t number_);
     // 0x0016E9D4: the room given its camera area, or none.
     void setCameraArea(CameraArea* area);
+    // The camera held in the room's area (CameraArea::hold, holdMove): false with no area. The area told to forget the
+    // camera's last place: 0x0016E87C.
+    bool holdCamera(float push[3], const float place[3], const float followed[3]);   // 0x005230BC
+    bool holdCameraMove(float push[3], const float to[3], const float followed[3], const float from[3]);   // 0x005230E0
+    void forgetCamera();
 
     // The states' handlers (the table at 0x0069DFFC). FadeIn, Active, FadeOut and Destroy are not ported beyond the
     // empty ones.

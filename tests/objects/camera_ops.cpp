@@ -2,6 +2,7 @@
 #include "camera_ops.h"
 
 #include <algorithm>
+#include <array>
 #include <cstdio>
 #include <cstring>
 #include <iterator>
@@ -14,6 +15,7 @@
 #include "game/common/stage_file.h"
 #include "game/common/stage_object.h"
 #include "game/common/world_objects.h"
+#include "game/engine/camera_math.h"
 #include "game/sead/resource_mgr.h"
 #include "sound_image.h"
 #include "stage_ops.h"
@@ -112,8 +114,8 @@ void area(BlockImage& img, const CameraArea& a) {
         w.u32(0x10, uint32_t(ring->edgeCount));
         w.u32(0x14, uint32_t(ring->edgeMost));
         w.u32(0x18, a3(ring->edges));
-        floats(w, 0x1C, ring->m1C, 3);
-        w.u8(0x28, ring->m28);
+        floats(w, 0x1C, ring->last, 3);
+        w.u8(0x28, ring->fresh);
         w.u8(0x29, ring->turned);
         if (!ring->edges)
             return;
@@ -131,9 +133,9 @@ void area(BlockImage& img, const CameraArea& a) {
         w.u32(0, 0x006E5F34);
         segments(img, w.sub(0x10), path->segments);
         w.u32(0x1C, a3(path->current));
-        w.f32(0x20, path->m20);
+        w.f32(0x20, path->along);
         w.f32(0x24, path->m24);
-        floats(w, 0x28, path->m28, 3);
+        floats(w, 0x28, path->held, 3);
         w.f32(0x34, path->m34);
         segments(img, w.sub(0x38), path->roots);
         for (int32_t i = 0; i < path->segments.ptrNum; ++i)
@@ -182,6 +184,74 @@ std::string told(uint32_t first, uint32_t end) {
     return out;
 }
 
+// What a camera held in the room Link is in did: the answer, the push and what the room's area remembers.
+std::string heldLine(bool answer, const float push[3]) {
+    std::string out = answer ? "1" : "0";
+    const auto add = [&](const float* v, int n) {
+        for (int i = 0; i < n; ++i)
+            out += "," + hex(albw_f32_bits(v[i]));
+    };
+    add(push, 3);
+    const albw::StageObject* const s = stageMap().stage;
+    const CameraArea* const a = s && s->room >= 0 ? s->rooms[s->room].cameraArea : nullptr;
+    if (const auto* r = dynamic_cast<const CameraRing*>(a)) {
+        add(r->last, 3);
+        out += "," + hex(r->fresh);
+    } else if (const auto* p = dynamic_cast<const CameraPath*>(a)) {
+        out += "," + hex(a3(p->current));
+        add(&p->along, 1);
+        add(&p->m24, 1);
+        add(p->held, 3);
+        add(&p->m34, 1);
+    }
+    return out;
+}
+
+// 'cwalk': the places a camera goes to, drawn near the room's own walls (camera_read.py's _walk, number for number).
+std::string walk(uint32_t i, uint32_t seed, uint32_t steps) {
+    std::vector<std::array<double, 3>> anchors;
+    const albw::StageRoom& r = room(i);
+    if (const auto* b = dynamic_cast<const CameraBox*>(r.cameraArea)) {
+        for (const float* corner : {b->min, b->max})
+            anchors.push_back({double(r.middle[0]) + corner[0], double(r.middle[1]) + corner[1], double(r.middle[2]) + corner[2]});
+    } else if (const auto* g = dynamic_cast<const CameraRing*>(r.cameraArea)) {
+        for (int32_t k = 0; k < g->edgeCount; ++k) {
+            const float* const p = g->edges[k].point->position;
+            anchors.push_back({p[0], p[1], p[2]});
+        }
+    } else if (const auto* t = dynamic_cast<const CameraPath*>(r.cameraArea)) {
+        for (int32_t k = 0; k < t->segments.ptrNum; ++k)
+            for (const albw::RailPoint* p : {t->segments.at(k)->from, t->segments.at(k)->to})
+                anchors.push_back({p->position[0], p->position[1], p->position[2]});
+    }
+    const auto draw = [&](uint32_t n) {
+        seed = seed * 1103515245u + 12345u;
+        return (seed >> 16) % n;
+    };
+    const auto place = [&](float out[3]) {
+        static const double kAlong[] = {0.0, 0.25, 0.5, 1.0}, kOff[] = {0.0, 0.0, 0.05, -0.05, 0.5, -0.5, 3.0, -3.0, 40.0, -40.0};
+        const uint32_t a = draw(uint32_t(anchors.size()));
+        const uint32_t b = draw(2) ? (a + 1) % uint32_t(anchors.size()) : draw(uint32_t(anchors.size()));
+        const double t = kAlong[draw(4)];
+        for (int k = 0; k < 3; ++k)
+            out[k] = float(anchors[a][k] + (anchors[b][k] - anchors[a][k]) * t + kOff[draw(10)]);
+    };
+    std::string out;
+    float from[3];
+    place(from);
+    for (uint32_t n = 0; n < steps; ++n) {
+        float to[3], followed[3], push[3] = {}, limit[3] = {};
+        place(to);
+        place(followed);
+        const bool one = stageMap().holdCamera(push, to, followed);
+        out += (n ? ";" : "") + heldLine(one, push);
+        const bool two = stageMap().holdCameraMove(limit, to, followed, from);
+        out += "/" + heldLine(two, limit);
+        std::memcpy(from, to, sizeof from);
+    }
+    return out;
+}
+
 }  // namespace
 
 bool cameraOp(const std::string& text, std::string& answer, std::string& blocks, std::vector<const sead::Heap*>& heaps) {
@@ -189,7 +259,9 @@ bool cameraOp(const std::string& text, std::string& answer, std::string& blocks,
     std::string op;
     in >> op;
     static const char* const kOps[] = {"cmgr",  "cagain", "cletgo", "cfile",  "cplace", "careas", "carea",  "crail",  "cmake", "cset",
-                                       "cempty", "cis",    "cslots", "cuses", "cnext",  "cfloor", "cseen",  "cvisit", "cfresh", "cnodes"};
+                                       "cempty", "cis",    "cslots", "cuses", "cnext",  "cfloor", "cseen",  "cvisit", "cfresh", "cnodes",
+                                       "cnow",   "chold",  "cmove",  "cback", "cray",   "cbare",  "cturn",  "cwalk",
+                                       "cwander", "cstage", "tmid",   "cnormal"};
     if (std::none_of(std::begin(kOps), std::end(kOps), [&](const char* o) { return op == o; }))
         return false;
     std::vector<std::string> w;
@@ -351,6 +423,76 @@ bool cameraOp(const std::string& text, std::string& answer, std::string& blocks,
         k.floors[1] = int16_t(x(1));
         stageMap().m40 = &k;
         answer = hex(uint32_t(k.floorPlace(int32_t(x(2)))));
+        return true;
+    }
+    const auto f = [&](size_t i) { return albw_f32_from_bits(x(i)); };
+    if (op == "cnow") {
+        stageMap().stage->room = int16_t(x(0));
+        stageMap().m7ABC = uint8_t(x(1));
+        return true;
+    }
+    if (op == "chold" || op == "cmove") {
+        const size_t each = op == "chold" ? 9 : 12;
+        answer.clear();
+        for (size_t at = 0; at < w.size(); at += each) {
+            float v[12];
+            for (size_t k = 0; k < each; ++k)
+                v[k] = f(at + k);
+            const bool got = each == 9 ? stageMap().holdCamera(v, v + 3, v + 6) : stageMap().holdCameraMove(v, v + 3, v + 6, v + 9);
+            answer += (at ? ";" : "") + heldLine(got, v);
+        }
+        return true;
+    }
+    if (op == "cback") {
+        room(x(0)).forgetCamera();
+        const float none[3] = {};
+        answer = heldLine(false, none);
+        return true;
+    }
+    if (op == "cray") {
+        float v[11];
+        for (size_t k = 0; k < 11; ++k)
+            v[k] = f(k);
+        albw::PlaneHit hit = {};
+        answer = albw::ray_meets_plane(v, v + 4, v + 7, v[10], w.size() > 11 ? nullptr : &hit) ? "1" : "0";
+        for (float e : {hit.normal[0], hit.normal[1], hit.normal[2], hit.point[0], hit.point[1], hit.point[2], hit.m1C})
+            answer += "," + hex(albw_f32_bits(e));
+        return true;
+    }
+    if (op == "cbare") {
+        room(x(0)).cameraArea->room = nullptr;
+        return true;
+    }
+    if (op == "cturn") {
+        dynamic_cast<CameraRing&>(*room(x(0)).cameraArea).turned = uint8_t(x(1));
+        return true;
+    }
+    if (op == "cwander") {
+        answer.clear();
+        for (int32_t i = 0; i < stageMap().stage->roomCount; ++i) {
+            stageMap().stage->room = int16_t(i);
+            stageMap().m7ABC = 1;
+            const bool box = dynamic_cast<const CameraBox*>(room(uint32_t(i)).cameraArea);
+            answer += "|" + walk(uint32_t(i), x(0) * 64 + uint32_t(i), box ? 8 : 60);
+        }
+        return true;
+    }
+    if (op == "cstage") {
+        stageMap().stage = nullptr;
+        return true;
+    }
+    if (op == "tmid") {
+        for (size_t k = 0; k < 3; ++k)
+            room(x(0)).middle[k] = f(1 + k);
+        return true;
+    }
+    if (op == "cnormal") {
+        for (size_t k = 0; k < 3; ++k)
+            dynamic_cast<CameraRing&>(*room(x(0)).cameraArea).edges[x(1)].normal[k] = f(2 + k);
+        return true;
+    }
+    if (op == "cwalk") {
+        answer = walk(x(0), x(1), x(2));
         return true;
     }
     albw::FloorRing& ring = stageMap().visited;

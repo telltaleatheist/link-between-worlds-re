@@ -235,6 +235,10 @@ struct Object0070C8E0 {
     // stops there). With `left` what is remembered of the floor goes, but for the floor 0.
     void visitFloor(int32_t floor, uint32_t left);
 
+    // The camera held in the area of the room Link is in (StageRoom::holdCamera, holdCameraMove): false with none.
+    bool holdCamera(float push[3], const float place[3], const float followed[3]);   // 0x00581DF8
+    bool holdCameraMove(float push[3], const float to[3], const float followed[3], const float from[3]);   // 0x005820C8
+
     StageObject* stage = nullptr;   // +0x38: the stage Link is in (stage_object.h)
     MapKind* m40 = nullptr;    // +0x40: the current kind, one of `kinds` (0x004AC03C)
     MapKind kinds[0x40];       // +0x44
@@ -248,6 +252,7 @@ struct Object0070C8E0 {
     // has none (0x00234610)
     display::BchResource* bch7728 = nullptr;
     uint32_t m7730 = 0;   // +0x7730: 0 for a new kind (what else writes it is not traced)
+    uint8_t m7ABC = 0;   // +0x7ABC: 0 and no camera is held in a room (what sets it is not traced)
     uint8_t m7ABE = 0;   // +0x7ABE: set when a MapVRSimple, MapVRHera or MapVRSky is queued by the loader
 
     // 0x00582260: the row `number` of the kind `kind`. A kind of 0x40 or more (unsigned) is read as 2, and a number

@@ -9,6 +9,7 @@
 #include "game/common/actors.h"
 #include "game/common/game_tables.h"
 #include "game/common/not_ported.h"
+#include "game/common/stage_object.h"
 #include "game/crt/runtime_leaves.h"
 #include "game/sead/heap.h"
 #include "game/sead/resource_mgr.h"
@@ -285,6 +286,29 @@ float Object0070D858::fraction() const {
     if (f > 1.0f)
         return 1.0f;
     return f;
+}
+
+namespace {
+
+// The room Link is in; null with none.
+StageRoom* roomNow(const Object0070C8E0& map, uint32_t reader) {
+    if (!map.m7ABC || !map.stage || map.stage->room < 0)
+        return nullptr;
+    if (map.stage->room >= StageObject::kRooms)   // FIX (A): docs/fixes.md
+        originalFaults(reader, "a room past the stage's 64");
+    return &map.stage->rooms[map.stage->room];
+}
+
+}  // namespace
+
+bool Object0070C8E0::holdCamera(float push[3], const float place[3], const float followed[3]) {
+    StageRoom* const room = roomNow(*this, 0x005230C0);
+    return room && room->holdCamera(push, place, followed);
+}
+
+bool Object0070C8E0::holdCameraMove(float push[3], const float to[3], const float followed[3], const float from[3]) {
+    StageRoom* const room = roomNow(*this, 0x005230E4);
+    return room && room->holdCameraMove(push, to, followed, from);
 }
 
 // 0x00537B38, 0x00537B48

@@ -183,7 +183,7 @@ def angle_pair(c):
 
 @test('leaf_ptr_vectors', sources=ENG + ME)
 def vectors(c):
-    check_ptr(c, 0x115C14, 'vec2_normalize', 64, [2], outs=1, seed=22)
+    check_ptr(c, 0x115C14, 'vec2_normalize', 64, [2], outs=1, seed=22, regs=('s0',))
     check_ptr(c, 0x115DC8, 'vec3_normalize', 72, [3], outs=1, seed=23, regs=('s0',))   # the length too
     for k, (addr, name) in enumerate(((0x115C54, 'vec3_add'), (0x115C70, 'vec3_sub'), (0x115C8C, 'vec3_mul'), (0x115D54, 'vec3_div'), (0x115E10, 'vec3_cross'))):
         check_ptr(c, addr, name, {0x115C54: 28, 0x115C70: 28, 0x115C8C: 28, 0x115D54: 28, 0x115E10: 40}[addr], [3, 3, 3], outs=1, seed=24 + k)

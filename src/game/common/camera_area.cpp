@@ -13,8 +13,10 @@
 #include "game/common/stage_file.h"
 #include "game/common/stage_object.h"
 #include "game/common/world_objects.h"
+#include "game/engine/camera_math.h"
 #include "game/engine/vec_math.h"
 #include "game/sead/heap.h"
+#include "game/sead/mathf.h"
 #include "game/sead/resource_mgr.h"
 
 namespace albw {
@@ -51,6 +53,306 @@ float turn(const float a[3], const float b[3]) { return albw_vfp_mls(a[2] * b[0]
 bool CameraBox::isClass(Class c) const { return c == Class::Box || c == Class::Area; }
 bool CameraPath::isClass(Class c) const { return c == Class::Path || c == Class::Area; }
 bool CameraRing::isClass(Class c) const { return c == Class::Ring || c == Class::Area; }
+
+// --- the camera held ---
+
+void CameraArea::holdMove(float push[3], const float to[3], const float followed[3], const float[3]) {
+    hold(push, to, followed);
+}
+
+void CameraBox::hold(float push[3], const float place[3], const float[3]) {
+    if (!room)   // FIX (A): docs/fixes.md
+        originalFaults(0x00115C74, "a camera area of no room");
+    float at[3], by[3] = {};
+    vec3_sub(at, place, room->middle);
+    for (int k = 0; k < 3; k += 2) {
+        if (at[k] > max[k])
+            by[k] = max[k] - at[k];
+        else if (at[k] < min[k])
+            by[k] = min[k] - at[k];
+    }
+    if (by[0] != 0.0f || by[1] != 0.0f || by[2] != 0.0f)
+        vec3_add(push, push, by);
+}
+
+namespace {
+
+// v on the normal, and how far past the edge's line that is: below 0 on its outer side.
+float sideOf(const CameraRing::Edge& e, const float v[3]) {
+    return albw_vfp_mla(albw_vfp_mla(e.normal[0] * v[0], e.normal[1], v[1]), e.normal[2], v[2]) - e.distance;
+}
+
+float dot(const float a[3], const float b[3]) { return albw_vfp_mla(albw_vfp_mla(a[0] * b[0], a[1], b[1]), a[2], b[2]); }
+
+// The least and the greatest of the pushes, and of no push at all.
+struct Pushes {
+    float least[3] = {}, most[3] = {};
+    void add(const float v[3]) {
+        for (int k = 0; k < 3; ++k) {
+            if (least[k] > v[k])
+                least[k] = v[k];
+            if (!(most[k] > v[k]))
+                most[k] = v[k];
+        }
+    }
+};
+
+constexpr float kMargin = 0.1f;   // 0x003A15DC
+
+}  // namespace
+
+void CameraRing::forget() {
+    fresh = 1;
+    last[0] = last[1] = last[2] = 0.0f;
+}
+
+// 0x003A11D0. The least and the greatest push along each axis are added, so that two walls of a corner both count and two
+// that face the same way count once. In a ring turned the other way the camera is outside the shape: it is held off each edge
+// as far as the edge's point says, round its corners too, and not let through an edge it was before.
+void CameraRing::hold(float push[3], const float place[3], const float[3]) {
+    Pushes pushes, crossings;
+    bool pushed = false, crossed = false;
+    for (int32_t i = 0; i < edgeCount; ++i) {
+        const Edge& e = edges[i];
+        const float side = sideOf(e, place);
+        float by;
+        if (!turned) {
+            if (side >= 0.0f)
+                continue;
+            by = -side;
+        } else {
+            float in = kMargin - side;
+            if (in <= 0.0f || in >= e.point->floatArgs[0])
+                continue;
+            float v[3];
+            vec3_sub(v, place, e.point->position);
+            const float at = dot(e.direction, v);
+            if (albw_f32_bits(at) >= 0xBDCCCCCDu || at >= e.length + kMargin)   // -0.1, its bits compared
+                continue;
+            const bool beside = at >= 0.0f && e.length >= at;
+            if (!beside) {
+                const float past = at <= 0.0f ? -at : at - e.length;
+                const float off = side > 0.0f ? side : -side;
+                if (past > off)
+                    continue;
+                const float left = albw_vfp_mls(albw_f32_from_bits(0x3C23D70B), past, past);   // 0.1 by itself
+                if (off * off > left)
+                    continue;
+                in = std::sqrt(left) - side;
+            }
+            if (!fresh && !(beside && !(0.0f > side)) && sideOf(e, last) < 0.0f) {
+                const float now = sideOf(e, place);
+                if (!(now < 0.0f))
+                    continue;
+                crossed = true;
+                float back[3];
+                vec3_scale(back, e.normal, now);
+                vec3_scale(back, back, -1.0f);
+                crossings.add(back);
+                continue;
+            }
+            if (albw_f32_bits_s(in) <= 0x3DCCCCCD)   // kMargin
+                continue;
+            by = in - kMargin;
+        }
+        float v[3];
+        vec3_scale(v, e.normal, by);
+        pushed = true;
+        pushes.add(v);
+    }
+    fresh = 0;
+    if (!pushed && !crossed) {
+        for (int k = 0; k < 3; ++k)
+            last[k] = place[k];
+        return;
+    }
+    float sum[3], more[3];
+    vec3_add(sum, pushes.most, pushes.least);
+    if (crossed) {
+        vec3_add(more, crossings.most, crossings.least);
+        vec3_add(sum, sum, more);
+    }
+    vec3_add(push, push, sum);
+    vec3_scale(more, sum, 1.1f);
+    vec3_add(last, place, more);
+}
+
+// 0x003A16F0. `push` gets the move itself, as long as the ring lets it be. For each edge a length (squared) is found: how
+// far the camera may go (`reach`), below 0 when the edge says nothing; the least of them is taken.
+void CameraRing::holdMove(float push[3], const float to[3], const float[3], const float from[3]) {
+    constexpr float kFlat = 1e-4f;   // 0x003A1B00
+    const auto flat = [](float v) {   // its bits compared, each way
+        return !(albw_f32_bits(v) > 0xB8D1B717u) && !(albw_f32_bits_s(v) > 0x38D1B717);
+    };
+    push[0] = push[1] = push[2] = 0.0f;
+    float move[3], way[3];
+    vec3_sub(move, to, from);
+    const float whole = dot(move, move);
+    for (int k = 0; k < 3; ++k)
+        way[k] = move[k];
+    vec3_normalize(way);
+    // Whether it starts on the edges' side that has the camera (always, when the ring is not turned).
+    bool behind = true;
+    for (int32_t i = 0; turned && behind && i < edgeCount; ++i)
+        behind = !(albw_f32_bits_s(sideOf(edges[i], from)) > albw_f32_bits_s(kFlat));
+
+    float start[3];
+    {
+        float back[3];
+        vec3_scale(back, way, 5000.0f);
+        vec3_sub(start, to, back);
+    }
+    float least = -1.0f, mostMet = -1.0f;
+    bool limited = false;
+    PlaneHit hit = {};   // FIX (A): docs/fixes.md: a first edge that is not met reads what the stack held
+    for (int32_t i = 0; i < edgeCount; ++i) {
+        const Edge& e = edges[i];
+        const float plane[4] = {e.normal[0], e.normal[1], e.normal[2], e.distance};
+        const float room = e.point->floatArgs[0];
+        float reach = -1.0f;
+        bool met = false;
+        if (!turned) {
+            if (!(sideOf(e, to) >= 0.0f)) {
+                limited = true;
+                if (ray_meets_plane(plane, start, way, 10000.0f, &hit)) {
+                    float v[3];
+                    vec3_sub(v, hit.point, from);
+                    if (!(dot(v, move) >= 0.0f))
+                        return;
+                    reach = dot(v, v);
+                }
+            }
+        } else {
+            // An edge that is not met keeps the last one's place (0x003A1A38: the answer is not looked at).
+            const float rate = dot(move, e.normal);
+            ray_meets_plane(plane, start, way, 10000.0f, &hit);
+            float v[3];
+            vec3_sub(v, hit.point, from);
+            const float far = dot(v, v), height = dot(v, e.normal);
+            const auto near = [&] {   // from where it starts, whether the edge is nearer than its point says
+                const float s = sideOf(e, from);
+                return (s > 0.0f ? s : -s) < room;
+            };
+            bool all = false;   // the edge lets it make all of the move
+            if (flat(rate) && flat(height)) {
+                all = near();
+            } else if (rate > 0.0f) {
+                all = height < 0.0f || far < whole || near();
+            } else if (0.0f > height) {
+                if (far > whole) {
+                    all = true;
+                } else {
+                    reach = far;
+                    met = limited = true;
+                }
+            } else if (behind) {
+                float across[3];
+                vec3_cross(across, move, e.normal);
+                const uint32_t angle = sead::angleIdx(rate, std::sqrt(dot(across, across)));
+                const float s = sideOf(e, from);
+                const bool close = albw_f32_bits_s(s > 0.0f ? s : -s) < 0x40200000;   // 2.5
+                if (angle > 0x55555555u) {   // more than 120 degrees off the normal
+                    if (close)
+                        return;
+                    all = true;
+                } else {
+                    all = close;
+                }
+            }
+            if (all) {
+                reach = whole;
+                limited = true;
+            }
+        }
+        if (reach >= 0.0f) {
+            if (least < 0.0f || least > reach)
+                least = reach;
+            if (met && (mostMet < 0.0f || reach > mostMet))
+                mostMet = reach;
+        }
+    }
+    if (limited) {
+        // In a ring turned the other way the furthest of the edges it meets counts instead.
+        if (turned && mostMet >= 0.0f && least < whole)
+            least = mostMet;
+        if (least < 0.0f)
+            return;
+        const float length = std::sqrt(whole);
+        if (length > 0.0f)
+            vec3_scale(move, move, std::sqrt(least) / length);
+    }
+    vec3_add(push, push, move);
+}
+
+void CameraPath::forget() {
+    current = nullptr;
+    m24 = FLT_MAX;
+    m34 = 0.0f;
+}
+
+// 0x0037DE88. The stretch nearest what is followed is taken, and the camera is brought as near to its own nearest place on it
+// as the path's points say (their +0x54, drawn out between them), by nine tenths of the way each time and 0.21 at most.
+void CameraPath::hold(float push[3], const float place[3], const float followed[3]) {
+    const float target[2] = {followed[0], followed[2]};
+    CameraSegment* nearest = nullptr;
+    float least = FLT_MAX, at = 0.0f;
+    const auto fromEnd = [](float t) { return albw_f32_bits_s(t) > 0x3F000000 ? 1.0f - t : t; };
+    for (int32_t i = 0; i < segments.ptrNum; ++i) {
+        CameraSegment* const s = segments.at(i);
+        const float line[4] = {s->fromXz[0], s->fromXz[1], s->toXz[0], s->toXz[1]};
+        float t;
+        const float distance = point_segment_distance2(target, line, &t);
+        if (!(least >= distance))
+            continue;
+        // Of two as near as each other, the one whose place is further from its ends.
+        if (least - distance <= 0.001f && fromEnd(at) > fromEnd(t))
+            continue;
+        least = distance;
+        at = t;
+        nearest = s;
+    }
+    if (!nearest)   // FIX (A): docs/fixes.md
+        originalFaults(0x0049EEDC, "a path with no stretch near what is followed");
+    const float line[4] = {nearest->fromXz[0], nearest->fromXz[1], nearest->toXz[0], nearest->toXz[1]};
+    const RailPoint& a = *nearest->from;
+    const RailPoint& b = *nearest->to;
+    const float own[2] = {place[0], place[2]};
+    float t;
+    point_segment_distance2(own, line, &t);
+    const float x = albw_vfp_mla(a.position[0], b.position[0] - a.position[0], t);
+    const float z = albw_vfp_mla(a.position[2], b.position[2] - a.position[2], t);
+    const bool first = !current;
+    if (first) {
+        held[0] = x;
+        held[1] = 0.0f;
+        held[2] = z;
+    }
+    const float slack = albw_vfp_mla(a.floatArgs[0], b.floatArgs[0] - a.floatArgs[0], t);
+    float way[2] = {x - place[0], z - place[2]};
+    float over = vec2_normalize(way) - slack;
+    if (over < 0.0f)
+        over = 0.0f;
+    float dx = way[0] * over + place[0] - held[0];
+    float dz = way[1] * over + place[2] - held[2];
+    if (!first) {
+        dx *= 0.9f;
+        dz *= 0.9f;
+        const float square = albw_vfp_mla(dx * dx, dz, dz);
+        if (albw_f32_bits_s(square) > 0x3D34A233) {   // 0.21 by itself
+            const float scale = 0.21f / std::sqrt(square);
+            dx *= scale;
+            dz *= scale;
+        }
+    }
+    along = t;
+    current = nearest;
+    held[0] += dx;
+    held[1] = 0.0f;
+    held[2] += dz;
+    push[0] = held[0] - place[0];
+    push[1] = 0.0f;
+    push[2] = held[2] - place[2];
+}
 
 // --- a ring ---
 

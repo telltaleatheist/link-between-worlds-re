@@ -6,13 +6,14 @@
 
 namespace albw {
 
-void vec2_normalize(float v[2]) {   // 0x00115C14
+float vec2_normalize(float v[2]) {   // 0x00115C14
     const float x = v[0], y = v[1];
     const float len = std::sqrt(albw_vfp_mla(x * x, y, y));
-    if (arm_fcmp(len, 0.0f).le()) return;   // vcmpe, ble
+    if (arm_fcmp(len, 0.0f).le()) return len;   // vcmpe, ble
     const float inv = 1.0f / len;
     v[0] = x * inv;
     v[1] = y * inv;
+    return len;
 }
 
 float vec3_normalize(float v[3]) {   // 0x00115DC8

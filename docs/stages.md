@@ -344,19 +344,33 @@ The player's 295 files have 523 rooms. 480 have a box in the file, 25 have none,
 
 What the original does that a reader should know:
 
-- **A ring's byte +0x29 (`turned`) says which way round it goes**: 1 when at least half of its edges (rounded down, but one at least) turn to the side where `z * x' - x * z'` is below 0. The room takes the byte at +0x3FF. With more than one rail the count is not right: each rail's
+- **A ring's byte +0x29 (`turned`) says which way round it goes** (it is 1 in six of the Tower of Hera's 14, 0 in the other rings of the player's): 1 when at least half of its edges (rounded down, but one at least) turn to the side where `z * x' - x * z'` is below 0. The room takes the byte at +0x3FF. With more than one rail the count is not right: each rail's
   starts at the number of edges before it, and its last edge is compared with the first edge of the first rail. No room of the player's has two.
 - **An open rail beside a ring faults** (`0x00115C70`): its last point has none after it. So does a ring whose points are all missing (`0x003A237C`).
 - **A path that comes back to a point of its own never ends** (`0x0043781C` calls itself for each point after): the original runs out of stack.
 - **With no room for a box from the file, its place in the list is taken by nothing**, the room gets the plain box as well, and the next room with rails reads that place through null (`0x00394BF8`).
 - A room with rails gets its area in the place it had before; one with none gets a new place each time. The list has 64, as the stage has rooms.
 
+**The camera held in its area.** Each area has three slots for it, and the room Link is in is asked through `Object0070C8E0::holdCamera` (`0x00581DF8`) or, for a camera that comes from somewhere, `holdCameraMove` (`0x005820C8`). Each gives what to add to the camera's place.
+
+| the area | a place held (+0x0C) | a move held (+0x10) |
+|---|---|---|
+| a box | back to the nearest side, along x and z only (`0x0037DC1C`) | the same, for where it goes (`0x0029FAA8`) |
+| a ring | back over each edge it is past; a place in a corner gets the pushes of both walls (`0x003A11D0`) | the move cut to where it meets the nearest edge (`0x003A16F0`) |
+| a ring turned the other way | the camera is outside the shape: a tenth off its walls, round its corners too, and back out when it went through a wall since the last place | the same, with each point's number saying from how near its edge counts |
+| a path | to within its points' numbers of the nearest stretch, nine tenths of the way and 0.21 at most each time (`0x0037DE88`) | as for a place (`0x0029FAA8`) |
+
+`StageRoom::forgetCamera` (`0x0016E87C`), which entering a room calls (`0x002769DC`, not ported), makes a ring and a path forget the last place.
+
+**Who asks**: `0x003517A4`, a part of the camera that follows Link. With the place the camera had last it goes by `0x005820C8`, without one by `0x00581DF8`; the original was run through both, in a room with a box (`FieldDark10`) and in one of the Tower of Hera's rings. It is called by `0x0034F96C` and `0x0034F5B8`; `0x0034F96C` and `0x00120FBC` also call `0x00581DF8` themselves. None of the four is ported, so no camera is held in our program yet.
+
 **The floors visited last** (`Object0070C8E0::visitFloor`, `0x004AD1F4`): in a dungeon the loader gives it the entered room's floor (`ARG` 2), and it is put in a ring at +0x7684. A floor that is not in the ring yet, when two or more are, drops the oldest, and what the
 game remembers of that floor's places is cleared (`0x004ACBA0`, L10's). **That call stops by name**, and what follows it, the oldest taken out, is ported and not run. Coming back to one of the two oldest puts it after the other. How many places the ring has was not found: what makes its memory was not traced.
 `MapKind::floorPlace` (`0x002E0024`) turns a floor into its place among the dungeon's.
 
 **Tests**: `camera_areas` makes the area of every room of every stage file of the player's on both sides, and of made-up rooms and camera files; `camera_rails` makes rings and paths from made-up rails, several in a room, drawn at random, branching, empty, coming back;
-`dungeon_floors` walks the ring. Each compares every byte of the list, the areas and what they make. The world task's own call of `0x003947D0` is not ported, and nothing in our program asks for an area yet.
+`camera_hold` holds a camera in every room of the player's, at places drawn along its own walls, and in made-up boxes, rings and paths;
+`dungeon_floors` walks the floors' ring. Each compares every byte of the list, the areas and what they make. The world task's own call of `0x003947D0` is not ported, and nothing in our program asks for an area yet.
 
 ### The stories proposed
 
@@ -398,7 +412,8 @@ stories can take it further:
 - What the numbers of a room's and a rail's `ARG` mean beyond the uses named above, and what the rooms' layer numbers are for.
 - Walking from one stage into the next, leaving a room, a demo's slow queue and a taken serial: read only.
 - What makes the actors' manager and its queue's memory, and what the constructors under the makers do.
-- The camera areas' own slots (`0x0037DC1C` 224, `0x0037DE88` 740, `0x003A11D0` 1,280, `0x003A16F0` 2,240 bytes, `0x0029FAA8` 12): the loader does not call them, who does was not traced, and they are in no story here.
+- Which of the camera's callers a room with a box goes through in play: the camera that follows Link (`0x0034F96C`) does not run in the tests, as it reads the play mode's object, which nothing here makes yet. What sets the byte +0x7ABC of the object at `0x0070C8E0`, without which no camera is held, was not traced.
+- What a ring turned the other way (six of the Tower of Hera's) has on its stack when the camera moves along its first edge: `0x003A16F0` reads a place there that it did not write (docs/fixes.md). Ours reads 0.
 - Whether the state rows or the queue differ with a real save: every run had an empty one.
 
 ### The functions

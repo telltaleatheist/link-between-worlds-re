@@ -6,6 +6,7 @@
 #include "../../crt/arm_float.h"
 #include "../../crt/arm_arith.h"
 #include "../../crt/arm_mul_fz.h"
+#include "vec_math.h"
 
 namespace albw {
 
@@ -221,6 +222,36 @@ float point_segment_distance2(const float p[2], const float seg[4], float* t_out
     float d2 = ex * ex;
     d2 = albw_vfp_mla(d2, ey, ey);
     return d2;
+}
+
+// 0x0042CF00
+bool ray_meets_plane(const float plane[4], const float start[3], const float direction[3], float most, PlaneHit* hit) {
+    constexpr int32_t kNone = 0x34000000;   // 2^-23, its bits compared
+    const auto along = [plane](const float v[3]) {
+        return albw_vfp_mla(albw_vfp_mla(v[0] * plane[0], v[1], plane[1]), v[2], plane[2]);
+    };
+    const auto size = [](float v) { return v > 0.0f ? v : -v; };
+    float point[3] = {start[0], start[1], start[2]};
+    const float rate = along(direction);
+    if (albw_f32_bits_s(size(rate)) < kNone) {
+        if (albw_f32_bits_s(size(along(start)) - plane[3]) >= kNone)
+            return false;
+    } else {
+        const float t = (plane[3] - along(start)) / rate;
+        if (t < 0.0f || t > most)
+            return false;
+        float way[3];
+        vec3_scale(way, direction, t);
+        vec3_add(point, start, way);
+    }
+    if (hit) {
+        hit->m1C = 0.0f;
+        for (int k = 0; k < 3; ++k) {
+            hit->normal[k] = plane[k];
+            hit->point[k] = point[k];
+        }
+    }
+    return true;
 }
 
 }  // namespace albw

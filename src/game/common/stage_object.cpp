@@ -108,6 +108,25 @@ void StageRoom::setCameraArea(CameraArea* area) {
         m3FF = static_cast<const CameraRing*>(area)->turned;
 }
 
+bool StageRoom::holdCamera(float push[3], const float place[3], const float followed[3]) {
+    if (!cameraArea)
+        return false;
+    cameraArea->hold(push, place, followed);
+    return true;
+}
+
+bool StageRoom::holdCameraMove(float push[3], const float to[3], const float followed[3], const float from[3]) {
+    if (!cameraArea)
+        return false;
+    cameraArea->holdMove(push, to, followed, from);
+    return true;
+}
+
+void StageRoom::forgetCamera() {
+    if (cameraArea)
+        cameraArea->forget();
+}
+
 // 0x00277240
 StageObject::StageObject(uint32_t address3ds)
     : sead::IDisposer(nullptr, HeapNullOption::CurrentHeap, address3ds), watcher{this, &StageObject::slot08} {

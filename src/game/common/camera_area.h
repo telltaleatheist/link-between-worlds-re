@@ -34,6 +34,13 @@ public:
 
     // Slot +0x00: whether the area is of the class `c` or of one made from it.
     virtual bool isClass(Class c) const = 0;
+    // Slot +0x08: what it remembers of the camera's last place forgotten.
+    virtual void forget() {}   // 0x0029FAA4
+    // Slot +0x0C: `push` gets what brings `place` back into the area added to it. `followed` is the place the camera looks
+    // after, which only a path reads.
+    virtual void hold(float push[3], const float place[3], const float followed[3]) = 0;
+    // Slot +0x10: the same for a camera that goes from `from` to `to`; a ring's own puts in `push` how far it may go.
+    virtual void holdMove(float push[3], const float to[3], const float followed[3], const float from[3]);   // 0x0029FAA8
 
     int32_t kind;                // +0x04: 0 a box, 1 a ring, 2 a path
     int32_t unique;              // +0x08: its room's "UNQ"
@@ -49,6 +56,8 @@ public:
     static constexpr uint32_t k3dsSize = 0x28;
     explicit CameraBox(int32_t unique_) : CameraArea(0, unique_) {}
     bool isClass(Class c) const override;   // 0x0055A10C
+    // 0x0037DC1C: along x and z only, against the room's middle.
+    void hold(float push[3], const float place[3], const float followed[3]) override;
 
     float min[3] = {};   // +0x10
     float max[3] = {};   // +0x1C
@@ -72,12 +81,15 @@ public:
     // 0x003A1FB0: the edges of all the room's rails, one rail after another.
     CameraRing(const StageRoom& of, const StageRails& rails);
     bool isClass(Class c) const override;   // 0x0055D970
+    void forget() override;                 // 0x003A16D0
+    void hold(float push[3], const float place[3], const float followed[3]) override;   // 0x003A11D0
+    void holdMove(float push[3], const float to[3], const float followed[3], const float from[3]) override;   // 0x003A16F0
 
     int32_t edgeCount = 0;    // +0x10
     int32_t edgeMost = 0;     // +0x14
     Edge* edges = nullptr;    // +0x18
-    float m1C[3] = {};        // +0x1C: sead's Vector3f::zero (0x007A9260)
-    uint8_t m28 = 1;          // +0x28
+    float last[3] = {};       // +0x1C: where the last place held was brought to, and a tenth further
+    uint8_t fresh = 1;        // +0x28: no place was held yet
     // +0x29: 1 when at least half of the edges turn to the side where the cross product is below 0 (none: 0)
     uint8_t turned = 0;
 };
@@ -106,12 +118,14 @@ public:
     // 0x0037E190: the stretches from each of the room's rails' first point on, then their tree.
     CameraPath(const StageRoom& of, const StageRails& rails);
     bool isClass(Class c) const override;   // 0x0055A1C0
+    void forget() override;                 // 0x0037E16C
+    void hold(float push[3], const float place[3], const float followed[3]) override;   // 0x0037DE88
 
     sead::PtrArray<CameraSegment> segments{};   // +0x10
-    CameraSegment* current = nullptr;           // +0x1C
-    float m20 = 0.0f;                           // +0x20
+    CameraSegment* current = nullptr;           // +0x1C: the stretch nearest what is followed
+    float along = 0.0f;                         // +0x20: how far along it, 0 to 1
     float m24;                                  // +0x24: FLT_MAX
-    float m28[3] = {};                          // +0x28
+    float held[3] = {};                         // +0x28: where the camera was put
     float m34 = 0.0f;                           // +0x34
     sead::PtrArray<CameraSegment> roots{};      // +0x38: those that nothing goes on to and that come first from their point
 

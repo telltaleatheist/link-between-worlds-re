@@ -5,6 +5,7 @@ dump, then made-up rooms, rails and camera files for what the player's do not re
 last (0x004AD1F4, 0x002E0024, src/game/common/world_objects.cpp). tests/objects/camera_read.py has the operations."""
 import os
 import random
+import struct
 import sys
 
 _OBJECTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'objects')   # the helpers' folder
@@ -295,6 +296,163 @@ def rail_area_cases():
 def camera_rails(c):
     """0x003A1FB0 and 0x0037E190, the rings and paths, on made-up rails: every byte of what they make."""
     startup_run.run(c, 'camera_rails', rail_area_cases(), waive=RAIL_WAIVE, functions=RAIL_FUNCTIONS)
+
+
+# --- the camera held ---
+
+HOLD_FUNCTIONS = [(0x0029FAA4, 4), (0x0037DC1C, 220), (0x0029FAA8, 12), (0x0037E16C, 28), (0x0037DE88, 712), (0x003A16D0, 28),
+                  (0x003A11D0, 1272), (0x003A16F0, 2232), (0x0042CF00, 352), (0x005230BC, 36), (0x005230E0, 44), (0x00581DF8, 88),
+                  (0x005820C8, 92), (0x0016E87C, 28)]
+# Dead by the functions' own code (PLACES and GUARD as above), each for the reason given:
+NEARER = 'the distance is not above the least (0x0037DF18), so their difference is not below 0'
+A_ROOM = 'a room inside a stage object that is not null (0x00581E10, 0x005820E4)'
+LENGTH = 'the root is not below 0; it is a NaN only when a number of the move or the normal is one or two of their products pass the greatest float, and then the first sum (0x003A1D00) is not 0'
+RATE = 'this far the first sum is 0 (above it goes at 0x003A1C4C, below at 0x003A1D44) and the root is above 0 (0x003A1D2C)'
+SQUARE_OF = 'a sum of squares, a NaN only when what 0x003A1CB4 has found below 0 is one'
+HOLD_DEAD = ([(a, 'failed') for a in (0x0037DEF4, 0x0037DF00, 0x0037DF7C, 0x0037DF84, 0x003A1824, 0x003A1828, 0x003A182C, 0x003A18C4, 0x003A18C8)] +
+             [(a, 'held') for a in (0x0037DEF8, 0x0037DF80, 0x003A1274, 0x003A1278, 0x003A1830)] +         # PLACES
+             [(a, 'held') for a in (0x003A1204, 0x003A1740)] +                                             # GUARD
+             [(0x0037DF2C, 'held')] +                                                                      # NEARER
+             [(a, 'held') for a in (0x00581E38, 0x0058210C)] +                                             # A_ROOM
+             [(0x003A1D50, 'held'), (0x003A1E0C, 'failed')] +                                              # LENGTH
+             [(a, 'run') for first, last in ((0x003A1D88, 0x003A1DBC), (0x003A1E10, 0x003A1E20)) for a in range(first, last + 4, 4)] +   # LENGTH
+             [(0x003A1D5C, 'failed')] + [(a, 'run') for a in range(0x003A1D60, 0x003A1D74, 4)] +           # RATE
+             [(0x003A1ED4, 'held')])                                                                       # SQUARE_OF
+INF = float('inf')
+
+
+def w(*values):
+    """Their bits: floats, or words as they are."""
+    return ' '.join('%x' % (v if isinstance(v, int) else struct.unpack('<I', struct.pack('<f', v))[0]) for v in values)
+
+
+def hold(place, followed=(0.0, 0.0, 0.0), push=(0.0, 0.0, 0.0)):
+    return 'chold ' + w(*push, *place, *followed)
+
+
+def move(to, start, followed=(0.0, 0.0, 0.0), push=(9.0, 9.0, 9.0)):
+    return 'cmove ' + w(*push, *to, *followed, *start)
+
+
+def wide(reach, *place):
+    """A rail's point that keeps the camera `reach` away."""
+    return point(SRT=[1.0, 1.0, 1.0, 0.0, 0.0, 0.0] + list(place), ARG=[0, 0, 0, 0, reach, 0.0])
+
+
+def fence(number, reach, *places):
+    return rail(number, *[wide(reach, p[0], 0.0, p[1]) for p in places], RNG=True)
+
+
+HOLD_ORIGIN = ' '.join(['0'] * 3)
+
+
+def held(rooms, rails=(), files=()):
+    """A stage at 0 whose rooms have their areas."""
+    return [o.replace(ORIGIN, HOLD_ORIGIN) for o in setup(rooms, rails)] + list(files) + ['careas']
+
+
+def hold_cases():
+    out, case = collector()
+    # every room of the player's: the camera led about its own walls
+    paths = stage_paths()
+    for i in range(0, len(paths), STAGES_A_CASE):
+        ops = ['jheap 40000', 'cmgr']
+        for n, p in enumerate(paths[i:i + STAGES_A_CASE]):
+            name = p.split('/')[-1][:-len('_stage.byaml')]
+            ops += ['tfile ' + p, 'jheap 40000', 'tstage 2', 'tsystem ' + ORIGIN, 'tnew', 'trails ' + ORIGIN,
+                    'cplace %x 1 %s' % (n, name), 'careas', 'cwander %x' % (i + n), 'cempty']
+        case(ops)
+    # a box: inside it, on each side, a step past it, at a corner, NaN, infinite; the push added to what was there
+    box = held([room(0, 10)], files=[limits([limit(10, -4.0, -1.0, -3.0, 4.0, 1.0, 3.0)])]) + ['cnow 0 1']
+    past = lambda v: struct.unpack('<f', struct.pack('<I', struct.unpack('<I', struct.pack('<f', v))[0] + 1))[0]
+    xs, zs = (0.0, 4.0, past(4.0), 5.5, -4.0, past(-4.0), -9.0, 0x7FC00000, INF, -INF), (0.0, 3.0, past(3.0), 7.25, -3.0, past(-3.0), -8.0, 0x7FC00000)
+    case(box + ['tmid 0 0 0 0'] + [hold((x, 50.0, z), push=(1.0, 2.0, 3.0)) for x in xs for z in zs] +
+         [move((x, 0.0, z), (0.0, 0.0, 0.0)) for x in xs for z in zs] + ['cback 0'])
+    # who is asked: no room, none past the last, the byte clear, a room with no area, no stage
+    case(box + ['cnow ffff 1', hold((9.0, 0.0, 9.0)), move((9.0, 0.0, 9.0), (0.0, 0.0, 0.0)), 'cnow 0 0', hold((9.0, 0.0, 9.0)),
+                move((9.0, 0.0, 9.0), (0.0, 0.0, 0.0)), 'cnow 0 ff', hold((9.0, 0.0, 9.0)), 'cset 0 none', hold((9.0, 0.0, 9.0)),
+                move((9.0, 0.0, 9.0), (0.0, 0.0, 0.0)), 'cback 0', 'cstage', hold((9.0, 0.0, 9.0)), move((9.0, 0.0, 9.0), (0.0, 0.0, 0.0))])
+    case(box + ['cbare 0', hold((9.0, 0.0, 9.0))], 'fault@115c74')
+    # rings, both ways round: on a grid over their walls and round their corners, going on from place to place and from none
+    shapes = [SQUARE, NOTCHED, STAR]
+    rails = [fence(2 * i + k, 2.0, *(s[::-1] if k else s)) for i, s in enumerate(shapes) for k in (0, 1)]
+    rings = held([room(i, 10 + i, RIL=uses(i)) for i in range(len(rails))], rails)
+    grid = [-10.0, -9.05, -2.5, -1.95, -0.1, -0.05, 0.0, 0.05, 0.1, 1.0, 3.9, 5.0, 7.0, 9.95, 10.0, 10.05, 11.4, 12.5]
+    for i in range(len(rails)):
+        for turn in (0, 1):
+            places = [(x, 1.0, z) for x in grid for z in grid]
+            shuffled = places[:]
+            random.Random(i).shuffle(shuffled)
+            ops = rings + ['cnow %x 1' % i, 'cturn %x %x' % (i, turn)]
+            ops += [o for p in places for o in (hold(p), 'cback %x' % i)] + [hold(p) for p in places + shuffled]
+            ops += [move(a, b) for a, b in zip(shuffled, shuffled[1:] + shuffled[:1])]
+            ops += [move((a[0] + d, a[1], a[2] + e), a) for a in shuffled[:60] for d, e in ((0.0, 0.0), (0.0, 1.0), (1.0, 0.0), (-1.5, 0.0), (0.0, -1.5), (3.0, 2.0))]
+            case(ops)
+    # places of NaN, infinite and great; edges of no length; reaches of nothing, below 0, NaN
+    odd = [fence(0, NAN, *SQUARE), fence(1, 0.0, *SQUARE), fence(2, -1.0, *SQUARE), fence(3, INF, *SQUARE), fence(4, 2.0, *SQUARE[:1]),
+           fence(5, 2.0, *[(1.0, 1.0)] * 3), fence(6, 2.0, (3e38, 0.0), (0.0, 3e38), (-3e38, -3e38)), fence(7, 2.0, (0.0, 0.0), (0.0, NAN), (4.0, 4.0))]
+    ops = held([room(i, 10 + i, RIL=uses(i)) for i in range(len(odd))], odd)
+    strange = [(0x7FC00000, 0.0, 0.0), (0.0, 0x7FC00000, 5.0), (INF, 0.0, 0.0), (5.0, 0.0, -INF), (3e38, 0.0, -3e38), (5.0, 0.0, -0.5), (0.0, 0.0, 0.0),
+               (1e-39, 0.0, -1e-39)]
+    for i in range(len(odd)):
+        for turn in (0, 1):
+            ops += ['cnow %x 1' % i, 'cturn %x %x' % (i, turn)] + [hold(p) for p in strange * 2] + [move(a, b) for a in strange for b in strange]
+    case(ops)
+    # a ring of no edges, for a room with no rails
+    case(held([room(0, 10)]) + ['cmake ring 0', 'cset 0 0', 'cnow 0 1'] +
+         [o for t in (0, 1) for o in ('cturn 0 %x' % t, hold((1.0, 2.0, 3.0), push=(4.0, 5.0, 6.0)), move((1.0, 2.0, 3.0), (3.0, 2.0, 0.0)))])
+    # normals that are not flat, which no rail gives: pushes up and down
+    for turn in (0, 1):
+        ops = rings + ['cnow 0 1', 'cturn 0 %x' % turn] + ['cnormal 0 %x ' % k + w(*n) for k, n in enumerate(((0.0, 0.6, 0.8), (-0.8, -0.6, 0.0), (0.0, 0.8, -0.6)))]
+        places = [(x, y, z) for x in (-1.0, 0.05, 5.0, 9.9, 11.0) for y in (-1.5, 0.0, 1.5) for z in (-1.0, 0.0, 0.05, 5.0, 9.9, 11.0)]
+        case(ops + [hold(p) for p in places + places[::-1]] + [move(a, b) for a, b in zip(places, places[7:])])
+    # and an edge crossed from far on its outer side, pushed back down and up: each edge of the square, both ways round
+    ops = rings
+    for i in (0, 1):
+        ops = ops + ['cnow %x 1' % i, 'cturn %x 1' % i]
+        for ny in (-0.6, 0.6):
+            for k, (x, z) in enumerate(((0.0, 1.0), (1.0, 0.0), (0.0, -1.0), (-1.0, 0.0))):
+                for sign in (0.8, -0.8):
+                    ops += ['cnormal %x %x ' % (i, e) + w(x * sign, ny, z * sign) for e in range(4)]
+                    for y in (-4.0, -1.0, 0.0, 1.0, 4.0):
+                        for off in (-1.5, -0.5, 10.5, 11.5, 13.0):
+                            for px, pz in ((off, 5.0), (5.0, off)):
+                                ops += ['cback %x' % i, hold((40.0 * (px - 5.0) + 5.0, y, 40.0 * (pz - 5.0) + 5.0)), hold((px, y, pz))]
+    case(ops)
+    # so far off that no ray comes to an edge: the last one met counts again
+    far = [(5.0, 0.0, 20000.0), (20000.0, 0.0, 5.0), (-20000.0, 0.0, -20000.0), (5.0, 0.0, -7000.0), (5.0, 0.0, 5.0), (5.0, 0.0, -1.0), (12.0, 0.0, 5.0)]
+    case(rings + [o for i in (0, 1) for t in (0, 1) for o in ['cnow %x 1' % i, 'cturn %x %x' % (i, t)] +
+                  [move((a[0] + d, 0.0, a[2] + e), a) for a in far for d, e in ((1.0, 0.0), (0.0, 1.0), (-1.0, 0.0), (0.0, -1.0), (1.0, 1.0))] +
+                  [move(a, b) for a in far for b in far]])
+    # a ray and a plane: met in front, behind, too far, along it, on it, NaN; with nowhere to put it
+    planes = [(0.0, 0.0, 1.0, 5.0), (0.0, 0.0, 1.0, -5.0), (0.6, 0.0, 0.8, 1.0), (0.0, 0.0, 0.0, 1.0), (0x7FC00000, 0.0, 1.0, 1.0)]
+    starts = [(1.0, 2.0, 3.0), (0.0, 0.0, 5.0), (0.0, 0.0, -9.0), (0.0, 0x7FC00000, 0.0)]
+    ways = [(0.0, 0.0, 1.0), (0.0, 0.0, -1.0), (1.0, 0.0, 0.0), (0.5, 0.25, 1e-8), (0.0, 0.0, 0.0), (0.0, 0.0, 0x7FC00000)]
+    case(['cray ' + w(*p, *s, *d, m) + n for p in planes for s in starts for d in ways for m in (10.0, 2.0) for n in ('', ' 0')])
+    # paths: one stretch, a bend, a branch, two as near as each other; slack of each kind; near, far, and from none
+    lines = [[wide(1.0, 0.0, 0.0, 0.0), wide(3.0, 10.0, 0.0, 0.0), wide(0.0, 10.0, 0.0, 10.0)], [wide(NAN, 0.0, 0.0, 0.0), wide(1.0, 5.0, 0.0, 0.0)],
+             [wide(-2.0, 0.0, 0.0, 0.0), wide(-2.0, 0.0, 0.0, 9.0)], [wide(0.5, 0.0, 0.0, 0.0), wide(0.5, 8.0, 0.0, 0.0), wide(0.5, 0.0, 0.0, 0.0), wide(0.5, 8.0, 0.0, 8.0)],
+             [wide(0.5, 0.0, 0.0, 0.0), wide(0.5, 4.0, 0.0, 0.0), wide(0.5, 4.0, 0.0, 0.0), wide(0.5, 8.0, 0.0, 0.0)],
+             [wide(0.5, 0.0, 0.0, 0.0), wide(0.5, 8.0, 0.0, 0.0), wide(0.5, 2.0, 0.0, 0.0)]]
+    ops = held([room(i, 10 + i, RIL=uses(i)) for i in range(len(lines))], [rail(i, *p) for i, p in enumerate(lines)])
+    for i in range(len(lines)):
+        ops.append('cnow %x 1' % i)
+        for f in ((0.0, 0.0, 0.0), (5.0, 9.0, 0.02), (10.0, 0.0, 5.0), (4.0, 0.0, 4.0), (7.9, 0.0, 0.0), (30.0, 0.0, -20.0)):
+            for p in ((0.0, 0.0, 0.0), (5.0, 3.0, 0.5), (5.0, 3.0, 2.0), (5.0, 3.0, -12.0), (40.0, 0.0, 40.0), (0x7FC00000, 0.0, 1.0)):
+                ops += [hold(p, f), hold(p, f), move(p, p, f)]
+            ops.append('cback %x' % i)
+    case(ops + ['cwalk %x %x 60' % (i, 77 + i) for i in range(len(lines))])
+    one = held([room(0, 10, RIL=uses(0))], [rail(0, *lines[0])]) + ['cnow 0 1']
+    case(one + [hold((0.0, 0.0, 0.0), (0x7FC00000, 0.0, 0.0))], 'fault@49eedc')
+    case(held([room(0, 10, RIL=uses(0))], [rail(0, wide(1.0, 0.0, 0.0, 0.0))]) + ['cnow 0 1', hold((0.0, 0.0, 0.0))], 'fault@49eedc')
+    return out
+
+
+@test('camera_hold', sources=startup_run.SOURCES + ME)
+def camera_hold(c):
+    """0x00581DF8 and 0x005820C8: a camera held in the area of the room Link is in, for every room of the player's and for made-up
+    boxes, rings and paths; what is pushed and what each area remembers."""
+    startup_run.run(c, 'camera_hold', hold_cases(), dead=HOLD_DEAD, functions=HOLD_FUNCTIONS)
 
 
 # --- the floors visited ---

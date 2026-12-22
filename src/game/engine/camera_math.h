@@ -48,6 +48,18 @@ void quat_to_mtx34(float out[12], const float q[4]);
 // along the segment the nearest point is: 0 at the first end, 1 at the other.
 float point_segment_distance2(const float p[2], const float seg[4], float* t_out);
 
+// What a ray meets (0x20 bytes on the 3DS; its first word is not written here).
+struct PlaneHit {
+    float normal[3];   // +0x04: the plane's
+    float point[3];    // +0x10
+    float m1C;         // +0x1C: 0
+};
+
+// 0x0042CF00: whether the ray from `start` along `direction` meets the plane (its normal, then how far along it the plane
+// lies) within `most` directions' lengths; `hit` may be null. A ray along the plane meets it, at its start, when the
+// start's height above the origin's plane, whatever its sign, is not more than the plane's.
+bool ray_meets_plane(const float plane[4], const float start[3], const float direction[3], float most, PlaneHit* hit);
+
 }  // namespace albw
 
 #endif

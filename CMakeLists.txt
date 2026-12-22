@@ -169,7 +169,7 @@ target_link_libraries(mixer_tests PRIVATE albw_audio)
 # A room drawn on the CPU (src/platform/gfx/cpu_render; docs/scene.md): the stage's static models and Link through the game's camera. Not called by the game.
 add_library(albw_scene STATIC src/platform/gfx/cpu_render/cpu_render.cpp src/platform/gfx/cpu_render/raster.cpp src/platform/gfx/cpu_render/game_camera.cpp
             src/platform/gfx/cpu_render/scene.cpp src/game/engine/texcoord_math.cpp src/game/engine/projection_math.cpp
-            src/game/engine/camera_math.cpp src/game/engine/mtx_math.cpp src/game/engine/viewport_math.cpp)
+            src/game/engine/camera_math.cpp src/game/engine/vec_math.cpp src/game/engine/mtx_math.cpp src/game/engine/viewport_math.cpp)
 target_include_directories(albw_scene PUBLIC src/platform/gfx/cpu_render PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(albw_scene PUBLIC albw_assets albw_lighting albw_shader albw_combiner albw_texture)
 
