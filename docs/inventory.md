@@ -267,6 +267,7 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `00584CA8` | src/game/graphics/model_instance.cpp albw::display::ModelInstance::stateWord | decompiled by hand from the machine code; against the original in Unicorn after main and the run (startup_model_instance: model files from the dump, some bytes changed for the edges); words 0 to 11 of a state (+0x24 to +0x50); past them stops |
 | `00660BA4` | src/game/common/state_mgr.h albw::StateMgr::changeState (the light's) | ported whole as the template; checked only from no state to state 0 with its enter handler: the exit call and the timeline (0x0010BEB4, not ported) are not reached |
 | `0065EDC8` | src/game/common/state_mgr.h albw::StateMgr::changeState (the screen capture's) | ported whole as the template; checked here only from no state, with no logger and a virtual enter handler (the waivers in the test) |
+| `0014A168` | src/game/common/fader_set.cpp albw::FaderSet::makeTasks | by hand from the disassembly, whole, but no test reaches it: the start-up stops before it, and the first task it makes (0x006883B0, H2) is a stop |
 | `003A0528` | src/game/common/fader_tasks.cpp albw::LoadingFaderLayout::LoadingFaderLayout | by hand from the disassembly; stops at the layout (0x0043BDF4, H2) or at 0x004B9958 (G-b) |
 | `003BCA74` | src/game/common/fader_tasks.cpp albw::TaskCircleWipeLayout::TaskCircleWipeLayout | by hand from the disassembly; stops at the layout (0x00462CB0, H2) or at 0x004B9958 (G-b) |
 

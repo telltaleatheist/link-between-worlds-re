@@ -4299,6 +4299,7 @@ address	status	ported_where	reaching_tests	story	note
 0011E728	full	src/game/message/lms.cpp lms::styleWord0C	startup_messages	ALBW-272	
 0011E87C	full	src/game/message/lms.cpp lms::sourceCount	startup_messages	ALBW-272	
 00120024	full	src/game/common/object_0070a500.cpp albw::lightSettingName	startup_h_tasks	ALBW-286	by hand from the disassembly; the 64 SafeStrings at 0x00735044 as texts, the guard 0x00709E18 kept
+0014A168	partial	src/game/common/fader_set.cpp albw::FaderSet::makeTasks		ALBW-286	by hand from the disassembly, whole, but no test reaches it: the start-up stops before it, and the first task it makes (0x006883B0, H2) is a stop
 0014A250	full	src/game/common/fader_set.cpp albw::FaderSet::createInstance	startup_h_tasks	ALBW-286	by hand from the disassembly; its constructor inlined
 0034B60C	full	src/game/common/fader_tasks.cpp albw::BootLoadFader::BootLoadFader	startup_h_tasks	ALBW-286	by hand from the disassembly
 0037AD48	full	src/game/common/fader_tasks.cpp albw::TaskCircleWipe::TaskCircleWipe	startup_h_tasks	ALBW-286	by hand from the disassembly
