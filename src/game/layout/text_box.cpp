@@ -489,5 +489,31 @@ void GameTextBox::setupWriter(nw::font::TextWriter* writer) {
     writer->cursorY = y;
 }
 
+// 0x0012F1DC. The names are three SafeStrings made on the first call (0x0074F5A8, guard 0x0070B87C); its second argument,
+// the layout, is not read.
+void GameTextBox::readUserData() {
+    static const char* const kNames[] = {"RubyMode", "RubyColor", "AutoScale"};
+    if (!userData)
+        return;
+    const int32_t count = userData.u16(8, 0x00568B44);   // 0x00568B3C
+    const ResPtr entries = userData + 0xC;               // 0x00568B58
+    for (int32_t i = 0; i < count; ++i) {
+        const ResPtr entry = entries + 0xC * i;
+        const uint32_t nameAt = entry.u32(0, 0x0012F27C);
+        const ResPtr entryName = nameAt ? entry + int32_t(nameAt) : ResPtr();   // FIX (A): read through null
+        for (int32_t k = 0; k < 3; ++k) {
+            int32_t c = 0;
+            uint8_t in = 0;
+            while ((in = entryName.u8(c, 0x0012F2E4)) == uint8_t(kNames[k][c]) && in)
+                ++c;
+            if (in != uint8_t(kNames[k][c]))
+                continue;
+            if (k == 2)
+                tags.m34 = 1;
+            break;
+        }
+    }
+}
+
 }  // namespace lyt
 }  // namespace nw

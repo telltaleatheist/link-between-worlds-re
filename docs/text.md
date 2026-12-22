@@ -23,6 +23,13 @@ Each box keeps three buffers from the font allocator: the text (one character mo
 buffer (0x0041E728's size: a 0x44 header, 32 bytes a character, a bit a character) and, unless the box is told not to,
 a command list (0x0041E710's size: 78 words a character, rounded).
 
+Once the layout is loaded, `0x001673D0` goes through its panes and reads each game box's user data (`0x0012F1DC`: the
+`usd1` block right after the box's, a list of named values) for three names. "RubyMode" and "RubyColor" do nothing;
+"AutoScale" sets the box's +0x148. A box with that byte set, a text ID and a user name that does not start with "@" then
+has its message looked up again and set (from `0x001675BC`, not ported: our stop). Of the layouts of
+Lyt_Common, Lyt_Dungeon, Lyt_Field, Lyt_Game and Lyt_Menu, three have a box with "AutoScale" and no "@": Mn_FileMenuBtn
+(which gets there in the test), Mn_FileSelectT and Mn_KeyBoardGuideT.
+
 ## Laid out at build time
 
 The game's box lays its text out once, as it is built, into the second drawer of the UI singleton at 0x0070B800

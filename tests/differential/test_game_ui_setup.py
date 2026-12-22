@@ -47,8 +47,8 @@ NODE = ('a node that was never made (no room) faults in 0x004B9958 before the ch
         'and gets two here')
 POOL = 'the animations\' and layouts\' names in the functions\' literal pools, not code'
 LENGTH = 'the names are short: never 0x40000 characters long nor cut to the holder\'s 0x40'
-TEXT = ('no game text box: these layouts have none, and the build stops at text boxes before this (0x00167588 is our '
-        'stop, start-up G-a2)')
+TEXT = ('no game text box: these layouts have none, and the build stops at text boxes before this (0x00167E48); what is '
+        'done with them once loaded is startup_layout_user_data\'s')
 ONE = 'every pane kind\'s type chain ends at the pane, one parent up; a pane is never null inside the loop over them'
 CALLERS = ('the callers pass no control creator and no group, indices under the count, and 1 or 3 animations; no file '
            'here has shares (0x00166CF4 is our stop)')

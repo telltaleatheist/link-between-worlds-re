@@ -2026,21 +2026,29 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
                 t.push_back(char(std::stoul(h.substr(i, 2), nullptr, 16)));
             return t;
         };
-        const std::string name = text(words[0]), anim = text(words[1]);
+        const std::string name = text(words[0]), anim = words[1] == "-" ? "" : text(words[1]);
+        struct NoText : nw::lyt::TextSearcher {
+            void searchText(nw::lyt::TextSearchResult*, const char*, nw::lyt::Layout*, nw::lyt::TextBox*,
+                            nw::lyt::Layout*) override {}
+        } noText;
         albw::LayoutHolder* h = nullptr;
         {
             sead::ScopedCurrentHeapSetter current(gHeap);
             if (void* block = sead::allocFromCurrentHeap(albw::LayoutHolder::k3dsSize, sizeof(albw::LayoutHolder))) {
                 h = new (block) albw::LayoutHolder();   // 0x00168434
-                h->load(sead::SafeString(name.c_str()), nullptr);
-                h->allocAnims(1);
-                h->bindAnim(0, sead::SafeString(anim.c_str()), nullptr);
+                h->load(sead::SafeString(name.c_str()), words.size() > 2 && words[2] == "s" ? &noText : nullptr);
+                if (words[1] != "-") {
+                    h->allocAnims(1);
+                    h->bindAnim(0, sead::SafeString(anim.c_str()), nullptr);
+                }
             }
         }
         answer = hex(addr(h));
         BlockImage image;
-        if (h)
+        if (h) {
             game_ui_image::layoutHolder(image, *h, game_ui_image::ring3ds());
+            layout_build_image::leftInGivenBack(image, *h->layout);
+        }
         blocks = print(image);
         return true;
     }

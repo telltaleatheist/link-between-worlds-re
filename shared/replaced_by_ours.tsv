@@ -1176,7 +1176,9 @@ address	upstream_source	left_out	ours	story
 005689C4	src/work7/gpt21/func_005689C4.cpp	yes	src/game/layout/animation.cpp	ALBW-283
 005689D8	src/work7/gpt21/func_005689D8.cpp	yes	src/game/layout/animation.cpp	ALBW-283
 00568A68	src/work7/ds7/probe_batch15.cpp	yes	src/game/layout/drawer_picture.cpp	ALBW-295
+00568B3C	src/work7/gpt21/func_00568B3C.cpp	yes	src/game/layout/text_box.cpp	ALBW-308
 00568B4C	src/work5/templater/gen/func_00568B4C.cpp	yes	src/game/layout/pane.h	ALBW-283
+00568B58	src/work7/gpt21/func_00568B58.cpp	yes	src/game/layout/text_box.cpp	ALBW-308
 00568B68	src/work8/H2/func_00568B68.cpp	yes	src/game/layout/drawer.cpp	ALBW-295
 005691D4	src/work7/gpt29/func_005691D4.cpp	yes	src/game/layout/pane.cpp	ALBW-296
 0056920C	src/work7/gpt21/func_0056920C.cpp	yes	src/game/layout/pane.h	ALBW-296

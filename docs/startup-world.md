@@ -1947,8 +1947,8 @@ Each node makes a layout holder (`0x0016739C`, 0x74 bytes, `0x00168434`) and loa
 singleton's ring of archives (`0x001673D0`): Cm_HomeBtnB from Lyt_Common and Mn_LoadIconT from Lyt_Boot (the names
 are static SafeStrings, `0x005E4354` and `0x005ECE88`). The ring (`0x00359344`, `0x003592C4`) is a common accessor
 (vtable `0x006EFE98`) over the archives loaded, searched in load order. After the build, each pane under the root is
-looked at: a game text box would get its message (`0x00167588`, not ported; the build stops before this, at
-the text box's lookup in the message files, `0x00167E48`), and a picture whose user name is "Localize" would get the texture of the player's language
+looked at: a game text box has its user data read and may get its message (docs/text.md, "Text boxes"; the build stops
+before this, at the text box's lookup in the message files, `0x00167E48`), and a picture whose user name is "Localize" would get the texture of the player's language
 (`0x001678B8`, not ported; no picture of these two layouts has it, and in the whole dump only 13 pictures do, in
 Ed_EpilogueT, Gm_GameOverT, Gm_MGCommonText and Gm_SRCJudgeT).
 
@@ -1977,7 +1977,7 @@ tests/differential/test_render_commands.py), as the set-up only ever gives them 
 startup_game_ui_setup (tests/differential/test_game_ui_setup.py) runs 'rgui 0 1' (tests/objects/startup_render.py):
 the singleton made and set up, the set-up's static initializers run first in the original. It is set up once, twice,
 and with the heap's room cut before each of its own blocks; each cut stops where the original then uses a null
-object. 'rlhold' loads a layout into a holder and binds one animation to it, so that a changed animation file in a
+object. 'rlhold' loads a layout into a holder and binds one animation to it (or none), so that a changed animation file in a
 Lyt_Boot loaded first can be bound ('rpat' with a fifth word a changes an animation file): each material kind with
 targets that pass and fail, no groups, two groups, the root group, no contents, contents naming nothing in the group,
 an unread version, a tag turned into shares or a block of no kind, a texture in no archive, a bounding root pane, no

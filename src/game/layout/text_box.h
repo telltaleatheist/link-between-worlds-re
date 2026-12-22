@@ -139,7 +139,7 @@ public:
     float savedScale[2] = {1.0f, 1.0f};     // +0x24
     GameTextBox* box = nullptr;             // +0x2C
     float penDrop = 0.0f;                   // +0x30: added to the pen's start when the owner's +0x2C is set
-    uint8_t m34 = 0;                        // +0x34: cleared by the game box
+    uint8_t m34 = 0;                        // +0x34: cleared by the game box; set by its user data "AutoScale"
 };
 
 // The game's text box (0x14C bytes; 0x0012F4D4, vtable 0x006C6380): the text box, the pen's start, the font size kept,
@@ -156,6 +156,9 @@ public:
     // Slot +0x68 (0x0012F0A0): the text box's set-up, the pen at +0x104 and +0x108 (plus the tag processor's +0x30
     // when its owner's byte +0x2C is set, 0x00545248).
     void setupWriter(nw::font::TextWriter* writer) override;
+    // 0x0012F1DC: the box's user data gone through for "RubyMode", "RubyColor" and "AutoScale"; the first two do nothing,
+    // the third sets +0x148.
+    void readUserData();
 
     float penStart[2] = {};                 // +0x104
     float keptFontSize[2] = {};             // +0x10C

@@ -81,7 +81,7 @@ Caveats: labels follow a function's own evidence or its neighbors', so a wrong d
 
 ## What we have ported
 
-From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **4632 functions, 612.07 KB of 5704 KB (10.73%); 189 functions, 22.37 KB replaced; 5069.8 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
+From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **4635 functions, 612.52 KB of 5704 KB (10.74%); 189 functions, 22.37 KB replaced; 5069.4 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
 
 **The rule:** a story that ports a function fills `docs/ported.tsv` in the same commit (address, `full`, where, the ledger test names, story) and runs `python3 tools/port_progress.py --fill`. Full means every branch is reproduced and checked; one branch, one table or one piece of a function is `partial` with what is missing. Our platform code that does an SDK function's job differently is `replacement`: counted apart as replaced, never as ported, and not as work left. A check-in's size is the KB of the story's `full` rows (`tools/port_progress.py --stories`).
 
@@ -214,6 +214,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-299 | 45 | 6.66 |
 | ALBW-301 | 28 | 6.68 |
 | ALBW-302 | 49 | 7.36 |
+| ALBW-308 | 3 | 0.45 |
 | ALBW-309 | 6 | 3.44 |
 | ALBW-310 | 2 | 9.03 |
 | ALBW-311 | 15 | 4.85 |
@@ -283,7 +284,7 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `00660BA4` | src/game/common/state_mgr.h albw::StateMgr::changeState (the light's) | ported whole as the template; checked only from no state to state 0 with its enter handler: the exit call and the timeline (0x0010BEB4, not ported) are not reached |
 | `0065EDC8` | src/game/common/state_mgr.h albw::StateMgr::changeState (the screen capture's) | ported whole as the template; checked here only from no state, with no logger and a virtual enter handler (the waivers in the test) |
 | `00668E44` | src/game/common/state_mgr.h albw::StateMgr::changeState | ported whole; checked only for LoadingFader into state 0, from no state and from 0 |
-| `001673D0` | src/game/common/layout_holder.cpp LayoutHolder::load | a game text box's message (0x00167588 on) is not ported: our stop |
+| `001673D0` | src/game/common/layout_holder.cpp LayoutHolder::load | a game text box's message set (0x001675BC on) is not ported: our stop |
 | `001677CC` | src/game/common/layout_holder.cpp LayoutHolder::localizePicture | a "Localize" picture's texture (0x001678B8 on) is not ported: our stop |
 | `00166C20` | src/game/common/layout_holder.cpp LayoutHolder::bindAnim | an animation's shares (0x00166CF4 on) are not ported: our stop |
 | `00401160` | src/game/layout/drawer_picture.cpp FontDrawer::combiner | stops at three textures (0x00402110, not ported) |

@@ -1905,20 +1905,29 @@ class RenderOps:
             # (0x001673D0, the name's bytes), room for one animation made (0x0016773C) and the animation named bound to
             # it (0x00166C20, no group), the task's heap current, the set-up's static initializers run the first time
             # (as 'rgui'): its address; every block made
-            name, anim = bytes.fromhex(words[0]), bytes.fromhex(words[1])
+            # with - for the animation, none is; with s, a text searcher that gives no text ('bx lr' for its slot +8)
+            name, anim = bytes.fromhex(words[0]), None if words[1] == '-' else bytes.fromhex(words[1])
             if not self.set_up_inits:   # the pane kinds' type information the load walks
                 for a in SET_UP_INITS:
                     o.call(a, [])
                 self.set_up_inits = True
             o.o.write(ENV_NAME, struct.pack('<II', 0x006F5988, ENV_NAME + 8) + name + b'\0')
-            o.o.write(ENV_NAME + 0x80, struct.pack('<II', 0x006F5988, ENV_NAME + 0x88) + anim + b'\0')
+            o.o.write(ENV_NAME + 0x80, struct.pack('<II', 0x006F5988, ENV_NAME + 0x88) + (anim or b'') + b'\0')
+            searcher = 0
+            if 's' in words[2:]:
+                searcher = ENV_NAME + 0x100
+                o.o.write(searcher, struct.pack('<IIII', searcher + 4, 0, 0, NOTHING))
+                if not o.u32(DEFAULT_TAGS):   # the font library's default tag processor, as for 'rlay'
+                    o.call(DEFAULT_TAGS_INIT, [])
 
             def hold():
                 h = o.call(NEW, [0x74])
                 if not h:
                     return 0
                 o.call(MAKE_HOLDER_74, [h])
-                o.call(LOAD_LAYOUT, [h, ENV_NAME, 0], budget=PREPARE_BUDGET)
+                o.call(LOAD_LAYOUT, [h, ENV_NAME, searcher], budget=PREPARE_BUDGET)
+                if anim is None:
+                    return h
                 o.call(ALLOC_ANIMS, [h, 1])
                 o.call(BIND_ANIM, [h, 0, ENV_NAME + 0x80, 0], budget=PREPARE_BUDGET)
                 return h

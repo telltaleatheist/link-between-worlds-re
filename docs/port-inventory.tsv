@@ -2204,7 +2204,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0012F08C	20	honest	src/work7/gpt15/func_0012F08C.cpp	unknown	no evidence				free		
 0012F0A0	64	honest	src/work7/gpt15/variants/0012F0A0/v0.cpp	unknown	no evidence	src/game/layout/text_box.cpp nw::lyt::GameTextBox::setupWriter	startup_text_box		free		
 0012F0E0	252	unmatched		unknown	no evidence						
-0012F1DC	428	unmatched		unknown	no evidence						
+0012F1DC	428	unmatched		unknown	no evidence	src/game/layout/text_box.cpp nw::lyt::GameTextBox::readUserData	startup_layout_user_data				
 0012F388	220	honest	src/work8/lead/matched_1020/0012F388.cpp	unknown	no evidence				layout		
 0012F464	112	unmatched		unknown	no evidence						
 0012F4D4	312	unmatched		unknown	no evidence	src/game/layout/text_box.cpp nw::lyt::GameTextBox::GameTextBox	startup_text_box				
@@ -20491,9 +20491,9 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00568A68	60	honest	src/work7/ds7/probe_batch15.cpp	unknown	no evidence	src/game/layout/drawer_picture.cpp FontDrawer::picture	startup_layout_pictures		layout		
 00568AA4	144	honest	src/work8/lead/matched_1020/00568AA4.cpp	unknown	no evidence				free		
 00568B34	8	honest	src/work4/agent5/b6/func_001E6948.cpp	unknown	no evidence	src/work4/agent5/b6/func_001E6948.cpp (upstream source, built natively)	upstream_unknown_16		free		
-00568B3C	16	honest	src/work7/gpt21/func_00568B3C.cpp	unknown	no evidence				layout		
+00568B3C	16	honest	src/work7/gpt21/func_00568B3C.cpp	unknown	no evidence	src/game/layout/text_box.cpp nw::lyt::GameTextBox::readUserData (the count)	startup_layout_user_data		layout		
 00568B4C	12	honest	src/work5/templater/gen/func_00568B4C.cpp	unknown	no evidence	src/game/layout/pane.h Pane::typeInfo3ds	startup_game_ui_setup		free		
-00568B58	16	honest	src/work7/gpt21/func_00568B58.cpp	unknown	no evidence				layout		
+00568B58	16	honest	src/work7/gpt21/func_00568B58.cpp	unknown	no evidence	src/game/layout/text_box.cpp nw::lyt::GameTextBox::readUserData (the entries)	startup_layout_user_data		layout		
 00568B68	100	honest	src/work8/H2/func_00568B68.cpp	unknown	no evidence	src/game/layout/drawer.cpp Pane::cornerFromOrigin	startup_layout_pictures,startup_layout_windows		free		
 00568BCC	12	honest	src/work5/templater/gen/func_00568BCC.cpp	unknown	no evidence				free		
 00568BD8	1520	unmatched		unknown	no evidence	src/game/layout/drawer_picture.cpp Material::makeTexCoords	startup_layout_pictures				

@@ -4480,7 +4480,7 @@ address	status	ported_where	reaching_tests	story	note
 0044578C	full	src/game/common/layout_holder.cpp LoadIconNode::LoadIconNode	startup_game_ui_setup	ALBW-283	
 0016739C	full	src/game/common/layout_holder.cpp loadNodeLayout	startup_game_ui_setup	ALBW-283	
 00168434	full	src/game/common/layout_holder.h LayoutHolder::LayoutHolder	startup_game_ui_setup	ALBW-283	
-001673D0	partial	src/game/common/layout_holder.cpp LayoutHolder::load	startup_game_ui_setup	ALBW-283	a game text box's message (0x00167588 on) is not ported: our stop
+001673D0	partial	src/game/common/layout_holder.cpp LayoutHolder::load	startup_game_ui_setup,startup_layout_user_data	ALBW-283	a game text box's message set (0x001675BC on) is not ported: our stop
 001677CC	partial	src/game/common/layout_holder.cpp LayoutHolder::localizePicture	startup_game_ui_setup	ALBW-283	a "Localize" picture's texture (0x001678B8 on) is not ported: our stop
 0016773C	full	src/game/common/layout_holder.cpp LayoutHolder::allocAnims	startup_game_ui_setup	ALBW-283	
 00168204	full	src/game/common/layout_holder.h LayoutAnim::LayoutAnim	startup_game_ui_setup	ALBW-283	
@@ -4880,3 +4880,6 @@ address	status	ported_where	reaching_tests	story	note
 004C4D6C	full	src/game/common/kind_ready.cpp albw::Object00706E20::flagChanged	kind_flags	ALBW-321	decompiled by hand from the machine code; the run-time type checks are C++'s; actors of each class, waiting on neither, either and both
 001E5374	full	src/game/common/kind_ready.cpp albw::Actor006F6314::flagChanged	kind_flags	ALBW-321	decompiled by hand from the machine code; groups with no listeners, with one missing, with both flags the same
 005CAAD4	partial	src/game/common/game_tables.cpp loadFileRooms	kind_story	ALBW-321	only the rooms of the 27 rows at 0x00712978 (0x005CAD58 to 0x005CAFFC); what else it writes is not ported
+0012F1DC	full	src/game/layout/text_box.cpp nw::lyt::GameTextBox::readUserData	startup_layout_user_data	ALBW-308	by hand from the disassembly
+00568B3C	full	src/game/layout/text_box.cpp nw::lyt::GameTextBox::readUserData (the count)	startup_layout_user_data	ALBW-308	by hand from the disassembly
+00568B58	full	src/game/layout/text_box.cpp nw::lyt::GameTextBox::readUserData (the entries)	startup_layout_user_data	ALBW-308	by hand from the disassembly

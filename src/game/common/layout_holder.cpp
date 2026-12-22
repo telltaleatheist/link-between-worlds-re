@@ -6,6 +6,7 @@
 #include "crt/cxa.h"
 #include "game/common/not_ported.h"
 #include "game/common/object_0070b898.h"
+#include "game/layout/text_box.h"
 #include "game/sead/heap.h"
 #include "game/sound/sound_system.h"
 
@@ -72,7 +73,10 @@ void LayoutHolder::load(const sead::SafeString& name_, nw::lyt::TextSearcher* se
     layout->build(res, &ring, nullptr, searcher ? searcher : &stack);   // 0x004045A8
     for (nw::lyt::Pane* pane = layout->rootPane; pane; pane = nextPane(pane)) {
         if (nw::lyt::isDerivedFrom(pane->typeInfo3ds(), kGameTextBoxTypeInfo)) {
-            notPorted(0x00167588);   // the text box's message set (0x0012F1DC, 0x005826A4, 0x0012F08C)
+            auto* const box = static_cast<nw::lyt::GameTextBox*>(pane);
+            box->readUserData();   // 0x0012F1DC
+            if (box->tags.m34 && box->textId && box->userInfo[0] != '@')
+                notPorted(0x001675BC);   // its message looked up and set (0x005826A4, 0x0012F08C)
         }
         if (nw::lyt::isDerivedFrom(pane->typeInfo3ds(), 0x00714C94))   // the picture's
             localizePicture(static_cast<nw::lyt::Picture*>(pane));
