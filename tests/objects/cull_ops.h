@@ -272,6 +272,7 @@ bool op(const std::string& kind, const std::vector<std::string>& text, X x, Mode
     } else if (kind == "vactors") {
         w.object.begin = w.places;
         w.object.end = w.places + 8;
+        w.object.slotCount = 8;
         for (albw::Actor*& p : w.places)
             p = nullptr;
         albw::Object00706E20::sInstance = x(0) ? &w.object : nullptr;
@@ -283,8 +284,8 @@ bool op(const std::string& kind, const std::vector<std::string>& text, X x, Mode
         a.m2D6 = uint8_t(x(3));
         w.infos[x(0)].m22 = uint8_t(x(4) - 1);
         a.profile = x(4) ? &w.infos[x(0)] : nullptr;
-        a.m54 = int16_t(x(5));
-        a.m56 = int16_t(x(6));
+        a.record.room = int16_t(x(5));
+        a.record.m52 = int16_t(x(6));
     } else if (kind == "vpair") {
         w.pair.object = x(0) == 2 ? &w.owner : nullptr;
         w.pair.m04 = x(1);

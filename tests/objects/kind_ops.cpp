@@ -206,7 +206,11 @@ void world(const std::vector<std::string>& w) {
             actor = std::make_unique<QuietActor<>>();
         }
         actor->m2D7 = uint8_t(std::stoul(p.at(1), nullptr, 16));
-        actor->waits = waits(p.at(2));
+        const albw::FlagWaits w = waits(p.at(2));
+        actor->record.arg4 = w.banks[0];
+        actor->record.arg5 = w.banks[1];
+        actor->record.arg6 = w.ids[0];
+        actor->record.arg7 = w.ids[1];
         gSlots.push_back(actor.get());
         gActors.push_back(std::move(actor));
     }

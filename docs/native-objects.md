@@ -221,6 +221,19 @@ and 0x004C4974 picks either.
   working; the tests leave those cases out. Whether the game adjusts a frame heap laid out from its end: not checked.
 - **Folded:** the start, end and size getters (0x00580EBC, 0x00580EAC, 0x00580F44) are read as fields.
 
+### sead::UnitHeap
+
+A heap of blocks that are all one size (vtable 0x006F79B0), decompiled by hand in `src/game/sead/unit_heap.cpp`: the actors'
+heaps are the units of three of them (docs/stages.md). Its object (0x8C bytes, at the heap's start) keeps the unit's size (+0x74), the
+first unit (+0x78), the bytes of all units (+0x7C), the free bytes (+0x80) and the first free unit (+0x84), and on the 3DS each free unit
+holds the next one's address in its first word. Ours keeps those addresses in a list of its own.
+
+- **create** (0x004A0038) rounds the unit up to the alignment (at least 4) and asks the parent for as many as it is told and
+  the object, with room for the alignment.
+- **tryAlloc** gives the first free unit to anything that fits in one, whatever its size; more than a unit, or none free, is
+  told to the heap manager's callback as ExpHeap's is. **free** puts the unit first, so the last one freed is given next.
+- **adjust** and the resizes do nothing. **freeAll** destroys the heap's disposers and frees every unit.
+
 ### The heap tree
 
 Every heap and every disposer belongs to a heap, and destroying a heap destroys what belongs to it, as sead does (ALBW-112,

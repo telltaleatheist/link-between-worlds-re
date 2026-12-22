@@ -213,7 +213,7 @@ Between the last two, nine places of the `ID` table (the place, not the actor) s
 | any other | its record copied into the queue | `0x004C43E0` |
 
 One with a serial and such a profile but no room goes straight to the queue: the seven actors are asked about only when the serial is below 0 or the byte is another. The static initializers set the byte to 1 for all 640 profiles
-(as +0x20), and no serial of the player's files is below 0. So, unless something changes a profile later (not checked), **each of their entries that passes either waits for its room or is queued**.
+(as +0x20), and no serial of the player's files is below 0. The player's `Archive/ActorProfile.szs` changes most profiles once the actors' object is there ("Who makes the actors' object"): with it, more of them are queued or dropped than the 295 files alone say.
 
 **The queue** is a ring of placement records in the actors' manager (+0x28 its memory, +0x2C how many fit, +0x30 the first, +0x34 how many). The world's frame (`0x004EFB10`) calls `0x004C5100`, which empties it, or takes at most 8
 a frame (3 in one mode) while a demo runs. For each, `0x004C4884` picks a heap and **calls the function at +4 of the profile** (`0x004C4A70`): the maker, a few instructions that allocate the
@@ -392,15 +392,84 @@ game remembers of that floor's places is cleared (`0x004ACBA0`, L10's). **That c
 actor may share a serial. **With the table full, the next actor takes the first place from whoever has it** (`0x001E58A0`): that one lives on, but can't be found by its number. Both kept.
 
 **An actor made at once from inside another's maker** has the number of the one being made: the number is taken before the maker is called and the table moved on after it. The outer one then gets the next place with the first's number, and when it is gone the wrong place is emptied: the table keeps
-a deleted actor. The original reads on in the freed heap; ours would too, with other bytes. Whether any maker does it is not checked, and no guard was put in.
+a deleted actor. The original reads on in the freed heap; ours would too, with other bytes, and no guard was put in. **None of the three first makers does it**: `AreaChangeClip`'s (`0x00605758`) was traced whole and calls neither `0x004C4884` nor `0x004C4AF4`; those of
+`MapVRSimple` (`0x006031E8`) and `MapVRSky` (`0x0060A858`) were traced to their models (`0x0014A9A0`, where the tests' harness has nothing to give them) and read from there on. The other kinds' makers are not checked: whoever ports one looks for a call of those two in its constructor.
 
-**What stops.** No actor is ported: a profile's `make` is null for all 640, and `makeActor` stops at the call of the maker (`0x004C4A70`). An actor's own slots are pure virtual in `Actor`, so a kind's class must give each, or stop by its own function's address. In the player's 295
-stage files with an empty save only three kinds are queued, 140 records: `MapVRSimple` (351), `MapVRSky` (353) and `AreaChangeClip` (360). Their classes (vtables `0x006C8924`, `0x006EC148`, `0x006D6DA8`) have no +0x14 of their own (the base's does nothing) and share one +8,
-`0x0014E5FC`: that is the first set-up a room meets. The 529 kinds that wait for their room (L8) have 457 makers and 353 classes, with 32 functions of their own at +0x14 and 6 at +8 (read from the makers' and constructors' code, not run).
+**What stops.** A profile's `make` is null for each kind that is not ported, and `makeActor` stops at the call of the maker (`0x004C4A70`). In the player's 295 stage files with an empty save, and the profiles as the static initializers leave them, only three kinds are queued,
+140 records: `MapVRSimple` (351), `MapVRSky` (353) and `AreaChangeClip` (360, ported). The 529 kinds that wait for their room (L8) have 457 makers and 353 classes, with 32 functions of their own at +0x14 and 6 at +8 (read from the makers' and constructors' code, not run).
 
 **Test**: `stage_actors` (`tests/differential/test_stage_actors.py`, `tests/objects/actor_make.py`) runs the frame, the making at once and the maker on both sides with stand-in actors, whose maker and slots log each call with its order, the current heap and the number kept meanwhile, and do what a case asks: be gone, end another,
 queue or make more, empty the queue. After each it compares the log, the three lists from both ends, the table, every record of the queue and the heaps. The queues are those L4 makes of each of the player's 295 files, and made-up ones. `stage_entries` makes the seven actors at once. The world's frame (`0x004EFB10`) is
 not ported, so nothing in our program calls this yet.
+
+### Who makes the actors' object
+
+`src/game/common/actors_start.cpp`. The world's task makes it as it prepares (`0x004EE6C8`, not ported): `0x004C4808` in the current heap, then its heaps, `0x004C58F0`. The object is 0x3DBF0 bytes, nearly all of them the queue: 0x165 records. The table of the actors, as many again, is a block of
+its own (`0x001E5A50`).
+
+| heap | made by | what it is |
+|---|---|---|
+| +0x14, for Link | `0x004C58F0` | a unit heap: 1 of 0x24000 bytes |
+| +0x20, small actors | `0x004C58F0` | a unit heap: 0x78 of 0x1800 |
+| +0x24, the others | `0x004C58F0` | a unit heap: 0xD8 of 0x8000 |
+| +0x18, `TYP` 9 | `0x004C4708` with 0, for each kind of place | a unit heap: 8 of 0x2A800, in the resource root's current heap |
+| +0x1C, `TYP` 9 | `0x004C4708` with 1 | an ExpHeap of 0xB0000 instead |
+
+**So there can be 337 actors at most outside the scenery**: Link, 120 small ones and 216 others. With the 8 of the scenery's unit heap that is fewer than the table's 0x165 places, so it can only fill where +0x1C is there instead. A unit heap (`sead::UnitHeap`, docs/native-objects.md) gives blocks of one size, so an actor's parts can use 0x8000 bytes together, whatever it is.
+
+**The player's profiles.** `0x004C58F0` then opens `Archive/ActorProfile.szs` in a heap for the while and looks for `<name>.byaml` for each of the 640 actors (`0x00325004`). What a file says goes into the profile (`0x00324AC4`, **not ported: it stops there by name** when the first file is found). It was run
+in the original: it changes 607 of the 640 profiles, between +0x20 and +0x1C4, among them whether an entry is made at all (+0x20), whether it waits for its room (+0x21), how far off it is still seen (+0x34) and its shapes (+0x38). For `AreaChangeClip`: +0x20 1, +0x28 4, +0x30 0.5, +0x34 -1.0 (always seen),
+and its shapes 0 and 1 are boxes of the entry's own scale.
+
+**Its end** (`0x004C4D24`, `0x004C5C80`) comes with the heap it is in: every actor is deleted, those not set up yet first, then the table.
+
+### What an actor is made of
+
+`src/game/common/actors.h`, `src/game/actor/`. For whoever ports the next kind.
+
+**Two classes under nearly every kind.**
+
+- `Actor` (vtable `0x006ED844`, 0x320 bytes; `0x004ED00C`): its record, copied whole (+4), its heap, its number, its profile, four bytes of state (+0x2D6 set up, +0x2D7 to go) and its node in the lists. Its slots do nothing, or next to it.
+- `Actor006F64F4` (vtable `0x006C7D70`, 0x40C bytes; `0x00150E40`): a place that moves (+0x3D0, from the record) and an angle, the place before it (+0x368), its sounds (+0x3F0 to +0x404), its effects (+0x324) and its model (+0x34C). Its part at +0x320 is told of the flags its record waits on.
+
+**The slots**, by their offset in the vtable:
+
+| slot | when | in the shared class |
+|---|---|---|
+| +0x0C | deleted | its sounds stopped, its effects ended |
+| +0x14 | once, before its first frame | nothing |
+| +0x08 | right after | `0x0014E5FC`: set up, then +0x3C and +0x40 |
+| +0x18 | each frame: does it move? | `0x0014DDEC`: when it is in view (+0x34) and nothing holds the actors up; its place kept |
+| +0x1C | its frame | nothing: a kind's own |
+| +0x20 | the frame's end | `0x0014E138`: its sounds paused when it did not move, two counts (+0x395, +0x396) down |
+| +0x24 | it is to go | `0x004ECDE8` |
+| +0x34 | in view? | `0x0014F794`: no farther from the camera's middle than the profile's +0x34 (squared; below 0 any), across the screen's plane alone, and in a room that is shown (`0x00581C9C`) |
+| +0x3C, +0x48 | its effects | those of its kind's name, unless +0x48 gives another or none |
+| +0x40, +0x44 | its model | nothing without one |
+
+**So nothing far from the camera moves**, but for the kinds whose profile says so.
+
+**To port a kind**: a class of its own in `src/game/actor/`, its maker (`static Actor* make(const Placement&)`, with `k3dsSize`) set in the profile table's constructor (`actor_profile.cpp`), a slot for each function its vtable has in place of the shared one, and its maker in `PORTED_MAKERS` of
+`tests/objects/life_run.py`, so that the tests let it run. What it asks of a part that is not here stops by that function's address: models (`0x001501D0`, `0x004CEAF0`), effects (`0x003529A0`).
+
+**The clips.** `ActorClip` (`0x001515F8`, vtable `0x006C7E28`) is an actor that is only a shape Link walks into: each frame it asks the collision's lists 8 and 14 whether anything touches it, and if so calls its slot +0x4C. `AreaChangeClip` (360) is one: a way on to another area. With an empty save, those made as a stage is read are in 23 dungeon stages, three caves, two houses and `AttractionDark2`. It compares two
+ways, from Link to its middle and from its middle on to the entrance each of its links names, and **sends Link there only when the two are no more than a right angle apart** (`0x002611BC`; the sending, `0x00291CF0`, is not ported): once he is past its middle, the entrance behind him is no longer
+where he is going.
+
+### Shapes, colliders and who touches whom
+
+`src/game/collision/`. The names are ours: the binary has none for them.
+
+- **A shape** (`shape.h`; `0x00435714` makes one by its type): a place, the one before it, and the box around it. A profile has four, each a type and a share of the entry's scale (`0x0054D978`): a point (1), a plane (5), a ball (6), a turned one (7), a box (8) and a capsule (9). Balls, turned ones and boxes
+  stand on the entry's place: they are raised by half their height, along their own up. A capsule goes from the entry's place straight up, by twice its height. Only the box's own box is ported (`0x004364B0`).
+- **A collider** (`collider.h`, 0x48 bytes) is a shape put in a list for others to find.
+- **The object at `0x00709D28`** (`collision_mgr.h`, 0xBFA8 bytes) has the lists. A collider goes in one of six of the cell it stands in: 26 by 26 cells of 2 by 2 about the room's middle, a place outside taking the nearest. One wider or deeper than 2 goes to its room's lists, or to every room's.
+  **A quirk**: the cells are shared by all rooms, so two rooms' colliders can be in one cell.
+- **What answers** when a shape is tried is another set of objects, in fifteen lists for each room and fifteen for every room (`0x004A8F40`). Each says whether the shape touches it and how far the place is to be moved out, until one ends the asking. None of their classes is ported, so in our program nothing touches anything yet.
+- What makes the object (`0x004A90B8`, with the stages' collision files) is not ported either.
+
+**Tests**: `actor_life` (`tests/differential/test_actor_life.py`, `tests/objects/life_run.py`) has the object made and deleted by the game's code on both sides, with actors of each class made from made-up records and every clip the player's stages make at once, set up, run and deleted; after each step it compares every byte of
+the object, the actors, their shapes and colliders, every list and the heaps. `unit_heap` has the unit heap alone.
 
 ### The stories proposed
 
@@ -443,8 +512,9 @@ stories can take it further:
 - Leaving a room, a demo's slow queue and a taken serial: read only. (Stepping over into the next stage ran since: docs/world-frame.md.)
 - Which of the camera's callers a room with a box goes through in play: the camera that follows Link (`0x0034F96C`) does not run in the tests, as it reads the play mode's object, which nothing here makes yet. What sets the byte +0x7ABC of the object at `0x0070C8E0`, without which no camera is held, was not traced.
 - What a ring turned the other way (six of the Tower of Hera's) has on its stack when the camera moves along its first edge: `0x003A16F0` reads a place there that it did not write (docs/fixes.md). Ours reads 0.
-- What the constructors under the makers do. The actors' manager is made by `0x004C5B2C` (340 bytes, with `0x001E5A50`, 176, for its table; `0x004C4708` gives it the heap of the `TYP` 9 ones), read and not ported: what gives it its other heaps was not looked for.
-- Whether any maker makes another actor at once from inside itself (see "The actors made, ported").
+- What the constructors under the makers do, but for the ported kinds'.
+- Whether any maker but the first three kinds' makes another actor at once from inside itself (see "The actors made, ported").
+- What the queue holds with the profiles as the player's `Archive/ActorProfile.szs` changes them.
 - Whether the state rows or the queue differ with a real save: every run had an empty one.
 
 ### The functions

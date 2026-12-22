@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "game/app/engine_singleton.h"
+#include "game/common/game_view.h"
 #include "game/common/object_0070bb18.h"
 #include "game/common/world_objects.h"
 #include "game/graphics/asset_singleton.h"
@@ -383,7 +384,7 @@ bool op(const std::string& op, const std::vector<std::string>& words, X x, std::
         static albw::Object006F650C kind;
         part.m10C = int32_t(x(1));
         play.m18 = x(0) == 2 ? nullptr : &part;
-        albw::Object00708998::sInstance = x(0) ? &play : nullptr;
+        albw::sound::gView00708998 = x(0) ? &play : nullptr;
         game.m44 = x(2) == 2 ? &other : x(2) == 3 ? &kind : nullptr;
         albw::Object0070B728::sInstance = x(2) ? &game : nullptr;
         return true;

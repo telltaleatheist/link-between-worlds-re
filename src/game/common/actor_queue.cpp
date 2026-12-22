@@ -203,7 +203,7 @@ void Object00706E20::insertLiving(Actor& actor) {
 // 0x004C4B84 to 0x004C4BF0, 0x004C5678 to 0x004C56E8
 void Object00706E20::setUpNow(Actor& actor) {
     sead::ScopedCurrentHeapSetter current(actor.heap);
-    m3DBDC = actor.recordProfile;
+    m3DBDC = actor.record.profile;
     m3DBE0 = actor.m2CC;
     actor.setUp();
     m3DBDC = nullptr;

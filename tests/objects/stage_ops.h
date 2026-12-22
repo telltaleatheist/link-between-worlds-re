@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "block_image.h"
 #include "game/sead/heap.h"
 
 namespace albw {
@@ -15,8 +16,6 @@ struct Placement;
 }  // namespace albw
 
 namespace objtest {
-
-class BlockImage;
 
 // Runs `text` when it is one of stage_read.py's operations; false when it is not. The files are read with no call added
 // to `calls`.
@@ -33,6 +32,10 @@ albw::Object00706E20& stageActors();
 std::vector<albw::Placement>& stageQueue();
 albw::Placement clearedRecord();
 void queueImage(BlockImage& img);
+
+// A record as stage_read.py has it, and the bytes of 'tfile''s stage file (null for 'none').
+void placementImage(const BlockImage::Writer& w, const albw::Placement& p);
+const uint8_t* stageFile();
 
 }  // namespace objtest
 

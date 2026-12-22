@@ -812,7 +812,7 @@ static void test_gamesound_handle() {
     CHECK(peakOver(o.lib, 10) > 64, "and is heard");
     const SoundRef ref = o.lib.playerSound(*h.sound);
     o.lib.pauseSound(*h.sound, true, 10);
-    CHECK(p->pause_state(ref) == 1, "a pause: fading to it (state 1)");
+    CHECK(p->pause_state(ref) == 1 && o.lib.soundPaused(*h.sound), "a pause: fading to it (state 1)");
     for (int i = 0; i < 5; ++i)
         stepPeak(o.lib);
     CHECK(p->loudness(ref) == (0.0f - 1.0f) * 5.0f / 10.0f + 1.0f && p->pause_state(ref) == 1,
@@ -826,9 +826,9 @@ static void test_gamesound_handle() {
     const int32_t at = o.lib.streamPosition(*h.sound);
     CHECK(peakOver(o.lib, 5) == 0 && o.lib.streamPosition(*h.sound) == at, "paused: silent, and the stream holds its place");
     o.lib.pauseSound(*h.sound, true, 10);
-    CHECK(p->pause_state(ref) == 2, "a pause while paused does nothing");
+    CHECK(p->pause_state(ref) == 2 && o.lib.soundPaused(*h.sound), "a pause while paused does nothing");
     o.lib.pauseSound(*h.sound, false, 8);
-    CHECK(p->pause_state(ref) == 3, "the resume: fading back (state 3)");
+    CHECK(p->pause_state(ref) == 3 && !o.lib.soundPaused(*h.sound), "the resume: fading back (state 3)");
     for (int i = 0; i < 4; ++i)
         stepPeak(o.lib);
     // over 8 frames from 0; the volume's own ramp steps again beside it: 4 of its 4 frames
@@ -838,7 +838,7 @@ static void test_gamesound_handle() {
         stepPeak(o.lib);
     CHECK(p->pause_state(ref) == 0 && p->loudness(ref) == 0.5f, "the eighth: playing (state 0)");
     o.lib.pauseSound(*h.sound, false, 8);
-    CHECK(p->pause_state(ref) == 0, "a resume while playing does nothing");
+    CHECK(p->pause_state(ref) == 0 && !o.lib.soundPaused(*h.sound), "a resume while playing does nothing");
     o.lib.setVolume(*h.sound, 1.0f, 0);
     stepPeak(o.lib);
     // a resume partway through the fade: its frames are the frames given times what is left to fade in, at least 1

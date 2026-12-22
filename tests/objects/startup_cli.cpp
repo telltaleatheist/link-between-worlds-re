@@ -32,6 +32,7 @@
 #include "game/sdk/os_memory.h"
 #include "game/sdk/os_slider.h"
 #include "game/sead/frame_heap.h"
+#include "game/sead/unit_heap.h"
 #include "game/sead/exp_heap.h"
 #include "game/sead/file_device.h"
 #include "game/common/layout_holder.h"
@@ -71,6 +72,8 @@
 #include "stage_ops.h"
 #include "kind_ops.h"
 #include "actor_ops.h"
+#include "life_ops.h"
+#include "game/sound/actor_sounds.h"
 #include "camera_ops.h"
 #include "quiet_actor.h"
 #include "archive_ops.h"
@@ -334,6 +337,10 @@ struct TestLibrary final : albw::sound::SoundLibrary {
         uint32_t bits;
         std::memcpy(&bits, &value, 4);
         gCalls.push_back("e4:" + soundText(&sound) + "," + hex(bits));
+    }
+    std::map<const albw::sound::LibrarySound*, uint8_t> pauseStates;   // 'sostate'
+    bool soundPaused(const albw::sound::LibrarySound& sound) override {
+        return pauseStates[&sound] == 1 || pauseStates[&sound] == 2;
     }
     void pauseSound(albw::sound::LibrarySound& sound, bool pause, int32_t frames) override {
         gCalls.push_back("pz:" + soundText(&sound) + "," + hex(pause ? 1 : 0) + "," + hex(uint32_t(frames)));
@@ -626,7 +633,8 @@ bool soundEntryOp(const std::string& op, const std::string& word, const std::str
                   std::string& blocks) {
     static const char* const kOps[] = {"ssp30",  "sapos",  "sobj",   "srecw", "sebyte", "sehold", "sebegin",
                                        "sring1", "segive", "setake", "sostart", "sostop", "soget", "soback",
-                                       "sasnd",  "srtake", "srdrop", "srcmd",  "sgmark"};
+                                       "sasnd",  "srtake", "srdrop", "srcmd",  "sgmark", "sopause", "sounpause",
+                                       "sostate", "sogone", "socount"};
     if (std::find(std::begin(kOps), std::end(kOps), op) == std::end(kOps))
         return false;
     namespace snd = albw::sound;
@@ -686,6 +694,18 @@ bool soundEntryOp(const std::string& op, const std::string& word, const std::str
         *bytes[w[1] - 0x108] = uint8_t(w[2]);
         return true;
     }
+    if (op == "sostate") {   // the pause state of the sound pool entry n holds
+        gLibrary.pauseStates[entry(w[0])->handle->sound] = uint8_t(w[1]);
+        return true;
+    }
+    if (op == "socount") {   // sound object n's count of sounds, its list left as it is
+        object(w[0])->list28.count = int32_t(w[1]);
+        return true;
+    }
+    if (op == "sogone") {   // pool entry n's handle holds none any more
+        entry(w[0])->handle->sound = nullptr;
+        return true;
+    }
     if (op == "sehold") {   // 0x001E0090 on pool entry n through the ring
         answer = hex(entry(w[0])->hold(sys->ring40, w[1]) ? 1 : 0);
     } else if (op == "sebegin") {   // 0x001E035C on pool entry n through the ring
@@ -704,6 +724,10 @@ bool soundEntryOp(const std::string& op, const std::string& word, const std::str
         answer = slotText(slotOf(sys->pool3C->entries, e)) + ":" + hex(uint32_t(out));
     } else if (op == "sostop") {   // 0x0019A848 on sound object n
         object(w[0])->stopSounds();
+    } else if (op == "sopause") {   // 0x0019A778 on sound object n
+        snd::pauseSounds(*object(w[0]));
+    } else if (op == "sounpause") {   // 0x0019A9DC on sound object n
+        snd::unpauseSounds(*object(w[0]));
     } else if (op == "soget") {   // 0x00297674 with actor n (none for ffffffff): the object's slot
         answer = slotText(slotOf(sys->pool38->entries, sys->takeSoundObject(w[0] == 0xFFFFFFFFu ? nullptr
                                                                                               : gActors[w[0]].get())));
@@ -1222,6 +1246,10 @@ std::string heapLine(const Heap* h) {
     std::string own;   // a frame heap's two ends, or an ExpHeap's lists
     if (const auto* f = dynamic_cast<const sead::FrameHeap*>(h)) {
         own = ":Z" + hex(f->head) + "," + hex(f->tail);
+    } else if (const auto* u = dynamic_cast<const sead::UnitHeap*>(h)) {   // its words, and its free units from the first
+        own = ":N" + hex(u->unitSize) + "," + hex(u->firstUnit) + "," + hex(u->unitBytes) + "," + hex(u->freeBytes) + ":";
+        for (auto at = u->freeUnits.rbegin(); at != u->freeUnits.rend(); ++at)
+            own += (at == u->freeUnits.rbegin() ? "" : "/") + hex(*at);
     } else {
         const auto* e = static_cast<const ExpHeap*>(h);
         own = ":" + hex(uint32_t(e->freeList.count)) + ":" + hex(uint32_t(e->useList.count)) + ":F" +
@@ -1658,6 +1686,8 @@ int main() {
             // the rooms' camera areas (tests/objects/camera_read.py)
         } else if (objtest::actorOp(text, answer, blocks, heaps)) {
             // the actors made and run (tests/objects/actor_make.py)
+        } else if (objtest::lifeOp(text, answer, blocks, heaps)) {
+            // the actors' object made by the game's code, and actors of the ported classes (tests/objects/life_run.py)
         } else if (objtest::archiveOp(text, root(), answer, heaps)) {
             // the boot records' archives (tests/objects/startup_archive.py)
         } else if (op == "S") {   // sead's start-up alone: n bytes of device memory for the root heap, or an arena of m bytes

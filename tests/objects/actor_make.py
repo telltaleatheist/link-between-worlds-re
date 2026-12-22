@@ -35,6 +35,7 @@ import struct
 
 import arm_original
 import stage_read
+from life_run import PORTED_MAKERS
 
 OPS = ('qnew', 'qheap', 'qrec', 'qlink', 'qprof', 'qmaker', 'qplan', 'qmode', 'qframe', 'qspawn', 'qmake', 'qset', 'qstate')
 WORLD, QUEUE, RECORD_SIZE = stage_read.ACTORS, stage_read.QUEUE, stage_read.RECORD_SIZE
@@ -71,7 +72,8 @@ class ActorOps:
         orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, self._own_maker, None, MAKER_CALL, MAKER_CALL))
 
     def _own_maker(self, uc, pc, size, user):
-        if self.orig.u32(self.orig.u32(TAIL + 0x50) + 4) != CODE:
+        maker = uc.reg_read(self.orig.A.UC_ARM_REG_R1)
+        if maker != CODE and maker not in PORTED_MAKERS:
             self.orig._not_ported(uc, pc, size, user)
 
     def _w(self, at, *words):

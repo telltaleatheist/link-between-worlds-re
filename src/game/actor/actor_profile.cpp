@@ -1,6 +1,7 @@
 // The actors' profiles (actor_profile.h), decompiled by hand.
 #include "game/actor/actor_profile.h"
 
+#include "game/actor/area_change_clip.h"
 #include "game/app/resource_root.h"
 #include "game/common/game_tables.h"
 #include "game/common/not_ported.h"
@@ -18,11 +19,15 @@ const char kWorld[] = "World";    // 0x0019B398
 const char kActor[] = "Actor/";   // 0x0019B3A4
 const char kBch[] = ".bch";       // 0x0019B3AC
 
-// The 640 profiles, one per id, as the static initializers make them (0x0019B51C): each its id, its models none.
+constexpr uint32_t kAreaChangeClip = 360;
+
+// The 640 profiles, one per id, as the static initializers make them (0x0019B51C): each its id, its models none, and its
+// maker for the kinds that are ported.
 struct ProfileTable {
     ProfileTable() {
         for (uint32_t i = 0; i < kActorIds; ++i)
             profiles[i].id = i;
+        profiles[kAreaChangeClip].make = AreaChangeClip::make;
     }
     ActorProfile profiles[kActorIds];
 };
@@ -36,6 +41,12 @@ ProfileTable& table() {
 
 // 0x0019B04C
 ActorProfile* actorProfile(uint32_t id) { return &table().profiles[id < kActorIds ? id : 0]; }
+
+const ActorReaction* actorReaction(const ActorProfile& profile, uint32_t index) {
+    return index < 4 ? &profile.reactions[index] : nullptr;
+}
+
+const char* actorName(const ActorProfile& profile) { return gameTables().actorNames[profile.id < kActorIds ? profile.id : 0]; }
 
 // 0x0019B064
 void loadActorModels(ActorProfile& profile, bool anyDevice, sead::Heap* heap) {

@@ -90,8 +90,8 @@ void fadeByActor(const Actor& actor, ModelInstance& instance) {
             return;
     }
     const Object0070C8E0* const map = Object0070C8E0::sInstance;
-    if (map && actor.m54 >= 0)
-        instance.fadeByRoom(*map, actor.m54);
+    if (map && actor.record.room >= 0)
+        instance.fadeByRoom(*map, actor.record.room);
 }
 
 }  // namespace
@@ -251,7 +251,7 @@ int32_t ModelInstance::choosePasses(uint32_t frame) {
     int32_t inView = 1;
     if (bits.filled && (!actors || actors->showsModelOf(world))) {
         if ((flags & 0x20000000) && world && actors)
-            if (const Actor* const actor = actors->actorOf(world->m04))
+            if (const Actor* const actor = Object00706E20::find(actors, world->m04))
                 fadeByActor(*actor, *this);
         shown = m154 > 0.0f;
     }
@@ -284,7 +284,7 @@ void ModelInstance::prepareDraw(const float[12], const float[12], int32_t update
         flags &= ~0x800000u;
         const Object00706E20* const actors = Object00706E20::sInstance;
         if (m15C < 0 && world && actors) {
-            Actor* const actor = actors->actorOf(world->m04);
+            Actor* const actor = Object00706E20::find(actors, world->m04);
             const uint32_t number = actor ? actor->lightsNumber(this) : Object70BB18::colorSetNumber(Object70BB18::sInstance);
             setStateNumber(number & 0xFFFF, 0, 0);   // 0x004CE804
         }

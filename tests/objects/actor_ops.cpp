@@ -101,11 +101,11 @@ void act(albw::Actor* self, const std::vector<std::string>& todo) {
 }
 
 struct StandIn : albw::Actor {
-    explicit StandIn(const albw::Placement& record) {   // as 0x004ED00C
-        recordProfile = record.profile;
+    explicit StandIn(const albw::Placement& from) {   // as 0x004ED00C, but for what else is there
+        record = from;
         heap = sead::HeapMgr::getCurrentHeap();
         m2CC = stageActors().nextNumber;
-        profile = record.profile;
+        profile = from.profile;
     }
     ~StandIn() override { event("x"); }
     void setUp() override { event("s"); }
@@ -116,7 +116,7 @@ struct StandIn : albw::Actor {
 
     bool event(const std::string& e, const std::string& how = "") {
         const std::string what = called(e + how);
-        const std::vector<std::string> todo = take(recordProfile->id, e[0]);
+        const std::vector<std::string> todo = take(record.profile->id, e[0]);
         log(hex(m2CC) + what);
         if (e == "e" && !has(todo, 'N'))
             m2D6 = 1;

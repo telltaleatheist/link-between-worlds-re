@@ -1,4 +1,4 @@
-"""The differential tests of sead::ExpHeap, sead::FrameHeap and the heap tree (docs/native-objects.md, "Memory"): each case is a sequence of
+"""The differential tests of sead::ExpHeap, sead::FrameHeap, sead::UnitHeap and the heap tree (docs/native-objects.md, "Memory"): each case is a sequence of
 operations on heaps, run on the original's heaps in Unicorn and on ours (tests/objects/heap_cli.cpp), with the answer and the
 state of every heap compared after each operation: its start and size, its free and used lists (each block's header address,
 size and offset, in list order), its children and its disposers (3DS addresses, in list order), the heaps its disposer and its
@@ -17,6 +17,10 @@ doesn't exist (or is destroyed) answers '-' on both sides.
                                     heap's own functions (FRAME), and its state shows its two ends (+0x74, +0x78) where
                                     an ExpHeap's shows its lists; its blocks have no header, so their sizes are the
                                     tests' own record of what was asked
+  ('U', size, parent, count, alignment, lock)   0x004A0038, a sead::UnitHeap in a parent, likewise: its own functions
+                                    (UNIT), and its state shows its words from +0x74 on and its free units' addresses
+  ('l', h, g, k)                    a unit heap's free of block k of another heap, which it leaves; '-' on any other heap
+  ('L', h, alignment, past)         0x004A034C on a unit heap with every unit free, else '-'
   ('Q', h, k, size, lock)           0x0010CC7C in block k of heap h, with h the current heap meanwhile (only with a heap
                                     manager, so it joins h's disposers): the start or 0. The block is never freed after
   ('N', h, k, heap, option)         a disposer of the tests' at block k of heap h, h the current heap meanwhile: 0x0010DA7C
@@ -80,11 +84,11 @@ import native  # noqa: E402
 import objects_run  # noqa: E402
 
 ROOT = native.ROOT
-CLI_SOURCES = ['tests/objects/heap_cli.cpp', 'src/game/sead/exp_heap.cpp', 'src/game/sead/frame_heap.cpp', 'src/game/sead/heap.cpp',
+CLI_SOURCES = ['tests/objects/heap_cli.cpp', 'src/game/sead/exp_heap.cpp', 'src/game/sead/frame_heap.cpp', 'src/game/sead/unit_heap.cpp', 'src/game/sead/heap.cpp',
                'src/game/sead/list.cpp', 'src/game/sead/disposer.cpp', 'src/game/sdk/os_memory.cpp',
                'src/game/sead/thread.cpp', 'src/game/sead/safe_string.cpp', 'src/game/common/not_ported.cpp',
                'src/game/sdk/ctr_host.cpp', 'src/game/sdk/kernel.cpp', 'src/game/sdk/os_sync.cpp']
-SOURCES = CLI_SOURCES + ['tests/objects/heap_run.py', 'tests/native/quiet_faults.h', 'tests/objects/objects_run.py', 'src/game/sead/exp_heap.h', 'src/game/sead/frame_heap.h',
+SOURCES = CLI_SOURCES + ['tests/objects/heap_run.py', 'tests/native/quiet_faults.h', 'tests/objects/objects_run.py', 'src/game/sead/exp_heap.h', 'src/game/sead/frame_heap.h', 'src/game/sead/unit_heap.h',
                          'src/game/sead/heap.h', 'src/game/sead/list.h', 'src/game/sead/critical_section.h',
                          'src/game/sead/disposer.h', 'src/game/sdk/os_memory.h', 'src/crt/arm_int.h',
                          'src/game/sead/thread.h', 'src/game/sead/safe_string.h', 'src/game/sead/singleton.h',
@@ -123,6 +127,11 @@ F = dict(create_at=0x0010CC7C, create=0x0010B954, alloc=0x0049CBE4, free=0x0049C
 FRAME = dict(create=0x004A107C, alloc=0x004A0E58, free=0x004A0C38, resize_back=0x004A0C28, resize_front=0x004A0C30,
              free_all=0x004A0DC8, free_size=0x00580E64, max_size=0x00580EC4, include=0x00580F4C, adjust=0x004A0C3C,
              destroy=0x004A0D58)
+# A unit heap's
+UNIT = dict(create=0x004A0038, alloc=0x004A0454, free=0x004A0188, resize_back=0x004A0028, resize_front=0x004A0030,
+            free_all=0x004A028C, free_size=0x005809EC, max_size=0x005809FC, include=0x00580A18, adjust=0x004A0214,
+            destroy=0x004A021C)
+OWN = {'Z': FRAME, 'U': UNIT}
 _exe = []
 
 
@@ -166,7 +175,7 @@ class _Original:
         self.inited = False    # a heap manager made by 'I' or 'A'
         self.device = False
         self.arenas = 0
-        self.sizes = {}        # a frame heap's blocks: (heap, data address) -> the size counted
+        self.sizes = {}        # a frame or unit heap's blocks: (heap, data address) -> the size counted
 
     def u32(self, a):
         return self.o.read_u32(a)
@@ -209,6 +218,17 @@ class _Original:
                     self.u32(obj + 0x30), '/'.join(self.nodes(obj + 0x28, 0x38)), self.u32(obj + 0x48),
                     '/'.join(self.nodes(obj + 0x40, 8)), self.u32(obj + 4), self.u32(obj + 0x58), self.u32(obj + 0x70)))
                 continue
+            if e['kind'] == 'U':
+                unit, units = self.u32(obj + 0x84), []
+                while unit and len(units) < 20000:
+                    units.append('%x' % unit)
+                    unit = self.u32(unit)
+                assert self.u32(obj + 0x88) == self.u32(obj + 0x78)
+                out.append('%x:%x:U%x,%x,%x,%x:%s:K%x,%s:D%x,%s:%x:%x:%x' % (
+                    self.u32(obj + 0x1C), self.u32(obj + 0x20), *[self.u32(obj + at) for at in (0x74, 0x78, 0x7C, 0x80)],
+                    '/'.join(units), self.u32(obj + 0x30), '/'.join(self.nodes(obj + 0x28, 0x38)), self.u32(obj + 0x48),
+                    '/'.join(self.nodes(obj + 0x40, 8)), self.u32(obj + 4), self.u32(obj + 0x58), self.u32(obj + 0x70)))
+                continue
             lists = []
             for head in (0x78, 0x88):
                 end, node, prev, items = obj + head, self.u32(obj + head + 4), obj + head, []
@@ -235,7 +255,7 @@ class _Original:
         return k % len(self.live[h])
 
     def block_size(self, h, data):
-        if self.heaps[h]['kind'] == 'Z':
+        if self.heaps[h]['kind'] in 'ZU':
             return self.sizes[(h, data)], 0
         word = self.u32(data - 4)
         header = word - 1 if word & 1 else data - 0x10      # as 0x0049C840 finds it
@@ -250,7 +270,7 @@ class _Original:
         obj = e['obj']
         if e['kind'] != 'Z' or self.o.read(obj + 0x50, 1)[0] == 1 or self.u32(obj + 0x1C) != self.u32(obj + 0x74):
             return False
-        if self.heaps[e['host']]['kind'] == 'Z':
+        if self.heaps[e['host']]['kind'] in 'ZU':
             return False
         front = self.u32(obj + 0x78) - self.u32(obj + 0x1C)
         return self.block_size(e['host'], self.u32(obj + 0x1C))[0] != self.u32(obj + 0x20) or 0 < front < 0x10
@@ -259,8 +279,8 @@ class _Original:
         return self.o.call(F[name], args)[0]
 
     def call_on(self, h, name, args):
-        """the function heap h has for `name`: its own for a frame heap"""
-        return self.o.call((FRAME if self.heaps[h]['kind'] == 'Z' else F)[name], args)[0]
+        """the function heap h has for `name`: its own for a frame or a unit heap"""
+        return self.o.call(OWN.get(self.heaps[h]['kind'], F)[name], args)[0]
 
     # What an operation destroys (the rule in the docstring), from the heaps as they are before it.
     def doomed(self, heaps, bares, kill_self):
@@ -338,12 +358,14 @@ class _Original:
             self.heaps.append({'obj': obj, 'alive': True, 'host': None, 'kind': 'R'})
             self.live.append([])
             return '%x' % self.u32(obj + 0x1C)
-        if kind in 'CZ':
-            size, parent, d, lock = a
+        if kind in 'CZU':
+            size, parent, *rest = a
             if parent >= len(self.heaps) or (parent >= 0 and not self.alive(parent)):
                 return '-'
-            obj = self.o.call((F if kind == 'C' else FRAME)['create'],
-                              [size, NAME, self.heaps[parent]['obj'] if parent >= 0 else 0, d & 0xFFFFFFFF, lock])[0]
+            inside = self.heaps[parent]['obj'] if parent >= 0 else 0
+            args = [size, NAME, inside, rest[0] & 0xFFFFFFFF, rest[1]] if kind != 'U' else \
+                   [size, rest[0], NAME, rest[1] & 0xFFFFFFFF, inside, rest[2]]
+            obj = self.o.call(OWN.get(kind, F)['create'], args)[0]
             if not obj:
                 return '0'
             host = parent if parent >= 0 else self.index(self.u32(THREAD + 0x68))
@@ -441,6 +463,16 @@ class _Original:
         if not self.alive(h):
             return '-'
         obj = self.heaps[h]['obj']
+        if kind == 'l':
+            if self.heaps[h]['kind'] != 'U' or a[1] == h or not self.alive(a[1]) or not self.live[a[1]]:
+                return '-'
+            self.o.call(UNIT['free'], [obj, self.live[a[1]][self.block(a[1], a[2])]])
+            return '.'
+        if kind == 'L':
+            if self.heaps[h]['kind'] != 'U' or self.live[h] or self.u32(obj + 0x7C) != self.u32(obj + 0x80):
+                return '-'
+            self.o.call(0x004A034C, [obj, a[1], a[2]])
+            return '.'
         if kind == 'P':
             if self.heaps[h]['kind'] not in 'RIA':
                 return '-'
@@ -472,7 +504,7 @@ class _Original:
         if kind == 'H':
             return self.index(self.call('find_in', [obj, self.address(a[1], a[2])]))
         if kind == 'M':
-            if self.heaps[h]['kind'] == 'Z':
+            if self.heaps[h]['kind'] in 'ZU':
                 return '-'
             self.o.write(obj + 0x74, bytes([a[1]]))
             return '.'
@@ -485,6 +517,8 @@ class _Original:
                 self.live[h].append(r)
                 if self.heaps[h]['kind'] == 'Z':
                     self.sizes[(h, r)] = (max(a[1], 4) + 3) & ~3 & 0xFFFFFFFF
+                elif self.heaps[h]['kind'] == 'U':
+                    self.sizes[(h, r)] = self.u32(obj + 0x74)
             return '%x' % r
         if kind == 'f':
             if a[1] < 0:
@@ -509,7 +543,7 @@ class _Original:
                 self.live[h][i] = r
             return '%x' % r
         if kind == 'x':
-            if self.heaps[h]['kind'] != 'Z' and self.u32(obj + 0x20) < 0xA8:
+            if self.heaps[h]['kind'] not in 'ZU' and self.u32(obj + 0x20) < 0xA8:
                 return '-'
             dead_h, dead_b = self.doomed([h], [], False)
             self.call_on(h, 'free_all', [obj])
@@ -526,7 +560,7 @@ class _Original:
                 return '-'
             return '%x' % self.call_on(h, 'adjust', [obj])
         if kind == 'k':
-            if self.heaps[h]['kind'] == 'Z' or (a[1] & 2 and self.u32(obj + 0x90) > 1):
+            if self.heaps[h]['kind'] in 'ZU' or (a[1] & 2 and self.u32(obj + 0x90) > 1):
                 return '-'
             broken = [obj + at for i, at in enumerate((0x78, 0x88)) if a[1] >> i & 1]
             kept = [self.o.read(at, 8) for at in broken]

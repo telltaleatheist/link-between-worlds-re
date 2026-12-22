@@ -502,6 +502,8 @@ void changeState(Room& r, int8_t to, const std::string& leaving, const std::stri
 
 }  // namespace
 
+void placementImage(const BlockImage::Writer& w, const albw::Placement& p) { placement(w, p); }
+const uint8_t* stageFile() { return gHasFile ? gFile.data() : nullptr; }
 albw::StageRails& stageRails() { return gRails; }
 albw::Object0070C8E0& stageMap() { return gObject; }
 albw::Object00706E20& stageActors() { return gActors; }

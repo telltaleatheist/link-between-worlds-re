@@ -289,7 +289,7 @@ void Object00706E20::flagChanged(uint32_t id, uint32_t bank, uint32_t value) {
             continue;
         }
         for (uint32_t i = 0; i < 2; ++i) {
-            if (!actor->waits.waitsOn(i, id, bank))
+            if (!actor->waits().waitsOn(i, id, bank))
                 continue;
             if (auto* const listener = dynamic_cast<Actor006F64F4*>(actor))
                 listener->tell(i, value);

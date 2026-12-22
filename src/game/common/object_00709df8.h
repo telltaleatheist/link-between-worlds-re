@@ -59,6 +59,7 @@ struct Object00709DF8 {
     Room next;                              // +0x48: the room the game goes to (docs/stages.md)
     uint8_t m60 = 0;                        // +0x60: either set, no scene is asked for (0x0014AA1C)
     uint8_t m61 = 0;                        // +0x61
+    uint16_t m6A = 0;                       // +0x6A: each actor keeps its low byte (what writes it is not traced)
 
     static Object00709DF8* sInstance;   // 0x00709DF8
 };

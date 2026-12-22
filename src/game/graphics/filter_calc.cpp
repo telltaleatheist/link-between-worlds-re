@@ -5,6 +5,7 @@
 #include "crt/arm_arith.h"
 #include "crt/arm_mathf.h"
 #include "game/app/engine_singleton.h"
+#include "game/common/game_view.h"
 #include "game/common/not_ported.h"
 #include "game/common/world_objects.h"
 #include "game/engine/mtx_math.h"
@@ -46,7 +47,7 @@ float wrapped(float v) {
 
 // Whether the scene has a camera of its own kind on and no exception to it: picks the second pair of rates.
 bool secondRates() {
-    const Object00708998* const play = Object00708998::sInstance;
+    const Object00708998* const play = Object00708998::instance();
     if (!play)
         return false;
     if (!play->m18)

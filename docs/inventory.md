@@ -81,7 +81,7 @@ Caveats: labels follow a function's own evidence or its neighbors', so a wrong d
 
 ## What we have ported
 
-From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **4869 functions, 671.48 KB of 5704 KB (11.77%); 191 functions, 22.51 KB replaced; 5010.3 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
+From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **4944 functions, 683.22 KB of 5704 KB (11.98%); 192 functions, 22.54 KB replaced; 4998.5 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
 
 **The rule:** a story that ports a function fills `docs/ported.tsv` in the same commit (address, `full`, where, the ledger test names, story) and runs `python3 tools/port_progress.py --fill`. Full means every branch is reproduced and checked; one branch, one table or one piece of a function is `partial` with what is missing. Our platform code that does an SDK function's job differently is `replacement`: counted apart as replaced, never as ported, and not as work left. A check-in's size is the KB of the story's `full` rows (`tools/port_progress.py --stories`).
 
@@ -233,8 +233,9 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-327 | 10 | 4.05 |
 | ALBW-328 | 14 | 5.11 |
 | ALBW-332 | 15 | 7.98 |
-| ALBW-333 | 27 | 6.51 |
+| ALBW-333 | 26 | 6.45 |
 | ALBW-334 | 8 | 0.73 |
+| ALBW-337 | 77 | 11.82 |
 | ALBW-341 | 20 | 2.11 |
 | ALBW-342 | 1 | 0.28 |
 | ALBW-343 | 19 | 6.34 |
@@ -249,7 +250,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-78 | 2 | 0.49 |
 | ALBW-79 | 1 | 0.41 |
 | ALBW-80 | 1 | 0.22 |
-| ALBW-88 | 2201 | 32.08 |
+| ALBW-88 | 2200 | 32.05 |
 | ALBW-88, ALBW-259 | 1 | 0.04 |
 | ALBW-93 | 6 | 0.45 |
 | ALBW-98 | 16 | 0.71 |
@@ -315,6 +316,11 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `00455170` | src/game/common/room_exit.cpp albw::mapLeavesOut | only which rooms the mark stays still in (0x0045518C to 0x0045520C); the copy of Link's place and the rest of the step are not ported |
 | `00372798` | src/game/common/room_exit.cpp albw::rupeeRushRoom | only the room it sends Link to (0x0037282C to 0x0037289C); the rest of the man's step is not ported |
 | `0012E7BC` | src/game/common/object_0070b800.cpp Object70B800::dropLoadIcon | by hand from the disassembly; stops where the icon's archive is let go of (0x00503970, not ported), after the icon is forgotten |
+| `00150E40` | src/game/actor/actor.cpp albw::Actor006F64F4::Actor006F64F4 | decompiled by hand from the machine code; against the original in Unicorn after main, with an actor made alone: every byte of it, the lists it is in and the heaps; the part its effects' links are followed by (0x00151044 to 0x00151068, for a kind an effects' file names) is not ported |
+| `00352A28` | src/game/actor/actor.cpp albw::ActorEffects::~ActorEffects | decompiled by hand from the machine code; against the original in Unicorn after main: one that holds no effect; with one it stops by name (0x00352A48) |
+| `002C40E4` | src/game/actor/actor.cpp albw::Actor006F64F4::startEffects | decompiled by hand from the machine code; against the original in Unicorn after main: one that has no effect to start: it has one already, or its kind has no name for them; starting them (0x003529A0) stops by name |
+| `00581850` | src/game/actor/actor.cpp albw::Actor006F64F4::Actor006F64F4 | decompiled by hand from the machine code; against the original in Unicorn after main: the effects' files looked through where there are none; the first file there is stops by name (0x0058187C) |
+| `004AB348` | src/game/collision/collision_mgr.h albw::CollisionMgr | decompiled by hand from the machine code; against the original in Unicorn after main: what the actors use of it: every list made empty, and its first words; the rest of it (the stages' collision files) is not ported |
 
-**Not marked, not checked:** other game addresses appear in comments of our code (the saves and Play Coin files, the message, font, layout and region readers, the pan curve byte table 0x4140E4 inside 0x414038); they are read, tested by C++ tests or carry a FIX, and none has a differential run of the whole function or a recorded check of every path, so none is counted. **Replacements:** 191 functions (22.51 KB) are SDK or hardware code that our platform layer does differently (`docs/platform-replacements.md`): their rows in `docs/ported.tsv` say what answers each, and the headline counts them as replaced, apart from ported and from what is left.
+**Not marked, not checked:** other game addresses appear in comments of our code (the saves and Play Coin files, the message, font, layout and region readers, the pan curve byte table 0x4140E4 inside 0x414038); they are read, tested by C++ tests or carry a FIX, and none has a differential run of the whole function or a recorded check of every path, so none is counted. **Replacements:** 192 functions (22.54 KB) are SDK or hardware code that our platform layer does differently (`docs/platform-replacements.md`): their rows in `docs/ported.tsv` say what answers each, and the headline counts them as replaced, apart from ported and from what is left.
 

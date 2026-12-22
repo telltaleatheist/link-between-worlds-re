@@ -1,0 +1,117 @@
+// The shapes the actors touch things with (docs/stages.md, "Shapes, colliders and who touches whom"). The binary has no
+// names for them: these follow what the code does with each.
+#ifndef ALBW_GAME_COLLISION_SHAPE_H
+#define ALBW_GAME_COLLISION_SHAPE_H
+
+#include <cfloat>
+#include <cstdint>
+
+namespace albw {
+
+struct ActorProfile;
+struct Placement;
+
+// The base of every shape (0x58 bytes on the 3DS, vtable 0x006F0F64): where it is and the box around it.
+class Shape {
+public:
+    // By the numbers 0x00435714 makes them from; any other makes none.
+    enum Type : int16_t { Point = 1, Plane = 5, Ball = 6, Turned = 7, Box = 8, Capsule = 9 };
+
+    virtual ~Shape() = default;
+    // +0x10: the box around it made anew.
+    virtual void updateBox() = 0;
+
+    // 0x004356B4: moved to its place: the place it last came from becomes +0x10, then its box is made anew.
+    void update();
+
+    float position[3] = {};    // +0x04
+    float from[3] = {};        // +0x10: where it was at the update before
+    float last[3] = {};        // +0x1C: where it was at the last
+    uint16_t flags = 0;        // +0x28
+    uint32_t m2C = 0;          // +0x2C
+    uint8_t updated = 0;       // +0x30
+    float boxMin[3] = {FLT_MAX, FLT_MAX, FLT_MAX};      // +0x34
+    float boxMax[3] = {-FLT_MAX, -FLT_MAX, -FLT_MAX};   // +0x40
+    uint32_t m4C = 0;          // +0x4C
+    uint32_t m50 = 0;          // +0x50
+    int16_t type;              // +0x54
+
+protected:
+    explicit Shape(int16_t type_) : type(type_) {}   // 0x00435B54
+};
+
+class PointShape final : public Shape {   // vtable 0x006F0E90
+public:
+    static constexpr uint32_t k3dsSize = 0x58;
+    PointShape() : Shape(Point) {}
+    void updateBox() override;   // 0x0043244C, not ported
+};
+
+class PlaneShape final : public Shape {   // vtable 0x006F0E74
+public:
+    static constexpr uint32_t k3dsSize = 0x68;
+    PlaneShape() : Shape(Plane) {}
+    void updateBox() override;   // 0x00432374, not ported
+
+    float normal[3] = {1.0f, 0.0f, 0.0f};   // +0x58
+    float distance = 0.0f;                  // +0x64
+};
+
+class BallShape final : public Shape {   // vtable 0x006F0EAC
+public:
+    static constexpr uint32_t k3dsSize = 0x5C;
+    BallShape() : Shape(Ball) {}
+    void updateBox() override;   // 0x00432F48, not ported
+
+    float half = 0.0f;   // +0x58
+};
+
+class TurnedShape final : public Shape {   // vtable 0x006F0F20
+public:
+    static constexpr uint32_t k3dsSize = 0x6C;
+    TurnedShape() : Shape(Turned) {}
+    void updateBox() override;   // 0x00433694, not ported
+
+    float size[3] = {};            // +0x58: as the heap had it in the original until it is set
+    float m64 = 1.0f, m68 = 1.0f;  // +0x64, +0x68
+};
+
+class BoxShape final : public Shape {   // vtable 0x006F0F90
+public:
+    static constexpr uint32_t k3dsSize = 0x88;
+    BoxShape() : Shape(Box) {}
+    void updateBox() override;   // 0x004364B0
+
+    float size[3] = {};      // +0x58: as the heap had it in the original until it is set, as the next
+    float matrix[9] = {};    // +0x64: 3x3, how it is turned
+};
+
+class CapsuleShape final : public Shape {   // vtable 0x006F0ECC
+public:
+    static constexpr uint32_t k3dsSize = 0x74;
+    CapsuleShape() : Shape(Capsule) {}
+    void updateBox() override;   // 0x00433020, not ported
+
+    float ends[2][3] = {{0.0f, 0.0f, 0.0f}, {1.0f, 0.0f, 0.0f}};   // +0x58
+    float radius = 0.0f;                                           // +0x70
+};
+
+// 0x00435714: a shape of the type, from the current heap; null for no type, or with no room.
+Shape* makeShape(int32_t type);
+
+// 0x0054D978: the profile's shape `index` where the entry stands, as big as the entry's scale and turned by its first two
+// angles; null when it has none of that number. For an entry of "TYP" 5 or 6 its flags are 0x224.
+Shape* makeActorShape(const ActorProfile& profile, const Placement& record, uint32_t index);
+
+// 0x0054DE54: half of how big the profile's shape `index` is: `way` 0 along x, 1 along y, any other along z; 0 for a shape
+// other than a ball, a turned one or a box.
+float halfSize(const ActorProfile& profile, const Placement& record, uint32_t index, int32_t way);
+
+// 0x004D7E0C: the 3x3 of a turn by `x` about the x axis, then by `y` about the y axis. 0x004D8240: the vector of the length
+// `length` that such a turn makes of the z axis.
+void turnMatrix(float out[9], uint32_t x, uint32_t y);
+void turnVector(float out[3], uint32_t x, uint32_t y, float length);
+
+}  // namespace albw
+
+#endif

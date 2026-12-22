@@ -459,8 +459,6 @@ bool Object0070FB60::part14Is68To6A() const {
     return m14->m42 >= 0x68 && m14->m42 <= 0x6A;
 }
 
-Object00708998* Object00708998::sInstance = nullptr;
-
 bool Object0070FB60::part28Not1() const {
     if (!m28)
         originalFaults(0x00556E68, "no part at +0x28");

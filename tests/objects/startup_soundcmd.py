@@ -162,6 +162,9 @@ groups, 'K=' +0x4C's kept entries, 'Q=' +0x44's list, 'O=' the objects in use, '
                    object n's start (0x00199C7C) with the id, the record when r, the first third machine's handle when
                    h and the answer word when o: the slot and the word
   'sostop n'       object n's stop (0x0019A848)
+  'sopause n'      object n's sounds paused (0x0019A778); 'sounpause n': let go of it (0x0019A9DC)
+  'sostate n v'    the pause state (+0x9D) of the sound entry n holds set to v; 'sogone n': its handle holds none any more
+  'socount n c'    object n's count of sounds (+0x30) set to c, its list left as it is
   'soget a'        0x00297674 with actor a (ffffffff: none): the slot taken, alone
   'soback n'       0x00297574 on object n
   'sasnd a name r' actor a's sound (0x001507D8) by `name` (as 'sid'), with the record when r: its answer
@@ -220,8 +223,8 @@ OPS = ('saudion', 'ssysn', 'senter', 'sactors', 'scmd', 'smove', 'sm3', 'sm3h', 
        'srace', 'slink', 'sstream', 'sm3st', 'sm2w', 'smap', 'sflag', 'spool', 'slinkk', 'sroomm', 'sdark', 'sm2h',
        'sm2s', 'slinkd', 'sm2st', 'sworld', 'sactor', 'ssavev', 'slinkh', 'slinkc', 'scred', 'spos', 'sm1w', 'sp24',
        'ssysw', 'sm3x', 'sm3l', 'sm1x', 'slink14', 'smap1', 'smapb', 'sflagset', 'sflagof', 'srec', 'sentv', 'ssp30', 'sapos',
-       'sobj', 'srecw', 'sebyte', 'sehold', 'sebegin', 'sring1', 'segive', 'setake', 'sostart', 'sostop', 'soget',
-       'soback', 'sasnd', 'srtake', 'srdrop', 'srcmd', 'sgmark', 'snext', 'slevels', 'slevel', 'sstart', 'schange',
+       'sobj', 'srecw', 'sebyte', 'sehold', 'sebegin', 'sring1', 'segive', 'setake', 'sostart', 'sostop', 'sopause',
+       'sounpause', 'sostate', 'sogone', 'socount', 'soget', 'soback', 'sasnd', 'srtake', 'srdrop', 'srcmd', 'sgmark', 'snext', 'slevels', 'slevel', 'sstart', 'schange',
        'sm1st', 'sinfo3', 'sbutton', 'spstop', 'sobjs', 'sering', 'slcount', 'srstart')
 INFO, USER_PARAM = 0x00569710, 0x00569884   # the archive's sound info and user parameter (startup_soundprep's ARCHIVE)
 USER_WORD = 0x005699DC                      # the archive's word for a sound (0x00588194 asks with 1)
@@ -285,9 +288,10 @@ ACTOR_KINDS = {'ka': 0x00693814, 'kb': 0x00693810, 'kz': 0x00693700}   # 'sactor
 BX_LR = 0xE12FFF1E
 
 ENTRY_OPS = ('ssp30', 'sapos', 'sobj', 'srecw', 'sebyte', 'sehold', 'sebegin', 'sring1', 'segive', 'setake', 'sostart',
-             'sostop', 'soget', 'soback', 'srtake', 'srdrop', 'srcmd', 'sgmark')
+             'sostop', 'sopause', 'sounpause', 'sostate', 'sogone', 'socount', 'soget', 'soback', 'srtake', 'srdrop', 'srcmd', 'sgmark')
 ENTRY_FUNCTIONS = {'sehold': 0x001E0090, 'sebegin': 0x001E035C, 'sring1': 0x0025BAE4, 'segive': 0x002DEAC8,
-                   'setake': 0x002DEB34, 'sostart': 0x00199C7C, 'sostop': 0x0019A848, 'soget': 0x00297674,
+                   'setake': 0x002DEB34, 'sostart': 0x00199C7C, 'sostop': 0x0019A848, 'sopause': 0x0019A778, 'sounpause': 0x0019A9DC,
+                   'soget': 0x00297674,
                    'soback': 0x00297574, 'sasnd': 0x001507D8, 'srtake': 0x0025B6A8, 'srdrop': 0x0025B70C,
                    'srcmd': 0x0025B74C, 'sgmark': 0x003223B8}
 
@@ -404,6 +408,15 @@ class SoundCommands:
         if kind == 'sebyte':
             o.o.write(self.entry_at(w[0]) + w[1], bytes([w[2] & 0xFF]))
             return '-', [], False
+        if kind == 'sostate':
+            o.o.write(o.u32(o.u32(self.entry_at(w[0]) + 0x24)) + 0x9D, bytes([w[1]]))
+            return '-', [], False
+        if kind == 'socount':
+            o.put(self.object_at(w[0]) + 0x30, w[1])
+            return '-', [], False
+        if kind == 'sogone':
+            o.put(o.u32(self.entry_at(w[0]) + 0x24), 0)
+            return '-', [], False
         self._library_all()
         es = self.slots(self.pool3c())
         ring, m0 = o.u32(s + 0x40), self.machines()[0][0] + 0xC
@@ -422,6 +435,8 @@ class SoundCommands:
             o.put(OUT, 0xFFFFFFFF)
             r0 = o.call(f, [self.object_at(w[0]), w[1], rec if w[2] else 0, m0 if w[3] else 0, OUT if w[4] else 0])
             answer = '%s:%x' % (self.slot_text(es, r0), o.u32(OUT))
+        elif kind in ('sopause', 'sounpause'):
+            o.call(f, [self.object_at(w[0])])
         elif kind == 'sostop':
             o.call(f, [self.object_at(w[0])])
         elif kind == 'soget':   # alone

@@ -16,11 +16,13 @@
 #include "game/sdk/os_memory.h"
 #include "game/sead/exp_heap.h"
 #include "game/sead/frame_heap.h"
+#include "game/sead/unit_heap.h"
 
 namespace {
 
 using sead::ExpHeap;
 using sead::FrameHeap;
+using sead::UnitHeap;
 using sead::Heap;
 using sead::HeapMgr;
 using sead::IDisposer;
@@ -43,7 +45,7 @@ struct HeapEntry {
     Heap* heap;
     bool alive;
     int host;         // the heap whose memory it lives in, -1 for none
-    char kind;        // R, C, Q, I, A; Z a frame heap
+    char kind;        // R, C, Q, I, A; Z a frame heap, U a unit heap
     bool storageGone; // destroy() gave back a root's host memory
 };
 
@@ -59,7 +61,7 @@ struct Sequence {
     std::vector<BareEntry> bares;
     std::deque<bool> destroyed;             // per tests' disposer
     std::deque<sead::Arena> arenas;
-    std::map<std::pair<int, void*>, uint32_t> frameSizes;   // a frame heap's blocks: the size counted
+    std::map<std::pair<int, void*>, uint32_t> frameSizes;   // a frame or unit heap's blocks: the size counted
     bool inited = false;
     bool device = false;
 };
@@ -148,6 +150,17 @@ std::string state(const Sequence& s) {
                    " | ";
             continue;
         }
+        if (e.kind == 'U') {
+            const UnitHeap* h = static_cast<const UnitHeap*>(e.heap);
+            out += hex(h->start) + ":" + hex(h->size) + ":U" + hex(h->unitSize) + "," + hex(h->firstUnit) + "," + hex(h->unitBytes) +
+                   "," + hex(h->freeBytes) + ":";
+            for (size_t i = h->freeUnits.size(); i-- > 0;)
+                out += hex(h->freeUnits[i]) + (i ? "/" : "");
+            out += ":K" + hex(uint32_t(h->children.count)) + "," + addressList<Heap>(h->children) + ":D" +
+                   hex(uint32_t(h->disposers.count)) + "," + addressList<IDisposer>(h->disposers) + ":" +
+                   hex(addressOf(h->disposerHeap)) + ":" + hex(addressOf(h->cs.disposerHeap)) + ":" + hex(h->flag) + " | ";
+            continue;
+        }
         const ExpHeap* h = static_cast<const ExpHeap*>(e.heap);
         out += hex(h->start) + ":" + hex(h->size) + ":" + hex(uint32_t(h->freeList.count)) + ":" +
                hex(uint32_t(h->useList.count)) + ":F" + blockList(h->freeList) + ":U" + blockList(h->useList) +
@@ -186,7 +199,7 @@ struct BlockSize {
 };
 
 BlockSize blockSize(const Sequence& s, int h, void* p) {
-    if (s.heaps[size_t(h)].kind == 'Z')
+    if (s.heaps[size_t(h)].kind == 'Z' || s.heaps[size_t(h)].kind == 'U')
         return {s.frameSizes.at({h, p}), 0};
     const ExpHeap* e = static_cast<const ExpHeap*>(s.heaps[size_t(h)].heap);
     for (const sead::ListNode* n = e->useList.front(); n != e->useList.end(); n = n->next) {
@@ -278,7 +291,7 @@ void cleanUp(Sequence& s) {
         HeapEntry& e = s.heaps[i];
         if (e.alive)
             e.heap->destroy();
-        else if (e.kind != 'C' && e.kind != 'Z' && !e.storageGone)
+        else if (e.kind != 'C' && e.kind != 'Z' && e.kind != 'U' && !e.storageGone)
             ::operator delete(static_cast<void*>(e.heap));
     }
     for (size_t i = 0; i < s.bares.size(); ++i) {
@@ -323,7 +336,7 @@ int main() {
                     s.live.emplace_back();
                 }
                 r = n ? hex(n->start) : "0";
-            } else if (kind == 'C' || kind == 'Z') {
+            } else if (kind == 'C' || kind == 'Z' || kind == 'U') {
                 if (a[1] >= (long long)s.heaps.size() || (a[1] >= 0 && !alive(s, a[1]))) {
                     r = "-";
                 } else {
@@ -332,6 +345,9 @@ int main() {
                     Heap* n = kind == 'C'
                                   ? static_cast<Heap*>(ExpHeap::create(uint32_t(a[0]), "TestHeap", parent,
                                                                        int32_t(a[2]), a[3] != 0))
+                              : kind == 'U'
+                                  ? static_cast<Heap*>(UnitHeap::create(uint32_t(a[0]), uint32_t(a[2]), "TestHeap",
+                                                                        int32_t(a[3]), parent, a[4] != 0))
                                   : FrameHeap::create(uint32_t(a[0]), "TestHeap", parent, int32_t(a[2]), a[3] != 0);
                     if (n) {
                         s.heaps.push_back({n, true, a[1] >= 0 ? int(a[1]) : std::atoi(current.c_str()), kind, false});
@@ -495,10 +511,24 @@ int main() {
             } else if (kind == 'H') {
                 r = index(s, h->findContainHeap_(address(s, a[1], a[2])));
             } else if (kind == 'M') {
-                if (s.heaps[size_t(a[0])].kind == 'Z') {
+                if (s.heaps[size_t(a[0])].kind == 'Z' || s.heaps[size_t(a[0])].kind == 'U') {
                     r = "-";
                 } else {
                     static_cast<ExpHeap*>(h)->allocMode = uint8_t(a[1]);
+                    r = ".";
+                }
+            } else if (kind == 'l') {
+                r = "-";
+                if (s.heaps[size_t(a[0])].kind == 'U' && a[1] != a[0] && alive(s, a[1]) && !s.live[size_t(a[1])].empty()) {
+                    const std::vector<void*>& other = s.live[size_t(a[1])];
+                    h->free(other[size_t(a[2]) % other.size()]);
+                    r = ".";
+                }
+            } else if (kind == 'L') {
+                UnitHeap* u = s.heaps[size_t(a[0])].kind == 'U' ? static_cast<UnitHeap*>(h) : nullptr;
+                r = "-";
+                if (u && s.live[size_t(a[0])].empty() && u->unitBytes == u->freeBytes) {
+                    u->layOut(uint32_t(a[1]), a[2] != 0);
                     r = ".";
                 }
             } else if (kind == 'F') {
@@ -510,6 +540,8 @@ int main() {
                     s.live[size_t(a[0])].push_back(p);
                     if (s.heaps[size_t(a[0])].kind == 'Z')
                         s.frameSizes[{int(a[0]), p}] = ((a[1] < 4 ? 4u : uint32_t(a[1])) + 3) & ~3u;
+                    else if (s.heaps[size_t(a[0])].kind == 'U')
+                        s.frameSizes[{int(a[0]), p}] = static_cast<UnitHeap*>(h)->unitSize;
                 }
                 r = hex(p ? Heap::address3ds(p) : 0);
             } else if (kind == 'f') {
@@ -551,7 +583,7 @@ int main() {
                         r = hex(q ? Heap::address3ds(q) : 0);
                     }
                 }
-            } else if (kind == 'x' && s.heaps[size_t(a[0])].kind != 'Z' && h->size < 0xA8) {
+            } else if (kind == 'x' && s.heaps[size_t(a[0])].kind != 'Z' && s.heaps[size_t(a[0])].kind != 'U' && h->size < 0xA8) {
                 r = "-";
             } else if (kind == 'x') {
                 std::set<int> deadH, deadB;
@@ -571,13 +603,13 @@ int main() {
                 const HeapEntry& e = s.heaps[size_t(a[0])];
                 bool overwrites = false;
                 if (e.kind == 'Z' && h->direction != 1 && h->start == static_cast<FrameHeap*>(h)->head &&
-                    s.heaps[size_t(e.host)].kind != 'Z') {
+                    s.heaps[size_t(e.host)].kind != 'Z' && s.heaps[size_t(e.host)].kind != 'U') {
                     const uint32_t front = static_cast<FrameHeap*>(h)->tail - h->start;
                     overwrites = blockSize(s, e.host, h).size != h->size || (0 < front && front < 0x10);
                 }
                 r = overwrites ? "-" : hex(h->adjust());
             } else if (kind == 'k') {   // adjust with a list's own ends null (heap_run.py)
-                ExpHeap* e = s.heaps[size_t(a[0])].kind == 'Z' ? nullptr : static_cast<ExpHeap*>(h);
+                ExpHeap* e = s.heaps[size_t(a[0])].kind == 'Z' || s.heaps[size_t(a[0])].kind == 'U' ? nullptr : static_cast<ExpHeap*>(h);
                 if (!e || ((a[1] & 2) && e->useList.count > 1)) {
                     r = "-";
                 } else {

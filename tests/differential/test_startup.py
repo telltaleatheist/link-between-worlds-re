@@ -1792,7 +1792,7 @@ SCMD_ROOTS = [(0x0032178C, 0x24), (0x003217B0, 0x50), (0x00321738, 0x54), (0x003
               (0x00379B4C, 8), (0x00379B54, 112), (0x00588250, 8), (0x0057049C, 8), (0x005704A4, 104),
               (0x004EB380, 8), (0x00429A78, 8), (0x00429A80, 36), (0x00297948, 8), (0x00297950, 36),
               (0x00588194, 52), (0x00588224, 44), (0x00297674, 8), (0x0029767C, 112), (0x00297574, 8),
-              (0x0029757C, 80), (0x00199C7C, 588), (0x0019AA88, 20), (0x0019A848, 404), (0x0019A2DC, 16),
+              (0x0029757C, 80), (0x00199C7C, 588), (0x0019AA88, 20), (0x0019A848, 404), (0x0019A778, 208), (0x0019A9DC, 104), (0x001E01A8, 28), (0x0056A120, 24), (0x0019A2DC, 16),
               (0x0019A4C4, 16), (0x0040878C, 8), (0x00408794, 84), (0x004087E8, 8), (0x004087F0, 44),
               (0x001DF7F0, 28),
               # ALBW-183: the first machine's field and special-place handlers and what they call
@@ -2452,6 +2452,15 @@ def _entry_cases(one, p5):
               one(*w0, 'sobj 0 48 1', 'sostop 0'),
               one(*w0, 'sostart 0 5 0 0 0', 'sostart 0 6 0 0 0', 'sostart 0 7 0 0 0', 'sebyte 1 109 1',
                   'sebyte 1 10a 1', 'sebyte 2 109 1', 'sostop 0', 'sinfo 4000002 8000000 0', 'sostop 0')]
+    # Its sounds paused when its actor does not move, and let go again: twice each; with none; one whose user parameter has
+    # 0x04000000, one paused already by its own byte or by its sound (1 fading, 2 paused, 3 fading back), one with no sound
+    three = [*w0, 'sostart 0 5 0 0 0', 'sostart 0 6 0 0 0', 'sostart 0 7 0 0 0']
+    cases += [one(*three, 'sopause 0', 'sopause 0', 'sounpause 0', 'sounpause 0', 'sopause 0'), one(*w0, 'sopause 0', 'sounpause 0'),
+              one(*three, 'sinfo 4000002 4000000 0', 'sopause 0', 'sounpause 0'),
+              one(*three, 'sebyte 1 10c 1', 'sostate 0 1', 'sostate 2 3', 'sopause 0', 'sounpause 0'),
+              one(*three, 'sostate 0 2', 'sostate 1 4', 'sogone 2', 'sopause 0'),
+              # a count above 0 with nothing in the list, of an object in use: made up
+              one(*w0, 'soget ffffffff', 'socount 0 1', 'sopause 0', 'sounpause 0', 'socount 0 0')]
     # BardSong whole: both started (the floats at +0x38 and +0x3C), run twice; started with no stream to attach;
     # both failing, with a stream and without
     h = [p5, 'ssnd 0 0 1', 'sm3h 0 5', 'ssave 0', 'sinfo 4000002 0 0']

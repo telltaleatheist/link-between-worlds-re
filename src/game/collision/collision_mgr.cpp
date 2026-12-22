@@ -1,0 +1,138 @@
+// The object at 0x00709D28 (collision_mgr.h), decompiled by hand.
+#include "game/collision/collision_mgr.h"
+
+#include <cstring>
+
+#include "crt/arm_arith.h"
+#include "game/common/actors.h"
+#include "game/common/not_ported.h"
+#include "game/common/stage_lookups.h"
+#include "game/common/stage_object.h"
+#include "game/common/world_objects.h"
+#include "game/engine/vec_math.h"
+
+namespace albw {
+
+CollisionMgr* CollisionMgr::sInstance;
+
+namespace {
+
+constexpr int32_t kTwo = 0x40000000;   // the bits of 2.0, compared as numbers
+
+bool overTwo(float high, float low) { return albw_f32_bits_s(albw_f32_canon(high - low)) > kTwo; }
+
+int32_t cellStep(float place, float low, float high) {
+    const int32_t step = albw_f32_to_s32((place - (low + high) * 0.5f + 26.0f) * 0.5f);
+    return step <= 0 ? 0 : step >= 26 ? 25 : step;
+}
+
+CollisionMgr& there(CollisionMgr* mgr, uint32_t at) {
+    if (!mgr)   // FIX (A): docs/fixes.md
+        originalFaults(at, "no object at 0x00709D28");
+    return *mgr;
+}
+
+}  // namespace
+
+// 0x00581A18
+uint32_t CollisionMgr::cellOf(const float place[3], int32_t room) {
+    const StageRoom& r = stageRoom(Object0070C8E0::sInstance, room, 0x00581A30, 0x00581A40, 0x00581A40);
+    const int32_t x = cellStep(place[0], r.boxMin[0], r.boxMax[0]);
+    const int32_t z = cellStep(place[2], r.boxMin[2], r.boxMax[2]);
+    return uint32_t(x + 26 * z);
+}
+
+// 0x004A879C
+void CollisionMgr::add(CollisionMgr* mgr, Collider& collider, uint32_t layer) {
+    collider.layer = layer;
+    const Shape* const shape = collider.first();
+    if (!shape)   // FIX (A): docs/fixes.md
+        originalFaults(0x004A8858, "a collider with no shape: its box read through null");
+    if (overTwo(shape->boxMax[0], shape->boxMin[0]) || overTwo(shape->boxMax[2], shape->boxMin[2])) {
+        addToRoom(mgr, collider, layer);
+        return;
+    }
+    if (collider.room < 0) {
+        const bool owned = collider.ownedShape != nullptr;
+        stageRoom(Object0070C8E0::sInstance, -1, owned ? 0x004A8810 : 0x004A889C, owned ? 0x004A8814 : 0x004A88A0, 0x00581A40);
+    }
+    const uint32_t cell = cellOf(shape->position, collider.room);
+    there(mgr, 0x0010F1DC).cells[cell][layer < kLayers ? layer : 0].pushBackMember(&collider.node);
+}
+
+// 0x004A7F00
+void CollisionMgr::addToRoom(CollisionMgr* mgr, Collider& collider, uint32_t layer) {
+    collider.layer = layer;
+    for (Shape* const shape : {static_cast<Shape*>(collider.ownedShape), collider.shape})
+        if (shape) {
+            std::memcpy(shape->last, shape->position, 12);
+            std::memcpy(shape->from, shape->position, 12);
+        }
+    const uint32_t i = layer < kLayers ? layer : 0;
+    sead::ListImpl& list = collider.room < 0
+                               ? there(mgr, 0x0010F1DC).everywhere[i]
+                               : stageRoom(Object0070C8E0::sInstance, collider.room, 0x004A7FC8, 0x0010F1DC, 0x0010F1DC).m4B4[i];
+    list.pushBackMember(&collider.node);
+}
+
+bool CollisionMgr::ask(const sead::ListImpl& list, float push[6], const CollisionQuery& query) {
+    bool any = false;
+    for (const sead::ListNode* node = list.front(); node != list.end(); node = node->next) {
+        CollisionTarget& target = *static_cast<const sead::TListNode<CollisionTarget>*>(node)->data;
+        if (query.number == target.number || target.on == 0)
+            continue;
+        if (target.touchedBy(query.place ? push : nullptr, query))
+            any = true;
+        if (stop != 0)
+            break;
+    }
+    return any;
+}
+
+bool CollisionMgr::askEverywhere(float push[6], uint32_t i, const CollisionQuery& query) {
+    stop = 0;
+    return ask(targets[i < kTargetLists ? i : 0], push, query);
+}
+
+bool CollisionMgr::askRoom(const sead::ListImpl* lists, float push[6], uint32_t i, const CollisionQuery& query) {
+    stop = 0;
+    const bool any = ask(lists[i < kTargetLists ? i : 0], push, query);
+    if (stop != 0)
+        return any;
+    return askEverywhere(push, i, query) || any;
+}
+
+// 0x004A8F40
+bool CollisionMgr::query(CollisionMgr* mgr, const CollisionQuery& query, uint32_t mask) {
+    float push[6] = {};   // 0x0068B2DC on zeros
+    const Object0070C8E0* const map = Object0070C8E0::sInstance;
+    const Actor* const actor = Object00706E20::find(Object00706E20::sInstance, query.number);
+    int32_t room = actor ? actor->record.room : -1;
+    if (room < 0) {
+        if (!map)   // FIX (A): docs/fixes.md
+            originalFaults(0x004A8FAC, "no object at 0x0070C8E0");
+        if (!map->stage)   // FIX (A): docs/fixes.md
+            originalFaults(0x004A8FB8, "no stage");
+        room = map->stage->room;
+    }
+    if (room >= 0 && !map)   // FIX (A): docs/fixes.md
+        originalFaults(0x004A8FD4, "no object at 0x0070C8E0");
+    bool any = false;
+    for (uint32_t i = 0; i < kTargetLists; ++i) {
+        if ((mask & (1u << i)) == 0)
+            continue;
+        CollisionMgr& m = there(mgr, room < 0 ? 0x004A9AF8 : 0x004A9A24);
+        if (room < 0 ? m.askEverywhere(push, i, query)
+                     : m.askRoom(stageRoom(map, room, 0, 0x004A9A3C, 0x004A9A3C).m400, push, i, query))
+            any = true;
+        if (m.stop != 0)
+            break;
+    }
+    if (any && query.place) {
+        vec3_add(query.place, query.place, push);
+        vec3_add(query.place, query.place, push + 3);
+    }
+    return any;
+}
+
+}  // namespace albw

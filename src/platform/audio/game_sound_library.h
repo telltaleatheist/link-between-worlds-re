@@ -126,6 +126,7 @@ public:
     void setSoundD0(albw::sound::LibrarySound& sound, float value) override;
     float soundPart30(const albw::sound::LibrarySound& sound, uint32_t offset) override;
     void pauseSound(albw::sound::LibrarySound& sound, bool pause, int32_t frames) override;
+    bool soundPaused(const albw::sound::LibrarySound& sound) override;
     bool readStreamInfo(const albw::sound::StreamSoundHandle& handle, albw::sound::StreamInfo& info) override;
     uint32_t soundId(const albw::sound::LibrarySound& sound) override;
     bool soundVirtual14(albw::sound::LibrarySound& sound) override;

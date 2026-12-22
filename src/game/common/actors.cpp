@@ -21,7 +21,7 @@ uint32_t Actor::lightsNumber(display::ModelInstance*) {
     const Object70BB18* const lights = Object70BB18::sInstance;
     if (!profile)
         return Object70BB18::colorSetNumber(lights);
-    const int32_t room = m56 < 0 ? m54 : m56;
+    const int32_t room = record.m52 < 0 ? record.room : record.m52;
     return profile->m22 == 1 ? Object70BB18::firstNumberOf(lights, room) : Object70BB18::secondNumberOf(lights, room);
 }
 
@@ -40,24 +40,27 @@ Actor** Object00706E20::findIf(Actor** from, const ActorPredicate& pred) {
     return end;
 }
 
+// 0x0052FBA0. A number's place is one of the table's: the original reads on past it.
+Actor* Object00706E20::find(const Object00706E20* actors, uint32_t number) {
+    if (number == 0)
+        return nullptr;
+    const uint32_t place = number >> 22;
+    if (!actors)   // FIX (A): docs/fixes.md
+        originalFaults(0x0052FBA8, "no object at 0x00706E20: its table read through null");
+    if (!actors->begin || place >= actors->slotCount)   // FIX (A): docs/fixes.md
+        originalFaults(0x0052FBB0, "a place outside the actors' table");
+    Actor* const actor = actors->begin[place];
+    return actor && actor->m2D7 == 0 && actor->m2CC == number ? actor : nullptr;
+}
+
 // 0x005841A8
 Actor** Object00706E20::findKind(uint32_t kind) { return findIf(begin, ActorKindIs(kind)); }
-
-// 0x0052FBA0. FIX (A): an id whose place is past the actors is looked up past them by the original (docs/fixes.md).
-Actor* Object00706E20::actorOf(uint32_t id) const {
-    if (!id)
-        return nullptr;
-    if (id >> 22 >= uint32_t(end - begin))
-        originalFaults(0x0052FBB0, "an actor's id past the actors' places: read past them");
-    Actor* const actor = begin[id >> 22];
-    return actor && !actor->m2D7 && actor->m2CC == id ? actor : nullptr;
-}
 
 // 0x00584150
 bool Object00706E20::showsModelOf(const display::WorldPair* pair) const {
     if (!pair || !pair->object)
         return true;
-    const Actor* const actor = actorOf(pair->m04);
+    const Actor* const actor = find(this, pair->m04);
     return actor && actor->m2D6;
 }
 
