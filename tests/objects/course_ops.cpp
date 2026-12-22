@@ -305,6 +305,8 @@ std::string setLine(const albw::MsgMgr& m, std::string& answer) {
 
 }  // namespace
 
+sead::Heap* courseHeap() { return gHeap; }
+
 bool courseOp(const std::string& text, sead::Heap* parent, std::vector<std::string>& calls, std::string& answer,
               std::string& blocks, std::vector<const sead::Heap*>& heaps) {
     std::istringstream in(text);

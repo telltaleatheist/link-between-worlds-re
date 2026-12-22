@@ -16,6 +16,9 @@ namespace objtest {
 bool courseOp(const std::string& text, sead::Heap* parent, std::vector<std::string>& calls, std::string& answer,
               std::string& blocks, std::vector<const sead::Heap*>& heaps);
 
+// The heap 'jheap' made last, null before any.
+sead::Heap* courseHeap();
+
 }  // namespace objtest
 
 #endif

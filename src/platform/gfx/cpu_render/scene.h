@@ -1,8 +1,8 @@
-// A room drawn on the CPU: the stage's static models placed from the stage reader's records, Link standing in it, drawn through the game's
+// A room drawn on the CPU: the stage's static models placed where the stage says, Link standing in it, drawn through the game's
 // camera by the CPU renderer into one picture (docs/scene.md). Presentation: the placement of Link and the camera's eye are ours, not the game's
 // (nothing here claims to be what the game does). No game byte is in this code: the player's own files come in as bytes.
 //
-// What is chosen to be drawn is a pure function of the stage's records (choose_room_models); drawing takes the model files, their textures and the
+// What is chosen to be drawn is a pure function of what the stage places (choose_room_models); drawing takes the model files, their textures and the
 // shader programs from the caller; SceneCache keeps the finished picture so it is drawn once.
 #pragma once
 #include <cstdint>
@@ -13,7 +13,6 @@
 #include <vector>
 
 #include "../../assets/bch_anim.h"
-#include "../../assets/stage.h"
 #include "cpu_render.h"
 
 namespace albw_gfx {
@@ -21,8 +20,9 @@ namespace cpu {
 
 // ---- choosing ----------------------------------------------------------------------------------------------------------------------
 
+// A thing a stage places.
 struct ScenePlacement {
-    std::string name;               // the actor's NME: the model is MapActor/<name>.bch
+    std::string name;               // the actor's NME, empty with none: the model is MapActor/<name>.bch
     float scale[3], rotation[3], position[3];
 };
 
@@ -33,9 +33,9 @@ struct SceneChoice {
     std::vector<std::string> skipped_names;  // those names, each once
 };
 
-// The actors of `stage` that are static room models: named, and `has_model(name)` says the archive holds the model for that name.
+// Those of a stage's actors that are static room models: named, and `has_model(name)` says the archive holds the model for that name.
 // Everything else is counted and left out (docs/scene.md says which kinds were skipped).
-SceneChoice choose_room_models(const albw_assets::Stage& stage, const std::function<bool(const std::string& name)>& has_model);
+SceneChoice choose_room_models(const std::vector<ScenePlacement>& placed, const std::function<bool(const std::string& name)>& has_model);
 
 // ---- drawing -----------------------------------------------------------------------------------------------------------------------
 

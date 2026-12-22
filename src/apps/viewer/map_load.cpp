@@ -3,8 +3,7 @@
 #include <algorithm>
 
 #include "bch.h"
-#include "byaml.h"
-#include "stage.h"
+#include "stage_places.h"
 #include "texture.h"
 
 namespace albw_viewer {
@@ -13,12 +12,6 @@ namespace {
 
 void note(MapWorldData* out, const std::string& n) {
     if (std::find(out->notes.begin(), out->notes.end(), n) == out->notes.end()) out->notes.push_back(n);
-}
-
-bool read_byaml(const std::function<bool(const std::string&, std::vector<uint8_t>*)>& rd, const std::string& path, albw_assets::ByamlNode* root, std::string* why) {
-    std::vector<uint8_t> b;
-    if (!rd(path, &b)) { *why = "is not in the player's copy"; return false; }
-    return albw_assets::byaml_parse(b.data(), b.size(), root, why);
 }
 
 // The map texture: World/Layout/MapTexture/Lyt_Field<Light|Dark>.bch holds FieldLLight / FieldLDark, 512 x 512. A 3DS texture is stored from its bottom
@@ -55,14 +48,15 @@ void load_map_world(const std::function<bool(const std::string&, std::vector<uin
     out->total = course.maiamai;
     out->stages_listed = (int)course.stages.size();
     for (const MapCourse::Stage& cs : course.stages) {
-        albw_assets::ByamlNode root;
-        albw_assets::Stage st;
-        if (!read_byaml(rd, "World/Byaml/" + cs.name + "_stage.byaml", &root, &why) || !albw_assets::stage_from_byaml(root, &st, &why)) {
+        std::vector<uint8_t> file;
+        StagePlaces st;
+        why = "is not in the player's copy";
+        if (!rd("World/Byaml/" + cs.name + "_stage.byaml", &file) || !read_stage(file, &st, &why)) {
             note(out, "the stage " + cs.name + " could not be read (" + why + "); its Maiamai are not marked");
             continue;
         }
         out->stages_read++;
-        for (const albw_assets::MaiamaiPlace& m : albw_assets::maiamai_in_stage(st)) {
+        for (const MaiamaiPlace& m : st.maiamai) {
             albw_ui::MapMarker k;
             k.number = m.number;
             k.x = cs.origin[0] + m.position[0];      // the spawner adds the stage's origin to an actor's position (0x00279D34)

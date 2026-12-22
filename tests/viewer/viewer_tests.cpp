@@ -16,14 +16,14 @@
 #include "../../src/apps/viewer/game_side.h"
 #include "../../src/apps/viewer/map_load.h"
 #include "../../src/apps/viewer/message_sets.h"
+#include "../../src/apps/viewer/stage_places.h"
 #include "../../src/apps/viewer/viewer.h"
 #include "../../src/apps/viewer/viewer_app.h"
-#include "../../src/platform/assets/byaml.h"
-#include "../../src/platform/assets/stage.h"
 #include "../../src/platform/audio/sequencer.h"
 #include "../../src/platform/input/hid_pad.h"
 #include "../../src/platform/input/toml_lite.h"
 #include "../../src/platform/settings/settings.h"
+#include "../../src/game/common/byaml_iter.h"
 #include "../../src/game/common/object_0070a500.h"
 #include "../native/quiet_faults.h"
 
@@ -477,19 +477,12 @@ static void test_hud() {
 
 // ---- the room behind the HUD (docs/scene.md) -----------------------------------------------------------------------------------------
 
-static albw_assets::Stage scene_stage() {
-    const Blob b = make_scene_stage();
-    albw_assets::ByamlNode root;
-    albw_assets::Stage st;
-    std::string err;
-    CHECK(albw_assets::byaml_parse(b.data(), b.size(), &root, &err) && albw_assets::stage_from_byaml(root, &st, &err), "(setup) the made-up stage reads");
-    return st;
-}
-
 static void test_scene_choose() {
-    const albw_assets::Stage st = scene_stage();
+    StagePlaces st;
+    std::string why;
+    CHECK(read_stage(make_scene_stage(), &st, &why), "(setup) the made-up stage reads");
     std::vector<std::string> asked;
-    const albw_gfx::cpu::SceneChoice c = albw_gfx::cpu::choose_room_models(st, [&](const std::string& n) { asked.push_back(n); return n == "room_floor"; });
+    const albw_gfx::cpu::SceneChoice c = albw_gfx::cpu::choose_room_models(st.placed, [&](const std::string& n) { asked.push_back(n); return n == "room_floor"; });
     CHECK(c.models.size() == 3, "the three actors whose model the archive holds are chosen (two objects and the System part)");
     CHECK(c.models.size() == 3 && c.models[0].name == "room_floor" && c.models[0].scale[0] == 2 && c.models[0].position[0] == 100 && c.models[0].position[2] == 0, "the first keeps its scale and translation");
     CHECK(c.models.size() == 3 && c.models[1].rotation[1] == 0.5f && c.models[1].position[2] == -30, "the second keeps its rotation and translation, in the stage's order");
@@ -901,7 +894,7 @@ static void test_dump_only() {
 
 // ---- the game's own readers over the player's files ----
 
-// Every course of the player's copy as the game reads it (game_course), and the message sets, against our own BYAML reader's tree of the same files.
+// Every course of the player's copy as the game reads it (game_course), and the message sets, against the same files walked with the game's BYAML reader.
 static void test_game_files() {
     MapCourse c;
     std::string why;
@@ -911,12 +904,13 @@ static void test_game_files() {
     if (!dump || !*dump) return;
     albw_fs::RomFs fs;
     CHECK(start_game_side(dump, &why) && fs.open(dump), "the game's side starts over the dump");
-    auto tree = [&](const std::string& path, Blob* bytes, albw_assets::ByamlNode* root) {
+    auto open = [&](const std::string& path, Blob* bytes, albw::ByamlIter* root) {
         auto f = fs.open_file(path);
         if (!f) return false;
         bytes->resize((size_t)f->size());
-        std::string err;
-        return f->read_at(0, bytes->data(), bytes->size()) == bytes->size() && albw_assets::byaml_parse(bytes->data(), bytes->size(), root, &err);
+        if (f->read_at(0, bytes->data(), bytes->size()) != bytes->size()) return false;
+        *root = albw::ByamlIter(bytes->data());
+        return root->root != nullptr;
     };
     CHECK(!game_course(9, &c, &why) && !game_course(-1, &c, &why) && !game_course(0x40, &c, &why), "a dungeon with no object for its room, and a kind outside the 64, are refused");
     albw::Object00709DF8 rooms;
@@ -925,21 +919,24 @@ static void test_game_files() {
     for (int32_t kind = 0; kind < 0x40; kind++) {
         const std::string file = std::string(albw::lightSettingName(kind).cstr()) + "_course.byaml";
         Blob bytes;
-        albw_assets::ByamlNode root;
-        if (!tree("World/Byaml/" + file, &bytes, &root)) {
+        albw::ByamlIter root, list;
+        if (!open("World/Byaml/" + file, &bytes, &root)) {
             CHECK(!game_course(kind, &c, &why) && why.find(file) != std::string::npos, "a course the copy lacks is refused by its file's name");
             missing++;
             continue;
         }
-        std::map<std::string, std::vector<double>> want;
-        const albw_assets::ByamlNode* set = root.find("SET");
-        if (set)
-            for (const albw_assets::ByamlNode& e : set->items) {
-                std::vector<double>& at = want[e.find("NME")->s];
-                at.clear();
-                for (const albw_assets::ByamlNode& v : e.find("POS")->items) at.push_back(v.as_double());
+        std::map<std::string, std::vector<float>> want;
+        if (root.tryGetIterByKey(&list, "SET"))
+            for (int32_t i = 0; i < list.getSize(); i++) {
+                albw::ByamlIter e, pos;
+                const char* name = nullptr;
+                CHECK(list.tryGetIterByIndex(&e, i) && e.tryGetStringByKey(&name, "NME") && e.tryGetIterByKey(&pos, "POS"), "(setup) a stage's name and origin");
+                if (!name) continue;
+                std::vector<float>& at = want[name];
+                at.assign((size_t)pos.getSize(), 0.0f);
+                for (size_t k = 0; k < at.size(); k++) CHECK(pos.tryGetFloatByIndex(&at[k], (int32_t)k), "(setup) an origin's number");
             }
-        const albw_assets::ByamlNode* kst = root.find("KST");
+        const int maiamai = root.tryGetIterByKey(&list, "KST") ? list.getSize() : 0;
         for (int again = 0; again < 2; again++) {
             CHECK(game_course(kind, &c, &why), "the game reads the course");
             bool same = c.stages.size() == want.size();
@@ -948,7 +945,7 @@ static void test_game_files() {
                 same = c.stages[i].name == w->first && w->second.size() == 3 && c.stages[i].origin[0] == w->second[0] && c.stages[i].origin[1] == w->second[1] &&
                        c.stages[i].origin[2] == w->second[2];
             CHECK(same, (file + ": its stages and origins are the file's, by name; a second ask gives the same").c_str());
-            CHECK(c.maiamai == (kst ? (int)kst->items.size() : 0), (file + ": its Maiamai are the file's").c_str());
+            CHECK(c.maiamai == maiamai, (file + ": its Maiamai are the file's").c_str());
         }
         read++;
         all += c.maiamai;
@@ -957,16 +954,54 @@ static void test_game_files() {
     CHECK(read == 26 && missing == 38 && all == 550, "26 courses, 11 of them listing their world's 50 Maiamai");
     // the message sets
     Blob bytes;
-    albw_assets::ByamlNode root;
-    CHECK(tree("World/Byaml/Message.byaml", &bytes, &root), "(setup) Message.byaml parses");
+    albw::ByamlIter root;
+    CHECK(open("World/Byaml/Message.byaml", &bytes, &root), "(setup) Message.byaml reads");
     std::set<std::string> names = {"Boot"};
     for (int32_t kind = 0; kind < 64; kind++) names.insert(albw::lightSettingName(kind).cstr());
     std::map<std::string, std::string> want;
-    for (const auto& s : root.fields)
-        if (names.count(s.first))
-            for (const albw_assets::ByamlNode& it : s.second.items) want.insert({it.s, s.first});
+    for (const std::string& name : names) {
+        albw::ByamlIter set;
+        const char* layout = nullptr;
+        if (root.tryGetIterByKey(&set, name.c_str()))
+            for (int32_t i = 0; i < set.getSize(); i++)
+                if (set.tryGetStringByIndex(&layout, i)) want.insert({layout, name});
+    }
     CHECK(want.size() > 100 && read_message_sets(bytes) == want, "each layout's message set is the first of the game's that lists it");
     CHECK(read_message_sets(Blob()).empty() && read_message_sets(Blob(64, 0)).empty(), "a file the reader does not take gives none");
+}
+
+// Stage files: what is none is refused with nothing left; every one of the player's copy reads, each world's fifty Maiamai once.
+static void test_stage_files() {
+    StagePlaces st;
+    std::string why;
+    CHECK(read_stage(make_map_stage_a(), &st, &why) && st.placed.size() == 3 && st.maiamai.size() == 2 && st.maiamai[1].number == 3 && st.maiamai[1].position[2] == -4 &&
+              st.placed[1].name == "somewhere" && st.placed[0].name.empty(),
+          "a made-up stage's entries, its Maiamai among them");
+    for (const Blob& b : make_bad_stages()) {
+        why.clear();
+        CHECK(!read_stage(b, &st, &why) && !why.empty() && st.placed.empty() && st.maiamai.empty(), "what is no stage file is refused, says why and leaves nothing");
+    }
+    const char* dump = std::getenv("ALBW_DUMP");
+    albw_fs::RomFs fs;
+    CHECK(dump && *dump && fs.open(dump), "ALBW_DUMP names the player's dump");
+    if (!fs.is_open()) return;
+    int files = 0;
+    size_t placed = 0;
+    std::map<int, int> numbers;
+    fs.for_each_file([&](const std::string& path, uint64_t) {
+        const std::string end = "_stage.byaml";
+        if (path.size() < end.size() || path.compare(path.size() - end.size(), end.size(), end) != 0) return;
+        auto f = fs.open_file(path);
+        Blob bytes((size_t)f->size());
+        CHECK(f->read_at(0, bytes.data(), bytes.size()) == bytes.size() && read_stage(bytes, &st, &why), "a stage file of the player's copy reads");
+        files++;
+        placed += st.placed.size();
+        for (const MaiamaiPlace& m : st.maiamai) numbers[m.number]++;
+    });
+    bool twice = numbers.size() == 50;
+    for (const auto& n : numbers) twice = twice && n.first >= 1 && n.first <= 50 && n.second == 2;
+    CHECK(files == 295 && placed == 16618, "295 stage files, 16,618 entries");
+    CHECK(twice, "the Maiamai are numbered 1 to 50, one of each for each world");
 }
 
 // ---- room music (docs/viewer.md, "The room's music") ----
@@ -1036,7 +1071,7 @@ int main(int argc, char** argv) {
     albw_test::installQuietFaults();   // a fault ends the program with its code, never by a signal
     albw_test::loadGameTablesFromEnv();   // the game's tables the sound's effects read
     struct T { const char* name; void (*fn)(); };
-    const T tests[] = {{"vw_pages", test_pages}, {"vw_focus", test_focus}, {"vw_refusals", test_refusals}, {"vw_music", test_music}, {"vw_headless", test_headless}, {"vw_args", test_args}, {"vw_text", test_text}, {"vw_menu", test_menu}, {"vw_sticks", test_sticks}, {"vw_hud", test_hud}, {"vw_scene_choose", test_scene_choose}, {"vw_scene_cache", test_scene_cache}, {"vw_scene_geometry", test_scene_geometry}, {"vw_scene_fallback", test_scene_render_falls_back}, {"vw_scene_loader", test_scene_loader}, {"vw_scene_viewer", test_scene_viewer}, {"vw_map_model", test_map_model}, {"vw_map_loader", test_map_loader}, {"vw_map_viewer", test_map_viewer}, {"vw_dump_only", test_dump_only}, {"vw_room_music", test_room_music}, {"vw_game_files", test_game_files}};
+    const T tests[] = {{"vw_pages", test_pages}, {"vw_focus", test_focus}, {"vw_refusals", test_refusals}, {"vw_music", test_music}, {"vw_headless", test_headless}, {"vw_args", test_args}, {"vw_text", test_text}, {"vw_menu", test_menu}, {"vw_sticks", test_sticks}, {"vw_hud", test_hud}, {"vw_scene_choose", test_scene_choose}, {"vw_scene_cache", test_scene_cache}, {"vw_scene_geometry", test_scene_geometry}, {"vw_scene_fallback", test_scene_render_falls_back}, {"vw_scene_loader", test_scene_loader}, {"vw_scene_viewer", test_scene_viewer}, {"vw_map_model", test_map_model}, {"vw_map_loader", test_map_loader}, {"vw_map_viewer", test_map_viewer}, {"vw_dump_only", test_dump_only}, {"vw_room_music", test_room_music}, {"vw_game_files", test_game_files}, {"vw_stage_files", test_stage_files}};
     if (!SDL_Init(SDL_INIT_AUDIO | SDL_INIT_VIDEO)) { printf("SDL_Init failed\n"); return 1; }
     int ran = 0;
     for (const T& t : tests)

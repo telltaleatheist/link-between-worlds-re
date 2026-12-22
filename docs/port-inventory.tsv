@@ -7148,21 +7148,21 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00279840	836	unmatched		world	string: dgn_WaterSurfaceEnt (6)						
 00279B84	44	honest	src/work7/gpt25/best/func_00279B84.cpp	unknown	no evidence				layout		
 00279BB0	44	honest	src/work7/gpt25/best/func_00279BB0.cpp	unknown	no evidence				layout		
-00279BDC	56	honest	src/work7/gpt17/func_00279BDC.cpp	unknown	no evidence				layout		
+00279BDC	56	honest	src/work7/gpt17/func_00279BDC.cpp	unknown	no evidence	src/game/common/stage_file.cpp albw::StageRails::readFile	stage_rails		layout		
 00279C14	1940	unmatched		unknown	no evidence						
 0027A3A8	308	unmatched		unknown	no evidence						
 0027A4DC	296	honest	src/work8/lead/matched_1020/0027A4DC_replace_drafter_1211.cpp	unknown	no evidence				layout		
-0027A604	1696	unmatched		unknown	no evidence						
-0027ACA4	376	unmatched		unknown	no evidence						
+0027A604	1696	unmatched		unknown	no evidence	src/game/common/stage_file.cpp albw::StageRails::read	stage_rails				
+0027ACA4	376	unmatched		unknown	no evidence	src/game/common/stage_file.cpp albw::Placement::readNumbers	stage_numbers,viewer_stage_files				
 0027AE1C	124	honest	src/work8/lead/matched_1020/0027AE1C_replace_pragma1126.c	unknown	no evidence				casts		
 0027AE98	480	unmatched		unknown	no evidence						
 0027B078	48	honest	src/work7/gpt25/best/func_0027B078.cpp	unknown	no evidence				layout		
 0027B0A8	72	honest	src/work8/lead/matched_1020/0027B0A8.cpp	unknown	no evidence				casts		
-0027B0F0	1180	unmatched		unknown	no evidence						
+0027B0F0	1180	unmatched		unknown	no evidence	src/game/common/stage_file.cpp albw::StageRails::join	stage_rails				
 0027B58C	244	unmatched		unknown	no evidence						
 0027B680	308	unmatched		unknown	no evidence						
 0027B7B4	668	unmatched		unknown	no evidence						
-0027BA50	172	unmatched		unknown	no evidence						
+0027BA50	172	unmatched		unknown	no evidence	src/game/common/stage_file.cpp albw::readPlace	stage_numbers,stage_rails,viewer_stage_files				
 0027BAFC	1052	unmatched		unknown	no evidence						
 0027BF18	28	honest	src/work8/auto/var/v_0027BF18_from_00138DC0.cpp	unknown	no evidence				layout		
 0027BF34	72	honest	src/work8/lead/matched_1020/0027BF34_replace_tools3i_1127.cpp	unknown	no evidence				layout		
@@ -16071,7 +16071,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0048C18C	16	honest	src/work7/gpt19/func_0048C18C.cpp	unknown	no evidence	src/game/sead/framework.cpp sead::Framework105C64::makeSingleton00716638	startup_root_prepare		layout		0048C19C
 0048C19C	92	honest	src/work8/opus_tp2/func_0048C19C.cpp	unknown	no evidence	src/game/sead/framework.cpp sead::Singleton00716638::createInstance	startup_root_prepare		layout		
 0048C1F8	52	honest	src/work7/gpt27/func_0048C1F8.cpp	unknown	no evidence				layout		
-0048C22C	44	honest	src/work8/lead/matched_1020/0048C22C_replace_pragma1126.c	unknown	no evidence				casts		
+0048C22C	44	honest	src/work8/lead/matched_1020/0048C22C_replace_pragma1126.c	unknown	no evidence	src/game/sead/ptr_array.cpp sead::PtrArrayImpl::freeBuffer	stage_rails		casts		
 0048C258	200	honest	src/work8/lead/matched_1020/0048C258_replace_prov1.cpp	unknown	no evidence	src/game/sead/ptr_array.cpp sead::PtrArrayImpl::shakerSort	startup_model_instance		layout		
 0048C320	88	honest	src/work8/sol1/0048C320.c	unknown	no evidence	src/game/sead/ptr_array.cpp sead::PtrArrayImpl::erase	startup_engine_prepare		layout		
 0048C378	100	honest	src/work8/lead/matched_1020/0048C378_replace_rauto_1211.c	unknown	no evidence	src/game/sead/ptr_array.cpp sead::PtrArrayImpl::insert	native_objects_ptr_array_insert,native_objects_demo_queue34		casts		

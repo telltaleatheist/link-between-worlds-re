@@ -1,5 +1,5 @@
 // A made-up model file for the scene tests, from the model reader's own builder (tests/assets/model_tests.cpp): no game bytes.
-// The builder's types share names with the BYAML tests' (byaml_maker.cpp), so it is put in a namespace of its own; its headers come first, outside it.
+// The builder is put in a namespace of its own; its headers come first, outside it.
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>

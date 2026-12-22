@@ -20,6 +20,15 @@ public:
     // 0x0010B380: empty, over a buffer of `max` pointers from `heap` (the current heap when null); nothing when max is
     // 0 or less, and the array as it was when the heap has no room.
     void allocBuffer(int32_t max, Heap* heap, int32_t alignment);
+    // 0x0048C22C: the buffer given back to its heap and the array left empty with none; nothing with no buffer.
+    void freeBuffer();
+    // Added at the end; nothing when the array is full (inlined in 0x0027A604 and 0x0027B0F0).
+    void pushBack(void* ptr) {
+        if (ptrNum >= ptrNumMax)
+            return;
+        ptrs[ptrNum] = ptr;
+        ptrNum += 1;
+    }
     void insert(int32_t idx, void* ptr);    // 0x0048C378
     // 0x0048C258: sorted by `compare` (above 0: the first goes after the second), passing up and down in turn (a
     // shaker sort), each pass ending at the last swap.
@@ -46,6 +55,7 @@ template <class T>
 class PtrArray : public PtrArrayImpl {
 public:
     T* at(int32_t idx) const { return static_cast<T*>(ptrs[idx]); }
+    void pushBack(T* ptr) { PtrArrayImpl::pushBack(ptr); }
     void insert(int32_t idx, T* ptr) { PtrArrayImpl::insert(idx, ptr); }
     T* popBack() { return static_cast<T*>(PtrArrayImpl::popBack()); }
 };

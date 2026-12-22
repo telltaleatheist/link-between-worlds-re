@@ -42,8 +42,9 @@ The constant `-15, 16` is `N_Root_00`'s translate in `Gm_FieldMap`; the box on t
 
 Stage files hold positions inside their stage. The function that spawns a stage's actors, **`0x00279C14`**, adds a vector it is given (stack argument at
 `[sp + 0x170]`) to each actor's translation with `Vec3::setAdd` at `0x00279D34`. The course file lists every stage with an origin, `SET` (`NME`, `POS`);
-the game's own reader, `0x001BAD4C`, reads it (docs/stages.md). That the vector the spawner is given is the stage's `SET` origin is **not traced** through the stage loader
-(`0x002761A0`, `0x0027AE98`); it is taken from the data: the origins are multiples of 16 units and cover the same 8 x 8 grid of 32-unit cells over
+the game's own reader, `0x001BAD4C`, reads it (docs/stages.md). `0x004ABA98` looks the stage's origin up in `SET` by the stage's name (`0x0052A0A0`, called at
+`0x004ABCF8`) into +0x5B44 of the object at `0x0070C8E0`, and the stage loader `0x002761A0`, which it calls next, hands that place on: to the rails at `0x002762A0`, and through `0x0027AE98` to the spawner (docs/stages.md, "The game's stage
+loader"). The data agrees: the origins are multiples of 16 units and cover the same 8 x 8 grid of 32-unit cells over
 -128 to 128 that the game's area lookup at `0x004AD7A0` uses, and every Maiamai's world position, origin plus its place in the stage, falls inside it
 (in the drawn frames the markers sit on land, none on water or off the picture).
 

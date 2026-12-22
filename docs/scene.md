@@ -14,7 +14,7 @@ The stage names are the archives' names: `Archive/<Stage>.szs` (`DungeonCastle1`
 
 ## How a room is put together
 
-1. **The stage's actors** come from `World/Byaml/<Stage>_stage.byaml` (`docs/stages.md`, the stage reader). Each carries a name (`NME`)
+1. **The stage's actors** come from `World/Byaml/<Stage>_stage.byaml` (`docs/stages.md`, "What the program reads"). Each carries a name (`NME`)
    and a scale, rotation and translation (`SRT`).
 2. **Which actors are room models** (found by looking, not traced to the game's code): the stage's archive `Archive/<Stage>.szs` (Yaz0, then
    SARC) holds a model as `World/MapActor/<NME>.bch`, whose entry is found by the archive's name hash (key 0x65; most entries have no stored

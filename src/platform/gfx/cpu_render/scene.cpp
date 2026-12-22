@@ -107,19 +107,16 @@ bool for_each_triangle(const SceneModel& sm, F fn) {
 
 }  // namespace
 
-SceneChoice choose_room_models(const Stage& stage, const std::function<bool(const std::string&)>& has_model) {
+SceneChoice choose_room_models(const std::vector<ScenePlacement>& placed, const std::function<bool(const std::string&)>& has_model) {
     SceneChoice c;
-    for (const StageActor& a : stage.actors) {
+    for (const ScenePlacement& a : placed) {
         if (a.name.empty() || a.name == "Invalid") { c.skipped_unnamed++; continue; }
         if (!has_model(a.name)) {
             c.skipped_no_model++;
             if (std::find(c.skipped_names.begin(), c.skipped_names.end(), a.name) == c.skipped_names.end()) c.skipped_names.push_back(a.name);
             continue;
         }
-        ScenePlacement p;
-        p.name = a.name;
-        for (int i = 0; i < 3; i++) { p.scale[i] = a.scale[i]; p.rotation[i] = a.rotation[i]; p.position[i] = a.position[i]; }
-        c.models.push_back(p);
+        c.models.push_back(a);
     }
     return c;
 }

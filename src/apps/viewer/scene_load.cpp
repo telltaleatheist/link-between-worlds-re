@@ -5,9 +5,8 @@
 #include <cmath>
 #include <cstring>
 
-#include "byaml.h"
 #include "bch_model.h"
-#include "stage.h"
+#include "stage_places.h"
 #include "yaz0.h"
 
 namespace albw_viewer {
@@ -111,11 +110,10 @@ bool SceneLoader::render(const std::string& stage, int room, SceneResult* out, S
     *rep = SceneReport();
     rep->room_name.clear();
     std::vector<uint8_t> yb;
-    albw_assets::ByamlNode root;
-    albw_assets::Stage st;
+    StagePlaces st;
     std::string err;
     if (!read_("World/Byaml/" + stage + "_stage.byaml", &yb)) { note(rep, "the stage " + stage + " has no stage file in the player's copy"); return false; }
-    if (!albw_assets::byaml_parse(yb.data(), yb.size(), &root, &err) || !albw_assets::stage_from_byaml(root, &st, &err)) {
+    if (!read_stage(yb, &st, &err)) {
         note(rep, "the stage file of " + stage + " could not be read: " + err);
         return false;
     }
@@ -124,7 +122,7 @@ bool SceneLoader::render(const std::string& stage, int room, SceneResult* out, S
     sources_.clear();
     texture_index_.clear();
     decoded_.clear();
-    const SceneChoice choice = choose_room_models(st, [&](const std::string& n) { return arc->find("World/MapActor/" + n + ".bch") != nullptr; });
+    const SceneChoice choice = choose_room_models(st.placed, [&](const std::string& n) { return arc->find("World/MapActor/" + n + ".bch") != nullptr; });
     rep->skipped_unnamed = choice.skipped_unnamed;
     rep->skipped_no_model = choice.skipped_no_model;
     rep->skipped_names = choice.skipped_names;

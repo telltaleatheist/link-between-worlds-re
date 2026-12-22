@@ -36,4 +36,6 @@ Blob make_scene_stage();
 // The map page's stage files, made up: StageA (Maiamai number 2 at 1 0 2, number 3 at 3 0 -4 and another actor), StageB (number 1 at 4 0 6).
 Blob make_map_stage_a();
 Blob make_map_stage_b();
+// Files that are no stage file: too short, no BYAML, no "Objs" or "System" list, an entry that is no hash or lacks its kind, place or numbers.
+std::vector<Blob> make_bad_stages();
 

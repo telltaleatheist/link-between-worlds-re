@@ -1,40 +1,143 @@
-// A made-up message map (Message.byaml: set name -> the layouts whose messages it holds), from the BYAML tests' own writer.
-#define main byaml_tests_main
-#include "../assets/byaml_tests.cpp"
-#undef main
+// Made-up BYAML files as the game's reader takes them (docs/assets.md, "The game's own reader": version 1, its tables and
+// hashes sorted): a message map (Message.byaml: set name -> the layouts whose messages it holds) and stage files.
+#include <algorithm>
+#include <cstring>
+#include <set>
 
 #include "maker.h"
 
-Blob make_message_map() {
-    return build(H({{"Boot", A({S("Gm_AppleB")})}, {"FieldLight", A({S("Gm_ZooB")})}}), false, 1);
+namespace {
+
+struct Field;
+
+// A value: its type byte, its word, or what it holds.
+struct Node {
+    uint8_t type = 0xFF;
+    uint32_t word = 0;
+    std::string text;
+    std::vector<Node> items;
+    std::vector<Field> fields;
+};
+struct Field {
+    std::string key;
+    Node value;
+};
+
+Node I(int32_t v) { Node n; n.type = 0xD1; n.word = uint32_t(v); return n; }
+Node F(float v) { Node n; n.type = 0xD2; std::memcpy(&n.word, &v, 4); return n; }
+Node S(const std::string& s) { Node n; n.type = 0xA0; n.text = s; return n; }
+Node A(std::vector<Node> v) { Node n; n.type = 0xC0; n.items = std::move(v); return n; }
+Node H(std::vector<Field> v) { Node n; n.type = 0xC1; n.fields = std::move(v); return n; }
+
+void put32(Blob& b, uint32_t v) {
+    for (int k = 0; k < 4; k++) b.push_back(uint8_t(v >> (8 * k)));
+}
+void align(Blob& b) {
+    while (b.size() % 4) b.push_back(0);
 }
 
-static ByamlNode placed(const char* name, double sx, double ry, double tx, double tz) {
-    ByamlNode a = actor(7, 6, 1, {}, {I(0), I(0), I(0), I(0)}, name, -1);
-    for (auto& f : a.fields)
-        if (f.first == "SRT") f.second = A({F(sx), F(sx), F(sx), F(0), F(ry), F(0), F(tx), F(0), F(tz)});
-    return a;
+struct Writer {
+    std::set<std::string> keys, texts;
+    Blob b;
+
+    void collect(const Node& n) {
+        if (n.type == 0xA0) texts.insert(n.text);
+        for (const Node& i : n.items) collect(i);
+        for (const Field& f : n.fields) {
+            keys.insert(f.key);
+            collect(f.value);
+        }
+    }
+    static uint32_t place(const std::set<std::string>& t, const std::string& s) { return uint32_t(std::distance(t.begin(), t.find(s))); }
+    void table(const std::set<std::string>& t) {
+        put32(b, 0xC2u | uint32_t(t.size()) << 8);
+        uint32_t at = 4 + 4 * (uint32_t(t.size()) + 1);
+        for (const std::string& s : t) {
+            put32(b, at);
+            at += uint32_t(s.size()) + 1;
+        }
+        put32(b, at);
+        for (const std::string& s : t) b.insert(b.end(), s.c_str(), s.c_str() + s.size() + 1);
+        align(b);
+    }
+    // The word of a value in its parent, a list's or a hash's bytes written first.
+    uint32_t value(const Node& n) {
+        if (n.type == 0xA0) return place(texts, n.text);
+        if (n.type != 0xC0 && n.type != 0xC1) return n.word;
+        std::vector<uint32_t> words;
+        std::vector<Field> fields = n.fields;
+        std::sort(fields.begin(), fields.end(), [](const Field& x, const Field& y) { return x.key < y.key; });
+        for (const Node& i : n.items) words.push_back(value(i));
+        for (const Field& f : fields) words.push_back(value(f.value));
+        const uint32_t at = uint32_t(b.size());
+        put32(b, n.type | uint32_t(words.size()) << 8);
+        for (const Node& i : n.items) b.push_back(i.type);
+        align(b);
+        for (size_t k = 0; k < words.size(); k++) {
+            if (n.type == 0xC1) put32(b, place(keys, fields[k].key) | uint32_t(fields[k].value.type) << 24);
+            put32(b, words[k]);
+        }
+        return at;
+    }
+};
+
+Blob build(const Node& root) {
+    Writer w;
+    w.collect(root);
+    w.b = {'Y', 'B', 1, 0};
+    w.b.resize(16);
+    const auto set = [&](size_t at, size_t v) {
+        for (int k = 0; k < 4; k++) w.b[at + size_t(k)] = uint8_t(v >> (8 * k));
+    };
+    if (!w.keys.empty()) { set(4, w.b.size()); w.table(w.keys); }
+    if (!w.texts.empty()) { set(8, w.b.size()); w.table(w.texts); }
+    const uint32_t at = w.value(root);
+    set(12, at);
+    return w.b;
+}
+
+Node stage(std::vector<Node> objs, std::vector<Node> system = {}) {
+    return H({{"Objs", A(std::move(objs))}, {"Rails", A({})}, {"System", A(std::move(system))}});
+}
+
+// An entry with the fourteen "ARG" and four "FLG" numbers the game reads; no name for null.
+Node entry(int id, int arg0, const char* name, float scale, float turn, float x, float z) {
+    std::vector<Node> arg(13, I(0));
+    arg[0] = I(arg0);
+    arg.push_back(F(0));
+    std::vector<Field> f = {{"ID", I(id)}, {"ARG", A(arg)}, {"FLG", A({I(4), I(0), I(950), I(0)})}, {"UNQ", I(1)}, {"TYP", I(4)},
+                            {"SRT", A({F(scale), F(scale), F(scale), F(0), F(turn), F(0), F(x), F(0), F(z)})}};
+    if (name) f.push_back({"NME", S(name)});
+    return H(f);
+}
+
+Node placed(const char* name, float scale, float turn, float x, float z) { return entry(7, 0, name, scale, turn, x, z); }
+Node maiamai_at(int number, float x, float z) { return entry(308, number, nullptr, 1, 0, x, z); }
+
+Node without(Node n, const char* key) {
+    n.fields.erase(std::remove_if(n.fields.begin(), n.fields.end(), [&](const Field& f) { return f.key == key; }), n.fields.end());
+    return n;
+}
+
+}  // namespace
+
+Blob make_message_map() {
+    return build(H({{"Boot", A({S("Gm_AppleB")})}, {"FieldLight", A({S("Gm_ZooB")})}}));
 }
 
 Blob make_scene_stage() {
-    ByamlNode unnamed = placed("x", 1, 0, 0, 0);
-    for (size_t i = 0; i < unnamed.fields.size(); i++)
-        if (unnamed.fields[i].first == "NME") unnamed.fields.erase(unnamed.fields.begin() + (long)i);
-    ByamlNode objs = A({placed("room_floor", 2, 0, 100, 0), placed("Invalid", 1, 0, 0, 0), unnamed, placed("gone_model", 1, 0, 0, 0), placed("room_floor", 1, 0.5, 0, -30)});
-    return build(H({{"Objs", objs}, {"Rails", A({})}, {"System", A({placed("room_floor", 1, 0, 5, 0)})}}), false, 1);
+    return build(stage({placed("room_floor", 2, 0, 100, 0), placed("Invalid", 1, 0, 0, 0), placed(nullptr, 1, 0, 0, 0), placed("gone_model", 1, 0, 0, 0),
+                        placed("room_floor", 1, 0.5f, 0, -30)},
+                       {placed("room_floor", 1, 0, 5, 0)}));
 }
 
-static ByamlNode maiamai_at(int number, double tx, double tz) {
-    ByamlNode a = actor(kMaiamaiActorId, 4, 35 + number, {I(number), I(4), I(0)}, {I(4), I(0), I(950), I(0)}, nullptr, 8);
-    for (auto& f : a.fields)
-        if (f.first == "SRT") f.second = A({F(1), F(1), F(1), F(0), F(0), F(0), F(tx), F(0), F(tz)});
-    return a;
+Blob make_map_stage_a() { return build(stage({maiamai_at(2, 1, 2), placed("somewhere", 1, 0, 50, 50), maiamai_at(3, 3, -4)})); }
+Blob make_map_stage_b() { return build(stage({maiamai_at(1, 4, 6)})); }
+
+std::vector<Blob> make_bad_stages() {
+    const Node good = maiamai_at(1, 4, 6);
+    std::vector<Blob> out = {Blob(), Blob(15, 0), Blob(64, 0), build(A({})), build(without(stage({good}), "Objs")), build(without(stage({good}), "System")),
+                             build(H({{"Objs", I(1)}, {"System", A({})}})), build(stage({good, I(3)}))};
+    for (const char* key : {"ID", "SRT", "ARG", "FLG"}) out.push_back(build(stage({good}, {without(good, key)})));
+    return out;
 }
-
-static Blob stage_of(std::vector<ByamlNode> objs) {
-    return build(H({{"Objs", A(objs)}, {"Rails", A({})}, {"System", A({})}}), false, 1);
-}
-
-Blob make_map_stage_a() { return stage_of({maiamai_at(2, 1, 2), placed("somewhere", 1, 0, 50, 50), maiamai_at(3, 3, -4)}); }
-Blob make_map_stage_b() { return stage_of({maiamai_at(1, 4, 6)}); }
-

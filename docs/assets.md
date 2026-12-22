@@ -150,8 +150,8 @@ each), then each row of `scene` (name, description, kind, number, author, group)
 when the number is past the count). A row that cannot be read ends the reading. The ways a file without these lists would
 go fault on the original and stop ours (docs/fixes.md); the cartridge's file never takes them.
 
-**Courses and message sets** are read with it too (`0x001BAD4C`, docs/stages.md; `0x004AE4E0`, docs/messages.md). The stage files
-are still read by `src/platform/assets/byaml.h`, ours, until the game's stage loader is ported.
+**Courses and message sets** are read with it too (`0x001BAD4C`, docs/stages.md; `0x004AE4E0`, docs/messages.md). So are
+the stage files (`src/game/common/stage_file.cpp`; docs/stages.md, "What the program reads").
 
 **Tests.** startup_byaml runs both sides on files made up in the test (each header and string-table check failing at
 each place, each call on each kind of node and at each edge of an index, binary searches over drawn hashes) and on the

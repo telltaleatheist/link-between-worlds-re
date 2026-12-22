@@ -54,6 +54,16 @@ void PtrArrayImpl::allocBuffer(int32_t max, Heap* heap, int32_t alignment) {
     ptrNumMax = max;
 }
 
+// 0x0048C22C sead::PtrArrayImpl::freeBuffer
+void PtrArrayImpl::freeBuffer() {
+    if (!ptrs)
+        return;
+    freeBlock(ptrs);   // 0x0058FA08
+    ptrs = nullptr;
+    ptrNum = 0;
+    ptrNumMax = 0;
+}
+
 void PtrArrayImpl::shakerSort(int32_t (*compare)(const void* a, const void* b)) {
     void** const a = ptrs;
     if (ptrNum <= 1)

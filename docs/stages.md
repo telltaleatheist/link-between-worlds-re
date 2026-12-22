@@ -1,7 +1,7 @@
 # Stage files, course files and the Maiamai (ALBW-82)
 
-What the stage and course files hold, how the program reads them (stages: `src/platform/assets/byaml`, `stage`, tests `stages_*`; courses: the game's own
-reader, `src/game/common/map_course.cpp`, test `course_read`), and what was traced to the game's code. Everything about positions and flag ids of the game's objects is data from the player's copy: it is read at run time and is **not** written here (counts only).
+What the stage and course files hold, how the program reads them (stages: `src/game/common/stage_file.cpp`, tests `stage_rails` and
+`stage_numbers`; courses: `src/game/common/map_course.cpp`, test `course_read`; both the game's own readers), and what was traced to the game's code. Everything about positions and flag ids of the game's objects is data from the player's copy: it is read at run time and is **not** written here (counts only).
 
 ## Where they are and what shape
 
@@ -14,7 +14,7 @@ Every entry is a hash of:
 | `ID` | the kind of actor: a number (545 different ones in the dump). It is not an index into the actor registration table (`0x0019B51C` calls) but a row of a table that gives one ("How an entry becomes an actor", below) | `0x003C79C0`, `0x003C5604` |
 | `TYP`, `UNQ`, `SER`, `CLP`, `NME` | a type number, a unique number, an optional serial, a clip value, an optional name (4,535 of the 16,618 entries have one; the rest do not) | data |
 | `SRT` | nine floats: scale, rotation, translation (scale first: the first three of a placed Maiamai are 1) | `0x0027BA50`: scale, rotation in degrees, position |
-| `ARG` | 13 integers read by `0x0027ACA4` into a placement record (arg 0 to 3 as u16 at +0x28, +0x2A, +0x2C, +0x2E; arg 4 u8 +0x30; arg 5 u8 +0x31; arg 6 u16 +0x32; arg 7 u16 +0x34; arg 8 u8 +0x3C; arg 9 u8 +0x3D; arg 10 to 12 u16 at +0x3E, +0x40, +0x42), then the same list read again as 13 floats into +0x44 (the file's ARG has 14 entries; the 14th is not read by this routine) | `0x0027ACD8` to `0x0027AD88`, floats `0x0027AD04` to `0x0027AD10` |
+| `ARG` | 13 integers read by `0x0027ACA4` into a placement record (arg 0 to 3 as u16 at +0x28, +0x2A, +0x2C, +0x2E; arg 4 u8 +0x30; arg 5 u8 +0x31; arg 6 u16 +0x32; arg 7 u16 +0x34; arg 8 u8 +0x3C; arg 9 u8 +0x3D; arg 10 to 12 u16 at +0x3E, +0x40, +0x42), then the 14th as one float into +0x44 | `0x0027ACD8` to `0x0027AD88`; the float, index 13, `0x0027AD04` to `0x0027AD10` |
 | `FLG` | four integers: u8 at +0x36, u8 at +0x37, **u16 at +0x38: a flag that must be set**, u16 at +0x3A: a flag that must not be; the two u8 say which set of flags each is in | `0x0027ADDC` to `0x0027ADF8`, `0x00547578` |
 | `LNK`, `RIL` | links to other entries (up to 0x60, three numbers each) and to rails (up to four pairs) | `0x0027B58C`, `0x0027B680` |
 
@@ -161,13 +161,33 @@ In the loader's own functions, in all the traced stages: the loader, the spawner
 room's state (`0x0016E8F8`; the table is at `0x0069DFFC`), `0x0016E9D4` the camera area's type check (`0x0055A10C`), `0x004C4884` the makers, and `0x004C4AF4` and `0x004C5100` the actors' set-up slots (87 different functions, the actors' own,
 not followed). The file's load goes through the type checks `0x00520B98` and `0x005709E8`, which the port does with dynamic_cast.
 
+### The rails and an entry's numbers, ported
+
+`src/game/common/stage_file.cpp` has L1's functions: a stage's rails (`StageRails`: `0x00279BDC`, `0x0027A604`, `0x0027B0F0`), an entry's place (`readPlace`, `0x0027BA50`: degrees, as in the file; its callers turn
+them into angles) and its numbers (`Placement::readNumbers`, `0x0027ACA4`). `0x0048C22C`, which gives a list's buffer back, is `PtrArrayImpl::freeBuffer`.
+
+The player's 295 stage files hold 805 rails (46 of them rings) with 2,294 points, 36 at most on one; 188 files have none. In them the numbers (`UNQ`) always rise, with 238 gaps, and no point has a link of its own (`LNK` is
+always there and always empty). So the only links between points are those the game makes itself: each to the next, and a ring's last to its first. What a file of another shape would do:
+
+- **A rail's numbers must rise.** Rails are made one after the other, each numbered in turn (`0x0027A768`), until one has the entry's number. A number at or below one already made, or below 0, never comes: rails are made until the heap is full, and the next is
+  written through null (`0x0027A768`).
+- **A point's second link goes to the wrong list.** The loop steps 0x1C bytes, a whole list, for each link (`0x0027ABE4`), where it should stay: the second goes among the links back, the third to the list of neighbors, which has no
+  room yet, and the fourth past the point's end.
+- **A link in the file is answered by a link back that names the point it goes to**, not the one it comes from (`0x0027B1AC`).
+- **A point that is no hash or list empties its rail**: the list of points is given back (`0x0027AC80`), and the next rail is read.
+- An entry with no `PNT`, or a point with no `SRT`, `ARG` or `LNK`, ends the reading: the answer is false, and the rails read so far are not joined. A rail with no `ARG`, or a short one, goes on.
+
+**Tests** (`tests/differential/test_stage_file.py`, with `tests/objects/stage_read.py`): `stage_rails` reads every stage file of the player's and made-up ones on both sides and compares every byte of the rails, points and links, a pointer by
+the block it names; `stage_numbers` compares an entry's nine floats and the record's bytes +0x28 to +0x48 for every entry of `Objs` and `System`, and that nothing beside them is written. The ways that fault on the original stop ours
+(docs/fixes.md).
+
 ### The stories proposed
 
 In porting order, 8 KB or less each, but for L3: one function of 9,148 bytes that only fills a table. L1 to L4 read the file; L5 to L8 make the actors, light, cameras and rooms, L8 being the loader itself; L9 and L10 are what comes before it. "Ran" is what the traces saw of it.
 
 | story | what it is | bytes | fns | ran | entries | for players | the test that reaches it | needs |
 |---|---|---|---|---|---|---|---|---|
-| L1 | A stage file's rails and an entry's numbers | 3,524 | 6 | 3,480 | `0x0027A604`, `0x0027B0F0`, `0x0027ACA4`, `0x0027BA50` | the paths that platforms, guards and cameras follow; where each thing stands, how big, turned which way | a new op beside `course_read`'s (tests/objects/course_read.py): each function called on every stage file of the player's copy and on made-up ones, the lists compared byte for byte |  |
+| L1 (ported) | A stage file's rails and an entry's numbers | 3,524 | 6 | 3,480 | `0x0027A604`, `0x0027B0F0`, `0x0027ACA4`, `0x0027BA50` | the paths that platforms, guards and cameras follow; where each thing stands, how big, turned which way | a new op beside `course_read`'s (tests/objects/course_read.py): each function called on every stage file of the player's copy and on made-up ones, the lists compared byte for byte |  |
 | L2 | Rooms, entrances and scenery blocks | 4,592 | 14 | 4,592 | `0x0016ECBC`, `0x0027BAFC`, `0x0016EA5C`, `0x0065888C` | the rooms of a stage, the doors Link comes in by, and the grass, bushes, rocks and trees laid out by the block | the same op over every `System` entry, the whole stage object (0x15B74 bytes) compared | L1 |
 | L3 | Which actor an entry is | 9,244 | 2 | 9,244 | `0x003C5604`, `0x003C79C0` | every enemy and object in a file gets its class and name; heart pieces and Maiamai can be told by name | every number of 16 bits through `0x003C79C0` and every row through `0x003C5604`. Rows generated from the player's code.bin, as the actors' names are |  |
 | L4 | Whether an entry is there now | 3,636 | 13 | 3,624 | `0x00279C14`, `0x0027AE98`, `0x004C43E0`, `0x00547578` | what is hidden, taken or not yet open stays away; the rest is lined up to be made | `0x0027AE98` on every stage with flags and state rows drawn, the kept list and the queue compared | L1, L2, L3 |
@@ -186,17 +206,14 @@ constructor, its class's slots and what those call. That is the enemies' and obj
 logger `0x0010BEB4`; C++'s runtime. The world task's own functions around the loader (`0x004EECD4`, `0x004EE8DC`, `0x004EF7EC`, `0x004EFB10`: 2,788 bytes) also start the messages, the menus, the sounds and the
 lights; they need their own survey.
 
-### What the viewer needs to drop our own BYAML reader
+### What the viewer takes from it
 
-Two places use `src/platform/assets/byaml` for stages: the map page (`map_load.cpp`: the Maiamai) and the drawn room (`scene_load.cpp`: names and places). Between them they take `ID`, `NME`, `SRT`, the first two
-`ARG` numbers and the third `FLG` number.
+The map page (`map_load.cpp`: the Maiamai) and the drawn room (`scene_load.cpp`: names and places) read a stage with the game's iterator and L1's functions ("What the program reads", below); the loop over the entries is ours. Two
+stories can take it further:
 
-- **L1 is enough to drop it**: the game's iterator (ported) walks `Objs` and `System`, and L1's `0x0027BA50` and `0x0027ACA4` read an entry's numbers. The loop over the entries is then ours.
 - **L3 gives each entry its actor's name**, so the map can pick the Maiamai by the game's own table, and mark the heart pieces too.
 - **L4 (with L2 and L3) is the game's own loop**, but it is not a drop-in for the map: it drops what the save's flags say is not there yet. Every one of the 100 Maiamai needs a save flag, so with an empty
   save the game places none of them. A viewer that uses it must answer the flags itself, give it a state row for the stage (L9 makes them), and let it load models (`0x0019B064`).
-
-Our reader's tests (`tests/assets/byaml_tests.cpp`, `test_byaml.py`, `test_stages.py`, parts of `viewer_tests.cpp`) go or move to the game's iterator with it.
 
 ### Not checked
 
@@ -349,8 +366,7 @@ pieces must come from somewhere else (`GetItem.byaml` lists `HeartPiece`): not t
 
 ## What the program reads
 
-The courses are read by the game's reader above: the map page asks for them through `game_course` (`src/apps/viewer/game_side.h`). The stages are not yet: the game's stage loader
-(`0x002761A0`, `0x0027AE98`, `0x00279C14` and what they call) is not ported ("The game's stage loader", below), so for them `byaml_parse` (`byaml.h`) is the runtime reader, with the rules of `tools/byaml.py`: it refuses on any offset or size past the buffer, a container holding itself, nesting deeper than 64,
-more than 5,000,000 nodes, a wrong table type, an out-of-order table and an unterminated string; version 4 is refused as the tool does. One difference: text that is not UTF-8 is kept as
-bytes (the tool tries Shift-JIS first). `stage_from_byaml` (`stage.h`) turns the tree into actors; `maiamai_in_stage` lists a
-stage's Maiamai by kind 308 with number, hiding kind, position and the third FLG number.
+The courses are read by the game's reader above: the map page asks for them through `game_course` (`src/apps/viewer/game_side.h`). The stages
+are read by `read_stage` (`src/apps/viewer/stage_places.cpp`): the game's BYAML iterator walks `Objs` and `System`, and the game's `0x0027BA50` and `0x0027ACA4` read each entry's place and numbers. It lists every entry's name and place,
+and the Maiamai (kind 308) with their number. It refuses a file with no such list, or an entry with no kind, place or numbers. The game's reader checks a file's header and string tables only, so a file damaged past
+those is read as it stands, as on the console, and opening the dump does not check every file's hash. The rest of the stage loader (`0x002761A0`) is not ported.
