@@ -153,7 +153,7 @@ StereoParams::StereoParams() {
 }
 
 // 0x00388254 (0x004956E0 for the two projections and cameras)
-StereoCameraSet::StereoCameraSet(uint32_t address3ds) : CameraSet(address3ds) {}
+StereoCameraSet::StereoCameraSet(uint32_t address3ds) : CameraSet(address3ds) { isStereo = 1; }
 
 }  // namespace display
 }  // namespace albw

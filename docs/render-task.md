@@ -662,7 +662,7 @@ method trees, +0x10 and +0x14 clear its pauses, and +0x30 is its enter.
   (`0x0010EE50`) puts its nodes for kinds 7, 0x10 and 0xA in the tree as those kinds: +0xBC under TopAppDrawFinal,
   +0x15C under RightAppDrawFinal, +0x10C under BtmAppDrawFinal (`0x0048FDC8`, `0x0048FE08`, `0x00499E80`). Its pauses set
   the first node's flag, then the other three's. Its enter (`0x0014B768`) keeps the fader set at +0x1BC and starts the
-  render singleton (`0x00132384`, not ported).
+  render singleton (`0x00132384`, below).
 - **The method tree's attach** (`0x00499E80` into `0x00499EF4`): kinds 0 and 1 under SysCalc and AppCalc, 5 to 10 under
   the top and bottom screens' SysDraw, AppDraw and AppDrawFinal, 0xB to 0xD as 5 to 7, 0xE to 0x10 under the right eye's,
   any other kind nowhere. Kinds 2 to 4 go at the front of the screen's SysDraw, AppDraw or AppDrawFinal that +0x390
@@ -681,6 +681,47 @@ block byte for byte:
 - 'rfaders': the fader set.
 - 'rfmk i': each of the 14 factories, with no room, with room for the task alone, and (the loading fader) with room
   for each of its blocks in turn.
+
+### The render singleton's start
+
+The render task's enter ends in `0x00132384` on the render singleton (0x0070B960). It:
+
+1. Clears the singleton's +0x2C1E.
+2. Once (while +0x2BE4 is null): loads `Actor/ZSurface.bch` through the render manager (`0x00504D48`; archive name
+   "World", records searched from 2 down, +0x36 0xF, its +0x4C 1) and makes an instance of the file's first model
+   (`0x002C2D00`: type 1, mode 1, states of its own, layer 0xC4) at +0x2BE4, hidden (`0x004CF478` with 0), then sets
+   bit 0 of its +0x164.
+3. Resets the six camera sets (`0x0026EC7C`), each stereo set before the camera set of the same number. A reset puts
+   the look-at camera back (its eye at (5, 5, 5), sead's Vector3f::ones times 5 by `0x00115D70`; the target at the
+   origin; up +y, normalized by `0x00115DC8`), makes its view matrix (`0x0057DAC0`), copies it to the direct camera
+   (`0x001151EC`), keeps its inverse at +0x120 (`0x0011558C`), and calls the set's slot +0x28:
+   - a camera set's (`0x0026EBF8`): the perspective at +0x68 set (`0x0049840C`) to near 1, far 1000, a field of view of
+     pi/4 (with the sine, cosine and tangent of pi/8) and the aspect of the render task's bottom viewport (+0x1B4: its
+     width over its height, `+0x0C - +0x04` over `+0x10 - +0x08`). Its matrix is then made (`0x0057D258`: the base at
+     +0x08 by `0x0057F6C0` while dirty, the finished one at +0x48 by `0x0057D3E0` while +0x05 is set; the base
+     answered) and given to the direct projection at +0x1F4 (`0x00493EE0` with pivot 0: copied, dirty set).
+   - a stereo set's (`0x00388090`): the same perspective with the top viewport's aspect (+0x1B0), and nothing more, so
+     its matrices are left as they were and its dirty flag set.
+4. Once (while +0x2C2C is null): from the first model file of actor 0x167 (the word at 0x006935FC; the fissure,
+   docs/link.md) loaded before, makes an instance of its model "StencilSphere" at +0x2C2C and of "StencilPlane" at
+   +0x2C30 (`0x00533400`, then `0x002C2D00` as above). Each gets 0.0 at +0x134 and bit 0 of +0x164, is hidden, and is
+   given the layer 0xF1 (the sphere) or 0xF2 (the plane) by its slot +0x10.
+
+`0x00493EE0` turns the matrix for the other pivots as `0x0057D3E0` does (1: the first two rows swapped and the first
+negated; 2: swapped and the second negated; 3: both negated; 4: the first; 5: the second; 0 and 6 up: as it is).
+
+Ours: `RenderSingleton::start` (render_singleton.cpp) and `src/game/graphics/camera_reset.cpp`. A camera set's slot
++0x28 is chosen by its kind (`isStereo`, ours) rather than a vtable. sead's type checks of the loaded file (`0x005331B0`)
+are `dynamic_cast`. Where the original reads or writes through null (no render singleton, no surface file, no camera
+set, no render task or viewport, no model file for the stencils) ours stops with its address (docs/fixes.md).
+
+startup_h_enter compares the start against the original: 'rstart' enters the render task after the boot records, the
+render manager with its default files, the render singleton, the actor's model file and both viewports, and answers
+the singleton's +0x2C1E, the three instances (what the start sets or reads of each) and every camera set's cameras,
+inverse, perspective (with both matrices for the camera sets) and direct projection; the heaps are compared after it
+as after every operation. It runs twice, with each instance word cleared between; with viewports whose aspects are NaN,
+infinite and -0; with each missing piece; and 'rdpj' runs `0x00493EE0` for every pivot on a matrix holding a -0, a NaN
+and an infinity.
 
 ## The tests
 

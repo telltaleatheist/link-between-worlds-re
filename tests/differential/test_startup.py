@@ -3421,6 +3421,49 @@ def h_slots(c):
             cases.append((NORMAL, H_SLOT_BASE + ['rmt %d %d' % (kind != 2, screen), 'rmtat %x' % kind], H_SLOT_STOP))
     startup_run.run(c, 'startup_h_slots', cases, waive=H_SLOT_WAIVE, functions=H_SLOT_FUNCTIONS)
 
+# The render task's enter and the render singleton's start (docs/render-task.md, "The render singleton's start"), with
+# the model builders the start's instances reach that had no test listing them.
+H_ENTER_FUNCTIONS = [(0x0014B768, 0x18), (0x00132384, 0x304), (0x0026EC7C, 0xAC), (0x0026EBF8, 0x60),
+                     (0x00388090, 0x48), (0x0049840C, 0x60), (0x0057D258, 0x6C), (0x00493EE0, 0x178), (0x00115224, 16),
+                     (0x00522E1C, 96), (0x00522F44, 96), (0x005666D4, 124)]
+H_ENTER_WAIVE = (
+    _w('the game\'s Actor/ZSurface.bch has models: the start always takes its first',
+       (0x0013244C, 'failed'), (0x00132454, 'failed'), (0x00132460, 'held')) +
+    _w(DEAD, (0x001324E0, 'failed'), (0x001324E4, 'held'), (0x001324F4, 'failed'), (0x001324F8, 'held')) +
+    _w('0x0049840C sets the dirty flag just before, and the dirty branch sets +0x05',
+       (0x0057D26C, 'held'), (0x0057D298, 'held')) +
+    _w('the words of the jump table at 0x00493F20: data, not code', *[(pc, 'run') for pc in range(0x00493F2C, 0x00493F40, 4)]) +
+    _w('0x002C2D00 and 0x004CE0BC give the skeleton and the bits no heap: the current heap is taken',
+       (0x00522E30, 'held'), (0x00522F58, 'held')))
+H_ENTER_BASE = ['run', 'rtask 400000', 'bsing 20000 1', 'bcfg 1 1 31 1 0 0', 'brec 0 RegionBoot.szs', 'rgx 1', 'rmk',
+                'rdef', 'brec 2 ActorCommon.szs', 'rcfg 40', 'rsing 0', 'rload 167 0 1', 'rtop', 'rbot']
+
+
+@test('startup_h_enter', sources=startup_run.SOURCES + ME)
+def h_enter(c):
+    """The render task's enter (0x0014B768) and the render singleton's start (0x00132384) against the original after
+    main, the run, the boot records, the render manager with its default files, the render singleton, actor 0x167's
+    model file and the render task's two viewports (tests/objects/startup_render.py): the surface instance (the first
+    model of Actor/ZSurface.bch) and the two stencil instances made and hidden, and the six camera sets reset (the
+    look-at camera, its inverse, the perspective with the viewports' aspects and its matrices, the direct projection);
+    twice, with each instance word cleared before the second; the viewports' corners giving a NaN, an infinite and a
+    -0 aspect; no model file, no viewport, no render task and no render singleton (the original reads through null);
+    and the direct projection's set-up (0x00493EE0) for every pivot."""
+    b = H_ENTER_BASE
+    cases = [(NORMAL, b + ['rstart', 'rstart']), (NORMAL, b + ['rstart', 'rsclr 1', 'rstart']),
+             (NORMAL, b + ['rstart', 'rsclr 0', 'rstart']), (NORMAL, b + ['rstart', 'rsclr 2', 'rstart'])]
+    for top, bottom in ((('0', '0', '0', '0'), ('80000000', '0', '3f800000', '80000000')),
+                        (('7fc00000', '0', '0', '3f800000'), ('0', '0', '7f800000', '3f800000')),
+                        (('0', '0', '43c80000', '43700000'), ('41200000', '80000000', '43a00000', '43700000'))):
+        cases.append((NORMAL, b + ['rvpf 0 ' + ' '.join(top), 'rvpf 1 ' + ' '.join(bottom), 'rstart']))
+    cases += [(NORMAL, [o for o in b if o != 'rload 167 0 1'] + ['rstart'], 'fault@53340c'),
+              (NORMAL, b + ['rvp0 1', 'rstart'], 'fault@26ec0c'),
+              (NORMAL, b + ['rvp0 0', 'rstart'], 'fault@3880a4'),
+              (NORMAL, [o for o in b if o != 'rtop'] + ['rstart'], 'fault@3880a0'),
+              (NORMAL, [o for o in b if o != 'rsing 0'] + ['rstart'], 'fault@1323a8')]
+    cases.append((NORMAL, b + ['rdpj %x' % k for k in list(range(8)) + [0xFFFFFFFF]]))
+    startup_run.run(c, 'startup_h_enter', cases, waive=H_ENTER_WAIVE, functions=H_ENTER_FUNCTIONS)
+
 # The effect system's set-up (docs/effects.md).
 EFFECT_FUNCTIONS = [(0x003F8600, 96), (0x003F8500, 24), (0x003F6FF4, 1984), (0x003E70C8, 452), (0x003ECB98, 208),
                     (0x003F3600, 104), (0x001DB4F4, 16), (0x001DB4E4, 16), (0x003E7050, 120), (0x005648E4, 8),

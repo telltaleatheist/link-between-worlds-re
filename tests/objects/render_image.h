@@ -585,7 +585,7 @@ inline void renderSingleton(BlockImage& img, const RenderSingleton& s) {
     w.u32(0x2BA8, s.m2BA8);
     sound_image::criticalSection(w.sub(0x2BAC), *s.lockA);
     sound_image::criticalSection(w.sub(0x2BC8), *s.lockB);
-    w.u32(0x2BE4, s.m2BE4);
+    w.u32(0x2BE4, s.surface ? sead::Heap::address3dsOf(dynamic_cast<const void*>(s.surface)) : 0);
     heapCommands(img, w.sub(0x2BE8), s.depthList);
     heapCommands(img, w.sub(0x2BF0), s.maskList);
     w.u32(0x2BF8, s.depthListAt6 ? addrOf(s.depthList.block) + 4 * uint32_t(s.depthListAt6 - s.depthList.block) : 0);
@@ -597,9 +597,13 @@ inline void renderSingleton(BlockImage& img, const RenderSingleton& s) {
     w.f32(0x2C14, s.m2C14);
     for (uint32_t i = 0; i < 8; ++i)
         w.u8(0x2C18 + i, s.m2C18[i]);
-    const uint32_t tailWords[5] = {s.m2C20, s.m2C24, s.m2C28, s.m2C2C, s.m2C30};
-    for (uint32_t i = 0; i < 5; ++i)
+    const uint32_t tailWords[3] = {s.m2C20, s.m2C24, s.m2C28};
+    for (uint32_t i = 0; i < 3; ++i)
         w.u32(0x2C20 + 4 * i, tailWords[i]);
+    for (uint32_t i = 0; i < 2; ++i) {
+        const ModelInstance* const m = i ? s.stencilPlane : s.stencilSphere;
+        w.u32(0x2C2C + 4 * i, m ? sead::Heap::address3dsOf(dynamic_cast<const void*>(m)) : 0);
+    }
     for (const StereoCameraSet* c : s.stereoSets)
         if (c)
             stereoCameraSet(img, *c);

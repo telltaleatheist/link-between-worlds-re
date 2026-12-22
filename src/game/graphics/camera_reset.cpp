@@ -1,0 +1,169 @@
+// The camera sets' reset and the projections' updates (render_cameras.h), decompiled by hand. Apart from
+// render_cameras.cpp because the reset reads the render task's viewports.
+#include "game/graphics/render_cameras.h"
+
+#include <cstring>
+
+#include "crt/arm_mathf.h"
+#include "game/common/not_ported.h"
+#include "game/engine/camera_math.h"
+#include "game/engine/mtx_math.h"
+#include "game/engine/projection_math.h"
+#include "game/engine/vec_math.h"
+#include "game/graphics/viewport.h"
+#include "game/sead/task_scene.h"
+
+namespace albw {
+namespace display {
+
+namespace {
+
+float bits(uint32_t b) {
+    float f;
+    std::memcpy(&f, &b, 4);
+    return f;
+}
+
+}  // namespace
+
+// 0x0049840C
+void PerspectiveProjection::set(float nearZ_, float farZ_, float fovy_, float aspect_) {
+    nearZ = nearZ_;
+    farZ = farZ_;
+    dirty = 1;
+    fovy = fovy_;
+    const float half = fovy_ * 0.5f;
+    sinHalf = albw_crt::sinf(half);
+    cosHalf = albw_crt::cosf(half);
+    tanHalf = albw_crt::tanf(half);
+    dirty = 1;
+    aspect = aspect_;
+}
+
+namespace {
+
+// The perspective's fields at their 3DS offsets, as the matrix builders read them (projection_math.h).
+void perspectiveBytes(const PerspectiveProjection& p, uint8_t o[0xB8]) {
+    std::memset(o, 0, 0xB8);
+    auto put = [&](uint32_t off, float v) { std::memcpy(o + off, &v, 4); };
+    o[4] = p.dirty;
+    o[5] = p.m05;
+    o[0x88] = p.posture;
+    put(0x8C, p.zScale);
+    put(0x90, p.zOffset);
+    put(0x94, p.nearZ);
+    put(0x98, p.farZ);
+    put(0x9C, p.fovy);
+    put(0xA0, p.sinHalf);
+    put(0xA4, p.cosHalf);
+    put(0xA8, p.tanHalf);
+    put(0xAC, p.aspect);
+    put(0xB0, p.offset[0]);
+    put(0xB4, p.offset[1]);
+}
+
+}  // namespace
+
+// 0x0057D258 with the perspective's slots +0x14 (0x0057F6C0) and +0x18 (0x0057D3E0)
+const float* PerspectiveProjection::matrix() {
+    uint8_t o[0xB8];
+    if (dirty) {
+        perspectiveBytes(*this, o);
+        projection_perspective_matrix(o, base);
+        dirty = 0;
+        m05 = 1;
+    }
+    if (m05) {
+        perspectiveBytes(*this, o);
+        projection_finish_matrix(o, finished, base, posture);
+        m05 = 0;
+    }
+    return base;
+}
+
+// 0x00493EE0
+void DirectProjection::set(const float m[16], uint32_t pivot) {
+    std::memcpy(matrix, m, sizeof matrix);   // 0x00115224
+    auto negateRow = [&](int r) {
+        for (int i = 0; i < 4; ++i)
+            matrix[4 * r + i] = -matrix[4 * r + i];
+    };
+    switch (pivot) {
+    case 1:
+        mtx44_swap_first_rows(matrix);   // 0x0049AFD0
+        negateRow(0);
+        break;
+    case 2:
+        mtx44_swap_first_rows(matrix);
+        negateRow(1);
+        break;
+    case 3:
+        negateRow(0);
+        negateRow(1);
+        break;
+    case 4:
+        negateRow(0);
+        break;
+    case 5:
+        negateRow(1);
+        break;
+    default:
+        break;
+    }
+    dirty = 1;
+}
+
+// 0x0026EC7C
+void CameraSet::reset() {
+    static const float kOnes[3] = {1.0f, 1.0f, 1.0f};   // sead's Vector3f::ones (0x007A9254)
+    float eye[3];
+    vec3_scale(eye, kOnes, 5.0f);   // 0x00115D70
+    std::memcpy(lookAt.eye, eye, sizeof eye);
+    lookAt.target[0] = lookAt.target[1] = lookAt.target[2] = 0.0f;   // sead's Vector3f::zero (0x007A9260)
+    lookAt.up[0] = 0.0f;   // sead's Vector3f::ey (0x007A923C)
+    lookAt.up[1] = 1.0f;
+    lookAt.up[2] = 0.0f;
+    vec3_normalize(lookAt.up);   // 0x00115DC8
+    lookAt.updateMatrix(lookAt.view);   // slot +0x10 (0x0057DAC0)
+    mtx34_copy(direct.matrix, lookAt.view);   // 0x001151EC
+    mtx34_inverse(inverseView, lookAt.view);   // 0x0011558C
+    updateProjection();   // slot +0x28
+}
+
+namespace {
+
+// The aspect of the render task's viewport at `offset` (+0x1B0 or +0x1B4): its width over its height. FIX (A): with
+// no render task or no viewport, the original reads through null at `taskAt` or `viewportAt`.
+float viewportAspect(uint32_t offset, uint32_t taskAt, uint32_t viewportAt) {
+    const sead::TaskRender* const task = sead::TaskRender::sInstance;
+    if (!task)
+        originalFaults(taskAt, "no render task: its viewport read through null");
+    const RenderViewport* const v = offset == 0x1B0 ? task->m1B0 : task->m1B4;
+    if (!v)
+        originalFaults(viewportAt, "no viewport: its rectangle read through null");
+    const float w = v->max[0] - v->min[0];
+    const float h = v->max[1] - v->min[1];
+    return w / h;
+}
+
+}  // namespace
+
+// 0x0026EBF8
+void CameraSet::updateProjection() {
+    if (isStereo) {   // the stereo set's vtable (0x006E632C) has 0x00388090 here
+        static_cast<StereoCameraSet*>(this)->updateStereoProjection();
+        return;
+    }
+    const float aspect = viewportAspect(0x1B4, 0x0026EC08, 0x0026EC0C);
+    perspective.set(1.0f, 1000.0f, bits(0x3F490FDB), aspect);   // 0x0049840C, pi/4
+    directProjection.set(perspective.matrix(), 0);              // 0x0057D258, 0x00493EE0
+}
+
+// 0x00388090
+void StereoCameraSet::updateStereoProjection() {
+    const float aspect = viewportAspect(0x1B0, 0x003880A0, 0x003880A4);
+    perspective.set(1.0f, 1000.0f, bits(0x3F490FDB), aspect);   // 0x0049840C
+}
+
+}  // namespace display
+}  // namespace albw

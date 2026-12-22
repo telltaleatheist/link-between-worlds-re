@@ -216,6 +216,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
                                        "rsing", "rcfg", "rm1c", "rcull", "rsleep", "rpskip", "rasset", "rdata", "renv", "rsw", "rclr", "rfset", "rdef", "rlight", "rlcut", "rlbuf", "rlent", "rltab", "rcam", "rshd", "rnames", "rgrp", "rload", "rshw",
                                        "rlword", "rlbyte", "rlname", "rlredo", "rlstate", "rlblend",
                                        "rlyo", "rlyt", "rarc", "rshb", "rlytn",
+                                       "rbot", "rvpf", "rvp0", "rstart", "rsclr", "rdpj",
                                        "rtop", "rfont", "rpause", "r850", "r898", "rpage", "rshow", "rff", "rgui",
                                        "rbuf", "rmsg", "rpset", "rtset", "rproj", "rtxt", "rtree", "rput"};
     bool known = false;

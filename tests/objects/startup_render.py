@@ -173,6 +173,20 @@ docs/render-task.md) on the original's side of startup_run.py, after main and th
                      the nodes it can join, as 'rent'
   'rtpar'            the render task put last under the task 'rfmk' made last (0x0049FBC4)
   'rt61 v'           the render task's +0x61 set to v
+  'rbot'             the bottom screen's viewport made as the prepare makes it (0x0014BE68 to 0x0014BEA4) at the
+                     render task's +0x1B4
+  'rvpf w a b c d'   the render task's viewport w (0 the top's at +0x1B0, 1 the bottom's at +0x1B4) given the corners
+                     (a, b) and (c, d) (float bits, +0x04 to +0x10)
+  'rvp0 w'           the render task's viewport w cleared (null)
+  'rstart'           the render task's enter (slot +0x30, 0x0014B768) with the task's heap current: the render
+                     singleton's start (0x00132384), which loads Actor/ZSurface.bch and makes its three instances.
+                     The answer: its +0x2C1E, the three instances' words and, for each instance, what the start sets
+                     or reads of it; then every camera set's eye, target, up, view, inverse (+0x120), direct camera,
+                     perspective (and for the camera sets its two matrices) and direct projection
+  'rsclr k'          the render singleton's instance word k (0: +0x2BE4, 1: +0x2C2C, 2: +0x2C30) cleared
+  'rdpj k'           0x00493EE0 on the third camera set's direct projection with a fixed matrix (put in the set's
+                     perspective's +0x08: a -0, a NaN and an infinity among it) and pivot k: the projection's dirty
+                     flag and matrix
 
 0x00504ED0's part that runs the GPU (0x00504F4C to 0x00505058) is the renderer's on our side: the original's is
 skipped and logged as 'V<dst>,<size>,<the bytes>'.
@@ -187,6 +201,7 @@ import startup_sound
 OPS = ('rtask', 'rprep', 'rpwire', 'rinst', 'r70a', 'rfaders', 'rfmk', 'rent', 'rfs', 'rts', 'rmtat', 'rtpar', 'rt61', 'rmk', 'rvp', 'rslot', 'rmt', 'rpos', 'rtgt', 'rvram', 'rcur', 'rhold', 'rreset', 'rtab',
        'rsym', 'runi', 'rfind', 'rfill', 'rgx', 'rsing', 'rcfg', 'rm1c', 'rcull', 'rsleep', 'rpskip', 'rasset', 'rdata', 'renv', 'rsw', 'rclr', 'rfset', 'rdef', 'rlcut', 'rlight', 'rlbuf', 'rlent', 'rltab', 'rcam', 'rshd', 'rnames', 'rgrp', 'rload', 'rshw',
        'rlword', 'rlbyte', 'rlname', 'rlredo', 'rlstate', 'rlblend', 'rlyo', 'rlyt', 'rarc', 'rshb', 'rlytn',
+       'rbot', 'rvpf', 'rvp0', 'rstart', 'rsclr', 'rdpj',
        'rtop', 'rfont', 'rpause', 'r850', 'r898', 'rpage', 'rshow', 'rff', 'rgui',
        'rbuf', 'rmsg', 'rpset', 'rtset', 'rproj', 'rtxt', 'rtree', 'rput')
 SINGLETON, MAKE_SINGLETON = 0x0070B960, 0x0012F77C
@@ -200,6 +215,11 @@ FACTORY, PREPARE = 0x0068821C, 0x0014BDE0
 WIRE_RETURNS = (0x0014BF2C, 0x0014BF38, 0x0014BF58, 0x0014BF7C, 0x0014BF88, 0x0014BF94, 0x0014BFA0, 0x0014BFAC,
                 0x0014BFB8, 0x0014BFD0, 0x0014BFDC, 0x0014BFE8, 0x0014BFF4)
 PREPARE_BUDGET = 2_000_000_000
+# 'rstart': the render singleton's three instance words; 'rdpj': 0x00493EE0 and the matrix it is given
+START_WORDS = (0x2BE4, 0x2C2C, 0x2C30)
+DIRECT_SET = 0x00493EE0
+DPJ_MATRIX = (0x3F800000, 0x40000000, 0x40400000, 0x40800000, 0x80000000, 0x7FC00000, 0x40E00000, 0x41000000,
+              0x7F800000, 0x41200000, 0xC1300000, 0x41400000, 0x41500000, 0x41600000, 0x41700000, 0x00000000)
 MAKE_RENDER_TASK = 0x004ECCAC   # the root task's prepare's call of createTask for the render task
 RENDER_MGR, HOLDER = 0x0070BC28, 0x0070B928
 MAKE_MGR, MAKE_HOLDER, RESET_HOLDER = 0x00504C5C, 0x002330F8, 0x00232CA8
@@ -754,6 +774,34 @@ class RenderOps:
         lst = o.u32(o.u32(o.u32(LIGHT) + 0xF9C))
         return o.u32(o.u32(lst + 0xC + 4 * i) + 0x6C)
 
+    def _words(self, at, n):
+        return ','.join('%x' % self.orig.u32(at + 4 * i) for i in range(n))
+
+    def _start_line(self):
+        """'rstart''s answer (h_ops.h's startLine is ours)."""
+        o = self.orig
+        s = o.u32(SINGLETON)
+        out = ['%x' % o.u8(s + 0x2C1E)]
+        for at in START_WORDS:
+            i = o.u32(s + at)
+            out.append('%x' % i)
+            if i:
+                out.append('%x,%x,%x,%x,%x,%x,%x' % (o.u8(i + 0x30), o.u32(i + 0x4C), o.u32(i + 0x50), o.u32(i + 0x134),
+                                                     o.u32(i + 0x160), o.u32(i + 0x164), o.u8(i + 0x16A)))
+        for k in range(6):
+            c = o.u32(s + 0x28D0 + 4 * k)
+            if not c:
+                out.append('0')
+                continue
+            p = c + 0x68
+            parts = [self._words(c + 0x14, 12), self._words(c + 0x44, 9), self._words(c + 0x120, 12),
+                     self._words(c + 0x1C4, 12), '%x,%x' % (o.u8(p + 4), o.u8(p + 5)), self._words(p + 0x94, 9)]
+            if k >= 3:   # the camera sets' perspective matrices are made; the stereo sets' are left as they were
+                parts.append(self._words(p + 8, 32))
+            parts += ['%x' % o.u8(c + 0x1F4 + 4), self._words(c + 0x1F4 + 0x94, 16)]
+            out.append('|'.join(parts))
+        return ';'.join(out)
+
     def _in_heap(self, call):
         """`call` with the task's heap current; the blocks it made, the written bytes marked (the watch cleared)."""
         o = self.orig
@@ -1171,6 +1219,35 @@ class RenderOps:
         if kind == 'rt61':
             o.o.write(self.task + 0x61, bytes([int(words[0], 16) & 0xFF]))
             return '-', [], False
+        if kind == 'rbot':   # the bottom screen's viewport as the prepare makes it (0x0014BE68 to 0x0014BEA4)
+            def make():
+                block = o.call(NEW, [0x4C])
+                if not block:
+                    return 0
+                return o.call(VIEWPORT, [block, o.call(SLOT_TARGET, [o.u32(FRAMEWORK), 9]), 1])
+
+            got, _ = self._in_heap(make)
+            o.put(self.task + 0x1B4, got)
+            return '%x' % got, [], False
+        if kind == 'rvpf':
+            v = o.u32(self.task + 0x1B0 + 4 * int(words[0], 16))
+            o.o.write(v + 4, struct.pack('<4I', *(int(w, 16) for w in words[1:5])))
+            return '-', [], False
+        if kind == 'rvp0':
+            o.put(self.task + 0x1B0 + 4 * int(words[0], 16), 0)
+            return '-', [], False
+        if kind == 'rsclr':
+            o.put(o.u32(SINGLETON) + START_WORDS[int(words[0], 16)], 0)
+            return '-', [], False
+        if kind == 'rdpj':
+            c = o.u32(o.u32(SINGLETON) + 0x28DC + 8)
+            o.o.write(c + 0x68 + 8, struct.pack('<16I', *DPJ_MATRIX))
+            o.call(DIRECT_SET, [c + 0x1F4, c + 0x68 + 8, int(words[0], 16)])
+            return '%x;%s' % (o.u8(c + 0x1F4 + 4), self._words(c + 0x1F4 + 0x94, 16)), [], False
+        if kind == 'rstart':
+            t = self.task
+            self._in_heap(lambda: o.call(o.u32(o.u32(t) + 0x30), [t], budget=PREPARE_BUDGET))
+            return self._start_line(), [], False
         if kind == 'rcfg':
             self.stereo = int(words[0], 16)
             return '-', [], False

@@ -18,6 +18,10 @@
 #include "game/common/fader_set.h"
 #include "game/common/fader_tasks.h"
 #include "game/common/object_0070a500.h"
+#include "game/graphics/model_instance.h"
+#include "game/graphics/render_cameras.h"
+#include "game/graphics/render_singleton.h"
+#include "game/graphics/viewport.h"
 #include "game/sead/framework.h"
 #include "game/sead/heap.h"
 #include "game/sead/method_tree.h"
@@ -369,6 +373,58 @@ inline std::string trees(sead::TaskMgr* tm) {
 
 inline sead::Task* gFader = nullptr;   // the task 'rfmk' made last
 
+inline std::string floats(const float* f, int n) {
+    std::string out;
+    for (int i = 0; i < n; ++i) {
+        uint32_t b;
+        std::memcpy(&b, &f[i], 4);
+        out += (i ? "," : "") + hx(b);
+    }
+    return out;
+}
+
+// 'rstart''s answer (startup_render.py's _start_line is the original's).
+inline std::string startLine() {
+    using namespace albw::display;
+    const RenderSingleton* const s = RenderSingleton::sInstance;
+    const uint32_t rsAt = sead::Heap::address3ds(s);
+    std::string out = hx(s->m2C18[6]);
+    for (const ModelInstance* i : {s->surface, s->stencilSphere, s->stencilPlane}) {
+        const uint32_t at = i ? sead::Heap::address3dsOf(dynamic_cast<const void*>(i)) : 0;
+        out += ";" + hx(at);
+        if (!i)
+            continue;
+        const uint32_t slot = i->poolSlot ? rsAt + 0x5C + 0x14 + 8 * uint32_t(i->poolSlot - s->poolA.slots) : 0;
+        out += ";" + hx(i->bits.filled) + "," + hx(slot) + "," + hx(sead::Heap::address3ds(i->model)) + "," +
+               hx(i->m134) + "," + hx(i->argFlags) + "," + hx(i->flags) + "," + hx(i->layer);
+    }
+    const CameraSet* sets[6] = {s->stereoSets[0], s->stereoSets[1], s->stereoSets[2],
+                                s->cameraSets[0], s->cameraSets[1], s->cameraSets[2]};
+    for (int k = 0; k < 6; ++k) {
+        const CameraSet* const c = sets[k];
+        if (!c) {
+            out += ";0";
+            continue;
+        }
+        const PerspectiveProjection& p = c->perspective;
+        const float fields[9] = {p.nearZ, p.farZ, p.fovy, p.sinHalf, p.cosHalf, p.tanHalf, p.aspect, p.offset[0], p.offset[1]};
+        float eye[9];
+        std::memcpy(eye, c->lookAt.eye, 12);
+        std::memcpy(eye + 3, c->lookAt.target, 12);
+        std::memcpy(eye + 6, c->lookAt.up, 12);
+        out += ";" + floats(c->lookAt.view, 12) + "|" + floats(eye, 9) + "|" + floats(c->inverseView, 12) + "|" +
+               floats(c->direct.matrix, 12) + "|" + hx(p.dirty) + "," + hx(p.m05) + "|" + floats(fields, 9);
+        if (k >= 3)
+            out += "|" + floats(p.base, 16) + "," + floats(p.finished, 16);
+        out += "|" + hx(c->directProjection.dirty) + "|" + floats(c->directProjection.matrix, 16);
+    }
+    return out;
+}
+
+inline albw::display::RenderViewport*& taskViewport(sead::TaskRender* task, uint32_t w) {
+    return w ? task->m1B4 : task->m1B0;
+}
+
 template <class X>
 bool op(const std::string& op, const std::vector<std::string>& words, X x, sead::Heap* heap, sead::TaskMgr* tm,
         sead::TaskRender* task, std::string& answer, std::string& blocks) {
@@ -483,6 +539,53 @@ bool op(const std::string& op, const std::vector<std::string>& words, X x, sead:
     }
     if (op == "rt61") {   // the render task's +0x61
         task->m61 = uint8_t(x(0));
+        return true;
+    }
+    if (op == "rbot") {   // the bottom screen's viewport (layer 9, in VRAM) made as the prepare makes it, at +0x1B4
+        using albw::display::RenderViewport;
+        sead::ScopedCurrentHeapSetter current(heap);
+        RenderViewport* v = nullptr;
+        if (void* block = sead::allocFromCurrentHeap(RenderViewport::k3dsSize, sizeof(RenderViewport))) {
+            const albw::display::ScreenTarget* t = static_cast<sead::GameFrameworkCtr*>(tm->framework)->screenTarget(9);
+            albw::display::RenderViewport::checkTarget(t);
+            v = new (block) RenderViewport(*t, true);
+        }
+        task->m1B4 = v;
+        answer = hx(p3(v));
+        return true;
+    }
+    if (op == "rvpf") {   // a viewport's corners given (float bits)
+        albw::display::RenderViewport* v = taskViewport(task, x(0));
+        const uint32_t b[4] = {x(1), x(2), x(3), x(4)};
+        std::memcpy(v->min, b, 8);
+        std::memcpy(v->max, b + 2, 8);
+        return true;
+    }
+    if (op == "rvp0") {
+        taskViewport(task, x(0)) = nullptr;
+        return true;
+    }
+    if (op == "rsclr") {   // an instance word of the render singleton cleared
+        albw::display::RenderSingleton* s = albw::display::RenderSingleton::sInstance;
+        (x(0) == 0 ? s->surface : x(0) == 1 ? s->stencilSphere : s->stencilPlane) = nullptr;
+        return true;
+    }
+    if (op == "rdpj") {   // 0x00493EE0 on the third camera set's direct projection, the fixed matrix in its perspective
+        static const uint32_t kMatrix[16] = {0x3F800000, 0x40000000, 0x40400000, 0x40800000, 0x80000000, 0x7FC00000,
+                                             0x40E00000, 0x41000000, 0x7F800000, 0x41200000, 0xC1300000, 0x41400000,
+                                             0x41500000, 0x41600000, 0x41700000, 0x00000000};
+        albw::display::CameraSet* c = albw::display::RenderSingleton::sInstance->cameraSets[2];
+        std::memcpy(c->perspective.base, kMatrix, sizeof kMatrix);
+        c->directProjection.set(c->perspective.base, x(0));
+        answer = hx(c->directProjection.dirty) + ";" + floats(c->directProjection.matrix, 16);
+        return true;
+    }
+    if (op == "rstart") {   // the render task's enter (0x0014B768), the task's heap current
+        {
+            sead::ScopedCurrentHeapSetter current(heap);
+            task->enter();
+        }
+        answer = startLine();
         return true;
     }
     return false;

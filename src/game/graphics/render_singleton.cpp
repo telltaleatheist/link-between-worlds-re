@@ -3,6 +3,7 @@
 
 #include <cstring>
 
+#include "game/actor/actor_profile.h"
 #include "game/app/app_framework.h"
 #include "game/app/engine_singleton.h"
 #include "game/common/mem_copy.h"
@@ -12,6 +13,7 @@
 #include "game/graphics/gpu_memory.h"
 #include "game/graphics/gx_allocator.h"
 #include "game/graphics/model_instance.h"
+#include "game/graphics/render_cameras.h"
 #include "game/graphics/render_mgr.h"
 #include "game/graphics/state_commands.h"
 #include "game/graphics/viewport.h"
@@ -273,6 +275,82 @@ void RenderSingleton::onDelegate() { notPorted(0x0012FDB4); }
 
 // 0x001329C4. FIX (A): the original makes the node's place from a null instance as 0 and writes through it; no
 // caller passes one.
+namespace {
+
+// The argument the start gives 0x002C2D00 for each of its three instances: type 1, mode 1, states of its own, layer
+// 0xC4, the model given.
+ModelInstanceArg startArg(BchModel* model) {
+    ModelInstanceArg a;
+    a.resourceName = sead::SafeString("");   // 0x006C57E0
+    a.modelName = sead::SafeString("");
+    a.model = model;
+    a.type = 1;
+    a.mode = 1;
+    a.ownStates = 1;
+    a.layer = 0xC4;
+    return a;
+}
+
+// The actor whose first model file holds the stencils: the word at 0x006935FC.
+constexpr uint32_t kStencilActor = 0x167;
+
+// One stencil instance: model `name` of the actor's first model file, hidden, +0x134 0.0, its layer `layer`.
+// FIX (A): with no model file, the original reads its models through null in 0x00533400.
+ModelInstance* makeStencil(sead::LoadedResource* file, const char* name, uint8_t layer) {
+    BchResource* const res = dynamic_cast<BchResource*>(file);
+    if (!res)
+        originalFaults(0x0053340C, "no stencil model file: its models read through null");
+    ModelInstanceArg a = startArg(findModel(*res, sead::SafeString(name)));   // 0x00533400
+    ModelInstance* const inst = createModelInstance(a);   // 0x002C2D00
+    inst->m134 = 0;   // 0.0
+    inst->flags |= 1;
+    inst->setShown(0);   // 0x004CF478
+    inst->setLayer(layer);   // slot +0x10
+    return inst;
+}
+
+}  // namespace
+
+// 0x00132384. FIX (A): with no render manager, no surface file, no camera set, the original reads or writes through
+// null (docs/fixes.md).
+void RenderSingleton::start() {
+    m2C18[6] = 0;   // +0x2C1E
+    if (!surface) {
+        RenderMgr::LoadArg a;
+        a.arg.path = sead::SafeString("");   // 0x006C57E0
+        a.arg.alignment = 0x20;
+        a.arg.archiveName = sead::SafeString("World");
+        a.arg.b34 = 7;
+        a.arg.b35 = 2;
+        a.arg.b36 = 0xF;
+        a.arg.b37 = 0;
+        a.arg.b38 = 0;
+        a.name = sead::SafeString("Actor/ZSurface.bch");
+        a.m4C = 1;
+        BchResource* const res = dynamic_cast<BchResource*>(RenderMgr::load(RenderMgr::sInstance, a));   // 0x00504D48
+        if (!res)
+            originalFaults(0x00132444, "no surface file: its models read through null");
+        BchModel* const model = res->models.ptrNum > 0 ? static_cast<BchModel*>(res->models.ptrs[0]) : nullptr;
+        ModelInstanceArg ia = startArg(model);
+        surface = createModelInstance(ia);   // 0x002C2D00
+        surface->setShown(0);   // 0x004CF478
+        surface->flags |= 1;
+    }
+    for (int32_t i = 0; i < 3; ++i) {
+        if (!stereoSets[i])
+            originalFaults(0x0026ECA0, "no stereo camera set: its eye written through null");
+        stereoSets[i]->reset();   // 0x0026EC7C
+        if (!cameraSets[i])
+            originalFaults(0x0026ECA0, "no camera set: its eye written through null");
+        cameraSets[i]->reset();
+    }
+    if (!stencilSphere) {
+        sead::LoadedResource* const file = actorProfile(kStencilActor)->models[0];   // 0x0019B04C
+        stencilSphere = makeStencil(file, "StencilSphere", 0xF1);
+        stencilPlane = makeStencil(file, "StencilPlane", 0xF2);
+    }
+}
+
 void RenderSingleton::addInstance(ModelInstance* instance) {
     if (!instance)
         originalFaults(0x001329D8, "no instance: its node read at +0x0C");

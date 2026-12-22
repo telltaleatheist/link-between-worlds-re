@@ -400,7 +400,10 @@ void TaskRender::prepare() {
 // 0x0014B768
 void TaskRender::enter() {
     faderSet = albw::FaderSet::sInstance;
-    albw::notPorted(0x00132384);   // the render singleton's (0x0070B960) start
+    albw::display::RenderSingleton* const s = albw::display::RenderSingleton::sInstance;
+    if (!s)   // FIX (A): docs/fixes.md
+        albw::originalFaults(0x001323A8, "no render singleton: its +0x2C1E cleared at null");
+    s->start();   // 0x00132384
 }
 
 // 0x0010EE50, under the method tree's lock: the nodes for 7, 0x10 and 0xA put in the tree as those kinds.

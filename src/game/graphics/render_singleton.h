@@ -134,6 +134,12 @@ public:
     // there is one.
     void onDelegate();
 
+    // 0x00132384, from the render task's enter (0x0014B768): +0x2C1E cleared; the surface instance made once (the
+    // first model of "Actor/ZSurface.bch" from the "World" archive), hidden; the six camera sets reset (0x0026EC7C);
+    // the two stencil instances made once from the first model file of actor 0x167, hidden, given 0.0 at +0x134 and
+    // the layers 0xF1 and 0xF2 (docs/render-task.md, "The render singleton's start").
+    void start();
+
     // 0x001329C4: `instance` put at the end of the list at +0x50 (its node at +0x10), leaving any list it was in.
     void addInstance(ModelInstance* instance);
     // 0x001300D4: a slot of the first pool taken for `instance` and listed in the pool's array; null when the array
@@ -199,15 +205,17 @@ public:
     uint32_t m2BA8 = 0;                                          // +0x2BA8
     MadeLater<sead::CriticalSection> lockA;                      // +0x2BAC (0x0010B830)
     MadeLater<sead::CriticalSection> lockB;                      // +0x2BC8
-    uint32_t m2BE4 = 0;                                          // +0x2BE4
+    ModelInstance* surface = nullptr;                            // +0x2BE4: "World" of Actor/ZSurface.bch
     HeapCommands depthList;                                      // +0x2BE8: the blend and depth commands
     HeapCommands maskList;                                       // +0x2BF0: the depth and write mask commands
     const uint32_t* depthListAt6 = nullptr;                      // +0x2BF8: the first list's seventh word
     uint32_t fixedListVram = 0, fixedListWords = 0;              // +0x2BFC
     uint32_t stateListVram = 0, stateListWords = 0;              // +0x2C04
     float m2C10 = 0.1f, m2C14 = 1000.0f;                         // +0x2C10
-    uint8_t m2C18[8] = {0, 0, 1, 1, 0, 0, 0, 0};                 // +0x2C18
-    uint32_t m2C20 = 0, m2C24 = 0, m2C28 = 0, m2C2C = 0, m2C30 = 0;   // +0x2C20
+    uint8_t m2C18[8] = {0, 0, 1, 1, 0, 0, 0, 0};                 // +0x2C18: +0x2C1E cleared by the start
+    uint32_t m2C20 = 0, m2C24 = 0, m2C28 = 0;                    // +0x2C20
+    ModelInstance* stencilSphere = nullptr;                      // +0x2C2C: "StencilSphere"
+    ModelInstance* stencilPlane = nullptr;                       // +0x2C30: "StencilPlane"
 };
 
 }  // namespace display
