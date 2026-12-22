@@ -2,9 +2,9 @@
 
 The scene after the first one is the title screen and the file select in one task, "TaskFileSelect" (made by
 `0x00688340`, constructor `0x0029D43C`, 0x158 bytes). It is ported in `src/game/common/file_select.cpp`: the task, its
-states, and the holder of its seven screens (`0x007142B0`). What it shows is not: each screen, the 3D logo, the camera
-and the place behind are functions of their own, listed at the end, and the scene calls them through one table,
-`gFileSelectParts`.
+states, and the holder of its seven screens (`0x007142B0`), with the title's three screens ("The title's screens"). The
+file select's four screens, the 3D logo, the camera and the place behind are functions of their own that are not ported,
+listed at the end; the scene calls them through one table, `gFileSelectParts`.
 
 ## The scene itself
 
@@ -31,6 +31,25 @@ logo, the state, and from state 1 on the camera and the place behind.
 The base class (`0x001E3228`) is the scenes that have a world: its prepare, enter, frame and exit call the scene's own
 in between, and they make, step and drop the world.
 
+## The title's screens
+
+Three nodes of the interface, each with one layout from Lyt_Menu (`src/game/common/layout_holder.cpp`). Their
+animations, as each constructor hands them out:
+
+| screen | made by | comes in | while there | leaves |
+|---|---|---|---|---|
+| Mn_TitleT, the black and the copyright line | `0x00487038` | `Out` of G_BGBlack_00 held at its end (`0x00487030`) | `In` of G_Copyright_00 once the title waits | `Out` of G_Copyright_00 |
+| Mn_TitleLogoT, the flat logo | `0x00489264` | `InTitle` | then `InTriForce`, its flash, with a sound | `Out`, when told: nothing ported tells it |
+| Mn_TitleB, the backdrop and "press a button" | `0x00486EE8` | held at the start of `In` | `In`, and `Wait` looping | `In` backward, `Wait` stopped |
+
+- Mn_TitleT's first animation, `In` of G_BGBlack_00, is the node's way in by the base class, but the class's own start
+  only holds the black's `Out`, so coming in never plays it. A node sent back the way it came would, backward.
+- Mn_TitleB's `Out` is bound and handed to nothing: the constructor gives the node no way out, and the line leaves by
+  playing `In` backward (`0x002DFC2C`).
+- The logo layout has a pane `N_JP_00`, which the constructor hides.
+- Each screen's slot +0x00 is sead's type check (`0x0057C940`, `0x0057D058`, `0x0057C8E0`), C++'s own here.
+- Making Mn_TitleT or Mn_TitleB takes over 0x1800 bytes of the heap, of which they keep under 0x1000 (their text boxes).
+
 ## A file handed out
 
 A save slot is not what the game plays from: `0x004C3A70` copies its parts to the objects that keep them while playing.
@@ -47,12 +66,12 @@ player left it.
 ## Where it stops
 
 In the program the scene stops in its constructor, at `0x0029C760`: the place behind it. Past that, the next stops are
-`0x004C8C3C`, the first thing its base's prepare calls for the world, and in the scene's own prepare the screens and
-`0x0019CDBC`, StreetPass's part of a file handed out. The tests answer the calls below and go on past them.
+`0x004C8C3C`, the first thing its base's prepare calls for the world, and in the scene's own prepare the file select's
+screens and `0x0019CDBC`, StreetPass's part of a file handed out. The tests answer the calls below and go on past them.
 
 | what | addresses |
 |---|---|
-| the seven screens | `0x00487038`, `0x00489264`, `0x00486EE8`, `0x0045E644`, `0x00475CC4`, `0x0045BB5C`, `0x0045020C` |
+| the file select's four screens | `0x0045E644`, `0x00475CC4`, `0x0045BB5C`, `0x0045020C` |
 | the 3D logo | `0x0025FCB4`, `0x0025F9FC`, `0x006600C4` |
 | the place behind and the camera | `0x0029C760`, `0x0029C430`, `0x00122C78`, `0x00122E08`, `0x0029CC88` |
 | the file select's steps | `0x0029B930` |
@@ -60,4 +79,5 @@ In the program the scene stops in its constructor, at `0x0029C760`: the place be
 | a file handed out | `0x0019CDBC` (StreetPass), `0x00320DB0` (the file's name), `0x004C6A78` (StreetPass at play), `0x002554A0` (the flags in the main game) |
 | never reached | `0x002DFC88` (the holder of the screens deleted) |
 
-Not checked: the real screens, logo and place behind; the tests' stand-ins only record what they are told.
+Not checked: the file select's real screens, the logo and the place behind; the tests' stand-ins only record what they
+are told. Nothing here has been drawn: the title's screens are compared by their memory, animations and panes.

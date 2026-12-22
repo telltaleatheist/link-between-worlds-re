@@ -49,10 +49,7 @@ FileSelectParts gFileSelectParts = {
     [](TaskFileSelect*) { notPorted(0x0029CC88); },
     [](void*) -> UiNode4B9A10* { notPorted(0x0045BB5C); },
     [](void*) -> UiNode4B9A10* { notPorted(0x0045020C); },
-    [](void*) -> UiNode6F400C* { notPorted(0x00486EE8); },
     [](void*) -> UiNode4B9A10* { notPorted(0x0045E644); },
-    [](void*) -> UiNode6F4070* { notPorted(0x00487038); },
-    [](void*) -> TitleLogoNode* { notPorted(0x00489264); },
     [](void*) -> UiNode4B9A10* { notPorted(0x00475CC4); },
 };
 
@@ -137,6 +134,11 @@ void makeScreen(Node*& screen, uint32_t size, Node* (*make)(void* block), uint32
     screen = block ? make(block) : nullptr;
     registerNode(screen, order);   // 0x004B9958
 }
+
+template <class Node>
+Node* construct(void* block) {
+    return new (block) Node(sead::Heap::address3ds(block));
+}
 }  // namespace
 
 // 0x002DFDA8
@@ -146,10 +148,10 @@ void FileSelectScreens::makeScreens() {
     const FileSelectParts& p = gFileSelectParts;
     makeScreen(files, 0x238, p.makeFiles, 4);
     makeScreen(frame, 0x80, p.makeFrame, 4);
-    makeScreen(backdrop, 0x8C, p.makeBackdrop, 4);
+    makeScreen(backdrop, UiNode6F400C::k3dsSize, construct<UiNode6F400C>, 4);   // 0x00486EE8
     makeScreen(file, 0x16C, p.makeFile, 2);
-    makeScreen(title, 0x8C, p.makeTitle, 2);
-    makeScreen(logo, 0x88, p.makeLogoNode, 2);
+    makeScreen(title, UiNode6F4070::k3dsSize, construct<UiNode6F4070>, 2);   // 0x00487038
+    makeScreen(logo, TitleLogoNode::k3dsSize, construct<TitleLogoNode>, 2);   // 0x00489264
     makeScreen(guide, 0x7C, p.makeGuide, 2);
     backdrop->next = UiNode::kIn;
     title->next = UiNode::kIn;

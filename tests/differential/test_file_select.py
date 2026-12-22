@@ -72,7 +72,9 @@ MADE_WAIVE = (
     _w('the constructor\'s own number of states, 5', (0x0029D684, 'held'), (0x0029D690, 'held'), (0x0029D6A8, 'held'),
        (0x0029D6E0, 'held')) +
     _w('a member\'s address, never null', (0x0029D5A4, 'held'), (0x002DFBCC, 'held')) +
-    _w('with no block the disposer\'s write has faulted by then', (0x002DFBEC, 'held')))
+    _w('with no block the disposer\'s write has faulted by then', (0x002DFBEC, 'held')) +
+    _w('the backdrop and the title need over 0x1800 bytes while they are made (their text boxes) and keep under 0x1000: when '
+       'one is made, the next screen\'s block fits', (0x002DFE34, 'failed'), (0x002DFE54, 'failed'), (0x002DFE74, 'failed')))
 SCENE_FUNCTIONS = [
     (0x00661C18, 324), (0x0029B698, 0x200), (0x0029B99C, 48), (0x0029CBF8, 0x38), (0x0029CC38, 0x4C), (0x0029D0DC, 4),
     (0x0029D0E0, 36), (0x0029D104, 0x54), (0x0029D1B4, 12), (0x0029D1C0, 0x30), (0x0029D438, 4), (0x001E30D0, 0xC),
@@ -150,10 +152,40 @@ def title_made(c):
     # screens; for each screen in turn; for the logo
     cases += [(NORMAL, BASE + saved(1, 3, 5) + ['rfill %x' % n] + T('make'), stop) for n, stop in ROOM]
     cases.append((NORMAL, BASE + saved(1, 3, 5) + T('make') + ['rfill 0'] + T('slot 28'), 'fault@10da88'))
-    sizes = [0x238, 0x80, 0x8C, 0x16C, 0x8C, 0x88, 0x7C]
-    cases += [(NORMAL, MADE + ['rfill %x' % (sum(sizes[:n]) + 0x10 * n + 0x20)] + T('screens'), 'fault@60b5c4') for n in range(7)]
-    cases.append((NORMAL, MADE + ['rfill %x' % (sum(sizes) + 0x70 + 0x40)] + T('slot 6c'), 'fault@29d350'))
+    # what each screen keeps, its block's header included: the backdrop, the title and the logo keep their layouts too. No
+    # room for the block of the file, the title or the logo can't happen (MADE_WAIVE)
+    taken = [0x248, 0x90, 0xDF4, 0x17C, 0xF44, 0x1828, 0x8C]
+    cases += [(NORMAL, MADE + ['rfill %x' % (sum(taken[:n]) + 0x20)] + T('screens'), 'fault@60b5c4') for n in (0, 1, 2, 6)]
+    cases.append((NORMAL, MADE + ['rfill %x' % (sum(taken) + 0x40)] + T('slot 6c'), 'fault@29d350'))
     run(c, 'title_made', cases, functions=MADE_FUNCTIONS, waive=MADE_WAIVE)
+
+
+# The title's three screens made by themselves; the logo's layout then with N_JP_00 hidden, and with no pane of that name.
+ALONE_SCREENS = ['screen 0', 'screen 1', 'screen 2']
+NO_PANE = ['patch %s %s %x' % (text('Mn_TitleLogoT'), text('N_JP_00'), how) for how in (0, 1)]
+# The screens coming in, waiting and leaving as the scene tells them, the interface's nodes stepped: in by the logo's own
+# word, through its flash, the wait's lines past a turn of Wait, and out at a button.
+LIVES = (['frames 1'] * 4 + ['slot 64', 'frames 1', 'put logo 1 0 0', 'slot 64', 'frames 1', 'put logo 1 0 1', 'slot 64'] +
+         ['frames 1'] * 3 + ['frames 10'] * 12 + ['slot 64', 'frames 1', 'frames 1'] + ['frames 25'] * 8 +
+         ['put trig 1', 'slot 64', 'put trig 0'] + ['frames 1'] * 6 + ['frames 10'] * 5 + ['put logo 0 0 0', 'slot 64', 'frames 1', 'frames 60'] +
+         # the flat logo, which this scene doesn't send away, told to go
+         ['put state 1 3 4'] + ['frames 1'] * 3 + ['frames 10'] * 8)
+# The same cut short: a button before anything is in, and one while the logo comes in.
+CUT = ['put trig 1', 'slot 64', 'put trig 0'] + ['frames 1'] * 3 + ['frames 40', 'put trig 8', 'slot 64', 'put trig 0'] + ['frames 1'] * 3
+CUT_IN = (['slot 64', 'put logo 1 0 1', 'slot 64', 'frames 1', 'frames 5', 'put trig 1', 'slot 64', 'put trig 0'] + ['frames 1'] * 3 +
+          ['frames 40', 'put trig 1', 'slot 64', 'put trig 0', 'frames 1', 'frames 60'])
+SCREEN_FUNCTIONS = [(0x00486EE8, 0x487008 - 0x486EE8), (0x00487038, 0x487250 - 0x487038), (0x00489264, 0x4893AC - 0x489264)]
+
+
+@test('title_screens', sources=startup_run.SOURCES + ME)
+def title_screens(c):
+    """The title's three screens (0x00487038, 0x00489264, 0x00486EE8): each made alone, every block of it compared; and in the
+    scene, their animations and panes compared as they come in, wait and leave."""
+    cases = [(NORMAL, MADE + T(*ALONE_SCREENS), None),
+             (NORMAL, MADE + T(NO_PANE[0], 'screen 1'), None),
+             (NORMAL, MADE + T(NO_PANE[1], 'screen 1'), None)]
+    cases += [(NORMAL, MADE + T(*ops), None) for ops in (LIVES, CUT, CUT_IN)]
+    run(c, 'title_screens', cases, functions=SCREEN_FUNCTIONS)
 
 
 PLACE_FUNCTIONS = [(0x004C38B0, 0x58), (0x004C3DF4, 80), (0x004C3A70, 0x128), (0x00320B74, 0x18), (0x00320BF8, 0xD8), (0x0054D224, 28),

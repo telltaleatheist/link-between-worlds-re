@@ -8904,7 +8904,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002DFF3C	48	honest	src/work8/nm3/f_002DFF3C.cpp	unknown	no evidence				layout		
 002DFF6C	16	honest	src/work7/ds7/hid/auto_002dff6c_0.cpp	unknown	no evidence	src/work7/ds7/hid/auto_002dff6c_0.cpp (upstream source, built natively)	upstream_unknown_7		free		
 002DFF7C	68	unmatched		unknown	no evidence	src/game/player/action_items.cpp albw::player::clearActorSpawn	link_items_boomerang, link_items_ice				
-002DFFC0	52	honest	src/work7/gpt17/func_002DFFC0.cpp	unknown	no evidence				free		
+002DFFC0	52	honest	src/work7/gpt17/func_002DFFC0.cpp	unknown	no evidence	src/game/common/stage_file.h albw::Placement (its member initializers)	actor_life		free		
 002DFFF4	48	honest	src/work8/nm2/sw2dff_bit.cpp	enemies	callers: all 4 callers are enemies				layout		
 002E0024	64	honest	src/work7/ds3/func_002E0024.cpp	unknown	no evidence	src/game/common/world_objects.cpp albw::MapKind::floorPlace	dungeon_floors		layout		
 002E0064	184	unmatched		unknown	no evidence						
@@ -15923,9 +15923,9 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00486DDC	36	honest	src/work7/gpt27/func_00486DDC.cpp	game-ui	vtable: 11 labelled in its table(s) agree				layout		
 00486E00	40	honest	src/work7/gpt19/func_00486E00.cpp	game-ui	vtable: 12 labelled in its table(s) agree				layout		
 00486E28	192	honest	src/work8/lead/matched_1020/00486E28_replace_tools4g_1127.cpp	game-ui	sandwich: 2 unlabelled between 00486E00 and 00487030				layout		
-00486EE8	328	unmatched		game-ui	sandwich: 2 unlabelled between 00486E00 and 00487030						
+00486EE8	328	unmatched		game-ui	sandwich: 2 unlabelled between 00486E00 and 00487030	src/game/common/layout_holder.cpp albw::UiNode6F400C::UiNode6F400C	title_screens,title_made,title_scene				
 00487030	8	honest	src/work5/templater/gen/func_00487030.cpp	game-ui	vtable: 12 labelled in its table(s) agree	src/game/common/layout_holder.cpp UiNode6F4070::startIn	startup_layout_nodes		free		
-00487038	600	unmatched		game-ui	sandwich: 1 unlabelled between 00487030 and 00487290						
+00487038	600	unmatched		game-ui	sandwich: 1 unlabelled between 00487030 and 00487290	src/game/common/layout_holder.cpp albw::UiNode6F4070::UiNode6F4070	title_screens,title_made,title_scene				
 00487290	348	unmatched		game-ui	vtable: 11 labelled in its table(s) agree						
 004873EC	16	honest	src/work7/gpt19/func_004873EC.cpp	game-ui	vtable: 12 labelled in its table(s) agree				free		
 004873FC	976	unmatched		game-ui	sandwich: 3 unlabelled between 004873EC and 00487828						
@@ -15968,7 +15968,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00489174	188	no_source		game-ui	vtable: 11 labelled in its table(s) agree	src/game/common/layout_holder.cpp TitleLogoNode::shown	startup_layout_flash				
 00489230	24	honest	src/work5/templater/gen/func_00489230.cpp	game-ui	vtable: 10 labelled in its table(s) agree	src/game/common/layout_holder.cpp TitleLogoNode::startIn	startup_layout_nodes		free		
 00489248	28	honest	src/work7/ds5/func_00489248.cpp	game-ui	vtable: 12 labelled in its table(s) agree	src/game/common/layout_holder.cpp TitleLogoNode::hide	startup_layout_nodes		layout		
-00489264	388	honest	src/work8/lead/matched_1020/00489264_replace_hsweep1_1127.cpp	game-ui	string: N_JP_00 (1)				layout		
+00489264	388	honest	src/work8/lead/matched_1020/00489264_replace_hsweep1_1127.cpp	game-ui	string: N_JP_00 (1)	src/game/common/layout_holder.cpp albw::TitleLogoNode::TitleLogoNode	title_screens,title_made,title_scene		layout		
 004893E8	120	honest	src/work7/ds5/func_pmf_48.cpp	game-ui	vtable: 12 labelled in its table(s) agree				layout		
 00489460	28	honest	src/work8/lead/matched_1020/00489460.cpp	game-ui	vtable: 11 labelled in its table(s) agree				layout		
 0048947C	40	honest	src/work8/lead/matched_1020/0048947C.cpp	unknown	no evidence				layout		
@@ -20987,8 +20987,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0057C3A4	420	honest	src/work7/ds7/chain5base.cpp	unknown	no evidence				layout		
 0057C548	500	honest	src/work7/ds7/chain6base.cpp	unknown	no evidence				layout		
 0057C73C	420	honest	src/work7/ds7/chain5base.cpp	unknown	no evidence				layout		
-0057C8E0	96	honest	src/work8/lead/matched_1020/0057C8E0_replace_gnu_p4_004B9748.cpp	unknown	no evidence				layout		
-0057C940	96	honest	src/work8/lead/matched_1020/0057C940_replace_gnu_p4_004B9748.cpp	unknown	no evidence				layout		
+0057C8E0	96	honest	src/work8/lead/matched_1020/0057C8E0_replace_gnu_p4_004B9748.cpp	unknown	no evidence	src/game/common/layout_holder.h albw::UiNode6F400C (C++'s own type information)			layout		
+0057C940	96	honest	src/work8/lead/matched_1020/0057C940_replace_gnu_p4_004B9748.cpp	unknown	no evidence	src/game/common/layout_holder.h albw::UiNode6F4070 (C++'s own type information)			layout		
 0057C9A0	420	honest	src/work7/ds7/chain5base.cpp	unknown	no evidence				layout		
 0057CB44	16	honest	src/work7/gpt21/func_0057CB44.cpp	unknown	no evidence	src/work7/gpt21/func_0057CB44.cpp (upstream source, built natively)	upstream_unknown_17		free		
 0057CB54	60	honest	src/work7/ds7/probe_batch7.cpp	unknown	no evidence				layout		
@@ -20999,7 +20999,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0057CC08	184	honest	src/work8/lead/matched_1020/0057CC08_replace_gnu_p4_004B9748.cpp	unknown	no evidence				layout		
 0057CCC0	420	honest	src/work7/ds7/chain5base.cpp	unknown	no evidence				layout		
 0057CE64	500	honest	src/work7/ds7/chain6base.cpp	unknown	no evidence				layout		
-0057D058	96	honest	src/work8/lead/matched_1020/0057D058_replace_gnu_p4_004B9748.cpp	unknown	no evidence				layout		
+0057D058	96	honest	src/work8/lead/matched_1020/0057D058_replace_gnu_p4_004B9748.cpp	unknown	no evidence	src/game/common/layout_holder.h albw::TitleLogoNode (C++'s own type information)			layout		
 0057D0B8	340	honest	src/work7/ds7/chain4base.cpp	unknown	no evidence				layout		
 0057D20C	8	honest	src/work5/templater/gen/func_0057D20C.cpp	unknown	no evidence	src/work5/templater/gen/func_0057D20C.cpp (upstream source, built natively)	upstream_unknown_17		free		
 0057D214	8	honest	src/work4/agent2/b5/func_001E536C.cpp	unknown	no evidence	src/game/sead/controller_mgr.h sead::Controller::isConnected	startup_game_input		free		

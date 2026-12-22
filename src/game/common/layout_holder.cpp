@@ -34,6 +34,10 @@ const sead::SafeString kHomeButton("Cm_HomeBtnB");
 const sead::SafeString kLoadIcon("Mn_LoadIconT");
 const sead::SafeString kFaderLoadIcon("Cm_LoadIconT");
 const sead::SafeString kWipe("Cm_Wipe");
+// The title's three, whose constructors make the strings on their own stacks.
+const sead::SafeString kTitle("Mn_TitleT");
+const sead::SafeString kTitleLogo("Mn_TitleLogoT");
+const sead::SafeString kTitleBack("Mn_TitleB");
 
 Ring0070B898& layoutRing(uint32_t reader) {
     if (!Object70B898::sInstance)   // FIX (A)
@@ -693,6 +697,67 @@ LayoutHolder* loadNodeLayout(UiNode4B9A10& node, const sead::SafeString& name, n
         originalFaults(0x001673E4, "a layout loaded into no holder");
     holder->load(name, searcher);
     return holder;
+}
+
+namespace {
+
+// Animation `index` bound to the one group of the holder's layout named `group` (0x003FDF90).
+void bindToGroup(LayoutHolder& holder, int32_t index, const char* anim, const char* group) {
+    holder.bindAnim(index, sead::SafeString(anim), nw::lyt::findGroupByName(holder.layout->groups, group));
+}
+
+void setPlay(LayoutPlay& play, LayoutHolder* holder, int16_t index, LayoutPlay::Mode mode) {
+    play.layout = holder;
+    play.index = index;
+    play.mode = mode;
+}
+
+}  // namespace
+
+// 0x00487038
+UiNode6F4070::UiNode6F4070(uint32_t address3ds) : UiNode4B9A10(0, address3ds) {
+    loadNodeLayout(*this, kTitle, nullptr);   // slot +0x38
+    LayoutHolder* const holder = m1C;
+    holder->allocAnims(4);
+    bindToGroup(*holder, 0, "In", "G_BGBlack_00");
+    bindToGroup(*holder, 1, "Out", "G_BGBlack_00");
+    bindToGroup(*holder, 2, "In", "G_Copyright_00");
+    bindToGroup(*holder, 3, "Out", "G_Copyright_00");
+    setPlay(in, holder, 0, LayoutPlay::AtEnd);
+    setPlay(held, holder, 1, LayoutPlay::Forward);
+    setPlay(m80, holder, 2, LayoutPlay::Forward);
+    setPlay(out, holder, 3, LayoutPlay::Forward);
+}
+
+// 0x00489264
+TitleLogoNode::TitleLogoNode(uint32_t address3ds) : UiNode4B9A10(0, address3ds) {
+    loadNodeLayout(*this, kTitleLogo, nullptr);   // slot +0x38
+    LayoutHolder* const holder = m1C;
+    holder->allocAnims(3);
+    holder->bindAnim(0, sead::SafeString("InTitle"), nullptr);
+    holder->bindAnim(1, sead::SafeString("InTriForce"), nullptr);
+    holder->bindAnim(2, sead::SafeString("Out"), nullptr);
+    setPlay(in, holder, 0, LayoutPlay::Forward);
+    setPlay(flash, holder, 1, LayoutPlay::Forward);
+    setPlay(out, holder, 2, LayoutPlay::Forward);
+    stage = 0;
+    m84 = 0;
+    nw::lyt::Pane* const japanese = holder->findPane(sead::SafeString("N_JP_00"));
+    if (japanese && (japanese->flags & 1))
+        japanese->flags &= 0xFE;
+}
+
+// 0x00486EE8
+UiNode6F400C::UiNode6F400C(uint32_t address3ds) : UiNode4B9A10(0, address3ds) {
+    loadNodeLayout(*this, kTitleBack, nullptr);   // slot +0x38
+    LayoutHolder* const holder = m1C;
+    holder->allocAnims(3);
+    holder->bindAnim(0, sead::SafeString("In"), nullptr);
+    holder->bindAnim(1, sead::SafeString("Out"), nullptr);
+    holder->bindAnim(2, sead::SafeString("Wait"), nullptr);
+    setPlay(in, holder, 0, LayoutPlay::AtStart);
+    setPlay(m74, holder, 0, LayoutPlay::Forward);
+    setPlay(m80, holder, 2, LayoutPlay::Forward);
 }
 
 // 0x004388EC

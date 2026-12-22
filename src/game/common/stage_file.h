@@ -19,7 +19,8 @@ struct Object0070C8E0;
 // held).
 bool readPlace(float scale[3], float rotation[3], float position[3], const ByamlIter& entry);
 
-// The record an entry is made into before its actor is (0x2C4 bytes on the 3DS). A new one is as 0x002DFF7C clears it:
+// The record an entry is made into before its actor is (0x2C4 bytes on the 3DS). A new one (0x002DFFC0 makes one) is as
+// 0x002DFF7C clears it:
 // zeros, the four halfwords from +0x50 -1 and the scale 1, 1, 1. docs/stages.md, "What the loader does, in order".
 struct Placement {
     static constexpr uint32_t k3dsSize = 0x2C4;

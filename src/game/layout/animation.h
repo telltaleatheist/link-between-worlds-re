@@ -100,6 +100,7 @@ uint16_t stepValue(ResPtr keys, uint32_t count, float frame, const StepReaders& 
 AnimTransformBasic* createAnimTransform(Layout* layout);
 // 0x003FDF90: the group of `container` named `name` (up to 24 characters), null when there is none.
 Group* findGroupByName(GroupContainer* container, ResPtr name);
+Group* findGroupByName(GroupContainer* container, const char* name);   // the same, the name one of the program's
 // 0x003FDD84: `anim` bound to `group` (slot +0x2C), then enabled or not (slot +0x10).
 void bindAnimation(Group* group, AnimTransformBasic* anim, bool enable);
 

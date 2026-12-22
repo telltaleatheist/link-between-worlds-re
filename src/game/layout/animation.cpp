@@ -477,6 +477,17 @@ Group* findGroupByName(GroupContainer* container, ResPtr name) {
     return nullptr;
 }
 
+Group* findGroupByName(GroupContainer* container, const char* name) {
+    if (!container)
+        albw::originalFaults(0x003FDF94, "a group looked for in no container");
+    for (ListLink* l = container->groups.prev; l != &container->groups; l = l->prev) {
+        Group* const g = static_cast<ItemLink<Group>*>(l)->owner;
+        if (std::strncmp(g->name, name, 0x18) == 0)
+            return g;
+    }
+    return nullptr;
+}
+
 // 0x003FDD84
 void bindAnimation(Group* group, AnimTransformBasic* anim, bool enable) {
     anim->bindGroup(group);   // slot +0x2C

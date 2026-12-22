@@ -113,29 +113,35 @@ struct LoadIconNode : UiNode4B9A10 {
     LayoutPlay turning;                      // +0x74: Loop
 };
 
-// The title's black and its copyright line, Mn_TitleT (vtable 0x006F4070; its constructor, 0x00487038, is not ported): a
-// second animation it holds at its end when it comes in, and a third the scene starts.
+// The title's black and its copyright line, Mn_TitleT (0x8C bytes; 0x00487038, vtable 0x006F4070, its disposer's
+// 0x006F40C4): In and Out of the black's group and of the copyright's. Coming in it only holds the black's Out at its end.
 struct UiNode6F4070 : UiNode4B9A10 {
+    static constexpr uint32_t k3dsSize = 0x8C;
     using UiNode4B9A10::UiNode4B9A10;
+    explicit UiNode6F4070(uint32_t address3ds);
     void startIn() override;   // 0x00487030
 
     LayoutPlay held;                         // +0x74
     LayoutPlay m80;                          // +0x80: started as the title waits
 };
 
-// The title's backdrop and its "press a button" line, Mn_TitleB (vtable 0x006F400C; its constructor, 0x00486EE8, is not
-// ported): two animations more, which the scene starts.
+// The title's backdrop and its "press a button" line, Mn_TitleB (0x8C bytes; 0x00486EE8, vtable 0x006F400C, its
+// disposer's 0x006F4060): it comes in held at the start of In, which the scene then plays with Wait; its Out is never played.
 struct UiNode6F400C : UiNode4B9A10 {
+    static constexpr uint32_t k3dsSize = 0x8C;
     using UiNode4B9A10::UiNode4B9A10;
+    explicit UiNode6F400C(uint32_t address3ds);
 
     LayoutPlay m74;                          // +0x74
     LayoutPlay m80;                          // +0x80
 };
 
-// The title logo's node (vtable 0x006F4328; its constructor, about 0x004893AC, is not ported): in, then held at the end
-// of that, then its flash with a sound.
+// The title logo's node, Mn_TitleLogoT (0x88 bytes; 0x00489264, vtable 0x006F4328, its disposer's 0x006F437C): InTitle,
+// then held at the end of that, then its flash (InTriForce) with a sound; Out. Its pane N_JP_00 is hidden.
 struct TitleLogoNode : UiNode4B9A10 {
+    static constexpr uint32_t k3dsSize = 0x88;
     using UiNode4B9A10::UiNode4B9A10;
+    explicit TitleLogoNode(uint32_t address3ds);
     void startIn() override;   // 0x00489230
     void shown() override;     // 0x00489174
     void hide() override;      // 0x00489248

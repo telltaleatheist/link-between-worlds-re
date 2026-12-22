@@ -197,13 +197,10 @@ struct FileSelectParts {
     void (*leaveCamera)(FileSelectCamera* camera);                    // 0x00122E08
     // The file select itself, and the way on to the main game.
     void (*fileSelect)(TaskFileSelect* task);                         // 0x0029CC88
-    // The seven screens' constructors, in the order they are made.
+    // The constructors of the file select's four screens, in the order they are made.
     UiNode4B9A10* (*makeFiles)(void* block);        // 0x0045BB5C
     UiNode4B9A10* (*makeFrame)(void* block);        // 0x0045020C
-    UiNode6F400C* (*makeBackdrop)(void* block);     // 0x00486EE8
     UiNode4B9A10* (*makeFile)(void* block);         // 0x0045E644
-    UiNode6F4070* (*makeTitle)(void* block);        // 0x00487038
-    TitleLogoNode* (*makeLogoNode)(void* block);    // 0x00489264
     UiNode4B9A10* (*makeGuide)(void* block);        // 0x00475CC4
 };
 extern FileSelectParts gFileSelectParts;

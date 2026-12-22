@@ -3,7 +3,7 @@ answered on both sides; title_ops.h is our side. One op, 'rtitle' and a verb; nu
 
   clear              the save data's 32 entries cleared
   on                 from now on those functions (file_select.h's FileSelectParts) are answered: each call is noted with its
-                     arguments. The seven screens they make are nodes of the interface's with nothing of their own, whose
+                     arguments. The file select's four screens they make are nodes of the interface's with nothing of their own, whose
                      animations are, in the order they are made, those of the first holder 'ranim hold' made, and whose
                      holder is the second; the 3D logo's two slots, and the room's one state, are noted too
   pass v             a StreetPass manager that notes what it is given (1), or none (0)
@@ -19,6 +19,8 @@ answered on both sides; title_ops.h is our side. One op, 'rtitle' and a verb; nu
   give / set i       the save data's 0x004C3DF4; 0x004C38B0 with i
   hand               0x004C3A70 alone
   screens            the seven screens made again in the holder (0x002DFDA8)
+  screen i           the title's screen i (0 Mn_TitleT, 1 Mn_TitleLogoT, 2 Mn_TitleB) made by itself: every block of it
+  patch l p how      in the loaded layout l the pane p hidden (0) or renamed (1); names in hex
   drop v             0x0012E60C with v
   finish n s x       0x001B6B38 on screen n, its state s and next x
   end m i h          0x00231340 on a play of mode m and index i in holder h - 1 (0: none)
@@ -52,6 +54,11 @@ FACTORY, CHANGE, GONE, GIVE, SET, HAND, DROP = (0x00688340, 0x00661C18, 0x0029D9
 FINISH, END, REQUEST, MAKE_NODE, MIDDLE_ENTER, MIDDLE_SCENE = (0x001B6B38, 0x00231340, 0x0014AA1C, 0x004B9A10, 0x001E3134,
                                                                0x001E3168)
 MAKE_SCREENS = 0x002DFDA8
+# The title's three screens: their constructors and sizes, and their nodes' vtables.
+TITLE_SCREENS = ((0x00487038, 0x8C), (0x00489264, 0x88), (0x00486EE8, 0x8C))
+TITLE_NODES = (0x006F4070, 0x006F4328, 0x006F400C)
+GET_RESOURCE, RING = 0x626C7974, 0x0070B898
+NAME = AT + 0x2000   # a file's name, for the ring
 TAKE_ORDER, FRAME, NEW, MAKE_LOCK, MAKE_TREE_NODE, ATTACH_CHILD = (0x0051C84C, 0x0012E878, 0x0010BAB4, 0x0010B830, 0x001096AC,
                                                                   0x00490A18)
 # 'attach': each node's lock (0, 1, or 2 none) and the node it is put under, in order: a tree of six put under another
@@ -64,10 +71,9 @@ WORLD_PTR, EFFECTS, A500, STREET = 0x00709DF8, 0x0070A518, 0x0070A500, 0x00709EC
 LIVE_PTR, PART_PTR, ORDER_PTR, OTHER_PTR, PLAYING_PTR, KINDS_PTR = (0x0070B728, 0x00711010, 0x007142C8, 0x0070D858,
                                                                     0x00709F30, 0x0070C8E0)
 BUDGET = 400_000_000
-# The seven screens' constructors: each one's vtable, and what it has past the node's 0x74 bytes: animations, then words.
+# The file select's screens' constructors: each makes a plain node.
 PLAIN = 0x006EB32C
-SCREENS = {0x0045BB5C: (PLAIN, 0, 0), 0x0045020C: (PLAIN, 0, 0), 0x00486EE8: (0x006F400C, 2, 0), 0x0045E644: (PLAIN, 0, 0),
-           0x00487038: (0x006F4070, 2, 0), 0x00489264: (0x006F4328, 1, 2), 0x00475CC4: (PLAIN, 0, 0)}
+SCREENS = (0x0045BB5C, 0x0045020C, 0x0045E644, 0x00475CC4)
 CALLS = (0x004C8C3C, 0x004EEFA0, 0x004EE6C8, 0x004EFB10, 0x004EFCA0, 0x002E4324, 0x004C90A4, 0x004EF418, 0x0025FCB4, 0x0025F9FC,
          0x006600C4, 0x0029C760, 0x0029C430, 0x0029B930, 0x00122C78, 0x00122E08, 0x0029CC88, 0x00320DB0)
 # What ours stops at when nothing answers (notPorted): the original is stopped there too (startup_run.NOT_PORTED).
@@ -180,16 +186,14 @@ class TitleOps:
             return
         elif pc == MADE_NODE:
             to, screen = self.back
-            vtable, plays, words = SCREENS[screen]
             holders = self.r.anim.holders
             n = answer = r[0]
-            o.put(n, vtable)
+            o.put(n, PLAIN)
             if len(holders) > 1:
                 o.put(n + 0x1C, holders[1])
-            for at in [0x20, 0x2C] + [0x74 + 12 * i for i in range(plays)]:
+            for at in (0x20, 0x2C):
                 o.o.write(n + at, struct.pack('<HHfI', 0, self.plays, 0.0, holders[0] if holders else 0))
                 self.plays += 1
-            o.o.write(n + 0x74 + 12 * plays, bytes(4 * words))
         uc.reg_write(A.UC_ARM_REG_R0, int(answer) & 0xFFFFFFFF)
         uc.reg_write(A.UC_ARM_REG_PC, to)
 
@@ -276,7 +280,16 @@ class TitleOps:
         if ui and u(ui + 0x1434):
             c = u(ui + 0x1434)
             out += '|c%x,%x' % (b(c + 0xD), b(c + 0xE))
-        return out + self.r.anim._state()[0]
+        return out + self._holders()
+
+    def _holders(self):
+        """The animations' holders, then those of the title's three screens."""
+        u, anim = self.o.u32, self.r.anim
+        made = anim.holders
+        anim.holders = made + [u(n + 0x1C) for n in self._screens() if n and u(n) in TITLE_NODES and u(n + 0x1C)]
+        order = anim._state()[0]
+        anim.holders = made
+        return order
 
     def _put(self, w):
         o, u, t = self.o, self.o.u32, self.title
@@ -431,6 +444,13 @@ class TitleOps:
             self._run(lambda: o.call(SET, [u(SAVE), x(0)], budget=BUDGET))
         elif verb == 'screens':
             self._reading(lambda: o.call(MAKE_SCREENS, [u(HOLDER)], budget=BUDGET))
+        elif verb == 'screen':
+            ctor, size = TITLE_SCREENS[x(0)]
+            got, made = self._run(lambda: o.call(ctor, [o.call(NEW, [size])], budget=BUDGET))
+            o.bl = block_compare.blocks_line(o.o, self.r.watch, made)
+            return ('%x' % got + self.line(),) + none
+        elif verb == 'patch':
+            self._run(lambda: self._patch(bytes.fromhex(w[0]).decode(), bytes.fromhex(w[1]).decode(), x(2)))
         elif verb == 'order':
             self._run(lambda: o.call(TAKE_ORDER, [u(ORDER_PTR), u(u(SAVE) + 0x14) + 0x360], budget=BUDGET))
         elif verb == 'frames':
@@ -464,6 +484,24 @@ class TitleOps:
         else:
             raise ValueError(verb)
         return (self.line(),) + none
+
+    def _patch(self, layout, name, how):
+        """The pane `name` of the loaded layout file, found through the ring as the game finds the file."""
+        o, u = self.o, self.o.u32
+        ring = u(RING) + 0x54
+        o.o.write(NAME, layout.encode() + b'.bflyt\0')
+        at = o.call(u(u(ring) + 0xC), [ring, GET_RESOURCE, NAME, 0], budget=BUDGET)
+        off = struct.unpack('<H', o.o.read(at + 6, 2))[0]
+        for _ in range(struct.unpack('<H', o.o.read(at + 0x10, 2))[0]):
+            s = at + off
+            if o.o.read(s, 4) == b'pan1' and o.o.read(s + 0xC, 0x18).split(b'\0')[0] == name.encode():
+                if how == 0:
+                    self.byte(s + 8, self.b(s + 8) & 0xFE)
+                else:
+                    self.byte(s + 0xC, ord('X'))
+                self.log += ';patched'
+                return
+            off += u(s + 4)
 
     def _reading(self, call):
         """_run, with the game's files read where the save data's calls are answered: the layouts, the logo, the camera"""

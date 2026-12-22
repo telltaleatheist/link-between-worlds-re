@@ -534,6 +534,7 @@ address	upstream_source	left_out	ours	story
 002DFD00	src/work8/lead/matched_1020/002DFD00_replace_pragma1126.c	yes	src/game/common/file_select.cpp	ALBW-345
 002DFDA8	src/work8/lead/matched_1020/002DFDA8_replace_pragma1126.c	yes	src/game/common/file_select.cpp	ALBW-345
 002DFEC0	src/work7/ds3/func_002DFEC0.cpp	yes	src/game/common/file_select.cpp	ALBW-345
+002DFFC0	src/work7/gpt17/func_002DFFC0.cpp	yes	src/game/common/stage_file.h	ALBW-346
 002E0024	src/work7/ds3/func_002E0024.cpp	yes	src/game/common/world_objects.cpp	ALBW-323
 002E011C	src/work7/gpt25/best/func_002E011C.cpp	yes	src/game/common/actors_start.cpp	ALBW-337
 002E0150	src/work7/gpt17/func_002E0150.cpp	yes	src/game/actor/actor_profile.cpp	ALBW-271
@@ -956,6 +957,7 @@ address	upstream_source	left_out	ours	story
 00487AFC	src/work8/lead/matched_1020/00487AFC_replace_drafter_1211.cpp	yes	src/game/common/message_window.cpp	ALBW-308
 00489230	src/work5/templater/gen/func_00489230.cpp	yes	src/game/common/layout_holder.cpp	ALBW-302
 00489248	src/work7/ds5/func_00489248.cpp	yes	src/game/common/layout_holder.cpp	ALBW-319
+00489264	src/work8/lead/matched_1020/00489264_replace_hsweep1_1127.cpp	yes	src/game/common/layout_holder.cpp	ALBW-346
 00489A6C	src/work7/gpt27/func_00489A6C.cpp	yes	src/game/sead/archive_res.cpp	ALBW-186
 00489AD8	src/work8/lead/matched_1020/00489AD8_replace_pragma1126.c	yes	src/game/sound/sound_parts.cpp	ALBW-277
 00489C30	src/work8/lead/matched_1020/00489C30.c	yes	src/game/sead/controller_mgr.cpp	ALBW-147
@@ -1561,6 +1563,9 @@ address	upstream_source	left_out	ours	story
 0056F89C	src/work8/lead/matched_1020/0056F89C.c	yes	src/game/graphics/text_writer.cpp	ALBW-284
 0057049C	src/work5/templater/gen/func_0057049C.cpp	yes	src/game/sound/sound_entries.cpp	ALBW-182
 005704A4	src/work8/H1/func_005704A4.cpp	yes	src/game/sound/sound_entries.cpp	ALBW-182
+0057C8E0	src/work8/lead/matched_1020/0057C8E0_replace_gnu_p4_004B9748.cpp	yes	src/game/common/layout_holder.h	ALBW-346
+0057C940	src/work8/lead/matched_1020/0057C940_replace_gnu_p4_004B9748.cpp	yes	src/game/common/layout_holder.h	ALBW-346
+0057D058	src/work8/lead/matched_1020/0057D058_replace_gnu_p4_004B9748.cpp	yes	src/game/common/layout_holder.h	ALBW-346
 0057D214	src/work4/agent2/b5/func_001E536C.cpp	no	src/game/sead/controller_mgr.h	ALBW-277
 0057D21C	src/work5/templater/gen/func_0057D21C.cpp	yes	src/game/sead/file_device.cpp	ALBW-186
 0057D224	src/work7/gpt29/func_0057D224.cpp	yes	src/game/sead/file_device.cpp	ALBW-172

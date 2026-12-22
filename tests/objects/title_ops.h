@@ -19,9 +19,11 @@
 #include "game/common/layout_holder.h"
 #include "game/common/object_0070a500.h"
 #include "game/common/object_0070b800.h"
+#include "game/common/object_0070b898.h"
 #include "game/common/world_objects.h"
 #include "game/effect/effect_holder.h"
 #include "game/graphics/render_singleton.h"
+#include "game_ui_image.h"
 #include "h_ops.h"
 #include "layout_anim_ops.h"
 #include "platform/ctr/le_bytes.h"
@@ -179,24 +181,7 @@ inline void standIn() {
     p.fileSelect = [](albw::TaskFileSelect* t) { log(0x0029CC88, {t == gTitle}); };
     p.makeFiles = [](void* b) { return screen<albw::UiNode4B9A10>(0x0045BB5C, b); };
     p.makeFrame = [](void* b) { return screen<albw::UiNode4B9A10>(0x0045020C, b); };
-    p.makeBackdrop = [](void* b) {
-        auto* const n = screen<albw::UiNode6F400C>(0x00486EE8, b);
-        setPlay(n->m74);
-        setPlay(n->m80);
-        return n;
-    };
     p.makeFile = [](void* b) { return screen<albw::UiNode4B9A10>(0x0045E644, b); };
-    p.makeTitle = [](void* b) {
-        auto* const n = screen<albw::UiNode6F4070>(0x00487038, b);
-        setPlay(n->held);
-        setPlay(n->m80);
-        return n;
-    };
-    p.makeLogoNode = [](void* b) {
-        auto* const n = screen<albw::TitleLogoNode>(0x00489264, b);
-        setPlay(n->flash);
-        return n;
-    };
     p.makeGuide = [](void* b) { return screen<albw::UiNode4B9A10>(0x00475CC4, b); };
     albw::SaveData::sNameFile = [](uint8_t* name) {
         log(0x00320DB0, {uint32_t(name - albw::SaveData::sInstance->current->bytes())});
@@ -219,6 +204,72 @@ inline std::string node(const albw::UiNode4B9A10* n) {
     if (auto* const l = dynamic_cast<const albw::TitleLogoNode*>(n))
         out += play(l->flash) + "/" + hx(l->stage) + "," + hx(l->m84);
     return out;
+}
+
+// The animations' holders, then those of the title's three screens, whose animations and panes are their own.
+inline std::string holders() {
+    const size_t made = anim_ops::gHolders.size();
+    if (const FileSelectScreens* f = FileSelectScreens::sInstance)
+        for (const albw::UiNode4B9A10* n : {static_cast<const albw::UiNode4B9A10*>(f->title),
+                                            static_cast<const albw::UiNode4B9A10*>(f->logo),
+                                            static_cast<const albw::UiNode4B9A10*>(f->backdrop)})
+            if (n && n->m1C)
+                anim_ops::gHolders.push_back(n->m1C);
+    const std::string out = anim_ops::state();
+    anim_ops::gHolders.resize(made);
+    return out;
+}
+
+// One of the title's three screens made by itself, in a block of the current heap, and all it made.
+inline albw::UiNode4B9A10* makeAlone(uint32_t which, BlockImage& image) {
+    const uint32_t size = which == 1 ? albw::TitleLogoNode::k3dsSize : albw::UiNode6F4070::k3dsSize;
+    void* const block = sead::allocFromCurrentHeap(size, sizeof(albw::TitleLogoNode));
+    const uint32_t at = sead::Heap::address3ds(block);
+    albw::UiNode4B9A10* made;
+    if (which == 0) {
+        auto* const n = new (block) albw::UiNode6F4070(at);
+        const W w = image.block(n);
+        game_ui_image::node4B9A10(image, w, *n, 0x006F4070, 0x006F40C4);
+        game_ui_image::layoutPlay(w.sub(0x74), n->held);
+        game_ui_image::layoutPlay(w.sub(0x80), n->m80);
+        made = n;
+    } else if (which == 1) {
+        auto* const n = new (block) albw::TitleLogoNode(at);
+        const W w = image.block(n);
+        game_ui_image::node4B9A10(image, w, *n, 0x006F4328, 0x006F437C);
+        game_ui_image::layoutPlay(w.sub(0x74), n->flash);
+        w.u32(0x80, n->stage);
+        w.u8(0x84, n->m84);
+        made = n;
+    } else {
+        auto* const n = new (block) albw::UiNode6F400C(at);
+        const W w = image.block(n);
+        game_ui_image::node4B9A10(image, w, *n, 0x006F400C, 0x006F4060);
+        game_ui_image::layoutPlay(w.sub(0x74), n->m74);
+        game_ui_image::layoutPlay(w.sub(0x80), n->m80);
+        made = n;
+    }
+    game_ui_image::layoutHolder(image, *made->m1C, game_ui_image::ring3ds());
+    return made;
+}
+
+// The pane named `name` of the loaded layout file `layout` hidden (`how` 0), or given another name (1).
+inline void patch(const std::string& layout, const std::string& name, uint32_t how) {
+    const nw::lyt::ResPtr res = albw::Object70B898::sInstance->ring.getResourcePtr(
+        0x626C7974, (layout + ".bflyt").c_str(), nullptr, 0x00404738);   // "blyt"
+    uint32_t off = res.u16(6, 0);
+    for (uint32_t i = 0, n = res.u16(0x10, 0); i < n; ++i, off += res.u32(off + 4, 0)) {
+        if (std::memcmp(res.bytes(off, 4, 0), "pan1", 4) != 0 ||
+            std::strncmp(res.text(off + 0xC, 0), name.c_str(), 0x18) != 0)
+            continue;
+        uint8_t* const at = const_cast<uint8_t*>(res.bytes(off + 8, 8, 0));
+        if (how == 0)
+            at[0] &= 0xFE;
+        else
+            at[4] = 'X';
+        gLog += ";patched";
+        return;
+    }
 }
 
 inline std::string line() {
@@ -272,7 +323,7 @@ inline std::string line() {
     if (const albw::Object70B800* ui = albw::Object70B800::sInstance)
         if (ui->capture)
             out += "|c" + hx(uint8_t(ui->capture->state)) + "," + hx(uint8_t(ui->capture->next));
-    return out + anim_ops::state();
+    return out + holders();
 }
 
 inline void taskImage(BlockImage& image, const albw::TaskFileSelect& t) {
@@ -399,6 +450,15 @@ bool op(const std::string& name, const std::vector<std::string>& words, X x0, se
         answer = hx(p3(gTitle)) + line();
         gStopping = false;
         return true;
+    } else if (verb == "screen") {
+        BlockImage image;
+        const albw::UiNode4B9A10* const n = makeAlone(x(0), image);
+        blocks = h_ops::print(image);
+        answer = hx(p3(n)) + line();
+        gStopping = false;
+        return true;
+    } else if (verb == "patch") {
+        patch(anim_ops::textOf(words.at(1)), anim_ops::textOf(words.at(2)), x(2));
     } else if (verb == "slot") {
         const bool had = FileSelectScreens::sInstance != nullptr;
         switch (x(0)) {
