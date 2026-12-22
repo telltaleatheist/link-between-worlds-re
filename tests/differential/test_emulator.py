@@ -1,13 +1,13 @@
 """The emulator the original runs in (arm_original.Emulator; docs/testing.md, "Hooks and limits"), on small programs of
 its own: a hook sees all the code it is put on whenever it is added, or adding it is refused; a run that never ends is
-stopped at the same place every time; and no test or tool makes an emulator any other way."""
+stopped at the same place every time; one that ends inside a block leaves the state of its last instruction; and no test or tool makes an emulator any other way."""
 import struct
 
 import arm_original
 import native
 from arm_original import A, Emulator, UC_HOOK_BLOCK, UC_HOOK_CODE, UC_HOOK_MEM_WRITE
 from check import past_emulator, test
-from unicorn import UC_HOOK_MEM_READ
+from unicorn import UC_HOOK_INTR, UC_HOOK_MEM_INVALID, UC_HOOK_MEM_READ, UcError
 
 BASE, END, BUFFER = 0x100000, 0x200000, 0x100800
 NOP, LOOP_DOWN, RET = 0xE1A00000, 0xE2533001, 0xE12FFF1E   # mov r0, r0; subs r3, r3, #1; bx lr
@@ -123,6 +123,87 @@ def limit(c):
             said.append('%s, r0 %d' % (e, o.uc.reg_read(A.UC_ARM_REG_R0)))
     c.check(len(said) == 2 and said[0] == said[1] and 'did not return in 2000000' in said[0] and said[0].endswith('r0 1000000'),
             'a call that never returns: %s' % said)
+
+
+# mov r0, #1; add r0, r0, #2; cmp r0, #3; add r1, r1, #1: registers and flags changed in the block, before what ends it.
+BEFORE = [0xE3A00001, 0xE2800002, 0xE3500003, 0xE2811001]
+AFTER = [0xE2800005, 0xE3500000, RET]   # what must not have run: r0 and the flags again
+BAD, MOVED, SVC = 0x900000, BASE + 0x100, 0xEF000024   # r4: an address with nothing there
+STATE = [A.UC_ARM_REG_R0 + i for i in range(13)] + [A.UC_ARM_REG_SP, A.UC_ARM_REG_LR, A.UC_ARM_REG_CPSR, A.UC_ARM_REG_PC]
+STORES = [0xE5820000, 0xE2800005, 0xE5921004, 0xE5820008]   # str r0, [r2]; add r0, r0, #5; ldr r1, [r2, #4]; str r0, [r2, #8]
+
+
+@test('emulator_faults', sources=[])
+def faults(c):
+    """The state a run leaves when it ends inside a block, and what a hook reads there: the same as with a code hook on
+    every instruction, which keeps the pc by itself. Each from the start of a run, and after a hook has set the pc: an
+    svc's (as a thread switch does), one on an instruction, and each of them after a run of its own, in which a hook moves
+    the pc past an instruction."""
+    passed = []
+    def ended(body, setup, moved, every):
+        uc, log = emulator([NOP] * 0x60), []
+        words = BEFORE + body + AFTER
+        at = MOVED if moved else BASE
+        if moved:
+            uc.mem_write(BASE, struct.pack('<3I', NOP, SVC if 'svc' in moved else NOP, 0xEAFFFFFC))
+            uc.mem_write(BASE + 0x40, struct.pack('<3I', NOP, 0xE2866001, RET))   # add r6, r6, #1: the one moved past
+            uc.hook_add(UC_HOOK_CODE, lambda *_: uc.reg_write(A.UC_ARM_REG_PC, BASE + 0x48), None, BASE + 0x40, BASE + 0x40)
+        uc.mem_write(at, struct.pack('<%dI' % len(words), *words))
+        uc.reg_write(A.UC_ARM_REG_R4, BAD)
+
+        def move(*_):
+            if 'run' in moved:
+                uc.reg_write(A.UC_ARM_REG_LR, END)
+                uc.emu_start(BASE + 0x40, END, count=100)
+                passed.append(uc.reg_read(A.UC_ARM_REG_R6))
+            uc.reg_write(A.UC_ARM_REG_PC, MOVED)
+
+        def interrupt(uc_, number, user):
+            pc = uc.reg_read(A.UC_ARM_REG_PC)
+            log.append((number, pc))
+            if pc == BASE + 8 and moved:
+                move()
+            else:
+                uc.emu_stop()
+        if moved and 'svc' in moved or setup == 'interrupt':
+            uc.hook_add(UC_HOOK_INTR, interrupt)
+        if moved and 'svc' not in moved:
+            uc.hook_add(UC_HOOK_CODE, move, None, BASE + 4, BASE + 4)
+        if setup in (UC_HOOK_MEM_READ, UC_HOOK_MEM_WRITE, UC_HOOK_MEM_INVALID):
+            def memory(uc_, access, address, size, value, user):
+                log.append((access, address, value, [uc.reg_read(r) for r in STATE]))
+                return False
+            uc.hook_add(setup, memory)
+        if setup == 'stop':
+            uc.hook_add(UC_HOOK_MEM_WRITE, lambda *_: uc.emu_stop(), None, BUFFER + 8, BUFFER + 11)
+        if every:
+            uc.hook_add(UC_HOOK_CODE, lambda *_: None)
+        try:
+            uc.emu_start(BASE, END, count=1000)
+            how = 'ended'
+        except UcError as e:
+            how = str(e)
+        return how, [uc.reg_read(r) for r in STATE], log
+    here = 4 * len(BEFORE)
+    for what, body, setup, off in (
+            ('a read', [0xE5945000], None, here), ('a write', [0xE5845000], None, here),
+            ('a byte written', [0xE5C45000], None, here), ('a write with the base changed', [0xE5A45004], None, here),
+            ('a block of words read past the end', [0xE8B800E0], None, here),
+            ('a block of words written past the end', [0xE8A800E0], None, here),
+            ('a jump to nothing', [0xE12FFF14], None, BAD), ('an undefined instruction', [0xE7F000F0], None, here),
+            ('an svc', [SVC], None, here + 4), ('an svc whose handler stops', [SVC], 'interrupt', here + 4),
+            ('an endless loop', [NOP, 0xEAFFFFFD], None, here),
+            ('a stop from a memory hook', STORES, 'stop', here + 12),
+            ('memory writes watched', STORES, UC_HOOK_MEM_WRITE, END), ('memory reads watched', STORES, UC_HOOK_MEM_READ, END),
+            ('a write to nothing watched', [0xE5845000], UC_HOOK_MEM_INVALID, here)):
+        for moved in (None, 'svc', 'hook', 'svc, a run', 'hook, a run'):
+            if what == 'an svc' and moved and 'svc' in moved:   # its handler is there: the case after it
+                continue
+            got, want = ended(body, setup, moved, False), ended(body, setup, moved, True)
+            pc = off if off >= BASE else off + (MOVED if moved else BASE)
+            c.check(got == want and got[1][-1] == pc, '%s%s: %s, pc %x (%x), the state as with every instruction hooked: %s'
+                    % (what, ', the pc set before by ' + moved if moved else '', got[0], got[1][-1], pc, got == want))
+    c.check(passed and not any(passed), 'the runs made from a hook ran what theirs moved the pc past: %s' % passed)
 
 
 @test('emulator_only', sources=[])

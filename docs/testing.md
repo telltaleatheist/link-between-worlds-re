@@ -143,6 +143,12 @@ result.
 Measured on a loop of 6 instructions, on a busy Mac: 66 million instructions a second with Unicorn's count, 2,134 with
 the C hook, 1,743 with no hook. A Python hook on every block gave 17.5.
 
+**A run that ends inside a block leaves the state of the instruction that ended it**, and a memory hook reads the state
+of the instruction it is called for: Unicorn works the pc out when it needs it (`emulator_faults` compares each kind of
+end with a run that has a code hook on every instruction). Its `reg_write` of the pc turns that off up to the next
+stop, which suits a hook inside a block and not an svc's, called between two blocks: after a thread switch, a write to
+nothing would be reported at the start of its block. `Emulator.hook_add` has an svc's hook set the pc another way.
+
 **Translated code also keeps where a run ends.** A run to an address in the middle of a block that ran whole before
 would go past it, so the emulator drops translated code when a run ends somewhere else than the last one.
 

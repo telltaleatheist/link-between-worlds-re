@@ -21,7 +21,8 @@ import struct
 from pathlib import Path
 
 import native
-from unicorn import UC_ARCH_ARM, UC_HOOK_BLOCK, UC_HOOK_CODE, UC_HOOK_MEM_WRITE, UC_MODE_ARM, UcError
+from unicorn import (UC_ARCH_ARM, UC_HOOK_BLOCK, UC_HOOK_CODE, UC_HOOK_INSN_INVALID, UC_HOOK_INTR, UC_HOOK_MEM_WRITE,
+                     UC_MODE_ARM, UcError)
 from unicorn import arm_const as A
 from unicorn.unicorn_py3.arch.arm import UcAArch32
 from unicorn.unicorn_py3.unicorn import uclib
@@ -121,6 +122,8 @@ class Emulator(UcAArch32):
         added would run past it: that code is dropped here. In the middle of a run (from another hook) only the code at
         the hook's address can be, so only two kinds are taken then: a code hook at one address outside the block that is
         running (that block goes on as it is), and a memory-write hook, which translated code asks for itself."""
+        if htype in (UC_HOOK_INTR, UC_HOOK_INSN_INVALID):
+            callback = self._between_blocks(callback)
         if not self._depth:
             handle = super().hook_add(htype, callback, user_data, begin, end, *aux)
             self.ctl_flush_tb()
@@ -136,6 +139,31 @@ class Emulator(UcAArch32):
         if htype == UC_HOOK_CODE:
             self.ctl_remove_cache(begin, begin + 4)
         return handle
+
+
+    def _between_blocks(self, callback):
+        """`callback` of a hook Unicorn calls between two blocks (an svc's), where it may set the pc. Uc.reg_write then also
+        tells Unicorn not to work the pc out at its next stop, which is for a hook inside a block: from here that would
+        hold for a later one, so a write fault, a stop or a memory hook would give a pc left from before. A batch write
+        sets the pc without it."""
+        def hook(uc, *args):
+            depth, pc = self._depth, A.UC_ARM_REG_PC
+
+            def write(reg, value):   # value: ctypes.byref of it
+                if reg != pc or self._depth != depth:   # (deeper: a run made from the callback, with hooks of its own)
+                    return uclib.uc_reg_write(self._uch, reg, value)
+                return uclib.uc_reg_write_batch(self._uch, (ctypes.c_int * 1)(reg),
+                                                (ctypes.c_void_p * 1)(ctypes.addressof(value._obj)), 1)
+            before = self.__dict__.get('_do_reg_write')
+            self._do_reg_write = write
+            try:
+                return callback(uc, *args)
+            finally:
+                if before:
+                    self._do_reg_write = before
+                else:
+                    del self._do_reg_write
+        return hook
 
 
 class Original:
