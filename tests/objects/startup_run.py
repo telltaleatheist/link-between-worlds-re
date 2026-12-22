@@ -192,6 +192,7 @@ NOT_PORTED = [0x0049F6F4,
               0x0057DE24, 0x0057DDE0, 0x0048C5EC, 0x0048A07C, 0x0048C630,   # the 'any' device's slots +0x20, +0x24,
               0x00489CA0,   # +0x2C, +0x30, +0x34 and +0x48 (file_device.cpp)
               0x004EC9F8,   # the root task's slot +0x58 (task_scene.cpp)
+              0x0014B610, 0x0014B788, 0x0014C804,   # the render task's slots +0x58, +0x60 and +0x68 (task_scene.cpp)
               0x0025D9A0,   # the first scene's prepare (scene_tasks.cpp)
               0x00167E48, 0x00167588,   # a text box's words from the message files, and its message set (layout_holder.cpp)
               0x00166CF4, 0x001678B8,   # an animation's shares bound, a "Localize" picture's texture (layout_holder.cpp)
@@ -1217,9 +1218,12 @@ class _Original:
 
     def tree(self, h, out):
         u = self.u32
-        out.append('%s@%x:%x:%x:%x:%x:F%s:U%s:K%x,%s:D%x,%s:%x:%x:%x' % (
-            self.cstr(u(h + 0x14)), h, u(h + 0x1C), u(h + 0x20), u(h + 0x80), u(h + 0x90), self.blocks(h + 0x78),
-            self.blocks(h + 0x88), u(h + 0x30), self.nodes(h + 0x28, 0x38), u(h + 0x48), self.nodes(h + 0x40, 8),
+        if u(h) == startup_render.FRAME_HEAP_VTABLE:   # its two ends: it keeps no list of its blocks
+            own = 'Z%x,%x' % (u(h + 0x74), u(h + 0x78))
+        else:
+            own = '%x:%x:F%s:U%s' % (u(h + 0x80), u(h + 0x90), self.blocks(h + 0x78), self.blocks(h + 0x88))
+        out.append('%s@%x:%x:%x:%s:K%x,%s:D%x,%s:%x:%x:%x' % (
+            self.cstr(u(h + 0x14)), h, u(h + 0x1C), u(h + 0x20), own, u(h + 0x30), self.nodes(h + 0x28, 0x38), u(h + 0x48), self.nodes(h + 0x40, 8),
             u(h + 4), u(h + 0x58), u(h + 0x70)))
         node = u(h + 0x2C)
         while node != h + 0x28:

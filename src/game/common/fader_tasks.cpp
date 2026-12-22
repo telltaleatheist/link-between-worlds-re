@@ -30,6 +30,13 @@ void* makeTask(void* arg) {
     return block ? new (block) T(*a, sead::Heap::address3ds(block)) : nullptr;
 }
 
+// A fader's interface node, from the current heap (0x0010BAB4); null with no room.
+template <class T>
+T* makeNode() {
+    void* const block = sead::allocFromCurrentHeap(T::k3dsSize, sizeof(T));
+    return block ? new (block) T(sead::Heap::address3ds(block)) : nullptr;
+}
+
 }  // namespace
 
 // 0x0037AD48; the name's text is at 0x0037AD90.
@@ -131,23 +138,25 @@ void LoadingFader::executeWipeOpen() {}   // 0x003AA100: bx lr
 // 0x003BCA74; the name's text is at 0x003BCAEC.
 TaskCircleWipeLayout::TaskCircleWipeLayout(const sead::TaskFactoryArg& arg, uint32_t address3ds)
     : FaderTaskBase(makeOf(arg), arg.mgr, "TaskCircleWipe", address3ds, arg.parameter) {
-    if (sead::allocFromCurrentHeap(0x98, 0x98))   // 0x0010BAB4
-        notPorted(0x00462CB0);   // the layout's constructor
-    registerNode(nullptr, 8);   // 0x004B9958: no room for the layout
+    layout = makeNode<WipeNode>();   // 0x00462CB0
+    registerNode(layout, 8);         // 0x004B9958
 }
 
 // 0x003A0528; the name's text is at 0x003A05A4.
 LoadingFaderLayout::LoadingFaderLayout(const sead::TaskFactoryArg& arg, uint32_t address3ds)
     : FaderTaskBase(makeOf(arg), arg.mgr, "LoadingFader", address3ds, arg.parameter) {
-    if (sead::allocFromCurrentHeap(0x8C, 0x8C))   // 0x0010BAB4
-        notPorted(0x0043BDF4);   // the layout's constructor
-    registerNode(nullptr, 8);   // 0x004B9958: no room for the layout
+    layout = makeNode<FaderLoadIconNode>();   // 0x0043BDF4
+    registerNode(layout, 8);                  // 0x004B9958
 }
 
-void* createTask006883B0(void*) {
-    notPorted(0x006883B0);
-    return nullptr;
+// 0x00323C94; the name's text is at 0x00323D24.
+LoadingFaderSteps::LoadingFaderSteps(const sead::TaskFactoryArg& arg, uint32_t address3ds)
+    : FaderTaskBase(makeOf(arg), arg.mgr, "LoadingFader", address3ds, arg.parameter) {
+    layout = makeNode<FaderLoadIconNode>();   // 0x0043BDF4
+    registerNode(layout, 8);                  // 0x004B9958
 }
+
+void* createTask006883B0(void* arg) { return makeTask<LoadingFaderSteps>(arg); }
 void* createTask00688420(void* arg) { return makeTask<TaskCircleWipe>(arg); }
 void* createTask006885D8(void* arg) { return makeTask<TaskCircleWipeLayout>(arg); }
 void* createTask00688490(void* arg) { return makeTask<LoadingFaderLayout>(arg); }

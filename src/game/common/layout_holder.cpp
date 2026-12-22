@@ -17,10 +17,12 @@ constexpr uint32_t kAnim = 0x616E696D;
 // The type information of the game's text box (its slot +0x08), and what 0x001673D0 compares it with.
 constexpr uint32_t kGameTextBoxTypeInfo = 0x0070B880;
 
-// The layouts' names: sead::SafeStrings the static initializers 0x005E4354 (0x00713BA0) and 0x005ECE88 (0x007135E0)
-// make.
+// The layouts' names: sead::SafeStrings the static initializers 0x005E4354 (0x00713BA0), 0x005ECE88 (0x007135E0),
+// 0x005EAE58 (0x00713D50) and 0x005EF9A4 (0x00714208) make.
 const sead::SafeString kHomeButton("Cm_HomeBtnB");
 const sead::SafeString kLoadIcon("Mn_LoadIconT");
+const sead::SafeString kFaderLoadIcon("Cm_LoadIconT");
+const sead::SafeString kWipe("Cm_Wipe");
 
 // What 0x001673D0 passes the build when its caller gives nothing: an object of its stack (vtable 0x006EF5F8) that
 // looks each text box's text up in the message files.
@@ -60,7 +62,7 @@ void LayoutHolder::load(const sead::SafeString& name_, nw::lyt::TextSearcher* se
     name.copy(name_);
     void* const block = sead::allocFromCurrentHeap(nw::lyt::Layout::k3dsSize, sizeof(nw::lyt::GameLayout));
     layout = block ? new (block) nw::lyt::GameLayout() : nullptr;   // cleared, 0x00404C78, then vtable 0x006EE450
-    Ring0070B898& ring = layoutRing(0x001674C4);
+    Ring0070B898& ring = layoutRing(0x001674FC);
     const sead::FormatFixedSafeString<128> path("%s.bflyt", name.cstr());   // 0x00689578
     const nw::lyt::ResPtr res = ring.getResourcePtr(kBlyt, path.cstr(), nullptr, 0x00404738);   // slot +0x0C
     MessageSearcher stack;
@@ -100,7 +102,7 @@ void LayoutHolder::allocAnims(int32_t n) {
 
 // 0x00166C20. FIX (A): with no animations, no layout or no room for the transform, the original goes through null.
 void LayoutHolder::bindAnim(int32_t index, const sead::SafeString& anim, nw::lyt::Group* group) {
-    Ring0070B898& ring = layoutRing(0x00166C38);
+    Ring0070B898& ring = layoutRing(0x00166C94);
     const sead::FormatFixedSafeString<128> path("%s_%s.bflan", name.cstr(), anim.cstr());   // 0x00689578
     const nw::lyt::ResPtr res = ring.getResourcePtr(kAnim, path.cstr(), nullptr, 0x003E6604);   // slot +0x0C
     LayoutAnim* const a = uint32_t(index) < animCount ? &anims[index] : anims;
@@ -149,6 +151,23 @@ void LayoutHolder::localizePicture(nw::lyt::Picture* picture) {
     notPorted(0x001678B8);   // the texture "World/Layout/<language>/<name>00.bflim" loaded and set
 }
 
+// 0x005229AC. FIX (A): with no root pane, the original asks it through null.
+nw::lyt::Pane* LayoutHolder::findPane(const sead::SafeString& name_) const {
+    nw::lyt::Pane* const root = layout->rootPane;
+    if (!root)
+        originalFaults(0x005229CC, "a pane looked for in a layout with no root pane");
+    return root->findPaneByName(name_.cstr(), nullptr, true);   // slot +0x2C
+}
+
+// 0x00167E04
+void LayoutHolder::setVisible(nw::lyt::Pane* pane, bool visible) {
+    if (!pane || ((pane->flags & 1) != 0) == visible)
+        return;
+    pane->flags = uint8_t((pane->flags & 0xFE) | (visible ? 1 : 0));
+    if (visible)
+        m70 |= 2;
+}
+
 LayoutHolder* loadNodeLayout(UiNode4B9A10& node, const sead::SafeString& name, nw::lyt::TextSearcher* searcher) {
     void* const block = sead::allocFromCurrentHeap(LayoutHolder::k3dsSize, sizeof(LayoutHolder));
     LayoutHolder* const holder = block ? new (block) LayoutHolder() : nullptr;   // 0x00168434
@@ -189,6 +208,51 @@ LoadIconNode::LoadIconNode(uint32_t address3ds) : UiNode4B9A10(3, address3ds) {
     m2E = 2;
     m2C = 0;
     m0F = 0;
+}
+
+// 0x0043BDF4
+FaderLoadIconNode::FaderLoadIconNode(uint32_t address3ds) : UiNode4B9A10(3, address3ds) {
+    loadNodeLayout(*this, kFaderLoadIcon, nullptr);   // slot +0x38
+    LayoutHolder* const holder = m1C;
+    holder->allocAnims(3);
+    holder->bindAnim(0, sead::SafeString("Loop"), nullptr);
+    holder->bindAnim(1, sead::SafeString("In"), nullptr);
+    holder->bindAnim(2, sead::SafeString("Out"), nullptr);
+    m7C = holder;
+    m76 = 0;
+    m74 = 0;
+    m28 = holder;
+    m22 = 1;
+    m20 = 0;
+    m34 = holder;
+    m2E = 2;
+    m2C = 0;
+    front = holder->findPane(sead::SafeString("N_Omote_00"));
+    back = holder->findPane(sead::SafeString("N_Ura_00"));
+    frontBack = holder->findPane(sead::SafeString("N_OmoteUra_00"));
+    holder->setVisible(front, false);
+    holder->setVisible(back, false);
+    holder->setVisible(frontBack, true);
+    m0F = 0;
+}
+
+// 0x00462CB0
+WipeNode::WipeNode(uint32_t address3ds) : UiNode4B9A10(3, address3ds) {
+    loadNodeLayout(*this, kWipe, nullptr);   // slot +0x38
+    LayoutHolder* const holder = m1C;
+    holder->allocAnims(2);
+    holder->bindAnim(0, sead::SafeString("In"), nullptr);
+    holder->bindAnim(1, sead::SafeString("Out"), nullptr);
+    m28 = holder;
+    m22 = 0;
+    m20 = 0;
+    m34 = holder;
+    m2E = 1;
+    m2C = 0;
+    m0F = 1;
+    nw::lyt::Pane* const pane = holder->findPane(sead::SafeString("P_Wipe_00"));
+    if (pane && nw::lyt::isDerivedFrom(pane->typeInfo3ds(), 0x00714C94))   // the picture's
+        wipe = static_cast<nw::lyt::Picture*>(pane);
 }
 
 // 0x004B9958. FIX (A): with no singleton, or no node (there was no room), the original goes through null.

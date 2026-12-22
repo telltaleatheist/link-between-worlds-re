@@ -2820,9 +2820,8 @@ RENDER_WAIVE = (
     # not for the table's few words (0x0050515C, 0x00505160). Every case's run makes two root heaps (0x0014BED0).
     [(0x00505148, 'held'), (0x0050516C, 'held'), (0x0050515C, 'failed'), (0x00505160, 'failed'),
      (0x0014BED0, 'failed'), (0x0014BED4, 'held')] +
-    # Past the fader set's tasks (0x0014A168), whose first factory (0x006883B0, not ported) is where both sides stop
-    # once the asset singleton's two cuts answer what it calls that is not ported.
-    _runs(0x0014C088, 0x0014C0AC) +
+    _w('a task with no heap of its own faults at 0x0048BA9C, before the prepare\'s end',
+       (0x0014C09C, 'failed'), (0x0014C0A4, 'failed')) +
     [(0x00504E54, 'held'), (0x00504E64, 'held'), (0x00504E9C, 'failed')] + _runs(0x00504EC0, 0x00504EC0) +
     # The render manager's command list (+0xB8), the only one the ported callers give, is never null; its records,
     # when there is no buffer, are made before it is cleared (with neither, 0x005FF938 faults first).
@@ -2989,25 +2988,24 @@ def render_setup(c):
     # render singleton's constructor reads through null (0x001333E8); with it, the prepare runs through the effect
     # holder's start, JackAll.ptcl's set-up included (0x002E32DC), and the asset singleton (0x00272570) with the
     # post-effect filter's set-up (0x0016CF38) and its color set (0x001B8114), and the light singleton (0x0016B550) with
-    # its two lights (0x0026FCE8, 0x0026F2F4), and start-ups C to H1, to the fader set's first task
-    # (0x006883B0).
+    # its two lights (0x0026FCE8, 0x0026F2F4), and start-ups C to H, to the prepare's end.
     # Without the language's boot record, the message manager's first message file is not found and the original reads
-    # through the null load (0x004AF358; ours stops there too, docs/fixes.md). With it, at that stop what C to F
+    # through the null load (0x004AF358; ours stops there too, docs/fixes.md). With it, what C to H
     # made is compared ('rpwire'): the arguments the prepare gives them (the boot record's index,
     # the group, the fonts' heap) show only in what they made. Of the layout singleton, only its two
     # words (startup_layout compares it whole).
     region = ['bsing 20000 1', 'bcfg 1 1 31 1 0 0', 'brec 0 RegionBoot.szs']
-    cases = [(NORMAL, base + ['rprep'], 'fault@505130'), (NORMAL, ['run', 'rtask 80000 0', 'rprep']),
+    cases = [(NORMAL, base + ['rprep'], 'fault@505130'), (NORMAL, ['run', 'rtask 80000 0', 'rprep'], 'fault@48ba9c'),
              (NORMAL, ['run', 'rtask 200000'] + region + ['rcfg 10', 'rm1c 0', 'rprep'], 'fault@1333e8'),
              (NORMAL, ['run', 'rtask 200000'] + region + ['rcfg 10', 'rm1c 1', 'rprep'], 'fault@4af358'),
              # with the language's boot record (1), as start-up D's message files need: in a task heap of 0x200000 the
              # fonts' first file finds no room (0x0013B34C); in one of 0x400000, with the task's instance made as the
-             # root's callback makes it before the prepare (the pause menu reads it), it reaches that stop
+             # root's callback makes it before the prepare (the pause menu reads it), it runs to its end
              (NORMAL, ['run', 'rtask 200000'] + region + ['brec 1 LanguageBoot.szs', 'rcfg 10', 'rm1c 1', 'rpwire'],
               'fault@13b34c'),
              (NORMAL, ['run', 'rtask 400000'] + region + ['brec 1 LanguageBoot.szs', 'rcfg 10', 'rm1c 1', 'rinst',
                                                            'rpwire'],
-              'notported@6883b0')]
+              None)]
     cases += [(NORMAL, base + ['rfill %x' % k, 'rprep']) for k in range(0, 0xC00, 0x40)]
     cases += [(NORMAL, base + ['rmk', 'rmk', 'rvp 6 1', 'rvp 9 0', 'rvp 6 0', 'rvp 9 1'])]
     cases += [(NORMAL, base + ['rpos %x' % p, 'rmk', 'rvp 6 0', 'rvp 9 1']) for p in range(0, 9)]
@@ -3339,8 +3337,8 @@ H_WAIVE = (
     _w('0x003AA5D0 makes its six states\' tables with the count a constant (6): the loops\' counts are never 0 or odd',
        (0x003AA68C, 'held'), (0x003AA698, 'failed'), (0x003AA6B0, 'held'), (0x003AA6E8, 'held'),
        *[(a, 'run') for a in range(0x003AA69C, 0x003AA6AC, 4)]) +
-    _w('the circle wipe\'s and the loading fader\'s returns come after their layouts, stops until H2 (ALBW-276); with no '
-       'room for the layout, both fault in 0x004B9958',
+    _w('the circle wipe\'s and the loading fader\'s returns come after their nodes, which need the interface: '
+       'startup_layout_faders runs them; with no room for the node, both fault in 0x004B9958',
        *[(a, 'run') for a in (0x003BCAE0, 0x003BCAE4, 0x003BCAE8, 0x003A0598, 0x003A059C, 0x003A05A0)]))
 # The 3DS sizes of the tasks factories 1 to 14 make.
 H_TASK_SIZES = (0x1EC, 0x1F0, 0x2D8, 0x320, 0x208, 0x208, 0x1F0, 0x1F0, 0x1F0, 0x1F0, 0x210, 0x1EC, 0x2FC, 0x2D4)
@@ -3403,7 +3401,7 @@ def h_slots(c):
     7, 0x10 and 0xA, the node got for each kind, the screens of kinds 2 to 4 both ways); and the method tree's attach
     for every kind, kinds 2 to 4 for each screen (put at the front, 0x00490AB8).
     Each answer gives every node's links, lock and pause flag."""
-    made = [1] + list(range(4, 15))   # factories 2 and 3 stop at their layouts (H2)
+    made = [1] + list(range(4, 15))   # 0, 2 and 3 need the interface: startup_layout_faders
     cases = [(NORMAL, H_SLOT_BASE + ['rfmk %x' % i, 'rent']) for i in made]
     cases.append((NORMAL, H_SLOT_BASE + ['rfmk 6', 'rent', 'rfmk 7', 'rent', 'rfmk 8', 'rent']))
     fader = ['rfs 3c', 'rfs 40', 'rfs 10 1', 'rfs 14 1', 'rfs 10 0', 'rfs 14 0', 'rfs 50 0', 'rfs 50 1', 'rfs 50 2',
@@ -3571,7 +3569,7 @@ FADER_SET_WAIVE = ()
 @test('startup_fader_set', sources=startup_run.SOURCES + ME)
 def fader_set(c):
     """A fader of the set made ready (0x0014A354), against the original after main, the run and a task's heap
-    (tests/objects/startup_fade.py): each of the 15 (FaderNone standing in for the three whose layouts are not ported),
+    (tests/objects/startup_fade.py): each of the 15 (FaderNone standing in for the three with layouts, startup_layout_faders'),
     with its class's steps, twice; with each of them busy in turn; with the set's list empty, not empty and below 0; and
     the framework's +0x168 with bits set and none; and the loading fader's handler for its last state (0x003AA100)."""
     b = H_SLOT_BASE + ['bsing 20000 1', 'rm1c 1', 'fset']
@@ -4153,9 +4151,8 @@ ROOT_PREPARE_FUNCTIONS = [(0x004ECA48, 0x004ECD48 - 0x004ECA48), (0x0048E670, 16
 ROOT_PREPARE_BASE = ['run', 'ihook', 'rcfg 0', 'bcfgset 1 1 31 1 0 0', 'bcoinset 0 5 0 4', 'popen 3 1 6000001 7 1 1 0 0',
                      'aopen 1 1 1 100 80 200 300 40 180 1']
 ROOT_PREPARE_CASES = [
-    # The whole prepare, run by the Prepare Thread once the first task's state has it start: it stops in TaskRender's
-    # prepare, at the fader set's first task (0x006883B0, not ported).
-    (ROOT_PREPARE_BASE + ['bcalc', 'bcalc', 'acalc', 'lsleep 1'], 'notported@6883b0'),
+    # The whole prepare, run by the Prepare Thread once the first task's state has it start, TaskRender's prepare in it.
+    (ROOT_PREPARE_BASE + ['bcalc', 'bcalc', 'acalc', 'lsleep 1'], None),
     # A test-only cut: 'rpskip' skips the call that makes TaskRender (0x004ECCAC) on both sides, so the rest of the
     # prepare runs (the primitive renderer, adjustAllHeaps and +0x10C); the next calc enters the root task (its slots)
     # and faults asking for the first scene (0x0014ADB4): no render task, so no fader set.
@@ -4167,8 +4164,6 @@ ROOT_FRAMEWORK = 'the task manager\'s framework is always set, and always the Ap
 ROOT_SOUND = 'the sound system\'s singleton is made by main before the run (0x0058806C faults when it is not)'
 ROOT_HEAPS = ('the root task has two heaps (main\'s two root heaps): its count is never 0 or 1, so every heap entry is '
               'adjusted and entry 1 gets heap 1')
-ROOT_RENDER = ('the render task is never compared through its type check: the whole prepare stops inside making it '
-               '(at the fader set\'s first task, 0x006883B0), and the test-only cut returns none')
 ROOT_NONE = ('the input task\'s request always makes its task (the heap has room), and Singleton00716638 is made once, in a '
              'heap with room')
 ROOT_ATTACH = ('a task asking for its own place (+0x61) or with no parent, and pausing (0x0048D02C), are not ported: every '
@@ -4181,7 +4176,6 @@ ROOT_PREPARE_WAIVE = (_w(ROOT_GUARD, (0x004ECA68, 'held'), (0x004ECA78, 'held'),
                       + _w(ROOT_SOUND, (0x004ECB90, 'held'))
                       + _w(ROOT_HEAPS, (0x004ECC40, 'failed'), (0x004ECC44, 'held'), (0x004ECC74, 'failed'),
                            (0x004ECC78, 'held'), (0x004ECC80, 'failed'))
-                      + _w(ROOT_RENDER, (0x004ECCF4, 'failed'), *[(a, 'run') for a in range(0x004ECCF8, 0x004ECD08, 4)])
                       + _w(ROOT_NONE, (0x0048E7B0, 'held'), (0x0048C1B0, 'held'), (0x0048C1C8, 'held'))
                       + _w(ROOT_ATTACH, (0x0048CF98, 'failed'), (0x0048CFA0, 'failed'), (0x0048D028, 'failed'))
                       + _w(SCENE_PAUSE, (0x0048D070, 'held'))
@@ -4191,8 +4185,8 @@ ROOT_PREPARE_WAIVE = (_w(ROOT_GUARD, (0x004ECA68, 'held'), (0x004ECA78, 'held'),
 @test('startup_root_prepare', sources=startup_run.SOURCES + ME)
 def root_prepare(c):
     """The root task's prepare (0x004ECA48) run by the Prepare Thread after main and the run, against the original:
-    the input task, the audio task and the engine made, the boot archives' records, then TaskRender's request, to the
-    stop inside its prepare; and, with the test-only cut that skips making TaskRender, the primitive renderer read from
+    the input task, the audio task and the engine made, the boot archives' records, then TaskRender's request and
+    its prepare, to the end; and, with the test-only cut that skips making TaskRender, the primitive renderer read from
     the player's dump, the heaps adjusted and +0x10C. The run's blocks, the calls and the heap trees are compared after
     every operation."""
     startup_run.run(c, 'startup_root_prepare', [(NORMAL, ops, stop) for ops, stop in ROOT_PREPARE_CASES],

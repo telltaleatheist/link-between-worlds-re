@@ -17,7 +17,9 @@ detaches, n the event it is told of (+0x38) with its kind, s the step it is told
   'fempty'           the pool's free requests lost
   'fcl i'            task i's calc with the manager's lock held by another thread: whether the lock is as it was, first
   'fpool n'          the count of the pool's requests set to n
-  'fset'             the fader set made (0x0014A250) and filled from its table, FaderNone where the class is not ported
+  'fset r'           the fader set made (0x0014A250) and filled from its table; with no r, FaderNone in place of the three
+                     faders with layouts, which need the game's interface set up ('rgui 0 1')
+  'ftake i'          the set's task i numbered with the made ones; its own slots' calls are not logged
   'fsbusy i v'       its task i's +0x1E9 set to v; 'fsnone i': that place emptied; 'fslist n': its list's count
   'fsgo i v'         0x0014A354 for task i, the framework's +0x168 set to v first: what it gives, that word and every
                      task's three steps
@@ -29,7 +31,7 @@ import struct
 
 import startup_scene
 
-OPS = ('fk', 'fs', 'fo', 'ff', 'f60', 'fc', 'fr', 'fb', 'fst', 'fdrop', 'fhand', 'fslot', 'fempty', 'fcl', 'fpool', 'fset', 'fsbusy', 'fsnone', 'fslist', 'fsgo')
+OPS = ('fk', 'fs', 'fo', 'ff', 'f60', 'fc', 'fr', 'fb', 'fst', 'fdrop', 'fhand', 'fslot', 'fempty', 'fcl', 'fpool', 'fset', 'ftake', 'fsbusy', 'fsnone', 'fslist', 'fsgo')
 FRAMEWORK_SCENE = 0x168
 FACTORY_NONE, FADER_TABLE = 0x0068828C, 0x00796774
 CREATE, REQUEST, BEFORE, STATE, CALC = 0x0049D4A8, 0x0049DBDC, 0x0049D1E8, 0x0049DA04, 0x0048DD08
@@ -47,12 +49,12 @@ SLOTS = {0x0048E0B0: ('p', 'r'), 0x0025D858: ('d', 'r'), 0x0049FA68: ('x', ''), 
 class FadeOps:
     def __init__(self, render):
         self.r, self.o = render, render.orig
-        self.made, self.dead, self.hooks, self.touch = [], [], [], {}
+        self.made, self.dead, self.hooks, self.touch, self.quiet = [], [], [], {}, set()
 
     def close(self):
         for h in self.hooks:
             self.o.uc.hook_del(h)
-        self.made, self.dead, self.hooks, self.touch = [], [], [], {}
+        self.made, self.dead, self.hooks, self.touch, self.quiet = [], [], [], {}, set()
 
     def _install(self):
         from unicorn import UC_HOOK_CODE
@@ -61,7 +63,7 @@ class FadeOps:
         def called(uc, pc, size, user):
             t, a = o.reg(0), o.reg(1)
             i = self.index(t)
-            if i in ('-', '?'):
+            if i in ('-', '?') or t in self.quiet:
                 return
             letter, how = SLOTS[pc]
             v = {'': '', 'r': '%x' % a}.get(how)
@@ -222,10 +224,12 @@ class FadeOps:
             o.put(o.u32(tm + 0x8C) + 8, x(0))
             return '-'
         if kind == 'fset':
+            real = words and x(0)
+
             def make():
                 s = o.call(MAKE_SET, [0], budget=BUDGET)
                 for i in range(15):
-                    factory = FACTORY_NONE if i in STAND_INS else o.u32(FADER_TABLE + 8 * i + 4)
+                    factory = FACTORY_NONE if i in STAND_INS and not real else o.u32(FADER_TABLE + 8 * i + 4)
                     o.o.write(startup_scene.MAKE, struct.pack('<6I', self.r.heap, 0, 0, 0, 0, 0))
                     o.o.write(startup_scene.CTX, struct.pack('<3I', startup_scene.MAKE, tm, 0x1234))
                     o.put(s + 0x10 + 4 * i, o.call(factory, [startup_scene.CTX], budget=BUDGET))
@@ -233,6 +237,11 @@ class FadeOps:
             s, _ = self.r._in_heap(make)
             return ','.join('%x' % o.u32(s + 0x10 + 4 * i) for i in range(15))
         s = o.u32(FADERS)
+        if kind == 'ftake':
+            t = o.u32(s + 0x10 + 4 * x(0))
+            self.quiet.add(t)
+            self._made(t)
+            return '-'
         if kind == 'fsbusy':
             o.o.write(o.u32(s + 0x10 + 4 * x(0)) + 0x1E9, bytes([x(1)]))
             return '-'

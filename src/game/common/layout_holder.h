@@ -52,6 +52,11 @@ public:
     // 0x001677CC: a picture whose user name is "Localize" given the texture of the player's language.
     void localizePicture(nw::lyt::Picture* picture);
 
+    // 0x005229AC: the first pane named `name`, from the layout's root down; null when none.
+    nw::lyt::Pane* findPane(const sead::SafeString& name_) const;
+    // 0x00167E04: `pane` (nothing when null) shown or hidden; one that was hidden and is shown sets +0x70's bit 1.
+    void setVisible(nw::lyt::Pane* pane, bool visible);
+
     nw::lyt::GameLayout* layout = nullptr;   // +0x00: null when there was no room
     uint32_t m04 = 0;                        // +0x04
     uint32_t animCount = 0;                  // +0x08
@@ -85,6 +90,33 @@ struct LoadIconNode : UiNode4B9A10 {
     uint16_t m76 = 0xFFFF;                   // +0x76: then 0
     float m78 = 0.0f;                        // +0x78
     LayoutHolder* m7C = nullptr;             // +0x7C
+};
+
+// A fader's loading icon's node (0x8C bytes; 0x0043BDF4, vtable 0x006F162C, its disposer's 0x006F1680): Cm_LoadIconT,
+// its animations Loop, In and Out, and the panes of its three pictures, the third alone shown.
+struct FaderLoadIconNode : UiNode4B9A10 {
+    static constexpr uint32_t k3dsSize = 0x8C;
+    explicit FaderLoadIconNode(uint32_t address3ds);
+
+    uint16_t m74 = 0;                        // +0x74
+    uint16_t m76 = 0xFFFF;                   // +0x76: then 0
+    float m78 = 0.0f;                        // +0x78
+    LayoutHolder* m7C = nullptr;             // +0x7C
+    nw::lyt::Pane* front = nullptr;          // +0x80: N_Omote_00
+    nw::lyt::Pane* back = nullptr;           // +0x84: N_Ura_00
+    nw::lyt::Pane* frontBack = nullptr;      // +0x88: N_OmoteUra_00
+};
+
+// The circle wipe's node (0x98 bytes; 0x00462CB0, vtable 0x006F24C8, its disposer's 0x006F251C): Cm_Wipe, its
+// animations In and Out, and its picture P_Wipe_00.
+struct WipeNode : UiNode4B9A10 {
+    static constexpr uint32_t k3dsSize = 0x98;
+    explicit WipeNode(uint32_t address3ds);
+
+    float m74 = 0.0f, m78 = 0.0f, m7C = 0.0f;   // +0x74
+    uint8_t m80 = 0, m81 = 0, m82 = 1;          // +0x80
+    // +0x83 to +0x93 are left as the heap had them.
+    nw::lyt::Picture* wipe = nullptr;           // +0x94: null when the pane named is no picture
 };
 
 // 0x004B9958: `node` put in the singleton's list of nodes (0x0012ED04), its +0x68 set to `order`.

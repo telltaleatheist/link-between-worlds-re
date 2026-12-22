@@ -244,10 +244,16 @@ ENGINE, THREAD_MGR = 0x00712468, 0x00715430
 SINGLETON_GLOBALS = [(0x0070B934, 0xC), (0x0070B960, 8), (0x00714A68, 1), (0x0079D13C, 0x20)]
 BX_LR = 0xE12FFF1E
 FACTORY, PREPARE = 0x0068821C, 0x0014BDE0
+# In the manager's createTask, before it fills the new task's heaps: their array is at sp + 0x18
+MAKE_TASK_HEAPS = 0x0049D4C4
 # 'rpwire': where the prepare's start-up C to F calls return; the first (the light singleton's) starts the count
 WIRE_RETURNS = (0x0014BF2C, 0x0014BF38, 0x0014BF58, 0x0014BF7C, 0x0014BF88, 0x0014BF94, 0x0014BFA0, 0x0014BFAC,
-                0x0014BFB8, 0x0014BFD0, 0x0014BFDC, 0x0014BFE8, 0x0014BFF4)
+                0x0014BFB8, 0x0014BFD0, 0x0014BFDC, 0x0014BFE8, 0x0014BFF4,
+                # start-ups G-b and H: the layout singleton's set-up; the interface object's; the singleton at 0x0070A500
+                # set up; the capture heap; the fader set; its tasks
+                0x0014C000, 0x0014C018, 0x0014C03C, 0x0014C068, 0x0014C074, 0x0014C088)
 PREPARE_BUDGET = 2_000_000_000
+FRAME_HEAP_VTABLE = 0x006F7D40
 # 'rstart': the render singleton's three instance words; 'rdpj': 0x00493EE0 and the matrix it is given
 START_WORDS = (0x2BE4, 0x2C2C, 0x2C30)
 DIRECT_SET = 0x00493EE0
@@ -290,7 +296,8 @@ GAME_UI, MAKE_GAME_UI, SET_UP_GAME_UI = 0x0070B800, 0x0012DF9C, 0x0012D18C
 # 0x0012D18C's static initializers: the cameras' angle (0x0070B808), the two layouts' names (0x00713BA0, 0x007135E0) and
 # the type information of the pane, the picture, the bounding box, the part and 0x00714CA0 (0x00714C8C, 0x00714C94,
 # 0x00714C6C, 0x00714C90, 0x00714CA0), each pane kind's parent read in the walk over the layout's panes
-SET_UP_INITS = [0x005A5A38, 0x005E4354, 0x005ECE88, 0x0059F778, 0x005AEB54, 0x005B9410, 0x005A3984, 0x005A851C]
+SET_UP_INITS = [0x005A5A38, 0x005E4354, 0x005ECE88, 0x0059F778, 0x005AEB54, 0x005B9410, 0x005A3984, 0x005A851C,
+                0x005EAE58, 0x005EF9A4]   # the faders' layouts' names, "Cm_LoadIconT" and "Cm_Wipe"
 MAKE_HOLDER_74, LOAD_LAYOUT, ALLOC_ANIMS, BIND_ANIM = 0x00168434, 0x001673D0, 0x0016773C, 0x00166C20   # 'rlhold'
 LOCALIZE_GUARD = 0x0070B8B0   # the guard of 0x001677CC's static "Localize" (the SafeString after it)
 ACTOR_NAMES_INIT, ACTOR_NAMES, ACTOR_MODELS = 0x005D0FF8, 0x00729028, 0x00707C80
@@ -301,7 +308,6 @@ MESSAGES, MAKE_MESSAGES = 0x0070D7D0, 0x004AE0E0
 READ_PROJECT, READ_TEXT = 0x00490724, 0x00490988
 PROJECT_VTABLE, TEXT_VTABLE = 0x006F5920, 0x006F4F10
 TREE_INSERT, TREE_FIND, NODE_VTABLES, SAFE_STRING = 0x00687F18, 0x0069149C, (0x006F4F5C, 0x006F4F48), 0x006F5988
-FRAME_HEAP_VTABLE = 0x006F7D40
 SHAPES_INIT, SHAPE_NAMES, SHAPES_INIT_WORDS = 0x005CDBA8, 0x0074F7E8, 0x0070BCE0
 PROFILES, MAKE_PROFILE, LOAD_GROUP, LOAD_MODELS = 0x00727C28, 0x0019B51C, 0x002610A0, 0x0019B064
 INIT_TABLE, INIT_TABLE_END = 0x006FD2C0, 0x006FE5F8   # the static initializers, each entry its address plus its word
@@ -381,10 +387,7 @@ UPLOAD_GPU, UPLOAD_END = 0x00504F4C, 0x0050505C
 STOPS = [0x00387E0C, 0x00387D10, 0x00300780, 0x0030059C, 0x00270920, 0x00272DC0, 0x0016B880,
          0x00232F40,
          # the lights' state handlers not ported (light_ctrl.cpp)
-         0x0026F81C, 0x0026F550, 0x0026FCC0, 0x0026F67C, 0x0026F8A4, 0x0026F654,
-         # start-up H1's calls into the layouts (H2, ALBW-276): the layout task's factory, and the circle wipe's and the
-         # loading fader's layouts
-         0x006883B0, 0x00462CB0, 0x0043BDF4]
+         0x0026F81C, 0x0026F550, 0x0026FCC0, 0x0026F67C, 0x0026F8A4, 0x0026F654]
 LIGHT_HANDLERS = [0x0026F4D8, 0x0026F788, 0x0026F8D0]   # 'rlstate': executeSleep, enterLoop, enterFadeOut
 # Start-up H1: the singleton at 0x0070A500 (its maker and set-up), the light names' guard, the fader set and its table
 OBJ70A, MAKE_70A, SET_UP_70A, LIGHT_NAMES_GUARD = 0x0070A500, 0x004C8E10, 0x004C870C, 0x00709E18
@@ -741,7 +744,12 @@ class RenderOps:
                 if b > end:
                     self.watch.written.difference_update(range(end, b))
                 end = max(end, b + n)
+
+        def clear(uc, pc, size, user):   # the task's heaps past the root heaps' count: the stack's leftovers, ours are 0
+            o.o.write(uc.reg_read(o.A.UC_ARM_REG_SP) + 0x18, bytes(0x10))
         hooks = [o.uc.hook_add(UC_HOOK_CODE, at, None, a, a) for a in WIRE_RETURNS]
+        hooks.append(o.uc.hook_add(UC_HOOK_CODE, clear, None, MAKE_TASK_HEAPS, MAKE_TASK_HEAPS))
+        logged = len(o.calls)
         self.watch.clear()
         self.watch.start()
         try:
@@ -773,9 +781,33 @@ class RenderOps:
         lines.append(self._line(*self._font_pieces([0, 0])))
         lines.append(self._line(*self._single_pieces('rpause', had[PAUSE], get(0x0014BFDC))))
         lines.append(self._line(*self._single_pieces('r850', had[OBJ850], get(0x0014BFE8))))
-        # the layout singleton's set-up is half done at the stop: its two words only
         lines.append(self._whole([(OBJ898, 8)]))
+        # start-ups G-b and H; the GPU memory blocks from the graphics allocator are the state line's
+        gpu = {int(c.split('=')[1], 16) for c in o.calls[logged:] if c.startswith('a') and '=' in c}
+        heaps = startup_sound.heaps(o.u32, self.roots)   # each fader's own: the heap tree compares them
+        pieces = [b for a in (0x0014C018, 0x0014C03C, 0x0014C074, 0x0014C088) for b in get(a)
+                  if b[0] not in gpu and not any(b[0] <= h < b[0] + b[1] for h in heaps)]
+        answer.append(self._name_lists(o.u32(OBJ70A)))   # first: its names' words are left out of the line
+        lay = o.u32(OBJ898)
+        if lay and o.u32(lay + 0x10):   # what the loading icon's archive wrote in it; startup_layout compares the rest
+            keep = {lay + k + i for k in (0x10, 0xAC, 0x64, 0x6C) for i in range(4)}
+            self.watch.written.difference_update(set(range(lay, lay + 0x170)) - keep)
+            pieces.append((lay, 0x170))
+        lines.append(self._line(pieces, [(g, 8) for g in (GAME_UI, OBJ70A, FADERS)]))
         return stop, ' '.join(answer), ' '.join(x for x in lines if x)
+
+    def _name_lists(self, inst):
+        """The six name lists of the singleton at 0x0070A500 (at `inst`; none for 0) as text: their words are the texts'
+        addresses, which ours cannot give."""
+        o, out = self.orig, ''
+        for off in (0x14, 0x18, 0x1C, 0x20, 0x34, 0x38) if inst else ():
+            out += ';'
+            lst = o.u32(inst + off)
+            pairs = o.u32(lst + 8) if lst else 0
+            for i in range(o.u32(lst + 4) if pairs else 0):
+                out += o.cstr(o.u32(pairs + 8 * i)) + ','
+                self.watch.written.difference_update(range(pairs + 8 * i, pairs + 8 * i + 4))
+        return out
 
     def _whole(self, pieces):
         o = self.orig
@@ -1173,7 +1205,7 @@ class RenderOps:
             stop, answer, blocks = self._wire()
             if stop is None:
                 o.bl = blocks
-                return '- ' + answer, [], False
+                return '- ' + answer, [o.u32(self._tm() + 0x74)], False
             o.stop_line = (stop + ' ' + answer, blocks)   # startup_run.run: the stop's own line
             raise self.fault(stop)
         if kind == 'rprep':
@@ -2054,15 +2086,7 @@ class RenderOps:
             got, made = self._in_heap(make)
             answer = '%x' % got
             inst = o.u32(OBJ70A)
-            if inst:
-                # the six lists' names as text: their words are the texts' addresses, which ours cannot give
-                for off in (0x14, 0x18, 0x1C, 0x20, 0x34, 0x38):
-                    answer += ';'
-                    lst = o.u32(inst + off)
-                    pairs = o.u32(lst + 8) if lst else 0
-                    for i in range(o.u32(lst + 4) if pairs else 0):
-                        answer += o.cstr(o.u32(pairs + 8 * i)) + ','
-                        self.watch.written.difference_update(range(pairs + 8 * i, pairs + 8 * i + 4))
+            answer += self._name_lists(inst)
             whole = [(OBJ70A, 8)] + ([(LIGHT_NAMES_GUARD, 4)] if not guard and o.u32(LIGHT_NAMES_GUARD) else [])
             o.bl = self._line(made + ([(had, 0x29C)] if had else []), whole)
             return answer, [], False

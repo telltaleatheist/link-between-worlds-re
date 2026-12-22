@@ -32,6 +32,7 @@
 #include "game/sead/task_scene.h"
 #include "game_ui_image.h"
 #include "gfx_image.h"
+#include "layout_image.h"
 #include "sound_image.h"
 #include "tasks_image.h"
 
@@ -365,6 +366,26 @@ inline void faderTask(BlockImage& img, const sead::Task* task) {
         captureFader(img, w, *t);
         stateMachine(img, w.sub(0x210), t->state);
         gfx_image::renderStateAt(img, w.sub(0x234), t->renderState);
+    } else if (auto* t = dynamic_cast<const TaskCircleWipeLayout*>(task)) {
+        W w = writeSeadTask(img, *t, 0x006E9F50, 0x003BCAEC);
+        w.u32(0x1EC, p3(t->layout));
+        if (t->layout)
+            game_ui_image::wipeNode(img, *t->layout);
+    } else if (auto* t = dynamic_cast<const LoadingFaderLayout*>(task)) {
+        W w = writeSeadTask(img, *t, 0x006E80B0, 0x003A05A4);
+        w.u32(0x1EC, p3(t->layout));
+        gfx_image::renderStateAt(img, w.sub(0x1F0), t->renderState);
+        if (t->layout)
+            game_ui_image::faderLoadIconNode(img, *t->layout);
+    } else if (auto* t = dynamic_cast<const LoadingFaderSteps*>(task)) {
+        W w = writeSeadTask(img, *t, 0x006E0AA8, 0x00323D24);
+        w.u32(0x1EC, p3(t->layout));
+        gfx_image::renderStateAt(img, w.sub(0x1F0), t->renderState);
+        w.u32(0x2D8, uint32_t(t->out));
+        w.u32(0x2DC, uint32_t(t->wait));
+        w.u32(0x2E0, uint32_t(t->in));
+        if (t->layout)
+            game_ui_image::faderLoadIconNode(img, *t->layout);
     } else if (auto* t = dynamic_cast<const LoadingFaderBattleOut*>(task)) {
         W w = writeSeadTask(img, *t, 0x006E9EC4, 0x003BC8D4);
         captureFader(img, w, *t);
@@ -471,6 +492,41 @@ inline std::string startLine() {
 
 inline albw::display::RenderViewport*& taskViewport(sead::TaskRender* task, uint32_t w) {
     return w ? task->m1B4 : task->m1B0;
+}
+
+// 'rpwire': what the prepare's start-up G-b and H calls made, read as 'rgui 0 1', 'r70a', 'rfaders' and 'rfmk' read a new
+// one; the name lists' names are the answer's.
+inline std::string wireBlocks(std::string& answer) {
+    BlockImage image;
+    if (const albw::Object70B800* o = albw::Object70B800::sInstance)
+        game_ui_image::singleton(image, *o);
+    if (const albw::Object70B898* lay = albw::Object70B898::sInstance; lay && lay->archives[0])
+        layout_image::archiveLoad(image, *lay, 0, 1, true);   // the loading icon's, the ring's second
+    game_ui_image::globals(image, true, false, false);
+    answer += " ";
+    if (const albw::Object70A500* o = albw::Object70A500::sInstance) {
+        object70A500(image, *o);
+        if (o->pool40) {
+            object70A500SetUp(image, *o);
+            answer += names(*o);
+        }
+    }
+    e_image::words<albw::Object70A500>(image, 0x0070A500);
+    if (const albw::FaderSet* s = albw::FaderSet::sInstance) {
+        faderSet(image, *s);
+        for (const sead::TaskBase* t : s->tasks)
+            if (t)
+                faderTask(image, static_cast<const sead::Task*>(t));
+        // what a task's place in the manager's lists points at: the lists' heads and the tasks beside it
+        if (const sead::TaskMgr* tm = s->tasks[0] ? s->tasks[0]->taskMgr : nullptr)
+            for (uint32_t i = 0; i < 6; ++i) {
+                image.name(&tm->lists[i], p3(tm) + 0x2C + 12 * i);
+                for (const sead::ListNode* n = tm->lists[i].front(); n != tm->lists[i].end(); n = n->next)
+                    image.name(n, p3(static_cast<const sead::TListNode<sead::TaskBase>*>(n)->data) + 0x34);
+            }
+    }
+    e_image::words<albw::FaderSet>(image, 0x00712450);
+    return print(image);
 }
 
 template <class X>

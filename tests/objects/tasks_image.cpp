@@ -49,6 +49,13 @@ uint32_t factoryAddr(void* (*f)(void*)) {
         return 0x0068821C;
     if (f == albw::createTaskRoot)
         return 0x00103C10;
+    // the fader set's, by their place in its table (0x00796774)
+    static const uint32_t kFaders[] = {0x006883B0, 0x00688420, 0x006885D8, 0x00688490, 0x006884C8,
+                                       0x00688648, 0x00688690, 0x00688500, 0x00688700, 0x00688610,
+                                       0x00688738, 0x00688538, 0x0068828C, 0x006885A0, 0x006883E8};
+    for (int i = 0; i < albw::FaderSet::kTasks; ++i)
+        if (f == albw::kFaderFactories[i])
+            return kFaders[i];
     return 1;
 }
 uint32_t objectAddr(const sead::IDisposer* d) { return d ? d->objectAddress3ds : 0; }
@@ -615,6 +622,9 @@ void writeRun(BlockImage& img, const sead::Framework105C64& fw) {
                                     static_cast<const sead::TaskBase*>(sead::AudioTask::sInstance)})
         if (t)
             img.name(&t->mgrNode, sead::Heap::address3ds(t) + 0x34);
+    for (const sead::ListImpl& list : tm->lists)   // and the render task and its faders
+        for (const sead::ListNode* n = list.front(); n != list.end(); n = n->next)
+            img.name(n, sead::Heap::address3ds(static_cast<const sead::TListNode<sead::TaskBase>*>(n)->data) + 0x34);
 
     // The framework's three words.
     {

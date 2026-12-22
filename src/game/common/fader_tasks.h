@@ -13,6 +13,11 @@
 #include "game/sead/task.h"
 
 namespace albw {
+struct FaderLoadIconNode;
+struct WipeNode;
+}  // namespace albw
+
+namespace albw {
 
 // What the 14 classes share past sead::Task: no draw node to pause, attach or detach (0x0025D858, 0x0025D84C,
 // 0x0025D850, each `bx lr`).
@@ -158,30 +163,40 @@ public:
     display::RenderStateObject renderState;   // +0x234
 };
 
-// "TaskCircleWipe" (0x1F0 bytes, vtable 0x006E9F50; 0x003BCA74): a layout (0x98 bytes from the current heap, built by
-// 0x00462CB0), which is not ported and stops the program.
+// "TaskCircleWipe" (0x1F0 bytes, vtable 0x006E9F50; 0x003BCA74): the circle wipe's node, from the current heap.
 class TaskCircleWipeLayout : public FaderTaskBase {
 public:
     static constexpr uint32_t k3dsSize = 0x1F0;
     TaskCircleWipeLayout(const sead::TaskFactoryArg& arg, uint32_t address3ds);
     void reset() override { setSteps(0x55, 2, 0xF); }   // 0x003BC9A4
-    void* layout = nullptr;   // +0x1EC
+    WipeNode* layout = nullptr;   // +0x1EC
 };
 
-// "LoadingFader" (0x2D8 bytes, vtable 0x006E80B0; 0x003A0528): a default render state, then a layout (0x0043BDF4),
-// which is not ported and stops the program.
+// "LoadingFader" (0x2D8 bytes, vtable 0x006E80B0; 0x003A0528): a default render state and a loading icon's node, from
+// the current heap.
 class LoadingFaderLayout : public FaderTaskBase {
 public:
     static constexpr uint32_t k3dsSize = 0x2D8;
     LoadingFaderLayout(const sead::TaskFactoryArg& arg, uint32_t address3ds);
     void reset() override { setSteps(0x28, 2, 0x1E); }   // 0x003A0454
-    void* layout = nullptr;                   // +0x1EC
+    FaderLoadIconNode* layout = nullptr;      // +0x1EC
     display::RenderStateObject renderState;   // +0x1F0
+};
+
+// "LoadingFader" (0x2E4 bytes, vtable 0x006E0AA8; 0x00323C94): as the last, its steps its own.
+class LoadingFaderSteps : public FaderTaskBase {
+public:
+    static constexpr uint32_t k3dsSize = 0x2E4;
+    LoadingFaderSteps(const sead::TaskFactoryArg& arg, uint32_t address3ds);
+    void reset() override { setSteps(out, wait, in); }   // 0x00323BF0
+    FaderLoadIconNode* layout = nullptr;      // +0x1EC
+    display::RenderStateObject renderState;   // +0x1F0
+    int32_t out = 0x28, wait = 0x78, in = 0x1E;   // +0x2D8
 };
 
 // The factories (`void* (*)(void*)` as the task manager calls them): the task in the heap its make argument names,
 // null when it is full.
-void* createTask006883B0(void* arg);   // the layout's task: not ported, stops the program
+void* createTask006883B0(void* arg);
 void* createTask00688420(void* arg);
 void* createTask006885D8(void* arg);
 void* createTask00688490(void* arg);

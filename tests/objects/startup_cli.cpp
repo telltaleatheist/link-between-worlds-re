@@ -30,6 +30,7 @@
 #include "game/sdk/gx.h"
 #include "game/sdk/kernel.h"
 #include "game/sdk/os_memory.h"
+#include "game/sead/frame_heap.h"
 #include "game/sead/exp_heap.h"
 #include "game/sead/file_device.h"
 #include "game/common/game_tables.h"
@@ -1084,10 +1085,15 @@ std::string addressList(const sead::ListImpl& list) {
 }
 
 std::string heapLine(const Heap* h) {
-    const auto* e = static_cast<const ExpHeap*>(h);
-    return std::string(h->name) + "@" + hex(h->objectAddress3ds) + ":" + hex(h->start) + ":" + hex(h->size) + ":" +
-           hex(uint32_t(e->freeList.count)) + ":" + hex(uint32_t(e->useList.count)) + ":F" + blockList(e->freeList) +
-           ":U" + blockList(e->useList) + ":K" + hex(uint32_t(h->children.count)) + "," +
+    std::string own;   // a frame heap's two ends, or an ExpHeap's lists
+    if (const auto* f = dynamic_cast<const sead::FrameHeap*>(h)) {
+        own = ":Z" + hex(f->head) + "," + hex(f->tail);
+    } else {
+        const auto* e = static_cast<const ExpHeap*>(h);
+        own = ":" + hex(uint32_t(e->freeList.count)) + ":" + hex(uint32_t(e->useList.count)) + ":F" +
+              blockList(e->freeList) + ":U" + blockList(e->useList);
+    }
+    return std::string(h->name) + "@" + hex(h->objectAddress3ds) + ":" + hex(h->start) + ":" + hex(h->size) + own + ":K" + hex(uint32_t(h->children.count)) + "," +
            addressList<Heap>(h->children) + ":D" + hex(uint32_t(h->disposers.count)) + "," +
            addressList<IDisposer>(h->disposers) + ":" + hex(addrOf(h->disposerHeap)) + ":" +
            hex(addrOf(h->cs.disposerHeap)) + ":" + hex(h->flag);

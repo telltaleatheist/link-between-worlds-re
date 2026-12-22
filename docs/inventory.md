@@ -81,7 +81,7 @@ Caveats: labels follow a function's own evidence or its neighbors', so a wrong d
 
 ## What we have ported
 
-From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **4451 functions, 558.67 KB of 5704 KB (9.79%); 173 functions, 21.61 KB replaced; 5124.0 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
+From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **4463 functions, 561.02 KB of 5704 KB (9.84%); 173 functions, 21.61 KB replaced; 5121.6 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
 
 **The rule:** a story that ports a function fills `docs/ported.tsv` in the same commit (address, `full`, where, the ledger test names, story) and runs `python3 tools/port_progress.py --fill`. Full means every branch is reproduced and checked; one branch, one table or one piece of a function is `partial` with what is missing. Our platform code that does an SDK function's job differently is `replacement`: counted apart as replaced, never as ported, and not as work left. A check-in's size is the KB of the story's `full` rows (`tools/port_progress.py --stories`).
 
@@ -121,7 +121,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-147 | 10 | 0.99 |
 | ALBW-149 | 9 | 0.89 |
 | ALBW-150 | 12 | 3.02 |
-| ALBW-154 | 23 | 5.04 |
+| ALBW-154 | 24 | 5.83 |
 | ALBW-155 | 26 | 5.45 |
 | ALBW-156 | 10 | 2.99 |
 | ALBW-161 | 16 | 1.46 |
@@ -196,6 +196,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-273 | 28 | 5.27 |
 | ALBW-274 | 17 | 3.82 |
 | ALBW-275 | 34 | 10.68 |
+| ALBW-276 | 12 | 1.62 |
 | ALBW-277 | 50 | 7.41 |
 | ALBW-280 | 20 | 3.96 |
 | ALBW-281 | 12 | 2.55 |
@@ -219,7 +220,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-78 | 2 | 0.49 |
 | ALBW-79 | 1 | 0.41 |
 | ALBW-80 | 1 | 0.22 |
-| ALBW-88 | 2217 | 32.81 |
+| ALBW-88 | 2216 | 32.75 |
 | ALBW-88, ALBW-259 | 1 | 0.04 |
 | ALBW-93 | 7 | 0.51 |
 | ALBW-98 | 16 | 0.71 |
@@ -263,7 +264,6 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `0068B45C` | src/game/sead/delegate.h sead::Delegate::invoke | delegates are native C++ (#865): invoke calls the member on the object, and does nothing without both; the null-object and null-method forms are not run, so the row is partial; which test reaches the other form: not checked (row added by the inventory audit, ALBW-158) |
 | `003AE744` | src/game/app/game_threads.cpp albw::BackgroundLoadThread::work | decompiled by hand from the machine code; against the original in Unicorn: the engine's prepare run on both sides after the input task, the root task and the singletons, every byte written compared, then the threads woken, resumed, told to quit and sent messages, compared again; a load request (0x003AE758 on) is not ported |
 | `0058FA08` | src/game/sead/heap.cpp sead::freeBlock | the twin of 0x0058FA5C (the same code); through the destructors, the stack and the queue buffer given back |
-| `0014BDE0` | src/game/sead/task_scene.cpp sead::TaskRender::prepare | up to the call after the camera-to-layout singletons: the render manager, the second singleton and its reset, the render singleton, the effect holder, its set-up and its start (JackAll.ptcl's set-up included), the asset singleton with the post-effect filter's set-up on the way, the light singleton with its two lights, then start-ups C to F (0x0050450C to 0x0012DF9C, ALBW-272's wiring), 0x0012D18C, and start-up H1's tail (the singleton at 0x0070A500 and its set-up, the CaptureFader heap, the fader set and its tasks, whose first factory 0x006883B0 stops until H2, ALBW-286); only the stop is compared, in heaps with every amount of room |
 | `00114D80` | src/crt/arm_mathf.h albw_crt::mathf_detail::remainderBits | the C library's case table, for the remainder's word 0x3EFFFFED only (actions 5, 6 and 7); the paths for other words are not ported |
 | `005C1AE4` | src/game/common/game_tables.cpp fillRoomMusicNames | the music tables' null entries filled as it fills them; the four words from 0x00712230 are not (no ported code reads them) |
 | `004957A8` | src/game/sound/sound_parts.cpp Part10B64C::stop (inlined) | only its path for 0 (the value stored), the one 0x0048ED90 takes |
@@ -273,9 +273,6 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `00584CA8` | src/game/graphics/model_instance.cpp albw::display::ModelInstance::stateWord | decompiled by hand from the machine code; against the original in Unicorn after main and the run (startup_model_instance: model files from the dump, some bytes changed for the edges); words 0 to 11 of a state (+0x24 to +0x50); past them stops |
 | `00660BA4` | src/game/common/state_mgr.h albw::StateMgr::changeState (the light's) | ported whole as the template; checked only from no state to state 0 with its enter handler: the exit call and the timeline (0x0010BEB4, not ported) are not reached |
 | `0065EDC8` | src/game/common/state_mgr.h albw::StateMgr::changeState (the screen capture's) | ported whole as the template; checked here only from no state, with no logger and a virtual enter handler (the waivers in the test) |
-| `0014A168` | src/game/common/fader_set.cpp albw::FaderSet::makeTasks | by hand from the disassembly; runs to its first task (0x006883B0), a stop until H2 (ALBW-276): what comes after is not reached |
-| `003A0528` | src/game/common/fader_tasks.cpp albw::LoadingFaderLayout::LoadingFaderLayout | by hand from the disassembly; stops at the layout (0x0043BDF4, H2); with no room for it, faults in 0x004B9958 as the original does |
-| `003BCA74` | src/game/common/fader_tasks.cpp albw::TaskCircleWipeLayout::TaskCircleWipeLayout | by hand from the disassembly; stops at the layout (0x00462CB0, H2); with no room for it, faults in 0x004B9958 as the original does |
 | `00668E44` | src/game/common/state_mgr.h albw::StateMgr::changeState | ported whole; checked only for LoadingFader into state 0, from no state and from 0 |
 | `001673D0` | src/game/common/layout_holder.cpp LayoutHolder::load | a game text box's message (0x00167588 on) is not ported: our stop |
 | `001677CC` | src/game/common/layout_holder.cpp LayoutHolder::localizePicture | a "Localize" picture's texture (0x001678B8 on) is not ported: our stop |

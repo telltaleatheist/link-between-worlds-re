@@ -19,8 +19,7 @@ using h_ops::hx;
 
 inline std::vector<std::string>* gLog = nullptr;
 
-class TestFader;
-inline std::vector<TestFader*> gMade;   // in the order they were made
+inline std::vector<sead::Task*> gMade;   // in the order they were made; 'ftake' adds the set's own
 inline std::vector<bool> gDead;
 
 inline std::string indexOf(const void* p) {
@@ -68,7 +67,7 @@ inline void* makeTestFader(void* a) {
     return t;
 }
 
-inline TestFader* taskAt(const std::string& w) {
+inline sead::Task* taskAt(const std::string& w) {
     return w == "-" ? nullptr : gMade.at(size_t(std::stoul(w, nullptr, 16)));
 }
 
@@ -100,7 +99,7 @@ inline std::string state(sead::TaskMgr* tm) {
             out += ";x";
             continue;
         }
-        const TestFader& t = *gMade[i];
+        const sead::Task& t = *gMade[i];
         uint32_t covered;
         std::memcpy(&covered, &t.m1E4, 4);
         const auto* above = static_cast<const sead::TTreeNode<sead::TaskBase*>*>(t.treeNode.parent);
@@ -130,7 +129,7 @@ inline std::string state(sead::TaskMgr* tm) {
 // (1) or list (2) is cleared.
 class TouchingHandler : public sead::IDelegate1<sead::TaskBase*> {
 public:
-    TouchingHandler(TestFader* t, uint32_t how_) : task(t), how(how_) {}
+    TouchingHandler(sead::Task* t, uint32_t how_) : task(t), how(how_) {}
     void invoke(sead::TaskBase* made) override {
         if (how == 1)
             task->holder.connected = false;
@@ -140,7 +139,7 @@ public:
     }
 
 private:
-    TestFader* task;
+    sead::Task* task;
     uint32_t how;
 };
 
@@ -152,13 +151,13 @@ inline bool op(const std::string& op, const std::vector<std::string>& w, sead::H
     if (op == "fk") {   // a task made at once (0x0049D4A8) under task p, its argument's slot task k's holder
         sead::TaskCreateArg arg = testArg(heap);
         arg.parent = taskAt(w.at(0));
-        if (TestFader* k = taskAt(w.at(1)))
+        if (sead::Task* k = taskAt(w.at(1)))
             arg.linked = &k->holder;
         answer = hx(h_ops::p3(tm->createTask(arg))) + state(tm);
         return true;
     }
     if (op == "fs") {
-        TestFader* t = taskAt(w.at(0));
+        sead::Task* t = taskAt(w.at(0));
         t->state = uint8_t(x(1));
         t->m1D4 = int32_t(x(2));
         t->m1D8 = int32_t(x(3));
@@ -189,7 +188,7 @@ inline bool op(const std::string& op, const std::vector<std::string>& w, sead::H
     if (op == "fr") {   // 0x0049DBDC: a task asked for, with fader i and task k's holder as the argument's slot
         sead::TaskCreateArg arg = testArg(heap);
         arg.fader = taskAt(w.at(0));
-        if (TestFader* k = taskAt(w.at(1)))
+        if (sead::Task* k = taskAt(w.at(1)))
             arg.linked = &k->holder;
         answer = hx(tm->requestTask(arg)) + state(tm);
         return true;
@@ -213,12 +212,12 @@ inline bool op(const std::string& op, const std::vector<std::string>& w, sead::H
         return true;
     }
     if (op == "fhand") {
-        TestFader* t = taskAt(w.at(0));
+        sead::Task* t = taskAt(w.at(0));
         t->holder.handler = x(1) ? new TouchingHandler(t, x(1)) : nullptr;
         return true;
     }
     if (op == "fslot") {
-        TestFader* t = taskAt(w.at(0));
+        sead::Task* t = taskAt(w.at(0));
         t->holder.connected = x(1) != 0;
         if (!x(2))
             t->holder.node.list = nullptr;
@@ -245,16 +244,22 @@ inline bool op(const std::string& op, const std::vector<std::string>& w, sead::H
         tm->pool->requests.count = int32_t(x(0));
         return true;
     }
-    if (op == "fset") {   // the fader set, filled with its own classes and, where one is not ported, FaderNone
+    if (op == "fset") {   // the fader set, filled with its own classes; FaderNone for the three with layouts unless told
         sead::ScopedCurrentHeapSetter current(heap);
+        const bool real = !w.empty() && x(0);
         albw::FaderSet* set = albw::FaderSet::createInstance(nullptr);
         for (int i = 0; i < albw::FaderSet::kTasks; ++i) {
             sead::TaskBase::MakeArg make;
             make.heaps[0] = heap;
             sead::TaskFactoryArg arg{&make, tm, reinterpret_cast<const void*>(uintptr_t(0x1234))};
-            set->tasks[i] = static_cast<sead::Task*>(albw::kFaderFactories[i == 0 || i == 2 || i == 3 ? 12 : i](&arg));
+            set->tasks[i] = static_cast<sead::Task*>(albw::kFaderFactories[!real && (i == 0 || i == 2 || i == 3) ? 12 : i](&arg));
             answer += (i ? "," : "") + hx(h_ops::p3(set->tasks[i]));
         }
+        return true;
+    }
+    if (op == "ftake") {
+        gMade.push_back(static_cast<sead::Task*>(albw::FaderSet::sInstance->tasks[x(0)]));
+        gDead.push_back(false);
         return true;
     }
     if (op == "fsbusy") {

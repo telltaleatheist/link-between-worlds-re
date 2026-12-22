@@ -115,7 +115,10 @@ public:
         for (const Fixup& f : fixups_) {
             auto it = names_.find({f.target, f.space});
             if (it == names_.end()) {
-                std::fprintf(stderr, "block_image: the pointer at 0x%08X is to nothing written or named\n", f.at);
+                auto in = blocks_.upper_bound(f.at);   // the block it is in
+                const uint32_t block = in == blocks_.begin() ? 0 : std::prev(in)->first;
+                std::fprintf(stderr, "block_image: the pointer at 0x%08X (+0x%X of 0x%08X) is to nothing written or named\n",
+                             f.at, f.at - block, block);
                 std::exit(2);
             }
             const uint32_t v = it->second;

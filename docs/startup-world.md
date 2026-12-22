@@ -1986,6 +1986,33 @@ set-up's static initializers first, the pane kinds' type information among them:
 (`0x005B9410`) the original's walk up a bounding pane's types ends a step early. The GPU memory objects' own blocks are compared by the GPU
 state line, as in the render singleton's test.
 
+## Start-up H2 (ALBW-276): the faders with layouts
+
+Three of the fader set's 15 tasks (docs/render-task.md, "The fader set") hold a node of the interface with a layout of
+their own (src/game/common/fader_tasks.cpp, layout_holder.cpp). The task's constructor makes the node from the current
+heap and puts it in the interface's list with an order of 8 (`0x004B9958`), so the interface must be set up first
+(start-up G-b).
+
+| Task | Node | Bytes | Layout | Animations | Panes |
+|---|---|---|---|---|---|
+| 0 (`0x00323C94`) and 3 (`0x003A0528`) | `0x0043BDF4` (vtable `0x006F162C`) | 0x8C | Cm_LoadIconT | Loop, In, Out | N_Omote_00 (front) and N_Ura_00 (back) hidden, N_OmoteUra_00 shown |
+| 2 (`0x003BCA74`) | `0x00462CB0` (vtable `0x006F24C8`) | 0x98 | Cm_Wipe | In, Out | P_Wipe_00 kept at +0x94, when it is a picture |
+
+Both layouts are in Lyt_Common, loaded in start-up F1. Their names are SafeStrings the static initializers `0x005EAE58`
+and `0x005EF9A4` make. A pane is found by its name under the root (`0x005229AC`), and shown or hidden by the low bit of
+its flags (`0x00167E04`), which sets bit 1 of the holder's +0x70 only when a hidden pane is shown.
+
+Task 0 is task 3 with step counts of its own: its reset (`0x00323BF0`) reads them from +0x2D8, where 3's
+(`0x003A0454`) and 2's (`0x003BC9A4`) are constants.
+
+### The test
+
+startup_layout_faders (tests/differential/test_faders.py) makes the three after 'rgui 0 1', by the set's factories, and
+compares every byte written: as they are, one after another, with panes renamed, hidden or of another kind in the
+layouts' own bytes, with room for the task but not its node or its node's holder, and with no interface. It then makes
+the whole set with its own faders ('fset 1'), each made ready (`0x0014A354`), asks for the first scene through its real
+fader, and runs a real fader's calc in every state at each edge of its steps.
+
 ## Layout drawing (ALBW-292): the matrices, the drawer and the pane walk
 
 A layout is drawn in two steps each frame (src/game/layout/drawer.cpp, draw.h). First its panes' matrices: the interface

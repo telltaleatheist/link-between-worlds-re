@@ -548,8 +548,9 @@ Then start-up E's and F's: the font holder (`0x0013B418`) and its fonts (`0x0013
 the pause menu's holder (`0x004AB4D0`), the singleton at `0x0070B850` (`0x001664CC`), the layout singleton
 (`0x00503BE4`) and its set-up (`0x00503A8C`), and the game UI's singleton (`0x0012DF9C`). None is conditional; the
 calls from `0x0014BF28` to `0x0014C008` take no heap but the fonts'. The next, `0x0012D18C`, is start-up G-b's
-(docs/startup-world.md); start-up H's part runs from there to the prepare's end (below), and the port stops in it, at the
-fader set's first task (`0x006883B0`, H2).
+(docs/startup-world.md); start-up H's part runs from there to the prepare's end (below). With the prepare whole, the
+start-up goes on into the game's frame and stops in the render task's calc (`0x0014B610`, its slot +0x58, not ported;
+startup_main_loop).
 
 With no room for the camera holder, the original stores the light singleton's buffers through null (`0x0014BF4C`); with
 no light singleton it stores 0x10 there, null's +0x10, where ours stores null. With no layout singleton, its set-up
@@ -558,7 +559,7 @@ registers its factory from null's +0x120 and faults reading +0x24 of it (`0x0048
 
 The tests' harness runs the static initializers these calls read before main, as the 3DS does
 (`startup_render.prepare_statics`: the actors' profiles and names, the shadow shapes' names, the pause menu's statics).
-At the stop, what C to F made is compared ('rpwire', startup_render_setup), each piece as that singleton's own op
+What C to H made is compared ('rpwire', startup_render_setup), each piece as that singleton's own op
 compares it, so a wrong argument from the prepare (the boot record's index, the group, the fonts' heap) shows.
 
 ### The screen buffer holder (`0x002C3034`, 0x28 bytes, at `0x0070BBD8`)
@@ -706,10 +707,10 @@ The static initializer `0x005A7CEC` makes the table, 15 entries of kind 2, a fac
 
 | # | Factory | Task | Bytes | What it holds |
 |---|---|---|---|---|
-| 0 | `0x006883B0` | the layout task | | not ported: H2 (ALBW-276) |
+| 0 | `0x006883B0` | "LoadingFader" (`0x00323C94`) | 0x2E4 | a default render state, the loading icon's node (`0x0043BDF4`), given on as 2's, and its own three step counts (0x28, 0x78, 0x1E at +0x2D8) |
 | 1 | `0x00688420` | "TaskCircleWipe" (`0x0037AD48`) | 0x1EC | nothing more |
-| 2 | `0x006885D8` | "TaskCircleWipe" (`0x003BCA74`) | 0x1F0 | a layout (`0x00462CB0`, H2), given to the singleton at `0x0070B800` (`0x004B9958`) |
-| 3 | `0x00688490` | "LoadingFader" (`0x003A0528`) | 0x2D8 | a default render state, a layout (`0x0043BDF4`, H2), given on as above |
+| 2 | `0x006885D8` | "TaskCircleWipe" (`0x003BCA74`) | 0x1F0 | the wipe's node (`0x00462CB0`), given to the singleton at `0x0070B800` (`0x004B9958`) |
+| 3 | `0x00688490` | "LoadingFader" (`0x003A0528`) | 0x2D8 | a default render state, the loading icon's node (`0x0043BDF4`), given on as above |
 | 4 | `0x006884C8` | "LoadingFader" (`0x003AA5D0`) | 0x320 | a capture fader with six states (cState_MatAnim, _Wait, _TopIn, _InfoIn, _Out, _WipeOpen; their handlers the table at `0x006A4AF4`) and a default render state |
 | 5, 6 | `0x00688648`, `0x00688690` | "SimpleBlack", "SimpleWhite" (`0x003C21F4`) | 0x208 | a color (0, 0, 0, 1; white's 0.9, 0.9, 0.9, 1) and three counts |
 | 7 to 10 | `0x00688500`, `0x00688700`, `0x00688610`, `0x00688738` | "MosaicFader" (four classes) | 0x1F0 | a screen capture of 0x98 bytes (vtable `0x006DE82C`). The second and fourth clear its +0x94, even when there was no room for it. |
@@ -718,7 +719,7 @@ The static initializer `0x005A7CEC` makes the table, 15 entries of kind 2, a fac
 | 13 | `0x006885A0` | "LoadingFaderBattleOut" (`0x003BC894`) | 0x2FC | the capture fader base and a default render state |
 | 14 | `0x006883E8` | "BootLoadFader" (`0x0034B60C`) | 0x2D4 | a default render state |
 
-The first factory is H2's layout task, so through the prepare the set stops at its first task until H2 lands.
+The three with nodes are docs/startup-world.md's, "Start-up H2".
 
 ### The tasks' slots when the manager enters them
 
@@ -752,7 +753,8 @@ block byte for byte:
   room to fail at each of its 22 blocks. The lists' name words point at texts ours keeps elsewhere, so those words are
   left out and the names are compared as text in the answer.
 - 'rfaders': the fader set.
-- 'rfmk i': each of the 14 factories, with no room, with room for the task alone, and (the loading fader) with room
+- 'rfmk i': each factory but the first, whose task needs the interface (startup_layout_faders), with no room, with room
+  for the task alone, and (the loading fader) with room
   for each of its blocks in turn.
 
 ### The render singleton's start

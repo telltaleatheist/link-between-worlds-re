@@ -49,8 +49,7 @@ public:
     uint8_t m5C = 0;                                       // +0x5C
 };
 
-// The factories the table at 0x00796774 names, in its order (each entry kind 2: a factory). The first, the layout's
-// task (0x006883B0), is not ported: it stops the program.
+// The factories the table at 0x00796774 names, in its order (each entry kind 2: a factory).
 extern void* (*const kFaderFactories[FaderSet::kTasks])(void*);
 
 }  // namespace albw

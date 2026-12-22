@@ -365,7 +365,8 @@ std::string groupLine(int32_t g) {
 bool gWiring = false;   // 'rpwire' is running the prepare
 
 // What start-ups C to F made, each read as its own op reads a new one ('rcam', 'rshd', 'rgrp 0', 'rshw', 'rbuf',
-// 'rmsg', 'rfont', 'rpause', 'r850'), and of the layout singleton, its set-up half done at the stop, its two words.
+// 'rmsg', 'rfont', 'rpause', 'r850'), and of the layout singleton its two words (startup_layout compares the rest); then
+// what start-ups G-b and H made ('rgui 0 1', 'r70a', 'rfaders' and each fader as 'rfmk' reads it).
 void wireBlocks(std::string& answer, std::string& blocks) {
     using albw::display::Holder2C3034;
     using albw::display::ShadowShapes;
@@ -395,6 +396,7 @@ void wireBlocks(std::string& answer, std::string& blocks) {
     render_image::msgMgrWords(image);
     blocks = print(image);
     blocks += " " + e_ops::wireBlocks();
+    blocks += " " + h_ops::wireBlocks(answer);
 }
 
 }  // namespace
@@ -416,7 +418,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
                                        "rbot", "rvpf", "rvp0", "rstart", "rsclr", "rdpj",
                                        "rtop", "rfont", "rpause", "r850", "r898", "rpage", "rshow", "rff", "rgui", "rlhold",
                                        "rbuf", "rmsg", "rpset", "rtset", "rproj", "rtxt", "rtree", "rput",
-                                       "fk", "fs", "fo", "ff", "f60", "fc", "fr", "fb", "fst", "fdrop", "fhand", "fslot", "fempty", "fcl", "fpool", "fset", "fsbusy", "fsnone", "fslist", "fsgo"};
+                                       "fk", "fs", "fo", "ff", "f60", "fc", "fr", "fb", "fst", "fdrop", "fhand", "fslot", "fempty", "fcl", "fpool", "fset", "ftake", "fsbusy", "fsnone", "fslist", "fsgo"};
     bool known = false;
     for (const char* k : kOps)
         known = known || op == k;
@@ -485,6 +487,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
             gTask->prepare();
         gWiring = false;
         wireBlocks(answer, blocks);
+        heaps.push_back(tm->heaps[0]);
         return true;
     }
     if (op == "rdef") {   // the manager's default files (0x00505094), the task's heap current

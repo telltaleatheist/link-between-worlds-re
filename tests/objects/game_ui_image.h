@@ -385,6 +385,34 @@ inline void loadIconNode(BlockImage& img, const albw::LoadIconNode& n) {
         layoutHolder(img, *n.m1C, ring3ds());
 }
 
+inline void faderLoadIconNode(BlockImage& img, const albw::FaderLoadIconNode& n) {
+    W w = img.block(&n);
+    node4B9A10(img, w, n, 0x006F162C, 0x006F1680);
+    w.u16(0x74, n.m74);
+    w.u16(0x76, n.m76);
+    w.f32(0x78, n.m78);
+    w.ptr(0x7C, n.m7C);
+    w.ptr(0x80, n.front);
+    w.ptr(0x84, n.back);
+    w.ptr(0x88, n.frontBack);
+    if (n.m1C)
+        layoutHolder(img, *n.m1C, ring3ds());
+}
+
+inline void wipeNode(BlockImage& img, const albw::WipeNode& n) {
+    W w = img.block(&n);
+    node4B9A10(img, w, n, 0x006F24C8, 0x006F251C);
+    w.f32(0x74, n.m74);
+    w.f32(0x78, n.m78);
+    w.f32(0x7C, n.m7C);
+    w.u8(0x80, n.m80);
+    w.u8(0x81, n.m81);
+    w.u8(0x82, n.m82);
+    w.ptr(0x94, n.wipe);
+    if (n.m1C)
+        layoutHolder(img, *n.m1C, ring3ds());
+}
+
 template <int N>
 void ptrArray(W w, const albw::PtrArrayBuffer<N>& p) {
     w.u32(0, uint32_t(p.array.ptrNum));
