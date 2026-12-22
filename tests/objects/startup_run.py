@@ -208,6 +208,9 @@ NOT_PORTED = [0x0049F6F4,
               0x0037B224, 0x0037AFC4,   # its states Preparing and Ask entered (scene_tasks.cpp)
               0x00297974, 0x00152CB4, 0x0029FB90,   # the StreetPass object's (streetpass.cpp)
               0x00109630,   # a scene asked for: a task's slot +0x18 (engine_singleton.cpp)
+              0x003AF0BC, 0x003AEEB4, 0x003C4950, 0x003C1FC4, 0x00429D40, 0x003BC2A8, 0x003BBBD4,
+              0x002FE1B4, 0x002FE3D0, 0x002FE2DC, 0x002FE0A4, 0x0048D8CC,   # faders' own (fader_tasks.cpp), and any fader's +0x18
+              0x00503970,   # the start-up's icon let go of (object_0070b800.cpp)
               0x00152220,   # the StreetPass box emptied after a format (save_thread.cpp)
               0x002313C4, 0x00254E18, 0x00254E90, 0x00254ED8, 0x004258DC, 0x00425954, 0x0042599C, 0x00425A04, 0x00425A34,
               0x00425B24, 0x00425B48, 0x00425B94, 0x00425BAC, 0x00425BCC, 0x00425CC8, 0x00440C18, 0x00440C48, 0x00440CC0, 0x00440CE4, 0x00440D04, 0x00440E38, 0x00440E6C,

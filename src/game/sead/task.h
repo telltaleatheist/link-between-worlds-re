@@ -159,6 +159,8 @@ public:
 
     // +0x10 (0x0048E0B0): the prepare node's pause flag, 1 when `pause`.
     void pauseCalc(bool pause) override;
+    // +0x18 (0x0048D8CC): the prepare node's tree paused, or let run. Not ported: stops the program.
+    void pauseTree(bool pause) override;
     // +0x30 (0x0048DCD0): +0x1E9 cleared, then the task's detaches (+0x44, +0x48).
     void enter() override;
     // +0x3C (0x0048D960): the calc node under the manager's node at +0x130, the prepare node in the method tree as kind
@@ -169,8 +171,10 @@ public:
     // +0x50 (0x0048DB9C): the prepare node for 0 and 1, else none.
     MethodTreeNode* getMethodTreeNode(int32_t which) override;
 
-    // +0x5C (0x0048D8C8: nothing): the fader itself told as it goes on: 3 the fade out is over, 0 the fade in starts,
-    // 1 it is over.
+    // +0x58 (0x0048DD04: nothing): the fader's own part of each step it counts.
+    virtual void onCount() {}
+    // +0x5C (0x0048D8C8: nothing): the fader itself told as it goes on: 2 the fade out's first step, 3 it is over, 0
+    // the fade in starts, 1 it is over.
     virtual void onStep(const int32_t&) {}
     // 0x0048D9D0, under the manager's lock: when idle, `arg` kept and its task asked for, the screen covered at once
     // (state 2) and this task attached; false when it is not idle or the manager's pool is full.
@@ -181,7 +185,7 @@ public:
     bool requestFrom(TaskBase* task, const TaskCreateArg& arg);
 
     // The nodes' delegates (the 3DS keeps each inside its node, +0x2C).
-    virtual void prepareMethod();   // vtable slot +0x60: 0x0048DBB0. Not ported: stops the program.
+    virtual void prepareMethod();   // vtable slot +0x60: 0x0048DBB0: the step counted, each frame
     void calc();                    // 0x0048DD08
     void taskMade(TaskBase* task);  // 0x0048D934, the holder's: `task` is the one to fade to, its +0x30 bit 0 set
     Delegate<Task> prepareDelegate{this, &Task::prepareMethod};
@@ -198,6 +202,7 @@ public:
     void pauseDraw(bool) override {}   // +0x14: 0x0048E8D8, nothing
     void attachDraw() override {}      // +0x40: 0x0048E8C8, nothing
     void detachDraw() override {}      // +0x48: 0x0048E8CC, nothing
+    MethodTreeNode* getMethodTreeNode(int32_t) override { return nullptr; }   // +0x50: 0x0048E8D0
 };
 
 }  // namespace sead

@@ -123,6 +123,13 @@ struct UiNode {
     UiInput* input = nullptr;                 // +0x14: null for a node that takes none
     // 0x0012C718: sent out, or back the way it came when it is not shown yet (or is not to stay shown).
     void leave() { next = state == kShown && next == kShown ? kOut : kBack; }
+    // 0x0012C790: sent away: out when it is shown, back when it is coming in, not brought in when it was about to be.
+    void dismiss() {
+        if (state == kIn || (state == kShown && next == kShown))
+            leave();
+        else if (state == kHidden && next == kIn)
+            next = kHidden;
+    }
 
     // +0x18: flags: 1 always stepped, 2 always drawn, 4 not drawn, 8 its layout not stepped, 0x10 its layout is a part of
     // another's, 0x40 stepped while paused
@@ -281,6 +288,13 @@ public:
     // What the singleton disposer's destructor (vtable 0x006EF598, 0x0012E744) does past its check. Not ported, stops
     // the program.
     static void deleteSingleton_();
+    // The start-up's loading icon (+0x1848), for the fader it is shown with: whether it is shown and stays so (0x0051E57C;
+    // false with none), whether it is gone (0x0051E548; true with none), sent away (0x0012E85C), and let go of with its
+    // layout's archive (0x0012E7BC, which stops at the archive's part, 0x00503970, not ported).
+    static bool loadIconShown(const Object70B800* ui);
+    static bool loadIconHidden(const Object70B800* ui);
+    static void dismissLoadIcon(const Object70B800* ui);
+    static void dropLoadIcon(Object70B800* ui);
 
     // 0x0012EEE8, run once the singleton disposer is made in `heap` (0x0010DA7C with option 3); `address3ds` is the
     // block's.

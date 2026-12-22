@@ -266,7 +266,7 @@ not the command words.
 | 0049DA04 | 472 | a | 134-A | - | Changes an object's state (byte at +0x60) to one of eight states through a jump table, doing the list moves and vtable calls of each state's entry and exit. |
 | 0049E800 | 76 | a | 134-A | - | Tears down the global pair at 0x007165A0: calls the first object's vtable slot 0 and then its slot +8, clearing each pointer. |
 | 0049F6F4 | 60 | a | 134-A | - | Calls the object's vtable slot +0x10, then if global 0x007153D0 is set passes the object on to 0x0048BAF4. |
-| 0049F76C | 36 | a | 134-B | - | Calls the virtual slot +0x44 of its argument with the argument itself as this, then returns it. |
+| 0049F76C | 36 | a | 134-B | - | Calls the virtual slot +0x44 of its argument, then falls into 0x0049F790, which calls its slot +0x3C: the task's calc taken out of the method tree and put back last. |
 | 0049F838 | 140 | a | 134-A | - | Under the lock at this+0x5C+4, walks the slot count and, for each non-null slot whose flag byte at +0x54 is not 1, sets the flag to 1 and calls the slot's vtable slot +0x14; then releases t… |
 | 0049F920 | 144 | a | 134-A | - | Sets up the per-slot flags for the count in 0x0079E048: marks each slot's byte at +0x10 as 1, sets its byte at +0x12 by comparing the index with the value at +0x58, stores the count at +0x5… |
 | 0049F9C8 | 160 | a | 134-A | - | Sets a per-slot flag byte at +0x54 for slot index r1 (table at +0x44) and, if the slot was not already flagged, runs the slot object's vtable slots +0x18, +0x14 and +0x1C. |

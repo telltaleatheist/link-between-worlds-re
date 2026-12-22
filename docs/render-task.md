@@ -622,8 +622,9 @@ other kinds go to the back (`0x00490A18`). `startup_root_slots` runs them.
 
 A fader is a `sead::Task` (src/game/sead/task.cpp) that covers the screen, changes one scene task for another and
 uncovers it. It keeps the task it fades from (+0x70), the request it makes (+0x74), the task it fades to (+0xF4) and
-a slot (+0xF8) told of that task once it runs (`0x0048D934`). Its step (+0x1D4) is counted up elsewhere (its slot
-+0x60, `0x0048DBB0`); its calc (`0x0048DD08`) acts when the step passes a limit:
+a slot (+0xF8) told of that task once it runs (`0x0048D934`). Each frame its slot +0x60 (`0x0048DBB0`) counts its step
+(+0x1D4) and works out how much of the screen is covered (+0x1E4: up to 1 as it fades out, 1 while it waits, down to 0 as
+it fades in), and its calc (`0x0048DD08`) acts when the step passes a limit:
 
 | +0x1E9 | Meaning | Past the limit |
 |---|---|---|
@@ -631,6 +632,25 @@ a slot (+0xF8) told of that task once it runs (`0x0048D934`). Its step (+0x1D4) 
 | 1 | fading out, to +0x1D8 | the change below is made and the wait starts |
 | 2 | covered, to +0x1DC | once +0x1E8 says the new task is there, the fade in starts |
 | 3 | fading in, to +0x1E0 | idle again, detached, and bit 0 of both tasks' +0x30 cleared |
+
+A fader can have a part of its own in this: slot +0x58, each step counted, and slot +0x5C, told 2 at the fade out's first
+step, 3 when it is over, 0 as the fade in starts and 1 when that is over. In `sead::Task` both do nothing (`0x0048DD04`,
+`0x0048D8C8`). Of the set's 15:
+
+| Faders | +0x58 | +0x5C |
+|---|---|---|
+| 0, "LoadingFader" | - | `0x0012C6C4`: its icon brought in once the screen is covered, sent out as the fade in starts |
+| 14, "BootLoadFader" | `0x0034B58C`: once the next task is there, the wait held until the start-up's icon (the game UI's +0x1848) has come in and gone again | `0x0034B4F0`: that icon let go of as the fade in starts (stops at `0x00503970`, not ported) |
+| 7 to 10, "MosaicFader" | `0x003AF0BC`, not ported | `0x003AEEB4`, `0x003C4950`, `0x003C1FC4`, `0x00429D40`, not ported |
+| 4, 11 and 13, over a capture | `0x003BC2A8`, not ported | `0x003BBBD4`, not ported |
+| the rest | - | - |
+
+The mosaic ones' capture has four functions of its own too (`0x002FE1B4`, `0x002FE3D0`, `0x002FE2DC`, `0x002FE0A4`), and every
+fader has its own slot +0x18 (`0x0048D8CC`): not ported, each stops at its own address. `startup_fader_step` runs all of this.
+
+When the first scene is made the game's engine object is told (`0x0014A9B4`), and it takes the render task's calc out of the
+method tree and puts it back last (`0x0049F76C`, which runs on into `0x0049F790`), so each frame the scene is stepped before
+the render task. `startup_first_scene_whole` compares the trees there.
 
 What the change is, by +0x6C: 1 kills the old task and asks for the new one; 2 pauses the old and lets the new run;
 3 pauses the old; 4 kills the old task and goes back to the one it was made under; 0 and 5 do nothing here.
@@ -685,14 +705,17 @@ What the task does, through its base:
 - **Exit** (`0x0025D92C`): the effects cleared, the resource root's scene slot closed.
 
 **Where it stops.** The whole start runs the scene until it asks for the next one and tells the sound system (docs/sound.md,
-"A scene change"); the fade out it started then waits for its step (below). A scene that formats the archive because its description is wrong stops after the format, where the
-game empties its StreetPass box (`0x00152220`, docs/streetpass.md).
+"A scene change"). The next scene's fader ("BootLoadFader") then fades out, and as the first scene goes its StreetPass object is
+taken down, which stops (`0x0029FB90`). A scene that formats the archive because its description is wrong stops after the
+format, where the game empties its StreetPass box (`0x00152220`, docs/streetpass.md).
 
 The tests: `startup_first_scene` compares the task as it is made and the request; `startup_first_scene_slots` the prepare,
 the exit and what they and the request for the next scene call; `startup_first_scene_start` a scene past its prepare,
 the saves at work behind it; `startup_first_scene_whole` the scene as the game makes it after the whole start, for every
 kind of save in docs/first-scene.md's first table. The fader that brings the scene in must finish before the scene can
-ask for the next one; what counts its step (`0x0048DBB0`) is not ported, so the tests set the step.
+ask for the next one: 151 frames, the start-up's loading icon coming in meanwhile. The test steps the fader and the two
+loading icons by themselves: the game UI's whole frame reaches the hidden window's buttons (`0x004258DC`, not ported) on the
+third.
 
 ### The message window
 

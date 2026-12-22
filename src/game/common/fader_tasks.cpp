@@ -183,4 +183,53 @@ void* createTask0068828C(void* arg) { return makeTask<FaderNone>(arg); }
 void* createTask006885A0(void* arg) { return makeTask<LoadingFaderBattleOut>(arg); }
 void* createTask006883E8(void* arg) { return makeTask<BootLoadFader>(arg); }
 
+// 0x0012C6C4. FIX (A): a fader there was no room to make an icon for reads it through null.
+void LoadingFaderSteps::onStep(const int32_t& step) {
+    if (step != 0 && step != 3)
+        return;
+    if (!layout)
+        originalFaults(step == 0 ? 0x0012C700 : 0x0012C6DC, "a loading fader with no icon");
+    if (step == 3) {
+        if (layout->state == UiNode::kHidden && layout->next == UiNode::kHidden)
+            layout->next = UiNode::kIn;
+    } else if (layout->state == UiNode::kShown && layout->next == UiNode::kShown) {
+        layout->leave();   // 0x0012C718
+    }
+}
+
+// 0x0034B4F0
+void BootLoadFader::onStep(const int32_t& step) {
+    if (step == 0)
+        Object70B800::dropLoadIcon(Object70B800::sInstance);
+}
+
+// 0x0034B58C: once the next task is there, the wait goes on until the start-up's icon has come in and gone again.
+void BootLoadFader::onCount() {
+    if (m1E9 != 2 || !m1E8 || m1DC > m1D4)
+        return;
+    const Object70B800* const ui = Object70B800::sInstance;
+    if (Object70B800::loadIconShown(ui)) {
+        Object70B800::dismissLoadIcon(ui);
+        m1D4 = int32_t(uint32_t(m1DC) - 1);
+    }
+    if (!Object70B800::loadIconHidden(ui))
+        m1D4 = int32_t(uint32_t(m1DC) - 1);
+}
+
+sead::Heap* MosaicCapture::make(uint8_t, uint8_t, bool) { notPorted(0x002FE1B4); }
+void MosaicCapture::enterSleep() { notPorted(0x002FE3D0); }
+void MosaicCapture::enterReady() { notPorted(0x002FE2DC); }
+void MosaicCapture::executeReady() { notPorted(0x002FE0A4); }
+void MosaicFader::onCount() { notPorted(0x003AF0BC); }
+void MosaicFader::onStep(const int32_t&) {
+    switch (kind) {
+    case k904C: notPorted(0x003AEEB4);
+    case kAD94: notPorted(0x003C4950);
+    case kAA90: notPorted(0x003C1FC4);
+    case kB0CC: notPorted(0x00429D40);
+    }
+}
+void CaptureFader::onCount() { notPorted(0x003BC2A8); }
+void CaptureFader::onStep(const int32_t&) { notPorted(0x003BBBD4); }
+
 }  // namespace albw

@@ -50,6 +50,7 @@ public:
     void detachCalc() override { log("e"); FaderNone::detachCalc(); }
     void detachDraw() override { log("f"); FaderNone::detachDraw(); }
     void onFade(const sead::TaskFadeEvent& e) override { log("n" + hx(e.kind)); }
+    void onCount() override { log("t"); }
     void onStep(const int32_t& s) override { log("s" + hx(uint32_t(s))); }
 
 private:
@@ -185,6 +186,11 @@ inline bool op(const std::string& op, const std::vector<std::string>& w, sead::H
         answer = state(tm);
         return true;
     }
+    if (op == "fg") {   // slot +0x60, as its prepare node calls it
+        taskAt(w.at(0))->prepareDelegate.invoke();
+        answer = state(tm);
+        return true;
+    }
     if (op == "fr") {   // 0x0049DBDC: a task asked for, with fader i and task k's holder as the argument's slot
         sead::TaskCreateArg arg = testArg(heap);
         arg.fader = taskAt(w.at(0));
@@ -264,6 +270,93 @@ inline bool op(const std::string& op, const std::vector<std::string>& w, sead::H
     }
     if (op == "fsbusy") {
         static_cast<sead::Task*>(albw::FaderSet::sInstance->tasks[x(0)])->m1E9 = uint8_t(x(1));
+        return true;
+    }
+    if (op == "fsslot") {   // the set's task i's slot +0x58, or +0x5C with a word
+        auto* t = static_cast<sead::Task*>(albw::FaderSet::sInstance->tasks[x(0)]);
+        if (w.at(1) == "18") {
+            t->pauseTree(true);
+        } else if (w.at(1) == "58") {
+            t->onCount();
+        } else {
+            const int32_t step = int32_t(x(2));
+            t->onStep(step);
+        }
+        answer = hx(uint32_t(t->m1D4));
+        return true;
+    }
+    if (op == "fscap") {   // the capture of the set's task i, a mosaic: its slot
+        auto* c = static_cast<albw::MosaicFader*>(static_cast<sead::Task*>(albw::FaderSet::sInstance->tasks[x(0)]))->capture;
+        switch (x(1)) {
+        case 0: c->make(0, 0, false); break;
+        case 4: c->enterSleep(); break;
+        case 0xC: c->enterReady(); break;
+        default: c->executeReady();
+        }
+        return true;
+    }
+    if (op == "frun") {   // n frames of task k: its step counted, its calc, and the two loading icons stepped as the UI does
+        sead::Task* const t = taskAt(w.at(0));
+        albw::UiNode4B9A10* const icons[] = {
+            static_cast<albw::LoadingFaderSteps*>(static_cast<sead::Task*>(albw::FaderSet::sInstance->tasks[0]))->layout,
+            albw::Object70B800::sInstance->m1848};
+        std::string last;
+        for (uint32_t i = 0; i < x(1); ++i) {
+            t->prepareDelegate.invoke();
+            t->calc();
+            std::string now;
+            for (albw::UiNode4B9A10* n : icons) {
+                if (n && n->visible())
+                    n->step();
+                if (n)
+                    n->update();
+                now += n ? hx(uint8_t(n->state)) + "," + hx(uint8_t(n->next)) + "," + hx(n->m18) + ";" : "-;";
+            }
+            now += hx(t->m1E9);
+            if (now != last)
+                answer += hx(i) + ":" + now + " ";
+            last = now;
+        }
+        answer += state(tm);
+        return true;
+    }
+    if (op == "fcall") {   // one of the UI's own for its icon, or the icon sent away by itself
+        albw::Object70B800* const ui = albw::Object70B800::sInstance;
+        const uint32_t f = x(0);
+        bool got = false;
+        if (f == 0x0012C790) ui->m1848->dismiss();
+        else if (f == 0x0012E85C) albw::Object70B800::dismissLoadIcon(ui);
+        else if (f == 0x0051E548) got = albw::Object70B800::loadIconHidden(ui);
+        else if (f == 0x0051E57C) got = albw::Object70B800::loadIconShown(ui);
+        else albw::Object70B800::dropLoadIcon(ui);
+        answer = hx(got);
+        return true;
+    }
+    if (op == "ftrees") {   // the render task's first node, then the nodes the tasks' slots attach to
+        answer = h_ops::node(sead::TaskRender::sInstance->node0) + ";" + h_ops::trees(tm);
+        return true;
+    }
+    if (op == "fnull") {   // the null fader's slot +0x50
+        answer = hx(tm->nullFader->getMethodTreeNode(int32_t(x(0))) != nullptr);
+        return true;
+    }
+    if (op == "ficon") {   // the icon of the set's first fader (l) or of the game UI (u): set, gone (-), told of
+        albw::UiNode* n = nullptr;
+        if (w.at(0) == "u") {
+            if (w.size() > 1 && w[1] == "-")
+                albw::Object70B800::sInstance->m1848 = nullptr;
+            n = albw::Object70B800::sInstance->m1848;
+        } else {
+            auto* t = static_cast<albw::LoadingFaderSteps*>(static_cast<sead::Task*>(albw::FaderSet::sInstance->tasks[0]));
+            if (w.size() > 1 && w[1] == "-")
+                t->layout = nullptr;
+            n = t->layout;
+        }
+        if (n && w.size() > 2) {
+            n->state = int8_t(x(1));
+            n->next = int8_t(x(2));
+        }
+        answer = n ? hx(uint8_t(n->state)) + "," + hx(uint8_t(n->next)) : "-";
         return true;
     }
     if (op == "fsnone") {

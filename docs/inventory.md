@@ -81,7 +81,7 @@ Caveats: labels follow a function's own evidence or its neighbors', so a wrong d
 
 ## What we have ported
 
-From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **4758 functions, 643.87 KB of 5704 KB (11.29%); 189 functions, 22.37 KB replaced; 5038.0 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
+From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **4766 functions, 644.60 KB of 5704 KB (11.30%); 189 functions, 22.37 KB replaced; 5037.3 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
 
 **The rule:** a story that ports a function fills `docs/ported.tsv` in the same commit (address, `full`, where, the ledger test names, story) and runs `python3 tools/port_progress.py --fill`. Full means every branch is reproduced and checked; one branch, one table or one piece of a function is `partial` with what is missing. Our platform code that does an SDK function's job differently is `replacement`: counted apart as replaced, never as ported, and not as work left. A check-in's size is the KB of the story's `full` rows (`tools/port_progress.py --stories`).
 
@@ -232,6 +232,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-325 | 3 | 0.54 |
 | ALBW-327 | 10 | 4.05 |
 | ALBW-328 | 14 | 5.11 |
+| ALBW-334 | 8 | 0.73 |
 | ALBW-63 | 2 | 0.70 |
 | ALBW-66 | 15 | 3.46 |
 | ALBW-67 | 8 | 1.02 |
@@ -308,6 +309,7 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `004AD1F4` | src/game/common/world_objects.cpp albw::Object0070C8E0::visitFloor | decompiled by hand from the machine code; against the original in Unicorn after main: rings of 0 to 8 places from every start, and ones that hold more than they can; what follows the call of 0x004ACBA0 (0x004AD498 to 0x004AD4C4, the oldest floor taken out) is ported and not run: the call is not ported and stops by name |
 | `00455170` | src/game/common/room_exit.cpp albw::mapLeavesOut | only which rooms the mark stays still in (0x0045518C to 0x0045520C); the copy of Link's place and the rest of the step are not ported |
 | `00372798` | src/game/common/room_exit.cpp albw::rupeeRushRoom | only the room it sends Link to (0x0037282C to 0x0037289C); the rest of the man's step is not ported |
+| `0012E7BC` | src/game/common/object_0070b800.cpp Object70B800::dropLoadIcon | by hand from the disassembly; stops where the icon's archive is let go of (0x00503970, not ported), after the icon is forgotten |
 
 **Not marked, not checked:** other game addresses appear in comments of our code (the saves and Play Coin files, the message, font, layout and region readers, the pan curve byte table 0x4140E4 inside 0x414038); they are read, tested by C++ tests or carry a FIX, and none has a differential run of the whole function or a recorded check of every path, so none is counted. **Replacements:** 189 functions (22.37 KB) are SDK or hardware code that our platform layer does differently (`docs/platform-replacements.md`): their rows in `docs/ported.tsv` say what answers each, and the headline counts them as replaced, apart from ported and from what is left.
 

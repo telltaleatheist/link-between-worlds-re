@@ -10,8 +10,29 @@
 
 namespace sead {
 
-// 0x0048E140 inlines it: the IDisposer, the list head pointing at itself, the delegate.
-void Task::prepareMethod() { albw::notPorted(0x0048DBB0); }
+// 0x0048DBB0. The step is counted past its limits too: calc() is what stops it.
+void Task::prepareMethod() {
+    switch (m1E9) {
+    case 1:
+        m1E4 = m1D8 > 0 ? float(m1D4) / float(int32_t(uint32_t(m1D8) + 1)) : 0.0f;
+        if (m1D4 == 0)
+            onStep(2);
+        onCount();
+        break;
+    case 2:
+        onCount();
+        m1E4 = 1.0f;
+        break;
+    case 3:
+        onCount();
+        if (m1E0 != m1DC)
+            m1E4 = 1.0f - float(int32_t(uint32_t(m1D4) - uint32_t(m1DC))) / float(int32_t(uint32_t(m1E0) - uint32_t(m1DC)));
+        break;
+    default:
+        return;
+    }
+    m1D4 = int32_t(uint32_t(m1D4) + 1);
+}
 
 namespace {
 
@@ -186,6 +207,7 @@ bool TaskClassId::isEqual(const TaskClassId& other) const {
     return false;
 }
 
+void Task::pauseTree(bool) { albw::notPorted(0x0048D8CC); }
 void TaskBase::pauseTree(bool) { albw::notPorted(0x00109630); }
 
 // 0x0048E0B0

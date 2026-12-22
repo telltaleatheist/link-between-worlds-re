@@ -58,6 +58,8 @@ public:
     static constexpr uint32_t k3dsSize = 0x2D4;
     BootLoadFader(const sead::TaskFactoryArg& arg, uint32_t address3ds);
     void reset() override { setSteps(0x1E, 0x50, 0x1E); }   // 0x0034B510
+    void onCount() override;                 // +0x58: 0x0034B58C
+    void onStep(const int32_t&) override;    // +0x5C: 0x0034B4F0
     display::RenderStateObject renderState;   // +0x1EC
 };
 
@@ -84,6 +86,11 @@ class MosaicCapture : public ScreenCapture {
 public:
     static constexpr uint32_t k3dsSize = 0x98;
     MosaicCapture() = default;
+    // Its own of the capture's functions, not ported: each stops the program.
+    sead::Heap* make(uint8_t given, uint8_t mode_, bool images_) override;   // +0x00: 0x002FE1B4
+    void enterSleep() override;     // +0x04: 0x002FE3D0
+    void enterReady() override;     // +0x0C: 0x002FE2DC
+    void executeReady() override;   // +0x10: 0x002FE0A4
     // +0x84 to +0x8B, +0x90, +0x91 and +0x95 to +0x97 are left as the heap had them.
     uint32_t m8C = 0;   // +0x8C
     uint8_t m92 = 4;    // +0x92
@@ -106,6 +113,8 @@ public:
     void pauseCalc(bool) override {}   // +0x10: 0x003AF0E0, nothing
     bool covers() const override { return m1E9 == 2; }   // 0x0055F1A8: in the wait between its two fades
     void reset() override { setSteps(0x1E, 5, 0x1E); }   // 0x003AEF6C
+    void onCount() override;                 // +0x58: 0x003AF0BC, not ported
+    void onStep(const int32_t&) override;    // +0x5C, each class its own, none ported
     Kind kind;
     MosaicCapture* capture = nullptr;   // +0x1EC
 };
@@ -117,6 +126,8 @@ public:
     static constexpr uint32_t k3dsSize = 0x210;
     CaptureFader(const sead::TaskFactoryArg& arg, const sead::SafeString& name_, uint32_t address3ds);
     void reset() override { setSteps(0x1E, 2, 0x1E); }   // 0x003BC09C
+    void onCount() override;                 // +0x58: 0x003BC2A8, not ported
+    void onStep(const int32_t&) override;    // +0x5C: 0x003BBBD4, not ported
     ScreenCapture* capture = nullptr;     // +0x1EC
     uint8_t m1F0 = 1, m1F1 = 0, m1F2 = 1; // +0x1F0: 1, 1, 1, then 1, 0, 1
     uint32_t m1F4 = 0, m1F8 = 0, m1FC = 0;
@@ -193,6 +204,8 @@ public:
     static constexpr uint32_t k3dsSize = 0x2E4;
     LoadingFaderSteps(const sead::TaskFactoryArg& arg, uint32_t address3ds);
     void reset() override { setSteps(out, wait, in); }   // 0x00323BF0
+    // +0x5C (0x0012C6C4): the icon comes in once the screen is covered, and goes as the fade in starts.
+    void onStep(const int32_t& step) override;
     FaderLoadIconNode* layout = nullptr;      // +0x1EC
     display::RenderStateObject renderState;   // +0x1F0
     int32_t out = 0x28, wait = 0x78, in = 0x1E;   // +0x2D8

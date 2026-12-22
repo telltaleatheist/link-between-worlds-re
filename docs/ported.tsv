@@ -2946,7 +2946,7 @@ address	status	ported_where	reaching_tests	story	note
 00493250	full	src/game/sead/resource_mgr.cpp sead::DirectResource::DirectResource	startup_boot	ALBW-136	
 0049338C	full	src/game/sead/resource_mgr.cpp sead::DirectResource (its destructor is Resource's)	startup_boot	ALBW-136	named only by a vtable word: not run; preserved
 0049B570	full	src/game/sead/safe_string.cpp sead::splitExtension	startup_boot	ALBW-136	its only caller, 0x0048BBA8, is in the branch with no buffer: tested alone
-0049F76C	full	src/game/app/engine_singleton.cpp albw::EngineSingleton::setM28 (the task given back, inlined)	startup_boot	ALBW-136	the render task's slot +0x44 is 0x0048FDA4
+0049F76C	full	src/game/app/engine_singleton.cpp albw::EngineSingleton::setM28 (inlined; runs on into 0x0049F790)	startup_boot,startup_first_scene_whole	ALBW-136	the render task's slot +0x44 is 0x0048FDA4
 00688938	full	src/game/app/engine_singleton.h albw::EngineListener::~EngineListener (second listener)	startup_boot	ALBW-136	
 00688A00	full	src/game/app/engine_singleton.h albw::EngineListener::~EngineListener (first listener)	startup_boot	ALBW-136	the first listener registered is not run: nothing in this story registers it
 0068950C	full	src/game/sead/resource_mgr.h sead::ArchiveResourceFactory (its destructor is ResourceFactory's)	startup_boot	ALBW-136	named only by a vtable word: not run; preserved
@@ -5003,3 +5003,12 @@ address	status	ported_where	reaching_tests	story	note
 003FF904	full	src/game/layout/pane.cpp Pane::removeChild	startup_message_window	ALBW-308	
 00111EF0	full	src/game/layout/resource_accessor.h ListLink::erase	startup_message_window	ALBW-308	
 0048FDA4	full	src/game/sead/task_scene.cpp sead::TaskRender::detachCalc	startup_first_scene_whole	ALBW-308	
+0048DBB0	full	src/game/sead/task.cpp sead::Task::prepareMethod	startup_fader_step,startup_first_scene_whole	ALBW-334	
+0012C6C4	full	src/game/common/fader_tasks.cpp LoadingFaderSteps::onStep	startup_fader_step	ALBW-334	
+0034B4F0	full	src/game/common/fader_tasks.cpp BootLoadFader::onStep	startup_fader_step	ALBW-334	
+0034B58C	full	src/game/common/fader_tasks.cpp BootLoadFader::onCount	startup_fader_step	ALBW-334	
+0051E548	full	src/game/common/object_0070b800.cpp Object70B800::loadIconHidden	startup_fader_step	ALBW-334	
+0051E57C	full	src/game/common/object_0070b800.cpp Object70B800::loadIconShown	startup_fader_step	ALBW-334	
+0012E85C	full	src/game/common/object_0070b800.cpp Object70B800::dismissLoadIcon	startup_fader_step	ALBW-334	
+0012C790	full	src/game/common/object_0070b800.h UiNode::dismiss	startup_fader_step	ALBW-334	
+0012E7BC	partial	src/game/common/object_0070b800.cpp Object70B800::dropLoadIcon	startup_fader_step	ALBW-334	by hand from the disassembly; stops where the icon's archive is let go of (0x00503970, not ported), after the icon is forgotten

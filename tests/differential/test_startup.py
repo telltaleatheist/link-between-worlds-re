@@ -1582,7 +1582,7 @@ def save_data(c):
 BOOT_FUNCTIONS = [(0x0014A834, 100), (0x0014A898, 232), (0x0014A9B4, 20), (0x0014AE80, 352), (0x001E06D0, 1060),
                   (0x001E1228, 720), (0x00297C44, 484), (0x00489CE0, 36), (0x0048B814, 164), (0x0048B994, 60),
                   (0x0048BAB8, 60), (0x0048BB48, 372), (0x0048BD40, 156), (0x0048BFBC, 56), (0x004929B8, 56),
-                  (0x00493250, 316), (0x0049338C, 56), (0x0049B570, 552), (0x0049F76C, 36), (0x00688938, 88),
+                  (0x00493250, 316), (0x0049338C, 56), (0x0049B570, 552), (0x0049F76C, 0x30), (0x00688938, 88),
                   (0x00688A00, 88), (0x0068950C, 4), (0x00689650, 108), (0x0068B380, 88), (0x00691568, 388),
                   (0x00691BD0, 24)]
 # What no case reaches, and why. Callers were counted by a scan of code.bin for branches and words naming each
@@ -1618,7 +1618,6 @@ BOOT_NAME = ('a record is made only from a file in the player\'s dump, whose nam
 BOOT_RECORD_KIND = 'the archive factory (the only one 0x001E1228 gives) always makes a record: the type check passes'
 BOOT_UNLISTED = ('the decompressor on 0x001E1228\'s stack is never in the manager\'s list (nothing ported registers '
                  'one), so its destructor finds no list to leave')
-BOOT_SLOT44 = ('the render task\'s calc node taken out as a scene is told of: startup_first_scene_whole runs it')
 # Reachable and not tested: the largest-buffer branch of 0x001E1228 (its one caller, 0x001E06D0, passes no heap), the
 # default of 0x0048B814 when nothing matches (the default is the first factory, so a wrong answer is the same), the
 # store of 0x0014A9B4 (read by nothing here), and 0x0048BAB8 with a decompressor in a list (nothing ported puts one
@@ -1656,7 +1655,6 @@ BOOT_WAIVE = (
     _w(BOOT_NAME, (0x001E09CC, 'held')) +
     _w(BOOT_RECORD_KIND, (0x001E1450, 'failed'), (0x001E1454, 'failed')) +
     _w(BOOT_UNLISTED, (0x0048BAD4, 'failed'), *_runs(0x0048BAD8, 0x0048BAEC)) +
-    _w(BOOT_SLOT44, *_runs(0x0049F784, 0x0049F78C)) +
     _w(BOOT_DELEGATE, (0x0068B38C, 'held'), (0x0068B398, 'failed'), *_runs(0x0068B39C, 0x0068B3AC),
        (0x0068B3BC, 'failed'), *_runs(0x0068B3C0, 0x0068B3C4), *_runs(0x0068B3D0, 0x0068B3D4)))
 
@@ -1691,7 +1689,8 @@ def boot_records(c):
      (NORMAL, ['bsing 20000', 'bjoin 0', 'bdel', 'bjoined']),
      (NORMAL, ['bsing 20000', 'bjoin 1', 'bdel', 'bjoined']),
      (NORMAL, ['bsing 20000', 'binv 5']),
-     (NORMAL, ['ktask r 20000', 'kinst', 'bsing 20000', 'binv 5']),
+     # a render task with no task manager: put back in the tree, the original reads through null
+     (NORMAL, ['ktask r 20000', 'kinst', 'bsing 20000', 'binv 5'], 'fault@580854'),
      (NORMAL, ['bsing 20000', 'brec 0 Boot.szs', 'brec 1 Boot.szs', 'brec 2 Boot.szs', 'brecf 4 Boot']),
      (NORMAL, ['bsing 20000', 'brecf 3 Boot']),
      (NORMAL, ['bsing 20000', 'bperm0', 'brecf 3 Boot']),
@@ -3807,25 +3806,26 @@ def first_scene_start(c):
 
 # A frame of the game's first scene after its enter: its method, the task manager's part, the save data's step and Save.
 SCENE_FRAME = ['rzslot 58', 'rzframe', 'rzq bsstep', 'rzq bsleep 100000']
-# The fader that brought the scene in finished: its step past its two last limits (0x0048DBB0 counts it, not ported)
-FADED_IN = ['fs 0 0 1 0 0 0 1 2', 'fc 0', 'fs 0 0 1 0 0 0 1 3', 'fc 0']
-WHOLE_SCENE_FUNCTIONS = [(0x0037B020, 0x28), (0x0025C2E4, 8), (0x0025D9A0, 0x48), (0x0048FDA4, 8), (0x0049F76C, 0x20)]
+WHOLE_SCENE_FUNCTIONS = [(0x0037B020, 0x28), (0x0025C2E4, 8), (0x0025D9A0, 0x48), (0x0048FDA4, 8), (0x0049F76C, 0x30)]
 
 
 @test('startup_first_scene_whole', sources=startup_run.SOURCES + ME)
 def first_scene_whole(c):
     """The game's first scene as the game runs it, against the original: after the whole start the root task asks for it,
     and it is made, prepared (the StreetPass object, the message window with its four buttons) and entered by the task
-    manager; then its frames with Save at work, the fader that brought it in finished, until it asks for the next scene
-    and tells the sound, and two frames after. Once for each kind of save in docs/first-scene.md's first table: the files,
-    what Save calls, the save data and the tasks compared after each step; where the game formats the archive, to the
+    manager; then its frames with Save at work, the fader that brought it in run to its end with the start-up's loading
+    icon coming in, until it asks for the next scene and tells the sound; then the fader of the next, out to its last step. A
+    step more and the scene goes, which stops at its StreetPass object (0x0029FB90). The method trees are compared once the
+    scene is made: the render task's calc is put back after it. Once for each kind of save in docs/first-scene.md's first
+    table: the files, what Save calls, the save data and the tasks compared after each step; where the game formats the archive, to the
     StreetPass box it empties then (0x00152220, not ported). And its exit, after its first frames."""
     q = lambda ops: ['rzq ' + o if o.startswith('b') else o for o in ops]
     made = WHOLE_START + ['rzinit', 'rzframe', 'rzframe', 'rzq bsleep 1', 'rzq bsfill']
     none = ['bsput 9b8 0 0 0 0 0 0 0 0 0 0 0 0 0', 'bsleep 100000']
     good = none + ['bsv 2', 'bsleep 100000', 'bsput 4dd8' + ' 0' * 12, 'bsput 9b8 0 0 0 0 0 0 0 0 0 0 0 0 0']
-    enter = ['rzframe', 'ftake 0'] + SCENE_FRAME * 3
-    rest = enter + FADED_IN + SCENE_FRAME * 3 + ['rzslot 58'] + SCENE_FRAME[1:] * 2
+    enter = ['rzframe', 'ftake 0', 'ftrees'] + SCENE_FRAME * 3
+    rest = enter + ['frun 0 98'] + SCENE_FRAME * 3 + ['rzslot 58'] + SCENE_FRAME[1:]
+    out = ['ftake e', 'frun 1 1e'] + SCENE_FRAME[1:]
     slots = (_S0, _S1, _S2)
     kinds = [none, none + ['bfs m c8a04554'], good]
     kinds += [good + d for d in (
@@ -3838,7 +3838,8 @@ def first_scene_whole(c):
         ['bfpoke %s 10 ff' % _COMMON] + ['bfpoke %s 100 ff' % s for s in slots],
         # opening the archive failing once
         ['bfs m c8a04554'], ['bfs m c8a04587'])]
-    cases = [(NORMAL, made + q(k + rest), None) for k in kinds]
+    cases = [(NORMAL, made + q(k + rest + out), None) for k in kinds]
+    cases.append((NORMAL, made + q(good + rest + out + ['frun 1 4']), 'notported@29fb90'))
     # the archive's description not read, or not the game's; the format failing: the StreetPass box emptied after it
     cases += [(NORMAL, made + q(good + d + rest), 'notported@152220') for d in (
         ['bfs i ' + _MEDIA], ['bfs i c8a04554'], ['bfinfo 3 1 1'], ['bfinfo 4 1 0'], ['bfinfo 3 1 1', 'bfs f ' + _MEDIA])]

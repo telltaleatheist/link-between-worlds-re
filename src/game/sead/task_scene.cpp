@@ -151,8 +151,10 @@ void Task4900D0::pauseDraw(bool pause) {
     node2.setPauseFlag(pause ? 1 : 0);
 }
 
-// 0x0048FC48, under the method tree's lock.
+// 0x0048FC48, under the method tree's lock. FIX (A): with no task manager, the original reads its framework through null.
 void Task4900D0::attachCalc() {
+    if (!taskMgr)
+        albw::originalFaults(0x00580854, "a task with no manager put in the method tree");
     MethodTreeMgr* trees = taskMgr->framework->methodTreeMgr;   // 0x00580850
     CriticalSection& lock = trees->cs;
     lock.lock();

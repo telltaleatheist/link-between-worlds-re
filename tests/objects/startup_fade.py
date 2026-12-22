@@ -21,6 +21,17 @@ detaches, n the event it is told of (+0x38) with its kind, s the step it is told
                      faders with layouts, which need the game's interface set up ('rgui 0 1')
   'ftake i'          the set's task i numbered with the made ones; its own slots' calls are not logged
   'fsbusy i v'       its task i's +0x1E9 set to v; 'fsnone i': that place emptied; 'fslist n': its list's count
+  'fg k'             task k's slot +0x60 (0x0048DBB0): its step counted, a frame's worth
+  'fsslot i 58'      the set's task i's slot +0x58; 'fsslot i 5c v': its slot +0x5C with the word v. Its step
+  'fsslot i 18'      its slot +0x18 with 1; 'fscap i s': its capture's slot s, of a mosaic; 'fnull k': whether the null
+                     fader's slot +0x50 gives a node for k
+  'frun k n'         n frames of task k: its step counted (slot +0x60), its calc (0x0048DD08), and the two loading icons
+                     stepped as the game UI's frame does (0x0012E878): each frame that changed the task's state or an icon's
+  'ftrees'           the render task's first node, then the nodes the tasks' slots attach to
+  'fcall a'          the function a of the game UI for its icon (0x0051E548, 0x0051E57C, 0x0012E85C, 0x0012E7BC), or the
+                     icon's own 0x0012C790
+  'ficon w s n'      the loading icon of the set's first fader (w l) or of the game UI (w u): its state set to s and its next to n;
+                     '-': gone; without them as it is. Both
   'fsgo i v'         0x0014A354 for task i, the framework's +0x168 set to v first: what it gives, that word and every
                      task's three steps
 
@@ -31,7 +42,7 @@ import struct
 
 import startup_scene
 
-OPS = ('fk', 'fs', 'fo', 'ff', 'f60', 'fc', 'fr', 'fb', 'fst', 'fdrop', 'fhand', 'fslot', 'fempty', 'fcl', 'fpool', 'fset', 'ftake', 'fsbusy', 'fsnone', 'fslist', 'fsgo')
+OPS = ('fk', 'fs', 'fo', 'ff', 'f60', 'fc', 'fr', 'fb', 'fst', 'fdrop', 'fhand', 'fslot', 'fempty', 'fcl', 'fpool', 'fset', 'ftake', 'fsbusy', 'fsnone', 'fslist', 'fsgo', 'fg', 'fsslot', 'ficon', 'fscap', 'fnull', 'frun', 'fcall', 'ftrees')
 FRAMEWORK_SCENE = 0x168
 FACTORY_NONE, FADER_TABLE = 0x0068828C, 0x00796774
 CREATE, REQUEST, BEFORE, STATE, CALC = 0x0049D4A8, 0x0049DBDC, 0x0049D1E8, 0x0049DA04, 0x0048DD08
@@ -43,7 +54,9 @@ BUDGET = 20_000_000
 # FaderNone's slots: the function, its letter, and the argument logged (none, r1, or the word or byte r1 points at)
 SLOTS = {0x0048E0B0: ('p', 'r'), 0x0025D858: ('d', 'r'), 0x0049FA68: ('x', ''), 0x0048D960: ('a', ''),
          0x0025D84C: ('b', ''), 0x0048D9C8: ('e', ''), 0x0025D850: ('f', ''), 0x0049FA70: ('n', 'b'),
-         0x0048D8C8: ('s', 'w')}
+         0x0048D8C8: ('s', 'w'), 0x0048DD04: ('t', '')}
+RENDER_TASK = 0x00712F70
+UI, ICON, VISIBLE = 0x0070B800, 0x1848, 0x0051E300
 
 
 class FadeOps:
@@ -178,6 +191,10 @@ class FadeOps:
         if kind == 'fc':
             o.call(CALC, [self.at(words[0])], budget=BUDGET)
             return self.state()
+        if kind == 'fg':
+            t = self.at(words[0])
+            o.call(o.u32(o.u32(t) + 0x60), [t], budget=BUDGET)
+            return self.state()
         if kind == 'fr':
             return '%x' % o.call(REQUEST, [tm, self._arg(0, self.at(words[0]), self.at(words[1]))], budget=BUDGET) + self.state()
         if kind == 'fb':
@@ -236,7 +253,38 @@ class FadeOps:
                 return s
             s, _ = self.r._in_heap(make)
             return ','.join('%x' % o.u32(s + 0x10 + 4 * i) for i in range(15))
+        if kind == 'frun':
+            t, out, last = self.at(words[0]), '', ''
+            icons = o.u32(o.u32(o.u32(FADERS) + 0x10) + 0x1EC), o.u32(o.u32(UI) + ICON)
+            for i in range(x(1)):
+                o.call(o.u32(o.u32(t) + 0x60), [t], budget=BUDGET)
+                o.call(CALC, [t], budget=BUDGET)
+                now = ''
+                for n in icons:
+                    if n:
+                        if o.call(VISIBLE, [n]):
+                            o.call(o.u32(o.u32(n) + 0xC), [n], budget=BUDGET)
+                        o.call(o.u32(o.u32(n) + 8), [n], budget=BUDGET)
+                    now += '%x,%x,%x;' % (*o.o.read(n + 0xD, 2), o.u32(n + 0x18)) if n else '-;'
+                now += '%x' % o.o.read(t + 0x1E9, 1)[0]
+                if now != last:
+                    out += '%x:%s ' % (i, now)
+                last = now
+            return out + self.state()
+        if kind == 'fcall':
+            f, ui = x(0), o.u32(UI)
+            got = o.call(f, [o.u32(ui + ICON) if f == 0x0012C790 else ui], budget=BUDGET)
+            return '%x' % (got if f in (0x0051E548, 0x0051E57C) else 0)
+        if kind == 'ftrees':
+            return self.r._node(o.u32(RENDER_TASK) + 0x6C) + ';' + self.r._trees()
+        if kind == 'fnull':
+            t = o.u32(tm + 0x28)
+            return '%x' % (o.call(o.u32(o.u32(t) + 0x50), [t, x(0)]) != 0)
         s = o.u32(FADERS)
+        if kind == 'fscap':
+            c = o.u32(o.u32(s + 0x10 + 4 * x(0)) + 0x1EC)
+            o.call(o.u32(o.u32(c) + x(1)), [c, 0, 0, 0], budget=BUDGET)
+            return '-'
         if kind == 'ftake':
             t = o.u32(s + 0x10 + 4 * x(0))
             self.quiet.add(t)
@@ -245,6 +293,23 @@ class FadeOps:
         if kind == 'fsbusy':
             o.o.write(o.u32(s + 0x10 + 4 * x(0)) + 0x1E9, bytes([x(1)]))
             return '-'
+        if kind == 'fsslot':
+            t, a = o.u32(s + 0x10 + 4 * x(0)), []
+            if words[1] == '18':
+                a = [1]
+            if words[1] == '5c':
+                o.put(startup_scene.CTX, x(2))
+                a = [startup_scene.CTX]
+            o.call(o.u32(o.u32(t) + x(1)), [t] + a, budget=BUDGET)
+            return '%x' % o.u32(t + 0x1D4)
+        if kind == 'ficon':
+            at = o.u32(UI) + ICON if words[0] == 'u' else o.u32(s + 0x10) + 0x1EC
+            if words[1:] == ['-']:
+                o.put(at, 0)
+            n = o.u32(at)
+            if n and len(words) > 2:
+                o.o.write(n + 0xD, bytes([x(1), x(2)]))
+            return '%x,%x' % tuple(o.o.read(n + 0xD, 2)) if n else '-'
         if kind == 'fsnone':
             o.put(s + 0x10 + 4 * x(0), 0)
             return '-'

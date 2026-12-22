@@ -600,4 +600,37 @@ void Object70B800::setUpCameras() {
     quad8_orient(p, 0);   // 0x003E1A70
 }
 
+namespace {
+constexpr const char* kNoUi = "no game UI: its loading icon is read through null";
+}
+
+// FIX (A), these four: with no game UI the original reads its icon through null.
+bool Object70B800::loadIconShown(const Object70B800* ui) {
+    if (!ui)
+        originalFaults(0x0051E584, kNoUi);
+    return ui->m1848 && ui->m1848->state == UiNode::kShown && ui->m1848->next == UiNode::kShown;
+}
+
+bool Object70B800::loadIconHidden(const Object70B800* ui) {
+    if (!ui)
+        originalFaults(0x0051E550, kNoUi);
+    return !ui->m1848 || (ui->m1848->state == UiNode::kHidden && ui->m1848->next == UiNode::kHidden);
+}
+
+void Object70B800::dismissLoadIcon(const Object70B800* ui) {
+    if (!ui)
+        originalFaults(0x0012E864, kNoUi);
+    if (ui->m1848)
+        ui->m1848->dismiss();
+}
+
+void Object70B800::dropLoadIcon(Object70B800* ui) {
+    if (!ui)
+        originalFaults(0x0012E7C4, kNoUi);
+    if (!ui->m1848)
+        return;
+    ui->m1848 = nullptr;
+    notPorted(0x00503970);
+}
+
 }  // namespace albw

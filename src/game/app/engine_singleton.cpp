@@ -154,13 +154,15 @@ void EngineSingleton::makeThreads(sead::TaskBase* rootTask_) {
         sead::HeapMgr::setCurrentHeap_(previous);
 }
 
-// 0x0014A9B4, with 0x0049F76C: the task is given back and nothing reads it.
+// 0x0014A9B4, with 0x0049F76C, which falls into 0x0049F790: the render task's calc is taken out of the tree and put back,
+// so it runs after the scene just made.
 void EngineSingleton::setM28(sead::TaskBase* made) {
     m28 = made;
     sead::TaskBase* task = sead::TaskRender::sInstance;
     if (!task)
         originalFaults(0x0049F774, "no render task: its vtable is read");
-    task->detachCalc();
+    task->detachCalc();   // slot +0x44
+    task->attachCalc();   // slot +0x3C
 }
 
 // 0x0014A830
