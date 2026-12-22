@@ -3176,7 +3176,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0016E930	44	honest	src/work7/gpt16/func_0016E930.cpp	unknown	no evidence				free		
 0016E95C	116	honest	src/work8/lead/matched_1020/0016E95C.c	unknown	no evidence				casts		
 0016E9D0	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_3		free		
-0016E9D4	136	honest	src/work8/lead/matched_1020/0016E9D4.cpp	unknown	no evidence				layout		
+0016E9D4	136	honest	src/work8/lead/matched_1020/0016E9D4.cpp	unknown	no evidence	src/game/common/stage_object.cpp albw::StageRoom::setCameraArea	camera_areas,camera_rails		layout		
 0016EA5C	492	unmatched		unknown	no evidence	src/game/common/stage_object.cpp albw::StageRoom::setUp	stage_system				
 0016EC48	116	honest	src/work8/game_re2/families/solve/16EC48/v7.cpp	unknown	no evidence				layout		
 0016ECBC	1152	unmatched		unknown	no evidence	src/game/common/stage_object.cpp albw::StageRoom::StageRoom	stage_system				
@@ -8906,7 +8906,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002DFF7C	68	unmatched		unknown	no evidence	src/game/player/action_items.cpp albw::player::clearActorSpawn	link_items_boomerang, link_items_ice				
 002DFFC0	52	honest	src/work7/gpt17/func_002DFFC0.cpp	unknown	no evidence				free		
 002DFFF4	48	honest	src/work8/nm2/sw2dff_bit.cpp	enemies	callers: all 4 callers are enemies				layout		
-002E0024	64	honest	src/work7/ds3/func_002E0024.cpp	unknown	no evidence				layout		
+002E0024	64	honest	src/work7/ds3/func_002E0024.cpp	unknown	no evidence	src/game/common/world_objects.cpp albw::MapKind::floorPlace	dungeon_floors		layout		
 002E0064	184	unmatched		unknown	no evidence						
 002E011C	52	honest	src/work7/gpt25/best/func_002E011C.cpp	unknown	no evidence				layout		
 002E0150	24	honest	src/work7/gpt17/func_002E0150.cpp	unknown	no evidence	src/game/actor/actor_profile.cpp loadActorModels (GameTables::actorModelFirst)	startup_world_singletons		layout		
@@ -11154,10 +11154,10 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0037DBD8	64	honest	src/work7/ds4/f_37DBD8.cpp	unknown	no evidence				layout		
 0037DC18	4	honest	src/work4/agent1/func_001E2800.cpp	unknown	no evidence				free		
 0037DC1C	224	honest	src/work8/lead/matched_1020/0037DC1C.cpp	unknown	no evidence				layout		
-0037DCFC	396	unmatched		unknown	no evidence						
+0037DCFC	396	unmatched		unknown	no evidence	src/game/common/camera_area.cpp albw::CameraPath::addSegments	camera_rails				
 0037DE88	740	unmatched		unknown	no evidence						
 0037E16C	36	honest	src/work7/gpt18/func_0037E16C.cpp	unknown	no evidence	src/work7/gpt18/func_0037E16C.cpp (upstream source, built natively)	upstream_unknown_10		free		
-0037E190	832	unmatched		unknown	no evidence						
+0037E190	832	unmatched		unknown	no evidence	src/game/common/camera_area.cpp albw::CameraPath::CameraPath	camera_rails				
 0037E4D0	176	honest	src/work8/lead/matched_1020/0037E4D0.cpp	enemies	callers: all 2 callers are enemies				free		
 0037E580	368	unmatched		unknown	no evidence						
 0037E6F0	1104	unmatched		unknown	no evidence						
@@ -11479,12 +11479,12 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00394234	264	unmatched		unknown	no evidence						
 0039433C	824	unmatched		unknown	no evidence						
 00394674	288	unmatched		unknown	no evidence						
-00394794	60	honest	src/work7/gpt18/func_00394794.cpp	world	callers: all 2 callers are world				layout		
-003947D0	100	honest	src/work8/H3/func_003947D0.cpp	unknown	no evidence				casts		
-00394834	860	unmatched		unknown	no evidence						
-00394B90	52	honest	src/work8/lead/matched_1020/00394B90.cpp	unknown	no evidence				layout		
-00394BC4	356	unmatched		unknown	no evidence						
-00394D28	276	unmatched		unknown	no evidence						
+00394794	60	honest	src/work7/gpt18/func_00394794.cpp	world	callers: all 2 callers are world	src/game/common/camera_area.cpp albw::CameraAreas::clear	camera_areas		layout		
+003947D0	100	honest	src/work8/H3/func_003947D0.cpp	unknown	no evidence	src/game/common/camera_area.cpp albw::CameraAreas::createInstance	camera_areas		casts		
+00394834	860	unmatched		unknown	no evidence	src/game/common/camera_area.cpp albw::CameraAreas::makeArea	camera_areas				
+00394B90	52	honest	src/work8/lead/matched_1020/00394B90.cpp	unknown	no evidence	src/game/common/camera_area.cpp albw::CameraAreas::deleteSingleton_ (sead::SingletonDisposer)	camera_areas		layout		
+00394BC4	356	unmatched		unknown	no evidence	src/game/common/camera_area.cpp albw::CameraAreas::makeRailArea	camera_areas,camera_rails				
+00394D28	276	unmatched		unknown	no evidence	src/game/common/camera_area.cpp albw::CameraAreas::CameraAreas	camera_areas				
 00394E3C	28	honest	src/work7/gpt26/func_00394E3C.cpp	unknown	no evidence	src/work7/gpt26/func_00394E3C.cpp (upstream source, built natively)	upstream_unknown_10		free		
 00394E58	28	honest	src/work7/gpt26/func_00394E58.cpp	unknown	no evidence	src/work7/gpt26/func_00394E58.cpp (upstream source, built natively)	upstream_unknown_10		free		
 00394E74	300	unmatched		unknown	no evidence	src/game/engine/fading_wave.cpp fading_wave_step	decomp_fading_wave_step				
@@ -11712,7 +11712,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003A11D0	1280	unmatched		unknown	no evidence						
 003A16D0	32	honest	src/work7/gpt18/func_003A16D0.cpp	unknown	no evidence	src/work7/gpt18/func_003A16D0.cpp (upstream source, built natively)	upstream_unknown_10		free		
 003A16F0	2240	unmatched		unknown	no evidence						
-003A1FB0	1116	unmatched		unknown	no evidence						
+003A1FB0	1116	unmatched		unknown	no evidence	src/game/common/camera_area.cpp albw::CameraRing::CameraRing	camera_areas,camera_rails				
 003A240C	84	honest	src/work8/lead/matched_1020/003A240C.cpp	unknown	no evidence				layout		
 003A2460	416	unmatched		unknown	no evidence						
 003A2600	20	honest	src/work8/audit_reloc/fix/src/003A2600.cpp	unknown	no evidence				free		
@@ -14648,7 +14648,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004377E4	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_13		free		
 004377E8	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_13		free		
 004377EC	48	honest	src/work7/gpt19/func_004377EC.cpp	unknown	no evidence	src/work7/gpt19/func_004377EC.cpp (upstream source, built natively)	upstream_unknown_13		free		
-0043781C	84	unmatched		unknown	no evidence						
+0043781C	84	unmatched		unknown	no evidence	src/game/common/camera_area.cpp albw::countPoints	camera_rails				
 00437870	4	honest	src/work7/ds7/hid/_bulk_00103c0c.cpp	unknown	no evidence	src/work7/ds7/hid/_bulk_00103c0c.cpp (upstream source, built natively)	upstream_unknown_13		free		
 00437874	132	unmatched		unknown	no evidence						
 004378F8	4	honest	src/work7/ds7/hid/_bulk_00103c0c.cpp	unknown	no evidence	src/work7/ds7/hid/_bulk_00103c0c.cpp (upstream source, built natively)	upstream_unknown_13		free		
@@ -16610,10 +16610,10 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0049FA74	4	honest	src/work7/ds7/hid_empty.cpp	engine	sandwich: 5 unlabelled between 0049F9B0 and 0049FA78	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_engine_1		free		
 0049FA78	96	unmatched		engine	sdk: albw-native area 'framework'	src/game/sead/task.h sead::TaskCreateArg::TaskCreateArg	startup_tasks				
 0049FAD8	136	honest	src/work8/lead/matched_1020/0049FAD8.cpp	engine	sandwich: 2 unlabelled between 0049FA78 and 0049FBC4				layout		
-0049FB60	100	honest	src/work8/lead/matched_1020/0049FB60_replace_fable_q14.cpp	engine	sandwich: 2 unlabelled between 0049FA78 and 0049FBC4				layout		
-0049FBC4	96	honest	src/work8/lead/matched_1020/0049FBC4_replace_fable_q14.cpp	engine	sdk: albw-native area 'framework'				layout		
+0049FB60	100	honest	src/work8/lead/matched_1020/0049FB60_replace_fable_q14.cpp	engine	sandwich: 2 unlabelled between 0049FA78 and 0049FBC4	src/game/sead/method_tree.cpp sead::TreeNode::detachSubTree	startup_tasks,camera_rails		layout		
+0049FBC4	96	honest	src/work8/lead/matched_1020/0049FBC4_replace_fable_q14.cpp	engine	sdk: albw-native area 'framework'	src/game/sead/method_tree.cpp sead::TreeNode::pushBackChild	startup_tasks,camera_rails		layout		
 0049FC24	64	honest	src/work8/lead/matched_1020/0049FC24.cpp	engine	sandwich: 1 unlabelled between 0049FBC4 and 0049FC64	src/game/sead/method_tree.cpp sead::TreeNode::pushFrontChild	startup_root_slots,startup_h_slots		layout		
-0049FC64	68	honest	src/work8/lead/matched_1020/0049FC64_replace_fable_q14.cpp	engine	sdk: albw-native area 'framework'				layout		
+0049FC64	68	honest	src/work8/lead/matched_1020/0049FC64_replace_fable_q14.cpp	engine	sdk: albw-native area 'framework'	src/game/sead/method_tree.cpp sead::TreeNode::pushBackSibling	camera_rails		layout		
 0049FCA8	64	honest	src/work8/lead/matched_1020/0049FCA8_replace_fable_q14.cpp	engine	sandwich: 8 unlabelled between 0049FC64 and 0049FE74	src/game/sead/method_tree.cpp sead::TreeNode::clearLinksBelow	startup_scene		layout		
 0049FCE8	88	honest	src/work8/lead/matched_1020/0049FCE8_replace_fable_q14.cpp	engine	sandwich: 8 unlabelled between 0049FC64 and 0049FE74	src/game/sead/method_tree.cpp sead::TreeNode::clearChildren	startup_scene		layout		
 0049FD40	148	honest	src/work8/lead/matched_1020/0049FD40_replace_pragma1126.c	engine	sandwich: 8 unlabelled between 0049FC64 and 0049FE74				casts		
@@ -20159,8 +20159,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00559EF8	260	honest	src/work7/ds7/chain3base.cpp	unknown	no evidence				layout		
 00559FFC	12	honest	src/work5/templater/gen/func_00559FFC.cpp	unknown	no evidence				free		
 0055A008	260	honest	src/work7/ds7/chain3base.cpp	unknown	no evidence				layout		
-0055A10C	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence				layout		
-0055A1C0	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence				layout		
+0055A10C	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence	src/game/common/camera_area.cpp albw::CameraBox::isClass	camera_areas		layout		
+0055A1C0	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence	src/game/common/camera_area.cpp albw::CameraPath::isClass	camera_areas,camera_rails		layout		
 0055A274	20	honest	src/work7/gpt21/func_0055A274.cpp	unknown	no evidence				layout		
 0055A288	112	unmatched		unknown	no evidence						
 0055A2F8	36	honest	src/work7/gpt21/func_0055A2F8.cpp	unknown	no evidence	src/work7/gpt21/func_0055A2F8.cpp (upstream source, built natively)	upstream_unknown_16		free		
@@ -20243,7 +20243,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0055D6BC	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence				layout		
 0055D770	12	honest	src/work5/templater/gen/func_0055D770.cpp	game-ui	vtable: 18 labelled in its table(s) agree				free		
 0055D77C	500	honest	src/work8/F2/f_005598B4b.cpp	unknown	no evidence				layout		
-0055D970	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence				layout		
+0055D970	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence	src/game/common/camera_area.cpp albw::CameraRing::isClass	camera_areas,camera_rails		layout		
 0055DA24	56	honest	src/work7/gpt21/func_0055DA24.cpp	unknown	no evidence				layout		
 0055DA5C	40	honest	src/work7/gpt21/func_0055DA5C.cpp	unknown	no evidence				layout		
 0055DA84	124	hack	src/work8/opus_tp2/func_0055DA84.c	unknown	no evidence				layout		

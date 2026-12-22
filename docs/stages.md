@@ -326,6 +326,38 @@ What reads them was not traced.
 rooms, the kept records and their names, the queue with its records, what the nine places set, which model files each profile has, and the heap. For most cases no archive is there, so a model's load asks for its file and gets none; three of the player's stages are
 read with their own archives. `MapPartsMove`, one of the four actors `TYP` 7 has a rule for, has no `ID` in the table: the test gives another actor's profile its number.
 
+### The rooms' camera areas, ported
+
+`src/game/common/camera_area.cpp` has the list at `0x00708974` (`CameraAreas`, one of the world task's singletons: made by `0x003947D0`, with `World/Byaml/CameraLimitArea.byaml` loaded) and the areas in it. The loader has one made for each room
+(`CameraAreas::makeArea`, `0x00394834`) and gives it to the room (`StageRoom::setCameraArea`, `0x0016E9D4`, +0x3D0). An area is one of three:
+
+| the area | when | what it holds |
+|---|---|---|
+| a box (`CameraBox`, 0x28 bytes) | the room's entry names no rail | the least and the greatest place: from the file, else 5,000 each way |
+| a ring (`CameraRing`, `0x003A1FB0`) | one of its rails is a ring (`RNG`) | an edge from each point of all its rails to the next: its direction, its length and its normal, all flat |
+| a path (`CameraPath`, `0x0037E190`) | it has rails and none is a ring | a stretch from each point to each one after it, and how they branch, as a tree |
+
+**The file** has a list for each stage's name; an entry has the room's number (`uniqId`, its `UNQ`), a `type` and the box (`AABB`, six numbers). The first entry of the room that has a number and a type decides: a type of 0 with an `AABB` gives its box, each
+axis put in order whichever way round the file has it; anything else gives the box of 5,000.
+
+The player's 295 files have 523 rooms. 480 have a box in the file, 25 have none, and 18 name one rail each, all of them rings: 14 in the Tower of Hera (`DungeonHera1`), three in `DungeonWater2` and one in `FieldLight3`. **No room has a path**, so that code is run on made-up rails only.
+
+What the original does that a reader should know:
+
+- **A ring's byte +0x29 (`turned`) says which way round it goes**: 1 when at least half of its edges (rounded down, but one at least) turn to the side where `z * x' - x * z'` is below 0. The room takes the byte at +0x3FF. With more than one rail the count is not right: each rail's
+  starts at the number of edges before it, and its last edge is compared with the first edge of the first rail. No room of the player's has two.
+- **An open rail beside a ring faults** (`0x00115C70`): its last point has none after it. So does a ring whose points are all missing (`0x003A237C`).
+- **A path that comes back to a point of its own never ends** (`0x0043781C` calls itself for each point after): the original runs out of stack.
+- **With no room for a box from the file, its place in the list is taken by nothing**, the room gets the plain box as well, and the next room with rails reads that place through null (`0x00394BF8`).
+- A room with rails gets its area in the place it had before; one with none gets a new place each time. The list has 64, as the stage has rooms.
+
+**The floors visited last** (`Object0070C8E0::visitFloor`, `0x004AD1F4`): in a dungeon the loader gives it the entered room's floor (`ARG` 2), and it is put in a ring at +0x7684. A floor that is not in the ring yet, when two or more are, drops the oldest, and what the
+game remembers of that floor's places is cleared (`0x004ACBA0`, L10's). **That call stops by name**, and what follows it, the oldest taken out, is ported and not run. Coming back to one of the two oldest puts it after the other. How many places the ring has was not found: what makes its memory was not traced.
+`MapKind::floorPlace` (`0x002E0024`) turns a floor into its place among the dungeon's.
+
+**Tests**: `camera_areas` makes the area of every room of every stage file of the player's on both sides, and of made-up rooms and camera files; `camera_rails` makes rings and paths from made-up rails, several in a room, drawn at random, branching, empty, coming back;
+`dungeon_floors` walks the ring. Each compares every byte of the list, the areas and what they make. The world task's own call of `0x003947D0` is not ported, and nothing in our program asks for an area yet.
+
 ### The stories proposed
 
 In porting order, 8 KB or less each, but for L3: one function of 9,148 bytes that only fills a table. L1 to L4 read the file; L5 to L8 make the actors, light, cameras and rooms, L8 being the loader itself; L9 and L10 are what comes before it. "Ran" is what the traces saw of it.
@@ -338,7 +370,7 @@ In porting order, 8 KB or less each, but for L3: one function of 9,148 bytes tha
 | L4 (ported) | Whether an entry is there now | 3,636 | 13 | 3,624 | `0x00279C14`, `0x0027AE98`, `0x004C43E0`, `0x00547578` | what is hidden, taken or not yet open stays away; the rest is lined up to be made | `0x0027AE98` on every stage with flags and state rows drawn, the kept list and the queue compared | L1, L2, L3 |
 | L5 | The queue that makes the actors | 4,084 | 8 | 3,804 | `0x004C5100`, `0x004C4884`, `0x001E5884`, `0x004C4AF4` | enemies, chests and people come into being, a few a frame during a scene | the queue filled by L4, with made-up profiles whose maker both sides answer; then with the first ported actor | L4 |
 | L6 | A room's own light | 6,712 | 18 | 6,712 | `0x00270E38`, `0x001B7070`, `0x001B7660`, `0x00272FA4` | light, fog and colors change with the room | an op on the light singleton after K4's set-up, over the player's environments | K4, K16 |
-| L7 | Each room's camera area | 5,316 | 13 | 3,692 | `0x003A1FB0`, `0x004AD1F4`, `0x00394834`, `0x0037E190` | the camera stops at a room's edges or follows its rail | the areas made for every room of every stage, compared; made-up rails for the two kinds | L2 |
+| L7 (ported, with the list's own `0x003947D0`, `0x00394B90`, `0x00394D28` and `0x00394794`; `0x004AD1F4` but for what follows its call of `0x004ACBA0`) | Each room's camera area | 5,316 | 13 | 3,692 | `0x003A1FB0`, `0x004AD1F4`, `0x00394834`, `0x0037E190` | the camera stops at a room's edges or follows its rail | the areas made for every room of every stage, compared; made-up rails for the two kinds | L2 |
 | L8 | The loader itself and entering a room | 4,908 | 22 | 4,388 | `0x002761A0`, `0x002769DC`, `0x0027B7B4`, `0x006890C8` | a stage comes up at the right door, and a room's things appear as Link walks in | `0x002761A0` whole on stages of each kind, every entrance, `0x004C4884` answered; then each room entered and left | L4 to L7, K16 |
 | L9 (ported, ALBW-321) | A kind of place made ready | 4,052 | 8 | 3,772 | `0x004AC000`, `0x004C4D6C`, `0x0029BD88`, `0x004AD9E8` | one world, cave set or dungeon: what was opened or taken in each of its stages, and its common model | `0x004AC000` for every kind with a course, the rows and lists compared | the course reader (ported) |
 | L10 | A stage made ready | 2,716 | 7 | 2,552 | `0x004ABA98`, `0x004AC884`, `0x0052A0A0`, `0x004ACBA0` | the right stage, moved to its place in the world; the last visited ones remembered | `0x004ABA98` on stages of each kind after L9's, with and without an entrance; `startup_main_loop`'s door past calc 183 | L8, L9 |

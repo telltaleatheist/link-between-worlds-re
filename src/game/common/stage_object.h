@@ -50,6 +50,7 @@ struct StageBlock {
     uint16_t arg7;        // +0x34
 };
 
+class CameraArea;
 struct StageRoom;
 
 // Up to four rooms, the room for them inside (0x1C bytes on the 3DS).
@@ -78,6 +79,8 @@ struct StageRoom {
     // Inlined at 0x0027BE38: the entrance `number` added. The list has no check: the 65th goes over the low half of the
     // count, so the next are put from that number on, over those there.
     void addEntrance(int16_t number_);
+    // 0x0016E9D4: the room given its camera area, or none.
+    void setCameraArea(CameraArea* area);
 
     // The states' handlers (the table at 0x0069DFFC). FadeIn, Active, FadeOut and Destroy are not ported beyond the
     // empty ones.
@@ -102,14 +105,14 @@ struct StageRoom {
     int32_t entranceCount = 0;     // +0x3BC
     int32_t number = 0;            // +0x3C0
     float middle[3] = {};          // +0x3C4
-    uint32_t m3D0 = 0;             // +0x3D0
+    CameraArea* cameraArea = nullptr;   // +0x3D0 (camera_area.h)
     Placement::RailUse rails[Placement::kMostRails];   // +0x3D4: the entry's
     int32_t railCount = 0;         // +0x3F4: those before the first with a number below 0
     float m3F8 = 0.0f;             // +0x3F8
     int8_t m3FC = -1;              // +0x3FC
     int8_t layer = 0;              // +0x3FD: its place among the rooms by height, set by the loader (0x002761A0)
     uint8_t m3FE = 0;              // +0x3FE
-    uint8_t m3FF = 0;              // +0x3FF
+    uint8_t m3FF = 0;              // +0x3FF: its camera area's `turned` when that is a ring
     sead::ListImpl m400[15];       // +0x400 (0x00689C78)
     sead::ListImpl m4B4[6];        // +0x4B4 (0x00689C64)
     int32_t number2 = -1;          // +0x4FC: its number again

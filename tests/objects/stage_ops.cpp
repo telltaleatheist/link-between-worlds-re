@@ -332,7 +332,7 @@ void room(BlockImage& img, const Writer& w, const Room& r) {
         w.u16(0x33C + 2 * i, uint16_t(r.entrances[i]));
     w.u32(0x3BC, uint32_t(r.entranceCount));
     w.u32(0x3C0, uint32_t(r.number));
-    w.u32(0x3D0, r.m3D0);
+    w.u32(0x3D0, a3(r.cameraArea));
     for (uint32_t i = 0; i < albw::Placement::kMostRails; ++i) {
         w.u32(0x3D4 + 8 * i, uint32_t(r.rails[i].rail));
         w.u32(0x3D8 + 8 * i, uint32_t(r.rails[i].value));
@@ -494,6 +494,9 @@ void changeState(Room& r, int8_t to, const std::string& leaving, const std::stri
 }
 
 }  // namespace
+
+albw::StageRails& stageRails() { return gRails; }
+albw::Object0070C8E0& stageMap() { return gObject; }
 
 bool stageOp(const std::string& text, std::vector<std::string>& calls, std::string& answer, std::string& blocks,
              std::vector<const sead::Heap*>& heaps) {

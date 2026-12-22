@@ -124,6 +124,11 @@ struct MapKind {
     void setFlag13C(uint32_t id, bool on);
     void setFlag11C(uint32_t id, bool on);
 
+    // 0x002E0024 (it reads the current kind at the object's +0x40): the floor's place among the dungeon's, from "FLR"'s
+    // first two: the first's distance from 0 added, less one; one more when the second is below 0, and one more when the
+    // two have opposite signs.
+    int32_t floorPlace(int32_t floor) const;
+
     // 0x001BAD4C: the course file of the kind `kind` (World/Byaml/<name>_course.byaml, the name 0x00120024's) read into
     // this one, from the current heap: the kind's flags, its Maiamai and icons, the other world's icons (both for the
     // field kinds, 0 to 5 and 0x16 to 0x1A), the floors, the stages' origins (at most `stageCount`) and the clips. A
@@ -187,6 +192,18 @@ struct PlaceFlagList {
     PlaceFlags* flags = nullptr;   // +0x08
 };
 
+// The floors of a dungeon visited last, oldest first (sead's RingBuffer layout, 0x10 bytes on the 3DS).
+struct FloorRing {
+    int32_t* buffer = nullptr;   // +0x00
+    int32_t most = 0;            // +0x04
+    int32_t first = 0;           // +0x08: the oldest one's place
+    int32_t count = 0;           // +0x0C
+
+    int32_t& at(int32_t i) const;
+    void pushBack(int32_t value);   // nothing when it is full
+    void popFront();                // nothing when it is empty
+};
+
 // The object at 0x0070C8E0, which keeps Mapdata.byaml's rows by their kind (read in by 0x004AB7F0).
 struct Object0070C8E0 {
     // 0x004AC000, from 0x004EECD4 when the player comes to a world, a set of caves or a dungeon: the kind of the room at
@@ -213,10 +230,16 @@ struct Object0070C8E0 {
     // of 448 or more reads the next rows'.
     bool serialTaken(int32_t serial) const;
 
+    // 0x004AD1F4: a floor of the dungeon come to (`left` 0; held to 0 to 10): it is put newest in the ring. When it is not
+    // there yet and two or more are, the oldest is dropped with what is remembered of it (0x004ACBA0, not ported: ours
+    // stops there). With `left` what is remembered of the floor goes, but for the floor 0.
+    void visitFloor(int32_t floor, uint32_t left);
+
     StageObject* stage = nullptr;   // +0x38: the stage Link is in (stage_object.h)
     MapKind* m40 = nullptr;    // +0x40: the current kind, one of `kinds` (0x004AC03C)
     MapKind kinds[0x40];       // +0x44
     uint32_t stageNumber = 0;       // +0x5B50: the stage's number in its kind
+    FloorRing visited;              // +0x7684
     uint32_t stateCount = 0;        // +0x769C
     StageState* states = nullptr;   // +0x76A0: a row for each stage of the kind (made by 0x004AC000)
     uint32_t m76A4[2] = {};    // +0x76A4: 64 flag bits (both words cleared at 0x004ABB04)

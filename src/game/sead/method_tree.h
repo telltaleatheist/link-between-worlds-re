@@ -29,6 +29,8 @@ public:
     void pushBackChild(TreeNode* node);
     // 0x0049FC24: `node` detached, then the first of this node's children.
     void pushFrontChild(TreeNode* node);
+    // 0x0049FC64: `node` detached, then put after the last of the siblings from this node on.
+    void pushBackSibling(TreeNode* node);
     // 0x0049FCE8: detached, then every node below it has its links cleared (0x0049FCA8, recursively), and its own.
     void clearChildren();
 

@@ -81,7 +81,7 @@ Caveats: labels follow a function's own evidence or its neighbors', so a wrong d
 
 ## What we have ported
 
-From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **4635 functions, 612.52 KB of 5704 KB (10.74%); 189 functions, 22.37 KB replaced; 5069.4 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
+From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **4653 functions, 617.53 KB of 5704 KB (10.83%); 189 functions, 22.37 KB replaced; 5064.4 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
 
 **The rule:** a story that ports a function fills `docs/ported.tsv` in the same commit (address, `full`, where, the ledger test names, story) and runs `python3 tools/port_progress.py --fill`. Full means every branch is reproduced and checked; one branch, one table or one piece of a function is `partial` with what is missing. Our platform code that does an SDK function's job differently is `replacement`: counted apart as replaced, never as ported, and not as work left. A check-in's size is the KB of the story's `full` rows (`tools/port_progress.py --stories`).
 
@@ -96,7 +96,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-112 | 19 | 2.23 |
 | ALBW-113 | 30 | 4.02 |
 | ALBW-115 | 22 | 3.23 |
-| ALBW-116 | 15 | 4.59 |
+| ALBW-116 | 17 | 4.78 |
 | ALBW-117 | 16 | 1.68 |
 | ALBW-122 | 19 | 3.47 |
 | ALBW-123 | 18 | 3.68 |
@@ -220,6 +220,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-311 | 15 | 4.85 |
 | ALBW-317 | 13 | 3.55 |
 | ALBW-321 | 12 | 4.13 |
+| ALBW-323 | 16 | 4.82 |
 | ALBW-63 | 2 | 0.70 |
 | ALBW-66 | 15 | 3.46 |
 | ALBW-67 | 8 | 1.02 |
@@ -249,8 +250,6 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `00413F7C` | src/platform/audio/seq_math.cpp game_sound_voice (main send setter), game_main_send_value | the value only (game_main_send_value); the compare with the old value, the store at +0x44 and bit 3 of the halfword at +0x20 are in the test's lambda (tests/assets/leaf_cli.cpp), not in game code: they go with the sound porting; run by the original inside the 0x41A728 test, which reads back every store; the upstream as-is build excluded (hand_ported.tsv), ALBW-128 |
 | `004A12E0` | src/game/sead/framework.cpp sead::Framework105C64::run | the run up to its call of slot +0x2C (0x00496678), which is the next story's; the second argument set to several stack sizes and priorities |
 | `00490A18` | src/game/sead/method_tree.cpp sead::MethodTreeNode::attachChild | only nodes with no children of their own are attached in the start-up, so the call of 0x0057EA74 (the lock set over a subtree) is ported (setCriticalSectionRecursively) but never run; every node attached has the manager's lock |
-| `0049FB60` | src/game/sead/method_tree.cpp sead::TreeNode::detachSubTree | only new nodes are detached in the start-up (no parent, no siblings), so the paths that unlink a node from a list are ported but not run |
-| `0049FBC4` | src/game/sead/method_tree.cpp sead::TreeNode::pushBackChild | no node gets a fourth child in the start-up: the walk to the last child goes round its loop at most once |
 | `0010BB50` | src/game/common/state_mgr.h albw::StateMgr::changeState | ported whole; checked only from no state to state 0 without handlers: the exit and enter calls and the timeline (0x0010BEB4, not ported) run once the handlers are ported |
 | `0010BC94` | src/game/common/state_mgr.h albw::StateMgr::changeState | ported whole; checked only from no state to state 0 without handlers: the exit and enter calls and the timeline (0x0010BEB4, not ported) run once the handlers are ported |
 | `0010CF7C` | src/game/common/state_mgr.h albw::StateMgr::changeState | ported whole; checked from no state or state 0 to state 0 without handlers, and between the third machine's states with their start handlers (startup_sound_commands); the timeline (0x0010BEB4, not ported) runs only once one is set, which nothing ported sets |
@@ -299,6 +298,7 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `003C02E0` | src/game/app/streetpass.cpp albw::DefaultShadowLink::load | by hand from the disassembly; stops at the first text looked up by its label (0x005826A4, ALBW-289) once there is a message manager |
 | `0066777C` | src/game/common/state_mgr.h albw::StateMgr::changeState | ported whole; the change logged by name (0x0010BEB4, not ported) runs only once a logger is set, and this machine's states have no exits |
 | `005CAAD4` | src/game/common/game_tables.cpp loadFileRooms | only the rooms of the 27 rows at 0x00712978 (0x005CAD58 to 0x005CAFFC); what else it writes is not ported |
+| `004AD1F4` | src/game/common/world_objects.cpp albw::Object0070C8E0::visitFloor | decompiled by hand from the machine code; against the original in Unicorn after main: rings of 0 to 8 places from every start, and ones that hold more than they can; what follows the call of 0x004ACBA0 (0x004AD498 to 0x004AD4C4, the oldest floor taken out) is ported and not run: the call is not ported and stops by name |
 
 **Not marked, not checked:** other game addresses appear in comments of our code (the saves and Play Coin files, the message, font, layout and region readers, the pan curve byte table 0x4140E4 inside 0x414038); they are read, tested by C++ tests or carry a FIX, and none has a differential run of the whole function or a recorded check of every path, so none is counted. **Replacements:** 189 functions (22.37 KB) are SDK or hardware code that our platform layer does differently (`docs/platform-replacements.md`): their rows in `docs/ported.tsv` say what answers each, and the headline counts them as replaced, apart from ported and from what is left.
 

@@ -7,6 +7,7 @@
 
 #include "crt/arm_float.h"
 #include "game/common/byaml_iter.h"
+#include "game/common/camera_area.h"
 #include "game/common/not_ported.h"
 #include "game/common/world_objects.h"
 #include "game/crt/float_to_s64.h"
@@ -95,6 +96,16 @@ void StageRoom::addEntrance(int16_t number_) {
         entrances[at] = number_;
     else   // the halfword past the list is the count's low one; a stage's numbers are below 0x40, so it comes no further
         entranceCount = int32_t((uint32_t(entranceCount) & 0xFFFF0000u) | uint16_t(number_));
+}
+
+// 0x0016E9D4
+void StageRoom::setCameraArea(CameraArea* area) {
+    cameraArea = area;
+    if (!area)
+        return;
+    area->room = this;
+    if (area->isClass(CameraArea::Class::Ring))
+        m3FF = static_cast<const CameraRing*>(area)->turned;
 }
 
 // 0x00277240

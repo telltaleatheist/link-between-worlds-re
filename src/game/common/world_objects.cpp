@@ -73,6 +73,66 @@ const MapRow* Object0070C8E0::row(int32_t kind, int32_t number) const {
     return uint32_t(number) < k.count ? k.rows + number : k.rows;
 }
 
+// 0x002E0024
+int32_t MapKind::floorPlace(int32_t floor) const {
+    const int32_t a = floors[0], b = floors[1];
+    return int32_t(uint32_t(floor) + uint32_t(a < 0 ? -a : a) - 1u + (b < 0 ? 1u : 0u) + (a * b < 0 ? 1u : 0u));
+}
+
+int32_t& FloorRing::at(int32_t i) const {
+    i += first;
+    return buffer[most <= i ? i - most : i];
+}
+
+void FloorRing::pushBack(int32_t value) {
+    if (count >= most)
+        return;
+    count += 1;
+    at(count - 1) = value;
+}
+
+void FloorRing::popFront() {
+    if (count <= 0)
+        return;
+    first = first + 1 >= most ? 0 : first + 1;
+    count -= 1;
+}
+
+// 0x004AD1F4
+void Object0070C8E0::visitFloor(int32_t floor, uint32_t left) {
+    if (left != 0) {
+        if (floor != 0) {
+            m40->floorPlace(floor);
+            notPorted(0x004ACBA0);
+        }
+        return;
+    }
+    const int32_t value = floor < 0 ? 0 : floor > 10 ? 10 : floor;
+    if (visited.count == 0) {
+        visited.pushBack(value);
+        return;
+    }
+    bool found = false;
+    for (int32_t i = visited.count - 1; i != -1 && !found; --i)
+        found = visited.at(i) == value;
+    if (found && visited.count != 1) {
+        // The two oldest come out and go back in, this floor after the other when it was the older.
+        int32_t two[2];
+        for (int32_t& v : two) {
+            v = visited.count > 0 ? visited.at(0) : visited.buffer[0];
+            visited.popFront();
+        }
+        visited.pushBack(two[0] == value ? two[1] : two[0]);
+        visited.pushBack(two[0] == value ? two[0] : two[1]);
+    } else if (!found && visited.count > 1) {
+        notPorted(0x004ACBA0);   // on visited.at(0)
+        visited.popFront();      // 0x004AD498
+    }
+    if (visited.count >= visited.most)
+        visited.popFront();
+    visited.pushBack(value);
+}
+
 // 0x001BAC90
 void MapKind::allocate(int32_t rows_) {
     if (rows_ > 0) {

@@ -100,6 +100,17 @@ void TreeNode::pushFrontChild(TreeNode* node) {
     node->parent = this;
 }
 
+// 0x0049FC64
+void TreeNode::pushBackSibling(TreeNode* node) {
+    node->detachSubTree();
+    TreeNode* last = this;
+    while (last->next)
+        last = last->next;
+    last->next = node;
+    node->prev = last;
+    node->parent = last->parent;
+}
+
 // 0x001096AC
 MethodTreeNode::MethodTreeNode(CriticalSection* cs_, uint32_t address3ds) : IDisposer(address3ds), cs(cs_) {
     treeNode.data = this;
