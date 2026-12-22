@@ -201,7 +201,7 @@ public:
     uint8_t isInstance = 0;       // +0x1AC
     albw::display::RenderViewport* m1B0 = nullptr;   // +0x1B0: the top screen's viewport (layer 6), made by the prepare
     albw::display::RenderViewport* m1B4 = nullptr;   // +0x1B4: the bottom's (layer 9)
-    uint32_t m1B8 = 0;            // +0x1B8
+    const albw::display::RenderViewport* m1B8 = nullptr;   // +0x1B8: the viewport drawn over, while a draw runs
     albw::FaderSet* faderSet = nullptr;   // +0x1BC: set by the enter
     Heap* captureFader = nullptr; // +0x1C0: "CaptureFader", 0x140294 bytes in the task's first heap (0x0014C064)
     // A screen to be captured (0x14 bytes; ScreenCapture::request makes them).
@@ -234,7 +234,11 @@ public:
     // leave a part out. docs/render-task.md, "The calc".
     void slot58() override;
     void slot60() override;       // 0x0014B788
-    void slot64() override;       // 0x0014C108
+    void slot64() override;       // 0x0014C108: the top screen
+    // The part inlined twice in 0x0014C108: the pictures waiting that were asked for with `given` of the top screen, copied
+    // from the current target and taken out of the ring.
+    void takeCaptures(uint8_t given);
+    void drawDemoCover();         // 0x0014B258: the demo's color over the viewport, when it has one
     void slot68() override;       // 0x0014C804
 };
 

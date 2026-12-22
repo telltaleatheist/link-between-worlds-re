@@ -1,10 +1,12 @@
 """The frame's drawing (docs/startup-world.md, "The frame's drawing"): the framework's slot +0x68 (0x00323180) and what it
 is made of, against the original after main and the framework's run (tests/objects/startup_frame_draw.py). The records and
 commands of the frame's block are compared byte for byte, and what each screen's buffers are given to the driver as."""
+import math
 import random
 import struct
 
 import startup_run
+import test_layout_anim as anim
 from check import test
 from test_game_ui_setup import BASE
 
@@ -77,8 +79,6 @@ OPEN_FUNCTIONS = [
     (0x0048AE70, 68), (0x00323BFC, 0x88), (0x00539418, 0xB4), (0x00495090, 16), (0x00495080, 16), (0x00497DBC, 0xB8),
     (0x004950C4, 36), (0x00495130, 0xB4), (0x00496A28, 0x8C), (0x004979CC, 0x3C8), (0x004A1828, 0x34), (0x004968B4, 164),
     (0x00601354, 36), (0x00496CBC, 16), (0x003A10E0, 0x8C), (0x00491D78, 264), (0x005630C8, 0xA4), (0x0057EAC0, 60), (0x0025D86C, 4)]
-# After 0x0012DCF4, the interface's part, which is not ported: ours stops there ('notported@12dcf4').
-OPEN_WAIVE = [(0x0014A444, 'run')]
 DRAW = ['primheap 80000', 'primsing 1', 'primprep 1 b', 'mpause 0', 'fdblock 0', 'fdlayer 6', 'fdfresh']
 FADERS = ['run', 'rtask 80000', 'fset'] + DRAW   # FaderNone in the place of those with layouts
 LOADING = BASE + ['rgui 0 1', 'fset 1', 'fdui'] + DRAW   # the set with the loading fader the start-up uses
@@ -106,8 +106,8 @@ def frame_opening(c):
                [x for r, layer in ((TOP, 6), (BOTTOM, 9)) for p in range(1, 8, 2)
                 for x in (view(r, p), 'fdlayer %x' % layer, 'rcov 0 %x 3' % bits(0.4), 'fdopen 2 1', 'rcov c %x 1' % bits(0.5), 'fdopen 2 1')]]
     cases = [(NORMAL, LOADING + x) for x in loading]
-    cases += [(NORMAL, LOADING + [view(TOP), 'rcov 0 %x 1' % bits(0.5), 'fdopen 0 1'], 'notported@12db6c'),
-              (NORMAL, LOADING[:-8] + DRAW + [view(TOP), 'fdopen 0 1'], 'notported@12dcf4'),
+    cases += [(NORMAL, LOADING + [view(TOP), 'rcov 0 %x 1' % bits(0.5), 'fdopen 0 1'], 'fault@1150c0'),
+              (NORMAL, LOADING[:-8] + DRAW + ['fdclean', view(TOP), 'fdopen 0 1', 'rcov 0 %x 1' % bits(0.5), 'fdopen 0 1', 'fdopen 1 1']),
               (NORMAL, LOADING[:-8] + DRAW + [view(TOP), 'fdopen 2 1'], 'notported@12d9a8')]
     turns = [[view(r, p), 'fdlayer %x' % layer, 'rcov c 0 1', 'fdopen %x 1' % screen, 'rcent', 'rcent 0 1 3 0', 'fdtint ' + color(), 'fdcovers 1 1']
              for r, layer, screen in ((TOP, 6, 0), (BOTTOM, 9, 2)) for p in range(8)]
@@ -141,4 +141,120 @@ def frame_opening(c):
     cases += [(NORMAL, placed + x) for x in alone]
     cases += [(NORMAL, FADERS + ['fdbegin', 'fdkind 1 1', 'fdkind 1 0'], 'fault@497cec'), (NORMAL, FADERS + ['fdnone 0', 'fdbegin'], 'fault@495090'),
               (NORMAL, FADERS + ['fdnone 1', quad(0)], 'fault@4951cc')]
-    startup_run.run(c, 'startup_frame_opening', cases, functions=OPEN_FUNCTIONS, waive=OPEN_WAIVE, start=FADERS)
+    startup_run.run(c, 'startup_frame_opening', cases, functions=OPEN_FUNCTIONS, start=FADERS)
+
+
+TOP_FUNCTIONS = [
+    (0x0014C108, 1760), (0x0014B258, 252), (0x0012E6EC, 24), (0x0012DCF4, 464), (0x0012DB6C, 388), (0x0012D8DC, 200),
+    (0x003E23F4, 956), (0x00462B00, 320), (0x001150B0, 8), (0x0041F7DC, 12)]   # 0x005FFDC0 and 0x005FF064: test_gpu_memory.py
+TOP_WAIVE = [   # after a stop: the same bit of +0x214 or +0x218 has sent the draw to a part that is not ported before
+    (0x0014C170, 'failed'), (0x0014C174, 'run'), (0x0014C178, 'run'), (0x0014C17C, 'run'),   # bit 0 of +0x218: 0x002C30E8
+    (0x0014C1B8, 'failed'), (0x0014C1BC, 'run'), (0x0014C1C0, 'run'), (0x0014C1C4, 'run'),
+    (0x0014C1A8, 'held'), (0x0014C1AC, 'held'),   # bit 0 of +0x214: 0x0013066C
+    (0x0014C1D0, 'failed'), (0x0014C1D4, 'run'), (0x0014C1D8, 'run'), (0x0014C1DC, 'run'), (0x0014C1E0, 'run'),   # bit 2 of +0x218:
+    (0x0014C4E8, 'failed'), (0x0014C4EC, 'run'), (0x0014C4F0, 'run'), (0x0014C4F4, 'run'), (0x0014C4F8, 'run'),   # 0x002E39E8
+    (0x0014C4A8, 'failed'), (0x0014C4AC, 'run'), (0x0014C4B0, 'run'), (0x0014C4B4, 'run'),   # bit 1 of +0x218: 0x0012EC04
+    (0x0014C4D0, 'failed'), (0x0014C4D4, 'run'), (0x0014C4D8, 'run'), (0x0014C4DC, 'run'),
+    (0x0014C4C0, 'held'), (0x0014C4C4, 'held')]   # bit 1 of +0x214: 0x0012E048
+TOP_DEAD = [
+    # the loop's own test keeps the place below the count, so nothing is read past it, and there is one to take away
+    (0x0014C208, 'held'), (0x0014C20C, 'held'), (0x0014C524, 'held'), (0x0014C528, 'held'),
+    *[(a, 'held') for a in (0x0014C2C0, 0x0014C2C8, 0x0014C2D0, 0x0014C3C4, 0x0014C3CC, 0x0014C3D4, 0x0014C5D4, 0x0014C5DC, 0x0014C5E4,
+                            0x0014C6E0, 0x0014C6E8, 0x0014C6F0)],
+    (0x0012DE44, 'held'),   # an empty list has left at 0x0012DD9C
+    (0x0012DE54, 'failed'), (0x0012DE58, 'held'), (0x0012DE5C, 'failed'),   # the loop runs below the count
+    # 0x0012DB6C's own list: made empty with room for 0x40, then one node put in it
+    (0x0012DBBC, 'held'), (0x0012DC70, 'held'), (0x0012DC80, 'failed'), (0x0012DC84, 'held'), (0x0012DC88, 'failed'), (0x0012DCB0, 'held')]
+RENDER_TASK = anim.base(anim.GAME, heap='800000')
+
+
+def eyes_cases():
+    """0x003E23F4 with projections and views drawn, both ways, the depth before, at and past the far plane, the slider up, down
+    and turned off."""
+    rng = random.Random(350)
+    out = []
+    for slider, off in ((bits(1.0), 0), (bits(0.35), 0), (0, 0), (bits(1.0), 1)):
+        ops = ['sl3d %x %x' % (slider, off)]
+        for i in range(24):
+            near, far = rng.uniform(0.05, 2.0), rng.uniform(5.0, 900.0)
+            p = [0.0] * 16
+            p[0], p[5], p[2], p[6] = rng.uniform(0.5, 4), rng.uniform(0.5, 4), rng.uniform(-0.4, 0.4), rng.uniform(-0.4, 0.4)
+            p[10], p[11], p[14] = far / (far - near), near * far / (far - near), -1.0
+            a = rng.uniform(-3, 3)
+            v = [math.cos(a), 0.0, -math.sin(a), rng.uniform(-9, 9), 0.0, 1.0, 0.0, rng.uniform(-9, 9),
+                 math.sin(a), 0.0, math.cos(a), rng.uniform(-40, 9)]
+            depth = (rng.uniform(near, far), far * 1.5, near * 0.5)[i % 3] if i < 21 else (0.0, -3.0, 1e-3)[i - 21]
+            ops.append('fdeyes ' + ' '.join('%x' % w for w in [bits(depth), bits(rng.random()), i & 1, bits(rng.uniform(0, 0.1))] +
+                                            [bits(x) for x in p + v]))
+        out.append(ops)
+    return out
+
+
+@test('startup_top_draw', sources=startup_run.SOURCES + ME + ['tests/differential/test_layout_anim.py'])
+def top_draw(c):
+    """The top screen's draw whole while the faders cover the screen and while they do not, each part of the scene left out or
+    stopped at; the pictures waiting copied each way; the demo's color. The interface's part of it: no node of the top screen's,
+    one, and several, drawn or not, the circle wipe on Link, and the loading icon. The eyes made, and the list's records."""
+    ranim = anim.ranim
+    start = RENDER_TASK + ['fset 1'] + DRAW + ['fdclean', view(TOP), 'fdtask 1bc 1']
+    shown = lambda n, order=8: [ranim('nset', n, 0x68, order), ranim('nset', n, 0x18, 3), ranim('call', n, 0x24), ranim('list', n)]
+    wipe = [ranim('ui'), ranim('theirs'), ranim('node', 7)] + shown(6)   # after the interface's three and the faders'
+    late = [ranim('late')]
+    out = ['fdtask 214 3', 'fdtask 218 7']
+    cases = [(NORMAL, RENDER_TASK + x) for x in eyes_cases()]
+    bad = 'fdeyes 3f800000 %s 0 0 ' + ' '.join(['3f800000'] * 28)
+    cases += [(NORMAL, RENDER_TASK + [bad % s], 'fault@' + at) for s, at in (('3f800001', '3e2448'), ('bf800000', '3e2448'))]
+    ends = ['fdends 0', 'fdends 0', 'fdlayer 6', 'fdends 1']
+    for b in (0, 1):
+        ends += ['fdkind 2 0', 'fdends 0', 'fdkind 0 0', 'fdends 0', 'fdopen34 1230 %x' % b, 'fdends 0', 'fdopen34 40 %x' % b,
+                 'fdkind 2 0', 'fdends 0', 'fdkind 0 0', 'fdends 1']
+    lines = ['fdlines ' + ' '.join('%x' % w for w in x) for x in (
+        (0x18000000, 0x1000, 0, 0x14000000, 0xF00, 0x100, 0x1000), (1, 0xFFFFFFF0, 0x7FFFFFFF, 2, 0x80000000, 0x100000, 0xFFFFFFFF))]
+    cases.append((NORMAL, start + ['fdbegin'] + ends + lines))
+    cases += [(NORMAL, start + ['fdblock 2', x], 'fault@' + at) for x, at in (('fdends 0', '5ffdd4'), (lines[0], '5ff08c'))]
+    # the interface's part
+    cases.append((NORMAL, start + ['fdtop'] + wipe + late + ['fdtop', ranim('nset', 6, 0x18, 1), 'fdtop', ranim('nset', 6, 0x18, 3),
+                                                             ranim('nset', 6, 0x68, 2), 'fdtop', 'fdone 0', 'fdicon', 'fdcam 1',
+                                                             ranim('nset', 6, 0x68, 8), 'fdtop']))
+    link = ranim('link', 0x7F, 1, 0.5, 1.0, -2.0)
+    cases.append((NORMAL, start + wipe + ['rgx 1', 'rcfg 40', 'rsing 0'] + [link, ranim('call', 6, 0x14)] + late + ['fdtop', 'fdone 0'] +
+                  [ranim('link', 0x7F, 1, -0.75, 0.25, -1.0), ranim('call', 6, 0x14), 'fdtop'] +   # moved: its picture's place made again
+                  [ranim('nset', 6, 0x94, 0), 'fdtop']))
+    cases.append((NORMAL, start + wipe + [ranim('node', 6)] + shown(7) + [ranim('node', 6), ranim('under', 7, 8)] + late +
+                  ['fdtop', ranim('nset', 8, 0x18, 1), 'fdtop', 'fdone 1']))
+    # no node, nodes that are not shown one at a time, nodes under the wipe, and no loading icon
+    cases.append((NORMAL, start + wipe + [ranim('node', 6), ranim('under', 6, 7), ranim('node', 6), ranim('under', 6, 8)] + late +
+                  ['fdtop', ranim('nset', 8, 0x18, 1), 'fdtop'] + [ranim('nset', n, 0x18, 1) for n in range(6)] +
+                  ['fdone %x' % n for n in range(4)] + ['ficon u -', 'fdicon', ranim('empty'), 'fdtop']))
+    cases.append((NORMAL, start + wipe + ['fdcam 2', 'fdtop'], 'ours@12d970'))   # its camera is one of two: past them it reads what follows
+    cases += [(NORMAL, start + ['fdone ff'], 'fault@12dc8c'), (NORMAL, start + ['fdui', 'fdicon'], 'fault@12e6f0'),
+              (NORMAL, start + wipe + ['fdblock 2', 'fdtop'], 'fault@5ffdd4')]
+    # the whole draw
+    demo = ['fddemo 0 0 0 0 0', 'fdslot', 'fddemo 1 %x 0 %x %x' % (bits(1.0), bits(0.25), bits(0.5)), 'fdslot']
+    cases.append((NORMAL, start + wipe + late + ['fdtask 210 1', 'fdslot', 'rcov 0 %x 1' % bits(0.4), 'fdslot', 'fdtask 218 20', 'fdslot',
+                                                 'fdtask 218 0'] + demo))
+    cases.append((NORMAL, start + wipe + late + out + ['fdslot', 'rcov 0 %x 1' % bits(0.25), 'rcent 0 1 3 0', 'fdslot', 'rcent 0 1 1 0', 'fdslot',
+                                                       'rcent 0 1 2 0', 'fdslot', 'fdtask 218 27', 'fdslot']))
+    cases += [(NORMAL, start + ['fdtask 214 %x' % a, 'fdtask 218 %x' % b, 'fdslot'], 'notported@' + at) for a, b, at in (
+        (0, 0, '2c30e8'), (2, 7, '13066c'), (3, 3, '2e39e8'), (1, 7, '12e048'), (3, 5, '12ec04'))]
+    # the pictures waiting: one or two of each, whole or half the size, from every place of the ring
+    shots = [ranim('ui'), ranim('froom', 0x140294)]
+    for mode, given, first in ((0, 0, 0), (0, 1, 2), (1, 0, 1), (1, 1, 2), (2, 0, 0), (2, 1, 1)):
+        for width in (0xF0, 0x100, 0x80):
+            shots += [ranim('ring', first, 0), ranim('make', 2, given, mode, 1), 'fdset 1 8 %x' % width, 'fdset 1 40 %x' % width, 'fdslot']
+        shots += [ranim('ring', first, 0), ranim('make', 2, given, mode, 1), 'fdask %x c %x' % ((first + 1) % 3, given),
+                  'fdask %x d 0' % ((first + 1) % 3), 'fdslot']
+    cases.append((NORMAL, start + out + shots))
+    # three waiting, taken together or all but one, so that those after each are moved up round the ring's end
+    full = [ranim('ui'), ranim('froom', 0x140294)]
+    for mode, given, first, wide in ((m, g, f, w) for m, w in ((0, 0xF0), (1, 0xF0), (1, 0x200)) for g in (0, 1) for f in (0, 1, 2)):
+        both = [ranim('ring', first, 0), ranim('make', 2, given, mode, 1), 'fdask %x 11 %x' % ((first + 2) % 3, first), 'fdask 0 12 3', 'fdset 1 40 %x' % wide]
+        full += both + ['fdask %x d 0' % i for i in range(3)] + ['fdask %x c %x' % (i, given) for i in range(3)] + ['fdslot']
+        full += both + ['fdask %x d %x' % (i, i == first) for i in range(3)] + ['fdask %x c %x' % (i, given) for i in range(3)] + ['fdslot']
+    cases.append((NORMAL, start + out + full))
+    ask = [ranim('ui'), ranim('froom', 0x140294), ranim('ring', 0, 0)]
+    cases += [(NORMAL, start + out + ask + [ranim('make', 2, given, mode, 1)] + x + ['fdslot'], 'fault@' + at) for given, mode, x, at in (
+        (0, 0, ['fdask 0 10 0'], '14c24c'), (1, 0, ['fdask 0 10 0'], '14c568'), (0, 1, ['fdnone 3'], '14c268'),
+        (1, 1, ['fdnone 3'], '14c580'), (0, 0, ['fdnone 3'], '14c340'), (1, 0, ['fdnone 3'], '14c658'))]
+    cases += [(NORMAL, start + ['fdtask 210 1', 'fdtask 218 20', 'fddemo 1 0 0 0 0', 'fdnone 2', 'fdslot'], 'fault@580d28')]
+    startup_run.run(c, 'startup_top_draw', cases, functions=TOP_FUNCTIONS, waive=TOP_WAIVE, dead=TOP_DEAD, start=RENDER_TASK)

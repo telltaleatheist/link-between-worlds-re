@@ -31,15 +31,30 @@ What a screen's drawing opens with, after 'primprep' and, for the faders, 'fset'
   'fdmesh i'             0x004968B4 for mesh i with its own indices
 The answer of the last seven is the block's too, with the commands past the cursor, the renderer's state, its texture unit
 and the display state's.
+  'fdclean'              the interface's first drawer's rows cleared, which nothing writes when it is made
+  'fdcam i', 'fdlist n'  the interface's camera (+0x1438), and the words of the state its drawings start from
+  'fdtask at v'          the render task's +0x210, +0x214 or +0x218; 1bc: given the fader set, or none
+  'fdask i at v'         a field of a picture waiting (from 'ranim make'); 10: nowhere to say it was taken; 11: made
+                         as the v'th; 12: how many wait
+  'fddemo on r g b a'    a demo, with its color laid over the top screen or not
+  'fdeyes d s f e w*28'  0x003E23F4: the depth, the strength, moved to the screen or not, the eyes' distance, then a projection
+                         and a view; the answer is what it gives, the parameters and both eyes' matrices
+  'fdtop'                0x0012DCF4; 'fdone i' 0x0012DB6C for the i'th node listed (ff: none); 'fdicon' 0x0012E6EC
+  'fdslot'               the task's slot +0x64, 0x0014C108: the pictures waiting too
+  'fdends a'             0x005FFDC0, or with a 1 0x00601468; 'fdopen34 n b': a packet left open before them, b the block's +0x3D
+  'fdlines w*7'          0x005FF064
   'fdsrt w*9'            0x00491D78 alone for a scale, a turn and a place; the answer is the matrix
 """
 import struct
 
 import arm_original
+import startup_render
 
 OPS = ('fdblock', 'fdset', 'fdput', 'fddraw', 'fdlayer', 'fdclear', 'fdfill', 'fdout', 'fdcopy',
        'fdui', 'fdnone', 'fdview', 'fdtint', 'fdopen', 'fdcovers', 'fdbegin', 'fdend', 'fdquad', 'fdkind', 'fdmesh',
-       'fdfresh', 'fdconst', 'fdsrt')
+       'fdfresh', 'fdconst', 'fdsrt', 'fdclean', 'fdcam', 'fdlist', 'fdtask', 'fdask', 'fddemo', 'fdeyes', 'fdtop', 'fdone',
+       'fdicon', 'fdslot', 'fdends', 'fdopen34', 'fdlines')
+TASK_RENDER, DEMO = 0x00712F70, 0x0070A210
 PRIM, DISPLAY, TARGET, UI, FADERS = 0x00715190, 0x00715160, 0x00715148, 0x0070B800, 0x00712450
 VECTORS = 0x005A8AD0   # the static initializer of sead's colors and four-float vectors
 MESHES = [0x32C + 0x7AC * i for i in range(7)] + [0x3920, 0x40CC]
@@ -91,9 +106,92 @@ class FrameDrawOps:
         return out + ';' + '%x,%x,%x,' % (o.u8(d + 0x54), o.u8(d + 0xA8), o.u8(d + 0xA9)) + o.o.read(d + 0xD4, 0x10).hex() + \
             o.o.read(d + 0xE8, 0x18).hex()
 
+    def ui_drawn(self):
+        o, ui = self.o, self.o.u32(UI)
+        out = self.drawn()
+        if ui:
+            out += ';%x,%s' % (o.u32(ui + 0x184C), o.o.read(ui + 0x155C, 0x60 + 0xE0).hex() + o.o.read(ui + 0x171C, 0x80).hex())
+            out += o.render.drawer_state(ui)
+        return out
+
+    def top(self, kind, v):
+        """The top screen's draw and the interface's part of it; None for an op that is none of these."""
+        o, u = self.o, self.o.u32
+        ui, task = u(UI), u(TASK_RENDER)
+        call = lambda at, args: o.call(at, args, budget=startup_render.PREPARE_BUDGET)
+        waiting = lambda i: task + 0x1D4 + 0x14 * i
+        if kind == 'fdclean':
+            o.o.write(ui + 0x20 + 0x88, bytes(0x570))
+            o.o.write(ui + 0x20 + 0x62C, bytes(8))
+        elif kind == 'fdcam':
+            o.o.write(ui + 0x1438, bytes([v[0]]))
+        elif kind == 'fdlist':
+            o.put(ui + 0x1838, v[0])
+        elif kind == 'fdtask':
+            if v[0] == 0x210:
+                o.o.write(task + 0x210, bytes([v[1]]))
+            else:
+                o.put(task + v[0], (u(FADERS) if v[1] else 0) if v[0] == 0x1BC else v[1])
+        elif kind == 'fdask' and v[1] == 0x11:
+            o.o.write(waiting(v[0]), o.o.read(waiting(v[2]), 0x14))
+        elif kind == 'fdask' and v[1] == 0x12:
+            o.put(task + 0x1D0, v[2])
+        elif kind == 'fdask':
+            o.o.write(waiting(v[0]) + v[1], struct.pack('<B' if 0xC <= v[1] < 0x10 else '<I' if v[1] == 0x10 else '<H', v[2]))
+        elif kind == 'fddemo':
+            o.put(DEMO, COLOR + 0x800 - 0x2414)
+            o.o.write(COLOR + 0x800, struct.pack('<5I', *v))
+        elif kind == 'fdeyes':
+            p, view, projection, given = (COLOR + 0x900 + 0x100 * i for i in range(4))
+            call(0x003E2E74, [p])
+            o.put(p + 0x48, v[3])
+            o.o.write(given, struct.pack('<28I', *v[4:]))
+            o.o.write(view, bytes(0x60)), o.o.write(projection, bytes(0x80))
+            o.call(0x003E23F4, [p, projection, view, projection + 0x40, view + 0x30, given, given + 0x40, v[2]], v[:2])
+            return '%s,%s,%s,%s' % (struct.pack('<I', o.uc.reg_read(o.A.UC_ARM_REG_S0)).hex(), o.o.read(p, 0x60).hex(), o.o.read(view, 0x60).hex(),
+                                    o.o.read(projection, 0x80).hex())
+        elif kind in ('fdtop', 'fdone', 'fdicon', 'fdslot'):
+            o.call(VECTORS, [])
+            o.gfx.direct = True
+            if kind == 'fdtop':
+                call(0x0012DCF4, [ui])
+            elif kind == 'fdone':
+                call(0x0012DB6C, [ui, 0 if v[0] == 0xFF else u(u(ui + 0xE18) + 4 * v[0])])
+            elif kind == 'fdicon':
+                call(0x0012E6EC, [ui])
+            else:
+                call(0x0014C108, [task])
+            o.gfx.direct = False
+            out = self.ui_drawn()
+            if kind == 'fdslot':
+                out += ';%x,%x,%x' % (u(task + 0x1CC), u(task + 0x1D0), u(task + 0x1B8) != 0)
+                for i in range(3):
+                    a, b, size, bits, taken = struct.unpack('<5I', o.o.read(waiting(i), 0x14))
+                    out += ',%x.%x.%x.%x.%x%x%x%x' % (a, b, size & 0xFFFF, size >> 16, bits & 0xFF, bits >> 8 & 0xFF, bits >> 16 & 0xFF,
+                                                     o.u8(taken) + 1 if taken else 0)
+            return out
+        elif kind == 'fdends':
+            o.call(0x00601468 if v[0] else 0x005FFDC0, [])
+            return self.answer()
+        elif kind == 'fdopen34':
+            block, at = u(MGR + 0x9C), u(CURSOR)
+            o.put(block + 0x34, at), o.put(block + 0x30, v[0])
+            o.o.write(block + 0x3D, bytes([v[1]]))
+            o.o.write(at, bytes(16))
+            o.put(CURSOR, at + 16)
+        elif kind == 'fdlines':
+            o.call(0x005FF064, v)
+            return self.answer()
+        else:
+            return None
+        return '-'
+
     def opening(self, kind, v):
         o, u = self.o, self.o.u32
         r = u(PRIM)
+        got = self.top(kind, v)
+        if got is not None:
+            return got, [], False
         if kind == 'fdsrt':
             o.o.write(ARG, struct.pack('<9I', *v))
             o.call(0x00491D78, [ARG + 0x40, ARG, ARG + 12, ARG + 24])

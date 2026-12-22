@@ -223,6 +223,18 @@ void clearListEntries(uint32_t key);                        // 0x00106030
 uint32_t makeBlock(uint32_t commandBytes, uint32_t records);   // 0x00496204: the new block's id, made current and built
 void appendRecord();                                        // 0x00601468
 void splitList();   // 0x005FFC18: appendRecord, when commands have been written since the last record
+void endList();     // 0x005FFDC0: the same, the record marked as the last of a run (its flag 4)
+// 0x005FF064, a copy within the GPU's memory of pieces with gaps between them (a type-4 record): `size` bytes from `src` to
+// `dst`, read `srcLine` at a time with `srcGap` left out after each, and written the same way. Every length is kept in
+// units of 16 bytes, as the low 16 bits.
+struct LineCopy {
+    uint32_t src;
+    int32_t srcLine, srcGap;
+    uint32_t dst;
+    int32_t dstLine, dstGap;
+    uint32_t size;
+};
+void appendLineCopy(const LineCopy& copy);
 void queryBuffer(uint32_t code, uint32_t* out);   // 0x006005BC: the active buffer's address, type, count1, count2 (0x600 on)
 // 0x005FF018 (over 0x00601AF0), a copy of a picture out of the GPU's tiled memory (a type-3 record): `width` by `height`
 // at `src`, of the format `format`, to `dst` as `outWidth` by `outHeight` of `outFormat`. `scale` 0x500 as it is, 0x501

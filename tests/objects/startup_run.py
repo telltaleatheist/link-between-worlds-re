@@ -205,14 +205,15 @@ LONG_RUN = 2_000_000_000
 TASK_ARG = arm_original.HEAP + 0x500   # 'task': the heaps {heap, 0, 0, 0, 0, 0} and the argument {heaps, manager, 0}
 # Functions ours stops at as not ported (notPorted), which an operation can reach: the original stops there too.
 NOT_PORTED = [0x0049F6F4,
-              0x0012D9A8, 0x0012DCF4, 0x0012DB6C,   # the interface's part of a screen's drawing (fader_set.cpp)
+              0x0012D9A8,   # the interface's part of a screen's drawing (fader_set.cpp)
               0x0037A9E8, 0x0034B520, 0x003C2184, 0x003AEF7C, 0x003BC218, 0x003BC77C, 0x003AA330, 0x003BC9B4,
               0x003A0464,   # the covers of the faders the start-up does not use (fader_tasks.cpp)
               0x0057DE24, 0x0057DDE0, 0x0048C5EC, 0x0048A07C, 0x0048C630,   # the 'any' device's slots +0x20, +0x24,
               0x00489CA0,   # +0x2C, +0x30, +0x34 and +0x48 (file_device.cpp)
               # what each race runs as it ends (world_objects.cpp)
               0x00171C1C, 0x001720D0, 0x00171F08, 0x001718C8, 0x001721F4, 0x00171D64,
-              0x0014B788, 0x0014C108, 0x0014C804,   # the render task's slots +0x60, +0x64 and +0x68 (task_scene.cpp)
+              0x0014B788, 0x0014C804,   # the render task's slots +0x60 and +0x68 (task_scene.cpp)
+              0x002C30E8, 0x0013066C, 0x002E39E8, 0x0012E048, 0x0012EC04,   # the scene's part of its slot +0x64
               # what its calc calls: the effects' links and drawing, a menu's own input, and the parts of the cameras' (calc_parts.cpp)
               0x003524B0, 0x00352034, 0x003F8250, 0x004B9704, 0x004CEAF0, 0x00504804, 0x00564B90, 0x00169A80, 0x00168E9C,
               0x0016B5B8, 0x0027355C, 0x00271AB8, 0x00271D94, 0x00272C20,   # what a new area is told to (calc_parts.cpp)

@@ -247,6 +247,73 @@ void StereoParams::makeEyesAtScreen(float depth, float strength, StereoMatrices&
     eyeMatrices(r, out.projection[1], out.view[1]);
 }
 
+// 0x003E23F4
+float StereoParams::makeEyesFor(float depth, float strength, const float p[16], const float view_[12], bool atScreen,
+                                StereoMatrices& out) {
+    checkStrength(strength, 0x003E2448);
+    const float* const screen = stereoCameraBlock();   // 0x0079D13C
+    const float baseNear = p[11] / p[10];
+    const float overX = p[11] / (p[0] * p[10]);
+    const float l0 = (p[2] - 1.0f) * overX, r0 = (p[2] + 1.0f) * overX;
+    const float overY = p[11] / (p[5] * p[10]);
+    const float width = r0 - l0;
+    const float t0 = (p[6] + 1.0f) * overY, b0 = (p[6] - 1.0f) * overY;
+    const float ratio = depth / baseNear;
+    const float tall = t0 - b0;
+    float across = width;
+    const float baseFar = p[11] / (p[10] - 1.0f);
+    const float height = tall * ratio;
+    const float scale = height / screen[3];
+    float l = l0, r = r0, b = b0, t = t0, n = baseNear, f = baseFar;
+    if (atScreen) {
+        const float distance = screen[1] * scale;
+        screenDepth = distance;
+        n = distance - (depth - baseNear);
+        f = distance + (baseFar - depth);
+        if (arm_fcmp(n, 0.0f).ls())
+            n = distance * albw_f32_from_bits(0x3C23D70A);   // 0.01
+        if (arm_fcmp(f, n).ls())
+            f = n * 2.0f;
+        const float k = n / distance;
+        shift = screen[0] * scale;
+        across = width * ratio * k;
+        const float side = height * k / tall;
+        t = side * t0;
+        b = side * b0;
+        l = side * l0;
+        r = side * r0;
+    } else {
+        screenDepth = depth;
+        const float s = eyeDistance * scale;
+        shift = arm_fcmp(baseFar, depth).le() ? 0.0f : baseFar / (baseFar - depth) * s;
+    }
+    shift = nn::os::Get3DSlider() * (shift * strength) * 0.5f;
+    const float skew = (screenDepth - n) / screenDepth * shift;
+    const float leftSide = l - skew + shift, rightSide = r + skew - shift;
+    mtx44_frustum(out.projection[0], leftSide, leftSide + across, b, t, n, f);   // 0x003E1E9C
+    quad8_orient(out.projection[0], 1);                                         // 0x003E1A70
+    mtx44_frustum(out.projection[1], rightSide - across, rightSide, b, t, n, f);
+    quad8_orient(out.projection[1], 1);
+    setView(view_);   // 0x003E2E88
+    const float back = screenDepth - depth;
+    const float base[3] = {at[0] - back * forward[0], at[1] - back * forward[1], at[2] - back * forward[2]};
+    for (int i = 0; i < 2; ++i) {
+        Eye e;
+        placeEye(*this, base, i == 0, e);
+        mtx34_look_at(out.view[i], e.at, e.up, e.target);   // 0x003E1B2C
+    }
+    eyeNear = n;
+    eyeFar = f;
+    bottom = b0;
+    top = t0;
+    nearZ = baseNear;
+    farZ = baseFar;
+    left = l0;
+    right = r0;
+    screenWidth = screenDepth / n * across;
+    return shift / screenWidth;
+}
+
 // 0x00564688
 float StereoParams::sliderDistance() const {
     return eyeDistance / stereoCameraBlock()[2] * 0.5f * nn::os::Get3DSlider();

@@ -179,6 +179,10 @@ struct StereoParams {
     void makeEyes(float depth, float strength, StereoMatrices& out);
     // 0x003E2B04: the same, the cameras first moved so that `depth` is as far off as the screen is from the player.
     void makeEyesAtScreen(float depth, float strength, StereoMatrices& out);
+    // 0x003E23F4: the same from a projection and a view, the frustum and the camera taken from them; with `atScreen` moved
+    // as 0x003E2B04 does. Answers the shift over the screen's width, which its one caller does not read.
+    float makeEyesFor(float depth, float strength, const float projection[16], const float view_[12], bool atScreen,
+                      StereoMatrices& out);
     // 0x00564688: +0x48 over the third float of the console's settings, halved, times the slider.
     float sliderDistance() const;
 

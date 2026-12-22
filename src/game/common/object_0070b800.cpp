@@ -15,6 +15,7 @@
 #include "game/engine/mtx_math.h"
 #include "game/engine/viewport_math.h"
 #include "game/graphics/display.h"
+#include "game/graphics/gpu_memory.h"
 #include "game/graphics/render_singleton.h"
 #include "game/graphics/state_commands.h"
 #include "game/graphics/viewport.h"
@@ -662,6 +663,80 @@ void Object70B800::dropLoadIcon(Object70B800* ui) {
         return;
     ui->m1848 = nullptr;
     notPorted(0x00503970);
+}
+
+// 0x0012D8DC. FIX (A): the original has two cameras and reads what follows them for a number past 1.
+void Object70B800::makeEyes() {
+    if (m1438 > 1)
+        originalFaults(0x0012D970, "the game UI's camera is neither of its two");
+    stereo.makeEyesFor(m1438 ? distance1820 : distance181C, 1.0f, m1438 ? proj14DC : proj149C,
+                       m1438 ? view146C : view143C, false, eyes);
+    mtx44_mul_mtx34(m169C[1][0], eyes.projection[0], eyes.view[0]);   // 0x00492604
+    mtx44_mul_mtx34(m169C[1][1], eyes.projection[1], eyes.view[1]);
+}
+
+// What 0x0012DCF4 and 0x0012DB6C both do with the nodes they picked: the top screen's state, then the drawer begun, each
+// node drawn and the drawer ended, as a record of its own. `reader` is where a node is first read.
+void Object70B800::drawNodes(UiNode* const* nodes, int32_t count, uint32_t reader) {
+    gpu::endList();   // 0x005FFDC0
+    gpu::State& g = gpu::State::instance();
+    m184C = g.cursor;   // 0x006003D8's 0x208
+    const CommandBlock& list = m182C[1];
+    if (list.words) {
+        const uint32_t first = crt::memcpyFirstAccess(g.cursor, 0, 4 * list.words);
+        if (!list.commands)
+            originalFaults(first, "the game UI's command list was never made");
+        std::memcpy(gpu::commandSpace(g.cursor, list.words, first), list.commands, 4 * list.words);   // 0x0010E3C4
+    }
+    gpu::advanceCursor(4 * list.words);
+    // The drawer writes from a pointer (0x0041F7CC, 0x0041F7DC), so what it wrote is checked after each step.
+    const auto keep = [&](uint32_t* end) {
+        const gpu::BlockNode& b = *g.current;
+        const size_t at = size_t(reinterpret_cast<uint8_t*>(end) - b.memory.data());
+        if (at > b.memory.size())
+            originalFaults(0x0041F7E0, "the game UI's commands went past the block's memory");
+        g.cursor = b.base + uint32_t(at);
+        gUiCommands = end;
+    };
+    keep(drawers20.begin(gpu::commandSpace(g.cursor, 0, 0x0012DE30), matrices, 0));   // slot +0x20
+    for (int32_t i = 0; i < count; ++i) {
+        if (!nodes[i])
+            originalFaults(reader, "no node to draw");
+        if (nodes[i]->m18 & 2) {
+            nodes[i]->draw(drawers20, matrices);   // slot +0x10
+            keep(gUiCommands);
+        }
+    }
+    keep(drawers20.end(gUiCommands, matrices, 0));   // 0x00403F18
+    gpu::endList();
+}
+
+// 0x0012DCF4
+void Object70B800::drawTop() {
+    std::memcpy(matrices.m04, m169C[1][0], sizeof matrices.m04);   // 0x001150B0
+    PtrArrayBuffer<0x40> shown;
+    UiNode4B9A10* const* const nodes = reinterpret_cast<UiNode4B9A10* const*>(mE10.array.ptrs);
+    for (int32_t i = 0; i < mE10.array.ptrNum; ++i)
+        if ((nodes[i]->m68 & 8) && nodes[i]->m0F && shown.array.ptrNum < shown.array.ptrNumMax)
+            shown.array.ptrs[shown.array.ptrNum++] = static_cast<UiNode*>(nodes[i]);
+    if (shown.array.ptrNum == 0)
+        return;
+    makeEyes();
+    drawNodes(reinterpret_cast<UiNode* const*>(shown.array.ptrs), shown.array.ptrNum, 0x0012DE60);
+}
+
+// 0x0012DB6C
+void Object70B800::drawNode(UiNode* node) {
+    std::memcpy(matrices.m04, m169C[1][0], sizeof matrices.m04);
+    drawNodes(&node, 1, 0x0012DC8C);
+}
+
+// 0x0012E6EC
+void Object70B800::drawLoadIcon(Object70B800* ui) {
+    if (!ui)   // FIX (A)
+        originalFaults(0x0012E6F0, kNoUi);
+    if (ui->m1848)
+        ui->drawNode(ui->m1848);
 }
 
 }  // namespace albw

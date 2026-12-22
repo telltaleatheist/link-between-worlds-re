@@ -884,7 +884,20 @@ void WipeNode::centerOnLink() {
     onLink = 1;
 }
 
-void WipeNode::draw(UiTextDrawer&, Object70B800Matrices&) { notPorted(0x00462B00); }
+void WipeNode::draw(UiTextDrawer& drawer, Object70B800Matrices& info) {
+    if (onLink && wipe) {
+        nw::lyt::Material* const m = wipe->getMaterial(0);   // slot +0x28, asked for three times
+        if (!m)   // FIX (A)
+            originalFaults(0x00462B38, "the wipe's picture has no material");
+        float srt[4];   // its first texture's move, turn and width
+        std::memcpy(srt, m->mem + m->cap.texSRTAt(), sizeof srt);
+        srt[0] = centerX * (srt[3] * -0.25f);
+        srt[1] = centerY * (srt[3] * albw_f32_from_bits(0x3E19999A));   // 0.15
+        std::memcpy(m->mem + m->cap.texSRTAt(), srt, 8);
+        m->m9E &= 0xFB;
+    }
+    UiNode4B9A10::draw(drawer, info);
+}
 
 // 0x004B9958. FIX (A): with no singleton, or no node (there was no room), the original goes through null.
 void registerNode(UiNode4B9A10* node, uint32_t order) {

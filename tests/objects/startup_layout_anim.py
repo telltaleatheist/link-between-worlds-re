@@ -5,7 +5,7 @@ and nodes numbered as they were made.
   curve keys n f...      the curve reader (0x003FF720) of n keys, by itself, at each frame
   hold layout anim...    a layout holder loaded with a layout of the archives read, an animation bound to each place (- none)
   ui                     the interface object's own: the HOME button's node, the loading icon's and the capture's, then the
-                         first two's holders
+                         first two's holders; theirs: the nodes of the fader set's faders that have one, and their holders
   values h i f...        the holder's transform i alone set to each frame and its panes set (slot +0x24 of the layout)
   past h i f...          the same, where the original writes past what is compared
   room h i word          the materials the holder's transform i animates said to have those parts (+0x74), where no file has them
@@ -59,6 +59,7 @@ SMALL = {3: (0x20, 0x00232540), 4: (0x38, 0x001B6E04), 5: (0x1C, 0x0012C9C4)}
 HELD, LOGO, LOAD_ICON, CAPTURE = 0x006F4070, 0x006F4328, 0x006F19E8, 0x006D7798
 FADER_ICON, WIPE = 0x006F162C, 0x006F24C8
 HAS_LAYOUTS_ANIMS = (FADER_ICON, WIPE, 0x006EB32C, HELD, LOGO, LOAD_ICON, CAPTURE, 0x006F137C, 0x006CEEA8)
+WITH_NODES = (0x006E0AA8, 0x006E9F50, 0x006E80B0)   # the fader tasks with a node of the interface's
 LISTED = 0x0012ED04
 SOUND_SYSTEM = 0x00711F50
 FRAME, LATE = 0x0012E878, 0x0012ED94
@@ -289,6 +290,15 @@ class AnimOps:
             o.o.write(self.nodes[-1] + 0x8C, bytes(1))
             if o.u32(TASK_RENDER):
                 o.o.write(o.u32(TASK_RENDER) + 0x1D4, bytes(0x3C))
+            return '0' + self._state()[0], [], False
+        if verb == 'theirs':
+            for i in range(15):
+                task = o.u32(o.u32(0x00712450) + 0x10 + 4 * i)
+                if o.u32(task) in WITH_NODES:
+                    self.nodes.append(o.u32(task + 0x1EC))
+                    self.holders.append(o.u32(self.nodes[-1] + 0x1C))
+                    if o.u32(task) == 0x006E9F50:   # what the wipe's constructor does not write
+                        o.o.write(self.nodes[-1] + 0x84, bytes(0x10))
             return '0' + self._state()[0], [], False
         if verb in ('values', 'past'):
             h, out = self.holders[x(1)], ''

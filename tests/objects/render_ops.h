@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "game/common/object_0070b800.h"
 #include "game/sead/framework.h"
 #include "game/sead/heap.h"
 
@@ -22,6 +23,11 @@ uint32_t sceneHeapAddress(const sead::Heap* heap);
 // After 'rpwire' ran the prepare to a stop at `address`: true, with the stop's answer and what start-ups C to F made
 // (startup_render.py, 'rpwire'); false when no 'rpwire' is running.
 bool wireStopLine(uint32_t address, bool faults, std::string& answer, std::string& blocks);
+
+// What a drawing leaves in the interface's draw info and first drawer; and that drawer's rows and colors, which nothing
+// writes when it is made, cleared.
+std::string drawerState(const albw::Object70B800& ui);
+void clearDrawerRows(albw::Object70B800& ui);
 
 // The heap 'rtask' made last, null before any.
 sead::Heap* renderHeap();

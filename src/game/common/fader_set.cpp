@@ -171,8 +171,10 @@ void setCoverState(uint32_t pc) {
     d.setBlend(true);
 }
 
+}  // namespace
+
 // 0x003A10E0: the primitive renderer set to draw over `viewport`, a unit deep.
-void drawOver(const display::Viewport* viewport) {
+void FaderSet::drawOver(const display::Viewport* viewport) {
     sead::PrimitiveRenderer* const r = sead::PrimitiveRenderer::sInstance;   // 0x00715190
     display::OrthoProjection projection(viewport, 0.0f, 1.0f);
     display::LookAtCamera camera(projection);
@@ -183,12 +185,13 @@ void drawOver(const display::Viewport* viewport) {
     r->setModel(kIdentity34);
 }
 
-}  // namespace
-
 // 0x0014A40C
 void FaderSet::draw(const FaderSet* set, const ScreenDraw& arg) {
-    if (Object70B800::sInstance)   // 0x0070B800
-        notPorted(arg.screen == 2 ? 0x0012D9A8 : 0x0012DCF4);
+    if (Object70B800* const ui = Object70B800::sInstance) {   // 0x0070B800
+        if (arg.screen == 2)
+            notPorted(0x0012D9A8);
+        ui->drawTop();
+    }
     bool begun = false;
     for (int i = 0; i < kTasks; ++i) {
         if (!set)

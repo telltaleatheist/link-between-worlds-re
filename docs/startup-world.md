@@ -2704,7 +2704,7 @@ eyes' cameras apart (`0x003E23F4` in the draw). What the draws leave out goes by
 no rule of the original's to follow here. At slider 0 the two pictures are from the same place.
 
 **What each draw opens with** (ALBW-349). `0x0014A40C` (`FaderSet::draw`) first has the interface draw its part (`0x0012D9A8` for the
-bottom screen, `0x0012DCF4` for the others: not ported). Then each fader that is not idle draws its cover, a slot of its own (+0x6C). Before
+bottom screen, not ported; `0x0012DCF4` for the others, below). Then each fader that is not idle draws its cover, a slot of its own (+0x6C). Before
 the first of them, once, the display state is set to the viewport with no depth test and blending on, and the primitive renderer is
 given a flat projection a unit deep. After the last the depth test is on again. `0x0014B3D8` (`FaderSet::drawCovers`) does the same for the
 covers in the set's list, each one quad over the whole viewport in its own color: those with bit 0 of +0x17, or with the flag clear those
@@ -2713,7 +2713,7 @@ with bit 1.
 - **The commands go in the frame's block**, as the original's do: each writer starts at the cursor and moves it past what it wrote
   (`gpu::commandSpace`). The screen target's own are still the renderer's (above).
 - **The loading fader's cover** (`0x00323BFC`) is black, its alpha twice how far the fade is, so it is solid halfway through. Its icon
-  (`0x0012DB6C`, not ported) follows on every screen but the bottom. The covers of the set's other faders are not ported and stop by address.
+  (`0x0012DB6C`) follows on every screen but the bottom. The covers of the set's other faders are not ported and stop by address.
 - **The primitive renderer** (docs/render-task.md) keeps what the GPU was last given: the kind of shape, the picture and the mesh. It
   writes only what changes. A plain shape, a textured one and a line share little: a line has another shader, so going to it or back
   gives the shader's list and the matrices again.
@@ -2721,6 +2721,31 @@ with bit 1.
 
 `startup_frame_opening` runs both on each screen's target, with viewports of every posture, and the renderer by itself, and compares every
 command and what the renderer and the display state keep.
+
+**The top screen's draw** (ALBW-350): `0x0014C108`, `TaskRender::slot64`. While the faders cover the screen (+0x210) the scene is skipped,
+and only the last four steps below run.
+
+1. The scene behind, the world and the effects: not ported, so each stops by address (`0x002C30E8`, `0x0013066C`, `0x002E39E8`). Bit 0
+   of +0x214 and bits 0 and 2 of +0x218 leave them out.
+2. **The pictures waiting** (ALBW-302's captures) that were asked for before the interface is drawn, of this screen. Each is copied from the
+   screen's target: scaled by the GPU's own transfer when the target is wide enough, else line by line (`0x005FF064`) and then once more
+   into the second picture. It is marked as taken, and those after it in the ring of three move up.
+3. The scene's interface: not ported (`0x0012E048`, `0x0012EC04`), left out by bit 1 of each word.
+4. The pictures asked for with the interface in them, the same way.
+5. The faders (`0x0014A40C`, above), unless bit 5 of +0x218 is set. That is where the interface's own nodes are drawn.
+6. The demo's color over the whole screen (`0x0014B258`), when a demo has one.
+7. The covers of the set's list (`0x0014B3D8`), and last the loading icon (`0x0012E6EC`), so that nothing hides it.
+
+**The interface's nodes** (`0x0012DCF4`): those listed with bit 3 of +0x68 that are not left out (+0x0F), at most 0x40, in the list's
+order. With one or more, the two eyes' matrices are made for the interface's camera (`0x003E23F4`) first. Then the open commands are
+closed into a record (`0x005FFDC0`), the interface's saved list of GPU state is copied in, and its drawer writes each node's
+layout, all into the frame's block. `0x0012DB6C` does the same for one node, without making the matrices again.
+
+**The eyes** (`0x003E23F4`) come from a projection and a view, for a picture at a given depth: each eye moved to its side by the
+slider, its frustum skewed so that both meet at that depth. The other way to call it also moves the camera so that the depth lies at the
+screen. The interface uses the first.
+
+`startup_top_draw` runs the whole draw and each part of it, and compares every command and record, the eyes, the drawer and the ring.
 
 **The rest, cut into stories.** Measured by running the original alone through its first 138 frames and noting which draw each function
 ran under (functions with no port, bytes; those that run straight on from the one before are counted). "First frames" is what
@@ -2731,7 +2756,7 @@ frame. Branches it does not take are not counted.
 |---|---|---|---|---|---|
 | 1 | the slot, its clears and copies | 3,980 | | `startup_frame_draw`, `gpu_memory_pictures` | |
 | 2 | what the three draws open with: `0x0014A40C` and under it, `0x0014B3D8` | 4,248 | | `startup_frame_opening` | 1 |
-| 3 | the top screen: `0x0014C108`, with what it shares with the right eye's (`0x0012DCF4`, `0x003E23F4`, `0x005FFDC0`, `0x0012DB6C`, `0x00462B00`) | 4,932 | 7,752: `0x001321B8`, `0x00130C1C`, `0x002E39E8`, `0x00132784`, `0x0012E048` ... | the draw after the start-up's first calc | 2 |
+| 3 | the top screen: `0x0014C108`, with what it shares with the right eye's (`0x0012DCF4`, `0x003E23F4`, `0x005FFDC0`, `0x0012DB6C`, `0x00462B00`) | 4,932 | 7,752: `0x001321B8`, `0x00130C1C`, `0x002E39E8`, `0x00132784`, `0x0012E048` ... | `startup_top_draw`, `gpu_memory_records` | 2 |
 | 4 | the right eye's (`0x0014C804`) and the bottom screen (`0x0014B788`, `0x0012D9A8`, `0x0012E00C`) | 3,832 | 656: `0x00330390`, `0x0012EA48`, `0x0016AA24` ... | the same | 3 |
 | 5 | the frame's end: slots +0x78 (`0x0032259C`) and +0x7C (`0x00322880`); their waits (`0x006017F0`, `0x0060188C`) are our own clock (docs/native-objects.md, "The end of a frame"). Ported but for `0x0016B6A4` | 3,356 | 80: `0x0016B6A4` | `startup_frame_show`, `startup_frame_asked`, `startup_frame_wait` | 1 |
 

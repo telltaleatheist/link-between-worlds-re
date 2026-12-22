@@ -16,7 +16,9 @@
 #include "game/common/object_0070b800.h"
 #include "game/common/object_0070b850.h"
 #include "game/common/object_0070b898.h"
+#include "game/demo/demo.h"
 #include "game/graphics/asset_singleton.h"
+#include "game/graphics/display.h"
 #include "game/graphics/font_holder.h"
 #include "game/graphics/holder_2c3034.h"
 #include "game/graphics/holder_50450c.h"
@@ -504,7 +506,84 @@ void TaskRender::slot58() {
     albw::FaderSet::step(albw::FaderSet::sInstance);
 }
 void TaskRender::slot60() { albw::notPorted(0x0014B788); }
-void TaskRender::slot64() { albw::notPorted(0x0014C108); }
+
+void TaskRender::takeCaptures(uint8_t given) {
+    using albw::originalFaults;
+    for (int32_t i = 0; i < m1D0;) {
+        const auto place = [&](int32_t k) { return m1CC + k >= m1C8 ? m1CC + k - m1C8 : m1CC + k; };
+        const CaptureRequest& c = captures[place(i)];
+        if (c.given != given || c.screen != 0) {
+            ++i;
+            continue;
+        }
+        if (!c.taken)   // FIX (A)
+            originalFaults(given ? 0x0014C568 : 0x0014C24C, "a picture asked for with nowhere to say it was taken");
+        *c.taken = 1;
+        const albw::display::ScreenTarget* const target = albw::display::currentTarget();   // 0x00715148
+        if (!target)   // FIX (A)
+            originalFaults(c.two ? (given ? 0x0014C580 : 0x0014C268) : (given ? 0x0014C658 : 0x0014C340),
+                           "no target to take a picture of");
+        const ScreenSetup& s = target->setup;
+        const uint32_t image = Heap::address3dsOf(c.images[0]);
+        if (c.two && s.m40 >= c.width) {
+            albw::gpu::appendPictureCopy({s.m00, uint32_t(s.m40), uint32_t(s.m44), 0x8D62, image, c.width, c.height, 0x8D62,
+                                          0x500, 0, 8});   // 0x005FF018
+        } else {
+            const uint32_t size = uint32_t(s.m08) * uint32_t(s.m0C) * 2;
+            const int32_t gap = int32_t((c.width - uint32_t(s.m08)) << 4);
+            const int32_t line = gap ? int32_t(uint32_t(s.m08) << 4) : int32_t(size);
+            albw::gpu::appendLineCopy({s.m00, int32_t(size), 0, image, line, gap, size});   // 0x005FF064
+            if (c.two)
+                albw::gpu::appendPictureCopy({image, c.width, c.height, 0x8D62, Heap::address3dsOf(c.images[1]),
+                                              c.width, c.height, 0x8D62, 0x500, 0, 8});
+        }
+        for (int32_t k = i; k < m1D0 - 1; ++k)
+            captures[place(k)] = captures[place(k + 1)];
+        --m1D0;
+    }
+}
+
+// 0x0014B258
+void TaskRender::drawDemoCover() {
+    const albw::Demo* const demo = albw::Demo::sInstance;   // 0x0070A210
+    if (!demo || !demo->m2414)
+        return;
+    albw::FaderSet::drawOver(m1B8);
+    PrimitiveRenderer* const r = PrimitiveRenderer::sInstance;
+    if (!albw::display::DisplayState::sInstance)   // FIX (A)
+        albw::originalFaults(0x0010E0E0, "no display state: its lock read through null");
+    albw::display::DisplayState::sInstance->acquire();   // 0x0010E0E0
+    albw::display::Viewport::apply(m1B8);
+    PrimitiveRenderer::begin(r);
+    r->drawQuad(PrimitiveRenderer::quadOver(*m1B8, demo->color2418));
+    PrimitiveRenderer::end(r);
+    albw::display::DisplayState::sInstance->release();   // 0x0010E15C
+}
+
+// 0x0014C108. While the faders cover the screen only they are drawn. Each word at +0x214 and +0x218 leaves parts out.
+void TaskRender::slot64() {
+    m1B8 = m1B0;
+    if (!m210) {
+        if (!(m218[0] & 1))
+            albw::notPorted(0x002C30E8);
+        if (!(m214 & 1))
+            albw::notPorted(0x0013066C);   // 0x001321B8, with bit 0 of +0x218, comes after it
+        if (!(m218[0] & 4))
+            albw::notPorted(0x002E39E8);   // the effects'; 0x00130AA0 and 0x001326D8 after them
+        takeCaptures(0);
+        if (!(m214 & 2))
+            albw::notPorted(0x0012E048);
+        if (!(m218[0] & 2))
+            albw::notPorted(0x0012EC04);   // then 0x00330388, 0x0013117C and 0x00132784
+        takeCaptures(1);
+    }
+    if (!(m218[0] & 0x20))
+        albw::FaderSet::draw(faderSet, {0, m1B8});
+    drawDemoCover();
+    albw::FaderSet::drawCovers(faderSet, m1B8, true);
+    albw::Object70B800::drawLoadIcon(albw::Object70B800::sInstance);
+    m1B8 = nullptr;
+}
 void TaskRender::slot68() { albw::notPorted(0x0014C804); }
 
 // 0x0014B1B0

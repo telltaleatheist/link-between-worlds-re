@@ -235,6 +235,19 @@ inline bool op(const std::string& name, const std::vector<std::string>& w, sead:
         gNodes.push_back({ui->capture, nullptr, nullptr});
         gHolders.push_back(ui->m1844->m1C);
         gHolders.push_back(ui->m1848->m1C);
+    } else if (verb == "theirs") {
+        for (auto* const task : albw::FaderSet::sInstance->tasks) {
+            auto* const t = static_cast<sead::Task*>(task);
+            auto* const steps = dynamic_cast<albw::LoadingFaderSteps*>(t);
+            auto* const plain = dynamic_cast<albw::LoadingFaderLayout*>(t);
+            if (auto* const n = steps ? steps->layout : plain ? plain->layout : nullptr) {
+                gNodes.push_back({n, &n->turning, nullptr});
+                gHolders.push_back(n->m1C);
+            } else if (auto* const circle = dynamic_cast<albw::TaskCircleWipeLayout*>(t)) {
+                gNodes.push_back({circle->layout, nullptr, nullptr});
+                gHolders.push_back(circle->layout->m1C);
+            }
+        }
     } else if (verb == "values" || verb == "past") {   // the holder's transform i alone, at each frame
         albw::LayoutHolder& h = *gHolders.at(x(1));
         answer.clear();

@@ -122,6 +122,7 @@ address	upstream_source	left_out	ours	story
 001138EC	src/work8/lead/matched_1020/001138EC_replace_rauto_1211.c	yes	src/game/sdk/gr_vertex.cpp	ALBW-165
 001139F8	src/work8/lead/matched_1020/001139F8.cpp	yes	src/game/sdk/gx.cpp	ALBW-123
 001139FC	src/work7/gpt15/variants/001139FC/v0.cpp	yes	src/game/sdk/gx.cpp	ALBW-123
+001150B0	src/work5/templater/gen/func_001150B0.cpp	yes	src/game/common/object_0070b800.cpp	ALBW-350
 00115224	src/work8/lead/matched_1020/00115224.c	yes	src/game/graphics/camera_reset.cpp	ALBW-286
 0011E674	src/work7/gpt15/variants/0011E674/v0.cpp	yes	src/game/message/lms.cpp	ALBW-272
 0011E694	src/work7/gpt15/variants/0011E694/v1.cpp	yes	src/game/message/lms.cpp	ALBW-272, ALBW-329
@@ -159,6 +160,7 @@ address	upstream_source	left_out	ours	story
 0012C7F8	src/work8/lead/matched_1020/0012C7F8.cpp	yes	src/game/common/layout_holder.cpp	ALBW-302
 0012C9C4	src/work8/lead/matched_1020/0012C9C4.cpp	yes	src/game/common/object_0070b800.h	ALBW-281
 0012DF9C	src/work7/ds1/func_0012DF9C.cpp	yes	src/game/common/object_0070b800.cpp	ALBW-281
+0012E6EC	src/work7/gpt15/variants/0012E6EC/v0.cpp	yes	src/game/common/object_0070b800.cpp	ALBW-350
 0012E85C	src/work7/gpt15/variants/0012E85C/v0.cpp	yes	src/game/common/object_0070b800.cpp	ALBW-334
 0012E878	src/work8/lead/matched_1020/0012E878_replace_drafter_1211.cpp	yes	src/game/common/object_0070b800.cpp	ALBW-302
 0012ED04	src/work7/gpt15/variants/0012ED04/v1.cpp	yes	src/game/common/object_0070b800.cpp	ALBW-283
@@ -879,6 +881,7 @@ address	upstream_source	left_out	ours	story
 0041F5A8	src/work7/ds5/func_0041F5A8.cpp	yes	src/game/layout/drawer_picture.cpp	ALBW-295
 0041F6CC	src/work7/gpt19/func_0041F6CC.cpp	yes	src/game/layout/drawer_picture.cpp	ALBW-295
 0041F6F8	src/work7/ds5/func_0041F6F8.cpp	yes	src/game/layout/drawer_picture.cpp	ALBW-295
+0041F7DC	src/work8/audit_reloc/fix/src/0041F7DC.cpp	yes	src/game/common/object_0070b800.cpp	ALBW-350
 0041F83C	src/work8/lead/matched_1020/0041F83C.cpp	yes	src/game/graphics/font_text_draw.cpp	ALBW-297
 0041FFA0	src/work8/lead/matched_1020/0041FFA0.c	yes	src/game/layout/drawer.cpp	ALBW-292, ALBW-295
 00420028	src/work8/sol2/session3/00420028.cpp	yes	src/game/layout/drawer.cpp	ALBW-292

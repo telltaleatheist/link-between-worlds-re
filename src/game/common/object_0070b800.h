@@ -360,6 +360,16 @@ public:
     // highest first (0x0048C258 with 0x0060B5C4).
     void addNode(UiNode* node);
 
+    // 0x0012DCF4, the interface's part of a drawing of the top screen: the nodes shown there (bit 3 of +0x68) in the list's
+    // order, for the left eye.
+    void drawTop();
+    // 0x0012DB6C: one node, with the matrix the drawer last had.
+    void drawNode(UiNode* node);
+    // 0x0012E6EC: the start-up's loading icon, when there is one.
+    static void drawLoadIcon(Object70B800* ui);
+    // 0x0012D8DC: both eyes made for the camera +0x1438 names, their projections times their views at +0x171C.
+    void makeEyes();
+
     // A command list copied to the current heap (a word with 0x00678708's 0 and the words after it).
     struct CommandBlock {
         uint32_t* commands = nullptr;   // +0x00: null when there was no room
@@ -375,21 +385,27 @@ public:
     PtrArrayBuffer<0x40> mE10;                // +0xE10
     PtrArrayBuffer<0xA0> mF1C[2];             // +0xF1C (0x28C bytes each)
     CaptureNode* capture = nullptr;           // +0x1434: null when there was no room
-    uint8_t m1438 = 0;                        // +0x1438
+    uint8_t m1438 = 0;                        // +0x1438: the camera used
     float view143C[12] = {};                  // +0x143C: the first camera's view
     float view146C[12] = {};                  // +0x146C: the second's
     float proj149C[16] = {};                  // +0x149C: the first's projection (entries not zero written)
     float proj14DC[16] = {};                  // +0x14DC: the second's
     float proj151C[16] = {};                  // +0x151C: the screen's projection (entries not zero written)
     display::StereoParams stereo;             // +0x155C
+    display::StereoMatrices eyes = {};        // +0x15BC: the views, then at +0x161C the projections
     float m169C[3][2][16] = {};               // +0x169C: identities; [2][0] the screen's projection times the view
     float distance181C = 0.0f;                // +0x181C: the first camera's distance
     float distance1820 = 0.0f;                // +0x1820: the second's
     display::GpuMemoryObject* gpuMemory[2] = {};   // +0x1824: null when there was no room
-    CommandBlock m182C[3];                    // +0x182C (0x00678708 each)
+    CommandBlock m182C[3];                    // +0x182C (0x00678708 each): the state a drawing of the nodes starts from
     HomeButtonNode* m1844 = nullptr;          // +0x1844
     LoadIconNode* m1848 = nullptr;            // +0x1848
-    uint32_t m184C = 0;                       // +0x184C
+    uint32_t m184C = 0;                       // +0x184C: where the last drawing's commands began
+
+private:
+    void drawNodes(UiNode* const* nodes, int32_t count, uint32_t reader);
+
+public:
     bool setUpDone = false;                   // ours: setUp has run (+0x143C to +0x1528 and +0x169C to +0x1844 written)
 };
 

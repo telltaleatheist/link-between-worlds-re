@@ -299,6 +299,15 @@ std::string drawingState(const albw::Object70B800& ui, const nw::lyt::Layout& la
         for (const nw::lyt::ListLink* l = p->children.prev; l != &p->children; l = l->prev)
             todo.push_back(static_cast<const nw::lyt::ItemLink<nw::lyt::Pane>*>(l)->owner);
     }
+    return out + drawerState(ui);
+}
+
+}  // namespace
+
+// The draw info's and the first drawer's part of drawingState.
+std::string drawerState(const albw::Object70B800& ui) {
+    std::string out;
+    auto f = [&](float v) { out += "," + hex(albw_f32_bits(v)); };
     out += ";i" + hex(ui.matrices.mB0 ? 1 : 0) + "," + hex(ui.matrices.mC0 ? 1 : 0);
     for (float v : ui.matrices.m04)
         f(v);
@@ -330,6 +339,10 @@ std::string drawingState(const albw::Object70B800& ui, const nw::lyt::Layout& la
             f(v);
     return out;
 }
+
+void clearDrawerRows(albw::Object70B800& ui) { clearRows(ui.drawers20); }
+
+namespace {
 
 void putLe(std::vector<uint8_t>& v, uint32_t at, uint32_t w) {
     for (int i = 0; i < 4; ++i)

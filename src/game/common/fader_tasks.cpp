@@ -257,8 +257,11 @@ void LoadingFaderSteps::drawCover(const ScreenDraw& arg) {
     sead::PrimitiveRenderer::begin(r);
     r->drawQuad(sead::PrimitiveRenderer::quadOver(*arg.viewport, color));
     sead::PrimitiveRenderer::end(r);
-    if (arg.screen != 2)
-        notPorted(0x0012DB6C);
+    if (arg.screen != 2) {
+        if (!Object70B800::sInstance)   // FIX (A)
+            originalFaults(0x001150C0, "no game UI to draw the loading icon");
+        Object70B800::sInstance->drawNode(layout);
+    }
 }
 
 }  // namespace albw

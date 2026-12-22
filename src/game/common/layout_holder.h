@@ -154,7 +154,7 @@ struct FaderLoadIconNode : UiNode4B9A10 {
 struct WipeNode : UiNode4B9A10 {
     static constexpr uint32_t k3dsSize = 0x98;
     explicit WipeNode(uint32_t address3ds);
-    void draw(UiTextDrawer& drawer, Object70B800Matrices& info) override;   // 0x00462B00, not ported
+    void draw(UiTextDrawer& drawer, Object70B800Matrices& info) override;   // 0x00462B00: its center given to its picture first
     void startIn() override;      // 0x004626DC
     bool inEnded() override;      // 0x00462590
     void startShown() override;   // 0x004626B4

@@ -5388,3 +5388,15 @@ address	status	ported_where	reaching_tests	story	note
 00199F84	full	src/game/sound/sound_frame_end.cpp albw::sound::Entry109994::sendAll128	startup_sound_end	ALBW-364	by hand from the disassembly
 0019A248	full	src/game/sound/sound_frame_end.cpp albw::sound::Entry109994::sendAll130	startup_sound_end	ALBW-364	by hand from the disassembly
 0056A10C	replacement	src/game/sound/sound_library.h SoundLibrary::pauseFramesLeft; src/platform/audio/game_sound_library.cpp albw_audio::GameSoundLibrary::pauseFramesLeft; src/platform/audio/sound_player.cpp albw_audio::SoundPlayer::pause_frames_left	startup_sound_end,gamesound_handle	ALBW-364	FIX (A): the frames left of a sound's fade to its pause or back
+0014C108	full	src/game/sead/task_scene.cpp TaskRender::slot64	startup_top_draw	ALBW-350	stops by address at the scene's part: 0x002C30E8, 0x0013066C, 0x002E39E8, 0x0012E048, 0x0012EC04
+0014B258	full	src/game/sead/task_scene.cpp TaskRender::drawDemoCover	startup_top_draw	ALBW-350	
+0012E6EC	full	src/game/common/object_0070b800.cpp Object70B800::drawLoadIcon	startup_top_draw	ALBW-350	
+0012DCF4	full	src/game/common/object_0070b800.cpp Object70B800::drawTop	startup_top_draw	ALBW-350	
+0012DB6C	full	src/game/common/object_0070b800.cpp Object70B800::drawNode	startup_top_draw	ALBW-350	
+0012D8DC	full	src/game/common/object_0070b800.cpp Object70B800::makeEyes	startup_top_draw	ALBW-350	
+003E23F4	full	src/game/graphics/camera_calc.cpp StereoParams::makeEyesFor	startup_top_draw	ALBW-350	
+005FFDC0	full	src/game/graphics/gpu_memory.cpp endList	gpu_memory_records	ALBW-350	sending the records, and the queue lock, go through the GpuDriver stand-in (FIX (A))
+005FF064	full	src/game/graphics/gpu_memory.cpp appendLineCopy	gpu_memory_records	ALBW-350	sending the records, and the queue lock, go through the GpuDriver stand-in (FIX (A))
+00462B00	full	src/game/common/layout_holder.cpp WipeNode::draw	startup_top_draw	ALBW-350	
+001150B0	full	src/game/common/object_0070b800.cpp Object70B800::drawTop, drawNode	startup_top_draw	ALBW-350	a copy, inlined; runs on into 0x001150B8, the copy itself
+0041F7DC	full	src/game/common/object_0070b800.cpp Object70B800::drawNodes	startup_top_draw	ALBW-350	inlined

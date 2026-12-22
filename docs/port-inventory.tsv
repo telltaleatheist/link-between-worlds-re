@@ -667,7 +667,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00114E74	228	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/mtx_math.cpp albw::mtx34_multiply	leaf_ptr_multiply,effect_frame_update				
 00114F58	284	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/mtx_math.cpp mtx34_try_inverse	leaf_ptr_inverse,effect_particle_start				
 00115074	60	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/mtx_math.cpp mtx34_transform_point	leaf_ptr_transform				
-001150B0	8	honest	src/work5/templater/gen/func_001150B0.cpp	engine	sdk: albw-native area 'math'				free		001150B8
+001150B0	8	honest	src/work5/templater/gen/func_001150B0.cpp	engine	sdk: albw-native area 'math'	src/game/common/object_0070b800.cpp Object70B800::drawTop, drawNode	startup_top_draw		free		001150B8
 001150B8	20	honest	src/work8/lead/matched_1020/001150B8.cpp	engine	sdk: albw-native area 'math'	src/work8/lead/matched_1020/001150B8.cpp (upstream source, built natively)	upstream_engine_1		free		
 001150CC	60	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/mtx_math.cpp mtx34_to_shader_constants	leaf_ptr_shader_constants				
 00115108	76	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/mtx_math.cpp mtx44_to_shader_constants	leaf_ptr_shader_constants				
@@ -2173,10 +2173,10 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0012CE90	764	honest	src/work8/lead/matched_1020/0012CE90_replace_drafter_1211.cpp	game-ui	callers: all 4 callers are game-ui				layout		
 0012D18C	1024	unmatched		game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38	src/game/common/object_0070b800.cpp Object70B800::setUp	startup_game_ui_setup				
 0012D58C	848	unmatched		game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38	src/game/common/object_0070b800.cpp Object70B800::setUpCameras	startup_game_ui_setup				
-0012D8DC	204	unmatched		game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38						
+0012D8DC	204	unmatched		game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38	src/game/common/object_0070b800.cpp Object70B800::makeEyes	startup_top_draw				
 0012D9A8	452	unmatched		game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38						
-0012DB6C	392	unmatched		game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38						
-0012DCF4	468	unmatched		game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38						
+0012DB6C	392	unmatched		game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38	src/game/common/object_0070b800.cpp Object70B800::drawNode	startup_top_draw				
+0012DCF4	468	unmatched		game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38	src/game/common/object_0070b800.cpp Object70B800::drawTop	startup_top_draw				
 0012DEC8	212	unmatched		game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38						
 0012DF9C	112	honest	src/work7/ds1/func_0012DF9C.cpp	game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38	src/game/common/object_0070b800.cpp albw::Object70B800::createInstance	startup_game_ui		layout		
 0012E00C	60	honest	src/work8/lead/matched_1020/0012E00C.cpp	game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38				layout		
@@ -2184,7 +2184,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0012E448	60	unmatched		game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38	src/game/common/object_0070b800.cpp Object70B800::showHomeSign	startup_frame_asked				
 0012E484	392	unmatched		game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38						
 0012E60C	224	honest	src/work8/lead/matched_1020/0012E60C_replace_pragma1126.c	game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38				layout		
-0012E6EC	28	honest	src/work7/gpt15/variants/0012E6EC/v0.cpp	game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38				layout		
+0012E6EC	28	honest	src/work7/gpt15/variants/0012E6EC/v0.cpp	game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38	src/game/common/object_0070b800.cpp Object70B800::drawLoadIcon	startup_top_draw		layout		
 0012E708	60	honest	src/work7/gpt23/func_0012E708.cpp	game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38				layout		
 0012E744	80	honest	src/work7/gpt15/variants/0012E744/v0.cpp	game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38				layout		
 0012E794	40	honest	src/work7/gpt23/func_0012E794.cpp	game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38				layout		
@@ -2582,14 +2582,14 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0014B188	40	honest	src/work7/gpt15/variants/0014B188/v0.cpp	unknown	no evidence	src/game/sead/task_scene.cpp sead::TaskRender::startScene	startup_first_scene_slots		layout		
 0014B1B0	36	honest	src/work8/auto/var/v_0014B1B0_from_0048D1EC.cpp	unknown	no evidence	src/game/sead/task_scene.cpp sead::TaskRender::makeInstance	startup_scene		layout		
 0014B1D4	132	honest	src/work8/sol2/session5/0014B1D4_dh.cpp	unknown	no evidence	src/game/sead/task_scene.cpp sead::TaskRender::leaveOut	startup_layout_capture		free		
-0014B258	280	unmatched		unknown	no evidence						
+0014B258	280	unmatched		unknown	no evidence	src/game/sead/task_scene.cpp TaskRender::drawDemoCover	startup_top_draw				
 0014B370	104	honest	src/work7/ds1/func_0014B370.cpp	unknown	no evidence	src/game/sead/task_scene.cpp TaskRender::endFrame	startup_frame_show		layout		
 0014B3D8	568	unmatched		unknown	no evidence	src/game/common/fader_set.cpp FaderSet::drawCovers	startup_frame_opening				
 0014B610	344	unmatched		unknown	no evidence	src/game/sead/task_scene.cpp sead::TaskRender::slot58	startup_render_calc				
 0014B768	32	honest	src/work7/gpt15/variants/0014B768/v0.cpp	unknown	no evidence	src/game/sead/task_scene.cpp sead::TaskRender::enter	startup_h_enter		layout		
 0014B788	1624	unmatched		unknown	no evidence						
 0014BDE0	808	unmatched		unknown	no evidence	src/game/sead/task_scene.cpp sead::TaskRender::prepare	startup_render_setup,startup_root_prepare,startup_main_loop				
-0014C108	1788	unmatched		unknown	no evidence						
+0014C108	1788	unmatched		unknown	no evidence	src/game/sead/task_scene.cpp TaskRender::slot64	startup_top_draw				
 0014C804	1696	unmatched		unknown	no evidence						
 0014CEA4	64	honest	src/work7/gpt15/variants/0014CEA4/v0.cpp	unknown	no evidence	src/game/sead/task_scene.cpp sead::TaskRender::endScene	startup_first_scene_slots		layout		
 0014CEE4	140	unmatched		unknown	no evidence	src/game/sead/task_scene.cpp sead::TaskRender::TaskRender	startup_scene				
@@ -13155,7 +13155,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003E22CC	8	honest	src/work5/templater/gen/func_003E22CC.cpp	sdk/system	sdk: albw-native area 'cfg'	src/game/graphics/render_cameras.cpp StereoParams::StereoParams	startup_render_singleton		free		003E22D4
 003E22D4	208	unmatched		sdk/system	sdk: albw-native area 'cfg'	src/game/graphics/render_cameras.cpp stereoCameraBlock, StereoParams::StereoParams	startup_render_singleton				
 003E23A4	80	honest	src/work7/ds4/f_3E23A4.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/graphics/camera_calc.cpp albw::display::StereoParams::setView	startup_render_calc		free		
-003E23F4	984	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'						
+003E23F4	984	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/graphics/camera_calc.cpp StereoParams::makeEyesFor	startup_top_draw				
 003E27CC	824	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/graphics/camera_calc.cpp albw::display::StereoParams::makeEyes	startup_render_calc				
 003E2B04	868	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/graphics/camera_calc.cpp albw::display::StereoParams::makeEyesAtScreen	startup_render_calc				
 003E2E68	8	honest	src/work7/gpt18/func_003E2E68.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'				free		003E2E70
@@ -14286,7 +14286,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0041F6F8	60	honest	src/work7/ds5/func_0041F6F8.cpp	unknown	no evidence	src/game/layout/drawer_picture.cpp FontDrawer::drawWaiting	startup_layout_pictures		free		
 0041F734	152	unmatched		unknown	no evidence	src/game/layout/drawer.cpp FontDrawer::setProjection	startup_layout_draw				
 0041F7CC	16	honest	src/work5/templater/gen/func_0041F7CC.cpp	unknown	no evidence	src/work5/templater/gen/func_0041F7CC.cpp (upstream source, built natively)	upstream_unknown_12		free		
-0041F7DC	16	honest	src/work8/audit_reloc/fix/src/0041F7DC.cpp	unknown	no evidence				free		
+0041F7DC	16	honest	src/work8/audit_reloc/fix/src/0041F7DC.cpp	unknown	no evidence	src/game/common/object_0070b800.cpp Object70B800::drawNodes	startup_top_draw		free		
 0041F7EC	80	unmatched		unknown	no evidence	src/game/layout/drawer_text.cpp FontDrawer::forgetTextures	startup_layout_text_draw				
 0041F83C	308	honest	src/work8/lead/matched_1020/0041F83C.cpp	unknown	no evidence	src/game/graphics/font_text_draw.cpp callCommands	startup_layout_text_draw		layout		
 0041F970	1584	unmatched		unknown	no evidence	src/game/graphics/font_text_draw.cpp drawText	startup_layout_text_draw				
@@ -15346,7 +15346,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00462924	272	unmatched		game-ui	sandwich: 3 unlabelled between 004628B0 and 00462B00	src/game/common/layout_holder.cpp WipeNode::centerOnLink	startup_layout_wipe				
 00462A34	108	honest	src/work8/sol2/variants/00462A34_10.cpp	game-ui	sandwich: 3 unlabelled between 004628B0 and 00462B00				free		
 00462AA0	96	unmatched		game-ui	sandwich: 3 unlabelled between 004628B0 and 00462B00						
-00462B00	328	unmatched		game-ui	vtable: 6 labelled in its table(s) agree						
+00462B00	328	unmatched		game-ui	vtable: 6 labelled in its table(s) agree	src/game/common/layout_holder.cpp WipeNode::draw	startup_top_draw				
 00462C48	8	honest	src/work8/nm1/fh_00462C48.cpp	game-ui	sandwich: 2 unlabelled between 00462B00 and 00462CB0				layout		00462C50
 00462C50	96	honest	src/work8/game_re2/float/barrier/pass/dehacked/00462C50.cpp	game-ui	sandwich: 2 unlabelled between 00462B00 and 00462CB0				free		
 00462CB0	340	unmatched		game-ui	string: P_Wipe_00 (1)	src/game/common/layout_holder.cpp WipeNode::WipeNode	startup_layout_faders				
@@ -22959,7 +22959,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 005FEF2C	48	honest	src/work7/gpt21/func_005FEF2C.cpp	unknown	no evidence	src/game/graphics/gpu_memory.cpp selectActive	gpu_memory_buffers		free		
 005FEF5C	188	unmatched		unknown	no evidence						
 005FF018	76	unmatched		unknown	no evidence	src/game/graphics/gpu_memory.cpp appendPictureCopy	gpu_memory_pictures				
-005FF064	160	unmatched		unknown	no evidence						
+005FF064	160	unmatched		unknown	no evidence	src/game/graphics/gpu_memory.cpp appendLineCopy	gpu_memory_records				
 005FF104	420	unmatched		unknown	no evidence						
 005FF2A8	32	honest	src/work8/game_re2/families/src/rm/005FF2A8_from_00601934.cpp	unknown	no evidence				free		
 005FF2C8	76	honest	src/work8/lead/matched_1020/005FF2C8_replace_pragma1126.c	unknown	no evidence	src/game/graphics/gpu_memory.cpp appendFill	gpu_memory_pictures		layout		
@@ -22977,7 +22977,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 005FFAF0	236	unmatched		unknown	no evidence	src/game/graphics/gpu_memory.cpp typedBuffer	gpu_memory_buffers				
 005FFBDC	60	honest	src/work7/ds7/probe_batch15.cpp	unknown	no evidence	src/game/graphics/gpu_memory.cpp setRecordFlag	gpu_memory_blocks		layout		
 005FFC18	424	unmatched		unknown	no evidence	src/game/graphics/gpu_memory.cpp splitList	gpu_memory_pictures				
-005FFDC0	444	unmatched		unknown	no evidence						
+005FFDC0	444	unmatched		unknown	no evidence	src/game/graphics/gpu_memory.cpp endList	gpu_memory_records				
 005FFF7C	460	unmatched		unknown	no evidence						
 00600148	308	unmatched		unknown	no evidence	src/game/graphics/gpu_memory.cpp albw::gpu::makeBlocks	gpu_memory_blocks				
 0060027C	312	unmatched		unknown	no evidence	src/game/graphics/gpu_memory.cpp makeBuffers	gpu_memory_buffers				

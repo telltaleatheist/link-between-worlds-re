@@ -509,10 +509,11 @@ uint32_t makeBlock(uint32_t commandBytes, uint32_t records) {
     return id;
 }
 
-// 0x00601468
-void appendRecord() {
+namespace {
+
+// 0x00601468, and the same inlined in 0x005FFDC0 with `last`: the commands since the last record closed into one.
+void closeCommands(BlockNode* blk, bool last) {
     State& s = st();
-    BlockNode* blk = mustHaveBlock(0x00601480);
     uint32_t cursor = s.cursor;
     uint32_t used = cursor - blk->base;
     if (used & 8) {
@@ -542,15 +543,26 @@ void appendRecord() {
     blk->memory[rec] = 1;
     putWord(blk->memory, rec + 4, blk->base + blk->m14);
     putWord(blk->memory, rec + 8, blk->used - blk->m14);
-    if (blk->m34 != 0)
+    if (blk->m34 != 0 && last) {   // as closeRecord, but nothing flushed
+        putWord(blk->memory, blockOffset(*blk, blk->m34 + 8, 4, 0x005FFEDC),
+                (blk->base + blk->used - blk->m34 - 0x18) >> 3);
+        putWord(blk->memory, rec + 8, blk->m30);
+        blk->m34 = 0;
+        blk->m30 = 0;
+    } else if (blk->m34 != 0) {
         closeRecord(blk, blk->recordCount);
-    uint32_t flags = getWord(blk->memory, rec + 0xC) & ~2u;
+    }
+    uint32_t flags = (getWord(blk->memory, rec + 0xC) & ~2u) | (last ? 4 : 0);
     if (blk->m3D != 0)
         flags |= 1;
     putWord(blk->memory, rec + 0xC, flags);
     blk->m14 = blk->used;
     countRecord(blk);
 }
+
+}  // namespace
+
+void appendRecord() { closeCommands(mustHaveBlock(0x00601480), false); }
 
 namespace {
 
@@ -585,6 +597,29 @@ void splitList() {
     blk->used = st().cursor - blk->base;
     if (blk->m14 != blk->used)
         appendRecord();
+}
+
+// 0x005FFDC0
+void endList() {
+    BlockNode* const blk = mustHaveBlock(0x005FFDD4);
+    blk->used = st().cursor - blk->base;
+    if (blk->m14 != blk->used)
+        closeCommands(blk, true);
+}
+
+// 0x005FF064
+void appendLineCopy(const LineCopy& c) {
+    BlockNode* const blk = mustHaveBlock(0x005FF08C);
+    const uint32_t rec = recordOffset(*blk, blk->recordCount, 0x005FF09C);
+    blk->memory[rec] = 4;
+    putWord(blk->memory, rec + 4, c.src);
+    putWord(blk->memory, rec + 8, c.dst);
+    putWord(blk->memory, rec + 0xC, c.size);
+    putHalf(blk->memory, rec + 0x10, uint32_t(c.srcGap >> 4));
+    putHalf(blk->memory, rec + 0x12, uint32_t(c.srcLine >> 4));
+    putHalf(blk->memory, rec + 0x14, uint32_t(c.dstGap >> 4));
+    putHalf(blk->memory, rec + 0x16, uint32_t(c.dstLine >> 4));
+    countRecord(blk);
 }
 
 // 0x006005BC

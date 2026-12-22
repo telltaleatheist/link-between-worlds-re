@@ -161,6 +161,13 @@ int main() {
             answer = hex(makeBlock(a, num()));
         } else if (op == "ap") {
             appendRecord();
+        } else if (op == "el") {
+            endList();
+        } else if (op == "lc") {
+            uint32_t v[7];
+            for (uint32_t& w : v)
+                w = num();
+            appendLineCopy({v[0], int32_t(v[1]), int32_t(v[2]), v[3], int32_t(v[4]), int32_t(v[5]), v[6]});
         } else if (op == "sp") {
             splitList();
         } else if (op == "qb") {

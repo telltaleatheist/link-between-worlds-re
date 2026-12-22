@@ -152,10 +152,12 @@ def block_base(sim_before, total):
 @test('gpu_memory_records', sources=gpumem_run.SOURCES + ME)
 def records(c):
     """0x00601468 appending a record (the markers at the cursor, the record, closing a packet, the flags, the driver's send),
-    0x00602214 closing a record, and 0x006003D8's fifteen queries."""
+    0x005FFDC0 closing the list's last, 0x005FF064 a copy by lines, 0x00602214 closing a record, and 0x006003D8's fifteen queries."""
     rng = random.Random(2203)
     seqs = []
-    for k in range(50):
+    for k in range(90):
+        if k == 50:   # the rest close the list too (0x005FFDC0), and copy by lines (0x005FF064)
+            rng = random.Random(350)
         free_on = rng.choice([0, 1, 1])
         ops = [reset(rng, True, free_on)]
         sim = Alloc()
@@ -174,9 +176,10 @@ def records(c):
                 m34 = False
                 continue
             if r < 0.4 and count < cap:
-                ops.append('ap')
+                how = 'ap' if k < 50 else rng.choice(('ap', 'el', 'el', 'lc'))
+                ops.append(how if how != 'lc' else 'lc' + ''.join(' %x' % rng.choice((0, 0x1000, 0xFFFFFFF0, rng.randrange(0, 1 << 32))) for _ in range(7)))
                 count += 1
-                m34 = False
+                m34 = m34 and how == 'lc'
             elif r < 0.5:
                 ops.append('ac %x' % rng.choice([0, 4, 8, 0x10, 0x18, 0x20, 0x100]))
             elif r < 0.6:
@@ -211,6 +214,13 @@ def records(c):
                              'set ri 0', 'q 20c', 'q 20d', 'set lb ffffffff', 'set m12 0', 'set m11 0', 'ap',
                              'set m12 1', 'ap', 'set m11 1', 'q 201', 'q 200', 'set mode 5', 'q 200'],
                      'what': 'a record of type %d' % t})
+    # the same two on the list the driver is sending, or not, each of the state's two flags set or not
+    ops = ['reset 1 1 1 1', 'mkb 200 10']
+    for lb in ('ffffffff', '0'):
+        for m12, m11 in ((0, 0), (1, 0), (1, 1), (0, 1)):
+            for how in ('el', 'lc 1 2 3 4 5 6 7'):
+                ops += ['set lb ' + lb, 'set m12 %d' % m12, 'set m11 %d' % m11, 'ac 8', how, 'q 201']
+    seqs.append({'ops': ops, 'what': 'closed and copied while the list is sent'})
     gpumem_run.run(c, 'gpu_memory_records', seqs, FUNCTIONS_RECORDS, waive=WAIVE_RECORDS,
                     data=((0x006003F4, 0x00600430), (0x006004F4, 0x00600508)))   # the jump tables of 0x006003D8 and its 0x20C case
 
@@ -314,7 +324,7 @@ WAIVE_PICTURES = ()
 FUNCTIONS_BLOCKS = [(0x00600148, 308), (0x005FF418, 360), (0x005FF850, 232), (0x005FF9AC, 324), (0x005FFBDC, 60),
                     (0x005FEF14, 24), (0x00601378, 24), (0x00601450, 24), (0x00496204, 52)]
 FUNCTIONS_BUFFERS = [(0x0060027C, 312), (0x005FF5DC, 264), (0x005FEF2C, 48), (0x005FFAF0, 236)]
-FUNCTIONS_RECORDS = [(0x00601468, 408), (0x00602214, 88), (0x006003D8, 472)]
+FUNCTIONS_RECORDS = [(0x00601468, 408), (0x00602214, 88), (0x006003D8, 472), (0x005FFDC0, 412), (0x005FF064, 156)]
 FUNCTIONS_LIST = [(0x005FEEAC, 104), (0x00590520, 68), (0x00106030, 144)]
 
 # Branches that cannot be reached with the original's own memory: no allocate hook makes the original write through null

@@ -1061,13 +1061,8 @@ class RenderOps:
                     out += ',%x,%x,%x' % (struct.unpack('<H', o.o.read(t + 4, 2))[0], *o.o.read(t + 6, 2))
                     if o.o.read(t + 6, 1)[0]:
                         out += words(t + 0xC, 1) + words(t + 0x1C, 2) + words(o.u32(t + 0x10), o.u32(t + 0xC))
+        out += self.drawer_state(ui)
         info, d = ui + 0x6B4, ui + 0x20
-        out += ';i%x,%x' % (o.u32(info + 0xB0) != 0, o.u32(info + 0xC0) != 0) + words(info + 4, 16)
-        out += words(info + 0x74, 12) + ',%x' % o.o.read(info + 0xBA, 1)[0]
-        out += ';d' + ''.join('%x.' % o.o.read(d + a, 1)[0] for a in (
-            0x30, 0x31, 0x32, 0x33, 0x34, 0x35, 0x5F8, 0x5F9, 0x5FA, 0x5FB, 0x628, 0x629, 0x62A, 0x62B))
-        out += words(d + 0x38, 20) + words(d + 0x60C, 1) + words(d + 0x61C, 3) + words(d + 0x62C, 2) + words(d + 0x634, 24)
-        out += words(d + 0x5FC, 4) + words(d + 0x88, 4 * (23 + 32 + 32))
         covered += [(info + 4, info + 0x44), (info + 0x74, info + 0xA4), (info + 0xB0, info + 0xB4), (info + 0xBA, info + 0xBB),
                     (info + 0xC0, info + 0xC4), (d + 0x30, d + 0x694)]
         stray = [i for i in self.watch.written if not any(a <= i < b for a, b in covered)]
@@ -1076,6 +1071,20 @@ class RenderOps:
             if any(a <= i < a + n for a, n in used):
                 raise AssertionError('rldraw: the original wrote %08x, which the state does not cover' % i)
         return out
+
+    def drawer_state(self, ui):
+        """render_ops.cpp's drawerState."""
+        o = self.orig
+
+        def words(at, n):
+            return ''.join(',%x' % o.u32(at + 4 * i) for i in range(n))
+        info, d = ui + 0x6B4, ui + 0x20
+        out = ';i%x,%x' % (o.u32(info + 0xB0) != 0, o.u32(info + 0xC0) != 0) + words(info + 4, 16)
+        out += words(info + 0x74, 12) + ',%x' % o.o.read(info + 0xBA, 1)[0]
+        out += ';d' + ''.join('%x.' % o.o.read(d + a, 1)[0] for a in (
+            0x30, 0x31, 0x32, 0x33, 0x34, 0x35, 0x5F8, 0x5F9, 0x5FA, 0x5FB, 0x628, 0x629, 0x62A, 0x62B))
+        out += words(d + 0x38, 20) + words(d + 0x60C, 1) + words(d + 0x61C, 3) + words(d + 0x62C, 2) + words(d + 0x634, 24)
+        return out + words(d + 0x5FC, 4) + words(d + 0x88, 4 * (23 + 32 + 32))
 
     def run_inits(self):
         """The static initializers a layout's set-up reads (SET_UP_INITS), run the first time, as the 3DS runs them before main."""

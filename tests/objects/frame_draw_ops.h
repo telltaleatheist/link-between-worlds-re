@@ -12,12 +12,15 @@
 #include "game/app/app_framework.h"
 #include "game/common/fader_set.h"
 #include "game/common/object_0070b800.h"
+#include "game/demo/demo.h"
 #include "game/engine/mtx_math.h"
 #include "game/graphics/display.h"
 #include "game/graphics/gpu_memory.h"
 #include "game/graphics/primitive_renderer.h"
 #include "game/graphics/viewport.h"
+#include "game/sead/heap.h"
 #include "game/sead/method_tree.h"
+#include "game/sead/task_scene.h"
 
 namespace objtest {
 namespace frame_draw_ops {
@@ -105,6 +108,98 @@ std::string drawn(const albw::AppFramework& fw, const Screens& screens, const Pi
            bytes(reinterpret_cast<const uint8_t*>(kept), sizeof kept);
 }
 
+// A drawing of the interface's: the block, the renderer's and display state's, the eyes made for it and what its drawer
+// is left with.
+template <class Screens>
+std::string uiDrawn(const albw::AppFramework& fw, const Screens& screens, const Picture* pictures) {
+    std::string out = drawn(fw, screens, pictures);
+    if (const albw::Object70B800* const ui = albw::Object70B800::sInstance)
+        out += ";" + hx(ui->m184C) + "," + floats(&ui->stereo.left, 24) + floats(ui->eyes.view[0], 24) +
+               floats(ui->eyes.projection[0], 32) + floats(ui->m169C[1][0], 32) + drawerState(*ui);
+    return out;
+}
+
+// The top screen's draw and the interface's part of it; false for an op that is none of these.
+template <class Screens>
+bool top(const std::string& kind, const std::vector<uint32_t>& v, albw::AppFramework& fw, const Screens& screens,
+         const Picture* pictures, std::string& out) {
+    albw::Object70B800* const ui = albw::Object70B800::sInstance;
+    sead::TaskRender* const task = sead::TaskRender::sInstance;
+    const auto f = [&](size_t i) { return albw_f32_from_bits(v.at(i)); };
+    if (kind == "fdclean") {
+        clearDrawerRows(*ui);
+    } else if (kind == "fdcam") {
+        ui->m1438 = uint8_t(v.at(0));
+    } else if (kind == "fdlist") {
+        ui->m182C[1].words = v.at(0);
+    } else if (kind == "fdtask") {
+        switch (v.at(0)) {
+        case 0x210: task->m210 = uint8_t(v.at(1)); break;
+        case 0x214: task->m214 = v.at(1); break;
+        case 0x218: task->m218[0] = v.at(1); break;
+        default: task->faderSet = v.at(1) ? albw::FaderSet::sInstance : nullptr; break;
+        }
+    } else if (kind == "fdask") {
+        auto& c = task->captures[v.at(0)];
+        switch (v.at(1)) {
+        case 0xC: c.given = uint8_t(v.at(2)); break;
+        case 0xD: c.screen = uint8_t(v.at(2)); break;
+        case 0xE: c.two = uint8_t(v.at(2)); break;
+        case 0x11: c = task->captures[v.at(2)]; break;
+        case 0x12: task->m1D0 = int32_t(v.at(2)); break;
+        case 0x8: c.width = uint16_t(v.at(2)); break;
+        case 0xA: c.height = uint16_t(v.at(2)); break;
+        default: c.taken = nullptr; break;
+        }
+    } else if (kind == "fddemo") {
+        static albw::Demo demo;
+        albw::Demo::sInstance = &demo;
+        demo.m2414 = uint8_t(v.at(0));
+        for (size_t i = 0; i < 4; ++i)
+            demo.color2418[i] = f(i + 1);
+    } else if (kind == "fdeyes") {
+        albw::display::StereoParams p;
+        albw::display::StereoMatrices eyes = {};
+        float projection[16], view[12];
+        for (size_t i = 0; i < 28; ++i)
+            (i < 16 ? projection[i] : view[i - 16]) = f(i + 4);
+        p.eyeDistance = f(3);
+        const float got = p.makeEyesFor(f(0), f(1), projection, view, v.at(2) != 0, eyes);
+        out = floats(&got, 1) + "," + floats(&p.left, 24) + "," + floats(eyes.view[0], 24) + "," + floats(eyes.projection[0], 32);
+    } else if (kind == "fdtop") {
+        ui->drawTop();
+        out = uiDrawn(fw, screens, pictures);
+    } else if (kind == "fdone") {
+        ui->drawNode(v.at(0) == 0xFF ? nullptr : static_cast<albw::UiNode4B9A10*>(ui->mE10.array.ptrs[v[0]]));
+        out = uiDrawn(fw, screens, pictures);
+    } else if (kind == "fdicon") {
+        albw::Object70B800::drawLoadIcon(ui);
+        out = uiDrawn(fw, screens, pictures);
+    } else if (kind == "fdslot") {
+        task->slot64();
+        out = uiDrawn(fw, screens, pictures) + ";" + hx(uint32_t(task->m1CC)) + "," + hx(uint32_t(task->m1D0)) + "," + hx(task->m1B8 != nullptr);
+        for (const auto& c : task->captures)
+            out += "," + hx(sead::Heap::address3dsOf(c.images[0])) + "." + hx(sead::Heap::address3dsOf(c.images[1])) + "." +
+                   hx(c.width) + "." + hx(c.height) + "." + hx(c.given) + hx(c.screen) + hx(c.two) + hx(c.taken ? *c.taken + 1u : 0u);
+    } else if (kind == "fdends") {
+        v.at(0) ? albw::gpu::appendRecord() : albw::gpu::endList();
+        out = answer(fw, screens);
+    } else if (kind == "fdopen34") {   // the block's packet to be closed, at the cursor, and what its record's size becomes
+        albw::gpu::State& g = albw::gpu::State::instance();
+        g.current->m34 = g.cursor;
+        g.current->m30 = v.at(0);
+        g.current->m3D = uint8_t(v.at(1));
+        std::memset(g.current->memory.data() + (g.cursor - g.current->base), 0, 16);
+        albw::gpu::advanceCursor(16);
+    } else if (kind == "fdlines") {
+        albw::gpu::appendLineCopy({v.at(0), int32_t(v.at(1)), int32_t(v.at(2)), v.at(3), int32_t(v.at(4)), int32_t(v.at(5)), v.at(6)});
+        out = answer(fw, screens);
+    } else {
+        return false;
+    }
+    return true;
+}
+
 // The drawing's opening; false for an op that is none of these.
 template <class Screens>
 bool opening(const std::string& kind, const std::vector<uint32_t>& v, albw::AppFramework& fw, const Screens& screens,
@@ -115,6 +210,8 @@ bool opening(const std::string& kind, const std::vector<uint32_t>& v, albw::AppF
     PrimitiveRenderer*& r = PrimitiveRenderer::sInstance;
     albw::FaderSet*& faders = albw::FaderSet::sInstance;
     const auto f = [&](size_t i) { return albw_f32_from_bits(v.at(i)); };
+    if (top(kind, v, fw, screens, pictures, out))
+        return true;
     if (kind == "fdsrt") {
         const float scale[3] = {f(0), f(1), f(2)}, turn[3] = {f(3), f(4), f(5)}, move[3] = {f(6), f(7), f(8)};
         float m[12];
@@ -231,6 +328,8 @@ bool op(const std::string& line, albw::AppFramework& fw, std::vector<std::string
         case 0x28: s.m28 = uint8_t(v.at(2)); break;
         case 0x2C: s.m2C = int32_t(v.at(2)); break;
         case 0x30: s.m30 = int32_t(v.at(2)); break;
+        case 0x40: s.m40 = int32_t(v.at(2)); break;
+        case 0x44: s.m44 = int32_t(v.at(2)); break;
         default: std::abort();
         }
         return true;

@@ -18,6 +18,7 @@ An operation is one text line (the same on both sides):
   sp, qb code         0x005FFC18, 0x006005BC
   pc w1 .. w11        0x005FF018: a picture's copy (its arguments in order)
   fi w1 .. w8         0x005FF2C8: two pieces of memory filled
+  el                  0x005FFDC0; lc w1 .. w7: 0x005FF064, a copy by lines
   ln, os, sa code, ac n, w38 v, sl, cl key, mkb a b, ap, cr k, q code   the other functions
   set name value      a field only the game's other code writes (see the CLI)
   lset i e w v, lnode  the list's nodes' words, a node added last
@@ -58,7 +59,7 @@ F = dict(make_blocks=0x00600148, make_buffers=0x0060027C, select_block=0x005FF41
          build=0x005FF850, release=0x005FF9AC, typed=0x005FFAF0, flag=0x005FFBDC, list_node=0x005FEEAC,
          one_shot=0x005FEF14, active=0x005FEF2C, advance=0x00601378, w38=0x00601450, start_list=0x00590520,
          clear=0x00106030, make_block=0x00496204, append=0x00601468, close=0x00602214, query=0x006003D8,
-         split=0x005FFC18, query_buffer=0x006005BC, picture=0x005FF018, fill=0x005FF2C8)
+         split=0x005FFC18, query_buffer=0x006005BC, picture=0x005FF018, end_list=0x005FFDC0, lines=0x005FF064, fill=0x005FF2C8)
 _exe = []
 
 
@@ -210,6 +211,10 @@ class _Original:
             ans = '%x' % self.call('make_block', a[0], a[1])
         elif op == 'ap':
             self.call('append')
+        elif op == 'el':
+            self.call('end_list')
+        elif op == 'lc':
+            self.call('lines', *a)
         elif op == 'sp':
             self.call('split')
         elif op == 'qb':

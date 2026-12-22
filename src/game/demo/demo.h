@@ -59,6 +59,8 @@ public:
     uint32_t m23F8;                               // +0x23F8
     uint8_t m2402;                                // +0x2402
     uint8_t m2403;                                // +0x2403
+    uint8_t m2414;                                // +0x2414: a color laid over the top screen
+    float color2418[4];                           // +0x2418
 };
 
 }  // namespace albw
