@@ -116,5 +116,5 @@ map.btn.world,"The map page: the button that switches between the light and the 
 map.btn.zoom,"The map page: the button that zooms the map in, a step at a time, then back out. Keep it short (about 10 letters).",Zoom
 map.btn.bell,"The map page: the button for the bell that takes Link to places he has been. It does nothing yet; keep the name short (about 12 letters).",Irene's bell
 map.count,"The map page: under the world name when the Maiamai markers are on. {count} is how many are marked.",{count} Maiamai
-map.count_some,"The map page: under the world name when the Maiamai markers are on and some of the world's Maiamai are in places the map cannot show (caves, houses). {count} is how many are marked, {total} how many there are.",{count} of {total} Maiamai
+map.count_some,"The map page: under the world name when the Maiamai markers are on and some of the world's Maiamai lie where no door of the field leads. {count} is how many are marked, {total} how many there are.",{count} of {total} Maiamai
 map.zoom,"The map page: shown with the world name while zoomed in. {percent} is the zoom in percent.",{percent}%

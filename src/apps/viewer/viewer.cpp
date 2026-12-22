@@ -807,18 +807,24 @@ constexpr int kMarkSize = 9;
 static const char* const kMaiamaiMark[kMarkSize] = {"         ", "   ###   ", "  ##o##  ", " ##ooo## ", " #ooooo# ", " ##ooo## ", "  ##o##  ", "   ###   ", "         "};
 static const char* const kHeartMark[kMarkSize] = {" ##   ## ", "#oo# #oo#", "#ooo#ooo#", "#ooooooo#", "#ooooooo#", " #ooooo# ", "  #ooo#  ", "   #o#   ", "    #    "};
 
-static void draw_mark(albw_ui::RasterImage* img, const char* const (&mark)[kMarkSize], int x, int y, uint8_t r, uint8_t g, uint8_t b) {
-    for (int dy = 0; dy < kMarkSize; dy++)
-        for (int dx = 0; dx < kMarkSize; dx++) {
+// The dark doorway a mark stands in when the thing lies behind the door there.
+constexpr int kDoorwaySize = 13;
+static const char* const kDoorway[kDoorwaySize] = {"    ooooo    ", "  oo#####oo  ", " o#########o ", " o#########o ", "o###########o", "o###########o", "o###########o",
+                                                   "o###########o", "o###########o", "o###########o", "o###########o", "o###########o", "ooooooooooooo"};
+
+template <int N>
+static void draw_mark(albw_ui::RasterImage* img, const char* const (&mark)[N], int x, int y, uint8_t r, uint8_t g, uint8_t b) {
+    for (int dy = 0; dy < N; dy++)
+        for (int dx = 0; dx < N; dx++) {
             const char c = mark[dy][dx];
-            const int px = x + dx - kMarkSize / 2, py = y + dy - kMarkSize / 2;
+            const int px = x + dx - N / 2, py = y + dy - N / 2;
             if (c == '#') put_px(img, px, py, 0, 0, 0, 255);
             else if (c == 'o') put_px(img, px, py, r, g, b, 255);
         }
 }
 
 // The map page's own drawing over the layout (docs/map.md): the map texture in the area map's box at the zoom and pan, the Maiamai's and the heart
-// pieces' marks placed by the game's transform, the buttons' words and the world's name.
+// pieces' marks placed by the game's transform (in a doorway when the thing lies behind a door), the buttons' words and the world's name.
 void Viewer::draw_map(albw_ui::RasterImage* img) {
     const albw_viewer::MapWorldData& d = map_data();
     const float scale = map_->scale();
@@ -844,14 +850,17 @@ void Viewer::draw_map(albw_ui::RasterImage* img) {
     map_markers_drawn_ = map_hearts_drawn_ = 0;
     if (map_->maiamai_on()) {
         int px = 0, py = 0;
+        for (const auto* marks : {&d.markers, &d.hearts})   // every doorway first, so none hides a mark beside it
+            for (const albw_ui::MapMarker& m : *marks)
+                if (m.behind_door && place(m, kDoorwaySize / 2, &px, &py)) draw_mark(img, kDoorway, px, py, 235, 215, 170);
         for (const albw_ui::MapMarker& m : d.markers) {
-            if (!place(m, 3, &px, &py)) continue;
+            if (!place(m, m.behind_door ? kDoorwaySize / 2 : 3, &px, &py)) continue;
             map_markers_drawn_++;
             draw_mark(img, kMaiamaiMark, px, py, 255, m.rescued ? 200 : 255, m.rescued ? 40 : 255);   // gold once rescued, white while not
             if (map_->zoom_level() > 0) draw_text(img, std::to_string(m.number), px + 5, py - 8);
         }
         for (const albw_ui::MapMarker& m : d.hearts) {
-            if (!place(m, 4, &px, &py)) continue;
+            if (!place(m, m.behind_door ? kDoorwaySize / 2 : 4, &px, &py)) continue;
             map_hearts_drawn_++;
             draw_mark(img, kHeartMark, px, py, 235, 60, 80);
         }

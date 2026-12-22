@@ -25,7 +25,7 @@ bool game_room(const std::string& stage, albw::Room* out);
 std::string game_room_music(const albw::Room& room);
 
 // The course of the room kind `kind` as the game reads it (0x001BAD4C), once per process: its stages with their origins,
-// and its Maiamai, none found yet. False with *why when the player's copy lacks a file the read needs, or for a dungeon's
+// and its Maiamai, none found yet; and the stage of every room of the game's Mapdata object. False with *why when the player's copy lacks a file the read needs, or for a dungeon's
 // kind (9 to 0x15) with no object at 0x00709DF8, whose room the read sets. The game's side must have started.
 bool game_course(int32_t kind, MapCourse* out, std::string* why);
 

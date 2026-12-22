@@ -1,9 +1,11 @@
 #include "map_load.h"
 
 #include <algorithm>
+#include <tuple>
 
 #include "bch.h"
 #include "game/common/entry_actor.h"
+#include "game/common/room_exit.h"
 #include "stage_places.h"
 #include "texture.h"
 
@@ -37,6 +39,36 @@ void load_art(const std::function<bool(const std::string&, std::vector<uint8_t>*
     note(out, "the map texture FieldL" + kind + " is not in " + path + "; the map is drawn without it");
 }
 
+// A door of the field that leads off the map: its place in the world, and the entrance Link comes in by behind it.
+struct Door {
+    float x, z;
+    int32_t entrance;
+};
+
+bool read_named(const std::function<bool(const std::string&, std::vector<uint8_t>*)>& rd, const std::string& name, StagePlaces* st, MapWorldData* out) {
+    std::vector<uint8_t> file;
+    std::string why = "is not in the player's copy";
+    if (rd("World/Byaml/" + name + "_stage.byaml", &file) && read_stage(file, st, &why)) return true;
+    note(out, "the stage " + name + " could not be read (" + why + "); nothing in it is marked");
+    return false;
+}
+
+// The door a thing is marked at when several lead to its room. Link can drop from a ledge but not climb one, so a door that comes in no lower than
+// the thing goes before one that comes in below it; then the nearest (docs/map.md).
+const Door& door_to(const StageObject& thing, const std::vector<Door>& doors, const std::vector<StageEntrance>& entrances) {
+    constexpr float kLevel = 0.5f;   // entrances and things on one floor differ by less
+    const auto rank = [&](const Door& d) {
+        for (const StageEntrance& e : entrances) {
+            if (e.number != d.entrance) continue;
+            float far = 0;
+            for (int k = 0; k < 3; k++) far += (e.position[k] - thing.position[k]) * (e.position[k] - thing.position[k]);
+            return std::make_tuple(false, e.position[1] + kLevel < thing.position[1], far);
+        }
+        return std::make_tuple(true, true, 0.0f);
+    };
+    return *std::min_element(doors.begin(), doors.end(), [&](const Door& a, const Door& b) { return rank(a) < rank(b); });
+}
+
 }  // namespace
 
 void load_map_world(const std::function<bool(const std::string&, std::vector<uint8_t>*)>& rd, const CourseReader& read_course, albw_ui::MapWorld world, MapWorldData* out) {
@@ -48,24 +80,52 @@ void load_map_world(const std::function<bool(const std::string&, std::vector<uin
     if (!read_course(world, &course, &why)) { note(out, "the course file Field" + kind + "_course.byaml could not be read (" + why + "); the map has no markers"); return; }
     out->total = course.maiamai;
     out->stages_listed = (int)course.stages.size();
+    const auto mark = [&](const StageObject& o, float x, float z, bool behind_door) {
+        const int32_t actor = albw::actorOfEntryId(o.id);
+        const bool heart = actor == albw::kActorMojHeartPiece;
+        if (!heart && actor != albw::kActorObjKinSta) return;
+        albw_ui::MapMarker k;
+        if (!heart) k.number = o.number;
+        k.x = x;
+        k.z = z;
+        k.behind_door = behind_door;
+        (heart ? out->hearts : out->markers).push_back(k);
+    };
+    std::map<std::string, albw::Room> room_of;
+    for (const auto& [at, name] : course.rooms) {
+        albw::Room& r = room_of[name];
+        r.kind = (int8_t)at.first;
+        r.number = at.second;
+    }
+    std::map<std::string, std::vector<Door>> behind;   // the stages the map leaves out, each with the doors that lead there
     for (const MapCourse::Stage& cs : course.stages) {
-        std::vector<uint8_t> file;
+        const auto room = room_of.find(cs.name);
+        if (room != room_of.end() && albw::mapLeavesOut(room->second)) continue;   // the course gives it a place, which the game's map does not use
         StagePlaces st;
-        why = "is not in the player's copy";
-        if (!rd("World/Byaml/" + cs.name + "_stage.byaml", &file) || !read_stage(file, &st, &why)) {
-            note(out, "the stage " + cs.name + " could not be read (" + why + "); nothing in it is marked");
-            continue;
-        }
+        if (!read_named(rd, cs.name, &st, out)) continue;
         out->stages_read++;
         for (const StageObject& o : st.objects) {
+            const float x = cs.origin[0] + o.position[0];      // the spawner adds the stage's origin to an actor's position (0x00279D34)
+            const float z = cs.origin[2] + o.position[2];
+            mark(o, x, z, false);
             const int32_t actor = albw::actorOfEntryId(o.id);
-            const bool heart = actor == albw::kActorMojHeartPiece;
-            if (!heart && actor != albw::kActorObjKinSta) continue;
-            albw_ui::MapMarker k;
-            if (!heart) k.number = o.number;
-            k.x = cs.origin[0] + o.position[0];      // the spawner adds the stage's origin to an actor's position (0x00279D34)
-            k.z = cs.origin[2] + o.position[2];
-            (heart ? out->hearts : out->markers).push_back(k);
+            albw::Room to = o.to;
+            if (actor == albw::kActorNpcGameGiriGiri || actor == albw::kActorNpcGameGiriGiriUra) {
+                if (room == room_of.end()) continue;
+                to = albw::rupeeRushRoom(room->second, 0);
+            } else if (actor != albw::kActorAreaChangeScene || !o.leads) {
+                continue;
+            }
+            const auto name = course.rooms.find({to.kind, to.number});
+            if (name != course.rooms.end() && albw::mapLeavesOut(to)) behind[name->second].push_back({x, z, to.m08});
+        }
+    }
+    for (const auto& [name, doors] : behind) {
+        StagePlaces st;
+        if (!read_named(rd, name, &st, out)) continue;
+        for (const StageObject& o : st.objects) {
+            const Door& d = door_to(o, doors, st.entrances);
+            mark(o, d.x, d.z, true);
         }
     }
     std::sort(out->markers.begin(), out->markers.end(), [](const albw_ui::MapMarker& a, const albw_ui::MapMarker& b) { return a.number < b.number; });

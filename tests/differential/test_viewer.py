@@ -19,7 +19,7 @@ _SKIP = {'src/apps/viewer/main.cpp'}
 _ENGINE = ['src/game/engine/texcoord_math', 'src/game/engine/projection_math', 'src/game/engine/camera_math', 'src/game/engine/mtx_math', 'src/game/engine/viewport_math']
 _EXTRA = ['tests/fs/image_builder.h', 'tests/native/quiet_faults.h', 'tests/audio/sound_tests.cpp', 'tests/assets/message_tests.cpp', 'tests/assets/model_tests.cpp',
           'src/crt/game_sine.h', 'src/crt/arm_arith.h', 'src/crt/arm_float.h', 'src/crt/arm_mul_fz.h',
-          'src/game/common/game_tables.h', 'src/game/actor/actor_names_0x005D0FF8.inc', 'src/game/common/game_tables.cpp', 'src/game/common/entry_actor.h', 'src/game/common/entry_actor.cpp', 'src/game/common/not_ported.h', 'src/game/common/not_ported.cpp', 'tests/objects/game_tables_env.h'] + [e + ext for e in _ENGINE for ext in ('.h', '.cpp')]
+          'src/game/common/game_tables.h', 'src/game/actor/actor_names_0x005D0FF8.inc', 'src/game/common/game_tables.cpp', 'src/game/common/entry_actor.h', 'src/game/common/entry_actor.cpp', 'src/game/common/room_exit.h', 'src/game/common/room_exit.cpp', 'src/game/common/not_ported.h', 'src/game/common/not_ported.cpp', 'tests/objects/game_tables_env.h'] + [e + ext for e in _ENGINE for ext in ('.h', '.cpp')]
 
 
 def _game():
@@ -89,5 +89,5 @@ def _t(name):
     return _run
 
 
-for _n in ['pages', 'focus', 'refusals', 'music', 'headless', 'args', 'text', 'menu', 'sticks', 'hud', 'scene_choose', 'scene_cache', 'scene_geometry', 'scene_fallback', 'scene_loader', 'scene_viewer', 'map_model', 'map_loader', 'map_viewer', 'dump_only', 'room_music', 'game_files', 'stage_files', 'map_marks']:
+for _n in ['pages', 'focus', 'refusals', 'music', 'headless', 'args', 'text', 'menu', 'sticks', 'hud', 'scene_choose', 'scene_cache', 'scene_geometry', 'scene_fallback', 'scene_loader', 'scene_viewer', 'map_model', 'map_loader', 'map_viewer', 'map_doors', 'dump_only', 'room_music', 'game_files', 'stage_files', 'map_marks']:
     _t(_n)

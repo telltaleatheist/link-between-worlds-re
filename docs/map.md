@@ -51,32 +51,53 @@ loader"). The data agrees: the origins are multiples of 16 units and cover the s
 ## The markers
 
 A Maiamai is the actor 127, `ObjKinSta`, numbered 1 to 50 by its first argument, and a heart piece lying in a room is the actor 173, `MojHeartPiece`; which actor an
-entry is comes from the game's own table (`src/game/common/entry_actor.h`; docs/stages.md, "How an entry becomes an actor"). For each stage of the world's course, the loader reads the stage,
-takes its Maiamai and heart pieces, and puts each at origin + position (x and z). The markers are numbered as the data numbers them. Counts, from the player's copy
-(2026-12-16):
+entry is comes from the game's own table (`src/game/common/entry_actor.h`; docs/stages.md, "How an entry becomes an actor"). For each stage of the world's course that is on the map (below), the
+loader reads the stage, takes its Maiamai and heart pieces, and puts each at origin + position (x and z). What lies in a cave, a house or another room off the map is marked at the door of the
+field that leads there. The markers are numbered as the data numbers them. Counts, from the player's copy (2026-12-22; `viewer_map_marks` checks them):
 
-| World | In the course's table (KST) | Placed on the map | Not placed |
-|---|---|---|---|
-| Hyrule | 50 | 47 | 3: one each in `FieldLight45` (a field stage the course does not list), `CaveLight28` and `IndoorLight2` |
-| Lorule | 50 | 50 | 0 |
+| World | Maiamai in the course's table (KST) | Marked in the open | Marked at a door | Heart pieces in the open | At a door |
+|---|---|---|---|---|---|
+| Hyrule | 50 | 47 | 3 | 7 | 7 |
+| Lorule | 50 | 49 | 1 | 6 | 1 |
 
-The three Hyrule ones are **left out, not traced** (ALBW-105). What was searched, 2026-12-16, on the player's copy:
+So all 100 Maiamai have a mark, and all 21 heart pieces the stage files place. Where the game's other heart pieces come from is not traced (docs/stages.md), so they are not marked. Nothing
+says which ones are already taken.
 
-- The Hyrule course's `SET` lists `FieldLight1` to `FieldLight40` and nothing else: none of the three names is in it. Its `ICN` (43 map icons, each a position, a
-  small argument list and sometimes a location-name message) holds no stage name either; what its argument numbers mean is not traced, so no icon is tied to a stage.
-- `Mapdata.byaml`'s `scene` rows (the list the room music reads, docs/sound.md) name the three but give no position: `FieldLight45` is a field-kind scene
-  numbered 44 in its kind that the data describes as a special room (a shop), `IndoorLight2` is the magic shop's interior (the course's `ICN` has an icon with
-  the magic shop's location name, but nothing links that icon to the stage), and `CaveLight28` is a cave passage. Its `numeric` list does not hold their names.
-- The marker code (`0x00454CB8`, above) takes the position of the object it follows; it holds no per-stage offset, and no caller that chooses a stage's
-  offset was found among the ones looked at (`0x00455170`, `0x00279C14`). Not every caller was read.
+A heart piece's mark is a heart, a Maiamai's a small diamond: the shapes tell them apart, not the colors. **What lies behind a door stands in a dark doorway with a light frame**
+(`MapMarker::behind_door`), so it is told by shape too. How many heart pieces are marked stands in the map's bottom right corner, beside a heart. At the whole-world view the map's words cover the
+marks under them; zooming in moves those marks clear.
 
-An origin for an interior stage would be a choice of ours (for example the icon of the building above it), which is fitting by eye, so nothing is placed.
-The page says "47 of 50 Maiamai" for Hyrule.
+### What the original does with the Maiamai (read from the code)
 
-**Heart pieces.** The stage files place 21. The map marks **7 in Hyrule and 6 in Lorule**; the other 8 lie in cave stages, which neither field's course lists, so like the three Maiamai they
-have no place on it. Where the game's other heart pieces come from is not traced (docs/stages.md), so they are not marked. Nothing says which ones are already taken. A heart piece's
-mark is a heart, a Maiamai's a small diamond: the shapes tell them apart, not the colors. How many heart pieces are marked stands in the map's bottom right corner, beside a heart. At the whole-world
-view the map's words cover the marks under them (in each world, one heart piece under the world's name); zooming in moves those marks clear.
+**It marks no single Maiamai.** Its Maiamai view counts them by region. The map page's four states for it are set up in `0x0044BB94` under the names `cState_PrepareKinsta`, `cState_StartKinsta`,
+`cState_Kinsta` and `cState_EndKinsta` (`0x0044AAE8` and `0x00449A00`; `0x0044A238` and `0x00448DA8`; `0x00448880` and `0x00446B60`; `0x004494C0` and `0x00448244`). It shows the layout `Gm_KMapLight`
+(`0x0046E814`: 9 regions) or `Gm_KMapDark` (`0x00461310`: 7), whichever goes with the field Link is in (`0x00519D74`), and `0x004610A0` fills its text boxes `T_KMapLight_%02d` or `T_KMapDark_%02d`: one
+number for each region, asked of `0x00582130`, which reads the counters the course's reader made from `KST` (`0x001BB788`). `0x001BAD00` takes one off when a Maiamai is rescued, and at 0 the
+box plays its `Full` animation. So the three Hyrule Maiamai that lie behind doors have no place of their own on the original's map either: No. 17 counts in region 2, No. 29 in region 3 and No. 47 in
+region 7, each the region of the field stage its door is in, by the other Maiamai of those stages.
+
+Single marks are ours, then, and so is the place of one behind a door. Which rooms are off the map is the game's own rule for Link's mark:
+
+### What lies in a cave or a house
+
+**Which rooms are off the map.** The step of Link's mark, `0x00455170`, takes his place only in a room of kind 0 (Hyrule's field) other than 0x21, 0x25, 0x26 and 0x28 to 0x2C, or of kind 1 (Lorule's) other than 0x26
+(`0x0045518C` to `0x0045520C`; ours is `albw::mapLeavesOut`). In every other room the mark stays where Link last was in the field, which is the door he went in by. Four stages the
+courses do list are among the nine rooms (`FieldLight34`, `38` and `39`, and `FieldDark39`), so a stage's place in the course is not enough to put it on the map.
+
+**Where a door leads.** A door, a cave's mouth and a field's edge are all the actor 359, `AreaChangeScene`. `0x0052138C` (`albw::exitRoom`) reads where it leads from its entry: the kind of room (`ARG` 10), the
+number in the kind (`ARG` 11) and the entrance to come in by (`ARG` 0, -1 for none). The kind and the number are a row of Mapdata.byaml's `scene` list, which names the stage; the entrance is the
+`System` entry with `ID` 7 of that number. The files alone settle it: no save flag or other table is read there.
+
+**Several doors.** A cave may be reached by more than one door, and nothing in the files says which one reaches a thing inside. The mark goes to the door whose entrance is nearest to the thing in a
+straight line, among those that come in no lower than it, for Link can drop from a ledge but not climb one; with none so high, among all. This rule is ours. The doors of one cave lie at
+most about 17 world units apart in the player's copy, half a field stage, so a wrong pick is a near miss. **Not checked**: that the door picked is the one a player must use.
+
+**Caves behind caves.** Only doors of the field are followed. In the player's copy every room with a Maiamai or a heart piece has one, so nothing is lost; a thing that could only be reached through a second room
+would get no mark, and the count under the world's name would say so.
+
+**Rupee Rush.** No. 29 of each world lies in the copy of the field that the Rupee Rush game is played in (`FieldLight45` and `FieldDark39`, copies of `FieldLight23` and `FieldDark23`), and no door leads there: the man who
+runs it (`NpcGameGiriGiri` 476, `NpcGameGiriGiriUra` 477) sends Link himself (`0x0037282C` to `0x0037289C`, `albw::rupeeRushRoom`). Both are marked at the man. Lorule's course does give `FieldDark39` a place, but
+it is one of the nine rooms the map leaves out, so the original's map never uses that place, and ours doesn't either.
 
 **Every marker shows as not rescued** (white). The save link, which flag or bit holds a rescued Maiamai, is not found yet (docs/stages.md); the marker's
 `rescued` field is there for when the collection code is ported, and shows gold. The positions are read at run time and not kept anywhere.
@@ -97,5 +118,5 @@ view the map's words cover the marks under them (in each world, one heart piece 
 
 ## What is not done
 
-- Rescued state (the save link), the three unplaced Hyrule Maiamai (searched, not traced: above), following the focus, and the small texture as a zoom step.
-- Kingdom maps, the weathervane map, the pins and the player's own marker on the map.
+- Rescued state (the save link), following the focus, and the small texture as a zoom step.
+- The original's own Maiamai view (a count for each region: above), the weathervane map, the pins and the player's own marker on the map.

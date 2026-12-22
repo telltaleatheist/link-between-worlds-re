@@ -177,6 +177,10 @@ bool game_course(int32_t kind, MapCourse* out, std::string* why) {
         g.course_read[kind] = true;
     }
     add_stages(k.stages.root, out);
+    for (int32_t room_kind = 0; room_kind < 0x40; room_kind++) {
+        const albw::MapKind& of = g.mapdata.kinds[room_kind];
+        for (uint32_t i = 0; of.rows && i < of.count; i++) out->rooms[{room_kind, (int32_t)i}] = of.rows[i].name.cstr();
+    }
     for (uint32_t i = 0; i < k.counterCount; i++) out->maiamai += k.counters[i];
     return true;
 }

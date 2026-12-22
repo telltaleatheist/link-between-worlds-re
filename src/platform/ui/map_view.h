@@ -18,7 +18,8 @@ enum class MapWorld { Hyrule, Lorule };
 
 struct MapMarker {
     int number = 0;            // the Maiamai's number in its world, 1 to 50, as the stage data numbers it; 0 for a heart piece
-    float x = 0, z = 0;        // its place in the world: its stage's origin plus its position in the stage
+    float x = 0, z = 0;        // its place in the world: its stage's origin plus its position in the stage; of a thing behind a door, the door's
+    bool behind_door = false;  // it lies in a cave, a house or another room the map leaves out
     bool rescued = false;      // the save link is not found yet (docs/stages.md), so the loader leaves every one false
 };
 

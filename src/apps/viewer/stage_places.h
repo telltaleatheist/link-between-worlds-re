@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "game/common/object_00709df8.h"
 #include "scene.h"
 
 namespace albw_viewer {
@@ -15,11 +16,20 @@ struct StageObject {
     int32_t id = 0;
     int32_t number = 0;              // its first "ARG" number: a Maiamai's, 1 to 50 within a world
     float position[3] = {0, 0, 0};   // in the stage
+    bool leads = false;              // what its numbers say if it is an exit (albw::exitRoom): whether it leads anywhere,
+    albw::Room to;                   // and where
+};
+
+// Where Link comes in: a "System" entry the loader makes an entrance (0x0027BAFC).
+struct StageEntrance {
+    int32_t number = 0;
+    float position[3] = {0, 0, 0};
 };
 
 struct StagePlaces {
     std::vector<albw_gfx::cpu::ScenePlacement> placed;   // every entry: "Objs", then "System", in file order; no name when it has none
     std::vector<StageObject> objects;                    // the "Objs" entries, in file order: the game reads "System" apart (0x0027BAFC)
+    std::vector<StageEntrance> entrances;
 };
 
 // Reads a stage file. False with *why, and nothing in *out, when it is not one the game's reader takes, lacks a list, or an entry lacks its

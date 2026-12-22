@@ -3,6 +3,7 @@
 #include <utility>
 
 #include "game/common/byaml_iter.h"
+#include "game/common/room_exit.h"
 #include "game/common/stage_file.h"
 
 namespace albw_viewer {
@@ -38,7 +39,10 @@ bool read_stage(const std::vector<uint8_t>& file, StagePlaces* out, std::string*
                 o.id = id;
                 o.number = numbers.arg0;
                 for (int k = 0; k < 3; k++) o.position[k] = p.position[k];
+                o.leads = albw::exitRoom(&o.to, numbers);
                 out->objects.push_back(o);
+            } else if (id == 7) {
+                out->entrances.push_back({numbers.arg0, {p.position[0], p.position[1], p.position[2]}});
             }
             out->placed.push_back(std::move(p));
         }

@@ -26,6 +26,7 @@
 #include "../../src/platform/settings/settings.h"
 #include "../../src/game/common/byaml_iter.h"
 #include "../../src/game/common/entry_actor.h"
+#include "../../src/game/common/room_exit.h"
 #include "../../src/game/common/object_0070a500.h"
 #include "../native/quiet_faults.h"
 
@@ -773,6 +774,92 @@ static void test_map_loader() {
     CHECK(none.markers.empty() && none.notes.size() == 2, "a copy with no map files gives two notes and nothing else");
 }
 
+// A made-up field at 10 0 -10, its doors, what lies behind them, and the other field's Rupee Rush, which the course lists too.
+static std::function<bool(const std::string&, std::vector<uint8_t>*)> made_up_doors() {
+    const int maiamai = entry_id_of(albw::kActorObjKinSta), heart = entry_id_of(albw::kActorMojHeartPiece), door = entry_id_of(albw::kActorAreaChangeScene),
+              man = entry_id_of(albw::kActorNpcGameGiriGiri), other = entry_id_of(albw::kActorMojHeartPiece + 1);
+    std::map<std::string, Blob> f;
+    f["World/Byaml/Field_stage.byaml"] = make_map_stage({{heart, 0, 0, 0, -33, 0, 0},      // beside the first door
+                                                         {door, 0, 4, 0, -40, 0, 0},
+                                                         {door, 1, 4, 0, 0, 0, 0},
+                                                         {door, 9, 4, 0, 5, 0, 5},      // by an entrance the cave lacks
+                                                         {door, 0, 0, 5, 6, 0, 6},      // to a field the map shows
+                                                         {door, 0, 4, -1, 7, 0, 7},     // nowhere
+                                                         {door, 0, 4, 7, 8, 0, 8},      // to a room the list lacks
+                                                         {door, 0, 4, 1, 9, 0, 9},      // to a room with no file
+                                                         {other, 0, 4, 2, 10, 0, 10},   // no door, whatever its numbers say
+                                                         {door, 3, 4, 3, 40, 0, 0},
+                                                         {man, 0, 0, 0, 0, 0, 40}},
+                                                        {});
+    f["World/Byaml/Field2_stage.byaml"] = make_map_stage({{maiamai, 9}}, {});   // not in the course: a field no door is followed to
+    f["World/Byaml/Cave_stage.byaml"] = make_map_stage({{heart, 0, 0, 0, 1, 5, 0}, {maiamai, 1, 0, 0, 1, 0.4f, 0}, {maiamai, 2, 0, 0, 40, 9, 0}, {heart, 0, 0, 0, 0, 20, 0}},
+                                                       {{7, 0, 0, 0, 0, 0, 0}, {7, 1, 0, 0, 50, 10, 0}, {8, 9, 0, 0, 1, 5, 0}});
+    f["World/Byaml/NoDoor_stage.byaml"] = make_map_stage({{maiamai, 8}}, {});
+    f["World/Byaml/House_stage.byaml"] = make_map_stage({{maiamai, 4}}, {});
+    f["World/Byaml/Rush_stage.byaml"] = make_map_stage({{maiamai, 3, 0, 0, 2, 0, 2}}, {{7, 10}});
+    return [f](const std::string& path, std::vector<uint8_t>* out) {
+        auto it = f.find(path);
+        if (it == f.end()) return false;
+        *out = it->second;
+        return true;
+    };
+}
+
+static bool made_up_doors_course(albw_ui::MapWorld world, albw_viewer::MapCourse* out, std::string* why) {
+    if (world != albw_ui::MapWorld::Hyrule) { *why = "made up: none"; return false; }
+    out->stages = {{"Field", {10, 0, -10}}, {"Rush", {90, 0, 90}}};
+    out->maiamai = 4;
+    out->rooms = {{{0, 3}, "Field"}, {{0, 5}, "Field2"}, {{0, 0x2C}, "Rush"}, {{4, 0}, "Cave"}, {{4, 1}, "Gone"}, {{4, 2}, "NoDoor"}, {{4, 3}, "House"}};
+    return true;
+}
+
+static void test_map_doors() {
+    CHECK(albw::gameTablesLoaded(), "ALBW_CODE_BIN names the player's code.bin: the doors go by the game's own table");
+    if (!albw::gameTablesLoaded()) return;
+    MapWorldData d;
+    load_map_world(made_up_doors(), made_up_doors_course, albw_ui::MapWorld::Hyrule, &d);
+    CHECK(d.markers.size() == 4 && d.hearts.size() == 3 && d.stages_listed == 2 && d.stages_read == 1, "four Maiamai and three heart pieces are marked, from the one field the map shows and what lies behind its doors");
+    if (d.markers.size() != 4 || d.hearts.size() != 3) return;
+    const auto at = [](const albw_ui::MapMarker& m, float x, float z) { return m.behind_door && m.x == x && m.z == z; };
+    CHECK(!d.hearts[0].behind_door && d.hearts[0].x == -23 && d.hearts[0].z == -10, "the heart piece in the open is at its own place");
+    CHECK(at(d.hearts[1], 10, -10), "one on a ledge is marked at the door that comes in above it, though the other is nearer");
+    CHECK(at(d.hearts[2], -30, -10), "one above every way in, at the nearest");
+    CHECK(d.markers[0].number == 1 && at(d.markers[0], -30, -10), "one on the floor of a way in, at that door");
+    CHECK(d.markers[1].number == 2 && at(d.markers[1], 10, -10), "one far inside, at the door on its side");
+    CHECK(d.markers[2].number == 3 && at(d.markers[2], 10, 30), "one in Rupee Rush's own copy of the field, at the man who sends Link there, not where the course puts the copy");
+    CHECK(d.markers[3].number == 4 && at(d.markers[3], 50, -10), "one behind a single door whose entrance is missing, at that door");
+    bool gone = false, others = false;
+    for (const std::string& n : d.notes) {
+        gone = gone || n.find("the stage Gone") != std::string::npos;
+        others = others || n.find("Field2") != std::string::npos || n.find("NoDoor") != std::string::npos;
+    }
+    CHECK(gone && !others, "a room that could not be read is said in a note");
+
+    Viewer v;
+    std::string why;
+    CHECK(v.open(make_world("doors.3ds", {"Gm_FieldMap"}, false), "", "", &why) && v.set_menu("[page.map]\nlayout = \"Gm_FieldMap\"\nlabel = \"menu.page.map\"\n", &why), "the made-up dump opens on the map page");
+    v.use_map_reader(made_up_doors(), made_up_doors_course);
+    v.step(press(albw_input::kSelect));
+    v.step(press(albw_input::kY));
+    v.image();
+    CHECK(v.map_markers_drawn() == 4 && v.map_hearts_drawn() == 3, "every mark is drawn");
+    // the doorway's foot: thirteen pixels of its own color, six below the mark's place
+    const auto doorway = [&](const albw_ui::MapMarker& m) {
+        float x = 0, y = 0;
+        v.map_view()->to_screen(m.x, m.z, 145, 104, &x, &y);
+        for (int dx = -6; dx <= 6; dx++) {
+            const uint8_t* c = v.page_image().at((uint32_t)(std::lround(x) + dx), (uint32_t)(std::lround(y) + 6));
+            if (c[0] != 235 || c[1] != 215 || c[2] != 170) return false;
+        }
+        return true;
+    };
+    CHECK(!doorway(d.hearts[0]) && doorway(d.hearts[1]) && doorway(d.hearts[2]) && doorway(d.markers[2]) && doorway(d.markers[3]), "what lies behind a door stands in a doorway, what lies in the open does not");
+    float x = 0, y = 0;
+    v.map_view()->to_screen(d.hearts[0].x, d.hearts[0].z, 145, 104, &x, &y);
+    const uint8_t* c = v.page_image().at((uint32_t)std::lround(x), (uint32_t)std::lround(y));
+    CHECK(c[0] == 235 && c[1] == 60 && c[2] == 80, "a doorway beside a mark does not hide it");
+}
+
 // The black pixels of the 9 x 9 around a place of the map's box, as text.
 static std::string edge_shape(Viewer& v, const albw_ui::MapMarker& m) {
     float x = 0, y = 0;
@@ -1072,9 +1159,13 @@ static void test_map_marks() {
     load_map_world(read, course, albw_ui::MapWorld::Hyrule, &hyrule);
     load_map_world(read, course, albw_ui::MapWorld::Lorule, &lorule);
     CHECK(hyrule.notes.empty() && lorule.notes.empty(), "every stage of both courses is read");
-    CHECK(hyrule.markers.size() == 47 && hyrule.total == 50 && lorule.markers.size() == 50 && lorule.total == 50, "47 and 50 of the Maiamai are marked, as before the table");
-    CHECK(hyrule.hearts.size() == 7 && lorule.hearts.size() == 6, "7 heart pieces in Hyrule and 6 in Lorule are marked");
-    // every stage of the game's list: the heart pieces the map has no place for lie in stages neither course lists
+    CHECK(hyrule.markers.size() == 50 && hyrule.total == 50 && lorule.markers.size() == 50 && lorule.total == 50, "all 50 Maiamai of each world are marked");
+    CHECK(hyrule.hearts.size() == 14 && lorule.hearts.size() == 7, "all 21 heart pieces are marked, 14 in Hyrule and 7 in Lorule");
+    const auto behind = [](const std::vector<albw_ui::MapMarker>& of) { return std::count_if(of.begin(), of.end(), [](const albw_ui::MapMarker& m) { return m.behind_door; }); };
+    CHECK(behind(hyrule.markers) == 3 && behind(lorule.markers) == 1 && behind(hyrule.hearts) == 7 && behind(lorule.hearts) == 1, "of those, 4 Maiamai and 8 heart pieces lie behind a door");
+    for (const MapWorldData* w : {&hyrule, &lorule})
+        for (size_t i = 0; i < w->markers.size(); i++) CHECK(w->markers[i].number == (int)i + 1, "each number once");
+    // every stage of the game's list: nothing is marked twice, and nothing left out
     int stages = 0, maiamai = 0, hearts = 0;
     for (int32_t kind = 0; kind < 0x40; kind++) {
         const albw::MapKind& k = albw::Object0070C8E0::sInstance->kinds[kind];
@@ -1158,7 +1249,7 @@ int main(int argc, char** argv) {
     albw_test::installQuietFaults();   // a fault ends the program with its code, never by a signal
     albw_test::loadGameTablesFromEnv();   // the game's tables the sound's effects read
     struct T { const char* name; void (*fn)(); };
-    const T tests[] = {{"vw_pages", test_pages}, {"vw_focus", test_focus}, {"vw_refusals", test_refusals}, {"vw_music", test_music}, {"vw_headless", test_headless}, {"vw_args", test_args}, {"vw_text", test_text}, {"vw_menu", test_menu}, {"vw_sticks", test_sticks}, {"vw_hud", test_hud}, {"vw_scene_choose", test_scene_choose}, {"vw_scene_cache", test_scene_cache}, {"vw_scene_geometry", test_scene_geometry}, {"vw_scene_fallback", test_scene_render_falls_back}, {"vw_scene_loader", test_scene_loader}, {"vw_scene_viewer", test_scene_viewer}, {"vw_map_model", test_map_model}, {"vw_map_loader", test_map_loader}, {"vw_map_viewer", test_map_viewer}, {"vw_dump_only", test_dump_only}, {"vw_room_music", test_room_music}, {"vw_game_files", test_game_files}, {"vw_stage_files", test_stage_files}, {"vw_map_marks", test_map_marks}};
+    const T tests[] = {{"vw_pages", test_pages}, {"vw_focus", test_focus}, {"vw_refusals", test_refusals}, {"vw_music", test_music}, {"vw_headless", test_headless}, {"vw_args", test_args}, {"vw_text", test_text}, {"vw_menu", test_menu}, {"vw_sticks", test_sticks}, {"vw_hud", test_hud}, {"vw_scene_choose", test_scene_choose}, {"vw_scene_cache", test_scene_cache}, {"vw_scene_geometry", test_scene_geometry}, {"vw_scene_fallback", test_scene_render_falls_back}, {"vw_scene_loader", test_scene_loader}, {"vw_scene_viewer", test_scene_viewer}, {"vw_map_model", test_map_model}, {"vw_map_loader", test_map_loader}, {"vw_map_viewer", test_map_viewer}, {"vw_map_doors", test_map_doors}, {"vw_dump_only", test_dump_only}, {"vw_room_music", test_room_music}, {"vw_game_files", test_game_files}, {"vw_stage_files", test_stage_files}, {"vw_map_marks", test_map_marks}};
     if (!SDL_Init(SDL_INIT_AUDIO | SDL_INIT_VIDEO)) { printf("SDL_Init failed\n"); return 1; }
     int ran = 0;
     for (const T& t : tests)

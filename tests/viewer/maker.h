@@ -38,6 +38,12 @@ Blob make_scene_stage();
 // files give the two, which the tests take from the game's own table.
 Blob make_map_stage_a(int maiamai_id, int heart_id);
 Blob make_map_stage_b(int maiamai_id, int heart_id);
+// A stage of these entries: `arg0`, `kind` and `number` are the "ARG" numbers 0, 10 and 11, an exit's entrance and room.
+struct MapEntry {
+    int id = 0, arg0 = 0, kind = 0, number = 0;
+    float x = 0, y = 0, z = 0;
+};
+Blob make_map_stage(const std::vector<MapEntry>& objs, const std::vector<MapEntry>& system);
 // Files that are no stage file: too short, no BYAML, no "Objs" or "System" list, an entry that is no hash or lacks its kind, place or numbers.
 std::vector<Blob> make_bad_stages();
 

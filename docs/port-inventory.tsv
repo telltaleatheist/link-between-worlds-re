@@ -18795,7 +18795,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00521298	52	honest	src/work7/gpt28/func_00521298.cpp	unknown	no evidence				layout		
 005212CC	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence				layout		
 00521380	12	honest	src/work5/templater/gen/func_00521380.cpp	unknown	no evidence				layout		
-0052138C	72	unmatched		unknown	no evidence						
+0052138C	72	unmatched		unknown	no evidence	src/game/common/room_exit.cpp albw::exitRoom	exit_room,viewer_map_doors,viewer_map_marks				
 005213D4	260	honest	src/work7/ds7/chain3base.cpp	unknown	no evidence				layout		
 005214D8	260	honest	src/work7/ds7/chain3base.cpp	unknown	no evidence				layout		
 005215DC	44	honest	src/work7/gpt20/func_005215DC.cpp	unknown	no evidence				layout		

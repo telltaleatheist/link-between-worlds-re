@@ -139,6 +139,22 @@ Blob make_map_stage_a(int maiamai_id, int heart_id) {
 }
 Blob make_map_stage_b(int maiamai_id, int heart_id) { return build(stage({numbered_at(heart_id, 8, 40), maiamai_at(maiamai_id, 1, 4, 6)})); }
 
+Blob make_map_stage(const std::vector<MapEntry>& objs, const std::vector<MapEntry>& system) {
+    const auto nodes = [](const std::vector<MapEntry>& entries) {
+        std::vector<Node> out;
+        for (const MapEntry& e : entries) {
+            Node n = entry(e.id, e.arg0, nullptr, 1, 0, e.x, e.z);
+            for (Field& f : n.fields) {
+                if (f.key == "ARG") { f.value.items[10] = I(e.kind); f.value.items[11] = I(e.number); }
+                if (f.key == "SRT") f.value.items[7] = F(e.y);
+            }
+            out.push_back(n);
+        }
+        return out;
+    };
+    return build(stage(nodes(objs), nodes(system)));
+}
+
 std::vector<Blob> make_bad_stages() {
     const Node good = placed(nullptr, 1, 0, 4, 6);
     std::vector<Blob> out = {Blob(), Blob(15, 0), Blob(64, 0), build(A({})), build(without(stage({good}), "Objs")), build(without(stage({good}), "System")),

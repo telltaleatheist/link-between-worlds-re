@@ -408,7 +408,7 @@ stories can take it further:
 
 ### Not checked
 
-- What writes the next stage's three words when Link takes an exit. The entrances are `System` entries; which actor asks for the next stage, and from which of its numbers, was not found.
+- The rest of what happens when Link takes an exit. The actor `AreaChangeScene` (359) reads its room from its entry with `0x0052138C` (ported: docs/map.md, "What lies in a cave or a house"), and on touch `0x005416A0` hands it to `0x004EF418`, which writes the next stage's three words. The fades and sounds on the way are not traced.
 - What the numbers of a room's and a rail's `ARG` mean beyond the uses named above, and what the rooms' layer numbers are for.
 - Walking from one stage into the next, leaving a room, a demo's slow queue and a taken serial: read only.
 - What makes the actors' manager and its queue's memory, and what the constructors under the makers do.
@@ -554,12 +554,12 @@ but not say which are rescued without that link, and nothing was checked against
 ## Heart pieces
 
 The actor `MojHeartPiece` is number 173, and the game's table gives it the `ID` 99 ("How an entry becomes an actor", below). The 292 stage files of Mapdata.byaml's list place 21 of them:
-7 in the Hyrule field's stages and 6 in the Lorule field's, which the map page marks (docs/map.md), and 8 in caves. The other heart
+7 in the Hyrule field's stages and 6 in the Lorule field's, and 8 in caves; the map page marks all of them, those in caves at the door (docs/map.md). The other heart
 pieces must come from somewhere else (`GetItem.byaml` lists `HeartPiece`): not traced. **Not done**: heart pieces in Progress.
 
 ## What the program reads
 
 The courses are read by the game's reader above: the map page asks for them through `game_course` (`src/apps/viewer/game_side.h`). The stages
 are read by `read_stage` (`src/apps/viewer/stage_places.cpp`): the game's BYAML iterator walks `Objs` and `System`, and the game's `0x0027BA50` and `0x0027ACA4` read each entry's place and numbers. It lists every entry's name and place,
-and apart the `Objs` entries with their `ID`, first number and place, from which the map page picks the Maiamai and heart pieces by actor (`actorOfEntryId`, `src/game/common/entry_actor.h`). It refuses a file with no such list, or an entry with no kind, place or numbers. The game's reader checks a file's header and string tables only, so a file damaged past
+and apart the `Objs` entries with their `ID`, first number and place, from which the map page picks the Maiamai and heart pieces by actor (`actorOfEntryId`, `src/game/common/entry_actor.h`), where each would lead if it is an exit, and the entrances. It refuses a file with no such list, or an entry with no kind, place or numbers. The game's reader checks a file's header and string tables only, so a file damaged past
 those is read as it stands, as on the console, and opening the dump does not check every file's hash. The rest of the stage loader (`0x002761A0`) is not ported.
