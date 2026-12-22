@@ -44,8 +44,13 @@ uint32_t typeInfoParent3ds(uint32_t typeInfo) {
     case 0x00714C94:
     case 0x00714C90:
     case 0x00714C6C:
+    case 0x00714C9C:
     case 0x00714CA0:
         return Pane::kTypeInfo;
+    case 0x0070B880:   // the game's text box
+        return 0x00714C9C;
+    case 0x0070B884:   // the game's part
+        return Parts::kTypeInfo;
     default:
         return 0;
     }

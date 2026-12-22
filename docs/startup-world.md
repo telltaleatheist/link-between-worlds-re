@@ -1983,7 +1983,9 @@ targets that pass and fail, no groups, two groups, the root group, no contents, 
 an unread version, a tag turned into shares or a block of no kind, a texture in no archive, a bounding root pane, no
 archive in the ring, an animation in no archive, and a picture's user name of "Lz" and of "Localize". Both ops run the
 set-up's static initializers first, the pane kinds' type information among them: without the bounding box's
-(`0x005B9410`) the original's walk up a bounding pane's types ends a step early. The GPU memory objects' own blocks are compared by the GPU
+(`0x005B9410`) the original's walk up a bounding pane's types ends a step early, and without the text box's
+(`0x005AEB6C`) and the game's boxes' and parts' (`0x005C3EA0`) a game text box is no text box to it. 'rtypes' compares
+the parent of every one of the eight types. The GPU memory objects' own blocks are compared by the GPU
 state line, as in the render singleton's test.
 
 ## Start-up H2 (ALBW-276): the faders with layouts

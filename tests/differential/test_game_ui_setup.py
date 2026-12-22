@@ -128,6 +128,8 @@ CASES = [
     (BASE + ['rgui 0 1'], None),
     # set up twice: the drawers already have the rect drawer's buffers, the loading icon is not made again
     (BASE + ['rgui 0 1', 'rgui 0 1'], None),
+    # every pane kind's type information, its parent
+    (BASE + ['rtypes'], None),
     # a holder of the loading icon's layout and its Loop animation, as made, and with the animation changed
     (BOOT + [HOLD], None),
     (BOOT + KINDS + [HOLD], None),

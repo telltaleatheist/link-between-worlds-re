@@ -163,6 +163,7 @@ docs/render-task.md) on the original's side of startup_run.py, after main and th
                      instance words, the identity matrices and their guards when made the first time, the stereo
                      settings when read the first time, and with s the guard of "Localize" and its string when made
                      and the layout singleton when written
+  'rtypes'           each pane kind's type information's parent, as the static initializers left the words
   'r70a'             the singleton at 0x0070A500 made with no heap (0x004C8E10) and set up with the task's heap
                      (0x004C870C), that heap current: its address and its six name lists' texts; every block the
                      calls made (each pair's name word left out), the instance words and the light names' guard
@@ -230,7 +231,7 @@ OPS = ('rtask', 'rprep', 'rpwire', 'rinst', 'r70a', 'rfaders', 'rfmk', 'rscene',
        'rsym', 'runi', 'rfind', 'rfill', 'rgx', 'rsing', 'rcfg', 'rm1c', 'rcull', 'rsleep', 'rpskip', 'rasset', 'rdata', 'renv', 'rsw', 'rclr', 'rfset', 'rdef', 'rlcut', 'rlight', 'rlbuf', 'rlent', 'rltab', 'rcam', 'rshd', 'rnames', 'rgrp', 'rload', 'rshw',
        'rlword', 'rlbyte', 'rlname', 'rlredo', 'rlstate', 'rlblend', 'rlyo', 'rlyt', 'rarc', 'rshb', 'rlytn', 'rtex', 'rtmax', 'rcre', 'rlay', 'rreuse', 'rdefer', 'rcolor', 'rring', 'rkern', 'rtabl', 'rwrite', 'rfarc', 'rldraw', 'rldrawg', 'rldrawer', 'rtdraw', 'rtbox', 'rtmat', 'rpad', 'rplace', 'rldframe', 'rlwmat', 'rpat', 'rfree',
        'rbot', 'rvpf', 'rvp0', 'rstart', 'rsclr', 'rdpj',
-       'rtop', 'rfont', 'rpause', 'r850', 'r898', 'rpage', 'rshow', 'rff', 'rgui', 'rlhold',
+       'rtop', 'rfont', 'rpause', 'r850', 'r898', 'rpage', 'rshow', 'rff', 'rgui', 'rlhold', 'rtypes',
        'rbuf', 'rmsg', 'rpset', 'rtset', 'rproj', 'rtxt', 'rtree', 'rput') + startup_calc.OPS + startup_fade.OPS + startup_layout_anim.OPS + startup_first.OPS
 # 'rtdraw': its parameters, a caller's list and two colors, on the original's side
 PARAMS = arm_original.HEAP + 0x900
@@ -297,10 +298,12 @@ TEXT_COMMANDS = 0x4000   # the same for 'rtdraw'
 DRAW_COMMANDS = 0x8000   # the bytes 'rldraw' gives a layout's commands
 GAME_UI, MAKE_GAME_UI, SET_UP_GAME_UI = 0x0070B800, 0x0012DF9C, 0x0012D18C
 # 0x0012D18C's static initializers: the cameras' angle (0x0070B808), the two layouts' names (0x00713BA0, 0x007135E0) and
-# the type information of the pane, the picture, the bounding box, the part and 0x00714CA0 (0x00714C8C, 0x00714C94,
-# 0x00714C6C, 0x00714C90, 0x00714CA0), each pane kind's parent read in the walk over the layout's panes
+# the type information of the pane, the picture, the bounding box, the part, the window, the text box, and the game's text
+# box and part (0x00714C8C, 0x00714C94, 0x00714C6C, 0x00714C90, 0x00714CA0, 0x00714C9C, 0x0070B880, 0x0070B884), each pane
+# kind's parent read in the walk over the layout's panes
 SET_UP_INITS = [0x005A5A38, 0x005E4354, 0x005ECE88, 0x0059F778, 0x005AEB54, 0x005B9410, 0x005A3984, 0x005A851C,
-                0x005EAE58, 0x005EF9A4]   # the faders' layouts' names, "Cm_LoadIconT" and "Cm_Wipe"
+                0x005AEB6C, 0x005C3EA0, 0x005EAE58, 0x005EF9A4]   # the faders' layouts' names, "Cm_LoadIconT" and "Cm_Wipe"
+PANE_TYPES = (0x00714C6C, 0x00714C8C, 0x00714C90, 0x00714C94, 0x00714C9C, 0x00714CA0, 0x0070B880, 0x0070B884)   # 'rtypes'
 MAKE_HOLDER_74, LOAD_LAYOUT, ALLOC_ANIMS, BIND_ANIM = 0x00168434, 0x001673D0, 0x0016773C, 0x00166C20   # 'rlhold'
 LOCALIZE_GUARD = 0x0070B8B0   # the guard of 0x001677CC's static "Localize" (the SafeString after it)
 ACTOR_NAMES_INIT, ACTOR_NAMES, ACTOR_MODELS = 0x005D0FF8, 0x00729028, 0x00707C80
@@ -1923,6 +1926,12 @@ class RenderOps:
             got, made = self._in_heap(hold)
             o.bl = block_compare.blocks_line(o.o, self.watch, made)
             return '%x' % got, [], False
+        if kind == 'rtypes':
+            if not self.set_up_inits:
+                for a in SET_UP_INITS:
+                    o.call(a, [])
+                self.set_up_inits = True
+            return ','.join('%x' % o.u32(a) for a in PANE_TYPES), [], False
         if kind == 'rgui':
             if words and int(words[0], 16):
                 o.call(0x003E2134, [])

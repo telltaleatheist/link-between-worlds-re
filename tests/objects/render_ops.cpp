@@ -422,7 +422,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
                                        "rlyo", "rlyt", "rarc", "rshb", "rlytn", "rtex", "rtmax", "rcre", "rlay", "rreuse", "rdefer", "rcolor", "rring", "rkern", "rtabl", "rwrite", "rfarc", "rldraw", "rldrawg", "rldrawer", "rtdraw", "rtbox", "rtmat", "rpad", "rplace", "rldframe", "rlwmat", "rpat", "rfree",
                                        "rbot", "rvpf", "rvp0", "rstart", "rsclr", "rdpj",
                                        "rcw", "rcb", "rcs", "rcf", "rcdev", "rcup", "rcov", "rcset", "rcent", "rcnt", "rcnone", "rcgo",
-                                       "rtop", "rfont", "rpause", "r850", "r898", "rpage", "rshow", "rff", "rgui", "rlhold",
+                                       "rtop", "rfont", "rpause", "r850", "r898", "rpage", "rshow", "rff", "rgui", "rlhold", "rtypes",
                                        "rbuf", "rmsg", "rpset", "rtset", "rproj", "rtxt", "rtree", "rput", "ranim",
                                        "fk", "fs", "fo", "ff", "f60", "fc", "fr", "fb", "fst", "fdrop", "fhand", "fslot", "fempty", "fcl", "fpool", "fset", "ftake", "fsbusy", "fsnone", "fslist", "fsgo",
                                        "rzinit", "rzframe", "rzput", "rzslot", "rzexec", "rzto", "rzstate", "rznext", "rzask", "rzfrom", "rzsame", "rzone", "rzkind", "rzself", "rzeff", "rzfind", "rzown", "rzroot", "rzstreet", "rztext", "rzbox", "rzrel"};
@@ -2011,6 +2011,12 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         BlockImage image;
         layout_image::rectDrawer(image, image.block(o).sub(0xF0), o->rectDrawer);
         blocks = print(image);
+        return true;
+    }
+    if (op == "rtypes") {
+        answer.clear();
+        for (uint32_t t : {0x00714C6Cu, 0x00714C8Cu, 0x00714C90u, 0x00714C94u, 0x00714C9Cu, 0x00714CA0u, 0x0070B880u, 0x0070B884u})
+            answer += (answer.empty() ? "" : ",") + hex(nw::lyt::typeInfoParent3ds(t));
         return true;
     }
     if (op == "rlhold") {   // a layout holder loaded with layout n, room for one animation, animation a bound to it

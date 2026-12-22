@@ -78,8 +78,8 @@ struct BuildArgSet {
 };
 
 // The word a type information holds, its parent's (0 for none), as the static initializers set them: the picture's
-// (0x005AEB54), the part's (0x005A3984), the bounding box's (0x005B9410) and 0x00714CA0's (0x005A851C) are the pane's;
-// the pane's (0x0059F778) and the rest are 0.
+// (0x005AEB54), the part's (0x005A3984), the bounding box's (0x005B9410), the text box's (0x005AEB6C) and the window's
+// (0x005A851C) are the pane's; the game's text box's and part's (0x005C3EA0) are those two's; the pane's (0x0059F778) is 0.
 uint32_t typeInfoParent3ds(uint32_t typeInfo);
 // Whether the type information `typeInfo` is `base` or has it among its parents.
 bool isDerivedFrom(uint32_t typeInfo, uint32_t base);
@@ -251,8 +251,8 @@ public:
     Layout* layout = nullptr;      // +0xAC: the layout it holds
 };
 
-// The game's part (0xC4 bytes; 0x0026E7D4, vtable 0x006D77FC). Its type information is not Parts' (0x0053AB58 gives
-// 0x0070B884), so the size's walk up the parents (0x00400254) goes past it.
+// The game's part (0xC4 bytes; 0x0026E7D4, vtable 0x006D77FC). Its type information is its own (0x0053AB58 gives
+// 0x0070B884, under Parts'), and the size's walk up the parents (0x00400254) asks for Parts' alone, so it goes past it.
 class GameParts : public Parts {
 public:
     static constexpr uint32_t k3dsSize = 0xC4;
