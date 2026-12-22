@@ -10,6 +10,10 @@
 
 #include "game/layout/pane.h"
 
+namespace albw {
+struct Object70B800Matrices;
+}
+
 namespace nw {
 namespace lyt {
 
@@ -64,13 +68,23 @@ public:
     bool reserveMem(uint32_t texMap, uint32_t texSRT, uint32_t texCoordGen, uint32_t tevStage, uint32_t alphaCompare,
                     uint32_t blendMode, uint32_t indirect, uint32_t projTexGen, uint32_t fontShadow);
 
+    // 0x00568BD8: the constants its texture coordinate generators give the shader, made the first time it is drawn; a
+    // projected texture's again each time. `coords`: the picture's sets of coordinates, null when it has none.
+    void makeTexCoords(const albw::Object70B800Matrices& info, const TexCoordAry* coords);
+
+    float texRows[6][4];           // +0x04: rows of four, the first texRowCount made
+    uint8_t texRowCount = 0;       // +0x64: these six are not written by the constructor; each is made before it is read
+    uint8_t texRowBits = 0;        // +0x65: two bits a generator, the first's highest: 1 one row, 2 four corners, 3 projected
+    uint8_t texProjected = 0;      // +0x66
+    uint8_t texRow[3] = {};        // +0x67: a projected generator's first row; 0x80 for the others
+    uint16_t textureKinds = 0;     // +0x6A: two bits a map (its word at +8's 16 and 17), from bit 1
     uint32_t colors[2] = {0, 0xFFFFFFFF};   // +0x6C: black and white (0x003E6760, then 0x00406674)
     MaterialCounts cap;            // +0x74: the room (its bits from 17 kept)
     MaterialCounts used;           // +0x78: what is set (its bits from 17 kept)
     uint8_t* mem = nullptr;        // +0x7C
     uint8_t shaderKind = 0;        // +0x80
     char name[0x1D];               // +0x81: written up to its 0
-    uint8_t m9E = 0;               // +0x9E: bit 1 the block's texture-only flag (its 0x800)
+    uint8_t m9E = 0;               // +0x9E: bit 1 the block's texture-only flag (its 0x800), bit 2 the rows made
     uint32_t nameLength = 0;       // ours
     uint32_t memSize = 0;          // ours: the block's bytes
     // ours: each coordinate generator's projection map, as its index (-1 none); the original keeps its address at the
@@ -78,6 +92,9 @@ public:
     int8_t texCoordGenProj[3] = {-1, -1, -1};
 
 private:
+    // 0x003FF2A8: two rows projecting texture map `map` on the pane from generator `projection`'s settings.
+    void projectTexture(float out[2][4], const albw::Object70B800Matrices& info, uint32_t map, uint8_t kind,
+                        uint32_t projection) const;
     void init();   // 0x00406674
 };
 

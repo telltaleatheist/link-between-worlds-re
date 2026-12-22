@@ -152,7 +152,6 @@ bool Parts::accept(DrawVisitor& v) { return v.parts(*this); }
 
 bool DrawVisitor::pane(Pane& p) { return !(p.flags & 2) || p.alpha != 0; }
 bool DrawVisitor::bounding(Bounding& p) { return !(p.flags & 2) || p.alpha != 0; }
-bool DrawVisitor::picture(Picture&) { albw::notPorted(0x0043729C); }
 bool DrawVisitor::window(Window&) { albw::notPorted(0x00437244); }
 bool DrawVisitor::parts(Parts&) { albw::notPorted(0x004371D8); }
 
@@ -257,8 +256,7 @@ uint32_t* FontDrawer::end(uint32_t* commands, Object70B800Matrices& info, uint32
 uint32_t* FontDrawer::endCommands(uint32_t* commands, uint32_t options) {
     if (!commands)
         return nullptr;
-    if (vertexCount())   // what is still to be sent
-        notPorted(0x00401D90);
+    commands = drawIfWaiting(commands);
     m35 = 0;
     colorRow = 0;
     colorRowFlushed = 0;

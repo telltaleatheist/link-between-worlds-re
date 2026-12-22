@@ -2010,8 +2010,8 @@ one of alpha 0 that passes it down, and has each pane call back by its class (th
 vtable `0x0069C5F4`). A plain pane and a bounding box draw nothing; so a layout with nothing shown is 0x8A0 bytes of
 commands, all from the begin and the end.
 
-A picture (`0x0043729C`), a window (`0x00437244`), a part (`0x004371D8`) and the game's part's matrices (`0x0026E1B0`) are stops, on
-both sides. So is the drawer's sending of state still waiting at its end (`0x00401D90`), which only those set.
+A window (`0x00437244`), a part (`0x004371D8`) and the game's part's matrices (`0x0026E1B0`) are stops, on both sides.
+Pictures are the next section's.
 
 ### The test
 
@@ -2029,3 +2029,34 @@ for the rest: Lyt_Field's Gm_WarpChoices, Lyt_Stadium's Gm_StadiumT, and Lyt_Ver
 Gm_SRCResultT and Gm_SRCStartT, whose parts are in Lyt_Game, which does not fit in 2 MB, and Lyt_Game's own
 Gm_MainSystemItemB, which leaves no room there for its commands. With the second archive missing, the original reads
 through null at `0x003593A4`, looking a part up in the ring; ours stops there and names it.
+
+## Pictures (ALBW-295)
+
+A picture with an alpha (`0x0043729C`) is drawn by the drawer's slot +0x2C (`0x00400AB4`, src/game/layout/drawer_picture.cpp). It
+writes no rectangle of its own to the GPU. The drawer keeps up to 23 rectangles waiting, each a row of four numbers
+that say where its matrix, its size, its texture coordinates and its colors are among the shader's constants, and sends
+them together (`0x00401D90`) when a setting has to change, when the constants run out (`0x004030E4`) or when it is
+ended. So pictures that share a material go out as one draw. For each picture:
+
+- **the combiner** (`0x00401160`), by the material's number of textures: none, one (a texture of alpha alone, formats 1
+  and 0x13, takes its color from the material), or two, by the first stage's mode (`0x00401E44`). The material's two
+  colors are sent when they differ from the last sent (`0x004032F0`). A material marked for textures alone (bit 1 of
+  +0x9E) keeps whatever combiner is set. Three textures (`0x00402110`) is a stop: no layout of the game has them;
+- **the alpha test and blending** (`0x004016FC`, `0x00401A98`), sent when the material has its own, and the usual ones when
+  the picture before had its own;
+- **the textures** (`0x004018A8`): the units' registers, when a unit's texture changes;
+- **the texture coordinates** (`0x00401C98`, made by `0x00568BD8`): for each generator, one row when the corners make an
+  upright rectangle and two when they don't, two for a texture projected on the pane (`0x003FF2A8`). They are made once
+  and kept in the material; a projected texture's are made again each time, since they follow the pane;
+- **the size, the corner from its origin** (`0x00568B68`) **and the colors** (`0x00401498`): four rows, or only the alpha
+  when all four corners are white.
+
+### The test
+
+startup_layout_pictures (tests/differential/test_layout_pictures.py) draws nine layouts of the dump as they are, then
+one of them (Gm_HangonGauge) with materials of the test's own written over its first pictures': every number of
+textures after every other, each combiner mode, alpha test and blend kind, coordinates turned, scaled, projected or
+absent, and corner colors. Generators asking for a texture, transform, projection map or set of coordinates that isn't
+there, which none of the dump's 1,528 materials do, stop ours. 'rldrawer' runs the drawer's sending alone from counts no layout leaves it at. Besides
+the commands it compares each material's rows, the drawer's constants and what it remembers as sent; those are cleared before each
+draw on both sides, since nothing writes them when the drawer is made.

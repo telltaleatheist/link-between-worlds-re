@@ -225,7 +225,7 @@ import startup_sound
 
 OPS = ('rtask', 'rprep', 'rpwire', 'rinst', 'r70a', 'rfaders', 'rfmk', 'rscene', 'rsenter', 'rfexec', 'rfirst', 'rbefore', 'rent', 'rfs', 'rts', 'rmtat', 'rtpar', 'rt61', 'rroot', 'rosel', 'ros', 'ropar', 'ropd', 'ro61', 'rmk', 'rvp', 'rslot', 'rmt', 'rpos', 'rtgt', 'rvram', 'rcur', 'rhold', 'rreset', 'rtab',
        'rsym', 'runi', 'rfind', 'rfill', 'rgx', 'rsing', 'rcfg', 'rm1c', 'rcull', 'rsleep', 'rpskip', 'rasset', 'rdata', 'renv', 'rsw', 'rclr', 'rfset', 'rdef', 'rlcut', 'rlight', 'rlbuf', 'rlent', 'rltab', 'rcam', 'rshd', 'rnames', 'rgrp', 'rload', 'rshw',
-       'rlword', 'rlbyte', 'rlname', 'rlredo', 'rlstate', 'rlblend', 'rlyo', 'rlyt', 'rarc', 'rshb', 'rlytn', 'rtex', 'rtmax', 'rcre', 'rlay', 'rreuse', 'rdefer', 'rcolor', 'rring', 'rkern', 'rtabl', 'rwrite', 'rfarc', 'rldraw', 'rldrawg', 'rpat', 'rfree',
+       'rlword', 'rlbyte', 'rlname', 'rlredo', 'rlstate', 'rlblend', 'rlyo', 'rlyt', 'rarc', 'rshb', 'rlytn', 'rtex', 'rtmax', 'rcre', 'rlay', 'rreuse', 'rdefer', 'rcolor', 'rring', 'rkern', 'rtabl', 'rwrite', 'rfarc', 'rldraw', 'rldrawg', 'rldrawer', 'rpat', 'rfree',
        'rbot', 'rvpf', 'rvp0', 'rstart', 'rsclr', 'rdpj',
        'rtop', 'rfont', 'rpause', 'r850', 'r898', 'rpage', 'rshow', 'rff', 'rgui', 'rlhold',
        'rbuf', 'rmsg', 'rpset', 'rtset', 'rproj', 'rtxt', 'rtree', 'rput') + startup_fade.OPS
@@ -277,6 +277,8 @@ MAKE_INSTANCE = 0x0014B1B0   # the render task made TaskRender's instance (0x007
 OBJ850, MAKE_850, OBJ898, MAKE_898 = 0x0070B850, 0x001664CC, LAYOUT, MAKE_LAYOUT
 PAUSE_INIT, PAUSE_INIT_WORDS, VIEW_INIT, VIEW = 0x005E6138, (0x0070BD48, 0x20), 0x005C25FC, 0x0079DBA0
 COMMAND_CURSOR = 0x00715480   # what 0x0041F7CC gives and 0x0041F7DC sets
+PICTURE_VTABLE = 0x006F00EC
+ALONE_COMMANDS = 0x1000   # the same for 'rldrawer'
 DRAW_COMMANDS = 0x8000   # the bytes 'rldraw' gives a layout's commands
 GAME_UI, MAKE_GAME_UI, SET_UP_GAME_UI = 0x0070B800, 0x0012DF9C, 0x0012D18C
 # 0x0012D18C's static initializers: the cameras' angle (0x0070B808), the two layouts' names (0x00713BA0, 0x007135E0) and
@@ -880,13 +882,26 @@ class RenderOps:
             flags, alpha = o.o.read(p + 0x44, 1)[0], o.o.read(p + 0x46, 1)[0]
             out += ';p%x,%x' % (flags, alpha) + words(p + 0x48, 12)
             covered.append((p + 0x44, p + 0x78))
+            m = o.u32(p + 0xA4) if o.u32(p) == PICTURE_VTABLE else 0
+            if m:
+                done = o.o.read(m + 0x9E, 1)[0]
+                out += ';m%x' % done
+                covered.append((m + 0x9E, m + 0x9F))
+                if done & 4:
+                    count, gens = o.o.read(m + 0x64, 1)[0], o.u32(m + 0x78) >> 4 & 3
+                    out += ',%x' % count + ''.join(',%x' % b for b in o.o.read(m + 0x65, 2))
+                    out += ',%x' % (o.u32(m + 0x68) >> 16) + ''.join(',%x' % b for b in o.o.read(m + 0x67, gens))
+                    out += words(m + 4, 4 * count)
+                    covered.append((m + 4, m + 0x6C))
         info, d = ui + 0x6B4, ui + 0x20
         out += ';i%x,%x' % (o.u32(info + 0xB0) != 0, o.u32(info + 0xC0) != 0) + words(info + 4, 16)
+        out += words(info + 0x74, 12) + ',%x' % o.o.read(info + 0xBA, 1)[0]
         out += ';d' + ''.join('%x.' % o.o.read(d + a, 1)[0] for a in (
             0x30, 0x31, 0x32, 0x33, 0x34, 0x35, 0x5F8, 0x5F9, 0x5FA, 0x5FB, 0x628, 0x629, 0x62A, 0x62B))
-        out += words(d + 0x38, 20) + words(d + 0x60C, 1) + words(d + 0x61C, 3) + words(d + 0x634, 24)
-        covered += [(info + 4, info + 0x44), (info + 0xB0, info + 0xB4), (info + 0xC0, info + 0xC4), (d + 0x30, d + 0x78),
-                    (d + 0x5F8, d + 0x5FC), (d + 0x60C, d + 0x610), (d + 0x61C, d + 0x62C), (d + 0x634, d + 0x694)]
+        out += words(d + 0x38, 20) + words(d + 0x60C, 1) + words(d + 0x61C, 3) + words(d + 0x62C, 2) + words(d + 0x634, 24)
+        out += words(d + 0x5FC, 4) + words(d + 0x88, 4 * (23 + 32 + 32))
+        covered += [(info + 4, info + 0x44), (info + 0x74, info + 0xA4), (info + 0xB0, info + 0xB4), (info + 0xBA, info + 0xBB),
+                    (info + 0xC0, info + 0xC4), (d + 0x30, d + 0x610), (d + 0x61C, d + 0x694)]
         stray = [i for i in self.watch.written if not any(a <= i < b for a, b in covered)]
         used = block_compare.used_blocks(o.u32, self.heap) if stray else []
         for i in stray:
@@ -1570,12 +1585,28 @@ class RenderOps:
             drawer, info = ui + 0x20, ui + 0x6B4
             # words: 1 to force every matrix; the draw info's flags (+0xC4), its scale (+0xA4) then 1.5 by 0.75; the
             # options of the drawer's begin and end; 1 to give each pane with flag 0x20 the projection's first three rows
-            # as its matrix (+0x78)
+            # as its matrix (+0x78); 1 to take the pictures' materials away (+0xA4), 2 or 3 to give their first or
+            # second texture map (+9) the format 1, which no texture of the game has; b to mark
+            # their materials as having projected rows, their generators' kinds changed to 3
             force, options = (int(words[i], 16) if len(words) > i else 0 for i in (0, 2))
             if len(words) > 1:
                 o.o.write(info + 0xC4, bytes([int(words[1], 16)]))
                 o.o.write(info + 0xA4, struct.pack('<ff', 1.5, 0.75))
 
+            change = int(words[4], 16) if len(words) > 4 else 0
+            for p in self._panes(lay) if change else ():
+                if o.u32(p) != PICTURE_VTABLE:
+                    continue
+                m = o.u32(p + 0xA4)
+                if change == 1:
+                    o.put(p + 0xA4, 0)
+                elif change == 0xB:
+                    o.o.write(m + 0x66, b'\x01')
+                    cap, n = o.u32(m + 0x74), o.u32(m + 0x78) >> 4 & 3
+                    for i in range(n):
+                        o.o.write(o.u32(m + 0x7C) + (cap & 3) * 0x20 + (cap >> 2 & 3) * 0x14 + 8 * i + 1, b'\x03')
+                elif o.u32(m + 0x78) & 3 > change - 2:
+                    o.o.write(o.u32(m + 0x7C) + 0x20 * (change - 2) + 9, b'\x01')
             if len(words) > 3 and int(words[3], 16):
                 for p in self._panes(lay):
                     if o.o.read(p + 0x44, 1)[0] & 0x20:
@@ -1589,6 +1620,8 @@ class RenderOps:
                 if not buf:
                     raise RuntimeError('rldraw: the heap has no room for the commands; draw fewer times in a case')
                 o.o.write(buf, b'\0' * DRAW_COMMANDS)
+                o.o.write(drawer + 0x88, b'\0' * 0x570)   # the rows and colors nothing writes when it is made
+                o.o.write(drawer + 0x62C, b'\0' * 8)
                 slot(lay, 0x30, [info, force])
                 o.call(0x001150B0, [info, ui + 0x179C])
                 o.put(COMMAND_CURSOR, buf)
@@ -1603,6 +1636,29 @@ class RenderOps:
                 o.put(COMMAND_CURSOR, cursor)
             o.bl = block_compare.blocks_line(o.o, self.watch, made)
             return '%x' % got + self._drawing_state(ui, lay, made), [], False
+        if kind == 'rldrawer':   # the first drawer alone, from counts no layout leaves it at (render_ops.cpp says what the
+            # words are)
+            d = o.u32(GAME_UI) + 0x20
+            n = [int(w, 16) for w in words]
+            address = o.u32(d + 0x28)
+            out = []
+
+            def alone():
+                buf = at = o.call(0x0010BA78, [ALONE_COMMANDS])
+                o.o.write(buf, b'\0' * ALONE_COMMANDS)
+                for part in range(2):
+                    o.o.write(d + 0x88, struct.pack('<%df' % (4 * (23 + 32 + 32)), *range(4 * (23 + 32 + 32))))
+                    o.o.write(d + 0x30, bytes(n[:5]))
+                    o.put(d + 0x28, n[5])
+                    at = o.call(0x004010C8, [d, at]) if part else o.call(0x004030E4, [d, at] + n[6:10])
+                    out.append('%x,' % (at - buf) + ','.join('%x' % b for b in o.o.read(d + 0x30, 5)))
+                o.call(0x00401498, [d, 0, 0x80])
+                out.append('%x' % o.u32(d + 0x608))
+                o.o.write(d + 0x30, b'\0')
+                o.put(d + 0x28, address)
+            _, made = self._in_heap(alone)
+            o.bl = block_compare.blocks_line(o.o, self.watch, made)
+            return ';'.join(out), [], False
         if kind == 'rldrawg':   # what the drawing refuses: no commands, a draw info not begun, no commands to end, and a
             # layout with no panes
             ui, lay = o.u32(GAME_UI), self.built_layout

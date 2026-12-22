@@ -14,6 +14,9 @@
 namespace nw {
 namespace lyt {
 class Layout;
+class Material;
+class Picture;
+struct TexCoordAry;
 }
 }
 
@@ -28,6 +31,7 @@ struct Object70B800Matrices;
 struct FontDrawerBase {
     static constexpr uint32_t kVertices = 23;    // the batch's room (+0x88)
     static constexpr uint32_t kUniforms = 64;    // registers 0x20 to 0x5F (+0x1F8)
+    static constexpr uint32_t kTexRows = 32;     // of them, from which the other 32 start
 
     FontDrawerBase() = default;   // 0x00420110
 
@@ -97,10 +101,31 @@ struct FontDrawer : FontDrawerBase {
     uint32_t* endCommands(uint32_t* commands, uint32_t options);
     uint32_t* setProjection(uint32_t* commands, const float projection[16]);   // 0x0041F734
 
-    uint32_t m61C[3] = {};                    // +0x61C
-    uint8_t m628 = 0, m629 = 0, m62A = 0, m62B = 0;   // +0x628
-    uint32_t m634[24] = {};                   // +0x634
+    // Slot +0x2C (0x00400AB4): a picture's settings sent where they change, its rectangle added to those waiting.
+    uint32_t* picture(uint32_t* commands, nw::lyt::Picture& p, Object70B800Matrices& info);
+    // 0x004030E4: the rectangles waiting sent when there is no room for `quads` more or for that many rows.
+    uint32_t* reserve(uint32_t* commands, uint32_t quads, uint32_t matrices, uint32_t textures, bool again);
+    uint32_t* drawWaiting(uint32_t* commands);   // 0x00401D90
+    uint32_t* drawIfWaiting(uint32_t* commands);   // 0x004010C8: the same, when any wait
+    // 0x00401498: a rectangle's corner colors as four rows, or, all white or none given, its alpha alone.
+    void cornerColors(const uint32_t* colors, uint8_t alpha);
+
+    uint32_t m61C[3] = {};                    // +0x61C: +0x624 the texture rows a rectangle has
+    uint8_t m628 = 0, m629 = 0;               // +0x628: the usual blending and no alpha test are set
+    uint8_t m62A = 0, m62B = 0;               // +0x62A: the combiner: its textures, 2 one of alpha alone, 7 not set
+    uint32_t m62C[2] = {};                    // +0x62C: the white and black colors sent; not written when made
+    uint32_t m634[24] = {};                   // +0x634: three texture units' four registers
     bool initialized = false;                 // ours: +0x61C to +0x693 written
+
+private:
+    uint32_t* combiner(uint32_t* commands, const nw::lyt::Material& material);      // 0x00401160
+    uint32_t* twoTextures(uint32_t* commands, const nw::lyt::Material& material);   // 0x00401E44
+    uint32_t* blending(uint32_t* commands, const nw::lyt::Material& material);      // 0x004016FC
+    uint32_t* blendMode(uint32_t* commands, const nw::lyt::Material& material);     // 0x00401A98
+    uint32_t* textures(uint32_t* commands, nw::lyt::Material& material);            // 0x004018A8
+    uint32_t* texCoords(uint32_t* commands, const Object70B800Matrices& info, nw::lyt::Material& material,
+                        const nw::lyt::TexCoordAry* coords);                        // 0x00401C98
+    uint32_t* sendColors(uint32_t* commands, uint32_t white, uint32_t black, bool always);   // 0x004032F0
 };
 
 // The singleton's two drawers (0x694 bytes, vtable 0x006EE410; its constructor inlined in 0x0012EEE8, which writes

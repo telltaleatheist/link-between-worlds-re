@@ -4522,7 +4522,7 @@ address	status	ported_where	reaching_tests	story	note
 00405EEC	full	src/game/layout/drawer.cpp Bounding::accept	startup_layout_draw	ALBW-292	
 0041F3C0	full	src/game/graphics/font_drawer.cpp albw::FontDrawerBase::loadUniforms	startup_text_box,startup_layout_draw	ALBW-284	by hand from the disassembly
 0041F734	full	src/game/layout/drawer.cpp FontDrawer::setProjection	startup_layout_draw	ALBW-292	
-0041FFA0	partial	src/game/layout/drawer.cpp FontDrawer::endCommands	startup_layout_draw	ALBW-292	stops at the state still to be sent (0x00401D90, not ported)
+0041FFA0	full	src/game/layout/drawer.cpp FontDrawer::endCommands	startup_layout_draw,startup_layout_pictures	ALBW-292, ALBW-295	
 0041FFDC	full	src/game/layout/drawer.cpp FontDrawer::endCommands	startup_layout_draw	ALBW-292	
 00420028	full	src/game/layout/drawer.cpp FontDrawer::beginCommands	startup_layout_draw	ALBW-292	
 00420074	full	src/game/layout/drawer.cpp FontDrawer::beginCommands	startup_layout_draw	ALBW-292	
@@ -4592,3 +4592,27 @@ address	status	ported_where	reaching_tests	story	note
 00680960	full	src/game/graphics/text_writer.h nw::font::TagProcessor::TagProcessor	startup_text_box	ALBW-284	by hand from the disassembly
 0069141C	full	src/game/graphics/text_writer.cpp nw::font::TextWriter::lineHeight	startup_text_box	ALBW-284	by hand from the disassembly
 003593D4	full	src/game/common/object_0070b898.cpp Ring0070B898::getFont	startup_text_box	ALBW-284	by hand from the disassembly
+0043729C	full	src/game/layout/drawer_picture.cpp DrawVisitor::picture	startup_layout_pictures	ALBW-295	
+004054B4	full	src/game/layout/drawer.cpp Picture::accept	startup_layout_pictures	ALBW-295	
+00400AB4	full	src/game/layout/drawer_picture.cpp FontDrawer::picture	startup_layout_pictures	ALBW-295	FIX (A): no material stops
+00401160	partial	src/game/layout/drawer_picture.cpp FontDrawer::combiner	startup_layout_pictures	ALBW-295	stops at three textures (0x00402110, not ported)
+00401498	full	src/game/layout/drawer_picture.cpp FontDrawer::cornerColors	startup_layout_pictures	ALBW-295	
+004016FC	full	src/game/layout/drawer_picture.cpp FontDrawer::blending	startup_layout_pictures	ALBW-295	FIX (A): a function past the table stops
+004018A8	full	src/game/layout/drawer_picture.cpp FontDrawer::textures	startup_layout_pictures	ALBW-295	
+00401A98	full	src/game/layout/drawer_picture.cpp FontDrawer::blendMode	startup_layout_pictures	ALBW-295	FIX (A): a factor past the tables stops
+00401E44	full	src/game/layout/drawer_picture.cpp FontDrawer::twoTextures	startup_layout_pictures	ALBW-295	
+00401C98	full	src/game/layout/drawer_picture.cpp FontDrawer::texCoords	startup_layout_pictures	ALBW-295	
+004010C8	full	src/game/layout/drawer_picture.cpp FontDrawer::drawIfWaiting	startup_layout_pictures	ALBW-295	
+00401D90	full	src/game/layout/drawer_picture.cpp FontDrawer::drawWaiting	startup_layout_pictures	ALBW-295	
+004030E4	full	src/game/layout/drawer_picture.cpp FontDrawer::reserve	startup_layout_pictures	ALBW-295	
+004032F0	full	src/game/layout/drawer_picture.cpp FontDrawer::sendColors	startup_layout_pictures	ALBW-295	
+0041F54C	full	src/game/layout/drawer_picture.cpp FontDrawer::drawWaiting	startup_layout_pictures	ALBW-295	
+0041F5A8	full	src/game/layout/drawer_picture.cpp FontDrawer::drawWaiting	startup_layout_pictures	ALBW-295	
+0041F6CC	full	src/game/layout/drawer_picture.cpp FontDrawer::drawWaiting	startup_layout_pictures	ALBW-295	
+0041F6F8	full	src/game/layout/drawer_picture.cpp FontDrawer::drawWaiting	startup_layout_pictures	ALBW-295	
+0056F468	full	src/game/layout/drawer_picture.cpp FontDrawer::drawWaiting	startup_layout_pictures	ALBW-295	
+00568A68	full	src/game/layout/drawer_picture.cpp FontDrawer::picture	startup_layout_pictures	ALBW-295	
+00568B68	full	src/game/layout/drawer_picture.cpp FontDrawer::picture	startup_layout_pictures	ALBW-295	
+0040659C	full	src/game/layout/drawer_picture.cpp textureTransform	startup_layout_pictures	ALBW-295	
+003FF2A8	full	src/game/layout/drawer_picture.cpp Material::projectTexture	startup_layout_pictures	ALBW-295	
+00568BD8	full	src/game/layout/drawer_picture.cpp Material::makeTexCoords	startup_layout_pictures	ALBW-295	
