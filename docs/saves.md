@@ -274,6 +274,37 @@ nothing can write to a real folder by accident.
   tests as the Mac's, minus the kill test and the read-only-folder test.
 - **How the save is laid out inside the data** (what the slot's fields mean) is the game's, and is not read here.
 
+## What the program sets up (`src/app/player_files`)
+
+Before the game's code runs, `albw_native` chooses the folder (docs/folders.md: the command line, then the environment,
+then the player's own), opens the save folders and gives the game its three services: the save data (`GameSaveFs`), the
+Play Coin library (`GameCoins`) and the StreetPass service (`StreetPassService`).
+
+| file | when it is made |
+|---|---|
+| `saves/data/SaveCommon.bin`, `Save_0.bin` to `Save_2.bin` | by the game's own save module |
+| `saves/PlayCoins.bin` | at the first start, with a new player's coins |
+| `saves/StreetPass.bin` | when the first Shadow Link arrives |
+
+Beside each the store keeps what is described above (`.bak`, `.bad<N>`, `.old<N>`); while it writes there are also its
+temporary files and journal. The coins and the mailbox share one store, over `saves`; the game's files have their own, over
+`saves/data`, which the game's mount opens.
+
+- **When the folder can't be used** (it can't be made, it refuses writes, the disk is full) the program says so and which
+  folder it is, and ends with 1 before the window opens. It finds out by staging a file in each folder and dropping it. The
+  messages are in `shared/strings.csv` (`startup.*`). They go to the terminal only: no dialog is shown. A `--write-dir` with
+  no folder after it is refused too, so it never falls through to the player's own folder.
+- **What is in memory only:** the time toward the next Play Coin. A coin earned or spent, and every change of the mailbox,
+  is written at once. When the player quits (SDL's quit event: Ctrl-C, or a window closed once there is one),
+  `PlayerFiles::flush` writes the rest and the program ends with 0; when that fails it says so and ends with 1.
+- **At a stop** (a function not ported yet and the other deliberate stops) nothing is flushed: what is lost is the time
+  toward the next coin since the last write, less than one coin's worth, and what the game itself had not saved.
+- **A damaged file:** `PlayCoins.bin` and `StreetPass.bin` are checked at the start: set aside as `.bad<N>`, and the backup
+  used, or a new player's coins and an empty mailbox. The game's four files are not looked at until the game reads them.
+
+`playerfiles_*` (tests/app/player_files_tests.cpp) runs this over an empty folder, good files and damaged ones, and over
+folders that can't be used.
+
 ## The game's file calls on a PC (`src/platform/fs/game_save_fs`)
 
 The Save thread's thirteen file calls (`src/game/sdk/save_fs.h`) are answered over the store (FIX (A), docs/fixes.md, with

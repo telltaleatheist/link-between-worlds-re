@@ -625,10 +625,10 @@ docs/startup-world.md, "The root prepare"), and so is its enter (+0x30, 0x004ECA
 system's actors set up"), whose first call, the first scene (0x0014ADB4), stops the program; its slot +0x58 (0x004EC9F8)
 is ported (docs/startup-world.md, "The root task's step"); +0x50 (0x0049B928) and the base's pause, attach and detach slots stop it too.
 
-**Where the program stops.** `albw_native` runs main's start-up and the run to slot +0x2C; the wait's first pass makes
-the root task and moves it to state 1, and the main thread sleeps. The Prepare Thread then runs the root task's prepare,
-0x004ECA48, whose first task, the input task, asks nn::hid to start (0x00101434): the program has no input library
-yet, so it stops there (exit 90).
+**Where the program stops.** `albw_native`, with the player's dump and every service set, runs main's start-up and the
+tasks' prepare and goes into the first frame. It stops in that frame's calc, before the first step of the clock: the
+archive player's calc (0x00320F20) calls the sound system's 0x004E9A08, which is not ported (exit 90). The game has not
+asked for its save data by then, so the stop is the same whatever the saves folder holds.
 
 **The test** (`startup_main_loop`, `tests/differential/test_main_loop.py`) runs the operations of
 `tests/objects/startup_run.py` after the run on both sides: the lock taken and let go (with its count), the vblank

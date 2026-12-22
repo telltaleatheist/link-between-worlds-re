@@ -1,15 +1,19 @@
 // The program: opens an SDL3 window, lets the event queue run once and closes it, then runs the game from the player's
 // dump (ALBW_DUMP: its code.bin's tables and its files, the sound archive among them): main's start-up, whose heap tree
 // it prints, then the framework's run, which never returns: the program ends where the ported code first stops, with
-// that stop's line and exit code (docs/native-objects.md, "The start-up"). With SDL_VIDEO_DRIVER=dummy and
+// that stop's line and exit code (docs/native-objects.md, "The start-up"), or when the player quits. What the player
+// makes is kept in the folder --write-dir or ALBW_WRITE_DIR names, else the player's own (folders.h, player_files.h);
+// when it can't be kept there the program says so and doesn't start. With SDL_VIDEO_DRIVER=dummy and
 // SDL_AUDIO_DRIVER=dummy it runs without a display or sound device.
 #include <SDL3/SDL.h>
 
 #include <cstdio>
+#include <cstdlib>
 #include <string>
 #include <vector>
 
 #include "../game/app/app_framework.h"
+#include "../game/common/not_ported.h"
 #include "../game/common/game_tables.h"
 #include "../game/graphics/gpu_memory.h"
 #include "../game/sdk/kernel.h"
@@ -18,6 +22,7 @@
 #include "../platform/audio/game_sound_library.h"
 #include "../platform/audio/mixer/mixer.h"
 #include "../platform/fs/code_bin.h"
+#include "../platform/fs/data_files.h"
 #include "../platform/fs/folders.h"
 #include "../platform/fs/rom_host.h"
 #include "../platform/fs/romfs.h"
@@ -30,8 +35,22 @@
 #include "../platform/ctr/ctr_host.h"
 #include "../platform/ctr/gpu_driver.h"
 #include "../platform/system/float_mode.h"
+#include "../platform/system/play_coins.h"
+#include "../platform/text/string_table.h"
+#include "player_files.h"
 
 namespace {
+
+const albw_clock::GameClock* sClock = nullptr;
+
+// At a stop: how far the program got. A frame takes one step (docs/clock.md).
+void printSteps(uint32_t, bool) {
+    std::printf("stopped after %llu steps\n", static_cast<unsigned long long>(sClock ? sClock->steps_run() : 0));
+}
+
+void sayProblem(const albw_text::StringTable& strings, const albw_app::FolderProblem& p) {
+    std::fprintf(stderr, "%s\n(%s)\n", strings.format(p.key, {{"folder", p.folder}}).c_str(), p.detail.c_str());
+}
 
 void printHeap(const sead::Heap* heap, int depth) {
     std::printf("%*s%s: 0x%08X, 0x%X bytes\n", depth * 2, "", heap->name, static_cast<unsigned>(heap->start),
@@ -43,6 +62,37 @@ void printHeap(const sead::Heap* heap, int depth) {
 }  // namespace
 
 int main(int argc, char** argv) {
+    // The player's folders first: with nowhere to keep the player's progress, nothing starts.
+    albw_text::StringTable strings;
+    std::string stringsPath;
+    if (albw_fs::find_program_data_file("strings.csv", &stringsPath))
+        strings.load_file(stringsPath, nullptr);
+    albw_fs::Folders folders;
+    albw_app::FolderProblem problem;
+    if (!albw_app::choose_folders(argc, argv, SDL_getenv(albw_fs::kWriteDirEnvName), &folders, &problem)) {
+        sayProblem(strings, problem);
+        return 1;
+    }
+    // Its settings (read, never written): the console's and the Play Coins' tables, the defaults where it has none.
+    albw_system::ConsoleSettingsConfig consoleConfig;
+    albw_system::PlayCoinsConfig coinsConfig;
+    {
+        std::vector<std::string> problems, more;
+        albw_input::TomlDoc doc;
+        if (!albw_settings::load_settings_file(folders.settings_file, &doc, &problems))
+            problems.push_back("the settings file could not be read; the defaults are used");
+        consoleConfig = albw_system::console_config_from_doc(doc, &more);
+        problems.insert(problems.end(), more.begin(), more.end());
+        coinsConfig = albw_system::play_coins_config_from_doc(doc, &more);
+        problems.insert(problems.end(), more.begin(), more.end());
+        for (const std::string& p : problems)
+            std::fprintf(stderr, "settings: %s\n", p.c_str());
+    }
+    albw_app::PlayerFiles files;
+    if (!files.open(folders, coinsConfig, &problem)) {
+        sayProblem(strings, problem);
+        return 1;
+    }
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD)) {
         std::fprintf(stderr, "SDL_Init failed: %s\n", SDL_GetError());
         return 1;
@@ -105,25 +155,9 @@ int main(int argc, char** argv) {
     // The sound tables every sound needs (envelopes, decibel gains, pan curves) come from the same code.bin.
     if (!sound.setSequenceTablesFromCode(code.data(), code.size()))
         std::fprintf(stderr, "sound: the sound tables could not be read from code.bin; no sound will play\n");
-    // The game's nn::cfg: the console's settings from the [console] table of the player's settings file (read, never
-    // written), the defaults a US console gives where the file has none (console_settings.h). The file is in the
-    // folder --write-dir or ALBW_WRITE_DIR names, else the player's own folder (folders.h).
-    albw_system::ConsoleSettingsConfig consoleConfig;
-    {
-        albw_fs::Folders folders;
-        std::string whyFolders;
-        std::vector<std::string> problems;
-        if (albw_fs::resolve_folders(albw_fs::write_dir_from_args(argc, argv), &folders, &whyFolders, false)) {
-            albw_input::TomlDoc doc;
-            if (!albw_settings::load_settings_file(folders.settings_file, &doc, &problems))
-                problems.push_back("the settings file could not be read; the console's defaults are used");
-            consoleConfig = albw_system::console_config_from_doc(doc, &problems);
-        } else {
-            problems.push_back(whyFolders + "; the console's defaults are used");
-        }
-        for (const std::string& p : problems)
-            std::fprintf(stderr, "settings: %s\n", p.c_str());
-    }
+    // The save files, the Play Coins and the StreetPass mailbox (player_files.h), and nn::cfg: the console's settings
+    // (console_settings.h).
+    files.install();
     albw_system::ConsoleSettings console(consoleConfig);
     albw::setSystemSettings(&console);
     // The game's nn::hid: the gamepads and the keyboard (game_input_library.h).
@@ -132,13 +166,25 @@ int main(int argc, char** argv) {
     input.pumpEvents();   // a state for the game's first read, before the first step
     albw_clock::GameClock clock(albw_clock::ClockConfig(), albw_ctr::startUpTickOrigin(SDL_GetTicksNS()));
     albw_ctr::installHost(&clock);
+    sClock = &clock;
+    albw::setStopHook(printSteps);
     // Each logic step is one 3DS refresh: both screens' vblanks counted, as the GPU's interrupts count them
     // (0x006020AC, 0x006020F0); the main loop's door reads them (0x005FF6E4). The sound library's update runs once a step
     // (the start-up stops before the game's own call, 0x0048ECF4), then the DSP frames the step owes are mixed and sent out.
     // The input's events are pumped here too, once a step: the hook runs on the thread that steps the clock, which must
     // be SDL's main thread (game_input_library.h).
-    clock.set_refresh_hook([&sound, &output, &input](uint64_t) {
+    clock.set_refresh_hook([&](uint64_t step) {
         input.pumpEvents();
+        files.advance_to(step);
+        if (SDL_HasEvent(SDL_EVENT_QUIT)) {   // the store keeps a save whole, whatever is under way
+            const bool kept = files.flush();
+            if (!kept)
+                std::fprintf(stderr, "%s\n", strings.format("exit.not_saved", {{"folder", folders.saves}}).c_str());
+            std::printf("quit after %llu steps\n", static_cast<unsigned long long>(step));
+            std::fflush(stdout);
+            SDL_Quit();
+            std::_Exit(kept ? 0 : 1);   // the game's own loop never returns, and its threads still wait for their turn
+        }
         albw::gpu::countVBlank(0);
         albw::gpu::countVBlank(1);
         sound.update();

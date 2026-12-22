@@ -1,4 +1,4 @@
-// The save store: where the game's save archive lives on a PC and how its writes are kept safe. Not wired to the game yet.
+// The save store: where the game's save archive lives on a PC and how its writes are kept safe.
 // The game's own save module opens the 3DS save archive once, writes whole files or pieces of fixed-size files, and calls
 // the archive's commit after each save (docs/saves.md has the addresses). The store gives that the same shape on a PC:
 //   * every write goes to a temporary file in the archive's folder, created exclusively (it never opens an existing file);

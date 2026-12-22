@@ -92,7 +92,7 @@ the 0x14 bytes and a flush flag of 1 (`0x003CE660` to `0x003CE67C`). It writes t
   (`minutes * 60 * 60`, 10,800 at 3 minutes) is 1 coin, exact integer arithmetic, the remainder carried over, no wall time. A clock that
   stands still or goes back adds nothing; the clock's own stall cap (250 ms by default) limits what one frame can add, so a stalled game
   earns almost nothing and a faster screen earns the same. At the cap nothing is earned and no time is banked. A coin earned is saved
-  at once.
+  at once; the part-way time is saved with it, and by `flush()` when the player quits.
 - **Serving the file:** `read_file()` gives the 20 bytes in the layout above: the magic, the count (never more than 300), the daily
   counter 0, the pedometer total (0 by default, `set_pedometer_total`), 0 for the day's steps, and the date 2000-01-01. With these, the game's own
   update (`0x003CE0B4`) finds no new steps and earns nothing of its own; **the system service that replaces the pedometer

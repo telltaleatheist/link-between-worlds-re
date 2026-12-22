@@ -125,7 +125,8 @@ SaveStatus PlayCoins::save() {
 SaveStatus PlayCoins::flush() { return dirty_ ? save() : SaveStatus::Ok; }
 
 void PlayCoins::earn(uint64_t steps) {
-    if (coins_ >= cfg_.cap) { remainder_ = 0; return; }
+    const uint64_t before = remainder_;
+    if (coins_ >= cfg_.cap) { remainder_ = 0; dirty_ = dirty_ || before != 0; return; }
     remainder_ += steps;
     uint64_t gain = remainder_ / per_coin_;
     remainder_ %= per_coin_;
@@ -134,6 +135,8 @@ void PlayCoins::earn(uint64_t steps) {
     if (gain) {
         coins_ += (int)gain;
         save();
+    } else if (remainder_ != before) {
+        dirty_ = true;   // the part-way time, for the next flush
     }
 }
 

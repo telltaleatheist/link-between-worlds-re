@@ -5,7 +5,8 @@
 
 ## The base folder, in order
 
-1. `--write-dir <folder>` (or `--write-dir=<folder>`) on the command line;
+1. `--write-dir <folder>` (or `--write-dir=<folder>`) on the command line (`albw_native` refuses to start when the folder
+   after it is missing or empty);
 2. the `ALBW_WRITE_DIR` environment variable;
 3. SDL's per-user folder for the app: `SDL_GetPrefPath("", "ALBW")`. The app folder name is `ALBW`, with no organization
    folder above it.
@@ -27,7 +28,7 @@ With an empty organization SDL leaves the organization folder out on every platf
 | path | what |
 |---|---|
 | `settings.toml` | the one settings file (`docs/config.md`); made by the settings layer, once, never overwritten |
-| `saves/` | save data, extra data and the Play Coin file, as the fs layer lands them |
+| `saves/` | the Play Coins and the StreetPass mailbox; the game's save files in `saves/data/` (docs/saves.md, "What the program sets up") |
 | `logs/` | logs |
 | `screenshots/` | screenshots |
 | `mods/romfs/` | replacement game files (`docs/mods.md`); made empty, only ever read |

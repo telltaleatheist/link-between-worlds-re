@@ -118,3 +118,9 @@ map.btn.bell,"The map page: the button for the bell that takes Link to places he
 map.count,"The map page: under the world name when the Maiamai markers are on. {count} is how many are marked.",{count} Maiamai
 map.count_some,"The map page: under the world name when the Maiamai markers are on and some of the world's Maiamai lie where no door of the field leads. {count} is how many are marked, {total} how many there are.",{count} of {total} Maiamai
 map.zoom,"The map page: shown with the world name while zoomed in. {percent} is the zoom in percent.",{percent}%
+startup.no_folder_named,"Printed when the game is started with --write-dir (the option that names the folder for saves) but no folder after it. The game does not start. Keep --write-dir as it is.","The game has not started: --write-dir needs the name of a folder after it."
+startup.folder_not_made,"Printed when the folder for saves and settings cannot be made, so the game does not start. {folder} is its path.","The game has not started, because the folder for your saves can't be made: {folder}"
+startup.folder_read_only,"Printed when nothing can be written in the save folder, so the game does not start. {folder} is its path.","The game has not started, because it is not allowed to write in your save folder: {folder}"
+startup.disk_full,"Printed when the disk that holds the save folder is full, so the game does not start. {folder} is its path.","The game has not started, because the disk with your save folder is full. Make some room and try again: {folder}"
+startup.folder_error,"Printed when the save folder cannot be used for another reason, so the game does not start. {folder} is its path.","The game has not started, because your save folder can't be used: {folder}"
+exit.not_saved,"Printed when the player quits and the Play Coins or the StreetPass visitors could not be written. {folder} is the save folder.","Your latest Play Coins or StreetPass visitors could not be saved in {folder}"

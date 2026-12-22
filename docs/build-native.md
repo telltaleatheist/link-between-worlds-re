@@ -15,9 +15,10 @@ python3 tools/native_report.py build --log build.log                  # sort the
 ```
 
 - `albw_native` (src/app/main.cpp) runs the game's start-up as far as it is ported (the `albw_startup` library;
-  docs/native-objects.md, "The start-up"), prints the heap tree it built, opens an SDL3 window and quits. With
-  `SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy` it prints the heap tree and the driver name and exits 0 (checked on
-  macOS, Apple Silicon).
+  docs/native-objects.md, "The start-up"), prints the heap tree it built and goes on into the framework's run until the first
+  function not ported yet, which it names, with the number of steps it ran (exit 90). It needs the player's dump
+  (`ALBW_DUMP`) and keeps the player's files in a folder of its own choice of three (docs/folders.md): give a scratch one with
+  `--write-dir`. With `SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy` it runs with no display or sound.
 - `albw_game` is an object library: one object per source file, no link. It is left out of the default target (a plain
   `ninja` builds the program and the tests), because the files below fail on purpose and the first failure would stop the
   build; build it by name with `-k 0`. The flags that decide what the code computes are in `shared/game_flags.txt`, one
@@ -90,7 +91,7 @@ nice ninja -C sdl-build -j3 install
 # the program and the viewer, with gcc (2 min 22 s at -j3)
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=$PWD/sdl3
 nice ninja -C build -j3 albw_native albw_viewer
-SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy build/albw_native            # prints the heap tree, exits 0
+SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy build/albw_native --write-dir scratch   # with ALBW_DUMP: the heap tree, then the first stop
 ```
 
 - **The tests** need clang (the platform tests and the differential tests compile with it): the LLVM 19.1.7 aarch64 tarball unpacked in the

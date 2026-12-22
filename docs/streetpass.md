@@ -328,8 +328,9 @@ waits to be sent: a deleted file opens the box, finds no message of its own and 
 be sent (`0x004C5DA8`) is not ported and stops the program. A mailbox that was not loaded answers "not found". The arrival
 count (`ShadowLinks.bin`, section 6) is not part of the box and is not touched.
 
-The game's code reaches the service through `game/sdk/cec.h`; with none set, a call stops as not ported. **The native
-program does not set one, nor a save file system.**
+The game's code reaches the service through `game/sdk/cec.h`; with none set, a call stops as not ported. The native
+program sets it over the mailbox in the player's saves folder (`src/app/player_files`; docs/saves.md, "What the program sets
+up").
 
 **Tests:** `startup_save_box` runs both routes against the original, the service's calls answered alike
 (tests/objects/save_fs_script.py); `streetpass_sp_clear`, `streetpass_sp_clear_steps` (a full disk and a crash at each step)
