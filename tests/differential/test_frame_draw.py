@@ -427,4 +427,4 @@ def other_draws(c):
     where = {1: (('14c908', '14c924', '14c9fc'), ('14cc0c', '14cc24', '14ccf4')), 2: (('14b83c', '14b858', '14b930'), ('14bb4c', '14bb64', '14bc3c'))}
     cases += [(NORMAL, start[s] + out[s] + ask + [ranim('make', 2, given, mode, 1), 'fdask 0 d %x' % s, x, 'fdslot %d' % s], 'fault@' + where[s][given][n])
               for s in (1, 2) for given in (0, 1) for n, mode, x in ((0, 0, 'fdask 0 10 0'), (1, 1, 'fdnone 3'), (2, 0, 'fdnone 3'))]
-    startup_run.run(c, 'startup_other_draws', cases, functions=OTHER_FUNCTIONS, waive=OTHER_WAIVE, dead=OTHER_DEAD, start=RENDER_TASK)
+    startup_run.run(c, 'startup_other_draws', cases, functions=OTHER_FUNCTIONS, dead=OTHER_DEAD, start=RENDER_TASK)
