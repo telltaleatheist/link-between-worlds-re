@@ -64,7 +64,7 @@ def _each(c):
 
         ok = fresh({'src/b.cpp': 'int b = 1;  // fine\n'})
         code, v, out = check(repo, ok, base, extra=[])
-        c.check(code == 0 and set(v.values()) == {'pass'} and len(v) == 15, 'a clean commit passes every check: %s' % v)
+        c.check(code == 0 and set(v.values()) == {'pass'} and len(v) == 16, 'a clean commit passes every check: %s' % v)
         c.check('all 2 tests passed' in out, 'the ledger line counts the passes')
 
         # fast-forward: two commits, and a commit not on the base
@@ -265,6 +265,39 @@ def report(function, *args, **kw):
     with contextlib.redirect_stdout(out):
         function(args[0], rep, *args[1:], **kw)
     return rep.results[0][1], out.getvalue()
+
+
+@test('merge_check_runs_on', sources=SRC)
+def _runs_on(c):
+    """A row whose function runs on into the next one names it (ALBW-339)."""
+    falls = '# a comment\nfrom\tinto\n00401000\t00401010\n00402000\t00402010\n00403000\t00403010\n'
+    head = 'address\tstatus\tported_where\treaching_tests\tstory\tnote\n'
+    good = ('00401000\tfull\tsrc/a.cpp One (runs on into 0x00401010)\tt1\tS-1\t\n00401010\tfull\tsrc/a.cpp Two\tt1\tS-1\t\n'
+            '00402000\treplacement\tsrc/b.cpp Three\tt1\tS-1\truns on into 0x00402010, the wait\n00404000\tfull\tsrc/c.cpp\tt1\tS-1\t\n')
+    with tempfile.TemporaryDirectory() as repo:
+        git(repo, 'init', '-q', '-b', 'main')
+        commit(repo, {'docs/ported.tsv': head + good}, 'base')
+
+        def verdict(ported, waived=None):
+            sha = commit(repo, {'shared/falls_into.tsv': falls, 'docs/ported.tsv': head + ported, 'src/n.cpp': 'int n%d;\n' % next(turn)})
+            return report(merge_check.check_runs_on, merge_check.Git(repo), sha, merge_check.GAME, waived=waived or {})
+        turn = iter(range(100))
+        v, out = report(merge_check.check_runs_on, merge_check.Git(repo), git(repo, 'rev-parse', 'HEAD'), merge_check.GAME, waived={})
+        c.check(v == 'pass' and 'no shared/falls_into.tsv' in out, 'a commit with no list passes: %s' % out)
+        v, out = verdict(good)
+        c.check(v == 'pass' and 'all 2 rows' in out, 'rows that name it, in any column, pass; one with no row is not asked for: %s' % out)
+        v, out = verdict(good.replace('0x00402010', 'the next'))
+        c.check(v == 'fail' and '00402000 runs on into 0x00402010: check that our code does that part too, then name 0x00402010 in its row' in out
+                and '00401000 runs' not in out, 'a row that leaves it out fails, saying what to do: %s' % out)
+        v, out = verdict(good.replace('0x00401010', '0x004010100'))
+        c.check(v == 'fail' and '00401000 runs' in out, 'a longer number is not its name: %s' % out)
+        v, out = verdict(good.replace('(runs on into 0x00401010)', ''))
+        c.check(v == 'fail' and '00401000 runs' in out, "the target's own row does not count: %s" % out)
+        v, out = verdict(good.replace('0x00402010', 'the next'), {'00402000': 'why'})
+        c.check(v == 'pass' and 'but for 1 waived' in out, 'a waived row passes: %s' % out)
+        v, out = verdict(good, {'00402000': 'why'})
+        c.check(v == 'look' and '00402000: its row names 0x00402010' in out, 'a waiver no longer needed is a look: %s' % out)
+    c.check(all(merge_check.RUNS_ON_WAIVED.values()), "every row on the tool's list has a reason")
 
 
 @test('merge_check_sources', sources=SRC)

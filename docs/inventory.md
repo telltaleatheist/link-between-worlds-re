@@ -254,7 +254,7 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 |---|---|---|
 | `00414730` | src/platform/audio/seq_math.cpp game_voice_filter | only the one-pole (flag 0x10) and biquad (flag 0x20) paths; the mix send (flag 8, 0x414E2C) and the rest of the apply are not reproduced here |
 | `0041CE60` | src/platform/audio/seq_math.cpp Porta::pitch, Porta::step | two pieces of the channel update (pitch offset 0x41CF80..0x41CFC0, elapsed step 0x41D0B0..0x41D0C8); the rest of the function is not ported |
-| `00560A68` | src/platform/system/streetpass_box.cpp | the body check without the name filter (0x00539210, which needs the game text object): the test passes 0 for the filter, so that branch is not compared |
+| `00560A68` | src/platform/system/streetpass_box.cpp | the body check without the name filter (0x00539210, which needs the game text object): the test passes 0 for the filter, so that branch is not compared; runs on into 0x00560AB8, written as a call |
 | `00560AB8` | src/platform/system/streetpass_box.cpp | ported with 0x00560A68 but not run against the original by itself: not checked |
 | `006920B0` | src/platform/audio/seq_math.cpp game_f2u64 | non-error values run against the original (leaf_ptr_f2u64_values); the error path (a call out of the runtime for a negative, too large or NaN value) is not run, FIX (A) returns 0 there |
 | `003FA8AC` | src/game/engine/texcoord_math.cpp texcoord_update, texcoord_matrix | the three texture matrices for mappings 0, 2 and above 5, the whole routine run in Unicorn byte for byte on 600 blocks; the camera-dependent mappings 1, 3, 4 and 5 are not ported (refused, not guessed) |
@@ -269,7 +269,7 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `006006B0` | src/game/graphics/gpu_start.cpp startManager | the bookkeeping and allocation half; the GPU service and register-write blocks (0x00600944 to 0x00600F7C) and the driver's objects (0x00592D0C, 0x005FEB58, 0x00591B0C, 0x005FE8B4, 0x00592430, 0x00602598, 0x006024D0 contents) are GpuDriver's (FIX (A)); a time limit for the wait stops the program at 0x00115F28 |
 | `0049E3C8` | src/game/sead/task_mgr.cpp sead::TaskMgr::prepareThreadMain | every path checked but one: the pool holds one request here, so the walk past a first request that is not the task's is not run |
 | `0049BE50` | src/game/sead/thread.cpp sead::Thread::waitDone | checked on a started thread; waiting for a thread never started (+0x78 0) is not run |
-| `00676500` | src/game/sead/thread.cpp sead::MessageQueue::pop | the waiting receive checked; receiving without waiting (the thread's +0x6C set) is not run |
+| `00676500` | src/game/sead/thread.cpp sead::MessageQueue::pop | the waiting receive checked; receiving without waiting (the thread's +0x6C set) is not run; runs on into 0x00676530, written as a call |
 | `0048C098` | src/game/sead/thread.cpp sead::MessageQueue::jam | jamming with waiting checked; without waiting is not run (quit always waits) |
 | `0067629C` | src/game/sdk/os_sync.cpp nn::os::BlockingQueue::TryDequeue | checked with no sender waiting; waking a waiting sender is not run |
 | `003CD868` | src/game/sdk/os_sync.cpp nn::os::LightSemaphore::Release | every path checked but the clamp at its most (0x7FFF): a queue's semaphores never count near it |

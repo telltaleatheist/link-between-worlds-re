@@ -35,6 +35,11 @@ column. `tools/ref.py` lists the function that runs on into one, and that functi
 ("falls in", "through ..."), so a caller search no longer misses them. REA's own `falls_in_from` is a different case
 (a start right after a call or a data word) and names none of these.
 
+A port of the first function alone looks done and leaves out the second: 0x0049F76C calls slot +0x44, then runs on into
+0x0049F790, which calls slot +0x3C. So a row of `docs/ported.tsv` whose function is on the list says "runs on into
+0x..." and how ours does that part, and `tools/merge_check.py` fails on one that doesn't name it. Of the 107
+such rows on 2026-12-22, the 84 that did not name it were read against the machine code.
+
 ## Entries that are not functions
 
 0x00167E44, 0x0059F7E4 and 0x005A8ACC are each one word of `0xFFFFFFFF` after a return and its pool, before a function

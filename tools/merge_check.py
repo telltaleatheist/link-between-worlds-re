@@ -13,6 +13,10 @@ code is 1 when any check fails, else 0; `look` alone does not fail. The checks, 
                  email that isn't the noreply one, or a word from MERGE_CHECK_PRIVATE_WORDS fail; TODO, WIP, "for now",
                  "claude" and "AI" are a look
   ported         no address twice in docs/ported.tsv
+  runs-on        a row of docs/ported.tsv whose function runs on into the next one (shared/falls_into.tsv,
+                 docs/function-starts.md) names that one: the port of the first half alone looks done and leaves the
+                 second out. A row that does not name it fails; one in RUNS_ON_WAIVED below is let through, and is a
+                 look once it names it: take it off the list
   stops          a notPorted() call in src at an address docs/ported.tsv counts as fully ported fails, naming the call
                  and the row: a full row says the game runs our port, the call says it stops there (ALBW-290). Calls
                  in comments are not counted; noLibrary() (no platform library set) is not a notPorted
@@ -86,6 +90,7 @@ GAME = {
     "replaced": "shared/replaced_by_ours.tsv",
     "native_sources": "shared/native_sources.txt",
     "hand_ported": "shared/hand_ported.tsv",
+    "falls_into": "shared/falls_into.tsv",
     "regenerate": "python3 tools/inventory.py --analysis <the Ghidra exports>",
     "code_load": "0x100000",   # code.bin's first byte
     "code_end": "0x69211C",    # the end of its code (the text segment's last function)
@@ -118,6 +123,8 @@ OUTSIDE_PROGRAMS = {
     "src/game/player/frame_times.cpp": _LEAF,
     "src/game/sound/wave_sizes.cpp": _LEAF,
 }
+# Rows that do not name the function theirs runs on into, each with the reason.
+RUNS_ON_WAIVED = {}
 LEDGER_ENV = ("ALBW_TEST_LEDGER", "ALBW_CODE_BIN", "ALBW_DUMP", "ALBW_TEST_PYTHON")
 
 CODE_EXT = (".c", ".cc", ".cpp", ".h", ".hh", ".hpp", ".inc", ".inl", ".mm")
@@ -251,6 +258,34 @@ def check_ported(git, rep, sha, game):
         else:
             seen[a] = i
     rep.add("ported", "fail" if dups else "pass", "addresses listed twice in %s" % game["ported"] if dups else "no address twice", dups)
+
+
+def check_runs_on(git, rep, sha, game, waived=None):
+    """A row names the function its own runs on into. waived (for the tests) replaces RUNS_ON_WAIVED."""
+    waived = RUNS_ON_WAIVED if waived is None else waived
+    shown = [git("show", "%s:%s" % (sha, game[k]), check=False) for k in ("falls_into", "ported")]
+    if any(r.returncode for r in shown):
+        rep.add("runs-on", "pass", "no %s or %s in this commit" % (game["falls_into"], game["ported"]))
+        return
+    pairs = [l.split("#")[0].split() for l in shown[0].stdout.splitlines()]
+    into = {f[0].upper(): f[1].upper() for f in pairs if len(f) == 2 and f[0] != "from"}
+    bad, spare, n = [], [], 0
+    for a, row in port_progress.parse_ported(shown[1].stdout).items():
+        a = a.strip().upper()
+        if a not in into:
+            continue
+        n += 1
+        text = " ".join(v for k, v in row.items() if k != "address")
+        named = re.search(r"(?<![0-9A-Fa-f])%s(?![0-9A-Fa-f])" % into[a], text, re.I)
+        if named and a in waived:
+            spare.append("%s: its row names 0x%s: take it off RUNS_ON_WAIVED" % (a, into[a]))
+        elif not named and a not in waived:
+            bad.append("%s runs on into 0x%s: check that our code does that part too, then name 0x%s in its row"
+                       % (a, into[a], into[a]))
+    rep.add("runs-on", "fail" if bad else "look" if spare else "pass",
+            "rows of %s that leave out the function theirs runs on into" % game["ported"] if bad else
+            "a waiver no longer needed" if spare else "all %d rows that run on into the next function name it%s" % (
+                n, ", but for %d waived" % len(waived) if waived else ""), bad + spare)
 
 
 STOP_CALL = re.compile(r"\bnotPorted\s*\(\s*0x([0-9A-Fa-f]{6,8})\s*\)")
@@ -643,6 +678,7 @@ def run(argv=None, repo=None, status_cmd=None):
     rows = added_lines(git, base, sha)
     check_privacy(rep, rows, game, words)
     check_ported(git, rep, sha, game)
+    check_runs_on(git, rep, sha, game)
     check_stops(git, rep, sha, game)
     check_inventory(git, rep, sha, game)
     check_replaced(git, rep, sha, game)

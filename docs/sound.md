@@ -1782,8 +1782,11 @@ How the AmbientParam the engines fill ("The 3D update") reaches a sound's voices
   - the sound's actor (+0x14, set at `0x0040B230`) gives its +0x48, +0x4C and +0x50 to the sound's +0x58, +0x5C and
     +0x60.
 - **The priority.** The AmbientParam's +0x20 is the sound's +0x50, the ambient priority the limits add to its own
-  ("Priority and the limits"): the update changes it, and later comparisons take the new one, but nothing moves the
-  sound in the lists it is already in.
+  ("Priority and the limits"): the update changes it, and later comparisons take the new one. The original's
+  update then puts the lists by priority in order again, lowest first and equals as they were: each sound player's after
+  its sounds (`0x00407DD8`, which `0x00407D4C` runs on into), then the three pools' (`0x0040BE4C` to `0x0040C094`).
+  **Not ported:** ours leaves a sound where it was put when it started, so once a 3D sound's priority has changed, the
+  first of a full list may not be the lowest, and another sound gives way than on the 3DS.
 - **Command 8** (`0x0040D65C`): the volume is the player's volume, the volume ramp, the fade, the pause ramp, the
   AmbientParam's volume and the actor's volume, multiplied in that order; the pitch the AmbientParam's times the actor's;
   the pan the AmbientParam's plus the actor's; the surround pan the AmbientParam's span plus the sound's +0xE4; the
