@@ -55,6 +55,8 @@ until the process is gone.
 - `emu_probe.py stop` ends the one `serve` started. `serve` writes `<home>/emulator.pid`: the PID with the process's
   start time and command line. `stop` signals the PID only while all three still match, so a PID that another program
   has since been given is refused, and so is a file without them. One home holds one running emulator.
+  `serve` records the process once its command line is the emulator's own: not the shell's that starts it, nor the bare
+  name in parentheses ps shows while a process changes programs. One that is not there after 10 seconds is ended.
 - A run without `--attach` ends its own emulator however the run ends: at its end, on an error, on Ctrl-C or SIGTERM.
   If the run itself is killed outright, the emulator's watcher ends it about 10 seconds later.
 - **A served emulator ends by itself after 30 minutes unused**: `idle_minutes` in `tools/emu_probe.toml`, or

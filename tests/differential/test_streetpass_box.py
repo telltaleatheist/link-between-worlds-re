@@ -40,6 +40,7 @@ def exe():
 
 
 def run(c, name):
+    native.build_dir().mkdir(parents=True, exist_ok=True)
     scratch = tempfile.mkdtemp(prefix='streetpass_', dir=str(native.build_dir()))
     try:
         env = dict(os.environ, ALBW_WRITE_DIR=scratch)

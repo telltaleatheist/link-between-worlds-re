@@ -126,6 +126,33 @@ class Processes(unittest.TestCase):
         finally:
             self.assertTrue(emu_probe.end_process(record["pid"], lambda: emu_probe.is_running(record)))
 
+    def start_seen_as(self, commands):
+        """start_emulator with ps answering these commands in turn, the last one from then on: the record it returns, or
+        its message when it gives up, and how many processes it ended. Nothing is started."""
+        seen, ended = list(commands), []
+
+        def identity(pid):
+            return {"pid": pid, "started": "x", "command": seen.pop(0) if len(seen) > 1 else seen[0]}
+        with mock.patch.multiple(emu_probe, launch=lambda *_: PID, identity=identity, SETTLE_SECS=0.3,
+                                 end_process=lambda pid, alive: ended.append(pid)):
+            try:
+                return emu_probe.start_emulator("emu", "dump", self.home, GDB_PORT), ended
+            except SystemExit as stop:
+                return str(stop), ended
+
+    def test_a_process_that_changes_programs_is_not_recorded_yet(self):
+        record, ended = self.start_seen_as(["/bin/sh -c x", "(sh)", "/bin/sh /emulator", "(bash)", "azahar -g 1 (US)"])
+        self.assertEqual(record["command"], "azahar -g 1 (US)")
+        self.assertEqual(emu_probe.read_record(self.home), record)
+        self.assertEqual(ended, [])
+
+    def test_a_process_that_never_becomes_the_emulator_is_ended(self):
+        for command in ("(sh)", "/bin/sh /emulator"):
+            message, ended = self.start_seen_as([command])
+            self.assertIn("still starting", message)
+            self.assertEqual(ended, [PID])
+            self.assertFalse((self.home / "emulator.pid").exists())
+
     def test_a_newer_record_is_kept(self):
         self.record({"pid": 12, "started": "x", "command": "y"})
         emu_probe.forget(self.home, {"pid": 11, "started": "x", "command": "y"})

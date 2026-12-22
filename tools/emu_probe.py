@@ -527,6 +527,15 @@ def launch(command, home, env, log):
     return int(done.stdout)
 
 
+SETTLE_SECS = 10.0   # how long a started process has to become the emulator
+
+
+def settled(command):
+    """Whether this is a program's own command line: not the shell that starts it, and not the bare name in parentheses
+    that ps shows while a process changes programs."""
+    return not (command.startswith("/bin/sh ") or (command.startswith("(") and command.endswith(")")))
+
+
 def start_emulator(emu, dump, home, port, offscreen=True, idle=None):
     """Starts the emulator, records it in its home and returns the record; with `idle`, a watcher ends it after that
     many seconds unused."""
@@ -537,8 +546,10 @@ def start_emulator(emu, dump, home, port, offscreen=True, idle=None):
         sys.exit(f"an emulator already runs in this home, pid {running['pid']} (stop it with: emu_probe.py stop)")
     pid = launch([emu, "-g", str(port), str(dump)], home, emulator_env(home, offscreen), home / "emulator.log")
     try:
-        record = identity(pid)
-        while record and record["command"].startswith("/bin/sh "):   # the shell has not become the emulator yet
+        record, deadline = identity(pid), time.monotonic() + SETTLE_SECS
+        while record and not settled(record["command"]):
+            if time.monotonic() >= deadline:
+                sys.exit(f"the emulator was still starting after {SETTLE_SECS:g} seconds, as {record['command']}: ended")
             time.sleep(0.02)
             record = identity(pid)
         if record is None:
