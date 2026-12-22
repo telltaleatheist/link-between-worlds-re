@@ -12,6 +12,7 @@ namespace albw {
 
 class Actor;
 class ByamlIter;
+class StageObject;
 struct HeapSafeString;
 namespace display {
 class BchResource;
@@ -165,6 +166,7 @@ struct Object0070C8E0 {
     // bank. A flag past its set reads the next set of the run, up to +0x40's +0x16C (docs/fixes.md).
     bool flagOf(uint32_t id, uint32_t bank) const;
 
+    StageObject* stage = nullptr;   // +0x38: the stage Link is in (stage_object.h)
     MapKind* m40 = nullptr;    // +0x40: the current kind, one of `kinds` (0x004AC03C)
     MapKind kinds[0x40];       // +0x44
     uint32_t m76A4[2] = {};    // +0x76A4: 64 flag bits (both words cleared at 0x004ABB04; +0x76AC is a list)

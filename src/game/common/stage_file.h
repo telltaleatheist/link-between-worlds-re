@@ -1,5 +1,5 @@
-// A stage file (World/Byaml/<stage>_stage.byaml) as the game reads it: its rails, and the numbers and place of an entry
-// of its lists "Objs" and "System" (docs/stages.md, "The game's stage loader").
+// A stage file (World/Byaml/<stage>_stage.byaml) as the game reads it: its rails, and the parts of an entry of its lists
+// "Objs" and "System" (docs/stages.md, "The game's stage loader"). What the entries make is in stage_object.h.
 #ifndef ALBW_GAME_COMMON_STAGE_FILE_H
 #define ALBW_GAME_COMMON_STAGE_FILE_H
 
@@ -10,19 +10,44 @@
 namespace albw {
 
 class ByamlIter;
+struct HeapSafeString;
 
 // 0x0027BA50: an entry's "SRT": its scale, its angles in degrees and its place. False, and nothing written, with no
 // "SRT". Of the nine numbers one that is no float is 0 here (FIX (A), docs/fixes.md: the original gives what its stack
 // held).
 bool readPlace(float scale[3], float rotation[3], float position[3], const ByamlIter& entry);
 
-// The record an entry is made into before its actor is (0x2C4 bytes on the 3DS, cleared by 0x002DFF7C), with the members
-// ported code reads or writes (docs/stages.md, "What the loader does, in order", has the others).
+// The record an entry is made into before its actor is (0x2C4 bytes on the 3DS). A new one is as 0x002DFF7C clears it:
+// zeros, the four halfwords from +0x50 -1 and the scale 1, 1, 1. docs/stages.md, "What the loader does, in order".
 struct Placement {
+    static constexpr int32_t kMostLinks = 0x60;
+    static constexpr int32_t kMostRails = 4;
+
+    // An entry of "LNK": the first number names another entry by its "UNQ".
+    struct Link {
+        int16_t v[3] = {};
+    };
+    // An entry of "RIL": a rail's number (-1 ends the list), and a second number.
+    struct RailUse {
+        int32_t rail = 0;
+        int32_t value = 0;
+    };
+
     // 0x0027ACA4: the entry's "ARG" (thirteen ints and a float), then its "FLG" (four ints), each cut to its member's
     // width. False when a list lacks one or holds another type there: then none of that list's ints are kept.
     bool readNumbers(const ByamlIter& entry);
+    // 0x0027B58C: the entry's "LNK", its first 0x60. A number a link leaves out is the one before it in the same link (0
+    // for the first). False with no "LNK", or at a link that is no list, those before it kept and all of them counted.
+    bool readLinks(const ByamlIter& entry);
+    // 0x0027B680: the entry's "RIL", its first four, ended by a pair of -1 when there is room. False with no "RIL", at an
+    // entry that is no list (the end marked there), or at one with no second number. One with no first number is passed
+    // over, its pair left at 0, 0.
+    bool readRails(const ByamlIter& entry);
 
+    void* profile = nullptr;   // +0x00: the actor's profile
+    float position[3] = {};    // +0x04
+    float scale[3] = {1.0f, 1.0f, 1.0f};   // +0x10
+    uint32_t angles[3] = {};   // +0x1C
     uint16_t arg0 = 0;      // +0x28
     uint16_t arg1 = 0;      // +0x2A
     uint16_t arg2 = 0;      // +0x2C
@@ -41,6 +66,18 @@ struct Placement {
     uint16_t arg11 = 0;     // +0x40
     uint16_t arg12 = 0;     // +0x42
     float arg13 = 0.0f;     // +0x44
+    uint32_t type = 0;      // +0x48: "TYP"
+    uint32_t m4C = 0;       // +0x4C
+    int16_t room = -1;      // +0x50
+    int16_t m52 = -1;       // +0x52
+    int16_t unique = -1;    // +0x54: "UNQ"
+    int16_t serial = -1;    // +0x56: "SER"
+    uint8_t linkCount = 0;  // +0x58
+    uint8_t railCount = 0;  // +0x59
+    Link links[kMostLinks];      // +0x5A: "LNK"
+    RailUse rails[kMostRails];   // +0x29C: "RIL"
+    HeapSafeString* name = nullptr;   // +0x2BC: "NME"
+    uint32_t m2C0 = 0;      // +0x2C0
 };
 
 struct Rail;

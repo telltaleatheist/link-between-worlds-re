@@ -1,0 +1,171 @@
+// A stage as the game holds it: its rooms, the entrances Link comes in by, the scenery laid out in blocks, and its rails
+// (docs/stages.md, "The rooms, entrances and scenery blocks, ported"). The names here follow what the code does with
+// each; the binary has none.
+#ifndef ALBW_GAME_COMMON_STAGE_OBJECT_H
+#define ALBW_GAME_COMMON_STAGE_OBJECT_H
+
+#include <cfloat>
+#include <cstdint>
+
+#include "game/common/stage_file.h"
+#include "game/common/state_mgr.h"
+#include "game/sead/disposer.h"
+#include "game/sead/list.h"
+#include "game/sead/ptr_array.h"
+
+namespace albw {
+
+// 0x006890C8: sead's HeapSafeString built in `block` (0xC bytes on the 3DS) with a copy of `text`, its buffer from `heap`
+// (the current heap when null). A text of more than 0x40000 characters counts as empty.
+HeapSafeString* makeHeapText(void* block, sead::Heap* heap, const sead::SafeString& text);
+
+// A place Link can come into the stage by ("System", "ID" 7; 0x28 bytes on the 3DS, made by 0x00234BEC).
+struct StageEntrance {
+    static constexpr uint32_t k3dsSize = 0x28;
+    float position[3] = {};     // +0x00
+    float position2[3] = {};    // +0x0C: the same place again, set by 0x00276950
+    uint32_t angle = 0;         // +0x18: about the y axis
+    uint16_t arg1 = 0;          // +0x1C: "ARG" 1
+    int16_t room = -1;          // +0x1E: "CLP"
+    int16_t unique = -1;        // +0x20: "UNQ"
+    int16_t link = -1;          // +0x22: the first number of its first "LNK", -1 with none
+    HeapSafeString* name = nullptr;   // +0x24: "NME"
+};
+
+// A block of scenery: grass, bushes, rocks or trees (any other "System" entry; 0x38 bytes on the 3DS). Its "ID" is not
+// kept.
+struct StageBlock {
+    static constexpr uint32_t k3dsSize = 0x38;
+    int32_t unique;       // +0x00: "UNQ"
+    float position[3];    // +0x04
+    float scale[3];       // +0x10
+    uint32_t angles[3];   // +0x1C
+    uint16_t arg0;        // +0x28: "ARG" 0 to 7
+    uint16_t arg1;        // +0x2A
+    uint16_t arg2;        // +0x2C
+    uint16_t arg3;        // +0x2E
+    uint8_t arg4;         // +0x30
+    uint8_t arg5;         // +0x31
+    uint16_t arg6;        // +0x32
+    uint16_t arg7;        // +0x34
+};
+
+struct StageRoom;
+
+// Up to four rooms, the room for them inside (0x1C bytes on the 3DS).
+struct StageRoomList : sead::PtrArray<StageRoom> {
+    static constexpr int32_t kMost = 4;
+    StageRoomList() : sead::PtrArray<StageRoom>() { setBuffer(kMost, buffer); }
+    StageRoomList(const StageRoomList&) = delete;
+    StageRoomList& operator=(const StageRoomList&) = delete;
+
+    void* buffer[kMost] = {};   // +0x0C
+};
+
+// A room of a stage ("System", "ID" 0x1B; 0x50C bytes on the 3DS, vtable 0x006C8914). What neither the constructor nor
+// the file gives is as the heap had it in the original, 0 here.
+struct StageRoom {
+    static constexpr uint32_t k3dsSize = 0x50C;
+    static constexpr int32_t kMostEntrances = 0x40;
+    enum State : int8_t { Sleep, FadeIn, Active, FadeOut, Destroy };
+
+    StageRoom();   // 0x0016ECBC
+    StageRoom(const StageRoom&) = delete;
+    StageRoom& operator=(const StageRoom&) = delete;
+
+    // 0x0016EA5C: the entry's record kept, with its rails and the middle of the room's box.
+    void setUp(const Placement& entry_);
+    // Inlined at 0x0027BE38: the entrance `number` added. The list has no check: the 65th goes over the low half of the
+    // count, so the next are put from that number on, over those there.
+    void addEntrance(int16_t number_);
+
+    // The states' handlers (the table at 0x0069DFFC). FadeIn, Active, FadeOut and Destroy are not ported beyond the
+    // empty ones.
+    void enterSleep();       // 0x0016E898
+    void executeSleep() {}   // 0x0016E7A4
+    void enterFadeIn();      // 0x0016E930
+    void executeFadeIn();    // 0x0016E7AC
+    void enterActive();      // 0x0016E8F8
+    void executeActive() {}  // 0x0016E7A8
+    void enterFadeOut() {}   // 0x0016E9D0
+    void executeFadeOut();   // 0x0016E834
+    void enterDestroy();     // 0x0016E95C
+    void executeDestroy();   // 0x0016E820
+
+    float boxMin[3] = {FLT_MAX, FLT_MAX, FLT_MAX};      // +0x04
+    float boxMax[3] = {-FLT_MAX, -FLT_MAX, -FLT_MAX};   // +0x10
+    Placement entry;               // +0x1C
+    StateMgr<StageRoom> state;     // +0x2E0
+    StageRoomList namedBy;         // +0x304: the rooms whose links name this one
+    StageRoomList neighbors;       // +0x320: the rooms its own links name
+    int16_t entrances[kMostEntrances];   // +0x33C: their numbers, -1 past the last
+    int32_t entranceCount = 0;     // +0x3BC
+    int32_t number = 0;            // +0x3C0
+    float middle[3] = {};          // +0x3C4
+    uint32_t m3D0 = 0;             // +0x3D0
+    Placement::RailUse rails[Placement::kMostRails];   // +0x3D4: the entry's
+    int32_t railCount = 0;         // +0x3F4: those before the first with a number below 0
+    float m3F8 = 0.0f;             // +0x3F8
+    int8_t m3FC = -1;              // +0x3FC
+    int8_t layer = 0;              // +0x3FD: its place among the rooms by height, set by the loader (0x002761A0)
+    uint8_t m3FE = 0;              // +0x3FE
+    uint8_t m3FF = 0;              // +0x3FF
+    sead::ListImpl m400[15];       // +0x400 (0x00689C78)
+    sead::ListImpl m4B4[6];        // +0x4B4 (0x00689C64)
+    int32_t number2 = -1;          // +0x4FC: its number again
+    uint8_t m500 = 0;              // +0x500
+    uint32_t m504 = 0;             // +0x504
+    uint32_t m508 = 0;             // +0x508
+};
+
+// The stage object (0x15B74 bytes on the 3DS, vtable 0x006D79E4), made by 0x004ABA98 for each stage; it goes with its
+// heap.
+class StageObject : public sead::IDisposer {
+public:
+    static constexpr uint32_t k3dsSize = 0x15B74;
+    static constexpr int32_t kMostKept = 0x180;
+    static constexpr int32_t kMostBlocks = 0x200;
+    static constexpr int32_t kEntrances = 0x40;
+    static constexpr int32_t kRooms = 0x40;
+
+    explicit StageObject(uint32_t address3ds);   // 0x00277240
+    ~StageObject() override;                     // 0x0027735C, not ported
+    virtual bool slot08(const void* place);      // 0x002771B4, not ported: keeps the highest place it is given at +0x15B68
+
+    // 0x0027BAFC: an entry of the file's "System" list of the kind `id`, moved by `origin`, added to the current stage (the
+    // object at 0x0070C8E0's): 7 an entrance, 0x1B a room, any other a block of scenery. An entry that lacks what its kind
+    // needs is passed over.
+    static void readSystem(uint16_t id, const ByamlIter& entry, const float origin[3]);
+
+    void setEntrance(int16_t number, const StageEntrance& entrance);   // 0x00276950
+    // 0x002767E8: the room of the entry's number set up, its box standing on the entry's place, as big as its scale.
+    void setRoom(const Placement& entry);
+    void addBlock(StageBlock* block) { blocks.pushBack(block); }   // 0x00276EAC: nothing once there are 0x200
+    // 0x002766D0: each room and the rooms its links name (by their "UNQ") put in each other's lists. A link to 0 or below
+    // ends a room's links, so a room with the "UNQ" 0 cannot be named.
+    void joinRooms();
+
+    sead::PtrArray<Placement> kept{};     // +0x10: the entries that wait for their room
+    void* keptBuffer[kMostKept] = {};     // +0x1C
+    uint32_t m61C[5] = {};                // +0x61C: the pool of records for actors made later (made by the loader)
+    sead::PtrArray<StageBlock> blocks{};  // +0x630
+    void* blockBuffer[kMostBlocks] = {};  // +0x63C
+    StageEntrance entrances[kEntrances];  // +0xE3C
+    StageRoom rooms[kRooms];              // +0x183C
+    int32_t roomCount = 0;                // +0x15B3C: one past the highest room given
+    int16_t room = -1;                    // +0x15B40: the room Link is in
+    int16_t lastRoom = -1;                // +0x15B42: the one before
+    int32_t greatestSerial = 0;           // +0x15B44
+    int32_t greatestUnique = 0;           // +0x15B48
+    StageRails rails;                     // +0x15B4C
+    // +0x15B58: a delegate on this object's slot +0x08 (vtable 0x006F48C0; its call, 0x00684B24, is not ported)
+    struct Watcher {
+        StageObject* object;                                // +0x04
+        bool (StageObject::*method)(const void* place);     // +0x08
+    } watcher;
+    float highest[3] = {};                // +0x15B68: as the heap had it in the original
+};
+
+}  // namespace albw
+
+#endif

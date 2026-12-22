@@ -1,6 +1,7 @@
 """The game's reads of a stage file (World/Byaml/<stage>_stage.byaml): its rails (0x00279BDC, 0x0027A604, 0x0027B0F0), and
-the place and numbers of an entry of its lists (0x0027BA50, 0x0027ACA4), src/game/common/stage_file.cpp (docs/stages.md,
-"The game's stage loader"), against the original in Unicorn after main: every stage file of the player's dump, then
+the place and numbers of an entry of its lists (0x0027BA50, 0x0027ACA4), src/game/common/stage_file.cpp; and the stage
+object with the rooms, entrances and blocks its "System" list makes (src/game/common/stage_object.cpp). docs/stages.md,
+"The game's stage loader". Each against the original in Unicorn after main: every stage file of the player's dump, then
 made-up files for what the player's do not reach (tests/objects/stage_read.py)."""
 import os
 import struct
@@ -222,3 +223,188 @@ def stage_numbers(c):
              for i in range(0, len(paths), STAGES_A_CASE)]
     cases.append((NORMAL, [made(Objs=ENTRIES), 'tnums Objs', 'tnums System', 'tfile none', 'tnums Objs'], None))
     startup_run.run(c, 'stage_numbers', cases, waive=NUMBER_WAIVE, functions=NUMBER_FUNCTIONS)
+
+
+# --- the stage object: its rooms, entrances and blocks ---
+
+SYSTEM_FUNCTIONS = [(0x00277240, 284), (0x0016ECBC, 1152), (0x0065888C, 324), (0x00234BEC, 68), (0x00689C64, 20),
+                    (0x00689C78, 20), (0x0027BAFC, 1052), (0x0027B58C, 244), (0x0027B680, 308), (0x002767E8, 168),
+                    (0x0016EA5C, 492), (0x00276950, 140), (0x00276EAC, 40), (0x002766D0, 280), (0x006890C8, 376)]
+# Dead by the functions' own code, each for the reason given (DATA as above):
+FIVE = 'the count of states is 5 (0x0016EDE0, kept at +0x2E6 by 0x0016EDE8): not 0, odd, and 2 once halved'
+ODD = 'the word is odd, just tested (0x006588C4, 0x00658988), so it is not 0'
+SOME = ('the size is above 0: 0 left at 0x0027B5D0 and 0x0027B6C8, and 0x0056128C gives the 24 bits of a list\'s count '
+        '(0x005612A8) or 0')
+ROOMS_THERE = 'the count of rooms was above this one\'s place (0x002766E4, 0x002767D4), and nothing in the loop writes it'
+COUNTED = ('a text\'s zero is looked for at 0x40000 at most: a place past that ends the loop before (0x00689104, 0x00689174, '
+           '0x006891E8)')
+LENGTH = 'the size is a length of 0 or more and 1 (0x00689190), and the same text counted again gives the same length'
+SYSTEM_WAIVE = (_runs(0x0016F08C, 0x0016F098) + _runs(0x0016F0A0, 0x0016F0D8) + [(0x0027BE64, 'run'), (0x0027BE70, 'run'),
+                 (0x0027BE78, 'run'), (0x0027B67C, 'run')] +                                              # DATA
+                [(0x0016EE58, 'held'), (0x0016EE64, 'held'), (0x0016EE7C, 'held'), (0x0016EEB4, 'held')] +   # FIVE
+                [(0x006588D0, 'held'), (0x00658994, 'held')] +                                               # ODD
+                [(0x0027B5DC, 'failed'), (0x0027B5E4, 'held'), (0x0027B6D4, 'failed'), (0x0027B6DC, 'held')] +   # SOME
+                [(0x0027672C, 'held')] +                                                                     # ROOMS_THERE
+                [(0x00689114, 'failed'), (0x00689184, 'failed'), (0x006891F8, 'failed')] +                   # COUNTED
+                [(0x006891A0, 'failed'), (0x006891A4, 'held'), (0x006891A8, 'held'), (0x006891AC, 'failed'),
+                 (0x00689208, 'held')])                                                                      # LENGTH
+
+STAGE_HEAP = 0x28000
+STAGE, TABLES, EXITS, NAMES = 0x15B84, 0x60, 0x38, 0xCC   # what the stage and each room's three blocks take of a heap
+A_ROOM = TABLES + EXITS + NAMES
+WHOLE = HEAP + STAGE + 64 * A_ROOM   # a heap with room for a stage and nothing more
+BLOCK, TEXT = 0x48, 0x1C             # a block; a text's object, its buffer apart
+ROOM, ENTRANCE, GRASS = 0x1B, 7, 100
+
+
+def system(kind, number, unique, *links, **parts):
+    """An entry of "System"; a key given as `...` is left out."""
+    e = dict({'ID': kind, 'UNQ': unique, 'SRT': SRT, 'ARG': [number, -2, 3, 0x12344, 5, 0x106, 7, 8, 9, 10, 11, 12, 13, 2.5],
+              'FLG': [1, 2, 3, 4], 'LNK': [list(k) if isinstance(k, tuple) else k for k in links], 'RIL': [], 'CLP': 0}, **parts)
+    return {k: v for k, v in e.items() if v is not ...}
+
+
+def room(number, unique, *links, **parts):
+    return system(ROOM, number, unique, *links, **parts)
+
+
+def entrance(number, unique, *links, **parts):
+    return system(ENTRANCE, number, unique, *links, **parts)
+
+
+def stage(entries, room=STAGE_HEAP, new=True, origin=ORIGIN):
+    return [made(System=entries)] + (['jheap %x' % room, 'tstage 2'] if new else []) + ['tsystem ' + origin]
+
+
+def system_cases():
+    out = []
+
+    def case(ops, stop=None):
+        out.append((NORMAL, list(ops), stop))
+
+    paths = stage_paths()
+    for i in range(0, len(paths), 20):
+        ops = []
+        for p in paths[i:i + 20]:
+            ops += ['tfile ' + p, 'jheap %x' % STAGE_HEAP, 'tstage 2', 'tsystem ' + ORIGIN]
+        case(ops)
+    # no "System", an empty one, no list, entries that are no list or have no ID
+    ops = [made(Objs=[]), 'jheap %x' % STAGE_HEAP, 'tstage 2', 'tsystem ' + ORIGIN]
+    for e in ([], 3, [5, None, {'UNQ': 1}, {'ID': 1.0}]):
+        ops += stage(e, new=False)
+    # each kind with a part missing or of another type; the UNQ counted all the same once it is read
+    for kind in (ENTRANCE, ROOM, GRASS):
+        ops += stage([system(kind, 1, 10 + i, **{key: v}) for i, (key, v) in enumerate(
+            (key, v) for key in ('UNQ', 'SRT', 'ARG', 'FLG', 'LNK', 'RIL', 'CLP', 'NME') for v in (..., 3, 1.0, [], [1]))])
+    # kinds past 16 bits and below 0: cut to the low half
+    ops += stage([system(0x10000 + ROOM, 2, 5), system(0x10000 + ENTRANCE, 3, 6), system(-1, 4, 7), system(-0x10000 + ENTRANCE, 5, 8)])
+    # the greatest UNQ: rising, falling, below 0, past 16 bits, an entry's that is then passed over
+    ops += stage([system(GRASS, 0, u) for u in (5, 3, 0x12345, -7)]) + stage([room(0, -7)]) + stage([entrance(0, 0x18001)])
+    ops += stage([system(GRASS, 0, 5), system(GRASS, 1, 9, SRT=...)])
+    case(ops)
+
+    # places and sizes: NaN, zeros, what is too small to keep, what rounds; angles past a turn, NaN, infinite
+    odd = [[NAN] * 9, [-0.0] * 9, [DENORMAL] * 9, [3e38] * 9, [1.1, 0.3, 7.7, 359.9, -720.5, 1e10, 0.1, 1000.3, -5.7],
+           [1e-3, 1e6, 3.3, 1e25, float('inf'), float('-inf'), 1e7, 0.7, 16777217.0], [1.0, 'x', None, 2]]
+    ops = []
+    for o in (ORIGIN, bits(0.0, -0.0, 1e-40), bits(3e38, float('inf'), float('nan'))):
+        ops += stage([system(k, i, i + 1, SRT=v) for k in (ROOM, ENTRANCE, GRASS) for i, v in enumerate(odd)], origin=o)
+    case(ops)
+
+    # links: none, one, 0x5F, 0x60 and more; a link that is no list, one with numbers left out (each the one before it in
+    # the link), cut to 16 bits
+    ops = []
+    for kind in (ROOM, ENTRANCE):
+        ops += stage([system(kind, i, i + 1, *k) for i, k in enumerate(
+            ([], [(3, 4, 5)], [(1, 2, 3)] * 0x5F, [(9, i, -i) for i in range(0x60)], [(9, i, 1) for i in range(0x61)],
+             [(1, 2, 3)] * 300, [(1, 2, 3), 7, (4, 5, 6)], [7], [(1,), (), ('x', 2), (5, 'x', 6), (0x12345, -0x8001, 0xFFFF)]))])
+        ops.append('tparts System')
+    # rails: none to five, a number below 0 among them, entries that are no list or lack a number
+    good = [3, 40]
+    ops += stage([room(i, i + 1, RIL=r) for i, r in enumerate(
+        ([], [good], [good, [0, -1]], [good] * 3, [good] * 4, [good] * 5, [[-1, 5], good], [good, [-2, 5], good, good],
+         [good, good, [-1, -1], good], [good, good, good, [-1, 0]], [good, 5], [5], [[], good], [['x', 3], good, [1.0]],
+         [good, [4]], [[4, 'x'], good], [good] * 3 + [None], ...))]) + ['tparts System']
+    case(ops)
+
+    # neighbors: both ways and one way; more than four named by one room and naming one; itself; a room not there; 0 and
+    # below, which end them; 0x60 links; two rooms with one UNQ (the first is found); rooms left out between; joined again
+    ops = []
+    for e in ([room(0, 10, (11,)), room(1, 11, (10,)), room(2, 12, (10,), (11,))],
+              [room(0, 10, *[(11 + i,) for i in range(6)])] + [room(1 + i, 11 + i) for i in range(6)],
+              [room(0, 10)] + [room(1 + i, 11 + i, (10,)) for i in range(6)],
+              [room(0, 10, (10,), (99,), (11,)), room(1, 11, (0,), (10,)), room(2, 12, (-1,), (10,)), room(3, 13, (0x1000A,))],
+              [room(0, 10, *[(11 + i % 2,) for i in range(0x60)]), room(1, 11), room(2, 12)],
+              [room(0, 0), room(1, 11, (0,)), room(2, 12, (13,)), room(3, 13), room(4, 13)],
+              [room(9, 10, (11,)), room(4, 11, (10,)), room(63, 12, (10,))],
+              [room(0, 10, (11,)), room(0, 12, (11,)), room(1, 11, (12,))]):
+        ops += stage(e) + ['tmeet']
+    case(ops)
+
+    # entrances: every number, one twice, in rooms with no entry of their own, in none, in one past 16 bits; names
+    ops = stage([entrance(i, i + 1, CLP=i % 5) for i in range(64)])
+    ops += stage([entrance(3, 1, CLP=1), entrance(3, 2, CLP=2), entrance(0x10004, 3, CLP=0x10003), entrance(5, 4, CLP=-1),
+                  entrance(6, 5, CLP=-0x8000), entrance(7, 6, CLP=0x8000), entrance(8, 7, CLP=63)])
+    ops += stage([entrance(i, i, NME=n) for i, n in enumerate(('a', 'Name', '', 'b' * 70, None, 'a', 'c' * 300))])
+    # more than 64 in one room: the 65th goes over the count (docs/fixes.md has why it can go no further)
+    for last in (0, 5, 63):
+        many = [entrance(i % 64, i, CLP=2) for i in range(64)] + [entrance(last, 64, CLP=2)]
+        ops += stage(many) + stage(many + [entrance(9 + i, 65 + i, CLP=2) for i in range(4)])
+    case(ops)
+    ops = stage([entrance(63, i, CLP=2) for i in range(65 * 2 + 3)])
+    # 0x200 blocks, and one more: kept in no list
+    grass = [system(GRASS, i, i) for i in range(0x201)]
+    ops += stage(grass[:0x200]) + stage(grass)
+    # read again over a stage
+    ops += stage([room(0, 1, (2,)), room(1, 2), entrance(0, 3), grass[0]]) + stage([room(0, 5), entrance(1, 6)], new=False)
+    case(ops)
+
+    # a room's change of state, with handlers for leaving one that the game's rooms do not have
+    ops = stage([room(0, 1), room(1, 2)])
+    for change in ('0 3 - - 5', '0 0 - - 5', '1 3 c - 5', '1 0 v 0 5', '1 1 0 c 5', '1 2 - v 5', '1 4 - 0 5', '1 3 c - 5', '0 2 n n 5'):
+        ops.append('tstate ' + change)
+    case(ops)
+    for change, stop in (('0 3 - - 5l', 'notported@10beb4'), ('0 3 - - 3', 'notported@10beb4')):
+        case(stage([room(0, 1)]) + ['tstate ' + change], stop)
+
+    # texts of any length: past 0x40000 characters they count as empty
+    ops = ['jheap 180000']
+    for n in (0, 1, 3, 0x40, 0x3FFFF, 0x40000, 0x40001):
+        ops.append('ttext %x %d' % (n, n & 1))
+    case(ops)
+
+    # no object, no stage
+    ops = [made(System=[system(GRASS, 0, 1)]), 'jheap %x' % STAGE_HEAP]
+    case(ops + ['tstage 0', 'tsystem ' + ORIGIN], 'fault@27bb44')
+    case(ops + ['tstage 1', 'tsystem ' + ORIGIN], 'fault@27bb50')
+    # no room for a room's tables, its exits, its names: the first room's, the last's
+    for n in (0, 63):
+        at = HEAP + STAGE + n * A_ROOM
+        case(['jheap %x' % at, 'tstage 2'], 'fault@16ee34')
+        case(['jheap %x' % (at + TABLES), 'tstage 2'], 'fault@16ee70')
+        case(['jheap %x' % (at + TABLES + EXITS), 'tstage 2'], 'fault@10bee4')
+    # for a block; for a name's object (it has none), and its text
+    case(stage([system(GRASS, 0, 1), system(GRASS, 1, 2)], WHOLE + BLOCK), 'fault@27bc68')
+    case(stage([entrance(0, 1, NME='Name')], WHOLE))
+    case(stage([entrance(0, 1, NME='Name')], WHOLE + TEXT), 'fault@6891ac')
+    # an entrance, a room and an entrance's room past the stage's 64, and below 0: ours stops (FIX (A)). Far enough past, the
+    # original faults there itself
+    def past(e, stop):
+        case(stage([e], origin=ORIGIN + ' past'), stop)
+
+    for n in (64, -1, 0x7FFF, -0x8000):
+        past(entrance(n, 1), 'ours@276964')
+    past(room(64, 1), 'ours@276844')
+    past(room(-1, 1), 'ours@276844')
+    past(room(0x7FFF, 1), 'fault@276844')
+    past(room(-0x8000, 1), 'fault@276844')
+    past(entrance(0, 1, CLP=64), 'ours@27be44')
+    past(entrance(0, 1, CLP=0x7FFF), 'fault@27be44')
+    return out
+
+
+@test('stage_system', sources=startup_run.SOURCES + ME)
+def stage_system(c):
+    """0x00277240 and what 0x0027AE98 makes of "System" in every stage file of the player's and in made-up ones: every byte
+    of the stage object, its rooms, entrances, blocks and texts, and of what each room allocates."""
+    startup_run.run(c, 'stage_system', system_cases(), waive=SYSTEM_WAIVE, functions=SYSTEM_FUNCTIONS)

@@ -320,6 +320,8 @@ address	upstream_source	left_out	ours	story
 00270B6C	src/work8/lead/matched_1020/00270B6C.cpp	yes	src/game/graphics/light_ctrl.cpp	ALBW-270
 00270DFC	src/work7/gpt17/func_00270DFC.cpp	yes	src/game/graphics/light_ctrl.cpp	ALBW-270
 00272570	src/work7/ds3/func_00272570_nw.cpp	yes	src/game/graphics/asset_singleton.cpp	ALBW-242
+00276950	src/work8/lead/matched_1020/00276950.cpp	yes	src/game/common/stage_object.cpp	ALBW-311
+00276EAC	src/work7/gpt17/func_00276EAC.cpp	yes	src/game/common/stage_object.cpp	ALBW-311
 00279BDC	src/work7/gpt17/func_00279BDC.cpp	yes	src/game/common/stage_file.cpp	ALBW-309
 0028E3D0	src/work8/lead/matched_1020/0028E3D0.cpp	yes	src/game/player/action_items.cpp	ALBW-232
 0029383C	src/work7/gpt17/func_0029383C.cpp	yes	src/game/app/save_data.cpp	ALBW-299
@@ -1320,6 +1322,7 @@ address	upstream_source	left_out	ours	story
 0065440C	src/work7/gpt22/func_0065440C.cpp	yes	src/game/player/state_machine.cpp	ALBW-224
 00654428	src/work7/gpt22/func_00654428.cpp	yes	src/game/player/state_machine.cpp	ALBW-224
 00654444	src/work7/gpt22/func_00654444.cpp	yes	src/game/player/state_machine.cpp	ALBW-224
+0065888C	src/work8/opus_fam/a1/006563C8.cpp	no	src/game/common/state_mgr.h	ALBW-311
 00663BDC	src/work8/opus_fam/a1/006563C8.cpp	no	src/game/common/state_mgr.h	ALBW-216
 00676328	src/work7/gpt22/probe_00676328_separateload0.cpp	yes	src/game/sdk/os_sync.cpp	ALBW-127
 00676478	src/work7/gpt30/func_00676478_late.cpp	yes	src/game/sdk/os_sync.cpp	ALBW-127
@@ -1370,6 +1373,8 @@ address	upstream_source	left_out	ours	story
 006896BC	src/work8/lead/matched_1020/006896BC.cpp	yes	src/game/sead/safe_string.h	ALBW-271
 00689794	src/work8/lead/matched_1020/00689794.cpp	yes	src/game/sead/safe_string.h	ALBW-272
 00689894	src/work8/nm1/func_00689800.cpp	no	src/game/sead/safe_string.h	ALBW-137
+00689C64	src/work8/opus_tiny/f689C64.cpp	yes	src/game/common/stage_object.h	ALBW-311
+00689C78	src/work8/opus_tiny/f689C78.cpp	yes	src/game/common/stage_object.h	ALBW-311
 0068AE90	src/work7/gpt22/func_0068AE90.cpp	yes	src/game/sead/delegate.h	ALBW-277
 0068AEE0	src/work7/gpt22/func_0068AEE0.cpp	yes	src/game/sead/delegate.h	ALBW-277
 0068AF30	src/work7/gpt22/func_0068AF30.cpp	yes	src/game/sead/delegate.h	ALBW-277

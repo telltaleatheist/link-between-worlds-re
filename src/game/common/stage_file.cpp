@@ -1,4 +1,4 @@
-// A stage file's rails, and the numbers and place of its entries (stage_file.h), decompiled by hand. docs/stages.md,
+// A stage file's rails, and the parts of its entries (stage_file.h), decompiled by hand. docs/stages.md,
 // "The game's stage loader".
 #include "game/common/stage_file.h"
 
@@ -86,6 +86,61 @@ bool Placement::readNumbers(const ByamlIter& entry) {
     offBank = uint8_t(v[1]);
     onFlag = uint16_t(v[2]);
     offFlag = uint16_t(v[3]);
+    return true;
+}
+
+// 0x0027B58C
+bool Placement::readLinks(const ByamlIter& entry) {
+    ByamlIter list;
+    if (!entry.tryGetIterByKey(&list, "LNK"))   // 0x0027B67C
+        return false;
+    int32_t n = list.getSize();
+    if (n > kMostLinks)
+        n = kMostLinks;
+    if (n == 0)
+        return true;
+    linkCount = uint8_t(n);
+    for (int32_t i = 0; i < n; ++i) {
+        ByamlIter part;
+        if (!list.tryGetIterByIndex(&part, i))
+            return false;
+        int32_t v = 0;   // not cleared between the three
+        for (int32_t k = 0; k < 3; ++k) {
+            part.tryGetIntByIndex(&v, k);
+            links[i].v[k] = int16_t(v);
+        }
+    }
+    return true;
+}
+
+// 0x0027B680
+bool Placement::readRails(const ByamlIter& entry) {
+    ByamlIter list;
+    if (!entry.tryGetIterByKey(&list, "RIL"))   // 0x0069E220
+        return false;
+    int32_t n = list.getSize();
+    if (n > kMostRails)
+        n = kMostRails;
+    if (n == 0) {
+        rails[0] = {-1, -1};
+        return true;
+    }
+    railCount = uint8_t(n);
+    for (int32_t i = 0; i < n; ++i) {
+        ByamlIter part;
+        if (!list.tryGetIterByIndex(&part, i)) {
+            rails[i] = {-1, -1};
+            return false;
+        }
+        int32_t rail = 0, value = 0;
+        if (!part.tryGetIntByIndex(&rail, 0))
+            continue;
+        if (!part.tryGetIntByIndex(&value, 1))
+            return false;
+        rails[i] = {rail, value};
+    }
+    if (n < kMostRails)
+        rails[n] = {-1, -1};
     return true;
 }
 

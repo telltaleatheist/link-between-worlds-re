@@ -1,0 +1,236 @@
+// The stage object, its rooms, entrances and blocks of scenery (stage_object.h), decompiled by hand. docs/stages.md, "The
+// rooms, entrances and scenery blocks, ported".
+#include "game/common/stage_object.h"
+
+#include <cstring>
+#include <new>
+
+#include "crt/arm_float.h"
+#include "game/common/byaml_iter.h"
+#include "game/common/not_ported.h"
+#include "game/common/world_objects.h"
+#include "game/crt/float_to_s64.h"
+#include "game/engine/vec_math.h"
+#include "game/message/msg_mgr.h"
+#include "game/sead/heap.h"
+
+namespace albw {
+
+namespace {
+
+constexpr uint16_t kEntranceId = 7;
+constexpr uint16_t kRoomId = 0x1B;
+
+// Degrees to the game's 32-bit angle: by 0x4B360B61 (2^32 / 360), cut to 64 bits, the low word kept.
+uint32_t angleOf(float degrees) { return uint32_t(float_bits_to_s64(albw_f32_bits(degrees * 11930465.0f))); }
+
+}  // namespace
+
+// 0x006890C8
+HeapSafeString* makeHeapText(void* block, sead::Heap* heap, const sead::SafeString& text) {
+    const int32_t length = text.calcLength();
+    const int32_t size = length + 1;
+    char* const buffer = static_cast<char*>(sead::allocFromHeap(uint32_t(size), heap, 4, std::size_t(size)));
+    if (!buffer)   // FIX (A): docs/fixes.md
+        originalFaults(0x006891AC, "no room for a text: its last byte written through null");
+    std::memset(buffer, 0, std::size_t(size));   // 0x001164A8
+    HeapSafeString* const s = new (block) HeapSafeString;
+    s->buffer = buffer;
+    s->size = size;
+    std::memcpy(buffer, text.cstr(), std::size_t(length));   // 0x0010E3C4
+    buffer[length] = '\0';
+    return s;
+}
+
+// 0x0016ECBC
+StageRoom::StageRoom() {
+    for (int16_t& e : entrances)
+        e = -1;
+    state.owner = this;
+    state.allocTables(5, nullptr, nullptr, 0x0016EE34, 0x0016EE70);   // 0x0010BA78, filled from 0x0069E054 and 0x0069E00C
+    state.allocNames(5);   // 0x0010CEE0 with the array's cookie, 0x0010BDF0 for each
+    static const struct {
+        const char* name;
+        void (StageRoom::*enter)();
+        void (StageRoom::*execute)();
+    } kStates[5] = {{"cState_Sleep", &StageRoom::enterSleep, &StageRoom::executeSleep},         // 0x0016F08C
+                    {"cState_FadeIn", &StageRoom::enterFadeIn, &StageRoom::executeFadeIn},      // 0x0016F0A0
+                    {"cState_Active", &StageRoom::enterActive, &StageRoom::executeActive},      // 0x0016F0B0
+                    {"cState_FadeOut", &StageRoom::enterFadeOut, &StageRoom::executeFadeOut},   // 0x0016F0C0
+                    {"cState_Destroy", &StageRoom::enterDestroy, &StageRoom::executeDestroy}};  // 0x0016F0D0
+    for (int32_t i = 0; i < 5; ++i) {
+        state.setStateName(i, sead::SafeString(kStates[i].name), 0x0010BEE4);   // 0x0010BEC4
+        state.enter[i] = kStates[i].enter;
+        state.execute[i] = kStates[i].execute;
+        state.exit[i] = nullptr;
+    }
+    state.changeState(Sleep);   // 0x0065888C
+}
+
+void StageRoom::enterSleep() { m3F8 = 0.0f; }
+void StageRoom::enterFadeIn() { notPorted(0x0016E930); }
+void StageRoom::executeFadeIn() { notPorted(0x0016E7AC); }
+void StageRoom::enterActive() { notPorted(0x0016E8F8); }
+void StageRoom::executeFadeOut() { notPorted(0x0016E834); }
+void StageRoom::enterDestroy() { notPorted(0x0016E95C); }
+void StageRoom::executeDestroy() { notPorted(0x0016E820); }
+
+// 0x0016EA5C
+void StageRoom::setUp(const Placement& entry_) {
+    entry = entry_;
+    number = int16_t(entry_.arg0);
+    number2 = number;
+    railCount = 0;
+    for (int32_t i = 0; i < Placement::kMostRails; ++i)
+        rails[i] = entry_.rails[i];
+    while (railCount < Placement::kMostRails && rails[railCount].rail >= 0)
+        ++railCount;
+    for (int32_t i = 0; i < 3; ++i)
+        middle[i] = albw_f32_canon((boxMin[i] + boxMax[i]) * 0.5f);
+}
+
+void StageRoom::addEntrance(int16_t number_) {
+    const int32_t at = entranceCount;
+    entranceCount = at + 1;
+    if (at < kMostEntrances)
+        entrances[at] = number_;
+    else   // the halfword past the list is the count's low one; a stage's numbers are below 0x40, so it comes no further
+        entranceCount = int32_t((uint32_t(entranceCount) & 0xFFFF0000u) | uint16_t(number_));
+}
+
+// 0x00277240
+StageObject::StageObject(uint32_t address3ds)
+    : sead::IDisposer(nullptr, HeapNullOption::CurrentHeap, address3ds), watcher{this, &StageObject::slot08} {
+    kept.setBuffer(kMostKept, keptBuffer);
+    blocks.setBuffer(kMostBlocks, blockBuffer);
+}
+
+StageObject::~StageObject() { notPorted(0x0027735C); }
+bool StageObject::slot08(const void*) { notPorted(0x002771B4); }
+
+// 0x00276950
+void StageObject::setEntrance(int16_t number, const StageEntrance& entrance) {
+    if (number < 0 || number >= kEntrances)   // FIX (A): docs/fixes.md
+        originalFaults(0x00276964, "an entrance's number past the stage's 64: the original writes over what is beside them");
+    StageEntrance& to = entrances[number];
+    to = entrance;
+    std::memcpy(to.position2, entrance.position, sizeof to.position2);
+}
+
+// 0x002767E8
+void StageObject::setRoom(const Placement& entry) {
+    const int16_t number = int16_t(entry.arg0);
+    if (number < 0 || number >= kRooms)   // FIX (A): docs/fixes.md
+        originalFaults(0x00276844, "a room's number past the stage's 64: the original writes over what is beside them");
+    StageRoom& r = rooms[number];
+    const float halfX = entry.scale[0] * 0.5f, halfY = entry.scale[1] * 0.5f, halfZ = entry.scale[2] * 0.5f;
+    const float middleY = entry.position[1] + halfY;
+    r.boxMin[0] = albw_f32_canon(entry.position[0] - halfX);
+    r.boxMin[1] = albw_f32_canon(middleY - halfY);
+    r.boxMin[2] = albw_f32_canon(entry.position[2] - halfZ);
+    r.boxMax[0] = albw_f32_canon(entry.position[0] + halfX);
+    r.boxMax[1] = albw_f32_canon(middleY + halfY);
+    r.boxMax[2] = albw_f32_canon(entry.position[2] + halfZ);
+    r.setUp(entry);
+    if (roomCount <= number)
+        roomCount = number + 1;
+}
+
+// 0x002766D0
+void StageObject::joinRooms() {
+    for (int32_t i = 0; i < roomCount; ++i) {
+        StageRoom& r = rooms[i];
+        for (const Placement::Link& link : r.entry.links) {
+            const int16_t to = link.v[0];
+            if (to <= 0)
+                break;
+            for (int32_t k = 0; k < roomCount; ++k) {
+                if (k == i || rooms[k].entry.unique != to)
+                    continue;
+                r.neighbors.pushBack(&rooms[k]);
+                rooms[k].namedBy.pushBack(&r);
+                break;
+            }
+        }
+    }
+}
+
+// 0x0027BAFC
+void StageObject::readSystem(uint16_t id, const ByamlIter& entry, const float origin[3]) {
+    int32_t unique = 0;
+    if (!entry.tryGetIntByKey(&unique, "UNQ"))   // 0x0027BE64
+        return;
+    if (!Object0070C8E0::sInstance)   // FIX (A): docs/fixes.md
+        originalFaults(0x0027BB44, "no object at 0x0070C8E0");
+    StageObject* const stage = Object0070C8E0::sInstance->stage;
+    if (!stage)   // FIX (A): docs/fixes.md
+        originalFaults(0x0027BB50, "no stage object: its greatest UNQ read through null");
+    if (stage->greatestUnique <= unique)
+        stage->greatestUnique = unique;
+    float scale[3], rotation[3], position[3];
+    if (!readPlace(scale, rotation, position, entry))
+        return;
+    vec3_add(position, position, origin);
+    for (float& p : position)
+        p = albw_f32_canon(p);
+
+    Placement record;
+    if (id == kEntranceId) {
+        if (!record.readNumbers(entry))
+            return;
+        record.readLinks(entry);
+        int32_t room = 0;
+        if (!entry.tryGetIntByKey(&room, "CLP"))   // 0x0027BE70
+            return;
+        const int16_t number = int16_t(record.arg0);
+        StageEntrance e;
+        std::memcpy(e.position, position, sizeof position);
+        e.angle = angleOf(rotation[1]);
+        e.arg1 = record.arg1;
+        e.room = int16_t(room);
+        e.unique = int16_t(unique);
+        e.link = record.linkCount ? record.links[0].v[0] : int16_t(-1);
+        const char* name = nullptr;
+        if (entry.tryGetStringByKey(&name, "NME"))   // 0x0027BE78
+            if (void* block = sead::allocFromCurrentHeap(HeapSafeString::k3dsSize, sizeof(HeapSafeString)))
+                e.name = makeHeapText(block, nullptr, sead::SafeString(name));
+        stage->setEntrance(number, e);
+        if (e.room < 0)
+            return;
+        if (e.room >= kRooms)   // FIX (A): docs/fixes.md
+            originalFaults(0x0027BE44, "an entrance of a room past the stage's 64: a count past the object's end read");
+        stage->rooms[e.room].addEntrance(number);
+        return;
+    }
+    if (id == kRoomId) {
+        std::memcpy(record.position, position, sizeof position);
+        std::memcpy(record.scale, scale, sizeof scale);
+        record.unique = int16_t(unique);
+        if (!record.readNumbers(entry) || !record.readRails(entry))
+            return;
+        record.readLinks(entry);
+        stage->setRoom(record);
+        return;
+    }
+    if (!record.readNumbers(entry))
+        return;
+    StageBlock* const block = game_new<StageBlock>();
+    if (!block)   // FIX (A): docs/fixes.md
+        originalFaults(0x0027BC68, "no room for a block of scenery: its numbers written through null");
+    block->unique = unique;
+    std::memcpy(block->position, position, sizeof position);
+    std::memcpy(block->scale, scale, sizeof scale);
+    for (int32_t i = 0; i < 3; ++i)
+        block->angles[i] = angleOf(rotation[i]);
+    block->arg0 = record.arg0;
+    block->arg1 = record.arg1;
+    block->arg2 = record.arg2;
+    block->arg3 = record.arg3;
+    block->arg4 = record.arg4;
+    block->arg5 = record.arg5;
+    block->arg6 = record.arg6;
+    block->arg7 = record.arg7;
+    stage->addBlock(block);
+}
+
+}  // namespace albw

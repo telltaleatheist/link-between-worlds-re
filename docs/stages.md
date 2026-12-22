@@ -1,7 +1,7 @@
 # Stage files, course files and the Maiamai (ALBW-82)
 
-What the stage and course files hold, how the program reads them (stages: `src/game/common/stage_file.cpp`, tests `stage_rails` and
-`stage_numbers`; courses: `src/game/common/map_course.cpp`, test `course_read`; both the game's own readers), and what was traced to the game's code. Everything about positions and flag ids of the game's objects is data from the player's copy: it is read at run time and is **not** written here (counts only).
+What the stage and course files hold, how the program reads them (stages: `src/game/common/stage_file.cpp` and `stage_object.cpp`, tests `stage_rails`,
+`stage_numbers` and `stage_system`; courses: `src/game/common/map_course.cpp`, test `course_read`; both the game's own readers), and what was traced to the game's code. Everything about positions and flag ids of the game's objects is data from the player's copy: it is read at run time and is **not** written here (counts only).
 
 ## Where they are and what shape
 
@@ -200,6 +200,41 @@ always there and always empty). So the only links between points are those the g
 the block it names; `stage_numbers` compares an entry's nine floats and the record's bytes +0x28 to +0x48 for every entry of `Objs` and `System`, and that nothing beside them is written. The ways that fault on the original stop ours
 (docs/fixes.md).
 
+### The rooms, entrances and scenery blocks, ported
+
+`src/game/common/stage_object.cpp` has L2's functions (the entry's links and rails, `0x0027B58C` and `0x0027B680`, are `Placement::readLinks` and `readRails` in `stage_file.cpp`), and with them `0x006890C8`, listed under L8: a text object made with a
+copy of a text. A normal stage needs it: `0x0027BE04` calls it for each entrance with an `NME`, and 24 of the player's have one. `StageObject::readSystem` (`0x0027BAFC`) takes one `System` entry:
+
+- **`ID` 0x1B, a room**, needs its `UNQ`, `SRT`, `ARG`, `FLG` and `RIL`. `ARG`'s first number is the room's. Its box stands on the entry's place: half its scale to each side, all of its height upward (`0x002767E8`).
+- **`ID` 7, an entrance**, needs `UNQ`, `SRT`, `ARG`, `FLG` and `CLP`, its room. It turns by the second angle only. Its number goes into its room's list too.
+- **Any other `ID`** is a block of scenery, needing `UNQ`, `SRT`, `ARG` and `FLG`. The `ID` itself is not kept.
+- **Neighbors** (`0x002766D0`): a room's links name other rooms by their `UNQ`. Each room keeps two lists of four: the rooms it names, and the rooms that name it. The link need not go both ways.
+- **A room's states** (the table at `0x0069DFFC`, the names in the code): `cState_Sleep`, `cState_FadeIn`, `cState_Active`, `cState_FadeOut`, `cState_Destroy`. A new room sleeps. The handlers of the others are L8's.
+
+The player's 295 files have 523 rooms (26 at most in a stage; 42 stages have more than one), 1,357 entrances (50 at most in a stage, the numbers 0 to 63) and 4,612 blocks (291 at most). 54 rooms name neighbors, 72 in all and never more than four;
+10 of those are named back. What the lists do when a file has more than fit:
+
+| list | holds | one more | the player's most |
+|---|---|---|---|
+| a stage's rooms | 64 | written past the object's end from `0x00276844` on; a number below 0, over the entrances before them. Ours stops | number 25 |
+| a stage's entrances | 64 | written over the rooms (`0x00276964`); below 0, over the end of the list of blocks. Ours stops | number 63 |
+| a stage's blocks | 0x200 | made, and put in no list (`0x00276EAC`). Kept | 291 |
+| a room's entrances | 64 | **the 65th goes over the count of them** (`0x0027BE54`): the count becomes that entrance's number, and the next go in from there, over those already there. Kept | 22 |
+| a room's neighbors, and the rooms naming it | 4 | dropped (`0x00276774`, `0x00276798`). Kept | 4, 3 |
+| an entry's links | 0x60 | not read (`0x0027B5C8`). Kept | 4 of a room, 1 of an entrance |
+| a room's rails | 4 | not read (`0x0027B6BC`). Kept | 1 |
+
+- An entrance in a room of 64 or more takes the count of entrances from past the object's end (`0x0027BE44`), whatever is there, and adds to it. Ours stops. One in a room below 0 is in no room's list.
+- **Numbers are cut to 16 bits**: the room 0x10003 is the room 3.
+- **A link to 0 or below ends a room's links** (`0x00276718`), so a room whose `UNQ` is 0 cannot be named, and what comes after such a link is not looked at.
+- Two entrances with one number: the later one is kept (`0x00276950`), and both are in their rooms' lists. Two of the player's stages have such a pair.
+- A link with fewer than three numbers repeats the last one it has (`0x0027B614` to `0x0027B668`). A rail entry with no first number is left at 0, 0, which reads as the rail 0 (`0x0027B720`).
+- An entry's `UNQ` counts for the stage's greatest even when the entry is then passed over (`0x0027BB5C`).
+
+**Test**: `stage_system` runs the original's own loop over `System` (`0x0027AE98` up to `0x0027AF50`, its join of the rooms included) on every stage file of the player's and on made-up ones, on a stage object made by `0x00277240`, and compares every byte of the
+object, of what each of its 64 rooms allocates, and of the blocks and texts. The machine's change of state (`0x0065888C`) is also run between states whose enter handlers are ported, with handlers for leaving one that the game's rooms do not have,
+and the links and rails of made-up entries are read into a record by themselves, for what a room passed over does not show.
+
 ### The stories proposed
 
 In porting order, 8 KB or less each, but for L3: one function of 9,148 bytes that only fills a table. L1 to L4 read the file; L5 to L8 make the actors, light, cameras and rooms, L8 being the loader itself; L9 and L10 are what comes before it. "Ran" is what the traces saw of it.
@@ -207,7 +242,7 @@ In porting order, 8 KB or less each, but for L3: one function of 9,148 bytes tha
 | story | what it is | bytes | fns | ran | entries | for players | the test that reaches it | needs |
 |---|---|---|---|---|---|---|---|---|
 | L1 (ported) | A stage file's rails and an entry's numbers | 3,524 | 6 | 3,480 | `0x0027A604`, `0x0027B0F0`, `0x0027ACA4`, `0x0027BA50` | the paths that platforms, guards and cameras follow; where each thing stands, how big, turned which way | a new op beside `course_read`'s (tests/objects/course_read.py): each function called on every stage file of the player's copy and on made-up ones, the lists compared byte for byte |  |
-| L2 | Rooms, entrances and scenery blocks | 4,592 | 14 | 4,592 | `0x0016ECBC`, `0x0027BAFC`, `0x0016EA5C`, `0x0065888C` | the rooms of a stage, the doors Link comes in by, and the grass, bushes, rocks and trees laid out by the block | the same op over every `System` entry, the whole stage object (0x15B74 bytes) compared | L1 |
+| L2 (ported, with `0x006890C8` of L8) | Rooms, entrances and scenery blocks | 4,592 | 14 | 4,592 | `0x0016ECBC`, `0x0027BAFC`, `0x0016EA5C`, `0x0065888C` | the rooms of a stage, the doors Link comes in by, and the grass, bushes, rocks and trees laid out by the block | the same op over every `System` entry, the whole stage object (0x15B74 bytes) compared | L1 |
 | L3 (ported, ALBW-310) | Which actor an entry is | 9,244 | 2 | 9,244 | `0x003C5604`, `0x003C79C0` | every enemy and object in a file gets its class and name; heart pieces and Maiamai can be told by name | every number of 16 bits through `0x003C79C0` and every row through `0x003C5604`. Rows generated from the player's code.bin, as the actors' names are |  |
 | L4 | Whether an entry is there now | 3,636 | 13 | 3,624 | `0x00279C14`, `0x0027AE98`, `0x004C43E0`, `0x00547578` | what is hidden, taken or not yet open stays away; the rest is lined up to be made | `0x0027AE98` on every stage with flags and state rows drawn, the kept list and the queue compared | L1, L2, L3 |
 | L5 | The queue that makes the actors | 4,084 | 8 | 3,804 | `0x004C5100`, `0x004C4884`, `0x001E5884`, `0x004C4AF4` | enemies, chests and people come into being, a few a frame during a scene | the queue filled by L4, with made-up profiles whose maker both sides answer; then with the first ported actor | L4 |
