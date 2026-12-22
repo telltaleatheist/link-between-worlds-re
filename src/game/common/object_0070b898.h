@@ -88,6 +88,10 @@ public:
     // 0x00503CA4: archive `index` (Lyt_<name>.arc under "/Archive") loaded with the factory, in `heap` when given, and
     // put in the ring; an empty name takes Lyt_Common's resource.
     void loadArchive(int32_t index, sead::Heap* heap);
+    // 0x00503970: archive `index` let go: out of the ring, its slot emptied; the resource itself stays with its heap. Nothing
+    // for 2, Lyt_Common's, or an empty slot; 0x11 or more reads and empties the first slot. FIX (A): for those the original
+    // also writes a zero past the ring's entries, which ours leaves out; and with no object it reads through null.
+    static void dropArchive(Object70B898* self, uint32_t index);
     // What setUp calls for Lyt_Common (loadArchive): the tests cut it.
     static void (*sLoadArchive)(Object70B898&, int32_t, sead::Heap*);
 

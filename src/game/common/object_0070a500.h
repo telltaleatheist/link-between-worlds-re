@@ -47,6 +47,7 @@ struct WordSet {
     static constexpr uint32_t k3dsSize = 0x10;
     // 0x004A2704 (0x004A6D24): `count` words from `heap`, cleared (0x001164F4).
     WordSet(uint32_t vtable_, const void* owner_, sead::Heap* heap, int32_t count_);
+    void clear(int32_t i);   // 0x004A26B0: word `i` made 0; every one for an `i` below 0
 
     uint32_t vtable;            // +0x00
     int32_t count;              // +0x04
@@ -167,6 +168,10 @@ public:
 
     // Inlined in 0x004C8E10, after the disposer.
     Object70A500(sead::Heap* disposerHeap, uint32_t address3ds);
+
+    // 0x004C90A4, as the world's scene ends: the first pool's words cleared (0x004A26A8). FIX (A): with no singleton, pool
+    // or words the original reads through null.
+    static void leave(Object70A500* self);
 
     // 0x004A7528, from the render task's calc: the first pool's counters stepped when it has them (0x004A3B14). FIX (A):
     // with no singleton or no pool the original reads through null.

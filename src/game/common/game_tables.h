@@ -59,6 +59,15 @@ struct FileRoomRow {
 };
 constexpr int32_t kFileRooms = 27;
 
+// An area of the field's map (0x18 bytes at 0x0070C4C8): the square it is on, or the first of its four when it is wide.
+struct MapArea {
+    uint8_t row;       // +0x0C
+    uint8_t column;    // +0x0D
+    uint8_t wide;      // +0x0E
+    uint8_t apart;     // +0x0F: on no square
+};
+constexpr int32_t kMapAreas = 0x28;
+
 // How many places the stage files' IDs have (the tables at 0x0069E248 and 0x0070C998).
 constexpr int32_t kEntryPlaces = 570;
 
@@ -153,6 +162,8 @@ struct GameTables {
     // The rooms shown behind the file select: the rows' flags from code.bin, their rooms as the static initializer
     // 0x005CAAD4 writes them.
     FileRoomRow fileRooms[kFileRooms];
+    // The field's areas, which 0x001B9688 lays over the squares of its map.
+    MapArea mapAreas[kMapAreas];
 };
 
 // Fills the tables from the player's code.bin (the code segment mapped at 0x00100000); false if it is too short.

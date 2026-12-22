@@ -9,6 +9,11 @@
 
 namespace objtest {
 
+class BlockImage;
+
+// The camera there is and what it made, and what the top camera set was given.
+void playCameraImage(BlockImage& img);
+
 // Runs `text` when it is one of play_camera_read.py's operations; false when it is not.
 bool playCameraOp(const std::string& text, std::string& answer, std::string& blocks, std::vector<const sead::Heap*>& heaps);
 

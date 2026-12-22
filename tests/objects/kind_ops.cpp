@@ -19,6 +19,7 @@
 #include "game/sead/heap.h"
 #include "quiet_actor.h"
 #include "render_ops.h"
+#include "renew.h"
 
 namespace objtest {
 
@@ -263,7 +264,7 @@ bool kindOp(const std::string& text, sead::Heap* root, std::string& answer, std:
             return true;
         }
         albw::Object00709DF8Part14* const part = albw::Object00709DF8::sInstance ? gGame.m14 : nullptr;
-        gGame = albw::Object00709DF8();
+        objtest::renew(gGame);
         gGame.m14 = part;
         gGame.room.kind = int8_t(x(0));
         gGame.room.number = int32_t(x(1));

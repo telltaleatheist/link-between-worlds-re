@@ -36,6 +36,11 @@
                      textures), the file and the system's table
   'eunset i r b'     made up (the set-up marks every shader): resource r's shader i with its mark (+0x0C)
                      cleared, and with b its binary a block of 0x40 bytes of the heap, which the release gives back
+  'eleave n a b [h]' 0x002E4324 on a made-up holder over that system: n effect heaps, the first two with a sead heap where a and b
+                     say; h 0 no holder, 2 no system, 3 no table of effect heaps. Each one's sead heap (1 one, 0 none) and the
+                     system's words for the first two resources after
+  'eremove id h [x]' 0x003F7C78: that resource let go of, the effect heap given (h 1) or its own used (h 0); with x the
+                     system's table (1) or the resource's own heap (2) null
 
 Before 'esys' the stack below the call is cleared, and at each call of 0x003F35A8 its object (on the stack, r0): the
 original copies 0x60 bytes of a stack object of which 0x003F35A8 sets only some (docs/effects.md), and ours has zeros
@@ -47,9 +52,9 @@ import arm_original
 import block_compare
 import startup_sound
 
-OPS = ('eheap', 'efill', 'ecfg', 'esys', 'eredo', 'eword', 'erec', 'esine', 'ehold', 'emake', 'egpu', 'evram', 'efile', 'eres', 'eunset')
+OPS = ('eheap', 'efill', 'ecfg', 'esys', 'eredo', 'eword', 'erec', 'esine', 'ehold', 'emake', 'egpu', 'evram', 'efile', 'eres', 'eunset', 'eleave', 'eremove')
 AT = arm_original.HEAP + 0x70000
-ADAPTER, CFG, OPTION = AT, AT + 0x20, AT + 0x60
+ADAPTER, CFG, OPTION, LEFT = AT, AT + 0x20, AT + 0x60, AT + 0x200
 ADAPTER_VT, CFG_VT, SYSTEM_VT = 0x006D1A70, 0x006EFE5C, 0x006EFE74
 MAKE, SET_WORD, RELEASE = 0x003F8600, 0x003F8500, 0x003F3600
 SET_UP_RENDERER = 0x003F3854
@@ -62,7 +67,7 @@ SINE, SINE_SIZE = 0x006BE07C, 257 * 16
 GLOBALS = [(0x00716270, 4), (0x00716288, 4), (0x007162C0, 4), (0x00716454, 8)]
 HOLDER, MAKE_HOLDER, SET_UP_HOLDER, HOLDER_START = 0x0070A518, 0x002E38E0, 0x002E2F78, 0x002E32DC
 MAKE_RECORD = 0x003F35A8
-ENTRY_RESOURCE = 0x003F7CC4
+ENTRY_RESOURCE, LEAVE_HOLDER, REMOVE = 0x003F7CC4, 0x002E4324, 0x003F7C78
 FRAMEWORK = 0x00714FA8
 
 
@@ -173,6 +178,21 @@ class EffectOps:
                 self.resource_blocks[r] |= self._used() - before
                 o.put(shader + 4, got)
             return '%x' % got, [self.heap], False
+        if kind == 'eremove':
+            if words[2:] == [1]:
+                o.put(self.system + 0xC, 0)
+            elif words[2:] == [2]:
+                o.put(o.u32(o.u32(self.system + 0xC) + 4 * words[0]) + 0x1C, 0)
+            o.call(REMOVE, [self.system, ADAPTER if words[1] else 0, words[0]])
+            return '%x' % o.u32(o.u32(self.system + 0xC) + 4 * words[0]), [self.heap], False
+        if kind == 'eleave':
+            n, a, b, how = (words + [1])[:4]
+            o.o.write(LEFT, bytes(0x100) + struct.pack('<4I', ADAPTER_VT, self.heap if a else 0, ADAPTER_VT, self.heap if b else 0))
+            o.put(LEFT + 0x10, 0 if how == 2 else self.system)
+            o.o.write(LEFT + 0x2C, struct.pack('<2I', n, 0 if how == 3 else LEFT + 0x100))
+            o.call(LEAVE_HOLDER, [LEFT if how else 0])
+            table = o.u32(self.system + 0xC)
+            return '%x %x %x %x' % (o.u32(LEFT + 0x104) != 0, o.u32(LEFT + 0x10C) != 0, o.u32(table), o.u32(table + 4)), [self.heap], False
         if kind == 'eheap':
             tm = self._tm()
             heap = o.call(0x0010B954, [words[0], self.name, o.u32(tm + 0x74), 1, 0])

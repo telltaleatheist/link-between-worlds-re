@@ -9,6 +9,10 @@
 #include "game/sead/framework.h"
 #include "game/sead/heap.h"
 
+namespace sead {
+class TaskBase;
+}
+
 namespace objtest {
 
 // Runs the operation `text` when it is one of startup_render.py's: returns true, with its answer, the blocks line and
@@ -31,6 +35,8 @@ void clearDrawerRows(albw::Object70B800& ui);
 
 // The heap 'rtask' made last, null before any.
 sead::Heap* renderHeap();
+// The task 'rtask' made last, null before any.
+sead::TaskBase* renderTask();
 
 }  // namespace objtest
 

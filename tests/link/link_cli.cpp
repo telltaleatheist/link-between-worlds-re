@@ -1516,6 +1516,8 @@ IDisposer::IDisposer(Heap* heap, HeapNullOption option, uint32_t address3ds_)
     : disposerHeap(heap), listNode(this), objectAddress3ds(address3ds_), destructed_(false) {
     g_world->tag("disposer", {g_world->name(this), g_world->name(heap), World::hex(uint32_t(option))});
 }
+IDisposer::IDisposer(uint32_t address3ds_)   // of an object made here, in no heap
+    : disposerHeap(nullptr), listNode(this), objectAddress3ds(address3ds_), destructed_(false) {}
 IDisposer::~IDisposer() {}
 }  // namespace sead
 

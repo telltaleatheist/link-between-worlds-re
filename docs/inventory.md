@@ -81,7 +81,7 @@ Caveats: labels follow a function's own evidence or its neighbors', so a wrong d
 
 ## What we have ported
 
-From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **5269 functions, 752.86 KB of 5704 KB (13.20%); 213 functions, 24.81 KB replaced; 4926.6 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
+From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **5309 functions, 759.01 KB of 5704 KB (13.31%); 213 functions, 24.81 KB replaced; 4920.4 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
 
 **The rule:** a story that ports a function fills `docs/ported.tsv` in the same commit (address, `full`, where, the ledger test names, story) and runs `python3 tools/port_progress.py --fill`. Full means every branch is reproduced and checked; one branch, one table or one piece of a function is `partial` with what is missing. Our platform code that does an SDK function's job differently is `replacement`: counted apart as replaced, never as ported, and not as work left. A check-in's size is the KB of the story's `full` rows (`tools/port_progress.py --stories`).
 
@@ -234,7 +234,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-328 | 14 | 5.11 |
 | ALBW-332 | 15 | 7.98 |
 | ALBW-333 | 26 | 6.45 |
-| ALBW-334 | 8 | 0.73 |
+| ALBW-334 | 9 | 0.78 |
 | ALBW-335 | 10 | 0.55 |
 | ALBW-337 | 77 | 11.82 |
 | ALBW-341 | 20 | 2.11 |
@@ -251,6 +251,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-354 | 20 | 3.61 |
 | ALBW-355 | 23 | 7.54 |
 | ALBW-356 | 49 | 7.40 |
+| ALBW-358 | 39 | 6.10 |
 | ALBW-361 | 3 | 0.73 |
 | ALBW-363 | 33 | 5.86 |
 | ALBW-364 | 17 | 3.36 |
@@ -328,12 +329,11 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `004AD1F4` | src/game/common/world_objects.cpp albw::Object0070C8E0::visitFloor | decompiled by hand from the machine code; against the original in Unicorn after main: rings of 0 to 8 places from every start, and ones that hold more than they can; what follows the call of 0x004ACBA0 (0x004AD498 to 0x004AD4C4, the oldest floor taken out) is ported and not run: the call is not ported and stops by name |
 | `00455170` | src/game/common/room_exit.cpp albw::mapLeavesOut | only which rooms the mark stays still in (0x0045518C to 0x0045520C); the copy of Link's place and the rest of the step are not ported |
 | `00372798` | src/game/common/room_exit.cpp albw::rupeeRushRoom | only the room it sends Link to (0x0037282C to 0x0037289C); the rest of the man's step is not ported |
-| `0012E7BC` | src/game/common/object_0070b800.cpp Object70B800::dropLoadIcon | by hand from the disassembly; stops where the icon's archive is let go of (0x00503970, not ported), after the icon is forgotten |
 | `00150E40` | src/game/actor/actor.cpp albw::Actor006F64F4::Actor006F64F4 | decompiled by hand from the machine code; against the original in Unicorn after main, with an actor made alone: every byte of it, the lists it is in and the heaps; the part its effects' links are followed by (0x00151044 to 0x00151068, for a kind an effects' file names) is not ported |
 | `00352A28` | src/game/actor/actor.cpp albw::ActorEffects::~ActorEffects | decompiled by hand from the machine code; against the original in Unicorn after main: one that holds no effect; with one it stops by name (0x00352A48) |
 | `002C40E4` | src/game/actor/actor.cpp albw::Actor006F64F4::startEffects | decompiled by hand from the machine code; against the original in Unicorn after main: one that has no effect to start: it has one already, or its kind has no name for them; starting them (0x003529A0) stops by name |
 | `00581850` | src/game/actor/actor.cpp albw::Actor006F64F4::Actor006F64F4 | decompiled by hand from the machine code; against the original in Unicorn after main: the effects' files looked through where there are none; the first file there is stops by name (0x0058187C) |
-| `004AB348` | src/game/collision/collision_mgr.h albw::CollisionMgr | decompiled by hand from the machine code; against the original in Unicorn after main: what the actors use of it: every list made empty, and its first words; the rest of it (the stages' collision files) is not ported |
+| `004AB348` | src/game/collision/collision_mgr.h albw::CollisionMgr | decompiled by hand from the machine code; against the original in Unicorn after main: every list made empty, and its first words; the loader of the stages' collision files (0x004AB3EC) is not ported: a stop, answered on both sides |
 | `004C62C4` | src/game/app/streetpass.cpp albw::CecBox::deleteSent | with no message waiting to be sent, which is all ours ever has; with one it stops at its read (0x004C5DA8, not ported) |
 | `0032259C` | src/game/app/app_framework.cpp AppFramework::showFrame | ported but for what POWER does (0x00322690 to 0x003226FC), which stops at its first call, 0x0010173C |
 | `00322944` | src/game/app/app_framework.cpp AppFramework::answerHome | HOME refused; the HOME menu (from 0x00322A08) stops at its first call, 0x0010173C |

@@ -24,13 +24,10 @@ struct TitleLogoNode;
 struct UiNode4B9A10;
 struct UiNode6F4070;
 struct UiNode6F400C;
-namespace effect {
-class EffectHolder;
-}
 
 // A scene with the game's world in it (vtable 0x006D1DB4, 0xBC bytes; its other constructor, 0x001E31E8, is the main
 // game's and is not ported).
-class SceneTask1E3228 : public SceneTask25D9E8 {
+class SceneTask1E3228 : public SceneTask25D9E8, public Object00709DF8Part14 {
 public:
     SceneTask1E3228(const sead::TaskFactoryArg& arg, const char* name_, uint32_t address3ds);   // 0x001E3228
     // 0x001E316C: what the base's prepare does, but for the scene's own part, which the world's making calls (makeScene).
@@ -38,7 +35,7 @@ public:
     void enterScene() override;   // 0x001E3134: the engine's +0x20, the framework's +0x18B and the second display mode set
     void calcScene() override;    // 0x001E30D0: the world's frame
     void exitScene() override;    // 0x001E30E0: the world left, the render singleton's second pool and the effects let go
-    virtual void makeScene() {}   // +0x6C (0x001E3168): the scene's own prepare
+    void makeScene() override {}   // +0x6C (0x001E3168): the scene's own prepare
 };
 
 // The 3D logo (0x198 bytes, made by 0x0025FCB4): a model with three states of its own. Its code is not ported.
@@ -113,9 +110,9 @@ public:
     UiNode6F400C* backdrop = nullptr;   // +0x2C: Mn_TitleB
 };
 
-// "TaskFileSelect" (vtable 0x006DAA14, 0x158 bytes). Its +0xE0, +0x138 and +0x13C are the base Object00709DF8Part14's,
-// as the world reads them through its current scene; the base's own +0xF4 is another scene's and stays null here.
-class TaskFileSelect : public SceneTask1E3228, public Object00709DF8Part14 {
+// "TaskFileSelect" (vtable 0x006DAA14, 0x158 bytes). Its +0xE0, +0x138 and +0x13C are those of
+// Object00709DF8Part14, as the world reads them through its current scene; that one's +0xF4 is another scene's and stays null here.
+class TaskFileSelect : public SceneTask1E3228 {
 public:
     static constexpr uint32_t k3dsSize = 0x158;
     enum State : int8_t { Standby, TriForce, Wait, LogoFadeOut, FileSelect, kStates };
@@ -175,15 +172,9 @@ public:
 // The functions this scene calls that have no port. Each is called through a pointer that stops the program at the
 // function's address; the tests put their own answers in their place, so that the code after each call runs.
 struct FileSelectParts {
-    // The world's, for any scene with it in: the counters' object cleared, the world's object made (its instance is
-    // 0x00709DF8), the world made (which keeps the scene at +0x14 and calls its makeScene), its frame, and it left.
+    // The world's, for any scene with it in: the counters' object cleared, and the world's frame.
     void (*clearObject70A500)(Object70A500* object);                                              // 0x004C8C3C
-    void (*makeWorldObject)(sead::Heap* heap);                                                    // 0x004EEFA0
-    void (*makeWorld)(Object00709DF8* world, sead::TaskMgr* mgr, SceneTask1E3228* scene);         // 0x004EE6C8
     void (*stepWorld)(Object00709DF8* world);                                                     // 0x004EFB10
-    void (*leaveWorld)(Object00709DF8* world);                                                    // 0x004EFCA0
-    void (*leaveEffects)(effect::EffectHolder* effects);                                          // 0x002E4324
-    void (*leaveObject70A500)(Object70A500* object);                                              // 0x004C90A4
     bool (*roomReached)(Object00709DF8* world, const Room& room, int32_t twelve, int32_t zero);   // 0x004EF418
     // The 3D logo's: made in its block, sent on (`now`: straight to its last picture), its machine's change of state.
     TitleLogo* (*makeLogo)(void* block);                           // 0x0025FCB4

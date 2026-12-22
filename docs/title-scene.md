@@ -75,7 +75,7 @@ screens and `0x0019CDBC`, StreetPass's part of a file handed out. The tests answ
 | the 3D logo | `0x0025FCB4`, `0x0025F9FC`, `0x006600C4` |
 | the place behind and the camera | `0x0029C760`, `0x0029C430`, `0x00122C78`, `0x00122E08`, `0x0029CC88` |
 | the file select's steps | `0x0029B930` |
-| the world | `0x004C8C3C`, `0x004EEFA0`, `0x004EE6C8`, `0x004EFB10`, `0x004EFCA0`, `0x004EF418`, `0x004C90A4`, `0x002E4324` |
+| the world | `0x004C8C3C`, `0x004EFB10`, `0x004EF418`; and the stops inside the making of the world (docs/world-frame.md) |
 | a file handed out | `0x0019CDBC` (StreetPass), `0x00320DB0` (the file's name), `0x004C6A78` (StreetPass at play), `0x002554A0` (the flags in the main game) |
 | never reached | `0x002DFC88` (the holder of the screens deleted) |
 
@@ -83,4 +83,4 @@ screens and `0x0019CDBC`, StreetPass's part of a file handed out. The tests answ
 these answered.
 
 Not checked: the file select's real screens, the logo and the place behind; the tests' stand-ins only record what they
-are told. Nothing here has been drawn: the title's screens are compared by their memory, animations and panes.
+are told. The world around the scene is the real one, made, compared and left. Nothing here has been drawn: the title's screens are compared by their memory, animations and panes.

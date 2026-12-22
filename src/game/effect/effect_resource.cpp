@@ -588,6 +588,25 @@ void EffectResource::release(EffectHeap* given) {
     system = nullptr;
 }
 
+// 0x003F7C78
+void removeResource(EffectSystem* system, EffectHeap* heap, int32_t id) {
+    if (!system)
+        originalFaults(0x003F7C80, "no effect system: its table is read through null");
+    if (!system->table)
+        originalFaults(0x003F7C8C, "no effect system table: read through null");
+    if (id < 0 || uint32_t(id) >= system->resources.size())
+        originalFaults(0x003F7C8C, "an effect resource's number past the system's table");
+    EffectResource* const old = system->resources[uint32_t(id)];
+    if (!old)
+        originalFaults(heap ? 0x003F954C : 0x003F7C90, "no effect resource of that number: read through null");
+    EffectHeap* const h = heap ? heap : old->heap;
+    old->release(h);   // with no heap it stops in there
+    old->~EffectResource();
+    h->free(old);
+    system->resources[uint32_t(id)] = nullptr;
+    putLe32(system->table + 4 * uint32_t(id), 0);
+}
+
 // 0x003F7CC4
 void entryResource(EffectSystem* system, EffectHeap* heap, uint8_t* data, uint32_t size, int32_t id,
                    const EffectResource::Option* option) {

@@ -104,7 +104,7 @@ class PlayCameraOps:
         at = u(at + 0x1C8)
         return at if which == 's' else at + 0x14
 
-    def _all(self):
+    def pieces(self):
         """The camera and what it made, and what the top camera set was given."""
         o = self.orig
         u, read = o.u32, o.o.read
@@ -114,7 +114,10 @@ class PlayCameraOps:
         for name, at in (('camera', camera), ('view', view), ('shakes', view and u(view + 0x184)), ('states', view and u(view + 0x1C8))):
             if at:
                 pieces.append((at, read(at, SIZES[name])))
-        return o.course._whole(pieces)
+        return pieces
+
+    def _all(self):
+        return self.orig.course._whole(self.pieces())
 
     def op(self, kind, rest):
         o = self.orig

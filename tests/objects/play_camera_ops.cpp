@@ -317,8 +317,7 @@ void view(BlockImage& img, const CameraView& v) {
         states(img, *v.states);
 }
 
-std::string all() {
-    BlockImage img;
+void image(BlockImage& img) {
     lookAt(img.at(kSet + 0x10), set()->lookAt, 0);
     projection(img.at(kSet + 0x68), set()->perspective, 0);
     img.at(kSet + 0x2C8).u32(0, set()->m2C8);
@@ -347,6 +346,11 @@ std::string all() {
         if (c->view)
             view(img, *c->view);
     }
+}
+
+std::string all() {
+    BlockImage img;
+    image(img);
     std::ostringstream out;
     img.print(out);
     return out.str();
@@ -469,6 +473,8 @@ bool playCameraStopLine(std::string& answer, std::string& blocks) {
     blocks = all();
     return true;
 }
+
+void playCameraImage(BlockImage& img) { image(img); }
 
 bool playCameraOp(const std::string& text, std::string& answer, std::string& blocks, std::vector<const sead::Heap*>& heaps) {
     std::istringstream in(text);

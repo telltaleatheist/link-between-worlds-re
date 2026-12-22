@@ -94,7 +94,7 @@ def step_cases():
               [o for step, there in ((0x1E, 1), (0x1F, 0), (0x1F, 1), (0x20, 1)) for w in STATES
                for o in ('ficon u %x %x' % w, at(step, there, 2), 'fsslot e 58', 'ficon u')] +
               ['ficon u -', at(0x25, 1, 2), 'fsslot e 58'], None))
-    c += [(boot + ['fsslot e 5c 1', 'fsslot e 5c 2', 'fsslot e 5c 3', 'ficon u', 'fsslot e 5c 0'], 'notported@503970'),
+    c += [(boot + ['fsslot e 5c 1', 'fsslot e 5c 2', 'fsslot e 5c 3', 'ficon u', 'fsslot e 5c 0', 'ficon u'], None),
           (boot + ['ficon u -', 'fsslot e 5c 0'], None)]
     # what those call, by itself: the icon in every state, none, and no game UI (FIX (A))
     c.append((real + [o for w in STATES for f in ('12c790', '12e85c', '51e548', '51e57c')
@@ -105,7 +105,7 @@ def step_cases():
     # the real faders run from the start of a fade to its end, the loading icons stepped with them; the boot fader's wait
     # goes on for the 150 frames the start-up's icon takes to go out, and then it lets go of the icon
     c.append((real + ['fdrop', 'ftake 0', 'ftake e', 'fs 0 5 0 28 a0 be 1 1', 'frun 0 c2', 'fs 1 5 0 28 a0 be 1 1', 'frun 1 130',
-                      'frun 1 20'], 'notported@503970'))
+                      'frun 1 20', 'ficon u'], None))
     # no node of the null fader's; the other classes' own, not ported: each stops at its own address
     c.append((real + ['fnull 0', 'fnull 1', 'fnull 2'], None))
     for i, count_, told in ((4, 0x3BC2A8, 0x3BBBD4), (0xB, 0x3BC2A8, 0x3BBBD4), (0xD, 0x3BC2A8, 0x3BBBD4),

@@ -195,27 +195,39 @@ class LifeOps:
                 if data[off:off + 12] != words(at + off, at + off, 0):
                     pieces.append((at + off, data[off:off + 12]))
 
+    def name_profiles(self):
+        """Each profile's second name, which the harness leaves out."""
+        o = self.orig
+        for i in range(stage_read.ACTOR_COUNT):
+            o.put(o.u32(stage_read.PROFILES + 4 * i) + 0x1C, o.u32(NAMES + 8 * i + 4))
+
+    def world_pieces(self, world, whole):
+        """The object at 0x00706E20, its table and the actors there, and its lists of place flags."""
+        o = self.orig
+        u, pieces = o.u32, []
+        for a, n in ((0, WORLD_SIZE),) if whole else ((0, 0x38), (WORLD_TAIL, 0x64)):
+            data = bytearray(o.o.read(world + a, n))
+            off = 0x3DBDC - a
+            if off < n:
+                struct.pack_into('<I', data, off, self._profile(struct.unpack_from('<I', data, off)[0]))
+            pieces.append((world + a, bytes(data)))
+        table, n = u(world + 0x3DBC0), u(world + 0x3DBBC)
+        if table:
+            pieces.append((table, bytes(o.o.read(table, 4 * n))))
+            for i in range(n):
+                if u(table + 4 * i):
+                    self._actor(u(table + 4 * i), pieces)
+        if u(world + 0x3DBE4):
+            pieces.append((u(world + 0x3DBE4), bytes(o.o.read(u(world + 0x3DBE4), 0x34))))
+        return pieces
+
     def _state(self, answer, whole=False):
         o = self.orig
         u = o.u32
         log, self.log = self.log, []
         pieces = []
-        world = self.world
-        if world:
-            for a, n in ((0, WORLD_SIZE),) if whole else ((0, 0x38), (WORLD_TAIL, 0x64)):
-                data = bytearray(o.o.read(world + a, n))
-                off = 0x3DBDC - a
-                if off < n:
-                    struct.pack_into('<I', data, off, self._profile(struct.unpack_from('<I', data, off)[0]))
-                pieces.append((world + a, bytes(data)))
-            table, n = u(world + 0x3DBC0), u(world + 0x3DBBC)
-            if table:
-                pieces.append((table, bytes(o.o.read(table, 4 * n))))
-                for i in range(n):
-                    if u(table + 4 * i):
-                        self._actor(u(table + 4 * i), pieces)
-            if u(world + 0x3DBE4):
-                pieces.append((u(world + 0x3DBE4), bytes(o.o.read(u(world + 0x3DBE4), 0x34))))
+        if self.world:
+            pieces += self.world_pieces(self.world, whole)
         for a in self.made:
             if a:
                 self._actor(a, pieces)
@@ -251,8 +263,7 @@ class LifeOps:
             self.own_size = x(0)
             self.own = o.call(MAKE_HEAP, [x(0), o.course.name, o.course.heap, 1, 0]) if x(0) else 0
             self.made, self.sounds, self.shapes, self.colliders = [], [], [], []
-            for i in range(stage_read.ACTOR_COUNT):   # each profile's second name, which the harness leaves out
-                put(u(stage_read.PROFILES + 4 * i) + 0x1C, u(NAMES + 8 * i + 4))
+            self.name_profiles()
             put(ACTORS_PTR, 0)
             put(ACTORS_PTR + 4, 0x55)   # cleared when there is no room
             for _ in range(2):   # the second time there is one already

@@ -425,6 +425,7 @@ void wireBlocks(std::string& answer, std::string& blocks) {
 }  // namespace
 
 sead::Heap* renderHeap() { return gHeap; }
+sead::TaskBase* renderTask() { return gTask; }
 
 bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<std::string>& calls, std::string& answer,
               std::string& blocks, std::vector<const sead::Heap*>& heaps) {

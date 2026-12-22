@@ -82,6 +82,14 @@ public:
         this->ptrNum += n;
     }
 
+    // The object at `idx` taken out, its slot the free list's first (inlined in 0x00260E30).
+    void eraseAt(int32_t idx) {
+        T* const object = this->at(idx);
+        object->~T();
+        freeHead = new (static_cast<void*>(object)) FreeSlot{freeHead};
+        this->erase(idx, 1);   // 0x0048C320
+    }
+
     // 0x0010B3C0: whether `n` more fit at index `idx` (0 to the count).
     bool checkInsert(int32_t idx, int32_t n) const {
         return idx >= 0 && this->ptrNum + n <= this->ptrNumMax && idx <= this->ptrNum;

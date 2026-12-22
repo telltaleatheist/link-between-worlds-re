@@ -1,6 +1,6 @@
 # The world's own frame: what runs once a place is loaded, and what takes it down
 
-Written 2026-12-22, at 32fa0b9e (ALBW-353), as a survey: nothing here is ported unless it says so. docs/stages.md has how a
+Written 2026-12-22, at 32fa0b9e (ALBW-353), as a survey: nothing here is ported unless it says so (W1 is: "What is ported", below). docs/stages.md has how a
 stage's file becomes a place with things in it. This is what stands around that: the object that owns the place, its step, the
 camera, and what happens when Link leaves.
 
@@ -74,13 +74,13 @@ the picture's commands; whether there are others is not checked. A model taken d
 All of this runs on the thread that prepares tasks, while the fader covers the picture.
 
 **The scene's prepare** (`0x001E316C`) reads the links from actions to effects and sounds, makes the world object (`0x004EEFA0`, 0x200
-bytes, at `0x00709DF8`) and calls `0x004EE6C8`. That makes the world's other objects, once for the whole scene, in this order:
+bytes, at `0x00709DF8`) and calls `0x004EE6C8`. That makes the world's other objects, once for the whole scene, in this order ("What is ported" has what each reads):
 
 | what | global | maker |
 |---|---|---|
 | the lights and their files | | `0x00271494` |
 | StreetPass's shadow Links, only in the game itself | `0x00709F30` | `0x004C6668` |
-| an object of 0xBFA8 bytes, not looked into | `0x00709D28` | `0x004A90B8` |
+| the collision's lists, and the loader of the stages' collision files (docs/stages.md) | `0x00709D28` | `0x004A90B8` |
 | the save's flags and the events' queues; the world listens to them | `0x0070B728` | `0x004CD6EC` |
 | the course and the stage | `0x0070C8E0` | `0x004AC7EC` |
 | the list that counts down | `0x00706CC8` | `0x00260D10` |
@@ -107,6 +107,39 @@ At the end +0x60 is cleared and +0x65 set, and the next calc runs the world.
 **The camera's object** is 0x100 bytes. Its constructor `0x004ED898` makes the view and puts its handle at +0x18. The scene makes it once. Each kind
 (`0x004ED394`), each stage (`0x004ED2F4`) and each step over (`0x004ED4B0`) only sets it back or places it. Until it is made `0x00708998` holds 0. The
 pitch's step asks for that; the camera's own step does not.
+
+## What is ported
+
+W1, in `src/game/common/world_start.cpp`, `object_00709df8.cpp` and `src/game/collision/collision_mgr.cpp`: the world object, `0x004EE6C8`, and the objects of the table above but
+Link's, the HUD's, the race's and StreetPass's. The plain scene itself, `0x001E316C` and its enter, calc and exit, is in `file_select.cpp` and makes and leaves this world. `WorldParts` names what is not
+ported: each is a stop with its own address until its story puts its function there.
+
+**What each reads of those before it**, so why the order matters:
+
+- All are made in the current heap, the scene's. They lie in it one after another, so another order is another layout.
+- The lights' files are read before StreetPass's Links, which are made only when the engine's +0x25 is 0.
+- The world gets its place among the listeners as soon as the events are there, but not with +0x25 at 2.
+- The events keep the address of the game's first controller, so the input is there before the world.
+- The course's object reads `Mapdata.byaml` and then `MapIcon.byaml` as it is made. It also puts 40 areas on a map of 8 by 8 squares, once for the whole run of the game (`0x001B9688`). An
+  area is one square or four, and one that is said to be apart is on none. Two name the same square: the later one has it.
+- The actors' object gives its heaps out at once (`0x004C58F0`), before Link's models are read into what is left.
+- While Link's models are made, `0x0070BB68` is 1, and after them -1: it is the kind of shadow a model is made with.
+- The race's object comes before the save. The save is handed out only when its byte +0x1600 is 0.
+- The scene's own prepare (slot +0x6C) comes after all of these, and the kind's task after that, as the scene's child.
+
+**What ends with the scene.** `0x004EFCA0` tells Link's part and the lights, lets go of one archive of the play's layouts (number 8, only with +0x25 at 0), and clears the 0x60 bytes that
+the race keeps of the save. The objects themselves go when the scene's heap is destroyed. Each clears its own pointer. Only three do more:
+
+- the world leaves the events' list if it is still in it;
+- the events tell everyone in their list that they are out of it, so either may go first;
+- the collision's loader leaves the resource manager (a stop).
+
+What asks for collision (`0x004EE484`) leaves its two lists by itself. The map of 8 by 8 squares stays.
+
+**Tests**: `world_start` (`tests/differential/test_world.py`, `tests/objects/world_read.py`) makes the world whole with every stop answered on both sides, compares every byte of every
+object and both heaps, ends it and destroys the heap; it stops at each stop in turn; and it runs each object alone, made twice, with no room, and let go. `world_leave_effects` lets the
+effects' files go. `title_made` runs the title's prepare, enter and exit with the real world. There the engine's +0x25 is 2: the world doesn't listen to the events,
+and what only the main game needs (`0x004C6668`, the layouts' archive 8) is left out.
 
 ## Asking for another place
 
@@ -143,7 +176,8 @@ part, the actors that belong to the kind, the course, the messages, the events, 
 
 ## Stepping over without a load
 
-`0x004EE86C` says which stages can be walked between: those of kinds 0, 1 and 0x20, but for a few numbers. For these, `0x004EE8DC` splits the
+`0x004EE86C` says which stages can be walked between: those of kinds 0 and 1, but for a few numbers (0, 0x25 and 0x2C of kind 0, 0 and 0x26 of kind 1). It has an answer
+for kind 0x20 too, the E3 demo's field, but its first check turns that kind away before it is reached. For the others, `0x004EE8DC` splits the
 stage's memory into two halves (+0x6A says which is in use). For all others both pointers hold the one block.
 
 1. A door or an edge (`0x005416A0`) calls `0x004EF06C` with a neighbor. If it may be walked to and no step is waiting, the place becomes the current one,
@@ -161,7 +195,7 @@ In porting order. Where "ran" is less than "bytes", the rest is reached only by 
 
 | story | what it is | bytes | fns | ran | for players | the test that reaches it | needs |
 |---|---|---|---|---|---|---|---|
-| W1 | The world object, the scene that makes it, and the holders it makes | 5,500 | 34 | 5,416 | the place the rest of the game stands on | the scene's prepare with the other makers answered: every object made compared; its enter and exit | the start-up's stories |
+| W1 (ported) | The world object, the scene that makes it, and the holders it makes | 5,500 | 34 | 5,416 | the place the rest of the game stands on | the scene's prepare with the other makers answered: every object made compared; its enter and exit | the start-up's stories |
 | W2 | What is read once: each stage's camera values, the effects' and sounds' links, the race object | 3,332 | 12 | 3,128 | cameras framed as each place wants; actions find their effects and sounds | the makers called on the player's files, the tables compared | W1, M1, M2 |
 | W3 | A kind of place made ready and dropped: its memory, messages, effects | 5,412 | 31 | 4,368 | a dungeon, a field or a house brings its own text and effects | `0x004EECD4` for every kind with a course, then `0x004EE5AC`; the objects compared after each | W1, W5, L9 |
 | W4 | A stage made ready and dropped | 3,044 | 19 | 3,044 | you arrive somewhere, and it is cleared away when you leave | `0x004EE8DC` on a stage of each kind, one block of memory and two, then `0x00518BCC`; the calls' order and the objects compared | W1, W5, W8, W14, W15, L8, L10 |

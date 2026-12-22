@@ -14,6 +14,7 @@
 namespace albw {
 
 CollisionMgr* CollisionMgr::sInstance;
+sead::SingletonDisposer<CollisionMgr>* CollisionMgr::sSingletonDisposer_;
 
 namespace {
 
@@ -33,6 +34,25 @@ CollisionMgr& there(CollisionMgr* mgr, uint32_t at) {
 }
 
 }  // namespace
+
+// 0x004EE484
+CollisionTarget::CollisionTarget(uint32_t address3ds)
+    : IDisposer(nullptr, HeapNullOption::CurrentHeap, address3ds) {}
+
+// 0x004EE540
+CollisionTarget::~CollisionTarget() {
+    for (sead::TListMember<CollisionTarget>* const n : {&node50, &node})
+        if (sead::ListImpl* const in = n->list) {
+            n->list = nullptr;
+            in->erase(n);
+        }
+}
+
+// 0x004A9948
+void CollisionMgr::addTarget(CollisionTarget& target, uint32_t i) {
+    target.list = static_cast<uint8_t>(i);
+    targets[i < kTargetLists ? i : 0].pushBackMember(&target.node);
+}
 
 // 0x00581A18
 uint32_t CollisionMgr::cellOf(const float place[3], int32_t room) {
@@ -78,7 +98,7 @@ void CollisionMgr::addToRoom(CollisionMgr* mgr, Collider& collider, uint32_t lay
 bool CollisionMgr::ask(const sead::ListImpl& list, float push[6], const CollisionQuery& query) {
     bool any = false;
     for (const sead::ListNode* node = list.front(); node != list.end(); node = node->next) {
-        CollisionTarget& target = *static_cast<const sead::TListNode<CollisionTarget>*>(node)->data;
+        CollisionTarget& target = *static_cast<const sead::TListMember<CollisionTarget>*>(node)->data;
         if (query.number == target.number || target.on == 0)
             continue;
         if (target.touchedBy(query.place ? push : nullptr, query))

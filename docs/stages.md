@@ -399,7 +399,7 @@ What the original does that a reader should know:
 - **With +0x24 set, the distance used for holding the target is the height of the eye over it**, turned to above 0 when it is not. The eye itself is put by the row's distance.
 - **`0x003517A4` with a last place** (which only `0x0034F96C` gives) starts from that place and adds eleven hundredths of what the area lets it move, 0.005 at least and 0.7 at most.
 
-**Stops, by name**: the view's step (`0x0034F96C`), its being taken up again (`0x0034F534`), what it does when it touches or crosses something (`0x0034F760`, `0x003516F4`), and the eye for a flat Link (`0x00670D14`, and `0x0066FA50`, each over 4,500 bytes): **a stage entered with Link flat on a wall stops there**. Nothing ported calls the camera's maker (its caller is `0x004EE6C8`), so the program has none yet.
+**Stops, by name**: the view's step (`0x0034F96C`), its being taken up again (`0x0034F534`), what it does when it touches or crosses something (`0x0034F760`, `0x003516F4`), and the eye for a flat Link (`0x00670D14`, and `0x0066FA50`, each over 4,500 bytes): **a stage entered with Link flat on a wall stops there**. The world's scene makes the camera (`0x004EE6C8`, docs/world-frame.md).
 
 **Who reads it**: the post-effect filter's scroll (`0x0016D47C`: whether the view's +0x10C is 0 or more) and the 3D sounds (`0x002569FC`: whether there is a camera at all) read this object. Link's states read the view's +0x188 and +0x1BC through his own host (`src/game/player/state_machine.h`), as they do all the world's objects.
 
@@ -437,7 +437,7 @@ not ported, so nothing in our program calls this yet.
 
 ### Who makes the actors' object
 
-`src/game/common/actors_start.cpp`. The world's task makes it as it prepares (`0x004EE6C8`, not ported): `0x004C4808` in the current heap, then its heaps, `0x004C58F0`. The object is 0x3DBF0 bytes, nearly all of them the queue: 0x165 records. The table of the actors, as many again, is a block of
+`src/game/common/actors_start.cpp`. The world's scene makes it as it prepares (`0x004EE6C8`, docs/world-frame.md, "What is ported"): `0x004C4808` in the current heap, then its heaps, `0x004C58F0`. The object is 0x3DBF0 bytes, nearly all of them the queue: 0x165 records. The table of the actors, as many again, is a block of
 its own (`0x001E5A50`).
 
 | heap | made by | what it is |
@@ -499,7 +499,7 @@ where he is going.
 - **The object at `0x00709D28`** (`collision_mgr.h`, 0xBFA8 bytes) has the lists. A collider goes in one of six of the cell it stands in: 26 by 26 cells of 2 by 2 about the room's middle, a place outside taking the nearest. One wider or deeper than 2 goes to its room's lists, or to every room's.
   **A quirk**: the cells are shared by all rooms, so two rooms' colliders can be in one cell.
 - **What answers** when a shape is tried is another set of objects, in fifteen lists for each room and fifteen for every room (`0x004A8F40`). Each says whether the shape touches it and how far the place is to be moved out, until one ends the asking. None of their classes is ported, so in our program nothing touches anything yet.
-- What makes the object (`0x004A90B8`, with the stages' collision files) is not ported either.
+- The world's scene makes the object (`0x004A90B8`). Its part from +0xBF50, the loader of the stages' collision files, is not ported.
 
 **Tests**: `actor_life` (`tests/differential/test_actor_life.py`, `tests/objects/life_run.py`) has the object made and deleted by the game's code on both sides, with actors of each class made from made-up records and every clip the player's stages make at once, set up, run and deleted; after each step it compares every byte of
 the object, the actors, their shapes and colliders, every list and the heaps. `unit_heap` has the unit heap alone.

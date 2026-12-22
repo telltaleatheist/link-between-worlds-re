@@ -1835,7 +1835,7 @@ largest with its kind the manager's +0x28, and the pan, span and pitch taken fro
 listener there is no pan, span or pitch.
 
 **The game's engine** (`0x002569FC`, `Part109D78`): one listener, the ring's first. Without the game's view (the
-play camera at `0x00708998`: docs/stages.md, "The play camera"; its maker's caller, `0x004EE6C8`, is not ported: docs/world-frame.md) or with its owner's +0xA2 clear it only
+play camera at `0x00708998`: docs/stages.md, "The play camera"; the world's scene makes it, `0x004EE6C8`: docs/world-frame.md) or with its owner's +0xA2 clear it only
 sets the volume to 0. Otherwise:
 - At a start (flags 0x1000000) every value is taken as it comes; the first update sets the block's +0x24 and does the
   same; after that each value steps toward its new one (the volume by 0.2, the pan by 0.4, the span by 0.1, the send by

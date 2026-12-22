@@ -31,12 +31,7 @@ using sound::SoundSystem;
 
 FileSelectParts gFileSelectParts = {
     [](Object70A500*) { notPorted(0x004C8C3C); },
-    [](sead::Heap*) { notPorted(0x004EEFA0); },
-    [](Object00709DF8*, sead::TaskMgr*, SceneTask1E3228*) { notPorted(0x004EE6C8); },
     [](Object00709DF8*) { notPorted(0x004EFB10); },
-    [](Object00709DF8*) { notPorted(0x004EFCA0); },
-    [](effect::EffectHolder*) { notPorted(0x002E4324); },
-    [](Object70A500*) { notPorted(0x004C90A4); },
     [](Object00709DF8*, const Room&, int32_t, int32_t) -> bool { notPorted(0x004EF418); },
     [](void*) -> TitleLogo* { notPorted(0x0025FCB4); },
     [](TitleLogo*, bool) { notPorted(0x0025F9FC); },
@@ -85,8 +80,8 @@ void SceneTask1E3228::prepare() {
     sead::TaskRender::startScene();                         // 0x0014B188 reads nothing of the task it is given
     effect::EffectHolder::start(effect::EffectHolder::sInstance);   // 0x002E32DC
     gFileSelectParts.clearObject70A500(Object70A500::sInstance);
-    gFileSelectParts.makeWorldObject(nullptr);
-    gFileSelectParts.makeWorld(Object00709DF8::sInstance, taskMgr, this);
+    Object00709DF8::createInstance(nullptr);
+    there(Object00709DF8::sInstance, 0x004EE6EC).make(*taskMgr, *this, *this);
 }
 
 // 0x001E3134
@@ -102,10 +97,10 @@ void SceneTask1E3228::calcScene() { gFileSelectParts.stepWorld(Object00709DF8::s
 
 // 0x001E30E0
 void SceneTask1E3228::exitScene() {
-    gFileSelectParts.leaveWorld(Object00709DF8::sInstance);
+    Object00709DF8::leave();
     there(RenderSingleton::sInstance, 0x001E3104).poolB.array.ptrNum = 0;
-    gFileSelectParts.leaveEffects(effect::EffectHolder::sInstance);
-    gFileSelectParts.leaveObject70A500(Object70A500::sInstance);
+    effect::EffectHolder::leave(effect::EffectHolder::sInstance);
+    Object70A500::leave(Object70A500::sInstance);
 }
 
 FileSelectScreens* FileSelectScreens::sInstance = nullptr;

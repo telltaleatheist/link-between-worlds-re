@@ -1,6 +1,7 @@
 // The singleton at 0x0070A500 and its set-up (object_0070a500.h), decompiled by hand.
 #include "game/common/object_0070a500.h"
 
+#include <algorithm>
 #include <cstring>
 #include <new>
 
@@ -34,6 +35,25 @@ WordSet::WordSet(uint32_t vtable_, const void* owner_, sead::Heap* heap, int32_t
     if (!words)
         originalFaults(0x001104A8, "no room for a word set's words: they are cleared at null (0x001164F4)");
     std::memset(words, 0, bytes);   // 0x001164F4
+}
+
+// 0x004A26B0. FIX (A): a word past the set, which the original clears all the same, is left alone.
+void WordSet::clear(int32_t i) {
+    if (i < 0)
+        std::fill_n(words, count > 0 ? count : 0, 0u);
+    else if (i < count)
+        words[i] = 0;
+}
+
+// 0x004C90A4
+void Object70A500::leave(Object70A500* self) {
+    if (!self)
+        originalFaults(0x004C90AC, "no singleton at 0x0070A500: its pools read through null");
+    if (!self->pool40)
+        originalFaults(0x004A26A8, "no first pool: its words read through null");
+    if (!self->pool40->bits)
+        originalFaults(0x004A26BC, "no words in the first pool: their number read through null");
+    self->pool40->bits->clear(-1);
 }
 
 // 0x004A3734

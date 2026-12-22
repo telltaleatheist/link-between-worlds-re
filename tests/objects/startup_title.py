@@ -5,7 +5,8 @@ answered on both sides; title_ops.h is our side. One op, 'rtitle' and a verb; nu
   on                 from now on those functions (file_select.h's FileSelectParts) are answered: each call is noted with its
                      arguments. The file select's four screens they make are nodes of the interface's with nothing of their own, whose
                      animations are, in the order they are made, those of the first holder 'ranim hold' made, and whose
-                     holder is the second; the 3D logo's two slots, and the room's one state, are noted too
+                     holder is the second; the 3D logo's two slots, and the room's one state, are noted too. The world is
+                     the real one: world_read.py answers what its making calls
   pass v             a StreetPass manager that notes what it is given (1), or none (0); 2: the game's own does, for the rest
                      of the case
   make               the task by its factory (0x00688340) in the task's heap: its block, tables, names and camera
@@ -40,14 +41,15 @@ import zlib
 
 import arm_original
 import block_compare
+import play_camera_read
 import startup_scene
 
 OPS = ('rtitle',)
 AT = arm_original.HEAP + 0x1E8000   # clear of the other modules' areas
 SIZE = 0x3000
-WORLD, CODE, LOGO_VT, ROOM_TABLE, CLASS, PASS, PASS_VT, EVENT, PLAY = (
-    AT, AT + 0x100, AT + 0x200, AT + 0x280, AT + 0x2C0, AT + 0x300, AT + 0x320, AT + 0x340, AT + 0x380)
-LIVE, PART, ORDER, OTHER, PLAYING = AT + 0x400, AT + 0x500, AT + 0x600, AT + 0xA00, AT + 0xE00
+CODE, LOGO_VT, ROOM_TABLE, CLASS, PASS, PASS_VT, EVENT, PLAY = (
+    AT + 0x100, AT + 0x200, AT + 0x280, AT + 0x2C0, AT + 0x300, AT + 0x320, AT + 0x340, AT + 0x380)
+PART, ORDER, OTHER, PLAYING = AT + 0x500, AT + 0x600, AT + 0xA00, AT + 0xE00
 KINDS, KIND = arm_original.HEAP + 0x1D8000, 0x16C   # the object at 0x0070C8E0: 0x40 kinds from +0x44
 LOGO_SETUP, LOGO_STEP, ROOM_STEP, MADE_NODE, EXITED = (CODE + 0x10 * i for i in range(5))
 LOGGER = AT + 0x3C0   # 0x40 bytes: a logger with nothing to tell
@@ -69,14 +71,14 @@ ATTACHED = ((0, None), (0, 0), (0, 0), (0, 0), (0, 1), (0, 1), (0, 2), (1, None)
 PLAY_FACTORY = 0x00688254
 ENGINE, SMALL, RENDER, SAVE, INPUT, UI, FADERS, HOLDER = (0x00712468, 0x00712588, 0x0070B960, 0x00711DE8, 0x007124F0,
                                                           0x0070B800, 0x00712450, 0x007142B0)
-WORLD_PTR, EFFECTS, A500, STREET = 0x00709DF8, 0x0070A518, 0x0070A500, 0x00709EC0
+WORLD_PTR, A500, STREET, EFFECTS = 0x00709DF8, 0x0070A500, 0x00709EC0, 0x0070A518
 LIVE_PTR, PART_PTR, ORDER_PTR, OTHER_PTR, PLAYING_PTR, KINDS_PTR = (0x0070B728, 0x00711010, 0x007142C8, 0x0070D858,
                                                                     0x00709F30, 0x0070C8E0)
 BUDGET = 400_000_000
 # The file select's screens' constructors: each makes a plain node.
 PLAIN = 0x006EB32C
 SCREENS = (0x0045BB5C, 0x0045020C, 0x0045E644, 0x00475CC4)
-CALLS = (0x004C8C3C, 0x004EEFA0, 0x004EE6C8, 0x004EFB10, 0x004EFCA0, 0x002E4324, 0x004C90A4, 0x004EF418, 0x0025FCB4, 0x0025F9FC,
+CALLS = (0x004C8C3C, 0x004EFB10, 0x004EF418, 0x0025FCB4, 0x0025F9FC,
          0x006600C4, 0x0029C760, 0x0029C430, 0x0029B930, 0x00122C78, 0x00122E08, 0x0029CC88, 0x00320DB0)
 # What ours stops at when nothing answers (notPorted): the original is stopped there too (startup_run.NOT_PORTED).
 NOT_PORTED = list(CALLS) + list(SCREENS) + [0x002DFC88, 0x001DBCBC, 0x004C6A78]
@@ -87,7 +89,8 @@ class TitleOps:
     def __init__(self, render):
         self.r, self.o = render, render.orig
         self.title, self.making, self.log, self.plays, self.nodes = 0, 0, '', 0, []
-        self.reached, self.ask, self.has_world, self.stops, self.own_pass = False, False, True, False, False
+        self.reached, self.ask, self.stops, self.own_pass = False, False, False, False
+        self.world, self.live = 0, 0   # the scene's, once it is made, and its events
 
     def b(self, a):
         return self.o.o.read(a, 1)[0]
@@ -113,20 +116,9 @@ class TitleOps:
         world = u(WORLD_PTR)
         if pc == 0x004C8C3C:
             self.note(pc, r[0] == u(A500))
-        elif pc == 0x004EEFA0:
-            self.note(pc, r[0] != 0)
-            o.put(WORLD_PTR, WORLD if self.has_world else 0)
-        elif pc == 0x004EE6C8:
-            self.note(pc, r[0] == world, r[1] == u(r[2] + 0x5C), r[2] == t)
-            if r[0]:
-                o.put(r[0] + 0x14, t)
-            to, answer = u(u(r[2]) + 0x6C), r[2]
-        elif pc in (0x004EFB10, 0x004EFCA0):
+            o.world._clear_free(u(t + 0x44))   # the world is made next: what an object leaves unset reads 0, as ours prints it
+        elif pc == 0x004EFB10:
             self.note(pc, r[0] == world)
-        elif pc == 0x002E4324:
-            self.note(pc, r[0] == u(EFFECTS))
-        elif pc == 0x004C90A4:
-            self.note(pc, r[0] == u(A500))
         elif pc == 0x004EF418:
             self.note(pc, r[0] == world, r[1] == t + 0xE0, r[2], r[3])
             answer = self.reached
@@ -210,6 +202,10 @@ class TitleOps:
         o.put(LOGO_VT + 0x60, LOGO_STEP)
         o.o.write(ROOM_TABLE, struct.pack('<2I', ROOM_STEP, 0))
         o.put(OTHER + 0x2B4, 4)   # as ours is made
+        o.world.answer(PART, ORDER, OTHER)
+        o.life.name_profiles()
+        for a in play_camera_read.INITIALIZERS:   # the words the play camera reads
+            o.call(a, [])
         for a in CALLS + tuple(SCREENS) + (LOGO_SETUP, LOGO_STEP, ROOM_STEP, MADE_NODE, EXITED, SHADOWS):
             if a != SHADOWS:
                 o.until.add(a)   # answered below, not a stop
@@ -233,6 +229,11 @@ class TitleOps:
             out += self._play(n + 0x74) + '/%x,%x' % (u(n + 0x80), self.b(n + 0x84))
         return out
 
+    def _words(self):
+        """The words of the first pool of the object at 0x0070A500."""
+        u = self.o.u32
+        return u(u(u(A500) + 0x10) + 0x2C) if u(A500) and u(u(A500) + 0x10) else 0
+
     def _screens(self):
         f = self.o.u32(HOLDER)
         return [self.o.u32(f + a) for a in (0x14, 0x18, 0x1C, 0x20, 0x24, 0x28, 0x2C)] if f else []
@@ -240,6 +241,8 @@ class TitleOps:
     def line(self):
         u, b, h = self.o.u32, self.b, self.h
         out, self.log = self.log, ''
+        if self.o.world.log:
+            out, self.o.world.log = out + '|w' + ' '.join(self.o.world.log), []
         add = lambda *v: ''.join(',%x' % w for w in v)
         e, t = u(ENGINE), self.title
         out += '|e' + add(b(e + 0x20), b(e + 0x25), b(u(SMALL) + 0x16))
@@ -262,6 +265,13 @@ class TitleOps:
             out += '|s' + add(u(s + 0x9BC), *(b(s + 0x9B8 + i) for i in range(4)), u(s + 0x9C8), self.crc(s + 0x18, 0x800))
             if u(s + 0x14):
                 out += add(self.crc(u(s + 0x14), 0x40))
+        o = u(EFFECTS)
+        if o:
+            table = u(u(o + 0x10) + 0xC) if u(o + 0x2C) else 0
+            out += '|h' + ''.join(add(u(u(o + 0x30) + 8 * i + 4) != 0, u(table + 4 * i) != 0) for i in range(u(o + 0x2C)))
+        words = self._words()
+        if words:
+            out += '|b' + add(self.crc(u(words + 8), 4 * u(words + 4)))
         o = u(LIVE_PTR)
         if o:
             out += '|f' + add(self.crc(o + 0x48, 0x80))
@@ -274,7 +284,7 @@ class TitleOps:
         o = u(KINDS_PTR)
         if o:
             out += '|k'
-            kind = b(WORLD + 0x18)
+            kind = b(self.world + 0x18) if self.world else 0xFF
             if kind < 0x40:
                 k = o + 0x44 + KIND * kind
                 out += add(u(k), self.crc(k + 0x11C, 0x50))
@@ -319,12 +329,9 @@ class TitleOps:
             self.ask = bool(v)
         elif what == 'reach':
             self.reached = bool(v)
-        elif what == 'world':   # what 0x004EEFA0 makes: an object or none, its room's kind
-            self.has_world = bool(v)
-            self.byte(WORLD + 0x18, x(2))
-        elif what == 'here':    # the same at once
-            self.byte(WORLD + 0x18, x(2))
-            o.put(WORLD_PTR, WORLD if v else 0)
+        elif what == 'here':    # the world there or not, its room's kind
+            self.byte(self.world + 0x18, x(2))
+            o.put(WORLD_PTR, self.world if v else 0)
         elif what == 'm144':
             self.byte(t + 0x144, v)
         elif what == 'step':
@@ -340,13 +347,15 @@ class TitleOps:
             self.byte(c + 0xD, v)
             self.byte(c + 0xE, x(2))
             o.put(c + 0x18, u(c + 0x18) & ~1 | (not x(3)))
+        elif what == 'words':   # those of 0x0070A500's first pool, each v
+            o.o.write(u(self._words() + 8), struct.pack('<I', v) * u(self._words() + 4))
         elif what == 'flags':
             r = u(RENDER)
             self.byte(r + 0x2C1B, v)
             self.byte(r + 0x2C1F, x(2))
             o.put(r + 0x1870, x(3))
         elif what == 'objects':
-            for i, (p, at) in enumerate(((LIVE_PTR, LIVE), (PART_PTR, PART), (ORDER_PTR, ORDER), (OTHER_PTR, OTHER),
+            for i, (p, at) in enumerate(((LIVE_PTR, self.live), (PART_PTR, PART), (ORDER_PTR, ORDER), (OTHER_PTR, OTHER),
                                          (PLAYING_PTR, PLAYING))):
                 o.put(p, at if v >> i & 1 else 0)
         elif what == 'maps':
@@ -397,12 +406,15 @@ class TitleOps:
             return ('%x' % got + self.line(),) + none
         if verb == 'take':
             self.title = t = self.making
+            self.world, self.live = u(WORLD_PTR), u(LIVE_PTR)
             return ('%x,%x,%x' % (t, self.b(t + 0x60), self.b(t + 0xC0)) + self.line(),) + none
         if verb == 'slot':
             at = x(0)
             had = u(HOLDER)
             run = self._reading if at in (0x28, 0x6C) else self._run
             got, made = run(lambda: o.call(u(u(t) + at), [t, x(1)], budget=BUDGET))
+            if at == 0x28:
+                self.world, self.live = u(WORLD_PTR), u(LIVE_PTR)
             if at in (0x10, 0x18):
                 self.log += ';%x' % u(t + 0x6C + 0x44)
             if at == 0x50:

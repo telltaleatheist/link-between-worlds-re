@@ -586,6 +586,8 @@ void setUpEffects(const std::vector<std::string>& w) {
 
 }  // namespace
 
+void actorsImage(BlockImage& img, const albw::Object00706E20& actors) { world(img, actors, true); }
+
 bool lifeOp(const std::string& text, std::string& answer, std::string& blocks, std::vector<const sead::Heap*>& heaps) {
     if (text.compare(0, 2, "lv") != 0)
         return false;

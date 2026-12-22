@@ -7,11 +7,12 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'
 
 import startup_run  # noqa: E402
 from check import test  # noqa: E402
+from test_actor_life import NO_PROFILES  # noqa: E402
 from test_game_ui_setup import NORMAL  # noqa: E402
 from test_layout_build import by_start  # noqa: E402
 from test_startup import WHOLE_START, _ran, _w  # noqa: E402
 
-ME = ['tests/differential/' + f for f in ('test_file_select.py', 'test_startup.py', 'test_game_ui_setup.py', 'test_layout_build.py')]
+ME = ['tests/differential/' + f for f in ('test_file_select.py', 'test_startup.py', 'test_game_ui_setup.py', 'test_layout_build.py', 'test_actor_life.py')]
 
 
 def text(s):
@@ -37,11 +38,14 @@ def saved(last, kind, number, m08=0):
 
 
 T = lambda *ops: ['rtitle ' + o for o in ops]
-START = WHOLE_START + ['popen 5 1 5 0 0 0 0 0', 'pprep 100000', 'ssnd 0 0 1', 'rzq bsfill', 'rtask 100000', 'sm2s !', 'rroot', 'rzput e14 1', 'rzput e18 1', HOLD, HOLD]
+HEAP = 0xD40000   # the actors' heaps, which the world is made with, take most of it
+START = WHOLE_START + ['popen 5 1 5 0 0 0 0 0', 'pprep 100000', 'ssnd 0 0 1', 'rzq bsfill', 'rtask %x' % HEAP, 'sm2s !', 'rroot', 'rzput e14 1', 'rzput e18 1', HOLD, HOLD, NO_PROFILES]
 BASE = START + ['rzq bsopen 1', 'sid SE_S_START_FILE_SELECT 5', 'sid BGM_TITLE 6', 'slab BGM_TITLE'] + T(
-    'clear', 'on', 'pass 1', 'put objects f', 'put maps 40', 'put world 1 1')
+    'clear', 'on', 'pass 1')
 MADE = BASE + saved(1, 3, 5, -4) + T('make', 'slot 28', 'slot 60', 'put cur 1')
-STARTS = [MADE, BASE, START]
+# With no world, and so no course: its task takes what is left of the heap, which more screens need
+ALONE_MADE = BASE + saved(1, 3, 5, -4) + T('make', 'slot 6c')
+STARTS = [MADE, ALONE_MADE, BASE, START]
 
 
 def run(c, name, cases, **more):
@@ -124,7 +128,10 @@ def title_made(c):
             'bsput 9b8 0 0 0 0 0 0 0 0 0 0 0 0 0']
     # the save read by Save, a new file's, then the scene
     cases = [(NORMAL, BASE + ['rzq ' + o for o in good] + T('make') + ['rzq bsstep', 'rzq bsleep 100000'] * 6 +
-              T('slot 28', 'slot 60', 'slot 64'), None)]
+              T('slot 28') + ['wowhole'] + T('slot 60', 'slot 64'), None)]
+    # the world made whole for the scene, with the save handed out to it by the world's making too, or not; the scene's end
+    cases += [(NORMAL, BASE + saved(1, 3, 5) + [put(slot + 0x1600, v) for slot in SLOT] + T('make', 'slot 28') + ['wowhole'] +
+               T('slot 60', 'slot 64', 'put words 7', 'slot 68') + ['wowhole'] + T('gone 0'), None) for v in (0, 1)]
     # the exit: the render singleton's words, the capture dropped or not, each of the file select's four away or not
     away = [(n, s, x) for n in range(2, 6) for s, x in ((3, 4), (4, 4), (1, 1), (2, 2), (0, 1), (3, 3), (0, 0))]
     cases.append((NORMAL, MADE + T('put flags 1 ff 9', *['put state %x %x %x' % a for a in away[2::7]], 'put capture 3 3', 'slot 68',
@@ -145,18 +152,20 @@ def title_made(c):
         'put m144 %x' % m, 'put reach %x' % r, 'put step %x' % s, 'event')]) + T('middle', 'exec 0', 'exec 2'), None))
     cases.append((NORMAL, BASE + T('attach'), None))
     cases += [(NORMAL, MADE + T('gone %x' % v), None) for v in (1, 2)]
-    # prepared a second time; with no StreetPass of its own yet: made, and then a file handed out to it
-    cases.append((NORMAL, MADE + T('slot 6c', 'slot 64'), None))
+    # its own prepare a second time, and left with no race's object; with no StreetPass of its own yet: made, and then a file
+    # handed out to it
+    cases.append((NORMAL, ALONE_MADE + T('slot 6c', 'put cur 1', 'slot 60', 'slot 68'), 'fault@320d34'))
     cases.append((NORMAL, BASE + ['rzinit'] + saved(1, 3, 5) + T('make', 'pass 0', 'slot 28'), 'notported@19cdbc'))
     # too little room: for the task, for its camera, the place behind, its tables and names; for the holder of the
     # screens; for each screen in turn; for the logo
     cases += [(NORMAL, BASE + saved(1, 3, 5) + ['rfill %x' % n] + T('make'), stop) for n, stop in ROOM]
-    cases.append((NORMAL, BASE + saved(1, 3, 5) + T('make') + ['rfill 0'] + T('slot 28'), 'fault@10da88'))
+    cases.append((NORMAL, BASE + saved(1, 3, 5) + T('make') + ['rfill 0'] + T('slot 28'), 'fault@4ee6ec'))   # no world
+    cases.append((NORMAL, BASE + saved(1, 3, 5) + T('make') + ['rfill 0'] + T('slot 6c'), 'fault@10da88'))
     # what each screen keeps, its block's header included: the backdrop, the title and the logo keep their layouts too. No
     # room for the block of the file, the title or the logo can't happen (MADE_WAIVE)
     taken = [0x248, 0x90, 0xDF4, 0x17C, 0xF44, 0x1828, 0x8C]
-    cases += [(NORMAL, MADE + ['rfill %x' % (sum(taken[:n]) + 0x20)] + T('screens'), 'fault@60b5c4') for n in (0, 1, 2, 6)]
-    cases.append((NORMAL, MADE + ['rfill %x' % (sum(taken) + 0x40)] + T('slot 6c'), 'fault@29d350'))
+    cases += [(NORMAL, ALONE_MADE + ['rfill %x' % (sum(taken[:n]) + 0x20)] + T('screens'), 'fault@60b5c4') for n in (0, 1, 2, 6)]
+    cases.append((NORMAL, ALONE_MADE + ['rfill %x' % (sum(taken) + 0x40)] + T('slot 6c'), 'fault@29d350'))
     run(c, 'title_made', cases, functions=MADE_FUNCTIONS, waive=MADE_WAIVE)
 
 
@@ -181,9 +190,9 @@ SCREEN_FUNCTIONS = [(0x00486EE8, 0x487008 - 0x486EE8), (0x00487038, 0x487250 - 0
 def title_screens(c):
     """The title's three screens (0x00487038, 0x00489264, 0x00486EE8): each made alone, every block of it compared; and in the
     scene, their animations and panes compared as they come in, wait and leave."""
-    cases = [(NORMAL, MADE + T(*ALONE_SCREENS), None),
-             (NORMAL, MADE + T(NO_PANE[0], 'screen 1'), None),
-             (NORMAL, MADE + T(NO_PANE[1], 'screen 1'), None)]
+    cases = [(NORMAL, ALONE_MADE + T(*ALONE_SCREENS), None),
+             (NORMAL, ALONE_MADE + T(NO_PANE[0], 'screen 1'), None),
+             (NORMAL, ALONE_MADE + T(NO_PANE[1], 'screen 1'), None)]
     cases += [(NORMAL, MADE + T(*ops), None) for ops in (LIVES, CUT, CUT_IN)]
     run(c, 'title_screens', cases, functions=SCREEN_FUNCTIONS)
 
@@ -200,7 +209,7 @@ def title_places(c):
     go = lambda s: BASE + s + T('make', 'slot 28')
     cases = [(NORMAL, go(saved(0, 8, 0)), None), (NORMAL, go(saved(2, 0, 0x3F, 0x12348000)), None)]
     kinds = [(k, n) for k in (0, 5, 6, 7, 8, 0x1A, 0x1B, -1) for n in (0, 1, 0x3F, 0x40, 0x41, -1, -0x80000000)]
-    cases.append((NORMAL, MADE + [o for k, n in kinds for o in saved(1, k, n)[2:] + T('set 1', 'give')], None))
+    cases.append((NORMAL, MADE + T('put maps 40') + [o for k, n in kinds for o in saved(1, k, n)[2:] + T('set 1', 'give')], None))
     cases.append((NORMAL, MADE + [o for w, k in ((1, 0), (1, 5), (1, 0x1F), (1, 0x20), (1, 0x7F), (1, -1), (0, 0)) for o in
                                   T('put here %x %x' % (w, k & 0xFF), 'give', 'set 0', 'set 2')], None))
     cases.append((NORMAL, MADE + [put(0x9B8, 0, 0, 0, 0)] + T('give', 'set 2', 'hand') + [put(0x9B8, 0, 1, 0, 0)] + T('pass 0', 'give', 'set 0'),

@@ -74,6 +74,11 @@ public:
     // What setUp calls at its end: start. Tests set it to stand in for the call.
     static void (*sStart)(EffectHolder* holder);
 
+    // 0x002E4324, as the world's scene ends: the resource of each effect heap that has a sead heap let go, the heap then
+    // forgotten. The first is the whole game's, which `start` loads anew. FIX (A): with no holder the original reads through
+    // null.
+    static void leave(EffectHolder* holder);
+
     // 0x002E3DF4, from the render task's calc: unless +0xA0 or the engine singleton's +0x22 holds them, each group's sets put in
     // their pool with their depth, then each pool's sorted and drawn into the frame's command block (docs/effects.md, "The
     // holder's step"); the frame counted either way. Nothing while bit 0 of 0x0070A524 is set. FIX (A): with no holder the

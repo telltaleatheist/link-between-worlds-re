@@ -1,14 +1,22 @@
-// Four of the game's objects that the music code asks about, through the pointers at 0x0070B728, 0x0070C8E0,
-// 0x0070D858 and 0x0070FB60. What each object is has not been traced beyond the members here, the only ones ported code reads.
+// The world's objects that the rest of the game asks about, through the pointers at 0x0070B728, 0x0070C8E0, 0x0070D858,
+// 0x0070FB60 and the like: most are made by the world's making (world_start.cpp, docs/world-frame.md). What each is has not been
+// traced beyond the members here.
 #ifndef ALBW_GAME_COMMON_WORLD_OBJECTS_H
 #define ALBW_GAME_COMMON_WORLD_OBJECTS_H
 
 #include <cstdint>
 
 #include "game/sead/delegate.h"
+#include "game/sead/delegate_event.h"
+#include "game/sead/obj_array.h"
 #include "game/sead/ptr_array.h"
 #include "game/sead/safe_string.h"
+#include "game/sead/singleton.h"
 #include "game/sead/str_tree_map.h"
+
+namespace sead {
+struct ControllerBase;
+}
 
 namespace albw {
 
@@ -41,13 +49,37 @@ public:
     uint8_t m7C = 0;   // +0x7C: 2 or 3, the queue's actors are made a few a frame; 3, those of "TYP" 9 all at once first
 };
 
-// The object at 0x0070B728: the live copy of the save's flag array is its +0x48 (docs/saves.md).
+// The object at 0x0070B728: the events, waiting in two queues, those told of them, and the live copy of the save's flag array
+// (docs/world-frame.md, docs/saves.md).
 struct Object0070B728 {
+    static constexpr uint32_t k3dsSize = 0xCC;
+    // What is told as an event starts or ends.
+    using Event = sead::DelegateEvent<Object0070B728Part44*>;
+
+    static Object0070B728* sInstance;                                    // 0x0070B728
+    static sead::SingletonDisposer<Object0070B728>* sSingletonDisposer_;   // 0x0070B72C
+    // 0x004CD6EC: made once in `heap` (the current heap when null); with no room, null.
+    static Object0070B728* createInstance(sead::Heap* heap);
+    // 0x004CD8BC, the disposer's destructor (vtable 0x006F80C8) past its check: every listener let go, the instance too.
+    static void deleteSingleton_();
+
+    Object0070B728() = default;   // the tests' own, in no heap
+    // Inlined in 0x004CD6EC, after the disposer.
+    Object0070B728(sead::Heap* disposerHeap, uint32_t address3ds);
+
+    // 0x004CD7C8: `slot` told of the events from now on, unless the engine's +0x25 is 2. FIX (A): with no object the original
+    // reads the list through null.
+    static void listen(Object0070B728* self, Event::Slot& slot);
+
     // 0x00584B1C: false with no +0x44, no actor or an actor passed over (+0x2D7); true when the actor's +0x2E0 has
     // bit 2 or its +0x2CC is the word Link's object's +0x2C points to; otherwise +0x44's virtual +0x2C's answer.
     bool checkActor(const Actor* actor);
 
-    Object0070B728Part44* m44 = nullptr;   // +0x44
+    sead::SingletonDisposer<Object0070B728> singletonDisposer;   // +0x00
+    uint8_t m10 = 0;                       // +0x10
+    sead::OffsetList queues[2];            // +0x14: the events that wait, their nodes at +0x20 and +0x28
+    Event changed;                         // +0x34
+    Object0070B728Part44* m44 = nullptr;   // +0x44: the event that runs
     uint32_t flags[32] = {};   // +0x48: 1,024 bits
 
     // 0x004CDF40: the flag `id` set or cleared; nothing for an id whose bit is 0.
@@ -55,7 +87,7 @@ struct Object0070B728 {
     // 0x00584B94: whether the flag `id` is set (the array's bit 0 for an id whose bit is 0).
     bool flag(uint32_t id) const;
 
-    static Object0070B728* sInstance;   // 0x0070B728
+    const sead::ControllerBase* mC8 = nullptr;   // +0xC8: what the last of the game's input's four wrappers holds
 };
 
 // A row of Mapdata.byaml as the object at 0x0070C8E0 keeps it (32 bytes on the 3DS; docs/sound.md, "Room music"), as
@@ -214,8 +246,54 @@ struct FloorRing {
     void popFront();                // nothing when it is empty
 };
 
-// The object at 0x0070C8E0, which keeps Mapdata.byaml's rows by their kind (read in by 0x004AB7F0).
+// Where MapIcon.byaml puts an icon: the second and third numbers of its "Param", then the first (three floats on the 3DS).
+struct MapIconPlace {
+    float v[3] = {};
+};
+
+// One of the 32 entries at +0x7730 (0x1C bytes on the 3DS; made by 0x00371554). What they are for is not traced.
+struct MapEntry1C {
+    static constexpr uint32_t k3dsSize = 0x1C;
+    uint32_t m00 = 0;
+    float m04 = 0.0f, m08 = 0.0f, m0C = 1.0f, m10 = 0.0f;
+    uint32_t m14 = 0;
+    uint8_t m18 = 0;
+};
+
+// The squares of the field's map: which area each of the 8 by 8 belongs to, as its place among GameTables::mapAreas; -1 for none.
+extern int8_t gMapSquares[8][8];   // 0x00766C10: there, pointers to the areas
+extern bool gMapSquaresMade;       // 0x0070C4B4: there, the areas' pointer, null until they are made
+void makeMapSquares();             // 0x001B9688, once
+
+}  // namespace albw
+
+template <>
+struct sead::TreeValue3ds<albw::MapIconPlace> {
+    static constexpr uint32_t kSize = 0xC;
+};
+
+namespace albw {
+
+// The object at 0x0070C8E0, which keeps the course and the stage the game is in, and Mapdata.byaml's rows by their kind (read
+// in by 0x004AB7F0).
 struct Object0070C8E0 {
+    static constexpr uint32_t k3dsSize = 0x7AC0;
+    static constexpr int32_t kMostIcons = 0x40;
+    using IconMap = sead::StrTreeMap<MapIconPlace, 0x41>;
+
+    static Object0070C8E0* sInstance;                                    // 0x0070C8E0
+    static sead::SingletonDisposer<Object0070C8E0>* sSingletonDisposer_;   // 0x0070C8E4
+    // 0x004AC7EC: made once in `heap` (the current heap when null); with no room, null.
+    static void createInstance(sead::Heap* heap);
+    static void deleteSingleton_();   // 0x004ACDC0, the disposer's destructor (vtable 0x006F8010) past its check
+
+    Object0070C8E0() = default;   // the tests' own, in no heap, with nothing read
+    // 0x004ADB44, after the disposer: the map's squares made, Mapdata.byaml and MapIcon.byaml read.
+    Object0070C8E0(sead::Heap* disposerHeap, uint32_t address3ds);
+    // 0x004ACE20: World/Byaml/MapIcon.byaml loaded through the resource root and read: each entry's place kept by its "Name";
+    // a number its "Param" lacks is 0. An entry with no "Name" is passed over.
+    void readMapIcons();
+
     // 0x004AC000, from 0x004EECD4 when the player comes to a world, a set of caves or a dungeon: the kind of the room at
     // 0x00709DF8's +0x18 made the current one (+0x40), its stages' states and each list of `placeFlags` made anew, all
     // clear, its course file read (0x001BAD4C) and its common model file loaded (+0x7728). For the file select
@@ -263,21 +341,45 @@ struct Object0070C8E0 {
     static int8_t roomTurned(const Object0070C8E0* map);    // 0x00581DAC
     static float roomFloor(const Object0070C8E0* map);      // 0x00581F68
 
+    sead::SingletonDisposer<Object0070C8E0> singletonDisposer;   // +0x00
+    float m10[6] = {};              // +0x10
+    uint32_t m28 = 0;               // +0x28
+    int16_t m2C = 0;                // +0x2C
+    int16_t m2E[3] = {};            // +0x2E: -1 when made
+    uint32_t m34 = 0;               // +0x34
     StageObject* stage = nullptr;   // +0x38: the stage Link is in (stage_object.h)
+    uint32_t m3C = 0;               // +0x3C
     MapKind* m40 = nullptr;    // +0x40: the current kind, one of `kinds` (0x004AC03C)
     MapKind kinds[0x40];       // +0x44
     uint32_t stageNumber = 0;       // +0x5B50: the stage's number in its kind
-    FloorRing visited;              // +0x7684
+    uint32_t m5B54 = 0;             // +0x5B54
+    sead::SafeString names[3];      // +0x5B58
+    IconMap icons;                  // +0x5B70, over the nodes at +0x5B84 (0x006F4F70 their vtable)
+    alignas(IconMap::Node) unsigned char iconMemory[kMostIcons][sizeof(IconMap::Node)];
+    FloorRing visited;              // +0x7684, over the two at +0x7694
+    int32_t visitedFloors[2] = {};  // +0x7694: left as the heap had them
     uint32_t stateCount = 0;        // +0x769C
     StageState* states = nullptr;   // +0x76A0: a row for each stage of the kind (made by 0x004AC000)
     uint32_t m76A4[2] = {};    // +0x76A4: 64 flag bits (both words cleared at 0x004ABB04)
-    sead::PtrArray<PlaceFlagList> placeFlags{};   // +0x76AC
+    sead::PtrArray<PlaceFlagList> placeFlags{};   // +0x76AC, over the 16 at +0x76B8
+    void* placeFlagPtrs[0x10];                      // +0x76B8: left as the heap had them
+    uint32_t m76F8[5] = {};     // +0x76F8
+    uint32_t m7718 = 0;         // +0x7718
+    uint32_t m771C = 0;         // +0x771C
+    int32_t m7720 = -1;         // +0x7720
+    int8_t m7724 = -1;          // +0x7724
     // +0x7728: the current kind's common model file, which the models' names are looked for in last, when 0x0070BC24
     // has none (0x00234610)
     display::BchResource* bch7728 = nullptr;
+    uint32_t m772C = 0;   // +0x772C
     uint32_t m7730 = 0;   // +0x7730: 0 for a new kind (what else writes it is not traced)
+    int32_t m7734 = 0x20;       // +0x7734: how many +0x7738 can hold
+    MapEntry1C* m7738 = m773C;  // +0x7738
+    MapEntry1C m773C[0x20];     // +0x773C
     uint8_t m7ABC = 0;   // +0x7ABC: 0 and no camera is held in a room (what sets it is not traced)
+    uint8_t m7ABD = 0;   // +0x7ABD
     uint8_t m7ABE = 0;   // +0x7ABE: set when a MapVRSimple, MapVRHera or MapVRSky is queued by the loader
+    uint8_t m7ABF = 0;   // +0x7ABF
 
     // 0x00582260: the row `number` of the kind `kind`. A kind of 0x40 or more (unsigned) is read as 2, and a number
     // below 0 or not below the kind's +0x00 as 0; the first row when the number is not below the count. Null when
@@ -288,14 +390,65 @@ struct Object0070C8E0 {
     // kind's row of its number (the first row when the number is not below the count). A row the reader cannot get
     // ends the reading. docs/sound.md, "Room music".
     void readMapdata();
+};
 
-    static Object0070C8E0* sInstance;   // 0x0070C8E0
+// The object at 0x00706CC8: things that wait, each with two counts of steps: when the one from +0x20 is done it goes among those
+// that are ending, and when the one from +0x1C is done there it is gone. What puts them in is not traced.
+struct Object00706CC8 {
+    static constexpr uint32_t k3dsSize = 0x5B0;
+    static constexpr int32_t kMost = 0x20;
+    struct Entry {
+        static constexpr uint32_t k3dsSize = 0x24;
+        int32_t ending = 0;    // +0x1C
+        int32_t waiting = 0;   // +0x20
+    };
+
+    static Object00706CC8* sInstance;                                    // 0x00706CC8
+    static sead::SingletonDisposer<Object00706CC8>* sSingletonDisposer_;   // 0x00706CCC
+    // 0x00260D10: made once in `heap` (the current heap when null); with no room, null.
+    static void createInstance(sead::Heap* heap);
+    static void deleteSingleton_();   // 0x00260DFC, the disposer's destructor (vtable 0x006EF68C) past its check
+
+    Object00706CC8(sead::Heap* disposerHeap, uint32_t address3ds);   // inlined in 0x00260D10
+
+    // 0x00260E30: those ending first, then every one there is. FIX (A): one that ends and is not among the others makes the
+    // original write through the word before their pointers.
+    void step();
+
+    sead::SingletonDisposer<Object00706CC8> singletonDisposer;   // +0x000
+    sead::FixedObjArray<Entry, kMost> entries;                   // +0x010
+    sead::PtrArray<Entry> ending{};                              // +0x524
+    void* endingPtrs[kMost];                                     // +0x530: left as the heap had them
+};
+
+// The object at 0x0070ADB0: how steeply the play's camera looks down, from 0 (40 degrees) to 1 (80).
+struct Object0070ADB0 {
+    static constexpr uint32_t k3dsSize = 0x24;
+
+    static Object0070ADB0* sInstance;                                    // 0x0070ADB0
+    static sead::SingletonDisposer<Object0070ADB0>* sSingletonDisposer_;   // 0x0070ADB4
+    // 0x004CD000: made once in `heap` (the current heap when null). FIX (A): with no room the original writes its disposer at
+    // the address 0x10.
+    static void createInstance(sead::Heap* heap);
+    static void deleteSingleton_();   // 0x004CD40C, the disposer's destructor (vtable 0x006F80B8) past its check
+
+    Object0070ADB0(sead::Heap* disposerHeap, uint32_t address3ds);
+
+    // 0x004CD45C: 1 while there is no camera.
+    void step();
+
+    sead::SingletonDisposer<Object0070ADB0> singletonDisposer;   // +0x10, made before the rest
+    sead::IDisposer own;                                         // +0x00: the object is a disposer itself (vtable 0x006EBEE0)
+    float pitch = 0.0f;                                          // +0x20
 };
 
 // The object at 0x0070D858 (the race's, by docs/sound.md's reading of the room music: not checked).
 struct Object0070D858 {
     // 0x001726E0: what the save keeps of it (0x60 bytes) copied to +0x10, and bit 0 of +0x2B4 set.
     void load(const uint8_t* saved);
+    // 0x00320D34, which runs on into 0x00320D48, as the scene ends: bit 0 of +0x2B4 and what the save keeps of it cleared.
+    // FIX (A): with no object the original reads through null.
+    static void forgetSaved(Object0070D858* self);
 
     uint8_t m10[0x60] = {};   // +0x10
     uint8_t m70 = 0;      // +0x70: the race on, 0 to 8; 9 none
@@ -326,7 +479,7 @@ struct Object0070D858 {
     static Object0070D858* sInstance;   // 0x0070D858
 };
 
-// The object at 0x00711010, as far as a save is handed out to it. What it is has not been traced.
+// The object at 0x00711010: Link's models and motions. What it holds has not been traced.
 struct Object00711010 {
     struct Part14;
     Part14* m14 = nullptr;   // +0x14
@@ -341,6 +494,9 @@ struct Object00711010 {
 // The object at 0x007142C8, as far as a save is handed out to it and the stage loader tells it which of nine actors a
 // stage's file has (0x00279FF8 to 0x0027A178). What it is has not been traced.
 struct Object007142C8 {
+    // 0x0051C60C, as the world's scene ends: the archive of the play's layouts (8) let go while the engine's +0x25 is 0.
+    static void leave();
+
     struct Part12C {
         uint8_t m10 = 0;   // +0x10
         uint8_t m11 = 0;   // +0x11

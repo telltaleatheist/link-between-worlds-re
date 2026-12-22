@@ -1,13 +1,26 @@
-// The object the pointer at 0x00709DF8 points to. 293 places in the code read the pointer; what the object is has not
-// been traced. Only the members ported code reads are here.
+// The world: the object the pointer at 0x00709DF8 points to, which 293 places in the code read. It says which place the game is
+// in and which it goes to, and its scene makes it first and everything else of the world after it (docs/world-frame.md).
 #ifndef ALBW_GAME_COMMON_OBJECT_00709DF8_H
 #define ALBW_GAME_COMMON_OBJECT_00709DF8_H
 
 #include <cstdint>
 
 #include "game/common/state_mgr.h"
+#include "game/sead/delegate.h"
+#include "game/sead/delegate_event.h"
+#include "game/sead/safe_string.h"
+#include "game/sead/singleton.h"
+
+namespace sead {
+class Heap;
+class TaskBase;
+class TaskMgr;
+struct ResourceLoadArg;
+}  // namespace sead
 
 namespace albw {
+
+class Object0070B728Part44;
 
 // A room as the room music's choice (0x005382AC) reads it: its kind, its number among those of its kind, and +0x08,
 // which the dark field's rule (0x0058843C) reads (docs/sound.md, "Room music").
@@ -42,7 +55,12 @@ struct Object00709DF8Part138 {
     Object00709DF8Part14* m00 = nullptr;   // +0x00
 };
 
+// The scene the world is made for, as the world reads it.
 struct Object00709DF8Part14 {
+    // The scene's slot +0x6C: its own prepare, which the world's making calls once the other objects are there. The plain
+    // scene's (0x001E3168) does nothing.
+    virtual void makeScene() {}
+
     // 0x0031D8C4 (falling into 0x0031D8CC): +0xF4's leaveState3.
     bool leaveState3();
 
@@ -53,15 +71,68 @@ struct Object00709DF8Part14 {
 };
 
 struct Object00709DF8 {
-    Object00709DF8Part14* m14 = nullptr;   // +0x14
+    static constexpr uint32_t k3dsSize = 0x200;
+
+    static Object00709DF8* sInstance;                                    // 0x00709DF8
+    static sead::SingletonDisposer<Object00709DF8>* sSingletonDisposer_;   // 0x00709DFC
+    // 0x004EEFA0: made once in `heap` (the current heap when null); with no room, null.
+    static void createInstance(sead::Heap* heap);
+    // 0x004EF258, the disposer's destructor (vtable 0x006F80F8) past its check: its place in the events' list left, the
+    // instance let go.
+    static void deleteSingleton_();
+
+    Object00709DF8();   // the tests' own, in no heap, all zero
+    Object00709DF8(sead::Heap* disposerHeap, uint32_t address3ds);   // 0x004EFE54, after the disposer
+
+    // 0x004EE6C8: the world's other objects made, each in the current heap and in this order, with `scene`'s own prepare
+    // near the end; then the task of the kind of place (TaskCourse), under the scene. `task` is the scene as a task. What
+    // each maker needs of those before it: docs/world-frame.md, "Made and made ready".
+    void make(sead::TaskMgr& mgr, sead::TaskBase& task, Object00709DF8Part14& scene);
+    // 0x004EFCA0, as the scene ends: Link's part and the lights told, the archive of the play's layouts let go, what the
+    // race keeps of the save cleared.
+    static void leave();
+    // 0x004EE86C: whether `to` is a place that is walked between without a load: a room of Hyrule's or Lorule's field, but for a
+    // few. FIX (A): with no room the original reads through null.
+    static bool walkedBetween(const Room* to);
+
+    // 0x004EF2E4, told as an event starts or ends. Not ported, stops the program.
+    void eventChanged(Object0070B728Part44* event);
+    // 0x004EF628: an archive's record asked of the resource root and kept at +0xD4. Not ported, stops the program.
+    void makeArchive(const sead::ResourceLoadArg* arg);
+
+    // Its place among those told of the events (vtable 0x006F54BC), with its delegate inside (0x006F7B90).
+    struct Listener : sead::DelegateEvent<Object0070B728Part44*>::Slot {
+        Listener(uint32_t address3ds, Object00709DF8* world)
+            : Slot(address3ds, &delegate), delegate(world, &Object00709DF8::eventChanged) {}
+        sead::Delegate1<Object00709DF8, Object0070B728Part44*> delegate;   // +0x24
+    };
+
+    sead::SingletonDisposer<Object00709DF8> singletonDisposer;   // +0x00
+    sead::TaskBase* course = nullptr;       // +0x10: the task of the kind of place
+    Object00709DF8Part14* m14 = nullptr;    // +0x14: the scene
     Room room;                              // +0x18: the room the game is in
+    Room room24;                            // +0x24
     Room room30;                            // +0x30: the room a dungeon's course sets (0x001BAD4C)
+    Room room3C;                            // +0x3C
     Room next;                              // +0x48: the room the game goes to (docs/stages.md)
+    Room room54;                            // +0x54
     uint8_t m60 = 0;                        // +0x60: either set, no scene is asked for (0x0014AA1C)
     uint8_t m61 = 0;                        // +0x61
+    uint8_t m62 = 0;                        // +0x62
+    uint8_t m63 = 0;                        // +0x63
+    uint8_t m64 = 0;                        // +0x64
+    uint8_t m65 = 0;                        // +0x65: the camera, the stage and the actors run (docs/world-frame.md)
+    uint8_t m66 = 0;                        // +0x66: the world's step does nothing
+    uint8_t m67 = 0;                        // +0x67: the files of the stage that was left are to go
+    uint16_t m68 = 0;                       // +0x68: the step over into the next stage is due
     uint16_t m6A = 0;                       // +0x6A: each actor keeps its low byte (what writes it is not traced)
-
-    static Object00709DF8* sInstance;   // 0x00709DF8
+    void* memory[2] = {};                   // +0x6C: the stage's memory, in one block or two halves
+    uint32_t m74[6] = {};                   // +0x74: those from +0x78 to +0x84 count steps
+    Listener listener;                      // +0x98
+    void* mD4 = nullptr;                    // +0xD4
+    Room roomD8;                            // +0xD8
+    sead::FixedSafeString<0x100> nameE4;    // +0xE4
+    sead::Delegate1<Object00709DF8, const sead::ResourceLoadArg*> archiveMaker;   // +0x1F0 (vtable 0x006F7B9C)
 };
 
 // 0x004B083C: whether there is one and its +0x18 is 8 or 0x26.

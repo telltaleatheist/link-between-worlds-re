@@ -693,7 +693,7 @@ void Object70B800::dropLoadIcon(Object70B800* ui) {
     if (!ui->m1848)
         return;
     ui->m1848 = nullptr;
-    notPorted(0x00503970);
+    Object70B898::dropArchive(Object70B898::sInstance, 0);
 }
 
 // 0x0012D8DC. FIX (A): the original has two cameras and reads what follows them for a number past 1.

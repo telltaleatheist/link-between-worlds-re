@@ -522,7 +522,7 @@ bool effectOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
     std::stringstream in(text);
     std::string op;
     in >> op;
-    static const char* const kOps[] = {"eheap", "efill", "ecfg", "esys", "eredo", "eword", "erec", "esine", "ehold", "emake", "egpu", "evram", "efile", "eres", "eunset"};
+    static const char* const kOps[] = {"eheap", "efill", "ecfg", "esys", "eredo", "eword", "erec", "esine", "ehold", "emake", "egpu", "evram", "efile", "eres", "eunset", "eleave", "eremove"};
     bool known = false;
     for (const char* k : kOps)
         known = known || op == k;
@@ -557,6 +557,31 @@ bool effectOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         } else {
             answer = "0";
         }
+        heaps.push_back(gHeap);
+        return true;
+    }
+    if (op == "eleave") {   // 0x002E4324 on a made-up holder (startup_effect.py)
+        const uint32_t how = words.size() > 3 ? x(3) : 1;
+        EffectHeap two[2] = {EffectHeap(x(1) ? gHeap : nullptr), EffectHeap(x(2) ? gHeap : nullptr)};
+        alignas(EffectHolder) static unsigned char bytes[sizeof(EffectHolder)];
+        std::memset(bytes, 0, sizeof bytes);
+        auto* const holder = reinterpret_cast<EffectHolder*>(bytes);
+        holder->system = how == 2 ? nullptr : gSystem;
+        holder->heapCount = x(0);
+        holder->heaps = how == 3 ? nullptr : two;
+        EffectHolder::leave(how ? holder : nullptr);
+        answer = std::string(two[0].heap ? "1 " : "0 ") + (two[1].heap ? "1 " : "0 ") + hex(le32(gSystem->table)) + " " +
+                 hex(le32(gSystem->table + 4));
+        heaps.push_back(gHeap);
+        return true;
+    }
+    if (op == "eremove") {   // 0x003F7C78: resource x(0), from the test's effect heap (x(1) 1) or its own
+        if (x(2) == 1)
+            gSystem->table = nullptr;
+        else if (x(2) == 2)
+            gSystem->resources[x(0)]->heap = nullptr;
+        removeResource(gSystem, x(1) ? &gAdapter : nullptr, int32_t(x(0)));
+        answer = hex(le32(gSystem->table + 4 * x(0)));
         heaps.push_back(gHeap);
         return true;
     }

@@ -275,7 +275,7 @@ WIRE_RETURNS = (0x0014BF2C, 0x0014BF38, 0x0014BF58, 0x0014BF7C, 0x0014BF88, 0x00
                 # set up; the capture heap; the fader set; its tasks
                 0x0014C000, 0x0014C018, 0x0014C03C, 0x0014C068, 0x0014C074, 0x0014C088)
 PREPARE_BUDGET = 2_000_000_000
-FRAME_HEAP_VTABLE = 0x006F7D40
+FRAME_HEAP_VTABLE, UNIT_HEAP_VTABLE = 0x006F7D40, 0x006F79B0
 # 'rstart': the render singleton's three instance words; 'rdpj': 0x00493EE0 and the matrix it is given
 START_WORDS = (0x2BE4, 0x2C2C, 0x2C30)
 DIRECT_SET = 0x00493EE0
@@ -543,9 +543,9 @@ class RenderOps:
         return self.orig.u32(self.orig.u32(FRAMEWORK) + 0x1C)
 
     def _used(self):
-        # the ExpHeaps' blocks: a frame heap (the message manager's, vtable 0x006F7D40) keeps no list of them
+        # the ExpHeaps' blocks: a frame heap (the message manager's) and a unit heap (the actors') keep no list of them
         u = self.orig.u32
-        return {b for h in startup_sound.heaps(u, self.roots) if u(h) != FRAME_HEAP_VTABLE
+        return {b for h in startup_sound.heaps(u, self.roots) if u(h) not in (FRAME_HEAP_VTABLE, UNIT_HEAP_VTABLE)
                 for b in block_compare.used_blocks(u, h)}
 
     def _sizes(self, blocks):

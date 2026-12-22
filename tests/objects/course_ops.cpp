@@ -19,6 +19,7 @@
 #include "game/sead/exp_heap.h"
 #include "game/sead/heap.h"
 #include "render_image.h"
+#include "renew.h"
 
 namespace objtest {
 
@@ -346,7 +347,7 @@ bool courseOp(const std::string& text, sead::Heap* parent, std::vector<std::stri
             std::memcpy(reinterpret_cast<uint8_t*>(&s->entries[x(1)]), b.data(), b.size());
         }
     } else if (op == "jroom") {
-        gRoom = albw::Object00709DF8();
+        objtest::renew(gRoom);
         albw::Object00709DF8::sInstance = w.at(0) == "1" ? &gRoom : nullptr;
     } else if (op == "jnew") {
         gKind = albw::MapKind();

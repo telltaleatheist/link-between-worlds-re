@@ -6,6 +6,17 @@
 namespace albw {
 
 Object00709DF8* Object00709DF8::sInstance = nullptr;
+sead::SingletonDisposer<Object00709DF8>* Object00709DF8::sSingletonDisposer_ = nullptr;
+
+Object00709DF8::Object00709DF8() : listener(0, this), archiveMaker(this, &Object00709DF8::makeArchive) {}
+
+void Object00709DF8::deleteSingleton_() {
+    sInstance->listener.~Listener();
+    sInstance = nullptr;
+}
+
+void Object00709DF8::eventChanged(Object0070B728Part44*) { notPorted(0x004EF2E4); }
+void Object00709DF8::makeArchive(const sead::ResourceLoadArg*) { notPorted(0x004EF628); }
 
 // 0x004B083C
 bool object00709DF8Is8Or26() {

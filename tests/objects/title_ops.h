@@ -2,6 +2,7 @@
 #ifndef ALBW_TESTS_OBJECTS_TITLE_OPS_H
 #define ALBW_TESTS_OBJECTS_TITLE_OPS_H
 
+#include <algorithm>
 #include <cstring>
 #include <iterator>
 #include <new>
@@ -28,6 +29,7 @@
 #include "layout_anim_ops.h"
 #include "platform/ctr/le_bytes.h"
 #include "tasks_image.h"
+#include "world_ops.h"
 
 namespace objtest {
 namespace h_ops {
@@ -66,7 +68,13 @@ inline albw::TaskFileSelect* gMaking = nullptr;   // the last task to ask for th
 inline bool gStopping = false;   // while a call runs: a stop answers with its name and line()
 inline sead::Heap* gBefore = nullptr;   // the current heap a stop leaves
 inline int gPlays = 0;           // the next stand-in screen's animation
-inline bool gReached = false, gAsk = false, gHasWorld = true;
+inline bool gReached = false, gAsk = false;
+inline albw::Object00709DF8* gWorld = nullptr;   // the scene's, once it is made
+inline albw::Object0070B728* gLive = nullptr;    // and its events
+inline void keepWorld() {
+    gWorld = albw::Object00709DF8::sInstance;
+    gLive = albw::Object0070B728::sInstance;
+}
 
 inline void log(uint32_t at, std::initializer_list<uint32_t> args) {
     gLog += ";" + hx(at);
@@ -109,7 +117,6 @@ struct Pass : albw::StreetPass {
 };
 inline Pass gPass;
 
-inline albw::Object00709DF8& world() { return first_ops::gObject; }
 inline bool isWorld(const albw::Object00709DF8* w) { return w == albw::Object00709DF8::sInstance; }
 
 inline void setPlay(albw::LayoutPlay& p) {
@@ -131,23 +138,18 @@ Node* screen(uint32_t at, void* block) {
 // The title at work: the test's own, or the one the task manager is making.
 inline albw::TaskFileSelect* current() { return gTitle ? gTitle : gMaking; }
 
+// What the world's makers that are not ported make, and a StreetPass at play: startup_title.py's PART, ORDER, OTHER and PLAYING.
+constexpr uint32_t kAt = 0x201E8000;
+inline albw::Object00711010 gPart;
+inline albw::Object007142C8 gOrder;
+inline albw::Object0070D858 gOther;
+inline albw::StreetPassMgr gPlaying;
+
 inline void standIn() {
+    answerWorld({&gPart, kAt + 0x500, &gOrder, kAt + 0x600, &gOther});
     albw::FileSelectParts& p = albw::gFileSelectParts;
     p.clearObject70A500 = [](albw::Object70A500* o) { log(0x004C8C3C, {o == albw::Object70A500::sInstance}); };
-    p.makeWorldObject = [](sead::Heap* h) {
-        log(0x004EEFA0, {h != nullptr});
-        albw::Object00709DF8::sInstance = gHasWorld ? &world() : nullptr;
-    };
-    p.makeWorld = [](albw::Object00709DF8* w, sead::TaskMgr* m, albw::SceneTask1E3228* s) {
-        log(0x004EE6C8, {isWorld(w), m == s->taskMgr, s == current()});
-        if (w)
-            w->m14 = current();
-        s->makeScene();
-    };
     p.stepWorld = [](albw::Object00709DF8* w) { log(0x004EFB10, {isWorld(w)}); };
-    p.leaveWorld = [](albw::Object00709DF8* w) { log(0x004EFCA0, {isWorld(w)}); };
-    p.leaveEffects = [](albw::effect::EffectHolder* e) { log(0x002E4324, {e == albw::effect::EffectHolder::sInstance}); };
-    p.leaveObject70A500 = [](albw::Object70A500* o) { log(0x004C90A4, {o == albw::Object70A500::sInstance}); };
     p.roomReached = [](albw::Object00709DF8* w, const albw::Room& r, int32_t a, int32_t b) {
         log(0x004EF418, {isWorld(w), &r == &current()->roomE0, uint32_t(a), uint32_t(b)});
         return gReached;
@@ -280,6 +282,8 @@ inline void patch(const std::string& layout, const std::string& name, uint32_t h
 inline std::string line() {
     std::string out = gLog;
     gLog.clear();
+    if (const std::string made = takeWorldLog(); !made.empty())
+        out += "|w" + made;
     const auto add = [&](std::initializer_list<uint32_t> v) {
         for (uint32_t w : v)
             out += "," + hx(w);
@@ -309,6 +313,14 @@ inline std::string line() {
         if (s->current)
             add({crc(s->current->head, 0x40)});
     }
+    if (const albw::effect::EffectHolder* h = albw::effect::EffectHolder::sInstance) {
+        out += "|h";
+        for (uint32_t i = 0; h->heaps && i < h->heapCount; ++i)
+            add({h->heaps[i].heap != nullptr, h->system->resources[i] != nullptr});
+    }
+    if (const albw::Object70A500* o = albw::Object70A500::sInstance)
+        if (o->pool40 && o->pool40->bits)
+            out += "|b", add({crc(o->pool40->bits->words, 4 * size_t(o->pool40->bits->count))});
     if (const albw::Object0070B728* o = albw::Object0070B728::sInstance)
         out += "|f", add({crc(o->flags, sizeof o->flags)});
     if (const albw::Object007142C8* o = albw::Object007142C8::sInstance)
@@ -317,7 +329,7 @@ inline std::string line() {
         out += "|d", add({crc(o->m10, sizeof o->m10), o->m2B4});
     if (const albw::Object0070C8E0* o = albw::Object0070C8E0::sInstance) {
         out += "|k";
-        const int32_t kind = world().room.kind;
+        const int32_t kind = gWorld ? gWorld->room.kind : -1;
         if (uint32_t(kind) < 0x40)
             add({uint32_t(o->kinds[kind].m00), crc(o->kinds[kind].bits11C, sizeof o->kinds[kind].bits11C)});
     }
@@ -469,6 +481,7 @@ bool op(const std::string& name, const std::vector<std::string>& words, X x0, se
         patch(anim_ops::textOf(words.at(1)), anim_ops::textOf(words.at(2)), x(2));
     } else if (verb == "take") {   // the title the task manager made
         gTitle = gMaking;
+        keepWorld();
         answer = hx(p3(gTitle)) + "," + hx(gTitle->m60) + "," + hx(gTitle->state.current) + line();
         gStopping = false;
         return true;
@@ -477,7 +490,10 @@ bool op(const std::string& name, const std::vector<std::string>& words, X x0, se
         switch (x(0)) {
         case 0x10: t->pauseCalc(x(1) != 0); break;
         case 0x18: t->pauseTree(x(1) != 0); break;
-        case 0x28: t->prepare(); break;
+        case 0x28:
+            t->prepare();
+            keepWorld();
+            break;
         case 0x58: t->slot58(); break;
         case 0x50: gLog += ";" + hx(t->getMethodTreeNode(int32_t(x(1))) ? 1 : 0); break;
         case 0x60: t->enterScene(); break;
@@ -579,8 +595,7 @@ bool op(const std::string& name, const std::vector<std::string>& words, X x0, se
         else if (what == "fast") t->room()->mE8 = uint8_t(v);
         else if (what == "ask") gAsk = v != 0;
         else if (what == "reach") gReached = v != 0;
-        else if (what == "world") { gHasWorld = v != 0; world().room.kind = int8_t(v2); }
-        else if (what == "here") { world().room.kind = int8_t(v2); albw::Object00709DF8::sInstance = v ? &world() : nullptr; }
+        else if (what == "here") { gWorld->room.kind = int8_t(v2); albw::Object00709DF8::sInstance = v ? gWorld : nullptr; }
         else if (what == "m144") t->m144 = uint8_t(v);
         else if (what == "step") t->step = uint8_t(v);
         else if (what == "stage") FileSelectScreens::sInstance->logo->stage = v;
@@ -594,22 +609,20 @@ bool op(const std::string& name, const std::vector<std::string>& words, X x0, se
             albw::Object70B800::sInstance->capture->next = int8_t(v2);
             uint32_t& shown = albw::Object70B800::sInstance->capture->m18;
             shown = (shown & ~1u) | (v3 == 0);
+        } else if (what == "words") {   // the first pool's of 0x0070A500, each v
+            const albw::WordSet& set = *albw::Object70A500::sInstance->pool40->bits;
+            std::fill_n(set.words, set.count, v);
         } else if (what == "flags") {   // the render singleton's +0x2C1B and +0x2C1F, and a count in its second pool
             albw::display::RenderSingleton& r = *albw::display::RenderSingleton::sInstance;
             r.m2C18[3] = uint8_t(v);
             r.m2C18[7] = uint8_t(v2);
             r.poolB.array.ptrNum = int32_t(v3);
         } else if (what == "objects") {   // the objects a save is handed out to: a bit each, else none
-            static albw::Object0070B728 live;
-            static albw::Object00711010 part;
-            static albw::Object007142C8 order;
-            static albw::Object0070D858 other;
-            static albw::StreetPassMgr playing;
-            albw::Object0070B728::sInstance = v & 1 ? &live : nullptr;
-            albw::Object00711010::sInstance = v & 2 ? &part : nullptr;
-            albw::Object007142C8::sInstance = v & 4 ? &order : nullptr;
-            albw::Object0070D858::sInstance = v & 8 ? &other : nullptr;
-            albw::StreetPassMgr::sPlay = v & 0x10 ? &playing : nullptr;
+            albw::Object0070B728::sInstance = v & 1 ? gLive : nullptr;
+            albw::Object00711010::sInstance = v & 2 ? &gPart : nullptr;
+            albw::Object007142C8::sInstance = v & 4 ? &gOrder : nullptr;
+            albw::Object0070D858::sInstance = v & 8 ? &gOther : nullptr;
+            albw::StreetPassMgr::sPlay = v & 0x10 ? &gPlaying : nullptr;
         } else if (what == "maps") {   // the object at 0x0070C8E0, each kind with v maps, or none (ffffffff)
             static albw::Object0070C8E0 kinds;
             for (albw::MapKind& k : kinds.kinds)

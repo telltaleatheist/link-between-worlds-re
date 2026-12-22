@@ -155,6 +155,9 @@ public:
 void entryResource(EffectSystem* system, EffectHeap* heap, uint8_t* data, uint32_t size, int32_t id,
                    const EffectResource::Option* option);
 
+// 0x003F7C78: the resource at `id` of `system`'s table released, destroyed and given back to `heap` (its own when null).
+void removeResource(EffectSystem* system, EffectHeap* heap, int32_t id);
+
 // 0x003F9AA4: `size` bytes at `data` (its 3DS address `address`) flushed, then for `area` 1 or 2 copied to that VRAM
 // bank through `block`'s records (the current block's when null): VRAM's address, or `address` when there was none
 // and `always` is false. Any other area answers `address`.

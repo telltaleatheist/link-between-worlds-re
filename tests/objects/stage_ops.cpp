@@ -21,6 +21,7 @@
 #include "game/message/msg_mgr.h"
 #include "game/sdk/rom_fs.h"
 #include "sound_image.h"
+#include "renew.h"
 
 namespace objtest {
 
@@ -598,7 +599,7 @@ bool stageOp(const std::string& text, std::vector<std::string>& calls, std::stri
             for (size_t k = 0; k < n; ++k)
                 to[k] = uint32_t(std::stoul(w.at(i).substr(8 * k, 8), nullptr, 16));
         };
-        gSave = albw::Object0070B728();
+        objtest::renew(gSave);
         if (w.at(0) != "none")
             words(0, gSave.flags, 32);
         albw::Object0070B728::sInstance = w[0] == "none" ? nullptr : &gSave;

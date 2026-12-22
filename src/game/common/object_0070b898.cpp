@@ -143,6 +143,32 @@ void Object70B898::loadArchive(int32_t index, sead::Heap* heap) {
     }
 }
 
+// 0x00503970
+void Object70B898::dropArchive(Object70B898* self, uint32_t index) {
+    if (index == 2)
+        return;
+    if (!self)
+        originalFaults(0x00503984, "no object at 0x0070B898: its archives read through null");
+    sead::NamedResource*& archive = self->archives[index < uint32_t(Ring0070B898::kEntries) ? index : 0];
+    if (!archive)
+        return;
+    Ring0070B898& r = self->ring;
+    if (index < uint32_t(Ring0070B898::kEntries))
+        r.entries[index] = nullptr;
+    const auto place = [&r](int32_t i) -> int32_t& {
+        i += r.ringHead;
+        return r.ringBuffer[r.ringSize <= i ? i - r.ringSize : i];
+    };
+    for (int32_t i = 0; i < r.ringCount; ++i)
+        if (uint32_t(place(i)) == index) {
+            for (; i < r.ringCount - 1; ++i)
+                place(i) = place(i + 1);
+            --r.ringCount;
+            break;
+        }
+    archive = nullptr;
+}
+
 nw::lyt::ResourceAccessor* Ring0070B898::entryAccessor(int32_t i, uint32_t reader) const {
     int32_t at = ringHead + i;
     if (ringSize <= at)

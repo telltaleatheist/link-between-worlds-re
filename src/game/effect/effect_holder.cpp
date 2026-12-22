@@ -84,6 +84,20 @@ void EffectHolder::start(EffectHolder* holder) {
         u.flag = 1;
 }
 
+// 0x002E4324
+void EffectHolder::leave(EffectHolder* holder) {
+    if (!holder)
+        originalFaults(0x002E432C, "no effect holder: its heaps read through null");
+    for (int32_t i = 0; int32_t(holder->heapCount) > i; ++i) {
+        if (!holder->heaps)
+            originalFaults(0x002E4354, "no effect heaps: the first one's sead heap read through null");
+        if (!holder->heaps[i].heap)
+            continue;
+        removeResource(holder->system, nullptr, i);
+        holder->heaps[i].heap = nullptr;
+    }
+}
+
 // 0x002E38E0
 EffectHolder* EffectHolder::createInstance(sead::Heap* heap) {
     if (!sInstance) {

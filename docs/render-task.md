@@ -645,7 +645,7 @@ step, 3 when it is over, 0 as the fade in starts and 1 when that is over. In `se
 | Faders | +0x58 | +0x5C |
 |---|---|---|
 | 0, "LoadingFader" | - | `0x0012C6C4`: its icon brought in once the screen is covered, sent out as the fade in starts |
-| 14, "BootLoadFader" | `0x0034B58C`: once the next task is there, the wait held until the start-up's icon (the game UI's +0x1848) has come in and gone again | `0x0034B4F0`: that icon let go of as the fade in starts (stops at `0x00503970`, not ported) |
+| 14, "BootLoadFader" | `0x0034B58C`: once the next task is there, the wait held until the start-up's icon (the game UI's +0x1848) has come in and gone again | `0x0034B4F0`: that icon let go of as the fade in starts, and its archive with it (`0x00503970`) |
 | 7 to 10, "MosaicFader" | `0x003AF0BC`, not ported | `0x003AEEB4`, `0x003C4950`, `0x003C1FC4`, `0x00429D40`, not ported |
 | 4, 11 and 13, over a capture | `0x003BC2A8`, not ported | `0x003BBBD4`, not ported |
 | the rest | - | - |

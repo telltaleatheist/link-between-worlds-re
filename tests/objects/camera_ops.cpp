@@ -19,6 +19,7 @@
 #include "game/sead/resource_mgr.h"
 #include "sound_image.h"
 #include "stage_ops.h"
+#include "renew.h"
 
 namespace objtest {
 
@@ -143,9 +144,8 @@ void area(BlockImage& img, const CameraArea& a) {
     }
 }
 
-std::string areas() {
+void image(BlockImage& img) {
     const CameraAreas& m = *CameraAreas::sInstance;
-    BlockImage img;
     const Writer w = img.block(&m);
     clear(w, m.k3dsSize);
     sound_image::disposer(w, 0x006EF828, m.singletonDisposer);
@@ -172,6 +172,11 @@ std::string areas() {
             area(img, *s->area);
     }
     w.u32(0x224, a3(m.file));
+}
+
+std::string areas() {
+    BlockImage img;
+    image(img);
     std::ostringstream out;
     img.print(out);
     return out.str();
@@ -253,6 +258,8 @@ std::string walk(uint32_t i, uint32_t seed, uint32_t steps) {
 }
 
 }  // namespace
+
+void cameraAreasImage(BlockImage& img) { image(img); }
 
 bool cameraOp(const std::string& text, std::string& answer, std::string& blocks, std::vector<const sead::Heap*>& heaps) {
     std::istringstream in(text);
@@ -336,7 +343,7 @@ bool cameraOp(const std::string& text, std::string& answer, std::string& blocks,
         return true;
     }
     if (op == "cplace") {
-        gPlace = albw::Object00709DF8();
+        objtest::renew(gPlace);
         albw::Object00709DF8::sInstance = w.at(0) == "none" ? nullptr : &gPlace;
         albw::Object0070C8E0::sInstance = w[0] == "nomap" ? nullptr : &stageMap();
         if (w[0] == "none" || w[0] == "nomap")

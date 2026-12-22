@@ -22,13 +22,15 @@
 namespace albw {
 
 Object0070B728* Object0070B728::sInstance = nullptr;
+sead::SingletonDisposer<Object0070B728>* Object0070B728::sSingletonDisposer_ = nullptr;
 Object0070C8E0* Object0070C8E0::sInstance = nullptr;
+sead::SingletonDisposer<Object0070C8E0>* Object0070C8E0::sSingletonDisposer_ = nullptr;
 Object0070D858* Object0070D858::sInstance = nullptr;
 const uint32_t Object0070D858::kEnds[9] = {0x00171C1C, 0x001720D0, 0x001720D0, 0x00171F08, 0x001718C8,
                                            0x001721F4, 0x00171D64, 0x00171D64, 0x00171D64};
+Object00711010* Object00711010::sInstance = nullptr;
 Object007142C8* Object007142C8::sInstance = nullptr;
 Object0070FB60* Object0070FB60::sInstance = nullptr;
-Object00711010* Object00711010::sInstance = nullptr;
 
 namespace {
 // Whether the scene is the main game's (the engine's +0x25 is 0), as two of the objects ask at `at` before they take a save.
@@ -88,6 +90,13 @@ uint32_t flagBit(uint32_t id) {
         originalFaults(0x00120B4C, "a flag id past the game's table of flag bits");
     return t.flagBits[id];
 }
+
+void Object0070B728::deleteSingleton_() {
+    sInstance->changed.disconnectAll();
+    sInstance = nullptr;
+}
+
+void Object0070C8E0::deleteSingleton_() { sInstance = nullptr; }
 
 // 0x004CDF40
 void Object0070B728::setFlag(uint32_t id, bool value) {

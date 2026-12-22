@@ -39,6 +39,7 @@ constexpr uint32_t kActorGroups = 0x00693A60;
 constexpr uint32_t kActorModelCounts = 0x00693CE0;
 constexpr uint32_t kEntryIds = 0x0069E248;
 constexpr uint32_t kFileRoomRows = 0x00712978;
+constexpr uint32_t kMapAreaRows = 0x0070C4C8;
 constexpr uint32_t kExpTable = 0x006C4AC8;
 constexpr uint32_t kLogTable = 0x006C4BD0;
 constexpr uint32_t kEnd = kEffectPointLists + sizeof(GameTables::effectPointLists) / 2 * 4;
@@ -324,6 +325,10 @@ bool loadGameTables(const uint8_t* code, std::size_t size) {
     loadStageRows(code, kStageInRows, gTables.stageInRows, 13);
     loadStageRows(code, kStageOutRows, gTables.stageOutRows, 3);
     loadFileRooms(code);
+    for (int32_t i = 0; i < kMapAreas; ++i) {
+        const uint8_t* const p = code + (kMapAreaRows + 0x18 * uint32_t(i) + 0xC - kCodeBase);
+        gTables.mapAreas[i] = {p[0], p[1], p[2], p[3]};
+    }
     if (!loadSoundNames(code, size) || !loadRoomMusicNames(code, size) || !loadEffectPoints(code) ||
         !loadActorNames(code, size) || !loadEntryActors(code, size))
         return false;

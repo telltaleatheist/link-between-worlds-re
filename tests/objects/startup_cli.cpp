@@ -77,8 +77,10 @@
 #include "kind_ops.h"
 #include "actor_ops.h"
 #include "life_ops.h"
+#include "world_ops.h"
 #include "game/sound/actor_sounds.h"
 #include "camera_ops.h"
+#include "renew.h"
 #include "play_camera_ops.h"
 #include "quiet_actor.h"
 #include "archive_ops.h"
@@ -1750,6 +1752,8 @@ int main() {
             // the actors made and run (tests/objects/actor_make.py)
         } else if (objtest::lifeOp(text, answer, blocks, heaps)) {
             // the actors' object made by the game's code, and actors of the ported classes (tests/objects/life_run.py)
+        } else if (objtest::worldOp(text, fw, answer, blocks, heaps)) {
+            // the world made and ended (tests/objects/world_read.py)
         } else if (objtest::archiveOp(text, root(), answer, heaps)) {
             // the boot records' archives (tests/objects/startup_archive.py)
         } else if (op == "S") {   // sead's start-up alone: n bytes of device memory for the root heap, or an arena of m bytes
@@ -2056,7 +2060,7 @@ int main() {
         } else if (op == "ssave") {   // the object at 0x0070B728 with +0x44 n, or none (ffffffff)
             static albw::Object0070B728 save;
             static TestSave44 part44;
-            save = albw::Object0070B728();
+            objtest::renew(save);
             save.m44 = n != 0 ? &part44 : nullptr;
             albw::Object0070B728::sInstance = uint32_t(n) == 0xFFFFFFFFu ? nullptr : &save;
         } else if (op == "srace") {   // the object at 0x0070D858: +0x70, +0x2C0 (lo, hi) and +0x2C8, or none
@@ -2101,7 +2105,7 @@ int main() {
             gLibrary.streams = uint32_t(k);
         } else if (op == "sscene") {   // the object at 0x00709DF8 with +0x18 the byte n, or none (ffffffff)
             static albw::Object00709DF8 scene;
-            scene = albw::Object00709DF8();
+            objtest::renew(scene);
             scene.room.kind = int8_t(uint8_t(n));
             scene.room.number = int32_t(uint32_t(m));   // 'sscene k n a': the number and +0x20 (0 when not given)
             scene.room.m08 = int16_t(uint16_t(k));
@@ -2113,7 +2117,7 @@ int main() {
             std::string skip;
             unsigned long kind = 0, first = 0, count = 0, r = 0, g = 0;
             const bool none = !(again >> skip >> std::hex >> kind >> first >> count >> r);
-            map = albw::Object0070C8E0();
+            objtest::renew(map);
             for (albw::MapRow& row : rows)
                 row = albw::MapRow();
             for (uint32_t i = 0; i < 8 && again >> g; ++i)
@@ -2292,7 +2296,7 @@ int main() {
                                       // its four rows and the first current (2)
             static albw::Object0070C8E0 map1;
             static albw::MapRow rows40[4];
-            map1 = albw::Object0070C8E0();
+            objtest::renew(map1);
             for (albw::MapRow& row : rows40)
                 row = albw::MapRow();
             albw::MapKind& current = map1.kinds[0x3F];

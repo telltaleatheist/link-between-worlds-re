@@ -346,7 +346,7 @@ public:
     static void deleteSingleton_();
     // The start-up's loading icon (+0x1848), for the fader it is shown with: whether it is shown and stays so (0x0051E57C;
     // false with none), whether it is gone (0x0051E548; true with none), sent away (0x0012E85C), and let go of with its
-    // layout's archive (0x0012E7BC, which stops at the archive's part, 0x00503970, not ported).
+    // layout's archive (0x0012E7BC).
     static bool loadIconShown(const Object70B800* ui);
     static bool loadIconHidden(const Object70B800* ui);
     static void dismissLoadIcon(const Object70B800* ui);

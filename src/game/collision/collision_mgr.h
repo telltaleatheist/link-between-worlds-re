@@ -6,7 +6,9 @@
 #include <cstdint>
 
 #include "game/collision/collider.h"
+#include "game/sead/disposer.h"
 #include "game/sead/list.h"
+#include "game/sead/singleton.h"
 
 namespace albw {
 
@@ -26,29 +28,58 @@ struct CollisionQuery {
     uint8_t m20 = 0;               // +0x20
 };
 
-// What answers for itself when a shape is tried (its class is not traced; 0x62 bytes or more on the 3DS). Its slot +0x10
-// is each kind's own: none is ported.
-class CollisionTarget {
+// What answers for itself when a shape is tried (vtable 0x006ED898; 0x64 bytes on the 3DS). Its slot +0x10 is each kind's own:
+// none is ported.
+class CollisionTarget : public sead::IDisposer {
 public:
+    static constexpr uint32_t k3dsSize = 0x64;
+    explicit CollisionTarget(uint32_t address3ds);   // 0x004EE484: it joins the current heap
+    CollisionTarget() : IDisposer(nullptr, HeapNullOption::NoHeap, 0) {}   // the tests' own, in no heap
+    ~CollisionTarget() override;                     // 0x004EE540: out of its two lists
+
     // +0x10: whether the query's shape touches it. `push` (null when the query has no place) takes how far out of it the
     // place is moved: two vectors, both added.
     virtual bool touchedBy(float push[6], const CollisionQuery& query) = 0;
 
-    sead::TListNode<CollisionTarget> node{this};
-    uint32_t number = 0;   // +0x14: its actor's
-    uint8_t on = 0;        // +0x61
-
-protected:
-    ~CollisionTarget() = default;
+    uint32_t m10 = 0;        // +0x10
+    uint32_t number = 0;     // +0x14: its actor's
+    uint16_t m18 = 0xFF;     // +0x18
+    uint32_t m1C = 0;        // +0x1C
+    uint8_t list = 0;        // +0x20: the last list it was put in, as asked for
+    uint8_t m21 = 0x1F;      // +0x21
+    uint8_t m22 = 0xFF;      // +0x22
+    uint8_t m23 = 0;         // +0x23
+    float m24[3] = {};       // +0x24
+    uint16_t m30 = 0;        // +0x30
+    int16_t m32 = -1;        // +0x32
+    float m34 = 1.0f;        // +0x34
+    float m38 = 0.0f;        // +0x38
+    float m3C = 1.0f;        // +0x3C
+    sead::TListMember<CollisionTarget> node{this};    // +0x40: in a list of the manager's or a room's
+    sead::TListMember<CollisionTarget> node50{this};  // +0x50
+    uint8_t m60 = 0;         // +0x60
+    uint8_t on = 1;          // +0x61
 };
 
-// 0xBFA8 bytes on the 3DS. 0x004A90B8 makes it (not ported); of its constructor, 0x004AB348, what is here is all up to
-// 0x004AB3EC, where the loader of the stages' collision files begins.
+// Its loader of the stages' collision files, from +0xBF50, is not ported (WorldParts, world_start.h).
 class CollisionMgr {
 public:
+    static constexpr uint32_t k3dsSize = 0xBFA8;
     static constexpr uint32_t kCells = 26 * 26;
     static constexpr uint32_t kLayers = 6;
     static constexpr uint32_t kTargetLists = 15;
+
+    static CollisionMgr* sInstance;                                    // 0x00709D28
+    static sead::SingletonDisposer<CollisionMgr>* sSingletonDisposer_;   // 0x00709D2C
+    // 0x004A90B8: made once in `heap` (the current heap when null); with no room, null.
+    static void createInstance(sead::Heap* heap);
+    static void deleteSingleton_();   // 0x004A99AC, the disposer's destructor (vtable 0x006F7FF0) past its check
+
+    CollisionMgr() = default;   // the tests' own, in no heap, with no loader
+    CollisionMgr(sead::Heap* disposerHeap, uint32_t address3ds);   // 0x004AB348, after the disposer
+
+    // 0x004A9948: `target` put last in the list `i` (15 or more: the first) of every room, out of the one it was in.
+    void addTarget(CollisionTarget& target, uint32_t i);
 
     // 0x004A879C: a collider put in the list `layer` (6 or more: the first) of the cell its shape stands in. One whose box is
     // more than 2 wide or deep goes to its whole room's (addToRoom).
@@ -65,6 +96,7 @@ public:
     // any did; then the query's place is moved.
     static bool query(CollisionMgr* mgr, const CollisionQuery& query, uint32_t mask);
 
+    sead::SingletonDisposer<CollisionMgr> singletonDisposer;   // +0x00
     sead::ListImpl targets[kTargetLists];      // +0x10: those of every room
     sead::ListImpl everywhere[kLayers];        // +0xC4: the colliders of every room
     int32_t m10C = -1;                         // +0x10C
@@ -72,10 +104,9 @@ public:
     uint32_t m114 = 0, m118 = 0;               // +0x114, +0x118
     sead::ListImpl cells[kCells][kLayers];     // +0x11C
     sead::ListImpl mBF3C;                      // +0xBF3C
+    int32_t mBF48 = 0x104;                     // +0xBF48
     uint8_t stop = 0;                          // +0xBF4C: set by a target that is asked: no more are
     uint8_t mBF4D = 0;                         // +0xBF4D
-
-    static CollisionMgr* sInstance;   // 0x00709D28
 
     // The list `i` (15 or more: the first) of every room, or that of a room and then of every room.
     bool askEverywhere(float push[6], uint32_t i, const CollisionQuery& query);                          // 0x004A9ADC

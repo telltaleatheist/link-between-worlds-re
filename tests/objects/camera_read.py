@@ -151,7 +151,7 @@ class CameraOps:
         o = self.orig
         return o.u32(OBJECT + 0x38) + stage_read.ROOMS + stage_read.ROOM_SIZE * i
 
-    def _areas(self):
+    def pieces(self):
         """The object, its areas and what they made."""
         o = self.orig
         u, read = o.u32, o.o.read
@@ -173,7 +173,10 @@ class CameraOps:
                 for k in range(u(a + 0x10)):
                     s = u(u(a + 0x18) + 4 * k)
                     pieces.append((s, read(s, SEGMENT_SIZE)))
-        return o.course._whole(pieces)
+        return pieces
+
+    def _areas(self):
+        return self.orig.course._whole(self.pieces())
 
     def _told(self, rooms):
         o = self.orig
