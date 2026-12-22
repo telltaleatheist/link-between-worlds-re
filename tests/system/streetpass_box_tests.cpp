@@ -12,6 +12,7 @@
 
 #include "../../src/platform/fs/save_store.h"
 #include "../../src/platform/system/streetpass_box.h"
+#include "../../src/platform/system/streetpass_service.h"
 #include "../native/quiet_faults.h"
 #include "../../src/platform/ctr/le_bytes.h"
 
@@ -263,6 +264,137 @@ static void test_sp_persist() {
     CHECK(StreetPassBox::saved_file_ok("Other.bin", nullptr, 0), "other names are not ours to check");
 }
 
+static std::string bytes_of(const std::string& dir, const std::string& name) {
+    std::string out;
+    FILE* f = fopen((fs::u8path(dir) / name).u8string().c_str(), "rb");
+    if (!f) return out;
+    char buf[4096];
+    size_t n;
+    while ((n = fread(buf, 1, sizeof buf, f)) > 0) out.append(buf, n);
+    fclose(f);
+    return out;
+}
+
+// Whether some "StreetPass.bin.old<N>" holds exactly these bytes.
+static bool kept(const std::string& dir, const std::string& bytes) {
+    for (int i = 1; i < 20; i++)
+        if (bytes_of(dir, std::string(StreetPassBox::file_name()) + ".old" + std::to_string(i)) == bytes) return true;
+    return false;
+}
+
+static void fill(StreetPassBox& box, size_t n) {
+    for (size_t i = 0; i < n; i++) {
+        ShadowLinkFields f = sample();
+        f.hearts = 3 + (int)(i % 18);
+        box.add_shadow_link(f);
+    }
+}
+
+// The whole box emptied, as a save made anew empties it: missing, there and full; every old file kept.
+static void test_sp_clear() {
+    const std::string name = StreetPassBox::file_name();
+    {
+        std::string dir = fresh("clear_missing");
+        SaveStore store;
+        store.open(dir);
+        StreetPassBox box;
+        box.load(&store);
+        CHECK(box.clear() == SaveStatus::Ok && box.count() == 0, "a box with no file clears");
+        CHECK(!store.exists(name) && bytes_of(dir, name + ".old1").empty(), "and makes no file");
+    }
+    for (size_t n : {size_t(3), kBoxCapacity}) {
+        std::string dir = fresh(n == 3 ? "clear_there" : "clear_full");
+        std::string before;
+        {
+            SaveStore store;
+            store.open(dir);
+            StreetPassBox box;
+            box.load(&store);
+            fill(box, n);
+            CHECK(box.count() == n, "the box is filled");
+            before = bytes_of(dir, name);
+            CHECK(before.size() == kSavedSize, "and saved");
+            CHECK(box.clear() == SaveStatus::Ok && box.count() == 0 && box.list_ids().empty(), "it clears");
+            CHECK(!store.exists(name), "its file is gone");
+            CHECK(kept(dir, before), "the old file is kept beside it");
+        }
+        SaveStore store;
+        store.open(dir);
+        StreetPassBox box;
+        CHECK(box.load(&store) == SaveStatus::Ok && box.count() == 0, "a new session finds it empty");
+        uint64_t id = 0;
+        box.add_shadow_link(sample(), &id);
+        CHECK(id == 1 && box.count() == 1, "and it fills again from the start");
+        const std::string again = bytes_of(dir, name);
+        CHECK(box.clear() == SaveStatus::Ok, "cleared again");
+        CHECK(kept(dir, before) && kept(dir, again), "both old files are kept");
+    }
+}
+
+// A failure or a crash at each step of emptying: the box is whole, or its bytes are kept.
+static void test_sp_clear_steps() {
+    const std::string name = StreetPassBox::file_name();
+    for (SaveStatus inject : {SaveStatus::NoSpace, SaveStatus::Crashed}) {
+        int steps = 0;
+        for (int at = 0; at < 100; at++) {
+            std::string dir = fresh("clear_steps");
+            std::string before;
+            int seen = 0;
+            bool hit = false;
+            SaveStatus st;
+            {
+                SaveStore store;
+                store.open(dir);
+                StreetPassBox box;
+                box.load(&store);
+                fill(box, 3);
+                fill(box, 1);
+                before = bytes_of(dir, name);
+                store.set_hook([&](const char*, int) {
+                    if (seen++ != at) return SaveStatus::Ok;
+                    hit = true;
+                    return inject;
+                });
+                st = box.clear();
+                if (hit) CHECK(st != SaveStatus::Ok && box.count() == 4, "a failed clear says so and keeps the messages");
+            }
+            SaveStore store;
+            store.open(dir);
+            const std::string now = bytes_of(dir, name);
+            CHECK(now == before || (now.empty() && kept(dir, before)), "the box is whole, or gone with its bytes kept");
+            if (!hit) { CHECK(st == SaveStatus::Ok && now.empty(), "with nothing injected it empties"); break; }
+            steps++;
+        }
+        CHECK(steps >= 8, "every step of the commit was tried");
+    }
+}
+
+// The service the game's calls reach, over the box.
+static void test_sp_service() {
+    std::string dir = fresh("service");
+    SaveStore store;
+    store.open(dir);
+    StreetPassBox box;
+    StreetPassService service(&box);
+    uint32_t sent = 99;
+    CHECK(service.open(kGameBox, kGameBoxKey, &sent) == albw::cec_result::kNotFound, "a box not loaded is not found");
+    CHECK(service.deleteBox() == albw::cec_result::kWrongBox, "and nothing is deleted without an open");
+    box.load(&store);
+    fill(box, kBoxCapacity);
+    CHECK(service.open(kGameBox + 0x100, kGameBoxKey, &sent) == albw::cec_result::kWrongBox, "another box's id is refused");
+    CHECK(service.open(kGameBox, kGameBoxKey + 1, &sent) == albw::cec_result::kWrongBox, "and another key");
+    CHECK(service.open(kGameBox, kGameBoxKey, &sent) == 0 && sent == 0, "the game's box opens, with nothing to send");
+    service.close();
+    CHECK(service.deleteBox() == albw::cec_result::kWrongBox && box.count() == kBoxCapacity, "a closed box keeps its messages");
+    CHECK(service.open(kGameBox, kGameBoxKey, &sent) == 0, "opened again");
+    store.set_hook([](const char*, int) { return SaveStatus::NoSpace; });
+    CHECK((service.deleteBox() & 0x80000000u) != 0 && box.count() == kBoxCapacity, "a delete that fails says so and keeps them");
+    store.set_hook(nullptr);
+    const std::string before = bytes_of(dir, StreetPassBox::file_name());
+    CHECK(service.open(kGameBox, kGameBoxKey, &sent) == 0 && service.deleteBox() == 0, "the delete");
+    CHECK(box.count() == 0 && kept(dir, before), "empties the full box and keeps the old file");
+}
+
 static void test_sp_send() {
     SaveStore store;
     store.open(fresh("send"));
@@ -292,7 +424,8 @@ int main(int argc, char** argv) {
     struct T { const char* name; void (*fn)(); };
     static const T tests[] = {
         {"sp_body", test_sp_body}, {"sp_refuse", test_sp_refuse}, {"sp_order", test_sp_order},
-        {"sp_persist", test_sp_persist}, {"sp_send", test_sp_send},
+        {"sp_persist", test_sp_persist}, {"sp_send", test_sp_send}, {"sp_clear", test_sp_clear},
+        {"sp_clear_steps", test_sp_clear_steps}, {"sp_service", test_sp_service},
     };
     for (const T& t : tests) {
         bool want = argc < 2 || (argc == 3 && !strcmp(argv[1], "--write-dir"));

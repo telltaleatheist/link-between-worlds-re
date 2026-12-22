@@ -3784,6 +3784,44 @@ WHOLE_START = ROOT_PREPARE_BASE + ['bcalc', 'bcalc', 'acalc', 'lsleep 1']
 FIRST_START_BASE = WHOLE_START + ['rzq bsfill', 'rtask 80000', 'rscene', 'rroot', 'rzput e14 1', 'rzput e18 1', 'rzput e28 1']
 
 
+# The StreetPass box as the save's format empties it, and as a deleted file takes its own link out of it
+# (src/game/app/streetpass.cpp, docs/streetpass.md section 7).
+SAVE_BOX_FUNCTIONS = [(0x0025C2E4, 8), (0x00152218, 8), (0x00152220, 152), (0x001520C4, 8), (0x001520CC, 88), (0x004C5D80, 40),
+                      (0x004C62C4, 144), (0x004C63C4, 132), (0x004C6454, 36), (0x004C6478, 24), (0x004C6584, 28)]
+SAVE_BOX_WAIVE = tuple(
+    _w('reading a message that waits to be sent (0x004C5DA8) is not ported: both sides stop at it, and ours keeps none',
+       *_ran(0x004C6300, 0x004C6338), *_ran(0x004C6340, 0x004C6354)))
+
+
+@test('startup_save_box', sources=startup_run.SOURCES + ME)
+def save_box(c):
+    """The StreetPass box's side of the save on both sides (0x00152220 after Save's format, 0x001520C4 for a deleted
+    file), its service answered alike (tests/objects/save_fs_script.py) and compared call by call: after each, the
+    receiver's own link, its status, the box's words. The format with the box there, missing, another's, giving no
+    message or failing, its delete failing, a format that fails, and two formats; a deleted file with nothing waiting to
+    be sent, with something (both stop), and no box; each of the box's calls by hand, the open that starts the service
+    again (no caller asks for it) included; and an object with no receiver."""
+    q = lambda ops: ['rzq ' + o if o.startswith('b') else o for o in ops]
+    start = WHOLE_START + q(['bsfill', 'rtask 80000']) + ['rzinit']
+    B = start + ['rzstreet']
+    FORMAT = ['bsv 1', 'bsleep 100000', 'bcec q']
+    boxed = [['bcec f'] + FORMAT]
+    boxed += [['bfs O %s' % code, 'bcec f'] + FORMAT for code in ('c8810bef', 'c8810bea', 'c8a10bf0', 'd8e007f7')]
+    boxed += [
+        ['bfs D ' + _MEDIA, 'bcec f'] + FORMAT,
+        ['bfs f ' + _MEDIA, 'bcec f'] + FORMAT,
+        ['bcec f'] + FORMAT + ['bcec f'] + FORMAT,
+        ['bcec f', 'bcec d 1234', 'bfs O c8810bef', 'bcec d 1234', 'bcec e', 'bcec d 0'],
+        ['bcec s', 'bcec s', 'bcec x', 'bcec c', 'bcec o 0', 'bcec x', 'bfs D ' + _MEDIA, 'bcec o 1', 'bcec x', 'bcec o 0',
+         'bcec c', 'bcec c', 'bcec z', 'bcec z'],
+        ['bfs O c8810bef c8810bea c8a10bf0 c8a044f0 8000000 7fffffff'] + ['bcec o 0'] * 6,
+    ]
+    cases = [(NORMAL, B + q(ops), None) for ops in boxed]
+    cases.append((NORMAL, B + q(['bfs C 1', 'bcec d 1234']), 'notported@4c5da8'))
+    cases += [(NORMAL, B + q(['bcec n', 'bcec ' + op]), 'fault@4c5d88') for op in ('e', 'd 1234')]
+    startup_run.run(c, 'startup_save_box', cases, waive=SAVE_BOX_WAIVE, functions=SAVE_BOX_FUNCTIONS, start=start)
+
+
 @test('startup_first_scene_start', sources=startup_run.SOURCES + ME)
 def first_scene_start(c):
     """A first scene past its prepare, after the whole start, against the original (tests/objects/startup_first.py):
@@ -3827,8 +3865,8 @@ def first_scene_whole(c):
     icon coming in, until it asks for the next scene and tells the sound; then the fader of the next, out to its last step. A
     step more and the scene goes, which stops at its StreetPass object (0x0029FB90). The method trees are compared once the
     scene is made: the render task's calc is put back after it. Once for each kind of save in docs/first-scene.md's first
-    table: the files, what Save calls, the save data and the tasks compared after each step; where the game formats the archive, to the
-    StreetPass box it empties then (0x00152220, not ported). And its exit, after its first frames."""
+    table: the files, what Save calls, the save data and the tasks compared after each step; where the game formats the archive, the
+    StreetPass box it empties then (0x00152220), and on from it. And its exit, after its first frames."""
     q = lambda ops: ['rzq ' + o if o.startswith('b') else o for o in ops]
     made = WHOLE_START + ['rzinit', 'rzframe', 'rzframe', 'rzq bsleep 1', 'rzq bsfill']
     none = ['bsput 9b8 0 0 0 0 0 0 0 0 0 0 0 0 0', 'bsleep 100000']
@@ -3851,7 +3889,7 @@ def first_scene_whole(c):
     cases = [(NORMAL, made + q(k + rest + out), None) for k in kinds]
     cases.append((NORMAL, made + q(good + rest + out + ['frun 1 4']), 'notported@29fb90'))
     # the archive's description not read, or not the game's; the format failing: the StreetPass box emptied after it
-    cases += [(NORMAL, made + q(good + d + rest), 'notported@152220') for d in (
+    cases += [(NORMAL, made + q(good + d + rest + out), None) for d in (
         ['bfs i ' + _MEDIA], ['bfs i c8a04554'], ['bfinfo 3 1 1'], ['bfinfo 4 1 0'], ['bfinfo 3 1 1', 'bfs f ' + _MEDIA])]
     cases += [(NORMAL, made + q(good + ['bfs m ' + _MEDIA] + rest), 'fatal ' + _MEDIA), (NORMAL, made + q(good + enter + ['rzslot 34']), None)]
     startup_run.run(c, 'startup_first_scene_whole', cases, functions=WHOLE_SCENE_FUNCTIONS, start=made)

@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "game/sdk/cec.h"
 #include "game/sdk/save_fs.h"
 
 namespace objtest {
@@ -244,6 +245,44 @@ private:
         *handle = h | take('b');
         return code;
     }
+};
+
+// The StreetPass service's calls (src/game/sdk/cec.h), answered as save_fs_script.py answers the original's. The results
+// queued with 'bfs O' (the open) and 'bfs D' (the delete) are given back; 'bfs C' is how many messages an open box has
+// waiting to be sent.
+class ScriptCec final : public albw::CecService {
+public:
+    explicit ScriptCec(ScriptFs* fs) : fs_(fs) {}
+
+    void start() override { log("cs:"); }
+    void restart() override { log("cr:"); }
+    uint32_t open(uint32_t box, uint32_t key, uint32_t* sent) override {
+        char line[40];
+        std::snprintf(line, sizeof line, "co:%x,%x", unsigned(box), unsigned(key));
+        log(line);
+        const uint32_t code = take('O');
+        if (!(code >> 31))
+            *sent = take('C');
+        return code;
+    }
+    uint32_t deleteBox() override {
+        log("cd:");
+        return take('D');
+    }
+    void close() override { log("cc:"); }
+    void finalize() override { log("ce:"); }
+
+private:
+    void log(const std::string& line) { fs_->calls->push_back(line); }
+    uint32_t take(char tag) {
+        auto q = fs_->queue.find(tag);
+        if (q == fs_->queue.end() || q->second.empty())
+            return 0;
+        const uint32_t code = q->second.front();
+        q->second.pop_front();
+        return code;
+    }
+    ScriptFs* fs_;
 };
 
 }  // namespace objtest

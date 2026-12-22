@@ -342,7 +342,8 @@ in the table, with a replacement that drops them.)
 
 - **StreetPass (#806):** no StreetPass service; **built-in Shadow Links** arrive in StreetPass Meadow over play time. In
   this list: the cecd rows (`cecd:u`, `cecd:s`, the area's 102 `system-other` rows, mostly) are **stand-ins that report no
-  data**. The built-in Shadow Links are made by **our own code at the game's own data level** (the game's default Shadow
+  data**, except the calls around a save formatted or a file deleted (session, open, delete of the box, close), which
+  `src/platform/system/streetpass_service` answers over our mailbox (docs/streetpass.md, section 7). The built-in Shadow Links are made by **our own code at the game's own data level** (the game's default Shadow
   Link record is the template, per #806), *not* by faking messages through the cecd layer. Which game functions read a
   received Shadow Link, and so where our own code writes the record: not checked; the row list only gives where the
   service ends. The StreetPass Meadow battles, the 50 challenges and the Gramps duel then read ordinary data.

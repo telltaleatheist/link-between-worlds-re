@@ -9,6 +9,7 @@
 #include <sstream>
 
 #include "boot_image.h"
+#include "game/app/streetpass.h"
 #include "save_fs_script.h"
 #include "save_image.h"
 #include "tasks_image.h"
@@ -114,6 +115,43 @@ public:
 };
 ScriptedCoins gCoins;
 ScriptFs gFs;   // Save's file calls (save_fs_script.h)
+ScriptCec gCec(&gFs);   // and the StreetPass service's, in the same log and queues
+
+// 'bcec <what>' (startup_boot.py) on the StreetPass object's receiver.
+std::string cecOp(std::stringstream& words) {
+    albw::StreetPass* street = albw::StreetPass::sInstance;
+    albw::StreetPassReceiver* r = street->receiver;
+    std::string what;
+    uint32_t n = 0, answer = 0;
+    words >> what;
+    words >> std::hex >> n;
+    if (what == "f") {
+        r->record.m00 = 0;
+        for (uint32_t i = 0; i < 15; ++i)
+            r->record.words[i] = 0x11110000 + i;
+        r->mDEC = 0x77;
+    } else if (what == "n") {
+        street->receiver = nullptr;
+    } else if (what == "e") {
+        street->emptyBox();
+    } else if (what == "d") {
+        street->deleteSent(uint16_t(n));
+    } else if (what == "s") {
+        r->box.start();
+    } else if (what == "o") {
+        answer = uint32_t(r->box.open(0xEC3, 0x1B95A30C, n != 0));
+    } else if (what == "x") {
+        answer = r->box.deleteAll();
+    } else if (what == "c") {
+        r->box.close();
+    } else if (what == "z") {
+        r->box.finish();
+    }
+    std::string out = hex(answer) + "," + hex(r->mDEC) + "," + hex(r->record.m00);
+    for (uint32_t word : r->record.words)
+        out += "," + hex(word);
+    return out + "," + hex(r->box.m004) + "," + hex(r->box.m3C0) + "," + hex(r->box.m8BC);
+}
 bool gSaveFilled = false;   // 'bsfill' has run: the save data from +0x9B8 and the random state are compared whole
 constexpr uint32_t kSaveFrom = 0x9B8, kSaveSize = 0x4DEC;
 
@@ -329,6 +367,10 @@ bool bootOp(const std::string& text, sead::Heap* root, std::vector<std::string>&
         } else if (op != "bsfill" && op != "bsput") {
             gFs.op(op, words);
         }
+    } else if (op == "bcec") {
+        gFs.calls = &calls;
+        albw::setCecService(&gCec);
+        answer = cecOp(words);
     } else if (op == "bwake" || op == "bresume" || op == "bquit" || op == "bsend" || op == "bsleep" || op == "bask" ||
                op == "bspend" || op == "btdel" || op == "btfree" || op == "bunpark" || op == "bbusy" || op == "bcoin" ||
                op == "bsv" || op == "bsopen" || op == "bsstep") {
@@ -343,6 +385,7 @@ bool bootOp(const std::string& text, sead::Heap* root, std::vector<std::string>&
             albw::setGameCoinLibrary(&gCoins);
             gFs.calls = &calls;
             albw::setSaveFileSystem(&gFs);
+            albw::setCecService(&gCec);
             if (op == "bwake") {
                 albw::Singleton007125B0::sInstance->wakeAll();
             } else if (op == "bresume") {

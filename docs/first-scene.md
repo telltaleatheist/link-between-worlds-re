@@ -154,7 +154,7 @@ These answers were made up, so they are **stand-ins, not the console's**:
 | the GPU service's functions | `0x003E31E4` to `0x003E3F10` | 0 |
 | services and other kernel calls the harness does not know | | success |
 | getting an applet ready | `0x00108CDC` | 0 |
-| StreetPass's start | `0x00152220` | 0 |
+| StreetPass's box emptied after a format | `0x00152220` | 0 |
 | music and sounds | `0x004EB6BC`, `0x0025B57C`, `0x0019A4D4`, `0x00587F74`, `0x00587BE0` | 0, 1, 0, 1 and 0 |
 
 Code was counted by a hook on every block, inside the scene's prepare, enter, per-frame step and exit, the status step
@@ -198,7 +198,7 @@ The runs reached these too. They are left out above, and the scene does not run 
 | three partial rows of the task system (`0x00490A18`, `0x0049FB60`, `0x0049FBC4`) | 356 bytes | partial in docs/ported.tsv |
 
 And one the runs here missed: when the scene formats the archive with a StreetPass object made, as its prepare always
-has, Save then opens, empties and closes the StreetPass box (`0x00152220`, from `0x0025C2E8`). It is not ported and has no story.
+has, Save then opens, empties and closes the StreetPass box (`0x00152220`, from `0x0025C2E8`; docs/streetpass.md, section 7).
 
 Also left out: the C runtime (`0x00100118`, `0x0010E74C` and the like), the menus' input step `0x00520B48` (ALBW-278's
 K3), and the state machines' optional log (`0x0010BEB4` and what it calls), which needs an object at the machine's +0x10

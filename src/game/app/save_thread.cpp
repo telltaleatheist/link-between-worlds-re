@@ -119,7 +119,7 @@ void SaveThread::formatState() {
     if (!fs_result::failed(saveFileSystem().format(4, 1, true)))
         state = 2;
     if (StreetPass::sInstance)
-        notPorted(0x00152220);
+        StreetPass::sInstance->emptyBox();
 }
 
 // 0x0025C4BC: the archive mounted, or, when it is not formatted or its format is bad (descriptions 0x154 to 0x18F),

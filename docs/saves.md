@@ -94,7 +94,7 @@ mount that succeeds straight on to the load.
 | state | function | what it does | where it goes |
 |---|---|---|---|
 | 0 | | nothing (so do 7 and up, which nothing sets) | |
-| 1 | in `0x0025C280` (`0x0025C2B4`) | formats the archive (4 files, 1 directory, duplicated data) | 2 when the format succeeds, else 1 again; either way the StreetPass box is emptied (`0x00152220`, docs/streetpass.md) |
+| 1 | in `0x0025C280` (`0x0025C2B4`) | formats the archive (4 files, 1 directory, duplicated data) | 2 when the format succeeds, else 1 again; either way the StreetPass box is emptied (`0x00152220`, docs/streetpass.md, section 7) |
 | 2 | `0x0025C4BC` | mounts `data:`; descriptions 0x154 to 0x18F: formats and mounts again | 3; 2 again if the second mount fails; fatal for any other failure, or a format that fails |
 | 3 | `0x0025C9CC` | the load above | 0 and waits (`+0x9C0` of the save data 6); 4 when a file cannot be opened or read whole, or fails a check |
 | 4 | `0x0025CF08` | the new save above (`0x0029386C` in memory first; `+0x9BA` set before, `+0x9B8` after) | through the end of a save; a create failing with 0x186 to 0x18F sets 1 (and `+0x9C0` 5), which a good commit then sets to 0 |
@@ -290,6 +290,11 @@ The format is the player's hidden "delete all save data" (docs/first-scene.md). 
 commit of its own, so the store keeps each file and its backup as `<name>.old<N>` first, damaged ones too, and nothing else in
 the folder is touched. The load after it finds no file and makes a new save, as on the console. What was written and not
 committed goes too.
+
+**The StreetPass mailbox goes with it**, as on the console: after the format, succeeded or not, the Save thread empties the
+mailbox, and the store keeps `StreetPass.bin` and its backup as `StreetPass.bin.old<N>` in the mailbox's folder
+(docs/streetpass.md, section 7). This is a commit of its own, after the format's: a crash between the two leaves an empty
+save and the mailbox as it was.
 
 - **A crash** before that commit's journal leaves the old save, which the next run loads; after it, the next run finishes the
   deletion and makes the new save. Every old file is kept either way.

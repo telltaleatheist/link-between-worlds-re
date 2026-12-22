@@ -35,15 +35,14 @@ which this does not start.
 - It is one of three managers that share a base (`0x0019CE50`): this one is the file select's, the others are the one in play
   (`0x004C78E4`, at `0x00709F30`) and the staff roll's (`0x002615BC`, at `0x0070A1A8`). `0x004F042C` gives the one there is
   (docs/stages.md, "The place behind the file select").
-- After Save formats the archive (docs/saves.md, state 1), the box is opened, emptied and closed and the receiver's counts
-  at +0x8E4 to +0x91C cleared (`0x00152220`, not ported): shadows received go with the saves.
+- After Save formats the archive (docs/saves.md, state 1), the whole box is deleted and the player's own link forgotten
+  (section 7): shadows waiting go with the saves.
 - What "Cross" does (`0x00297974`), and the destructors, are not ported.
 
 ### How a received Shadow Link reaches the game
 
 The receive step is `0x001525B8`, one of three operations a StreetPass object runs (the others: `0x00152444`, a read of its own
-stored message, and `0x00152798`, sending its own). The object's class is about 0xE00 bytes; its constructor-side setup is at
-`0x001520CC` and `0x00152220`, and the operation is chosen by a byte at +0x90 of a small state object (`0x00297974`).
+stored message, and `0x00152798`, sending its own). The receiver is 0xDF8 bytes, and the operation is chosen by a byte at +0x90 of its thread (`0x00297974`).
 
 1. Open the box (`0x004C63C4`, ids above). A failure ends the step.
 2. For each message in the received box, up to the smaller of the count the box reports (+0x230) and a request count (+0xDE8):
@@ -301,3 +300,37 @@ state. Every test was shown to fail on a deliberate break.
 
 **Name filter** `0x00539210`: its first stage, `0x003DA5EC`, counts a run of digits at the start of the text and the filter refuses a run of more than 5; run in Unicorn on all 100 handles it gave 0 for each, so all pass it. Its second stage checks the text against the game's word list, which is data read from the player's game files at run time and was not available to run, so **that stage is not checked** on our names (they are invented compounds of plain letters, checked only against our own narrow `name_ok`). **Not checked:** what the
 Meadow shows for a body; whether the game keeps more than 20 queued.
+
+## 7. What a save made anew, and a deleted file, do to the box (ALBW-335)
+
+The box's calls are `0x004C5D80` (start the session, `0x003CE8AC`, once), `0x004C63C4` (open the box `0x00000EC3`, key
+`0x1B95A30C`: `0x003CFBC0` with the id `0x000EC300`; 0 opened, 1 no message, 2 not found, 3 another's box, 4 any other
+failure; the answer is kept at the receiver's +0xDEC), `0x004C6454` (close, if open) and `0x004C6478` (end the session,
+`0x003CEC70`).
+
+**A save made anew.** `0x00152218` runs on into `0x00152220`, after Save's format whether or not it succeeded. When the box
+opens, `0x004C6584` deletes it whole (`0x003D0710`: the delete command with path type 0xB and no message; a single message
+is deleted with type 6, received, or 7, waiting to be sent): what arrived and what waits to be sent. The receiver's +0x8E0 is
+then set to 1 (no link of the player's own) and the 60 bytes of that link at +0x8E4 cleared (they are filled at
+`0x001529C4`), whatever the delete answered. When the box does not open, nothing else changes. The ring of links already
+read into memory (+0x920) is left as it is, and so are the game's 20 default links, which are not in the box.
+
+**A file deleted in the file select.** `0x001520C4` runs on into `0x001520CC`, and deletes one message only: the first one
+**waiting to be sent** whose user data (header +0x6E, written by the send, `0x004C5F84`) is the deleted file's id, the 16-bit
+word at slot +0x260 (`0x004C62C4`). Nothing received is touched. Its caller `0x00293AE4` (not ported) asks for it only when
+no other file has the same id, which a copied file keeps.
+
+**Ours** (`src/platform/system/streetpass_service`, FIX (A), docs/fixes.md) answers these calls over the mailbox of section
+5. A save made anew empties it (`StreetPassBox::clear`): the save store first keeps `StreetPass.bin` and its backup as
+`StreetPass.bin.old<N>`, never overwritten, as it does for the save files (docs/saves.md). If that or the delete cannot be
+done, the mailbox stays whole; the game does not look at the answer. The mailbox drops what the game sends, so nothing ever
+waits to be sent: a deleted file opens the box, finds no message of its own and closes it. Reading a message that waits to
+be sent (`0x004C5DA8`) is not ported and stops the program. A mailbox that was not loaded answers "not found". The arrival
+count (`ShadowLinks.bin`, section 6) is not part of the box and is not touched.
+
+The game's code reaches the service through `game/sdk/cec.h`; with none set, a call stops as not ported. **The native
+program does not set one, nor a save file system.**
+
+**Tests:** `startup_save_box` runs both routes against the original, the service's calls answered alike
+(tests/objects/save_fs_script.py); `streetpass_sp_clear`, `streetpass_sp_clear_steps` (a full disk and a crash at each step)
+and `streetpass_sp_service` run the mailbox.

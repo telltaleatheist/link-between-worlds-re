@@ -20,7 +20,8 @@ from check import test
 
 ROOT = native.ROOT
 MODULE = ['src/platform/system/streetpass_box.h', 'src/platform/system/streetpass_box.cpp', 'src/platform/fs/save_store.h',
-          'src/platform/fs/save_store.cpp', 'tests/system/streetpass_box_tests.cpp', 'tests/native/quiet_faults.h']
+          'src/platform/fs/save_store.cpp', 'tests/system/streetpass_box_tests.cpp', 'tests/native/quiet_faults.h',
+          'src/platform/system/streetpass_service.h', 'src/platform/system/streetpass_service.cpp', 'src/game/sdk/cec.h']
 _exe = []
 ADDR = 0x00560A68
 
@@ -30,7 +31,7 @@ def exe():
         out = native.build_dir()
         out.mkdir(parents=True, exist_ok=True)
         path = out / ('streetpass_box_tests.exe' if sys.platform == 'win32' else 'streetpass_box_tests')
-        cmd = [native.compiler(), native.std_flag(), '-O1', '-Wall', '-D_CRT_SECURE_NO_WARNINGS', '-I' + str(ROOT)] + \
+        cmd = [native.compiler(), native.std_flag(), '-O1', '-Wall', '-D_CRT_SECURE_NO_WARNINGS', '-I' + str(ROOT), '-I' + str(ROOT / 'src')] + \
               [str(ROOT / s) for s in MODULE if s.endswith('.cpp')] + ['-o', str(path)]
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode:
@@ -64,7 +65,7 @@ def _t(name):
     return _run
 
 
-for _n in ['sp_body', 'sp_refuse', 'sp_order', 'sp_persist', 'sp_send']:
+for _n in ['sp_body', 'sp_refuse', 'sp_order', 'sp_persist', 'sp_send', 'sp_clear', 'sp_clear_steps', 'sp_service']:
     _t(_n)
 
 

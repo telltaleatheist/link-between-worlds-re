@@ -87,6 +87,7 @@ READ_SETTINGS, PREPARE, WAKE_ALL = 0x00297AD8, 0x0014A6A4, 0x001E2720
 THREAD_SIZES = (0x110, 0xB4, 0xB8)
 THREAD_OPS = ('bwake', 'bresume', 'bquit', 'bsend', 'bsleep', 'bask', 'bspend', 'bunpark', 'bbusy', 'bcoin', 'btdel', 'btfree',
               'bsv', 'bsopen', 'bsstep')
+STREET = 0x00709EC0   # the file select's StreetPass object
 SAVE_OPS = ('bsfill', 'bsput', 'bfs', 'bfinfo', 'bfpoke', 'bfcrc', 'bftrunc', 'bfdel')
 # Save's requests by the state they ask for
 SAVE_ASK = {1: 0x0025D3D8, 2: 0x0025D328, 3: 0x0025D430, 5: 0x0025D380, 6: 0x0025C464}
@@ -134,6 +135,7 @@ class Boot:
         self.freed = set()
         self.fs = save_fs_script.ScriptFs()
         self.save_filled = False
+        self.fs_hooked = False
 
     def close(self):
         o = self.orig
@@ -144,6 +146,7 @@ class Boot:
         if getattr(self, 'hooks', []):
             o.uc.ctl_flush_tb()
         self.hooks, self.patched = [], {}
+        self.fs_hooked = False
         self.coin_hooked = False
         self.coin_only = False   # 'bcoinset': the coin library hooked without the save archive
 
@@ -200,13 +203,16 @@ class Boot:
     def _fs_hooks(self):
         """Save's file calls answered by the tests' archive and logged; the fatal error stops the original's side."""
         from unicorn import UC_HOOK_CODE
+        if self.fs_hooked:
+            return
+        self.fs_hooked = True
         o = self.orig
         o.rom.active = False   # the same SDK addresses: the save data's, not the RomFS's, for this case
         hook = self.fs.hooks(o, self.watch.written)
 
         def fatal(uc, pc, size, user):
             raise self.fault('fatal %x' % o.reg(0))
-        for a in list(save_fs_script.FS) + [save_fs_script.FATAL]:
+        for a in list(save_fs_script.FS) + list(save_fs_script.CEC) + [save_fs_script.FATAL]:
             self.patched[a] = o.o.read(a, 4)
             o.o.write(a, struct.pack('<I', BX_LR))
             self.hooks.append(o.uc.hook_add(UC_HOOK_CODE, fatal if a == save_fs_script.FATAL else hook, None, a, a))
@@ -216,6 +222,40 @@ class Boot:
             o.o.write(a, save_fs_script.THUMB_BX_LR)
             self.hooks.append(o.uc.hook_add(UC_HOOK_CODE, convert, None, a, a))
         o.uc.ctl_flush_tb()
+
+    def _cec(self, words):
+        """'bcec <what>' on the StreetPass object's receiver (made by 'rzstreet'): its box's calls, and its state after."""
+        o = self.orig
+        self._fs_hooks()
+        street = o.u32(STREET)
+        receiver = o.u32(street + 0x514)
+        box = receiver + 0x20
+        what, n = words[0], int(words[1], 16) if len(words) > 1 else 0
+        answer = 0
+        if what == 'f':   # the player's own link made up, to see what forgets it
+            o.o.write(receiver + 0x8E0, b'\0')
+            o.o.write(receiver + 0x8E4, struct.pack('<15I', *[0x11110000 + i for i in range(15)]))
+            o.o.write(receiver + 0xDEC, b'\x77')
+        elif what == 'n':   # an object that got no receiver
+            o.put(street + 0x514, 0)
+        elif what == 'e':
+            o.call(0x00152218, [street])
+        elif what == 'd':
+            o.call(0x001520C4, [street, n])
+        elif what == 's':
+            o.call(0x004C5D80, [box, receiver + 0x18])
+        elif what == 'o':
+            answer = o.call(0x004C63C4, [box, 0xEC3, 0x1B95A30C, n])
+        elif what == 'x':
+            answer = o.call(0x004C6584, [box]) & 0xFF
+        elif what == 'c':
+            o.call(0x004C6454, [box])
+        elif what == 'z':
+            o.call(0x004C6478, [box])
+        state = [answer, o.o.read(receiver + 0xDEC, 1)[0], o.o.read(receiver + 0x8E0, 1)[0],
+                 *struct.unpack('<15I', o.o.read(receiver + 0x8E4, 60)), o.u32(box + 4), o.u32(box + 0x3C0),
+                 o.o.read(box + 0x8BC, 1)[0]]
+        return ','.join('%x' % v for v in state), [o.root()], False
 
     def op(self, kind, rest):
         o = self.orig
@@ -231,6 +271,8 @@ class Boot:
             elif kind not in ('bsfill', 'bsput'):
                 self.fs.op([kind] + words)
             return '-', [o.root()], False
+        if kind == 'bcec':
+            return self._cec(words)
         if kind == 'bsing':
             n = int(words[0], 16)
             parent = self._parent(words)

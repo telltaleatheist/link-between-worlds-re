@@ -2,7 +2,7 @@
 // messages from a message box on the console's StreetPass service (cecd:u, docs/streetpass.md). There is no service on a PC,
 // so this module is the box: a persisted queue of messages in the exact layout the game parses, answers for the read, the
 // delete and the send, and a builder that makes a message body the game's own checks accept (0x00560A68). It decides nothing
-// about who arrives or when. Not called by the game yet.
+// about who arrives or when. The game reaches it through streetpass_service.h.
 #pragma once
 #include <array>
 #include <cstdint>
@@ -94,6 +94,11 @@ public:
     bool read_message(uint64_t id, std::vector<uint8_t>* out) const;
     // The game's delete. False when there is no such message.
     bool remove(uint64_t id);
+    // The whole box emptied (a save made anew). The saved file and its backup are kept first, as "StreetPass.bin.old<N>",
+    // never overwritten (save_store.h). When that or the delete cannot be done, the box and its file stay as they were.
+    albw_fs::SaveStatus clear();
+    // Whether load() bound it to its file.
+    bool loaded() const { return loaded_; }
 
     // The read command as the game sends it (0x003D135C): request words as the wrapper stores them
     //   [0] 0x00030104  [1] the box   [2] low byte: which box (0 is the received one)  [3] info size  [4] out size
@@ -121,6 +126,7 @@ private:
     uint64_t next_id_ = 1;
     uint64_t dropped_ = 0;
     bool dirty_ = false;
+    bool loaded_ = false;
     albw_fs::SaveStore* store_ = nullptr;
     albw_fs::SaveStatus last_save_ = albw_fs::SaveStatus::Ok;
 };

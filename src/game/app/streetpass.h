@@ -49,13 +49,29 @@ struct CecBox {
     // The SDK's own, 0x00714933 and 0x00714934: cleared with each box.
     static uint8_t sFlags00714933[2];
 
-    uint32_t m004 = 0;        // +0x004: written only without `deferred`
+    // 0x004C5D80: the service's session started, once until finish().
+    void start();
+    // 0x004C63C4: the box `id` opened with its key, the service started again first when `again` (no caller asks). 0
+    // opened; 1 no message, 2 not found, 3 another's box, 4 any other failure.
+    int32_t open(uint32_t id, uint32_t key, bool again);
+    // 0x004C6584: the open box deleted whole; whether the service said it did.
+    bool deleteAll();
+    // 0x004C62C4: the first message waiting to be sent whose user data is `saveId` deleted. Reading one (0x004C5DA8) is
+    // not ported: ours keeps none, so with any it stops.
+    void deleteSent(uint16_t saveId);
+    // 0x004C6454
+    void close();
+    // 0x004C6478: the session ended, when start() began one.
+    void finish();
+
+    uint32_t m004 = 0;        // +0x004: the open box's id, 0 when closed
     uint8_t m008 = 0;         // +0x008: the service was asked for
     uint8_t m009 = 0;         // +0x009: written only without `deferred`
     uint8_t m00A = 0;         // +0x00A
     uint8_t m00B = 0;         // +0x00B
     uint16_t m1FC = 0;        // +0x1FC: 0x6262, written only without `deferred`
     uint16_t m3AC = 0;        // +0x3AC: the same
+    uint32_t m3C0 = 0;        // +0x3C0: how many messages of the open box wait to be sent
     uint16_t m55C = 0;        // +0x55C: 0x6767
     uint32_t m87C[16] = {};   // +0x87C
     uint8_t m8BC = 0;         // +0x8BC (0x004C65A0)
@@ -95,6 +111,12 @@ public:
     // "CrossHeap" (0x5000, with the thread in it) are made in it.
     StreetPassReceiver(uint32_t m10_, uint8_t m14_, uint32_t address3ds);
     ~StreetPassReceiver() override;   // 0x00152CB4. Not ported: stops the program.
+
+    // 0x00152220: the message box deleted whole and the player's own Shadow Link forgotten, when the box opens. A save
+    // made anew does this.
+    void emptyBox();
+    // 0x001520CC: the Shadow Link waiting to be sent for the file `saveId` deleted from the box.
+    void deleteSent(uint16_t saveId);
 
     uint32_t m10;                     // +0x10
     uint8_t m14;                      // +0x14
@@ -144,6 +166,12 @@ public:
     // none for the receiver, the object has none.
     static StreetPass* createInstance(sead::Heap* heap);
     static void deleteSingleton_();   // the disposer's destructor (0x0029FB90) past its check: not ported
+
+    // 0x00152218: the receiver's emptyBox (runs on into 0x00152220).
+    void emptyBox();
+    // 0x001520C4: the receiver's deleteSent (runs on into 0x001520CC). A file deleted in the file select does this
+    // (0x00293AE4, not ported).
+    void deleteSent(uint16_t saveId);
 
     StreetPass(sead::Heap* disposerHeap, uint32_t address3ds);   // the disposer, then 0x0019CE50
     StreetPass() = default;   // one in no heap, for the tests: no rows, no receiver

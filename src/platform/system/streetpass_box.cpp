@@ -142,6 +142,7 @@ SaveStatus StreetPassBox::load(albw_fs::SaveStore* store) {
     SaveStatus st = store_->read(kFileName, &r);
     messages_.clear();
     next_id_ = 1;
+    loaded_ = st == SaveStatus::Ok || st == SaveStatus::NotFound || st == SaveStatus::Corrupt;
     if (st == SaveStatus::Ok && saved_file_ok(kFileName, r.data.data(), r.data.size())) {
         const uint8_t* d = r.data.data();
         uint32_t count = le32(d + 4);
@@ -181,6 +182,20 @@ SaveStatus StreetPassBox::save() {
     last_save_ = st;
     dirty_ = st != SaveStatus::Ok;
     return st;
+}
+
+SaveStatus StreetPassBox::clear() {
+    if (store_ && store_->exists(kFileName)) {
+        SaveStatus st = store_->remove(kFileName);
+        if (st == SaveStatus::Ok) st = store_->commit();   // the commit keeps the file and its backup before it decides
+        else store_->rollback();
+        last_save_ = st;
+        if (st != SaveStatus::Ok) return st;
+    }
+    messages_.clear();
+    next_id_ = 1;
+    dirty_ = false;
+    return SaveStatus::Ok;
 }
 
 SaveStatus StreetPassBox::flush() { return dirty_ ? save() : SaveStatus::Ok; }

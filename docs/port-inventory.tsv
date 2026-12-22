@@ -2727,11 +2727,11 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00152040	56	honest	src/work7/gpt16/func_00152040.cpp	enemies	sandwich-wide: 35 unlabelled between 00151870 and 0015375C				layout		
 00152078	56	honest	src/work7/gpt16/func_00152078.cpp	enemies	sandwich-wide: 35 unlabelled between 00151870 and 0015375C				free		
 001520B0	20	honest	src/work8/lead/matched_1020/001520B0.c	enemies	sandwich-wide: 35 unlabelled between 00151870 and 0015375C				free		
-001520C4	8	honest	src/work5/templater/gen/func_001520C4.cpp	enemies	sandwich-wide: 35 unlabelled between 00151870 and 0015375C				layout		001520CC
-001520CC	96	honest	src/work8/lead/matched_1020/001520CC.cpp	enemies	sandwich-wide: 35 unlabelled between 00151870 and 0015375C				layout		
+001520C4	8	honest	src/work5/templater/gen/func_001520C4.cpp	enemies	sandwich-wide: 35 unlabelled between 00151870 and 0015375C	src/game/app/streetpass.cpp albw::StreetPass::deleteSent	startup_save_box		layout		001520CC
+001520CC	96	honest	src/work8/lead/matched_1020/001520CC.cpp	enemies	sandwich-wide: 35 unlabelled between 00151870 and 0015375C	src/game/app/streetpass.cpp albw::StreetPassReceiver::deleteSent	startup_save_box		layout		
 0015212C	236	honest	src/work8/opus5/0015212C.cpp	enemies	sandwich-wide: 35 unlabelled between 00151870 and 0015375C				layout		
-00152218	8	honest	src/work5/templater/gen/func_00152218.cpp	enemies	sandwich-wide: 35 unlabelled between 00151870 and 0015375C				layout		00152220
-00152220	160	honest	src/work8/lead/matched_1020/00152220_replace_pragma1126.c	enemies	sandwich-wide: 35 unlabelled between 00151870 and 0015375C				casts		
+00152218	8	honest	src/work5/templater/gen/func_00152218.cpp	enemies	sandwich-wide: 35 unlabelled between 00151870 and 0015375C	src/game/app/streetpass.cpp albw::StreetPass::emptyBox	startup_save_box,startup_first_scene_whole		layout		00152220
+00152220	160	honest	src/work8/lead/matched_1020/00152220_replace_pragma1126.c	enemies	sandwich-wide: 35 unlabelled between 00151870 and 0015375C	src/game/app/streetpass.cpp albw::StreetPassReceiver::emptyBox	startup_save_box,startup_first_scene_whole		casts		
 001522C0	160	honest	src/work8/lead/matched_1020/001522C0_replace_pragma1126.c	enemies	sandwich-wide: 35 unlabelled between 00151870 and 0015375C				casts		
 00152360	228	honest	src/work8/lead/matched_1020/00152360_replace_pragma1126.c	enemies	sandwich-wide: 35 unlabelled between 00151870 and 0015375C				layout		
 00152444	372	unmatched		enemies	sandwich-wide: 35 unlabelled between 00151870 and 0015375C						
@@ -6699,7 +6699,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0025BF90	208	honest	src/work8/lead/matched_1020/0025BF90.cpp	unknown	no evidence				layout		
 0025C060	420	unmatched		engine	callers: all 2 callers are engine	src/game/app/resource_root.cpp ArchiveRecord::ArchiveRecord	startup_archive,startup_boot				
 0025C204	124	unmatched		unknown	no evidence	src/game/app/resource_root.cpp ArchiveRecord::~ArchiveRecord	startup_archive,startup_boot				
-0025C280	172	honest	src/work8/lead/matched_1020/0025C280_replace_pragma1126.c	unknown	no evidence				casts		
+0025C280	172	honest	src/work8/lead/matched_1020/0025C280_replace_pragma1126.c	unknown	no evidence	src/game/app/save_thread.cpp albw::SaveThread::work, formatState	startup_save_thread,startup_first_scene_whole,startup_save_box		casts		
 0025C32C	312	unmatched		engine	string: %s/%s (1)	src/game/app/save_thread.cpp albw::SaveThread::writeCommonState	startup_save_thread				
 0025C464	88	hack	src/work8/sol2/variants/0025C464_0.cpp	engine	sandwich: 2 unlabelled between 0025C32C and 0025C5FC	src/game/app/save_thread.cpp albw::SaveThread::askWriteCommon	startup_save_thread		layout		
 0025C4BC	320	unmatched		engine	sandwich: 2 unlabelled between 0025C32C and 0025C5FC	src/game/app/save_thread.cpp albw::SaveThread::mountState	startup_save_thread				
@@ -12611,14 +12611,14 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003CE480	364	unmatched		sdk/system	string: $coin (1)						
 003CE5EC	256	unmatched		sdk/system	sandwich: 1 unlabelled between 003CE480 and 003CE6EC						
 003CE6EC	448	unmatched		sdk/system	string: $coin (1)						
-003CE8AC	16	honest	src/work8/lead/matched_1020/003CE8AC.cpp	sdk/system	sdk: albw-native area 'system-other'				free		003CE8BC
+003CE8AC	16	honest	src/work8/lead/matched_1020/003CE8AC.cpp	sdk/system	sdk: albw-native area 'system-other'	src/game/sdk/cec.h albw::CecService::start; src/platform/system/streetpass_service.cpp albw_system::StreetPassService::start	startup_save_box,streetpass_sp_service		free		003CE8BC
 003CE8BC	96	honest	src/work8/lead/matched_1020/003CE8BC.c	sdk/system	sandwich: 1 unlabelled between 003CE8AC and 003CE91C				free		
-003CE91C	432	unmatched		sdk/system	sdk: albw-native area 'system-other'						
+003CE91C	432	unmatched		sdk/system	sdk: albw-native area 'system-other'	src/game/sdk/cec.h albw::CecService::restart; src/platform/system/streetpass_service.cpp albw_system::StreetPassService::restart	startup_save_box,streetpass_sp_service				
 003CEACC	44	honest	src/work7/gpt18/func_003CEACC.cpp	sdk/system	sandwich: 2 unlabelled between 003CE91C and 003CEBD8	src/game/app/streetpass.cpp albw::CecBox::serviceStarted	startup_first_scene_slots		free		
 003CEAF8	224	unmatched		sdk/system	sandwich: 2 unlabelled between 003CE91C and 003CEBD8						
 003CEBD8	12	honest	src/work7/gpt18/func_003CEBD8.cpp	sdk/system	sdk: albw-native area 'system-other'	src/work7/gpt18/func_003CEBD8.cpp (upstream source, built natively)	upstream_sdk_system_1		free		
 003CEBE4	140	unmatched		sdk/system	sandwich: 4 unlabelled between 003CEBD8 and 003CF1AC						
-003CEC70	100	honest	src/work8/sol1/003CEC70.cpp	sdk/system	sandwich: 4 unlabelled between 003CEBD8 and 003CF1AC				free		
+003CEC70	100	honest	src/work8/sol1/003CEC70.cpp	sdk/system	sandwich: 4 unlabelled between 003CEBD8 and 003CF1AC	src/game/sdk/cec.h albw::CecService::finalize; src/platform/system/streetpass_service.cpp albw_system::StreetPassService::finalize	startup_save_box,streetpass_sp_service		free		
 003CECD4	1056	unmatched		sdk/system	sandwich: 4 unlabelled between 003CEBD8 and 003CF1AC						
 003CF0F4	184	unmatched		sdk/system	sandwich: 4 unlabelled between 003CEBD8 and 003CF1AC						
 003CF1AC	80	honest	src/work8/sol1/003CF1AC.cpp	sdk/system	sdk: albw-native area 'system-other'				free		
@@ -12627,13 +12627,13 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003CF2E8	1500	unmatched		sdk/system	sandwich: 1 unlabelled between 003CF2D4 and 003CF8C4						
 003CF8C4	8	honest	src/work5/templater/gen/func_003CF8C4.cpp	sdk/system	sdk: albw-native area 'system-other'				free		003CF8CC
 003CF8CC	756	unmatched		sdk/system	sdk: albw-native area 'system-other'						
-003CFBC0	492	unmatched		sdk/system	sdk: albw-native area 'system-other'						
-003CFDAC	8	honest	src/work5/templater/gen/func_003CFDAC.cpp	sdk/system	sandwich: 4 unlabelled between 003CFBC0 and 003D029C				free		003CFDB4
+003CFBC0	492	unmatched		sdk/system	sdk: albw-native area 'system-other'	src/game/sdk/cec.h albw::CecService::open; src/platform/system/streetpass_service.cpp albw_system::StreetPassService::open	startup_save_box,streetpass_sp_service				
+003CFDAC	8	honest	src/work5/templater/gen/func_003CFDAC.cpp	sdk/system	sandwich: 4 unlabelled between 003CFBC0 and 003D029C	src/game/sdk/cec.h albw::CecService::close; src/platform/system/streetpass_service.cpp albw_system::StreetPassService::close	startup_save_box,streetpass_sp_service		free		003CFDB4
 003CFDB4	508	unmatched		sdk/system	sandwich: 4 unlabelled between 003CFBC0 and 003D029C						
 003CFFB0	144	unmatched		sdk/system	sandwich: 4 unlabelled between 003CFBC0 and 003D029C						
 003D0040	604	unmatched		sdk/system	sandwich: 4 unlabelled between 003CFBC0 and 003D029C						
 003D029C	1140	unmatched		sdk/system	sdk: albw-native area 'system-other'						
-003D0710	108	unmatched		sdk/system	sdk: albw-native area 'system-other'						
+003D0710	108	unmatched		sdk/system	sdk: albw-native area 'system-other'	src/game/sdk/cec.h albw::CecService::deleteBox; src/platform/system/streetpass_service.cpp albw_system::StreetPassService::deleteBox	startup_save_box,streetpass_sp_service				
 003D077C	248	unmatched		sdk/system	sandwich: 10 unlabelled between 003D0710 and 003D0ECC						
 003D0874	276	honest	src/work8/lead/matched_1020/003D0874_replace_pragma1126.c	sdk/system	sandwich: 10 unlabelled between 003D0710 and 003D0ECC				layout		
 003D0988	324	unmatched		sdk/system	sandwich: 10 unlabelled between 003D0710 and 003D0ECC						
@@ -17202,16 +17202,16 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004C5C80	168	unmatched		unknown	no evidence	src/game/common/actors_start.cpp albw::Object00706E20::deleteAll	actor_life				
 004C5D28	84	honest	src/work7/ds6/func_004C5D28.cpp	unknown	no evidence				layout		
 004C5D7C	4	honest	src/work4/agent1/func_001E2800.cpp	unknown	no evidence				free		
-004C5D80	40	honest	src/work7/gpt20/func_004C5D80.cpp	enemies	callers: all 5 callers are enemies				free		
+004C5D80	40	honest	src/work7/gpt20/func_004C5D80.cpp	enemies	callers: all 5 callers are enemies	src/game/app/streetpass.cpp albw::CecBox::start	startup_save_box		free		
 004C5DA8	476	honest	src/work8/opus5/004C5DA8.cpp	unknown	no evidence				free		
 004C5F84	832	unmatched		unknown	no evidence						
 004C62C4	144	honest	src/work8/opus_tp2/func_004C62C4.cpp	unknown	no evidence				layout		
 004C6354	112	honest	src/work7/ds6/func_004C6354.cpp	unknown	no evidence				free		
-004C63C4	144	honest	src/work8/lead/matched_1020/004C63C4_replace_pragma1126.c	enemies	callers: all 5 callers are enemies				free		
-004C6454	36	honest	src/work7/gpt20/func_004C6454.cpp	enemies	callers: all 5 callers are enemies				free		
-004C6478	28	honest	src/work7/gpt20/func_004C6478.cpp	enemies	callers: all 5 callers are enemies				free		
+004C63C4	144	honest	src/work8/lead/matched_1020/004C63C4_replace_pragma1126.c	enemies	callers: all 5 callers are enemies	src/game/app/streetpass.cpp albw::CecBox::open	startup_save_box,startup_first_scene_whole		free		
+004C6454	36	honest	src/work7/gpt20/func_004C6454.cpp	enemies	callers: all 5 callers are enemies	src/game/app/streetpass.cpp albw::CecBox::close	startup_save_box		free		
+004C6478	28	honest	src/work7/gpt20/func_004C6478.cpp	enemies	callers: all 5 callers are enemies	src/game/app/streetpass.cpp albw::CecBox::finish	startup_save_box		free		
 004C6494	240	honest	src/work8/opus7/004C6494.cpp	unknown	no evidence				free		
-004C6584	28	honest	src/work7/gpt20/func_004C6584.cpp	unknown	no evidence				layout		
+004C6584	28	honest	src/work7/gpt20/func_004C6584.cpp	unknown	no evidence	src/game/app/streetpass.cpp albw::CecBox::deleteAll	startup_save_box		layout		
 004C65A0	24	honest	src/work7/gpt20/func_004C65A0.cpp	unknown	no evidence	src/game/app/streetpass.h albw::CecBox	startup_first_scene_slots		free		
 004C65B8	156	unmatched		unknown	no evidence						
 004C6654	20	honest	src/work5/templater/gen/func_004C6654.cpp	unknown	no evidence				layout		
@@ -20417,7 +20417,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00563E58	124	unmatched		unknown	no evidence						
 00563ED4	144	honest	src/work8/lead/matched_1020/00563ED4_replace_flags_1128.cpp	unknown	no evidence				layout		
 00563F64	208	unmatched		unknown	no evidence						
-00564034	16	honest	src/work5/templater/gen/func_00564034.cpp	unknown	no evidence				layout		
+00564034	16	honest	src/work5/templater/gen/func_00564034.cpp	unknown	no evidence	src/game/app/streetpass.cpp albw::CecBox::close	startup_save_box		layout		
 00564044	128	unmatched		unknown	no evidence						
 005640C4	132	unmatched		unknown	no evidence						
 00564148	124	unmatched		unknown	no evidence						

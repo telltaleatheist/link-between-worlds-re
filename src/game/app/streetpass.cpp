@@ -7,6 +7,7 @@
 #include "game/common/game_tables.h"
 #include "game/common/not_ported.h"
 #include "game/message/msg_mgr.h"
+#include "game/sdk/cec.h"
 #include "game/sead/exp_heap.h"
 #include "game/sead/heap.h"
 
@@ -21,6 +22,9 @@ int8_t CecBox::sStarted0071589C;
 uint8_t CecBox::sFlags00714933[2];
 
 namespace {
+
+// The game's message box and its key, the same at each open (0x00152234, 0x00152238).
+constexpr uint32_t kBoxId = 0x00000EC3, kBoxKey = 0x1B95A30C;
 
 // The length both texts are cut to: up to 0x40000 characters are counted, and a longer text is empty.
 int32_t textLength(const char16_t* text) {
@@ -113,6 +117,104 @@ CecBox::CecBox(bool deferred) {
     serviceStarted();   // its answer is not used
     m009 = sStarted0071589C != 0;
     m008 = 1;
+}
+
+// 0x004C5D80: the session is started with the receiver's +0x18 (0x003CE8AC), which ours has no use for.
+void CecBox::start() {
+    if (m8BC)
+        return;
+    cecService().start();
+    m8BC = 1;
+}
+
+// 0x004C63C4
+int32_t CecBox::open(uint32_t id, uint32_t key, bool again) {
+    if (again)
+        cecService().restart();
+    const uint32_t box = (id & ~0x00F00000u) << 8;   // 0x003CEBD8
+    uint32_t sent = 0;
+    const uint32_t result = cecService().open(box, key, &sent);
+    const bool failed = (result & 0x80000000u) != 0;
+    m004 = failed ? 0 : box;   // the SDK's writes into the box
+    m3C0 = failed ? 0 : sent;
+    if (!failed)
+        return 0;
+    if (result == cec_result::kNotFound)
+        return 2;
+    if (result == cec_result::kWrongBox)
+        return 3;
+    return result == cec_result::kNoMessage ? 1 : 4;
+}
+
+// 0x004C6584
+bool CecBox::deleteAll() {
+    const uint32_t result = cecService().deleteBox();
+    m004 = 0;   // closed by the SDK after, whatever the delete gave
+    m3C0 = 0;
+    return (result & 0x80000000u) == 0;
+}
+
+// 0x004C62C4
+void CecBox::deleteSent(uint16_t) {
+    if (m3C0 != 0)
+        notPorted(0x004C5DA8);
+}
+
+// 0x004C6454 (0x00564034: whether the box is open)
+void CecBox::close() {
+    if (m004 == 0)
+        return;
+    cecService().close();
+    m004 = 0;
+    m3C0 = 0;
+}
+
+// 0x004C6478
+void CecBox::finish() {
+    if (!m8BC)
+        return;
+    m8BC = 0;
+    cecService().finalize();
+}
+
+// 0x00152220: the delete's answer is not looked at. The ring of what has arrived is left as it is.
+void StreetPassReceiver::emptyBox() {
+    box.start();
+    const int32_t opened = box.open(kBoxId, kBoxKey, false);
+    mDEC = uint8_t(opened);
+    if (opened == 0) {
+        box.deleteAll();
+        record.m00 = 1;
+        for (uint32_t& word : record.words)
+            word = 0;
+    }
+    box.close();
+    box.finish();
+}
+
+// 0x001520CC
+void StreetPassReceiver::deleteSent(uint16_t saveId) {
+    box.start();
+    const int32_t opened = box.open(kBoxId, kBoxKey, false);
+    mDEC = uint8_t(opened);
+    if (opened == 0)
+        box.deleteSent(saveId);
+    box.close();
+    box.finish();
+}
+
+// 0x00152218. FIX (A): with no receiver the original reads through null at 0x004C5D88.
+void StreetPass::emptyBox() {
+    if (!receiver)
+        originalFaults(0x004C5D88, "a StreetPass object with no receiver: its box is read through null");
+    receiver->emptyBox();
+}
+
+// 0x001520C4. FIX (A): the same.
+void StreetPass::deleteSent(uint16_t saveId) {
+    if (!receiver)
+        originalFaults(0x004C5D88, "a StreetPass object with no receiver: its box is read through null");
+    receiver->deleteSent(saveId);
 }
 
 // 0x00297A04; the name's text is at 0x00297A6C.

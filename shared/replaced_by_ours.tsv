@@ -192,6 +192,10 @@ address	upstream_source	left_out	ours	story
 0014FD48	src/work7/gpt23/func_0014FD48.cpp	yes	src/game/actor/actor.cpp	ALBW-337
 001514C8	src/work7/gpt16/func_001514C8.cpp	yes	src/game/actor/area_change_clip.cpp	ALBW-337
 001514FC	src/work7/gpt16/func_001514FC.cpp	yes	src/game/actor/area_change_clip.cpp	ALBW-337
+001520C4	src/work5/templater/gen/func_001520C4.cpp	yes	src/game/app/streetpass.cpp	ALBW-335
+001520CC	src/work8/lead/matched_1020/001520CC.cpp	yes	src/game/app/streetpass.cpp	ALBW-335
+00152218	src/work5/templater/gen/func_00152218.cpp	yes	src/game/app/streetpass.cpp	ALBW-335
+00152220	src/work8/lead/matched_1020/00152220_replace_pragma1126.c	yes	src/game/app/streetpass.cpp	ALBW-335
 001664CC	src/work8/lead/matched_1020/001664CC.cpp	yes	src/game/common/object_0070b850.cpp	ALBW-273
 001666EC	src/work7/gpt16/func_001666EC.cpp	yes	src/game/common/object_0070b850.cpp	ALBW-273
 001672F8	src/work8/lead/matched_1020/001672F8.cpp	yes	src/game/common/layout_holder.cpp	ALBW-302
@@ -332,6 +336,7 @@ address	upstream_source	left_out	ours	story
 0025BC5C	src/work7/ds3/func_0025BC5C.cpp	yes	src/game/sound/sound_commands.cpp	ALBW-222
 0025BCAC	src/work8/lead/matched_1020/0025BCAC_replace_prov1.cpp	yes	src/game/sound/sound_commands.cpp	ALBW-163
 0025BCE8	src/work8/lead/matched_1020/0025BCE8.cpp	yes	src/game/sound/sound_commands.cpp	ALBW-163
+0025C280	src/work8/lead/matched_1020/0025C280_replace_pragma1126.c	yes	src/game/app/save_thread.cpp	ALBW-162
 0025C464	src/work8/sol2/variants/0025C464_0.cpp	yes	src/game/app/save_thread.cpp	ALBW-162
 0025D328	src/work8/auto/var/v_0025D328_from_0025C464.cpp	yes	src/game/app/save_thread.cpp	ALBW-162
 0025D380	src/work8/auto/var/v_0025D380_from_0025C464.cpp	yes	src/game/app/save_thread.cpp	ALBW-162
@@ -625,7 +630,10 @@ address	upstream_source	left_out	ours	story
 003CD750	src/work7/gpt18/func_003CD750.cpp	yes	src/platform/input/game_input_library.h	ALBW-290
 003CD764	src/work8/doctor_srv/func_003CD764.cpp	yes	src/game/sdk/os_sync.cpp	ALBW-135
 003CD8E0	src/work5/templater/gen/func_003CD8E0.cpp	yes	src/game/sdk/os_sync.cpp	ALBW-135
+003CE8AC	src/work8/lead/matched_1020/003CE8AC.cpp	yes	src/game/sdk/cec.h	ALBW-335
 003CEACC	src/work7/gpt18/func_003CEACC.cpp	yes	src/game/app/streetpass.cpp	ALBW-299
+003CEC70	src/work8/sol1/003CEC70.cpp	yes	src/game/sdk/cec.h	ALBW-335
+003CFDAC	src/work5/templater/gen/func_003CFDAC.cpp	yes	src/game/sdk/cec.h	ALBW-335
 003D2F98	src/work7/gpt18/func_003D2F98.cpp	yes	src/game/sound/sound_library.h	ALBW-149
 003D3800	src/work8/opus4/003D3800.c	yes	src/game/sdk/pad_reader.cpp	ALBW-240
 003D4C40	src/work8/lead/matched_1020/003D4C40_replace_pragma1126.c	yes	src/game/sdk/pad_reader.cpp	ALBW-240
@@ -1119,6 +1127,11 @@ address	upstream_source	left_out	ours	story
 004C3914	src/work8/audit_reloc/fix/src/004C3914.cpp	yes	src/game/app/save_data.cpp	ALBW-137
 004C3DC0	src/work7/gpt28/func_004C3DC0.cpp	yes	src/game/app/save_data.cpp	ALBW-137
 004C4D24	src/work8/nm3/f_004C4D24.cpp	yes	src/game/common/actors_start.cpp	ALBW-337
+004C5D80	src/work7/gpt20/func_004C5D80.cpp	yes	src/game/app/streetpass.cpp	ALBW-335
+004C63C4	src/work8/lead/matched_1020/004C63C4_replace_pragma1126.c	yes	src/game/app/streetpass.cpp	ALBW-335
+004C6454	src/work7/gpt20/func_004C6454.cpp	yes	src/game/app/streetpass.cpp	ALBW-335
+004C6478	src/work7/gpt20/func_004C6478.cpp	yes	src/game/app/streetpass.cpp	ALBW-335
+004C6584	src/work7/gpt20/func_004C6584.cpp	yes	src/game/app/streetpass.cpp	ALBW-335
 004C65A0	src/work7/gpt20/func_004C65A0.cpp	yes	src/game/app/streetpass.h	ALBW-299
 004C86E8	src/work8/lead/matched_1020/004C86E8.cpp	yes	src/game/common/object_0070a500.cpp	ALBW-286
 004CE738	src/work7/gpt20/func_004CE738.cpp	yes	src/game/graphics/model_instance.cpp	ALBW-237
@@ -1332,6 +1345,7 @@ address	upstream_source	left_out	ours	story
 0056137C	src/work8/lead/matched_1020/0056137C_replace_pragma1126.c	yes	src/game/sdk/rom_fs.cpp	ALBW-172
 00561F74	src/work8/lead/matched_1020/00561F74_replace_pragma1126.c	yes	src/game/graphics/state_commands.cpp	ALBW-269
 00563710	src/work8/lead/matched_1020/00563710.cpp	yes	src/game/sdk/gr_texture.cpp	ALBW-191
+00564034	src/work5/templater/gen/func_00564034.cpp	yes	src/game/app/streetpass.cpp	ALBW-335
 005675BC	src/work8/opus5/005675BC.cpp	yes	src/game/sdk/h3d_animation.cpp	ALBW-193
 005689B4	src/work7/gpt21/func_005689B4.cpp	yes	src/game/layout/animation.cpp	ALBW-283
 005689C4	src/work7/gpt21/func_005689C4.cpp	yes	src/game/layout/animation.cpp	ALBW-283

@@ -17,6 +17,16 @@ arguments, so the order and the arguments are compared:
   fx:<handle>             a close (0x003C8BD8)
   fy:                     the file system's check (0x003C9BCC)
 
+The StreetPass service's calls (src/game/sdk/cec.h) are answered and logged with them:
+
+  cs:                     the session started (0x003CE8AC)
+  cr:                     the service started again (0x003CE91C)
+  co:<box>,<key>          the box opened (0x003CFBC0): a result queued for 'O'; on success the box's words written, with
+                          'C''s count of messages waiting to be sent
+  cd:                     the box deleted whole (0x003D0710): a result queued for 'D'
+  cc:                     the box closed (0x003CFDAC)
+  ce:                     the session ended (0x003CEC70)
+
 The archive holds files by path, read and written at once (it has no commit of its own). A call first takes the next
 result queued for its letter ('bfs'); a failure (bit 31 set) is given back with nothing done. Otherwise the call does
 its work: an open of a missing file without its create flag gives 0xC8804478 (not found), a create of a file that is
@@ -31,6 +41,8 @@ import struct
 FS = {0x003C7BAC: 'm', 0x003C7C84: 'f', 0x003C7C28: 'c', 0x003C7DEC: 'i', 0x003C7D28: 'o', 0x003C8874: 'p', 0x003C89CC: 'n',
       0x003C8A48: 'd', 0x003C9C94: 'r', 0x003C9DCC: 'w', 0x003C9D1C: 's', 0x003C8BA4: 'l', 0x003C8BD8: 'x',
       0x003C9BCC: 'y'}
+CEC = {0x003CE8AC: 'cs', 0x003CE91C: 'cr', 0x003CFBC0: 'co', 0x003D0710: 'cd', 0x003CFDAC: 'cc', 0x003CEC70: 'ce'}
+BOX_ID, BOX_SENT = 0x4, 0x3C0   # the SDK's box object: its open box's id, and its count of messages waiting to be sent
 FATAL = 0x0010AC24   # nn::err's fatal error: ours stops with the result
 # The C library's mbrlen and mbrtowc (Thumb), with which the states turn a path into UTF-16. They read the locale
 # through 0x00111A14, which only the C library's start-up fills in, and the tests do not run it; so they are answered
@@ -113,7 +125,29 @@ class ScriptFs:
             o.o.write(a, data)
             written.update(range(a, a + len(data)))
 
+        def box(a, ident, sent):
+            put(a + BOX_ID, struct.pack('<I', ident))
+            put(a + BOX_SENT, struct.pack('<I', sent))
+
+        def cec(tag, r):
+            o.calls.append('co:%x,%x' % (r[1], r[2]) if tag == 'co' else tag + ':')
+            if tag == 'co':
+                code = self.take('O')
+                if code >> 31:
+                    box(r[0], 0, 0)
+                else:
+                    box(r[0], r[1], self.take('C'))
+                return o.ret(code)
+            if tag == 'cd':
+                box(r[0], 0, 0)
+                return o.ret(self.take('D'))
+            if tag == 'cc':
+                box(r[0], 0, 0)
+            o.ret(0)
+
         def hook(uc, pc, size, user):
+            if pc in CEC:
+                return cec(CEC[pc], [o.reg(i) for i in range(4)])
             tag = FS[pc]
             r = [o.reg(i) for i in range(4)]
             if tag == 'm':
