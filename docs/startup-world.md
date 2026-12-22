@@ -2732,7 +2732,7 @@ and only the last four steps below run.
 2. **The pictures waiting** (ALBW-302's captures) that were asked for before the interface is drawn, of this screen. Each is copied from the
    screen's target: scaled by the GPU's own transfer when the target is wide enough, else line by line (`0x005FF064`) and then once more
    into the second picture. It is marked as taken, and those after it in the ring of three move up.
-3. The scene's interface: not ported (`0x0012E048`, `0x0012EC04`), left out by bit 1 of each word.
+3. The scene's interface ("The scene's interface" below), then the pause menu; left out by bit 1 of each word.
 4. The pictures asked for with the interface in them, the same way.
 5. The faders (`0x0014A40C`, above), unless bit 5 of +0x218 is set. That is where the interface's own nodes are drawn.
 6. The demo's color over the whole screen (`0x0014B258`), when a demo has one.
@@ -2832,6 +2832,29 @@ the first scene is first drawn.
 `startup_layers_recorded`, `startup_last_rows` and `startup_views_drawn` run them, the layers with the meshes skipped by the original's own
 switch (bit 0 of `0x0070B968`) and views of the test's own.
 
+**The scene's interface** (ALBW-367). The message windows, the title and the like belong to the scene: they are drawn after the world and before
+the faders, by an order of their own (+0x68 of a node), and +0x0F, which leaves a node out of the later pass, doesn't leave it out here.
+
+| Order | Screen | Seen by |
+|---|---|---|
+| bit 0 | the top one, in the first recorded list | the scene's own two cameras (the render singleton's first set), so a node has a place in the world |
+| bit 1 | the top one, in the second | the interface's two cameras |
+| bit 2 | the bottom one, straight into the frame's block | the one flat matrix |
+
+- **Recording** (`0x0012E048`), once a frame: both lists are forgotten, and each with a node to show is recorded. That is the screen's saved
+  state, then each node's layout in the list's order. A node may be in both. The eye's matrix and the drawer's fixed
+  commands are left out (option 1 of its begin and end), because the two eyes share the recording.
+- **Playing back** (`0x0012EC04`), for each eye: the eye's matrix and the fixed start, the first list, the fixed end; then a captured
+  picture; then the same with the second list. With nothing recorded, the start and end are written all the same.
+- **The captured picture** (`0x0026DEB0`) is laid over the world and the first list, under the second, once it is taken and while its node is
+  shown. The laying over (`0x0014A5D4`, `0x00532CC0`) is not ported and stops by address. The trace never took it.
+- **The bottom screen's** (`0x0012EA48`) is one record of its own, like the later pass's.
+- **The pause menu** (`0x00330388` for the left eye, `0x004AB5F0` for the right, both going on into `0x00330390`) is the small text menu with
+  "Continue" and "Exit" (docs/discoveries.md). It is drawn only while it is up (+0x1F0) and the engine is paused. Its page's own draw
+  (`0x00494850`, 1,192 bytes) is not ported and stops by address.
+
+`startup_scene_ui` runs them in the first scene the game makes and on nodes put in each order by hand.
+
 **The save files are there by then.** With no save, the program has made four by frame 137. The first scene asks for the save data, and
 the Save thread, finding none, makes a new save in the scene's second calc (docs/first-scene.md): `SaveCommon.bin` and three empty slots.
 `PlayCoins.bin` beside them is ours, made at a first start (docs/saves.md).
@@ -2848,6 +2871,8 @@ frame. Branches it does not take are not counted.
 | 3 | the top screen: `0x0014C108`, with what it shares with the right eye's (`0x0012DCF4`, `0x003E23F4`, `0x005FFDC0`, `0x0012DB6C`, `0x00462B00`) | 4,932 | 7,752: `0x001321B8`, `0x00130C1C`, `0x002E39E8`, `0x00132784`, `0x0012E048` ... | `startup_top_draw`, `gpu_memory_records` | 2 |
 | 4 | the right eye's (`0x0014C804`) and the bottom screen (`0x0014B788`, `0x0012D9A8`, `0x0012E00C`) | 3,832 | 656: `0x00330390`, `0x0012EA48`, `0x0016AA24` ... | `startup_other_draws` | 3 |
 | 5 | the frame's end: slots +0x78 (`0x0032259C`) and +0x7C (`0x00322880`); their waits (`0x006017F0`, `0x0060188C`) are our own clock (docs/native-objects.md, "The end of a frame"). | 3,356 | 80: `0x0016B6A4` | `startup_frame_show`, `startup_frame_asked`, `startup_frame_wait` | 1 |
+
+Of what rows 3 and 4 list as unported, the scene's interface and the pause menu are ported since (ALBW-367, below).
 
 Ported already, and only called by these: the layouts' drawing (ALBW-292, 295, 296, 297, reached through `0x0023248C` and `0x004B98C8`), the
 GPU's state commands (ALBW-155, 191, 263, 269), the viewports and cameras (ALBW-70, 79, 154, 301), and the command list (ALBW-122).

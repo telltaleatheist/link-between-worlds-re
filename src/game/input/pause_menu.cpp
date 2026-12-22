@@ -3,6 +3,7 @@
 
 #include <new>
 
+#include "game/app/engine_singleton.h"
 #include "game/common/not_ported.h"
 #include "game/sead/controller_mgr.h"
 #include "game/sead/heap.h"
@@ -36,6 +37,14 @@ display::Viewport topViewport() {
     if (!v)   // FIX (A): the original copies the viewport from null
         originalFaults(0x00330410, "no top screen viewport at the render task's +0x1B0");
     return *v;
+}
+
+// The view's target taken when it has none.
+void giveTarget(DefaultView0079DBA0& view) {
+    if (!view.m118) {
+        if (const void* t = defaultTarget())
+            view.m118 = t;
+    }
 }
 
 }  // namespace
@@ -74,10 +83,7 @@ MenuInput::MenuInput(uint32_t address3ds) : wrapper(address3ds + 0x30) {
     wrapper.setPadConfig(6, kMenuButtons, false);
     wrapper.base.setPadRepeat(3, 0, 0);
     wrapper.base.setPadRepeat(0x3C, 0x1E, 5);
-    if (!view->m118) {
-        if (const void* t = defaultTarget())
-            view->m118 = t;
-    }
+    giveTarget(*view);
 }
 
 // 0x004A0988
@@ -169,7 +175,42 @@ PauseMenuHolder* PauseMenuHolder::createInstance(sead::Heap* heap) {
 // 0x004AB548
 void PauseMenuHolder::deleteSingleton_() { sInstance = nullptr; }
 
-void PauseMenuHolder::drawLeft(PauseMenuHolder*) { notPorted(0x00330388); }
-void PauseMenuHolder::drawRight(PauseMenuHolder*) { notPorted(0x004AB5F0); }
+void MenuPage::draw() { notPorted(0x00494850); }
+
+// 0x004A0AA8
+void MenuInput::draw() {
+    if (!m28 || !current)
+        return;
+    giveTarget(gDefaultView);
+    current->draw();
+}
+
+// 0x00330390
+void PauseMenu::draw() {
+    if (!m1F0)
+        return;
+    const EngineSingleton* const engine = EngineSingleton::sInstance;   // 0x00712468
+    if (!engine)   // FIX (A)
+        originalFaults(0x003303AC, "no engine singleton: whether it is paused is read through null");
+    if (!engine->m22)
+        return;
+    display::Viewport::apply(&area);   // 0x00580CE4
+    input.draw();
+}
+
+namespace {
+
+// FIX (A): with no holder or no menu the original reads through null.
+void drawMenu(PauseMenuHolder* self, uint32_t reader) {
+    if (!self || !self->menu)
+        originalFaults(self ? 0x00330398 : reader, "no pause menu to draw");
+    self->menu->draw();
+}
+
+}  // namespace
+
+// 0x00330388 and 0x004AB5F0, which go on into 0x00330390
+void PauseMenuHolder::drawLeft(PauseMenuHolder* self) { drawMenu(self, 0x00330388); }
+void PauseMenuHolder::drawRight(PauseMenuHolder* self) { drawMenu(self, 0x004AB5F0); }
 
 }  // namespace albw

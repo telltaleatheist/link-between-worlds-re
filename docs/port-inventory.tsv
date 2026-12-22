@@ -2180,7 +2180,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0012DEC8	212	unmatched		game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38						
 0012DF9C	112	honest	src/work7/ds1/func_0012DF9C.cpp	game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38	src/game/common/object_0070b800.cpp albw::Object70B800::createInstance	startup_game_ui		layout		
 0012E00C	60	honest	src/work8/lead/matched_1020/0012E00C.cpp	game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38	src/game/common/object_0070b800.cpp Object70B800::drawHomeSign	startup_other_draws		layout		
-0012E048	1024	unmatched		game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38						
+0012E048	1024	unmatched		game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38	src/game/common/object_0070b800.cpp Object70B800::recordScene	startup_scene_ui				
 0012E448	60	unmatched		game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38	src/game/common/object_0070b800.cpp Object70B800::showHomeSign	startup_frame_asked				
 0012E484	392	unmatched		game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38	src/game/common/object_0070b800.cpp Object70B800::drawBottomNode	startup_other_draws				
 0012E60C	224	honest	src/work8/lead/matched_1020/0012E60C_replace_pragma1126.c	game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38	src/game/common/object_0070b800.cpp albw::Object70B800::dropCapture	title_made		layout		
@@ -2193,8 +2193,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0012E85C	28	honest	src/work7/gpt15/variants/0012E85C/v0.cpp	game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38	src/game/common/object_0070b800.cpp Object70B800::dismissLoadIcon	startup_fader_step		layout		
 0012E878	448	honest	src/work8/lead/matched_1020/0012E878_replace_drafter_1211.cpp	game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38	src/game/common/object_0070b800.cpp Object70B800::stepNodes	startup_layout_frame		layout		
 0012EA38	16	honest	src/work5/templater/gen/func_0012EA38.cpp	game-ui	callers: all 2 callers are game-ui				free		
-0012EA48	444	unmatched		unknown	no evidence						
-0012EC04	256	honest	src/work8/lead/matched_1020/0012EC04.c	unknown	no evidence				layout		
+0012EA48	444	unmatched		unknown	no evidence	src/game/common/object_0070b800.cpp Object70B800::drawSceneBottom	startup_scene_ui				
+0012EC04	256	honest	src/work8/lead/matched_1020/0012EC04.c	unknown	no evidence	src/game/common/object_0070b800.cpp Object70B800::playScene	startup_scene_ui		layout		
 0012ED04	52	honest	src/work7/gpt15/variants/0012ED04/v1.cpp	unknown	no evidence	src/game/common/object_0070b800.cpp Object70B800::addNode	startup_game_ui_setup		layout		
 0012ED38	92	unmatched		unknown	no evidence	src/game/common/object_0070b800.cpp albw::Object70B800::removeNode	startup_scene_change				
 0012ED94	340	unmatched		unknown	no evidence	src/game/common/object_0070b800.cpp Object70B800::stepLateNodes	startup_layout_frame				
@@ -7009,7 +7009,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0026DE44	80	honest	src/work7/ds3/func_0026DE44.cpp	unknown	no evidence				layout		
 0026DE94	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	vtable: 5 labelled in its table(s) agree	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_1		free		
 0026DE98	24	honest	src/work7/gpt17/func_0026DE98.cpp	game-ui	vtable: 9 labelled in its table(s) agree	src/game/common/object_0070b800.cpp CaptureNode::inEnded	startup_layout_frame		free		
-0026DEB0	96	honest	src/work7/ds3/func_0026DEB0.cpp	game-ui	sandwich: 1 unlabelled between 0026DE98 and 0026DF10				layout		
+0026DEB0	96	honest	src/work7/ds3/func_0026DEB0.cpp	game-ui	sandwich: 1 unlabelled between 0026DE98 and 0026DF10	src/game/common/object_0070b800.cpp CaptureNode::drawPicture	startup_scene_ui		layout		
 0026DF10	128	honest	src/work8/lead/matched_1020/0026DF10.cpp	game-ui	vtable: 8 labelled in its table(s) agree	src/game/common/object_0070b800.cpp CaptureNode::startIn	startup_layout_capture		casts		
 0026DF90	100	honest	src/work7/ds3/func_0026DF90.cpp	game-ui	vtable: 11 labelled in its table(s) agree	src/game/common/object_0070b800.cpp CaptureNode::outEnded	startup_layout_capture		free		
 0026DFF4	48	honest	src/work7/gpt25/best/func_0026DFF4.cpp	game-ui	vtable: 10 labelled in its table(s) agree	src/game/common/object_0070b800.cpp CaptureNode::startOut	startup_layout_capture		layout		
@@ -10058,8 +10058,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00330018	456	honest	src/work8/opus8/00330018.cpp	unknown	no evidence				layout		
 003301E0	88	honest	src/work7/gpt30/variants/6888E0/v120.cpp	unknown	no evidence				layout		
 00330238	336	unmatched		unknown	no evidence						
-00330388	8	honest	src/work8/lead/matched_1020/00330388_replace_prov1.cpp	unknown	no evidence				layout		00330390
-00330390	68	honest	src/work7/ds4/f_330390.cpp	unknown	no evidence				layout		
+00330388	8	honest	src/work8/lead/matched_1020/00330388_replace_prov1.cpp	unknown	no evidence	src/game/input/pause_menu.cpp PauseMenuHolder::drawLeft	startup_scene_ui		layout		00330390
+00330390	68	honest	src/work7/ds4/f_330390.cpp	unknown	no evidence	src/game/input/pause_menu.cpp PauseMenu::draw	startup_scene_ui		layout		
 003303D4	716	unmatched		unknown	no evidence	src/game/input/pause_menu.cpp PauseMenu::PauseMenu, ListPage::addItem	startup_e_singletons				
 003306A0	32	honest	src/work8/lead/matched_1020/003306A0_replace_prov1.cpp	unknown	no evidence				layout		
 003306C0	464	unmatched		unknown	no evidence						
@@ -16646,7 +16646,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004A0928	96	honest	src/work8/lead/matched_1020/004A0928_replace_pragma1126.c	unknown	no evidence				casts		
 004A0988	60	honest	src/work8/lead/matched_1020/004A0988.cpp	unknown	no evidence	src/game/input/pause_menu.cpp MenuInput::addPage	startup_e_singletons		layout		
 004A09C4	228	unmatched		unknown	no evidence	src/game/input/pause_menu.cpp MenuInput::showPage	startup_e_singletons				
-004A0AA8	84	honest	src/work7/ds6/func_004A0AA8.cpp	unknown	no evidence				layout		
+004A0AA8	84	honest	src/work7/ds6/func_004A0AA8.cpp	unknown	no evidence	src/game/input/pause_menu.cpp MenuInput::draw	startup_scene_ui		layout		
 004A0AFC	272	unmatched		unknown	no evidence	src/game/input/pause_menu.cpp MenuInput::MenuInput	startup_e_singletons				
 004A0C0C	28	honest	src/work8/lead/matched_1020/004A0C0C.cpp	unknown	no evidence				layout		
 004A0C28	8	honest	src/work4/agent5/b6/func_001E6948.cpp	unknown	no evidence	src/work4/agent5/b6/func_001E6948.cpp (upstream source, built natively)	upstream_unknown_14		free		
@@ -16844,7 +16844,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004AB4D0	120	honest	src/work8/opus_tp3b/func_004AB4D0.cpp	unknown	no evidence	src/game/input/pause_menu.cpp PauseMenuHolder::createInstance	startup_e_singletons		layout		
 004AB548	52	honest	src/work7/gpt28/func_004AB548.cpp	unknown	no evidence	src/game/input/pause_menu.cpp PauseMenuHolder::deleteSingleton_			layout		
 004AB57C	116	unmatched		unknown	no evidence	src/game/app/game_input.cpp albw::GameInput::step	startup_calc_input				
-004AB5F0	8	honest	src/work5/templater/gen/func_004AB5F0.cpp	unknown	no evidence				layout		
+004AB5F0	8	honest	src/work5/templater/gen/func_004AB5F0.cpp	unknown	no evidence	src/game/input/pause_menu.cpp PauseMenuHolder::drawRight	startup_scene_ui		layout		
 004AB5F8	176	honest	src/work8/lead/matched_1020/004AB5F8_replace_pragma1126.c	unknown	no evidence				casts		
 004AB6A8	96	unmatched		unknown	no evidence						
 004AB708	232	unmatched		unknown	no evidence						

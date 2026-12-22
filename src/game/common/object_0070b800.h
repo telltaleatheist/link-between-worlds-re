@@ -277,6 +277,9 @@ struct CaptureNode : UiNode4B9A10 {
     // 0x0026E034: with its picture just taken (the capture's state 2, +0x8C still 0), the render task's drawing let go
     // on again, its flag 4 cleared.
     void endFrame();
+    // 0x0026DEB0: its picture laid over what one eye sees, once it is taken (the capture's state 2) and its flag 4 clear.
+    // The laying over itself (0x0014A5D4, then 0x00532CC0) is not ported and stops the program.
+    void drawPicture(bool left);
 
     ScreenCapture* capture = nullptr;         // +0x74: null when there was no room
     uint32_t frame = 0, frames = 0;           // +0x7C: of going out
@@ -377,10 +380,14 @@ public:
     // still to be seen of it stepped four times.
     void dropCapture(bool step);
 
-    // The interface under the scene's own parts: the top screen's recorded in the lists at +0x1824 (0x0012E048), played back for
-    // each eye (0x0012EC04: 0 the left, 1 the right), and the bottom screen's (0x0012EA48). Not ported: each stops the program.
+    // The interface that belongs to the scene, drawn before the faders (docs/startup-world.md, "The scene's interface"). FIX (A),
+    // these three: with no game UI the original reads it through null.
+    // 0x0012E048: the top screen's nodes recorded in the two lists at +0x1824: those of order 1 (+0x68) in the first, seen as the
+    // scene's own cameras see them, those of order 2 in the second, by the interface's.
     static void recordScene(Object70B800* ui);
+    // 0x0012EC04: both played back for an eye (0 the left, else the right), the captured picture between them.
     static void playScene(Object70B800* ui, int eye);
+    // 0x0012EA48: the bottom screen's nodes, of order 4.
     static void drawSceneBottom(Object70B800* ui);
 
     // 0x0012DCF4, the interface's part of a drawing of the top screen: the nodes shown there (bit 3 of +0x68) in the list's
@@ -431,6 +438,9 @@ public:
 
 private:
     void drawNodes(const CommandBlock& list, UiNode* const* nodes, int32_t count, uint32_t reader);
+    void writeNodes(const CommandBlock& list, UiNode* const* nodes, int32_t count, uint32_t reader, uint32_t options);
+    void recordNodes(int which, const PtrArrayBuffer<0x40>& shown, uint32_t reader);
+    void playNodes(int which, const float matrix[16]);
 
 public:
     bool setUpDone = false;                   // ours: setUp has run (+0x143C to +0x1528 and +0x169C to +0x1844 written)

@@ -61,6 +61,9 @@ public:
     uint32_t m28 = 0, m2C = 0, m30 = 0;      // +0x28
     const DefaultView0079DBA0* view = nullptr;   // +0x34
     sead::FixedSafeString<64> name;          // +0x38
+
+    // Slot +0x14 (0x00494850), the same for both kinds of page: its items drawn. Not ported, stops the program.
+    void draw();
 };
 
 // A page of items (vtable 0x006F5488, 0x9C bytes, built in 0x003304CC to 0x0033052C): its items' list and their slots,
@@ -93,6 +96,8 @@ public:
     // 0x004A09C4: `page` shown. When it is in the history it and the pages after it leave the history; otherwise,
     // with `remember`, the page shown until now joins the history's end. Nothing for the page already shown or null.
     void showPage(MenuPage* page, bool remember);
+    // 0x004A0AA8: the page shown drawn, unless +0x28 is 0; the default view given its target first when it has none.
+    void draw();
 
     sead::OffsetList pages;                          // +0x04: offset 0x10
     sead::OffsetList history;                        // +0x14: offset 0x18
@@ -111,6 +116,8 @@ public:
     static constexpr uint32_t k3dsSize = 0x1F4;
     // 0x003303D4
     explicit PauseMenu(uint32_t address3ds);
+    // 0x00330390: while it is up (+0x1F0) and the engine is paused, its area set and its page drawn.
+    void draw();
 
     MenuInput input;          // +0x010
     display::Viewport area;   // +0x1D8: the top screen's viewport copied, then moved (0x0070BD58)
@@ -130,7 +137,7 @@ public:
     static void deleteSingleton_();
 
     // The menu's part of the top screen's draw (0x00330388) and of the right eye's (0x004AB5F0), which go on into the same
-    // code, 0x00330390. Not ported: each stops the program.
+    // code, 0x00330390.
     static void drawLeft(PauseMenuHolder* self);
     static void drawRight(PauseMenuHolder* self);
 

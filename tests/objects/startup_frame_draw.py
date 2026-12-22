@@ -50,6 +50,17 @@ and the display state's.
                          after which a new piece begins, 4 ended, 5 ended with n (the commands closed before), 6 played back,
                          7 the cursor moved by n bytes, 8 the commands written closed, 9 only taken into the block; the answer is
                          the object and its two blocks, then the current block
+  'fdscene k e'          the scene's interface: k 0 recorded (0x0012E048), 1 played back for the eye e (0x0012EC04), 2 the bottom
+                         screen's (0x0012EA48)
+  'fdmenu k'             the pause menu's draw, 0x00330388 or with a 1 0x004AB5F0
+                         The answer of both is the interface's, with its cameras' matrices and its two recorded lists
+  'fdgone k'             made null: 0 and 1 the interface's recorded lists, 2 its capture's node, 3 that node's capture, 4 the render
+                         singleton, 5 its top cameras, 6 the render task, 7 the first node listed, 8 the pause menu's holder, 9 its
+                         menu, a the engine singleton
+  'fdmset k v'           the pause menu: 0 up or not (+0x1F0), 1 its input's +0x28, 2 no page shown, 3 the default view given a
+                         target or none, 4 the target it takes (0x00716698)
+  'fdeye e x p'          the scene's camera for the eye e put to one side: the last word of its view's first row, and of its projection's
+  'fdnodes n i j'         the interface's list made another of n nodes, each the i'th from its end and the last one the j'th
   'fdsrt w*9'            0x00491D78 alone for a scale, a turn and a place; the answer is the matrix
 """
 import struct
@@ -60,8 +71,10 @@ import startup_render
 OPS = ('fdblock', 'fdset', 'fdput', 'fddraw', 'fdlayer', 'fdclear', 'fdfill', 'fdout', 'fdcopy',
        'fdui', 'fdnone', 'fdview', 'fdtint', 'fdopen', 'fdcovers', 'fdbegin', 'fdend', 'fdquad', 'fdkind', 'fdmesh',
        'fdfresh', 'fdconst', 'fdsrt', 'fdclean', 'fdnohome', 'fdcam', 'fdlist', 'fdtask', 'fdask', 'fddemo', 'fdeyes', 'fdtop', 'fdone',
-       'fdicon', 'fdslot', 'fdends', 'fdopen34', 'fdlines', 'fdkeep')
+       'fdicon', 'fdslot', 'fdends', 'fdopen34', 'fdlines', 'fdkeep', 'fdscene', 'fdmenu', 'fdgone', 'fdmset',
+       'fdnodes', 'fdeye')
 TASK_RENDER, DEMO, RENDER = 0x00712F70, 0x0070A210, 0x0070B960
+PAUSE, ENGINE, DEFAULT_TARGET, TARGET_GIVEN = 0x0070BD68, 0x00712468, 0x0079DBA0 + 0x118, 0x00716698
 PRIM, DISPLAY, TARGET, UI, FADERS = 0x00715190, 0x00715160, 0x00715148, 0x0070B800, 0x00712450
 VECTORS = 0x005A8AD0   # the static initializer of sead's colors and four-float vectors
 MESHES = [0x32C + 0x7AC * i for i in range(7)] + [0x3920, 0x40CC]
@@ -70,6 +83,7 @@ SELECT_BLOCK, SLOT, LAYER, CLEAR, FILL, COPY, CALL_TREE = \
     0x005FF418, 0x00323180, 0x00496358, 0x003CB588, 0x003CB5F0, 0x004964F8, 0x00490B60
 COLOR = arm_original.HEAP + 0x1D0000
 VIEW, ARG, TASK, STUBS, PICTURES = COLOR + 0x100, COLOR + 0x140, COLOR + 0x200, COLOR + 0x600, COLOR + 0x700
+NODES = COLOR + 0xD00   # past 'fdeyes', up to 0x60 of them
 PICTURE = ((0x40, 0x20, 0x18001000, 3, 0), (0x100, 0x80, 0x18012340, 0xC, 4))   # width, height, address, format, last level
 TREES = (0x110, 0x394, 0x250)
 PUT = {'mask': (0x168, '<I'), 'nobottom': (0x189, '<B'), 'frame': (0x124, '<I'), 'color': (0x74, '<I'),
@@ -152,6 +166,61 @@ class FrameDrawOps:
             out += ';%x,%x,%x,%s' % (u(b + 0x20), u(b + 0xC), u(b + 0x14), o.o.read(u(b + 4), 0x400).hex() + o.o.read(u(b + 0x18), 28 * 3).hex())
         return out + ';' + self.answer()
 
+    def recorded_list(self, g):
+        o, u = self.o, self.o.u32
+        if not g:
+            return '-'
+        out = o.o.read(g + 0x10, 0x38).hex()
+        for j in range(2):
+            b = u(MGR + 0x1C + 4 * (u(g + 0x28 + 4 * j) & 31))
+            while u(b) != u(g + 0x28 + 4 * j):
+                b = u(b + 0x40)
+            end, start = u(g + 0x30 + 4 * j), u(g + 0x38 + 4 * j)
+            out += ';%x,%x,%x,%s,%s' % (u(b + 0x20), u(b + 0xC), u(b + 0x14), o.o.read(start, end - start).hex() if end else '',
+                                        o.o.read(u(b + 0x18), 28 * u(b + 0x20)).hex())
+        return out
+
+    def scene_ui(self, kind, v):
+        """The scene's interface and the pause menu; None for an op that is none of these."""
+        o, u = self.o, self.o.u32
+        ui, menu = u(UI), u(u(PAUSE) + 0x10) if u(PAUSE) else 0
+        if kind == 'fdgone':
+            places = {0: lambda: ui + 0x1824, 1: lambda: ui + 0x1828, 2: lambda: ui + 0x1434, 3: lambda: u(ui + 0x1434) + 0x74,
+                      4: lambda: RENDER, 5: lambda: u(RENDER) + 0x28D0, 6: lambda: TASK_RENDER, 7: lambda: u(ui + 0xE18), 8: lambda: PAUSE,
+                      9: lambda: u(PAUSE) + 0x10, 0xA: lambda: ENGINE}
+            o.put(places[v[0]](), 0)
+            return '-'
+        if kind == 'fdmset':
+            if v[0] < 2:
+                o.o.write(menu + (0x1F0, 0x38)[v[0]], bytes([v[1]]))
+            elif v[0] == 2:
+                o.put(menu + 0x34, 0)
+            else:
+                o.put(DEFAULT_TARGET if v[0] == 3 else TARGET_GIVEN, COLOR if v[1] else 0)
+            return '-'
+        if kind == 'fdeye':
+            eyes = u(u(RENDER) + 0x28D0)
+            projection = eyes + 0x528 + 0xD4 * v[0]
+            o.put(eyes + 0x6D0 + 0x64 * v[0] + 0x10, v[1]), o.put(projection + 0xA0, v[2])
+            o.o.write(projection + 4, b'\1')
+            return '-'
+        if kind == 'fdnodes':
+            node, last = (u(u(ui + 0xE18) + 4 * (u(ui + 0xE10) - 1 - i)) for i in v[1:])
+            o.o.write(NODES, struct.pack('<I', node) * (v[0] - 1) + struct.pack('<I', last))
+            o.put(ui + 0xE10, v[0]), o.put(ui + 0xE18, NODES)
+            return '-'
+        if kind not in ('fdscene', 'fdmenu'):
+            return None
+        o.call(VECTORS, [])
+        o.gfx.direct = True
+        if kind == 'fdscene':
+            o.call((0x0012E048, 0x0012EC04, 0x0012EA48)[v[0]], [ui] + v[1:], budget=startup_render.PREPARE_BUDGET)
+        else:
+            o.call((0x00330388, 0x004AB5F0)[v[0]], [u(PAUSE)])
+        o.gfx.direct = False
+        return self.ui_drawn() + ';%x;%s;%s;%s' % (u(DEFAULT_TARGET) != 0, o.o.read(ui + 0x169C, 0x80).hex(),
+                                                  self.recorded_list(u(ui + 0x1824)), self.recorded_list(u(ui + 0x1828)))
+
     def ui_drawn(self):
         o, ui = self.o, self.o.u32(UI)
         out = self.drawn()
@@ -233,7 +302,7 @@ class FrameDrawOps:
             o.call(0x005FF064, v)
             return self.answer()
         else:
-            return None
+            return self.scene_ui(kind, v)
         return '-'
 
     def opening(self, kind, v):

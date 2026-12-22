@@ -152,10 +152,7 @@ TOP_WAIVE = [   # after a stop: the same bit of +0x214 or +0x218 has sent the dr
     (0x0014C1B8, 'failed'), (0x0014C1BC, 'run'), (0x0014C1C0, 'run'), (0x0014C1C4, 'run'),
     (0x0014C1A8, 'held'), (0x0014C1AC, 'held'),   # bit 0 of +0x214: 0x0013066C; its way on is startup_layers_recorded's
     (0x0014C1D0, 'failed'), (0x0014C1D4, 'run'), (0x0014C1D8, 'run'), (0x0014C1DC, 'run'), (0x0014C1E0, 'run'),   # bit 2 of +0x218:
-    (0x0014C4E8, 'failed'), (0x0014C4EC, 'run'), (0x0014C4F0, 'run'), (0x0014C4F4, 'run'), (0x0014C4F8, 'run'),   # 0x002E39E8
-    (0x0014C4A8, 'failed'), (0x0014C4AC, 'run'), (0x0014C4B0, 'run'), (0x0014C4B4, 'run'),   # bit 1 of +0x218: 0x0012EC04
-    (0x0014C4D0, 'failed'), (0x0014C4D4, 'run'), (0x0014C4D8, 'run'), (0x0014C4DC, 'run'),
-    (0x0014C4C0, 'held'), (0x0014C4C4, 'held')]   # bit 1 of +0x214: 0x0012E048
+    (0x0014C4E8, 'failed'), (0x0014C4EC, 'run'), (0x0014C4F0, 'run'), (0x0014C4F4, 'run'), (0x0014C4F8, 'run')]   # 0x002E39E8
 TOP_DEAD = [
     # the loop's own test keeps the place below the count, so nothing is read past it, and there is one to take away
     (0x0014C208, 'held'), (0x0014C20C, 'held'), (0x0014C524, 'held'), (0x0014C528, 'held'),
@@ -236,7 +233,9 @@ def top_draw(c):
     cases.append((NORMAL, start + wipe + late + out + ['fdslot', 'rcov 0 %x 1' % bits(0.25), 'rcent 0 1 3 0', 'fdslot', 'rcent 0 1 1 0', 'fdslot',
                                                        'rcent 0 1 2 0', 'fdslot', 'fdtask 218 27', 'fdslot']))
     cases += [(NORMAL, start + ['fdtask 214 %x' % a, 'fdtask 218 %x' % b, 'fdslot'], at) for a, b, at in (   # with no screen buffer holder and no render singleton
-        (0, 0, 'fault@2c30f4'), (2, 7, 'fault@130344'), (3, 3, 'notported@2e39e8'), (1, 7, 'notported@12e048'), (3, 5, 'notported@12ec04'))]
+        (0, 0, 'fault@2c30f4'), (2, 7, 'fault@130344'), (3, 3, 'notported@2e39e8'))]
+    cases += [(NORMAL, start + wipe + late + ['rpause', 'fdtask 214 %x' % a, 'fdtask 218 %x' % b, 'fdslot'], at) for a, b, at in (
+        (1, 7, 'fault@130344'), (3, 5, 'fault@1327b0'))]
     # the pictures waiting: one or two of each, whole or half the size, from every place of the ring
     shots = [ranim('ui'), ranim('froom', 0x140294)]
     for mode, given, first in ((0, 0, 0), (0, 1, 2), (1, 0, 1), (1, 1, 2), (2, 0, 0), (2, 1, 1)):
@@ -258,6 +257,76 @@ def top_draw(c):
         (1, 1, ['fdnone 3'], '14c580'), (0, 0, ['fdnone 3'], '14c340'), (1, 0, ['fdnone 3'], '14c658'))]
     cases += [(NORMAL, start + ['fdtask 210 1', 'fdtask 218 20', 'fddemo 1 0 0 0 0', 'fdnone 2', 'fdslot'], 'fault@580d28')]
     startup_run.run(c, 'startup_top_draw', cases, functions=TOP_FUNCTIONS, waive=TOP_WAIVE, dead=TOP_DEAD, start=RENDER_TASK)
+
+
+SCENE_UI_FUNCTIONS = [(0x0012E048, 1020), (0x0012EC04, 252), (0x0026DEB0, 88), (0x0012EA48, 440), (0x004AB5F0, 8), (0x00330388, 72),
+                      (0x004A0AA8, 80)]
+SCENE_UI_WAIVE = [(a, 'run') for a in range(0x0026DEF0, 0x0026DF04, 4)]   # after the stop at 0x0014A5D4
+SCENE_UI_DEAD = [   # an empty list has left before the loop (0x0012E18C, 0x0012E338, 0x0012EAE8), which runs below the count
+    (0x0012E2B8, 'held'), (0x0012E2C8, 'failed'), (0x0012E2CC, 'held'), (0x0012E2D0, 'failed'),
+    (0x0012E3C4, 'held'), (0x0012E3D4, 'failed'), (0x0012E3D8, 'held'), (0x0012E3DC, 'failed'),
+    (0x0012EB80, 'held'), (0x0012EB8C, 'failed'), (0x0012EB90, 'held'), (0x0012EB94, 'failed')]
+
+
+@test('startup_scene_ui', sources=startup_run.SOURCES + ME + ['tests/differential/test_layout_anim.py', 'tests/differential/test_startup.py'])
+def scene_ui(c):
+    """The scene's interface. In the game's own first scene, with the nodes it has made: recorded, played back for each eye and the
+    bottom screen's, over several frames. Then nodes put in each order by hand, alone, together and in both, drawn or not, and in
+    the bottom screen's; more of them than a list takes; recorded again and again, played twice, and nothing recorded; the slider
+    and the interface's camera moved in between, the scene's two cameras apart; the captured picture not taken, taken and hidden, and taken; the pause menu
+    down, up, up with the engine paused, with no page, and its default view given a target; and every null."""
+    import test_startup
+    ranim = anim.ranim
+    base = RENDER_TASK + ['fset 1', 'rgx 1', 'rcfg 40', 'rsing 0'] + DRAW + ['fdclean', view(TOP), 'fdtask 1bc 1', ranim('ui'), ranim('theirs')]
+    node = lambda n, order: [ranim('node', 6 + n % 2), ranim('nset', 6 + n, 0x68, order), ranim('nset', 6 + n, 0x18, 3), ranim('call', 6 + n, 0x24),
+                             ranim('list', 6 + n)]
+    late = [ranim('late')]
+    order = lambda n, v: ranim('nset', 6 + n, 0x68, v)
+    whole = ['fdscene 0', 'fdscene 1 0', 'fdscene 1 1', 'fdscene 2']
+    # the first scene as the game makes it
+    made = test_startup.WHOLE_START + ['rzinit', 'rzframe', 'rzframe', 'rzq bsleep 1', 'rzq bsfill', 'rzframe', 'ftake 0']
+    drawn = ['fdblock 0', 'fdlayer 6', 'fdfresh', 'fdclean', view(TOP)]
+    cases = [(NORMAL, made + drawn + whole + test_startup.SCENE_FRAME + whole + test_startup.SCENE_FRAME + whole, None)]
+    # by hand
+    ops = []
+    for v in (0, 1, 2, 3, 4, 5, 6, 7, 1, 2, 0xF8):
+        ops += [order(0, v)] + whole
+    cases.append((NORMAL, base + node(0, 0) + late + ops, None))
+    cases.append((NORMAL, base + node(0, 1) + node(1, 2) + node(2, 3) + node(3, 4) + node(4, 7) + late + whole + ['fdscene 1 0', 'fdscene 1 ff'] +
+                  [x for n, flag in ((0, 1), (2, 1), (3, 0), (4, 0xFD), (0, 3)) for x in [ranim('nset', 6 + n, 0x18, flag)] + whole] +
+                  [ranim('nset', 6 + n, 0xF, 0) for n in range(5)] + whole + [ranim('empty')] + whole, None))
+    # nodes not drawn, and a drawn one last: the 0x40th is taken, the next is not (the list is in drawing order: node 6 ends it, 7 is five before)
+    cases.append((NORMAL, base + node(0, 7) + node(1, 7) + late + [ranim('nset', 7, 0x18, 1)] + [
+        x for n in (0x40, 0x41, 0x48) for x in ['fdnodes %x 5 0' % n] + whole], None))
+    cases.append((NORMAL, base + node(0, 3) + node(1, 5) + late + ['fdeye 0 %x %x' % (bits(3.0), bits(0.25)), 'fdeye 1 %x %x' % (bits(-7.0), bits(-0.5))] + [
+        x for s, off, cam in ((bits(1.0), 0, 0), (bits(0.35), 0, 1), (0, 0, 1), (bits(0.6), 1, 0)) for x in ['sl3d %x %x' % (s, off), 'fdcam %x' % cam] + whole], None))
+    capture = lambda s: [ranim('capture', 2, s)]
+    cases.append((NORMAL, base + node(0, 3) + late + [x for s in (0, 1, 2) for x in capture(s) + [ranim('nset', 2, 0x18, 7)] + whole] +
+                  capture(1) + [ranim('nset', 2, 0x18, 3)] + whole, None))
+    for eye in (0, 1):
+        cases.append((NORMAL, base + node(0, 3) + late + capture(2) + [ranim('nset', 2, 0x18, 3), 'fdscene 0', 'fdscene 1 %x' % eye], 'notported@14a5d4'))
+    # the pause menu
+    up = base + ['rpause']
+    both = ['fdmenu 0', 'fdmenu 1']
+    cases.append((NORMAL, up + both + [ranim('pause', 1)] + both + [ranim('pause', 0), 'fdmset 0 1'] + both + [ranim('pause', 1), 'fdmset 1 0'] + both +
+                  ['fdmset 1 1', 'fdmset 2 0'] + both, None))
+    for given, target, k in ((0, 0, 0), (0, 1, 1), (1, 0, 1)):
+        cases.append((NORMAL, up + [ranim('pause', 1), 'fdmset 0 1', 'fdmset 3 %x' % given, 'fdmset 4 %x' % target, 'fdmenu %x' % k], 'notported@494850'))
+    # null
+    listed = base + node(0, 7) + late
+    cases += [(NORMAL, listed + x, 'fault@' + at) for at, x in (
+        ('12e090', ['fdui', 'fdscene 0']), ('1150c0', ['fdui', 'fdscene 1 0']), ('1150c0', ['fdui', 'fdscene 2']),
+        ('3cc054', ['fdgone 0', 'fdscene 0']), ('3cc054', ['fdgone 1', 'fdscene 0']), ('2fe920', ['fdscene 0', 'fdgone 0', 'fdscene 1 0']),
+        ('2fe920', ['fdscene 0', 'fdgone 1', 'fdscene 1 1']), ('26deb8', ['fdscene 0', 'fdgone 2', 'fdscene 1 0']),
+        ('26dec0', ['fdscene 0', 'fdgone 3', 'fdscene 1 0']), ('1329bc', ['fdgone 4', 'fdscene 0']), ('12e1a0', ['fdgone 5', 'fdscene 0']),
+        ('26dee0', ['fdscene 0'] + capture(2) + [ranim('nset', 2, 0x18, 3), 'fdgone 6', 'fdscene 1 0']),
+        ('12e0a8', ['fdgone 7', 'fdscene 0']), ('12eaa4', ['fdgone 7', 'fdscene 2']), ('5ffdd4', ['fdblock 2', 'fdscene 1 0']),
+        ('5ffdd4', ['fdblock 2', 'fdscene 2']))]
+    cases += [(NORMAL, up + x, 'fault@' + at) for at, x in (
+        ('330388', ['fdgone 8', 'fdmenu 0']), ('4ab5f0', ['fdgone 8', 'fdmenu 1']), ('330398', ['fdgone 9', 'fdmenu 0']),
+        ('330398', ['fdgone 9', 'fdmenu 1']), ('3303ac', ['fdmset 0 1', 'fdgone a', 'fdmenu 0']))]
+    startup_run.run(c, 'startup_scene_ui', cases, functions=SCENE_UI_FUNCTIONS, waive=SCENE_UI_WAIVE, dead=SCENE_UI_DEAD,
+                    start=RENDER_TASK)
 
 
 LIST_FUNCTIONS = [(0x002FE9A8, 36), (0x002FE9CC, 112), (0x002FEA3C, 96), (0x002FE86C, 172), (0x002FE918, 144), (0x003CC054, 60)]
@@ -291,8 +360,7 @@ def recorded_lists(c):
 
 OTHER_FUNCTIONS = [(0x0014C804, 1672), (0x0014B788, 1600), (0x0012D9A8, 448), (0x0012E00C, 56), (0x0012E484, 388)]
 OTHER_WAIVE = [   # after a stop on the same bit, as in TOP_WAIVE
-    (0x0014C890, 'failed'), (0x0014C894, 'run'), (0x0014C898, 'run'), (0x0014C89C, 'run'), (0x0014C8A0, 'run'),   # bit 2 of +0x21C: 0x002E39E8
-    (0x0014CB5C, 'failed'), (0x0014CB60, 'run'), (0x0014CB64, 'run'), (0x0014CB68, 'run')]   # bit 1 of +0x21C: 0x0012EC04
+    (0x0014C890, 'failed'), (0x0014C894, 'run'), (0x0014C898, 'run'), (0x0014C89C, 'run'), (0x0014C8A0, 'run')]   # bit 2 of +0x21C: 0x002E39E8
 OTHER_DEAD = [
     # as in TOP_DEAD: the place is below the count, and there is one to take away
     *[(a, 'held') for a in (0x0014C8C8, 0x0014C8CC, 0x0014CBC8, 0x0014CBCC, 0x0014B7FC, 0x0014B800, 0x0014BB08, 0x0014BB0C,
@@ -340,10 +408,11 @@ def other_draws(c):
                       [x for flags in (3, 1, 2) for x in ('rcent 0 1 %x 0' % flags, draw)] +
                       sign(1, 0)[:2] + [draw, 'fdtask %s 27' % word[s], draw, 'fdtask 218 6', 'fdtask 211 1'] + [draw] * (s == 2)))
     cases += [(NORMAL, top + ['fdtask 218 %x' % a, 'fdtask 21c %x' % b, 'fdslot 1'], at) for a, b, at in (
-        (7, 6, 'fault@13225c'), (7, 3, 'notported@2e39e8'), (6, 7, 'fault@1326e8'), (7, 5, 'notported@12ec04'), (5, 7, 'fault@1327b0'),
+        (7, 6, 'fault@13225c'), (7, 3, 'notported@2e39e8'), (6, 7, 'fault@1326e8'), (5, 7, 'fault@1327b0'),
         (3, 7, 'notported@2e39e8'))]   # the world's own: with no render singleton (startup_world_drawn has one)
     cases += [(NORMAL, low + ['fdtask 218 %x' % a, 'fdtask 211 %x' % m, 'fdtask 220 %x' % b, 'fdslot 2'], at) for a, m, b, at in (
-        (7, 0, 2, 'fault@132278'), (7, 0, 1, 'notported@12ea48'), (7, 1, 1, 'fault@132850'), (3, 0, 3, 'notported@2e39e8'))]
+        (7, 0, 2, 'fault@132278'), (7, 0, 1, 'fault@132850'), (7, 1, 1, 'fault@132850'), (3, 0, 3, 'notported@2e39e8'))]
+    cases.append((NORMAL, top + mine + shown(6, 0x18) + late + ['rpause', 'fdtask 218 7', 'fdtask 21c 5', 'fdslot 1']))
     # the pictures waiting for the screen, and for another: one alone from each place of the ring, then three, all the
     # screen's or all but one
     # (few draws a case, so that their commands stay in the block)

@@ -364,6 +364,8 @@ inline bool op(const std::string& name, const std::vector<std::string>& w, sead:
             n.node->state = int8_t(v);
         else if (at == 0xE)
             n.node->next = int8_t(v);
+        else if (at == 0xF)
+            n.node->m0F = uint8_t(v);
         else if (at == 0x18)
             n.node->m18 = v;
         else if (at == 0x1C)

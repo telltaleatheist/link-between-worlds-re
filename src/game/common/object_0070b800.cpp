@@ -716,12 +716,34 @@ void pickNodes(PtrArrayBuffer<0x40>& shown, const sead::PtrArrayImpl& list, uint
             shown.array.ptrs[shown.array.ptrNum++] = static_cast<UiNode*>(nodes[i]);
 }
 
+// The same for the scene's own nodes, which +0x0F does not leave out. `reader` is where a node is first read.
+void pickSceneNodes(PtrArrayBuffer<0x40>& shown, const sead::PtrArrayImpl& list, uint32_t bit, uint32_t reader) {
+    auto* const* const nodes = reinterpret_cast<UiNode4B9A10* const*>(list.ptrs);
+    for (int32_t i = 0; i < list.ptrNum; ++i) {
+        if (!nodes[i])   // FIX (A)
+            originalFaults(reader, "a node that was never made in the interface's list");
+        if ((nodes[i]->m68 & bit) && shown.array.ptrNum < shown.array.ptrNumMax)
+            shown.array.ptrs[shown.array.ptrNum++] = static_cast<UiNode*>(nodes[i]);
+    }
+}
+
+// The cursor moved to where the drawer stopped writing (0x0041F7DC). It writes from a pointer (0x0041F7CC), so what it wrote
+// is checked after each step.
+void keepCommands(uint32_t* end) {
+    gpu::State& g = gpu::State::instance();
+    const gpu::BlockNode& b = *g.current;
+    const size_t at = size_t(reinterpret_cast<uint8_t*>(end) - b.memory.data());
+    if (at > b.memory.size())
+        originalFaults(0x0041F7E0, "the game UI's commands went past the block's memory");
+    g.cursor = b.base + uint32_t(at);
+    gUiCommands = end;
+}
+
 }  // namespace
 
-// What the four draws below do with the nodes they picked: the screen's state (`list`), then the drawer begun, each
-// node drawn and the drawer ended, as a record of its own. `reader` is where a node is first read.
-void Object70B800::drawNodes(const CommandBlock& list, UiNode* const* nodes, int32_t count, uint32_t reader) {
-    gpu::endList();   // 0x005FFDC0
+// What the draws do with the nodes they picked: the screen's state (`list`), then the drawer begun, each node drawn and the
+// drawer ended. `reader` is where a node is first read; bit 0 of `options` leaves out what a recording gets when it is played.
+void Object70B800::writeNodes(const CommandBlock& list, UiNode* const* nodes, int32_t count, uint32_t reader, uint32_t options) {
     gpu::State& g = gpu::State::instance();
     m184C = g.cursor;   // 0x006003D8's 0x208
     if (list.words) {
@@ -731,25 +753,22 @@ void Object70B800::drawNodes(const CommandBlock& list, UiNode* const* nodes, int
         std::memcpy(gpu::commandSpace(g.cursor, list.words, first), list.commands, 4 * list.words);   // 0x0010E3C4
     }
     gpu::advanceCursor(4 * list.words);
-    // The drawer writes from a pointer (0x0041F7CC, 0x0041F7DC), so what it wrote is checked after each step.
-    const auto keep = [&](uint32_t* end) {
-        const gpu::BlockNode& b = *g.current;
-        const size_t at = size_t(reinterpret_cast<uint8_t*>(end) - b.memory.data());
-        if (at > b.memory.size())
-            originalFaults(0x0041F7E0, "the game UI's commands went past the block's memory");
-        g.cursor = b.base + uint32_t(at);
-        gUiCommands = end;
-    };
-    keep(drawers20.begin(gpu::commandSpace(g.cursor, 0, 0x0012DE30), matrices, 0));   // slot +0x20
+    keepCommands(drawers20.begin(gpu::commandSpace(g.cursor, 0, 0x0012DE30), matrices, options));   // slot +0x20
     for (int32_t i = 0; i < count; ++i) {
         if (!nodes[i])
             originalFaults(reader, "no node to draw");
         if (nodes[i]->m18 & 2) {
             nodes[i]->draw(drawers20, matrices);   // slot +0x10
-            keep(gUiCommands);
+            keepCommands(gUiCommands);
         }
     }
-    keep(drawers20.end(gUiCommands, matrices, 0));   // 0x00403F18
+    keepCommands(drawers20.end(gUiCommands, matrices, options));   // 0x00403F18
+}
+
+// The nodes written as a record of their own.
+void Object70B800::drawNodes(const CommandBlock& list, UiNode* const* nodes, int32_t count, uint32_t reader) {
+    gpu::endList();   // 0x005FFDC0
+    writeNodes(list, nodes, count, reader, 0);
     gpu::endList();
 }
 
@@ -801,8 +820,87 @@ void Object70B800::drawHomeSign(Object70B800* ui) {
         ui->drawBottomNode(ui->m1844);
 }
 
-void Object70B800::recordScene(Object70B800*) { notPorted(0x0012E048); }
-void Object70B800::playScene(Object70B800*, int) { notPorted(0x0012EC04); }
-void Object70B800::drawSceneBottom(Object70B800*) { notPorted(0x0012EA48); }
+namespace {
+constexpr const char* kNoSceneUi = "no game UI: the scene's interface is read through null";
+}
+
+// A part of 0x0012E048: the nodes written in one of the two lists.
+void Object70B800::recordNodes(int which, const PtrArrayBuffer<0x40>& shown, uint32_t reader) {
+    gpuMemory[which]->record();   // 0x002FE9CC
+    writeNodes(m182C[which], reinterpret_cast<UiNode* const*>(shown.array.ptrs), shown.array.ptrNum, reader, 1);
+    gpuMemory[which]->end(0);     // 0x002FEA3C
+}
+
+// 0x0012E048
+void Object70B800::recordScene(Object70B800* ui) {
+    if (!ui)
+        originalFaults(0x0012E090, kNoSceneUi);
+    PtrArrayBuffer<0x40> inScene, onScreen;
+    pickSceneNodes(inScene, ui->mE10.array, 1, 0x0012E0A8);
+    pickSceneNodes(onScreen, ui->mE10.array, 2, 0x0012E0A8);
+    for (display::GpuMemoryObject* const list : ui->gpuMemory) {
+        if (!list)   // FIX (A)
+            originalFaults(0x003CC054, "a list of the scene's interface that was never made");
+        list->forget();   // 0x002FE9A8
+    }
+    if (inScene.array.ptrNum != 0) {
+        const display::RenderSingleton* const scene = display::RenderSingleton::sInstance;   // 0x0070B960
+        if (!scene || !scene->stereoSets[0])   // FIX (A)
+            originalFaults(scene ? 0x0012E1A0 : 0x001329BC, "the scene's interface recorded with no cameras");
+        display::StereoCameraSet& eyes = *scene->stereoSets[0];   // 0x001329B4
+        for (int eye = 0; eye < 2; ++eye)
+            mtx44_mul_mtx34(ui->m169C[0][eye], eyes.projections[eye].finishedMatrix(), eyes.cameras[eye].view);   // 0x00492604
+        ui->recordNodes(0, inScene, 0x0012E2D4);
+    }
+    if (onScreen.array.ptrNum != 0) {
+        ui->makeEyes();   // 0x0012D8DC
+        ui->recordNodes(1, onScreen, 0x0012E3E0);
+    }
+}
+
+// A part of 0x0012EC04: a list played back with an eye's matrix given before it.
+void Object70B800::playNodes(int which, const float matrix[16]) {
+    std::memcpy(matrices.m04, matrix, sizeof matrices.m04);   // 0x001150B0
+    gpu::State& g = gpu::State::instance();
+    keepCommands(drawers20.begin(gpu::commandSpace(g.cursor, 0, 0x0012EC50), matrices, 0));   // slot +0x20
+    if (!gpuMemory[which])   // FIX (A)
+        originalFaults(0x002FE920, "a list of the scene's interface that was never made");
+    gpuMemory[which]->play();   // 0x002FE918
+    keepCommands(drawers20.end(gpu::commandSpace(g.cursor, 0, 0x0012EC7C), matrices, 0));   // 0x00403F18
+}
+
+// 0x0012EC04
+void Object70B800::playScene(Object70B800* ui, int eye) {
+    gpu::endList();   // 0x005FFDC0
+    if (!ui)
+        originalFaults(0x001150C0, kNoSceneUi);
+    const int side = eye != 0;
+    ui->playNodes(0, ui->m169C[0][side]);
+    if (!ui->capture)   // FIX (A)
+        originalFaults(0x0026DEB8, "no capture node: its capture read through null");
+    ui->capture->drawPicture(side == 0);
+    ui->playNodes(1, ui->m169C[1][side]);
+}
+
+// 0x0026DEB0
+void CaptureNode::drawPicture(bool) {
+    if (!capture)   // FIX (A)
+        originalFaults(0x0026DEC0, "no screen capture: its state read through null");
+    if (capture->state.current != 2 || (m18 & 4))
+        return;
+    renderTask(0x0026DEE0);
+    notPorted(0x0014A5D4);
+}
+
+// 0x0012EA48
+void Object70B800::drawSceneBottom(Object70B800* ui) {
+    if (!ui)
+        originalFaults(0x001150C0, kNoSceneUi);
+    std::memcpy(ui->matrices.m04, ui->m169C[2][0], sizeof ui->matrices.m04);   // 0x001150B0
+    PtrArrayBuffer<0x40> shown;
+    pickSceneNodes(shown, ui->mE10.array, 4, 0x0012EAA4);
+    if (shown.array.ptrNum != 0)
+        ui->drawNodes(ui->m182C[2], reinterpret_cast<UiNode* const*>(shown.array.ptrs), shown.array.ptrNum, 0x0012EB98);
+}
 
 }  // namespace albw

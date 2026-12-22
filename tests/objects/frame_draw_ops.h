@@ -10,6 +10,7 @@
 
 #include "crt/arm_arith.h"
 #include "game/app/app_framework.h"
+#include "game/app/engine_singleton.h"
 #include "game/common/fader_set.h"
 #include "game/common/object_0070b800.h"
 #include "game/demo/demo.h"
@@ -19,6 +20,7 @@
 #include "game/graphics/primitive_renderer.h"
 #include "game/graphics/render_singleton.h"
 #include "game/graphics/viewport.h"
+#include "game/input/pause_menu.h"
 #include "game/sead/heap.h"
 #include "game/sead/method_tree.h"
 #include "game/sead/task_scene.h"
@@ -178,6 +180,87 @@ std::string uiDrawn(const albw::AppFramework& fw, const Screens& screens, const 
     return out;
 }
 
+// One of the interface's recorded lists: its object, then each block's records and all of what was last recorded in it.
+inline std::string recordedList(const albw::display::GpuMemoryObject* g) {
+    if (!g)
+        return "-";
+    const uint32_t words[13] = {g->cursor.at, g->cursor.start, g->cursor.piece, g->cursor.lengthSlot, g->cursor.firstBytes, g->previous,
+                                g->blocks[0], g->blocks[1], g->ends[0], g->ends[1], g->starts[0], g->starts[1], g->firstBytes};
+    const uint8_t flags[4] = {g->next, g->built, g->recording, g->recorded};
+    std::string out = bytes(reinterpret_cast<const uint8_t*>(words), sizeof words) + bytes(flags, 4);
+    for (int j = 0; j < 2; ++j) {
+        const albw::gpu::BlockNode* b = albw::gpu::State::instance().blocks[g->blocks[j] & 31];
+        while (b->id != g->blocks[j])
+            b = b->next;
+        out += ";" + hx(b->recordCount) + "," + hx(b->used) + "," + hx(b->m14) + "," +
+               bytes(b->memory.data(), g->ends[j] ? g->ends[j] - g->starts[j] : 0) + "," +
+               bytes(b->memory.data() + b->size, 28 * b->recordCount);
+    }
+    return out;
+}
+
+// The scene's interface and the pause menu; false for an op that is none of these.
+template <class Screens>
+bool sceneUi(const std::string& kind, const std::vector<uint32_t>& v, const albw::AppFramework& fw, const Screens& screens,
+             const Picture* pictures, std::string& out) {
+    using namespace albw;
+    Object70B800* const ui = Object70B800::sInstance;
+    PauseMenuHolder*& holder = PauseMenuHolder::sInstance;
+    static const int target = 0;
+    if (kind == "fdgone") {
+        switch (v.at(0)) {
+        case 0: case 1: ui->gpuMemory[v[0]] = nullptr; break;
+        case 2: ui->capture = nullptr; break;
+        case 3: ui->capture->capture = nullptr; break;
+        case 4: display::RenderSingleton::sInstance = nullptr; break;
+        case 5: display::RenderSingleton::sInstance->stereoSets[0] = nullptr; break;
+        case 6: sead::TaskRender::sInstance = nullptr; break;
+        case 7: ui->mE10.array.ptrs[0] = nullptr; break;
+        case 8: holder = nullptr; break;
+        case 9: holder->menu = nullptr; break;
+        default: EngineSingleton::sInstance = nullptr; break;
+        }
+        return true;
+    }
+    if (kind == "fdmset") {
+        switch (v.at(0)) {
+        case 0: holder->menu->m1F0 = uint8_t(v.at(1)); break;
+        case 1: holder->menu->input.m28 = uint8_t(v.at(1)); break;
+        case 2: holder->menu->input.current = nullptr; break;
+        case 3: gDefaultView.m118 = v.at(1) ? &target : nullptr; break;
+        default: gTarget00716698 = v.at(1) ? &target : nullptr; break;
+        }
+        return true;
+    }
+    if (kind == "fdeye") {
+        display::StereoCameraSet& eyes = *display::RenderSingleton::sInstance->stereoSets[0];
+        std::memcpy(&eyes.cameras[v.at(0)].view[3], &v.at(1), 4);
+        std::memcpy(&eyes.projections[v[0]].matrix[3], &v.at(2), 4);
+        eyes.projections[v[0]].dirty = 1;
+        return true;
+    }
+    if (kind == "fdnodes") {
+        sead::PtrArrayImpl& list = ui->mE10.array;
+        static void* nodes[0x60];
+        void* const node = list.ptrs[list.ptrNum - 1 - int32_t(v.at(1))];
+        void* const last = list.ptrs[list.ptrNum - 1 - int32_t(v.at(2))];
+        for (uint32_t i = 0; i < v[0]; ++i)
+            nodes[i] = i + 1 == v[0] ? last : node;
+        list.ptrs = nodes;
+        list.ptrNum = int32_t(v[0]);
+        return true;
+    }
+    if (kind == "fdscene")
+        v.at(0) == 0 ? Object70B800::recordScene(ui) : v[0] == 1 ? Object70B800::playScene(ui, int(v.at(1))) : Object70B800::drawSceneBottom(ui);
+    else if (kind == "fdmenu")
+        v.at(0) ? PauseMenuHolder::drawRight(holder) : PauseMenuHolder::drawLeft(holder);
+    else
+        return false;
+    out = uiDrawn(fw, screens, pictures) + ";" + hx(gDefaultView.m118 != nullptr) + ";" + floats(ui->m169C[0][0], 32) + ";" +
+          recordedList(ui->gpuMemory[0]) + ";" + recordedList(ui->gpuMemory[1]);
+    return true;
+}
+
 // The top screen's draw and the interface's part of it; false for an op that is none of these.
 template <class Screens>
 bool top(const std::string& kind, const std::vector<uint32_t>& v, albw::AppFramework& fw, const Screens& screens,
@@ -258,6 +341,8 @@ bool top(const std::string& kind, const std::vector<uint32_t>& v, albw::AppFrame
         albw::gpu::advanceCursor(16);
     } else if (kind == "fdkeep") {
         out = keep(v, fw, screens);
+    } else if (sceneUi(kind, v, fw, screens, pictures, out)) {
+        return true;
     } else if (kind == "fdlines") {
         albw::gpu::appendLineCopy({v.at(0), int32_t(v.at(1)), int32_t(v.at(2)), v.at(3), int32_t(v.at(4)), int32_t(v.at(5)), v.at(6)});
         out = answer(fw, screens);
