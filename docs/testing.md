@@ -171,6 +171,9 @@ the game's; the game's next write marks it again. Heap state is compared by the 
   - Stopping a run stops its jobs' processes, a `kill -9` of the ledger included (`run_capped.py --parent`; not on
     Windows).
   - A test must not fail because other tests run beside it: that is a bug in the test, not a reason to run it again.
+  - Measured (555 tests in 70 jobs, 6 at once, on a 20-core Mac with 2 to 6 other test processes running): 506 s for 1,025 s of
+    job time, about 2 times faster than one after another. One job sets the limit: the 20 upstream tests that share a build
+    took 431 s by themselves.
 - Each job of a run is capped (`--mem-gb`, default 4, and `--secs`, default 1800) by `tests/differential/run_capped.py`. The cap
   counts the run's whole family: its process group, every descendant (a process that starts a session of its own, as
   REA does with Ghidra's JVM, included) and anything it left behind that is still the same process, and kills all of it
