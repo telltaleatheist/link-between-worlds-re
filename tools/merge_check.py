@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The lead's review checklist on one commit, in one command: run it before sending a story, and the lead runs it before merging.
 
-    python3 tools/merge_check.py <sha> [--base origin/main] [--no-ledger] [--no-audit]
+    python3 tools/merge_check.py <sha> [--base origin/main] [--no-ledger] [--no-audit] [--no-build]
 
 Each check prints `pass`, `fail` or `look` (a person reads the lines it shows), with the lines that tripped it. The exit
 code is 1 when any check fails, else 0; `look` alone does not fail. The checks, against --base (fetch it first):
@@ -23,6 +23,9 @@ code is 1 when any check fails, else 0; `look` alone does not fail. The checks, 
                  upstream tests) is what tools/replaced_by_ours.py makes from the commit's docs/ported.tsv: a missing or stale
                  row fails, naming it (ALBW-293). So does a row of docs/ported.tsv there whose only tests are upstream_ ones:
                  those no longer run it
+  sources        every .cpp of ours that a row of docs/ported.tsv names is in CMakeLists.txt, or in OUTSIDE_PROGRAMS below with
+                 the reason: most tests build their own lists of files, so they don't show one missing (ALBW-316). A file on that
+                 list that CMakeLists.txt has too is a look: take it off the list
   addresses      3DS code addresses as data in src (not in comments, notPorted(), noLibrary() or originalFaults()):
                  look. A named constant, define or enumerator set to one is a look of its own kind (an enum of vtable
                  addresses once slipped past as a "named constant": ALBW-221), and so is a name like Vtable6E88C4 or
@@ -33,6 +36,11 @@ code is 1 when any check fails, else 0; `look` alone does not fail. The checks, 
                  with the audit's fix (ALBW-287 brought it to 0; ALBW-288). REA and code.bin are found as
                  tools/rea_session.py finds them (ALBW_REA and ALBW_CODE_BIN, or tools/rea.local.toml); where either is
                  missing, as on a machine without REA, it is a look line saying so, not a pass
+  programs       albw_startup, albw_viewer and albw_native configured and built from an export of the commit (the submodules'
+                 pinned commits from this checkout's, no network) in a temporary folder, removed afterwards: one that does
+                 not compile or link fails with the first errors (ALBW-316). It needs cmake, ninja and SDL3 (found as CMake
+                 finds it, CMAKE_PREFIX_PATH included); without cmake or ninja it is a look line saying so, not a pass.
+                 docs/testing.md has the time it takes
   ledger         tools/test_ledger.py status on this exact commit, in a throwaway worktree with the submodules initialized
                  from this checkout's (no network), under a memory cap: every test passed on it, or fail with those that
                  weren't. The worktree is removed whatever happens.
@@ -51,6 +59,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(REPO, "tools"))
@@ -76,8 +85,32 @@ GAME = {
     "code_dirs": "src/",
     "submodules": "extern/albw-decomp-ai,extern/re-setup-kit",
     "mem_gb": "4",
+    "cmake_lists": "CMakeLists.txt",
+    "programs": "albw_startup,albw_viewer,albw_native",
+    "build_jobs": "4",
     # The checker's own patterns name what they look for; its files are not read for privacy.
     "privacy_skip": "tools/merge_check.py,tests/differential/test_merge_check.py",
+}
+
+# Ported files CMakeLists.txt leaves out, each with the reason. A new ported file goes into CMakeLists.txt; it comes here only
+# when no program calls it.
+_LEAF = "a leaf no program calls: its differential test builds it"
+_PARTICLES = "the particles' frame, which no program calls: the effect tests build it"
+OUTSIDE_PROGRAMS = {
+    "src/game/common/bit_count.cpp": _LEAF,
+    "src/game/common/record_leaves.cpp": _LEAF,
+    "src/game/effect/effect_emit.cpp": _PARTICLES,
+    "src/game/effect/effect_frame.cpp": _PARTICLES,
+    "src/game/effect/effect_shapes.cpp": _PARTICLES,
+    "src/game/enemies/point_slots.cpp": _LEAF,
+    "src/game/engine/fading_wave.cpp": _LEAF,
+    "src/game/engine/fast_math.cpp": _LEAF,
+    "src/game/engine/geometry_leaves.cpp": _LEAF,
+    "src/game/engine/interpolation.cpp": _LEAF,
+    "src/game/engine/step_motion.cpp": _LEAF,
+    "src/game/input/button_repeat.cpp": _LEAF,
+    "src/game/player/frame_times.cpp": _LEAF,
+    "src/game/sound/wave_sizes.cpp": _LEAF,
 }
 LEDGER_ENV = ("ALBW_TEST_LEDGER", "ALBW_CODE_BIN", "ALBW_DUMP", "ALBW_TEST_PYTHON")
 
@@ -297,6 +330,94 @@ def check_replaced(git, rep, sha, game):
             "%d upstream copies our code took over, none run" % len(w), lines)
 
 
+OUR_SOURCE = re.compile(r"(?<![\w./-])src/[\w./-]+?\.cpp(?![\w-]|\.\w)")
+
+
+def check_sources(git, rep, sha, game, outside=None):
+    """Every ported .cpp of ours is built by CMakeLists.txt. outside (for the tests) replaces OUTSIDE_PROGRAMS."""
+    outside = OUTSIDE_PROGRAMS if outside is None else outside
+    shown = [git("show", "%s:%s" % (sha, game[k]), check=False) for k in ("cmake_lists", "ported")]
+    if any(r.returncode for r in shown):
+        rep.add("sources", "pass", "no %s or %s in this commit" % (game["cmake_lists"], game["ported"]))
+        return
+    cmake, ported = (r.stdout for r in shown)
+    built = set(OUR_SOURCE.findall("\n".join(line.split("#")[0] for line in cmake.splitlines())))
+    ours = set(git("ls-tree", "-r", "--name-only", sha, "--", "src/").stdout.splitlines())   # not upstream's src/ paths
+    named = {}
+    for a, row in port_progress.parse_ported(ported).items():
+        for path in OUR_SOURCE.findall(row.get("ported_where") or ""):
+            if path in ours:
+                named.setdefault(path, []).append(a)
+    left_out = ["%s: %d ported (%s%s), and %s does not build it" % (p, len(a), ", ".join(a[:3]), ", ..." if len(a) > 3 else "", game["cmake_lists"])
+                for p, a in sorted(named.items()) if p not in built and p not in outside]
+    stale = ["%s: in %s, so take it off OUTSIDE_PROGRAMS" % (p, game["cmake_lists"]) for p in sorted(set(outside) & built)]
+    if left_out:
+        rep.add("sources", "fail", "ported files no program is built with: add each to %s, or to OUTSIDE_PROGRAMS in tools/merge_check.py "
+                "with the reason" % game["cmake_lists"], left_out + stale)
+    else:
+        rep.add("sources", "look" if stale else "pass", "OUTSIDE_PROGRAMS lists files the programs are built with" if stale else
+                "all %d ported files are in %s, but for %d listed with a reason" % (len(named), game["cmake_lists"], len(set(named) - built)), stale)
+
+
+def build_errors(log):
+    """What the compiler or linker said of each step that failed, without its command line; a log with none gives its end."""
+    lines, out, i = log.splitlines(), [], 0
+    while i < len(lines):
+        if lines[i].startswith("FAILED: "):
+            out.append(lines[i])
+            i += 2   # the command line
+            while i < len(lines) and not re.match(r"\[\d+/\d+\] |FAILED: |ninja: ", lines[i]):
+                out.append(lines[i])
+                i += 1
+        else:
+            i += 1
+    return [line[:240] for line in out or [l for l in lines if l.strip()][-20:]]
+
+
+def check_programs(git, rep, sha, game, environ=None):
+    """The programs built from an export of sha, always removed. environ (for the tests) replaces os.environ."""
+    if git("cat-file", "-e", "%s:%s" % (sha, game["cmake_lists"]), check=False).returncode:
+        rep.add("programs", "pass", "no %s in this commit" % game["cmake_lists"])
+        return
+    env = dict(os.environ if environ is None else environ)
+    tools = {t: shutil.which(t, path=env.get("PATH")) for t in ("cmake", "ninja")}
+    if not all(tools.values()):
+        rep.add("programs", "look", "not checked: %s not found on this machine" % " and ".join(t for t in tools if not tools[t]))
+        return
+    programs = [p.strip() for p in game["programs"].split(",") if p.strip()]
+    tmp = tempfile.mkdtemp(prefix="merge-check-programs-")
+    start = time.monotonic()
+    try:
+        src, build = os.path.join(tmp, "src"), os.path.join(tmp, "build")
+        parts = [(git, sha, src)]
+        for sub in (s.strip() for s in game["submodules"].split(",") if s.strip()):
+            here = os.path.join(git.repo, sub)
+            if not os.path.exists(os.path.join(here, ".git")):
+                rep.add("programs", "fail", "not checked: %s is not initialized in this checkout, to copy from (note #895)" % sub)
+                return
+            parts.append((Git(here), git("rev-parse", "%s:%s" % (sha, sub)).stdout.strip(), os.path.join(src, sub)))
+        for from_git, commit, to in parts:
+            tar = os.path.join(tmp, "export.tar")
+            from_git("archive", "--format=tar", "-o", tar, commit)
+            os.makedirs(to, exist_ok=True)
+            subprocess.run(["tar", "-xf", tar, "-C", to], check=True)
+            os.unlink(tar)
+        capped = [sys.executable, os.path.join(REPO, "tests", "differential", "run_capped.py"), "--mem-gb", game["mem_gb"], "--secs", "1800", "--"]
+        for what, cmd in (("configure", [tools["cmake"], "-S", src, "-B", build, "-G", "Ninja", "-DFETCHCONTENT_FULLY_DISCONNECTED=ON"]),
+                          ("build", [tools["ninja"], "-C", build, "-k", "0", "-j", game["build_jobs"]] + programs)):
+            r = subprocess.run(capped + cmd, capture_output=True, text=True, errors="replace", env=env)
+            if r.returncode:
+                log = (r.stdout + r.stderr).replace(os.path.realpath(src) + os.sep, "").replace(src + os.sep, "")
+                rep.add("programs", "fail", "%s did not %s (exit %d)" % (", ".join(programs), what, r.returncode), build_errors(log))
+                return
+    except (RuntimeError, OSError, subprocess.CalledProcessError) as e:
+        rep.add("programs", "fail", "the commit could not be exported and built: %s" % e)
+        return
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    rep.add("programs", "pass", "%s compile and link (%.0f s)" % (", ".join(programs), time.monotonic() - start))
+
+
 def check_functions(git, rep, sha, game, environ=None):
     """REA's audit of the function list at sha (ALBW-288). environ (for the tests) replaces os.environ."""
     r = git("show", "%s:%s" % (sha, game["inventory_tsv"]), check=False)
@@ -430,6 +551,7 @@ def run(argv=None, repo=None, status_cmd=None):
     ap.add_argument("--base", default="origin/main", help="what the commit must fast-forward (default origin/main; fetch first)")
     ap.add_argument("--no-ledger", action="store_true", help="skip the ledger's status (it says so)")
     ap.add_argument("--no-audit", action="store_true", help="skip REA's audit of the function list (it says so)")
+    ap.add_argument("--no-build", action="store_true", help="skip the programs' build (it says so)")
     for k, v in GAME.items():
         ap.add_argument("--" + k.replace("_", "-"), default=v, dest=k, help="per game (default %s)" % v)
     a = ap.parse_args(argv)
@@ -455,11 +577,16 @@ def run(argv=None, repo=None, status_cmd=None):
     check_stops(git, rep, sha, game)
     check_inventory(git, rep, sha, game)
     check_replaced(git, rep, sha, game)
+    check_sources(git, rep, sha, game)
     if a.no_audit:
         rep.add("functions", "look", "not checked (--no-audit)")
     else:
         check_functions(git, rep, sha, game)
     check_code(rep, rows, game)
+    if a.no_build:
+        rep.add("programs", "look", "not checked (--no-build)")
+    else:
+        check_programs(git, rep, sha, game)
     if a.no_ledger:
         rep.add("ledger", "look", "not checked (--no-ledger)")
     else:

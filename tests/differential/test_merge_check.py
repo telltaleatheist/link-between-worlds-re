@@ -40,7 +40,7 @@ def commit(repo, files, msg='a change', email=NOREPLY):
 
 
 def check(repo, sha, base, status=PASSED, extra=None):
-    """extra None: --no-audit (the functions check has its own test)."""
+    """extra None: --no-audit (the functions check has its own test). The repositories here have no CMakeLists.txt, so nothing is built."""
     out = io.StringIO()
     with contextlib.redirect_stdout(out):
         code = merge_check.run([sha, '--base', base, '--submodules', ''] + (['--no-audit'] if extra is None else list(extra)), repo=repo, status_cmd=status)
@@ -64,7 +64,7 @@ def _each(c):
 
         ok = fresh({'src/b.cpp': 'int b = 1;  // fine\n'})
         code, v, out = check(repo, ok, base, extra=[])
-        c.check(code == 0 and set(v.values()) == {'pass'} and len(v) == 12, 'a clean commit passes every check: %s' % v)
+        c.check(code == 0 and set(v.values()) == {'pass'} and len(v) == 14, 'a clean commit passes every check: %s' % v)
         c.check('all 2 tests passed' in out, 'the ledger line counts the passes')
 
         # fast-forward: two commits, and a commit not on the base
@@ -198,6 +198,8 @@ def _each(c):
         c.check(v['ledger'] == 'look' and code == 0, '--no-ledger says it did not check')
         code, v, _ = check(repo, ok, base, extra=['--no-ledger', '--no-audit'])
         c.check(v['functions'] == 'look' and code == 0, '--no-audit says it did not check')
+        code, v, _ = check(repo, ok, base, extra=['--no-ledger', '--no-build'])
+        c.check(v['programs'] == 'look' and code == 0, '--no-build says it did not check')
 
 
 # A made-up code image for REA's audit: 0x00100000 tests r0 and returns 0 or r0 + 1 by two paths, and 0x00100020 calls it.
@@ -248,6 +250,100 @@ def _replaced(c):
         c.check(v == 'fail' and '00402000: its row is stale' in out, 'a stale row is named')
         v, out = verdict(good, 'upstream_x_2')
         c.check(v == 'fail' and '00401000: only upstream_x_2' in out, 'a row tested only by an upstream test is named')
+
+
+def report(function, *args, **kw):
+    """One check run by itself: its verdict and what it printed."""
+    rep = merge_check.Report()
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        function(args[0], rep, *args[1:], **kw)
+    return rep.results[0][1], out.getvalue()
+
+
+@test('merge_check_sources', sources=SRC)
+def _sources(c):
+    """A ported file CMakeLists.txt leaves out fails (ALBW-316)."""
+    head = 'address\tstatus\tported_where\n'
+    rows = ('00401000\tfull\tsrc/a.cpp One\n00402000\tpartial\tsrc/b.cpp Two; src/a.cpp Three\n'
+            '00403000\tfull\tsrc/work8/up.cpp (upstream source, built natively)\n00404000\tfull\tsrc/crt/h.h Four\n')
+    with tempfile.TemporaryDirectory() as repo:
+        git(repo, 'init', '-q', '-b', 'main')
+        commit(repo, {'src/a.cpp': 'int a;\n', 'src/b.cpp': 'int b;\n', 'src/c.cpp': 'int c;\n', 'docs/ported.tsv': head + rows}, 'base')
+
+        def verdict(cmake, outside):
+            sha = commit(repo, {'CMakeLists.txt': cmake})
+            return report(merge_check.check_sources, merge_check.Git(repo), sha, merge_check.GAME, outside=outside)
+        v, out = report(merge_check.check_sources, merge_check.Git(repo), git(repo, 'rev-parse', 'HEAD'), merge_check.GAME, outside={})
+        c.check(v == 'pass' and 'no CMakeLists.txt' in out, 'a commit with no CMakeLists.txt passes: %s' % out)
+        v, out = verdict('add_library(x src/a.cpp\n  src/b.cpp)\n', {})
+        c.check(v == 'pass' and 'all 2 ported files' in out and 'src/c.cpp' not in out,
+                "every ported file listed passes; upstream's paths, headers and files with no row are not asked for: %s" % out)
+        v, out = verdict('add_library(x src/a.cpp)\n', {})
+        c.check(v == 'fail' and 'src/b.cpp: 1 ported (00402000)' in out and 'src/a.cpp:' not in out, 'a file left out fails, naming it and its row: %s' % out)
+        v, out = verdict('add_library(x src/a.cpp)   # src/b.cpp\n', {})
+        c.check(v == 'fail', 'a file named only in a comment is left out')
+        v, out = verdict('add_library(x src/a.cpp src/b.cpp.in)\nset(y extern/src/b.cpp)\n', {'src/a.cpp.x': ''})
+        c.check(v == 'fail', "another folder's file of the same name is not ours: %s" % out)
+        v, out = verdict('add_library(x src/a.cpp )\n', {'src/b.cpp': 'why'})
+        c.check(v == 'pass' and 'but for 1 listed with a reason' in out, 'a file left out with a reason passes: %s' % out)
+        v, out = verdict('add_library(x src/a.cpp src/b.cpp )\n', {'src/b.cpp': 'why'})
+        c.check(v == 'look' and 'src/b.cpp: in CMakeLists.txt' in out, 'a reason no longer needed is a look: %s' % out)
+    c.check(all(merge_check.OUTSIDE_PROGRAMS.values()), 'every file on the tool\'s list has a reason')
+
+
+@test('merge_check_programs', sources=SRC)
+def _programs(c):
+    """The programs check builds a made-up project with this machine's cmake and ninja (ALBW-316)."""
+    import shutil
+    c.check(bool(shutil.which('cmake') and shutil.which('ninja')), 'cmake and ninja are found on this machine')
+    game = dict(merge_check.GAME, submodules='extern/kit', programs='lib,one,two')
+    cmake = ('cmake_minimum_required(VERSION 3.20)\nproject(p LANGUAGES CXX)\nadd_library(lib STATIC %s)\n'
+             'target_include_directories(lib PUBLIC extern/kit)\n'
+             'foreach(p one two)\n  add_executable(${p} EXCLUDE_FROM_ALL ${p}.cpp)\n  target_link_libraries(${p} PRIVATE lib)\nendforeach()\n')
+    with tempfile.TemporaryDirectory() as tmp:
+        kit, repo = os.path.join(tmp, 'kit'), os.path.join(tmp, 'repo')
+        for r in (kit, repo):
+            os.makedirs(r)
+            git(r, 'init', '-q', '-b', 'main')
+        commit(kit, {'kit.h': 'inline int kit() { return 1; }\n'}, 'the kit')
+        git(repo, '-c', 'protocol.file.allow=always', 'submodule', '--quiet', 'add', kit, 'extern/kit')
+        files = {'a.cpp': '#include "kit.h"\nint b();\nint a() { return b() + kit(); }\n', 'b.cpp': 'int b() { return 2; }\n',
+                 'one.cpp': 'int a();\nint main() { return a(); }\n', 'two.cpp': 'int main() { return 0; }\n'}
+        good = commit(repo, dict(files, **{'CMakeLists.txt': cmake % 'a.cpp b.cpp'}), 'a project')
+        # the checkout's own files must not matter: only the commit's do
+        commit(os.path.join(repo, 'extern', 'kit'), {'kit.h': '#error moved on\n'}, 'a later kit')
+        open(os.path.join(repo, 'two.cpp'), 'w').write('#error not committed\n')
+        temps = os.path.join(tmp, 'temps')
+        os.makedirs(temps)
+
+        def verdict(sha, environ=None, game=game):
+            old, tempfile.tempdir = tempfile.tempdir, temps
+            try:
+                v, out = report(merge_check.check_programs, merge_check.Git(repo), sha, game, environ=environ)
+            finally:
+                tempfile.tempdir = old
+            c.check(os.listdir(temps) == [], 'the build folder is removed: %s' % os.listdir(temps))
+            return v, out
+        v, out = verdict(good)
+        c.check(v == 'pass' and 'lib, one, two compile and link' in out, "programs that link pass, from the commit's own files: %s" % out)
+        git(repo, 'checkout', '-q', '--', 'two.cpp')
+        left_out = commit(repo, {'CMakeLists.txt': cmake % 'a.cpp'}, 'b.cpp left out')
+        v, out = verdict(left_out)
+        c.check(v == 'fail' and 'did not build' in out and 'b()' in out and ' one' in out and 'FAILED: two' not in out and tmp not in out,
+                'a source left out of the list fails with the linker\'s words, and only for the program that needs it: %s' % out)
+        broken = commit(repo, {'CMakeLists.txt': cmake % 'a.cpp b.cpp', 'two.cpp': 'int main() { return nothing; }\n'}, 'a compile error')
+        v, out = verdict(broken)
+        c.check(v == 'fail' and 'two.cpp:1' in out and 'nothing' in out and '-c ' not in out, 'a compile error fails, naming the line and not the command: %s' % out)
+        v, out = verdict(good, game=dict(game, programs='lib,three'))
+        c.check(v == 'fail' and 'three' in out.split('\n', 1)[1], 'a program CMakeLists.txt does not have fails: %s' % out)
+        v, out = verdict(commit(repo, {'CMakeLists.txt': 'nonsense(\n'}, 'no project'))
+        c.check(v == 'fail' and 'did not configure' in out, 'a CMakeLists.txt that does not configure fails: %s' % out)
+        v, out = verdict(good, environ=dict(os.environ, PATH=temps))
+        c.check(v == 'look' and 'cmake and ninja not found' in out, 'no cmake or ninja is a look saying so, not a pass: %s' % out)
+        os.rename(os.path.join(repo, 'extern', 'kit', '.git'), os.path.join(repo, 'extern', 'kit', 'git-gone'))
+        v, out = verdict(good)
+        c.check(v == 'fail' and 'extern/kit is not initialized' in out, 'a submodule this checkout lacks fails, saying so: %s' % out)
 
 
 @test('merge_check_functions', sources=SRC)

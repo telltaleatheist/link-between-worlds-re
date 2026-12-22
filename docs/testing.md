@@ -196,13 +196,22 @@ the game's; the game's next write marks it again. Heap state is compared by the 
   lines, `docs/ported.tsv` without an address twice, no `notPorted()` in `src/` at an address it counts as fully
   ported (a full row means the game runs our port; ALBW-290), REA's `audit-function-list` on `docs/port-inventory.tsv` with no error (a
   hidden function, false start or short end fails, naming the fix; on a machine without REA or code.bin it is a look line
-  saying so, and `--no-audit` skips it), 3DS addresses and integer pointer casts in `src/` to read, and the
+  saying so, and `--no-audit` skips it), 3DS addresses and integer pointer casts in `src/` to read, every ported `.cpp` in
+  `CMakeLists.txt` and the programs built (below), and the
   ledger's status in a throwaway worktree (submodules taken from this checkout, removed afterwards). A dev runs it before
   sending and puts its last line in the report; the lead runs it before merging. `fail` stops the merge, `look` lines
   are read. It needs the same environment as `status`, plus `MERGE_CHECK_PRIVATE_WORDS`: a file outside the repository
   with the machine and volume names to refuse, one a line. Its per-game settings are flags, for another game's repository.
   The ledger check copies the submodules from the checkout it runs in, so run it where `git submodule status` shows them
   initialized (the main checkout, or a worktree set up as note #895 says); elsewhere it fails with "not initialized".
+- **Its `sources` and `programs` checks look at the programs themselves** (ALBW-316): most tests compile their own
+  lists of files, so with a new file missing from `CMakeLists.txt` they pass while `albw_viewer` and `albw_native` no
+  longer link. `sources` fails a `.cpp` a row of `docs/ported.tsv` names that `CMakeLists.txt` lacks; a file no program
+  calls can go on the tool's `OUTSIDE_PROGRAMS` list instead, with the reason. `programs` exports the commit and its
+  submodules' pinned commits into a temporary folder, configures and builds `albw_startup`, `albw_viewer` and
+  `albw_native` there from nothing with 4 jobs, and shows the first compile or link errors. The build adds about 40
+  seconds (measured on an M1 Ultra busy with other runs, export and configuring included). `--no-build` leaves it out and
+  says so with a look line.
 
 Every new test is shown to fail: break the source it compares, see the failing checks, restore from a saved copy, touch
 it, and see the ledger find the restored code's earlier pass.
