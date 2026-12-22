@@ -494,6 +494,16 @@ void SoundSystem::startRecordChecked(SoundSystem* system, const sead::SafeString
     record->command0B(int8_t(system->machine1->mDB));
 }
 
+// 0x00587F74
+bool SoundSystem::startChecked(SoundSystem* system, const sead::SafeString& name, Part10A464* record) {
+    if (!system)
+        originalFaults(0x00587F78, "no sound system");
+    Entry109A64* const e = Ring106FC4::startByName(system->ring40, name);
+    if (e && record)
+        record->take(e);
+    return e != nullptr;
+}
+
 // 0x00379AEC
 Entry10A4CC* SoundSystem::findGroup(uint32_t id) {
     if (!pool48)

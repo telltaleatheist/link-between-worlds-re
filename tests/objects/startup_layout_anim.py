@@ -1,0 +1,355 @@
+"""The layout animations' op in the start-up tests (docs/startup-world.md, "Layouts' animations"): the original's side of
+tests/objects/layout_anim_ops.h. 'ranim' and a verb; numbers are hex, floats their bits, texts their bytes in hex, holders
+and nodes numbered as they were made.
+
+  curve keys n f...      the curve reader (0x003FF720) of n keys, by itself, at each frame
+  hold layout anim...    a layout holder loaded with a layout of the archives read, an animation bound to each place (- none)
+  ui                     the interface object's own: the HOME button's node, the loading icon's and the capture's, then the
+                         first two's holders
+  values h i f...        the holder's transform i alone set to each frame and its panes set (slot +0x24 of the layout)
+  past h i f...          the same, where the original writes past what is compared
+  room h i word          the materials the holder's transform i animates said to have those parts (+0x74), where no file has them
+  lost h i n             its texture n's image taken away
+  animate h              the holder's layout's panes set, as its transforms stand
+  play h i from speed / stop h i / stopall h / update h / step h
+  hset h at v            a holder's word: 0 its layout taken away, 4 its parent (0 none, else its number from 1), 10, 70 flags
+  aset h i at v          an animation's: 20 its frame count, 28 its loop byte, 10 its transform's frame
+  node kind              a node made: 0 to 2 of 0x004B9A10 (vtables 0x006EB32C, 0x006F4070, 0x006F4328), 3 of 0x00232540,
+                         4 of 0x001B6E04, 5 of 0x0012C9C4
+  nset n at v            a node's byte or word; a holder is its number from 1
+  under n m              node m put in node n's list of nodes; list n: in the interface object's (0x0012ED04)
+  lplay n at what speed  what a node plays at +at: 0 played, 1 held at its end, 2 stopped, 3 ended?, 4 playing?
+  call n slot            one of the node's virtual functions
+  under7f8 n             0x0012C7F8 on it, the same code as slot +0x0C (0x004B99AC)
+  find h r name          each window of h's layout asked for its material of that name (slot +0x30), r: its children too
+  strip h k              each window's content's material (k 0) or first frame's (1) taken away, or all its frames (2)
+  sound r name           0x00587F74 with that sound, given to the first machine's record or (r 0) none
+  frame / late           the interface object's two steps (0x0012E878, 0x0012ED94)
+  full l v               its list l of moved layouts said to be full, or emptied
+  moved l h              holder h put in list l; empty: the interface object's list of nodes said to have none
+  capture n s a b c d    node n's screen capture put in state s; with more, given a log whose +0x20 and +0x24 are a and b
+                         and bytes +0x3B and +0x3C c and d
+  pause v                the engine's +0x22
+
+Each answers with what the call gave and the state of the holders, their panes and materials, the nodes and the two lists;
+and every byte the call wrote in the task's heap is in what that covers.
+"""
+import struct
+
+import block_compare
+
+OPS = ('ranim',)
+CURVE, ANIMATE = 0x003FF720, 0x24
+PLAY, STOP, STOP_ALL, UPDATE, STEP = 0x001672F8, 0x00168260, 0x001683EC, 0x001670E0, 0x001682A8
+NODES = {0: (0x74, 0x006EB32C), 1: (0x80, 0x006F4070), 2: (0x84, 0x006F4328)}
+SMALL = {3: (0x20, 0x00232540), 4: (0x38, 0x001B6E04), 5: (0x1C, 0x0012C9C4)}
+HELD, LOGO, LOAD_ICON, CAPTURE = 0x006F4070, 0x006F4328, 0x006F19E8, 0x006D7798
+HAS_LAYOUTS_ANIMS = (0x006EB32C, HELD, LOGO, LOAD_ICON, CAPTURE, 0x006F137C, 0x006CEEA8)
+LISTED = 0x0012ED04
+SOUND_SYSTEM = 0x00711F50
+FRAME, LATE = 0x0012E878, 0x0012ED94
+LISTS = 0xF1C
+
+
+def text(s):
+    return s.encode().hex()
+
+
+class AnimOps:
+    def __init__(self, render):
+        global sr
+        import startup_render as sr   # it imports this module
+        self.r = render
+        self.reset()
+
+    def reset(self):
+        self.holders, self.nodes = [], []
+
+    def _materials(self, m, covered):
+        o = self.r.orig
+        words = lambda at, n: ''.join(',%x' % o.u32(at + 4 * i) for i in range(n))
+        cap, mem = o.u32(m + 0x74), o.u32(m + 0x7C)
+        out = ';m%x' % o.o.read(m + 0x9E, 1)[0] + words(m + 0x6C, 2)
+        covered += [(m + 0x6C, m + 0x74), (m + 0x9E, m + 0x9F)]
+        for i in range(cap & 3):
+            at = mem + 0x20 * i
+            out += words(at, 7)
+            if o.u8(at + 9) < 12 or o.u8(at + 9) in (18, 19):
+                out += words(at + 0x1C, 1)
+            covered.append((at, at + 0x20))
+        for k, (at, n) in enumerate(self._places(cap)):
+            # an animated alpha test's first word: the function's byte, and what a register held above it (0x003FED34)
+            out += ',%x' % o.u8(mem + at) + words(mem + at + 4, 1) if k == 1 and n else words(mem + at, n)
+            covered.append((mem + at, mem + at + 4 * n))
+        return out
+
+    @staticmethod
+    def _places(cap):
+        """Where a material's block has its transforms, alpha test, indirect transform and font shadow, and their words."""
+        b = lambda at, mask: cap >> at & mask
+        srt = b(0, 3) * 0x20
+        alpha = srt + b(2, 3) * 0x14 + b(4, 3) * 8
+        indirect = alpha + b(9, 1) * 8 + b(10, 3) * 4
+        shadow = indirect + b(12, 1) * 0xC + b(6, 7) * 4 + b(13, 7) * 0x14
+        return (srt, 5 * b(2, 3)), (alpha, 2 * b(9, 1)), (indirect, 3 * b(12, 1)), (shadow, 2 * b(16, 1))
+
+    def _layout(self, lay, covered):
+        o, out = self.r.orig, ''
+        words = lambda at, n: ''.join(',%x' % o.u32(at + 4 * i) for i in range(n))
+        for p in self.r._panes(lay):
+            out += ';p' + ','.join('%x' % o.u8(p + a) for a in (0x44, 0x45, 0x46))
+            out += words(p + 0x1C, 10) + words(p + 0x48, 12)
+            covered += [(p + 0x1C, p + 0x78)]
+            if o.u32(p) == sr.PICTURE_VTABLE:
+                out += words(p + 0xA8, 4)
+                covered.append((p + 0xA8, p + 0xB8))
+            found = self.r._materials(p)
+            if o.u32(p) == sr.WINDOW_VTABLE:
+                out += words(p + 0xB4, 4)
+                covered.append((p + 0xB4, p + 0xC4))
+            for m in found:
+                out += self._materials(m, covered)
+        return out
+
+    def _play(self, at, covered):
+        o = self.r.orig
+        covered.append((at, at + 12))
+        return '/%x,%x,%x,%x' % (o.u32(at) & 0xFFFF, o.u32(at) >> 16, o.u32(at + 4), o.u32(at + 8))
+
+    def _state(self):
+        o, out, covered = self.r.orig, '', []
+        for h in self.holders:
+            covered += [(h, h + 8), (h + 0x10, h + 0x14), (h + 0x70, h + 0x71)]
+            out += '|h%x,%x,%x' % (o.u8(h + 0x70), o.u32(h + 4), o.u32(h + 0x10))
+            for i in range(o.u32(h + 8)):
+                a = o.u32(h + 0xC) + 0x38 * i
+                t = o.u32(a + 0x10)
+                covered += [(a + 0x14, a + 0x36), (t + 0x10, t + 0x15)]
+                out += ';a%x,%x,%x,%x,%x' % (t, o.u32(a + 0x24), o.u8(a + 0x28), o.u8(a + 0x34), o.u8(a + 0x35))
+                out += ''.join(',%x' % o.u32(a + w) for w in (0x14, 0x18, 0x1C, 0x20, 0x30))
+                if t:
+                    out += ',%x,%x' % (o.u32(t + 0x10), o.u8(t + 0x14))
+            if o.u32(h) and o.u32(o.u32(h) + 0x10):
+                out += self._layout(o.u32(h), covered)
+        for n in self.nodes:
+            covered += [(n + 4, n + 0x1C)]
+            out += '|n%x,%x,%x,%x' % (o.u8(n + 0xC), o.u8(n + 0xD), o.u8(n + 0xE), o.u32(n + 0x18))
+            kind = o.u32(n)
+            if kind in HAS_LAYOUTS_ANIMS:
+                out += self._play(n + 0x20, covered) + self._play(n + 0x2C, covered)
+            if kind in (HELD, LOGO, LOAD_ICON):
+                out += self._play(n + 0x74, covered)
+            if kind == LOGO:
+                out += '/%x' % o.u32(n + 0x80)
+                covered.append((n + 0x80, n + 0x84))
+            if kind == CAPTURE:
+                c = o.u32(n + 0x74)
+                out += '/%x,%x' % (o.u32(c + 0x4C), o.u8(c + 0x50))
+                covered.append((c + 0x4C, c + 0x51))
+        ui = o.u32(sr.GAME_UI)
+        if ui:
+            for at in (ui + LISTS, ui + LISTS + 0x28C):
+                n = o.u32(at)
+                out += '|l%x' % n + ''.join(',%x' % o.u32(o.u32(at + 8) + 4 * i) for i in range(min(n, 8)))
+                covered.append((at, at + 0x28C))
+            covered.append((ui + 0xE10, ui + 0xF1C))
+        return out, covered
+
+    def _holder(self, v):
+        return self.holders[v - 1] if v else 0
+
+    def op(self, w):
+        r, o = self.r, self.r.orig
+        x = lambda i: int(w[i], 16)
+        verb = w[0]
+        if verb == 'curve':
+            keys = bytes.fromhex(w[1])
+            o.o.write(sr.ENV_NAME, keys)
+            out = ''
+            for i in range(3, len(w)):
+                got = o.o.call(CURVE, [sr.ENV_NAME, x(2)], [x(i)])[2]
+                out += ',%x' % got
+            return out, [], False
+        ui = o.u32(sr.GAME_UI)
+        written = []   # what the test itself puts
+
+        def put(at, v, size=4):
+            o.o.write(at, (v & 0xFFFFFFFF).to_bytes(4, 'little')[:size])
+            written.append((at, at + size))
+
+        def hold():
+            names = [bytes.fromhex(t) if t != '-' else None for t in w[1:]]
+            for i, n in enumerate(names):
+                if n is not None:
+                    at = sr.ENV_NAME + 0x80 * i
+                    o.o.write(at, struct.pack('<II', 0x006F5988, at + 8) + n + b'\0')
+            h = o.call(sr.NEW, [0x74])
+            o.call(sr.MAKE_HOLDER_74, [h])
+            o.call(sr.LOAD_LAYOUT, [h, sr.ENV_NAME, 0], budget=sr.PREPARE_BUDGET)
+            o.call(sr.ALLOC_ANIMS, [h, len(names) - 1])
+            for i, n in enumerate(names[1:]):
+                if n is not None:
+                    o.call(sr.BIND_ANIM, [h, i, sr.ENV_NAME + 0x80 * (i + 1), 0], budget=sr.PREPARE_BUDGET)
+            return h
+
+        def node():
+            k = x(1)
+            if k in SMALL:
+                at = o.call(sr.NEW, [SMALL[k][0]])
+                o.call(SMALL[k][1], [at])
+                return at
+            size, vtable = NODES[k]
+            at = o.call(sr.NEW, [size])
+            o.call(0x004B9A10, [at, 0])
+            o.put(at, vtable)
+            if k:
+                o.o.write(at + 0x74, struct.pack('<hhfI', 0, -1, 0.0, 0) + b'\0' * (size - 0x80))
+            return at
+
+        if verb == 'hold':
+            if not r.set_up_inits:   # the pane kinds' type information the load walks
+                for a in sr.SET_UP_INITS:
+                    o.call(a, [])
+                r.set_up_inits = True
+            got, _ = r._in_heap(hold)
+            self.holders.append(got)
+            return '%x' % got + self._state()[0], [], False
+        if verb == 'node':
+            got, _ = r._in_heap(node)
+            self.nodes.append(got)
+            return '%x' % got + self._state()[0], [], False
+        if verb == 'ui':
+            self.nodes += [o.u32(ui + 0x1844), o.u32(ui + 0x1848), o.u32(ui + 0x1434)]
+            self.holders += [o.u32(n + 0x1C) for n in self.nodes[-3:-1]]
+            return '0' + self._state()[0], [], False
+        if verb in ('values', 'past'):
+            h, out = self.holders[x(1)], ''
+            lay, anims = o.u32(h), o.u32(h + 0xC)
+            for i in range(o.u32(h + 8)):
+                o.o.write(o.u32(anims + 0x38 * i + 0x10) + 0x14, bytes([i == x(2)]))
+            covered = []
+            for i in range(3, len(w)):
+                o.put(o.u32(anims + 0x38 * x(2) + 0x10) + 0x10, x(i))
+                r._in_heap(lambda: o.call(o.u32(o.u32(lay) + ANIMATE), [lay], budget=sr.PREPARE_BUDGET))
+                covered = []
+                out += self._layout(lay, covered)
+                if verb == 'values':
+                    self._stray(verb, covered)
+            return out, [], False
+
+        def act():
+            if verb == 'play':
+                o.call(PLAY, [self.holders[x(1)], x(2)], floats=[x(3), x(4)])
+            elif verb == 'stop':
+                o.call(STOP, [self.holders[x(1)], x(2)])
+            elif verb == 'animate':
+                lay = o.u32(self.holders[x(1)])
+                o.call(o.u32(o.u32(lay) + ANIMATE), [lay], budget=sr.PREPARE_BUDGET)
+            elif verb == 'stopall':
+                o.call(STOP_ALL, [self.holders[x(1)]])
+            elif verb == 'update':
+                return o.call(UPDATE, [self.holders[x(1)]], budget=sr.PREPARE_BUDGET) & 0xFF
+            elif verb == 'step':
+                o.call(STEP, [self.holders[x(1)]])
+            elif verb == 'hset':
+                h, at = self.holders[x(1)], x(2)
+                put(h + at, self._holder(x(3)) if at == 4 else x(3), 1 if at == 0x70 else 4)
+            elif verb == 'aset':
+                a, at = o.u32(self.holders[x(1)] + 0xC) + 0x38 * x(2), x(3)
+                if at == 0x10:
+                    put(o.u32(a + 0x10) + 0x10, x(4))
+                else:
+                    put(a + at, x(4), 1 if at == 0x28 else 4)
+            elif verb == 'room':
+                t = o.u32(o.u32(self.holders[x(1)] + 0xC) + 0x38 * x(2) + 0x10)
+                for i in range(o.u32(t + 0x20) & 0xFFFF):
+                    link = o.u32(t + 0x1C) + 8 * i
+                    if o.u8(o.u32(link + 4) + 0x1D):
+                        put(o.u32(link) + 0x74, x(3))
+            elif verb == 'lost':
+                t = o.u32(o.u32(self.holders[x(1)] + 0xC) + 0x38 * x(2) + 0x10)
+                put(o.u32(o.u32(t + 0x18) + 4 * x(3)) + 0x10, 0)
+            elif verb == 'nset':
+                n, at, v = self.nodes[x(1)], x(2), x(3)
+                if at in (0x1C, 0x28, 0x34, 0x7C):
+                    v = self._holder(v)
+                put(n + at, v, 1 if at < 0x10 else 2 if at in (0x20, 0x22, 0x2C, 0x2E, 0x74, 0x76) else 4)
+            elif verb == 'under':
+                n, link = self.nodes[x(1)] + 0x48, self.nodes[x(2)] + 4
+                last = o.u32(n)   # the list's end: +0 the last, +4 the first, as 0x004B9A10 leaves them
+                put(link, last)
+                put(link + 4, n)
+                put(last + 4, link)
+                put(n, link)
+                put(n + 8, o.u32(n + 8) + 1)
+            elif verb == 'list':
+                o.call(LISTED, [ui, self.nodes[x(1)]])
+            elif verb == 'lplay':
+                at, what = self.nodes[x(1)] + x(2), x(3)
+                if what == 0:
+                    o.call(0x002317C0, [at], floats=[x(4)])
+                else:
+                    got = o.call({1: 0x00231524, 2: 0x00231448, 3: 0x00532BA0, 4: 0x00532C78}[what], [at])
+                    return got & 0xFF if what > 2 else 0
+            elif verb == 'call':
+                n, slot = self.nodes[x(1)], x(2)
+                got = o.call(o.u32(o.u32(n) + slot), [n], budget=sr.PREPARE_BUDGET)
+                return got & 0xFF if slot in (0x18, 0x20, 0x30) else 0
+            elif verb == 'under7f8':
+                o.call(0x0012C7F8, [self.nodes[x(1)]], budget=sr.PREPARE_BUDGET)
+            elif verb in ('frame', 'late'):
+                o.call(FRAME if verb == 'frame' else LATE, [ui], budget=sr.PREPARE_BUDGET)
+            elif verb == 'full':
+                at = ui + LISTS + 0x28C * x(1)
+                n = o.u32(at + 4) if x(2) else 0
+                put(at, n)
+                o.o.write(o.u32(at + 8), bytes(4 * n))
+            elif verb == 'moved':
+                at = ui + LISTS + 0x28C * x(1)
+                put(o.u32(at + 8) + 4 * o.u32(at), self.holders[x(2)])
+                put(at, o.u32(at) + 1)
+            elif verb == 'sound':
+                system = o.u32(SOUND_SYSTEM)
+                o.o.write(sr.ENV_NAME, struct.pack('<II', 0x006F5988, sr.ENV_NAME + 8) + bytes.fromhex(w[2]) + b'\0')
+                return o.call(0x00587F74, [system, sr.ENV_NAME, o.u32(system + 0x50) + 0x78 if x(1) else 0]) & 0xFF
+            elif verb == 'find':
+                out = []
+                for p in r._panes(o.u32(self.holders[x(1)])):
+                    o.o.write(sr.ENV_NAME, bytes.fromhex(w[3]).ljust(0x1C, b'\0'))
+                    if o.u32(p) == sr.WINDOW_VTABLE:
+                        out.append('%x' % o.call(o.u32(sr.WINDOW_VTABLE + 0x30), [p, sr.ENV_NAME, x(2)]))
+                self.found = ','.join(out)
+            elif verb == 'strip':
+                for p in r._panes(o.u32(self.holders[x(1)])):
+                    if o.u32(p) == sr.WINDOW_VTABLE:
+                        put((p + 0xD4, o.u32(p + 0xD0) + 4, p + 0xCD)[x(2)], 0, 1 if x(2) == 2 else 4)
+            elif verb == 'empty':
+                put(ui + 0xE10, 0)
+            elif verb == 'capture':
+                c = o.u32(self.nodes[x(1)] + 0x74)
+                put(c + 0x50, x(2), 1)
+                log = o.call(sr.NEW, [0x40]) if len(w) > 3 else 0
+                if log:
+                    put(log, 0)
+                    o.o.write(log, b'\0' * 0x40)
+                    put(log + 0x20, x(3)), put(log + 0x24, x(4)), put(log + 0x38, x(5) << 24), put(log + 0x3C, x(6))
+                put(c + 0x5C, log)
+            elif verb == 'pause':
+                o.o.write(o.u32(sr.ENGINE) + 0x22, bytes([x(1)]))
+            return 0
+
+        self.found = ''
+        got, _ = r._in_heap(act)
+        out, covered = self._state()
+        self._stray(verb, covered + written)
+        return '%x' % (got or 0) + self.found + out, [], False
+
+    def _stray(self, verb, covered):
+        o, r = self.r.orig, self.r
+        stray = [i for i in r.watch.written if not any(a <= i < b for a, b in covered)]
+        used = block_compare.used_blocks(o.u32, r.heap) if stray else []
+        for i in stray:
+            for a, n in used:
+                if a <= i < a + n:
+                    raise AssertionError('ranim %s: the original wrote %08x (+%x of a block of %x, first word %08x), which '
+                                         'the state does not cover' % (verb, i, i - a, n, o.u32(a)))

@@ -138,7 +138,7 @@ SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_ima
                          'src/game/sead/mathf.h', 'src/game/common/game_tables.h', 'src/game/actor/actor_names_0x005D0FF8.inc', 'src/platform/system/float_mode.h', 'tests/objects/game_tables_env.h', 'src/crt/arm_arith.h', 'src/crt/arm_float.h',
                          'tests/objects/startup_inputprep.py', 'tests/objects/inputprep_image.h',
                          'src/game/graphics/viewport.h', 'src/game/graphics/bch_file.h', 'src/game/graphics/bch_model.h', 'src/game/graphics/model_instance.h', 'src/game/graphics/draw_item.h', 'src/game/graphics/bch_animation.h', 'src/game/graphics/render_mgr.h', 'src/game/graphics/holder_2330f8.h', 'src/game/graphics/holder_50450c.h', 'src/game/common/object_0070b850.h', 'src/game/common/object_0070b898.h', 'src/game/graphics/res_font.h', 'src/game/graphics/font_holder.h', 'src/game/input/pause_menu.h', 'src/game/graphics/shader_holder.h', 'src/game/graphics/shadow_shapes.h', 'src/game/actor/actor_profile.h', 'src/game/graphics/scene_env.h', 'src/game/graphics/asset_singleton.h',
-                         'src/game/engine/viewport_math.h', 'tests/objects/startup_fade.py', 'tests/objects/fade_ops.h', 'tests/objects/startup_render.py', 'tests/objects/render_image.h', 'tests/objects/render_ops.h', 'tests/objects/e_ops.h', 'tests/objects/e_image.h', 'src/game/graphics/holder_2c3034.h', 'src/game/message/lms.h', 'src/game/message/msg_mgr.h', 'src/game/sead/str_tree_map.h', 'tests/objects/str_tree_image.h', 'src/game/graphics/text_writer.h', 'src/game/graphics/font_drawer.h', 'src/game/graphics/font_text_draw.h', 'src/game/graphics/color_pack.h', 'src/game/sdk/gx_command_call.h', 'src/game/layout/text_box.h',
+                         'src/game/engine/viewport_math.h', 'tests/objects/startup_fade.py', 'tests/objects/fade_ops.h', 'tests/objects/startup_layout_anim.py', 'tests/objects/layout_anim_ops.h', 'tests/objects/startup_render.py', 'tests/objects/render_image.h', 'tests/objects/render_ops.h', 'tests/objects/e_ops.h', 'tests/objects/e_image.h', 'src/game/graphics/holder_2c3034.h', 'src/game/message/lms.h', 'src/game/message/msg_mgr.h', 'src/game/sead/str_tree_map.h', 'tests/objects/str_tree_image.h', 'src/game/graphics/text_writer.h', 'src/game/graphics/font_drawer.h', 'src/game/graphics/font_text_draw.h', 'src/game/graphics/color_pack.h', 'src/game/sdk/gx_command_call.h', 'src/game/layout/text_box.h',
                          'src/game/effect/effect_heap.h', 'src/game/effect/effect_system.h', 'src/game/effect/effect_tables.h',
                          'src/game/crt/float_to_s64.h', 'src/crt/game_sine.h', 'tests/objects/startup_effect.py',
                          'tests/objects/effect_ops.h',
@@ -203,6 +203,10 @@ NOT_PORTED = [0x0049F6F4,
               0x00167E48, 0x00167588,   # a text box's words from the message files, and its message set (layout_holder.cpp)
               0x00166CF4, 0x001678B8,   # an animation's shares bound, a "Localize" picture's texture (layout_holder.cpp)
               0x00402110, 0x00402B98, 0x00403848, 0x005036A0, 0x0067F578,   # drawing no layout asks for (drawer*.cpp)
+              0x002319D0, 0x0026DF10, 0x0026DFF4, 0x0026DF90, 0x0026E108,   # the capture's node coming in and going out
+              0x004A1CC8, 0x004A66FC, 0x00489248,   # a state machine's log (state_mgr.cpp), the title logo hidden
+              0x0043BC1C, 0x0043BDAC,   # the faders' loading icon coming in and hidden, and their wipe (layout_holder.cpp)
+              0x004626DC, 0x00462590, 0x004626B4, 0x00462548, 0x004628B0, 0x00462800,
               0x004E9A08, 0x0025BF64,   # the sound system's parts of the frame (sound_system.cpp)
               0x00323180, 0x0032259C, 0x00322880]   # the frame's slots +0x68, +0x78 and +0x7C (app_framework.cpp)
 HOST_ENDIAN = 0x007166E0

@@ -1,6 +1,7 @@
 // A layout's animations (docs/startup-world.md, "Start-up G-b").
 #include "game/layout/animation.h"
 
+#include <cstring>
 #include <new>
 
 #include "game/graphics/font_rect_drawer.h"
@@ -18,6 +19,9 @@ constexpr uint32_t kPah1 = 0x31686170, kPai1 = 0x31696170, kPat1 = 0x31746170;
 // The kinds of a material's animation (an animation info's first word).
 constexpr uint32_t kFlmc = 0x434D4C46, kFltp = 0x50544C46, kFlfs = 0x53464C46, kFlts = 0x53544C46,
                    kFlim = 0x4D494C46, kFlac = 0x43414C46;
+// The kinds of a pane's.
+constexpr uint32_t kFlpa = 0x41504C46, kFlvc = 0x43564C46, kFlvi = 0x49564C46;
+constexpr float kNear = 0.001f;   // 0x003FF880
 
 // The names' compare 0x003FEF0C and 0x003FDF90 inline: up to `limit` signed characters of `own` and the file's
 // `name`, equal up to a 0 or all of them.
@@ -32,7 +36,221 @@ bool sameName(const char* own, ResPtr name, uint32_t limit, uint32_t reader) {
     return true;
 }
 
+uint32_t bitsOf(float f) {
+    uint32_t w;
+    std::memcpy(&w, &f, 4);
+    return w;
+}
+
+// A color's byte from a curve's value: rounded to the nearest, held in 0 to 255. The upper bound is compared as an
+// integer, which takes a NaN with its sign clear for 255; the conversion makes one with its sign set 0.
+uint8_t colorByte(float value) {
+    value = value + 0.5f;
+    if (value < 0.0f)
+        value = 0.0f;
+    else if (int32_t(bitsOf(value)) > 0x437F0000)
+        value = 255.0f;
+    return value >= 0.0f ? uint8_t(uint32_t(value)) : 0;
+}
+
+// One target of an animation info (at the info's offset `at`, read by `reader`).
+struct Target {
+    ResPtr at, keys;
+    uint32_t count;
+};
+Target targetOf(ResPtr info, uint32_t j, uint32_t reader, uint32_t keysReader, uint32_t countReader) {
+    const ResPtr t = info + int32_t(info.u32(8 + 4 * j, reader));
+    return {t, t + int32_t(t.u32(8, keysReader)), t.u16(4, countReader)};
+}
+
+// `n` bytes at `at` of the material's block. FIX (A): what is past the block the original writes over.
+uint8_t* placeIn(const Material& material, uint32_t at, uint32_t n, uint32_t writer) {
+    if (!material.mem || at + n > material.memSize)
+        albw::originalFaults(writer, "an animation written past its material's block");
+    return material.mem + at;
+}
+
 }  // namespace
+
+// 0x003FF720
+float curveValue(ResPtr keys, uint32_t count, float frame) {
+    if (count == 1 || frame <= keys.f32(0, 0x003FF724))
+        return keys.f32(4, 0x003FF730);
+    const ResPtr last = keys + 12 * (int64_t(count) - 1);
+    if (last.f32(0, 0x003FF740) <= frame)
+        return last.f32(4, 0x003FF74C);
+    int32_t lo = 0, hi = int32_t(count) - 1;
+    while (lo != hi - 1 && lo != hi) {
+        const int32_t mid = (lo + hi) / 2;
+        if (frame <= keys.f32(12 * mid, 0x003FF784))
+            hi = mid;
+        else
+            lo = mid;
+    }
+    const ResPtr k0 = keys + 12 * lo, k1 = keys + 12 * hi;
+    const float frame1 = k1.f32(0, 0x003FF7AC);
+    const float past = frame - frame1;
+    if (-kNear < past && past < kNear) {
+        if (uint32_t(hi) < count - 1 && k1.f32(12, 0x003FF7DC) == frame1)
+            return k1.f32(16, 0x003FF7EC);
+        return k1.f32(4, 0x003FF7F4);
+    }
+    const float frame0 = k0.f32(0, 0x003FF800);
+    const float x = frame - frame0;
+    const float value0 = k0.f32(4, 0x003FF81C), value1 = k1.f32(4, 0x003FF820);
+    const float slope0 = k0.f32(8, 0x003FF824), slope1 = k1.f32(8, 0x003FF828);
+    const float per = 1.0f / (frame1 - frame0);
+    const float x2d = x * x * per;     // x squared over the length, then over its square; x cubed over the square, the cube
+    const float x2d2 = x2d * per;
+    const float x3d2 = x * x2d2;
+    const float x3d3 = x3d2 * per;
+    const float slope0Part = x3d2 - x2d * 2.0f + x;
+    const float slope1Part = x3d2 - x2d;
+    const float value0Part = x3d3 * 2.0f - x2d2 * 3.0f + 1.0f;
+    const float value1Part = x3d3 * -2.0f + x2d2 * 3.0f;
+    return value0Part * value0 + value1 * value1Part + slope0 * slope0Part + slope1 * slope1Part;
+}
+
+uint16_t stepValue(ResPtr keys, uint32_t count, float frame, const StepReaders& at) {
+    if (count == 1 || frame <= keys.f32(0, at.first))
+        return keys.u16(4, at.value);
+    const ResPtr last = keys + 8 * (int64_t(count) - 1);
+    if (last.f32(0, at.last) <= frame)
+        return last.u16(4, at.value);
+    int32_t lo = 0, hi = int32_t(count) - 1;
+    while (lo != hi - 1 && lo != hi) {
+        const int32_t mid = (lo + hi) / 2;
+        if (keys.f32(8 * mid, at.middle) > frame)
+            hi = mid;
+        else
+            lo = mid;
+    }
+    const float past = frame - keys.f32(8 * hi, at.near);
+    return keys.u16(8 * (-kNear < past && past < kNear ? hi : lo) + 4, at.value);
+}
+
+// 0x0050393C: the list's walk, its next taken after each transform's step.
+void Layout::animate() {
+    for (ListLink* l = anims.prev; l != &anims; l = l->prev)
+        static_cast<ItemLink<AnimTransformBasic>*>(l)->owner->animate();   // slot +0x14
+}
+
+// 0x003FEE98
+void AnimTransformBasic::animate() {
+    if (!enabled)
+        return;
+    const uint16_t n = bindCount;
+    for (uint32_t i = 0; i < n; ++i) {
+        const AnimLink& l = links[i];
+        if (l.content.u8(0x1D, 0x003FEEC8) == 0)
+            animatePane(l.pane, l.content);            // slot +0x48
+        else
+            animateMaterial(l.material, l.content);    // slot +0x4C
+    }
+}
+
+// 0x003FE3A8. FIX (A): a value past the pane's size (type 10 on) the original writes over its flags and what follows.
+void AnimTransformBasic::animatePane(Pane* pane, ResPtr content) {
+    for (uint32_t k = 0; k < content.u8(0x1C, 0x003FE628); ++k) {
+        const ResPtr info = content + int32_t(content.u32(0x20 + 4 * k, 0x003FE3EC));
+        const uint32_t kindWord = info.u32(0, 0x003FE3FC);
+        if (kindWord != kFlpa && kindWord != kFlvc && kindWord != kFlvi)
+            continue;
+        for (uint32_t j = 0; j < info.u8(4, 0x003FE430); ++j) {
+            if (kindWord == kFlpa) {   // the place, the turn, the scale, the size: a float each
+                const Target t = targetOf(info, j, 0x003FE43C, 0x003FE448, 0x003FE454);
+                const uint8_t type = t.at.u8(1, 0x003FE44C);
+                const float value = curveValue(t.keys, t.count, frame);
+                if (type < 3)
+                    pane->translate[type] = value;
+                else if (type < 6)
+                    pane->rotate[type - 3] = value;
+                else if (type < 8)
+                    pane->scale[type - 6] = value;
+                else if (type < 10)
+                    pane->size[type - 8] = value;
+                else
+                    albw::originalFaults(0x003FE468, "an animation written past its pane's size");
+                pane->flags |= 0x10;
+            } else if (kindWord == kFlvi) {   // shown or not
+                const Target t = targetOf(info, j, 0x003FE4A8, 0x003FE4B0, 0x003FE4B4);
+                const uint16_t value =
+                    stepValue(t.keys, t.count, frame, {0x003FE4C8, 0x003FE514, 0x003FE554, 0x003FE578, 0x003FE4D8});
+                pane->flags = uint8_t((pane->flags & 0xFE) | (value != 0 ? 1 : 0));
+            } else {   // the corners' colors, and the alpha
+                const Target t = targetOf(info, j, 0x003FE5BC, 0x003FE5C8, 0x003FE5CC);
+                pane->setColorElement(t.at.u8(1, 0x003FE5F8), colorByte(curveValue(t.keys, t.count, frame)));   // slot +0x18
+            }
+        }
+    }
+}
+
+// 0x003FE8C8
+void AnimTransformBasic::animateMaterial(Material* material, ResPtr content) {
+    Material& m = *material;
+    for (uint32_t k = 0; k < content.u8(0x1C, 0x003FEE70); ++k) {
+        const ResPtr info = content + int32_t(content.u32(0x20 + 4 * k, 0x003FE918));
+        const uint32_t kindWord = info.u32(0, 0x003FE92C);
+        if (kindWord != kFlmc && kindWord != kFlts && kindWord != kFltp && kindWord != kFlim && kindWord != kFlac &&
+            kindWord != kFlfs)
+            continue;
+        for (uint32_t j = 0; j < info.u8(4, 0x003FE988); ++j) {
+            switch (kindWord) {
+            case kFlmc: {   // the black and white colors' bytes
+                const Target t = targetOf(info, j, 0x003FE998, 0x003FE9A4, 0x003FE9A8);
+                const uint8_t value = colorByte(curveValue(t.keys, t.count, frame));
+                const uint8_t type = t.at.u8(1, 0x003FE9D4);
+                if (type < 8)
+                    reinterpret_cast<uint8_t*>(m.colors)[type] = value;
+                break;
+            }
+            case kFlts: {   // a texture's transform
+                const Target t = targetOf(info, j, 0x003FEA5C, 0x003FEA68, 0x003FEA78);
+                const uint8_t index = t.at.u8(0, 0x003FEA6C), type = t.at.u8(1, 0x003FEA70);
+                const float value = curveValue(t.keys, t.count, frame);
+                std::memcpy(placeIn(m, m.cap.texSRTAt() + index * 0x14 + type * 4, 4, 0x003FEAA0), &value, 4);
+                m.m9E &= ~4;
+                break;
+            }
+            case kFltp: {   // a texture taken for another, when it is loaded
+                const Target t = targetOf(info, j, 0x003FEAE0, 0x003FEAE8, 0x003FEAF0);
+                const uint16_t value =
+                    stepValue(t.keys, t.count, frame, {0x003FEB00, 0x003FEB5C, 0x003FEB9C, 0x003FEBC0, 0x003FEB10});
+                if (!textures || value >= textureCount || !textures[value])   // FIX (A)
+                    albw::originalFaults(0x003FEB18, "an animation's texture that is not there");
+                if (textures[value]->physical) {
+                    texmap::set(placeIn(m, t.at.u8(0, 0x003FEB24) * 0x20u, 0x20, 0x00404F34), textures[value]);
+                    m.m9E &= ~4;
+                }
+                break;
+            }
+            case kFlim: {   // the indirect transform
+                const Target t = targetOf(info, j, 0x003FEC2C, 0x003FEC38, 0x003FEC44);
+                const uint8_t type = t.at.u8(1, 0x003FEC3C);
+                const float value = curveValue(t.keys, t.count, frame);
+                std::memcpy(placeIn(m, m.cap.indirectAt() + type * 4, 4, 0x003FEC90), &value, 4);
+                break;
+            }
+            case kFlac: {   // what the alpha test compares with, held in 0 to 1
+                const Target t = targetOf(info, j, 0x003FECC8, 0x003FECD4, 0x003FECDC);
+                float value = curveValue(t.keys, t.count, frame);
+                if (value < 0.0f)
+                    value = 0.0f;
+                else if (int32_t(bitsOf(value)) > 0x3F800000)
+                    value = 1.0f;
+                std::memcpy(placeIn(m, m.cap.alphaCompareAt(), 8, 0x003FED68) + 4, &value, 4);
+                break;
+            }
+            default: {   // the font shadow's colors' bytes
+                const Target t = targetOf(info, j, 0x003FEDA0, 0x003FEDAC, 0x003FEDB0);
+                const uint8_t value = colorByte(curveValue(t.keys, t.count, frame));
+                *placeIn(m, m.cap.fontShadowAt() + t.at.u8(1, 0x003FEDE4), 1, 0x003FEE5C) = value;
+                break;
+            }
+            }
+        }
+    }
+}
 
 // 0x003FD888
 void AnimResource::set(ResPtr res) {

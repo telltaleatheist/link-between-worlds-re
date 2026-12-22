@@ -8,6 +8,7 @@
 #include "crt/arm_memcpy.h"
 #include "crt/arm_mul_fz.h"
 #include "crt/game_sine.h"
+#include "game/app/engine_singleton.h"
 #include "game/common/layout_holder.h"
 #include "game/common/not_ported.h"
 #include "game/common/object_0070b898.h"
@@ -186,6 +187,70 @@ void FontDrawer::setRectDrawer(const font::RectDrawer& src) {
     m78Written = true;
 }
 
+namespace {
+
+// A list of layouts that moved, each given its matrices (its slot +0x30) unless something else moves it or its parent is
+// waiting too; then the list emptied.
+void placeLayouts(sead::PtrArrayImpl& list, const Object70B800Matrices& info) {
+    const int32_t n = list.ptrNum;
+    for (int32_t i = 0; i < n; ++i) {
+        LayoutHolder* const h = static_cast<LayoutHolder*>(list.ptrs[i]);
+        if (h->m10)
+            continue;
+        if ((h->flags & 4) && !(h->parent && (h->parent->flags & 4)))
+            h->layout->calculateMtx(info, h->flags & 2);
+        h->flags &= ~6;
+    }
+    list.ptrNum = 0;
+}
+
+}  // namespace
+
+// 0x0012E878
+void Object70B800::stepNodes() {
+    const bool paused = EngineSingleton::sInstance->m22 != 0;
+    if (!capture)   // FIX (A)
+        originalFaults(0x0051E300, "no capture to step");
+    if (capture->visible())
+        capture->step();   // slot +0x0C
+    const auto now = [&](const UiNode4B9A10& n) { return !(n.m68 & 0x18) && (!paused || (n.m18 & 0x40)); };
+    UiNode4B9A10** const nodes = reinterpret_cast<UiNode4B9A10**>(mE10.array.ptrs);
+    const int32_t n = mE10.array.ptrNum;
+    for (int32_t i = 0; i < n; ++i)
+        if (now(*nodes[i]) && nodes[i]->visible())
+            nodes[i]->step();   // slot +0x0C
+    for (int32_t i = 0; i < n; ++i)
+        if (now(*nodes[i]))
+            nodes[i]->update();   // slot +0x08
+    placeLayouts(mF1C[0].array, matrices);
+}
+
+// 0x0012ED94
+void Object70B800::stepLateNodes() {
+    UiNode4B9A10** const nodes = reinterpret_cast<UiNode4B9A10**>(mE10.array.ptrs);
+    const int32_t n = mE10.array.ptrNum;
+    for (int32_t i = 0; i < n; ++i)
+        if ((nodes[i]->m68 & 0x18) && nodes[i]->visible())
+            nodes[i]->step();   // slot +0x0C
+    for (int32_t i = 0; i < n; ++i)
+        if (nodes[i]->m68 & 0x18)
+            nodes[i]->update();   // slot +0x08
+    placeLayouts(mF1C[1].array, matrices);
+}
+
+// 0x0026E08C. FIX (A): with no room for the capture, the original steps its state through null.
+void CaptureNode::step() {
+    UiNode::step();
+    if (!capture)
+        originalFaults(0x0026E0A0, "no screen capture to step");
+    capture->state.executeState(0x0026E0D4);
+}
+void CaptureNode::startIn() { notPorted(0x0026DF10); }
+bool CaptureNode::inEnded() { return !(m18 & 4); }   // 0x0026DE98
+void CaptureNode::startOut() { notPorted(0x0026DFF4); }
+bool CaptureNode::outEnded() { return notPorted(0x0026DF90), true; }
+void CaptureNode::hide() { notPorted(0x0026E108); }
+
 // 0x0012ED04. FIX (A): a node that was never made (null) is put in the list; the sort reads it through null.
 void Object70B800::addNode(UiNode* node) {
     sead::PtrArrayImpl& a = mE10.array;
@@ -284,7 +349,7 @@ void Object70B800::setUp() {
         registerNode(m1848, 8);
     }
     if (m1848)
-        m1848->m0E = 1;
+        m1848->next = UiNode::kIn;
     setUpDone = true;
 }
 

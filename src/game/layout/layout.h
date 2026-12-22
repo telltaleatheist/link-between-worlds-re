@@ -106,6 +106,9 @@ public:
     // Slot +0x30 (0x0040430C): its panes' alphas and matrices, from the draw info's view.
     void calculateMtx(const albw::Object70B800Matrices& info, bool force);
 
+    // Slot +0x24 (0x0050393C): each of its enabled animations' values set.
+    void animate();
+
     // 0x00404500: the file "<name>.bflyt" of the layout's accessor (slot +0x0C, type "blyt").
     ResPtr getLayoutResource(const char* name) const;
 

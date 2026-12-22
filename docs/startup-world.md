@@ -1910,7 +1910,7 @@ for one the pointer is left null and the build goes on.
 Traced with REA on Cm_SelectFrame, the window needs only 0x00405138 and the runtime's array constructor; its static
 closure adds 0x00404138, ported before as `albw::font::allocateFirst`. The window's virtual
 slots differ from the pane's in its type information (0x0056921C), its material count and materials (0x0056920C,
-0x005691D4) and its material search (0x00405024, not ported: a stop); none of these is reached by a build. Drawing a
+0x005691D4) and its material search (0x00405024, which animations use); none of these is reached by a build. Drawing a
 window (the branch at 0x004008C8) is its own story.
 
 No window in the dump has a nonzero inflation, kind 3, or a frame count other than 1 and 4 (251 windows in 68 layouts),
@@ -2165,11 +2165,11 @@ inventory's `falls_into` followed too it is 215 functions, 79.4 KB. And calls th
 | of these, reached only through pointers | 102 | 30,892 |
 | not run: the direct trees of everything that ran | 151 | 57,804 |
 | together | 357 | 129,908 |
-| left out: the layouts (below, without `0x0012ED94` itself, 340 bytes, which this table does not count) | 43 | 10,020 |
+| left out: the layouts (below, without `0x0012ED94` itself, 340 bytes, which this table does not count), with `0x0012E878` | 44 | 10,468 |
 | left out: the debug break (`0x0010C1B8`, `0x0010C1C0`, `0x0010D0EC`) and partial rows (`0x00660BA4` with its logger `0x0010BEB4`, `0x0058FA5C`) | 6 | 504 |
 | added: the second class of particle emitter (vtable `0x006EFE0C`), which `0x003F8250` calls through slots +8 and +0x10 and this boot never made | 5 | 2,948 |
-| **the stories** | **313** | **122,332** |
-| of these, ran | 165 | 62,652 |
+| **the stories** | **312** | **121,884** |
+| of these, ran | 164 | 62,204 |
 | of these, not run | 148 | 59,680 |
 
 So the calc is 119 KB (of 1,024 bytes), not 72. C++'s own runtime is counted nowhere above: `0x00100174`, `0x00100986`,
@@ -2177,12 +2177,12 @@ So the calc is 119 KB (of 1,024 bytes), not 72. C++'s own runtime is counted now
 measured, so K3 and K11 to K19 may still grow.
 
 **The layouts are not in the stories.** The calc's last step `0x0014A5B8` calls `0x0012ED94`, which draws the layouts
-(ALBW-292, 295, 296 and 297). The same object's per-frame step `0x0012E878` (K3) calls each layout's slots, whose
+(ALBW-292, 295, 296 and 297). The same object's per-frame step `0x0012E878` (ALBW-302) calls each layout's slots, whose
 functions `0x0012ED94` calls too: 44 functions, 10,360 bytes with `0x0012ED94`, 42 of them run. Ported on the layout
 stories' branch (ALBW-275 and 292), not yet on main: `0x0040001C`, `0x003FF964`, `0x0040430C`, `0x00404CF0`,
 `0x00404F24`. Named in ALBW-296: `0x0026E1B0`, `0x0067F578`. The rest, 37 functions, 6,448 bytes, step a layout and its
-animations as well as draw it, and neither ALBW-296 nor ALBW-297 names them (292's and 295's own lists were not
-compared): `0x0012C7F8`, `0x0012C85C`, `0x0012ED94`, `0x001670E0`, `0x001672F8`, `0x001681E4`, `0x00168260`,
+animations as well as draw it. ALBW-302 ported 34 of them and ALBW-297 `0x00405614`; `0x001681E4` and `0x004258DC` have no
+row yet: `0x0012C7F8`, `0x0012C85C`, `0x0012ED94`, `0x001670E0`, `0x001672F8`, `0x001681E4`, `0x00168260`,
 `0x001682A8`, `0x001683EC`, `0x001B6AFC`, `0x001B6C04`, `0x001B6CE4`, `0x001B6D40`, `0x001B6DE0`, `0x00231448`,
 `0x00231524`, `0x002317C0`, `0x00232384`, `0x0023251C`, `0x0026E08C`, `0x003FE3A8`, `0x003FE8C8`, `0x003FEE98`,
 `0x003FF720`, `0x003FFF2C`, `0x00405614`, `0x004258DC`, `0x00445754`, `0x00445774`, `0x00487030`, `0x00489174`,
@@ -2286,7 +2286,7 @@ are tested by direct calls on state made for them, as effect_frame_update is.
 | K0 | harness | | | 1 | the shared page, the slider's function, the vblank wait | nothing to see: one screen, no 3D | startup_main_loop's door past `0x003E2884`; an op for the slider | |
 | K1 | 7,608 | 28 | 6,684 | 1 | `0x0014B610`, `0x00520A8C`, `0x001312BC` to `0x001315B8` (764 of its 3,836 bytes), the cameras `0x003880E8` and `0x0049224C`, the culling volume `0x003FB1D0` | the game's cameras are set every frame: the first frame's render step, under the opening fade | startup_main_loop's door with K0's harness, to `0x0016AAAC` in calc 1; a camera op on the render singleton for `0x003E2B04` and `0x004956A8`, which the boot does not take | K0 |
 | K2 | 7,288 | 14 | 6,996 | 1 | the rest of `0x001312BC` (3,072 bytes), `0x0016AAAC`, `0x00232D34`, `0x00503F50`, `0x0016D47C` | the frame the fade opens on: the scene's cameras, culling and screen filter step on | the door through calcs 1 to 136, then to `0x004C8F04` in calc 137 (it needs `0x0012ED94`, the layouts' own story); an op for the two loops the boot does not take | K1, the layouts' drawing |
-| K3 | 7,852 | 25 | 5,056 | 137 | `0x004C8F04`, `0x002E3DF4`, `0x001B9410`, `0x002C329C`, `0x004AB57C` | controllers, touch and the menus' cursor are read each frame, and shadows step | the door through calc 183, the whole first scene; ops on the input singleton and `0x0070B850` for the cursor (`0x001684B8`) and on the shadow shapes | K2, the layouts' calc |
+| K3 | 7,404 | 24 | 4,608 | 137 | `0x004C8F04`, `0x002E3DF4`, `0x001B9410`, `0x002C329C`, `0x004AB57C` | controllers, touch and the menus' cursor are read each frame, and shadows step | the door through calc 183, the whole first scene; ops on the input singleton and `0x0070B850` for the cursor (`0x001684B8`) and on the shadow shapes | K2, the layouts' calc |
 | K4 | 5,888 | 15 | 4,444 | 184 | `0x00273210`, `0x0026F910`, `0x001B74C0`, `0x0026FB60`, `0x00270D04` | the game's lights move, fade and reach the picture | an op on the light singleton after startup_root_prepare's light set-up (`0x00712468`'s +0x28 set, a scene environment in +0xF74), its GPU buffers compared | K2 |
 | K5 | 6,668 | 27 | 6,668 | 430 | `0x004CEF4C`, `0x004D033C`, `0x002330A4`, `0x002331F0`, `0x002333F4`, `0x00233450` | characters and objects appear: what the camera sees is chosen and handed to the picture | an op after startup_model_instance_two's set-up: instances in and out of view, then the draw lists compared | K2 |
 | K6 | 7,808 | 9 | 2,956 | 430 | `0x004CEAF0`, `0x00676F18`, `0x00676BF4` | characters and objects take their pose: every joint placed | direct calls on instances of the game's own models (startup_model_instance_two), with each scaling mode | K5 |
@@ -2367,7 +2367,6 @@ reaches it); "from" is the caller nearest the calc.
 | K2 | 00556A04 | 40 | unknown | 184 | 0016AAAC |
 | K2 | 0016D37C | 256 | unknown | - | 0016D47C |
 | K2 | 0051E940 | 36 | enemies | - | 0016D47C |
-| K3 | 0012E878 | 448 | game-ui | 137 | 004AB57C |
 | K3 | 001310F4 | 136 | unknown | 137 | 001B9410 |
 | K3 | 00166488 | 68 | unknown | 137 | 0019ADE8 |
 | K3 | 00166720 | 1248 | unknown | 137 | 004AB57C |
@@ -2638,3 +2637,48 @@ reaches it); "from" is the caller nearest the calc.
 | K19 | 005670D8 | 192 | unknown | - | 0068FDFC |
 | K19 | 00567588 | 52 | unknown | - | 00168E9C |
 | K19 | 0068FDFC | 1000 | unknown | - | 00567588 |
+
+## Layouts' animations (ALBW-302)
+
+A layout's animations are bound when it is loaded (ALBW-283). Playing one is four layers, from the curve up:
+
+- **A curve** (`0x003FF720`) is a list of keys (a frame, a value, a slope). Before the first key it gives the first value, from
+  the last on the last one, and between two the cubic through both with their slopes. Within 0.001 of a key it gives that
+  key's value, or the next one's when two keys share a frame, which is how a value jumps. Flags, colors' indexes and
+  textures use steps instead: the last key's value not past the frame.
+- **A transform** (`0x003FEE98`, called for each of a layout's by `0x0050393C`) sets what one animation file moves, at one
+  frame: a pane's place, turn, scale, size, visibility, corner colors and alpha (`0x003FE3A8`), and a material's colors,
+  textures and their transforms, indirect transform, alpha test and font shadow (`0x003FE8C8`). A material is looked for by
+  name, in a window through its content and frames (`0x00405024`).
+- **A layout's player** (LayoutHolder, src/game/common/layout_holder.cpp) keeps each animation's frame, speed and whether it
+  plays. `0x001672F8` starts one, `0x001682A8` moves the playing ones on (round again, or stopped at the end), and
+  `0x001670E0` sets the panes when the frame changed. An index past the count means the first animation.
+- **A node** (src/game/common/object_0070b800.h) is one screen piece with a layout. It is hidden, coming in, going back,
+  shown or going out, and has a slot to start each and one to ask whether it has ended. LayoutPlay says how one of its
+  animations is played: forward, backward, held at the start or the end, or from a frame.
+
+Once a frame `0x0012E878` steps the screen capture's node and the listed nodes, updates their layouts, then gives those that
+moved their matrices, a parent before what hangs under it. Nodes of order 8 and 0x10 wait for `0x0012ED94`, just before the
+drawing. While the engine is paused only nodes with flag 0x40 go on.
+
+Not ported, each a stop: the capture's node coming in and going out (`0x0026DF10`, `0x0026DFF4`, `0x0026DF90`,
+`0x0026E108`) and one of its states (`0x002319D0`), the state log's two writers (`0x004A1CC8`, `0x004A66FC`), and the title
+logo's hiding (`0x00489248`), and what the faders' two nodes do of their own: the loading icon coming in and hidden
+(`0x0043BC1C`, `0x0043BDAC`), and the circle wipe's six slots (`0x004626DC`, `0x00462590`, `0x004626B4`, `0x00462548`,
+`0x004628B0`, `0x00462800`).
+
+125 of the dump's 907 layout animations are in format 2.2 (0x02020000). The loader (`0x003FD888`) takes only 3.0
+(0x03000000), and playing one of the others reads through null at 0x003FE2A0.
+
+### The tests
+
+tests/differential/test_layout_anim.py, with tests/objects/startup_layout_anim.py and layout_anim_ops.h:
+
+| Test | What it runs |
+|---|---|
+| startup_layout_curves | every distinct curve of the dump and 13 made ones, before, on, between and past the keys; bit for bit |
+| startup_layout_values | animation files of the dump, and made ones for each kind of value, on panes and materials |
+| startup_layout_play | a layout's player: speeds, directions, loops, stops |
+| startup_layout_nodes | each kind of node through its states |
+| startup_layout_frame | the two passes of a frame: parents, pauses, the late nodes, the capture's node |
+| startup_layout_flash | the title logo's flash with its sound, and a window's material search |

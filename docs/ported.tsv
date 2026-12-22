@@ -626,10 +626,10 @@ address	status	ported_where	reaching_tests	story	note
 002319CC	full	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_1	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 00231BF8	full	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_1	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 00231BFC	full	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_1	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
-00232468	full	src/work5/templater/gen/func_00232468.cpp (upstream source, built natively)	upstream_game_ui_1	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
-00232478	full	src/work5/templater/gen/func_00232478.cpp (upstream source, built natively)	upstream_game_ui_1	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
+00232468	full	src/game/common/layout_holder.cpp UiNode232540::startShown	startup_layout_nodes	ALBW-302	upstream has it matched
+00232478	full	src/game/common/layout_holder.cpp UiNode232540::startIn	startup_layout_nodes	ALBW-302	upstream has it matched
 0026DE94	full	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_1	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
-0026DE98	full	src/work7/gpt17/func_0026DE98.cpp (upstream source, built natively)	upstream_game_ui_1	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
+0026DE98	full	src/game/common/object_0070b800.cpp CaptureNode::inEnded	startup_layout_frame	ALBW-302	upstream has it matched
 0026E088	full	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_1	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 00273AF4	full	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_1	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 002BEDE4	full	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_1	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
@@ -2129,7 +2129,7 @@ address	status	ported_where	reaching_tests	story	note
 0051D27C	full	src/work8/sol1/0051D27C.cpp (upstream source, built natively)	upstream_unknown_15	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 0051D39C	full	src/work7/ds7/hid/lerp_d.cpp (upstream source, built natively)	upstream_unknown_15	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 0051D3E0	full	src/work7/ds7/hid/_bulk_0010be38.cpp (upstream source, built natively)	upstream_unknown_15	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
-0051E300	full	src/work7/ds6/func_0051E300.cpp (upstream source, built natively)	upstream_unknown_15	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
+0051E300	full	src/game/common/object_0070b800.cpp UiNode::visible	startup_layout_nodes	ALBW-302	upstream has it matched
 00520814	full	src/work5/templater/gen/func_00520814.cpp (upstream source, built natively)	upstream_unknown_15	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 00520828	full	src/work8/lead/matched_1020/00520828_replace_tools4e_1127.cpp (upstream source, built natively)	upstream_unknown_15	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 00520ED8	full	src/work5/templater/gen/func_00520ED8.cpp (upstream source, built natively)	upstream_unknown_15	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
@@ -4717,3 +4717,49 @@ address	status	ported_where	reaching_tests	story	note
 0048C22C	full	src/game/sead/ptr_array.cpp sead::PtrArrayImpl::freeBuffer	stage_rails	ALBW-309	decompiled by hand from the machine code; against the original in Unicorn after main: a rail's list of points given back by 0x0027A604 and called by itself, with a buffer and without
 003C79C0	full	src/game/common/entry_actor.cpp albw::entryPlace	entry_place,entry_actor,viewer_map_loader,viewer_map_marks	ALBW-310	decompiled by hand from the machine code; against the original on every 16-bit number and some wider ones
 003C5604	full	src/game/common/entry_actor.cpp albw::entryActor and src/game/common/game_tables.cpp loadEntryActors	entry_actor,entry_actor_refused,viewer_map_loader,viewer_map_marks	ALBW-310	decompiled by hand from the machine code; the fill read from the player's code.bin when the program starts (docs/stages.md); against the original on every place, the first call and later ones, the whole table; a place outside the table but -1 stops (FIX (A))
+003FF720	full	src/game/layout/animation.cpp curveValue	startup_layout_curves	ALBW-302	
+003FE3A8	full	src/game/layout/animation.cpp AnimTransformBasic::animatePane	startup_layout_values	ALBW-302	FIX (A): a value past the pane's size stops
+003FE8C8	full	src/game/layout/animation.cpp AnimTransformBasic::animateMaterial	startup_layout_values	ALBW-302	FIX (A): one past the material's block, or a texture that is not there, stops
+003FEE98	full	src/game/layout/animation.cpp AnimTransformBasic::animate	startup_layout_values	ALBW-302	
+003FFF2C	full	src/game/layout/pane.cpp Pane::setColorElement	startup_layout_values	ALBW-302	
+004054CC	full	src/game/layout/pane.cpp Picture::setVtxColorElement	startup_layout_values	ALBW-302	FIX (A): a byte past the four colors stops
+00405120	full	src/game/layout/pane.cpp Window::setVtxColorElement	startup_layout_values	ALBW-302	FIX (A): a byte past the four colors stops
+00405024	full	src/game/layout/pane.cpp Window::findMaterialByName	startup_layout_flash	ALBW-302	FIX (A): a frame with no material stops
+001670E0	full	src/game/common/layout_holder.cpp LayoutHolder::update	startup_layout_play	ALBW-302	
+001672F8	full	src/game/common/layout_holder.cpp LayoutHolder::play	startup_layout_play	ALBW-302	
+00168260	full	src/game/common/layout_holder.cpp LayoutHolder::stop	startup_layout_play	ALBW-302	
+001682A8	full	src/game/common/layout_holder.cpp LayoutHolder::step	startup_layout_play	ALBW-302	
+001683EC	full	src/game/common/layout_holder.cpp LayoutHolder::stopAll	startup_layout_play	ALBW-302	
+002317C0	full	src/game/common/layout_holder.cpp LayoutPlay::play	startup_layout_nodes	ALBW-302	
+00231524	full	src/game/common/layout_holder.cpp LayoutPlay::holdAtEnd	startup_layout_nodes	ALBW-302	
+00231448	full	src/game/common/layout_holder.cpp LayoutPlay::stop	startup_layout_nodes	ALBW-302	
+00532BA0	full	src/game/common/layout_holder.cpp LayoutPlay::ended	startup_layout_nodes	ALBW-302	
+00532C78	full	src/game/common/layout_holder.cpp LayoutPlay::playing	startup_layout_nodes	ALBW-302	
+00167244	full	src/game/common/layout_holder.cpp UiNode1B6E04::startBack	startup_layout_nodes	ALBW-302	
+001B6C04	full	src/game/common/layout_holder.cpp UiNode1B6E04::startIn	startup_layout_nodes	ALBW-302	
+001B6AFC	full	src/game/common/layout_holder.cpp UiNode1B6E04::inEnded	startup_layout_nodes	ALBW-302	
+001B6D50	full	src/game/common/layout_holder.cpp UiNode1B6E04::backEnded	startup_layout_nodes	ALBW-302	
+001B6D40	full	src/game/common/layout_holder.cpp UiNode1B6E04::startOut	startup_layout_nodes	ALBW-302	
+001B6CE4	full	src/game/common/layout_holder.cpp UiNode1B6E04::outEnded	startup_layout_nodes	ALBW-302	
+001B6DE0	full	src/game/common/layout_holder.cpp UiNode1B6E04::hide	startup_layout_nodes	ALBW-302	
+00232384	full	src/game/common/layout_holder.cpp UiNode232540::update	startup_layout_nodes	ALBW-302	FIX (A): with no singleton stops
+0023251C	full	src/game/common/layout_holder.cpp UiNode232540::hide	startup_layout_nodes	ALBW-302	
+004B9288	full	src/game/common/layout_holder.cpp UiNode4B9A10::update	startup_layout_nodes	ALBW-302	
+004B99AC	full	src/game/common/layout_holder.cpp UiNode4B9A10::step	startup_layout_nodes	ALBW-302	
+00487030	full	src/game/common/layout_holder.cpp UiNode6F4070::startIn	startup_layout_nodes	ALBW-302	
+00489230	full	src/game/common/layout_holder.cpp TitleLogoNode::startIn	startup_layout_nodes	ALBW-302	
+00489174	full	src/game/common/layout_holder.cpp TitleLogoNode::shown	startup_layout_flash	ALBW-302	
+0012C85C	full	src/game/common/object_0070b800.cpp UiNode::step	startup_layout_nodes	ALBW-302	
+0012C6A8	full	src/game/common/object_0070b800.h UiNode::inEnded	startup_layout_nodes	ALBW-302	
+0012C6B8	full	src/game/common/object_0070b800.h UiNode::outEnded	startup_layout_nodes	ALBW-302	
+0012C7E8	full	src/game/common/object_0070b800.h UiNode::backEnded	startup_layout_nodes	ALBW-302	
+0026E08C	full	src/game/common/object_0070b800.cpp CaptureNode::step	startup_layout_frame	ALBW-302	FIX (A): with no capture stops
+0012E878	full	src/game/common/object_0070b800.cpp Object70B800::stepNodes	startup_layout_frame	ALBW-302	
+0012ED94	full	src/game/common/object_0070b800.cpp Object70B800::stepLateNodes	startup_layout_frame	ALBW-302	
+00352210	partial	src/game/common/state_mgr.cpp StateTimeline::logFrame	startup_layout_frame	ALBW-302	its two calls (0x004A1CC8, 0x004A66FC) are not ported: our stops
+00587F74	full	src/game/sound/sound_entries.cpp SoundSystem::startChecked	startup_layout_flash	ALBW-302	FIX (A): with no sound system stops
+0050393C	full	src/game/layout/animation.cpp Layout::animate	startup_layout_values	ALBW-302	
+004388C4	full	src/game/common/layout_holder.cpp HomeButtonNode::startShown	startup_layout_nodes	ALBW-302	
+00445754	full	src/game/common/layout_holder.cpp LoadIconNode::startIn	startup_layout_nodes	ALBW-302	
+00445774	full	src/game/common/layout_holder.cpp LoadIconNode::hide	startup_layout_nodes	ALBW-302	
+0012C7F8	full	src/game/common/layout_holder.cpp UiNode4B9A10::step	startup_layout_frame	ALBW-302	the same code as 0x004B99AC

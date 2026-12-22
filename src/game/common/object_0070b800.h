@@ -75,40 +75,95 @@ struct PtrArrayBuffer {
 };
 
 class ScreenCapture;
+struct UiNode;
+struct UiNode4B9A10;
 
-// The base of the capture's holder (0x1C bytes; 0x0012C9C4, vtable 0x006C62EC).
+// A node is hidden, coming in, going back out the way it came, shown or going out; each has a slot that starts it, and one
+// asked each frame (whether it has ended, for the three that end).
+struct UiNodeLink : sead::ListNode {
+    explicit UiNodeLink(UiNode* owner_) : owner(owner_) {}
+    UiNode* owner;   // ours: the node it is in
+};
+// The base of every node (0x1C bytes; 0x0012C9C4, vtable 0x006C62EC).
 struct UiNode {
-    UiNode() = default;   // 0x0012C9C4
+    enum State : int8_t { kHidden = 0, kIn = 1, kBack = 2, kShown = 3, kOut = 4 };
 
-    uint32_t m04 = 0, m08 = 0;                // +0x04
-    uint8_t m0C = 0, m0D = 0, m0E = 0;        // +0x0C
+    UiNode() = default;   // 0x0012C9C4
+    UiNode(const UiNode&) = delete;
+    UiNode& operator=(const UiNode&) = delete;
+    virtual ~UiNode() = default;
+
+    virtual void update() {}                     // slot +0x08 (0x0012C6A0)
+    virtual void step();                         // slot +0x0C (0x0012C85C)
+    virtual void startIn() {}                    // slot +0x14 (0x0012C6B4)
+    virtual bool inEnded() { return true; }      // slot +0x18 (0x0012C6A8)
+    virtual void startBack() {}                  // slot +0x1C (0x0012C7F0)
+    virtual bool backEnded() { return true; }    // slot +0x20 (0x0012C7E8)
+    virtual void startShown() {}                 // slot +0x24 (0x0012C6B0)
+    virtual void shown() {}                      // slot +0x28 (0x0012C6A4)
+    virtual void startOut() {}                   // slot +0x2C (0x0012C6C0)
+    virtual bool outEnded() { return true; }     // slot +0x30 (0x0012C6B8)
+    virtual void hide() {}                       // slot +0x34 (0x0012C9C0)
+
+    // 0x0051E300: stepped and drawn: always (flag 1), or while it is coming in or going out, or about to be.
+    bool visible() const;
+
+    UiNodeLink link{this};                    // +0x04: in the list of the node it is under
+    int8_t before = 0;                        // +0x0C: the state at the start of the last step
+    int8_t state = 0, next = 0;               // +0x0D
     uint8_t m0F = 0x80;                       // +0x0F
-    const void* m10 = nullptr;                // +0x10: the object itself, once 0x004B9A10 has run
+    UiNode4B9A10* m10 = nullptr;              // +0x10: the object itself, once 0x004B9A10 has run
     uint32_t m14 = 0;                         // +0x14
-    uint32_t m18 = 3;                         // +0x18: flags
+    uint32_t m18 = 3;                         // +0x18: flags: 8 its layout not stepped, 0x40 stepped while paused
 };
 
 // 0x00232540 (vtable 0x006D3B3C): +0x1C cleared and flag 4 set.
 struct UiNode232540 : UiNode {
     UiNode232540();
+    void update() override;    // 0x00232384: its layout's animations, and the layout listed when it has moved
+    void startIn() override;   // 0x00232478
+    void startShown() override;   // 0x00232468
+    void hide() override;      // 0x0023251C
     LayoutHolder* m1C = nullptr;   // +0x1C: the node's layout, for the nodes that have one
 };
 
-// 0x001B6E04 (vtable 0x006CEEA8): two pairs of halfwords with a float and a word each.
+// How a node plays one of a layout's animations (0xC bytes).
+struct LayoutPlay {
+    enum Mode : int16_t { Forward = 0, AtStart = 1, Backward = 2, AtEnd = 3, FromFrame = 4 };
+
+    void play(float speed);   // 0x002317C0: as `mode` says; nothing with no layout or an index below 0, or another mode
+    void holdAtEnd();         // 0x00231524
+    void stop();              // 0x00231448
+    bool ended() const;       // 0x00532BA0: not looping and at its last frame (its first, played backward); true with none
+    bool playing() const;     // 0x00532C78
+
+    int16_t mode = Forward;                   // +0x00
+    int16_t index = -1;                       // +0x02
+    float from = 0.0f;                        // +0x04: the frame FromFrame starts at
+    LayoutHolder* layout = nullptr;           // +0x08
+};
+
+// 0x001B6E04 (vtable 0x006CEEA8): the animations it comes in and goes out with.
 struct UiNode1B6E04 : UiNode232540 {
     UiNode1B6E04() = default;
-    int16_t m20 = 0, m22 = -1;                // +0x20
-    float m24 = 0.0f;                         // +0x24 (0x001B6E50)
-    LayoutHolder* m28 = nullptr;              // +0x28: a layout whose animation +0x20 plays
-    int16_t m2C = 0, m2E = -1;                // +0x2C
-    float m30 = 0.0f;                         // +0x30
-    LayoutHolder* m34 = nullptr;              // +0x34
+    void startIn() override;      // 0x001B6C04
+    bool inEnded() override;      // 0x001B6AFC
+    void startBack() override;    // 0x00167244
+    bool backEnded() override;    // 0x001B6D50
+    void startOut() override;     // 0x001B6D40
+    bool outEnded() override;     // 0x001B6CE4
+    void hide() override;         // 0x001B6DE0
+
+    LayoutPlay in;                            // +0x20
+    LayoutPlay out;                           // +0x2C
 };
 
 // 0x004B9A10 (vtable 0x006EB32C, its disposer's 0x006EB380): a disposer in the current heap, two lists, and the byte
 // it is given.
 struct UiNode4B9A10 : UiNode1B6E04 {
     UiNode4B9A10(uint8_t m70_, uint32_t address3ds);
+    void update() override;   // 0x004B9288
+    void step() override;     // 0x004B99AC
 
     sead::IDisposer disposer;                 // +0x38 (0x0010DA7C with no heap and option 3)
     sead::OffsetList m48;                     // +0x48: its offset 4
@@ -121,6 +176,13 @@ struct UiNode4B9A10 : UiNode1B6E04 {
 struct CaptureNode : UiNode4B9A10 {
     static constexpr uint32_t k3dsSize = 0x90;
     explicit CaptureNode(uint32_t address3ds);
+    void update() override {}       // 0x0026DE94
+    void step() override;           // 0x0026E08C: the base's 0x0012C85C, then its capture's state
+    void startIn() override;        // 0x0026DF10, not ported
+    bool inEnded() override;        // 0x0026DE98
+    void startOut() override;       // 0x0026DFF4, not ported, as are the next two
+    bool outEnded() override;       // 0x0026DF90
+    void hide() override;           // 0x0026E108
 
     ScreenCapture* capture = nullptr;         // +0x74: null when there was no room
     uint32_t m7C = 0, m80 = 0;                // +0x7C
@@ -178,6 +240,12 @@ public:
     void setUp();
     // 0x0012D58C: the two cameras' views and projections.
     void setUpCameras();
+    // 0x0012E878, once a frame: the capture's node and the nodes stepped, then the nodes' layouts, but for those of
+    // order 8 and 0x10 (+0x68), and while the engine is paused only those with flag 0x40; then the layouts that moved
+    // given their matrices.
+    void stepNodes();
+    // 0x0012ED94, before the drawing: the same for the nodes of order 8 and 0x10.
+    void stepLateNodes();
     // 0x0012ED04: `node` put last in the list at +0xE10 when there is room, then the list sorted by each node's +0x0F,
     // highest first (0x0048C258 with 0x0060B5C4).
     void addNode(UiNode* node);

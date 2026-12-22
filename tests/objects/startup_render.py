@@ -220,6 +220,7 @@ import struct
 import arm_original
 import block_compare
 import startup_fade  # noqa: E402
+import startup_layout_anim  # noqa: E402
 import startup_scene
 import startup_sound
 
@@ -228,7 +229,7 @@ OPS = ('rtask', 'rprep', 'rpwire', 'rinst', 'r70a', 'rfaders', 'rfmk', 'rscene',
        'rlword', 'rlbyte', 'rlname', 'rlredo', 'rlstate', 'rlblend', 'rlyo', 'rlyt', 'rarc', 'rshb', 'rlytn', 'rtex', 'rtmax', 'rcre', 'rlay', 'rreuse', 'rdefer', 'rcolor', 'rring', 'rkern', 'rtabl', 'rwrite', 'rfarc', 'rldraw', 'rldrawg', 'rldrawer', 'rtdraw', 'rtbox', 'rtmat', 'rpad', 'rplace', 'rldframe', 'rlwmat', 'rpat', 'rfree',
        'rbot', 'rvpf', 'rvp0', 'rstart', 'rsclr', 'rdpj',
        'rtop', 'rfont', 'rpause', 'r850', 'r898', 'rpage', 'rshow', 'rff', 'rgui', 'rlhold',
-       'rbuf', 'rmsg', 'rpset', 'rtset', 'rproj', 'rtxt', 'rtree', 'rput') + startup_fade.OPS
+       'rbuf', 'rmsg', 'rpset', 'rtset', 'rproj', 'rtxt', 'rtree', 'rput') + startup_fade.OPS + startup_layout_anim.OPS
 # 'rtdraw': its parameters, a caller's list and two colors, on the original's side
 PARAMS = arm_original.HEAP + 0x900
 _F32 = lambda v: struct.unpack('<f', struct.pack('<f', v))[0]
@@ -429,6 +430,7 @@ class RenderOps:
         self.hooks = []
         self.made_archive = 0   # the resource the last 'rcre' made
         self.fade = startup_fade.FadeOps(self)
+        self.anim = startup_layout_anim.AnimOps(self)
         self.reset()
 
     def reset(self):
@@ -438,6 +440,7 @@ class RenderOps:
         self.stereo, self.tail = 0, 1
         self.direct = None   # the stop an op calls itself, not stopped at
         self.set_up_inits = False
+        self.anim.reset()
 
     def close(self):
         self.fade.close()
@@ -2168,6 +2171,8 @@ class RenderOps:
         if kind == 'rt61':
             o.o.write(self.task + 0x61, bytes([int(words[0], 16) & 0xFF]))
             return '-', [], False
+        if kind in startup_layout_anim.OPS:
+            return self.anim.op(words)
         if kind in startup_fade.OPS:
             return self.fade.op(kind, words), [], False
         if kind == 'rroot':

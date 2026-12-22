@@ -161,6 +161,20 @@ uint8_t Pane::getMaterialNum() const { return 0; }
 // 0x00568A60
 Material* Pane::getMaterial(uint32_t) const { return nullptr; }
 
+namespace {
+// The name compared, up to 28 characters (inlined in both searches).
+bool isNamed(const Material& m, ResPtr name, uint32_t reader) {
+    for (uint32_t k = 0; k < 0x1C; ++k) {
+        const uint8_t c = uint8_t(m.name[k]);
+        if (c != name.u8(k, reader))
+            return false;
+        if (c == 0)
+            break;
+    }
+    return true;
+}
+}  // namespace
+
 // 0x003FFF48
 Material* Pane::findMaterialByName(ResPtr name_, bool recursive) const {
     const uint8_t n = getMaterialNum();   // slot +0x24
@@ -168,17 +182,7 @@ Material* Pane::findMaterialByName(ResPtr name_, bool recursive) const {
         Material* const m = getMaterial(i);   // slot +0x28
         if (!m)
             continue;
-        bool same = true;
-        for (uint32_t k = 0; k < 0x1C; ++k) {
-            const int8_t a = int8_t(m->name[k]), b = int8_t(name_.u8(k, 0x003FFF9C));
-            if (a != b) {
-                same = false;
-                break;
-            }
-            if (a == 0)
-                break;
-        }
-        if (same)
+        if (isNamed(*m, name_, 0x003FFF9C))
             return m;
     }
     if (recursive && children.prev != &children)
@@ -335,10 +339,41 @@ Material* Window::getMaterial(uint32_t i) const {
     return frameNum > f ? frames[f].material : nullptr;
 }
 
-// 0x00405024
-Material* Window::findMaterialByName(ResPtr, bool) const {
-    albw::notPorted(0x00405024);   // the window's material search: its content's and frames' materials, by name
+// 0x00405024. FIX (A): a frame with no material has its name read through null in the original.
+Material* Window::findMaterialByName(ResPtr name_, bool recursive) const {
+    if (contentMaterial && isNamed(*contentMaterial, name_, 0x00405048))
+        return contentMaterial;
+    for (uint32_t i = 0; i < frameNum; ++i) {
+        if (!frames[i].material)
+            albw::originalFaults(0x00405098, "a window's frame with no material searched by name");
+        if (isNamed(*frames[i].material, name_, 0x0040509C))
+            return frames[i].material;
+    }
+    if (recursive)
+        for (const ListLink* l = children.prev; l != &children; l = l->prev)
+            if (Material* const m = static_cast<const ItemLink<Pane>*>(l)->owner->findMaterialByName(name_, true))
+                return m;
     return nullptr;
+}
+
+// 0x003FFF2C
+void Pane::setColorElement(uint8_t type, uint8_t value) {
+    if (type == 0x10)
+        alpha = value;
+    else
+        setVtxColorElement(type, value);   // slot +0x20
+}
+
+// 0x004054CC and 0x00405120. FIX (A): a byte past the four colors the original writes over what follows them.
+void Picture::setVtxColorElement(uint8_t type, uint8_t value) {
+    if (type >= sizeof vtxColors)
+        albw::originalFaults(0x004054DC, "a color's byte past a picture's corners");
+    reinterpret_cast<uint8_t*>(vtxColors)[type] = value;
+}
+void Window::setVtxColorElement(uint8_t type, uint8_t value) {
+    if (type >= sizeof contentColors)
+        albw::originalFaults(0x00405130, "a color's byte past a window's corners");
+    reinterpret_cast<uint8_t*>(contentColors)[type] = value;
 }
 
 }  // namespace lyt

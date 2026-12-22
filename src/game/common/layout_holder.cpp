@@ -7,6 +7,7 @@
 #include "game/common/not_ported.h"
 #include "game/common/object_0070b898.h"
 #include "game/sead/heap.h"
+#include "game/sound/sound_system.h"
 
 namespace albw {
 
@@ -130,11 +131,388 @@ void LayoutHolder::bindAnim(int32_t index, const sead::SafeString& anim, nw::lyt
     }
     a->frames = float(a->res.pai1.u16(8, 0x00167034));
     a->loop = a->res.pai1.u8(0xA, 0x0016704C) == 1 ? 1 : 0;
-    a->m18 = 0.0f;
-    a->m14 = 0.0f;
-    a->m1C = 1.0f;
-    a->m24 = 0;
+    a->lastFrame = 0.0f;
+    a->frame = 0.0f;
+    a->speed = 1.0f;
+    a->turns = 0;
 }
+
+LayoutAnim& LayoutHolder::at(int32_t index, uint32_t reader) {
+    LayoutAnim* const a = uint32_t(index) < animCount ? &anims[index] : anims;
+    if (!a)
+        originalFaults(reader, "an animation of a layout that has none");
+    return *a;
+}
+
+namespace {
+
+// The animation's transform; FIX (A): one never bound has none, and the original goes through null at `reader`.
+nw::lyt::AnimTransformBasic& transformOf(LayoutAnim& a, uint32_t reader) {
+    if (!a.anim)
+        originalFaults(reader, "an animation never bound");
+    return *a.anim;
+}
+
+}  // namespace
+
+// 0x001672F8. A backward one from 0 has its own frame at the end and its transform's at 0 until its first step.
+void LayoutHolder::play(int32_t index, float from, float speed_) {
+    LayoutAnim& a = at(index, 0x0016730C);
+    if (a.playing && a.frame == from && a.speed == speed_)
+        return;
+    a.lastFrame = a.frame = !(0.0f <= speed_) && from == 0.0f ? a.frames : from;
+    a.speed = speed_;
+    a.turns = 0;
+    transformOf(a, 0x00167388).frame = from;
+    a.started = 1;
+    a.playing = 1;
+}
+
+// 0x00168260
+void LayoutHolder::stop(int32_t index) {
+    if (index < 0)
+        return;
+    LayoutAnim& a = at(index, 0x00168288);
+    transformOf(a, 0x0016828C).setEnable(false);   // slot +0x10
+    a.playing = 0;
+}
+
+// 0x001683EC
+void LayoutHolder::stopAll() {
+    for (uint32_t i = 0; i < animCount; ++i) {
+        transformOf(anims[i], 0x00168410).setEnable(false);   // slot +0x10
+        anims[i].playing = 0;
+    }
+}
+
+// 0x001670E0
+bool LayoutHolder::update() {
+    flags &= ~5;
+    for (uint32_t i = 0; i < animCount; ++i) {
+        LayoutAnim& a = anims[i];
+        if (!a.playing)
+            continue;
+        nw::lyt::AnimTransformBasic& t = transformOf(a, 0x0016713C);
+        const float now = t.frame;
+        const bool moved = a.started || a.sentFrame != now;
+        if (moved)
+            flags |= 1;
+        t.setEnable(moved);   // slot +0x10
+        a.started = 0;
+        a.sentFrame = now;
+    }
+    if (!m10) {
+        if (flags & 1) {
+            if (!layout)
+                originalFaults(0x001671D0, "no layout to animate");
+            layout->animate();   // slot +0x24
+        }
+        if (flags & 3)
+            flags |= 4;
+    }
+    if ((flags & 4) && parent && (flags & 8)) {
+        for (LayoutHolder* p = parent; p; p = p->parent)   // 0x001681E4 past the first
+            p->flags |= 2;
+    }
+    return flags >> 2 & 1;
+}
+
+// 0x001682A8
+void LayoutHolder::step() {
+    for (uint32_t i = 0; i < animCount; ++i) {
+        LayoutAnim& a = anims[i];
+        if (!a.playing)
+            continue;
+        if (!a.loop && (a.speed >= 0.0f ? a.frame == a.frames : a.frame <= 0.0f)) {
+            transformOf(a, 0x00168324).setEnable(false);   // slot +0x10
+            a.playing = 0;
+            continue;
+        }
+        a.lastFrame = a.frame;
+        const float next = a.frame + a.speed;
+        a.frame = next;
+        if (a.loop) {
+            if (next > a.frames) {
+                a.frame = next - a.frames;
+                ++a.turns;
+            } else if (next < 0.0f) {
+                a.frame = next + a.frames;
+                ++a.turns;
+            }
+        } else if (next > a.frames) {
+            a.frame = a.frames;
+        } else {
+            a.frame = next > 0.0f ? next : 0.0f;
+        }
+        transformOf(a, 0x001683D0).frame = a.frame;
+    }
+}
+
+// 0x002317C0
+void LayoutPlay::play(float speed) {
+    if (!layout || index < 0)
+        return;
+    const auto held = [&](float frame) {   // the animation left at `frame`, its speed as it is
+        LayoutAnim& a = layout->at(index, 0x00231844);
+        a.frame = frame;
+        transformOf(a, 0x0023184C).frame = frame;
+    };
+    switch (mode) {
+    case Forward:
+        layout->play(index, 0.0f, speed);
+        break;
+    case AtStart:
+        layout->play(index, 0.0f, 0.0f);
+        held(0.0f);
+        break;
+    case Backward:
+        layout->play(index, layout->at(index, 0x00231874).frames, -speed);
+        break;
+    case AtEnd:
+        layout->play(index, 0.0f, 0.0f);
+        held(layout->at(index, 0x002318B4).frames);
+        break;
+    case FromFrame:
+        if (speed >= 0.0f)
+            layout->play(index, 0.0f, speed);
+        else
+            layout->play(index, layout->at(index, 0x00231908).frames, -speed);
+        held(from);
+        break;
+    default:
+        break;
+    }
+}
+
+// 0x00231524
+void LayoutPlay::holdAtEnd() {
+    if (!layout || index < 0)
+        return;
+    layout->play(index, 0.0f, 0.0f);
+    LayoutAnim& a = layout->at(index, 0x00231580);
+    a.frame = a.frames;
+    transformOf(a, 0x0023158C).frame = a.frames;
+}
+
+// 0x00231448
+void LayoutPlay::stop() {
+    if (layout && index >= 0)
+        layout->stop(index);
+}
+
+// 0x00532BA0
+bool LayoutPlay::ended() const {
+    if (!layout || index < 0)
+        return true;
+    const LayoutAnim& a = layout->at(index, 0x00532BD0);
+    return !a.loop && (a.speed >= 0.0f ? a.frame == a.frames : a.frame <= 0.0f);
+}
+
+// 0x00532C78
+bool LayoutPlay::playing() const { return layout && index >= 0 && layout->at(index, 0x00532CA8).playing; }
+
+// 0x0051E300
+bool UiNode::visible() const { return (m18 & 1) || next == kIn || state == kIn || next == kOut || state == kOut; }
+
+// 0x0012C85C. The slots may ask for another state (+0x0E) themselves, which is then entered at once.
+void UiNode::step() {
+    if (state == kHidden && next == kHidden)
+        return;
+    before = state;
+    bool over = false;
+    switch (state) {
+    case kIn:
+        if (inEnded() && next != kBack)   // slot +0x18
+            next = kShown;
+        break;
+    case kBack:
+        over = backEnded();   // slot +0x20
+        break;
+    case kShown:
+        shown();   // slot +0x28
+        break;
+    case kOut:
+        over = outEnded();   // slot +0x30
+        break;
+    default:
+        break;
+    }
+    if (over) {
+        hide();   // slot +0x34
+        next = state = kHidden;
+        return;
+    }
+    if (state == next)
+        return;
+    switch (next) {
+    case kIn:
+        startIn();   // slot +0x14
+        break;
+    case kBack:
+        startBack();   // slot +0x1C
+        break;
+    case kShown:
+        startShown();   // slot +0x24
+        break;
+    case kOut:
+        startOut();   // slot +0x2C
+        break;
+    default:
+        break;
+    }
+    state = next;
+}
+
+// 0x00232384. FIX (A): with no singleton, the original adds the layout to the list through null.
+void UiNode232540::update() {
+    if (!visible())
+        return;
+    bool changed = false;
+    if (m1C && !(m18 & 8)) {
+        changed = m1C->update();
+        m1C->step();
+    }
+    const bool late = m10 && (m10->m68 & 0x18);   // the layouts stepped just before the drawing
+    if (!changed)
+        return;
+    if (!Object70B800::sInstance)
+        originalFaults(0x00232414, "a layout to be placed listed in no singleton");
+    sead::PtrArrayImpl& a = Object70B800::sInstance->mF1C[late ? 1 : 0].array;
+    if (a.ptrNum < a.ptrNumMax)
+        a.ptrs[a.ptrNum++] = m1C;
+}
+
+// 0x00232478
+void UiNode232540::startIn() { m18 = (m18 & ~4u) | 0x20; }
+
+// 0x0023251C
+void UiNode232540::hide() {
+    if (m1C)
+        m1C->stopAll();
+    m18 |= 4;
+}
+
+// 0x00232468
+void UiNode232540::startShown() { m18 &= ~4u; }
+
+// 0x001B6C04
+void UiNode1B6E04::startIn() {
+    UiNode232540::startIn();
+    in.play(1.0f);
+}
+
+namespace {
+
+// Whether the node's own layout is not playing animation `index` (true for one below 0): 0x001B6AFC, 0x001B6D50 and
+// 0x001B6CE4 inline.
+bool stopped(const UiNode232540& node, int16_t index, uint32_t reader) {
+    if (index < 0)
+        return true;
+    if (!node.m1C)
+        originalFaults(reader, "an animation asked of a node with no layout");
+    return !node.m1C->at(index, reader + 0x14).playing;
+}
+
+}  // namespace
+
+bool UiNode1B6E04::inEnded() { return stopped(*this, in.index, 0x001B6B0C); }      // 0x001B6AFC
+bool UiNode1B6E04::backEnded() { return stopped(*this, in.index, 0x001B6D60); }    // 0x001B6D50
+bool UiNode1B6E04::outEnded() { return stopped(*this, out.index, 0x001B6CF4); }    // 0x001B6CE4
+
+// 0x00167244
+void UiNode1B6E04::startBack() {
+    if (!in.layout || in.index < 0)
+        return;
+    if (!m1C)
+        originalFaults(in.playing() ? 0x0016727C : 0x001672BC, "a node with no layout sent back");
+    LayoutAnim& a = m1C->at(in.index, in.playing() ? 0x0016729C : 0x001672D8);
+    if (in.playing())
+        a.speed = -a.speed;
+    else
+        m1C->play(in.index, a.frames, -a.speed);
+}
+
+// 0x001B6D40
+void UiNode1B6E04::startOut() { out.play(1.0f); }
+
+// 0x001B6DE0: the animations stopped twice.
+void UiNode1B6E04::hide() {
+    UiNode232540::hide();
+    if (m1C)
+        m1C->stopAll();
+}
+
+namespace {
+
+// The node of the list `l` holds (its link is 4 bytes in).
+UiNode* childOf(sead::ListNode* l) { return static_cast<UiNodeLink*>(l)->owner; }
+
+}  // namespace
+
+// 0x004B9288: the nodes under it, then itself.
+void UiNode4B9A10::update() {
+    if (!visible())
+        return;
+    for (sead::ListNode* l = m48.front(); l != m48.end(); l = l->next)
+        childOf(l)->update();   // slot +0x08
+    UiNode232540::update();
+}
+
+// 0x004B99AC (0x0012C7F8 is the same code): the visible nodes under it, then itself.
+void UiNode4B9A10::step() {
+    for (sead::ListNode* l = m48.front(); l != m48.end(); l = l->next)
+        if (childOf(l)->visible())
+            childOf(l)->step();   // slot +0x0C
+    UiNode::step();
+}
+
+// 0x004388C4
+void HomeButtonNode::startShown() {
+    hide();   // slot +0x34
+    next = kHidden;
+    state = kHidden;
+}
+
+// 0x00445754
+void LoadIconNode::startIn() {
+    UiNode1B6E04::startIn();
+    turning.play(1.0f);
+}
+// 0x00445774
+void LoadIconNode::hide() {
+    UiNode1B6E04::hide();
+    turning.stop();
+}
+
+// 0x00487030
+void UiNode6F4070::startIn() { held.holdAtEnd(); }
+
+// 0x00489230
+void TitleLogoNode::startIn() {
+    UiNode1B6E04::startIn();
+    stage = 0;
+}
+// 0x00489174
+void TitleLogoNode::shown() {
+    switch (stage) {
+    case 0:
+        if (in.ended())
+            stage = 2;
+        break;
+    case 1:
+        in.holdAtEnd();
+        stage = 2;
+        break;
+    case 2:
+        flash.play(1.0f);
+        sound::SoundSystem::startChecked(sound::SoundSystem::sInstance, sead::SafeString("SE_S_TITLE_LOGO_FLASH"), nullptr);
+        stage = 3;
+        break;
+    default:
+        break;
+    }
+}
+void TitleLogoNode::hide() { notPorted(0x00489248); }
 
 // 0x001677CC: the static "Localize" made behind its guard, then the picture's user name compared with it (as
 // sead::SafeString's == does: up to 0x40000 characters).
@@ -165,7 +543,7 @@ void LayoutHolder::setVisible(nw::lyt::Pane* pane, bool visible) {
         return;
     pane->flags = uint8_t((pane->flags & 0xFE) | (visible ? 1 : 0));
     if (visible)
-        m70 |= 2;
+        flags |= 2;
 }
 
 LayoutHolder* loadNodeLayout(UiNode4B9A10& node, const sead::SafeString& name, nw::lyt::TextSearcher* searcher) {
@@ -184,9 +562,9 @@ HomeButtonNode::HomeButtonNode(uint32_t address3ds) : UiNode4B9A10(0, address3ds
     LayoutHolder* const holder = m1C;
     holder->allocAnims(1);
     holder->bindAnim(0, sead::SafeString("InOut"), nullptr);
-    m28 = holder;
-    m22 = 0;
-    m20 = 0;
+    in.layout = holder;
+    in.index = 0;
+    in.mode = LayoutPlay::Forward;
     m0F = 0;
 }
 
@@ -198,15 +576,15 @@ LoadIconNode::LoadIconNode(uint32_t address3ds) : UiNode4B9A10(3, address3ds) {
     holder->bindAnim(0, sead::SafeString("Loop"), nullptr);
     holder->bindAnim(1, sead::SafeString("In"), nullptr);
     holder->bindAnim(2, sead::SafeString("Out"), nullptr);
-    m7C = holder;
-    m76 = 0;
-    m74 = 0;
-    m28 = holder;
-    m22 = 1;
-    m20 = 0;
-    m34 = holder;
-    m2E = 2;
-    m2C = 0;
+    turning.layout = holder;
+    turning.index = 0;
+    turning.mode = LayoutPlay::Forward;
+    in.layout = holder;
+    in.index = 1;
+    in.mode = LayoutPlay::Forward;
+    out.layout = holder;
+    out.index = 2;
+    out.mode = LayoutPlay::Forward;
     m0F = 0;
 }
 
@@ -218,15 +596,15 @@ FaderLoadIconNode::FaderLoadIconNode(uint32_t address3ds) : UiNode4B9A10(3, addr
     holder->bindAnim(0, sead::SafeString("Loop"), nullptr);
     holder->bindAnim(1, sead::SafeString("In"), nullptr);
     holder->bindAnim(2, sead::SafeString("Out"), nullptr);
-    m7C = holder;
-    m76 = 0;
-    m74 = 0;
-    m28 = holder;
-    m22 = 1;
-    m20 = 0;
-    m34 = holder;
-    m2E = 2;
-    m2C = 0;
+    turning.layout = holder;
+    turning.index = 0;
+    turning.mode = LayoutPlay::Forward;
+    in.layout = holder;
+    in.index = 1;
+    in.mode = LayoutPlay::Forward;
+    out.layout = holder;
+    out.index = 2;
+    out.mode = LayoutPlay::Forward;
     front = holder->findPane(sead::SafeString("N_Omote_00"));
     back = holder->findPane(sead::SafeString("N_Ura_00"));
     frontBack = holder->findPane(sead::SafeString("N_OmoteUra_00"));
@@ -236,6 +614,9 @@ FaderLoadIconNode::FaderLoadIconNode(uint32_t address3ds) : UiNode4B9A10(3, addr
     m0F = 0;
 }
 
+void FaderLoadIconNode::startIn() { notPorted(0x0043BC1C); }
+void FaderLoadIconNode::hide() { notPorted(0x0043BDAC); }
+
 // 0x00462CB0
 WipeNode::WipeNode(uint32_t address3ds) : UiNode4B9A10(3, address3ds) {
     loadNodeLayout(*this, kWipe, nullptr);   // slot +0x38
@@ -243,17 +624,24 @@ WipeNode::WipeNode(uint32_t address3ds) : UiNode4B9A10(3, address3ds) {
     holder->allocAnims(2);
     holder->bindAnim(0, sead::SafeString("In"), nullptr);
     holder->bindAnim(1, sead::SafeString("Out"), nullptr);
-    m28 = holder;
-    m22 = 0;
-    m20 = 0;
-    m34 = holder;
-    m2E = 1;
-    m2C = 0;
+    in.layout = holder;
+    in.index = 0;
+    in.mode = LayoutPlay::Forward;
+    out.layout = holder;
+    out.index = 1;
+    out.mode = LayoutPlay::Forward;
     m0F = 1;
     nw::lyt::Pane* const pane = holder->findPane(sead::SafeString("P_Wipe_00"));
     if (pane && nw::lyt::isDerivedFrom(pane->typeInfo3ds(), 0x00714C94))   // the picture's
         wipe = static_cast<nw::lyt::Picture*>(pane);
 }
+
+void WipeNode::startIn() { notPorted(0x004626DC); }
+bool WipeNode::inEnded() { notPorted(0x00462590); }
+void WipeNode::startShown() { notPorted(0x004626B4); }
+void WipeNode::shown() { notPorted(0x00462548); }
+void WipeNode::startOut() { notPorted(0x004628B0); }
+bool WipeNode::outEnded() { notPorted(0x00462800); }
 
 // 0x004B9958. FIX (A): with no singleton, or no node (there was no room), the original goes through null.
 void registerNode(UiNode4B9A10* node, uint32_t order) {

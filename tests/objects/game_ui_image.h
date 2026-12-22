@@ -123,27 +123,28 @@ inline void screenCapture(BlockImage& img, const albw::ScreenCapture& c) {
     }
 }
 
+inline void layoutPlay(W w, const albw::LayoutPlay& p) {
+    w.u16(0, uint16_t(p.mode));
+    w.u16(2, uint16_t(p.index));
+    w.f32(4, p.from);
+    w.ptr(8, p.layout);
+}
+
 // What 0x004B9A10 and the nodes under it write, the class's own vtables given.
 inline void node4B9A10(BlockImage& img, W w, const albw::UiNode4B9A10& n, uint32_t vtable, uint32_t disposerVtable) {
     w.u32(0, vtable);
-    w.u32(4, n.m04);
-    w.u32(8, n.m08);
-    w.u8(0xC, n.m0C);
-    w.u8(0xD, n.m0D);
-    w.u8(0xE, n.m0E);
+    w.u32(4, 0);   // in no other node's list
+    w.u32(8, 0);
+    w.u8(0xC, uint8_t(n.before));
+    w.u8(0xD, uint8_t(n.state));
+    w.u8(0xE, uint8_t(n.next));
     w.u8(0xF, n.m0F);
     w.u32(0x10, n.m10 ? a3(n.m10) : 0);
     w.u32(0x14, n.m14);
     w.u32(0x18, n.m18);
     w.ptr(0x1C, n.m1C);
-    w.u16(0x20, uint16_t(n.m20));
-    w.u16(0x22, uint16_t(n.m22));
-    w.f32(0x24, n.m24);
-    w.ptr(0x28, n.m28);
-    w.u16(0x2C, uint16_t(n.m2C));
-    w.u16(0x2E, uint16_t(n.m2E));
-    w.f32(0x30, n.m30);
-    w.ptr(0x34, n.m34);
+    layoutPlay(w.sub(0x20), n.in);
+    layoutPlay(w.sub(0x2C), n.out);
     sound_image::disposer(w.sub(0x38), disposerVtable, n.disposer);
     sound_image::offsetList(img, w, 0x48, n.m48);
     sound_image::offsetList(img, w, 0x58, n.m58);
@@ -321,7 +322,7 @@ inline void animTransform(BlockImage& img, const nw::lyt::AnimTransformBasic& a)
 inline void layoutHolder(BlockImage& img, const albw::LayoutHolder& h, uint32_t accessor3ds) {
     W w = img.block(&h);
     w.ptr(0, h.layout);
-    w.u32(4, h.m04);
+    w.ptr(4, h.parent);
     w.u32(8, h.animCount);
     w.u32(0xC, h.anims ? a3(h.anims) : 0);
     w.u32(0x10, h.m10);
@@ -334,7 +335,7 @@ inline void layoutHolder(BlockImage& img, const albw::LayoutHolder& h, uint32_t 
     s.u32(8, 0x40);
     s.u8(0xC + 0x3F, uint8_t(h.name.buffer[0x3F]));
     s.bytes(0xC, h.name.buffer, uint32_t(std::strlen(h.name.buffer)) + 1);
-    w.u8(0x70, h.m70);
+    w.u8(0x70, h.flags);
     if (h.layout)
         layout_build_image::layout(img, *h.layout, accessor3ds);
     if (h.anims) {
@@ -347,17 +348,17 @@ inline void layoutHolder(BlockImage& img, const albw::LayoutHolder& h, uint32_t 
             e.u32(8, a.res.pat1.address3ds());
             e.u32(0xC, a.res.pah1.address3ds());
             e.ptr(0x10, a.anim, 1);
-            e.f32(0x14, a.m14);
-            e.f32(0x18, a.m18);
-            e.f32(0x1C, a.m1C);
+            e.f32(0x14, a.frame);
+            e.f32(0x18, a.lastFrame);
+            e.f32(0x1C, a.speed);
             e.f32(0x20, a.frames);
-            e.u32(0x24, a.m24);
+            e.u32(0x24, a.turns);
             e.u8(0x28, a.loop);
             if (a.bound)
                 e.u32(0x2C, a.m2C);
-            e.f32(0x30, a.m30);
-            e.u8(0x34, a.m34);
-            e.u8(0x35, a.m35);
+            e.f32(0x30, a.sentFrame);
+            e.u8(0x34, a.started);
+            e.u8(0x35, a.playing);
             if (a.anim)
                 animTransform(img, *a.anim);
         }
@@ -377,10 +378,7 @@ inline void homeButtonNode(BlockImage& img, const albw::HomeButtonNode& n) {
 inline void loadIconNode(BlockImage& img, const albw::LoadIconNode& n) {
     W w = img.block(&n);
     node4B9A10(img, w, n, 0x006F19E8, 0x006F1A3C);
-    w.u16(0x74, n.m74);
-    w.u16(0x76, n.m76);
-    w.f32(0x78, n.m78);
-    w.ptr(0x7C, n.m7C);
+    layoutPlay(w.sub(0x74), n.turning);
     if (n.m1C)
         layoutHolder(img, *n.m1C, ring3ds());
 }
@@ -388,10 +386,7 @@ inline void loadIconNode(BlockImage& img, const albw::LoadIconNode& n) {
 inline void faderLoadIconNode(BlockImage& img, const albw::FaderLoadIconNode& n) {
     W w = img.block(&n);
     node4B9A10(img, w, n, 0x006F162C, 0x006F1680);
-    w.u16(0x74, n.m74);
-    w.u16(0x76, n.m76);
-    w.f32(0x78, n.m78);
-    w.ptr(0x7C, n.m7C);
+    layoutPlay(w.sub(0x74), n.turning);
     w.ptr(0x80, n.front);
     w.ptr(0x84, n.back);
     w.ptr(0x88, n.frontBack);

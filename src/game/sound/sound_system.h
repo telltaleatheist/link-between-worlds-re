@@ -115,6 +115,8 @@ public:
     // 0x004E97BC: the ring's sound `name` started through its check (Ring106FC4::startByName) and given to `record`
     // with the first machine's +0xDB (as startRecordNamed, with no Link test); nothing more with no record.
     static void startRecordChecked(SoundSystem* system, const sead::SafeString& name, Part10A464* record);
+    // 0x00587F74: the same without the first machine's byte: whether the sound started.
+    static bool startChecked(SoundSystem* system, const sead::SafeString& name, Part10A464* record);
     // 0x002DF0B0 (falling into 0x002DF0B8): the pool at +0x3C's stopByName.
     static void stopPoolNamed(SoundSystem* system, const sead::SafeString& name, int32_t frames);
     // 0x002DF174 (falling into 0x002DF17C): the pool at +0x3C's stopById.

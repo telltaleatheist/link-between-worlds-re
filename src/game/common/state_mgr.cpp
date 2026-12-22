@@ -24,4 +24,12 @@ void StateMgrBase::allocNames(uint8_t count_) {
     nameNum = count_;
 }
 
+// 0x00352210
+void StateTimeline::logFrame(int32_t, float) {
+    if (m20 && m3B)
+        notPorted(0x004A1CC8);
+    if (m24 && m3C)
+        notPorted(0x004A66FC);
+}
+
 }  // namespace albw

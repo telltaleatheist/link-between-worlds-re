@@ -15,6 +15,16 @@
 
 namespace albw {
 
+// What a machine logs its states to, as far as 0x00352210 reads it; its maker is not found.
+struct StateTimeline {
+    void logFrame(int32_t kind, float frame);   // 0x00352210: told to each of the two it has, when that one is on
+
+    void* m20 = nullptr;   // +0x20
+    void* m24 = nullptr;   // +0x24
+    uint8_t m3B = 0;       // +0x3B: whether +0x20 is told
+    uint8_t m3C = 0;       // +0x3C: whether +0x24 is
+};
+
 // The part every owner's machine shares (0x0010A794 builds it).
 class StateMgrBase {
 public:
@@ -38,7 +48,7 @@ public:
     uint8_t stateCount = 0;    // +0x06
     int32_t nameNum = 0;       // +0x08
     Name* names = nullptr;     // +0x0C
-    void* timeline = nullptr;  // +0x10: a logger of state changes; nothing the port runs sets it
+    StateTimeline* timeline = nullptr;   // +0x10: a logger of state changes; nothing the port runs sets it
 };
 
 // The machine of one owner class. Its three tables are pointers to the owner's member functions, null where a state
@@ -86,9 +96,20 @@ public:
             (owner->*enter[current])();
     }
 
+    // The state's per-frame handler, then the frames counted (inline in 0x0026E08C and 0x004258DC). FIX (A): a state with
+    // no handler is called through null, at `reader`.
+    void executeState(uint32_t reader) {
+        if (!execute[current])
+            originalFaults(reader, "a state with no handler run");
+        (owner->*execute[current])();
+        ++count;
+        if (timeline)
+            timeline->logFrame(1, float(count));
+    }
+
     Owner* owner = nullptr;      // +0x14
     Func* enter = nullptr;       // +0x18
-    Func* execute = nullptr;     // +0x1C: by elimination the per-frame handler (its caller is not found)
+    Func* execute = nullptr;     // +0x1C: the per-frame handler (executeState)
     ExitFunc* exit = nullptr;    // +0x20
 };
 

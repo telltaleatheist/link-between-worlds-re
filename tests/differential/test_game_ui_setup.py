@@ -77,12 +77,12 @@ WAIVE = ([(0x0012D258, 'failed')] + _runs(0x0012D25C, 0x0012D2A8) +             
          _runs(0x00438980, 0x00438984) + _runs(0x004458A0, 0x004458B0) + _runs(0x00167714, 0x0016771C) +
          _runs(0x00167DF8, 0x00167DFC) +                                                                  # POOL
          [(0x0016741C, 'failed'), (0x00167420, 'run'), (0x00167428, 'failed'), (0x0016742C, 'run'),
-          (0x00167438, 'held')] +                                                                         # LENGTH
+          (0x00167438, 'held'), (0x001678A8, 'failed')] +                                                  # LENGTH
          [(0x0016757C, 'failed')] + _runs(0x00167580, 0x0016762C) + _runs(0x00167688, 0x001676F8) +      # TEXT
          [(0x0016754C, 'held'), (0x00167564, 'held'), (0x00167644, 'held'), (0x00167664, 'failed'),
           (0x00167668, 'failed')] +                                                                       # ONE
          [(0x00167524, 'failed'), (0x00167750, 'held'), (0x00167790, 'failed'), (0x00167794, 'held'),
-          (0x00166CB8, 'held'), (0x00166CBC, 'held'), (0x00167018, 'failed')] + _runs(0x00166CF8, 0x00166FD8) +
+          (0x00166CB8, 'held'), (0x00166CBC, 'held'), (0x00167018, 'failed')] + _runs(0x00166CF4, 0x00166FD8) +
          _runs(0x0016701C, 0x00167028) +                                                                  # CALLERS
          [(0x001677F8, 'held'), (0x00167878, 'held'), (0x001678B4, 'failed')] + _runs(0x001678B8, 0x00167DE8) +
          # LOCALIZE

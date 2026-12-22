@@ -122,6 +122,10 @@ public:
     void cornerFromOrigin(float out[2]) const;
     // Slot +0x44 (0x003FFE90): what `visitor` draws for its class.
     virtual bool accept(DrawVisitor& visitor);
+    // Slot +0x18 (0x003FFF2C; no class overrides it): an animated color's byte: the alpha for 0x10, else slot +0x20.
+    void setColorElement(uint8_t type, uint8_t value);
+    // Slot +0x20: byte `type` of the corners' colors (the base's 0x00400018: nothing).
+    virtual void setVtxColorElement(uint8_t, uint8_t) {}
     // 0x003FF898: `child` put last among the children, this its parent, its flag 0x10 set.
     void appendChild(Pane* child);
 
@@ -177,6 +181,7 @@ public:
     uint8_t getMaterialNum() const override { return material ? 1 : 0; }
     // 0x00569228: its material for 0, null for any other.
     Material* getMaterial(uint32_t i) const override { return i == 0 ? material : nullptr; }
+    void setVtxColorElement(uint8_t type, uint8_t value) override;   // 0x004054CC
 
     Material* material = nullptr;  // +0xA4: null when there was no room
     uint32_t vtxColors[4] = {};    // +0xA8: 0x003E6760 each, then the block's
@@ -205,8 +210,9 @@ public:
     uint8_t getMaterialNum() const override { return uint8_t(frameNum + 1); }
     // 0x005691D4: 0 the content's material, i the frame i - 1's (as a byte), null past the frames.
     Material* getMaterial(uint32_t i) const override;
-    // 0x00405024 (not ported).
+    // 0x00405024: the content's, then the frames', then with `recursive` its children's (their slot +0x30).
     Material* findMaterialByName(ResPtr name, bool recursive) const override;
+    void setVtxColorElement(uint8_t type, uint8_t value) override;   // 0x00405120
 
     uint16_t inflation[4] = {};    // +0xA4: left, right, top (unsigned) and bottom (signed), as the file's
     uint16_t frameSize[4] = {};    // +0xAC
