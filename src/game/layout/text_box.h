@@ -49,6 +49,16 @@ public:
     // processor, colors and italic ratio.
     virtual void setupWriter(nw::font::TextWriter* writer);
 
+    void calculateMtx(MatrixContext& context, bool force) override;   // 0x00405618 (entered at the nop before it)
+    bool accept(DrawVisitor& visitor) override;   // 0x0040566C
+    uint8_t getMaterialNum() const override { return material ? 1 : 0; }   // 0x00569300
+    Material* getMaterial(uint32_t i) const override { return i == 0 ? material : nullptr; }   // 0x00569254
+    // 0x00569264: where a text goes in an `area` by its position, from the left and the top; `roundUp`: a middle
+    // rounded up.
+    void placeInBox(float out[2], const float area[2], bool roundUp) const;
+    // 0x005694A0: the pane's matrix moved to where the text goes, y down.
+    void textMatrix(float out[12]) const;
+
     // 0x00405910: every field cleared.
     void initMembers();
     // The draw flags 0x00405684 gives the writer: the line alignment from +0xF4 (else from the text position), the

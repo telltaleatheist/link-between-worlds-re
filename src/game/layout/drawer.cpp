@@ -241,23 +241,21 @@ uint32_t* FontDrawer::begin(uint32_t* commands, Object70B800Matrices& info, uint
     return options & 1 ? commands : setProjection(commands, info.m04);
 }
 
-// 0x00420028 (slot +0x0C), its call of 0x00401E14 with no commands asked for (0x0041F7EC, not reached), and 0x00420074
+// 0x00420028 (slot +0x0C), and 0x00420074
 uint32_t* FontDrawer::beginCommands(uint32_t* commands, uint32_t options) {
     m61C[1] = 0;
     m61C[2] = 0;
     m61C[0] = 0;
     m62A = 7;
     m628 = 1;
-    m634[2] = 0;
-    m634[10] = 0;
-    m634[18] = 0;
+    commands = forgetTextures(commands, false);
     if (!(options & 1)) {
         static const uint32_t kStart[8] = {0, 0x0002006F, 0, 0x00200080, 0, 0, 0x1000, 0x000B0080};
         std::memcpy(commands, kStart, sizeof kStart);
         commands = appendBuffer(commands + 8, rect.commands);
     }
     m35 = 1;
-    m60C[0] = 0;
+    calls.first = nullptr;
     for (uint8_t& b : deltas)
         b = 0;
     return commands;

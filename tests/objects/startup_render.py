@@ -225,10 +225,14 @@ import startup_sound
 
 OPS = ('rtask', 'rprep', 'rpwire', 'rinst', 'r70a', 'rfaders', 'rfmk', 'rscene', 'rsenter', 'rfexec', 'rfirst', 'rbefore', 'rent', 'rfs', 'rts', 'rmtat', 'rtpar', 'rt61', 'rroot', 'rosel', 'ros', 'ropar', 'ropd', 'ro61', 'rmk', 'rvp', 'rslot', 'rmt', 'rpos', 'rtgt', 'rvram', 'rcur', 'rhold', 'rreset', 'rtab',
        'rsym', 'runi', 'rfind', 'rfill', 'rgx', 'rsing', 'rcfg', 'rm1c', 'rcull', 'rsleep', 'rpskip', 'rasset', 'rdata', 'renv', 'rsw', 'rclr', 'rfset', 'rdef', 'rlcut', 'rlight', 'rlbuf', 'rlent', 'rltab', 'rcam', 'rshd', 'rnames', 'rgrp', 'rload', 'rshw',
-       'rlword', 'rlbyte', 'rlname', 'rlredo', 'rlstate', 'rlblend', 'rlyo', 'rlyt', 'rarc', 'rshb', 'rlytn', 'rtex', 'rtmax', 'rcre', 'rlay', 'rreuse', 'rdefer', 'rcolor', 'rring', 'rkern', 'rtabl', 'rwrite', 'rfarc', 'rldraw', 'rldrawg', 'rldrawer', 'rldframe', 'rlwmat', 'rpat', 'rfree',
+       'rlword', 'rlbyte', 'rlname', 'rlredo', 'rlstate', 'rlblend', 'rlyo', 'rlyt', 'rarc', 'rshb', 'rlytn', 'rtex', 'rtmax', 'rcre', 'rlay', 'rreuse', 'rdefer', 'rcolor', 'rring', 'rkern', 'rtabl', 'rwrite', 'rfarc', 'rldraw', 'rldrawg', 'rldrawer', 'rtdraw', 'rtbox', 'rtmat', 'rpad', 'rplace', 'rldframe', 'rlwmat', 'rpat', 'rfree',
        'rbot', 'rvpf', 'rvp0', 'rstart', 'rsclr', 'rdpj',
        'rtop', 'rfont', 'rpause', 'r850', 'r898', 'rpage', 'rshow', 'rff', 'rgui', 'rlhold',
        'rbuf', 'rmsg', 'rpset', 'rtset', 'rproj', 'rtxt', 'rtree', 'rput') + startup_fade.OPS
+# 'rtdraw': its parameters, a caller's list and two colors, on the original's side
+PARAMS = arm_original.HEAP + 0x900
+_F32 = lambda v: struct.unpack('<f', struct.pack('<f', v))[0]
+F32_TENTHS = [_F32(0.5 + _F32(_F32(0.1) * i)) for i in range(4)]   # 0.5f + 0.1f * i
 # A test's own objects: a pause listener whose one slot is a function that only returns, and a vtable copied to change.
 PAUSE_LISTENER, OWN_VTABLE = arm_original.HEAP + 0x780, arm_original.HEAP + 0x800
 NOTHING, RETURN_NULL = 0x0025D910, 0x0010B3E4   # bx lr; mov r0, #0 then bx lr
@@ -260,7 +264,8 @@ NEW_ARCHIVE, CREATE_ARCHIVE, ADD_TEXTURE = 0x006892D0, 0x0023288C, 0x0026E810
 # Start-up G-a: the layout build (0x004045A8), a layout's constructor (0x00404C78) and the game's layout vtable; the
 # control creator's slot +0x08 the test gives (0x002319CC, which does nothing and nothing in the build calls)
 DEFAULT_TAGS, DEFAULT_TAGS_INIT = 0x00725968, 0x005EFB5C   # nw::font's default tag processor and its initializer
-TEXT_BOX, GAME_TEXT_BOX_VTABLE = 0x00405AE0, 0x006C6380   # the text box's constructor, the game box's vtable
+# the text box's constructor, the game box's vtable and the base's
+TEXT_BOX, GAME_TEXT_BOX_VTABLE, TEXT_BOX_VTABLE = 0x00405AE0, 0x006C6380, 0x006F014C
 BUILD_LAYOUT, MAKE_LAYOUT_OBJ, GAME_LAYOUT_VTABLE, GET_RESOURCE = 0x004045A8, 0x00404C78, 0x006EE450, 0x003FF0D8
 CREATE_CONTROL = 0x002319CC
 LAYOUT_LOAD_CALL, FONT_ALLOCATORS, RESOURCE_MGR = 0x00503B90, 0x00714C80, 0x007153D0
@@ -279,6 +284,7 @@ PAUSE_INIT, PAUSE_INIT_WORDS, VIEW_INIT, VIEW = 0x005E6138, (0x0070BD48, 0x20), 
 COMMAND_CURSOR = 0x00715480   # what 0x0041F7CC gives and 0x0041F7DC sets
 PICTURE_VTABLE, WINDOW_VTABLE, PART_VTABLE = 0x006F00EC, 0x006F0090, 0x006D77FC
 ALONE_COMMANDS = 0x1000   # the same for 'rldrawer'
+TEXT_COMMANDS = 0x4000   # the same for 'rtdraw'
 DRAW_COMMANDS = 0x8000   # the bytes 'rldraw' gives a layout's commands
 GAME_UI, MAKE_GAME_UI, SET_UP_GAME_UI = 0x0070B800, 0x0012DF9C, 0x0012D18C
 # 0x0012D18C's static initializers: the cameras' angle (0x0070B808), the two layouts' names (0x00713BA0, 0x007135E0) and
@@ -928,6 +934,15 @@ class RenderOps:
                     out += ''.join(',%x' % b for b in o.o.read(m + 0x67, gens))
                     out += words(m + 4, 4 * count)
                     covered.append((m + 4, m + 0x6C))
+            if o.u32(p) in (GAME_TEXT_BOX_VTABLE, TEXT_BOX_VTABLE):   # its flags, and its text as it was last laid out
+                out += ';t%x' % o.o.read(p + 0xF4, 1)[0]
+                t = o.u32(p + 0xFC)
+                covered.append((p, p + (0x14C if o.u32(p) == GAME_TEXT_BOX_VTABLE else 0x104)))
+                covered += [(a, a + n) for a, n in self._sizes([o.u32(p + 0xA4), t, o.u32(p + 0x100)])]
+                if t:
+                    out += ',%x,%x,%x' % (struct.unpack('<H', o.o.read(t + 4, 2))[0], *o.o.read(t + 6, 2))
+                    if o.o.read(t + 6, 1)[0]:
+                        out += words(t + 0xC, 1) + words(t + 0x1C, 2) + words(o.u32(t + 0x10), o.u32(t + 0xC))
         info, d = ui + 0x6B4, ui + 0x20
         out += ';i%x,%x' % (o.u32(info + 0xB0) != 0, o.u32(info + 0xC0) != 0) + words(info + 4, 16)
         out += words(info + 0x74, 12) + ',%x' % o.o.read(info + 0xBA, 1)[0]
@@ -936,7 +951,7 @@ class RenderOps:
         out += words(d + 0x38, 20) + words(d + 0x60C, 1) + words(d + 0x61C, 3) + words(d + 0x62C, 2) + words(d + 0x634, 24)
         out += words(d + 0x5FC, 4) + words(d + 0x88, 4 * (23 + 32 + 32))
         covered += [(info + 4, info + 0x44), (info + 0x74, info + 0xA4), (info + 0xB0, info + 0xB4), (info + 0xBA, info + 0xBB),
-                    (info + 0xC0, info + 0xC4), (d + 0x30, d + 0x610), (d + 0x61C, d + 0x694)]
+                    (info + 0xC0, info + 0xC4), (d + 0x30, d + 0x694)]
         stray = [i for i in self.watch.written if not any(a <= i < b for a, b in covered)]
         used = block_compare.used_blocks(o.u32, self.heap) if stray else []
         for i in stray:
@@ -1733,6 +1748,95 @@ class RenderOps:
             _, made = self._in_heap(alone)
             o.bl = block_compare.blocks_line(o.o, self.watch, made)
             return ';'.join(out), [], False
+        if kind == 'rpad':   # zeros after a piece of commands so many bytes long (0x003CC1E4), over ones: how many; the words
+            def pad():
+                buf = o.call(0x0010BA78, [0x10])
+                o.o.write(buf, b'\xff' * 0x10)
+                return o.call(0x003CC1E4, [buf, int(words[0], 16)]) - buf
+            got, made = self._in_heap(pad)
+            o.bl = block_compare.blocks_line(o.o, self.watch, made)
+            return '%x' % got, [], False
+        if kind in ('rplace', 'rtdraw', 'rtbox', 'rtmat'):
+            ui = o.u32(GAME_UI)
+            box = [p for p in self._panes(self.built_layout) if o.u32(p) in (GAME_TEXT_BOX_VTABLE, TEXT_BOX_VTABLE)][0]
+        if kind == 'rtbox':   # the last layout's first text box changed: c its text changed (+0xF4 bit 2), l no characters,
+            # f no font, m no material, b no display buffer
+            for w in words:
+                if w == 'c':
+                    o.o.write(box + 0xF4, bytes([o.o.read(box + 0xF4, 1)[0] | 4]))
+                elif w == 'l':
+                    o.o.write(box + 0xCE, b'\0\0')
+                else:
+                    o.put(box + {'f': 0xB4, 'm': 0xF8, 'b': 0xFC}[w], 0)
+            return '-', [], False
+        if kind == 'rtmat':   # that box's materials: how many (slot +0x24), and whether there is a first and a second (+0x28)
+            slot = lambda at, *a: o.call(o.u32(o.u32(box) + at), [box, *a])
+            return '%x,%x,%x' % (slot(0x24), slot(0x28, 0) != 0, slot(0x28, 1) != 0), [], False
+        if kind == 'rplace':   # where a text goes in an area (0x00569264): its position, the area's two floats, 1 to round up
+            was, area = o.o.read(box + 0xD0, 1), arm_original.HEAP + 0x7F0
+            o.o.write(box + 0xD0, bytes([int(words[0], 16)]))
+            o.put(area, int(words[1], 16))
+            o.put(area + 4, int(words[2], 16))
+            o.call(0x00569264, [box, area, int(words[3], 16)])
+            o.o.write(box + 0xD0, was)
+            return '%x,%x' % tuple(o.uc.reg_read(r) for r in (o.A.UC_ARM_REG_S0, o.A.UC_ARM_REG_S1)), [], False
+        if kind == 'rtdraw':
+            # The last layout's first text, laid out, drawn alone by the interface object's first drawer (its slot +0x14,
+            # 0x0041F970) with made-up colors: P, M, S a projection, a matrix, a second one; c<x> the colors x and ~x;
+            # b<x> the bits; f<x> the buffer's +7; k<x> its own copy of the commands at +0x14, from its xth word; i the
+            # identity not made yet (ours is a C++ static); n no commands; x no characters; X no buffer; t<x> drawn x times; a<x> from the xth word on; l<x> a caller's
+            # list with x words in it. The bytes of commands, the calls' places, the list, the drawing state; the commands.
+            d, b, view = ui + 0x20, o.u32(box + 0xFC), ui + 0x179C
+            was = o.o.read(b, 0x44)
+            param, lst, colors = PARAMS, PARAMS + 0x60, PARAMS + 0x80
+            o.o.write(param, struct.pack('<4I16f2I', b, 0, 0, 0, *(0.125 * i for i in range(4)),
+                                         *(1.0 - 0.0625 * i for i in range(4)), *(0.25 * i for i in range(4)),
+                                         *F32_TENTHS, 0, 0))
+            got = []
+
+            def alone():
+                buf = at = o.call(0x0010BA78, [TEXT_COMMANDS])
+                o.o.write(buf, b'\0' * TEXT_COMMANDS)
+                times = 1
+                for w in words:
+                    v = int(w[1:] or '0', 16)
+                    if w[0] in 'PMS':
+                        o.put(param + {'P': 4, 'M': 8, 'S': 12}[w[0]], view + (0x10 if w[0] == 'S' else 0))
+                    elif w[0] == 'c':
+                        o.o.write(colors, struct.pack('<2I', v, ~v & 0xFFFFFFFF))
+                        o.put(param + 0x50, colors)
+                    elif w[0] == 'b':
+                        o.put(param + 0x54, v)
+                    elif w[0] == 'f':
+                        o.o.write(b + 7, bytes([v]))
+                    elif w[0] == 'k':
+                        o.put(b + 0x14, o.u32(b + 0x10) + 4 * v)
+                    elif w[0] == 'i':
+                        o.put(ID_GUARD, 0)
+                    elif w[0] == 'n':
+                        o.put(b + 0x10, 0)
+                    elif w[0] == 'x':
+                        o.o.write(b + 4, b'\0\0')
+                    elif w[0] == 'X':
+                        o.put(param, 0)
+                    elif w[0] == 't':
+                        times = v
+                    elif w[0] == 'a':
+                        at = buf + 4 * v
+                    elif w[0] == 'l':
+                        o.o.write(lst, struct.pack('<5I', buf + 4 * v, buf, buf, 0, 0))
+                        o.put(d + 0x618, lst)
+                start = at
+                for _ in range(times):
+                    at = o.call(0x0041F970, [d, at, param], budget=PREPARE_BUDGET)
+                got.append('%x' % (at - start) + ''.join(',%x' % o.u32(d + i) for i in (0x60C, 0x610, 0x614)))
+                if o.u32(d + 0x618):
+                    got.append(';' + ''.join(',%x' % o.u32(lst + 4 * i) for i in range(5)))
+                o.o.write(d + 0x60C, bytes(16))
+                o.o.write(b, was)
+            _, made = self._in_heap(alone)
+            o.bl = block_compare.blocks_line(o.o, self.watch, made)
+            return ''.join(got) + self._drawing_state(ui, self.built_layout, made), [], False
         if kind == 'rldrawg':   # what the drawing refuses: no commands, a draw info not begun, no commands to end, and a
             # layout with no panes
             ui, lay = o.u32(GAME_UI), self.built_layout

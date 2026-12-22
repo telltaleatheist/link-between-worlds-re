@@ -88,7 +88,7 @@ inline void dispBuffer(BlockImage& img, const nw::font::DispStringBuffer& d, con
     w.u32(8, w.address() + 0x44 + 0x20 * d.charCountMax);
     w.u32(0xC, d.commandCount);
     w.ptr(0x10, d.commands);
-    w.u32(0x14, d.m14);
+    w.ptr(0x14, d.m14);
     w.u32(0x18, d.commandWords);
     for (uint32_t i = 0; i < 2; ++i) {
         w.u32(0x1C + 4 * i, d.colors[i]);

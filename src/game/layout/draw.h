@@ -17,6 +17,7 @@ class Bounding;
 class Pane;
 class Parts;
 class Picture;
+class TextBox;
 class Window;
 
 // What the panes' matrices are computed with (0x18 bytes on 0x0040430C's stack; 0x0040001C fills it from the draw info).
@@ -39,6 +40,7 @@ struct DrawVisitor {
     bool pane(Pane& p);           // slot +0x00 (0x0043736C): drawn unless it passes down an alpha of 0
     bool bounding(Bounding& p);   // slot +0x04 (0x0043734C): the same
     bool picture(Picture& p);     // slot +0x08 (0x0043729C): drawn unless its alpha is 0
+    bool text(TextBox& p);        // slot +0x0C (0x004372F4): drawn unless its alpha is 0
     bool window(Window& p);       // slot +0x10 (0x00437244): the same as a picture's
     bool parts(Parts& p);         // slot +0x14 (0x004371D8): its layout's panes, unless it draws itself
 

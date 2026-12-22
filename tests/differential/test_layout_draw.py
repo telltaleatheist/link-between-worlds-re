@@ -74,7 +74,7 @@ def cases():
     return [
         # as the dump has them: no picture shown, then one shown; a second draw with nothing changed, and one that makes every matrix again
         (GAME_BASE + [lay(GAME, 'Gm_SelectItemEmptyBtn'), 'rldraw', 'rldraw', 'rldraw 1'], None),
-        (GAME_BASE + [lay(GAME, 'Gm_HeartEffects'), 'rldraw'], 'notported@43729c'),
+        (GAME_BASE + [lay(GAME, 'Gm_HeartEffects'), 'rldraw'], None),
         # whole trees of plain panes
         (BASE + plain(COMMON, 'Cm_ScreenB') + [lay(COMMON, 'Cm_ScreenB'), 'rldraw'], None),
         (GAME_BASE + plain(GAME, 'Gm_ExplainItemMaskB') + [lay(GAME, 'Gm_ExplainItemMaskB'), 'rldraw'], None),

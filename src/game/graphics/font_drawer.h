@@ -9,6 +9,7 @@
 #include <cstdint>
 
 #include "game/graphics/font_rect_drawer.h"
+#include "game/graphics/font_text_draw.h"
 #include "game/graphics/text_writer.h"
 
 namespace nw {
@@ -17,6 +18,7 @@ class Layout;
 class Material;
 class Picture;
 class Window;
+class TextBox;
 struct TexCoordAry;
 }
 }
@@ -71,7 +73,7 @@ struct FontDrawerBase {
     float uniforms[kUniforms][4] = {};
     uint8_t deltas[4] = {};                   // +0x5F8
     float m5FC[4] = {};                       // +0x5FC: the next vertex's base; 0.0 (0x00420188)
-    uint32_t m60C[4] = {};                    // +0x60C
+    CommandCalls calls;                       // +0x60C
     bool uniformsWritten[kUniforms] = {};     // ours: the rows written, for the test's image
     bool verticesWritten[kVertices] = {};     // ours
     bool commandsBuilt = false;               // ours: 0x0041E948 has run, so +0x5F8 is written
@@ -106,6 +108,11 @@ struct FontDrawer : FontDrawerBase {
     uint32_t* picture(uint32_t* commands, nw::lyt::Picture& p, Object70B800Matrices& info);
     // Slot +0x30 (0x00400748): a window's frames and content, the same way (src/game/layout/drawer_window.cpp).
     uint32_t* window(uint32_t* commands, nw::lyt::Window& w, Object70B800Matrices& info);
+    // Slot +0x28 (0x00400C80): a text box's text drawn, the rectangles waiting sent first.
+    uint32_t* text(uint32_t* commands, nw::lyt::TextBox& box);
+    // 0x00401E14: the texture units' registers sent before forgotten; with `start`, the state a drawer starts from sent
+    // (0x0041F7EC).
+    uint32_t* forgetTextures(uint32_t* commands, bool start);
     // 0x004030E4: the rectangles waiting sent when there is no room for `quads` more or for that many rows.
     uint32_t* reserve(uint32_t* commands, uint32_t quads, uint32_t matrices, uint32_t textures, bool again);
     uint32_t* drawWaiting(uint32_t* commands);   // 0x00401D90

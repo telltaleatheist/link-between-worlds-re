@@ -56,7 +56,7 @@ struct DispStringBuffer {
     uint8_t* bits = nullptr;            // +0x08: a bit per character, placed (after the characters)
     uint32_t commandCount = 0;          // +0x0C: in words
     uint32_t* commands = nullptr;       // +0x10
-    uint32_t m14 = 0;                   // +0x14
+    const uint32_t* m14 = nullptr;      // +0x14: the list called in place of `commands`, by m07's bit 2
     uint32_t commandWords = 0;          // +0x18: the command buffer's size in words
     uint32_t colors[2] = {};            // +0x1C: the writer's, at the print's start (0x0041E61C)
     uint32_t shadowColors[2] = {};      // +0x24: a shadow's, from 0x0041F270's settings

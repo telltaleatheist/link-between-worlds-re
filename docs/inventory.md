@@ -81,7 +81,7 @@ Caveats: labels follow a function's own evidence or its neighbors', so a wrong d
 
 ## What we have ported
 
-From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **4421 functions, 553.25 KB of 5704 KB (9.70%); 155 functions, 19.29 KB replaced; 5131.7 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
+From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **4436 functions, 557.02 KB of 5704 KB (9.77%); 155 functions, 19.29 KB replaced; 5128.0 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
 
 **The rule:** a story that ports a function fills `docs/ported.tsv` in the same commit (address, `full`, where, the ledger test names, story) and runs `python3 tools/port_progress.py --fill`. Full means every branch is reproduced and checked; one branch, one table or one piece of a function is `partial` with what is missing. Our platform code that does an SDK function's job differently is `replacement`: counted apart as replaced, never as ported, and not as work left. A check-in's size is the KB of the story's `full` rows (`tools/port_progress.py --stories`).
 
@@ -208,6 +208,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-292, ALBW-295 | 1 | 0.06 |
 | ALBW-295 | 23 | 6.88 |
 | ALBW-296 | 15 | 5.03 |
+| ALBW-297 | 15 | 3.77 |
 | ALBW-63 | 2 | 0.70 |
 | ALBW-66 | 15 | 3.46 |
 | ALBW-67 | 8 | 1.02 |
@@ -280,12 +281,11 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `001673D0` | src/game/common/layout_holder.cpp LayoutHolder::load | a game text box's message (0x00167588 on) is not ported: our stop |
 | `001677CC` | src/game/common/layout_holder.cpp LayoutHolder::localizePicture | a "Localize" picture's texture (0x001678B8 on) is not ported: our stop |
 | `00166C20` | src/game/common/layout_holder.cpp LayoutHolder::bindAnim | an animation's shares (0x00166CF4 on) are not ported: our stop |
-| `00401E14` | src/game/layout/drawer.cpp FontDrawer::beginCommands | without its call of 0x0041F7EC, for a third argument the drawer's begin gives as 0 |
-| `00401160` | src/game/layout/drawer_picture.cpp albw::FontDrawer::combiner | decompiled by hand; against the original in Unicorn (startup_layout_pictures); three textures (0x00402110) stop, and no layout has them |
-| `0026E1B0` | src/game/layout/drawer.cpp nw::lyt::GameParts::calculateMtx | decompiled by hand; against the original in Unicorn (startup_layout_windows); a part that draws itself (0x0067F578) stops, and no layout sets one; with only +0xC0 set, ours stops before that path's own copy of the matrix (0x0026E2B8 on) and its children's alphas |
-| `00403154` | src/game/layout/drawer_window.cpp albw::FontDrawer::framedContent | decompiled by hand; against the original in Unicorn (startup_layout_windows); eight frames (0x00402B98) stop, and no layout has them |
-| `00403534` | src/game/layout/drawer_window.cpp albw::FontDrawer::framedContent | decompiled by hand; against the original in Unicorn (startup_layout_windows); two or four frames beside a content (0x00403848) stop, and no layout has them |
-| `004371D8` | src/game/layout/drawer.cpp nw::lyt::DrawVisitor::parts | decompiled by hand; against the original in Unicorn (startup_layout_windows); a part that draws itself (0x005036A0) stops, and no layout sets one |
+| `00401160` | src/game/layout/drawer_picture.cpp FontDrawer::combiner | stops at three textures (0x00402110, not ported) |
+| `00403154` | src/game/layout/drawer_window.cpp FontDrawer::framedContent | stops at eight frames (0x00402B98, not ported) |
+| `00403534` | src/game/layout/drawer_window.cpp FontDrawer::framedContent | stops at two or four frames (0x00403848, not ported) |
+| `004371D8` | src/game/layout/drawer.cpp DrawVisitor::parts | stops at a part that draws itself (0x005036A0, not ported) |
+| `0026E1B0` | src/game/layout/drawer.cpp GameParts::calculateMtx | stops at a part that draws itself (0x0067F578, not ported); with only +0xC0 set, after the alpha: before that path's own copy of the matrix (0x0026E2B8 to 0x0026E620) and its children's alphas |
 
 **Not marked, not checked:** other game addresses appear in comments of our code (the saves and Play Coin files, the message, font, layout and region readers, the pan curve byte table 0x4140E4 inside 0x414038); they are read, tested by C++ tests or carry a FIX, and none has a differential run of the whole function or a recorded check of every path, so none is counted. **Replacements:** 155 functions (19.29 KB) are SDK or hardware code that our platform layer does differently (`docs/platform-replacements.md`): their rows in `docs/ported.tsv` say what answers each, and the headline counts them as replaced, apart from ported and from what is left.
 

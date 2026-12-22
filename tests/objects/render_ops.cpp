@@ -7,6 +7,7 @@
 #include <sstream>
 #include <vector>
 
+#include "game/sdk/gx_command_call.h"
 #include "game/app/app_framework.h"
 #include "game/app/engine_singleton.h"
 #include "game/common/byaml_iter.h"
@@ -176,6 +177,7 @@ void tailLogged(RenderSingleton* s) { gCalls->push_back("T" + hex(addr(s))); }
 nw::lyt::Layout* gBuiltLayout = nullptr;
 constexpr uint32_t kDrawCommands = 0x8000;
 constexpr uint32_t kAloneCommands = 0x1000;   // 'rldrawer''s
+constexpr uint32_t kTextCommands = 0x4000;   // the same for 'rtdraw'
 
 // The maps' kinds cleared in the materials whose coordinates are still to be made, on both sides: the constructor does
 // not write them, and the draw makes them again.
@@ -275,6 +277,17 @@ std::string drawingState(const albw::Object70B800& ui, const nw::lyt::Layout& la
             for (uint32_t i = 0; i < window->getMaterialNum(); ++i)
                 if (const nw::lyt::Material* const m = window->getMaterial(i))
                     materialState(out, *m);
+        if (const auto* t = dynamic_cast<const nw::lyt::TextBox*>(p)) {
+            out += ";t" + hex(t->bits);
+            if (const nw::font::DispStringBuffer* const b = t->dispBuffer) {
+                out += "," + hex(b->charCount) + "," + hex(b->drawn) + "," + hex(b->m07);
+                if (b->drawn) {
+                    out += "," + hex(b->commandCount) + "," + hex(b->colors[0]) + "," + hex(b->colors[1]);
+                    for (uint32_t i = 0; i < b->commandCount; ++i)
+                        out += "," + hex(b->commands[i]);
+                }
+            }
+        }
         for (const nw::lyt::ListLink* l = p->children.prev; l != &p->children; l = l->prev)
             todo.push_back(static_cast<const nw::lyt::ItemLink<nw::lyt::Pane>*>(l)->owner);
     }
@@ -293,7 +306,7 @@ std::string drawingState(const albw::Object70B800& ui, const nw::lyt::Layout& la
         f(v);
     for (float v : d.m78)
         f(v);
-    for (uint32_t v : {d.m60C[0], d.m61C[0], d.m61C[1], d.m61C[2]})
+    for (uint32_t v : {d.calls.first ? 1u : 0u, d.m61C[0], d.m61C[1], d.m61C[2]})
         out += "," + hex(v);
     for (uint32_t v : d.m62C)
         out += "," + hex(v);
@@ -399,7 +412,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
                                        "rcur", "rhold", "rreset", "rtab", "rsym", "runi", "rfind", "rfill", "rgx",
                                        "rsing", "rcfg", "rm1c", "rcull", "rsleep", "rpskip", "rasset", "rdata", "renv", "rsw", "rclr", "rfset", "rdef", "rlight", "rlcut", "rlbuf", "rlent", "rltab", "rcam", "rshd", "rnames", "rgrp", "rload", "rshw",
                                        "rlword", "rlbyte", "rlname", "rlredo", "rlstate", "rlblend",
-                                       "rlyo", "rlyt", "rarc", "rshb", "rlytn", "rtex", "rtmax", "rcre", "rlay", "rreuse", "rdefer", "rcolor", "rring", "rkern", "rtabl", "rwrite", "rfarc", "rldraw", "rldrawg", "rldrawer", "rldframe", "rlwmat", "rpat", "rfree",
+                                       "rlyo", "rlyt", "rarc", "rshb", "rlytn", "rtex", "rtmax", "rcre", "rlay", "rreuse", "rdefer", "rcolor", "rring", "rkern", "rtabl", "rwrite", "rfarc", "rldraw", "rldrawg", "rldrawer", "rtdraw", "rtbox", "rtmat", "rpad", "rplace", "rldframe", "rlwmat", "rpat", "rfree",
                                        "rbot", "rvpf", "rvp0", "rstart", "rsclr", "rdpj",
                                        "rtop", "rfont", "rpause", "r850", "r898", "rpage", "rshow", "rff", "rgui", "rlhold",
                                        "rbuf", "rmsg", "rpset", "rtset", "rproj", "rtxt", "rtree", "rput",
@@ -1756,6 +1769,120 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         d.rect.vertexAddress = addressWas;
         BlockImage image;
         image.block(buffer).bytes(0, buffer, uint32_t(at - buffer) * 4);
+        blocks = print(image);
+        return true;
+    }
+    // The last layout's first text box, as the panes are gone through.
+    auto firstTextBox = [&] {
+        std::vector<nw::lyt::Pane*> todo{gBuiltLayout->rootPane};
+        while (!todo.empty()) {
+            nw::lyt::Pane* const p = todo.back();
+            todo.pop_back();
+            if (auto* t = dynamic_cast<nw::lyt::TextBox*>(p))
+                return t;
+            for (const nw::lyt::ListLink* l = p->children.prev; l != &p->children; l = l->prev)
+                todo.push_back(static_cast<const nw::lyt::ItemLink<nw::lyt::Pane>*>(l)->owner);
+        }
+        return static_cast<nw::lyt::TextBox*>(nullptr);
+    };
+    if (op == "rtbox") {   // that box changed: startup_render.py has the words
+        nw::lyt::TextBox* const t = firstTextBox();
+        for (const std::string& w : words) {
+            if (w == "c")
+                t->bits |= 4;
+            else if (w == "l")
+                t->textLength = 0;
+            else if (w == "f")
+                t->font = nullptr;
+            else if (w == "m")
+                t->material = nullptr;
+            else if (w == "b")
+                t->dispBuffer = nullptr;
+        }
+        answer = "-";
+        return true;
+    }
+    if (op == "rtmat") {   // that box's materials: how many, and whether there is a first and a second
+        const nw::lyt::TextBox* const t = firstTextBox();
+        answer = hex(t->getMaterialNum()) + "," + hex(t->getMaterial(0) ? 1 : 0) + "," + hex(t->getMaterial(1) ? 1 : 0);
+        return true;
+    }
+    if (op == "rpad") {   // zeros after a piece of commands x(0) bytes long, over ones
+        sead::ScopedCurrentHeapSetter current(gHeap);
+        auto* const buffer = static_cast<uint32_t*>(sead::allocFromCurrentHeap(0x10, 0x10));
+        std::memset(buffer, 0xFF, 0x10);
+        const uint32_t n = uint32_t(nn::gx::padList(buffer, x(0)) - buffer);
+        answer = hex(4 * n);
+        BlockImage image;
+        image.block(buffer).bytes(0, buffer, 4 * n);
+        blocks = print(image);
+        return true;
+    }
+    if (op == "rplace") {   // where a text goes in an area (0x00569264): its position, the area's two floats, 1 to round up
+        nw::lyt::TextBox* const t = firstTextBox();
+        const uint8_t was = t->textPosition;
+        const float area[2] = {albw_f32_from_bits(x(1)), albw_f32_from_bits(x(2))};
+        float out[2];
+        t->textPosition = uint8_t(x(0));
+        t->placeInBox(out, area, x(3) != 0);
+        t->textPosition = was;
+        answer = hex(albw_f32_bits(out[0])) + "," + hex(albw_f32_bits(out[1]));
+        return true;
+    }
+    if (op == "rtdraw") {   // a laid-out text drawn alone (0x0041F970; startup_render.py has the words)
+        albw::Object70B800* const ui = albw::Object70B800::sInstance;
+        albw::UiTextDrawer& d = ui->drawers20;
+        nw::font::DispStringBuffer* const b = firstTextBox()->dispBuffer;
+        const nw::font::DispStringBuffer was = *b;
+        const float* const view = ui->m169C[2][0];
+        albw::TextDrawParams p;
+        p.buffer = b;
+        for (uint32_t i = 0; i < 4; ++i) {
+            p.black[i] = 0.125f * float(i);
+            p.white[i] = 1.0f - 0.0625f * float(i);
+            p.shadowBlack[i] = 0.25f * float(i);
+            p.shadowWhite[i] = 0.5f + 0.1f * float(i);
+        }
+        uint32_t given[2];
+        static albw::CommandCalls::List list;
+        uint32_t times = 1;
+        uint32_t *buffer, *at;
+        sead::ScopedCurrentHeapSetter current(gHeap);
+        buffer = at = static_cast<uint32_t*>(sead::allocFromCurrentHeap(kTextCommands, kTextCommands));
+        std::memset(buffer, 0, kTextCommands);
+        for (const std::string& w : words) {
+            const uint32_t v = w.size() > 1 ? uint32_t(std::stoul(w.substr(1), nullptr, 16)) : 0;
+            switch (w[0]) {
+            case 'P': p.projection = view; break;
+            case 'M': p.matrix = view; break;
+            case 'S': p.second = view + 4; break;
+            case 'c': given[0] = v; given[1] = ~v; p.colors = given; break;
+            case 'b': p.bits = v; break;
+            case 'f': b->m07 = uint8_t(v); break;
+            case 'k': b->m14 = b->commands + v; break;
+            case 'n': b->commands = nullptr; break;
+            case 'x': b->charCount = 0; break;
+            case 'X': p.buffer = nullptr; break;
+            case 't': times = v; break;
+            case 'a': at = buffer + v; break;
+            case 'l': list = {buffer + v, buffer, buffer, nullptr, 0}; d.calls.list = &list; break;
+            }
+        }
+        const uint32_t* const from = at;
+        for (uint32_t i = 0; i < times; ++i)
+            at = albw::drawText(d, at, p);
+        auto place = [](const void* q) { return "," + hex(sead::Heap::address3dsOf(q)); };
+        answer = hex(uint32_t(at - from) * 4) + place(d.calls.first) + place(d.calls.piece) + place(d.calls.lengthSlot);
+        if (d.calls.list)
+            answer += ";" + place(list.end) + place(list.start) + place(list.piece) + place(list.lengthSlot) + "," + hex(list.firstBytes);
+        d.calls = {};
+        b->m07 = was.m07;
+        b->m14 = was.m14;
+        b->commands = was.commands;
+        b->charCount = was.charCount;
+        answer += drawingState(*ui, *gBuiltLayout);
+        BlockImage image;
+        image.block(buffer).bytes(uint32_t(from - buffer) * 4, from, uint32_t(at - from) * 4);
         blocks = print(image);
         return true;
     }

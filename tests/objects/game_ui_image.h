@@ -222,8 +222,10 @@ inline void drawer(W w, const albw::FontDrawerBase& d, uint32_t vtable) {
             w.u8(0x5F8 + j, d.deltas[j]);
     for (uint32_t i = 0; i < 4; ++i) {
         w.f32(0x5FC + 4 * i, d.m5FC[i]);
-        w.u32(0x60C + 4 * i, d.m60C[i]);
     }
+    const void* const calls[4] = {d.calls.first, d.calls.piece, d.calls.lengthSlot, d.calls.list};
+    for (uint32_t i = 0; i < 4; ++i)
+        w.u32(0x60C + 4 * i, calls[i] ? a3(calls[i]) : 0);
 }
 
 // What the set-up wrote in a drawer (0x00400A64, 0x0041E7C4): the rect drawer's buffers when it took them, and the rest.

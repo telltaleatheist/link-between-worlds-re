@@ -4515,7 +4515,6 @@ address	status	ported_where	reaching_tests	story	note
 003FF964	full	src/game/layout/drawer.cpp Pane::calculateMtx	startup_layout_draw	ALBW-292	FIX (A): a matrix or a parent's size read through null stops
 003FFE90	full	src/game/layout/drawer.cpp Pane::accept	startup_layout_draw	ALBW-292	
 0040001C	full	src/game/layout/drawer.cpp MatrixContext::MatrixContext	startup_layout_draw	ALBW-292	
-00401E14	partial	src/game/layout/drawer.cpp FontDrawer::beginCommands	startup_layout_draw	ALBW-292	without its call of 0x0041F7EC, for a third argument the drawer's begin gives as 0
 00403F18	full	src/game/layout/drawer.cpp FontDrawer::end	startup_layout_draw	ALBW-292	
 00403F7C	full	src/game/layout/drawer.cpp FontDrawer::begin	startup_layout_draw	ALBW-292	
 0040430C	full	src/game/layout/drawer.cpp Layout::calculateMtx	startup_layout_draw	ALBW-292	
@@ -4634,3 +4633,18 @@ address	status	ported_where	reaching_tests	story	note
 005691D4	full	src/game/layout/pane.cpp Window::getMaterial	startup_layout_windows	ALBW-296	
 0056920C	full	src/game/layout/pane.h Window::getMaterialNum	startup_layout_windows	ALBW-296	
 0026E1B0	partial	src/game/layout/drawer.cpp GameParts::calculateMtx	startup_layout_windows	ALBW-296	stops at a part that draws itself (0x0067F578, not ported); with only +0xC0 set, after the alpha: before that path's own copy of the matrix (0x0026E2B8 to 0x0026E620) and its children's alphas
+00400C80	full	src/game/layout/drawer_text.cpp FontDrawer::text	startup_layout_text_draw	ALBW-297	
+00401E14	full	src/game/layout/drawer_text.cpp FontDrawer::forgetTextures	startup_layout_draw,startup_layout_text_draw	ALBW-297	
+00405614	full	src/game/layout/drawer_text.cpp nw::lyt::TextBox::calculateMtx	startup_layout_text_draw	ALBW-297	a lone nop before 0x00405618: nothing to port
+00405618	full	src/game/layout/drawer_text.cpp nw::lyt::TextBox::calculateMtx	startup_layout_text_draw	ALBW-297	FIX (A): no display buffer stops
+0040566C	full	src/game/layout/drawer_text.cpp nw::lyt::TextBox::accept	startup_layout_text_draw	ALBW-297	
+003CC1E4	full	src/game/sdk/gx_command_call.cpp nn::gx::padList	startup_layout_text_draw	ALBW-297	
+003CC230	full	src/game/sdk/gx_command_call.cpp nn::gx::callList	startup_layout_text_draw	ALBW-297	
+0041F7EC	full	src/game/layout/drawer_text.cpp FontDrawer::forgetTextures	startup_layout_text_draw	ALBW-297	
+0041F83C	full	src/game/graphics/font_text_draw.cpp callCommands	startup_layout_text_draw	ALBW-297	
+0041F970	full	src/game/graphics/font_text_draw.cpp drawText	startup_layout_text_draw	ALBW-297	
+004372F4	full	src/game/layout/drawer_text.cpp DrawVisitor::text	startup_layout_text_draw	ALBW-297	
+00569254	full	src/game/layout/text_box.h nw::lyt::TextBox::getMaterial	startup_layout_text_draw	ALBW-297	
+00569264	full	src/game/layout/drawer_text.cpp nw::lyt::TextBox::placeInBox	startup_layout_text_draw	ALBW-297	
+00569300	full	src/game/layout/text_box.h nw::lyt::TextBox::getMaterialNum	startup_layout_text_draw	ALBW-297	
+005694A0	full	src/game/layout/drawer_text.cpp nw::lyt::TextBox::textMatrix	startup_layout_text_draw	ALBW-297	
