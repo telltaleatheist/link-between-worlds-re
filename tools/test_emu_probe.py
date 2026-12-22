@@ -1,18 +1,23 @@
-"""Tests for how tools/emu_probe.py ends an emulator: which process it means, and when one is idle. No emulator and no
-game: the processes here are small Python programs that the tests start.
+"""Tests for how tools/emu_probe.py ends an emulator (which process it means, and when one is idle) and for its check of
+who holds the scripting port. No emulator and no game: the processes here are small Python programs that the tests start.
 
     python3 tools/test_emu_probe.py
 """
+import contextlib
+import io
 import json
 import os
 import signal
+import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import types
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import emu_probe  # noqa: E402
@@ -180,6 +185,147 @@ class Idle(unittest.TestCase):
             path.write_text("idle_minutes = 0\n")
             with self.assertRaises(SystemExit):
                 emu_probe.idle_minutes(path)
+
+
+class ScriptingPort(unittest.TestCase):
+    """The commands run whole against a real UDP listener on a free port, which counts what reaches it; only the socket
+    list is made up."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.home = Path(folder.name)
+        self.received = []
+        self.accept = True   # whether the listener says yes to a reset
+        self.udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.udp.bind(("127.0.0.1", 0))
+        self.port = self.udp.getsockname()[1]
+        thread = threading.Thread(target=self.answer)
+        thread.start()
+
+        def end():
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+                s.sendto(b"end", ("127.0.0.1", self.port))
+            thread.join()
+            self.udp.close()
+        self.addCleanup(end)
+        # The emulator this home means: the test's own process.
+        self.pid = os.getpid()
+        (self.home / "emulator.pid").write_text(json.dumps(emu_probe.identity(self.pid)))
+
+    def answer(self):
+        while True:
+            data, sender = self.udp.recvfrom(65536)
+            if data == b"end":
+                return
+            self.received.append(int.from_bytes(data[8:12], "little"))
+            self.udp.sendto(data[:16] + (b"\1" if self.accept else b"\0") * 16, sender)
+
+    def sockets(self, *pids):
+        return HEAD + LISTENING + udp("*.65088", 0, pid=7) + "".join(udp(f"*.{self.port}", 64, pid=p) for p in pids)
+
+    def run_with(self, texts, call, *args, **kwargs):
+        """Runs `call` with each socket list in turn, the last one from then on. Returns (why it stopped or None, what it
+        printed to stderr)."""
+        texts = list(texts)
+        err = io.StringIO()
+        with mock.patch.object(emu_probe, "read_sockets", lambda: texts.pop(0) if len(texts) > 1 else texts[0]), \
+                contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+            try:
+                call(*args, **kwargs)
+            except SystemExit as e:
+                return str(e), err.getvalue()
+        return None, err.getvalue()
+
+    def args(self, **more):
+        return types.SimpleNamespace(**{**dict(
+            rpc_port=self.port, home=str(self.home), out=str(self.home / "out"), name="now", emu="emu", dump_file="dump",
+            script=None, attach=True, port=1, window=False, connect_for=0.0, wait=1.0, breaks=[], taps=[], dumps=[],
+            hits=0), **more})
+
+    def test_who_holds_the_scripting_port(self):
+        def holders(*rows):
+            return emu_probe.port_holders(HEAD + LISTENING + "".join(rows), RPC_PORT)
+        other = udp("*.65088", 0, pid=7)
+        self.assertEqual(holders(REQUESTS), {PID})
+        self.assertEqual(holders(other), set())
+        self.assertEqual(holders(REQUESTS, udp(f"127.0.0.1.{RPC_PORT}", 0, pid=99, name="Some Program He")), {PID, 99})
+        self.assertEqual(holders(other, tcp(f"*.{RPC_PORT}", "*.*", "LISTEN", pid=99)), set())
+        self.assertEqual(holders(udp(f"*.1{RPC_PORT}", 0, pid=99)), set())
+
+    def test_a_socket_list_that_cannot_be_read_names_nobody(self):
+        self.assertIsNone(emu_probe.port_holders("", RPC_PORT))
+        self.assertIsNone(emu_probe.port_holders(HEAD + LISTENING, RPC_PORT))
+        self.assertIsNone(emu_probe.port_holders(f"udp   0   0 0.0.0.0:{RPC_PORT}   0.0.0.0:*\n", RPC_PORT))
+        self.assertIsNone(emu_probe.port_holders(HEAD + LISTENING + udp("*.65088", 0) + f"udp4 new *.{RPC_PORT} columns\n",
+                                                 RPC_PORT))
+
+    def test_a_shot_goes_only_to_its_own_emulator(self):
+        for pids in ((99,), (self.pid, 99)):
+            stopped, _ = self.run_with([self.sockets(*pids)], emu_probe.cmd_shot, self.args())
+            self.assertIn("belongs to pid 99, not to this home's emulator, pid %d" % self.pid, stopped)
+            self.assertEqual(self.received, [])
+        self.run_with([self.sockets(self.pid)], emu_probe.cmd_shot, self.args())
+        self.assertEqual(set(self.received), {emu_probe.Rpc.TAKE_SCREENSHOT})
+
+    def test_a_home_without_a_running_emulator_owns_no_port(self):
+        (self.home / "emulator.pid").unlink()
+        stopped, _ = self.run_with([self.sockets(self.pid)], emu_probe.cmd_shot, self.args())
+        self.assertIn(f"belongs to pid {self.pid}, not to an emulator of this home", stopped)
+        with mock.patch.dict(os.environ):
+            os.environ.pop("ALBW_EMU_HOME", None)
+            stopped, _ = self.run_with([self.sockets()], emu_probe.cmd_shot, self.args(home=None))
+        self.assertIn("ALBW_EMU_HOME", stopped)
+        self.assertEqual(self.received, [])
+
+    def test_an_unreadable_list_is_said_once_and_the_run_goes_on(self):
+        self.accept = False
+        stopped, err = self.run_with([""], emu_probe.cmd_run, self.args(connect_for=1.5))
+        self.assertIn("refused the reset", stopped)
+        self.assertGreater(len(self.received), 1)
+        self.assertEqual(err.count("not checked"), 1)
+
+    def test_an_attached_run_resets_only_its_own_emulator(self):
+        for fresh in (False, True):   # just served, it needs no reset, but the debugger's port may be another's too
+            if fresh:
+                (self.home / "emulator.fresh").write_text("")
+            stopped, _ = self.run_with([self.sockets(99)], emu_probe.cmd_run, self.args())
+            self.assertIn("belongs to pid 99", stopped)
+        self.assertTrue((self.home / "emulator.fresh").exists())
+        self.assertEqual(self.received, [])
+
+    def test_the_port_is_looked_at_again_before_each_reset(self):
+        self.accept = False
+        stopped, _ = self.run_with([self.sockets(self.pid), self.sockets(99)], emu_probe.cmd_run,
+                                   self.args(connect_for=30.0))
+        self.assertIn("belongs to pid 99", stopped)
+        self.assertEqual(self.received, [emu_probe.Rpc.RESET])
+
+    def test_a_run_of_its_own_starts_no_emulator_when_the_port_is_taken(self):
+        stopped, _ = self.run_with([self.sockets(self.pid)], emu_probe.cmd_run, self.args(attach=False))
+        self.assertIn("already runs in this home", stopped)
+        (self.home / "emulator.pid").unlink()
+        emulator = self.home / "emulator"
+        emulator.write_text(f"#!/bin/sh\ntouch '{self.home}/started'\n")
+        emulator.chmod(0o755)
+        stopped, _ = self.run_with([self.sockets(99)], emu_probe.cmd_run, self.args(attach=False, emu=str(emulator)))
+        time.sleep(0.2)   # a started program takes a moment to show
+        self.assertIn("belongs to pid 99, not to an emulator of this home", stopped)
+        self.assertFalse((self.home / "started").exists())
+        self.assertEqual(self.received, [])
+
+    def test_a_port_lost_at_the_boot_stops_the_run_before_the_debugger_speaks(self):
+        with socket.create_server(("127.0.0.1", 0)) as gdb:
+            args = self.args(port=gdb.getsockname()[1])
+            Path(args.out).mkdir()
+            stopped, _ = self.run_with([self.sockets(), self.sockets(99)], emu_probe.probe, args, Path(args.out), [],
+                                       emu_probe.PortCheck(self.port), self.pid)
+            self.assertIn("belongs to pid 99", stopped)
+            connection = gdb.accept()[0]
+            connection.settimeout(2)
+            self.assertEqual(connection.recv(100), b"")
+            connection.close()
+        self.assertEqual(self.received, [])
 
 
 if __name__ == "__main__":

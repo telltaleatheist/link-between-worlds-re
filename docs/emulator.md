@@ -77,13 +77,30 @@ says nothing: a forgotten game runs at full speed. What can't be seen is left al
 playing, so that emulator has no idle time, and where `netstat` doesn't show the counts (anything but macOS), `serve` says that the
 emulator will not end by itself.
 
+### Two at once
+
+The scripting port is fixed in the emulator (UDP 45987), and only one process can hold it. A second emulator starts and
+runs all the same, but without scripting, so what is sent to the port reaches the first. `emu_probe.py` therefore looks in
+the system's socket list (`netstat -anv`) for the process that holds the port, and goes on only when it is the emulator
+of its own home (`<home>/emulator.pid`) or nobody:
+
+- `run --attach`: before anything else, before each further reset (a reset frees the port for a moment), and once the
+  debugger is connected, before its first packet;
+- `run` without `--attach`: before it starts its emulator, and once the debugger is connected;
+- `shot`: before it asks. It needs `ALBW_EMU_HOME` (or `--home`) to know which emulator is meant.
+
+When another process holds the port, it stops, names that PID and sends nothing. So two emulators can run side by side,
+but only the one with the port can be used by `run` and `shot`. Give each its own `--port` for the debugger. Where the
+list can't be read (anything but macOS), it says so once and goes on unchecked. It looks when a run starts, not at each
+button press: if the emulator ends in the middle of a run and another takes the port, the rest of the presses go there.
+
 The probe sets `ALBW_EMU_KEYBOARD_TEXT=Link` and `ALBW_EMU_SW_THREADS=1` unless they are set already;
 `ALBW_EMU_DRAW_EVERY` is left to the command (60 for driving the game, unset for frame comparisons).
 
 ## Input and screenshots
 
 ```
-emu_probe.py shot --name now --out <scratch>     # <scratch>/now_top.png and now_bottom.png, of the running game
+emu_probe.py shot --name now --out <scratch>     # <scratch>/now_top.png and now_bottom.png, of this home's emulator
 emu_probe.py run --attach --script drive.txt --out <scratch>
 ```
 
@@ -149,6 +166,11 @@ stream.
   idle time (12 s for the check) each ended the emulator. In use for longer than that idle time it stayed: 30 s at a
   breakpoint, 24 s of a request every 4 s, and a 30 s `wait` of an attached run. `stop` refused a PID file naming another
   program. `tools/test_emu_probe.py` has the parts that need no emulator.
+- 2026-12-22 (ALBW-304), two emulators served side by side, each with its own home and debugger port: the first held UDP
+  45987 and the second logged "Error starting UDP server". `shot` and `run --attach` on the second and a `run` of a third
+  home each stopped and named the first's PID; the first had received 0 bytes by then, and the third started no emulator.
+  Two runs on the first, the second of them after a reset, reached 0x004ECA48, and it still held the port. `stop` ended
+  both.
 
 ## Limits
 

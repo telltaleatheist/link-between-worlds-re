@@ -1,4 +1,5 @@
-"""How tools/emu_probe.py ends an emulator (tools/test_emu_probe.py): the process it means, and the idle clock.
+"""How tools/emu_probe.py ends an emulator (tools/test_emu_probe.py): the process it means, and the idle clock; and that it
+sends nothing to a scripting port another process holds.
 
 Not a differential test: nothing here runs the original or an emulator. Each unittest method is registered as its own ledger
 test, `emuprobe_<method>`, with the tool, its settings file and the tests as sources. The file also runs alone with python3."""
@@ -34,6 +35,6 @@ def _t(cls, method):
     return _run
 
 
-for _cls in (_impl.Processes, _impl.Idle):
+for _cls in (_impl.Processes, _impl.Idle, _impl.ScriptingPort):
     for _m in sorted(unittest.TestLoader().getTestCaseNames(_cls)):
         _t(_cls, _m)

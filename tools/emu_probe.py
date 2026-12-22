@@ -437,12 +437,69 @@ def parse_traffic(text, pid, gdb_port, rpc_port=DEFAULT_RPC_PORT):
     return (connected, sorted(trace)) if seen == {"tcp", "udp"} else None
 
 
-def read_traffic(pid, gdb_port):
+def port_holders(text, port):
+    """The PIDs with a UDP socket on this local port, from netstat's text. None when the text can't be read."""
+    holders, seen = set(), set()
+    for line in text.splitlines():
+        if not line.startswith(("tcp", "udp")):
+            continue
+        row = SOCKET_ROW.match(line)
+        if row is None:
+            if line.startswith("udp") and re.search(rf"[.:]{port}\s", line):
+                return None
+            continue
+        proto, local, _, _, _, owner = row.groups()
+        seen.add(proto)
+        if proto == "udp" and local.rpartition(".")[2] == str(port):
+            holders.add(int(owner))
+    return holders if seen == {"tcp", "udp"} else None
+
+
+def read_sockets():
+    """netstat's list of the system's sockets, or "" when it can't be had."""
     try:
         done = subprocess.run(["netstat", "-anv"], capture_output=True, text=True, errors="replace")
     except OSError:
-        return None
-    return parse_traffic(done.stdout, pid, gdb_port) if done.returncode == 0 else None
+        return ""
+    return done.stdout if done.returncode == 0 else ""
+
+
+def read_traffic(pid, gdb_port):
+    return parse_traffic(read_sockets(), pid, gdb_port)
+
+
+class PortCheck:
+    """Whether the scripting port is the meant emulator's. The emulator can't use another port, and one that finds it
+    taken runs on without it, so what is sent there may reach someone else's (docs/emulator.md, "Two at once")."""
+
+    def __init__(self, port):
+        self.port, self.told = port, False
+
+    def __call__(self, pid, wait=0.0):
+        """Exits, naming the holder, when a process other than `pid` (None: no emulator yet) holds the port. With nobody
+        there it looks again for up to `wait` seconds, then goes on: a request reaches no one."""
+        deadline = time.monotonic() + wait
+        while True:
+            holders = port_holders(read_sockets(), self.port)
+            if holders is None:
+                if not self.told:
+                    print(f"can't read who holds the scripting port {self.port}, so it is not checked", file=sys.stderr)
+                self.told = True
+                return
+            others = sorted(holders - {pid})
+            if others:
+                meant = f"this home's emulator, pid {pid}" if pid else "an emulator of this home"
+                sys.exit(f"the scripting port {self.port} belongs to pid {', '.join(map(str, others))}, not to {meant}: "
+                         "stopped, and nothing goes to it")
+            if holders or time.monotonic() >= deadline:
+                return
+            time.sleep(0.1)
+
+
+def emulator_pid(home):
+    """The PID of the emulator that runs in this home, or None."""
+    record = read_record(home)
+    return record["pid"] if record and is_running(record) else None
 
 
 class IdleClock:
@@ -501,12 +558,13 @@ def start_emulator(emu, dump, home, port, offscreen=True, idle=None):
 
 @contextlib.contextmanager
 def own_emulator(emu, dump, home, port, offscreen):
-    """An emulator that lives as long as the block, however the block ends. Its watcher is for a run killed outright."""
+    """An emulator that lives as long as the block, however the block ends; yields its PID. Its watcher is for a run
+    killed outright."""
     for sig in (signal.SIGTERM, signal.SIGHUP):
         signal.signal(sig, lambda number, _: sys.exit(128 + number))
     record = start_emulator(emu, dump, home, port, offscreen, idle=OWN_RUN_IDLE)
     try:
-        yield
+        yield record["pid"]
     finally:
         for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
             signal.signal(sig, signal.SIG_IGN)   # nothing cuts the ending short
@@ -585,6 +643,10 @@ def cmd_watch(args):
 
 
 def cmd_shot(args):
+    home = args.home or os.environ.get("ALBW_EMU_HOME")
+    if not home:
+        sys.exit("needs ALBW_EMU_HOME (or --home), to know which emulator is meant")
+    PortCheck(args.rpc_port)(emulator_pid(home))
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     saved = Rpc(args.rpc_port).save_shots(out, args.name)
@@ -615,16 +677,20 @@ def cmd_run(args):
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     steps = parse_script(args.script) if args.script else []
+    check = PortCheck(args.rpc_port)
     with home_lock(home):
         if args.attach:
-            attach(args, home)
-            probe(args, out, steps)
+            pid = emulator_pid(home)
+            attach(args, home, check, pid)
+            probe(args, out, steps, check, pid)
         else:
-            with own_emulator(emu, dump, home, args.port, offscreen=not args.window):
-                probe(args, out, steps)
+            check(emulator_pid(home))   # one served in this home is refused by its own message
+            with own_emulator(emu, dump, home, args.port, offscreen=not args.window) as pid:
+                probe(args, out, steps, check, pid)
 
 
-def attach(args, home):
+def attach(args, home, check, pid):
+    check(pid)
     fresh = Path(home) / "emulator.fresh"
     if fresh.exists():
         fresh.unlink()   # just started by serve: it waits at its first boot already, no reset needed
@@ -636,13 +702,15 @@ def attach(args, home):
         if time.monotonic() > deadline:
             sys.exit("the emulator refused the reset (is it running, with the scripting server on?)")
         time.sleep(1)
+        check(pid)   # a reset frees the port for a moment
     time.sleep(2)
 
 
-def probe(args, out, steps):
+def probe(args, out, steps, check, pid):
     """Sets the breakpoints, runs to each stop and saves what was asked for."""
     report = {"breaks": []}
     gdb = Gdb(args.port, timeout=args.wait, connect_for=args.connect_for)
+    check(pid, wait=5.0)   # this boot has just taken the port, or lost it
     gdb.ask("?")   # the stub attaches to the game's process on the first packet; breakpoints need that
     for addr in args.breaks:
         gdb.set_break(addr)
@@ -746,6 +814,7 @@ def main():
     run.set_defaults(func=cmd_run)
     shot = sub.add_parser("shot", help="save both screens of the running emulator as PNGs")
     shot.add_argument("--rpc-port", type=int, default=DEFAULT_RPC_PORT)
+    shot.add_argument("--home", help="the running emulator's home (default: ALBW_EMU_HOME)")
     shot.add_argument("--name", default="shot", help="the files' names: <name>_top.png and <name>_bottom.png")
     shot.add_argument("--out", required=True, help="a scratch folder for the PNGs")
     shot.set_defaults(func=cmd_shot)
