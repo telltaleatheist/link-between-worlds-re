@@ -6,8 +6,13 @@
 armcc puts a function that ends in a call to the next function straight before it and leaves a `mov r0, r0` where the
 branch would be (0x00407880 into 0x0040789C: docs/function-starts.md). So a pair is: the word before the next start is
 `mov r0, r0`, and the word before that is code that does not end the function (not a return, branch, literal-pool word
-or a small number, which decodes as an EQ data op). Nothing from code.bin is written but addresses. Needs capstone and
-the player's code.bin (text at 0x100000).
+or a small number, which decodes as an EQ data op).
+
+A function can also be that `mov r0, r0` alone, running on into the next one. Padding between two functions looks the
+same, so it is a pair only if something reaches it: a `b` or `bl` to it, or a word anywhere in the image holding its
+address (a table's slot, or an address the code loads).
+
+Nothing from code.bin is written but addresses. Needs capstone and the player's code.bin (text at 0x100000).
 """
 import argparse
 import os
@@ -42,6 +47,20 @@ def pool_words(code):
     return pool
 
 
+def reached(code, pool, starts):
+    """Which of starts a b or bl goes to, or a word of the image holds the address of."""
+    words = struct.unpack_from("<%dI" % (len(code) // 4), code)
+    out = starts.intersection(words)
+    for a in range(TEXT, TEXT + TEXT_SIZE, 4):
+        w = words[(a - TEXT) // 4]
+        if a in pool or w >> 28 == 0xF or w & 0x0E000000 != 0x0A000000:   # b and bl (0xF is blx to Thumb)
+            continue
+        t = a + 8 + 4 * ((w & 0xFFFFFF) - ((w & 0x800000) << 1))
+        if t in starts:
+            out.add(t)
+    return out
+
+
 def ends_function(i):
     """An unconditional return or branch: nothing after it runs on."""
     if i.cc not in (A.ARM_CC_AL, A.ARM_CC_INVALID):
@@ -57,7 +76,15 @@ def find(code, kinds):
     pool = pool_words(code)
     starts = sorted(kinds)
     out = []
+    # A veneer is ARM code, so one instruction can run on into it.
+    alone = {a for a, b in zip(starts, starts[1:])
+             if not kinds[a] and kinds[b] in ("", "veneer") and b - a == 4 and TEXT <= a < TEXT + TEXT_SIZE
+             and struct.unpack_from("<I", code, a - TEXT)[0] == NOP}
+    alone = reached(code, pool, alone)
     for a, b in zip(starts, starts[1:]):
+        if a in alone:
+            out.append((a, b))
+            continue
         if kinds[a] or kinds[b] or b - a < 8 or not TEXT <= b - 8 < TEXT + TEXT_SIZE:
             continue
         nop, last = b - 4, b - 8

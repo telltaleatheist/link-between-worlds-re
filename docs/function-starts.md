@@ -29,11 +29,24 @@ is not checked. REA's 158 extra starts all fall inside a declared function (ALBW
 
 armcc places a function that ends by calling another straight before it, and leaves `mov r0, r0` where the branch
 would be: 0x00407880 sets up its arguments and runs on into 0x0040789C, the actor init, with no call (ALBW-218).
-`tools/falls_into.py` finds every such pair: the word before the next start is `mov r0, r0`, and the one before that is
-code that does not end the function. There are **774**, in `shared/falls_into.tsv` and the inventory's `falls_into`
-column. `tools/ref.py` lists the function that runs on into one, and that function's callers, among its callers
-("falls in", "through ..."), so a caller search no longer misses them. REA's own `falls_in_from` is a different case
-(a start right after a call or a data word) and names none of these.
+`tools/falls_into.py` finds every such pair: the word before the next start is `mov r0, r0`, and the one before that
+is code that does not end the function. A function can also be that `mov r0, r0` alone (0x00537F50 into 0x00537F54);
+padding looks the same, so such a one counts only if a `b` or `bl` goes to it or a word of the image holds its
+address. There are **930** pairs, in `shared/falls_into.tsv` and the inventory's `falls_into` column. `tools/ref.py`
+lists the function that runs on into one, and that function's callers, among its callers ("falls in", "through ..."),
+so a caller search no longer misses them. REA's own `falls_in_from` is a different case (a start right after a call or
+a data word) and names none of these.
+
+156 of them are the one instruction (ALBW-417, 2026-12-23), and none of the inventory's rows of one `mov r0, r0` turned
+out to be padding. What reaches each:
+
+| Reached by | Functions |
+|---|---:|
+| only a word holding its address (a table's slot, or an address the code loads) | 99 |
+| a `bl` | 41 |
+| a `b` and a `bl` | 7 |
+| a `bl` and a word | 6 |
+| a `b` | 3 |
 
 A port of the first function alone looks done and leaves out the second: 0x0049F76C calls slot +0x44, then runs on into
 0x0049F790, which calls slot +0x3C. So a row of `docs/ported.tsv` whose function is on the list says "runs on into

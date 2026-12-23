@@ -506,7 +506,25 @@ def _falls_into(c):
     put(T + 0x34, MOV, NOP)                     # runs on into +0x3C, but +0x3C is Thumb
     put(T + 0x3C, 0x47704770)
     kinds = {T: '', T + 0x0C: '', T + 0x14: '', T + 0x1C: '', T + 0x28: '', T + 0x34: '', T + 0x3C: 'thumb', T + 0x40: ''}
+    # Functions of one mov r0, r0: listed only if something reaches them.
+    def bl(at, to):
+        return 0xEB000000 | (((to - at - 8) >> 2) & 0xFFFFFF)
+    put(T + 0x40, BX_LR, NOP, BX_LR)            # +0x44: nothing reaches it, padding
+    put(T + 0x4C, NOP, BX_LR)                   # +0x4C: a bl goes to it
+    put(T + 0x54, NOP, BX_LR)                   # +0x54: a table holds its address
+    put(T + 0x5C, NOP)                          # +0x5C: a bl goes to it, and +0x60 is a veneer
+    put(T + 0x60, 0xE28FC001, 0xE12FFF1C)
+    put(T + 0x68, NOP)                          # +0x68: a bl goes to it, but +0x6C is Thumb
+    put(T + 0x6C, 0x47704770)
+    put(T + 0x80, bl(T + 0x80, T + 0x4C), bl(T + 0x84, T + 0x5C), bl(T + 0x88, T + 0x68), T + 0x54)
+    kinds.update({T + 0x44: '', T + 0x48: '', T + 0x4C: '', T + 0x50: '', T + 0x54: '', T + 0x58: '', T + 0x5C: '',
+                  T + 0x60: 'veneer', T + 0x68: '', T + 0x6C: 'thumb', T + 0x80: ''})
     got = falls_into.find(bytes(code), kinds)
+    alone = [(a, b) for a, b in got if a >= T + 0x40]
+    got = [(a, b) for a, b in got if a < T + 0x40]
+    for a, how in ((0x4C, 'a bl goes to'), (0x54, 'a word holds'), (0x5C, 'runs into a veneer')):
+        c.check((T + a, T + a + 4) in alone, 'one instruction that %s: %s' % (how, [tuple(map(hex, x)) for x in alone]))
+    c.check(len(alone) == 3, 'padding nothing reaches, and one into Thumb code, are not listed: %s' % [tuple(map(hex, x)) for x in alone])
     want = [(T, T + 0x0C), (T + 0x14, T + 0x1C)]
     c.check(got[:2] == want, 'a run-on after code and after a conditional op: %s' % [tuple(map(hex, x)) for x in got])
     c.check(len(got) == 2, 'not after a return and padding, a pool word, a small number, or into Thumb code: %s' % [tuple(map(hex, x)) for x in got])
