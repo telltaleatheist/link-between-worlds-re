@@ -178,6 +178,11 @@ struct WipeNode : UiNode4B9A10 {
     void startOut() override;     // 0x004628B0
     bool outEnded() override;     // 0x00462800
 
+    // 0x00462AA0: brought in from hidden, unless it is in or on its way (told to come in, or shown and to stay so); each part as
+    // long as its animation takes.
+    void bringIn();
+    // 0x00462A34: sent out, as if it had been shown, unless it is gone or told to go; likewise.
+    void sendOut();
     void centerOnLink();   // 0x00462924: the circle's center where Link is on the screen, held within it; nothing with no Link
     void center();         // 0x00462760: the circle back in the middle, and its picture's texture not moved
 

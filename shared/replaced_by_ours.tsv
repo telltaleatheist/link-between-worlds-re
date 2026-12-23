@@ -644,6 +644,7 @@ address	upstream_source	left_out	ours	story
 0034B33C	src/work8/audit_reloc/fix/src/0034B33C.cpp	yes	src/game/app/game_threads.h	ALBW-161
 0034B4F0	src/work7/gpt18/func_0034B4F0.cpp	yes	src/game/common/fader_tasks.cpp	ALBW-334
 0034B510	src/work5/templater/gen/func_0034B510.cpp	yes	src/game/common/fader_tasks.h	ALBW-277
+0034B520	src/work8/lead/matched_1020/0034B520_replace_flags_1128.cpp	yes	src/game/common/fader_tasks.cpp	ALBW-383
 0034B58C	src/work8/sol1/0034B58C.cpp	yes	src/game/common/fader_tasks.cpp	ALBW-334
 0034CC9C	src/work8/lead/matched_1020/0034CC9C_replace_residue_1211.c	yes	src/game/common/follow_view.cpp	ALBW-356
 00351BEC	src/work8/audit_reloc/fix/src/00351BEC.cpp	yes	src/game/common/follow_view.h	ALBW-356
@@ -1038,6 +1039,7 @@ address	upstream_source	left_out	ours	story
 004626DC	src/work8/lead/matched_1020/004626DC.cpp	yes	src/game/common/layout_holder.cpp	ALBW-319
 00462800	src/work8/lead/matched_1020/00462800.cpp	yes	src/game/common/layout_holder.cpp	ALBW-319
 004628B0	src/work8/lead/matched_1020/004628B0.cpp	yes	src/game/common/layout_holder.cpp	ALBW-319
+00462A34	src/work8/sol2/variants/00462A34_10.cpp	yes	src/game/common/layout_holder.cpp	ALBW-383
 00487030	src/work5/templater/gen/func_00487030.cpp	yes	src/game/common/layout_holder.cpp	ALBW-302
 00487AFC	src/work8/lead/matched_1020/00487AFC_replace_drafter_1211.cpp	yes	src/game/common/message_window.cpp	ALBW-308
 00489230	src/work5/templater/gen/func_00489230.cpp	yes	src/game/common/layout_holder.cpp	ALBW-302
@@ -1057,11 +1059,13 @@ address	upstream_source	left_out	ours	story
 0048A218	src/work8/lead/matched_1020/0048A218_replace_prov1.cpp	yes	src/game/sead/file_device.cpp	ALBW-172
 0048A2C4	src/work8/lead/matched_1020/0048A2C4.cpp	yes	src/game/graphics/camera_calc.cpp	ALBW-301
 0048AB38	src/work7/gpt19/func_0048AB38.cpp	yes	src/game/input/pause_menu.cpp	ALBW-273
+0048AC50	src/work7/ds7/hid/ptr1.cpp	no	src/game/graphics/primitive_renderer.h	ALBW-383
 0048AD94	src/work8/H6/func_0048AD94.cpp	yes	src/game/graphics/display.cpp	ALBW-349
 0048AE64	src/work7/gpt19/func_0048AE64.cpp	yes	src/game/graphics/display.cpp	ALBW-352
 0048AE70	src/work7/ds5/func_0048AE70.cpp	yes	src/game/graphics/display.cpp	ALBW-349
 0048AF10	src/work7/ds5/fstal_48af10.cpp	yes	src/game/graphics/display.cpp	ALBW-349
 0048AFA8	src/work7/ds5/fstal_48afa8.cpp	yes	src/game/graphics/display.cpp	ALBW-349
+0048AFEC	src/work8/sol1/0048AFEC.cpp	yes	src/game/graphics/display.cpp	ALBW-383
 0048B5D4	src/work8/lead/matched_1020/0048B5D4_replace_pragma1126.c	yes	src/game/engine/mtx_math.cpp	ALBW-254
 0048B814	src/work8/lead/matched_1020/0048B814.cpp	yes	src/game/sead/resource_mgr.cpp	ALBW-136
 0048B8B8	src/work8/lead/matched_1020/0048B8B8.cpp	yes	src/game/sead/resource_mgr.cpp	ALBW-274
@@ -1084,6 +1088,7 @@ address	upstream_source	left_out	ours	story
 0048C258	src/work8/lead/matched_1020/0048C258_replace_prov1.cpp	yes	src/game/sead/ptr_array.cpp	ALBW-237
 0048C320	src/work8/sol1/0048C320.c	yes	src/game/sead/ptr_array.cpp	ALBW-161
 0048C378	src/work8/lead/matched_1020/0048C378_replace_rauto_1211.c	yes	src/game/sead/ptr_array.cpp	ALBW-104
+0048C55C	src/work7/gpt19/func_0048C55C.cpp	yes	src/game/graphics/primitive_renderer.h	ALBW-383
 0048C590	src/work7/gpt27/func_0048C590.cpp	yes	src/game/sead/file_device.cpp	ALBW-172
 0048C5C0	src/work7/gpt27/func_0048C5C0.cpp	yes	src/game/sead/file_device.cpp	ALBW-172
 0048C7A0	src/work7/gpt19/func_0048C7A0.cpp	yes	src/game/sound/sound_parts.cpp	ALBW-149
@@ -1190,6 +1195,7 @@ address	upstream_source	left_out	ours	story
 00494EAC	src/work7/gpt20/v494EAC_5.cpp	yes	src/game/graphics/camera_calc.cpp	ALBW-366
 00494F50	src/work5/templater/gen/func_00494F50.cpp	yes	src/game/graphics/primitive_renderer.cpp	ALBW-349
 00494F60	src/work8/lead/matched_1020/00494F60.cpp	yes	src/game/graphics/primitive_renderer.cpp	ALBW-141
+00494FFC	src/work7/gpt28/func_00494FFC.cpp	yes	src/game/graphics/primitive_renderer.cpp	ALBW-383
 00495028	src/work5/templater/gen/func_00495028.cpp	yes	src/game/graphics/primitive_renderer.cpp	ALBW-349
 00495030	src/work7/gpt15/variants/0012E744/v0.cpp	no	src/game/graphics/primitive_renderer.cpp	ALBW-141
 00495080	src/work5/templater/gen/func_00495080.cpp	yes	src/game/graphics/primitive_renderer.cpp	ALBW-349

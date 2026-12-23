@@ -250,6 +250,8 @@ public:
     // 0x00130C1C: the fixed commands, the state commands and the viewport's called, then that camera and projection given to the
     // shaders: at `cursor`, or with none in a list of its own. The original is given the two, which are these.
     void drawView(gpu::CommandCursor* cursor);
+    // The finished matrix of the projection the last screen or eye was drawn with (+0x29FC).
+    const float* drawnFinishedProjection();
 
     // The constructor's last part (0x00133378 on): the delegate given to the object the engine singleton keeps at
     // +0x1C, once its type is checked. The tests stand in for it.

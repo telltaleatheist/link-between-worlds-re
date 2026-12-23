@@ -173,6 +173,16 @@ public:
     virtual void setDepthTest(bool on);    // slot +0x14 (0x0048AF10)
     virtual void setDepthWrite(bool on);   // slot +0x18 (0x0048AFA8)
     virtual void setBlend(bool on);        // slot +0x28 (0x0048AE70)
+    // Slot +0x50 (0x0048ADE4): which parts of a pixel are written.
+    virtual void setColorWrite(bool red, bool green, bool blue, bool alpha);
+    // Slot +0x60 (0x0048AFEC): with it on, every bit of the stencil may be written.
+    virtual void setStencilTest(bool on);
+    // Slot +0x64 (0x0048AF54): how a pixel's stencil is compared with `reference`, both cut to `mask`.
+    virtual void setStencilCompare(uint8_t how, uint32_t reference, uint32_t mask);
+    // Slot +0x68 (0x0048AEB8): what becomes of the stencil: the compare failed, the depth test failed, both passed.
+    virtual void setStencilChange(uint8_t failed, uint8_t behind, uint8_t passed);
+    enum Compare : uint8_t { kAlways = 1, kEqual = 2, kNotEqual = 3 };
+    enum Change : uint8_t { kKeep = 0, kReplace = 2 };
     StateBlock block;             // +0x54
     uint32_t mD4 = 0, mD8 = 0, mDC = 0xF0, mE0 = 0x140;
     uint8_t mE4 = 1;

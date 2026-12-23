@@ -422,6 +422,35 @@ void DisplayState::setBlend(bool on) {
     putCommands(0x00561ECC, [&](uint32_t* out) { return blendCommands(block, out, true); });   // 0x00561EB4
 }
 
+// 0x0048ADE4
+void DisplayState::setColorWrite(bool red, bool green, bool blue, bool alpha) {
+    block.m50 = uint8_t(red | green << 1 | blue << 2 | alpha << 3);
+    putCommands(0x00562294, [&](uint32_t* out) { return writeMaskCommands(block, out, true); });   // 0x00562280
+}
+
+// 0x0048AFEC
+void DisplayState::setStencilTest(bool on) {
+    block.m38 = on;
+    block.m39 = on ? 0xFF : 0;
+    putCommands(0x00561E5C, [&](uint32_t* out) { return stencilCommands(block, out, true); });   // 0x00561E28
+}
+
+// 0x0048AF54
+void DisplayState::setStencilCompare(uint8_t how, uint32_t reference, uint32_t mask) {
+    block.m3C = how;
+    block.m40 = reference;
+    block.m44 = mask;
+    putCommands(0x00561E5C, [&](uint32_t* out) { return stencilCommands(block, out, true); });
+}
+
+// 0x0048AEB8
+void DisplayState::setStencilChange(uint8_t failed, uint8_t behind, uint8_t passed) {
+    block.m48 = failed;
+    block.m49 = behind;
+    block.m4A = passed;
+    putCommands(0x00561E5C, [&](uint32_t* out) { return stencilCommands(block, out, true); });
+}
+
 // 0x00600660
 uint32_t bankStart(uint32_t area) { return bankStartWithFlag(area, nn::gx::vramFlag()); }
 

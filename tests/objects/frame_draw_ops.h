@@ -12,12 +12,16 @@
 #include "game/app/app_framework.h"
 #include "game/app/engine_singleton.h"
 #include "game/common/fader_set.h"
+#include "game/common/fader_tasks.h"
+#include "game/common/layout_holder.h"
+#include "game/common/object_00709df8.h"
 #include "game/common/object_0070b800.h"
 #include "game/demo/demo.h"
 #include "game/engine/mtx_math.h"
 #include "game/graphics/display.h"
 #include "game/graphics/gpu_memory.h"
 #include "game/graphics/primitive_renderer.h"
+#include "game/graphics/render_cameras.h"
 #include "game/graphics/render_singleton.h"
 #include "game/graphics/viewport.h"
 #include "game/input/pause_menu.h"
@@ -99,7 +103,7 @@ std::string drawn(const albw::AppFramework& fw, const Screens& screens, const Pi
             if (p.lastMesh == (i < 7 ? &p.meshes[i] : &p.moreMeshes[i - 7]))
                 mesh = hx(i);
         out += ";" + hx(p.m324) + "," +
-               hx(p.texture ? uint32_t(static_cast<const Picture*>(p.texture) - pictures) + 1 : 0) + "," + mesh + "," +
+               (!p.texture ? "0" : p.texture == &pictures[0] ? "1" : p.texture == &pictures[1] ? "2" : "x") + "," + mesh + "," +
                hx(p.commands) + "," + hx(p.start) + "," + floats(p.view, 12) + floats(p.projection, 16) + "," +
                floats(r->modelMtx, 12);
         const uint8_t* const unit = reinterpret_cast<const uint8_t*>(&p.units[1].first.unit);   // but its padding
@@ -218,6 +222,7 @@ bool sceneUi(const std::string& kind, const std::vector<uint32_t>& v, const albw
         case 7: ui->mE10.array.ptrs[0] = nullptr; break;
         case 8: holder = nullptr; break;
         case 9: holder->menu = nullptr; break;
+        case 0xB: display::RenderSingleton::sInstance->drawnCamera = nullptr; break;
         default: EngineSingleton::sInstance = nullptr; break;
         }
         return true;
@@ -258,6 +263,113 @@ bool sceneUi(const std::string& kind, const std::vector<uint32_t>& v, const albw
         return false;
     out = uiDrawn(fw, screens, pictures) + ";" + hx(gDefaultView.m118 != nullptr) + ";" + floats(ui->m169C[0][0], 32) + ";" +
           recordedList(ui->gpuMemory[0]) + ";" + recordedList(ui->gpuMemory[1]);
+    return true;
+}
+
+// What a fader's steps' node's pause listener is told: the flag, and the one before.
+struct PauseTold : sead::PauseEventDelegate {
+    void invoke(sead::MethodTreeNode* n, uint32_t flag_) override {
+        flag = flag_;
+        before = n->pauseFlag;
+    }
+    uint32_t flag = 0xFF, before = 0xFF;
+};
+inline PauseTold gPauseTold;
+
+// The faders' covers and the captured picture; false for an op that is none of these.
+template <class Screens>
+bool covers(const std::string& kind, const std::vector<uint32_t>& v, const albw::display::Viewport& view, const albw::AppFramework& fw,
+            const Screens& screens, const Picture* pictures, std::string& out) {
+    using namespace albw;
+    using sead::PrimitiveRenderer;
+    const auto f = [&](size_t i) { return albw_f32_from_bits(v.at(i)); };
+    if (kind == "fdtask" && v.at(0) == 0x1B8) {
+        alignas(display::RenderViewport) static uint8_t block[sizeof(display::RenderViewport)];   // only its rectangle and posture are read
+        auto& over = *reinterpret_cast<display::RenderViewport*>(block);
+        static_cast<display::Viewport&>(over) = view;
+        sead::TaskRender::sInstance->m1B8 = v.at(1) ? &over : nullptr;
+        return true;
+    }
+    if (kind == "fdorigin") {
+        const display::LookAtCamera c = display::LookAtCamera::atOrigin();
+        out = floats(c.view, 12) + floats(c.eye, 3) + floats(c.target, 3) + floats(c.up, 3);
+        return true;
+    }
+    if (kind == "fdcolor") {
+        display::DisplayState::sInstance->setColorWrite(v.at(0) != 0, v.at(1) != 0, v.at(2) != 0, v.at(3) != 0);
+        out = drawn(fw, screens, pictures) + ";" + hx(display::DisplayState::sInstance->block.m50);
+        return true;
+    }
+    if (kind == "fdpic") {
+        Object70B800::sInstance->capture->capture->images[v.at(0)][v.at(1)] = nullptr;
+        return true;
+    }
+    if (kind == "fdlay") {
+        Object70B800::sInstance->capture->capture->drawOver(v.at(0) != 0, f(1));
+        out = drawn(fw, screens, pictures);
+        return true;
+    }
+    if (kind == "fdtex") {
+        static const sead::PrimitiveTextureBase plain;
+        PrimitiveRenderer::Quad q;
+        for (size_t i = 0; i < 13; ++i)
+            (i < 3 ? q.position[i] : i < 5 ? q.size[i - 3] : i < 9 ? q.color0[i - 5] : q.color1[i - 9]) = f(i + 2);
+        q.turned = uint8_t(v.at(1));
+        const PrimitiveRenderer::PictureRect part = {{f(15), f(16)}, {f(17), f(18)}};
+        PrimitiveRenderer::sInstance->drawTexturedQuad(v[0] ? pictures[v[0] - 1] : plain, q, part);
+        out = drawn(fw, screens, pictures);
+        return true;
+    }
+    if (kind != "fdfade" && kind != "fdleft")
+        return false;
+    auto* const task = static_cast<sead::Task*>(FaderSet::sInstance->tasks[v.at(0)]);
+    auto* const mosaic = dynamic_cast<MosaicFader*>(task);
+    auto* const holder = dynamic_cast<CaptureFader*>(task);
+    auto* const loading = dynamic_cast<LoadingFader*>(task);
+    auto* const wipe = dynamic_cast<TaskCircleWipeLayout*>(task);
+    auto* const icon = dynamic_cast<LoadingFaderLayout*>(task);
+    if (kind == "fdleft") {
+        const Object00709DF8* const world = Object00709DF8::sInstance;
+        out = "-";
+        if (const UiNode* const n = wipe ? static_cast<const UiNode*>(wipe->layout) : icon ? icon->layout : nullptr)
+            out = hx(uint8_t(n->state)) + "," + hx(uint8_t(n->next));
+        if (wipe && wipe->layout)
+            out += "," + floats(&wipe->layout->inFrames, 1) + floats(&wipe->layout->shownFrames, 1) + floats(&wipe->layout->outFrames, 1);
+        if (loading)
+            out = hx(uint8_t(loading->state.current)) + "," + hx(loading->state.count) + "," + hx(task->prepareNode.pauseFlag) + "," +
+                  (world ? hx(world->m66) : "-") + "," + hx(gPauseTold.flag) + "," + hx(gPauseTold.before);
+        return true;
+    }
+    ScreenCapture* const capture = mosaic ? mosaic->capture : holder ? holder->capture : nullptr;
+    switch (v.at(1)) {
+    case 0:
+        if (mosaic) mosaic->capture = nullptr;
+        if (holder) holder->capture = nullptr;
+        if (wipe) wipe->layout = nullptr;
+        if (icon) icon->layout = nullptr;
+        break;
+    case 0xC:
+        for (size_t i = 0; i < 4; ++i)
+            dynamic_cast<SimpleFader&>(*task).color[i] = f(i + 2);
+        break;
+    case 0xD:
+        gPauseTold = PauseTold();
+        task->prepareNode.pauseEventDelegate = &gPauseTold;
+        break;
+    case 0x1D4: task->m1D4 = int32_t(v.at(2)); break;
+    case 0x214: loading->state.current = int8_t(v.at(2)); break;
+    case 0x50: capture->state.current = int8_t(v.at(2)); break;
+    case 0x80: {
+        const ScreenCapture& from = *Object70B800::sInstance->capture->capture;
+        std::memcpy(capture->images, from.images, sizeof from.images);
+        capture->mode = from.mode;
+        break;
+    }
+    case 0x90: mosaic->capture->m90 = uint8_t(v.at(2)); break;
+    case 0x91: mosaic->capture->m91 = int8_t(v.at(2)); break;
+    case 0x92: mosaic->capture->m92 = uint8_t(v.at(2)); break;
+    default: mosaic->capture->m94 = uint8_t(v.at(2)); break;
+    }
     return true;
 }
 
@@ -362,7 +474,7 @@ bool opening(const std::string& kind, const std::vector<uint32_t>& v, albw::AppF
     PrimitiveRenderer*& r = PrimitiveRenderer::sInstance;
     albw::FaderSet*& faders = albw::FaderSet::sInstance;
     const auto f = [&](size_t i) { return albw_f32_from_bits(v.at(i)); };
-    if (top(kind, v, fw, screens, pictures, out))
+    if (covers(kind, v, view, fw, screens, pictures, out) || top(kind, v, fw, screens, pictures, out))
         return true;
     if (kind == "fdsrt") {
         const float scale[3] = {f(0), f(1), f(2)}, turn[3] = {f(3), f(4), f(5)}, move[3] = {f(6), f(7), f(8)};

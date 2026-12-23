@@ -6,7 +6,13 @@
 #include "game/common/fader_set.h"
 #include "game/common/layout_holder.h"
 #include "game/common/not_ported.h"
+#include "game/common/object_00709df8.h"
+#include "game/common/world_objects.h"
+#include "game/engine/mtx_math.h"
+#include "game/engine/vec_leaves.h"
 #include "game/graphics/primitive_renderer.h"
+#include "game/graphics/render_cameras.h"
+#include "game/graphics/render_singleton.h"
 #include "game/graphics/viewport.h"
 #include "game/sead/heap.h"
 #include "game/sead/safe_string.h"
@@ -237,26 +243,195 @@ void CaptureFader::frameEnded() { notPorted(0x00323A64); }
 void CaptureFader::onCount() { notPorted(0x003BC2A8); }
 void CaptureFader::onStep(const int32_t&) { notPorted(0x003BBBD4); }
 
-void TaskCircleWipe::drawCover(const ScreenDraw&) { notPorted(0x0037A9E8); }
-void BootLoadFader::drawCover(const ScreenDraw&) { notPorted(0x0034B520); }
-void SimpleFader::drawCover(const ScreenDraw&) { notPorted(0x003C2184); }
-void MosaicFader::drawCover(const ScreenDraw&) { notPorted(0x003AEF7C); }
-void CaptureFader::drawCover(const ScreenDraw&) { notPorted(0x003BC218); }
 void LoadingFaderBattleOut::drawCover(const ScreenDraw&) { notPorted(0x003BC77C); }
-void LoadingFader::drawCover(const ScreenDraw&) { notPorted(0x003AA330); }
-void TaskCircleWipeLayout::drawCover(const ScreenDraw&) { notPorted(0x003BC9B4); }
-void LoadingFaderLayout::drawCover(const ScreenDraw&) { notPorted(0x003A0464); }
+
+namespace {
+
+// 0x00539418: one quad of `color` over all of the viewport.
+void coverWith(const display::Viewport& viewport, const float color[4]) {
+    sead::PrimitiveRenderer* const r = sead::PrimitiveRenderer::sInstance;   // 0x00715190
+    sead::PrimitiveRenderer::begin(r);
+    r->drawQuad(sead::PrimitiveRenderer::quadOver(viewport, color));
+    sead::PrimitiveRenderer::end(r);
+}
+
+// How opaque a cover is: twice as far as the fade is, 1 from the middle on, and for a NaN.
+float twiceAsFar(float amount) {
+    const float twice = amount * 2.0f;
+    return albw_fcmp_hs(twice, 1.0f) ? 1.0f : twice;
+}
+
+void coverBlack(const display::Viewport& viewport, float alpha) {
+    const float color[4] = {0.0f, 0.0f, 0.0f, alpha};
+    coverWith(viewport, color);
+}
+
+void coverPale(const display::Viewport& viewport, float alpha) {
+    const float color[4] = {0.9f, 0.91f, 0.9f, alpha};   // 0x3F666666, 0x3F68F5C3
+    coverWith(viewport, color);
+}
+
+// Whether a fader's picture of the screen is there to be drawn (the capture's state 2).
+bool pictureReady(const ScreenCapture* capture, uint32_t reader) {
+    if (!capture)   // FIX (A)
+        originalFaults(reader, "a fader with no screen capture: its state read through null");
+    return capture->state.current == 2;
+}
+
+}  // namespace
+
+// 0x0034B520
+void BootLoadFader::drawCover(const ScreenDraw& arg) {
+    renderState.writeCommands();   // 0x0057EAC0
+    coverBlack(*arg.viewport, twiceAsFar(m1E4));
+}
+
+// 0x003C2184
+void SimpleFader::drawCover(const ScreenDraw& arg) {
+    display::RenderStateObject().writeCommands();   // 0x00491260, 0x0057EAC0
+    const float shown[4] = {color[0], color[1], color[2], twiceAsFar(m1E4)};
+    coverWith(*arg.viewport, shown);
+}
+
+// 0x0037A9E8. The ball is in the world, one above where Link stands, 15 across from its middle when nothing is covered. It is
+// drawn into the stencil alone; the black then goes over every pixel it did not touch. FIX (A): with no Link or no world drawn
+// the original reads through null.
+void TaskCircleWipe::drawCover(const ScreenDraw& arg) {
+    if (albw_f32_bits(m1E4) == 0x3F800000 || arg.screen == 2)
+        return coverBlack(*arg.viewport, m1E4);
+    using State = display::DisplayState;
+    State& d = *State::sInstance;   // 0x00715160
+    sead::PrimitiveRenderer* const r = sead::PrimitiveRenderer::sInstance;   // 0x00715190
+    const float closed = twiceAsFar(m1E4);
+    d.setStencilTest(true);
+    d.setDepthTest(false);
+    d.setDepthWrite(false);
+    d.setColorWrite(false, false, false, false);
+    const Object0070FB60* const link = Object0070FB60::sInstance;
+    if (!link)
+        originalFaults(0x0037AAB0, "no Link for the circle to close on: his place read through null");
+    if (!link->m1C)
+        originalFaults(0x0037AAB4, "Link with no place: read through null");
+    const float at[3] = {link->m1C->m00, link->m1C->m04 + 1.0f, link->m1C->m08};
+    d.setStencilCompare(State::kAlways, 0x80, 0x80);
+    d.setStencilChange(State::kKeep, State::kReplace, State::kReplace);
+    float model[12];
+    mtx34_identity(model);                              // 0x0011593C
+    scale_twelve_floats(reinterpret_cast<uint8_t*>(model), (1.0f - closed) * 15.0f);   // 0x00491AFC
+    model[3] = at[0];
+    model[7] = at[1];
+    model[11] = at[2];
+    r->setModel(model);
+    display::RenderSingleton* const world = display::RenderSingleton::sInstance;   // 0x0070B960
+    if (!world)
+        originalFaults(0x0037AB44, "no render singleton: the world's projection read through null");
+    sead::PrimitiveRenderer::setProjection(r, world->drawnFinishedProjection());
+    if (!world->drawnCamera)
+        originalFaults(0x001151EC, "no camera the world was drawn with: its view read through null");
+    sead::PrimitiveRenderer::setCamera(r, *world->drawnCamera);
+    const float white[4] = {1.0f, 1.0f, 1.0f, 1.0f};
+    sead::PrimitiveRenderer::begin(r);
+    r->drawBall(white, white);
+    sead::PrimitiveRenderer::end(r);
+
+    d.setColorWrite(true, true, true, true);
+    display::OrthoProjection projection;   // 0x004928E8: one by one
+    const display::LookAtCamera camera = display::LookAtCamera::atOrigin();
+    sead::PrimitiveRenderer::setProjection(r, projection);
+    sead::PrimitiveRenderer::setCamera(r, camera);
+    static const float kIdentity[12] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};   // 0x007A96F0
+    r->setModel(kIdentity);
+    d.setStencilCompare(State::kNotEqual, 0x80, 0x80);
+    d.setStencilChange(State::kKeep, State::kKeep, State::kKeep);
+    const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+    sead::PrimitiveRenderer::Quad all;
+    all.size[0] = all.size[1] = 1.0f;
+    sead::PrimitiveRenderer::begin(r);
+    r->drawQuad(all.setColor(black, black));
+    sead::PrimitiveRenderer::end(r);
+    d.setDepthTest(true);
+    d.setDepthWrite(true);
+    d.setStencilTest(false);
+}
+
+// 0x003AEF7C
+void MosaicFader::drawCover(const ScreenDraw& arg) {
+    float alpha = twiceAsFar(m1E4);
+    if (arg.screen != 2 && m1D4 != 0 && pictureReady(capture, 0x003AEFC4)) {
+        alpha = 1.0f;
+        const bool whole = capture->m90 != capture->m92;
+        if (!whole && m1E9 == 3)
+            alpha = float(capture->m91) / 8.0f;
+        if (whole || m1E9 == 3 || capture->m91 != 0)
+            return capture->drawOver(arg.screen == 0, alpha);   // 0x00532CC0
+    }
+    if (!capture)   // FIX (A)
+        originalFaults(0x003AF048, "a mosaic fader with no capture: the color of its cover read through null");
+    capture->m94 != 0 ? coverBlack(*arg.viewport, alpha) : coverPale(*arg.viewport, alpha);
+}
+
+// 0x003BC218
+void CaptureFader::drawCover(const ScreenDraw& arg) {
+    if (arg.screen == 2)
+        coverBlack(*arg.viewport, twiceAsFar(m1E4));
+    else if (m1D4 != 0 && pictureReady(capture, 0x003BC23C))
+        notPorted(0x003BB8EC);   // its picture, on a model of its own
+}
+
+// 0x003AA330
+void LoadingFader::drawCover(const ScreenDraw& arg) {
+    if (m1E9 == 3 || arg.screen == 2) {
+        renderState.writeCommands();   // 0x0057EAC0
+        coverBlack(*arg.viewport, twiceAsFar(m1E4));
+    } else if (m1D4 > 0 && pictureReady(capture, 0x003AA368)) {
+        notPorted(arg.screen == 0 ? 0x00169A80 : 0x003BB8EC);   // its picture, on models that move (0x003AA37C to 0x003AA3E0)
+    }
+    if (state.current == WipeOpen)
+        return;
+    if (m1E9 == 2) {
+        prepareNode.setPauseFlag(1);
+        if (Object00709DF8* const world = Object00709DF8::sInstance)
+            world->m66 = 1;
+    }
+    if (covers())   // slot +0x64
+        state.executeState(0x003AA4F0);
+}
+
+// 0x003BC9B4
+void TaskCircleWipeLayout::drawCover(const ScreenDraw& arg) {
+    if (arg.screen == 2) {
+        float alpha = m1E4 * 2.0f;
+        if (alpha < 0.0f)   // a NaN stays one
+            alpha = 0.0f;
+        else if (alpha > 1.0f)
+            alpha = 1.0f;
+        coverBlack(*arg.viewport, alpha);
+    } else if (layout && m1E9 == 1) {
+        layout->bringIn();
+    } else if (layout && m1E9 == 3) {
+        layout->sendOut();
+    }
+}
+
+// 0x003A0464. FIX (A): a fader there was no room to make an icon for reads it through null.
+void LoadingFaderLayout::drawCover(const ScreenDraw& arg) {
+    renderState.writeCommands();   // 0x0057EAC0
+    coverPale(*arg.viewport, twiceAsFar(m1E4));
+    const bool covered = covers();   // slot +0x64
+    if (!layout)
+        originalFaults(0x003A04D4, "a loading fader with no icon");
+    if (covered) {
+        if (layout->state == UiNode::kHidden && layout->next == UiNode::kHidden)
+            layout->next = UiNode::kIn;
+    } else if (layout->state == UiNode::kShown && layout->next == UiNode::kShown) {
+        layout->leave();   // 0x0012C718
+    }
+}
 
 // 0x00323BFC
 void LoadingFaderSteps::drawCover(const ScreenDraw& arg) {
     renderState.writeCommands();   // 0x0057EAC0
-    const float twice = m1E4 * 2.0f;
-    const float color[4] = {0.0f, 0.0f, 0.0f, albw_fcmp_hs(twice, 1.0f) ? 1.0f : twice};
-    // 0x00539418: one quad over the viewport
-    sead::PrimitiveRenderer* const r = sead::PrimitiveRenderer::sInstance;   // 0x00715190
-    sead::PrimitiveRenderer::begin(r);
-    r->drawQuad(sead::PrimitiveRenderer::quadOver(*arg.viewport, color));
-    sead::PrimitiveRenderer::end(r);
+    coverBlack(*arg.viewport, twiceAsFar(m1E4));
     if (arg.screen != 2) {
         if (!Object70B800::sInstance)   // FIX (A)
             originalFaults(0x001150C0, "no game UI to draw the loading icon");

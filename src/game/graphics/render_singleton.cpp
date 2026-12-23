@@ -302,12 +302,16 @@ void RenderSingleton::chooseEye(int screen, uint32_t layer) {
     }
 }
 
-// 0x00130C1C
-void RenderSingleton::drawView(gpu::CommandCursor* cursor) {
+// 0x0057D5C4 on the projection chosen.
+const float* RenderSingleton::drawnFinishedProjection() {
     if (!drawnProjection)   // FIX (A): a screen that chooses no eye, before any was chosen
         originalFaults(0x0057D5CC, "no projection to draw with: whether it is to be made read through null");
-    const float* const projection =   // 0x0057D5C4, the callers'
-        drawnProjection == &frustum ? frustum.finishedMatrix() : drawnSet->usedFinishedProjection();
+    return drawnProjection == &frustum ? frustum.finishedMatrix() : drawnSet->usedFinishedProjection();
+}
+
+// 0x00130C1C
+void RenderSingleton::drawView(gpu::CommandCursor* cursor) {
+    const float* const projection = drawnFinishedProjection();   // the callers'
     gpu::CommandCursor own;
     const bool alone = !cursor;
     if (alone) {

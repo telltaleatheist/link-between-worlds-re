@@ -40,15 +40,35 @@ struct PrimitiveMesh {
     float* colorRates = nullptr;  // +0x7A8: one for each vertex
 };
 
-// What a textured shape reads of its picture (sead's texture for this GPU), by the slot.
-class PrimitiveTexture {
+// A picture as the renderer's callers give it: of any class (its class's id 0x00727714).
+class PrimitiveTextureBase {
 public:
-    virtual ~PrimitiveTexture() = default;
+    virtual ~PrimitiveTextureBase() = default;
+};
+
+// What a textured shape reads of its picture, by the slot (vtable 0x006F4FBC, 0x0048AC50; its class's id 0x007275A4).
+class PrimitiveTexture : public PrimitiveTextureBase {
+public:
     virtual uint16_t width() const = 0;     // +0x10
     virtual uint16_t height() const = 0;    // +0x14
     virtual uint32_t address() const = 0;   // +0x18: physical
     virtual uint8_t format() const = 0;     // +0x1C
     virtual uint8_t lastLevel() const = 0;  // +0x20
+};
+
+// A picture given by where its pixels are (vtable 0x006F5134, 0x14 bytes; 0x0048C55C: 1 by 1, no address).
+class PrimitiveTextureDirect : public PrimitiveTexture {
+public:
+    uint16_t width() const override { return uint16_t(w); }       // 0x0057DDD0
+    uint16_t height() const override { return uint16_t(h); }      // 0x0057DDD8
+    uint32_t address() const override { return physical; }        // 0x0057DCC4
+    uint8_t format() const override { return m10; }               // 0x0057DCB4
+    uint8_t lastLevel() const override { return m11; }            // 0x0057DCBC
+
+    uint32_t w = 1, h = 1;    // +0x04
+    uint32_t physical = 0;    // +0x0C
+    uint8_t m10 = 0;          // +0x10
+    uint8_t m11 = 0;          // +0x11
 };
 
 class PrimitiveRendererCTR {
@@ -79,6 +99,12 @@ public:
     virtual void end();
     // Slot +0x18 (0x00496A28): the quad drawn with the model matrix `model`, its two colors the shader's.
     virtual void drawQuad(const float model[12], const float color0[4], const float color1[4]);
+    // Slot +0x1C (0x00496ABC): the quad with a picture on it, from `from` on and `size` of it (1 all). A picture of
+    // another class counts as none.
+    virtual void drawTexturedQuad(const float model[12], const PrimitiveTextureBase& picture, const float color0[4],
+                                  const float color1[4], const float from[2], const float size[2]);
+    // Slot +0x34 (0x00496F50): the finer ball.
+    virtual void drawBall(const float model[12], const float color0[4], const float color1[4]);
 
     // What a shape is drawn with (+0x324).
     enum Kind : uint8_t { kPlain, kTextured, kLines, kNone };
@@ -112,11 +138,15 @@ public:
     float view[12] = {};                   // +0x4884
     float projection[16] = {};             // +0x48B4
 
+    void setProjection(const float finished[16]);
+
 private:
     // Up to `words` commands at +0x487C; `wrote` moves it past them.
     uint32_t* space(uint32_t words, uint32_t pc) const;
     void wrote(uint32_t words) { commands += 4 * words; }
     void forgetMesh(uint32_t pc);
+    // The model matrix and the two colors given to the shapes' shader.
+    void writeShape(const float model[12], const float color0[4], const float color1[4], uint32_t pc);
     void writeShader(const Pass& pass, const nn::gr::BindSymbol* symbols, uint32_t pc);
     // The meshes' part of slot 0 (0x00497378 to 0x004978B8): each mesh's arrays made in `heap` (the current heap when
     // null) and filled from its table, and the four index lists of the outlines (docs/render-task.md).
@@ -170,11 +200,22 @@ public:
     // The renderer's calls into its implementation. FIX (A): with no renderer or implementation the original reads
     // through null.
     static void setProjection(PrimitiveRenderer* r, albw::display::OrthoProjection& projection);   // 0x00494F50
+    static void setProjection(PrimitiveRenderer* r, const float finished[16]);   // the same with another kind's finished matrix
     static void setCamera(PrimitiveRenderer* r, const albw::display::Camera& camera);              // 0x004952C0
     static void begin(PrimitiveRenderer* r);                                                       // 0x00495090
     static void end(PrimitiveRenderer* r);                                                         // 0x00495080
     void setModel(const float m[12]);   // 0x00495028
+
+    // Where a quad is, with its size (inlined in 0x00495130 and 0x004951F0).
+    void placeOf(const Quad& quad, float model[12]) const;
     void drawQuad(const Quad& quad);    // 0x00495130
+    // The part of a picture a quad shows, 1 all of it.
+    struct PictureRect {
+        float from[2];   // +0x00
+        float size[2];   // +0x08
+    };
+    void drawTexturedQuad(const PrimitiveTextureBase& picture, const Quad& quad, const PictureRect& rect);   // 0x004951F0
+    void drawBall(const float color0[4], const float color1[4]);   // 0x00494FFC
 
     PrimitiveRenderer(Heap* heap, uint32_t address3ds);
     PrimitiveRenderer(const PrimitiveRenderer&) = delete;

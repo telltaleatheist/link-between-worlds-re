@@ -56,11 +56,22 @@ and the display state's.
                          The answer of both is the interface's, with its cameras' matrices and its two recorded lists
   'fdgone k'             made null: 0 and 1 the interface's recorded lists, 2 its capture's node, 3 that node's capture, 4 the render
                          singleton, 5 its top cameras, 6 the render task, 7 the first node listed, 8 the pause menu's holder, 9 its
-                         menu, a the engine singleton
+                         menu, a the engine singleton, b the camera the world was drawn with
   'fdmset k v'           the pause menu: 0 up or not (+0x1F0), 1 its input's +0x28, 2 no page shown, 3 the default view given a
                          target or none, 4 the target it takes (0x00716698)
   'fdeye e x p'          the scene's camera for the eye e put to one side: the last word of its view's first row, and of its projection's
   'fdnodes n i j'         the interface's list made another of n nodes, each the i'th from its end and the last one the j'th
+  'fdtask 1b8 v'         the viewport the render task draws over: the test's as it is, or none
+  'fdfade i at v'        the set's i'th fader: its +0x1D4, its capture's state (50) or byte at 90, 91, 92 or 94, its state's number (214);
+                         80: its capture given the interface's pictures and their mode; 0: its capture or node made null; c: its color; d: its steps' node
+                         given a pause listener
+  'fdleft i'             what a cover changed of the fader: its node's state and lengths, or its own state, its steps' node's pause and
+                         the byte +0x66 of the object at 0x00709DF8, then what the listener was told: the flag and the one before
+  'fdlay l a'            0x00532CC0 on the interface's capture for the left eye or the right one, a its strength; 'fdpic s e' a picture
+                         of it made null
+  'fdcolor r g b a'      the display state's slot +0x50 (0x0048ADE4), each 0 or 1; the four as it keeps them last
+  'fdtex p t w*13 w*4'   0x004951F0 with picture p (0: of another class) on 'fdquad's quad, then where in it and how much
+  'fdorigin'             the camera 0x0048B2A8 makes
   'fdsrt w*9'            0x00491D78 alone for a scale, a turn and a place; the answer is the matrix
 """
 import struct
@@ -72,8 +83,9 @@ OPS = ('fdblock', 'fdset', 'fdput', 'fddraw', 'fdlayer', 'fdclear', 'fdfill', 'f
        'fdui', 'fdnone', 'fdview', 'fdtint', 'fdopen', 'fdcovers', 'fdbegin', 'fdend', 'fdquad', 'fdkind', 'fdmesh',
        'fdfresh', 'fdconst', 'fdsrt', 'fdclean', 'fdnohome', 'fdcam', 'fdlist', 'fdtask', 'fdask', 'fddemo', 'fdeyes', 'fdtop', 'fdone',
        'fdicon', 'fdslot', 'fdends', 'fdopen34', 'fdlines', 'fdkeep', 'fdscene', 'fdmenu', 'fdgone', 'fdmset',
-       'fdnodes', 'fdeye')
+       'fdnodes', 'fdeye', 'fdfade', 'fdleft', 'fdlay', 'fdpic', 'fdtex', 'fdorigin', 'fdcolor')
 TASK_RENDER, DEMO, RENDER = 0x00712F70, 0x0070A210, 0x0070B960
+WORLD = 0x00709DF8
 PAUSE, ENGINE, DEFAULT_TARGET, TARGET_GIVEN = 0x0070BD68, 0x00712468, 0x0079DBA0 + 0x118, 0x00716698
 PRIM, DISPLAY, TARGET, UI, FADERS = 0x00715190, 0x00715160, 0x00715148, 0x0070B800, 0x00712450
 VECTORS = 0x005A8AD0   # the static initializer of sead's colors and four-float vectors
@@ -83,6 +95,7 @@ SELECT_BLOCK, SLOT, LAYER, CLEAR, FILL, COPY, CALL_TREE = \
     0x005FF418, 0x00323180, 0x00496358, 0x003CB588, 0x003CB5F0, 0x004964F8, 0x00490B60
 COLOR = arm_original.HEAP + 0x1D0000
 VIEW, ARG, TASK, STUBS, PICTURES = COLOR + 0x100, COLOR + 0x140, COLOR + 0x200, COLOR + 0x600, COLOR + 0x700
+LISTENER = PICTURES + 0x90
 NODES = COLOR + 0xD00   # past 'fdeyes', up to 0x60 of them
 PICTURE = ((0x40, 0x20, 0x18001000, 3, 0), (0x100, 0x80, 0x18012340, 0xC, 4))   # width, height, address, format, last level
 TREES = (0x110, 0x394, 0x250)
@@ -118,9 +131,9 @@ class FrameDrawOps:
         if p:
             at, last = u(CURSOR), u(p + 0x4878)
             over = u(p + 0x487C) - at
-            out += ';%s;%x,%x,%s,%x,%x,%s,%s' % (
+            out += ';%s;%x,%s,%s,%x,%x,%s,%s' % (
                 o.o.read(at, over).hex() if 0 < over < 0x4000 else '-', o.u8(p + 0x324),
-                (u(p + 0x328) - PICTURES) // 0x40 + 1 if u(p + 0x328) else 0,
+                {0: '0', PICTURES: '1', PICTURES + 0x40: '2'}.get(u(p + 0x328), 'x'),
                 '%x' % MESHES.index(last - p) if last else '-', u(p + 0x487C), u(p + 0x4880),
                 o.o.read(p + 0x4884, 0x70).hex(), o.o.read(r + 0x24, 0x30).hex())
             out += ',' + o.o.read(p + 0x154, 0xD).hex() + o.o.read(p + 0x164, 0xA).hex()
@@ -187,7 +200,7 @@ class FrameDrawOps:
         if kind == 'fdgone':
             places = {0: lambda: ui + 0x1824, 1: lambda: ui + 0x1828, 2: lambda: ui + 0x1434, 3: lambda: u(ui + 0x1434) + 0x74,
                       4: lambda: RENDER, 5: lambda: u(RENDER) + 0x28D0, 6: lambda: TASK_RENDER, 7: lambda: u(ui + 0xE18), 8: lambda: PAUSE,
-                      9: lambda: u(PAUSE) + 0x10, 0xA: lambda: ENGINE}
+                      9: lambda: u(PAUSE) + 0x10, 0xA: lambda: ENGINE, 0xB: lambda: u(RENDER) + 0x29F8}
             o.put(places[v[0]](), 0)
             return '-'
         if kind == 'fdmset':
@@ -305,10 +318,79 @@ class FrameDrawOps:
             return self.scene_ui(kind, v)
         return '-'
 
+    def pictures(self):
+        o = self.o
+        stubs = b''.join(struct.pack('<2I', 0xE5900004 + 4 * i, 0xE12FFF1E) for i in range(5))   # ldr r0, [r0, ..]; bx lr
+        ours = STUBS + 0x40 + 8 * 5   # mov r0, #1; bx lr: of this GPU's class
+        o.o.write(STUBS, struct.pack('<4I', ours, 0, 0, 0) + struct.pack('<5I', *(STUBS + 0x40 + 8 * i for i in range(5))))
+        o.o.write(STUBS + 0x40, stubs + struct.pack('<4I', 0xE3A00001, 0xE12FFF1E, 0xE3A00000, 0xE12FFF1E))   # then 0: of another
+        for i, p in enumerate(PICTURE):
+            o.o.write(PICTURES + 0x40 * i, struct.pack('<6I', STUBS, *p))
+
+    def covers(self, kind, v):
+        """The faders' covers and the captured picture; None for an op that is none of these."""
+        o, u = self.o, self.o.u32
+        if kind == 'fdtask' and v[0] == 0x1B8:
+            o.put(u(TASK_RENDER) + 0x1B8, VIEW if v[1] else 0)
+            return '-'
+        if kind == 'fdorigin':
+            o.call(0x0048B2A8, [ARG])
+            return o.o.read(ARG + 4, 0x54).hex()
+        capture = lambda: u(u(u(UI) + 0x1434) + 0x74)
+        if kind == 'fdpic':
+            o.put(capture() + 0x70 + 8 * v[0] + 4 * v[1], 0)
+            return '-'
+        if kind in ('fdlay', 'fdtex', 'fdcolor'):
+            o.call(VECTORS, [])
+            o.gfx.direct = True
+            if kind == 'fdcolor':
+                o.call(0x0048ADE4, [u(DISPLAY)] + v)
+            elif kind == 'fdlay':
+                o.call(0x00532CC0, [capture(), v[0]], v[1:])
+            else:
+                self.pictures()
+                o.put(PICTURES - 0x20, PICTURES - 0x18), o.put(PICTURES - 0x18, STUBS + 0x40 + 8 * 6)
+                o.o.write(ARG, struct.pack('<14I', *v[2:15], v[1]) + bytes(8) + struct.pack('<4I', *v[15:]))
+                o.call(0x004951F0, [u(PRIM), PICTURES + 0x40 * (v[0] - 1) if v[0] else PICTURES - 0x20, ARG, ARG + 0x40])
+            o.gfx.direct = False
+            return self.drawn() + (';%x' % o.u8(u(DISPLAY) + 0x54 + 0x50) if kind == 'fdcolor' else '')
+        if kind not in ('fdfade', 'fdleft'):
+            return None
+        task = u(u(FADERS) + 0x10 + 4 * v[0])
+        part = u(task + 0x1EC)
+        if kind == 'fdleft':
+            if v[0] == 4:
+                world = u(WORLD)
+                told = u(task + 0x134 + 0x48)
+                return '%x,%x,%x,%s,%x,%x' % (o.u8(task + 0x214), u(task + 0x210), u(task + 0x134 + 0x44), '%x' % o.u8(world + 0x66) if world else '-',
+                                              *((u(told + 4), u(told + 8)) if told else (0xFF, 0xFF)))
+            if v[0] not in (2, 3) or not part:
+                return '-'
+            return '%x,%x' % (o.u8(part + 0xD), o.u8(part + 0xE)) + (',' + o.o.read(part + 0x84, 12).hex() if v[0] == 2 else '')
+        at, w = v[1], v[2:]
+        if at == 0:
+            o.put(task + 0x1EC, 0)
+        elif at == 0xC:
+            o.o.write(task + 0x1EC, struct.pack('<4I', *w))
+        elif at == 0xD:   # str r2, [r0, #4]; ldr r3, [r1, #0x44]; str r3, [r0, #8]; bx lr
+            o.o.write(LISTENER, struct.pack('<9I', LISTENER + 12, 0xFF, 0xFF, LISTENER + 0x14, 0, 0xE5802004, 0xE5913044, 0xE5803008, 0xE12FFF1E))
+            o.put(task + 0x134 + 0x48, LISTENER)
+        elif at == 0x1D4:
+            o.put(task + at, w[0])
+        elif at == 0x214:
+            o.o.write(task + at, bytes(w))
+        elif at == 0x80:
+            o.o.write(part + 0x70, o.o.read(capture() + 0x70, 0x11))
+        else:
+            o.o.write(part + at, bytes(w))
+        return '-'
+
     def opening(self, kind, v):
         o, u = self.o, self.o.u32
         r = u(PRIM)
-        got = self.top(kind, v)
+        got = self.covers(kind, v)
+        if got is None:
+            got = self.top(kind, v)
         if got is not None:
             return got, [], False
         if kind == 'fdsrt':
@@ -350,11 +432,7 @@ class FrameDrawOps:
                 o.o.write(ARG, struct.pack('<14I', *v[1:14], v[0]))
                 o.call(0x00495130, [r, ARG])
             elif kind == 'fdkind':
-                stubs = b''.join(struct.pack('<2I', 0xE5900004 + 4 * i, 0xE12FFF1E) for i in range(5))   # ldr r0, [r0, ..]; bx lr
-                o.o.write(STUBS, struct.pack('<4I', 0, 0, 0, 0) + struct.pack('<5I', *(STUBS + 0x40 + 8 * i for i in range(5))))
-                o.o.write(STUBS + 0x40, stubs)
-                for i, p in enumerate(PICTURE):
-                    o.o.write(PICTURES + 0x40 * i, struct.pack('<6I', STUBS, *p))
+                self.pictures()
                 o.call(0x004979CC, [u(r + 0x20), v[0], PICTURES + 0x40 * (v[1] - 1) if v[1] else 0])
             else:
                 m = u(r + 0x20) + MESHES[v[0]]

@@ -178,6 +178,18 @@ LookAtCamera::LookAtCamera(const OrthoProjection& ortho) {
     vec3_normalize(up);   // 0x00115DC8
 }
 
+// 0x0048B2A8
+LookAtCamera LookAtCamera::atOrigin() {
+    LookAtCamera c;
+    c.eye[0] = c.eye[1] = 0.0f;
+    c.eye[2] = 1.0f;
+    c.target[0] = c.target[1] = c.target[2] = 0.0f;
+    c.up[0] = c.up[2] = 0.0f;
+    c.up[1] = 1.0f;
+    vec3_normalize(c.up);   // 0x00115DC8
+    return c;
+}
+
 // 0x00493EE0
 void DirectProjection::set(const float m[16], uint32_t pivot) {
     std::memcpy(matrix, m, sizeof matrix);   // 0x00115224

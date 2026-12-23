@@ -107,6 +107,8 @@ struct LookAtCamera : Camera {
     // 0x0048B130: in the middle of what `ortho` shows, at its near distance and looking one further, up +y. Its matrix
     // is left the identity.
     explicit LookAtCamera(const OrthoProjection& ortho);
+    // 0x0048B2A8: one from the origin, looking at it, up +y. Its matrix is left the identity.
+    static LookAtCamera atOrigin();
     // Slot +0x10 (0x0057DAC0): the view matrix from the eye, target and up into `out`; nothing when the eye and the
     // target are equal.
     void updateMatrix(float out[12]) const;

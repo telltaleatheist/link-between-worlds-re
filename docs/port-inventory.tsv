@@ -2549,7 +2549,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0014A3D8	52	honest	src/work8/nm1/func_0014A3D8.cpp	unknown	no evidence				layout		
 0014A40C	428	unmatched		unknown	no evidence	src/game/common/fader_set.cpp FaderSet::draw	startup_frame_opening				
 0014A5B8	28	honest	src/work7/gpt15/variants/0014A5B8/v0.cpp	unknown	no evidence	src/game/sead/task_scene.cpp sead::TaskRender::slot58	startup_render_calc		layout		
-0014A5D4	208	unmatched		unknown	no evidence						
+0014A5D4	208	unmatched		unknown	no evidence	src/game/common/fader_set.cpp FaderSet::openCovers	startup_scene_ui				
 0014A6A4	104	honest	src/work7/ds1/func_0014A6A4.cpp	unknown	no evidence	src/game/app/engine_singleton.cpp albw::EngineSingleton::prepare	startup_engine_prepare		layout		
 0014A70C	28	honest	src/work7/gpt15/variants/0014A70C/v0.cpp	unknown	no evidence	src/game/app/engine_singleton.cpp albw::EngineSingleton::setM20	startup_first_scene_slots,startup_first_scene_start		layout		
 0014A728	236	unmatched		unknown	no evidence	src/game/app/engine_singleton.cpp albw::EngineSingleton::makeThreads	startup_engine_prepare				
@@ -10366,7 +10366,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0034B4EC	4	honest	src/work8/audit_reloc/fix/src/0034B4EC.cpp	unknown	no evidence				free		
 0034B4F0	32	honest	src/work7/gpt18/func_0034B4F0.cpp	unknown	no evidence	src/game/common/fader_tasks.cpp BootLoadFader::onStep	startup_fader_step		layout		
 0034B510	16	honest	src/work5/templater/gen/func_0034B510.cpp	unknown	no evidence	src/game/common/fader_tasks.h albw::BootLoadFader::reset	startup_fader_set		free		
-0034B520	108	honest	src/work8/lead/matched_1020/0034B520_replace_flags_1128.cpp	unknown	no evidence				free		
+0034B520	108	honest	src/work8/lead/matched_1020/0034B520_replace_flags_1128.cpp	unknown	no evidence	src/game/common/fader_tasks.cpp BootLoadFader::drawCover	startup_frame_opening,startup_main_loop		free		
 0034B58C	128	honest	src/work8/sol1/0034B58C.cpp	unknown	no evidence	src/game/common/fader_tasks.cpp BootLoadFader::onCount	startup_fader_step		free		
 0034B60C	104	unmatched		unknown	no evidence	src/game/common/fader_tasks.cpp albw::BootLoadFader::BootLoadFader	startup_h_tasks				
 0034B674	176	no_source		unknown	no evidence						
@@ -11081,7 +11081,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0037A92C	68	honest	src/work8/lead/matched_1020/0037A92C_replace_pragma1126.c	enemies	sandwich: 5 unlabelled between 0037A4D4 and 0037A970				casts		
 0037A970	116	unmatched		enemies	vtable: 2 labelled in its table(s) agree						
 0037A9E4	4	honest	src/work8/audit_reloc/fix/src/0037A9E4.cpp	unknown	no evidence				free		
-0037A9E8	864	unmatched		unknown	no evidence						
+0037A9E8	864	unmatched		unknown	no evidence	src/game/common/fader_tasks.cpp TaskCircleWipe::drawCover	startup_fader_covers				
 0037AD48	96	unmatched		unknown	no evidence	src/game/common/fader_tasks.cpp albw::TaskCircleWipe::TaskCircleWipe	startup_h_tasks				
 0037ADA8	160	honest	src/work8/lead/matched_1020/0037ADA8_replace_pragma1126.c	unknown	no evidence				casts		
 0037AE48	136	honest	src/work8/lead/matched_1020/0037AE48_replace_pragma1126.cpp	unknown	no evidence	src/game/common/scene_tasks.cpp albw::TaskFileFormatCheck::calcScene	startup_first_scene_start		layout		
@@ -11686,7 +11686,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003A035C	244	unmatched		unknown	no evidence						
 003A0450	4	honest	src/work8/audit_reloc/fix/src/003A0450.cpp	unknown	no evidence				free		
 003A0454	16	honest	src/work5/templater/gen/func_003A0454.cpp	unknown	no evidence	src/game/common/fader_tasks.cpp albw::LoadingFaderLayout::reset	startup_layout_faders		free		
-003A0464	196	unmatched		unknown	no evidence						
+003A0464	196	unmatched		unknown	no evidence	src/game/common/fader_tasks.cpp LoadingFaderLayout::drawCover	startup_fader_covers				
 003A0528	148	unmatched		unknown	no evidence	src/game/common/fader_tasks.cpp albw::LoadingFaderLayout::LoadingFaderLayout	startup_h_tasks,startup_layout_faders				
 003A05BC	176	no_source		unknown	no evidence						
 003A066C	132	honest	src/work8/lead/matched_1020/003A066C.cpp	unknown	no evidence				layout		
@@ -11917,7 +11917,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003AEEB0	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_10		free		
 003AEEB4	184	unmatched		unknown	no evidence						
 003AEF6C	16	honest	src/work5/templater/gen/func_003AEF6C.cpp	unknown	no evidence	src/game/common/fader_tasks.h albw::MosaicFader::reset	startup_fader_set		free		
-003AEF7C	320	unmatched		unknown	no evidence						
+003AEF7C	320	unmatched		unknown	no evidence	src/game/common/fader_tasks.cpp MosaicFader::drawCover	startup_fader_covers				
 003AF0BC	36	honest	src/work7/gpt18/func_003AF0BC.cpp	unknown	no evidence				layout		
 003AF0E0	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/game/common/fader_tasks.h albw::MosaicFader::pauseCalc	startup_h_slots		free		
 003AF0E4	160	unmatched		unknown	no evidence	src/game/common/fader_tasks.cpp albw::MosaicFader::MosaicFader	startup_h_tasks				
@@ -12203,7 +12203,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003BBC74	1064	unmatched		actor-base	sandwich: 4 unlabelled between 003BBBD4 and 003BC2A8						
 003BC09C	16	honest	src/work5/templater/gen/func_003BC09C.cpp	actor-base	sandwich: 4 unlabelled between 003BBBD4 and 003BC2A8	src/game/common/fader_tasks.h albw::CaptureFader::reset	startup_fader_set		free		
 003BC0AC	364	unmatched		actor-base	sandwich: 4 unlabelled between 003BBBD4 and 003BC2A8						
-003BC218	144	unmatched		actor-base	sandwich: 4 unlabelled between 003BBBD4 and 003BC2A8						
+003BC218	144	unmatched		actor-base	sandwich: 4 unlabelled between 003BBBD4 and 003BC2A8	src/game/common/fader_tasks.cpp CaptureFader::drawCover	startup_fader_covers				
 003BC2A8	72	honest	src/work7/ds4/f_3BC2A8.cpp	actor-base	actor-base: in 3 classes' vtables, player only by sandwich-wide				layout		
 003BC2F0	216	unmatched		unknown	no evidence	src/game/common/fader_tasks.cpp albw::CaptureFader::CaptureFader	startup_h_tasks				
 003BC3C8	160	honest	src/work8/lead/matched_1020/003BC3C8_replace_pragma1126.c	unknown	no evidence				casts		
@@ -12215,7 +12215,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003BC894	96	unmatched		unknown	no evidence	src/game/common/fader_tasks.cpp albw::LoadingFaderBattleOut::LoadingFaderBattleOut	startup_h_tasks				
 003BC8F4	176	no_source		unknown	no evidence						
 003BC9A4	16	honest	src/work5/templater/gen/func_003BC9A4.cpp	unknown	no evidence	src/game/common/fader_tasks.cpp albw::TaskCircleWipeLayout::reset	startup_layout_faders		free		
-003BC9B4	192	unmatched		unknown	no evidence						
+003BC9B4	192	unmatched		unknown	no evidence	src/game/common/fader_tasks.cpp TaskCircleWipeLayout::drawCover	startup_fader_covers				
 003BCA74	144	unmatched		unknown	no evidence	src/game/common/fader_tasks.cpp albw::TaskCircleWipeLayout::TaskCircleWipeLayout	startup_h_tasks,startup_layout_faders				
 003BCB04	160	honest	src/work8/lead/matched_1020/003BCB04_replace_pragma1126.c	unknown	no evidence				casts		
 003BCBA4	324	unmatched		unknown	no evidence						
@@ -12352,7 +12352,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003C2154	12	honest	src/work8/lead/matched_1020/003C2154.cpp	enemies	sandwich-wide: 34 unlabelled between 003C16D8 and 003C30DC	src/work8/lead/matched_1020/003C2154.cpp (upstream source, built natively)	upstream_enemies_6		free		
 003C2160	24	honest	src/work7/gpt18/func_003C2160.cpp	enemies	sandwich-wide: 34 unlabelled between 003C16D8 and 003C30DC	src/work7/gpt18/func_003C2160.cpp (upstream source, built natively)	upstream_enemies_6		free		
 003C2178	12	honest	src/work7/gpt18/func_003C2178.cpp	enemies	sandwich-wide: 34 unlabelled between 003C16D8 and 003C30DC	src/game/common/fader_tasks.h albw::SimpleFader::reset	startup_fader_set		free		
-003C2184	112	unmatched		enemies	sandwich-wide: 34 unlabelled between 003C16D8 and 003C30DC						
+003C2184	112	unmatched		enemies	sandwich-wide: 34 unlabelled between 003C16D8 and 003C30DC	src/game/common/fader_tasks.cpp SimpleFader::drawCover	startup_fader_covers				
 003C21F4	132	unmatched		enemies	sandwich-wide: 34 unlabelled between 003C16D8 and 003C30DC	src/game/common/fader_tasks.cpp albw::SimpleFader::SimpleFader	startup_h_tasks				
 003C2278	160	honest	src/work8/lead/matched_1020/003C2278_replace_pragma1126.c	enemies	sandwich-wide: 34 unlabelled between 003C16D8 and 003C30DC				casts		
 003C2318	160	honest	src/work8/lead/matched_1020/003C2318_replace_pragma1126.c	enemies	sandwich-wide: 34 unlabelled between 003C16D8 and 003C30DC				casts		
@@ -15344,8 +15344,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00462800	176	honest	src/work8/lead/matched_1020/00462800.cpp	game-ui	vtable: 12 labelled in its table(s) agree	src/game/common/layout_holder.cpp WipeNode::outEnded	startup_layout_wipe		layout		
 004628B0	116	honest	src/work8/lead/matched_1020/004628B0.cpp	game-ui	vtable: 11 labelled in its table(s) agree	src/game/common/layout_holder.cpp WipeNode::startOut	startup_layout_wipe		layout		
 00462924	272	unmatched		game-ui	sandwich: 3 unlabelled between 004628B0 and 00462B00	src/game/common/layout_holder.cpp WipeNode::centerOnLink	startup_layout_wipe				
-00462A34	108	honest	src/work8/sol2/variants/00462A34_10.cpp	game-ui	sandwich: 3 unlabelled between 004628B0 and 00462B00				free		
-00462AA0	96	unmatched		game-ui	sandwich: 3 unlabelled between 004628B0 and 00462B00						
+00462A34	108	honest	src/work8/sol2/variants/00462A34_10.cpp	game-ui	sandwich: 3 unlabelled between 004628B0 and 00462B00	src/game/common/layout_holder.cpp WipeNode::sendOut	startup_fader_covers		free		
+00462AA0	96	unmatched		game-ui	sandwich: 3 unlabelled between 004628B0 and 00462B00	src/game/common/layout_holder.cpp WipeNode::bringIn	startup_fader_covers				
 00462B00	328	unmatched		game-ui	vtable: 6 labelled in its table(s) agree	src/game/common/layout_holder.cpp WipeNode::draw	startup_top_draw				
 00462C48	8	honest	src/work8/nm1/fh_00462C48.cpp	game-ui	sandwich: 2 unlabelled between 00462B00 and 00462CB0				layout		00462C50
 00462C50	96	honest	src/work8/game_re2/float/barrier/pass/dehacked/00462C50.cpp	game-ui	sandwich: 2 unlabelled between 00462B00 and 00462CB0				free		
@@ -16021,7 +16021,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0048AB78	28	honest	src/work7/ds5/func_0048AB78.cpp	unknown	no evidence				layout		0048AB94
 0048AB94	36	honest	src/work7/gpt19/func_0048AB94.cpp	unknown	no evidence				layout		
 0048ABB8	152	unmatched		unknown	no evidence						
-0048AC50	16	honest	src/work7/ds7/hid/ptr1.cpp	unknown	no evidence				layout		
+0048AC50	16	honest	src/work7/ds7/hid/ptr1.cpp	unknown	no evidence	src/game/graphics/primitive_renderer.h PrimitiveTexture	startup_fader_covers		layout		
 0048AC60	4	honest	src/work8/lead/matched_1020/0048AC60.cpp	unknown	no evidence	src/work8/lead/matched_1020/0048AC60.cpp (upstream source, built natively)	upstream_unknown_13		free		
 0048AC64	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_13		free		
 0048AC68	68	honest	src/work8/lead/matched_1020/0048AC68_replace_pragma1126.c	unknown	no evidence	src/work8/lead/matched_1020/0048AC68_replace_pragma1126.c (upstream source, built natively)	upstream_unknown_13		free		
@@ -16029,21 +16029,21 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0048AD04	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_13		free		
 0048AD08	140	unmatched		unknown	no evidence	src/game/graphics/display.cpp DisplayState::setScissor	startup_frame_opening				
 0048AD94	80	honest	src/work8/H6/func_0048AD94.cpp	unknown	no evidence	src/game/graphics/display.cpp DisplayState::setViewport	startup_frame_opening		free		
-0048ADE4	128	unmatched		unknown	no evidence						
+0048ADE4	128	unmatched		unknown	no evidence	src/game/graphics/display.cpp DisplayState::setColorWrite	startup_fader_covers				
 0048AE64	12	honest	src/work7/gpt19/func_0048AE64.cpp	unknown	no evidence	src/game/graphics/display.cpp DisplayState::waitForRefresh	startup_frame_wait		free		
 0048AE70	68	honest	src/work7/ds5/func_0048AE70.cpp	unknown	no evidence	src/game/graphics/display.cpp DisplayState::setBlend	startup_frame_opening		free		
 0048AEB4	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_13		free		
-0048AEB8	84	no_source		unknown	no evidence						
+0048AEB8	84	no_source		unknown	no evidence	src/game/graphics/display.cpp DisplayState::setStencilChange	startup_fader_covers				
 0048AF0C	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_13		free		
 0048AF10	68	honest	src/work7/ds5/fstal_48af10.cpp	unknown	no evidence	src/game/graphics/display.cpp DisplayState::setDepthTest	startup_frame_opening		free		
-0048AF54	84	unmatched		unknown	no evidence						
+0048AF54	84	unmatched		unknown	no evidence	src/game/graphics/display.cpp DisplayState::setStencilCompare	startup_fader_covers				
 0048AFA8	68	honest	src/work7/ds5/fstal_48afa8.cpp	unknown	no evidence	src/game/graphics/display.cpp DisplayState::setDepthWrite	startup_frame_opening		free		
-0048AFEC	84	honest	src/work8/sol1/0048AFEC.cpp	unknown	no evidence				free		
+0048AFEC	84	honest	src/work8/sol1/0048AFEC.cpp	unknown	no evidence	src/game/graphics/display.cpp DisplayState::setStencilTest	startup_fader_covers		free		
 0048B040	96	unmatched		unknown	no evidence	src/game/graphics/display.cpp DisplayState::DisplayState	startup_gfx				
 0048B0A0	144	unmatched		unknown	no evidence						
 0048B130	212	no_source		unknown	no evidence	src/game/graphics/camera_reset.cpp LookAtCamera::LookAtCamera	startup_frame_opening				
 0048B204	164	unmatched		unknown	no evidence						
-0048B2A8	136	no_source		unknown	no evidence						
+0048B2A8	136	no_source		unknown	no evidence	src/game/graphics/camera_reset.cpp LookAtCamera::atOrigin	startup_fader_covers				
 0048B330	588	unmatched		unknown	no evidence						
 0048B57C	88	unmatched		unknown	no evidence						
 0048B5D4	76	honest	src/work8/lead/matched_1020/0048B5D4_replace_pragma1126.c	unknown	no evidence	src/game/engine/mtx_math.cpp albw::quat_from_axis_angle	link_stage_fissure_in		casts		
@@ -16087,7 +16087,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0048C378	100	honest	src/work8/lead/matched_1020/0048C378_replace_rauto_1211.c	unknown	no evidence	src/game/sead/ptr_array.cpp sead::PtrArrayImpl::insert	native_objects_ptr_array_insert,native_objects_demo_queue34		casts		
 0048C3DC	76	honest	src/work7/ds5/f_0048C3DC.cpp	unknown	no evidence				layout		
 0048C428	308	honest	src/work8/M4/func_0048C428.cpp	unknown	no evidence				layout		
-0048C55C	52	honest	src/work7/gpt19/func_0048C55C.cpp	unknown	no evidence				layout		
+0048C55C	52	honest	src/work7/gpt19/func_0048C55C.cpp	unknown	no evidence	src/game/graphics/primitive_renderer.h PrimitiveTextureDirect	startup_fader_covers		layout		
 0048C590	48	honest	src/work7/gpt27/func_0048C590.cpp	unknown	no evidence	src/game/sead/file_device.cpp sead::AnyFileDevice::doIsExistFile_	startup_file_devices,startup_resource_load,startup_render_setup		layout		
 0048C5C0	44	honest	src/work7/gpt27/func_0048C5C0.cpp	unknown	no evidence	src/game/sead/file_device.cpp sead::AnyFileDevice::doLoad_	startup_file_devices,startup_resource_load,startup_render_setup		layout		
 0048C5EC	68	honest	src/work7/ds5/func_0048C5EC.cpp	unknown	no evidence				layout		
@@ -16340,7 +16340,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00494EC0	144	no_source		graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/graphics/render_cameras.cpp FrustumProjection::FrustumProjection	startup_render_singleton				
 00494F50	16	honest	src/work5/templater/gen/func_00494F50.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/graphics/primitive_renderer.cpp PrimitiveRenderer::setProjection	startup_frame_opening		layout		
 00494F60	156	honest	src/work8/lead/matched_1020/00494F60.cpp	engine	sdk: albw-native area 'framework'	src/game/graphics/primitive_renderer.cpp sead::PrimitiveRenderer::createInstance	startup_primitive_renderer		layout		
-00494FFC	44	honest	src/work7/gpt28/func_00494FFC.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'				layout		
+00494FFC	44	honest	src/work7/gpt28/func_00494FFC.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/graphics/primitive_renderer.cpp PrimitiveRenderer::drawBall	startup_fader_covers		layout		
 00495028	8	honest	src/work5/templater/gen/func_00495028.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/graphics/primitive_renderer.cpp PrimitiveRenderer::setModel	startup_frame_opening		free		
 00495030	80	honest	src/work7/gpt15/variants/0012E744/v0.cpp	graphics-code	sandwich: 1 unlabelled between 00495028 and 00495080	src/game/graphics/primitive_renderer.cpp sead::PrimitiveRenderer::deleteSingleton_ (through SingletonDisposer)	startup_primitive_renderer		layout		
 00495080	16	honest	src/work5/templater/gen/func_00495080.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/graphics/primitive_renderer.cpp PrimitiveRenderer::end	startup_frame_opening		layout		
@@ -16349,7 +16349,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004950C4	36	honest	src/work7/gpt28/func_004950C4.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/graphics/primitive_renderer.cpp PrimitiveRenderer::Quad::setColor	startup_frame_opening		free		
 004950E8	72	honest	src/work8/lead/matched_1020/004950E8_replace_pragma1126.c	graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/graphics/primitive_renderer.cpp sead::PrimitiveRenderer::prepare	startup_primitive_renderer		layout		
 00495130	192	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/graphics/primitive_renderer.cpp PrimitiveRenderer::drawQuad	startup_frame_opening				
-004951F0	208	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'						
+004951F0	208	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/graphics/primitive_renderer.cpp PrimitiveRenderer::drawTexturedQuad	startup_fader_covers,startup_scene_ui				
 004952C0	16	honest	src/work5/templater/gen/func_004952C0.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/graphics/primitive_renderer.cpp PrimitiveRenderer::setCamera	startup_frame_opening		layout		
 004952D0	40	honest	src/work7/gpt20/func_004952D0.cpp	graphics-code	sandwich: 4 unlabelled between 004952C0 and 00495670	src/game/graphics/primitive_renderer.cpp sead::PrimitiveRenderer::Disposer::~Disposer	startup_primitive_renderer		layout		
 004952F8	256	unmatched		graphics-code	sandwich: 4 unlabelled between 004952C0 and 00495670						
@@ -16402,13 +16402,13 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004968B4	164	unmatched		engine	sandwich-wide: 16 unlabelled between 004967C4 and 00498130	src/game/graphics/primitive_renderer.cpp PrimitiveRendererCTR::drawMesh	startup_frame_opening				
 00496958	208	unmatched		engine	sandwich-wide: 16 unlabelled between 004967C4 and 00498130	src/game/graphics/primitive_renderer.cpp sead::PrimitiveRendererCTR::prepareImpl	startup_primitive_renderer				
 00496A28	148	unmatched		engine	sandwich-wide: 16 unlabelled between 004967C4 and 00498130	src/game/graphics/primitive_renderer.cpp PrimitiveRendererCTR::drawQuad	startup_frame_opening				
-00496ABC	348	unmatched		engine	sandwich-wide: 16 unlabelled between 004967C4 and 00498130						
+00496ABC	348	unmatched		engine	sandwich-wide: 16 unlabelled between 004967C4 and 00498130	src/game/graphics/primitive_renderer.cpp PrimitiveRendererCTR::drawTexturedQuad	startup_fader_covers,startup_scene_ui				
 00496C18	164	honest	src/work8/ds_srv/ds3/func_00496C18.c	engine	sandwich-wide: 16 unlabelled between 004967C4 and 00498130	src/game/graphics/primitive_renderer.cpp sead::PrimitiveRendererCTR::allocMesh	startup_primitive_renderer		casts		
 00496CBC	16	honest	src/work7/gpt20/v496_0.cpp	engine	sandwich-wide: 16 unlabelled between 004967C4 and 00498130	src/game/graphics/primitive_renderer.cpp PrimitiveRendererCTR::setCamera	startup_frame_opening		free		
 00496CCC	280	unmatched		engine	sandwich-wide: 16 unlabelled between 004967C4 and 00498130	src/game/graphics/primitive_renderer.cpp sead::PrimitiveRendererCTR::makeLineMesh	startup_primitive_renderer				
 00496DE4	328	unmatched		engine	sandwich-wide: 16 unlabelled between 004967C4 and 00498130	src/game/graphics/primitive_renderer.cpp sead::PrimitiveRendererCTR::setMeshVertex	startup_primitive_renderer				
 00496F2C	36	honest	src/work7/gpt28/func_00496F2C.cpp	engine	sandwich-wide: 16 unlabelled between 004967C4 and 00498130	src/game/graphics/primitive_renderer.cpp PrimitiveRendererCTR::setProjection	startup_frame_opening		free		
-00496F50	156	unmatched		engine	sandwich-wide: 16 unlabelled between 004967C4 and 00498130						
+00496F50	156	unmatched		engine	sandwich-wide: 16 unlabelled between 004967C4 and 00498130	src/game/graphics/primitive_renderer.cpp PrimitiveRendererCTR::drawBall	startup_fader_covers				
 00496FEC	252	honest	src/work8/lead/matched_1020/00496FEC.c	engine	sandwich-wide: 16 unlabelled between 004967C4 and 00498130	src/game/graphics/primitive_renderer.cpp sead::PrimitiveRendererCTR::makeCubeOutline	startup_primitive_renderer		layout		
 004970E8	2084	unmatched		engine	sandwich-wide: 16 unlabelled between 004967C4 and 00498130	src/game/graphics/primitive_renderer.cpp sead::PrimitiveRendererCTR::prepareFromBinaryImpl, makeCommands, makeMeshes	startup_primitive_renderer				
 0049790C	192	unmatched		engine	sandwich-wide: 16 unlabelled between 004967C4 and 00498130	src/game/graphics/primitive_renderer.h sead::PrimitiveMesh (its members' first values)	startup_primitive_renderer				
@@ -19162,7 +19162,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00532BA0	140	honest	src/work8/lead/matched_1020/00532BA0.cpp	unknown	no evidence	src/game/common/layout_holder.cpp LayoutPlay::ended	startup_layout_nodes		layout		
 00532C2C	76	honest	src/work8/lead/matched_1020/00532C2C_replace_pragma1126.c	game-ui	callers: all 7 callers are game-ui				casts		
 00532C78	72	honest	src/work8/lead/matched_1020/00532C78_replace_pragma1126.c	unknown	no evidence	src/game/common/layout_holder.cpp LayoutPlay::playing	startup_layout_nodes		casts		
-00532CC0	688	unmatched		unknown	no evidence						
+00532CC0	688	unmatched		unknown	no evidence	src/game/common/object_0070b800.cpp ScreenCapture::drawOver	startup_fader_covers,startup_scene_ui				
 00532F70	36	honest	src/work7/gpt20/func_00532F70.cpp	game-ui	callers: all 7 callers are game-ui				layout		
 00532F94	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence				layout		
 00533048	24	honest	src/work7/gpt20/template_00533048_0.cpp	game-ui	callers: all 4 callers are game-ui				layout		
@@ -19276,7 +19276,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00539210	240	unmatched		unknown	no evidence						
 00539300	260	honest	src/work7/ds7/chain3base.cpp	unknown	no evidence				layout		
 00539404	20	honest	src/work7/gpt20/func_00539404.cpp	unknown	no evidence	src/work7/gpt20/func_00539404.cpp (upstream source, built natively)	upstream_unknown_15		free		
-00539418	196	unmatched		unknown	no evidence	src/game/common/fader_tasks.cpp LoadingFaderSteps::drawCover	startup_frame_opening				
+00539418	196	unmatched		unknown	no evidence	src/game/common/fader_tasks.cpp coverWith	startup_frame_opening				
 005394DC	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence				layout		
 00539590	260	honest	src/work7/ds7/chain3base.cpp	unknown	no evidence				layout		
 00539694	260	honest	src/work7/ds7/chain3base.cpp	unknown	no evidence				layout		

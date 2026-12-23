@@ -938,6 +938,24 @@ bool WipeNode::outEnded() {
     return ended;
 }
 
+// 0x00462AA0
+void WipeNode::bringIn() {
+    if ((state == kShown && next == kShown) || next == kIn)
+        return;
+    state = kHidden;
+    next = kIn;
+    inFrames = shownFrames = outFrames = -1.0f;
+}
+
+// 0x00462A34
+void WipeNode::sendOut() {
+    if ((state == kHidden && next == kHidden) || next == kOut)
+        return;
+    state = next = kShown;
+    leave();   // 0x0012C718
+    inFrames = shownFrames = outFrames = -1.0f;
+}
+
 // 0x00462760, its material asked for twice: the first texture transform's move is 0, and its rows are made again.
 void WipeNode::center() {
     if (wipe) {

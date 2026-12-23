@@ -356,6 +356,7 @@ inline bool op(const std::string& name, const std::vector<std::string>& w, sead:
             case 0x7C: s->frame = v; break;
             case 0x80: s->frames = v; break;
             case 0x84: s->perFrame = f(3); break;
+            case 0x88: s->left = f(3); break;
             default: s->m8E = uint8_t(v); break;
             }
         } else if (auto* const l = dynamic_cast<albw::TitleLogoNode*>(n.node); l && at == 0x84)

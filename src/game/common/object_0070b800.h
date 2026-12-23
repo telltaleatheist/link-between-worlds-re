@@ -278,7 +278,6 @@ struct CaptureNode : UiNode4B9A10 {
     // on again, its flag 4 cleared.
     void endFrame();
     // 0x0026DEB0: its picture laid over what one eye sees, once it is taken (the capture's state 2) and its flag 4 clear.
-    // The laying over itself (0x0014A5D4, then 0x00532CC0) is not ported and stops the program.
     void drawPicture(bool left);
 
     ScreenCapture* capture = nullptr;         // +0x74: null when there was no room
@@ -316,6 +315,9 @@ public:
     virtual void enterReady();     // 0x00231BF8: nothing
     virtual void executeReady();   // 0x002319C8: nothing
     void executeCapture();         // 0x002319D0: Ready the frame after the pictures are taken
+    // 0x00532CC0: once it is Ready, the picture for the left or the right eye laid over the viewport being drawn, as strong as
+    // `alpha` says; nothing before.
+    void drawOver(bool left, float alpha);
     // 0x00231CE4: each screen's picture put in the render task's queue while there is room, and Capture entered.
     void request(uint8_t given, uint8_t mode_);
 

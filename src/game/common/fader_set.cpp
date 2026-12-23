@@ -236,6 +236,18 @@ void setCoverState(uint32_t pc) {
 
 }  // namespace
 
+// 0x0014A5D4, and inline in 0x0014A40C
+void FaderSet::openCovers(const display::Viewport* viewport, uint32_t pc) {
+    sead::PrimitiveRenderer* const r = sead::PrimitiveRenderer::sInstance;   // 0x00715190
+    display::Viewport::apply(viewport);
+    display::OrthoProjection projection(viewport, 0.0f, 1.0f);
+    sead::PrimitiveRenderer::setProjection(r, projection);
+    const display::LookAtCamera camera(projection);   // its matrix not made: the identity is given
+    sead::PrimitiveRenderer::setCamera(r, camera);
+    r->setModel(kIdentity34);
+    setCoverState(pc);
+}
+
 // 0x003A10E0: the primitive renderer set to draw over `viewport`, a unit deep.
 void FaderSet::drawOver(const display::Viewport* viewport) {
     sead::PrimitiveRenderer* const r = sead::PrimitiveRenderer::sInstance;   // 0x00715190
@@ -266,14 +278,7 @@ void FaderSet::draw(const FaderSet* set, const ScreenDraw& arg) {
         if (fader->m1E9 == 0)
             continue;
         if (!begun) {
-            sead::PrimitiveRenderer* const r = sead::PrimitiveRenderer::sInstance;   // 0x00715190
-            display::Viewport::apply(arg.viewport);
-            display::OrthoProjection projection(arg.viewport, 0.0f, 1.0f);
-            sead::PrimitiveRenderer::setProjection(r, projection);
-            const display::LookAtCamera camera(projection);   // its matrix not made: the identity is given
-            sead::PrimitiveRenderer::setCamera(r, camera);
-            r->setModel(kIdentity34);
-            setCoverState(0x0014A4E0);
+            openCovers(arg.viewport, 0x0014A4E0);
             begun = true;
         }
         fader->drawCover(arg);

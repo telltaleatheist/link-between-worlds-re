@@ -76,7 +76,7 @@ def frame_draw(c):
 OPEN_FUNCTIONS = [
     (0x0014A40C, 0x194), (0x0014B3D8, 0x220), (0x00580CDC, 0x74), (0x0048AD94, 80), (0x0048AD08, 0x88), (0x004927C8, 0xA8),
     (0x00494F50, 16), (0x00496F2C, 36), (0x0048B130, 0xB8), (0x004952C0, 16), (0x00495028, 8), (0x0048AF10, 68), (0x0048AFA8, 68),
-    (0x0048AE70, 68), (0x00323BFC, 0x88), (0x00539418, 0xB4), (0x00495090, 16), (0x00495080, 16), (0x00497DBC, 0xB8),
+    (0x0048AE70, 68), (0x00323BFC, 0x88), (0x0034B520, 0x60), (0x00539418, 0xB4), (0x00495090, 16), (0x00495080, 16), (0x00497DBC, 0xB8),
     (0x004950C4, 36), (0x00495130, 0xB4), (0x00496A28, 0x8C), (0x004979CC, 0x3C8), (0x004A1828, 0x34), (0x004968B4, 164),
     (0x00601354, 36), (0x00496CBC, 16), (0x003A10E0, 0x8C), (0x00491D78, 264), (0x005630C8, 0xA4), (0x0057EAC0, 60), (0x0025D86C, 4)]
 DRAW = ['primheap 80000', 'primsing 1', 'primprep 1 b', 'mpause 0', 'fdblock 0', 'fdlayer 6', 'fdfresh']
@@ -92,7 +92,7 @@ def view(rect, posture=1):
 @test('startup_frame_opening', sources=startup_run.SOURCES + ME)
 def frame_opening(c):
     """What each screen's drawing opens with: the fader set's draw (0x0014A40C) with no fader on, the first on at each
-    depth of its fade, and others that draw nothing; the list's covers (0x0014B3D8) for both flags; each over viewports of
+    depth of its fade, the start-up's own fader, and others that draw nothing; the list's covers (0x0014B3D8) for both flags; each over viewports of
     every posture on both screens' targets, and with every null it can read through. Then the primitive renderer by itself:
     every kind it can be set to after every other, each mesh after each, quads upright and turned, with edge floats. And the
     matrix of a turned quad (0x00491D78) for turns about every axis."""
@@ -120,6 +120,10 @@ def frame_opening(c):
             [view(TOP), 'fdnone 3'] + on + ['fdopen 2 1'], [view(TOP), 'fdcovers 0 1', 'fdcovers 1 0'] + [
         x for flags in (0, 1, 2, 3, 1, 0xFE) for x in ('rcent 0 1 %x 0' % flags, 'fdtint ' + color(), 'fdcovers 0 1', 'fdcovers 1 1')]]
     cases += [(NORMAL, FADERS + x) for x in ops]
+    # the start-up's own fader: each depth of its fade, on both screens' targets in every posture
+    cases += [(NORMAL, FADERS + [view(TOP)] + [x for a in amounts for x in ('rcov e %x 1' % a, 'fdopen 2 1')]),
+              (NORMAL, FADERS + ['rcov e %x 3' % bits(0.4)] + [x for r, layer in ((TOP, 6), (BOTTOM, 9)) for p in range(1, 8, 2)
+                                                               for x in (view(r, p), 'fdlayer %x' % layer, 'fdopen %d 1' % (2 * (layer == 9)))])]
     cover = ['rcent 0 1 3 0']
     cases += [(NORMAL, FADERS + [view(TOP)] + x, 'fault@' + at) for at, x in (
         ('14a468', ['fdnone 4', 'fdopen 2 1']), ('14a46c', ['fdnone 5', 'fdopen 2 1']), ('14b3f4', ['fdnone 4', 'fdcovers 1 1']),
@@ -128,8 +132,7 @@ def frame_opening(c):
         ('494f50', on + ['fdnone 0', 'fdopen 2 1']), ('494f54', cover + ['fdnone 1', 'fdcovers 1 1']),
         ('563bb4', on + ['fdblock 2', 'fdopen 2 1']), ('5624fc', on + ['fdnone 3', 'fdblock 2', 'fdopen 2 1']),
         ('497e08', ['fdblock 2', 'fdbegin']))]
-    cases += [(NORMAL, FADERS + [view(TOP), 'rcov %x %x 1' % (i, bits(0.5)), 'fdopen 2 1'], 'notported@' + at) for i, at in (
-        (1, '37a9e8'), (4, '3aa330'), (5, '3c2184'), (7, '3aef7c'), (0xB, '3bc218'), (0xD, '3bc77c'), (0xE, '34b520'))]
+    cases.append((NORMAL, FADERS + [view(TOP), 'rcov d %x 1' % bits(0.5), 'fdopen 2 1'], 'notported@3bc77c'))
     quad = lambda turned: 'fdquad %d ' % turned + ' '.join('%x' % value() for _ in range(13))
     kinds = [(k, p) for k in range(4) for p in ((0, 1, 2) if k == 1 else (0,))]
     alone = [['fdbegin'] + [quad(rng.randrange(0, 2)) for _ in range(6)] + ['fdend', quad(0)] for _ in range(4)]
@@ -142,6 +145,117 @@ def frame_opening(c):
     cases += [(NORMAL, FADERS + ['fdbegin', 'fdkind 1 1', 'fdkind 1 0'], 'fault@497cec'), (NORMAL, FADERS + ['fdnone 0', 'fdbegin'], 'fault@495090'),
               (NORMAL, FADERS + ['fdnone 1', quad(0)], 'fault@4951cc')]
     startup_run.run(c, 'startup_frame_opening', cases, functions=OPEN_FUNCTIONS, start=FADERS)
+
+
+COVER_FUNCTIONS = [
+    (0x0037A9E8, 864), (0x003AA330, 508), (0x003C2184, 112), (0x003BC218, 144), (0x003A0464, 180), (0x003BC9B4, 192), (0x00462A34, 108),
+    (0x00462AA0, 96), (0x003AEF7C, 320), (0x00532CC0, 688), (0x0048ADE4, 128), (0x0048AFEC, 84), (0x0048AF54, 84),
+    (0x0048AEB8, 84), (0x0048B2A8, 112), (0x00494FFC, 44), (0x00496F50, 156), (0x004951F0, 208), (0x00496ABC, 348), (0x0048C55C, 52),
+    (0x0048AC50, 12)]
+_through = lambda first, last: [(a, 'run') for a in range(first, last + 4, 4)]
+COVER_WAIVE = [
+    *_through(0x003AA384, 0x003AA3D0), *_through(0x003AA3E0, 0x003AA3E8),   # after the stops at 0x00169A80 and 0x003BB8EC
+    # each state's step stops but the last's, for which the cover has left at 0x003AA43C
+    *_through(0x003AA4F4, 0x003AA520),
+    # the states' steps are plain functions: the table at 0x006A4AF4 the constructor 0x003AA5D0 copies has no virtual one
+    (0x003AA4DC, 'failed'), *_through(0x003AA4E0, 0x003AA4E8),
+    (0x00532DEC, 'held'), (0x00496AF4, 'held')]   # a static's guard, always taken by the one thread that draws
+AMOUNTS = (0, bits(0.25), bits(0.5) - 1, bits(0.5), bits(1.0), 0x80000000, 0x7FC00000, 0xFF800000, 1, bits(-0.25), bits(1.5))
+
+
+@test('startup_fader_covers', sources=startup_run.SOURCES + ME + ['tests/differential/test_layout_anim.py'])
+def fader_covers(c):
+    """Each fader's cover (slot +0x6C) on each screen, at each depth of its fade and in each part of it. The circle on Link from
+    either eye's camera, with him and the camera moved; the plain colors; the mosaics and the loading fader with no picture, with
+    one not taken yet and with one, whole or fading; the two that bring their node in and send it out, from every state and next
+    state of it. The captured picture alone for each eye, mode, strength and viewport, a textured quad by itself, upright and
+    turned, with a picture of another class; each choice of colors written; and every null."""
+    rng = random.Random(383)
+    ranim = anim.ranim
+    base = RENDER_TASK + ['fset 1', 'rgx 1', 'rcfg 40', 'rsing 0'] + DRAW + [view(TOP), 'lypick 0 0']
+    shots = [ranim('ui'), ranim('froom', 0x140294)]
+    bare = base + ['fdui']
+    link = lambda *at: ranim('link', 0x7F, 1, *at)
+    each = lambda i, screens=(0, 1, 2), states=(1, 2, 3), amounts=AMOUNTS: [
+        x for s in states for a in amounts for n in screens for x in ('rcov %x %x %x' % (i, a, s), 'fdopen %x 1' % n)]
+    # the circle
+    cases = [(NORMAL, bare + [link(0.5, 1.0, -2.0)] + each(1, states=(1, 3)))]
+    moved = []
+    for eye in (0, 1, 2):
+        for at in ((0.0, 0.0, 0.0), (-37.5, 4.25, 118.0), (1e6, -3e-5, -12.0)):
+            moved += [link(*at), 'fdeye 0 %x %x' % (bits(rng.uniform(-9, 9)), bits(rng.uniform(-1, 1))), 'lypick %x 0' % eye,
+                      'rcov 1 %x 1' % bits(rng.uniform(0, 0.5)), 'fdopen 0 1']
+    cases.append((NORMAL, bare + moved))
+    circle = ['rcov 1 %x 1' % bits(0.25), 'fdopen 0 1']
+    cases += [(NORMAL, x, 'fault@' + at) for at, x in (
+        ('37aab0', bare + [ranim('link', 0, 1, 0, 0, 0)] + circle), ('37aab4', bare + [ranim('link', 0x7D, 1, 0, 0, 0)] + circle),
+        ('37ab44', bare + [link(0, 0, 0), 'fdgone 4'] + circle), ('1151ec', bare + [link(0, 0, 0), 'fdgone b'] + circle),
+        ('57d5cc', base[:-1] + ['fdui', link(0, 0, 0)] + circle))]
+    # plain colors
+    colors = [[bits(rng.random()) for _ in range(4)] for _ in range(3)] + [[0x7FC00000, 0x80000000, 0xFF800000, 0]]
+    for i in (5, 6):
+        cases.append((NORMAL, bare + each(i, states=(1,)) + [x for v in colors for x in (
+            'fdfade %x c %x %x %x %x' % (i, *v), 'fdopen 0 1')]))
+    # with no picture, and with one not taken
+    for i in (7, 8, 9, 0xA):
+        cases.append((NORMAL, bare + each(i, amounts=AMOUNTS[:5]) + ['fdfade %x 1d4 1' % i] + [
+            x for s in (0, 1) for x in ['fdfade %x 50 %x' % (i, s)] + each(i, states=(1,), amounts=AMOUNTS[:2])]))
+    cases.append((NORMAL, bare + each(0xB) + ['fdfade b 1d4 1', 'fdfade b 50 1'] + each(0xB, amounts=AMOUNTS[:1])))
+    # the mosaics' picture
+    for i, given, mode in ((7, 0, 0), (7, 0, 1), (7, 0, 2), (8, 1, 1)):
+        ops = [ranim('make', 2, given, mode, 1), 'fdtask 1b8 1', 'fdfade %x 80' % i, 'fdfade %x 50 2' % i, 'fdfade %x 1d4 1' % i, 'fdui']
+        for m90, m91, state in ((0, 0, 1), (4, 0, 1), (4, 1, 1), (4, 5, 3), (4, 0, 3), (4, 0xFE, 3), (4, 8, 2), (5, 3, 3)):
+            ops += ['fdfade %x 90 %x' % (i, m90), 'fdfade %x 91 %x' % (i, m91), 'rcov %x %x %x' % (i, bits(0.3), state)] + \
+                ['fdopen %x 1' % n for n in (0, 1, 2)]
+        cases.append((NORMAL, base + shots + ops + ['fdfade %x 1d4 ffffffff' % i, 'fdfade %x 92 5' % i, 'fdopen 0 1', 'fdfade %x 1d4 0' % i, 'fdopen 0 1']))
+    # the loading fader: its state's step where it covers the screen, and none in its last
+    cases.append((NORMAL, bare + ['fdleft 4', 'fdfade 4 214 5'] + each(4, amounts=AMOUNTS[:4]) + ['fdleft 4', 'fdfade 4 1d4 1', 'fdfade 4 50 1'] +
+                  each(4, states=(1, 3), amounts=AMOUNTS[:2]) + ['fdfade 4 1d4 ffffffff', 'fdfade 4 50 2'] +
+                  each(4, states=(1, 3), amounts=AMOUNTS[:2]) + ['fdfade 4 214 0'] + each(4, states=(1, 3), amounts=AMOUNTS[:2]) + ['fdleft 4', 'fdfade 4 1d4 0'] +
+                  [x for more in ([], ['rzput o60 0'], ['fdfade 4 d']) for x in more + each(4, states=(2,), amounts=AMOUNTS[:2]) + ['fdleft 4']]))
+    for state, at in enumerate(('3aa098', '3aa594', '3a9fb0', '3a9ff8', '3aa540')):
+        cases.append((NORMAL, bare + ['fdfade 4 214 %x' % state, 'rcov 4 %x 2' % bits(0.5), 'fdopen %x 1' % (state % 3)], 'notported@' + at))
+    ready = lambda i: ['fdfade %x 1d4 1' % i, 'fdfade %x 50 2' % i, 'rcov %x %x 1' % (i, bits(0.5))]
+    cases += [(NORMAL, bare + ready(i) + ['fdopen %x 1' % n], 'notported@' + at) for i, n, at in (
+        (4, 0, '169a80'), (4, 1, '3bb8ec'), (0xB, 0, '3bb8ec'), (0xB, 1, '3bb8ec'))]
+    # the nodes brought in and sent out
+    nodes = [ranim('ui'), ranim('theirs')]   # after the interface's three: the steps' icon, the circle, the plain icon
+    for i, n in ((2, 4), (3, 5)):
+        ops = ['fdleft %x' % i]
+        for a in range(5):
+            for b in range(5):
+                for s in (1, 2, 3):
+                    ops += [ranim('nset', n, 0xD, a), ranim('nset', n, 0xE, b)] + [
+                        ranim('nset', n, at, v) for at, v in ((0x84, 2.0), (0x88, 3.0), (0x8C, 4.0)) if i == 2] + [
+                        'rcov %x %x %x' % (i, bits(0.6 if s == 2 else 0.3), s), 'fdopen %x 1' % rng.randrange(0, 2), 'fdleft %x' % i]
+            cases.append((NORMAL, base + nodes + ['fdui'] + ops))
+            ops = []
+        cases.append((NORMAL, bare + each(i, screens=(2,)) + each(i, screens=(0,), states=(2,))))
+    cases.append((NORMAL, bare + ['fdfade 2 0'] + each(2, amounts=AMOUNTS[:2])))
+    # nothing where something is read
+    cases += [(NORMAL, bare + x, 'fault@' + at) for at, x in (
+        ('3a04d4', ['fdfade 3 0', 'rcov 3 0 1', 'fdopen 2 1']), ('3af048', ['fdfade 7 0', 'rcov 7 0 1', 'fdopen 2 1']),
+        ('3aefc4', ['fdfade 7 0', 'fdfade 7 1d4 1', 'rcov 7 0 1', 'fdopen 0 1']), ('3bc23c', ['fdfade b 0', 'fdfade b 1d4 1', 'rcov b 0 1', 'fdopen 0 1']),
+        ('3aa368', ['fdfade 4 0', 'fdfade 4 1d4 1', 'rcov 4 0 1', 'fdopen 0 1']))]
+    # the picture alone
+    ready = lambda given, mode: base + shots + [ranim('make', 2, given, mode, 1), ranim('capture', 2, 2), 'fdtask 1b8 1']
+    placed = ['rcent 0 1 1 0', 'fdcovers 1 1']   # with a view and a projection
+    for given, mode in ((0, 0), (0, 1), (0, 2), (1, 0), (1, 1), (1, 2)):
+        cases.append((NORMAL, ready(given, mode) + placed + [x for left in (0, 1) for x in [
+            'fdlay %x %x' % (left, a) for a in (0, bits(0.5), bits(1.0), 0x7FC00000)]] + [x for r, p in (
+                (BOTTOM, 1), ((7, 9, 107, 61), 2), ((400, 240, 0, 0), 3), ((-3.5, 0.25, 512, 1e-3), 0)) for x in (
+                    view(r, p), 'fdtask 1b8 1', 'fdlay 1 %x' % bits(0.7))] + [x for s in (0, 1, 3) for x in (ranim('capture', 2, s), 'fdlay 1 0')]))
+    cases += [(NORMAL, ready(0, mode) + x, 'fault@' + at) for at, mode, x in (
+        ('532d00', 1, ['fdpic 0 0', 'fdlay 1 0']), ('532d60', 1, ['fdpic 0 1', 'fdlay 1 0']), ('532d60', 2, ['fdpic 1 1', 'fdlay 0 0']),
+        ('532dc8', 0, ['fdpic 1 0', 'fdlay 0 0']), ('532e50', 0, ['fdtask 1b8 0', 'fdlay 1 0']), ('532e4c', 0, ['fdgone 6', 'fdlay 1 0']))]
+    # a textured quad
+    value = lambda: rng.choice((0, 0x80000000, bits(1.0), 0x7F800000, 0x7FC00000, 1)) if rng.random() < 0.2 else bits(rng.uniform(-400, 400))
+    quad = lambda p, turned: 'fdtex %x %x ' % (p, turned) + ' '.join('%x' % value() for _ in range(17))
+    cases.append((NORMAL, bare + placed + ['fdbegin'] + [quad(p, t) for p in (1, 2, 2, 1) for t in (0, 1)] + ['fdend', 'fdorigin'] + [
+        'fdcolor %x %x %x %x' % (n & 1, n >> 1 & 1, n >> 2 & 1, n >> 3) for n in range(16)]))
+    cases.append((NORMAL, bare + placed + ['fdbegin', quad(0, 0), 'fdend']))   # as none, which is what it was last given
+    cases.append((NORMAL, bare + placed + ['fdbegin', quad(1, 0), quad(0, 0)], 'fault@497cec'))
+    startup_run.run(c, 'startup_fader_covers', cases, functions=COVER_FUNCTIONS, waive=COVER_WAIVE, start=RENDER_TASK)
 
 
 TOP_FUNCTIONS = [
@@ -259,8 +373,7 @@ def top_draw(c):
 
 
 SCENE_UI_FUNCTIONS = [(0x0012E048, 1020), (0x0012EC04, 252), (0x0026DEB0, 88), (0x0012EA48, 440), (0x004AB5F0, 8), (0x00330388, 72),
-                      (0x004A0AA8, 80)]
-SCENE_UI_WAIVE = [(a, 'run') for a in range(0x0026DEF0, 0x0026DF04, 4)]   # after the stop at 0x0014A5D4
+                      (0x004A0AA8, 80), (0x0014A5D4, 208)]
 SCENE_UI_DEAD = [   # an empty list has left before the loop (0x0012E18C, 0x0012E338, 0x0012EAE8), which runs below the count
     (0x0012E2B8, 'held'), (0x0012E2C8, 'failed'), (0x0012E2CC, 'held'), (0x0012E2D0, 'failed'),
     (0x0012E3C4, 'held'), (0x0012E3D4, 'failed'), (0x0012E3D8, 'held'), (0x0012E3DC, 'failed'),
@@ -302,8 +415,10 @@ def scene_ui(c):
     capture = lambda s: [ranim('capture', 2, s)]
     cases.append((NORMAL, base + node(0, 3) + late + [x for s in (0, 1, 2) for x in capture(s) + [ranim('nset', 2, 0x18, 7)] + whole] +
                   capture(1) + [ranim('nset', 2, 0x18, 3)] + whole, None))
-    for eye in (0, 1):
-        cases.append((NORMAL, base + node(0, 3) + late + capture(2) + [ranim('nset', 2, 0x18, 3), 'fdscene 0', 'fdscene 1 %x' % eye], 'notported@14a5d4'))
+    for given, mode in ((0, 0), (0, 1), (1, 1), (0, 2)):   # laid over what is drawn, as strong as its node says
+        cases.append((NORMAL, base + node(0, 3) + late + [ranim('froom', 0x140294), ranim('make', 2, given, mode, 1)] + capture(2) + [
+            ranim('nset', 2, 0x18, 3), 'fdtask 1b8 1', 'fdscene 0'] + [x for a in (1.0, 0.25, 0.0) for x in (
+                ranim('nset', 2, 0x88, a), 'fdscene 1 0', 'fdscene 1 1')], None))
     # the pause menu
     up = base + ['rpause']
     both = ['fdmenu 0', 'fdmenu 1']
@@ -319,12 +434,13 @@ def scene_ui(c):
         ('2fe920', ['fdscene 0', 'fdgone 1', 'fdscene 1 1']), ('26deb8', ['fdscene 0', 'fdgone 2', 'fdscene 1 0']),
         ('26dec0', ['fdscene 0', 'fdgone 3', 'fdscene 1 0']), ('1329bc', ['fdgone 4', 'fdscene 0']), ('12e1a0', ['fdgone 5', 'fdscene 0']),
         ('26dee0', ['fdscene 0'] + capture(2) + [ranim('nset', 2, 0x18, 3), 'fdgone 6', 'fdscene 1 0']),
+        ('580ae8', ['fdscene 0'] + capture(2) + [ranim('nset', 2, 0x18, 3), 'fdscene 1 0']),
         ('12e0a8', ['fdgone 7', 'fdscene 0']), ('12eaa4', ['fdgone 7', 'fdscene 2']), ('5ffdd4', ['fdblock 2', 'fdscene 1 0']),
         ('5ffdd4', ['fdblock 2', 'fdscene 2']))]
     cases += [(NORMAL, up + x, 'fault@' + at) for at, x in (
         ('330388', ['fdgone 8', 'fdmenu 0']), ('4ab5f0', ['fdgone 8', 'fdmenu 1']), ('330398', ['fdgone 9', 'fdmenu 0']),
         ('330398', ['fdgone 9', 'fdmenu 1']), ('3303ac', ['fdmset 0 1', 'fdgone a', 'fdmenu 0']))]
-    startup_run.run(c, 'startup_scene_ui', cases, functions=SCENE_UI_FUNCTIONS, waive=SCENE_UI_WAIVE, dead=SCENE_UI_DEAD,
+    startup_run.run(c, 'startup_scene_ui', cases, functions=SCENE_UI_FUNCTIONS, dead=SCENE_UI_DEAD,
                     start=RENDER_TASK)
 
 

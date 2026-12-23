@@ -5264,7 +5264,7 @@ address	status	ported_where	reaching_tests	story	note
 00491D78	full	src/game/engine/mtx_math.cpp mtx34_from_srt	startup_frame_opening	ALBW-349	
 003A10E0	full	src/game/common/fader_set.cpp drawOver	startup_frame_opening	ALBW-349	
 00323BFC	full	src/game/common/fader_tasks.cpp LoadingFaderSteps::drawCover	startup_frame_opening	ALBW-349	
-00539418	full	src/game/common/fader_tasks.cpp LoadingFaderSteps::drawCover	startup_frame_opening	ALBW-349	inlined
+00539418	full	src/game/common/fader_tasks.cpp coverWith	startup_frame_opening	ALBW-349	
 001214F4	full	src/game/common/play_camera.cpp albw::CameraView::start	play_camera	ALBW-356	decompiled by hand from the machine code; against the original in Unicorn after main: every byte of the camera, its view and their parts compared, for each kind of camera and of place, with made-up numbers for a stage and at their edges
 00121C24	full	src/game/common/play_camera.cpp albw::CameraView::CameraView	play_camera	ALBW-356	decompiled by hand from the machine code; against the original in Unicorn after main: the view made, with room for it, for some of its parts and for none
 00121DF8	full	src/game/common/play_camera.cpp albw::CameraView::place	play_camera	ALBW-356	decompiled by hand from the machine code; against the original in Unicorn after main: every byte of the camera, its view and their parts compared, for each kind of camera and of place, with made-up numbers for a stage and at their edges
@@ -5527,7 +5527,7 @@ address	status	ported_where	reaching_tests	story	note
 00567734	full	src/game/graphics/light_give.cpp albw::display::LightInstance::writePlaceFor	startup_world_lights	ALBW-366	
 0012E048	full	src/game/common/object_0070b800.cpp Object70B800::recordScene	startup_scene_ui	ALBW-367	
 0012EC04	full	src/game/common/object_0070b800.cpp Object70B800::playScene	startup_scene_ui	ALBW-367	
-0026DEB0	full	src/game/common/object_0070b800.cpp CaptureNode::drawPicture	startup_scene_ui	ALBW-367	stops by address at the picture laid over the scene: 0x0014A5D4, then 0x00532CC0
+0026DEB0	full	src/game/common/object_0070b800.cpp CaptureNode::drawPicture	startup_scene_ui	ALBW-367	
 0012EA48	full	src/game/common/object_0070b800.cpp Object70B800::drawSceneBottom	startup_scene_ui	ALBW-367	
 00330388	full	src/game/input/pause_menu.cpp PauseMenuHolder::drawLeft	startup_scene_ui	ALBW-367	runs on into 0x00330390
 004AB5F0	full	src/game/input/pause_menu.cpp PauseMenuHolder::drawRight	startup_scene_ui	ALBW-367	goes on into 0x00330390 by a branch
@@ -5694,3 +5694,26 @@ address	status	ported_where	reaching_tests	story	note
 0036720C	full	src/game/common/fader_set.cpp albw::ScreenCover::start	title_room_parts	ALBW-382	decompiled by hand from the machine code; against the original in Unicorn after main (title_room_parts)
 00367328	full	src/game/common/fader_set.cpp albw::ScreenCover::finished	title_room_parts	ALBW-382	decompiled by hand from the machine code; against the original in Unicorn after main (title_room_parts); each count to its end
 001FE81C	full	src/game/common/object_00709df8.h albw::Room	title_room	ALBW-382	decompiled by hand from the machine code; against the original in Unicorn after main (title_room); a room's start values
+0034B520	full	src/game/common/fader_tasks.cpp BootLoadFader::drawCover	startup_frame_opening,startup_main_loop	ALBW-383	by hand from the disassembly; against the original in Unicorn after main and in the game's own first scene
+0037A9E8	full	src/game/common/fader_tasks.cpp TaskCircleWipe::drawCover	startup_fader_covers	ALBW-383	by hand from the disassembly; against the original in Unicorn after main, on made-up fades and pictures
+003AA330	partial	src/game/common/fader_tasks.cpp LoadingFader::drawCover	startup_fader_covers	ALBW-383	by hand from the disassembly; against the original in Unicorn after main, on made-up fades and pictures; stops at its picture: 0x00169A80 and what follows it (003AA384-003AA3E0), 0x003BB8EC
+003C2184	full	src/game/common/fader_tasks.cpp SimpleFader::drawCover	startup_fader_covers	ALBW-383	by hand from the disassembly; against the original in Unicorn after main, on made-up fades and pictures
+003BC218	full	src/game/common/fader_tasks.cpp CaptureFader::drawCover	startup_fader_covers	ALBW-383	by hand from the disassembly; against the original in Unicorn after main, on made-up fades and pictures; stops at its picture, 0x003BB8EC
+003A0464	full	src/game/common/fader_tasks.cpp LoadingFaderLayout::drawCover	startup_fader_covers	ALBW-383	by hand from the disassembly; against the original in Unicorn after main, on made-up fades and pictures
+003BC9B4	full	src/game/common/fader_tasks.cpp TaskCircleWipeLayout::drawCover	startup_fader_covers	ALBW-383	by hand from the disassembly; against the original in Unicorn after main, on made-up fades and pictures
+00462A34	full	src/game/common/layout_holder.cpp WipeNode::sendOut	startup_fader_covers	ALBW-383	by hand from the disassembly; against the original in Unicorn after main, on made-up fades and pictures
+00462AA0	full	src/game/common/layout_holder.cpp WipeNode::bringIn	startup_fader_covers	ALBW-383	by hand from the disassembly; against the original in Unicorn after main, on made-up fades and pictures
+003AEF7C	full	src/game/common/fader_tasks.cpp MosaicFader::drawCover	startup_fader_covers	ALBW-383	by hand from the disassembly; against the original in Unicorn after main, on made-up fades and pictures
+00532CC0	full	src/game/common/object_0070b800.cpp ScreenCapture::drawOver	startup_fader_covers,startup_scene_ui	ALBW-383	by hand from the disassembly; against the original in Unicorn after main, on made-up fades and pictures; the texture unit it fills in and gives to nothing is left out
+0014A5D4	full	src/game/common/fader_set.cpp FaderSet::openCovers	startup_scene_ui	ALBW-383	by hand from the disassembly; against the original in Unicorn after main, on made-up fades and pictures
+0048ADE4	full	src/game/graphics/display.cpp DisplayState::setColorWrite	startup_fader_covers	ALBW-383	by hand from the disassembly; against the original in Unicorn after main, on made-up fades and pictures
+0048AFEC	full	src/game/graphics/display.cpp DisplayState::setStencilTest	startup_fader_covers	ALBW-383	by hand from the disassembly; against the original in Unicorn after main, on made-up fades and pictures
+0048AF54	full	src/game/graphics/display.cpp DisplayState::setStencilCompare	startup_fader_covers	ALBW-383	by hand from the disassembly; against the original in Unicorn after main, on made-up fades and pictures
+0048AEB8	full	src/game/graphics/display.cpp DisplayState::setStencilChange	startup_fader_covers	ALBW-383	by hand from the disassembly; against the original in Unicorn after main, on made-up fades and pictures
+0048B2A8	full	src/game/graphics/camera_reset.cpp LookAtCamera::atOrigin	startup_fader_covers	ALBW-383	by hand from the disassembly; against the original in Unicorn after main, on made-up fades and pictures
+00494FFC	full	src/game/graphics/primitive_renderer.cpp PrimitiveRenderer::drawBall	startup_fader_covers	ALBW-383	by hand from the disassembly; against the original in Unicorn after main, on made-up fades and pictures
+00496F50	full	src/game/graphics/primitive_renderer.cpp PrimitiveRendererCTR::drawBall	startup_fader_covers	ALBW-383	by hand from the disassembly; against the original in Unicorn after main, on made-up fades and pictures
+004951F0	full	src/game/graphics/primitive_renderer.cpp PrimitiveRenderer::drawTexturedQuad	startup_fader_covers,startup_scene_ui	ALBW-383	by hand from the disassembly; against the original in Unicorn after main, on made-up fades and pictures
+00496ABC	full	src/game/graphics/primitive_renderer.cpp PrimitiveRendererCTR::drawTexturedQuad	startup_fader_covers,startup_scene_ui	ALBW-383	by hand from the disassembly; against the original in Unicorn after main, on made-up fades and pictures
+0048C55C	full	src/game/graphics/primitive_renderer.h PrimitiveTextureDirect	startup_fader_covers	ALBW-383	by hand from the disassembly; against the original in Unicorn after main, on made-up fades and pictures
+0048AC50	full	src/game/graphics/primitive_renderer.h PrimitiveTexture	startup_fader_covers	ALBW-383	by hand from the disassembly; against the original in Unicorn after main, on made-up fades and pictures

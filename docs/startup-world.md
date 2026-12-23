@@ -2714,7 +2714,25 @@ with bit 1.
 - **The commands go in the frame's block**, as the original's do: each writer starts at the cursor and moves it past what it wrote
   (`gpu::commandSpace`). The screen target's own are still the renderer's (above).
 - **The loading fader's cover** (`0x00323BFC`) is black, its alpha twice how far the fade is, so it is solid halfway through. Its icon
-  (`0x0012DB6C`) follows on every screen but the bottom. The covers of the set's other faders are not ported and stop by address.
+  (`0x0012DB6C`) follows on every screen but the bottom. The start-up's own fader (`0x0034B520`) has the same black and no icon.
+- **The set's other covers** are each fader's own. Most are one color over the viewport, solid from halfway through:
+
+  | fader | cover | what it draws |
+  |---|---|---|
+  | 1, "TaskCircleWipe" | `0x0037A9E8` | the top screen black but for a ball round Link (below); the bottom one black, not doubled, so solid only at the end |
+  | 2, "TaskCircleWipe" with a layout | `0x003BC9B4` | the bottom screen black; on the top nothing itself: its circle's layout is told to close (`0x00462AA0`) in the fade out and to open (`0x00462A34`) in the fade in |
+  | 3, "LoadingFader" | `0x003A0464` | a pale green-white (0.9, 0.91, 0.9); its icon is brought in while the screen is covered and sent away after |
+  | 4, "LoadingFader" with a picture | `0x003AA330` | black on the bottom screen, and on both in its fade in; its picture on models of its own (`0x00169A80`, `0x003BB8EC`, not ported); then its state's step |
+  | 5 and 6, "SimpleBlack" and "SimpleWhite" | `0x003C2184` | its own color |
+  | 7 to 10, the mosaics | `0x003AEF7C` | the picture it holds over the top screen, once taken; until then, and on the bottom screen, black or the pale color |
+  | 11, "CapFader_UraOmote" | `0x003BC218` | black on the bottom screen; its picture on the top (`0x003BB8EC`, not ported) |
+  | 13, "LoadingFaderBattleOut" | `0x003BC77C` | not ported |
+
+- **The circle on Link** is a real ball in the world. One above the place he stands, 15 across from its middle and shrinking to nothing
+  halfway through the fade, it is drawn with the world's own camera into the stencil alone (0x80), with no depth test and no color. Then
+  black goes over every pixel the ball did not touch. So it is seen in perspective, and each eye has its own.
+- **A mosaic's picture** is whole while the capture's +0x90 and +0x92 differ. When they are the same it fades out over the fade in, in eighths
+  (+0x91). What moves the three is the capture's own step, which is not ported.
 - **The primitive renderer** (docs/render-task.md) keeps what the GPU was last given: the kind of shape, the picture and the mesh. It
   writes only what changes. A plain shape, a textured one and a line share little: a line has another shader, so going to it or back
   gives the shader's list and the matrices again.
@@ -2722,6 +2740,9 @@ with bit 1.
 
 `startup_frame_opening` runs both on each screen's target, with viewports of every posture, and the renderer by itself, and compares every
 command and what the renderer and the display state keep.
+
+`startup_fader_covers` does the same for every fader's cover but the last, in each part of its fade, and for the captured picture and a
+textured quad alone.
 
 **The top screen's draw** (ALBW-350): `0x0014C108`, `TaskRender::slot64`. While the faders cover the screen (+0x210) the scene is skipped,
 and only the last four steps below run.
@@ -2847,7 +2868,9 @@ the faders, by an order of their own (+0x68 of a node), and +0x0F, which leaves 
 - **Playing back** (`0x0012EC04`), for each eye: the eye's matrix and the fixed start, the first list, the fixed end; then a captured
   picture; then the same with the second list. With nothing recorded, the start and end are written all the same.
 - **The captured picture** (`0x0026DEB0`) is laid over the world and the first list, under the second, once it is taken and while its node is
-  shown. The laying over (`0x0014A5D4`, `0x00532CC0`) is not ported and stops by address. The trace never took it.
+  shown, as strong as the node says (+0x88). `0x0014A5D4` sets up the same flat projection as the faders' covers, and `0x00532CC0`
+  (`ScreenCapture::drawOver`) draws one textured quad, turned a quarter because the GPU leaves a screen's picture on its side. For a picture
+  of half the size the whole of it is stretched; otherwise only the viewport's part of it is shown. The trace never took it.
 - **The bottom screen's** (`0x0012EA48`) is one record of its own, like the later pass's.
 - **The pause menu** (`0x00330388` for the left eye, `0x004AB5F0` for the right, both going on into `0x00330390`) is the small text menu with
   "Continue" and "Exit" (docs/discoveries.md). It is drawn only while it is up (+0x1F0) and the engine is paused. Its page's own draw

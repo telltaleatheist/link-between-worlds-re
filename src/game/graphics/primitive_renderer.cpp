@@ -358,9 +358,9 @@ void PrimitiveRendererCTR::setCamera(const albw::display::Camera& camera) {
 }
 
 // 0x00496F2C
-void PrimitiveRendererCTR::setProjection(albw::display::OrthoProjection& p) {
-    std::memcpy(projection, p.finishedMatrix(), sizeof projection);   // 0x0057D5C4, 0x00115224
-}
+void PrimitiveRendererCTR::setProjection(albw::display::OrthoProjection& p) { setProjection(p.finishedMatrix()); }   // 0x0057D5C4
+
+void PrimitiveRendererCTR::setProjection(const float finished[16]) { std::memcpy(projection, finished, sizeof projection); }   // 0x00115224
 
 // 0x00497DBC
 void PrimitiveRendererCTR::begin() {
@@ -492,16 +492,38 @@ void PrimitiveRendererCTR::drawMesh(PrimitiveMesh& mesh, const IndexStream& inde
     lastMesh = &mesh;
 }
 
-// 0x00496A28
-void PrimitiveRendererCTR::drawQuad(const float model[12], const float color0[4], const float color1[4]) {
-    setKind(kPlain, nullptr);
-    uint32_t* const out = space(28, 0x00496A64);
+void PrimitiveRendererCTR::writeShape(const float model[12], const float color0[4], const float color1[4], uint32_t pc) {
+    uint32_t* const out = space(28, pc);
     out[0] = shapeSymbols[1].first | 0x80000000;
     out[1] = 0x000F02C0;
     albw::mtx34_to_shader_constants(out + 2, model, 0x00BF02C1);   // 0x001150CC; the word after it left as it was
     writeUniform(writeUniform(out + 16, shapeSymbols[2].first, color0), shapeSymbols[3].first, color1);   // 0x004A1828
     wrote(28);
+}
+
+// 0x00496A28
+void PrimitiveRendererCTR::drawQuad(const float model[12], const float color0[4], const float color1[4]) {
+    setKind(kPlain, nullptr);
+    writeShape(model, color0, color1, 0x00496A64);
     drawMesh(meshes[0], meshes[0].index);
+}
+
+// 0x00496ABC
+void PrimitiveRendererCTR::drawTexturedQuad(const float model[12], const PrimitiveTextureBase& picture, const float color0[4],
+                                            const float color1[4], const float from[2], const float size[2]) {
+    setKind(kTextured, dynamic_cast<const PrimitiveTexture*>(&picture));   // its slot 0, asked for 0x007275A4
+    writeShape(model, color0, color1, 0x00496B54);
+    const float first[4] = {from[0], from[1], 0.0f, 0.0f}, part[4] = {size[0], size[1], 0.0f, 0.0f};
+    writeUniform(writeUniform(space(12, 0x00496BA0), shapeSymbols[4].first, first), shapeSymbols[5].first, part);
+    wrote(12);
+    drawMesh(meshes[0], meshes[0].index);
+}
+
+// 0x00496F50
+void PrimitiveRendererCTR::drawBall(const float model[12], const float color0[4], const float color1[4]) {
+    setKind(kPlain, nullptr);
+    writeShape(model, color0, color1, 0x00496F8C);
+    drawMesh(meshes[4], meshes[4].index);
 }
 
 // 0x004950C4
@@ -537,6 +559,10 @@ void PrimitiveRenderer::setProjection(PrimitiveRenderer* r, albw::display::Ortho
     implOf(r, 0x00494F50, 0x00494F54).setProjection(projection);
 }
 
+void PrimitiveRenderer::setProjection(PrimitiveRenderer* r, const float finished[16]) {
+    implOf(r, 0x00494F50, 0x00494F54).setProjection(finished);
+}
+
 // 0x004952C0
 void PrimitiveRenderer::setCamera(PrimitiveRenderer* r, const albw::display::Camera& camera) {
     implOf(r, 0x004952C0, 0x004952C4).setCamera(camera);
@@ -551,9 +577,8 @@ void PrimitiveRenderer::end(PrimitiveRenderer* r) { implOf(r, 0x00495080, 0x0049
 // 0x00495028
 void PrimitiveRenderer::setModel(const float m[12]) { std::memcpy(modelMtx, m, sizeof modelMtx); }   // 0x001151EC
 
-// 0x00495130
-void PrimitiveRenderer::drawQuad(const Quad& q) {
-    float place[12], model[12];
+void PrimitiveRenderer::placeOf(const Quad& q, float model[12]) const {
+    float place[12];
     if (q.turned) {
         const float scale[3] = {q.size[1], q.size[0], 1.0f};
         const float turn[3] = {0.0f, 0.0f, albw_f32_from_bits(0x3FC90FDB)};   // a quarter turn
@@ -563,7 +588,25 @@ void PrimitiveRenderer::drawQuad(const Quad& q) {
         albw::mtx34_from_scale(place, scale, q.position);       // 0x0068B134
     }
     albw::mtx34_multiply(model, modelMtx, place);               // 0x001157FC
+}
+
+// 0x00495130
+void PrimitiveRenderer::drawQuad(const Quad& q) {
+    float model[12];
+    placeOf(q, model);
     implOf(this, 0x004951C0, 0x004951CC).drawQuad(model, q.color0, q.color1);
+}
+
+// 0x004951F0
+void PrimitiveRenderer::drawTexturedQuad(const PrimitiveTextureBase& picture, const Quad& q, const PictureRect& rect) {
+    float model[12];
+    placeOf(q, model);
+    implOf(this, 0x00495290, 0x0049529C).drawTexturedQuad(model, picture, q.color0, q.color1, rect.from, rect.size);
+}
+
+// 0x00494FFC
+void PrimitiveRenderer::drawBall(const float color0[4], const float color1[4]) {
+    implOf(this, 0x00495000, 0x00495008).drawBall(modelMtx, color0, color1);
 }
 
 }  // namespace sead

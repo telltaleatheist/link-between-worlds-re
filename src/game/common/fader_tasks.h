@@ -46,7 +46,7 @@ protected:
 class TaskCircleWipe : public FaderTaskBase {
 public:
     static constexpr uint32_t k3dsSize = 0x1EC;
-    void drawCover(const ScreenDraw&) override;   // +0x6C: 0x0037A9E8, not ported
+    void drawCover(const ScreenDraw& arg) override;   // +0x6C: 0x0037A9E8: black but for a ball around Link, which shrinks
     TaskCircleWipe(const sead::TaskFactoryArg& arg, uint32_t address3ds);
 };
 
@@ -63,7 +63,7 @@ public:
 class BootLoadFader : public FaderTaskBase {
 public:
     static constexpr uint32_t k3dsSize = 0x2D4;
-    void drawCover(const ScreenDraw&) override;   // +0x6C: 0x0034B520, not ported
+    void drawCover(const ScreenDraw& arg) override;   // +0x6C: 0x0034B520: black, twice as opaque as the fade is far
     BootLoadFader(const sead::TaskFactoryArg& arg, uint32_t address3ds);
     void reset() override { setSteps(0x1E, 0x50, 0x1E); }   // 0x0034B510
     void onCount() override;                 // +0x58: 0x0034B58C
@@ -75,7 +75,7 @@ public:
 class SimpleFader : public FaderTaskBase {
 public:
     static constexpr uint32_t k3dsSize = 0x208;
-    void drawCover(const ScreenDraw&) override;   // +0x6C: 0x003C2184, not ported
+    void drawCover(const ScreenDraw& arg) override;   // +0x6C: 0x003C2184: its color, twice as opaque as the fade is far
     SimpleFader(const sead::TaskFactoryArg& arg, const char* name_, uint32_t address3ds);
     void reset() override { setSteps(m1FC, m200, m204); }   // 0x003C2178
     // 0x003C2154; 0x003C2160 with the times it is made with: how long the next fades take.
@@ -104,9 +104,11 @@ public:
     void executeReady() override;   // +0x10: 0x002FE0A4
     // +0x84 to +0x8B, +0x90, +0x91 and +0x95 to +0x97 are left as the heap had them.
     uint32_t m8C = 0;   // +0x8C
+    uint8_t m90 = 0;    // +0x90: another number than +0x92's: the picture is whole
+    int8_t m91 = 0;     // +0x91: how much of the picture is left in the fade in, in eighths; 0: none
     uint8_t m92 = 4;    // +0x92
     uint8_t m93 = 0;    // +0x93
-    uint8_t m94 = 1;    // +0x94
+    uint8_t m94 = 1;    // +0x94: 0 its cover is pale, not black
 };
 
 // "MosaicFader" (0x1F0 bytes): its capture from the current heap, null when there is no room. The four classes made
@@ -114,7 +116,8 @@ public:
 class MosaicFader : public FaderTaskBase {
 public:
     static constexpr uint32_t k3dsSize = 0x1F0;
-    void drawCover(const ScreenDraw&) override;   // +0x6C: 0x003AEF7C, not ported
+    // +0x6C (0x003AEF7C): the picture it holds over the top screen's, or a color where there is none, and on the bottom screen.
+    void drawCover(const ScreenDraw& arg) override;
     enum Kind : uint8_t {
         k904C,   // vtable 0x006E904C (0x003AF0E4)
         kAD94,   // vtable 0x006EAD94 (0x003C49EC), +0x94 cleared
@@ -137,7 +140,8 @@ public:
 class CaptureFader : public FaderTaskBase {
 public:
     static constexpr uint32_t k3dsSize = 0x210;
-    void drawCover(const ScreenDraw&) override;   // +0x6C: 0x003BC218, not ported
+    // +0x6C (0x003BC218): black on the bottom screen; its picture on the top (0x003BB8EC, not ported) once it has one.
+    void drawCover(const ScreenDraw& arg) override;
     CaptureFader(const sead::TaskFactoryArg& arg, const sead::SafeString& name_, uint32_t address3ds);
     void reset() override { setSteps(0x1E, 2, 0x1E); }   // 0x003BC09C
     void onCount() override;                 // +0x58: 0x003BC2A8, not ported
@@ -159,7 +163,7 @@ public:
 class LoadingFaderBattleOut : public CaptureFader {
 public:
     static constexpr uint32_t k3dsSize = 0x2FC;
-    void drawCover(const ScreenDraw&) override;   // +0x6C: 0x003BC77C, not ported
+    void drawCover(const ScreenDraw& arg) override;   // +0x6C: 0x003BC77C, not ported
     LoadingFaderBattleOut(const sead::TaskFactoryArg& arg, uint32_t address3ds);
     void reset() override { setSteps(0x50, 5, 0x50); }   // 0x003BC604
     display::RenderStateObject renderState;   // +0x210
@@ -170,7 +174,9 @@ public:
 class LoadingFader : public CaptureFader {
 public:
     static constexpr uint32_t k3dsSize = 0x320;
-    void drawCover(const ScreenDraw&) override;   // +0x6C: 0x003AA330, not ported
+    // +0x6C (0x003AA330): as the capture fader's, black on every screen in its fade in; then its state's step, once it
+    // covers the screen. While it waits it stops counting its own steps.
+    void drawCover(const ScreenDraw& arg) override;
     enum State : int8_t { MatAnim, Wait, TopIn, InfoIn, Out, WipeOpen };
     LoadingFader(const sead::TaskFactoryArg& arg, uint32_t address3ds);
     // 0x003AA148
@@ -199,7 +205,7 @@ public:
 class TaskCircleWipeLayout : public FaderTaskBase {
 public:
     static constexpr uint32_t k3dsSize = 0x1F0;
-    void drawCover(const ScreenDraw&) override;   // +0x6C: 0x003BC9B4, not ported
+    void drawCover(const ScreenDraw& arg) override;   // +0x6C: 0x003BC9B4: the bottom screen black; the circle told to close and to open
     TaskCircleWipeLayout(const sead::TaskFactoryArg& arg, uint32_t address3ds);
     void reset() override { setSteps(0x55, 2, 0xF); }   // 0x003BC9A4
     WipeNode* layout = nullptr;   // +0x1EC
@@ -210,7 +216,7 @@ public:
 class LoadingFaderLayout : public FaderTaskBase {
 public:
     static constexpr uint32_t k3dsSize = 0x2D8;
-    void drawCover(const ScreenDraw&) override;   // +0x6C: 0x003A0464, not ported
+    void drawCover(const ScreenDraw& arg) override;   // +0x6C: 0x003A0464: a pale color; the icon in while it covers the screen
     LoadingFaderLayout(const sead::TaskFactoryArg& arg, uint32_t address3ds);
     void reset() override { setSteps(0x28, 2, 0x1E); }   // 0x003A0454
     FaderLoadIconNode* layout = nullptr;      // +0x1EC

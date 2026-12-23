@@ -9,6 +9,7 @@
 #include "crt/arm_mul_fz.h"
 #include "crt/game_sine.h"
 #include "game/app/engine_singleton.h"
+#include "game/common/fader_set.h"
 #include "game/common/layout_holder.h"
 #include "game/common/not_ported.h"
 #include "game/common/object_0070b850.h"
@@ -23,6 +24,8 @@
 #include "game/sead/task_scene.h"
 #include "game/engine/camera_math.h"
 #include "game/graphics/light_buffers.h"
+#include "game/graphics/primitive_renderer.h"
+#include "game/sdk/gx.h"
 #include "game/sead/exp_heap.h"
 #include "game/sead/heap.h"
 #include "game/sead/safe_string.h"
@@ -209,6 +212,47 @@ void ScreenCapture::request(uint8_t given, uint8_t mode_) {
         renderTask(0x00231D5C).pushCapture(r);
     }
     state.changeState(1);   // 0x0065EDC8
+}
+
+// 0x00532CC0. A picture is as the GPU left it, on its side: a quarter turn puts it upright. FIX (A): what the original reads
+// through null is stopped at.
+void ScreenCapture::drawOver(bool forLeft, float alpha) {
+    static const float kQuarterTurn[12] = {0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0};   // 0x0074F578
+    if (state.current != 2)
+        return;
+    const CaptureImage* const size = images[0][0];
+    if (!size)
+        originalFaults(0x00532D00, "a captured picture that was never made: its width read through null");
+    const CaptureImage* const image = images[forLeft ? 0 : 1][mode != 0];
+    if (!image)
+        originalFaults(mode ? 0x00532D60 : 0x00532DC8, "no captured picture for this eye: its pixels read through null");
+    // The original also fills in a texture unit, smoothed for a picture of half the size, and gives it to nothing.
+    sead::PrimitiveTextureDirect picture;
+    picture.w = uint16_t(size->width);
+    picture.h = uint16_t(size->height);
+    picture.physical = nn::gx::virtualToPhysical(image->data ? sead::Heap::address3ds(image->data) : 0);   // 0x001139F8
+    picture.m10 = 3;
+    sead::PrimitiveRenderer* const r = sead::PrimitiveRenderer::sInstance;   // 0x00715190
+    sead::PrimitiveRenderer::begin(r);
+    r->setModel(kQuarterTurn);
+    const display::RenderViewport* const over = renderTask(0x00532E4C).m1B8;
+    if (!over)
+        originalFaults(0x00532E50, "no viewport being drawn: its rectangle read through null");
+    const float w = over->max[0] - over->min[0], h = over->max[1] - over->min[1];
+    sead::PrimitiveRenderer::PictureRect part = {{0.0f, 1.0f}, {1.0f, 1.0f}};
+    if (mode != 2) {   // the viewport's part of a picture whose sides are powers of 2
+        const float across = w / float(picture.h);
+        part.from[1] = 1.0f - across;
+        part.size[0] = h / float(picture.w);
+        part.size[1] = across;
+    }
+    const float color[4] = {1.0f, 1.0f, 1.0f, alpha};
+    sead::PrimitiveRenderer::Quad quad;
+    quad.size[0] = h;
+    quad.size[1] = w;
+    quad.setColor(color, color);
+    r->drawTexturedQuad(picture, quad, part);
+    sead::PrimitiveRenderer::end(r);
 }
 
 void ScreenCapture::enterSleep() {}
@@ -902,13 +946,13 @@ void Object70B800::playScene(Object70B800* ui, int eye) {
 }
 
 // 0x0026DEB0
-void CaptureNode::drawPicture(bool) {
+void CaptureNode::drawPicture(bool forLeft) {
     if (!capture)   // FIX (A)
         originalFaults(0x0026DEC0, "no screen capture: its state read through null");
     if (capture->state.current != 2 || (m18 & 4))
         return;
-    renderTask(0x0026DEE0);
-    notPorted(0x0014A5D4);
+    FaderSet::openCovers(renderTask(0x0026DEE0).m1B8);   // 0x0014A5D4
+    capture->drawOver(forLeft, left);
 }
 
 // 0x0012EA48

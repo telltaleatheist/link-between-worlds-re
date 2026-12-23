@@ -135,7 +135,7 @@ struct Object00709DF8 {
     uint8_t m63 = 0;                        // +0x63
     uint8_t m64 = 0;                        // +0x64
     uint8_t m65 = 0;                        // +0x65: the camera, the stage and the actors run (docs/world-frame.md)
-    uint8_t m66 = 0;                        // +0x66: the world's step does nothing
+    uint8_t m66 = 0;                        // +0x66: the world's step does nothing: set by a loading fader that covers the screen (0x003AA330)
     uint8_t m67 = 0;                        // +0x67: the files of the stage that was left are to go
     uint16_t m68 = 0;                       // +0x68: the step over into the next stage is due
     uint16_t m6A = 0;                       // +0x6A: each actor keeps its low byte (what writes it is not traced)

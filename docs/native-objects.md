@@ -588,7 +588,7 @@ a frame ("The end of a frame", below; `docs/clock.md`, "The frame's wait").
 Slot +0x6C (0x00323164, over 0x00496734) is the calc: the task manager's beforeCalc, the calc tree (RootCalc, with every
 task's calc under it), its afterCalc, then the threads waiting on the singleton at 0x007125B0 woken. Slot +0x68
 (0x00323180) draws the screens (docs/startup-world.md, "The frame's drawing"). Slots
-+0x78 and +0x7C are "The end of a frame", below. `startup_main_loop` runs the first 151 frames whole on both sides, with no save, and
++0x78 and +0x7C are "The end of a frame", below. `startup_main_loop` runs the first 182 frames whole on both sides, with no save, and
 then single ones with the three answered; `startup_frame_wait` has only the drawing answered.
 
 **The end of a frame.** Slot +0x78 (0x0032259C, `AppFramework::showFrame`) does nothing before the second frame. From then on:
@@ -626,8 +626,8 @@ system's actors set up"), whose first call, the first scene (0x0014ADB4), stops 
 is ported (docs/startup-world.md, "The root task's step"); +0x50 (0x0049B928) and the base's pause, attach and detach slots stop it too.
 
 **Where the program stops.** `albw_native`, with the player's dump and every service set, runs main's start-up, the
-tasks' prepare and the first 151 frames whole: the first scene has been on the screen, and in the 152nd the program stops at the
-cover of the fader that ends it (0x0034B520), which is not ported (exit 90). Checked with an empty saves folder; `startup_main_loop` stops both sides at the same place.
+tasks' prepare and the first 182 frames whole: the first scene has been on the screen and faded to black, and in the 183rd the
+program makes the title, with the place behind it, and stops at the first thing it readies of the world (0x004C8C3C), which is not ported (exit 90). Checked with an empty saves folder; `startup_main_loop` stops both sides at the same place.
 
 **The test** (`startup_main_loop`, `tests/differential/test_main_loop.py`) runs the operations of
 `tests/objects/startup_run.py` after the run on both sides: the lock taken and let go (with its count), the vblank

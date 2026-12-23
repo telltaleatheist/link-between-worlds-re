@@ -101,6 +101,9 @@ public:
     // 0x0012DCF4 for the others), then each fader not idle draws its cover (its slot +0x6C), the display state, the
     // projection and the camera set once before the first.
     static void draw(const FaderSet* set, const ScreenDraw& arg);
+    // 0x0014A5D4: what a cover is drawn with: `viewport`, a flat projection a unit deep, no depth test, blended. `pc` is
+    // where the original reads the display state.
+    static void openCovers(const display::Viewport* viewport, uint32_t pc = 0x0014A640);
     static void drawOver(const display::Viewport* viewport);   // 0x003A10E0: the primitive renderer set to draw over it
     // 0x0014B3D8: the list's covers drawn, those with bit 0 of +0x17 for `first`, those with bit 1 otherwise.
     static void drawCovers(const FaderSet* set, const display::Viewport* viewport, bool first);
