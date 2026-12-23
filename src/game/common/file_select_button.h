@@ -1,5 +1,6 @@
-// The buttons for the three files on the file select's list, and the frame that marks the one chosen
-// (docs/file-select.md, "The file buttons and the frame"). The states' names are the binary's texts, the other names are ours.
+// The buttons of the file select's list, those for the three files and the others, and the frame that marks what is chosen
+// (docs/file-select.md, "The file buttons and the frame" and "The other buttons"). The states' names are the binary's texts, the
+// other names are ours.
 #ifndef ALBW_GAME_COMMON_FILE_SELECT_BUTTON_H
 #define ALBW_GAME_COMMON_FILE_SELECT_BUTTON_H
 
@@ -7,6 +8,7 @@
 
 #include "game/common/layout_holder.h"
 #include "game/common/state_mgr.h"
+#include "game/common/ui_push_button.h"
 #include "game/sead/ptr_array.h"
 
 namespace nw {
@@ -25,6 +27,8 @@ struct UiButtonNode : UiNode1B6E04 {
     UiButtonNode() { others.setBuffer(kOthers, otherPtrs); }   // 0x0014D0F4
     // 0x0014CFF0: `node` kept while there is room, and at once put under the node this one is under once it is in.
     void addOther(UiNode* node);
+    void startIn() override;   // 0x0014CFA0: the others put under that node
+    void hide() override;      // 0x001B6D8C: and taken out again
 
     static constexpr int32_t kOthers = 0x20;
     sead::PtrArrayImpl others{0, 0, nullptr};   // +0x38
@@ -89,10 +93,9 @@ struct FileButton : UiButtonNode {
 
     explicit FileButton(uint8_t file_);
 
-    void startIn() override;      // 0x0047F9B0, not ported, as is hide
+    void startIn() override;      // 0x0047F9B0: what it shows read from its file
     void startShown() override;   // 0x00474894
     void shown() override;        // 0x0047481C: its state's frame
-    void hide() override;         // 0x001B6D8C
 
 #define ALBW_STATE_HANDLERS(name, entryAt, frameAt) \
     void enter##name();                             \
@@ -113,6 +116,38 @@ private:
     void whenEnded(FileState next);
     void touched(int16_t index);
     UiInput& inputAt(uint32_t reader) const;
+};
+
+// One of the list's other buttons, a part of its layout (0xAC bytes). Start's (0x00482800, vtable 0x006F3B98) and back's
+// (0x00481F98, vtable 0x006F3B10) are the same code twice.
+struct FileSelectButton : UiPushButton {
+    static constexpr uint32_t k3dsSize = 0xAC;
+    static constexpr int16_t kIn = 0, kTouchOn = 1, kKeyOn = 2, kDecide = 3, kOut = 4, kInWait = 5, kWait = 6, kOutWait = 7, kAnims = 8;
+    FileSelectButton(LayoutHolder* list, const sead::SafeString& part) : FileSelectButton(list, part, "Decide") {}
+
+    void startIn() override;   // 0x004827A0
+    void shown() override;     // 0x004826A0
+    void hide() override;      // 0x0012CE34, which runs on into 0x0012CE68
+
+    LayoutPlay waiting;     // +0x90: Wait
+    LayoutPlay m9C;         // +0x9C: what comes in or goes out with it; not set by the constructor
+    uint8_t byKeys = 0;     // +0xA8: chosen with the console's buttons: pressed by itself once it has lit up
+
+protected:
+    FileSelectButton(LayoutHolder* list, const sead::SafeString& part, const char* decideAnim);
+    void tick();            // 0x004826A0 and 0x00482218 inline: the sound of a finger just on it
+    bool pressedOut();      // the same: pressed, and its animation over
+    bool frame();           // the same: its state's frame, then what a press does; whether it was pressed just now
+};
+
+// One of the six choices: OK, copy, delete, normal mode, hard mode, set a name (0x00482360, vtable 0x006F3B54). It stays when
+// it has been pressed, and says so for a frame.
+struct FileSelectChoice : FileSelectButton {
+    FileSelectChoice(LayoutHolder* list, const sead::SafeString& part);
+    void shown() override;   // 0x00482218
+
+    uint8_t pressed = 0;    // +0xA9: pressed in this frame
+    uint8_t over = 0;       // +0xAA: its animation over in this frame
 };
 
 // The frame around what is chosen, Cm_SelectFrame (0x80 bytes; 0x0045020C, vtable 0x006F1CE0, its disposer's 0x006F1D34).

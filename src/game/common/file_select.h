@@ -244,10 +244,6 @@ struct FileSelectParts {
     void (*leaveCamera)(FileSelectCamera* camera);                    // 0x00122E08
     // The file select itself, and the way on to the main game.
     void (*fileSelect)(TaskFileSelect* task);                         // 0x0029CC88
-    // The buttons of the file select's list, each in its block: the six of a choice, start and back.
-    UiNode232540* (*makeChoice)(void* block, LayoutHolder* list, const sead::SafeString& part);   // 0x00482360
-    UiNode232540* (*makeStart)(void* block, LayoutHolder* list, const sead::SafeString& part);    // 0x00482800
-    UiNode232540* (*makeBack)(void* block, LayoutHolder* list, const sead::SafeString& part);     // 0x00481F98
     // The constructors of the file select's other two screens, in the order they are made.
     UiNode4B9A10* (*makeFile)(void* block);         // 0x0045E644
     UiNode4B9A10* (*makeGuide)(void* block);        // 0x00475CC4

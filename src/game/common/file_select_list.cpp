@@ -1,7 +1,6 @@
 // The file select's screen on the touch screen (file_select_list.h), decompiled by hand.
 #include "game/common/file_select_list.h"
 
-#include <cstddef>
 #include <iterator>
 
 #include "game/common/file_select.h"
@@ -14,9 +13,6 @@
 namespace albw {
 
 namespace {
-
-// The bytes of the host's block for a button: a menu node's.
-constexpr size_t kChoiceHost = sizeof(UiNode4B9A10);
 
 struct Row {
     const char* name;
@@ -117,15 +113,10 @@ FileSelectList::FileSelectList(uint32_t address3ds) : UiNode4B9A10(1, address3ds
     headLineText.index = kHeadLineTextAnim;
     headLineText.layout = holder;
 
-    const FileSelectParts& p = gFileSelectParts;
-    for (int32_t i = 0; i < kChoices; ++i) {
-        void* const block = sead::allocFromCurrentHeap(0xAC, kChoiceHost);   // 0x0010BAB4
-        choices[i] = block ? p.makeChoice(block, holder, sead::SafeString(kChoiceParts[i])) : nullptr;
-    }
-    void* const startBlock = sead::allocFromCurrentHeap(0xAC, kChoiceHost);
-    start = startBlock ? p.makeStart(startBlock, holder, sead::SafeString("L_Start_00")) : nullptr;
-    void* const backBlock = sead::allocFromCurrentHeap(0xAC, kChoiceHost);
-    back = backBlock ? p.makeBack(backBlock, holder, sead::SafeString("L_Back_00")) : nullptr;
+    for (int32_t i = 0; i < kChoices; ++i)
+        choices[i] = game_new<FileSelectChoice>(holder, sead::SafeString(kChoiceParts[i]));   // 0x00482360
+    start = game_new<FileSelectButton>(holder, sead::SafeString("L_Start_00"));   // 0x00482800
+    back = game_new<FileSelectButton>(holder, sead::SafeString("L_Back_00"));     // 0x00481F98
 
     for (int32_t i = 0; i < kFiles; ++i) {
         files[i] = game_new<FileButton>(uint8_t(i));   // 0x00474FCC

@@ -229,6 +229,16 @@ void Entry109A64::command0B(int8_t value) {
         soundLibrary().soundCommand0B(*handle->sound, uint8_t(value));   // 0x0040D864
 }
 
+// 0x001DF8F8
+void Entry109A64::alsoSound(const sead::SafeString& name) {
+    if (!active())
+        return;
+    if (!SoundSystem::sInstance)
+        originalFaults(0x00587FE8, "no sound system");
+    mE4 = int32_t(SoundSystem::sInstance->itemId(name));   // 0x00587FCC
+    m10F = mE4 != mE0;
+}
+
 // 0x001DF690
 void Entry109A64::set128(float value) {
     m11C[3] = value;   // +0x128
@@ -848,6 +858,12 @@ void Part10A464::take(Entry109A64* e) {
 void Part10A464::command0B(int8_t value) {
     if (entry)
         entry->command0B(value);
+}
+
+// 0x0025B738
+void Part10A464::alsoSound(const sead::SafeString& name) {
+    if (entry)
+        entry->alsoSound(name);
 }
 
 // 0x005391D8

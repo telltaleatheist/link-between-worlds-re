@@ -557,6 +557,20 @@ void UiNode4B9A10::draw(UiTextDrawer& drawer, Object70B800Matrices& info) {
             childOf(l)->draw(drawer, info);   // slot +0x10
 }
 
+namespace {
+
+int byLevel(const sead::ListNode* a, const sead::ListNode* b) {   // 0x002C0028
+    const int8_t x = static_cast<const sead::TListNode<UiInput>*>(a)->data->level;
+    const int8_t y = static_cast<const sead::TListNode<UiInput>*>(b)->data->level;
+    return x > y ? 1 : x < y ? -1 : 0;
+}
+
+int byRank(const sead::ListNode* a, const sead::ListNode* b) {   // 0x0060B5D4
+    return int(static_cast<const UiNodeLink*>(b)->owner->m0F) - int(static_cast<const UiNodeLink*>(a)->owner->m0F);
+}
+
+}  // namespace
+
 // 0x004B948C. FIX (A): with no node, the original writes its +0x10 through null.
 void UiNode4B9A10::addChild(UiNode* node) {
     if (!node)
@@ -567,15 +581,23 @@ void UiNode4B9A10::addChild(UiNode* node) {
         if (i->level < 0)
             i->level = int8_t(m58.count);
         m58.pushBack(&i->link);
-        m58.sort([](const sead::ListNode* a, const sead::ListNode* b) -> int {   // 0x002C0028
-            const int8_t x = static_cast<const sead::TListNode<UiInput>*>(a)->data->level;
-            const int8_t y = static_cast<const sead::TListNode<UiInput>*>(b)->data->level;
-            return x > y ? 1 : x < y ? -1 : 0;
-        });
+        m58.sort(byLevel);
     }
-    m48.sort([](const sead::ListNode* a, const sead::ListNode* b) -> int {   // 0x0060B5D4
-        return int(static_cast<const UiNodeLink*>(b)->owner->m0F) - int(static_cast<const UiNodeLink*>(a)->owner->m0F);
-    });
+    m48.sort(byRank);
+}
+
+// 0x004B9528. FIX (A): with no node, the original writes its +0x10 through null.
+void UiNode4B9A10::removeChild(UiNode* node) {
+    if (!node)
+        originalFaults(0x004B9534, "a node that was never made taken from under another");
+    node->m10 = nullptr;
+    m48.erase(&node->link);
+    UiInput* const i = node->input;
+    if (i && (i->link.next || i->link.prev)) {
+        m58.erase(&i->link);
+        m58.sort(byLevel);
+    }
+    m48.sort(byRank);
 }
 
 // 0x002C00D4. FIX (A): with a layout that has no root pane, the original reads it through null.

@@ -40,7 +40,7 @@ answered on both sides; title_ops.h is our side. One op, 'rtitle' and a verb; nu
   lchange m a b l    its machine m from its state a to b with its own handlers; with l, a logger set
   lslot s            the list's slot at vtable offset s
   screen 4 / 5 i     the frame made by itself, and file i's button: every block of it
-  (the verbs of the file buttons and the frame at work: startup_file_button.py)
+  (the verbs of the file buttons and the frame at work: startup_file_button.py; of the other buttons: startup_file_choice.py)
   patch l p how      in the loaded layout l the pane p hidden (0) or renamed (1); names in hex
   drop v             0x0012E60C with v
   finish n s x       0x001B6B38 on screen n, its state s and next x
@@ -63,6 +63,7 @@ import arm_original
 import block_compare
 import play_camera_read
 import startup_file_button
+import startup_file_choice
 import startup_scene
 
 OPS = ('rtitle',)
@@ -104,8 +105,6 @@ BUDGET = 400_000_000
 # The file select's screens' constructors: each makes a plain node.
 PLAIN = 0x006EB32C
 SCREENS = (0x0045E644, 0x00475CC4)
-# The file select's list: its buttons' constructors (choices, start, back), answered as its screens are.
-BUTTONS = (0x00482360, 0x00482800, 0x00481F98)
 LIST, LIST_SIZE, LOAD_LAYOUT = 0x0045BB5C, 0x238, 0x0016739C
 # What the list does once it comes in: its own slots, and its states' handlers (file_select_list.h).
 LIST_STOPS = (0x0045B450, 0x00456D70, 0x00456C90, 0x0045B640, 0x0045737C)
@@ -116,7 +115,7 @@ MAKE_RACE = 0x00172828
 # What ours stops at when nothing answers (notPorted): the original is stopped there too (startup_run.NOT_PORTED).
 LIST_H = pathlib.Path(__file__).resolve().parents[2] / 'src/game/common/file_select_list.h'
 HANDLERS = [int(a, 16) for pair in re.findall(r'X\(\w+, +(0x\w+), +(0x\w+)\)', LIST_H.read_text()) for a in pair]
-NOT_PORTED = list(CALLS) + list(SCREENS) + list(BUTTONS) + list(LIST_STOPS) + HANDLERS + startup_file_button.NOT_PORTED + [
+NOT_PORTED = list(CALLS) + list(SCREENS) + list(LIST_STOPS) + HANDLERS + startup_file_button.NOT_PORTED + [
     0x002DFC88, 0x001DBCBC, 0x004C6A78]
 CHANGE_LIST = 0x0066D544
 EMPTY_TEXT = 0x001680F8   # the text of a box filled later, which its constructor copies by the box's room
@@ -131,6 +130,7 @@ class TitleOps:
         self.reached, self.stops, self.own_pass, self.areas = False, False, False, False
         self.world, self.live = 0, 0   # the scene's, once it is made, and its events
         self.buttons = startup_file_button.FileButtonOps(self)
+        self.choices = startup_file_choice.FileChoiceOps(self)
         self.logger, self.left = LOGGER, EXITED
 
     def b(self, a):
@@ -194,9 +194,6 @@ class TitleOps:
             self.note(pc, r[0] == t)
         elif pc == 0x00320DB0:
             self.note(pc, r[0] - u(u(SAVE) + 0x14))
-        elif pc in BUTTONS:
-            self.note(pc, r[0], r[1], zlib.crc32(o.o.read(u(r[2] + 4), 16).split(b'\0')[0]))
-            answer = r[0]
         elif pc in startup_file_button.PARTS:
             self.buttons.answer(pc, r)
         elif pc in (LIST_ENTER, LIST_EXIT):
@@ -214,7 +211,7 @@ class TitleOps:
         elif pc == LOGO_STEP:
             self.note(2, self.b(r[0] + 0x4C))
         elif pc == EXITED:
-            whose = [] if u(r[0]) == startup_file_button.BUTTON_NODE else [r[0] in (t, u(t + 0x138))]
+            whose = [] if u(r[0]) in startup_file_choice.NODES + (startup_file_button.BUTTON_NODE,) else [r[0] in (t, u(t + 0x138))]
             self.note(4, *whose, r[1] & 0xFF)
         elif pc in SCREENS:   # the node's own constructor, then what makes it the screen's (MADE_NODE)
             self.note(pc, r[0])
@@ -262,7 +259,7 @@ class TitleOps:
         for a in play_camera_read.INITIALIZERS:   # the words the play camera reads
             o.call(a, [])
         o.uc.hook_add(UC_HOOK_CODE, self._made_for, None, MAKE_ROOM, MAKE_ROOM)
-        for a in CALLS + SCREENS + BUTTONS + startup_file_button.PARTS + (LOGO_SETUP, LOGO_STEP, MADE_NODE, EXITED,
+        for a in CALLS + SCREENS + startup_file_button.PARTS + (LOGO_SETUP, LOGO_STEP, MADE_NODE, EXITED,
                                               LIST_ENTER, LIST_EXIT, SHADOWS):
             if a != SHADOWS:
                 o.until.add(a)   # answered below, not a stop
@@ -734,7 +731,7 @@ class TitleOps:
         elif verb == 'end':
             o.o.write(PLAY, struct.pack('<HHfI', x(0), x(1) & 0xFFFF, 0.0, self.r.anim.holders[x(2) - 1] if x(2) else 0))
             self._run(lambda: o.call(END, [PLAY], budget=BUDGET))
-        elif not self.buttons.op(verb, w):
+        elif not self.buttons.op(verb, w) and not self.choices.op(verb, w):
             raise ValueError(verb)
         return (self.line(),) + none
 

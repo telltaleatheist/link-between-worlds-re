@@ -63,10 +63,10 @@ inline void list(BlockImage& img, const L& n) {
     game_ui_image::layoutHolder(img, *n.m1C, game_ui_image::ring3ds());
     // the files' boxes hang under the list's root by now, so this takes theirs too, the latest built first
     layout_build_image::leftInGivenBack(img, *n.m1C->layout);
-    for (const albw::UiNode232540* b : n.choices)
-        img.block(b);
-    img.block(n.start);
-    img.block(n.back);
+    for (const albw::FileSelectChoice* b : n.choices)
+        file_button_image::choice(img, *b);
+    file_button_image::pushButton(img, *n.start, 0x006F3B98);
+    file_button_image::pushButton(img, *n.back, 0x006F3B10);
     for (const albw::FileButton* b : n.files)
         file_button_image::button(img, *b);
 }

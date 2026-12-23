@@ -129,8 +129,8 @@ The object is 0x238 bytes (vtable `0x006F205C`):
 | +0x1F0, +0x200, +0x208 | the headline, "file full" and "delete" texts, each a text of 0x400 bytes linked to its text box |
 
 No state is set when it is made. The screen's `shown` (`0x00456D70`, not ported) sets the first ones. The three files' buttons
-are the real ones (the next section). The others (F3), the handlers, `draw`, `startShown`, `shown` and `hide` are stops by address;
-the tests stand plain blocks in for the other buttons on both sides.
+and the other eight are the real ones (the next two sections). The handlers, `draw`, `startShown`, `shown` and `hide` are stops by
+address.
 
 `0x00576194`, listed under F1 below, is not a change of state: it is the list's type check (its slot +0x00), which C++'s own
 type information replaces.
@@ -178,9 +178,59 @@ What each looks like is taken from its animations' names, not from a picture.
 **The frame** (`0x0045020C`, 0x80 bytes, vtable `0x006F1CE0`, layout `Cm_SelectFrame`) has three animations: in, out and wait. `0x00450178`
 puts it around a pane: the frame's cursor gets the pane's size, and its layout goes where that pane is on the screen.
 
-**Stops**, by address: a button told to come in (`0x0047F9B0`) and to hide (`0x001B6D8C`), the top screen told which file is under the
+**Coming in and hiding.** Told to come in (`0x0047F9B0`), a button plays its way in, puts its other nodes under the node it is under
+itself, and has what it shows read from its file. Told to hide (`0x001B6D8C`), it takes them out again (`0x004B9528`). A node taken
+out is no longer drawn, and its input object no longer hears of a finger. Test: `file_button_others`.
+
+**Stops**, by address: the top screen told which file is under the
 finger (`0x0045E4AC`) and that one is gone (`0x0045E5C4`), and what a button shows read from its file (`0x0047F9CC`). The tests answer the
 last three on both sides with a note of what they were given.
+
+## The other buttons
+
+Ported in `src/game/common/file_select_button.*` over `src/game/common/ui_push_button.*`. Tests: `file_choice_made`,
+`file_choice_states`, `file_choice_sound`, and `file_list` for the eight of them in the list.
+
+The list has six **choices** (OK, Copy, Delete, NormalMode, HardMode, SetName: `0x00482360`, vtable `0x006F3B54`), a **start** button
+(`0x00482800`, vtable `0x006F3B98`) and a **back** button (`0x00481F98`, vtable `0x006F3B10`). Start and back are the same code twice, so
+we have it once. Each is 0xAC bytes and is a part of the list's own layout. All are made from one general button of 0x90 bytes
+(`0x0012CE90`, vtable `0x006C632C`), which screens that are not ported use too.
+
+| at | what |
+|---|---|
+| +0x20, +0x2C | its way in and out |
+| +0x38, +0x44 | the touch's light, put out and put on: the same animation held at its start or its end |
+| +0x50, +0x5C | lit up, and pressed |
+| +0x68 | the state machine, 3 states (table `0x0069C50C`), none with a leaving handler |
+| +0x8C | it has been pressed |
+| +0x90 | its waiting animation. Nothing here plays it |
+| +0xA8 | the list chose it with the console's buttons |
+| +0xA9, +0xAA | a choice's only: it was pressed in this frame; its animation ended in this frame |
+
+| state | what the button does | goes on to |
+|---|---|---|
+| Stanby | waits. A finger on it, or the list marking it as the one selected, lights it up | Select |
+| Select | lit up. Letting go, or the list's own press, presses it; a finger slid off, or the mark taken away, puts it out | Decide, or Stanby |
+| Decide | plays its animation | see below |
+
+**What a press does.** On the frame it is pressed the button stops listening to fingers. When its animation has ended, start and back
+go away by themselves. A choice stays: it goes back to Stanby, listens again, and says for one frame that it is over, which is what
+the list waits for. Chosen with the console's buttons (+0xA8), a button in Stanby whose light has gone out presses itself.
+
+**The animations' names.** All eight have In, TouchOn, KeyOn, Out, InWait, Wait and OutWait. Pressed, start, back and SetName play
+"Decide" and the other choices play "DecideOut". The constructor picks by comparing the part's name with `L_SetName_00`.
+
+**The button's own last step is never reached.** The general button's Decide goes to Stanby and tells the node to go once the animation
+has ended (`0x0012CAB8`). These eight look for that end first and never let it run. It is ported all the same, and tested by calling
+it by itself.
+
+**Sounds.** A finger just on a waiting button plays `SE_S_SELECT` (`0x00533078`). Lit up and pressed, a button asks only for a sound of its
+own (`0x00532F70`; docs/sound.md, "A button's own sound"). The cartridge has none for these layouts, so both are silent here.
+
+**Not these buttons'**, though the survey below lists them under F3: `0x0012F464` is a slot of the game's text box and `0x0042A064` is called
+by the message text's code; `0x001788DC` copies four floats for 44 callers; `0x0051E5AC` and `0x0056956C` are type getters; and
+`0x004801E0`, `0x0048032C`, `0x0048034C`, `0x0048039C`, `0x00482D70`, `0x00483064`, `0x004836BC` and `0x00523800` are the states of three other
+screens, and none of them ran.
 
 ## The room behind
 
@@ -425,7 +475,7 @@ that called it. "end" is the scene's end and "shared" is as above.
 | F4 | 0045B3D8 | 40 | files | `0x0045B84C` |
 | F4 | 0045B450 | 496 | title | `0x0012EA48` |
 | F4 | 0045B84C | 784 | files | `0x00456C90` |
-| F4 | 004B9528 | 144 | files | `0x001B6D8C` |
+| F3 | 004B9528 | 144 | files | `0x001B6D8C` |
 | F4 | 005228A4 | 56 | files | `0x0045B640` |
 | F4 | 00532C2C | 76 | files | `0x004580FC` |
 | F4 | 00547454 | 44 | files | `0x0045918C` |

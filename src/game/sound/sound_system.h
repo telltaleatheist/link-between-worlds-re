@@ -142,6 +142,11 @@ public:
     // The original is given the owner of `holder` (its +0x1C), and does the same with no owner. Whether it started.
     static bool startOn(SoundSystem* system, const sead::SafeString& name, const LayoutHolder* holder,
                         Part10A464* record);
+    // 0x005887F8 (0x00532F70 calls it with the singleton): a button's own version of the sound `name`, the first the archive
+    // has of `name`_<layout>_<root pane>, `name`_<root pane> and `name`_<layout>, started as startOn does and then counted
+    // as `name` too (Entry109A64::alsoSound). With none of them, `name` itself if `plain`, or nothing. Whether it started.
+    static bool startOwn(SoundSystem* system, const sead::SafeString& name, const LayoutHolder* holder, Part10A464* record,
+                         bool plain);
     // 0x004EB6BC: the game goes to another scene (docs/sound.md, "A scene change"): the music and the sounds stopped,
     // the sound heap taken back to the level the next room shares with this one, and no new sound started until the
     // ring's +0x84 and the sound objects' +0x4A are set again.

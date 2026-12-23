@@ -1418,6 +1418,16 @@ information for the sound has bit 2 clear, it is heard left or right by where th
 pane's x, plus its parent's x when it has one, times 0.0025, held to -0.6 to 0.6. So a button 240 units from the middle is as far
 to one side as any gets. A button with no layout to look at is heard in the middle.
 
+#### A button's own sound
+
+`0x00532F70` hands the sound system to `0x005887F8` (`SoundSystem::startOwn`), which looks for a version of the sound made for that button.
+It asks the archive for three names in turn: the sound's name with the layout's and the root pane's, with the root pane's alone, and with
+the layout's alone (`SE_S_DECIDE_Gm_GameOverBtn_L_Btn_00` is one of the first kind). The first name the archive has is
+started as above, and if it doesn't start, the others are not tried. Its record is then told that it is the plain sound as well
+(`0x0025B738`, `0x001DF8F8`: the entry's +0xE4 and +0x10F). With none of the three, the plain name is played only when the caller asks for
+that. The file select's buttons don't, and a search of the cartridge finds no `SE_S_SELECT_` or `SE_S_DECIDE_` name for a layout of
+theirs. Tests: `file_choice_sound`, on made-up names.
+
 #### Tests
 
 `scene_sound_change` (tests/differential/test_scene_sound.py, the ops in tests/objects/startup_soundcmd.py's SCENE_OPS) runs both

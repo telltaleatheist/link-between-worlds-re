@@ -98,9 +98,9 @@ struct FileSelectList : UiNode4B9A10 {
     LayoutPlay plays158[3];                    // +0x158
     StateMgr<FileSelectList> screenState;      // +0x17C
     StateMgr<FileSelectList> headLineState;    // +0x1A0
-    UiNode232540* choices[kChoices] = {};      // +0x1C4: OK, Copy, Delete, NormalMode, HardMode, SetName
-    UiNode232540* start = nullptr;             // +0x1DC
-    UiNode232540* back = nullptr;              // +0x1E0
+    FileSelectChoice* choices[kChoices] = {};  // +0x1C4: OK, Copy, Delete, NormalMode, HardMode, SetName
+    FileSelectButton* start = nullptr;         // +0x1DC
+    FileSelectButton* back = nullptr;          // +0x1E0
     FileButton* files[kFiles] = {};            // +0x1E4
     Line headLine;                             // +0x1F0: T_HeadLineText_00
     sead::SafeString m1F8{""};                 // +0x1F8

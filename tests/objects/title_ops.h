@@ -11,6 +11,7 @@
 
 #include "e_image.h"
 #include "file_button_ops.h"
+#include "file_choice_ops.h"
 #include "file_list_image.h"
 #include "first_ops.h"
 #include "game/app/engine_singleton.h"
@@ -154,12 +155,6 @@ inline void setPlay(albw::LayoutPlay& p) {
     p.layout = anim_ops::gHolders.empty() ? nullptr : anim_ops::gHolders[0];
 }
 
-inline albw::UiNode232540* plainButton(uint32_t at, void* block, albw::LayoutHolder* list, const sead::SafeString& part) {
-    log(at, {sead::Heap::address3ds(block), p3(list), crc(part.cstr(), std::strlen(part.cstr()))});
-    static_assert(sizeof(albw::UiNode232540) <= sizeof(albw::UiNode4B9A10));
-    return new (block) albw::UiNode232540();
-}
-
 // A handler of the list's machines taken by one that notes where the machines stand.
 struct Recorder : albw::FileSelectList {
     void enter() { log(5, {uint8_t(screenState.current), uint8_t(screenState.previous), screenState.count,
@@ -260,16 +255,6 @@ inline void standIn() {
     p.stepCamera = [](albw::FileSelectCamera* c) { log(0x00122C78, {c == current()->camera, albw_f32_bits(c->m90)}); };
     p.leaveCamera = [](albw::FileSelectCamera* c) { log(0x00122E08, {c == current()->camera}); };
     p.fileSelect = [](albw::TaskFileSelect* t) { log(0x0029CC88, {t == current()}); };
-    // The list's choices, start and back are blocks nothing reads.
-    p.makeChoice = [](void* b, albw::LayoutHolder* list, const sead::SafeString& part) {
-        return plainButton(0x00482360, b, list, part);
-    };
-    p.makeStart = [](void* b, albw::LayoutHolder* list, const sead::SafeString& part) {
-        return plainButton(0x00482800, b, list, part);
-    };
-    p.makeBack = [](void* b, albw::LayoutHolder* list, const sead::SafeString& part) {
-        return plainButton(0x00481F98, b, list, part);
-    };
     answerButtons();
     p.makeFile = [](void* b) { return screen<albw::UiNode4B9A10>(0x0045E644, b); };
     p.makeGuide = [](void* b) { return screen<albw::UiNode4B9A10>(0x00475CC4, b); };
@@ -946,7 +931,7 @@ bool op(const std::string& name, const std::vector<std::string>& words, X x0, se
         answer = "-";
         gStopping = false;
         return true;
-    } else if (!buttonOp(verb, words, x, gLog)) {
+    } else if (!buttonOp(verb, words, x, gLog) && !choiceOp(verb, words, x, gLog)) {
         std::fprintf(stderr, "title_ops: no %s\n", verb.c_str());
         std::exit(2);
     }

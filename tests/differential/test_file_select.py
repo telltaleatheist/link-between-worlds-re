@@ -169,9 +169,9 @@ def title_made(c):
     # the guide); and for every screen and not the logo. No room for the block of the file, the title or the logo can't
     # happen (MADE_WAIVE)
     cases += [(NORMAL, ALONE_MADE + ['rfill %x' % n] + T('screens'), 'fault@' + at)
-              for n, at in ((0x20, '60b5c4'), (0x250, '1673e4'), (0x59240, '60b5c4'), (0x59A80, '60b5c4'),
-                            (0x5D100, '60b5c4'))]
-    cases.append((NORMAL, ALONE_MADE + ['rfill %x' % 0x5D1A0] + T('slot 6c'), 'fault@29d350'))
+              for n, at in ((0x20, '60b5c4'), (0x250, '1673e4'), (0x5C780, '60b5c4'), (0x5CF80, '60b5c4'),
+                            (0x60640, '60b5c4'))]
+    cases.append((NORMAL, ALONE_MADE + ['rfill %x' % 0x60710] + T('slot 6c'), 'fault@29d350'))
     run(c, 'title_made', cases, functions=MADE_FUNCTIONS, waive=MADE_WAIVE)
 
 
@@ -262,16 +262,15 @@ LIST_PARTS = ((0x45BB5C, 0x45BF28), (0x45BFC8, 0x45C3CC), (0x45C4C4, 0x45C878), 
               (0x45D374, 0x45D73C), (0x45D808, 0x45D954), (0x66D544, 0x66D614), (0x66D614, 0x66D778), (0x3931EC, 0x39326C))
 LIST_FUNCTIONS = [(a, b - a) for a, b in LIST_PARTS]
 LIST_LAYOUT = text('Mn_FileSelectB')
-# Too little room: for the list and not its texts; for its layout and none of its buttons; and for one file's button and two,
-# and not the next.
-LIST_ROOM = ((0x260, '1673e4'), (0x33D00, '45c830'), (0x40580, '45c830'), (0x4C7D0, '45c830'))
+# Too little room: for the list and not its texts; for its layout and none of its buttons; for one choice, five, all six, start,
+# back and one file's button and two, and not the next (without a choice, start or back the original goes on, and stops at
+# the next file's); for the button's own things; and for the tables and the names of the list's two machines.
+LIST_ROOM = ((0x260, '1673e4'), (0x33D24, '45c830'), (0x34488, '45c830'), (0x36220, '45c830'), (0x36984, '45c830'), (0x37158, '45c830'),
+             (0x3785C, '45c830'), (0x43AB8, '45c830'), (0x4FD08, '45c830'), (0x5BA00, '2c00d8'), (0x5BF50, '66d690'),
+             (0x5C140, '66d704'), (0x5C240, '10bee4'), (0x5C6E0, '66d6dc'))
 LIST_WAIVE = (_w('the compiler\'s check of an index against the array\'s own length, which the loop\'s bound keeps it under',
                  (0x45C764, 'failed'), (0x45C818, 'failed'), (0x45C824, 'failed'), (0x45CA24, 'failed'), (0x45CA2C, 'failed'),
                  (0x45CA30, 'failed'), (0x45CA44, 'failed'))
-              + _w('no room for the states\' names: the last file\'s button, made just before, needs far more while its layout '
-                   'loads and gives that back, so with this little it has already faulted (every size from 0x100 to 0x90000 was '
-                   'narrowed down: it stops in that button up to 0x59214, and nowhere after)', (0x66D744, 'held'),
-                   (0x66D76C, 'failed'), (0x66D770, 'failed'))
               + _w('the list\'s handlers are none virtual and every state has an enter handler', (0x66D57C, 'failed'),
                    (0x66D580, 'run'), (0x66D584, 'run'), (0x66D59C, 'failed'), (0x66D5A0, 'run'),
                    (0x66D5A4, 'run'), (0x66D5CC, 'failed'), (0x66D5D0, 'run'), (0x66D5D4, 'run'),
@@ -376,12 +375,125 @@ def file_button_states(c):
     cases.append((NORMAL, ALONE_MADE + T('fquiet 0', 'fsteps 0 3'), None))
     cases.append((NORMAL, ALONE_MADE + T('fchange 0 0 3 x', 'fchange 0 3 4 n', 'fchange 0 5 6 xn', 'fchange 0 ff 2'), None))
     cases.append((NORMAL, ALONE_MADE + T('fchange 0 1 2 l'), 'notported@10beb4'))
-    stops = [(('fcall 0 14',), 'notported@47f9b0'), (('fcall 0 34',), 'notported@1b6d8c'),
-             (('unanswer 0', 'fin 0 8 0', 'fsteps 0 1'), 'notported@45e4ac'), (('unanswer 1', 'fto 0 6'), 'notported@45e5c4'),
+    stops = [(('unanswer 0', 'fin 0 8 0', 'fsteps 0 1'), 'notported@45e4ac'), (('unanswer 1', 'fto 0 6'), 'notported@45e5c4'),
              (('unanswer 2', 'fto 0 6', 'fsteps 0 14'), 'notported@47f9cc'), (('fin 0 ffffffff', 'fsteps 0 1'), 'fault@474ec0'),
              (('fto 0 a', 'fin 0 ffffffff', 'fsteps 0 1'), 'fault@474968'), (('put lose 9', 'fto 0 f'), 'fault@474ca4')]
     cases += [(NORMAL, ALONE_MADE + T(*ops), at) for ops, at in stops]
     run(c, 'file_button_states', cases, functions=STATE_FUNCTIONS, waive=STATE_WAIVE)
+
+
+CHOICE_PARTS = ('L_OK_00', 'L_Copy_00', 'L_Delete_00', 'L_NormalMode_00', 'L_HardMode_00', 'L_SetName_00', 'L_Start_00', 'L_Back_00')
+# Too little room for: the states' tables, their exit handlers', their names, the layout holder.
+CHOICE_ROOM = [(k, n, 'fault@' + at) for k in (0, 6, 7) for n, at in ((0xC0, '12cf5c'), (0x100, '12cf98'), (0x130, '10bee4'), (0x1B0, '168110'))]
+CHOICE_WAIVE = (_w('the button is given 3 states, a constant: above zero, odd, and one pair of them', (0x12CF80, 'held'), (0x12CF8C, 'held'),
+                   (0x12CFA4, 'held'), (0x12CFCC, 'held'), (0x12CFDC, 'held'))
+                + _w('the name compared with is the constant "L_SetName_00", 12 characters: its end is met long before the '
+                     '0x40000th', (0x4824DC, 'failed')))
+CHOICE_STATE_WAIVE = _w('no handler of the button\'s states is virtual (the table at 0x0069C50C)', (0x12CA34, 'failed'), *_ran(0x12CA38, 0x12CA40),
+                        (0x656CE0, 'failed'), *_ran(0x656CE4, 0x656CEC), (0x656D00, 'failed'), *_ran(0x656D04, 0x656D0C),
+                        (0x656DA4, 'failed'), *_ran(0x656DA8, 0x656DB0), (0x656DC4, 'failed'), *_ran(0x656DC8, 0x656DD0))
+CHOICE_FUNCTIONS = [(a, b - a) for a, b in ((0x12CBA4, 0x12CBC4), (0x12CE90, 0x12D148), (0x481F98, 0x4821D4), (0x482360, 0x482640),
+                                            (0x482800, 0x482A3C))]
+NEW = ['cnew %x %s' % (0 if k < 6 else k - 5, text(name)) for k, name in enumerate(CHOICE_PARTS)]
+
+
+@test('file_choice_made', sources=startup_run.SOURCES + ME)
+def file_choice_made(c):
+    """The file select's other buttons, the six choices (0x00482360), start (0x00482800) and back (0x00481F98), each made alone on
+    the list's part of its own, and one on a part that is not there; a choice whose part's name is the very text the original compares it
+    with; and too little room for each thing they make. (file_list compares every block of the eight in the list.)"""
+    cases = [(NORMAL, ALONE_MADE + T(*NEW), None), (NORMAL, ALONE_MADE + T('cnew 0 %s c' % text('L_SetName_00')), None),
+             (NORMAL, ALONE_MADE + T('cnew 0 ' + text('L_SetName_0')), 'fault@168148'),
+             (NORMAL, ALONE_MADE + T('cattach 0', 'cbare 0', 'cattach 0'), None),
+             (NORMAL, ALONE_MADE + T('cin 6 ffffffff', 'cattach 6'), 'fault@2c00d8')]
+    cases += [(NORMAL, ALONE_MADE + ['rfill %x' % n] + T(NEW[k]), at) for k, n, at in CHOICE_ROOM]
+    run(c, 'file_choice_made', cases, functions=CHOICE_FUNCTIONS, waive=CHOICE_WAIVE)
+
+
+CHOICE_STATE_FUNCTIONS = [(a, b - a) for a, b in (
+    (0x12CA04, 0x12CA7C), (0x12CA7C, 0x12CAD8), (0x12CAD8, 0x12CB5C), (0x12CB60, 0x12CBA0), (0x12CBC4, 0x12CC18), (0x12CC2C, 0x12CC88),
+    (0x12CC9C, 0x12CCB0), (0x12CE34, 0x12CE90), (0x656CA4, 0x656DE0), (0x482218, 0x482350), (0x4826A0, 0x482790), (0x4827A0, 0x482800))]
+FLAGS = (0, 2, 4, 8, 0x10, 0x20, 6, 0xA, 0x12, 0x18, 0x22, 0x28, 0x2A, 0x42)
+
+
+@test('file_choice_states', sources=startup_run.SOURCES + ME)
+def file_choice_states(c):
+    """The other buttons at work, a choice, start and back: from every state to every state, each stepped until its animations have
+    ended; in every state with every touch and button there is, let go and slid off, and chosen with the console's buttons, with the
+    sounds; their coming in and hiding; each state's frame with the machine in another; a machine made up; and what they stop at."""
+    sound = ['sid SE_S_SELECT 7'] + [  # the choice has its own of both, start of neither, back of one
+        'sid SE_S_%s_%s %x' % (s, n, i) for s, n, i in (('SELECT', 'L_OK_00', 8), ('DECIDE', 'Mn_FileMenuBtn_L_OK_00', 9), *(
+            (s, n, 0xFFFFFFFF) for s in ('SELECT', 'DECIDE') for n in ('Mn_FileStartBtn_L_Start_00', 'L_Start_00', 'Mn_FileStartBtn')),
+            ('DECIDE', 'Mn_FileBackBtn', 10))]
+    cases = [(NORMAL, ALONE_MADE + T('cwalk %x %x %x %x' % (k, a, n, f)), None)
+             for k, a, n, f in ((0, 0, 0, 0), (5, 1, 3, 2), (6, 2, 2, 2), (7, 1, 0, 0), (6, 0, 0, 2), (2, 2, 60, 0), (7, 2, 60, 0))]
+    for k in (0, 6, 7):
+        cases.append((NORMAL, ALONE_MADE + sound + T(*[o for s in range(3) for f in FLAGS for n in ((0, 1) if f & 8 else (0,)) for o in (
+            'cto %x %x' % (k, s), 'cin %x %x %x' % (k, f, n), 'csteps %x 2' % k)]), None))
+        # come in, then pressed by a finger: on it, held, let go, to the end of its animation; a finger slid off; by button
+        cases.append((NORMAL, ALONE_MADE + sound + T(*[o for ops in (
+            ('ccall K 14', 'csteps K 3', 'cin K 48 0', 'csteps K 1', 'cin K 48 1', 'csteps K 3', 'cin K 50 0', 'csteps K 2', 'cin K 42 0',
+             'csteps K 40'),
+            ('ccall K 34', 'ccall K 14', 'cin K 48 0', 'csteps K 2', 'cin K 62 0', 'csteps K 4'),
+            ('ccall K 14', 'cin K 42 0', 'csteps K 4', 'cin K 46 0', 'csteps K 2', 'cbyte K 8c 0', 'csteps K 2'),
+            ('ccall K 14', 'cbyte K a8 1', 'csteps K 40'), ('cto K 1', 'cto K 0', 'cin K 40 0', 'cbyte K a8 1', 'csteps K 60'),
+            ('ccall K 14', 'cin K 42 0', 'csteps K 2', 'cbyte K a8 1', 'cin K 40 0', 'csteps K 40', 'cbyte K a8 1', 'ccall K 34'))
+            for o in (p.replace('K', '%x' % k) for p in ops)]), None))
+        cases.append((NORMAL, ALONE_MADE + T(*['cexec %x %x %x' % (k, s, m) for s in range(3) for m in range(3)], 'cto %x 2' % k,
+                                             'csteps %x 40' % k, 'cexec %x 2 2' % k, 'cwait %x 1' % k, 'cexec %x 2 2' % k, 'cwait %x 2' % k, 'cexec %x 2 2' % k, 'cwait %x 0' % k,
+                                             'cto %x 2' % k, 'csteps %x 2' % k), None))
+        cases += [(NORMAL, ALONE_MADE + T('cto %x %x' % (k, s), 'cin %x ffffffff' % k, op % k), 'fault@' + at) for s, op, at in (
+            (0, 'cexec %x 0 0', '12cb6c'), (0, 'cexec %x 1 1', '12cae4'), (0, 'cto %x 1', '12cc3c'), (0, 'ccall %x 34', '2c00ac'),
+            (0, 'ccall %x 14', '4827b4'), (0, 'ccall %x 28', '482234' if k == 0 else '4826b4'))]
+    cases.append((NORMAL, ALONE_MADE + T('cbare 0', 'cexec 0 2 2'), 'fault@12ca94'))
+    cases.append((NORMAL, ALONE_MADE + T('cquiet 0', 'csteps 0 3'), None))
+    cases.append((NORMAL, ALONE_MADE + T(*['cchange 0 %x %x %s' % (a, b, how) for a in range(3) for b in range(3) for how in ('x', 'n', 'xn')],
+                                         'cchange 0 ff 1'), None))
+    cases += [(NORMAL, ALONE_MADE + T('cchange 0 1 2 ' + how), 'notported@10beb4') for how in ('l', 'xl')]
+    cases += [(NORMAL, ALONE_MADE + T('cchange 0 1 %x l' % to), 'notported@10beb4') for to in (3, 7)]   # past the names
+    run(c, 'file_choice_states', cases, functions=CHOICE_STATE_FUNCTIONS, waive=CHOICE_STATE_WAIVE)
+
+
+OWN_SOUND_FUNCTIONS = [(0x532F70, 0x20), (0x5887F8, 0x588A50 - 0x5887F8), (0x25B738, 0x14), (0x1DF8F8, 0x54)]
+
+
+@test('file_choice_sound', sources=startup_run.SOURCES + ME)
+def file_choice_sound(c):
+    """A sound a button has of its own (0x005887F8): each of the three names there or not, on a button with a layout, with none of
+    its parts, or none, with the plain name to fall back on and without, with a record and without; the sound pool full; and the
+    record told of a second sound (0x0025B738) in each state its entry can be in."""
+    names = ['SE_S_X_Mn_FileMenuBtn_L_OK_00', 'SE_S_X_L_OK_00', 'SE_S_X_Mn_FileMenuBtn', 'SE_S_X']
+    every = ['csound 0 %x %x %x' % (how, p, r) for how in range(3) for p in (0, 1) for r in (0, 1)]
+    bare = ['csound 0 4 %x %x' % (p, r) for p in (0, 1) for r in (0, 1)]
+    full = ['sering %x 1 1' % i for i in range(0x80)]
+    cases = []
+    for there in ((), (0,), (1,), (2,), (3,), (0, 3), (1, 3), (2, 3), (0, 1, 2, 3)):
+        ids = ['sid %s %x' % (name, 0x10 + i if i in there else 0xFFFFFFFF) for i, name in enumerate(names)]   # ffffffff: not there
+        cases.append((NORMAL, ALONE_MADE + ids + T(*every, *bare), None))
+        cases.append((NORMAL, ALONE_MADE + ids + full + T(*every[:4], *bare), None))
+    cases.append((NORMAL, ALONE_MADE + ['sid SE_S_X 10', 'sid SE_S_Y 11'] + T(*['calso %x %x' % (a, h) for a in (0, 1) for h in (0, 1)]), None))
+    cases.append((NORMAL, ALONE_MADE + ['sid SE_S_X 10', 'sid SE_S_Y 10'] + T('calso 1 1'), None))
+    cases.append((NORMAL, ALONE_MADE + T('csound 0 3 0 0'), 'fault@588840'))
+    cases += [(NORMAL, ALONE_MADE + T('cnosystem', op), 'fault@' + at) for op, at in (
+        ('csound 0 0 0 0', '5888a0'), ('csound 0 4 0 0', '5889bc'), ('csound 0 1 1 0', '587c08'))]
+    run(c, 'file_choice_sound', cases, functions=OWN_SOUND_FUNCTIONS)
+
+
+OTHERS_FUNCTIONS = [(0x14CFA0, 0x50), (0x1B6D8C, 0x54), (0x4B9528, 0x84), (0x47F9B0, 0x1C)]
+
+
+@test('file_button_others', sources=startup_run.SOURCES + ME)
+def file_button_others(c):
+    """A file's button come in (0x0047F9B0) and hidden (0x001B6D8C) with the nodes put with it: none, one and three; and each of the
+    buttons taken out from under the list and put back (0x004B9528), by rank and level, with its input object in a list or not."""
+    cases = [(NORMAL, ALONE_MADE + T('cfam', 'cothers 1 1', 'fcall 1 14', 'fcall 1 34', *[o for i, n in ((0, 0), (1, 1), (2, 3)) for o in ('cunder %x 0 0' % (8 + i),
+        'cothers %x %x' % (i, n), 'cfam', 'fcall %x 14' % i, 'cfam', 'fcall %x 34' % i, 'cfam', 'fcall %x 14' % i, 'cfam', 'fcall %x 34' % i)]), None)]
+    cases.append((NORMAL, ALONE_MADE + T('cfam', *[o for n in range(8) for o in ('cout %x' % n, 'cunder %x %x %x' % (n, n * 3 % 5, n * 5 % 3))],
+                                         *['cout %x' % n for n in (3, 0, 7)]), None))
+    cases.append((NORMAL, ALONE_MADE + T('clink 1 0 0', 'cout 1'), None))
+    cases.append((NORMAL, ALONE_MADE + T('cin 2 ffffffff', 'cout 2'), None))
+    cases.append((NORMAL, ALONE_MADE + T('cout 9f'), 'fault@4b9534'))
+    run(c, 'file_button_others', cases, functions=OTHERS_FUNCTIONS)
 
 
 FRAME_FUNCTIONS = [(0x450158, 0x1C), (0x450178, 8), (0x450180, 0x84), (0x45020C, 0x118)]

@@ -1,4 +1,4 @@
-// The file select's file buttons and frame (src/game/common/file_select_button.h) written in the 3DS layout, with all each
+// The file select's buttons and frame (src/game/common/file_select_button.h) written in the 3DS layout, with all each
 // made: its layout, its input object, its machine, and what a button shows of its file.
 #ifndef ALBW_TESTS_OBJECTS_FILE_BUTTON_IMAGE_H
 #define ALBW_TESTS_OBJECTS_FILE_BUTTON_IMAGE_H
@@ -58,6 +58,34 @@ inline void button(BlockImage& img, const B& n) {
     game_ui_image::layoutHolder(img, *n.m1C, game_ui_image::ring3ds());
     contents(img, *n.contents);
     message_window_image::input(img, *n.input);
+}
+
+using P = albw::UiPushButton;
+#define ALBW_NAMED(name, entryAt, frameAt) {&P::enter##name, entryAt}, {&P::execute##name, frameAt},
+const PmfName<void (P::*)()> kPushHandlers[] = {ALBW_PUSH_BUTTON_STATES(ALBW_NAMED)};
+#undef ALBW_NAMED
+const PmfName<void (P::*)(int32_t)> kPushExits[] = {{nullptr, 0}};
+
+inline W pushButton(BlockImage& img, const albw::FileSelectButton& n, uint32_t vtable) {
+    W w = img.block(&n);
+    game_ui_image::node1B6E04(img, w, n, vtable);
+    const albw::LayoutPlay* const plays[] = {&n.touchOff, &n.touchOn, &n.selecting, &n.deciding};
+    for (uint32_t i = 0; i < 4; ++i)
+        game_ui_image::layoutPlay(w.sub(0x38 + 0xC * i), *plays[i]);
+    sound_image::stateMgr(img, w.sub(0x68), n.buttonState, kPushHandlers, kPushExits);
+    w.u8(0x8C, n.decided);
+    game_ui_image::layoutPlay(w.sub(0x90), n.waiting);
+    game_ui_image::layoutPlay(w.sub(0x9C), n.m9C);
+    w.u8(0xA8, n.byKeys);
+    game_ui_image::layoutHolder(img, *n.m1C, game_ui_image::ring3ds());
+    message_window_image::input(img, *n.input);
+    return w;
+}
+
+inline void choice(BlockImage& img, const albw::FileSelectChoice& n) {
+    const W w = pushButton(img, n, 0x006F3B54);
+    w.u8(0xA9, n.pressed);
+    w.u8(0xAA, n.over);
 }
 
 inline void frame(BlockImage& img, const albw::SelectFrameNode& n) {

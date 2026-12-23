@@ -42,9 +42,6 @@ FileSelectParts gFileSelectParts = {
     [](FileSelectCamera*) { notPorted(0x00122C78); },
     [](FileSelectCamera*) { notPorted(0x00122E08); },
     [](TaskFileSelect*) { notPorted(0x0029CC88); },
-    [](void*, LayoutHolder*, const sead::SafeString&) -> UiNode232540* { notPorted(0x00482360); },
-    [](void*, LayoutHolder*, const sead::SafeString&) -> UiNode232540* { notPorted(0x00482800); },
-    [](void*, LayoutHolder*, const sead::SafeString&) -> UiNode232540* { notPorted(0x00481F98); },
     [](void*) -> UiNode4B9A10* { notPorted(0x0045E644); },
     [](void*) -> UiNode4B9A10* { notPorted(0x00475CC4); },
 };

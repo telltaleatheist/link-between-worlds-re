@@ -251,6 +251,8 @@ struct UiNode4B9A10 : UiNode1B6E04 {
     // 0x004B948C: `node` put under this one, sorted by +0x0F, highest first; its input object, when it has one, in the list of
     // them, sorted by level, a level below 0 made the count of those before it.
     void addChild(UiNode* node);
+    // 0x004B9528: `node` out of both lists again, whether or not it was in them; its input object out only when it is linked.
+    void removeChild(UiNode* node);
     // slot +0x48: run in place of the menus' own input when flag 0x80 is clear (not ported)
     virtual void slot48();   // 0x004B9704
 

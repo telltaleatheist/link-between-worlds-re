@@ -433,6 +433,9 @@ public:
     void letGo(const Part10A464* r);
     // 0x001DF950: its sound sent the command 0x0B with `value` (0x0040D864); nothing when the handle holds none.
     void command0B(int8_t value);
+    // 0x001DF8F8: with a sound in use, that it is the archive's sound `name` as well (+0xE4), and whether that is another one
+    // than its own (+0x10F).
+    void alsoSound(const sead::SafeString& name);
     // 0x001DF690: +0x128 set, and given to its sound (0x0040D5EC) when its handle holds one.
     void set128(float value);
     // 0x001E02FC, 0x001DF984, 0x001DF5C4 and 0x001DF80C: +0x11C, +0x120, +0x124 or +0x12C set, and that ramp moved
@@ -1182,6 +1185,8 @@ public:
     void take(Entry109A64* e);
     // 0x0025B74C: its entry's command0B (0x001DF950); nothing with none.
     void command0B(int8_t value);
+    // 0x0025B738: its entry's alsoSound (0x001DF8F8); nothing with none.
+    void alsoSound(const sead::SafeString& name);
     // 0x005391D8: whether its entry's last hold started a sound other than the one before (+0x111); false with none.
     bool entryChanged() const;
     // 0x0025B810, 0x0025B61C, 0x0025B680 and 0x0025B788: its entry's set11C, set124, set12C and setAutoStop; nothing

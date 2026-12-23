@@ -212,5 +212,45 @@ bool SoundSystem::startOn(SoundSystem* s, const sead::SafeString& name, const La
     return true;
 }
 
+// 0x005887F8
+bool SoundSystem::startOwn(SoundSystem* s, const sead::SafeString& name, const LayoutHolder* holder, Part10A464* record,
+                           bool plain) {
+    Part10A464 own(0x00000000);   // sp+0x50: let go of at the end
+    if (!record)
+        record = &own;
+    if (holder) {
+        if (!holder->layout)
+            originalFaults(0x00588840, "a holder with no layout");
+        const nw::lyt::Pane* const root = holder->layout->rootPane;
+        const char* const layoutName = holder->name.cstr();
+        sead::FormatFixedSafeString<64> text;   // 0x00689024
+        const auto there = [&](uint32_t reader) {
+            if (!s)
+                originalFaults(reader, "no sound system");
+            return s->itemId(sead::SafeString(text.cstr())) != 0xFFFFFFFFu;
+        };
+        bool found = false;
+        if (root) {
+            text.format("%s_%s_%s", name.cstr(), layoutName, root->name);   // 0x004994B0
+            found = there(0x005888A0);
+            if (!found) {
+                text.format("%s_%s", name.cstr(), root->name);
+                found = there(0x00588914);
+            }
+        }
+        if (!found) {
+            text.format("%s_%s", name.cstr(), layoutName);
+            found = there(0x005889BC);
+        }
+        if (found) {
+            if (!startOn(s, sead::SafeString(text.cstr()), holder, record))
+                return false;
+            record->alsoSound(name);   // 0x0025B738
+            return true;
+        }
+    }
+    return plain && startOn(s, name, holder, record);
+}
+
 }  // namespace sound
 }  // namespace albw

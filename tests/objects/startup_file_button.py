@@ -28,7 +28,7 @@ SHOW_FILE, FILE_GONE, READ_FILE = PARTS = (0x0045E4AC, 0x0045E5C4, 0x0047F9CC)
 FRAME, BUTTON = 0x0045020C, 0x00474FCC
 BUTTON_NODE = 0x006F327C   # its vtable
 FRAME_NAMES = 0x005ED528   # the static initializer that makes the frame's names (0x00713FC8 and 0x00713FD0)
-NOT_PORTED = list(PARTS) + [0x0047F9B0, 0x001B6D8C]
+NOT_PORTED = list(PARTS)
 AROUND = 0x00713A08   # the name of the pane the frame goes around
 FIND_PANE, STATES, SHOWN = 0x005229AC, 17, 3
 

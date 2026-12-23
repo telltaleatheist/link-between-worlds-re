@@ -1,4 +1,4 @@
-// The file select's three file buttons and the frame around what is chosen (file_select_button.h), decompiled by hand.
+// The file select's buttons and the frame around what is chosen (file_select_button.h), decompiled by hand.
 #include "game/common/file_select_button.h"
 
 #include <cstring>
@@ -50,6 +50,24 @@ void UiButtonNode::addOther(UiNode* node) {
         others.ptrs[others.ptrNum++] = node;
     if (othersIn && m10)
         m10->addChild(node);   // 0x004B948C
+}
+
+// 0x0014CFA0
+void UiButtonNode::startIn() {
+    UiNode1B6E04::startIn();
+    if (m10)
+        for (int32_t i = 0; i < others.ptrNum; ++i)
+            m10->addChild(static_cast<UiNode*>(others.ptrs[i]));
+    othersIn = 1;
+}
+
+// 0x001B6D8C, which runs on into 0x001B6DE0
+void UiButtonNode::hide() {
+    if (m10)
+        for (int32_t i = 0; i < others.ptrNum; ++i)
+            m10->removeChild(static_cast<UiNode*>(others.ptrs[i]));   // 0x004B9528
+    othersIn = 0;
+    UiNode1B6E04::hide();
 }
 
 // 0x0047FE9C
@@ -131,10 +149,13 @@ FileButton::FileButton(uint8_t file_) : file(file_) {
     fileState.changeState(Wait);   // 0x0066E58C
 }
 
-void FileButton::startIn() { notPorted(0x0047F9B0); }
+// 0x0047F9B0, which runs on into 0x0047F9CC
+void FileButton::startIn() {
+    UiButtonNode::startIn();
+    readContents();
+}
 void FileButton::startShown() { UiNode232540::startShown(); }
 void FileButton::shown() { fileState.executeState(0x0047485C); }
-void FileButton::hide() { notPorted(0x001B6D8C); }
 
 void FileButton::set(int16_t index, LayoutPlay::Mode mode) {
     anim.layout = m1C;
@@ -284,6 +305,95 @@ void FileButton::enterCopyToWait() {
     }
 }
 void FileButton::executeCopyToWait() { whenEnded(Wait); }   // 0x00474A54
+
+FileSelectButton::FileSelectButton(LayoutHolder* list, const sead::SafeString& part, const char* decideAnim) {
+    LayoutHolder* const holder = game_new<LayoutHolder>();   // 0x00168434
+    if (!holder)   // FIX (A)
+        originalFaults(0x00168110, "a button of the file select given no layout holder");
+    holder->attach(list, part);   // 0x00168100
+    m1C = holder;
+    m18 |= 0x10;
+    holder->allocAnims(kAnims);
+    const char* const names[kAnims] = {"In", "TouchOn", "KeyOn", decideAnim, "Out", "InWait", "Wait", "OutWait"};
+    for (int32_t i = 0; i < kAnims; ++i)
+        holder->bindAnim(i, sead::SafeString(names[i]), nullptr);   // 0x00166C20
+    in = playOf(holder, kIn);
+    out = playOf(holder, kOut);
+    waiting = playOf(holder, kWait);
+    touchOff = playOf(holder, kTouchOn, LayoutPlay::AtStart);
+    touchOn = playOf(holder, kTouchOn, LayoutPlay::AtEnd);
+    selecting = playOf(holder, kKeyOn);
+    deciding = playOf(holder, kDecide);
+    attachInput();
+    input->flags &= uint16_t(~UiInput::kHasPane);
+    in.holdAtStart();   // 0x002313DC
+}
+
+void FileSelectButton::startIn() {
+    byKeys = 0;
+    inputAt(0x004827B4).flags &= uint16_t(~UiInput::kSelected);
+    touchOn.stop();   // 0x00231448
+    selecting.stop();
+    deciding.stop();
+    buttonState.changeState(Stanby);
+    input->flags |= UiInput::kHasPane;
+    UiNode1B6E04::startIn();
+}
+
+void FileSelectButton::hide() {
+    inputAt(0x002C00AC).reset();
+    input->flags &= uint16_t(~UiInput::kHasPane);
+    byKeys = 0;
+    UiPushButton::hide();
+}
+
+void FileSelectButton::tick() {
+    if ((input->flags & UiInput::kTouched) && input->m08 == 0 && buttonState.current == Stanby)
+        sound::SoundSystem::startOn(sound::SoundSystem::sInstance, sead::SafeString("SE_S_SELECT"), m1C, nullptr);   // 0x00533078
+}
+
+bool FileSelectButton::pressedOut() { return buttonState.current == Decide && !deciding.playing(); }
+
+bool FileSelectButton::frame() {
+    UiPushButton::shown();
+    const bool now = !decided && buttonState.current == Decide;
+    if (now) {
+        decided = 1;
+        input->flags &= uint16_t(~UiInput::kHasPane);
+    }
+    if (byKeys && buttonState.current == Stanby && !selecting.playing())
+        buttonState.changeState(Decide);
+    return now;
+}
+
+void FileSelectButton::shown() {
+    inputAt(0x004826B4);
+    tick();
+    if (pressedOut())
+        next = kHidden;
+    else
+        frame();
+}
+
+// The original asks for DecideOut unless it is the name's button, which stays where it is.
+FileSelectChoice::FileSelectChoice(LayoutHolder* list, const sead::SafeString& part)
+    : FileSelectButton(list, part, part.isEqual(sead::SafeString("L_SetName_00")) ? "Decide" : "DecideOut") {}
+
+void FileSelectChoice::shown() {
+    pressed = 0;
+    over = 0;
+    inputAt(0x00482234);
+    tick();
+    if (!pressedOut()) {
+        pressed = frame();
+        return;
+    }
+    byKeys = 0;
+    over = 1;
+    input->flags &= uint16_t(~UiInput::kSelected);
+    buttonState.changeState(Stanby);
+    input->flags |= UiInput::kHasPane;
+}
 
 // 0x0045020C
 SelectFrameNode::SelectFrameNode(uint32_t address3ds) : UiNode4B9A10(0, address3ds) {

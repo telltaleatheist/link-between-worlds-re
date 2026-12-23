@@ -2158,19 +2158,19 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0012C85C	356	unmatched		game-ui	vtable: 2 labelled in its table(s) agree	src/game/common/object_0070b800.cpp UiNode::step	startup_layout_nodes				
 0012C9C0	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	vtable: 26 labelled in its table(s) agree	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_1		free		
 0012C9C4	64	honest	src/work8/lead/matched_1020/0012C9C4.cpp	game-ui	sandwich: 1 unlabelled between 0012C9C0 and 0012CA04	src/game/common/object_0070b800.h albw::UiNode	startup_game_ui		layout		
-0012CA04	120	honest	src/work7/ds5/func_pmf_6c.cpp	game-ui	vtable: 15 labelled in its table(s) agree				layout		
-0012CA7C	92	honest	src/work7/ds1/func_0012CA7C.cpp	game-ui	sandwich: 7 unlabelled between 0012CA04 and 0012CCB4				layout		
-0012CAD8	136	honest	src/work8/lead/matched_1020/0012CAD8.cpp	game-ui	sandwich: 7 unlabelled between 0012CA04 and 0012CCB4				layout		
-0012CB60	68	honest	src/work7/gpt15/variants/0012CB60/v0_nw.cpp	game-ui	sandwich: 7 unlabelled between 0012CA04 and 0012CCB4				layout		
-0012CBA4	32	honest	src/work7/gpt15/variants/0012CBA4/v0.cpp	game-ui	sandwich: 7 unlabelled between 0012CA04 and 0012CCB4				layout		
-0012CBC4	104	honest	src/work8/lead/matched_1020/0012CBC4_replace_pragma1126.cpp	game-ui	sandwich: 7 unlabelled between 0012CA04 and 0012CCB4				layout		
-0012CC2C	112	honest	src/work8/lead/matched_1020/0012CC2C.cpp	game-ui	sandwich: 7 unlabelled between 0012CA04 and 0012CCB4				layout		
-0012CC9C	24	honest	src/work7/gpt15/func_0012CC9C.cpp	game-ui	sandwich: 7 unlabelled between 0012CA04 and 0012CCB4				free		
+0012CA04	120	honest	src/work7/ds5/func_pmf_6c.cpp	game-ui	vtable: 15 labelled in its table(s) agree	src/game/common/ui_push_button.cpp UiPushButton::shown	file_choice_states		layout		
+0012CA7C	92	honest	src/work7/ds1/func_0012CA7C.cpp	game-ui	sandwich: 7 unlabelled between 0012CA04 and 0012CCB4	src/game/common/ui_push_button.cpp UiPushButton::executeDecide	file_choice_states		layout		
+0012CAD8	136	honest	src/work8/lead/matched_1020/0012CAD8.cpp	game-ui	sandwich: 7 unlabelled between 0012CA04 and 0012CCB4	src/game/common/ui_push_button.cpp UiPushButton::executeSelect	file_choice_states		layout		
+0012CB60	68	honest	src/work7/gpt15/variants/0012CB60/v0_nw.cpp	game-ui	sandwich: 7 unlabelled between 0012CA04 and 0012CCB4	src/game/common/ui_push_button.cpp UiPushButton::executeStanby	file_choice_states		layout		
+0012CBA4	32	honest	src/work7/gpt15/variants/0012CBA4/v0.cpp	game-ui	sandwich: 7 unlabelled between 0012CA04 and 0012CCB4	src/game/common/ui_push_button.cpp UiPushButton::attachInput	file_choice_made,file_list		layout		
+0012CBC4	104	honest	src/work8/lead/matched_1020/0012CBC4_replace_pragma1126.cpp	game-ui	sandwich: 7 unlabelled between 0012CA04 and 0012CCB4	src/game/common/ui_push_button.cpp UiPushButton::enterDecide	file_choice_states		layout		
+0012CC2C	112	honest	src/work8/lead/matched_1020/0012CC2C.cpp	game-ui	sandwich: 7 unlabelled between 0012CA04 and 0012CCB4	src/game/common/ui_push_button.cpp UiPushButton::enterSelect	file_choice_states		layout		
+0012CC9C	24	honest	src/work7/gpt15/func_0012CC9C.cpp	game-ui	sandwich: 7 unlabelled between 0012CA04 and 0012CCB4	src/game/common/ui_push_button.cpp UiPushButton::enterStanby	file_choice_states,file_choice_made		free		
 0012CCB4	44	honest	src/work7/gpt15/variants/0012CCB4/v2.cpp	game-ui	vtable: 49 labelled in its table(s) agree				layout		
 0012CCE0	340	honest	src/work8/lead/matched_1020/0012CCE0_replace_gnu_p5_rtti_rest.cpp	game-ui	sandwich: 1 unlabelled between 0012CCB4 and 0012CE34				layout		
-0012CE34	52	honest	src/work8/lead/matched_1020/0012CE34_replace_searcher.cpp	game-ui	vtable: 35 labelled in its table(s) agree				layout		0012CE68
-0012CE68	40	honest	src/work7/gpt15/variants/0012CE68/v0_nw.cpp	game-ui	vtable: 11 labelled in its table(s) agree				layout		
-0012CE90	764	honest	src/work8/lead/matched_1020/0012CE90_replace_drafter_1211.cpp	game-ui	callers: all 4 callers are game-ui				layout		
+0012CE34	52	honest	src/work8/lead/matched_1020/0012CE34_replace_searcher.cpp	game-ui	vtable: 35 labelled in its table(s) agree	src/game/common/file_select_button.cpp FileSelectButton::hide	file_choice_states		layout		0012CE68
+0012CE68	40	honest	src/work7/gpt15/variants/0012CE68/v0_nw.cpp	game-ui	vtable: 11 labelled in its table(s) agree	src/game/common/ui_push_button.cpp UiPushButton::hide	file_choice_states		layout		
+0012CE90	764	honest	src/work8/lead/matched_1020/0012CE90_replace_drafter_1211.cpp	game-ui	callers: all 4 callers are game-ui	src/game/common/ui_push_button.cpp UiPushButton::UiPushButton	file_choice_made,file_list		layout		
 0012D18C	1024	unmatched		game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38	src/game/common/object_0070b800.cpp Object70B800::setUp	startup_game_ui_setup				
 0012D58C	848	unmatched		game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38	src/game/common/object_0070b800.cpp Object70B800::setUpCameras	startup_game_ui_setup				
 0012D8DC	204	unmatched		game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38	src/game/common/object_0070b800.cpp Object70B800::makeEyes	startup_top_draw				
@@ -2594,7 +2594,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0014CEA4	64	honest	src/work7/gpt15/variants/0014CEA4/v0.cpp	unknown	no evidence	src/game/sead/task_scene.cpp sead::TaskRender::endScene	startup_first_scene_slots		layout		
 0014CEE4	140	unmatched		unknown	no evidence	src/game/sead/task_scene.cpp sead::TaskRender::TaskRender	startup_scene				
 0014CF70	48	honest	src/work7/gpt23/func_0014CF70.cpp	unknown	no evidence	src/game/sead/task_scene.cpp sead::TaskRender::~TaskRender	startup_scene		layout		
-0014CFA0	80	honest	src/work7/gpt15/variants/0014CFA0/v0.cpp	game-ui	vtable: 12 labelled in its table(s) agree				layout		
+0014CFA0	80	honest	src/work7/gpt15/variants/0014CFA0/v0.cpp	game-ui	vtable: 12 labelled in its table(s) agree	src/game/common/file_select_button.cpp UiButtonNode::startIn	file_button_others		layout		
 0014CFF0	60	honest	src/work7/gpt15/variants/0014CFF0/v0.cpp	game-ui	callers: all 5 callers are game-ui	src/game/common/file_select_button.cpp UiButtonNode::addOther	file_button_made		layout		
 0014D02C	200	unmatched		unknown	no evidence						
 0014D0F4	64	honest	src/work7/gpt15/variants/0014D0F4/v0.cpp	game-ui	callers: all 5 callers are game-ui	src/game/common/file_select_button.h UiButtonNode	file_button_made,file_list		layout		
@@ -4255,7 +4255,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001B6D20	32	honest	src/work8/lead/matched_1020/001B6D20_replace_searcher.cpp	game-ui	vtable: 29 labelled in its table(s) agree				layout		001B6D40
 001B6D40	16	honest	src/work5/templater/gen/func_001B6D40.cpp	game-ui	vtable: 383 labelled in its table(s) agree	src/game/common/layout_holder.cpp UiNode1B6E04::startOut	startup_layout_nodes		free		
 001B6D50	60	honest	src/work7/gpt16/func_001B6D50.cpp	game-ui	vtable: 441 labelled in its table(s) agree	src/game/common/layout_holder.cpp UiNode1B6E04::backEnded	startup_layout_nodes		layout		
-001B6D8C	84	honest	src/work7/ds2/f_001B6D8C.cpp	game-ui	vtable: 22 labelled in its table(s) agree				layout		001B6DE0
+001B6D8C	84	honest	src/work7/ds2/f_001B6D8C.cpp	game-ui	vtable: 22 labelled in its table(s) agree	src/game/common/file_select_button.cpp UiButtonNode::hide	file_button_others		layout		001B6DE0
 001B6DE0	36	honest	src/work7/gpt16/func_001B6DE0.cpp	game-ui	vtable: 335 labelled in its table(s) agree	src/game/common/layout_holder.cpp UiNode1B6E04::hide	startup_layout_nodes		layout		
 001B6E04	80	honest	src/work8/lead/matched_1020/001B6E04_replace_tools4a_1127.cpp	unknown	no evidence	src/game/common/object_0070b800.h albw::UiNode1B6E04	startup_game_ui		layout		
 001B6E54	184	honest	src/work8/lead/matched_1020/001B6E54.c	unknown	no evidence				layout		
@@ -4878,7 +4878,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001DF80C	96	honest	src/work8/lead/matched_1020/001DF80C_replace_prov1.cpp	sound-lib	sandwich: 9 unlabelled between 001DF624 and 001DF8C4	src/game/sound/sound_entries.cpp Entry109A64::set12C	startup_sound_commands		layout		
 001DF86C	88	honest	src/work8/lead/matched_1020/001DF86C_replace_prov1.cpp	sound-lib	sandwich: 9 unlabelled between 001DF624 and 001DF8C4				layout		
 001DF8C4	52	honest	src/work8/lead/matched_1020/001DF8C4_replace_prov1.cpp	sound-lib	symbol: SndObj::consumeFlag10A()				layout		
-001DF8F8	88	honest	src/work8/lead/matched_1020/001DF8F8_replace_prov1.cpp	sound-lib	sandwich: 5 unlabelled between 001DF8C4 and 001DFA10				layout		
+001DF8F8	88	honest	src/work8/lead/matched_1020/001DF8F8_replace_prov1.cpp	sound-lib	sandwich: 5 unlabelled between 001DF8C4 and 001DFA10	src/game/sound/sound_entries.cpp Entry109A64::alsoSound	file_choice_sound		layout		
 001DF950	24	honest	src/work8/audit_reloc/fix/src/001DF950.cpp	sound-lib	sandwich: 5 unlabelled between 001DF8C4 and 001DFA10	src/game/sound/sound_entries.cpp Entry109A64::command0B	startup_sound_commands		layout		
 001DF968	28	honest	src/work8/lead/matched_1020/001DF968_replace_prov1.cpp	sound-lib	sandwich: 5 unlabelled between 001DF8C4 and 001DFA10	src/game/sound/sound_parts.cpp Entry109A64::handle001DF968	startup_sound_commands		layout		
 001DF984	96	honest	src/work8/lead/matched_1020/001DF984_replace_prov1.cpp	sound-lib	sandwich: 5 unlabelled between 001DF8C4 and 001DFA10	src/game/sound/sound_entries.cpp albw::sound::Entry109A64::set120	startup_sound_frame		layout		
@@ -6669,7 +6669,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0025B694	20	honest	src/work5/templater/gen/func_0025B694.cpp	unknown	no evidence				layout		
 0025B6A8	100	honest	src/work7/ds3/func_0025B6A8.cpp	unknown	no evidence	src/game/sound/sound_entries.cpp Part10A464::take	startup_sound_commands		layout		
 0025B70C	44	honest	src/work7/gpt25/best/func_0025B70C.cpp	unknown	no evidence	src/game/sound/sound_entries.cpp Part10A464::drop	startup_sound_commands		layout		
-0025B738	20	honest	src/work5/templater/gen/func_0025B738.cpp	unknown	no evidence				layout		
+0025B738	20	honest	src/work5/templater/gen/func_0025B738.cpp	unknown	no evidence	src/game/sound/sound_entries.cpp Part10A464::alsoSound	file_choice_sound		layout		
 0025B74C	20	honest	src/work5/templater/gen/func_0025B74C.cpp	unknown	no evidence	src/game/sound/sound_entries.cpp Part10A464::command0B	startup_sound_commands		layout		
 0025B760	40	honest	src/work7/gpt17/func_0025B760.cpp	unknown	no evidence				layout		
 0025B788	20	honest	src/work5/templater/gen/func_0025B788.cpp	unknown	no evidence	src/game/sound/sound_entries.cpp Part10A464::setAutoStop	startup_sound_commands		layout		
@@ -15806,7 +15806,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0047F24C	244	unmatched		game-ui	sandwich: 4 unlabelled between 0047F1CC and 0047F438						
 0047F340	248	honest	src/work8/lead/matched_1020/0047F340_replace_weak2tmpl_1127.cpp	game-ui	sandwich: 4 unlabelled between 0047F1CC and 0047F438				layout		
 0047F438	1400	unmatched		game-ui	string: L_ArrowT_00 (2)						
-0047F9B0	28	honest	src/work7/ds5/func_0047F9B0.cpp	game-ui	vtable: 10 labelled in its table(s) agree				layout		0047F9CC
+0047F9B0	28	honest	src/work7/ds5/func_0047F9B0.cpp	game-ui	vtable: 10 labelled in its table(s) agree	src/game/common/file_select_button.cpp FileButton::startIn	file_button_others		layout		0047F9CC
 0047F9CC	868	unmatched		game-ui	sandwich: 5 unlabelled between 0047F9B0 and 00480298						
 0047FD30	224	honest	src/work8/lead/matched_1020/0047FD30_replace_tools4d_1127.cpp	game-ui	sandwich: 5 unlabelled between 0047F9B0 and 00480298				layout		
 0047FE10	140	unmatched		game-ui	sandwich: 5 unlabelled between 0047F9B0 and 00480298						
@@ -15841,12 +15841,12 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004819F8	32	honest	src/work7/ds5/func_004819F8.cpp	game-ui	vtable: 12 labelled in its table(s) agree				free		
 00481A18	1144	no_source		game-ui	string: P_Attention_00 (1)						
 00481E90	264	honest	src/work8/lead/matched_1020/00481E90_replace_tools4g_1127.cpp	game-ui	sandwich: 1 unlabelled between 00481A18 and 00481F98				layout		
-00481F98	640	unmatched		game-ui	string: TouchOn (1)						
-00482218	328	unmatched		game-ui	vtable: 12 labelled in its table(s) agree						
-00482360	832	unmatched		game-ui	string: TouchOn (2)						
-004826A0	256	unmatched		game-ui	vtable: 22 labelled in its table(s) agree						
-004827A0	96	honest	src/work8/lead/matched_1020/004827A0_replace_retype.cpp	game-ui	vtable: 30 labelled in its table(s) agree				layout		
-00482800	640	unmatched		game-ui	string: TouchOn (1)						
+00481F98	640	unmatched		game-ui	string: TouchOn (1)	src/game/common/file_select_button.cpp FileSelectButton::FileSelectButton (back)	file_choice_made,file_list				
+00482218	328	unmatched		game-ui	vtable: 12 labelled in its table(s) agree	src/game/common/file_select_button.cpp FileSelectChoice::shown	file_choice_states				
+00482360	832	unmatched		game-ui	string: TouchOn (2)	src/game/common/file_select_button.cpp FileSelectChoice::FileSelectChoice	file_choice_made,file_list				
+004826A0	256	unmatched		game-ui	vtable: 22 labelled in its table(s) agree	src/game/common/file_select_button.cpp FileSelectButton::shown	file_choice_states				
+004827A0	96	honest	src/work8/lead/matched_1020/004827A0_replace_retype.cpp	game-ui	vtable: 30 labelled in its table(s) agree	src/game/common/file_select_button.cpp FileSelectButton::startIn	file_choice_states		layout		
+00482800	640	unmatched		game-ui	string: TouchOn (1)	src/game/common/file_select_button.cpp FileSelectButton::FileSelectButton (start)	file_choice_made,file_list				
 00482A80	268	honest	src/work8/lead/matched_1020/00482A80_replace_tools4g_1127.cpp	game-ui	sandwich: 4 unlabelled between 00482800 and 00482DA4				layout		
 00482B8C	100	honest	src/work8/lead/matched_1020/00482B8C.cpp	game-ui	sandwich: 4 unlabelled between 00482800 and 00482DA4				layout		
 00482BF0	384	unmatched		game-ui	sandwich: 4 unlabelled between 00482800 and 00482DA4						
@@ -16984,7 +16984,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004B9288	92	unmatched		game-ui	vtable: 587 labelled in its table(s) agree	src/game/common/layout_holder.cpp UiNode4B9A10::update	startup_layout_nodes				
 004B92E4	424	honest	src/work8/opus6/004B92E4.cpp	game-ui	sandwich: 6 unlabelled between 004B9288 and 004B9634				layout		004B948C
 004B948C	156	honest	src/work8/lead/matched_1020/004B948C_replace_pragma1126.c	unknown	no evidence	src/game/common/layout_holder.cpp UiNode4B9A10::addChild	startup_message_window		casts		
-004B9528	144	honest	src/work8/lead/matched_1020/004B9528_replace_pragma1126.c	game-ui	sandwich: 6 unlabelled between 004B9288 and 004B9634				casts		
+004B9528	144	honest	src/work8/lead/matched_1020/004B9528_replace_pragma1126.c	game-ui	sandwich: 6 unlabelled between 004B9288 and 004B9634	src/game/common/layout_holder.cpp UiNode4B9A10::removeChild	file_button_others		casts		
 004B95B8	100	unmatched		game-ui	sandwich: 6 unlabelled between 004B9288 and 004B9634						
 004B961C	4	honest	src/work8/lead/matched_1020/004B961C.cpp	game-ui	sandwich: 6 unlabelled between 004B9288 and 004B9634				free		
 004B9620	20	honest	src/work5/templater/gen/func_004B9620.cpp	game-ui	sandwich: 6 unlabelled between 004B9288 and 004B9634				layout		
@@ -19163,7 +19163,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00532C2C	76	honest	src/work8/lead/matched_1020/00532C2C_replace_pragma1126.c	game-ui	callers: all 7 callers are game-ui				casts		
 00532C78	72	honest	src/work8/lead/matched_1020/00532C78_replace_pragma1126.c	unknown	no evidence	src/game/common/layout_holder.cpp LayoutPlay::playing	startup_layout_nodes		casts		
 00532CC0	688	unmatched		unknown	no evidence	src/game/common/object_0070b800.cpp ScreenCapture::drawOver	startup_fader_covers,startup_scene_ui				
-00532F70	36	honest	src/work7/gpt20/func_00532F70.cpp	game-ui	callers: all 7 callers are game-ui				layout		
+00532F70	36	honest	src/work7/gpt20/func_00532F70.cpp	game-ui	callers: all 7 callers are game-ui	src/game/sound/scene_sound.cpp SoundSystem::startOwn	file_choice_sound,file_choice_states		layout		
 00532F94	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence				layout		
 00533048	24	honest	src/work7/gpt20/template_00533048_0.cpp	game-ui	callers: all 4 callers are game-ui				layout		
 00533060	24	honest	src/work7/gpt20/template_00533060_0.cpp	unknown	no evidence				layout		
@@ -21321,7 +21321,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 005883E8	16	honest	src/work5/templater/gen/func_005883E8.cpp	unknown	no evidence	src/game/sound/music_machine3_frames.cpp SoundSystem::part24Byte148	startup_sound_commands		layout		
 005883F8	68	honest	src/work8/H10/func_005883F8.cpp	unknown	no evidence	src/game/sound/sound_commands.cpp SoundSystem::lacksItem	startup_sound_commands		layout		
 0058843C	956	unmatched		unknown	no evidence	src/game/sound/music_choice.cpp SoundSystem::darkFieldRoom	startup_room_music				
-005887F8	620	unmatched		unknown	no evidence						
+005887F8	620	unmatched		unknown	no evidence	src/game/sound/scene_sound.cpp SoundSystem::startOwn	file_choice_sound,file_choice_states				
 00588A64	36	honest	src/work7/gpt29/func_00588A64.cpp	unknown	no evidence	src/game/sound/sound_system.cpp albw::sound::SoundSystem::playerAt	startup_sound_prepare		layout		
 00588A88	44	honest	src/work7/gpt29/func_00588A88.cpp	unknown	no evidence				layout		
 00588AB4	44	honest	src/work7/gpt29/func_00588AB4.cpp	unknown	no evidence				layout		
@@ -24922,7 +24922,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 006568D8	324	honest	src/work8/opus_fam/a1/006563C8.cpp	enemies	callers: all 13 callers are enemies				layout		
 00656A1C	324	honest	src/work8/lead/matched_1020/00656A1C_replace_weak2tmpl_1127.cpp	unknown	no evidence				layout		
 00656B60	324	honest	src/work8/opus_fam/a1/006563C8.cpp	unknown	no evidence				layout		
-00656CA4	324	honest	src/work8/opus_fam/a1/006563C8.cpp	game-ui	callers: all 8 callers are game-ui				layout		
+00656CA4	324	honest	src/work8/opus_fam/a1/006563C8.cpp	game-ui	callers: all 8 callers are game-ui	src/game/common/state_mgr.h StateMgr::changeState (the push buttons' machine)	file_choice_states		layout		
 00656DE8	324	honest	src/work8/opus_fam/a1/006563C8.cpp	enemies	callers: all 3 callers are enemies				layout		
 00656F2C	324	honest	src/work8/opus_fam/a1/006563C8.cpp	enemies	callers: all 4 callers are enemies				layout		
 00657070	324	honest	src/work8/opus_fam/a1/006563C8.cpp	unknown	no evidence				layout		
