@@ -152,7 +152,7 @@ public:
 
     // 0x0027AE98 (stage_entries.cpp): a stage file's "System" read, its rooms joined, then its "Objs", each place moved by
     // `origin`. False at an entry of "Objs" with no "ID", which ends the reading.
-    static bool readLists(const uint8_t* file, const float origin[3]);
+    static bool readLists(const uint8_t* file, uint32_t size, const float origin[3]);
     // 0x00279C14: an entry of "Objs" of the actor `actor`, whose "ID" is at `place` of the game's table, checked against the
     // save and, if it belongs there now, kept for its room or handed on to be made. Without `firstRoom` (the stage has no
     // room 0) an entry that names no room is given the room 0.

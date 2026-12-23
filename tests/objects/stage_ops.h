@@ -36,6 +36,7 @@ void queueImage(BlockImage& img);
 // A record as stage_read.py has it, and the bytes of 'tfile''s stage file (null for 'none').
 void placementImage(const BlockImage::Writer& w, const albw::Placement& p);
 const uint8_t* stageFile();
+uint32_t stageFileSize();
 
 }  // namespace objtest
 

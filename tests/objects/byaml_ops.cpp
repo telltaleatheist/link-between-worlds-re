@@ -45,6 +45,11 @@ const uint8_t* at(const std::string& word) {
     return word == "n" ? nullptr : gBuf + std::stoul(word, nullptr, 16);
 }
 
+// The bytes from there to the buffer's end.
+uint32_t bytesFrom(const std::string& word) {
+    return word == "n" ? 0 : kBufSize - uint32_t(std::stoul(word, nullptr, 16));
+}
+
 std::string pos(const void* p) {
     if (!p)
         return "n";
@@ -57,6 +62,7 @@ std::string pos(const void* p) {
 }  // namespace
 
 const uint8_t* byamlBytes(const std::string& word) { return at(word); }
+uint32_t byamlBytesFrom(const std::string& word) { return bytesFrom(word); }
 
 bool byamlOp(const std::string& text, std::string& answer, sead::Heap* root) {
     std::istringstream in(text);
@@ -74,12 +80,13 @@ bool byamlOp(const std::string& text, std::string& answer, sead::Heap* root) {
         return true;
     }
     if (op == "mhdr" || op == "mstab") {
-        const uint8_t* p = gBuf + std::stoul(w[0], nullptr, 16);
-        answer = (op == "mhdr" ? albw::ByamlIter::isValidHeader(p) : albw::ByamlIter::isValidStringTable(p)) ? "1" : "0";
+        const uint32_t p = uint32_t(std::stoul(w[0], nullptr, 16));
+        answer = (op == "mhdr" ? albw::ByamlIter::isValidHeader(gBuf + p, kBufSize - p)
+                               : albw::ByamlIter::isValidStringTable(gBuf, kBufSize, p)) ? "1" : "0";
         return true;
     }
     if (op == "minit") {
-        const albw::ByamlIter it(at(w[0]));
+        const albw::ByamlIter it(at(w[0]), bytesFrom(w[0]));
         answer = pos(it.data) + "," + pos(it.root);
         return true;
     }
@@ -108,7 +115,7 @@ bool byamlOp(const std::string& text, std::string& answer, sead::Heap* root) {
     }
     if (op != "mit")
         return false;
-    const albw::ByamlIter it(at(w[0]), at(w[1]));
+    const albw::ByamlIter it(at(w[0]), at(w[1]), bytesFrom(w[0] == "n" ? w[1] : w[0]));
     const std::string& call = w[2];
     if (call == "size") {
         answer = hex(uint32_t(it.getSize()));
@@ -124,7 +131,7 @@ bool byamlOp(const std::string& text, std::string& answer, sead::Heap* root) {
         return true;
     }
     if (call == "ikey" || call == "iidx") {
-        albw::ByamlIter out(reinterpret_cast<const uint8_t*>(uintptr_t(1)), reinterpret_cast<const uint8_t*>(uintptr_t(1)));
+        albw::ByamlIter out(reinterpret_cast<const uint8_t*>(uintptr_t(1)), reinterpret_cast<const uint8_t*>(uintptr_t(1)), 0);
         const bool got = call == "ikey" ? it.tryGetIterByKey(&out, w[3] == "-" ? "" : w[3].c_str())
                                         : it.tryGetIterByIndex(&out, int32_t(std::stoul(w[3], nullptr, 16)));
         auto p = [](const uint8_t* q) { return q == reinterpret_cast<const uint8_t*>(uintptr_t(1)) ? std::string("u") : pos(q); };

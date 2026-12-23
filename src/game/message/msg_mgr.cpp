@@ -251,7 +251,7 @@ void MsgMgr::readTexts() {
     messageByaml = loadFile(loadArg(kMessageByaml, kWorld, 4, 1));
     if (!messageByaml)   // FIX (A): docs/fixes.md
         originalFaults(0x004AE1D8, "no Message.byaml: its bytes are read through null");
-    const ByamlIter root(messageByaml->data);   // 0x003C7A20
+    const ByamlIter root(messageByaml->data, messageByaml->dataSize);   // 0x003C7A20
     ByamlIter boot;                              // 0x003C7A70
     if (!root.tryGetIterByKey(&boot, kBoot))     // 0x00560EF8
         return;
@@ -277,7 +277,7 @@ void MsgMgr::readSet(const sead::SafeString& name) {
         return;
     if (!messageByaml)   // FIX (A): docs/fixes.md
         originalFaults(0x004AE500, "no Message.byaml: its bytes are read through null");
-    const ByamlIter root(messageByaml->data);   // 0x003C7A20
+    const ByamlIter root(messageByaml->data, messageByaml->dataSize);   // 0x003C7A20
     ByamlIter set;                              // 0x003C7A70
     if (!root.tryGetIterByKey(&set, name.cstr()))
         return;
@@ -350,7 +350,7 @@ void MsgMgr::readFlowChart() {
     flowChart = loadFile(loadArg(kFlowChartByaml, kWorld, 4, 1));
     if (!flowChart)   // FIX (A): docs/fixes.md
         originalFaults(0x004AE8AC, "no FlowChart.byaml: its bytes are read through null");
-    const ByamlIter root(flowChart->data);
+    const ByamlIter root(flowChart->data, flowChart->dataSize);
     ByamlIter table;
     root.tryGetIterByKey(&table, kTable);
     ByamlIter list;

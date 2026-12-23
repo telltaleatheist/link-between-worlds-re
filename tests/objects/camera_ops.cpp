@@ -339,7 +339,9 @@ bool cameraOp(const std::string& text, std::string& answer, std::string& blocks,
         for (size_t i = 0; i + 1 < w[0].size(); i += 2)
             gFile.push_back(uint8_t(std::stoul(w[0].substr(i, 2), nullptr, 16)));
         gFile.resize(gFile.size() + 0x40);
-        const_cast<sead::NamedResource*>(m.file)->data = gFile.data();
+        auto* const file = const_cast<sead::NamedResource*>(m.file);
+        file->data = gFile.data();
+        file->dataSize = uint32_t(gFile.size());
         return true;
     }
     if (op == "cplace") {

@@ -243,7 +243,7 @@ void Object0070C8E0::readMapIcons() {
     arg.archiveName = sead::SafeString("World");
     arg.b38 = 1;
     const sead::NamedResource& file = there(ResourceRoot::sInstance->load(arg), 0x004ACEB0);   // 0x001E1EDC
-    const ByamlIter top(file.data);
+    const ByamlIter top(file.data, file.dataSize);
     const int32_t count = top.getSize();
     for (int32_t i = 0; i < count; ++i) {
         ByamlIter entry;

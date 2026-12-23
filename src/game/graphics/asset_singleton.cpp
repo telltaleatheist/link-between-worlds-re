@@ -305,7 +305,7 @@ void AssetSingleton::readEnvironment(int32_t kind, const sead::SafeString& name)
     env->name.copy(name, -1);
     if (!sceneEnv)
         originalFaults(0x0027164C, "no SceneEnv.byaml: its bytes are read through null");
-    const ByamlIter root(sceneEnv->data);
+    const ByamlIter root(sceneEnv->data, sceneEnv->dataSize);
     ByamlIter list;
     if (!root.tryGetIterByKey(&list, name.cstr()))
         return;
@@ -323,7 +323,7 @@ void AssetSingleton::readEnvironment(int32_t kind, const sead::SafeString& name)
 void AssetSingleton::readSwitchEnvironments(int32_t kind, const sead::SafeString& name) {
     if (!sceneEnv)
         originalFaults(0x00271988, "no SceneEnv.byaml: its bytes are read through null");
-    const ByamlIter root(sceneEnv->data);
+    const ByamlIter root(sceneEnv->data, sceneEnv->dataSize);
     ByamlIter list;
     if (!root.tryGetIterByKey(&list, name.cstr()))
         return;

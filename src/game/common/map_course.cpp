@@ -37,8 +37,8 @@ bool isDark(int32_t kind) {
 // The kinds with a world map of their own or their world's: 0 to 5 and 0x16 to 0x1A.
 bool isField(int32_t kind) { return uint32_t(kind) <= 5 || uint32_t(kind) - 0x16 <= 4; }
 
-// The file at `path` in World through the resource root (0x001E1EDC), loaded anew; `at` reads its bytes.
-const uint8_t* loadCourse(const char* path, uint32_t at) {
+// The file at `path` in World through the resource root (0x001E1EDC), loaded anew and read; `at` reads its bytes.
+ByamlIter loadCourse(const char* path, uint32_t at) {
     sead::ResourceLoadArg arg;
     arg.path = sead::SafeString(path);
     arg.alignment = 0x20;
@@ -53,7 +53,7 @@ const uint8_t* loadCourse(const char* path, uint32_t at) {
     const sead::NamedResource* const file = ResourceRoot::sInstance->load(arg);
     if (!file)   // FIX (A): docs/fixes.md
         originalFaults(at, "no course file: its bytes are read through null");
-    return file->data;
+    return ByamlIter(file->data, file->dataSize);
 }
 
 // The bit of an icon's kind (the table at 0x001BBB28).

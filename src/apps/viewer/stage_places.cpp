@@ -16,7 +16,7 @@ bool read_stage(const std::vector<uint8_t>& file, StagePlaces* out, std::string*
         return false;
     };
     if (file.size() < 16) return fail("shorter than a BYAML header");
-    const albw::ByamlIter root(file.data());
+    const albw::ByamlIter root(file.data(), uint32_t(file.size()));
     if (!root.root) return fail("not a BYAML file the game reads");
     for (const bool objects : {true, false}) {
         const char* const name = objects ? "Objs" : "System";

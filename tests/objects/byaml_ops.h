@@ -16,6 +16,7 @@ namespace objtest {
 bool byamlOp(const std::string& text, std::string& answer, sead::Heap* root);
 // 'mbuf's bytes at an offset (hex), or null for "n".
 const uint8_t* byamlBytes(const std::string& word);
+uint32_t byamlBytesFrom(const std::string& word);   // from there to the buffer's end
 
 }  // namespace objtest
 

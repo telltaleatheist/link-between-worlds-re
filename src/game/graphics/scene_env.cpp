@@ -110,7 +110,7 @@ void SceneEnv::loadColorSet() {
     arg.b37 = 1;
     arg.b38 = 1;
     if (sead::NamedResource* file = root->load(arg))
-        colors.read(ByamlIter(file->data));
+        colors.read(ByamlIter(file->data, file->dataSize));
     if (!heap)
         originalFaults(0x001B8258, "no room for the color set's frame heap: its vtable is read through null");
     heap->destroy();

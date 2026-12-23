@@ -791,7 +791,7 @@ bool lifeOp(const std::string& text, std::string& answer, std::string& blocks, s
         answer = hex(a ? a->m2CC : 0);
     } else if (op == "lvobjs") {
         const float origin[3] = {};
-        albw::StageObject::readLists(stageFile(), origin);
+        albw::StageObject::readLists(stageFile(), stageFileSize(), origin);
         const int32_t n = gWorld->queueCount;
         int32_t kept = 0;
         for (int32_t i = 0; i < n; ++i)

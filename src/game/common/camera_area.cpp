@@ -595,7 +595,7 @@ bool CameraAreas::makeFileBox(CameraBox*& made, const StageRoom& of) const {
         originalFaults(0x00394880, "a kind with no rows: its name read through null");
     if (!file)   // FIX (A): docs/fixes.md
         originalFaults(0x00394898, "no CameraLimitArea.byaml: its bytes read through null");
-    const ByamlIter top(file->data);
+    const ByamlIter top(file->data, file->dataSize);
     ByamlIter list;
     if (!top.tryGetIterByKey(&list, row->name.cstr()))
         return false;

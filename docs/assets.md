@@ -145,6 +145,28 @@ starts 0x288 bytes into the file, past the end of a small one), a hash's entry b
 points (`0x00560D54`), and offsets wrap as 32-bit addresses. The game's reader takes version 1 only, which settles what
 the dump has (all 1,015 files are version 1).
 
+**A damaged file.** The original trusts every offset and count in the file. Our iterator also holds the file's size (a
+field of ours after the original's two words, set where the file is opened from the resource's own size and copied with the
+iterator; the game never looks at it), and no read leaves the file (`FIX (A)`, docs/fixes.md):
+
+| read | where it is comes from | past the end |
+|---|---|---|
+| the header's 16 bytes | the file's start | not a BYAML file |
+| a string table's first word, its offsets, each text's last byte, its texts compared | the header's `+0x04` and `+0x08`, the table's count and offsets | not a BYAML file |
+| the root's first word | the header's `+0x0C` | a file with no node |
+| a list's or hash's first word | the entry that names it | not found |
+| a list's type and word, a hash's 8 bytes | the node, its count, the index | not found |
+| a key's offset and its text | the header's `+0x04`, the table's count and offsets | the key is not there |
+| a text's offset, and the text to its end | the header's `+0x08`, the entry's word, the offset there | not found |
+
+Offsets are added in 32 bits as on the 3DS, so one that wraps back into the file is still followed. A count of more entries
+than the file holds is 0 to who asks how many there are (`0x0056128C`), but an entry that is inside is still found. The
+reader never goes down by itself: a node that names itself is one step for each call, and every caller goes a fixed number
+of steps. What a caller does with a missing entry is as the original's with one the file doesn't have: most skip it or end
+their list. These stop (`originalFaults`), as they do for a whole file that lacks it: a row of Mapdata's `scene` whose kind has
+no rows because `numeric` is missing (`0x004ABA3C`), and a flow file with no name when the start-up looks for one after it
+(`0x004AEF48`). tests/assets/damaged_byaml_tests.cpp asks every question of made-up damaged files under the address sanitizer.
+
 **Mapdata.** `0x004AB7F0` reads `World/Byaml/Mapdata.byaml` through the resource root (archive `World`) into the object at
 `0x0070C8E0`: its `numeric` list gives each kind's count of rows (`0x001BAC90` makes them in the current heap, 0x20 bytes
 each), then each row of `scene` (name, description, kind, number, author, group) fills its kind's row of that number (row 0
@@ -154,7 +176,7 @@ go fault on the original and stop ours (docs/fixes.md); the cartridge's file nev
 **Courses and message sets** are read with it too (`0x001BAD4C`, docs/stages.md; `0x004AE4E0`, docs/messages.md). So are
 the stage files (`src/game/common/stage_file.cpp`; docs/stages.md, "What the program reads").
 
-**Tests.** startup_byaml runs both sides on files made up in the test (each header and string-table check failing at
+**Tests.** byaml_damaged_guards, byaml_damaged_cut and byaml_damaged_sweep are ours alone ("A damaged file"). startup_byaml runs both sides on files made up in the test (each header and string-table check failing at
 each place, each call on each kind of node and at each edge of an index, binary searches over drawn hashes) and on the
 real Mapdata read from the dump, every kind's rows and texts compared; every branch is covered but the waived ones
 (the file-shape ways the fixed file never takes, and loop and null branches no input reaches).

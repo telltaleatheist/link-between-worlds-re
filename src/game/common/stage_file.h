@@ -158,7 +158,7 @@ public:
     StageRails() : sead::PtrArray<Rail>() {}
 
     // 0x00279BDC: from the bytes of a stage file.
-    bool readFile(const uint8_t* file, const float origin[3]);
+    bool readFile(const uint8_t* file, uint32_t size, const float origin[3]);
     // 0x0027A604: the file's "Rails" from the current heap, each at the place its "UNQ" says (an empty one at a number
     // none has), then joined. True with no rails. False when an entry lacks what it must have, the rails before it then
     // read and not joined. A point that is no list ends its rail, which then has no points at all.

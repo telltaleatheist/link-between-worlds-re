@@ -392,7 +392,7 @@ bool courseOp(const std::string& text, sead::Heap* parent, std::vector<std::stri
         if (gHeap)
             heaps.push_back(gHeap);
     } else {   // jkey
-        const albw::ByamlIter it(byamlBytes(w.at(0)), byamlBytes(w.at(1)));
+        const albw::ByamlIter it(byamlBytes(w.at(0)), byamlBytes(w.at(1)), byamlBytesFrom(w[0]));
         uint32_t v = kUnwritten;
         bool got;
         if (w.at(2) == "bool") {

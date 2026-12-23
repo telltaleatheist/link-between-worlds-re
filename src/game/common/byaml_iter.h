@@ -1,6 +1,8 @@
 // The game's reader of BYAML files (docs/assets.md, "The game's own reader"): an iterator over a file's bytes in
 // memory, as the game reads World/Byaml/Mapdata.byaml with it (0x004AB7F0). Its names follow what each function does;
 // the binary has none.
+// FIX (A): every read stays inside the file (docs/fixes.md). What would be read past its end is not there: the answer is
+// false, nothing is written to `out`, and a list or a hash whose entries don't all fit has none to count.
 #pragma once
 #include <cstdint>
 
@@ -17,15 +19,18 @@ class ByamlIter {
 public:
     // 0x003C7A70: no file, no node.
     ByamlIter() = default;
-    ByamlIter(const uint8_t* data_, const uint8_t* root_) : data(data_), root(root_) {}
-    // 0x003C7A20: over the file at `file`, its node the root; nothing when the file is null or its header is not one
-    // the reader takes (0x0032465C).
-    explicit ByamlIter(const uint8_t* file);
+    // Over the file's node at `root_`, whose first word is inside the file. With no file, `size_` is the node's own bytes.
+    ByamlIter(const uint8_t* data_, const uint8_t* root_, uint32_t size_) : data(data_), root(root_), size(size_) {}
+    // 0x003C7A20: over the file of `size_` bytes at `file`, its node the root; nothing when the file is null or its
+    // header is not one the reader takes (0x0032465C). A root past the file's end is no node.
+    ByamlIter(const uint8_t* file, uint32_t size_);
+    explicit ByamlIter(const uint8_t* file) = delete;   // the reader must know where the file ends
 
     // 0x0032465C: the magic "YB", version 1, and the two string tables and the root in order.
-    static bool isValidHeader(const uint8_t* file);
-    // 0x0032473C: a string table (type 0xC2) whose strings follow its offsets in order, each ended by a zero, sorted.
-    static bool isValidStringTable(const uint8_t* table);
+    static bool isValidHeader(const uint8_t* file, uint32_t size);
+    // 0x0032473C: a string table (type 0xC2), `at` bytes into the file, whose strings follow its offsets in order, each
+    // ended by a zero, sorted.
+    static bool isValidStringTable(const uint8_t* file, uint32_t size, uint32_t at);
 
     // 0x0056128C: an array's or a hash's entries; 0 for any other node.
     int32_t getSize() const;
@@ -55,6 +60,7 @@ public:
 
     const uint8_t* data = nullptr;   // +0x00: the file
     const uint8_t* root = nullptr;   // +0x04: the node
+    uint32_t size = 0;               // ours, not the original's: the file's bytes
 };
 
 }  // namespace albw

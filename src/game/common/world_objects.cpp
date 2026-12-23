@@ -318,7 +318,7 @@ void Object0070C8E0::readMapdata() {
     const sead::NamedResource* file = ResourceRoot::sInstance->load(arg);
     if (!file)   // FIX (A): the original reads the file's bytes through null
         originalFaults(0x004AB878, "Mapdata.byaml not loaded");
-    const ByamlIter top(file->data);
+    const ByamlIter top(file->data, file->dataSize);
 
     ByamlIter list;   // 0x003C7A70
     if (top.tryGetIterByKey(&list, "numeric")) {   // 0x004ABA88

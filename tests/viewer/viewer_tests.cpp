@@ -1039,7 +1039,7 @@ static void test_game_files() {
         if (!f) return false;
         bytes->resize((size_t)f->size());
         if (f->read_at(0, bytes->data(), bytes->size()) != bytes->size()) return false;
-        *root = albw::ByamlIter(bytes->data());
+        *root = albw::ByamlIter(bytes->data(), uint32_t(bytes->size()));
         return root->root != nullptr;
     };
     CHECK(!game_course(9, &c, &why) && !game_course(-1, &c, &why) && !game_course(0x40, &c, &why), "a dungeon with no object for its room, and a kind outside the 64, are refused");

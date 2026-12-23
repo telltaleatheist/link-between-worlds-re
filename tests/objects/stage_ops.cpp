@@ -170,7 +170,7 @@ std::string rails() {
 }
 
 std::string numbers(const std::string& name) {
-    const albw::ByamlIter root(gHasFile ? gFile.data() : nullptr);
+    const albw::ByamlIter root(gHasFile ? gFile.data() : nullptr, uint32_t(gFile.size()));
     albw::ByamlIter list;
     if (!root.tryGetIterByKey(&list, name.c_str()))
         return "none";
@@ -207,7 +207,7 @@ std::string numbers(const std::string& name) {
 }
 
 std::string parts(const std::string& name) {
-    const albw::ByamlIter root(gHasFile ? gFile.data() : nullptr);
+    const albw::ByamlIter root(gHasFile ? gFile.data() : nullptr, uint32_t(gFile.size()));
     albw::ByamlIter list;
     if (!root.tryGetIterByKey(&list, name.c_str()))
         return "none";
@@ -505,6 +505,7 @@ void changeState(Room& r, int8_t to, const std::string& leaving, const std::stri
 
 void placementImage(const BlockImage::Writer& w, const albw::Placement& p) { placement(w, p); }
 const uint8_t* stageFile() { return gHasFile ? gFile.data() : nullptr; }
+uint32_t stageFileSize() { return uint32_t(gFile.size()); }
 albw::StageRails& stageRails() { return gRails; }
 albw::Object0070C8E0& stageMap() { return gObject; }
 albw::Object00706E20& stageActors() { return gActors; }
@@ -576,7 +577,7 @@ bool stageOp(const std::string& text, std::vector<std::string>& calls, std::stri
         std::memcpy(origin, bits, sizeof origin);
         {
             sead::ScopedCurrentHeapSetter current(courseHeap());
-            const albw::ByamlIter root(gHasFile ? gFile.data() : nullptr);
+            const albw::ByamlIter root(gHasFile ? gFile.data() : nullptr, uint32_t(gFile.size()));
             albw::ByamlIter list;
             root.tryGetIterByKey(&list, "System");
             const int32_t n = list.getSize();
@@ -685,7 +686,7 @@ bool stageOp(const std::string& text, std::vector<std::string>& calls, std::stri
         std::memcpy(origin, bits, sizeof origin);
         {
             sead::ScopedCurrentHeapSetter current(courseHeap());
-            answer = hex(albw::StageObject::readLists(gHasFile ? gFile.data() : nullptr, origin) ? 1 : 0);
+            answer = hex(albw::StageObject::readLists(gHasFile ? gFile.data() : nullptr, uint32_t(gFile.size()), origin) ? 1 : 0);
         }
         answer += told();
         blocks = stage(*gObject.stage, true);
@@ -789,7 +790,7 @@ bool stageOp(const std::string& text, std::vector<std::string>& calls, std::stri
             const uint32_t bits[3] = {x(0), x(1), x(2)};
             float origin[3];
             std::memcpy(origin, bits, sizeof origin);
-            answer = hex(gRails.readFile(gHasFile ? gFile.data() : nullptr, origin) ? 1 : 0);
+            answer = hex(gRails.readFile(gHasFile ? gFile.data() : nullptr, uint32_t(gFile.size()), origin) ? 1 : 0);
         } else {
             gRails.join();
         }

@@ -344,7 +344,7 @@ bool op(const std::string& op, const std::vector<std::string>& text, X x, std::s
     } else if (op == "ryread") {
         SceneEnv& e = env(x(0));
         albw::ByamlIter list, entry;
-        if (!albw::ByamlIter(a->sceneEnv->data).tryGetIterByKey(&list, text[1].c_str()) || !list.tryGetIterByIndex(&entry, int32_t(x(2))))
+        if (!albw::ByamlIter(a->sceneEnv->data, a->sceneEnv->dataSize).tryGetIterByKey(&list, text[1].c_str()) || !list.tryGetIterByIndex(&entry, int32_t(x(2))))
             std::abort();
         sead::ScopedCurrentHeapSetter current(renderHeap());
         e.SceneEnv::reset();

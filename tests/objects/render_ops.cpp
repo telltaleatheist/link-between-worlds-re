@@ -954,6 +954,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
             for (uint32_t i = 0; i < n; ++i)
                 at[i] = uint8_t(std::stoul(bytes.substr(2 * i, 2), nullptr, 16));
             s->sceneEnv->data = at;
+            s->sceneEnv->dataSize = n;
         }
         answer = hex(at ? sead::Heap::address3ds(at) : 0);
         return true;
@@ -970,7 +971,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
             return true;
         for (uint32_t i = 0; i < n; ++i)
             at[i] = uint8_t(std::stoul(bytes.substr(2 * i, 2), nullptr, 16));
-        env->colors.read(albw::ByamlIter(at));
+        env->colors.read(albw::ByamlIter(at, n));
         BlockImage image;
         asset_image::assetSingleton(image, *s);
         blocks = print(image);

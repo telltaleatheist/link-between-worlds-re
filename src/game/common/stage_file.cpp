@@ -145,7 +145,9 @@ bool Placement::readRails(const ByamlIter& entry) {
 }
 
 // 0x00279BDC
-bool StageRails::readFile(const uint8_t* file, const float origin[3]) { return read(ByamlIter(file), origin); }
+bool StageRails::readFile(const uint8_t* file, uint32_t size, const float origin[3]) {
+    return read(ByamlIter(file, size), origin);
+}
 
 // 0x0027A604
 bool StageRails::read(const ByamlIter& stage, const float origin[3]) {

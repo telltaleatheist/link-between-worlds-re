@@ -116,8 +116,8 @@ bool Placement::taken(const Object0070C8E0& map) const { return serial >= 0 && m
 bool Placement::waitsAs(uint8_t how) const { return serial >= 0 && profile->m21 == how; }
 
 // 0x0027AE98
-bool StageObject::readLists(const uint8_t* file, const float origin[3]) {
-    const ByamlIter root(file);   // 0x003C7A20
+bool StageObject::readLists(const uint8_t* file, uint32_t size, const float origin[3]) {
+    const ByamlIter root(file, size);   // 0x003C7A20
     ByamlIter list;
     root.tryGetIterByKey(&list, "System");
     const int32_t systems = list.getSize();
