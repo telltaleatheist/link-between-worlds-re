@@ -64,7 +64,7 @@ def _each(c):
 
         ok = fresh({'src/b.cpp': 'int b = 1;  // fine\n'})
         code, v, out = check(repo, ok, base, extra=[])
-        c.check(code == 0 and set(v.values()) == {'pass'} and len(v) == 18, 'a clean commit passes every check: %s' % v)
+        c.check(code == 0 and set(v.values()) == {'pass'} and len(v) == 19, 'a clean commit passes every check: %s' % v)
         c.check('all 2 tests passed' in out, 'the ledger line counts the passes')
 
         # fast-forward: two commits, and a commit not on the base
@@ -356,6 +356,60 @@ def _tests_apart(c):
                            ("a tests' target linked", 'target_link_libraries(core PRIVATE core_tests)'), ('a whole folder', 'add_subdirectory(tests)')):
             v, out = verdict({'CMakeLists.txt': good + line + '\n'})
             c.check(v == 'fail' and 'CMakeLists.txt: ' in out, '%s of tests/ in a program fails: %s' % (name, out))
+
+
+@test('merge_check_link_at_exit', sources=SRC)
+def _link_at_exit(c):
+    """A Link of the tests that would be destroyed as their program ends fails (ALBW-473)."""
+    with tempfile.TemporaryDirectory() as repo:
+        git(repo, 'init', '-q', '-b', 'main')
+
+        def verdict(files):
+            git(repo, 'checkout', '-q', '--orphan', 'case%d' % verdict.n)
+            git(repo, 'rm', '-rqf', '--ignore-unmatch', '.')
+            verdict.n += 1
+            sha = commit(repo, files)
+            return report(merge_check.check_link_at_exit, merge_check.Git(repo), sha, merge_check.GAME)
+        verdict.n = 0
+        good = ('#include "made_player.h"\n'
+                'using albw::player::Player;\n'
+                'Kept<Player> gKept;\n'
+                'inline Bare<albw::player::Player> gBare;\n'
+                'Player& gRef = *::new Player(nullptr);\n'
+                'static albw::player::Player* gPointer = nullptr;\n'
+                'extern Player gElsewhere;\n'
+                'Player make();\n'
+                'void use(Player &him) {\n'
+                '    Player local;\n'
+                '    static Player& same = him;\n'
+                '    const char* text = "Player gText; {";   // Player gComment;\n'
+                '}\n'
+                '/* Player gBlock; */\n'
+                'struct World { Player player; static Player* other; };\n'
+                'World& world() { static World* const w = new World; return *w; }\n'
+                'std::unique_ptr<World> gOwned;\n')
+        v, out = verdict({'tests/objects/a.cpp': good, 'tests/objects/b.cpp': 'struct World { int n; };\nWorld gOther;\n'})
+        c.check(v == 'pass', 'what is not destroyed at the end, and a struct of the same name elsewhere without one, pass: %s' % out)
+        v, out = verdict({'tests/objects/h.h': 'struct World { albw::player::Player player; };\n',
+                          'tests/objects/a.cpp': 'using World = albw::Object00709DF8;\nWorld gWorld;\n',
+                          'tests/objects/b.cpp': 'struct World { int n; };\nWorld gOther;\n'})
+        c.check(v == 'pass', "a name a header gives to a holder and a file gives to something else passes there: %s" % out)
+        for what, text, line in (
+                ('a plain global', 'Player gPlayer;', 1), ('a static of its full name', 'static albw::player::Player body;', 1),
+                ('an inline one', 'inline Player gX;', 1), ('a braced one', 'namespace {\nPlayer gX{nullptr};\n}', 2),
+                ('an array', 'namespace objtest {\n\nalbw::player::Player gAll[2][3];\n}', 3),
+                ('an alias', 'using Link = albw::player::Player;\nLink gLink;', 2),
+                ('a static local', 'void f() {\n    if (true) {\n        static Player body;\n    }\n}', 3),
+                ('a static inline member', 'struct S {\n    static inline Player him;\n};', 2),
+                ('a member defined outside', 'struct S { static Player him; };\nPlayer S::him;', 2),
+                ('a struct that holds one', 'struct Him {\n    int a = 0;\n    Player player;\n};\nHim gHim;', 5),
+                ('a struct in a struct', 'struct Him { Player player; };\nstruct All { Him him[2]; };\nstatic All all{};', 3),
+                ('a struct and its variable', 'struct Him {\n    Player player;\n} gHim;', 3)):
+            v, out = verdict({'tests/objects/a.cpp': text + '\n'})
+            c.check(v == 'fail' and 'tests/objects/a.cpp:%d: ' % line in out, '%s fails, naming its line: %s' % (what, out))
+        v, out = verdict({'tests/objects/h.h': 'struct Him { albw::player::Player player; };\n',
+                          'tests/objects/a.cpp': '#include "h.h"\nHim gHim;\n'})
+        c.check(v == 'fail' and 'tests/objects/a.cpp:2: ' in out, "a global of a header's struct that holds one fails: %s" % out)
 
 
 @test('merge_check_file_lists', sources=SRC)

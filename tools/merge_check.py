@@ -36,6 +36,10 @@ code is 1 when any check fails, else 0; `look` alone does not fail. The checks, 
   file-lists     the lists of GPU words in the player's model files are read once, as a file is, and nowhere else (docs/draw-record.md,
                  "The lists in the model files"): the reader (src/platform/assets/bch_lists.h) is included in src only by the files
                  FILE_LISTS below names for it, and what tells the record from it (record/file_lists.h) only by the game's loader
+  link-at-exit   no Link (GAME's link_class) of tests/ is a global or a static held by value, nor held by a struct that is one:
+                 he would be destroyed as the tests' program ends, and his end stops it, failing tests far from the one that
+                 added him (ALBW-473). Kept<> and Bare<> (tests/objects/made_player.h), references, pointers, locals that are
+                 not static and members of what is made with new are fine
   addresses      3DS code addresses as data in src (not in comments, notPorted(), noLibrary() or originalFaults()):
                  look. A named constant, define or enumerator set to one is a look of its own kind (an enum of vtable
                  addresses once slipped past as a "named constant": ALBW-221), and so is a name like Vtable6E88C4 or
@@ -102,6 +106,7 @@ GAME = {
     "code_end": "0x69211C",    # the end of its code (the text segment's last function)
     "code_dirs": "src/",
     "submodules": "extern/albw-decomp-ai,extern/re-setup-kit",
+    "link_class": "albw::player::Player",   # the class whose destructor must not run when a test program ends
     "mem_gb": "4",
     "cmake_lists": "CMakeLists.txt",
     "programs": "albw_startup,albw_viewer,albw_native",
@@ -622,6 +627,110 @@ def check_functions(git, rep, sha, game, environ=None):
             lines + ["regenerate: %s" % game["regenerate"]])
 
 
+# A Link the tests keep as a global or a static is destroyed as their program ends, and his end tells a sound system that is
+# not there: every test in that program's run then fails. What the rule reads is each statement and the scope it is in.
+# Not seen: a variable made with parentheses (it reads as a function), and a Link held by what a global owns by pointer (a
+# std::unique_ptr of a struct that holds one): the struct is made with new, which is allowed.
+_LITERALS = re.compile(r'//[^\n]*|/\*.*?\*/|R"([^\s()\\]*)\(.*?\)\1"|"(?:\\.|[^"\\\n])*"|(?<![0-9A-Za-z_])\'(?:\\.|[^\'\\\n])*\'', re.S)
+_DIRECTIVE = re.compile(r"^[ \t]*#(?:[^\n]*\\\n)*[^\n]*", re.M)
+_QUALIFIERS = r"(?:(?:static|inline|thread_local|constinit|constexpr|const|volatile|alignas\s*\((?:[^()]|\([^()]*\))*\))\s+)*"
+_RECORD = re.compile(r"(?:^|\s)(?:struct|class|union)(?:\s+alignas\s*\([^)]*\))?(?:\s+([\w:]+))?(?:\s+final)?\s*(?::(?!:)[^;=()]*)?$")
+_BRACED = re.compile(_QUALIFIERS + r"[\w:]+(?:<[^;(){}]*>)?\s+[\w:]+\s*(?:\[[^\]]*\]\s*)*$")
+
+
+def statements(text):
+    """(scope, the struct's name, line, statement) for every statement of C++ source that a `;` ends: the scope is "file" (a
+    namespace's too), "struct" or "function" (any other braces in one)."""
+    def blank(m):
+        return ('""' if m.group(0)[0] in "\"'R" else " ") + "\n" * m.group(0).count("\n")
+    text = _DIRECTIVE.sub(lambda m: "\n" * m.group(0).count("\n"), _LITERALS.sub(blank, text))
+    scopes, start, parens, initial, carried = [("file", None)], 0, 0, 0, ""
+    for m in re.finditer(r"[{}();]", text):
+        c = m.group(0)
+        if initial:   # inside a variable's braces: a part of its statement
+            initial += 1 if c == "{" else -1 if c == "}" else 0
+            continue
+        if c in "()":
+            parens += 1 if c == "(" else -1
+            continue
+        if c == ";" and parens > 0:
+            continue
+        raw = text[start:m.start()]
+        head = carried + " ".join(raw.split())
+        head = re.sub(r"^(?:(?:public|private|protected)\s*:\s*)+", "", head)
+        line = text.count("\n", 0, start + len(raw) - len(raw.lstrip())) + 1
+        if c == ";":
+            yield scopes[-1][0], scopes[-1][1], line, head
+        elif c == "{":
+            record = _RECORD.search(head)
+            if re.search(r"(?:^|\s)enum\b", head) or head.endswith("=") or not record and _BRACED.match(head) \
+                    and not re.match(r"(?:namespace|else|return)\b", head):
+                initial = 1
+                continue
+            if re.search(r'(?:^|\s)namespace(?:\s+[\w:]+)?$|^extern ""$', head):
+                scopes.append(("file", None, parens))
+            elif record:
+                scopes.append(("struct", record.group(1), parens))
+            else:
+                scopes.append(("function", None, parens))
+            parens = 0
+        elif len(scopes) > 1:
+            closed = scopes.pop()
+            parens = closed[2]
+            start = m.end()
+            carried = closed[1] + " " if closed[0] == "struct" and closed[1] else ""   # struct X {...} x;
+            continue
+        start, carried = m.end(), ""
+
+
+def check_link_at_exit(git, rep, sha, game):
+    """No Link of the tests is a global or a static held by value, or held by a struct that is one."""
+    *spaces, name = game["link_class"].split("::")
+    link = r"(?:::)?" + "".join("(?:%s::)?" % s for s in spaces) + name
+    shared, own, parsed = set(), {}, {}   # types that hold a Link by value: from headers for all files, from others for their own
+    words, sought = {name}, None
+    while words != sought:
+        sought = set(words)
+        found = git("grep", "-lwE", "|".join(sorted(words)), sha, "--", "tests", check=False)
+        for path in (line.split(":", 1)[1] for line in found.stdout.splitlines()):
+            if not path.endswith(CODE_EXT):
+                continue
+            if path not in parsed:
+                shown = subprocess.run(["git", "-C", git.repo, "show", "%s:%s" % (sha, path)], capture_output=True, check=True)
+                parsed[path] = list(statements(shown.stdout.decode("utf-8", "replace")))
+            mine = own.setdefault(path, set())
+            to = shared if path.endswith((".h", ".hh", ".hpp", ".inc", ".inl")) else mine
+            for scope, record, _, text in parsed[path]:
+                alias = re.match(r"(?:using\s+(\w+)\s*=\s*(?:%s)|typedef\s+(?:%s)\s+(\w+))$" % (link, link), text)
+                held = "|".join([link] + sorted(shared | mine))
+                member = scope == "struct" and record and re.match(
+                    r"(?!(?:[\w()]+\s+)*static\b)" + _QUALIFIERS + r"(?:%s)(?:\s+const)?\s+\w+\s*(?:\[[^\]]*\]\s*)*(?=$|=|\{|,)" % held, text)
+                new = (alias.group(1) or alias.group(2)) if alias else record.split("::")[-1] if member else None
+                if new:
+                    to.add(new)
+                    words.add(new)
+    lines = []
+    for path, rows in sorted(parsed.items()):
+        # a header's name that the file gives to something of its own is that thing there
+        defined = {record.split("::")[-1] for scope, record, _, _ in rows if scope == "struct" and record}
+        defined |= {m.group(1) for m in (re.match(r"using\s+(\w+)\s*=", row[3]) for row in rows) if m}
+        held = "|".join([link] + sorted(shared - defined | own[path]))
+        variable = re.compile(r"(?P<q>%s)(?:struct\s+|class\s+)?(?:%s)(?:\s+const)?\s+(?P<name>(?:\w+::)*\w+)\s*(?:\[[^\]]*\]\s*)*(?=$|=|\{|,)"
+                              % (_QUALIFIERS, held))
+        for scope, _, line, text in rows:
+            m = variable.match(text)
+            if not m:
+                continue
+            kept = re.search(r"\b(?:static|thread_local)\b", m.group("q"))
+            if scope == "file" or kept and (scope == "function" or re.search(r"\binline\b", m.group("q"))):
+                lines.append("%s:%d: %s" % (path, line, text[:160]))
+    if lines:
+        rep.add("link-at-exit", "fail", "a %s destroyed as the tests' program ends, and his end stops it: use Kept<> or Bare<> "
+                "(tests/objects/made_player.h), or a reference to one made with ::new" % name, lines)
+    else:
+        rep.add("link-at-exit", "pass", "no %s of tests/ is a global or a static held by value" % name)
+
+
 def check_code(rep, rows, game):
     addr = re.compile(game["addr_pattern"])
     named = re.compile(game["addr_name_pattern"])
@@ -733,6 +842,7 @@ def run(argv=None, repo=None, status_cmd=None):
     check_sources(git, rep, sha, game)
     check_tests_apart(git, rep, sha, game)
     check_file_lists(git, rep, sha, game)
+    check_link_at_exit(git, rep, sha, game)
     if a.no_audit:
         rep.add("functions", "look", "not checked (--no-audit)")
     else:
