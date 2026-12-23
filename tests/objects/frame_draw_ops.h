@@ -2,6 +2,7 @@
 #ifndef ALBW_TESTS_OBJECTS_FRAME_DRAW_OPS_H
 #define ALBW_TESTS_OBJECTS_FRAME_DRAW_OPS_H
 
+#include <algorithm>
 #include <cstdlib>
 #include <cstring>
 #include <memory>
@@ -29,6 +30,7 @@
 #include "game/sead/heap.h"
 #include "game/sead/method_tree.h"
 #include "game/sead/task_scene.h"
+#include "first_ops.h"
 #include "told_ops.h"
 
 namespace objtest {
@@ -552,7 +554,7 @@ bool op(const std::string& line, albw::AppFramework& fw, std::vector<std::string
     if (kind.compare(0, 2, "fd") != 0)
         return false;
     std::string what;
-    if (kind == "fdput")
+    if (kind == "fdput" || kind == "fdpicture")
         in >> what;
     std::vector<uint32_t> v;
     for (std::string w; in >> w;)
@@ -577,6 +579,47 @@ bool op(const std::string& line, albw::AppFramework& fw, std::vector<std::string
         }
         return true;
     }
+    if (kind == "fdpicture") {   // a frame of the last 'rzwin' alone on the top screen, given to who draws it (picture_ops.cpp)
+        albw::MessageWindow& w = *first_ops::gWindow;
+        albw::Object70B800* const ui = albw::Object70B800::sInstance;
+        w.m18 = 3;
+        w.m68 = 8;   // one of the top screen's
+        const sead::PtrArrayImpl& nodes = ui->mE10.array;
+        if (std::find(nodes.ptrs, nodes.ptrs + nodes.ptrNum, static_cast<albw::UiNode4B9A10*>(&w)) == nodes.ptrs + nodes.ptrNum)
+            ui->addNode(&w);
+        w.m1C->layout->calculateMtx(ui->matrices, true);
+        if (!v.empty()) {   // its text boxes say what the numbers spell, one with more text than its own first
+            std::vector<uint16_t> text(v.begin(), v.end());
+            const uint16_t length = uint16_t(text.size());
+            text.push_back(0);   // as a message's text has it
+            sead::ScopedCurrentHeapSetter current(sead::HeapMgr::findContainHeap(sead::Heap::address3ds(&w)));
+            std::vector<nw::lyt::Pane*> todo{w.m1C->layout->rootPane};
+            while (!todo.empty()) {
+                nw::lyt::Pane* const p = todo.back();
+                todo.pop_back();
+                for (nw::lyt::ListLink* l = p->children.next; l != &p->children; l = l->next)
+                    todo.push_back(static_cast<nw::lyt::ItemLink<nw::lyt::Pane>*>(l)->owner);
+                if (auto* const box = dynamic_cast<nw::lyt::TextBox*>(p)) {
+                    box->allocStringBuffer(length);
+                    box->setString(text.data(), 0, length, text.data() + text.size());
+                }
+            }
+        }
+        ui->drawTop();   // the eyes a frame is seen with are those the one before made
+        recorder().close();
+        recorder().end_frame();
+        fw.clearLayer(6);
+        ui->drawTop();
+        fw.copyTop();
+        recorder().close();
+        const albw_gfx::record::Frame frame = recorder().end_frame();
+        const auto* const copied = frame.events.empty() ? nullptr : std::get_if<albw_gfx::record::Copy>(&frame.events.back());
+        if (!gPicture || !copied)
+            out = gPicture ? "nothing copied to the screen" : "no renderer in this program";
+        else
+            gPicture(frame, w.m1C->layout, copied->to, what, out);
+        return true;
+    }
     // What the interface's drawings tell our renderer, compared with the commands they write.
     const bool checked = kind == "fdscene" || kind == "fdmenu" || kind == "fdtop" || kind == "fdone" || kind == "fdicon";
     std::unique_ptr<ToldCheck> told = checked ? std::make_unique<ToldCheck>() : nullptr;
@@ -595,6 +638,14 @@ bool op(const std::string& line, albw::AppFramework& fw, std::vector<std::string
     if (kind == "fdblock") {
         albw::gpu::selectBlock(v.at(0) < 2 ? fw.blocks128[v[0]] : 0);
         return true;
+    }
+    // The clears and the pictures copied to the screens, compared with the records the GPU is given of them.
+    const bool pictures = kind == "fdlayer" || kind == "fdclear" || kind == "fdout" || kind == "fdfill" || kind == "fdcopy";
+    const albw::gpu::BlockNode* const block = g.current;
+    const uint32_t records = block ? block->recordCount : 0;
+    if (pictures) {
+        recorder().close();
+        recorder().end_frame();
     }
     if (kind == "fdset") {
         sead::ScreenSetup& s = v.at(0) == 0 ? fw.screens : v[0] == 1 ? fw.m11C->setup : fw.m120->setup;
@@ -645,6 +696,8 @@ bool op(const std::string& line, albw::AppFramework& fw, std::vector<std::string
         return false;
     }
     out = answer(fw, screens);
+    if (pictures && g.current == block && g.current && g.current->recordCount >= records)
+        picturesTold(g.current->memory.data() + g.current->size + 28 * records, g.current->recordCount - records, recorder().end_frame(), out);
     return true;
 }
 

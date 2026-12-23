@@ -284,7 +284,7 @@ struct Place {
 // A screen's buffer filled, a picture copied, or plain bytes. They take their turn among the draws and change no setting.
 struct Fill {
     uint32_t address = 0;
-    uint16_t width = 0, height = 0;
+    uint32_t width = 0, height = 0;
     bool depth_stencil = false;   // else a color buffer
     TexFormat format = TexFormat::RGBA8;
     uint8_t depth_bits = 24;

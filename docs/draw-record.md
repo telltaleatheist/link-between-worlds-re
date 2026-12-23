@@ -149,6 +149,9 @@ The record follows the rule. What was told since the last `close()` waits, and a
 place that closes a piece (`closeCommands`) and where the game jumps to another list (`appendJump`). The same holds inside a list. What is still
 open at the end of a frame belongs to the next.
 
+The game's own clears (`0x003CB5F0`) and its copy of a finished picture to a display's buffer (`0x004964F8`) are told where they are asked for. The
+tests compare each with the record the GPU's driver is given of it (`picturesTold`, tests/objects/told_ops.h).
+
 **Copies.** `Copy` is a picture with formats. `ByteCopy` is plain bytes, with or without gaps between the lines: the picture laid under the world
 (`0x003C1C74`), and a screen taken into a wider picture (`0x005FF064`).
 

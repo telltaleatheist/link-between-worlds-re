@@ -5,7 +5,7 @@
 // makes is kept in the folder --write-dir or ALBW_WRITE_DIR names, else the player's own (folders.h, player_files.h);
 // when it can't be kept there the program says so and doesn't start. With SDL_VIDEO_DRIVER=dummy and
 // SDL_AUDIO_DRIVER=dummy it runs without a display, graphics card or sound device; --hidden-window makes the window and
-// its pictures without showing it.
+// its pictures without showing it. --picture <file.png> saves the top screen's last picture when the program ends.
 #include <SDL3/SDL.h>
 
 #include <cstdio>
@@ -29,6 +29,7 @@
 #include "../platform/fs/folders.h"
 #include "../platform/fs/rom_host.h"
 #include "../platform/fs/romfs.h"
+#include "../platform/gfx/renderer/frame_drawer.h"
 #include "../platform/gfx/renderer/renderer.h"
 #include "../platform/gfx/renderer/screen_buffers.h"
 #include "../platform/gfx/renderer/video_config.h"
@@ -48,13 +49,45 @@
 namespace {
 
 const albw_clock::GameClock* sClock = nullptr;
-const albw_gfx::ScreenBuffers* sScreens = nullptr;
+// What draws, for as long as there is a renderer, and where its last picture is saved.
+struct Drawing {
+    albw_gfx::Renderer* renderer;
+    albw_gfx::ScreenBuffers screens{renderer};
+    albw_gfx::record::Recorder told;
+    albw_gfx::FrameDrawer drawer{renderer, &screens, &told};
+    albw_ctr::ClockedGpuDriver::Drawing parts{&told, &drawer, &screens};
+    std::string picture;
+};
+const Drawing* sDrawing = nullptr;
+
+// What was drawn, and what wasn't and why (frame_drawer.h).
+void sayDrawn() {
+    if (!sDrawing)
+        return;
+    const auto n = [](uint64_t v) { return static_cast<unsigned long long>(v); };
+    const albw_gfx::FrameDrawer::Report& r = sDrawing->drawer.report();
+    std::printf("%llu pictures shown; %llu frames drawn: %llu draws, %llu fills, %llu copies; %llu left out\n", n(sDrawing->screens.pictures()),
+                n(r.frames), n(r.draws), n(r.fills), n(r.copies), n(r.left_out));
+    for (const auto& [why, times] : r.why)
+        std::printf("  %llu times: %s\n", n(times), why.c_str());
+    const int top = sDrawing->screens.shown(albw_gfx::ScreenBuffers::Top);
+    if (sDrawing->picture.empty() || top < 0)
+        return;
+    albw_gfx::Image image;
+    std::string problem;
+    const albw_gfx::Renderer::Screen seen = sDrawing->renderer->make_screen(albw_gfx::ScreenBuffers::kTopHeight, albw_gfx::ScreenBuffers::kWidth);
+    if (seen < 0 || !sDrawing->renderer->show_in(top, seen, true) || !sDrawing->renderer->read(seen, &image))
+        problem = sDrawing->renderer->problem();
+    else
+        image.save_png(sDrawing->picture, &problem);
+    if (!problem.empty())
+        std::fprintf(stderr, "%s\n", problem.c_str());
+}
 
 // At a stop: how far the program got. A frame takes one step (docs/clock.md).
 void printSteps(uint32_t, bool) {
     std::printf("stopped after %llu steps\n", static_cast<unsigned long long>(sClock ? sClock->steps_run() : 0));
-    if (sScreens)
-        std::printf("%llu pictures shown\n", static_cast<unsigned long long>(sScreens->pictures()));
+    sayDrawn();
 }
 
 void sayProblem(const albw_text::StringTable& strings, const albw_app::FolderProblem& p) {
@@ -209,6 +242,7 @@ int main(int argc, char** argv) {
             if (!kept)
                 std::fprintf(stderr, "%s\n", strings.format("exit.not_saved", {{"folder", folders.saves}}).c_str());
             std::printf("quit after %llu steps\n", static_cast<unsigned long long>(step));
+            sayDrawn();
             std::fflush(stdout);
             renderer.reset();
             SDL_Quit();
@@ -225,9 +259,16 @@ int main(int argc, char** argv) {
     // The frame's wait for the screens takes the clock's next step (step_wait.h), on this thread, SDL's main one.
     albw_clock::StepWait steps(&clock, {[] { return SDL_GetTicksNS(); }, [](uint64_t ns) { SDL_DelayNS(ns); },
                                         [](int64_t ns) { albw::sdk::kernel::sleepThread(ns); }});
-    albw_gfx::ScreenBuffers screens(renderer.get());
-    sScreens = renderer ? &screens : nullptr;
-    albw_ctr::ClockedGpuDriver gpuDriver(&steps, renderer ? &screens : nullptr);
+    std::unique_ptr<Drawing> drawing;
+    if (renderer) {
+        drawing.reset(new Drawing{renderer.get()});
+        for (int i = 1; i + 1 < argc; ++i)
+            if (!std::strcmp(argv[i], "--picture"))
+                drawing->picture = argv[i + 1];
+        sDrawing = drawing.get();
+        albw_gfx::record::told = &drawing->told;
+    }
+    albw_ctr::ClockedGpuDriver gpuDriver(&steps, drawing ? &drawing->parts : nullptr);
     albw::gpu::State::instance().driver = &gpuDriver;
     albw::StartUp made = albw::runStartUp();
     std::printf("main's start-up ran; the framework was %s\n", made.framework ? "made" : "not made");

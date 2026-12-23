@@ -22,6 +22,7 @@ namespace {
 
 struct Mat {
     double a = 1, b = 0, c = 0, d = 1, e = 0, f = 0;
+    double z = 0;                     // how far out of the screen, for RasterOptions::distance
     void apply(double x, double y, double* ox, double* oy) const { *ox = a * x + c * y + e; *oy = b * x + d * y + f; }
 };
 Mat mul(const Mat& p, const Mat& q) {       // p after q: (p * q)(v) = p(q(v))
@@ -32,9 +33,10 @@ Mat mul(const Mat& p, const Mat& q) {       // p after q: (p * q)(v) = p(q(v))
     r.d = p.b * q.c + p.d * q.d;
     r.e = p.a * q.e + p.c * q.f + p.e;
     r.f = p.b * q.e + p.d * q.f + p.f;
+    r.z = p.z + q.z;
     return r;
 }
-Mat translate(double x, double y) { Mat m; m.e = x; m.f = y; return m; }
+Mat translate(double x, double y, double z) { Mat m; m.e = x; m.f = y; m.z = z; return m; }
 Mat scale_m(double x, double y) { Mat m; m.a = x; m.d = y; return m; }
 // The layout library's sine and cosine of an angle in degrees: the angle times 256/360 (the float 0x3F360B61) through the game's table
 // routine 0x003E183C, which game_sine.h reproduces. Pane rotation (0x003FFC30) and texture rotation (0x00568BD8) both use it.
@@ -368,7 +370,8 @@ Rgba shade(const PixelShader& ps, const double color[4], const double uv[3][2]) 
     return albw_gfx::combine(p.combiner, in);
 }
 
-// Fills one triangle by the center rule (a pixel whose center is inside, the top-left edges taking pixels centered on them).
+// Fills one triangle by the center rule (a pixel whose center is inside; one centered on a left or a bottom edge is taken, on the others not,
+// as on the 3DS, whose picture lies on its side: docs/cpu-render.md).
 void fill_triangle(Canvas& cv, const PixelShader& ps, const Pipeline* blend_pipe, const Corner& v0, const Corner& v1, const Corner& v2, int* written) {
     const double area = (v1.x - v0.x) * (v2.y - v0.y) - (v1.y - v0.y) * (v2.x - v0.x);
     if (area == 0 || !std::isfinite(area)) return;
@@ -377,12 +380,12 @@ void fill_triangle(Canvas& cv, const PixelShader& ps, const Pipeline* blend_pipe
     const double miny = std::min({v0.y, v1.y, v2.y}), maxy = std::max({v0.y, v1.y, v2.y});
     const int x0 = std::max(0, (int)std::floor(minx - 0.5)), x1 = std::min(cv.w - 1, (int)std::ceil(maxx + 0.5));
     const int y0 = std::max(0, (int)std::floor(miny - 0.5)), y1 = std::min(cv.h - 1, (int)std::ceil(maxy + 0.5));
-    // top-left rule on the edge a -> b of a triangle of positive orientation (y down on screen)
-    auto top_left = [&](const Corner& a, const Corner& b) {
+    // a left or a flat bottom edge a -> b of a triangle of positive orientation (y down on screen)
+    auto taken = [&](const Corner& a, const Corner& b) {
         double dx = (b.x - a.x) * sign, dy = (b.y - a.y) * sign;
         return (dy == 0 && dx < 0) || dy < 0;
     };
-    const bool tl0 = top_left(v1, v2), tl1 = top_left(v2, v0), tl2 = top_left(v0, v1);
+    const bool tl0 = taken(v1, v2), tl1 = taken(v2, v0), tl2 = taken(v0, v1);
     for (int y = y0; y <= y1; y++) {
         for (int x = x0; x <= x1; x++) {
             const double px = x + 0.5, py = y + 0.5;
@@ -450,7 +453,7 @@ void walk_pane(Walk& w, const Layout& lay, int idx, const Mat& parent, double pa
         }
     }
     const double alpha = (double)p.alpha / 255.0 * (p.alpha_inherited ? parent_alpha : 1.0);
-    Mat m = mul(parent, mul(translate(tr[0], tr[1]), mul(rotate_m(p.rotate[2]), scale_m(sc[0], sc[1]))));
+    Mat m = mul(parent, mul(translate(tr[0], tr[1], tr[2]), mul(rotate_m(p.rotate[2]), scale_m(sc[0], sc[1]))));
     if ((p.rotate[0] != 0 || p.rotate[1] != 0) && w.rep) w.rep->rotated_x_or_y++;
     Item it;
     it.layout = &lay;
@@ -469,7 +472,7 @@ void walk_pane(Walk& w, const Layout& lay, int idx, const Mat& parent, double pa
     if (depth + 1 > kMaxPartDepth) return;
     const LayoutPane& root = sub->panes[0];
     if (!root.visible) { w.hidden++; return; }
-    Mat rm = mul(m, mul(scale_m(p.magnify[0], p.magnify[1]), mul(translate(root.translate[0], root.translate[1]), mul(rotate_m(root.rotate[2]), scale_m(root.scale[0], root.scale[1])))));
+    Mat rm = mul(m, mul(scale_m(p.magnify[0], p.magnify[1]), mul(translate(root.translate[0], root.translate[1], root.translate[2]), mul(rotate_m(root.rotate[2]), scale_m(root.scale[0], root.scale[1])))));
     const double ralpha = alpha * (double)root.alpha / 255.0;
     walk_children(w, *sub, 0, rm, ralpha, &p.properties, depth + 1, it.path, parts.empty() ? p.name : parts + "_" + p.name);
 }
@@ -496,6 +499,9 @@ struct Ctx {
 void to_canvas(const Ctx& c, const Mat& m, double x, double y, double* ox, double* oy) {
     double lx, ly;
     m.apply(x, y, &lx, &ly);
+    const double nearer = c.opt->distance > 0 ? c.opt->distance / (c.opt->distance - m.z) : 1;
+    lx *= nearer;
+    ly *= nearer;
     *ox = (c.half_w + lx) * c.cv->scale;
     *oy = (c.half_h - ly) * c.cv->scale;
 }
@@ -508,7 +514,7 @@ const double kDefaultUv[4][2] = {{0, 0}, {1, 0}, {0, 1}, {1, 1}};
 
 // Texture coordinates of the quad's four corners for the material's texture `i`: its generator's source, then the transform.
 void corner_uvs(const LayoutMaterial& m, const LayoutQuad& q, int i, const Mat& pane_m, const Ctx& c, double l, double t, double w, double h,
-                const double pane[4], double out[4][2]) {
+                const RasterTexture& texture, double out[4][2]) {
     int source = 0;
     if ((size_t)i < m.gens.size()) source = m.gens[(size_t)i].source;
     double base[4][2];
@@ -519,25 +525,20 @@ void corner_uvs(const LayoutMaterial& m, const LayoutQuad& q, int i, const Mat& 
             else { base[k][0] = kDefaultUv[k][0]; base[k][1] = kDefaultUv[k][1]; }
         }
     } else {
-        // A projection: the corner's place across the pane (source 4) or across the layout (3), then the generator's scale and translate.
+        // A projection (0x003FF2A8): the picture at its own size times the generator's scale, or the layout's size when flag bit 0 is set, its
+        // middle at the layout's (source 3) or at the pane's own place (4), moved by the generator's translate. Pixels, y up.
         size_t pj = 0;
         for (int g = 0; g < i && (size_t)g < m.gens.size(); g++) if (m.gens[(size_t)g].source >= 3) pj++;
         LayoutProjGen pg;
         if (pj < m.proj.size()) pg = m.proj[pj];
+        const double wide = ((pg.flags & 1) ? 2 * c.half_w : texture.visible_width) * pg.scale[0], high = ((pg.flags & 1) ? 2 * c.half_h : texture.visible_height) * pg.scale[1];
+        const double mx = pg.translate[0] + (source == 4 ? pane_m.e : 0), my = pg.translate[1] + (source == 4 ? pane_m.f : 0);
         const double cx[4] = {l, l + w, l, l + w}, cy[4] = {t, t, t - h, t - h};
         for (int k = 0; k < 4; k++) {
-            double u, v;
-            if (source == 3) {
-                double lx, ly;
-                pane_m.apply(cx[k], cy[k], &lx, &ly);
-                u = (lx + c.half_w) / (2 * c.half_w);
-                v = (c.half_h - ly) / (2 * c.half_h);
-            } else {
-                u = pane[2] != 0 ? (cx[k] - pane[0]) / pane[2] : 0;      // the whole pane, so a window's pieces share one mapping
-                v = pane[3] != 0 ? (pane[1] - cy[k]) / pane[3] : 0;
-            }
-            base[k][0] = u * pg.scale[0] + pg.translate[0];
-            base[k][1] = v * pg.scale[1] + pg.translate[1];
+            double x, y;
+            pane_m.apply(cx[k], cy[k], &x, &y);
+            base[k][0] = wide != 0 ? (x - mx) / wide + 0.5 : 0;
+            base[k][1] = high != 0 ? 0.5 - (y - my) / high : 0;
         }
     }
     LayoutTexSrt srt;
@@ -567,8 +568,6 @@ void draw_rect(const Ctx& c, const Layout& lay, const Item& it, int material, co
         cn[k].color[0] = col.r; cn[k].color[1] = col.g; cn[k].color[2] = col.b;
         cn[k].color[3] = col.a * it.alpha;
     }
-    double pr[4];
-    pane_rect(it.layout->panes[(size_t)it.index], it.size, &pr[0], &pr[1], &pr[2], &pr[3]);
     for (int i = 0; i < pipe.textures; i++) {
         double uv[4][2];
         if (uv_override && (m.gens.size() <= (size_t)i || m.gens[(size_t)i].source <= 2)) {
@@ -576,9 +575,9 @@ void draw_rect(const Ctx& c, const Layout& lay, const Item& it, int material, co
             std::array<float, 8> a;
             for (int k = 0; k < 4; k++) { a[(size_t)(2 * k)] = (float)uv_override[i][k][0]; a[(size_t)(2 * k + 1)] = (float)uv_override[i][k][1]; }
             q.texcoords.assign(3, a);
-            corner_uvs(m, q, i, it.m, c, l, t, w, h, pr, uv);
+            corner_uvs(m, q, i, it.m, c, l, t, w, h, *pipe.tex[i], uv);
         } else {
-            corner_uvs(m, quad, i, it.m, c, l, t, w, h, pr, uv);
+            corner_uvs(m, quad, i, it.m, c, l, t, w, h, *pipe.tex[i], uv);
         }
         for (int k = 0; k < 4; k++) { cn[k].uv[i][0] = uv[k][0]; cn[k].uv[i][1] = uv[k][1]; }
     }
@@ -747,35 +746,39 @@ void draw_text(const Ctx& c, const Item& it) {
     const RasterFont* rf = c.res->font ? c.res->font(fname) : nullptr;
     if (!rf || rf->sheets.empty()) { c.rep->skipped_missing_font++; note(c, it.path + ": missing font " + fname); return; }
     const Font& font = rf->font;
-    const double sx = font.width ? tx.font_size[0] / font.width : 1.0, sy = font.height ? tx.font_size[1] / font.height : 1.0;
-    // Lay the text out: each glyph's pen position in layout pixels (the font's widths scaled to the box's font size, plus the box's
-    // character spacing), line by line.
-    struct Placed { double x, y_line_top; int line; uint32_t cp; Glyph g; int color; };
+    const float sx = font.width ? tx.font_size[0] / float(font.width) : 1.0f, sy = font.height ? tx.font_size[1] / float(font.height) : 1.0f;
+    // Lay the text out as the game does (docs/layout-raster.md, "Text"), in its single precision: each glyph's pen position in layout pixels
+    // (the font's widths scaled to the box's font size, the box's character spacing between two), line by line.
+    struct Placed { float x; int line; uint32_t cp; Glyph g; int color; };
     std::vector<Placed> placed;
-    std::vector<double> line_w(1, 0.0);
+    std::vector<float> line_w(1, 0.0f);
     {
-        size_t pos = 0; uint32_t cp; int line = 0; double pen = 0; int color = -1;
+        size_t pos = 0; uint32_t cp; int line = 0; float pen = 0; bool first = true; int color = -1;
         while (utf8_next(text.data(), text.size(), &pos, &cp)) {
             if (cp == '\r') continue;
             if (cp >= kMsgColorBase && cp <= kMsgColorBase + kMsgColorMax) { color = (int)(cp - kMsgColorBase); continue; }   // a color mark: no glyph, no room
             if (cp == kMsgColorEnd) { color = -1; continue; }
-            if (cp == '\n') { line_w[(size_t)line] = pen; pen = 0; line++; line_w.push_back(0.0); continue; }
+            if (cp == '\n') { line_w[(size_t)line] = pen; pen = 0; first = true; line++; line_w.push_back(0.0f); continue; }
             const Glyph g = font.find(cp);
-            placed.push_back({pen, 0, line, cp, g, color});
-            pen += g.widths.advance * sx + tx.char_space;
+            if (!first) pen += tx.char_space;
+            first = false;
+            placed.push_back({pen, line, cp, g, color});
+            pen += float(g.widths.advance) * sx;
         }
         line_w[(size_t)line] = pen;
     }
     const int lines = (int)line_w.size();
-    double block_w = 0;
-    for (double lw : line_w) block_w = std::max(block_w, lw);
-    const double line_h = font.line_feed * sy + tx.line_space;
-    const double block_h = line_h * lines;
+    const float block_w = *std::max_element(line_w.begin(), line_w.end());
+    const float line_h = float(font.line_feed) * sy + tx.line_space;
+    const float block_h = std::max(float(font.line_feed) * sy, lines > 1 ? float(font.height) * sy + float(lines - 1) * line_h : 0.0f);
     double l, t, w, h;
     pane_rect(p, it.size, &l, &t, &w, &h);
+    // The place in the box the text is held to, and where its first line starts from there (y down).
     const int hx = tx.position & 3, vy = (tx.position >> 2) & 3;
-    const double bx = hx == 1 ? l : hx == 2 ? l + w - block_w : l + (w - block_w) / 2;
-    const double by = vy == 1 ? t : vy == 2 ? t - h + block_h : t - (h - block_h) / 2;   // the block's top in pane space (y up)
+    const double held_x = hx == 0 ? l + w / 2 : hx == 2 ? l + w : l, held_y = vy == 0 ? t - h / 2 : vy == 2 ? t - h : t;
+    const float start_x = hx == 0 ? -std::ceil(block_w * 0.5f) : hx == 2 ? -block_w : 0.0f;
+    const float start_y = (vy == 0 ? -std::ceil(block_h * 0.5f) : vy == 2 ? -block_h : 0.0f) + float(font.ascent - font.baseline) * sy;
+    const int align = tx.line_align & 3 ? (tx.line_align & 3) - 1 : hx == 0 ? 1 : hx == 2 ? 2 : 0;   // 0 left, 1 center, 2 right
     const LayoutMaterial* mat = !p.materials.empty() ? &lay.materials[(size_t)p.materials[0]] : nullptr;
     const Rgba white = mat ? Rgba{mat->white.r, mat->white.g, mat->white.b, mat->white.a} : Rgba{255, 255, 255, 255};
     for (int pass = (tx.flags & 1) && tx.has_shadow ? 0 : 1; pass < 2; pass++) {       // the shadow first
@@ -789,18 +792,19 @@ void draw_text(const Ctx& c, const Item& it) {
             const Glyph& g = pl.g;
             if (g.widths.glyph <= 0 || g.sheet >= rf->sheets.size()) continue;
             const RasterTexture& sheet = rf->sheets[g.sheet];
-            const double lw = line_w[(size_t)pl.line];
-            const int la = tx.line_align;
-            const double lx = la == 1 ? (block_w - lw) / 2 : la == 2 ? block_w - lw : 0;
-            const double gx = bx + lx + pl.x + g.widths.left * sx;
-            const double gy = by - pl.line * line_h;
-            const double gw = g.src_w * sx, gh = g.src_h * sy;
-            const double gl = (gx - bx) * ssx + bx + ox, gt = (gy - by) * ssy + by + oy;
+            const float lw = line_w[(size_t)pl.line];
+            const float lx = align == 1 ? std::ceil(block_w * 0.5f) - std::ceil(lw * 0.5f) : align == 2 ? block_w - lw : 0.0f;
+            // Half a texel of its cell more on every side (0x0041E368), its place kept in quarters of a pixel and its size in sixteenths, the rest
+            // cut off.
+            const double gx = std::trunc((start_x + lx + pl.x + float(g.widths.left) * sx - 0.5f * sx) * 4) / 4;
+            const double gy = std::trunc((start_y + float(pl.line) * line_h - 0.5f * sy) * 4) / 4;
+            const double gw = std::trunc(float(g.src_w + 1) * sx * 16) / 16, gh = std::trunc(float(g.src_h + 1) * sy * 16) / 16;
+            const double gl = held_x + gx * ssx + ox, gt = held_y - gy * ssy + oy;
             const double gwi = gw * ssx, ghi = gh * ssy;
             Corner cn[4];
             const double cxs[4] = {gl, gl + gwi, gl, gl + gwi}, cys[4] = {gt, gt, gt - ghi, gt - ghi};
-            const double u0 = (double)g.src_x / sheet.visible_width, u1 = (double)(g.src_x + g.src_w) / sheet.visible_width;
-            const double v0 = (double)g.src_y / sheet.visible_height, v1 = (double)(g.src_y + g.src_h) / sheet.visible_height;
+            const double u0 = (g.src_x - 0.5) / sheet.visible_width, u1 = (g.src_x + g.src_w + 0.5) / sheet.visible_width;
+            const double v0 = (g.src_y - 0.5) / sheet.visible_height, v1 = (g.src_y + g.src_h + 0.5) / sheet.visible_height;
             const double us[4] = {u0, u1, u0, u1}, vs[4] = {v0, v0, v1, v1};
             for (int k = 0; k < 4; k++) {
                 to_canvas(c, it.m, cxs[k], cys[k], &cn[k].x, &cn[k].y);
@@ -857,7 +861,7 @@ bool render_layout(const Layout& top, const LayoutResolver& resolve, const Raste
         w.rep = rep;
         const LayoutPane& root = top.panes[0];
         if (root.visible && root.alpha > 0) {
-            Mat rm = mul(translate(root.translate[0], root.translate[1]), mul(rotate_m(root.rotate[2]), scale_m(root.scale[0], root.scale[1])));
+            Mat rm = mul(translate(root.translate[0], root.translate[1], root.translate[2]), mul(rotate_m(root.rotate[2]), scale_m(root.scale[0], root.scale[1])));
             for (int ch : root.children) walk_pane(w, top, ch, rm, (double)root.alpha / 255.0, nullptr, 0, "", "");
         } else {
             w.hidden++;

@@ -31,7 +31,7 @@ static int g_checks = 0, g_failed = 0;
         g_checks++;                                                           \
         if (!(cond)) {                                                        \
             g_failed++;                                                       \
-            printf("FAILED %s:%d: %s\n", __FILE__, __LINE__, what);           \
+            printf("FAILED %s:%d: %s\n", __FILE__, __LINE__, std::string(what).c_str());         \
         }                                                                     \
     } while (0)
 
@@ -920,7 +920,7 @@ static void test_lrs_parts() {
 static RasterFont test_font() {
     RasterFont rf;
     Font& f = rf.font;
-    f.height = 8; f.width = 8; f.ascent = 6; f.line_feed = 10; f.replacement_index = 0;
+    f.height = 8; f.width = 8; f.ascent = f.baseline = 6; f.line_feed = 10; f.replacement_index = 0;
     f.default_width = FontWidth{0, 4, 5};
     f.encoding = 1;
     f.cell_w = 8; f.cell_h = 8; f.sheet_count = 1; f.sheet_w = 40; f.sheet_h = 24; f.columns = 4; f.rows = 2;
@@ -959,9 +959,9 @@ static int add_text(Layout& l, const char* label, const char* text, float w, flo
     return p;
 }
 // 'A' in a 16 x 16 layout, in a centered 8 x 8 text box, font size 8 (scale 1), advance 6, left 1, cell 4 x 8, line feed 10, default blend:
-// the block is 6 wide and 10 tall; its top-left in the box's space is (-4 + (8 - 6) / 2, 4 - (8 - 10) / 2) = (-3, 5); the glyph starts 1
-// right of the pen: x -2 to 2, y 5 down to -3: pixels x 6 to 9 (center 8), y 3 to 10. Colors go from red at the top to blue at the bottom:
-// at pixel row y, t = (y + 0.5 - 3) / 8; the glyph's alpha is 200 and the default blend (source alpha) puts color * 200/255 over nothing:
+// the block is 6 wide and 10 tall, so it starts 3 left of the middle and 5 above it; the glyph starts 1 right of the pen: x -2 to 2, y 5 down
+// to -3: pixels x 6 to 9 (center 8), y 3 to 10, with half a texel more around it, which is clear here. Colors go from red at the top of that to
+// blue at its bottom: at pixel row y, t = (y + 0.5 - 2.5) / 9; the glyph's alpha is 200 and the default blend (source alpha) puts color * 200/255 over nothing:
 // red = round(255 (1 - t) * 200/255), blue = round(255 t * 200/255), alpha = round(200 * 200 / 255) = 157.
 static void test_lrs_text() {
     Scene s;
@@ -975,7 +975,7 @@ static void test_lrs_text() {
         for (int x = 0; x < 16; x++) {
             const bool inside = x >= 6 && x <= 9 && y >= 3 && y <= 10;
             if (!inside) { ok = ok && is_px(im, x, y, 0, 0, 0, 0); continue; }
-            const double t = (y + 0.5 - 3) / 8.0;
+            const double t = (y + 0.5 - 2.5) / 9.0;
             const double rc = std::floor(255 * (1 - t) + 0.5), bc = std::floor(255 * t + 0.5);
             const int er = (int)std::floor(rc / 255 * (200.0 / 255) * 255 + 0.5), eb = (int)std::floor(bc / 255 * (200.0 / 255) * 255 + 0.5);
             ok = ok && is_px(im, x, y, er, 0, eb, 157);
@@ -987,11 +987,11 @@ static void test_lrs_text() {
     const RasterImage ab = draw(s);
     CHECK(ab.at(3, 6)[3] == 157 && ab.at(6, 6)[3] == 157 && ab.at(7, 6)[3] == 0 && ab.at(8, 6)[3] == 0, "A of AB");
     CHECK(ab.at(9, 6)[3] == 39 && ab.at(12, 6)[3] == 39 && ab.at(13, 6)[3] == 0, "B of AB (alpha 100 -> 100 * 100 / 255 = 39)");
-    // the character spacing adds to every advance: 2 more pixels between A and B moves B to 11 (and widens the block to 14)
+    // the character spacing goes between two characters: the block is 6 + 2 + 6 = 14 wide: A at -7 + 1 -> pixel 2, B at -7 + 8 + 1 -> pixel 10
     s.lay.panes[1].text.char_space = 2;
     const RasterImage sp = draw(s);
-    // block 6 + 2 + 6 + 2 = 16: wait, the last glyph's spacing counts too: bx = -4 + (8 - 16) / 2 = -8: A at -8 + 1 = -7 -> pixel 1; B at -8 + 8 + 1 = 1 -> 9
-    CHECK(sp.at(1, 6)[3] == 157 && sp.at(4, 6)[3] == 157 && sp.at(5, 6)[3] == 0 && sp.at(9, 6)[3] == 39 && sp.at(12, 6)[3] == 39, "the character spacing");
+    CHECK(sp.at(1, 6)[3] == 0 && sp.at(2, 6)[3] == 157 && sp.at(5, 6)[3] == 157 && sp.at(6, 6)[3] == 0 && sp.at(9, 6)[3] == 0 && sp.at(10, 6)[3] == 39 && sp.at(13, 6)[3] == 39 &&
+              sp.at(14, 6)[3] == 0, "the character spacing");
     // alignment: left-aligned text starts at the box's left edge (-4): A at -4 + 1 = -3 -> pixel 5
     s.lay.panes[1].text.char_space = 0;
     s.lay.panes[1].text.position = 1;
@@ -1000,6 +1000,119 @@ static void test_lrs_text() {
     s.lay.panes[1].text.position = 2;      // right: the block's right edge is the box's right edge (4): 4 - 12 = -8: A at -7 -> pixel 1
     const RasterImage ra = draw(s);
     CHECK(ra.at(1, 6)[3] == 157 && ra.at(0, 6)[3] == 0, "right aligned");
+}
+
+// The rectangle every glyph fills, its half texel around it included: a sheet that is solid everywhere.
+struct Box { int left, top, right, bottom; };   // pixels, the last ones included
+static Box filled(const RasterImage& im, int x0 = 0, int y0 = 0, int x1 = 1 << 20, int y1 = 1 << 20) {
+    Box b{1 << 20, 1 << 20, -1, -1};
+    for (int y = y0; y < std::min(y1, (int)im.height); y++)
+        for (int x = x0; x < std::min(x1, (int)im.width); x++)
+            if (im.at((uint32_t)x, (uint32_t)y)[3]) b = Box{std::min(b.left, x), std::min(b.top, y), std::max(b.right, x), std::max(b.bottom, y)};
+    return b;
+}
+static bool is_box(const Box& b, int left, int top, int right, int bottom) { return b.left == left && b.top == top && b.right == right && b.bottom == bottom; }
+
+// How the game places a text (docs/layout-raster.md, "Text"): a middle rounded up to a whole pixel, half a texel around each glyph, places cut to
+// quarters of a pixel and sizes to sixteenths.
+static void test_lrs_text_place() {
+    Scene s;
+    s.lay = new_layout(16, 16);
+    RasterFont solid = test_font();
+    for (size_t i = 3; i < solid.sheets[0].rgba.size(); i += 4) solid.sheets[0].rgba[i] = 200;
+    s.fonts["F.bffnt"] = solid;
+    add_text(s.lay, "", "A", 8, 8);
+    LayoutText& t = s.lay.panes[1].text;
+    // Font scale 0.7, drawn at 4 times the size, so a quarter of a pixel is a pixel. Across: 6 x 0.7 = 4.2 wide, half of it rounded up is 3; the
+    // glyph is at -3 + 0.7 - 0.35 = -2.65, kept as -2.5, and (4 + 1) x 0.7 = 3.5 wide: 5.5 to 9. Down: a line is 7 high, half of it rounded up is
+    // 4; -4 - 0.35 = -4.35, kept as -4.25, and (8 + 1) x 0.7 = 6.3, kept as 6.25: 3.75 to 10.
+    t.font_size[0] = t.font_size[1] = 5.6f;
+    CHECK(is_box(filled(draw(s, 4, true)), 22, 15, 35, 39), "a text in the middle, of a scale that leaves fractions");
+    // At the top left nothing is rounded up: across 4 + 0.35, kept as 4.25, to 7.75; down 4 - 0.35, kept as 3.75, to 10.
+    t.position = 1 | 1 << 2;
+    CHECK(is_box(filled(draw(s, 4, true)), 17, 15, 30, 39), "at the top left");
+    // At the bottom right: across 12 - 4.2 + 0.35 = 8.15, that is -3.85 from the edge, kept as -3.75: 8.25 to 11.75; down 12 - 7 - 0.35 = 4.65, that is
+    // -7.35, kept as -7.25: 4.75 to 11.
+    t.position = 2 | 2 << 2;
+    CHECK(is_box(filled(draw(s, 4, true)), 33, 19, 46, 43), "at the bottom right");
+
+    // Two lines, the line spacing 1 between them: the text is 11 + 8 = 19 high (the last line counts its glyphs' height alone), half of it rounded up
+    // is 10: the lines' glyphs start at 16 - 10 - 0.5 = 5.5 and 11 lower, 9 high (rows 6 to 14: a row centered on the lower edge is taken, one on
+    // the upper isn't, as on the 3DS). Across, "AB" is 12 wide and "A" 6.
+    s.lay = new_layout(32, 32);
+    add_text(s.lay, "", "AB\nA", 8, 8);
+    LayoutText& two = s.lay.panes[1].text;
+    two.line_space = 1;
+    const RasterImage lines = draw(s);
+    CHECK(is_box(filled(lines, 0, 0, 32, 15), 10, 6, 20, 14), "the first of two lines");
+    CHECK(is_box(filled(lines, 0, 15), 13, 17, 17, 25), "the second, in the middle as the box's place says");
+    static const int kLeft[4] = {13, 10, 13, 16};   // by the place's own (the middle), left, middle, right
+    for (int align = 0; align < 4; align++) {
+        two.line_align = (uint8_t)align;
+        const Box b = filled(draw(s), 0, 15);
+        CHECK(is_box(b, kLeft[align], 17, kLeft[align] + 4, 25), "a short line's side " + std::to_string(align));
+    }
+}
+
+// A texture put over a pane by a projection (docs/layout-raster.md, "What a material does"): 4 x 4 texels, each column's red and each row's green its
+// number, repeated, on a pane of 8 x 8 whose middle is 1 right of and 1 above the layout's.
+static void test_lrs_projection() {
+    Scene s;
+    s.lay = new_layout(16, 16);
+    std::vector<uint8_t> px;
+    for (int y = 0; y < 4; y++)
+        for (int x = 0; x < 4; x++) px.insert(px.end(), {(uint8_t)(10 + x), (uint8_t)(10 + y), 0, 255});
+    s.tex["t"] = make_tex(4, 4, px);
+    const int m = add_material(s.lay, {"t"});
+    LayoutMaterial& mat = s.lay.materials[(size_t)m];
+    mat.maps[0].wrap_s = mat.maps[0].wrap_t = 1;
+    mat.proj.push_back(LayoutProjGen());
+    const int p = add_pane(s.lay, 0, PaneKind::Picture, "P", 1, 1, 8, 8, m);
+    quad_colors(s.lay.panes[(size_t)p], LayoutRgba());
+    struct Case { int source, flags; float scale, tx, ty; const char* columns; const char* rows; const char* what; };
+    // The pane's pixels are x 5 to 12 and y 3 to 10, the layout's middle is 8 and the pane's own 9 across and 7 down.
+    static const Case cases[] = {
+        {4, 0, 1, 0, 0, "23012301", "23012301", "its own size, its middle at the pane's"},
+        {3, 0, 1, 0, 0, "30123012", "12301230", "its own size, its middle at the layout's"},
+        {4, 0, 2, 0, 0, "00112233", "00112233", "twice its size"},
+        {4, 0, 1, 1, 1, "12301230", "30123012", "moved 1 right and 1 up"},
+        {3, 1, 1, 0, 0, "11122223", "01111222", "as large as the layout"},
+    };
+    for (const Case& c : cases) {
+        mat.gens[0].source = (uint8_t)c.source;
+        mat.proj[0].flags = (uint8_t)c.flags;
+        mat.proj[0].scale[0] = mat.proj[0].scale[1] = c.scale;
+        mat.proj[0].translate[0] = c.tx;
+        mat.proj[0].translate[1] = c.ty;
+        const RasterImage im = draw(s);
+        std::string columns, rows;
+        for (int i = 0; i < 8; i++) {
+            columns += (char)('0' + im.at(5 + (uint32_t)i, 5)[0] - 10);
+            rows += (char)('0' + im.at(7, 3 + (uint32_t)i)[1] - 10);
+        }
+        CHECK(columns == c.columns && rows == c.rows, std::string("a projection ") + c.what + ": " + columns + " " + rows);
+    }
+}
+
+// A pane out of the screen or behind it, seen from RasterOptions::distance: twice as far away it is half as large and half as far from the middle.
+static void test_lrs_distance() {
+    Scene s;
+    s.lay = new_layout(16, 16);
+    const int m = add_material(s.lay, {});
+    const int outer = add_pane(s.lay, 0, PaneKind::Pane, "O", 0, 0, 0, 0);
+    const int p = add_pane(s.lay, outer, PaneKind::Picture, "P", 2, 0, 8, 8, m);
+    quad_colors(s.lay.panes[(size_t)p], LayoutRgba());
+    s.lay.panes[(size_t)outer].translate[2] = -60;
+    s.lay.panes[(size_t)p].translate[2] = -40;
+    CHECK(is_box(filled(draw(s)), 6, 4, 13, 11), "with no distance the depth changes nothing");
+    RasterOptions o;
+    o.distance = 100;
+    RasterImage im;
+    RasterReport rep;
+    CHECK(render_layout(s.lay, s.resolver(), s.res(), o, &im, &rep) && is_box(filled(im), 7, 6, 10, 9), "100 behind the screen, seen from 100");
+    s.lay.panes[(size_t)p].translate[2] = 80;   // 20 out of it, seen from 40: twice as large
+    o.distance = 40;
+    CHECK(render_layout(s.lay, s.resolver(), s.res(), o, &im, &rep) && is_box(filled(im), 4, 0, 15, 15), "20 out of it, seen from 40");
 }
 
 // A color mark in a box's text (message_text.h): the glyphs after it take the listed color's red, green and blue and keep the box's alpha; the end mark
@@ -1593,7 +1706,7 @@ int main(int argc, char** argv) {
         {"lrs_two_textures", test_lrs_two_textures}, {"lrs_window_around_one_frame", test_lrs_window_around_one_frame}, {"lrs_window_eight_frames", test_lrs_window_eight_frames}, {"lrs_window_shader_fit", test_lrs_window_shader_fit}, {"lrs_window_shader_pieces", test_lrs_window_shader_pieces},
         {"lrs_window_four_frames", test_lrs_window_four_frames}, {"lrs_window_horizontal", test_lrs_window_horizontal},
         {"lrs_window_colors", test_lrs_window_colors}, {"lrs_rotation", test_lrs_rotation}, {"lrs_alpha_inheritance", test_lrs_alpha_inheritance},
-        {"lrs_hidden", test_lrs_hidden}, {"lrs_parts", test_lrs_parts}, {"lrs_text", test_lrs_text}, {"lrs_message_colors", test_lrs_message_colors}, {"lrs_text_sources", test_lrs_text_sources}, {"lrs_message_for", test_lrs_message_for},
+        {"lrs_hidden", test_lrs_hidden}, {"lrs_parts", test_lrs_parts}, {"lrs_text", test_lrs_text}, {"lrs_text_place", test_lrs_text_place}, {"lrs_projection", test_lrs_projection}, {"lrs_distance", test_lrs_distance}, {"lrs_message_colors", test_lrs_message_colors}, {"lrs_text_sources", test_lrs_text_sources}, {"lrs_message_for", test_lrs_message_for},
         {"lrs_output", test_lrs_output}, {"lrs_skips", test_lrs_skips}, {"lrs_read_materials", test_lrs_read_materials}, {"lrs_read_panes", test_lrs_read_panes}, {"lrs_bflim", test_lrs_bflim}, {"lrs_anim_material_color", test_lrs_anim_material_color}, {"lrs_anim_texture_transform", test_lrs_anim_texture_transform}, {"lrs_anim_texture_pattern", test_lrs_anim_texture_pattern}, {"lrs_anim_alpha_ref", test_lrs_anim_alpha_ref}, {"lrs_anim_vertex_color", test_lrs_anim_vertex_color},
     };
     bool any = false;

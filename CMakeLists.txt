@@ -54,9 +54,9 @@ target_include_directories(albw_ui PUBLIC src/platform/ui)
 target_link_libraries(albw_ui PUBLIC albw_layout albw_input)
 # Our renderer's base on SDL3's GPU API (src/platform/gfx/renderer; docs/renderer.md). Its shaders are built ahead of time by tools/build_shaders.py.
 add_library(albw_renderer STATIC src/platform/gfx/renderer/renderer.cpp src/platform/gfx/renderer/built_shaders.cpp
-    src/platform/gfx/renderer/screen_buffers.cpp src/platform/gfx/renderer/video_config.cpp)
+    src/platform/gfx/renderer/screen_buffers.cpp src/platform/gfx/renderer/frame_drawer.cpp src/platform/gfx/renderer/video_config.cpp)
 target_include_directories(albw_renderer PUBLIC src/platform/gfx/renderer)
-target_link_libraries(albw_renderer PUBLIC albw_input SDL3::SDL3)
+target_link_libraries(albw_renderer PUBLIC albw_input albw_record albw_texture SDL3::SDL3)
 add_executable(renderer_tests EXCLUDE_FROM_ALL tests/gfx/renderer_tests.cpp src/platform/gfx/cpu_render/raster.cpp)
 target_include_directories(renderer_tests PRIVATE ${CMAKE_SOURCE_DIR})
 target_link_libraries(renderer_tests PRIVATE albw_renderer)
@@ -106,7 +106,7 @@ target_include_directories(combiner_tests PRIVATE ${CMAKE_SOURCE_DIR})
 target_link_libraries(combiner_tests PRIVATE albw_combiner)
 
 # What a game's drawing tells our renderer (src/platform/gfx/record; docs/draw-record.md). No GPU code. The game's code tells a Listener alone
-# (draw_record.h), so nothing links this yet but its tests.
+# (draw_record.h); the renderer and the tests link this.
 add_library(albw_record STATIC src/platform/gfx/record/draw_record.cpp)
 target_include_directories(albw_record PUBLIC src/platform/gfx/record)
 add_executable(record_tests EXCLUDE_FROM_ALL tests/gfx/record_tests.cpp)
@@ -224,6 +224,11 @@ target_link_libraries(albw_startup PUBLIC albw_clock albw_tables Threads::Thread
 add_executable(told_tests EXCLUDE_FROM_ALL tests/gfx/told_tests.cpp)   # what the builders of GPU lists tell the record, against their words
 target_include_directories(told_tests PRIVATE ${CMAKE_SOURCE_DIR})
 target_link_libraries(told_tests PRIVATE albw_startup albw_record)
+# What the game told, drawn by our renderer and by the CPU reference, in the start-up's own test program (tests/objects/picture_ops.cpp).
+file(GLOB startup_ops CONFIGURE_DEPENDS tests/objects/*_ops.cpp)
+add_executable(picture_tests EXCLUDE_FROM_ALL tests/objects/startup_cli.cpp tests/objects/tasks_image.cpp ${startup_ops} tests/gfx/frame_reference.cpp)
+target_include_directories(picture_tests PRIVATE ${CMAKE_SOURCE_DIR} src tests/objects)
+target_link_libraries(picture_tests PRIVATE albw_startup albw_renderer albw_ui albw_scene albw_fs)
 # The game's sound library on the PC (src/platform/audio/game_sound_library.h): the game's side and the audio layer.
 add_library(albw_game_audio STATIC src/platform/audio/game_sound_library.cpp)
 target_include_directories(albw_game_audio PUBLIC src src/platform/audio)

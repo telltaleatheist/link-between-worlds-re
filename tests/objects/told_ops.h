@@ -19,12 +19,21 @@
 #include "game/sdk/gx.h"
 #include "game/sead/heap.h"
 
+namespace nw {
+namespace lyt {
+class GameLayout;
+}
+}
+
 namespace objtest {
 
 inline albw_gfx::record::Recorder& recorder() {
     static albw_gfx::record::Recorder r;
     return r;
 }
+
+// Draws a told frame, whose picture is copied to `to`, and compares what it drew (picture_ops.cpp): in the program made with a renderer, else null.
+inline void (*gPicture)(const albw_gfx::record::Frame& frame, const nw::lyt::GameLayout* layout, uint32_t to, const std::string& what, std::string& answer) = nullptr;
 
 // The recorder, with every list told of kept in the order they were made: where it is kept now.
 class Watch final : public albw_gfx::record::Listener {
@@ -152,6 +161,67 @@ inline Words wordsAt(uint32_t physical) {
         return {};
     const uint32_t* const at = reinterpret_cast<const uint32_t*>(look.block + (physical - look.start));
     return {at, wordsInHeap(at)};
+}
+
+// The clears and picture copies told, against the records the GPU is given of them (28 bytes each: 2 memory filled, in two pieces; 3 a picture
+// copied, its flags the formats, the flip and the scale). A difference goes in the answer.
+inline void picturesTold(const uint8_t* records, uint32_t count, const albw_gfx::record::Frame& frame, std::string& answer) {
+    using namespace albw_gfx::record;
+    using albw_gfx::TexFormat;
+    std::size_t next = 0;
+    const auto say = [&](const std::string& what) { answer += ";told:" + what; };
+    const auto word = [&](uint32_t r, uint32_t at) {
+        uint32_t v;
+        std::memcpy(&v, records + 28 * r + at, 4);
+        return v;
+    };
+    // The value a buffer of the format is filled with, from the color as told.
+    const auto pixel = [](const Fill& f) -> uint32_t {
+        const albw_gfx::Rgba c = f.value;
+        if (f.depth_stencil) {   // a depth of 1 is the top one, and 0 to 1 are cut in 2 to the bits
+            const double top = f.depth_bits == 16 ? 65536.0 : 16777216.0;
+            const uint32_t d = uint32_t(std::min(top - 1, f.depth > 0 ? double(f.depth) * top : 0.0));
+            return d | uint32_t(f.stencil) << 24;
+        }
+        switch (f.format) {
+        case TexFormat::RGBA8: return uint32_t(c.r) << 24 | uint32_t(c.g) << 16 | uint32_t(c.b) << 8 | c.a;
+        case TexFormat::RGB5A1: return uint32_t(c.r >> 3) << 11 | uint32_t(c.g >> 3) << 6 | uint32_t(c.b >> 3) << 1 | c.a >> 7;
+        case TexFormat::RGB565: return uint32_t(c.r >> 3) << 11 | uint32_t(c.g >> 2) << 5 | c.b >> 3;
+        default: return uint32_t(c.r >> 4) << 12 | uint32_t(c.g >> 4) << 8 | uint32_t(c.b >> 4) << 4 | c.a >> 4;
+        }
+    };
+    for (uint32_t r = 0; r < count; ++r) {
+        if (records[28 * r] == 2)
+            for (const uint32_t at : {4u, 0x10u}) {
+                if (!word(r, at) || !(word(r, at + 8) & 0x7FFFFF))
+                    continue;
+                const Fill* const f = next < frame.events.size() ? std::get_if<Fill>(&frame.events[next++]) : nullptr;
+                const uint32_t bits = 0x10 + (word(r, at + 8) >> 20 & 0x18);
+                if (!f)
+                    say("a_buffer_filled");
+                else if (f->address != nn::gx::virtualToPhysical(word(r, at)) || (f->width * f->height * (bits / 8) & 0x7FFFFF) != (word(r, at + 8) & 0x7FFFFF))
+                    say("the_buffer_filled");
+                else if (f->depth_stencil != (at == 0x10) || pixel(*f) != word(r, at + 4) || (!f->depth_stencil && bits != (f->format == TexFormat::RGBA8 ? 0x20u : 0x10u)))
+                    say("what_it_is_filled_with");
+            }
+        if (records[28 * r] == 3) {
+            const Copy* const c = next < frame.events.size() ? std::get_if<Copy>(&frame.events[next++]) : nullptr;
+            static const TexFormat kFormats[5] = {TexFormat::RGBA8, TexFormat::RGB8, TexFormat::RGB565, TexFormat::RGB5A1, TexFormat::RGBA4};
+            const uint32_t flags = word(r, 0x14), scale = flags >> 7 & 3;
+            if (!c)
+                say("a_picture_copied");
+            else if (c->from != nn::gx::virtualToPhysical(word(r, 4)) || (!c->flip && c->to != nn::gx::virtualToPhysical(word(r, 8))))
+                say("where_a_picture_is_copied");
+            else if ((uint32_t(c->from_height) << 16 | c->from_width) != word(r, 0xC) ||
+                     (uint32_t(c->to_height << c->half_height) << 16 | uint32_t(c->to_width << c->half_width)) != word(r, 0x10))
+                say("its_sizes");
+            else if (c->from_format != kFormats[flags & 7] || c->to_format != kFormats[flags >> 3 & 7] || c->flip != ((flags & 0x40) != 0) ||
+                     c->half_width != (scale > 0) || c->half_height != (scale == 2))
+                say("how_it_is_copied");
+        }
+    }
+    if (next != frame.events.size())
+        say("more_than_was_done");
 }
 
 // Made before the commands are written, on a GPU that has nothing set yet.

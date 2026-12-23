@@ -19,13 +19,14 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 FOLDER = ROOT / 'src/platform/gfx/renderer'
 OUT = FOLDER / 'built_shaders.cpp'
 # (source, entry, stage: v or p); the entry's name is the shader's
-SHADERS = [('plain.hlsl', 'plain_vertex', 'v'), ('plain.hlsl', 'plain_color', 'p'), ('plain.hlsl', 'plain_textured', 'p')]
+SHADERS = [('plain.hlsl', 'plain_vertex', 'v'), ('plain.hlsl', 'plain_color', 'p'), ('plain.hlsl', 'plain_textured', 'p'),
+           ('record.hlsl', 'layout_place', 'v'), ('record.hlsl', 'combined', 'p')]
 METAL = '20300'   # Metal 2.3: macOS 11
 
 
 def fingerprint():
     h = hashlib.sha256()
-    for name in sorted({s[0] for s in SHADERS}):
+    for name in sorted(p.name for p in (FOLDER / 'shaders').iterdir() if p.suffix in ('.hlsl', '.hlsli')):
         h.update(name.encode() + b'\0' + (FOLDER / 'shaders' / name).read_bytes().replace(b'\r\n', b'\n') + b'\0')
     h.update(repr((SHADERS, METAL)).encode())
     return h.hexdigest()

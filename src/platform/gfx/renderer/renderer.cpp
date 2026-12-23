@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstring>
+#include <utility>
 
 namespace albw_gfx {
 
@@ -51,9 +52,10 @@ bool Renderer::make_shaders(const BuiltShader* shaders, unsigned count) {
     const bool metal = formats & SDL_GPU_SHADERFORMAT_MSL, direct3d = formats & SDL_GPU_SHADERFORMAT_DXIL;
     const struct {
         const char* name;
-        uint32_t samplers;
+        uint32_t samplers, numbers;
         SDL_GPUShader** to;
-    } wanted[] = {{"plain_vertex", 0, &vertex_}, {"plain_color", 0, &color_}, {"plain_textured", 1, &textured_}};
+    } wanted[] = {{"plain_vertex", 0, 1, &vertex_}, {"plain_color", 0, 0, &color_}, {"plain_textured", 1, 0, &textured_}, {"layout_place", 0, 1, &layout_},
+                  {"combined", 3, 1, &combined_}};
     for (const auto& w : wanted) {
         const std::string what = std::string("the shader ") + w.name + " could not be made";
         const BuiltShader* const b = std::find_if(shaders, shaders + count, [&](const BuiltShader& s) { return std::strcmp(s.name, w.name) == 0; });
@@ -68,7 +70,7 @@ bool Renderer::make_shaders(const BuiltShader* shaders, unsigned count) {
         s.code_size = form.size;
         s.entrypoint = b->name;
         s.stage = b->vertex ? SDL_GPU_SHADERSTAGE_VERTEX : SDL_GPU_SHADERSTAGE_FRAGMENT;
-        s.num_uniform_buffers = b->vertex ? 1 : 0;
+        s.num_uniform_buffers = w.numbers;
         s.num_samplers = w.samplers;
         *w.to = SDL_CreateGPUShader(device_, &s);
         if (!*w.to)
@@ -115,14 +117,19 @@ Renderer::~Renderer() {
     SDL_WaitForGPUIdle(device_);
     for (const PipelineKept& p : pipelines_)
         SDL_ReleaseGPUGraphicsPipeline(device_, p.pipe);
-    for (SDL_GPUShader* const s : {vertex_, color_, textured_})
+    for (const RulesKept& p : rules_)
+        SDL_ReleaseGPUGraphicsPipeline(device_, p.pipe);
+    for (const LookKept& l : looks_)
+        SDL_ReleaseGPUSampler(device_, l.sampler);
+    for (SDL_GPUShader* const s : {vertex_, color_, textured_, layout_, combined_})
         SDL_ReleaseGPUShader(device_, s);
     for (const ScreenParts& s : screens_) {
         SDL_ReleaseGPUTexture(device_, s.color);
         SDL_ReleaseGPUTexture(device_, s.depth);
     }
-    for (SDL_GPUTexture* const t : textures_)
-        SDL_ReleaseGPUTexture(device_, t);
+    for (const auto* all : {&textures_, &depths_})
+        for (SDL_GPUTexture* const t : *all)
+            SDL_ReleaseGPUTexture(device_, t);
     for (SDL_GPUSampler* const s : samplers_)
         SDL_ReleaseGPUSampler(device_, s);
     SDL_ReleaseGPUBuffer(device_, vertices_);
@@ -156,7 +163,59 @@ bool Renderer::send() {
     return SDL_SubmitGPUCommandBuffer(c) || fail("the graphics card did not take its work");
 }
 
-Renderer::Screen Renderer::make_screen(int width, int height) {
+namespace {
+
+// A place for one more: one that was let go, or a new one at the end.
+template <typename T, typename Free>
+int room_for(std::vector<T>& all, Free is_free) {
+    const auto it = std::find_if(all.begin(), all.end(), is_free);
+    if (it != all.end())
+        return int(it - all.begin());
+    all.push_back({});
+    return int(all.size()) - 1;
+}
+bool gone(const SDL_GPUTexture* t) { return !t; }
+
+}  // namespace
+
+SDL_GPUTexture* Renderer::make_depth_texture(int width, int height) {
+    SDL_GPUTextureCreateInfo t = {};
+    t.type = SDL_GPU_TEXTURETYPE_2D;
+    t.format = depth_format_;
+    t.usage = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET;
+    t.width = uint32_t(std::max(width, 0));
+    t.height = uint32_t(std::max(height, 0));
+    t.layer_count_or_depth = t.num_levels = 1;
+    return SDL_CreateGPUTexture(device_, &t);
+}
+
+Renderer::Depths Renderer::make_depths(int width, int height) {
+    SDL_GPUTexture* const t = make_depth_texture(width, height);
+    if (!t) {
+        fail("no room for depths");
+        return -1;
+    }
+    const Depths made = room_for(depths_, gone);
+    depths_[size_t(made)] = t;
+    return clear_depths(made, 1, 0) ? made : -1;
+}
+
+void Renderer::forget_screen(Screen screen) {
+    ScreenParts& s = screens_.at(size_t(screen));
+    SDL_ReleaseGPUTexture(device_, s.color);
+    SDL_ReleaseGPUTexture(device_, s.depth);
+    s = {};
+}
+
+void Renderer::forget_depths(Depths depths) {
+    SDL_ReleaseGPUTexture(device_, std::exchange(depths_.at(size_t(depths)), nullptr));
+}
+
+void Renderer::forget_texture(Texture texture) {
+    SDL_ReleaseGPUTexture(device_, std::exchange(textures_.at(size_t(texture)), nullptr));
+}
+
+Renderer::Screen Renderer::make_screen(int width, int height, bool with_depths) {
     SDL_GPUTextureCreateInfo t = {};
     t.type = SDL_GPU_TEXTURETYPE_2D;
     t.format = kColorFormat;
@@ -165,20 +224,19 @@ Renderer::Screen Renderer::make_screen(int width, int height) {
     t.height = uint32_t(std::max(height, 0));
     t.layer_count_or_depth = t.num_levels = 1;
     ScreenParts s = {SDL_CreateGPUTexture(device_, &t), nullptr, width, height};
-    t.format = depth_format_;
-    t.usage = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET;
-    if (s.color)
-        s.depth = SDL_CreateGPUTexture(device_, &t);
-    if (!s.depth) {
+    if (s.color && with_depths)
+        s.depth = make_depth_texture(width, height);
+    if (!s.color || (with_depths && !s.depth)) {
         fail("no room for a screen");
         SDL_ReleaseGPUTexture(device_, s.color);
         return -1;
     }
-    screens_.push_back(s);
+    const Screen made = room_for(screens_, [](const ScreenParts& p) { return !p.color; });
+    screens_[size_t(made)] = s;
     // A new picture holds whatever was in its memory.
     Clear all;
     all.color = all.depth_stencil = true;
-    return clear(Screen(screens_.size()) - 1, all) ? Screen(screens_.size()) - 1 : -1;
+    return clear(made, all) ? made : -1;
 }
 
 Renderer::Texture Renderer::make_texture(int width, int height, const uint8_t* rgba) {
@@ -211,8 +269,9 @@ Renderer::Texture Renderer::make_texture(int width, int height, const uint8_t* r
     SDL_UploadToGPUTexture(pass, &from, &to, false);
     SDL_EndGPUCopyPass(pass);
     SDL_ReleaseGPUTransferBuffer(device_, up);   // kept by SDL until the copy is done
-    textures_.push_back(texture);
-    return Texture(textures_.size()) - 1;
+    const Texture made = room_for(textures_, gone);
+    textures_[size_t(made)] = texture;
+    return made;
 }
 
 bool Renderer::clear(Screen screen, const Clear& what) {
@@ -231,9 +290,26 @@ bool Renderer::clear(Screen screen, const Clear& what) {
     depth.clear_stencil = what.stencil;
     depth.load_op = depth.stencil_load_op = what.depth_stencil ? SDL_GPU_LOADOP_CLEAR : SDL_GPU_LOADOP_LOAD;
     depth.store_op = depth.stencil_store_op = SDL_GPU_STOREOP_STORE;
-    SDL_GPURenderPass* const pass = SDL_BeginGPURenderPass(c, &color, 1, &depth);
+    SDL_GPURenderPass* const pass = SDL_BeginGPURenderPass(c, &color, 1, s.depth ? &depth : nullptr);
     if (!pass)
         return fail("a screen could not be cleared");
+    SDL_EndGPURenderPass(pass);
+    return true;
+}
+
+bool Renderer::clear_depths(Depths depths, float depth, uint8_t stencil) {
+    SDL_GPUCommandBuffer* const c = commands();
+    if (!c)
+        return false;
+    SDL_GPUDepthStencilTargetInfo d = {};
+    d.texture = depths_.at(size_t(depths));
+    d.clear_depth = depth;
+    d.clear_stencil = stencil;
+    d.load_op = d.stencil_load_op = SDL_GPU_LOADOP_CLEAR;
+    d.store_op = d.stencil_store_op = SDL_GPU_STOREOP_STORE;
+    SDL_GPURenderPass* const pass = SDL_BeginGPURenderPass(c, nullptr, 0, &d);
+    if (!pass)
+        return fail("depths could not be cleared");
     SDL_EndGPURenderPass(pass);
     return true;
 }
@@ -280,8 +356,8 @@ SDL_GPUGraphicsPipeline* Renderer::pipeline(bool on_window, bool textured, Blend
 
 // The vertices sent ahead of the draw that uses them. The upload is written to at once, so each time it is SDL's next one and an earlier draw keeps its
 // own; the copy into the buffer is done in its turn among the draws.
-bool Renderer::upload(const std::vector<Vertex>& triangles) {
-    const uint32_t bytes = uint32_t(triangles.size() * sizeof(Vertex));
+bool Renderer::upload(const void* vertices, size_t size) {
+    const uint32_t bytes = uint32_t(size);
     if (bytes > vertices_size_) {
         SDL_ReleaseGPUBuffer(device_, vertices_);
         SDL_ReleaseGPUTransferBuffer(device_, vertices_up_);
@@ -296,7 +372,7 @@ bool Renderer::upload(const std::vector<Vertex>& triangles) {
         vertices_size_ = 0;
         return fail("no room for the vertices");
     }
-    std::memcpy(at, triangles.data(), bytes);
+    std::memcpy(at, vertices, bytes);
     SDL_UnmapGPUTransferBuffer(device_, vertices_up_);
     SDL_GPUCopyPass* const pass = SDL_BeginGPUCopyPass(commands_);
     const SDL_GPUTransferBufferLocation from = {vertices_up_, 0};
@@ -328,9 +404,13 @@ bool Renderer::draw(Screen screen, const std::vector<Vertex>& triangles, const f
     if (triangles.empty())
         return true;
     const ScreenParts& s = screens_.at(size_t(screen));
+    if (!s.depth) {
+        SDL_SetError("the screen has no depth of its own");
+        return fail("nothing could be drawn");
+    }
     SDL_GPUTexture* const picture = texture < 0 ? nullptr : textures_.at(size_t(texture));
     SDL_GPUGraphicsPipeline* const pipe = pipeline(false, picture != nullptr, blend, depth);
-    if (!pipe || !commands() || !upload(triangles))
+    if (!pipe || !commands() || !upload(triangles.data(), triangles.size() * sizeof(Vertex)))
         return false;
     SDL_GPUColorTargetInfo color = {};
     color.texture = s.color;
@@ -341,6 +421,119 @@ bool Renderer::draw(Screen screen, const std::vector<Vertex>& triangles, const f
     d.load_op = d.stencil_load_op = SDL_GPU_LOADOP_LOAD;
     d.store_op = d.stencil_store_op = SDL_GPU_STOREOP_STORE;
     return draw_in(SDL_BeginGPURenderPass(commands_, &color, 1, &d), pipe, uint32_t(triangles.size()), matrix, picture, filter);
+}
+
+SDL_GPUGraphicsPipeline* Renderer::pipeline(VertexShader shader, const PixelRules& rules, bool with_depths) {
+    for (const RulesKept& p : rules_)
+        if (p.shader == shader && p.with_depths == with_depths && std::memcmp(&p.rules, &rules, sizeof rules) == 0)
+            return p.pipe;
+    const SDL_GPUVertexBufferDescription buffer = {0, 4 * sizeof(float), SDL_GPU_VERTEXINPUTRATE_VERTEX, 0};
+    const SDL_GPUVertexAttribute numbers = {0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, 0};
+    SDL_GPUColorTargetDescription target = {};
+    target.format = kColorFormat;
+    target.blend_state = rules.blend;
+    SDL_GPUGraphicsPipelineCreateInfo p = {};
+    p.vertex_shader = layout_;
+    p.fragment_shader = combined_;
+    p.vertex_input_state = {&buffer, 1, &numbers, 1};
+    p.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
+    p.rasterizer_state.enable_depth_clip = true;
+    p.rasterizer_state.cull_mode = rules.cull;
+    p.rasterizer_state.front_face = SDL_GPU_FRONTFACE_COUNTER_CLOCKWISE;
+    if (with_depths)
+        p.depth_stencil_state = rules.depth_stencil;
+    p.target_info.color_target_descriptions = &target;
+    p.target_info.num_color_targets = 1;
+    p.target_info.has_depth_stencil_target = with_depths;
+    p.target_info.depth_stencil_format = with_depths ? depth_format_ : SDL_GPU_TEXTUREFORMAT_INVALID;
+    SDL_GPUGraphicsPipeline* const pipe = SDL_CreateGPUGraphicsPipeline(device_, &p);
+    if (!pipe) {
+        fail("a way of drawing could not be made");
+        return nullptr;
+    }
+    RulesKept kept = {shader, {}, with_depths, pipe};
+    std::memcpy(&kept.rules, &rules, sizeof rules);   // the bytes between the fields too
+    rules_.push_back(kept);
+    return pipe;
+}
+
+SDL_GPUSampler* Renderer::sampler(const Look& look) {
+    for (const LookKept& l : looks_)
+        if (l.look.up == look.up && l.look.down == look.down && l.look.u == look.u && l.look.v == look.v)
+            return l.sampler;
+    SDL_GPUSamplerCreateInfo s = {};
+    s.mag_filter = look.up;
+    s.min_filter = look.down;
+    s.address_mode_u = look.u;
+    s.address_mode_v = look.v;
+    s.address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+    SDL_GPUSampler* const made = SDL_CreateGPUSampler(device_, &s);
+    if (made)
+        looks_.push_back({look, made});
+    else
+        fail("no sampler");
+    return made;
+}
+
+bool Renderer::draw(Screen screen, Depths depths, const std::vector<float>& vertices, const std::vector<ShaderDraw>& draws) {
+    if (draws.empty())
+        return true;
+    const uint8_t black[4] = {0, 0, 0, 255};
+    if (nothing_ < 0)
+        nothing_ = make_texture(1, 1, black);
+    const ScreenParts& s = screens_.at(size_t(screen));
+    if (nothing_ < 0 || !commands() || !upload(vertices.data(), vertices.size() * sizeof(float)))
+        return false;
+    // What each needs, made before the pass starts: a pass once begun has to be ended.
+    struct Ready {
+        SDL_GPUGraphicsPipeline* pipe;
+        SDL_GPUTextureSamplerBinding textures[3];
+    };
+    std::vector<Ready> ready;
+    for (const ShaderDraw& d : draws) {
+        Ready r = {pipeline(d.shader, d.rules, depths >= 0), {}};
+        if (!r.pipe)
+            return false;
+        for (int i = 0; i < 3; ++i) {
+            const auto& t = d.textures[i];
+            r.textures[i].texture = t.screen >= 0 ? screens_.at(size_t(t.screen)).color : textures_.at(size_t(t.texture >= 0 ? t.texture : nothing_));
+            r.textures[i].sampler = sampler(t.look);
+            if (!r.textures[i].sampler)
+                return false;
+            if (!r.textures[i].texture || t.screen == screen) {
+                SDL_SetError("a texture that was let go, or the screen itself");
+                return fail("nothing could be drawn");
+            }
+        }
+        ready.push_back(r);
+    }
+    SDL_GPUColorTargetInfo color = {};
+    color.texture = s.color;
+    color.load_op = SDL_GPU_LOADOP_LOAD;
+    color.store_op = SDL_GPU_STOREOP_STORE;
+    SDL_GPUDepthStencilTargetInfo d = {};
+    d.texture = depths >= 0 ? depths_.at(size_t(depths)) : nullptr;
+    d.load_op = d.stencil_load_op = SDL_GPU_LOADOP_LOAD;
+    d.store_op = d.stencil_store_op = SDL_GPU_STOREOP_STORE;
+    SDL_GPURenderPass* const pass = SDL_BeginGPURenderPass(commands_, &color, 1, d.texture ? &d : nullptr);
+    if (!pass)
+        return fail("nothing could be drawn");
+    const SDL_GPUBufferBinding buffer = {vertices_, 0};
+    SDL_BindGPUVertexBuffers(pass, 0, &buffer, 1);
+    for (size_t i = 0; i < draws.size(); ++i) {
+        const ShaderDraw& w = draws[i];
+        SDL_BindGPUGraphicsPipeline(pass, ready[i].pipe);
+        SDL_BindGPUFragmentSamplers(pass, 0, ready[i].textures, 3);
+        SDL_SetGPUViewport(pass, &w.viewport);
+        SDL_SetGPUScissor(pass, &w.scissor);
+        SDL_SetGPUBlendConstants(pass, {w.blend_color[0], w.blend_color[1], w.blend_color[2], w.blend_color[3]});
+        SDL_SetGPUStencilReference(pass, w.stencil_reference);
+        SDL_PushGPUVertexUniformData(commands_, 0, &w.vertex, sizeof w.vertex);
+        SDL_PushGPUFragmentUniformData(commands_, 0, &w.pixel, sizeof w.pixel);
+        SDL_DrawGPUPrimitives(pass, w.count, 1, w.first, 0);
+    }
+    SDL_EndGPURenderPass(pass);
+    return true;
 }
 
 bool Renderer::copy(Screen from, const Rect& source, Screen to, const Rect& target, bool flip, Filter filter) {
@@ -405,7 +598,7 @@ bool Renderer::fit(Screen screen, bool turned, SDL_GPUTexture* to, SDL_GPUTextur
         const float right = float(k & 1), low = float(k >> 1);
         v.push_back({{right * 2 * x - x, y - low * 2 * y, 0, 1}, {1, 1, 1, 1}, {turned ? 1 - low : right, turned ? right : low}});
     }
-    if (!pipe || !upload(v))
+    if (!pipe || !upload(v.data(), v.size() * sizeof(Vertex)))
         return false;
     SDL_GPUColorTargetInfo color = {};
     color.texture = to;
@@ -421,8 +614,8 @@ bool Renderer::fit(Screen screen, bool turned, SDL_GPUTexture* to, SDL_GPUTextur
 
 bool Renderer::show_in(Screen screen, Screen to, bool turned) {
     const ScreenParts& t = screens_.at(size_t(to));
-    if (screen == to) {
-        SDL_SetError("it is the same screen");
+    if (screen == to || !t.depth) {
+        SDL_SetError("it is the same screen, or has no depth of its own");
         return fail("a screen could not be shown in another");
     }
     return commands() && fit(screen, turned, t.color, t.depth, uint32_t(t.width), uint32_t(t.height));

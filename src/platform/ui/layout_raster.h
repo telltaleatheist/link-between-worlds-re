@@ -71,6 +71,7 @@ struct RasterOptions {
     Upscale upscale = Upscale::Nearest;
     uint32_t clear_rgba = 0;                         // r in bits 0-7, g, b, a in bits 24-31 (0: transparent black)
     bool draw_text = true;
+    double distance = 0;                             // the eye's from the screen, in layout pixels: a pane's z then makes it larger or smaller (0: it does not)
 };
 
 struct RasterReport {

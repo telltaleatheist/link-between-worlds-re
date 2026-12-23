@@ -313,22 +313,62 @@ static void gpu_buffers() {
     using S = ScreenBuffers;
     b.refresh();
     CHECK(b.shown(S::Top) == -1 && b.shown(S::Bottom) == -1, "nothing is shown before a buffer is named");
-    const Renderer::Screen one = b.at(S::Top, 0x18000000), two = b.at(S::Top, 0x18046500), low = b.at(S::Bottom, 0x18000000);
-    CHECK(one >= 0 && two >= 0 && low >= 0 && one != two && one != low && two != low, "each buffer and display has its own screen");
-    CHECK(b.at(S::Top, 0x18000000) == one && b.at(S::Bottom, 0x18000000) == low, "and keeps it");
+    const uint32_t kOne = 0x18000000, kTwo = kOne + 240 * 400 * 4, kLow = kTwo + 240 * 400 * 3;   // four bytes a pixel, then three
+    CHECK(!b.has(kOne, 0, 240, 400), "nothing there at first");
+    const Renderer::Screen one = b.at(kOne, 240, 400), two = b.at(kTwo, 240, 400), low = b.at(kLow, 240, 320);
+    CHECK(one >= 0 && two >= 0 && low >= 0 && one != two && one != low && two != low, "each buffer has its own screen");
+    CHECK(b.at(kOne, 240, 400) == one && b.at(kLow, 240, 320) == low && b.has(kOne, 0, 240, 400) && !b.has(kOne, 0, 240, 320), "and keeps it");
     const Image i = got(*r, one), j = got(*r, low);
-    CHECK(i.width == 240 && i.height == 400 && j.width == 240 && j.height == 320, "as large as the 3DS's");
-    b.show_next(S::Top, 0x18000000);
+    CHECK(i.width == 240 && i.height == 400 && j.width == 240 && j.height == 320, "as large as asked for");
+    // A place inside a buffer is found by its row, and one before all of them or between two rows isn't.
+    const S::Found start = b.find(kOne, 4), inside = b.find(kOne + 80 * 240 * 4, 4), last = b.find(kLow + 312 * 240 * 3, 3);
+    CHECK(start.screen == one && start.row == 0 && start.width == 240 && start.height == 400, "a buffer by its start");
+    CHECK(inside.screen == one && inside.row == 80 && last.screen == low && last.row == 312, "a buffer by a row in it");
+    CHECK(b.find(kOne - 4, 4).screen == -1 && b.find(kOne + 4, 4).screen == -1 && b.find(kOne + 4 * 240 * 4, 4).screen == -1 && b.find(kLow + 320 * 240 * 3, 3).screen == -1,
+          "not before it, not in a row, not in a row of blocks, not past its end");
+    const Renderer::Depths deep = b.depths_at(0x18200000, 240, 400);
+    CHECK(deep >= 0 && b.depths_at(0x18200000, 240, 400) == deep && b.has(kOne, 0x18200000, 240, 400) && !b.has(kOne, kOne, 240, 400), "depths by their own addresses");
+    b.show_next(S::Top, kOne);
     CHECK(b.shown(S::Top) == -1, "not before the refresh");
     b.refresh();
     CHECK(b.shown(S::Top) == one && b.shown(S::Bottom) == -1, "the top one's at the refresh");
-    b.show_next(S::Top, 0x18046500);
-    b.show_next(S::Bottom, 0x18000000);
+    b.show_next(S::Top, kTwo);
+    b.show_next(S::Bottom, kLow);
     b.refresh();
     CHECK(b.shown(S::Top) == two && b.shown(S::Bottom) == low, "both");
     b.refresh();
     CHECK(b.shown(S::Top) == two, "it stays until another is named");
+    CHECK(b.pictures() == 0, "with no window nothing is shown");
+    // Made anew in another size, it is still the one shown.
+    const Renderer::Screen small = b.at(kTwo, 240, 320);
+    CHECK(b.shown(S::Top) == small && got(*r, small).height == 320 && b.at(kTwo, 240, 320) == small, "a buffer of another size");
+    const Renderer::Depths shallow = b.depths_at(0x18200000, 240, 320);
+    CHECK(shallow >= 0 && !b.has(kOne, 0x18200000, 240, 400) && b.has(kTwo, 0x18200000, 240, 320), "depths of another size");
     CHECK(r->problem().empty(), "nothing went wrong: " + r->problem());
+}
+
+// What is let go makes room for the next, and the others stay as they were.
+static void gpu_forget() {
+    auto r = opened();
+    if (!r)
+        return;
+    Clear red;
+    red.color = true;
+    red.rgba[0] = red.rgba[3] = 1;
+    const Renderer::Screen a = r->make_screen(8, 8), b = r->make_screen(8, 8, false);
+    CHECK(r->clear(a, red) && r->clear(b, red), "two screens cleared");
+    r->forget_screen(a);
+    CHECK(got(*r, b).rgba[0] == 255, "the other keeps its picture");
+    const Renderer::Screen c = r->make_screen(16, 8);
+    CHECK(c == a && got(*r, c).width == 16 && got(*r, b).width == 8, "a new one takes the number let go");
+    const Image t = tiles();
+    const Renderer::Texture one = r->make_texture(8, 8, t.rgba.data()), two = r->make_texture(8, 8, t.rgba.data());
+    r->forget_texture(one);
+    CHECK(one != two && r->make_texture(8, 8, t.rgba.data()) == one, "a texture's too");
+    const Renderer::Depths deep = r->make_depths(8, 8), other = r->make_depths(8, 8);
+    CHECK(deep >= 0 && other >= 0 && deep != other && r->clear_depths(other, 0.5f, 3), "depths of their own");
+    r->forget_depths(deep);
+    CHECK(r->make_depths(8, 8) == deep && r->send() && r->problem().empty(), "and theirs: " + r->problem());
 }
 
 static void gpu_broken_shader() {
@@ -448,7 +488,7 @@ int main(int argc, char** argv) {
         const char* name;
         void (*run)();
     } kTests[] = {{"config", config}, {"png", png}, {"no_graphics", no_graphics}, {"gpu_scene", gpu_scene}, {"gpu_clear", gpu_clear}, {"gpu_copy", gpu_copy},
-                  {"gpu_shown", gpu_shown}, {"gpu_window", gpu_window}, {"gpu_buffers", gpu_buffers}, {"gpu_broken_shader", gpu_broken_shader}};
+                  {"gpu_shown", gpu_shown}, {"gpu_window", gpu_window}, {"gpu_buffers", gpu_buffers}, {"gpu_forget", gpu_forget}, {"gpu_broken_shader", gpu_broken_shader}};
     const std::string name = argc > 1 ? argv[1] : "";
     const bool gpu = name.compare(0, 4, "gpu_") == 0 || name == "picture" || name == "times";
     // The graphics card is for the gpu_ tests alone, and nothing of theirs comes to the front.

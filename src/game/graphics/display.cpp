@@ -208,6 +208,29 @@ void clearScreen(sead::ScreenSetup& s, uint32_t flags, bool split) {
     if (split)
         gpu::appendRecord();
     gpu::appendFill(color, depth);
+    if (albw_gfx::record::Listener* const told = albw_gfx::record::told) {
+        albw_gfx::record::Fill f;
+        constexpr uint32_t kSize = (1u << 23) - 1;   // the GPU keeps 23 bits of it
+        if (color.address && color.size & kSize) {
+            f.address = nn::gx::virtualToPhysical(color.address);
+            f.width = uint32_t(s.m08);
+            f.height = uint32_t(s.m0C);
+            f.format = albw_gfx::TexFormat(s.m04);
+            f.value = {uint8_t(colorByte(s.m10)), uint8_t(colorByte(s.m14)), uint8_t(colorByte(s.m18)), uint8_t(colorByte(s.m1C))};
+            told->fill(f);
+        }
+        if (depth.address && depth.size & kSize) {
+            f = {};
+            f.address = nn::gx::virtualToPhysical(depth.address);
+            f.width = uint32_t(s.m2C);
+            f.height = uint32_t(s.m30);
+            f.depth_stencil = true;
+            f.depth_bits = s.m28 == 0 ? 16 : 24;
+            f.depth = s.m34;
+            f.stencil = s.m28 == 3 ? s.m38 : uint8_t(0);
+            told->fill(f);
+        }
+    }
 }
 
 // 0x004964F8
@@ -230,6 +253,24 @@ void copyScreen(uint32_t bufferId, const sead::ScreenSetup& s, int32_t x, int32_
     c.flip = flip;
     c.block = s.m05 ? 0x20 : 8;
     gpu::appendPictureCopy(c);
+    if (albw_gfx::record::told && c.format && c.dst && c.width && c.height && c.outWidth && c.outHeight && scale >= 0x500 && scale <= 0x502) {
+        albw_gfx::record::Copy t;
+        t.from = nn::gx::virtualToPhysical(c.src);
+        t.to = nn::gx::virtualToPhysical(c.dst);
+        t.from_width = uint16_t(c.width);
+        t.from_height = uint16_t(c.height);
+        t.to_width = uint16_t(c.outWidth);
+        t.to_height = uint16_t(c.outHeight);
+        t.from_format = albw_gfx::TexFormat(s.m04);
+        t.to_format = albw_gfx::TexFormat::RGB8;   // 0x8051, a screen's own usual one
+        for (int k = 0; k < 5; ++k)
+            if (kFormats[k] == c.outFormat)
+                t.to_format = albw_gfx::TexFormat(k);
+        t.flip = flip != 0;
+        t.half_width = scale != 0x500;
+        t.half_height = scale == 0x502;
+        albw_gfx::record::told->copy(t);
+    }
 }
 
 ScreenTarget* currentTarget() { return gCurrentTarget; }
