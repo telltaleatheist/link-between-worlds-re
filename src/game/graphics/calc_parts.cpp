@@ -1,17 +1,12 @@
-// The functions of the render task's calc that have no port (calc_parts.h): each stops at its address.
+// What the functions of the render task's calc share (calc_parts.h), decompiled by hand.
 #include "game/graphics/calc_parts.h"
 
 #include <initializer_list>
 
 #include "crt/arm_arith.h"
-#include "game/common/not_ported.h"
 
 namespace albw {
 namespace display {
-
-CalcParts gCalcParts = {
-    [](Entry50450C*) { notPorted(0x00504804); },
-};
 
 float fadeShare(uint32_t count, uint32_t frames, float step) {
     if (frames == 0 || count == 0)

@@ -39,7 +39,9 @@ struct Entry50450C {
     BchResource* resource;       // +0x00: the fog's file (while the slot is free, the next free slot)
     EnvironmentSource* source;   // +0x04
     float m08 = 0.0f, m0C = 0.0f;   // +0x08: its source's +0x30 and +0x34 (as the slot had them until useFog sets them)
-    float m10, m14;                 // +0x10: the lowest float there is (0x0070B9F0); useFog gives +0x14 the same
+    // +0x10: anything but the lowest float there is (0x0070B9F0) keeps the fog at two heights; nothing in the game sets it (docs/lighting-setup.md).
+    // +0x14: that lowest float until the heights are known; useFog sets it.
+    float m10, m14;
     LookAtCamera camera;         // +0x18
     uint8_t m70;                 // +0x70: the environment's number
     float m74 = 0.0f;            // +0x74: its source's +0x38 when useFog made it (the same)
@@ -50,6 +52,11 @@ struct Entry50450C {
     uint8_t m88;                 // +0x88: whether it is on
     uint8_t m89;                 // +0x89: its bytes changed
     uint8_t m8A;                 // +0x8A: the environment to be written again
+    // +0x8C: the heights the fog starts and ends at, where the camera's middle line was at +0x08 and +0x0C (as the slot had them until then).
+    float heights[2] = {};
+    // 0x00504804: a fog kept at two heights: its source's start and end set to how far off the camera's middle line now comes to each. One
+    // it doesn't come to is left as it was.
+    void followHeights();
 };
 
 class Holder50450C {

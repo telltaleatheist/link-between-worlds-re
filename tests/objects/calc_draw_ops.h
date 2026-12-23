@@ -65,17 +65,6 @@ inline EnvironmentSource* sources() {
 
 inline void log(const std::string& line) { gLog += ";" + line; }
 
-inline void standIn() {
-    CalcParts& p = gCalcParts;
-    light_ops::gStandIn = true;
-    p.stepEntry = [](Entry50450C* e) {
-        uint32_t i = 0;
-        while (e != Holder50450C::sInstance->entries.slot(int(i)))
-            ++i;
-        log("e" + hx(i) + "," + hx(e->m8A));
-    };
-}
-
 // The place 'rcp' names: the object's letter and the 3DS offset.
 inline void* place(const std::string& name) {
     const uint32_t off = uint32_t(std::stoul(name.substr(1), nullptr, 16));
@@ -191,6 +180,15 @@ inline std::string fogs() {
         if (!right)
             out += " told wrongly";
     }
+    const Holder50450C& h = *Holder50450C::sInstance;
+    for (int32_t i = 0; i < h.entries.ptrNum; ++i) {
+        const Entry50450C& e = *static_cast<const Entry50450C*>(h.entries.ptrs[i]);
+        out += "|" + hx(e.m8A) + "," + floats(&e.m14, 1);
+        if (e.m14 == 0.0f)
+            out += "," + floats(e.heights, 2);
+        if (e.source)
+            out += "," + floats(std::array<float, 2>{e.source->floatAt(0x30), e.source->floatAt(0x34)}.data(), 2);
+    }
     return out;
 }
 
@@ -295,7 +293,7 @@ bool op(const std::string& op, const std::vector<std::string>& words, X x, std::
         return out;
     };
     if (op == "rcon") {
-        standIn();
+        light_ops::gStandIn = true;
         return true;
     }
     if (op == "rcall") {
@@ -445,6 +443,25 @@ bool op(const std::string& op, const std::vector<std::string>& words, X x, std::
         s.setFloat(0x34, f(3));
         return true;
     }
+    if (op == "rcheight" || op == "rcpin") {
+        Entry50450C& e = *static_cast<Entry50450C*>(Holder50450C::sInstance->entries.ptrs[x(0)]);
+        e.m10 = f(1);
+        if (op == "rcpin") {
+            e.m14 = f(2);
+            e.m08 = f(3);
+            e.m0C = f(4);
+            e.heights[0] = f(5);
+            e.heights[1] = f(6);
+        }
+        return true;
+    }
+    if (op == "rcstep") {
+        Entry50450C& e = *static_cast<Entry50450C*>(Holder50450C::sInstance->entries.ptrs[x(0)]);
+        e.m8A = 0;
+        e.followHeights();
+        answer = fogs();
+        return true;
+    }
     if (op == "rcfog") {
         answer = fogs();
         return true;
@@ -453,6 +470,8 @@ bool op(const std::string& op, const std::vector<std::string>& words, X x, std::
         LightBuffers& b = lights().buffers;
         for (uint32_t i = 0; i < b.envCount; ++i)
             std::memset(b.envs + 0x218 * i + 5, 0, 3);
+        for (uint32_t i = 0; i < b.viewCount; ++i)
+            std::memset(b.views + 0x6C * i + 2, 0, 2);
         return true;
     }
     if (op == "rcfogs") {

@@ -1110,7 +1110,8 @@ block after each.
 ### The environments' step (`0x00503F50`)
 
 The camera holder keeps the last calc's inverse projection (+0x14); when one of four words of it changed, every entry is
-written again. Each entry's number names one of the light buffers' environments. An entry that is on fades one float
+written again. Each entry's number names one of the light buffers' environments. An entry kept at two heights has its start and end worked
+out first (`0x00504804`; docs/lighting-setup.md, "Fog"). An entry that is on fades one float
 toward its target, and is written whole (`0x00564B90`; docs/lighting-setup.md, "Fog") when anything changed, or by its four small bytes when only they did.
 
 ### The filters' step (`0x002709CC`, `0x0016D47C`)
@@ -1144,9 +1145,8 @@ rates at `0x0070BBA0` (its static initializer is `0x005AB0E0`), kept from -5 to 
 Ours: `Object70A500::stepLinks`, `EffectHolder::step`, `ShadowShapes::step`, `Holder2C3034::step`, `GameInput::step`.
 startup_calc_input compares them.
 
-Ours: camera_calc.cpp, light_calc.cpp, holder_50450c.cpp and filter_calc.cpp in `src/game/graphics/`. The functions
-called above with no port are in one table, `gCalcParts` (calc_parts.h), each of which stops with its address.
-startup_calc_draw answers them on both sides, notes their arguments, and compares what the calc leaves after each call.
+Ours: camera_calc.cpp, light_calc.cpp, holder_50450c.cpp, fog.cpp and filter_calc.cpp in `src/game/graphics/`.
+startup_calc_draw compares what the calc leaves after each call, and startup_fog the fogs.
 
 ### The shadows drawn (`0x00518694`)
 

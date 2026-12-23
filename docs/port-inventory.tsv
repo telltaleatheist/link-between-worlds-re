@@ -16573,7 +16573,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0049EC8C	148	honest	src/work8/lead/matched_1020/0049EC8C_replace_pragma1126.c	engine	sandwich: 4 unlabelled between 0049E89C and 0049ED20	src/game/sound/audio_mgr.cpp albw::sound::AudioMgr::~AudioMgr	startup_audio_prepare		layout		
 0049ED20	224	honest	src/work8/lead/matched_1020/0049ED20.c	engine	sdk: albw-native area 'math'	src/work8/lead/matched_1020/0049ED20.c (upstream source, built natively)	upstream_engine_1		free		
 0049EE00	28	honest	src/work7/ds7/hid/auto_0049ee00_0.cpp	engine	sandwich: 1 unlabelled between 0049ED20 and 0049EE1C	src/work7/ds7/hid/auto_0049ee00_0.cpp (upstream source, built natively)	upstream_engine_1		free		
-0049EE1C	104	unmatched		engine	sdk: albw-native area 'math'						
+0049EE1C	104	unmatched		engine	sdk: albw-native area 'math'	src/game/graphics/holder_50450c.cpp albw::display::rayMeetsPlane	startup_fog				
 0049EE84	88	unmatched		engine	sdk: albw-native area 'math'	src/game/collision/line.cpp albw::lineMeetsBox	collision_line_box				
 0049EEDC	164	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/camera_math.cpp point_segment_distance2	leaf_ptr_point_segment_distance2				
 0049EF80	272	unmatched		engine	sdk: albw-native area 'math'						
@@ -18264,7 +18264,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 005045C4	104	unmatched		unknown	no evidence						
 0050462C	108	unmatched		unknown	no evidence						
 00504698	364	unmatched		unknown	no evidence	src/game/graphics/holder_50450c.cpp Holder50450C::Holder50450C	startup_world_singletons				
-00504804	744	unmatched		unknown	no evidence						
+00504804	744	unmatched		unknown	no evidence	src/game/graphics/holder_50450c.cpp albw::display::Entry50450C::followHeights	startup_fog				
 00504AEC	216	unmatched		unknown	no evidence	src/game/graphics/place_light.cpp albw::display::Entry50450C::Entry50450C	startup_place_light				
 00504BC4	152	unmatched		unknown	no evidence	src/game/graphics/render_mgr.cpp albw::display::RenderMgr::loadArg	stage_entries				
 00504C5C	100	honest	src/work8/lead/matched_1020/00504C5C.cpp	unknown	no evidence	src/game/graphics/render_mgr.cpp albw::display::RenderMgr::createInstance	startup_render_setup		free		

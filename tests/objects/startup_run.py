@@ -253,8 +253,8 @@ NOT_PORTED = [0x0049F6F4,
               0x00171C1C, 0x001720D0, 0x00171F08, 0x001718C8, 0x001721F4, 0x00171D64,
               0x002FF5D0,   # the scene's part of the render task's three draws (task_scene.cpp)
               0x00494850,   # a menu's page (pause_menu.cpp)
-              # what its calc calls: the effects' links and drawing, a menu's own input, and the parts of the cameras' (calc_parts.cpp)
-              0x003524B0, 0x00352034, 0x004B9704, 0x00504804,
+              # what its calc calls: the effects' links and drawing, and a menu's own input
+              0x003524B0, 0x00352034, 0x004B9704,
               0x001DD1C0, 0x0010DBB4,   # an actor told of an area's own light, an animator's (area_change.cpp)
               0x003FA428,   # a model instance's parts that face the camera (model_cull.cpp)
               0x002FF4C0,   # a view that follows a model cleared at the frame's end (holder_2c3034.cpp)

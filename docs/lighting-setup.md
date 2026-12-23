@@ -167,6 +167,11 @@ a fog section, one fog each.
   fog index times that) and the function is called only from 0x1708A0.
 - **0x564B90** writes a fog entry from a fog's record in its file: a byte for the shape (+0x28), the second flag (+0x29 bit 0),
   the color (+0x2C) and three floats: where the fog starts and ends (+0x30, +0x34) and its density (+0x38). It turns the entry on.
+- **0x504804**, before that, can keep a fog at two heights of the world instead of two distances from the camera. The first time it
+  notes how high the camera's middle line is where the fog starts and ends. From then on, wherever that line comes down (or up) to each
+  height is the fog's new start or end; one it doesn't come to is left as it was, and a line that lies at the height gives 0. It works
+  only on an entry whose +0x10 is not the lowest float there is. The entry is made with that float, and none of the functions that
+  name the fogs' holder (0x0070B9E8) sets another, so the game's own fogs are never kept this way.
 - **0x3FBEE8** makes the curve: how much of a model's own color is left at 128 depths, the first at 0 and each 1/128 nearer
   to -1. The distance of each comes from the inverse of the camera's projection. Up to the start it is 1. Then, with `d` how
   far along it is from start to end:

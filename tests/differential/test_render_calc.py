@@ -1,5 +1,6 @@
 """The render task's calc (docs/render-task.md, "The calc") against the original in Unicorn: the faders' check and the
 cameras' step, each camera set, both eyes' matrices and the two views compared bit for bit, up to the lights."""
+import math
 import random
 import struct
 
@@ -422,8 +423,9 @@ SEEN = [WATER + [cull.T1, 'rcon'] + pools() + CALM + seen(cull.SLOT), WATER + [c
 SEEN += [WATER + [cull.T1, 'rcon'] + beside(cull.SLOT), WATER + [cull.T1, 'rcon'] + beside(cull.SHADOW), SAND + [cull.T1, 'rcon'] + beside(cull.SLOT)]
 
 
-FOG_FUNCTIONS = [(0x00564B90, 0x84), (0x003FBEE8, 0x3E8), (0x003CC288, 0x2A8)]
+FOG_FUNCTIONS = [(0x00504804, 744), (0x0049EE1C, 104), (0x00564B90, 0x84), (0x003FBEE8, 0x3E8), (0x003CC288, 0x2A8)]
 FOG_DEAD = (
+    _w('dead: both callers ask for how far the plane is', (0x0049EE74, 'failed')) +
     _w('a shape past the five leaves the array as the stack had it, which is not the same twice (FIX (A), docs/fixes.md)', (0x003FBF20, 'failed'),
        (0x003FBF24, 'run')) +
     _w('not instructions: where each shape\'s loop is', *[(pc, 'run') for pc in range(0x003FBF28, 0x003FBF3C, 4)]))
@@ -484,13 +486,65 @@ def game_fogs():
     return names, ops
 
 
+def looking(pitch, x=0.0, y=20.0, z=10.0, turn=0.0):
+    """The first set's camera at a place, looking `pitch` degrees up (down below 0), turned `turn` to its side."""
+    p, t = math.radians(pitch), math.radians(turn)
+    back = (math.sin(t) * math.cos(p), -math.sin(p), math.cos(t) * math.cos(p))
+    right = (math.cos(t), 0.0, -math.sin(t))
+    up = (math.sin(t) * math.sin(p), math.cos(p), math.cos(t) * math.sin(p))
+    rows = [[*axis, -sum(a * b for a, b in zip(axis, (x, y, z)))] for axis in (right, up, back)]
+    return ['rcw 0 194 ' + FS(*[v for row in rows for v in row]), 'rcw 0 2c8 1']
+
+
+LOOKS = [looking(p, turn=t) for p, t in ((-30, 0), (-60, 40), (-90, 0), (-8, 200), (0, 0), (25, 10), (90, 0), (-45, -90))]
+
+
+def kept_fogs():
+    """0x00504804 alone, on a fog kept at two heights: worked out as the camera stands, then followed as it looks down, level and up,
+    moves over the heights and under them, and lies along one; heights and distances that are no numbers."""
+    start = ['rcentry 0 1 3f800000 0 0 3e800000 1 1 1 ff 1 12 fe 3f800000', 'rcfogof 0 0 ' + FS(26.0, 35.0)]
+    pin = lambda up, known, s, e, a, b: 'rcpin 0 ' + ' '.join(v if isinstance(v, str) else F(v) for v in (up, known, s, e, a, b))
+    lowest, ops = 'ff7fffff', list(start)
+    ops += [pin(lowest, lowest, 26.0, 35.0, 1.0, 2.0), 'rcstep 0', pin(NAN, lowest, 26.0, 35.0, 1.0, 2.0), 'rcstep 0', pin(0.0, NAN, 26.0, 35.0, 1.0, 2.0), 'rcstep 0']
+    for first in LOOKS:
+        ops += first + ['rcall 0', pin(1.0, lowest, 26.0, 35.0, 0.0, 0.0), 'rcstep 0', 'rcstep 0']
+        for then in LOOKS:
+            ops += then + ['rcall 0', 'rcstep 0']
+    for y in (3.0, -4.0, 0.0, 1.0, 5.0):   # over, under, between and at the heights
+        for pitch in (-30, 0, 30):
+            ops += looking(pitch, y=y) + ['rcall 0', pin(0.0, 0.0, 1.0, 2.0, 1.0, 0.0), 'rcstep 0', pin(0.0, 0.0, 1.0, 2.0, 0.0, 1.0), 'rcstep 0', 'rcstep 0']
+    ops += LOOKS[0] + ['rcall 0']
+    for a, b in ((NAN, 1.0), (1.0, NAN), (INF, NEG_INF), (1e30, -1e30), (1e-30, 20.0), (20.0, 20.0)):
+        ops += [pin(1.0, 0.0, 26.0, 35.0, a, b), 'rcstep 0', pin(1.0, lowest, a, b, 1.0, 2.0), 'rcstep 0', 'rcfogof 0 0 ' + FS(26.0, 35.0)]
+    r = random.Random(0x474)
+    for _ in range(40):   # a view that is not quite a rotation
+        ops += ['rcw 0 194 ' + FS(*view(r)), 'rcw 0 2c8 1', 'rcall 0', pin(1.0, r.choice((0.0, lowest)), r.uniform(0, 60), r.uniform(0, 60), r.uniform(-50, 50), r.uniform(-50, 50)), 'rcstep 0']
+    return ops
+
+
+def game_fogs_kept():
+    """The player's fogs with a camera that looks down, level and up, both of a place at once: as the game has them, then kept at the
+    heights they start and end at."""
+    ops = []
+    for name in game_fogs()[0]:
+        ops += LOOKS[0] + ['rjfog - -', 'rjfog 0 ' + name, 'rjfog 1 ' + name]
+        for up in ('ff7fffff', '0'):
+            ops += ['rcheight 0 ' + up, 'rcheight 1 ' + up]
+            for look in LOOKS[:6]:
+                ops += look + ['rcall 0', 'rcfog']
+    return ops
+
+
 @test('startup_fog', sources=startup_run.SOURCES + ME)
 def fog(c):
-    """A place's fog written for the GPU (0x00564B90): its curve (0x003FBEE8), the curve's words (0x003CC288), its color and
+    """A place's fog: its start and end, for one kept at two heights (0x00504804); and written for the GPU (0x00564B90): its curve (0x003FBEE8), the curve's words (0x003CC288), its color and
     switches, and what is told to our renderer, which has to say what the words do."""
     names, files = game_fogs()
     c.check(len(names) == 20, 'the player has %d fogs, not 20' % len(names))
     cases = [(NORMAL, DRAW_BASE + ['rcon'] + made_fogs(), None), (NORMAL, DRAW_BASE + ['rcon', 'rcblank', 'rjmap'] + files, None),
+             (NORMAL, DRAW_BASE + ['rcon'] + kept_fogs(), None), (NORMAL, DRAW_BASE + ['rcon', 'rcblank', 'rjmap'] + game_fogs_kept(), None),
+             *[(NORMAL, DRAW_BASE + ['rcon'] + LOOKS[0] + ['rcentry 0 0 3f800000 0 0 3e800000 1 1 1 ff 1 12 fe 40000000', 'rcnull 0 0', 'rcpin 0 0 0 0 0 ' + FS(a, b), 'rcall 0'], stop)
+               for a, b, stop in ((1.0, 0.0, 'fault@504a18'), (100.0, 0.0, 'fault@504ab0'))],
              (NORMAL, DRAW_BASE + ['rcon', 'rcentry 0 0 3f800000 0 0 3e800000 1 1 1 ff 1 12 fe 40000000', 'rcnull 0 0', 'rcall 0'], 'fault@564bc4')]
     startup_run.run(c, 'startup_fog', cases, dead=FOG_DEAD, start=DRAW_BASE, functions=FOG_FUNCTIONS)
 

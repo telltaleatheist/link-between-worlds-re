@@ -6,11 +6,14 @@
 
 #include "crt/arm_arith.h"
 #include "game/common/not_ported.h"
+#include "game/engine/mtx_math.h"
+#include "game/engine/vec_math.h"
 #include "game/graphics/calc_parts.h"
 #include "game/graphics/fog.h"
 #include "game/graphics/light_buffers.h"
 #include "game/graphics/render_singleton.h"
 #include "game/sead/heap.h"
+#include "game/sound/sound_parts.h"
 
 namespace albw {
 namespace display {
@@ -23,7 +26,59 @@ float bits(uint32_t b) {
     return f;
 }
 
+// 0x0049EE1C: whether the ray meets the plane, and then how many times its direction off (`times`): 1 when it does, 0 when it is
+// beside the plane or the plane is behind (or a NaN off), and 3, with `times` left as it was, when it lies in the plane.
+int32_t rayMeetsPlane(const float ray[6], const float plane[4], float* times) {
+    float t;
+    const int32_t how = sound::linePlane(ray, plane, &t);   // 0x0068B074
+    if (how != 1)
+        return how;
+    if (!(t >= 0.0f))
+        return 0;
+    *times = t;
+    return 1;
+}
+
 }  // namespace
+
+// 0x00504804. FIX (A): with no source the original writes through null.
+void Entry50450C::followHeights() {
+    constexpr float kLowest = -3.40282347e+38f;   // 0x0070B9F0
+    if (m10 == kLowest)
+        return;
+    const StereoCameraSet& set = *RenderSingleton::sInstance->stereoSets[0];
+    const float* const view = set.usedCamera().view;    // 0x0051E6AC
+    const float* const inverse = set.inverseView;       // 0x0051E92C
+    if (m14 == kLowest) {
+        const float ahead[3] = {-0.0f, -0.0f, -1.0f};   // sead's Vector3f::ez (0x007A9248), turned round
+        for (int i = 0; i < 2; ++i) {
+            float at[3];
+            vec3_scale(at, ahead, i ? m0C : m08);
+            mtx34_transform_point_copy(at, inverse, at);
+            heights[i] = at[1];
+        }
+        m14 = 0.0f;
+    }
+    const float ray[6] = {inverse[3], inverse[7], inverse[11], -inverse[2], -inverse[6], -inverse[10]};
+    for (int i = 0; i < 2; ++i) {
+        const float plane[4] = {0.0f, 1.0f, 0.0f, heights[i]};   // sead's Vector3f::ey (0x007A923C)
+        float times = 0.0f;   // kept for a line that lies at the height: met where the camera is
+        if (!rayMeetsPlane(ray, plane, &times))
+            continue;
+        float at[3];
+        vec3_scale(at, ray + 3, times);
+        vec3_add(at, ray, at);
+        mtx34_transform_point_copy(at, view, at);
+        const float away = -at[2];
+        if (!source)
+            albw::originalFaults(i ? 0x00504AB0 : 0x00504A18, "a fog kept at two heights with no source: read through null");
+        const uint32_t off = i ? 0x34 : 0x30;
+        if (source->floatAt(off) != away) {
+            source->setFloat(off, away);
+            m8A = 1;
+        }
+    }
+}
 
 Holder50450C* Holder50450C::sInstance;
 sead::SingletonDisposer<Holder50450C>* Holder50450C::sSingletonDisposer_;
@@ -72,7 +127,7 @@ void Holder50450C::calc(Holder50450C* self) {
         Entry50450C& e = *static_cast<Entry50450C*>(self->entries.ptrs[i]);
         if (turned)
             e.m8A = 1;
-        gCalcParts.stepEntry(&e);   // 0x00504804
+        e.followHeights();   // 0x00504804
         if (e.m70 >= buffers->envCount)
             albw::originalFaults(0x00504074, "an entry's environment past the light buffers': written past them");
         uint8_t* const env = buffers->envs + kEnvBytes * e.m70;

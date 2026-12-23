@@ -1,6 +1,4 @@
-// The functions the render task's calc calls that have no port (docs/render-task.md, "The calc"): the camera holder's
-// entries. Each is called through a pointer that stops the program at the function's address; the
-// tests put their own answers in their place, so that the code after each call runs.
+// What the functions of the render task's calc share (docs/render-task.md, "The calc").
 #ifndef ALBW_GAME_GRAPHICS_CALC_PARTS_H
 #define ALBW_GAME_GRAPHICS_CALC_PARTS_H
 
@@ -9,14 +7,6 @@
 namespace albw {
 
 namespace display {
-
-class ModelInstance;
-struct Entry50450C;
-
-struct CalcParts {
-    void (*stepEntry)(Entry50450C* entry);   // 0x00504804
-};
-extern CalcParts gCalcParts;
 
 // How much of the way left to go a count of `frames` steps, each `step` of the whole, takes at step `count`, as three
 // of the calc's functions have it inline: 0 with no steps, all of it at the last and at most all of it.
