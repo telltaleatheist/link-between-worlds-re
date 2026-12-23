@@ -52,6 +52,7 @@ struct PerspectiveProjection : Projection {
     const float* matrix();
     // 0x0057D5C4: the same, the finished matrix answered.
     const float* finishedMatrix();
+    void setFov(float fovy);   // 0x00498514: the field of view with the sine, cosine and tangent of half of it
     // 0x00498470: the field of view, aspect and lens shift of a frustum with these sides at the near distance (+0x94).
     void setSides(float top, float bottom, float left, float right);
     float nearZ = 0, farZ = 0;   // +0x94

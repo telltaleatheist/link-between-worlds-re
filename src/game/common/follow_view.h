@@ -1,5 +1,6 @@
-// The view that follows Link (docs/stages.md, "The play camera"), as far as putting it for a stage goes: how it follows
-// him each frame (0x0034F96C) is not ported. The binary has no type names; these names are ours.
+// The views the play camera goes through (docs/stages.md, "The play camera"): the one that follows Link, as far as
+// putting it for a stage goes (how it follows him each frame, 0x0034F96C, is not ported), and one that
+// looks at one place. The binary has no type names; these names are ours.
 #ifndef ALBW_GAME_COMMON_FOLLOW_VIEW_H
 #define ALBW_GAME_COMMON_FOLLOW_VIEW_H
 
@@ -21,6 +22,13 @@ struct CameraPose {
     float fov = 25.0f;                      // +0x18: degrees
 };
 
+// How the 3D picture is made for a view.
+struct StereoLook {
+    float depth = 0.0f;      // +0x00: where the two eyes' pictures meet, from the camera
+    float strength = 0.0f;   // +0x04
+    int32_t m08 = 0;         // +0x08
+};
+
 // 0x004D7FBC: the place `distance` from `at`, up by `pitch` and round by `yaw` (a full turn is 2^32).
 void placeAround(float out[3], const float at[3], uint32_t pitch, uint32_t yaw, float distance);
 // 0x004D838C: `v` brought nearer to `goal` by `ratio` of the way, `least` at least and `most` at most; whether it is there.
@@ -34,17 +42,32 @@ public:
     CameraState& operator=(const CameraState&) = delete;
 
     virtual void leave() {}      // slot +0x08: 0x002615B8 (0x00351BEC runs on into it)
-    virtual void step() = 0;     // slot +0x10
+    // Slot +0x10: where it stands this frame. The base's (0x00261564) forgets +0x1C.
+    virtual void step(CameraPose& pose, const CameraSubject& subject) = 0;
     virtual void resume() = 0;   // slot +0x14
 
     int32_t id;             // +0x04
     uint32_t pitch = 0;     // +0x08
     uint32_t yaw = 0;       // +0x0C
-    float m10[3] = {};      // +0x10
-    float m1C = 0.0f;       // +0x1C
+    float from[3] = {};       // +0x10: what it comes from, a view just left
+    float fromShare = 0.0f;   // +0x1C: how much of that counts, from 1 down to 0
 
 protected:
     ~CameraState() = default;
+};
+
+// A view that looks at one place (vtable 0x006DDE40). Its maker (0x002E1A5C) and what changes it (0x002E1904) are not ported.
+class PlacedView final : public CameraState {
+public:
+    explicit PlacedView(int32_t id_) : CameraState(id_) {}
+    void step(CameraPose& pose, const CameraSubject& subject) override;   // 0x002E19EC
+    void resume() override {}                                             // 0x0026155C
+
+    float target[3] = {};    // +0x20
+    float fov = 0.0f;        // +0x2C: degrees
+    float distance = 0.0f;   // +0x38
+    StereoLook look;         // +0x3C
+    float offset[3] = {};    // +0x48: added to the target, turned with the view
 };
 
 // The view that follows Link (vtable 0x006E3450, 0x2D0 bytes on the 3DS).
@@ -92,7 +115,7 @@ public:
 
     FollowView(int32_t id_, uint8_t cameraToo_);   // 0x00351964
 
-    void step() override;                          // 0x0034F96C: not ported, stops
+    void step(CameraPose& pose, const CameraSubject& subject) override;   // 0x0034F96C: not ported, stops
     void resume() override;                        // 0x0034F534: not ported, stops
     virtual void touched(const CameraContact&);    // slot +0x38, 0x0034F760: not ported, stops
     virtual void crossed(const CameraContact&);    // slot +0x3C, 0x003516F4: not ported, stops

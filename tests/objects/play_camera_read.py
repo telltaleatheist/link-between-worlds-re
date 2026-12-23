@@ -27,6 +27,19 @@ reads 0. Numbers are hex, floats their bits.
                            made, then 0x001E89AC: each stand-in left takes the next n (0) off the count itself. What was called
                            on which, and the words after
   'pvfull n'               the ring of views holds n at most
+  'pvstep [k v ...]'       those fields given, then 0x004ED740: a frame. Which stand-in was stepped, with what
+  'pvplaced i t t t f p y d d s n o o o'   the view of one place in the ring's place i, the current one: its target, field of
+                           view, pitch, yaw, distance, 3D and offset. 'pvcurrent i|none': another one is
+  'pvstand i'              the view that follows Link there is a stand-in from here on: its step (slot +0x10, not ported) gives
+                           the next of the poses 'pvpose e e e t t t f' laid by, or leaves the pose; the one
+                           after 'pvpose none' leaves no current view
+  'pvshake up|side frames size speed cosine delay'   a shake started, as a fresh one is
+  'pvfader none|hole i|i state n'   no fader set; one with no task at i; one whose task i has the state, n entries in its list
+  'pvsound none|bare|a0 first [no18|noears]'   no sound system; one with no 3D part; one with, its +0xA0 and its listener's +0x60
+  'pvlean m ...'           0x0012FDD0 with a view matrix of these twelve
+  'pvhear e e e t t t f'   0x00149D98 with a view at e that looks at t
+  'pvtan angle'            0x00115194
+  'pvis i placed|follow|base'   the type check of the view there (slot +0x00)
   'pvwatch'                a stop from here on prints the camera as it is at the stop
 """
 import struct
@@ -36,18 +49,26 @@ import stage_read
 
 OPS = ('pvscreen', 'pvrender', 'pvrow', 'pvlink', 'pvtell', 'pvmake', 'pvagain', 'pvdrop', 'pvput', 'pvback', 'pvplace', 'pvkind',
        'pvgo', 'pvreset', 'pvflat', 'pvhold', 'pvlead', 'pveye', 'pvmore', 'pvshow', 'pvaround', 'pvnear', 'pvangle', 'pvstack',
-       'pvfull', 'pvwatch')
+       'pvfull', 'pvwatch', 'pvstep', 'pvplaced', 'pvcurrent', 'pvstand', 'pvpose', 'pvshake', 'pvfader', 'pvsound', 'pvlean', 'pvhear',
+       'pvtan', 'pvis')
 AT = arm_original.HEAP + 0x360000   # apart from the other modules' areas
 VALUES, TASK, SCREEN, SUBJECT, ARGS = AT, AT + 0x800, AT + 0xA00, AT + 0xB00, AT + 0xC00
 SINGLETON, SET, SET_SIZE = AT + 0x1000, AT + 0x4000, 0x80C
 LINK, PLAYER, PART18, PART28 = AT + 0x5000, AT + 0x5100, AT + 0x5800, AT + 0x5E00
 PART5FC, PART604, PART614, PART618 = AT + 0x5E80, AT + 0x5F00, AT + 0x6300, AT + 0x6380
-STUB_TABLE, STUB_LEAVE, STUB_RESUME = AT + 0x7000, AT + 0x7100, AT + 0x7110
+STUB_TABLE, STUB_LEAVE, STUB_RESUME, STUB_STEP = AT + 0x7000, AT + 0x7100, AT + 0x7110, AT + 0x7118
+SOUND, EARS, LISTENER, ENGINE = AT + 0x7200, AT + 0x7300, AT + 0x7400, AT + 0x7500
+FADER_SET, IDLE, NOT_IDLE = AT + 0x7600, AT + 0x7700, AT + 0x7A00
+SOUND_PTR, FADERS_PTR = 0x00711F50, 0x00712450
+STEP, LEAN, HEAR, TANGENT = 0x004ED740, 0x0012FDD0, 0x00149D98, 0x00115194
+IS_PLACED, IS_FOLLOW, PLACED_TABLE = 0x00548610, 0x00554DC0, 0x006DDE40
+TYPES = {'placed': 0x00726894, 'follow': 0x00726C2C, 'base': 0x00726418}
 CAMERA, DISPOSER, VALUES_PTR, TASK_PTR, SINGLETON_PTR, LINK_PTR = 0x00708998, 0x0070899C, 0x00708A50, 0x00712F70, 0x0070B960, 0x0070FB60
 CREATE, DROP, BACK, PLACE, KIND, TELL = 0x004ED408, 0x004ED47C, 0x004ED394, 0x004ED2F4, 0x004ED868, 0x0052E94C
 GO, RESET, FLAT, HOLD, LEAD, EYE, MORE = 0x0034F5B8, 0x0034CC9C, 0x0034E344, 0x003517A4, 0x005581D4, 0x0034DF14, 0x005548EC
 SHOW_PROJECTION, SHOW_LOOK, AROUND, NEAR, ANGLE, LEAVE_ALL = 0x0013080C, 0x0012FD38, 0x004D7FBC, 0x004D838C, 0x004904CC, 0x001E89AC
-INITIALIZERS = (0x005A3F14, 0x005EE298, 0x005E32F8)   # the words at 0x00708948, 0x00708920 and 0x00710DA8: stores only
+# the words at 0x00708948, 0x00708920, 0x00710DA8, 0x00709A38 and 0x0070B968: stores only
+INITIALIZERS = (0x005A3F14, 0x005EE298, 0x005E32F8, 0x005F3414, 0x005A5A6C)
 STOPS = (0x0034F534, 0x0034F96C, 0x0034F760, 0x003516F4, 0x00670D14, 0x0066FA50)
 SIZES = {'camera': 0x100, 'view': 0x1F8, 'shakes': 0x44, 'states': 0xF0C}
 STATE_SIZE = 0x2D0
@@ -71,7 +92,13 @@ FIELDS = {'more': ('c', 0x80, 'I'), 'm84': ('c', 0x84, 'I'), 'free': ('c', 0x95,
           'step': ('f', 0x110, 'I'), 'from': ('f', 0x114, 'I'), 'steps': ('f', 0x120, 'I'), 'too': ('f', 0x133, 'B'), 'm137': ('f', 0x137, 'B'),
           'held0': ('f', 0x198, 'I'), 'held2': ('f', 0x1A0, 'I'), 'above': ('f', 0x24A, 'B'), 'm250': ('f', 0x250, 'B'),
           'm264': ('f', 0x264, 'I'), 'moved0': ('f', 0x290, 'I'), 'm29e': ('f', 0x29E, 'H'), 'm2a0': ('f', 0x2A0, 'B'),
-          'm2a1': ('f', 0x2A1, 'B'), 'm2c8': ('f', 0x2C8, 'I')}
+          'm2a1': ('f', 0x2A1, 'B'), 'm2c8': ('f', 0x2C8, 'I'), 'm8c': ('c', 0x8C, 'I'), 'm90': ('c', 0x90, 'I'), 'm96': ('c', 0x96, 'B'),
+          'mode': ('v', 0x108, 'I'), 'keep': ('v', 0x188, 'I'), 'started': ('v', 0x1AC, 'B'), 'vrow': ('v', 0x1D8, 'I'),
+          'm1dc': ('v', 0x1DC, 'I'), 'm1e0': ('v', 0x1E0, 'I'), 'vflat': ('v', 0x1F4, 'I'), 'vfov': ('v', 0xE8, 'I'),
+          'left': ('s', 0xEFC, 'I'), 'running': ('k', 0x10, 'B'), 'frames': ('k', 0x14, 'H')}
+for _name, _which, _at, _n in (('pose', 'v', 0xC8, 7), ('last', 'v', 0xEC, 7), ('lastlook', 'v', 0x18C, 3), ('used', 'v', 0x198, 3),
+                               ('eye', 'v', 0x1B0, 3), ('target', 'v', 0x1BC, 3), ('wanted', 'v', 0x1CC, 3), ('back', 's', 0xF00, 3)):
+    FIELDS.update({'%s%d' % (_name, _i): (_which, _at + 4 * _i, 'I') for _i in range(_n)})
 BUDGET = 40_000_000
 
 
@@ -79,16 +106,24 @@ class PlayCameraOps:
     def __init__(self, orig):
         from unicorn import UC_HOOK_CODE
         self.orig = orig
-        self.made, self.log, self.taken, self.watching = [], [], [], False
+        self.made, self.log, self.taken, self.poses, self.last, self.watching = [], [], [], [], False, False
         for a in STOPS:
             orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, orig._not_ported, None, a, a))
-        for a in (STUB_LEAVE, STUB_RESUME):
+        for a in (STUB_LEAVE, STUB_RESUME, STUB_STEP):
             orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, self._stub, None, a, a))
 
     def _stub(self, uc, pc, size, user):
         o = self.orig
         states = self._object('s')
         slot = (o.reg(0) - states - 0x14) // STATE_SIZE
+        if pc == STUB_STEP:
+            self.log.append('step%x:%x,%x' % (slot, o.u32(o.reg(2) + 0xC), o.u32(o.reg(0) + 0x1C)))
+            if self.last:
+                o.put(states + 0xE34, 0)
+            elif self.poses:
+                o.o.write(o.reg(1), struct.pack('<7I', *self.poses.pop(0)))
+            self.last = False
+            return
         self.log.append(('leave' if pc == STUB_LEAVE else 'resume') + '%x' % slot)
         if pc == STUB_LEAVE and self.taken:
             o.put(states + 0xE30, o.u32(states + 0xE30) - self.taken.pop(0))
@@ -101,6 +136,8 @@ class PlayCameraOps:
         at = u(at + 0x18)
         if which == 'v':
             return at
+        if which == 'k':
+            return u(at + 0x184)
         at = u(at + 0x1C8)
         return at if which == 's' else at + 0x14
 
@@ -108,7 +145,11 @@ class PlayCameraOps:
         """The camera and what it made, and what the top camera set was given."""
         o = self.orig
         u, read = o.u32, o.o.read
-        pieces = [(SET + 0x10, read(SET + 0x10, 0x58)), (SET + 0x68, read(SET + 0x68, 0xB8)), (SET + 0x2C8, read(SET + 0x2C8, 4))]
+        pieces = [(SET + 0x10, read(SET + 0x10, 0x58)), (SET + 0x68, read(SET + 0x68, 0xB8)), (SET + 0x2C8, read(SET + 0x2C8, 4)),
+                  (SET + 0x7F8, read(SET + 0x7F8, 0x14)), (SINGLETON + 0x2B68, read(SINGLETON + 0x2B68, 0x40)),
+                  (SINGLETON + 0x2C10, read(SINGLETON + 0x2C10, 0x10))]
+        if u(SOUND_PTR) == SOUND:
+            pieces += [(EARS + 0x2C, read(EARS + 0x2C, 0x78)), (LISTENER, read(LISTENER, 0x64)), (ENGINE + 0x20, read(ENGINE + 0x20, 8))]
         camera = u(CAMERA)
         view = u(camera + 0x18) if camera else 0
         for name, at in (('camera', camera), ('view', view), ('shakes', view and u(view + 0x184)), ('states', view and u(view + 0x1C8))):
@@ -150,6 +191,7 @@ class PlayCameraOps:
             return '-', [], False
         if kind == 'pvrender':
             o.o.write(SET, bytes(SET_SIZE))
+            o.o.write(SINGLETON + 0x2B68, bytes(0xB8))
             o.put(SINGLETON + 0x28D0, 0 if w == ['bare'] else SET)
             o.put(SINGLETON_PTR, 0 if w == ['none'] else SINGLETON)
             if w and w[0] not in ('none', 'bare'):
@@ -203,6 +245,8 @@ class PlayCameraOps:
         view, first = self._object('v') if o.u32(CAMERA) else 0, 0
         if view and o.u32(view + 0x1C8):
             first = self._object('f')
+        if kind in ('pvstep', 'pvplaced', 'pvcurrent', 'pvstand', 'pvpose', 'pvshake', 'pvfader', 'pvsound', 'pvlean', 'pvhear', 'pvtan', 'pvis'):
+            return self._frame_op(kind, w, words, view, shown)
         if kind == 'pvgo':
             o.o.write(SUBJECT, bytes(0x34))
             o.call(TELL, [o.u32(LINK_PTR), SUBJECT])
@@ -253,8 +297,7 @@ class PlayCameraOps:
             self.watching = True
             return '-', [], False
         # 'pvstack'
-        o.o.write(STUB_TABLE, struct.pack('<6I', 0, 0, STUB_LEAVE, 0, 0, STUB_RESUME))
-        o.o.write(STUB_LEAVE, struct.pack('<8I', *[0xE12FFF1E] * 8))   # bx lr
+        self._stubs()
         for i in range(5):
             o.put(states + 0x14 + STATE_SIZE * i, STUB_TABLE)
         count, start = words[0], words[1]
@@ -271,3 +314,87 @@ class PlayCameraOps:
         now = o.u32(states + 0xE34)
         return '%s;%x,%s,%x,%x' % (' '.join(self.log), o.u32(states + 0xE30), '%x' % ((now - states - 0x14) // STATE_SIZE) if now else '-',
                                    o.u32(states + 0xEB4), o.u32(states + 0xEF4)), [], False
+
+    def _stubs(self):
+        o = self.orig
+        o.o.write(STUB_TABLE, struct.pack('<6I', IS_FOLLOW, 0, STUB_LEAVE, 0, STUB_STEP, STUB_RESUME))
+        o.o.write(STUB_LEAVE, struct.pack('<8I', *[0xE12FFF1E] * 8))   # bx lr
+
+    def _frame_op(self, kind, w, words, view, shown):
+        """The operations of a frame."""
+        o = self.orig
+        if kind == 'pvstep':
+            for name, v in zip(w[::2], words[1::2]):
+                which, off, width = FIELDS[name]
+                o.o.write(self._object(which) + off, struct.pack('<' + width, v))
+            self.log.clear()
+            o.call(STEP, [o.u32(CAMERA)], budget=BUDGET)
+            return shown(' '.join(self.log) or '-')
+        if kind == 'pvpose':
+            self.last = w[0] == 'none'
+            if not self.last:
+                self.poses.append(words)
+        elif kind == 'pvshake':
+            side = w[0] == 'side'
+            shakes = o.u32(view + 0x184)
+            o.o.write(shakes + (0x2C if side else 0x14),
+                      struct.pack('<2H2I2B2x2HI', words[1], words[5], words[2], words[3], 0, words[4], words[1], words[5], 0))
+            o.o.write(shakes + 0x10, bytes([o.o.read(shakes + 0x10, 1)[0] | (2 if side else 1)]))
+        elif kind == 'pvfader':
+            o.put(FADERS_PTR, 0 if w[0] == 'none' else FADER_SET)
+            if w[0] == 'none':
+                return '-', [], False
+            o.o.write(FADER_SET, bytes(0x60))
+            o.o.write(IDLE, bytes(0x600))
+            for i in range(15):
+                o.put(FADER_SET + 0x10 + 4 * i, IDLE)
+            if w[0] == 'hole':
+                o.put(FADER_SET + 0x10 + 4 * words[1], 0)
+            else:
+                o.put(FADER_SET + 0x10 + 4 * words[0], NOT_IDLE)
+                o.o.write(NOT_IDLE + 0x1E9, bytes([words[1]]))
+                o.put(FADER_SET + 0x54, words[2])
+        elif kind == 'pvsound':
+            o.put(SOUND_PTR, 0 if w[0] == 'none' else SOUND)
+            if w[0] == 'none':
+                return '-', [], False
+            o.o.write(SOUND, bytes(0x400))
+            if w[0] != 'bare':
+                o.put(SOUND + 0x34, EARS)
+                o.put(EARS + 0x10, 0 if 'noears' in w else LISTENER)
+                o.put(EARS + 0x18, 0 if 'no18' in w else ENGINE)
+                o.put(EARS + 0x28, 0x006F5108)
+                o.o.write(EARS + 0xA0, bytes([words[0]]))
+                o.o.write(LISTENER + 0x60, bytes([words[1]]))
+        elif kind == 'pvlean':
+            o.o.write(view + 0x118, struct.pack('<12I', *words))
+            o.call(LEAN, [o.u32(SINGLETON_PTR), view + 0x114])
+            return shown()
+        elif kind == 'pvhear':
+            o.o.write(view + 0x1B0, struct.pack('<6I', *words[:6]))
+            o.put(view + 0xE8, words[6])
+            o.call(HEAR, [o.u32(o.u32(SOUND_PTR) + 0x34), view])
+            return shown()
+        elif kind == 'pvtan':
+            o.call(TANGENT, [words[0]])
+            return '%x' % o.uc.reg_read(o.A.UC_ARM_REG_S0), [], False
+        else:
+            states = self._object('s')
+            at = 0 if w[0] == 'none' else states + 0x14 + STATE_SIZE * words[0]
+            if kind == 'pvis':
+                return '%x' % o.call(o.u32(o.u32(at)), [at, TYPES[w[1]]]), [], False
+            if kind == 'pvcurrent':
+                o.put(states + 0xE34, at)
+            elif kind == 'pvstand':
+                self._stubs()
+                self.poses.clear()
+                o.put(at, STUB_TABLE)
+            else:   # 'pvplaced'
+                o.o.write(at, bytes(STATE_SIZE))
+                o.put(at, PLACED_TABLE)
+                o.put(at + 4, words[0])
+                o.o.write(at + 8, struct.pack('<2I', *words[5:7]))
+                o.o.write(at + 0x20, struct.pack('<4I', *words[1:5]))
+                o.o.write(at + 0x38, struct.pack('<7I', *words[7:14]))
+                o.put(states + 0xE34, at)
+        return '-', [], False

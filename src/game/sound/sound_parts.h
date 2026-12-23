@@ -990,6 +990,10 @@ struct Params10C5EC {
     float m5C = 1.0f;         // +0x5C
     uint8_t m60 = 1;          // +0x60
     Ring link{nullptr};       // +0x64: its place in Part10C51C's listeners
+
+    // 0x00409258: the listener where a camera of this view matrix (+0x00) stands (+0x30), and how far it came since
+    // the last call (+0x3C), which the first call (+0x60) leaves alone.
+    void moveTo(const float view[12]);
 };
 
 // Six numbers (0x18 bytes) that 0x001064F8 makes three of; 0x0010C58C copies the first into Params10C5EC's +0x48.
@@ -1050,6 +1054,9 @@ public:
     // but the pitch, the filter and the priority, and with no send of the engine's own.
     void ambientFor(uint32_t id, const Entry109994& object, AmbientParam& out);
     void giveFloats(const Floats6* f);   // 0x0010C58C: `f` into the listener's parameters
+    // 0x00149D98, each frame: the sounds heard from what a view looks at, a tenth further on along its line, with +z up;
+    // or with +0xA0 clear from the target itself, with +y up. Nothing when the eye is at the target or no number.
+    void hearFrom(const float eye[3], const float target[3], float fov);
 
     Part10C51C* part0C = nullptr;      // +0x0C
     Params10C5EC* params = nullptr;    // +0x10
@@ -1059,10 +1066,12 @@ public:
     Floats6* floats20 = nullptr;       // +0x20
     Floats6* floats24 = nullptr;       // +0x24
     float matrix[12];                  // +0x2C (the matrix object at +0x28)
-    float m5C[17];                     // +0x5C
+    // +0x5C: the matrix's eye, target and up, the view's way (+0x80), then its field of view in degrees (+0x90), its
+    // eye's height over the listener (+0x94) and how far the listener is from it (+0x9C)
+    float m5C[17];
     uint8_t mA0 = 0;                   // +0xA0
     uint8_t mA1 = 1;                   // +0xA1
-    uint8_t mA2 = 0;                   // +0xA2
+    uint8_t mA2 = 0;                   // +0xA2: the listener was put
 };
 
 // The 3D engines' helpers (docs/sound.md, "The 3D update"), each on the listener (`l`) and the sound's parameters.

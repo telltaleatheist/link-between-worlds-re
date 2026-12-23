@@ -351,6 +351,12 @@ void angle_table_pair(const SinCosTable& table, float* a_out, float* b_out, uint
     *b_out = b;
 }
 
+float angle_table_tangent(const SinCosTable& table, uint32_t angle) {   // 0x00115194
+    float s, c;
+    angle_table_pair(table, &s, &c, angle);
+    return s / c;
+}
+
 void quat_from_axis_angle(const SinCosTable& table, float out[4], const float axis[3], uint32_t angle) {   // 0x0048B5D4
     float s, c;
     angle_table_pair(table, &s, &c, angle >> 1);

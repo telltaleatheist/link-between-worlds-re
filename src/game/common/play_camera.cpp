@@ -6,15 +6,20 @@
 #include <new>
 
 #include "crt/arm_arith.h"
+#include "game/common/fader_set.h"
+#include "game/common/game_tables.h"
 #include "game/common/not_ported.h"
 #include "game/common/object_00709df8.h"
 #include "game/common/world_objects.h"
 #include "game/engine/camera_math.h"
+#include "game/engine/mtx_math.h"
 #include "game/engine/vec_math.h"
 #include "game/graphics/render_singleton.h"
 #include "game/graphics/viewport.h"
 #include "game/sead/heap.h"
+#include "game/sead/mathf.h"
 #include "game/sead/task_scene.h"
+#include "game/sound/sound_system.h"
 
 namespace albw {
 
@@ -56,6 +61,44 @@ float topAspect() {
     return w / h;
 }
 
+float length3(const float v[3]) {
+    return std::sqrt(albw_vfp_mla(albw_vfp_mla(v[0] * v[0], v[1], v[1]), v[2], v[2]));
+}
+
+// 0x004D84E8: `v` made `least` long when it is shorter and not nothing; whether it was.
+bool lengthen(float v[3], float least) {
+    const float length = length3(v);
+    if (albw_fcmp_le(length, 0.0f) || albw_fcmp_hs(length, least))
+        return false;
+    vec3_scale(v, v, least / length);
+    return true;
+}
+
+// What is left of a way `t` of its time in, times 1024: a Hermite curve from 1024 to 0, level at both ends.
+float wayLeft(float t) {
+    const float square = t * t;
+    const float a = albw_vfp_nmls(t, t, t);
+    const float b = a * t;
+    const float gone = albw_vfp_mls(square, b, 2.0f);
+    const float c = b - a;
+    float left = albw_vfp_mls(1024.0f, gone, 1024.0f);
+    left = albw_vfp_mla(left, gone, 0.0f);   // the end and the two slopes
+    left = albw_vfp_mla(left, c, 0.0f);
+    return albw_vfp_mla(left, b, 0.0f);
+}
+
+// `v` brought `share` of the way to `goal`.
+void toward(float& v, float goal, float share) { v = albw_vfp_mla(v, goal - v, share); }
+
+void toward3(float v[3], const float goal[3], float share) {
+    float way[3];
+    vec3_sub(way, goal, v);
+    vec3_scale(way, way, share);
+    vec3_add(v, v, way);
+}
+
+constexpr uint32_t kShakeTurn = 0x27100000;   // the word at 0x00709A38, set at start-up: a shake's turn in a frame
+
 }  // namespace
 
 CameraValues* CameraValues::sInstance = nullptr;
@@ -67,17 +110,25 @@ CameraValues* CameraValues::createInstance(sead::Heap*) { notPorted(0x00328114);
 CameraShakes::CameraShakes(uint32_t address3ds) : disposer(nullptr, kCurrentHeap, address3ds) {}
 
 void CameraShakes::stop() {
-    m10 = 0;
-    for (Shake& s : shakes) {   // 0x00394E3C
-        s.m14 = 0.0f;
-        s.m10 = s.m12 = 0;
+    running = 0;
+    for (FadingWave* s : {&upDown, &sideways}) {   // 0x00394E3C
+        s->value = 0.0f;
+        s->left = s->delayLeft = 0;
     }
+}
+
+void CameraShakes::step() {
+    const SinCosTable& table = gameTables().sinCos;
+    if (!upDown.step(table, kShakeTurn))
+        running &= ~1u;
+    if (!sideways.step(table, kShakeTurn))
+        running &= ~2u;
 }
 
 // --- the states ---
 
 CameraStates::CameraStates(uint32_t address3ds) : disposer(nullptr, kCurrentHeap, address3ds) {
-    views = {reinterpret_cast<FollowView*>(viewMemory), kMost, 0, 0};
+    views = {slots, kMost, 0, 0};
     poseRing = {poses, 4, 0, 0};
     vectorRing = {vectors, 4, 0, 0};
 }
@@ -95,7 +146,7 @@ void CameraStates::leaveAll() {
             current = nullptr;
             continue;
         }
-        current = views.count < 0 ? views.buffer : views.at(views.count - 1);
+        current = (views.count < 0 ? views.buffer : views.at(views.count - 1))->view();
         current->resume();
         if (poseRing.count > 0)
             --poseRing.count;
@@ -108,19 +159,33 @@ void CameraStates::restart(CameraPose& pose, uint32_t yaw, const CameraSubject& 
     leaveAll();
     FollowView* made = nullptr;
     if (views.count < views.most) {
-        FollowView* const at = views.at(views.count);
+        Slot* const at = views.at(views.count);
         ++views.count;
         if (at)
-            made = new (static_cast<void*>(at)) FollowView(nextId, 1);
+            made = new (static_cast<void*>(at->bytes)) FollowView(nextId, 1);
     }
     current = made;
     ++nextId;
     if (!made)
         originalFaults(0x0034F5DC, "no room for a view: written through null");
     made->place(pose, yaw, subject);
-    mEFC = -1;
+    fromLeft = -1;
     const int8_t kind = placeKind(0x001E8248);
     mEF8 = kind == 7 || kind == 0x25;
+}
+
+void CameraStates::step(CameraPose& pose, StereoLook& look, const CameraSubject& subject) {
+    if (!current)
+        return;
+    if (fromLeft >= 0) {
+        const float share = static_cast<float>(fromLeft) * albw_f32_from_bits(0x3D4CCCCDu);   // over 20
+        copy3(current->from, from);
+        current->fromShare = albw_f32_bits_s(share) > 0x3F800000 ? 1.0f : share;
+        --fromLeft;
+    }
+    current->step(pose, subject);
+    if (const PlacedView* const placed = dynamic_cast<PlacedView*>(current))   // 0x00548610 or 0x00554DC0
+        look = placed->look;
 }
 
 // --- the view ---
@@ -145,7 +210,7 @@ void CameraView::measure() {
     copy3(poseTarget, pose.target);
     float way[3];
     vec3_sub(way, poseEye, poseTarget);
-    distance = std::sqrt(albw_vfp_mla(albw_vfp_mla(way[0] * way[0], way[1], way[1]), way[2], way[2]));
+    distance = length3(way);
     fov = pose.fov;
     used = wanted;
 }
@@ -160,7 +225,7 @@ void CameraView::takePose() {
 
 void CameraView::show() const {
     display::RenderSingleton* const render = display::RenderSingleton::sInstance;
-    if (!render)
+    if (!render)   // a step stops before it is here: `move`
         originalFaults(0x0013081C, "no render singleton: its camera set read through null");
     render->usePerspective(projection);
     render->useLookAt(lookAt);
@@ -185,15 +250,160 @@ void CameraView::start(const CameraSubject& subject, uint32_t yaw) {
 void CameraView::place(const CameraSubject& subject, uint32_t yaw, const CameraRow* row_) {
     start(subject, yaw);
     row = row_;
-    wanted.m14 = row_->m14;
-    wanted.m1C = row_->m1C;
-    wanted.m26 = row_->m26;
+    wanted.depth = row_->m14;
+    wanted.strength = row_->m1C;
+    wanted.m08 = row_->m26;
     m1DC = row_->m14;
     projection.nearZ = 0.2f;
     projection.dirty = 1;
     projection.farZ = 40.0f;
     show();
     measure();
+}
+
+void CameraView::step(const CameraSubject& subject) {
+    if (flat) {
+        const CameraRow* r = nullptr;
+        if (flat & 2) {
+            const CameraValues* const values = CameraValues::sInstance;
+            const bool field = PlayCamera::outdoors();
+            if (values)
+                r = field ? &values->flatField : &values->flat;
+        } else if (flat & 1) {
+            r = row;
+        }
+        if (r) {
+            m1DC = r->m14;
+            wanted.strength = r->m1C;
+        } else if (flat & 3) {
+            originalFaults(0x001221E0, "the view with no numbers of a stage: read through null");
+        }
+        flat = 0;
+        m1E0 = 1;
+    }
+    if (m1E0 < 1) {
+        m1E0 = 0;
+    } else {
+        --m1E0;
+        toward(wanted.depth, m1DC, 1.0f / static_cast<float>(m1E0 > 1 ? m1E0 : 1));
+    }
+    move(subject);
+    display::RenderSingleton& render = *display::RenderSingleton::sInstance;
+    render.setNear(projection.nearZ);
+    render.setFar(5000.0f);
+    show();
+}
+
+// The eye is never straight over its target, where it would have no way up: it stays as it was behind it, or 0.2 away.
+void CameraView::keepBehind(const float before[3]) {
+    float way[3];
+    vec3_sub(way, pose.target, pose.eye);
+    if (way[0] == 0.0f && way[2] == 0.0f) {
+        pose.eye[0] = pose.target[0] - before[0];
+        pose.eye[2] = pose.target[2] - before[2];
+        return;
+    }
+    way[1] = 0.0f;
+    if (lengthen(way, albw_f32_from_bits(0x3E4CCCCDu))) {
+        pose.eye[0] = pose.target[0] - way[0];
+        pose.eye[2] = pose.target[2] - way[2];
+    }
+}
+
+void CameraView::change() {
+    if (m108 == 0) {
+        const int32_t gone = int32_t(uint32_t(m110) - uint32_t(m10C)), next = int32_t(uint32_t(gone) + 1u);
+        const float frame = 1.0f / static_cast<float>(int32_t(uint32_t(m110) + 1u));
+        const float now = wayLeft(static_cast<float>(gone) * frame), then = wayLeft(static_cast<float>(next) * frame);
+        if (albw_fcmp_gt(now, then)) {
+            const float share = (now - then) / now;
+            toward3(poseEye, pose.eye, share);
+            toward3(poseTarget, pose.target, share);
+            float way[3];
+            vec3_sub(way, poseEye, poseTarget);
+            distance = length3(way);
+            toward(fov, pose.fov, share);
+            toward(used.depth, wanted.depth, share);
+            toward(used.strength, wanted.strength, share);
+        }
+    } else if (m108 == 1) {
+        float t = 1.0f;
+        if (m110)
+            t = 1.0f - static_cast<float>(m10C) / static_cast<float>(m110);
+        const auto between = [t](float a, float b) { return albw_vfp_mla(a, b - a, t); };
+        for (int i = 0; i < 3; ++i) {
+            poseTarget[i] = between(from.target[i], pose.target[i]);
+            poseEye[i] = between(from.eye[i], pose.eye[i]);
+        }
+        float way[3];
+        vec3_sub(way, poseEye, poseTarget);
+        distance = length3(way);
+        fov = between(from.fov, pose.fov);
+        used.depth = between(fromLook.depth, wanted.depth);
+        used.strength = between(fromLook.strength, wanted.strength);
+    }
+    --m10C;
+}
+
+void CameraView::shake() {
+    if (!shakes)
+        originalFaults(0x00394E74, "the view with no shakes: read through null");
+    shakes->step();
+    if (!shakes->running) {
+        copy3(eye, poseEye);
+        copy3(target, poseTarget);
+        return;
+    }
+    float moved[3] = {shakes->sideways.value, shakes->upDown.value, 0.0f};   // 0x00554E8C
+    if (const float side = moved[0]; side != 0.0f) {
+        float s, c;
+        angle_table_pair(gameTables().sinCos, &s, &c, yaw);
+        moved[0] = side * c;
+        moved[2] = -(side * s);
+    }
+    vec3_add(eye, poseEye, moved);
+    vec3_add(target, poseTarget, moved);
+}
+
+void CameraView::move(const CameraSubject& subject) {
+    const CameraPose last = pose;
+    float before[3];
+    vec3_sub(before, pose.target, pose.eye);
+    if (!states)
+        originalFaults(0x001E8C98, "the view with no states: read through null");
+    states->step(pose, wanted, subject);
+    keepBehind(before);
+    if (keep & 1)
+        copy3(pose.eye, last.eye);
+    else if (keep & 2)
+        copy3(pose.target, last.target);
+    if (started && !FaderSet::busy(FaderSet::sInstance)) {
+        if (m10C < 0) {
+            m10C = m110 = 15;
+            m108 = 0;
+        }
+        started = 0;
+    }
+    if (m10C < 0)
+        measure();
+    else
+        change();
+
+    float way[3];
+    vec3_sub(way, poseEye, poseTarget);
+    yaw = sead::angleIdx(way[2], way[0]);   // 0x004904CC
+    pitch = sead::angleIdx(std::sqrt(albw_vfp_mla(way[0] * way[0], way[2], way[2])), way[1]);
+    shake();
+    copy3(lookAt.eye, eye);
+    copy3(lookAt.target, target);
+    const float radians = fov * albw_f32_from_bits(0x3C8EFA35u);
+    if (projection.fovy != radians)
+        projection.setFov(radians);
+    lookAt.updateMatrix(lookAt.view);
+    display::RenderSingleton* const render = display::RenderSingleton::sInstance;
+    if (!render)
+        originalFaults(0x00130324, "no render singleton: its camera set read through null");
+    render->setStereo(used.depth, used.strength);
 }
 
 // --- the camera ---
@@ -245,6 +455,31 @@ void PlayCamera::placeForStage() {
         originalFaults(0x00152080, "the play camera with no view: written through null");
     view->place(subject, 0, row);
     mE2 = mE1 = 0;
+}
+
+void PlayCamera::step() {
+    CameraSubject subject;
+    Object0070FB60::tellCamera(subject);
+    if (!view)
+        originalFaults(0x001221A8, "the play camera with no view: read through null");
+    view->step(subject);
+    mtx34_inverse(m1C, view->lookAt.view);
+    display::RenderSingleton::sInstance->leanTo(view->lookAt);
+    if (!sound::SoundSystem::sInstance)   // 0x00149D90
+        originalFaults(0x00149D90, "no sound system: its 3D part read through null");
+    if (!sound::SoundSystem::sInstance->part34)
+        originalFaults(0x00149DF8, "the sound system with no 3D part: written through null");
+    sound::SoundSystem::sInstance->part34->hearFrom(view->poseEye, view->poseTarget, view->fov);
+
+    m88 = distanceMore != 0.0f || m84 != distanceMore;
+    m94 = m8C != 0 || m90 != 0;
+    m97 = free95 != 0 || m96 != 0;
+    m84 = distanceMore;
+    m90 = m8C;
+    m96 = free95;
+    distanceMore = 0.0f;
+    m8C = 0;
+    free95 = 0;
 }
 
 }  // namespace albw

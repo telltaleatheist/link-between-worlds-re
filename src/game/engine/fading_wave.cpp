@@ -12,36 +12,45 @@ static void put_u16(uint8_t* p, uint32_t offset, uint16_t v) { memcpy(p + offset
 static float f32_at(const uint8_t* p, uint32_t offset) { float v; memcpy(&v, p + offset, 4); return v; }
 static void put_f32(uint8_t* p, uint32_t offset, float v) { memcpy(p + offset, &v, 4); }
 
-bool fading_wave_step(uint8_t* wave, const SinCosTable& table) {   // 0x00394E74
-    uint16_t left = u16_at(wave, 0x10);
+bool FadingWave::step(const SinCosTable& table, uint32_t turn) {   // 0x00394E74
     if (left == 0) return false;
-    uint16_t delay = u16_at(wave, 0x12);
-    if (delay != 0) {
-        delay = (uint16_t)(delay - 1);
-        put_u16(wave, 0x12, delay);
-        if (delay != 0) {
-            put_f32(wave, 0x14, 0.0f);
+    if (delayLeft != 0) {
+        delayLeft = (uint16_t)(delayLeft - 1);
+        if (delayLeft != 0) {
+            value = 0.0f;
             return true;
         }
     }
     left = (uint16_t)(left - 1);
-    put_u16(wave, 0x10, left);
-    const uint16_t length = u16_at(wave, 0);
     float t = 0.0f;
     if (length != 0) t = (float)left / (float)length;   // vcvt.f32.u32 each, vdiv
-    const float speed = f32_at(wave, 8);
     const uint32_t elapsed = (uint32_t)length - left;     // wraps when more frames are left than the length
-    const int32_t angle = albw_f32_to_s32((float)(int32_t)(elapsed * g_00709A38) * speed);
+    const int32_t angle = albw_f32_to_s32((float)(int32_t)(elapsed * turn) * speed);
     const float* row = table.row[(uint32_t)angle >> 24];
     const float frac = (float)((uint32_t)angle & 0x00FFFFFFu) * albw_f32_from_bits(0x33800000u);   // x 2^-24
     float v;
-    if (wave[0xD] != 0)
+    if (cosine != 0)
         v = albw_vfp_mla(row[2], row[3], frac) - 1.0f;   // cosine, less 1
     else
         v = albw_vfp_mla(row[0], row[1], frac);          // sine
-    float value = albw_f32_canon(v * t * f32_at(wave, 4));   // the VFP's default NaN, whatever the host makes of a NaN (arm_float.h)
+    value = albw_f32_canon(v * t * size);   // the VFP's default NaN, whatever the host makes of a NaN (arm_float.h)
     if (albw_fcmp_lo(speed, 0.0f)) value = -value;        // vcmpe, vneglo: a NaN speed does not negate
-    put_f32(wave, 0x14, value);
+    return true;
+}
+
+bool fading_wave_step(uint8_t* wave, const SinCosTable& table) {
+    FadingWave w;
+    w.length = u16_at(wave, 0);
+    w.size = f32_at(wave, 4);
+    w.speed = f32_at(wave, 8);
+    w.cosine = wave[0xD];
+    w.left = u16_at(wave, 0x10);
+    w.delayLeft = u16_at(wave, 0x12);
+    w.value = f32_at(wave, 0x14);
+    if (!w.step(table, g_00709A38)) return false;
+    put_u16(wave, 0x10, w.left);
+    put_u16(wave, 0x12, w.delayLeft);
+    put_f32(wave, 0x14, w.value);
     return true;
 }
 

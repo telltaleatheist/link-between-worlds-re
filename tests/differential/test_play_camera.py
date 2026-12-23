@@ -2,8 +2,10 @@
 set back (0x004ED394) and put for a stage (0x004ED2F4), and the view that follows Link as far as standing where it starts
 (0x0034F5B8), each against the original in Unicorn after main: every byte of the camera, its view, the view's shakes and
 states, and what the top screen's camera set is given. tests/objects/play_camera_read.py has the operations. A stage's own
-numbers come from an object whose maker is not ported, so the numbers here are made up."""
+numbers come from an object whose maker is not ported, so the numbers here are made up. Then its frame (0x004ED740), with what
+moves it, shakes it and fades it between views, and what the picture and the sound are given."""
 import itertools
+import math
 import os
 import random
 import struct
@@ -237,3 +239,174 @@ def play_camera(c):
     """0x004ED408, 0x004ED394 and 0x004ED2F4 with all under them, on made-up numbers for a stage: every byte of what they make
     and change, for each kind of camera and of place, at the edges of each number, and at each stop."""
     startup_run.run(c, 'play_camera', cases(), functions=FUNCTIONS, waive=WAIVE)
+
+
+STEP_FUNCTIONS = [(0x00115194, 52), (0x00121634, 1512), (0x0012219C, 244), (0x0012F60C, 32), (0x0012F75C, 32), (0x0012FDD0, 604),
+                  (0x0013031C, 24), (0x00149D90, 8), (0x00149D98, 720), (0x001E8C8C, 264), (0x00261564, 12), (0x002E19EC, 112),
+                  (0x00351CB0, 72), (0x00394E74, 252), (0x00409250, 8), (0x00409258, 240), (0x00498514, 76), (0x004997A0, 92),
+                  (0x004D84E8, 92), (0x004ED740, 280), (0x00520B48, 60), (0x00548610, 156), (0x00554DC0, 156), (0x00554E8C, 24)]
+STEP_WAIVE = ([(a, 'held') for a in (0x001E8D3C, 0x00548634, 0x00548680, 0x00554DE4, 0x00554E30, 0x00149EB8, 0x00149FA8)] +   # GUARD
+              # the length across is a square root: 0 or more, or no number, and "no number" goes with those not below 0
+              [(a, 'run') for a in range(0x0012FEC0, 0x0012FED4, 4)] +
+              [(0x0012FEBC, 'failed'), (0x0012FEF0, 'failed')] + [(a, 'run') for a in range(0x0012FEF4, 0x0012FF08, 4)] +
+              # the two angles it leans between are 55 and 85 degrees, never the same
+              [(0x0012FF48, 'held')])
+
+SOUND = ['pvsound 1 1', 'pvfader 0 0 0']
+STEPS = STANDS + SOUND
+OVER = [('pvplaced 1 ' + w(1.0, 0.5, -2.0, 25.0) + ' 20000000 10000000 ' + w(9.0, 3.0, 0.5) + ' 7 ' + w(0.5, 1.0, 0.25))]
+
+
+def step(**fields):
+    return 'pvstep' + ''.join(' %s %s' % (k, w(v)) for k, v in fields.items())
+
+
+def pose(*v):
+    return 'pvpose ' + w(*v)
+
+
+def fade(frames, mode=1):
+    """A change from one view to another, as far as its fields go: what starts one is not ported."""
+    return dict(v10c=frames, v110=frames, mode=mode, last0=-3.0, last1=8.0, last2=6.0, last3=-2.0, last4=0.0, last5=1.0, last6=40.0,
+                lastlook0=1.0, lastlook1=0.25, lastlook2=3)
+
+
+def step_cases():
+    out = []
+
+    def case(ops, stop=None):
+        out.append((NORMAL, list(ops), stop))
+
+    draw = random.Random(357)
+
+    def walk(n):
+        """The poses of n frames of a view that goes about, now and then in a jump."""
+        at, poses = [0.0, 9.0, 8.0, 0.0, 0.0, 0.0, 25.0], []
+        for _ in range(n):
+            far = 6.0 if draw.random() < 0.03 else 0.2
+            at = [v + draw.uniform(-far, far) for v in at[:6]] + [at[6] + draw.uniform(-0.5, 0.5)]
+            poses.append(pose(*at))
+        return poses
+
+    # a stage's start and on: the fade in, the ease to where the view is, then the view as it goes
+    case(STEPS + ['pvfader 3 1 0', 'pvstand 0'] + walk(160) + ['pvstep'] * 5 + ['pvfader 0 0 2', 'pvstep', 'pvfader 0 0 0'] + ['pvstep'] * 154)
+    # the same with shakes, one after another and both at once, each with its wait and its kind of wave
+    ops = STEPS + ['pvstand 0'] + walk(200) + ['pvstep'] * 20
+    for up, side in (((30, 0.5, 4.0, 0, 0), None), (None, (20, 0.25, -3.0, 1, 5)), ((40, 1.5, 8.0, 1, 0), (12, 0.75, 20.0, 0, 3)),
+                     ((1, 1.0, 1.0, 0, 1), (0, 1.0, 1.0, 0, 0))):
+        for which, shake in (('up', up), ('side', side)):
+            if shake:
+                ops += ['pvshake %s %x %s %x %x' % (which, shake[0], w(*shake[1:3]), *shake[3:])]
+        ops += ['pvstep'] * 45
+    case(ops)
+    # a fade between two views: from where the camera stood to the view of one place, in 1 to 60 frames, with and without a shake
+    for frames, shaken in ((60, 0), (30, 1), (1, 0), (0, 0)):
+        ops = STEPS + OVER + (['pvshake up 28 ' + w(0.5, 5.0) + ' 0 0', 'pvshake side 14 ' + w(0.5, 9.0) + ' 0 4'] if shaken else [])
+        case(ops + [step(**fade(frames))] + ['pvstep'] * (frames + 4))
+    # and one that eases (the other kind) from wherever it stands, turned back to the first view half way
+    case(STEPS + ['pvstand 0'] + walk(40) + OVER + ['pvstep v10c 28 v110 28 mode 0'] + ['pvstep'] * 20 + ['pvcurrent 0', 'pvstep v10c f v110 f'] + ['pvstep'] * 18)
+    # the view that follows a view just left, which counts for less each frame
+    ops = STEPS + ['pvstand 0', step(left=65, back0=1.0, back1=2.0, back2=3.0)] + ['pvstep'] * 68
+    case(ops + OVER + [step(left=3, back0=4.0)] + ['pvstep'] * 5 + ['pvcurrent none', 'pvstep', 'pvstep left 3', 'pvcurrent 0', 'pvpose none', 'pvstep', 'pvstep'])
+    # the view of one place, all round
+    ops = list(STEPS)
+    for _ in range(80):
+        ops = ops + ['pvplaced %x ' % draw.randrange(1, 5) + w(*[draw.uniform(-20, 20) for _ in range(3)], draw.uniform(5, 90)) +
+                     ' %x %x ' % (draw.getrandbits(32), draw.getrandbits(32)) + w(*[draw.uniform(0, 30) for _ in range(3)]) + ' 1 ' +
+                     w(*[draw.uniform(-3, 3) for _ in range(3)]), 'pvstep']
+    case(ops)
+
+    # changes at the edges of their numbers
+    ops = STEPS + OVER
+    big = (0x7FFFFFFF, 0x7FFFFFFE, 1, 2, 15, 0, 0xFFFFFFFF, 0x80000000)
+    for mode in (0, 1, 2, 0xFFFFFFFF):
+        for frames, left in itertools.product(big, (0, 1, 14, 15, 16, 0x7FFFFFFF)):
+            ops = ops + [step(**dict(fade(0, mode), v110=frames, v10c=left))]
+    case(ops)
+    # poses at the edges: the eye over the target or nearly, no numbers, none at all; what is kept of the last pose
+    edges = (0.0, -0.0, 0.1, -0.15, 1e-30, 1e-22, 5.0, 1e30, INF, -INF, QUIET_NAN, NEGATIVE_NAN)
+    for keep, frames in ((0, 0xFFFFFFFF), (0, 5), (1, 5), (2, 0xFFFFFFFF), (3, 5), (4, 0xFFFFFFFF)):
+        ops = STEPS + ['pvstand 0', 'pvput keep %x' % keep]
+        for x, z in itertools.product(edges, repeat=2):
+            ops += [pose(1.0, 9.0, 2.0, 1.0, 0.0, 2.0, 25.0), 'pvstep v10c ffffffff', pose(x, 9.0, z, 0.0, 0.0, 0.0, 25.0), 'pvstep v10c %x v110 f mode %x' % (frames, x == z)]
+        for v in edges:
+            ops += [pose(3.0, v, 2.0, 1.0, 0.0, 2.0, v), 'pvstep v10c %x' % frames, pose(3.0, 1.0, 2.0, v, v, 2.0, 25.0), 'pvstep']
+        case(ops)
+    # shakes at theirs
+    ops = STEPS + OVER
+    for size, speed, cosine in itertools.product((0.0, -0.0, 1.0, INF, QUIET_NAN, 1e-39), (0.0, -2.5, 1e12, QUIET_NAN), (0, 1)):
+        for which in ('up', 'side'):
+            ops = ops + ['pvshake %s 2 %s %x 0' % (which, w(size, speed), cosine), 'pvstep']
+    case(ops + ['pvstep running 4', 'pvstep running 0', 'pvshake up 2 ' + w(1.0, 2.0) + ' 0 0', 'pvstep frames 0', 'pvstep'])
+
+    # how deep the picture is: at once, and by and by
+    ops = STEPS + OVER
+    for kind in (8, 0):
+        ops += [place(kind)]
+        for flat, m1e0 in itertools.product((0, 1, 2, 3, 4, 0xFFFFFFFF), (0, 1, 2, 5, 0x80000000, 0xFFFFFFFF)):
+            ops += ['pvstep wanted0 %s vflat %x m1e0 %x m1dc %s' % (w(1.0), flat, m1e0, w(9.0)), 'pvstep', 'pvstep']
+    for v in edges:
+        ops += [row('flat', m14=v, m1c=v), row('field', m14=v, m1c=v), 'pvstep vflat 2', 'pvstep m1e0 3 m1dc ' + w(v), 'pvstep']
+    case(ops)
+
+    # what is laid on for a frame
+    ops = STEPS + OVER
+    for more, m84 in itertools.product((0.0, -0.0, 2.0, SMALL, QUIET_NAN), repeat=2):
+        ops = ops + [step(more=more, m84=m84), 'pvstep']
+    for m8c, m90 in itertools.product((0, 1, 0x80000000), repeat=2):
+        for free, m96 in itertools.product((0, 1, 0x80), repeat=2):
+            ops += ['pvstep m8c %x m90 %x free %x m96 %x' % (m8c, m90, free, m96), 'pvstep']
+    case(ops)
+
+    # how things that stand are leaned
+    def looks_down(x, y, z, right=(1.0, 0.0, 0.0), up=(0.0, 0.5, -1.0)):
+        return 'pvlean ' + w(*right, 0.0, *up, 0.0, x, y, z, 0.0)
+
+    ops = list(STEPS)
+    for x, y, z in itertools.product((0.0, -0.0, 1.0, -0.5, 1e-30, QUIET_NAN, INF), (0.0, -0.0, 1.0, -3.0, 0.25, QUIET_NAN, -INF), (0.0, 1.0, QUIET_NAN)):
+        ops += [looks_down(x, y, z)]
+    for degrees in range(500, 900, 7):
+        a = degrees / 10 * 3.14159265 / 180
+        ops += [looks_down(0.6 * math.cos(a), math.sin(a), 0.8 * math.cos(a), (0.8, 0.0, -0.6), (-0.6 * math.sin(a), math.cos(a), -0.8 * math.sin(a)))]
+    ops += [looks_down(0.1, 1.0, 0.1, r, u) for r in ((0.0, 0.0, 0.0), (QUIET_NAN, 1.0, 0.0), (3.0, 2.0, 1.0)) for u in ((0.0, 1.0, 0.0), (0.0, 0.0, QUIET_NAN))]
+    case(ops)
+
+    # what the sounds are heard from
+    for a0, first_time in itertools.product((0, 1), repeat=2):
+        ops = STEPS + ['pvsound %x %x' % (a0, first_time)]
+        for x, y, z in itertools.product((0.0, 1e-30, 3.0, -7.0, INF, QUIET_NAN), repeat=3):
+            ops += ['pvhear ' + w(x, y, z, 0.0, 0.0, 0.0, 30.0)]
+        for fov in (0.0, -0.0, 0.0, 20.0, 20.0, 90.0, 180.0, 360.0, -45.0, 800.0, 1e20, INF, QUIET_NAN, QUIET_NAN, SMALL):
+            ops += ['pvhear ' + w(3.0, 8.0, 5.0, 1.0, 0.0, 2.0, fov), 'pvhear ' + w(3.0, 1.0, 5.0, 1.0, 1.0, 2.0, fov)]
+        case(ops)
+    case(['pvtan %x' % v for v in [0, 0x3FFFFFFF, 0x40000000, 0x40000001, 0x80000000, 0xC0000000, 0xFFFFFFFF] + [draw.getrandbits(32) for _ in range(300)]])
+
+    # which kind of view is which
+    for order in ((0, 1), (1, 0)):
+        case(STEPS + OVER + ['pvis %x %s' % (i, kind) for i in order for kind in ('placed', 'follow', 'base')])
+
+    # where it stops
+    case(STEPS + ['pvwatch', 'pvstep'], 'notported@34f96c')
+    ready = STEPS + OVER + ['pvwatch']
+    case(ready + ['pvlink no link', 'pvstep'], 'fault@52e94c')
+    for name, at in (('view', '1221a8'), ('states', '1e8c98'), ('shakes', '394e74')):
+        case(ready + ['pvput %s 0' % name, 'pvstep'], 'fault@' + at)
+    case(ready + ['pvput vrow 0', 'pvstep vflat 1'], 'fault@1221e0')
+    case(ready + ['pvrow none', 'pvstep vflat 2'], 'fault@1221e0')
+    case(ready + ['pvrow none', 'cplace none', 'pvstep vflat 2'], 'fault@4ed870')
+    case(ready + ['pvrow none', 'pvput vrow 0', 'pvstep vflat 4', 'pvstep'])
+    for to, at in (('pvfader none', '520b50'), ('pvfader hole 0', '520b54'), ('pvfader hole e', '520b54')):
+        case(ready + [to, 'pvstep started 1'], 'fault@' + at)
+    for to, at in (('pvrender none', '130324'), ('pvrender bare', '121bdc'), ('pvsound none', '149d90'), ('pvsound bare', '149df8'),
+                   ('pvsound 1 1 no18', '2568a8'), ('pvsound 1 1 noears', '409278'), ('pvsound 0 1 noears', '409278')):
+        case(ready + [to, 'pvstep'], 'fault@' + at)
+    case(ready + ['pvsound 0 1 no18', 'pvstep'])
+    return out
+
+
+@test('play_camera_step', sources=startup_run.SOURCES + ME)
+def play_camera_step(c):
+    """0x004ED740 with all under it but the view that follows Link: the camera's frame, some hundreds in a row with and without
+    shakes and changes of view, and at the edges of each number: every byte of the camera and of what the picture and the
+    sound's listener are given, after each frame, and at each stop. A stand-in moves in the place of the view that follows Link."""
+    startup_run.run(c, 'play_camera_step', step_cases(), functions=STEP_FUNCTIONS, waive=STEP_WAIVE, start=STEPS)

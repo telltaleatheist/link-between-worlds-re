@@ -12,12 +12,17 @@
 #include "block_image.h"
 #include "course_ops.h"
 #include "crt/arm_float.h"
+#include "game/common/fader_set.h"
+#include "game/common/game_tables.h"
 #include "game/common/play_camera.h"
 #include "game/common/world_objects.h"
+#include "game/engine/mtx_math.h"
 #include "game/graphics/render_singleton.h"
 #include "game/graphics/viewport.h"
 #include "game/sead/mathf.h"
 #include "game/sead/task_scene.h"
+#include "game/sound/sound_parts.h"
+#include "game/sound/sound_system.h"
 #include "sound_image.h"
 
 namespace objtest {
@@ -26,10 +31,13 @@ namespace {
 
 using albw::CameraPose;
 using albw::CameraRow;
+using albw::CameraState;
 using albw::CameraStates;
 using albw::CameraValues;
 using albw::CameraView;
+using albw::FaderSet;
 using albw::FollowView;
+using albw::PlacedView;
 using albw::PlayCamera;
 using albw::display::RenderSingleton;
 using albw::display::RenderViewport;
@@ -39,7 +47,8 @@ using Writer = BlockImage::Writer;
 
 // play_camera_read.py's addresses.
 constexpr uint32_t kAt = 0x20360000, kValues = kAt, kSet = kAt + 0x4000, kPlayer = kAt + 0x5100, kPart618 = kAt + 0x6380;
-constexpr uint32_t kSlots = 0x14, kSlotSize = 0x2D0;
+constexpr uint32_t kSlots = 0x14, kSlotSize = 0x2D0, kSingleton = kAt + 0x1000, kStubTable = kAt + 0x7000;
+constexpr uint32_t kEars = kAt + 0x7300, kListener = kAt + 0x7400, kEngine = kAt + 0x7500;
 
 // An object whose constructor needs what the tests do not have: its bytes, cleared.
 template <class T>
@@ -55,6 +64,12 @@ Cleared<sead::TaskRender> gTask;
 Cleared<RenderViewport> gScreen;
 Cleared<RenderSingleton> gSingleton;
 Cleared<StereoCameraSet> gSet;
+Cleared<albw::sound::SoundSystem> gSound;
+Cleared<albw::sound::Part1064F8> gEars;
+Cleared<albw::sound::Part109D78> gEngine;
+albw::sound::Params10C5EC gListener;
+Cleared<FaderSet> gFaders;
+Cleared<sead::Task> gIdle, gNotIdle;
 CameraValues gValues;
 Link gLink;
 Link::Part10 gPlayer;
@@ -68,6 +83,8 @@ std::vector<PlayCamera*> gMade;
 bool gWatching = false;
 std::string gLog;
 std::vector<int32_t> gTaken;
+std::vector<CameraPose> gPoses;
+bool gLast = false;
 
 std::string hex(uint32_t v) {
     char b[12];
@@ -124,13 +141,31 @@ void pose(const Writer& w, const CameraPose& p) {
     w.f32(0x18, p.fov);
 }
 
+void placed(const Writer& w, const PlacedView& p) {
+    w.u32(0, 0x006DDE40);
+    w.u32(4, uint32_t(p.id));
+    w.u32(8, p.pitch);
+    w.u32(0xC, p.yaw);
+    floats(w, 0x10, p.from, 3);
+    w.f32(0x1C, p.fromShare);
+    floats(w, 0x20, p.target, 3);
+    w.f32(0x2C, p.fov);
+    w.f32(0x38, p.distance);
+    w.f32(0x3C, p.look.depth);
+    w.f32(0x40, p.look.strength);
+    w.u32(0x44, uint32_t(p.look.m08));
+    floats(w, 0x48, p.offset, 3);
+}
+
+bool standsIn(const FollowView& f);
+
 void follow(const Writer& w, const FollowView& f) {
-    w.u32(0, 0x006E3450);
+    w.u32(0, standsIn(f) ? kStubTable : 0x006E3450);
     w.u32(4, uint32_t(f.id));
     w.u32(8, f.pitch);
     w.u32(0xC, f.yaw);
-    floats(w, 0x10, f.m10, 3);
-    w.f32(0x1C, f.m1C);
+    floats(w, 0x10, f.from, 3);
+    w.f32(0x1C, f.fromShare);
     w.u8(0x20, f.flat);
     w.u8(0x21, f.m21);
     w.u8(0x22, f.m22);
@@ -237,11 +272,10 @@ void ring(const Writer& w, const CameraStates::Ring<T>& r, uint32_t buffer) {
     w.u32(0xC, uint32_t(r.count));
 }
 
-const FollowView* slot(const CameraStates& s, int i) { return s.views.buffer + i; }
-
-uint32_t slotAddress(const CameraStates& s, const FollowView* f) {
-    return f ? a3(&s) + kSlots + kSlotSize * uint32_t(f - s.views.buffer) : 0;
+uint32_t slotOf(const CameraStates& s, const CameraState* v) {
+    return uint32_t(reinterpret_cast<const CameraStates::Slot*>(v) - s.slots);
 }
+uint32_t slotAddress(const CameraStates& s, const CameraState* v) { return v ? a3(&s) + kSlots + kSlotSize * slotOf(s, v) : 0; }
 
 void states(BlockImage& img, const CameraStates& s) {
     const Writer w = img.block(&s);
@@ -250,8 +284,14 @@ void states(BlockImage& img, const CameraStates& s) {
     w.u32(0x10, uint32_t(s.nextId));
     static const unsigned char kNone[sizeof(void*)] = {};
     for (int i = 0; i < s.kMost; ++i)
-        if (std::memcmp(s.viewMemory[i], kNone, sizeof kNone))   // a view was made there
-            follow(w.sub(kSlots + kSlotSize * uint32_t(i)), *slot(s, i));
+        if (std::memcmp(s.slots[i].bytes, kNone, sizeof kNone)) {   // a view was made there
+            const Writer at = w.sub(kSlots + kSlotSize * uint32_t(i));
+            CameraState* const v = const_cast<CameraStates&>(s).slots[i].view();
+            if (const auto* const p = dynamic_cast<PlacedView*>(v))
+                placed(at, *p);
+            else
+                follow(at, *static_cast<FollowView*>(v));
+        }
     ring(w.sub(0xE24), s.views, w.address() + kSlots);
     w.u32(0xE34, slotAddress(s, s.current));
     for (uint32_t i = 0; i < 4; ++i) {
@@ -261,7 +301,8 @@ void states(BlockImage& img, const CameraStates& s) {
     ring(w.sub(0xEA8), s.poseRing, w.address() + 0xE38);
     ring(w.sub(0xEE8), s.vectorRing, w.address() + 0xEB8);
     w.u8(0xEF8, s.mEF8);
-    w.u32(0xEFC, uint32_t(s.mEFC));
+    w.u32(0xEFC, uint32_t(s.fromLeft));
+    floats(w, 0xF00, s.from, 3);
 }
 
 void view(BlockImage& img, const CameraView& v) {
@@ -280,14 +321,15 @@ void view(BlockImage& img, const CameraView& v) {
     floats(w, 0x16C, v.eye, 3);
     floats(w, 0x178, v.target, 3);
     w.u32(0x184, a3(v.shakes));
-    words(w, 0x188, v.m188, 4);
-    for (const CameraView::Wanted* n : {&v.used, &v.wanted}) {
-        const Writer at = w.sub(n == &v.used ? 0x198 : 0x1CC);
-        at.f32(0, n->m14);
-        at.f32(4, n->m1C);
-        at.u32(8, uint32_t(n->m26));
+    w.u32(0x188, uint32_t(v.keep));
+    for (const albw::StereoLook* n : {&v.fromLook, &v.used, &v.wanted}) {
+        const Writer at = w.sub(n == &v.fromLook ? 0x18C : n == &v.used ? 0x198 : 0x1CC);
+        at.f32(0, n->depth);
+        at.f32(4, n->strength);
+        at.u32(8, uint32_t(n->m08));
     }
-    words(w, 0x1A4, v.m1A4, 2);
+    w.u32(0x1A4, v.pitch);
+    w.u32(0x1A8, v.yaw);
     w.u8(0x1AC, v.started);
     floats(w, 0x1B0, v.poseEye, 3);
     floats(w, 0x1BC, v.poseTarget, 3);
@@ -302,15 +344,19 @@ void view(BlockImage& img, const CameraView& v) {
         const Writer s = img.block(v.shakes);
         clear(s, v.shakes->k3dsSize);
         sound_image::disposer(s, 0x006E3498, v.shakes->disposer);
-        s.u8(0x10, v.shakes->m10);
-        for (uint32_t i = 0; i < 2; ++i) {
-            const albw::CameraShakes::Shake& k = v.shakes->shakes[i];
-            const Writer at = s.sub(0x14 + 0x18 * i);
-            const uint32_t four[] = {k.m00, k.m04, k.m08, k.m0C};
-            words(at, 0, four, 4);
-            at.u16(0x10, k.m10);
-            at.u16(0x12, k.m12);
-            at.f32(0x14, k.m14);
+        s.u8(0x10, v.shakes->running);
+        for (const albw::FadingWave* k : {&v.shakes->upDown, &v.shakes->sideways}) {
+            const Writer at = s.sub(k == &v.shakes->upDown ? 0x14 : 0x2C);
+            at.u16(0, k->length);
+            at.u16(2, k->delay);
+            at.f32(4, k->size);
+            at.f32(8, k->speed);
+            at.u8(0xC, k->m0C);
+            at.u8(0xD, k->cosine);
+            at.bytes(0xE, k->m0E, 2);
+            at.u16(0x10, k->left);
+            at.u16(0x12, k->delayLeft);
+            at.f32(0x14, k->value);
         }
     }
     if (v.states)
@@ -321,6 +367,38 @@ void image(BlockImage& img) {
     lookAt(img.at(kSet + 0x10), set()->lookAt, 0);
     projection(img.at(kSet + 0x68), set()->perspective, 0);
     img.at(kSet + 0x2C8).u32(0, set()->m2C8);
+    const Writer eyes = img.at(kSet + 0x7F8);
+    clear(eyes, 0x14);
+    eyes.f32(0, set()->m7F8);
+    eyes.f32(4, set()->m7FC);
+    eyes.u8(8, set()->m800);
+    eyes.f32(0xC, set()->m804);
+    eyes.f32(0x10, set()->m808);
+    const RenderSingleton& render = *reinterpret_cast<RenderSingleton*>(gSingleton.bytes);
+    const Writer lean = img.at(kSingleton + 0x2B68), depths = img.at(kSingleton + 0x2C10);
+    floats(lean, 0, render.m2B68, 3);
+    floats(lean, 0xC, render.m2B74, 3);
+    lean.u32(0x18, render.m2B80);
+    floats(lean, 0x1C, render.m2B84, 9);
+    depths.f32(0, render.m2C10);
+    depths.f32(4, render.m2C14);
+    depths.bytes(8, render.m2C18, 8);
+    if (albw::sound::SoundSystem::sInstance == reinterpret_cast<albw::sound::SoundSystem*>(gSound.bytes)) {
+        const auto& ears = *reinterpret_cast<albw::sound::Part1064F8*>(gEars.bytes);
+        const auto& engine = *reinterpret_cast<albw::sound::Part109D78*>(gEngine.bytes);
+        const Writer e = img.at(kEars + 0x2C), l = img.at(kListener), n = img.at(kEngine + 0x20);
+        clear(e, 0x78);
+        floats(e, 0, ears.matrix, 12);
+        floats(e, 0x30, ears.m5C, 17);
+        e.u8(0x74, ears.mA0);
+        e.u8(0x75, ears.mA1);
+        e.u8(0x76, ears.mA2);
+        clear(l, 0x64);
+        floats(l, 0, gListener.m00, 18);
+        l.u8(0x60, gListener.m60);
+        n.f32(0, engine.m20);
+        n.f32(4, engine.m24);
+    }
     if (const PlayCamera* const c = PlayCamera::sInstance) {
         const Writer w = img.block(c);
         clear(w, c->k3dsSize);
@@ -358,7 +436,8 @@ std::string all() {
 
 CameraView& theView() { return *PlayCamera::sInstance->view; }
 CameraStates& theStates() { return *theView().states; }
-FollowView& first() { return *theStates().views.buffer; }
+CameraState& slotView(uint32_t i) { return *theStates().slots[i].view(); }
+FollowView& first() { return static_cast<FollowView&>(slotView(0)); }
 
 float bitsFloat(uint32_t v) { return albw_f32_from_bits(v); }
 
@@ -373,11 +452,13 @@ Setter into(uint8_t& to) { return [&to](uint32_t v) { to = uint8_t(v); }; }
 
 void put(const std::string& name, uint32_t v) {
     PlayCamera& c = *PlayCamera::sInstance;
-    if (name == "view" || name == "row" || name == "shakes" || name == "states" || name == "buffer") {   // only ever to none
+    if (name == "view" || name == "row" || name == "shakes" || name == "states" || name == "buffer" || name == "vrow") {   // only ever to none
         if (name == "view")
             c.view = nullptr;
         else if (name == "row")
             c.row = nullptr;
+        else if (name == "vrow")
+            c.view->row = nullptr;
         else if (name == "shakes")
             c.view->shakes = nullptr;
         else if (name == "buffer")
@@ -400,6 +481,28 @@ void put(const std::string& name, uint32_t v) {
         {"from", into(f.heightFrom)}, {"steps", into(f.heightSteps)}, {"too", into(f.cameraToo)}, {"m137", into(f.m137)},
         {"held0", into(f.held[0])}, {"held2", into(f.held[2])}, {"above", into(f.aboveTarget)}, {"m250", into(f.m250)}, {"m264", into(f.m264)},
         {"moved0", into(f.moved[0])}, {"m29e", into(f.m29E)}, {"m2a0", into(f.m2A0)}, {"m2a1", into(f.m2A1)}, {"m2c8", into(f.m2C8)}};
+    CameraView& w = *c.view;
+    const std::map<std::string, Setter> more = {
+        {"m8c", into(c.m8C)}, {"m90", into(c.m90)}, {"m96", into(c.m96)}, {"mode", into(w.m108)}, {"keep", into(w.keep)},
+        {"started", into(w.started)}, {"m1dc", into(w.m1DC)}, {"m1e0", into(w.m1E0)}, {"vflat", into(w.flat)}, {"vfov", into(w.fov)},
+        {"left", into(s.fromLeft)}, {"running", into(w.shakes->running)}, {"frames", into(w.shakes->upDown.length)},
+        {"lastlook0", into(w.fromLook.depth)}, {"lastlook1", into(w.fromLook.strength)}, {"lastlook2", into(w.fromLook.m08)},
+        {"used0", into(w.used.depth)}, {"used1", into(w.used.strength)}, {"used2", into(w.used.m08)},
+        {"wanted0", into(w.wanted.depth)}, {"wanted1", into(w.wanted.strength)}, {"wanted2", into(w.wanted.m08)}};
+    fields.insert(more.begin(), more.end());
+    const auto three = [&](const std::string& of, float* at, int from) {
+        for (int i = 0; i < 3; ++i)
+            fields.insert({of + std::to_string(from + i), into(at[i])});
+    };
+    three("pose", w.pose.eye, 0);
+    three("pose", w.pose.target, 3);
+    fields.insert({"pose6", into(w.pose.fov)});
+    three("last", w.from.eye, 0);
+    three("last", w.from.target, 3);
+    fields.insert({"last6", into(w.from.fov)});
+    three("eye", w.poseEye, 0);
+    three("target", w.poseTarget, 0);
+    three("back", s.from, 0);
     fields.at(name)(v);
 }
 
@@ -443,8 +546,17 @@ void link(const std::vector<std::string>& w) {
 // A view that tells what is asked of it.
 struct StandIn final : FollowView {
     using FollowView::FollowView;
-    void told(const char* what) const {
-        gLog += (gLog.empty() ? "" : " ") + std::string(what) + hex(uint32_t(static_cast<const FollowView*>(this) - theStates().views.buffer));
+    void told(const char* what) const { gLog += (gLog.empty() ? "" : " ") + std::string(what) + hex(slotOf(theStates(), this)); }
+    void step(CameraPose& pose, const albw::CameraSubject& subject) override {
+        told("step");
+        gLog += ":" + hex(subject.way) + "," + hex(albw_f32_bits(fromShare));
+        if (gLast)
+            theStates().current = nullptr;
+        else if (!gPoses.empty()) {
+            pose = gPoses.front();
+            gPoses.erase(gPoses.begin());
+        }
+        gLast = false;
     }
     void leave() override {
         told("leave");
@@ -456,6 +568,8 @@ struct StandIn final : FollowView {
     void resume() override { told("resume"); }
 };
 static_assert(sizeof(StandIn) == sizeof(FollowView), "it goes in a view's place");
+
+bool standsIn(const FollowView& f) { return dynamic_cast<const StandIn*>(&f) != nullptr; }
 
 std::string joined(const float* v, int n) {
     std::string out;
@@ -482,7 +596,9 @@ bool playCameraOp(const std::string& text, std::string& answer, std::string& blo
     in >> op;
     static const char* const kOps[] = {"pvscreen", "pvrender", "pvrow",  "pvlink", "pvtell", "pvmake", "pvagain", "pvdrop",   "pvput",
                                        "pvback",   "pvplace",  "pvkind", "pvgo",   "pvreset", "pvflat", "pvhold",  "pvlead",   "pveye",
-                                       "pvmore",   "pvshow",   "pvaround", "pvnear", "pvangle", "pvstack", "pvfull", "pvwatch"};
+                                       "pvmore",   "pvshow",   "pvaround", "pvnear", "pvangle", "pvstack", "pvfull", "pvwatch",
+                                       "pvstep",   "pvplaced", "pvcurrent", "pvstand", "pvpose", "pvshake", "pvfader", "pvsound",
+                                       "pvlean",   "pvhear",   "pvtan",  "pvis"};
     if (std::none_of(std::begin(kOps), std::end(kOps), [&](const char* o) { return op == o; }))
         return false;
     std::vector<std::string> w;
@@ -623,23 +739,118 @@ bool playCameraOp(const std::string& text, std::string& answer, std::string& blo
         theStates().views.most = int32_t(x(0));
     } else if (op == "pvwatch") {
         gWatching = true;
+    } else if (op == "pvstep") {
+        for (size_t i = 0; i + 1 < w.size(); i += 2)
+            put(w[i], x(i + 1));
+        gLog.clear();
+        PlayCamera::sInstance->step();
+        shown();
+        answer = gLog.empty() ? "-" : gLog;
+    } else if (op == "pvplaced") {
+        auto* const p = new (static_cast<void*>(theStates().slots[x(0)].bytes)) PlacedView(int32_t(x(0)));
+        for (size_t i = 0; i < 3; ++i) {
+            p->target[i] = f(1 + i);
+            p->offset[i] = f(11 + i);
+        }
+        p->fov = f(4);
+        p->pitch = x(5);
+        p->yaw = x(6);
+        p->distance = f(7);
+        p->look = {f(8), f(9), int32_t(x(10))};
+        theStates().current = p;
+    } else if (op == "pvcurrent") {
+        theStates().current = w.at(0) == "none" ? nullptr : &slotView(x(0));
+    } else if (op == "pvstand") {
+        const StandIn like(0, 0);   // the view there keeps all it holds and takes the stand-in's table, as on the other side
+        std::memcpy(theStates().slots[x(0)].bytes, static_cast<const void*>(&like), sizeof(void*));
+        gPoses.clear();
+    } else if (op == "pvpose" && w.at(0) == "none") {
+        gLast = true;
+    } else if (op == "pvpose") {
+        CameraPose p;
+        for (size_t i = 0; i < 3; ++i) {
+            p.eye[i] = f(i);
+            p.target[i] = f(3 + i);
+        }
+        p.fov = f(6);
+        gPoses.push_back(p);
+    } else if (op == "pvshake") {
+        albw::CameraShakes& s = *theView().shakes;
+        const bool side = w.at(0) == "side";
+        albw::FadingWave k;
+        k.length = k.left = uint16_t(x(1));
+        k.size = f(2);
+        k.speed = f(3);
+        k.cosine = uint8_t(x(4));
+        k.delay = k.delayLeft = uint16_t(x(5));
+        (side ? s.sideways : s.upDown) = k;
+        s.running |= side ? 2 : 1;
+    } else if (op == "pvfader") {
+        FaderSet* const s = gFaders.clear();
+        FaderSet::sInstance = w.at(0) == "none" ? nullptr : s;
+        if (w[0] == "none")
+            return true;
+        for (auto*& t : s->tasks)
+            t = gIdle.clear();
+        sead::Task* const other = gNotIdle.clear();
+        if (w[0] == "hole") {
+            s->tasks[x(1)] = nullptr;
+        } else {
+            s->tasks[x(0)] = other;
+            other->m1E9 = uint8_t(x(1));
+            s->list.count = int32_t(x(2));
+        }
+    } else if (op == "pvsound") {
+        albw::sound::SoundSystem* const s = gSound.clear();
+        albw::sound::Part1064F8* const ears = gEars.clear();
+        albw::sound::Part109D78* const engine = gEngine.clear();
+        albw::sound::SoundSystem::sInstance = w.at(0) == "none" ? nullptr : s;
+        new (&gListener) albw::sound::Params10C5EC();
+        gListener.m60 = 0;
+        if (w[0] == "none" || w[0] == "bare")
+            return true;
+        s->part34 = ears;
+        ears->mA0 = uint8_t(x(0));
+        gListener.m60 = uint8_t(x(1));
+        ears->params = w.size() > 2 && w[2] == "noears" ? nullptr : &gListener;
+        ears->part18 = w.size() > 2 && w[2] == "no18" ? nullptr : engine;
+    } else if (op == "pvlean") {
+        for (size_t i = 0; i < 12; ++i)
+            theView().lookAt.view[i] = f(i);
+        RenderSingleton::sInstance->leanTo(theView().lookAt);
+        shown();
+    } else if (op == "pvhear") {
+        CameraView& v = theView();
+        for (size_t i = 0; i < 3; ++i) {
+            v.poseEye[i] = f(i);
+            v.poseTarget[i] = f(3 + i);
+        }
+        v.fov = f(6);
+        albw::sound::SoundSystem::sInstance->part34->hearFrom(v.poseEye, v.poseTarget, v.fov);
+        shown();
+    } else if (op == "pvtan") {
+        answer = hex(albw_f32_bits(albw::angle_table_tangent(albw::gameTables().sinCos, x(0))));
+    } else if (op == "pvis") {
+        CameraState* const v = &slotView(x(0));
+        const bool is = w.at(1) == "placed" ? dynamic_cast<PlacedView*>(v) != nullptr : w[1] == "follow" ? dynamic_cast<FollowView*>(v) != nullptr : true;
+        answer = is ? "1" : "0";
     } else {   // 'pvstack'
         CameraStates& s = theStates();
         for (int i = 0; i < s.kMost; ++i)
-            new (static_cast<void*>(s.viewMemory[i])) StandIn(0, 0);
+            new (static_cast<void*>(s.slots[i].bytes)) StandIn(0, 0);
         const int32_t count = int32_t(x(0)), start = int32_t(x(1));
         s.views.start = start;
         s.views.count = count;
         s.poseRing.count = int32_t(x(2));
         s.vectorRing.count = int32_t(x(3));
         const bool none = w.size() > 4 && w[4] == "none";
-        s.current = count && !none ? s.views.buffer + (start + count - 1) % s.kMost : nullptr;
+        s.current = count && !none ? s.slots[(start + count - 1) % s.kMost].view() : nullptr;
         gLog.clear();
         gTaken.clear();
         for (size_t i = 4; i < w.size() && !none; ++i)
             gTaken.push_back(int32_t(x(i)));
         s.leaveAll();
-        answer = gLog + ";" + hex(uint32_t(s.views.count)) + "," + (s.current ? hex(uint32_t(s.current - s.views.buffer)) : "-") + "," +
+        answer = gLog + ";" + hex(uint32_t(s.views.count)) + "," + (s.current ? hex(slotOf(s, s.current)) : "-") + "," +
                  hex(uint32_t(s.poseRing.count)) + "," + hex(uint32_t(s.vectorRing.count));
     }
     return true;

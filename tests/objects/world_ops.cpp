@@ -725,7 +725,7 @@ bool worldOp(const std::string& op_, const albw::AppFramework* framework, std::s
         albw::PlayCamera::sInstance = first == "none" ? nullptr : c;
         if (first != "none" && first != "bare") {
             c->view = gView.clear();
-            c->view->m1A4[0] = x(0);
+            c->view->pitch = x(0);
         }
         Pitch::sInstance->step();
         answer = hex(albw_f32_bits(Pitch::sInstance->pitch));

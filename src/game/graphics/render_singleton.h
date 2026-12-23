@@ -193,6 +193,14 @@ public:
     // look-at camera, and no longer the direct one (+0x2C8).
     void usePerspective(const PerspectiveProjection& projection);
     void useLookAt(const LookAtCamera& camera);
+    // 0x0012F75C, 0x0012F60C: how near and how far is seen (+0x2C10, +0x2C14), the top set's inverse projection's too.
+    void setNear(float distance);
+    void setFar(float distance);
+    // The depth the top set's two eyes meet at, and how strong the 3D is; the eyes made by 0x003E22D4.
+    void setStereo(float depth, float strength);
+    // 0x0012FDD0: +0x2B68 to +0x2BA7 for a camera that looks down: a turn about the line across its picture, 0 up to 55
+    // degrees down, 30 from 85 on and evenly between.
+    void leanTo(const LookAtCamera& camera);
 
     // `item`'s first slot put at the end of the first list when it is linked in none, leaving any list it still names; or
     // taken out of the list it names. With `lock`, under the lock at +0x2BAC. The singleton may be null, as below.
@@ -273,6 +281,7 @@ public:
     // The first stereo set (0x0051E5B8 and 0x0051E5D8 take its camera and projection). FIX (A): with no singleton or no
     // set, the original reads through null.
     static CameraSet& topCameras();
+    StereoCameraSet& topSet(uint32_t writer);                    // FIX (A): stops at `writer` with none
     StereoCameraSet* stereoSets[3] = {};                         // +0x28D0
     CameraSet* cameraSets[3] = {};                               // +0x28DC
     CameraSet* drawnSet = nullptr;                               // +0x28E8: chooseEye's three
@@ -288,10 +297,10 @@ public:
     uint32_t m2B5C = 0;                                          // +0x2B5C
     uint8_t m2B60[4] = {0, 2, 0x56, 0x59};                       // +0x2B60
     uint32_t m2B64 = 0;                                          // +0x2B64
-    float m2B68[3] = {1.0f, 0.0f, 0.0f};                         // +0x2B68: sead's Vector3f::ex (0x007A9230)
-    float m2B74[3] = {0.0f, 0.0f, 1.0f};                         // +0x2B74: sead's Vector3f::ez (0x007A9248)
-    uint32_t m2B80 = 0;                                          // +0x2B80
-    float m2B84[9];                                              // +0x2B84: the identity's rotation (0x001151D8)
+    float m2B68[3] = {1.0f, 0.0f, 0.0f};                         // +0x2B68: what the lean turns about; sead's Vector3f::ex (0x007A9230) first
+    float m2B74[3] = {0.0f, 0.0f, 1.0f};                         // +0x2B74: up the picture, level; sead's Vector3f::ez (0x007A9248) first
+    uint32_t m2B80 = 0;                                          // +0x2B80: the lean, below 0
+    float m2B84[9];                                              // +0x2B84: the lean's turn; the identity's (0x001151D8) first
     uint32_t m2BA8 = 0;                                          // +0x2BA8
     MadeLater<sead::CriticalSection> lockA;                      // +0x2BAC (0x0010B830)
     MadeLater<sead::CriticalSection> lockB;                      // +0x2BC8
@@ -302,7 +311,7 @@ public:
     uint32_t fixedListVram = 0, fixedListWords = 0;              // +0x2BFC
     uint32_t stateListVram = 0, stateListWords = 0;              // +0x2C04
     float m2C10 = 0.1f, m2C14 = 1000.0f;                         // +0x2C10
-    uint8_t m2C18[8] = {0, 0, 1, 1, 0, 0, 0, 0};                 // +0x2C18: +0x2C1E cleared by the start
+    uint8_t m2C18[8] = {0, 0, 1, 1, 0, 0, 0, 0};                 // +0x2C18: whether there is a lean; +0x2C1E cleared by the start
     EyeView* eyeViews[2] = {};                                   // +0x2C20: laid under the first layer for each eye, or none
     uint32_t m2C28 = 0;                                          // +0x2C28
     ModelInstance* stencilSphere = nullptr;                      // +0x2C2C: "StencilSphere"

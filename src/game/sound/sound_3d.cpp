@@ -11,6 +11,7 @@
 #include "game/common/play_camera.h"
 #include "game/engine/mtx_math.h"
 #include "game/engine/vec_math.h"
+#include "game/graphics/render_cameras.h"
 #include "game/sound/sound_parts.h"
 #include "game/sound/sound_system.h"
 
@@ -452,6 +453,72 @@ void Part109D78::updateAmbientParam(const Part10C51C& manager, const Sound3DPara
     if (!first)
         send = chase(out.send, send, bitsFloat(0x3D4CCCCDu), 0x3D4CCCCDu, 0xBD4CCCCDu);
     out.send = send;
+}
+
+// 0x00409258
+void Params10C5EC::moveTo(const float view[12]) {
+    float* const at = m00 + 12;
+    const float before[3] = {at[0], at[1], at[2]};
+    for (int i = 0; i < 3; ++i) {
+        const float last = view[8 + i] * view[11];
+        at[i] = -albw_vfp_mla(view[i] * view[3], view[4 + i], view[7]) - last;   // vnmla
+    }
+    for (int i = 0; i < 12; ++i)
+        m00[i] = view[i];
+    if (m60) {
+        m60 = 0;
+        return;
+    }
+    for (int i = 0; i < 3; ++i)
+        m00[15 + i] = at[i] - before[i];
+}
+
+// 0x00149D98
+void Part1064F8::hearFrom(const float eye[3], const float target[3], float fov) {
+    float* const way = &m5C[9];
+    vec3_sub(way, target, eye);
+    if (vec3_normalize(way) == 0.0f || way[0] != way[0] || way[1] != way[1] || way[2] != way[2])
+        return;
+    mA2 = 1;
+    float* const up = &m5C[6];
+    display::LookAtCamera ear;
+    if (mA0) {
+        vec3_sub(ear.eye, target, eye);   // 0x004997A0
+        vec3_scale(ear.eye, ear.eye, bitsFloat(0x3F8CCCCD));   // 1.1
+        vec3_add(ear.eye, eye, ear.eye);
+        float d[3];
+        vec3_sub(d, eye, ear.eye);
+        m5C[16] = length3(d);
+        up[0] = up[1] = 0.0f;
+        up[2] = 1.0f;
+        m5C[14] = d[1];
+        if (m5C[13] != fov) {
+            m5C[13] = fov;
+            const float turn = fov * 0.5f * 2147483648.0f * bitsFloat(0x3BB60B61);   // over 180
+            const float side = m5C[16] * angle_table_tangent(gameTables().sinCos, albw_f32_to_u32(turn));
+            if (!part18)
+                originalFaults(0x002568A8, "the 3D part with no engine of its own: written through null");
+            // the top screen's 400 by 240
+            part18->m20 = part18->m24 = vfp(side / m5C[14] * 400.0f * bitsFloat(0x3B888889));
+        }
+    } else {
+        for (int i = 0; i < 3; ++i)
+            ear.eye[i] = target[i];
+        up[0] = up[2] = 0.0f;
+        up[1] = 1.0f;
+        m5C[14] = 0.0f;
+    }
+    vec3_normalize(up);
+    vec3_add(ear.target, ear.eye, way);
+    for (int i = 0; i < 3; ++i) {
+        m5C[i] = ear.eye[i];
+        m5C[3 + i] = ear.target[i];
+        ear.up[i] = up[i];
+    }
+    ear.updateMatrix(matrix);
+    if (!params)
+        originalFaults(0x00409278, "the 3D part with no listener: read through null");
+    params->moveTo(matrix);
 }
 
 }  // namespace sound

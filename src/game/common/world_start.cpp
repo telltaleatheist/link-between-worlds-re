@@ -330,7 +330,7 @@ void Object0070ADB0::step() {
         return;
     }
     constexpr int32_t kLeast = 0x1C71C71C;   // 40 degrees; the most is 80
-    int32_t angle = static_cast<int32_t>(camera->view->m1A4[0]);
+    int32_t angle = static_cast<int32_t>(camera->view->pitch);
     angle = angle > 2 * kLeast ? 2 * kLeast : angle < kLeast ? kLeast : angle;
     pitch = static_cast<float>(angle - kLeast) * 0x1.2p-29f;   // 0x31100000
 }

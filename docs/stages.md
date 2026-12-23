@@ -374,7 +374,7 @@ game remembers of that floor's places is cleared (`0x004ACBA0`, L10's). **That c
 
 ### The play camera
 
-`src/game/common/play_camera.cpp` has the camera the player sees a stage through (`PlayCamera`, the object at `0x00708998`) and `follow_view.cpp` the view that follows Link, as far as putting it where a stage starts it. How it follows him each frame is not ported.
+`src/game/common/play_camera.cpp` has the camera the player sees a stage through (`PlayCamera`, the object at `0x00708998`) and `follow_view.cpp` the views it goes through: the one that follows Link, as far as putting it where a stage starts it, and one that looks at one place. How the first follows him each frame is not ported.
 
 | part | bytes | what it is |
 |---|---|---|
@@ -382,6 +382,7 @@ game remembers of that floor's places is cleared (`0x004ACBA0`, L10's). **That c
 | its view, `CameraView` (`0x001222A0`) | 0x1F8 | a projection (near 0.2, far 40, 25 degrees) and a look-at camera, the pose they are made from (an eye, a target, degrees), two shakes and the states |
 | its states, `CameraStates` (`0x001E8DA8`) | 0xF0C | a ring of up to five views, the newest one used, with rings of four poses and four vectors |
 | a view that follows Link, `FollowView` (`0x00351964`) | 0x2D0 | two angles, how far away and how wide (+0x98), how far ahead of Link it looks (+0x44), what holds it in the room (+0x198, +0x290) |
+| a view of one place, `PlacedView` (`0x002E1A5C`, not ported) | | a target (+0x20), a field of view (+0x2C), an angle down and one round, a distance (+0x38), how the 3D picture is made (+0x3C) and an offset that turns with it (+0x48) |
 
 **A stage's numbers** are a row of 0x28 bytes in the object at `0x00708A50`, whose maker (`0x00328114`) is not ported: how far down it looks (degrees), how far away it is, how wide it sees (degrees), and bytes. There are three more rows for while Link is flat on a wall: `now`'s own +0x26 not 0 takes the one at +0x538; without it a place of the kind 0, 1 or 0x20 (`0x004ED868`) takes the one at +0x588 and any other the one at +0x560.
 
@@ -393,17 +394,30 @@ game remembers of that floor's places is cleared (`0x004ACBA0`, L10's). **That c
 
 Then the top screen's camera set is given the projection and the look-at camera (`0x0013080C`, `0x0012FD38`).
 
+**A frame** (`0x004ED740`):
+
+1. The depth of the 3D goes to its row's (`0x0012219C`): at once when Link has just turned flat or back (+0x1F4), else over the frames in +0x1E0.
+2. The current view says where it wants the eye, the target and the field of view (`0x001E8C8C`): the pose. A view of one place says how the 3D is made too. For the frames in the states' +0xEFC the view is also given a place it comes from and how much of it counts, a twentieth less each frame.
+3. The pose is kept from standing straight over its target: it stays at least 0.2 behind it, or as it stood before when it would be right over it. The view's +0x188 can hold the eye (bit 0) or the target (bit 1) where it was.
+4. The view goes to the pose: at once, or in one of two ways while +0x10C counts down. Way 0 starts from wherever the view is, slowly, and ends slowly (3t^2 - 2t^3 of the way at t). Way 1 is a straight line from a pose kept at +0xEC. Both take the field of view and the 3D's depth and strength along.
+5. The two shakes, one up and down and one to the side of the picture (`0x00351CB0`), are laid on the eye and the target alike, so a shake never turns the camera. Each is a sine or a cosine whose swing falls in a straight line to 0.
+6. The picture is told: near and far (`0x0012F75C` the projection's near, `0x0012F60C` always 5000), projection, look-at camera, the 3D's depth and strength (`0x0013031C`), and a lean (`0x0012FDD0`): a turn about the picture's own line across, 0 while the camera looks down by 55 degrees or less, 30 degrees from 85 on, evenly between. `0x0051E5F8`, `0x0051E84C` and `0x0051E8AC` read it (not ported).
+7. The sound's listener is told (`0x00149D98`): docs/sound.md, "The game's engine".
+8. What was laid on the camera for one frame (+0x80, +0x8C, +0x95) is taken off, and beside each is kept whether it was there in this frame or the last.
+
+**A stage's start**: while a fader is busy (`0x00520B48`) the view is at the pose at once, as always when no change runs. In the first frame with none busy (+0x1AC) a change in way 0 starts, of 15 frames: 16 steps, from a hundredth of what is left of the way in the first to all of it in the last.
+
 What the original does that a reader should know:
 
 - **The view put for a stage is always a new one.** Its slot in the ring is used again, and the original does not clear it: `0x00351964` leaves a few numbers as the view before it had them. Ours are 0 (docs/fixes.md).
 - **With +0x24 set, the distance used for holding the target is the height of the eye over it**, turned to above 0 when it is not. The eye itself is put by the row's distance.
 - **`0x003517A4` with a last place** (which only `0x0034F96C` gives) starts from that place and adds eleven hundredths of what the area lets it move, 0.005 at least and 0.7 at most.
 
-**Stops, by name**: the view's step (`0x0034F96C`), its being taken up again (`0x0034F534`), what it does when it touches or crosses something (`0x0034F760`, `0x003516F4`), and the eye for a flat Link (`0x00670D14`, and `0x0066FA50`, each over 4,500 bytes): **a stage entered with Link flat on a wall stops there**. The world's scene makes the camera (`0x004EE6C8`, docs/world-frame.md).
+**Stops, by name**: the step of the view that follows Link (`0x0034F96C`), its being taken up again (`0x0034F534`), what it does when it touches or crosses something (`0x0034F760`, `0x003516F4`), and the eye for a flat Link (`0x00670D14`, and `0x0066FA50`, each over 4,500 bytes): **a stage entered with Link flat on a wall stops there**. The world's scene makes the camera (`0x004EE6C8`, docs/world-frame.md).
 
 **Who reads it**: the post-effect filter's scroll (`0x0016D47C`: whether the view's +0x10C is 0 or more) and the 3D sounds (`0x002569FC`: whether there is a camera at all) read this object. Link's states read the view's +0x188 and +0x1BC through his own host (`src/game/player/state_machine.h`), as they do all the world's objects.
 
-**Test**: `play_camera` makes the camera and puts it, with made-up numbers for a stage, for each kind of place and of row, and at the edges of every number, and compares every byte of the four objects and of what the camera set is given; at a stop, what was done up to it.
+**Test**: `play_camera` makes the camera and puts it, with made-up numbers for a stage, for each kind of place and of row, and at the edges of every number, and compares every byte of the four objects and of what the camera set is given; at a stop, what was done up to it. `play_camera_step` runs the frame some hundreds of times in a row, with and without shakes and changes of view, and at the edges of every number, and compares the same and what the picture and the listener are given after each. A stand-in on both sides takes the step of the view that follows Link. What starts a change of view (`0x00120FBC`, `0x001212EC`, `0x001E8660`) is not ported: the test writes its fields.
 
 ### The actors made, ported
 

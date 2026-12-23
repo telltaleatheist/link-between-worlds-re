@@ -1835,7 +1835,7 @@ largest with its kind the manager's +0x28, and the pan, span and pitch taken fro
 listener there is no pan, span or pitch.
 
 **The game's engine** (`0x002569FC`, `Part109D78`): one listener, the ring's first. Without the game's view (the
-play camera at `0x00708998`: docs/stages.md, "The play camera"; the world's scene makes it, `0x004EE6C8`: docs/world-frame.md) or with its owner's +0xA2 clear it only
+play camera at `0x00708998`, which puts the listener each frame: docs/stages.md, "The play camera"; the world's scene makes it, `0x004EE6C8`: docs/world-frame.md) or with its owner's +0xA2 clear it only
 sets the volume to 0. Otherwise:
 - At a start (flags 0x1000000) every value is taken as it comes; the first update sets the block's +0x24 and does the
   same; after that each value steps toward its new one (the volume by 0.2, the pan by 0.4, the span by 0.1, the send by
@@ -1850,6 +1850,13 @@ sets the volume to 0. Otherwise:
 - The pitch uses the true distance, not the heard one.
 - The send (+0x10), except at a start or with the user parameter's bit 30: the engine's +0x44, rising by up to 0.2 from
   10 to 20 units (0 to 5 with +0x48), at most 1.
+
+**Where the listener stands** (`0x00149D98`, each frame, from the play camera): with the owner's +0xA0 set, on the line
+from the eye to its target, a tenth of the way past the target, looking on along it with +z up; clear, at the target
+itself with +y up. The shakes are not in it. The engine's spread (+0x20, +0x24) is worked out again only when the field
+of view changed: how wide the camera sees at the listener, over its height above it, times 400 over 240. An eye right at
+the target, or a place that is no number, leaves the listener where it was. `0x00409258` gives it the matrix, its place
+and how far it came since the last call. Tested by `play_camera_step`.
 
 Each frame's update of a sound through the manager's slot +0x08, and what it does to the voices, is "A 3D sound each
 frame" below (ALBW-259). Until the game's view is made, the game's engine keeps every 3D sound silent, as on the 3DS

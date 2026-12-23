@@ -11,6 +11,23 @@
 
 namespace albw {
 
+struct FadingWave {   // 0x18 bytes on the 3DS
+    // 0x00394E74, with `turn` for what it reads at 0x00709A38.
+    bool step(const SinCosTable& table, uint32_t turn);
+
+    uint16_t length = 0;          // +0x00: in frames
+    uint16_t delay = 0;           // +0x02: the frames it waits first
+    float size = 0.0f;            // +0x04
+    float speed = 0.0f;           // +0x08
+    uint8_t m0C = 0;              // +0x0C
+    uint8_t cosine = 0;           // +0x0D
+    uint8_t m0E[2] = {};          // +0x0E
+    uint16_t left = 0;            // +0x10: frames
+    uint16_t delayLeft = 0;       // +0x12
+    float value = 0.0f;           // +0x14
+};
+
+// The same on the 3DS's bytes.
 // 0x00394E74: one frame of the wave. False, and nothing changed, once no frames are left. While the delay runs the value
 // is 0. Then, with t = frames left / length (0 for a length of 0) and the angle = (length - frames left) x g_00709A38 x
 // speed, cut to an integer: the value is sin(angle) x t x size, or (cos(angle) - 1) x t x size with the byte at +0xD set,

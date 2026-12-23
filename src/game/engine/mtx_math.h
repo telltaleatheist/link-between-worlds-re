@@ -67,8 +67,9 @@ void mtx34_mul_mtx33(float out[12], const float a[12], const float b[9]);
 void mtx44_mul_mtx34(float out[16], const float a[16], const float b[12]);
 
 // 0x00115154: a pair of values from a 32-bit angle: the top byte picks a table row, the low 24 bits (as a fraction of 2^24) go along the
-// row's two slopes, each value being the row's value plus the fraction times its slope. 0x00115194 (not ported here) divides them.
+// row's two slopes, each value being the row's value plus the fraction times its slope. 0x00115194 divides them.
 void angle_table_pair(const SinCosTable& table, float* sin_out, float* cos_out, uint32_t angle);
+float angle_table_tangent(const SinCosTable& table, uint32_t angle);   // 0x00115194: the first over the second
 // 0x0048B5D4: the quaternion (x, y, z, w) of a turn by `angle` about `axis`, not made unit length: the axis times the
 // table's sine of half the angle, and its cosine.
 void quat_from_axis_angle(const SinCosTable& table, float out[4], const float axis[3], uint32_t angle);

@@ -1,4 +1,4 @@
-// The view that follows Link (follow_view.h), decompiled by hand.
+// The views the play camera goes through (follow_view.h), decompiled by hand.
 #include "game/common/follow_view.h"
 
 #include <cmath>
@@ -70,7 +70,20 @@ bool approach(float v[3], const float goal[3], float ratio, float least, float m
     return false;
 }
 
-// --- its parts ---
+// --- the view of one place ---
+
+void PlacedView::step(CameraPose& pose, const CameraSubject&) {
+    pose.fov = fov;
+    float across, along;   // `offset` turned: 0x004D7F70
+    angle_table_pair(gameTables().sinCos, &across, &along, yaw);
+    const float turned[3] = {albw_vfp_mla(offset[0] * along, offset[2], across), offset[1],
+                             albw_vfp_mls(offset[2] * along, offset[0], across)};
+    vec3_add(pose.target, target, turned);
+    placeAround(pose.eye, pose.target, pitch, yaw, distance);
+    fromShare = 0.0f;
+}
+
+// --- the parts of the view that follows Link ---
 
 FollowView::Lead::Lead() { reset(0); }
 
@@ -127,7 +140,7 @@ FollowView::FollowView(int32_t id_, uint8_t cameraToo_) : CameraState(id_), came
     onCrossed = {this, &FollowView::crossed};
 }
 
-void FollowView::step() { notPorted(0x0034F96C); }
+void FollowView::step(CameraPose&, const CameraSubject&) { notPorted(0x0034F96C); }
 void FollowView::resume() { notPorted(0x0034F534); }
 void FollowView::touched(const CameraContact&) { notPorted(0x0034F760); }
 void FollowView::crossed(const CameraContact&) { notPorted(0x003516F4); }

@@ -2,9 +2,12 @@
 // render_cameras.cpp because the reset reads the render task's viewports.
 #include "game/graphics/render_cameras.h"
 
+#include <cmath>
 #include <cstring>
 
+#include "crt/arm_arith.h"
 #include "crt/arm_mathf.h"
+#include "game/common/game_tables.h"
 #include "game/common/not_ported.h"
 #include "game/engine/camera_math.h"
 #include "game/engine/mtx_math.h"
@@ -12,6 +15,7 @@
 #include "game/engine/vec_math.h"
 #include "game/graphics/render_singleton.h"
 #include "game/graphics/viewport.h"
+#include "game/sead/mathf.h"
 #include "game/sead/task_scene.h"
 
 namespace albw {
@@ -31,14 +35,18 @@ float bits(uint32_t b) {
 void PerspectiveProjection::set(float nearZ_, float farZ_, float fovy_, float aspect_) {
     nearZ = nearZ_;
     farZ = farZ_;
-    dirty = 1;
+    setFov(fovy_);
+    aspect = aspect_;
+}
+
+// 0x00498514
+void PerspectiveProjection::setFov(float fovy_) {
     fovy = fovy_;
     const float half = fovy_ * 0.5f;
     sinHalf = albw_crt::sinf(half);
     cosHalf = albw_crt::cosf(half);
     tanHalf = albw_crt::tanf(half);
     dirty = 1;
-    aspect = aspect_;
 }
 
 namespace {
@@ -269,6 +277,69 @@ void RenderSingleton::useLookAt(const LookAtCamera& camera) {
         originalFaults(0x001151F0, "the render singleton with no camera set: written through null");
     set->lookAt = camera;
     set->m2C8 &= ~1u;
+}
+
+namespace {
+
+// Angles (a full turn is 2^32), set at start-up at 0x0070B970 to 0x0070B978: 30, 55 and 85 degrees.
+constexpr int32_t kLeanMost = 0x15555560, kLeanFrom = 0x271C71C0, kLeanTo = 0x3C71C740;
+
+}  // namespace
+
+// 0x0012FDD0
+void RenderSingleton::leanTo(const LookAtCamera& camera) {
+    const float* const back = camera.view + 8;   // 0x00580170
+    const float across = std::sqrt(albw_vfp_mla(back[0] * back[0], back[2], back[2]));
+    const int32_t down = int32_t(sead::angleIdx(across, back[1]));   // inlined
+    int32_t lean = 0;
+    if (down > kLeanFrom) {
+        if (kLeanTo <= down)
+            lean = kLeanMost;
+        else
+            lean = albw_f32_to_s32(float(kLeanMost) * float(down - kLeanFrom) / float(kLeanTo - kLeanFrom));
+    }
+    m2B80 = 0u - uint32_t(lean);
+    if (lean) {
+        m2B74[0] = camera.view[4];   // 0x00580160
+        m2B74[1] = 0.0f;
+        m2B74[2] = camera.view[6];
+        vec3_normalize(m2B74);
+        for (int i = 0; i < 3; ++i)
+            m2B68[i] = camera.view[i];   // 0x00580180
+        float turn[4];
+        quat_from_axis_angle(gameTables().sinCos, turn, m2B68, m2B80);
+        quat_to_mtx33(m2B84, turn);
+    } else {
+        for (int i = 0; i < 9; ++i)
+            m2B84[i] = i % 4 ? 0.0f : 1.0f;
+    }
+    m2C18[0] = lean != 0;
+}
+
+StereoCameraSet& RenderSingleton::topSet(uint32_t writer) {
+    if (!stereoSets[0])
+        originalFaults(writer, "the render singleton with no camera set: written through null");
+    return *stereoSets[0];
+}
+
+// 0x0012F75C
+void RenderSingleton::setNear(float distance) {
+    m2C10 = distance;
+    topSet(0x0012F774).m804 = distance;
+}
+
+// 0x0012F60C
+void RenderSingleton::setFar(float distance) {
+    m2C14 = distance;
+    topSet(0x0012F624).m808 = distance;
+}
+
+// 0x0013031C with what 0x00121634 writes there
+void RenderSingleton::setStereo(float depth, float strength) {
+    StereoCameraSet& set = topSet(0x00121BDC);
+    set.m7F8 = depth;
+    set.m7FC = strength;
+    set.m800 = 0;
 }
 
 }  // namespace display
