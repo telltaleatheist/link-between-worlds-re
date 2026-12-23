@@ -119,6 +119,8 @@ struct Object0070B728 {
     // 0x004CD7C8: `slot` told of the events from now on, unless the engine's +0x25 is 2. FIX (A): with no object the original
     // reads the list through null.
     static void listen(Object0070B728* self, Event::Slot& slot);
+    // 0x004CD878: `slot` out of the event it listens to; the object is not used.
+    static void unlisten(Object0070B728* self, Event::Slot& slot);
     // 0x004CDA94: the same whatever the engine's byte. FIX (A): the same.
     static void connect(Object0070B728* self, Event::Slot& slot);
 
@@ -759,6 +761,10 @@ struct Object0070FB60 {
     // waits for it).
     uint8_t part10Byte598() const;
 
+    // 0x00546258: how full his energy is, 0 to 1 (energy_gauge.cpp); 0x00556A74: what he can do where he stands
+    // (action_prompt.cpp).
+    static float energy(const Object0070FB60* link);
+    static uint8_t actionKind(const Object0070FB60* link);
     // 0x005568A4: the most his life can be, four to a heart; 0x00556984 and 0x005569F8: his two kinds of small key
     // (PlayerItems::m25 and m24). FIX (A), the three: with no object or no Player they are read through null.
     static uint8_t maxLife(const Object0070FB60* link);

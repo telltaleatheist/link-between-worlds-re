@@ -2205,7 +2205,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0012F0A0	64	honest	src/work7/gpt15/variants/0012F0A0/v0.cpp	unknown	no evidence	src/game/layout/text_box.cpp nw::lyt::GameTextBox::setupWriter	startup_text_box		free		
 0012F0E0	252	unmatched		unknown	no evidence	src/game/layout/text_box.cpp nw::lyt::GameTextBox::narrowToFit	startup_layout_auto_scale				
 0012F1DC	428	unmatched		unknown	no evidence	src/game/layout/text_box.cpp nw::lyt::GameTextBox::readUserData	startup_layout_user_data				
-0012F388	220	honest	src/work8/lead/matched_1020/0012F388.cpp	unknown	no evidence				layout		
+0012F388	220	honest	src/work8/lead/matched_1020/0012F388.cpp	unknown	no evidence	src/game/layout/text_box.cpp nw::lyt::GameTextBox::setText	play_screen_prompt		layout		
 0012F464	112	unmatched		unknown	no evidence	src/game/layout/text_box.cpp GameTextBox::setString	file_way_scene,file_way_list				
 0012F4D4	312	unmatched		unknown	no evidence	src/game/layout/text_box.cpp nw::lyt::GameTextBox::GameTextBox	startup_text_box				
 0012F60C	32	honest	src/work7/gpt15/variants/0012F60C/v0.cpp	unknown	no evidence	src/game/graphics/camera_reset.cpp albw::display::RenderSingleton::setFar	play_camera_step		layout		
@@ -3782,20 +3782,20 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00198A6C	144	honest	src/work8/lead/matched_1020/00198A6C_replace_pragma1126.c	unknown	no evidence				casts		
 00198AFC	1416	unmatched		unknown	no evidence						
 00199084	4	honest	src/work4/agent1/func_001E2800.cpp	unknown	no evidence				free		
-00199088	240	unmatched		unknown	no evidence						
-00199178	120	honest	src/work7/ds4/f_3B5F78.cpp	game-ui	vtable: 11 labelled in its table(s) agree				layout		
-001991F0	112	honest	src/work8/lead/matched_1020/001991F0_replace_hsweep2_1127.cpp	game-ui	vtable: 10 labelled in its table(s) agree				layout		
-00199260	60	honest	src/work8/lead/matched_1020/00199260_replace_weak2tmpl_1127.cpp	game-ui	sandwich: 10 unlabelled between 001991F0 and 00199554				layout		
-0019929C	288	unmatched		game-ui	sandwich: 10 unlabelled between 001991F0 and 00199554						
-001993BC	40	honest	src/work8/lead/matched_1020/001993BC_replace_weak2tmpl_1127.cpp	game-ui	sandwich: 10 unlabelled between 001991F0 and 00199554				layout		
-001993E4	40	honest	src/work7/gpt16/func_001993E4.cpp	game-ui	sandwich: 10 unlabelled between 001991F0 and 00199554				free		
-0019940C	40	honest	src/work8/lead/matched_1020/0019940C_replace_weak2tmpl_1127.cpp	game-ui	sandwich: 10 unlabelled between 001991F0 and 00199554				layout		
+00199088	240	unmatched		unknown	no evidence	src/game/common/action_prompt.cpp albw::ActionPrompt::executeValid	play_screen_prompt				
+00199178	120	honest	src/work7/ds4/f_3B5F78.cpp	game-ui	vtable: 11 labelled in its table(s) agree	src/game/common/action_prompt.cpp albw::ActionPrompt::shown	play_screen_prompt		layout		
+001991F0	112	honest	src/work8/lead/matched_1020/001991F0_replace_hsweep2_1127.cpp	game-ui	vtable: 10 labelled in its table(s) agree	src/game/common/action_prompt.cpp albw::ActionPrompt::startIn	play_screen_prompt		layout		
+00199260	60	honest	src/work8/lead/matched_1020/00199260_replace_weak2tmpl_1127.cpp	game-ui	sandwich: 10 unlabelled between 001991F0 and 00199554	src/game/common/action_prompt.cpp albw::ActionPrompt::executeInvalid	play_screen_prompt		layout		
+0019929C	288	unmatched		game-ui	sandwich: 10 unlabelled between 001991F0 and 00199554	src/game/common/action_prompt.cpp albw::ActionPrompt::showWord	play_screen_prompt				
+001993BC	40	honest	src/work8/lead/matched_1020/001993BC_replace_weak2tmpl_1127.cpp	game-ui	sandwich: 10 unlabelled between 001991F0 and 00199554	src/game/common/action_prompt.cpp albw::ActionPrompt::executeValidate	play_screen_prompt		layout		
+001993E4	40	honest	src/work7/gpt16/func_001993E4.cpp	game-ui	sandwich: 10 unlabelled between 001991F0 and 00199554	src/game/common/action_prompt.cpp albw::ActionPrompt::enterValid	play_screen_prompt		free		
+0019940C	40	honest	src/work8/lead/matched_1020/0019940C_replace_weak2tmpl_1127.cpp	game-ui	sandwich: 10 unlabelled between 001991F0 and 00199554	src/game/common/action_prompt.cpp albw::ActionPrompt::executeInvalidate	play_screen_prompt		layout		
 00199434	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich: 10 unlabelled between 001991F0 and 00199554	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_1		free		
-00199438	80	honest	src/work8/lead/matched_1020/00199438_replace_pragma1126.c	game-ui	sandwich: 10 unlabelled between 001991F0 and 00199554				casts		
-00199488	36	honest	src/work7/gpt16/func_00199488.cpp	game-ui	sandwich: 10 unlabelled between 001991F0 and 00199554				layout		
-001994AC	84	honest	src/work8/lead/matched_1020/001994AC_replace_pragma1126.c	game-ui	sandwich: 10 unlabelled between 001991F0 and 00199554				casts		
-00199500	84	honest	src/work8/lead/matched_1020/00199500.cpp	game-ui	sandwich: 10 unlabelled between 001991F0 and 00199554				layout		
-00199554	1832	unmatched		game-ui	string: T_Action_00 (1)						
+00199438	80	honest	src/work8/lead/matched_1020/00199438_replace_pragma1126.c	game-ui	sandwich: 10 unlabelled between 001991F0 and 00199554	src/game/common/action_prompt.cpp albw::ActionPrompt::enterValidate	play_screen_prompt		casts		
+00199488	36	honest	src/work7/gpt16/func_00199488.cpp	game-ui	sandwich: 10 unlabelled between 001991F0 and 00199554	src/game/common/action_prompt.cpp albw::ActionPrompt::enterInvalidate	play_screen_prompt		layout		
+001994AC	84	honest	src/work8/lead/matched_1020/001994AC_replace_pragma1126.c	game-ui	sandwich: 10 unlabelled between 001991F0 and 00199554	src/game/common/action_prompt.cpp albw::ActionPrompt::back	play_screen_prompt		casts		
+00199500	84	honest	src/work8/lead/matched_1020/00199500.cpp	game-ui	sandwich: 10 unlabelled between 001991F0 and 00199554	src/game/common/action_prompt.cpp albw::ActionPrompt::aside	play_screen_prompt		layout		
+00199554	1832	unmatched		game-ui	string: T_Action_00 (1)	src/game/common/action_prompt.cpp albw::ActionPrompt::ActionPrompt	play_screen_prompt				
 00199C7C	588	unmatched		unknown	no evidence	src/game/sound/sound_entries.cpp Entry109994::startSound	startup_sound_commands				
 00199EC8	164	unmatched		unknown	no evidence						
 00199F6C	12	honest	src/work5/templater/gen/func_00199F6C.cpp	unknown	no evidence	src/game/sound/sound_frame.cpp albw::sound::Part1064F8::ambientFor (inlined)	startup_sound_frame		layout		
@@ -9727,25 +9727,25 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0031BF10	144	honest	src/work8/lead/matched_1020/0031BF10_replace_tools4h_1127.cpp	game-ui	callers: all 2 callers are game-ui				layout		
 0031BFA0	108	honest	src/work8/lead/matched_1020/0031BFA0_replace_tools4h_1127.cpp	game-ui	callers: all 5 callers are game-ui				layout		
 0031C00C	88	honest	src/work8/lead/matched_1020/0031C00C.cpp	unknown	no evidence				layout		
-0031C064	84	honest	src/work8/lead/matched_1020/0031C064_replace_pragma1126.c	game-ui	callers: all 4 callers are game-ui				layout		
-0031C0B8	88	honest	src/work8/lead/matched_1020/0031C0B8_replace_searcher.cpp	unknown	no evidence				layout		
-0031C110	484	unmatched		game-ui	vtable: 12 labelled in its table(s) agree						
-0031C2F4	176	no_source		game-ui	vtable: 11 labelled in its table(s) agree						
-0031C3A4	188	honest	src/work8/lead/matched_1020/0031C3A4.cpp	game-ui	callers: all 3 callers are game-ui				layout		
+0031C064	84	honest	src/work8/lead/matched_1020/0031C064_replace_pragma1126.c	game-ui	callers: all 4 callers are game-ui	src/game/common/energy_gauge.cpp albw::EnergyGauge::show	play_screen_gauge		layout		
+0031C0B8	88	honest	src/work8/lead/matched_1020/0031C0B8_replace_searcher.cpp	unknown	no evidence	src/game/common/energy_gauge.cpp albw::EnergyGauge::executeMinus	play_screen_gauge		layout		
+0031C110	484	unmatched		game-ui	vtable: 12 labelled in its table(s) agree	src/game/common/energy_gauge.cpp albw::EnergyGauge::shown	play_screen_gauge				
+0031C2F4	176	no_source		game-ui	vtable: 11 labelled in its table(s) agree	src/game/common/energy_gauge.cpp albw::EnergyGauge::startIn	play_screen_gauge				
+0031C3A4	188	honest	src/work8/lead/matched_1020/0031C3A4.cpp	game-ui	callers: all 3 callers are game-ui	src/game/common/energy_gauge.cpp albw::EnergyGauge::setToLink	play_screen_gauge		layout		
 0031C460	4	honest	src/work8/audit_reloc/fix/src/0031C460.cpp	unknown	no evidence				free		
-0031C464	76	honest	src/work8/lead/matched_1020/0031C464.cpp	unknown	no evidence				layout		
-0031C4B0	216	unmatched		unknown	no evidence						
+0031C464	76	honest	src/work8/lead/matched_1020/0031C464.cpp	unknown	no evidence	src/game/common/energy_gauge.cpp albw::EnergyGauge::executeDownLoop	play_screen_gauge		layout		
+0031C4B0	216	unmatched		unknown	no evidence	src/game/common/energy_gauge.cpp albw::EnergyGauge::executeDownOnce	play_screen_gauge				
 0031C588	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_8		free		
 0031C58C	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_8		free		
-0031C590	84	honest	src/work8/lead/matched_1020/0031C590.cpp	unknown	no evidence				layout		
+0031C590	84	honest	src/work8/lead/matched_1020/0031C590.cpp	unknown	no evidence	src/game/common/energy_gauge.cpp albw::EnergyGauge::enterMinus	play_screen_gauge		layout		
 0031C5E4	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_8		free		
-0031C5E8	76	honest	src/work7/ds3/func_0031C5E8.cpp	unknown	no evidence				free		
-0031C634	192	unmatched		unknown	no evidence						
-0031C6F4	56	honest	src/work8/lead/matched_1020/0031C6F4_replace_q17h2.cpp	unknown	no evidence				layout		
-0031C72C	20	honest	src/work5/templater/gen/func_0031C72C.cpp	unknown	no evidence				layout		
-0031C740	20	honest	src/work5/templater/gen/func_0031C740.cpp	unknown	no evidence				layout		
-0031C754	128	honest	src/work8/lead/matched_1020/0031C754.cpp	unknown	no evidence				layout		
-0031C7D4	2208	unmatched		unknown	no evidence						
+0031C5E8	76	honest	src/work7/ds3/func_0031C5E8.cpp	unknown	no evidence	src/game/common/energy_gauge.cpp albw::EnergyGauge::enterDownLoop	play_screen_gauge		free		
+0031C634	192	unmatched		unknown	no evidence	src/game/common/energy_gauge.cpp albw::EnergyGauge::enterDownOnce	play_screen_gauge				
+0031C6F4	56	honest	src/work8/lead/matched_1020/0031C6F4_replace_q17h2.cpp	unknown	no evidence	src/game/common/energy_gauge.cpp albw::EnergyGauge::eventsStepped	play_screen_gauge		layout		
+0031C72C	20	honest	src/work5/templater/gen/func_0031C72C.cpp	unknown	no evidence	src/game/common/energy_gauge.cpp albw::EnergyGauge::exitEventStart	play_screen_gauge		layout		
+0031C740	20	honest	src/work5/templater/gen/func_0031C740.cpp	unknown	no evidence	src/game/common/energy_gauge.cpp albw::EnergyGauge::enterEventStart	play_screen_gauge		layout		
+0031C754	128	honest	src/work8/lead/matched_1020/0031C754.cpp	unknown	no evidence	src/game/common/energy_gauge.cpp albw::EnergyGauge::executePlus	play_screen_gauge		layout		
+0031C7D4	2208	unmatched		unknown	no evidence	src/game/common/energy_gauge.cpp albw::EnergyGauge::EnergyGauge	play_screen_gauge				
 0031D074	32	honest	src/work7/gpt17/func_0031D074.cpp	unknown	no evidence				layout		
 0031D094	240	unmatched		unknown	no evidence						
 0031D184	44	honest	src/work7/gpt25/best/func_0031D184_nw.cpp	unknown	no evidence				free		
@@ -13623,7 +13623,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004057DC	52	honest	src/work7/gpt27/func_004057DC.cpp	unknown	no evidence				free		
 00405810	256	honest	src/work8/lead/matched_1020/00405810_replace_drafter_1211.cpp	unknown	no evidence	src/game/layout/text_box.cpp nw::lyt::TextBox::updateCommands	startup_text_box		layout		
 00405910	136	unmatched		unknown	no evidence	src/game/layout/text_box.cpp nw::lyt::TextBox::initMembers	startup_text_box				
-00405998	172	unmatched		unknown	no evidence						
+00405998	172	unmatched		unknown	no evidence	src/game/layout/text_box.cpp nw::lyt::TextBox::setText	play_screen_prompt				
 00405A44	156	unmatched		unknown	no evidence	src/game/layout/text_box.cpp nw::lyt::TextBox::setString	startup_text_box				
 00405AE0	1036	unmatched		unknown	no evidence	src/game/layout/text_box.cpp nw::lyt::TextBox::TextBox	startup_text_box				
 00405EEC	24	honest	src/work7/gpt19/func_00405EEC.cpp	unknown	no evidence	src/game/layout/drawer.cpp Bounding::accept	startup_layout_draw		layout		
@@ -17325,7 +17325,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004CD6A4	72	honest	src/work7/ds6/func_004CD6A4.cpp	unknown	no evidence	src/game/common/world_step.cpp albw::Object0070B728::endOrWithdraw	play_screen_steps		layout		
 004CD6EC	220	unmatched		unknown	no evidence	src/game/common/world_start.cpp albw::Object0070B728::createInstance	world_start				
 004CD7C8	176	unmatched		unknown	no evidence	src/game/common/world_start.cpp albw::Object0070B728::listen	world_start				
-004CD878	68	honest	src/work8/nm3/vA.cpp	unknown	no evidence				layout		
+004CD878	68	honest	src/work8/nm3/vA.cpp	unknown	no evidence	src/game/common/world_start.cpp albw::Object0070B728::unlisten	play_screen_gauge		layout		
 004CD8BC	164	unmatched		unknown	no evidence	src/game/common/world_start.cpp albw::Object0070B728::deleteSingleton_	world_start				
 004CD960	176	honest	src/work8/lead/matched_1020/004CD960.cpp	unknown	no evidence	src/game/common/world_step.cpp albw::Object0070B728::startNext	world_events		layout		
 004CDA10	52	unmatched		unknown	no evidence						
@@ -19604,8 +19604,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0054603C	260	honest	src/work7/ds7/chain3base.cpp	unknown	no evidence				layout		
 00546140	260	honest	src/work7/ds7/chain3base.cpp	unknown	no evidence				layout		
 00546244	20	honest	src/work7/gpt21/func_00546244.cpp	unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070FB60::tellCamera	play_camera		layout		
-00546258	12	honest	src/work8/auto/var/v_00546258_from_0053ED30.cpp	game-ui	callers: all 2 callers are game-ui				layout		00546264
-00546264	72	honest	src/work8/lead/matched_1020/00546264_replace_searcher.cpp	unknown	no evidence				free		
+00546258	12	honest	src/work8/auto/var/v_00546258_from_0053ED30.cpp	game-ui	callers: all 2 callers are game-ui	src/game/common/energy_gauge.cpp albw::Object0070FB60::energy	play_screen_gauge		layout		00546264
+00546264	72	honest	src/work8/lead/matched_1020/00546264_replace_searcher.cpp	unknown	no evidence	src/game/common/energy_gauge.cpp albw::Object0070FB60::energy	play_screen_gauge		free		
 005462AC	32	honest	src/work7/gpt21/func_005462AC.cpp	unknown	no evidence	src/game/player/player_buttons.cpp albw::player::item2Ready	link_buttons_gauge		free		
 005462CC	32	honest	src/work7/gpt21/func_005462CC.cpp	unknown	no evidence	src/game/player/player_buttons.cpp albw::player::item6Ready	link_buttons_gauge		free		
 005462EC	32	honest	src/work7/gpt21/func_005462EC.cpp	unknown	no evidence	src/game/player/action_wait.cpp albw::player::aboveZero	link_wait_act_button		free		
@@ -20047,7 +20047,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00556A38	12	honest	src/work5/templater/gen/func_00556A38.cpp	unknown	no evidence				layout		
 00556A44	24	honest	src/work7/gpt21/func_00556A44.cpp	unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070FB60::hasItem	startup_area_lights		layout		
 00556A5C	24	honest	src/work5/templater/gen/func_00556A5C.cpp	unknown	no evidence				layout		
-00556A74	12	honest	src/work5/templater/gen/func_00556A74.cpp	unknown	no evidence				layout		
+00556A74	12	honest	src/work5/templater/gen/func_00556A74.cpp	unknown	no evidence	src/game/common/action_prompt.cpp albw::Object0070FB60::actionKind	play_screen_prompt		layout		
 00556A80	16	honest	src/work5/templater/gen/func_00556A80.cpp	unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070FB60::tellCamera	play_camera		layout		
 00556A90	12	honest	src/work5/templater/gen/func_00556A90.cpp	unknown	no evidence				layout		
 00556A9C	12	honest	src/work5/templater/gen/func_00556A9C.cpp	unknown	no evidence				layout		
@@ -22723,7 +22723,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 005EE6B8	284	honest	src/work8/lead/matched_1020/005EE6B8_replace_pragma1126.cpp	unknown	no evidence				layout		
 005EE7D4	180	unmatched		unknown	no evidence						
 005EE888	44	honest	src/work8/lead/matched_1020/005EE888_replace_pragma1126.cpp	unknown	no evidence				free		
-005EE8B4	772	honest	src/work8/lead/matched_1020/005EE8B4_replace_pragma1126.cpp	unknown	no evidence				layout		
+005EE8B4	772	honest	src/work8/lead/matched_1020/005EE8B4_replace_pragma1126.cpp	unknown	no evidence	src/game/common/action_prompt.cpp albw::ActionPrompt::label	play_screen_prompt		layout		
 005EEBB8	44	honest	src/work8/lead/matched_1020/005EEBB8_replace_pragma1126.cpp	unknown	no evidence				free		
 005EEBE4	44	honest	src/work8/lead/matched_1020/005EEBE4_replace_pragma1126.cpp	unknown	no evidence				free		
 005EEC10	44	honest	src/work8/lead/matched_1020/005EEC10_replace_pragma1126.cpp	unknown	no evidence				free		

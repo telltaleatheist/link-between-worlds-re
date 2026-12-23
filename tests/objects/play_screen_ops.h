@@ -11,6 +11,9 @@
 #include "first_ops.h"
 #include "game/common/object_00709df8.h"
 #include "game/common/play_screen.h"
+#include "game/layout/text_box.h"
+#include "game/player/player_parts.h"
+#include "game/player/state_machine.h"
 #include "game/layout/draw.h"
 #include "game/layout/pane_walk.h"
 #include "game/player/player.h"
@@ -24,7 +27,6 @@ using h_ops::hx;
 using albw::PlayScreen;
 
 inline PlayScreen* gScreen = nullptr;
-inline albw::LayoutHolder* gMaking = nullptr;   // the screen's layout, from its first call for a gauge on
 inline std::string gLog;
 inline albw::player::Player& gPlayer = *::new albw::player::Player;   // never taken out: his end tells the sound system
 inline albw::Object0070FB60 gLink;
@@ -37,11 +39,6 @@ struct Noter : sead::IDelegate {
 };
 inline Noter gNoter;
 
-inline void note(uint32_t at, std::initializer_list<uint32_t> args) {
-    gLog += ";" + hx(at);
-    for (uint32_t a : args)
-        gLog += "," + hx(a);
-}
 inline uint32_t crc(const std::string& s) { return window_ops::crc(s.data(), s.size()); }
 inline uint32_t bits(float v) { return albw_f32_bits(v); }
 
@@ -55,31 +52,15 @@ inline uint32_t which(const albw::EnergyGauge* g) {
     return 9;
 }
 
-inline void answers(bool on) {
-    static const albw::PlayScreenParts stops = albw::gPlayScreenParts;
-    albw::gPlayScreenParts = stops;
-    if (!on)
-        return;
-    albw::PlayScreenParts& p = albw::gPlayScreenParts;
-    p.makeGauge = [](albw::LayoutHolder* screen, const sead::SafeString& name) -> albw::EnergyGauge* {
-        void* const block = sead::allocFromCurrentHeap(albw::EnergyGauge::k3dsSize, sizeof(albw::EnergyGauge));
-        if (!block)
-            return nullptr;
-        gMaking = gMaking ? gMaking : screen;
-        note(0x0031C7D4, {screen == gMaking, window_ops::crc(name.cstr(), std::strlen(name.cstr()))});
-        return new (block) albw::EnergyGauge(sead::Heap::address3ds(block));
-    };
-    p.makePrompt = [](albw::LayoutHolder* screen, const sead::SafeString& name) -> albw::ActionPrompt* {
-        void* const block = sead::allocFromCurrentHeap(albw::ActionPrompt::k3dsSize, sizeof(albw::ActionPrompt));
-        if (!block)
-            return nullptr;
-        note(0x00199554, {screen == gMaking, window_ops::crc(name.cstr(), std::strlen(name.cstr()))});
-        return new (block) albw::ActionPrompt();
-    };
-    p.showGauge = [](albw::EnergyGauge* g, bool on_) { note(0x0031C064, {gScreen ? which(g) : g != nullptr, on_}); };
-    p.setGauge = [](albw::EnergyGauge* g) { note(0x0031C3A4, {which(g)}); };
-    p.asidePrompt = [](albw::ActionPrompt* q) { note(0x00199500, {q == gScreen->prompt}); };
-    p.backPrompt = [](albw::ActionPrompt* q) { note(0x001994AC, {q == gScreen->prompt}); };
+inline int gPicked = 9;
+alignas(albw::player::StateMachine) inline unsigned char gMachine[sizeof(albw::player::StateMachine)];
+alignas(albw::player::PlayerPart5F8) inline unsigned char gPart[sizeof(albw::player::PlayerPart5F8)];
+inline albw::player::StateMachine& machine() { return *reinterpret_cast<albw::player::StateMachine*>(gMachine); }
+inline albw::player::PlayerPart5F8& part() { return *reinterpret_cast<albw::player::PlayerPart5F8*>(gPart); }
+inline albw::EnergyGauge* gauge() {
+    if (gPicked != 9)
+        return gaugeAt(gPicked);
+    return gScreen->gauge ? gScreen->gauge : gaugeAt(0);
 }
 
 inline std::string node(const albw::UiNode& n) {
@@ -151,6 +132,49 @@ inline std::string bytesOf(const void* at, size_t n) {
     return out;
 }
 
+inline std::string layoutCrc(const albw::LayoutHolder* h) {
+    if (!h || !h->layout->rootPane)
+        return "";
+    std::string own;
+    anim_ops::layoutState(own, *h->layout);
+    return "," + hx(crc(own));
+}
+template <class M>
+std::string machineState(const M& m) {
+    return "," + hx(m.count) + "," + hx(uint8_t(m.current)) + "," + hx(uint8_t(m.previous));
+}
+inline std::string gaugeState(const albw::EnergyGauge& g) {
+    std::string out = ";g" + node(g);
+    for (const albw::LayoutPlay* p : {&g.comeIn, &g.bar, &g.follow, &g.colorLoop, &g.loop, &g.color, &g.action, &g.caution, &g.warn})
+        out += play(*p, g.m1C);
+    for (uint32_t v : {bits(g.now), bits(g.before), uint32_t(g.follows), uint32_t(g.cautioning), uint32_t(g.powersUp), uint32_t(g.wait), bits(g.frames)})
+        out += "," + hx(v);
+    out += machineState(g.machine) + "," + hx(g.listener.connected);
+    out += "," + hx(g.m10 == gScreen) + anims(g.m1C) + layoutCrc(g.m1C);
+    if (const albw::Object0070B728* const e = albw::Object0070B728::sInstance)
+        out += "," + hx(e->m44 == &g.event) + "," + hx(g.event.waits()) + "," + hx(uint32_t(e->changed.slots.size()));
+    return out;
+}
+inline std::string promptState(const albw::ActionPrompt& p) {
+    std::string out = ";p" + node(p) + "," + hx(p.kind) + "," + hx(p.flags) + machineState(p.machine);
+    for (const albw::LayoutPlay* a : {&p.invalid, &p.waits, &p.change, &p.position})
+        out += play(*a, p.m1C);
+    out += anims(p.m1C) + layoutCrc(p.m1C);
+    const nw::lyt::TextBox* const t = p.text;
+    if (!t)
+        return out + ",-";
+    if (t->material) {
+        std::string own;
+        anim_ops::materialState(own, *t->material);
+        out += "," + hx(crc(own));
+    }
+    out += "," + hx(t->bufferLength) + "," + hx(t->textLength) + "," + hx(t->bits) + "," + hx(bits(t->fontSize[0])) + "." + hx(bits(t->fontSize[1])) + ",";
+    out += t->text ? bytesOf(t->text, 2 * std::min<size_t>(t->textLength + 1u, t->bufferLength)) : "-";
+    if (t->dispBuffer)
+        out += "," + hx(t->dispBuffer->drawn);
+    return out;
+}
+
 inline std::string state(bool whole) {
     if (!gScreen)
         return ";none";
@@ -171,21 +195,10 @@ inline std::string state(bool whole) {
         out += "," + hx(v);
     out += anims(main) + "," + hx(order(s.position));
     for (int i = 0; i < 2; ++i)
-        if (const albw::EnergyGauge* const g = gaugeAt(i)) {
-            out += ";g" + node(*g) + play(g->comeIn, g->m1C) + play(g->color, g->m1C) + play(g->action, g->m1C);
-            for (uint32_t v : {uint32_t(uint8_t(g->state50)), uint32_t(g->follows), uint32_t(g->powersUp), uint32_t(g->m10 == &s)})
-                out += "," + hx(v);
-            out += anims(g->m1C);
-            if (g->m1C) {
-                std::string own;
-                anim_ops::layoutState(own, *g->m1C->layout);
-                out += "," + hx(crc(own));
-            }
-            if (const albw::Object0070B728* const e = albw::Object0070B728::sInstance)
-                out += "," + hx(e->m44 == &g->event) + "," + hx(g->event.waits());
-        }
+        if (const albw::EnergyGauge* const g = gaugeAt(i))
+            out += gaugeState(*g);
     if (s.prompt)
-        out += ";p" + node(*s.prompt) + "," + hx(s.prompt->flags);
+        out += promptState(*s.prompt);
     for (const albw::SmallKey* k : s.keys)
         if (k)
             out += ";k" + node(*k) + play(k->inOut, k->m1C) + play(k->look, k->m1C) + "," + hx(k->kind) + "," + hx(order(k->part)) + "," + hx(order(k->row)) + anims(k->m1C);
@@ -351,9 +364,7 @@ inline bool op(const std::string& op_, const std::vector<std::string>& w, sead::
     answer = "-";
     sead::ScopedCurrentHeapSetter current(heap);
 
-    if (verb == "answers") {
-        answers(x(1));
-    } else if (verb == "names") {   // ours are made as they are used
+    if (verb == "names") {   // ours are made as they are used
     } else if (verb == "link") {
         using Link = albw::Object0070FB60;
         Link::sInstance = what == "none" ? nullptr : &gLink;
@@ -366,6 +377,11 @@ inline bool op(const std::string& op_, const std::vector<std::string>& w, sead::
         gPlayer.part40C.m25 = uint8_t(x(3));
         gPlayer.part40C.m24 = uint8_t(x(4));
         gPlayer.part40C.m28[0x26] = int32_t(x(5));
+        std::memset(gMachine, 0, sizeof gMachine);
+        std::memset(gPart, 0, sizeof gPart);
+        gLink.m14 = &machine();
+        gPlayer.m5F8 = &part();
+        part().m10 = 600.0f;
     } else if (verb == "events") {
         if (w.size() < 2)
             albw::Object0070B728::createInstance(nullptr);
@@ -387,12 +403,37 @@ inline bool op(const std::string& op_, const std::vector<std::string>& w, sead::
             gRoom.room.kind = int8_t(x(1));
             gRoom.room.number = int32_t(x(2));
         }
-    } else if (verb == "gauge") {
-        albw::EnergyGauge& g = *gaugeAt(int(x(1)));
-        g.m1C = g.comeIn.layout = anim_ops::gHolders.at(x(2) - 1);
-        g.comeIn.index = 0;
-    } else if (verb == "stand") {
-        gaugeAt(int(x(1)))->state50 = int8_t(x(2));
+    } else if (verb == "energy") {
+        part().m10 = f(1);
+        part().m38 = uint8_t(x(2));
+    } else if (verb == "can") {
+        machine().m20 = uint8_t(x(1));
+    } else if (verb == "pick") {
+        gPicked = int(x(1));
+    } else if (verb == "gput") {
+        albw::EnergyGauge& g = *gauge();
+        if (what == "now") g.now = f(2);
+        else if (what == "before") g.before = f(2);
+        else if (what == "follows") g.follows = uint8_t(x(2));
+        else if (what == "cautioning") g.cautioning = uint8_t(x(2));
+        else if (what == "powers") g.powersUp = uint8_t(x(2));
+        else if (what == "wait") g.wait = int32_t(x(2));
+        else if (what == "frames") g.frames = f(2);
+        else if (what == "state") g.machine.current = int8_t(x(2));
+        else unknown(what);
+    } else if (verb == "pput") {
+        albw::ActionPrompt& p = *s->prompt;
+        if (what == "kind") p.kind = uint8_t(x(2));
+        else if (what == "flags") p.flags = uint8_t(x(2));
+        else if (what == "change") p.change.index = int16_t(x(2));
+        else if (what == "state") p.machine.current = int8_t(x(2));
+        else unknown(what);
+    } else if (verb == "ganim" || verb == "panim") {
+        albw::LayoutAnim& a = (verb == "ganim" ? gauge()->m1C : s->prompt->m1C)->anims[x(1)];
+        if (x(2) == 0x35)
+            a.playing = uint8_t(x(3));
+        else
+            (x(2) == 0x14 ? a.frame : x(2) == 0x1C ? a.speed : a.frames) = f(3);
     } else if (verb == "put") {
         const auto set = [&](const char* name, auto& field) {
             if (what == name)
@@ -436,6 +477,16 @@ inline bool op(const std::string& op_, const std::vector<std::string>& w, sead::
         else if (what == "under") h->m10 = nullptr;
         else if (what == "moves") h->move.layout = nullptr;
         else if (what == "flash") s->flashes[x(2)].m1C = nullptr;
+        else if (what == "text") s->prompt->text = nullptr;
+        else if (what == "tauto") static_cast<nw::lyt::GameTextBox*>(s->prompt->text)->tags.m34 = 0;
+        else if (what == "ttext") s->prompt->text->text = nullptr;
+        else if (what == "tfont") s->prompt->text->font = nullptr;
+        else if (what == "troom") s->prompt->text->bufferLength = 0;
+        else if (what == "machine") gLink.m14 = nullptr;
+        else if (what == "part") gPlayer.m5F8 = nullptr;
+        else if (what == "gholder") gauge()->m1C = nullptr;
+        else if (what == "groot") gauge()->m1C->layout->rootPane = nullptr;
+        else if (what == "gbar") gauge()->m1C->anims[1].anim = nullptr;
         else if (what == "root") (w.at(2) == "still" ? still(x(3))->m1C : w[2] == "fill" ? h->filling->m1C : s->flashes[x(2)].m1C)->layout->rootPane = nullptr;
         else if (what == "holder") still(x(2))->m1C = nullptr;
         else unknown(what);
@@ -443,21 +494,69 @@ inline bool op(const std::string& op_, const std::vector<std::string>& w, sead::
         first_ops::gStopState = tm;
         if (verb == "event") {
             albw::Object0070B728& e = *albw::Object0070B728::sInstance;
-            if (what == "ask") {
+            if (what == "on") {
                 e.m10 = 1;
-                answer = hx(e.ask(&s->gauge->event));
+            } else if (what == "ask") {
+                e.m10 = 1;
+                answer = hx(e.ask(&gauge()->event));
             } else if (what == "run") {
-                e.m44 = &s->gauge->event;
+                e.m44 = &gauge()->event;
             } else if (what == "note") {
-                s->gauge->event.onEnd = &gNoter;
+                gauge()->event.onEnd = &gNoter;
             } else if (what == "endnone") {
                 answer = hx(e.endOrWithdraw(nullptr));
             } else {
                 unknown(what);
             }
+        } else if (verb == "g") {
+            albw::EnergyGauge& g = *gauge();
+            if (what == "show") g.show(x(2) != 0);
+            else if (what == "set") g.setToLink();
+            else if (what == "in") g.startIn();
+            else if (what == "frame") g.shown();
+            else if (what == "to") g.machine.changeState(int8_t(x(2)));
+            else if (what == "told") g.eventsStepped(nullptr);
+            else if (what == "enter0") g.enterPlus();
+            else if (what == "exec0") g.executePlus();
+            else if (what == "enter1") g.enterDownLoop();
+            else if (what == "exec1") g.executeDownLoop();
+            else if (what == "enter2") g.enterDownOnce();
+            else if (what == "exec2") g.executeDownOnce();
+            else if (what == "enter3") g.enterMinus();
+            else if (what == "exec3") g.executeMinus();
+            else if (what == "enter4") g.enterEventStart();
+            else if (what == "exec4") g.executeEventStart();
+            else if (what == "exit4") g.exitEventStart(int32_t(x(2)));
+            else if (what == "exec5") g.executeMaskWait();
+            else unknown(what);
+            say(0);
+        } else if (verb == "p") {
+            albw::ActionPrompt& p = *s->prompt;
+            if (what == "in") p.startIn();
+            else if (what == "frame") p.shown();
+            else if (what == "aside") p.aside();
+            else if (what == "back") p.back();
+            else if (what == "word") p.showWord();
+            else if (what == "to") p.machine.changeState(int8_t(x(2)));
+            else if (what == "enter0") p.enterInvalid();
+            else if (what == "exec0") p.executeInvalid();
+            else if (what == "enter1") p.enterValidate();
+            else if (what == "exec1") p.executeValidate();
+            else if (what == "enter2") p.enterValid();
+            else if (what == "exec2") p.executeValid();
+            else if (what == "enter3") p.enterInvalidate();
+            else if (what == "exec3") p.executeInvalidate();
+            else unknown(what);
+            say(0);
+        } else if (verb == "tb") {
+            static uint16_t chars[0x41];
+            std::memset(chars, 0, sizeof chars);
+            for (size_t i = 2; i < w.size() && i < 0x42; ++i)
+                chars[i - 2] = uint16_t(x(i));
+            s->prompt->text->setText(chars, 0, chars + 0x41);
+            say(0);
         } else if (verb == "make") {
             void* const block = sead::allocFromCurrentHeap(PlayScreen::k3dsSize, sizeof(PlayScreen));
-            gMaking = nullptr;
             gScreen = new (block) PlayScreen(sead::Heap::address3ds(block));
             say(0, true);
         } else if (verb == "see") {
@@ -601,7 +700,12 @@ inline bool op(const std::string& op_, const std::vector<std::string>& w, sead::
             say(0);
         } else if (verb == "quiet") {   // 0x00352210 returns at once
             static albw::StateTimeline quiet;
-            h->filling->heartState.timeline = &quiet;
+            if (what == "g")
+                gauge()->machine.timeline = &quiet;
+            else if (what == "p")
+                s->prompt->machine.timeline = &quiet;
+            else
+                h->filling->heartState.timeline = &quiet;
         } else {
             unknown(verb);
         }

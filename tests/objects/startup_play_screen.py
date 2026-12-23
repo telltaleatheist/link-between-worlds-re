@@ -1,17 +1,22 @@
 """The play screen (src/game/common/play_screen.h, heart_row.h; docs/game-menus.md, "The play screen"): the original's side of
 tests/objects/play_screen_ops.h. 'rpl' and a verb; numbers are hex, floats their bits.
 
-  answers v            the functions of the gauge and the A button's prompt that have no port answered with a note (1), or stops (0).
-                       Their two constructors make a plain node (0x00232540), the gauge its event too, with no layout
-  names                the static initializer of the filling heart's animations' names (0x005B90D8), as the 3DS runs it before main
+  names                the static initializers of the filling heart's animations' names (0x005B90D8) and of the words of the A button
+                       (0x005EE8B4), as the 3DS runs them before main
   link l m f o e       Link's Player with that life, most life, first keys, other keys and larger gauge; none; nobody: no Player
   events [v]           the events' object made, or its flag of the gauge set to v; none
   guide s n            the interface's object, its item guide with that state and next; bare: with none; none
   room k n             the room Link is in; none
   make                 the screen's constructor (+0x16C, which it doesn't write, set to 0 after it)
-  gauge i h            gauge i given the holder h of 'ranim' (number from 1), its animation 0 its way in
-  stand i s            gauge i's machine said to be in state s
-  event how            the gauge that is in: its event asked for (ask), made the one that runs (run), its end noted (note)
+  energy v [b]         Link's energy (the part at his +0x5F8: its +0x10 the float v, its +0x38 b); 600 and 0 after 'link'
+  can k                what Link can do where he stands (his state machine's +0x20); 0 after 'link'
+  g what [n]           on the gauge that is in (the first with none in, or the one of 'pick'): one of GAUGE
+  pick i               'g' and 'gput' go to gauge i from now on (9: the one in again)
+  p what [n]           one of PROMPT on the prompt
+  tb n c...            slot +0x5C of the prompt's text box with n characters and a 0 after them
+  gput name v, pput name v     a field of the gauge's (GFIELDS), of the prompt's (PFIELDS)
+  ganim i at v, panim i at v   'anim' on the gauge's layout, on the prompt's
+  event how            the events taking any (on); the gauge of 'g': its event asked for (ask), made the one that runs (run), its end noted (note)
   do name [a]          one of DO
   row name [a b c]     one of ROW, on the row of hearts
   fill name [a b c]    one of FILL, on the heart that fills
@@ -23,7 +28,7 @@ tests/objects/play_screen_ops.h. 'rpl' and a verb; numbers are hex, floats their
   bare i               the same on heart i's part, said to have no children
   still i v            0x004A523C on still heart i: its root pane shown or hidden
   beat v               0x00231488 on the filling heart's beat: its speed
-  quiet                the filling heart's machine given a logger with nothing to tell
+  quiet [g|p]          the filling heart's machine (the gauge's, the prompt's) given a logger with nothing to tell
   lose what [i]        a pointer taken away: LOSE
   put name v           a field set: FIELDS
   anim i at v          the screen's animation i: its word at that offset (14 its frame, 1c its speed, 20 its frame count) or byte (35 it plays)
@@ -61,9 +66,19 @@ UI_OBJECT = 0x0070B800
 LINK_PTR, UI_PTR, EVENTS_PTR, ROOM_PTR, ROOM = 0x0070FB60, 0x007142C8, 0x0070B728, 0x00709DF8, AT + 0x1300
 NEW, MAKE_NODE, MAKE_EVENT, MAKE_EVENTS, SET_FLAG, FREE_SIZE = 0x0010BAB4, 0x00232540, 0x00502768, 0x004CD6EC, 0x004CDF40, 0x00580270
 MAKE, SIZE, NAMES, GAUGE_FLAG = 0x00440404, 0x180, 0x005B90D8, 0xEC
-GAUGE, PROMPT, SHOW, SET, ASIDE, BACK = 0x0031C7D4, 0x00199554, 0x0031C064, 0x0031C3A4, 0x00199500, 0x001994AC
-NOT_PORTED = [GAUGE, PROMPT, SHOW, SET, ASIDE, BACK]
-NODE_MADE, EVENT_MADE, ENDED = TRAPS, TRAPS + 0x10, TRAPS + 0x20
+WORDS = 0x005EE8B4
+ENDED = TRAPS
+MACHINE, ENERGY, TEXT = AT + 0xA00, AT + 0xB00, AT + 0x1800   # Link's state machine, the part with his energy, and a text of 'tb'
+# 'g' and 'p': a function, a slot, or a state asked for
+GAUGE = {'show': 0x0031C064, 'set': 0x0031C3A4, 'in': 'slot 14', 'frame': 'slot 28', 'to': 0x006653E8, 'told': 0x0031C6F4,
+         'enter0': 0x0031C588, 'exec0': 0x0031C754, 'enter1': 0x0031C5E8, 'exec1': 0x0031C464, 'enter2': 0x0031C634, 'exec2': 0x0031C4B0,
+         'enter3': 0x0031C590, 'exec3': 0x0031C0B8, 'enter4': 0x0031C740, 'exec4': 0x0031C5E4, 'exit4': 0x0031C72C, 'exec5': 0x0031C58C}
+PROMPT = {'in': 'slot 14', 'frame': 'slot 28', 'aside': 0x00199500, 'back': 0x001994AC, 'word': 0x0019929C, 'to': 0x00659E20,
+          'enter0': 0x00199434, 'exec0': 0x00199260, 'enter1': 0x00199438, 'exec1': 0x001993BC, 'enter2': 0x001993E4, 'exec2': 0x00199088,
+          'enter3': 0x00199488, 'exec3': 0x0019940C}
+GFIELDS = {'now': (0xE0, 4), 'before': (0xE4, 4), 'follows': (0xE8, 1), 'cautioning': (0xE9, 1), 'powers': (0xEA, 1), 'wait': (0xEC, 4),
+           'frames': (0xF0, 4), 'state': (0x54, 1)}
+PFIELDS = {'kind': (0x78, 1), 'flags': (0x79, 1), 'change': (0x5E, 2), 'state': (0x24, 1)}
 GAME_PARTS, PICTURE = 0x006D77FC, 0x006F00EC   # the vtables of the game's own part and of a picture
 BUDGET = 60_000_000
 # What is called on the screen: a slot of its own, or a function
@@ -89,7 +104,7 @@ FIELDS = {'flags': ('S', 0x177, 1), 'power': ('S', 0x17C, 1), 'other': ('S', 0x1
 class PlayScreenOps:
     def __init__(self, render):
         self.r, self.o = render, render.orig
-        self.screen, self.log, self.hooked, self.back, self.lent = 0, '', False, 0, {}
+        self.screen, self.log, self.hooked, self.picked = 0, '', False, 9
 
     def _b(self, a):
         return self.o.o.read(a, 1)[0]
@@ -100,65 +115,32 @@ class PlayScreenOps:
     def note(self, at, *args):
         self.log += ';%x' % at + ''.join(',%x' % (int(a) & 0xFFFFFFFF) for a in args)
 
-    # --- the functions with no port ---
     def _which(self, g):
         u = self.o.u32
         return next((i for i in range(2) if self.screen and g and u(self.screen + 0x164 + 4 * i) == g), 9)
 
-    def _answer(self, uc, pc, size, user):
-        from unicorn import arm_const as A
-        o = self.o
-        if pc in NOT_PORTED and pc not in o.until:
-            return
-        r = [uc.reg_read(getattr(A, 'UC_ARM_REG_R%d' % i)) for i in range(3)]
-        to = uc.reg_read(A.UC_ARM_REG_LR)
-        if pc in (GAUGE, PROMPT):
-            name = bytes(o.o.read(o.u32(r[2] + 4), 0x20)).split(b'\0')[0]
-            self.note(pc, r[1] == o.u32(self.making + 0x1C), zlib.crc32(name))
-            self.back = to, r[0], pc
-            uc.reg_write(A.UC_ARM_REG_LR, NODE_MADE)
-            uc.reg_write(A.UC_ARM_REG_PC, MAKE_NODE)
-            return
-        if pc == NODE_MADE:
-            to, n, kind = self.back
-            if kind == GAUGE:
-                o.o.write(n + 0x20, bytes(0x110))
-                self._byte(n + 0x54, 0xFF)
-                for at in (0x74, 0xB0, 0xBC):
-                    o.put(n + at, 0xFFFF0000)
-                for i, v in enumerate((n + 0x20, 0, 0, 1)):
-                    uc.reg_write(getattr(A, 'UC_ARM_REG_R%d' % i), v)
-                uc.reg_write(A.UC_ARM_REG_LR, EVENT_MADE)
-                uc.reg_write(A.UC_ARM_REG_PC, MAKE_EVENT)
-                return
-            o.o.write(n + 0x20, bytes(0x5C))
-            uc.reg_write(A.UC_ARM_REG_R0, n)
-        elif pc == EVENT_MADE:
-            to, n, _ = self.back
-            uc.reg_write(A.UC_ARM_REG_R0, n)
-        elif pc == ENDED:
-            self.note(1)
-        elif pc == SHOW:
-            self.note(pc, self._which(r[0]) if self.screen else r[0] != 0, r[1] & 0xFF)
-        elif pc == SET:
-            self.note(pc, self._which(r[0]))
-        else:
-            self.note(pc, r[0] == o.u32(self.screen + 0x170))
-        uc.reg_write(A.UC_ARM_REG_PC, to)
+    def _gauge(self):
+        u, s = self.o.u32, self.screen
+        if self.picked != 9:
+            return u(s + 0x164 + 4 * self.picked)
+        return u(s + 0x16C) or u(s + 0x164)
 
-    def _answers(self, on):
+    def _noted(self, uc, pc, size, user):
+        from unicorn import arm_const as A
+        self.note(1)
+        uc.reg_write(A.UC_ARM_REG_PC, uc.reg_read(A.UC_ARM_REG_LR))
+
+    def _hook(self):
+        """What the events call as one ends notes itself."""
         from unicorn import UC_HOOK_CODE
         o = self.o
-        for a in NOT_PORTED:
-            (o.until.add if on else o.until.discard)(a)
-        if not self.hooked:
-            self.hooked = True
-            for a in (NODE_MADE, EVENT_MADE, ENDED):
-                o.put(a, 0xE12FFF1E)
-                o.until.add(a)
-            o.put(NOTER, NOTER + 8), o.put(NOTER + 8, ENDED)
-            for a in NOT_PORTED + [NODE_MADE, EVENT_MADE, ENDED]:
-                o.uc.hook_add(UC_HOOK_CODE, self._answer, None, a, a)
+        if self.hooked:
+            return
+        self.hooked = True
+        o.put(ENDED, 0xE12FFF1E)
+        o.until.add(ENDED)
+        o.put(NOTER, NOTER + 8), o.put(NOTER + 8, ENDED)
+        o.uc.hook_add(UC_HOOK_CODE, self._noted, None, ENDED, ENDED)
 
     # --- where all stands ---
     def _node(self, n):
@@ -210,21 +192,10 @@ class PlayScreenOps:
         for i in range(2):
             g = u(s + 0x164 + 4 * i) if i < u(s + 0x158) else 0
             if g:
-                covered.append((g, g + 0x130))
-                h = u(g + 0x1C)
-                out += ';g' + self._node(g) + ''.join(self._play(g + at, h) for at in (0x74, 0xB0, 0xBC)) + ',%x,%x,%x' % tuple(self._b(g + a) for a in (0x54, 0xE8, 0xEA))
-                out += ',%x' % (u(g + 0x10) == s) + self._anims(h, covered)
-                if h:
-                    out += ',%x' % zlib.crc32(self.r.anim._layout(u(h), covered).encode())
-                    covered += [(p, p + 0xB0) for p in self.r._panes(u(h))]
-                events = u(EVENTS_PTR)
-                if events:
-                    out += ',%x,%x' % (u(events + 0x44) == g + 0x20, any(u(g + 0x20 + a) for a in (0x20, 0x24, 0x28, 0x2C)))
-                    covered.append((events, events + 0xCC))
+                out += self._gaugeState(g, covered)
         p = u(s + 0x170)
         if p:
-            covered.append((p, p + 0x7C))
-            out += ';p' + self._node(p) + ',%x' % self._b(p + 0x79)
+            out += self._promptState(p, covered)
         for i in range(5):
             k = u(s + 0xFC + 4 * i)
             if k:
@@ -273,6 +244,58 @@ class PlayScreenOps:
             out += ';r' + ''.join(',%x' % u(ring + 0x68 + 4 * i) for i in range(4))
             covered.append((ring, ring + 0x88))
         return out, covered
+
+    def _layout(self, h, covered):
+        u = self.o.u32
+        if not h or not u(u(h) + 0x10):
+            return ''
+        covered += [(p, p + 0xB0) for p in self.r._panes(u(h))]
+        return ',%x' % zlib.crc32(self.r.anim._layout(u(h), covered).encode())
+
+    def _machine(self, m, covered):
+        u = self.o.u32
+        states = self._b(m + 6)
+        for at, n in ((u(m + 0x18), 16 * states), (u(m + 0x20), 8 * states), (u(m + 0xC), 0x24 * u(m + 8))):
+            covered.append((at, at + n))
+        return ',%x,%x,%x' % (u(m), self._b(m + 4), self._b(m + 5))
+
+    def _gaugeState(self, g, covered):
+        o, u = self.o, self.o.u32
+        covered.append((g, g + 0x130))
+        h = u(g + 0x1C)
+        out = ';g' + self._node(g) + ''.join(self._play(g + at, h) for at in range(0x74, 0xE0, 0xC))
+        out += ',%x,%x,%x,%x,%x,%x,%x' % (u(g + 0xE0), u(g + 0xE4), self._b(g + 0xE8), self._b(g + 0xE9), self._b(g + 0xEA), u(g + 0xEC), u(g + 0xF0))
+        out += self._machine(g + 0x50, covered) + ',%x' % self._b(g + 0xF4 + 0x38)
+        out += ',%x' % (u(g + 0x10) == self.screen) + self._anims(h, covered) + self._layout(h, covered)
+        events = u(EVENTS_PTR)
+        if events:
+            out += ',%x,%x,%x' % (u(events + 0x44) == g + 0x20, any(u(g + 0x20 + a) for a in (0x20, 0x24, 0x28, 0x2C)), u(events + 0x40))
+            covered.append((events, events + 0xCC))
+        return out
+
+    def _promptState(self, p, covered):
+        o, u = self.o, self.o.u32
+        covered.append((p, p + 0x7C))
+        h = u(p + 0x1C)
+        out = ';p' + self._node(p) + ',%x,%x' % (self._b(p + 0x78), self._b(p + 0x79)) + self._machine(p + 0x20, covered)
+        out += ''.join(self._play(p + at, h) for at in range(0x44, 0x74, 0xC)) + self._anims(h, covered) + self._layout(h, covered)
+        t = u(p + 0x74)
+        if not t:
+            return out + ',-'
+        covered.append((t, t + 0x14C))
+        if u(t + 0xF8):   # its material, which the prompt's animations move
+            out += ',%x' % zlib.crc32(self.r.anim._materials(u(t + 0xF8), covered).encode())
+        room, length, text = o.o.read(t + 0xCC, 2), o.o.read(t + 0xCE, 2), u(t + 0xA4)
+        room, length = struct.unpack('<H', room)[0], struct.unpack('<H', length)[0]
+        if text:
+            covered.append((text, text + 2 * room))
+        out += ',%x,%x,%x' % (room, length, self._b(t + 0xF4)) + ',%x.%x' % (u(t + 0xB8), u(t + 0xBC))
+        out += ',' + (o.o.read(text, 2 * min(length + 1, room)).hex() if text else '-')
+        buffer = u(t + 0xFC)
+        if buffer:
+            covered.append((buffer, buffer + 8))
+            out += ',%x' % self._b(buffer + 6)
+        return out
 
     # --- the work ---
     def call(self, at, args, floats=()):
@@ -342,11 +365,10 @@ class PlayScreenOps:
             heap = '%x' % o.call(FREE_SIZE, [self.r.heap])
             return '%x' % (v or 0) + self.log + text + ';' + heap
 
-        if verb == 'answers':
-            self._answers(x(1))
-            return '-'
         if verb == 'names':
+            self._hook()
             o.call(NAMES, [])
+            o.call(WORDS, [])
             return '-'
         if verb == 'link':
             o.o.write(LINK, bytes(0xC00))
@@ -359,6 +381,10 @@ class PlayScreenOps:
                 o.o.write(PLAYER + 0x598, bytes([x(1), x(2)]))
                 o.o.write(PLAYER + 0x430, bytes([x(4), x(3)]))
                 o.put(PLAYER + 0x434 + 4 * 0x26, x(5))
+                o.o.write(MACHINE, bytes(0x100)), o.o.write(ENERGY, bytes(0x3C))
+                o.put(LINK + 0x14, MACHINE)
+                o.put(PLAYER + 0x5F8, ENERGY)
+                o.put(ENERGY + 0x10, 0x44160000)
             return '-'
         if verb == 'events':
             if len(w) < 2:
@@ -381,14 +407,38 @@ class PlayScreenOps:
             if w[1] != 'none':
                 self._byte(ROOM + 0x18, x(1)), o.put(ROOM + 0x1C, x(2))
             return '-'
-        if verb == 'gauge':
-            g, holder = u(s + 0x164 + 4 * x(1)), self.r.anim.holders[x(2) - 1]
-            o.put(g + 0x1C, holder)
-            o.o.write(g + 0x74, struct.pack('<HHfI', 0, 0, 0.0, holder))
+        if verb == 'energy':
+            o.put(ENERGY + 0x10, x(1)), self._byte(ENERGY + 0x38, x(2))
             return '-'
-        if verb == 'stand':
-            self._byte(u(s + 0x164 + 4 * x(1)) + 0x54, x(2))
+        if verb == 'can':
+            self._byte(MACHINE + 0x20, x(1))
             return '-'
+        if verb == 'pick':
+            self.picked = x(1)
+            return '-'
+        if verb in ('gput', 'pput'):
+            off, size = (GFIELDS if verb == 'gput' else PFIELDS)[w[1]]
+            o.o.write((self._gauge() if verb == 'gput' else u(s + 0x170)) + off, (x(2) & (1 << 8 * size) - 1).to_bytes(size, 'little'))
+            return '-'
+        if verb in ('ganim', 'panim'):
+            h = u((self._gauge() if verb == 'ganim' else u(s + 0x170)) + 0x1C)
+            at = u(h + 0xC) + 0x38 * x(1) + x(2)
+            o.o.write(at, x(3).to_bytes(4, 'little')[:1 if x(2) == 0x35 else 4])
+            return '-'
+        if verb in ('g', 'p'):
+            node = self._gauge() if verb == 'g' else u(s + 0x170)
+            name = w[1]
+            at = (GAUGE if verb == 'g' else PROMPT)[name]
+            args = [node + (0x50 if verb == 'g' else 0x20) if name == 'to' else node]
+            if name in ('to', 'show', 'exit4'):
+                args.append(x(2))
+            run(lambda: self.call(at, args))
+            return answer(0)
+        if verb == 'tb':
+            t, n = u(u(s + 0x170) + 0x74), x(1)
+            o.o.write(TEXT, struct.pack('<%dH' % (len(w) - 2), *(x(i) for i in range(2, len(w)))) + bytes(2))
+            run(lambda: self.call('slot 5c', [t, TEXT, 0]))
+            return answer(0)
         if verb == 'put':
             kind, off, size = FIELDS[w[1]]
             o.o.write({'S': s, 'H': h, 'F': f, 'G': u(s + 0x16C), 'T': u(h + 0x28), 'B': u(h + 0x80), 'K': u(s + 0xFC)}[kind] + off, (x(2) & (1 << 8 * size) - 1).to_bytes(size, 'little'))
@@ -427,6 +477,21 @@ class PlayScreenOps:
                 o.put(h + 0x184, 0)
             elif w[1] == 'flash':
                 o.put(s + 0x78 + 0x2C * x(2) + 0x1C, 0)
+            elif w[1] in ('tauto', 'ttext', 'tfont', 'troom'):   # the prompt's text box: not scaled, or without one of these
+                off, size = {'tauto': (0x148, 1), 'ttext': (0xA4, 4), 'tfont': (0xB4, 4), 'troom': (0xCC, 2)}[w[1]]
+                o.o.write(u(u(s + 0x170) + 0x74) + off, bytes(size))
+            elif w[1] == 'text':
+                o.put(u(s + 0x170) + 0x74, 0)
+            elif w[1] == 'machine':
+                o.put(LINK + 0x14, 0)
+            elif w[1] == 'part':
+                o.put(PLAYER + 0x5F8, 0)
+            elif w[1] == 'gholder':
+                o.put(self._gauge() + 0x1C, 0)
+            elif w[1] == 'groot':
+                o.put(u(u(self._gauge() + 0x1C)) + 0x10, 0)
+            elif w[1] == 'gbar':
+                o.put(u(u(self._gauge() + 0x1C) + 0xC) + 0x38 + 0x10, 0)
             elif w[1] == 'root':
                 node = f if w[2] == 'fill' else u(h + 0x28 + 4 * x(3)) if w[2] == 'still' else s + 0x78 + 0x2C * x(2)
                 lay = u(u(node + 0x1C))
@@ -437,7 +502,10 @@ class PlayScreenOps:
                 raise ValueError(w)
             return '-'
         if verb == 'event':
-            g, events = u(s + 0x16C), u(EVENTS_PTR)
+            g, events = self._gauge(), u(EVENTS_PTR)
+            if w[1] == 'on':   # the engine takes events
+                self._byte(events + 0x10, 1)
+                return '-'
             if w[1] == 'ask':
                 self._byte(events + 0x10, 1)
                 return '%x' % (run(lambda: o.call(0x004CDDEC, [events, g + 0x20])) & 0xFF)
@@ -578,7 +646,7 @@ class PlayScreenOps:
             return answer(0)
         if verb == 'quiet':   # 0x00352210 returns at once
             o.o.write(QUIET, bytes(0x40))
-            o.put(f + 0x48, QUIET)
+            o.put({'g': self._gauge() + 0x60, 'p': u(s + 0x170) + 0x30}[w[1]] if len(w) > 1 else f + 0x48, QUIET)
             return '-'
         raise ValueError(verb)
 

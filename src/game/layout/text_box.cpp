@@ -238,6 +238,17 @@ uint16_t TextBox::setString(const uint16_t* str, uint16_t pos, uint16_t length, 
     return uint16_t(n);
 }
 
+// 0x00405998
+uint16_t TextBox::setText(const uint16_t* str, uint16_t pos, const uint16_t* strEnd) {
+    uint32_t n = 0;
+    while (!strEnd || str + n < strEnd) {
+        if (!str[n])
+            return TextBox::setString(str, pos, uint16_t(n), strEnd);
+        ++n;
+    }
+    albw::originalFaults(0x00405998, "a text with no end in its memory");   // FIX (A)
+}
+
 // 0x00569310
 nw::font::Rect TextBox::textRect() const {
     nw::font::Rect out;
@@ -625,6 +636,25 @@ uint16_t GameTextBox::setString(const uint16_t* str, uint16_t pos, uint16_t leng
     const uint16_t n = TextBox::setString(str, pos, length, strEnd);   // 0x00405A44
     if (!dispBuffer)   // FIX (A)
         albw::originalFaults(0x0012F4C8, "a text set in a box with no display buffer");
+    dispBuffer->drawn = 0;
+    return n;
+}
+
+// 0x0012F388. What "AutoScale" measures is the text from `pos` on; no more than 0x40000 characters are counted.
+uint16_t GameTextBox::setText(const uint16_t* str, uint16_t pos, const uint16_t* strEnd) {
+    if (tags.m34) {
+        albw::FoundMessage given;
+        given.text = str + pos;
+        uint32_t n = 0;
+        while (n <= 0x40000 && (!strEnd || given.text + n < strEnd) && given.text[n])
+            ++n;
+        given.length = 2 * uint16_t(n <= 0x40000 ? n : 0);
+        given.textEnd = strEnd;
+        narrowToFit(given);
+    }
+    const uint16_t n = TextBox::setText(str, pos, strEnd);   // 0x00405998
+    if (!dispBuffer)   // FIX (A)
+        albw::originalFaults(0x0012F450, "a text set in a box with no display buffer");
     dispBuffer->drawn = 0;
     return n;
 }

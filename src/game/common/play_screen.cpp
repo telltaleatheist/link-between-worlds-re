@@ -12,15 +12,6 @@
 
 namespace albw {
 
-PlayScreenParts gPlayScreenParts = {
-    [](LayoutHolder*, const sead::SafeString&) -> EnergyGauge* { notPorted(0x0031C7D4); },
-    [](EnergyGauge*, bool) { notPorted(0x0031C064); },
-    [](EnergyGauge*) { notPorted(0x0031C3A4); },
-    [](LayoutHolder*, const sead::SafeString&) -> ActionPrompt* { notPorted(0x00199554); },
-    [](ActionPrompt*) { notPorted(0x00199500); },
-    [](ActionPrompt*) { notPorted(0x001994AC); },
-};
-
 namespace {
 
 void setPlay(LayoutPlay& p, LayoutHolder* layout, int16_t index, LayoutPlay::Mode mode = LayoutPlay::Forward) {
@@ -129,11 +120,12 @@ PlayScreen::PlayScreen(uint32_t address3ds) : UiNode4B9A10(0, address3ds) {
 
     static const char* const kGaugeParts[kGauges] = {"L_HangonGauge_00", "L_HangonGaugeL_00"};
     for (const char* const name : kGaugeParts) {
-        EnergyGauge* const g = gPlayScreenParts.makeGauge(m1C, sead::SafeString(name));
-        gPlayScreenParts.showGauge(g, false);
+        void* const block = sead::allocFromCurrentHeap(EnergyGauge::k3dsSize, sizeof(EnergyGauge));   // 0x0010BAB4
+        EnergyGauge* const g = block ? new (block) EnergyGauge(m1C, sead::SafeString(name), sead::Heap::address3ds(block)) : nullptr;   // 0x0031C7D4
+        there(g, 0x0031C064).show(false);
         gauges.array.pushBack(g);
     }
-    prompt = gPlayScreenParts.makePrompt(m1C, sead::SafeString("L_DoButton_00"));
+    prompt = game_new<ActionPrompt>(m1C, sead::SafeString("L_DoButton_00"));   // 0x00199554
     addChild(prompt);
 
     for (int32_t i = 0; i < kKeys; ++i) {
@@ -228,9 +220,9 @@ void PlayScreen::shown() {
     if (!(flags & kRowMoved) && (flags & kGaugeThere) && (flags & kFlag8) && !rowMove.playing())
         flags = uint8_t((flags & ~kFlag8) | kRowMoved);
     if (flags & kPromptAside)
-        gPlayScreenParts.asidePrompt(prompt);
+        there(prompt, 0x00199508).aside();
     else
-        gPlayScreenParts.backPrompt(prompt);
+        there(prompt, 0x001994B4).back();
 
     const UiNode* const guide = there(Object007142C8::sInstance, 0x0043F668).itemGuide;
     const bool up = guide && ((guide->state == kIn && guide->next == kIn) || (guide->state == kShown && guide->next == kShown));
@@ -276,14 +268,14 @@ void PlayScreen::startIn() {
         f.next = kIn;
     hearts->next = kIn;
     const bool on = gaugeInRoom(0x0043F870);
-    gPlayScreenParts.showGauge(gauge, on);
+    there(gauge, 0x0031C064).show(on);
     m1C->setVisible(position, on);   // 0x00167E04 inline
 }
 
 // 0x0043FB44
 void PlayScreen::showForRoom() {
     const bool on = gaugeInRoom(0x0043FB58);
-    gPlayScreenParts.showGauge(gauge, on);
+    there(gauge, 0x0031C064).show(on);
     m1C->setVisible(position, on);
 }
 
@@ -318,7 +310,7 @@ void PlayScreen::hide() {
         child.state = kHidden;
     }
     removeChild(gauge);   // 0x004B9528
-    gPlayScreenParts.showGauge(gauge, false);
+    there(gauge, 0x0031C064).show(false);
     gauge = nullptr;
     UiNode1B6E04::hide();
 }
@@ -351,7 +343,7 @@ void PlayScreen::startGauge() {
     EnergyGauge& g = there(gauge, 0x0044012C);
     if (g.follows)
         return;
-    gPlayScreenParts.setGauge(&g);
+    g.setToLink();
     g.comeIn.play(1.0f);
     g.follows = 1;
 }
@@ -367,7 +359,7 @@ void PlayScreen::leaveGauge() {
 void PlayScreen::stepPowerUp() {
     switch (powerUp) {
     case 0:   // once the gauge waits for it, all but the gauge goes dark
-        if (there(gauge, 0x00440244).state50 != EnergyGauge::kMaskWait)
+        if (there(gauge, 0x00440244).machine.current != EnergyGauge::kMaskWait)
             return;
         toFront(*keys[0]);
         playMask(LayoutPlay::Forward);
@@ -391,7 +383,7 @@ void PlayScreen::stepPowerUp() {
             return;
         Object0070B728Part44& event = there(gauge, 0x004CDB40).event;
         there(Object0070B728::sInstance, 0x004CD6C0).endOrWithdraw(&event);
-        gPlayScreenParts.setGauge(gauge);
+        gauge->setToLink();
         setUp();
         powerUp = -1;
         break;

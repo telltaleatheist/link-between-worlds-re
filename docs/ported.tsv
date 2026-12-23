@@ -6891,6 +6891,41 @@ address	status	ported_where	reaching_tests	story	note
 0014A0F4	full	src/game/sound/sound_system.cpp albw::sound::SoundSystem::setPlayer	link_made	ALBW-423	decompiled by hand from the machine code; against the original in Unicorn after main
 004ECF6C	full	src/game/common/world_objects.cpp albw::Object0070B728::listen	link_made	ALBW-423	decompiled by hand from the machine code; against the original in Unicorn after main (runs on into 0x004CD7C8)
 0052ED54	replacement	src/game/player/player.cpp albw::Object00711010::makeLink (dynamic_cast<player::Player*>)	link_made	ALBW-423	sead's type check of an actor with a place (0x006F5D5C), as dynamic_cast
+0031C064	full	src/game/common/energy_gauge.cpp albw::EnergyGauge::show	play_screen_gauge	ALBW-449	decompiled by hand from the machine code; against the original in Unicorn after main
+0031C0B8	full	src/game/common/energy_gauge.cpp albw::EnergyGauge::executeMinus	play_screen_gauge	ALBW-449	decompiled by hand from the machine code; against the original in Unicorn after main
+0031C110	full	src/game/common/energy_gauge.cpp albw::EnergyGauge::shown	play_screen_gauge	ALBW-449	decompiled by hand from the machine code; against the original in Unicorn after main
+0031C2F4	full	src/game/common/energy_gauge.cpp albw::EnergyGauge::startIn	play_screen_gauge	ALBW-449	decompiled by hand from the machine code; against the original in Unicorn after main
+0031C3A4	full	src/game/common/energy_gauge.cpp albw::EnergyGauge::setToLink	play_screen_gauge	ALBW-449	decompiled by hand from the machine code; against the original in Unicorn after main
+0031C464	full	src/game/common/energy_gauge.cpp albw::EnergyGauge::executeDownLoop	play_screen_gauge	ALBW-449	decompiled by hand from the machine code; against the original in Unicorn after main
+0031C4B0	full	src/game/common/energy_gauge.cpp albw::EnergyGauge::executeDownOnce	play_screen_gauge	ALBW-449	decompiled by hand from the machine code; against the original in Unicorn after main
+0031C590	full	src/game/common/energy_gauge.cpp albw::EnergyGauge::enterMinus	play_screen_gauge	ALBW-449	decompiled by hand from the machine code; against the original in Unicorn after main
+0031C5E8	full	src/game/common/energy_gauge.cpp albw::EnergyGauge::enterDownLoop	play_screen_gauge	ALBW-449	decompiled by hand from the machine code; against the original in Unicorn after main
+0031C634	full	src/game/common/energy_gauge.cpp albw::EnergyGauge::enterDownOnce	play_screen_gauge	ALBW-449	decompiled by hand from the machine code; against the original in Unicorn after main
+0031C6F4	full	src/game/common/energy_gauge.cpp albw::EnergyGauge::eventsStepped	play_screen_gauge	ALBW-449	decompiled by hand from the machine code; against the original in Unicorn after main
+0031C72C	full	src/game/common/energy_gauge.cpp albw::EnergyGauge::exitEventStart	play_screen_gauge	ALBW-449	decompiled by hand from the machine code; against the original in Unicorn after main
+0031C740	full	src/game/common/energy_gauge.cpp albw::EnergyGauge::enterEventStart	play_screen_gauge	ALBW-449	decompiled by hand from the machine code; against the original in Unicorn after main
+0031C754	full	src/game/common/energy_gauge.cpp albw::EnergyGauge::executePlus	play_screen_gauge	ALBW-449	decompiled by hand from the machine code; against the original in Unicorn after main
+0031C7D4	full	src/game/common/energy_gauge.cpp albw::EnergyGauge::EnergyGauge	play_screen_gauge	ALBW-449	decompiled by hand from the machine code; against the original in Unicorn after main
+00546258	full	src/game/common/energy_gauge.cpp albw::Object0070FB60::energy	play_screen_gauge	ALBW-449	decompiled by hand from the machine code; against the original in Unicorn after main; runs on into 0x00546264
+00546264	full	src/game/common/energy_gauge.cpp albw::Object0070FB60::energy	play_screen_gauge	ALBW-449	decompiled by hand from the machine code; against the original in Unicorn after main; its second half
+004CD878	full	src/game/common/world_start.cpp albw::Object0070B728::unlisten	play_screen_gauge	ALBW-449	decompiled by hand from the machine code; against the original in Unicorn after main
+00199088	full	src/game/common/action_prompt.cpp albw::ActionPrompt::executeValid	play_screen_prompt	ALBW-449	decompiled by hand from the machine code; against the original in Unicorn after main
+00199178	full	src/game/common/action_prompt.cpp albw::ActionPrompt::shown	play_screen_prompt	ALBW-449	decompiled by hand from the machine code; against the original in Unicorn after main
+001991F0	full	src/game/common/action_prompt.cpp albw::ActionPrompt::startIn	play_screen_prompt	ALBW-449	decompiled by hand from the machine code; against the original in Unicorn after main
+00199260	full	src/game/common/action_prompt.cpp albw::ActionPrompt::executeInvalid	play_screen_prompt	ALBW-449	decompiled by hand from the machine code; against the original in Unicorn after main
+0019929C	full	src/game/common/action_prompt.cpp albw::ActionPrompt::showWord	play_screen_prompt	ALBW-449	decompiled by hand from the machine code; against the original in Unicorn after main
+001993BC	full	src/game/common/action_prompt.cpp albw::ActionPrompt::executeValidate	play_screen_prompt	ALBW-449	decompiled by hand from the machine code; against the original in Unicorn after main
+001993E4	full	src/game/common/action_prompt.cpp albw::ActionPrompt::enterValid	play_screen_prompt	ALBW-449	decompiled by hand from the machine code; against the original in Unicorn after main
+0019940C	full	src/game/common/action_prompt.cpp albw::ActionPrompt::executeInvalidate	play_screen_prompt	ALBW-449	decompiled by hand from the machine code; against the original in Unicorn after main
+00199438	full	src/game/common/action_prompt.cpp albw::ActionPrompt::enterValidate	play_screen_prompt	ALBW-449	decompiled by hand from the machine code; against the original in Unicorn after main
+00199488	full	src/game/common/action_prompt.cpp albw::ActionPrompt::enterInvalidate	play_screen_prompt	ALBW-449	decompiled by hand from the machine code; against the original in Unicorn after main
+001994AC	full	src/game/common/action_prompt.cpp albw::ActionPrompt::back	play_screen_prompt	ALBW-449	decompiled by hand from the machine code; against the original in Unicorn after main
+00199500	full	src/game/common/action_prompt.cpp albw::ActionPrompt::aside	play_screen_prompt	ALBW-449	decompiled by hand from the machine code; against the original in Unicorn after main
+00199554	full	src/game/common/action_prompt.cpp albw::ActionPrompt::ActionPrompt	play_screen_prompt	ALBW-449	decompiled by hand from the machine code; against the original in Unicorn after main
+00556A74	full	src/game/common/action_prompt.cpp albw::Object0070FB60::actionKind	play_screen_prompt	ALBW-449	decompiled by hand from the machine code; against the original in Unicorn after main
+005EE8B4	full	src/game/common/action_prompt.cpp albw::ActionPrompt::label	play_screen_prompt	ALBW-449	decompiled by hand from the machine code; against the original in Unicorn after main; the static initializer of the words' labels, as constants where they are read; run in the original before each test
+00405998	full	src/game/layout/text_box.cpp nw::lyt::TextBox::setText	play_screen_prompt	ALBW-449	decompiled by hand from the machine code; against the original in Unicorn after main
+0012F388	full	src/game/layout/text_box.cpp nw::lyt::GameTextBox::setText	play_screen_prompt	ALBW-449	decompiled by hand from the machine code; against the original in Unicorn after main
 002D34B4	full	src/game/player/flat_link.cpp albw::player::FlatLink::FlatLink	link_move,link_made	ALBW-426	decompiled by hand from the machine code; against the original in Unicorn after main; null pointers stop (FIX (A), docs/fixes.md)
 003402A8	full	src/game/player/player_move.cpp albw::player::PlayerPart604::forget	link_move,link_made	ALBW-426	decompiled by hand from the machine code; against the original in Unicorn after main
 00340704	full	src/game/player/player_move.cpp albw::player::PlayerPart604::enter	link_move	ALBW-426	decompiled by hand from the machine code; against the original in Unicorn after main

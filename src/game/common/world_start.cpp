@@ -197,6 +197,9 @@ void Object0070B728::listen(Object0070B728* self, Event::Slot& slot) {
         there(self, 0x0010F1DC).changed.connect(&slot);
 }
 
+// 0x004CD878
+void Object0070B728::unlisten(Object0070B728*, Event::Slot& slot) { slot.release(); }
+
 // --- the course and the stage ---
 
 int8_t gMapSquares[8][8];

@@ -44,6 +44,8 @@ public:
     // put at `pos`, cut to the room; how many. Nothing without a font or a buffer. `textEnd` is ours: the end of the
     // memory `text` is in (FIX (A)).
     virtual uint16_t setString(const uint16_t* text, uint16_t pos, uint16_t length, const uint16_t* textEnd);
+    // Slot +0x5C (0x00405998): as much of `text`, up to its 0, as setString puts at `pos`. `textEnd` is ours, as there.
+    virtual uint16_t setText(const uint16_t* text, uint16_t pos, const uint16_t* textEnd);
     // 0x00569310: the rectangle its text takes, y up from its bottom to its top; all 0 without a font.
     nw::font::Rect textRect() const;
     // Slot +0x64 (0x00405810): the text laid out into the display buffer and its commands built by `drawer`.
@@ -162,6 +164,8 @@ public:
     // Slot +0x60 (0x0012F464): with "AutoScale", its font narrowed first to fit the text given; and the text laid out anew
     // at the next draw.
     uint16_t setString(const uint16_t* text, uint16_t pos, uint16_t length, const uint16_t* textEnd) override;
+    // Slot +0x5C (0x0012F388): the same with setText.
+    uint16_t setText(const uint16_t* text, uint16_t pos, const uint16_t* textEnd) override;
     // 0x0012F1DC: the box's user data gone through for "RubyMode", "RubyColor" and "AutoScale"; the first two do nothing,
     // the third sets +0x148.
     void readUserData();

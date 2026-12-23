@@ -195,6 +195,7 @@ address	upstream_source	left_out	ours	story
 0012ED04	src/work7/gpt15/variants/0012ED04/v1.cpp	yes	src/game/common/object_0070b800.cpp	ALBW-283
 0012F08C	src/work7/gpt15/func_0012F08C.cpp	yes	src/game/layout/text_box.cpp	ALBW-325
 0012F0A0	src/work7/gpt15/variants/0012F0A0/v0.cpp	yes	src/game/layout/text_box.cpp	ALBW-284
+0012F388	src/work8/lead/matched_1020/0012F388.cpp	yes	src/game/layout/text_box.cpp	ALBW-449
 0012F60C	src/work7/gpt15/variants/0012F60C/v0.cpp	yes	src/game/graphics/camera_reset.cpp	ALBW-357
 0012F75C	src/work7/gpt15/variants/0012F75C/v0.cpp	yes	src/game/graphics/camera_reset.cpp	ALBW-357
 0012F77C	src/work7/ds1/func_0012F77C.cpp	yes	src/game/graphics/render_singleton.cpp	ALBW-155
@@ -317,6 +318,16 @@ address	upstream_source	left_out	ours	story
 00178D58	src/work8/perm_server/00178D58_match.cpp	yes	src/game/layout/text_box.cpp	ALBW-284
 00179104	src/work8/sol2/variants/00179104_7.c	yes	src/game/common/message_text.cpp	ALBW-416
 0017A4F8	src/work7/gpt16/func_0017A4F8.cpp	yes	src/game/layout/text_box.cpp	ALBW-284
+00199178	src/work7/ds4/f_3B5F78.cpp	no	src/game/common/action_prompt.cpp	ALBW-449
+001991F0	src/work8/lead/matched_1020/001991F0_replace_hsweep2_1127.cpp	yes	src/game/common/action_prompt.cpp	ALBW-449
+00199260	src/work8/lead/matched_1020/00199260_replace_weak2tmpl_1127.cpp	yes	src/game/common/action_prompt.cpp	ALBW-449
+001993BC	src/work8/lead/matched_1020/001993BC_replace_weak2tmpl_1127.cpp	yes	src/game/common/action_prompt.cpp	ALBW-449
+001993E4	src/work7/gpt16/func_001993E4.cpp	yes	src/game/common/action_prompt.cpp	ALBW-449
+0019940C	src/work8/lead/matched_1020/0019940C_replace_weak2tmpl_1127.cpp	yes	src/game/common/action_prompt.cpp	ALBW-449
+00199438	src/work8/lead/matched_1020/00199438_replace_pragma1126.c	yes	src/game/common/action_prompt.cpp	ALBW-449
+00199488	src/work7/gpt16/func_00199488.cpp	yes	src/game/common/action_prompt.cpp	ALBW-449
+001994AC	src/work8/lead/matched_1020/001994AC_replace_pragma1126.c	yes	src/game/common/action_prompt.cpp	ALBW-449
+00199500	src/work8/lead/matched_1020/00199500.cpp	yes	src/game/common/action_prompt.cpp	ALBW-449
 00199F6C	src/work5/templater/gen/func_00199F6C.cpp	yes	src/game/sound/sound_frame.cpp	ALBW-363
 00199F78	src/work5/templater/gen/func_00199F78.cpp	yes	src/game/sound/sound_frame.cpp	ALBW-363
 0019A23C	src/work5/templater/gen/func_0019A23C.cpp	yes	src/game/sound/sound_frame.cpp	ALBW-363
@@ -845,6 +856,16 @@ address	upstream_source	left_out	ours	story
 003057B4	src/work7/gpt25/best/func_003057B4.cpp	yes	src/game/player/action_stage.cpp	ALBW-252
 0030D008	src/work8/lead/matched_1020/0030D008.cpp	yes	src/game/message/talk.cpp	ALBW-431
 0030D010	src/work8/lead/matched_1020/0030D010.cpp	yes	src/game/message/talk.cpp	ALBW-431
+0031C064	src/work8/lead/matched_1020/0031C064_replace_pragma1126.c	yes	src/game/common/energy_gauge.cpp	ALBW-449
+0031C0B8	src/work8/lead/matched_1020/0031C0B8_replace_searcher.cpp	yes	src/game/common/energy_gauge.cpp	ALBW-449
+0031C3A4	src/work8/lead/matched_1020/0031C3A4.cpp	yes	src/game/common/energy_gauge.cpp	ALBW-449
+0031C464	src/work8/lead/matched_1020/0031C464.cpp	yes	src/game/common/energy_gauge.cpp	ALBW-449
+0031C590	src/work8/lead/matched_1020/0031C590.cpp	yes	src/game/common/energy_gauge.cpp	ALBW-449
+0031C5E8	src/work7/ds3/func_0031C5E8.cpp	yes	src/game/common/energy_gauge.cpp	ALBW-449
+0031C6F4	src/work8/lead/matched_1020/0031C6F4_replace_q17h2.cpp	yes	src/game/common/energy_gauge.cpp	ALBW-449
+0031C72C	src/work5/templater/gen/func_0031C72C.cpp	yes	src/game/common/energy_gauge.cpp	ALBW-449
+0031C740	src/work5/templater/gen/func_0031C740.cpp	yes	src/game/common/energy_gauge.cpp	ALBW-449
+0031C754	src/work8/lead/matched_1020/0031C754.cpp	yes	src/game/common/energy_gauge.cpp	ALBW-449
 0031D8C4	src/work5/templater/gen/func_0031D8C4.cpp	yes	src/game/common/object_00709df8.cpp	ALBW-180
 0031D8CC	src/work8/lead/matched_1020/0031D8CC.cpp	yes	src/game/common/object_00709df8.cpp	ALBW-180
 00320CF8	src/work8/lead/matched_1020/00320CF8.cpp	yes	src/game/common/world_objects.cpp	ALBW-345
@@ -1917,6 +1938,7 @@ address	upstream_source	left_out	ours	story
 004CD4D0	src/work8/lead/matched_1020/004CD4D0.cpp	yes	src/game/common/world_kind.cpp	ALBW-392
 004CD668	src/work8/nm3/f_004CD668.cpp	yes	src/game/common/world_step.cpp	ALBW-387
 004CD6A4	src/work7/ds6/func_004CD6A4.cpp	yes	src/game/common/world_step.cpp	ALBW-439
+004CD878	src/work8/nm3/vA.cpp	yes	src/game/common/world_start.cpp	ALBW-449
 004CD960	src/work8/lead/matched_1020/004CD960.cpp	yes	src/game/common/world_step.cpp	ALBW-387
 004CDB2C	src/work8/lead/matched_1020/004CDB2C.cpp	yes	src/game/common/world_step.cpp	ALBW-387
 004CE004	src/work8/audit_reloc/fix/src/004CE004.cpp	yes	src/game/common/world_step.cpp	ALBW-387
@@ -2131,6 +2153,8 @@ address	upstream_source	left_out	ours	story
 00544010	src/work8/lead/matched_1020/00544010_replace_pragma1126.c	yes	src/game/actor/actor.cpp	ALBW-425
 00545248	src/work7/gpt21/func_00545248.cpp	yes	src/game/layout/text_box.cpp	ALBW-284
 00546244	src/work7/gpt21/func_00546244.cpp	yes	src/game/common/world_objects.cpp	ALBW-356
+00546258	src/work8/auto/var/v_00546258_from_0053ED30.cpp	yes	src/game/common/energy_gauge.cpp	ALBW-449
+00546264	src/work8/lead/matched_1020/00546264_replace_searcher.cpp	yes	src/game/common/energy_gauge.cpp	ALBW-449
 005462AC	src/work7/gpt21/func_005462AC.cpp	yes	src/game/player/player_buttons.cpp	ALBW-243
 005462CC	src/work7/gpt21/func_005462CC.cpp	yes	src/game/player/player_buttons.cpp	ALBW-243
 005462EC	src/work7/gpt21/func_005462EC.cpp	yes	src/game/player/action_wait.cpp	ALBW-229
@@ -2227,6 +2251,7 @@ address	upstream_source	left_out	ours	story
 005569F8	src/work5/templater/gen/func_005569F8.cpp	yes	src/game/common/world_objects.cpp	ALBW-439
 00556A04	src/work7/gpt21/func_00556A04.cpp	yes	src/game/common/world_objects.cpp	ALBW-332
 00556A44	src/work7/gpt21/func_00556A44.cpp	yes	src/game/common/world_objects.cpp	ALBW-406
+00556A74	src/work5/templater/gen/func_00556A74.cpp	yes	src/game/common/action_prompt.cpp	ALBW-449
 00556A80	src/work5/templater/gen/func_00556A80.cpp	yes	src/game/common/world_objects.cpp	ALBW-356
 00556D48	src/work7/gpt21/func_00556D48.cpp	yes	src/game/common/world_objects.cpp	ALBW-363
 00556E64	src/work5/templater/gen/func_00556E64.cpp	yes	src/game/common/world_objects.cpp	ALBW-177
@@ -2494,6 +2519,7 @@ address	upstream_source	left_out	ours	story
 005B9780	src/work8/lead/matched_1020/005B9780_replace_pragma1126.cpp	yes	src/game/sound/cpu_effects.cpp	ALBW-139
 005C88D4	src/work8/lead/matched_1020/005C88D4_replace_pragma1126.cpp	yes	src/game/player/player_states.cpp	ALBW-223
 005CDB6C	src/work7/ds7/hid/std_two.cpp	yes	src/game/graphics/holder_2c3034.cpp	ALBW-272
+005EE8B4	src/work8/lead/matched_1020/005EE8B4_replace_pragma1126.cpp	yes	src/game/common/action_prompt.cpp	ALBW-449
 005FEEAC	src/work8/sol1/005FEEAC.cpp	yes	src/game/graphics/gpu_memory.cpp	ALBW-122
 005FEF14	src/work7/gpt21/func_005FEF14.cpp	yes	src/game/graphics/gpu_memory.cpp	ALBW-122
 005FEF2C	src/work7/gpt21/func_005FEF2C.cpp	yes	src/game/graphics/gpu_memory.cpp	ALBW-122

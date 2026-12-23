@@ -15,7 +15,7 @@ branch nor a branch already accepted for it has it.
 - **Items, the bell's map, Pause and Gear's cells already work by buttons alone** (ran). Only opening Gear and the bell, the whole of the field map and the dungeon map, the pins and the skip button need a touch.
 - **Four places need a position, not just a touch**: where the map is zoomed in, how far it is dragged, where a pin is let go, and the wheel of items on X and Y. The rest only ask "was this button touched".
 - **Closing a menu writes little.** X and Y go to Link himself when Items closes. Pins stay in the window owner. Nothing in the runs wrote to the save data.
-- **305,016 bytes in 1,294 functions, cut in 51 stories.** The first three give hearts, keys, the gauge and rupees; the first of them is done.
+- **305,016 bytes in 1,294 functions, cut in 51 stories.** The first three give hearts, keys, the gauge and rupees; the first two of them are done.
 
 ## The owner of the windows
 
@@ -151,8 +151,7 @@ Ported but for its making and its drawing (`src/game/common/fissure_marks.h`). T
 
 **A player sees** hearts, the energy gauge, small keys, X and Y, and rupees. There is nothing to press.
 
-**The screen, its hearts and its keys are ported** (G1: `src/game/common/play_screen.h`, `heart_row.h`), and what follows was compared with the original on the player's own layouts. The energy gauge and the A button's
-prompt are not (G2): the program stops at `0x0031C7D4`, `0x0031C064`, `0x0031C3A4`, `0x00199554`, `0x00199500` and `0x001994AC` (`gPlayScreenParts`), and `EnergyGauge` and `ActionPrompt` name the few of their fields the screen uses.
+**All of the screen is ported** (G1 and G2: `src/game/common/play_screen.h`, `heart_row.h`, `energy_gauge.h`, `action_prompt.h`), and what follows was compared with the original on the player's own layouts.
 
 It has no states of its own, and three of its pieces do: the heart that fills Wait, Down, Up; the energy gauge Plus, DownLoop, DownOnce, Minus, EventStart, MaskWait; the A button's prompt Invalid, Validate, Valid, Invalidate.
 The rupee count is a window of its own (`0x001E38D4`, G3).
@@ -185,6 +184,51 @@ it is gone the key after it takes its place at once. As the screen comes in they
 - **The gauge that comes in** is the larger one when Link's item 0x26 has a level above 0. The first time it does, everything else goes dark (`InOutMask`), the gauge comes in with `SE_S_GAUGE_POWER_UP`, it gets light again, and the gauge's event ends. Two rooms show no gauge: number 0x2A of kind 0 and number 9 of kind 5.
 - **The first gauge** is brought by an actor's event (`0x0036D994`): the row makes room for it (`AppearHangonGauge`), it is pointed at (`InOutMask`, `InOutArrow`, `LoopArrow`), and both go away again. With the event flag 0xEC set the room is there from the start.
 - **While the item guide is over the picture** (+0xF8 of the window owner, coming in or in place) all of it stands higher (`Up`, `Down`), and turns round halfway when the guide goes early.
+
+#### The energy gauge
+
+There are two: the one Link starts with and the larger one. Each has a bar, a trail behind it that shows what was just used, and six states. Each step it asks how full Link's energy is, as a share from 0 to 1: the number at +0x10 of
+his Player's +0x5F8 part over 600, or over 900 when that part's +0x38 is set (`0x00546258`). The bar is the frame `(1 - share) * length` of `Progress`, on the group `G_Bar_00`; the trail is the same animation on `G_FollowInd_00`.
+
+- **A fall of 0.01 of the bar or less** (energy going on being used) makes it flash for as long as it goes on (`ColorConsume_Loop`, `Consume_Loop`; DownLoop). The trail stays where the bar is.
+- **A larger fall** (something used at once) flashes once (`ColorConsume`, `Consume`; DownOnce), and the trail stays where the bar was. From the 42nd step after the last use the trail closes on the bar, reaching it over 19 steps.
+- **Below 0, or no number**, the gauge warns (`OnOffCaution`, `Caution`; Minus) until the share is 0 or more, when `OnOffCaution` plays backward. A fall is what takes it there; only setting it at once goes there with no flash first.
+- **Not enough for something**: the screen plays `ColorFarlire` and `Failure` on it.
+- **The first time the larger one comes** it waits in EventStart, listening to the events, asks for its event until that is taken, and then stays in MaskWait while the screen shows it off.
+
+#### The A button's prompt
+
+A word beside the button. What Link can do where he stands is a number, 0 to 27, in his state machine at +0x20 (`0x00556A74`; his states set it, `0x00710E10`'s flags go with it). The word for number `k` is the text whose label is the row `k` of
+the table at `0x00710E10` (12 bytes a row), in the messages' file `Action`; the labels are put there as the program starts (`0x005EE8B4`). Number 0 has no label and no prompt.
+
+| numbers | label | numbers | label |
+|---|---|---|---|
+| 1 to 3 | `cmn_action_open` | 15 | `cmn_action_grasp` |
+| 4 to 6, 20 | `cmn_action_hold` | 16, 17 | `cmn_action_touch` |
+| 7 | `cmn_action_throw` | 18 | `cmn_action_pullup` |
+| 8 | `cmn_action_enter` | 19 | `cmn_action_pullgrasp` |
+| 9 | `cmn_action_leave` | 21, 22 | `cmn_action_takealong` |
+| 10 | `cmn_action_swim` | 23 | `cmn_action_keepwait` |
+| 11 | `cmn_action_talk` | 24 | `cmn_action_get` |
+| 12 | `cmn_action_read` | 25 | `cmn_action_swing` |
+| 13 | `cmn_action_look` | 26 | `cmn_action_getpouch` |
+| 14, 27 | `cmn_action_check` | | |
+
+The prompt comes and goes by `Invalid`, played backward and forward. While it is there a new number plays `ChangeAction`, and the new word is put in at its sixth frame. While the item guide is over the picture it stays away. Moved aside
+it plays `PositionIn`, and coming back `PositionDecide`.
+
+#### What a HUD of ours reads to draw the same gauge and prompt
+
+| to draw | read | it changes |
+|---|---|---|
+| which gauge | the screen's `gauge`; its two are in `gauges` | as the screen comes in, and when the larger one arrives |
+| whether there is one | `follows` | as it comes in: set with the event flag 0xEC, or for the larger one's first time |
+| how full | `now`, held within 0 and 1; `frames` is the bar's length | each step |
+| the trail | the frame of `follow` | while something was used (`wait` other than -1) |
+| what it is doing | `machine.current`; `color` and `action` (their animation says whether something was used or refused), `caution` | each step |
+| the word | `prompt->kind`, its label `ActionPrompt::label(kind)`; `prompt->text` holds it as read | as the prompt comes, and at frame 6 of a change |
+| whether it shows | `prompt->machine.current` (not Invalid) and the frame of `invalid` | each step |
+| aside | `prompt->flags & kAside` | as the screen asks |
 
 #### What a HUD of ours reads to draw the same hearts
 
@@ -328,7 +372,7 @@ In the order that gives a player something soonest. "Ran" is how much of it ran 
 | story | what it is | bytes | fns | ran | the test that tells | needs |
 |---|---|---|---|---|---|---|
 | G1 | **Ported.** The play screen itself: hearts whole, small keys, and when it comes and goes | 13,736 | 70 | all | `0x00440404` built, then 60 steps with life, hearts, keys changed; every pane compared | nothing |
-| G2 | The energy gauge, and the prompt that says what the A button does | 7,240 | 34 | 5,552 | each made on the player's file, the gauge stepped through drawn energy, up and down, the prompt through its four states and each action's text; in place of the answers in `gPlayScreenParts` | G1 |
+| G2 | **Ported.** The energy gauge, and the prompt that says what the A button does | 7,240 | 34 | 5,552 | each made on the player's file, the gauge stepped through drawn energy, up and down, the prompt through its four states and each action's text; `play_screen_gauge`, `play_screen_prompt` | G1 |
 | G3 | The windows that live as long as the scene, their step, and when the HUD hides | 4,848 | 18 | 4,596 | `0x005191F4` with the windows answered, their order compared; `0x0058DDB0` for each thing it asks | G1 |
 | G4 | A place made ready or left: which windows it gets | 4,656 | 6 | 4,656 | the two and the end for each kind of place 0 to 0x26, the calls compared | G3 |
 | G5 | The touch button, the button turned on and off, and the fissures' marks (**ported**) | 5,388 | 40 | 4,900 | each button through its states, by touch and by button, on a made-up layout | nothing |

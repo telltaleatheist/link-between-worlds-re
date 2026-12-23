@@ -5,6 +5,8 @@
 
 #include <cstdint>
 
+#include "game/common/action_prompt.h"
+#include "game/common/energy_gauge.h"
 #include "game/common/heart_row.h"
 #include "game/common/layout_holder.h"
 #include "game/common/world_objects.h"
@@ -16,32 +18,6 @@ class Pane;
 }
 
 namespace albw {
-
-// The energy gauge, as far as the play screen uses it (0x130 bytes; 0x0031C7D4, vtable 0x006E06EC). Neither its constructor nor
-// what it does is ported: gPlayScreenParts.
-struct EnergyGauge : UiNode232540 {
-    static constexpr uint32_t k3dsSize = 0x130;
-    static constexpr int16_t kFailedColor = 5, kFailed = 8;   // its animations ColorFarlire and Failure
-    static constexpr int8_t kMaskWait = 5;                    // the last of its six states, MaskWait
-
-    explicit EnergyGauge(uint32_t address3ds) : event(address3ds + 0x20, 0, 1) {}
-
-    Object0070B728Part44 event;   // +0x20: what goes on while it is filled for the first time
-    int8_t state50 = -1;          // +0x54: its machine's state (the machine is at +0x50)
-    LayoutPlay comeIn;            // +0x74: In
-    LayoutPlay color;             // +0xB0
-    LayoutPlay action;            // +0xBC
-    uint8_t follows = 0;          // +0xE8: it shows Link's energy from now on
-    uint8_t powersUp = 0;         // +0xEA: set as the larger one comes for the first time
-};
-
-// The prompt that says what the A button does, as far as the play screen uses it (0x7C bytes; 0x00199554, vtable 0x006CE02C). The
-// same goes for it.
-struct ActionPrompt : UiNode232540 {
-    static constexpr uint32_t k3dsSize = 0x7C;
-    enum Flag : uint8_t { kAside = 2, kScreenUp = 4 };
-    uint8_t flags = 0;   // +0x79
-};
 
 // A small key's place in the row of five (0x44 bytes; vtable 0x006DD634).
 struct SmallKey : UiNode232540 {
@@ -128,18 +104,6 @@ private:
     void playMask(LayoutPlay::Mode mode);
     void playArrow(LayoutPlay::Mode mode);
 };
-
-// The functions the screen calls that have no port, each called through a pointer that stops the program at the function's address;
-// the tests put their own answers in their places.
-struct PlayScreenParts {
-    EnergyGauge* (*makeGauge)(LayoutHolder* screen, const sead::SafeString& name);   // 0x0031C7D4, when there is room for it
-    void (*showGauge)(EnergyGauge* gauge, bool on);   // 0x0031C064: its root pane shown or hidden
-    void (*setGauge)(EnergyGauge* gauge);             // 0x0031C3A4: as full as Link's energy, at once
-    ActionPrompt* (*makePrompt)(LayoutHolder* screen, const sead::SafeString& name);   // 0x00199554, the same
-    void (*asidePrompt)(ActionPrompt* prompt);        // 0x00199500: moved aside
-    void (*backPrompt)(ActionPrompt* prompt);         // 0x001994AC: and back
-};
-extern PlayScreenParts gPlayScreenParts;
 
 }  // namespace albw
 
