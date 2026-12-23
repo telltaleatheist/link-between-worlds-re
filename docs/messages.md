@@ -199,6 +199,18 @@ stops; `damaged_messages_sweep` cuts such files at every byte and sets every byt
 address and undefined-behavior sanitizers, each file in a block of its own size. `startup_text_search` compares the
 wrong places that stay inside the file with the original.
 
+## A talk
+
+What an event holds to have someone talk: 0x148 bytes, made by `0x003A55A0` over `0x0030CE3C` (`src/game/message/talk`). It goes through one of the flow files, node by node, and shows the messages the
+nodes name. The binary has no name for it; ours.
+
+- **It asks two things of the event it is in**, through the delegates at +0x130 and +0x134: which way a branch of the script goes, by its kind and number, and what to do where the script calls for something.
+- **It holds two views of the play camera** (+0x28, +0x30), the second one for where the script itself sends the camera, and a cover it can lay over the screens (+0x94).
+- **It listens to the events** from the moment it is made (+0xF4), and looks only while its script waits for one (+0xD7).
+- **Left** (`0x0030C88C`) or destroyed (`0x0030D010`), it lets both views go, is no longer the message that is open, and gives its flow file back when it is its own (+0xD9) and the message manager's +0x18 doesn't forbid it.
+
+It is made, left and destroyed. Opening a script and running it isn't ported: about 7 KB of slots, the largest `0x0030A5B4` (2,884) that takes a node. Each one ours reaches stops with its address.
+
 ## Sources
 
 - The game's own library, in code.bin (USA): reader `0x0011F064`, find by label `0x0011EBA8`, hash `0x0011F198`, text walk

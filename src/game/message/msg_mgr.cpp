@@ -11,6 +11,7 @@
 #include "game/app/resource_root.h"
 #include "game/common/byaml_iter.h"
 #include "game/common/not_ported.h"
+#include "game/message/talk.h"
 #include "game/sead/exp_heap.h"
 #include "game/sead/frame_heap.h"
 #include "game/sead/heap.h"
@@ -545,7 +546,7 @@ void MsgMgr::Shown::makeHeap(Shown* self, sead::Heap* parent) {
 MsgMgr::Shown::~Shown() {
     m18 = 1;
     if (open)
-        open->mD9 = 0;
+        open->ownsFile = 0;
     if (!heap)   // FIX (A): docs/fixes.md
         originalFaults(0x002CB188, "no heap for the messages shown: destroyed through null");
     heap->destroy();

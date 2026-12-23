@@ -67,18 +67,19 @@ public:
     }
     virtual void withdrawn() {}            // +0x24 (0x00502754): taken out of the queues
     virtual void forgotten() {}            // +0x28 (0x00502764): its object goes while it runs
-    // The virtual +0x2C. Its class's function is not traced: it stops at the call (0x00584B8C).
-    virtual bool checkActor(const Actor& actor);
+    // +0x2C (0x0058B708): whether `actor` goes on while it runs.
+    virtual bool checkActor(const Actor& actor) { return onCheck && onCheck->invoke(actor); }
 
     // Whether it waits in a queue.
     bool waits() const { return nodes[0].next || nodes[0].prev || nodes[1].next || nodes[1].prev; }
 
-    uint8_t m10 = 0;    // +0x10: 1 in the event of a way in (what reads it is not traced)
+    uint8_t m10 = 0;    // +0x10: 1, it moves the camera itself (Object0070B728::cameraEventWaits)
     uint8_t m11 = 0;    // +0x11: it goes when Link leaves the stage, or when a way into one starts (0x004CD4D4)
     uint8_t m12 = 0;    // +0x12: it may interrupt one of a lower rank
     int8_t m13 = 0;     // +0x13: its rank among those that wait
     sead::IDelegate* onStart = nullptr;   // +0x14
     sead::IDelegate* onEnd = nullptr;     // +0x18
+    sead::IDelegateR1<bool, const Actor&>* onCheck = nullptr;   // +0x1C: asked of an actor by an event that knows of none itself
     sead::TListNode<Object0070B728Part44> nodes[2]{sead::TListNode<Object0070B728Part44>(this),
                                                    sead::TListNode<Object0070B728Part44>(this)};   // +0x20, +0x28: one for each queue
 };
@@ -119,6 +120,9 @@ struct Object0070B728 {
     // 0x00584B1C: false with no +0x44, no actor or an actor passed over (+0x2D7); true when the actor's +0x2E0 has
     // bit 2 or its +0x2CC is the word Link's object's +0x2C points to; otherwise +0x44's virtual +0x2C's answer.
     bool checkActor(const Actor* actor);
+
+    // 0x00584AA0: whether an event that moves the camera itself waits in either queue.
+    bool cameraEventWaits() const;
 
     // The queue's own (world_step.cpp; docs/world-frame.md, "The events").
     // 0x004CDBEC: a frame: the event that runs steps, and ends when it says so; every listener is told of the one that runs, or

@@ -11,6 +11,7 @@
 #include "game/common/object_00709df8.h"
 #include "game/engine/vec_math.h"
 #include "game/player/hit_receiver.h"
+#include "game/player/player_events_order.h"
 #include "game/player/player_parts.h"
 #include "game/player/player_states.h"
 
@@ -174,27 +175,7 @@ StateMachine::StateMachine(StateMachineHost& host_, Player* player_, uint32_t ad
     : IDisposer(nullptr, HeapNullOption::CurrentHeap, address3ds), host(host_), player(player_), m14(player_->m5FC),
       model(player_->model), m1C(player_->m604), m4C(player_), m50(this), m54(player_), m58(player_), m98(this) {
     // The 0x1CC-byte action buffer (0x0010CF28 from the current heap) is the variant (FIX (A), docs/fixes.md).
-    parts[0] = host.allocate(0x108);
-    if (parts[0])
-        parts[0] = host.makeCameraEvent(parts[0], sead::SafeString("\x83\x4A\x83\x81\x83\x89\x83\x43\x83\x78\x83\x93\x83\x67"));
-    parts[1] = host.allocate(0xB0);
-    if (parts[1])
-        parts[1] = host.makePart2FCDA0(parts[1]);
-    parts[2] = host.allocate(0x334);
-    if (parts[2])
-        parts[2] = host.makePart502E5C(parts[2]);
-    parts[3] = host.allocate(0x10C);
-    if (parts[3])
-        parts[3] = host.makePart1B687C(parts[3]);
-    parts[4] = host.allocate(0x84);
-    if (parts[4])
-        parts[4] = host.makePart2FDFE8(parts[4]);
-    parts[5] = host.allocate(0x28C);
-    if (parts[5])
-        parts[5] = host.makePart230174(parts[5]);
-    parts[6] = host.allocate(0x2F8);
-    if (parts[6])
-        parts[6] = host.makePart2FCFC8(parts[6]);
+    makeLinkEvents(host, parts);
     // +0xBC to +0xD0, as the constructor leaves them (it writes +0xBC twice: 0, then 1 last)
     static constexpr uint8_t kBytes[0x15] = {1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 1};
     std::memcpy(mBC, kBytes, sizeof mBC);

@@ -26,7 +26,7 @@ H = slots.H
 A = arm_original.A
 SRC = parts.SRC + ['tests/differential/test_link_player_parts.py', 'tests/differential/test_link_state_machine.py',
                    'src/game/player/state_machine.h', 'src/game/player/state_machine.cpp',
-                   'src/game/player/player_states.h', 'src/game/player/player_states.cpp']
+                   'src/game/player/player_states.h', 'src/game/player/player_states.cpp', 'src/game/player/player_events_order.h']
 
 # Each kind: its constructor, destructor (vtable +0x08) and enter handler (+0x10), read from the kinds' table
 # (0x006A33C8) and the vtables by tests/differential/test_link_state_machine.py's kinds() below.
@@ -794,10 +794,11 @@ STAGE_IN = ('block GBB18 Obj70BB18\nglobal 70BB18 @GBB18\nblock G712 Obj712450\n
 
 @test('link_machine_build', sources=SRC)
 def machine_build(c):
-    """0x002933AC: the machine's fields, its seven parts (one allocation failing), and the first action, Wait's
+    """0x002933AC: the machine's fields, its seven parts (each one's allocation failing in turn), and the first action, Wait's
     kind 0, built through the kinds' table on the action base (0x002D5C70)."""
     run_case(c, 'all parts', WORLD + 'dump\n')
-    run_case(c, 'a part not allocated', WORLD.replace('@Mem.0 @Mem.1 @Mem.2', '@Mem.0 0 @Mem.2') + 'dump\n')
+    for i in range(7):
+        run_case(c, 'part %d not allocated' % i, WORLD.replace('@Mem.%d' % i, '0') + 'dump\n')
 
 
 @test('link_machine_request', sources=SRC)

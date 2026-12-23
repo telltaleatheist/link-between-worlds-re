@@ -66,7 +66,8 @@ albw::Actor gActor;
 albw::Actor* gTable[0x10];
 std::vector<std::unique_ptr<RoomLog>> gRoomLogs;
 std::vector<std::unique_ptr<sead::NamedResource>> gFiles;
-albw::MsgMgr::Shown::Open gOpen;   // the message open
+alignas(albw::Talk) unsigned char gOpenBytes[sizeof(albw::Talk)];
+albw::Talk& gOpen = *reinterpret_cast<albw::Talk*>(gOpenBytes);   // the message open
 uint8_t gFileBytes[8][0x10];
 
 uint32_t eventAt(const Event* e) {

@@ -151,6 +151,26 @@ a view, each by a number it was given.
 start sounds again; +0x80 is cleared. The actors told to go are only taken off the lists in the next frame of the actors, and the left stage's files a calc later (+0x67). **What still points into the emptied half until then:** the name in each of those actors'
 records (+0x04 of the record is text of the stage). The original doesn't read it again for an actor that goes, and neither does ours: only the queue reads a record's name.
 
+## The events that others are made of
+
+Most events are built on one of four classes (`src/game/common/camera_event`, `talk_event`), each on the one before. Only "camera event" is the binary's name.
+
+**One that some actors go on in** (`0x00230740`, 0xAC bytes). While an event runs, an actor stands still unless the event says he has part in it (slot +0x2C). This one says so (`0x00532984`) of one actor by his number (+0x30),
+of up to eight more on a list (+0x34), and of whomever a delegate (+0x1C) says. The list is emptied when it ends or is withdrawn. A plain event only asks the delegate (`0x0058B708`).
+
+**The camera's** (`0x001663BC`, 0x108 bytes), made in 23 places:
+
+- It is asked for with a place to look at (`0x00165E7C`), or with none (`0x00165F3C`): then the camera stays as it is until it is told (`0x00165D88`). When the events don't take it, nothing is kept of what was asked.
+- **Each frame** (`0x0016625C`) it tries to lay its view over the play camera's until that works, over as many frames as it was given (+0xEC).
+- **It is over** once it has been told to end (+0xF8) and the camera is back. When its view is let go of (+0xF9) and another camera's event waits in either queue (`0x00584AA0`), it is over at once: the next one takes the camera from where it is,
+  so between two such scenes the camera doesn't swing back to Link first.
+- However it goes, its view is let go of.
+
+**One that lasts some frames** (`0x002FCDA0`, 0xB0 bytes), made in 11 places: +0xAC says how many. With +0xAE set it is over at once when there is no play camera.
+
+**One with a talk** (`0x00230DD0`, 0x184 bytes, on the camera's), as the actors' own are. It has the states Normal, CameraMove, Wait and Pop, and asks the class over it for the talk (slot +0x40). `0x002BE9D4` is the one that has its talk itself (0x2CC bytes, made in 14 places).
+Both are made and destroyed, and in Wait and Pop they run (`0x00230D78`, `0x00230D40`: some frames, and the camera's way back). The rest of how they run stops with its address.
+
 ## Made and made ready
 
 All of this runs on the thread that prepares tasks, while the fader covers the picture.
@@ -458,7 +478,7 @@ be cut smaller. W13 never ran. Its ray through the collision (`0x004A8030`) is n
 - **The HUD and the menus.** The world only calls their holder (`0x00518D08`, `0x005191F4`, `0x00519594`, `0x0051A350`, `0x0051AA64`, `0x0051C3C8`, `0x0051C900`), but in the
   game itself that makes every screen: 65 KB ran. What of it one screen keeps is a design question first (docs/hud.md, docs/menu.md). docs/game-menus.md maps it, with its stories.
 - **Cutscenes**: `0x004B1A6C`, `0x004B0A0C`, `0x004B77C4`, `0x00122DC0` and the script reader under them (`0x004B79BC`, 5,080). 9 KB ran before the run ended.
-- **The events that belong to one actor** (made by `0x00230DD0`, with the states Normal, CameraMove, Wait and Pop): with their actors.
+- **The events that belong to one actor** (built on `0x00230DD0`, "The events that others are made of"): with their actors. How `0x00230DD0` steps, and its state CameraMove, are left too.
 - **StreetPass's shadow Links**: `0x004C6668`, `0x004C6DD0`, `0x004C77C8`, `0x004C65B8`, `0x004C6838`.
 - **An open message's step** (`0x0030C78C` and what it calls, about 2.6 KB): it goes with the messages' window.
 - **The music machine** under W14 (`0x004EB9F4`, `0x0025AA50`, `0x002599A4` and nw::snd below them): docs/sound.md's.

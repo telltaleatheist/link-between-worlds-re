@@ -22,6 +22,8 @@ class NamedResource;
 
 namespace albw {
 
+class Talk;
+
 // sead::HeapSafeString (0x0C bytes, vtable 0x006F6AD8): a text in a buffer of its own from the heap.
 struct HeapSafeString {
     static constexpr uint32_t k3dsSize = 0xC;
@@ -169,9 +171,6 @@ public:
     // What shows the messages (0x002CB12C, 0x1C bytes, vtable 0x006DC704). Its class is not traced.
     struct Shown final : sead::IDisposer {
         static constexpr uint32_t k3dsSize = 0x1C;
-        struct Open {
-            uint8_t mD9 = 0;   // +0xD9
-        };
         explicit Shown(uint32_t address3ds) : IDisposer(nullptr, HeapNullOption::CurrentHeap, address3ds) {}
         ~Shown() override;   // 0x002CB15C, as its heap goes: the open message told, then the heap destroyed
         // 0x002CB0C0: "MsgFlowHeap" made in `parent`, the current heap when null. FIX (A): with no object the original writes it
@@ -179,8 +178,8 @@ public:
         static void makeHeap(Shown* self, sead::Heap* parent);
 
         sead::ExpHeap* heap = nullptr;   // +0x10
-        Open* open = nullptr;            // +0x14: the message open, none otherwise
-        uint8_t m18 = 0;                 // +0x18: 1 once it goes
+        Talk* open = nullptr;            // +0x14: the message open, none otherwise
+        uint8_t m18 = 0;                 // +0x18: 1 once it goes: a talk's file is then not given back as it is left (Talk::leave)
     };
     Shown* m64 = nullptr;                                // +0x64: gone with the heap that was current, the pointer left
 };

@@ -198,8 +198,6 @@ Object0070B728Part44::~Object0070B728Part44() {
         Object0070B728::sInstance->forget(this);
 }
 
-bool Object0070B728Part44::checkActor(const Actor&) { notPorted(0x00584B8C); }
-
 // 0x00582260
 const MapRow* Object0070C8E0::row(int32_t kind, int32_t number) const {
     const MapKind& k = kinds[uint32_t(kind) < 0x40 ? kind : 2];

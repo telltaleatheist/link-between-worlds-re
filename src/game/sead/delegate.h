@@ -64,7 +64,7 @@ public:
     Method method = nullptr;    // +0x08
 };
 
-// The same with an answer (0x00685E30, vtable 0x006F4B3C for what can hit Link's): 0 without an object or a method.
+// The same with an answer (0x00685E30, 0x006854D8, 0x00686A0C, 0x00684450): 0 without an object or a method.
 template <class R, class A1>
 class IDelegateR1 {
 public:
@@ -87,6 +87,29 @@ public:
 
     T* object = nullptr;        // +0x04
     Method method = nullptr;    // +0x08
+};
+
+// With two arguments (0x00687308, 0x00687478).
+template <class R, class A1, class A2>
+class IDelegateR2 {
+public:
+    virtual R invoke(A1 a1, A2 a2) = 0;   // slot 0 (+0x00)
+
+protected:
+    ~IDelegateR2() = default;
+};
+
+template <class T, class R, class A1, class A2>
+class DelegateR2 : public IDelegateR2<R, A1, A2> {
+public:
+    using Method = R (T::*)(A1, A2);
+
+    DelegateR2(T* object_, Method method_) : object(object_), method(method_) {}
+
+    R invoke(A1 a1, A2 a2) override { return object && method ? (object->*method)(a1, a2) : R(); }
+
+    T* object;        // +0x04
+    Method method;    // +0x08
 };
 
 // sead's two-argument delegates (the same 0x10 bytes): the call passes both arguments on to the member function.

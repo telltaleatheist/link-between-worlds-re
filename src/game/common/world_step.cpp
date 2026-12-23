@@ -189,6 +189,15 @@ bool Object0070B728::ask(Queued* event) {
     return true;
 }
 
+// 0x00584AA0
+bool Object0070B728::cameraEventWaits() const {
+    for (const sead::OffsetList& queue : queues)
+        for (sead::ListNode* node = queue.front(); node != queue.end(); node = node->next)
+            if (eventOf(node)->m10)
+                return true;
+    return false;
+}
+
 // 0x004CDB2C
 bool Object0070B728::withdraw(Queued* event) {
     if (!event || !event->waits())

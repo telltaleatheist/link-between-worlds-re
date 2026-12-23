@@ -306,7 +306,7 @@ and the change (0x002908B8). The tests are `link_machine_build`, `link_machine_r
   as it was (+0x58, +0x5C).
 - **The constructor** makes seven parts (0x001663BC, named in Shift-JIS "カメライベント", camera event; then 0x002FCDA0,
   0x00502E5C, 0x001B687C, 0x002FDFE8, 0x00230174, 0x002FCFC8), each only if its allocation succeeded, through
-  StateMachineHost; their own code is outside this story. Most of the machine's floats start at 0.0 (the word at
+  StateMachineHost (below, "The seven events that can take Link over"). Most of the machine's floats start at 0.0 (the word at
   0x0029375C); +0x9C is 1.0 and +0xB4, +0xB8 are 0.5. It writes itself into the first word of both animation
   channels of the Player's +0x600 object (+0x3C and +0x5C).
 - **What the change decides:** +0x84 by the new kind and state (flags 0x200 and 0x400, +0x7C, +0xC9, the kind 23
@@ -316,6 +316,30 @@ and the change (0x002908B8). The tests are `link_machine_build`, `link_machine_r
   +0x620 is set; and the blend frames (0 from kind 2 or from state 0x11, 20 from 0x84 or 0x88, 3 to state 5, 5 to
   0x4B, 1 to 0x17 and 0x51, else 6). The run is chosen when the rate's bits, as a signed word, are above 0.065's: the
   same as comparing the floats, except that a NaN with its sign clear counts as a run.
+
+### The seven events that can take Link over (ALBW-431)
+
+An event holds the game while something plays out (docs/world-frame.md, "The events"). Seven of them are Link's own, made with his state machine and
+kept as long as it is, whether they are ever used or not. `src/game/player/player_events` makes them, in this order; each is null when the heap had no room for it.
+
+| at | made by | bytes | table | what it is for | built on | rank |
+|---|---|---|---|---|---|---|
+| +0x60 | `0x001663BC` | 0x108 | `0x006C88BC` | the camera goes somewhere and comes back; its maker is handed the name "カメライベント", camera event | itself | 0 |
+| +0x64 | `0x002FCDA0` | 0xB0 | `0x006DE704` | some frames pass | the actors' event | 0 |
+| +0x68 | `0x00502E5C` | 0x334 | `0x006EE364` | he goes down | an event with its own talk | 11 |
+| +0x6C | `0x001B687C` | 0x10C | `0x006CEE60` | he gets a thing and holds it up | the camera's | 7 |
+| +0x70 | `0x002FDFE8` | 0x84 | `0x006DE7F0` | a way in (docs/world-frame.md, "The event of a way in") | the plain event | 7 |
+| +0x74 | `0x00230174` | 0x28C | `0x006D3A4C` | the bell: he rings it, picks a place and is flown there | the camera's, with a talk in it | 1 |
+| +0x78 | `0x002FCFC8` | 0x2F8 | `0x006DE740` | talks of his own, by a number at +0x2CC; its answers tell 5 to 10 apart. Which talks they are isn't traced | an event with its own talk | 11 |
+
+- **The thing got** makes a heap of its own as it is made: "GetMdlHeap", 0x4000 bytes of the current heap, for the thing's model. With no room for it the event is there all the same, with no
+  heap. While it runs, the effects of the group 8 stand still (`0x001B6840`, `0x001B681C`), and its camera waits until it is told where to look. It is one of those that start at once, in the middle of whatever asked (+0x12).
+- **The bell** has seven states, named in the binary: Wait, UI, SwingBell, Warp, TakeOff, End and Miss. Whoever comes to carry him (+0x278) goes on in it too (`0x0053283C`).
+- **Three of them hold a talk** (docs/messages.md, "A talk"), and each talk listens to every event from the moment it is made. The one for going down has a listener more, at +0x2F8,
+  that is on no list until something puts it there.
+
+They are made and destroyed, and what is small of how they run is done. What isn't stops with its address: how a talk runs, the bell's states, going down and the numbered talks. The tests
+are `link_events_build` (every byte of the seven, and each thing they take of the heap missing in turn), `link_events_run` and `link_machine_build`.
 
 ### Each frame, as ported (ALBW-225)
 
@@ -1201,7 +1225,7 @@ What comes back is asked for its class (`0x0052ED54`) and kept at +0x14 of the o
 | +0x604's +0x28 | the flat Link: FrescoBase.bch with a normal map, FlatLightBow.bch and its arrow | `0x002D34B4` | 0x104 | none | 1,620 | H3 |
 | +0x608 | **what can hit him**: six shapes, put into the collision (`0x004A9948`, ported) under his number | `0x003623F8` | 0x5D4 | `0x006E492C` | ported (`HitReceiver`, "What can hit Link") | |
 | +0x610 | what he looks at | `0x0038F174` | 0x20 | `0x006E6DA8` | ported (`PlayerPart610`) | |
-| +0x614 | **the state machine**, with seven events at +0x60 to +0x78 | `0x002933AC` | 0x17C | `0x006DA494` | ported (`StateMachine`); the seven are 4,892 | H5 |
+| +0x614 | **the state machine**, with seven events at +0x60 to +0x78 | `0x002933AC` | 0x17C | `0x006DA494` | ported (`StateMachine`), and its seven events are made (ALBW-431) | H5 (ported) |
 | +0x618 | the wall merge | `0x002D1348` | 0x34 | `0x006DD678` | ported (`PlayerPart618`) | |
 | +0x61C | the slit image | `0x002D4C30` | 0x3C | none | ported (`SlitImage`) | |
 | +0x630 to +0x690 | the 25 things he can hold or wear, one of them made twice | see "The effect slots" | | | ported (`EffectSlots`) | |
@@ -1262,7 +1286,7 @@ In the order the game reaches them. Where "ran" is less than "bytes", the rest i
 | H2 (ported) | His drawn model and its two motions | 5,728 | 14 | 5,648 | his body, with sheath, bracelet, glove, boots and face in the right version | `0x0028C954` alone, on the player's files (as `link_models` reads them): the instances, animations and joint numbers compared | W16's two helpers (280 bytes), or takes them |
 | H3 | How he stands and moves, and the flat Link | 3,984 | 7 | 3,984 | the state his walking and falling is worked out in, and his painting | `0x003441F0` on the player's files, then `0x00340704` on a drawn state | the same two helpers |
 | H4 | **Ported** ("What can hit Link"). What can hit him: six shapes in the collision | 2,456 | 10 | 2,456 | enemies and hazards can touch him | `0x003623F8`, then `0x00361C34` for the states and joints it tells apart; the shapes compared | nothing |
-| H5 | The seven events his state machine holds | 4,892 | 17 | 4,876 | going down, warps, the bell and camera moves can take over | `link_machine_build` with the seven made for real, every byte compared | W7's event class (at work) |
+| H5 | The seven events his state machine holds (ported, ALBW-431) | 4,892 | 17 | 4,876 | going down, warps, the bell and camera moves can take over | `link_machine_build` with the seven made for real, every byte compared | W7's event class (at work) |
 | H6 (ported, ALBW-425) | An actor's links to sounds and effects, made and let go; every actor's | 3,448 | 25 | 3,148 | his steps, sword and voice find their sounds; so do everyone's | `effect_links`, and an actor's end; `0x003525AC`'s third argument is the object its sounds are made for. Left: `0x002978FC` with its virtuals `0x0029788C` and `0x00540AF8`, `0x005229E8`, and what plays them (K7, K8, K15) | nothing |
 | H7 | His pose: which motion plays, his joints, his flashing | 7,336 | 24 | 6,532 | he moves instead of standing stiff | `0x0028D580` for every number, `0x0028D820` through a motion, `0x003790A0` on drawn joints; then `0x0028C068` whole | H2 |
 | H8 | What of him is shown this step: model, painting, things in his hands, shadow | 4,648 | 37 | 4,376 | you see him, with the right things in his hands | `0x001DC9C8` for each value of the machine's +0x84 and each flag, his calls compared | H2; H7 for the whole |
@@ -1279,8 +1303,8 @@ In the order the game reaches them. Where "ran" is less than "bytes", the rest i
   which serve every animated model. Ported, with `0x002C11E8` and `0x00584C14`. Making it places the joints, so `0x003790A0` (H7) is reached here for the head, the left hand and the left shoulder: its
   plain ways are ported with it, and the turning by hand stops.
 - **H4** (ported): at every step `0x00361C34` puts the shapes round him, by joint and by state. `0x00432F48` and `0x00433694` are two slots of the shapes' classes. `0x004EDEA0` and `0x004D8054` are shared.
-- **H5**: what each of the seven is for is read from its names and slots only: a plain camera event; `0x002FCDA0`; going down (`0x00502E5C`); one that owns a heap,
-  GetMdlHeap, for the model of a thing he got (`0x001B687C`); the way in (`0x002FDFE8`); the bell and its warp (`0x00230174`: Wait, UI, SwingBell, Warp, TakeOff and two more); and `0x002FCFC8`.
+- **H5**: a plain camera event; a wait of some frames (`0x002FCDA0`); going down (`0x00502E5C`); one that owns a heap,
+  GetMdlHeap, for the model of a thing he got (`0x001B687C`); the way in (`0x002FDFE8`); the bell and its warp (`0x00230174`: Wait, UI, SwingBell, Warp, TakeOff and two more); and talks of his own by a number (`0x002FCFC8`).
   Going down and `0x002FCFC8` are built on `0x00230DD0`, with the states Normal, CameraMove, Wait and Pop.
   The event bases under them (`0x00502768`, `0x00230740`, `0x001663BC`, `0x00230DD0`) are shared: other actors' events are built on them.
 - **H6**: nothing of it is Link's alone. It is here because he is the first actor that links sounds.
@@ -1318,7 +1342,7 @@ and H8 are in; H10 after it. H11 and H12 can wait: nothing needs them until he f
 also has (+0x2CC, +0x3D0, +0x3E8), so every ported state and slot will be touched, by name only. The other stories can be tested without it: each part takes the Player as a pointer and reads a
 handful of its fields.
 
-**Where they meet the stories already planned.** W4 calls H9, and can be tested with it answered. W7's event is one of H5's seven, and at work now: `0x002FDFE8` and `0x00502768` drop out of H5 when it lands.
+**Where they meet the stories already planned.** W4 calls H9, and can be tested with it answered. W7's event is one of H5's seven, and in (ALBW-419): `0x002FDFE8` and `0x00502768` were ported there.
 W16 reads the files H3's flat Link is made of, and has the two helpers `0x002C11E8` and `0x00584C14` (ported with H2). W17 and W19 only move him. The camera that follows Link (ALBW-330, W10 to W13)
 needs his place, way and speed, so H1 and H3; W13's ray `0x004A8030` is needed by H9 and H11.
 

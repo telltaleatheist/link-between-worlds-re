@@ -26,6 +26,7 @@
 #include "game/graphics/asset_singleton.h"
 #include "game/graphics/render_singleton.h"
 #include "game/message/msg_mgr.h"
+#include "game/message/talk.h"
 #include "game/sead/exp_heap.h"
 #include "game/sead/task_mgr.h"
 #include "game/sdk/ctr_host.h"
@@ -43,7 +44,8 @@ int32_t gLeft;   // the answers left
 std::string gLog;
 albw::Object00711010::Part14 gPart14;
 albw::Object0070FB60::Part14 gPart614;
-albw::MsgMgr::Shown::Open gOpen;
+alignas(albw::Talk) unsigned char gOpenBytes[sizeof(albw::Talk)];
+albw::Talk& gOpen = *reinterpret_cast<albw::Talk*>(gOpenBytes);   // the message open
 
 struct Told final : QuietActor<> {
     uint32_t place = 0;
@@ -410,10 +412,10 @@ bool worldKindOp(const std::string& text, const albw::AppFramework* framework, s
         t.requestState = 1;
         t.resume();
     } else if (verb == "open") {
-        gOpen.mD9 = 1;
+        gOpen.ownsFile = 1;
         albw::MsgMgr::sInstance->m64->open = &gOpen;
     } else if (verb == "closed") {
-        answer = hex(gOpen.mD9);
+        answer = hex(gOpen.ownsFile);
     } else if (verb == "gone") {
         gone(w.at(0));
     } else if (verb == "full") {

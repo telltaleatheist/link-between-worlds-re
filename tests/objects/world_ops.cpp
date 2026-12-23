@@ -45,6 +45,7 @@
 #include "game/graphics/model_instance.h"
 #include "game/graphics/render_singleton.h"
 #include "game/message/msg_mgr.h"
+#include "game/message/talk.h"
 #include "game/sead/frame_heap.h"
 #include "game/sead/task_mgr.h"
 #include "life_ops.h"
