@@ -72,6 +72,12 @@ static void numbers(Setting& s, F f) {
         [&](TextureImage& v) { for (int i = 0; i < (v.unit ? 1 : 6); ++i) place(v.address[i]); }, [&](TextureSize& v) { f(v.width); f(v.height); },
         [&](TextureFormat& v) { f(v.format); }, [&](TextureSampling& v) { f(v.kind); f(v.s); f(v.t); f(v.linear_up); f(v.linear_down); f(v.mips); },
         [&](TextureLevels& v) { f(v.bias); f(v.first); f(v.last); }, [&](TextureBorder& v) { f(v.color.r); f(v.color.g); f(v.color.b); f(v.color.a); },
+        [&](LightTableNext& v) { f(v.table); },
+        [&](LightTableSteps& v) {   // of one step
+            auto steps = std::make_shared<std::vector<Step>>(*v.steps);
+            f(steps->at(3).value); f(steps->at(3).to_next);
+            v.steps = steps;
+        },
         [&](LightingOn& v) { f(v.on); }, [&](LightCount& v) { f(v.count, uint8_t(2)); }, [&](FogOn& v) { f(v.on); }, [&](FogDirection& v) { f(v.far_first); },
         [&](FogColor& v) { f(v.color.r); f(v.color.g); f(v.color.b); }, [&](Rows& v) { f(v.first); for (float& n : v.rows.at(0).v) f(n); },
         [&](Switches& v) { f(v.on); }, [&](Loop& v) { f(v.times); f(v.start); f(v.step); },
@@ -115,7 +121,7 @@ public:
     std::map<Kind, Count> counts;
 
     // Before each run and after it: what differed goes in `said`, and the recorder gets what it should have had. True when it can't, as with rows
-    // told at another number: those stay told.
+    // told at another number or a lighting table's steps given to another: those stay told.
     void begin(Recorder* to, std::set<std::pair<size_t, int>>* before) {
         to_ = to;
         before_ = before;
@@ -135,7 +141,8 @@ public:
         }
         to_->close();
         to_->end_frame();
-        return spoiled_ && !all_.empty() && std::get<0>(what_) == Setting(Rows()).index() && std::get<2>(what_) == 0;
+        const size_t kind = std::get<0>(what_);
+        return spoiled_ && !all_.empty() && ((kind == Setting(Rows()).index() && std::get<2>(what_) == 0) || kind == Setting(LightTableNext()).index());
     }
     void set(Setting s) override {
         all_.push_back(s);
@@ -575,6 +582,35 @@ static void screens() {
     }
 }
 
+// The lighting tables, by words of our own: the game has no builder of them, only lists in its files.
+static void tables() {
+    Both all;
+    for (int i = 0; i < 100; ++i) {
+        all.anew(i);
+        check("a lighting table", all.run([&](uint32_t* out) {
+            static const albw_gfx::LutId kTables[] = {albw_gfx::kLutD0, albw_gfx::kLutD1, albw_gfx::kLutFresnel, albw_gfx::kLutReflectB, albw_gfx::kLutReflectG, albw_gfx::kLutReflectR,
+                                                      albw_gfx::LutId(8 + below(8)), albw_gfx::LutId(16 + below(8))};
+            const albw_gfx::LutId table = kTables[below(8)];
+            tell(LightTableNext{table});
+            *out++ = uint32_t(table) << 8;
+            *out++ = 0xF01C5;
+            auto steps = std::make_shared<std::vector<Step>>();
+            for (uint32_t k = 0; k < 256; ++k) {
+                const int size = int(below(0x800)), value = int(below(0x1000));
+                const bool down = one(2);
+                steps->push_back({int16_t(value), int16_t(down ? -size : size)});
+                *out++ = uint32_t(value) | uint32_t(size) << 12 | uint32_t(down) << 23;
+                if (k % 128 == 0)
+                    *out++ = 0x07FF01C8;
+                else if (k % 128 == 127)
+                    *out++ = 0;
+            }
+            tell(LightTableSteps{steps});
+            return out;
+        }));
+    }
+}
+
 // One word written, or one thing told, that the other side doesn't have or the reader doesn't know: each has to be said, a 0 too.
 static void unknown() {
     const auto said = [](const std::vector<std::string>& s, const char* what) { return s.size() == 1 && s[0].find(what) != std::string::npos; };
@@ -588,12 +624,13 @@ static void unknown() {
         });
     };
     const auto expect = [](bool ok, const char* what) { check(what, ok ? std::vector<std::string>() : std::vector<std::string>{"not said"}); };
-    for (const uint32_t reg : {0xE8u, 0x140u, 0x1C8u}) {   // the fog's table, a light's color, the lights' table
+    for (const uint32_t reg : {0xE8u, 0x140u, 0x1C4u}) {   // the fog's table, a light's color, the lights' terms
         expect(said(one(reg, 0), "doesn't know it"), "a register the reader doesn't know, with 0");
         expect(said(one(reg, 5), "doesn't know it"), "a register the reader doesn't know");
     }
     expect(said(one(0x10, 0, LightAround()), "doesn't know it"), "a setting the reader doesn't know");
     expect(said(one(0x10, 0, LightOrder()), "doesn't know it"), "another");
+    expect(said(one(0x1C8, 0), "no table is chosen"), "a lighting table's step for no table");
     expect(one(0x22A, 7, FirstVertex{7}).empty(), "the first vertex");
     expect(said(one(0x22A, 7, FirstVertex{3}), "first vertex"), "another first vertex");
     expect(said(one(0x22A, 0), "no one told"), "a first vertex of 0 that no one told of");
@@ -610,7 +647,7 @@ static void caught() {
     Spoiler spoiler;
     g_spoiler = &spoiler;
     for (int pass = 0; pass < 4; ++pass)
-        for (const auto run : {state, fixed, combiner, textures, vertices, shaders, screens})
+        for (const auto run : {state, fixed, combiner, textures, vertices, shaders, screens, tables})
             for (int i = 0; i < (run == fixed ? 100 : run == shaders ? 5 : run == combiner ? 8 : 1); ++i)   // those that tell the fewest times, more often
                 run();
     g_spoiler = nullptr;
@@ -622,13 +659,13 @@ static void caught() {
                                  (how == Spoiler::LeftOut ? ", left out" : how == Spoiler::LeftOver ? ", left over" : ", number " + std::to_string(how) + " wrong");
         check(name.c_str(), count.caught ? std::vector<std::string>() : std::vector<std::string>{"not seen in " + std::to_string(count.tried) + " tries"});
     }
-    check("the kinds told", kinds.size() >= 40 ? std::vector<std::string>() : std::vector<std::string>{"only " + std::to_string(kinds.size())});
+    check("the kinds told", kinds.size() >= 42 ? std::vector<std::string>() : std::vector<std::string>{"only " + std::to_string(kinds.size())});
 }
 
 int main(int argc, char** argv) {
     albw_test::installQuietFaults();
     const std::map<std::string, void (*)()> kTests = {{"state", state}, {"fixed", fixed}, {"combiner", combiner}, {"textures", textures},
-                                                       {"vertices", vertices}, {"shaders", shaders}, {"screens", screens}, {"unknown", unknown}, {"caught", caught}};
+                                                       {"vertices", vertices}, {"shaders", shaders}, {"screens", screens}, {"tables", tables}, {"unknown", unknown}, {"caught", caught}};
     const auto it = kTests.find(argc > 1 ? argv[1] : "");
     if (it != kTests.end())
         it->second();

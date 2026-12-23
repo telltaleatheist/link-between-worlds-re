@@ -50,6 +50,7 @@ bytes of a register (0x40 to 0x2FF), and by reading which registers of a group a
 | `TextureBorder` | the rest of the texture | `0x00565204` |
 | `LightColors` | the rest of the light | `0x00562A88` |
 | `LightAround` | the lights | `0x00565204` |
+| `LightTableNext`, then `LightTableSteps` | the other tables | `0x00565A10`, `0x00565904`: which table is next, then a list of the file's with the steps |
 | `LightCount` | `LightOrder` | `0x003CBC1C` |
 | `InputValue` | where the inputs are read from (`Inputs`) | `0x004205A4`, `0x003CBF44` |
 | `Shape`, `FirstVertex` | they are set with a shader, not at the draw | `0x003CB2EC`, `0x004205A4` |
@@ -88,9 +89,6 @@ call.
 - **Threads.** The lists being made are kept per thread: what a thread tells goes in the list it has open itself. The game's threads run one at a
   time, but one can wait in the middle of a list and another go on, and a file's load isn't known to hold the lock the drawing holds.
 - A call of a list no one told about is counted (`Frame::lists_not_told`). It is 0 when everything is passed on.
-- The lists in the player's model files are told once, when a file is loaded, from what `bch_material` and `bch_model` read in it. A file's lists
-  may be copied to the GPU's memory and called by the address there (src/game/graphics/mesh_material.cpp works it out), so that address is then
-  their place.
 
 ### Which lists are told
 
@@ -99,13 +97,47 @@ call.
 | a layer recorded once | `render_singleton.cpp`, `gpu_memory.cpp` | where it starts in its block |
 | the start-up's fixed settings: depth, masks, state, a shader's own | `render_singleton.cpp`, `shader_holder.cpp`, `holder_2c3034.cpp`, `app_framework.cpp`, `object_0070b800.cpp` | its bytes, or the address in the GPU's memory it was copied to |
 | a view's target and size | `viewport.cpp` | its address in the GPU's memory, or in the heap when that memory was full |
-| a model file's shaders, and its materials' textures when the game writes them again | `bch_file.cpp` | the shaders' 3DS address, the textures' bytes |
+| a model file's shaders, and its materials' textures when the game writes them again | `bch_file.cpp` | the address the game calls it by |
+| a model file's own ("The lists in the model files") | the tool that made the file; told in `bch_file.cpp` | the address the game calls it by |
 | a texture file's (`.ctpk`) | `render_mgr.cpp` | its 3DS address |
 | the shape renderer's shaders and its shapes' vertices | `primitive_renderer.cpp` | their bytes |
 
 A list whose words aren't all told is let go when it ends (`tell_list_dropped`), with any list there was at its place, so a call of it counts in
 `lists_not_told` instead of passing for whole: the effects' states (`effect_renderer.cpp`), and the lists of the models that are changed before
-every call (`model_instance2.cpp`). A model file's own lists and the lights' tables are not told either.
+every call (`model_instance2.cpp`). Not told either is which lighting table is next
+where a mesh is drawn (`0x00565A10`, `0x00565904`): a table's list called there gives its steps to no table.
+
+### The lists in the model files
+
+A model file (`.bch`) has GPU lists of its own, written by the tool that made it: how each material's surface is drawn, where each mesh's vertices
+are, which corners each group draws, and the steps of the lighting tables. The file says none of that anywhere else, so here, and only here, GPU
+words are read: as a part of a file format, once, when the game takes the file in. `src/platform/assets/bch_lists.h` is the one reader. The viewer's
+readers (docs/materials.md, docs/models.md) go through it too.
+
+- **When.** The loader (`setUpBch`, `0x003FCCF8`) has the file read into plain settings the first time and keeps them with the prepared file. It
+  then tells every list at the address the game calls it by. When a file is taken out of the GPU's memory (`0x0023387C`) its parts have new
+  addresses: the same settings are told again with those, and no word is read a second time.
+- **Where.** The lists' place is the 3DS address of the commands' part, in main memory or the GPU's. Vertices and indices are told by the address
+  their part has for the GPU. What was told of the old place is forgotten when that memory is handed out again, like any other list's.
+- **Only what is known.** For each kind of list the reader has the registers such a list writes, with which of their bytes and bits
+  (`kSurface` and the tables beside it). A list with anything else isn't told, so a call of it counts in `lists_not_told`; `places_of`
+  (src/platform/gfx/record/file_lists.h) says which and why.
+
+| A list of | Tells |
+|---|---|
+| a material's settings | `Cull`, the combiner whole, `ShadowOutput` off, `Mixing`, `BlendRule`, `LogicOp` and `BlendColor` where the file has them, the alpha, stencil and depth tests, what is read and written, rows (from 11 on, the material's own) |
+| a material's textures | `TextureUse` with none on. One with textures is told by the game's own writing of it (`0x003FC354`), once they are found by name |
+| a mesh's opening | `Inputs`, `InputValue` for each that is the same for every vertex, rows 6 to 8 |
+| a mesh's closing | `Inputs` with only the ones left that are the same for every vertex, and their values set to 0 |
+| a mesh's group | `Switches`, and the `Draw` |
+| a lighting table | `LightTableSteps`: for the table that `LightTableNext` said before the call |
+
+- **A file's `Draw` doesn't say whose it is.** Many instances play the same list, so its one piece has no `Source`.
+- **A closing sets values for places past the mesh's own inputs too.** The words number them by place, which stands for no input then. They are not
+  told: every opening gives all the values its mesh reads.
+- **What the player's files have** (counted on 2026-12-23 with `file_lists_tests dump`, every version 0x21 file in the dump, 3,136 of them): 16,496
+  lists of materials' settings, 17,035 openings and as many closings, 8,781 groups and 998 lighting tables, all told. Of the 16,496 lists of
+  textures, 333 have none and are told; the other 16,163 are the game's to write. The 28 files of version 0x20 are refused by the game's loader.
 
 ### Memory that is freed
 
@@ -219,6 +251,11 @@ The reader is `tests/gfx/words_check.h`. The library's builders and the fixed li
 written with nothing told about it is a failure, unless the reader lists it as left out or as following from the shader. So is a register, or a
 setting told, that the reader doesn't know at all, whatever its value. `record_told_caught` is the reader's own test: each setting left out, left
 over from the one before, and each of its numbers changed, one thing at a time, has to be seen.
+
+**The lists in the model files** are compared with their own words apart from the reader that tells them: `tests/gfx/file_words.h` does a file's
+relocations by itself. `file_lists_dump` does it for every list of every model file in the player's dump, `file_lists_refused` for made-up files with
+one thing no such list is known to have, and `checkLists` below for the files the game's own loader has put in memory. A closing is compared after its
+opening, and a lighting table after a word that chooses one.
 
 What a draw came from isn't in the words. The tests of the functions that say it check it with expectations written by hand.
 

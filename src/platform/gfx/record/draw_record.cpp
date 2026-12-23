@@ -113,7 +113,12 @@ void apply(State& s, const LightingInputs& v) {
     std::copy(v.scale, v.scale + 7, s.lighting.scale);
     know(s, State::kLightingInputs);
 }
-void apply(State& s, const LightTable& v) { s.light_table[v.table] = v.steps; know(s, State::kLightTable + v.table); }
+void apply(State& s, const LightTable& v) { s.light_table[v.table] = v.steps; know(s, State::kLightTable + int(v.table)); }
+void apply(State& s, const LightTableNext& v) { s.light_table_next = v; know(s, State::kLightTableNext); }
+void apply(State& s, const LightTableSteps& v) {   // for no table when no one said which
+    if (s.known[State::kLightTableNext])
+        apply(s, LightTable{s.light_table_next.table, v.steps});
+}
 
 void apply(State& s, const FogOn& v) { s.fog = v; know(s, State::kFogOn); }
 void apply(State& s, const FogDirection& v) { s.fog_direction = v; know(s, State::kFogDirection); }
@@ -155,6 +160,7 @@ bool fits(const TextureBorder& v) { return v.unit < 3; }
 bool fits(const Light& v) { return v.light < 8; }
 bool fits(const LightColors& v) { return v.light < 8; }
 bool fits(const LightTable& v) { return v.table < 24; }
+bool fits(const LightTableNext& v) { return v.table < 24; }
 bool fits(const Loop& v) { return v.number < 4; }
 bool fits(const InputValue& v) { return v.input < 12; }
 

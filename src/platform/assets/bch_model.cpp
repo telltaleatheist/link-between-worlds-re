@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cstring>
 
-#include "bch_view.h"
+#include "bch_lists.h"
 #include "../ctr/le_bytes.h"
 
 namespace albw_assets {
@@ -15,98 +15,15 @@ float lef(const uint8_t* p) { return u2f(le32(p)); }
 
 const uint32_t kMaxModels = 4096, kMaxMeshes = 65536, kMaxBones = 4096, kMaxSubMeshes = 4096, kMaxShaders = 4096, kMaxIndices = 1u << 24;
 
-// float24 (1 sign, 7 exponent, 16 mantissa) to float; the vertex shader's constants and fixed attributes are written this way.
-float f24(uint32_t v) {
-    v &= 0xFFFFFF;
-    if ((v & 0x7FFFFF) == 0) return (v >> 23) ? -0.0f : 0.0f;
-    const uint32_t sign = v >> 23, exp = (v >> 16) & 0x7F, mant = v & 0xFFFF;
-    const uint32_t bits = exp == 0x7F ? sign << 31 | 0xFFu << 23 | mant << 7 : sign << 31 | (exp + 64) << 23 | mant << 7;
-    return u2f(bits);
-}
-// Three words hold four float24 values, the last component first.
-void f24x4(const uint32_t w[3], float out[4]) {
-    out[3] = f24(w[0] >> 8);
-    out[2] = f24((w[0] & 0xFF) << 16 | w[1] >> 16);
-    out[1] = f24((w[1] & 0xFFFF) << 8 | w[2] >> 24);
-    out[0] = f24(w[2] & 0xFFFFFF);
-}
-
-struct Uniforms {
-    uint32_t index = 0, nbuf = 0, buf[4] = {};
-    bool f32 = false;
-    float c[16][4] = {};
-};
-void uniform_write(Uniforms* u, uint32_t reg, uint32_t v) {
-    if (reg == 0x2C0) { u->index = v & 0xFF; u->f32 = v >> 31; u->nbuf = 0; return; }
-    u->buf[u->nbuf++] = v;
-    if (u->nbuf < (u->f32 ? 4u : 3u)) return;
-    u->nbuf = 0;
-    if (u->index < 16) {
-        if (u->f32) for (int k = 0; k < 4; k++) u->c[u->index][3 - k] = u2f(u->buf[k]);
-        else f24x4(u->buf, u->c[u->index]);
+// The registers a mesh's and its groups' lists write that nothing here takes.
+void note_unmapped(const std::vector<RegisterWrite>& writes, std::vector<uint16_t>* unmapped) {
+    for (const RegisterWrite& w : writes) {
+        const uint32_t r = w.reg;
+        if ((r >= 0x201 && r < 0x203 + 36) || (r >= 0x232 && r <= 0x235) || r == 0x2BB || r == 0x2BC || (r >= 0x2C0 && r <= 0x2C8) || r == 0x227 || r == 0x228 || r == 0x25E)
+            continue;
+        auto it = std::lower_bound(unmapped->begin(), unmapped->end(), w.reg);
+        if (it == unmapped->end() || *it != w.reg) unmapped->insert(it, w.reg);
     }
-    u->index++;
-}
-
-struct MeshRegs {
-    uint32_t fmt_lo = 0, fmt_hi = 0, map_lo = 0, map_hi = 0;
-    uint32_t buf_addr[12] = {}, buf_lo[12] = {}, buf_hi[12] = {};
-    bool buf_seen[12] = {};
-    uint32_t fixed_index = 0, fixed_n = 0, fixed_w[3] = {};
-    float fixed_val[12][4] = {};
-    Uniforms u;
-    uint32_t idx_addr = 0, idx_count = 0, prim = 0;
-    std::vector<uint16_t>* unmapped = nullptr;
-};
-
-void note_unmapped(MeshRegs* r, uint32_t reg) {
-    auto& v = *r->unmapped;
-    const uint16_t x = (uint16_t)reg;
-    auto it = std::lower_bound(v.begin(), v.end(), x);
-    if (it == v.end() || *it != x) v.insert(it, x);
-}
-
-void on_register(MeshRegs* m, uint32_t reg, uint32_t v, uint32_t mask) {
-    if (reg == 0x201) m->fmt_lo = v;
-    else if (reg == 0x202) m->fmt_hi = v;
-    else if (reg >= 0x203 && reg < 0x203 + 36) {
-        const int k = (int)(reg - 0x203) / 3, s = (int)(reg - 0x203) % 3;
-        if (s == 0) { m->buf_addr[k] = v; m->buf_seen[k] = true; }
-        else if (s == 1) m->buf_lo[k] = v;
-        else m->buf_hi[k] = v;
-    } else if (reg == 0x232) { m->fixed_index = v & 0xF; m->fixed_n = 0; }
-    else if (reg >= 0x233 && reg <= 0x235) {
-        if (m->fixed_n < 3) m->fixed_w[m->fixed_n++] = v;
-        if (m->fixed_n == 3) {
-            if (m->fixed_index < 12) f24x4(m->fixed_w, m->fixed_val[m->fixed_index]);
-            m->fixed_index++;
-            m->fixed_n = 0;
-        }
-    } else if (reg == 0x2BB) m->map_lo = v;
-    else if (reg == 0x2BC) m->map_hi = v;
-    else if (reg >= 0x2C0 && reg <= 0x2C8) uniform_write(&m->u, reg, v);
-    else if (reg == 0x227) m->idx_addr = v;
-    else if (reg == 0x228) m->idx_count = v;
-    else if (reg == 0x25E) { if (mask & 2) m->prim = (v >> 8) & 3; }
-    else note_unmapped(m, reg);
-}
-
-// A command list of {first word, header} pairs plus extra words, padded to an even count (as in bch_material).
-bool walk(const BchView& v, uint32_t off, uint32_t words, MeshRegs* m) {
-    if (words == 0) return true;
-    if (!v.has(off, (uint64_t)words * 4)) return false;
-    uint32_t i = 0;
-    while (i < words) {
-        if (i + 2 > words) return false;
-        const uint32_t p0 = v.word(off + (uint64_t)i * 4), h = le32(v.data() + off + (uint64_t)i * 4 + 4);
-        const uint32_t reg = h & 0xFFFF, mask = (h >> 16) & 0xF, extra = (h >> 20) & 0xFF, cons = h >> 31;
-        if (i + 2 + extra > words) return false;
-        on_register(m, reg, p0, mask);
-        for (uint32_t k = 0; k < extra; k++) on_register(m, cons ? reg + k + 1 : reg, v.word(off + (uint64_t)(i + 2 + k) * 4), mask);
-        i += 2 + extra;
-        if (i & 1) i++;
-    }
-    return true;
 }
 
 bool name_at(const BchView& v, uint32_t ptr, std::string* out) {
@@ -148,66 +65,30 @@ BchStatus read_mesh(const BchView& v, uint32_t rec, const uint32_t layers[8], co
     for (int k = 0; k < 3; k++) m->center[k] = lef(p + 0x20 + 4 * k);
     m->material_out_of_range = m->material >= material_count;
     for (int l = 0; l < 4; l++) if (rec >= layers[2 * l] && rec < layers[2 * l + 1]) m->layer = (uint8_t)l;
-    MeshRegs r;
-    r.unmapped = &m->unmapped;
-    if (!walk(v, v.word(rec + 8), le32(p + 12), &r)) return BchStatus::BadMesh;
-    // attributes: the format register's 4 bits each (type in 0-1, components - 1 in 2-3), the count in 0x202 bits 28-31, the fixed mask
-    // in bits 16-27, and the semantic table 0x2BB/0x2BC; scales come from the vertex shader constants c7 and c8
-    const uint32_t count = (r.fmt_hi >> 28) + 1, fixed_mask = (r.fmt_hi >> 16) & 0xFFF;
-    const uint64_t fmts = (uint64_t)r.fmt_lo | (uint64_t)(r.fmt_hi & 0xFFFF) << 32;
-    const uint64_t map = (uint64_t)r.map_lo | (uint64_t)(r.map_hi & 0xFFFF) << 32;
-    const float* s0 = r.u.c[7];
-    const float* s1 = r.u.c[8];
+    std::vector<RegisterWrite> writes;
+    if (!read_commands(v, v.word(rec + 8), le32(p + 12), true, nullptr, &writes)) return BchStatus::BadMesh;
+    note_unmapped(writes, &m->unmapped);
+    VertexInputs inputs;
+    take_inputs(writes, &inputs);
+    // the scales come from the vertex shader constants c7 and c8, the position offset is c6
+    float c[3][4] = {};
+    for (const NumberedRow& row : inputs.rows)
+        if (row.number >= 6 && row.number <= 8) std::copy(row.v, row.v + 4, c[row.number - 6]);
+    const float* s0 = c[1];
+    const float* s1 = c[2];
     const float scales[kAttrSemanticCount] = {s0[0], s0[1], s0[2], s0[3], s1[0], s1[1], s1[2], 1.0f, s1[3], 1, 1, 1, 1, 1, 1, 1};
-    for (int k = 0; k < 4; k++) m->position_offset[k] = r.u.c[6][k];
-    for (uint32_t i = 0; i < count && i < 12; i++) {
-        Attribute a;
-        const uint32_t fm = (uint32_t)((fmts >> (4 * i)) & 0xF);
-        a.semantic = (uint8_t)((map >> (4 * i)) & 0xF);
-        a.type = (uint8_t)(fm & 3);
-        a.components = (uint8_t)((fm >> 2) + 1);
-        a.fixed = (fixed_mask >> i) & 1;
-        a.scale = scales[a.semantic];
-        if (a.fixed) {
-            memcpy(a.fixed_value, r.fixed_val[i], sizeof a.fixed_value);
-            a.components = 4;
-            a.type = kTypeF32;
-            a.scale = 1.0f;
-        } else if (a.scale == 0.0f) {
-            a.scale = 1.0f;
-        }
-        m->attributes.push_back(a);
-    }
-    // vertex buffers: for each buffer the list of attribute indices (4 bits each; 12 and up are padding of 4 * (n - 11) bytes), the
-    // stride in 0x20 bits 16-23 of the third word, the count in bits 28-31
-    for (int k = 0; k < 12; k++) {
-        if (!r.buf_seen[k] || !(r.buf_hi[k] >> 28)) continue;
-        const uint32_t ncomp = r.buf_hi[k] >> 28;
-        const uint64_t comps = (uint64_t)r.buf_lo[k] | (uint64_t)(r.buf_hi[k] & 0xFFFF) << 32;
-        VertexBuffer b;
-        b.offset = r.buf_addr[k] & 0x0FFFFFFF;
-        b.stride = (r.buf_hi[k] >> 16) & 0xFF;
+    for (int k = 0; k < 4; k++) m->position_offset[k] = c[0][k];
+    m->attributes = std::move(inputs.attributes);
+    for (Attribute& a : m->attributes)
+        if (!a.fixed && scales[a.semantic] != 0.0f) a.scale = scales[a.semantic];
+    for (VertexBuffer b : inputs.buffers) {
         bool ok;
         const uint32_t end = section_end_for(v, b.offset, &ok);
         if (!ok || end > v.size()) return BchStatus::BadMesh;
         b.available = end - b.offset;
-        const uint8_t index = (uint8_t)m->buffers.size();
-        uint32_t o = 0;
-        for (uint32_t j = 0; j < ncomp && j < 16; j++) {
-            const uint32_t ci = (uint32_t)((comps >> (4 * j)) & 0xF);
-            if (ci >= 12) { o += 4u * (ci - 11); continue; }
-            if (ci >= m->attributes.size()) continue;
-            Attribute& a = m->attributes[ci];
-            if (a.fixed) continue;
-            const uint32_t es = a.type == kTypeF32 ? 4 : a.type == kTypeS16 ? 2 : 1;
-            a.buffer = index;
-            a.in_buffer = true;
-            a.offset = (uint16_t)o;
-            if (o + es * a.components > b.stride) m->attribute_past_stride = true;
-            o += es * a.components;
-        }
         m->buffers.push_back(b);
     }
+    m->attribute_past_stride = inputs.past_stride;
     // sub-meshes
     const uint32_t so = v.word(rec + 0x10), sn = le32(p + 0x14);
     if (sn > kMaxSubMeshes || (sn && !v.has(so, (uint64_t)sn * 0x34))) return BchStatus::BadMesh;
@@ -238,13 +119,15 @@ BchStatus read_mesh(const BchView& v, uint32_t rec, const uint32_t layers[8], co
         s.skinning = q[0];
         s.bone_count = (uint16_t)std::min<uint32_t>(le16(q + 2), 20);
         for (int b = 0; b < 20; b++) s.bones[b] = (uint16_t)le16(q + 4 + 2 * b);
-        MeshRegs sr;
-        sr.unmapped = &m->unmapped;
-        if (!walk(v, v.word(so + (uint32_t)i * 0x34 + 0x2C), le32(q + 0x30), &sr)) return BchStatus::BadMesh;
-        s.primitive = (uint8_t)sr.prim;
-        s.index_16bit = sr.idx_addr >> 31;
-        s.index_offset = sr.idx_addr & 0x0FFFFFFF;
-        s.index_count = sr.idx_count;
+        std::vector<RegisterWrite> list;
+        if (!read_commands(v, v.word(so + (uint32_t)i * 0x34 + 0x2C), le32(q + 0x30), true, nullptr, &list)) return BchStatus::BadMesh;
+        note_unmapped(list, &m->unmapped);
+        IndexList d;
+        take_indices(list, &d);
+        s.primitive = d.primitive;
+        s.index_16bit = d.halves;
+        s.index_offset = d.offset;
+        s.index_count = d.count;
         if (s.index_count > kMaxIndices || !scan_indices(v, &s)) return BchStatus::BadMesh;
         if (s.index_count) { any = true; max_index = std::max(max_index, s.max_index); }
         m->submeshes.push_back(s);

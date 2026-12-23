@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "bch.h"
+#include "bch_settings.h"
 
 namespace albw_assets {
 
@@ -26,24 +27,6 @@ enum AttributeSemantic : uint8_t {
 enum AttributeType : uint8_t { kTypeS8 = 0, kTypeU8 = 1, kTypeS16 = 2, kTypeF32 = 3 };
 enum SkinningMode : uint8_t { kSkinNone = 0, kSkinSmooth = 1, kSkinRigid = 2 };   // the stored byte of a sub-mesh (and 2 for a culling-list entry bound to one bone)
 enum PrimitiveMode : uint8_t { kPrimTriangles = 0, kPrimStrip = 1, kPrimFan = 2, kPrimGeometry = 3 };
-
-struct Attribute {
-    uint8_t semantic = 0;       // AttributeSemantic
-    uint8_t type = 0;           // AttributeType
-    uint8_t components = 0;     // 1 to 4
-    bool fixed = false;         // a constant: the value is in fixed_value and the buffer has nothing for it
-    uint8_t buffer = 0;         // which vertex buffer (not meaningful for a fixed attribute)
-    bool in_buffer = false;     // false when no buffer lists it and it is not fixed (it reads as zero)
-    uint16_t offset = 0;        // byte offset inside a vertex of its buffer
-    float scale = 1;            // the vertex shader's scale constant for this semantic (1 when the mesh sets none)
-    float fixed_value[4] = {0, 0, 0, 1};
-};
-
-struct VertexBuffer {
-    uint32_t offset = 0;        // file offset of vertex 0
-    uint32_t stride = 0;        // bytes per vertex
-    uint32_t available = 0;     // bytes from `offset` to the end of the section the data lies in
-};
 
 struct SubMesh {
     uint8_t skinning = 0;       // SkinningMode

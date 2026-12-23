@@ -23,7 +23,7 @@ ROOT = native.ROOT
 GFX = 'src/platform/gfx/'
 PICTURE = ['tests/objects/picture_ops.cpp', 'tests/gfx/frame_reference.cpp'] + \
     [GFX + s for s in ('renderer/renderer.cpp', 'renderer/built_shaders.cpp', 'renderer/screen_buffers.cpp', 'renderer/frame_drawer.cpp',
-                       'renderer/video_config.cpp', 'cpu_render/raster.cpp', 'combiner/combiner.cpp', 'texture/texture.cpp', 'shader/shader_float24.cpp',
+                       'renderer/video_config.cpp', 'cpu_render/raster.cpp', 'texture/texture.cpp', 'shader/shader_float24.cpp',
                        'shader/shader_binary.cpp', 'shader/shader_run.cpp', 'shader/shader_disasm.cpp')] + \
     ['src/platform/input/toml_lite.cpp', 'src/platform/ui/layout_raster.cpp', 'src/platform/assets/layout.cpp', 'src/platform/assets/layout_anim.cpp',
      'src/platform/assets/font.cpp', 'src/platform/assets/font_layout.cpp', 'src/platform/assets/lim.cpp', 'src/platform/assets/texture_info.cpp',

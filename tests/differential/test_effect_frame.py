@@ -90,7 +90,8 @@ EFFECT_RANDOM = 0x007A3548
 ZEROS_GUARD, ZEROS = 0x007270E0, 0x007270E4
 # what effect_frame_cli compiles: this module's tests are fingerprinted over all of it (check.build)
 BUILT = check.build('tests/differential/test_effect_frame.py', ['tests/assets/effect_frame_cli.cpp'] +
-                    native.game_sources() + ['src/platform/audio/seq_math.cpp'])
+                    native.game_sources() + ['src/platform/audio/seq_math.cpp', 'src/platform/assets/bch_lists.cpp', 'src/platform/assets/bch_view.cpp',
+                     'src/platform/gfx/combiner/combiner.cpp', 'src/platform/gfx/record/file_lists.cpp'])
 ZEROS3_GUARD, ZEROS3 = 0x007270EC, 0x007AF274   # 0x003E83AC's and 0x003F80EC's static zeros (a Vec3)
 IDENTITY_GUARD, IDENTITY = 0x007270F4, 0x007AF2A4   # 0x003F4E98's static identity (a 3x4 matrix)
 _exe, _layout = [], {}

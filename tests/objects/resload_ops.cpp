@@ -19,6 +19,7 @@
 #include "pose_ops.h"
 #include "instance_image.h"
 #include "prim_image.h"
+#include "told_ops.h"
 #include "game/app/resource_root.h"
 #include "game/graphics/holder_2330f8.h"
 #include "game/graphics/model_instance.h"
@@ -885,6 +886,8 @@ bool resloadOp(const std::string& text, std::string& answer, std::string& blocks
         }
         if (got)
             gLast = got;
+        if (const auto* const bch = dynamic_cast<albw::display::BchResource*>(got))
+            objtest::ownFiles().insert(bch);
         answer = answerLine(resLabel(got), got);
         blocks = madeBlocks(got, false);
         return true;
@@ -1341,6 +1344,7 @@ bool resloadOp(const std::string& text, std::string& answer, std::string& blocks
         gLast = nullptr;
         if (p) {
             gMade.erase(p);
+            objtest::ownFiles().erase(dynamic_cast<albw::display::BchResource*>(p));
             p->destroy();
         }
         return true;

@@ -23,10 +23,12 @@ bone index, bone weight, user); 0x203 + 3k, +1, +2 vertex buffer k: address (off
 12 and up is padding of 4 x (n - 11) bytes), and bits 16-23 the stride, 28-31 the entry count; 0x232 and 0x233-0x235 fixed attributes (four
 float24 in three words); 0x2C0-0x2C8 vertex shader constants: c6 position offset, c7 and c8 the scales. Types: 0 s8, 1 u8, 2 s16, 3 f32.
 A scale of 0 on a stored attribute reads as 1, as the shader sees an unset constant. Values are raw x scale, with no alignment between
-attributes inside a vertex.
+attributes inside a vertex. The lists are read by `src/platform/assets/bch_lists.h`, as the materials' are. A mesh has one more, +0x18/+0x1C,
+that lets its buffers go after its groups.
 
 Sub-mesh record (0x34): +0 skinning (0 none, 1 smooth, 2 rigid), +2 palette size (capped at 20), +4 twenty u16 bone numbers, +0x2C/+0x30
-index command list: 0x227 address (bit 31 = 16-bit indices), 0x228 count, 0x25E bits 8-9 primitive (0 triangles, 1 strip, 2 fan). A mesh
+index command list: 0x227 address (bit 31 = 16-bit indices), 0x228 count, 0x25E bits 8-9 primitive (0 triangles, 1 strip, 2 fan), 0x2B0 bits 0-15 the
+vertex shader's switches. A mesh
 with no sub-mesh records and a culling entry takes its index lists from the entry (+16 table, +20 count, eight bytes each, +24 flag word
 whose high half is a bone, or 0xFFFF for none: rigid to that bone).
 

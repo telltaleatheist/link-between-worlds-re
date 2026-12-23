@@ -16,7 +16,8 @@ KIT_SOURCES = ['extern/re-setup-kit/include/rekit/ds_dump.h', 'extern/re-setup-k
 KIT_FLAGS = ['-I' + str(native.ROOT / 'extern' / 're-setup-kit' / 'include'), '-I' + str(native.ROOT / 'extern' / 're-setup-kit' / 'third_party')]
 MODULE = ['src/platform/gfx/cpu_render/raster.h', 'src/platform/gfx/cpu_render/raster.cpp', 'src/platform/gfx/cpu_render/cpu_render.h',
           'src/platform/gfx/cpu_render/cpu_render.cpp', 'src/platform/assets/bch.h', 'src/platform/assets/bch.cpp', 'src/platform/assets/bch_view.h',
-          'src/platform/assets/bch_view.cpp', 'src/platform/assets/bch_model.h', 'src/platform/assets/bch_model.cpp', 'src/platform/assets/bch_material.h',
+          'src/platform/assets/bch_view.cpp', 'src/platform/assets/bch_settings.h', 'src/platform/assets/bch_lists.h', 'src/platform/assets/bch_lists.cpp', 
+          'src/platform/assets/bch_model.h', 'src/platform/assets/bch_model.cpp', 'src/platform/assets/bch_material.h',
           'src/platform/assets/bch_anim.h', 'src/platform/assets/texture_info.h', 'src/platform/assets/texture_info.cpp', 'src/platform/gfx/combiner/combiner.h', 'src/platform/gfx/combiner/combiner.cpp',
           'src/platform/gfx/lighting/lighting.h', 'src/platform/gfx/lighting/lighting.cpp', 'src/platform/gfx/shader/shader.h',
           'src/platform/gfx/shader/shader_binary.cpp', 'src/platform/gfx/shader/shader_float24.cpp', 'src/platform/gfx/shader/shader_run.cpp',

@@ -443,7 +443,8 @@ The 3DS's graphics chip keeps every setting until it is changed, so one that the
 color in some other drawing. The tests catch it where it happens: `tests/gfx/words_check.h` reads the GPU words a function wrote into the
 registers they set, and at each draw compares those with what the same function told. docs/draw-record.md, "What the test needs", says what it
 compares. No program has it in it: merge_check's `tests-apart` check refuses an include of a file of `tests/` in `src/`, and a target that has
-one or links one, unless its name ends in `_tests`.
+one or links one, unless its name ends in `_tests`. The lists in the model files are the one place where GPU words are read by the program itself,
+once, as a file's format; the `file-lists` check keeps their reader to that.
 
 **To add a new kind of drawing:**
 

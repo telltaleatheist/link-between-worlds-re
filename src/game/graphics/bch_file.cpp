@@ -14,6 +14,7 @@
 #include "crt/arm_float.h"
 #include "platform/ctr/le_bytes.h"
 #include "platform/gfx/record/draw_record.h"
+#include "platform/gfx/record/file_lists.h"
 
 namespace albw {
 namespace display {
@@ -305,6 +306,23 @@ void setUpShaders(H3dResource& h3d, BchCursors& cursors) {
     }
 }
 
+namespace {
+
+// Our renderer told what the file's own lists do (docs/draw-record.md, "The lists in the model files"): they are read the first time, and told
+// again when its parts have moved.
+void tellLists(H3dResource& h, const uint8_t* file, uint32_t fileSize) {
+    namespace record = albw_gfx::record;
+    if (!record::told)
+        return;
+    if (!h.lists)
+        h.lists = record::read_file_lists(file, fileSize);
+    if (h.lists)
+        record::tell_file_lists(*h.lists, {h.sections[kBchCommands].address3ds, nn::gx::virtualToPhysical(h.sections[kBchData].address3ds),
+                                           nn::gx::virtualToPhysical(h.sections[kBchDataExt].address3ds)});
+}
+
+}  // namespace
+
 // 0x003FCCF8
 int32_t setUpBch(H3dResource* h3d, uint8_t* file, uint32_t fileSize, const BchPlace* s) {
     BchCursors cursors;
@@ -312,6 +330,7 @@ int32_t setUpBch(H3dResource* h3d, uint8_t* file, uint32_t fileSize, const BchPl
     if (error < 0)
         return error;
     setUpShaders(*h3d, cursors);
+    tellLists(*h3d, file, fileSize);
     file[0x40] |= 2;   // the file is prepared
     return error;
 }
@@ -435,7 +454,7 @@ void writeTextureList(H3dResource& h, BchRef listAt, const nn::gr::UnitSet& set,
         originalFaults(0x003FC3BC, "a material's texture commands past the end of their part");
     for (uint32_t k = 0; k < n; ++k)
         put32(list.host + 4 * k, words[k]);
-    albw_gfx::record::tell_list_ends(list.host);   // where its words are ours: the file's own address for it depends on where its parts went
+    albw_gfx::record::tell_list_ends(h.sections[moved ? uint8_t(kBchCommands) : list.place].address3ds + list.ref.offset);   // where the GPU finds it
     if (!moved)   // the list's pointer is stored back as it was
         put32(placeAt(h, listAt.section, listAt, 0x003FC454).host + 4, n);
     BchTextureList written;

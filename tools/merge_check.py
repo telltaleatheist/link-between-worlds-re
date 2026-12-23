@@ -33,6 +33,9 @@ code is 1 when any check fails, else 0; `look` alone does not fail. The checks, 
   tests-apart    nothing that ships has a test's code in it, so what only the tests may read stays there, as the reader of the 3DS's
                  GPU words does (tests/gfx/words_check.h; ALBW-397): an #include in src of a file under tests/ fails, and so does
                  a target in CMakeLists.txt that has a file or folder of tests/ or links one that does, unless its name ends in _tests
+  file-lists     the lists of GPU words in the player's model files are read once, as a file is, and nowhere else (docs/draw-record.md,
+                 "The lists in the model files"): the reader (src/platform/assets/bch_lists.h) is included in src only by the files
+                 FILE_LISTS below names for it, and what tells the record from it (record/file_lists.h) only by the game's loader
   addresses      3DS code addresses as data in src (not in comments, notPorted(), noLibrary() or originalFaults()):
                  look. A named constant, define or enumerator set to one is a look of its own kind (an enum of vtable
                  addresses once slipped past as a "named constant": ALBW-221), and so is a name like Vtable6E88C4 or
@@ -396,6 +399,26 @@ def check_sources(git, rep, sha, game, outside=None):
                 "all %d ported files are in %s, but for %d listed with a reason" % (len(named), game["cmake_lists"], len(set(named) - built)), stale)
 
 
+# A header that reads GPU words, by its name, and the only files of src that may include it.
+FILE_LISTS = {
+    "bch_lists.h": ("src/platform/assets/bch_lists.cpp", "src/platform/assets/bch_material.cpp", "src/platform/assets/bch_model.cpp",
+                    "src/platform/gfx/record/file_lists.cpp"),
+    "file_lists.h": ("src/platform/gfx/record/file_lists.cpp", "src/game/graphics/bch_file.cpp"),
+}
+
+
+def check_file_lists(git, rep, sha, game):
+    """The reader of the model files' own GPU lists is used where a file is taken in, and nowhere while the game draws."""
+    lines = []
+    for header, allowed in FILE_LISTS.items():
+        found = git("grep", "-nE", r'^[[:space:]]*#[[:space:]]*include[[:space:]]*[<"]([^">]*/)?%s[">]' % re.escape(header), sha, "--", game["code_dirs"], check=False)
+        lines += [line for line in (l.split(":", 1)[1] for l in found.stdout.splitlines()) if line.split(":", 1)[0] not in allowed]
+    if lines:
+        rep.add("file-lists", "fail", "the model files' lists are read somewhere else than where a file is taken in", lines)
+    else:
+        rep.add("file-lists", "pass", "only the files' readers and the loader include %s" % " and ".join(FILE_LISTS))
+
+
 TESTS_PATH = re.compile(r'(?:^|[/"])tests(?:[/"]|$)')
 
 
@@ -710,6 +733,7 @@ def run(argv=None, repo=None, status_cmd=None):
     check_replaced(git, rep, sha, game)
     check_sources(git, rep, sha, game)
     check_tests_apart(git, rep, sha, game)
+    check_file_lists(git, rep, sha, game)
     if a.no_audit:
         rep.add("functions", "look", "not checked (--no-audit)")
     else:

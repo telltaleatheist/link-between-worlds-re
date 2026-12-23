@@ -138,6 +138,9 @@ struct LightingRule { LightingConfig config; };                    // from enabl
 struct LightingInputs { bool absolute[7] = {}; uint8_t input[7] = {}, scale[7] = {}; };   // the tables', by LutSlot
 struct Step { int16_t value = 0, to_next = 0; };                   // a table's entry and what is added on the way to the next
 struct LightTable { LutId table = LutId(0); std::shared_ptr<const std::vector<Step>> steps; };   // 256
+// The same in two: a file's list has the steps, and which table they are for is said before it is called. They stay in the tables they were given to.
+struct LightTableNext { LutId table = LutId(0); };
+struct LightTableSteps { std::shared_ptr<const std::vector<Step>> steps; };
 
 struct FogOn { bool on = false; };
 struct FogDirection { bool far_first = false; };   // the table is looked up from the far end
@@ -176,7 +179,8 @@ using Setting = std::variant<Mixing, ShadowOutput, BlendRule, BlendColor, LogicO
                              ShadowLookup, Cull, ColorBuffer, DepthBuffer, TargetSize, Viewport, Scissor, View, CombinerSources, CombinerMath,
                              CombinerConstant, CombinerBuffer, CombinerBufferColor, TextureUse, TextureImage, TextureSize, TextureFormat,
                              TextureSampling, TextureLevels, TextureBorder, LightingOn, Light, LightColors, LightAround, LightCount, LightOrder,
-                             LightingRule, LightingInputs, LightTable, FogOn, FogDirection, FogColor, FogTable, Shader, Rows, Switches, Loop,
+                             LightingRule, LightingInputs, LightTable, LightTableNext,
+                             LightTableSteps, FogOn, FogDirection, FogColor, FogTable, Shader, Rows, Switches, Loop,
                              Inputs, InputValue, FirstVertex, Shape>;
 
 // ---- What a draw came from ---------------------------------------------------------------------------------------------------------------
@@ -217,7 +221,7 @@ struct State {
         kTextureSize = kTextureImage + 3, kTextureFormat = kTextureSize + 3, kTextureSampling = kTextureFormat + 3,
         kTextureLevels = kTextureSampling + 3, kTextureBorder = kTextureLevels + 3, kLightingOn = kTextureBorder + 3, kLight,
         kLightColors = kLight + 8, kLightAround = kLightColors + 8, kLightCount, kLightOrder, kLightingRule, kLightingInputs, kLightTable,
-        kFogOn = kLightTable + 24, kFogDirection, kFogColor, kFogTable, kShader, kSwitches, kLoop = kSwitches + 2, kInput = kLoop + 8,
+        kLightTableNext = kLightTable + 24, kFogOn, kFogDirection, kFogColor, kFogTable, kShader, kSwitches, kLoop = kSwitches + 2, kInput = kLoop + 8,
         kInputValue = kInput + 12, kFirstVertex = kInputValue + 12, kShape, kParts,
     };
     std::bitset<kParts> known;
@@ -260,6 +264,7 @@ struct State {
     bool lighting_on = false;
     LightingConfig lighting;
     std::shared_ptr<const std::vector<Step>> light_table[24], fog_table;
+    LightTableNext light_table_next;
     FogOn fog;
     FogDirection fog_direction;
     FogColor fog_color;

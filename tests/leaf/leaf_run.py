@@ -29,7 +29,8 @@ ROOT = native.ROOT
 CLI_SRC = ['tests/assets/leaf_cli.cpp', 'tests/native/quiet_faults.h', 'src/crt/arm_float.h', 'src/crt/arm_arith.h']
 # what leaf_cli compiles: every test that lists this file is fingerprinted over all of it (check.build)
 BUILT = check.build('tests/leaf/leaf_run.py',
-                    ['tests/assets/leaf_cli.cpp'] + native.game_sources() + ['src/platform/audio/seq_math.cpp'])
+                    ['tests/assets/leaf_cli.cpp'] + native.game_sources() + ['src/platform/audio/seq_math.cpp', 'src/platform/assets/bch_lists.cpp', 'src/platform/assets/bch_view.cpp',
+                     'src/platform/gfx/combiner/combiner.cpp', 'src/platform/gfx/record/file_lists.cpp'])
 _exe = []
 
 

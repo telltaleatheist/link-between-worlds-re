@@ -7,9 +7,16 @@
 
 #include <cstdint>
 #include <deque>
+#include <memory>
 #include <vector>
 
 #include "game/sdk/gr_shader.h"
+
+namespace albw_gfx {
+namespace record {
+class FileLists;
+}
+}
 
 namespace albw {
 namespace display {
@@ -141,6 +148,7 @@ struct H3dResource {
     std::vector<BchBinding> bindings;       // the words 0x003FC460 wrote, in its order (a word's last one holds)
     std::vector<BchTextureList> textureLists;   // what 0x003FC354 wrote, in its order
     std::vector<BchReleased> released;          // the words 0x003FD0C8 wrote, in its order
+    std::shared_ptr<const albw_gfx::record::FileLists> lists;   // ours: what the file's own command lists say, read when it was first prepared
 };
 
 // 0x003FCE5C's answer: the list's start (block A) and its error bits.

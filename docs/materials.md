@@ -35,6 +35,9 @@ keeps its default (none of the 16,561 do: see the counts).
 
 ### The command lists
 
+One reader, `src/platform/assets/bch_lists.h`, reads every list a BCH file has, for this and for the game's own loader (docs/draw-record.md, "The
+lists in the model files").
+
 Two lists per material (the texture list first, then the fragment list). A list is pairs of {first word, header}: header bits 0-15
 the register, 16-19 the byte enables, 20-27 the count of extra words that follow, bit 31 "consecutive" (the extra words go to the
 next registers; otherwise to the same register again). Each command is padded to an even word count. The reader keeps every write
@@ -52,7 +55,7 @@ write with no byte enabled changes nothing), and takes the fields from the folde
 | 0x100-0x107 | blend on, blend equations and factors, logic op, blend color, alpha test, stencil test, stencil operations, depth test and write, color write mask |
 | 0x110-0x115 | framebuffer flush and invalidate, and the access words (`framebuffer_access`: color read, color write, depth/stencil read, depth/stencil write) |
 | 0x23D | written once at the end of each list with the value 1 (not decoded) |
-| 0x2C0-0x2C8 | vertex shader constants: kept in `writes`, not decoded |
+| 0x2C0-0x2C8 | vertex shader constants: kept in `writes`; the game's loader has them read as rows (`bch_lists.h`) |
 | anything else | kept in `writes`, folded, and listed in `unmapped` |
 
 ## What the dump holds (counts only; 3,164 BCH files read, 7 of versions 6 and 8 not read; 16,561 materials)

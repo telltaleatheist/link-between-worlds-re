@@ -107,11 +107,15 @@ target_link_libraries(combiner_tests PRIVATE albw_combiner)
 
 # What a game's drawing tells our renderer (src/platform/gfx/record; docs/draw-record.md). No GPU code. The game's code tells a Listener alone
 # (draw_record.h); the renderer and the tests link this.
-add_library(albw_record STATIC src/platform/gfx/record/draw_record.cpp)
+add_library(albw_record STATIC src/platform/gfx/record/draw_record.cpp src/platform/gfx/record/file_lists.cpp)
 target_include_directories(albw_record PUBLIC src/platform/gfx/record)
+target_link_libraries(albw_record PRIVATE albw_assets)   # the model files' own lists
 add_executable(record_tests EXCLUDE_FROM_ALL tests/gfx/record_tests.cpp)
 target_include_directories(record_tests PRIVATE ${CMAKE_SOURCE_DIR})
 target_link_libraries(record_tests PRIVATE albw_record)
+add_executable(file_lists_tests EXCLUDE_FROM_ALL tests/gfx/file_lists_tests.cpp src/game/engine/viewport_math.cpp)   # the model files' own lists, against their words
+target_include_directories(file_lists_tests PRIVATE ${CMAKE_SOURCE_DIR} src)
+target_link_libraries(file_lists_tests PRIVATE albw_record albw_fs)
 
 # The PICA200 fragment lighting as a CPU reference (src/platform/gfx/lighting; docs/lighting.md). No GPU code, not called by the game yet.
 add_library(albw_lighting STATIC src/platform/gfx/lighting/lighting.cpp)
@@ -130,7 +134,7 @@ target_link_libraries(shader_tests PRIVATE albw_shader)
 
 # The texture files' headers read (src/platform/assets; docs/texture-files.md): BFLIM footers, CTPK packs, BCH texture lists.
 add_library(albw_assets STATIC src/platform/assets/texture_info.cpp src/platform/assets/lim.cpp src/platform/assets/ctpk.cpp
-            src/platform/assets/bch.cpp src/platform/assets/bch_view.cpp src/platform/assets/bch_material.cpp src/platform/assets/bch_model.cpp src/platform/assets/bch_anim.cpp src/platform/assets/font.cpp src/platform/assets/font_layout.cpp src/platform/assets/message.cpp src/platform/assets/message_text.cpp src/platform/assets/message_project.cpp src/platform/assets/region.cpp)
+            src/platform/assets/bch.cpp src/platform/assets/bch_view.cpp src/platform/assets/bch_lists.cpp src/platform/assets/bch_material.cpp src/platform/assets/bch_model.cpp src/platform/assets/bch_anim.cpp src/platform/assets/font.cpp src/platform/assets/font_layout.cpp src/platform/assets/message.cpp src/platform/assets/message_text.cpp src/platform/assets/message_project.cpp src/platform/assets/region.cpp)
 target_include_directories(albw_assets PUBLIC src/platform/assets)
 target_link_libraries(albw_assets PUBLIC albw_texture albw_combiner)
 add_executable(texture_files_tests EXCLUDE_FROM_ALL tests/assets/texture_files_tests.cpp)
@@ -220,10 +224,10 @@ add_library(albw_startup STATIC src/game/app/app_framework.cpp src/game/app/engi
     src/platform/ctr/ctr_host.cpp)
 target_include_directories(albw_startup PUBLIC src)
 find_package(Threads REQUIRED)   # the game's threads (src/game/sdk/kernel.cpp)
-target_link_libraries(albw_startup PUBLIC albw_clock albw_tables Threads::Threads)
+target_link_libraries(albw_startup PUBLIC albw_clock albw_tables albw_record Threads::Threads)
 add_executable(told_tests EXCLUDE_FROM_ALL tests/gfx/told_tests.cpp)   # what the builders of GPU lists tell the record, against their words
 target_include_directories(told_tests PRIVATE ${CMAKE_SOURCE_DIR})
-target_link_libraries(told_tests PRIVATE albw_startup albw_record)
+target_link_libraries(told_tests PRIVATE albw_startup)
 # What the game told, drawn by our renderer and by the CPU reference, in the start-up's own test program (tests/objects/picture_ops.cpp).
 file(GLOB startup_ops CONFIGURE_DEPENDS tests/objects/*_ops.cpp)
 add_executable(picture_tests EXCLUDE_FROM_ALL tests/objects/startup_cli.cpp tests/objects/tasks_image.cpp ${startup_ops} tests/gfx/frame_reference.cpp)

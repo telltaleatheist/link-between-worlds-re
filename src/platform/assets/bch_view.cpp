@@ -21,6 +21,11 @@ uint32_t BchView::word(uint64_t off) const {
     return v;
 }
 
+int BchView::relocation(uint64_t off) const {
+    auto it = std::lower_bound(relocs_.begin(), relocs_.end(), off, [](const Reloc& r, uint64_t o) { return r.at < o; });
+    return it != relocs_.end() && it->at == off ? it->type : -1;
+}
+
 bool BchView::cstr(uint64_t off, std::string* out) const {
     if (off == 0 || off >= n_) return false;
     const void* z = memchr(d_ + off, 0, n_ - (size_t)off);
@@ -84,7 +89,7 @@ BchStatus BchView::open(const uint8_t* d, size_t n, BchInfo* out) {
         const uint32_t tgt = (v >> 25) & 0xF, src = v >> 29;
         if (tgt != 1) loc <<= 2;
         if (!in_range(loc, 4, src_len[src])) return BchStatus::BadRelocation;
-        relocs_.push_back({(uint32_t)(src_base[src] + loc), base[tgt], tgt == 7 || tgt == 12});
+        relocs_.push_back({(uint32_t)(src_base[src] + loc), base[tgt], tgt == 7 || tgt == 12, (uint8_t)tgt});
     }
     std::stable_sort(relocs_.begin(), relocs_.end(), [](const Reloc& a, const Reloc& b) { return a.at < b.at; });
     return BchStatus::Ok;

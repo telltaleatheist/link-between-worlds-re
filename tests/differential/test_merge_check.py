@@ -64,7 +64,7 @@ def _each(c):
 
         ok = fresh({'src/b.cpp': 'int b = 1;  // fine\n'})
         code, v, out = check(repo, ok, base, extra=[])
-        c.check(code == 0 and set(v.values()) == {'pass'} and len(v) == 17, 'a clean commit passes every check: %s' % v)
+        c.check(code == 0 and set(v.values()) == {'pass'} and len(v) == 18, 'a clean commit passes every check: %s' % v)
         c.check('all 2 tests passed' in out, 'the ledger line counts the passes')
 
         # fast-forward: two commits, and a commit not on the base
@@ -356,6 +356,28 @@ def _tests_apart(c):
                            ("a tests' target linked", 'target_link_libraries(core PRIVATE core_tests)'), ('a whole folder', 'add_subdirectory(tests)')):
             v, out = verdict({'CMakeLists.txt': good + line + '\n'})
             c.check(v == 'fail' and 'CMakeLists.txt: ' in out, '%s of tests/ in a program fails: %s' % (name, out))
+
+
+@test('merge_check_file_lists', sources=SRC)
+def _file_lists(c):
+    """The reader of the model files' own GPU lists included anywhere but where a file is taken in fails (ALBW-430)."""
+    with tempfile.TemporaryDirectory() as repo:
+        git(repo, 'init', '-q', '-b', 'main')
+        files = {'src/platform/assets/bch_model.cpp': '#include "bch_lists.h"\n', 'src/platform/gfx/record/file_lists.cpp': '#include "file_lists.h"\n#include "../../assets/bch_lists.h"\n',
+                 'src/game/graphics/bch_file.cpp': '#include "platform/gfx/record/file_lists.h"\n', 'tests/a.cpp': '#include "../src/platform/assets/bch_lists.h"\n',
+                 'src/game/graphics/mesh_draw.cpp': '', 'src/platform/gfx/renderer/a.h': '',
+                 'src/game/a.cpp': '// #include "platform/assets/bch_lists.h"\n#include "other_bch_lists.h"\n#include "bch_lists.hpp"\n'}
+
+        def verdict(changed):
+            sha = commit(repo, dict(files, **changed))
+            return report(merge_check.check_file_lists, merge_check.Git(repo), sha, merge_check.GAME)
+        v, out = verdict({})
+        c.check(v == 'pass', 'the readers, the loader, the tests, a comment and names that only look like it pass: %s' % out)
+        for path, text in (('src/game/graphics/mesh_draw.cpp', '#include "platform/assets/bch_lists.h"\n'), ('src/game/graphics/mesh_draw.cpp', ' #  include <bch_lists.h>\n'),
+                           ('src/game/graphics/mesh_draw.cpp', '#include "platform/gfx/record/file_lists.h"\n'), ('src/platform/gfx/renderer/a.h', '#include "../record/file_lists.h"\n'),
+                           ('src/game/graphics/bch_file.cpp', '#include "platform/assets/bch_lists.h"\n')):
+            v, out = verdict({path: '\n' + text})
+            c.check(v == 'fail' and path + ':2:' in out, 'an include somewhere else fails, naming its line: %s' % out)
 
 
 @test('merge_check_programs', sources=SRC)

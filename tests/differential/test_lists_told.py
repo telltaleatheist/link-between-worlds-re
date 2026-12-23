@@ -1,5 +1,5 @@
 """What our renderer is told of the lists of commands the game makes once and calls later (docs/draw-record.md, "Lists"): the start-up's own, the
-interface's, the ones in the player's model and texture files, and the two places that hand a screen or a state to the GPU themselves. Ours alone: each
+interface's, every one in the player's model and texture files, and the two places that hand a screen or a state to the GPU themselves. Ours alone: each
 list is called by itself and what it tells is compared with its own words (tests/objects/told_ops.h), which other tests compare with the original's."""
 import re
 
@@ -12,6 +12,7 @@ import test_frame_draw
 import test_layout_told
 import test_lights
 import test_model_instance_two as instances
+import test_neighbor as neighbor
 import test_scene_steps as scene_steps
 import test_startup
 from check import test
@@ -19,7 +20,7 @@ from check import test
 ME = ['tests/differential/test_lists_told.py', 'tests/differential/test_frame_draw.py', 'tests/differential/test_startup.py',
       'tests/differential/test_bch_file.py', 'tests/differential/test_ctpk.py', 'tests/differential/test_layout_anim.py',
       'tests/differential/test_game_ui_setup.py', 'tests/differential/test_lights.py', 'tests/differential/test_resource_load.py',
-      'tests/differential/test_layout_told.py', 'tests/differential/test_scene_steps.py'] + instances.ME + scene_steps.ME
+      'tests/differential/test_layout_told.py', 'tests/differential/test_scene_steps.py'] + instances.ME + scene_steps.ME + neighbor.ME
 NORMAL = test_frame_draw.NORMAL
 # The interface and the drawing around it, made without a scene.
 UI = test_frame_draw.RENDER_TASK + ['fset 1', 'rgx 1', 'rcfg 40', 'rsing 0'] + test_frame_draw.DRAW + [
@@ -31,6 +32,9 @@ ONCE = ('render-fixed render-state render-depth render-mask shaders-fixed shader
 
 
 NOTHING = '- - - - calls 0.0 settings 0'
+
+# rltoldfiles's: how many lists of each kind are told of, and how many aren't
+KINDS = 'surfaces %s textures %s openings %s ends %s groups %s tables %s'
 
 
 def answers(ops, what):
@@ -47,19 +51,34 @@ def answers(ops, what):
 def lists_told(c):
     startup_run.LITS[0] = startup_run.literals_line(arm_original.code_bin_path().read_bytes())
 
-    got = answers(FIRST + ['rltoldlists'], 'the first scene')[-1]
+    got, files = answers(FIRST + ['rltoldlists', 'rltoldfiles'], 'the first scene')[-2:]
     m = re.fullmatch(r'(\d+) lists, 0 with no words of ours, 0 empty (.*)', got)
     c.check(m and int(m[1]) > 180 and m[2] == ONCE, 'the first scene\'s lists: %s' % got)
+
+    m = re.fullmatch(r"(\d+) files, (\d+) in the GPU's memory: " + KINDS % ((r'(\d+)',) * 6), files)   # and none that isn't told
+    c.check(m and int(m[2]) > 50 and all(int(n) > 20 for n in m.groups()[2:]), 'the first scene\'s files: %s' % files)
 
     # files: every program of the shaders' file, a file's textures, and the materials' textures of models
     screens = 2   # the framework's
     for what, ops, count in (
             ('the shaders\' file, 60 programs with three lists each', test_bch_file._shader_cases()[0], 3 * 60),
-            # a material's list is written again when a texture of its is found by name: four of the five here
-            ('the same and three models', test_bch_file.MGR + test_bch_file.models(test_bch_file.HOOK), 3 * 60 + 4),
             ('two textures, loaded twice', test_ctpk.BASE + ['cfull'], 2 * 2)):
         got = answers(ops + ['rltoldlists'], what)[-1]
         c.check(got == '%d lists, 0 with no words of ours, 0 empty screen screen' % (count + screens), '%s: %s' % (what, got))
+
+    # the lists in a model file and the lighting tables' file, as the loader leaves them: in main memory and in the GPU's. A material's list of
+    # textures is written by the game when one of its is found by name, and told then: four of the five here
+    hook = KINDS % (5, '4-1', 5, 5, 5, 27)
+    for what, flag, vram in (('in main memory', '0 0', 0), ('in the GPU\'s', '1 0', 1)):
+        got = answers(test_bch_file.MGR + test_bch_file.models(test_bch_file.HOOK, flag=flag) + ['rltoldlists', 'rltoldfiles'], what)
+        c.check(got == ['%d lists, 0 with no words of ours, 0 empty screen screen' % (3 * 60 + 24 + 27 + screens), "3 files, %d in the GPU's memory: " % vram + hook],
+                'three models %s: %r' % (what, got))
+    # one taken out of the GPU's memory is told at its new places; what was told of the old ones stays till that memory is handed out again
+    got = answers(neighbor.MODELS + neighbor.there(neighbor.BOOMERANG) + ['rltoldlists', 'rltoldfiles', 'nleave 6', 'rltoldlists', 'rltoldfiles'], 'a file moved')
+    rest = ' 0 empty render-fixed render-state render-depth render-mask screen screen'
+    c.check(len(got) == 4 and got[0].endswith(' lists, 0 with no words of ours,' + rest) and
+            got[2] == '%d lists, 5 with no words of ours,' % (int(got[0].split()[0]) + 5) + rest and
+            [got[1], got[3]] == ["3 files, %d in the GPU's memory: " % n + KINDS % (1, 1, 1, 1, 1, 27) for n in (1, 0)], 'a file moved: %r' % got)
 
     # a block of lights with its fixed list, which nothing in the game asks for, with its blend and without
     for blend in (0, 1):

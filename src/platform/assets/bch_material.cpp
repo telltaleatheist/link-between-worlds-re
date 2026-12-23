@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cstring>
 
-#include "bch_view.h"
+#include "bch_lists.h"
 #include "../ctr/le_bytes.h"
 
 namespace albw_assets {
@@ -13,94 +13,16 @@ using albw_ctr::le16;
 float lef(const uint8_t* p) { uint32_t u = le32(p); float f; memcpy(&f, &u, 4); return f; }
 
 const uint32_t kMaxModels = 4096, kMaxMaterialsPerModel = 4096, kMaxMaterials = 65536, kMaxWrites = 1u << 20;
-const int kStageBase[6] = {0xC0, 0xC8, 0xD0, 0xD8, 0xF0, 0xF8};
-
-struct Walk {
-    const BchView* v;
-    uint32_t* budget;   // register writes still allowed in this file
-};
-
-// One command list: pairs of {first word, header}, then `extra` more words; the whole list is `words` words and a pair is padded to
-// an even word count. Returns false when the list does not fit the file or runs over its own length.
-bool walk(const BchView& v, uint32_t off, uint32_t words, uint32_t* budget, Material* m) {
-    if (words == 0) return true;
-    if (!v.has(off, (uint64_t)words * 4)) return false;
-    uint32_t i = 0;
-    while (i + 1 < words) {
-        const uint32_t p0 = v.word(off + (uint64_t)i * 4), h = le32(v.data() + off + (uint64_t)i * 4 + 4);
-        const uint32_t reg = h & 0xFFFF, mask = (h >> 16) & 0xF, extra = (h >> 20) & 0xFF, cons = h >> 31;
-        if (i + 2 + extra > words) return false;
-        if (*budget < extra + 1) return false;
-        *budget -= extra + 1;
-        for (uint32_t k = 0; k <= extra; k++) {
-            RegisterWrite w;
-            w.reg = (uint16_t)(k == 0 || !cons ? reg : reg + k);
-            w.mask = (uint8_t)mask;
-            w.value = k == 0 ? p0 : v.word(off + (uint64_t)(i + 2 + k - 1) * 4);
-            m->writes.push_back(w);
-        }
-        i += 2 + extra;
-        if (i & 1) i++;
-    }
-    return true;
-}
-
-uint32_t apply_mask(uint32_t old, uint32_t v, uint8_t mask) {
-    uint32_t m = 0;
-    for (int b = 0; b < 4; b++) if (mask >> b & 1) m |= 0xFFu << (8 * b);
-    return (old & ~m) | (v & m);
-}
 
 // The folded register values and the fields taken from them.
-void fold(Material* m) {
-    std::vector<std::pair<uint16_t, uint32_t>> regs;
+void fold_writes(Material* m) {
     for (const RegisterWrite& w : m->writes) {
         if (w.mask != 0xF) m->partial_writes++;
         if (!material_register_is_mapped(w.reg) && !std::binary_search(m->unmapped.begin(), m->unmapped.end(), w.reg))
             m->unmapped.insert(std::upper_bound(m->unmapped.begin(), m->unmapped.end(), w.reg), w.reg);
-        if (w.mask == 0) continue;   // no byte enabled: the write changes nothing
-        auto it = std::lower_bound(regs.begin(), regs.end(), w.reg, [](const std::pair<uint16_t, uint32_t>& a, uint16_t r) { return a.first < r; });
-        if (it == regs.end() || it->first != w.reg) it = regs.insert(it, {w.reg, 0});
-        it->second = apply_mask(it->second, w.value, w.mask);
     }
-    m->final_registers = regs;
-    auto R = [&](uint16_t r) { uint32_t v = 0; m->get_register(r, &v); return v; };
-    auto S = [&](uint16_t r) { uint32_t v; return m->get_register(r, &v); };
-    if (S(0x40)) m->cull = (uint8_t)(R(0x40) & 3);
-    if (S(0x80)) { m->texture_enable = (uint8_t)(R(0x80) & 7); m->texture2_uses_coord1 = (R(0x80) >> 13) & 1; }
-    const uint16_t border[3] = {0x81, 0x91, 0x99}, param[3] = {0x83, 0x93, 0x9B};
-    for (int k = 0; k < 3; k++) {
-        m->border_register[k] = R(border[k]);
-        m->texture_param[k] = R(param[k]);
-        m->texture_param_seen[k] = S(param[k]);
-    }
-    const uint16_t usize[3] = {0x82, 0x92, 0x9A}, ulod[3] = {0x84, 0x94, 0x9C}, uaddr[3] = {0x85, 0x95, 0x9D}, ufmt[3] = {0x8E, 0x96, 0x9E};
-    for (int k = 0; k < 3; k++) { m->unit_size[k] = R(usize[k]); m->unit_lod[k] = R(ulod[k]); m->unit_address[k] = R(uaddr[k]); m->unit_format[k] = R(ufmt[k]); }
-    for (int k = 0; k < 4; k++) m->framebuffer_access[k] = (uint8_t)R((uint16_t)(0x112 + k));
-    m->fragment_lighting = S(0x8F) && (R(0x8F) & 1);
-    for (int s = 0; s < 6; s++) for (int k = 0; k < 5; k++) m->combiner_words[s][k] = R((uint16_t)(kStageBase[s] + k));
-    m->combiner_buffer_register = R(0xE0);
-    m->combiner_color_register = R(0xFD);
-    m->combiner = albw_gfx::CombinerConfig::from_registers(m->combiner_words, m->combiner_buffer_register, m->combiner_color_register);
-    if (S(0x100)) m->blend_enable = (R(0x100) >> 8) & 1;
-    if (S(0x101)) {
-        const uint32_t v = R(0x101);
-        m->blend_equation_rgb = v & 7; m->blend_equation_alpha = (v >> 8) & 7;
-        m->blend_src_rgb = (v >> 16) & 0xF; m->blend_dst_rgb = (v >> 20) & 0xF; m->blend_src_alpha = (v >> 24) & 0xF; m->blend_dst_alpha = (v >> 28) & 0xF;
-    }
-    m->logic_op = R(0x102) & 0xF;
-    m->blend_color = R(0x103);
-    if (S(0x104)) { const uint32_t v = R(0x104); m->alpha_test = v & 1; m->alpha_func = (v >> 4) & 7; m->alpha_ref = (uint8_t)(v >> 8); }
-    if (S(0x105)) {
-        const uint32_t v = R(0x105);
-        m->stencil_test = v & 1; m->stencil_func = (v >> 4) & 7; m->stencil_write_mask = (uint8_t)(v >> 8);
-        m->stencil_ref = (uint8_t)(v >> 16); m->stencil_mask = (uint8_t)(v >> 24);
-    }
-    if (S(0x106)) { const uint32_t v = R(0x106); m->stencil_fail = v & 7; m->stencil_zfail = (v >> 4) & 7; m->stencil_zpass = (v >> 8) & 7; }
-    if (S(0x107)) {
-        const uint32_t v = R(0x107);
-        m->depth_test = v & 1; m->depth_func = (v >> 4) & 7; m->color_write_mask = (v >> 8) & 0xF; m->depth_write = (v >> 12) & 1;
-    }
+    m->final_registers = fold(m->writes);
+    take_surface(m->final_registers, m);
 }
 
 void sampler_from_block(const uint8_t* p, MaterialSampler* s) {
@@ -133,7 +55,7 @@ BchStatus read_material(const BchView& v, uint32_t rec, uint32_t* budget, Materi
         mapper = v.word(rec + 0x18);
         if (mapper != 0 && !v.has(mapper, 0x30)) return BchStatus::BadMaterial;
     }
-    if (!walk(v, v.word(rec + 0x10), le32(p + 0x14), budget, m)) return BchStatus::BadMaterial;
+    if (!read_commands(v, v.word(rec + 0x10), le32(p + 0x14), false, budget, &m->writes)) return BchStatus::BadMaterial;
     const uint32_t params = v.word(rec);
     if (params != 0) {
         if (!v.has(params, 0x10C)) return BchStatus::BadMaterial;
@@ -156,9 +78,9 @@ BchStatus read_material(const BchView& v, uint32_t rec, uint32_t* budget, Materi
         m->color_scale = lef(pp + 0x88);
         for (int k = 0; k < 12; k++) if (!read_name(v, v.word(params + 0xD4 + 4 * k), &m->lut_name[k])) return BchStatus::BadMaterial;
         if (!read_name(v, v.word(params + 0x104), &m->shader_ref)) return BchStatus::BadMaterial;
-        if (!walk(v, v.word(params + 0xC8), le32(pp + 0xCC), budget, m)) return BchStatus::BadMaterial;
+        if (!read_commands(v, v.word(params + 0xC8), le32(pp + 0xCC), false, budget, &m->writes)) return BchStatus::BadMaterial;
     }
-    fold(m);
+    fold_writes(m);
     for (int k = 0; k < 3; k++) {
         MaterialSampler* s = &m->sampler[k];
         if (mapper != 0) {
@@ -185,7 +107,7 @@ bool material_register_is_mapped(uint16_t reg) {
     case 0xE0: case 0xFD: case 0x100: case 0x101: case 0x102: case 0x103: case 0x104: case 0x105: case 0x106: case 0x107:
         return true;
     }
-    for (int s = 0; s < 6; s++) if (reg >= kStageBase[s] && reg <= kStageBase[s] + 4) return true;
+    for (const int stage : {0xC0, 0xC8, 0xD0, 0xD8, 0xF0, 0xF8}) if (reg >= stage && reg <= stage + 4) return true;
     return reg >= 0x2C0 && reg <= 0x2C8;
 }
 

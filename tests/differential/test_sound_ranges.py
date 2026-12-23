@@ -41,7 +41,8 @@ def _load_leaf_run():   # the coverage helpers live in tests/leaf (not a harness
 leaf_run = _load_leaf_run()
 _exe = []
 # what sound_ranges_cli compiles: this module's tests are fingerprinted over all of it (check.build)
-BUILT = check.build('tests/differential/test_sound_ranges.py', [CLI] + native.game_sources() +
+BUILT = check.build('tests/differential/test_sound_ranges.py', [CLI] + native.game_sources() + ['src/platform/assets/bch_lists.cpp', 'src/platform/assets/bch_view.cpp',
+                     'src/platform/gfx/combiner/combiner.cpp', 'src/platform/gfx/record/file_lists.cpp'] +
                     ['src/platform/audio/seq_math.cpp'])
 
 

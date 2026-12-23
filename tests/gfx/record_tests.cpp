@@ -136,6 +136,8 @@ static void settings() {
                                                                         l.light_enable[0] == 0 && l.global_ambient.r == 0 && !l.light[0].directional; }},
         {"lighting inputs", LightingInputs{{true}, {1, 2}, {3, 6}}, {S::kLightingInputs},
          [](const S& s) { return s.lighting.absolute_input[0] && !s.lighting.absolute_input[1] && s.lighting.input[1] == 2 && s.lighting.scale[1] == 6; }},
+        {"light table next", LightTableNext{LutId(9)}, {S::kLightTableNext}, [](const S& s) { return s.light_table_next.table == LutId(9); }},
+        {"light table steps, for none", LightTableSteps{steps}, {}, [](const S& s) { return std::none_of(s.light_table, s.light_table + 24, [](const auto& t) { return t != nullptr; }); }},
         {"light table", LightTable{LutId(9), steps}, {S::kLightTable + 9}, [&](const S& s) { return s.light_table[9] == steps && !s.light_table[8]; }},
         {"fog on", FogOn{true}, {S::kFogOn}, [](const S& s) { return s.fog.on; }},
         {"fog direction", FogDirection{true}, {S::kFogDirection}, [](const S& s) { return s.fog_direction.far_first; }},
@@ -162,6 +164,13 @@ static void settings() {
         CHECK(s.known == want && s.known_rows[0].none() && s.known_rows[1].none(), std::string(c.name) + ": what is known");
     }
     CHECK(seen.count() == std::variant_size_v<Setting> - 1, "one case for every kind");
+    Recorder r;
+    r.set(LightTableNext{LutId(9)});
+    r.set(LightTableSteps{steps});
+    r.draw(drawOf(1));
+    r.close();
+    const State next = statesOf(r.end_frame()).at(0);
+    CHECK(next.light_table[9] == steps && next.known[S::kLightTable + 9] && next.known.count() == 2, "a light table's steps go to the one said before");
     const State s = after(Rows{Stage::Geometry, 94, {{{1, 2, 3, 4}}, {{5, 6, 7, 8}}, {{9, 9, 9, 9}}}});
     CHECK(s.rows[1][94].v[0] == 1 && s.rows[1][95].v[3] == 8 && s.rows[0][94].v[0] == 0, "rows: their values, none past the last");
     CHECK(s.known.none() && s.known_rows[1].count() == 2 && s.known_rows[1][94] && s.known_rows[1][95] && s.known_rows[0].none(), "rows: what is known");
@@ -170,7 +179,7 @@ static void settings() {
 // A setting for a unit there isn't changes nothing.
 static void outside() {
     const Setting kAll[] = {CombinerSources{6}, CombinerMath{6}, CombinerConstant{6}, TextureImage{3}, TextureSize{3}, TextureFormat{3}, TextureSampling{3}, TextureLevels{3}, TextureBorder{3},
-                            Light{8}, LightColors{8}, LightTable{LutId(24)}, Loop{Stage::Vertex, 4}, InputValue{12}};
+                            Light{8}, LightColors{8}, LightTable{LutId(24)}, LightTableNext{LutId(24)}, LightTableSteps{}, Loop{Stage::Vertex, 4}, InputValue{12}};
     for (const Setting& s : kAll)
         CHECK(after(s).known.none(), "setting " + std::to_string(s.index()) + " outside its range");
     // the last of each that there is
@@ -178,7 +187,7 @@ static void outside() {
     const std::pair<Setting, int> kLast[] = {{CombinerSources{5}, S::kCombinerSources + 5}, {CombinerMath{5}, S::kCombinerMath + 5}, {CombinerConstant{5}, S::kCombinerConstant + 5},
                                              {TextureImage{2}, S::kTextureImage + 2}, {TextureSize{2}, S::kTextureSize + 2}, {TextureFormat{2}, S::kTextureFormat + 2},
                                              {TextureSampling{2}, S::kTextureSampling + 2}, {TextureLevels{2}, S::kTextureLevels + 2}, {TextureBorder{2}, S::kTextureBorder + 2},
-                                             {Light{7}, S::kLight + 7}, {LightColors{7}, S::kLightColors + 7}, {LightTable{LutId(23)}, S::kLightTable + 23},
+                                             {Light{7}, S::kLight + 7}, {LightColors{7}, S::kLightColors + 7}, {LightTable{LutId(23)}, S::kLightTable + 23}, {LightTableNext{LutId(23)}, S::kLightTableNext},
                                              {Loop{Stage::Geometry, 3}, S::kLoop + 7}, {InputValue{11}, S::kInputValue + 11}};
     for (const auto& [s, part] : kLast)
         CHECK(after(s).known[size_t(part)], "setting " + std::to_string(s.index()) + " at the end of its range");

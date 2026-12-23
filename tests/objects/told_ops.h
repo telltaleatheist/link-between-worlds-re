@@ -9,13 +9,16 @@
 #include <cstring>
 #include <functional>
 #include <map>
+#include <set>
 #include <string>
 #include <utility>
 #include <variant>
 #include <vector>
 
+#include "../gfx/file_words.h"
 #include "../gfx/words_check.h"
 #include "game/graphics/gpu_memory.h"
+#include "game/graphics/render_mgr.h"
 #include "game/sdk/gx.h"
 #include "game/sead/heap.h"
 
@@ -301,11 +304,78 @@ inline bool toldAt(const Watch::Place& p) {
     return std::any_of(watch().lists.begin(), watch().lists.end(), [&](const Watch::Place& l) { return l.bytes == p.bytes && l.address == p.address; });
 }
 
+// The model files there are, and the words of the lists in each as its loader puts its parts: ours leaves the file as it was read.
+struct LoadedFile {
+    uint32_t lists = 0, size = 0;   // where the GPU finds the file's commands
+    bool in_vram = false;
+    albw_tests::FileWords words;
+};
+// The resources a test makes by itself, which no heap lists (resload_ops.cpp).
+inline std::set<const albw::display::BchResource*>& ownFiles() {
+    static std::set<const albw::display::BchResource*> s;
+    return s;
+}
+inline std::vector<LoadedFile> loadedFiles() {
+    std::set<const albw::display::BchResource*> all = ownFiles();
+    std::vector<const sead::Heap*> todo;
+    for (const sead::HeapArray* list : {&sead::HeapMgr::sRootHeaps, &sead::HeapMgr::sIndependentHeaps})
+        todo.insert(todo.end(), list->items, list->items + list->count);
+    while (!todo.empty()) {
+        const sead::Heap* const h = todo.back();
+        todo.pop_back();
+        for (const sead::ListNode* n = h->disposers.front(); n != h->disposers.end(); n = n->next)
+            all.insert(dynamic_cast<const albw::display::BchResource*>(static_cast<const sead::TListNode<sead::IDisposer>*>(n)->data));
+        for (const sead::ListNode* n = h->children.front(); n != h->children.end(); n = n->next)
+            todo.push_back(static_cast<const sead::TListNode<sead::Heap>*>(n)->data);
+    }
+    std::vector<LoadedFile> out;
+    for (const albw::display::BchResource* r : all) {
+        if (!r || !r->h3d || !r->h3d->filled || !r->h3d->header)
+            continue;
+        const albw::display::BchPlace* const s = r->h3d->sections;
+        LoadedFile f;
+        f.lists = s[albw::display::kBchCommands].address3ds;
+        f.in_vram = s[albw::display::kBchCommands].inVram();
+        f.words = albw_tests::fileWords(r->h3d->header, nn::gx::virtualToPhysical(s[albw::display::kBchData].address3ds),
+                                        nn::gx::virtualToPhysical(s[albw::display::kBchDataExt].address3ds));
+        f.size = uint32_t(4 * f.words.commands.size());
+        out.push_back(std::move(f));
+    }
+    return out;
+}
+
+// Those files' lists: how many of each kind are told, and after a "-" how many aren't.
+inline std::string fileLists() {
+    const std::vector<LoadedFile> files = loadedFiles();
+    int told[albw_tests::FileWords::kKinds] = {}, not_told[albw_tests::FileWords::kKinds] = {};
+    int vram = 0;
+    for (const LoadedFile& f : files) {
+        vram += f.in_vram;
+        for (const albw_tests::FileWords::List& l : f.words.lists)
+            ++(toldAt(f.lists + l.at) ? told : not_told)[l.kind];
+    }
+    std::string out = std::to_string(files.size()) + " files, " + std::to_string(vram) + " in the GPU's memory:";
+    static const char* const kNames[] = {"surfaces", "textures", "openings", "ends", "groups", "tables"};
+    for (int k = 0; k < albw_tests::FileWords::kKinds; ++k)
+        out += " " + std::string(kNames[k]) + " " + std::to_string(told[k]) + (not_told[k] ? "-" + std::to_string(not_told[k]) : "");
+    return out;
+}
+
 // Every list told of so far called by itself and compared with its own words: how many there are, how many tell nothing, and what differs.
 inline std::string checkLists() {
     std::string answer;
     int empty = 0, noWords = 0;
+    const std::vector<LoadedFile> files = loadedFiles();
     for (const Watch::Place& p : watch().lists) {
+        const auto file = std::find_if(files.begin(), files.end(), [&](const LoadedFile& f) { return p.address && p.address - f.lists < f.size; });
+        if (file != files.end()) {
+            const auto l = std::find_if(file->words.lists.begin(), file->words.lists.end(), [&](const auto& at) { return file->lists + at.at == p.address; });
+            const std::vector<std::string> said = l == file->words.lists.end() ? std::vector<std::string>{"told of a place in a file where no list is"}
+                                                                               : albw_tests::checkFileList(file->words, *l, recorder(), file->lists);
+            for (std::size_t i = 0; i < said.size() && i < 4; ++i)
+                answer += (i ? ";told:" : "|;told:") + said[i];
+            continue;
+        }
         Words w;
         if (p.bytes)
             w.count = wordsInHeap(w.at = static_cast<const uint32_t*>(p.bytes));

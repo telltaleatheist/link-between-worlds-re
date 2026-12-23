@@ -30,6 +30,8 @@ struct Registers {
     // Written through one register, their number first (0x232; 0x290 and 0x2C0): a vertex's constants and the shaders' rows, by Stage. A row
     // comes as 24-bit floats or as 32-bit ones.
     struct Four { bool known = false, wide = false; uint32_t v[4] = {}; } constant[16], row[2][96];
+    // The lighting tables' words, each written through 0x1C8 to 0x1CF in turn once 0x1C5 has the table and the first of them.
+    std::map<uint32_t, std::map<uint32_t, uint32_t>> table;
 };
 
 class WordsCheck {
@@ -286,6 +288,27 @@ private:
         for (const uint32_t r : {0x11Eu, 0x6Eu})
             part("screen's size", r, 0x003FF7FF, S::kTargetSize, s.target_size.width | uint32_t(s.target_size.height - 1) << 12);
 
+        part("which lighting table is next", 0x1C5, 0x1F00, S::kLightTableNext, uint32_t(s.light_table_next.table) << 8);
+        for (uint32_t t = 0; t < 24; ++t) {
+            const auto written = now_->table.find(t);
+            const bool told = s.known[size_t(S::kLightTable) + t] && s.light_table[t];
+            compared_.set(size_t(S::kLightTable) + t);
+            if (told != (written != now_->table.end()))
+                say(told ? "lighting table %u: told, and not written" : "lighting table %u: written, and no one told", t);
+            else if (told && (written->second.size() != 256 || s.light_table[t]->size() != 256))
+                say("lighting table %u: %zu steps told, the words have %zu", t, s.light_table[t]->size(), written->second.size());
+            else if (told)
+                for (uint32_t i = 0; i < 256; ++i) {
+                    const uint32_t w = written->second.count(i) ? written->second.at(i) : 0;
+                    const Step step = (*s.light_table[t])[i];
+                    const int size = int(w >> 12 & 0x7FF), next = w >> 23 & 1 ? -size : size;
+                    if (step.value != int(w & 0xFFF) || step.to_next != next || w >> 24) {
+                        say("lighting table %u: step %u told as %d and %d, the words have %08X", t, i, step.value, step.to_next, w);
+                        break;
+                    }
+                }
+        }
+
         part("first vertex", 0x22A, 0xFFFFFFFF, S::kFirstVertex, s.first_vertex.number);
         part("shape", 0x25E, 0x300, S::kShape, uint32_t(s.shape) << 8);
         compareInputs(s);
@@ -347,6 +370,14 @@ private:
             to.byIndex = reg == 0x22F;
             draws_.push_back(to);
         }
+        if (reg >= 0x1C8 && reg <= 0x1CF) {
+            const uint32_t table = to.reg[0x1C5] >> 8 & 0x1F;
+            if (!to.known[0x1C5] || table >= 24)
+                say("a step of a lighting table, and no table is chosen");
+            else
+                to.table[table][to.reg[0x1C5] & 0xFF] = value;
+            to.reg[0x1C5] = (to.reg[0x1C5] & ~0xFFu) | ((to.reg[0x1C5] + 1) & 0xFF);
+        }
         const bool geometry = reg < 0x2C0;
         const uint32_t first = reg >= 0x232 && reg <= 0x235 ? 0x232 : reg >= 0x290 && reg <= 0x298 ? 0x290 : reg >= 0x2C0 && reg <= 0x2C8 ? 0x2C0 : 0;
         if (!first)
@@ -393,6 +424,8 @@ private:
         case 0x238: case 0x239: case 0x23A: case 0x23B: case 0x23C: case 0x23D:   // a list called, or this one's end
         case 0x245: case 0x25F: case 0x231: case 0x22E: case 0x22F: case 0x227: case 0x228:   // a draw's own
         case 0x2B9: case 0x2BB: case 0x2BC: case 0x242:   // the inputs: compareInputs
+            return 0xFFFFFFFF;
+        case 0x1C8: case 0x1C9: case 0x1CA: case 0x1CB: case 0x1CC: case 0x1CD: case 0x1CE: case 0x1CF:   // the lighting tables, compared as such
             return 0xFFFFFFFF;
         case 0x80: return 0x00011000;                    // textures looked up at all, and their cache emptied
         case 0x83: case 0x93: case 0x9B: return 1;       // no meaning known
