@@ -456,7 +456,7 @@ be cut smaller. W13 never ran. Its ray through the collision (`0x004A8030`) is n
 - **Everything alive, Link included.** The actors' own code is by far the most: about 247 KB with no story ran over all the runs. Link made
   (`0x005182D0`), put at his door (`0x001DB8D8`) and taken out (`0x00518488`) have their own survey: docs/link.md, "Making Link", stories H1 to H12. `0x005183A4` came with W15.
 - **The HUD and the menus.** The world only calls their holder (`0x00518D08`, `0x005191F4`, `0x00519594`, `0x0051A350`, `0x0051AA64`, `0x0051C3C8`, `0x0051C900`), but in the
-  game itself that makes every screen: 65 KB ran. What of it one screen keeps is a design question first (docs/hud.md, docs/menu.md).
+  game itself that makes every screen: 65 KB ran. What of it one screen keeps is a design question first (docs/hud.md, docs/menu.md). docs/game-menus.md maps it, with its stories.
 - **Cutscenes**: `0x004B1A6C`, `0x004B0A0C`, `0x004B77C4`, `0x00122DC0` and the script reader under them (`0x004B79BC`, 5,080). 9 KB ran before the run ended.
 - **The events that belong to one actor** (made by `0x00230DD0`, with the states Normal, CameraMove, Wait and Pop): with their actors.
 - **StreetPass's shadow Links**: `0x004C6668`, `0x004C6DD0`, `0x004C77C8`, `0x004C65B8`, `0x004C6838`.

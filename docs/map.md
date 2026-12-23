@@ -4,6 +4,7 @@ What the menu's map page shows besides the game's own layout (`Gm_FieldMap`, doc
 Hyrule and Lorule switch and Irene's bell. The model is `src/platform/ui/map_view.{h,cpp}` (no file read there), the reading is
 `src/apps/viewer/map_load.{h,cpp}`, the drawing is `Viewer::draw_map`, and the settings are the `[map]` table of `shared/menu.toml`. Every position and
 picture is read from the player's copy when the page is first shown; nothing from the game is in the repo or in this file, which has counts only.
+The original's own code for the map, its pins and the bell is mapped in docs/game-menus.md.
 
 ## The art
 

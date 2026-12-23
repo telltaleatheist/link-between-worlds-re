@@ -3,7 +3,8 @@
 A catalog of every page and state the game's bottom screen can show, made from the layout files in the player's own dump,
 for the one-screen design (ALBW-14): which pages become paged menus, which pieces become HUD, which are prompts, and which
 are not needed. Names, counts and pane structure only: no textures, no message text. Read by `tools/layout.py`
-(tests: `layout_*`, `anim_*`); the survey itself is a local run and is not committed.
+(tests: `layout_*`, `anim_*`); the survey itself is a local run and is not committed. The code behind the pages, and which class each
+layout belongs to, is in docs/game-menus.md.
 
 ## How the layouts were read
 

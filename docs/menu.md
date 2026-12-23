@@ -2,6 +2,7 @@
 
 The 3DS has two screens; this game has one. What the touch screen showed is the menu: pages you flip through with L and R, drawn over the game.
 This is the first version. It runs in the viewer (`albw_viewer --menu`, docs/viewer.md) with a stand-in dimmed color where the game view will be.
+docs/game-menus.md maps the original's own code behind these pages, and says where it needs a touch.
 
 ## What you see
 

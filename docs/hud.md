@@ -3,6 +3,7 @@
 The 3DS drew the game on the top screen and its second screen held the items and menus. This game has one screen; the touch screen is the menu (docs/menu.md)
 and this is the HUD over the game: hearts, the rupee counter, the energy gauge and the X and Y items, all from the game's own layouts in your copy. It runs in
 the viewer for now (`albw_viewer --hud`, docs/viewer.md) on stand-in values; the game fills them later. Presentation only: nothing here is the game's logic.
+docs/game-menus.md maps the original's own code for it.
 
 ## The art, element by element
 
