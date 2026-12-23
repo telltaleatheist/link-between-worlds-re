@@ -46,7 +46,8 @@ PAD = ('the state block is the set-up\'s own, fixed: each command list is two wo
 NODE = ('a node that was never made (no room) faults in 0x004B9958 before the check for it; the node list holds 0x40, '
         'and gets two here')
 POOL = 'the animations\' and layouts\' names in the functions\' literal pools, not code'
-LENGTH = 'the names are short: never 0x40000 characters long nor cut to the holder\'s 0x40'
+LENGTH = ('an end found by the scan is at most at 0x40000, so the test after it always passes (0x00167428); the name '
+          'looked for at 0x001678A8 is the code\'s own "Localize", so that compare ends long before 0x40000')
 TEXT = ('no game text box: these layouts have none, and the build stops at text boxes before this (0x00167E48); what is '
         'done with them once loaded is startup_layout_user_data\'s')
 ONE = 'every pane kind\'s type chain ends at the pane, one parent up; a pane is never null inside the loop over them'
@@ -76,8 +77,7 @@ WAIVE = ([(0x0012D258, 'failed')] + _runs(0x0012D25C, 0x0012D2A8) +             
          [(0x0012D544, 'held'), (0x0012ED10, 'held')] +                                                   # NODE
          _runs(0x00438980, 0x00438984) + _runs(0x004458A0, 0x004458B0) + _runs(0x00167714, 0x0016771C) +
          _runs(0x00167DF8, 0x00167DFC) +                                                                  # POOL
-         [(0x0016741C, 'failed'), (0x00167420, 'run'), (0x00167428, 'failed'), (0x0016742C, 'run'),
-          (0x00167438, 'held'), (0x001678A8, 'failed')] +                                                  # LENGTH
+         [(0x00167428, 'failed'), (0x001678A8, 'failed')] +                                                # LENGTH
          [(0x0016757C, 'failed')] + _runs(0x00167580, 0x0016762C) + _runs(0x00167688, 0x001676F8) +      # TEXT
          [(0x0016754C, 'held'), (0x00167564, 'held'), (0x00167644, 'held'), (0x00167664, 'failed'),
           (0x00167668, 'failed')] +                                                                       # ONE
@@ -151,6 +151,9 @@ CASES = [
     (BASE + ['rpat 2 %s bc %s' % (b'Cm_HomeBtnB'.hex(), b'bnd1'.hex()), HOME], None),
     (BASE[:BASE.index('rlyt 0')] + BASE[BASE.index('rlyt 0') + 1:] + [HOME], 'fault@3e6604'),
     (BASE + ['rlhold %s %s' % (b'Cm_HomeBtnB'.hex(), b'Nope'.hex())], 'fault@3e6604'),
+    # made up: a layout's name longer than the holder's 64 bytes, and longer than a text's cap (no such layout)
+    (BASE + ['rlhold %s -' % (b'p' * 70).hex()], 'fault@3e6604'),
+    (BASE + ['rlhold %s -' % (b'p' * 0x40001).hex()], 'fault@3e6604'),
     # its picture's user name made "Lz" (the compare of "Localize" fails past the first character), then "Localize"
     (BASE + ['rpat 2 %s 13c %s' % (b'Cm_HomeBtnB'.hex(), b'Lz'.hex()), HOME], None),
     (BASE + ['rpat 2 %s 13c %s' % (b'Cm_HomeBtnB'.hex(), b'Localize'.hex()), HOME], 'notported@1678b8'),

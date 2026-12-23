@@ -103,6 +103,9 @@ CASES = [
      'lidx ab:// ://', 'lidx abab ba', 'ldrive abc', 'ldrive a:b', 'ldrive :x', 'ldrive ' + 'L' * 40 + ':x',
      'ldrive -', 'ldrive a:b:c', 'lnodrive abc', 'lnodrive a://b', 'lnodrive a://', 'lnodrive ://',
      'lnodrive ' + 'L' * 300, 'lnodrive -', 'lnodrive x://' + 'L' * 300, 'lnodrive a:b', 'lnodrive a://b://c'],
+    # made up: texts past a text's cap searched in and for, a path's drive taken off, and a load of such a path
+    ['run', 'lidx %s a' % ('a' * 0x40001), 'lidx a %s' % ('a' * 0x40001), 'lnodrive ' + 'L' * 0x40001],
+    ['run'] + RES + [ld(q='5', path='L' * 0x40001)],
     # the device lookup: a record's archive, the 'any' device (it allows no access), past the table's start
     ['run'] + RECS + ['lrec 4 x', 'ldev A 0', 'ldev A 1', 'ldev A 2', 'ldev A 3', 'ldev A 4', 'lany 0',
                       'ldev A 5', 'ldev A ffffffff', 'ldev Long' + 'x' * 300 + ' 4'],
@@ -119,8 +122,11 @@ GUARD = 'the type record\'s guard (0x00100174) answers 0 only while another thre
 NUL_FOUND = 'the length is compared to 0x40000 again only after its end was found within it'
 TEXT = 'the words at 0x001E2360 are the text "%s/%s", not code'
 FACTORY = 'its one caller, the root\'s load (0x001E228C), always gives a factory'
-LONG = ('a path of more than 0x40000 characters: the original\'s formatting of it (0x00689650) runs past the '
-        'harness\'s instruction budget, and no file name is that long')
+DRIVE_FOUND = ('a "://" is found only in a path of 0x40000 characters or fewer (0x006919D8), so no count after it runs past '
+               'that (0x0049B388, 0x0049B46x and the scans of the tail)')
+OUT_CLEARED = ('the string written to is cleared first (0x0049B2F4), so its own length is 0 (0x0049B3AC, 0x0049B4A8)')
+DRIVE_NAME = ('a device\'s drive name is at most 31 characters (made sure of its end before the compare), so it ends long '
+              'before 0x40000 (0x0057E2D4)')
 OWN_NAME = 'the name compared is the resource\'s own text, never the argument\'s, and is at most 127 characters'
 HAS_BYTES = 'every factory\'s slot +0x1C makes a resource with no bytes, so the loader always gives it the ones read'
 ONE_CALLER = 'its one caller, 0x0048E4B4, always gives a place for the path without its drive'
@@ -140,7 +146,6 @@ WAIVE = ([(0x001E1150, 'held'), (0x001E1174, 'held')] +                         
          [(0x001E11E0, 'failed'), (0x001E11E4, 'run'), (0x001E11F4, 'held')] +             # NO_NULL
          [(0x001E20BC, 'failed'), (0x001E22B4, 'held'), (0x001E2394, 'failed')] +          # ANSWER, GUARD, NUL_FOUND
          [(0x001E2360, 'run'), (0x001E2364, 'run')] +                                      # TEXT
-         [(0x001E2354, 'failed'), (0x001E2358, 'run'), (0x001E2398, 'run')] +              # LONG
          [(0x0048BA48, 'failed')] + [(a, 'run') for a in range(0x0048BA4C, 0x0048BA9C, 4)] +   # FACTORY
          [(0x0043718C, 'failed'), (0x00437190, 'failed'), (0x00437194, 'held'), (0x004371B8, 'failed')] +  # OWN_NAME
          [(0x0049A884, 'failed'), (0x0049A888, 'run')] +                                                  # HAS_BYTES
@@ -153,14 +158,13 @@ WAIVE = ([(0x001E1150, 'held'), (0x001E1174, 'held')] +                         
          [(0x0049B458, 'held'), (0x0049B554, 'held')] +                                                   # CLEARED
          [(0x0049B470, 'failed'), (0x0049B474, 'failed'), (0x0049B478, 'held'), (0x0049B484, 'held'),     # INSIDE
           (0x0049B488, 'failed')] +
-         [(0x0049B388, 'failed'), (0x0049B38C, 'run'), (0x0049B3B4, 'failed'), (0x0049B3CC, 'failed'),     # LONG
-          (0x0049B3D0, 'run'), (0x0049B400, 'failed'), (0x0049B404, 'run'), (0x0049B40C, 'failed'),
-          (0x0049B410, 'run'), (0x0049B464, 'failed'), (0x0049B468, 'run'), (0x0049B4B0, 'failed'),
-          (0x0049B4C8, 'failed'), (0x0049B4CC, 'run'), (0x0049B4FC, 'failed'), (0x0049B500, 'run'),
-          (0x0049B508, 'failed'), (0x0049B50C, 'run'), (0x0057E2D4, 'failed'), (0x00691A18, 'failed'),
-          (0x00691A1C, 'run'), (0x00691A24, 'failed'), (0x00691A28, 'run'), (0x00691A58, 'failed'),
-          (0x00691A5C, 'run'), (0x00691A64, 'failed'), (0x00691A68, 'run')] +
+         [(0x0049B388, 'failed'), (0x0049B38C, 'run'), (0x0049B464, 'failed'), (0x0049B468, 'run'),       # DRIVE_FOUND
+          (0x0049B4FC, 'failed'), (0x0049B500, 'run'), (0x0049B508, 'failed'), (0x0049B50C, 'run')] +
+         [(0x0049B3B4, 'failed'), (0x0049B3CC, 'failed'), (0x0049B3D0, 'run'), (0x0049B4B0, 'failed'),    # OUT_CLEARED
+          (0x0049B4C8, 'failed'), (0x0049B4CC, 'run')] +
          [(a, 'run') for a in range(0x0049B3B8, 0x0049B3C8, 4)] + [(a, 'run') for a in range(0x0049B4B4, 0x0049B4C4, 4)] +
+         [(0x0057E2D4, 'failed')] +                                                                       # DRIVE_NAME
+         [(0x0049B40C, 'failed'), (0x00691A24, 'failed'), (0x00691A64, 'failed')] +                       # NUL_FOUND
          [(0x00691AD8, 'held'), (0x00691ADC, 'held'), (0x00691AE0, 'held')] +                             # COUNTED
          [(0x00691AFC, 'held'), (0x00691B00, 'held'), (0x00691B04, 'held'), (0x00691B0C, 'held'),          # ROOM
           (0x00691B18, 'held')] +

@@ -248,7 +248,7 @@ import startup_sound
 
 OPS = ('rtask', 'rprep', 'rpwire', 'rinst', 'r70a', 'rfaders', 'rfmk', 'rscene', 'rsenter', 'rfexec', 'rfirst', 'rbefore', 'rent', 'rfs', 'rts', 'rmtat', 'rtpar', 'rt61', 'rroot', 'rosel', 'ros', 'ropar', 'ropd', 'ro61', 'rmk', 'rvp', 'rslot', 'rmt', 'rpos', 'rtgt', 'rvram', 'rcur', 'rhold', 'rreset', 'rtab',
        'rsym', 'runi', 'rfind', 'rfill', 'rgx', 'rsing', 'rcfg', 'rm1c', 'rcull', 'rsleep', 'rpskip', 'rroots', 'rasset', 'rdata', 'renv', 'rsw', 'rclr', 'rfset', 'rdef', 'rlcut', 'rlight', 'rlbuf', 'rlent', 'rltab', 'rcam', 'rshd', 'rnames', 'rgrp', 'rload', 'rshw',
-       'rlword', 'rlbyte', 'rlname', 'rlredo', 'rlstate', 'rlblend', 'rlyo', 'rlyt', 'rarc', 'rshb', 'rlytn', 'rtex', 'rtmax', 'rtlong', 'rcmp', 'rtred', 'rattach', 'rregf', 'rcre', 'rlay', 'rfmsg', 'rntext', 'rlabel', 'ruinfo', 'rfit', 'rreuse', 'rdefer', 'rcolor', 'rring', 'rkern', 'rtabl', 'rwrite', 'rfarc', 'rldraw', 'rldrawg', 'rldrawer', 'rtdraw', 'rtbox', 'rtmat', 'rpad', 'rplace', 'rldframe', 'rlwmat', 'rpat', 'rfree',
+       'rlword', 'rlbyte', 'rlname', 'rlredo', 'rlstate', 'rlblend', 'rlyo', 'rlyt', 'rarc', 'rshb', 'rlytn', 'rtex', 'rtmax', 'rtlong', 'rcmp', 'rmpage', 'rsapp', 'rtred', 'rattach', 'rregf', 'rcre', 'rlay', 'rfmsg', 'rntext', 'rlabel', 'ruinfo', 'rfit', 'rreuse', 'rdefer', 'rcolor', 'rring', 'rkern', 'rtabl', 'rwrite', 'rfarc', 'rldraw', 'rldrawg', 'rldrawer', 'rtdraw', 'rtbox', 'rtmat', 'rpad', 'rplace', 'rldframe', 'rlwmat', 'rpat', 'rfree',
        'rbot', 'rvpf', 'rvp0', 'rstart', 'rsclr', 'rdpj',
        'rtop', 'rfont', 'rpause', 'r850', 'r898', 'rpage', 'rshow', 'rff', 'rgui', 'rlhold', 'rtypes',
        'rbuf', 'rmsg', 'rpset', 'rtset', 'rproj', 'rcol', 'rflow', 'rtxt', 'rtree', 'rput') + startup_calc.OPS + startup_calc_draw.OPS + startup_calc_input.OPS + startup_effect_draw.OPS + startup_fade.OPS + startup_layout_anim.OPS + startup_first.OPS + startup_root_step.OPS + startup_title.OPS
@@ -259,6 +259,8 @@ F32_TENTHS = [_F32(0.5 + _F32(_F32(0.1) * i)) for i in range(4)]   # 0.5f + 0.1f
 # A test's own objects: a pause listener whose one slot is a function that only returns, and a vtable copied to change.
 PAUSE_LISTENER, OWN_VTABLE = arm_original.HEAP + 0x780, arm_original.HEAP + 0x800
 NOTHING, RETURN_NULL = 0x0025D910, 0x0010B3E4   # bx lr; mov r0, #0 then bx lr
+APPEND_STRING, BUFFERED_VTABLE = 0x00689928, 0x006F6BB8
+MADE_TEXT = arm_original.HEAP + 0x200000       # 'rmpage', 'rsapp': texts past a text's cap, up to 0x90020 bytes
 FIRST_SCENE, FIRST_FACTORY = 0x0014ADB4, 0x00688458
 SINGLETON, MAKE_SINGLETON = 0x0070B960, 0x0012F77C
 TAIL, TAIL_END = 0x00133378, 0x001333EC
@@ -2114,7 +2116,8 @@ class RenderOps:
             # with - for the animation, none is; with s, a text searcher that gives no text ('bx lr' for its slot +8)
             name, anim = bytes.fromhex(words[0]), None if words[1] == '-' else bytes.fromhex(words[1])
             self.run_inits()
-            o.o.write(ENV_NAME, struct.pack('<II', 0x006F5988, ENV_NAME + 8) + name + b'\0')
+            at = ENV_NAME if len(name) < 0x70 else MADE_TEXT   # a long one apart
+            o.o.write(at, struct.pack('<II', 0x006F5988, at + 8) + name + b'\0')
             o.o.write(ENV_NAME + 0x80, struct.pack('<II', 0x006F5988, ENV_NAME + 0x88) + (anim or b'') + b'\0')
             searcher = 0
             if 's' in words[2:]:
@@ -2128,7 +2131,7 @@ class RenderOps:
                 if not h:
                     return 0
                 o.call(MAKE_HOLDER_74, [h])
-                o.call(LOAD_LAYOUT, [h, ENV_NAME, searcher], budget=PREPARE_BUDGET)
+                o.call(LOAD_LAYOUT, [h, at, searcher], budget=PREPARE_BUDGET)
                 if anim is None:
                     return h
                 o.call(ALLOC_ANIMS, [h, 1])
@@ -2203,6 +2206,8 @@ class RenderOps:
             if n > 0x40000:
                 text[0x40000] = ord('M')   # past the last character compared
             o.o.write(name, bytes(text) + b'\0')
+            if 's' in words[2:]:
+                name = key
             had_key, had_value, most = o.u32(node + 0x14), o.u32(node + 0x18), o.u32(tree + 0x10)
             o.put(node + 0x14, key)
             if words[1] == 'g':
@@ -2215,6 +2220,20 @@ class RenderOps:
             o.put(node + 0x14, had_key)
             o.put(node + 0x18, had_value)
             return got, [], False
+        if kind == 'rmpage':   # a menu page made (0x00494CF8) with a name of n letters: the name it holds
+            n = int(words[0], 16)
+            o.o.write(MADE_TEXT, struct.pack('<II', SAFE_STRING, MADE_TEXT + 8) + b'p' * n + b'\0')
+            block, _ = self._in_heap(lambda: o.call(NEW_IN, [0x84, self.heap, 4]))
+            self._in_heap(lambda: o.call(MAKE_PAGE, [block, 0, MADE_TEXT], budget=PREPARE_BUDGET))
+            return o.cstr(block + 0x44), [], False
+        if kind == 'rsapp':   # 0x00689928: a string of room d holding n letters, one of m, k of them asked for
+            room, held, more, asked = (int(w, 16) for w in words[:4])
+            at, src = MADE_TEXT, MADE_TEXT + 0x48000
+            o.o.write(at, struct.pack('<III', BUFFERED_VTABLE, at + 0xC, room) + b'd' * held + bytes(room - held))
+            o.o.write(src, struct.pack('<III', BUFFERED_VTABLE, src + 0xC, 0x48000) + b's' * more + b'\0')
+            got = o.call(APPEND_STRING, [at, src, asked], budget=PREPARE_BUDGET)
+            text = o.o.read(at + 0xC, room).split(b'\0')[0]
+            return '%x,%x,%s' % (got, len(text), text[-40:].decode('latin-1')), [], False
         if kind == 'rcmp':   # two keys compared (0x0069190C) up to n
             a = bytearray(b'L' * 0x40001)
             b = bytearray(a)
@@ -2794,7 +2813,8 @@ class RenderOps:
             o.o.write(ENV_NAME, struct.pack('<II', 0x006F5988, ENV_NAME + 8) + text + b'\0')
             self.watch.start()   # not cleared: the marks are every byte written since 'rasset'
             try:
-                o.call(READ_ENV if kind == 'renv' else READ_SWITCHES, [s, int(words[0], 16), ENV_NAME])
+                o.call(READ_ENV if kind == 'renv' else READ_SWITCHES, [s, int(words[0], 16), ENV_NAME],
+                       budget=PREPARE_BUDGET)
             finally:
                 self.watch.stop()
             pieces = [(s, 0x7CDC)] + [(o.u32(s + k), n) for k, n in ASSET_ENVS if o.u32(s + k)]

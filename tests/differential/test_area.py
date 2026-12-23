@@ -318,7 +318,7 @@ DEAD = (
        (0x001DD1C0, 'run')) +
     _w('dead: of the two fixed places the first\'s number is below 2, so the way for one past them is never taken',
        (0x00273700, 'failed'), (0x0027373C, 'held')) +
-    _w('dead: no name or path of 0x40000 characters',
+    _w('dead: the filter\'s name is at most 127 characters, made sure of its end before the compare (0x002703A8)',
        (0x00270424, 'failed')) +
     _w('dead: the filter found is not null',
        (0x00270448, 'held')) +

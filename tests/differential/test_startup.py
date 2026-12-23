@@ -83,6 +83,12 @@ def chain(c):
     # The sound system's start in a heap one word short of each of its blocks in turn, then in one that holds them all
     cases += [(NORMAL, ['sound %x' % n]) for n in startup_run.sound_short_sizes(NORMAL)]
     cases += [(NORMAL, ['sound again'])]
+    # made up: each machine's change of state (0x0010BB50, 0x0010BC94, 0x0010CF7C) with handlers of the test's own,
+    # none, and a logger set
+    for m in (1, 2, 3):
+        cases += [(NORMAL, ['smto %d 0 1 xe' % m, 'smto %d 1 0 n' % m, 'smto %d 0 1 n' % m])]
+        cases += [(NORMAL, ['smto %d 0 1 nl' % m], 'notported@10beb4'),
+                  (NORMAL, ['smto %d 0 20 l' % m], 'notported@10beb4')]   # a state past the names
     startup_run.run(c, 'startup_chain', cases, waive=WAIVE)
 
 
@@ -340,8 +346,8 @@ THREE_NAMES = 'machine 2 always has its three names: the second and third are al
 RAMP_SET = ('the start sets only ramps just made at 1.0, to 0.0 in 0 frames, before their callbacks are set: the other '
             'paths of 0x0010C7F8 run once the sound code that calls it is ported')
 RAMP_LOOP = 'with no ramps, the loop before this one has already faulted (0x0010C7F8)'
-CHANGE_STATE = ('the start only changes a machine to state 0, from no state or from state 0, neither of which has an '
-                'enter or exit handler, and no machine has a timeline')
+VIRTUAL_HANDLER = ('a handler that is a virtual member (the second word\'s low bit, tested at +0x38, +0x58, +0xFC and '
+                   '+0x11C of each copy): ours holds none')
 CURRENT_HEAP = 'the start always runs with a current heap'
 INDEX_0 = 'always asked about index 0'
 
@@ -507,13 +513,11 @@ SOUND_WAIVE = (_w(NEW_ARRAY, *_new_array(0x00107A18), *_new_array(0x00107BE8), *
                     *_ran(0x0010C820, 0x0010C834), (0x0010C84C, 'failed'), *_ran(0x0010C850, 0x0010C860))
                + _w(RAMP_LOOP, (0x00109D28, 'failed'), (0x00109D30, 'failed'), (0x00109D34, 'held'),
                     (0x00109D3C, 'failed'))
-               + _w(CHANGE_STATE, *[w for at in (0x0010BB50, 0x0010BC94) for w in
-                                    [(at + 0x1C, 'failed'), *_ran(at + 0x20, at + 0x70), (at + 0x8C, 'failed'),
-                                     *_ran(at + 0x90, at + 0xE0), (at + 0xF0, 'held'), (at + 0x100, 'failed'),
-                                     *_ran(at + 0x104, at + 0x138)]],
-                    (0x0010CFA8, 'held'), (0x0010CFB8, 'failed'), *_ran(0x0010CFBC, 0x0010CFEC),
-                    (0x0010D008, 'failed'), *_ran(0x0010D00C, 0x0010D05C), (0x0010D06C, 'held'),
-                    (0x0010D07C, 'failed'), *_ran(0x0010D080, 0x0010D0B4))
+               + _w(VIRTUAL_HANDLER, *[w for at in (0x0010BB50, 0x0010BC94, 0x0010CF7C) for w in
+                                       [(at + 0x3C, 'failed'), (at + 0x40, 'run'), (at + 0x44, 'run'),
+                                        (at + 0x5C, 'failed'), (at + 0x60, 'run'), (at + 0x64, 'run'),
+                                        (at + 0x100, 'failed'), (at + 0x104, 'run'), (at + 0x108, 'run'),
+                                        (at + 0x120, 'failed'), (at + 0x124, 'run'), (at + 0x128, 'run')]])
                + _w(CURRENT_HEAP, (0x0010BA90, 'held'), (0x0010BAAC, 'run'))
                + _w(INDEX_0, (0x0010B3C4, 'held')))
 WAIVE += SOUND_WAIVE
@@ -1601,10 +1605,14 @@ BOOT_DELEGATE = ('the two delegates are non-virtual members of the singleton wit
                  'virtual member forms never occur')
 BOOT_EXISTS = ('the check that the file exists answers true only through 0x0048C590 (the file device, not ported: it '
                'stops the program); the other answers are all tested')
-BOOT_GAP = ('TEST GAP: reachable, but no case does it (a second, older singleton destroyed while the instance is another; '
-            'a name past 0x40000 characters, which the harness cannot run)')
+BOOT_CAPACITY = ('a string\'s room is never 0 or less here: both callers of 0x0049B570 give it one of 32 bytes, and ours '
+                 'takes that type, so this side of the test cannot be asked for')
+BOOT_EXTENSION = ('a factory\'s extension is cut to 31 characters before it is compared (0x00691BD0, called at 0x0048B838, '
+                  'writes the NUL of its 32 bytes), so the compare ends long before 0x40000 (0x0048B890)')
 BOOT_LENGTH = ('the scan at 0x001E099C to 0x001E09A8 leaves its count at 0x40000 or less when it finds the text\'s end, '
                'the only way to 0x001E09B0')
+BOOT_RECORD_NAME = ('the record\'s file is looked for by this very name, formatted into 256 bytes before the load at '
+                    '0x001E0960: a name past a text\'s cap finds no file, so no record is made to copy it into')
 BOOT_WRAP = 'the address of the member is never 0 (an object at 0xFFFFFFDC would wrap)'
 BOOT_NAME = ('a record is made only from a file in the player\'s dump, whose name (without "Archive/" or the region\'s '
              'folder) is far shorter than the string\'s 127 characters')
@@ -1616,9 +1624,8 @@ BOOT_UNLISTED = ('the decompressor on 0x001E1228\'s stack is never in the manage
 # store of 0x0014A9B4 (read by nothing here), and 0x0048BAB8 with a decompressor in a list (nothing ported puts one
 # there). The record's archive, its name and its two bytes are compared by startup_archive (test_boot_archive.py).
 BOOT_WAIVE = (
-    _w(BOOT_GAP, (0x0014A8B4, 'held'), (0x00688950, 'held'), (0x001E09A8, 'failed'), (0x001E09AC, 'run'),
-       (0x001E09B8, 'run'), (0x00297CCC, 'failed'), (0x00297D7C, 'failed')) +
     _w(BOOT_LENGTH, (0x001E09B4, 'failed')) +
+    _w(BOOT_RECORD_NAME, (0x001E09A8, 'failed'), (0x001E09AC, 'run'), (0x001E09B8, 'run')) +
     [(0x0014A8EC, 'held'), (0x00688964, 'held')] +    # a registered listener always has its list
     _w(BOOT_WRAP, (0x0014AF00, 'held'), (0x0014AF08, 'held'), (0x0014AF60, 'held')) +
     _w(BOOT_GUARD, (0x001E1418, 'held')) +
@@ -1628,14 +1635,16 @@ BOOT_WAIVE = (
     _w(BOOT_EXISTS, (0x001E08D4, 'failed'), (0x001E08D8, 'run')) +
     _w(BOOT_CAP, (0x00297CD0, 'run'), (0x00297CD8, 'failed'), (0x00297CDC, 'run'), (0x00297D80, 'run'),
        (0x00297D88, 'failed'), (0x00297D8C, 'run'), (0x00297CF0, 'held'), (0x00297DA0, 'held'), (0x004932F4, 'failed'),
+       (0x00297CCC, 'failed'), (0x00297D7C, 'failed'),
        (0x004932F8, 'run'), (0x00493300, 'failed'), (0x00493304, 'run'), (0x00493318, 'held'),
-       (0x0048B868, 'failed'), (0x0048B86C, 'failed'), (0x0048B870, 'held'), (0x0048B888, 'failed'),
-       *_runs(0x0048B88C, 0x0048B894), (0x00691668, 'held'), (0x0069166C, 'held'), (0x00691670, 'held'),
+       (0x00691668, 'held'), (0x0069166C, 'held'), (0x00691670, 'held'),
        (0x006915B4, 'failed'), (0x006915F4, 'failed'),
-       (0x0049B590, 'failed'), (0x0049B594, 'failed'), (0x0049B598, 'failed'), *_runs(0x0049B59C, 0x0049B5C8),
        (0x0049B620, 'failed'), (0x0049B624, 'run'), (0x0049B62C, 'failed'), (0x0049B630, 'run'),
        (0x0049B690, 'failed'), (0x0049B6DC, 'failed'), (0x0049B6E0, 'run'), (0x0049B6E8, 'failed'),
        (0x0049B6EC, 'run'), (0x0049B73C, 'failed'), (0x0049B740, 'run'), (0x0049B748, 'failed'), (0x0049B74C, 'run')) +
+    _w(BOOT_CAPACITY, (0x0049B590, 'failed'), (0x0049B594, 'failed'), (0x0049B598, 'failed'),
+       *_runs(0x0049B59C, 0x0049B5C8)) +
+    _w(BOOT_EXTENSION, (0x0048B894, 'failed')) +
     _w(BOOT_TAIL, (0x0049B63C, 'failed'), (0x0049B640, 'failed'), (0x0049B648, 'held'), (0x0049B64C, 'failed'),
        (0x0049B6F4, 'failed'), (0x0049B6F8, 'failed'), (0x0049B700, 'held'), (0x0049B704, 'failed')) +
     _w(BOOT_COMPARE, (0x0069168C, 'held'), (0x00691690, 'held'), (0x00691694, 'held'), (0x0069169C, 'held'),
@@ -1741,7 +1750,12 @@ def boot_records(c):
     + [(NORMAL, ['bsing 20000', 'bcur 100', 'brec 2 A.szs']), (NORMAL, ['bsing 20000', 'bcur 100', 'bmake Archive/X.szs']), (NORMAL, ['bsing 20000', 'bcur 51000', 'bmake Archive/X.szs']), (NORMAL, ['bsing 20000', 'bcur 100', 'bmake Archive/X.szs'])]
     + [(NORMAL, ['bsing 20000', 'bslot %s' % v, 'brec %s A.szs' % i]) for v in ('3', '6', '7', '9', 'ffffffff') for i in (2, 4)]
     + [(NORMAL, ['bsing 20000', 'bslot 9', 'bcur 100000', 'brec 4 A.szs']), (NORMAL, ['bsing 20000', 'bslot 9', 'bmake Archive/X.szs'])]
-    + [(NORMAL, ['bsing 20000', 'blis 1', 'bdel']), (NORMAL, ['bsing 20000', 'blis 0', 'bdel']), (NORMAL, ['bsing 20000', 'blis 1', 'blis 0', 'bheap'])])
+    + [(NORMAL, ['bsing 20000', 'blis 1', 'bdel']), (NORMAL, ['bsing 20000', 'blis 0', 'bdel']), (NORMAL, ['bsing 20000', 'blis 1', 'blis 0', 'bheap'])]
+    # Made up: a listener not registered destroyed again; an older singleton destroyed while the instance is another's;
+    # a second factory with an extension, asked for by the first's text (none),
+    # by its own, by a prefix of it, by one nobody has and by its own buffer.
+    + [(NORMAL, ['bsing 20000', 'blis 1', 'blis 1']), (NORMAL, ['bsing 20000', 'bsing 20000', 'bdelold']),
+       (NORMAL, ['bfind2 zzz |zzz|zz|y|@'])])
     startup_run.run(c, 'startup_boot', cases, waive=BOOT_WAIVE, functions=BOOT_FUNCTIONS)
 
 
@@ -1962,7 +1976,11 @@ def sound_commands(c):
               label('x', 'sinfo 4000002 c00000'), label('x', 'sscene 26'), label('x', 'sscene 3'),
               label('x', 'sscene ffffffff'),
               label('x', 'sscene 3', 'bsing 4000'), label('x', 'sscene 3', 'bsing 4000', 'seng 3'),
-              label('a' * 70), label('x' * 63), label('x' * 64)]
+              label('a' * 70), label('x' * 63), label('x' * 64),
+              label('a' * 0x40001)]   # made up: a label past a text's cap
+    # made up: 0x006916F0 on its own, with texts past the cap, one text as both and no needle
+    cases += [(NORMAL, ['bincl %s|%s' % (h, n)]) for h, n in (('a' * 0x40001, 'x'), ('x', 'a' * 0x40001),
+                                                             ('same', 'abc'), ('abc', ''))]
     # the second node raised from 0: at once with no machine in the first list or only held ones, over 30 frames with
     # one not held
     cases += [label('BARD', 'snode 0'), label('BARD', 'smove 1 0', 'snode 0'),
@@ -2461,6 +2479,15 @@ def _entry_cases(one, p5):
     cases += [one(*h, 'ssp30 3f800000 bf000000', *bw, 'sm3x 0 257a68', 'sm3x 0 257a68'),
               one(*h, 'ssnd 0 0 0', *bw, 'sm3x 0 257a68'), one(*h, 'ssnd 1 0 1', *bw, 'sm3x 0 257a68'),
               one(*h, 'ssnd 1 0 0', *bw, 'sm3x 0 257a68')]
+    # made up: BardSong with its static's guard already set
+    cases += [one(*h, *bw, 'sm3x 0 257a68', 'sguard', 'sm3x 0 257a68')]
+    # made up: 0x00584B1C with no +0x44 and with an actor passed over; 0x0052FCA4 from before the first slot and past the
+    # last; the credits object's change with handlers of the test's own, none, and a logger
+    passed = ['sworld 0', 'sactor 1 0 1 0 0']
+    cases += [one(*passed, 'ssave 0', 'schk 0'), one(*passed, 'ssave 1', 'schk 0'),
+              one('sworld 0', 'sfind -1', 'sfind 1')]
+    cases += [one('sscene 8', 'scred 3 1', 'smto 4 3 4 x', 'scred 3 1', 'smto 4 3 4 e', 'scred 3 1', 'smto 4 3 4 n')]
+    cases += [(NORMAL, ['sscene 8', 'scred 3 1', 'smto 4 3 4 %s' % how], 'notported@10beb4') for how in ('nl', 'l')]
     # The first machine's dungeon handlers on through the ring's start
     d1 = [p5, 'slink 1 0', 'slink14 0', 'sscene 0 0 0']
     cases += [one(*d1, 'ssnd 0 0 1', 'sringl 1 5 0 0 0', 'sm1w d8 100', 'sm1x 25a258'),
@@ -2563,12 +2590,14 @@ SCMD_HELD = [(0x0052EF4C, 'failed'), (0x0052EF50, 'held'), (0x00537E28, 'failed'
 # The texts' lengths: a label or a name over 0x40000 characters (counted as empty) is not made up; include's
 # (0x006916F0) needles are the code's and the table's names, none empty and none at the label's address, so its
 # compare never meets a zero inside the range it looks at, and its answer's test of the index against -1 never fails.
-SCMD_TEXT = [(0x002571EC, 'failed'), (0x002571F0, 'run'), (0x002571F8, 'failed'), (0x002571FC, 'run'),
-             (0x00691730, 'failed'), (0x00691734, 'run'), (0x0069173C, 'failed'), (0x00691740, 'run'),
-             (0x00691770, 'failed'), (0x00691774, 'run'), (0x0069177C, 'failed'), (0x006917E4, 'held'),
-             (0x006917EC, 'held'), (0x006917F0, 'held'), (0x006917F4, 'held'), (0x00691800, 'held'),
-             (0x00691810, 'held'), (0x00691814, 'held'), (0x00691818, 'held'), (0x00691820, 'held'),
-             (0x0069182C, 'held'), (0x0069185C, 'failed'), (0x00691860, 'failed'), (0x00691864, 'run')]
+# The text scans' own code rules these out: an end found by the scan is at most at 0x40000, so the test after it always
+# passes (0x002571F8, 0x0069173C, 0x0069177C); the needle's length is never more than 0x40000, so its cap never applies
+# (0x006917EC to 0x006917F4); no byte compared inside both lengths is 0 (0x00691810 to 0x0069182C); and the place found
+# is counted from 0, never -1 (0x0069185C to 0x00691864).
+SCMD_TEXT = [(0x002571F8, 'failed'), (0x0069173C, 'failed'), (0x0069177C, 'failed'), (0x006917EC, 'held'),
+             (0x006917F0, 'held'), (0x006917F4, 'held'), (0x00691810, 'held'), (0x00691814, 'held'),
+             (0x00691818, 'held'), (0x00691820, 'held'), (0x0069182C, 'held'), (0x0069185C, 'failed'),
+             (0x00691860, 'failed'), (0x00691864, 'run')]
 # The second machine keeps three nodes (0x00107018): 0x0029740C's test for a second one never fails.
 SCMD_NODES = [(0x0029742C, 'failed'), (0x00297434, 'failed'), (0x0029743C, 'held')]
 # 0x00294404 reads +0x1A4 again after the name's id; nothing between changes it.
@@ -2596,19 +2625,15 @@ SCMD_MACHINE2 = [(0x003218B4, 'failed'), (0x003218B8, 'failed'), (0x005409C0, 'h
                  (0x002967D0, 'failed'), (0x002967E0, 'failed'), (0x00296460, 'failed'), (0x00296464, 'failed'),
                  (0x00296468, 'held'), (0x00294DA8, 'failed'), (0x00320E84, 'held'), (0x00320EA4, 'failed'),
                  (0x00320EA8, 'held'), (0x00320EAC, 'failed')]
-# The third machine's handlers. BardSong's guarded static (0x00725B44) is never found set in these cases (what sets its
-# bit 0 is not checked: the instruction after the guard's store, 0x00257B04, is a no-op), and the guard's acquire
-# (0x00100174) answers 1 with one thread; the second actor
-# is never null once found (0x0052FCA4 passes over null slots). 0x00584B1C's callers test +0x44 before it, and their
-# actors come from 0x0052FCA4, which passes over those with +0x2D7 set. 0x005841A8 starts 0x0052FCA4 at the first slot,
-# never outside the slots. 0x0031D8CC's change of state is StateMgr::changeState inlined: the credits object's
-# handlers are its class's, not ported, so its tables hold none, and nothing sets its logger (+0x10).
-SCMD_MACHINE3 = [(0x00257AE0, 'held'), (0x00257AF0, 'held'), (0x00257B10, 'held'), (0x00584B24, 'failed'),
-                 (0x00584B28, 'held'), (0x00584B40, 'failed'), (0x00584B44, 'run'), (0x00584B48, 'run'),
-                 (0x0052FCBC, 'failed'), (0x0052FCC0, 'failed'), (0x0052FCC4, 'held'), (0x0031D904, 'held'),
-                 (0x0031D910, 'failed'), (0x0031D960, 'failed'), (0x0031D9B8, 'held'), (0x0031D9C8, 'failed')] + \
-    [(a, 'run') for a in range(0x0031D914, 0x0031D940, 4)] + [(a, 'run') for a in range(0x0031D964, 0x0031D9A8, 4)] + \
-    [(a, 'run') for a in range(0x0031D9CC, 0x0031D9FC, 4)]
+# The third machine's handlers. BardSong's guarded static (0x00725B44): its acquire (0x00100174) is reached only with
+# bit 0 clear (0x00257ADC) and then answers 1 with one thread (0x00257AF0); the second actor is never null once found
+# (0x0052FCA4 passes over null slots, 0x00257B10). 0x0031D8CC's change of state is StateMgr::changeState inlined; ours
+# holds no handler that is a virtual member, which the 3DS compiler marks with the second word's low bit (0x0031D910,
+# 0x0031D92C, 0x0031D9C8, 0x0031D9E8 and what runs only then).
+SCMD_MACHINE3 = [(0x00257AF0, 'held'), (0x00257B10, 'held'), (0x0031D910, 'failed'), (0x0031D92C, 'failed'),
+                 (0x0031D9C8, 'failed'), (0x0031D9E8, 'failed')] + \
+    [(a, 'run') for a in (0x0031D914, 0x0031D918, 0x0031D930, 0x0031D934, 0x0031D9CC, 0x0031D9D0, 0x0031D9EC,
+                          0x0031D9F0)]
 # 0x00296D70's two ported callers (0x002972A0, and 0x00296B8C by name) pass the mask 0x10000: the mask's test of each
 # machine in the three lists is not reached, nor the end's jump for a mask with bit 4.
 SCMD_MASK = [(0x00296E08, 'failed'), (0x00296F2C, 'failed'), (0x00297044, 'failed'), (0x00297090, 'failed')] + \
@@ -2704,24 +2729,22 @@ ROOM_DATA = (_runs(0x00538398, 0x00538400) + _runs(0x005385CC, 0x0053861C) + _ru
 ROOM_WAIVE = ROOM_DATA + [
     # A sound group of 37 or more is past the group table (FIX (A): ours stops; Mapdata's groups run 0 to 36).
     (0x005386F4, 'failed'), (0x005386F8, 'run'),
-    # 0x0052EF94's inlined copy and search: a label or the telepathy name longer than 0x40000 characters (counted as
-    # empty), the label's copy at the name's own address, an empty name, a zero inside the compared length (the search
-    # stops short of it), and the index -1 at a match (it counts up from 0).
-    (0x0052F040, 'failed'), (0x0052F044, 'run'), (0x0052F04C, 'failed'), (0x0052F050, 'run'), (0x0052F0B8, 'failed'),
-    (0x0052F0BC, 'run'), (0x0052F0C4, 'failed'), (0x0052F0C8, 'run'), (0x0052F0F8, 'failed'), (0x0052F0FC, 'run'),
+    # 0x0052EF94's inlined copy and search: an end found by a scan is at most at 0x40000, so the test after it always
+    # passes (0x0052F04C, 0x0052F104); the copy holds 63 characters at most (made at 0x0052EFEC), so its scan never runs
+    # out (0x0052F0B8 to 0x0052F0C8), the name is never at its own address on the stack (0x0052F164), a length inside
+    # it is never past 0x40000 (0x0052F16C to 0x0052F174), no byte compared inside both lengths is 0 (0x0052F190 to
+    # 0x0052F1AC), and the place found is counted from 0, never -1 (0x0052F1DC to 0x0052F1E4).
+    (0x0052F04C, 'failed'), (0x0052F0B8, 'failed'), (0x0052F0BC, 'run'), (0x0052F0C4, 'failed'), (0x0052F0C8, 'run'),
     (0x0052F104, 'failed'), (0x0052F164, 'held'), (0x0052F16C, 'held'), (0x0052F170, 'held'), (0x0052F174, 'held'),
-    (0x0052F180, 'held'), (0x0052F190, 'held'), (0x0052F194, 'held'), (0x0052F198, 'held'), (0x0052F1A0, 'held'),
-    (0x0052F1AC, 'held'), (0x0052F1DC, 'failed'), (0x0052F1E0, 'failed'), (0x0052F1E4, 'run'),
+    (0x0052F190, 'held'), (0x0052F194, 'held'), (0x0052F198, 'held'), (0x0052F1A0, 'held'), (0x0052F1AC, 'held'),
+    (0x0052F1DC, 'failed'), (0x0052F1E0, 'failed'), (0x0052F1E4, 'run'),
     # A list whose count is above 0 while empty (as SCMD_EMPTY2).
     (0x005471E4, 'held'), (0x00540AA8, 'held'),
     # 0x00537DB4 reads the handle's sound again once it holds one: never null there.
     (0x00537DDC, 'failed'), (0x00537DE4, 'held'),
-    # The formats: the C library's vsnprintf never fails, and no name (28 characters at most), demo name or level
-    # (the castle's name and "_Lv5") reaches 64 characters; a text longer than 0x40000 characters is never in the
-    # 64-character string.
-    (0x004994DC, 'held'), (0x004994E4, 'failed'), (0x004994E8, 'run'), (0x004994EC, 'run'), (0x004994F0, 'run'),
-    (0x00499450, 'failed'), (0x00499454, 'run'), (0x0049945C, 'failed'), (0x00499460, 'run'), (0x0049948C, 'held'),
-    (0x00499494, 'failed'), (0x00499498, 'run'), (0x0049949C, 'run'), (0x004994A0, 'run'),
+    # The formats. Not asked for: the C library's vsnprintf answering below 0 (0x004994DC, 0x0049948C) depends on what it
+    # is given to convert, and ours is the host's. An end found by a scan is at most at 0x40000 (0x0049945C).
+    (0x004994DC, 'held'), (0x0049945C, 'failed'), (0x0049948C, 'held'),
     # 0x00523718 is called only once +0x70 is 4 (0x00538668, 0x00538ADC, 0x00538B28), so never with 9.
     (0x00523720, 'held')]
 
@@ -2851,6 +2874,13 @@ def room_music(c):
     # row 0's name for commands 2, 4, 7 and 10 (0x00539000): a room's music, and none
     cases += [one(p77, *room(7, 0), 'scmd 4 0'), one(POPEN % 0xFFFFFFFF, *room(7, 0), 'scmd 4 0', 'scmd 2 0',
                                                     'scmd 7 0', 'scmd a 0')]
+    # made up: 0x005471AC asked for a name of its own (none, past a text's cap) and a label past the cap
+    has = lambda label, name: one(p77, 'slab ' + label, 'spool 1 5 0 0', 'shas ' + name)
+    cases += [has('a' * 0x40001, 'x'), has('x', 'a' * 0x40001), has('x', '-'), has('xy', 'y')]
+    # made up: 0x004994B0 ('p') and 0x0049940C ('a') on a string of the given room holding n letters, with a format of
+    # their own: one that does not fit, and a text past the cap already there
+    cases += [one(p77, 'sfmt %s %x %x %s' % (k, size, n, text)) for k in 'pa' for size, n, text in
+              ((0x10, 0, 'a' * 20), (0x10, 4, 'abc'), (0x10, 0xC, 'abcdef'), (0x48000, 0x40001, 'abc'))]
     startup_run.run(c, 'startup_room_music', cases, waive=ROOM_WAIVE, functions=ROOM_FUNCTIONS)
 
 
@@ -2930,7 +2960,7 @@ def _env_file(*entries, name='Common'):
 _IN_BLOCK = 'an address inside a block is never 0'
 _LOOP = 'the index of an unrolled loop over the fields is always below their count'
 _COLORS = 'the color block\'s four counts are the constant table\'s (0x0069C634: 26, 5, 2, 5)'
-_LENGTH = 'a text in the file is never 256 KB long (the copy\'s length count stops there)'
+_LENGTH = 'an end found by the scan is at most at 0x40000, so the test after it always passes'
 ASSET_WAIVE = (
     _w(_IN_BLOCK, (0x00273914, 'failed'), (0x00273948, 'failed'), (0x002739A8, 'failed'), (0x0016DA20, 'held'),
        (0x00300C50, 'failed')) +
@@ -2943,23 +2973,13 @@ ASSET_WAIVE = (
     _w(_LOOP, (0x001B8B7C, 'held'), (0x001B8BAC, 'held'), (0x001B8BDC, 'held'), (0x001B8414, 'held'),
        (0x001B8500, 'held'), (0x001B85F4, 'held'), (0x001B8854, 'failed'), (0x001B885C, 'failed'),
        (0x001B8870, 'failed'), (0x001B8878, 'failed'), (0x001B8890, 'failed'), (0x001B8898, 'failed')) +
-    _w(_LENGTH, (0x001B8460, 'failed'), (0x001B846C, 'failed'), (0x001B854C, 'failed'), (0x001B8558, 'failed'),
-       (0x001B8640, 'failed'), (0x001B864C, 'failed')) + _runs(0x001B8464, 0x001B8464) +
-    _runs(0x001B8470, 0x001B8470) + _runs(0x001B8550, 0x001B8550) + _runs(0x001B855C, 0x001B855C) +
-    _runs(0x001B8644, 0x001B8644) + _runs(0x001B8650, 0x001B8650) +
+    _w(_LENGTH, (0x001B846C, 'failed'), (0x001B8558, 'failed'), (0x001B864C, 'failed')) +
     _w(_COLORS, (0x0016A560, 'held')) +
     _w('the inlined bounds check of a color: its index is always below the list\'s count', (0x0016A590, 'failed'),
        (0x0016A5C4, 'failed'), (0x0016A5F8, 'failed'), (0x0016A62C, 'failed')) +
-    # 0x00689928, as the color set calls it: the path ("Byaml/ColorSet/", 15 characters) and a name of 1 to 63 fit in
-    # its 128 with room, and the length is always counted (-1)
-    _w(_LENGTH, (0x0068996C, 'failed'), (0x00689978, 'failed'), (0x006899C4, 'failed'), (0x006899D0, 'failed')) +
-    _runs(0x00689970, 0x00689970) + _runs(0x0068997C, 0x0068997C) + _runs(0x006899C8, 0x006899C8) +
-    _runs(0x006899D4, 0x006899D4) +
-    _w('a text\'s length is never below 0', (0x0068998C, 'held')) +
-    _w('the color set asks for the name\'s whole length (-1)', (0x00689994, 'held')) +
-    _w('the path and a name of at most 63 characters always fit in 128', (0x006899E4, 'held')) +
-    _w('an empty name returns before the append, so something is always appended', (0x006899EC, 'held'),
-       (0x006899F0, 'held'), (0x00689A20, 'failed')) +
+    # 0x00689928's own code: an end found by the scan is at most at 0x40000 (0x00689978, 0x006899D0), the count of what is
+    # there is never below 0 (0x0068998C), and what is added always ends past where the text ended (0x00689A20).
+    [(0x00689978, 'failed'), (0x006899D0, 'failed'), (0x0068998C, 'held'), (0x00689A20, 'failed')] +
     # The second pool's environments: past the first match, the fill calls their reset (0x00300780), not ported
     # (docs/startup-world.md, "Where the scene environments' own slots are reached"): no case gets further, and the pool
     # is never full.
@@ -3022,6 +3042,14 @@ def asset_singleton(c):
               (NORMAL, made + ['rclr ' + byaml_file.build(_CLR_FULL).hex(),
                                       'rclr ' + byaml_file.build(_CLR_SPARSE).hex(),
                                       'rclr ' + byaml_file.build(['mat']).hex()])]
+    # made up: texts in the file past the copy's cap, and 0x00689928 on strings of the test's own (dst past the cap, the
+    # text past it, a length asked for, one that does not fit and none left)
+    past = 'm' * 0x40001
+    cases += [(NORMAL, made + [_env_file({'cmn': 0, 'ch0': past, 'bg0': past, 'fog0': past}, name='Common_L'),
+                               'renv 0 Common_L'])]
+    cases += [(NORMAL, made + ['rsapp %s %x %x %x' % w for w in
+                               (('48000', 0x40001, 3, 0xFFFFFFFF), ('48000', 0, 0x40001, 0xFFFFFFFF), ('10', 3, 3, 2),
+                                ('10', 0, 40, 0xFFFFFFFF), ('10', 15, 3, 0xFFFFFFFF))])]
     startup_run.run(c, 'startup_asset_singleton', cases, waive=ASSET_WAIVE, functions=ASSET_FUNCTIONS,
                     start=base)
 
@@ -3251,8 +3279,9 @@ E_FUNCTIONS = [(0x0013B418, 100), (0x0013B020, 1016), (0x00421244, 24), (0x00420
                (0x001664CC, 160), (0x00503BE4, 100), (0x00503E54, 252), (0x003FE194, 16), (0x003FE044, 44)]
 E_TABLE = ('the table at 0x0076F090 is filled from constants: both names are texts that are not empty (their compare with '
            'the empty text stops at the first character), and both folders are the empty text itself')
-E_TEXTS = ('the texts copied ("Pause Menu", "Continue", "Exit") are constants far shorter than the length cap (0x40000) '
-           'and their buffers (64)')
+E_TEXTS = ('the texts copied are "Continue" and "Exit", which the game\'s own static initializer (0x005E6138) puts at '
+           '0x0074FAD0 and ours holds as constants: far shorter than the length cap (0x40000) and their buffers (64)')
+E_END = 'an end found by the scan is at most at 0x40000, so the test after it always passes (0x00494DA4)'
 E_TARGETS = ('the words at 0x00716698 and 0x007257D8 stay 0: no literal in code.bin names them but their two readers '
              '(0x0048AB38, 0x0048ABB8) and two static initializers (0x005CB8A4, 0x005EFF74) that write the words 8 '
              'and 12 past them; so the default view\'s target (0x0079DBA0 +0x118) stays 0')
@@ -3280,8 +3309,8 @@ E_WAIVE = (
        'count a slot is free', (0x003305A0, 'failed'), (0x003305A4, 'held'), (0x003305A8, 'failed'),
        (0x003305AC, 'held')) +
     _w(E_TEXTS, (0x00330614, 'failed'), (0x00330620, 'failed'), (0x00330638, 'held'), (0x00330618, 'run'),
-       (0x00330624, 'run'), (0x00494D98, 'failed'), (0x00494DA4, 'failed'), (0x00494DB4, 'held'),
-       (0x00494D9C, 'run'), (0x00494DA8, 'run')) +
+       (0x00330624, 'run')) +
+    _w(E_END, (0x00494DA4, 'failed')) +
     _w('the harness has no controller manager after the run: the input task cannot be made then (the first root heap '
        'is full) and the original\'s run faults when it is made before; a wrapper\'s registration (0x004981A4) is '
        'tested with the input task\'s', (0x004A0B7C, 'held'), (0x004A0B80, 'held'), (0x004A0B84, 'failed'),
@@ -3365,6 +3394,8 @@ def e_singletons(c):
     # and no boot record for the region's archive (the file not found: its bytes read through null).
     cases += [(NORMAL, render + ['rfill %x' % k, 'rfont 1']) for k in (0, 0x18)]
     cases += [(NORMAL, ['run', 'rtask 200000', 'bsing 20000 1', 'bcfg 1 1 31 1 0 0', 'rfont 1'])]
+    # made up: a page made with a name longer than its room, and longer than a text's cap
+    cases += [(NORMAL, top + ['rpause', 'rmpage %x' % n]) for n in (100, 0x40001)]
     startup_run.run(c, 'startup_e_singletons', cases, waive=E_WAIVE, functions=E_FUNCTIONS,
                     start=['run', 'rtask 200000'] + region)
 
@@ -3680,7 +3711,8 @@ FIRST_SLOT_FUNCTIONS = [
     (0x0049F734, 56), (0x0049F79C, 28), (0x004A1688, 284), (0x004C65A0, 24), (0x0048CF74, 140)]
 ROOT_GUARD = ('the guarded static of a type\'s runtime check, set on its first use: each of these is the first and only '
               'use in a run, and the guard\'s acquire always succeeds with one thread at it')
-LONG_TEXT = 'a text past 0x40000 characters reads as empty; the labels\' texts and the class names are far shorter'
+LONG_TEXT = ('an end found by the scan is at most at 0x40000, so the test after it always passes (0x0037066C, 0x00370710 and '
+             'what runs only then)')
 FIRST_SLOT_WAIVE = (
     _w('the current scene was checked at 0x0014AA54', (0x0014AB34, 'held')) +
     _w('the cursor is not below 0 where there is room left: one below 0 rounds past the region\'s end, which leaves none',
@@ -3696,9 +3728,7 @@ FIRST_SLOT_WAIVE = (
     _w('0x504 past the block given is never 0, and with no block the disposer\'s write has faulted by then',
        (0x0029FAEC, 'held'), (0x0029FB0C, 'held')) +
     _w('r5 is 0 from 0x003D0EDC on', (0x003D0F68, 'held')) +
-    _w(LONG_TEXT, (0x00370660, 'failed'), (0x0037066C, 'failed'), (0x00370664, 'run'), (0x00370670, 'run'),
-       (0x00370704, 'failed'), (0x00370710, 'failed'), (0x00370708, 'run'), (0x00370714, 'run'),
-       (0x0049E398, 'failed'), (0x0049E39C, 'run'), (0x004A1798, 'failed'), (0x004A179C, 'run')))
+    _w(LONG_TEXT, (0x0037066C, 'failed'), (0x00370670, 'run'), (0x00370710, 'failed'), (0x00370714, 'run')))
 
 
 @test('startup_first_scene_slots', sources=startup_run.SOURCES + ME)
@@ -3760,6 +3790,13 @@ def first_scene_slots(c):
            [o for n in ('3 3 3 1', '1 1 1 2', '0 0 0 0') for o in ('rzeff ' + n, 'rzslot 34', 'rzeff')]),
           (NORMAL, [o for o in x if o != 'rinst'] + ['rzslot 34'], 'fault@14cec8'),
           (NORMAL, b + ['rscene', 'rzslot 34'], 'fault@3f7d70')]
+    # made up: texts past the cap. A Shadow Link's name and comment of 0x40001 units; two classes of one long name,
+    # compared and looked for
+    long = 'L' * 0x40001
+    C.append((NORMAL, b + ['rztext %d ffff0041 ffff0041 ffff0041 ffff0041 50041' % w for w in (0, 1)]))
+    C.append((NORMAL, b + ['rzsame 3 %s 3 %s' % (long, long)]))
+    named = ['rzfind 3 ' + long]
+    C.append((NORMAL, s + ['fk - -', 'fk - -', 'rzkind 3 %s 1' % long] + named + ['fst 1 4'] + named + ['f60 1 5'] + named))
     startup_run.run(c, 'startup_first_scene_slots', C, waive=FIRST_SLOT_WAIVE, functions=FIRST_SLOT_FUNCTIONS)
 
 

@@ -5,6 +5,11 @@
                  given 0, as its one caller does), the instance words cleared first; the blocks it made and the words it
                  wrote in the globals (the instance, the list the listeners join) are compared
   'bdel'         the singleton's destructor (0x0014A898) run on the instance
+  'bdelold'      the destructor run on the singleton there was before the latest 'bsing': the listed count, and whether
+                 its second listener's flag is still set
+  'bincl h|n'    0x006916F0 on the two texts ('same|n': one text as both)
+  'bfind2 e t|u..'  a second factory registered for the text e (0x0048B8B8), 0x0048B814 asked for each text ('@' that
+                 factory's own buffer), answering 1 for the first listed factory and 2 for the second, and it taken out
   'bheap'        the heap 'bsing' made destroyed, so its disposers' destructors run
   'blis k'       the first (k 0, 0x00688A00) or the second (1, 0x00688938) listener's destructor on its own
   'bjoin m'      made up (nothing here connects it): the first listener connected, in a list of the test's own with
@@ -302,6 +307,7 @@ class Boot:
             answer = '%x' % (o.u32(heap + 0x1C) if heap else 0)
             if heap:
                 self.heap = heap
+                self.old = o.u32(ENGINE)
                 o.o.write(ENGINE, bytes(8))
                 mgr = o.u32(self.hm)
                 prev = o.call(0x0010983C, [mgr, heap])
@@ -532,6 +538,33 @@ class Boot:
             o.o.write(NAME_ARG, struct.pack('<II', SAFE_STRING, TEXT))
             o.o.write(AT + 0x300, struct.pack('<II', SAFE_STRING, TEXT if same else NEEDLE))
             return '%x' % (o.call(0x00691568, [NAME_ARG, AT + 0x300]) & 0xFFFFFFFF), [o.root()], False
+        if kind == 'bincl':
+            hay, _, needle = rest.strip().partition('|')
+            o.o.write(TEXT, hay.encode() + b'\0')
+            o.o.write(NEEDLE, needle.encode() + b'\0')
+            o.o.write(NAME_ARG, struct.pack('<II', SAFE_STRING, TEXT))
+            o.o.write(AT + 0x300, struct.pack('<II', SAFE_STRING, TEXT if hay == 'same' else NEEDLE))
+            return '%x' % (o.call(0x006916F0, [NAME_ARG, AT + 0x300]) & 0xFF), [o.root()], False
+        if kind == 'bfind2':
+            mgr, fac = o.u32(RESOURCE_MGR), AT + 0x2000   # the second factory: unlisted, an empty 32-byte text
+            first = o.u32(mgr + 0x14) - 0x10
+            o.o.write(fac, bytes(0x4C))
+            o.put(fac + 0x18, fac)   # its list node's object
+            o.o.write(fac + 0x20, struct.pack('<3I', 0x006F5BF8, fac + 0x2C, 0x20))
+            o.o.write(TEXT, words[0].encode() + b'\0')
+            o.o.write(NAME_ARG, struct.pack('<II', SAFE_STRING, TEXT))
+            o.call(0x0048B8B8, [mgr, fac, NAME_ARG])
+            got = ''
+            for key in words[1].split('|'):
+                o.o.write(TEXT, key.encode() + b'\0')
+                o.o.write(NAME_ARG, struct.pack('<II', SAFE_STRING, TEXT))
+                found = o.call(0x0048B814, [mgr, fac + 0x20 if key == '@' else NAME_ARG])
+                got += '1' if found == first else '2' if found == fac else '?'
+            o.call(0x0048B994, [mgr, fac])
+            return got, [o.root()], False
+        if kind == 'bdelold':
+            o.call(DISPOSE, [self.old])
+            return '%x,%x' % (o.u32(LISTENERS + 8), o.u8(self.old + 0x10EC + 0x38)), [o.root()], False
         if kind in ('bsplit', 'bfind'):
             text = rest.strip()
             o.o.write(TEXT, text.encode() + b'\0')

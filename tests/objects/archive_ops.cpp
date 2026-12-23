@@ -34,6 +34,7 @@ constexpr uint32_t kDestSize = 0x40000;
 
 alignas(8) uint8_t gReadBuffer[kReadBufferSize];
 alignas(8) uint8_t gSarc[kSarcSize];
+const uint8_t* gOwnData = gSarc;   // the bytes the reader was last given
 alignas(8) uint8_t gDestArea[0x1000 + kDestSize];   // 0x1000 zero bytes, then the output
 alignas(SharcArchiveRes) unsigned char gOwnStore[sizeof(SharcArchiveRes)];
 SharcArchiveRes* gOwn;
@@ -157,13 +158,23 @@ std::string own(const std::string& op, const std::string& text, const std::vecto
         const uint8_t* data = nullptr;
         if (w[1] != "0") {
             std::vector<uint8_t> blob = fromHex(w[1]);
-            std::memset(gSarc, 0, sizeof gSarc);
-            std::memcpy(gSarc, blob.data(), blob.size());
-            data = gSarc;
+            static std::vector<uint8_t> longOne;   // one too long for the room there
+            if (blob.size() > sizeof gSarc) {
+                longOne = blob;
+                data = longOne.data();
+            } else {
+                std::memset(gSarc, 0, sizeof gSarc);
+                std::memcpy(gSarc, blob.data(), blob.size());
+                data = gSarc;
+            }
         }
+        gOwnData = data ? data : gSarc;
         const bool got = gOwn->prepareArchive_(data);
-        return hex(got) + "," + tables(*gOwn, gSarc);
+        return hex(got) + "," + tables(*gOwn, gOwnData);
     }
+    if (op == "arsid" && w.size() > 2 && w[1] == "@at")   // the text is the archive's own bytes from that offset on
+        return hex(uint32_t(gOwn->convertPathToEntryID(
+            SafeString(reinterpret_cast<const char*>(gOwnData) + std::stoul(w[2], nullptr, 16)))));
     if (op == "arsid")
         return hex(uint32_t(gOwn->convertPathToEntryID(SafeString(after(text, 1).c_str()))));
     if (op == "arsfile") {

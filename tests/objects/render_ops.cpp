@@ -24,6 +24,7 @@
 #include "game/sdk/ctr_host.h"
 #include "game/sdk/system_settings.h"
 #include "game/graphics/viewport.h"
+#include "game/input/pause_menu.h"
 #include "game/common/object_0070bb18.h"
 #include "game/graphics/light_buffers.h"
 #include "light_image.h"
@@ -449,7 +450,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
                                        "rcur", "rhold", "rreset", "rtab", "rsym", "runi", "rfind", "rfill", "rgx",
                                        "rsing", "rcfg", "rm1c", "rcull", "rsleep", "rpskip", "rroots", "rasset", "rdata", "renv", "rsw", "rclr", "rfset", "rdef", "rlight", "rlcut", "rlbuf", "rlent", "rltab", "rcam", "rshd", "rnames", "rgrp", "rload", "rshw",
                                        "rlword", "rlbyte", "rlname", "rlredo", "rlstate", "rlblend",
-                                       "rlyo", "rlyt", "rarc", "rshb", "rlytn", "rtex", "rtmax", "rtlong", "rcmp", "rtred", "rattach", "rregf", "rcre", "rlay", "rfmsg", "rntext", "rlabel", "ruinfo", "rfit", "rreuse", "rdefer", "rcolor", "rring", "rkern", "rtabl", "rwrite", "rfarc", "rldraw", "rldrawg", "rldrawer", "rtdraw", "rtbox", "rtmat", "rpad", "rplace", "rldframe", "rlwmat", "rpat", "rfree",
+                                       "rlyo", "rlyt", "rarc", "rshb", "rlytn", "rtex", "rtmax", "rtlong", "rcmp", "rmpage", "rsapp", "rtred", "rattach", "rregf", "rcre", "rlay", "rfmsg", "rntext", "rlabel", "ruinfo", "rfit", "rreuse", "rdefer", "rcolor", "rring", "rkern", "rtabl", "rwrite", "rfarc", "rldraw", "rldrawg", "rldrawer", "rtdraw", "rtbox", "rtmat", "rpad", "rplace", "rldframe", "rlwmat", "rpat", "rfree",
                                        "rbot", "rvpf", "rvp0", "rstart", "rsclr", "rdpj",
                                        "rcw", "rcb", "rcs", "rcf", "rcdev", "rcup", "rcov", "rcset", "rcent", "rcnt", "rcnone", "rcgo",
                                        "rcon", "rcall", "rcp", "rcshow", "rcinst", "rcslot", "rclist", "rcrow", "rcscene", "rcf74", "rcsc", "rclink",
@@ -2233,6 +2234,8 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         const char* const hadKey = node->key;
         auto* const hadValue = node->value;
         node->key = key;
+        if (words.size() > 2 && words[2] == "s")
+            name = key;
         if (words[1] == "g") {   // the name looked up (0x0026EA80)
             answer = a.getTexture(name, nullptr) == hadValue ? "1" : "0";
         } else {   // added to the tree full (0x0026E810): the node of its name takes the new texture
@@ -2247,6 +2250,35 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         }
         node->key = hadKey;
         node->value = hadValue;
+        return true;
+    }
+    if (op == "rmpage") {   // a menu page made (0x00494CF8) with a name of n letters: the name it holds
+        const std::string given(x(0), 'p');
+        sead::ScopedCurrentHeapSetter current(gHeap);
+        void* const block = sead::allocFromCurrentHeap(0x84, sizeof(albw::MenuPage));
+        auto* const page = new (block) albw::MenuPage(sead::Heap::address3ds(block), nullptr,
+                                                      sead::SafeString(given.c_str()));
+        answer = page->name.cstr();
+        return true;
+    }
+    if (op == "rsapp") {   // 0x00689928: a string of room d (10 or 48000) holding n letters, one of m, k of them asked
+        static sead::FixedSafeString<0x10> little;
+        static sead::FixedSafeString<0x48000> big, from;
+        const uint32_t room = x(0), held = x(1), more = x(2);
+        std::memset(from.buffer, 's', more);
+        from.buffer[more] = '\0';
+        auto run = [&](auto& to) {
+            std::memset(to.buffer, 0, sizeof to.buffer);
+            std::memset(to.buffer, 'd', held);
+            const int32_t got = to.append(from, int32_t(x(3)));
+            const std::string made(to.buffer, strnlen(to.buffer, sizeof to.buffer));
+            answer = hex(uint32_t(got)) + "," + hex(uint32_t(made.size())) + "," +
+                     made.substr(made.size() > 40 ? made.size() - 40 : 0);
+        };
+        if (room == 0x10)
+            run(little);
+        else
+            run(big);
         return true;
     }
     if (op == "rcmp") {   // two keys compared (0x0069190C) up to n: 'a' alike as far as counted, 'd' apart at their

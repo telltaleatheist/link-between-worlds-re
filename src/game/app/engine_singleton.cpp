@@ -113,6 +113,13 @@ EngineSingleton::EngineSingleton(sead::Heap* disposerHeap, uint32_t address3ds)
     listenerB.registered = true;
 }
 
+EngineSingleton::~EngineSingleton() {
+    if (static_cast<sead::SingletonDisposer<EngineSingleton>*>(this) != sSingletonDisposer_)
+        return;
+    listenerB.~EngineListener();
+    listenerA.~TaskSlot();
+}
+
 // 0x0014A6A4
 void EngineSingleton::prepare(sead::TaskBase* rootTask_, sead::TaskMgr* taskMgr, sead::Framework* framework) {
     rootTask = rootTask_;

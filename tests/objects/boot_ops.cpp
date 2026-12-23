@@ -59,6 +59,7 @@ namespace objtest {
 namespace {
 
 sead::Heap* gHeap = nullptr;                      // the heap 'bsing' made
+albw::EngineSingleton* gOld = nullptr;            // the singleton there was before the latest 'bsing'
 
 // nn::cfg's reads answered as 'bcfg' gives them, each logged with the tag startup_boot.py logs.
 class ScriptedSettings final : public albw::SystemSettings {
@@ -228,6 +229,7 @@ bool bootOp(const std::string& text, sead::Heap* root, std::vector<std::string>&
         gHeap = sead::ExpHeap::create(uint32_t(n), "TestHeap", parentOf(inTasks != 0, root), 1, false);
         answer = hex(gHeap ? gHeap->start : 0);
         if (gHeap) {
+            gOld = albw::EngineSingleton::sInstance;
             albw::EngineSingleton::sInstance = nullptr;
             albw::EngineSingleton::sSingletonDisposer_ = nullptr;
             const sead::ListNode* oldLast = albw::EngineSingleton::sListeners.count > 0
@@ -532,11 +534,46 @@ bool bootOp(const std::string& text, sead::Heap* root, std::vector<std::string>&
         const std::string hay = both.substr(0, bar), needle = both.substr(bar + 1);
         const sead::SafeString h(hay.c_str());
         answer = hex(uint32_t(sead::rfind(h, hay == "same" ? h : sead::SafeString(needle.c_str()))));
+    } else if (op == "bincl") {   // 0x006916F0: as 'brfind' takes its texts
+        std::string both;
+        words.get();
+        std::getline(words, both);
+        const std::size_t bar = both.find('|');
+        const std::string hay = both.substr(0, bar), needle = both.substr(bar + 1);
+        const sead::SafeString h(hay.c_str());
+        answer = sead::include(h, hay == "same" ? h : sead::SafeString(needle.c_str())) ? "1" : "0";
+    } else if (op == "bfind2") {   // 0x0048B814 with a second factory of the test's own registered for the text `ext`
+                                   // (0x0048B8B8) and taken out again: for each of the texts between bars, '@' the second
+                                   // one's own buffer, whether the first listed or the second is found
+        std::string ext, texts;
+        words >> ext >> texts;
+        sead::ResourceMgr* mgr = sead::ResourceMgr::sInstance;
+        const sead::ResourceFactory* first =
+            static_cast<sead::TListNode<sead::ResourceFactory>*>(mgr->factories.front())->data;
+        sead::ArchiveResourceFactory second(0);   // on the stack: in no heap
+        mgr->registerFactory(&second, sead::SafeString(ext.c_str()));
+        answer.clear();
+        for (std::size_t at = 0;;) {
+            const std::size_t bar = texts.find('|', at);
+            const std::string key = texts.substr(at, bar == std::string::npos ? bar : bar - at);
+            const sead::ResourceFactory* got =
+                mgr->findFactory(sead::SafeString(key == "@" ? second.ext.cstr() : key.c_str()));
+            answer += got == first ? '1' : got == &second ? '2' : '?';
+            if (bar == std::string::npos)
+                break;
+            at = bar + 1;
+        }
+        mgr->unregisterFactory(&second);
     } else if (op == "bfind") {   // 0x0048B814: the factory registered for the text
         std::string text2;
         words.get();
         std::getline(words, text2);
         answer = hex(sead::Heap::address3ds(sead::ResourceMgr::sInstance->findFactory(sead::SafeString(text2.c_str()))));
+    } else if (op == "bdelold") {   // the singleton made before the latest destroyed: how many are listed, and whether
+                                    // its second listener still says it is
+        gOld->~EngineSingleton();
+        answer = hex(uint32_t(albw::EngineSingleton::sListeners.count)) + "," +
+                 (gOld->listenerB.registered ? "1" : "0");
     } else if (op == "bunreg") {   // 0x0048B994 on the manager's first factory ('bunreg 1': none given); 0x0048BAB8 with none
         unsigned long z = 0;
         words >> std::hex >> z;
@@ -551,8 +588,12 @@ bool bootOp(const std::string& text, sead::Heap* root, std::vector<std::string>&
         words >> std::hex >> k;
         albw::EngineSingleton* e = albw::EngineSingleton::sInstance;
         if (k) {
+            const bool listed = e->listenerB.registered;   // the list is written only when it is still in it
             e->listenerB.~EngineListener();
-            boot_image::listeners(image);
+            if (listed)
+                boot_image::listeners(image);
+            else
+                image.at(boot_image::kListeners);
         } else {
             e->listenerA.~TaskSlot();
             image.at(boot_image::kListeners);   // never in the list: nothing written

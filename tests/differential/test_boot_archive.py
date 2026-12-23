@@ -229,6 +229,10 @@ def sarc_cases():
         ['arsarc ' + shared, 'arsid same', 'arsid x1', 'arsid x3', 'arsid y4', 'arsid q'],
         ['arsarc ' + tail_run, 'arsid same', 'arsid y4'],
         ['arsarc ' + far, 'arsid same'],
+        # made up: the path is the name where it lies in the archive; a name and a path of one text longer than a
+        # text's cap
+        ['arsarc ' + sarc([('same', b'1')]), 'arsid @at 38'],
+        ['arsarc ' + sarc([('L' * 0x40001, b'1')]), 'arsid ' + 'L' * 0x40001],
         ['arsarc ' + unnumbered, 'arsid same'],
         ['arsarc ' + early, 'arsid same'],
         ['arsarc ' + edge, 'arsid same'],
@@ -342,8 +346,6 @@ HUGE_COPY = 'the compiler\'s byte loop for a copy of 2^31 bytes or more: copies 
 LITERAL = 'words of a literal pool, not code'
 NONZERO = 'the entries\' address (the archive plus 0x20) is never 0'
 MIDDLE = 'the middle of 0 and the count is never -1'
-SAME_TEXT = 'the name lies in the archive and the path is the caller\'s: never the same text'
-CAP = 'no name or path of 0x40000 characters'
 CTOR = 'the constructor returns the record it was given'
 ARC = 'the drive name is the literal "arc": three characters, below the cap and the string\'s room'
 UNMOUNT = 'its one caller, the device\'s destructor, passes itself'
@@ -375,8 +377,6 @@ WAIVE = (
     _w(NONZERO, (0x004934E8, 'failed'), (0x004934EC, 'failed')) +
     _w(LITERAL, *_runs(0x00493568, 0x0049356C), *_runs(0x00493574, 0x00493580)) +
     _w(MIDDLE, (0x00493670, 'held')) +
-    _w(SAME_TEXT, (0x00493748, 'held')) +
-    _w(CAP, (0x00493778, 'failed')) +
     _w(CTOR, (0x006894EC, 'failed'), (0x006894F0, 'failed')) +
     _w(ARC, (0x0025C17C, 'failed'), (0x0025C180, 'run'), (0x0025C188, 'failed'), (0x0025C18C, 'run'),
        (0x0025C1A0, 'held')) +

@@ -238,8 +238,8 @@ F2_NAMES = ("a name of the walk's is at most 255 characters (0x003FDC34 stops it
             'its "%08x" the same, 0x003FDD10), and the other text counted is "timg" of the code')
 F2_COUNT = ('a count whose text ends is at most 0x40000: the loop (0x0026E918 to 0x0026E92C) goes on only while it '
             'is, so the test after its end always passes')
-F2_SAME = ('a text compared with itself: the walk\'s name is on the stack, "timg" in the code, and a name added is never '
-           'a node\'s own key')
+F2_SAME = ('the text looked in is the walk\'s name, on the function\'s own stack (0x00232978), and "timg" is in the '
+           'code (0x00232970): never one place')
 F2_TIMG = ('"timg" is four characters, none of them 0, and the search stops four short of the name\'s end: the count is '
            'never past 0x40000 or 0, no byte compared is 0, and the place found is never -1')
 F2_TEXT = 'texts after the code (".", "timg", "%08x")'
@@ -266,7 +266,7 @@ F2_WAIVE = (_list('failed', 0x002329B0, 0x002329BC, 0x002329F0, 0x002329FC, 0x00
             _list('run', 0x002329B4, 0x002329C0, 0x002329F4, 0x00232A00, 0x00232B30) +
             _list('held', 0x00232B38) +                                                                   # F2_NAMES
             _list('failed', 0x0026E938) +                                                                  # F2_COUNT
-            _list('held', 0x00232A60, 0x0026E9F8) + _list('failed', 0x0026E9F0, 0x0026E9F4) +             # F2_SAME
+            _list('held', 0x00232A60) +                                                                    # F2_SAME
             _list('held', 0x00232A68, 0x00232A6C, 0x00232A70, 0x00232A7C, 0x00232A8C, 0x00232A90, 0x00232A94,
                   0x00232A9C, 0x00232AA8) + _list('failed', 0x00232AD8, 0x00232ADC) +
             _list('run', 0x00232AE0) +                                                                     # F2_TIMG
@@ -372,6 +372,7 @@ F2_CASES += [
     (ROOMY + [tex(b'L' * 0x40000), tex(b'L' * 0x40001)], None),
     (ROOMY + ['rtlong 40000 p'], None),
     (ROOMY + ['rtlong 40001 p'], None),
+    (ROOMY + ['rtlong 5 p s'], None),   # made up: the name added is the root's own key
 ] + [(BASE + ['rcmp ' + w], None) for w in ('a 40000', 'a 40001', 'a 7fffffff', 's 40000', 'd 0', 'd ffffffff', 'd 1', 'd 3')]
 
 

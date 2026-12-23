@@ -49,8 +49,10 @@ LENGTH = ('the fixed commands are as long every time (only a byte\'s value chang
 STATES = 'a light has five states: its tables\' and names\' loops run a fixed count'
 TWICE = ('a bound checked twice: the unsigned check after a signed one that already held, or a word read again '
          'after a check that it is not 0')
-SAME_TEXT = ('the names compared are the file\'s and the binary\'s, never one place, and none is 0x40000 characters '
-             'long')
+SAME_TEXT = ('not asked for: a light\'s name word would have to point at the code\'s own text (ours reads only names '
+             'within the file\'s parts)')
+OWN_TEXT = ('one of the two texts compared is a literal of the code (the effects\' names, the table at 0x0070BA58), so the '
+            'compare ends long before 0x40000')
 SIXTEEN = 'the effects\' loop runs for 0 to 15, inside the bounds check of their sixteen places (+0x30)'
 FIRST = ('the first list is never empty past 0x0026F45C (an empty one faults there), the file always has lights, '
          'and its 14 copies fit the 16 places; the second list holds the one copy the set-up just put in it')
@@ -83,7 +85,8 @@ WAIVE = ([(0x0016C9F8, 'held'), (0x003E2154, 'held')] +                         
          [(0x0026FE08, 'held'), (0x0026FE14, 'held'), (0x0026FE2C, 'held'), (0x0026FE64, 'held')] +   # STATES
          [(0x0026F360, 'failed'), (0x0026F364, 'held'), (0x0026F370, 'failed'), (0x003FD264, 'held'),
           (0x003FD310, 'held')] +                                                          # TWICE
-         [(0x0026F3BC, 'held'), (0x0026F3EC, 'failed')] +                                  # SAME_TEXT
+         [(0x0026F3BC, 'held')] +                                                          # SAME_TEXT
+         [(0x0026F3EC, 'failed')] +                                                        # OWN_TEXT
          [(0x0026F408, 'failed'), (0x0026F424, 'failed')] +                                # SIXTEEN
          [(0x0026F484, 'failed'), (0x0026F48C, 'held'), (0x0026F490, 'failed'), (0x00270C40, 'failed'),
           (0x00270C44, 'held'), (0x00270CA0, 'held'), (0x00270BA8, 'held'), (0x0026F7B4, 'failed'),

@@ -64,6 +64,7 @@ RBUF, RBUF_SIZE = AT + 0x1000, 0x8000
 SARC, SARC_SIZE = AT + 0x9000, 0x10000
 DEST, DEST_SIZE = AT + 0x1A000, 0x40000   # with 0x1000 bytes before it zero
 SRC = AT + 0x5B000                      # up to 0x10000 bytes
+LONG_SARC, LONG_PATH = arm_original.HEAP + 0x200000, arm_original.HEAP + 0x280000   # up to 0x80000 bytes each
 UNWRITTEN = 0xAAAAAAAA
 
 
@@ -276,12 +277,25 @@ class Archive:
             data = 0
             if words[0] != '0':
                 blob = bytes.fromhex(words[0])
-                o.o.write(SARC, blob + bytes(SARC_SIZE - len(blob)))
                 data = SARC
+                if len(blob) > SARC_SIZE:   # one too long for the room there
+                    data = LONG_SARC
+                    o.o.write(data, blob)
+                else:
+                    o.o.write(SARC, blob + bytes(SARC_SIZE - len(blob)))
+            self.sarc = data or SARC
             got = o.call(PREPARE, [OBJ, data])
-            return '%x,%s' % (got, self._tables(OBJ, SARC))
+            return '%x,%s' % (got, self._tables(OBJ, self.sarc))
         if kind == 'arsid':
-            return '%x' % o.call(ENTRY_ID, [OBJ, self._string(PATH, rest)])
+            path = rest
+            if rest.startswith('@at '):   # the text is the archive's own bytes from that offset on
+                o.o.write(PATH, struct.pack('<II', SAFE_STRING, self.sarc + int(words[1], 16)))
+                at = PATH
+            elif len(rest) >= 0x100:
+                at = self._string(LONG_PATH, path)
+            else:
+                at = self._string(PATH, path)
+            return '%x' % o.call(ENTRY_ID, [OBJ, at], budget=50_000_000)
         if kind == 'arsfile':
             return self._file(OBJ, SARC, FILE_FAST, [int(words[0], 16)], words[1] == '1')
         force, sizes, blob = int(words[0], 16), words[1].split(','), bytes.fromhex(words[2])

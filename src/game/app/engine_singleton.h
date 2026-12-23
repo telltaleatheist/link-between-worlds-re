@@ -91,11 +91,14 @@ public:
     static sead::SingletonDisposer<EngineSingleton>* sSingletonDisposer_;   // 0x0071246C
     // 0x0014A834: made once in `heap` (the current heap when null); with no room, null.
     static EngineSingleton* createInstance(sead::Heap* heap);
-    // What the singleton disposer's destructor (0x0014A898) does past its check: the two listeners are destroyed
-    // as members, the instance forgotten.
+    // What the singleton disposer's destructor (0x0014A898) does past its check besides destroying the two
+    // listeners (our destructor's part): the instance forgotten.
     static void deleteSingleton_();
 
     EngineSingleton(sead::Heap* disposerHeap, uint32_t address3ds);   // 0x0014AE80, after the disposer
+    // 0x0014A898: the listeners are destroyed only by the one that is the singleton's disposer (0x0014A8B4); any
+    // other leaves them as they are.
+    ~EngineSingleton() override;
 
     // 0x0014A9B4, the first listener's: the task kept at +0x28, then the render task's detachCalc (slot +0x44, through
     // 0x0049F76C).
@@ -144,8 +147,12 @@ public:
     uint8_t m25 = 0xFE;      // +0x25
     sead::TaskBase* m28 = nullptr;   // +0x28: the current scene's task
     BootLocale locale;       // +0x2C
-    sead::TaskSlot<EngineSingleton> listenerA;   // +0x10B0: told of the first scene's task
-    EngineListener<sead::Delegate<EngineSingleton>> listenerB;   // +0x10EC: registered at the end
+    union {
+        sead::TaskSlot<EngineSingleton> listenerA;   // +0x10B0: told of the first scene's task
+    };
+    union {
+        EngineListener<sead::Delegate<EngineSingleton>> listenerB;   // +0x10EC: registered at the end
+    };
     BackgroundLoadThread* backgroundLoad = nullptr;   // +0x1128
     SaveThread* save = nullptr;                       // +0x112C
     GameCoinThread* gameCoin = nullptr;               // +0x1130

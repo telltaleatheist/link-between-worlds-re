@@ -115,10 +115,47 @@ MAKE_TEXT, ADD_CHILD, ANIM_FRAME = 0x0017A520, 0x004B948C, 0x10   # the frame in
 PLACE_TEXT, FIND_PANE, NEW, SAFE_STRING, TEXT_BOX = 0x00487AFC, 0x005229AC, 0x0010BAB4, 0x006F5988, 0x00405AE0
 BUDGET = 200_000_000
 LONG_TEXT = arm_original.HEAP + 0x10000   # up to 0x40002 bytes, put back after
+LONG_UNITS = arm_original.HEAP + 0x200000   # 'rztext': units past the cap, up to 0x80004 bytes
+LONG_CLASS = arm_original.HEAP + 0x128010   # two classes' long texts, 0x48000 bytes apart
 # The made-up handlers: each stores r0 and r1 where its last word says (ldr ip, [pc, #4]; stm ip, {r0, r1}; bx lr).
 ENTERED, EXITED, NOTES = arm_original.HEAP + 0x6F600, arm_original.HEAP + 0x6F610, arm_original.HEAP + 0x6F620
 STAND_IN = (0xE59FC004, 0xE88C0003, 0xE12FFF1E)
 CAPTURE_CHANGE, GAME_UI = 0x0065EDC8, 0x0070B800
+
+
+def change_made_up(o, stopping, call, machine, words):
+    """The machine at `machine` taken from state words[0] to words[1] by `call` (given words[1]), made up by words[2]: b
+    with no enter handler (n) or one of the test's (e), a with an exit handler of the test's (x), a logger set (l). What
+    the test's handlers noted."""
+    u = o.u32
+    a, b = int(words[0], 16), int(words[1], 16)
+    how = words[2] if len(words) > 2 else ''
+    enter, leave = u(machine + 0x18) + 8 * b, u(machine + 0x20) + 8 * a
+    had_enter, had_exit = o.o.read(enter, 8), o.o.read(leave, 8)
+    for at, note in ((ENTERED, NOTES), (EXITED, NOTES + 8)):
+        o.o.write(at, struct.pack('<4I', *STAND_IN, note))
+    o.o.write(NOTES, bytes(0x10))
+    o.o.write(machine + 4, bytes([a]))
+    o.o.write(CLASS_A, bytes(0x40))
+    o.put(machine + 0x10, CLASS_A if 'l' in how else 0)
+    if 'n' in how:
+        o.o.write(enter, bytes(8))
+    if 'e' in how:
+        o.o.write(enter, struct.pack('<2I', ENTERED, 0))
+    if 'x' in how:
+        o.o.write(leave, struct.pack('<2I', EXITED, 0))
+    stopping(lambda: call(b))
+    if 'n' in how or 'e' in how:
+        o.o.write(enter, had_enter)
+    if 'x' in how:
+        o.o.write(leave, had_exit)
+    owner, notes = u(machine + 0x14), ''
+    entered, exited, given = u(NOTES), u(NOTES + 8), u(NOTES + 12)
+    if exited:   # before the enter handler
+        notes += ';x%d,%d' % (exited == owner, given)
+    if entered:
+        notes += ';e%d' % (entered == owner)
+    return notes
 
 
 class FirstOps:
@@ -171,6 +208,8 @@ class FirstOps:
         o = self.o
         if kind == 3:
             text = at + 0x300   # a copy of its own for each of the two
+            if len(what) >= 0x100:   # too long for the room there
+                text = LONG_CLASS + (0 if at == CLASS_A else 0x48000)
             o.o.write(text, what.encode() + b'\0')
             value = text
         else:
@@ -464,37 +503,9 @@ class FirstOps:
         return '-'
 
     def _change_made_up(self, change, machine, words):
-        """`change` (0x0066777C's copy for `machine`) from state words[0] to words[1], made up by words[2]; then what
-        the test's handlers noted."""
-        o, u = self.o, self.o.u32
-        a, b = int(words[0], 16), int(words[1], 16)
-        how = words[2] if len(words) > 2 else ''
-        enter, leave = u(machine + 0x18) + 8 * b, u(machine + 0x20) + 8 * a
-        had_enter, had_exit = o.o.read(enter, 8), o.o.read(leave, 8)
-        for at, note in ((ENTERED, NOTES), (EXITED, NOTES + 8)):
-            o.o.write(at, struct.pack('<4I', *STAND_IN, note))
-        o.o.write(NOTES, bytes(0x10))
-        o.o.write(machine + 4, bytes([a]))
-        o.o.write(CLASS_A, bytes(0x40))
-        o.put(machine + 0x10, CLASS_A if 'l' in how else 0)
-        if 'n' in how:
-            o.o.write(enter, bytes(8))
-        if 'e' in how:
-            o.o.write(enter, struct.pack('<2I', ENTERED, 0))
-        if 'x' in how:
-            o.o.write(leave, struct.pack('<2I', EXITED, 0))
-        self._stopping(lambda: o.call(change, [machine, b], budget=BUDGET))
-        if 'n' in how or 'e' in how:
-            o.o.write(enter, had_enter)
-        if 'x' in how:
-            o.o.write(leave, had_exit)
-        owner, notes = u(machine + 0x14), ''
-        entered, exited, given = u(NOTES), u(NOTES + 8), u(NOTES + 12)
-        if exited:   # before the enter handler
-            notes += ';x%d,%d' % (exited == owner, given)
-        if entered:
-            notes += ';e%d' % (entered == owner)
-        return notes
+        """change_made_up with `change` (0x0066777C's copy for `machine`)."""
+        o = self.o
+        return change_made_up(o, self._stopping, lambda b: o.call(change, [machine, b], budget=BUDGET), machine, words)
 
     def _effects(self, counts):
         o, u = self.o, self.o.u32
@@ -661,14 +672,14 @@ class FirstOps:
         if kind in ('rzsame', 'rzone'):
             a = self._class(CLASS_A, x(0), words[1])
             c = a if kind == 'rzone' else self._class(CLASS_B, x(2), words[3])
-            return ('%x' % (o.call(SAME, [a, c]) & 0xFF),) + none
+            return ('%x' % (o.call(SAME, [a, c], budget=BUDGET) & 0xFF),) + none
         if kind == 'rzkind':
             c = self._class(CLASS_B, x(0), words[1])
             o.o.write((self.r.fade.made[x(2)] if len(words) > 2 else t) + 0x64, o.o.read(c, 8))
             return ('-',) + none
         if kind == 'rzfind':
             c = self._class(CLASS_A, x(0), words[1])
-            return ('%x' % o.call(FIND, [self.r._tm(), c]),) + none
+            return ('%x' % o.call(FIND, [self.r._tm(), c], budget=BUDGET),) + none
         if kind == 'rzself':
             of = self.r.fade.made[x(0)]
             o.o.write(CLASS_A, o.o.read(of + 0x64, 8))
@@ -722,9 +733,10 @@ class FirstOps:
             return self._window_op(kind[3:], words)
         if kind == 'rztext':
             text = b''.join(struct.pack('<H', int(w, 16) & 0xFFFF) * max(int(w, 16) >> 16, 1) for w in words[1:])
-            o.o.write(TEXT, text + b'\0\0')
             o.o.write(LINK, b'\x5A' * 0x40)
-            o.call(SET_COMMENT if x(0) else SET_NAME, [LINK, TEXT])
+            at = TEXT if len(text) < 0x100 else LONG_UNITS   # one too long for the room there apart
+            o.o.write(at, text + b'\0\0')
+            o.call(SET_COMMENT if x(0) else SET_NAME, [LINK, at], budget=BUDGET)
             return (''.join('%x,' % v for v in o.o.read(LINK, 0x40)),) + none
         if kind == 'rzbox':
             o.o.write(BOX, bytes(0x8C0))

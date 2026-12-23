@@ -138,6 +138,7 @@ RES_VTS = {0x006C7C18: 'n', 0x006D3BC8: 'b', 0x006D3C04: 'c', 0x006F57F0: 'd'}
 SLOTS, SLOT_SIZE, CURRENT, CURRENT_HEAP, ANY, RECORDS = 0x10, 0x328, 0x1FA4, 0x1FA8, 0x1FD0, 0x1FD4
 LOCK_COUNT = 0x1FB4 + 0x10 + 8   # the root's lock: nn::os's critical section's count
 L = arm_original.HEAP + 0x180000   # clear of the other operations' areas
+LONG_TEXTS = arm_original.HEAP + 0x200000   # two texts longer than a text's cap, 0x80000 bytes apart
 STUB_CREATE, STUB_TYPE, STUB_EXIST, STUB_READ = L, L + 0x10, L + 0x20, L + 0x30
 FACTORY, FACTORY_VT, RES_VT, DEV_VT = L + 0x100, L + 0x180, L + 0x200, L + 0x280
 RES, RES_SIZE, NRES = L + 0x1000, 0x100, 8
@@ -350,7 +351,9 @@ class ResLoad:
         return ' '.join(out)
 
     def _string(self, at, text, where):
-        """A SafeString at `at` over `text`, its characters at `where`."""
+        """A SafeString at `at` over `text`, its characters at `where`; a text longer than 0x1000 apart."""
+        if len(text) >= 0x1000:
+            where = LONG_TEXTS + (0x80000 if where == NAME else 0)
         self.orig.o.write(where, text.encode('latin-1') + b'\0')
         self.orig.o.write(at, struct.pack('<2I', SAFE_STRING, where))
 
@@ -778,7 +781,7 @@ class ResLoad:
                     o.o.write(ARG + 8, struct.pack('<2I', SAFE_STRING, PATH))
                 else:
                     self._string(ARG + 8, words[1] if words[1] != '-' else '', NAME)
-                return '%x' % o.call(FIND_INDEX, [ARG, ARG + 8]), [], False
+                return '%x' % o.call(FIND_INDEX, [ARG, ARG + 8], budget=50_000_000), [], False
             if kind == 'lfrom':
                 o.o.write(OUT, struct.pack('<3I', FIXED_256, OUT + 0xC, 0x100))
                 o.o.write(OUT + 0xC, b'Q' * 0xFF + b'\0')
@@ -787,7 +790,7 @@ class ResLoad:
             n, vt = (0x20, FIXED_32) if kind == 'ldrive' else (0x100, FIXED_256)
             o.o.write(OUT, struct.pack('<3I', vt, OUT + 0xC, n))
             o.o.write(OUT + 0xC, b'Q' * (n - 1) + b'\0')
-            got = o.call(GET_DRIVE if kind == 'ldrive' else REMOVE_DRIVE, [OUT, ARG])
+            got = o.call(GET_DRIVE if kind == 'ldrive' else REMOVE_DRIVE, [OUT, ARG], budget=50_000_000)
             return '%x|%s' % (got if kind == 'ldrive' else 0, o.o.read(OUT + 0xC, n).hex()), [], False
         if kind == 'rq':
             o.rom.op(words)
@@ -810,7 +813,7 @@ class ResLoad:
                                            FACTORY if fac == 's' else 0, device, 0x77))
             o.o.write(ARG + 0x34, bytes([b34, b35, 0xF, b37, b38]))
             self.log = []
-            got = self._watched(lambda: o.call(LOAD, [root, ARG]))
+            got = self._watched(lambda: o.call(LOAD, [root, ARG], budget=50_000_000))
             return self._answer(self._res(got), got), [], False
         if kind == 'lfind':
             self._string(ARG, words[0], NAME)

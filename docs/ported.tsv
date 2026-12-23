@@ -2927,7 +2927,7 @@ address	status	ported_where	reaching_tests	story	note
 005EDD90	full	src/game/sead/controller_mgr.cpp kInvalidPointer, kInvalidPointerS32	startup_input_prepare	ALBW-147	the static initializer, as the constants it stores; checked through the controller it fills
 006887A8	full	src/game/sead/controller_mgr.cpp sead::createControllerMgr	startup_input_prepare	ALBW-147	
 0014A834	full	src/game/app/engine_singleton.cpp albw::EngineSingleton::createInstance	startup_boot	ALBW-136	
-0014A898	full	src/game/app/engine_singleton.cpp albw::EngineSingleton::deleteSingleton_ (the deleting destructor)	startup_boot	ALBW-136	the older singleton destroyed while the instance is another is not run
+0014A898	full	src/game/app/engine_singleton.cpp albw::EngineSingleton::~EngineSingleton and deleteSingleton_ (the deleting destructor)	startup_boot	ALBW-136	the listeners are destroyed only by the disposer; an older singleton destroyed while the instance is another leaves them
 0014A9B4	full	src/game/app/engine_singleton.cpp albw::EngineSingleton::setM28	startup_boot	ALBW-136	the word kept at +0x28 is read by nothing here, so a wrong store is not seen
 0014AE80	full	src/game/app/engine_singleton.cpp albw::EngineSingleton::EngineSingleton	startup_boot	ALBW-136	
 001E06D0	full	src/game/app/resource_root.cpp albw::ResourceRoot::makeBootRecord	startup_boot	ALBW-136	the file-exists answer true goes through 0x0048C590, not ported, and the record's name copy and slot writes after the loader are not run

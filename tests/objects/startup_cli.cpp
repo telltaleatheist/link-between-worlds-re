@@ -58,6 +58,7 @@
 #include "game/demo/demo.h"
 #include "game/app/engine_singleton.h"
 #include "gfx_image.h"
+#include "made_up_change.h"
 #include "gpumem_state.h"
 #include "sound_image.h"
 #include "audioprep_image.h"
@@ -836,7 +837,8 @@ std::string sceneSoundAfter() {
 // The ops on the sound at a scene change and the buttons' sounds (startup_soundcmd.py's SCENE_OPS).
 bool sceneSoundOp(const std::string& op, const std::string& text, std::string& answer, std::string& blocks) {
     static const char* const kOps[] = {"snext", "slevels", "slevel", "sstart", "schange", "sm1st", "sinfo3", "sbutton",
-                                       "spstop", "sobjs", "sering", "slcount", "srstart"};
+                                       "spstop", "sobjs", "sering", "slcount", "srstart", "shas", "sfmt", "smto", "sguard",
+                                       "schk", "sfind"};
     if (std::find(std::begin(kOps), std::end(kOps), op) == std::end(kOps))
         return false;
     namespace snd = albw::sound;
@@ -844,6 +846,66 @@ bool sceneSoundOp(const std::string& op, const std::string& text, std::string& a
     std::stringstream in(text);
     std::string skip, name;
     in >> skip;
+    if (op == "sguard")
+        return true;
+    if (op == "schk") {   // 0x00584B1C with the actor of slot k
+        uint32_t k = 0;
+        in >> std::hex >> k;
+        answer = albw::Object0070B728::sInstance->checkActor(gSlots.at(k)) ? "1" : "0";
+        return true;
+    }
+    if (op == "sfind") {   // 0x0052FCA4 from d slots past the first
+        int d = 0;
+        in >> d;
+        albw::Actor** const found = gWorld.findIf(gWorld.begin + d, albw::ActorKindIs(0));
+        answer = std::to_string(found - gWorld.begin);
+        return true;
+    }
+    if (op == "shas") {   // 0x005471AC asked for the name, '-' for none
+        in >> name;
+        const std::string asked = name == "-" ? "" : musicName(name);
+        answer = sys->soundLabelHas(sead::SafeString(asked.c_str())) ? "1" : "0";
+        return true;
+    }
+    if (op == "sfmt") {   // 0x004994B0 ('p') or 0x0049940C ('a') on a string holding n letters, the text its format
+        std::string kind, format;
+        uint32_t size = 0, held = 0;
+        in >> kind >> std::hex >> size >> held >> format;
+        std::vector<char> chars(size, 0);
+        std::memset(chars.data(), 'q', held);
+        sead::FixedSafeString<2> own;
+        sead::BufferedSafeString out(own);
+        out.buffer = chars.data();
+        out.size = int32_t(size);
+        int32_t got = 0;
+        if (kind == "a")
+            got = out.appendWithFormat(format.c_str());
+        else
+            out.format(format.c_str());
+        const std::string made(chars.data(), strnlen(chars.data(), size));
+        answer = hex(uint32_t(got)) + "," + hex(uint32_t(made.size())) + "," +
+                 made.substr(made.size() > 40 ? made.size() - 40 : 0);
+        return true;
+    }
+    if (op == "smto") {   // a change of state made up (made_up_change.h) on one of the sound's machines
+        unsigned m = 0, a = 0, b = 0;
+        std::string how;
+        in >> m >> std::hex >> a >> b >> how;
+        auto change = [&](auto& machine, const std::function<void()>& call) {
+            objtest::first_ops::changeMadeUp(machine, int8_t(a), int8_t(b), how, call);
+            answer = hex(machine.count) + "," + hex(uint8_t(machine.current)) + "," + hex(uint8_t(machine.previous)) +
+                     objtest::first_ops::gNotes;
+        };
+        if (m == 1)
+            change(sys->machine1->state, {});
+        else if (m == 2)
+            change(sys->machine2->state, {});
+        else if (m == 3)
+            change(sys->machine2->machines.at(0)->state, {});
+        else
+            change(gCredX.state, [] { gCredX.leaveState3(); });
+        return true;
+    }
     if (op == "sbutton")
         in >> name;
     std::vector<uint32_t> w;

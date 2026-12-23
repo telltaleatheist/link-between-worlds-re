@@ -2556,7 +2556,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0014A814	28	honest	src/work7/gpt15/variants/0014A814/v0.cpp	unknown	no evidence	src/game/app/engine_singleton.cpp albw::EngineSingleton::setSecondDisplayMode	startup_first_scene_slots,startup_first_scene_start		layout		
 0014A830	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_2		free		
 0014A834	100	honest	src/work7/ds1/func_0014A834.cpp	unknown	no evidence	src/game/app/engine_singleton.cpp albw::EngineSingleton::createInstance	startup_boot		layout		
-0014A898	232	honest	src/work8/lead/matched_1020/0014A898.cpp	unknown	no evidence	src/game/app/engine_singleton.cpp albw::EngineSingleton::deleteSingleton_ (the deleting destructor)	startup_boot		layout		
+0014A898	232	honest	src/work8/lead/matched_1020/0014A898.cpp	unknown	no evidence	src/game/app/engine_singleton.cpp albw::EngineSingleton::~EngineSingleton and deleteSingleton_ (the deleting destructor)	startup_boot		layout		
 0014A980	12	honest	src/work5/templater/gen/func_0014A980.cpp	unknown	no evidence	src/game/app/engine_singleton.cpp albw::EngineSingleton::setM18B	startup_first_scene_slots,startup_first_scene_start		layout		
 0014A98C	12	honest	src/work5/templater/gen/func_0014A98C.cpp	unknown	no evidence	src/work5/templater/gen/func_0014A98C.cpp (upstream source, built natively)	upstream_unknown_2		free		
 0014A998	28	honest	src/work7/gpt15/variants/0014A998/v6.cpp	unknown	no evidence				layout		

@@ -115,6 +115,13 @@ of startup_run.py, after main has made the sound system:
   'sm3l k p c'     third machine k's 0x002589F8 with the position p and c; the words and the calls
   'sm1x a'         the first machine's dungeon, field or special-place handler at a (one of M1_FUNCTIONS) called; the
                    words and the calls
+  'smto m a b [how]' made up: the first, second or third machine (m 1 to 3, the third's first) or the credits object's
+                   (4, from state 3 to 4, after 'scred 3 1') from state a to b, as 'rzto' makes a change up
+  'sguard'         BardSong's static marked made on the original's side (ours marks its own)
+  'schk k'         0x00584B1C on the object at 0x0070B728 with the actor of 'sactor' k
+  'sfind d'        0x0052FCA4 from d slots past the actors' first: the slot found, counted from the first
+  'shas name'      0x005471AC asked for the name ('-' for none); 'sfmt p|a size n text': 0x004994B0 or 0x0049940C on
+                   a string of that room holding n letters, with the text as its format
   'slink14 v'      Link's object (made by 'slink') given a +0x14 whose halfword +0x42 is v ('slink14 ffffffff': none)
   'smap1 p [k f c g...]'
                    the object at 0x0070C8E0 made with every flag clear: with no +0x40 (p 0), its +0x40 kind 0x3F with
@@ -194,6 +201,7 @@ answered as 'ssnd' sets it, a new sound in the handle when it holds; a handle al
 import struct
 
 import arm_original
+import startup_first
 import startup_sound_end
 import startup_sound_frame
 
@@ -227,7 +235,7 @@ OPS = ('saudion', 'ssysn', 'senter', 'sactors', 'scmd', 'smove', 'sm3', 'sm3h', 
        'ssysw', 'sm3x', 'sm3l', 'sm1x', 'slink14', 'smap1', 'smapb', 'sflagset', 'sflagof', 'srec', 'sentv', 'ssp30', 'sapos',
        'sobj', 'srecw', 'sebyte', 'sehold', 'sebegin', 'sring1', 'segive', 'setake', 'sostart', 'sostop', 'sopause',
        'sounpause', 'sostate', 'sogone', 'socount', 'soget', 'soback', 'sasnd', 'srtake', 'srdrop', 'srcmd', 'sgmark', 'snext', 'slevels', 'slevel', 'sstart', 'schange',
-       'sm1st', 'sinfo3', 'sbutton', 'spstop', 'sobjs', 'sering', 'slcount', 'srstart') + startup_sound_frame.OPS + startup_sound_end.OPS
+       'sm1st', 'sinfo3', 'sbutton', 'spstop', 'sobjs', 'sering', 'slcount', 'srstart', 'shas', 'sfmt', 'smto', 'sguard', 'schk', 'sfind') + startup_sound_frame.OPS + startup_sound_end.OPS
 INFO, USER_PARAM = 0x00569710, 0x00569884   # the archive's sound info and user parameter (startup_soundprep's ARCHIVE)
 USER_WORD = 0x005699DC                      # the archive's word for a sound (0x00588194 asks with 1)
 HOLD, SET_D8, SET_DC, TRACK2C, TRACK2D = 0x00409100, 0x0040D5EC, 0x0040E1B0, 0x0040EBA8, 0x0040EE34
@@ -239,6 +247,10 @@ ENTRY_SIZE, GROUP_SIZE, OBJECT_SIZE = 0x138, 0x30, 0x50   # the pools' slots: +0
 OUT = AT + 0x480                                          # 'sostart': the answer word
 VTABLE = AT + 0x4C0
 LABEL_TEXT = AT + 0x500
+LONG_NAME = arm_original.HEAP + 0x170000               # a name, or a string of the test's, up to 0x50000 bytes
+BARD_GUARD, CHECK_ACTOR, FIND_IF = 0x00725B44, 0x00584B1C, 0x0052FCA4
+LABEL_HAS, FORMAT, APPEND, BUFFERED_VTABLE = 0x005471AC, 0x004994B0, 0x0049940C, 0x006F6BB8
+LONG_LABEL = arm_original.HEAP + 0x128010             # a label too long for the room there, up to 0x50000 bytes
 SOUNDS, SOUND_SIZE, MAX_SOUNDS = AT + 0x600, 0xB0, 24
 SAVE, LINK, LINK_PART, DEMO = AT + 0x1680, AT + 0x1750, AT + 0x1780, AT + 0x1790
 NAME_TEXT, NAME2 = AT + 0x17A0, AT + 0x17F0   # 'sm2q': the name's text and a sead::SafeString over it
@@ -281,6 +293,7 @@ INFOS = M3F + 0x100                           # the actors' +0x2D0 objects, 0x10
 ACTORS, ACTOR_SIZE = M3F + 0x2000, 0x410   # read to +0x407 (0x001507D8)
 LINK_1C, LINK_2C = M3F + 0x1A00, M3F + 0x1A10   # 'slinkh', 'slinkc'
 CRED_Y, CRED_X, CRED_TABLES = M3F + 0x1A20, M3F + 0x1B20, M3F + 0x1D00   # 'scred': the scene's +0x14 and its +0xF4
+CRED_NAMES = M3F + 0x1E00   # the names a logger reads
 WORLD_PTR = 0x00706E20
 SLOT_YES, SLOT_NO, SLOT_SAVE = 10, 11, 12
 M3_FUNCTIONS = (0x00257A68, 0x0025808C, 0x002587A8, 0x002583E4, 0x0025915C, 0x002585A0, 0x0025862C, 0x00258890,
@@ -719,7 +732,7 @@ class SoundCommands:
         if not o.reg(0):
             return
         o.calls.append('lb:%x,%x' % (o.reg(0), o.reg(1)))
-        o.ret(LABEL_TEXT if self.label is not None else 0)
+        o.ret(self.label_at if self.label is not None else 0)
         o.uc.reg_write(o.A.UC_ARM_REG_PC, o.uc.reg_read(o.A.UC_ARM_REG_LR))
 
     def _stop(self, at):
@@ -940,9 +953,59 @@ class SoundCommands:
         if kind == 'slab':
             self.label = None if args[0] == '-' else self.name(args[0])
             if self.label is not None:
-                o.o.write(LABEL_TEXT, self.label.encode() + b'\0')
+                self.label_at = LABEL_TEXT if len(self.label) < 0x100 else LONG_LABEL
+                o.o.write(self.label_at, self.label.encode() + b'\0')
             self._library()
             return '-', [], False
+        if kind == 'smto':
+            self._library_all()
+            m, ms = int(args[0]), None
+            if m == 1:
+                machine = o.u32(s + 0x50)
+                call = lambda b: o.call(0x0010BB50, [machine, b])
+            elif m == 2:
+                machine = self.machines()[1] + 0xC4
+                call = lambda b: o.call(0x0010BC94, [machine, b])
+            elif m == 3:
+                machine = self.machines()[0][0] + 0x14
+                call = lambda b: o.call(0x0010CF7C, [machine, b])
+            else:   # the credits object's machine, changed by its own function (to state 4 from 3)
+                machine = CRED_X + 0x10
+                call = lambda b: o.call(0x0031D8CC, [CRED_X])
+                if 'l' in ''.join(args[3:4]):   # a logger reads the state's name
+                    o.put(machine + 8, 8 if 'n' in args[3] else 1)   # past four names, or not
+                    o.put(machine + 0xC, CRED_NAMES)
+                    for at in (CRED_NAMES, CRED_NAMES + 0x90):   # the first name, or the one past them
+                        o.o.write(at, struct.pack('<II', SAFE_STRING_VTABLE, at + 8) + b'x\0')
+            notes = startup_first.change_made_up(o, lambda f: f(), call, machine, args[1:])
+            return '%x,%x,%x' % (o.u32(machine), o.u8(machine + 4), o.u8(machine + 5)) + notes, [], False
+        if kind == 'sguard':   # BardSong's static already made: bit 0 of its guard set (ours keeps its own)
+            o.put(BARD_GUARD, 1)
+            return '-', [], False
+        if kind == 'schk':
+            self._library_all()
+            return '%x' % (o.call(CHECK_ACTOR, [o.u32(SAVE_PTR), ACTORS + ACTOR_SIZE * int(args[0], 16)]) & 0xFF), [], False
+        if kind == 'sfind':
+            begin = o.u32(WORLD + 0x3DBC0)
+            pred = OUT + 0x20
+            o.o.write(pred, struct.pack('<2I', 0, 0))
+            got = o.call(FIND_IF, [WORLD + 0x3DBBC, (begin + 4 * int(args[0])) & 0xFFFFFFFF, pred])
+            return '%d' % ((got - begin) // 4), [], False
+        if kind == 'shas':
+            self._library_all()
+            text = '' if args[0] == '-' else self.name(args[0])
+            o.o.write(LONG_NAME, text.encode() + b'\0')
+            o.o.write(NAME2, struct.pack('<II', SAFE_STRING_VTABLE, LONG_NAME))
+            return '%x' % (o.call(LABEL_HAS, [s, NAME2], budget=50_000_000) & 0xFF), [], False
+        if kind == 'sfmt':
+            size, n = int(args[1], 16), int(args[2], 16)
+            o.o.write(LONG_NAME, b'q' * n + bytes(size - n))
+            o.o.write(NAME2, struct.pack('<III', BUFFERED_VTABLE, LONG_NAME, size))
+            o.o.write(NAME_TEXT, args[3].encode() + b'\0')
+            got = o.call(FORMAT if args[0] == 'p' else APPEND, [NAME2, NAME_TEXT], budget=50_000_000)
+            text = o.o.read(LONG_NAME, size).split(b'\0')[0]
+            tail = text[-40:].decode('latin-1')
+            return '%x,%x,%s' % (got if args[0] == 'a' else 0, len(text), tail), [], False
         if kind == 'sm2s':
             self._library_all()
             o.o.write(NAME_TEXT, self.name(args[0]).encode() + b'\0')
