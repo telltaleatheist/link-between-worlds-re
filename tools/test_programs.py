@@ -34,6 +34,7 @@ FOLDERS = ('differential', 'objects', 'leaf', 'upstream', 'link', 'arith')   # t
 CALLS = {
     'test_menus.exe': lambda m: [(p,) for p in m.PROGRAMS],
     'test_renderer.exe': lambda m: [(p,) for p in m.PROGRAMS],
+    'test_record._exe': lambda m: [lambda _: m._recorder(), lambda _: m._told()],
     'test_datapath._build': lambda m: [m._finder, m._clean],   # the tests that give it its arguments
     'test_coff_rename.build': None,   # an object of the test's own text
 }

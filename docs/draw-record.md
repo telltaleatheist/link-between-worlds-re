@@ -213,11 +213,13 @@ It is the only code that knows both. What it takes from the record:
 | a register that was set and a setting that wasn't, or the other way round | `State::known`, `known_rows` |
 | addresses of vertices, indices, textures and screens | the same addresses |
 | tables of the lights and the fog | `State::light_table`, `fog_table`: values and steps apart |
-| the shader's code | `Recorder::program_name` |
+| the shader's start and outputs | `Shader`: the same one told has to be the same each time. Which one it is isn't in the words |
 
 The reader is `tests/gfx/words_check.h`. The library's builders and the fixed lists are compared this way on made-up settings
 (`tests/gfx/told_tests.cpp`), one after another on the same registers, so what one leaves alone has to stay in the record too. A register that was
-written with nothing told about it is a failure, unless the reader lists it as left out or as following from the shader.
+written with nothing told about it is a failure, unless the reader lists it as left out or as following from the shader. So is a register, or a
+setting told, that the reader doesn't know at all, whatever its value. `record_told_caught` is the reader's own test: each setting left out, left
+over from the one before, and each of its numbers changed, one thing at a time, has to be seen.
 
 What a draw came from isn't in the words. The tests of the functions that say it check it with expectations written by hand.
 

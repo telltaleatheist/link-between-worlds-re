@@ -64,7 +64,7 @@ def _each(c):
 
         ok = fresh({'src/b.cpp': 'int b = 1;  // fine\n'})
         code, v, out = check(repo, ok, base, extra=[])
-        c.check(code == 0 and set(v.values()) == {'pass'} and len(v) == 16, 'a clean commit passes every check: %s' % v)
+        c.check(code == 0 and set(v.values()) == {'pass'} and len(v) == 17, 'a clean commit passes every check: %s' % v)
         c.check('all 2 tests passed' in out, 'the ledger line counts the passes')
 
         # fast-forward: two commits, and a commit not on the base
@@ -329,6 +329,33 @@ def _sources(c):
         v, out = verdict('add_library(x src/a.cpp src/b.cpp )\n', {'src/b.cpp': 'why'})
         c.check(v == 'look' and 'src/b.cpp: in CMakeLists.txt' in out, 'a reason no longer needed is a look: %s' % out)
     c.check(all(merge_check.OUTSIDE_PROGRAMS.values()), 'every file on the tool\'s list has a reason')
+
+
+@test('merge_check_tests_apart', sources=SRC)
+def _tests_apart(c):
+    """A program with a test's code in it fails (ALBW-397)."""
+    with tempfile.TemporaryDirectory() as repo:
+        git(repo, 'init', '-q', '-b', 'main')
+        good = ('add_library(core src/a.cpp)   # its tests are in tests/a\nadd_executable(core_tests EXCLUDE_FROM_ALL tests/a.cpp)\n'
+                'target_include_directories(core_tests PRIVATE tests/objects)\ntarget_link_libraries(core_tests PRIVATE core)\n'
+                'file(GLOB ops CONFIGURE_DEPENDS tests/objects/*_ops.cpp)\nadd_executable(more_tests EXCLUDE_FROM_ALL ${ops})\n')
+        files = {'src/a.cpp': '#include "tests.h"\n#include "latests/b.h"\n// #include "../tests/a.h"\n', 'tests/a.h': 'int a;\n', 'CMakeLists.txt': good}
+
+        def verdict(changed):
+            sha = commit(repo, dict(files, **changed))
+            return report(merge_check.check_tests_apart, merge_check.Git(repo), sha, merge_check.GAME)
+        v, out = verdict({})
+        c.check(v == 'pass', "the tests' own targets, a comment and names that only look like it pass: %s" % out)
+        for text in ('#include "../tests/a.h"\n', '  #  include <tests/a.h>\n', '#include "../../tests/gfx/words_check.h"\n'):
+            v, out = verdict({'src/a.cpp': '\n' + text})
+            c.check(v == 'fail' and 'src/a.cpp:2:' in out, 'an include of a file of tests/ fails, naming its line: %s' % out)
+        for name, line in (('a source', 'add_executable(game src/a.cpp tests/a.cpp)'), ('a source added later', 'target_sources(core PRIVATE\n  tests/a.cpp)'),
+                           ('a folder', 'target_include_directories(core PUBLIC tests)'), ('a quoted folder', 'target_include_directories(core PUBLIC "${CMAKE_SOURCE_DIR}/tests")'),
+                           ('a folder for all', 'include_directories(tests/objects)'), ('a list of files', 'add_library(game ${ops})'),
+                           ('a list set by hand', 'set(more src/a.cpp tests/a.cpp)\nadd_library(game ${more})'),
+                           ("a tests' target linked", 'target_link_libraries(core PRIVATE core_tests)'), ('a whole folder', 'add_subdirectory(tests)')):
+            v, out = verdict({'CMakeLists.txt': good + line + '\n'})
+            c.check(v == 'fail' and 'CMakeLists.txt: ' in out, '%s of tests/ in a program fails: %s' % (name, out))
 
 
 @test('merge_check_programs', sources=SRC)

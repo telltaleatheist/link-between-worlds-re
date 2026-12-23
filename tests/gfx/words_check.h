@@ -4,13 +4,16 @@
 #define ALBW_TESTS_GFX_WORDS_CHECK_H
 
 #include <algorithm>
+#include <bitset>
 #include <cstdarg>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <functional>
 #include <iterator>
+#include <map>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -102,6 +105,7 @@ private:
             say("told indices at %08X, the words have %08X", d.indices, base() + (reg[0x227] & 0x0FFFFFFF));
     }
 
+    uint32_t reg(uint32_t r) const { return now_->reg[r] & now_->known[r]; }
     uint32_t base() const { return (now_->reg[0x200] & 0x1FFFFFFE) << 3; }
 
     void compareInputs(const albw_gfx::record::State& s) {
@@ -179,10 +183,14 @@ private:
         using namespace albw_gfx::record;
         using S = State;
         std::fill(std::begin(mapped_), std::end(mapped_), 0);
+        compared_.reset();
         const auto bits = [](float f) { uint32_t u; std::memcpy(&u, &f, 4); return u; };
         const auto f24 = [&](float f) { return albw::viewport_f24(bits(f)); };
         const auto rgba = [](const albw_gfx::Rgba& c) { return uint32_t(c.r) | uint32_t(c.g) << 8 | uint32_t(c.b) << 16 | uint32_t(c.a) << 24; };
-        const auto part = [&](const char* name, uint32_t reg, uint32_t mask, int known, uint32_t value) { field(name, reg, mask, s.known[size_t(known)], value); };
+        const auto part = [&](const char* name, uint32_t reg, uint32_t mask, int known, uint32_t value) {
+            compared_.set(size_t(known));
+            field(name, reg, mask, s.known[size_t(known)], value);
+        };
 
         part("cull", 0x40, 3, S::kCull, uint32_t(s.cull));
         part("depth scale", 0x4D, 0xFFFFFF, S::kDepthScale, f24(s.depth_scale.scale));
@@ -246,6 +254,8 @@ private:
                  uint32_t(t.linear_up) << 1 | uint32_t(t.linear_down) << 2 | uint32_t(t.t) << 8 | uint32_t(t.s) << 12 |
                      uint32_t(t.mips == TextureSampling::LinearMip) << 24 | (off ? 5 : uint32_t(t.kind)) << 28);
             part("texture's format, with its sampling", r + 2, 0x30, S::kTextureFormat + u, s.format[u].format == albw_gfx::TexFormat::ETC1 ? 0x20 : 0);
+            if (u && t.kind != TextureSampling::Flat)
+                say("texture %d: told kind %d, and it can only be flat", u, int(t.kind));
             if (u == 0)
                 part("shadow's texture", r + 2, 0x100000, S::kTextureSampling, uint32_t(t.kind == TextureSampling::Shadow || t.kind == TextureSampling::ShadowCube) << 20);
             part("texture's levels", r + 3, 0x0F0F1FFF, S::kTextureLevels + u, (uint32_t(int32_t(s.levels[u].bias * 256.0f)) & 0x1FFF) |
@@ -275,6 +285,7 @@ private:
         for (const uint32_t r : {0x11Eu, 0x6Eu})
             part("screen's size", r, 0x003FF7FF, S::kTargetSize, s.target_size.width | uint32_t(s.target_size.height - 1) << 12);
 
+        part("first vertex", 0x22A, 0xFFFFFFFF, S::kFirstVertex, s.first_vertex.number);
         part("shape", 0x25E, 0x300, S::kShape, uint32_t(s.shape) << 8);
         compareInputs(s);
         for (int stage = 0; stage < 2; ++stage) {
@@ -290,10 +301,32 @@ private:
         const bool shader = now_->known[0x2BA] != 0;
         if (shader != s.known[S::kShader])
             say(shader ? "a shader is set, and no one told" : "a shader was told, and none is set");
+        else if (shader) {   // which one isn't in the words, but the same one told is the same start and outputs each time
+            std::vector<uint32_t> follows = {reg(0x2BA), s.shader.geometry < 0 ? 0 : reg(0x28A)};
+            for (uint32_t r = 0x4F; r <= 0x56; ++r)
+                follows.push_back(reg(r));
+            const auto before = shaders_.try_emplace({s.shader.program, s.shader.vertex, s.shader.geometry}, follows).first;
+            if (before->second != follows)
+                say("shader %u, %u: told, and the words have another than when it was told before", s.shader.program, s.shader.vertex);
+        }
 
-        for (uint32_t r = 0; r < Registers::kCount; ++r)
-            if (const uint32_t rest = now_->reg[r] & now_->known[r] & ~mapped_[r] & ~leftOut(r))
+        for (uint32_t r = 0; r < Registers::kCount; ++r) {
+            const uint32_t handled = mapped_[r] | leftOut(r), always = everywhere(r);
+            if (now_->known[r] && !handled)
+                say("register %03X is written with %08X, and this reader doesn't know it", r, now_->reg[r]);
+            else if (const uint32_t rest = now_->reg[r] & now_->known[r] & ~handled)
                 say("register %03X has %08X that no one told of", r, rest);
+            if (now_->known[r] & always & ~now_->reg[r])
+                say("register %03X has %08X, without the %08X every list has", r, now_->reg[r], always);
+        }
+        // The inputs and the shader are compared above. The view is in no word.
+        for (const int k : {int(S::kView), int(S::kShader)})
+            compared_.set(size_t(k));
+        for (size_t k = 0; k < 12; ++k)
+            compared_.set(S::kInput + k).set(S::kInputValue + k);
+        for (size_t k = 0; k < S::kParts; ++k)
+            if (s.known[k] && !compared_[k])
+                say("setting %zu of State::Part was told, and this reader doesn't know it", k);
     }
 
     void write(uint32_t reg, uint32_t value, uint32_t bytes) {
@@ -363,9 +396,6 @@ private:
         case 0x80: return 0x00011000;                    // textures looked up at all, and their cache emptied
         case 0x83: case 0x93: case 0x9B: return 1;       // no meaning known
         case 0x6D: case 0x40: return 0;
-        case 0x100: return 0x00E40000;                   // the same in every list
-        case 0x11E: case 0x6E: return 0x01000000;        // the same in every list
-        case 0x280: case 0x2B0: return 0x7FFF0000;       // the same in every list
         case 0x25E: return 0x0100000F;                   // how many outputs the shader has; the strip's start
         // The rest of what goes with a shader and follows from it: its code, where it starts, its outputs and what they are.
         case 0x4F: case 0x50: case 0x51: case 0x52: case 0x53: case 0x54: case 0x55: case 0x56: case 0x64: case 0x6F: case 0x229: case 0x244:
@@ -373,8 +403,12 @@ private:
         case 0x2BD: case 0x28F: case 0x2BF:
             return 0xFFFFFFFF;
         default:
-            return (r >= 0x200 && r <= 0x226) || (r >= 0x232 && r <= 0x235) || (r >= 0x290 && r <= 0x2A9) || (r >= 0x2C0 && r <= 0x2DD) ? 0xFFFFFFFF : 0;
+            return (r >= 0x200 && r <= 0x226) || (r >= 0x232 && r <= 0x235) || (r >= 0x290 && r <= 0x2A9) || (r >= 0x2C0 && r <= 0x2DD) ? 0xFFFFFFFF : everywhere(r);
         }
+    }
+    // Bits with no setting of their own that are on in every list.
+    static uint32_t everywhere(uint32_t r) {
+        return r == 0x100 ? 0x00E40000 : r == 0x11E || r == 0x6E ? 0x01000000 : r == 0x280 || r == 0x2B0 ? 0x7FFF0000 : 0;
     }
 
     void field(const char* name, uint32_t reg, uint32_t mask, bool told, uint32_t value) {
@@ -408,12 +442,14 @@ private:
 
     Registers registers_;
     std::vector<Registers> draws_;   // at each draw
+    std::map<std::tuple<uint32_t, int, int>, std::vector<uint32_t>> shaders_;   // told so far (program, vertex, geometry), and what follows from each
     const Registers* now_ = &registers_;
     bool drawnByIndex_ = false;
     std::vector<uint32_t> gathered_;   // of the row being written, whose number is next_
     uint32_t next_ = 0;
     bool wide_ = false;
     uint32_t mapped_[Registers::kCount] = {};
+    std::bitset<albw_gfx::record::State::kParts> compared_;
     std::string at_;
     std::vector<std::string> said_;
 };

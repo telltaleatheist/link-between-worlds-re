@@ -1,13 +1,18 @@
 // What the game's builders of GPU lists tell our renderer, against the words they write (docs/draw-record.md): each is run on made-up settings,
 // its words read into registers, and every register compared with the state the record comes to (words_check.h). That the words are the
 // original's is the differential tests' (render_pica_commands and the like). Only settings the 3DS has are made up: with others the words run
-// into one another. `told_tests <name>` runs one; prints a line per failed check and "N checks, M failed".
+// into one another. "caught" is the reader's own test: the same with one thing told wrongly at a time. `told_tests <name>` runs one; prints a line per failed check and "N checks, M failed".
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <functional>
 #include <map>
+#include <memory>
 #include <random>
+#include <set>
+#include <tuple>
+#include <type_traits>
+#include <variant>
 
 #include "../../src/game/graphics/display.h"
 #include "../../src/game/graphics/state_commands.h"
@@ -34,20 +39,203 @@ static float number() {
     return below(3) ? kSome[below(10)] : (float(below(20001)) - 10000.0f) / 997.0f;
 }
 
+template <typename... F>
+struct Each : F... { using F::operator()...; };
+template <typename... F>
+Each(F...) -> Each<F...>;
+
+// Every number of what is told, one after another.
+template <typename F>
+static void numbers(Setting& s, F f) {
+    const auto place = [&](uint32_t& address) { f(address, 8u); };   // the words leave out an address's last 3 bits
+    std::visit(Each{
+        [&](ShadowOutput& v) { f(v.on); }, [&](BlendColor& v) { f(v.value.r); f(v.value.g); f(v.value.b); f(v.value.a); },
+        [&](BlendRule& v) { f(v.color); f(v.alpha); f(v.source_color); f(v.target_color); f(v.source_alpha); f(v.target_alpha); },
+        [&](AlphaTest& v) { f(v.on); f(v.pass); }, [&](AlphaReference& v) { f(v.value); }, [&](StencilTest& v) { f(v.on); f(v.pass); },
+        [&](StencilValues& v) { f(v.reference); f(v.read_mask); f(v.write_mask); }, [&](StencilOps& v) { f(v.fail); f(v.depth_fail); f(v.both_pass); },
+        [&](DepthTest& v) { f(v.on); f(v.pass); f(v.write_depth); for (bool& c : v.write_color) f(c); },
+        [&](ReadColor& v) { f(v.on); }, [&](WriteColor& v) { f(v.on); }, [&](ReadDepth& v) { f(v.depth); f(v.stencil); },
+        [&](WriteDepth& v) { f(v.depth); f(v.stencil); }, [&](DepthScale& v) { f(v.scale); f(v.by_w); }, [&](DepthOffset& v) { f(v.offset); },
+        [&](ShadowFade& v) { f(v.scale); f(v.offset); }, [&](ShadowLookup& v) { f(v.bias); f(v.perspective); },
+        [&](ColorBuffer& v) { place(v.address); f(v.format); }, [&](DepthBuffer& v) { place(v.address); f(v.bits, uint8_t(8)); f(v.stencil); },
+        [&](TargetSize& v) { f(v.width); f(v.height); }, [&](Viewport& v) { f(v.x); f(v.y); f(v.width); f(v.height); },
+        [&](Scissor& v) { f(v.mode); f(v.left); f(v.bottom); f(v.right); f(v.top); },
+        [&](CombinerSources& v) { for (uint8_t& c : v.color) f(c); for (uint8_t& a : v.alpha) f(a); },
+        [&](CombinerMath& v) {
+            for (uint8_t& c : v.color_operand) f(c);
+            for (uint8_t& a : v.alpha_operand) f(a);
+            f(v.color_op); f(v.alpha_op); f(v.color_scale); f(v.alpha_scale);
+        },
+        [&](CombinerConstant& v) { f(v.value.r); f(v.value.g); f(v.value.b); f(v.value.a); }, [&](CombinerBuffer& v) { f(v.color_from); f(v.alpha_from); },
+        [&](CombinerBufferColor& v) { f(v.value.r); f(v.value.g); f(v.value.b); f(v.value.a); },
+        [&](TextureUse& v) { for (bool& o : v.on) f(o); f(v.third_takes_second_place); },
+        [&](TextureImage& v) { for (int i = 0; i < (v.unit ? 1 : 6); ++i) place(v.address[i]); }, [&](TextureSize& v) { f(v.width); f(v.height); },
+        [&](TextureFormat& v) { f(v.format); }, [&](TextureSampling& v) { f(v.kind); f(v.s); f(v.t); f(v.linear_up); f(v.linear_down); f(v.mips); },
+        [&](TextureLevels& v) { f(v.bias); f(v.first); f(v.last); }, [&](TextureBorder& v) { f(v.color.r); f(v.color.g); f(v.color.b); f(v.color.a); },
+        [&](LightingOn& v) { f(v.on); }, [&](LightCount& v) { f(v.count, uint8_t(2)); }, [&](FogOn& v) { f(v.on); }, [&](FogDirection& v) { f(v.far_first); },
+        [&](FogColor& v) { f(v.color.r); f(v.color.g); f(v.color.b); }, [&](Rows& v) { f(v.first); for (float& n : v.rows.at(0).v) f(n); },
+        [&](Switches& v) { f(v.on); }, [&](Loop& v) { f(v.times); f(v.start); f(v.step); },
+        [&](Inputs& v) {   // of the first that is read from the vertices
+            const auto i = std::find_if(v.input.begin(), v.input.end(), [](const Input& in) { return in.from == Input::Array; });
+            if (i != v.input.end()) { f(i->from); f(i->type); f(i->count); f(i->address); f(i->stride); }
+        },
+        [&](InputValue& v) { for (float& n : v.value.v) f(n); },
+        [&](auto& v) {   // one number; and those with none that the words have
+            if constexpr (std::is_enum_v<std::decay_t<decltype(v)>>)
+                f(v);
+        }}, s);
+}
+static void numbers(Draw& d, const std::function<void(uint32_t&)>& f, const std::function<void(Draw::Index&)>& kind) {
+    f(d.count);
+    kind(d.index);
+    if (d.index != Draw::InOrder)
+        f(d.indices);
+}
+// Another value for a number.
+template <typename T>
+static void change(T& v, T by = T(1)) {
+    if constexpr (std::is_same_v<T, bool>)
+        v = !v;
+    else if constexpr (std::is_same_v<T, float>)
+        v = v >= 8 && v < 9 ? 4.5f : 8.5f;
+    else
+        v = T(unsigned(v) ^ unsigned(by));
+}
+static void numbers(Draw& d, int which) {
+    int n = 0;
+    numbers(d, [&](uint32_t& v) { if (n++ == which) change(v); }, [&](Draw::Index& v) { if (n++ == which) change(v); });
+}
+
+// Tells a recorder all it is told but for one thing at a time: left out, or one of its numbers changed. Which ones, by how often each was tried.
+class Spoiler final : public Listener {
+public:
+    enum How { LeftOut = -2, LeftOver = -1 };   // on settings no one had told, or after others; from 0 on: which number is changed
+    struct Count { int tried = 0, caught = 0; };
+    using Kind = std::tuple<size_t, int, int>;   // which of the settings (or, past them, a draw), its unit, stage or light, and how
+    std::map<Kind, Count> counts;
+
+    // Before each run and after it: what differed goes in `said`, and the recorder gets what it should have had. True when it can't, as with rows
+    // told at another number: those stay told.
+    void begin(Recorder* to, std::set<std::pair<size_t, int>>* before) {
+        to_ = to;
+        before_ = before;
+        all_.clear();
+        spoiled_ = false;
+    }
+    bool end(std::vector<std::string>& said) {
+        if (spoiled_) {
+            Count& c = counts[what_];
+            ++c.tried;
+            c.caught += !said.empty();
+            said.clear();
+        }
+        for (const Setting& s : all_) {
+            to_->set(s);
+            before_->insert({s.index(), part(s)});
+        }
+        to_->close();
+        to_->end_frame();
+        return spoiled_ && !all_.empty() && std::get<0>(what_) == Setting(Rows()).index() && std::get<2>(what_) == 0;
+    }
+    void set(Setting s) override {
+        all_.push_back(s);
+        int n = 0;
+        numbers(s, [&](auto&, auto...) { ++n; });
+        const size_t kind = s.index();
+        if (!choose(kind, part(s), n, before_->count({kind, part(s)})))
+            return to_->set(std::move(s));
+        const int how = std::get<2>(what_);
+        if (how < 0)
+            return;
+        n = 0;
+        numbers(s, [&](auto& v, auto... by) { if (n++ == how) change(v, by...); });
+        to_->set(std::move(s));
+    }
+    void draw(Draw d) override {
+        int n = 0;
+        numbers(d, [&](uint32_t&) { ++n; }, [&](Draw::Index&) { ++n; });
+        if (!choose(std::variant_size_v<Setting>, 0, n, false))
+            return to_->draw(std::move(d));
+        if (std::get<2>(what_) < 0)
+            return;
+        numbers(d, std::get<2>(what_));
+        to_->draw(std::move(d));
+    }
+    void fill(const Fill& f) override { to_->fill(f); }
+    void copy(const Copy& c) override { to_->copy(c); }
+    void copy(const ByteCopy& c) override { to_->copy(c); }
+    void close() override { to_->close(); }
+    void begin_list() override { to_->begin_list(); }
+    void end_list(Place p) override { to_->end_list(p); }
+    void move_list(Place from, Place to) override { to_->move_list(from, to); }
+    void forget_list(Place p) override { to_->forget_list(p); }
+    void call(Place p) override { to_->call(p); }
+    uint32_t object(const void* o) override { return to_->object(o); }
+    void forget_object(const void* o) override { to_->forget_object(o); }
+    uint32_t program(const std::string& name) override { return to_->program(name); }
+    void changed(const void* bytes, uint32_t address, uint32_t size) override { to_->changed(bytes, address, size); }
+    void freed(const void* bytes, size_t size) override { to_->freed(bytes, size); }
+    void freed(uint32_t address, uint32_t size) override { to_->freed(address, size); }
+
+private:
+    // Which of several of a kind.
+    static int part(const Setting& s) {
+        return std::visit(Each{
+            [](const CombinerSources& v) { return int(v.stage); }, [](const CombinerMath& v) { return int(v.stage); },
+            [](const CombinerConstant& v) { return int(v.stage); }, [](const TextureImage& v) { return int(v.unit); },
+            [](const TextureSize& v) { return int(v.unit); }, [](const TextureFormat& v) { return int(v.unit); },
+            [](const TextureSampling& v) { return int(v.unit); }, [](const TextureLevels& v) { return int(v.unit); },
+            [](const TextureBorder& v) { return int(v.unit); }, [](const Rows& v) { return int(v.stage); }, [](const Switches& v) { return int(v.stage); },
+            [](const Loop& v) { return 8 * int(v.stage) + v.number; }, [](const InputValue& v) { return int(v.input); }, [](const auto&) { return 0; }}, s);
+    }
+    bool choose(size_t kind, int part, int fields, bool before) {
+        if (spoiled_ || random_() % 8)   // most are passed over, so that the last ones told get their turn too
+            return false;
+        Kind least{kind, part, before ? LeftOver : LeftOut};
+        for (int n = 0; n < fields; ++n)
+            if (counts[{kind, part, n}].tried < counts[least].tried)
+                least = {kind, part, n};
+        if (counts[least].tried >= 40 && random_() % 16)
+            return false;
+        what_ = least;
+        return spoiled_ = true;
+    }
+
+    Recorder* to_ = nullptr;
+    std::set<std::pair<size_t, int>>* before_ = nullptr;
+    std::vector<Setting> all_;   // told in this run, as they should be
+    bool spoiled_ = false;
+    Kind what_;
+    std::mt19937 random_{397};
+};
+static Spoiler* g_spoiler = nullptr;
+
 // `build` writes from the pointer it is given and answers the end. Its words, on the registers and the state the ones before left.
 struct Both {
     albw_tests::WordsCheck words;
-    Recorder recorder;
+    std::unique_ptr<Recorder> recorder = std::make_unique<Recorder>();
+    std::set<std::pair<size_t, int>> before;   // the kinds told, for the spoiler
+    // Starts over on a GPU with nothing set, now and then and only with the spoiler; true when it did.
+    bool anew(int i) {
+        if (!g_spoiler || i % 8)
+            return false;
+        *this = Both();
+        return true;
+    }
     std::vector<std::string> run(const std::function<uint32_t*(uint32_t*)>& build) {
         std::vector<uint32_t> out(4096);
-        told = &recorder;
+        if (g_spoiler)
+            g_spoiler->begin(recorder.get(), &before);
+        told = g_spoiler ? static_cast<Listener*>(g_spoiler) : recorder.get();
         const uint32_t* const end = build(out.data());
         told = nullptr;
         words.feed(out.data(), size_t(end - out.data()));
-        recorder.draw(Draw());
-        recorder.close();
-        const Frame f = recorder.end_frame();
-        return words.compare(f);
+        recorder->draw(Draw());
+        recorder->close();
+        std::vector<std::string> said = words.compare(recorder->end_frame());
+        if (g_spoiler && g_spoiler->end(said))
+            *this = Both();
+        return said;
     }
 };
 
@@ -112,6 +300,7 @@ static void state() {
                                                      {"stencil", stencilCommands}, {"depth", depthCommands}, {"what is written", writeMaskCommands}};
     Both all;   // one after another, so that what one leaves alone has to stay
     for (int i = 0; i < 400; ++i) {
+        all.anew(i);
         StateBlock s = block();
         point(s);
         for (const auto& [name, write] : kParts) {
@@ -136,9 +325,11 @@ static void state() {
 
 static void fixed() {
     using namespace albw::display;
+    Both shapes;
     for (uint32_t flag = 0; flag < 2; ++flag)
         for (uint32_t value = 0; value < 4; ++value) {
             Both b;
+            check("the shape, after others", shapes.run([&](uint32_t* out) { return fixedCommands(out, flag, value); }));
             check("the shape", b.run([&](uint32_t* out) { return fixedCommands(out, flag, value); }));
         }
     for (int head = 0; head < 2; ++head) {
@@ -147,12 +338,14 @@ static void fixed() {
         check("lights off", b.run([&](uint32_t* out) { return lightingEnableCommands(out, head); }));
     }
     Both b;
+    b.words.compare_unread = true;
     check("a shader's state", b.run([&](uint32_t* out) { return shaderStateCommands(out); }));
 }
 
 static void combiner() {
     Both all;
     for (int i = 0; i < 400; ++i) {
+        all.anew(i);
         nn::gr::Combiner c;
         for (nn::gr::CombinerStage& s : c.stages) {
             s.m00 = one(10);
@@ -180,6 +373,7 @@ static void textures() {
     using namespace nn::gr;
     Both all;
     for (int i = 0; i < 600; ++i) {
+        all.anew(i);
         UnitSet set;
         Unit* const units[3] = {&set.first.unit, &set.second.unit, &set.others[0].unit};
         for (Unit* u : units) {
@@ -218,8 +412,11 @@ static void vertices() {
     using namespace nn::gr;
     static const uint32_t kBytes[16] = {1, 1, 2, 4, 2, 2, 4, 8, 3, 3, 6, 12, 4, 4, 8, 16};
     Both all;
-    all.run([](uint32_t* out) { return albw::display::shaderStateCommands(out); });
+    const auto start = [](uint32_t* out) { return albw::display::shaderStateCommands(out); };
+    all.run(start);
     for (int i = 0; i < 600; ++i) {
+        if (all.anew(i))
+            all.run(start);
         Vertex v;
         std::vector<int> free = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11};
         std::shuffle(free.begin(), free.end(), g_random);
@@ -311,6 +508,7 @@ static void shaders() {
     using namespace nn::gr;
     Both all;
     for (int i = 0; i < 150; ++i) {
+        all.anew(i);
         const bool geometry = one(2);
         const uint32_t count = 1 + geometry + below(3);
         const std::vector<uint8_t> b = binary(count, geometry);
@@ -342,6 +540,7 @@ static void screens() {
     using namespace albw::display;
     Both all;
     for (int i = 0; i < 400; ++i) {
+        all.anew(i);
         albw::display::Scissor s;
         s.enabled = one(2);
         s.x = int32_t(below(300)) - 40;
@@ -369,10 +568,60 @@ static void screens() {
     }
 }
 
+// One word written, or one thing told, that the other side doesn't have or the reader doesn't know: each has to be said, a 0 too.
+static void unknown() {
+    const auto said = [](const std::vector<std::string>& s, const char* what) { return s.size() == 1 && s[0].find(what) != std::string::npos; };
+    const auto one = [](uint32_t reg, uint32_t value, auto... tells) {
+        Both b;
+        return b.run([&](uint32_t* out) {
+            (tell(tells), ...);
+            out[0] = value;
+            out[1] = 0xF0000 | reg;
+            return out + 2;
+        });
+    };
+    const auto expect = [](bool ok, const char* what) { check(what, ok ? std::vector<std::string>() : std::vector<std::string>{"not said"}); };
+    for (const uint32_t reg : {0xE8u, 0x140u, 0x1C8u}) {   // the fog's table, a light's color, the lights' table
+        expect(said(one(reg, 0), "doesn't know it"), "a register the reader doesn't know, with 0");
+        expect(said(one(reg, 5), "doesn't know it"), "a register the reader doesn't know");
+    }
+    expect(said(one(0x10, 0, LightAround()), "doesn't know it"), "a setting the reader doesn't know");
+    expect(said(one(0x10, 0, LightOrder()), "doesn't know it"), "another");
+    expect(one(0x22A, 7, FirstVertex{7}).empty(), "the first vertex");
+    expect(said(one(0x22A, 7, FirstVertex{3}), "first vertex"), "another first vertex");
+    expect(said(one(0x22A, 0), "no one told"), "a first vertex of 0 that no one told of");
+    expect(one(0x10, 0, View()).empty(), "a view, which is in no word");
+    expect(said(one(0x10, 0, Cull::CounterClockwise), "isn't written"), "a setting told that is in no word");
+    expect(said(one(0x40, 5, Cull::CounterClockwise), "no one told of"), "a bit that no one told of");
+    expect(said(one(0x2B0, 0, Switches()), "every list has"), "a bit that every list has, left out");
+    expect(one(0x2B0, 0x7FFF0000, Switches()).empty(), "and there");
+}
+
+// Whether the reader sees what it is for: every kind of setting the builders tell, left out, left over from the one before, and each of its
+// numbers wrong, one at a time.
+static void caught() {
+    Spoiler spoiler;
+    g_spoiler = &spoiler;
+    for (int pass = 0; pass < 4; ++pass)
+        for (const auto run : {state, fixed, combiner, textures, vertices, shaders, screens})
+            for (int i = 0; i < (run == fixed ? 100 : run == shaders ? 5 : run == combiner ? 8 : 1); ++i)   // those that tell the fewest times, more often
+                run();
+    g_spoiler = nullptr;
+    std::set<size_t> kinds;
+    for (const auto& [what, count] : spoiler.counts) {
+        const auto [kind, part, how] = what;
+        kinds.insert(kind);
+        const std::string name = "Setting's kind " + std::to_string(kind) + ", part " + std::to_string(part) +
+                                 (how == Spoiler::LeftOut ? ", left out" : how == Spoiler::LeftOver ? ", left over" : ", number " + std::to_string(how) + " wrong");
+        check(name.c_str(), count.caught ? std::vector<std::string>() : std::vector<std::string>{"not seen in " + std::to_string(count.tried) + " tries"});
+    }
+    check("the kinds told", kinds.size() >= 40 ? std::vector<std::string>() : std::vector<std::string>{"only " + std::to_string(kinds.size())});
+}
+
 int main(int argc, char** argv) {
     albw_test::installQuietFaults();
     const std::map<std::string, void (*)()> kTests = {{"state", state}, {"fixed", fixed}, {"combiner", combiner}, {"textures", textures},
-                                                       {"vertices", vertices}, {"shaders", shaders}, {"screens", screens}};
+                                                       {"vertices", vertices}, {"shaders", shaders}, {"screens", screens}, {"unknown", unknown}, {"caught", caught}};
     const auto it = kTests.find(argc > 1 ? argv[1] : "");
     if (it != kTests.end())
         it->second();

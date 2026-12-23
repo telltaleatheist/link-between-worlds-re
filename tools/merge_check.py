@@ -30,6 +30,9 @@ code is 1 when any check fails, else 0; `look` alone does not fail. The checks, 
   sources        every .cpp of ours that a row of docs/ported.tsv names is in CMakeLists.txt, or in OUTSIDE_PROGRAMS below with
                  the reason: most tests build their own lists of files, so they don't show one missing (ALBW-316). A file on that
                  list that CMakeLists.txt has too is a look: take it off the list
+  tests-apart    nothing that ships has a test's code in it, so what only the tests may read stays there, as the reader of the 3DS's
+                 GPU words does (tests/gfx/words_check.h; ALBW-397): an #include in src of a file under tests/ fails, and so does
+                 a target in CMakeLists.txt that has a file or folder of tests/ or links one that does, unless its name ends in _tests
   addresses      3DS code addresses as data in src (not in comments, notPorted(), noLibrary() or originalFaults()):
                  look. A named constant, define or enumerator set to one is a look of its own kind (an enum of vtable
                  addresses once slipped past as a "named constant": ALBW-221), and so is a name like Vtable6E88C4 or
@@ -393,6 +396,36 @@ def check_sources(git, rep, sha, game, outside=None):
                 "all %d ported files are in %s, but for %d listed with a reason" % (len(named), game["cmake_lists"], len(set(named) - built)), stale)
 
 
+TESTS_PATH = re.compile(r'(?:^|[/"])tests(?:[/"]|$)')
+
+
+def check_tests_apart(git, rep, sha, game):
+    """No program has a file of tests/ in it: by what src includes, and by what CMakeLists.txt gives each target."""
+    lines = []
+    found = git("grep", "-nE", r'^[[:space:]]*#[[:space:]]*include[[:space:]]*[<"]([^">]*/)?tests/', sha, "--", game["code_dirs"], check=False)
+    lines += [line.split(":", 1)[1] for line in found.stdout.splitlines()]
+    shown = git("show", "%s:%s" % (sha, game["cmake_lists"]), check=False)
+    cmake = "" if shown.returncode else "\n".join(line.split("#")[0] for line in shown.stdout.splitlines())
+    named = set()   # variables with a path of tests/ in them
+    for command, inside in re.findall(r"(\w+)\s*\(([^()]*)\)", cmake):
+        words, command = inside.split(), command.lower()
+        if not words:
+            continue
+        of_tests = [w for w in words if TESTS_PATH.search(w) or any("${%s}" % v in w for v in named)]
+        if command in ("set", "file", "list"):
+            if of_tests:
+                named.add(words[0] if command == "set" else words[1])
+            continue
+        if command == "target_link_libraries":
+            of_tests += [w for w in words[1:] if w.endswith("_tests")]
+        if of_tests and not words[0].endswith("_tests"):
+            lines.append("%s: %s(%s ...) has %s" % (game["cmake_lists"], command, words[0], ", ".join(of_tests[:3])))
+    if lines:
+        rep.add("tests-apart", "fail", "a program has a test's code in it", lines)
+    else:
+        rep.add("tests-apart", "pass", "no include of tests/ in %s, and only targets named _tests have its files" % game["code_dirs"])
+
+
 def build_errors(log):
     """What the compiler or linker said of each step that failed, without its command line; a log with none gives its end."""
     lines, out, i = log.splitlines(), [], 0
@@ -676,6 +709,7 @@ def run(argv=None, repo=None, status_cmd=None):
     check_inventory(git, rep, sha, game)
     check_replaced(git, rep, sha, game)
     check_sources(git, rep, sha, game)
+    check_tests_apart(git, rep, sha, game)
     if a.no_audit:
         rep.add("functions", "look", "not checked (--no-audit)")
     else:

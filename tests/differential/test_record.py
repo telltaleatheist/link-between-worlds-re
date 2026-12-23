@@ -55,5 +55,5 @@ def _t(name, function, exe, sources):
 
 for _n in ['settings', 'outside', 'stay', 'lists', 'order', 'sources', 'threads', 'changes', 'freed']:
     _t('record_' + _n, _n, _recorder, RECORDER)
-for _n in ['state', 'fixed', 'combiner', 'textures', 'vertices', 'shaders', 'screens']:
+for _n in ['state', 'fixed', 'combiner', 'textures', 'vertices', 'shaders', 'screens', 'unknown', 'caught']:
     _t('record_told_' + _n, _n, _told, TOLD)

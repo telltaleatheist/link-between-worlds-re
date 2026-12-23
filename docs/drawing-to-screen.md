@@ -128,7 +128,8 @@ This is the way chosen. The record itself is docs/draw-record.md.
 In the tests only, a small reader goes through the recorded words, keeps the registers, and at each draw compares them with the record our
 renderer was given: the same blend, textures, combiner, constants, vertices. It needs no picture and no graphics card, so it runs with the
 tests that exist. It holds for every drawing they already record: models, pairs, shadows, layouts, text, particles, covers. A new effect or
-screen is checked the day it is ported. A rule in the build can keep the reader out of the program: it lives under tests/ and no program links it.
+screen is checked the day it is ported. It lives under tests/, and merge_check fails a program that has it in it. docs/testing.md, "Drawing: what
+our renderer is told, against the 3DS's own words", says how to add a new kind of drawing to it.
 
 Reading the words once, when a list is first made, and keeping the settings was considered too. It would spare some of the 96
 changes, but it is B again in the running game. Only the player's files are read that way, because there the words are the file format.
@@ -186,7 +187,7 @@ and text. So the first picture can be the first scene's messages.
 | 1 | The renderer's base: window, screens, clears, copies, the shaders' build, a picture saved without a window | 8 | - |
 | 2 | Layouts and text tell the renderer what they draw (state builders, 15 functions, fixed lists) | 8 | - |
 | 3 | The first picture: one of the game's message windows, with the layouts' and text's shader, and the screens' clears and copies | 5 | 1, 2 |
-| 4 | The check in the tests: the words read back and compared with what the renderer was told (its core came with story 2) | 2 | 2 |
+| 4 | The check in the tests: the words read back and compared with what the renderer was told (its core came with story 2; done) | 2 | 2 |
 | 5 | Models tell the renderer what they draw (30 functions, the files' lists) | 8 | 2, 4 |
 | 6 | Models on the screen: the four vertex shaders, the combiner and the lighting, compared with the CPU renderer's picture | 8 | 1, 5 |
 | 7 | Primitives, covers and captures | 3 | 1, 2 |

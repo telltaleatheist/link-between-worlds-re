@@ -315,7 +315,7 @@ the harness stopped counting every instruction ("Hooks and limits"), so those ro
   hidden function, false start or short end fails, naming the fix; REA gets each row's kind, so it reads the Thumb ones as
   Thumb; on a machine without REA or code.bin it is a look line
   saying so, and `--no-audit` skips it), 3DS addresses and integer pointer casts in `src/` to read, every ported `.cpp` in
-  `CMakeLists.txt`, the programs and the test programs the change touches built (below), and the
+  `CMakeLists.txt`, no file of `tests/` in a program, the programs and the test programs the change touches built (below), and the
   ledger's status in a throwaway worktree (submodules taken from this checkout, removed afterwards). A dev runs it before
   sending and puts its last line in the report; the lead runs it before merging. `fail` stops the merge, `look` lines
   are read. It needs the same environment as `status`, plus `MERGE_CHECK_PRIVATE_WORDS`: a file outside the repository
@@ -436,6 +436,27 @@ With both as they were when the test passed, it cannot come out otherwise, so it
   none: it runs once. Only the lead runs it; `--dry-run` counts.
 
 `test_ledger.py selftest` checks these on a small project of its own (`tools/test_answers_selftest.py`).
+
+## Drawing: what our renderer is told, against the 3DS's own words
+
+The 3DS's graphics chip keeps every setting until it is changed, so one that the game's code forgets to tell our renderer can show as a wrong
+color in some other drawing. The tests catch it where it happens: `tests/gfx/words_check.h` reads the GPU words a function wrote into the
+registers they set, and at each draw compares those with what the same function told. docs/draw-record.md, "What the test needs", says what it
+compares. No program has it in it: merge_check's `tests-apart` check refuses an include of a file of `tests/` in `src/`, and a target that has
+one or links one, unless its name ends in `_tests`.
+
+**To add a new kind of drawing:**
+
+1. Let its functions tell what they set (docs/draw-record.md, "How a function fills it").
+2. For a function that writes words from settings alone, add it to `tests/gfx/told_tests.cpp`: made-up settings the 3DS has, through `Both::run`.
+   Run some one after another on the same `Both`, so that a setting left over from the one before shows.
+3. For a drawing from the player's files, make a `ToldCheck` (`tests/objects/told_ops.h`) before the op of the start-up's test program that
+   draws, and call its `finish` with the first and last word. A difference comes out in the op's answer as `;told:`, and the test fails.
+4. When it fails with "this reader doesn't know it", the drawing sets a register, or tells a setting, that no other did before. Add a `part(...)`
+   line to `compare`: a name, the register and its bits, the setting's `State::Part`, and what the register holds for it. A bit that means nothing
+   for the picture goes in `leftOut`, with what it is. Nothing the reader doesn't know passes, not even a 0.
+5. Add the setting's numbers to `numbers` in `told_tests.cpp`. `record_told_caught` then tells each setting wrongly, one thing at a time (left
+   out, left over from the draw before, each number changed), and fails for one the reader never sees.
 
 ## Input tests
 
