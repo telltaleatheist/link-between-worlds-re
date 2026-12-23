@@ -72,6 +72,15 @@ write by luck. While `bsave` makes the save data (tests/objects/boot_ops.cpp), t
 new` (the allocation sead::Heap uses for its blocks) fills new memory with 0xA5, so such a member shows as a difference.
 It is the test program's replacement only, on only while that operation runs; the game's code is unchanged.
 
+### New memory filled with a pattern
+
+On the Mac, `MallocScribble=1` in a program's environment fills new memory with 0xAA (and freed memory with 0x55, as
+`man malloc` says). A member nobody has set then reads as that pattern instead of the zeros a host often hands back, so
+a read of it shows: a crash at an address made of the pattern, or an answer that differs from the same input run without
+the setting. `MallocPreScribble=1` alone filled nothing in a small program's blocks on macOS with Darwin 25.3: set
+`MallocScribble=1`, with or without it. To run our side of a start-up test this way, give startup_cli the test's input
+(the header and ops `startup_run.run` sends) with and without the setting and compare what it prints and its exit code.
+
 ### A start-up case that hangs
 
 Our program has 600 s for a case (`startup_run.OURS_SECS`). One that takes longer is stopped and its test ends there,

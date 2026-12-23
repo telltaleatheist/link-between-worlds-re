@@ -739,10 +739,14 @@ void writeRun(BlockImage& img, const sead::Framework105C64& fw) {
         const Writer b = img.block(p->buffer);
         for (int32_t i = 0; i < p->capacity; ++i) {
             const sead::TaskCreateRequest* r = &p->buffer[i];
-            if (r->task)
-                b.sub(0x9C * i).u32(0, blockAddr(r->task));
-            else
+            // +0x00 is one word: a listed request's task, a free one's link. Only that one of ours has been set.
+            bool listed = false;
+            for (const sead::ListNode* n = p->requests.front(); n && n != p->requests.end(); n = n->next)
+                listed = listed || n == &r->node;
+            if (!listed)
                 b.sub(0x9C * i).u32(0, requestAddr(r->freeNext));
+            else
+                b.sub(0x9C * i).u32(0, r->task ? blockAddr(r->task) : 0);
         }
         const Writer e = b;
         writeCopiedArg(e.sub(4), first->arg, first->arg.result ? blockAddr(tm) + 0x94 : 0);
