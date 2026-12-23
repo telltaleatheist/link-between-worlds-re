@@ -128,9 +128,8 @@ def file_open_list(c):
     for f in range(3):
         for names in range(8):
             if f == 0 or names in (1, 7):
-                enter = {0: '45a918', 1: '45972c', 2: '45aef0'}[sum(1 for i in range(3) if i != f and not names >> i & 1)]
-                cases.append((go + files_with(names) + T(*to(f, 6), *end(1), *end(2), 'wexec 0 6'), 'notported@' + enter))
-    cases.append((go + files(0, (0, 2, 2)) + T(*to(1, 6), *end(1), 'wexec 0 6'), 'notported@45972c'))
+                cases.append((go + files_with(names) + T(*to(f, 6), *end(1), *end(2), 'wexec 0 6'), None))
+    cases.append((go + files(0, (0, 2, 2)) + T(*to(1, 6), *end(1), 'wexec 0 6'), None))
     cases.append((go + T(*to(0, 6), *end(2), 'wexec 0 6', 'wsteps 30'), None))
     # back to the files: from each state of the headline, with the new file marked for hard mode or not; on when both animations are over
     cases.append((go + T(*[o for s in (0, 1, 2, 0xFF) for f in (0, 1, 2) for mark in (0, 1) for o in (
@@ -154,7 +153,7 @@ def file_open_list(c):
         ((*stay(0, 5), 'wset 218 1', 'wkeys 0 0', 'wlose e', 'wexec 0 5'), 'fault@2dfcec'), ((*stay(0, 5), 'cbyte 5 a9 1', 'wset 218 1', 'wlose e', 'wexec 0 5'), 'fault@2dfcd8'),
         (('put lose 9', *stay(0, 2), 'fto 0 3', 'wset f8 0', 'wexec 0 2'), 'fault@54d224'),
         (('put lose 9', *stay(0, 5), 'wset 234 1', *end(6), 'wexec 0 5'), 'fault@320d60'),
-        ((*stay(3, 6), *end(1), 'wexec 0 6'), 'notported@45a918'), ((*stay(3, 2), 'fto 0 3', 'wset f8 0', 'wexec 0 2'), 'ours@54d224'),
+        ((*stay(3, 6), *end(1), 'wexec 0 6'), None), ((*stay(3, 2), 'fto 0 3', 'wset f8 0', 'wexec 0 2'), 'ours@54d224'),
         (('wunanswer 1', 'wenter 0 5'), 'notported@47fd30'), (('wunanswer 2', *stay(0, 5), *end(7), 'wexec 0 5'), 'notported@47fe10'),
         (('wunanswer 3', *stay(0, 5), 'put state 3 3 3', 'wexec 0 5'), 'notported@19ac24'),
         ((*stay(0, 6), 'wset 210 8', 'wset 224 1', 'wpad %x' % DOWN, 'wexec 0 6'), 'ours@458900'))]

@@ -59,6 +59,7 @@
                  once 'bsfill' has run, the save data from +0x9B8 to its end and the global random generator's state
                  are compared whole after each of these
   'bdelfile i'   slot i deleted (0x004C3824): its answer; the same compared after it
+  'bcopyfile f t'  slot f copied to slot t (0x004C3798): the same
   'btfree'       BackgroundLoad destroyed and given back through slot +0x04 (0x003AEAAC), after it ended
   'btdel i'      game thread i destroyed through its vtable's slot +0x00, as a heap's destruction does
                  after each of these too: the threads (a destroyed one without its queue buffer and OS object, given
@@ -68,13 +69,15 @@
   'bfs t c...'   results c queued for the archive's calls of letter t; 'bfinfo f d u' the archive described from now on
                  as made with f files, d directories and duplicate data or not (4, 1, 1 until then); 'bfpoke p o b...' bytes b written in its file p
                  at o; 'bfcrc p o n' the CRC-32 of p's bytes o to o + n written after them; 'bftrunc p n' p cut to n
-                 bytes; 'bfdel p' p gone (save_fs_script.py)
+                 bytes; 'bfdel p' p gone (save_fs_script.py); 'bfsum p o n' the CRC-32 of p's bytes o to o + n logged with
+                 the calls (a part written with its CRC after it sums to the same whatever it holds: this leaves the CRC out)
   'brand a b c d'  0x0049BB88 on the global random generator with the four words; its state compared
   'brec i text'  boot record i made (0x001E06D0, on the instance the root keeps at 0x00712538) for the name `text`
 
 A record's archive is read from the player's dump (startup_romfs.py) and unpacked by the SZS decompressor; the root's
 words and its table of records are compared (the archive's own tables: startup_archive).
 """
+import binascii
 import struct
 
 BIG_LOAD = 200_000_000   # instructions for a record's load: unpacking takes some 13 a byte (RegionBoot.szs: 7.5 MB)
@@ -90,12 +93,13 @@ SAVE, CRC_TABLE, CRC_READY, RANDOM = 0x00711DE8, 0x0079D790, 0x00714E80, 0x00715
 SAVE_MAKE, RANDOM_INIT = 0x004C3914, 0x0049BB88
 SAVE_OPEN, SAVE_STEP = 0x004C36DC, 0x004C4110
 DELETE_FILE = 0x004C3824
+COPY_FILE = 0x004C3798
 READ_SETTINGS, PREPARE, WAKE_ALL = 0x00297AD8, 0x0014A6A4, 0x001E2720
 THREAD_SIZES = (0x110, 0xB4, 0xB8)
 THREAD_OPS = ('bwake', 'bresume', 'bquit', 'bsend', 'bsleep', 'bask', 'bspend', 'bunpark', 'bbusy', 'bcoin', 'btdel', 'btfree',
-              'bsv', 'bsopen', 'bsstep', 'bdelfile')
+              'bsv', 'bsopen', 'bsstep', 'bdelfile', 'bcopyfile')
 STREET = 0x00709EC0   # the file select's StreetPass object
-SAVE_OPS = ('bsfill', 'bsput', 'bfs', 'bfinfo', 'bfpoke', 'bfcrc', 'bftrunc', 'bfdel')
+SAVE_OPS = ('bsfill', 'bsput', 'bfs', 'bfinfo', 'bfpoke', 'bfcrc', 'bftrunc', 'bfdel', 'bfsum')
 # Save's requests by the state they ask for
 SAVE_ASK = {1: 0x0025D3D8, 2: 0x0025D328, 3: 0x0025D430, 5: 0x0025D380, 6: 0x0025C464}
 SAVE_FROM, SAVE_SIZE = 0x9B8, 0x4DEC
@@ -295,6 +299,9 @@ class Boot:
                 self.save_filled = True
             elif kind == 'bsput' and save:
                 o.o.write(save + int(words[0], 16), bytes(int(w, 16) & 0xFF for w in words[1:]))
+            elif kind == 'bfsum':
+                at, n = int(words[1], 16), int(words[2], 16)
+                o.calls.append('fz:%s:%x,%x,%x' % (words[0], at, n, binascii.crc32(bytes(self.fs.files.get(words[0], b'')[at:at + n]))))
             elif kind not in ('bsfill', 'bsput'):
                 self.fs.op([kind] + words)
             return '-', [o.root()], False
@@ -481,6 +488,8 @@ class Boot:
                     o.call(SAVE_STEP, [o.u32(SAVE)])
                 elif kind == 'bdelfile':   # a file deleted: 0x004C3824's answer
                     answer = '%x' % (o.call(DELETE_FILE, [o.u32(SAVE), n]) & 0xFF)
+                elif kind == 'bcopyfile':   # a file copied: 0x004C3798's answer
+                    answer = '%x' % (o.call(COPY_FILE, [o.u32(SAVE), int(words[1], 16), n]) & 0xFF)
                 elif kind == 'btfree':   # BackgroundLoad through slot +0x04, its deleting destructor (0x003AEAAC)
                     self.freed.add(threads[0])
                     o.call(o.u32(o.u32(threads[0]) + 4), [threads[0]])

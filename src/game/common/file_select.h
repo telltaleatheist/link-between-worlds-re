@@ -190,6 +190,7 @@ public:
     void dismissGuide();    // 0x002DFCEC
     bool guideGone() const;    // 0x00547454: it is hidden and stays so; true with none
     bool guideShown() const;   // 0x00547480: it is in place and stays so
+    bool frameGone() const;    // 0x00547404: the frame is hidden and stays so; true with none
     int32_t takenFile() const;    // 0x00576158 (falling into 0x00576160): the list's taken()
     int32_t chosenFile() const;   // 0x00547430: the file chosen in the list, -1 for none
 

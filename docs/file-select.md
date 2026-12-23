@@ -91,7 +91,7 @@ file buttons 17.
 | CopyCancel | back from copy | ran |
 | StartCopyFull, CopyFull, EndCopyFull | no empty slot to copy to | ran |
 
-With one empty slot the copy skips the question where to (`0x00458874`): read, not run.
+With one empty slot the copy skips the question where to (`0x00458874`): run in our tests ("Copy").
 
 **What it does to the save.** Starting a new file writes the slot. A copy writes the other slot. A delete makes the slot anew
 (`0x004C3824`), writes it, and **also calls the StreetPass service** (`0x001520C4`), which matters to ALBW-335. The name is
@@ -127,8 +127,7 @@ The object is 0x238 bytes (vtable `0x006F205C`):
 
 No state is set when it is made. `startShown` (`0x00456D70`) sets the first ones, when the list is called. The three files' buttons
 and the other eight are the real ones. Ported besides: the states Wait, ButtonDecideToSelected, AnimToSelected, NewSelected,
-CntSelected, AnimToWait and End, the choice of mode, delete, all of the headline's three, `draw`, `startShown`, `shown` and `hide`. The
-handlers of copy are stops by address.
+CntSelected, AnimToWait and End, the choice of mode, delete, copy, all of the headline's three, `draw`, `startShown`, `shown` and `hide`.
 
 `0x00576194`, listed under F1 below, is not a change of state: it is the list's type check (its slot +0x00), which C++'s own
 type information replaces.
@@ -311,7 +310,7 @@ mode open.
 `HeadLineText_00` and the frame leaves until the files stand still again (`0x00459BCC`, `0x0045792C`). Then the list listens as it did
 before. A name that was typed is dropped: the file gets its "new file" text back and stays empty.
 
-**Copy** is only led to from here; **delete** is below ("Delete"). Copy counts the empty files besides this one: with two it asks which, with one it goes
+**Copy** and **delete** are below ("Copy", "Delete"). Copy counts the empty files besides this one: with two it asks which, with one it goes
 there, with none it says so.
 
 **A new file's name** begins as the game's own, the message `cmn_initial_playername` of "Common" ("?" if it isn't there). Pressing the name brings a guide over the
@@ -384,6 +383,43 @@ file's button has finished changing. There is no B here.
 
 **A played file with no name** (`0x00320DB0`, run when the file is handed to the game): it is given the name a new file starts with
 (`0x005278B4`: the message `cmn_initial_playername`, "Link" with none), ten characters at most.
+
+## Copy
+
+Ported in `src/game/common/file_select_list.cpp` and `src/game/app/save_handout.cpp`. Tests: `file_copy_scene`, `file_copy_flow`,
+`file_copy_list`, `file_copy_parts` (`tests/differential/test_file_copy.py`) and `startup_save_copy`.
+
+Only a file with a name has the button. A file with a name is never a place to copy to: an empty one has no name and was never
+played. So the game never copies over a file through these screens.
+
+| state | what happens | goes on when |
+|---|---|---|
+| StartCopyFull (`0x0045A918`) | no empty file: `HeadLineText_02`; what the opened file shows of itself is hidden, start, back, copy and delete leave, OK comes in | the two animations are over |
+| CopyFull (`0x00459634`) | the cursor is on OK; there is no B | OK is pressed |
+| EndCopyFull (`0x0045A324`) | `HeadLineText_01` | over; then the list is CntSelected again |
+| StartCopyChoice (`0x0045AEF0`) | two empty files: `HeadLineText_03`; their buttons move to the panes `N_CopyFileOne_00` and `N_CopyFileTwo_00` and come in; start, copy and delete leave, back stays | the headline and the animation are over |
+| CopyChoice (`0x00459E48`) | the cursor is on the first place; it goes up and down between the two places and back | a finger lets go of a place, or A is pressed; B or back leaves |
+| ButtonDecideToStartCopy (`0x0045B400`) | after A only: the place lights up | its animation is over |
+| StartCopy (`0x0045972C`) | `HeadLineText_04`, given the two files' numbers; OK comes in. After a choice the other place leaves and the chosen one then moves to the first pane; straight from the opened file, the only empty one comes to that pane | the frame is away and the place in place |
+| CopyWait (`0x00459668`) | OK or back, left and right between them; the cursor is on OK | one is pressed; B is back |
+| CopyDecide (`0x00459ECC`) | `HeadLineText_05`, the place pulses | the save data takes the copy |
+| Copying (`0x00458AFC`) | nothing | the status is 0 or 1 and more than 30 steps have gone by |
+| CopyFinish (`0x00459F54`) | `HeadLineText_06`; the file copied leaves, the copy appears, OK comes in | OK is pressed |
+| EndCopy (`0x00458B00`) | `HeadLineText_00`; the three buttons go back to their own panes | every animation is over and the place's button waits; then the list is Wait |
+| CopyCancel (`0x00459CD0`) | back, from CopyChoice or CopyWait: `HeadLineText_01`, the places leave, the buttons go home | then the list is CntSelected again |
+
+**The copy** (`0x004C3798`) is taken in the same cases as a delete ("Delete"). It copies the file's three parts (0xE00 bytes, the
+0x600 at +0xE00 with the received Shadow Links, the 0x200 at +0x1400), checksums and all, over the other slot (`0x002937C4`). The
+four bytes from +0x1600, in no part, stay as the other slot had them. The copy is made the current slot, all its parts marked to
+be written and the status 7, and +0x9C4 set, so the common file is rewritten without it as the last one used. No StreetPass
+function is called.
+
+**Its number.** A file's number on the screen is its slot's place, so the copy has another one. The 16 bits at +0x260, the id a
+new game draws, are copied with the rest: the two files have the same one, and deleting either then leaves what was waiting to be
+sent (docs/streetpass.md).
+
+**Whether the write worked is not looked at**, as with a delete: Copying waits only for the status, and the screen then says the
+file is copied ("When the write fails", below). `startup_save_copy` runs the write failing each way.
 
 ## To the game
 
@@ -588,7 +624,7 @@ L10, and 488 KB in 1,654 functions has no story.
 
 - What did not run, though it belongs to the scene: two of the file buttons' states, some slots of the screens' classes
   (their destructors), and the pause (`0x00109630`). They have "-" in the table.
-- Hard mode chosen by its own button; one free slot for a copy.
+- Hard mode chosen by its own button.
 - X, Y and Start on the title, and touch there: the mask was read, not tried.
 - A slot with real progress: every run's slots were empty but for the name and the place, so the top screen's equipment was
   drawn for a file that has none.

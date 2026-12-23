@@ -202,6 +202,11 @@ inline void wayLose(uint32_t k) {
     case 0x10: n.start = nullptr; break;
     case 0x11: n.files[0] = nullptr; break;
     case 0x12: n.files[0]->contents = nullptr; break;
+    case 0x13: n.choices[0] = nullptr; break;
+    case 0x14: std::strcpy(n.m1C->findPane(sead::SafeString("N_CopyFileOne_00"))->name, "X"); break;
+    case 0x15: std::strcpy(n.m1C->findPane(sead::SafeString("N_CopyFileTwo_00"))->name, "X"); break;
+    case 0x16: n.files[1]->m1C->layout->rootPane->parent = nullptr; break;
+    case 0x17: albw::FileSelectScreens::sInstance->frame = nullptr; break;
     case 0xE:
         gKept = &n;
         FileSelectScreens::sInstance = nullptr;
@@ -215,6 +220,33 @@ inline void wayLose(uint32_t k) {
 }
 
 inline UiNode* wayNode(uint32_t k) { return k == 0x9F ? nullptr : k == 8 ? static_cast<UiNode*>(&wayList()) : &choiceAt(k); }
+
+// Where the three files' buttons hang: what is under each pane they can be under, and what each says it is under.
+inline std::string wayTree() {
+    const albw::FileSelectList& n = wayList();
+    const auto whichRoot = [](const nw::lyt::Pane* p) {
+        for (uint32_t i = 0; i < 3; ++i)
+            if (fileButton(i).m1C->layout->rootPane == p)
+                return std::string(1, char('0' + i));
+        return std::string("x");
+    };
+    std::string out = ";t";
+    for (const char* name : {"N_FileOne_00", "N_FileTwo_00", "N_FileThree_00", "N_CopyFileOne_00", "N_CopyFileTwo_00"}) {
+        out += "|";
+        const nw::lyt::Pane* const p = n.m1C->findPane(sead::SafeString(name));
+        if (!p) {
+            out += "-";
+            continue;
+        }
+        for (const nw::lyt::ListLink* l = p->children.prev; l != &p->children; l = l->prev)
+            out += whichRoot(static_cast<const nw::lyt::ItemLink<nw::lyt::Pane>*>(l)->owner);
+    }
+    for (uint32_t i = 0; i < 3; ++i) {
+        const nw::lyt::Pane* const parent = fileButton(i).m1C->layout->rootPane->parent;
+        out += "|" + (parent ? std::string(parent->name) : std::string("-"));
+    }
+    return out;
+}
 
 // One of startup_file_way.py's CALLED.
 inline void wayCall(uint32_t k, std::string& out) {
@@ -391,6 +423,22 @@ bool wayOp(const std::string& verb, const std::vector<std::string>& w, X x, albw
         albw::LayoutPlay& p = x(1) ? b.contents->changeState : b.anim;
         p.layout->anims[p.index].playing = uint8_t(x(2));
         shown = false;
+    } else if (verb == "wcopy") {
+        out += ";" + h_ops::hx(albw::SaveData::sInstance->copyFile(x(0), x(1)));
+        saved();
+        shown = false;
+    } else if (verb == "wtree") {
+        out += wayTree();
+        shown = false;
+    } else if (verb == "wcount") {
+        wayList().screenState.count = x(0);
+        shown = false;
+    } else if (verb == "wprev") {
+        wayList().screenState.previous = int8_t(x(0));
+        shown = false;
+    } else if (verb == "wframeat") {
+        screens->frame->state = int8_t(x(0)), screens->frame->next = int8_t(x(1));
+        shown = false;
     } else if (verb == "wfilename") {
         gNameFile(saveOf(x(0)).bytes() + 0xD60);
         names(x(0));
@@ -442,6 +490,9 @@ bool wayOp(const std::string& verb, const std::vector<std::string>& w, X x, albw
     } else if (verb == "wstate") {
         (x(0) ? wayList().headLineState : wayList().screenState).current = int8_t(x(1));
         shown = false;
+    } else if (verb == "wfstate") {
+        fileButton(x(0)).fileState.current = int8_t(x(1));
+        shown = false;
     } else if (verb == "wenter" || verb == "wexec") {
         albw::StateMgr<List>& m = x(0) ? wayList().headLineState : wayList().screenState;
         (wayList().*(verb == "wenter" ? m.enter : m.execute)[x(1)])();
@@ -454,6 +505,7 @@ bool wayOp(const std::string& verb, const std::vector<std::string>& w, X x, albw
         case 0x218: n.m218 = uint8_t(x(1)); break;
         case 0x224: n.m224 = uint8_t(x(1)); break;
         case 0x228: n.m228 = x(1); break;
+        case 0x22C: n.m22C = x(1); break;
         case 0x230: n.m230 = x(1); break;
         default: n.m234 = uint8_t(x(1)); break;
         }

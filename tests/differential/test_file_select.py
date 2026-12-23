@@ -292,10 +292,10 @@ def renamed(pane, to):
 def file_list(c):
     """The file select's list (0x0045BB5C): made in the scene's prepare (with its world, and by itself) and alone, with the
     player's layouts, every block it allocates compared; each of its two machines from every state to every state
-    (0x0066D544), and stops of its own handlers; a text box not there or not a text box; and too little room."""
+    (0x0066D544), and two entered with their own handlers; a text box not there or not a text box; and too little room."""
     cases = [(NORMAL, MADE, None), (NORMAL, ALONE_MADE + T('screen 3'), None), (NORMAL, ALONE_MADE + T('walk 0', 'walk 1'), None)]
-    stops = [('lchange 0 ff 11', '45a918'), ('lchange 0 1 1d', '459cd0')]
-    cases += [(NORMAL, ALONE_MADE + T(op), 'notported@' + at) for op, at in stops]
+    # into two states of the copy with the list's own handlers
+    cases += [(NORMAL, ALONE_MADE + T(op), None) for op in ('lchange 0 ff 11', 'lchange 0 1 1d')]
     # with a logger set: to a state with a name, and to one past the names
     cases += [(NORMAL, ALONE_MADE + T('lchange 0 1 %x 1' % to), 'notported@10beb4') for to in (2, 40)]
     boxes = (('T_HeadLineText_00', '45c9f4'), ('T_FileFull_00', '45ca08'), ('T_Delete_00', '45ca1c'))

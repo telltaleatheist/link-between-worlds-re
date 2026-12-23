@@ -120,6 +120,33 @@ bool SaveData::deleteFile(uint32_t index) {
     return true;
 }
 
+// 0x002937C4. FIX (A): a slot past the third is what follows the slots, read or written over.
+void SaveFiles::copySlot(uint32_t to, uint32_t from) {
+    if (to == from)
+        return;
+    if (to >= 3 || from >= 3)
+        originalFaults(0x002937FC, "a save slot past the third copied");
+    mem_cpy(slots[to].bytes(), slots[from].bytes(), 0xE00);
+    mem_cpy(slots[to].bytes() + 0xE00, slots[from].bytes() + 0xE00, 0x600);
+    mem_cpy(slots[to].bytes() + 0x1400, slots[from].bytes() + 0x1400, 0x200);
+    m440C[to] |= 7;
+}
+
+// 0x004C3798. FIX (A): a slot past the third made the current one.
+bool SaveData::copyFile(uint32_t to, uint32_t from) {
+    if (!thread || m9B8[1] == 0 || m9C0 > 1)
+        return false;
+    files.copySlot(to, from);
+    if (to >= 3)
+        originalFaults(0x004C3808, "a save slot past the third copied to");
+    currentIndex = to;
+    current = &files.slots[to];
+    files.m440C[to] |= 7;
+    m9C0 = 7;
+    m9C4 = 1;
+    return true;
+}
+
 // 0x004C38B0. FIX (A): an index past the three slots: the original takes what lies after them for a slot.
 void SaveData::setCurrent(uint32_t index) {
     if (index >= 3)

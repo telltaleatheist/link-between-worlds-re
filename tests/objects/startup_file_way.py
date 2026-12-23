@@ -34,7 +34,9 @@ m is a machine of the list: 0 its screen's, 1 its headline's.
                      list's root pane, 7 its layout, 8 its holder, 9 the second music machine, a the headline's window (a pane of
                      another name), b the same named as a pane of another kind, c its back button, d its last choice,
                      e the seven screens, with the list kept to call things on,
-                     f its root pane, with the headline's window in its place, 10 start, 11 its first file's button, 12 what that shows
+                     f its root pane, with the headline's window in its place, 10 start, 11 its first file's button, 12 what that shows,
+                     13 the OK button, 14 and 15 the first and second pane of a copy (renamed), 16 what the second file's root
+                     pane says it is under, 17 the screens' frame
   wquiet m           its machine m given a logger with nothing to tell
   wlabel text [f]    that label (hex) taken out of the list's message file, or of the file f (hex)
   wname i text       0x002939A4 for file i with a name (hex, 16-bit characters); no text: null; 'wempty i' an empty one, 'wlong i n' one of n characters
@@ -45,12 +47,18 @@ m is a machine of the list: 0 its screen's, 1 its headline's.
                      r: between its begin and end, the commands' length and CRC (one word more: its matrices as they are)
   wwhere             the list's place among the interface's nodes
   wplaying i v       the list's animation i playing (v 1) or not
+  wfstate f s        file f's button's machine in state s, nothing entered
   wfplaying f w v    file f's button's animation (w 0), or its contents' of a change (w 1), playing or not
   wkey t r h         the buttons just pressed, let go and held on that controller
   wsave t r s        the save data with a Save thread (t 1) or none, its saves read (r), its status s (+0x9C0)
   wrand a b c d      the global random generator's state
   wstreet            without the StreetPass object (it has no receiver here; its box is startup_save_delete's)
   whold id           0x00587B7C with a sound's id and the first machine's record (the list itself gives it none)
+  wcopy t f          0x004C3798 copying slot f to slot t by itself: its answer, then as 'wsaved'
+  wtree              what is under each pane a file's button can hang under, and what each button says it is under
+  wcount n           the frames the screen's machine has been in its state
+  wprev s            the state the screen's machine says it was in before
+  wframeat s x       the frame's state and next, nothing called
   wsaved             what the save data holds: the three slots, the common part, the dirty words, the current slot, the status
   wdelete i          0x004C3824 for slot i by itself: its answer, then as 'wsaved'
   wfilename i        0x00320DB0 on slot i's name, the name after
@@ -94,7 +102,11 @@ PORTED = (0x0045B450, 0x00456D70, 0x00456C90, 0x0045737C, 0x00457440, 0x0045B84C
           0x00458E18, 0x0045A264, 0x00458694, 0x00459BCC, 0x0045792C, 0x00457080,
           # the choice of mode and delete
           0x0045A1E4, 0x00458460, 0x0045A89C, 0x0045A570, 0x0045943C, 0x0045A054, 0x004580FC, 0x0045B384, 0x0045AEC8, 0x0045A7A4,
-          0x004594AC, 0x0045969C, 0x00457350, 0x0045A808, 0x00459504, 0x0045B224, 0x0045AAC8, 0x0045A6E4, 0x00459474)
+          0x004594AC, 0x0045969C, 0x00457350, 0x0045A808, 0x00459504, 0x0045B224, 0x0045AAC8, 0x0045A6E4, 0x00459474,
+          # copy
+          0x0045A918, 0x00459A4C, 0x00459634, 0x004570F0, 0x0045A324, 0x00458A3C, 0x0045AEF0, 0x0045A538, 0x00459E48, 0x00457B90,
+          0x0045B400, 0x0045B33C, 0x0045972C, 0x00457594, 0x00459668, 0x004571B0, 0x00459ECC, 0x00457F88, 0x00458AFC, 0x00456FD0,
+          0x00459F54, 0x00457FC0, 0x00458B00, 0x00457008, 0x00459CD0, 0x00457974)
 SPOT = 0x201E8000 + 0x2A00   # the test's own: a string's two words, a play; then a text
 TEXT = SPOT + 0x40
 LONG_AT = 0x50000000   # mapped for the call only
@@ -106,6 +118,8 @@ NONE = 0xFFFFFFFF
 CURSOR, COMMANDS = 0x00715480, 0x40000   # the drawing's cursor, and the room its commands are given
 STREET_PASS = 0x00709EC0
 HOLD_SOUND = 0x00587B7C
+COPY_FILE = 0x004C3798
+PANES = (b'N_FileOne_00', b'N_FileTwo_00', b'N_FileThree_00', b'N_CopyFileOne_00', b'N_CopyFileTwo_00')
 DELETE_FILE, NAME_FILE, START_NAME, RANDOM, DEFAULT_NAME = 0x004C3824, 0x00320DB0, 0x005278B4, 0x00715388, 0x007124F8
 
 
@@ -309,6 +323,14 @@ class FileWayOps(startup_file_choice.FileChoiceOps):
             o.put(n + (0x1E0 if k == 0xC else 0x1C4 + 4 * 5), 0)
         elif k in (0x10, 0x11, 0x12):
             o.put((n + 0x1DC, n + 0x1E4, self.button(0) + 0xFC)[k - 0x10], 0)
+        elif k == 0x13:
+            o.put(n + 0x1C4, 0)
+        elif k in (0x14, 0x15):
+            o.o.write(self._pane(PANES[k - 0x11]) + 0x80, b'X\0')
+        elif k == 0x16:
+            o.put(self._root(1) + 0xC, 0)
+        elif k == 0x17:
+            o.put(self.screens() + 0x28, 0)
         elif k == 0xE:
             self.kept = n
             o.put(HOLDER, 0)
@@ -319,6 +341,30 @@ class FileWayOps(startup_file_choice.FileChoiceOps):
             if k == 0xB:
                 p = self._pane(b'T_FileFull_00')
                 o.o.write(p + 0x80, WINDOW + b'\0')
+
+    def _root(self, i):
+        u = self.o.u32
+        return u(u(u(self.button(i) + 0x1C)) + 0x10)
+
+    def _tree(self):
+        o, u = self.o, self.o.u32
+        roots = [self._root(i) for i in range(3)]
+        out = ';t'
+        for name in PANES:
+            out += '|'
+            p = self._pane(name)
+            if not p:
+                out += '-'
+                continue
+            link = u(p + 0x14)
+            while link != p + 0x14:
+                out += str(roots.index(link - 4)) if link - 4 in roots else 'x'
+                link = u(link)
+        for root in roots:
+            parent = u(root + 0xC)
+            name = bytes(o.o.read(parent + 0x80, 24)).split(b'\0')[0].decode() if parent else '-'
+            out += '|' + name
+        return out
 
     def op(self, verb, w):
         """Whether the verb is one of these; what it says is added to the title's log."""
@@ -414,6 +460,9 @@ class FileWayOps(startup_file_choice.FileChoiceOps):
             run(CHANGE_LIST, [n + (0x17C, 0x1A0)[x(0)], x(1)])
         elif verb == 'wstate':
             t.byte(n + (0x180, 0x1A4)[x(0)], x(1))
+            shown = False
+        elif verb == 'wfstate':
+            t.byte(self.button(x(0)) + 0xCC, x(1))
             shown = False
         elif verb in ('wenter', 'wexec'):
             table = u(n + (0x17C, 0x1A0)[x(0)] + (0x18 if verb == 'wenter' else 0x1C))
@@ -530,6 +579,23 @@ class FileWayOps(startup_file_choice.FileChoiceOps):
             shown = False
         elif verb == 'wsaved':
             self._saved()
+            shown = False
+        elif verb == 'wcopy':
+            got, _ = run(COPY_FILE, [u(SAVE), x(0), x(1)])
+            t.log += ';%x' % (got & 0xFF)
+            self._saved()
+            shown = False
+        elif verb == 'wtree':
+            t.log += self._tree()
+            shown = False
+        elif verb == 'wcount':
+            o.put(n + 0x17C, x(0))
+            shown = False
+        elif verb == 'wprev':
+            t.byte(n + 0x181, x(0))
+            shown = False
+        elif verb == 'wframeat':
+            o.o.write(u(self.screens() + 0x28) + 0xD, bytes([x(0), x(1)]))
             shown = False
         elif verb == 'wdelete':
             got, _ = run(DELETE_FILE, [u(SAVE), x(0)])

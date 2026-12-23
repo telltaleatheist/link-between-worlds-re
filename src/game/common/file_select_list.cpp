@@ -167,6 +167,7 @@ const char kLayout[] = "Mn_FileSelectB";   // 0x00713968
 constexpr const char* kSelectSound = "SE_S_FILE_SELECT";   // 0x0045BB34
 constexpr const char* kDecideSound = "SE_S_FILE_DECIDE";   // 0x0045BB48
 constexpr uint32_t kA = 1, kB = 2;   // the console's buttons
+constexpr int32_t kOk = 0;           // the choice
 
 // What a function reads through a pointer. FIX (A): null where the original goes through null, `at`.
 template <class T>
@@ -780,7 +781,7 @@ constexpr int32_t kCommands = 3;
 constexpr uint32_t kCommandButtons[kCommands] = {0x8, 0x2000, 0x4000};
 constexpr int16_t kCheckOn[kCommands] = {0x14, 0x15, 0x16}, kCheckOff[kCommands] = {0x17, 0x18, 0x19};
 constexpr uint32_t kHeldFor = 0xB4;   // the steps all three are held for: three seconds
-constexpr int32_t kOk = 0, kNormalMode = 3, kHardMode = 4;
+constexpr int32_t kNormalMode = 3, kHardMode = 4;
 
 }  // namespace
 
@@ -1035,33 +1036,426 @@ void FileSelectList::executeDeleteCancel() {
         screenState.changeState(CntSelected);
 }
 
-#define ALBW_STOP(handler, at) void FileSelectList::handler() { notPorted(at); }
-ALBW_STOP(enterStartCopyFull, 0x0045A918)
-ALBW_STOP(executeStartCopyFull, 0x00459A4C)
-ALBW_STOP(enterCopyFull, 0x00459634)
-ALBW_STOP(executeCopyFull, 0x004570F0)
-ALBW_STOP(enterEndCopyFull, 0x0045A324)
-ALBW_STOP(executeEndCopyFull, 0x00458A3C)
-ALBW_STOP(enterStartCopyChoice, 0x0045AEF0)
-ALBW_STOP(executeStartCopyChoice, 0x0045A538)
-ALBW_STOP(enterCopyChoice, 0x00459E48)
-ALBW_STOP(executeCopyChoice, 0x00457B90)
-ALBW_STOP(enterButtonDecideToStartCopy, 0x0045B400)
-ALBW_STOP(executeButtonDecideToStartCopy, 0x0045B33C)
-ALBW_STOP(enterStartCopy, 0x0045972C)
-ALBW_STOP(executeStartCopy, 0x00457594)
-ALBW_STOP(enterCopyWait, 0x00459668)
-ALBW_STOP(executeCopyWait, 0x004571B0)
-ALBW_STOP(enterCopyDecide, 0x00459ECC)
-ALBW_STOP(executeCopyDecide, 0x00457F88)
-ALBW_STOP(enterCopying, 0x00458AFC)
-ALBW_STOP(executeCopying, 0x00456FD0)
-ALBW_STOP(enterCopyFinish, 0x00459F54)
-ALBW_STOP(executeCopyFinish, 0x00457FC0)
-ALBW_STOP(enterEndCopy, 0x00458B00)
-ALBW_STOP(executeEndCopy, 0x00457008)
-ALBW_STOP(enterCopyCancel, 0x00459CD0)
-ALBW_STOP(executeCopyCancel, 0x00457974)
-#undef ALBW_STOP
+// Copy.
+
+namespace {
+
+// The panes on the screen the two places of a copy hang under (the SafeStrings at 0x007139F8 and 0x00713A00).
+constexpr const char* kCopyPaneOne = "N_CopyFileOne_00";
+constexpr const char* kCopyPaneTwo = "N_CopyFileTwo_00";
+
+// The screen's pane file `i`'s button hangs under. FIX (A): a number past the third reads past the table, at `at`.
+const char* filePane(int32_t i, uint32_t at) {
+    if (uint32_t(i) >= uint32_t(FileSelectList::kFiles))
+        originalFaults(at, "a file past the third given a pane of the file select's list");
+    return kFilePanes[i];
+}
+
+nw::lyt::Pane& rootOf(const FileButton& file) { return there(file.m1C->layout->rootPane, 0x003FF914); }
+
+// `root` taken out of `from`'s children and put last among those of the screen's pane `to`. FIX (A): with either pane
+// missing the original reads through null: at 0x00111F04 taking out (0x00111EF0), at 0x00112364 putting in.
+void movePane(LayoutHolder& list, nw::lyt::Pane* from, nw::lyt::Pane& root, const char* to) {
+    there(from, 0x00111F04).removeChild(&root);                        // 0x003FF904
+    there(list.findPane(sead::SafeString(to)), 0x00112364).appendChild(&root);   // 0x003FF898
+}
+
+// A part in place, or on its way in, sent out.
+void leaveIfThere(UiNode1B6E04& n) {
+    if (n.state == UiNode::kIn || settled(n))
+        n.leave();   // 0x0012C718
+}
+
+// The buttons' cursor taken away, and the frame with it.
+void dropCursor(FileSelectList& list) {
+    list.stopWaiting();
+    list.m210 = -1;
+    there(FileSelectScreens::sInstance, 0x002DFB38).leaveFrame();
+}
+
+// The third file of the three, by the two others. The number is as the original works it out, and may be none of them.
+int32_t otherFile(uint32_t one, int32_t another) { return int32_t(3u - one - uint32_t(another)); }
+
+}  // namespace
+
+// 0x0045A918: no empty file to copy to. What the opened file shows of itself goes, the words for it come, and OK.
+void FileSelectList::enterStartCopyFull() {
+    setHeadLine("HeadLineText_02");   // 0x007139A0
+    m1C->setVisible(fileAt(m214).m1C->findPane(sead::SafeString("L_FileStateOne_00")), false);   // 0x005229AC, 0x00167E04
+    playAnim(plays0F8[0], m1C, 0xF);    // Cancel of G_FileInfo_00
+    playAnim(plays0F8[4], m1C, 0x1C);   // InFileFull
+    if (settled(there(start, 0x0045A9EC)))
+        start->leave();
+    if (settled(there(back, 0x0045AA04)))
+        back->leave();
+    for (FileSelectChoice* const c : choices)
+        if (settled(there(c, 0x0045AA2C)))
+            c->leave();
+    comeIn(there(choices[kOk], 0x0045AA64));
+    dropCursor(*this);
+}
+
+// 0x00459A4C
+void FileSelectList::executeStartCopyFull() {
+    if (!plays0F8[0].playing() && !plays0F8[4].playing())
+        screenState.changeState(CopyFull);
+}
+
+// 0x00459634
+void FileSelectList::enterCopyFull() {
+    selectButton(kOk, false);
+    m224 = 1;
+    there(Object70B850::sInstance, 0x00166C00).takeInput(true);
+}
+
+// 0x004570F0: OK. There is no B here.
+void FileSelectList::executeCopyFull() {
+    watchButtons();
+    const uint32_t pressed = pressedOn(*this, 0x0045712C);
+    if (m224 && (pressed & kA)) {
+        pressButton();
+        return;
+    }
+    if (there(choices[kOk], 0x0045714C).decided) {
+        leaveButtons();
+        screenState.changeState(EndCopyFull);
+        playSound("SE_S_DECIDE");
+    }
+}
+
+// 0x0045A324
+void FileSelectList::enterEndCopyFull() {
+    setHeadLine("HeadLineText_01");   // 0x00713998
+    playAnim(plays0F8[0], m1C, 0xF, LayoutPlay::Backward);   // Cancel of G_FileInfo_00
+    playAnim(plays0F8[4], m1C, 0x1D);                        // OutFileFull
+    dropCursor(*this);
+}
+
+// 0x00458A3C
+void FileSelectList::executeEndCopyFull() {
+    if (plays0F8[0].playing() || plays0F8[4].playing())
+        return;
+    m1C->setVisible(fileAt(m214).m1C->findPane(sead::SafeString("L_FileStateOne_00")), true);
+    screenState.changeState(CntSelected);
+}
+
+// 0x0045AEF0: two empty files: which of them? Both go to the places of a copy and come in.
+void FileSelectList::enterStartCopyChoice() {
+    setHeadLine("HeadLineText_03");   // 0x007139A8
+    headLineIn.mode = LayoutPlay::Forward;
+    headLineIn.play(1.0f);
+    fileAt(m214).fileState.changeState(FileButton::CopyMaster);
+    playAnim(plays0F8[5], m1C, 0x1E, LayoutPlay::AtStart);   // CopyFinish
+    const auto offer = [this](int32_t i, const char* to, uint32_t at) {
+        FileButton& file = fileAt(i);
+        nw::lyt::Pane& root = rootOf(file);
+        movePane(*m1C, m1C->findPane(sead::SafeString(filePane(i, at))), root, to);
+        if (gone(file)) {
+            file.next = UiNode::kIn;
+            file.fileState.changeState(FileButton::CopyChoice);
+        }
+    };
+    offer(otherFile(m230, m214), kCopyPaneOne, 0x0045AFC0);
+    offer(int32_t(m230), kCopyPaneTwo, 0x0045B07C);
+    playAnim(plays0F8[0], m1C, 0xF);   // Cancel of G_FileInfo_00
+    if (settled(there(start, 0x0045B144)))
+        start->leave();
+    for (FileSelectChoice* const c : choices)
+        if (settled(there(c, 0x0045B16C)))
+            c->leave();
+    dropCursor(*this);
+}
+
+// 0x0045A538
+void FileSelectList::executeStartCopyChoice() {
+    if (!headLineIn.playing() && !plays0F8[0].playing())
+        screenState.changeState(CopyChoice);
+}
+
+// 0x00459E48: the two places listen to a finger, and the cursor goes to the one that is not the last found empty.
+void FileSelectList::enterCopyChoice() {
+    for (int32_t i = 0; i < kFiles; ++i) {
+        if (i == m214)
+            continue;
+        UiInput& input = there(there(files[i], 0x00459E70).input, 0x002C00AC);
+        input.reset();   // 0x002C00A8
+        input.flags |= UiInput::kHasPane;
+    }
+    m224 = 1;
+    there(Object70B850::sInstance, 0x00166C00).takeInput(true);
+    moveCursor(otherFile(m230, m214));
+}
+
+// 0x00457B90: where to. A finger chooses at once; A lights the place up first. Back leaves the copy.
+void FileSelectList::executeCopyChoice() {
+    watchButtons();
+    for (int32_t i = 0; i < kFiles; ++i) {
+        if (i == m214)
+            continue;
+        const UiInput& input = there(there(files[i], 0x00457BD0).input, 0x00457BD4);
+        if (input.flags & UiInput::kTouched)
+            m224 = 0;
+        if (input.flags & UiInput::kLetGo) {
+            m230 = uint32_t(i);
+            screenState.changeState(StartCopy);
+            playSound("SE_S_DECIDE");
+            return;
+        }
+        if (input.flags & UiInput::kSlidOff)
+            m224 = 1;
+    }
+    if (m224) {
+        const uint32_t pressed = pressedOn(*this, 0x00457C84);
+        if (pressed & kA) {
+            if (m210 == kBack) {
+                pressButton();
+                return;
+            }
+            m230 = uint32_t(m210);
+            screenState.changeState(ButtonDecideToStartCopy);
+            playSound("SE_S_DECIDE");
+            return;
+        }
+        if (pressed & kB) {
+            selectButton(kBack, false);
+            pressButton();
+            return;
+        }
+        // The two places and back, the file copied stepped over; past either end is back.
+        const auto go = [this](int32_t to) {
+            if (to < 0 || to >= kFiles) {
+                selectButton(kBack, true);
+                return;
+            }
+            moveCursor(to);
+            playSound("SE_S_SELECT");
+        };
+        if (pressed & UiCursor::kDown) {
+            int32_t to = m210 == kBack ? 0 : int32_t(uint32_t(m210) + 1);
+            if (to == m214)
+                to = int32_t(uint32_t(to) + 1);
+            go(to);
+        }
+        if (pressedOn(*this, 0x00457EA0) & UiCursor::kUp) {
+            int32_t to = m210 == kBack ? kFiles - 1 : int32_t(uint32_t(m210) - 1);
+            if (to == m214)
+                to = int32_t(uint32_t(to) - 1);
+            go(to);
+        }
+    }
+    if (there(back, 0x00457F14).decided) {
+        leaveButtons();
+        screenState.changeState(CopyCancel);
+        playOn(*back, "SE_S_BACK");
+    }
+}
+
+// 0x0045B400
+void FileSelectList::enterButtonDecideToStartCopy() {
+    fileAt(int32_t(m230)).fileState.changeState(FileButton::KeyOnCopy);
+    dropCursor(*this);
+}
+
+// 0x0045B33C: on once the place's light is on
+void FileSelectList::executeButtonDecideToStartCopy() {
+    const FileButton& file = fileAt(int32_t(m230));
+    if (file.fileState.current == FileButton::KeyOnCopy && !file.anim.playing())
+        screenState.changeState(StartCopy);
+}
+
+// 0x0045972C: the place is settled: chosen of two, or the only empty one, straight from the opened file. OK comes in.
+void FileSelectList::enterStartCopy() {
+    setHeadLine("HeadLineText_04");   // 0x007139B0: it is given the two files' numbers
+    if (screenState.previous != CntSelected) {
+        fileAt(int32_t(m230)).fileState.changeState(FileButton::CopyChoiced);
+        // With the third file one of the two, the buttons of the question are two files apart: the other place's way.
+        if (m230 == 2 || (m214 == 2 && m230 == 1))
+            playAnim(plays0F8[5], m1C, 0x1F);   // CopyBtn2to1
+        for (int32_t i = 0; i < kFiles; ++i)
+            if (i != m214 && uint32_t(i) != m230)
+                leaveIfThere(fileAt(i));
+    } else {
+        headLineIn.mode = LayoutPlay::Forward;
+        headLineIn.play(1.0f);
+        fileAt(m214).fileState.changeState(FileButton::CopyMaster);
+        playAnim(plays0F8[5], m1C, 0x1E, LayoutPlay::AtStart);   // CopyFinish
+        FileButton& file = fileAt(int32_t(m230));
+        nw::lyt::Pane& root = rootOf(file);
+        movePane(*m1C, m1C->findPane(sead::SafeString(filePane(int32_t(m230), 0x00459840))), root, kCopyPaneOne);
+        if (gone(file)) {
+            file.next = UiNode::kIn;
+            file.fileState.changeState(FileButton::CopyDest);
+        }
+        playAnim(plays0F8[0], m1C, 0xF);   // Cancel of G_FileInfo_00
+        if (settled(there(start, 0x00459908)))
+            start->leave();
+        for (FileSelectChoice* const c : choices)
+            if (settled(there(c, 0x00459930)))
+                c->leave();
+    }
+    comeIn(there(choices[kOk], 0x00459A00));
+    dropCursor(*this);
+}
+
+// 0x00457594: on once the frame is away and, of two places, the chosen one is where it goes; it is then moved up to the first.
+void FileSelectList::executeStartCopy() {
+    FileSelectScreens* const screens = FileSelectScreens::sInstance;
+    if (screenState.previous != CntSelected) {
+        const FileButton& file = fileAt(int32_t(m230));
+        if (file.fileState.current != FileButton::CopyDest || !there(screens, 0x00547404).frameGone())
+            return;
+        nw::lyt::Pane& root = rootOf(file);
+        movePane(*m1C, root.parent, root, kCopyPaneOne);
+    } else if (plays0F8[0].playing() || headLineIn.playing() || fileAt(m214).anim.playing() ||
+               !there(screens, 0x00547404).frameGone()) {
+        return;
+    }
+    screenState.changeState(CopyWait);
+}
+
+// 0x00459668
+void FileSelectList::enterCopyWait() {
+    selectButton(kOk, false);
+    m224 = 1;
+    there(Object70B850::sInstance, 0x00166C00).takeInput(true);
+}
+
+// 0x004571B0: are you sure? OK and back, left and right between them.
+void FileSelectList::executeCopyWait() {
+    watchButtons();
+    if (m224) {
+        const uint32_t pressed = pressedOn(*this, 0x004571EC);
+        if (pressed & (kA | kB)) {
+            if (!(pressed & kA))
+                selectButton(kBack, false);
+            pressButton();
+            return;
+        }
+    }
+    if (there(choices[kOk], 0x00457238).decided) {
+        leaveButtons();
+        screenState.changeState(CopyDecide);
+        playSound("SE_S_DECIDE");
+        return;
+    }
+    if (there(back, 0x00457284).decided) {
+        leaveButtons();
+        screenState.changeState(CopyCancel);
+        playOn(*back, "SE_S_BACK");
+        return;
+    }
+    if (m224 && (pressedOn(*this, 0x004572E8) & (UiCursor::kLeft | UiCursor::kRight)))
+        selectButton(m210 == kBack ? kOk : int32_t(kBack), true);
+}
+
+// 0x00459ECC
+void FileSelectList::enterCopyDecide() {
+    setHeadLine("HeadLineText_05");   // 0x007139B8
+    fileAt(int32_t(m230)).fileState.changeState(FileButton::CopyDecide);
+    dropCursor(*this);
+}
+
+// 0x00457F88: the copy is asked for, again each step while the save data cannot take it.
+void FileSelectList::executeCopyDecide() {
+    if (there(SaveData::sInstance, 0x004C37A0).copyFile(m230, uint32_t(m214)))   // 0x004C3798
+        screenState.changeState(Copying);
+}
+
+void FileSelectList::enterCopying() {}   // 0x00458AFC
+
+// 0x00456FD0: until the save data's status is idle again (0 or 1) and more than 30 steps have gone by. How the write went is
+// not looked at.
+void FileSelectList::executeCopying() {
+    if (there(SaveData::sInstance, 0x00456FD8).m9C0 <= 1 && int32_t(screenState.count) > 0x1E)
+        screenState.changeState(CopyFinish);
+}
+
+// 0x00459F54: the file copied leaves, the copy appears in its place, and OK comes in.
+void FileSelectList::enterCopyFinish() {
+    setHeadLine("HeadLineText_06");   // 0x007139C0
+    leaveIfThere(fileAt(m214));
+    playAnim(plays0F8[5], m1C, 0x1E);   // CopyFinish
+    fileAt(int32_t(m230)).fileState.changeState(FileButton::CopyFinish);
+    comeIn(there(choices[kOk], 0x0045A024));
+    selectButton(kOk, false);
+}
+
+// 0x00457FC0: OK, the console's buttons taken again only once the copy stands there.
+void FileSelectList::executeCopyFinish() {
+    Object70B850& menus = there(Object70B850::sInstance, 0x00457FD4);
+    if (!menus.mA4) {
+        const FileSelectChoice& ok = there(choices[kOk], 0x00457FE4);
+        if (!ok.decided && !ok.byKeys && !plays0F8[5].playing() && !fileAt(int32_t(m230)).anim.playing()) {
+            m224 = 1;
+            menus.takeInput(true);
+        }
+    }
+    watchButtons();
+    const uint32_t pressed = pressedOn(*this, 0x00458074);
+    if (m224 && (pressed & kA)) {
+        pressButton();
+        return;
+    }
+    if (there(choices[kOk], 0x00458094).decided) {
+        leaveButtons();
+        screenState.changeState(EndCopy);
+        playSound("SE_S_DECIDE");
+    }
+}
+
+// 0x00458B00: back to the three files: each button under its own pane again.
+void FileSelectList::enterEndCopy() {
+    setHeadLine("HeadLineText_00");   // 0x00713990
+    headLineIn.mode = LayoutPlay::Backward;
+    headLineIn.play(1.0f);
+    for (int32_t i = 0; i < 3; ++i)
+        playAnim(plays0F8[i], m1C, int16_t(0x10 + i));   // Cancel of the three buttons' groups
+    fileAt(m214).fileState.changeState(FileButton::Wait);
+    for (int32_t i = 0; i < kFiles; ++i) {
+        if (i == m214)
+            continue;
+        nw::lyt::Pane& root = rootOf(fileAt(i));
+        movePane(*m1C, root.parent, root, kFilePanes[i]);
+        if (uint32_t(i) != m230)
+            fileAt(i).fileState.changeState(FileButton::Wait);
+    }
+    fileAt(int32_t(m230)).fileState.changeState(FileButton::CopyToWait);
+    dropCursor(*this);
+    there(Object70B850::sInstance, 0x00166C00).takeInput(false);
+}
+
+// 0x00457008
+void FileSelectList::executeEndCopy() {
+    if (!headLineIn.playing() && !plays0F8[0].playing() && !plays0F8[1].playing() && !plays0F8[2].playing() &&
+        fileAt(int32_t(m230)).fileState.current == FileButton::Wait)
+        screenState.changeState(Wait);
+}
+
+// 0x00459CD0: the copy left: the places go, and the opened file is as it was.
+void FileSelectList::enterCopyCancel() {
+    setHeadLine("HeadLineText_01");   // 0x00713998
+    headLineIn.mode = LayoutPlay::Backward;
+    headLineIn.play(1.0f);
+    fileAt(m214).fileState.changeState(FileButton::CopyCancel);
+    leaveIfThere(fileAt(int32_t(m230)));
+    if (m22C == 2)
+        leaveIfThere(fileAt(otherFile(m230, m214)));
+    playAnim(plays0F8[0], m1C, 0xF, LayoutPlay::Backward);   // Cancel of G_FileInfo_00
+    dropCursor(*this);
+}
+
+// 0x00457974
+void FileSelectList::executeCopyCancel() {
+    if (headLineIn.playing() || plays0F8[0].playing() || fileAt(m214).fileState.current != FileButton::Selected)
+        return;
+    for (int32_t i = 0; i < kFiles; ++i) {
+        if (i == m214)
+            continue;
+        nw::lyt::Pane& root = rootOf(fileAt(i));
+        movePane(*m1C, root.parent, root, kFilePanes[i]);
+        fileAt(i).fileState.changeState(FileButton::Wait);
+    }
+    screenState.changeState(CntSelected);
+}
 
 }  // namespace albw

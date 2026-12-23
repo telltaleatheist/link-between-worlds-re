@@ -1328,7 +1328,7 @@ class _Original:
         if kind in ('ihook', 'iprep', 'idel', 'icalc', 'istick', 'ibound', 'itkey', 'irep', 'iclamp', 'iatan', 'ymake', 'ybuf', 'yen', 'yreg',
                     'ydel', 'ysize'):   # startup_inputprep.py
             return self.iprep.op(kind, rest)
-        if kind in ('bsing', 'bdel', 'bheap', 'bsave', 'bsagain', 'bsdel', 'brand', 'bcfg', 'bcfgset', 'bcoinset', 'bprep', 'bwake', 'bresume', 'bquit', 'bsend', 'bsleep', 'bask', 'bspend', 'bunpark', 'bbusy', 'bcoin', 'btdel', 'btfree', 'bsv', 'bsopen', 'bsstep', 'bdelfile', 'bsfill', 'bsput', 'bfs', 'bfinfo', 'bfpoke', 'bfcrc', 'bftrunc', 'bfdel', 'bcec', 'bev', 'binv', 'bfake', 'brec', 'bagain', 'bcur', 'bany0', 'bmake', 'bnomgr', 'bperm0', 'bsplit', 'bfind', 'bunreg', 'blis', 'bjoin', 'bjoined', 'brecf', 'brfind', 'bslot', 'bincl', 'bfind2', 'bdelold'):   # startup_boot.py
+        if kind in ('bsing', 'bdel', 'bheap', 'bsave', 'bsagain', 'bsdel', 'brand', 'bcfg', 'bcfgset', 'bcoinset', 'bprep', 'bwake', 'bresume', 'bquit', 'bsend', 'bsleep', 'bask', 'bspend', 'bunpark', 'bbusy', 'bcoin', 'btdel', 'btfree', 'bsv', 'bsopen', 'bsstep', 'bdelfile', 'bcopyfile', 'bsfill', 'bsput', 'bfs', 'bfinfo', 'bfpoke', 'bfcrc', 'bftrunc', 'bfdel', 'bfsum', 'bcec', 'bev', 'binv', 'bfake', 'brec', 'bagain', 'bcur', 'bany0', 'bmake', 'bnomgr', 'bperm0', 'bsplit', 'bfind', 'bunreg', 'blis', 'bjoin', 'bjoined', 'brecf', 'brfind', 'bslot', 'bincl', 'bfind2', 'bdelold'):   # startup_boot.py
             return self.boot.op(kind, rest)
         if kind == 'noalloc':   # the framework's creation argument without the graphics allocator
             self.put(self.u32(FRAMEWORK) + 0x8C, 0)

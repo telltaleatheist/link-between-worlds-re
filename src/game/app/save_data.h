@@ -84,6 +84,9 @@ struct SaveFiles {
     // 0x00293AE4: slot `index` made a new game's, as a delete does: StreetPass told to drop what the file sent (unless another
     // slot has its id), a new id that no other slot has, the three parts made new, +0x1600 set and bit 3 of its word.
     void makeSlotNew(uint32_t index);
+    // 0x002937C4: slot `from`'s three parts copied over slot `to`'s, and `to`'s marked for writing; nothing when they are one.
+    // The byte at +0x1600 and what follows it are not copied.
+    void copySlot(uint32_t to, uint32_t from);
 
     SaveSlot slots[3];       // +0x0000
     uint8_t common[0x200];   // +0x420C: left as the heap had it
@@ -142,6 +145,9 @@ public:
     // written and the write asked for (status 7), the common file to keep its slot. False, and nothing done, before the saves
     // are read, or with no Save thread, or with something going on.
     bool deleteFile(uint32_t index);
+    // 0x004C3798: slot `from` copied to slot `to` (SaveFiles::copySlot), which is made the current one and written as a delete
+    // is. False, and nothing done, in the same cases.
+    bool copyFile(uint32_t to, uint32_t from);
 
     SaveThread* thread;        // +0x10: null until the first open
     SaveSlot* current;         // +0x14: &files.slots[currentIndex]

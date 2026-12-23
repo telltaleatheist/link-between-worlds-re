@@ -1,7 +1,7 @@
 // The file select's screen on the touch screen, Mn_FileSelectB: the three files, every button and question, the headline
 // over them (docs/file-select.md, "The list's screen"): how it is made, how it comes in, the three files to choose from, and a file
-// opened: started, named or left, a new one's mode chosen, one deleted. Copy is not ported, and each of its functions stops the
-// program by its address. The states' names are the binary's texts, the other names are ours.
+// opened: started, named or left, a new one's mode chosen, one deleted or copied. The states' names are the binary's texts, the
+// other names are ours.
 #ifndef ALBW_GAME_COMMON_FILE_SELECT_LIST_H
 #define ALBW_GAME_COMMON_FILE_SELECT_LIST_H
 

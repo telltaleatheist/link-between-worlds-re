@@ -384,7 +384,7 @@ bool bootOp(const std::string& text, sead::Heap* root, std::vector<std::string>&
             c.u32(8, 0);
             image_used = true;
         }
-    } else if (op == "bsfill" || op == "bsput" || op == "bfs" || op == "bfinfo" || op == "bfpoke" || op == "bfcrc" || op == "bftrunc" || op == "bfdel") {
+    } else if (op == "bsfill" || op == "bsput" || op == "bfs" || op == "bfinfo" || op == "bfpoke" || op == "bfcrc" || op == "bftrunc" || op == "bfdel" || op == "bfsum") {
         albw::SaveData* s = albw::SaveData::sInstance;
         if (op == "bsfill" && s) {
             uint8_t* b = saveBytes(*s);
@@ -396,6 +396,20 @@ bool bootOp(const std::string& text, sead::Heap* root, std::vector<std::string>&
             words >> std::hex >> at;
             for (uint32_t i = 0; words >> std::hex >> v; ++i)
                 saveBytes(*s)[at - kSaveFrom + i] = uint8_t(v);
+        } else if (op == "bfsum") {
+            std::string path;
+            uint32_t at = 0, n = 0;
+            words >> path >> std::hex >> at >> n;
+            const std::vector<uint8_t>& f = gFs.files[path];
+            const uint32_t from = std::min<uint32_t>(at, uint32_t(f.size()));
+            const uint32_t count = std::min<uint32_t>(n, uint32_t(f.size()) - from);
+            uint32_t crc = 0xFFFFFFFFu;   // zlib's CRC-32, as binascii.crc32
+            for (uint32_t i = 0; i < count; ++i) {
+                crc ^= f[from + i];
+                for (int k = 0; k < 8; ++k)
+                    crc = (crc & 1) ? 0xEDB88320u ^ (crc >> 1) : crc >> 1;
+            }
+            calls.push_back("fz:" + path + ":" + hex(at) + "," + hex(n) + "," + hex(uint32_t(~crc)));
         } else if (op != "bsfill" && op != "bsput") {
             gFs.op(op, words);
         }
@@ -405,7 +419,7 @@ bool bootOp(const std::string& text, sead::Heap* root, std::vector<std::string>&
         answer = cecOp(words);
     } else if (op == "bwake" || op == "bresume" || op == "bquit" || op == "bsend" || op == "bsleep" || op == "bask" ||
                op == "bspend" || op == "btdel" || op == "btfree" || op == "bunpark" || op == "bbusy" || op == "bcoin" ||
-               op == "bsv" || op == "bsopen" || op == "bsstep" || op == "bdelfile") {
+               op == "bsv" || op == "bsopen" || op == "bsstep" || op == "bdelfile" || op == "bcopyfile") {
         // the game threads after the prepare: woken, resumed, told to quit, sent a message, run while main sleeps,
         // asked for coins, destroyed, unparked, put in or out of the busy array; or the coin library's answers set
         albw::EngineSingleton* e = albw::EngineSingleton::sInstance;
@@ -454,6 +468,10 @@ bool bootOp(const std::string& text, sead::Heap* root, std::vector<std::string>&
                 albw::SaveData::sInstance->step();
             } else if (op == "bdelfile") {
                 answer = hex(albw::SaveData::sInstance->deleteFile(uint32_t(i)));
+            } else if (op == "bcopyfile") {
+                unsigned long to = 0;
+                words >> std::hex >> to;
+                answer = hex(albw::SaveData::sInstance->copyFile(uint32_t(to), uint32_t(i)));
             } else if (op == "bsv") {   // Save asked for state i through its request
                 albw::SaveThread* s = e->save;
                 bool got = false;

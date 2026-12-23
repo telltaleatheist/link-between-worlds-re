@@ -233,6 +233,7 @@ void FileSelectScreens::dismissGuide() {
 }
 
 bool FileSelectScreens::guideGone() const { return !guide || (guide->state == UiNode::kHidden && guide->next == UiNode::kHidden); }
+bool FileSelectScreens::frameGone() const { return !frame || (frame->state == UiNode::kHidden && frame->next == UiNode::kHidden); }
 bool FileSelectScreens::guideShown() const { return guide && guide->state == UiNode::kShown && guide->next == UiNode::kShown; }
 int32_t FileSelectScreens::takenFile() const { return files->taken(); }
 int32_t FileSelectScreens::chosenFile() const { return files->m214; }
