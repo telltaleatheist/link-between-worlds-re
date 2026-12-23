@@ -2870,17 +2870,46 @@ then (`0x00565B8C`) and `0x003CBAE4`. In all, 18,432 of the 21,572 bytes counted
 - **The light table** goes to the GPU with the top screen: after its third layer, the next record is noted in the table and marked.
 - **A picture under the world** (`0x003C1C74`). The singleton may have a whole-screen picture for each eye (+0x2C20). The screen's depth is then
   cleared and the picture copied over it before the first layer. `0x002FD5E4` has them made (`0x0012F914`), and the event that takes
-  Link into another area (docs/world-frame.md, `0x002FDBC4`) lets them go (`0x0012F62C`); none of these is ported yet.
+  Link into another area (docs/world-frame.md, `0x002FDBC4`) lets them go (`0x0012F62C`). See "The picture under the world" below.
 
 `startup_world_drawn` and `startup_world_lights` run them, with recordings and views of the test's own.
 
 **The views that follow a model** (`0x002C30E8`) come before the layers: small pictures of their own, kept by the holder at `0x0070BBD8`.
 Each is cleared, and its commands are the scene's fog (`0x0026EB74`), the holder's fixed list called, the view's own and the framework's
-words for the screen (`0x0054D264`). A view's own two steps, `0x002FF4C0` and `0x002FF5D0`, are not ported. There are no views when
-the first scene is first drawn.
+words for the screen (`0x0054D264`). A plain view's own two steps, `0x002FF4C0` and `0x002FF5D0`, are not ported; an eye's (below) are. There are
+no views when the first scene is first drawn.
 
 `startup_layers_recorded`, `startup_last_rows` and `startup_views_drawn` run them, the layers with the meshes skipped by the original's own
 switch (bit 0 of `0x0070B968`) and views of the test's own.
+
+**The picture under the world** (ALBW-376; src/game/graphics/holder_2c3034.cpp). Two views of the kind that follows a model, one for each eye, except
+that they follow nothing: each is the whole top screen, drawn once and then laid under the world in every frame.
+
+- **Made** (`0x0012F914`), unless the screen capture is shown or about to be (`0x0051E520`). The heap for captures is emptied, and one named
+  "UraTex" made in it. Each view gets a picture of 240 by 400, two bytes a pixel, and everything else a view needs from that heap
+  (`0x002FF8A4`: the picture's memory, the words that draw into it, those that use it as a texture, a viewport, a projection). Its depth buffer
+  is the holder's. It goes in the holder's list (`0x002C2F88`). Last, the heap is cut down to what is used.
+- **Drawn** (`0x003C1D1C`) in the next frame, with the holder's other views: the first camera set's eye, and the meshes of the singleton's
+  array at +0x207C. Then the view leaves the list, so this happens once. The picture is in a heap, not in VRAM, so the GPU can't fill it:
+  the processor fills it with 0xFF at a frame's end (`0x003C1C08`, given 1), and only the depth is cleared before the draw.
+- **Laid under** (`0x003C1C74`) in every frame after.
+- **Let go** (`0x0012F62C`): the heap is destroyed, and the views leave the holder's list with it.
+- **The far scenery** (actors MapVRSimple, MapVRHera and MapVRSky) is left out of the first layer while the pictures last: bit 0 of its instances'
+  flags (+0x164), which takes an instance out of that pass (docs/bch.md, "Which passes"), is set when they are made and cleared when they go.
+
+*What is in the pictures.* The meshes of the array at +0x207C. `0x002FD5E4` asks for the pictures only after `0x00276D80`, which goes through the
+stage's rooms that aren't asleep, other than the one Link goes to and those whose links name it. For each, `0x001303C8` empties the array and fills it
+with the meshes of the instances whose actor is in that room, and sets bit 0 on them. So all those rooms are out of the first layer, but only the last
+one's meshes are left for the pictures. Which rooms aren't asleep at that moment is not checked: with one there is nothing lost.
+
+*Where.* `0x002FD5E4` is the only caller of `0x0012F914`, and it does so only when its third argument isn't 0. Its only caller, `0x00290EA8`, gives 1
+only when the kind of place is 0xB (the Tower of Hera), the room Link goes to has number 3 (+0x3C0), and that room isn't among those whose links
+name the room he is in (+0x304). In `DungeonHera1`, the tower's only stage, the rooms are numbered 0 to 20. Room 3's links name room 4 alone, so it
+is the way into room 3 from any room but that one; room 2, just below, is the only one whose links name room 3. That stage also has the game's only
+MapVRHera.
+Read from the code and the player's stage files; how it looks in play is not checked.
+
+`startup_eye_views_made`, `startup_eye_views_set_up`, `startup_eye_views_kept` and `startup_eye_views_drawn` run them.
 
 **The scene's interface** (ALBW-367). The message windows, the title and the like belong to the scene: they are drawn after the world and before
 the faders, by an order of their own (+0x68 of a node), and +0x0F, which leaves a node out of the later pass, doesn't leave it out here.

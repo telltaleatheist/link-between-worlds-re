@@ -203,7 +203,7 @@ bool op(const std::string& line, albw::AppFramework& fw, std::vector<std::string
         albw::display::EyeView& e = made[v.at(0)];
         e.under = uint8_t(v.at(1));
         e.flags = v.at(2);
-        e.picture = v.at(3);
+        e.setup.m00 = v.at(3);
         e.pictureBytes = v.at(4);
         rs->eyeViews[v[0]] = v[1] != 2 ? &e : nullptr;
     } else if (kind == "lypick") {

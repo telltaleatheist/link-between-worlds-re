@@ -571,7 +571,8 @@ compares it, so a wrong argument from the prepare (the boot record's index, the 
 
 src/game/graphics/holder_2c3034. Made once (the current heap when none is given; null with no room), its singleton
 disposer at +0x00 (vtable `0x006EF734`). The name is ours: it holds a 240 by 400 buffer of two bytes a pixel, the top
-screen's size. What draws into it is not checked. Its constructor `0x002C3304`:
+screen's size. It is the depth buffer of the pictures in its list that have none of their own (`0x002C3098`;
+docs/startup-world.md, "The picture under the world"). Its constructor `0x002C3304`:
 
 | Offset | What |
 |---|---|

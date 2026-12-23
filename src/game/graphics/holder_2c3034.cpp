@@ -7,7 +7,11 @@
 #include "crt/arm_memcpy.h"
 #include "game/app/app_framework.h"
 #include "game/app/engine_singleton.h"
+#include "game/app/resource_root.h"
+#include "game/common/actors.h"
+#include "game/common/entry_actor.h"
 #include "game/common/not_ported.h"
+#include "game/common/object_0070b800.h"
 #include "game/engine/mtx_math.h"
 #include "game/engine/vec_leaves.h"
 #include "game/engine/vec_math.h"
@@ -18,7 +22,10 @@
 #include "game/graphics/render_singleton.h"
 #include "game/graphics/state_commands.h"
 #include "game/graphics/viewport.h"
+#include "game/sdk/gr_texture.h"
+#include "game/sead/exp_heap.h"
 #include "game/sead/heap.h"
+#include "game/sead/task_scene.h"
 
 namespace albw {
 namespace display {
@@ -137,6 +144,289 @@ void Holder2C3034::drawViews(Holder2C3034* self, int screen) {
     rs->poolC.array.ptrNum = 0;
 }
 
+namespace {
+
+FollowingView* viewOf(const sead::ListNode* n) { return static_cast<const sead::TListNode<FollowingView>*>(n)->data; }
+
+}  // namespace
+
+// 0x0049F500 with 0x00689C48, which compares the nodes' views.
+void Holder2C3034::dropRepeats(sead::ListImpl& list) {
+    if (list.count <= 1)
+        return;
+    for (sead::ListNode* first = list.front(); first != list.end(); first = first->next) {
+        for (sead::ListNode* n = first->next; n != list.end();) {
+            if (!n)
+                originalFaults(0x00689C4C, "a node with none after it in the holder's list: its view read through null");
+            sead::ListNode* const later = n;
+            n = n->next;
+            if (viewOf(first) == viewOf(later))
+                list.erase(later);
+        }
+    }
+}
+
+// 0x002C2F88
+void Holder2C3034::add(Holder2C3034* self, FollowingView* view) {
+    if (!view)
+        originalFaults(0x002C2F9C, "no view for the holder's list: the list it is in read through null");
+    if (!self)
+        originalFaults(0x0010F1DC, "no screen buffer holder: its list's end read through null");
+    self->list.pushBackMember(&view->node);
+    dropRepeats(self->list);
+}
+
+// 0x002C32C8. The holder's own count goes down, whichever list the view was in.
+void Holder2C3034::remove(Holder2C3034* self, FollowingView* view) {
+    if (!view)
+        originalFaults(0x002C32DC, "no view to take out of the holder's list: the list it is in read through null");
+    if (!view->node.list)
+        return;
+    view->node.list = nullptr;
+    view->node.erase_();
+    if (!self)
+        originalFaults(0x002C32F4, "no screen buffer holder: the count of its views read through null");
+    --self->list.count;
+}
+
+// 0x002C3098
+void Holder2C3034::useDepth(const Holder2C3034* self, sead::ScreenSetup& setup, int32_t w, int32_t h) {
+    if (!self)
+        originalFaults(0x002C30A4, "no screen buffer holder: its depth buffer read through null");
+    setup.m28 = 0;
+    setup.m24 = self->vram;
+    setup.m2C = w;
+    setup.m30 = h;
+}
+
+// 0x0030022C
+FollowingView::FollowingView(HeapNullOption option, uint32_t address3ds) : sead::IDisposer(nullptr, option, address3ds) {
+    const float eye[3] = {0.0f, 0.0f, 10.0f}, up[3] = {0.0f, 1.0f, 0.0f};
+    for (int i = 0; i < 3; ++i) {
+        camera.eye[i] = eye[i];
+        camera.target[i] = 0.0f;
+        camera.up[i] = up[i];
+    }
+}
+
+// 0x003C1EA0
+FollowingView::~FollowingView() {
+    if (sead::ListImpl* const in = node.list) {
+        node.list = nullptr;
+        in->erase(&node);
+    }
+}
+
+namespace {
+
+// `most` words from the current heap (0x0010CEE0); without room, `made` as it was.
+void makeWords(FollowingView::Words& made, uint32_t most) {
+    if (void* const block = sead::allocFromHeap(4 * most, nullptr, 4, 4 * most)) {
+        made.words = static_cast<uint32_t*>(block);
+        made.count = 0;
+        made.most = most;
+    }
+}
+
+void keepCount(FollowingView::Words& made, const uint32_t* end) {
+    const uint32_t count = uint32_t(end - made.words);
+    if (made.most >= count)
+        made.count = count;
+}
+
+}  // namespace
+
+// 0x002FF8A4
+void FollowingView::setUp(FollowingView* self, int32_t w, int32_t h, int32_t most, bool alpha, sead::Heap* heap, uint32_t depth) {
+    if (!self)   // FIX (A): docs/fixes.md
+        originalFaults(0x002FF8E4, "no view: its picture's format written through null");
+    FollowingView& v = *self;
+    w = int32_t((uint32_t(w) + 7) & ~7u);
+    h = int32_t((uint32_t(h) + 7) & ~7u);
+    const uint8_t format = alpha ? 0 : 3;
+    v.setup.m04 = format;
+    v.pictureBytes = (alpha ? 4u : 2u) * uint32_t(w) * uint32_t(h);
+
+    GxAllocator* const gx = GxAllocator::sInstance;   // 0x0070BB50
+    uint32_t bank = 0;
+    if (!heap) {
+        if (!ResourceRoot::sInstance)
+            originalFaults(0x002FF944, "no resource root: its heap read through null");
+        heap = ResourceRoot::sInstance->currentHeap;
+        if (!gx)
+            originalFaults(0x00529810, "no graphics allocator: its bank A region read through null");
+        bank = gx->hasVramRoomA(v.pictureBytes, 0x80) ? 0x20000 : gx->hasVramRoomB(v.pictureBytes, 0x80) ? 0x30000 : 0;
+        v.flags = bank ? v.flags | kPictureInVram : v.flags & ~uint32_t(kPictureInVram);
+        if (!bank && !heap)
+            originalFaults(0x002FFA2C, "no heap at the resource root for a view's picture: its vtable read through null");
+    }
+    v.picture = nullptr;
+    if (bank) {
+        v.setup.m00 = gx->allocate(bank, 0x101, 0, v.pictureBytes);   // slot +0x08
+    } else {
+        v.picture = static_cast<uint8_t*>(heap->tryAlloc(v.pictureBytes, 0x80, v.pictureBytes));   // slot +0x18
+        v.setup.m00 = v.picture ? sead::Heap::address3ds(v.picture) : 0;
+    }
+    v.setup.m08 = w;
+    v.setup.m0C = h;
+    v.setup.m05 = 0;
+    v.setup.m10 = v.setup.m14 = v.setup.m18 = v.setup.m1C = 0.0f;
+    if (depth) {
+        v.setup.m24 = depth;
+        v.setup.m28 = 0;
+        v.setup.m2C = w;
+        v.setup.m30 = h;
+    } else {
+        Holder2C3034::useDepth(Holder2C3034::sInstance, v.setup, w, h);
+    }
+    const bool inVram = v.setup.m24 - 0x1F000000u < 0x600000;
+    v.flags = inVram ? v.flags | kDepthInVram : v.flags & ~uint32_t(kDepthInVram);
+    v.setup.m40 = w;
+    v.setup.m44 = h;
+
+    const float size[2] = {float(h), float(w)};
+    v.target = game_new<ScreenTarget>(0.0f, 0.0f, float(w), float(h), size, v.setup);
+
+    makeWords(v.screen, 0x18);
+    if (!v.screen.words)   // FIX (A): docs/fixes.md
+        originalFaults(0x00561B7C, "no room for the words that draw into a view's picture: written through null");
+    keepCount(v.screen, writeScreenCommands(v.setup, v.screen.words, 3, false));   // 0x00561B30
+
+    nn::gr::UnitSet set;   // 0x003CD3DC
+    set.first.kind = 0;
+    set.first.unit.m00 = nn::gx::virtualToPhysical(v.setup.m00);
+    set.first.unit.m04 = uint16_t(w);
+    set.first.unit.m06 = uint16_t(h);
+    set.first.unit.m08 = format;
+    set.first.unit.m09 = 0;
+    set.first.unit.m0A = 0;
+    makeWords(v.texture, 0x32);
+    if (!v.texture.words)   // FIX (A): docs/fixes.md
+        originalFaults(0x00563230, "no room for the words of a view's texture: written through null");
+    keepCount(v.texture, nn::gr::writeTextureCommands(set, v.texture.words, true));   // 0x00563710
+
+    if (void* const block = sead::allocFromCurrentHeap(RenderViewport::k3dsSize, sizeof(RenderViewport))) {
+        RenderViewport::checkTarget(v.target);
+        v.viewport = new (block) RenderViewport(*v.target, false);
+    } else {
+        v.viewport = nullptr;
+    }
+    v.flags &= ~uint32_t(kNewProjection);
+    if (!v.viewport)   // FIX (A): docs/fixes.md
+        originalFaults(0x002FFCF8, "no room for a view's viewport: its size read through null");
+    v.makeProjection();
+    v.m178.allocBuffer(most, nullptr, 4);   // 0x0010B380
+}
+
+// 0x003C1C08
+void EyeView::clear(bool atOnce) {
+    if (!toDraw)
+        return;
+    if (atOnce) {
+        if (flags & kPictureInVram)
+            return;
+        if (!picture && pictureBytes)
+            originalFaults(0x001104A8, "a view's picture had no room: filled through null");
+        if (picture)
+            std::memset(picture, 0xFF, pictureBytes);   // 0x001164C4
+    } else if (flags & kPictureInVram) {
+        clearScreen(setup, 3, false);   // 0x003CB5F0
+    } else {
+        setup.m34 = 1.0f;
+        clearScreen(setup, 2, false);
+    }
+}
+
+// 0x003C1D1C
+void EyeView::draw(gpu::CommandCursor& cursor) {
+    if (!toDraw)
+        return;
+    RenderSingleton* const rs = RenderSingleton::sInstance;
+    if (!rs)
+        originalFaults(0x001329BC, "no render singleton: its first camera set read through null");
+    rs->chooseEye(leftEye ? 0 : 1, 0);
+    const float* const seen = rs->drawnCamera->view;
+    const float* const finished = rs->drawnFinishedProjection();
+    const uint32_t bytes = 4 * screen.count;
+    if (bytes)
+        std::memcpy(gpu::commandSpace(cursor.at, screen.count, crt::memcpyFirstAccess(cursor.at, 0, bytes)), screen.words, bytes);   // 0x0010E3C4
+    cursor.at += bytes;
+    if (!viewport)
+        originalFaults(0x003C1DAC, "a view with no viewport: its commands read through null");
+    const RenderViewport& over = static_cast<const RenderViewport&>(*viewport);
+    if (over.commands)
+        cursor.call(sead::Heap::address3ds(over.commands), 4 * over.words);
+    cursor.at = rs->putView(cursor.at, seen, finished, 0x00131268);   // 0x00131244
+    rs->chooseLayer(0);
+    rs->drawMeshes(cursor, 2);
+    toDraw = 0;
+    Holder2C3034::remove(Holder2C3034::sInstance, this);
+}
+
+namespace {
+
+// The far scenery's instances (MapVRSimple, MapVRHera, MapVRSky: the classes over 0x006EE49C) with flag 1, or without it.
+void setFarSceneryFlag(RenderSingleton& rs, const Object00706E20& actors, bool on) {
+    for (sead::ListNode* n = rs.list50.front(); n != rs.list50.end(); n = n->next) {
+        ModelInstance* const instance = static_cast<sead::TListNode<ModelInstance>*>(n)->data;
+        if (!instance) {
+            if (on)
+                originalFaults(0x0012FA90, "a node with no instance in the list of them: its world pair read through null");
+            continue;
+        }
+        if (!instance->world)
+            continue;
+        const Actor* const actor = Object00706E20::find(&actors, instance->world->m04);
+        if (actor && actorIsMapVR(actor->kind()))
+            instance->flags = on ? instance->flags | 1u : instance->flags & ~1u;
+    }
+}
+
+}  // namespace
+
+// 0x0012F914
+bool RenderSingleton::makeEyeViews() {
+    if (!Object70B800::captureHidden(Object70B800::sInstance))
+        return false;
+    sead::TaskRender* const task = sead::TaskRender::sInstance;
+    if (!task)
+        originalFaults(0x0012F93C, "no render task: its heap for captures read through null");
+    if (!task->captureFader)
+        originalFaults(0x0012F940, "no heap for captures: its vtable read through null");
+    task->captureFader->freeAll();   // slot +0x28
+    eyeHeap = sead::ExpHeap::create(0, "UraTex", task->captureFader, 1, false);
+    sead::ScopedCurrentHeapSetter current(eyeHeap);
+    for (int i = 0; i < 2; ++i) {
+        void* const block = sead::allocFromCurrentHeap(EyeView::k3dsSize, sizeof(EyeView));   // 0x0010BAB4
+        EyeView* const view = block ? new (block) EyeView(sead::Heap::address3ds(block)) : nullptr;
+        eyeViews[i] = view;
+        FollowingView::setUp(view, 0xF0, 0x190, 1, false, eyeHeap, 0);
+        view->leftEye = i == 0;
+        Holder2C3034::add(Holder2C3034::sInstance, view);   // 0x002FF5BC
+        view->under = 1;
+        view->toDraw = 1;
+    }
+    const Object00706E20* const actors = Object00706E20::sInstance;
+    if (!actors)   // the views stay
+        return false;
+    setFarSceneryFlag(*this, *actors, true);
+    if (!eyeHeap)
+        originalFaults(0x0012FB50, "no room for the views' heap: its vtable read through null");
+    eyeHeap->adjust();   // slot +0x14
+    return true;
+}
+
+// 0x0012F62C
+void RenderSingleton::dropEyeViews() {
+    eyeViews[0] = eyeViews[1] = nullptr;
+    if (!eyeHeap)
+        originalFaults(0x0012F66C, "no heap of the eyes' views: its vtable read through null");
+    eyeHeap->destroy();   // slot +0x10; the views leave the holder's list with it
+    eyeHeap = nullptr;
+    if (const Object00706E20* const actors = Object00706E20::sInstance)
+        setFarSceneryFlag(*this, *actors, false);
+}
+
 void FollowingView::clear(bool) { notPorted(0x002FF4C0); }
 void FollowingView::draw(gpu::CommandCursor&) { notPorted(0x002FF5D0); }
 
@@ -147,17 +437,17 @@ void EyeView::layUnder() const {
     static const float kBlack[4] = {0.0f, 0.0f, 0.0f, 1.0f};   // sead's Color4f::cBlack (0x0079DFAC)
     ScreenTarget& target = *static_cast<sead::GameFrameworkCtr*>(EngineSingleton::sInstance->m1C)->m11C;
     target.clear(2, kBlack, 1.0f, 0);   // slot +0x14
-    if (flags & 0x10000000) {
-        gpu::appendLineCopy({picture, int32_t(pictureBytes), 0, target.setup.m00, int32_t(pictureBytes), 0, pictureBytes});   // 0x005FF064
+    if (flags & kPictureInVram) {
+        gpu::appendLineCopy({setup.m00, int32_t(pictureBytes), 0, target.setup.m00, int32_t(pictureBytes), 0, pictureBytes});   // 0x005FF064
     } else {
-        gpu::driver().flushDataCache(nullptr, picture, pictureBytes);   // 0x003E35DC
-        gpu::appendCopy(picture, target.setup.m00, pictureBytes);   // 0x005FF314
+        gpu::driver().flushDataCache(nullptr, setup.m00, pictureBytes);   // 0x003E35DC
+        gpu::appendCopy(setup.m00, target.setup.m00, pictureBytes);   // 0x005FF314
     }
 }
 
 // 0x002FFDE8
 void FollowingView::step() {
-    if (flags & 0x40000000)
+    if (flags & kStill)
         return;
     if (instance) {
         const float* const at = instance->matrix104;
@@ -178,13 +468,18 @@ void FollowingView::step() {
         camera.updateMatrix(camera.view);                                // slot +0x10
         mtx34_inverse(inverse, camera.view);                             // 0x0011558C
     }
-    if (!(flags & 8))
+    if (!(flags & kNewProjection))
         return;
-    flags &= ~8u;
-    if (!rectangle)
-        originalFaults(0x002FFF00, "a view with no rectangle: its size read through null");
+    flags &= ~uint32_t(kNewProjection);
+    if (!viewport)
+        originalFaults(0x002FFF00, "a view with no viewport: its size read through null");
+    makeProjection();
+}
+
+// The end of 0x002FFDE8, and in 0x002FF8A4.
+void FollowingView::makeProjection() {
     const float top = 1.0f / m164;
-    const float aspect = (rectangle->high[0] - rectangle->low[0]) / (rectangle->high[1] - rectangle->low[1]);
+    const float aspect = (viewport->max[0] - viewport->min[0]) / (viewport->max[1] - viewport->min[1]);
     const float right = aspect * top, left = -(aspect * top), bottom = -top;
     const float overHeight = 1.0f / (top - bottom), overWidth = 1.0f / (right - left);
     std::memset(projection, 0, sizeof projection);

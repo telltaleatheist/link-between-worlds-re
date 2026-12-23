@@ -71,6 +71,7 @@
 #include "scene_steps_ops.h"
 #include "mesh_draw_ops.h"
 #include "mesh_lights_ops.h"
+#include "eye_views_ops.h"
 #include "mesh_uniforms_ops.h"
 #include "shadow_ops.h"
 #include "own_draw_ops.h"
@@ -2968,6 +2969,8 @@ int main() {
                        [](const albw::display::ScreenTarget& t) { return screens(t.setup, addr(&t) + 0x1C); }, answer)) {
         } else if (objtest::scene_steps_ops::op(text, *fw, gCalls,
                        [](const albw::display::ScreenTarget& t) { return screens(t.setup, addr(&t) + 0x1C); }, answer)) {
+        } else if (objtest::eye_views_ops::op(text, *fw,
+                       [](const albw::display::ScreenTarget& t) { return screens(t.setup, addr(&t) + 0x1C); }, answer, blocks, heaps)) {
         } else if (objtest::shadow_ops::op(text, answer)) {
         } else if (objtest::own_draw_ops::op(text, gCalls, answer)) {
         } else if (objtest::mesh_draw_ops::op(text, gCalls, answer)) {

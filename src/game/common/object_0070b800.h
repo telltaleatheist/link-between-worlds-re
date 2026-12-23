@@ -352,6 +352,7 @@ public:
     static bool loadIconShown(const Object70B800* ui);
     static bool loadIconHidden(const Object70B800* ui);
     static void dismissLoadIcon(const Object70B800* ui);
+    static bool captureHidden(const Object70B800* ui);   // 0x0051E520: whether the screen capture is not shown, nor about to be
     static void dropLoadIcon(Object70B800* ui);
 
     // 0x0012EEE8, run once the singleton disposer is made in `heap` (0x0010DA7C with option 3); `address3ds` is the

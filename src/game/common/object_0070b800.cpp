@@ -743,6 +743,14 @@ bool Object70B800::loadIconHidden(const Object70B800* ui) {
     return !ui->m1848 || (ui->m1848->state == UiNode::kHidden && ui->m1848->next == UiNode::kHidden);
 }
 
+bool Object70B800::captureHidden(const Object70B800* ui) {
+    if (!ui)
+        originalFaults(0x0051E528, kNoUi);
+    if (!ui->capture)
+        originalFaults(0x0051E52C, "no node for the screen capture: its state read through null");
+    return ui->capture->state == UiNode::kHidden && ui->capture->next == UiNode::kHidden;
+}
+
 void Object70B800::dismissLoadIcon(const Object70B800* ui) {
     if (!ui)
         originalFaults(0x0012E864, kNoUi);

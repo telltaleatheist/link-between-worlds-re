@@ -5799,3 +5799,18 @@ address	status	ported_where	reaching_tests	story	note
 003F1234	full	src/game/effect/effect_children.cpp albw::effect::drawChildHeld	effect_children_draw	ALBW-372	by hand from the disassembly; against the original in Unicorn on made-up emitters, every branch
 003F4E98	full	src/game/effect/effect_children.cpp albw::effect::leaveBehind	effect_children_leave,effect_children_player	ALBW-372	by hand from the disassembly; against the original in Unicorn on made-up emitters, every branch; and on every emitter of the kind in the player's effect file
 003F58E8	full	src/game/effect/effect_children.cpp albw::effect::startChildren	effect_children_leave,effect_children_player	ALBW-372	by hand from the disassembly; against the original in Unicorn on made-up emitters, every branch; and on every emitter of the kind in the player's effect file
+0012F914	full	src/game/graphics/holder_2c3034.cpp RenderSingleton::makeEyeViews	startup_eye_views_made	ALBW-376	null pointers stop (FIX (A), docs/fixes.md)
+0012F62C	full	src/game/graphics/holder_2c3034.cpp RenderSingleton::dropEyeViews	startup_eye_views_made	ALBW-376	null pointers stop (FIX (A), docs/fixes.md)
+003C1D1C	full	src/game/graphics/holder_2c3034.cpp EyeView::draw	startup_eye_views_drawn	ALBW-376	null pointers stop (FIX (A), docs/fixes.md)
+003C1C08	full	src/game/graphics/holder_2c3034.cpp EyeView::clear	startup_eye_views_drawn	ALBW-376	null pointers stop (FIX (A), docs/fixes.md)
+00131244	full	src/game/graphics/render_singleton.cpp RenderSingleton::putView	startup_eye_views_drawn,startup_world_drawn	ALBW-376	
+002FF8A4	full	src/game/graphics/holder_2c3034.cpp FollowingView::setUp	startup_eye_views_set_up	ALBW-376	null pointers and no room stop (FIX (A), docs/fixes.md)
+0030022C	full	src/game/graphics/holder_2c3034.cpp FollowingView::FollowingView	startup_eye_views_set_up	ALBW-376	
+002FF5BC	full	src/game/graphics/holder_2c3034.cpp Holder2C3034::add (inlined)	startup_eye_views_kept	ALBW-376	
+002C2F88	full	src/game/graphics/holder_2c3034.cpp Holder2C3034::add	startup_eye_views_kept	ALBW-376	null pointers stop (FIX (A), docs/fixes.md)
+0049F500	full	src/game/graphics/holder_2c3034.cpp Holder2C3034::dropRepeats	startup_eye_views_kept	ALBW-376	null pointers stop (FIX (A), docs/fixes.md)
+002C32C8	full	src/game/graphics/holder_2c3034.cpp Holder2C3034::remove	startup_eye_views_kept	ALBW-376	null pointers stop (FIX (A), docs/fixes.md)
+002C3098	full	src/game/graphics/holder_2c3034.cpp Holder2C3034::useDepth	startup_eye_views_set_up	ALBW-376	null pointers stop (FIX (A), docs/fixes.md)
+0051E520	full	src/game/common/object_0070b800.cpp Object70B800::captureHidden	startup_eye_views_made	ALBW-376	null pointers stop (FIX (A), docs/fixes.md)
+003C1EA0	full	src/game/graphics/holder_2c3034.cpp FollowingView::~FollowingView (an eye's view)	startup_eye_views_made	ALBW-376	
+00300548	full	src/game/graphics/holder_2c3034.cpp FollowingView::~FollowingView	startup_eye_views_made	ALBW-376	

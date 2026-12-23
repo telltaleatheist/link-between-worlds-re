@@ -375,17 +375,21 @@ void RenderSingleton::drawView(gpu::CommandCursor* cursor) {
     const RenderViewport& viewport = *task->m1B8;
     if (viewport.commandsVram || viewport.commands)
         cursor->call(viewport.commands ? sead::Heap::address3dsOf(viewport.commands) : viewport.commandsVram, 4 * viewport.words);
-    // Two matrices for the shaders, each with the uniform's number before it and a word after it that is left as it was.
-    uint32_t* const out = gpu::commandSpace(cursor->at, 0x90 / 4, alone ? 0x00131058 : 0x00130E18);
+    cursor->at = putView(cursor->at, drawnCamera->view, projection, alone ? 0x00131058 : 0x00130E18);
+    if (alone)
+        cursor->finish();
+}
+
+// 0x00131244: each matrix with the uniform's number before it and a word after it that is left as it was.
+uint32_t RenderSingleton::putView(uint32_t at, const float* view, const float* projection, uint32_t writer) const {
+    uint32_t* const out = gpu::commandSpace(at, 0x90 / 4, writer);
     out[0] = m2B60[2] | 0x80000000;
     out[1] = 0x000F02C0;
     mtx44_to_shader_constants(out + 2, projection, 0x00FF02C1);          // 0x00115108
     out[20] = m2B58[2] | 0x80000000;
     out[21] = 0x000F02C0;
-    mtx34_to_shader_constants(out + 22, drawnCamera->view, 0x00BF02C1);   // 0x001150CC
-    cursor->at += 0x90;
-    if (alone)
-        cursor->finish();
+    mtx34_to_shader_constants(out + 22, view, 0x00BF02C1);               // 0x001150CC
+    return at + 0x90;
 }
 
 namespace {

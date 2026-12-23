@@ -60,7 +60,6 @@ inline FollowingView gView;
 inline sead::TListNode<FollowingView> gViewNodes[4]{sead::TListNode<FollowingView>(&gView), sead::TListNode<FollowingView>(&gView),
                                                          sead::TListNode<FollowingView>(&gView), sead::TListNode<FollowingView>(&gView)};
 inline char gNoThread;
-inline FollowingView::Rectangle gRectangle;
 inline int gObjects[0x20];
 inline Object70A500::Slot::Object gRing[0x18];
 
@@ -287,9 +286,16 @@ inline bool op(const std::string& op, const std::vector<std::string>& words, X x
         std::memset(gView.camera.view, 0, sizeof gView.camera.view);
         for (float* v : {gView.camera.eye, gView.camera.target, gView.camera.up})
             v[0] = v[1] = v[2] = 0.0f;
-        gView.rectangle = none ? nullptr : &gRectangle;
-        if (!none)
-            gRectangle = {{real(x(7)), real(x(8))}, {real(x(9)), real(x(10))}};
+        std::memset(gView.inverse, 0, sizeof gView.inverse);
+        static const float kSize[2] = {1.0f, 1.0f};
+        static albw::display::Viewport rectangle{albw::display::ScreenTarget(0.0f, 0.0f, 1.0f, 1.0f, kSize, sead::ScreenSetup())};
+        gView.viewport = none ? nullptr : &rectangle;
+        if (!none) {
+            for (size_t k = 0; k < 2; ++k) {
+                rectangle.min[k] = real(x(7 + k));
+                rectangle.max[k] = real(x(9 + k));
+            }
+        }
         gView.m164 = real(x(6));
         gView.turn = x(1);
         for (size_t k = 0; k < 3; ++k)

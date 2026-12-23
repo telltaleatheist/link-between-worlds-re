@@ -255,9 +255,18 @@ public:
     // screen's eye, made the ones drawn with. A top eye's projection takes its near and far distances from +0x2C10. Any other
     // screen leaves them.
     void chooseEye(int screen, uint32_t layer);
+    // 0x0012F914 (in holder_2c3034.cpp): the top screen's picture for each eye, to be drawn once in the next frame from the meshes at
+    // +0x207C and laid under the world from then on, made in a heap of their own in the render task's for captures, which is
+    // emptied first. The far scenery is left out of the world meanwhile. False, and nothing done, while a screen capture is shown;
+    // false with no actors too, though the pictures are made.
+    bool makeEyeViews();
+    // 0x0012F62C (there too): both let go, and the far scenery back in the world.
+    void dropEyeViews();
     // 0x00130C1C: the fixed commands, the state commands and the viewport's called, then that camera and projection given to the
     // shaders: at `cursor`, or with none in a list of its own. The original is given the two, which are these.
     void drawView(gpu::CommandCursor* cursor);
+    // 0x00131244: the two matrices at the end of that, at `at`; where they end. `writer` writes first.
+    uint32_t putView(uint32_t at, const float* view, const float* projection, uint32_t writer) const;
     // The finished matrix of the projection the last screen or eye was drawn with (+0x29FC).
     const float* drawnFinishedProjection();
 
@@ -323,7 +332,7 @@ public:
     float m2C10 = 0.1f, m2C14 = 1000.0f;                         // +0x2C10
     uint8_t m2C18[8] = {0, 0, 1, 1, 0, 0, 0, 0};                 // +0x2C18: whether there is a lean; +0x2C1E cleared by the start
     EyeView* eyeViews[2] = {};                                   // +0x2C20: laid under the first layer for each eye, or none
-    uint32_t m2C28 = 0;                                          // +0x2C28
+    sead::Heap* eyeHeap = nullptr;                               // +0x2C28: "UraTex", which holds them
     ModelInstance* stencilSphere = nullptr;                      // +0x2C2C: "StencilSphere"
     ModelInstance* stencilPlane = nullptr;                       // +0x2C30: "StencilPlane"
 };

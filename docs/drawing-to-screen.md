@@ -18,7 +18,7 @@ emulated 3DS GPU: it keeps the GPU's registers and carries out its commands, as 
 timing. That is a smaller emulation, not a different thing, and the project's rule is that we don't emulate.
 
 **A costs more than was thought.** docs/platform-replacements.md expected one change for each of the 3DS library's state builders. There
-are 33 of those, but the game's own code also writes words by itself in 63 more functions, so A touches 96. Most of the changes are a line
+are 33 of those, but the game's own code also writes words by itself in 64 more functions, so A touches 97. Most of the changes are a line
 or two. The danger is forgetting one, which would show as a wrong color or a missing shape somewhere in the game.
 
 **Recommendation: A in the game, and a reader of the words in the tests only.** The game's code keeps writing its words, which the tests
@@ -36,18 +36,17 @@ three, about 21 points, and doesn't wait for the title or the world.
 ## Every place that hands something to the GPU
 
 Counted from the ported code: every function that writes a GPU word, calls a list of them, or adds a record to the GPU's queue. The
-effects still being ported (ALBW-372 to 374), the captured pictures' fades (ALBW-390) and the picture under the world (ALBW-376) are not in it and
-will add some.
+effects still being ported (ALBW-372 to 374) and the captured pictures' fades (ALBW-390) are not in it and will add some.
 
 | Kind | Functions | Bytes | What is known just above the words |
 |---|---:|---:|---|
 | the library's state builders | 33 | 15,540 | an object with every setting by name: `StateBlock`, `Combiner`, `Shader`, `FullShader`, the textures' records, `Vertex`, `Viewport` |
 | fixed lists | 5 | 780 | nothing: constant words (listed below) |
-| models, their pairs and shadows, the filters, the view | 29 | 18,796 | the mesh, its instance, material and `BchMaterialState`, the lights' environment and row, the matrices |
+| models, their pairs and shadows, the filters, the view | 30 | 18,916 | the mesh, its instance, material and `BchMaterialState`, the lights' environment and row, the matrices |
 | layouts and text | 15 | 9,660 | the pane, its material, textures, corner colors and matrix; for text, the letters' quads and colors |
 | effects | 9 | 5,208 | the emitter, its textures and colors, each particle's quad or matrix |
 | primitives, and with them the faders' covers | 5 | 3,508 | the shape, its colors, texture and matrix |
-| lists recorded earlier and played again | 6 | 2,936 | which list |
+| lists recorded earlier and played again | 7 | 3,324 | which list |
 | fills and copies | 7 | 4,556 | from where, to where, how large, the format or the color |
 | never called | 2 | 1,832 | docs/bch.md, "The shader holder's draws" |
 
@@ -61,12 +60,12 @@ will add some.
 - **Fixed lists:** 0x003CD000, 0x003CBC1C, 0x003CD350, 0x003CBF44, 0x003CBA44.
 - **Models:** 0x003CC090, 0x005683D0, 0x00568224, 0x005626C0, 0x00562978, 0x0056497C, 0x005655D0, 0x00564C14, 0x001708A0, 0x00170378,
   0x00565130, 0x00565B8C, 0x00565A10, 0x00565904, 0x003FC2F8, 0x003CBAE4, 0x00565204, 0x003CBE84, 0x00565D80, 0x00562A88, 0x00330B40, 0x003308E0,
-  0x00330018, 0x00518694, 0x002C1754, 0x00171510, 0x0038789C, 0x00130C1C, 0x00132A20.
+  0x00330018, 0x00518694, 0x002C1754, 0x00171510, 0x0038789C, 0x00130C1C, 0x00131244, 0x00132A20.
 - **Layouts and text:** 0x0041F3C0, 0x0041E948, 0x0041F43C, 0x004205A4, 0x0041F83C, 0x0041F970, 0x00420028, 0x00401D90, 0x004032F0, 0x004016FC,
   0x00401A98, 0x00401160, 0x00401E44, 0x004018A8, 0x00401E14.
 - **Effects:** 0x003EF0F8, 0x0012E7EC, 0x003CBA0C, 0x005647D4, 0x003F0080, 0x003F3854, 0x003F6A8C, 0x003F6E1C, 0x0026EB74.
 - **Primitives:** 0x00497DBC, 0x004979CC, 0x004968B4, 0x004A1828, 0x004970E8.
-- **Lists played again:** 0x0054D264, 0x0012E048, 0x0012EC04, 0x002E39E8, 0x002FE918, 0x002C30E8.
+- **Lists played again:** 0x0054D264, 0x0012E048, 0x0012EC04, 0x002E39E8, 0x002FE918, 0x002C30E8, 0x003C1D1C.
 - **Fills and copies:** a screen cleared 0x003CB5F0, copied to where it is shown 0x004964F8, captured 0x0014B610, the picture under the world
   0x003C1C74; files' data to the GPU's memory 0x003F3668, 0x003F9AA4, 0x00233F4C.
 
@@ -96,7 +95,7 @@ ported code, and once more in the model files themselves:
 ## A: the game's code tells the renderer
 
 **How.** Our renderer keeps a plain "current state": blend, depth, stencil, combiner, textures, shader, its constants, vertices. Each of the
-96 functions also sets its part of it. A draw takes the state as it stands. A list that is made once and called later (the state
+97 functions also sets its part of it. A draw takes the state as it stands. A list that is made once and called later (the state
 lists, the shaders, a material's own) keeps its settings beside its words, and calling it applies them. The fills and copies and the lists
 played again pass on what they already have as named fields.
 
@@ -104,7 +103,7 @@ played again pass on what they already have as named fields.
 - **What becomes unused:** nothing in the game's code. The words are still written: the game reads back how much it has written, and the tests
   compare them.
 - **What the tests keep comparing:** every word, as now, and the record against the words (below).
-- **How many functions change:** 96 with a setting to pass on, 13 that fill, copy or play a list, and the readers of the model files. The game's
+- **How many functions change:** 97 with a setting to pass on, 14 that fill, copy or play a list, and the readers of the model files. The game's
   logic in them doesn't change.
 - **What can go wrong:** a setting forgotten or passed on wrongly. The GPU keeps every setting until it is changed, so a mistake can show
   up in a later draw, far from its cause. This is the reason for the check in the tests.
@@ -186,7 +185,7 @@ and text. So the first picture can be the first scene's messages.
 | 2 | Layouts and text tell the renderer what they draw (state builders, 15 functions, fixed lists) | 8 | - |
 | 3 | The first scene on the screen: the layouts' and text's shaders | 5 | 1, 2 |
 | 4 | The check in the tests: the words read back and compared with what the renderer was told | 5 | 2 |
-| 5 | Models tell the renderer what they draw (29 functions, the files' lists) | 8 | 2, 4 |
+| 5 | Models tell the renderer what they draw (30 functions, the files' lists) | 8 | 2, 4 |
 | 6 | Models on the screen: the four vertex shaders, the combiner and the lighting, compared with the CPU renderer's picture | 8 | 1, 5 |
 | 7 | Primitives, covers, captures and fills | 3 | 1, 2 |
 | 8 | Particles | 3 | 6, ALBW-371 to 374 |

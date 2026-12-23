@@ -606,7 +606,7 @@ inline void renderSingleton(BlockImage& img, const RenderSingleton& s) {
     w.f32(0x2C14, s.m2C14);
     for (uint32_t i = 0; i < 8; ++i)
         w.u8(0x2C18 + i, s.m2C18[i]);
-    const uint32_t tailWords[3] = {addrOf(s.eyeViews[0]), addrOf(s.eyeViews[1]), s.m2C28};
+    const uint32_t tailWords[3] = {addrOf(s.eyeViews[0]), addrOf(s.eyeViews[1]), s.eyeHeap ? s.eyeHeap->objectAddress3ds : 0};
     for (uint32_t i = 0; i < 3; ++i)
         w.u32(0x2C20 + 4 * i, tailWords[i]);
     for (uint32_t i = 0; i < 2; ++i) {
