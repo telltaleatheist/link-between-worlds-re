@@ -785,6 +785,8 @@ bool resloadOp(const std::string& text, std::string& answer, std::string& blocks
     if (op == "lbuf") {
         const uint32_t n = x(0);
         gBuffer = static_cast<uint8_t*>(sead::allocFromHeap(n, root->slots[0].heap, 4, n));
+        if (gBuffer)
+            std::memset(gBuffer, 0, n);
         answer = bufLabel(gBuffer);
         return true;
     }

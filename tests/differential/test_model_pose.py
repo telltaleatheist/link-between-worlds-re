@@ -133,8 +133,9 @@ def each_bit(model, call):
 
 
 def of_kind(k, call):
-    """The same ends for the two other kinds: no joints, and fewer than none."""
-    return ['jkind %d' % k, 'jcount 0', 'jplace 1 %d' % call, 'jcount ffffffff', 'jplace 1 %d' % call]
+    """The same ends for the two other kinds: no joints, and fewer than none. A model of kind 2 keeps each joint's scale so far,
+    which only a placing writes: set here, as no joint is placed."""
+    return (['jall 0' + ' 0' * (3 * ZORA[3])] if k == 2 else []) + ['jkind %d' % k, 'jcount 0', 'jplace 1 %d' % call, 'jcount ffffffff', 'jplace 1 %d' % call]
 
 
 def lean(l, axis, up, turn):

@@ -84,7 +84,8 @@ docs/render-task.md) on the original's side of startup_run.py, after main and th
                      colour and children while in use, the next free one while free)
   'rreset h'         0x00232CA8 on it, with the task's heap (h 1) or none: the singleton's block, every byte written
                      since 'rhold' marked
-  'rtab n'           the manager's uniform table made as 0x00505094 makes it (n words from the current heap, 0x0010CEE0)
+  'rtab n'           the manager's uniform table made as 0x00505094 makes it (n words from the current heap, 0x0010CEE0),
+                     each null (the game then fills them all)
   'rsym i [name=word]...'  the shader's symbol table i (0 or 1) written with those entries
   'runi i'           0x0050525C on the manager for uniform number i: the blocks made and the table
   'runi i s'         the same for shader s of the manager's default shader file (its contents' +0x18 list): the answer
@@ -966,6 +967,17 @@ class RenderOps:
             found = []
         return [m for m in found if m]
 
+    def _clear_kinds(self, lay):
+        """render_ops.cpp's clearKinds: what a draw reads of the materials and their making leaves as the heap had it."""
+        o = self.orig
+        for m in (m for p in self._panes(lay) for m in self._materials(p)):
+            if not o.o.read(m + 0x9E, 1)[0] & 4:
+                o.o.write(m + 0x6A, b'\0\0')
+            for i in range(o.u32(m + 0x74) & 3 if o.u32(m + 0x7C) else 0):
+                t = o.u32(m + 0x7C) + 0x20 * i
+                if o.o.read(t + 9, 1)[0] not in (*range(12), 18, 19):
+                    o.put(t + 0x1C, 0)
+
     def _change(self, lay, change):
         """render_ops.cpp's changeMaterials, made in the original's memory."""
         o = self.orig
@@ -1001,9 +1013,7 @@ class RenderOps:
         while n != w + 0x48:
             kids.append(n - 4)
             n = o.u32(n + 4)
-        for m in (m for p in self._panes(lay) for m in self._materials(p)):   # render_ops.cpp's clearKinds
-            if not o.o.read(m + 0x9E, 1)[0] & 4:
-                o.o.write(m + 0x6A, b'\0\0')
+        self._clear_kinds(lay)
 
         def slot(obj, at, args):
             return o.call(o.u32(o.u32(obj) + at), [obj] + args, budget=PREPARE_BUDGET)
@@ -1890,9 +1900,7 @@ class RenderOps:
                 o.o.write(info + 0xA4, struct.pack('<ff', 1.5, 0.75))
 
             change = int(words[4], 16) if len(words) > 4 else 0
-            for m in (m for p in self._panes(lay) for m in self._materials(p)):   # render_ops.cpp's clearKinds
-                if not o.o.read(m + 0x9E, 1)[0] & 4:
-                    o.o.write(m + 0x6A, b'\0\0')
+            self._clear_kinds(lay)
             if 0 < change < 9:
                 self._change(lay, change)
             if len(words) > 3 and int(words[3], 16):
@@ -1931,9 +1939,7 @@ class RenderOps:
             d, info = ui + 0x20, ui + 0x6B4
             n = [int(w, 16) for w in words]
             window = next(p for p in self._panes(lay) if o.u32(p) == WINDOW_VTABLE)
-            for m in (m for p in self._panes(lay) for m in self._materials(p)):   # render_ops.cpp's clearKinds
-                if not o.o.read(m + 0x9E, 1)[0] & 4:
-                    o.o.write(m + 0x6A, b'\0\0')
+            self._clear_kinds(lay)
             counts = []
 
             def alone():
@@ -2812,6 +2818,7 @@ class RenderOps:
             def make():
                 t = o.call(NEW_IN, [n * 4, 0, 4])
                 if t:
+                    o.o.write(t, bytes(4 * n))
                     o.put(mgr + 0x14, t)
                     o.put(mgr + 0x10, n)
                 return t

@@ -41,9 +41,17 @@ def _table(names):
     return out + bytes(-len(out) % 4)
 
 
+def _has_hash(v):
+    return isinstance(v, dict) or isinstance(v, list) and any(_has_hash(x) for x in v)
+
+
 def build(root):
+    """The file's bytes. One with a hash but no key gets a key nothing uses: with no key table the game's reader searches
+    the header as one (0x00560FDC), 0x142 keys, most of them past the end of the file."""
     keys, strings = set(), set()
     _collect(root, keys, strings)
+    if not keys and _has_hash(root):
+        keys.add('None')
     names = sorted(keys, key=str.encode)
     texts = sorted(strings, key=str.encode)
     key_at = 16

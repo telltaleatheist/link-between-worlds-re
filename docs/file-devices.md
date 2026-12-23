@@ -79,7 +79,8 @@ that the render manager loads first (docs/render-task.md). The chain, all in `sr
    stream decoder (`0x004929F0`) as the work buffer is read again. The output is the argument's buffer or a block
    of the unpacked size rounded up to 32 from the argument's second heap (the current heap when none), aligned as
    the argument says, else as the header's third word, else as the resource's kind (0x80 for an archive), at least
-   32. The file is closed through the device that opened it.
+   32. The file is closed through the device that opened it. A read that gives nothing before the end counts as the
+   end (`0x004931B0`): the archive is taken with the header's size, its rest as the heap's memory was.
 4. **The stream decoder** (`0x004929F0`) keeps every half-read item in its context between pieces: the 16-byte
    header ("Yaz0", the size big-endian), then groups of eight items under a flag byte. A copy longer than what is
    left fails (-2), or with a forced size is cut to the low 16 bits of what is left; a copy always copies at least

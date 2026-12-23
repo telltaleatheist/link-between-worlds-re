@@ -330,7 +330,8 @@ bool archiveOp(const std::string& text, sead::Heap* root, std::string& answer, s
     ArchiveFileDevice& dev = r->archiveDevice;
     const uint8_t* data = r->data;
     if (op == "arinfo") {
-        const uint32_t crc = data && r->dataSize <= 0x4000000 ? crc32Of(data, r->dataSize) : 0;
+        const uint32_t n = w.size() > 2 ? uint32_t(std::stoul(w[2], nullptr, 16)) : r->dataSize;
+        const uint32_t crc = data && r->dataSize <= 0x4000000 ? crc32Of(data, n < r->dataSize ? n : r->dataSize) : 0;
         answer = tables(*r, data) + ",d" + hex(r->dataSize) + ",r" + hex(r->roundupSize) + ",f" + hex(r->flags) +
                  ",s" + hex(r->slotIndex) + ",x" + hex(uint8_t(r->index)) + ",m" + r->name.cstr() + ",p" +
                  hex(dev.permission) + ",a" + hex(dev.archive == static_cast<ArchiveRes*>(r)) + ",g" +

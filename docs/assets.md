@@ -140,7 +140,8 @@ and `0x0032473C` each string table (type `0xC2`, a count above 0, each string en
 string right after the offsets, the strings sorted by `strcmp`); a file with no root is taken only when it has no tables.
 A hash's key is found by a binary search of the key table (`0x00560DF0`), then of the hash's entries by key index
 (`0x00560CC8`); an array's entry is its type byte and its word (`0x00560D98`). Quirks kept: the key table is read at the
-header's `+0x04` even when that is 0 (the header itself then), a hash's entry by index past its count is read where it
+header's `+0x04` even when that is 0 (the header itself then: its first word reads as a count of 0x142 keys, so the search
+starts 0x288 bytes into the file, past the end of a small one), a hash's entry by index past its count is read where it
 points (`0x00560D54`), and offsets wrap as 32-bit addresses. The game's reader takes version 1 only, which settles what
 the dump has (all 1,015 files are version 1).
 

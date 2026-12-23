@@ -344,7 +344,11 @@ class AnimOps:
                 for i in range(o.u32(t + 0x20) & 0xFFFF):
                     link = o.u32(t + 0x1C) + 8 * i
                     if o.u8(o.u32(link + 4) + 0x1D):
-                        put(o.u32(link) + 0x74, x(3))
+                        m = o.u32(link)
+                        for k in range(o.u32(m + 0x74) & 3):   # the bits its maps' making leaves unset: it may count as another part
+                            at = o.u32(m + 0x7C) + 0x20 * k + 8
+                            put(at, o.u32(at) & 0x3FFFF)
+                        put(m + 0x74, x(3))
             elif verb == 'lost':
                 t = o.u32(o.u32(self.holders[x(1)] + 0xC) + 0x38 * x(2) + 0x10)
                 put(o.u32(o.u32(t + 0x18) + 4 * x(3)) + 0x10, 0)

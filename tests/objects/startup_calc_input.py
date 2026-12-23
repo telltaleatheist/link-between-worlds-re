@@ -327,6 +327,8 @@ class InputOps:
             put(head + 4, ring[1])
             put(head + 8, x[1])
             count = len(x) - 3
+            for k in range(0x18):
+                put(s + 0x58 + 0x18 * k, 0)   # left as the heap had it by the maker, and every one is printed
             for k, v in enumerate(x[3:]):
                 place = (x[2] + k) % 0x18
                 write(s + 0x58 + 0x18 * place, struct.pack('<6I', 0x70 + k, LINKS + 0x400 + 8 * k, 0x3F800000 + k, 0x40000000, 0, 0x3F800000))

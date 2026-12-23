@@ -191,7 +191,8 @@ constexpr uint32_t kAloneCommands = 0x1000;   // 'rldrawer''s
 constexpr uint32_t kTextCommands = 0x4000;   // the same for 'rtdraw'
 
 // The maps' kinds cleared in the materials whose coordinates are still to be made, on both sides: the constructor does
-// not write them, and the draw makes them again.
+// not write them, and the draw makes them again. The same for the GPU's format in a map with no texture (0x00404CF0 writes
+// it for a texture's formats only): the draw sends it as it is (0x004019A8).
 void clearKinds(nw::lyt::Layout& layout) {
     std::vector<nw::lyt::Pane*> todo{layout.rootPane};
     while (!todo.empty()) {
@@ -199,8 +200,15 @@ void clearKinds(nw::lyt::Layout& layout) {
         todo.pop_back();
         if (p->vtable3ds() == 0x006F00EC || dynamic_cast<nw::lyt::Window*>(p))
             for (uint32_t i = 0; i < p->getMaterialNum(); ++i)
-                if (nw::lyt::Material* const m = p->getMaterial(i); m && !(m->m9E & 4))
-                    m->textureKinds = 0;
+                if (nw::lyt::Material* const m = p->getMaterial(i)) {
+                    if (!(m->m9E & 4))
+                        m->textureKinds = 0;
+                    for (uint32_t k = 0; m->mem && k < m->cap.texMap(); ++k) {
+                        uint8_t* const map = m->mem + nw::lyt::texmap::kSize * k;
+                        if (map[9] >= 20 || (map[9] >= 12 && map[9] < 18))
+                            std::memset(map + 0x1C, 0, 4);
+                    }
+                }
         for (nw::lyt::ListLink* l = p->children.prev; l != &p->children; l = l->prev)
             todo.push_back(static_cast<nw::lyt::ItemLink<nw::lyt::Pane>*>(l)->owner);
     }
@@ -1749,7 +1757,10 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
                             which >>= 1;
                             return no ? nullptr : real->alloc(size, alignment, hostSize);
                         }
-                        void free(void* block) override { real->free(block); }
+                        void free(void* block) override {
+                            layout_build_image::givenBack()[block] = addr(block);
+                            real->free(block);
+                        }
                     } refusing;
                     const std::vector<uint32_t> v = dotted(rest);
                     refusing.which = v[0];
@@ -2619,6 +2630,8 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         void* t = sead::allocFromHeap(n * 4, nullptr, 4, n * sizeof(UniformRecord*));
         if (t) {
             m->uniforms = static_cast<UniformRecord**>(t);
+            for (uint32_t i = 0; i < n; ++i)
+                m->uniforms[i] = nullptr;
             m->uniformCount = n;
         }
         answer = hex(addr(t));

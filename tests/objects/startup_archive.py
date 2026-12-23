@@ -3,9 +3,10 @@ side of startup_run.py: a record made by 'brec' (startup_boot.py) is read back f
 and its "arc" device's slots are called alone, and the SZS decompressor's stream decoder (0x004929F0) and the SARC
 reader (0x00493408) are run on bytes the case gives. archive_ops.cpp runs the same on ours.
 
-  'arinfo i'        boot record i's words: whether the archive was read (+0x24), the bytes' size, room and flags, the
+  'arinfo i [n]'    boot record i's words: whether the archive was read (+0x24), the bytes' size, room and flags, the
                     archive's tables as offsets into its bytes, the count and byte order, the root's two bytes, the
-                    name, the device's access, drive and archive, and the CRC-32 of the bytes
+                    name, the device's access, drive and archive, and the CRC-32 of the bytes (of the first n:
+                    the rest of a stream cut short is what the heap had there)
   'arid i path'     0x004935EC on record i's archive: the entry
   'arfile i id o'   0x00493584: the bytes (an offset into the archive's, 'z' none) and, with o 1, the place it gives
                     (aaaaaaaa where it writes nothing)
@@ -167,7 +168,8 @@ class Archive:
         if kind == 'arinfo':
             size, room, flags = struct.unpack('<III', o.o.read(res + 0x18, 12))
             name = o.cstr(r + 0x60)
-            crc = binascii.crc32(o.o.read(data, size)) if data and size <= 0x4000000 else 0
+            n = min(size, int(words[1], 16)) if len(words) > 1 else size
+            crc = binascii.crc32(o.o.read(data, n)) if data and size <= 0x4000000 else 0
             return ('%s,d%x,r%x,f%x,s%x,x%x,m%s,p%x,a%x,g%s,crc%08x'
                     % (self._tables(res, data), size, room, flags, o.u8(r + 0xE0), o.u8(r + 0xE1), name,
                        o.u8(dev + 0x4C), int(o.u32(dev + 0x50) == res), o.cstr(dev + 0x2C), crc)), heaps, False

@@ -297,8 +297,13 @@ inline bool op(const std::string& name, const std::vector<std::string>& w, sead:
     } else if (verb == "room") {
         nw::lyt::AnimTransformBasic& t = *gHolders.at(x(1))->anims[x(2)].anim;
         for (uint32_t i = 0; i < t.bindCount; ++i)
-            if (t.links[i].material)
-                t.links[i].material->cap.word = x(3);
+            if (nw::lyt::Material* const m = t.links[i].material) {
+                for (uint32_t k = 0; k < m->cap.texMap(); ++k) {   // the bits its maps' making leaves unset: it may count as another part
+                    m->mem[0x20 * k + 0xA] &= 3;
+                    m->mem[0x20 * k + 0xB] = 0;
+                }
+                m->cap.word = x(3);
+            }
     } else if (verb == "lost") {
         const_cast<nw::lyt::TexInfo*>(gHolders.at(x(1))->anims[x(2)].anim->textures[x(3)])->physical = 0;
     } else if (verb == "node") {

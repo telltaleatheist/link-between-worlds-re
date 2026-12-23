@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <map>
 #include <vector>
 
 #include "block_image.h"
@@ -53,7 +54,12 @@ inline void material(BlockImage& img, const Material& m) {
             if (format >= 20 || (format >= 12 && format <= 17))
                 continue;
         }
-        b.u8(i, m.mem[i]);
+        uint8_t v = m.mem[i];
+        // a map's settings, the word at +8: no one writes its bits above 17, which are what the heap had there
+        // (0x00404FBC); the original's memory holds zeros in the tests
+        if (i < c.texSRTAt() && (inMap == 0xA || inMap == 0xB))
+            v &= inMap == 0xA ? 3 : 0;
+        b.u8(i, v);
     }
     for (uint32_t i = 0; i < m.used.texCoordGen(); ++i) {
         const int8_t p = m.texCoordGenProj[i];
@@ -131,6 +137,13 @@ inline void dispBuffer(BlockImage& img, const nw::font::DispStringBuffer& d, con
         w.u8(0x44 + 0x20 * d.charCountMax + i, d.bits[i]);
 }
 
+// The 3DS addresses of the blocks a 'q' word's allocator gave back, by where they were: a text box keeps its command
+// list's address after it, and the block can no longer be asked for it.
+inline std::map<const void*, uint32_t>& givenBack() {
+    static std::map<const void*, uint32_t> blocks;
+    return blocks;
+}
+
 // A text box's fields (0x00405AE0, 0x0012F4D4) and the blocks it made.
 inline void textBox(BlockImage& img, W w, const TextBox& t) {
     w.ptr(0xA4, t.text);
@@ -160,7 +173,7 @@ inline void textBox(BlockImage& img, W w, const TextBox& t) {
     if (t.commandsSet && kept)
         w.ptr(0x100, t.commands);
     else if (t.commandsSet)
-        w.u32(0x100, sead::Heap::address3ds(t.commands));
+        w.u32(0x100, givenBack().at(t.commands));
     if (t.text) {
         W b = img.block(t.text);
         for (uint32_t i = 0; i < t.bufferLength; ++i)

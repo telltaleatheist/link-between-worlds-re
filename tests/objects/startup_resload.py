@@ -22,7 +22,7 @@ with a hook that answers and logs, and resload_ops.cpp has the same objects on o
   'lfill k'         a block taken from slot 0's heap so that k bytes are left for one block (0x0058035C, alignment 4)
   'lhold k', 'lrel' a k-byte block taken from slot 0's heap and kept, then given back (0x0058FA5C); each answers
                     the room left for one block
-  'lbuf n'          an n-byte block from slot 0's heap (0x0010CF28): the bytes the test's devices read give back
+  'lbuf n'          an n-byte block of zeros from slot 0's heap (0x0010CF28): the bytes the test's devices read give back
   'lread m'         what the test's devices' read (slot +0x28) gives: 'n' nothing; 'u' or 'k' the block (0 when there is
                     none) with 0x40 bytes read, the word 0x60, and the bytes going back with their owner ('u') or not
   'lmount name p'   a test device ('v0', 'v1', ...) mounted in the file-device manager (0x0010D638) under `name`, its
@@ -444,6 +444,8 @@ class ResLoad:
             return '%x' % o.call(ROOM, [heap, 4]), [], False
         if kind == 'lbuf':
             self.buf = o.call(NEW_IN, [int(words[0], 16), o.u32(root + SLOTS), 4])
+            if self.buf:
+                o.o.write(self.buf, bytes(int(words[0], 16)))
             return self._buf(self.buf), [], False
         if kind == 'lread':
             self.read = words[0]

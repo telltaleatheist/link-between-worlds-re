@@ -81,6 +81,33 @@ the setting. `MallocPreScribble=1` alone filled nothing in a small program's blo
 `MallocScribble=1`, with or without it. To run our side of a start-up test this way, give startup_cli the test's input
 (the header and ops `startup_run.run` sends) with and without the setting and compare what it prints and its exit code.
 
+An answer that differs has one of three causes, and the original's code for the place says which:
+
+- **The original sets it and ours does not:** a fault of ours. It is set where the original sets it.
+- **The original leaves it too, and reads it:** the read stays, and the test gives both sides the same bytes.
+- **Only the test reads it:** the test sets it on both sides, or leaves it out.
+
+What the start-up tests' own side must look out for, each one a case that once gave another answer with filled memory:
+
+- **A word the original writes back with bits it never set.** The maker of a layout material's texture map
+  (`0x00404FBC`) reads the word at +8 as the heap left it, changes its low 18 bits and stores it whole. The watch marks
+  all four bytes written, so our image writes 0 for the bits above 17 (tests/objects/layout_build_image.h), and
+  `materialState` (layout_anim_ops.h) leaves them out. `ranim room` clears them before it makes the word count as another
+  part of the material.
+- **What the game does read unset:** a texture map with no texture sends the GPU a format nobody wrote (docs/fixes.md,
+  `FontDrawer::textures`). `clearKinds` (render_ops.cpp) and `_clear_kinds` (startup_render.py) set it before a draw.
+- **A table or a buffer an op makes and does not fill:** the uniform table of `rtab`, the block of `lbuf`. The op fills it
+  with zeros on both sides.
+- **Members the game's maker leaves, printed before the game sets them:** a ring slot's first word (`0x004C86E8`, `rkl`), a
+  joint's scale so far (`0x00566350`; `jall` sets it).
+- **A block already given back:** a text box keeps its command list's address after the list is freed. The image asked the
+  freed block for its 3DS address; it now has it from the test's allocator, noted as the block goes back.
+- **A file's end that was never read:** when a packed archive is cut short the original keeps what it unpacked and the
+  header's size (`0x004931B0`), so the rest is what the heap held. `arinfo i n` takes the CRC of the first n bytes.
+- **A made-up BYAML file with a hash and no key.** It has no key table, and the game's reader then searches the header as
+  one (docs/assets.md, "The game's own reader"), past the end of a small file. `byaml_file.build` gives such a file a key
+  nothing uses.
+
 ### A start-up case that hangs
 
 Our program has 600 s for a case (`startup_run.OURS_SECS`). One that takes longer is stopped and its test ends there,

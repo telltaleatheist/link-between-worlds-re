@@ -286,12 +286,12 @@ def record_cases():
          'aropen 2 ' + c1, 'arread 1000 1', 'arread 1000 1'],
         ['bsing 20000', 'brec 2 IndoorDark15.szs', 'arinfo 2'],
         # the decompressor's ways out: no file, a file shorter than its header, a size no heap has, a stream cut
-        # short (the second read gives nothing)
+        # short (the second read gives nothing: 0x8C876 bytes are unpacked)
         ['bsing 20000', 'rq o 0 c8804478', 'brec 2 Demo10.szs'],
         ['bsing 20000', 'rq r 8', 'brec 2 Demo10.szs'],
         ['bsing 20000', 'brec 2 Lyt_Boot.arc'],
         ['bsing 20000', 'brec 2 Lyt_Field.arc'],
-        ['bsing 20000', 'rq r 50000 0', 'brec 2 IndoorDark15.szs', 'arinfo 2'],
+        ['bsing 20000', 'rq r 50000 0', 'brec 2 IndoorDark15.szs', 'arinfo 2 8c876'],
         # two records in one run (the type check's guard set by the first); a file that is no Yaz0 stream; no heap
         ['bsing 20000', 'brec 2 Demo10.szs', 'brec 2 CaveDark4.szs', 'arinfo 2'],
         ['bsing 20000', 'bcfg 1 1 31 1 0 0', 'brec 1 Layout/TheEnd_00.bflim'],

@@ -386,6 +386,8 @@ inline bool op(const std::string& op, const std::vector<std::string>& words, X x
         for (uint32_t k = 0; k < x(1); ++k)
             s.list.pushBack(&nodes.emplace_back(static_cast<void*>(&gObjects[k])));
         const uint32_t count = uint32_t(words.size()) - 3;
+        for (Object70A500::Slot& e : s.slots)
+            e.m00 = nullptr;   // the maker leaves it as the heap had it, and every one is printed
         for (uint32_t k = 0; k < count; ++k) {
             gRing[k].m04 = int32_t(x(3 + k));
             Object70A500::Slot& e = s.slots[(x(2) + k) % 0x18];
