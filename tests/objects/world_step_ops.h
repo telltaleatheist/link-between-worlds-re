@@ -29,7 +29,7 @@ struct Heard final : sead::IDelegate1<Event*> {
     void invoke(Event* event) override;
 };
 struct Listener {
-    explicit Listener(uint32_t i) : slot(0, nullptr) { handler.i = i; }
+    explicit Listener(uint32_t i) : slot(kListeners + 0x40 * i, nullptr) { handler.i = i; }
     Heard handler;
     sead::DelegateEvent<Event*>::Slot slot;
 };
