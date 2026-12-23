@@ -1740,6 +1740,8 @@ int main() {
             // the primitive renderer (tests/objects/startup_prim.py)
         } else if (objtest::resloadOp(text, answer, blocks)) {
             // the resource root's load (tests/objects/startup_resload.py)
+        } else if (objtest::neighborOp(text, root(), answer, blocks, heaps)) {
+            // a field's neighbor (tests/objects/startup_neighbor.py)
         } else if (objtest::byamlOp(text, answer, root())) {
             // the game's BYAML reader and Mapdata's read (tests/objects/startup_byaml.py)
             if (op == "mread")

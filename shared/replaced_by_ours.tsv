@@ -326,6 +326,7 @@ address	upstream_source	left_out	ours	story
 001E05CC	src/work8/lead/matched_1020/001E05CC_replace_t2audit.cpp	yes	src/game/sound/sound_entries.cpp	ALBW-182
 001E0628	src/work8/lead/matched_1020/001E0628_replace_prov1.cpp	yes	src/game/sound/sound_parts.h	ALBW-182
 001E0634	src/work8/lead/matched_1020/001E0634_replace_prov1.cpp	yes	src/game/sound/music_machine1_dungeons.cpp	ALBW-179
+001E06AC	src/work4/agent1/func_001E06AC.cpp	yes	src/game/app/resource_root.cpp	ALBW-402
 001E0AF4	src/work4/agent1/func_001E0AF4.cpp	yes	src/game/common/world_step.cpp	ALBW-387
 001E0EF8	src/work4/agent4/func_001E0EF8.cpp	yes	src/game/app/resource_root.h	ALBW-299
 001E2664	src/work4/gpt/swap/func_001E2664.cpp	yes	src/game/app/game_threads.cpp	ALBW-137
@@ -1073,11 +1074,13 @@ address	upstream_source	left_out	ours	story
 00489A6C	src/work7/gpt27/func_00489A6C.cpp	yes	src/game/sead/archive_res.cpp	ALBW-186
 00489AD8	src/work8/lead/matched_1020/00489AD8_replace_pragma1126.c	yes	src/game/sound/sound_parts.cpp	ALBW-277
 00489C30	src/work8/lead/matched_1020/00489C30.c	yes	src/game/sead/controller_mgr.cpp	ALBW-147
+00489CA0	src/work7/gpt19/func_00489CA0.cpp	yes	src/game/sead/file_device.cpp	ALBW-402
 00489CB0	src/work7/gpt19/func_00489CB0.cpp	yes	src/game/sead/file_device.cpp	ALBW-186
 00489CD8	src/work5/templater/gen/func_00489CD8.cpp	yes	src/game/sead/file_device.cpp	ALBW-186
 00489CE0	src/work7/gpt19/func_00489CE0.cpp	yes	src/game/sead/file_device.cpp	ALBW-164
 00489F08	src/work7/gpt19/func_00489F08.cpp	yes	src/game/sead/file_device.cpp	ALBW-169
 00489F74	src/work8/opus8/00489F74.cpp	yes	src/game/sead/file_device.cpp	ALBW-172
+0048A07C	src/work7/gpt19/func_0048A07C.cpp	yes	src/game/sead/file_device.cpp	ALBW-402
 0048A08C	src/work8/lead/matched_1020/0048A08C.cpp	yes	src/game/sead/file_device.cpp	ALBW-186
 0048A134	src/work7/gpt19/func_0048A134.cpp	yes	src/game/sead/file_device.cpp	ALBW-186
 0048A1AC	src/work8/lead/matched_1020/0048A1AC.c	yes	src/game/sead/file_device.cpp	ALBW-186
@@ -1117,6 +1120,8 @@ address	upstream_source	left_out	ours	story
 0048C55C	src/work7/gpt19/func_0048C55C.cpp	yes	src/game/graphics/primitive_renderer.h	ALBW-383
 0048C590	src/work7/gpt27/func_0048C590.cpp	yes	src/game/sead/file_device.cpp	ALBW-172
 0048C5C0	src/work7/gpt27/func_0048C5C0.cpp	yes	src/game/sead/file_device.cpp	ALBW-172
+0048C5EC	src/work7/ds5/func_0048C5EC.cpp	yes	src/game/sead/file_device.cpp	ALBW-402
+0048C630	src/work7/gpt19/func_0048C630_nw.cpp	yes	src/game/sead/file_device.cpp	ALBW-402
 0048C7A0	src/work7/gpt19/func_0048C7A0.cpp	yes	src/game/sound/sound_parts.cpp	ALBW-149
 0048C7CC	src/work7/gpt19/func_0048C7CC.cpp	yes	src/game/sound/sound_effects.h	ALBW-138
 0048C7E8	src/work7/gpt19/func_0048C7E8.cpp	yes	src/game/sound/sound_effects.h	ALBW-138
@@ -1174,6 +1179,7 @@ address	upstream_source	left_out	ours	story
 0048F4E4	src/work8/lead/matched_1020/0048F4E4.cpp	yes	src/game/sead/controller_mgr.cpp	ALBW-150
 0048FA94	src/work7/gpt20/func_0048FA94.cpp	yes	src/game/sead/thread.cpp	ALBW-127
 0048FAB0	src/work8/lead/matched_1020/0048FAB0.cpp	yes	src/game/sead/thread.h	ALBW-116
+0048FAF8	src/work8/sol2/session5/0048FAF8.cpp	yes	src/game/sead/resource_mgr.cpp	ALBW-402
 0048FB4C	src/work7/gpt28/func_0048FB4C.cpp	yes	src/game/sead/resource_mgr.h	ALBW-169
 0048FB80	src/work7/gpt20/func_0048FB80.cpp	yes	src/game/sead/resource_mgr.cpp	ALBW-169
 0048FBB4	src/work7/gpt28/func_0048FBB4.cpp	yes	src/game/sead/resource_mgr.cpp	ALBW-169
@@ -1206,6 +1212,9 @@ address	upstream_source	left_out	ours	story
 0049224C	src/work8/lead/matched_1020/0049224C.cpp	yes	src/game/graphics/camera_calc.cpp	ALBW-301
 004928E8	src/work8/lead/matched_1020/004928E8_replace_prov1.cpp	yes	src/game/graphics/render_cameras.cpp	ALBW-155
 004929B8	src/work7/gpt20/func_004929B8.cpp	yes	src/game/sead/resource_mgr.cpp	ALBW-136
+00492D20	src/work7/gpt28/func_00492D20.cpp	yes	src/game/sead/resource_mgr.h	ALBW-402
+00492D50	src/work7/gpt20/func_00492D50.cpp	yes	src/game/sead/szs_decompressor.cpp	ALBW-402
+00492D74	src/work7/gpt20/func_00492D74.cpp	yes	src/game/sead/szs_decompressor.cpp	ALBW-402
 0049338C	src/work7/gpt28/func_0049338C.cpp	yes	src/game/sead/resource_mgr.cpp	ALBW-136
 004933C4	src/work7/ds6/func_004933C4.cpp	yes	src/game/sead/archive_res.cpp	ALBW-186
 00493EAC	src/work7/gpt20/func_00493EAC.cpp	yes	src/game/sound/sound_parts.h	ALBW-145
@@ -1733,6 +1742,8 @@ address	upstream_source	left_out	ours	story
 0057D86C	src/work5/templater/gen/func_0057D86C.cpp	yes	src/game/sound/sound_library.h	ALBW-163
 0057D87C	src/work8/lead/matched_1020/0057D87C_replace_prov1.cpp	yes	src/game/sead/task_mgr.cpp	ALBW-135
 0057D948	src/work7/ds7/chain2base.cpp	no	src/game/sead/controller_mgr.cpp	ALBW-277
+0057DDE0	src/work8/opus_tp3b/func_0057DDE0.cpp	yes	src/game/sead/file_device.cpp	ALBW-402
+0057DE24	src/work8/H10/func_0057DE24.cpp	yes	src/game/sead/file_device.cpp	ALBW-402
 0057DEF0	src/work7/ds7/chain3base.cpp	no	src/game/sound/sound_entries.cpp	ALBW-277
 0057E050	src/work8/lead/matched_1020/0057E050_replace_pragma1126.c	yes	src/game/sound/audio_mgr.cpp	ALBW-145
 0057E1C0	src/work7/gpt21/func_0057E1C0.cpp	yes	src/game/sead/file_device.cpp	ALBW-172

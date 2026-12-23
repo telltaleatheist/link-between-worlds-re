@@ -176,6 +176,10 @@ void h3dModelSizes(uint32_t s[24], const H3dResource& h, BchRef model, const uin
 // Where material `i` of the model is (0x2C bytes in the list at the record's +0x34), `faultAt` the original's read.
 BchRef h3dMaterialAt(const H3dResource& h, BchRef model, uint32_t i, uint32_t faultAt);
 
+// 0x00566C34: state `st` of the model's material `i` given its textures' words and formats again, after the file's textures
+// moved (docs/bch.md, "Back from VRAM").
+void h3dTakeTextures(const H3dResource& h, BchRef model, uint16_t i, BchMaterialState& st);
+
 // 0x00566A28 (with 0x00566508): a set of material states built in `states` and their work arrays laid out in `work`
 // (the sizes' first two blocks; null when the heap had no room; `workAt` the work block's 3DS address, which its
 // arrays' places are counted from), each state filled from its material.

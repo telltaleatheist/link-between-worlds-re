@@ -75,17 +75,24 @@ ArchiveRecord::~ArchiveRecord() {
     }
 }
 
+namespace {
+// A boot archive's record, from `heap` (the current heap when null) at `alignment`; null when there is no room.
+ArchiveRecord* newArchiveRecord(sead::Heap* heap, int32_t alignment) {
+    void* const block = sead::allocFromHeap(ArchiveRecord::k3dsSize, heap, alignment, sizeof(ArchiveRecord));
+    if (!block)
+        return nullptr;
+    return new (block)
+        ArchiveRecord(nullptr, sead::IDisposer::HeapNullOption::CurrentHeap, sead::Heap::address3ds(block));
+}
+}  // namespace
+
 }  // namespace albw
 
 namespace sead {
 
-// 0x006894D0: a boot archive's record, from `heap` (the current heap when null) at `alignment`; null when there is no
-// room.
+// 0x006894D0
 LoadedResource* ArchiveResourceFactory::newResource_(Heap* heap, int32_t alignment) {
-    void* block = allocFromHeap(albw::ArchiveRecord::k3dsSize, heap, alignment, sizeof(albw::ArchiveRecord));
-    if (!block)
-        return nullptr;
-    return new (block) albw::ArchiveRecord(nullptr, IDisposer::HeapNullOption::CurrentHeap, Heap::address3ds(block));
+    return albw::newArchiveRecord(heap, alignment);
 }
 
 }  // namespace sead
@@ -219,6 +226,120 @@ ArchiveRecord* ResourceRoot::makeRecord(const sead::ResourceLoadArg& arg, sead::
         HeapMgr::setCurrentHeap_(previous);
     cs.unlock();
     return record;
+}
+
+// 0x001E1A88; the heaps' names are at 0x001E1D30 and 0x001E1D40.
+ArchiveRecord* ResourceRoot::readNextStage(const sead::ResourceLoadArg& arg, bool streamed) {
+    using namespace sead;
+    ResourceSlot& s = slot(static_cast<int32_t>(5u - m1FA0));
+    if (!s.heap)
+        originalFaults(0x001E1AC8, "a stage's slot with no heap: its vtable is read through null");
+    s.heap->freeAll();
+    s.archiveHeap = ExpHeap::create(0, kArcHeapName, s.heap, 1, false);
+    ResourceLoadArg copy = arg;
+    copy.heap = copy.heap2 = s.archiveHeap;
+    ArchiveRecord* record;
+    if (streamed) {
+        stopReading = 0;
+        record = readStreamed(copy);
+    } else {
+        record = makeRecord(copy, currentHeap);
+    }
+    if (!record)
+        return nullptr;
+    arg.path.assureTermination();
+    record->name.copy(arg.path);   // inlined, as in makeBootRecord
+    record->slotIndex = 3;
+    record->index = 4;
+    if (!s.archiveHeap)
+        originalFaults(0x001E1CB8, "no archive heap: its vtable is read through null");
+    s.archiveHeap->adjust();
+    s.subHeap = ExpHeap::create(0, kSubHeapName, s.heap, 1, false);
+    return record;
+}
+
+// 0x001E14F8. Nothing reads the header's third word it asks for. FIX (A): no room for the work buffer, the unpacked file
+// or the record is read or written through null, and no 'any' device too.
+ArchiveRecord* ResourceRoot::readStreamed(const sead::ResourceLoadArg& arg) {
+    using namespace sead;
+    constexpr uint32_t kPiece = 0x25800;
+    FileHandle handle;
+    if (!anyDevice)
+        originalFaults(0x00489F34, "no 'any' file device: its permission is read through null");
+    ArchiveRecord* record = nullptr;
+    if (anyDevice->tryOpen(&handle, arg.path, 0, 0)) {
+        uint8_t* const work = static_cast<uint8_t*>(allocFromHeap(kPiece, arg.heap, -0x80, kPiece));
+        uint32_t got = handle.read(work, kPiece);
+        if (!work)
+            originalFaults(0x00492D58, "no room for the work buffer: a packed file's header is read through null");
+        const uint32_t unpacked = SZSDecompressor::unpackedSize(work);
+        if (!stopReading) {
+            const uint32_t rounded = (unpacked + 0x7F) & ~0x7Fu;
+            uint8_t* const dest = static_cast<uint8_t*>(allocFromHeap(rounded, arg.heap2, 0x80, rounded));
+            SZSDecompressor::StreamContext context;   // 0x00492D20
+            context.dest = dest;
+            context.destStart = dest;
+            context.forceDestCount = int32_t(unpacked);
+            uint32_t total = got;
+            const auto stopped = [&] { return stopReading && 0.3f > float(total) / float(unpacked); };
+            bool done = false;
+            while (got && !stopped()) {
+                const int32_t left = SZSDecompressor::streamDecomp(context, work, got);
+                done = left == 0;
+                if (left <= 0 || stopped())
+                    break;
+                got = handle.read(work, kPiece);
+                total += got;
+            }
+            if (done) {
+                record = newArchiveRecord(arg.heap, 4);
+                if (!record)
+                    originalFaults(0x0048FAFC, "no room for an archive's record: its bytes are read through null");
+                record->setBytes(dest, unpacked, rounded, true, arg.heap);
+            } else {
+                freeBlock(dest);
+            }
+        }
+        freeBlock(work);
+        stopReading = 0;
+    }
+    // Closed, then only the handle's disposer goes (0x004A1520): cleared here, or its own destructor would close it again.
+    if (handle.originalDevice)
+        handle.originalDevice->tryClose(&handle);
+    handle.device = nullptr;
+    handle.originalDevice = nullptr;
+    return record;
+}
+
+// 0x001E1D44
+void ResourceRoot::changeStages() {
+    const uint32_t left = m1FA0;
+    m1FA0 = 1u - left;
+    current = static_cast<int32_t>(m1FA0 + 4u);
+    currentResources = &slot(current).resources;
+    currentHeap = slot(current).subHeap;
+    const sead::PtrArrayImpl& leaving = slot(static_cast<int32_t>(left + 4u)).resources;
+    sead::Heap* const heap = slots[6].heap;
+    if (!heap)
+        originalFaults(0x001E1E0C, "no heap for what a stage has in VRAM: its vtable is read through null");
+    heap->freeAll();
+    for (int32_t i = 0; i < leaving.ptrNum; ++i) {
+        sead::NamedResource* const resource = static_cast<sead::NamedResource*>(leaving.ptrs[i]);
+        if (!resource)
+            originalFaults(0x001E1E3C, "a null entry in a resource slot: its vtable is read through null");
+        resource->leaveVram(heap);   // slot +0x1C
+    }
+    if (!vramSlots)
+        originalFaults(0x00133C7C, "no VRAM slots: their level is read through null");
+    vramSlots->pop(3);
+    vramSlots->push(3);
+}
+
+// 0x001E06AC
+ArchiveRecord* ResourceRoot::replaceRecord(int32_t i, ArchiveRecord* with) {
+    ArchiveRecord* const before = record(i, 0x001E06BC);
+    records[i] = with;
+    return before;
 }
 
 // 0x001E1064's comparison (0x00437144): the resource's name made sure of its end, twice, then compared as SafeString's

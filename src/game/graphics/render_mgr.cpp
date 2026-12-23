@@ -13,6 +13,7 @@
 #include "game/graphics/display.h"
 #include "game/graphics/gpu_memory.h"
 #include "game/graphics/gx_allocator.h"
+#include "game/graphics/holder_2330f8.h"
 #include "game/sdk/gr_render_parts.h"
 #include "game/sdk/gr_texture.h"
 #include "game/sdk/gx.h"
@@ -87,27 +88,8 @@ void BchResource::create_(uint8_t* bytes, uint32_t size, sead::Heap* heap) {
     place_(bytes, size, heap);
     setUpBch(h3d, bytes, size, sections);
     bindModels();   // it stops unless the file was prepared, so h3d, its header and its contents are there after it
+    sendParts_();
     const uint8_t* const header = h3d->header;
-    // 0x00234448: the moved parts' bytes sent to VRAM, each that has a size and both places: the commands, the data,
-    // its extension and block B (from its heap block), under the display state's lock.
-    if (moved) {
-        DisplayState* state = DisplayState::sInstance;
-        if (!state)
-            originalFaults(0x0010E0E8, "no display state: its lock is taken through null");
-        state->acquire();   // 0x0010E0E0
-        const struct {
-            uint32_t size;
-            const BchPlace& from;
-            const BchPlace& to;
-        } parts[] = {{le32(header + 0x28), sections[kBchCommandsRead], sections[kBchCommands]},
-                     {le32(header + 0x2C), dataRead, sections[kBchData]},
-                     {le32(header + 0x30), dataExtRead, sections[kBchDataExt]},
-                     {le32(header + 0x3C), sections[kBchBlockBHeap], sections[kBchBlockB]}};
-        for (const auto& part : parts)
-            if (part.size && part.from.address3ds && part.to.address3ds)
-                gpu::appendCopy(part.from.address3ds, part.to.address3ds, part.size);   // 0x005FF314
-        state->release();   // 0x0010E15C
-    }
     // 0x002344F8: an array for the models' objects and one for the animations' (the contents' +0x64, +0x70 and +0x7C
     // added up), then each one's object. FIX (A): contents too short for the counts are read past (docs/fixes.md).
     const uint8_t* const contents = h3d->contents.host;
@@ -149,35 +131,64 @@ void BchResource::create_(uint8_t* bytes, uint32_t size, sead::Heap* heap) {
     }
 }
 
+const BchResource::Faults BchResource::kCreateFaults = {0x00233FBC, 0x0023400C, 0x00234438, 0x0023443C,
+                                                        0x0023439C, 0x002343C0, 0x002343C4, 0x002343EC};
+const BchResource::Faults BchResource::kLeaveFaults = {0x00233924, 0x00233978, 0x00233DB8, 0x00233DBC,
+                                                       0x00233D1C, 0x00233D40, 0x00233D44, 0x00233D6C};
+
+// Each part that has a size and both places: the commands, the data, its extension and block B (from its heap block), under
+// the display state's lock.
+void BchResource::sendParts_() {
+    if (!moved)
+        return;
+    const uint8_t* const header = h3d->header;
+    DisplayState* state = DisplayState::sInstance;
+    if (!state)
+        originalFaults(0x0010E0E8, "no display state: its lock is taken through null");
+    state->acquire();   // 0x0010E0E0
+    const struct {
+        uint32_t size;
+        const BchPlace& from;
+        const BchPlace& to;
+    } parts[] = {{le32(header + 0x28), sections[kBchCommandsRead], sections[kBchCommands]},
+                 {le32(header + 0x2C), dataRead, sections[kBchData]},
+                 {le32(header + 0x30), dataExtRead, sections[kBchDataExt]},
+                 {le32(header + 0x3C), sections[kBchBlockBHeap], sections[kBchBlockB]}};
+    for (const auto& part : parts)
+        if (part.size && part.from.address3ds && part.to.address3ds)
+            gpu::appendCopy(part.from.address3ds, part.to.address3ds, part.size);   // 0x005FF314
+    state->release();   // 0x0010E15C
+}
+
 // 0x0023437C. FIX (A): no render manager, or none of its files, is read through null (docs/fixes.md).
-void BchResource::bindModels() {
+void BchResource::bindModels_(const Faults& at) {
     for (uint32_t i = 0;; ++i) {
-        // 0x00234434: the count read again each time
+        // the count read again each time (0x00234434, 0x00233DB4)
         if (!h3d)
-            originalFaults(0x00234438, "no prepared file: its contents are read through null");
+            originalFaults(at.h3d, "no prepared file: its contents are read through null");
         const uint8_t* const contents = h3d->contents.host;
         if (!contents)
-            originalFaults(0x0023443C, "a file whose prepare failed: its model count is read through null contents");
+            originalFaults(at.contents, "a file whose prepare failed: its model count is read through null contents");
         if (le32(h3d->header + 0x20) < 6)   // FIX (A): contents too short to hold the count (docs/fixes.md)
-            originalFaults(0x0023443C, "a file whose contents end before their model count: read past them");
+            originalFaults(at.contents, "a file whose contents end before their model count: read past them");
         if (i >= uint32_t(le16(contents + 4)))
             return;
-        const BchRef model = bchEntryAt(*h3d, 0, i, 0x0023439C);
+        const BchRef model = bchEntryAt(*h3d, 0, i, at.entry);
         const BchPlace& read = sections[kBchCommandsRead];
         const BchPlace& commands = sections[kBchCommands];
         if (int32_t(bindMaterials(*h3d, model, h3d, read, commands)) >= 0)
             continue;
         RenderMgr* const mgr = RenderMgr::sInstance;
         if (!mgr)
-            originalFaults(0x002343C0, "no render manager: its default shader is read through null");
+            originalFaults(at.mgr, "no render manager: its default shader is read through null");
         BchResource* const shader = dynamic_cast<BchResource*>(mgr->shader);
         if (!shader)
-            originalFaults(0x002343C4, "no default shader: its prepared file is read through null");
+            originalFaults(at.shader, "no default shader: its prepared file is read through null");
         if (int32_t(bindMaterials(*h3d, model, shader->h3d, read, commands)) >= 0)
             continue;
         BchResource* const lut = dynamic_cast<BchResource*>(mgr->lut);
         if (!lut)
-            originalFaults(0x002343EC, "no LUT file: its prepared file is read through null");
+            originalFaults(at.lut, "no LUT file: its prepared file is read through null");
         if (int32_t(bindMaterials(*h3d, model, lut->h3d, read, commands)) >= 0)
             continue;
         BchResource* last = gModelFallback;
@@ -199,8 +210,12 @@ void BchResource::place_(uint8_t* bytes, uint32_t size, sead::Heap* heap) {
     void* block = sead::allocFromHeap(H3dResource::k3dsSize, heap, 4, sizeof(H3dResource));
     h3d = block ? new (block) H3dResource() : nullptr;
     fallback = nullptr;
+    placeParts_(bytes, size, heap, kCreateFaults);
+}
+
+void BchResource::placeParts_(uint8_t* bytes, uint32_t size, sead::Heap* heap, const Faults& faults) {
     if (size < 0x40)
-        originalFaults(0x00233FBC, "a .bch file shorter than its header's offsets and sizes: read past its end");
+        originalFaults(faults.header, "a .bch file shorter than its header's offsets and sizes: read past its end");
     const uint32_t bytes3ds = sead::Heap::address3dsOf(bytes);
     for (uint32_t i = 0; i < 6; ++i) {
         sections[i] = BchPlace();
@@ -217,7 +232,7 @@ void BchResource::place_(uint8_t* bytes, uint32_t size, sead::Heap* heap) {
     dataRead = dataExtRead = commandsRead = BchPlace();
     moved = 0;
     if (!heap)
-        originalFaults(0x0023400C, "no heap for the load: its vtable is read through null");
+        originalFaults(faults.heap, "no heap for the load: its vtable is read through null");
     auto roomInEither = [gx](uint32_t n, int32_t alignment) {
         if (!gx)
             originalFaults(0x00529754, "no graphics allocator: its regions are read through null");
@@ -291,6 +306,37 @@ void BchResource::place_(uint8_t* bytes, uint32_t size, sead::Heap* heap) {
         }
     }
 }
+
+// 0x0023387C. With the last load's flag 0 no part goes to VRAM, so nothing is sent there. FIX (A): a file that can't be
+// prepared again has the original bind its models through words that are numbers again (docs/fixes.md).
+void BchResource::leaveVram(sead::Heap* heap) {
+    if (!moved)
+        return;
+    Holder2330F8* const holder = Holder2330F8::sInstance;
+    if (!holder)
+        originalFaults(0x0010C0CC, "no render holder: its lock (+0xB8CC) is taken through null");
+    holder->lockA.lock();
+    letGo();   // slot +0x20
+    {
+        sead::ScopedCurrentHeapSetter current(heap);
+        gLoadFlag = 0;
+        gModelFallback = fallback;
+        gLoadingName = name.cstr();
+        placeParts_(data, dataSize, heap, kLeaveFaults);
+        setUpBch(h3d, data, dataSize, sections);
+        if (h3d->header)
+            bindModels_(kLeaveFaults);
+        else if (le16(h3d->contents.host + 4))
+            originalFaults(kLeaveFaults.entry, "a file let go of and not prepared again: its models' list is an offset");
+        sendParts_();
+        gLoadingName = "";
+        for (int32_t i = 0; i < models.ptrNum; ++i)
+            static_cast<BchModel*>(models.ptrs[i])->takeTextures(heap);
+        gModelFallback = nullptr;
+    }
+    holder->lockA.unlock();
+}
+
 namespace {
 
 // A .ctpk file's bytes from `at`, `n` of them. FIX (A): the original reads them wherever they are; past the file the

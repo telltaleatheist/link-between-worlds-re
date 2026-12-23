@@ -18,6 +18,12 @@ uint32_t be32(const uint8_t* p) {
 
 constexpr uint32_t kYaz0 = 0x59617A30;   // "Yaz0"
 
+// With no room for the unpacked file (`dest` null) its first byte is written, or a copy read, through null: `at`.
+void needRoom(const uint8_t* dest, uint32_t at) {
+    if (!dest)
+        albw::originalFaults(at, "no room for the unpacked file: its first bytes go through null");
+}
+
 // A copy of `count` bytes from `distance` back, byte by byte so it may run over its own output. FIX (A): a byte from
 // before the start of the unpacking reads 0 (docs/fixes.md).
 uint8_t* copyBack(uint8_t* dest, const uint8_t* start, uint32_t distance, uint32_t count) {
@@ -27,6 +33,9 @@ uint8_t* copyBack(uint8_t* dest, const uint8_t* start, uint32_t distance, uint32
 }
 
 }  // namespace
+
+uint32_t SZSDecompressor::unpackedSize(const uint8_t* header) { return be32(header + 4); }
+uint32_t SZSDecompressor::headerAlignment(const uint8_t* header) { return be32(header + 8); }
 
 // 0x004929F0. The 16-byte header comes first ("Yaz0", the unpacked size big-endian, 8 bytes not read); then groups of
 // eight items, each led by a flag byte read from its top bit: a set bit is one byte as it is, a clear one a copy from
@@ -83,6 +92,7 @@ int32_t SZSDecompressor::streamDecomp(StreamContext& context, const uint8_t* src
                     count = uint16_t(destCount);
                 }
                 destCount -= int32_t(count);
+                needRoom(dest, count & 1 ? 0x00492BB8 : 0x00492BC8);
                 dest = copyBack(dest, context.destStart, distance, count < 1 ? 1 : count);
                 step = 0;
             } else if (step == 1) {   // a copy's second byte
@@ -100,6 +110,7 @@ int32_t SZSDecompressor::streamDecomp(StreamContext& context, const uint8_t* src
                         count = uint16_t(destCount);
                     }
                     destCount -= int32_t(count);
+                    needRoom(dest, count & 1 ? 0x00492C6C : 0x00492C7C);
                     dest = copyBack(dest, context.destStart, distance, count < 1 ? 1 : count);
                     step = 0;
                 }
@@ -111,6 +122,7 @@ int32_t SZSDecompressor::streamDecomp(StreamContext& context, const uint8_t* src
                         break;
                 }
                 if (flags & flagMask) {
+                    needRoom(dest, 0x00492CC0);
                     *dest++ = *src++;
                     --destCount;
                 } else {
@@ -157,8 +169,8 @@ uint8_t* SZSDecompressor::tryDecompFromDevice(const ResourceLoadArg& arg, Loaded
         if (work) {
             uint32_t got = handle.read(work, workSize);
             if (got >= 0x10) {
-                uint32_t unpacked = be32(work + 4);
-                const uint32_t headerAlignment = be32(work + 8);
+                uint32_t unpacked = unpackedSize(work);
+                const uint32_t wantedAlignment = headerAlignment(work);
                 if (unpacked > arg.loadBufferSize && arg.loadBufferSize != 0)
                     unpacked = arg.loadBufferSize;
                 const uint32_t rounded = (unpacked + 0x1F) & ~0x1Fu;
@@ -174,7 +186,7 @@ uint8_t* SZSDecompressor::tryDecompFromDevice(const ResourceLoadArg& arg, Loaded
                     } else if (arg.loadAlignment != 0) {
                         alignment = arg.loadAlignment <= 0x20 ? 0x20 : arg.loadAlignment;
                     } else {
-                        int32_t a = headerAlignment != 0 ? int32_t(headerAlignment) : resource->loadAlignment();
+                        int32_t a = wantedAlignment != 0 ? int32_t(wantedAlignment) : resource->loadAlignment();
                         if (a <= 0x20)
                             a = 0x20;
                         alignment = int32_t(uint32_t(sign) * uint32_t(a));

@@ -215,6 +215,26 @@ void ModelInstance::drawList4(int32_t on) {
          &RenderSingleton::removeFromList4);
 }
 
+// 0x004D0804. FIX (A): no model, states or render holder is read through null (docs/fixes.md).
+void ModelInstance::takeTextures(sead::Heap* heap) {
+    if (!model)
+        originalFaults(0x004D0818, "a model's instance with no model: its record read through null");
+    if (!states)
+        originalFaults(0x004D0820, "a model's instance with no states: their count read through null");
+    for (uint32_t i = 0; i < states->count; ++i) {
+        h3dTakeTextures(*model->h3d, model->model, uint16_t(i), states->states[i]);
+        states->states[i].flags |= 0x100;
+    }
+    if (flags & 0x2000000) {
+        Holder2330F8* const h = Holder2330F8::sInstance;
+        if (!h)
+            originalFaults(0x00232C30, "no render holder: its slots read through null");
+        h->releaseSlot(shadowSlot);
+        shadowSlot = h->claimSlot(this, heap, heap);
+    }
+    flags |= 0x4000;
+}
+
 // 0x004D0A60. FIX (A): with a shadow slot and no render holder the original reads through null (docs/fixes.md).
 ModelInstance::~ModelInstance() {
     if (poolSlot) {

@@ -103,6 +103,25 @@ BchRef h3dMaterialAt(const H3dResource& h, BchRef model, uint32_t i, uint32_t fa
     return plus(list.ref, 0x2C * i);
 }
 
+// The end of 0x00566508 and all of 0x00566C34: each texture the material has given to its state, its two words and whether
+// its format is 0xC; `wordAt` and `formatAt` are where each reads the material's word and the texture's format.
+static void takeTextures(const H3dResource& h, BchRef mat, BchMaterialState& st, const uint32_t (&wordAt)[3],
+                         const uint32_t (&formatAt)[3]) {
+    for (uint32_t k = 0; k < 3; ++k) {
+        const BchRef word = plus(mat, 4 + 4 * k);
+        if (!bchIsSet(h, word, wordAt[k]))
+            continue;
+        const BchTarget t = bchTarget(h, word, wordAt[k]);
+        const uint8_t* const tp = bchBytes(*t.file, t.ref, 0x19, formatAt[k]);
+        st.textureWords[2 * k] = {t.file, plus(t.ref, 8 * k)};
+        st.textureWords[2 * k + 1] = {t.file, plus(t.ref, 8 * k + 4)};
+        if (tp[0x18] == 0xC)
+            st.formatC = uint8_t(st.formatC | 1u << k);
+        else
+            st.formatC = uint8_t(st.formatC & ~(1u << k));
+    }
+}
+
 // 0x00566508: state `i` filled from the material: from its parameters (+0x00), when it has them, the flags, colors,
 // coordinators and words; its mappers' (+0x18) border colors; and each texture's (+0x04 to +0x0C) two words and
 // whether its format is 0xC. FIX (A): a material with no mappers is read by the original through null (docs/fixes.md).
@@ -131,19 +150,16 @@ static void fillState(const H3dResource& h, BchRef model, uint32_t i, BchMateria
     const uint8_t* const mp = bchBytes(*mt.file, mt.ref, 0x30, 0x005665E4);
     for (int k = 0; k < 3; ++k)
         st.borders[k] = le32(mp + 0xC + 0x10 * k);
-    for (uint32_t k = 0; k < 3; ++k) {
-        const BchRef word = plus(mat, 4 + 4 * k);
-        if (!bchIsSet(h, word, 0x0056660C))
-            continue;
-        const BchTarget t = bchTarget(h, word, 0x0056660C);
-        const uint8_t* const tp = bchBytes(*t.file, t.ref, 0x19, 0x00566618);
-        st.textureWords[2 * k] = {t.file, plus(t.ref, 8 * k)};
-        st.textureWords[2 * k + 1] = {t.file, plus(t.ref, 8 * k + 4)};
-        if (tp[0x18] == 0xC)
-            st.formatC = uint8_t(st.formatC | 1u << k);
-        else
-            st.formatC = uint8_t(st.formatC & ~(1u << k));
-    }
+    static constexpr uint32_t kWord[3] = {0x0056660C, 0x0056660C, 0x0056660C};
+    static constexpr uint32_t kFormat[3] = {0x00566618, 0x00566618, 0x00566618};
+    takeTextures(h, mat, st, kWord, kFormat);
+}
+
+// 0x00566C34
+void h3dTakeTextures(const H3dResource& h, BchRef model, uint16_t i, BchMaterialState& st) {
+    static constexpr uint32_t kWord[3] = {0x00566C44, 0x00566C80, 0x00566CC0};
+    static constexpr uint32_t kFormat[3] = {0x00566C50, 0x00566C8C, 0x00566CCC};
+    takeTextures(h, h3dMaterialAt(h, model, i, 0x00566C34), st, kWord, kFormat);
 }
 
 // 0x00566A28: the unit's states built in its first block (`states`, +0x4C bytes) and each one's two work arrays laid

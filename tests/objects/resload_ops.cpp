@@ -3,6 +3,7 @@
 // side's hooked stubs do.
 #include "resload_ops.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <map>
@@ -18,6 +19,7 @@
 #include "instance_image.h"
 #include "prim_image.h"
 #include "game/app/resource_root.h"
+#include "game/graphics/holder_2330f8.h"
 #include "game/graphics/model_instance.h"
 #include "game/graphics/render_mgr.h"
 #include "game/sead/file_device.h"
@@ -27,6 +29,7 @@
 #include "game/common/not_ported.h"
 #include "game/common/world_objects.h"
 #include "game/sead/resource_mgr.h"
+#include "game/sdk/h3d_model.h"
 #include "game/sdk/rom_fs.h"
 #include "platform/fs/rom_host.h"
 
@@ -63,6 +66,8 @@ public:
     bool doGetFileSize_(uint32_t*, sead::FileHandle*) override { albw::notPorted(0); }
     char mode = 'a';
 };
+
+int32_t gStopAtRead = 0;   // 'nstream' (neighbor_ops.h): the read that finds the root's reading stopped as it starts (0: none)
 
 // The dump's RomFS, each call logged and the queued answers given first (startup_romfs.py).
 std::string unitsText(const char16_t* path) {
@@ -114,6 +119,8 @@ public:
         return got;
     }
     uint32_t read(albw::FsFile* file, int32_t* done, void* data, uint32_t size) override {
+        if (gStopAtRead > 0 && --gStopAtRead == 0)
+            ResourceRoot::sInstance->stopReading = 1;
         const int64_t position = file->position;
         uint64_t q, cap;
         const bool failing = take('R', &q) && q != 0;
@@ -1262,7 +1269,6 @@ bool resloadOp(const std::string& text, std::string& answer, std::string& blocks
             std::exit(2);
         }
         albw::display::H3dResource* const h = bch->h3d;
-        const size_t before = h ? h->released.size() : 0;
         const bool prepared = h && h->header && (h->header[0x40] & 6) == 2;
         if (words.empty())
             answer = hex(albw::display::releaseBch(h));
@@ -1270,7 +1276,7 @@ bool resloadOp(const std::string& text, std::string& answer, std::string& blocks
             bch->letGo();
         BlockImage image;
         listBchBlocks(image, *bch, gBchFile);
-        for (size_t i = before; i < h->released.size(); ++i) {
+        for (size_t i = 0; prepared && i < h->released.size(); ++i) {
             const albw::display::BchReleased& r = h->released[i];
             const albw::display::BchPlace& p = h->sections[r.place];
             BlockImage::Writer(&image, p.address3ds + r.offset).bytes(0, p.host + r.offset, 4);
@@ -1369,6 +1375,12 @@ bool resloadOp(const std::string& text, std::string& answer, std::string& blocks
     }
     return false;
 }
+
+}  // namespace objtest
+
+#include "neighbor_ops.h"
+
+namespace objtest {
 
 void installTestRom(std::vector<std::string>* calls) {
     gRom.calls = calls;

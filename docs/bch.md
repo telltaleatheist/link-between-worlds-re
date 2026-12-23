@@ -641,6 +641,23 @@ type, with the commands moved to VRAM, with lights with and without bit 3, with 
 materials, and with no relocation table; a file not prepared, with bit 2, let go of twice, not set up, and with no
 prepared file.
 
+## Back from VRAM (`0x0023387C`)
+
+A .bch resource's slot +0x1C (`BchResource::leaveVram`), called for each file of the stage being left (docs/world-frame.md, "The next stage"). A file with nothing in VRAM (+0x11C 0) is left alone, and the other kinds of
+resource do nothing there (`0x0014AFE4`). Otherwise, with the render holder's first lock held and the given heap current:
+
+1. The file is let go of (slot +0x20, the section above), so its words are offsets again.
+2. It is set up as `create_` does, with the flag that lets parts go to VRAM (`0x0070BC20`) cleared: every part stays where the file was read, and blocks A and B are new ones from the given heap. The code for
+   parts in VRAM is there all the same and can't run. The old blocks are not freed.
+3. The models' materials are bound again. The last file looked in is the one found the first time (+0xE0), or else the map's.
+4. Each model (`0x0016E354`) gives its materials' states their textures again (`0x00566C34`), marks them changed (bit 8), and puts each material's command list back in its parameters.
+5. Each of its instances (`0x004D0804`) does the same for its own states, gives back its slot for culling and claims a new one, and sets bit 14 of its +0x164.
+
+**A quirk**: only the file's own models are told. A model of another file that borrowed a texture from this one keeps the texture's old place in VRAM. In ours a texture's word is read through its file when it is
+used (`BchWordFrom`), so there it follows the file. Whether the game ever has such a model on screen then was not checked.
+
+A file that can't be set up again and has models faults in the original; ours stops (FIX (A)). Tests: `startup_neighbor_leave`.
+
 ## Taking an instance down (`0x004D0A60`)
 
 Type 1's destructor (`0x004D0A60`, `ModelInstance::~ModelInstance`) is reached when the heap holding an instance is

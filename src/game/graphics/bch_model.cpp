@@ -8,6 +8,7 @@
 #include "game/common/not_ported.h"
 #include "game/engine/mtx_math.h"
 #include "game/engine/vec_math.h"
+#include "game/graphics/model_instance.h"
 #include "game/graphics/render_mgr.h"
 #include "game/sdk/h3d_model.h"
 #include "game/sead/heap.h"
@@ -257,6 +258,26 @@ void BchModel::load(sead::Heap* heap, BchResource* res, H3dResource* file, BchRe
         boxMin[a] = lo[a];
         boxMax[a] = hi[a];
     }
+}
+
+// 0x0016E354. The words of +0xFC are the lists' places as load read them, in the commands as read, which stay where they
+// are when the commands move: each is what the file's word holds again, so only the places the original goes through to
+// store it are read here.
+void BchModel::takeTextures(sead::Heap* heap) {
+    for (Unit& u : units) {
+        u.m08 = -1;
+        for (uint32_t i = 0; i < u.count; ++i) {
+            h3dTakeTextures(*h3d, model, uint16_t(i), u.states[i]);
+            u.states[i].flags |= 0x100;
+        }
+    }
+    for (uint32_t i = 0; int32_t(i) < int32_t(commandListCount); ++i)
+        if (!bchIsSet(*h3d, h3dMaterialAt(*h3d, model, i, 0x0016E3F0), 0x0016E40C))
+            originalFaults(0x0016E418, "a material with no parameters: its command list's word stored through null");
+    if (instances.count == 0)
+        return;
+    for (sead::ListNode* n = instances.front(); n != instances.end(); n = n->next)
+        static_cast<sead::TListMember<ModelInstance>*>(n)->data->takeTextures(heap);
 }
 
 namespace {

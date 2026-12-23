@@ -226,6 +226,48 @@ stage's memory into two halves (+0x6A says which is in use). For all others both
 
 Ran with steps 1 and 3 called by hand, between two neighbors of Hyrule's field, both ways. The new stage stood one calc after it was asked for, as the harness answers a read at once.
 
+## The next stage
+
+W18, in `src/game/app/resource_root.cpp` (`ResourceRoot::readNextStage`, `changeStages`, `replaceRecord`, `readStreamed`) and `src/game/graphics/render_mgr.cpp` (`BchResource::leaveVram`; docs/bch.md, "Back from
+VRAM"). Nothing calls it yet: what does is W19's and the actor `AreaLoad`'s, read here but not ported.
+
+**When, and which one.** A field has shapes laid along its edges that are never seen, the actors named `AreaLoad` (number 358, made by `0x0060A600`), each naming one neighbor. As long as Link stands in one and may
+leave (`0x0053FD24`), it asks for its neighbor, every frame (`0x004C5D28`, the slot +0x4C of docs/stages.md's clips, then `0x004EF64C`). So **the game doesn't guess from where Link is heading: it reads the
+neighbor whose edge he is near.** The player's stage files have 159 of these in 70 stages, all of them fields of Hyrule or Lorule, most a strip 4 or 5 deep and as long as the way out is wide. Each names a place that an
+edge or a door (`AreaChangeScene`) of the same stage leads to as well.
+
+**What the asking does** (`0x004EF64C`):
+
+| the thread that loads (`BackgroundLoad`) | the place | what happens |
+|---|---|---|
+| idle | the one held already (+0xD4, +0xD8 of the world) | nothing: it is there |
+| idle | another | the held one is forgotten, and the thread is given the neighbor's archive to read |
+| busy | the one it reads | nothing |
+| busy | another | the byte that stops a read (+0x1FF0 of the resource root) is set. The neighbor is asked for again the next frame |
+
+Below 3 at the world's +0x80 it does nothing.
+
+**Which thread.** The archive is read and unpacked by `BackgroundLoad` (`0x003AE744` calls `0x001E1A88` through `0x004EF628`), while the game goes on. The rest is the main thread's, in the calc that crosses the edge (`0x004EF06C`):
+
+1. It waits for the thread if it still reads. If what is held is not the wanted place, it reads the archive itself, and the game stands still meanwhile.
+2. The archive takes the old stage's place in the root's table (`0x001E06AC`). **The old one is kept, with its place**, so walking straight back reads nothing.
+3. The two stages change slots (`0x001E1D44`).
+
+**The memory.** A stage's files have two slots, 4 and 5, and the root's +0x1FA0 says which is being played. A neighbor is always read into the other one: that heap is emptied first, so only one neighbor is ever held. A
+heap for the archive is made in it and cut to its size, and what is left is the stage's own ("Sub"), for what its actors load.
+
+**What leaves VRAM.** There is one part of VRAM for a stage's models (slot 3), and the new stage needs it. So at the crossing every file of the old stage that has something there is set up again in main memory, in slot
+6's heap, and its models are told. The old stage can then still be drawn while Link walks over.
+
+**The reader that can be stopped.** `0x001E1A88` can also read in pieces of 0x25800 bytes (`0x001E14F8`), looking at the byte that stops it between them. It gives up only when less than 0.3 of the file is there: past that it finishes.
+Both of its callers ask for the whole read (`0x004EF1C8`, `0x004EF63C`), so the pieces are never used, and the byte `0x004EF64C` sets stops nothing. It is ported, never called.
+
+**Not checked**: what moves the world's +0x80; the whole walk with the thread running (W19).
+
+**Tests**, `tests/differential/test_neighbor.py` with `tests/objects/startup_neighbor.py`. `startup_neighbor_read` reads two real neighbors, each as the other would, and compares every file in them; then no such file, no
+room, no heap, and the reader in pieces, stopped at the start of a chosen read rather than after a time. `startup_neighbor_leave` walks from one neighbor to the other and back with files of theirs in VRAM and models made of
+them, and compares every byte written.
+
 ## The stories proposed
 
 In porting order. Where "ran" is less than "bytes", the rest is reached only by code that was read.
@@ -249,7 +291,7 @@ In porting order. Where "ran" is less than "bytes", the rest is reached only by 
 | W15 | Link's models and motions read | 5,696 | 12 | 5,696 | Link and what he holds can be drawn | the holder made, then a stage's files; the tables compared | M1, K6 |
 | W16 | The flat Link read | 4,204 | 13 | 3,764 | Link can become a painting | the same, for the flat Link's model and clips | W15, M2 |
 | W17 | Another place asked for | 2,756 | 20 | 976 | doors, stairs and warps lead somewhere | every answer of `0x004EF418`: refused, the same kind, another kind; both tasks' exits follow | W3, W4, W6, W14 |
-| W18 | The next stage read while you play | 4,260 | 12 | 3,460 | no wait at the edge of a field | `0x001E1A88` on two neighbors, the file's parts compared | none of these |
+| W18 (ported) | The next stage read while you play | 4,260 | 12 | 3,460 | no wait at the edge of a field | `0x001E1A88` on two neighbors, the file's parts compared | none of these |
 | W19 | Walking over into the next stage | 4,952 | 20 | 4,204 | the fields are one piece of land | the walk both ways between two neighbors, then the old one dropped | W7, W17, W18, L10 |
 | **all** | | **95,526** | **368** | **75,782** | | | |
 

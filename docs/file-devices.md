@@ -15,8 +15,12 @@ nn::fs.
 - **Its check** (`0x0048C590`, slot +0x4C) answers "there" when the search finds a device.
 - **Its read** (`0x0048C5C0`, slot +0x28) gives the file to the device the search found, through that device's
   slot +0x28. It gives null when none has the file.
-- Its other slots (open, close, read, size, +0x2C to +0x48) are not ported. Nothing reached so far calls them. The
-  main device's slots are ported ("The boot archives" below): each asks its "ctr" device.
+- **An open file's slots.** Its open (`0x0048C5EC`, slot +0x2C) hands the handle to the device the search found, and
+  keeps that device in the handle's own bytes. Its close (`0x0048A07C`, +0x30), read (`0x0048C630`, +0x34) and size
+  (`0x00489CA0`, +0x48) go to it. A handle with no device there faults; ours stops (FIX (A)). Only the read in pieces
+  uses them (docs/world-frame.md, "The next stage"), and the game never asks for that.
+- It is available (`0x0057DDE0`, +0x24) when one of its devices is, and a handle is its own (`0x0057DE24`, +0x20) when
+  it is one of theirs. The main device's slots are ported ("The boot archives" below): each asks its "ctr" device.
 
 ## A device's read (`0x00489D04`, the base's slot +0x28)
 

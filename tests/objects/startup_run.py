@@ -69,6 +69,7 @@ import startup_boot  # noqa: E402
 import startup_render  # noqa: E402
 import startup_title  # noqa: E402
 import startup_effect  # noqa: E402
+import startup_neighbor  # noqa: E402
 import startup_resload  # noqa: E402
 import startup_archive  # noqa: E402
 import startup_frame_draw  # noqa: E402
@@ -167,6 +168,7 @@ SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_ima
                          'src/game/crt/float_to_s64.h', 'src/crt/game_sine.h', 'tests/objects/startup_effect.py',
                          'tests/objects/effect_ops.h',
                          'tests/objects/startup_resload.py', 'tests/objects/startup_cull.py', 'tests/objects/cull_ops.h', 'tests/objects/startup_pose.py', 'tests/objects/pose_ops.h', 'tests/objects/resload_ops.h',
+                         'tests/objects/startup_neighbor.py', 'tests/objects/neighbor_ops.h',
                          'tests/objects/startup_archive.py', 'tests/objects/archive_ops.h',
                          'tests/objects/startup_prim.py', 'tests/objects/startup_shadow.py', 'tests/objects/shadow_ops.h', 'tests/objects/startup_own_draw.py', 'tests/objects/own_draw_ops.h', 'tests/objects/startup_frame_draw.py', 'tests/objects/frame_draw_ops.h', 'tests/objects/startup_frame_end.py', 'tests/objects/frame_end_ops.h', 'tests/objects/startup_mesh_draw.py', 'tests/objects/mesh_draw_ops.h', 'tests/objects/startup_mesh_lights.py', 'tests/objects/mesh_lights_ops.h', 'tests/objects/startup_mesh_uniforms.py', 'tests/objects/mesh_uniforms_ops.h', 'src/game/engine/texcoord_math.h', 'src/game/graphics/mesh_draw.h', 'tests/objects/startup_scene_steps.py', 'tests/objects/scene_steps_ops.h', 'tests/objects/startup_eye_views.py', 'tests/objects/eye_views_ops.h', 'src/game/graphics/gpu_frame.h', 'tests/objects/prim_ops.h', 'tests/objects/prim_image.h',
                          'src/game/graphics/primitive_renderer.h', 'src/game/sdk/gr_shader_full.h',
@@ -221,8 +223,6 @@ TASK_ARG = arm_original.HEAP + 0x500   # 'task': the heaps {heap, 0, 0, 0, 0, 0}
 NOT_PORTED = [0x0049F6F4,
               0x003BC77C, 0x003BB8EC,   # the covers that are models of their own (fader_tasks.cpp)
               0x003AA098, 0x003AA594, 0x003A9FB0, 0x003A9FF8, 0x003AA540,   # the loading fader's states' steps
-              0x0057DE24, 0x0057DDE0, 0x0048C5EC, 0x0048A07C, 0x0048C630,   # the 'any' device's slots +0x20, +0x24,
-              0x00489CA0,   # +0x2C, +0x30, +0x34 and +0x48 (file_device.cpp)
               # what each race runs as it ends (world_objects.cpp)
               0x00171C1C, 0x001720D0, 0x00171F08, 0x001718C8, 0x001721F4, 0x00171D64,
               0x002FF5D0,   # the scene's part of the render task's three draws (task_scene.cpp)
@@ -404,6 +404,7 @@ class _Original:
         self.sound = startup_sound.SoundStart(o, self.u32, ROOTS, DEVICE, DEVICE_SIZE)
         self.scene = startup_scene.SceneOps(self, NAME, HEAP_MGR_PTR, DEVICE, DEVICE_SIZE, ROOTS)
         self.prep = startup_soundprep.SoundPrep(self, NAME, HEAP_MGR_PTR, DEVICE, DEVICE_SIZE, ROOTS, Fault)
+        self.neighbor = startup_neighbor.Neighbor(self)
         self.scmd = startup_soundcmd.SoundCommands(self, Fault)
         self.aprep = startup_audioprep.AudioPrep(self, NAME, HEAP_MGR_PTR, DEVICE, DEVICE_SIZE, ROOTS, Fault)
         self.iprep = startup_inputprep.InputPrep(self, NAME, HEAP_MGR_PTR, DEVICE, DEVICE_SIZE, ROOTS,
@@ -755,6 +756,7 @@ class _Original:
         self.render.reset()
         self.effect.reset()
         self.resload.reset()
+        self.neighbor.reset()
         self.archive.reset()
         self.prim.reset()
         self.rom.reset()
@@ -1202,6 +1204,8 @@ class _Original:
             return self.effect.op(kind, rest)
         if kind in startup_resload.OPS:   # startup_resload.py
             return self.resload.op(kind, rest)
+        if kind in startup_neighbor.OPS:   # startup_neighbor.py
+            return self.neighbor.op(kind, rest)
         if kind in startup_byaml.OPS:   # startup_byaml.py
             return self.byaml.op(kind, rest)
         if kind in course_read.OPS:   # course_read.py

@@ -7,6 +7,8 @@
 #include <string>
 #include <vector>
 
+#include "game/sead/heap.h"
+
 namespace albw {
 namespace display {
 struct H3dResource;
@@ -18,6 +20,9 @@ namespace objtest {
 // Runs the operation `text` when it is one of startup_resload.py's: returns true, with its answer and the blocks it
 // made (block_image.h's line, empty when it made none).
 bool resloadOp(const std::string& text, std::string& answer, std::string& blocks);
+// The same for startup_neighbor.py's (neighbor_ops.h), with the heaps whose trees the state lists (the first root heap).
+bool neighborOp(const std::string& text, sead::Heap* root, std::string& answer, std::string& blocks,
+                std::vector<const sead::Heap*>& heaps);
 // The original's address of a boot record the test made (startup_resload.py's REC), or 0 for anything else.
 uint32_t resloadRecordAddress(const void* record);
 // The last .bch file made, prepared; null when the last one made was something else.

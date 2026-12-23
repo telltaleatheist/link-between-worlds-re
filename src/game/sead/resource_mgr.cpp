@@ -34,6 +34,17 @@ void LoadedResource::destroy() {
 // 0x0048FB48
 void LoadedResource::create_(uint8_t*, uint32_t, Heap*) {}
 
+// 0x0048FAF8
+void LoadedResource::setBytes(uint8_t* bytes, uint32_t size, uint32_t roundup, bool needUnload, Heap* heap) {
+    if (data)
+        return;
+    data = bytes;
+    dataSize = size;
+    roundupSize = roundup;
+    flags = needUnload ? flags | 1u : flags & ~1u;
+    create_(bytes, size, heap);
+}
+
 // 0x00689240
 LoadedResource* NamedResourceFactory::newResource_(Heap* heap, int32_t alignment) {
     return albw::game_new_in<NamedResource>(heap, alignment);

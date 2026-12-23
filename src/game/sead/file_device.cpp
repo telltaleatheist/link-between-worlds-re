@@ -298,12 +298,52 @@ uint8_t* AnyFileDevice::doLoad_(LoadArg& arg) {
     return device->tryLoad(arg);
 }
 
-bool AnyFileDevice::isMatchDevice_(const FileHandle*) const { albw::notPorted(0x0057DE24); }
-bool AnyFileDevice::isAvailable_() { albw::notPorted(0x0057DDE0); }
-FileDevice* AnyFileDevice::doOpen_(FileHandle*, const SafeString&, int32_t) { albw::notPorted(0x0048C5EC); }
-bool AnyFileDevice::doClose_(FileHandle*) { albw::notPorted(0x0048A07C); }
-bool AnyFileDevice::doRead_(uint32_t*, FileHandle*, uint8_t*, uint32_t) { albw::notPorted(0x0048C630); }
-bool AnyFileDevice::doGetFileSize_(uint32_t*, FileHandle*) { albw::notPorted(0x00489CA0); }
+// 0x0057DE24
+bool AnyFileDevice::isMatchDevice_(const FileHandle* handle) const {
+    for (int32_t i = 0; i < devices.ptrNum; ++i)
+        if (static_cast<const FileDevice*>(devices.ptrs[i])->isMatchDevice_(handle))
+            return true;
+    return false;
+}
+
+// 0x0057DDE0
+bool AnyFileDevice::isAvailable_() {
+    for (int32_t i = 0; i < devices.ptrNum; ++i)
+        if (static_cast<FileDevice*>(devices.ptrs[i])->isAvailable())
+            return true;
+    return false;
+}
+
+// 0x0048C5EC
+FileDevice* AnyFileDevice::doOpen_(FileHandle* handle, const SafeString& path, int32_t mode) {
+    FileDevice* const device = findDevice(path);
+    if (!device)
+        return nullptr;
+    found = device;
+    return device->tryOpen(handle, path, mode, handle->divSize);
+}
+
+// The device whose file the handle is, kept at +0x5C. A handle of no device is given to that device's code as null, which
+// reads its access byte: `at` is where.
+FileDevice& AnyFileDevice::holderOf(const FileHandle* handle, uint32_t at) {
+    found = handle->device;
+    if (!found)
+        albw::originalFaults(at, "a handle no device opened: its device's access byte read through null");
+    return *found;
+}
+
+// 0x0048A07C, which runs on into 0x0048A08C
+bool AnyFileDevice::doClose_(FileHandle* handle) { return holderOf(handle, 0x0048A094).tryClose(handle); }
+
+// 0x0048C630
+bool AnyFileDevice::doRead_(uint32_t* readSize, FileHandle* handle, uint8_t* buffer, uint32_t size) {
+    return holderOf(handle, 0x00489F88).tryRead(readSize, handle, buffer, size);
+}
+
+// 0x00489CA0, which runs on into 0x00489CB0
+bool AnyFileDevice::doGetFileSize_(uint32_t* size, FileHandle* handle) {
+    return holderOf(handle, 0x00489CB0).tryGetFileSize(size, handle);
+}
 
 // The main device's slots ask its "ctr" device. The original reads that device's access byte or vtable through null
 // when it has none: `inner` stops there with the address.

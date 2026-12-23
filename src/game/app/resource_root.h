@@ -121,6 +121,21 @@ public:
     // 0x001E0AF4, once the stage that was walked out of may go: each of its files told (NamedResource::letGo), then all of them
     // and their heap's blocks dropped at once. FIX (A): with no root, a file missing or no heap the original reads through null.
     static void dropLeftStage(ResourceRoot* self);
+    // 0x001E1A88: a neighbor of the stage being played read ahead, into the slot of the stage that was left (5 less +0x1FA0):
+    // that heap emptied, "ArcHeap" made in it and the argument's archive read there as boot record 4 would be, then "Sub" made
+    // in what is left. The record, in no table yet, or null. `streamed`: through 0x001E14F8, which the game never asks for.
+    // FIX (A): no heap in the slot, or none made for a record that was, is read through null.
+    ArchiveRecord* readNextStage(const sead::ResourceLoadArg& arg, bool streamed);
+    // 0x001E14F8: the archive the argument names read and unpacked 0x25800 bytes at a time, which +0x1FF0 stops while less
+    // than 0.3 of it is there. Null when there is no such file, it was stopped or it isn't a Yaz0 file. (Its callers all pass
+    // readNextStage no `streamed`: never called; preserved.)
+    ArchiveRecord* readStreamed(const sead::ResourceLoadArg& arg);
+    // 0x001E1D44, as the player walks over the edge: the slots of the two stages change places, so the current one is the
+    // one read ahead, and what the stage being left has in VRAM goes back to main memory (NamedResource::leaveVram, in slot
+    // 6's heap, emptied first), then the VRAM slots from 3 on are let go of and opened again for the new stage.
+    void changeStages();
+    // 0x001E06AC: boot record `i` replaced; the one that was there.
+    ArchiveRecord* replaceRecord(int32_t i, ArchiveRecord* record);
     // Boot record `i` (0 to 6), read for the instruction at `at`; past the table the port stops (FIX (A)).
     ArchiveRecord* record(int32_t i, uint32_t at) const;
 
@@ -129,7 +144,7 @@ public:
     ResourceSlot m1628;                                        // +0x1628: "Res:Get"
     ResourceSlot m1950;                                        // +0x1950: "Res:PlayerItem"
     ResourceSlot m1C78;                                        // +0x1C78: "Res:LinkAnm2"
-    uint32_t m1FA0 = 0;                                        // +0x1FA0: 5 less this is the slot of the stage that was left
+    uint32_t m1FA0 = 0;                                        // +0x1FA0: the slot of the stage being played, less 4 (the other's is 5 less this)
     int32_t current = 0;                                       // +0x1FA4: the slot in use
     sead::Heap* currentHeap = nullptr;                         // +0x1FA8: its heap
     sead::PtrArrayImpl* currentResources = nullptr;            // +0x1FAC: its array
@@ -137,6 +152,7 @@ public:
     sead::CriticalSection cs;                                  // +0x1FB4
     sead::AnyFileDevice* anyDevice = nullptr;                  // +0x1FD0
     ArchiveRecord* records[7] = {};                            // +0x1FD4: the boot records, by number
+    uint8_t stopReading = 0;                                   // +0x1FF0: set to stop readStreamed; the constructor leaves it
 };
 
 }  // namespace albw

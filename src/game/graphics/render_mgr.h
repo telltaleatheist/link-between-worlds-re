@@ -40,10 +40,14 @@ public:
     // (0x00133984, bound to the first model by 0x00133600).
     void create_(uint8_t* bytes, uint32_t size, sead::Heap* heap) override;
     void letGo() override;   // 0x003FD0C0, which runs on into 0x003FD0C8: the prepared file let go of
+    // 0x0023387C, nothing for a file with nothing in VRAM: its prepared file let go of, then set up again as create_ does
+    // with every part in main memory (its blocks A and B in `heap`), its models given their materials' files and textures
+    // again. The render holder's first lock is held throughout.
+    void leaveVram(sead::Heap* heap) override;
     // 0x0023437C to 0x00234444, create_'s walk of the models: each model's materials bound (0x003FC460) in the file
     // itself, then, while a name is still not found, the default shader's file (the render manager's +0xB0), the LUT
     // file (+0xB4) and the resource at 0x0070BC24 (else the one at 0x0070C8E0's +0x7728), kept at +0xE0.
-    void bindModels();
+    void bindModels() { bindModels_(kCreateFaults); }
     // 0x00233F4C up to its call of 0x003FCCF8: the parts placed.
     void place_(uint8_t* bytes, uint32_t size, sead::Heap* heap);
 
@@ -59,6 +63,16 @@ public:
     BchPlace commandsRead;                 // +0x118: the commands as read, when they moved
     uint8_t moved = 0;                     // +0x11C: 1 once a part moved to VRAM
     uint8_t m11D = 0;                      // +0x11D: the last load's +0x37 (0x0070BC21)
+
+private:
+    // Where create_ and leaveVram, whose code for these parts is the same, read what may not be there.
+    struct Faults {
+        uint32_t header, heap, h3d, contents, entry, mgr, shader, lut;
+    };
+    static const Faults kCreateFaults, kLeaveFaults;
+    void placeParts_(uint8_t* bytes, uint32_t size, sead::Heap* heap, const Faults& at);
+    void bindModels_(const Faults& at);
+    void sendParts_();   // 0x00234448, 0x00233DC8: the moved parts' bytes sent to VRAM
 };
 
 // A texture's GPU commands in a .ctpk resource (12 bytes, cleared by 0x00103D1C): the words written, the room for
@@ -207,7 +221,7 @@ struct RenderMgr::LoadArg {
 // 0x0070BC20 and 0x0070BC21: what the last load was given (its +0x4C and +0x37); 0x0070BC40: the name it is loading.
 extern uint8_t gLoadFlag;
 extern uint8_t gLoadByte37;
-// 0x0070BC24: a .bch resource the models' names are looked for in after the LUT file (what sets it is not checked).
+// 0x0070BC24: a .bch resource the models' names are looked for in after the LUT file (0x0023387C sets it).
 extern BchResource* gModelFallback;
 extern const char* gLoadingName;
 

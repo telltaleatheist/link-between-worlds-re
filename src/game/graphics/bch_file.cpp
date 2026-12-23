@@ -263,7 +263,15 @@ void setUpShaders(H3dResource& h3d, BchCursors& cursors) {
             setUp.words[list] = uint32_t(end - start);
             cursors.bUsed += 4 * setUp.words[list];
         }
-        h3d.shaders.push_back(setUp);
+        // A file set up a second time (BchResource::leaveVram) has the record's words written again: in place, as the
+        // uniform records name it.
+        const auto known = std::find_if(h3d.shaders.begin(), h3d.shaders.end(), [&](const BchShaderSetUp& su) {
+            return su.record.section == rec.ref.section && su.record.offset == rec.ref.offset;
+        });
+        if (known != h3d.shaders.end())
+            *known = setUp;
+        else
+            h3d.shaders.push_back(setUp);
     }
 }
 
@@ -785,6 +793,7 @@ uint32_t releaseBch(H3dResource* h3d) {
         return 0;
     if (flags & 4)
         return 0x80000010;
+    h.released.clear();   // a file set up again since: its words are the relocation's again
     Written now;
     // A pointer word of the file, as read now: one cleared already is read through null.
     auto pointerAt = [&](BchRef at, uint32_t faultAt) {

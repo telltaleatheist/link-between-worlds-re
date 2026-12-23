@@ -246,6 +246,9 @@ public:
     void takeLights();
     // 0x004D0134: each of its meshes' (+0x5C) +0x89 set to `v`, and bits 28 and 29 of their keys to its two low bits.
     void setMeshes07(uint8_t v);
+    // 0x004D0804: after its model's file came back from VRAM: its states given their textures again (bit 8 of their flags
+    // set), its slot in the render holder given up and claimed again in `heap` when it has one, and bit 14 of +0x164 set.
+    void takeTextures(sead::Heap* heap);
     // 0x00584CA8: the place of word `word` past +0x24 of material `material`'s state.
     uint32_t* stateWord(int32_t material, int32_t word);
 

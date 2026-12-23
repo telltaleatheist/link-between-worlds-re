@@ -38,6 +38,10 @@ public:
     // Slot +0x18: the resource built from the file's bytes, in `heap`. The base's (0x0048FB48) does nothing.
     virtual void create_(uint8_t* bytes, uint32_t size, Heap* heap);
 
+    // 0x0048FAF8: the file's bytes given to a resource that has none (`needUnload`: they go back to their heap with it) and
+    // the resource built from them; nothing for one that has its bytes.
+    void setBytes(uint8_t* bytes, uint32_t size, uint32_t roundup, bool needUnload, Heap* heap);
+
     // +0x04 to +0x10: an empty list node holding the resource (+0x0C points at it); nothing ported reads it.
     uint8_t* data = nullptr;    // +0x14: the file's bytes
     uint32_t dataSize = 0;      // +0x18: how many were read
@@ -54,6 +58,9 @@ class NamedResource : public LoadedResource {
 public:
     static constexpr uint32_t k3dsSize = 0xB4;
 
+    // Slot +0x1C (0x0014AFE4, nothing): what it has in VRAM put back in main memory, in `heap`, when the stage it belongs to is
+    // walked out of.
+    virtual void leaveVram(Heap*) {}
     // Slot +0x20 (0x0014AFE0, nothing): told just before all of its heap is dropped at once.
     virtual void letGo() {}
 
@@ -135,6 +142,9 @@ public:
     // -1 when the header is not Yaz0's or the input goes on past the end, -2 when a copy runs past the end with no
     // forced size.
     static int32_t streamDecomp(StreamContext& context, const uint8_t* src, uint32_t size);
+    // 0x00492D50 and 0x00492D74: the unpacked size and the alignment a packed file's header gives (big-endian).
+    static uint32_t unpackedSize(const uint8_t* header);
+    static uint32_t headerAlignment(const uint8_t* header);
 
     uint32_t workSize;   // +0x4C
     void* workBuffer;    // +0x50

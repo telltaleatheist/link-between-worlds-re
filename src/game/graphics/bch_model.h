@@ -60,6 +60,11 @@ public:
     // arrays' entry i (0x005688C0). `faultAt` is the caller's call, for an entry past the arrays.
     void cullMeshes(BchCulling& c, const H3dCullView& view, uint32_t faultAt) const;
 
+    // 0x0016E354: after its file came back from VRAM: both sets of states given their textures again (bit 8 of their flags
+    // set, the sets' numbers -1), each material's command list's word put back, and each instance told
+    // (ModelInstance::takeTextures, `heap` for its culling).
+    void takeTextures(sead::Heap* heap);
+
     BchResource* resource = nullptr;   // +0x00
     H3dResource* h3d = nullptr;        // +0x04: also stored into the model's record (+0x90)
     BchRef model;                      // +0x08: the model's record

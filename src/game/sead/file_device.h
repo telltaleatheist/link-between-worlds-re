@@ -174,7 +174,8 @@ public:
     uint32_t doIsExistFile_(int8_t* isExist, const SafeString& path) override;
     // 0x0048C5C0: the read of the first of its devices that has the file (kept at +0x5C), or null when none has it.
     uint8_t* doLoad_(LoadArg& arg) override;
-    // Its other slots, not ported: each stops the program.
+    // Its other slots ask its devices: whether any of them has the handle's file, whether any can be read now, and the open
+    // through the first that has the file (kept at +0x5C); the read, close and size go to the device that opened it.
     bool isMatchDevice_(const FileHandle* handle) const override;                 // 0x0057DE24
     bool isAvailable_() override;                                                 // 0x0057DDE0
     FileDevice* doOpen_(FileHandle* handle, const SafeString& path, int32_t mode) override;   // 0x0048C5EC
@@ -184,6 +185,9 @@ public:
 
     PtrArray<FileDevice> devices;   // +0x50
     FileDevice* found = nullptr;    // +0x5C: the device the last check or read found
+
+private:
+    FileDevice& holderOf(const FileHandle* handle, uint32_t at);
 };
 
 // sead::FileDeviceMgr (0x28 bytes; its instance at 0x00714F90, its singleton disposer at +0x00 and 0x00714F94).
