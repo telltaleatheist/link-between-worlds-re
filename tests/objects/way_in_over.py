@@ -15,8 +15,21 @@ tests/objects/way_in_over_ops.cpp runs ours. The event is way_in.py's, the stage
   'ovfloor i a b'          the numbers 1 and 2 of the room i's entry
   'ovword i k v'           the word k of the stage's entrance i
   'ovkind k v'             the place's kind, and the world's +0x61
-  'ovanswer d|f'           the entering of Destroy (0x0016E95C) or an actor's leaving of a floor (0x00437438), not ported here, is
-                           answered and told from here on
+  'ovworld k|none'         a world of the test's own with that kind of place, or none
+  'ovfloors a b|none'      the current kind of place with these two numbers of floors (+0x04, +0x06), or no kind
+  'ovhold m h|none'        Link's number m among the actors, and the number h at his +0x2C ('none': nothing there); a Link of the
+                           test's own when there is none. 'ovhold gone': there is no Link
+  'ovcrowd a..'            the actors' table, with these: class.kind.serial.room.c0.arg3.number, '-' an empty place, '*' after it:
+                           gone already. class: a an actor of the base, m of 0x006F64F4, h of 0x007260D0, g of 0x006F6314
+                           with no members, G with one
+  'ovbusy q f'             the actors' queue then counts q, and their new ones f
+  'ovtake r'               0x0027B0A8: the things of the room r told that it goes
+  'ovfloorgone n'          0x0027B078: every actor told of the floor n
+  'ovfill r'               0x0027A3A8: the room r's things made
+  'ovto i s'               0x0065888C on the room i's machine to the state s
+  'ovstep'                 0x002771F4: a frame of the stage's rooms
+  'ovfind u k'             0x0052FBDC: the actor of the number u, the first k of them passed over
+  'ovserial i s'           the stage's i-th kept entry given the serial s
   'ovmap f o'              the interface's map, its floor f, no picture yet, its two covers clear; o 1: it is open, 0: another
                            part is, 'none': there is no map
   'ovpic i f r c s|none|=j'  its picture i: the floor, the room, whether it covers one, and its pixels, drawn from s or the
@@ -33,15 +46,27 @@ import struct
 import zlib
 
 import arm_original
+import actor_make
 import stage_read
 from way_in import ACTORS, EVENT, PART80, UI_PTR
 
-OPS = ('ovarrive', 'ovleave', 'ovthere', 'ovstate', 'ovexit', 'oventer', 'ovlog', 'ovlast', 'ovrooms', 'ovfloor', 'ovword', 'ovkind', 'ovanswer', 'ovmap',
-       'ovpic', 'ovclips', 'ovseen', 'ovput', 'ovchanged', 'ovcover', 'ovlist')
+OPS = ('ovarrive', 'ovleave', 'ovthere', 'ovstate', 'ovexit', 'oventer', 'ovlog', 'ovlast', 'ovrooms', 'ovfloor', 'ovword', 'ovkind', 'ovmap',
+       'ovpic', 'ovclips', 'ovseen', 'ovput', 'ovchanged', 'ovcover', 'ovlist', 'ovworld', 'ovfloors', 'ovhold', 'ovcrowd', 'ovbusy', 'ovtake',
+       'ovfloorgone', 'ovfill', 'ovto', 'ovstep', 'ovfind', 'ovserial')
 AT = arm_original.HEAP + 0x3EE000   # after world_step.py's
 CODE, TABLE, MAP, PICTURES, CLIPS, LIST, PANE, MATERIAL, MAPS = (AT + a for a in (0, 0x40, 0x100, 0x600, 0xE00, 0x1400, 0x1600, 0x1700, 0x1800))
 ARRIVED, LEAVE, CHANGED, COVER, SEEN = 0x002FD11C, 0x00276ED4, 0x0051B20C, 0x00468030, 0x00582178
-DESTROY, FAR, TEXMAP, PICTURE_VT = 0x0016E95C, 0x00437438, 0x00404FBC, 0x006F00EC
+TEXMAP, PICTURE_VT = 0x00404FBC, 0x006F00EC
+# The crowd's actors, their table, a world, a Link and his Player, the word at his +0x2C: in an area of their own.
+CROWD_AT, CROWD_SIZE = 0x2B800000, 0x6000
+CROWD, CROWD_TABLE, CROWD_WORLD, CROWD_LINK, CROWD_PLAYER, HELD = (CROWD_AT + a for a in (0, 0x5000, 0x5100, 0x5400, 0x5500, 0x5B00))
+CROWD_ACTOR, CROWD_MOST = 0x800, 8
+# The vtables of one class of each: the actor's, and that of its part at +0x320 (none for the base).
+CLASSES = {'a': (0x006ED844, 0), 'm': (0x006C7D70, 0x006C7DC4), 'h': (0x006C73C0, 0x006C7438), 'g': (0x006C8A1C, 0x006C8A90),
+           'G': (0x006C8A1C, 0x006C8A90)}
+TAKE, FLOOR_GONE, FILL, CHANGE_STATE, STEP_ROOMS = 0x0027B0A8, 0x0027B078, 0x0027A3A8, 0x0065888C, 0x002771F4
+HELD_GONE, EACH_MEMBER, LEFT_FLOOR = 0x001E48F4, 0x0058F214, 0x004ACBA0
+ACTORS_PTR, LINK_PTR = 0x00706E20, 0x0070FB60
 WORLD_PTR, MAP_PTR = 0x00709DF8, 0x0070C8E0
 OBJECT, ROOMS, ROOM_SIZE = stage_read.OBJECT, stage_read.ROOMS, stage_read.ROOM_SIZE
 KIND = OBJECT + 0x44
@@ -65,20 +90,14 @@ class WayInOverOps:
     def __init__(self, orig):
         from unicorn import UC_HOOK_CODE
         self.orig = orig
-        self.answers, self.pictures, self.there = '', [], False
-        for at, call in ((CODE, self._handler), (CODE + 4, self._handler), (DESTROY, self._destroy), (FAR, self._far)):
+        self.pictures, self.there, self.crowd = [], False, []
+        for at, call in ((CODE, self._handler), (CODE + 4, self._handler), (HELD_GONE, self._held_gone), (EACH_MEMBER, self._members),
+                         (LEFT_FLOOR, orig._not_ported)):
             orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, call, None, at, at))
 
     # --- what is told ---
     def _room_of(self, at):
         return (at - self.orig.u32(OBJECT + 0x38) - ROOMS) // ROOM_SIZE
-
-    def _back(self, uc):
-        A = self.orig.A
-        uc.reg_write(A.UC_ARM_REG_PC, uc.reg_read(A.UC_ARM_REG_LR))
-
-    def _tell(self, line):
-        self.orig.way_in.log.append(line)
 
     def _handler(self, uc, pc, size, user):
         o = self.orig
@@ -86,21 +105,17 @@ class WayInOverOps:
         self._tell(('leave,%x,%x,%x' % (self._room_of(o.reg(0)), state[0], o.reg(1) & 0xFF)) if pc == CODE else
                    'enter,%x,%x,%x' % (self._room_of(o.reg(0)), state[0], state[1]))
 
-    def _destroy(self, uc, pc, size, user):
-        o = self.orig
-        if 'd' not in self.answers:
-            o._not_ported(uc, pc, size, user)
-            return
-        self._tell('destroy,%x,%x' % (self._room_of(o.reg(0)), o.o.read(o.reg(0) + 0x2E5, 1)[0]))
-        self._back(uc)
+    def _tell(self, line):
+        self.orig.way_in.log.append(line)
 
-    def _far(self, uc, pc, size, user):
-        o = self.orig
-        if 'f' not in self.answers:
-            o._not_ported(uc, pc, size, user)
-            return
-        self._tell('far,%x,%x' % ((o.reg(0) - ACTORS) // 0x300, o.reg(1)))
-        self._back(uc)
+    def _held_gone(self, uc, pc, size, user):
+        at = self.orig.reg(0) - CROWD
+        if 0 <= at < CROWD_ACTOR * CROWD_MOST:   # the slot is empty, and others' too
+            self._tell('held,%x' % (at // CROWD_ACTOR))
+
+    def _members(self, uc, pc, size, user):
+        if self.orig.u32(self.orig.reg(0) + 0x2F0):   # the group has members: each is told by its own slot, which is not ported
+            self.orig._not_ported(uc, pc, size, user)
 
     # --- what is compared ---
     def _state(self):
@@ -123,6 +138,11 @@ class WayInOverOps:
                 made = [self._name(v) for v in struct.unpack('<%dI' % min(n, 0x40), read(c + 0x10, 4 * min(n, 0x40)))]
                 out.append('%x,%s,%x' % (n, '.'.join(made), zlib.crc32(read(u(c), COVER_BYTES)) if u(c) else 0))
             out.append(read(MAPS, 0x20).hex() + ',%x' % read(MATERIAL + 0x9E, 1)[0])
+        read8 = lambda at: read(at, 1)[0]
+        for i, c in enumerate(self.crowd):
+            at = CROWD + CROWD_ACTOR * i
+            if c:
+                out.append('%x:%x,%s' % (i, read8(at + 0x2D7), '%x' % read8(at + 0x35E) if c in 'mh' else '-'))
         return ';'.join(out)
 
     def _name(self, at):
@@ -189,9 +209,89 @@ class WayInOverOps:
             write(u(WORLD_PTR) + 0x18, bytes([x(0)]))
             write(u(WORLD_PTR) + 0x61, bytes([x(1)]))
             return nothing
-        if kind == 'ovanswer':
-            self.answers += w[0]
+        if kind == 'ovserial':
+            record = u(u(u(OBJECT + 0x38) + 0x18) + 4 * x(0))
+            write(record + 0x56, struct.pack('<H', x(1)))
             return nothing
+        if kind == 'ovfind':
+            found = o.call(0x0052FBDC, [u(ACTORS_PTR) + 0x3DBBC, x(0), x(1)], budget=BUDGET)
+            return '%x' % u(found + 0x2CC) if found else '-', [], False
+        if kind in ('ovworld', 'ovhold', 'ovcrowd'):
+            o.map(CROWD_AT, CROWD_SIZE)
+        if kind == 'ovworld':
+            write(CROWD_WORLD, bytes(0x200))
+            if w[0] != 'none':
+                write(CROWD_WORLD + 0x18, bytes([x(0)]))
+            put(WORLD_PTR, 0 if w[0] == 'none' else CROWD_WORLD)
+            return nothing
+        if kind == 'ovfloors':
+            put(OBJECT + 0x40, 0 if w[0] == 'none' else KIND)
+            if w[0] != 'none':
+                write(KIND + 4, struct.pack('<2H', x(0), x(1)))
+            return nothing
+        if kind == 'ovhold':
+            if w[0] == 'gone':
+                put(LINK_PTR, 0)
+                return nothing
+            if not u(LINK_PTR) or not u(u(LINK_PTR) + 0x10):   # none, or one with no Player: the test's own
+                write(CROWD_LINK, bytes(0x100))
+                write(CROWD_PLAYER, bytes(0x600))
+                put(CROWD_LINK + 0x10, CROWD_PLAYER)
+                put(LINK_PTR, CROWD_LINK)
+            put(u(u(LINK_PTR) + 0x10) + 0x2CC, x(0))
+            put(u(LINK_PTR) + 0x2C, 0 if w[1] == 'none' else HELD)
+            if w[1] != 'none':
+                put(HELD, x(1))
+            return nothing
+        if kind == 'ovcrowd':
+            write(CROWD, bytes(CROWD_ACTOR * CROWD_MOST))
+            write(CROWD_TABLE, bytes(4 * (CROWD_MOST + 1)))
+            self.crowd = []
+            for i, e in enumerate(w):
+                if e == '-':
+                    self.crowd.append(None)
+                    continue
+                cls, *nums = e.rstrip('*').split('.')
+                kind_, serial, room_, c0, arg3, number = (int(v, 16) for v in nums)
+                at = CROWD + CROWD_ACTOR * i
+                vt, part = CLASSES[cls]
+                put(at, vt)
+                put(at + 4, 0 if kind_ == 0xFFFFFFFF else u(stage_read.PROFILES + 4 * kind_))
+                write(at + 4 + 0x50, struct.pack('<H', room_))
+                write(at + 4 + 0x56, struct.pack('<H', serial))
+                write(at + 4 + 0x2E, struct.pack('<H', arg3))
+                put(at + 4 + 0x2C0, c0)
+                put(at + 0x2CC, number)
+                write(at + 0x2D7, bytes([e.endswith('*')]))
+                if part:
+                    put(at + 0x320, part)
+                    write(at + 0x35E, b'\x5A')
+                if cls == 'G':
+                    put(at + 0x610, 1)
+                put(CROWD_TABLE + 4 * i, at)
+                self.crowd.append(cls)
+            if not u(ACTORS_PTR):
+                write(stage_read.ACTORS, bytes(0x38))
+                put(ACTORS_PTR, stage_read.ACTORS)
+            base = u(ACTORS_PTR)
+            write(base + 0x3DBBC, struct.pack('<4I', len(w), CROWD_TABLE, 0, CROWD_TABLE + 4 * len(w)))
+            return nothing
+        if kind == 'ovbusy':
+            put(u(ACTORS_PTR) + 0x34, x(0))
+            put(u(ACTORS_PTR) + 0x3DB94, x(1))
+            return nothing
+        if kind in ('ovtake', 'ovfloorgone', 'ovfill', 'ovto', 'ovstep'):
+            call, args = ((TAKE, [x(0)]) if kind == 'ovtake' else (FLOOR_GONE, [x(0)]) if kind == 'ovfloorgone' else
+                          (FILL, [x(0)]) if kind == 'ovfill' else (CHANGE_STATE, [room(x(0)) + 0x2E0, x(1)]) if kind == 'ovto' else
+                          (STEP_ROOMS, [stage]))
+            # actor_make.py's stand-ins are of no class that is asked for: their slot 0, the asking, answers no
+            put(actor_make.VTABLE, o.actors.nothing + 0x24)
+            got, heaps, more = o.way_in._run(call, *args, budget=BUDGET)
+            got += '#' + self._state()
+            if kind in ('ovtake', 'ovfloorgone') or self.crowd:   # a crowd has no table of the actors' own to tell of
+                return got, heaps, more
+            actors, also, _ = o.actors._state('-')
+            return got + '#' + actors, also, more
         if kind == 'ovmap':
             if w[1] == 'none':
                 put(PART80 + 0x150, 0)

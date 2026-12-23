@@ -25,7 +25,8 @@ ME = ['tests/differential/test_way_in_over.py', 'tests/differential/test_way_in.
 ROOMS = held([room(0, 10, (11, 0), (12, 0)), room(1, 11, (10, 0)), room(2, 12, (10, 0)), room(3, 13), room(4, 14, (11, 0)), room(5, 15)],
              files=[limits([limit(10, -4.0, -1.0, -3.0, 4.0, 1.0, 3.0), limit(11)])])
 START = ([o.replace('jheap 60000', 'jheap 80000') for o in ROOMS] + ['cnow 0 1'] + SCREEN + ROWS + [link(**HERE), 'pvmake', 'pvplace'] + SOUND +
-         STAND + INPUT + EVENT + ['cseen 8 0 0', 'ovkind 8 0', 'ovthere all 1'])
+         STAND + INPUT + EVENT + ['cseen 8 0 0', 'ovkind 8 0', 'ovthere all 1', 'tprof 1 1 1', 'tprof 2 1 2', 'ovcrowd',
+                           'ovhold ffff eeee'])
 ONE, SOME = '3f800000', '3f19999a'   # 1.0 and 0.6
 NONE = 0xFFFFFFFF
 
@@ -53,14 +54,14 @@ EVENT_WAIVE = [(0x002FD1A8, 'held'), (0x002FD204, 'held')]   # a register just g
 def event_cases(case):
     # each kind, waited for and not, as the camera goes there; then to its end; and told twice
     for k, now, pace, room_ in itertools.product(range(6), (0, 1), (0, 2), (0, 1, 3)):
-        ops = ALL_ACTIVE + ['ovanswer d', 'cnow %x 1' % room_] + (field() if k == 3 else []) + kind(k, pace, room_=room_, back=7) + ['wistart', 'pvstep', 'ovarrive %x' % now]
+        ops = ALL_ACTIVE + ['cnow %x 1' % room_] + (field() if k == 3 else []) + kind(k, pace, room_=room_, back=7) + ['wistart', 'pvstep', 'ovarrive %x' % now]
         for _ in range(3):
             ops += ['wistep', 'pvstep', 'ovarrive 0']
         ops += ['pvput v10c 0', 'ovarrive 0', 'ovarrive 1', 'wistep', 'wiend', 'pvstep', 'ovarrive 0', 'ovarrive 1']
         case(ops)
     # the frames the camera has left, around none; the flat Link; kinds past the last
     for k, now, left, flat in itertools.product((1, 2, 3), (0, 1), (0, 1, 2, 0x7FFFFFFF, 0x80000000, NONE), (0, 1)):
-        case(ALL_ACTIVE + ['ovanswer d'] + kind(k, flat=flat, back=7) + ['pvput v10c %x' % left, 'ovarrive %x' % now])
+        case(ALL_ACTIVE + kind(k, flat=flat, back=7) + ['pvput v10c %x' % left, 'ovarrive %x' % now])
     for k, now in itertools.product((6, 7, 0x80, 0xFF), (0, 1)):
         case(ALL_ACTIVE + kind(k) + ['ovarrive %x' % now])
     # it is not the one that runs: it waits, another runs or none, there are none; and the flag alone was set before
@@ -69,10 +70,10 @@ def event_cases(case):
         if how != 'none':
             case(ALL_ACTIVE + kind(k)[:-1] + ['wievents ' + how, 'wievents other', 'ovarrive %x' % now, 'ovarrive %x' % now])
     for k, now in itertools.product(range(5), (0, 1)):
-        case(ALL_ACTIVE + kind(k) + ['wiput ending 1', 'ovarrive %x' % now, 'wiput ending 0 letgo 1', 'pvput v10c 0', 'ovanswer d', 'ovarrive %x' % now])
+        case(ALL_ACTIVE + kind(k) + ['wiput ending 1', 'ovarrive %x' % now, 'wiput ending 0 letgo 1', 'pvput v10c 0', 'ovarrive %x' % now])
     # the camera will not let its view go: told once, the event asks once and then waits, however long
     for k in (1, 2, 3):
-        case(ALL_ACTIVE + ['ovanswer d'] + kind(k) + ['wistart', 'pvput v10c 0', 'wiput id 77', 'ovarrive 0'] + ['wistep', 'pvstep', 'ovarrive 1'] * 8)
+        case(ALL_ACTIVE + kind(k) + ['wistart', 'pvput v10c 0', 'wiput id 77', 'ovarrive 0'] + ['wistep', 'pvstep', 'ovarrive 1'] * 8)
     # no map: no room is told
     for k, now in itertools.product((1, 2, 3, 4), (0, 1)):
         case(kind(k) + ['pvput v10c 0', 'wilack map', 'ovarrive %x' % now])
@@ -80,13 +81,13 @@ def event_cases(case):
     for k, first, second in ((1, '2fd1b4', '2fd1bc'), (3, '2fd1b4', '2fd1bc'), (2, '2fd224', '2fd22c')):
         case(kind(k) + ['wilack camera', 'ovarrive 0'], 'fault@' + first)
         case(kind(k) + ['pvput view 0', 'ovarrive 0'], 'fault@' + second)
-        case(ALL_ACTIVE + ['ovanswer d'] + kind(k) + ['pvput view 0', 'ovarrive 1'])
-        case(ALL_ACTIVE + ['ovanswer d'] + kind(k) + ['pvput v10c 0', 'wipace none', 'ovarrive 0'], 'fault@2fd260')
-        case(ALL_ACTIVE + ['ovanswer d'] + kind(k) + ['wipace none', 'ovarrive 1'])
+        case(ALL_ACTIVE + kind(k) + ['pvput view 0', 'ovarrive 1'])
+        case(ALL_ACTIVE + kind(k) + ['pvput v10c 0', 'wipace none', 'ovarrive 0'], 'fault@2fd260')
+        case(ALL_ACTIVE + kind(k) + ['wipace none', 'ovarrive 1'])
     for k in (1, 2, 4):
         case(kind(k) + ['pvput v10c 0', 'wilack stage', 'ovarrive 0'], 'fault@276ef4')
     case(kind(3) + ['pvput v10c 0', 'wilack stage', 'ovarrive 0'])
-    case(ALL_ACTIVE + kind(1) + ['pvput v10c 0', 'ovarrive 0'], 'notported@16e95c')
+    case(ALL_ACTIVE + kind(1) + ['pvput v10c 0', 'ovarrive 0'])
 
 
 @test('way_in_over', sources=startup_run.SOURCES + ME)
@@ -106,34 +107,36 @@ ROOM_WAIVE = ([(0x00276F44, 'failed'), (0x00276F48, 'held'), (0x00276F4C, 'faile
 def rooms_cases(case):
     # Link in each room, both ways; some rooms with nothing there; twice
     for now, fade in itertools.product((0, 1, 2, 3, 4, 5), (0, 1)):
-        case(ALL_ACTIVE + ['ovanswer d', 'cnow %x 1' % now, 'ovleave %x' % fade, 'ovthere 3 0', 'ovthere 4 80', 'ovleave %x' % (1 - fade), 'ovleave %x' % fade])
+        case(ALL_ACTIVE + ['cnow %x 1' % now, 'ovleave %x' % fade, 'ovthere 3 0', 'ovthere 4 80', 'ovleave %x' % (1 - fade), 'ovleave %x' % fade])
     # from each state, none included, the handler for leaving it plain, by the table or none, and so for the one gone to
     for fade, way in itertools.product((0, 1), 'pv0n'):
         to = 3 if fade else 4
-        ops = states((0, 0xFF, 1), (0xFF, 0xFF, 2), (0, 4, 3), (1, 0, 4), (3, 2, 5), (4, 3, 6)) + ['ovanswer d', 'cnow 3 1']
+        ops = states((0, 0xFF, 1), (0xFF, 0xFF, 2), (0, 4, 3), (1, 0, 4), (3, 2, 5), (4, 3, 6)) + ['cnow 3 1']
         for i in range(6):
             ops += ['ovexit %x %x %s' % (i, s, way) for s in range(5)] + (['oventer %x %x %s' % (i, to, way)])
         case(ops + ['ovleave %x' % fade, 'cnow ffff 1', 'ovleave %x' % fade])
-    case(ALL_ACTIVE + ['cnow 3 1', 'ovleave 0'], 'notported@16e95c')
+    case(ALL_ACTIVE + ['cnow 3 1', 'ovleave 0'])
     # a change that is logged: with names it stops at the writer
     for names, stop in (('5', 'notported@10beb4'), ('1', 'notported@10beb4'), ('0', 'notported@10beb4')):
-        case(ALL_ACTIVE + ['ovanswer d', 'cnow 3 1', 'ovlog 4 ' + names, 'ovleave 1'], stop)
+        case(ALL_ACTIVE + ['cnow 3 1', 'ovlog 4 ' + names, 'ovleave 1'], stop)
     # Link in no room: the rooms that name it are read in an entrance's place
     for count, stop in (('0', None), ('80000000', None), ('bf800000', None), ('3f800000', 'fault@276f4c')):
-        case(ALL_ACTIVE + ['ovanswer d', 'cnow ffff 1', 'ovword 33 0 ' + count, 'ovword 33 2 0', 'ovleave 1'], stop)
+        case(ALL_ACTIVE + ['cnow ffff 1', 'ovword 33 0 ' + count, 'ovword 33 2 0', 'ovleave 1'], stop)
     # the floors, by the kind of place: visited, or the actors told
-    crowd = 'wiactors 0,0,0 1,0,0 - 1,1,0 1,ff,1 0,0,1'
+    crowd = ('ovcrowd a.2.0.0.0.0.1 m.2.0.3.0.0.2 h.2.0.1.0.0.3 a.1.0.0.0.0.4 - g.2.0.ffff.0.0.5 g.2.ffff.2.0.0.6 '
+             'm.2.0.4.0.0.7*')
     for k in list(range(7, 0x18)) + [0, 0x7F, 0x80, 0xFF]:
-        ops = ALL_ACTIVE + ['ovanswer d', 'ovanswer f', 'ovkind %x 0' % k, crowd, 'ovlast 3', 'cnow 0 1']
+        ops = ALL_ACTIVE + ['ovkind %x 0' % k, crowd, 'ovlast 3', 'cnow 0 1']
         for last, here, seen in ((1, 2, 3), (2, 2, 4), (0, 0, 1), (1, 0, 0xFFFF), (0xFFFF, 1, 0xB), (0, 0xFFFF, 0x7FFF), (1, 0x8000, 0x8000)):
             ops += ['ovfloor 3 %x 9' % last, 'ovfloor 0 %x %x' % (here, seen), 'cseen 8 0 0', 'ovleave 1']
         case(ops)
     for word in ('0', '20001', '30000', 'ffff0000', '2ffff'):   # no room before: its floor is in an entrance's place
-        case(ALL_ACTIVE + ['ovanswer d', 'ovanswer f', 'ovkind b 0', crowd, 'ovlast ffff', 'cnow 0 1', 'ovword 21 4 ' + word] +
+        case(ALL_ACTIVE + ['ovkind b 0', crowd, 'ovlast ffff', 'cnow 0 1', 'ovword 21 4 ' + word] +
              [o for here in (0, 2, 3, 0xFFFF) for o in ('ovfloor 0 %x 1' % here, 'ovleave 1')])
-    case(ALL_ACTIVE + ['ovanswer d', 'ovkind b 0', 'wiactors', 'ovlast 3', 'cnow 0 1', 'ovfloor 0 2 2', 'ovleave 1'])
-    floor = ALL_ACTIVE + ['ovanswer d', 'ovlast 3', 'cnow 0 1', 'ovfloor 3 1 1', 'ovfloor 0 2 2']
-    case(floor + ['ovkind b 0', crowd, 'ovleave 1'], 'notported@437438')
+    case(ALL_ACTIVE + ['ovkind b 0', 'ovcrowd', 'ovlast 3', 'cnow 0 1', 'ovfloor 0 2 2', 'ovleave 1'])
+    floor = ALL_ACTIVE + ['ovlast 3', 'cnow 0 1', 'ovfloor 3 1 1', 'ovfloor 0 2 2']
+    case(floor + ['ovkind b 0', crowd, 'ovleave 1'])
+    case(floor + ['ovkind b 0', 'ovfloor 4 7 7', 'ovcrowd G.2.0.4.0.0.1', 'ovleave 1'], 'notported@58f214')
     case(floor + ['ovkind 11 0', 'wilack actors', 'ovleave 1'], 'fault@52fd88')
     case(floor + ['ovkind b 0', 'wilack actors', 'ovfloor 0 1 1', 'ovleave 1', 'ovfloor 0 0 1', 'ovleave 1'])
     # what is not there
@@ -145,7 +148,7 @@ def rooms_cases(case):
     for now in ('0', 'ffff', '3'):
         case(floor + ['ovrooms 0', 'cnow %s 1' % now, 'ovleave 1'])
     # a room past the last: read past the rooms
-    past = floor + ['ovanswer f', crowd]
+    past = floor + [crowd]
     case(past + ['cnow 60 1', 'ovleave 1'], 'ours@276f30')   # the free memory after it: no room there names it
     case(past + ['cnow 8001 1', 'ovleave 1'], 'fault@276f30')
     case(past + ['ovrooms 0', 'cnow 40 1', 'ovleave 1'], 'ours@277158')
@@ -187,7 +190,7 @@ def map_cases(case):
         ops += ['ovput floor %x' % floor, 'ovchanged', 'ovseen 14 0 0 0', 'ovchanged']
     case(ops)
     # by way of the rooms
-    case(MAP + ALL_ACTIVE + ['ovanswer d', 'cnow 0 1', 'ovfloor 0 1 1', 'ovleave 1', 'ovseen 1 0 0 0', 'ovleave 0'])
+    case(MAP + ALL_ACTIVE + ['cnow 0 1', 'ovfloor 0 1 1', 'ovleave 1', 'ovseen 1 0 0 0', 'ovleave 0'])
     # another part of the interface is open, there is no map, no file, a place that is no dungeon
     case(['ovkind 9 0', 'ovmap 1 0'] + PICTURES + [CLIPS, 'ovseen 1 0 0 0', 'ovchanged', 'ovmap 1 none', 'ovchanged', 'wiui none', 'ovchanged'])
     case(MAP + ['ovput file 0', 'ovchanged', 'ovcover none 1'])

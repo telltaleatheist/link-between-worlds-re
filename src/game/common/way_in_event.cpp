@@ -41,8 +41,7 @@ const float* linksPlace(uint32_t at) {
 const WayInPace kWayInPace[kWayInPaces] = {{1, 0x22, 1}, {1, 0x22, 1}, {0, 0x14, 1}, {0, 0x2D, 1}};
 const WayInPace* WayInEvent::pace = nullptr;
 
-WayInParts gWayInParts = {[](display::RenderSingleton* render) { there(render, 0x0012F658).dropEyeViews(); },
-                          [](Actor*, int32_t) { notPorted(0x00437438); }};
+WayInParts gWayInParts = {[](display::RenderSingleton* render) { there(render, 0x0012F658).dropEyeViews(); }};
 
 WayInEvent::WayInEvent(uint32_t address3ds) : Object006F650C(address3ds, 7, 0) {
     m10 = 1;

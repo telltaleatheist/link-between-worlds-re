@@ -290,7 +290,13 @@ address	upstream_source	left_out	ours	story
 0016B550	src/work8/audit_reloc/fix/src/0016B550.cpp	yes	src/game/common/object_0070bb18.cpp	ALBW-269
 0016B658	src/work7/gpt16/func_0016B658.cpp	yes	src/game/graphics/mesh_material.cpp	ALBW-377
 0016B8DC	src/work8/lead/matched_1020/0016B8DC.c	yes	src/game/graphics/area_change.cpp	ALBW-355
+0016E7AC	src/work8/lead/matched_1020/0016E7AC.cpp	yes	src/game/common/stage_object.cpp	ALBW-444
+0016E820	src/work8/lead/matched_1020/0016E820.cpp	yes	src/game/common/stage_object.cpp	ALBW-444
+0016E834	src/work8/lead/matched_1020/0016E834.cpp	yes	src/game/common/stage_object.cpp	ALBW-444
 0016E87C	src/work7/gpt16/func_0016E87C.cpp	yes	src/game/common/stage_object.cpp	ALBW-328
+0016E8F8	src/work8/nm1/g16_n.cpp	yes	src/game/common/stage_object.cpp	ALBW-444
+0016E930	src/work7/gpt16/func_0016E930.cpp	yes	src/game/common/stage_object.cpp	ALBW-444
+0016E95C	src/work8/lead/matched_1020/0016E95C.c	yes	src/game/common/stage_object.cpp	ALBW-444
 0016E9D4	src/work8/lead/matched_1020/0016E9D4.cpp	yes	src/game/common/stage_object.cpp	ALBW-323
 0016EC48	src/work8/game_re2/families/solve/16EC48/v7.cpp	yes	src/game/common/world_step.cpp	ALBW-387
 0016F13C	src/work8/newtrans/pilot_g6c/starts/c03/descent/0016F13C.c	yes	src/game/common/stage_object.cpp	ALBW-428
@@ -576,6 +582,7 @@ address	upstream_source	left_out	ours	story
 00279BDC	src/work7/gpt17/func_00279BDC.cpp	yes	src/game/common/stage_file.cpp	ALBW-309
 0027A4DC	src/work8/lead/matched_1020/0027A4DC_replace_drafter_1211.cpp	yes	src/game/common/kind_ready.cpp	ALBW-321
 0027B078	src/work7/gpt25/best/func_0027B078.cpp	yes	src/game/common/stage_object.cpp	ALBW-432
+0027B0A8	src/work8/lead/matched_1020/0027B0A8.cpp	yes	src/game/common/stage_object.cpp	ALBW-444
 0028BC54	src/work7/gpt25/func_0028BC54.cpp	yes	src/game/common/ui_touch_button.cpp	ALBW-440
 0028BC74	src/work7/gpt17/func_0028BC74.cpp	yes	src/game/common/ui_touch_button.cpp	ALBW-440
 0028BCB0	src/work7/gpt25/best/func_0028BCB0.cpp	yes	src/game/common/ui_touch_button.cpp	ALBW-440
@@ -1996,6 +2003,7 @@ address	upstream_source	left_out	ours	story
 0052EF6C	src/work7/gpt28/func_0052EF6C.cpp	yes	src/game/sound/sound_parts.h	ALBW-163
 0052F210	src/work7/gpt28/func_0052F210.cpp	yes	src/game/sound/sound_entries.cpp	ALBW-182
 0052FBA0	src/work8/nm3/v_52fb2.cpp	yes	src/game/common/actors.cpp	ALBW-337
+0052FBDC	src/work7/ds6/func_0052FBDC.cpp	yes	src/game/common/stage_object.cpp	ALBW-444
 0052FD7C	src/work8/lead/matched_1020/0052FD7C_replace_pragma1126.c	yes	src/game/common/way_in_event.cpp	ALBW-419
 0053084C	src/work5/templater/gen/func_0053084C.cpp	yes	src/game/common/play_camera.cpp	ALBW-401
 0053283C	src/work7/gpt28/func_0053283C.cpp	yes	src/game/player/player_events.cpp	ALBW-431
@@ -2092,7 +2100,9 @@ address	upstream_source	left_out	ours	story
 005474F0	src/work7/gpt21/func_005474F0.cpp	yes	src/game/common/stage_entries.cpp	ALBW-317
 00547550	src/work7/gpt21/func_00547550.cpp	yes	src/game/common/stage_entries.cpp	ALBW-317
 00547578	src/work8/lead/matched_1020/00547578.cpp	yes	src/game/common/stage_entries.cpp	ALBW-317
+00547724	src/work5/templater/gen/func_00547724.cpp	yes	src/game/common/stage_object.cpp	ALBW-444
 00547904	src/work8/lead/matched_1020/00547904_replace_pragma1126.c	yes	src/game/common/actor_queue.cpp	ALBW-327
+00547AC4	src/work7/gpt21/func_00547AC4.cpp	yes	src/game/common/stage_object.cpp	ALBW-444
 00547AE8	src/work7/gpt29/func_00547AE8.cpp	yes	src/game/common/actor_queue.cpp	ALBW-327
 00547B0C	src/work7/gpt21/func_00547B0C.cpp	yes	src/game/common/stage_entries.cpp	ALBW-317
 00548610	src/work7/ds7/chain2base.cpp	no	src/game/common/play_camera.cpp	ALBW-357
@@ -2349,6 +2359,7 @@ address	upstream_source	left_out	ours	story
 00581F68	src/work8/lead/matched_1020/00581F68.cpp	yes	src/game/common/world_objects.cpp	ALBW-356
 005820C8	src/work8/lead/matched_1020/005820C8_replace_pragma1126.c	yes	src/game/common/world_objects.cpp	ALBW-328
 00582178	src/work7/ds7/probe_batch14.cpp	no	src/game/common/dungeon_map.cpp	ALBW-432
+005821B4	src/work7/gpt29/func_005821B4.cpp	yes	src/game/common/stage_object.cpp	ALBW-444
 00582260	src/work8/lead/matched_1020/00582260.c	yes	src/game/common/world_objects.cpp	ALBW-126
 00582328	src/work8/sol1/00582328.cpp	yes	src/game/message/msg_mgr.cpp	ALBW-289
 00582388	src/work8/sol2/session5/00582388.cpp	yes	src/game/layout/text_box.cpp	ALBW-284

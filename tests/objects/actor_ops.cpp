@@ -182,6 +182,10 @@ std::string state(const std::string& answer, std::string& blocks, std::vector<co
 
 }  // namespace
 
+std::string actorState(const std::string& answer, std::string& blocks, std::vector<const sead::Heap*>& heaps) {
+    return state(answer, blocks, heaps);
+}
+
 bool actorOp(const std::string& text, std::string& answer, std::string& blocks, std::vector<const sead::Heap*>& heaps) {
     std::istringstream in(text);
     std::string op;

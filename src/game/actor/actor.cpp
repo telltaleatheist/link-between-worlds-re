@@ -140,7 +140,7 @@ void Actor006F64F4::afterCalc(int32_t how) {
 void Actor006F64F4::goAway(int32_t how, uint32_t number) {
     if (how == 1 && (m2D4 != number || (record.m2C0 & 1)))
         return;
-    effects.m3A = 0;   // +0x320's slot +0x58, 0x002C42F0, with 0
+    setEffects3A(0);
     m2D7 = 1;
 }
 

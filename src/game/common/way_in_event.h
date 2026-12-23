@@ -89,7 +89,6 @@ private:
 // What the event calls of parts not ported here: it stops at the address. The tests put their own answer in its place.
 struct WayInParts {
     void (*dropEyeViews)(display::RenderSingleton* render);   // 0x0012F62C: the two eyes' views made before let go
-    void (*floorChanged)(Actor* actor, int32_t floor);        // 0x00437438: an actor more than a floor away from `floor` goes
 };
 extern WayInParts gWayInParts;
 

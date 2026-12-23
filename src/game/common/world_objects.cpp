@@ -238,6 +238,8 @@ void FloorRing::popFront() {
 void Object0070C8E0::visitFloor(int32_t floor, uint32_t left) {
     if (left != 0) {
         if (floor != 0) {
+            if (!m40)   // FIX (A): docs/fixes.md
+                originalFaults(0x002E0030, "no kind of place: its floors read through null");
             m40->floorPlace(floor);
             notPorted(0x004ACBA0);
         }

@@ -9,13 +9,17 @@
 #include <memory>
 #include <sstream>
 
+#include "actor_ops.h"
 #include "course_ops.h"
 #include "crt/arm_float.h"
+#include "game/actor/actor_profile.h"
+#include "game/common/actors.h"
 #include "game/common/dungeon_map.h"
 #include "game/common/object_00709df8.h"
 #include "game/common/stage_object.h"
 #include "game/layout/material.h"
 #include "game/layout/pane.h"
+#include "quiet_actor.h"
 #include "stage_ops.h"
 #include "way_in_ops.h"
 
@@ -45,8 +49,74 @@ struct ToldRoom : Room {
     void enter() { wayInSaid("enter," + hex(roomNumber(this)) + "," + hex(uint8_t(state.current)) + "," + hex(uint8_t(state.previous))); }
     void quiet() {}
     void quietly(int32_t) {}
-    void destroy() { wayInSaid("destroy," + hex(roomNumber(this)) + "," + hex(uint8_t(state.previous))); }
 };
+
+// way_in_over.py's 'ovcrowd': the actors, their classes and their table.
+struct HeldOne final : QuietActor<albw::Actor007260D0> {
+    uint32_t place = 0;
+    void roomGone() override { wayInSaid("held," + hex(place)); }
+};
+
+struct Crowd {
+    std::string classes;   // ' ' for an empty place
+    std::vector<std::unique_ptr<albw::Actor>> actors;
+    std::vector<albw::Actor*> table;
+} gCrowd;
+
+World gWorld;
+albw::Object0070FB60 gLink;
+albw::Object0070FB60::Part10 gPlayer;
+albw::Object0070FB60::Part2C gHeld;
+
+void makeCrowd(const std::vector<std::string>& w) {
+    static albw::FlagListener member;
+    static void* members[1] = {&member};
+    gCrowd = Crowd{};
+    for (size_t i = 0; i < w.size(); ++i) {
+        std::unique_ptr<albw::Actor> made;
+        char cls = ' ';
+        if (w[i] != "-") {
+            unsigned kind, serial, room, c0, arg3, number;
+            if (std::sscanf(w[i].c_str(), "%c.%x.%x.%x.%x.%x.%x", &cls, &kind, &serial, &room, &c0, &arg3, &number) != 7)
+                std::abort();
+            if (cls == 'a') {
+                made = std::make_unique<QuietActor<albw::Actor>>();
+            } else if (cls == 'm') {
+                made = std::make_unique<QuietActor<albw::Actor006F64F4>>();
+            } else if (cls == 'h') {
+                auto held = std::make_unique<HeldOne>();
+                held->place = uint32_t(i);
+                made = std::move(held);
+            } else {
+                auto group = std::make_unique<QuietActor<albw::Actor006F6314>>();
+                if (cls == 'G') {
+                    group->listeners.setBuffer(1, members);
+                    group->listeners.pushBack(&member);
+                }
+                made = std::move(group);
+            }
+            made->record.profile = kind == 0xFFFFFFFF ? nullptr : albw::actorProfile(kind);
+            made->record.room = int16_t(uint16_t(room));
+            made->record.serial = int16_t(uint16_t(serial));
+            made->record.arg3 = uint16_t(arg3);
+            made->record.m2C0 = c0;
+            made->m2CC = number;
+            made->m2D7 = w[i].back() == '*';
+            if (auto* const moving = dynamic_cast<albw::Actor006F64F4*>(made.get()))
+                moving->setEffects3A(0x5A);
+        }
+        gCrowd.classes += cls;
+        gCrowd.table.push_back(made.get());
+        gCrowd.actors.push_back(std::move(made));
+    }
+    if (!albw::Object00706E20::sInstance)
+        albw::Object00706E20::sInstance = &stageActors();
+    albw::Object00706E20& actors = *albw::Object00706E20::sInstance;
+    gCrowd.table.push_back(nullptr);
+    actors.slotCount = uint32_t(w.size());
+    actors.begin = gCrowd.table.data();
+    actors.end = gCrowd.table.data() + w.size();
+}
 
 // The picture the cover is shown on.
 struct CoverPane final : nw::lyt::Pane {
@@ -144,6 +214,13 @@ std::string state() {
             maps += t;
         }
         add(maps + "," + hex(material().m9E));
+    }
+    for (size_t i = 0; i < gCrowd.actors.size(); ++i) {
+        const albw::Actor* const a = gCrowd.actors[i].get();
+        if (!a)
+            continue;
+        const auto* const moving = dynamic_cast<const albw::Actor006F64F4*>(a);
+        add(hex(uint32_t(i)) + ":" + hex(a->m2D7) + "," + (moving ? hex(moving->effects.m3A) : std::string("-")));
     }
     return out;
 }
@@ -246,12 +323,64 @@ bool wayInOverOp(const std::string& text, std::string& answer, std::string& bloc
     } else if (op == "ovkind") {
         World::sInstance->room.kind = decltype(World::sInstance->room.kind)(x(0));
         World::sInstance->m61 = uint8_t(x(1));
-    } else if (op == "ovanswer") {
-        if (w.at(0) == "d")
-            for (Room& r : stage->rooms)
-                r.state.enter[Room::Destroy] = static_cast<albw::StateMgr<Room>::Func>(&ToldRoom::destroy);
-        else
-            albw::gWayInParts.floorChanged = [](albw::Actor* actor, int32_t floor) { wayInSaid("far," + hex(wayInActor(actor)) + "," + hex(uint32_t(floor))); };
+    } else if (op == "ovserial") {
+        stageMap().stage->kept.at(int32_t(x(0)))->serial = int16_t(uint16_t(x(1)));
+    } else if (op == "ovfind") {
+        const albw::Actor* const found =
+            albw::Object00706E20::findUnique(albw::Object00706E20::sInstance, int32_t(x(0)), int32_t(x(1)));
+        answer = found ? hex(found->m2CC) : "-";
+    } else if (op == "ovworld") {
+        if (w.at(0) != "none")
+            gWorld.room.kind = int8_t(uint8_t(x(0)));
+        World::sInstance = w[0] == "none" ? nullptr : &gWorld;
+    } else if (op == "ovfloors") {
+        stageMap().m40 = w.at(0) == "none" ? nullptr : &kind;
+        if (w[0] != "none") {
+            kind.floors[0] = int16_t(uint16_t(x(0)));
+            kind.floors[1] = int16_t(uint16_t(x(1)));
+        }
+    } else if (op == "ovhold") {
+        using Link = albw::Object0070FB60;
+        if (w.at(0) == "gone") {
+            Link::sInstance = nullptr;
+            return true;
+        }
+        if (!Link::sInstance || !Link::sInstance->m10) {   // none, or one with no Player: the test's own
+            gLink.m10 = &gPlayer;
+            Link::sInstance = &gLink;
+        }
+        Link::sInstance->m10->m2CC = x(0);
+        Link::sInstance->m2C = w.at(1) == "none" ? nullptr : &gHeld;
+        if (w[1] != "none")
+            gHeld.m00 = x(1);
+    } else if (op == "ovcrowd") {
+        makeCrowd(w);
+    } else if (op == "ovbusy") {
+        albw::Object00706E20::sInstance->queueCount = int32_t(x(0));
+        albw::Object00706E20::sInstance->fresh.count = int32_t(x(1));
+    } else if (op == "ovtake" || op == "ovfloorgone" || op == "ovfill" || op == "ovto" || op == "ovstep") {
+        wayInRun(
+            [&] {
+                sead::ScopedCurrentHeapSetter current(courseHeap());
+                if (op == "ovtake")
+                    albw::Object00706E20::takeRoomThings(int16_t(uint16_t(x(0))));
+                else if (op == "ovfloorgone")
+                    albw::Object00706E20::floorChanged(int32_t(x(0)));
+                else if (op == "ovfill")
+                    albw::StageObject::makeRoomThings(int16_t(uint16_t(x(0))));
+                else if (op == "ovto")
+                    room(0).state.changeState(int8_t(uint8_t(x(1))));
+                else
+                    stage->step();
+                return std::string("-");
+            },
+            answer, blocks, heaps);
+        answer += "#" + state();
+        if (gCrowd.classes.empty() && (op == "ovfill" || op == "ovto" || op == "ovstep")) {
+            std::vector<const sead::Heap*> also;
+            answer += "#" + actorState("-", blocks, also);
+            heaps = also;
+        }
     } else if (op == "ovmap") {
         Ui::Part80& part = wayInPart80();
         if (w.at(1) == "none") {

@@ -12,6 +12,9 @@ namespace objtest {
 // Runs `text` when it is one of actor_make.py's operations; false when it is not.
 bool actorOp(const std::string& text, std::string& answer, std::string& blocks, std::vector<const sead::Heap*>& heaps);
 
+// The actors' object as these operations answer with it, its queue's records and heaps.
+std::string actorState(const std::string& answer, std::string& blocks, std::vector<const sead::Heap*>& heaps);
+
 }  // namespace objtest
 
 #endif

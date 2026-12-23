@@ -157,12 +157,37 @@ in one of two ways:
 
 | the event | the room's new state | what that is |
 |---|---|---|
-| 1, in at a way in | 4, Destroy | its things are taken out at once (`0x0016E95C`, a stop), and the frame after it sleeps |
-| 2 and 4, into another room | 3, FadeOut | +0x3F8 falls from 1 by 0.05 a frame (`0x0016E834`, a stop); at 0 it goes to Destroy |
+| 1, in at a way in | 4, Destroy | its things are taken out at once, and the frame after it sleeps |
+| 2 and 4, into another room | 3, FadeOut | +0x3F8 falls from 1 by 0.05 a frame; at 0 it goes to Destroy |
 | 0, 3 and 5 | none | the rooms are left alone |
 
 Then the floors. In a dungeon (the kinds 9 to 0x15) the floor of the room (`ARG` 2) counts as visited (docs/stages.md, "The floors visited last"). In three of them (0xB, 0x11 and 0x14) it doesn't. There, when `ARG` 1 is not the same as in the room before and not 0, every
-actor is told the new one (`0x0027B078`, then `0x00437438` for each, a stop: as read, one whose room is more than a floor away goes). Last the interface is told (`0x0051B20C`).
+actor is told the new one (`0x0027B078`, then `0x00437438` for each; below). Last the interface is told (`0x0051B20C`).
+
+### How a room fills and empties
+
+A room's state is one of five: Sleep, FadeIn, Active, FadeOut and Destroy (`StageRoom`, `src/game/common/stage_object.cpp`). +0x3F8 runs from 0 to 1 and back, and +0x3FE says whether its things are there.
+
+| state | entered | each frame |
+|---|---|---|
+| 0, Sleep | | |
+| 1, FadeIn | its things are made, when they aren't there | waits while the actors' queue holds records or made actors haven't run yet; then +0x3F8 rises by 0.05, to 1 at most, and at 1 the room is Active (20 frames) |
+| 2, Active | the same, and +0x3F8 is 1 | |
+| 3, FadeOut | | +0x3F8 falls by 0.05, to 0 at least; unless it is still above 0 (or no number) the room goes to Destroy (20 frames from 1) |
+| 4, Destroy | +0x3F8 is 0; its things are taken out, when they are there; in the dungeons of kinds 0xB, 0x11 and 0x14, a floor other than 0 is told as left | goes to Sleep |
+
+A room left as it fades in starts fading out from where it is, and one come back to as it fades out keeps its things and rises again.
+
+**Its things made** (`0x0027A3A8`, `StageObject::makeRoomThings`). Every entry the stage kept for later is gone through in the stage's order. Left out: one whose flags or whose serial in the save say so, asked again now. What waits by its room (the profile's byte +0x21 is 1) is made when its room is this one: the seven kinds of
+`0x00527AC0` at once, the rest by the actors' queue. What waits by its floor (the byte is 2) is made when its room is on the same floor (`ARG` 1) as this one, at once, unless an actor with its number (`UNQ`) is there already; a number of 0 or less is never found.
+
+**Its things taken out** (`0x0027B0A8` with `0x00437560`). Every actor that isn't gone already is asked. It goes when its record has a serial, its profile's byte is 1 and its room is this one; or when it has no serial, the bit 0 of its record's +0x2C0 is clear, and its room is this one **or it is in no room**. Link stays. The actor whose number is at Link's +0x2C
+isn't sent off: one of the class at `0x007260D0` is told instead (its slot +0x64), and any other is left as it is. An actor of the class at `0x00725B48` (those that move) has its parts told first (slot +0x58 of the part at +0x320; for one, +0x3E of it becomes 0). What it holds there is not traced.
+
+**A floor left or reached** (`0x00437438`, only in the three kinds above, when Link's floor changes). Only actors that wait by their floor are asked. One stays when its room's floor is within one of Link's new floor. The two are compared without a sign, so when the new floor is the basement (-1) none stays. One kind, `MojLiftJumpStandL`, also stays on the floors 7 to 9 when its `ARG` 3 is not 0.
+An actor in no room has the upper half of the y of the second place of the stage's entrance 33 read as its floor.
+
+Not ported: the group of actors' parts told one by one (`0x0058F214`, when a group has members), and the places' flags of a floor cleared as a room empties (`0x004ACBA0`, a stop: so emptying a room off the ground floor in the dungeons of kinds 0xB, 0x11 and 0x14 stops there).
 
 **The map of a dungeon** (`src/game/common/dungeon_map.cpp`, `DungeonMap`; the binary has no name for it) is told only when it is what is open on the bottom screen (`0x0043D874`). The files in `World/Layout/MapTexture` have a picture of each floor and one for each of its rooms, which
 covers that room (a name with more than three letters; its floor is below 0 when it starts with B). `0x00468030` picks **the covers of the rooms on the floor shown that Link hasn't been in**, lays them all together into one picture of 256 by 256 with 4 bits each, and shows it over the
@@ -292,8 +317,8 @@ of a stage's environment (`0x00387E0C`, `0x00387D10`). `0x00270E38`, which gives
 music (`0x004EAD1C`, `0x004EB254`, W14's), and two that are not ported: the room a way in leads to made ready (`0x002769DC`), and where the camera is when Link is flat (`0x0034F08C`). The new stage's task is a stop too (`0x00518CCC`, in `KindParts`). Whether Link may leave (`0x0053FD30`) is
 asked through Link's machine (`Object0070FB60::Part14::check53FD30`), which the player's code is to give. Tests: `place_request`, `place_request_walk`, `place_request_maps` and `place_request_down` (`tests/differential/test_place_request.py`, `tests/objects/place_request.py`).
 
-**How it is told it is over**, in the same file, with the other rooms in `stage_object.cpp` and the map in `dungeon_map.cpp`. **Three stops are left:** a room that goes at once (`0x0016E95C`), an actor told of another floor (`0x00437438`, handed over in `WayInParts`), and the writer of a machine's
-changes (`0x0010BEB4`). Tests: `way_in_over`, `way_in_over_rooms` and `way_in_over_map` (`tests/differential/test_way_in_over.py`, `tests/objects/way_in_over.py`), on a made-up stage and made-up pictures, with the first two stops answered on both sides, then run into.
+**How it is told it is over**, in the same file, with the other rooms in `stage_object.cpp` and the map in `dungeon_map.cpp`. **One stop of its own is left**, the writer of a machine's
+changes (`0x0010BEB4`). Tests: `way_in_over`, `way_in_over_rooms` and `way_in_over_map` (`tests/differential/test_way_in_over.py`, `tests/objects/way_in_over.py`), on a made-up stage and made-up pictures. The rooms filled and emptied have `room_states`, `room_fill`, `room_actors_gone` and `room_states_player` (`tests/differential/test_room_things.py`), the last on a dungeon and a house of the player's own.
 
 **What each reads of those before it**, so why the order matters:
 

@@ -8,9 +8,11 @@
 #include "crt/arm_arith.h"
 #include "crt/arm_float.h"
 #include "game/common/actors.h"
+#include "game/actor/actor_profile.h"
 #include "game/collision/collision_mgr.h"
 #include "game/common/byaml_iter.h"
 #include "game/common/camera_area.h"
+#include "game/common/entry_actor.h"
 #include "game/common/not_ported.h"
 #include "game/common/object_00709df8.h"
 #include "game/common/way_in_event.h"
@@ -22,10 +24,36 @@
 
 namespace albw {
 
+uint32_t Object00706E20::sHeldNumber = 0;
+
 namespace {
 
 constexpr uint16_t kEntranceId = 7;
 constexpr uint16_t kRoomId = 0x1B;
+constexpr uint32_t kLiftJumpStandL = 273;   // the word at 0x006934A4: MojLiftJumpStandL
+constexpr float kFadeStep = 0.05f;          // the word at 0x0016E814, and at 0x0016E874
+
+// A room's floor, "ARG" 1 of its entry, as a signed halfword. An actor in no room has the room -1: what is read for its
+// floor is the upper half of the y of the entrance 33's second place. FIX (A): a room past the stage's 64, or below -1,
+// stops at `at`.
+int16_t floorOfRoom(const StageObject& stage, int32_t room, uint32_t at) {
+    if (room == -1)
+        return static_cast<int16_t>(albw_f32_bits(stage.entrances[33].position2[1]) >> 16);
+    if (static_cast<uint32_t>(room) >= static_cast<uint32_t>(StageObject::kRooms))
+        originalFaults(at, "a room past the stage's 64: its floor read past the rooms");
+    return static_cast<int16_t>(stage.rooms[room].entry.arg1);
+}
+
+// An actor told to go, as 0x00437438 and 0x00437560 do it (0x004374C0 to 0x00437544, 0x004376AC and 0x004377AC): its
+// effects first, when it is built on the class of 0x006F64F4.
+void sendOff(Actor& actor) {
+    if (auto* const moving = dynamic_cast<Actor006F64F4*>(&actor))
+        moving->setEffects3A(0);
+    else if (const auto* const group = dynamic_cast<const Actor006F6314*>(&actor))
+        if (group->listeners.size() > 0)   // ours is not built on 0x006F64F4 as the original's is
+            notPorted(0x0058F214);         // the group's slot +0x58: each of its members told
+    actor.m2D7 = 1;
+}
 
 }  // namespace
 
@@ -73,12 +101,184 @@ StageRoom::StageRoom() {
 }
 
 void StageRoom::enterSleep() { m3F8 = 0.0f; }
-void StageRoom::enterFadeIn() { notPorted(0x0016E930); }
-void StageRoom::executeFadeIn() { notPorted(0x0016E7AC); }
-void StageRoom::enterActive() { notPorted(0x0016E8F8); }
-void StageRoom::executeFadeOut() { notPorted(0x0016E834); }
-void StageRoom::enterDestroy() { notPorted(0x0016E95C); }
-void StageRoom::executeDestroy() { notPorted(0x0016E820); }
+
+// 0x0016E930
+void StageRoom::enterFadeIn() {
+    if (m3FE == 0) {
+        StageObject::makeRoomThings(static_cast<int16_t>(number));
+        m3FE = 1;
+    }
+}
+
+// 0x0016E7AC
+void StageRoom::executeFadeIn() {
+    const Object00706E20* const actors = Object00706E20::sInstance;
+    if (!actors)   // FIX (A): docs/fixes.md
+        originalFaults(0x0016E7B4, "no object at 0x00706E20: its queue's count read through null");
+    if (actors->queueCount != 0 || actors->fresh.count != 0)
+        return;
+    float faded = albw_f32_canon(m3F8 + kFadeStep);
+    if (albw_fcmp_gt(faded, 1.0f))
+        faded = 1.0f;
+    m3F8 = faded;
+    if (static_cast<int32_t>(albw_f32_bits(faded)) < 0x3F800000)   // its bits, signed: a NaN is past 1
+        return;
+    state.changeState(Active);
+}
+
+// 0x0016E8F8
+void StageRoom::enterActive() {
+    if (m3FE == 0) {
+        StageObject::makeRoomThings(static_cast<int16_t>(number));
+        m3FE = 1;
+    }
+    m3F8 = 1.0f;
+}
+
+// 0x0016E834
+void StageRoom::executeFadeOut() {
+    float faded = albw_f32_canon(m3F8 - kFadeStep);
+    if (albw_fcmp_lo(faded, 0.0f))
+        faded = 0.0f;
+    m3F8 = faded;
+    if (albw_fcmp_hi(faded, 0.0f))
+        return;
+    state.changeState(Destroy);
+}
+
+// 0x0016E95C
+void StageRoom::enterDestroy() {
+    m3F8 = 0.0f;
+    if (m3FE == 0)
+        return;
+    Object00706E20::takeRoomThings(static_cast<int16_t>(number));
+    m3FE = 0;
+    const Object00709DF8* const world = Object00709DF8::sInstance;
+    if (!world)   // FIX (A): docs/fixes.md
+        originalFaults(0x0016E994, "no world: the kind of place read through null");
+    const int32_t kind = world->room.kind;
+    if (kind != 0xB && kind != 0x11 && kind != 0x14)   // the dungeons whose floors are all there at once
+        return;
+    const int32_t floor = static_cast<int16_t>(entry.arg1);
+    if (floor != 0 && !Object0070C8E0::sInstance)   // FIX (A): docs/fixes.md
+        originalFaults(0x002E002C, "no object at 0x0070C8E0: the floor's place read through null");
+    if (floor != 0)
+        Object0070C8E0::sInstance->visitFloor(floor, 1);
+}
+
+// 0x0016E820
+void StageRoom::executeDestroy() { state.changeState(Sleep); }
+
+// 0x0027A3A8
+void StageObject::makeRoomThings(int16_t room) {
+    Object0070C8E0* const map = Object0070C8E0::sInstance;
+    if (!map)   // FIX (A), here and below: docs/fixes.md
+        originalFaults(0x0027A3BC, "no object at 0x0070C8E0: its stage read through null");
+    const StageObject* const stage = map->stage;
+    if (!stage)
+        originalFaults(0x0027A3C0, "no stage object: its kept entries read through null");
+    const int32_t count = stage->kept.size();   // as it was before the first is made
+    for (int32_t i = 0; i < count; ++i) {
+        const Placement& record = *stage->kept.at(i);
+        if (record.serial < 0)
+            continue;
+        if (!record.profile)
+            originalFaults(0x00547AD8, "an entry with no profile: read through null");
+        if (record.profile->m21 == 0 || record.leftOut(*map) || record.taken(*map))
+            continue;
+        Object00706E20* const actors = Object00706E20::sInstance;
+        if (record.waitsAs(2)) {
+            if (Object00706E20::findUnique(actors, record.unique, 0))
+                continue;
+            const int16_t filled = floorOfRoom(*stage, room, 0x0027A46C);
+            if (floorOfRoom(*stage, record.room, 0x0027A470) != filled)
+                continue;
+        } else {
+            if (record.room != room)
+                continue;
+            if (!actorMadeAtOnce(record.profile->id)) {
+                Object00706E20::queueRecord(actors, record);
+                continue;
+            }
+        }
+        Object00706E20::spawnActor(actors, record, 0);
+    }
+}
+
+// 0x0052FBDC
+Actor* Object00706E20::findUnique(const Object00706E20* actors, int32_t unique, int32_t skip) {
+    if (unique <= 0)
+        return nullptr;
+    if (!actors)   // FIX (A): docs/fixes.md
+        originalFaults(0x0052FBE8, "no object at 0x00706E20: its actors read through null");
+    for (Actor** slot = actors->begin; slot != actors->end; ++slot) {
+        Actor* const actor = *slot;
+        if (actor && actor->m2D7 == 0 && actor->record.unique == unique && --skip < 0)
+            return actor;
+    }
+    return nullptr;
+}
+
+// 0x0027B0A8, with 0x0052FD7C
+void Object00706E20::takeRoomThings(int16_t room) {
+    uint32_t held = 0;
+    if (const Object0070FB60* const link = Object0070FB60::sInstance) {
+        if (!link->m2C)   // FIX (A): docs/fixes.md
+            originalFaults(0x0027B0BC, "no part at Link's +0x2C: the number he holds read through null");
+        held = link->m2C->m00;
+    }
+    sHeldNumber = held;
+    if (!sInstance)   // FIX (A): docs/fixes.md
+        originalFaults(0x0052FD88, "no object at 0x00706E20: its actors read through null");
+    for (Actor** slot = sInstance->begin; slot != sInstance->end; ++slot)
+        if (*slot && (*slot)->m2D7 == 0)
+            leaveRoom(**slot, room);
+}
+
+// 0x00437560
+void Object00706E20::leaveRoom(Actor& actor, int16_t room) {
+    const uint32_t number = actor.m2CC;
+    if (number == Object0070FB60::actorNumber(Object0070FB60::sInstance))
+        return;
+    const Placement& record = actor.record;
+    if (record.serial < 0) {   // no entry of the stage's with a serial: the room's, or in none
+        if ((record.m2C0 & 1) != 0 || (record.room >= 0 && record.room != room))
+            return;
+    } else {
+        if (!record.profile)   // FIX (A): docs/fixes.md
+            originalFaults(0x004376B4, "an actor with no profile: read through null");
+        if (record.profile->m21 != 1 || record.room != room)
+            return;
+    }
+    if (number == sHeldNumber) {
+        if (auto* const held = dynamic_cast<Actor007260D0*>(&actor))
+            held->roomGone();
+        return;
+    }
+    sendOff(actor);
+}
+
+// 0x00437438
+void Object00706E20::leaveFloor(Actor& actor, int32_t floor) {
+    const Placement& record = actor.record;
+    if (!record.profile)   // FIX (A), here and below: docs/fixes.md
+        originalFaults(0x0043744C, "an actor with no profile: read through null");
+    if (record.profile->m21 != 2)
+        return;
+    const Object0070C8E0* const map = Object0070C8E0::sInstance;
+    if (!map)
+        originalFaults(0x005821B4, "no object at 0x0070C8E0: its stage read through null");
+    if (!map->stage)
+        originalFaults(0x0043746C, "no stage object: the floor of a room read through null");
+    const int16_t theirs = floorOfRoom(*map->stage, record.room, 0x0043746C);
+    // Unsigned: with `floor` -1 the floors from -2 up to 0 hold nothing, so every actor goes.
+    const uint32_t at = static_cast<uint32_t>(static_cast<int32_t>(theirs));
+    if (at >= static_cast<uint32_t>(floor) - 1u && static_cast<uint32_t>(floor) + 1u >= at)
+        return;
+    if (record.profile->id == kLiftJumpStandL && record.arg3 != 0 && theirs >= 7 && theirs <= 9)
+        return;
+    sendOff(actor);
+}
 
 // 0x0016EA5C
 void StageRoom::setUp(const Placement& entry_) {
@@ -292,7 +492,7 @@ void Object00706E20::floorChanged(int32_t floor) {
         originalFaults(0x0052FD88, "no object at 0x00706E20: its actors read through null");
     for (Actor** slot = sInstance->begin; slot != sInstance->end; ++slot)
         if (*slot && (*slot)->m2D7 == 0)
-            gWayInParts.floorChanged(*slot, floor);
+            leaveFloor(**slot, floor);
 }
 
 // 0x0027BAFC

@@ -136,6 +136,8 @@ public:
     virtual void slot40();                    // +0x40, 0x0014FD48
     virtual void slot44(int32_t a, int32_t b);   // +0x44, 0x0014E818
     virtual const char* effectsName() const;  // +0x48, 0x00521028: its kind's name (+0x320's slot +0x24, 0x0058F274, too)
+    // +0x320's slot +0x58, 0x002C42F0: the byte at its effects' +0x3A, set to 0 as it is told to go.
+    void setEffects3A(uint8_t value) { effects.m3A = value; }
 
     // 0x00544010, its part at +0x320's slot +0x00: the matrix of its model's joint of that name; the model's own when the model
     // has no joints that move it; null with no model or no such joint.
@@ -229,6 +231,15 @@ public:
     sead::PtrArray<FlagListener> listeners{};   // +0x610
 };
 
+// The actors of the class whose run-time type is the object at 0x007260D0 (another object than Actor006F6314's, with the
+// same vtable). Fifteen classes of the original are built on it, none ported.
+class Actor007260D0 : public Actor006F64F4 {
+public:
+    // +0x64, when the room of the one Link holds goes: nothing in fourteen of the classes (0x001E48F4). The fifteenth's
+    // (0x0013DD10) has it go; its class overrides this when it is ported.
+    virtual void roomGone() {}
+};
+
 // What 0x0052FCA4 asks of each actor (an object whose virtual slot 0 answers for an actor).
 class ActorPredicate {
 public:
@@ -293,9 +304,19 @@ struct Object00706E20 {
     // 0x004C4FF8 (way_in_event.cpp): each actor made for the half `area` told to go, and the heaps for scenery taken from the
     // other end from now on.
     void dropOldField(uint32_t area);
-    // 0x0027B078 (stage_object.cpp): each actor told (WayInParts::floorChanged) that Link is now on `floor` of a dungeon whose
-    // floors are all there at once; nothing for the floor 0.
+    // 0x0027B078 (stage_object.cpp): each actor told (leaveFloor) that Link is now on `floor` of a dungeon whose floors are
+    // all there at once; nothing for the floor 0.
     static void floorChanged(int32_t floor);
+    // In stage_object.cpp (docs/world-frame.md, "How a room fills and empties").
+    // 0x00437438: an actor of the profiles with 2 at +0x21 is told to go when its room is more than a floor from `floor`.
+    static void leaveFloor(Actor& actor, int32_t floor);
+    // 0x0027B0A8: each actor told that the room `room` goes (leaveRoom), the number of the one Link holds noted first.
+    static void takeRoomThings(int16_t room);
+    // 0x00437560: whether this actor goes with the room `room`, and it told so.
+    static void leaveRoom(Actor& actor, int16_t room);
+    // 0x0052FBDC on +0x3DBBC: the first living actor whose entry's "UNQ" is `unique`, after `skip` of them; null for a
+    // number of 0 or below, and when there is none.
+    static Actor* findUnique(const Object00706E20* actors, int32_t unique, int32_t skip);
 
     // These four are in actor_queue.cpp.
     // 0x004C43E0: the actor's model files loaded when one is not yet, then a copy of the record put last in the queue. A
@@ -361,6 +382,7 @@ struct Object00706E20 {
 
     static Object00706E20* sInstance;   // 0x00706E20
     static sead::SingletonDisposer<Object00706E20>* sSingletonDisposer_;   // 0x00706E24
+    static uint32_t sHeldNumber;   // 0x0070C968: takeRoomThings's note for leaveRoom
 
 private:
     Placement& queued(int32_t i, uint32_t faultsAt);

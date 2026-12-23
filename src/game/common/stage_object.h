@@ -89,18 +89,17 @@ struct StageRoom {
     void forgetCamera();
     void step();   // 0x0016EC48: a frame of its state
 
-    // The states' handlers (the table at 0x0069DFFC). FadeIn, Active, FadeOut and Destroy are not ported beyond the
-    // empty ones.
+    // The states' handlers (the table at 0x0069DFFC; docs/world-frame.md, "How a room fills and empties").
     void enterSleep();       // 0x0016E898
     void executeSleep() {}   // 0x0016E7A4
     void enterFadeIn();      // 0x0016E930
-    void executeFadeIn();    // 0x0016E7AC
+    void executeFadeIn();    // 0x0016E7AC: once no actor waits to be made or set up, +0x3F8 up by 0.05; at 1, Active
     void enterActive();      // 0x0016E8F8
     void executeActive() {}  // 0x0016E7A8
     void enterFadeOut() {}   // 0x0016E9D0
-    void executeFadeOut();   // 0x0016E834
+    void executeFadeOut();   // 0x0016E834: +0x3F8 down by 0.05; at 0, Destroy
     void enterDestroy();     // 0x0016E95C
-    void executeDestroy();   // 0x0016E820
+    void executeDestroy();   // 0x0016E820: Sleep
 
     float boxMin[3] = {FLT_MAX, FLT_MAX, FLT_MAX};      // +0x04
     float boxMax[3] = {-FLT_MAX, -FLT_MAX, -FLT_MAX};   // +0x10
@@ -115,7 +114,7 @@ struct StageRoom {
     CameraArea* cameraArea = nullptr;   // +0x3D0 (camera_area.h)
     Placement::RailUse rails[Placement::kMostRails];   // +0x3D4: the entry's
     int32_t railCount = 0;         // +0x3F4: those before the first with a number below 0
-    float m3F8 = 0.0f;             // +0x3F8
+    float m3F8 = 0.0f;             // +0x3F8: how far it has faded in, 0 to 1
     int8_t m3FC = -1;              // +0x3FC
     int8_t layer = 0;              // +0x3FD: its place among the rooms by height, set by the loader (0x002761A0)
     uint8_t m3FE = 0;              // +0x3FE: its things are there: made by FadeIn or Active (0x0027A3A8), gone with Destroy
@@ -163,6 +162,9 @@ public:
     // 0x002767E8: the room of the entry's number set up, its box standing on the entry's place, as big as its scale.
     void setRoom(const Placement& entry);
     void addBlock(StageBlock* block) { blocks.pushBack(block); }   // 0x00276EAC: nothing once there are 0x200
+    // 0x0027A3A8: the actors of the entries kept for the room `room` made (from the current stage), and those of the
+    // entries that span a floor when their room is on the same one and none with their "UNQ" lives.
+    static void makeRoomThings(int16_t room);
     void step();   // 0x002771F4: a frame of each room
     // 0x0053B3E8: the room `place` is in, of those whose box holds it the one whose corner of greatest x and z is nearest,
     // given to `found`; with none, the room Link was last in. Whether it is another than that one.
