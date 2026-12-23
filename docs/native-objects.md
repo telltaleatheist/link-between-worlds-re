@@ -627,7 +627,7 @@ is ported (docs/startup-world.md, "The root task's step"); +0x50 (0x0049B928) an
 
 **Where the program stops.** `albw_native`, with the player's dump and every service set, runs main's start-up, the
 tasks' prepare and the first 182 frames whole: the first scene has been on the screen and faded to black, and in the 183rd the
-program makes the title, with the place behind it, reads the links to its effects and sounds, and stops at the first thing inside the world's making that is not ported, how Link stands and moves (0x003441F0, exit 90), as he is made. The program itself was last run, with an empty saves folder, when it stopped at the lights before that; `startup_main_loop` stops both sides at the same place.
+program makes the title, with the place behind it, reads the links to its effects and sounds, and stops at the first thing inside the world's making that is not ported, the first effect Link starts by its name (0x0010F958, exit 90), once he is made. The program itself was last run, with an empty saves folder, when it stopped at the lights before that; `startup_main_loop` stops both sides at the same place.
 
 **The test** (`startup_main_loop`, `tests/differential/test_main_loop.py`) runs the operations of
 `tests/objects/startup_run.py` after the run on both sides: the lock taken and let go (with its count), the vblank

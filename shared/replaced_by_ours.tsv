@@ -888,6 +888,11 @@ address	upstream_source	left_out	ours	story
 00330388	src/work8/lead/matched_1020/00330388_replace_prov1.cpp	yes	src/game/input/pause_menu.cpp	ALBW-367
 00330390	src/work7/ds4/f_330390.cpp	yes	src/game/input/pause_menu.cpp	ALBW-367
 00330D80	src/work7/gpt18/func_00330D80.cpp	yes	src/game/graphics/model_cull.cpp	ALBW-333
+003417D0	src/work4/agent2/b5/func_001E536C.cpp	no	src/game/player/player_move.cpp	ALBW-426
+003418B8	src/work7/gpt18/func_003418B8.cpp	yes	src/game/player/player_move.cpp	ALBW-426
+003427A0	src/work8/sol1/003427A0.cpp	yes	src/game/player/player_move.cpp	ALBW-426
+003441D8	src/work8/opus_tiny/f3441D8.cpp	yes	src/game/player/player.h	ALBW-426
+003446B0	src/work8/audit_reloc/fix/src/003446B0.cpp	yes	src/game/player/player.h	ALBW-426
 00346B20	src/work8/audit_reloc/fix/src/00346B20.cpp	yes	src/game/player/link_models.h	ALBW-410
 00347F08	src/work7/gpt26/func_00347F08.cpp	yes	src/game/player/action_items.cpp	ALBW-232
 0034914C	src/work7/ds4/f_34914C.cpp	yes	src/game/player/action_wait.cpp	ALBW-226
@@ -981,6 +986,7 @@ address	upstream_source	left_out	ours	story
 0038A8EC	src/work8/lead/matched_1020/0038A8EC_replace_pragma1126.c	yes	src/game/common/heart_row.cpp	ALBW-439
 0038A928	src/work7/gpt18/func_0038A928.cpp	yes	src/game/common/heart_row.cpp	ALBW-439
 0038A948	src/work8/lead/matched_1020/0038A948.c	yes	src/game/common/heart_row.cpp	ALBW-439
+0038AF14	src/work8/game_re2/float/barrier/pass/dehacked/0038AF14.cpp	yes	src/game/player/player_move.cpp	ALBW-426
 0038AF80	src/work8/lead/matched_1020/0038AF80_replace_pragma1126.c	yes	src/game/player/effect_slots.cpp	ALBW-215
 0038B0D0	src/work8/lead/matched_1020/0038B0D0_replace_prov1.cpp	yes	src/game/player/effect_slots.cpp	ALBW-214
 0038B204	src/work7/ds4/f_38B204.cpp	yes	src/game/player/effect_slots.cpp	ALBW-215

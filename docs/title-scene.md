@@ -111,8 +111,8 @@ player left it.
 
 ## Where it stops
 
-The scene is made whole. Its first stop is in making Link (docs/link.md), inside the world's making: how he stands and moves, `0x003441F0`
-(what the actors' own files say, `0x00324AC4`, is ported: docs/stages.md, "The player's profiles"; so are the lights, `0x00271494`, are ported: docs/lighting-setup.md, "A place's light"; the collision's loader, docs/collision.md, and Link's models); past them, in the scene's own prepare, the file select's screens and `0x0019CDBC`, StreetPass's part of a file handed out.
+The scene is made whole. Its first stop is after Link is made (docs/link.md), inside the world's making: the first effect he starts by its name, `0x0010F958`
+(what the actors' own files say, `0x00324AC4`, is ported: docs/stages.md, "The player's profiles"; so are the lights, `0x00271494`: docs/lighting-setup.md, "A place's light"; the collision's loader, docs/collision.md; and Link himself, whole); past it, in the scene's own prepare, the file select's screens and `0x0019CDBC`, StreetPass's part of a file handed out.
 The tests answer the calls below and go on past them.
 
 | what | addresses |

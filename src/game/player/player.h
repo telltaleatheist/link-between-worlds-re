@@ -9,6 +9,9 @@
 
 #include "crt/arm_float.h"
 #include "game/common/actors.h"
+#include "game/common/object_00709df8.h"
+#include "game/sead/delegate.h"
+#include "game/sead/disposer.h"
 #include "game/sead/obj_array.h"
 #include "game/sead/ptr_array.h"
 
@@ -17,12 +20,14 @@ namespace albw {
 class LinkModel;
 struct ActorShadow;
 namespace display {
-class ModelInstance;
+class ModelInstance2;
+struct FollowingView;
 }
 
 namespace player {
 
 class EffectSlot;
+class FlatLink;
 class HitReceiver;
 class PlayerPart5F8;
 class PlayerPart5FC;
@@ -126,38 +131,180 @@ struct PlayerContacts {
     uint8_t m3DC1 = 0;                               // +0x3DC1
 };
 
-// What stands for him while he is a painting, and the ground he is on (his +0x604, 0x53C bytes): its maker 0x003441F0 is not
-// ported. Only what is read by what is ported is here.
-class PlayerPart604 {
+// What touches Link, as far as what is ported reads it: it is made by code that is not (0x003427F8 reads its place at +0x10 and the
+// number of the actor touched, too).
+struct TouchContact {
+    float normal[3] = {};   // +0x04
+    uint16_t what = 0;      // +0x20: its low five bits its kind
+};
+
+// What the shapes of what he walks among tell when one touches him (0x14 bytes; vtable 0x006E3018 in PlayerPart604): its delegate
+// (vtable 0x006F4D7C) calls its first virtual function.
+class TouchListener {
+public:
+    using Told = sead::DelegateR1<TouchListener, int32_t, const TouchContact*>;
+
+    TouchListener() = default;
+    TouchListener(const TouchListener&) = delete;
+    TouchListener& operator=(const TouchListener&) = delete;
+    virtual int32_t touched(const TouchContact* contact) = 0;
+
+    Told told{this, &TouchListener::touched};   // +0x04
+
+protected:
+    ~TouchListener() = default;
+};
+
+// How he stands and moves (at his +0x604; docs/link.md, "How he stands and moves"): his last good places, what he stands on and
+// touches in this step and had in the one before, and himself as a painting. What works it out each step (0x00342C24) is not ported.
+class PlayerPart604 : public sead::IDisposer, public TouchListener {   // vtables 0x006E2FFC and, at +0x10, 0x006E3018
 public:
     static constexpr uint32_t k3dsSize = 0x53C;
-    // A matrix past a model instance's own members, which the fissure's crossing writes.
-    struct Matrix1F0 {
-        float m1F0[12] = {};   // +0x1F0
+    using Asked = sead::DelegateR1<PlayerPart604, int32_t, const TouchContact*>;
+
+    // A place he can be put back at (0x28 bytes; 0x003441D8 clears its room alone, and whoever makes one gives it the rest).
+    struct Place {
+        float at[3] = {};    // +0x00
+        float m0C[3] = {};   // +0x0C: the same place, in all that is ported
+        Room room;           // +0x18
+        uint8_t m24 = 0;     // +0x24
     };
-    struct Part28 {
-        display::ModelInstance* m08 = nullptr;   // +0x08: his flat model
-        Matrix1F0* more = nullptr;               // the same object's +0x1F0
+    // What he stands on (0x24 bytes).
+    struct Ground {
+        void clear();   // 0x0038AF14
+
+        uint8_t flags = 0;                   // +0x00: 1 and 8: BoomerangWait goes on
+        uint8_t m01 = 0;                     // +0x01
+        uint32_t m04 = 0;                    // +0x04: flags (0x80: with kind 0xC, he is in deep water; 2: with 9, on ice)
+        float normal[3] = {0.0f, 1.0f, 0.0f};   // +0x08
+        uint32_t actor = 0;                  // +0x14: the number of the actor he stands on
+        uint8_t kind = 0;                    // +0x18
+        float m1C = -99999.0f;               // +0x1C
+        uint8_t m20 = 0;                     // +0x20
     };
-    Part28* m28 = nullptr;   // +0x28
+    // What he touches (0xB8 bytes). Of both lists only what the counts say is read. The 3DS leaves what they have not, as the heap
+    // had it; ours is 0 (FIX (A)).
+    struct Touches {
+        static constexpr int32_t kMost = 10;
+        float normals[kMost][3] = {};    // +0x00
+        uint8_t walls[kMost] = {};       // +0x78: one for each of those
+        uint8_t m82[2] = {};             // +0x82: nothing's; copied with the others
+        int32_t count = 0;               // +0x84
+        uint32_t actors[kMost] = {};     // +0x88: the numbers of the actors touched
+        int32_t actorCount = 0;          // +0xB0
+        uint8_t mB4 = 0;                 // +0xB4
+    };
+    // The actors he touched, by number (0x10C bytes).
+    struct Numbers {
+        static constexpr int32_t kMost = 0x40;
+        Numbers() = default;
+        Numbers(const Numbers&) = delete;
+        Numbers& operator=(const Numbers&) = delete;
+
+        int32_t count = 0;            // +0x00
+        int32_t room = kMost;         // +0x04
+        uint32_t* data = items;       // +0x08
+        uint32_t items[kMost] = {};   // +0x0C
+    };
+
+    // 0x003441F0, in the current heap, as `player` is made: his model and what he touches are there. FIX (A): what is not there, or
+    // has no room, is used through null.
+    PlayerPart604(Player* player, uint32_t address3ds);
+    PlayerPart604();   // one the tests make, in no heap, with nothing given
+    ~PlayerPart604() override = default;   // 0x003446B0
+
+    // 0x003402A8: what he stands on and touches is that of the step before, and nothing of it is this step's.
+    void forget();
+    // 0x00341328: his speeds and turns of this kind of moving, and what pushes him, as when he stands still.
+    void still();
+    // 0x00340704, as he comes in at a door: where he is, in the room the world is in, is every one of his good places, unless he is
+    // flat on a wall; and he stands still.
+    void enter();
+
+    int32_t touched(const TouchContact* contact) override;   // 0x003427F8, not ported (0x003427F0 for the delegate)
+    virtual int32_t asked3417D8(const TouchContact* contact);   // 0x003417D8, not ported
+    virtual int32_t asked342764(const TouchContact* contact);   // 0x00342764, not ported
+    int32_t asked3417D0(const TouchContact* contact);           // 0x003417D0: always
+    int32_t asked3418B8(const TouchContact* contact);           // 0x003418B8: whether it is of kind 3, 4 or 5
+    int32_t asked3427A0(const TouchContact* contact);           // 0x003427A0: with +0x16D, only one that faces +0x1E8, within 18 degrees or so
+
+    Player* player = nullptr;                    // +0x24
+    FlatLink* m28 = nullptr;                     // +0x28: him as a painting (flat_link.h)
+    display::FollowingView* picture = nullptr;   // +0x2C: his model's picture of him, which the painting shows
+    uint32_t m30 = 0;                            // +0x30
+    PlayerPart5FC* m34 = nullptr;                // +0x34: his +0x5FC
+    LinkModel* model = nullptr;                  // +0x38
+    const float* place = nullptr;                // +0x3C: his +0x3D0
+    const float* lastPlace = nullptr;            // +0x40: his +0x368
+    float* speed = nullptr;                      // +0x44: his +0x3DC
+    uint32_t* angle = nullptr;                   // +0x48: his +0x3E8
+    WallWay* wall = nullptr;                     // +0x4C: his +0x5AC
+    PlayerContacts* contacts = nullptr;          // +0x50: his +0x5F4
     float m54 = 0.0f;        // +0x54: half of how far in front of a painting what can hit it stands (HitReceiver::step)
+    float m58 = 1.0f;        // +0x58
     uint32_t m5C = 0;        // +0x5C: an angle, for the camera
-    uint8_t m166 = 0;        // +0x166: kind 14 clears it each frame and sets it when it ends
+    float* m60 = nullptr;    // +0x60: his +0x59C
+    uint32_t number = 0;     // +0x64: his number
+    Place good;              // +0x68: the last place he can be put back at
+    Place older[4];          // +0x90: those before it
+    Place spare;             // +0x130: where he is put when none of them will do (0x003425C4)
+    float m158[3] = {0.0f, 1.0f, 0.0f};   // +0x158
+    uint8_t m164 = 0;        // +0x164
+    uint8_t m165 = 0;        // +0x165
+    uint8_t m166 = 1;        // +0x166: kind 14 clears it each frame and sets it when it ends
+    uint8_t m167 = 0;        // +0x167
     uint8_t m168 = 0;        // +0x168: with +0x324's bits 1 and 8 clear and this 0, BoomerangWait ends
+    uint8_t m169 = 0;        // +0x169
+    uint8_t m16A = 0;        // +0x16A
     uint8_t m16B = 0;        // +0x16B: nonzero, Link stands where he burns (0x0028FA44)
-    float m170[3] = {};      // +0x170: a vector, compared with the way Link faces
-    uint8_t m324 = 0;        // +0x324: flags (bits 1 and 8: BoomerangWait goes on)
-    uint32_t m328 = 0;       // +0x328: flags (0x80: with +0x33C, Link is in deep water)
-    uint8_t m33C = 0;        // +0x33C
+    uint8_t m16C = 1;        // +0x16C
+    uint8_t m16D = 0;        // +0x16D
+    uint8_t m16E = 0;        // +0x16E
+    float m170[3] = {0.0f, 1.0f, 0.0f};   // +0x170: a vector, compared with the way Link faces
+    float m17C[2] = {0.0f, 1.0f};         // +0x17C
+    // What is asked about each thing in his way: whether it counts.
+    Asked ask3417D8;         // +0x184
+    Asked ask3417D0;         // +0x194
+    Asked ask3418B8;         // +0x1A4
+    Asked ask3427A0;         // +0x1B4
+    Asked ask342764;         // +0x1C4
+    float m1D4[3] = {};      // +0x1D4
+    uint8_t m1E0 = 0;        // +0x1E0
+    uint32_t m1E4 = 0;       // +0x1E4
+    float m1E8[3] = {};      // +0x1E8
+    Numbers touchedActors;   // +0x1F4
+    Ground groundBefore;     // +0x300: the step before's
+    Ground ground;           // +0x324
+    Touches touches;         // +0x348
+    Touches touchesBefore;   // +0x400: the step before's
     uint8_t m4B8 = 0;        // +0x4B8: nonzero, Link falls (state 0x11)
+    uint8_t m4B9[4] = {};    // +0x4B9
+    float m4C0[3] = {};      // +0x4C0
+    float m4CC = 0.0f;       // +0x4CC
+    float m4D0 = 1.0f;       // +0x4D0
+    uint8_t m4D4 = 0;        // +0x4D4: +0x4F0 is added to the angle he looks at
+    // The one before it is made of this one, before anything is written here: the 3DS then has there what the heap had, which the
+    // camera reads until he first comes in at a door; ours has 0 (FIX (A)).
+    float m4D8[3] = {};      // +0x4D8
     float m4E4[3] = {};      // +0x4E4: what the camera is told (0x00556A80)
+    uint32_t m4F0 = 0;       // +0x4F0: a turn
     float m4F4 = 0;          // +0x4F4: with +0x4F8, set by 0x003408A4 at the end of kind 0's frame
     uint32_t m4F8 = 0;       // +0x4F8
+    float m4FC = 1.0f;       // +0x4FC
+    float m500 = 1.0f;       // +0x500
+    float m504[3] = {};      // +0x504: half a unit above him, as he came in; before that what the heap had (FIX (A))
     float m510[3] = {};      // +0x510: a push kind 0's KokkoJump sets
-    uint8_t m528 = 0;        // +0x528
+    float m51C[3] = {};      // +0x51C
+    uint8_t m528 = 0;        // +0x528: KokkoJump sets it with its push
+    uint8_t m529 = 0;        // +0x529: cleared with +0x51C
     uint8_t m52A = 0;        // +0x52A: the fissure's crossing sets it
     uint8_t m52B = 0;        // +0x52B: kind 0 sets it when Link jumps (0x00347FE8) and clears it when he leaves
     uint8_t m52C = 0;        // +0x52C: ZeldaScroll sets it each frame
+    uint8_t m52D = 0;        // +0x52D
+    uint8_t m52E = 0;        // +0x52E
+    float m530 = 1.0f;       // +0x530
+    uint8_t m534 = 0;        // +0x534
+    uint32_t m538 = 0;       // +0x538: an actor's number
 };
 
 // A thing he has on a button (12 bytes; 0x002D4678): the three at his +0x694.
@@ -269,7 +416,6 @@ private:
 
 // What the making of Link and his taking out call that is not ported: each stops at its address. The tests put their own answers in their place.
 struct PlayerParts {
-    PlayerPart604* (*makePart604)(void* block, Player* player);   // 0x003441F0, in 0x53C bytes
     void (*stepMachine)(StateMachine& machine, HitReceiver* hits);   // 0x002927A0 with 1, a frame of his machine: ported, but
                                                                   // what it calls is not (gameHost)
 };

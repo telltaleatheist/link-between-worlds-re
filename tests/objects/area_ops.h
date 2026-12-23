@@ -18,7 +18,9 @@
 #include "game/graphics/asset_singleton.h"
 #include "game/graphics/bch_animation.h"
 #include "game/graphics/model_animator.h"
+#include "game/graphics/model_instance2.h"
 #include "game/graphics/render_singleton.h"
+#include "game/player/flat_link.h"
 #include "game/sead/heap.h"
 #include "game/sead/resource_mgr.h"
 #include "h_ops.h"
@@ -56,7 +58,7 @@ struct World {
     albw::player::Player player;
     Bare<albw::LinkModel> model;
     albw::player::PlayerPart604 part604;
-    albw::player::PlayerPart604::Part28 part28;
+    albw::player::FlatLink part28;
     Bare<albw::player::EffectSlot> slots[25];
     float place[3] = {};
     albw::Object00709DF8 room;
@@ -384,7 +386,7 @@ bool op(const std::string& op, const std::vector<std::string>& text, X x, std::s
         Object0070FB60::sInstance = gone == 1 ? nullptr : &w.link;
     } else if (op == "ryhis") {
         w.model->instance = instance(0);
-        w.part28.m08 = instance(1);
+        w.part28.painting = static_cast<ModelInstance2*>(instance(1));   // of what it shares with every instance nothing more is used
         w.player.m620 = x(2);
     } else if (op == "ryslot") {
         w.slots[x(0)]->set = instance(2);

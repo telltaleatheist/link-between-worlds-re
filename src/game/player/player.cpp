@@ -100,7 +100,6 @@ void LinkModel::giveEffects(LinkModel* self, ActorEffects* effects, EffectLinkAr
 namespace player {
 
 PlayerParts gPlayerParts = {
-    [](void*, Player*) -> PlayerPart604* { notPorted(0x003441F0); },
     [](StateMachine& machine, HitReceiver* hits) { machine.update(hits, 1); },
 };
 
@@ -161,8 +160,7 @@ Player::Player(const Placement& record_) : Actor006F64F4(record_) {
     m5F8 = newAt<PlayerPart5F8>();
     m5FC = newAt<PlayerPart5FC>(gameSlotHost(), this);
     model = newAt<LinkModel>();
-    if (void* const block = sead::allocFromCurrentHeap(PlayerPart604::k3dsSize, sizeof(PlayerPart604)))
-        m604 = gPlayerParts.makePart604(block, this);
+    m604 = newAt<PlayerPart604>(this);
     m608 = newAt<HitReceiver>(this);
     m610 = newOf<PlayerPart610>(PlayerPart610::k3dsSize, this);
     m614 = newAt<StateMachine>(gameHost(), this);

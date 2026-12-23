@@ -92,6 +92,8 @@ void write(BlockImage& image, const LinkModel& m) {
     w.u32(0x128, uint32_t(m.m128));
 }
 
+}  // namespace
+
 std::string instanceText(const LinkModel& link, const ModelInstance* i) {
     if (!i)
         return "-";
@@ -106,8 +108,6 @@ std::string instanceText(const LinkModel& link, const ModelInstance* i) {
 }
 
 std::string animatorText(const ModelAnimator* a) { return a ? anim_ops::whole(*a) + "&" + area_ops::animator(*a) : "-"; }
-
-}  // namespace
 
 LinkModel* linkBody() { return gLink; }
 

@@ -20,8 +20,9 @@
 #include "game/effect/effect_links.h"
 #include "game/graphics/bch_model.h"
 #include "game/graphics/model_animator.h"
-#include "game/graphics/model_instance.h"
+#include "game/graphics/model_instance2.h"
 #include "game/graphics/render_mgr.h"
+#include "game/player/flat_link.h"
 #include "game/player/link_models.h"
 #include "game/player/player.h"
 #include "game/player/player_model.h"
@@ -1073,7 +1074,7 @@ public:
         const uint32_t v = w.retWord("remade");
         std::memcpy(at->m00, &v, 4);
     }
-    PointTriples* call2C1658(PlayerPart604::Matrix1F0* o) override {
+    PointTriples* call2C1658(display::ModelInstance2* o) override {
         w.tag("call2C1658", S{w.name(o)});
         return static_cast<PointTriples*>(w.retPtr("call2C1658"));
     }
@@ -1183,9 +1184,9 @@ void addMachine(World& w, MachineHost& host) {
     w.types["Vec3"] = plain<Vec3f>({LINK_FIELD(Vec3f, "x", 'f', v[0]), LINK_FIELD(Vec3f, "y", 'f', v[1]), LINK_FIELD(Vec3f, "z", 'f', v[2])});
     w.types["P604"] = raw<PlayerPart604>({LINK_FIELD(PlayerPart604, "m28", 'p', m28), LINK_FIELD(PlayerPart604, "m166", 'b', m166), LINK_FIELD(PlayerPart604, "m52C", 'b', m52C), LINK_FIELD(PlayerPart604, "m52A", 'b', m52A),
                                         LINK_FIELD(PlayerPart604, "m168", 'b', m168), LINK_FIELD(PlayerPart604, "m16B", 'b', m16B),
-                                        LINK_FIELD(PlayerPart604, "m324", 'b', m324), LINK_FIELD(PlayerPart604, "m170", 'f', m170[0]),
+                                        LINK_FIELD(PlayerPart604, "m324", 'b', ground.flags), LINK_FIELD(PlayerPart604, "m170", 'f', m170[0]),
                                         LINK_FIELD(PlayerPart604, "m174", 'f', m170[1]), LINK_FIELD(PlayerPart604, "m178", 'f', m170[2]),
-                                        LINK_FIELD(PlayerPart604, "m328", 'u', m328), LINK_FIELD(PlayerPart604, "m33C", 'b', m33C),
+                                        LINK_FIELD(PlayerPart604, "m328", 'u', ground.m04), LINK_FIELD(PlayerPart604, "m33C", 'b', ground.kind),
                                         LINK_FIELD(PlayerPart604, "m4B8", 'b', m4B8), LINK_FIELD(PlayerPart604, "m4F4", 'f', m4F4),
                                         LINK_FIELD(PlayerPart604, "m4F8", 'u', m4F8), LINK_FIELD(PlayerPart604, "m510", 'f', m510[0]),
                                         LINK_FIELD(PlayerPart604, "m514", 'f', m510[1]), LINK_FIELD(PlayerPart604, "m518", 'f', m510[2]),
@@ -1202,15 +1203,15 @@ void addMachine(World& w, MachineHost& host) {
     w.types["O70BB80"] = plain<Object70BB80>({LINK_FIELD(Object70BB80, "m1C", 'p', m1C)});
     w.types["BB80c"] = plain<Object70BB80Part1C>({LINK_FIELD(Object70BB80Part1C, "mC", 'p', mC)});
     w.types["BB80cc"] = plain<Object70BB80Part1CC>({LINK_FIELD(Object70BB80Part1CC, "m4", 'u', m4)});
-    w.types["P604_28"] = plain<PlayerPart604::Part28>({LINK_FIELD(PlayerPart604::Part28, "m8", 'p', more)});
+    w.types["P604_28"] = raw<FlatLink>({LINK_FIELD(FlatLink, "m8", 'p', painting)});
     {
         std::vector<link_harness::Field> f;
         static const char* const kNames[12] = {"a0", "a1", "a2", "a3", "a4", "a5", "a6", "a7", "a8", "a9", "aA", "aB"};
         for (int i = 0; i < 12; ++i)
             f.push_back(link_harness::Field{kNames[i], 'f', [i](void* o) -> void* {
-                return &static_cast<PlayerPart604::Matrix1F0*>(o)->m1F0[i];
+                return &static_cast<display::ModelInstance2*>(o)->matrix1F0[i];
             }});
-        w.types["P604_28_8"] = plain<PlayerPart604::Matrix1F0>(f);
+        w.types["P604_28_8"] = raw<display::ModelInstance2>(f);
     }
     w.types["Pts"] = plain<PointTriples>({LINK_FIELD(PointTriples, "count", 'u', count), LINK_FIELD(PointTriples, "list", 'p', list)});
     {

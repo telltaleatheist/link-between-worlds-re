@@ -10,7 +10,11 @@
 
 namespace albw {
 class LinkModel;
-}
+namespace display {
+class ModelAnimator;
+class ModelInstance;
+}  // namespace display
+}  // namespace albw
 
 namespace objtest {
 
@@ -20,6 +24,9 @@ constexpr uint32_t kLinkMachine = 0x203F0800, kLinkEffects = 0x203F0B00;
 // The one made last, and all there is of it.
 albw::LinkModel* linkBody();
 void linkBodyState(std::string& answer, std::string& blocks, std::vector<const sead::Heap*>& heaps);
+// An instance as `link`, or something of Link's, has it, with its joints, bits and materials' states; an animator whole. "-" for none.
+std::string instanceText(const albw::LinkModel& link, const albw::display::ModelInstance* instance);
+std::string animatorText(const albw::display::ModelAnimator* animator);
 // Link's drawn model, every byte of it.
 void linkModelImage(BlockImage& image, const albw::LinkModel& model);
 

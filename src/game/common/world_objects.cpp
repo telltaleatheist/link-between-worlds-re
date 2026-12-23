@@ -764,7 +764,7 @@ void Object0070FB60::tellCamera(CameraSubject& out) {
         out.way = p->m5FC->m2C + 59652324u;   // the word at 0x00710DBC, set at start-up: 5 degrees
     if (!p->m604)
         originalFaults(0x0052E9A8, "the Player with no part at +0x604");
-    out.m1E = uint16_t(p->m604->m328);
+    out.m1E = uint16_t(p->m604->ground.m04);
     out.m20 = &p->m5AC;
     out.m24 = p->m604->m5C;
     out.floor = Object0070C8E0::roomFloor(Object0070C8E0::sInstance);
@@ -774,7 +774,7 @@ void Object0070FB60::tellCamera(CameraSubject& out) {
         out.m10[i] = object->m18->m4E4[i];
     out.m2C = kind == 0x67;
     out.m1C = p->m3DC[0] == 0.0f && p->m3DC[2] == 0.0f ? 1 : 0;
-    if (p->m604->m324 & 8)
+    if (p->m604->ground.flags & 8)
         out.m1C |= 2;
     if (!p->m618)   // 0x00546244
         originalFaults(0x00546244, "the Player with no part at +0x618");

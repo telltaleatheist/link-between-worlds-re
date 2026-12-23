@@ -431,7 +431,7 @@ void StateMachine::updateCE() {
     if (!player->m5AC.flat() && host.object70B728()->m44 == nullptr && m7C == 0) {
         const uint8_t kind = stateRow(current, 0x00290538).kind;
         if (kind != 8 && kind != 0x11 && kind != 0x12 && host.call52EE58(player) == 0 &&
-            !((m1C->m328 & 0x80) != 0 && m1C->m33C == 0xC)) {
+            !((m1C->ground.m04 & 0x80) != 0 && m1C->ground.kind == 0xC)) {
             bool on = true;
             if (host.call552FC0(m1C) == 0) {
                 if ((stateFlags(previous, 0x00290598) & 2) != 0 && frames <= 2)
@@ -630,7 +630,7 @@ void StateMachine::update(HitReceiver* hits, uint32_t flag) {
         default: break;
         }
     deepWater:
-        if ((m1C->m328 & 0x80) != 0 && m1C->m33C == 0xC) {   // DamageSwimF, B
+        if ((m1C->ground.m04 & 0x80) != 0 && m1C->ground.kind == 0xC) {   // DamageSwimF, B
             force = force * 0.25f;
             to = behind ? 0x1E : 0x1D;
         }

@@ -476,7 +476,7 @@ public:
     // Kind 14's fissure (UraOmoteIn and UraOmoteOut).
     virtual void call1FE4C0(PlayerContacts* object) = 0;                                     // 0x001FE4C0
     virtual void call1E45E0(WallWay* at) = 0;                                           // 0x001E45E0 (the Player's +0x5AC)
-    virtual PointTriples* call2C1658(PlayerPart604::Matrix1F0* object) = 0;                 // 0x002C1658
+    virtual PointTriples* call2C1658(display::ModelInstance2* painting) = 0;                // 0x002C1658
     virtual Object70BB80* object70BB80() = 0;                                           // [0x0070BB80]
     virtual void call27033C(Object70BB80* object, const sead::SafeString& name, int32_t a, int32_t b) = 0;   // 0x0027033C
     virtual void call270784(Object70BB80* object, int32_t frames) = 0;                  // 0x00270784

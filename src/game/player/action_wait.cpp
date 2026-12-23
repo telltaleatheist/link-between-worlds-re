@@ -211,7 +211,7 @@ void WaitAction::frame(int16_t state, uint32_t flag) {
         }
         if (host.call2D5A38(this) != 0)
             break;
-        if ((m50->m328 & 2) != 0 && m50->m33C == 9) {
+        if ((m50->ground.m04 & 2) != 0 && m50->ground.kind == 9) {
             const float length = std::sqrt(albw_vfp_mla(albw_vfp_mla(m34[0] * m34[0], m34[1], m34[1]), m34[2], m34[2]));
             if (albw_f32_bits_s(length) >= 0x3D8F5C29) {   // 0.07, as a signed word
                 requestState(*this, 0xA);
@@ -343,7 +343,7 @@ void WaitAction::frame(int16_t state, uint32_t flag) {
     case 10:    // IceStagger
         if (albw_fcmp_gt(m48->m24, 0.0f)) {
             requestState(*this, 1);
-        } else if ((m50->m328 & 2) == 0 || m50->m33C != 9) {
+        } else if ((m50->ground.m04 & 2) == 0 || m50->ground.kind != 9) {
             requestState(*this, 0);
         } else if (host.call53EDBC(&model->upper) == 0) {
             host.call4E9BEC(host.object711F50(), sead::SafeString("SE_PL_SLIDE"), 0);
@@ -702,7 +702,7 @@ float steer(StateAction& a, float scale) {
         *a.angle = way;
     else
         chase_integer(*a.angle, int32_t(way),
-                      (a.m50->m328 & 2) != 0 && a.m50->m33C == 9 ? 0.09f : 0.25f);
+                      (a.m50->ground.m04 & 2) != 0 && a.m50->ground.kind == 9 ? 0.09f : 0.25f);
     const float base = host.call2900EC(a.machine, notOne ? 1 : 0);
     float extra = 0.0f;
     if (albw_f32_bits_s(base) <= 0x3DBEAB36) {   // 0.0931, as a signed word

@@ -86,6 +86,10 @@ public:
     // commands set 0x85 and 0x82.
     void init(BchModel* model, BchStateSet* states, BchSkeleton* skeleton, const ModelInstanceArg& arg) override;
 
+    // Inlined where Link's painting is made: the size of its first texture, in the file (so for every instance of the model), as the
+    // GPU takes it (0x82). FIX (A): with no such command the original writes at address 0, a fault at `faultAt`.
+    void giveTextureSize(uint32_t size, uint32_t faultAt);
+
     ThreeArrays<uint8_t*>* arrays = nullptr;   // +0x178: the first pass's three arrays, 0x5A each
     InstancePass passes[2];                    // +0x17C
     uint32_t m1CC = 0;                         // +0x1CC

@@ -13,13 +13,14 @@
 #include "game/graphics/asset_singleton.h"
 #include "game/graphics/calc_parts.h"
 #include "game/graphics/light_ctrl.h"
-#include "game/graphics/model_instance.h"
+#include "game/graphics/model_instance2.h"
 #include "game/graphics/render_singleton.h"
 #include "game/sead/heap.h"
 #include "game/sead/resource_mgr.h"
 #include "game/sead/safe_string.h"
 #include "game/player/player.h"
 #include "game/player/effect_slots.h"
+#include "game/player/flat_link.h"
 #include "game/player/player_model.h"
 
 namespace albw {
@@ -122,11 +123,11 @@ void Object0070FB60::setLights(const Object0070FB60* link, uint32_t set0, uint32
     number(player->model->instance, set0);   // 0x004CE7F4
     if (!player->m604)
         originalFaults(0x001DD0F4, "Link told of the lights with nothing at +0x604: read through null");
-    const player::PlayerPart604::Part28* const held = player->m604->m28;
-    if (!held)
+    const player::FlatLink* const flat = player->m604->m28;
+    if (!flat)
         originalFaults(0x001DD0F8, "Link told of the lights with nothing at +0x604's +0x28: read through null");
-    number(held->m08, set3);
-    held->m08->setMeshes07(own);   // 0x004D012C
+    number(flat->painting, set3);
+    flat->painting->setMeshes07(own);   // 0x004D012C
     for (const player::EffectSlot* const slot : player->m630)
         if (slot && slot->set)
             number(slot->set, set0);   // 0x002D4194

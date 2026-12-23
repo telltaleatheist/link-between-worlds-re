@@ -239,7 +239,7 @@ void BoomerangAction::frame(int16_t state, uint32_t) {
     if (state == 0x4A) {   // BoomerangWait
         if (host.call2D55E8(this) != 0)
             return;
-        if ((m50->m324 & 1) == 0 && (m50->m324 & 8) == 0 && m50->m168 == 0) {
+        if ((m50->ground.flags & 1) == 0 && (m50->ground.flags & 8) == 0 && m50->m168 == 0) {
             requestState(*this, 0);
             return;
         }

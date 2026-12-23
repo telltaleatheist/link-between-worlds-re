@@ -2,8 +2,7 @@
 tests/objects/link_made_ops.cpp runs ours. He is made in course_read.py's 'jheap', after life_run.py's 'lvnew' and
 link_models_read.py's 'lm make'. One op, 'lk' and a verb; numbers are hex.
 
-  on               what is not ported answered from here on: 0x003441F0 with the block it is given, and a frame of his machine
-                   (0x002927A0); the game's input made up
+  on               a frame of his machine (0x002927A0) answered from here on, for what it calls is not ported; the game's input made up
   gone x           a pointer (GONE) null
   room n           a block taken from the heap so that n bytes are left for one block
   make             0x005182D0
@@ -30,6 +29,7 @@ import struct
 import arm_original
 import life_run
 import link_body_read
+import link_move_read
 import stage_read
 
 OPS = ('lk',)
@@ -37,7 +37,7 @@ AT = arm_original.HEAP + 0x3B2000   # past hit_run.py's
 ENTRY, ACTOR, BUTTON, PAD = AT, AT + 0x400, AT + 0x800, AT + 0x900
 PLAYER_KIND, VTABLE, SIZE = 32, 0x006D1A88, 0x728
 LINKS, KNOWS, SOUND, EVENTS, SHAPES, INPUT = 0x00711010, 0x0070FB60, 0x00711F50, 0x0070B728, 0x0070BCD0, 0x007124F0
-WALL, STEP, ERASE, EMPTY_ENTRY, PLACE_OF = 0x003441F0, 0x002927A0, 0x0010F1F8, 0x002DFF7C, 0x00540AF8
+STEP, ERASE, EMPTY_ENTRY, PLACE_OF = 0x002927A0, 0x0010F1F8, 0x002DFF7C, 0x00540AF8
 MAKE, MAKER, LEAVE, KNOW, SET_BUTTON, SHADOW, ROW, GIVE_SIZE, SET_KIND = (0x005182D0, 0x0060456C, 0x00518488, 0x003614CC, 0x002D4404,
                                                                          0x0015137C, 0x0054D8B0, 0x00151358, 0x002C3524)
 # His parts: where he has each, its size, and what of it is no address of a block: (offset, what it is made)
@@ -54,9 +54,7 @@ class LinkMadeOps:
         self.orig, self.log = orig, None
         self.player = self.shadow = 0
         life_run.SIZES[VTABLE] = SIZE
-        hook = lambda at, run: orig.hooks.append(orig.uc.hook_add(self._code(), run, None, at, at))
-        for at in (WALL, STEP):
-            hook(at, self._answer)
+        orig.hooks.append(orig.uc.hook_add(self._code(), self._answer, None, STEP, STEP))
         orig.life.more.append(self._pieces)
 
     @staticmethod
@@ -66,14 +64,11 @@ class LinkMadeOps:
 
     def _answer(self, uc, pc, size, user):
         o = self.orig
-        if self.log is None:   # reached some other way (the title's world): not ported
-            return o._not_ported(uc, pc, size, user) if pc == WALL else None
+        if self.log is None:
+            return
         r = [o.reg(i) for i in range(3)]
-        if pc == STEP:
-            slot = o.u32(r[0] + 0x48)
-            self.log.append('%x,%x,%x,%x,%x' % (pc, *r, struct.unpack('<H', o.o.read(slot + 4, 2))[0]))
-        else:
-            self.log.append('%x,%x' % (pc, r[0]) + (',%x' % r[1] if pc == WALL else ''))
+        slot = o.u32(r[0] + 0x48)
+        self.log.append('%x,%x,%x,%x,%x' % (pc, *r, struct.unpack('<H', o.o.read(slot + 4, 2))[0]))
         uc.reg_write(o.A.UC_ARM_REG_PC, uc.reg_read(o.A.UC_ARM_REG_LR))
 
     # --- what is compared ---
@@ -91,6 +86,9 @@ class LinkMadeOps:
             if off == 0x5FC:
                 w(b, 0x14, u(INPUT) != 0 and u(part + 0x14) == u(INPUT) + 0x340)
             pieces.append((part, bytes(b)))
+        if u(at + 0x604) and u(u(at + 0x604) + 0x28):
+            flat = u(u(at + 0x604) + 0x28)
+            pieces.append((flat, bytes(read(flat, link_move_read.FLAT_SIZE))))
         machine = u(at + 0x614)
         if machine:
             if u(machine + 0x48):

@@ -273,6 +273,12 @@ void ModelInstance2::init(BchModel* m, BchStateSet* st, BchSkeleton* sk, const M
     }
 }
 
+void ModelInstance2::giveTextureSize(uint32_t size, uint32_t faultAt) {
+    if (!texSize.file)
+        originalFaults(faultAt, "a texture whose commands give no size: written through null");
+    albw_ctr::putLe32(const_cast<uint8_t*>(bchBytes(*texSize.file, texSize.at, 4, faultAt)), size);
+}
+
 // 0x004CE804. FIX (A): a material with no parameters is read by the original through null (docs/fixes.md).
 void ModelInstance::setStateNumber(uint32_t number, int32_t zero, int32_t force) {
     if (uint32_t(m15C) == number && force == 0)

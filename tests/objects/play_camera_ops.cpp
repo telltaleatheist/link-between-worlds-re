@@ -545,10 +545,10 @@ void link(const std::vector<std::string>& w) {
     }
     renew(gLink);
     gPlayer.renew();
-    gPart18 = {};
+    renew(gPart18);
     gPart28 = {};
     gPart5FC.clear();
-    gPart604 = {};
+    renew(gPart604);
     gPart614.renew();
     gPart618.clear();
     Link::sInstance = &gLink;
@@ -561,8 +561,8 @@ void link(const std::vector<std::string>& w) {
     gPlayer->m618 = &gPart618.get();
     std::map<std::string, Setter> fields = {
         {"flat", into(gPart28.m04)}, {"fx", into(gPart28.m08[0])}, {"fz", into(gPart28.m08[2])}, {"own", into(gPlayer->m5AC.m04)},
-        {"p24", into(gPart5FC->m24)}, {"p2c", into(gPart5FC->m2C)}, {"t5c", into(gPart604.m5C)}, {"t324", into(gPart604.m324)},
-        {"t328", into(gPart604.m328)}, {"kind", into(gPart614->current)}, {"z2c", into(gPart618->m2C)}, {"px", into(gPart618->place[0])},
+        {"p24", into(gPart5FC->m24)}, {"p2c", into(gPart5FC->m2C)}, {"t5c", into(gPart604.m5C)}, {"t324", into(gPart604.ground.flags)},
+        {"t328", into(gPart604.ground.m04)}, {"kind", into(gPart614->current)}, {"z2c", into(gPart618->m2C)}, {"px", into(gPart618->place[0])},
         {"py", into(gPart618->place[1])}, {"pz", into(gPart618->place[2])}, {"a3dc", into(gPlayer->m3DC[0])}, {"a3e4", into(gPlayer->m3DC[2])},
         {"way", into(gPlayer->m3E8)}, {"v0", into(gPart18.m4E4[0])}, {"v1", into(gPart18.m4E4[1])}, {"v2", into(gPart18.m4E4[2])}};
     for (const std::string& field : w) {

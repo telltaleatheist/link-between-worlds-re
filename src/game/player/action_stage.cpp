@@ -15,6 +15,8 @@
 #include "game/engine/camera_math.h"
 #include "game/engine/mtx_math.h"
 #include "game/engine/vec_math.h"
+#include "game/graphics/model_instance2.h"
+#include "game/player/flat_link.h"
 #include "game/player/player_parts.h"
 #include "game/player/state_machine.h"
 
@@ -107,7 +109,7 @@ void raise(StateAction& a, float scale) {
     a.machine->host.call1DE378(a.player, at, *a.angle);
 }
 
-bool p604Busy(const PlayerPart604* g) { return (g->m324 & 1) != 0 || (g->m324 & 8) != 0 || g->m168 != 0; }
+bool p604Busy(const PlayerPart604* g) { return (g->ground.flags & 1) != 0 || (g->ground.flags & 8) != 0 || g->m168 != 0; }
 
 // The kind of actor the stairs and the fissure look for among the game's actors (the word at 0x006935FC).
 constexpr uint32_t kFoundKind = 0x167;
@@ -284,8 +286,8 @@ void turnPoints(PointTriples* t, const float* mtx) {
         }
 }
 
-// 0x001E97D8: the points 0x002C1658 answers for `object` turned half round about the +0x5F4's +0x54 through its +0x30.
-void turnHalfRound(StateMachineHost& host, const PlayerContacts* p, PlayerPart604::Matrix1F0* object) {
+// 0x001E97D8: the points 0x002C1658 answers for `painting` turned half round about the +0x5F4's +0x54 through its +0x30.
+void turnHalfRound(StateMachineHost& host, const PlayerContacts* p, display::ModelInstance2* painting) {
     float m[12] = {1.0f, 0.0f, 0.0f, -p->m30[0], 0.0f, 1.0f, 0.0f, -p->m30[1], 0.0f, 0.0f, 1.0f, -p->m30[2]};
     float q[4], r[12];
     quat_from_axis_angle(host.sinCos(), q, p->m54, kHalfTurn);
@@ -294,7 +296,7 @@ void turnHalfRound(StateMachineHost& host, const PlayerContacts* p, PlayerPart60
     m[3] = m[3] + p->m30[0];
     m[7] = m[7] + p->m30[1];
     m[11] = m[11] + p->m30[2];
-    PointTriples* t = host.call2C1658(object);
+    PointTriples* t = host.call2C1658(painting);
     if (t->count != 0)
         turnPoints(t, m);
 }
@@ -647,8 +649,7 @@ void StageAction::enter(const StateChange& change) {
         float at[3] = {place[0], place[1], place[2]};
         m50->m52A = 1;
         PlayerContacts* p = player->m5F4;
-        PlayerPart604::Part28* m28 = player->m604->m28;
-        turnHalfRound(host, p, m28->more);
+        turnHalfRound(host, p, player->m604->m28->painting);
         float v[3];
         vec3_scale(v, p->m3B4C, m40->m00[0] != 0 ? 5.0f : -5.0f);
         vec3_add(at, at, v);
@@ -671,7 +672,7 @@ void StageAction::enter(const StateChange& change) {
         vec3_add(t, t, along);
         float mtx[12];
         axesMatrix(mtx, x, p->m3B58, z, t);
-        host.call2D3110(m28, 1);
+        host.call2D3110(player->m604->m28, 1);
         m90->start(0, 0x28, mtx);
         m90->m38 = 1;
         host.call27033C(host.object70BB80(), sead::SafeString("Environment/PESlitFilter.bch"), 0, 1);
@@ -1098,16 +1099,16 @@ void StageAction::frame(int16_t state, uint32_t) {
                     mtx34_inverse(inverse, w);
                     mtx34_multiply(m, m, inverse);
                     mtx34_multiply(m, w, m);
-                    PlayerPart604::Part28* m28 = player->m604->m28;
-                    std::memcpy(m28->more->m1F0, m, sizeof m);   // 0x001151EC
+                    float(&turned)[12] = player->m604->m28->painting->matrix1F0;
+                    std::memcpy(turned, m, sizeof m);   // 0x001151EC
                     bool done = false;   // a played-out animation that does not loop
                     if (mB4 == 0)
                         done = albw_fcmp_lt(mA8, 0.0f) ? !albw_fcmp_hi(mA0, 0.0f) : albw_fcmp_eq(mA0, mAC) != 0;
                     if (done) {
-                        mtx34_identity(m28->more->m1F0);
+                        mtx34_identity(turned);
                         ending = true;
                     } else {
-                        std::memcpy(m28->more->m1F0, m, sizeof m);
+                        std::memcpy(turned, m, sizeof m);
                     }
                 }
             }

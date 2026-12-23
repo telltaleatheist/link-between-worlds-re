@@ -104,7 +104,7 @@ What is drawn as Link is made with him, by `0x0028C954` (`src/game/player/player
 - **six animations that choose what he wears** (+0x18 to +0x2C), below;
 - **two that move him** (+0x3C and +0x5C, `0x0028DD64`), each with all 176 motions. The upper body's leaves out the joints under `waist_jnt`, `skl_root` and `center`; the lower body's those under `stomach_jnt`.
   So his arms can do one thing while his legs do another. Both begin with motion 0;
-- **a picture of him drawn beforehand** (+0x30, `0x0030022C`): 128 by 128 pixels, seen from one unit away and looking at a place 0.89 above his feet. What shows it is not checked;
+- **a picture of him drawn beforehand** (+0x30, `0x0030022C`): 128 by 128 pixels, seen from one unit away and looking at a place 0.89 above his feet. It is what he is painted with on a wall: "The painting", below;
 - the numbers of ten of his joints and of two meshes, the sheath's and the bracelet's, found by their names;
 - the ways his head, his left hand and his left shoulder stood when they were last placed. His model asks for these joints as it places them (`0x003790A0`, docs/poses.md). The same code turns them by hand during some motions, and the chest (docs/link.md, "How Link moves").
 
@@ -123,6 +123,25 @@ then it is written into his materials once. What puts it there was read, not por
 All but the face are picked by `0x001DC9C8`, each time what is shown of him is decided (docs/link.md, "Put at his door"). That his +0x40C part's numbers are those items' is read from their places in it.
 
 What it uses of the animated models' code (docs/animations.md, "Making one play") has nothing of Link's in it.
+
+## The painting
+
+Link on a wall is a picture of him on a model that is only paint. `0x002D34B4` makes what it needs with how he stands and moves (`src/game/player/flat_link.*`, 0x104 bytes at that
+object's +0x28), so it is all there before he first goes into a wall:
+
+- **the painting** (+0x08), an instance of type 2 (docs/bch.md) of `World/Actor/FrescoBase.bch`, in the layer 0xEF. Its texture's size is written as 128 by 128 into the file itself, which has that size already. The
+  animation "nrmMap" (+0x0C) stands at its first frame;
+- **his bow on the wall** (+0x10), `World/PlayerItem/FlatLightBow.bch`, hidden, with the animations "FlatLightBow_ArrowShoot" and "FlatLightBow_linevibrate" (+0x14, +0x18) and the number of its arrow's mesh (+0x1C). The light's state number
+  (`0x00522DDC`) picks its materials' state;
+- **room for four bodies** (+0x28), each an instance with three animators and the numbers of some meshes and joints. They are empty: their files are read as a stage is made ready.
+
+**How the picture gets onto it** was read, not ported. `0x00341290` gives the flat Link the picture that his model has (+0x20, the 128 by 128 one of "His body"). `0x002D175C` reads the body for the level of item 0x1F
+(the names are at `0x00796078`), puts it and the bow in the picture's view, sets where the view looks, and writes the address of the picture's memory into the painting's texture. So what is drawn into the picture is
+that flat body and the bow, not the model of him that walks about. The triangles of the painting are written by the game (docs/discoveries.md, "FrescoBase").
+
+What `Link_model_sl` is for is not answered by this: nothing here uses it.
+
+**Test**: `link_move` (docs/link.md, "How he stands and moves").
 
 ## A new kind of place
 

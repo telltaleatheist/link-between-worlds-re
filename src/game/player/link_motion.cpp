@@ -236,7 +236,7 @@ int32_t LinkModel::standing(const player::StateMachine& machine) const {
         return kAppleBite;
     const player::Player& him = there(machine.player, 0x0053F7E8);
     const player::PlayerPart604& stands = there(him.m604, 0x0053F7EC);
-    if ((stands.m328 & 0x80) && stands.m33C == 0xC)
+    if ((stands.ground.m04 & 0x80) && stands.ground.kind == 0xC)
         return kSwimWait;
     if (player::StateMachine::carries(him, 0xB2))
         return kGrabWait;

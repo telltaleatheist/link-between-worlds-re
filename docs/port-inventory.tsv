@@ -8739,7 +8739,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002D3110	132	hack	src/work8/sol1/002D3110.c	player	sandwich-wide: 22 unlabelled between 002D1C78 and 002D3CD4				casts		
 002D3194	660	unmatched		player	sandwich-wide: 22 unlabelled between 002D1C78 and 002D3CD4						
 002D3428	140	honest	src/work7/ds3/func_002D3428.cpp	player	sandwich-wide: 22 unlabelled between 002D1C78 and 002D3CD4				layout		
-002D34B4	1620	unmatched		player	sandwich-wide: 22 unlabelled between 002D1C78 and 002D3CD4						
+002D34B4	1620	unmatched		player	sandwich-wide: 22 unlabelled between 002D1C78 and 002D3CD4	src/game/player/flat_link.cpp albw::player::FlatLink::FlatLink	link_move,link_made				
 002D3B08	32	honest	src/work7/gpt25/func_002D3B08.cpp	player	sandwich-wide: 22 unlabelled between 002D1C78 and 002D3CD4	src/game/common/float_leaves.cpp lower_value_by_300	hand_lower_value_2d3b08_2d3c54		free		
 002D3B28	44	honest	src/work7/gpt25/best/func_002D3B28.cpp	player	sandwich-wide: 22 unlabelled between 002D1C78 and 002D3CD4	src/work7/gpt25/best/func_002D3B28.cpp (upstream source, built natively)	upstream_player_2		free		
 002D3B54	32	honest	src/work7/gpt25/func_002D3B54.cpp	player	sandwich-wide: 22 unlabelled between 002D1C78 and 002D3CD4	src/game/common/float_leaves.cpp lower_value_by_150	hand_lower_value_2d3b08_2d3c54		free		
@@ -10293,11 +10293,11 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0033FA28	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_9		free		
 0033FA2C	2168	unmatched		unknown	no evidence						
 003402A4	4	honest	src/work4/agent1/func_001E2800.cpp	unknown	no evidence				free		
-003402A8	456	unmatched		unknown	no evidence						
+003402A8	456	unmatched		unknown	no evidence	src/game/player/player_move.cpp albw::player::PlayerPart604::forget	link_move,link_made				
 00340470	360	unmatched		unknown	no evidence						
 003405D8	224	unmatched		unknown	no evidence						
 003406B8	76	honest	src/work8/lead/matched_1020/003406B8.cpp	unknown	no evidence	src/work8/lead/matched_1020/003406B8.cpp (upstream source, built natively)	upstream_unknown_9		free		
-00340704	416	unmatched		unknown	no evidence						
+00340704	416	unmatched		unknown	no evidence	src/game/player/player_move.cpp albw::player::PlayerPart604::enter	link_move				
 003408A4	16	honest	src/work7/gpt18/func_003408A4.cpp	unknown	no evidence	src/work7/gpt18/func_003408A4.cpp (upstream source, built natively)	upstream_unknown_9		free		
 003408B4	200	unmatched		unknown	no evidence						
 0034097C	2180	unmatched		unknown	no evidence						
@@ -10306,13 +10306,13 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0034122C	20	honest	src/work8/opus_tiny/f34122C.cpp	unknown	no evidence	src/work8/opus_tiny/f34122C.cpp (upstream source, built natively)	upstream_unknown_9		free		
 00341240	80	honest	src/work8/lead/matched_1020/00341240.cpp	unknown	no evidence				layout		
 00341290	152	unmatched		unknown	no evidence						
-00341328	180	unmatched		unknown	no evidence						
+00341328	180	unmatched		unknown	no evidence	src/game/player/player_move.cpp albw::player::PlayerPart604::still	link_move,link_made				
 003413DC	8	honest	src/work5/templater/gen/func_003413DC.cpp	unknown	no evidence				layout		003413E4
 003413E4	116	unmatched		unknown	no evidence						
 00341458	888	unmatched		unknown	no evidence						
-003417D0	8	honest	src/work4/agent2/b5/func_001E536C.cpp	unknown	no evidence				free		
+003417D0	8	honest	src/work4/agent2/b5/func_001E536C.cpp	unknown	no evidence	src/game/player/player_move.cpp albw::player::PlayerPart604::asked3417D0	link_move		free		
 003417D8	224	honest	src/work8/lead/matched_1020/003417D8_replace_pragma1126.c	unknown	no evidence				casts		
-003418B8	40	honest	src/work7/gpt18/func_003418B8.cpp	unknown	no evidence	src/work7/gpt18/func_003418B8.cpp (upstream source, built natively)	upstream_unknown_9		free		
+003418B8	40	honest	src/work7/gpt18/func_003418B8.cpp	unknown	no evidence	src/game/player/player_move.cpp albw::player::PlayerPart604::asked3418B8	link_move		free		
 003418E0	340	unmatched		unknown	no evidence						
 00341A34	508	unmatched		unknown	no evidence						
 00341C30	248	unmatched		unknown	no evidence						
@@ -10320,13 +10320,13 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003425C4	288	unmatched		unknown	no evidence						
 003426E4	128	honest	src/work8/lead/matched_1020/003426E4_replace_pragma1126.c	unknown	no evidence				casts		
 00342764	60	honest	src/work8/lead/matched_1020/00342764_replace_pragma1126.c	unknown	no evidence				casts		
-003427A0	80	honest	src/work8/sol1/003427A0.cpp	unknown	no evidence	src/work8/sol1/003427A0.cpp (upstream source, built natively)	upstream_unknown_9		free		
+003427A0	80	honest	src/work8/sol1/003427A0.cpp	unknown	no evidence	src/game/player/player_move.cpp albw::player::PlayerPart604::asked3427A0	link_move		free		
 003427F0	8	honest	src/work8/lead/matched_1020/003427F0.cpp	unknown	no evidence				layout		003427F8
 003427F8	1068	unmatched		unknown	no evidence						
 00342C24	5556	unmatched		unknown	no evidence						
-003441D8	24	honest	src/work8/opus_tiny/f3441D8.cpp	unknown	no evidence				free		
-003441F0	1216	unmatched		unknown	no evidence						
-003446B0	4	honest	src/work8/audit_reloc/fix/src/003446B0.cpp	unknown	no evidence				free		
+003441D8	24	honest	src/work8/opus_tiny/f3441D8.cpp	unknown	no evidence	src/game/player/player.h albw::player::PlayerPart604::Place	link_move,link_made		free		
+003441F0	1216	unmatched		unknown	no evidence	src/game/player/player_move.cpp albw::player::PlayerPart604::PlayerPart604	link_move,link_made,title_stops				
+003446B0	4	honest	src/work8/audit_reloc/fix/src/003446B0.cpp	unknown	no evidence	src/game/player/player.h albw::player::PlayerPart604::~PlayerPart604	link_move		free		
 003446B4	384	honest	src/work8/lead/matched_1020/003446B4_replace_pragma1126.c	unknown	no evidence				free		
 00344834	4500	honest	src/work8/opus4/00344834.c	unknown	no evidence				layout		
 003459C8	652	unmatched		player	callers: all 2 callers are player	src/game/player/link_models.cpp albw::LinkModels::readStageMotions	link_stage_motions				
@@ -11357,7 +11357,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0038AA68	140	unmatched		game-ui	vtable: 22 labelled in its table(s) agree	src/game/common/heart_row.cpp albw::HeartRow::hide	play_screen_row				
 0038AAF4	716	unmatched		game-ui	callers: all 2 callers are game-ui	src/game/common/heart_row.cpp albw::HeartRow::HeartRow	play_screen_make				
 0038ADC0	340	unmatched		unknown	no evidence						
-0038AF14	72	honest	src/work8/game_re2/float/barrier/pass/dehacked/0038AF14.cpp	unknown	no evidence				layout		
+0038AF14	72	honest	src/work8/game_re2/float/barrier/pass/dehacked/0038AF14.cpp	unknown	no evidence	src/game/player/player_move.cpp albw::player::PlayerPart604::Ground::clear	link_move,link_made		layout		
 0038AF5C	36	honest	src/work7/gpt26/func_0038AF5C.cpp	unknown	no evidence	src/work7/gpt26/func_0038AF5C.cpp (upstream source, built natively)	upstream_unknown_10		free		
 0038AF80	108	honest	src/work8/lead/matched_1020/0038AF80_replace_pragma1126.c	unknown	no evidence	src/game/player/effect_slots.cpp albw::player::EffectSlotFade::create	link_slots_fade		casts		
 0038AFEC	228	unmatched		unknown	no evidence	src/game/player/effect_slots.cpp albw::player::EffectSlotFade::update	link_slots_fade				

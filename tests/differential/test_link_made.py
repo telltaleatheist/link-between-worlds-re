@@ -21,17 +21,19 @@ HEAP = 'jheap c00000'
 LINKED = ['eheap 200000', 'ehold', 'emake 1 1', 'r70a']
 WORLD = ['rshw', NO_PROFILES] + LINKED + [HEAP, 'lnread', 'lnaudio yes', 'lnanswer'] + [
     'lvroom 5 107', 'lvmgr 1', 'womake events', 'lvnew 0', 'lvheaps c', 'lk on']
-READY = start() + DRAWN + FILES + ['lm on', 'lm make'] + WORLD
+# The lights' object, which his painting's bow takes a number from
+READY = start() + DRAWN + FILES + ['lm on', 'lm make', 'mbb18 3 5'] + WORLD
 
 
 # How much of the heap is left for him, 0x10 of it for the heap's own words, each just too few for one more, and where he then
-# stops for good, if he does: with no shadow (0x0054D914), or nothing in it to draw (0x00151364).
+# stops for good, if he does: with no shadow (0x0054D914), or nothing in it to draw (0x00151364), or
+# not all that his slit image's picture needs (0x00566B9C).
 ROOMS = [('him', 0x20, None), ('his sounds', 0x738, 0x54D914), ('+0x5F4', 0x764, 0x54D914), ('+0x5F8', 0x453C, 0x54D914),
-         ('+0x5FC', 0x4588, 0x54D914), ('his model', 0x45D0, 0x54D914), ('+0x604', 0xDC64, 0x54D914), ('+0x608', 0xE1B0, 0x54D914),
-         ('+0x610', 0xE794, 0x54D914), ('his machine', 0xE7C4, 0x54D914), ('its action', 0xE950, 0x54D914), ('its events', 0xEB2C, 0x54D914),
-         ('its third event', 0xED04, 0x54D914), ('its last event', 0x137B4, 0x54D914), ('+0x618', 0x13BE4, 0x54D914), ('+0x61C', 0x13C28, 0x54D914),
-         ('his shadow', 0x146F4, 0x54D914), ("the shadow's own", 0x14724, 0x151364), ('his first slot', 0x147F8, None), ('the arrow', 0x148C8, None),
-         ('his last slot', 0x14CE0, None)]
+         ('+0x5FC', 0x4588, 0x54D914), ('his model', 0x45D0, 0x54D914), ('+0x604', 0xDC64, 0x54D914), ('the flat Link', 0xE1B0, 0x54D914), ('+0x608', 0xFD98, 0x54D914),
+         ('+0x610', 0x1037C, 0x54D914), ('his machine', 0x103AC, 0x54D914), ('its action', 0x10538, 0x566B9C), ('its events', 0x10714, 0x54D914),
+         ('its third event', 0x108EC, 0x54D914), ('its last event', 0x1539C, 0x54D914), ('+0x618', 0x157CC, 0x54D914), ('+0x61C', 0x15810, 0x54D914),
+         ('his shadow', 0x162DC, 0x54D914), ("the shadow's own", 0x1630C, 0x151364), ('his first slot', 0x163E0, None), ('the arrow', 0x164B0, None),
+         ('his last slot', 0x168C8, None)]
 
 
 def f(*values):
@@ -56,7 +58,7 @@ def cases():
     case(['lk alone', 'lk alone', 'lk drop x'])
     for what, n, at in ROOMS:
         case(['lk knows', 'lk room %x' % n, 'lk alone'], at and 'fault@%x' % at)
-    case(['lk room 13c28', 'lk alone'], 'fault@3613fc')
+    case(['lk room 15810', 'lk alone'], 'fault@3613fc')
     # No room for his model, and for his slit image nothing it is a picture of
     case(['lk gone links', 'lk room 46c0', 'lk alone'], 'fault@1debec')
     case(['lk gone models', 'lk room 46c0', 'lk alone'], 'fault@2d4c78')

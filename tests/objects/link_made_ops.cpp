@@ -33,6 +33,7 @@
 #include "made_player.h"
 #include "link_body_ops.h"
 #include "link_events_ops.h"
+#include "link_move_ops.h"
 #include "sound_image.h"
 
 namespace objtest {
@@ -67,11 +68,7 @@ void floats(const Writer& w, uint32_t at, const float* from, uint32_t n) {
         w.f32(at + 4 * i, from[i]);
 }
 
-// What is not ported, answered: with the block it is given, and nothing written there.
-PlayerPart604* part604(void* block, Player* player) {
-    log("3441f0," + hex(a3(block)) + "," + hex(a3(player)));
-    return new (block) PlayerPart604;
-}
+// A frame of his machine, answered: what it calls is not ported.
 void step(StateMachine& machine, HitReceiver* hits) { log("2927a0," + hex(a3(&machine)) + "," + hex(a3(hits)) + ",1," + hex(uint16_t(machine.slot ? machine.action().request : 0))); }
 
 void items(const Writer& w, const PlayerItems& p, uint32_t player) {
@@ -166,7 +163,7 @@ void smallParts(BlockImage& img, const Player& p) {
         w.f32(0x34, o->m34);
     }
     if (p.m604)
-        cleared(img.block(p.m604), p.m604->k3dsSize);
+        linkMoveImage(img, *p.m604, p, {him, a3(p.m5F4), a3(p.m5FC)});
     if (const PlayerPart610* const o = p.m610) {
         const Writer w = cleared(img.block(o), o->k3dsSize);
         w.u32(0x00, 0x006E6DA8);
@@ -607,7 +604,7 @@ bool linkMadeOp(const std::string& text, std::string& answer, std::string& block
         gInput->random.init(0x12345678, 0x9ABCDEF0, 0x0FEDCBA9, 0x87654321);
         Object0070FB60::sInstance = nullptr;   // 'lvheaps' and the like give their own
         albw::gEffectLinkParts.joint = [](albw::display::ModelInstance& model, const sead::SafeString& name) { return model.joint(name); };   // the game's
-        gPlayerParts = {part604, step};
+        gPlayerParts = {step};
         static const bool shown = (alsoImage(more), true);
         (void)shown;
         return true;

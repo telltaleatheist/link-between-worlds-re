@@ -111,8 +111,8 @@ void give(const std::string& name, uint32_t v) {
     else if (name == "ready") h.player.m6BD = uint8_t(v);
     else if (name == "hearts") h.player.m598 = uint8_t(v);
     else if (name == "most") h.player.m599 = uint8_t(v);
-    else if (name == "water") h.stands.m328 = v;
-    else if (name == "deep") h.stands.m33C = uint8_t(v);
+    else if (name == "water") h.stands.ground.m04 = v;
+    else if (name == "deep") h.stands.ground.kind = uint8_t(v);
     else if (name == "state") h.machine.current = int16_t(v);
     else if (name == "now") h.other->current = int16_t(v);
     else if (name == "item") h.machine.m84 = uint8_t(v);

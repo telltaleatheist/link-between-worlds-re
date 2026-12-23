@@ -194,7 +194,7 @@ public:
     void call4A8304(void*, uint32_t) override { notJoined(0x004A8304); }
     void call150A84Name(void*, const sead::SafeString&, int32_t) override { notPorted(0x00150A84); }
     void call1FE4C0(PlayerContacts*) override { notJoined(0x001FE4C0); }
-    PointTriples*call2C1658(PlayerPart604::Matrix1F0*) override { notPorted(0x002C1658); }
+    PointTriples*call2C1658(display::ModelInstance2*) override { notPorted(0x002C1658); }
     Object70BB80*object70BB80() override { notJoined(0x0070BB80); }
     void call27033C(Object70BB80*, const sead::SafeString&, int32_t, int32_t) override { notJoined(0x0027033C); }
     void call270784(Object70BB80*, int32_t) override { notJoined(0x00270784); }
