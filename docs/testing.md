@@ -78,8 +78,13 @@ On the Mac, `MallocScribble=1` in a program's environment fills new memory with 
 `man malloc` says). A member nobody has set then reads as that pattern instead of the zeros a host often hands back, so
 a read of it shows: a crash at an address made of the pattern, or an answer that differs from the same input run without
 the setting. `MallocPreScribble=1` alone filled nothing in a small program's blocks on macOS with Darwin 25.3: set
-`MallocScribble=1`, with or without it. To run our side of a start-up test this way, give startup_cli the test's input
-(the header and ops `startup_run.run` sends) with and without the setting and compare what it prints and its exit code.
+`MallocScribble=1`, with or without it. On Linux, glibc's `MALLOC_PERTURB_` does the same, filling new memory with the
+complement of its value: 85 gives the Mac's 0xAA and 0x55.
+
+Every start-up run of our program is filled this way, both the test runner's (`startup_run.ours`) and the ledger's when
+it asks for answers (`tools/filled_memory.py` holds the environment), so a read of memory nobody set fails as an ordinary
+difference. To see whether a failure comes from it, give startup_cli the test's input (the header and ops
+`startup_run.run` sends) with and without the setting and compare what it prints and its exit code.
 
 An answer that differs has one of three causes, and the original's code for the place says which:
 

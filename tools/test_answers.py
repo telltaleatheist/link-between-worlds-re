@@ -42,6 +42,7 @@ except ImportError:
     fcntl = None
 
 import cxx_standard
+from filled_memory import FILLED
 import source_closure
 
 RUNNERS = {'startup': 'tests/objects/startup_run.py', 'leaf': 'tests/leaf/leaf_run.py'}
@@ -940,6 +941,8 @@ class Rule:
             env = {k: os.environ[k] for k in ('PATH', 'SYSTEMROOT', 'LANG', 'LC_ALL') if k in os.environ}
             env.update(counted_env(), HOME=d, TMPDIR=d, ALBW_WRITE_DIR=d, SDL_VIDEO_DRIVER='dummy', SDL_AUDIO_DRIVER='dummy')
             env.update({k: os.path.abspath(os.environ[k]) for k in ('ALBW_CODE_BIN', 'ALBW_DUMP') if os.environ.get(k)})
+            if kind == 'startup':   # as the runner runs it
+                env.update(FILLED)
             cmd = [exe] + ([env.get('ALBW_CODE_BIN') or str(self.root / 'code.bin')] if kind == 'leaf' else [])
             try:
                 with open(self.folder / name, 'rb') as f:

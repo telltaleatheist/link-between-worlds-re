@@ -52,6 +52,8 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, '..', 'differential'))
+sys.path.insert(0, os.path.join(HERE, '..', '..', 'tools'))
+from filled_memory import FILLED  # noqa: E402
 import arm_original  # noqa: E402
 import native  # noqa: E402
 import build_cache  # noqa: E402
@@ -2130,7 +2132,7 @@ def ours(exe, head, ops, what):
     likely hang too), naming the op it was in: the program prints an op's line as soon as it is done."""
     try:
         return subprocess.run([exe], input=head + ''.join(op + '\n' for op in ops), capture_output=True, text=True,
-                              timeout=OURS_SECS)
+                              env=dict(os.environ, **FILLED), timeout=OURS_SECS)
     except subprocess.TimeoutExpired as e:
         out = e.stdout or b''   # bytes, whatever text= says
         n = out.count(b'\n' if isinstance(out, bytes) else '\n')
