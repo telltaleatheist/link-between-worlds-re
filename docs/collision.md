@@ -11,7 +11,8 @@ these, but for the names of the lists and of the hits.
 - **One object asks everything**, the one at `0x00709D28`. It answers three questions: where does this **line** meet something, how far must this **ball** be moved out of what it touches, and **who is hit** by this shape.
 - **What asks**: 58 functions for a line, 18 and 21 for a ball, and 23, 4 and 1 for who is hit. Link, the enemies, the camera and what is thrown all go through these.
 - **What is left is 77,520 bytes in 111 functions, 14 stories.** After the first six a line finds walls, which is what Link's start at his door and the camera wait for; after nine, things walk and fall; after eleven, hits land.
-- **How Link looks flat on a wall is one function of 80,724 bytes** (`0x001EA96C`). It isn't in these stories: it needs a survey of its own.
+- **Where Link can go into a wall, and how he looks flat on it, is one function of 80,724 bytes** (`0x001EA96C`) with 17 helpers of its own, 182,316 bytes in all. It isn't in these stories: docs/link.md, "Link's own frame", has it.
+  It is asked at every step he stands or walks, not only when he is flat.
 
 ## The object at `0x00709D28`
 
@@ -106,7 +107,7 @@ A target's answer, `0x004EDD4C`: it is on, `0x00589DFC` says that this hit may t
 
 What the start makes ready is ported and compared: the 256 numbers at `0x00733E3C`, each its own; the memory at `0x00709C78`, 0x14858 bytes, with two sets of 256 things and 256 faces; and the triangles that stand for plain shapes (`0x00734884`): two for a plane, 1000 each way, and twelve for a box, which also stand for a turned box and a capsule. A ball, a point and the others have none, so `0x001E9E40` finds no wall on a ball.
 
-`0x001E9098` (from `0x00342C24`, Link's step) looks for the walls round him: faces of files by `0x001E98DC`, plain shapes by `0x001E9E40` with those triangles. `0x0043285C` makes one of the corners that lie together, starting from the 256 numbers. The rest of what uses that memory (`0x0015D6F4`, `0x001FF628`, `0x002F08B0`, `0x0033C524`) goes through `0x001EA96C`, which nobody has read.
+`0x001E9098` (from `0x00342C24`, Link's step) looks for the walls round him: faces of files by `0x001E98DC`, plain shapes by `0x001E9E40` with those triangles. `0x0043285C` makes one of the corners that lie together, starting from the 256 numbers. The rest of what uses that memory (`0x0015D6F4`, `0x001FF628`, `0x002F08B0`, `0x0033C524`) goes through `0x001EA96C` (docs/link.md, "Link's own frame").
 
 **A quirk**: those triangles are made once, with the smallest depth known at that moment. The start comes before any file is read, so theirs is the largest number there is (compared).
 
@@ -158,7 +159,7 @@ In the order the game reaches them. The points are for size and difficulty toget
 
 | what | bytes | why |
 |---|---|---|
-| `0x001EA96C` | 80,724 | makes what is drawn of someone flat, over corners; it needs its own survey. Its callers `0x0015D6F4`, `0x001FF628`, `0x002F08B0`, `0x0033C524` are the actors' |
+| `0x001EA96C` | 80,724 | looks for a wall to go into, at every step, and makes what is drawn of someone flat, over corners: docs/link.md, "Link's own frame", L7 and L10 to L15. Link's step `0x00342C24` calls it. Its other callers `0x0015D6F4`, `0x001FF628`, `0x002F08B0`, `0x0033C524` are the actors' |
 | the questions "what class is this" of the shapes (`0x005706BC` to `0x00570BF0`) | 1,512 | one line each in ours |
 | `0x00435610`, `0x00436700`, `0x0043672C` | 252 | stand among these and are not collision: a drawn model, and a list of names |
 | `0x00589A58`, `0x00589A74`, `0x00589EF8` to `0x00589FB4` | 564 | one or two lines each for certain actors; come with them |

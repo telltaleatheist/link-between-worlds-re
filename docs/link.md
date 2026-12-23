@@ -1,7 +1,8 @@
 # Link
 
 Link's code: the Player object (0x728 bytes, made by the factory 0x0060456C with the constructor 0x001DEA54) and what hangs off it. This page holds the harness
-that every Link story tests with, then the parts ported so far, and last how Link is made, put at his door and taken out, with what of it is open ("Making Link").
+that every Link story tests with, then the parts ported so far, how Link is made, put at his door and taken out, with what of it is open ("Making Link"), and last what he does at every step
+("Link's own frame").
 
 ## The harness
 
@@ -1477,7 +1478,7 @@ needs his place, way and speed, so H1 and H3; W13's line `0x004A8030` is needed 
 
 Not counted, as nothing under the three moments calls them, in a run or in the code:
 
-- **His frame** (`0x001DE420`) and what only it calls: how he walks (`0x003426E4`, `0x00342C24`), his items, his death. It is the next survey.
+- **His frame** (`0x001DE420`) and what only it calls: how he walks (`0x003426E4`, `0x00342C24`), his items, his death. See "Link's own frame".
 - **The states with no port** (kinds 1, 2, 6 to 9, 11, 15 to 17, 19, 22 to 24): a door could only reach them through the machine's tables, and none was.
 - **The parts' own ends**, which a scene's heap makes needless.
 
@@ -1723,3 +1724,332 @@ without a name and none in two. What a recorded function runs on into counts as 
 | H12 | 0051B20C | 20 | - | `0x00276ED4` |
 | H12 | 0052A378 | 192 | - | `0x00582178` |
 | H12 | 00582178 | 60 | - | `0x00467704` |
+
+## Link's own frame
+
+Written 2026-12-23, at bd2e0d71, as a survey: nothing in this section is ported unless it says so. It follows `0x001DE420`, which runs for Link at every step of the
+game, and shorter the four other calls of his own (`0x001DB544`, `0x001DD334`, `0x001DC804`, `0x001DC9C8`).
+
+"Seen" means it ran in the original's code under the test harness, with a Link the original made ("How it was measured"). "Read" means read in the code and never seen running.
+Sizes are bytes of the original's code. A function is **open** when no row of docs/ported.tsv has it. "Flat" is Link as a painting on a wall, "free" is any other time.
+
+### In short
+
+- **260,052 bytes in 205 functions are open or upstream's under his frame.** 182,316 of them, in 18 functions, look for walls and make the painting on them. 49,788, in 98 functions, stand in docs/collision.md, in
+  "Making Link" or with the effects and sounds. 676, in 10 small ones, are upstream's matched code. **What is Link's own is 27,272 bytes in 79 functions.**
+- **10,052 more, in 43 functions, are reached only through tables or from the other calls**: who listens to his balls, what his state machine asks as he stands and walks, and the way out of a room.
+- **The great wall function runs when he merely stands.** `0x001EA96C` (80,724 bytes) is called at every step on the ground, free or flat. With no wall near, 1,536 bytes of it run and it gives up. Near a wall it goes on.
+- **Nothing found uses that answer before he has the bracelet.** Whether it may wait until then is the one choice that decides how soon he walks ("The wall he can't enter yet").
+- **To walk around his house: 80,372 bytes** in the stories "Making Link" and docs/collision.md already have (55,812) and in five new ones (24,560). A sixth (3,600) keeps him from catching on corners.
+
+### What it does, in order
+
+Read from the machine code of `0x001DE420`, 1,336 bytes. S, W and F mark what was seen while he stood, walked and fell; "-" never ran, and "read" is a piece of the frame itself, not told apart in the run.
+
+| | what | function | bytes | seen | story |
+|---|---|---|---|---|---|
+| 1 | while +0x6BB is set only his state machine runs, and nothing below | `0x002927A0` | | - | ported |
+| 2 | his way (+0x3E8) is kept at +0x71C | | | read | L1 |
+| 3 | what he carries (+0x620) is let go of when the actor is gone or no longer carried | | | read | L1 |
+| 4 | the item asked for on each of three buttons is put there, but for some states (0x4D to 0x50, 0x52) | `0x00540048`, `0x002D4460` | 312 | SWF | L1 |
+| 5 | how far he is in the wall (+0x5B0) goes toward what is asked (+0x5A8), half a step at a time: two steps in or out | | | read | L1 |
+| 6 | the gauge fills, or is used while he is flat, with its warning sounds; empty, it throws him out of the wall | `0x002D3CD4`, `0x001DCE44` | 1,116 | SWF, - | L1 |
+| 7 | the stick: its way turned by the camera's, how hard, and what it was | `0x0031E324`, `0x0054D04C` | 628 | SWF | L1 |
+| 8 | his weight, up to a fastest fall | `0x003426E4` | 128 | SWF | L1 |
+| 9 | where he looks: ahead (+0x6BF clear), or at a place (+0x70C) with his head turned to it | `0x001DD1D8`; `0x004D891C` | 348; 1,468 | SWF; - | L1; L6 |
+| 10 | **his state machine** ("Each frame, as ported") | `0x002927A0` | | SWF | ported; what it asks: L5 |
+| 11 | **his step** (below) | `0x00342C24` | 5,556 | SWF | L2 |
+| 12 | what can hit him | `0x00361C34` | | SWF | ported |
+| 13 | what of him is shown | `0x001DC9C8` | 920 | SWF | H8 |
+| 14 | the wall part's last place | `0x002D12F8` | 80 | SWF | L1 |
+| 15 | the low-hearts sound, `SE_S_HART_WARNING` | `0x00587B50` | 44 | - | L1 |
+| 16 | an effect named `Run` at his feet, kept or let go | `0x001DCF58` | 360 | SWF | L1; starting it: K7 |
+| 17 | whether an event has him; if one has just taken him his speed is 0, but for a few states of going down | `0x002904F8` | | SWF | ported |
+| 18 | five places set a flag in his machine (+0x7C or +0xCD) | | | read | L1 |
+
+**His step** (`0x00342C24`), in order:
+
+1. His speed goes toward the way the state asks for (part +0x604's +0x60). Two pushes are added. What carries him turns him.
+2. The place: speed and a push, laid along the slope he stands on; he slides down what is too steep. Below the world's bottom he falls (+0x4B8), and that is all.
+3. **The balls** (`0x00341D28`): one at his chest, one below it, then his main one from the last place to the new. It is tried up to three times more while there is a wall and no floor. All go through the collision's moved
+   ball, `0x004A7620` (C9): three times a step while he stands or walks.
+4. **Where he last stood well** (`0x0034097C`): if he is on good ground, eight lines round him move the place in from an edge. The newest place and four older ones, more than 1.5 apart, are kept (`0x00341A34`).
+   H11 takes him back to one of them.
+5. **Can he go into a wall here?** `0x0053F608` says whether to look, and `0x001EA96C` looks. It ran at every step on the ground, and not once while he fell.
+6. Slower by the ground: sand, water. **Round a corner** (`0x00341458`): when only one side of him is stopped he is moved past it.
+7. The ground is told to his model and things (`0x001DE0E8`), to the sound (`0x004EAA74`) and to his effects (`0x0035227C`); splashes (`0x001DDB70`); this step's requests are cleared.
+
+On stairs (states 0x63 to 0x66) and wherever a state says so, 3 to 5 are one line down to the floor instead (`0x004A8030`, `0x0038ADC0`).
+
+**The balls' listeners are reached through tables only**, so no count of calls shows them. They run whenever a ball or line meets something, and are his whole sense of the ground.
+`0x003427F8` (1,068) is told of every face or actor met: floor, slope, wall, water, burning ground, a hole. `0x003417D8` (224) takes the floor's height ahead; `0x00342764` (60) knows water only. The same goes for
+`0x005896AC` (C9), `0x00589A8C` (C6) and C7's two: **C7 is needed though no call to it shows**.
+
+### What runs when
+
+- **Standing free**: all of the table but 1 and what is marked "-"; steps 1 to 5 and 7 of his step. 216 functions, ported ones included.
+- **Walking**: the same, and `0x00341458`, `0x0053FC7C`, and seven more that his state machine asks for (`0x002D5350`, `0x002D57FC`, `0x0053EE40`, `0x002900EC`, `0x0028D7A4`, `0x0028F1FC`, `0x004EB78C`).
+- **Falling**: the state changes to 7. The wall isn't looked for, and a line round him is (`0x0052E454`, H9).
+- **Only near a wall** (read): the rest of `0x001EA96C` but its last part, which makes what is drawn. **Only at a corner** (read): the lines of `0x00341458`, `0x003405D8`.
+- **Only flat** (read): `0x003408B4`, `0x00341C30`, `0x001E44C4`, `0x002D3194`, `0x002D18BC`, `0x001E9098` (C13), the last part of `0x001EA96C`, and C14.
+- **Only with something to look at** (read): `0x004D891C`. **Only in a case**: letting go of what he carries, the empty gauge, the low hearts.
+- Hurt, dying, items in use and events are states: his frame does the same, and what differs is asked by the machine. Those states are not in this survey.
+
+### The wall he can't enter yet
+
+`0x001EA96C` writes how it went to the contacts' +0x3BAE: 0 none, 1 found, 2 kept. A search of all functions for reads of that byte finds seven: `0x00342C24` itself, `0x0052E620` (may he go in now?), `0x001E9098` (flat), and four
+other actors with contacts of their own. `0x0052E620` asks for save flag 0xFA first (`0x00537C3C`), and does not look at the byte while it is off. The bracelet's picture on Link's arm goes by the same flag
+(docs/link-models.md). So until he has it, the answer seems to change nothing. That was read, not tried.
+
+Three ways, for whoever plans it:
+
+1. **As the original**: L7, L10 to L15, C10 and C12 to C14 before he can stand by a wall. Nothing to explain, and 205,460 bytes later.
+2. **L7 now, and a loud stop where a wall is taken.** Right in the open and useless in a house.
+3. **Not looked for while flag 0xFA is off**, marked as ours, until L15 is in. He walks everywhere in the game's first part. It needs one more look first: who reads the other things it writes (+0x5AE to +0x5EC and part +0x604's
+   +0x58) through a kept pointer.
+
+Way 3 is what the list below supposes.
+
+### The other four calls
+
+| call | when | what | open under it |
+|---|---|---|---|
+| `0x001DB544` | he is told to go | in two kinds of place (7 and 0x25) his hearts are filled; the machine is told; the place is kept in it (`0x00293388`) | 148: L9 |
+| `0x001DD334` | he is told of the events | not while +0x6BB is set. `0x00290EA8` then does the first thing it finds waiting: a warp, going down, a walk in, another room, **a door or stairs he touched** (`0x005416A0`, which asks for the next stage), a talk (`0x0029218C`). With none, the state's own slot +0x18 is called | 3,336: L9 2,828, W19 508 |
+| `0x001DC804` | drawing | the ground and side told to his model and the 25 things: what `0x001DE0E8` does | 284: L9 64, L2 220 |
+| `0x001DC9C8` | also step 13 | what of him is shown | 4,360: all H8 |
+
+### The stories proposed
+
+In the order: standing, walking, walls, the rest. L3 and L4 can be written before L2. "+" in the functions' table marks what no direct call from his frame reaches.
+
+| story | bytes | fns | seen | what it is | for players | the test that tells | needs | for Sonnet |
+|---|---|---|---|---|---|---|---|---|
+| L1 | 5,000 | 18 | 4,716 | His frame, the stick, the gauge, his fall | he answers the stick; the purple gauge fills and warns; the low-hearts sound | `0x001DE420` with the machine, his step and H8 answered: every call in order with what it is given, for drawn sticks, gauges, hearts and flags | H8 and H9 for the whole; can be written with both as stops | yes |
+| L2 | 6,832 | 15 | 6,628 | His step | he goes where he looks, down slopes and slower in sand and water, with his splash | `0x00342C24` with the balls answered by hand: place, speed and every byte of +0x604, standing, walking, on slopes, in water, below the world | H3, L1; stops for L3, L4, L6 to L8 | no: 5,556 bytes of floats in one function |
+| L3 | 4,656 | 12 | 2,240 | The balls that hold him, and who listens to them | he stands on the floor, stops at walls, falls off edges | `0x00341D28` on the player's stages with drawn moves; the listeners alone with drawn faces and actors of each kind | C2 to C9, H3 | the listeners yes; `0x00341D28` with a careful review |
+| L4 | 3,364 | 6 | 2,492 | Where he last stood well | after a fall he comes back to a sensible place | `0x0034097C` in a made-up room with a floor, an edge and a pit: the five kept places compared | L3, C6; `0x003418E0` of H11 | no |
+| L5 | 4,708 | 27 | 3,736 | What his machine asks as he stands and walks | he turns, starts, stops, and his feet are heard | kind 0's own test with these no longer answered | C11 for `0x004A9640`, H9 for `0x005467C0`; ALBW-457 joins it | yes |
+| L6 | 3,600 | 16 | 912 | Slipping round a corner, turning his head, and the ground told to the sound | he doesn't catch on corners; he looks at people; steps sound like the ground | `0x00341458` at a made-up corner; `0x001DD1D8` with drawn places to look at; the sound's command compared | L2, C6 | yes |
+| L7 | 3,600 of 80,724 | part of 1 | 1,536 | Looking for a wall to slip into, and finding none: the start of `0x001EA96C`, `0x001EA96C` to `0x001EB72C`, and its end from `0x001FE470` | nothing to see | the same calls with no face near, and with faces that are turned down; a loud stop where a wall is taken | C10, C12, `0x004AAF44` of C13 | no |
+| L8 | 6,124 | 20 | 0 | Link as a painting: his step on the wall and what is drawn of him | he walks along walls, blinks and stretches | the flat ways of `0x00342C24` on a hand-made wall; `0x002D3194` for each number of motion | L2, H3, H8, C13 | no |
+| L9 | 3,040 | 8 | 0 | The other four calls: told to go, the way out, his draw | a door, stairs or a hole take him where they lead | `0x00290EA8` with each thing it can find in the machine | H5, W19; not needed until he leaves the house | yes |
+| L10 | 7,596 | 8 | 0 | The small ones the walls share | nothing alone | each alone, on faces of the player's files | C13 | no |
+| L11 | 11,536 | 2 | 0 | The sides of a face, left and right: one body written once for both | the painting bends round a side | both on the same faces, mirrored | L10 | no |
+| L12 | 16,124 | 2 | 0 | A face joined to the next, left and right: `0x0064CB28`, `0x0064E9F4` | the same | the same | L10, L11 | no |
+| L13 | 5,040 | 3 | 0 | What is drawn of it: `0x00570D00` and two small ones | the painting is seen on the wall | the triangles compared | C14 | no |
+| L14 | 61,296 | 2 | 0 | Round the corner, left and right: `0x0063AEA8`, `0x0064268C`. **Four stories**: 30,692 bytes of reading, cut into four | he goes round corners | each piece with what comes before it done | L10 to L12 | no |
+| L15 | 77,124 | rest of 1 | 0 | The rest of `0x001EA96C`. **Ten stories** of about 7.7 KB | he can go into a wall | from the start of L7 to each cut, at walls of the player's stages | L7, L10 to L14, C14 | no |
+| **all** | | **219,640** | **140** | | | | | |
+
+- **"Seen" counts a function whole** once any of it ran, but for L7. Of `0x00342C24` 2,472 of the 5,556 bytes ran.
+- **209,588 bytes in 97 functions are under his frame; 10,052 in 43 are not**: L3's listeners 2,304, L5 4,708, L9 3,040.
+- **L7 and L10 to L15 are one piece of work cut into nineteen**, 182,316 bytes. Three functions are over 8 KB each, `0x0063AEA8`, `0x0064268C` and `0x001EA96C`, and can only be cut inside: a stop at each cut, its address
+  chosen by whoever has read that far. `0x0064E9F4` is 48 bytes over.
+- **Left and right are twins**, so the reading is less than the bytes: `0x00649E18` and `0x0064B4A0` are the same code but for a direction (99.8% of the instructions), `0x0064CB28` and `0x0064E9F4` about 93%, `0x0063AEA8` and `0x0064268C`
+  about 95%. What differs still has to be read.
+- **Shared**: `0x001EA96C` serves four other actors, and `0x001E9098` (C13) calls `0x00649E18`, `0x0064B4A0` and `0x001FE680`. `0x004D0194` and `0x004D0268` serve 16 and 17 functions, `0x00588C14` 91, the sound's command `0x00412A3C` 32.
+  `0x005416A0` is also asked by three others. L5's `0x002D55E8`, `0x002D5350` and `0x0028D7A4` serve most kinds of state.
+
+### The shortest way to "Link walks around his house"
+
+1. **H3, H8, H9** (12,428): what his step keeps, what is shown, put at his door.
+2. **C2 to C9** (43,384): the ball, and the line.
+3. **L1, L3, L4, L2, L5** (24,560): his frame, the balls, the kept places, his step, what his states ask. `0x003418E0` (340, H11) comes with L4.
+4. **L6** (3,600) for corners.
+
+That is 80,372 bytes, 83,972 with L6. It supposes way 3 above. With way 2 add L7, C10, C12 and `0x004AAF44`: 17,584.
+Not in it: the effects and sounds of K7 and K15 (his dust and steps; both were asked for while he walked), the camera, other actors in the house, and going out by the door (L9, W19).
+
+### What stands elsewhere
+
+| where | bytes | fns | seen | what | functions |
+|---|---|---|---|---|---|
+| C3 | 7,468 | 3 | 0 | faces near a point | 0042E990, 0043081C, 004317D4 |
+| C4 | 4,872 | 1 | 0 | faces near a box | 0042EFB0 |
+| C5 | 76 | 1 | 76 | a line against faces | 0068B2DC |
+| C6 | 3,676 | 6 | 1,060 | the line, and lines against plain shapes | 0042BD5C, 0042D8F4, 0042DA98, 004363B4, 004A8030, 004A97F8 |
+| C8 | 5,696 | 7 | 0 | a ball against plain shapes | 0042A260, 0042AD18, 0042B5DC, 0042B9C8, 0042C2DC, 0042D668, 0042DD38 |
+| C9 | 3,152 | 3 | 3,152 | the moved ball | 00432F74, 004A7620, 004A8930 |
+| C10 | 6,992 | 11 | 0 | the other pairs | 0042A9F0, 0042ADDC, 0042B128, 0042B834, 0042BB2C, 0042C7B8, 0042CBE4, 0042D064, 0042D784, 0042E170, 0042E2E8 |
+| C12 | 3,420 | 10 | 1,236 | faces one by one | 0042E7F4, 0042E8C8, 004342CC, 00434418, 004A8334, 004A8564, 004A9178, 004AAD4C, 004ED9F4, 005706B0 |
+| C13 | 2,884 | 2 | 1,028 | the walls round someone flat | 001E9098, 004AAF44 |
+| C14 | 2,636 | 4 | 0 | corners joined | 0042D5B0, 004324A4, 0043285C, 00432DF0 |
+| H3 | 708 | 3 | 708 | what his step keeps from one step to the next | 003402A8, 00341328, 0038AF14 |
+| H8 | 4,360 | 31 | 4,088 | all of `0x001DC9C8` | 00151148, 00151150, 001512B4, 00169A40, 001DC9C8, 001DD530, 00270878, 0028C010, 0028C02C, 0028C40C, 0028C45C, 0028C4CC, 0028F968, 0028FE4C, 002C34A4, 002D16D0, 002D16D8, 002D4188, 00300218, 004CE9C4, 004CEA18, 00521380, 0052EE94, 00537C3C, 0053F418, 0053F5E0, 0053F768, 0053F9C8, 00540230, 0055B350, 0055B76C |
+| H9 | 328 | 2 | 328 | a line round him; the painting | 0052E454, 0053F758 |
+| H10 | 772 | 3 | 0 | a sound started at an actor | 0014E670, 00150A84, 0019A014 |
+| H11 | 340 | 1 | 0 | does he fit there | 003418E0 |
+| K7 | 104 | 1 | 0 | an effect's link | 00110848 |
+| K15 | 2,172 | 8 | 0 | a sound's link | 0014F0F8, 0019A020, 0019A6DC, 001DF624, 001E02B4, 00527794, 00569834, 005881C8 |
+| W16 | 132 | 1 | 0 | the painting's file | 002FF74C |
+| upstream's matched code | 676 | 10 | 192 | built as it is; nothing to do | 001151CC, 001151EC, 001FE4C0, 001FE514, 0028C920, 002FF73C, 00436384, 0053F7B8, 00552FC0, 0068906C |
+| **all** | **50,464** | **108** | | | |
+
+209,588 + 49,788 + 676 = 260,052 bytes; 97 + 98 + 10 = 205 functions. K7, K15, C11, H9 and H11 are also met by his state machine as he walks (`0x0010F958`, `0x00110DF0`, `0x00111008`, `0x0010F9AC`, `0x004A9640`, `0x0028FE68`, `0x0052EE58`, `0x005467C0`,
+`0x00377308`). They are theirs, and not counted here.
+
+### How it was measured
+
+**Counted**: a script follows direct branches and run-ons from `0x001DE420` through every function without a full row in docs/ported.tsv, reading the instructions from each function's start so that data between them isn't taken for calls. It stops at ported ones. It
+gives the 260,052 the older count had. Another assigns each function to one story or to the page that has it, and fails if one is missing or named twice.
+
+**Seen**: the original made a Link as the test `link_made` has him made. `0x001DE420` was then called for 48 steps: standing, walking, turning, stopping, standing, and with no ground. The floor was given by hand each time his main ball was moved; the camera, the
+events' object, the effects and the rooms' lists of actors were empty stand-ins; his 25 things had no models; one sound call was answered. There was no wall and no file of faces.
+So the listeners, and all that a face leads to, were read only.
+
+### Not checked
+
+- The game itself. That he stands and walks here is in a made-up empty place.
+- **Way 3**: who reads the other things `0x001EA96C` writes, as said there; and whether the list `0x004A8564` (C12) gathers for it at every step has another reader.
+- What `0x001EA96C` and its helpers do inside: their shape and calls were read, not their arithmetic. How near a wall has to be for it to go on.
+- Which of the listeners' tables serves which ball or line: read from their code, not from the constructor.
+- Which places row 18 means, and the states' numbers in `0x00341D28` and `0x0053F608` by name.
+- What his states ask for beyond kind 0's standing and walking. Turning on the spot, being pushed, and standing on something that moves weren't tried.
+
+### The functions of his frame
+
+"Seen": S standing, W walking or turning or stopping, F falling, - never. "From" is one place that calls it.
+
+| story | address | bytes | seen | from |
+|---|---|---|---|---|
+| L1 | 001DCE44 | 228 | - | `0x001DE420` |
+| L1 | 001DCF58 | 360 | SWF | `0x001DE420` |
+| L1 | 001DD1D8 | 348 | SWF | `0x001DE420` |
+| L1 | 001DDAF0 | 72 | SWF | `0x002D4460` |
+| L1 | 001DE420 | 1336 | SWF | his table, +0x1C |
+| L1 | 002D12F8 | 80 | SWF | `0x001DE420` |
+| L1 | 002D3CD4 | 888 | SWF | `0x001DE420` |
+| L1 | 002D4460 | 252 | SWF | `0x001DE420` |
+| L1 | 0031E324 | 440 | SWF | `0x001DE420` |
+| L1 | 003426E4 | 128 | SWF | `0x001DE420` |
+| L1 | 0052E620 | 440 | SWF | `0x001DCE44` |
+| L1 | 0053F4BC | 60 | SWF | `0x001DE420` |
+| L1 | 0053F910 | 32 | SWF | `0x001DE420` |
+| L1 | 0053F98C | 12 | - | `0x001DCE44` |
+| L1 | 0053F998 | 32 | SWF | `0x001DE420` |
+| L1 | 00540048 | 60 | SWF | `0x001DE420` |
+| L1 | 0054D04C | 188 | SWF | `0x0031E324` |
+| L1 | 00587B50 | 44 | - | `0x001DE420` |
+| L2 | 001DDB70 | 340 | SWF | `0x00342C24` |
+| L2 | 001DE0E8 | 64 | SWF | `0x00342C24` |
+| L2 | 0028C3E8 | 36 | SWF | `0x001DC804` |
+| L2 | 002D2A74 | 120 | SW | `0x00341C30` |
+| L2 | 002D3428 | 140 | - | `0x002D18BC` |
+| L2 | 002D41B0 | 36 | SWF | `0x001DC804` |
+| L2 | 00342C24 | 5556 | SWF | `0x001DE420` |
+| L2 | 0035227C | 32 | SWF | `0x00342C24` |
+| L2 | 004D0194 | 76 | SWF | `0x0028C3E8` |
+| L2 | 004D0268 | 72 | SWF | `0x0028C3E8` |
+| L2 | 0053ECEC | 12 | SW | `0x00342C24` |
+| L2 | 0053F608 | 208 | SWF | `0x00342C24` |
+| L2 | 0053F72C | 44 | SWF | `0x00342C24` |
+| L2 | 0053FB04 | 32 | SWF | `0x00342C24` |
+| L2 | 00540084 | 64 | - | `0x00342C24` |
+| L3 + | 00145B68 | 384 | - | `0x0052EA80` |
+| L3 + | 00340470 | 360 | - | `0x003427F8` |
+| L3 + | 003417D0 | 8 | - | table `0x006A3208` |
+| L3 + | 003417D8 | 224 | - | table `0x006E2FFC` |
+| L3 | 00341D28 | 2204 | SWF | `0x0034097C` |
+| L3 + | 00342764 | 60 | - | table `0x006E2FFC` |
+| L3 + | 003427F0 | 8 | - | table `0x006E3018` |
+| L3 + | 003427F8 | 1068 | - | table `0x006E2FFC` |
+| L3 + | 0052EA80 | 192 | - | `0x003427F8` |
+| L3 | 0052EB7C | 28 | - | `0x00341D28` |
+| L3 | 0053F6D8 | 84 | - | `0x00341D28` |
+| L3 | 0053FD00 | 36 | SWF | `0x00341D28` |
+| L4 | 0034097C | 2180 | SWF | `0x00342C24` |
+| L4 | 00341A34 | 508 | - | `0x0034097C` |
+| L4 | 0038ADC0 | 340 | - | `0x003427F8` |
+| L4 | 0053FC7C | 132 | W | `0x0034097C` |
+| L4 | 0053FF58 | 180 | SW | `0x0034097C` |
+| L4 | 00556F8C | 24 | - | `0x0053FF58` |
+| L5 + | 001DCD60 | 60 | SWF | `0x00349214` |
+| L5 + | 0028D7A4 | 16 | W | `0x002D5350` |
+| L5 + | 0028F1FC | 28 | W | `0x002D5350` |
+| L5 + | 002900EC | 228 | W | `0x002D5ADC` |
+| L5 + | 002D5350 | 628 | W | `0x00349214` |
+| L5 + | 002D55E8 | 192 | SWF | `0x00349214` |
+| L5 + | 002D57FC | 568 | W | `0x002D5350` |
+| L5 + | 002D5A38 | 120 | SWF | `0x00349214` |
+| L5 + | 002D5AB0 | 40 | SWF | `0x00349214` |
+| L5 + | 00352198 | 16 | - | `0x002D55E8` |
+| L5 + | 003617B0 | 352 | SWF | `0x002927A0` |
+| L5 + | 00361910 | 228 | SWF | `0x002927A0` |
+| L5 + | 004EB78C | 284 | W | `0x002D57FC` |
+| L5 + | 004EBC10 | 252 | - | `0x004EB78C` |
+| L5 + | 005299E4 | 228 | - | `0x005530A4` |
+| L5 + | 0052E58C | 88 | SWF | `0x00361910` |
+| L5 + | 0053EE40 | 172 | W | `0x002D57FC` |
+| L5 + | 0053F5F4 | 20 | - | `0x0052E58C` |
+| L5 + | 005466E8 | 72 | SWF | `0x00349214` |
+| L5 + | 0054682C | 100 | - | `0x0055365C` |
+| L5 + | 00552FDC | 124 | SWF | `0x001DCD60` |
+| L5 + | 005530A4 | 340 | SWF | `0x002927A0` |
+| L5 + | 005531F8 | 116 | - | `0x001DCD60` |
+| L5 + | 0055365C | 196 | SWF | table `0x006E30BC` |
+| L5 + | 005569EC | 12 | - | `0x004EBC10` |
+| L5 + | 00589A74 | 24 | - | `0x005299E4` |
+| L5 + | 00688F58 | 204 | - | `0x004EB78C` |
+| L6 | 00100974 | 8 | - | `0x00601AA0` |
+| L6 | 003405D8 | 224 | - | `0x00341458` |
+| L6 | 00341458 | 888 | W | `0x00342C24` |
+| L6 | 004102BC | 68 | - | `0x004EAA74` |
+| L6 | 00412A3C | 376 | - | `0x004102BC` |
+| L6 | 00412BB4 | 88 | - | `0x004102BC` |
+| L6 | 00412C68 | 36 | - | `0x004102BC` |
+| L6 | 00412C8C | 188 | - | `0x00412A3C` |
+| L6 | 00412D94 | 152 | - | `0x00412A3C` |
+| L6 | 00412FD4 | 88 | - | `0x00412BB4` |
+| L6 | 004D8650 | 716 | - | `0x004D891C` |
+| L6 | 004D891C | 156 | - | `0x001DD1D8` |
+| L6 | 004D89B8 | 208 | - | `0x004D891C` |
+| L6 | 004EAA74 | 24 | SWF | `0x00342C24` |
+| L6 | 00590570 | 300 | - | `0x004D8650` |
+| L6 | 00601AA0 | 80 | - | `0x00590570` |
+| L8 | 00168D60 | 160 | - | `0x002D2648` |
+| L8 | 001E05E8 | 64 | - | `0x0025B824` |
+| L8 | 001E44C4 | 284 | - | `0x00342C24` |
+| L8 | 0025B7D8 | 56 | - | `0x004EA868` |
+| L8 | 0025B824 | 20 | - | `0x004EA868` |
+| L8 | 002C1540 | 140 | - | `0x002D3194` |
+| L8 | 002C15CC | 140 | - | `0x002D3194` |
+| L8 | 002D1724 | 56 | - | `0x00341C30` |
+| L8 | 002D18BC | 764 | - | `0x00342C24` |
+| L8 | 002D2648 | 648 | - | `0x002D3194` |
+| L8 | 002D28D0 | 420 | - | `0x002D3194` |
+| L8 | 002D2AEC | 404 | - | `0x002D2648` |
+| L8 | 002D2C80 | 960 | - | `0x002D3194` |
+| L8 | 002D3194 | 660 | - | `0x00342C24` |
+| L8 | 003408B4 | 200 | - | `0x00342C24` |
+| L8 | 00341C30 | 248 | - | `0x00342C24` |
+| L8 | 0048BD10 | 20 | - | `0x001E05E8` |
+| L8 | 004EA868 | 380 | - | `0x004EB78C` |
+| L8 | 004EBD0C | 420 | - | `0x002D2AEC` |
+| L8 | 00520F54 | 80 | - | `0x001E44C4` |
+| L9 + | 001DB544 | 112 | - | his table |
+| L9 + | 001DC804 | 64 | - | his table |
+| L9 + | 001DD334 | 24 | - | his table |
+| L9 + | 00290EA8 | 1528 | - | `0x001DD334` |
+| L9 + | 0029218C | 496 | - | `0x00290EA8` |
+| L9 + | 00293388 | 36 | - | `0x001DB544` |
+| L9 + | 005416A0 | 740 | - | `0x00290EA8` |
+| L9 + | 00588C14 | 40 | - | `0x005416A0` |
+| L10 | 00115B68 | 172 | - | `0x00650A24` |
+| L10 | 001EA738 | 564 | - | `0x00649E18` |
+| L10 | 001FE680 | 72 | - | `0x001E9098` |
+| L10 | 004A17A4 | 64 | - | `0x001EA96C` |
+| L10 | 004A17E4 | 68 | - | `0x001EA96C` |
+| L10 | 0063ADF4 | 180 | - | `0x0064CB28` |
+| L10 | 00650A24 | 6352 | - | `0x001EA96C` |
+| L10 | 00688AB0 | 124 | - | `0x00649E18` |
+| L11 | 00649E18 | 5768 | - | `0x001E9098` |
+| L11 | 0064B4A0 | 5768 | - | `0x001E9098` |
+| L12 | 0064CB28 | 7884 | - | `0x001EA96C` |
+| L12 | 0064E9F4 | 8240 | - | `0x001EA96C` |
+| L13 | 002C1658 | 200 | - | `0x001EA96C` |
+| L13 | 002C1720 | 52 | - | `0x001EA96C` |
+| L13 | 00570D00 | 4788 | - | `0x001EA96C` |
+| L14 | 0063AEA8 | 30692 | - | `0x001EA96C` |
+| L14 | 0064268C | 30604 | - | `0x001EA96C` |
+| L7, L15 | 001EA96C | 80724 | SW | `0x00342C24` |
