@@ -26,7 +26,7 @@ using albw::PlayScreen;
 inline PlayScreen* gScreen = nullptr;
 inline albw::LayoutHolder* gMaking = nullptr;   // the screen's layout, from its first call for a gauge on
 inline std::string gLog;
-inline albw::player::Player gPlayer;
+inline albw::player::Player& gPlayer = *::new albw::player::Player;   // never taken out: his end tells the sound system
 inline albw::Object0070FB60 gLink;
 inline albw::Object007142C8 gUi;
 struct Guide : albw::UiNode {};

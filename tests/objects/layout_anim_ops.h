@@ -479,7 +479,7 @@ inline bool op(const std::string& name, const std::vector<std::string>& w, sead:
     } else if (verb == "link") {
         using Link = albw::Object0070FB60;
         static Link link;
-        static albw::player::Player body;
+        static albw::player::Player& body = *::new albw::player::Player;   // never taken out: his end tells the sound system
         static objtest::Bare<albw::LinkModel> model;
         alignas(albw::display::ModelInstance) static uint8_t zeros[sizeof(albw::display::ModelInstance)];   // only its skeleton is read
         auto& instance = *reinterpret_cast<albw::display::ModelInstance*>(zeros);

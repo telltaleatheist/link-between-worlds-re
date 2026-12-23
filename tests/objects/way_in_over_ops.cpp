@@ -71,7 +71,7 @@ struct Crowd {
 
 World gWorld;
 albw::Object0070FB60 gLink;
-albw::player::Player gPlayer;
+albw::player::Player& gPlayer = *::new albw::player::Player;   // never taken out: his end tells the sound system
 uint32_t gHeld;
 
 void makeCrowd(const std::vector<std::string>& w) {

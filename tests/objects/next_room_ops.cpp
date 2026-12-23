@@ -206,7 +206,7 @@ bool nextRoomOp(const std::string& text, std::string& answer, std::string& block
         gScene = true;
     } else if (op == "nrlink") {
         static Link link;
-        static albw::player::Player player;
+        static albw::player::Player& player = *::new albw::player::Player;   // never taken out: his end tells the sound system
         link.m10 = &player;
         player.m2CC = x(0);
         Link::sInstance = &link;

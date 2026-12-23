@@ -2274,7 +2274,7 @@ int main() {
             e->m109 = uint8_t(b);
             e->handle20.sound = h ? gLibrary.newSound(uint32_t(soundId)) : nullptr;
         } else if (op == "slinkk") {   // Link's +0x10 with its +0x40C's +0x28 n, or none (ffffffff)
-            static albw::player::Player part10;
+            static albw::player::Player& part10 = *::new albw::player::Player;   // never taken out: his end tells the sound system
             part10.part40C.m28[0] = int32_t(uint32_t(n));
             albw::Object0070FB60::sInstance->m10 = uint32_t(n) == 0xFFFFFFFFu ? nullptr : &part10;
         } else if (op == "sroomm") {   // the room's music chosen with the flag n (into no string when m is 1)
@@ -2307,7 +2307,7 @@ int main() {
         } else if (op == "sm2s") {   // 0x0058791C with the name
             answer = hex(albw::sound::SoundSystem::sInstance->soundPlays(sead::SafeString(musicName(word).c_str())) ? 1 : 0);
         } else if (op == "slinkd") {   // Link's +0x10 with its byte +0x598 n
-            static albw::player::Player part10;
+            static albw::player::Player& part10 = *::new albw::player::Player;   // never taken out: his end tells the sound system
             part10.m598 = uint8_t(n);
             albw::Object0070FB60::sInstance->m10 = &part10;
         } else if (op == "sdark") {   // the dark field's rule for the room of 'sscene'

@@ -42,7 +42,7 @@ using World = albw::Object00709DF8;
 
 int32_t gLeft;   // the answers left
 std::string gLog;
-albw::player::Player gPart14;
+albw::player::Player& gPart14 = *::new albw::player::Player;   // never taken out: his end tells the sound system
 MadeMachine gPart614;
 alignas(albw::Talk) unsigned char gOpenBytes[sizeof(albw::Talk)];
 albw::Talk& gOpen = *reinterpret_cast<albw::Talk*>(gOpenBytes);   // the message open
