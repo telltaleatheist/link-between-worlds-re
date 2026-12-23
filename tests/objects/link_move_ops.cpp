@@ -43,7 +43,7 @@ using Writer = BlockImage::Writer;
 // link_move_read.py's.
 constexpr MoveOf kMade = {0x203F2000, 0x203F2800, 0x203F2900};
 
-Player gPlayer;
+Player& gPlayer = *::new Player;   // never taken out: his end tells the sound system
 Bare<PlayerContacts> gContacts;
 Bare<PlayerPart5FC> gPart5FC;
 Bare<Object00709DF8> gWorld;
