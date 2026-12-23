@@ -262,14 +262,14 @@ unless their fourth argument (the set is held) says not to. So:
 
 **The three handlers.** The system makes one of each (+0x494); an emitter points at the one that draws it:
 
-| Vtable | Step, +0x08 | Kind, +0x0C | Draw, +0x10 | Children, +0x14 |
-|---|---|---|---|---|
-| `0x006EFDE4` | `0x003F77B4` | 0 | `0x003F43DC` | `0x003EB73C` (none) |
-| `0x006EFE34` | `0x003F5494` (jumps to `0x003F77B4`) | 1 | `0x003F5498` | `0x003F5734` |
-| `0x006EFE0C` | `0x003F4A48` | 3 | `0x003F4D34` | `0x003EB73C` (none) |
+| Vtable | Step, +0x08 | Kind, +0x0C | Draw, +0x10 | Children, +0x14 | Moved unseen, +0x18 | Its children, +0x1C |
+|---|---|---|---|---|---|---|
+| `0x006EFDE4` | `0x003F77B4` | 0 | `0x003F43DC` | `0x003EB73C` (none) | `0x003F4680` | `0x003ECB94` (none) |
+| `0x006EFE34` | `0x003F5494` (jumps to `0x003F77B4`) | 1 | `0x003F5498` | `0x003F5734` | `0x003F62DC` | `0x003F6638` |
+| `0x006EFE0C` | `0x003F4A48` | 3 | `0x003F4D34` | `0x003EB73C` (none) | `0x003F4E30` | `0x003ECB94` (none) |
 
-All three are ported ("The plain particles", "Child particles", "The full particles"), but for the second's trails, which stop by their addresses,
-`0x003F1AB8` and `0x003F23C4`. The whole of what `0x002E39E8`
+All three are ported ("The plain particles", "Child particles", "The full particles", "The trails"). The last two slots are for a set run ahead,
+below. The whole of what `0x002E39E8`
 reaches, measured with its virtual calls and tables of functions, in the parts it is ported in:
 
 | Part | What | Functions | Bytes |
@@ -279,10 +279,16 @@ reaches, measured with its virtual calls and tables of functions, in the parts i
 | 3, ported | the first and third handlers | `0x003F43DC` (`0x003ED794`, `0x003EF924`, `0x003F13CC`), `0x003F4A48` and `0x003F4D34` (`0x003EDB8C`, `0x003F06D8`, `0x003F167C`), `0x003F41F8`, `0x003F6B40` | 7,620 |
 | 4, ported | child particles | `0x003F5734` (`0x003ED284`, `0x003EF31C`, `0x003F1234`), `0x003F4E98`, `0x003F58E8` | 7,764 |
 | 5, ported | the second handler | `0x003F5498` (`0x003EDE3C`, `0x003F0A54`, `0x003F17EC`, `0x003EAA08`, `0x003F5494`) | 4,608 |
-| 6 | trails | `0x003F1AB8` (`0x003F2234`, `0x003F2E98`), `0x003F23C4` (`0x003F31AC`) | 6,420 |
+| 6, ported | trails | `0x003F1AB8` (`0x003F2234`, `0x003F2E98`), `0x003F23C4` (`0x003F31AC`) | 6,420 |
 
-Not counted: `0x003F4680`, `0x003F4E30`, `0x003F62DC` and `0x003F6638` (1,436 bytes), the handlers' slots +0x18 and +0x1C, whose callers were not looked for.
-`0x003F5494` is ported with part 1.
+Not counted, because the drawing doesn't reach them: `0x003F4680`, `0x003F4E30`, `0x003F62DC` and `0x003F6638` (1,436 bytes), the handlers' slots +0x18 and
++0x1C, and their one caller, `0x003E6F60`. `0x003F5494` is ported with part 1.
+
+**A set run ahead (`0x003E6F60`, `Slot288::runAhead`)** goes through a number of frames at once with nothing written, so that an effect can start part way
+through. Each frame every emitter of the set is stepped, its particles are moved (+0x18), and its child particles with them (+0x1C), by the code for particles that are
+not written. The emitters go first to last; a drawn frame goes last to first. Once none is alive the set is taken off its list. Its one caller,
+`0x004A2934`, is not ported; it gives the number of frames from the halfword at +0x38 of its data. The first and second handlers go through their list from the
+end when the data's flag 0x400 puts new particles there, so always from the newest to the oldest; the third from the head.
 
 **The test.** `startup_effect_draw` runs the drawing after the whole start on made-up sets, emitters and pools. What draws the
 particles has tests of its own, so here each handler is answered on both sides. What each was called with is compared in the order of the calls: the slot, whose handler, the
@@ -291,7 +297,7 @@ emitter, whether held, and where its commands go; then every command, record, co
 ### What every kind of particle shares
 
 `src/game/effect/effect_particles.h` (the draw) and `effect_motion.h` (the motion). A handler's draw is: begin (`0x003F0080`), then for each
-particle its 0x7C bytes and a writer, its age, fields and steps, then end (`0x003EF244`). The handlers themselves are parts 3 to 5, below; their trails are part 6.
+particle its 0x7C bytes and a writer, its age, fields and steps, then end (`0x003EF244`). The handlers themselves are parts 3 to 5, below, and their trails part 6.
 
 **The draw's state** (`0x00716238`, `gParticleDraw`): where the next command goes (+0x00), the quads written and not yet drawn (+0x04), the
 particles drawn (+0x08), 7 or 10 by the matrix (+0x0C), which of the particle's two colors goes in the constants and which in the commands
@@ -534,8 +540,8 @@ everything else the library has: the fields (75 of the 342), a pulse (207), a tr
 1. **A particle whose life is over stays while its trail runs out.** It is not moved, written or counted. Each frame the oldest place comes off its trail and
    its two textures scroll on, whatever the data's flags say. Once no place is left it is let go, with its set.
 2. Each particle that was moved lays down its trail and throws off its child particles (`0x003F4E98`, above). A held set's do neither.
-3. After the end, with a particle still on the list, the trails are drawn: `0x003F1AB8` when the data's +0x328 is 5, `0x003F23C4` when it is 6. This is
-   asked even when begin found no writer. Neither is ported (part 6): ours stops there by its address.
+3. After the end, with a particle still on the list, the trails are drawn ("The trails", below): `0x003F1AB8` when the data's +0x328 is 5, `0x003F23C4`
+   when it is 6. This is asked even when begin found no writer.
 
 **The pulse (`0x003EAA08`)**, with bit 0 of the data's +0x54E: the alpha (bit 1) and the size (bit 2) come and go as the particle ages (eight more emitters have bit 0
 alone, which changes nothing). Each is multiplied by
@@ -566,8 +572,56 @@ The block is the plain particles' own, word for word, and `0x003F17EC` writes it
 **The tests** (`tests/differential/test_effect_full.py`): `effect_full_draw` the draw on made-up emitters, held and not, written and not, with trails to run
 out, fields, pulses and particles that throw off others; it reaches every branch of the five functions. `effect_full_player` runs all 342 emitters of the
 kind in the player's effect file as the game does: the step, the draw and the child particles' draw where it ended, frame after frame (200 for those with
-trails or child particles, 60 for the rest), once shown and once with the set's +0x283 on, so that nothing is written. In both, the trails' own drawing stands
-in: that it is asked for is compared.
+trails or child particles, 60 for the rest), once shown and once with the set's +0x283 on, so that nothing is written. The trails are drawn in both.
+
+### The trails
+
+`src/game/effect/effect_trails.cpp`: the ribbons of the second handler's particles. There are two kinds, and an emitter has one or neither.
+
+| Data's +0x328 | | In the game's file |
+|---|---|---|
+| 5, `0x003F1AB8` (`drawTrails`) | each particle draws a ribbon of its own, through the last places it was at | 17 emitters, among them the pendants and the heart container as they appear, a fairy's healing and the flight by weather vane (`cji_I_BirdLift_Fly`) |
+| 6, `0x003F23C4` (`drawRibbon`) | one ribbon through all of the emitter's particles, in the order of their list | 18 emitters in 10 effects, among them `cju_Keese_eye`, `cji_DeguRock_eye`, `cju_MGanon_Harai` and `cju_HagureBoss_kaiten` |
+
+**A strip.** Both write pairs of corners, one on each side of the ribbon's middle. There is no buffer of corners: they go among the commands, as constants of the shader,
+four registers each, in blocks of 36 words a pair. The shader has room for 18 corners. When those are there, the strip is drawn, and the last pair is written
+again as the first of the next strip. If the trail ends just there, the pair written again is never drawn. What a strip is drawn with (the colors, where the two textures lie, the
+emitter's matrix) comes after its corners, then one of the renderer's fixed lists: +0x964 for a full strip, +0x970 for the last one, whose fifth word is the number of
+corners. The whole ends with the list at +0x958.
+
+**The trail's numbers**, from the data's halfword +0x55A on:
+
+| | |
+|---|---|
+| +0x00 | which way it is wide: 1 across the way it goes, 2 along the matrix's second axis; 0 the shader's own choice |
+| +0x04 | 1, unless +0x00 is 0: all of it is drawn twice, the second time wide the other way, so that it is a cross |
+| +0x08 | for one ribbon: 1 closes it to a ring, 2 has it start at the emitter |
+| +0x0C | 1: the texture is not stretched while the ribbon grows |
+| +0x10 | the places each particle keeps |
+| +0x14, +0x18 | the alpha at its start and at its end |
+| +0x1C | how many places are drawn at most |
+
+The game's file asks for little of this. No trail is crossed, closed, tied to the emitter, keeps its texture's length or fades toward its end. The 17 trails have
++0x00 at 0, but for `cju_I_Strip`'s 1.
+
+**A particle's own trail** goes from its newest place to its oldest but one. When there are more places than +0x1C, it takes that many spread evenly over them. It
+needs three places. A particle whose life is 0 is passed over, and one without a set ends the drawing for all after it.
+
+**One ribbon through all** needs two particles. At each one it goes the way to the next, and turns toward that only by the share +0x24. An emitter with one particle draws nothing.
+
+**Two slips of the original's, kept.** The state of one ribbon takes the height of its first texture from the second's numbers (+0x410 and +0x408); in the game's file both are
+always 1, so nothing shows. And the first number of a texture cell's size (+0x368, +0x3E0) is read by a particle's own trail as if the float's bits were a whole number. It lands in
+two words of each pair, +0x40 and +0x48; whether the shader reads them is not checked.
+
+A trail's color in the constants is cut to a byte by its low eight bits, so one above 1 would come round to dark; a particle's own stops at 255.
+
+**How much room it takes.** The original never asks whether a trail fits in the frame's block. The longest in the game's file has 60 places. Ours knows where the block ends
+and stops there instead of writing on.
+
+**The tests** (`tests/differential/test_effect_trails.py`): `effect_trails` runs both on made-up emitters and reaches every branch of the five functions: rings of 1 to
+256 places at every turn, trails of none, one and two, closed, crossed and tied ones, and nothing to write. `effect_trails_player` runs the 35 emitters of the player's effect file
+for 200 frames, as they are and with their emission and their particles' lives ended early (some live for ever), shown and not, and compares every word of the commands after each frame. `effect_moved_unseen` runs the
+handlers' last two slots, and `effect_run_ahead` whole sets of the player's effects.
 
 ## A particle's start
 
@@ -826,9 +880,12 @@ All are FIX (A) in `docs/fixes.md`:
 - In the plain particles' draws, a particle with no numbers for its alpha or size where its emitter asks for them, or no place for its commands: the
   original faults; ours stops. The same goes for child particles, for those of an emitter whose kind has none, and for one started with no system or no
   random vectors. A child's pattern past its 32 cells and a trail past its 256 places: the original goes on into what follows; ours stops.
+- In the trails: commands past the end of their block, a place past the ring's 256 and a color past the two: the original goes on into what follows; ours stops. A
+  particle's set given back, no renderer or no list in it, a ring's emitter with no last particle: the original faults; ours stops. A ribbon through one particle whose emitter
+  counts more goes on in the original from what six registers held; ours from 0.
 
 ## Not ported here
 
 - What sends a GPU block's records (0x0060226C and the GSP request queue under it) and the cache flush: there is no
   GSP on a PC, and the renderer is handed the bytes and the records instead (docs/fixes.md).
-- What draws the second handler's particles and the trails ("The drawing", parts 5 and 6).
+- What runs a set ahead as it starts (`0x004A2934`, the caller of `0x003E6F60`).

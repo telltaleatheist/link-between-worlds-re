@@ -13,13 +13,21 @@ namespace effect {
 
 ParticleDraw gParticleDraw;
 
-namespace {
-
-// 0x0010E3C4. FIX (A): with no place for them the original writes through null.
-uint32_t* put(uint32_t* at, const void* words, uint32_t count) {
+uint32_t* commandRoom(uint32_t* at, uint32_t words, uint32_t pc) {
+    if (words == 0)
+        return at;
     if (!at)
-        originalFaults(0x0010E3C4, "no place for an emitter's commands: written through null");
-    std::memcpy(at, words, 4 * size_t(count));
+        originalFaults(pc, "no place for an emitter's commands: written through null");
+    const uint32_t* const end = gParticleDraw.end;
+    if (end && int64_t(words) > end - at)
+        originalFaults(pc, "an emitter's commands past the end of their block");
+    return at;
+}
+
+uint32_t* put(uint32_t* at, const void* words, uint32_t count) {
+    if (count == 0)
+        return at;
+    std::memcpy(commandRoom(at, count, 0x0010E3C4), words, 4 * size_t(count));
     return at + count;
 }
 
@@ -35,6 +43,8 @@ uint32_t* putList(uint32_t* at, const CommandCopy& list, uint32_t pc) {
         originalFaults(pc, "no room for the renderer's list: read through null");
     return put(at, list.list, list.count);
 }
+
+namespace {
 
 // A share of a color as the byte the GPU takes. The compare is of the bits, as an integer: a NaN is 1, a negative number 0.
 uint8_t colorByte(float x) {
@@ -68,6 +78,16 @@ uint32_t* putColors(const Record60& record, uint32_t* at, uint8_t r, uint8_t g, 
     return at;
 }
 
+void putEmitterCommands(EmitterSlot* e, int32_t which) {
+    ParticleDraw& draw = gParticleDraw;
+    const Record60& record = e->record;
+    draw.at = putShader(e->shaders[which], draw.at);
+    if (draw.at && record.textureCount[which] != 0 && record.textureWords[which])
+        draw.at = put(draw.at, record.textureWords[which], record.textureCount[which]);
+    if (const EffectSystem::SlotHandler before = e->set->system->slotHandler(e))
+        draw.at = before({e, draw.at});
+}
+
 // 0x003F0080. Its first argument is the handler's object from +4 on.
 int32_t beginParticles(EmitterHandler* h, uint32_t* commands, EmitterSlot* e, int32_t which) {
     ParticleDraw& draw = gParticleDraw;
@@ -84,11 +104,7 @@ int32_t beginParticles(EmitterHandler* h, uint32_t* commands, EmitterSlot* e, in
     draw.waiting = 0;
     draw.which = which;
 
-    draw.at = putShader(e->shaders[which], draw.at);
-    if (draw.at && record.textureCount[which] != 0 && record.textureWords[which])
-        draw.at = put(draw.at, record.textureWords[which], record.textureCount[which]);
-    if (const EffectSystem::SlotHandler before = set.system->slotHandler(e))
-        draw.at = before({e, draw.at});
+    putEmitterCommands(e, which);
 
     h->b1D = record.held[which];
     const float* const rows[2] = {&e->animated[11], &e->animated[19]};   // +0x194 and +0x1B4

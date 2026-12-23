@@ -21,6 +21,7 @@ import random
 import struct
 import subprocess
 import sys
+import zlib
 
 import arm_original
 import native
@@ -79,12 +80,12 @@ ANIMS = BASE + 0x1E600           # 0x200 bytes
 HEAP_OBJ, HEAP_VT = BASE + 0x1F000, BASE + 0x1F010
 HND_VT = BASE + 0x1F020          # an emitter's +0xD4 object's virtual table: +0xC answers the object's +4
 HNDS = [BASE + 0x1F040 + 0x24 * i for i in range(4)]
+ROOM, ROOM_SPAN = BASE + 0x40000, 0x20000   # more commands than the scene has a place for
 TABLES = BASE + SPAN             # the two tables of random vectors, 0x1800 bytes each (not watched: only read)
 KIND_SIZE = {'sys': 0x4F8, 'set': 0x5880, 'own': 0x288, 'emi': 0x2B0, 'dat': 0x900, 'rate': 0x10, 'par': 0x158, 'pa': 0x10,
-             'ps': 0x18, 'heap': 4, 'hnd': 0x24, 'shd': 0x10, 'prm': 4, 'rnd': 0x34}
+             'ps': 0x18, 'heap': 4, 'hnd': 0x24, 'shd': 0x10, 'prm': 4, 'rnd': 0x97C}
 PRINTED = ('sys', 'set', 'own', 'emi', 'par', 'pa', 'ps', 'hnd', 'cmd')
 VECTORS, DIRECTIONS, WEIGHTS = 0x00716454, 0x00716458, 0x007162C0
-TRAILS = (0x003F1AB8, 0x003F23C4)
 EFFECT_RANDOM = 0x007A3548
 ZEROS_GUARD, ZEROS = 0x007270E0, 0x007270E4
 # what effect_frame_cli compiles: this module's tests are fingerprinted over all of it (check.build)
@@ -143,6 +144,7 @@ class Scene:
         self.then = None     # and of one called after each call of it, unless that stopped the emitter
         self.after = None    # and what the original's side does after that one, given it and the answer (ours does the same)
         self.answers = False # whether its answer is compared
+        self.summed = 0      # the room for commands whose CRC-32 is compared after each call
         self.words = []      # and what ours is told of it, on the line
         self.draw = None     # the 14 words at 0x00716238, answered after the call
         self.renderer = 0    # the renderer at 0x00716270
@@ -198,6 +200,8 @@ class Scene:
         if self.draw is not None:
             parts.append('draw=' + ','.join('%x' % w for w in self.draw))
             parts.append('renderer=%x' % self.renderer)
+        if self.summed:
+            parts.append('sum=1')
         parts += self.words
         return ' '.join(parts)
 
@@ -244,10 +248,8 @@ class Original:
         # row; docs/fixes.md, the stack under 0x003E728C's inverse). The fields that take the inverse too.
         for a in (START, *INVERTING):
             self.hooks.append(o.uc.hook_add(UC_HOOK_CODE, self._clear_stack, None, a, a))
-        self.watch = block_compare.BlockWatch(o.uc, [(BASE, SPAN)])
+        self.watch = block_compare.BlockWatch(o.uc, [(BASE, SPAN), (ROOM, ROOM_SPAN)])
         self.cover = Coverage(o, cover_starts)
-        for a in TRAILS:
-            self.hooks.append(o.uc.hook_add(UC_HOOK_CODE, self._trails, None, a, a))
         o.uc.ctl_flush_tb()
 
     def close(self):
@@ -278,11 +280,6 @@ class Original:
         self.calls.append('K%x,%x' % (n, e))
         self.w32(at, 0x51070000 | n)
         uc.reg_write(self.A.UC_ARM_REG_R0, at + 4)
-        self._ret(uc)
-
-    def _trails(self, uc, pc, size, user):   # the second handler's trails, not ported: nothing written
-        self.calls.append('T%x' % pc)
-        uc.reg_write(self.A.UC_ARM_REG_R0, uc.reg_read(self.A.UC_ARM_REG_R1))
         self._ret(uc)
 
     def _free(self, uc, pc, size, user):
@@ -384,6 +381,8 @@ class Original:
                     self.calls.append('A%x' % r[0])
                 if scene.after:
                     scene.after(self, r[0])
+                if scene.summed:
+                    self.calls.append('C%x' % zlib.crc32(o.read(scene.summed, len(scene.objs[scene.summed][1]))))
         finally:
             self.watch.stop()
         if scene.draw is not None:

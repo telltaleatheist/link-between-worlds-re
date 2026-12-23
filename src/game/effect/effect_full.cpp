@@ -13,6 +13,7 @@
 #include "game/effect/effect_particles.h"
 #include "game/effect/effect_parts.h"
 #include "game/effect/effect_tables.h"
+#include "game/effect/effect_trails.h"
 
 namespace albw {
 namespace effect {
@@ -158,11 +159,28 @@ uint32_t* Callback24B::draw(uint32_t* commands, EmitterSlot* e, bool held) {
     commands = endParticles(this);
     if (e->countA != 0) {
         if (e->data->childKind == 5)
-            notPorted(0x003F1AB8);   // each particle's trail
+            commands = drawTrails(this, commands, e);
         if (e->data->childKind == 6)
-            notPorted(0x003F23C4);   // one through all of them
+            commands = drawRibbon(this, commands, e);
     }
     return commands;
+}
+
+// 0x003F62DC
+void Callback24B::moveParticles(EmitterSlot* e) {
+    e->written = 0;
+    const bool backward = e->data->flags & kLinksAtEnd;
+    for (ParticleSlot* p = backward ? e->tailA : e->headA; p;) {
+        ParticleSlot* const after = backward ? p->prev : p->next;
+        if (p->age < p->life) {
+            moveFull(e, p);
+            leaveBehind(e, p);
+            ++e->written;
+        } else if (!runOutTrail(p)) {
+            releaseParticle(p);
+        }
+        p = after;
+    }
 }
 
 }  // namespace effect

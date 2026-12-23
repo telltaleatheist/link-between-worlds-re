@@ -81,6 +81,21 @@ uint32_t* drawAll(const Kind& kind, EmitterHandler* handler, uint32_t* commands,
     return endParticles(handler);
 }
 
+// The same with nothing written, from either end of the list.
+void moveAll(void (*move)(EmitterSlot*, ParticleSlot*), EmitterSlot* e, bool backward) {
+    e->written = 0;
+    for (ParticleSlot* p = backward ? e->tailA : e->headA; p;) {
+        ParticleSlot* const after = backward ? p->prev : p->next;
+        if (p->age < p->life) {
+            move(e, p);
+            ++e->written;
+        } else {
+            releaseParticle(p);
+        }
+        p = after;
+    }
+}
+
 }  // namespace
 
 // 0x003ED794
@@ -178,6 +193,12 @@ uint32_t* Callback24A::draw(uint32_t* commands, EmitterSlot* e, bool held) {
     m08 = m0C = m10 = m14 = 0;   // 0x003F11EC
     return drawAll(kPlain, this, commands, e, held);
 }
+
+// 0x003F4680
+void Callback24A::moveParticles(EmitterSlot* e) { moveAll(movePlain, e, e->data->flags & kLinksAtEnd); }
+
+// 0x003F4E30
+void Callback24C::moveParticles(EmitterSlot* e) { moveAll(moveSimple, e, false); }
 
 // 0x003F4D34. It leaves the handler's counts as the last emitter's draw left them, so the count drawn goes on from there.
 uint32_t* Callback24C::draw(uint32_t* commands, EmitterSlot* e, bool held) {

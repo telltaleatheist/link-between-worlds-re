@@ -314,7 +314,7 @@ void writeSystem(BlockImage& image, const EffectSystem& s) {
             x.u32(4, uint32_t(s.sets[i].oldestPoint));
             x.u32(8, uint32_t(s.sets[i].nextPoint));
             x.u32(0x5814, addr(s.sets[i].data));
-            x.u32(0x587C, s.sets[i].m587C);
+            x.u32(0x587C, s.sets[i].corners);
         }
     }
     if (gRandomVectors) {

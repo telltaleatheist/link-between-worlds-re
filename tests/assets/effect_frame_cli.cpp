@@ -13,18 +13,23 @@
 //                commands go, n= 0 its particles or 1 their children), write (a particle, n= the writer), end (a handler); field, begin and end log what they answer as "A<it>"
 //                draw (an emitter, arg= the handler, cmds= where, n= bit 0 held, bit 1 the third handler's, bit 2 the second's, neither
 //                the first's), simplestep (an emitter: 0x003F4A48), frame (the step of the kind n= says, then its draw, and after the
-//                second's its child particles' where the first ended, when its data has them); each draw's answer is logged. The
-//                second handler's trails (0x003F1AB8, 0x003F23C4) stand in: "T<address>", and nothing written
+//                second's its child particles' where the first ended, when its data has them); each draw's answer is logged
+//                trails (an emitter, arg= the handler, cmds= where, n= 0 each particle's own, 1 one through all: 0x003F1AB8, 0x003F23C4),
+//                corners and state (an emitter; arg= a set or 0, cmds= where; a particle or 0, n= bit 0 the ribbon's, bit 1 across:
+//                0x003F2234 with the first place, and 0x003F2E98 or 0x003F31AC in white), their answers logged
+//                move (an emitter, arg= the handler, n= as draw's, 1 its child particles: the handlers' slots +0x18 and +0x1C)
+//                ahead (a set, arg= the frames: 0x003E6F60, the handlers' virtual tables the game's)
 //                leave (an emitter, arg= the particle: 0x003F4E98), children (an emitter, arg= the handler, cmds= where, n= 1 held:
 //                0x003F5734, its answer logged)
 //     object     <kind>@<address>=<offset>:<bytes in hex>/..., kind one of sys, set, own, emi, dat, rate, crv, off, par,
 //                pa, ps, anim, heap, hnd (an emitter's +0xD4 object: its +4 the particle kind it gives), shd, prm, rnd (a
-//                shader, a primitive, the renderer), cmd and raw (words as they are; cmd's are in the answer); the bytes
+//                shader, a primitive, the renderer, its +0x10 and +0x958 lists), cmd and raw (words as they are; cmd's are in the answer); the bytes
 //                not given are 0. The particles lie one after another in our memory as in the scene (0x158 bytes
 //                apart), and the sets likewise (0x5880 apart), so a system's +0x32C and +0x33C can index them.
 //     last=      the system at 0x00716288
 //     pool=      the free particles the shape stand-ins take, in order
 //     times=     the function run up to this many times, stopping once the emitter is stopped (+0x20 is -1)
+//     sum=1      after each run, "C<the CRC-32 of the room for commands at cmds=>", unless it ended the emitter
 //     draw=      the 14 words at 0x00716238, the renderer at renderer=; the first seven after and the two at +0x30 are logged as
 //                "D<...>". A system's eight functions are then stand-ins by number, 1 or 2 (0 none): each logs
 //                "K<number>,<emitter>" and writes the word 0x51070000 + its number.
@@ -64,6 +69,7 @@
 #include "../../src/game/effect/effect_shapes.h"
 #include "../../src/game/effect/effect_system.h"
 #include "../../src/game/effect/effect_tables.h"
+#include "../../src/game/effect/effect_trails.h"
 #include "../../src/platform/system/float_mode.h"
 #include "../objects/block_image.h"
 
@@ -245,22 +251,20 @@ struct Loader {
         p = far < o.bytes.size() ? reinterpret_cast<const T*>(o.bytes.data() + far) : nullptr;
     }
     void pulse(uint32_t off, const PulseData*& p) {
-        static PulseData gPulse;
         uint16_t far;
         u16(off, far);
         if (far + 0xCu > o.bytes.size())
             return;
-        gPulse = {albw_f32_from_bits(word(far)), albw_f32_from_bits(word(far + 4u)), int32_t(word(far + 8u))};
-        p = &gPulse;
+        p = new PulseData{albw_f32_from_bits(word(far)), albw_f32_from_bits(word(far + 4u)), int32_t(word(far + 8u))};
     }
     void trail(uint32_t off, const TrailData*& p) {
-        static TrailData gTrail;
         uint16_t far;
         u16(off, far);
         if (far + 0x28u > o.bytes.size())
             return;
-        gTrail = {int32_t(word(far)), int32_t(word(far + 0x10u)), albw_f32_from_bits(word(far + 0x20u)), albw_f32_from_bits(word(far + 0x24u))};
-        p = &gTrail;
+        const auto whole = [&](uint32_t at) { return int32_t(word(far + at)); };
+        const auto real = [&](uint32_t at) { return albw_f32_from_bits(word(far + at)); };
+        p = new TrailData{whole(0), whole(4), whole(8), whole(0xC), whole(0x10), real(0x14), real(0x18), whole(0x1C), real(0x20), real(0x24)};
     }
     void s16(uint32_t off, int16_t& x) { x = int16_t(o.bytes.at(off) | o.bytes.at(off + 1) << 8); }
     template <class T> void ptr(uint32_t off, T*& p) {
@@ -317,6 +321,8 @@ struct Writer {
 template <class V> void visit(V& v, EffectSystem& s) {
     for (uint32_t i = 0; i < 64; ++i) {
         v.ptr(0x20 + 4 * i, s.emitterLists[i]);
+        v.ptr(0x120 + 4 * i, s.drawn[i]);
+        v.ptr(0x220 + 4 * i, s.drawnLast[i]);
         v.ptr(0x340 + 4 * i, s.setLists[i]);
     }
     v.s32(0x328, s.emitterCount);
@@ -335,6 +341,13 @@ template <class V> void visit(V& v, EffectSystem& s) {
 template <class V> void visit(V& v, Slot288& s) {
     v.ptr(0x0, s.system);
     v.s32(0x4, s.liveEmitters);
+    v.s32(0x8, s.emitterCount);
+    v.s32(0xC, s.generation);
+    for (uint32_t i = 0; i < uint32_t(Slot288::kEmitters); ++i)
+        v.ptr(0x10 + 4 * i, s.emitters[i]);
+    v.u32(0x198, s.group);
+    v.ptr(0x278, s.next);
+    v.ptr(0x27C, s.prev);
     v.f32s(0x19C, s.matrixScaled, 12);
     v.f32s(0x1CC, s.matrix, 12);
     v.f32s(0x210, s.particleScale, 2);
@@ -379,6 +392,8 @@ template <class V> void visit(V& v, SetSlot& s) {
     v.f32s(0x5864, s.behind2, 3);
     v.ptr(0x5870, s.prev);
     v.ptr(0x5874, s.next);
+    v.u32(0x5878, s.firstCorner);
+    v.u32(0x587C, s.corners);
 }
 
 template <class V> void visit(V& v, EmitterSlot& e) {
@@ -447,6 +462,7 @@ template <class V> void visit(V& v, EmitterSlot& e) {
     v.u32(0x238, e.childMotion);
     v.u32(0x29C, e.written);
     v.u32(0x2A0, e.childrenWritten);
+    v.u32(0x2A4, e.trailCorners);
     v.u8(0x2A8, e.motion);
     v.u8(0x2A9, e.turn);
     v.u8(0x2AA, e.scroll);
@@ -482,6 +498,7 @@ template <class V> void visit(V& v, EmitterData& d) {
     v.f32(0x2B8, d.distanceMax);
     v.f32(0x2BC, d.distanceMin);
     v.f32(0x2C0, d.distanceThreshold);
+    v.f32(0x2C4, d.emitCount);
     v.s32(0x2C8, d.emitStart);
     v.s32(0x2CC, d.emitEnd);
     v.s32(0x2D0, d.waitBase);
@@ -521,6 +538,7 @@ template <class V> void visit(V& v, EmitterData& d) {
             v.u32s(0x430 + 0x30 * c + 0x10 * r, d.colors[c][r].words, 3);
             v.u32(0x43C + 0x30 * c + 0x10 * r, d.colors[c][r].m0C);
         }
+    v.f32(0x4B8, d.colorScale);
     v.f32(0x4BC, d.alpha);
     v.f32(0x4C0, d.alphaIn);
     v.f32(0x4C4, d.alphaOut);
@@ -731,7 +749,7 @@ size_t sizeOf(const std::string& k) {
                                                         {"dat", 0x900}, {"rate", 0x10},   {"par", 0x158},
                                                         {"pa", 0x10},   {"ps", 0x18},    {"heap", 4},
                                                         {"hnd", 0x24},  {"shd", 0x10},
-                                                        {"prm", 4},     {"rnd", 0x34}};
+                                                        {"prm", 4},     {"rnd", 0x97C}};
     auto it = kSizes.find(k);
     return it == kSizes.end() ? 0 : it->second;
 }
@@ -750,7 +768,12 @@ void* make(Object& o) {
     if (k == "own")
         return new Slot288;
     if (k == "hnd")
-        return static_cast<EmitterHandler*>(new TestHandler);
+        switch (Loader{o}.word(0)) {   // the game's own three, or the scene's
+        case 0x006EFDE4: return static_cast<EmitterHandler*>(new Callback24A);
+        case 0x006EFE34: return static_cast<EmitterHandler*>(new Callback24B);
+        case 0x006EFE0C: return static_cast<EmitterHandler*>(new Callback24C);
+        default: return static_cast<EmitterHandler*>(new TestHandler);
+        }
     if (k == "emi")
         return new EmitterSlot;
     if (k == "dat")
@@ -818,13 +841,18 @@ void loadScene() {
             s.size = l.word(8);
         } else if (o.kind == "rnd") {
             const Loader l{o};
-            for (uint32_t i = 0; i < 3; ++i) {
-                CommandCopy& c = static_cast<EffectRenderer*>(o.host)->lists[i];
-                c.list = reinterpret_cast<uint32_t*>(wordsAt(l.word(0x10 + 12 * i)));
-                c.count = l.word(0x14 + 12 * i);
+            for (uint32_t i = 0; i < 6; ++i) {
+                EffectRenderer& r = *static_cast<EffectRenderer*>(o.host);
+                CommandCopy& c = i < 3 ? r.lists[i] : r.lists2[i - 3];
+                const uint32_t at = i < 3 ? 0x10 + 12 * i : 0x958 + 12 * (i - 3);
+                c.list = reinterpret_cast<uint32_t*>(wordsAt(l.word(at)));
+                c.count = l.word(at + 4);
             }
-        } else if (o.kind == "hnd")
-            load<EmitterHandler>(o), static_cast<TestHandler*>(static_cast<EmitterHandler*>(o.host))->kind = int32_t(Loader{o}.word(4));
+        } else if (o.kind == "hnd") {
+            load<EmitterHandler>(o);
+            if (auto* const h = dynamic_cast<TestHandler*>(static_cast<EmitterHandler*>(o.host)))
+                h->kind = int32_t(Loader{o}.word(4));
+        }
     }
 }
 
@@ -881,15 +909,6 @@ template <class T> std::string marks(uint32_t size) {
 
 }  // namespace
 
-// Where our second handler stops for its trails: the last thing its draw does.
-struct TrailsStop {
-    uint32_t address;
-};
-void onStop(uint32_t address, bool) {
-    if (address == 0x003F1AB8 || address == 0x003F23C4)
-        throw TrailsStop{address};
-}
-
 // The handlers' own steps and draws, on the scene's handler object.
 template <class H> void stepAndDrawAs(EmitterSlot* e, EmitterHandler& scene, bool step, bool held, uint32_t* commands) {
     H h;
@@ -897,12 +916,7 @@ template <class H> void stepAndDrawAs(EmitterSlot* e, EmitterHandler& scene, boo
     if (step)
         h.step(e);
     if (e->m20 != -1 || !step) {
-        try {
-            commands = h.draw(commands, e, held);
-        } catch (const TrailsStop& stop) {
-            gCalls.push_back("T" + hex(stop.address));
-            commands = gParticleDraw.at + (h.b18 ? 0 : gRenderer->lists[0].count);   // where endParticles ended
-        }
+        commands = h.draw(commands, e, held);
         gCalls.push_back("A" + hex(wordsAddress(commands)));
         if (step && std::is_same<H, Callback24B>::value && e->data->kind == 1 && (e->data->childFlags & kHasChildren))
             gCalls.push_back("A" + hex(wordsAddress(h.drawChildren(commands, e, held))));
@@ -919,6 +933,24 @@ void stepAndDraw(EmitterSlot* e, EmitterHandler& scene, uint32_t kind, bool step
         stepAndDrawAs<Callback24A>(e, scene, step, held, commands);
 }
 
+// The handlers' slots +0x18 and +0x1C.
+template <class H> void moveAs(EmitterSlot* e, EmitterHandler& scene, bool children) {
+    H h;
+    static_cast<EmitterHandler&>(h) = scene;
+    children ? h.moveChildren(e) : h.moveParticles(e);
+    scene = h;
+}
+
+uint32_t crc32(const uint8_t* p, size_t n) {
+    uint32_t c = 0xFFFFFFFF;
+    for (size_t i = 0; i < n; ++i) {
+        c ^= p[i];
+        for (int k = 0; k < 8; ++k)
+            c = c >> 1 ^ (c & 1 ? 0xEDB88320u : 0);
+    }
+    return ~c;
+}
+
 void drawChildrenOf(EmitterSlot* e, EmitterHandler& scene, bool held, uint32_t cmds) {
     Callback24B h;
     static_cast<EmitterHandler&>(h) = scene;
@@ -933,7 +965,6 @@ int main() {
     ParticleSlot* (*realShapes[kEmitShapes])(EmitterSlot*);
     std::memcpy(realShapes, gEmitShapes, sizeof realShapes);
     installShapes<0>();
-    albw::setStopHook(onStop);
     albw_test::loadGameTablesFromEnv();   // shapes 5 and 6's point lists; without them those shapes stop
     std::string line;
     while (std::getline(std::cin, line)) {
@@ -992,7 +1023,7 @@ int main() {
         uint32_t arg = 0;
         uint32_t number = 0, block = 0, cmds = 0, rendererAt = 0;
         std::vector<uint32_t> drawWords;
-        bool erand = false;
+        bool erand = false, sum = false;
         std::vector<Object> objects;
         while (in >> word) {
             if (word.compare(0, 5, "last=") == 0) {
@@ -1018,6 +1049,10 @@ int main() {
             if (name == "n" || name == "block" || name == "cmds" || name == "renderer") {
                 (name == "n" ? number : name == "block" ? block : name == "cmds" ? cmds : rendererAt) =
                     uint32_t(std::stoul(word.substr(is + 1), nullptr, 16));
+                continue;
+            }
+            if (name == "sum") {
+                sum = true;
                 continue;
             }
             if (name == "draw") {
@@ -1138,6 +1173,26 @@ int main() {
             else if (fn == "draw" || fn == "frame")
                 stepAndDraw(static_cast<EmitterSlot*>(t), *static_cast<EmitterHandler*>(gScene.at(arg).host), number & 6, fn == "frame",
                             number & 1, cmds);
+            else if (fn == "trails") {
+                EmitterHandler& h = *static_cast<EmitterHandler*>(gScene.at(arg).host);
+                gCalls.push_back("A" + hex(wordsAddress((number ? drawRibbon : drawTrails)(
+                                           &h, reinterpret_cast<uint32_t*>(wordsAt(cmds)), static_cast<EmitterSlot*>(t)))));
+            } else if (fn == "corners")
+                gCalls.push_back("A" + hex(wordsAddress(putTrailCorners(reinterpret_cast<uint32_t*>(wordsAt(cmds)),
+                                                                        arg ? static_cast<SetSlot*>(gScene.at(arg).host) : nullptr, 0, 1.0f,
+                                                                        0.0f))));
+            else if (fn == "state") {
+                const int32_t colors[2] = {0, 1};
+                gCalls.push_back("A" + hex(wordsAddress((number & 1 ? putRibbonState : putTrailState)(
+                                           reinterpret_cast<uint32_t*>(wordsAt(cmds)),
+                                           arg ? static_cast<ParticleSlot*>(gScene.at(arg).host) : nullptr, {{1.0f, 1.0f, 1.0f}, colors},
+                                           number >> 1 & 1))));
+            } else if (fn == "move") {
+                EmitterHandler& h = *static_cast<EmitterHandler*>(gScene.at(arg).host);
+                (number & 4 ? moveAs<Callback24B> : number & 2 ? moveAs<Callback24C> : moveAs<Callback24A>)(static_cast<EmitterSlot*>(t), h,
+                                                                                                           number & 1);
+            } else if (fn == "ahead")
+                static_cast<Slot288*>(t)->runAhead(int32_t(arg));
             else if (fn == "leave")
                 leaveBehind(static_cast<EmitterSlot*>(t), static_cast<ParticleSlot*>(gScene.at(arg).host));
             else if (fn == "children")
@@ -1157,6 +1212,10 @@ int main() {
             }
             else
                 fail("no function " + fn);
+            if (sum && static_cast<EmitterSlot*>(t)->m20 != -1) {   // not after a step that ended it
+                const Object& room = std::prev(gScene.upper_bound(cmds))->second;
+                gCalls.push_back("C" + hex(crc32(static_cast<uint8_t*>(room.host), room.bytes.size())));
+            }
         }
         if (!drawWords.empty()) {
             std::string d = "D" + hex(wordsAddress(draw.at));

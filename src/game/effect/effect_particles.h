@@ -20,8 +20,20 @@ struct ParticleDraw {
     int32_t color = 0;          // +0x14: and which in the color commands
     int32_t which = 0;          // +0x18: 0 the emitter's particles, 1 their children
     float m30[2] = {};          // +0x30: the set's +0x218
+    const uint32_t* end = nullptr;   // ours: the end of the block the commands go in; null when whoever draws has not said
 };
 extern ParticleDraw gParticleDraw;
+
+// `words` words for commands at `at`, for a writer whose first store is at `pc`. FIX (A): the original writes on with no place for them, or
+// past the end of its block.
+uint32_t* commandRoom(uint32_t* at, uint32_t words, uint32_t pc);
+uint32_t* put(uint32_t* at, const void* words, uint32_t count);              // 0x0010E3C4: `count` words copied to `at`; their end
+uint32_t* putList(uint32_t* at, const CommandCopy& list, uint32_t pc);       // one of the renderer's lists; `pc`: the original's read of it
+const EffectRenderer& renderer(uint32_t pc);                                 // 0x00716270, which there must be
+
+// What the commands of an emitter's particles, their children or its trails begin with, at gParticleDraw.at: its shader, its textures and
+// what the system's function for it writes.
+void putEmitterCommands(EmitterSlot* emitter, int32_t which);
 
 // 0x003F0080: the emitter's shader, textures, function, constants and colors written at `commands`, for its particles
 // (`which` 0) or their children (1). Answers which of the 16 writers each particle's commands end with, or -1 for none: the

@@ -1,14 +1,13 @@
 """Differential tests of the full particles (docs/effects.md, "The full particles"; src/game/effect/effect_full.cpp). The original's code
 in Unicorn and ours run on the same scenes of test_effect_frame.py's harness; every modeled member of the particles, the emitter, its
-sets and its handler, every command, the draw's state at 0x00716238 and the answers are compared. The trails' drawing (0x003F1AB8,
-0x003F23C4) stands in on both sides: that it is asked for is compared, and it writes nothing.
+sets and its handler, every command, the draw's state at 0x00716238 and the answers are compared. The trails are drawn too;
+test_effect_trails.py has their own cases.
 
   effect_full_draw    the second handler's draw (0x003F5498) on made-up emitters, held and not, written and not, with particles whose
                       life is over, with and without a trail to run out, and particles that throw off others
   effect_full_player  up to 200 frames of an emitter's step, its particles' draw and its child particles', with the game's own shapes, on
                       every emitter of the kind in the player's effect file, set up by the original's own code: once shown, once not
 """
-import math
 import random
 import struct
 
@@ -17,11 +16,12 @@ import test_effect_children as tc
 import test_effect_frame as tf
 import test_effect_particles as tp
 import test_effect_plain as pl
+import test_effect_trails as tr
 from test_effect_frame import bits, run_cases, SYS, SETS, OWNS
 from test_effect_emit import floats, random_tables
 from test_effect_particles import CMDS
 
-SRC = tc.SRC + ['tests/differential/test_effect_full.py']
+SRC = tr.SRC + ['tests/differential/test_effect_full.py']
 DRAW, MOVE, WRITE, WRITE_HELD, PULSE = 0x003F5498, 0x003EDE3C, 0x003F0A54, 0x003F17EC, 0x003EAA08
 tf.SIZES.update({DRAW: 668, MOVE: 1292, WRITE: 1892, WRITE_HELD: 624, PULSE: 128})   # docs/port-inventory.tsv
 FULL = 4         # effect_frame_cli's n=, with 1 for held
@@ -75,6 +75,16 @@ def full_scene(rng):
             scene.put(p, 0, 'i', scene.get(p, 4, 'i') + rng.choice([0, 0, 1]))
     tf.link(scene, list(SETS[:len(trailing)]), (SYS, 0x340 + 4 * group), 0x5870, 0x5874)
     scene.put(d, 0x328, 'i', rng.choice([5, 5, 6, 0, 2]))
+    if not trailing:
+        scene.put(d, 0x55A, 'H', tc.TRAIL)
+        scene.put(d, tc.TRAIL + 0x10, 'i', 4)
+    length = scene.get(d, tc.TRAIL + 0x10, 'i')
+    for s in SETS[:len(trailing)]:   # the last one's ring is the data's: the others go round no further
+        if scene.get(s, 0x580C, 'i') > length or scene.get(s, 8, 'i') >= length:
+            scene.put(s, 4, '2i', 0, 0)
+            scene.put(s, 0x580C, 'i', 0)
+    tr.drawn_numbers(scene, d, length, 30)
+    tr.strip_lists(scene)
     return scene, e, d, h
 
 
@@ -87,18 +97,11 @@ def draw(c):
     cases = []
     for _ in range(3000):
         scene, e, d, h = full_scene(rng)
-        cases.append(drawn(scene, e, h, int(rng.random() < 0.2)))
+        cases.append(drawn(scene, e, h, int(rng.random() < 0.2), tr.roomy(scene, 0x6000)))
     run_cases(c, 'draw', cases, [DRAW, MOVE, WRITE, WRITE_HELD, PULSE], DRAW_WAIVE, tables=(*random_tables(rng), weights(rng)))
 
 
 # --- the player's own effects ---
-
-def children_too(e, h):
-    """The child particles' draw, where the particles' own ended (0x003F8250)."""
-    def after(side, end):
-        side.calls.append('A%x' % side.o.call(tc.CHILDREN, [h, end, e, 0])[0])
-    return after
-
 
 @test('effect_full_player', sources=SRC)
 def player(c):
@@ -126,18 +129,17 @@ def player(c):
             scene.put(SYS, 0x450, 'i', 2)
             scene.put(SYS, 0x45C, 'I', 1)
             scene.put(OWNS[0], 0x283, 'B', hidden)
-            drawn(scene, e, h, 0)
+            tr.strip_lists(scene)
+            start = tr.roomy(scene, 0xC000 if word(0x328) in (5, 6) else 0x1000)
+            drawn(scene, e, h, 0, start)
             scene.then, scene.entry = scene.entry, (tf.UPDATE, [SYS, e])
             if children:
-                scene.after = children_too(e, h)
+                scene.after = tr.children_too(e, h)
             cases.append((scene, 'frame', e, 200 if children or word(0x328) == 5 else 60))
             whose.append((at, hidden))
     c.check((len(cases), parents, trails, ribbons) == (684, 48, 17, 18), 'the file has %d emitters of the kind, %d with child particles, %d '
             'with trails and %d with one trail through all' % (len(cases) // 2, parents, trails, ribbons))
-    table = struct.pack('<128f', *[(1 + math.cos(i * math.pi / 64)) / 2 for i in range(128)])
-    theirs = run_cases(c, 'player', cases, [], [], tables=(*random_tables(rng), table), stand_ins=False)
-    nothing = 'A%x' % (CMDS + 0x10)
+    theirs = run_cases(c, 'player', cases, [], [], tables=(*random_tables(rng), tr.game_weights()), stand_ins=False)
+    nothing = 'A%x' % (tr.ROOM + 0x10)
     shown = {at for (calls, *_), (at, hidden) in zip(theirs, whose) if not hidden and any(w[0] == 'A' and w != nothing for w in calls.split())}
-    trailed = {at for (calls, *_), (at, hidden) in zip(theirs, whose) if 'T' in calls}
     c.check(len(shown) >= 300, 'only %d of the emitters drew a particle' % len(shown))
-    c.check(len(trailed) >= 30, 'only %d of the emitters had a trail to draw' % len(trailed))

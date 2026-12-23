@@ -11,6 +11,7 @@
 #include "game/common/not_ported.h"
 #include "game/common/object_0070b800.h"
 #include "game/common/object_0070bb18.h"
+#include "game/effect/effect_particles.h"
 #include "game/effect/effect_resource.h"
 #include "game/effect/effect_system.h"
 #include "game/engine/mtx_math.h"
@@ -364,6 +365,7 @@ void EffectHolder::step(EffectHolder* self) {
         if (self->m9C > 1)
             originalFaults(0x002E3EAC, "a command block past the two");
         uint32_t* at = static_cast<uint32_t*>(self->blocks[self->m9C]);
+        gParticleDraw.end = at ? at + kBlockWords : nullptr;
         for (EffectPool& p : self->pools)
             p.used = 0;
         if (!display::RenderSingleton::sInstance)
@@ -399,6 +401,7 @@ void EffectHolder::step(EffectHolder* self) {
             if (at - static_cast<uint32_t*>(self->blocks[self->m9C]) >= kBlockWords)
                 break;
         }
+        gParticleDraw.end = nullptr;
     }
     ++self->m18;
 }
@@ -438,6 +441,8 @@ void EffectHolder::draw(EffectHolder* self, int pool, bool left) {
             originalFaults(0x002E3C40, "no engine singleton: its +0x22 read through null");
         use.flag = EngineSingleton::sInstance->m22 == 0 && self->bA0 == 0;
         uint32_t* const from = gpu::commandSpace(c.at, 0, 0x002E3D34);
+        const gpu::BlockNode& node = *gpu::State::instance().current;
+        gParticleDraw.end = reinterpret_cast<const uint32_t*>(node.memory.data() + node.size);
         uint32_t* at = from;
         const int32_t used = p.used > 0 && p.entries ? p.used : 0;
         sortByDepth(p.entries, used);   // 0x00689C8C
@@ -445,6 +450,7 @@ void EffectHolder::draw(EffectHolder* self, int pool, bool left) {
             Slot288* const s = p.entries[i].set;
             at = sDraw(self->system, at, s, self->hiddenFlag(*s));   // 0x003F8250
         }
+        gParticleDraw.end = nullptr;
         c.at += 4 * uint32_t(at - from);
         use.flag = before;
     }

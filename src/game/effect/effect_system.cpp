@@ -178,7 +178,7 @@ void EffectSystem::setUp(EffectHeap* heap_, const EffectConfig& config) {
         sets[i].oldestPoint = 0;
         sets[i].nextPoint = 0;
         sets[i].data = nullptr;
-        sets[i].m587C = 0;
+        sets[i].corners = 0;
     }
 
     for (auto& w : slotWords)
@@ -278,6 +278,29 @@ uint32_t* EffectSystem::drawSet(uint32_t* commands, Slot288* set, int32_t hidden
     }
     unlinkDrawn(set);
     return commands;
+}
+
+// 0x003E6F60
+void Slot288::runAhead(int32_t frames) {
+    for (int32_t n = 0; liveEmitters > 0 && n < frames; ++n) {
+        if (emitterCount > kEmitters)
+            originalFaults(0x003E6FA0, "a set of more than 16 emitters: what follows them read as one");
+        for (int32_t i = 0; i < emitterCount; ++i) {   // the first one first: a frame that is drawn goes from the last
+            EmitterSlot* const e = emitters[i];
+            if (!e)
+                originalFaults(0x003E6FA0, "no emitter in the set's place for one: read through null");
+            if (e->m20 != generation || !e->handler)
+                continue;
+            e->handler->step(e);
+            if (!e->handler)   // it ended
+                continue;
+            e->handler->moveParticles(e);
+            if (e->data->kind == 1 && (e->data->childFlags & kHasChildren))
+                e->handler->moveChildren(e);
+        }
+        if (liveEmitters <= 0)
+            system->unlinkDrawn(this);
+    }
 }
 
 // 0x003F8470

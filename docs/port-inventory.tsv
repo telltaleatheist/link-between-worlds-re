@@ -13285,7 +13285,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003E6D50	20	honest	src/work8/lead/matched_1020/003E6D50.c	engine	sdk: albw-native area 'os-memory/heap'				free		
 003E6D64	112	honest	src/work8/lead/matched_1020/003E6D64_replace_pragma1126.c	engine	sdk: albw-native area 'os-memory/heap'				casts		
 003E6DD4	396	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'						
-003E6F60	240	honest	src/work8/lead/matched_1020/003E6F60_replace_pragma1126.c	graphics-code	sdk: albw-native area 'gfx-middleware'				layout		
+003E6F60	240	honest	src/work8/lead/matched_1020/003E6F60_replace_pragma1126.c	graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/effect/effect_system.cpp albw::effect::Slot288::runAhead	effect_run_ahead		layout		
 003E7050	120	unmatched		graphics-code	sandwich: 1 unlabelled between 003E6F60 and 003E70C8	src/game/effect/effect_system.h albw::effect::Slot288	startup_effect_setup				
 003E70C8	452	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/effect/effect_tables.cpp albw::effect::makeRandomVectors	startup_effect_setup				
 003E728C	4384	unmatched		graphics-code	sandwich: 9 unlabelled between 003E70C8 and 003EA524	src/game/effect/effect_emit.cpp albw::effect::startParticle	effect_particle_start				
@@ -13366,16 +13366,16 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003F17EC	624	unmatched		unknown	no evidence	src/game/effect/effect_full.cpp albw::effect::drawFullHeld	effect_full_draw				
 003F1A5C	36	honest	src/work7/gpt27/func_003F1A5C.cpp	unknown	no evidence	src/game/effect/effect_particles.cpp albw::effect::write<10>	effect_draw_state		layout		
 003F1A80	56	unmatched		unknown	no evidence	src/game/effect/effect_particles.cpp albw::effect::write<3>	effect_draw_state				
-003F1AB8	1748	unmatched		unknown	no evidence						
+003F1AB8	1748	unmatched		unknown	no evidence	src/game/effect/effect_trails.cpp albw::effect::drawTrails	effect_trails,effect_trails_player,effect_full_draw,effect_full_player				
 003F218C	56	honest	src/work7/gpt27/func_003F218C.cpp	unknown	no evidence	src/game/effect/effect_particles.cpp albw::effect::write<11>	effect_draw_state		layout		
 003F21C4	52	honest	src/work7/gpt19/func_003F21C4.cpp	unknown	no evidence	src/game/effect/effect_particles.cpp albw::effect::write<5>	effect_draw_state		layout		
 003F21F8	60	honest	src/work7/gpt27/func_003F21F8.cpp	unknown	no evidence	src/game/effect/effect_particles.cpp albw::effect::write<13>	effect_draw_state		layout		
-003F2234	400	unmatched		unknown	no evidence						
-003F23C4	2772	unmatched		unknown	no evidence						
-003F2E98	704	unmatched		unknown	no evidence						
+003F2234	400	unmatched		unknown	no evidence	src/game/effect/effect_trails.cpp albw::effect::putTrailCorners	effect_trails,effect_trails_player,effect_full_draw,effect_full_player				
+003F23C4	2772	unmatched		unknown	no evidence	src/game/effect/effect_trails.cpp albw::effect::drawRibbon	effect_trails,effect_trails_player,effect_full_draw,effect_full_player				
+003F2E98	704	unmatched		unknown	no evidence	src/game/effect/effect_trails.cpp albw::effect::putTrailState	effect_trails,effect_trails_player,effect_full_draw,effect_full_player				
 003F3158	36	honest	src/work7/gpt27/func_003F3158.cpp	unknown	no evidence	src/game/effect/effect_particles.cpp albw::effect::write<6>	effect_draw_state		layout		
 003F317C	48	honest	src/work7/gpt27/func_003F317C.cpp	unknown	no evidence	src/game/effect/effect_particles.cpp albw::effect::write<14>	effect_draw_state		layout		
-003F31AC	796	unmatched		unknown	no evidence						
+003F31AC	796	unmatched		unknown	no evidence	src/game/effect/effect_trails.cpp albw::effect::putRibbonState	effect_trails,effect_trails_player,effect_full_draw,effect_full_player				
 003F34C8	56	honest	src/work7/gpt27/func_003F34C8.cpp	unknown	no evidence	src/game/effect/effect_particles.cpp albw::effect::write<7>	effect_draw_state		layout		
 003F3500	68	honest	src/work8/game_re2/float/barrier/pass/new/003F3500.cpp	unknown	no evidence	src/game/effect/effect_particles.cpp albw::effect::write<15>	effect_draw_state		layout		
 003F3544	100	honest	src/work7/ds5/func_003F3544.cpp	unknown	no evidence	src/game/effect/effect_system.cpp albw::effect::Record60::release	effect_frame_lists		layout		
@@ -13389,18 +13389,18 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003F42A4	312	unmatched		unknown	no evidence	src/game/effect/effect_frame.cpp albw::effect::curveValue	effect_curve,effect_frame_matrices,effect_frame_update				
 003F43DC	272	unmatched		unknown	no evidence	src/game/effect/effect_plain.cpp albw::effect::Callback24A::draw	effect_plain_draw,effect_plain_player,startup_effect_draw				
 003F44EC	404	unmatched		unknown	no evidence	src/game/effect/effect_frame.cpp albw::effect::emitOverDistance	effect_frame_update,effect_update_shapes				
-003F4680	208	honest	src/work8/lead/matched_1020/003F4680_replace_pragma1126.c	unknown	no evidence				casts		
+003F4680	208	honest	src/work8/lead/matched_1020/003F4680_replace_pragma1126.c	unknown	no evidence	src/game/effect/effect_plain.cpp albw::effect::Callback24A::moveParticles	effect_moved_unseen,effect_run_ahead		casts		
 003F4750	760	unmatched		unknown	no evidence	src/game/effect/effect_frame.cpp albw::effect::animateEmitter	effect_frame_matrices,effect_frame_update				
 003F4A48	748	unmatched		unknown	no evidence	src/game/effect/effect_frame.cpp albw::effect::updateSimpleEmitter	effect_simple_step,effect_plain_player,startup_effect_draw				
 003F4D34	252	honest	src/work8/lead/matched_1020/003F4D34.c	unknown	no evidence	src/game/effect/effect_plain.cpp albw::effect::Callback24C::draw	effect_plain_draw,effect_plain_player,startup_effect_draw		layout		
-003F4E30	104	honest	src/work8/lead/matched_1020/003F4E30_replace_pragma1126.c	unknown	no evidence				casts		
+003F4E30	104	honest	src/work8/lead/matched_1020/003F4E30_replace_pragma1126.c	unknown	no evidence	src/game/effect/effect_plain.cpp albw::effect::Callback24C::moveParticles	effect_moved_unseen,effect_run_ahead		casts		
 003F4E98	1532	unmatched		unknown	no evidence	src/game/effect/effect_children.cpp albw::effect::leaveBehind	effect_children_leave,effect_full_player				
 003F5494	4	honest	src/work8/audit_reloc/fix/src/003F5494.cpp	unknown	no evidence	src/game/effect/effect_system.cpp albw::effect::Callback24B::step	startup_effect_draw		free		
 003F5498	668	unmatched		unknown	no evidence	src/game/effect/effect_full.cpp albw::effect::Callback24B::draw	effect_full_draw,effect_full_player				
 003F5734	436	unmatched		unknown	no evidence	src/game/effect/effect_children.cpp albw::effect::Callback24B::drawChildren	effect_children_draw,effect_full_player				
 003F58E8	2548	unmatched		unknown	no evidence	src/game/effect/effect_children.cpp albw::effect::startChildren	effect_children_leave,effect_full_player				
-003F62DC	860	unmatched		unknown	no evidence						
-003F6638	264	unmatched		unknown	no evidence						
+003F62DC	860	unmatched		unknown	no evidence	src/game/effect/effect_full.cpp albw::effect::Callback24B::moveParticles	effect_moved_unseen,effect_run_ahead				
+003F6638	264	unmatched		unknown	no evidence	src/game/effect/effect_children.cpp albw::effect::Callback24B::moveChildren	effect_moved_unseen,effect_run_ahead				
 003F6740	720	unmatched		unknown	no evidence	src/game/effect/effect_motion.cpp albw::effect::colorOverLife	effect_steps,effect_player_emitters				
 003F6A10	16	honest	src/work8/lead/matched_1020/003F6A10.cpp	unknown	no evidence	src/game/effect/effect_particles.cpp albw::effect::write<8>	effect_draw_state		free		003F6A20
 003F6A20	108	honest	src/work8/perm_server/003F6A20_match_dh.cpp	unknown	no evidence	src/game/effect/effect_particles.cpp albw::effect::addQuad	effect_draw_state		layout		

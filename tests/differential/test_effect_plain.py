@@ -21,7 +21,8 @@ from test_effect_particles import body, particle, pattern, colors, drawing, draw
 
 SRC = tp.SRC + ['tests/differential/test_effect_plain.py', 'src/game/effect/effect_plain.h', 'src/game/effect/effect_plain.cpp',
                 'src/game/effect/effect_parts.h', 'src/game/effect/effect_parts.cpp', 'src/game/effect/effect_children.h',
-                'src/game/effect/effect_children.cpp', 'src/game/effect/effect_full.h', 'src/game/effect/effect_full.cpp']
+                'src/game/effect/effect_children.cpp', 'src/game/effect/effect_full.h', 'src/game/effect/effect_full.cpp',
+                'src/game/effect/effect_trails.h', 'src/game/effect/effect_trails.cpp']
 PLAIN_DRAW, SIMPLE_DRAW, SIMPLE_STEP = 0x003F43DC, 0x003F4D34, 0x003F4A48
 PLAIN, SIMPLE = 0, 2   # effect_frame_cli's n=, with 1 for held
 PARTS = [PLAIN_DRAW, SIMPLE_DRAW, 0x003F41F8, 0x003F6B40, 0x003ED794, 0x003EF924, 0x003F13CC, 0x003EDB8C, 0x003F06D8, 0x003F167C]

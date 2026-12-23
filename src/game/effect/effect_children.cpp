@@ -284,7 +284,7 @@ void writeChild(ParticleSlot* p, uint32_t at) {
 }
 
 // Off the second list. The list's tail and any set the particle has are left as they are, unlike in releaseParticle.
-ParticleSlot* dropChild(EmitterSlot* e, ParticleSlot* p) {
+ParticleSlot* dropChild(EmitterSlot* e, ParticleSlot* p, uint32_t at) {
     p->data = nullptr;
     if (e->headB == p) {
         e->headB = p->next;
@@ -294,11 +294,21 @@ ParticleSlot* dropChild(EmitterSlot* e, ParticleSlot* p) {
         if (p->next)
             p->next->prev = p->prev;
         if (!p->prev)   // FIX (A)
-            originalFaults(0x003F57F4, "a child particle off its list's head with none before it: written through null");
+            originalFaults(at, "a child particle off its list's head with none before it: written through null");
         p->prev->next = p->next;
     }
     e->countB = albw_s32_sub(e->countB, 1);
     return p->next;
+}
+
+// One that moves with its emitter takes its matrices anew.
+void followEmitter(const EmitterSlot* e, ParticleSlot* p, uint32_t at) {
+    if (e->data->kind != 1)   // FIX (A): asked of the data's part for child particles, which only this kind has
+        originalFaults(at, "child particles of an emitter whose kind has none: read through null");
+    if (e->data->childFlags & kChildFollows) {
+        std::memcpy(p->ownWorldScaled, e->worldScaled, sizeof p->ownWorldScaled);
+        std::memcpy(p->ownWorld, e->world, sizeof p->ownWorld);
+    }
 }
 
 }  // namespace
@@ -405,17 +415,11 @@ uint32_t* Callback24B::drawChildren(uint32_t* commands, EmitterSlot* e, bool hel
         return endParticles(this);
     for (ParticleSlot* p = e->headB; p;) {
         if (!held && p->age >= p->life) {
-            p = dropChild(e, p);
+            p = dropChild(e, p, 0x003F57F4);
             continue;
         }
-        if (!held) {
-            if (e->data->kind != 1)   // FIX (A): asked of the data's part for child particles, which only this kind has
-                originalFaults(0x003F580C, "child particles of an emitter whose kind has none: read through null");
-            if (e->data->childFlags & kChildFollows) {
-                std::memcpy(p->ownWorldScaled, e->worldScaled, sizeof p->ownWorldScaled);
-                std::memcpy(p->ownWorld, e->world, sizeof p->ownWorld);
-            }
-        }
+        if (!held)
+            followEmitter(e, p, 0x003F580C);
         if (writer < 0) {
             moveChild(e, p);
         } else {
@@ -426,6 +430,21 @@ uint32_t* Callback24B::drawChildren(uint32_t* commands, EmitterSlot* e, bool hel
         p = p->next;
     }
     return endParticles(this);
+}
+
+// 0x003F6638
+void Callback24B::moveChildren(EmitterSlot* e) {
+    e->childrenWritten = 0;
+    for (ParticleSlot* p = e->countB != 0 ? e->headB : nullptr; p;) {
+        if (p->age >= p->life) {
+            p = dropChild(e, p, 0x003F66B4);
+            continue;
+        }
+        followEmitter(e, p, 0x003F66CC);
+        moveChild(e, p);
+        ++e->childrenWritten;
+        p = p->next;
+    }
 }
 
 }  // namespace effect

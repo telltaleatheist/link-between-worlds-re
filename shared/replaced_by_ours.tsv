@@ -843,6 +843,7 @@ address	upstream_source	left_out	ours	story
 003E6A30	src/work7/gpt27/func_003E6A30.cpp	yes	src/game/graphics/font_rect_drawer.cpp	ALBW-274
 003E6A5C	src/work8/lead/matched_1020/003E6A5C_replace_pragma1126.c	yes	src/game/graphics/font_rect_drawer.cpp	ALBW-274
 003E6AA8	src/work8/lead/matched_1020/003E6AA8.c	yes	src/game/crt/c_string.cpp	ALBW-280
+003E6F60	src/work8/lead/matched_1020/003E6F60_replace_pragma1126.c	yes	src/game/effect/effect_system.cpp	ALBW-374
 003E8698	src/work8/lead/matched_1020/003E8698_replace_pragma1126.c	yes	src/game/effect/effect_emit.cpp	ALBW-170
 003EA524	src/work8/lead/matched_1020/003EA524.cpp	yes	src/game/effect/effect_frame.cpp	ALBW-167
 003EAA08	src/work8/lead/matched_1020/003EAA08.c	yes	src/game/effect/effect_full.cpp	ALBW-373
@@ -871,7 +872,9 @@ address	upstream_source	left_out	ours	story
 003F3544	src/work7/ds5/func_003F3544.cpp	yes	src/game/effect/effect_system.cpp	ALBW-167
 003F3600	src/work8/opus_tp2/func_003F3600.cpp	yes	src/game/effect/effect_system.cpp	ALBW-156
 003F41C8	src/work7/gpt19/func_003F41C8.cpp	yes	src/game/effect/effect_resource.cpp	ALBW-236
+003F4680	src/work8/lead/matched_1020/003F4680_replace_pragma1126.c	yes	src/game/effect/effect_plain.cpp	ALBW-374
 003F4D34	src/work8/lead/matched_1020/003F4D34.c	yes	src/game/effect/effect_plain.cpp	ALBW-371
+003F4E30	src/work8/lead/matched_1020/003F4E30_replace_pragma1126.c	yes	src/game/effect/effect_plain.cpp	ALBW-374
 003F5494	src/work8/audit_reloc/fix/src/003F5494.cpp	yes	src/game/effect/effect_system.cpp	ALBW-368
 003F6A10	src/work8/lead/matched_1020/003F6A10.cpp	yes	src/game/effect/effect_particles.cpp	ALBW-370
 003F6A20	src/work8/perm_server/003F6A20_match_dh.cpp	yes	src/game/effect/effect_particles.cpp	ALBW-370

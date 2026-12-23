@@ -42,6 +42,10 @@ struct EffectPrimitive;
 // file's numbers (0x00111F1C fills it and points each of its emitters' +0x18 at it); what has no value here is left as the
 // heap's memory was.
 struct Slot288 {
+    // 0x003E6F60: its emitters stepped and their particles moved for `frames` frames at once, nothing written; how an effect starts
+    // part way through. With no emitter left alive it is taken off its list.
+    void runAhead(int32_t frames);
+
     static constexpr int kEmitters = 16;
     class EffectSystem* system = nullptr;   // +0x000, written by the set-up's loop
     int32_t liveEmitters = 0;               // +0x004
@@ -125,10 +129,16 @@ struct TexturePattern {
     uint8_t cells[0x24];   // +0xC
 };
 
-// A particle's trail, as the data's halfword +0x55A leads to it: only what laying it down reads.
+// An emitter's trails, as the data's halfword +0x55A leads to it.
 struct TrailData {
-    int32_t kind;        // +0x00: 2 has it lie along its matrix's second axis; any other, across the way it goes
-    int32_t length;      // +0x10: the places it keeps
+    int32_t kind;        // +0x00: 2 has it wide along its matrix's second axis, 1 across the way it goes; 0 leaves which way to the shader
+    int32_t crossed;     // +0x04: 1, unless the kind is 0, has it drawn twice, the second time wide the other way
+    int32_t joins;       // +0x08: a ribbon through all the particles: 1 closes it to a ring, 2 has it start at the emitter
+    int32_t tiled;       // +0x0C: 1 keeps the texture from being stretched while the trail grows
+    int32_t length;      // +0x10: the places a particle's own keeps
+    float alphaStart;    // +0x14: the alpha at its first corners (a particle's own: where the particle is)
+    float alphaEnd;      // +0x18: and at its last
+    int32_t shown;       // +0x1C: the most places drawn, spread over those there are
     float follow;        // +0x20: below 1, its newest places are drawn in to a line this share of the way behind the particle
     float turn;          // +0x24: the share of the way its direction turns to the new one, each frame
 };
@@ -177,6 +187,7 @@ struct EmitterData {
     float distanceMax;           // +0x2B8
     float distanceMin;           // +0x2BC
     float distanceThreshold;     // +0x2C0: a move shorter than this counts as none
+    float emitCount;             // +0x2C4: read for how many particles there will be, for a ribbon's texture
     int32_t emitStart, emitEnd;  // +0x2C8: the frames (from the set's +0x260) it emits between
     int32_t waitBase, waitRange; // +0x2D0: the frames between emissions, base and random range
     float speed;                 // +0x2DC: the emission speed, times the set's +0x240
@@ -194,7 +205,7 @@ struct EmitterData {
                                  // the fade step is not positive)
     int32_t lifeRange;           // +0x320: the random part taken off the life (the emitter's animated +0x16C)
     int32_t childKind;           // +0x328: 5 gives each particle an emitter set of its own (0x003F80EC): its trail; 6 draws a trail
-                                 // through all of them (0x003F23C4)
+                                 // through all of them (drawRibbon)
     float m32C[2];               // +0x32C: constants of the particles' shader
     float m334;                  // +0x334: another
     uint8_t cellsAcross;         // +0x33B: the texture's cells in a row
@@ -223,6 +234,7 @@ struct EmitterData {
                                  // at its second and at its third
     int32_t colorRepeat[2];      // +0x4A8: how many times over in the life
     int32_t colorRandom[2];      // +0x4B0: nonzero starts each particle at a place of its own
+    float colorScale;            // +0x4B8: times the set's color, for the trails
     float alpha;                 // +0x4BC
     float alphaIn, alphaOut;     // +0x4C0: the alpha gained by the end of the fade in, lost from the fade out
     int32_t alphaInEnd;          // +0x4C8: in hundredths of the life
@@ -329,6 +341,9 @@ struct EmitterHandler {
     virtual uint32_t* draw(uint32_t* commands, EmitterSlot* emitter, bool held) = 0;
     // Slot +0x14: the same for the particles they started.
     virtual uint32_t* drawChildren(uint32_t* commands, EmitterSlot* emitter, bool held) = 0;
+    // Slots +0x18 and +0x1C: the same with nothing written, for a set run ahead (Slot288::runAhead).
+    virtual void moveParticles(EmitterSlot*) {}   // 0x003EB744
+    virtual void moveChildren(EmitterSlot*) {}    // 0x003ECB94
 
     uint32_t m08 = 0, m10 = 0, m14 = 0;   // +0x08, +0x10, +0x14: what a draw adds to the system's +0x4E0, +0x46C and +0x480
     uint32_t m0C = 0;                     // +0x0C: cleared with them, not read by what is ported
@@ -345,6 +360,7 @@ struct Callback24A : EmitterHandler {
     void step(EmitterSlot* emitter) override;                                              // 0x003F77B4
     int32_t particleKind() override { return 0; }                                          // 0x005648CC
     uint32_t* draw(uint32_t* commands, EmitterSlot* emitter, bool held) override;          // 0x003F43DC (effect_plain.cpp)
+    void moveParticles(EmitterSlot* emitter) override;                                     // 0x003F4680
     uint32_t* drawChildren(uint32_t* commands, EmitterSlot*, bool) override { return commands; }   // 0x003EB73C
 };
 // vtable 0x006EFE34 (+0x498)
@@ -353,12 +369,15 @@ struct Callback24B : EmitterHandler {
     int32_t particleKind() override { return 1; }                                          // 0x005648DC
     uint32_t* draw(uint32_t* commands, EmitterSlot* emitter, bool held) override;          // 0x003F5498 (effect_full.cpp)
     uint32_t* drawChildren(uint32_t* commands, EmitterSlot* emitter, bool held) override;  // 0x003F5734 (effect_children.cpp)
+    void moveParticles(EmitterSlot* emitter) override;                                     // 0x003F62DC
+    void moveChildren(EmitterSlot* emitter) override;                                      // 0x003F6638
 };
 // vtable 0x006EFE0C (+0x49C)
 struct Callback24C : EmitterHandler {
     void step(EmitterSlot* emitter) override;                                              // 0x003F4A48
     int32_t particleKind() override { return 3; }                                          // 0x005648D4
     uint32_t* draw(uint32_t* commands, EmitterSlot* emitter, bool held) override;          // 0x003F4D34 (effect_plain.cpp)
+    void moveParticles(EmitterSlot* emitter) override;                                     // 0x003F4E30
     uint32_t* drawChildren(uint32_t* commands, EmitterSlot*, bool) override { return commands; }   // 0x003EB73C
 };
 
@@ -479,6 +498,7 @@ struct EmitterSlot {
     Record60 record;               // +0x23C
     uint32_t written;              // +0x29C: the particles its last draw aged or wrote
     uint32_t childrenWritten;      // +0x2A0: and the child particles
+    uint32_t trailCorners;         // +0x2A4: the corners of its trails its last draw wrote
     // How its particles move, turn and scroll (effect_motion.h): chosen by 0x00113F2C, when it is made, from what its data has.
     uint8_t motion, turn, scroll;  // +0x2A8
     uint8_t facesMotion;           // +0x2AB: the way its particles go is worked out, for their drawing
@@ -514,7 +534,8 @@ struct SetSlot {
     float behind2[3];              // +0x5864: and one that follows that
     SetSlot* prev;                 // +0x5870
     SetSlot* next;                 // +0x5874
-    uint32_t m587C = 0;            // +0x587C
+    uint32_t firstCorner;          // +0x5878: how many corners the trails before it had, in its emitter's last draw
+    uint32_t corners = 0;          // +0x587C: and how many it has itself
 };
 
 class EffectSystem {
