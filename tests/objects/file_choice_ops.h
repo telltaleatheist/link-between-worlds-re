@@ -212,7 +212,9 @@ bool choiceOp(const std::string& verb, const std::vector<std::string>& w, X x, s
             b.input->flags = uint16_t(x(1)), b.input->m08 = x(2);
         return true;
     } else if (verb == "cbyte") {
-        (x(1) == 0x8C ? b.decided : b.byKeys) = uint8_t(x(2));
+        (x(1) == 0x8C   ? b.decided
+         : x(1) == 0xA9 ? static_cast<albw::FileSelectChoice&>(b).pressed
+                        : b.byKeys) = uint8_t(x(2));
         return true;
     } else if (verb == "cwait") {
         b.deciding.index = x(1) == 1 ? int16_t(-1) : x(1) ? int16_t(0x40) : FileSelectButton::kDecide;

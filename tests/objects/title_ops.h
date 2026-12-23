@@ -749,10 +749,6 @@ bool op(const std::string& name, const std::vector<std::string>& words, X x0, se
         m.current = int8_t(x(1));
         m.timeline = x(3) ? &logger : nullptr;
         m.changeState(int8_t(x(2)));
-    } else if (verb == "lslot") {
-        albw::UiNode4B9A10& n = list();
-        if (x(0) == 0x34)
-            n.hide();
     } else if (verb == "patch") {
         patch(anim_ops::textOf(words.at(1)), anim_ops::textOf(words.at(2)), x(2));
     } else if (verb == "take") {   // the title the task manager made

@@ -211,6 +211,7 @@ struct LayoutPlay {
     void holdAt(float frame);       // 0x002316CC: at `frame`, no further than its first and last
     void setFrame(int32_t frame);   // 0x0023194C: moved to `frame`, playing on if it was
     int32_t frame() const;    // 0x00532C2C: the frame it is at, cut to a whole one; 0 with none
+    float speed() const;      // 0x00532B54: the frames it goes on by each step; 0 with none
 
     int16_t mode = Forward;                   // +0x00
     int16_t index = -1;                       // +0x02

@@ -126,8 +126,9 @@ The object is 0x238 bytes (vtable `0x006F205C`):
 | +0x1F0, +0x200, +0x208 | the headline, "file full" and "delete" texts, each a text of 0x400 bytes linked to its text box |
 
 No state is set when it is made. `startShown` (`0x00456D70`) sets the first ones, when the list is called. The three files' buttons
-and the other eight are the real ones. Ported besides: the states Wait, ButtonDecideToSelected, the start of AnimToSelected and End,
-all of the headline's three, `draw`, `startShown` and `shown`. The other handlers and `hide` are stops by address.
+and the other eight are the real ones. Ported besides: the states Wait, ButtonDecideToSelected, AnimToSelected, NewSelected,
+CntSelected, AnimToWait and End, the wait in ModeSelect, all of the headline's three, `draw`, `startShown`, `shown` and `hide`. The
+handlers of the choice of mode, copy and delete are stops by address.
 
 `0x00576194`, listed under F1 below, is not a change of state: it is the list's type check (its slot +0x00), which C++'s own
 type information replaces.
@@ -278,9 +279,53 @@ limit: whoever comes to the file select later than that hears the music change a
 **The drawing** (`0x0045B450`). Before it draws, the list looks at where the headline's window is. With the window visible and its corner
 left of -160, at 0 or right of it, or above 120, nothing of the list is drawn at all.
 
-**Stops**, by address: what follows a press of a button (`0x004576CC`), the rest of the list's
-states, `hide` (`0x0045B640`), and of the scene a file taken (`0x0029CD88`) and its steps 2, 3 and 4 (`0x0029D004`, `0x0029D020`,
-`0x0029D038`). The tests answer the first on both sides with a note of what it was given.
+**Stops**, by address: of the scene a file taken (`0x0029CD88`) and its steps 2, 3 and 4 (`0x0029D004`, `0x0029D020`, `0x0029D038`).
+
+## From a picked file
+
+Ported in `src/game/common/file_select_list.*`. Tests: `file_open_scene`, `file_open_list` and `file_open_parts`
+(`tests/differential/test_file_open.py`).
+
+**It opens.** Once the list's animation and the file's own are both over (`0x00459AF0`), a file that was played or has a name shows
+start, back, copy and delete. An empty one asks for its name, or first for normal or hard mode when hard mode is open. The question itself
+is not ported and stops at `0x0045A1E4`.
+
+**The cursor** starts on start for a file with a name, and on the name for a new one. Going to a button (`0x004576CC`) puts the frame around
+it and starts its waiting animation, with a sound when a direction button brought it there. In a file with a name each direction has its
+own target from each button (table `0x006A5DB0`):
+
+| from | up | down | left | right |
+|---|---|---|---|---|
+| start | copy | copy | start | start |
+| back | start | start | delete | copy |
+| copy | start | start | back | delete |
+| delete | start | start | copy | back |
+
+In a new file up and down go through name, start and back, around at both ends. With several directions held in one calc each is obeyed in
+turn: down, up, right, left.
+
+**Start.** A or a finger presses it. When its animation is over the list goes to End (`0x00457080`): the start sound plays, the music goes
+over 15 frames, and the list leaves the open menus. From then on the scene knows which file was taken. A new file is given its name just
+before (`0x002939A4`), and its hard mode mark (`0x002937AC`) if that was chosen. The mark is set only while the common save has hard
+mode open.
+
+**Back.** B presses it from any button, a finger does too. The buttons leave, the file's button closes, the headline goes back to
+`HeadLineText_00` and the frame leaves until the files stand still again (`0x00459BCC`, `0x0045792C`). Then the list listens as it did
+before. A name that was typed is dropped: the file gets its "new file" text back and stays empty.
+
+**Copy and delete** are only led to from here. Copy counts the empty files besides this one: with two it asks which, with one it goes
+there, with none it says so.
+
+**A new file's name** begins as the game's own, the message `cmn_initial_playername` of "Common" ("?" if it isn't there). Pressing the name brings a guide over the
+screen; once the guide stands, the 3DS's keyboard is asked for with the name so far in it. When the keyboard has closed and the name's button
+is at rest, the guide goes and the buttons answer again. Canceled, the name stays as it was. Text typed becomes the name at once, but
+goes into the file only with start.
+
+**The list hidden** (`0x0045B640`): the files, the six choices, start and back are hidden at once if they aren't yet, all of them are
+taken from under the list, the open menus take input again, and the list leaves them if it is on top.
+
+**Stops**, by address: a name put on a file's button (`0x0047FD30`), its "new file" text put there again (`0x0047FE10`), and the keyboard asked
+for (`0x0019AC24`). The tests answer all three on both sides, with a name typed, an empty one and a canceled one.
 
 ## The other buttons
 
@@ -299,7 +344,7 @@ we have it once. Each is 0xAC bytes and is a part of the list's own layout. All 
 | +0x50, +0x5C | lit up, and pressed |
 | +0x68 | the state machine, 3 states (table `0x0069C50C`), none with a leaving handler |
 | +0x8C | it has been pressed |
-| +0x90 | its waiting animation. Nothing here plays it |
+| +0x90 | its waiting animation, begun when the list puts the cursor on it |
 | +0xA8 | the list chose it with the console's buttons |
 | +0xA9, +0xAA | a choice's only: it was pressed in this frame; its animation ended in this frame |
 
@@ -397,10 +442,10 @@ scene's own classes that did not run. Shared code that already has a story is le
 | F2 | The three file buttons and the frame | 5,308 | 33 | the files light up, open and close | each button's 17 states forced in turn, then the scene | F1 |
 | F3 | The other buttons: start, back, copy, delete, normal and hard | 5,456 | 27 | buttons answer to a press and a touch | the same, by buttons and by touch | F2 |
 | F4 (ported) | The screen's own frame, its headline and the way in | 7,304 | 39 | the list comes in and says what to do | the scene from the button to the list | F3 |
-| F5 | Choosing: a file opened, a new one, the mode, start and back | 5,184 | 17 | pick a file and begin, or go back | runs with an empty, a named and a played slot, hard mode open and not | F4 |
+| F5 (ported) | Choosing: a file opened, a new one, the mode, start and back | 4,632 | 15 | pick a file and begin, or go back | runs with an empty, a named and a played slot, hard mode open and not | F4 |
 | F6 (ported, ALBW-403) | The chosen file on the top screen | 7,528 | 29 | you see how far each file is | slots drawn with every sword, tunic, shield, place and rupee count | F1 |
 | F7 | The hearts, the name, and typing it | 3,864 | 13 | a file gets its name | names of every length, typed and cancelled; hearts from 3 to 20 | F5, F6 |
-| F8 | Copy | 7,156 | 26 | copy a file to another slot | copies with no, one and two free slots, cancelled at each step | F5 |
+| F8 | Copy | 7,708 | 28 | copy a file to another slot | copies with no, one and two free slots, cancelled at each step | F5 |
 | F9 | Delete and the choice of mode | 4,368 | 24 | delete a file; choose hard mode | X, L and R held for 179 and 180 calcs, one let go; the StreetPass call answered | F5, ALBW-335 |
 | F10 | From the file to the game | 2,884 | 11 | the game starts with your file | both ways to the main game, and the save's bytes compared | F5 |
 | M1 | A model made with its animations, 1 of 2: the maker the logo uses | 2,324 | 11 | things that move in 3D can be made | direct calls on the logo's and the camera's own files | K6, K7 |
@@ -611,7 +656,7 @@ that called it. "end" is the scene's end and "shared" is as above.
 | F4 | 0066D544 | 208 | files | `0x00456D70` |
 | F4 | 0066D614 | 376 | title | `0x0045BB5C` |
 | F5 | 00457080 | 112 | files | `0x00458694` |
-| F5 | 004571B0 | 416 | files | `0x00456C90` |
+| F8 | 004571B0 | 416 | files | `0x00456C90` |
 | F5 | 004576CC | 608 | files | `0x00456FD0` |
 | F5 | 0045792C | 72 | files | `0x00456C90` |
 | F5 | 00458438 | 40 | files | `0x00456C90` |
@@ -622,7 +667,7 @@ that called it. "end" is the scene's end and "shared" is as above.
 | F5 | 004596A0 | 140 | files | `0x00456C90` |
 | F5 | 00459AF0 | 220 | files | `0x00456C90` |
 | F5 | 00459BCC | 260 | files | `0x00458460` |
-| F5 | 00459ECC | 136 | files | `0x004571B0` |
+| F8 | 00459ECC | 136 | files | `0x004571B0` |
 | F5 | 0045A264 | 192 | files | `0x00457974` |
 | F5 | 0045A3E4 | 16 | files | `0x00458B00` |
 | F5 | 0045A3F4 | 324 | files | `0x004596A0` |

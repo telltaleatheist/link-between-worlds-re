@@ -1,7 +1,7 @@
 // The file select's screen on the touch screen, Mn_FileSelectB: the three files, every button and question, the headline
-// over them (docs/file-select.md, "The list's screen"): how it is made, how it comes in, and the three files to choose from. The
-// states past a chosen file's opening are not ported, and each of their functions stops the program by its address. The states'
-// names are the binary's texts, the other names are ours.
+// over them (docs/file-select.md, "The list's screen"): how it is made, how it comes in, the three files to choose from, and a file
+// opened: started, named or left. The choice of mode, copy and delete are not ported, and each of their functions stops the
+// program by its address. The states' names are the binary's texts, the other names are ours.
 #ifndef ALBW_GAME_COMMON_FILE_SELECT_LIST_H
 #define ALBW_GAME_COMMON_FILE_SELECT_LIST_H
 
@@ -19,6 +19,7 @@ class GameTextBox;
 
 namespace albw {
 
+class GameInput;
 struct MessageText;
 
 // The screen's thirty states, each with its enter and frame handlers' addresses (the table at 0x006A5A34). Only Wait has an
@@ -79,7 +80,7 @@ struct FileSelectList : UiNode4B9A10 {
     // eleven buttons put under it.
     void startShown() override;
     void shown() override;        // 0x00456C90: its state's frame, then its headline's
-    void hide() override;         // 0x0045B640, not ported
+    void hide() override;         // 0x0045B640: its buttons gone at once and taken from under it, and itself from the open menus
 
 #define ALBW_STATE_HANDLERS(name, entryAt, frameAt) \
     void enter##name();                           \
@@ -94,13 +95,14 @@ struct FileSelectList : UiNode4B9A10 {
     // 0x00459280: the other buttons' waiting animation stopped, where it plays, and their way out of it played.
     void stopWaiting();
     // 0x0045918C, each frame of a state that asks something: the first of start, back and the six choices that is pressed, or
-    // lit up, done as it says (0x004576CC); with none, the console's buttons heard again once the top screen's guide is gone.
+    // lit up, put under the cursor; with none, the console's buttons heard again once the top screen's guide is gone.
     void watchButtons();
     void pressButton();     // 0x00459388: the button under the cursor (+0x210) lit up, as chosen with the console's buttons
     void leaveButtons();    // 0x00457510: back, start and the choices in place sent out
     int32_t taken() const;  // 0x00576160: the file the game is to start with, once start's animation is over; -1 before
-    // 0x004576CC, not ported: what a button does. It stops the program; the tests answer it.
-    static void (*sPress)(FileSelectList& list, int32_t button, int32_t zero);
+    // 0x004576CC: `button` under the cursor: the frame put around it, its waiting animation begun, and that of the one before
+    // stopped; with a sound or without. Nothing in the state Wait, where the cursor is on the files.
+    void selectButton(int32_t button, bool sound);
     enum Button : int32_t { kStart = 6, kBack = 7 };   // below them the choices
 
     // A text box of the screen and what writes its message into it.
@@ -126,17 +128,28 @@ struct FileSelectList : UiNode4B9A10 {
     Line deleteText;                           // +0x208: T_Delete_00
     int32_t m210 = -1;                         // +0x210: what the cursor is on: a file, or a Button; -1 for nothing
     int32_t m214 = -1;                         // +0x214: the file chosen, -1 while there is none
-    uint8_t m218 = 0;                          // +0x218: set, the console's buttons are not heard again by themselves
-    const char16_t* m220 = u"";                // +0x21C: a 16-bit string (its vtable 0x006F599C, its text at +0x220)
+    uint8_t m218 = 0;                          // +0x218: the keyboard is out: the console's buttons are not heard again by themselves
+    const char16_t* m220 = u"";                // +0x21C: the new file's name, a 16-bit string (its vtable 0x006F599C, its text at +0x220)
     uint8_t m224 = 0;                          // +0x224: the console's buttons are heard, not only a finger
-    uint32_t m228 = 0, m22C = 0, m230 = 0;     // +0x228
-    uint8_t m234 = 0;                          // +0x234
+    uint32_t m228 = 0;                         // +0x228
+    uint32_t m22C = 0;                         // +0x22C: how many empty files a copy could go to
+    uint32_t m230 = 0;                         // +0x230: the last of them, or the one chosen
+    uint8_t m234 = 0;                          // +0x234: set, the new file is made a hard mode one as it is started
 
 private:
     FileButton& fileAt(int32_t i) const { return *files[uint32_t(i) < uint32_t(kFiles) ? i : 0]; }
     FileSelectChoice& choiceAt(int32_t i) const { return *choices[uint32_t(i) < uint32_t(kChoices) ? i : 0]; }
     void setHeadLine(const char* label);
 };
+
+// The functions of a new file's name that have no port. Each is called through a pointer that stops the program at the
+// function's address; the tests put their own answers in their place.
+struct FileNameParts {
+    void (*showName)(FileStateNode* contents, const char16_t* name);   // 0x0047FD30: put on the file's button
+    void (*showNewFile)(FileStateNode* contents);                      // 0x0047FE10: the empty file's text put there again
+    void (*askName)(GameInput& input, const char16_t* name);           // 0x0019AC24: the keyboard asked for, `name` in it
+};
+extern FileNameParts gFileNameParts;
 
 }  // namespace albw
 

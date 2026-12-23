@@ -248,6 +248,21 @@ void SaveSlot::setName(const char16_t* name, uint32_t length) {
     std::memset(at + 2 * length, 0, 2);
 }
 
+// 0x00320D50
+void SaveSlot::markHardMode() {
+    if (!SaveData::sInstance)   // FIX (A)
+        originalFaults(0x00320D60, "a hard mode file made with no save data");
+    if (SaveData::sInstance->files.hardModeOpen())
+        bytes()[0xD76] = 1;
+}
+
+// 0x002937AC. FIX (A): a slot past the third would have what follows the slots written over.
+void SaveFiles::markHardMode(uint32_t index) {
+    if (index >= 3)
+        originalFaults(0x00320D6C, "a save slot past the third made a hard mode file");
+    slots[index].markHardMode();
+}
+
 // 0x002939A4. The original first copies the name to its own stack, eleven characters at most, and does nothing with the copy.
 // FIX (A): a slot past the third would have what follows the slots written over.
 void SaveFiles::setName(uint32_t index, const char16_t* name) {

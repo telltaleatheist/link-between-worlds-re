@@ -23,14 +23,33 @@ namespace title_ops {
 albw::FileSelectList& list();
 std::string line();
 
-// The function with no port, answered as startup_file_way.py's `answers` does.
+inline uint32_t nameCrc(const char16_t* s) {
+    size_t n = 0;
+    while (s && s[n])
+        ++n;
+    return crc(s, 2 * n);
+}
+inline uint32_t whose(const albw::FileStateNode* contents) {
+    for (uint32_t i = 0; i < 3; ++i)
+        if (fileButton(i).contents == contents)
+            return i;
+    return 9;
+}
+
+// The functions with no port, answered as startup_file_way.py's `answers` does.
 inline void answerWay() {
-    albw::FileSelectList::sPress = [](albw::FileSelectList& l, int32_t button, int32_t zero) {
-        log(0x004576CC, {&l == &list(), uint32_t(button), uint32_t(zero)});
+    albw::gFileNameParts = {
+        [](albw::FileStateNode* c, const char16_t* name) { log(0x0047FD30, {whose(c), nameCrc(name)}); },
+        [](albw::FileStateNode* c) { log(0x0047FE10, {whose(c)}); },
+        [](albw::GameInput& input, const char16_t* name) {
+            log(0x0019AC24, {&input == albw::GameInput::sInstance, nameCrc(name)});
+            input.m671 = 1;
+            input.m672 = 0;
+        },
     };
 }
 // As they are with nothing answered.
-inline void (*gPressStop)(albw::FileSelectList&, int32_t, int32_t) = albw::FileSelectList::sPress;
+inline const albw::FileNameParts gNameStops = albw::gFileNameParts;
 inline void (*gFileSelect)(albw::TaskFileSelect*) = albw::gFileSelectParts.fileSelect;
 
 inline std::string hexBytes(const void* p, size_t n) {
@@ -66,7 +85,10 @@ inline std::string wayText() {
         words(out, {m->count, uint8_t(m->current), uint8_t(m->previous)});
     const char* const label = n.m1F8.cstr();
     words(out, {uint8_t(n.before), uint8_t(n.state), uint8_t(n.next), n.m18, uint32_t(n.m48.count), uint32_t(n.m58.count),
-                uint32_t(n.m210), uint32_t(n.m214), n.m218, n.m224, n.m228, n.m22C, n.m230, n.m234, crc(label, std::strlen(label))});
+                uint32_t(n.m210), uint32_t(n.m214), n.m218, n.m224, n.m228, n.m22C, n.m230, n.m234, crc(label, std::strlen(label)),
+                nameCrc(n.m220)});
+    if (const albw::GameInput* i = albw::GameInput::sInstance)
+        words(out, {i->m671, i->m672});
     for (const albw::LayoutPlay& p : n.icons)
         plays += playText(p);
     for (const albw::LayoutPlay& p : n.plays0F8)
@@ -112,9 +134,9 @@ inline std::u16string wideText(const std::string& hex) {
     return out;
 }
 
-// The label taken out of the list's message file, as its LBL1 section has them.
-inline void dropLabel(const std::string& name, std::string& out) {
-    const albw::MsgText* const texts = albw::MsgMgr::sInstance->findTexts(sead::SafeString("Mn_FileSelectB"));
+// The label taken out of the message file `file`, as its LBL1 section has them.
+inline void dropLabel(const std::string& name, const std::string& file, std::string& out) {
+    const albw::MsgText* const texts = albw::MsgMgr::sInstance->findTexts(sead::SafeString(file.c_str()));
     const uint8_t* at = texts->data + 0x20;
     while (std::memcmp(at, "LBL1", 4) != 0)
         at += 0x10 + ((albw_ctr::le32(at + 4) + 15) & ~15u);
@@ -144,6 +166,9 @@ inline void wayLose(uint32_t k) {
     case 8: n.m1C = nullptr; break;
     case 0xC: n.back = nullptr; break;
     case 0xD: n.choices[5] = nullptr; break;
+    case 0x10: n.start = nullptr; break;
+    case 0x11: n.files[0] = nullptr; break;
+    case 0x12: n.files[0]->contents = nullptr; break;
     case 0xE:
         gKept = &n;
         FileSelectScreens::sInstance = nullptr;
@@ -190,7 +215,11 @@ bool wayOp(const std::string& verb, const std::vector<std::string>& w, X x, albw
         return true;
     }
     if (verb == "wunanswer") {
-        List::sPress = gPressStop;
+        switch (x(0)) {
+        case 1: albw::gFileNameParts.showName = gNameStops.showName; break;
+        case 2: albw::gFileNameParts.showNewFile = gNameStops.showNewFile; break;
+        default: albw::gFileNameParts.askName = gNameStops.askName; break;
+        }
         return true;
     }
     if (verb == "wcalc" || verb == "wsteps") {
@@ -225,9 +254,33 @@ bool wayOp(const std::string& verb, const std::vector<std::string>& w, X x, albw
     } else if (verb == "wcall") {
         wayCall(x(0), out);
     } else if (verb == "wslot") {
-        x(0) == 0x24 ? wayList().startShown() : wayList().shown();
+        x(0) == 0x24 ? wayList().startShown() : x(0) == 0x34 ? wayList().hide() : wayList().shown();
     } else if (verb == "wmove") {
         wayList().moveCursor(int32_t(x(0)));
+    } else if (verb == "wpress") {
+        wayList().selectButton(int32_t(x(0)), x(1) != 0);
+    } else if (verb == "wtyped") {
+        albw::GameInput& i = *albw::GameInput::sInstance;
+        const bool typed = w.size() > 2;
+        const std::u16string text = wide(2);
+        if (typed)
+            std::memcpy(static_cast<uint8_t*>(i.buffer) + x(0), text.c_str(), 2 * text.size() + 2);
+        i.settings.m138[3] = typed ? x(0) : 0xFFFFFFFFu;
+        i.m671 = 0;
+        i.m672 = 1;
+        shown = false;
+    } else if (verb == "wkeys") {
+        albw::GameInput::sInstance->m671 = uint8_t(x(0));
+        albw::GameInput::sInstance->m672 = uint8_t(x(1));
+        shown = false;
+    } else if (verb == "wmark") {
+        albw::SaveData::sInstance->files.markHardMode(x(0));
+        out += ";" + h_ops::hx(saveOf(x(0)).bytes()[0xD76]);
+        shown = false;
+    } else if (verb == "wspeed") {
+        if (x(0) < 0x8000)
+            wayList().m1C->anims[x(0)].speed = albw_f32_from_bits(x(1));
+        out += ";" + h_ops::hx(albw_f32_bits(playOf(x(0)).speed()));
     } else if (verb == "wto") {
         (x(0) ? wayList().headLineState : wayList().screenState).changeState(int8_t(x(1)));
     } else if (verb == "wstate") {
@@ -239,6 +292,7 @@ bool wayOp(const std::string& verb, const std::vector<std::string>& w, X x, albw
     } else if (verb == "wset") {
         List& n = wayList();
         switch (x(0)) {
+        case 0xF8: n.m1C->anims[n.plays0F8[0].index].playing = uint8_t(x(1)); break;
         case 0x210: n.m210 = int32_t(x(1)); break;
         case 0x214: n.m214 = int32_t(x(1)); break;
         case 0x218: n.m218 = uint8_t(x(1)); break;
@@ -301,7 +355,7 @@ bool wayOp(const std::string& verb, const std::vector<std::string>& w, X x, albw
         wayLose(x(0));
         shown = false;
     } else if (verb == "wlabel") {
-        dropLabel(anim_ops::textOf(w.at(1)), out);
+        dropLabel(anim_ops::textOf(w.at(1)), w.size() > 2 ? anim_ops::textOf(w[2]) : "Mn_FileSelectB", out);
         shown = false;
     } else if (verb == "wname") {
         const std::u16string text = wide(2);

@@ -161,7 +161,7 @@ def title_made(c):
     # its own prepare a second time, and left with no race's object; with no StreetPass of its own yet: made, and then a file
     # handed out to it
     cases.append((NORMAL, ALONE_MADE + T('slot 6c', 'put cur 1', 'slot 68'), 'fault@320d34'))
-    cases.append((NORMAL, MADE + T('put state 4 3 4', 'slot 68'), 'notported@45b640'))
+    cases.append((NORMAL, MADE + T('put state 4 3 4', 'slot 68'), None))
     cases.append((NORMAL, BASE + ['rzinit'] + saved(1, 3, 5) + T('make', 'pass 0', 'slot 28'), 'notported@19cdbc'))
     # too little room: for the task, for its camera, its tables and names, with the room behind made or not; for the holder of the
     # screens; for each screen in turn; for the logo
@@ -294,9 +294,9 @@ def renamed(pane, to):
 def file_list(c):
     """The file select's list (0x0045BB5C): made in the scene's prepare (with its world, and by itself) and alone, with the
     player's layouts, every block it allocates compared; each of its two machines from every state to every state
-    (0x0066D544), and each stop its own handlers and slots make; a text box not there or not a text box; and too little room."""
+    (0x0066D544), and stops of its own handlers; a text box not there or not a text box; and too little room."""
     cases = [(NORMAL, MADE, None), (NORMAL, ALONE_MADE + T('screen 3'), None), (NORMAL, ALONE_MADE + T('walk 0', 'walk 1'), None)]
-    stops = [('lchange 0 ff 3', '45a1e4'), ('lchange 0 1 1d', '459cd0'), ('lslot 34', '45b640')]
+    stops = [('lchange 0 ff 3', '45a1e4'), ('lchange 0 1 1d', '459cd0')]
     cases += [(NORMAL, ALONE_MADE + T(op), 'notported@' + at) for op, at in stops]
     # with a logger set: to a state with a name, and to one past the names
     cases += [(NORMAL, ALONE_MADE + T('lchange 0 1 %x 1' % to), 'notported@10beb4') for to in (2, 40)]

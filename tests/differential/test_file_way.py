@@ -91,8 +91,8 @@ def file_way_scene(c):
         'wpad %x' % m, 'wcalc 1', 'wpad 0', 'wcalc 2')]
     for i, (last, kinds) in enumerate(SAVES[1:4]):
         go = MADE + SOUNDS + files(last, kinds, i & 1) + PRESSED + T('wcalc 18')
-        cases.append((go + T(*way, 'wpad %x' % A, 'wcalc 1', 'wpad 0', 'wcalc 20'), 'notported@459af0'))
-        cases.append((go + T('fin %x 8 0' % i, 'wcalc 2', 'fin %x 10 0' % i, 'wcalc 2'), 'notported@459af0'))
+        cases.append((go + T(*way, 'wpad %x' % A, 'wcalc 1', 'wpad 0', 'wcalc 20'), None))
+        cases.append((go + T('fin %x 8 0' % i, 'wcalc 2', 'fin %x 10 0' % i, 'wcalc 2'), None))
     # the room behind once a file is chosen: the one shown, another, that one again; while the world is on its way; and while
     # the room is
     go = MADE + files(1, (0, 2, 2)) + T('wreal', 'put busy 0', 'to 4', 'slot 64', 'rto 1')
@@ -136,8 +136,8 @@ def file_way_list(c):
     # standing still: a finger on each file, slid off, let go; with a button at the same time; buttons not listened to
     cases.append((IN + T(*[o for i in range(3) for o in ('fin %x 8 0' % i, *button(DOWN), 'fin %x 20 0' % i, *button(DOWN), 'fin %x 0 0' % i)],
                          'fin 0 28 0', 'fin 1 8 0', 'wsteps 1', 'fin 0 0 0', 'fin 1 0 0', *button(DOWN), 'fin 2 28 0', *button(UP)), None))
-    cases += [(IN + T('fin %x %x 0' % (i, f), 'wsteps 3'), 'notported@459af0') for i, f in ((0, 0x10), (1, 0x18), (2, 0x30))]
-    cases += [(IN + T(*[o for _ in range(n) for o in button(DOWN)], *button(A, 20)), 'notported@459af0') for n in (0, 1, 2)]
+    cases += [(IN + T('fin %x %x 0' % (i, f), 'wsteps 3'), None) for i, f in ((0, 0x10), (1, 0x18), (2, 0x30))]
+    cases += [(IN + T(*[o for _ in range(n) for o in button(DOWN)], *button(A, 20)), None) for n in (0, 1, 2)]
     # Wait begun again with a file chosen before, from each place of the files; and with none
     cases.append((IN + T(*[o for f in (-1, 0, 1, 2) for s, x in ((3, 3), (0, 0), (4, 0), (0, 1)) for o in (
         'wset 214 %x' % (f & 0xFFFFFFFF), 'wset 224 0', 'wset 234 1', *['wfile %x %x %x' % (i, s, x) for i in range(3)], 'wenter 0 0')]), None))
@@ -204,7 +204,7 @@ def file_way_parts(c):
         'wstate 0 %x' % s, 'wset 210 %x' % (b & 0xFFFFFFFF), 'wset 224 1', 'wtake 1 1', 'wcall 1')]), None))
     # noticed: each in each of its states or marked, two at once, none with the guide there or not and the buttons kept from being heard
     quiet = [o for k in range(8) for o in ('cto %x 0' % k, 'cbyte %x a8 0' % k)]
-    cases.append((IN + T(*quiet, *[o for k in range(8) for s in (0, 1, 2) for m in (0, 1) for o in (
+    cases.append((IN + T('wstate 0 5', *quiet, *[o for k in range(8) for s in (0, 1, 2) for m in (0, 1) for o in (
         'cto %x %x' % (k, s), 'cbyte %x a8 %x' % (k, m), 'wset 224 1', 'wcall 0', 'cto %x 0' % k, 'cbyte %x a8 0' % k)],
         'cto 6 1', 'cto 7 1', 'cto 0 1', 'wcall 0', 'cto 6 0', 'wcall 0', 'cto 7 0', 'wcall 0', 'cto 0 0',
         *[o for kept in (0, 1) for s in (0, 3) for o in ('wset 218 %x' % kept, 'wset 224 0', 'put state 3 %x %x' % (s, s), 'wcall 0')],
@@ -226,5 +226,5 @@ def file_way_parts(c):
     cases.append((IN + T('wname 0 ' + names[1], 'wempty 0', 'wlong 0 10000', 'wlong 0 10003', 'wlong 0 40000', 'wlong 0 40001', 'wlong 0 40002'), None))
     cases += [(IN + T(*ops), at) for ops, at in (
         (('wname 0',), 'fault@2939f8'), (('wname 3 ' + names[1],), 'ours@320da8'), (('wlose 0', 'wstate 0 5', 'wcall 1'), 'fault@166c00'),
-        (('wlose e', 'wcall 0'), 'fault@547454'), (('wunanswer 1', 'cto 6 1', 'wcall 0'), 'notported@4576cc'))]
+        (('wlose e', 'wcall 0'), 'fault@547454'))]
     run(c, 'file_way_parts', cases, functions=OWN, waive=WAIVE)

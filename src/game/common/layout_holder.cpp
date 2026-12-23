@@ -404,6 +404,9 @@ int32_t LayoutPlay::frame() const {
     return layout && index >= 0 ? albw_f32_to_s32(layout->at(index, 0x00532C5C).frame) : 0;
 }
 
+// 0x00532B54
+float LayoutPlay::speed() const { return layout && index >= 0 ? layout->at(index, 0x00532B84).speed : 0.0f; }
+
 // 0x0051E300
 bool UiNode::visible() const { return (m18 & 1) || next == kIn || state == kIn || next == kOut || state == kOut; }
 

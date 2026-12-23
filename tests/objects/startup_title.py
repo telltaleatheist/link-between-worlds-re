@@ -38,7 +38,6 @@ answered on both sides; title_ops.h is our side. One op, 'rtitle' and a verb; nu
   rename l p q       in the loaded layout l the pane p, of any kind, named q; names in hex
   walk m             the list's machine m (0, or the headline's 1) from every state to every state, its handlers stood in for
   lchange m a b l    its machine m from its state a to b with its own handlers; with l, a logger set
-  lslot 34           the list hidden, which has no port
   screen 4 / 5 i     the frame made by itself, and file i's button: every block of it
   screen 6           the file select's top screen made by itself: every block of it
   (the verbs of the file buttons and the frame at work: startup_file_button.py; of the other buttons:
@@ -120,7 +119,6 @@ BUDGET = 400_000_000
 PLAIN = 0x006EB32C
 SCREENS = (0x00475CC4,)
 LIST, LIST_SIZE, LOAD_LAYOUT = 0x0045BB5C, 0x238, 0x0016739C
-LIST_HIDE = 0x0045B640
 CALLS = (0x004EFB10, 0x004EF418, 0x0025FCB4, 0x0025F9FC,
          0x006600C4, 0x0029B9CC, 0x00122C78, 0x00122E08, 0x0029CC88, 0x00320DB0)
 LEAVES_UNSET = (0x004C8C3C, 0x004EEFA0)   # the links read, then the world made, in the task's heap
@@ -129,11 +127,11 @@ TOUR = (0x0029B9CC, 0x00122C78, 0x00122E08)   # the camera's, which have a port:
 # What ours stops at when nothing answers (notPorted): the original is stopped there too (startup_run.NOT_PORTED).
 LIST_H = pathlib.Path(__file__).resolve().parents[2] / 'src/game/common/file_select_list.h'
 HANDLERS = [int(a, 16) for pair in re.findall(r'X\(\w+, +(0x\w+), +(0x\w+)\)', LIST_H.read_text()) for a in pair]
-NOT_PORTED = [a for a in CALLS if a not in TOUR + (startup_file_way.FILE_SELECT,)] + list(SCREENS) + [LIST_HIDE] + [
+NOT_PORTED = [a for a in CALLS if a not in TOUR + (startup_file_way.FILE_SELECT,)] + list(SCREENS) + [
     a for a in HANDLERS if a not in startup_file_way.PORTED] + startup_file_button.NOT_PORTED + startup_file_way.NOT_PORTED + [
     0x002DFC88, 0x001DBCBC, 0x004C6A78]
 CHANGE_LIST = 0x0066D544
-ANSWERED = startup_file_button.PARTS + (startup_file_way.PRESS,)   # by the files' own modules
+ANSWERED = startup_file_button.PARTS + startup_file_way.NAMES   # by the files' own modules
 EMPTY_TEXT = 0x001680F8   # the text of a box filled later, which its constructor copies by the box's room
 LIST_NAMES = 0x0058FC28   # the static initializer that makes the list's names (0x00713968, 0x0079C3E4 and 0x0079C414)
 SHADOWS = 0x0019CDBC
@@ -782,9 +780,6 @@ class TitleOps:
             self.byte(m + 4, x(1))
             o.put(m + 0x10, LOGGER if x(3) else 0)
             self._run(lambda: o.call(CHANGE_LIST, [m, x(2)], budget=BUDGET))
-        elif verb == 'lslot':
-            n = self._list()
-            self._run(lambda: o.call(u(u(n) + x(0)), [n, 0, 0], budget=BUDGET))
         elif verb == 'patch':
             self._run(lambda: self._patch(bytes.fromhex(w[0]).decode(), bytes.fromhex(w[1]).decode(), x(2)))
         elif verb == 'order':

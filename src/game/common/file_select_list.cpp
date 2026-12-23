@@ -155,8 +155,10 @@ FileSelectList::FileSelectList(uint32_t address3ds) : UiNode4B9A10(1, address3ds
     setUp(headLineState, this, kHeadLineRows, 0x0066D6DC);
 }
 
-void (*FileSelectList::sPress)(FileSelectList& list, int32_t button, int32_t zero) = [](FileSelectList&, int32_t, int32_t) {
-    notPorted(0x004576CC);
+FileNameParts gFileNameParts = {
+    [](FileStateNode*, const char16_t*) { notPorted(0x0047FD30); },
+    [](FileStateNode*) { notPorted(0x0047FE10); },
+    [](GameInput&, const char16_t*) { notPorted(0x0019AC24); },
 };
 
 namespace {
@@ -164,6 +166,7 @@ namespace {
 const char kLayout[] = "Mn_FileSelectB";   // 0x00713968
 constexpr const char* kSelectSound = "SE_S_FILE_SELECT";   // 0x0045BB34
 constexpr const char* kDecideSound = "SE_S_FILE_DECIDE";   // 0x0045BB48
+constexpr uint32_t kA = 1, kB = 2;   // the console's buttons
 
 // What a function reads through a pointer. FIX (A): null where the original goes through null, `at`.
 template <class T>
@@ -175,8 +178,10 @@ T& there(T* p, uint32_t at) {
 
 bool settled(const UiNode& n) { return n.state == UiNode::kShown && n.next == UiNode::kShown; }
 
+bool gone(const UiNode& n) { return n.state == UiNode::kHidden && n.next == UiNode::kHidden; }
+
 void comeIn(UiNode& n) {
-    if (n.state == UiNode::kHidden && n.next == UiNode::kHidden)
+    if (gone(n))
         n.next = UiNode::kIn;
 }
 
@@ -195,17 +200,27 @@ void putLabel(const FileSelectList::Line& line, const char* label) {
         put(line, found);
 }
 
+// A sound of a button's, where the button is.
+void playOn(const FileSelectButton& button, const char* name) {
+    sound::SoundSystem::startOn(sound::SoundSystem::sInstance, sead::SafeString(name), button.m1C, nullptr);   // 0x00533078
+}
+
 void playSound(const char* name) {
     sound::SoundSystem::startChecked(sound::SoundSystem::sInstance, sead::SafeString(name), nullptr);   // 0x00587F74
 }
 
 // The chosen file's slot. FIX (A): with a number past the third the original reads what lies there as one.
 const SaveSlot& slotOf(int32_t file) {
-    const SaveData& save = there(SaveData::sInstance, 0x0045AB58);
+    const SaveData& save = there(SaveData::sInstance, 0x0054D224);
     if (uint32_t(file) >= 3)
         originalFaults(0x0054D224, "a file past the third opened");
     return save.files.slots[file];
 }
+
+bool isEmpty(const SaveSlot& slot) { return slot.isNew() && !slot.hasName(); }   // 0x0054D224, 0x0054D240
+
+// The buttons just pressed on the controller the list listens to.
+uint32_t pressedOn(const FileSelectList& list, uint32_t at) { return there(GameInput::sInstance, at).wrapper(list.m70)->base.padTrig; }
 
 }  // namespace
 
@@ -257,7 +272,34 @@ void FileSelectList::shown() {
     headLineState.executeState(0x00456D3C);
 }
 
-void FileSelectList::hide() { notPorted(0x0045B640); }
+// 0x0045B640. Each part is hidden only when it isn't hidden for good already, and then said to be; the files a second time once
+// the other buttons are out, as the original does.
+void FileSelectList::hide() {
+    UiNode1B6E04::hide();   // 0x001B6DE0
+    const auto goneNow = [](UiNode& n) {
+        if (gone(n))
+            return;
+        n.hide();   // slot +0x34
+        n.next = kHidden;
+        n.state = kHidden;
+    };
+    const auto takeOut = [&](UiNode* n, uint32_t at) {
+        goneNow(there(n, at));
+        removeChild(n);   // 0x004B9528
+    };
+    for (FileButton* const f : files)
+        goneNow(there(f, 0x0045B664));
+    for (FileSelectChoice* const c : choices)
+        takeOut(c, 0x0045B6C0);
+    takeOut(start, 0x0045B724);
+    takeOut(back, 0x0045B760);
+    for (FileButton* const f : files)
+        takeOut(f, 0x0045B7AC);
+    Object70B850& menus = there(Object70B850::sInstance, 0x00166C00);
+    menus.takeInput(true);
+    if (menus.isTop(this))
+        menus.remove(this);   // 0x00166620
+}
 
 // The headline changed to the message `label`: sent out first when it stands still, written at once when it is coming in. On its
 // way out it goes on, and comes back with the new one. Inlined where it is used.
@@ -304,12 +346,36 @@ void FileSelectList::stopWaiting() {
         stopWaitingOf(c);
 }
 
+// 0x004576CC
+void FileSelectList::selectButton(int32_t button, bool sound) {
+    if (screenState.current == Wait)
+        return;
+    if (m210 != button)
+        stopWaiting();
+    if (uint32_t(button) <= uint32_t(kBack)) {
+        FileSelectButton& b = button == kBack    ? there(back, 0x00457874)
+                              : button == kStart ? there(start, 0x004577E8)
+                                                 : there(choices[button], 0x00457750);
+        SelectFrameNode::moveTo(FileSelectScreens::sInstance, b.m1C->findPane(sead::SafeString("N_SelectFrame_00")));   // 0x005229AC; 0x00713A20
+        b.m9C.layout = b.m1C;
+        b.m9C.index = FileSelectButton::kInWait;
+        b.m9C.mode = LayoutPlay::Forward;
+        b.m9C.play(1.0f);
+        b.waiting.play(1.0f);
+        b.waiting.setFrame(0);   // 0x0023194C
+        if (sound)
+            playOn(b, "SE_S_SELECT");
+    }
+    m210 = button;
+    there(FileSelectScreens::sInstance, 0x002DFB78).showFrame();
+}
+
 // 0x0045918C
 void FileSelectList::watchButtons() {
     const auto press = [this](const FileSelectButton& b, int32_t button) {
         if (b.buttonState.current == UiPushButton::Stanby && !b.byKeys)
             return false;
-        sPress(*this, button, 0);   // 0x004576CC
+        selectButton(button, false);
         m224 = 0;
         return true;
     };
@@ -385,7 +451,6 @@ void FileSelectList::executeWait() {
     if (!m224)
         return;
     const sead::ControllerBase& pad = there(GameInput::sInstance, 0x0045B934).wrapper(m70)->base;
-    constexpr uint32_t kA = 1;
     if (pad.padTrig & UiCursor::kDown) {
         moveCursor(m210 + 1 >= kFiles ? 0 : m210 + 1);
         playSound(kSelectSound);
@@ -431,7 +496,7 @@ void FileSelectList::enterAnimToSelected() {
     constexpr int32_t kSageCount = int32_t(std::size(kSages));
 
     const bool open = there(SaveData::sInstance, 0x0045AB58).files.hardModeOpen();
-    const bool fresh = open && slotOf(m214).isNew() && !slotOf(m214).hasName();   // 0x0054D224, 0x0054D240
+    const bool fresh = open && isEmpty(slotOf(m214));
     setHeadLine(fresh ? "HeadLineText_10" : "HeadLineText_01");   // 0x007139E0, 0x00713998
     plays0F8[0].layout = m1C;
     plays0F8[0].index = 0xD;   // Decide
@@ -444,7 +509,7 @@ void FileSelectList::enterAnimToSelected() {
         m1C->setVisible(m1C->findPane(sead::SafeString("N_EmblemIcon_00")), emblems);   // 0x00713A30
     };
     const SaveSlot& slot = slotOf(m214);
-    if (slot.isNew() && !slot.hasName()) {
+    if (isEmpty(slot)) {
         show(false, false);
         return;
     }
@@ -459,6 +524,212 @@ void FileSelectList::enterAnimToSelected() {
         return;
     for (int32_t i = kSageCount; i < kIcons; ++i)
         slot.bytes()[0xC8 + kEmblems[i - kSageCount]] ? icons[i].holdAtEnd() : icons[i].holdAtStart();
+}
+
+// 0x00459AF0: open, and its button's animation over: on to what there is to do with it.
+void FileSelectList::executeAnimToSelected() {
+    if (plays0F8[0].playing() || fileAt(m214).fileState.current != FileButton::Selected)
+        return;
+    if (!isEmpty(slotOf(m214)))
+        screenState.changeState(CntSelected);
+    else
+        screenState.changeState(SaveData::sInstance->files.hardModeOpen() ? ModeSelect : NewSelected);
+}
+
+// 0x004596A0: on once the hard mode's mark has come or gone and both modes' buttons are away.
+void FileSelectList::executeModeSelected() {
+    const LayoutPlay& mark = there(fileAt(m214).contents, 0x00532C78).hardMode;
+    if (mark.playing() && mark.speed() != 0.0f)
+        return;
+    if (gone(there(choices[3], 0x004596EC)) && gone(there(choices[4], 0x00459704)))
+        screenState.changeState(NewSelected);
+}
+
+// 0x0045A3F4: an empty file: its name, start and back. The name it starts with is the game's own.
+void FileSelectList::enterNewSelected() {
+    comeIn(*choices[5]);
+    selectButton(5, false);
+    comeIn(*start);
+    comeIn(*back);
+    m220 = u"?";   // 0x006FC39A
+    FoundMessage found;
+    if (MsgMgr::sInstance && MsgMgr::findIn(MsgMgr::sInstance, &found, sead::SafeString("Common"), sead::SafeString("cmn_initial_playername")))   // 0x005826A4
+        m220 = reinterpret_cast<const char16_t*>(found.text);
+    gFileNameParts.showName(fileAt(m214).contents, m220);
+    m218 = 0;
+    m224 = 1;
+    there(Object70B850::sInstance, 0x00166C00).takeInput(true);
+}
+
+// 0x00458E18
+void FileSelectList::executeNewSelected() {
+    watchButtons();
+    if (m224) {
+        const uint32_t pressed = pressedOn(*this, 0x00458E54);
+        if (pressed & (kA | kB)) {
+            if (!(pressed & kA))
+                selectButton(kBack, false);
+            pressButton();
+            return;
+        }
+    }
+    FileSelectScreens* const screens = FileSelectScreens::sInstance;
+    if (choices[5]->pressed) {
+        there(Object70B850::sInstance, 0x00166C00).takeInput(false);
+        playSound("SE_S_CHANGE_NAME_DECIDE");
+        there(screens, 0x002DFCD8).showGuide();
+    }
+    // The guide is there: the keyboard comes.
+    if (!m218 && screens->guideShown()) {
+        gFileNameParts.askName(there(GameInput::sInstance, 0x0019AC38), m220);
+        m218 = 1;
+    }
+    if (m218) {
+        const GameInput& input = there(GameInput::sInstance, 0x00458F50);
+        const uint32_t typed = input.settings.m138[3];
+        if (input.m672 && typed != 0xFFFFFFFFu) {
+            m220 = reinterpret_cast<const char16_t*>(static_cast<const uint8_t*>(input.buffer) + typed);
+            gFileNameParts.showName(fileAt(m214).contents, m220);
+        }
+        if (choices[5]->buttonState.current == UiPushButton::Stanby && !input.m671) {
+            m224 = 1;
+            there(Object70B850::sInstance, 0x00166C00).takeInput(true);
+            m218 = 0;
+            there(screens, 0x002DFCEC).dismissGuide();
+        }
+    }
+    if (start->decided) {
+        SaveFiles& saves = there(SaveData::sInstance, m234 ? 0x00320D60 : 0x00320DA8).files;
+        if (m234)
+            saves.markHardMode(uint32_t(m214));
+        saves.setName(uint32_t(m214), m220);
+        screenState.changeState(End);
+        return;
+    }
+    if (back->decided) {
+        leaveButtons();
+        gFileNameParts.showNewFile(fileAt(m214).contents);
+        screenState.changeState(AnimToWait);
+        playOn(*back, "SE_S_BACK");
+        return;
+    }
+    if (!m224)
+        return;
+    // The name, start and back, around at both ends.
+    constexpr int32_t kFirst = 5, kLast = kBack;
+    if (pressedOn(*this, 0x004590DC) & UiCursor::kDown)
+        selectButton(m210 >= kLast ? kFirst : m210 + 1, true);
+    if (pressedOn(*this, 0x0045911C) & UiCursor::kUp)
+        selectButton(m210 <= kFirst ? kLast : m210 - 1, true);
+}
+
+// 0x0045A264: a file with a name: start, back, copy and delete.
+void FileSelectList::enterCntSelected() {
+    comeIn(*start);
+    selectButton(kStart, false);
+    comeIn(*back);
+    comeIn(*choices[1]);
+    comeIn(*choices[2]);
+    plays0F8[5].layout = m1C;
+    plays0F8[5].index = 0x1F;   // CopyBtn2to1
+    plays0F8[5].mode = LayoutPlay::AtStart;
+    plays0F8[5].play(1.0f);
+    m224 = 1;
+    there(Object70B850::sInstance, 0x00166C00).takeInput(true);
+}
+
+// 0x00458694
+void FileSelectList::executeCntSelected() {
+    watchButtons();
+    const bool heard = m224 != 0;
+    if (heard) {
+        const uint32_t pressed = pressedOn(*this, 0x004586D0);
+        if (pressed & (kA | kB)) {
+            if (!(pressed & kA))
+                selectButton(kBack, false);
+            pressButton();
+            return;
+        }
+    }
+    if (start->decided) {
+        screenState.changeState(End);
+        return;
+    }
+    if (back->decided) {
+        leaveButtons();
+        screenState.changeState(AnimToWait);
+        playOn(*back, "SE_S_BACK");
+        return;
+    }
+    if (choices[1]->decided) {
+        playSound("SE_S_FILE_COPY_DECIDE");
+        m22C = 0;
+        for (int32_t i = 0; i < kFiles; ++i)
+            if (i != m214 && isEmpty(slotOf(i))) {
+                ++m22C;
+                m230 = uint32_t(i);
+            }
+        screenState.changeState(m22C == 2 ? StartCopyChoice : m22C == 1 ? StartCopy : StartCopyFull);
+        return;
+    }
+    if (choices[2]->decided) {
+        screenState.changeState(AnimToDelete);
+        playSound("SE_S_FILE_DELETE_DECIDE");
+        return;
+    }
+    if (!heard)
+        return;
+    // Where each direction goes from each button (0x006A5DB0); of the choices only copy and delete are there.
+    struct Ways {
+        int8_t up, down, left, right;
+    };
+    static constexpr Ways kWays[] = {{}, {6, 6, 7, 2}, {6, 6, 1, 7}, {}, {}, {}, {1, 1, 6, 6}, {6, 6, 2, 1}};
+    const auto go = [this](uint32_t mask, int8_t Ways::*way, uint32_t at) {
+        if (!(pressedOn(*this, at) & mask))
+            return;
+        if (uint32_t(m210) >= uint32_t(std::size(kWays)))   // FIX (A): what lies around the table read as a way
+            originalFaults(at, "the file select's cursor on no button of an opened file");
+        const int32_t to = kWays[m210].*way;
+        if (m210 != to)
+            selectButton(to, true);
+    };
+    go(UiCursor::kDown, &Ways::down, 0x00458900);
+    go(UiCursor::kUp, &Ways::up, 0x00458940);
+    go(UiCursor::kRight, &Ways::right, 0x00458984);
+    go(UiCursor::kLeft, &Ways::left, 0x004589C8);
+}
+
+// 0x00459BCC: back to the three files; a new file made a hard mode one is an ordinary one again.
+void FileSelectList::enterAnimToWait() {
+    setHeadLine("HeadLineText_00");   // 0x00713990
+    plays0F8[0].layout = m1C;
+    plays0F8[0].index = 0xE;   // Cancel
+    plays0F8[0].mode = LayoutPlay::Forward;
+    plays0F8[0].play(1.0f);
+    fileAt(m214).fileState.changeState(FileButton::Cancel);
+    stopWaiting();
+    m210 = -1;
+    there(FileSelectScreens::sInstance, 0x002DFB38).leaveFrame();
+    if (!m234)
+        return;
+    m234 = 0;
+    FileStateNode& contents = there(fileAt(m214).contents, 0x00459CA8);
+    contents.hardModeShown = 0;
+    contents.hardMode.mode = LayoutPlay::Backward;
+    contents.hardMode.play(1.0f);
+}
+
+// 0x0045792C
+void FileSelectList::executeAnimToWait() {
+    if (!plays0F8[0].playing() && fileAt(m214).fileState.current == FileButton::Wait)
+        screenState.changeState(Wait);
+}
+
+// 0x00457080: the file is taken: the music goes, and the list from the open menus.
+void FileSelectList::enterEnd() {
+    playSound("SE_S_GAME_START");
+    there(sound::SoundSystem::sInstance, 0x00297298).stopMusic(15);
+    there(Object70B850::sInstance, 0x00166628).remove(this);
 }
 
 void FileSelectList::executeEnd() {}   // 0x0045B44C
@@ -492,18 +763,9 @@ void FileSelectList::executeHeadLineIn() {
 }
 
 #define ALBW_STOP(handler, at) void FileSelectList::handler() { notPorted(at); }
-ALBW_STOP(executeAnimToSelected, 0x00459AF0)
 ALBW_STOP(enterModeSelect, 0x0045A1E4)
 ALBW_STOP(executeModeSelect, 0x00458460)
 ALBW_STOP(enterModeSelected, 0x0045A89C)
-ALBW_STOP(executeModeSelected, 0x004596A0)
-ALBW_STOP(enterNewSelected, 0x0045A3F4)
-ALBW_STOP(executeNewSelected, 0x00458E18)
-ALBW_STOP(enterCntSelected, 0x0045A264)
-ALBW_STOP(executeCntSelected, 0x00458694)
-ALBW_STOP(enterAnimToWait, 0x00459BCC)
-ALBW_STOP(executeAnimToWait, 0x0045792C)
-ALBW_STOP(enterEnd, 0x00457080)
 ALBW_STOP(enterAnimToDelete, 0x0045A570)
 ALBW_STOP(executeAnimToDelete, 0x0045943C)
 ALBW_STOP(enterDeleteWait, 0x0045A054)

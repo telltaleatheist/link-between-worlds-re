@@ -52,6 +52,7 @@ struct SaveSlot {
     // 0x00320D78: the first `length` characters of `name`, ten at most, made the player's name, with a 0 after them. The name
     // is left as it was with no text or a length of 0.
     void setName(const char16_t* name, uint32_t length);
+    void markHardMode();   // 0x00320D50: made a hard mode file, when the common part has hard mode open
     // Whether it has the event flag of `bit` (flagBit).
     bool eventFlag(uint32_t bit) const { return (m40[bit >> 3] >> (bit & 7) & 1) != 0; }
 
@@ -79,6 +80,7 @@ struct SaveFiles {
     bool hardModeOpen() const { return common[8] != 0; }   // a new file asks for normal or hard mode (0x0045DAFC)
     // 0x002939A4: slot `index`'s player named `name`; an empty one, or one too long to be counted, leaves the old name.
     void setName(uint32_t index, const char16_t* name);
+    void markHardMode(uint32_t index);   // 0x002937AC, which runs on into 0x00320D50: slot `index`'s
 
     SaveSlot slots[3];       // +0x0000
     uint8_t common[0x200];   // +0x420C: left as the heap had it

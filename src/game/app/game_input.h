@@ -50,7 +50,7 @@ struct InputSettings {
     uint32_t m120[4];      // +0x120: -1 each
     uint32_t m130;         // +0x130
     uint16_t m134;         // +0x134
-    uint32_t m138[4];      // +0x138: -1 each
+    uint32_t m138[4];      // +0x138: -1 each; the last (+0x144): where in the buffer the text typed is, -1 with none
     uint16_t m148;         // +0x148
     uint32_t m14C;         // +0x14C
     uint8_t m150[0x202];   // +0x150
@@ -104,8 +104,8 @@ public:
     int32_t released[kWrappers] = {};   // +0x650
     sead::Random random;       // +0x660
     uint8_t m670 = 0;          // +0x670
-    uint8_t m671 = 0;          // +0x671
-    uint8_t m672 = 0;          // +0x672
+    uint8_t m671 = 0;          // +0x671: the console's keyboard asked for (0x0019AC24), until it has been closed (0x0019AAFC)
+    uint8_t m672 = 0;          // +0x672: it has been closed since it was last asked for
     uint8_t m673 = 0;          // +0x673
     InputSettings settings;    // +0x674: set by 0x0019ACC8, which also sets the size below (never 0 then)
     uint32_t bufferSize = 0;   // +0xA74

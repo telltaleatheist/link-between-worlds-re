@@ -1,26 +1,32 @@
 """The file select's list coming in, standing still and answering (docs/file-select.md, "How the list comes in"), as verbs of
-'rtitle' (startup_title.py); file_way_ops.h is our side. 0x004576CC, what a button of
-the list does, has no port and is answered: the button is noted. m is a machine of the list: 0 its screen's, 1 its headline's.
+'rtitle' (startup_title.py); file_way_ops.h is our side. The three of a new file's name (0x0047FD30, 0x0047FE10 and 0x0019AC24)
+have no port and are answered: each notes the file and the name, and the last marks the keyboard asked for, as the original does.
+m is a machine of the list: 0 its screen's, 1 its headline's.
 
   wreal              the file select's frame (0x0029CC88) is the game's own from now on
-  wunanswer          0x004576CC is a stop again
+  wunanswer k        0x0047FD30 (1), 0x0047FE10 (2) or 0x0019AC24 (3) is a stop again
   wcalc n            n calcs of the scene: its own (slot +0x64), then the interface's nodes (0x0012E878)
   wsteps n           n steps of the interface's nodes alone
   wpad v             the buttons just pressed on the controller the list listens to
   wcall k            one of CALLED, by itself: its answer when it has one
   wslot s            the list's slot at vtable offset s
   wmove i            0x00459A84 for file i
+  wpress b v         0x004576CC for button b, with a sound (v 1) or not
+  wtyped at text     the keyboard closed: a text (hex, 16-bit characters) typed, at bytes into the input's buffer; no text: canceled
+  wkeys a b          the keyboard asked for (a) or not, and closed since (b) or not
   wto m s            machine m to state s with the list's own handlers
   wstate m s         machine m said to be in state s, nothing called
   wenter m s         state s's enter handler by itself; 'wexec m s' its frame's
   wleave             Wait's exit handler (0x0045737C) by itself
-  wset a v           the list's member at a: a word, or a byte (BYTES)
+  wset a v           the list's member at a: a word, or a byte (BYTES); f8 0: its opening or closing animation is over
   whead text         the headline's label (hex; 0: the very name of the one about copying)
   wwait k v how      button k's waiting animation plays (v 1) or not; how n: it has no layout
   wplays v           start's animation as it is pressed plays (v 1) or not
   wback n s x        0x001B6C2C on screen n, its state s and next x; 'wnode k s x' only sets the list's button k's, 'wfile i s x'
                      its file i's
   wframe i f         0x00532C2C on a play of the list's animation i at the frame f (a float's bits); i 10000 or more: no layout
+  wspeed i f         0x00532B54 on such a play, its animation's speed f
+  wmark i            0x002937AC for file i: its hard mode's mark after
   wplace i f         0x0023194C on such a play, to the frame f (a whole number)
   wmenus n           the open menus made n; 'wpush k' 0x0016656C, 'wtop k' 0x005228A4 with the list's button k, 8 the list, 9f none;
                      'wtake a v' 0x00166C00 with v, the menus taking input (a) or not
@@ -28,9 +34,9 @@ the list does, has no port and is answered: the button is noted. m is a machine 
                      list's root pane, 7 its layout, 8 its holder, 9 the second music machine, a the headline's window (a pane of
                      another name), b the same named as a pane of another kind, c its back button, d its last choice,
                      e the seven screens, with the list kept to call things on,
-                     f its root pane, with the headline's window in its place
+                     f its root pane, with the headline's window in its place, 10 start, 11 its first file's button, 12 what that shows
   wquiet m           its machine m given a logger with nothing to tell
-  wlabel text        that label (hex) taken out of the list's message file
+  wlabel text [f]    that label (hex) taken out of the list's message file, or of the file f (hex)
   wname i text       0x002939A4 for file i with a name (hex, 16-bit characters); no text: null; 'wempty i' an empty one, 'wlong i n' one of n characters
   wnamed i n text    0x00320D78 on file i's name: n characters of the text
   wflag i f v        the event flag f of file i
@@ -45,19 +51,22 @@ import zlib
 
 import startup_file_choice
 
-PRESS, FILE_SELECT = 0x004576CC, 0x0029CC88
+FILE_SELECT = 0x0029CC88
+SHOW_NAME, SHOW_NEW, ASK_NAME = NAMES = (0x0047FD30, 0x0047FE10, 0x0019AC24)
 # On the list, or on the seven screens.
 CALLED = (0x0045918C, 0x00459388, 0x00457510, 0x00459280, 0x0012C738, 0x002DFB78, 0x002DFB38, 0x002DFCD8, 0x002DFCEC, 0x00547454,
           0x00547480, 0x00576158, 0x00547430)
-MOVE_CURSOR, SET_NAME, NAME_IT, BRING_BACK, FRAME_OF, PLACE_AT, PUSH, IS_TOP, TAKE, MUSIC_AT = (
-    0x00459A84, 0x002939A4, 0x00320D78, 0x001B6C2C, 0x00532C2C, 0x0023194C, 0x0016656C, 0x005228A4, 0x00166C00, 0x005403CC)
+MOVE_CURSOR, SET_NAME, NAME_IT, BRING_BACK, FRAME_OF, PLACE_AT, PUSH, IS_TOP, TAKE, MUSIC_AT, PRESS, SPEED, MARK = (
+    0x00459A84, 0x002939A4, 0x00320D78, 0x001B6C2C, 0x00532C2C, 0x0023194C, 0x0016656C, 0x005228A4, 0x00166C00, 0x005403CC, 0x004576CC, 0x00532B54,
+    0x002937AC)
 SCREEN_FRAME, CHANGE_LIST, FIND_PANE, FIND_TEXTS, FLAG_BIT = 0x0012E878, 0x0066D544, 0x005229AC, 0x00582328, 0x00120B44
 MENUS, MESSAGES, SAVE, INPUT, UI, SOUND, HOLDER = 0x0070B850, 0x0070D7D0, 0x00711DE8, 0x007124F0, 0x0070B800, 0x00711F50, 0x007142B0
-# What ours stops at: the two answered here, and what the file select's frame goes on to once a file is taken.
-NOT_PORTED = [PRESS, 0x0029CD88, 0x0029D004, 0x0029D020, 0x0029D038]
+# What ours stops at: those answered here, and what the file select's frame goes on to once a file is taken.
+NOT_PORTED = [*NAMES, 0x0029CD88, 0x0029D004, 0x0029D020, 0x0029D038]
 # The list's functions that are ported: its slots, and its states' handlers.
 PORTED = (0x0045B450, 0x00456D70, 0x00456C90, 0x0045737C, 0x00457440, 0x0045B84C, 0x0045B3D8, 0x0045B1DC, 0x0045AB40, 0x0045B44C,
-          0x0045A898, 0x00459630, 0x0045A3E4, 0x00458AD4, 0x0045A090, 0x00458438)
+          0x0045A898, 0x00459630, 0x0045A3E4, 0x00458AD4, 0x0045A090, 0x00458438, 0x0045B640, 0x00459AF0, 0x004596A0, 0x0045A3F4,
+          0x00458E18, 0x0045A264, 0x00458694, 0x00459BCC, 0x0045792C, 0x00457080)
 SPOT = 0x201E8000 + 0x2A00   # the test's own: a string's two words, a play; then a text
 TEXT = SPOT + 0x40
 LONG_AT = 0x50000000   # mapped for the call only
@@ -78,11 +87,20 @@ class FileWayOps(startup_file_choice.FileChoiceOps):
     def answers(self, pc, r):
         """Whether this address is answered here, and done."""
         o, t, u = self.o, self.t, self.o.u32
-        if pc == PRESS:
-            t.note(pc, r[0] == self.list(), r[1], r[2])
+        if pc in NAMES:
+            who = r[0] == u(INPUT) if pc == ASK_NAME else next((i for i in range(3) if u(self.button(i) + 0xFC) == r[0]), 9)
+            t.note(pc, who, *([] if pc == SHOW_NEW else [self._name_crc(r[1] if pc == ASK_NAME else u(r[1] + 4))]))
+            if pc == ASK_NAME:
+                o.o.write(r[0] + 0x671, b'\1\0')
         else:
             return False
         return True
+
+    def _name_crc(self, at):
+        text = b''
+        while at and (c := bytes(self.o.o.read(at + len(text), 2))) != b'\0\0':
+            text += c
+        return zlib.crc32(text)
 
     # --- where things stand ---
     def _box(self, b):
@@ -102,7 +120,9 @@ class FileWayOps(startup_file_choice.FileChoiceOps):
         out = ';w' + ''.join(',%x' % v for v in [
             *(v for m in (0x17C, 0x1A0) for v in (u(n + m), t.b(n + m + 4), t.b(n + m + 5))), t.b(n + 0xC), t.b(n + 0xD), t.b(n + 0xE),
             u(n + 0x18), u(n + 0x50), u(n + 0x60), u(n + 0x210), u(n + 0x214), t.b(n + 0x218), t.b(n + 0x224), u(n + 0x228), u(n + 0x22C),
-            u(n + 0x230), t.b(n + 0x234), zlib.crc32(label)])
+            u(n + 0x230), t.b(n + 0x234), zlib.crc32(label), self._name_crc(u(n + 0x220))])
+        if u(INPUT):
+            out += ',%x,%x' % (t.b(u(INPUT) + 0x671), t.b(u(INPUT) + 0x672))
         out += self._crc(''.join(t._play(n + at) for at in range(0x74, 0x17C, 12))) + t._play(n + 0x14C)
         for at in (0x1F0, 0x200, 0x208):
             w = u(n + at)
@@ -187,10 +207,10 @@ class FileWayOps(startup_file_choice.FileChoiceOps):
     def _names(self, i):
         self.t.log += ';%s' % bytes(self.o.o.read(self.o.u32(SAVE) + 0x9CC + 0x1604 * i + 0xD5E, 0x20)).hex()
 
-    def _label(self, name):
-        """The label taken out of the list's message file, as its LBL1 section has them."""
+    def _label(self, name, file):
+        """The label taken out of the message file, as its LBL1 section has them."""
         o = self.o
-        texts = self.call(FIND_TEXTS, [o.u32(MESSAGES), self._string(LAYOUT)])
+        texts = self.call(FIND_TEXTS, [o.u32(MESSAGES), self._string(file)])
         at = o.u32(texts) + 0x20
         while bytes(o.o.read(at, 4)) != b'LBL1':
             at += 0x10 + (o.u32(at + 4) + 15 & ~15)
@@ -217,6 +237,8 @@ class FileWayOps(startup_file_choice.FileChoiceOps):
             o.put(u(SOUND) + 0x4C, 0)
         elif k in (0xC, 0xD):
             o.put(n + (0x1E0 if k == 0xC else 0x1C4 + 4 * 5), 0)
+        elif k in (0x10, 0x11, 0x12):
+            o.put((n + 0x1DC, n + 0x1E4, self.button(0) + 0xFC)[k - 0x10], 0)
         elif k == 0xE:
             self.kept = n
             o.put(HOLDER, 0)
@@ -237,7 +259,7 @@ class FileWayOps(startup_file_choice.FileChoiceOps):
             self.real = True
             return True
         if verb == 'wunanswer':
-            o.until.discard(PRESS)
+            o.until.discard(NAMES[x(0) - 1])
             return True
         if verb in ('wcalc', 'wsteps'):
             t._run(lambda: self._calcs(x(0), verb == 'wcalc'))
@@ -256,6 +278,27 @@ class FileWayOps(startup_file_choice.FileChoiceOps):
             t._run(lambda: self.slot(n, x(0)))
         elif verb == 'wmove':
             run(MOVE_CURSOR, [n, x(0)])
+        elif verb == 'wpress':
+            run(PRESS, [n, x(0), x(1)])
+        elif verb == 'wtyped':
+            i = u(INPUT)
+            if len(w) > 1:
+                o.o.write(u(i + 0xA78) + x(0), bytes.fromhex(w[1]) + b'\0\0')
+            o.put(i + 0x7B8, x(0) if len(w) > 1 else NONE)
+            o.o.write(i + 0x671, b'\0\1')
+            shown = False
+        elif verb == 'wkeys':
+            o.o.write(u(INPUT) + 0x671, bytes([x(0), x(1)]))
+            shown = False
+        elif verb == 'wmark':
+            run(MARK, [u(SAVE) + 0x9CC, x(0)])
+            t.log += ';%x' % t.b(u(SAVE) + 0x9CC + 0x1604 * x(0) + 0xD76)
+            shown = False
+        elif verb == 'wspeed':
+            p = self._play_at(x(0))
+            if x(0) < 0x8000:
+                o.put(u(u(n + 0x1C) + 0xC) + 0x38 * x(0) + 0x1C, x(1))
+            t.log += ';%x' % t._run(lambda: (self.call(SPEED, [p]), o.uc.reg_read(o.A.UC_ARM_REG_S0))[1])[0]
         elif verb == 'wto':
             run(CHANGE_LIST, [n + (0x17C, 0x1A0)[x(0)], x(1)])
         elif verb == 'wstate':
@@ -265,7 +308,10 @@ class FileWayOps(startup_file_choice.FileChoiceOps):
             table = u(n + (0x17C, 0x1A0)[x(0)] + (0x18 if verb == 'wenter' else 0x1C))
             run(u(table + 8 * x(1)), [n])
         elif verb == 'wset':
-            (t.byte if x(0) in BYTES else o.put)(n + x(0), x(1))
+            if x(0) == 0xF8:
+                t.byte(u(u(n + 0x1C) + 0xC) + 0x38 * t.h(n + 0xFA) + 0x35, x(1))
+            else:
+                (t.byte if x(0) in BYTES else o.put)(n + x(0), x(1))
             shown = False
         elif verb == 'wquiet':
             o.put(n + (0x17C, 0x1A0)[x(0)] + 0x10, t.logger)
@@ -314,7 +360,7 @@ class FileWayOps(startup_file_choice.FileChoiceOps):
             self._lose(x(0))
             shown = False
         elif verb == 'wlabel':
-            self._label(bytes.fromhex(w[0]))
+            self._label(bytes.fromhex(w[0]), bytes.fromhex(w[1]) if len(w) > 1 else LAYOUT)
             shown = False
         elif verb == 'wname':
             if len(w) > 1:

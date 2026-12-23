@@ -5,7 +5,7 @@ file_choice_ops.h is our side. k is a button of the list: its six choices 0 to 5
   cchange k a b how  the same from state a to b on a machine made up: with an n, b has no enter handler; with an x, a has an
                      exit handler, noted with its argument; with an l, a logger is set
   cin k f n          its input's flags f and frames touched n; f ffffffff: it has none
-  cbyte k a v        its byte at a (8c, a8) set to v
+  cbyte k a v        its byte at a (8c, a8, a choice's a9) set to v
   cwait k v          its Decide plays no animation (v 1), one past its last (2), or its own (0)
   cbare k            with no layout
   ccall k s          its slot at vtable offset s
