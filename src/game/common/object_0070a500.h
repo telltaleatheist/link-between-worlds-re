@@ -37,29 +37,37 @@ struct NameList {
     // 0x004A25E4 (0x004A6C60): the pair put at the count, which goes up; there is no check against the most. `code`
     // is the one of the two the caller calls, for the address a write through null faults at.
     void add(const char* name, int32_t number, uint32_t code);
-    int32_t find(const char* name) const;   // 0x00581048: the number beside the name, -1 when it is not there
+    // 0x00581048 (0x005817F0, whose `none` is 0xFFFF): the number beside the name, `none` when it is not there.
+    int32_t find(const char* name, int32_t none = -1) const;
 
     int32_t most;            // +0x00
     int32_t count = 0;       // +0x04
     Pair* pairs = nullptr;   // +0x08
 };
 
-// An entry of the first pool (0x40 bytes; 0x004A3734).
+// An entry of the first pool (0x40 bytes; 0x004A3734): an effect a link has going.
 struct PoolEntry40 {
     static constexpr uint32_t k3dsSize = 0x40;
     PoolEntry40();
-    uint32_t m00, m04;          // +0x00
-    uint32_t m18, m1C, m20;     // +0x18
+    void letSetGo();   // 0x004A3700: 0x003F7FA0 with its set of emitters, while that is still its own and has one alive
+    void letGo();      // inlined in 0x004A19EC and 0x004A1B00: that, its bits 2 and 6 cleared and bit 3 set, and +0x18 cleared
+
+    sead::TListNode<PoolEntry40> node{this};   // +0x00: in its link's `playing`
+    EffectLinkList* list;       // +0x14: the link's list it goes in; left as the heap's memory was, as is `id`
+    uint32_t m18, m1C;          // +0x18
+    effect::Slot288* set;       // +0x20
+    int32_t id;                 // +0x24: the set's generation when it was started
     float m28, m2C, m30;        // +0x28: 0.0 (0x006A8B44)
     float m34;                  // +0x34: 1.0 (0x006A8B40)
     uint32_t m38, m3C;          // +0x38
 };
 
-// An entry of the second pool (0x48 bytes; 0x004A72B4).
+// An entry of the second pool (0x48 bytes; 0x004A72B4): a sound a link has going.
 struct PoolEntry48 {
     static constexpr uint32_t k3dsSize = 0x48;
     PoolEntry48();
-    uint32_t m00, m04, m08, m0C, m10;
+    sead::TListNode<PoolEntry48> node{this};   // +0x00: in its link's `playing`
+    uint32_t m08, m0C, m10;
     int32_t m14;                // -1
     uint8_t m18;
     uint32_t m1C, m20;
@@ -72,8 +80,10 @@ struct PoolCounters {
     // 0x004A3BF8 (upstream's matched copy is the one counted): each running counter one up, stopped at `most`; nothing
     // while held or when `most` is 0 or below.
     void step();
+    void stop(const char* name);   // 0x004A3C5C: each running counter of that name stopped; nothing while held
     struct Counter {
-        uint8_t running = 0;   // +0x00: what follows, to +0x9B, is not named
+        uint8_t running = 0;     // +0x00
+        sead::SafeString name;   // +0x04: a FixedSafeString by its room, to +0x9B: its size is not checked
         int32_t count = 0;     // +0x9C
     };
     Counter counters[6];   // +0x000, 0xA0 bytes each
@@ -108,8 +118,8 @@ struct Pool48 {
     static constexpr uint32_t k3dsSize = 0x28;
     explicit Pool48(sead::Heap* heap);   // 0x004A7548: its third argument is not read
 
-    sead::ListImpl list;              // +0x04
-    uint32_t m10 = 0;                 // +0x10
+    sead::ListImpl list;              // +0x04: the SoundUsers there are
+    uint32_t m10 = 0;                 // +0x10: where in one its node is
     PoolEntry48* entries = nullptr;   // +0x14
     int32_t count = 0x100;            // +0x18
     uint32_t m1C = 0;                 // +0x1C

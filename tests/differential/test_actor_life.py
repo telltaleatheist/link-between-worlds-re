@@ -239,7 +239,6 @@ def shared_class(case):
     case(world() + [record(), 'lvmake m', do(0, 's8'), 'lvset 0 2d7 1 1', do(0, 's8'), do(0, 's3c'), do(0, 's48')])
     case(world() + [record(), 'lvmake s', 'lvset 0 2d7 1 1', do(0, 's8'), 'lvset 0 344 4 1', do(0, 's3c'), do(0, 's40')])
     case(world() + [record(), 'lvmake s', do(0, 's8')], 'notported@544088')
-    case(world() + [record(), 'lvmake s', 'lvset 0 344 4 1', do(0, 'drop')], 'notported@352a48')
     for m23 in (0, 1, 2):
         ops = world() + [profile(m23=m23), record(), 'lvmake s', do(0, 's40')] + [do(0, 's44', a, z) for a in (0, 1) for z in (0, 1)]
         ops += ['lvset 0 34c 4 1', do(0, 's44', 0, 0), do(0, 's44', 'ffffffff', '80000000')]

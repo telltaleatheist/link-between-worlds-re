@@ -3,7 +3,6 @@
 
 #include <algorithm>
 #include <cstring>
-#include <new>
 
 #include "crt/arm_float.h"
 #include "game/common/not_ported.h"
@@ -11,69 +10,43 @@
 #include "game/common/object_0070a500.h"
 #include "game/effect/effect_resource.h"
 #include "game/effect/effect_system.h"
+#include "game/effect/link_read.h"
 #include "game/sead/heap.h"
 #include "game/sead/resource_mgr.h"
-#include "platform/ctr/le_bytes.h"
 
 namespace albw {
 
 using albw_ctr::le16;
 using albw_ctr::le32;
+using links::at;
+using links::makeArray;
+using links::same;
+using links::text;
+using links::there;
+using links::word;
 
 EffectLinkParts gEffectLinkParts = {
-    [](ActorEffects&, const EffectLinkArg&) { notPorted(0x004A6848); },
-    [](EffectLinkList*, EffectLink&) { notPorted(0x004A19EC); },
     [](EffectLink*, const char*, int32_t, int32_t) { notPorted(0x0010F958); },
     [](SoundLink*, const char*, int32_t, int32_t) { notPorted(0x0010F9AC); },
     [](const ActorEffects::Clips&, const void*) -> const char* { notPorted(0x005229E8); },
+    [](EffectUserFile*, const char*) -> const EffectCallGroup* { notPorted(0x00111008); },
+    [](EffectLink&, const EffectLinkParts::Start&, int32_t, int32_t, int32_t) -> EffectPlayed { notPorted(0x00110DF0); },
+    [](EffectLink*) { notPorted(0x004A1F20); },
+    [](SoundLink*) { notPorted(0x004A6784); },
+    [](PoolEntry40&) { notPorted(0x00110848); },
+    [](effect::Slot288&) { notPorted(0x003F7FA0); },
+    [](PoolEntry48&, int32_t) { notPorted(0x004A6DE0); },
+    [](display::ModelInstance&, const sead::SafeString&) -> uint32_t { notPorted(0x00564A78); },
 };
 
 namespace {
 
-constexpr float kIdentity[12] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};   // 0x007A96F0
-constexpr float kOnes[3] = {1.0f, 1.0f, 1.0f};                          // 0x007A9254
-
-// FIX (A), here and at each originalFaults below: a read or a write through null stops (docs/fixes.md).
-template <class T>
-T& there(T* object, uint32_t at) {
-    if (!object)
-        originalFaults(at, "something an effect link needs is not there: used through null");
-    return *object;
-}
+constexpr float kOnes[3] = {1.0f, 1.0f, 1.0f};   // 0x007A9254
 
 // What 0x0011130C does without counters (the first pool's +0x24): nothing. With them it writes a line of a log.
 void log(const Pool40& pool) {
     if (pool.counters)
         notPorted(0x0011130C);
-}
-
-// A place in a link file. FIX (A): a read past the file's end, which the original makes in whatever follows it, stops.
-const uint8_t* at(const LinkFile& file, uint32_t offset, uint64_t bytes, uint32_t pc) {
-    if (offset > file.size || file.size - offset < bytes)
-        originalFaults(pc, "a link file read past its end");
-    return file.data + offset;
-}
-uint32_t word(const LinkFile& file, uint32_t offset, uint32_t pc) { return le32(at(file, offset, 4, pc)); }
-const char* text(const LinkFile& file, uint32_t offset, uint32_t pc) {
-    const uint8_t* const p = at(file, offset, 1, pc);
-    if (!std::memchr(p, 0, file.size - offset))
-        originalFaults(pc, "a link file's text read past the file's end");
-    return static_cast<const char*>(static_cast<const void*>(p));
-}
-
-bool same(const char* a, const char* b) { return std::strcmp(a, b) == 0; }   // 0x0010FBAC
-
-// `count` objects of `size` bytes from `heap` (the current one when null), each made; null with no room.
-template <class T>
-T* makeArray(int32_t count, uint32_t size, sead::Heap* heap) {
-    const uint32_t n = static_cast<uint32_t>(count);
-    void* const block = sead::allocFromHeap(n * size, heap, 4, sizeof(T) * std::size_t(n));   // 0x0010CEE0
-    if (!block)
-        return nullptr;
-    T* const made = static_cast<T*>(block);
-    for (uint32_t i = 0; i < n; ++i)
-        new (&made[i]) T;
-    return made;
 }
 
 // A user's part of the file as it is before anything is looked up: a header of 0x1C bytes, then its calls, as many words as
@@ -233,7 +206,7 @@ const EffectCalls EffectUserFile::kNone;
 // 0x004A21EC, 0x004A21F8
 void EffectUserFile::take(const LinkFound& found) {
     if (pool->counters)
-        notPorted(0x004A3C5C);   // 0x004A3954
+        pool->counters->stop(user->name);   // 0x004A3954
     const auto [entry, first] = found.file->users.try_emplace(found.at);
     EffectCalls& c = entry->second;
     if (first)
@@ -320,14 +293,7 @@ EffectLink::EffectLink(const EffectLinkArg& arg, Pool40* pool_, EffectUser* user
 EffectLink* makeEffectLink(Pool40& pool, const EffectLinkArg& arg, sead::Heap* heap) {
     if (!heap)
         heap = sead::HeapMgr::getCurrentHeap();   // 0x0010DB90
-    EffectUser* user = nullptr;
-    for (sead::ListNode* n = pool.users.front(); n != pool.users.end(); n = n->next) {
-        EffectUser* const one = static_cast<sead::TListNode<EffectUser>*>(n)->data;
-        if (one->heap == heap && same(one->name, arg.name)) {
-            user = one;
-            break;
-        }
-    }
+    EffectUser* user = links::findUser<EffectUser>(pool.users, arg.name, heap);
     if (!user) {
         user = game_new_in<EffectUser>(heap, 4, arg.name, heap, &pool);
         if (!user)
@@ -344,7 +310,7 @@ EffectLink* makeEffectLink(Pool40& pool, const EffectLinkArg& arg, sead::Heap* h
 // 0x004A1BFC
 void EffectLink::setUp(sead::Heap* heap) {
     for (int32_t i = 0; i < listCount; ++i)
-        gEffectLinkParts.openList(lists ? &lists[i] : nullptr, *this);
+        closeList(lists ? &lists[i] : nullptr);
     user->read(pool->files);
     const EffectCalls& calls = *user->file->calls;
     places = makeArray<EffectPlace>(calls.callCount, 8, heap);
@@ -355,7 +321,7 @@ void EffectLink::setUp(sead::Heap* heap) {
 // 0x004A1D58
 void EffectLink::findPlaces() {
     if (!matrix)
-        matrix = kIdentity;
+        matrix = links::kIdentity;
     const EffectCalls& calls = *user->file->calls;
     bool needsOwn = false;
     for (int32_t i = 0; i < calls.callCount; ++i) {
@@ -386,15 +352,101 @@ void EffectLink::findPlaces() {
     }
 }
 
+// 0x004A19EC
+void EffectLink::closeList(EffectLinkList* list) {
+    for (sead::ListNode* n = playing.front(); n != playing.end();) {
+        sead::ListNode* const next = n->next;
+        PoolEntry40& entry = *static_cast<sead::TListNode<PoolEntry40>*>(n)->data;
+        if (entry.list == list) {
+            entry.letGo();
+            playing.erase(n);
+        }
+        n = next;
+    }
+    const EffectValueSlot* const slot = there(list, 0x004A1A7C).slot;
+    if (!slot)
+        return;
+    if (values)
+        for (int32_t i = slot->first; i <= slot->last; ++i)
+            values[i].m04 = values[i].m08 = 0;
+    list->slot = nullptr;
+}
+
+// 0x004A1B00
+void EffectLink::reset() {
+    for (sead::ListNode* n = playing.front(); n != playing.end(); n = n->next)
+        static_cast<sead::TListNode<PoolEntry40>*>(n)->data->letGo();
+    playing.clear();
+    emptyLists();
+}
+
+// 0x004A1AD4 on each of its lists
+void EffectLink::emptyLists() {
+    for (int32_t i = 0; i < listCount; ++i)
+        (&there(lists, 0x004A1AD8))[i].slot = nullptr;
+}
+
+// 0x004A1FCC, which runs on into 0x004A3AC4
+void EffectLink::letGo() {
+    for (sead::ListNode* n = playing.front(); n != playing.end(); n = n->next)
+        gEffectLinkParts.endEffect(*static_cast<sead::TListNode<PoolEntry40>*>(n)->data);
+    emptyLists();
+    for (sead::ListNode* n = playing.front(); n != playing.end(); n = n->next)
+        static_cast<sead::TListNode<PoolEntry40>*>(n)->data->m18 = 0;
+    playing.clear();
+    links::leaveUser<EffectUser>(pool->users, *this);
+}
+
+// 0x004A1B9C
+EffectPlayed startEffect(EffectLink& link, const char* name) {
+    EffectLinkParts::Start what;
+    what.group = gEffectLinkParts.findGroup(link.user->file, name);
+    return gEffectLinkParts.start(link, what, link.m24, link.m28, link.room);
+}
+
 // --- a thing's effects ---
 
+// 0x00352A28
 ActorEffects::~ActorEffects() {
-    if (m20)
-        notPorted(0x00352A48);   // its links ended
+    if (!m20)
+        return;
+    if (there(Object70A500::sInstance, 0x00352A54).m298 == 0) {
+        m20->reset();
+    } else if (m3A != 0) {
+        play("onFinish", 0.0f, kNow);
+        gEffectLinkParts.stepEffects(m20);
+        if (m24)
+            gEffectLinkParts.stepSounds(m24);
+    }
+    m20->letGo();
+    if (m24)
+        m24->letGo();
+    if (sead::ListImpl* const in = node.list) {
+        node.list = nullptr;
+        in->erase(&node);
+    }
+}
+
+// 0x00352600 to 0x0035268C
+void ActorEffects::startSounds(const EffectLinkArg& arg, SoundOwner* owner) {
+    Object70A500& parts = there(Object70A500::sInstance, 0x00352608);
+    SoundLinkArg own(arg.name, owner);
+    own.matrix = arg.matrix;
+    own.position = arg.position;
+    own.lists = arg.lists;
+    Pool48& pool = there(parts.pool48, 0x0035262C);
+    const LinkFound found = there(pool.files, 0x0058185C).findSounds(arg.name);
+    playsSounds = found && word(*found.file, found.at + 0x10, 0x0035263C) != 0;
+    if (!playsSounds)
+        own.lists = 0;
+    m24 = makeSoundLink(pool, own, nullptr);
+    m24->user->materials = parts.materialsByNumber;
+    m24->user->options = parts.optionsByNumber;
+    m24->setUp(nullptr);
 }
 
 // 0x003525AC
-void ActorEffects::start(const EffectLinkArg& arg, bool sounds) {
+void ActorEffects::start(const EffectLinkArg& arg, SoundOwner* sounds) {
     if (m20)
         return;
     EffectLinkArg own(arg.name, arg.owner);
@@ -403,7 +455,7 @@ void ActorEffects::start(const EffectLinkArg& arg, bool sounds) {
     own.scale = arg.scale;
     own.lists = 3;
     if (sounds)
-        gEffectLinkParts.startSounds(*this, own);
+        startSounds(own, sounds);
     Object70A500& parts = there(Object70A500::sInstance, 0x00352698);
     Pool40& pool = there(parts.pool40, 0x0035269C);
     const LinkFound found = there(pool.files, 0x005810B8).findEffects(pool, arg.name);

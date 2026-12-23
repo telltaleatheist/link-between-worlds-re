@@ -114,7 +114,7 @@ public:
 // The class nearly every kind of actor is built on (vtable 0x006C7D70; the object at 0x006F64F4 is its run-time type). It
 // has a place that moves, sounds and effects, and does nothing far from the camera. Its part at +0x320 (vtable 0x006C7DC4)
 // is told of the flags it waits on.
-class Actor006F64F4 : public Actor, public FlagListener {
+class Actor006F64F4 : public Actor, public FlagListener, public EffectOwner {
 public:
     explicit Actor006F64F4(const Placement& record_);   // 0x00150E40
     // One the tests make outside any heap, with nothing set.
@@ -134,6 +134,10 @@ public:
     virtual void slot40();                    // +0x40, 0x0014FD48
     virtual void slot44(int32_t a, int32_t b);   // +0x44, 0x0014E818
     virtual const char* effectsName() const;  // +0x48, 0x00521028: its kind's name (+0x320's slot +0x24, 0x0058F274, too)
+
+    // 0x00544010, its part at +0x320's slot +0x00: the matrix of its model's joint of that name; the model's own when the model
+    // has no joints that move it; null with no model or no such joint.
+    const float* placeOf(const char* name) override;
 
     // 0x0014E2A0: whether anything of the collision lists `mask` that is not itself touches `shape`. `reaction` is its +0x3A0
     // when null.
@@ -166,7 +170,7 @@ public:
     uint32_t m3E8 = 0;               // +0x3E8: its angle about y
     sead::IDelegate1<const void*>* m3EC = nullptr;   // +0x3EC: &m3BC
     sound::Entry109994* sound3F0 = nullptr;   // +0x3F0: one given its place at the frame's end, then let go of
-    void* m408 = nullptr;            // +0x408: what its effects' links are followed by (made by 0x002978FC, not ported)
+    SoundOwner* m408 = nullptr;      // +0x408: what its sounds are made for (made by 0x002978FC, not ported)
 };
 
 // The actors of the class whose run-time type is the object at 0x006F6314: one actor for a group of things that each wait

@@ -13,10 +13,16 @@
 #include "block_image.h"
 #include "course_ops.h"
 #include "effect_ops.h"
+#include "game/common/actors.h"
 #include "game/common/object_00709df8.h"
 #include "game/common/object_0070a500.h"
 #include "game/effect/effect_links.h"
 #include "game/effect/effect_resource.h"
+#include "game/effect/effect_system.h"
+#include "game/graphics/model_instance.h"
+#include "game/sound/audio_mgr.h"
+#include "game/sound/sound_library.h"
+#include "game/sound/sound_parts.h"
 #include "platform/ctr/le_bytes.h"
 #include "renew.h"
 #include "sound_image.h"
@@ -32,9 +38,13 @@ using albw::EffectUser;
 using albw::LinkFile;
 using albw::Object70A500;
 using albw_ctr::le32;
+using albw::SoundCalls;
+using albw::SoundLink;
+using albw::SoundUser;
 using Writer = BlockImage::Writer;
 
-constexpr uint32_t kAt = 0x203E0000, kSound = kAt + 0xA00, kClips = kAt + 0x1000, kStates = kAt + 0x2000, kTexts = kAt + 0x3000, kNone = 0x007161D8;   // links_read.py's
+constexpr uint32_t kAt = 0x203E0000, kClips = kAt + 0x1000, kStates = kAt + 0x2000, kTexts = kAt + 0x3000, kNone = 0x007161D8, kNoSounds = 0x00716538;   // links_read.py's
+constexpr uint32_t kCounters = kAt + 0x8000, kSets = kAt + 0x8600;
 
 std::string gLog;
 std::map<std::string, uint32_t> gPlaces;
@@ -42,8 +52,14 @@ float gPlaceMemory[16][0x10];
 std::map<std::string, uint32_t> gNames;                   // each name's own place, which a user keeps
 std::vector<const albw::CommonEffects*> gCommons;         // each one there has been
 std::vector<std::unique_ptr<LinkFile>> gFiles;
-std::vector<const LinkFile*> gSeen;                       // each effects' file there has been: a user keeps its part when it is let go
-alignas(albw::PoolCounters) unsigned char gCounters[sizeof(albw::PoolCounters)];
+std::vector<const LinkFile*> gSeen;                       // each file there has been: a user keeps its part when it is let go
+albw::PoolCounters gCounters;
+std::string gCounterNames[6];
+albw::effect::Slot288 gSets[4];
+std::map<const albw::EffectLinkList*, uint32_t> gLists;   // the lists a test has put an entry in
+std::vector<const albw::PoolEntry40*> gEffectEntries;     // the entries it has put in one
+std::vector<const albw::PoolEntry48*> gSoundEntries;
+uint32_t gJoint = 0xFFFF;
 albw::Object00709DF8 gWorld;
 
 struct Thing final : albw::EffectOwner {
@@ -54,10 +70,33 @@ struct Thing final : albw::EffectOwner {
     }
 } gThing;
 
+struct SoundThing final : albw::SoundOwner {
+    const float* placeOf(const char* name) override {
+        const float* const at = gThing.placeOf(name);
+        gLog[gLog.rfind('?')] = '!';
+        return at;
+    }
+} gSoundThing;
+
+// The sound archive's answers.
+struct Archive final : albw::sound::NotPortedLibrary {
+    bool hasArchive(const albw::sound::Part10CAAC&) override { return open; }
+    uint32_t itemId(const albw::sound::Part10CAAC&, const char* name) override {
+        gLog += (gLog.empty() ? "=" : " =") + std::string(name);
+        if (const auto found = numbers.find(name); found != numbers.end())
+            return found->second;
+        uint32_t n = 0x01000000;
+        for (const char* c = name; *c; ++c)
+            n = ((n * 31 + uint8_t(*c)) & 0xFFFFFF) | 0x01000000;
+        return n;
+    }
+    bool open = false;
+    std::map<std::string, uint32_t> numbers;
+} gArchive;
+
 // What links_read.py keeps for each ActorEffects.
 struct Own {
     ActorEffects* effects = nullptr;
-    albw::SoundLink sound;
     std::string clip;
     ActorEffects::Clips::Playing playing;
     ActorEffects::Clips clips;
@@ -77,25 +116,52 @@ uint32_t a3(const void* p) { return p ? sead::Heap::address3dsOf(p) : 0; }
 
 void note(const std::string& what) { gLog += (gLog.empty() ? "" : " ") + what; }
 
+uint32_t entryAt(const albw::PoolEntry40* e) {
+    const albw::PoolEntry40* const all = Object70A500::sInstance->pool40->entries;
+    return a3(all) + 8 + 0x40 * uint32_t(e - all);
+}
+uint32_t entryAt(const albw::PoolEntry48* e) {
+    const albw::PoolEntry48* const all = Object70A500::sInstance->pool48->entries;
+    return a3(all) + 8 + 0x48 * uint32_t(e - all);
+}
+
+// Where a link's user has its groups in the file.
+uint32_t groupsAt(const EffectLink& link) {
+    for (const LinkFile* const file : gSeen)
+        for (const auto& [offset, c] : file->users)
+            if (&c == link.user->file->calls)
+                return a3(file->data) + offset + 0x1C + (0x68 + 4 * le32(file->data + offset + 0x18)) * uint32_t(c.callCount);
+    return 1;
+}
+
 const albw::EffectLinkParts kAnswers = {
-    [](ActorEffects&, const albw::EffectLinkArg&) { note("sounds"); },
-    [](albw::EffectLinkList* list, EffectLink& link) {
-        const uint32_t at = link.lists ? a3(link.lists) + 0xC * uint32_t(list - link.lists) : 0xC * uint32_t(list ? 1 : 0);
-        note("4a19ec," + hex(at) + "," + hex(a3(&link)));
-    },
     [](EffectLink* link, const char* name, int32_t frame, int32_t how) {
         note("10f958," + hex(a3(link)) + "," + name + "," + hex(uint32_t(frame)) + "," + hex(uint32_t(how)));
     },
     [](albw::SoundLink* sound, const char* name, int32_t frame, int32_t how) {
-        uint32_t at = 0;
-        for (const auto& [k, t] : gThings)
-            if (&t.sound == sound)
-                at = kSound + 0x100 * k;
-        note("10f9ac," + hex(at) + "," + name + "," + hex(uint32_t(frame)) + "," + hex(uint32_t(how)));
+        note("10f9ac," + hex(a3(sound)) + "," + name + "," + hex(uint32_t(frame)) + "," + hex(uint32_t(how)));
     },
     [](const ActorEffects::Clips&, const void* clip) -> const char* {
         note("5229e8");
         return static_cast<const std::string*>(clip)->c_str();
+    },
+    [](albw::EffectUserFile* file, const char* name) -> const albw::EffectCallGroup* {
+        note("111008," + hex(a3(file)) + "," + name);
+        return !file->calls->groups.empty() && std::string(file->calls->groups[0].name) == name ? file->calls->groups.data() : nullptr;
+    },
+    [](EffectLink& link, const albw::EffectLinkParts::Start& what, int32_t m24, int32_t m28, int32_t room) {
+        note("110df0," + hex(a3(&link)) + "," + hex(what.group ? groupsAt(link) : 0) + "." + hex(what.m04) + "." + hex(what.m08) + "." + hex(what.m0C) + "," +
+             hex(uint32_t(m24)) + "," + hex(uint32_t(m28)) + "," + hex(uint32_t(room)));
+        return albw::EffectPlayed{Object70A500::sInstance->pool40->entries, 0x1234};
+    },
+    [](EffectLink* link) { note("4a1f20," + hex(a3(link))); },
+    [](SoundLink* link) { note("4a6784," + hex(a3(link))); },
+    [](albw::PoolEntry40& entry) { note("110848," + hex(entryAt(&entry))); },
+    [](albw::effect::Slot288& set) { note("3f7fa0," + hex(kSets + 0x10 * uint32_t(&set - gSets))); },
+    [](albw::PoolEntry48& entry, int32_t how) { note("4a6de0," + hex(entryAt(&entry)) + "," + hex(uint32_t(how))); },
+    [](albw::display::ModelInstance&, const sead::SafeString& name) {
+        note("564a78," + std::string(name.cstr()));
+        return gJoint;
     },
 };
 
@@ -151,9 +217,9 @@ void image(const Writer& w, const ActorEffects& o) {
     w.u32(0x18, w.address());
     w.u32(0x1C, o.node.list == &s.list ? a3(&s) + 0x3C : 0);
     w.u32(0x20, a3(o.m20));
+    w.u32(0x24, a3(o.m24));
     for (const auto& [k, t] : gThings)
         if (t.effects == &o) {
-            w.u32(0x24, o.m24 == &t.sound ? kSound + 0x100 * k : 0);
             w.u32(0x2C, o.m2C == &t.clips ? kClips + 0x200 * k : 0);
             w.u32(0x30, o.m30 == &t.states ? kStates + 0x200 * k : 0);
         }
@@ -215,6 +281,17 @@ uint32_t image(BlockImage& img, const EffectCalls& calls) {
     return 1;   // no file's
 }
 
+uint32_t entryOf40(const albw::PoolEntry40* e) { return entryAt(e); }
+uint32_t entryOf48(const albw::PoolEntry48* e) { return entryAt(e); }
+
+// A slot of a link's user, in the file.
+uint32_t slotAt(const EffectLink& link, const albw::EffectValueSlot* slot) {
+    if (!slot)
+        return 0;
+    const EffectCalls& c = *link.user->file->calls;
+    return groupsAt(link) + 0x14 * uint32_t(c.groupCount) + 0x3C * uint32_t(c.valueCount) + 0xC * uint32_t(slot - c.slots.data());
+}
+
 void image(BlockImage& img, const EffectLink& o, const EffectUser& user, int32_t calls, int32_t values) {
     const Writer w = cleared(img, a3(&o), 0x5C);
     ring<EffectLink>(w, 0, &o.node, user.links, a3(&user) + 0x10, a3);
@@ -236,15 +313,16 @@ void image(BlockImage& img, const EffectLink& o, const EffectUser& user, int32_t
     w.u32(0x38, a3(o.lists));
     w.u32(0x3C, uint32_t(o.listCount));
     w.u8(0x42, o.m42);
-    w.u32(0x44, w.address() + 0x44);   // nothing puts anything in it
-    w.u32(0x48, w.address() + 0x44);
+    ring<albw::PoolEntry40>(w, 0x44, &o.playing.startEnd, o.playing, w.address() + 0x44, entryOf40);
     w.u32(0x4C, uint32_t(o.playing.count));
     w.u32(0x50, uint32_t(o.m50));
     w.u32(0x54, a3(o.places));
     w.u32(0x58, a3(o.values));
-    if (o.lists && o.listCount > 0)
+    if (o.lists && o.listCount > 0) {
+        const Writer l = cleared(img, a3(o.lists), 0xC * uint32_t(o.listCount));
         for (int32_t i = 0; i < o.listCount; ++i)
-            cleared(img, a3(o.lists), 0xC * uint32_t(o.listCount)).u32(0xC * uint32_t(i), o.lists[i].m00);
+            l.u32(0xC * uint32_t(i), slotAt(o, o.lists[i].slot));
+    }
     if (o.places && calls > 0) {
         const Writer p = cleared(img, a3(o.places), 8 * uint32_t(calls));
         for (int32_t i = 0; i < calls; ++i) {
@@ -257,6 +335,7 @@ void image(BlockImage& img, const EffectLink& o, const EffectUser& user, int32_t
         for (int32_t i = 0; i < values; ++i) {
             p.u32(0x10 * uint32_t(i), placeAt(o.values[i].value));
             p.u32(0x10 * uint32_t(i) + 4, o.values[i].m04);
+            p.u32(0x10 * uint32_t(i) + 8, o.values[i].m08);
         }
     }
 }
@@ -309,6 +388,175 @@ void image(BlockImage& img, const EffectUser& o, const albw::Pool40& pool) {
         image(img, *static_cast<const sead::TListNode<EffectLink>*>(n)->data, o, calls, values);
 }
 
+// A sounds' user's part of the file, with what the original writes over it; its 3DS address.
+uint32_t image(BlockImage& img, const SoundCalls& calls, uint32_t (&tables)[6]) {
+    if (&calls == &albw::SoundUserFile::kNone)
+        return kNoSounds;
+    for (const LinkFile* const file : gSeen) {
+        for (const auto& [offset, c] : file->soundUsers) {
+            if (&c != &calls)
+                continue;
+            const uint8_t* const h = file->data + offset;
+            const uint32_t base = a3(file->data), at = base + offset;
+            const auto n = [](int32_t count) { return uint32_t(std::max(count, 0)); };
+            const uint32_t groups = 0x3C, slots = groups + 0xC * n(c.groupCount), sounds = slots + 0xC * n(c.slotCount),
+                           made = sounds + 0x44 * n(c.callCount), end = made + 0x3C * n(c.slotCallCount);
+            const Writer w = img.at(at);
+            w.bytes(0, h, std::max(end, sounds + 0x44 * uint32_t(c.calls.size())));
+            const auto text = [&](const char* s) { return base + uint32_t(static_cast<const uint8_t*>(static_cast<const void*>(s)) - file->data); };
+            const uint32_t names = base + 0x10 + 4 * le32(file->data + 0xC);
+            w.u32(0x1C, names);
+            const uint32_t given[] = {at + 0x20, at + groups, at + groups + 0xC * uint32_t(c.groupCount), 0, 0, 0};
+            std::copy_n(given, 6, tables);
+            tables[3] = tables[2] + 0xC * uint32_t(c.slotCount);
+            tables[4] = tables[3] + 0x44 * uint32_t(c.callCount);
+            tables[5] = tables[4] + 0x3C * uint32_t(c.slotCallCount);
+            if (le32(file->data + (tables[5] - base)) == 0)
+                tables[5] = names;
+            uint32_t p = groups;
+            for (const albw::SoundCallGroup& one : c.groups) {
+                w.u32(p + 4, text(one.name));
+                p += 0xC;
+            }
+            p = slots;
+            for (const albw::SoundSlot& one : c.slots) {
+                w.u32(p + 4, text(one.name));
+                p += 0xC;
+            }
+            p = sounds;
+            for (const albw::SoundCall& one : c.calls) {
+                if (one.group)
+                    w.u32(p + 4, at + groups + 0xC * uint32_t(one.group - c.groups.data()));
+                w.u32(p + 0xC, uint32_t(one.material));
+                w.u32(p + 0x14, uint32_t(one.option));
+                w.u32(p + 0x1C, one.sound);
+                p += 0x44;
+            }
+            p = made;
+            for (const albw::SoundSlotCall& one : c.slotCalls) {
+                if (one.slot) {
+                    w.u32(p + 4, at + slots + 0xC * uint32_t(one.slot - c.slots.data()));
+                    w.u32(p + 0xC, at + groups + 0xC * one.called);
+                }
+                w.u32(p + 8, one.called);
+                p += 0x3C;
+            }
+            return at;
+        }
+    }
+    return 1;   // no file's
+}
+
+void image(BlockImage& img, const SoundLink& o, const SoundUser& user) {
+    const Writer w = cleared(img, a3(&o), 0x4C);
+    ring<SoundLink>(w, 0, &o.node, user.links, a3(&user) + 0x10, a3);
+    w.u32(8, a3(o.pool));
+    w.u32(0xC, a3(o.user));
+    w.u32(0x10, o.owner == &gSoundThing ? kAt + 0x20 : 1);
+    w.u32(0x14, placeAt(o.matrix));
+    w.u32(0x18, placeAt(o.position));
+    w.u32(0x1C, uint32_t(o.m1C));
+    w.u32(0x20, uint32_t(o.m20));
+    w.u32(0x24, a3(o.lists));
+    w.u32(0x28, uint32_t(o.listCount));
+    w.u32(0x2C, a3(o.places));
+    w.u32(0x30, uint32_t(o.placeCount));
+    w.u32(0x34, a3(o.played));
+    w.u8(0x38, o.b38);
+    ring<albw::PoolEntry48>(w, 0x3C, &o.playing.startEnd, o.playing, w.address() + 0x3C, entryOf48);
+    w.u32(0x44, uint32_t(o.playing.count));
+    w.u32(0x48, uint32_t(o.m48));
+    if (o.lists && o.listCount > 0) {
+        const Writer l = cleared(img, a3(o.lists), 0xC * uint32_t(o.listCount));
+        for (int32_t i = 0; i < o.listCount; ++i) {
+            l.u32(0xC * uint32_t(i), o.lists[i].m00);
+            l.u32(0xC * uint32_t(i) + 4, uint32_t(o.lists[i].m04));
+            l.u32(0xC * uint32_t(i) + 8, uint32_t(o.lists[i].m08));
+        }
+    }
+    if (o.places) {
+        const Writer p = cleared(img, a3(o.places), 8 * uint32_t(o.placeCount));
+        // a sound two groups have counts twice and fills one place: what is past the filled ones is as the heap's memory was
+        int32_t filled = 0;
+        for (int32_t i = 0; i < user.file->calls->callCount; ++i)
+            filled += user.file->placeOf(i) != nullptr;
+        for (int32_t i = 0; i < std::min(filled, o.placeCount); ++i) {
+            p.u32(8 * uint32_t(i), uint32_t(o.places[i].call));
+            p.u32(8 * uint32_t(i) + 4, placeAt(o.places[i].place));
+        }
+    }
+    if (o.played && user.file && user.file->calls->slotCallCount > 0)
+        img.at(a3(o.played)).bytes(0, o.played, uint32_t(user.file->calls->slotCallCount));
+}
+
+void image(BlockImage& img, const SoundUser& o, const albw::Pool48& pool) {
+    const Writer w = cleared(img, a3(&o), 0x2C);
+    ring<SoundUser>(w, 0, &o.node, pool.list, a3(&pool) + 4, a3);
+    const auto own = gNames.find(o.name);
+    w.u32(8, own != gNames.end() && own->first.c_str() == o.name ? kTexts + 0x20 * own->second : a3(o.name));
+    w.u32(0xC, a3(o.file));
+    const auto linkAt = [&](const sead::ListNode* n) {
+        return n == o.links.end() ? w.address() + 0x10 : a3(static_cast<const sead::TListNode<SoundLink>*>(n)->data);
+    };
+    w.u32(0x10, linkAt(o.links.startEnd.prev));
+    w.u32(0x14, linkAt(o.links.startEnd.next));
+    w.u32(0x18, uint32_t(o.links.count));
+    w.u32(0x1C, uint32_t(o.m1C));
+    w.u32(0x20, a3(o.materials));
+    w.u32(0x24, a3(o.options));
+    w.u32(0x28, o.heap->objectAddress3ds);
+    if (o.file) {
+        const Writer f = cleared(img, a3(o.file), 0x24);
+        uint32_t tables[6] = {};
+        f.u32(0, image(img, *o.file->calls, tables));
+        for (uint32_t i = 0; i < 6; ++i)
+            f.u32(4 + 4 * i, tables[i]);
+        f.u32(0x1C, o.file->user == &o ? w.address() : 0);
+        f.u32(0x20, a3(o.file->pool));
+    }
+    for (const sead::ListNode* n = o.links.front(); n != o.links.end(); n = n->next)
+        image(img, *static_cast<const sead::TListNode<SoundLink>*>(n)->data, o);
+}
+
+template <class T, class F>
+void each(const sead::ListImpl& list, F f) {
+    for (const sead::ListNode* n = list.front(); n != list.end(); n = n->next)
+        f(*static_cast<const sead::TListNode<T>*>(n)->data);
+}
+
+// The entries a test has put in a link: each one's place among what the link has going, wherever that is.
+void entries(BlockImage& img, const Object70A500& s) {
+    std::map<const sead::ListNode*, uint32_t> at{{nullptr, 0}};
+    for (const sead::ListNode* n = s.pool40->users.front(); n != s.pool40->users.end(); n = n->next)
+        each<EffectLink>(static_cast<const sead::TListNode<EffectUser>*>(n)->data->links,
+                         [&](const EffectLink& link) { at[link.playing.end()] = a3(&link) + 0x44; });
+    for (const sead::ListNode* n = s.pool48->list.front(); n != s.pool48->list.end(); n = n->next)
+        each<SoundLink>(static_cast<const sead::TListNode<SoundUser>*>(n)->data->links,
+                        [&](const SoundLink& link) { at[link.playing.end()] = a3(&link) + 0x3C; });
+    for (const albw::PoolEntry40* e : gEffectEntries)
+        at[&e->node] = entryAt(e);
+    for (const albw::PoolEntry48* e : gSoundEntries)
+        at[&e->node] = entryAt(e);
+    for (const albw::PoolEntry40* e : gEffectEntries) {
+        const Writer w = cleared(img, entryAt(e), 0x40);
+        w.u32(0, at.at(e->node.prev));
+        w.u32(4, at.at(e->node.next));
+        w.u32(0x14, e->list ? gLists.at(e->list) : 0);
+        w.u32(0x18, e->m18);
+        w.u32(0x1C, e->m1C);
+        w.u32(0x20, e->set ? kSets + 0x10 * uint32_t(e->set - gSets) : 0);
+        w.u32(0x24, uint32_t(e->id));
+        w.f32(0x34, e->m34);
+        w.u32(0x3C, e->m3C);
+    }
+    for (const albw::PoolEntry48* e : gSoundEntries) {
+        const Writer w = cleared(img, entryAt(e), 0x48);
+        w.u32(0, at.at(e->node.prev));
+        w.u32(4, at.at(e->node.next));
+        w.u32(0x14, uint32_t(e->m14));
+    }
+}
+
 void files(BlockImage& img, const albw::LinkFiles* f) {
     if (!f)
         return;
@@ -340,9 +588,9 @@ void linksImage(BlockImage& img) {
     ring<ActorEffects>(w, 0x2C, &s->list.startEnd, s->list, me + 0x3C, effectsNode);
     w.u32(0x34, uint32_t(s->list.count));
     const albw::Pool40* const pool = s->pool40;
-    if (pool && pool->files && pool->files->files)
-        for (int32_t i = 0; i < 16; ++i)
-            if (const LinkFile* const file = pool->files->files[i]; file && std::find(gSeen.begin(), gSeen.end(), file) == gSeen.end())
+    for (const albw::LinkFiles* const all : {pool ? pool->files : nullptr, s->pool48 ? s->pool48->files : nullptr})
+        for (int32_t i = 0; all && all->files && i < 16; ++i)
+            if (const LinkFile* const file = all->files[i]; file && std::find(gSeen.begin(), gSeen.end(), file) == gSeen.end())
                 gSeen.push_back(file);
     if (pool) {
         const Writer p = cleared(img, a3(pool), 0x40);
@@ -354,7 +602,7 @@ void linksImage(BlockImage& img) {
         p.u32(0x18, uint32_t(pool->count));
         p.u32(0x1C, pool->m1C);
         p.u32(0x20, a3(pool->system));
-        p.u32(0x24, pool->counters ? kAt + 0x700 : 0);
+        p.u32(0x24, pool->counters ? kCounters : 0);
         p.u32(0x28, a3(pool->groups));
         p.u32(0x2C, a3(pool->files));
         p.u32(0x30, pool->m30);
@@ -365,8 +613,7 @@ void linksImage(BlockImage& img) {
     if (const albw::Pool48* const second = s->pool48) {
         const Writer p = cleared(img, a3(second), 0x28);
         p.u32(0, 0x006F7FE4);
-        p.u32(4, p.address() + 4);
-        p.u32(8, p.address() + 4);
+        ring<SoundUser>(p, 4, &second->list.startEnd, second->list, p.address() + 4, a3);
         p.u32(0xC, uint32_t(second->list.count));
         p.u32(0x10, second->m10);
         p.u32(0x14, second->entries ? a3(second->entries) + 8 : 0);
@@ -383,15 +630,20 @@ void linksImage(BlockImage& img) {
     }
     for (const auto& [k, t] : gThings) {
         image(cleared(img, a3(t.effects), 0x40), *t.effects);
-        const Writer sound = img.at(kSound + 0x100 * k + 0x1C);
-        sound.u32(0, t.effects->m24 ? uint32_t(t.sound.m1C) : 0);
-        sound.u32(4, t.effects->m24 ? uint32_t(t.sound.m20) : 0);
         img.at(kClips + 0x200 * k + 0xA4).u32(0, effectsAt(t.clips.effects));
         img.at(kStates + 0x200 * k + 0x10).u32(0, effectsAt(t.states.effects));
     }
     if (pool)
         for (const sead::ListNode* n = pool->users.front(); n != pool->users.end(); n = n->next)
             image(img, *static_cast<const sead::TListNode<EffectUser>*>(n)->data, *pool);
+    if (const albw::Pool48* const second = s->pool48)
+        for (const sead::ListNode* n = second->list.front(); n != second->list.end(); n = n->next)
+            image(img, *static_cast<const sead::TListNode<SoundUser>*>(n)->data, *second);
+    if (!gEffectEntries.empty() || !gSoundEntries.empty())
+        entries(img, *s);
+    if (pool && pool->counters)
+        for (uint32_t i = 0; i < 6; ++i)
+            img.at(kCounters + 0xA0 * i).u8(0, gCounters.counters[i].running);
 }
 
 bool linksOp(const std::string& text, std::string& answer, std::string& blocks, std::vector<const sead::Heap*>& heaps) {
@@ -424,6 +676,11 @@ bool linksOp(const std::string& text, std::string& answer, std::string& blocks, 
             const uint32_t i = uint32_t(std::stoul(name.substr(1), nullptr, 16));
             return static_cast<const char*>(static_cast<const void*>(d + le32(d + 0xC) + le32(d + 0x14 + 8 * i)));
         }
+        if (name[0] == '$') {
+            const uint8_t* const d = s->pool48->files->files[0]->data;
+            const uint32_t i = uint32_t(std::stoul(name.substr(1), nullptr, 16));
+            return static_cast<const char*>(static_cast<const void*>(d + 0x10 + 4 * le32(d + 0xC) + le32(d + le32(d + 0x10 + 4 * i) + 8)));
+        }
         return gNames.try_emplace(name, uint32_t(gNames.size())).first->first.c_str();
     };
 
@@ -452,7 +709,7 @@ bool linksOp(const std::string& text, std::string& answer, std::string& blocks, 
         if (x(0) == 3)
             effectSystem()->words = -8;
     } else if (op == "lnlist") {
-        albw::NameList*& list = w[0] == "m" ? s->materials : w[0] == "o" ? s->options : w[0] == "l" ? s->lights : s->groups;
+        albw::NameList*& list = w[0] == "m" ? s->materials : w[0] == "o" ? s->options : w[0] == "l" ? s->lights : w[0] == "M" ? s->materialsByNumber : w[0] == "O" ? s->optionsByNumber : s->groups;
         if (w.size() > 1)
             list->count = int32_t(x(1));
         else
@@ -460,7 +717,101 @@ bool linksOp(const std::string& text, std::string& answer, std::string& blocks, 
         if (w[0] == "g" && !list)
             pool->groups = nullptr;
     } else if (op == "lncount") {
-        pool->counters = reinterpret_cast<albw::PoolCounters*>(gCounters);
+        pool->counters = &gCounters;
+        gCounters.held = int32_t(x(0));
+        for (size_t i = 0; i < 6; ++i) {
+            const bool given = w.size() > 2 * i + 2;
+            gCounterNames[i] = given ? w[2 * i + 2] : "";
+            gCounters.counters[i].running = given ? uint8_t(x(2 * i + 1)) : 0;
+            gCounters.counters[i].name = sead::SafeString(gCounterNames[i].c_str());
+        }
+    } else if (op == "lnaudio") {
+        static albw::sound::AudioMgr manager;
+        static albw::sound::Part10B64C player(0x203E8900);
+        static albw::sound::Part10CAAC data;
+        albw::sound::AudioMgr::sInstance = w[0] == "no" ? nullptr : &manager;
+        manager.player = w[0] == "noplayer" ? nullptr : &player;
+        player.part140 = w[0] == "nodata" ? nullptr : &data;
+        gArchive.open = w[0] != "none";
+        gArchive.numbers.clear();
+        for (size_t i = 1; i + 1 < w.size(); i += 2)
+            gArchive.numbers[w[i]] = x(i + 1);
+        albw::sound::setSoundLibrary(&gArchive);
+    } else if (op == "lnslink") {
+        albw::SoundLinkArg a(named(w[0]), &gSoundThing);
+        a.lists = int32_t(x(2));
+        a.b14 = uint8_t(x(3));
+        for (size_t i = 4; i + 1 < w.size(); i += 2)
+            (w[i] == "m" ? a.matrix : a.position) = gPlaceMemory[x(i + 1)];
+        sead::ScopedCurrentHeapSetter current(courseHeap());
+        answer = hex(a3(albw::makeSoundLink(*s->pool48, a, x(1) ? courseHeap() : nullptr)));
+        shown();
+    } else if (op == "lnemit") {
+        gSets[x(0)].generation = int32_t(x(1));
+        gSets[x(0)].liveEmitters = int32_t(x(2));
+    } else if (op == "lnrun") {
+        if (w[0] == "none")
+            Object70A500::sInstance = nullptr;
+        else
+            s->m298 = uint8_t(x(0));
+    } else if (op == "lnjoint") {
+        static auto* const actor = new albw::Actor006F64F4;   // never ended: its model is no whole one
+        alignas(albw::display::ModelInstance) static unsigned char bytes[sizeof(albw::display::ModelInstance)];
+        static float matrices[8][12];
+        static albw::display::BchSkeleton skeleton;
+        auto* const model = reinterpret_cast<albw::display::ModelInstance*>(bytes);
+        actor->effects.model = w[0] == "none" ? nullptr : model;
+        model->skinned = w[0] == "skin" || w[0] == "bare";
+        model->skeleton = w[0] == "bare" ? nullptr : &skeleton;
+        skeleton.inverses = matrices;
+        gJoint = w.size() > 2 ? x(2) : 0xFFFF;
+        const float* const at = static_cast<albw::EffectOwner*>(actor)->placeOf(named(w[1]));
+        answer = (!at ? "0" : at == model->matrix104 ? "own" : "j" + hex(uint32_t(at - matrices[0]) * 4)) + ";" + gLog;
+    } else if (op == "lnplays") {
+        ActorEffects& e = *gThings.at(x(0)).effects;
+        if (w[1] == "s") {
+            albw::PoolEntry48& entry = s->pool48->entries[x(2)];
+            e.m24->playing.pushBack(&entry.node);
+            if (std::find(gSoundEntries.begin(), gSoundEntries.end(), &entry) == gSoundEntries.end())
+                gSoundEntries.push_back(&entry);
+        } else {
+            albw::PoolEntry40& entry = pool->entries[x(2)];
+            entry.list = w[3] == "n" ? nullptr : &e.m20->lists[x(3)];
+            if (entry.list)
+                gLists[entry.list] = a3(e.m20->lists) + 0xC * x(3);
+            entry.m18 = 5;
+            entry.m1C = 6;
+            entry.set = w[4] == "n" ? nullptr : &gSets[x(4)];
+            entry.id = int32_t(x(5));
+            entry.m3C = 0xFFFFFFF7;
+            e.m20->playing.pushBack(&entry.node);
+            if (std::find(gEffectEntries.begin(), gEffectEntries.end(), &entry) == gEffectEntries.end())
+                gEffectEntries.push_back(&entry);
+        }
+        shown();
+    } else if (op == "lnslot") {
+        EffectLink& link = *gThings.at(x(0)).effects->m20;
+        link.lists[x(1)].slot = &link.user->file->calls->slots.at(x(2));
+        for (int32_t i = 0; link.values && i < link.user->file->calls->valueCount; ++i) {
+            link.values[i].m04 = 7;
+            link.values[i].m08 = 9;
+        }
+        shown();
+    } else if (op == "lnclose") {
+        EffectLink& link = *gThings.at(x(0)).effects->m20;
+        link.closeList(w[1] == "n" ? nullptr : &link.lists[x(1)]);
+        shown();
+    } else if (op == "lnreset") {
+        gThings.at(x(0)).effects->m20->reset();
+        shown();
+    } else if (op == "lnend") {
+        gThings.at(x(0)).effects->~ActorEffects();
+        gThings.erase(x(0));
+        shown();
+    } else if (op == "lnbegin") {
+        const albw::EffectPlayed made = albw::startEffect(*gThings.at(x(0)).effects->m20, named(w[1]));
+        answer = hex(uint32_t(made.entry - pool->entries) * 0x40) + "," + hex(made.id);
+        shown();
     } else if (op == "lnworld") {
         renew(gWorld);
         albw::Object00709DF8::sInstance = w[0] == "none" ? nullptr : &gWorld;
@@ -495,6 +846,8 @@ bool linksOp(const std::string& text, std::string& answer, std::string& blocks, 
         }
         std::memcpy(block, bytes.data(), bytes.size());
         gFiles.push_back(std::make_unique<LinkFile>(block, uint32_t(bytes.size())));
+        if (!pool->files->files[0] && !s->pool48->files->files[0])
+            s->common = nullptr;   // as the heap's memory was until the links are read, and shown below
         answer = hex(uint32_t((w[0] == "e" ? pool->files : s->pool48->files)->add(gFiles.back().get())));
         shown();
     } else if (op == "lnfiles") {
@@ -519,8 +872,12 @@ bool linksOp(const std::string& text, std::string& answer, std::string& blocks, 
     } else if (op == "lngive") {
         Own& t = gThings.at(x(0));
         if (w[1] == "s") {
-            t.effects->m24 = &t.sound;
-            t.sound = {5, 5};
+            sead::ScopedCurrentHeapSetter current(courseHeap());
+            t.effects->m24 = albw::makeSoundLink(*s->pool48, albw::SoundLinkArg(named("Quiet"), &gSoundThing), nullptr);
+            t.effects->m24->m1C = t.effects->m24->m20 = 5;
+        } else if (w[1] == "e") {
+            sead::ScopedCurrentHeapSetter current(courseHeap());
+            t.effects->m20 = albw::makeEffectLink(*pool, albw::EffectLinkArg(named(w[2]), &gThing), nullptr);
         } else if (w[1] == "c") {
             t.effects->m2C = &t.clips;
             t.clip = w[3];
@@ -564,7 +921,7 @@ bool linksOp(const std::string& text, std::string& answer, std::string& blocks, 
         }
         {
             sead::ScopedCurrentHeapSetter current(courseHeap());
-            gThings.at(x(0)).effects->start(a, x(2) != 0);
+            gThings.at(x(0)).effects->start(a, x(2) ? &gSoundThing : nullptr);
         }
         shown();
     } else {

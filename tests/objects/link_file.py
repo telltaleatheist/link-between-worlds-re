@@ -1,12 +1,16 @@
 """Made-up files of links (docs/effects.md, "The links"), laid out as the game's own are: the effects' ("eflk", version 9) and the
-sounds' ("SLNK", version 0x32), which only what looks a user up reads. No game data.
+sounds' ("SLNK", version 0x32). No game data.
 
   effects(users, magic, version) -> bytes    users [(name, user(...))]
   user(calls, groups, values, slots, words, version, head) -> bytes
       calls   [dict]: 'material', 'option', 'light', 'set', 'place', 'pause' names; 'b30', 'b32', 'b3a' bytes
       groups  [(name, first, last)]: which calls go by it; values [(slot, name)]; slots [(name, first, last)]: which values
       words   how many words each call has after them all; head {place: word} put over the header's
-  sounds(users, magic, version) -> bytes     users [name]
+  sounds(users, magic, version) -> bytes     users [name, for one with nothing, or (name, sound_user(...))]
+  sound_user(groups, slots, calls, slot_calls, own, head)
+      groups, slots   [(name, first, last)]: which calls, or slots' calls; calls [dict]: 'material', 'option', 'sound', 'place'
+              names, 'id' the sound's number, 'b42'; slot_calls [dict]: 'sound' a name, 'called' a number, 'flags'
+      own     its names are after it, not among the file's (a place's always is)
 """
 import struct
 
@@ -58,13 +62,48 @@ def effects(users, magic=b'eflk', version=9):
     return magic + struct.pack('<3I', version, len(users), at + len(bodies)) + table + bodies + names.blob
 
 
+def sound_user(groups=(), slots=(), calls=(), slot_calls=(), own=False, head=None):
+    """A sounds' user, made with the file's names once they are all known: names -> bytes."""
+    def build(shared, name):
+        mine = _Names()
+        if own:   # their first word is not 0
+            mine('its own')
+        names = mine if own else shared
+        body = b''
+        for ranges in (groups, slots):
+            for one, first, last in ranges:
+                body += struct.pack('<2I2h', names(one), 0x33, first, last)
+        for c in calls:
+            p = bytearray(b'\x99' * 0x44)
+            struct.pack_into('<I', p, 0, 0)
+            for off, key in ((8, 'material'), (0x10, 'option'), (0x18, 'sound')):
+                struct.pack_into('<I', p, off, names(c.get(key, '')))
+            struct.pack_into('<I', p, 0x1C, c.get('id', 0))
+            struct.pack_into('<I', p, 0x3C, shared(c.get('place', '')))
+            p[0x42] = c.get('b42', 0)
+            body += bytes(p)
+        for c in slot_calls:
+            p = bytearray(b'\x88' * 0x3C)
+            struct.pack_into('<2I', p, 8, c.get('called', 0), names(c.get('sound', '')))
+            struct.pack_into('<H', p, 0x18, c.get('flags', 0xFFEF))
+            body += bytes(p)
+        blob = mine.blob + bytes(-len(mine.blob) % 4) if own else bytes(4)
+        h = [1, 0x3C + len(body), shared(name), len(groups), len(slots), len(calls), len(slot_calls)] + [0x55] * 8
+        for i, v in (head or {}).items():
+            h[i] = v & 0xFFFFFFFF
+        return struct.pack('<15I', *h) + body + blob
+    return build
+
+
 def sounds(users, magic=b'SLNK', version=0x32):
+    users = [u if isinstance(u, tuple) else (u, sound_user()) for u in users]
     names = _Names()
-    table, bodies, at = b'', b'', 0x10 + 4 * len(users)
-    offsets = [names(name) for name in users]
-    at += len(names.blob) + -len(names.blob) % 4
-    for i in range(len(users)):
-        table += struct.pack('<I', at + len(bodies))
-        bodies += struct.pack('<2I', 0, 0) + struct.pack('<I', offsets[i]) + bytes(0x20)
+    names('')
+    for name, build in users:   # the names first: their size says where the users are
+        build(names, name)
     blob = names.blob + bytes(-len(names.blob) % 4)
+    table, bodies, at = b'', b'', 0x10 + 4 * len(users) + len(blob)
+    for name, build in users:
+        table += struct.pack('<I', at + len(bodies))
+        bodies += build(names, name)
     return magic + struct.pack('<3I', 0x100, version, len(users)) + table + blob + bodies

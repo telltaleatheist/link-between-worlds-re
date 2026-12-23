@@ -55,6 +55,7 @@ Three blocks: `STRG` (`0x2000`), `INFO` (`0x2001`), `FILE` (`0x2002`).
 - **Item ids** are a type in the top byte and an index below: 1 sound, 2 sound group, 3 bank, 4 player, 5 wave archive,
   6 group. The type for each table is from counts: the number of leaves of each type equals the number of entries of one table
   (2,189 / 89 / 43 / 12 / 51; the 88 wave archives are named only in part).
+  How an actor's kind finds which of these sounds are its own: docs/effects.md, "The links".
 - **INFO:** eight references, by type: `0x2100` sounds, `0x2101` banks, `0x2102` players, `0x2103` wave archives, `0x2104`
   sound groups, `0x2105` groups, `0x2106` files, `0x220B` (the archive's own settings, not read). Each table is a count and a
   reference `{entry type, pad, offset}` per entry, offsets from the table.

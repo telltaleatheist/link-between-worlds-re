@@ -106,11 +106,11 @@ inline void pool40(BlockImage& img, const albw::Pool40* p) {
     w.u32(0xC, uint32_t(p->users.count));
     w.u32(0x10, uint32_t(p->m10));
     w.u32(0x14, cookieArray(img, p->entries, uint32_t(p->count), [](W e, const albw::PoolEntry40& x) {
-        e.u32(0, x.m00);
-        e.u32(4, x.m04);
+        e.u32(0, x.node.prev ? 1 : 0);   // in no list yet
+        e.u32(4, x.node.next ? 1 : 0);
         e.u32(0x18, x.m18);
         e.u32(0x1C, x.m1C);
-        e.u32(0x20, x.m20);
+        e.u32(0x20, x.set ? 1 : 0);
         e.f32(0x28, x.m28);
         e.f32(0x2C, x.m2C);
         e.f32(0x30, x.m30);
@@ -141,8 +141,8 @@ inline void pool48(BlockImage& img, const albw::Pool48* p) {
     w.u32(0xC, uint32_t(p->list.count));
     w.u32(0x10, p->m10);
     w.u32(0x14, cookieArray(img, p->entries, uint32_t(p->count), [](W e, const albw::PoolEntry48& x) {
-        e.u32(0, x.m00);
-        e.u32(4, x.m04);
+        e.u32(0, x.node.prev ? 1 : 0);
+        e.u32(4, x.node.next ? 1 : 0);
         e.u32(8, x.m08);
         e.u32(0xC, x.m0C);
         e.u32(0x10, x.m10);

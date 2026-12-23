@@ -99,7 +99,7 @@ TOLD = AT + 0x1900   # a list for an actor's listener
 MAKE_SOUND, SOUND_SIZE = 0x00109994, 0x50
 # Where what an actor does goes on into a part that is not ported: a profile's file, effects, an effects' file, models, the
 # delegate at +0x3BC, the shapes' boxes, Link sent to an entrance
-NOT_PORTED = (0x00324AC4, 0x00544088, 0x00352A48, 0x002978FC, 0x001501D0, 0x004D0194, 0x004D0268, 0x0014D9D8, 0x0043244C, 0x00432374,
+NOT_PORTED = (0x00324AC4, 0x00544088, 0x002978FC, 0x001501D0, 0x004D0194, 0x004D0268, 0x0014D9D8, 0x0043244C, 0x00432374,
               0x00432F48, 0x00433694, 0x00433020, 0x00291CF0)
 NEW = stage_read.NEW
 BX_LR = 0xE12FFF1E

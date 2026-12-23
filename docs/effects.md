@@ -848,10 +848,15 @@ and the system's table byte for byte; JackAll itself is taken in by the start-up
 
 ## The links
 
-A thing in the game need not know which effects it has. It has a name (an actor's kind, or "CommonUser" for the effects that are
+A thing in the game need not know which effects and sounds it has. It has a name (an actor's kind, or "CommonUser" for the effects that are
 nobody's own) and calls out what happens to it ("Death", "ReactFire"). Two files in the "World" archive say what is then seen and heard:
-`Elink/Jack.bin` for the effects and `Sound/Slink.bin` for the sounds. The code is `src/game/effect/effect_links.cpp`; "user",
-"call", "group" and the other names here are ours.
+`Elink/Jack.bin` for the effects and `Sound/Slink.bin` for the sounds. The code is `src/game/effect/effect_links.cpp` and
+`sound_links.cpp`, with what the two share in `link_read.h`; "user", "call", "group" and the other names here are ours.
+
+In short: an actor is made, and asks for its links by its name. Each file is searched for that name. What is found there is worked
+out once for all actors of the kind (names become numbers), and the actor gets a link of its own to it, which keeps where its
+effects go and what is playing. When the actor ends, its links stop what they play and are let go, and with the last actor of the kind
+goes what they shared.
 
 **`Elink/Jack.bin`** starts with "eflk", the version (9), how many users it has, where its texts start, and for each user where its
 part is and where its name is. The player's has 592 users with 3,836 calls; 124 of them have none. A user's part:
@@ -862,11 +867,23 @@ part is and where its name is. The player's has 592 users with 3,836 calls; 124 
 | the calls | 0x68 | one effect each: the names of its ground, its option and its light, the emitter set (+0x20), the place it is put at (+0x28), its pause group (+0x2C) |
 | the calls' words | 4 | not read by what is ported |
 | the groups | 0x14 | a name that can be called out, and the first and last call that go by it |
-| the values | 0x3C | a value asked of the thing by its name |
-| the slots | 0xC | a name, and the first and last value it stands for |
+| the values | 0x3C | one thing a slot calls out as time goes on: the group it calls for (+0x08), the frames from and to (+0x10, +0x14), and a value asked of the thing by its name (+0x1C). `0x004A1860`, not ported, reads the first three |
+| the slots | 0xC | a name (a state or a clip of the thing's), and the first and last value it stands for |
 
-**`Sound/Slink.bin`** starts with "SLNK", its size, its version (0x32) and its count of users (336). Of it only the search for a user's
-name is ported.
+**`Sound/Slink.bin`** starts with "SLNK", its size, its version (0x32) and its count of users, then where each user's part is and all the
+texts. A user's part, its numbers from the part's start:
+
+| what | bytes each | what it holds |
+|---|---|---|
+| a header | 0x3C | where its name is (+0x08), how many groups, slots, sounds and slots' calls (+0x0C to +0x18) |
+| the groups | 0xC | a name that can be called out, and the first and last sound that go by it |
+| the slots | 0xC | a name, and the first and last call it makes |
+| the sounds | 0x44 | the names of its ground (+0x08), its option (+0x10) and its sound in the archive (+0x18), the place it is at (+0x3C), and whether the two numbers are the file's own (+0x42) |
+| the slots' calls | 0x3C | a group's number (+0x08), or with bit 4 of +0x18 set the name of a sound (+0x0C) |
+| its own texts | | when the word there is not 0; else its names are among the file's. A place's name always is |
+
+The player's has 336 users with 330 groups, 606 slots, 364 sounds and 1,436 slots' calls. 1,410 of those name a sound themselves. 38
+users have neither groups nor slots, and 158 have no slots. None has texts of its own, and no sound names a place. 209 names are in both files.
 
 **Reading them** (`0x004C8C3C`) is the first thing a scene with a world in it does. The object at `0x0070A500` has room for 16 files of
 each kind, and each file goes into the first free place. Then "CommonUser" is made and its links are started. When the scene ends the
@@ -874,7 +891,7 @@ files are let go (`0x004C90A4`).
 
 **A thing's links started** (`0x003525AC`), once:
 
-1. Its sounds' link, when it is asked for (`0x004A6848`, not ported).
+1. Its sounds' link, when the caller gives an owner for sounds (an actor's is at its +0x408, made when the file has its name). See below.
 2. Its name is looked for in each effects' file (`0x005810A4`). When none has it, or it has no groups there, and there are no
    sounds either, nothing is made.
 3. A link is made (`0x004A3968`). Links of one name in one heap share a user, so the file's part is worked out once.
@@ -886,14 +903,40 @@ files are let go (`0x004C90A4`).
    or one the thing doesn't know, uses the thing's own matrix and position. The values are asked for in the same way.
 6. The link joins those stepped each frame, and "onInitialize" is called out, then the state the thing is in and the clip it plays.
 
-The original writes what it works out over the file's own words, addresses too. Ours keeps it beside the file (`EffectCalls`); the
+**Its sounds' link** (`0x004A72F4`, then `0x004A6528`) goes the same way as its effects'. Its user is found or made, and the link gets
+three lists, or none when its user has no slots: then nothing it calls out is heard. The file's part is taken in (`0x004A693C`): each ground and
+option becomes a number (0xFFFF when there is none), and each sound's name its number in the sound archive (`0x00581924`), -1 while no
+archive is open. That is done again for each link, but a number that is there already is kept. Then the thing is asked for the places
+its sounds name (`0x004A6568`), and a byte is set aside for each slot's call. A name no file has still gets a link, with nothing in it.
+
+**A thing's end** (`0x00352A28`), when it has links:
+
+1. While the links are stepped each frame (the singleton's +0x298), and unless its +0x3A was cleared (`0x004ECDE8` does, for an actor told to go),
+   "onFinish" is called out and both links are stepped once more. While they are not stepped, its effects are told to end by themselves
+   and its lists are emptied (`0x004A1B00`).
+2. Every effect still going is ended and every sound stopped.
+3. Each link leaves its user. When that was the user's last, the user leaves its pool and its memory is given back. The link's own
+   memory, and the user's part of it, stay taken until the heap goes.
+4. The thing leaves the list of those stepped.
+
+What starts, steps and ends an effect or a sound is not ported, and each stops by its address (`EffectLinkParts`): `0x0010F958`, `0x00110DF0`,
+`0x00111008`, `0x00110848`, `0x003F7FA0` and `0x004A1F20` for effects, `0x0010F9AC`, `0x004A6784` and `0x004A6DE0` for sounds, and two that ask a
+model: `0x005229E8` for its clip's name, `0x00564A78` for a joint by its name.
+
+**Where an actor's places are** (`0x00544010`): with a model that has joints, the matrix of the joint of that name; with one that has none,
+the model's own; without a model, nowhere.
+
+The original writes what it works out over the file's own words, addresses too. Ours keeps it beside the file (`EffectCalls`, `SoundCalls`); the
 test puts both side by side, word by word.
 
 **What the title's run gives:** "CommonUser" has 12 calls in one group but no slots, so its link has no lists. The sounds' file doesn't have it.
 
 **The test** (`effect_links`, `tests/differential/test_effect_links.py`, `tests/objects/links_read.py`) reads the player's two files, compares
-every block, and starts 32 users spread over the 592 with places answered. Made-up files (`tests/objects/link_file.py`) have what the player's
-don't: another kind or version, no users, counts of 0 and below, names no list has, and each thing missing.
+every block, and starts 32 users spread over the effects' 592 and 48 over the sounds' 336, and ends the last 48 again. The
+sound archive's answers are made up. An actor's end runs with effects and sounds going, while links are stepped and while they are not.
+Made-up files (`tests/objects/link_file.py`) have what the player's don't: another kind or version, no users, counts of 0 and below,
+names no list has, texts of a user's own, places for sounds, and each thing missing. After each step every user, link, list and entry is
+compared on both sides.
 
 ## Departures
 
@@ -942,8 +985,8 @@ All are FIX (A) in `docs/fixes.md`:
 
 ## Not ported here
 
-- What the links call: a sounds' link made (`0x004A6848`), a list of a link opened (`0x004A19EC`), an effect or a sound played by its name
-  (`0x0010F958`, `0x0010F9AC`), a clip's name (`0x005229E8`), a link stepped (`0x003524B0`, `0x00352034`) and ended (`0x00352A48`).
+- What the links call: an effect or a sound started, stepped or ended (listed in "The links"), a thing's links stepped (`0x003524B0`,
+  `0x00352034`), and what an actor's sounds are made for (`0x002978FC`).
 
 - What sends a GPU block's records (0x0060226C and the GSP request queue under it) and the cache flush: there is no
   GSP on a PC, and the renderer is handed the bytes and the records instead (docs/fixes.md).

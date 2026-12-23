@@ -492,7 +492,7 @@ void poke(albw::Actor& a, uint32_t off, uint32_t v) {
     case 0x2D7: a.m2D7 = uint8_t(v); break;
     case 0x2E0: a.m2E0 = v; break;
     case 0x344: s.effects.m20 = v ? reinterpret_cast<albw::EffectLink*>(&gRecord) : nullptr; break;
-    case 0x34C: s.effects.model = v ? &gRecord : nullptr; break;
+    case 0x34C: s.effects.model = v ? reinterpret_cast<albw::display::ModelInstance*>(&gRecord) : nullptr; break;
     case 0x391: s.m390[1] = uint8_t(v); break;
     case 0x395: s.m390[5] = uint8_t(v); break;
     case 0x396: s.m390[6] = uint8_t(v); break;

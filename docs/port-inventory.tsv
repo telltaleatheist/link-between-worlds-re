@@ -10446,11 +10446,11 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0035229C	12	honest	src/work7/gpt18/func_0035229C.cpp	enemies	sandwich: 12 unlabelled between 003521B8 and 00352F0C				layout		003522A8
 003522A8	520	unmatched		enemies	sandwich: 12 unlabelled between 003521B8 and 00352F0C						
 003524B0	252	unmatched		enemies	sandwich: 12 unlabelled between 003521B8 and 00352F0C						
-003525AC	860	unmatched		enemies	sandwich: 12 unlabelled between 003521B8 and 00352F0C						
+003525AC	860	unmatched		enemies	sandwich: 12 unlabelled between 003521B8 and 00352F0C	src/game/effect/effect_links.cpp albw::ActorEffects::start	effect_links				
 00352908	152	honest	src/work8/lead/matched_1020/00352908_replace_pragma1126.c	enemies	sandwich: 12 unlabelled between 003521B8 and 00352F0C				casts		
 003529A0	32	honest	src/work7/gpt18/func_003529A0.cpp	unknown	no evidence	src/game/effect/effect_links.cpp albw::EffectLinkArg::EffectLinkArg	effect_links		layout		
 003529C0	104	unmatched		enemies	sandwich: 12 unlabelled between 003521B8 and 00352F0C	src/game/actor/actor.cpp albw::ActorEffects::ActorEffects	actor_life				
-00352A28	228	unmatched		enemies	sandwich: 12 unlabelled between 003521B8 and 00352F0C						
+00352A28	228	unmatched		enemies	sandwich: 12 unlabelled between 003521B8 and 00352F0C	src/game/effect/effect_links.cpp albw::ActorEffects::~ActorEffects	effect_links,actor_life				
 00352B0C	1024	unmatched		enemies	sandwich: 12 unlabelled between 003521B8 and 00352F0C						
 00352F0C	840	unmatched		enemies	vtable: 2 labelled in its table(s) agree						
 00353254	1216	unmatched		enemies	sandwich: 12 unlabelled between 00352F0C and 00354558						
@@ -16673,19 +16673,19 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004A17E4	68	honest	src/work7/ds6/func_004A17E4.cpp	unknown	no evidence				free		
 004A1828	56	honest	src/work7/gpt20/func_004A1828.cpp	engine	callers: all 3 callers are engine	src/game/graphics/primitive_renderer.cpp writeUniform	startup_frame_opening		free		
 004A1860	396	unmatched		unknown	no evidence						
-004A19EC	232	unmatched		unknown	no evidence						
-004A1AD4	12	honest	src/work7/gpt20/func_004A1AD4.cpp	unknown	no evidence				free		
+004A19EC	232	unmatched		unknown	no evidence	src/game/effect/effect_links.cpp albw::EffectLink::closeList	effect_links				
+004A1AD4	12	honest	src/work7/gpt20/func_004A1AD4.cpp	unknown	no evidence	src/game/effect/effect_links.cpp albw::EffectLink::emptyLists	effect_links		free		
 004A1AE0	12	honest	src/work7/ds7/hid_st0.cpp	unknown	no evidence	src/work7/ds7/hid_st0.cpp (upstream source, built natively)	upstream_unknown_14		free		
 004A1AEC	20	honest	src/work5/templater/gen/func_004A1AEC.cpp	unknown	no evidence	src/work5/templater/gen/func_004A1AEC.cpp (upstream source, built natively)	upstream_unknown_14		free		
-004A1B00	156	unmatched		unknown	no evidence						
-004A1B9C	96	hack	src/work8/sol2/session4/004A1B9C.c	unknown	no evidence				casts		
+004A1B00	156	unmatched		unknown	no evidence	src/game/effect/effect_links.cpp albw::EffectLink::reset	effect_links				
+004A1B9C	96	hack	src/work8/sol2/session4/004A1B9C.c	unknown	no evidence	src/game/effect/effect_links.cpp albw::startEffect	effect_links		casts		
 004A1BFC	204	honest	src/work8/lead/matched_1020/004A1BFC_replace_pragma1126.c	unknown	no evidence	src/game/effect/effect_links.cpp albw::EffectLink::setUp	effect_links		layout		
 004A1CC8	20	honest	src/work7/gpt20/v4A1CC8_0.cpp	unknown	no evidence	src/game/common/state_mgr.h StateLogA::setFrame	startup_layout_frame		layout		
 004A1CDC	112	honest	src/work8/lead/matched_1020/004A1CDC.cpp	unknown	no evidence				layout		
 004A1D4C	12	honest	src/work8/opus_tiny/f4A1D4C.cpp	unknown	no evidence	src/game/effect/effect_links.cpp albw::EffectLinkValue	effect_links		free		
 004A1D58	456	unmatched		unknown	no evidence	src/game/effect/effect_links.cpp albw::EffectLink::findPlaces	effect_links				
 004A1F20	172	unmatched		enemies	callers: all 2 callers are enemies						
-004A1FCC	232	unmatched		unknown	no evidence						
+004A1FCC	232	unmatched		unknown	no evidence	src/game/effect/effect_links.cpp albw::EffectLink::letGo	effect_links				
 004A20B4	56	honest	src/work7/gpt20/func_004A20B4.cpp	unknown	no evidence				layout		
 004A20EC	32	honest	src/work7/gpt28/func_004A20EC.cpp	unknown	no evidence	src/game/effect/effect_links.cpp albw::EffectLinkArg::EffectLinkArg	effect_links		free		
 004A210C	224	unmatched		unknown	no evidence	src/game/effect/effect_links.cpp albw::EffectLink::EffectLink	effect_links				
@@ -16712,18 +16712,18 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004A3018	288	unmatched		unknown	no evidence						
 004A3138	260	unmatched		unknown	no evidence						
 004A323C	1220	unmatched		unknown	no evidence						
-004A3700	52	unmatched		unknown	no evidence						
+004A3700	52	unmatched		unknown	no evidence	src/game/common/object_0070a500.cpp albw::PoolEntry40::letSetGo	effect_links				
 004A3734	84	honest	src/work8/lead/matched_1020/004A3734_replace_pragma1126.c	unknown	no evidence	src/game/common/object_0070a500.cpp albw::PoolEntry40::PoolEntry40	startup_h_tasks		casts		
 004A3788	100	honest	src/work8/lead/matched_1020/004A3788_replace_prov1.cpp	unknown	no evidence				layout		
 004A37EC	348	no_source		player	callers: all 2 callers are player						
 004A3948	12	honest	src/work7/ds7/hid/_bulk_0010be38.cpp	unknown	no evidence	src/work7/ds7/hid/_bulk_0010be38.cpp (upstream source, built natively)	upstream_unknown_14		free		
-004A3954	20	honest	src/work5/templater/gen/func_004A3954.cpp	unknown	no evidence				layout		
+004A3954	20	honest	src/work5/templater/gen/func_004A3954.cpp	unknown	no evidence	src/game/effect/effect_links.cpp albw::EffectUserFile::take	effect_links		layout		
 004A3968	348	unmatched		unknown	no evidence	src/game/effect/effect_links.cpp albw::makeEffectLink	effect_links				
-004A3AC4	80	honest	src/work7/ds6/func_004A3AC4.cpp	unknown	no evidence				layout		
+004A3AC4	80	honest	src/work7/ds6/func_004A3AC4.cpp	unknown	no evidence	src/game/effect/link_read.h albw::links::leaveUser	effect_links		layout		
 004A3B14	20	honest	src/work5/templater/gen/func_004A3B14.cpp	unknown	no evidence	src/game/common/object_0070a500.cpp albw::Object70A500::stepCounters	startup_render_calc		layout		
 004A3B28	208	unmatched		unknown	no evidence	src/game/common/object_0070a500.cpp albw::Pool40::Pool40	startup_h_tasks				
 004A3BF8	100	honest	src/work7/ds7/hid/tick_4a3bf8.cpp	unknown	no evidence	src/work7/ds7/hid/tick_4a3bf8.cpp (upstream source, built natively)	upstream_unknown_14		free		
-004A3C5C	108	honest	src/work8/lead/matched_1020/004A3C5C.c	unknown	no evidence				layout		
+004A3C5C	108	honest	src/work8/lead/matched_1020/004A3C5C.c	unknown	no evidence	src/game/common/object_0070a500.cpp albw::PoolCounters::stop	effect_links		layout		
 004A3CC8	1396	unmatched		unknown	no evidence						
 004A423C	120	honest	src/work7/ds4/f_3B5F78.cpp	game-ui	vtable: 11 labelled in its table(s) agree				layout		
 004A42B4	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	vtable: 10 labelled in its table(s) agree	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_3		free		
@@ -16774,20 +16774,20 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004A5DD8	1404	unmatched		game-ui	string: P_ArrowT_00 (2)						
 004A6354	444	unmatched		unknown	no evidence						
 004A6510	24	honest	src/work7/ds7/hid/auto_004a6510_0.cpp	unknown	no evidence	src/work7/ds7/hid/auto_004a6510_0.cpp (upstream source, built natively)	upstream_unknown_14		free		
-004A6528	64	honest	src/work7/ds6/func_004A6528.cpp	unknown	no evidence				layout		004A6568
-004A6568	300	unmatched		unknown	no evidence						
+004A6528	64	honest	src/work7/ds6/func_004A6528.cpp	unknown	no evidence	src/game/effect/sound_links.cpp albw::SoundLink::setUp	effect_links		layout		004A6568
+004A6568	300	unmatched		unknown	no evidence	src/game/effect/sound_links.cpp albw::SoundLink::findPlaces	effect_links				
 004A6694	104	honest	src/work8/sol2/bodies/004A6694_23.cpp	unknown	no evidence				layout		
 004A66FC	20	honest	src/work7/gpt20/func_004A66FC.cpp	unknown	no evidence	src/game/common/state_mgr.h StateLogB::setFrame	startup_layout_frame		layout		
 004A6710	116	honest	src/work8/lead/matched_1020/004A6710_replace_retype.cpp	unknown	no evidence				layout		
 004A6784	72	honest	src/work7/ds6/func_004A6784.cpp	enemies	callers: all 2 callers are enemies				layout		004A67CC
 004A67CC	124	unmatched		unknown	no evidence						
-004A6848	32	honest	src/work7/gpt28/func_004A6848.cpp	unknown	no evidence				free		
-004A6868	212	unmatched		unknown	no evidence						
-004A693C	548	honest	src/work8/opus4/004A693C.c	unknown	no evidence				layout		
-004A6B60	44	honest	src/work7/gpt28/func_004A6B60.cpp	unknown	no evidence				layout		
-004A6B8C	132	unmatched		unknown	no evidence						
-004A6C10	40	honest	src/work7/gpt28/func_004A6C10.cpp	unknown	no evidence				layout		
-004A6C38	24	honest	src/work7/gpt20/func_004A6C38.cpp	unknown	no evidence				layout		
+004A6848	32	honest	src/work7/gpt28/func_004A6848.cpp	unknown	no evidence	src/game/effect/sound_links.h albw::SoundLinkArg::SoundLinkArg	effect_links		free		
+004A6868	212	unmatched		unknown	no evidence	src/game/effect/sound_links.cpp albw::SoundLink::SoundLink	effect_links				
+004A693C	548	honest	src/work8/opus4/004A693C.c	unknown	no evidence	src/game/effect/sound_links.cpp albw::SoundUserFile::take	effect_links		layout		
+004A6B60	44	honest	src/work7/gpt28/func_004A6B60.cpp	unknown	no evidence	src/game/effect/sound_links.cpp albw::SoundUserFile::placeOf	effect_links		layout		
+004A6B8C	132	unmatched		unknown	no evidence	src/game/effect/sound_links.cpp albw::SoundUserFile::placedCalls	effect_links				
+004A6C10	40	honest	src/work7/gpt28/func_004A6C10.cpp	unknown	no evidence	src/game/effect/sound_links.cpp albw::SoundUserFile::take	effect_links		layout		
+004A6C38	24	honest	src/work7/gpt20/func_004A6C38.cpp	unknown	no evidence	src/game/effect/sound_links.h albw::SoundUserFile::SoundUserFile	effect_links		layout		
 004A6C50	8	honest	src/work4/agent5/b6/func_001E6948.cpp	unknown	no evidence	src/work4/agent5/b6/func_001E6948.cpp (upstream source, built natively)	upstream_unknown_14		free		
 004A6C58	8	honest	src/work4/agent5/b6/func_001E6948.cpp	unknown	no evidence	src/work4/agent5/b6/func_001E6948.cpp (upstream source, built natively)	upstream_unknown_14		free		
 004A6C60	56	honest	src/work7/gpt20/func_004A6C60.cpp	unknown	no evidence	src/game/common/object_0070a500.cpp albw::NameList::add	startup_h_tasks		layout		
@@ -16795,16 +16795,16 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004A6CCC	8	honest	src/work8/nm1/fh_004A6CCC.cpp	unknown	no evidence	src/game/common/object_0070a500.cpp albw::Object70A500::readLinks	effect_links		layout		004A6CD4
 004A6CD4	80	honest	src/work8/nm1/b16_pB.cpp	unknown	no evidence	src/game/effect/effect_links.cpp albw::LinkFiles::add	effect_links		layout		
 004A6D24	68	honest	src/work8/lead/matched_1020/004A6D24.cpp	unknown	no evidence	src/game/effect/effect_links.cpp albw::LinkFiles::LinkFiles	startup_h_tasks		layout		
-004A6D68	120	unmatched		unknown	no evidence						
+004A6D68	120	unmatched		unknown	no evidence	src/game/effect/sound_links.cpp albw::SoundUser::SoundUser	effect_links				
 004A6DE0	96	honest	src/work8/lead/matched_1020/004A6DE0_replace_pragma1126.c	unknown	no evidence				casts		
 004A6E40	480	unmatched		unknown	no evidence						
 004A7020	56	honest	src/work7/gpt20/func_004A7020.cpp	unknown	no evidence				layout		
 004A7058	364	unmatched		unknown	no evidence						
 004A71C4	240	unmatched		unknown	no evidence						
 004A72B4	64	unmatched		unknown	no evidence	src/game/common/object_0070a500.cpp albw::PoolEntry48::PoolEntry48	startup_h_tasks				
-004A72F4	396	unmatched		unknown	no evidence						
-004A7480	88	honest	src/work8/lead/matched_1020/004A7480_replace_pragma1126.c	unknown	no evidence				casts		004A74D8
-004A74D8	80	honest	src/work7/ds6/func_004A74D8.cpp	unknown	no evidence				layout		
+004A72F4	396	unmatched		unknown	no evidence	src/game/effect/sound_links.cpp albw::makeSoundLink	effect_links				
+004A7480	88	honest	src/work8/lead/matched_1020/004A7480_replace_pragma1126.c	unknown	no evidence	src/game/effect/sound_links.cpp albw::SoundLink::letGo	effect_links		casts		004A74D8
+004A74D8	80	honest	src/work7/ds6/func_004A74D8.cpp	unknown	no evidence	src/game/effect/link_read.h albw::links::leaveUser	effect_links		layout		
 004A7528	28	honest	src/work7/gpt20/func_004A7528.cpp	unknown	no evidence	src/game/common/object_0070a500.cpp albw::Object70A500::stepCounters	startup_render_calc		layout		004A7544
 004A7544	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_14		free		
 004A7548	184	unmatched		unknown	no evidence	src/game/common/object_0070a500.cpp albw::Pool48::Pool48	startup_h_tasks				
@@ -19566,7 +19566,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00543F30	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence				layout		
 00543FE4	32	honest	src/work7/gpt21/func_00543FE4.cpp	actor-base	actor-base: in 672 classes' vtables, player only by vtable				layout		
 00544004	12	honest	src/work5/templater/gen/func_00544004.cpp	actor-base	actor-base: in 3 classes' vtables, player only by vtable				free		
-00544010	120	honest	src/work8/lead/matched_1020/00544010_replace_pragma1126.c	actor-base	actor-base: in 680 classes' vtables, player only by sandwich				casts		
+00544010	120	honest	src/work8/lead/matched_1020/00544010_replace_pragma1126.c	actor-base	actor-base: in 680 classes' vtables, player only by sandwich	src/game/actor/actor.cpp albw::Actor006F64F4::placeOf	effect_links		casts		
 00544088	16	honest	src/work7/gpt21/func_00544088.cpp	actor-base	actor-base: in 671 classes' vtables, player only by vtable				layout		
 00544098	340	honest	src/work7/ds7/chain4base.cpp	unknown	no evidence				layout		
 005441EC	340	honest	src/work7/ds7/chain4base.cpp	unknown	no evidence				layout		
@@ -21145,9 +21145,9 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 005816A8	260	honest	src/work7/ds7/chain3base.cpp	game-ui	sandwich: 1 unlabelled between 00581694 and 005817AC				layout		
 005817AC	20	honest	src/work5/templater/gen/func_005817AC.cpp	game-ui	vtable: 13 labelled in its table(s) agree				layout		
 005817C0	48	honest	src/work7/gpt21/func_005817C0.cpp	unknown	no evidence				layout		
-005817F0	96	honest	src/work8/lead/matched_1020/005817F0_replace_pragma1126.c	unknown	no evidence				casts		
+005817F0	96	honest	src/work8/lead/matched_1020/005817F0_replace_pragma1126.c	unknown	no evidence	src/game/common/object_0070a500.cpp albw::NameList::find	effect_links		casts		
 00581850	212	honest	src/work8/lead/matched_1020/00581850.cpp	unknown	no evidence	src/game/effect/effect_links.cpp albw::LinkFiles::findSounds	effect_links,actor_life		layout		
-00581924	164	honest	src/work8/lead/matched_1020/00581924.cpp	unknown	no evidence				layout		
+00581924	164	honest	src/work8/lead/matched_1020/00581924.cpp	unknown	no evidence	src/game/effect/sound_links.cpp albw::linkedSoundId	effect_links		layout		
 005819C8	64	honest	src/work7/ds7/probe_batch14.cpp	unknown	no evidence				layout		
 00581A08	16	honest	src/work5/templater/gen/func_00581A08.cpp	unknown	no evidence	src/work5/templater/gen/func_00581A08.cpp (upstream source, built natively)	upstream_unknown_17		free		
 00581A18	192	unmatched		unknown	no evidence	src/game/collision/collision_mgr.cpp albw::CollisionMgr::cellOf	actor_life				

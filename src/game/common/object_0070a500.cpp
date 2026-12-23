@@ -8,6 +8,7 @@
 #include "game/app/resource_root.h"
 #include "game/common/not_ported.h"
 #include "game/effect/effect_holder.h"
+#include "game/effect/effect_system.h"
 #include "game/sead/heap.h"
 #include "game/sead/resource_mgr.h"
 
@@ -29,12 +30,12 @@ void NameList::add(const char* name, int32_t number, uint32_t code) {
     ++count;
 }
 
-// 0x00581048
-int32_t NameList::find(const char* name) const {
+// 0x00581048, 0x005817F0
+int32_t NameList::find(const char* name, int32_t none) const {
     for (int32_t i = 0; i < count; ++i)
         if (std::strcmp(pairs[i].name, name) == 0)   // 0x0010FBAC
             return pairs[i].number;
-    return -1;
+    return none;
 }
 
 // 0x004C8C3C
@@ -70,7 +71,7 @@ void Object70A500::readLinks(Object70A500* self) {
         EffectLinkArg arg("CommonUser", made);
         arg.position = made->position;
         arg.scale = made->scale;
-        made->effects.start(arg, false);
+        made->effects.start(arg, nullptr);
     }
     self->common = made;
 }
@@ -88,11 +89,23 @@ void Object70A500::leave(Object70A500* self) {
 
 // 0x004A3734
 PoolEntry40::PoolEntry40()
-    : m00(0), m04(0), m18(0), m1C(0), m20(0), m28(0.0f), m2C(0.0f), m30(0.0f), m34(1.0f), m38(0), m3C(0) {}
+    : m18(0), m1C(0), set(nullptr), m28(0.0f), m2C(0.0f), m30(0.0f), m34(1.0f), m38(0), m3C(0) {}
+
+// 0x004A3700
+void PoolEntry40::letSetGo() {
+    if (set && id == set->generation && set->liveEmitters > 0)
+        gEffectLinkParts.endSet(*set);
+}
+
+void PoolEntry40::letGo() {
+    m3C = (m3C & ~0x44u) | 8;
+    letSetGo();
+    m18 = 0;
+}
 
 // 0x004A72B4
 PoolEntry48::PoolEntry48()
-    : m00(0), m04(0), m08(0), m0C(0), m10(0), m14(-1), m18(0), m1C(0), m20(0), m24(0), m3C(0), m40(0), m44(0) {}
+    : m08(0), m0C(0), m10(0), m14(-1), m18(0), m1C(0), m20(0), m24(0), m3C(0), m40(0), m44(0) {}
 
 namespace {
 
@@ -201,6 +214,15 @@ void PoolCounters::step() {
             if (most <= c.count)
                 c.running = 0;
         }
+}
+
+// 0x004A3C5C
+void PoolCounters::stop(const char* name) {
+    if (held != 0)
+        return;
+    for (Counter& c : counters)
+        if (c.running && std::strcmp(c.name.cstr(), name) == 0)   // 0x0010FBAC
+            c.running = 0;
 }
 
 // 0x004A7528

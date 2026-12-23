@@ -9,6 +9,7 @@
 #include "game/common/stage_lookups.h"
 #include "game/collision/collision_mgr.h"
 #include "game/engine/mtx_math.h"
+#include "game/graphics/model_instance.h"
 #include "game/sound/actor_sounds.h"
 
 namespace albw {
@@ -70,7 +71,7 @@ Actor006F64F4::Actor006F64F4(const Placement& record_)
     if (!parts->pool48->files)   // FIX (A): docs/fixes.md
         originalFaults(0x0058185C, "no list of the sounds' files");
     if (parts->pool48->files->findSounds(effectsName()))
-        notPorted(0x002978FC);   // what follows them made
+        notPorted(0x002978FC);   // what they are made for, +0x408
 }
 
 // 0x001510A4
@@ -179,6 +180,20 @@ void Actor006F64F4::slot44(int32_t a, int32_t b) {
         notPorted(0x004D0194);
     if (b > 0)
         notPorted(0x004D0268);
+}
+
+const float* Actor006F64F4::placeOf(const char* name) {
+    display::ModelInstance* const model = effects.model;
+    if (!model)
+        return nullptr;
+    if (!model->skinned)
+        return model->matrix104;
+    const uint32_t joint = gEffectLinkParts.joint(*model, sead::SafeString(name));
+    if (joint == 0xFFFF)
+        return nullptr;
+    if (!model->skeleton)
+        originalFaults(0x00544068, "a model with joints and no skeleton: read through null");
+    return model->skeleton->inverses[joint];
 }
 
 const char* Actor006F64F4::effectsName() const { return profile ? actorName(*profile) : ""; }
