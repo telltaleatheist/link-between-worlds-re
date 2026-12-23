@@ -2309,7 +2309,7 @@ With K1, K2 and the root task's step ported ("The root task's step") the first f
 goes on to its slot +0x68 (`0x00323180`), which draws ("The frame's drawing"). K4 is ported too, with four handlers of the
 lights' states the survey's table lacks (`0x0026F81C`, `0x0026F550`, `0x0026FCC0`, `0x0026F67C`); its calls to K16's five
 are ported with K16, and so is `0x003879FC` (slot +8 of an area entry's two objects, `0x006E62DC` and `0x006E757C`), which the survey
-missed; the second class's own part (`0x0039ADF0`, `0x0039A96C`) is a stop. K16 also needed K18's `0x00169344` and `0x003FAEF8`. K7, K8
+missed; the second class's own part (`0x0039ADF0`, `0x0039A96C`) is a dark area's (docs/lighting-setup.md). K16 also needed K18's `0x00169344` and `0x003FAEF8`. K7, K8
 and K10 to K14 are the same system as docs/effects.md, whose emitter update and particle start are ported. K16 to K19
 never ran in the survey: everything about them was read, not seen. K18 and K19 are ported (docs/animations.md, "How the
 game plays one"), with what the survey missed: the functions that search a curve's keys, reached through the tables at `0x00714C10`

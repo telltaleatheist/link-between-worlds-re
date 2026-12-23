@@ -81,6 +81,21 @@ inline std::string lightWords(const LightInstance& l) {
     return out + "," + hx(light_image::sourceAddress(l.source));
 }
 
+inline std::string lightList(const LightList& l) {
+    std::string out = hx(uint32_t(l.items.ptrNum)) + "," + hx(l.flags) + "," + hx(a3(l.resource));
+    for (int32_t i = 0; i < l.items.ptrNum; ++i)
+        out += "/" + lightWords(*l.at(i));
+    return out;
+}
+
+inline std::string places(const albw::Object006E62DC& o) {
+    std::string out = hx(o.flags) + "," + hx(uint8_t(o.follow)) + "," + words(o.places, 9) + "," + words(&o.distance, 3) + "," + hx(o.moveCount) + "," +
+                      hx(o.moveFrames) + "," + words(&o.moveStep, 1) + "," + words(o.way, 3) + ";" + hx(uint32_t(o.count)) + ",";
+    for (int32_t i = 0; i < o.count; ++i)
+        out += (i ? "," : "") + hx(uint32_t(o.items[i].set) | uint32_t(o.items[i].m02) << 16 | uint32_t(uint8_t(o.items[i].place)) << 24);
+    return out;
+}
+
 inline std::string envText(uint32_t i) {
     const SceneEnv& e = env(i);
     std::string out = e.name.cstr();
@@ -126,6 +141,9 @@ inline void lightItems(Items& out) {
     for (const Object70BB18Item* p = g.items7CFree; p; p = p->m00)
         add(free, hx(uint32_t(p - block)));
     out.push_back({"gi", items + ";" + free});
+    for (int32_t i = 0; i < g.items7CNum; ++i)
+        if (g.items7C[i])
+            out.push_back({"gj" + hx(uint32_t(g.items7C[i] - block)), lightList(g.items7C[i]->list)});
     std::string entries, freeEntries;
     for (int32_t i = 0; i < g.m90; ++i) {
         const uint32_t n = uint32_t(g.m98[i] - g.slotsA4);
@@ -139,7 +157,21 @@ inline void lightItems(Items& out) {
         out.push_back({"ge" + hx(i), entryText(entry(i))});
     for (uint32_t i : {8u, 9u})
         out.push_back({"ge" + hx(i), entryText(entry(i))});
+    for (uint32_t i : gUsed) {
+        if (entry(i).m24)
+            out.push_back({"gp" + hx(i), places(*entry(i).m24)});
+        if (const albw::Object006E757C* const o = entry(i).m20) {
+            const uint8_t* const at = reinterpret_cast<const uint8_t*>(o->levelLights);
+            out.push_back({"gq" + hx(i), places(*o) + ";" + hx(uint32_t(o->level)) + "," + hx(o->fadeCount) + "," + hx(o->fadeFrames) + "," +
+                                             words(&o->fadeStep, 1) + "," + hx(uint32_t(o->litCount)) + "," + bytesText(at, 5)});
+            out.push_back({"gq" + hx(i) + ".0", lightList(o->all)});
+            out.push_back({"gq" + hx(i) + ".1", lightList(o->shown)});
+        }
+    }
     const auto listAddress = [&](const LightList* l) -> uint32_t {   // an item's list is at the item's own start on the 3DS
+        for (uint32_t i : gUsed)
+            if (l && entry(i).m20 && l == &entry(i).m20->shown)
+                return a3(entry(i).m20) + 0xF8;
         for (int32_t i = 0; l && block && i < 32; ++i)
             if (l == &block[i].list)
                 return a3(block) + 0x54 * uint32_t(i);
@@ -171,7 +203,7 @@ inline Items items() {
         add(used, hx(e ? e->address3ds : 0));
     out.push_back({"sa", hx(uint32_t(a.poolCount)) + "," + hx(uint32_t(a.switchCount)) + "," + hx(uint32_t(a.m7CAC)) + "," +
                              hx(uint32_t(uint16_t(a.m7CB0)) | uint32_t(uint16_t(a.m7CB2)) << 16) + "," + hx(uint32_t(a.m7CB4)) + "," +
-                             hx(uint32_t(a.m7CB8)) + "," + used});
+                             hx(uint32_t(a.m7CB8)) + "," + used + "," + hx(a.m7CD8 ? a.m7CD8->address3ds : 0)});
     for (uint32_t i = 0; i < 3; ++i)
         out.push_back({"sv" + hx(i), envText(i)});
     for (uint32_t b : {0x10u, 0x20u})
@@ -220,13 +252,44 @@ void put(T& field, uint32_t v) {
     std::memcpy(&field, &v, sizeof field);
 }
 
+inline void pokePlaces(albw::Object006E62DC& o, uint32_t off, uint32_t v) {
+    if (off >= 0x10 && off < 0x58) {
+        albw::Object006E62DC::Item& item = o.items[(off - 0x10) / 4];
+        item.set = uint16_t(v);
+        item.m02 = uint8_t(v >> 16);
+        item.place = int8_t(v >> 24);
+        return;
+    }
+    switch (off) {
+    case 0x04: return put(o.count, v);
+    case 0x7C: return put(o.distance, v);
+    case 0x80: return put(o.rate, v);
+    case 0xA0: return put(o.flags, v);
+    }
+    auto& dark = static_cast<albw::Object006E757C&>(o);
+    switch (off) {
+    case 0xA4: return put(dark.all.items.ptrNum, v);
+    case 0xF8: return put(dark.shown.items.ptrNum, v);
+    case 0x148: return put(dark.shown.flags, v);
+    case 0x14C: std::memcpy(dark.levelLights, &v, 4); return;
+    case 0x150: dark.levelLights[4] = int8_t(v); return;
+    case 0x154: return put(dark.level, v);
+    case 0x158: return put(dark.fadeCount, v);
+    case 0x15C: return put(dark.fadeFrames, v);
+    case 0x164: return put(dark.litCount, v);
+    }
+    std::abort();
+}
+
 inline void poke(const std::string& name, uint32_t off, uint32_t v) {
     const uint32_t i = name.size() > 1 ? uint32_t(std::stoul(name.substr(1), nullptr, 16)) : 0;
     AssetSingleton& a = *AssetSingleton::sInstance;
     switch (name[0]) {
     case 'v':
         switch (off) {
+        case 0x364: return put(env(i).ambient[3], v);
         case 0x576: return put(env(i).m576, v);
+        case 0x57C: return put(env(i).m57C, v);
         case 0x578: return put(env(i).m578, v);
         case 0x581: return put(env(i).kind, v);
         case 0x584: return put(env(i).m584, v);
@@ -246,11 +309,17 @@ inline void poke(const std::string& name, uint32_t off, uint32_t v) {
         if (off == 4)
             return put(entry(i).m04, v);
         break;
+    case 'i': return put(lights().items7C[i]->list.flags, v);
+    case 'd': return pokePlaces(*entry(i).m20, off, v);
+    case 'p': return pokePlaces(*entry(i).m24, off, v);
     case 'a':
+        if (off >= 0x7B64 && off < 0x7B78)   // the levels' colors
+            return put(a.colors.list(3)[(off - 0x7B64) / 4], v);
         switch (off) {
         case 0x1C: return put(a.poolCount, v);
         case 0x3D74: return put(a.switchCount, v);
         case 0x3D78: return put(a.switchCapacity, v);
+        case 0x7AD8: return put(a.colors.counts[3], v);
         case 0x7CB4: return put(a.m7CB4, v);
         case 0x7CB8: return put(a.m7CB8, v);
         }
@@ -289,6 +358,9 @@ inline void gone(uint32_t what) {
     case 0xB: static_cast<Entry50450C*>(n->entries.ptrs[0])->resource = nullptr; return;
     case 0xC: lights().lights[0] = none; return;
     case 0xD: albw::ResourceRoot::sInstance->anyDevice->permission = 0; return;
+    case 0xE: lights().m98[0] = nullptr; return;
+    case 0xF: lights().items7CFree = nullptr; return;
+    case 0x10: AssetSingleton::sInstance = nullptr; return;
     }
     std::abort();
 }
@@ -320,7 +392,7 @@ bool op(const std::string& op, const std::vector<std::string>& text, X x, std::s
         else
             albw::Object0070C8E0::sInstance = nullptr;
     } else if (op == "rjon") {
-        AssetSingleton::sGiveAreaSets = [](AssetSingleton&, int32_t area) { light_ops::gLog += ";G" + hx(uint32_t(area)); };
+        // nothing here: ours are 0 already
     } else if (op == "rjp") {
         poke(text[0], x(1), x(3));
     } else if (op == "rjitem") {
@@ -342,13 +414,30 @@ bool op(const std::string& op, const std::vector<std::string>& text, X x, std::s
             e.numbers[i - 1] = int16_t(x(i));
     } else if (op == "rjtext") {
         SceneEnv& e = env(x(0));
-        (x(1) == 0 ? e.name : e.fogs[x(1) - 7]).copy(sead::SafeString(text.size() > 2 ? text[2].c_str() : ""), -1);
+        const uint32_t k = x(1);
+        (k == 0   ? e.name
+         : k < 4  ? e.characters[k - 1]
+         : k < 7  ? e.backgrounds[k - 4]
+         : k < 9  ? e.fogs[k - 7]
+                  : static_cast<NamedSceneEnv&>(e).envName)
+            .copy(sead::SafeString(text.size() > 2 ? text[2].c_str() : ""), -1);
     } else if (op == "rjfile") {
         gFile.clear();
         for (size_t i = 0; i < text[0].size(); i += 2)
             gFile.push_back(uint8_t(std::stoul(text[0].substr(i, 2), nullptr, 16)));
         a.sceneEnv->data = gFile.data();
         a.sceneEnv->dataSize = uint32_t(gFile.size());
+    } else if (op == "rjuse") {
+        a.inUse[x(0)] = x(1) == 0xFF ? nullptr : &env(x(1));
+    } else if (op == "rjheld") {
+        for (size_t i = 0; i < 3; ++i)
+            area_ops::world().player.m694[i].m05 = int8_t(x(i));
+    } else if (op == "rjroom") {
+        area_ops::world().room.room.number = int32_t(x(0));
+    } else if (op == "rjheap") {
+        sead::Heap* const heap = lights().heaps[lights().mF94];
+        const uint32_t room = heap->getMaxAllocatableSize(4);
+        sead::allocFromHeap(room - x(0), heap, 4, room - x(0));
     } else if (op == "rjblocks") {
         Object70BB18Entry& e = entry(x(0));
         e.m20 = static_cast<albw::Object006E757C*>(sead::allocFromHeap(0x158, renderHeap(), 4, sizeof(albw::Object006E757C)));
@@ -408,6 +497,17 @@ bool op(const std::string& op, const std::vector<std::string>& text, X x, std::s
                 }
                 got = hx(Holder50450C::useFog(Holder50450C::sInstance, x(0), sead::SafeString(name.c_str())));
             }
+        } else if (op == "rjdull") {
+            using namespace albw::display;
+            BchResource* const file = Object70BB18::loadLightSet(sead::SafeString(text[1].c_str()));
+            const H3dResource& h = *file->h3d;
+            const uint8_t* const count = bchBytes(h, {kBchContents, 0x40}, 2, 0);
+            for (uint32_t i = 0; i < uint32_t(count[0] | count[1] << 8); ++i) {
+                BchRef light = bchTarget(h, bchEntryAt(h, 0x3C, i, 0), 0).ref;
+                light.offset += 0x28;
+                const_cast<uint8_t*>(bchBytes(h, light, 1, 0))[0] &= uint8_t(~8);
+            }
+            entry(x(0)).giveDarkness(file, lights().heaps[lights().mF94]);
         } else if (op == "rjload") {
             name = text[0];
             got = Object70BB18::loadLightSet(sead::SafeString(name.c_str())) ? "1" : "0";
@@ -427,6 +527,31 @@ bool op(const std::string& op, const std::vector<std::string>& text, X x, std::s
             for (uint32_t i = 0; i < 10; ++i)
                 if (e == &a.pool[int(i)])
                     got = hx(i);
+        } else if (op == "rjsets") {
+            a.giveAreaSets(int32_t(x(0)));
+        } else if (op == "rjnear" || op == "rjlight") {
+            static const float color[4] = {0.25f, 0.5f, 0.75f, 1.0f};
+            Object70BB18& g = lights();
+            if (op == "rjlight") {
+                LightList* const list = x(2) >= 0x10 ? &g.items7C[x(2) - 0x10]->list : x(2) ? g.mF70 : g.mF6C;
+                entry(x(0)).giveLights(x(1), list, color, g.heaps[g.mF94]);
+            } else {
+                name = text[2];
+                const char* const at = name == "=" ? g.items7C[0]->list.resource->name.cstr() : name.c_str();
+                got = hx(Object70BB18::giveAreaLights(Object70BB18::sInstance, x(0), int32_t(x(1)), sead::SafeString(at), color));
+            }
+        } else if (op == "rjstep") {
+            for (uint32_t i = 0; i < x(1); ++i)
+                entry(x(0)).step();
+        } else if (op == "rjdark") {
+            albw::Object006E757C* const dark = entry(x(0)).m20;
+            if (text.size() > 1)
+                Object70BB18::sInstance = nullptr;
+            dark->beforeStep();
+        } else if (op == "rjread") {
+            entry(x(0)).m20->readFollow();
+        } else if (op == "rjhas") {
+            got = hx(albw::Object0070FB60::hasItem(albw::Object0070FB60::sInstance, x(0)));
         } else if (op == "rjfade") {
             LightCtrl::fadeOut(lights().lights[x(0)]);
         } else {

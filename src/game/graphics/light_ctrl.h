@@ -41,6 +41,9 @@ struct LightInstance {
     float floatAt(uint32_t off) const;
     void setWord(uint32_t off, uint32_t value);
     void setByte(uint32_t off, uint8_t value);
+    // Whether its name (the text its first word is at) is `name`, as the original compares them inline; `readAt` is where it
+    // reads the text.
+    bool named(const char* name, uint32_t readAt) const;
     // The 0x6C bytes copied (0x0010E3C4) from a record of `file` at `record`, or from another copy.
     void copyFrom(const H3dResource& file, BchRef record, uint32_t faultAt);
     void copyFrom(const LightInstance& other);

@@ -2,7 +2,7 @@
 the original in Unicorn, on the singletons the render task's prepare makes: the lights' set-up in the world's making
 (0x00271494); then, for every room of the player's own Mapdata.byaml that SceneEnv.byaml has anything for, the change to its kind
 (0x002722F8) and to its stage (0x0027170C), one place after another, each dropped before the next (0x002738C0, 0x00271360); then
-made-up files and states for what the player's never do. The areas' color sets (0x00270E38) are answered on both sides. The
+made-up files and states for what the player's never do. What an area is lit by has its own test (test_area_lights.py). The
 lights, the GPU's buffers, the environments, the fogs and the post effects are compared (tests/objects/startup_place_light.py)."""
 import re
 
@@ -121,7 +121,7 @@ def made_cases():
         (['rjarea %x' % (a & 0xFFFFFFFF) for a in (0, 0, -1, 1, 1, 2, 3, 4, 5, 6)] + ['rjarea 7'], 'fault@16aa08'),
         (['rjarea 0', 'rjgone 6', 'rjarea 0', 'rjarea 1'], 'fault@16aa08'),
         # a stage made ready twice with none dropped; dropped twice
-        (go + ['rjblocks 0', 'rjstage ' + r, 'rjleave 0', 'rjleave 0', 'rjleave 2'], None),
+        (go + ['rjstage ' + r, 'rjleave 0', 'rjleave 0', 'rjleave 2'], None),
         # dropped with the shown entry's lights kept: items in its color sets and not, none shown, an entry past the sets
         (go + ['rjitem 6', 'rjitem ff', 'rjitem ff', 'rjitem b', 'rjitem ff', 'rjshown 1', 'rjleave 1', 'rjstage ' + r, 'rjshown ff', 'rjitem 0', 'rjleave 1'], None),
         (go + [poke('e0', 4, 2, 9), 'rjitem 0', 'rjitem 30', 'rjshown 0', 'rjleave 1', 'rjstage ' + r, 'rjitem 0', 'rjshown 1', 'rjleave 0'], None),
@@ -163,12 +163,12 @@ def made_cases():
         (['rjgone 7', 'rjkind ' + r], 'fault@272450'), (['rjgone 0', 'rjkind ' + r], 'fault@16b43c'), (['rjgone 2', 'rjkind ' + r], 'fault@27011c'),
         (['rjgone 3', 'rjkind ' + r], 'fault@270120'), (['rjnomap 0', 'rjkind ' + r], 'fault@582278'), (['rjnomap 1', 'rjkind 0 0'], 'fault@6898b0'),
         (['rjgone 0', 'rjstage ' + r], 'fault@16b1cc'), (['rjgone 4', 'rjstage ' + r], 'fault@16b2ac'), (['rjgone 1', 'rjstage ' + r], 'fault@5044c0'),
-        (['rjgone 5', 'rjstage ' + r], 'fault@2718e8'), (['rjgone 0', 'rjleave 0'], 'fault@16c720'), (['rjgone c', 'rjleave 0'], 'fault@26fb30'),
+        ([made_file(stage=[dict({'stg': 0, 'amb': [0.5, 0.5, 0.5]}, **{k: 'bg_Cloud.bch' for k in ('ch0', 'ch1', 'ch2', 'bg0', 'bg1', 'bg2')})]), 'rjgone 5', 'rjstage ' + r], 'fault@2718e8'), (['rjgone 0', 'rjleave 0'], 'fault@16c720'), (['rjgone c', 'rjleave 0'], 'fault@26fb30'),
         (['rjgone 0', 'rjleave 2'], 'fault@16a914'), (['rjgone 2', 'rjleave 2'], 'fault@2700b0'), (['rjgone 3', 'rjleave 2'], 'fault@2700b4'),
         (['rjitem null', 'rjshown 0', 'rjleave 1'], 'fault@16c810'), (['rjgone 0', 'rjarea 0'], 'fault@16a920'),
         (['rjgone 1', 'rjfog 0 ' + FOG], 'fault@5041b0'), (['rjfog 0 ' + FOG, 'rjgone a', 'rjfog 0 ' + FOG], 'fault@5041dc'),
         (['rjfog 0 ' + FOG, 'rjgone b', 'rjfog 0 ' + FOG], 'fault@5041e0')]
-    return [(START + ops, stop) for ops, stop in out] + [(START[:-2] + ['rjset'] + go, 'notported@270e38')]
+    return [(START + ops, stop) for ops, stop in out]
 
 
 @test('startup_place_light', sources=startup_run.SOURCES + ME)

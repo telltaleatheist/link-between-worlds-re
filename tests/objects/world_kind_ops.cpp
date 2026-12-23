@@ -119,9 +119,6 @@ void begin() {
     albw::gWorldParts.prepareCourse = [](albw::TaskCourse& t) { albw::prepareCourse(t); };
     albw::gWorldParts.enterCourse = [](albw::TaskCourse&) { albw::enterCourse(); };
     albw::gWorldParts.exitCourse = [](albw::TaskCourse&) { albw::exitCourse(); };
-    albw::display::AssetSingleton::sGiveAreaSets = [](albw::display::AssetSingleton&, int32_t area) {
-        note(hex(0x00270E38) + "," + hex(uint32_t(area)));
-    };
     albw::display::AssetSingleton& a = *albw::display::AssetSingleton::sInstance;
     for (uint32_t i = 1; i < 0x2A; ++i) {
         if ((i >= 3 && i < 0x10) || (i >= 0x1A && i < 0x20))

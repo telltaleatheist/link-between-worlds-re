@@ -175,7 +175,7 @@ a fog section, one fog each.
 
 ## A place's light
 
-Ported in `src/game/graphics/place_light.cpp` (ALBW-391) but for one part, named below. A room gets its light from `World/Byaml/SceneEnv.byaml`: which light
+Ported in `src/game/graphics/place_light.cpp` (ALBW-391). A room gets its light from `World/Byaml/SceneEnv.byaml`: which light
 files, background lights, fogs, colors and filter it uses. Its entries go by the names of the rooms in `Mapdata.byaml`, and each says what it is for with one key:
 
 | key | the entry is for | example |
@@ -201,19 +201,61 @@ and the byte at +0xC0 of Link's part, the filters change (`0x00270954`, `0x00270
    "LightHeap"s the other one is emptied for the new stage, so what the last stage had is still in memory while the new one is made.
 3. Each area gets an environment (`0x002714A4`): one for each `obj` entry, and one for each different "sw" among the "_SW" ones. Two "_SW" entries of the same kind, with
    the same first two numbers in "sw" and the same areas in any order, share one (`0x00272128`), and the later one's values stay.
-4. An entry in the lights is made for the stage as a whole (its number -1) and for each of those areas (`0x0016A91C`, up to 8), and **`0x00270E38` gives each its
-   lights. That one is not ported** (4.3 KB with what it calls, L6 of docs/stages.md): it is a named stop, `AssetSingleton::sGiveAreaSets`.
+4. An entry in the lights is made for the stage as a whole (its number -1) and for each of those areas (`0x0016A91C`, up to 8), and `0x00270E38` gives each its
+   lights ("An area's lights", below).
 5. The two fogs: the stage's own if its file is there, else the kind's, else the common one (`0x0050419C`). A fog is kept by its name and which of the two it is.
 
 **When a stage is dropped** (`0x002738C0`, `0x0016C710`): the lights fade out and everything step 2 clears is cleared but for the GPU's rows and the heaps. Asked to keep
 them, it copies the six color sets shown to +0xDAC first and holds on to the lists of lights they use. **When a kind is dropped** (`0x00271360`) the counts go to 0
 and the filters' heap is emptied.
 
-**A dark place** has "isdark" in its entry; then "dlgt" names the light file of what glows there, `cmn_darkness.bch` when it names none, and "darkbgsp" is one more switch.
+**A dark place** has "isdark" in its entry; then "dlgt" names the light file of what glows there, `cmn_darkness.bch` when it names none, and with "darkbgsp" the
+fourth of its color sets is left out while the place is at its darkest.
 Only the stage's, the areas' and the "_SW" ones read these; a kind's own entry can't make a place dark.
 
 The test (startup_place_light) takes every room of the player's Mapdata that has an entry of its own, and one room for each kind that has one, through all of this, one place after
 another. "DungeonGanon5" and "EnemyAttack" are in the file but no room's name leads to them; who reads them is not checked.
+
+## An area's lights
+
+In `src/game/graphics/area_lights.cpp` (ALBW-406). `0x00270E38` gives an area of a place, or the place as a whole (-1), what it is lit by: six color sets, each with
+the lights of one file, and one ambient color for all of them.
+
+| set | the entry's key | |
+|---|---|---|
+| 0 to 2 | `ch0`, `ch1`, `ch2` | characters |
+| 3 to 5 | `bg0`, `bg1`, `bg2` | backgrounds |
+
+- **For each set** the area's own file is taken; with no name there, or no file of that name, the stage's, then the kind's, then the common one. With none of them the
+  area has no such set. **The ambient color** goes the same way: the first of the four whose entry has an "amb". With none it is black.
+- **A change of the stage's or the kind's own** (an "_SW" entry that is no area's) stands in the place of the one it changes while its own lights are given, and only then.
+- **A file is read once** for all the areas that use it (`0x0016C588`): the lights keep up to 32 lists, found by the file's name.
+- **Lights that shine from a place** (kind 10 in the file; the other kind the player's files have there, 9, shines from a direction) need to know where: such a set goes on the
+  list of the entry's object at +0x24 (docs/render-task.md, "Where an area's lights shine from"). Sets 0 to 2 take the environment's "isfixed_ch" there, set 3 its "isfixed", and sets 4 and
+  5 the place that follows Link. In the fifth room of kind 3 (`IndoorDark5`) set 4 takes "isfixed" as well.
+
+The test (startup_area_lights) makes rooms of the player's ready whole: a field, the title's room, caves with and without areas, IndoorDark5, and dark ones of each sort.
+
+## A dark place
+
+A dark area's sets 0, 2 and 3 are not lit by those files but by one light of its own, black all around (`0x001B7070`). Its file has five lights, and the object at +0x20 of the
+area's entry lets one of them shine, by how much light there is:
+
+| level | light | the one that shines | how far off it is | how fast it follows |
+|---|---|---|---|---|
+| 0 | L0_K0 | no light counted, no item 0xC | 2.0 | at once |
+| 1 | L0_K1 | with item 0xC | 0.6 | at once |
+| 2 | L1_K0 | one light counted | 0.6 | at once |
+| 3 | L1_K1 | one counted, and item 0xC | 0.6 | at once |
+| 4 | L2 | two or more | 5.0 | a tenth of the way each frame |
+
+- **The lights counted** are those added to the object's +0x164 since the last frame, by `0x0016BAF8` (not ported; what calls it is not checked). **Item 0xC** is looked for in
+  three places of the Player (+0x694, `0x0052E5E4`). It is probably the lamp ("K" for kandelaar, its name in Japanese); not checked.
+- **A change of level takes 120 frames** (`0x0039A96C`), and one frame when the area is new. In that time the light that shines moves toward the level's own light, and the
+  ambient color of the area's sets toward the level's color in the environment's list "damb" (`damb0`, `damb0k`, `damb1`, `damb1k`, `damb2`). Each frame's step starts from where
+  the last one got to, by the share of the whole time that has passed, so most of the change is over well before the 120 frames are.
+- While Link has item 0xC, the light doesn't wait for him on stairs or after a landing (+0xFA9 and +0xFAA of the lights are cleared each frame).
+- A dark area whose "dlgt" isn't among the files is tried again as the stage's; if that isn't dark either, it is lit like any other.
 
 ## What it means for option A (ALBW-32)
 

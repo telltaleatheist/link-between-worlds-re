@@ -317,7 +317,7 @@ void EnvironmentSource::setFloat(uint32_t off, float value) { std::memcpy(bytes 
 
 // 0x00504AEC
 Entry50450C::Entry50450C()
-    : resource(nullptr), source(nullptr), m10(kLowest), m14(0.0f), m70(0), m7C(0), m80(0xFFFF), m84(1.5259e-05f), m88(0), m89(1), m8A(1) {
+    : resource(nullptr), source(nullptr), m10(kLowest), m14(0.0f), m70(0), m7C(0), m80(0xFFFF), m84(0x1.0001p-16f), m88(0), m89(1), m8A(1) {
     static const float kEye[3] = {0.0f, 0.0f, 10.0f}, kUp[3] = {0.0f, 1.0f, 0.0f};
     for (int i = 0; i < 3; ++i) {
         camera.eye[i] = kEye[i];
@@ -442,8 +442,6 @@ void PostEffectHolder::prepareKind(PostEffectHolder* self) {
 
 // ---- the environments -----------------------------------------------------------------------------------------------
 
-void (*AssetSingleton::sGiveAreaSets)(AssetSingleton&, int32_t) = [](AssetSingleton&, int32_t) { notPorted(0x00270E38); };
-
 // 0x00271494
 void AssetSingleton::setUpLights() { Object70BB18::setUp(Object70BB18::sInstance); }
 
@@ -529,7 +527,7 @@ void AssetSingleton::makeAreas(const sead::SafeString& name) {
     Object70BB18* const lights = Object70BB18::sInstance;
     for (int32_t area = -1; area < poolCount; ++area) {
         Object70BB18::addArea(lights, area);   // 0x0016A91C
-        sGiveAreaSets(*this, area);            // 0x00270E38
+        giveAreaSets(area);                    // 0x00270E38
     }
 }
 

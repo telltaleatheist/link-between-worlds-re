@@ -367,10 +367,12 @@ bool op(const std::string& op, const std::vector<std::string>& words, X x, std::
         for (size_t k = 0; k < 6; ++k)
             e.sets[k] = x(1 + k) == 0xFF ? nullptr : &g.colors284[x(1 + k)];
         gFirst[i] = {};
-        gSecond[i] = {};
+        new (&gSecond[i]) Stepped<albw::Object006E757C>();
+        for (albw::Object006E62DC* const o : {static_cast<albw::Object006E62DC*>(&gFirst[i]), static_cast<albw::Object006E62DC*>(&gSecond[i])})
+            o->way[1] = 0.0f;   // the original's is cleared, not made
         gFirst[i].number = 2 * i;
         gSecond[i].number = 2 * i + 1;
-        gSecond[i].m154 = x(9);
+        gSecond[i].level = int32_t(x(9));
         e.m24 = x(7) ? &gFirst[i] : nullptr;
         e.m20 = x(8) ? &gSecond[i] : nullptr;
         e.count = e.frames = 0;

@@ -158,7 +158,7 @@ A singleton with sead's disposer (vtable `0x006EF6BC`), made in the current heap
 2. A color block at +0x7AC0 (`0x0016A878`, 0xB8 bytes): four lists of 26, 5, 2 and 5 colors (the table at
    `0x0069C634`), filled by `0x0016A65C` with black, 0xFF808080, 0xFFB39999 and black (the constants `0x808080FF` and
    `0x9999B3FF` with their bytes turned around). The words after it: +0x7CA8 0, +0x7CAC -1, +0x7CB4 1, a third
-   count, room 10 and pointer at +0x7CB8, +0x7CD8 0.
+   count, room 10 and pointer at +0x7CB8, +0x7CD8 0 (the environment that last made an area dark, `0x00270E38`).
 3. Three scene environments from the current heap: two of 0x588 bytes (`0x001B8C78`, vtable `0x006CEF1C`) and one
    of 0x5D4 with a name of its own at +0x588 (vtable `0x006E6300`), at +0x10, +0x14 and +0x18. A block that could not
    be had leaves the word 0.
@@ -281,7 +281,7 @@ in the heap given or the current one; with no room both words are cleared and no
 - **Two arrays of color sets** made by `0x00234AA4`: 51 at +0x284 and 6 at +0xDAC (0x38 bytes each: +0x00 zero, +0x08
   to +0x10 the float 0.0, +0x14 0 then three 1s, then two colors (0, 0, 0, 1)). +0x04 is not written here: it is the
   set's number among the 51, which an area's entry gives the sets it takes (`0x001B7960` in `0x001B78E0`, `0x001B7178`
-  and `0x001B72A4` in `0x001B7070`, not ported): six times the entry's +0x04 and the set's place in the entry.
+  and `0x001B72A4` in `0x001B7070`): six times the entry's +0x04 and the set's place in the entry.
 - **Two objects of vtable `0x006CEEEC`** at +0xEFC and +0xF34 (0x38 bytes: halfwords -1 at +0x04 and +0x06, zeros, 1.0
   at +0x30). Its one slot (`0x001B7980`) gives back the blocks at +0x20 and +0x24.
 - +0xF74 and +0xF78 cleared, 1.0, 0.5, 1.0 and 0.85 from +0xF7C, then **two "LightHeap"s** of 0x2800 bytes made in the
@@ -1035,8 +1035,8 @@ camera, a distance off (+0x7C: 4.8, or 0 when the environment's "follow" is 1). 
 and is then there; while he comes off stairs (+0xFA9) it stays where it is. The other two places are the environment's "isfixed_ch" and "isfixed", or the first place where
 it has none.
 
-The object at +0x20 (class `0x006E757C`) moves its places itself first (`0x0039A96C`, set up by `0x0039ADF0`), not ported: ours stops
-there.
+The object at +0x20 (class `0x006E757C`) is a dark area's: before its places move it picks the light that shines
+(`0x0039A96C`; docs/lighting-setup.md, "A dark place").
 
 ### How a light gets its place in the picture
 

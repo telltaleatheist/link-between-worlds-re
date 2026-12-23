@@ -741,6 +741,12 @@ struct Object0070FB60 {
             display::ModelInstance* m04 = nullptr;   // +0x04
         };
         Part630* m630[25] = {};   // +0x630
+        struct Part694 {
+            int8_t m05 = 0;   // +0x05: an item's number
+        };
+        Part694 m694[3];          // +0x694: 12 bytes each
+        // 0x0052E5E4: whether one of the three has the item `item`.
+        static bool hasItem(const Part10* player, int32_t item);
     };
     struct Part18 {
         float m4E4[3] = {};   // +0x4E4
@@ -799,6 +805,9 @@ struct Object0070FB60 {
 
     // 0x00361580: +0x14's byte +0x7C set to `value`.
     static void setPart14Byte7C(Object0070FB60* object, uint8_t value);
+
+    // 0x00556A44: the Player's answer for the item `item`; false for one that is none of the 0x18.
+    static bool hasItem(const Object0070FB60* link, uint32_t item);
 
     // 0x00556E64: whether +0x28's +0x04 is not exactly 1.0 (its bits compared).
     bool part28Not1() const;

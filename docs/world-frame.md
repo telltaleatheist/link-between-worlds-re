@@ -221,7 +221,7 @@ W3, in `src/game/common/world_kind.cpp`, with the kind's parts in `map_course.cp
 
 W5, in `src/game/graphics/place_light.cpp` and `scene_env.cpp`: a place's light, made ready and dropped (docs/lighting-setup.md, "A place's light"). `0x00271494` in the table above is
 its first part. It took five functions that the list below leaves out or gives to L6 (`0x0016A91C`, `0x0016B2E4`, `0x001B78E0`, `0x001E0B94`, `0x0026FB30`) and the reset and read
-of a stage's environment (`0x00387E0C`, `0x00387D10`). `0x00270E38`, which gives an area its lights, stays with L6: a stage made ready stops there.
+of a stage's environment (`0x00387E0C`, `0x00387D10`). `0x00270E38`, which gives an area its lights, came after it (docs/lighting-setup.md, "An area's lights").
 
 **What each reads of those before it**, so why the order matters:
 

@@ -126,30 +126,6 @@ void push(sead::PtrArrayImpl& a, void* p) {
         a.ptrs[a.ptrNum++] = p;
 }
 
-// The light at 0x0026F350 to 0x0026F3F0 matched to an effect's name: the same text (the original's pointers compared
-// first, then each signed byte, up to 0x40001 of them). FIX (A): a name word that is not a pointer of the file, or a
-// name running past its part, is read by the original where the PC has nothing of it (docs/fixes.md).
-bool sameName(const LightInstance& e, const char* name) {
-    const BchWordFrom& w = e.from[0];
-    if (!w.file)
-        originalFaults(0x0026F3CC, "a light's name word that is not the file's: read as an address");
-    const BchTarget t = bchTarget(*w.file, w.at, 0x0026F3CC);
-    const char* const text = reinterpret_cast<const char*>(t.host);
-    if (text == name)
-        return true;
-    for (uint32_t k = 0; k <= 0x40000; ++k) {
-        if (k >= t.room)
-            originalFaults(0x0026F3CC, "a light's name past the end of its part");
-        const int8_t a = int8_t(text[k]);
-        const int8_t b = int8_t(name[k]);
-        if (b != a)
-            return false;
-        if (b == 0)
-            return true;
-    }
-    return false;
-}
-
 }  // namespace
 
 // 0x002FF488: cleared (0x00110490), its four words from +0x30 set to -1, +0x6C and +0x29 cleared.
@@ -175,6 +151,30 @@ void LightInstance::setWord(uint32_t off, uint32_t value) {
 void LightInstance::setByte(uint32_t off, uint8_t value) {
     bytes[off] = value;
     from[off / 4] = BchWordFrom{};
+}
+
+// The original's pointers compared first, then each signed byte, up to 0x40001 of them. FIX (A): a name word that is not a
+// pointer of the file, or a name running past its part, is read by the original where the PC has nothing of it
+// (docs/fixes.md).
+bool LightInstance::named(const char* name, uint32_t readAt) const {
+    const BchWordFrom& w = from[0];
+    if (!w.file)
+        originalFaults(readAt, "a light's name word that is not the file's: read as an address");
+    const BchTarget t = bchTarget(*w.file, w.at, readAt);
+    const char* const text = reinterpret_cast<const char*>(t.host);
+    if (text == name)
+        return true;
+    for (uint32_t k = 0; k <= 0x40000; ++k) {
+        if (k >= t.room)
+            originalFaults(readAt, "a light's name past the end of its part");
+        const int8_t a = int8_t(text[k]);
+        const int8_t b = int8_t(name[k]);
+        if (b != a)
+            return false;
+        if (b == 0)
+            return true;
+    }
+    return false;
 }
 
 void LightInstance::copyFrom(const H3dResource& file, BchRef record, uint32_t faultAt) {
@@ -257,7 +257,7 @@ LightInstance* LightList::addCopy(sead::Heap* heap, const LightInstance* from) {
         originalFaults(0x00270BCC, "no room for the light's copy: its source written through null");
     copy->source.instance = from;
     if (!from)   // FIX (A): the original copies from address 0 (0x0010E3C4)
-        originalFaults(0x0010E3D4, "no light to copy: copied from null");
+        originalFaults(0x0010E4C8, "no light to copy: copied from null");
     copy->copyFrom(*from);
     if (from->bytes[0x28] == 0xA || from->bytes[0x28] == 0xB)
         flags |= 4;
@@ -306,7 +306,7 @@ void LightCtrl::setUp(BchResource* lights, sead::Heap* heap) {
             const LightInstance* const e = l->at(i);
             if (!e)   // FIX (A): a copy that had no room, read through null
                 originalFaults(0x0026F374, "a light's copy that had no room: its name read through null");
-            if (sameName(*e, kLightEffects[n]))
+            if (e->named(kLightEffects[n], 0x0026F3CC))
                 break;
         }
         effects[n] = int8_t(i);

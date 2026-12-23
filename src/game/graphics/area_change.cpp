@@ -237,9 +237,6 @@ void Object006E62DC::readFollow() {
     wantedRate = 0.08f;
 }
 
-void Object006E757C::readFollow() { notPorted(0x0039ADF0); }
-void Object006E757C::beforeStep() { notPorted(0x0039A96C); }
-
 // ---- the environments in use ----------------------------------------------------------------------------------------
 
 namespace display {

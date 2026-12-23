@@ -5,15 +5,19 @@ an environment is 0 to 2 the file's kinds, 10 to 19 the first pool's, 20 to 29 t
 What sets the scene (nothing compared):
   'rjmap'              the object at 0x0070C8E0 with the player's Mapdata read into it (0x004AB7F0); every environment reset
   'rjnomap k'          no such object (k 0), or its kind 0 with no rows (1)
-  'rjon'               0x00270E38, an area's entry given its color sets, answered: each call noted with its area
+  'rjon'               the stack's leftovers that a cleared row keeps read as 0 from here on, as ours are
   'rjp name off n v'   n bytes at an offset: v<i> environment i, l the lights, e<i> the lights' entry i (8 and 9 the two at +0xEFC),
-                       a the asset singleton, h the filters' holder, n the fogs' holder, g<k> light k
+                       a the asset singleton, h the filters' holder, n the fogs' holder, g<k> light k, d<i> entry i's object at +0x20,
+                       p<i> the one at +0x24, i<k> list k
   'rjitem set'         a list of lights taken from the free ones into the array at +0x7C, filled (its flag bit 0), and the color set
                        `set`'s (ff none); 'rjitem null': a null in the array
   'rjnums i v ..'      environment i's numbers
-  'rjtext i s text'    environment i's string s: 0 its name, 7 and 8 its fogs
+  'rjtext i s text'    environment i's string s: 0 its name, 1 to 3 "ch0" on, 4 to 6 "bg0" on, 7 and 8 its fogs, b "dlgt"
   'rjfile hex'         SceneEnv.byaml's bytes are these from now on
-  'rjblocks i'         entry i given two blocks of the task's heap at +0x20 and +0x24
+  'rjuse k i'          environment i the one of kind k in use (ff none)
+  'rjheld a b c'       the items in the three places of the Player's +0x694 (startup_area.py's 'rylink' makes him)
+  'rjroom n'           the number of the room the world is in (its kind: 'ryroom')
+  'rjheap n'           the "LightHeap" in use filled but for n bytes
   'rjshown i'          the entry shown (ff none; 8 and 9 the two)
   'rjdemo d'           a demo running, or none
   'rjlink k b'         Link's object: none (0), with no +0x14 (1), or with b at its +0xC0 (2)
@@ -36,26 +40,35 @@ What calls (compared: 'rycall''s line, then what is below):
   'rjgive e k v ..'    0x001B78E0 on entry e: set k, the lights of +0xF6C, the color
   'rjenv i j'          0x00272128 with environment i's name and environment j for the one like it (ff none)
   'rjfade k'           0x0026FB30
+  'rjdull e name'      0x001B7070 on entry e with the light file, each light in it of a kind the game leaves out
+  'rjsets a'           0x00270E38 for the area a
+  'rjnear k a name'    0x0016B110: set k of the area a given the file's lights ('=': the very text of the first list's file)
+  'rjlight e k w'      0x001B7660 on entry e: set k, the lights of +0xF6C (w 0), +0xF70 (1) or of item w - 10
+  'rjstep e n'         0x001B74C0 on entry e, n times
+  'rjdark e [1]'       0x0039A96C on entry e's object at +0x20, the light singleton gone (1); 'rjread e': 0x0039ADF0
+  'rjhas k'            0x00556A44: whether Link has the item k in one of the three places
 """
 import struct
 
 import arm_original
+import startup_area
 import startup_light_calc
 
-OPS = ('rjmap', 'rjnomap', 'rjon', 'rjp', 'rjitem', 'rjnums', 'rjtext', 'rjfile', 'rjblocks', 'rjshown', 'rjdemo', 'rjlink', 'rjgone', 'rjfull', 'rjrow', 'rjload', 'rjset', 'rjkind', 'rjstage', 'rjleave',
-       'rjarea', 'rjfog', 'rjdev', 'rjgive', 'rjenv', 'rjfade')
+OPS = ('rjmap', 'rjnomap', 'rjon', 'rjp', 'rjitem', 'rjnums', 'rjtext', 'rjfile', 'rjshown', 'rjdemo', 'rjlink', 'rjgone', 'rjfull', 'rjrow', 'rjload', 'rjset', 'rjkind', 'rjstage', 'rjleave',
+       'rjarea', 'rjfog', 'rjdev', 'rjgive', 'rjenv', 'rjfade', 'rjuse', 'rjheld', 'rjroom', 'rjheap', 'rjdull', 'rjsets', 'rjnear', 'rjlight', 'rjstep', 'rjdark', 'rjread', 'rjhas')
 LIGHT, ASSETS, FILTERS, HOLDER, MAP, ENGINE, ROOT, DEMO, LINK = (0x0070BB18, 0x0070BC60, 0x0070BB80, 0x0070B9E8, 0x0070C8E0, 0x00712468, 0x00712538,
                                                                  0x0070A210, 0x0070FB60)
-MAKE_KIND, READ_MAPDATA, RESET, MAKE_LIST, NEW, GIVE_SETS, SAFE_STRING = (0x001BC1BC, 0x004AB7F0, 0x001B8B1C, 0x00270DFC, 0x0010CF28, 0x00270E38,
-                                                                         0x006F5988)
+MAKE_KIND, READ_MAPDATA, RESET, MAKE_LIST, NEW, SAFE_STRING = (0x001BC1BC, 0x004AB7F0, 0x001B8B1C, 0x00270DFC, 0x0010CF28, 0x006F5988)
 ROW, CURRENT_HEAP = 0x00582260, 0x1FA8
 STATE_CALL = 0x0016B1D4
 AT = 0x2D050000   # this module's own memory
 MAP_AT, ROOM, NAME, LINK_AT, PART14 = AT, AT + 0x8000, AT + 0x8100, AT + 0x8200, AT + 0x8300
 FILE = AT + 0xA000
-STATICS = (0x005A3A28, 0x005A1414, 0x005C4138)   # sead's colors, the fogs' lowest number, the names in a dark place's entry
+# sead's colors, vectors and empty text, the fogs' lowest number, the names in a dark place's entry
+STATICS = (0x005A3A28, 0x005A1414, 0x005C4138)
 BUDGET = 400_000_000
 STRINGS = (0x04, 0x50, 0x9C, 0xE8, 0x134, 0x180, 0x1CC, 0x218, 0x264, 0x2B0, 0x2FC)   # an environment's
+OWN_STRING = 0x588
 CALLS = {'rjset': 0x00271494, 'rjkind': 0x002722F8, 'rjstage': 0x0027170C, 'rjarea': 0x0016A91C, 'rjdev': 0x001E0B94, 'rjgive': 0x001B78E0,
          'rjenv': 0x00272128, 'rjfade': 0x0026FB30}
 
@@ -73,6 +86,16 @@ class PlaceOps:
     def _entry(self, i):
         g = self.render.orig.u32(LIGHT)
         return g + 0xA4 + 0x38 * i if i < 8 else g + 0xEFC + 0x38 * (i - 8)
+
+    def _light_list(self, l):
+        o, w = self.render.orig, self.render._words
+        u = o.u32
+        return '%x,%x,%x' % (u(l), o.u8(l + 0x50), u(l + 0x4C)) + ''.join('/' + w(u(u(l + 8) + 4 * i), 28) for i in range(u(l)))
+
+    def _places(self, p):
+        """The object at +0x24 of an entry, or at +0x20 its base."""
+        o, w = self.render.orig, self.render._words
+        return '%x,%x,' % (o.u8(p + 0xA0) | o.u8(p + 0xA1) << 8, o.u8(p + 0xA2)) + w(p + 0x58, 18) + ';' + w(p + 4, 1) + ',' + w(p + 0x10, o.u32(p + 4))
 
     def _text(self, at):
         o, out = self.render.orig, b''
@@ -110,11 +133,19 @@ class PlaceOps:
             items = [u(u(g + 0x84) + 4 * i) for i in range(0 if n >> 31 else n)]
             out.append(('gi', ','.join('%x.%x' % ((i - block) // 0x54, b(i + 0x50)) if i else 'n' for i in items) + ';' +
                         self._free(u(g + 0x88), block, 0x54)))
+            out += [('gj%x' % ((i - block) // 0x54), self._light_list(i)) for i in items if i]
             entries = [u(u(g + 0x98) + 4 * i) for i in range(u(g + 0x90))]
             numbers = [(e - g - 0xA4) // 0x38 for e in entries if e]
             self.used |= set(numbers)
             out.append(('ge', ','.join('%x' % i for i in numbers) + ';' + self._free(u(g + 0x9C), g + 0xA4, 0x38)))
             out += [('ge%x' % i, self._entry_text(i)) for i in sorted(self.used) + [8, 9]]
+            for i in sorted(self.used):
+                dark, near = u(self._entry(i) + 0x20), u(self._entry(i) + 0x24)
+                if near:
+                    out.append(('gp%x' % i, self._places(near)))
+                if dark:
+                    out.append(('gq%x' % i, self._places(dark) + ';' + w(dark + 0x154, 5) + ',' + o.o.read(dark + 0x14C, 5).hex()))
+                    out += [('gq%x.%x' % (i, k), self._light_list(dark + at)) for k, at in enumerate((0xA4, 0xF8))]
             out += [('gs%x' % i, w(g + 0x284 + 0x38 * i, 2)) for i in range(51)]
             out += [('gd%x' % i, w(g + 0xDAC + 0x38 * i, 14)) for i in range(6)]
             for k in range(2):
@@ -122,7 +153,7 @@ class PlaceOps:
                 if h:
                     out.append(('gh%x' % k, '%x' % o.call(u(u(h) + 0x38), [h])))
         a = u(ASSETS)
-        out.append(('sa', w(a + 0x1C, 1) + ',' + w(a + 0x3D74, 1) + ',' + w(a + 0x7CAC, 4) + ',' + w(a + 0x3D68, 3)))
+        out.append(('sa', w(a + 0x1C, 1) + ',' + w(a + 0x3D74, 1) + ',' + w(a + 0x7CAC, 4) + ',' + w(a + 0x3D68, 3) + ',' + w(a + 0x7CD8, 1)))
         for i in list(range(3)) + list(range(0x10, 0x1A)) + list(range(0x20, 0x2A)):
             e = self._env(i)
             text = '|'.join(self._text(u(e + s + 4)) for s in STRINGS) + ';' + w(e + 0x348, 14) + ';' + w(e + 0x380, 1) + ',' + w(e + 0x3A0, 38) + ';' + w(
@@ -159,11 +190,6 @@ class PlaceOps:
                 out += ' ' + name + '=' + text
         return out
 
-    def _answer(self, uc, pc, size, user):
-        from unicorn import arm_const as A
-        self.draw.log.append('G%x' % self.render.orig.reg(1))
-        uc.reg_write(A.UC_ARM_REG_PC, uc.reg_read(A.UC_ARM_REG_LR))
-
     def _clear_state(self, uc, pc, size, user):
         """The bytes 0x003CBCDC leaves unset: the stack's leftovers (docs/fixes.md), cleared, as ours are 0."""
         self.render.orig.o.write(self.render.orig.reg(0), bytes(0x1B0))
@@ -176,7 +202,8 @@ class PlaceOps:
         u, i = self.render.orig.u32, int(name[1:] or '0', 16)
         g = u(LIGHT)
         return {'v': lambda: self._env(i), 'l': lambda: g, 'e': lambda: self._entry(i), 'a': lambda: u(ASSETS), 'h': lambda: u(FILTERS),
-                'n': lambda: u(HOLDER), 'g': lambda: u(g + 0xF9C + 4 * i)}[name[0]]() + off
+                'n': lambda: u(HOLDER), 'd': lambda: u(self._entry(i) + 0x20), 'p': lambda: u(self._entry(i) + 0x24), 'g': lambda: u(g + 0xF9C + 4 * i),
+                'i': lambda: u(u(g + 0x84) + 4 * i)}[name[0]]() + off
 
     def op(self, kind, words):
         o, r = self.render.orig, self.render
@@ -207,9 +234,8 @@ class PlaceOps:
                 put(MAP, 0)
         elif kind == 'rjon':
             from unicorn import UC_HOOK_CODE
-            o.until.add(GIVE_SETS)   # answered below, not a stop
-            o.uc.hook_add(UC_HOOK_CODE, self._answer, None, GIVE_SETS, GIVE_SETS)
             o.uc.hook_add(UC_HOOK_CODE, self._clear_state, None, STATE_CALL, STATE_CALL)
+            o.uc.ctl_flush_tb()
         elif kind == 'rjp':
             write(self._place(words[0], x[1]), x[3].to_bytes(4, 'little')[:x[2]])
         elif kind == 'rjitem':
@@ -229,13 +255,21 @@ class PlaceOps:
             put(e + 0x5D4, len(x) - 1)
             write(e + 0x5E0, struct.pack('<%dH' % (len(x) - 1), *x[1:]))
         elif kind == 'rjtext':
-            write(u(self._env(x[0]) + STRINGS[x[1]] + 4), (words[2] if len(words) > 2 else '').encode() + b'\0')
+            write(u(self._env(x[0]) + (OWN_STRING if x[1] == 0xB else STRINGS[x[1]]) + 4), (words[2] if len(words) > 2 else '').encode() + b'\0')
         elif kind == 'rjfile':
             write(FILE, bytes.fromhex(words[0]))
             put(u(a + 0x7CA8) + 0x14, FILE)
-        elif kind == 'rjblocks':
-            for off, size in ((0x20, 0x158), (0x24, 0xA4)):
-                put(self._entry(x[0]) + off, o.call(NEW, [size, r.heap, 4]))
+        elif kind == 'rjuse':
+            put(a + 0x3D68 + 4 * x[0], 0 if x[1] == 0xFF else self._env(x[1]))
+        elif kind == 'rjheld':
+            for i in range(3):
+                write(startup_area.PLAYER + 0x694 + 12 * i + 5, bytes([x[i]]))
+        elif kind == 'rjroom':
+            put(startup_area.ROOM_AT + 0x1C, x[0])
+        elif kind == 'rjheap':
+            heap = u(g + 0xF8C + 4 * o.u8(g + 0xF94))
+            room = o.call(u(u(heap) + 0x3C), [heap, 4])
+            o.call(NEW, [room - x[0], heap, 4])
         elif kind == 'rjshown':
             put(g + 0xF74, 0 if x[0] == 0xFF else self._entry(x[0]))
         elif kind == 'rjdemo':
@@ -248,7 +282,8 @@ class PlaceOps:
             n = u(HOLDER)
             put({0: lambda: LIGHT, 1: lambda: HOLDER, 2: lambda: FILTERS, 3: lambda: u(FILTERS) + 0x58, 4: lambda: g + 0xF8C + 4 * (1 - o.u8(g + 0xF94)),
                  5: lambda: a + 0x14, 6: lambda: g + 0x9C, 7: lambda: ENGINE, 8: lambda: n + 0x60, 9: lambda: ROOT, 0xA: lambda: u(n + 0x5C),
-                 0xB: lambda: u(u(n + 0x5C)), 0xC: lambda: g + 0xF9C, 0xD: lambda: u(u(ROOT) + 0x1FD0) + 0x4C}[x[0]](), 0)
+                 0xB: lambda: u(u(n + 0x5C)), 0xC: lambda: g + 0xF9C, 0xD: lambda: u(u(ROOT) + 0x1FD0) + 0x4C,
+                 0xE: lambda: u(g + 0x98), 0xF: lambda: g + 0x88, 0x10: lambda: ASSETS}[x[0]](), 0)
         elif kind == 'rjfull':
             heap = u(u(ROOT) + CURRENT_HEAP)
             room = o.call(u(u(heap) + 0x3C), [heap, 4])
@@ -263,6 +298,38 @@ class PlaceOps:
                 return self._line()
             name = u(u(u(n + 0x5C))) + 0x24 if words[1] == '=' else self._name(words[1])
             return '%x' % call(0x0050419C, [n, x[0], name]) + self._line()
+        elif kind == 'rjnear':
+            write(NAME + 0x80, struct.pack('<4I', 0x3E800000, 0x3F000000, 0x3F400000, 0x3F800000))
+            name = u(u(u(g + 0x84)) + 0x4C) + 0x24 if words[2] == '=' else self._name(words[2])
+            return '%x' % (call(0x0016B110, [g, x[0], x[1], name, NAME + 0x80]) & 0xFF) + self._line()
+        elif kind == 'rjlight':
+            write(NAME + 0x80, struct.pack('<4I', 0x3E800000, 0x3F000000, 0x3F400000, 0x3F800000))
+            lights = u(u(g + 0x84) + 4 * (x[2] - 0x10)) if x[2] >= 0x10 else u(g + 0xF6C + 4 * x[2])
+            call(0x001B7660, [self._entry(x[0]), x[1], lights, NAME + 0x80, u(g + 0xF8C + 4 * o.u8(g + 0xF94))])
+            return self._line()
+        elif kind == 'rjstep':
+            for _ in range(x[1]):
+                call(0x001B74C0, [self._entry(x[0])])
+            return self._line()
+        elif kind in ('rjdark', 'rjread'):
+            at = u(self._entry(x[0]) + 0x20)
+            if len(x) > 1:
+                put(LIGHT, 0)
+            call(0x0039A96C if kind == 'rjdark' else 0x0039ADF0, [at])
+            return self._line()
+        elif kind == 'rjsets':
+            call(0x00270E38, [a, x[0]])
+            return self._line()
+        elif kind == 'rjhas':
+            return '%x' % call(0x00556A44, [u(LINK), x[0]]) + self._line()
+        elif kind == 'rjdull':
+            file = call(0x0016B2E4, [g, self._name(words[1])])
+            contents = u(u(file + 0xC4) + 0x30)
+            for i in range(u(contents + 0x40) & 0xFFFF):
+                light = u(u(contents + 0x3C) + 4 * i)
+                write(light + 0x28, bytes([o.u8(light + 0x28) & ~8]))
+            call(0x001B7070, [self._entry(x[0]), file, u(g + 0xF8C + 4 * o.u8(g + 0xF94))])
+            return self._line()
         elif kind == 'rjload':
             return ('1' if call(0x0016B2E4, [g, self._name(words[0])]) else '0') + self._line()
         elif kind == 'rjleave':

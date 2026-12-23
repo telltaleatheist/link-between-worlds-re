@@ -3127,7 +3127,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0016AAAC	1136	unmatched		unknown	no evidence	src/game/graphics/light_calc.cpp albw::Object70BB18::calc	startup_calc_draw				
 0016AF1C	456	unmatched		unknown	no evidence	src/game/graphics/place_light.cpp albw::Object70BB18::setUp	startup_place_light				
 0016B0E4	44	honest	src/work7/gpt16/func_0016B0E4.cpp	unknown	no evidence	src/work7/gpt16/func_0016B0E4.cpp (upstream source, built natively)	upstream_unknown_2		free		
-0016B110	168	unmatched		unknown	no evidence						
+0016B110	168	unmatched		unknown	no evidence	src/game/graphics/area_lights.cpp albw::Object70BB18::giveAreaLights	startup_area_lights				
 0016B1B8	300	honest	src/work8/lead/matched_1020/0016B1B8.cpp	unknown	no evidence	src/game/graphics/place_light.cpp albw::Object70BB18::prepareStage	startup_place_light		layout		
 0016B2E4	340	unmatched		engine	string: %s/%s (1)	src/game/graphics/place_light.cpp albw::Object70BB18::loadLightSet	startup_place_light				
 0016B438	12	honest	src/work5/templater/gen/func_0016B438.cpp	unknown	no evidence	src/work5/templater/gen/func_0016B438.cpp (upstream source, built natively)	upstream_unknown_3		free		
@@ -3148,9 +3148,9 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0016C0FC	716	unmatched		unknown	no evidence						
 0016C3C8	100	honest	src/work8/lead/matched_1020/0016C3C8_replace_pragma1126.c	unknown	no evidence				casts		
 0016C42C	104	honest	src/work8/lead/matched_1020/0016C42C.cpp	unknown	no evidence				layout		
-0016C494	144	unmatched		unknown	no evidence						
+0016C494	144	unmatched		unknown	no evidence	src/game/graphics/area_lights.cpp albw::Object70BB18::giveAreaDarkness	startup_area_lights				
 0016C524	100	hack	src/work8/permuter_match/0016C524.cpp	unknown	no evidence				layout		
-0016C588	380	unmatched		unknown	no evidence						
+0016C588	380	unmatched		unknown	no evidence	src/game/graphics/area_lights.cpp albw::Object70BB18::listOf	startup_area_lights				
 0016C704	12	honest	src/work5/templater/gen/func_0016C704.cpp	unknown	no evidence	src/work5/templater/gen/func_0016C704.cpp (upstream source, built natively)	upstream_unknown_3		free		
 0016C710	672	unmatched		unknown	no evidence	src/game/graphics/place_light.cpp albw::Object70BB18::dropStage	startup_place_light				
 0016C9B0	1264	unmatched		unknown	no evidence	src/game/common/object_0070bb18.cpp albw::LightSingleton::LightSingleton	startup_lights,startup_render_setup,startup_root_prepare,startup_main_loop				
@@ -4261,10 +4261,10 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001B6E54	184	honest	src/work8/lead/matched_1020/001B6E54.c	unknown	no evidence				layout		
 001B6F0C	24	honest	src/work7/ds7/hid/neq.cpp	unknown	no evidence	src/work7/ds7/hid/neq.cpp (upstream source, built natively)	upstream_unknown_3		free		
 001B6F24	332	unmatched		unknown	no evidence	src/game/graphics/area_change.cpp albw::Object70BB18Entry::fadeFrom	startup_area,startup_light_calc				
-001B7070	784	unmatched		unknown	no evidence						
+001B7070	784	unmatched		unknown	no evidence	src/game/graphics/area_lights.cpp albw::Object70BB18Entry::giveDarkness	startup_area_lights				
 001B7380	320	unmatched		unknown	no evidence						
 001B74C0	416	unmatched		unknown	no evidence	src/game/graphics/light_calc.cpp albw::Object70BB18Entry::step	startup_light_calc,startup_calc_draw				
-001B7660	640	unmatched		unknown	no evidence						
+001B7660	640	unmatched		unknown	no evidence	src/game/graphics/area_lights.cpp albw::Object70BB18Entry::giveLights	startup_area_lights				
 001B78E0	160	unmatched		unknown	no evidence	src/game/graphics/place_light.cpp albw::Object70BB18Entry::giveSet	startup_place_light				
 001B7980	104	unmatched		unknown	no evidence	src/game/graphics/place_light.cpp albw::Object70BB18Entry::release	startup_place_light				
 001B79E8	20	honest	src/work7/gpt16/func_001B79E8.cpp	unknown	no evidence	src/game/graphics/gx_allocator.cpp GxAllocator::free	startup_gfx		free		
@@ -7072,7 +7072,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00270C14	240	unmatched		unknown	no evidence	src/game/graphics/light_ctrl.cpp albw::display::LightList::fill	startup_lights,startup_render_setup,startup_root_prepare,startup_main_loop				
 00270D04	248	unmatched		unknown	no evidence	src/game/graphics/light_give.cpp albw::display::LightList::give	startup_light_calc,startup_calc_draw				
 00270DFC	60	honest	src/work7/gpt17/func_00270DFC.cpp	unknown	no evidence	src/game/graphics/light_ctrl.cpp albw::display::LightList::LightList	startup_lights,startup_render_setup,startup_root_prepare,startup_main_loop		layout		
-00270E38	1320	unmatched		unknown	no evidence						
+00270E38	1320	unmatched		unknown	no evidence	src/game/graphics/area_lights.cpp albw::display::AssetSingleton::giveAreaSets	startup_area_lights				
 00271360	60	honest	src/work7/gpt17/func_00271360.cpp	unknown	no evidence	src/game/graphics/place_light.cpp albw::display::AssetSingleton::dropKind	startup_place_light		layout		
 0027139C	248	unmatched		unknown	no evidence	src/game/graphics/asset_singleton.cpp albw::display::AssetSingleton::loadEnvironments	startup_asset_singleton,startup_render_setup,startup_root_prepare,startup_main_loop				
 00271494	16	honest	src/work8/audit_reloc/fix/src/00271494.cpp	unknown	no evidence	src/game/graphics/place_light.cpp albw::display::AssetSingleton::setUpLights	startup_place_light		layout		
@@ -11589,11 +11589,11 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0039A444	20	honest	src/work8/audit_reloc/fix/src/0039A444.cpp	unknown	no evidence				free		
 0039A458	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_10		free		
 0039A45C	1132	unmatched		unknown	no evidence						
-0039A8C8	164	honest	src/work8/lead/matched_1020/0039A8C8.c	unknown	no evidence				casts		
-0039A96C	588	unmatched		unknown	no evidence						
-0039ABB8	568	unmatched		unknown	no evidence						
-0039ADF0	32	honest	src/work7/gpt26/func_0039ADF0.cpp	unknown	no evidence				free		
-0039AE10	304	unmatched		unknown	no evidence						
+0039A8C8	164	honest	src/work8/lead/matched_1020/0039A8C8.c	unknown	no evidence	src/game/graphics/area_lights.cpp albw::Object006E757C::moveFollow	startup_area_lights		casts		
+0039A96C	588	unmatched		unknown	no evidence	src/game/graphics/area_lights.cpp albw::Object006E757C::beforeStep	startup_area_lights				
+0039ABB8	568	unmatched		unknown	no evidence	src/game/graphics/area_lights.cpp albw::Object006E757C::setUp	startup_area_lights				
+0039ADF0	32	honest	src/work7/gpt26/func_0039ADF0.cpp	unknown	no evidence	src/game/graphics/area_lights.cpp albw::Object006E757C::readFollow	startup_area_lights		free		
+0039AE10	304	unmatched		unknown	no evidence	src/game/common/object_0070bb18.h albw::Object006E757C	startup_area_lights				
 0039AF40	224	unmatched		unknown	no evidence						
 0039B020	1392	unmatched		unknown	no evidence						
 0039B590	40	honest	src/work7/gpt16/func_001BCC28.cpp	unknown	no evidence				layout		
@@ -19046,7 +19046,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0052E448	12	honest	src/work8/nm1/y_52E.cpp	unknown	no evidence				layout		
 0052E454	312	unmatched		unknown	no evidence						
 0052E58C	88	honest	src/work8/nm3/v_52e5_singleexpr.cpp	unknown	no evidence				layout		
-0052E5E4	60	honest	src/work8/opus_tp3b/func_0052E5E4.cpp	unknown	no evidence				layout		
+0052E5E4	60	honest	src/work8/opus_tp3b/func_0052E5E4.cpp	unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070FB60::Part10::hasItem	startup_area_lights		layout		
 0052E620	440	unmatched		unknown	no evidence						
 0052E7D8	100	honest	src/work8/lead/matched_1020/0052E7D8_replace_pragma1126.c	unknown	no evidence				casts		
 0052E83C	36	honest	src/work7/gpt20/func_0052E83C.cpp	unknown	no evidence	src/work7/gpt20/func_0052E83C.cpp (upstream source, built natively)	upstream_unknown_15		free		
@@ -19317,8 +19317,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0053AB78	20	honest	src/work7/gpt20/func_0053AB78.cpp	unknown	no evidence				free		
 0053AB8C	380	unmatched		unknown	no evidence	src/game/graphics/camera_calc.cpp albw::display::CameraSet::copyTo	startup_render_calc				
 0053AD08	92	honest	src/work8/lead/matched_1020/0053AD08.cpp	unknown	no evidence				free		
-0053AD64	24	honest	src/work7/gpt20/template_0053AD64_0.cpp	unknown	no evidence				layout		
-0053AD7C	36	honest	src/work7/gpt28/func_0053AD7C.cpp	unknown	no evidence				layout		
+0053AD64	24	honest	src/work7/gpt20/template_0053AD64_0.cpp	unknown	no evidence	src/game/graphics/area_lights.cpp albw::Object70BB18::listOf	startup_area_lights		layout		
+0053AD7C	36	honest	src/work7/gpt28/func_0053AD7C.cpp	unknown	no evidence	src/game/graphics/area_lights.cpp albw::Object006E757C::beforeStep	startup_area_lights		layout		
 0053ADA0	92	honest	src/work8/lead/matched_1020/0053ADA0.cpp	unknown	no evidence				free		
 0053ADFC	28	honest	src/work7/gpt28/func_0053ADFC.cpp	game-ui	vtable: 13 labelled in its table(s) agree				layout		
 0053AE18	28	honest	src/work7/gpt28/func_0053AE18.cpp	game-ui	vtable: 12 labelled in its table(s) agree				layout		
@@ -20045,7 +20045,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00556A04	40	honest	src/work7/gpt21/func_00556A04.cpp	unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070FB60::part14Is68To6A	startup_calc_draw		layout		
 00556A2C	12	honest	src/work5/templater/gen/func_00556A2C.cpp	unknown	no evidence				layout		
 00556A38	12	honest	src/work5/templater/gen/func_00556A38.cpp	unknown	no evidence				layout		
-00556A44	24	honest	src/work7/gpt21/func_00556A44.cpp	unknown	no evidence				layout		
+00556A44	24	honest	src/work7/gpt21/func_00556A44.cpp	unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070FB60::hasItem	startup_area_lights		layout		
 00556A5C	24	honest	src/work5/templater/gen/func_00556A5C.cpp	unknown	no evidence				layout		
 00556A74	12	honest	src/work5/templater/gen/func_00556A74.cpp	unknown	no evidence				layout		
 00556A80	16	honest	src/work5/templater/gen/func_00556A80.cpp	unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070FB60::tellCamera	play_camera		layout		

@@ -66,7 +66,7 @@ void Object70BB18Entry::step() {
         return;
     m20->step();
     if (m35 && sets[3])
-        sets[3]->m14 = m20->m154 != 0;
+        sets[3]->m14 = m20->level != 0;
 }
 
 void Object70BB18::giveRow(int32_t row, const float left[12], const float right[12]) {

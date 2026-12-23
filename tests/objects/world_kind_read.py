@@ -4,7 +4,7 @@ object of the start-up there. One op, 'wk' and a verb; numbers are hex.
 
   on              from here on the task of the kind of place runs its own slots, and what they call that is not this module's (PARTS) is
                   answered: noted with its arguments. The stage's task is made as its base (0x0048D088). Link's part is the
-                  test's own, clear, and so is what the lights' areas are given (0x00270E38)
+                  test's own, clear
   left n          only the first n of PARTS answered from here on, the next one stopped at
   go k n          the game's way to another kind: the task of the kind before killed with the stage's under it (0x0049D774: its exit
                   0x0014B08C), the room asked for, and the task made anew (0x0049D4A8: its prepare 0x0014B0D0 and enter 0x0014B0C0)
@@ -46,7 +46,7 @@ KILL, MAKE_TASK, MAKE_ARG, SLEEP, BASE_TASK, STAGE_NAME = 0x0049D774, 0x0049D4A8
 LINKS_MODELS, MENUS, SOUND, STAGE, ENTER_SOUND, ACTORS_GONE, SOUND_GONE, MENUS_GONE, TELL694 = PARTS = (
     0x005183A4, 0x0051A350, 0x004EA08C, 0x00518CCC, 0x004E985C, 0x004C45C4, 0x004E977C, 0x00518D08, 0x002D455C)
 PORTED = (SOUND, ENTER_SOUND, SOUND_GONE)   # answered in this module's cases, run as they are in the others'
-GIVE_SETS, STATE_CALL, LOAD = 0x00270E38, 0x0016B1D4, 0x003AE758
+STATE_CALL, LOAD = 0x0016B1D4, 0x003AE758
 LOADER, LOADER_CODE = AT + 0x20C0, AT + 0x2120   # what the loading thread is asked, after the actors' table
 FRAMEWORK, ENGINE, ROOT, SAVE, WORLD, MAP, ACTORS_PTR, LINKS, MENUS_PTR, EVENTS, MESSAGES, EFFECTS, ASSETS, RENDER, CAMERA, WAITS, BUSY = (
     0x00714FA8, 0x00712468, 0x00712538, 0x00711DE8, 0x00709DF8, 0x0070C8E0, 0x00706E20, 0x00711010, 0x007142C8, 0x0070B728,
@@ -69,7 +69,7 @@ class WorldKindOps:
     def __init__(self, orig):
         from unicorn import UC_HOOK_CODE
         self.orig, self.left, self.log, self.after, self.course = orig, None, [], [], 0
-        for at in PARTS + (GIVE_SETS, STATE_CALL):
+        for at in PARTS + (STATE_CALL,):
             orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, self._answer, None, at, at))
 
     def _answer(self, uc, pc, size, user):
@@ -87,7 +87,7 @@ class WorldKindOps:
         args = {LINKS_MODELS: lambda: [r[0] == u(LINKS)], MENUS: lambda: [r[0] == u(MENUS_PTR)],
                 SOUND: lambda: [o.o.read(r[1], 1)[0], u(r[1] + 4)], ACTORS_GONE: lambda: [r[0] == u(ACTORS_PTR)],
                 MENUS_GONE: lambda: [r[0] == u(MENUS_PTR)],
-                TELL694: lambda: [(r[0] - PART14 - 0x694) // 12, *r[1:4]], GIVE_SETS: lambda: [r[1]], STAGE: lambda: [r[0]]}
+                TELL694: lambda: [(r[0] - PART14 - 0x694) // 12, *r[1:4]], STAGE: lambda: [r[0]]}
         self.log.append(','.join('%x' % int(v) for v in [pc] + args.get(pc, list)()))
         if pc == STAGE:   # its base's constructor, with its name
             uc.reg_write(A.UC_ARM_REG_R2, STAGE_NAME)
@@ -190,7 +190,6 @@ class WorldKindOps:
         o.put(LOADER + 4, LOADER_CODE)
         o.put(LOADER_CODE, 0xE12FFF1E)
         o.uc.hook_add(UC_HOOK_CODE, self._load, None, LOADER_CODE, LOADER_CODE)
-        o.until.add(GIVE_SETS)   # answered here, not a stop
         o.put(o.u32(LINKS) + 0x14, PART14)
         o.put(PART14 + 0x614, PART614)
         o.o.write(PART14 + 0x40C + 0x1C, b'\xff')

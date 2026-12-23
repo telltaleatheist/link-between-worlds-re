@@ -191,8 +191,10 @@ public:
     SwitchSceneEnv* areaEnvironment(const sead::SafeString& name, const SwitchSceneEnv* like);
     // 0x002725D8: each of the switches copied into the first pool's environment for it.
     void copySwitches();
-    // 0x00270E38: the lights' entry of the area `area` given its color sets. Not ported, stops the program.
-    static void (*sGiveAreaSets)(AssetSingleton& self, int32_t area);
+    // 0x00270E38: the lights' entry of the area `area` (-1 the stage as a whole) given its lights, by the environments in use
+    // and the area's own: a dark one's by the file "dlgt" names, the others by "ch0" to "ch2" and "bg0" to "bg2", in the color
+    // "amb" (area_lights.cpp).
+    void giveAreaSets(int32_t area);
 
     // 0x00273210, from the lights' step: the area's environments that wait on a flag (the first pool's, +0x578 the flag's
     // bank and +0x576 its number) come on and go off, the last to come on is the area Link is in, and when that changes
@@ -235,7 +237,7 @@ public:
     int32_t m7CB8 = 0;                                           // +0x7CB8: the environments on (+0x7CC0 points at +0x7CC4)
     int32_t m7CBC = 10;                                          // +0x7CBC
     int16_t m7CC4[10] = {};                                      // +0x7CC4: in the order they came on
-    uint32_t m7CD8 = 0;                                          // +0x7CD8
+    const SceneEnv* m7CD8 = nullptr;                             // +0x7CD8: the environment that made the last dark area dark
 };
 
 }  // namespace display

@@ -688,6 +688,23 @@ bool Object0070FB60::part14Is68To6A() const {
     return m14->m42 >= 0x68 && m14->m42 <= 0x6A;
 }
 
+bool Object0070FB60::Part10::hasItem(const Part10* player, int32_t item) {
+    if (!player)   // FIX (A)
+        originalFaults(0x0052E5F8, "an item asked for with no Player: read through null");
+    for (const Part694& p : player->m694)
+        if (p.m05 == item)
+            return true;
+    return false;
+}
+
+bool Object0070FB60::hasItem(const Object0070FB60* link, uint32_t item) {
+    if (item >= 0x18)
+        return false;
+    if (!link)   // FIX (A)
+        originalFaults(0x00556A50, "an item asked for with no Link: read through null");
+    return Part10::hasItem(link->m10, int32_t(item));
+}
+
 bool Object0070FB60::part28Not1() const {
     if (!m28)
         originalFaults(0x00556E68, "no part at +0x28");

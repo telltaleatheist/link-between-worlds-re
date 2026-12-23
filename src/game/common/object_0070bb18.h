@@ -23,6 +23,8 @@ struct LightColorSet;
 // the area's color sets have their light at, one that follows Link and two an environment may fix. Link's StageIn gives each
 // its place (0x003879AC).
 struct Object006E62DC {
+    static constexpr uint32_t k3dsSize = 0xA4;
+    static constexpr int32_t kItems = 18;
     virtual ~Object006E62DC() = default;
     // Slot +0x08, 0x003879FC, once a frame: the first place moved toward one on the way from Link to the camera (or the
     // camera's own, flag 8), the other two taken along unless they are fixed, and each item's color set put at its own.
@@ -30,6 +32,9 @@ struct Object006E62DC {
     virtual void readFollow();    // slot +0x14, 0x00387CE4: how far from Link, and how fast, by +0xA2
     virtual void beforeStep() {}   // slot +0x18, 0x003879A8
     void putFrom(const float link[3]);   // 0x003879AC: the first place put on its way from Link at `link`
+    // Inline in 0x001B7660 and 0x001B7070: the color set numbered `set` put at `place` from now on, unless it is at one
+    // already. FIX (A): with no room for it the original writes through null, at `pc`.
+    void addItem(uint16_t set, int8_t place, uint32_t pc);
 
     // A color set to put at one of the places (4 bytes on the 3DS).
     struct Item {
@@ -46,7 +51,7 @@ struct Object006E62DC {
         kFixed2 = 0x20,     // the third
     };
     int32_t count = 0;        // +0x04 (+0x08 is their room, 18, and +0x0C points to them)
-    Item items[18];           // +0x10
+    Item items[kItems];       // +0x10
     float places[3][3] = {};  // +0x58
     float distance = 0.0f;    // +0x7C: from Link's place toward the camera
     float rate = 0.0f;        // +0x80: the part of the way left it goes each frame
@@ -54,16 +59,32 @@ struct Object006E62DC {
     uint32_t moveCount = 0;   // +0x88: after a landing: the frames done
     uint32_t moveFrames = 0;  // +0x8C: of these
     float moveStep = 0.0f;    // +0x90: how much the rate grows each of them
-    float way[3] = {};        // +0x94: from Link toward the camera
+    float way[3] = {0.0f, 1.0f, 0.0f};   // +0x94: from Link toward the camera (sead's Vector3f::ey, 0x007A923C, until then)
     uint16_t flags = 0;       // +0xA0
     int8_t follow = 0;        // +0xA2: the environment's "follow"
 };
-// What its +0x20 is (vtable 0x006E757C).
+// What its +0x20 is, in a dark area (0x168 bytes, vtable 0x006E757C; docs/lighting-setup.md, "A dark place"): the lights of
+// the file the environment names for it, and the one of them that shines, faded from one to the next as its level changes.
 struct Object006E757C : Object006E62DC {
-    void readFollow() override;    // 0x0039ADF0, not ported
-    void beforeStep() override;    // 0x0039A96C, not ported
+    static constexpr uint32_t k3dsSize = 0x168;
+    static constexpr int32_t kLevels = 5;
+    // 0x0039ABB8: `file`'s lights taken in, the light of each level found by its name (the first with none of that name), and
+    // `shown` made a copy of the first. The answer is `shown`.
+    display::LightList* setUp(display::BchResource* file, sead::Heap* heap);
+    void readFollow() override;    // 0x0039ADF0: once its fade is done, how far from Link and how fast, by its level
+    void beforeStep() override;    // 0x0039A96C: its level found, and the light, the distance and the sets' color a step nearer
+    void moveFollow(float share);  // 0x0039A8C8: how far and how fast, `share` of the way to what its level asks for
 
-    uint32_t m154 = 0;   // +0x154: not 0, and the entry's fourth color set has a color of its own
+    display::LightList all;      // +0xA4: the file's lights
+    display::LightList shown;    // +0xF8: the one that shines
+    int8_t levelLights[kLevels] = {};   // +0x14C: each level's light, by its place in `all` (setUp gives them)
+    // +0x154: 0 with nothing lit, 1 with item 0xC in one of the Player's places, 2 and 3 the same with one more light counted, 4 with two;
+    // -1 at first
+    int32_t level = -1;
+    uint32_t fadeCount = 0;           // +0x158: the frames done
+    uint32_t fadeFrames = 0xFFFF;     // +0x15C: of these
+    float fadeStep = 0x1.0001p-16f;     // +0x160: a frame's part of the whole
+    int32_t litCount = 0;             // +0x164: the lights counted since the last step (0x0016BAF8, not ported)
 };
 
 // The lights of an area (0x38 bytes, vtable 0x006CEEEC): the array at +0x90 holds up to eight of them, and two more stand
@@ -77,6 +98,14 @@ struct Object70BB18Entry {
     // 0x001B78E0: its set `place` (0 to 5, else the first) made the one of the 51 its number and the place give, with the
     // lights `list`, and `color` its color and the one it fades to.
     void giveSet(uint32_t place, display::LightList* list, const float color[4]);
+    // 0x001B7660: giveSet, then, for a list whose first light shines from a place (kind 0xA), the set given that place by the
+    // object at +0x24 (made in `heap` the first time), and the set's row of the GPU's lights marked as changed.
+    void giveLights(uint32_t place, display::LightList* list, const float color[4], sead::Heap* heap);
+    // 0x001B7070: the object at +0x20 (made in `heap` the first time) given the lights of `file`, and the first, third and
+    // fourth sets the one it shows, black.
+    void giveDarkness(display::BchResource* file, sead::Heap* heap);
+    // Inline in both: the set numbered `number`'s row of the GPU's lights marked as changed, at `pc`.
+    static void markRow(uint32_t number, uint32_t pc);
     // 0x001B74C0, once a frame: while its fade runs, each of its sets' lights moved toward the lights they are of and
     // the set's color toward its second one; then its two objects' steps.
     void step();
@@ -180,6 +209,15 @@ struct Object70BB18 {
     static void dropStage(Object70BB18* self, int32_t keep);
     // 0x0016A91C: an entry added for the area `area`; false when there is one.
     static bool addArea(Object70BB18* self, int32_t area);
+    // 0x0016B110: the area `area`'s set `place` given the lights of the file `name`; false when there is no such file.
+    static bool giveAreaLights(Object70BB18* self, uint32_t place, int32_t area, const sead::SafeString& name, const float color[4]);
+    // 0x0016C494: the area `area` made dark, lit by the file `name`; false when there is no such file.
+    static bool giveAreaDarkness(Object70BB18* self, const sead::SafeString& name, int32_t area);
+    // 0x0016C588: the list of the lights of the file `name`: the one of the 32 that has it, or a new one with the file loaded;
+    // null when there is no such file.
+    display::LightList* listOf(const sead::SafeString& name);
+    // Inline in these: the entry of the area `area`, null with none. FIX (A): a null entry is read through, at `pc`.
+    Object70BB18Entry* areaEntry(int32_t area, uint32_t pc) const;
     // 0x0016A910 and 0x0016B438 (upstream's matched copies are the ones counted): +0xFA8 set, the lights off.
     static void turnOff(Object70BB18* self, uint32_t at);
 

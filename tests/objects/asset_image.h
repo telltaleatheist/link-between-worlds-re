@@ -356,7 +356,7 @@ inline void assetSingleton(BlockImage& img, const AssetSingleton& s) {
     w.u32(0x7CB8, uint32_t(s.m7CB8));
     w.u32(0x7CBC, uint32_t(s.m7CBC));
     w.u32(0x7CC0, at + 0x7CC4);
-    w.u32(0x7CD8, s.m7CD8);
+    w.u32(0x7CD8, s.m7CD8 ? s.m7CD8->address3ds : 0);
 }
 
 // The two singletons' globals: each instance and its disposer, as the call wrote them.
