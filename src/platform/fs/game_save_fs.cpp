@@ -62,6 +62,8 @@ uint32_t GameSaveFs::mount(const char* name) {
     return 0;
 }
 
+void GameSaveFs::unmount(const char*) { mounted_.clear(); }
+
 uint32_t GameSaveFs::describe(uint32_t* files, uint32_t* directories, bool* duplicate) {
     *files = 4;
     *directories = 1;

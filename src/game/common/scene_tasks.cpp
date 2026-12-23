@@ -142,22 +142,115 @@ void TaskFileFormatCheck::executeWait() {
         state.changeState(Ask);
 }
 
-void TaskFileFormatCheck::enterPreparing() { notPorted(0x0037B224); }
-void TaskFileFormatCheck::executePreparing() { notPorted(0x0037B124); }
-void TaskFileFormatCheck::enterPrepared() { notPorted(0x0037B1F4); }
-void TaskFileFormatCheck::executePrepared() { notPorted(0x0037B0AC); }
-void TaskFileFormatCheck::enterAsk() { notPorted(0x0037AFC4); }
-void TaskFileFormatCheck::executeAsk() { notPorted(0x0037B254); }
-void TaskFileFormatCheck::enterConfirm() { notPorted(0x0037B1C0); }
-void TaskFileFormatCheck::executeConfirm() { notPorted(0x0037AF34); }
-void TaskFileFormatCheck::enterDeleteStart() { notPorted(0x0037B234); }
-void TaskFileFormatCheck::executeDeleteStart() { notPorted(0x0037B174); }
+namespace {
+
+SystemMessage& messages(uint32_t reader) { return there(SystemMessage::sInstance, reader); }
+uint32_t saveStatus(uint32_t reader) { return there(SaveData::sInstance, reader).m9C0; }
+
+}  // namespace
+
+// 0x0037B224
+void TaskFileFormatCheck::enterPreparing() { messages(0x002DFA8C).open(SystemMessage::kPreparing); }
+
+// 0x0037B124
+void TaskFileFormatCheck::executePreparing() {
+    SystemMessage& m = messages(0x002DF644);
+    m.showSaveIcon();
+    if (saveStatus(0x0037B140) <= 1 && m.window->ended())
+        state.changeState(Prepared);
+}
+
+// 0x0037B1F4
+void TaskFileFormatCheck::enterPrepared() {
+    SystemMessage& m = messages(0x002DFB0C);
+    m.change(SystemMessage::kPrepared);
+    m.endSaveIcon();
+}
+
+// 0x0037B0AC
+void TaskFileFormatCheck::executePrepared() {
+    SystemMessage& m = messages(0x005473E0);
+    if (!m.window->ended())
+        return;
+    m.close();
+    there(EngineSingleton::sInstance, 0x0014ABEC).requestNextScene();
+}
+
+// 0x0037AFC4: from Wait the window is brought in with the question; from Confirm it is there.
+void TaskFileFormatCheck::enterAsk() {
+    SystemMessage& m = messages(0x00440EF8);
+    m.window->clearAnswer();
+    if (state.previous == Wait)
+        m.open(SystemMessage::kAsk);
+    else
+        m.change(SystemMessage::kAsk);
+}
+
+// 0x0037B254
+void TaskFileFormatCheck::executeAsk() {
+    const SystemMessageWindow& w = *messages(0x005473E0).window;
+    if (!w.ended())
+        return;
+    if (w.answer() == 0)
+        state.changeState(Confirm);
+    else if (w.answer() == 1)
+        there(EngineSingleton::sInstance, 0x0014ABEC).requestNextScene();
+}
+
+// 0x0037B1C0
+void TaskFileFormatCheck::enterConfirm() {
+    SystemMessage& m = messages(0x00440EF8);
+    m.window->clearAnswer();
+    m.change(SystemMessage::kConfirm);
+}
+
+// 0x0037AF34: no goes back to the first question.
+void TaskFileFormatCheck::executeConfirm() {
+    const SystemMessageWindow& w = *messages(0x005473E0).window;
+    if (!w.ended())
+        return;
+    if (w.answer() == 0)
+        state.changeState(Ask);
+    else if (w.answer() == 1)
+        state.changeState(DeleteStart);
+}
+
+// 0x0037B234
+void TaskFileFormatCheck::enterDeleteStart() {
+    SystemMessage& m = messages(0x00440EF8);
+    m.window->clearAnswer();
+    m.change(SystemMessage::kFormatting);
+}
+
+// 0x0037B174
+void TaskFileFormatCheck::executeDeleteStart() {
+    messages(0x002DF644).showSaveIcon();
+    if (saveStatus(0x0037B190) <= 1 && SaveData::sInstance->askFormat())   // 0x004C4218
+        state.changeState(Deleting);
+}
+
 void TaskFileFormatCheck::enterDeleting() {}   // 0x0037B1F0: bx lr
-void TaskFileFormatCheck::executeDeleting() { notPorted(0x0037B054); }
-void TaskFileFormatCheck::enterDeleted() { notPorted(0x0037B1E0); }
-void TaskFileFormatCheck::executeDeleted() { notPorted(0x0037AF94); }
-void TaskFileFormatCheck::enterDeleteEnd() { notPorted(0x0037B214); }
-void TaskFileFormatCheck::executeDeleteEnd() { notPorted(0x0037B0E8); }
+
+// 0x0037B054
+void TaskFileFormatCheck::executeDeleting() {
+    if (saveStatus(0x0037B05C) <= 1)
+        state.changeState(Deleted);
+}
+
+// 0x0037B1E0
+void TaskFileFormatCheck::enterDeleted() { messages(0x002DF6E0).endSaveIcon(); }
+
+// 0x0037AF94
+void TaskFileFormatCheck::executeDeleted() {
+    if (!messages(0x005473D0).window->saveIconOn())
+        state.changeState(DeleteEnd);
+}
+
+// 0x0037B214
+void TaskFileFormatCheck::enterDeleteEnd() { messages(0x002DF8D4).change(SystemMessage::kFormatted); }
+
+// 0x0037B0E8: 0x0037B0AC's own code again.
+void TaskFileFormatCheck::executeDeleteEnd() { executePrepared(); }
 
 // 0x00688458
 void* createTaskFileFormatCheck(void* arg) {

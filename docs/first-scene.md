@@ -1,7 +1,7 @@
 # The first scene: what the game checks in a save, asks, and deletes
 
-Written 2026-12-22, at d6e5d3e2 (ALBW-305), as a survey. Pieces 1 and 2 of the list below are ported (ALBW-299 and
-ALBW-308; docs/render-task.md, "The first scene", says where it stops); the rest is not. The scene is "TaskFileFormatCheck"
+Written 2026-12-22, at d6e5d3e2 (ALBW-305), as a survey. All five pieces of the list below are ported since (ALBW-299, ALBW-308,
+ALBW-416), but for what "What is left" names. The scene is "TaskFileFormatCheck"
 (constructor `0x0037B310`, vtable `0x006E5B40`); docs/render-task.md, "The first scene", has how it is made and its
 table of states. docs/saves.md has the files' format and the Save thread that reads and writes them.
 docs/file-select.md has the scene it goes on to.
@@ -116,7 +116,8 @@ without Y don't either. In play that is about a tenth of a second, so they must 
 **The answers.** The cursor starts on the first answer both times. A takes the answer it is on. So pressing A alone goes
 from the first question to the second and back, for as long as one likes, and deletes nothing. Deleting takes A, then
 down and A. On the first question B moves to the second answer, and B again takes it: out, nothing deleted. On the
-second question two presses of B did nothing.
+second question B does nothing: its last answer carries a tag (16 of group 1) that says B may not choose it, and that answer
+is the one that deletes.
 
 | Path (a good save) | What happens to the files |
 |---|---|
@@ -204,6 +205,86 @@ Also left out: the C runtime (`0x00100118`, `0x0010E74C` and the like), the menu
 K3), and the state machines' optional log (`0x0010BEB4` and what it calls), which needs an object at the machine's +0x10
 that none had here.
 
+## The questions
+
+src/game/common/scene_tasks.cpp has the scene's states, message_window.cpp the window, message_text.cpp the writer. The scene asks
+the messages' object (`0x00714248`) for each message by its label and looks at two things each frame: whether the window
+has ended (its base in EndMsg) and which answer was taken.
+
+### The message itself
+
+`MessageText`, at the window's +0x74, with four more under it for the answers. A message comes as its text, its bytes and its
+file (`0x005826A4`).
+
+- **Read once for its tags** (`0x00178F40`) before anything is copied. A tag is 0x0E, a group, a number, the bytes of its
+  parameters and those. Group 1's say how the message behaves:
+
+  | Tag | What it does |
+  |---|---|
+  | 5 | a number: its own, or one of the four the caller gives (+0x60), with two to five digits at the least; then a word for one or many |
+  | 6 | its answers: that many, the messages after this one in the file; all but the last are marked as not given by B |
+  | 7 | how many frames it stays when it is all written, then goes on by itself |
+  | 14 | the message ends without its end showing: the last letter waits |
+  | 15 | the window's animation "Action" is played as it starts |
+  | 16 | as an answer: B may not choose it |
+
+  Group 0's tag 2 is the size of the letters: one larger than usual puts the text at the top of the box with no room between lines.
+- **Copied in pieces** (`0x001787B4`): 0x200 bytes at most, cut back to a newline. Tags that stand for a word are put in their
+  place (`0x00178DB0`, `0x00179BC4`), the others taken out.
+- **Written a letter each four frames, two in this window** (`0x0017A190`), a page of three lines at a time. A letter sounds
+  "SE_S_TALK_CHAR", the end of a page another sound, when the window is of a kind that has a name plate.
+- **Hurried** (`0x00178B5C`) by A, by B or by touching the screen anywhere: the whole page at once.
+
+The text box is given the letters written so far each frame, trailing newlines left out (`0x00524708`), which makes it lay the
+text out again (`0x0012F464`).
+
+### The window
+
+Two machines run in it. The base's says where the message is, the window's own what the buttons do:
+
+| Base | What happens | Then |
+|---|---|---|
+| 1 RunMsg | the text is written; not while a fader is at work (`0x00520B48`) | with answers WaitChoice, else WaitNext |
+| 2 WaitNext | the arrow shows, unless the message has a time to stay; A, B or a touch takes it away | the next page, or EndMsg |
+| 3 WaitChoice | the cursor; an answer taken | EndMsg |
+| 4 EndMsg | nothing: the scene sees it | a new message (`0x0044121C`) starts it again |
+| 5 Reset | the buttons of the message before go | RunMsg |
+
+| The window's | What happens | Then |
+|---|---|---|
+| 1 WriteMsg | nothing | |
+| 2 BtnIn | the buttons come in, by an animation for two, three or four | BtnWait |
+| 3 BtnWait | 20 frames | Branch |
+| 4 Branch | the buttons can be pressed | |
+| 5 BtnOut | the same animation backward | WriteMsg |
+
+Up and down go round. With no answer under the cursor any of A, B, up and down puts it on the first. A is the button's own:
+it plays its decision and is "taken" when that is over.
+
+The window goes on the stack of open menus as it shows (`0x0016656C`) and hears the buttons only while it is on top. As it comes in the
+music is lowered to 0.4 over 15 frames (`0x004EC690`) and raised again as it goes (`0x004EC8E8`), except in the rooms of the kinds
+that `0x004B083C` names.
+
+The save's icon has a machine of its own (+0x160): it comes in, turns for as many rounds as it was given (0: until told), is
+waited for until its animation passes its start, and goes.
+
+### What is left
+
+These stop the program at their address. No message here reaches them, nor do the file select's three with a number
+(`T_FileNumber_00`, `T_FileNumber_Hard_00`, `T_Rupee_00`), which were written with 0, 1, 9999 and 65535. The caller's numbers have a
+sign, so 65535 is written as -1:
+
+- the next page of a message (`0x00429FCC`, and by itself `0x00179664`): the six messages have one page each;
+- words put in for a tag: the player's name (`0x00584084`), a text the engine keeps (`0x00179DA0`) or the caller gives
+  (`0x0017A040`), the word that goes with a number (`0x00179190`), a StreetPass player's (`0x005847EC`, `0x005847C0`, `0x00584438`, `0x005847DC`, `0x005844EC`), and group 2's words and button signs
+  (`0x0017988C`);
+- the three other scenes' makers (`0x00688254`, `0x00688308`, `0x00688378`).
+
+`startup_question` runs the scene after the game's whole start, with the four buttons held, and compares every frame's
+calls, the window, the save data and the files: yes, no, out by B, both yes, the format failing once and slow, a damaged
+slot, and no save. `startup_question_window` runs the window and the writer on made-up messages and states, windows of the
+other kinds, and each sound.
+
 ## The scene goes
 
 The next scene's fader covers the screen in 30 steps. On the one after them the task manager ends the first scene (`0x0049D774`):
@@ -225,8 +306,9 @@ title's first frames.
   practice.
 - Two or more things wrong at once, beyond "all four damaged"; slots 0 and 2 short, missing or unreadable (only slot 1).
 - What the messages look like. Drawing was run, not looked at, and the sounds were answered for.
-- The touch screen: the answers were given with buttons only.
+- The touch screen on an answer: the answers were given with buttons only. A touch anywhere, which hurries the text, was run.
 - Who else sets the status word to 4, 7, 8 and 10, and who else uses the message window.
+- What the messages of the other files need of the writer: only "Common"'s were run.
 - Calls through pointers in the 24 functions that never ran.
 
 ## The functions

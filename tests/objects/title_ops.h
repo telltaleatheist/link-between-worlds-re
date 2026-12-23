@@ -258,7 +258,6 @@ inline void standIn() {
     p.leaveCamera = [](albw::FileSelectCamera* c) { log(0x00122E08, {c == current()->camera}); };
     p.fileSelect = [](albw::TaskFileSelect* t) { log(0x0029CC88, {t == current()}); };
     answerButtons();
-    answerInfo();
     p.makeGuide = [](void* b) { return screen<albw::UiNode4B9A10>(0x00475CC4, b); };
     albw::SaveData::sNameFile = [](uint8_t* name) {
         log(0x00320DB0, {uint32_t(name - albw::SaveData::sInstance->current->bytes())});

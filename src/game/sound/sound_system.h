@@ -153,6 +153,12 @@ public:
     // the sound heap taken back to the level the next room shares with this one, and no new sound started until the
     // ring's +0x84 and the sound objects' +0x4A are set again.
     static void sceneAsked(SoundSystem* system);
+    // 0x004EC690 and 0x004EC8E8: someone starts to talk and stops: the music lowered and raised again, and the sound of each, when
+    // +0x74 and +0x76 (the way of talking) ask for it.
+    static void talkStarted(SoundSystem* system, int32_t always, uint16_t kind);
+    static void talkEnded(SoundSystem* system);
+    // 0x0025B8E0: the ring's sound `name` started, when its +0x86 is set.
+    static void startTalk(SoundSystem* system, const sead::SafeString& name);
     // 0x004EAC54: the sound heap taken back to the level kept at `depth` (0 to 3; anything else does nothing), or to the
     // nearest one before it that is above 0, and the deeper levels forgotten. With 0 the heap is asked twice.
     void loadHeapLevel(int32_t depth);

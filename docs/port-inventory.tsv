@@ -3335,19 +3335,19 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00177924	184	hack	src/work7/ds2/v177924_a.cpp	unknown	no evidence						
 001779DC	3504	unmatched		unknown	no evidence						
 0017878C	40	honest	src/work7/gpt16/func_0017878C.cpp	unknown	no evidence				layout		
-001787B4	296	unmatched		unknown	no evidence						
+001787B4	296	unmatched		unknown	no evidence	src/game/common/message_text.cpp albw::MessageText::nextPiece	startup_question_window,startup_question				
 001788DC	16	honest	src/work7/gpt16/func_001788DC.cpp	unknown	no evidence	src/game/common/message_window.cpp MessageText::begin	file_way_scene,file_way_list		free		001788EC
-001788EC	508	unmatched		unknown	no evidence						
-00178AE8	108	unmatched		unknown	no evidence						
-00178B54	8	honest	src/work5/templater/gen/func_00178B54.cpp	unknown	no evidence				layout		00178B5C
-00178B5C	380	unmatched		game-ui	callers: all 3 callers are game-ui						
+001788EC	508	unmatched		unknown	no evidence	src/game/common/message_text.cpp albw::MessageText::start	startup_question_window,startup_question				
+00178AE8	108	unmatched		unknown	no evidence	src/game/common/message_text.cpp albw::MessageText::put	startup_question_window				
+00178B54	8	honest	src/work5/templater/gen/func_00178B54.cpp	unknown	no evidence	src/game/common/message_text.cpp albw::MessageText::hurry	startup_question_window		layout		00178B5C
+00178B5C	380	unmatched		game-ui	callers: all 3 callers are game-ui	src/game/common/message_text.cpp albw::MessageText::hurry	startup_question_window,startup_question				
 00178CD8	128	honest	src/work8/lead/matched_1020/00178CD8.cpp	unknown	no evidence				layout		
 00178D58	88	hack	src/work8/perm_server/00178D58_match.cpp	unknown	no evidence	src/game/layout/text_box.cpp nw::lyt::TagOwner::newLine	startup_text_box		layout		
-00178DB0	400	unmatched		unknown	no evidence						
-00178F40	452	unmatched		unknown	no evidence						
-00179104	140	hack	src/work8/sol2/variants/00179104_7.c	unknown	no evidence				casts		
+00178DB0	400	unmatched		unknown	no evidence	src/game/common/message_text.cpp albw::MessageText::applyTags	startup_question_window,startup_question				
+00178F40	452	unmatched		unknown	no evidence	src/game/common/message_text.cpp albw::MessageText::readTags	startup_question_window,startup_question				
+00179104	140	hack	src/work8/sol2/variants/00179104_7.c	unknown	no evidence	src/game/common/message_text.cpp albw::MessageText::cut	startup_question_window		casts		
 00179190	844	unmatched		unknown	no evidence						
-001794DC	392	unmatched		unknown	no evidence						
+001794DC	392	unmatched		unknown	no evidence	src/game/common/message_text.cpp albw::MessageText::putNumber	startup_question_window				
 00179664	552	unmatched		unknown	no evidence						
 0017988C	824	unmatched		world	string: LocationNameUpper (2)						
 00179BC4	1484	unmatched		unknown	no evidence						
@@ -4249,7 +4249,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001B6B38	172	honest	src/work8/lead/matched_1020/001B6B38_replace_pragma1126.c	unknown	no evidence	src/game/common/layout_holder.cpp albw::UiNode1B6E04::finish	title_made		layout		
 001B6BE4	32	honest	src/work7/gpt16/func_001B6BE4.cpp	game-ui	vtable: 22 labelled in its table(s) agree				free		001B6C04
 001B6C04	32	honest	src/work7/gpt16/func_001B6C04.cpp	game-ui	vtable: 40 labelled in its table(s) agree	src/game/common/layout_holder.cpp UiNode1B6E04::startIn	startup_layout_nodes		free		
-001B6C24	8	honest	src/work5/templater/gen/func_001B6C24.cpp	game-ui	sandwich: 2 unlabelled between 001B6C04 and 001B6CE4				layout		001B6C2C
+001B6C24	8	honest	src/work5/templater/gen/func_001B6C24.cpp	game-ui	sandwich: 2 unlabelled between 001B6C04 and 001B6CE4	src/game/common/layout_holder.cpp albw::UiNode1B6E04::bringBack (from an object that has the node at its +0x144)	startup_question_window		layout		001B6C2C
 001B6C2C	184	honest	src/work8/lead/matched_1020/001B6C2C_replace_pragma1126.c	unknown	no evidence	src/game/common/layout_holder.cpp UiNode1B6E04::bringBack	file_way_parts		layout		
 001B6CE4	60	honest	src/work7/gpt16/func_001B6CE4.cpp	game-ui	vtable: 647 labelled in its table(s) agree	src/game/common/layout_holder.cpp UiNode1B6E04::outEnded	startup_layout_nodes		layout		
 001B6D20	32	honest	src/work8/lead/matched_1020/001B6D20_replace_searcher.cpp	game-ui	vtable: 29 labelled in its table(s) agree				layout		001B6D40
@@ -5995,9 +5995,9 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00230DD0	1316	unmatched		unknown	no evidence						
 002312F4	40	honest	src/work7/gpt16/func_002312F4.cpp	unknown	no evidence				layout		
 0023131C	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_4		free		
-00231320	32	honest	src/work7/gpt16/func_00231320.cpp	unknown	no evidence				free		00231340
+00231320	32	honest	src/work7/gpt16/func_00231320.cpp	unknown	no evidence	src/game/common/message_window.cpp albw::MessageButton::select	startup_question_window,startup_question		free		00231340
 00231340	132	unmatched		unknown	no evidence	src/game/common/layout_holder.cpp albw::LayoutPlay::finish	title_made				
-002313C4	24	honest	src/work5/templater/gen/func_002313C4.cpp	game-ui	vtable: 9 labelled in its table(s) agree				free		002313DC
+002313C4	24	honest	src/work5/templater/gen/func_002313C4.cpp	game-ui	vtable: 9 labelled in its table(s) agree	src/game/common/message_window.cpp albw::MessageNextIcon::startIn	startup_question_window,startup_question		free		002313DC
 002313DC	104	honest	src/work8/lead/matched_1020/002313DC_replace_retype.cpp	unknown	no evidence	src/game/common/layout_holder.cpp LayoutPlay::holdAtStart	startup_message_window		layout		
 00231444	4	honest	src/work8/lead/matched_1020/00231444.cpp	game-ui	sandwich: 3 unlabelled between 002313C4 and 0023146C				free		
 00231448	36	honest	src/work7/gpt16/func_00231448.cpp	unknown	no evidence	src/game/common/layout_holder.cpp LayoutPlay::stop	startup_layout_nodes		layout		
@@ -6495,10 +6495,10 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002543D0	2572	unmatched		unknown	no evidence						
 00254DDC	56	honest	src/work7/gpt16/func_00254DDC.cpp	unknown	no evidence				layout		
 00254E14	4	honest	src/work4/agent1/func_001E2800.cpp	unknown	no evidence				free		
-00254E18	120	honest	src/work7/ds2/f_00254E18.cpp	game-ui	vtable: 11 labelled in its table(s) agree				layout		
-00254E90	60	honest	src/work8/lead/matched_1020/00254E90_replace_w2_1126.cpp	game-ui	vtable: 10 labelled in its table(s) agree				layout		
+00254E18	120	honest	src/work7/ds2/f_00254E18.cpp	game-ui	vtable: 11 labelled in its table(s) agree	src/game/common/message_window.cpp albw::MessageNextIcon::shown	startup_question_window,startup_question		layout		
+00254E90	60	honest	src/work8/lead/matched_1020/00254E90_replace_w2_1126.cpp	game-ui	vtable: 10 labelled in its table(s) agree	src/game/common/message_window.cpp albw::MessageNextIcon::startShown	startup_question_window,startup_question		layout		
 00254ECC	12	honest	src/work5/templater/gen/func_00254ECC.cpp	game-ui	sandwich: 1 unlabelled between 00254E90 and 00254ED8	src/game/common/message_window.cpp MessageNextIcon::hold (its two calls of 0x002313DC)	startup_message_window		layout		
-00254ED8	36	honest	src/work8/lead/matched_1020/00254ED8_replace_t2audit.cpp	game-ui	vtable: 12 labelled in its table(s) agree				layout		
+00254ED8	36	honest	src/work8/lead/matched_1020/00254ED8_replace_t2audit.cpp	game-ui	vtable: 12 labelled in its table(s) agree	src/game/common/message_window.cpp albw::MessageNextIcon::hide	startup_question_window,startup_question		layout		
 00254EFC	368	honest	src/work8/lead/matched_1020/00254EFC.cpp	game-ui	callers: all 4 callers are game-ui	src/game/common/message_window.cpp MessageNextIcon::MessageNextIcon	startup_message_window		layout		
 0025506C	4	honest	src/work8/lead/matched_1020/0025506C.cpp	unknown	no evidence	src/work8/lead/matched_1020/0025506C.cpp (upstream source, built natively)	upstream_unknown_5		free		
 00255070	176	unmatched		unknown	no evidence						
@@ -6683,8 +6683,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0025B84C	64	honest	src/work8/lead/matched_1020/0025B84C_replace_pragma1126.c	unknown	no evidence	src/game/sound/sound_entries.cpp Part10A464::~Part10A464	startup_sound_commands		casts		
 0025B88C	8	honest	src/work8/nm1/fh_0025B88C.cpp	unknown	no evidence				layout		0025B894
 0025B894	76	honest	src/work8/nm1/b28_c.cpp	unknown	no evidence				free		
-0025B8E0	8	honest	src/work8/nm2/fwd_0025B8E0.cpp	unknown	no evidence				layout		0025B8E8
-0025B8E8	20	honest	src/work8/nm2/func_0025B8E8.cpp	unknown	no evidence				free		
+0025B8E0	8	honest	src/work8/nm2/fwd_0025B8E0.cpp	unknown	no evidence	src/game/sound/sound_commands.cpp albw::sound::SoundSystem::startTalk	startup_question_window,startup_question		layout		0025B8E8
+0025B8E8	20	honest	src/work8/nm2/func_0025B8E8.cpp	unknown	no evidence	src/game/sound/sound_commands.cpp albw::sound::SoundSystem::startTalk	startup_question_window,startup_question		free		
 0025B8FC	8	honest	src/work5/templater/gen/func_0025B8FC.cpp	unknown	no evidence				layout		0025B904
 0025B904	108	honest	src/work7/ds3/func_0025B904.cpp	unknown	no evidence				layout		
 0025B970	316	unmatched		unknown	no evidence	src/game/sound/sound_commands.cpp Ring106FC4::mayStart	startup_sound_commands				
@@ -7740,7 +7740,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002972A0	32	honest	src/work7/gpt25/func_002972A0.cpp	unknown	no evidence	src/game/sound/sound_commands.cpp SoundSystem::stopMusic	startup_sound_commands		free		
 002972C0	88	unmatched		unknown	no evidence						
 00297318	36	honest	src/work7/gpt25/best/func_00297318.cpp	unknown	no evidence				layout		
-0029733C	136	unmatched		unknown	no evidence						
+0029733C	136	unmatched		unknown	no evidence	src/game/sound/sound_commands.cpp albw::sound::MusicMachine2::lowerNode	startup_question_window,startup_question				
 002973C4	8	honest	src/work8/nm2/fwd/f_002973C4.cpp	unknown	no evidence	src/game/sound/music_machine2.cpp SoundSystem::runMusicCall	startup_sound_commands		layout		002973CC
 002973CC	28	honest	src/work8/opus_tiny/f2973CC.cpp	unknown	no evidence	src/game/sound/music_machine2.cpp MusicMachine2::runCall	startup_sound_commands		layout		
 002973E8	36	honest	src/work7/gpt17/func_002973E8.cpp	unknown	no evidence				layout		
@@ -8877,18 +8877,18 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002DF5D8	8	honest	src/work4/agent2/b5/func_001E536C.cpp	unknown	no evidence				free		
 002DF5E0	88	unmatched		unknown	no evidence						
 002DF638	4	honest	src/work4/agent1/func_001E2800.cpp	unknown	no evidence				free		
-002DF63C	60	honest	src/work7/ds3/func_002DF63C.cpp	unknown	no evidence				layout		
-002DF678	96	honest	src/work8/lead/matched_1020/002DF678_replace_pragma1126.c	unknown	no evidence				casts		
-002DF6D8	56	honest	src/work7/gpt17/func_002DF6D8.cpp	unknown	no evidence				layout		
-002DF710	128	honest	src/work8/lead/matched_1020/002DF710.cpp	unknown	no evidence				layout		
+002DF63C	60	honest	src/work7/ds3/func_002DF63C.cpp	unknown	no evidence	src/game/common/message_window.cpp albw::SystemMessage::showSaveIcon	startup_question_window,startup_question		layout		
+002DF678	96	honest	src/work8/lead/matched_1020/002DF678_replace_pragma1126.c	unknown	no evidence	src/game/common/message_window.cpp albw::SystemMessage::close	startup_question_window,startup_question		casts		
+002DF6D8	56	honest	src/work7/gpt17/func_002DF6D8.cpp	unknown	no evidence	src/game/common/message_window.cpp albw::SystemMessage::endSaveIcon	startup_question_window,startup_question		layout		
+002DF710	128	honest	src/work8/lead/matched_1020/002DF710.cpp	unknown	no evidence	src/game/common/message_window.h albw::SystemMessage::open(kAsk)	startup_question_window,startup_question		layout		
 002DF790	124	honest	src/work8/lead/matched_1020/002DF790.cpp	unknown	no evidence	src/game/common/message_window.cpp SystemMessage::createInstance	startup_message_window		layout		
-002DF80C	120	honest	src/work8/lead/matched_1020/002DF80C.cpp	unknown	no evidence				layout		
-002DF884	120	honest	src/work8/lead/matched_1020/002DF884.cpp	unknown	no evidence				layout		
+002DF80C	120	honest	src/work8/lead/matched_1020/002DF80C.cpp	unknown	no evidence	src/game/common/message_window.h albw::SystemMessage::change(kConfirm)	startup_question_window,startup_question		layout		
+002DF884	120	honest	src/work8/lead/matched_1020/002DF884.cpp	unknown	no evidence	src/game/common/message_window.h albw::SystemMessage::change(kFormatted)	startup_question_window,startup_question		layout		
 002DF8FC	80	honest	src/work7/gpt15/variants/0012E744/v0.cpp	unknown	no evidence	src/game/common/message_window.cpp albw::SystemMessage::deleteSingleton_	startup_scene_change		layout		
-002DF94C	120	honest	src/work8/lead/matched_1020/002DF94C.cpp	unknown	no evidence				layout		
-002DF9C4	120	honest	src/work8/lead/matched_1020/002DF9C4.cpp	unknown	no evidence				layout		
-002DFA3C	128	honest	src/work8/lead/matched_1020/002DFA3C.cpp	unknown	no evidence				layout		
-002DFABC	120	honest	src/work8/lead/matched_1020/002DFABC.cpp	unknown	no evidence				layout		
+002DF94C	120	honest	src/work8/lead/matched_1020/002DF94C.cpp	unknown	no evidence	src/game/common/message_window.h albw::SystemMessage::change(kAsk)	startup_question_window,startup_question		layout		
+002DF9C4	120	honest	src/work8/lead/matched_1020/002DF9C4.cpp	unknown	no evidence	src/game/common/message_window.h albw::SystemMessage::change(kFormatting)	startup_question_window,startup_question		layout		
+002DFA3C	128	honest	src/work8/lead/matched_1020/002DFA3C.cpp	unknown	no evidence	src/game/common/message_window.h albw::SystemMessage::open(kPreparing)	startup_question_window,startup_question		layout		
+002DFABC	120	honest	src/work8/lead/matched_1020/002DFABC.cpp	unknown	no evidence	src/game/common/message_window.h albw::SystemMessage::change(kPrepared)	startup_question_window,startup_question		layout		
 002DFB34	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_7		free		
 002DFB38	48	honest	src/work7/gpt17/func_002DFB38.cpp	game-ui	callers: all 15 callers are game-ui	src/game/common/file_select.cpp albw::FileSelectScreens::leaveFrame	file_way_scene,file_way_list,file_way_parts		layout		
 002DFB68	16	honest	src/work5/templater/gen/func_002DFB68.cpp	unknown	no evidence	src/game/common/file_select.cpp albw::FileSelectScreens::showLogo	title_scene		layout		
@@ -11087,24 +11087,24 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0037AE48	136	honest	src/work8/lead/matched_1020/0037AE48_replace_pragma1126.cpp	unknown	no evidence	src/game/common/scene_tasks.cpp albw::TaskFileFormatCheck::calcScene	startup_first_scene_start		layout		
 0037AED0	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_10		free		
 0037AED4	96	honest	src/work7/ds4/f_37AED4.cpp	unknown	no evidence	src/game/common/scene_tasks.cpp albw::TaskFileFormatCheck::enterScene	startup_first_scene_start		layout		
-0037AF34	96	honest	src/work8/lead/matched_1020/0037AF34_replace_weak2tmpl_1127.cpp	unknown	no evidence				layout		
-0037AF94	48	honest	src/work8/lead/matched_1020/0037AF94_replace_weak2tmpl_1127.cpp	unknown	no evidence				layout		
-0037AFC4	56	honest	src/work7/gpt18/func_0037AFC4.cpp	unknown	no evidence				layout		
+0037AF34	96	honest	src/work8/lead/matched_1020/0037AF34_replace_weak2tmpl_1127.cpp	unknown	no evidence	src/game/common/scene_tasks.cpp albw::TaskFileFormatCheck::executeConfirm	startup_question,startup_first_scene_start		layout		
+0037AF94	48	honest	src/work8/lead/matched_1020/0037AF94_replace_weak2tmpl_1127.cpp	unknown	no evidence	src/game/common/scene_tasks.cpp albw::TaskFileFormatCheck::executeDeleted	startup_question,startup_first_scene_start		layout		
+0037AFC4	56	honest	src/work7/gpt18/func_0037AFC4.cpp	unknown	no evidence	src/game/common/scene_tasks.cpp albw::TaskFileFormatCheck::enterAsk	startup_question,startup_first_scene_start		layout		
 0037AFFC	88	honest	src/work8/lead/matched_1020/0037AFFC_replace_weak2tmpl_1127.cpp	unknown	no evidence	src/game/common/scene_tasks.cpp albw::TaskFileFormatCheck::prepareScene	startup_first_scene_slots,startup_first_scene_whole		layout		
-0037B054	44	honest	src/work8/lead/matched_1020/0037B054_replace_weak2tmpl_1127.cpp	unknown	no evidence				layout		
+0037B054	44	honest	src/work8/lead/matched_1020/0037B054_replace_weak2tmpl_1127.cpp	unknown	no evidence	src/game/common/scene_tasks.cpp albw::TaskFileFormatCheck::executeDeleting	startup_question,startup_first_scene_start		layout		
 0037B080	44	honest	src/work8/lead/matched_1020/0037B080_replace_weak2tmpl_1127.cpp	unknown	no evidence	src/game/common/scene_tasks.cpp albw::TaskFileFormatCheck::enterWait	startup_first_scene_start		layout		
-0037B0AC	60	honest	src/work7/gpt18/func_0037B0AC.cpp	unknown	no evidence				layout		
-0037B0E8	60	honest	src/work7/gpt18/func_0037B0E8.cpp	unknown	no evidence				layout		
-0037B124	80	honest	src/work8/lead/matched_1020/0037B124_replace_weak2tmpl_1127.cpp	unknown	no evidence				layout		
-0037B174	76	honest	src/work8/lead/matched_1020/0037B174_replace_weak2tmpl_1127.cpp	unknown	no evidence				layout		
-0037B1C0	32	honest	src/work7/gpt18/func_0037B1C0.cpp	unknown	no evidence				layout		
-0037B1E0	16	honest	src/work8/audit_reloc/fix/src/0037B1E0.cpp	unknown	no evidence				layout		
+0037B0AC	60	honest	src/work7/gpt18/func_0037B0AC.cpp	unknown	no evidence	src/game/common/scene_tasks.cpp albw::TaskFileFormatCheck::executePrepared	startup_question,startup_first_scene_start		layout		
+0037B0E8	60	honest	src/work7/gpt18/func_0037B0E8.cpp	unknown	no evidence	src/game/common/scene_tasks.cpp albw::TaskFileFormatCheck::executeDeleteEnd	startup_question,startup_first_scene_start		layout		
+0037B124	80	honest	src/work8/lead/matched_1020/0037B124_replace_weak2tmpl_1127.cpp	unknown	no evidence	src/game/common/scene_tasks.cpp albw::TaskFileFormatCheck::executePreparing	startup_question,startup_first_scene_start		layout		
+0037B174	76	honest	src/work8/lead/matched_1020/0037B174_replace_weak2tmpl_1127.cpp	unknown	no evidence	src/game/common/scene_tasks.cpp albw::TaskFileFormatCheck::executeDeleteStart	startup_question,startup_first_scene_start		layout		
+0037B1C0	32	honest	src/work7/gpt18/func_0037B1C0.cpp	unknown	no evidence	src/game/common/scene_tasks.cpp albw::TaskFileFormatCheck::enterConfirm	startup_question,startup_first_scene_start		layout		
+0037B1E0	16	honest	src/work8/audit_reloc/fix/src/0037B1E0.cpp	unknown	no evidence	src/game/common/scene_tasks.cpp albw::TaskFileFormatCheck::enterDeleted	startup_question,startup_first_scene_start		layout		
 0037B1F0	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/game/common/scene_tasks.cpp albw::TaskFileFormatCheck::enterDeleting	startup_first_scene		free		
-0037B1F4	32	honest	src/work7/gpt18/func_0037B1F4.cpp	unknown	no evidence				layout		
-0037B214	16	honest	src/work8/audit_reloc/fix/src/0037B214.cpp	unknown	no evidence				layout		
-0037B224	16	honest	src/work8/audit_reloc/fix/src/0037B224.cpp	unknown	no evidence				layout		
-0037B234	32	honest	src/work7/gpt18/func_0037B234.cpp	unknown	no evidence				layout		
-0037B254	100	honest	src/work8/lead/matched_1020/0037B254_replace_weak2tmpl_1127.cpp	unknown	no evidence				layout		
+0037B1F4	32	honest	src/work7/gpt18/func_0037B1F4.cpp	unknown	no evidence	src/game/common/scene_tasks.cpp albw::TaskFileFormatCheck::enterPrepared	startup_question,startup_first_scene_start		layout		
+0037B214	16	honest	src/work8/audit_reloc/fix/src/0037B214.cpp	unknown	no evidence	src/game/common/scene_tasks.cpp albw::TaskFileFormatCheck::enterDeleteEnd	startup_question,startup_first_scene_start		layout		
+0037B224	16	honest	src/work8/audit_reloc/fix/src/0037B224.cpp	unknown	no evidence	src/game/common/scene_tasks.cpp albw::TaskFileFormatCheck::enterPreparing	startup_question,startup_first_scene_start		layout		
+0037B234	32	honest	src/work7/gpt18/func_0037B234.cpp	unknown	no evidence	src/game/common/scene_tasks.cpp albw::TaskFileFormatCheck::enterDeleteStart	startup_question,startup_first_scene_start		layout		
+0037B254	100	honest	src/work8/lead/matched_1020/0037B254_replace_weak2tmpl_1127.cpp	unknown	no evidence	src/game/common/scene_tasks.cpp albw::TaskFileFormatCheck::executeAsk	startup_question,startup_first_scene_start		layout		
 0037B2B8	88	no_source		unknown	no evidence	src/game/common/scene_tasks.cpp albw::TaskFileFormatCheck::executeWait	startup_first_scene_start				
 0037B310	1284	unmatched		unknown	no evidence	src/game/common/scene_tasks.cpp albw::TaskFileFormatCheck::TaskFileFormatCheck	startup_first_scene				
 0037B814	4	honest	src/work8/audit_reloc/fix/src/0037B814.cpp	unknown	no evidence	src/game/common/scene_tasks.h albw::TaskFileFormatCheck (its default destructor)	startup_scene_change		free		
@@ -14423,22 +14423,22 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00425364	36	honest	src/work7/gpt27/func_00425364_nw.cpp	game-ui	sandwich-wide: 16 unlabelled between 00424DD8 and 004258DC				layout		
 00425388	1364	unmatched		game-ui	sandwich-wide: 16 unlabelled between 00424DD8 and 004258DC						
 004258DC	120	honest	src/work7/ds5/func_pmf_3c.cpp	game-ui	vtable: 10 labelled in its table(s) agree	src/game/common/message_window.cpp albw::MessageButton::shown	startup_message_window,startup_calc_input		layout		
-00425954	72	honest	src/work8/lead/matched_1020/00425954.cpp	game-ui	sandwich: 2 unlabelled between 004258DC and 004259E4				layout		
-0042599C	72	honest	src/work7/ds5/fmp_42599c_nw.cpp	game-ui	sandwich: 2 unlabelled between 004258DC and 004259E4				layout		
+00425954	72	honest	src/work8/lead/matched_1020/00425954.cpp	game-ui	sandwich: 2 unlabelled between 004258DC and 004259E4	src/game/common/message_window.cpp albw::MessageButton::executeDecide	startup_question_window,startup_question		layout		
+0042599C	72	honest	src/work7/ds5/fmp_42599c_nw.cpp	game-ui	sandwich: 2 unlabelled between 004258DC and 004259E4	src/game/common/message_window.cpp albw::MessageButton::executeToIdle	startup_question_window,startup_question		layout		
 004259E4	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	vtable: 11 labelled in its table(s) agree	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_2		free		
 004259E8	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich: 12 unlabelled between 004259E4 and 00425CC8	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_2		free		
 004259EC	24	honest	src/work7/gpt19/func_004259EC.cpp	game-ui	sandwich: 12 unlabelled between 004259E4 and 00425CC8	src/game/common/message_window.cpp MessageButton::enterIdle	startup_message_window		layout		
-00425A04	48	honest	src/work7/gpt19/func_00425A04_nw.cpp	game-ui	sandwich: 12 unlabelled between 004259E4 and 00425CC8				layout		
-00425A34	240	honest	src/work8/lead/matched_1020/00425A34_replace_residue_1211.cpp	game-ui	sandwich: 12 unlabelled between 004259E4 and 00425CC8				layout		
-00425B24	36	honest	src/work7/gpt27/func_00425B24.cpp	game-ui	sandwich: 12 unlabelled between 004259E4 and 00425CC8				layout		
-00425B48	72	honest	src/work7/ds5/fmp_425b48_nw.cpp	game-ui	sandwich: 12 unlabelled between 004259E4 and 00425CC8				layout		
+00425A04	48	honest	src/work7/gpt19/func_00425A04_nw.cpp	game-ui	sandwich: 12 unlabelled between 004259E4 and 00425CC8	src/game/common/message_window.cpp albw::MessageButton::executeSelected	startup_question_window,startup_question		layout		
+00425A34	240	honest	src/work8/lead/matched_1020/00425A34_replace_residue_1211.cpp	game-ui	sandwich: 12 unlabelled between 004259E4 and 00425CC8	src/game/common/message_window.cpp albw::MessageButton::enterDecide	startup_question_window,startup_question		layout		
+00425B24	36	honest	src/work7/gpt27/func_00425B24.cpp	game-ui	sandwich: 12 unlabelled between 004259E4 and 00425CC8	src/game/common/message_window.cpp albw::MessageButton::enterToIdle	startup_question_window,startup_question		layout		
+00425B48	72	honest	src/work7/ds5/fmp_425b48_nw.cpp	game-ui	sandwich: 12 unlabelled between 004259E4 and 00425CC8	src/game/common/message_window.cpp albw::MessageButton::executeToSelected	startup_question_window,startup_question		layout		
 00425B90	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich: 12 unlabelled between 004259E4 and 00425CC8	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_2		free		
-00425B94	24	honest	src/work8/lead/matched_1020/00425B94_replace_donor_alias.cpp	game-ui	sandwich: 12 unlabelled between 004259E4 and 00425CC8				layout		
-00425BAC	32	honest	src/work8/lead/matched_1020/00425BAC_replace_donor_alias.cpp	game-ui	sandwich: 12 unlabelled between 004259E4 and 00425CC8				layout		
-00425BCC	32	honest	src/work7/gpt19/func_00425BCC.cpp	game-ui	sandwich: 12 unlabelled between 004259E4 and 00425CC8				layout		
-00425BEC	76	honest	src/work8/lead/matched_1020/00425BEC_replace_retype.cpp	game-ui	sandwich: 12 unlabelled between 004259E4 and 00425CC8				layout		
-00425C38	144	honest	src/work8/lead/matched_1020/00425C38.c	game-ui	sandwich: 12 unlabelled between 004259E4 and 00425CC8				layout		
-00425CC8	88	unmatched		game-ui	vtable: 12 labelled in its table(s) agree						
+00425B94	24	honest	src/work8/lead/matched_1020/00425B94_replace_donor_alias.cpp	game-ui	sandwich: 12 unlabelled between 004259E4 and 00425CC8	src/game/common/message_window.cpp albw::MessageButton::exitSelected	startup_question_window,startup_question		layout		
+00425BAC	32	honest	src/work8/lead/matched_1020/00425BAC_replace_donor_alias.cpp	game-ui	sandwich: 12 unlabelled between 004259E4 and 00425CC8	src/game/common/message_window.cpp albw::MessageButton::enterSelected	startup_question_window,startup_question		layout		
+00425BCC	32	honest	src/work7/gpt19/func_00425BCC.cpp	game-ui	sandwich: 12 unlabelled between 004259E4 and 00425CC8	src/game/common/message_window.cpp albw::MessageButton::enterToSelected	startup_question_window,startup_question		layout		
+00425BEC	76	honest	src/work8/lead/matched_1020/00425BEC_replace_retype.cpp	game-ui	sandwich: 12 unlabelled between 004259E4 and 00425CC8	src/game/common/message_window.cpp albw::MessageButton::reset	startup_question_window,startup_question		layout		
+00425C38	144	honest	src/work8/lead/matched_1020/00425C38.c	game-ui	sandwich: 12 unlabelled between 004259E4 and 00425CC8	src/game/common/message_window.cpp albw::MessageButton::setText	startup_question_window,startup_question		layout		
+00425CC8	88	unmatched		game-ui	vtable: 12 labelled in its table(s) agree	src/game/common/message_window.cpp albw::MessageButton::hide	startup_message_window,startup_question				
 00425D20	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich: 1 unlabelled between 00425CC8 and 00425D24	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_2		free		
 00425D24	1384	unmatched		game-ui	string: T_Btn_00 (1)	src/game/common/message_window.cpp MessageButton::MessageButton	startup_message_window				
 0042628C	8	honest	src/work7/gpt19/func_0042628C.cpp	unknown	no evidence				free		00426294
@@ -14464,11 +14464,11 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00427EC4	2480	unmatched		player	string: Link_Change (4)						
 00428874	48	honest	src/work7/gpt19/func_00428874.cpp	unknown	no evidence				layout		
 004288A4	12	honest	src/work5/templater/gen/func_004288A4.cpp	unknown	no evidence				layout		
-004288B0	60	honest	src/work8/lead/matched_1020/004288B0_replace_missing_1211.cpp	unknown	no evidence				layout		
-004288EC	64	unmatched		unknown	no evidence						
-0042892C	28	honest	src/work7/ds5/func_0042892C.cpp	unknown	no evidence				layout		
-00428948	32	honest	src/work7/ds5/func_00428948.cpp	unknown	no evidence				layout		
-00428968	12	honest	src/work5/templater/gen/func_00428968.cpp	unknown	no evidence				layout		
+004288B0	60	honest	src/work8/lead/matched_1020/004288B0_replace_missing_1211.cpp	unknown	no evidence	src/game/common/message_window.cpp albw::MessageWindow::startWriting (inlined)	startup_question_window,startup_question		layout		
+004288EC	64	unmatched		unknown	no evidence	src/game/common/message_window.cpp albw::MessageWindow::startWriting (inlined)	startup_question_window,startup_question				
+0042892C	28	honest	src/work7/ds5/func_0042892C.cpp	unknown	no evidence	src/game/common/message_window.cpp albw::MessageWindow::startWriting (inlined)	startup_question_window,startup_question		layout		
+00428948	32	honest	src/work7/ds5/func_00428948.cpp	unknown	no evidence	src/game/common/message_window.cpp albw::MessageWindow::startWriting (inlined)	startup_question_window,startup_question		layout		
+00428968	12	honest	src/work5/templater/gen/func_00428968.cpp	unknown	no evidence	src/game/common/message_window.cpp albw::MessageWindow::startWriting (inlined)	startup_question_window,startup_question		layout		
 00428974	88	honest	src/work8/lead/matched_1020/00428974_replace_pragma1126.c	unknown	no evidence				casts		
 004289CC	16	honest	src/work7/gpt19/func_004289CC.cpp	unknown	no evidence				free		004289DC
 004289DC	216	honest	src/work8/lead/matched_1020/004289DC.cpp	unknown	no evidence				layout		
@@ -14530,7 +14530,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00429F84	16	honest	src/work7/gpt19/func_00429F84.cpp	unknown	no evidence				free		
 00429F94	56	honest	src/work7/gpt27/func_00429F94.cpp	unknown	no evidence	src/game/common/float_leaves.cpp round_times_60	hand_round_times_60_429f94		free		
 00429FCC	152	honest	src/work8/lead/matched_1020/00429FCC_replace_pragma1126.c	game-ui	callers: all 2 callers are game-ui				casts		0042A064
-0042A064	192	unmatched		unknown	no evidence						
+0042A064	192	unmatched		unknown	no evidence	src/game/common/message_text.cpp albw::hasLargeText	startup_question_window,startup_question				
 0042A124	316	unmatched		unknown	no evidence						
 0042A260	1936	unmatched		unknown	no evidence						
 0042A9F0	808	unmatched		unknown	no evidence						
@@ -14822,14 +14822,14 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0044036C	28	honest	src/work7/ds5/func_0044036C.cpp	game-ui	sandwich: 11 unlabelled between 0043F768 and 00440388				free		
 00440388	124	unmatched		game-ui	vtable: 12 labelled in its table(s) agree						
 00440404	2068	unmatched		game-ui	string: L_HangonGauge_00 (4)						
-00440C18	48	honest	src/work7/gpt27/func_00440C18_nw.cpp	game-ui	sandwich: 1 unlabelled between 00440404 and 00440C48				layout		
-00440C48	120	honest	src/work7/ds5/func_pmf_90.cpp	game-ui	vtable: 88 labelled in its table(s) agree				layout		
-00440CC0	36	honest	src/work7/gpt19/func_00440CC0.cpp	game-ui	vtable: 57 labelled in its table(s) agree				layout		
-00440CE4	28	honest	src/work7/ds5/func_00440CE4_nw.cpp	game-ui	vtable: 27 labelled in its table(s) agree				free		
+00440C18	48	honest	src/work7/gpt27/func_00440C18_nw.cpp	game-ui	sandwich: 1 unlabelled between 00440404 and 00440C48	src/game/common/message_window.cpp albw::MessageWindowBase::executeReset	startup_question_window,startup_question		layout		
+00440C48	120	honest	src/work7/ds5/func_pmf_90.cpp	game-ui	vtable: 88 labelled in its table(s) agree	src/game/common/message_window.cpp albw::MessageWindowBase::shown	startup_question_window,startup_question		layout		
+00440CC0	36	honest	src/work7/gpt19/func_00440CC0.cpp	game-ui	vtable: 57 labelled in its table(s) agree	src/game/common/message_window.cpp albw::MessageWindowBase::startShown	startup_question_window,startup_question		layout		
+00440CE4	28	honest	src/work7/ds5/func_00440CE4_nw.cpp	game-ui	vtable: 27 labelled in its table(s) agree	src/game/common/message_window.cpp albw::MessageWindowBase::startIn	startup_question_window,startup_question		free		
 00440D00	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich: 3 unlabelled between 00440CE4 and 00440E38	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_2		free		
-00440D04	304	unmatched		game-ui	sandwich: 3 unlabelled between 00440CE4 and 00440E38						
+00440D04	304	unmatched		game-ui	sandwich: 3 unlabelled between 00440CE4 and 00440E38	src/game/common/message_window.cpp albw::MessageWindowBase::executeRunMsg	startup_question_window,startup_question				
 00440E34	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich: 3 unlabelled between 00440CE4 and 00440E38	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_2		free		
-00440E38	36	honest	src/work7/gpt19/func_00440E38.cpp	game-ui	vtable: 33 labelled in its table(s) agree				layout		
+00440E38	36	honest	src/work7/gpt19/func_00440E38.cpp	game-ui	vtable: 33 labelled in its table(s) agree	src/game/common/message_window.cpp albw::MessageWindowBase::startOut	startup_question_window,startup_question		layout		
 00440E5C	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich: 1 unlabelled between 00440E38 and 00440E60	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_2		free		
 00440E60	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	vtable: 6 labelled in its table(s) agree	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_2		free		
 00440E64	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich-wide: 20 unlabelled between 00440E60 and 00441290	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_2		free		
@@ -14837,25 +14837,25 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00440E6C	116	no_source		game-ui	sandwich-wide: 20 unlabelled between 00440E60 and 00441290						
 00440EE0	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich-wide: 20 unlabelled between 00440E60 and 00441290	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_2		free		
 00440EE4	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich-wide: 20 unlabelled between 00440E60 and 00441290	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_2		free		
-00440EE8	12	honest	src/work5/templater/gen/func_00440EE8.cpp	game-ui	sandwich-wide: 20 unlabelled between 00440E60 and 00441290				layout		
+00440EE8	12	honest	src/work5/templater/gen/func_00440EE8.cpp	game-ui	sandwich-wide: 20 unlabelled between 00440E60 and 00441290	src/game/common/message_window.cpp albw::MessageWindowBase::enterReset	startup_question_window,startup_question		layout		
 00440EF4	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich-wide: 20 unlabelled between 00440E60 and 00441290	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_2		free		
-00440EF8	8	honest	src/work8/lead/matched_1020/00440EF8.cpp	game-ui	sandwich-wide: 20 unlabelled between 00440E60 and 00441290				layout		00440F00
+00440EF8	8	honest	src/work8/lead/matched_1020/00440EF8.cpp	game-ui	sandwich-wide: 20 unlabelled between 00440E60 and 00441290	src/game/common/message_window.cpp albw::MessageWindowBase::clearAnswer	startup_question,startup_first_scene_start		layout		00440F00
 00440F00	20	honest	src/work7/gpt19/func_00440F00.cpp	game-ui	sandwich-wide: 20 unlabelled between 00440E60 and 00441290	src/work7/gpt19/func_00440F00.cpp (upstream source, built natively)	upstream_game_ui_2		free		
-00440F14	12	honest	src/work5/templater/gen/func_00440F14.cpp	game-ui	sandwich-wide: 20 unlabelled between 00440E60 and 00441290				layout		
-00440F20	20	honest	src/work7/gpt19/func_00440F20.cpp	game-ui	sandwich-wide: 20 unlabelled between 00440E60 and 00441290				free		
-00440F34	156	honest	src/work8/lead/matched_1020/00440F34_replace_pragma1126.c	game-ui	sandwich-wide: 20 unlabelled between 00440E60 and 00441290				casts		
-00440FD0	508	unmatched		game-ui	sandwich-wide: 20 unlabelled between 00440E60 and 00441290						
+00440F14	12	honest	src/work5/templater/gen/func_00440F14.cpp	game-ui	sandwich-wide: 20 unlabelled between 00440E60 and 00441290	src/game/common/message_window.cpp albw::MessageWindowBase::exitRunMsg	startup_question_window,startup_question		layout		
+00440F20	20	honest	src/work7/gpt19/func_00440F20.cpp	game-ui	sandwich-wide: 20 unlabelled between 00440E60 and 00441290	src/game/common/message_window.cpp albw::MessageWindowBase::enterEndMsg	startup_question_window,startup_question		free		
+00440F34	156	honest	src/work8/lead/matched_1020/00440F34_replace_pragma1126.c	game-ui	sandwich-wide: 20 unlabelled between 00440E60 and 00441290	src/game/common/message_window.cpp albw::MessageWindowBase::enterRunMsg	startup_question_window,startup_question		casts		
+00440FD0	508	unmatched		game-ui	sandwich-wide: 20 unlabelled between 00440E60 and 00441290	src/game/common/message_window.cpp albw::MessageWindowBase::executeWaitChoice	startup_question_window,startup_question				
 004411CC	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich-wide: 20 unlabelled between 00440E60 and 00441290	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_2		free		
-004411D0	36	honest	src/work7/gpt19/func_004411D0.cpp	game-ui	sandwich-wide: 20 unlabelled between 00440E60 and 00441290				layout		
-004411F4	32	honest	src/work7/ds5/func_004411F4.cpp	game-ui	sandwich-wide: 20 unlabelled between 00440E60 and 00441290				layout		
+004411D0	36	honest	src/work7/gpt19/func_004411D0.cpp	game-ui	sandwich-wide: 20 unlabelled between 00440E60 and 00441290	src/game/common/message_window.cpp albw::MessageWindowBase::enterWaitNext	startup_question_window,startup_question		layout		
+004411F4	32	honest	src/work7/ds5/func_004411F4.cpp	game-ui	sandwich-wide: 20 unlabelled between 00440E60 and 00441290	src/game/common/message_window.cpp albw::MessageWindowBase::enterWaitChoice	startup_question_window,startup_question		layout		
 00441214	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich-wide: 20 unlabelled between 00440E60 and 00441290	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_2		free		
 00441218	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich-wide: 20 unlabelled between 00440E60 and 00441290	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_2		free		
-0044121C	92	honest	src/work8/lead/matched_1020/0044121C_replace_arity2.cpp	game-ui	sandwich-wide: 20 unlabelled between 00440E60 and 00441290				layout		
-00441278	24	honest	src/work8/lead/matched_1020/00441278_replace_arity2.cpp	game-ui	sandwich-wide: 20 unlabelled between 00440E60 and 00441290				free		
+0044121C	92	honest	src/work8/lead/matched_1020/0044121C_replace_arity2.cpp	game-ui	sandwich-wide: 20 unlabelled between 00440E60 and 00441290	src/game/common/message_window.cpp albw::MessageWindowBase::changeMessage	startup_question_window,startup_question		layout		
+00441278	24	honest	src/work8/lead/matched_1020/00441278_replace_arity2.cpp	game-ui	sandwich-wide: 20 unlabelled between 00440E60 and 00441290	src/game/common/message_window.cpp albw::MessageWindowBase::setMessage	startup_question_window,startup_question		free		
 00441290	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	vtable: 24 labelled in its table(s) agree	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_2		free		
 00441294	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich: 1 unlabelled between 00441290 and 00441298	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_2		free		
-00441298	68	honest	src/work7/ds5/func_00441298.cpp	game-ui	vtable: 130 labelled in its table(s) agree				layout		004412DC
-004412DC	84	honest	src/work7/ds5/func_004412DC.cpp	game-ui	vtable: 66 labelled in its table(s) agree				layout		
+00441298	68	honest	src/work7/ds5/func_00441298.cpp	game-ui	vtable: 130 labelled in its table(s) agree	src/game/common/message_window.cpp albw::MessageWindow::hide	startup_question_window,startup_question		layout		004412DC
+004412DC	84	honest	src/work7/ds5/func_004412DC.cpp	game-ui	vtable: 66 labelled in its table(s) agree	src/game/common/message_window.cpp albw::MessageWindowBase::hide	startup_question_window,startup_question		layout		
 00441330	1508	unmatched		game-ui	sandwich: 2 unlabelled between 004412DC and 0044191C	src/game/common/message_window.cpp MessageWindowBase::MessageWindowBase	startup_message_window				
 00441914	8	honest	src/work8/lead/matched_1020/00441914.cpp	game-ui	sandwich: 2 unlabelled between 004412DC and 0044191C				layout		0044191C
 0044191C	24	honest	src/work7/gpt19/func_0044191C.cpp	game-ui	vtable: 13 labelled in its table(s) agree	src/game/common/object_0070b800.cpp albw::UiNode4B9A10::Disposer::~Disposer	startup_scene_change		layout		
@@ -15569,9 +15569,9 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00472E64	4	honest	src/work8/audit_reloc/fix/src/00472E64.cpp	game-ui	vtable: 12 labelled in its table(s) agree				free		
 00472E68	520	honest	src/work8/lead/matched_1020/00472E68_replace_scope1_1127.cpp	game-ui	string: T_SCTutorial_00 (1)				layout		
 00473070	216	unmatched		game-ui	sandwich: 1 unlabelled between 00472E68 and 00473148						
-00473148	800	unmatched		game-ui	vtable: 12 labelled in its table(s) agree						
-00473468	92	honest	src/work7/ds5/func_00473468.cpp	game-ui	vtable: 11 labelled in its table(s) agree				layout		
-004734C4	84	honest	src/work8/lead/matched_1020/004734C4_replace_tools4i_1127.cpp	game-ui	vtable: 3 labelled in its table(s) agree				layout		
+00473148	800	unmatched		game-ui	vtable: 12 labelled in its table(s) agree	src/game/common/message_window.cpp albw::SystemMessageWindow::shown	startup_question_window,startup_question				
+00473468	92	honest	src/work7/ds5/func_00473468.cpp	game-ui	vtable: 11 labelled in its table(s) agree	src/game/common/message_window.cpp albw::SystemMessageWindow::startIn	startup_question_window,startup_question		layout		
+004734C4	84	honest	src/work8/lead/matched_1020/004734C4_replace_tools4i_1127.cpp	game-ui	vtable: 3 labelled in its table(s) agree	src/game/common/message_window.cpp albw::SystemMessageWindow::showSaveIcon	startup_question_window,startup_question		layout		
 00473518	36	honest	src/work7/gpt19/func_00473518.cpp	game-ui	vtable: 4 labelled in its table(s) agree	src/work7/gpt19/func_00473518.cpp (upstream source, built natively)	upstream_game_ui_3		free		
 0047353C	488	unmatched		game-ui	string: P_SaveIconO_00 (2)	src/game/common/message_window.cpp SystemMessageWindow::SystemMessageWindow	startup_message_window				
 00473724	120	honest	src/work7/ds5/func_pmf_78.cpp	game-ui	vtable: 11 labelled in its table(s) agree				layout		
@@ -15930,32 +15930,32 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004873EC	16	honest	src/work7/gpt19/func_004873EC.cpp	game-ui	vtable: 12 labelled in its table(s) agree				free		
 004873FC	976	unmatched		game-ui	sandwich: 3 unlabelled between 004873EC and 00487828						
 004877CC	16	honest	src/work8/lead/matched_1020/004877CC_replace_arity2.cpp	game-ui	sandwich: 3 unlabelled between 004873EC and 00487828				free		
-004877DC	76	honest	src/work8/lead/matched_1020/004877DC.cpp	game-ui	sandwich: 3 unlabelled between 004873EC and 00487828				layout		
-00487828	208	unmatched		game-ui	vtable: 90 labelled in its table(s) agree						
-004878F8	56	honest	src/work7/gpt19/func_004878F8.cpp	game-ui	vtable: 87 labelled in its table(s) agree				layout		
-00487930	88	honest	src/work7/ds5/func_00487930.cpp	game-ui	vtable: 70 labelled in its table(s) agree				layout		
+004877DC	76	honest	src/work8/lead/matched_1020/004877DC.cpp	game-ui	sandwich: 3 unlabelled between 004873EC and 00487828	src/game/common/message_window.cpp albw::MessageWindow::executeBtnIn	startup_question_window,startup_question		layout		
+00487828	208	unmatched		game-ui	vtable: 90 labelled in its table(s) agree	src/game/common/message_window.cpp albw::MessageWindow::shown	startup_question_window,startup_question				
+004878F8	56	honest	src/work7/gpt19/func_004878F8.cpp	game-ui	vtable: 87 labelled in its table(s) agree	src/game/common/message_window.cpp albw::MessageWindow::startShown	startup_question_window,startup_question		layout		
+00487930	88	honest	src/work7/ds5/func_00487930.cpp	game-ui	vtable: 70 labelled in its table(s) agree	src/game/common/message_window.cpp albw::MessageWindow::startIn	startup_question_window,startup_question		layout		
 00487988	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich: 2 unlabelled between 00487930 and 00487A0C	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_3		free		
-0048798C	128	honest	src/work8/lead/matched_1020/0048798C.c	game-ui	sandwich: 2 unlabelled between 00487930 and 00487A0C				layout		
-00487A0C	104	honest	src/work8/lead/matched_1020/00487A0C_replace_pragma1126.c	game-ui	vtable: 119 labelled in its table(s) agree				casts		
-00487A74	20	honest	src/work8/lead/matched_1020/00487A74.cpp	game-ui	sandwich: 1 unlabelled between 00487A0C and 00487A88				layout		
-00487A88	116	honest	src/work7/ds5/func_00487A88.cpp	game-ui	vtable: 108 labelled in its table(s) agree				layout		
+0048798C	128	honest	src/work8/lead/matched_1020/0048798C.c	game-ui	sandwich: 2 unlabelled between 00487930 and 00487A0C	src/game/common/message_window.cpp albw::MessageWindow::executeBtnOut	startup_question_window,startup_question		layout		
+00487A0C	104	honest	src/work8/lead/matched_1020/00487A0C_replace_pragma1126.c	game-ui	vtable: 119 labelled in its table(s) agree	src/game/common/message_window.cpp albw::MessageWindow::outEnded	startup_question_window,startup_question		casts		
+00487A74	20	honest	src/work8/lead/matched_1020/00487A74.cpp	game-ui	sandwich: 1 unlabelled between 00487A0C and 00487A88	src/game/common/message_window.cpp albw::MessageWindow::startReset	startup_question_window,startup_question		layout		
+00487A88	116	honest	src/work7/ds5/func_00487A88.cpp	game-ui	vtable: 108 labelled in its table(s) agree	src/game/common/message_window.cpp albw::MessageWindow::startOut	startup_question_window,startup_question		layout		
 00487AFC	260	honest	src/work8/lead/matched_1020/00487AFC_replace_drafter_1211.cpp	game-ui	string: N_Window_00 (4)	src/game/common/message_window.cpp MessageWindow::placeText	startup_message_window		layout		
-00487C00	32	honest	src/work8/lead/matched_1020/00487C00.cpp	game-ui	sandwich-wide: 13 unlabelled between 00487AFC and 00487F34				layout		
+00487C00	32	honest	src/work8/lead/matched_1020/00487C00.cpp	game-ui	sandwich-wide: 13 unlabelled between 00487AFC and 00487F34	src/game/common/message_window.cpp albw::MessageWindow::executeBtnWait	startup_question_window,startup_question		layout		
 00487C20	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich-wide: 13 unlabelled between 00487AFC and 00487F34	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_3		free		
 00487C24	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich-wide: 13 unlabelled between 00487AFC and 00487F34	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_3		free		
-00487C28	60	honest	src/work8/opus_tp2/func_00487C28.cpp	game-ui	sandwich-wide: 13 unlabelled between 00487AFC and 00487F34				layout		
-00487C64	20	honest	src/work8/lead/matched_1020/00487C64.cpp	game-ui	sandwich-wide: 13 unlabelled between 00487AFC and 00487F34				layout		
-00487C78	348	unmatched		game-ui	sandwich-wide: 13 unlabelled between 00487AFC and 00487F34						
-00487DD4	160	honest	src/work8/lead/matched_1020/00487DD4.cpp	game-ui	sandwich-wide: 13 unlabelled between 00487AFC and 00487F34				layout		
-00487E74	60	unmatched		game-ui	sandwich-wide: 13 unlabelled between 00487AFC and 00487F34						
-00487EB0	40	honest	src/work7/gpt19/func_00487EB0.cpp	game-ui	sandwich-wide: 13 unlabelled between 00487AFC and 00487F34				layout		
+00487C28	60	honest	src/work8/opus_tp2/func_00487C28.cpp	game-ui	sandwich-wide: 13 unlabelled between 00487AFC and 00487F34	src/game/common/message_window.cpp albw::MessageWindow::playAction	startup_question_window,startup_question		layout		
+00487C64	20	honest	src/work8/lead/matched_1020/00487C64.cpp	game-ui	sandwich-wide: 13 unlabelled between 00487AFC and 00487F34	src/game/common/message_window.cpp albw::MessageWindow::startChoice	startup_question_window,startup_question		layout		
+00487C78	348	unmatched		game-ui	sandwich-wide: 13 unlabelled between 00487AFC and 00487F34	src/game/common/message_window.cpp albw::MessageWindow::enterBtnIn	startup_question_window,startup_question				
+00487DD4	160	honest	src/work8/lead/matched_1020/00487DD4.cpp	game-ui	sandwich-wide: 13 unlabelled between 00487AFC and 00487F34	src/game/common/message_window.cpp albw::MessageWindow::choiceMoved	startup_question_window,startup_question		layout		
+00487E74	60	unmatched		game-ui	sandwich-wide: 13 unlabelled between 00487AFC and 00487F34	src/game/common/message_window.cpp albw::MessageWindow::enterBranch	startup_question_window,startup_question				
+00487EB0	40	honest	src/work7/gpt19/func_00487EB0.cpp	game-ui	sandwich-wide: 13 unlabelled between 00487AFC and 00487F34	src/game/common/message_window.cpp albw::MessageWindow::enterBtnOut	startup_question_window,startup_question		layout		
 00487ED8	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich-wide: 13 unlabelled between 00487AFC and 00487F34	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_3		free		
 00487EDC	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich-wide: 13 unlabelled between 00487AFC and 00487F34	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_3		free		
-00487EE0	36	honest	src/work7/gpt27/func_00487EE0.cpp	game-ui	sandwich-wide: 13 unlabelled between 00487AFC and 00487F34				layout		
-00487F04	48	honest	src/work8/lead/matched_1020/00487F04_replace_w2_1126.cpp	game-ui	sandwich-wide: 13 unlabelled between 00487AFC and 00487F34				layout		
+00487EE0	36	honest	src/work7/gpt27/func_00487EE0.cpp	game-ui	sandwich-wide: 13 unlabelled between 00487AFC and 00487F34	src/game/common/message_window.cpp albw::MessageWindow::enterWriteMsg	startup_question_window,startup_question		layout		
+00487F04	48	honest	src/work8/lead/matched_1020/00487F04_replace_w2_1126.cpp	game-ui	sandwich-wide: 13 unlabelled between 00487AFC and 00487F34	src/game/common/message_window.cpp albw::MessageWindow::endWriting	startup_question_window,startup_question		layout		
 00487F34	444	unmatched		game-ui	string: T_Name_00 (1)						
 004880F0	140	unmatched		game-ui	sandwich: 3 unlabelled between 00487F34 and 00488234						
-0048817C	140	honest	src/work8/lead/matched_1020/0048817C_replace_w2_1126.cpp	game-ui	sandwich: 3 unlabelled between 00487F34 and 00488234				layout		
+0048817C	140	honest	src/work8/lead/matched_1020/0048817C_replace_w2_1126.cpp	game-ui	sandwich: 3 unlabelled between 00487F34 and 00488234	src/game/common/message_window.cpp albw::MessageWindow::startWriting	startup_question_window,startup_question		layout		
 00488208	44	honest	src/work7/gpt19/func_00488208.cpp	game-ui	sandwich: 3 unlabelled between 00487F34 and 00488234				layout		
 00488234	2192	unmatched		game-ui	string: L_ArrowIcon_00 (3)	src/game/common/message_window.cpp MessageWindow::MessageWindow	startup_message_window				
 00488AC4	8	honest	src/work8/lead/matched_1020/00488AC4.cpp	game-ui	sandwich: 1 unlabelled between 00488234 and 00488ACC				layout		00488ACC
@@ -16990,8 +16990,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004B9620	20	honest	src/work5/templater/gen/func_004B9620.cpp	game-ui	sandwich: 6 unlabelled between 004B9288 and 004B9634				layout		
 004B9634	24	honest	src/work8/lead/matched_1020/004B9634.cpp	game-ui	vtable: 11 labelled in its table(s) agree				free		004B964C
 004B964C	20	honest	src/work5/templater/gen/func_004B964C.cpp	game-ui	sandwich: 8 unlabelled between 004B9634 and 004B98C8				layout		
-004B9660	64	honest	src/work8/lead/matched_1020/004B9660_replace_spell_1128.c	game-ui	sandwich: 8 unlabelled between 004B9634 and 004B98C8				casts		
-004B96A0	80	honest	src/work7/ds6/func_004B96A0.cpp	game-ui	sandwich: 8 unlabelled between 004B9634 and 004B98C8				free		
+004B9660	64	honest	src/work8/lead/matched_1020/004B9660_replace_spell_1128.c	game-ui	sandwich: 8 unlabelled between 004B9634 and 004B98C8	src/game/common/layout_holder.cpp albw::UiNode4B9A10::addInput	startup_question_window,startup_question		casts		
+004B96A0	80	honest	src/work7/ds6/func_004B96A0.cpp	game-ui	sandwich: 8 unlabelled between 004B9634 and 004B98C8	src/game/common/layout_holder.cpp albw::UiNode4B9A10::removeInput	startup_question_window,startup_question		free		
 004B96F0	20	honest	src/work7/gpt20/func_004B96F0.cpp	game-ui	sandwich: 8 unlabelled between 004B9634 and 004B98C8				free		
 004B9704	68	unmatched		game-ui	sandwich: 8 unlabelled between 004B9634 and 004B98C8						
 004B9748	340	honest	src/work5/agent8/func_00201234.cpp	unknown	no evidence				layout		
@@ -17174,7 +17174,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004C403C	172	honest	src/work8/lead/matched_1020/004C403C_replace_diag_1128.c	unknown	no evidence				casts		
 004C40E8	40	honest	src/work7/gpt20/func_004C40E8.cpp	unknown	no evidence				layout		
 004C4110	264	unmatched		unknown	no evidence	src/game/app/save_data.cpp albw::SaveData::step	startup_save_open,startup_first_scene_start				
-004C4218	80	honest	src/work7/ds6/func_004C4218.cpp	unknown	no evidence				layout		
+004C4218	80	honest	src/work7/ds6/func_004C4218.cpp	unknown	no evidence	src/game/app/save_data.cpp albw::SaveData::askFormat	startup_question_window,startup_question		layout		
 004C4268	252	unmatched		unknown	no evidence	src/game/app/save_data.cpp albw::SaveData::SaveData	startup_save_data				
 004C4364	124	honest	src/work8/lead/matched_1020/004C4364_replace_flags_1128.c	unknown	no evidence				casts		
 004C43E0	412	unmatched		unknown	no evidence	src/game/common/actor_queue.cpp albw::Object00706E20::queueRecord	stage_entries				
@@ -17789,10 +17789,10 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004EC62C	52	honest	src/work7/gpt20/func_004EC62C.cpp	unknown	no evidence				layout		
 004EC660	12	honest	src/work5/templater/gen/func_004EC660.cpp	unknown	no evidence	src/work5/templater/gen/func_004EC660.cpp (upstream source, built natively)	upstream_unknown_14		free		
 004EC66C	36	honest	src/work7/gpt28/func_004EC66C.cpp	unknown	no evidence	src/game/sound/music_machine3_frames.cpp SoundSystem::playMusicNamed	startup_sound_commands		layout		
-004EC690	168	honest	src/work8/lead/matched_1020/004EC690_replace_pragma1126.c	game-ui	callers: all 3 callers are game-ui				casts		
+004EC690	168	honest	src/work8/lead/matched_1020/004EC690_replace_pragma1126.c	game-ui	callers: all 3 callers are game-ui	src/game/sound/sound_commands.cpp albw::sound::SoundSystem::talkStarted	startup_question_window,startup_question		casts		
 004EC738	76	honest	src/work7/ds6/func_004EC738.cpp	unknown	no evidence				layout		
 004EC784	356	unmatched		unknown	no evidence						
-004EC8E8	160	unmatched		game-ui	callers: all 2 callers are game-ui						
+004EC8E8	160	unmatched		game-ui	callers: all 2 callers are game-ui	src/game/sound/sound_commands.cpp albw::sound::SoundSystem::talkEnded	startup_question_window,startup_question				
 004EC988	108	honest	src/work8/sol1/004EC988.cpp	unknown	no evidence	src/game/sound/music_machine1_dungeons.cpp SoundSystem::startRecordNamed	startup_sound_commands		layout		
 004EC9F4	4	honest	src/work4/agent1/func_001E2800.cpp	unknown	no evidence				free		
 004EC9F8	40	honest	src/work7/gpt28/func_004EC9F8.cpp	unknown	no evidence	src/game/sead/task_scene.cpp sead::TaskRoot::slot58	startup_root_step,startup_main_loop		layout		
@@ -18814,7 +18814,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0052242C	420	honest	src/work7/ds7/chain5base.cpp	unknown	no evidence				layout		
 005225D0	340	honest	src/work7/ds7/chain4base.cpp	unknown	no evidence				layout		
 00522724	260	honest	src/work7/ds7/chain3base.cpp	unknown	no evidence				layout		
-00522828	124	honest	src/work8/lead/matched_1020/00522828.cpp	unknown	no evidence				layout		
+00522828	124	honest	src/work8/lead/matched_1020/00522828.cpp	unknown	no evidence	src/game/common/ui_input.cpp albw::Object70B850::touched	startup_question_window,startup_question		layout		
 005228A4	56	honest	src/work7/ds6/func_005228A4.cpp	unknown	no evidence	src/game/common/object_0070b850.cpp Object70B850::isTop	file_way_parts		layout		
 005228DC	124	honest	src/work8/lead/matched_1020/005228DC.cpp	unknown	no evidence				layout		
 00522958	84	honest	src/work8/lead/matched_1020/00522958.cpp	game-ui	callers: all 11 callers are game-ui				layout		
@@ -18882,7 +18882,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00524574	96	honest	src/work8/lead/matched_1020/00524574_replace_gnu_p5_rtti_rest.cpp	enemies	sandwich: 6 unlabelled between 0052456C and 00524890				layout		
 005245D4	260	honest	src/work7/ds7/chain3base.cpp	enemies	sandwich: 6 unlabelled between 0052456C and 00524890				layout		
 005246D8	48	honest	src/work7/gpt28/func_005246D8.cpp	enemies	sandwich: 6 unlabelled between 0052456C and 00524890	src/work7/gpt28/func_005246D8.cpp (upstream source, built natively)	upstream_enemies_7		free		
-00524708	112	honest	src/work8/lead/matched_1020/00524708.c	enemies	sandwich: 6 unlabelled between 0052456C and 00524890				layout		
+00524708	112	honest	src/work8/lead/matched_1020/00524708.c	enemies	sandwich: 6 unlabelled between 0052456C and 00524890	src/game/common/message_text.cpp albw::MessageText::shown	startup_question_window,startup_question		layout		
 00524778	96	honest	src/work8/lead/matched_1020/00524778_replace_weak2tmpl_1127.cpp	enemies	sandwich: 6 unlabelled between 0052456C and 00524890				layout		
 005247D8	184	honest	src/work8/lead/matched_1020/005247D8_replace_weak2tmpl_1127.cpp	enemies	sandwich: 6 unlabelled between 0052456C and 00524890				layout		
 00524890	8	honest	src/work4/agent5/b6/func_001E6948.cpp	enemies	vtable: 6 labelled in its table(s) agree	src/work4/agent5/b6/func_001E6948.cpp (upstream source, built natively)	upstream_enemies_7		free		
@@ -19648,9 +19648,9 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0054722C	112	honest	src/work8/sol1/0054722C.cpp	unknown	no evidence	src/game/sound/sound_commands.cpp Pool107AF8::anyIsSound	startup_sound_commands		casts		
 0054729C	48	honest	src/work7/gpt29/func_0054729C.cpp	unknown	no evidence				layout		
 005472CC	260	honest	src/work7/ds7/chain3base.cpp	unknown	no evidence				layout		
-005473D0	16	honest	src/work5/templater/gen/func_005473D0.cpp	unknown	no evidence				layout		
-005473E0	24	honest	src/work5/templater/gen/func_005473E0.cpp	unknown	no evidence				layout		
-005473F8	12	honest	src/work5/templater/gen/func_005473F8.cpp	unknown	no evidence				layout		
+005473D0	16	honest	src/work5/templater/gen/func_005473D0.cpp	unknown	no evidence	src/game/common/message_window.h albw::SystemMessageWindow::saveIconOn	startup_question,startup_first_scene_start		layout		
+005473E0	24	honest	src/work5/templater/gen/func_005473E0.cpp	unknown	no evidence	src/game/common/message_window.h albw::MessageWindowBase::ended	startup_question,startup_first_scene_start		layout		
+005473F8	12	honest	src/work5/templater/gen/func_005473F8.cpp	unknown	no evidence	src/game/common/message_window.h albw::MessageWindowBase::answer	startup_question,startup_first_scene_start		layout		
 00547404	44	honest	src/work7/gpt21/func_00547404.cpp	unknown	no evidence				layout		
 00547430	12	honest	src/work5/templater/gen/func_00547430.cpp	unknown	no evidence	src/game/common/file_select.h FileSelectScreens::chosenFile	file_way_scene,file_way_parts		layout		
 0054743C	24	honest	src/work5/templater/gen/func_0054743C.cpp	unknown	no evidence	src/game/common/file_select.cpp albw::FileSelectScreens::logoShown	title_scene		layout		
@@ -20803,7 +20803,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0057014C	20	honest	src/work5/templater/gen/func_0057014C.cpp	unknown	no evidence	src/work5/templater/gen/func_0057014C.cpp (upstream source, built natively)	upstream_unknown_17		free		
 00570160	124	honest	src/work8/opus_tp3b/func_00570160.cpp	unknown	no evidence				layout		
 005701DC	196	unmatched		unknown	no evidence						
-005702A0	28	honest	src/work7/gpt21/func_005702A0.cpp	unknown	no evidence				layout		
+005702A0	28	honest	src/work7/gpt21/func_005702A0.cpp	unknown	no evidence	src/game/common/message_window.h albw::MessageText::choice	startup_question_window,startup_question		layout		
 005702BC	32	honest	src/work7/gpt29/func_005702BC.cpp	unknown	no evidence				layout		
 005702DC	32	honest	src/work7/gpt29/func_005702DC.cpp	unknown	no evidence				layout		
 005702FC	12	honest	src/work5/templater/gen/func_005702FC.cpp	unknown	no evidence				free		
@@ -20861,15 +20861,15 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00573A00	56	honest	src/work7/gpt21/func_00573A00.cpp	unknown	no evidence				layout		
 00573A38	24	honest	src/work7/gpt21/func_00573A38.cpp	unknown	no evidence				layout		
 00573A50	420	honest	src/work7/ds7/chain5base.cpp	unknown	no evidence				layout		
-00573BF4	8	honest	src/work4/agent2/b5/func_001E536C.cpp	unknown	no evidence				free		
+00573BF4	8	honest	src/work4/agent2/b5/func_001E536C.cpp	unknown	no evidence	src/game/common/message_window.h albw::MessageWindowBase::resetEnded	startup_question_window,startup_question		free		
 00573BFC	8	honest	src/work4/agent5/b6/func_001E6948.cpp	unknown	no evidence	src/work4/agent5/b6/func_001E6948.cpp (upstream source, built natively)	upstream_unknown_17		free		
 00573C04	8	honest	src/work4/agent5/b6/func_001E6948.cpp	unknown	no evidence	src/work4/agent5/b6/func_001E6948.cpp (upstream source, built natively)	upstream_unknown_17		free		
-00573C0C	8	honest	src/work4/agent2/b5/func_001E536C.cpp	unknown	no evidence				free		
+00573C0C	8	honest	src/work4/agent2/b5/func_001E536C.cpp	unknown	no evidence	src/game/common/message_window.h albw::MessageWindowBase::choosing	startup_question_window,startup_question		free		
 00573C14	8	honest	src/work4/agent5/b6/func_001E6948.cpp	unknown	no evidence	src/work4/agent5/b6/func_001E6948.cpp (upstream source, built natively)	upstream_unknown_17		free		
-00573C1C	8	honest	src/work4/agent2/b5/func_001E536C.cpp	unknown	no evidence				free		
-00573C24	48	honest	src/work7/gpt21/func_00573C24.cpp	unknown	no evidence				layout		
-00573C54	8	honest	src/work4/agent2/b5/func_001E536C.cpp	unknown	no evidence				free		
-00573C5C	48	honest	src/work7/gpt29/func_00573C5C.cpp	unknown	no evidence				layout		
+00573C1C	8	honest	src/work4/agent2/b5/func_001E536C.cpp	unknown	no evidence	src/game/common/message_window.h albw::MessageWindowBase::chosen	startup_question_window,startup_question		free		
+00573C24	48	honest	src/work7/gpt21/func_00573C24.cpp	unknown	no evidence	src/game/common/message_window.cpp albw::MessageWindowBase::downPressed	startup_question_window,startup_question		layout		
+00573C54	8	honest	src/work4/agent2/b5/func_001E536C.cpp	unknown	no evidence	src/game/common/message_window.h albw::MessageWindowBase::choiceReady	startup_question_window,startup_question		free		
+00573C5C	48	honest	src/work7/gpt29/func_00573C5C.cpp	unknown	no evidence	src/game/common/message_window.cpp albw::MessageWindowBase::upPressed	startup_question_window,startup_question		layout		
 00573C8C	420	honest	src/work7/ds7/chain5base.cpp	unknown	no evidence				layout		
 00573E30	260	honest	src/work7/ds7/chain3base.cpp	unknown	no evidence				layout		
 00573F34	420	honest	src/work7/ds7/chain5base.cpp	unknown	no evidence				layout		
@@ -20991,10 +20991,10 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0057C940	96	honest	src/work8/lead/matched_1020/0057C940_replace_gnu_p4_004B9748.cpp	unknown	no evidence	src/game/common/layout_holder.h albw::UiNode6F4070 (C++'s own type information)			layout		
 0057C9A0	420	honest	src/work7/ds7/chain5base.cpp	unknown	no evidence				layout		
 0057CB44	16	honest	src/work7/gpt21/func_0057CB44.cpp	unknown	no evidence	src/work7/gpt21/func_0057CB44.cpp (upstream source, built natively)	upstream_unknown_17		free		
-0057CB54	60	honest	src/work7/ds7/probe_batch7.cpp	unknown	no evidence				layout		
-0057CB90	16	honest	src/work5/templater/gen/func_0057CB90.cpp	unknown	no evidence				layout		
-0057CBA0	40	honest	src/work7/gpt29/func_0057CBA0.cpp	unknown	no evidence				layout		
-0057CBC8	40	honest	src/work7/gpt29/func_0057CBC8.cpp	unknown	no evidence				layout		
+0057CB54	60	honest	src/work7/ds7/probe_batch7.cpp	unknown	no evidence	src/game/common/message_window.cpp albw::MessageWindow::hurried	startup_question_window,startup_question		layout		
+0057CB90	16	honest	src/work5/templater/gen/func_0057CB90.cpp	unknown	no evidence	src/game/common/message_window.h albw::MessageWindowBase::hasButtons	startup_question_window,startup_question		layout		
+0057CBA0	40	honest	src/work7/gpt29/func_0057CBA0.cpp	unknown	no evidence	src/game/common/message_window.cpp albw::MessageWindow::choosing	startup_question_window,startup_question		layout		
+0057CBC8	40	honest	src/work7/gpt29/func_0057CBC8.cpp	unknown	no evidence	src/game/common/message_window.cpp albw::MessageWindow::chosen	startup_question_window,startup_question		layout		
 0057CBF0	24	honest	src/work7/gpt21/func_0057CBF0.cpp	unknown	no evidence	src/work7/gpt21/func_0057CBF0.cpp (upstream source, built natively)	upstream_unknown_17		free		
 0057CC08	184	honest	src/work8/lead/matched_1020/0057CC08_replace_gnu_p4_004B9748.cpp	unknown	no evidence				layout		
 0057CCC0	420	honest	src/work7/ds7/chain5base.cpp	unknown	no evidence				layout		
@@ -25239,7 +25239,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0066F030	324	honest	src/work8/opus_fam/a1/006563C8.cpp	game-ui	callers: all 3 callers are game-ui				layout		
 0066F174	324	honest	src/work8/lead/matched_1020/0066F174_replace_weak2tmpl_1127.cpp	game-ui	callers: all 3 callers are game-ui				layout		
 0066F2B8	324	honest	src/work8/lead/matched_1020/0066F2B8_replace_weak2tmpl_1127.cpp	game-ui	callers: all 5 callers are game-ui				layout		
-0066F3FC	324	honest	src/work8/opus_fam/a1/006563C8.cpp	game-ui	callers: all 8 callers are game-ui				layout		
+0066F3FC	324	honest	src/work8/opus_fam/a1/006563C8.cpp	game-ui	callers: all 8 callers are game-ui	src/game/common/state_mgr.h albw::StateMgr::changeState (the window's)	startup_message_window,startup_question		layout		
 0066F540	324	honest	src/work8/opus_fam/a1/006563C8.cpp	unknown	no evidence				layout		
 0066F684	324	honest	src/work8/opus_fam/a1/006563C8.cpp	unknown	no evidence				layout		
 0066F7C8	324	honest	src/work8/opus_fam/a1/006563C8.cpp	unknown	no evidence				layout		

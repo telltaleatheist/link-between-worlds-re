@@ -3859,7 +3859,7 @@ def first_scene_start(c):
     entered, and its frames with the save data's step and Save at work behind them, until the next scene is asked for,
     with a good save, none, an archive not formatted or not the game's own, and each file damaged. The files, the save
     data and the task are compared after each frame. The Wait state's enter and frame by hand: the save's status, the
-    frames left, the four buttons; and a wrapper let go of. startup_first_scene_whole has the scene the game makes."""
+    frames left, the four buttons; the other states with no messages there; and a wrapper let go of. startup_first_scene_whole has the scene the game makes."""
     W, N = WHOLE_START, FIRST_START_BASE
     q = lambda ops: ['rzq ' + o if o.startswith('b') else o for o in ops]
     R = ['bsput 9b8 0 0 0 0 0 0 0 0 0 0 0 0 0', 'bsleep 100000']
@@ -3871,14 +3871,22 @@ def first_scene_start(c):
         [MADE + [d] for d in ('bfs i ' + _NF, 'bfinfo 3 1 1', 'bfpoke %s 10 ff' % _COMMON, 'bfpoke %s 100 ff' % _S0,
                               'bfpoke %s 100 ff' % _S1, 'bfpoke %s f00 ff' % _S2, 'bfs p ' + _NF, 'bftrunc %s 1000' % _S1)])]
     # Wait entered and its frame: the save's status, the frames left, the four buttons
-    C += [(NORMAL, N + ['rzput 9c0 %x' % n, 'rzto 0'], stop) for n, stop in ((0, None), (1, None), (2, 'notported@37b224'))]
-    C += [(NORMAL, N + [o for h in ('1a', '19', '13', 'b', '1b') for o in ('rzput hold ' + h, 'rzexec 0')], 'notported@37afc4'),
-          (NORMAL, N + ['rzput hold ffffffff', 'rzput tbc 1', 'rzexec 0'], 'notported@37afc4'),
+    C += [(NORMAL, N + ['rzput 9c0 %x' % n, 'rzto 0'], stop) for n, stop in ((0, None), (1, None))]
+    C += [(NORMAL, N + [o for h in ('1a', '19', '13', 'b', '1b') for o in ('rzput hold ' + h, 'rzexec 0')], 'fault@440ef8'),
+          (NORMAL, N + ['rzput hold ffffffff', 'rzput tbc 1', 'rzexec 0'], 'fault@440ef8'),
           (NORMAL, N + ['rzput hold ffffffff', 'rzput tbc 0', 'rzexec 0'], None), (NORMAL, N + ['rzput tbc ffff', 'rzexec 0'], None)]
     C.append((NORMAL, N + ['rzput e22 1', 'rznext'], None))
     C.append((NORMAL, N + ['rzput 9c0 0', 'rzto 0', 'rzput tbc 5', 'rzput td0 1', 'rzslot 58', 'rzslot 58'], None))
     C.append((NORMAL, N + q(MADE + ['rzto 0', 'rzslot 30', 'rzput s16 1', 'rzput e20 0', 'rzslot 30', 'rzslot 58', 'rzput hold 1b',
-                                    'rzslot 58']), 'notported@37afc4'))
+                                    'rzslot 58']), 'fault@440ef8'))
+    # each other state entered and its frame, with no holder of the messages' window: the original reads through null
+    C += [(NORMAL, N + ['rwinit', 'rzput 9c0 2', 'rzto 0'], 'fault@2dfa8c')]
+    C += [(NORMAL, N + ['rwinit', 'rzto %x' % s], stop) for s, stop in (
+        (1, 'fault@2dfa8c'), (2, 'fault@2dfb0c'), (3, 'fault@440ef8'), (4, 'fault@440ef8'), (5, 'fault@440ef8'), (6, None),
+        (7, 'fault@2df6e0'), (8, 'fault@2df8d4'))]
+    C += [(NORMAL, N + ['rzput 9c0 0', 'rzexec %x' % s], stop) for s, stop in (
+        (1, 'fault@2df644'), (2, 'fault@5473e0'), (3, 'fault@5473e0'), (4, 'fault@5473e0'), (5, 'fault@2df644'), (6, 'fault@2df6e0'),
+        (7, 'fault@5473d0'), (8, 'fault@5473e0'))]
     # changes of state made up: an exit handler, no enter handler, both; with a logger set, to a state with a name and
     # to one past the nine
     C.append((NORMAL, N + ['rzput 9c0 0', 'rzto 1 0 x', 'rzto 2 3 n', 'rzto 0 1 xn', 'rzto 8 0 x'], None))

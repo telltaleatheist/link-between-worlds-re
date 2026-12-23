@@ -698,7 +698,7 @@ it sets the engine's +0x25 to 1 and the +0x16 of the singleton at `0x00712588`.
 | cState_Deleted | `0x0037B1E0` | `0x0037AF94` |
 | cState_DeleteEnd | `0x0037B214` | `0x0037B0E8` |
 
-None has an exit. Deleting's enter does nothing. Wait's two are ported; the others are not, and each stops the program.
+None has an exit. Deleting's enter does nothing. docs/first-scene.md, "The questions", has what the others do.
 
 What the task does, through its base:
 
@@ -744,8 +744,7 @@ made by `0x004B9930` and hidden. The windows are three classes, each built on th
 - The text's pane hangs under one of the window's three places, N_PosT_00, N_PosC_00 or N_PosB_00 (`0x00487AFC`).
 - The text boxes made with the window's layout keep no draw commands until the whole window is made (`0x0070B878`).
 
-Showing it, its message, its buttons' choices and its closing are not ported (docs/first-scene.md, pieces 3 and 4): each
-slot and state handler stops at its own address. `startup_message_window` compares every block of the window, for each of
+Showing it, its message, its buttons' choices and its closing: docs/first-scene.md, "The questions". `startup_message_window` compares every block of the window, for each of
 the ten kinds and the system's.
 
 What the states do, and what the game checks, asks and deletes in a save here: docs/first-scene.md.

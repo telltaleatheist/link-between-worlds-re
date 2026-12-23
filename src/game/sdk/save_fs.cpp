@@ -13,6 +13,7 @@ public:
     uint32_t mount(const char*) override { noLibrary(0x003C7BAC, "save file system"); }
     uint32_t format(uint32_t, uint32_t, bool) override { noLibrary(0x003C7C84, "save file system"); }
     uint32_t describe(uint32_t*, uint32_t*, bool*) override { noLibrary(0x003C7DEC, "save file system"); }
+    void unmount(const char*) override { noLibrary(0x00102130, "save file system"); }
     uint32_t commit(const char*) override { noLibrary(0x003C7C28, "save file system"); }
     uint32_t openStream(FsFile*, const char*, bool) override { noLibrary(0x003C7D28, "save file system"); }
     uint32_t openFile(uint32_t*, const char16_t*, uint32_t) override { noLibrary(0x003C8874, "save file system"); }

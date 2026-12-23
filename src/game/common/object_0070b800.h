@@ -259,6 +259,8 @@ struct UiNode4B9A10 : UiNode1B6E04 {
     void addChild(UiNode* node);
     // 0x004B9528: `node` out of both lists again, whether or not it was in them; its input object out only when it is linked.
     void removeChild(UiNode* node);
+    void addInput(UiInput* i);      // 0x004B9660: put in the list of inputs, sorted by level
+    void removeInput(UiInput* i);   // 0x004B96A0: taken out of it; nothing when it is in none
     // slot +0x48: run in place of the menus' own input when flag 0x80 is clear (not ported)
     virtual void slot48();   // 0x004B9704
 

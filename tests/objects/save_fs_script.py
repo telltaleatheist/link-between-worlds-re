@@ -1,8 +1,9 @@
-"""A save archive of the tests' own, answering the thirteen nn::fs calls the Save thread makes (src/game/sdk/save_fs.h)
+"""A save archive of the tests' own, answering the nn::fs calls the saves make (src/game/sdk/save_fs.h)
 on the original's side; tests/objects/save_fs_script.h answers ours the same way. Each call is logged with its
 arguments, so the order and the arguments are compared:
 
   fm:<name>               the mount (0x003C7BAC)
+  fu:<name>               the archive let go of (0x00102130)
   ff:<files>,<dirs>,<dup> the format (0x003C7C84)
   fi:                     the archive's description (0x003C7DEC): 'bfinfo''s files, directories and duplicate data
   fc:<name>               the commit (0x003C7C28)
@@ -38,7 +39,7 @@ A result queued for 'b' is or'd into the next handle an open gives: 1 makes it o
 import binascii
 import struct
 
-FS = {0x003C7BAC: 'm', 0x003C7C84: 'f', 0x003C7C28: 'c', 0x003C7DEC: 'i', 0x003C7D28: 'o', 0x003C8874: 'p', 0x003C89CC: 'n',
+FS = {0x003C7BAC: 'm', 0x00102130: 'u', 0x003C7C84: 'f', 0x003C7C28: 'c', 0x003C7DEC: 'i', 0x003C7D28: 'o', 0x003C8874: 'p', 0x003C89CC: 'n',
       0x003C8A48: 'd', 0x003C9C94: 'r', 0x003C9DCC: 'w', 0x003C9D1C: 's', 0x003C8BA4: 'l', 0x003C8BD8: 'x',
       0x003C9BCC: 'y'}
 CEC = {0x003CE8AC: 'cs', 0x003CE91C: 'cr', 0x003CFBC0: 'co', 0x003D0710: 'cd', 0x003CFDAC: 'cc', 0x003CEC70: 'ce'}
@@ -187,6 +188,9 @@ class ScriptFs:
             elif tag == 'x':
                 o.calls.append('fx:%x' % r[0])
                 self.open.pop(r[0] & ~1, None)
+                return o.ret(0)
+            elif tag == 'u':
+                o.calls.append('fu:' + o.cstr(r[0]))
                 return o.ret(0)
             elif tag == 'y':
                 o.calls.append('fy:')

@@ -605,6 +605,20 @@ int byRank(const sead::ListNode* a, const sead::ListNode* b) {   // 0x0060B5D4
 
 }  // namespace
 
+// 0x004B9660
+void UiNode4B9A10::addInput(UiInput* i) {
+    m58.pushBack(&i->link);
+    m58.sort(byLevel);
+}
+
+// 0x004B96A0
+void UiNode4B9A10::removeInput(UiInput* i) {
+    if (!i->link.next && !i->link.prev)
+        return;
+    m58.erase(&i->link);
+    m58.sort(byLevel);
+}
+
 // 0x004B948C. FIX (A): with no node, the original writes its +0x10 through null.
 void UiNode4B9A10::addChild(UiNode* node) {
     if (!node)
@@ -614,8 +628,7 @@ void UiNode4B9A10::addChild(UiNode* node) {
     if (UiInput* const i = node->input) {
         if (i->level < 0)
             i->level = int8_t(m58.count);
-        m58.pushBack(&i->link);
-        m58.sort(byLevel);
+        addInput(i);
     }
     m48.sort(byRank);
 }
@@ -626,11 +639,8 @@ void UiNode4B9A10::removeChild(UiNode* node) {
         originalFaults(0x004B9534, "a node that was never made taken from under another");
     node->m10 = nullptr;
     m48.erase(&node->link);
-    UiInput* const i = node->input;
-    if (i && (i->link.next || i->link.prev)) {
-        m58.erase(&i->link);
-        m58.sort(byLevel);
-    }
+    if (node->input)
+        removeInput(node->input);
     m48.sort(byRank);
 }
 

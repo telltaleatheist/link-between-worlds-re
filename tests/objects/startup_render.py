@@ -241,6 +241,7 @@ import startup_effect_draw
 import startup_fade  # noqa: E402
 import startup_layout_anim  # noqa: E402
 import startup_first  # noqa: E402
+import startup_window  # noqa: E402
 import startup_root_step
 import startup_title  # noqa: E402
 import startup_scene
@@ -251,7 +252,7 @@ OPS = ('rtask', 'rprep', 'rpwire', 'rinst', 'r70a', 'rfaders', 'rfmk', 'rscene',
        'rlword', 'rlbyte', 'rlname', 'rlredo', 'rlstate', 'rlblend', 'rlyo', 'rlyt', 'rarc', 'rshb', 'rlytn', 'rtex', 'rtmax', 'rtlong', 'rcmp', 'rmpage', 'rsapp', 'rtred', 'rattach', 'rregf', 'rcre', 'rlay', 'rfmsg', 'rntext', 'rlabel', 'ruinfo', 'rfit', 'rreuse', 'rdefer', 'rcolor', 'rring', 'rkern', 'rtabl', 'rwrite', 'rfarc', 'rldraw', 'rldrawg', 'rldrawer', 'rtdraw', 'rtbox', 'rtmat', 'rpad', 'rplace', 'rldframe', 'rlwmat', 'rpat', 'rfree',
        'rbot', 'rvpf', 'rvp0', 'rstart', 'rsclr', 'rdpj',
        'rtop', 'rfont', 'rpause', 'r850', 'r898', 'rpage', 'rshow', 'rff', 'rgui', 'rlhold', 'rtypes',
-       'rbuf', 'rmsg', 'rpset', 'rtset', 'rproj', 'rcol', 'rflow', 'rtxt', 'rtree', 'rput') + startup_calc.OPS + startup_calc_draw.OPS + startup_calc_input.OPS + startup_effect_draw.OPS + startup_fade.OPS + startup_layout_anim.OPS + startup_first.OPS + startup_root_step.OPS + startup_title.OPS
+       'rbuf', 'rmsg', 'rpset', 'rtset', 'rproj', 'rcol', 'rflow', 'rtxt', 'rtree', 'rput') + startup_calc.OPS + startup_calc_draw.OPS + startup_calc_input.OPS + startup_effect_draw.OPS + startup_fade.OPS + startup_layout_anim.OPS + startup_first.OPS + startup_root_step.OPS + startup_title.OPS + startup_window.OPS
 # 'rtdraw': its parameters, a caller's list and two colors, on the original's side
 PARAMS = arm_original.HEAP + 0x900
 _F32 = lambda v: struct.unpack('<f', struct.pack('<f', v))[0]
@@ -467,6 +468,7 @@ class RenderOps:
         self.input = startup_calc_input.InputOps(self)
         self.effect_draw = startup_effect_draw.EffectDrawOps(self)
         self.first = startup_first.FirstOps(self)
+        self.window = startup_window.WindowOps(self)
         self.title = startup_title.TitleOps(self)
         self.root_step = startup_root_step.RootStepOps(self)
         self.reset()
@@ -2485,6 +2487,8 @@ class RenderOps:
             return self.fade.op(kind, words), [], False
         if kind in startup_first.OPS:
             return self.first.op(kind, words)
+        if kind in startup_window.OPS:
+            return self.window.op(kind, words), [], False
         if kind in startup_title.OPS:
             return self.title.op(words)
         if kind in startup_root_step.OPS:

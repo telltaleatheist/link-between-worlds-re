@@ -584,6 +584,59 @@ void MusicMachine2::raiseNode() {
     nodes.at(1)->set(1.0f, frames);
 }
 
+// 0x0029733C. With fewer than two nodes the original sets a ramp through null.
+void MusicMachine2::lowerNode() {
+    if (!anyUnheld())
+        return;
+    for (sead::ListNode* n = lists[0].startEnd.next; n != &lists[0].startEnd; n = n->next)
+        if (machineOf(n)->m64[8] != 0)   // +0x6C
+            return;
+    if (uint32_t(nodes.ptrNum) <= 1)
+        originalFaults(0x0010C7F8, "no second node");
+    nodes.at(1)->set(0.4f, 15);
+}
+
+// 0x004EC690
+void SoundSystem::talkStarted(SoundSystem* s, int32_t always, uint16_t kind) {
+    if (!s)
+        originalFaults(0x004EC69C, "no sound system");
+    if (!s->machine2)
+        originalFaults(0x0054030C, "no second music machine");
+    s->machine2->lowerNode();
+    s->m76 = kind;
+    if (s->m74 != 0 && (s->m74 == 1 || always != 0))
+        Ring106FC4::startByName(s->ring40, sead::SafeString(s->m78[4] ? "SE_S_TALK_START" : "SE_S_TALK_START_S"));   // 0x0025BDA4
+    s->m78[4] = 0;
+}
+
+// 0x004EC8E8
+void SoundSystem::talkEnded(SoundSystem* s) {
+    if (!s)
+        originalFaults(0x004EC8F0, "no sound system");
+    if (!s->machine2)
+        originalFaults(0x0054030C, "no second music machine");
+    s->machine2->raiseNode();   // 0x0029740C
+    if (s->m76 != 0) {
+        if (!s->pool3C)
+            originalFaults(0x005471B4, "no pool of sounds");
+        if (!s->pool3C->anyLabelHas(sead::SafeString("SE_S_TALK_DECIDE")))   // 0x005471B4
+            Ring106FC4::startByName(s->ring40, sead::SafeString("SE_S_TALK_END"));
+    }
+    s->m74 = 0xFFFF;
+    s->m78[8] = 0;
+    s->m76 = 0xFFFF;
+}
+
+// 0x0025B8E0, which runs on into 0x0025B8E8
+void SoundSystem::startTalk(SoundSystem* s, const sead::SafeString& name) {
+    if (!s)
+        originalFaults(0x0025B8E0, "no sound system");
+    if (!s->ring40)
+        originalFaults(0x0025B8E8, "no ring");
+    if (s->ring40->m86)
+        Ring106FC4::startByName(s->ring40, name);
+}
+
 // 0x005883F8
 bool SoundSystem::lacksItem(const sead::SafeString& name) {
     name.assureTermination();

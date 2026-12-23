@@ -52,6 +52,7 @@
 #include "fade_ops.h"
 #include "layout_anim_ops.h"
 #include "first_ops.h"
+#include "window_ops.h"
 #include "h_ops.h"
 #include "render_image.h"
 #include "tasks_image.h"
@@ -491,7 +492,8 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
                                        "rbuf", "rmsg", "rpset", "rtset", "rproj", "rcol", "rflow", "rtxt", "rtree", "rput", "ranim",
                                        "fk", "fs", "fo", "ff", "f60", "fc", "fr", "fb", "fst", "fdrop", "fhand", "fslot", "fempty", "fcl", "fpool", "fset", "ftake", "fsbusy", "fsnone", "fslist", "fsgo", "fg", "fsslot", "ficon", "fscap", "fnull", "frun", "fcall", "ftrees",
                                        "rzinit", "rzframe", "rzput", "rzslot", "rzexec", "rzto", "rzstate", "rznext", "rzask", "rzfrom", "rzsame", "rzone", "rzkind", "rzself", "rzeff", "rzfind", "rzown", "rzroot", "rzstreet", "rztext", "rzbox", "rzrel", "rzwin", "rzplace", "rzwex", "rzwto", "rzcap",
-                                       "rzwslot", "rzwstep", "rzwhold", "rzwchild", "rzwtext", "rzwdraw", "rzwbase", "rzwinput", "rzwpart", "rzattach", "rzbye", "rzleft", "rzdrop", "rzcross", "rzboxgone", "rzother", "rzwgone", "rtitle"};
+                                       "rzwslot", "rzwstep", "rzwhold", "rzwchild", "rzwtext", "rzwdraw", "rzwbase", "rzwinput", "rzwpart", "rzattach", "rzbye", "rzleft", "rzdrop", "rzcross", "rzboxgone", "rzother", "rzwgone", "rtitle",
+                                       "rwuse", "rwinit", "rwsee", "rwf", "rwmsg", "rwdo", "rwput"};
     bool known = false;
     for (const char* k : kOps)
         known = known || op == k;
@@ -520,6 +522,8 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
     if (anim_ops::op(op, words, gHeap, answer))
         return true;
     if (title_ops::op(op, words, x, gHeap, tm, answer, blocks))
+        return true;
+    if (window_ops::op(op, words, gHeap, tm, answer))
         return true;
     if (op[1] == 'z' && op != "rzwdraw") {
         first_ops::gStopState = tm;

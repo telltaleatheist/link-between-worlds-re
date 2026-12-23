@@ -62,24 +62,6 @@ namespace title_ops {
 
 using albw::FileSelectInfo;
 
-inline void answerInfo() {
-    albw::MessageText::sWrite = [](albw::MessageText& w) {
-        const albw::FoundMessage& f = w.found;
-        const uint32_t number = w.m60[0], index = uint32_t(f.index);
-        log(0x001788EC, {&w == FileSelectScreens::sInstance->file->text, number, index, uint32_t(f.length),
-                         crc(f.text, 2 * size_t(f.length / 2))});
-        const std::string text = std::to_string(number) + ":" + h_ops::hx(index & 0xFF);
-        for (size_t i = 0; i < text.size(); ++i)
-            w.buffer[i] = uint8_t(text[i]);
-        w.buffer[text.size()] = 0;
-        w.text = w.buffer;
-        w.m20 = uint16_t(2 * text.size());
-        w.lines = 7;
-        w.idCount = 5;
-    };
-}
-inline void (*gWriteStop)(albw::MessageText&) = albw::MessageText::sWrite;   // as it is with nothing answered
-
 struct InfoExits : FileSelectInfo {
     void exit(int32_t next) { log(4, {0, uint8_t(next)}); }
 };
@@ -187,10 +169,7 @@ bool infoOp(const std::string& verb, const std::vector<std::string>& w, X x, std
     const auto wide = [&](size_t i) { return i < w.size() ? wideOf(w[i]) : std::u16string(); };
     const auto units = [](const std::u16string& s) { return reinterpret_cast<const uint16_t*>(s.c_str()); };
     bool shown = true;
-    if (verb == "iunanswer") {
-        albw::MessageText::sWrite = gWriteStop;
-        shown = false;
-    } else if (verb == "ishow") {
+    if (verb == "ishow") {
         FileSelectInfo::showFile(screens, uint8_t(x(0)));
     } else if (verb == "igone") {
         FileSelectInfo::fileGone(screens);

@@ -308,6 +308,7 @@ public:
             throw Fatal();
         return r;
     }
+    void unmount(const char* n) override { g.unmount(n); say("unmount", 0); }
     uint32_t format(uint32_t a, uint32_t b, bool c) override { return say("format", g.format(a, b, c)); }
     uint32_t describe(uint32_t* f, uint32_t* d, bool* two) override { return say("describe", g.describe(f, d, two)); }
     uint32_t commit(const char* n) override {
@@ -390,9 +391,15 @@ struct Run {
         thread.askMount();
         work();
     }
-    void deleteAll() {   // the player's "delete all save data": status 2 (0x004C4218), the thread's format request
+    void deleteAll() {   // the player's "delete all save data", the saves read: the archive let go of, then the format
         deleteAsked = true;
-        thread.askFormat();
+        albw::SaveData& d = data();
+        d.thread = &thread;
+        d.m9B8[1] = 1;
+        d.m9C0 = 1;
+        CHECK(d.askFormat() && fs.calls.back() == "unmount 0", "the archive is let go of before it is formatted");
+        d.step();
+        CHECK(d.m9C0 == 5, "the format is asked of the Save thread");
         work();
     }
     // The player saves in slot `i`: `mark` put in its player data, its parts sealed as the game does, all three written.
@@ -609,7 +616,7 @@ static void test_gamefs_delete_all() {
         r.deleteAll();
         CHECK(!r.stopped && r.thread.state == 0 && r.madeNew(), "deleted: the load after it makes a new save");
         // what the game saw: an archive with no files in it, as after the console's format
-        std::vector<std::string> want = {"format 0", "mount 0", "open c8804478"};
+        std::vector<std::string> want = {"unmount 0", "format 0", "mount 0", "open c8804478"};
         for (int i = 0; i < 4; ++i)
             want.insert(want.end(), {"create 0", "stream 0", "write 0", "close 0"});
         want.push_back("commit 0");

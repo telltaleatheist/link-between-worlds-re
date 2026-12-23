@@ -1,9 +1,7 @@
 """The file select's top screen, which shows what a file holds (docs/file-select.md, "What the top screen shows of a file"), as
-verbs of 'rtitle' (startup_title.py); file_info_ops.h is our side. 0x001788EC, which has no port, is answered: it notes the number
-it is given and the message, and writes that number, then the message's number, as the text. m is a machine: 0 the file's change,
-1 the plate's in and out, 2 the notice's.
+verbs of 'rtitle' (startup_title.py); file_info_ops.h is our side. m is a machine: 0 the
+file's change, 1 the plate's in and out, 2 the notice's.
 
-  iunanswer          0x001788EC is a stop again
   ishow f            told that file f is under the finger (0x0045E4AC)
   igone              told that the file is gone (0x0045E5C4)
   ifill f            what it shows read from file f (0x0045DCB0)
@@ -40,9 +38,8 @@ import startup_file_button
 
 MAKER, SIZE, NODE = 0x0045E644, 0x16C, 0x006F20C0
 NAMES = 0x005EF5EC   # the static initializer that makes its names (0x00713A48 on)
-SHOW, GONE, FILL, CHANGE, WRITE = 0x0045E4AC, 0x0045E5C4, 0x0045DCB0, 0x0066D78C, 0x001788EC
+SHOW, GONE, FILL, CHANGE = 0x0045E4AC, 0x0045E5C4, 0x0045DCB0, 0x0066D78C
 RECT, PLAIN, BY_PATH, HOLD, MOVE = 0x00569310, 0x00583794, 0x005823E0, 0x002316CC, 0x0023194C
-NOT_PORTED = [WRITE]
 SET_UP, FIND_PANE = 0x0066D8D0, 0x005229AC
 LONG, LONG_AT = 0x40010, 0x50000000   # mapped for the call only
 MACHINES, STATES = (0x74, 0x98, 0xBC), (3, 4, 4)
@@ -56,19 +53,6 @@ SAFE_STRING, WIDE_STRING = 0x006F5988, 0x006F689C
 class FileInfoOps(startup_file_button.FileButtonOps):
     def info(self):
         return self.o.u32(self.screens() + 0x1C)
-
-    def write(self, r):
-        """0x001788EC answered: a text of its own put in the writer's buffer."""
-        o, t = self.o, self.t
-        w, u = r[0], o.u32
-        number, index = t.h(w + 0x60), u(w + 0x1C)
-        t.note(WRITE, w == u(self.info() + 0x140), number, index, u(w + 0x18), zlib.crc32(o.o.read(u(w + 0x10), 2 * (u(w + 0x18) // 2))))
-        text = ('%d:%x' % (number, index & 0xFF)).encode('utf-16-le')
-        o.o.write(u(w + 0xC), text + b'\0\0')
-        o.put(w + 8, u(w + 0xC))
-        o.o.write(w + 0x20, struct.pack('<H', len(text)))
-        o.o.write(w + 0x32, struct.pack('<H', 7))   # what the caller clears
-        t.byte(w + 0x3D, 5)
 
     # --- where things stand ---
     def _box(self, b):
@@ -164,10 +148,7 @@ class FileInfoOps(startup_file_button.FileButtonOps):
         x = lambda i: int(w[i], 16) if i < len(w) else 0
         n = self.info() if self.screens() else 0
         shown = True
-        if verb == 'iunanswer':
-            o.until.discard(WRITE)
-            shown = False
-        elif verb == 'ishow':
+        if verb == 'ishow':
             t._run(lambda: self.call(SHOW, [self.screens(), x(0)]))
         elif verb == 'igone':
             t._run(lambda: self.call(GONE, [self.screens()]))

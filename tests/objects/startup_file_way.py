@@ -1,10 +1,9 @@
 """The file select's list coming in, standing still and answering (docs/file-select.md, "How the list comes in"), as verbs of
-'rtitle' (startup_title.py); file_way_ops.h is our side. 0x001788EC, which writes a message out, and 0x004576CC, what a button of
-the list does, have no port and are answered: the first notes the numbers it is given and the message, and writes the first number
-and the message's own as the text; the second notes the button. m is a machine of the list: 0 its screen's, 1 its headline's.
+'rtitle' (startup_title.py); file_way_ops.h is our side. 0x004576CC, what a button of
+the list does, has no port and is answered: the button is noted. m is a machine of the list: 0 its screen's, 1 its headline's.
 
   wreal              the file select's frame (0x0029CC88) is the game's own from now on
-  wunanswer k        0x001788EC (0) or 0x004576CC (1) is a stop again
+  wunanswer          0x004576CC is a stop again
   wcalc n            n calcs of the scene: its own (slot +0x64), then the interface's nodes (0x0012E878)
   wsteps n           n steps of the interface's nodes alone
   wpad v             the buttons just pressed on the controller the list listens to
@@ -46,7 +45,7 @@ import zlib
 
 import startup_file_choice
 
-WRITE, PRESS, FILE_SELECT = 0x001788EC, 0x004576CC, 0x0029CC88
+PRESS, FILE_SELECT = 0x004576CC, 0x0029CC88
 # On the list, or on the seven screens.
 CALLED = (0x0045918C, 0x00459388, 0x00457510, 0x00459280, 0x0012C738, 0x002DFB78, 0x002DFB38, 0x002DFCD8, 0x002DFCEC, 0x00547454,
           0x00547480, 0x00576158, 0x00547430)
@@ -55,7 +54,7 @@ MOVE_CURSOR, SET_NAME, NAME_IT, BRING_BACK, FRAME_OF, PLACE_AT, PUSH, IS_TOP, TA
 SCREEN_FRAME, CHANGE_LIST, FIND_PANE, FIND_TEXTS, FLAG_BIT = 0x0012E878, 0x0066D544, 0x005229AC, 0x00582328, 0x00120B44
 MENUS, MESSAGES, SAVE, INPUT, UI, SOUND, HOLDER = 0x0070B850, 0x0070D7D0, 0x00711DE8, 0x007124F0, 0x0070B800, 0x00711F50, 0x007142B0
 # What ours stops at: the two answered here, and what the file select's frame goes on to once a file is taken.
-NOT_PORTED = [WRITE, PRESS, 0x0029CD88, 0x0029D004, 0x0029D020, 0x0029D038]
+NOT_PORTED = [PRESS, 0x0029CD88, 0x0029D004, 0x0029D020, 0x0029D038]
 # The list's functions that are ported: its slots, and its states' handlers.
 PORTED = (0x0045B450, 0x00456D70, 0x00456C90, 0x0045737C, 0x00457440, 0x0045B84C, 0x0045B3D8, 0x0045B1DC, 0x0045AB40, 0x0045B44C,
           0x0045A898, 0x00459630, 0x0045A3E4, 0x00458AD4, 0x0045A090, 0x00458438)
@@ -81,17 +80,6 @@ class FileWayOps(startup_file_choice.FileChoiceOps):
         o, t, u = self.o, self.t, self.o.u32
         if pc == PRESS:
             t.note(pc, r[0] == self.list(), r[1], r[2])
-        elif pc == WRITE:
-            w = r[0]
-            number, index, length = t.h(w + 0x60), u(w + 0x1C), u(w + 0x18)
-            whose = next((i for i, at in enumerate((0x1F0, 0x200, 0x208)) if u(self.list() + at) == w), 9)
-            t.note(pc, whose, number, t.h(w + 0x62), index, length, zlib.crc32(o.o.read(u(w + 0x10), 2 * (length // 2))))
-            text = ('%d:%x' % (number, index & 0xFF)).encode('utf-16-le')
-            o.o.write(u(w + 0xC), text + b'\0\0')
-            o.put(w + 8, u(w + 0xC))
-            o.o.write(w + 0x20, struct.pack('<H', len(text)))
-            o.o.write(w + 0x32, struct.pack('<H', 7))   # what the caller clears
-            t.byte(w + 0x3D, 5)
         else:
             return False
         return True
@@ -249,7 +237,7 @@ class FileWayOps(startup_file_choice.FileChoiceOps):
             self.real = True
             return True
         if verb == 'wunanswer':
-            o.until.discard((WRITE, PRESS)[x(0)])
+            o.until.discard(PRESS)
             return True
         if verb in ('wcalc', 'wsteps'):
             t._run(lambda: self._calcs(x(0), verb == 'wcalc'))

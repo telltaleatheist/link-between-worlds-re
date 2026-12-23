@@ -264,4 +264,14 @@ void SaveFiles::setName(uint32_t index, const char16_t* name) {
     slots[index].setName(name, uint16_t(length));
 }
 
+// 0x004C4218
+bool SaveData::askFormat() {
+    if (!thread || m9C0 > 1)
+        return false;
+    if (m9B8[1])
+        saveFileSystem().unmount("data:");   // 0x00102130 with the text at 0x006F8994
+    m9C0 = 2;
+    return true;
+}
+
 }  // namespace albw

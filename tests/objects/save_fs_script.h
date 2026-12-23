@@ -73,6 +73,7 @@ public:
         log("fm:" + std::string(name));
         return take('m');
     }
+    void unmount(const char* name) override { log("fu:" + std::string(name)); }
     uint32_t format(uint32_t files_, uint32_t directories, bool duplicate) override {
         log("ff:" + hex(files_) + "," + hex(directories) + "," + hex(duplicate));
         return take('f');

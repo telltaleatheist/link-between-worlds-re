@@ -161,7 +161,7 @@ def file_info_shows(c):
     cases.append((NORMAL, READY + IN + T('ilose b', 'ilose c', 'ifill 0', 'ifill 2', 'ifill 1'), None))
     cases.append((NORMAL, READY + IN + empty(0) + T('ilose 4', 'ifill 0'), None))
     lost = [(('ilose 1', 'ifill 0'), 'fault@45df64'), (('ilose 1', 'ilose 2', 'ifill 0'), 'fault@45dffc'), (('ilose 4', 'ifill 0'), 'fault@45e1bc'),
-            (('put lose 9', 'ifill 0'), 'fault@110d50'), (('ilose 9', 'ifill 0'), 'fault@5826dc'), (('iunanswer', 'ifill 0'), 'notported@1788ec')]
+            (('put lose 9', 'ifill 0'), 'fault@110d50'), (('ilose 9', 'ifill 0'), 'fault@5826dc')]
     cases += [(NORMAL, READY + IN + T(*ops), at) for ops, at in lost]
     run(c, 'file_info_shows', cases, functions=[(0x45DCB0, 0x45E0A8 - 0x45DCB0), (0x45E104, 0x45E240 - 0x45E104), (0x1788DC, 0x10)],
         waive=_w('the box was just used, at 0x0045E1BC: with none the function has stopped there', (0x45E1E4, 'held')))

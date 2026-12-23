@@ -23,29 +23,13 @@ namespace title_ops {
 albw::FileSelectList& list();
 std::string line();
 
-// The two functions with no port, answered as startup_file_way.py's `answers` does.
+// The function with no port, answered as startup_file_way.py's `answers` does.
 inline void answerWay() {
-    albw::MessageText::sWrite = [](albw::MessageText& w) {
-        const albw::FoundMessage& f = w.found;
-        const albw::FileSelectList& n = list();
-        const uint32_t whose = &w == n.headLine.text ? 0 : &w == n.fileFull.text ? 1 : &w == n.deleteText.text ? 2 : 9;
-        const uint32_t number = w.m60[0], index = uint32_t(f.index), length = uint32_t(f.length);
-        log(0x001788EC, {whose, number, w.m60[1], index, length, crc(f.text, 2 * size_t(length / 2))});
-        const std::string text = std::to_string(number) + ":" + h_ops::hx(index & 0xFF);
-        for (size_t i = 0; i < text.size(); ++i)
-            w.buffer[i] = uint8_t(text[i]);
-        w.buffer[text.size()] = 0;
-        w.text = w.buffer;
-        w.m20 = uint16_t(2 * text.size());
-        w.lines = 7;   // what the caller clears
-        w.idCount = 5;
-    };
     albw::FileSelectList::sPress = [](albw::FileSelectList& l, int32_t button, int32_t zero) {
         log(0x004576CC, {&l == &list(), uint32_t(button), uint32_t(zero)});
     };
 }
 // As they are with nothing answered.
-inline void (*gWriteStop)(albw::MessageText&) = albw::MessageText::sWrite;
 inline void (*gPressStop)(albw::FileSelectList&, int32_t, int32_t) = albw::FileSelectList::sPress;
 inline void (*gFileSelect)(albw::TaskFileSelect*) = albw::gFileSelectParts.fileSelect;
 
@@ -206,10 +190,7 @@ bool wayOp(const std::string& verb, const std::vector<std::string>& w, X x, albw
         return true;
     }
     if (verb == "wunanswer") {
-        if (x(0) == 0)
-            albw::MessageText::sWrite = gWriteStop;
-        else
-            List::sPress = gPressStop;
+        List::sPress = gPressStop;
         return true;
     }
     if (verb == "wcalc" || verb == "wsteps") {

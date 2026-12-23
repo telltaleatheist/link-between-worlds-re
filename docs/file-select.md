@@ -235,8 +235,6 @@ so that one follows the other.
 writer's part of that) are the text code's, ported with it here. `0x00576338` is the screen's type check, replaced by C++'s own type
 information.
 
-**A stop**: `0x001788EC`, which writes a message with its numbers put in. The tests answer it on both sides: the number and the message are noted, and a made-up text is written.
-
 ## How the list comes in
 
 Ported in `src/game/common/file_select_list.*` and `file_select.cpp`. Tests: `file_way_scene`, `file_way_list` and `file_way_parts`
@@ -280,9 +278,9 @@ limit: whoever comes to the file select later than that hears the music change a
 **The drawing** (`0x0045B450`). Before it draws, the list looks at where the headline's window is. With the window visible and its corner
 left of -160, at 0 or right of it, or above 120, nothing of the list is drawn at all.
 
-**Stops**, by address: what follows a press of a button (`0x004576CC`), a message's text written out (`0x001788EC`), the rest of the list's
+**Stops**, by address: what follows a press of a button (`0x004576CC`), the rest of the list's
 states, `hide` (`0x0045B640`), and of the scene a file taken (`0x0029CD88`) and its steps 2, 3 and 4 (`0x0029D004`, `0x0029D020`,
-`0x0029D038`). The tests answer the first two on both sides with a note of what they were given.
+`0x0029D038`). The tests answer the first on both sides with a note of what it was given.
 
 ## The other buttons
 

@@ -237,6 +237,9 @@ public:
     // 0x0029740C: the second node of the tree (+0x164's) set to 1.0, over 30 frames when a machine of the first list
     // is not held and at once otherwise.
     void raiseNode();
+    // 0x0029733C: that node set to 0.4 over 15 frames, for the time someone talks: when a machine of the first list is not held,
+    // and none of them has its +0x6C set.
+    void lowerNode();
     // 0x00294404: the music `name` played. With any of `frames`, `mark68` and `mark69` nonzero, through playByName,
     // the machine's +0x68 and +0x69 marked as asked (when it is not marked started), then its startOrWait(frames);
     // with all three 0, the archive's item of that name played by id (playId), when the machine's +0x1A4 is set.

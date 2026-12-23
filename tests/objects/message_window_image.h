@@ -159,7 +159,7 @@ inline W window(BlockImage& img, const Win& n, uint32_t vtable, uint32_t dispose
     sound_image::stateMgr(img, w.sub(0xE4), n.state, kWindow, kWindowExit);
     for (uint32_t i = 0; i < 4; ++i)
         game_ui_image::layoutPlay(w.sub(0x108 + 0xC * i), n.buttonsIn[i]);
-    w.u32(0x138, n.m138);
+    w.u32(0x138, n.buttonsShown ? w.address() + 0x108 + 0xC * uint32_t(n.buttonsShown - n.buttonsIn) : 0);
     for (uint32_t i = 0; i < 4; ++i)
         w.ptr(0x13C + 4 * i, n.buttons[i]);
     w.ptr(0x14C, n.namePlate);

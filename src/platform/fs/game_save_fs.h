@@ -31,6 +31,7 @@ public:
     explicit GameSaveFs(const std::string& dir) : dir_(dir) {}
 
     uint32_t mount(const char* name) override;
+    void unmount(const char* name) override;
     uint32_t format(uint32_t files, uint32_t directories, bool duplicate) override;
     uint32_t commit(const char* name) override;
     uint32_t openStream(albw::FsFile* file, const char* path, bool create) override;

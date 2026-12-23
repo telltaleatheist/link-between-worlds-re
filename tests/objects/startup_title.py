@@ -119,10 +119,10 @@ MAKE_RACE = 0x00172828
 LIST_H = pathlib.Path(__file__).resolve().parents[2] / 'src/game/common/file_select_list.h'
 HANDLERS = [int(a, 16) for pair in re.findall(r'X\(\w+, +(0x\w+), +(0x\w+)\)', LIST_H.read_text()) for a in pair]
 NOT_PORTED = [a for a in CALLS if a != startup_file_way.FILE_SELECT] + list(SCREENS) + [LIST_HIDE] + [
-    a for a in HANDLERS if a not in startup_file_way.PORTED] + startup_file_button.NOT_PORTED + startup_file_way.NOT_PORTED + startup_file_info.NOT_PORTED + [
+    a for a in HANDLERS if a not in startup_file_way.PORTED] + startup_file_button.NOT_PORTED + startup_file_way.NOT_PORTED + [
     0x002DFC88, 0x001DBCBC, 0x004C6A78]
 CHANGE_LIST = 0x0066D544
-ANSWERED = startup_file_button.PARTS + (startup_file_way.WRITE, startup_file_way.PRESS)   # by the files' own modules
+ANSWERED = startup_file_button.PARTS + (startup_file_way.PRESS,)   # by the files' own modules
 EMPTY_TEXT = 0x001680F8   # the text of a box filled later, which its constructor copies by the box's room
 LIST_NAMES = 0x0058FC28   # the static initializer that makes the list's names (0x00713968, 0x0079C3E4 and 0x0079C414)
 SHADOWS = 0x0019CDBC
@@ -205,8 +205,6 @@ class TitleOps:
             self.note(pc, r[0] - u(u(SAVE) + 0x14))
         elif pc in startup_file_button.PARTS:
             self.buttons.answer(pc, r)
-        elif pc == startup_file_info.WRITE:
-            self.infos.write(r)
         elif pc in (LIST_ENTER, LIST_EXIT):
             m, head = self._machine(0), self._machine(1)
             if pc == LIST_ENTER:

@@ -46,6 +46,8 @@ public:
     // 0x00166620: `node` taken out of the stack, the menu left on top starting over when it was the top one; nothing when
     // it isn't in it. A node destroyed does this.
     void remove(const UiNode4B9A10* node);
+    // 0x00522828: whether the screen was touched this frame, by the wrapper of the menu on top: that one must be `node`, when given.
+    bool touched(const UiNode4B9A10* node) const;
 
     sead::SingletonDisposer<Object70B850> singletonDisposer;   // +0x00
     float m10[2];                                              // +0x10: where the panel was last touched, from its center, up positive

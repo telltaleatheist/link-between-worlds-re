@@ -37,7 +37,7 @@ tests/objects/first_ops.h has ours.
                      made and the two words; 'rzwin k': a window of kind k by its constructor (0x00488234)
   'rzplace w'        0x00487AFC on that window: where its text's pane hangs then
   'rzwex m k i'      a handler of one of that window's machines (w its own, B its base's, b its first button's): k 0 to 2 the
-                     enter, frame and exit handler of state i, from its table; 'rzwto m a b': machine B or b, in state a,
+                     enter, frame and exit handler of state i, from its table; 'rzwto m a b': machine w, B or b, in state a,
                      changed to b (0x0066C748, 0x0066C19C)
   'rzwslot n s'      the slot at vtable offset s of the window (w), its icon (i) or its first button (b)
   'rzwstep i n f [a b x y]'   that button's step while it shows (its slot +0x28): its machine in state i for n frames, the state's
@@ -106,6 +106,7 @@ CURRENT, EFFECTS, RENDER = 0x0010983C, 0x0070A518, 0x00712F70
 CEC_FLAGS, CEC_OWN = (0x00714928, 0x0071589C), 0x00714933
 MESSAGE, MAKE_MESSAGE, MAKE_MESSAGE_WINDOW, MAKE_WINDOW = 0x00714248, 0x002DF790, 0x004B9930, 0x00488234
 CHANGE_BUTTON, CHANGE_BASE, HOLD, MAKE_ICON = 0x0066C19C, 0x0066C748, 0x002313DC, 0x00254EFC
+CHANGE_WINDOW = 0x0066F3FC
 ATTACH, REMOVE_CHILD, APPEND_CHILD = 0x00168100, 0x003FF904, 0x003FF898
 STACK, UI, LEAVE_STACK, LEAVE_UI = 0x0070B850, 0x0070B800, 0x00166620, 0x0012ED38
 BOX_GONE, BOX_CLOSE, BOX_OPEN, BOX_LOCKS_INIT = 0x003D0FA4, 0x003CFDB4, 0x00714930, 0x005CB510
@@ -287,7 +288,7 @@ class FirstOps:
                 call = lambda: o.call(u(u(m + 0x18 + 4 * x(1)) + 8 * x(2)), [owner, 0], budget=BUDGET)
             else:
                 o.o.write(m + 4, bytes([x(1)]))
-                call = lambda: o.call(CHANGE_BASE if words[0] == 'B' else CHANGE_BUTTON, [m, x(2)], budget=BUDGET)
+                call = lambda: o.call({'w': CHANGE_WINDOW, 'B': CHANGE_BASE, 'b': CHANGE_BUTTON}[words[0]], [m, x(2)], budget=BUDGET)
                 o.put(m + 0x10, m if words[3:] == ['l'] else 0)
                 if words[3:] == ['n']:
                     enter = u(m + 0x18) + 8 * x(2)

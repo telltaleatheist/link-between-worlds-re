@@ -113,6 +113,9 @@ public:
     // 0x004C4110, each frame of the start's scenes: what the status asks for asked of the Save thread, or its answer taken
     // (docs/saves.md, "The status").
     void step();
+    // 0x004C4218, from the first scene once the player has said yes twice: every file to be deleted. The archive let go of when the
+    // saves were read, and the status 2 (format). False, and nothing done, before the first open or with something going on.
+    bool askFormat();
     // 0x004C38B0: slot `index` made the current one; once the saves are read, and with a StreetPass manager there, its
     // second part given to the manager and the rest of it handed out.
     void setCurrent(uint32_t index);

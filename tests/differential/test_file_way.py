@@ -184,8 +184,7 @@ def file_way_list(c):
         (('put lose 9', 'wslot 24'), 'fault@456e2c'), (('wlose 6', 'wdraw'), 'fault@5229cc'), (('wlose 0', 'wslot 24'), 'fault@166c00'), (('wlose 5', 'wslot 24'), 'fault@5826dc'),
         (('wlose c', 'wmove 0'), 'fault@532c78'), (('wlose d', 'wmove 0'), 'fault@532c78'), (('wlose e', 'wmove 0'), 'fault@450178'),
         (('wlose 0', 'wenter 0 0'), 'fault@166c00'), (('put lose 1', 'wsteps 1'), 'fault@45b934'), (('wlose e', 'wleave'), 'fault@2dfb38'),
-        (('put lose 9', 'wenter 0 2'), 'fault@45ab58'), (('wstate 0 ff', 'wslot 28'), 'notported@459cd0'),
-        (('wunanswer 0', 'wenter 1 2'), 'notported@1788ec'))]
+        (('put lose 9', 'wenter 0 2'), 'fault@45ab58'), (('wstate 0 ff', 'wslot 28'), 'notported@459cd0'))]
     run(c, 'file_way_list', cases, functions=FUNCTIONS, waive=LIST_WAIVE)
 
 

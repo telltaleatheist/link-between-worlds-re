@@ -309,7 +309,7 @@ folders that can't be used.
 
 ## The game's file calls on a PC (`src/platform/fs/game_save_fs`)
 
-The Save thread's thirteen file calls (`src/game/sdk/save_fs.h`) are answered over the store (FIX (A), docs/fixes.md, with
+The Save thread's file calls and the first scene's (`src/game/sdk/save_fs.h`) are answered over the store (FIX (A), docs/fixes.md, with
 every address): the archive is the store's folder and a path is `data:/<name>`; the mount opens the store; the format
 empties the archive, below; creates, writes and deletes are staged and made by the store's commit; reads see the last commit through the
 game's own checks (a bad file set aside, its backup read when it passes, else not found). A new save over good files (state

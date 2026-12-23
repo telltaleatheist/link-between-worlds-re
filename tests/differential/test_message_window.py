@@ -17,10 +17,10 @@ UI = BASE + ['brec 1 LanguageBoot.szs', 'rmsg', 'rgui', 'rzput room 0']
 FUNCTIONS = [(0x00111EF0, 44), (0x00168100, 228), (0x0017A520, 360), (0x002313DC, 104), 
              (0x0023248C, 112), (0x00254ECC, 12), (0x00254EFC, 368), (0x002C00D4, 160), 
              (0x002C0294, 48), (0x002DF790, 124), (0x003FF904, 32), (0x0040449C, 100), 
-             (0x0041F7CC, 16), (0x0041F7DC, 16), (0x004258DC, 120), (0x004259EC, 24), (0x00425D24, 1384), 
+             (0x0041F7CC, 16), (0x0041F7DC, 16), (0x004258DC, 120), (0x004259EC, 24), (0x00425CC8, 88), (0x00425D24, 1384), 
              (0x00428AB4, 12), (0x00441330, 1508), (0x0047353C, 488), (0x00487AFC, 260), 
              (0x00488234, 2192), (0x004B948C, 156), (0x004B98C8, 104), (0x004B9930, 40), 
-             (0x0066C19C, 324), (0x0066C748, 324)]
+             (0x0066C19C, 324), (0x0066C748, 324), (0x0066F3FC, 324)]
 
 def _run(*spans):
     return [(a, 'run') for lo, hi in spans for a in range(lo, hi + 4, 4)]
@@ -48,8 +48,10 @@ DEAD = (
     _is('failed', 0x004886F4))
 # A handler that is a virtual function: the 3DS compiler's encoding of one (bit 0 of its second word), which no table here
 # has and ours, tables of C++ member pointers, cannot hold
-VIRTUAL_HANDLERS = _is('failed', *[a + d for a in (0x0066C19C, 0x0066C748) for d in (0x3C, 0x5C, 0x100, 0x120)]) + _run(
-    *[(a + lo, a + hi) for a in (0x0066C19C, 0x0066C748) for lo, hi in ((0x40, 0x44), (0x60, 0x64), (0x104, 0x108), (0x124, 0x128))])
+VIRTUAL_HANDLERS = _is('failed', *[a + d for a in (0x0066C19C, 0x0066C748, 0x0066F3FC) for d in (0x3C, 0x5C, 0x100, 0x120)]) + _run(
+    *[(a + lo, a + hi) for a in (0x0066C19C, 0x0066C748, 0x0066F3FC) for lo, hi in ((0x40, 0x44), (0x60, 0x64), (0x104, 0x108), (0x124, 0x128))])
+# None of the window's own six states has an exit handler: their table is in the code, and ours a table that can't be changed
+NO_EXITS = _is('held', 0x0066F428) + _run((0x0066F444, 0x0066F458), (0x0066F464, 0x0066F468))
 # A root pane named N_Window_00 would be put under a pane of its own tree, and no walk of the tree would end
 ROOT_MOVED = _is('failed', 0x00487B74, 0x00487B78)
 # The texts and the table of jumps between the code, which are not code
@@ -58,17 +60,13 @@ TEXTS = _run((0x00255058, 0x00255058), (0x00255060, 0x00255068), (0x00426108, 0x
              (0x0042627C, 0x00426284), (0x00441744, 0x0044177C), (0x004418D4, 0x00441910), (0x004735E4, 0x00473648),
              (0x00473700, 0x0047370C), (0x00473714, 0x00473720), (0x004885E4, 0x004885F0), (0x004885F8, 0x00488600),
              (0x00488610, 0x0048866C), (0x00488674, 0x0048867C), (0x00488A44, 0x00488A4C), (0x00488A58, 0x00488AC0))
-# Each handler and slot not ported, as (op, the address it stops at): a wrong address would name another.
-NOT_PORTED = [
-    ('b 0 0', 0x00425B24), ('b 1 0', 0x0042599C), ('b 0 2', 0x00425BCC), ('b 1 2', 0x00425B48), ('b 0 3', 0x00425BAC),
-    ('b 1 3', 0x00425A04), ('b 2 3', 0x00425B94), ('b 0 4', 0x00425A34), ('b 1 4', 0x00425954),
-    ('B 0 1', 0x00440F34), ('B 1 1', 0x00440D04), ('B 2 1', 0x00440F14), ('B 0 2', 0x004411D0), ('B 1 2', 0x00440E6C),
-    ('B 0 3', 0x004411F4), ('B 1 3', 0x00440FD0), ('B 0 4', 0x00440F20), ('B 0 5', 0x00440EE8), ('B 1 5', 0x00440C18),
-    ('w 0 1', 0x00487EE0), ('w 0 2', 0x00487C78), ('w 1 2', 0x004877DC), ('w 1 3', 0x00487C00), ('w 0 4', 0x00487E74),
-    ('w 0 5', 0x00487EB0), ('w 1 5', 0x0048798C)]
-SLOTS = [('w 14', 0x00473468), ('w 24', 0x004878F8), ('w 28', 0x00473148), ('w 2c', 0x00487A88), ('w 30', 0x00487A0C),
-         ('w 34', 0x00441298), ('i 14', 0x002313C4), ('i 24', 0x00254E90), ('i 28', 0x00254E18), ('i 34', 0x00254ED8),
-         ('b 34', 0x00425CC8)]
+# The handlers and slots called alone, with none of the interface's singletons there: where the original stops for want of one.
+# What starts a sound is left to startup_question, which has the sounds.
+STOPS = {'B 1 1': 'fault@520b50', 'B 1 2': 'notported@429fcc', 'w 1 2': 'fault@4877e4', 'w 24': 'fault@166570', 'w 34': 'fault@166628',
+         'B 24': 'fault@166570', 'B 34': 'fault@166628'}
+HANDLERS = ('b 0 0', 'b 1 0', 'b 0 2', 'b 1 2', 'b 0 3', 'b 1 3', 'b 2 3', 'b 1 4', 'B 0 1', 'B 1 1', 'B 2 1', 'B 0 2', 'B 1 2', 'B 1 3', 'B 0 4', 'B 0 5', 'B 1 5',
+            'w 0 1', 'w 1 2', 'w 1 3', 'w 0 4', 'w 0 5', 'w 1 5')
+SLOTS = ('w 28', 'w 14', 'w 24', 'w 30', 'w 34', 'i 14', 'i 24', 'i 28', 'i 34', 'b 34')
 
 
 SYSTEM, PLAIN, BUTTON = 'Cm_MessageWindowSystemT', 'Cm_MessageWindowNomalT', 'Cm_MessageWindowBtn'
@@ -101,9 +99,9 @@ def cases():
     W = UI + ['rzwin']
     c = [(W + ['rzplace 0', 'rzplace 1', 'rzplace 2', 'rzplace 3', 'rzwin'], None)]
     c += [(UI + ['rarc 8 1', 'rzwin %x' % k, 'rzplace 1'], None) for k in range(11)]
-    c += [(W + ['rzwex ' + w], 'notported@%x' % at) for w, at in NOT_PORTED]
-    c += [(W + ['rzwslot ' + w], 'notported@%x' % at) for w, at in SLOTS]
-    c += [(UI + ['rarc 8 1', 'rzwin 0', 'rzwslot ' + w], 'notported@%x' % at) for w, at in (('w 14', 0x00487930), ('w 28', 0x00487828))]
+    alone = lambda op, names: ([(W + [op + w for w in names if w not in STOPS], None)] +
+                               [(W + [op + w], STOPS[w]) for w in names if w in STOPS])
+    c += alone('rzwex ', HANDLERS) + alone('rzwslot ', SLOTS)
     # the handlers that do nothing, and the first button's Idle; the machines' changes
     c.append((W + ['rzwex ' + w for w in ('b 0 1', 'b 1 1', 'b 0 5', 'b 1 5', 'B 0 0', 'B 1 0', 'B 1 4', 'w 0 0', 'w 1 0',
                                           'w 1 1', 'w 0 3', 'w 1 4')] + ['rzwslot b 2c', 'rzwto b 1 1', 'rzwto b 5 1', 'rzwto B 2 0'], None))
@@ -112,9 +110,8 @@ def cases():
     c.append((W + ['rzwslot b 28', 'rzwstep 1 0 5', 'rzwstep 5 7 5', 'rzwstep 1 ffffffff 5', 'rzwstep 1 3 2'] +
               ['rzwstep 1 %x 5 %x %x %x %x' % (n, a, b, x, y) for n in (4, 0x7FFFFFFF, 0xFFFFFFFE, 0xFFFFFFFF, 0x1000000, 0x1000002)
                for a, b, x, y in ((1, 1, 1, 1), (1, 0, 1, 1), (0, 1, 1, 1), (1, 1, 0, 1), (1, 1, 1, 0), (0, 0, 1, 1))], None))
-    c += [(W + ['rzwstep %x 2 5' % s], 'notported@%x' % at) for s, at in ((0, 0x0042599C), (2, 0x00425B48), (3, 0x00425A04), (4, 0x00425954))]
-    c += [(W + ['rzwstep 1 2 3'], 'notported@425cc8'), (W + ['rzwstep 1 2 0'], 'fault@42591c')]
-    c += [(W + ['rzwto b 3 1'], 'notported@425b94'), (W + ['rzwto B 1 0'], 'notported@440f14')]
+    c.append((W + ['rzwstep %x 2 5' % s for s in (0, 2, 3, 4)] + ['rzwstep 1 2 3', 'rzwto b 3 1', 'rzwto B 1 0', 'rzwto w 0 3'], None))
+    c.append((W + ['rzwstep 1 2 0'], 'fault@42591c'))
     c.append((W + ['rzwhold ' + i for i in ('0', '8', '9', 'ffff', '-')] + ['rzwchild %s L_ArrowIcon_00 w' % l for l in ('ff', '-', '0', '7', '80')], None))
     c.append((UI + ['rzwtext ' + w for w in ('80 0', '80 1', '0 0', '0 1')], None))
     c.append((W + ['rzwdraw ' + w for w in ('3 13 0', '3 3 0', '3 1 0', '7 3 0', '13 3 0', '3 3 1', '3 1 0 1', '3 1 0 2')], None))
@@ -124,11 +121,11 @@ def cases():
     # names of the most characters counted, and one more (empty then): a part's layout's, and the window's own
     c += [(W + ['rzwpart 40000', 'rzwpart 40001'], None), (UI + ['rzwbase # 40000'], 'fault@3e6604'), (UI + ['rzwbase # 40001'], 'fault@3e6604')]
     # a machine sent to a state with no enter handler; and with a logger set, to a state with a name and one past them
-    c.append((W + ['rzwto b 1 3 n', 'rzwto B 0 1 n'], None))
-    c += [(W + ['rzwto %s l' % w], 'notported@10beb4') for w in ('b 0 1', 'B 0 4', 'b 0 6', 'B 0 6')]
+    c.append((W + ['rzwto b 1 3 n', 'rzwto B 0 1 n', 'rzwto w 0 1 n'], None))
+    c += [(W + ['rzwto %s l' % w], 'notported@10beb4') for w in ('b 0 1', 'B 0 4', 'b 0 6', 'B 0 6', 'w 0 1', 'w 0 6')]
     # the base's own slots
-    c += [(UI + ['rzwbase', 'rzwslot B ' + w], 'notported@%x' % at) for w, at in (
-        ('14', 0x00440CE4), ('24', 0x00440CC0), ('28', 0x00440C48), ('2c', 0x00440E38), ('34', 0x004412DC))]
+    c.append((UI + ['rzwbase', 'rzwslot B 14', 'rzwslot B 28', 'rzwslot B 2c'], None))
+    c += [(UI + ['rzwbase', 'rzwslot ' + w], STOPS[w]) for w in ('B 24', 'B 34')]
     # a part of a layout with none, one whose name fills its 24 characters, the window without its buttons or icon, and an
     # input object for no layout, one with no root, and one with a box already
     long = 'L' * 24
@@ -163,4 +160,4 @@ def cases():
 @test('startup_message_window', sources=startup_run.SOURCES + ME)
 def message_window(c):
     startup_run.run(c, 'startup_message_window', [(NORMAL, o, s) for o, s in cases()], functions=FUNCTIONS, dead=DEAD,
-                    waive=VIRTUAL_HANDLERS + ROOT_MOVED + TEXTS, start=UI)
+                    waive=VIRTUAL_HANDLERS + NO_EXITS + ROOT_MOVED + TEXTS, start=UI)

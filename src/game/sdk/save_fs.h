@@ -1,4 +1,4 @@
-// nn::fs as the game's saves reach it: the thirteen calls the Save thread's states make (src/game/app/save_thread.cpp)
+// nn::fs as the game's saves reach it: the calls the Save thread's states make (src/game/app/save_thread.cpp)
 // and the first scene's look at the archive (src/game/app/save_data.cpp), 0x003C7AB0 to 0x003C9DCC. Nintendo's file system is not ported: the platform layer answers these
 // calls (src/platform/fs/game_save_fs.cpp over the save store; FIX (A), docs/fixes.md), giving back the same result
 // codes the states branch on (docs/saves.md).
@@ -45,6 +45,8 @@ public:
     // game formats the save data, wiping every save, after a failure or any answer but 4 files, 1 directory and
     // duplicate data (0x004C36DC).
     virtual uint32_t describe(uint32_t* files, uint32_t* directories, bool* duplicate) = 0;
+    // 0x00102130: the save data mounted as `name` let go of, so that it can be formatted. Files still open are the caller's own.
+    virtual void unmount(const char* name) = 0;
     // 0x003C7C28: what was written to the save data mounted as `name` made the save (the archive's commit).
     virtual uint32_t commit(const char* name) = 0;
     // 0x003C7D28: a file stream's file set to nothing, then the file at `path` (UTF-8) opened for writing, made when

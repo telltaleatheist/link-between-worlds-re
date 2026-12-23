@@ -149,6 +149,18 @@ UiNode4B9A10* Object70B850::top() const {
     return m18.ptrNum > 0 ? static_cast<UiNode4B9A10*>(m18.ptrs[m18.ptrNum - 1]) : nullptr;
 }
 
+// 0x00522828
+bool Object70B850::touched(const UiNode4B9A10* node) const {
+    if (m18.ptrNum == 0 || (node && m18.ptrs[m18.ptrNum - 1] != node))
+        return false;
+    const UiNode4B9A10* const on = top();
+    if (!on)   // FIX (A)
+        originalFaults(0x00522878, "an empty place on top of the menus' stack");
+    if (!GameInput::sInstance || on->m70 >= GameInput::kWrappers)   // FIX (A)
+        originalFaults(0x00522890, "no wrapper for the menu on top");
+    return (GameInput::sInstance->wrapper(on->m70)->base.pointerFlag & 2) != 0;
+}
+
 // 0x00166488
 void Object70B850::restartFor(int32_t wrapper) {
     UiNode4B9A10* const node = top();
