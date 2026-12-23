@@ -15,8 +15,8 @@ for _p in (_HERE, _OBJECTS):
 
 import startup_run  # noqa: E402
 from check import test  # noqa: E402
-from test_bch_file import NORMAL  # noqa: E402
-from test_model_instance import BASE, HOLDER, ME as INSTANCE, full  # noqa: E402
+from test_bch_file import BOWA, BOWR, HOOK, NORMAL  # noqa: E402
+from test_model_instance import BASE, HOLDER, ME as INSTANCE, full, words  # noqa: E402
 
 ME = ['tests/differential/test_model_anim.py'] + INSTANCE
 NAN, INF = float('nan'), float('inf')
@@ -295,3 +295,85 @@ DEAD = IN_LOOP + PLAYING + SLOT + ROOM + ANIMATION + STOPPED + KINDS + TABLES
 @test('startup_model_anim', sources=startup_run.SOURCES + ME)
 def model_anim(c):
     startup_run.run(c, 'startup_model_anim', [(NORMAL, o, s) for o, s in CASES], functions=FUNCTIONS, dead=DEAD, start=START)
+
+
+# What makes a model's animator and asks it to play, and what looks a model's parts up by name.
+MINE = ['yanew 1 0 1']
+AGAIN = lambda *p, **k: ask(*p, op='yaagain', **k)
+WANT = lambda *p, **k: ask(*p, op='yawant', **k)
+SHARED = [(o, None) for o in (
+    # an animation found by its name and kind, put in its place or past the last; or none
+    BEE + MINE + ['yafind 1 0 @2', 'yafind 1 1 @0', 'yafind 0 1 @1', 'yafind 0 7 @1', 'yafind 1 9 @2', 'yafind 0 9 -', 'yafind 1 0 Nothing', 'yafind 1 9 Nothing', 'yaa 0 ffffffff', 'yafind 1 0 -',
+                  'yafind 1 0 @2', 'yafind 0 1 @0', 'yaa 0 ffffffff', 'yafind 0 1 @0', 'yabind 0', 'yabind 1', 'yabind 5'],
+    DOOR + ['yanew 1 0 1 2 3'] + ['yabind %x' % i for i in range(5)],
+    DEMO + ['yanew 1 32', 'yabind 0'],
+    # the same animations again: from their starts, wherever they were; others: at once, or over what plays
+    BEE + MINE + [AGAIN(play(0))] + FRAME * 2 + [AGAIN(play(0, 3.0, 0.5, loop=0))] + FRAME * 2 + [AGAIN(play(0, 0.0, -1.0)), AGAIN(play(0, 0.0, -1.0, 7.0, loop=1)), AGAIN(play(0, 0.0, 1.0, NAN, loop=0)), AGAIN(play(0, NAN, NAN, NAN)), 'bpoke 83c 1', AGAIN(play(0))] + FRAME,
+    BEE + MINE + [AGAIN(play(0)), STEP, AGAIN(play(1), frames=4)] + FRAME * 2 + [AGAIN(play(0), frames=8)] + FRAME * 3 + [AGAIN(play(1), frames=8, keep=1)] + FRAME * 6 +
+    [AGAIN(play(0), frames=0), AGAIN(play(1), frames=-1), AGAIN(count=0), STEP, AGAIN(play(-1))] + FRAME * 2,
+    BEE + ['yanew 3 0 1 2', AGAIN(play(0), play(2))] + FRAME + [AGAIN(play(0), play(2, 0.5))] + FRAME + [AGAIN(play(0), play(1)), AGAIN(play(0)), AGAIN(play(1), play(0), play(2), frames=6)] + FRAME * 2 +
+    [AGAIN(play(2), play(0), play(1), frames=6)] + FRAME,
+    # over nothing but what plays, and with two fading out
+    BEE + MINE + [AGAIN(play(0)), STEP, 'yaa 88 3f000000', AGAIN(play(1))] + FRAME,
+    BEE + ['yanew 2 0 1', AGAIN(play(0), play(1)), STEP, AGAIN(play(1), frames=8)] + FRAME * 6 + [AGAIN(play(0), frames=8)] + FRAME,
+    BEE + MINE + [ask(play(1)), AGAIN(count=0), STEP, ask(play(1)), AGAIN(play(0)), STEP],   # what the next step was to start is forgotten
+    BEE + fade([play(0)], [play(1)], 8, *(FRAME * 6 + ['yap 1 0 24 ff', AGAIN(play(0), frames=8)])),
+    BEE + fade([play(0)], [play(1)], 8, *(FRAME * 2 + ['yap 0 0 24 ff', AGAIN(play(0), frames=8)])),
+    # what the next step is to start
+    BEE + ['yanew 3 0 1 2', WANT(play(0), frames=3, keep=1), WANT(count=0, frames=9), WANT(play(1, 2.0, 0.5, 9.0, 0.25, 0), play(2), play(0), frames=-1), STEP, WANT(play(-1)), STEP],
+    BEE + MINE + ['yareq 0 a 0', 'yareq ffffffff 0 1', 'yareq 7 ffffffff ff'],
+    # a joint and all below it left out, in order, as far as there is room; again; and one that is not there
+    BEE + MINE + [o for room in (0x80, 3, 1) for o in ['yasetup 8 %x' % room] + ['yaout #%x' % k for k in (3, 1, 0, 2)] + ['yaout Nothing', 'yaout -']],
+    BEE + MINE + ['yasetup 8 80', 'yaout #1', ask(play(0))] + FRAME * 3 + [WRITE],
+    CHURCH + ['yanew 1 0', 'yasetup 4 80', 'yaout #0', 'yaout #1', 'yai 24 0', 'yaout #1', 'yaout Nothing'],
+    # joints and meshes by name
+    BEE + MINE + ['yajoint #%x' % k for k in range(4)] + ['yajoint Nothing', 'yajoint -'],
+    DEMO + ['yanew 1 32'] + ['yamesh %%%x' % k for k in range(4)] + ['yamesh Nothing', 'yamesh #0', 'yajoint %0', 'yajoint #0', 'yaarg', 'yai 5e 3', 'yamesh %0', 'yamesh %3', 'yai 5e 3', 'yai 5d 1', 'yamesh %3', 'yai 5d 0', 'yamesh %3'],
+    # its materials' states made: from one heap, two, or the current one; their flags; and of a model with no materials
+    BEE + MINE + ['yastates 0 0', 'yastates 1 0', 'yastates 0 1', 'yastates 0 0 101', 'yastates 1 1 100', 'yastates 0 0 0'],
+    BASE + full(BOWR) + ['minst 1 1 1 0 0 0', 'yanew 1', 'yastates 0 0'],
+    BASE + full(HOOK) + ['minst 1 1 1 0 0 0', 'yanew 1', 'yastates 0 0'],
+    BASE + full(BOWA, (0x214, 0), *words(0x220, 0)) + ['minst 1 1 1 0 0 0', 'yanew 1', 'yastates 0 0'],
+    # its animation stopped and its joints put back
+    BEE + MINE + [ask(play(0))] + FRAME * 5 + ['yarest'] + FRAME * 2 + ['yarest'],
+)] + [
+    (BEE + MINE + ['yafind 1 0 @2 r'], 'fault@533314'),
+    (BEE + MINE + ['yafind 0 0 @0 r'], 'fault@533314'),
+    (BEE + MINE + ['yafind 1 0 @2 a'], 'fault@16962c'),
+    (BEE + MINE + ['yafind 1 0 @0 a'], 'fault@16965c'),
+    (BEE + MINE + ['yafind 0 0 @0 a'], 'fault@1696ac'),
+    (BEE + MINE + ['yafind 0 0 @2 a'], 'fault@1696dc'),
+    (BEE + MINE + ['yaa 8 0', 'yafind 1 0 @2'], 'fault@169654'),
+    (BEE + MINE + ['yaa 8 0', 'yafind 1 0 @0'], 'fault@169670'),
+    (BEE + MINE + ['yaa 8 0', 'yafind 0 0 @0'], 'fault@1696d4'),
+    (BEE + MINE + ['yaa 8 0', 'yafind 0 0 @2'], 'fault@1696f0'),
+    (BEE + MINE + ['yaa a4 1', AGAIN(play(0))], 'notported@10dbb4'),
+    (BEE + MINE + [AGAIN(play(0)), 'yaa a4 1', AGAIN(play(0))], 'notported@10dbb4'),
+    (BEE + MINE + ['yai 50 0', 'yajoint Nothing'], 'fault@564a84'),
+    (BEE + MINE + ['yai 50 0', 'yamesh Nothing'], 'fault@584c24'),
+    (BEE + MINE + ['yai 50 0', 'yaout Nothing'], 'fault@584d30'),
+    (BEE + MINE + ['yai 24 0', 'yaout #0'], 'fault@584de8'),
+    (BEE + MINE + ['yamesh Nothing'], 'fault@564acc'),   # its meshes have no names
+    (DEMO + ['yanew 1 32', 'yai 5c 0', 'yamesh %3'], 'fault@584c84'),
+    (BEE + MINE + ['yarest a'], 'fault@169318'),
+    (BEE + MINE + ['yarest i'], 'fault@3b5a00'),
+    (BEE + MINE + ['yai 50 0', 'yarest'], 'fault@3b5a08'),
+    (BEE + MINE + ['yai 24 0', 'yarest'], 'fault@566764'),
+]
+SHARED_FUNCTIONS = [(0x0016898C, 980), (0x00169608, 112), (0x00169688, 112), (0x001692F8, 76), (0x00133870, 28), (0x002C11E8, 120), (0x002C2C9C, 92), (0x00564A78, 68),
+                    (0x00584C14, 148), (0x00584D1C, 220), (0x0011F6B4, 48), (0x003B59C8, 80), (0x00522E7C, 200)]
+# As in the step: a loop's number is within what it goes by, more than none plays, slots are the animator's own, both arrays have the same
+# room, and nothing runs after 0x0010DBB4.
+SHARED_DEAD = (dead('held', 0x001689D8, 0x001689F4, 0x00168A08, 0x00168A30, 0x00168A68, 0x00168BB0, 0x00168C30, 0x00168C4C, 0x00168CCC) +
+               dead('failed', 0x001689EC, 0x001689F0, 0x001689FC, 0x00168A04, 0x00168A2C, 0x00168A44, 0x00168A48, 0x00168A58, 0x00168A5C, 0x00168A64, 0x00168BA4,
+                    0x00168BA8, 0x00168BAC, 0x00168BC8, 0x00168BD0, 0x00168BE0, 0x00168BE4, 0x00168C1C, 0x00168C40, 0x00168C44, 0x00168C48, 0x00168C64, 0x00168C6C,
+                    0x00168C7C, 0x00168C80, 0x00168CBC, 0x00168CC0, 0x00168CC8) + dead('run', 0x00168B60, 0x00168B64, 0x00168B68))
+# A request has room for three plays and what makes one adds none past them; it has just been made with none, and its own plays' place is not 0.
+SHARED_DEAD += dead('failed', 0x0016932C, 0x002C1204) + dead('held', 0x002C1228)
+# The loop over the meshes again.
+SHARED_DEAD += dead('failed', 0x00584C78, 0x00584C80) + dead('held', 0x00584C7C)
+
+
+@test('startup_model_play', sources=startup_run.SOURCES + ME)
+def model_play(c):
+    startup_run.run(c, 'startup_model_play', [(NORMAL, o, s) for o, s in SHARED], functions=SHARED_FUNCTIONS, dead=SHARED_DEAD, start=[BEE, DOOR, DEMO, CHURCH])

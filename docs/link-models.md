@@ -16,7 +16,7 @@ game asks for.
 
 | Place | File | What it is |
 |---|---|---|
-| 0 | 0, by the name `Link_model` | Link; `Link_model_sl`, a second model in the same file, is at +0x90 (what draws it is not checked) |
+| 0 | 0, by the name `Link_model` | Link; `Link_model_sl`, a second model in the same file, is at +0x90 ("His body") |
 | 1 | | empty |
 | 2 | 8 | `SlitImage` |
 | 3 to 6 | 2 to 5 | the four swords |
@@ -49,7 +49,7 @@ goes stale: its answer, 1, tells the caller to make its instances again. While t
 
 ## The motions
 
-+0x110 holds 176 motions by number, their names in a table at `0x0070FC30` (24 bytes each: the name, whether it repeats, and three numbers for playing it, the first of them its speed; only the names are kept so far; filled before main by
++0x110 holds 176 motions by number, their names in a table at `0x0070FC30` (24 bytes each: the name, whether it repeats, and three numbers for playing it, its speed, the frame it starts at and its last frame; filled before main by
 `0x005C7318`, whose rows name a text each: `link_motion_names_0x005C7318.inc`). Each is a skeletal animation, found by its name (`0x00533304`) and bound to
 `Link_model` and then to `Link_model_sl` (`0x00133790`), so its tracks' targets end as the second model's.
 
@@ -96,6 +96,34 @@ address of the file's bytes, which are given back right after: nobody was found 
 
 Both heaps are the resource root's, made anew when a scene opens (`0x001E1750`). Until then neither can be read. The callers above are not ported.
 
+## His body
+
+What is drawn as Link is made with him, by `0x0028C954` (`src/game/player/player_model.*`): 0x144 bytes, kept at the player's +0x600. It has
+
+- **two instances**: one of `Link_model` (+0x10; 31 joints and 8 meshes), which is him, and one of `Link_model_sl` (+0x14; one mesh), in the layer 0xA0, with no pose of its own: it shares the first one's joints. What the second is for is not checked;
+- **six animations that choose what he wears** (+0x18 to +0x2C), below;
+- **two that move him** (+0x3C and +0x5C, `0x0028DD64`), each with all 176 motions. The upper body's leaves out the joints under `waist_jnt`, `skl_root` and `center`; the lower body's those under `stomach_jnt`.
+  So his arms can do one thing while his legs do another. Both begin with motion 0;
+- **a picture of him drawn beforehand** (+0x30, `0x0030022C`): 128 by 128 pixels, seen from one unit away and looking at a place 0.89 above his feet. What shows it is not checked;
+- the numbers of ten of his joints and of two meshes, the sheath's and the bracelet's, found by their names;
+- the ways his head, his left hand and his left shoulder stood when they were last placed. His model asks for these joints as it places them (`0x003790A0`, docs/poses.md). The same code turns them by hand during some motions, and the chest; that is not ported.
+
+**One model, and six animations that never play.** All that he can wear is in the one model. A version is a frame of a material animation: it stands still at frame 0 until something puts it at another, and
+then it is written into his materials once. What puts it there was read, not ported:
+
+| Animation | Last frame | What picks the frame |
+|---|---|---|
+| `Link_Change` | 2 | the level of item 0x1F: 3 is frame 1, 4 is frame 2, any other 0 (`0x0028C4CC`) |
+| `Link_SheathChange` | 1 | the level of item 0: 1 from level 3 on (`0x0028C45C`, which also hides or shows the sheath's mesh) |
+| `Link_BraceletChange` | 1 | what `0x00537C3C` says; the mesh is shown when the level of item 0x17 is not 0, but for some places (`0x004CE9C4`) |
+| `Link_GloveChange` | 2 | the level of item 0x1E: 2 is frame 1, 3 is frame 2 (`0x0028C40C`) |
+| `Link_BootsChange` | 1 | whether item 0x20 has a level (`0x00169A40`) |
+| `Link_FaceChange` | 9 | his face, by what he is doing: 49 places in the code of his states ask for one (`0x0028C8EC`) |
+
+All but the face are picked by `0x001DC9C8`, each time what is shown of him is decided (docs/link.md, "Put at his door"). That his +0x40C part's numbers are those items' is read from their places in it.
+
+What it uses of the animated models' code (docs/animations.md, "Making one play") has nothing of Link's in it.
+
 ## A new kind of place
 
 `0x004EECD4` (docs/world-frame.md, "A kind made ready") calls `0x005183A4`, which reads no file at all: it gets the player ready. With the shadows' mode (`0x0070BB68`) at 1 meanwhile and -1 after, `0x001DBD7C`:
@@ -113,3 +141,6 @@ The same kind asked for again changes nothing. No model is made here by what is 
 `tests/differential/test_link_models.py`, with `tests/objects/link_models_read.py` for the original's side: `link_models` (the holder from the player's files, every table and every
 motion's object whole, and the heaps; rows made up; each file missing; no room), `link_items` (each level of each item, read again and not), `link_stage_motions` (every stage in the table
 above and those next to it; an animation found and bound) and `link_kind`. The player and what hangs on him are the test's own, as the code that makes him is not ported.
+
+`tests/differential/test_link_body.py`, with `tests/objects/link_body_read.py`: `link_body` makes his body from the player's files and compares the object, both instances with every joint, bit and
+material's state, the eight animators and the picture; then each part at five frames, what the model asks as its joints are placed, no room, and what is not there.

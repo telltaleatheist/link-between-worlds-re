@@ -316,7 +316,8 @@ public:
     float scale[3];         // +0x50
 };
 
-// What the links call that is not ported: each stops at its address. The tests put their own answers in their place.
+// What the links call that is not ported, and a joint found by its name: each but that one stops at its address. The tests put
+// their own answers in their place.
 struct EffectLinkParts {
     // What 0x00110DF0 starts (0x10 bytes on the caller's stack).
     struct Start {

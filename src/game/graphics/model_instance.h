@@ -34,12 +34,17 @@ struct BchCulling;
 struct MeshDrawing;
 class MeshDraw;
 class H3dJointCall;
+class ModelAnimator;
 class ModelInstance;
 union PoolSlot;
 struct UniformRecord;
 
 // What 0x002C2D00 is given (0x40 bytes on the caller's stack; Link's slots fill it with 0x002C2C9C).
 struct ModelInstanceArg {
+    ModelInstanceArg() = default;
+    // 0x002C2C9C: an instance of `model` with states of its own, in the layer 0xC4.
+    explicit ModelInstanceArg(BchModel* of) : model(of), ownStates(1), layer(0xC4) {}
+
     sead::SafeString resourceName;     // +0x00: the .bch resource looked up when no model is given
     sead::SafeString modelName;        // +0x08: its model; empty: the resource's name
     BchModel* model = nullptr;         // +0x10
@@ -250,6 +255,14 @@ public:
     // 0x004D0804: after its model's file came back from VRAM: its states given their textures again (bit 8 of their flags
     // set), its slot in the render holder given up and claimed again in `heap` when it has one, and bit 14 of +0x164 set.
     void takeTextures(sead::Heap* heap);
+    // 0x00564A78: the number of its model's joint named `name`, 0xFFFF for none.
+    uint32_t joint(const sead::SafeString& name) const;
+    // 0x00584C14: the place among its meshes of the one its model's file names `name` (the names of a visibility animation's
+    // targets), -1 for none.
+    int32_t meshNamed(const sead::SafeString& name) const;
+    // 0x003B59C8, given what holds an instance (+0x04) and its animator (+0x28): what plays is to stop with the next step, and every
+    // joint is put back as the model's file has it.
+    static void rest(ModelInstance* instance, ModelAnimator* animator);
     // 0x00584CA8: the place of word `word` past +0x24 of material `material`'s state.
     uint32_t* stateWord(int32_t material, int32_t word);
 

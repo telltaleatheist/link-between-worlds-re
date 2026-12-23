@@ -118,8 +118,8 @@ class LinksOps:
             if o.u32(o.reg(0) + 0x24):
                 o._not_ported(uc, pc, size, user)
             return
-        if not self.answering:
-            return o._not_ported(uc, pc, size, user)
+        if not self.answering:   # the joint's lookup is ported: it runs for whoever else asks
+            return None if pc == JOINT else o._not_ported(uc, pc, size, user)
         r = [o.reg(i) for i in range(4)]
         if pc in (PLAY_EFFECTS, PLAY_SOUNDS):
             self.log.append('%x,%x,%s,%x,%x' % (pc, r[0], o.cstr(r[1]), r[2], r[3]))

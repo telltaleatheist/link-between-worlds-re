@@ -8,11 +8,13 @@
 #include <cstdint>
 
 #include "game/sdk/h3d_animation.h"
+#include "game/sead/safe_string.h"
 
 namespace albw {
 namespace display {
 
 class BchAnimation;
+class BchResource;
 class ModelInstance;
 
 // An animation playing (0x28 bytes; 0x00270A2C): -1, 0, 0.0, 0.0, 1.0, 0.0, 0 and bytes 0, 0xFF, 0, 1 at +0x1C and +0x24
@@ -49,6 +51,9 @@ struct AnimatorSlot {
 // What an animator is asked to play (0x5C bytes on the 3DS): up to three animations together, faded in from what plays now.
 struct AnimatorRequest {
     static constexpr int32_t kRoom = 3;   // +0x04
+    AnimatorRequest() = default;
+    // 0x002C11E8: one animation (below 0, none: what plays stops) from its start to its end, once or round as it says.
+    AnimatorRequest(int32_t number, int32_t frames, uint8_t keep);
     struct Play {              // 0x18 bytes
         int32_t number = -1;   // +0x00: the animation's place in the table; below 0, none
         float from = 0.0f;     // +0x04: the frame it starts at; 0 with a rate below 0, its last
@@ -88,10 +93,26 @@ public:
     // animation bound to `instance` (0x0013388C) when one is given.
     void setUp(int32_t tracks, int32_t frames, ModelInstance* instance);
 
+    // 0x00169608: animation `i` of the table the material animation of `resource` named `name`, or none when it has none
+    // of that name. 0x00169688 is the same for a skeletal one. FIX (A): no animator, no table or no resource is used through null.
+    static void setMaterials(ModelAnimator* self, uint32_t i, const sead::SafeString& name, const BchResource* resource);
+    static void setJoints(ModelAnimator* self, uint32_t i, const sead::SafeString& name, const BchResource* resource);
+    // 0x00133870: animation `i` of the table (the first when past it) bound to `instance` (BchAnimation::rebind).
+    uint32_t bindTo(uint32_t i, ModelInstance& instance);
+
+    // 0x00584D1C: the joint of `instance` named `name` and every joint below it left out of what the animator's animations
+    // move from then on, as far as there is room for them.
+    void leaveOut(const ModelInstance& instance, const sead::SafeString& name);
+    void leaveOut(uint16_t joint);   // inlined: that joint alone
+
     // 0x001696F8: what `request` asks for played, and what plays now left to fade out over the request's frames. What is
     // fading out already goes on doing so when half of it or more is still to be seen; the plays between are then dropped.
     // Whether anything was started: not when the same animations play already.
     uint32_t play(const AnimatorRequest& request);
+    // 0x0016898C: as play, but the same animations as play already start again where they are, with no fade.
+    void playAgain(const AnimatorRequest& request);
+    // 0x001692F8: what the next step is to start; nothing changes when `request` has none.
+    void ask(const AnimatorRequest& request);
     // 0x00169344: each animation of the request given a play and a free slot, its tracks' targets and frames cleared.
     void start(const AnimatorRequest& request);
 
@@ -129,10 +150,12 @@ public:
     uint32_t slotBlockSize = 0;           // ours: its bytes
 
 private:
-    // Where the original faults in the two copies of the code that makes room for a new start.
+    // Where the original faults in the copies of the code that makes room for a new start, or starts the same again.
     struct ChangePlaces {
-        uint32_t freeNew, freeOld, copy;
+        uint32_t freeNew, freeOld, copy, last = 0, loop = 0;
     };
+    // playAgain's part that the step has too, for a request that asks for something.
+    void changeOrRestart(const AnimatorRequest& request, const ChangePlaces& at);
     // Whether what plays now is what `request` asks for.
     bool plays(const AnimatorRequest& request) const;
     // What plays now left to fade out (or dropped, while half or more of what fades out already is still to be seen), and

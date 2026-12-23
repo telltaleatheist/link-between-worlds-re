@@ -153,6 +153,23 @@ A clip of whole matrices (primitive 9; the game's files have none) writes the mo
 **Materials.** A color track writes its parts one by one, 0 to 1 made 0 to 255; a texture's size, turn and place go to its coordinator; a pattern index picks one of the animation's
 textures, and a bit in the state's +0x02 says whether its format is 0xC. **Visibility:** one bit for each frame; target 0x2F is one mesh, any other the whole model.
 
+**Making one play.** What most actors do with an animator, one call each (`src/game/graphics/model_animator`, `model_instance`):
+
+| Address | What it does |
+|---|---|
+| 0x00169608, 0x00169688 | finds a file's material or skeletal animation by its name and puts it in the animator's table; none of that name leaves the place empty |
+| 0x00133870 | binds an animation of the table to an instance, so its tracks find its materials or joints |
+| 0x00584D1C | leaves a joint and all below it out of what the animator moves |
+| 0x002C11E8 | a request for one animation, from its start at rate 1 |
+| 0x001692F8 | keeps a request for the next step |
+| 0x0016898C | starts a request at once; the same animations as play already start again, with no fade, and whatever waited for the next step is forgotten |
+| 0x003B59C8 | asks for nothing to play, and puts every joint back as the model's file has it |
+| 0x00564A78, 0x00584C14 | a joint's number, or a mesh's place, by its name in the model's file |
+
+A model whose file names no meshes makes 0x00584C14 read through null: it is asked only of models that have the names.
+
+`startup_model_play` compares these with the original's on a bee, a door switch, a church's door and a scene's model.
+
 Tested by `startup_model_anim` (tests/differential/test_model_anim.py) against the original on the game's own models. Its longest clips (over 60 frames) are played to their end in steps of more than one frame.
 
 ## The keys

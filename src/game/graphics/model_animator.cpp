@@ -1,12 +1,14 @@
 // A model's animator (model_animator.h), decompiled by hand.
 #include "game/graphics/model_animator.h"
 
+#include <cstring>
 #include <new>
 
 #include "crt/arm_arith.h"
 #include "game/common/not_ported.h"
 #include "game/graphics/asset_singleton.h"
 #include "game/graphics/bch_animation.h"
+#include "game/graphics/bch_file.h"
 #include "game/graphics/model_instance.h"
 #include "game/sdk/h3d_play.h"
 #include "game/sead/heap.h"
@@ -80,6 +82,71 @@ void ModelAnimator::set(uint32_t i, BchAnimation* animation) {
     if (!slot)
         originalFaults(animation ? 0x0016A2D8 : 0x0016A2F0, "an animator with no table: written through null");
     *slot = animation;
+}
+
+namespace {
+
+// 0x00169608 and 0x00169688 past the search. `kindPc` is where the kind of an animation found is read, `foundPc` where it
+// is put in the table, `nonePc` and `clearPc` the same when none was found.
+struct FindPlaces {
+    uint32_t kindPc, foundPc, nonePc, clearPc;
+};
+
+void setFound(ModelAnimator* self, uint32_t i, BchAnimation* animation, const FindPlaces& pc) {
+    if (!self)
+        originalFaults(animation ? pc.kindPc : pc.nonePc, "no animator to find an animation for: its table read through null");
+    if (animation && self->kind < 0)
+        self->kind = bchBytes(*animation->h3d, animation->record, 8, pc.kindPc + 0x10)[5];
+    BchAnimation** const place = at(self->table, self->tableSize, i);
+    if (!place)
+        originalFaults(animation ? pc.foundPc : pc.clearPc, "an animator with no table: written through null");
+    *place = animation;
+}
+
+}  // namespace
+
+// 0x00169608
+void ModelAnimator::setMaterials(ModelAnimator* self, uint32_t i, const sead::SafeString& name, const BchResource* resource) {
+    setFound(self, i, findAnimation(resource, name, 1), {0x0016962C, 0x00169654, 0x0016965C, 0x00169670});   // 0x00533304
+}
+
+// 0x00169688
+void ModelAnimator::setJoints(ModelAnimator* self, uint32_t i, const sead::SafeString& name, const BchResource* resource) {
+    setFound(self, i, findAnimation(resource, name, 0), {0x001696AC, 0x001696D4, 0x001696DC, 0x001696F0});   // 0x00533304
+}
+
+// 0x00133870
+uint32_t ModelAnimator::bindTo(uint32_t i, ModelInstance& instance) {
+    BchAnimation** const place = at(table, tableSize, i);
+    if (!place)   // FIX (A)
+        originalFaults(0x00133884, "an animator with no table: an animation to bind read through null");
+    if (!*place)
+        originalFaults(0x001338A0, "no animation to bind to an instance: its model written through null");
+    return (*place)->rebind(instance);   // 0x0013388C
+}
+
+// Inlined in 0x0028DD64 and 0x00584D1C.
+void ModelAnimator::leaveOut(uint16_t joint) {
+    if (stepNum < stepMax)
+        steps[stepNum++] = joint;
+}
+
+// 0x00584D1C, with 0x0011F6B4 (whether a joint is below another, up the parents' numbers).
+void ModelAnimator::leaveOut(const ModelInstance& instance, const sead::SafeString& name) {
+    if (!instance.model)
+        originalFaults(0x00584D30, "an instance with no model: its joints' names read through null");
+    const uint32_t top = instance.joint(name);
+    const BchSkeleton* const sk = instance.skeleton;
+    if (int32_t(sk ? sk->idCount : 0) < int32_t(top))
+        return;
+    if (!sk)
+        originalFaults(0x00584DE8, "an instance with no skeleton: its joints' count read through null");
+    for (uint16_t i = 0; i < sk->idCount; ++i) {
+        uint32_t above = i;
+        while (above != top && (above = sk->ids[above]) < sk->idCount) {}
+        if (above == top)
+            leaveOut(i);
+    }
 }
 
 // 0x0016A02C
@@ -214,6 +281,24 @@ void ModelAnimator::change(const AnimatorRequest& request, const ChangePlaces& p
         notPorted(0x0010DBB4);
 }
 
+// 0x002C11E8
+AnimatorRequest::AnimatorRequest(int32_t number, int32_t fade, uint8_t keepOld) : count(1), frames(fade), keep(keepOld) {
+    plays[0].number = number;
+}
+
+// 0x001692F8. The original copies as many plays as `request` counts, and counts them only when they fit.
+void ModelAnimator::ask(const AnimatorRequest& request) {
+    if (request.count == 0)
+        return;
+    if (uint32_t(request.count) <= uint32_t(AnimatorRequest::kRoom)) {
+        for (int32_t i = 0; i < request.count; ++i)
+            next.plays[i] = request.plays[i];
+        next.count = request.count;
+    }
+    next.frames = request.frames;
+    next.keep = request.keep;
+}
+
 // 0x001696F8
 uint32_t ModelAnimator::play(const AnimatorRequest& request) {
     const bool starts = request.count != 0 && (plays0.num == 0 || !plays(request));
@@ -271,17 +356,28 @@ void moveOn(AnimatorPlay& p) {
 
 }  // namespace
 
+void ModelAnimator::changeOrRestart(const AnimatorRequest& request, const ChangePlaces& pc) {
+    if (plays0.num == 0 || !plays(request)) {
+        change(request, pc);
+        return;
+    }
+    for (int32_t i = 0; i < request.count; ++i)
+        begin(plays0.ptr[i], request.plays[i], pc.last, pc.loop);
+    if (mA4)
+        notPorted(0x0010DBB4);
+}
+
+// 0x0016898C
+void ModelAnimator::playAgain(const AnimatorRequest& request) {
+    if (request.count != 0)
+        changeOrRestart(request, {0x00168C84, 0x00168BE8, 0x00168C10, 0x00168A80, 0x00168AA0});
+    next.count = 0;
+}
+
 // 0x00169A80
 void ModelAnimator::step() {
     if (next.count != 0) {
-        if (plays0.num != 0 && plays(next)) {
-            for (int32_t i = 0; i < next.count; ++i)
-                begin(plays0.ptr[i], next.plays[i], 0x00169B74, 0x00169B94);
-            if (mA4)
-                notPorted(0x0010DBB4);
-        } else {
-            change(next, {0x00169D78, 0x00169CDC, 0x00169D04});
-        }
+        changeOrRestart(next, {0x00169D78, 0x00169CDC, 0x00169D04, 0x00169B74, 0x00169B94});
         next.count = 0;
     }
     if (albw_fcmp_gt(m88, 0.0f) && kind == 0)

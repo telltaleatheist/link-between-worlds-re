@@ -1196,7 +1196,7 @@ What comes back is asked for its class (`0x0052ED54`) and kept at +0x14 of the o
 | +0x5F4 | his body against the ground and walls: two lists of 0x30 contacts of 0x9C bytes. Shared: four other callers | `0x001FE6C8` | 0x3DC8 | none | 416; its reset `0x001FE4C0` ported | H1 |
 | +0x5F8 | the energy gauge | `0x002D40FC` | 0x3C | `0x006DD688` | ported (`PlayerPart5F8`) | |
 | +0x5FC | the buttons and the stick | `0x0031E4DC` | 0x38 | `0x006E0744` | ported (`PlayerPart5FC`) | |
-| +0x600 | **his drawn model**: Link_model, a second one (Link_model_sl), six animations that choose his version (Link_Change, SheathChange, BraceletChange, GloveChange, BootsChange, FaceChange), two that move him, the picture of him drawn beforehand (+0x30, `0x0030022C`, ported), ten joints by name | `0x0028C954` | 0x144 | `0x006DA424` | 3,100, and what it calls | H2 |
+| +0x600 | **his drawn model**: Link_model, a second one (Link_model_sl), six animations that choose his version (Link_Change, SheathChange, BraceletChange, GloveChange, BootsChange, FaceChange), two that move him, the picture of him drawn beforehand (+0x30, `0x0030022C`), ten joints by name | `0x0028C954` | 0x144 | `0x006DA424` | ported (`LinkModel`; docs/link-models.md, "His body") | H2 |
 | +0x604 | **how he stands and moves**: his last good place and four older ones, what he touches this step and the step before | `0x003441F0` | 0x53C | `0x006E2FFC` | 1,948 | H3 |
 | +0x604's +0x28 | the flat Link: FrescoBase.bch with a normal map, FlatLightBow.bch and its arrow | `0x002D34B4` | 0x104 | none | 1,620 | H3 |
 | +0x608 | **what can hit him**: six shapes, put into the collision (`0x004A9948`, ported) under his number | `0x003623F8` | 0x5D4 | `0x006E492C` | ported (`HitReceiver`, "What can hit Link") | |
@@ -1259,7 +1259,7 @@ In the order the game reaches them. Where "ran" is less than "bytes", the rest i
 | story | what it is | bytes | fns | ran | for players | the test that reaches it | needs |
 |---|---|---|---|---|---|---|---|
 | H1 | Link himself: the actor, his smaller parts and his shadow; and taken out | 5,216 | 28 | 5,056 | there is a Link in the game | `0x005182D0` with the big parts answered: the object, its lists and its calls in order compared; then `0x00518488` and `0x001DF43C` | nothing |
-| H2 | His drawn model and its two motions | 5,728 | 14 | 5,648 | his body, with sheath, bracelet, glove, boots and face in the right version | `0x0028C954` alone, on the player's files (as `link_models` reads them): the instances, animations and joint numbers compared | W16's two helpers (280 bytes), or takes them |
+| H2 (ported) | His drawn model and its two motions | 5,728 | 14 | 5,648 | his body, with sheath, bracelet, glove, boots and face in the right version | `0x0028C954` alone, on the player's files (as `link_models` reads them): the instances, animations and joint numbers compared | W16's two helpers (280 bytes), or takes them |
 | H3 | How he stands and moves, and the flat Link | 3,984 | 7 | 3,984 | the state his walking and falling is worked out in, and his painting | `0x003441F0` on the player's files, then `0x00340704` on a drawn state | the same two helpers |
 | H4 | **Ported** ("What can hit Link"). What can hit him: six shapes in the collision | 2,456 | 10 | 2,456 | enemies and hazards can touch him | `0x003623F8`, then `0x00361C34` for the states and joints it tells apart; the shapes compared | nothing |
 | H5 | The seven events his state machine holds | 4,892 | 17 | 4,876 | going down, warps, the bell and camera moves can take over | `link_machine_build` with the seven made for real, every byte compared | W7's event class (at work) |
@@ -1276,14 +1276,15 @@ In the order the game reaches them. Where "ran" is less than "bytes", the rest i
 
 - **H1**: the steps 1 to 4 above but for the parts that have their own story. Its shadow part, his body's contacts (`0x001FE6C8`), `0x004ECF6C` and `0x002978FC` are shared.
 - **H2**: `0x0028C954` and `0x0028DD64`, one motion's set-up for 0xB0 motions, used twice. Shared: `0x0016898C`, `0x00564A78`, `0x00169608`, `0x00522E7C`, `0x001692F8` and `0x002C2C9C`,
-  which serve every animated model.
+  which serve every animated model. Ported, with `0x002C11E8` and `0x00584C14`. Making it places the joints, so `0x003790A0` (H7) is reached here for the head, the left hand and the left shoulder: its
+  plain ways are ported with it, and the turning by hand stops.
 - **H4** (ported): at every step `0x00361C34` puts the shapes round him, by joint and by state. `0x00432F48` and `0x00433694` are two slots of the shapes' classes. `0x004EDEA0` and `0x004D8054` are shared.
 - **H5**: what each of the seven is for is read from its names and slots only: a plain camera event; `0x002FCDA0`; going down (`0x00502E5C`); one that owns a heap,
   GetMdlHeap, for the model of a thing he got (`0x001B687C`); the way in (`0x002FDFE8`); the bell and its warp (`0x00230174`: Wait, UI, SwingBell, Warp, TakeOff and two more); and `0x002FCFC8`.
   Going down and `0x002FCFC8` are built on `0x00230DD0`, with the states Normal, CameraMove, Wait and Pop.
   The event bases under them (`0x00502768`, `0x00230740`, `0x001663BC`, `0x00230DD0`) are shared: other actors' events are built on them.
 - **H6**: nothing of it is Link's alone. It is here because he is the first actor that links sounds.
-- **H7**: `0x003790A0` is called for each joint as the model is posed, and turns four of the ten by hand, by the motion that plays and by his way (which four is not looked up). Its two
+- **H7**: `0x003790A0` is called for each joint as the model is posed, and turns four of the ten by hand, by the motion that plays and by his way: the head, the chest, the left hand and the left shoulder. What it does when it turns none is ported (`LinkModel::JointCall`). Its two
   helpers, `0x0014D7F4` and `0x0014D8A4`, never ran. `0x0053F7CC` and `0x0028D580` choose a motion; today the state machine asks its host for both.
 - **H8**: what is shown goes by the machine's +0x84, the item in use, and by flags. `0x002C34A4` and `0x00151148` to `0x001512B4` are the shadow's, shared by nearly every actor (189 callers).
 - **H9**: the resets, the arrival's state, `0x001DD48C` (hearts given and taken), and the invincible Link's blinking and sound (`0x0028FE68`), which the machine runs at every step.
@@ -1318,7 +1319,7 @@ also has (+0x2CC, +0x3D0, +0x3E8), so every ported state and slot will be touche
 handful of its fields.
 
 **Where they meet the stories already planned.** W4 calls H9, and can be tested with it answered. W7's event is one of H5's seven, and at work now: `0x002FDFE8` and `0x00502768` drop out of H5 when it lands.
-W16 reads the files H3's flat Link is made of, and has the two helpers `0x002C11E8` and `0x00584C14`. W17 and W19 only move him. The camera that follows Link (ALBW-330, W10 to W13)
+W16 reads the files H3's flat Link is made of, and has the two helpers `0x002C11E8` and `0x00584C14` (ported with H2). W17 and W19 only move him. The camera that follows Link (ALBW-330, W10 to W13)
 needs his place, way and speed, so H1 and H3; W13's ray `0x004A8030` is needed by H9 and H11.
 
 ### Left out, with why

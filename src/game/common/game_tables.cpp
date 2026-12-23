@@ -36,6 +36,7 @@ constexpr uint32_t kStageOutRows = 0x006A3630;
 constexpr uint32_t kHeightScales = 0x006A36AC;
 constexpr uint32_t kDefaultShadowLinks = 0x00694940;
 constexpr uint32_t kLinkItemFiles = 0x006A3288;
+constexpr uint32_t kLinkMotionRows = 0x0070FC30;
 constexpr uint32_t kActorGroups = 0x00693A60;
 constexpr uint32_t kActorModelCounts = 0x00693CE0;
 constexpr uint32_t kFieldParts = 0x0069E0B8;
@@ -260,12 +261,17 @@ bool loadActorNames(const uint8_t* code, std::size_t size) {
     return counted == kActorModelNames;
 }
 
-// 0x005C7318's rows and the table at 0x006A3288; false when one is not a text.
+// 0x005C7318's rows, the numbers beside their names, and the table at 0x006A3288; false when a name is not a text.
 bool loadLinkNames(const uint8_t* code, std::size_t size) {
     bool ok = true;
 #define LINK_MOTION_NAME(n, at) ok = ok && text(code, size, at, gTables.linkMotionNames[n]);
 #include "game/player/link_motion_names_0x005C7318.inc"
 #undef LINK_MOTION_NAME
+    for (uint32_t n = 0; n < kLinkMotions; ++n) {
+        const uint32_t row = kLinkMotionRows + 0x18 * n;
+        gTables.linkMotions[n] = {code[row + 8 - kCodeBase], albw_f32_from_bits(word(code, row + 0xC)),
+                                  albw_f32_from_bits(word(code, row + 0x10)), albw_f32_from_bits(word(code, row + 0x14))};
+    }
     for (uint32_t i = 0; i < kLinkItems * 4; ++i)
         ok = ok && text(code, size, word(code, kLinkItemFiles + 4 * i), gTables.linkItemFiles[i / 4][i % 4]);
     return ok;

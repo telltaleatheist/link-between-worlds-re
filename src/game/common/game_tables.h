@@ -88,6 +88,14 @@ constexpr int32_t kEntryPlaces = 570;
 constexpr int32_t kLinkMotions = 0xB0;
 constexpr int32_t kLinkItems = 11;
 
+// How one of Link's motions is played (0x0070FC30's rows, past the name).
+struct LinkMotionRow {
+    uint8_t loops;   // +0x08: whether it goes round
+    float rate;      // +0x0C: the frames it moves on by each step
+    float from;      // +0x10: the frame it starts at; below 0, its first
+    float last;      // +0x14: its last frame; below 0, its own
+};
+
 struct GameTables {
     AtanRow atan[129];        // 0x006C53D8: atan(i / 128) for i from 0 to 128 (the last row's base is 0x20000000, 45 degrees)
     SinCosTable sinCos;       // 0x006C3AB8: the sine and cosine of each 256th of a turn, with their slopes (0x00115154)
@@ -203,6 +211,7 @@ struct GameTables {
     // docs/link-models.md: the names the static initializer 0x005C7318 gives Link's motions (the SafeStrings at 0x0070FC30 + 0x18 * n),
     // and the names of his items' files (the words at 0x006A3288), by item and quality.
     char linkMotionNames[kLinkMotions][64];
+    LinkMotionRow linkMotions[kLinkMotions];   // the rest of each row at 0x0070FC30 + 0x18 * n
     char linkItemFiles[kLinkItems][4][64];
 };
 

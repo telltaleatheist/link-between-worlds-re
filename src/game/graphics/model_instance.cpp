@@ -11,6 +11,7 @@
 #include "game/graphics/bch_animation.h"
 #include "game/graphics/bch_model.h"
 #include "game/graphics/holder_2330f8.h"
+#include "game/graphics/model_animator.h"
 #include "game/graphics/render_mgr.h"
 #include "game/graphics/render_singleton.h"
 #include "game/sead/heap.h"
@@ -611,6 +612,50 @@ BchAnimation* findAnimation(const BchResource* resource, const sead::SafeString&
             return a;
     }
     return nullptr;
+}
+
+namespace {
+
+// What `name` is in one of a model's name trees (`tree` its place in the model's record). FIX (A): no model is read through null.
+uint16_t namedIn(const BchModel* model, uint32_t tree, const sead::SafeString& name, uint32_t faultAt) {
+    if (!model)
+        originalFaults(faultAt, "an instance with no model: its names read through null");
+    const char* const text = name.cstr();
+    return findName(*model->h3d, plus(model->model, tree), text, uint32_t(std::strlen(text)));   // 0x00564ABC
+}
+
+}  // namespace
+
+// 0x00564A78
+uint32_t ModelInstance::joint(const sead::SafeString& name) const { return namedIn(model, 0x74, name, 0x00564A84); }
+
+// 0x00584C14
+int32_t ModelInstance::meshNamed(const sead::SafeString& name) const {
+    const uint16_t wanted = namedIn(model, 0x88, name, 0x00584C24);
+    if (wanted == 0xFFFF)
+        return -1;
+    for (int32_t i = 0; i < meshes.ptrNum; ++i) {
+        const MeshDraw* const d = static_cast<const MeshDraw*>(meshes.ptrs[i]);
+        if (!d)
+            originalFaults(0x00584C84, "a mesh there was no room for: its record read through null");
+        if (le16(bchBytes(*d->meshFile, d->mesh, 6, 0x00584C88) + 4) == wanted)
+            return i;
+    }
+    return -1;
+}
+
+// 0x003B59C8
+void ModelInstance::rest(ModelInstance* instance, ModelAnimator* animator) {
+    if (!animator)
+        originalFaults(0x00169318, "no animator to stop: what it is asked read through null");
+    animator->ask(AnimatorRequest(-1, 0, 0));
+    if (!instance)
+        originalFaults(0x003B5A00, "no instance to put back as its file has it: its skeleton read through null");
+    if (!instance->model)
+        originalFaults(0x003B5A08, "an instance with no model: its joints read through null");
+    if (!instance->skeleton)
+        originalFaults(0x00566764, "an instance with no skeleton: its joints' count read through null");
+    h3dRestJoints(*instance->model->h3d, instance->model->model, *instance->skeleton);   // 0x00566750
 }
 
 // 0x004D0134

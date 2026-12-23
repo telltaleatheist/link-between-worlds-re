@@ -303,7 +303,10 @@ bool linkModelsOp(const std::string& text, std::string& answer, std::string& blo
         answer = hex(resource3(gAround->file));
         heaps = {heap};
     } else if (verb == "give") {
-        albw::actorProfile(kLink)->models[x(0)] = gAround->file;
+        if (w[0] == "m" || w[0] == "s")
+            (w[0] == "m" ? models->models : models->seconds)[0] = static_cast<BchModel*>(gAround->file->models.ptrs[x(1)]);
+        else
+            albw::actorProfile(kLink)->models[x(0)] = gAround->file;
     } else if (verb == "find") {   // in it, or in none
         const std::string name = w.size() > 1 ? w[1] : "";
         const char* text = name.c_str();

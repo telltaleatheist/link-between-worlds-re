@@ -191,6 +191,9 @@ void h3dBuildStates(BchStateSet& u, const H3dResource& h, BchRef model, const ui
 void h3dBuildSkeleton(BchSkeleton& sk, const H3dResource& h, BchRef model, const uint8_t* m, const uint32_t* s,
                       void* block, uint32_t blockAt);
 
+// 0x00566750: every joint's pose put back as the model's file has it, and marked as moved.
+void h3dRestJoints(const H3dResource& h, BchRef model, BchSkeleton& sk);
+
 // 0x005666D4: the model's bits copied into `block` (the sizes' fourth; `blockAt` its 3DS address), for the model whose
 // record is at `model` (`m` its bytes).
 void h3dBuildBits(BchBits& b, const H3dResource& h, BchRef model, const uint8_t* m, const uint32_t* s, void* block,

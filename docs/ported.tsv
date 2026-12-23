@@ -3949,7 +3949,7 @@ address	status	ported_where	reaching_tests	story	note
 0056613C	full	src/game/sdk/h3d_model.cpp albw::display::h3dModelSizes	startup_bch_objects,startup_bch_models	ALBW-192	decompiled by hand from the machine code; against the original in Unicorn after main and the run (startup_bch_objects: model files from the dump with their records' bytes changed for the edges)
 00566350	full	src/game/sdk/h3d_model.cpp albw::display::h3dBuildSkeleton	startup_bch_objects,startup_bch_models	ALBW-192	decompiled by hand from the machine code; against the original in Unicorn after main and the run (startup_bch_objects: model files from the dump with their records' bytes changed for the edges)
 00566508	full	src/game/sdk/h3d_model.cpp albw::display::fillState	startup_bch_objects,startup_bch_models	ALBW-192	decompiled by hand from the machine code; against the original in Unicorn after main and the run (startup_bch_objects: model files from the dump with their records' bytes changed for the edges)
-00566750	full	src/game/sdk/h3d_model.cpp albw::display::posesFrom	startup_bch_objects,startup_bch_models	ALBW-192	decompiled by hand from the machine code; against the original in Unicorn after main and the run (startup_bch_objects: model files from the dump with their records' bytes changed for the edges)
+00566750	full	src/game/sdk/h3d_model.cpp albw::display::h3dRestJoints	startup_bch_objects,startup_bch_models	ALBW-192	decompiled by hand from the machine code; against the original in Unicorn after main and the run (startup_bch_objects: model files from the dump with their records' bytes changed for the edges)
 00566A28	full	src/game/sdk/h3d_model.cpp albw::display::h3dBuildStates	startup_bch_objects,startup_bch_models	ALBW-192	decompiled by hand from the machine code; against the original in Unicorn after main and the run (startup_bch_objects: model files from the dump with their records' bytes changed for the edges)
 003FB500	full	src/game/sdk/h3d_model.cpp albw::display::take	startup_bch_objects,startup_bch_models	ALBW-192	decompiled by hand from the machine code; against the original in Unicorn after main and the run (startup_bch_objects: model files from the dump with their records' bytes changed for the edges)
 00133600	full	src/game/graphics/bch_animation.cpp albw::display::BchAnimation::bind	startup_bch_animations,startup_bch_models,startup_bch_objects	ALBW-193	decompiled by hand from the machine code; against the original in Unicorn after main and the run (startup_bch_animations: animation files from the dump with their records' bytes changed for the edges)
@@ -6226,6 +6226,24 @@ address	status	ported_where	reaching_tests	story	note
 0051E520	full	src/game/common/object_0070b800.cpp Object70B800::captureHidden	startup_eye_views_made	ALBW-376	null pointers stop (FIX (A), docs/fixes.md)
 003C1EA0	full	src/game/graphics/holder_2c3034.cpp FollowingView::~FollowingView (an eye's view)	startup_eye_views_made	ALBW-376	
 00300548	full	src/game/graphics/holder_2c3034.cpp FollowingView::~FollowingView	startup_eye_views_made	ALBW-376	
+0028C954	full	src/game/player/player_model.cpp LinkModel::LinkModel	link_body	ALBW-422	null pointers stop (FIX (A), docs/fixes.md)
+0028DD64	full	src/game/player/player_model.cpp LinkModel::Motion::Motion	link_body	ALBW-422	null pointers stop (FIX (A), docs/fixes.md)
+0028D570	full	src/game/player/player_model.cpp LinkModel::~LinkModel	link_body	ALBW-422	
+003790A0	partial	src/game/player/player_model.cpp LinkModel::JointCall::placed	link_body	ALBW-422	only what it does when it turns no joint; the turning stops at 0x00379108, 0x003792CC, 0x00379520 and 0x00379A28
+0055326C	full	src/game/player/player_model.cpp motionFile	link_body	ALBW-422	inlined in LinkModel
+0016898C	full	src/game/graphics/model_animator.cpp ModelAnimator::playAgain	startup_model_play,link_body	ALBW-422	null pointers stop (FIX (A), docs/fixes.md)
+001692F8	full	src/game/graphics/model_animator.cpp ModelAnimator::ask	startup_model_play	ALBW-422	null pointers stop (FIX (A), docs/fixes.md)
+00169608	full	src/game/graphics/model_animator.cpp ModelAnimator::setMaterials	startup_model_play,link_body	ALBW-422	null pointers stop (FIX (A), docs/fixes.md)
+00169688	full	src/game/graphics/model_animator.cpp ModelAnimator::setJoints	startup_model_play	ALBW-422	null pointers stop (FIX (A), docs/fixes.md)
+00133870	full	src/game/graphics/model_animator.cpp ModelAnimator::bindTo	startup_model_play,link_body	ALBW-422	null pointers stop (FIX (A), docs/fixes.md); runs on into 0x0013388C
+00584D1C	full	src/game/graphics/model_animator.cpp ModelAnimator::leaveOut	startup_model_play,link_body	ALBW-422	null pointers stop (FIX (A), docs/fixes.md)
+0011F6B4	full	src/game/graphics/model_animator.cpp ModelAnimator::leaveOut	startup_model_play,link_body	ALBW-422	inlined
+002C11E8	full	src/game/graphics/model_animator.cpp AnimatorRequest::AnimatorRequest	startup_model_play,link_body	ALBW-422	
+002C2C9C	full	src/game/graphics/model_instance.h ModelInstanceArg::ModelInstanceArg	startup_model_play,link_body	ALBW-422	
+00564A78	full	src/game/graphics/model_instance.cpp ModelInstance::joint	startup_model_play,link_body	ALBW-422	null pointers stop (FIX (A), docs/fixes.md); runs on into 0x00564ABC
+00584C14	full	src/game/graphics/model_instance.cpp ModelInstance::meshNamed	startup_model_play,link_body	ALBW-422	null pointers stop (FIX (A), docs/fixes.md)
+003B59C8	full	src/game/graphics/model_instance.cpp ModelInstance::rest	startup_model_play	ALBW-422	null pointers stop (FIX (A), docs/fixes.md)
+00522E7C	full	src/game/graphics/bch_model.cpp albw::display::BchModel::buildStates	startup_model_play,link_body,startup_model_instance	ALBW-422	ported with the instances and not listed then
 0016E354	full	src/game/graphics/bch_model.cpp albw::display::BchModel::takeTextures	startup_neighbor_leave	ALBW-402	by hand from the disassembly; against the original in Unicorn on models of the player's files, and made-up cases for the branches those don't take
 001E06AC	full	src/game/app/resource_root.cpp albw::ResourceRoot::replaceRecord	startup_neighbor_read	ALBW-402	by hand from the disassembly; against the original in Unicorn; a record past the seven stops (FIX (A))
 001E14F8	full	src/game/app/resource_root.cpp albw::ResourceRoot::readStreamed	startup_neighbor_read	ALBW-402	by hand from the disassembly; against the original in Unicorn on a neighbor of the player's, stopped at chosen reads, and with no room; never called by the game: preserved

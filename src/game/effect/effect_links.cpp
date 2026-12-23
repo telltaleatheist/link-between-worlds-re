@@ -11,6 +11,7 @@
 #include "game/effect/effect_resource.h"
 #include "game/effect/effect_system.h"
 #include "game/effect/link_read.h"
+#include "game/graphics/model_instance.h"
 #include "game/sead/heap.h"
 #include "game/sead/resource_mgr.h"
 
@@ -36,7 +37,7 @@ EffectLinkParts gEffectLinkParts = {
     [](PoolEntry40&) { notPorted(0x00110848); },
     [](effect::Slot288&) { notPorted(0x003F7FA0); },
     [](PoolEntry48&, int32_t) { notPorted(0x004A6DE0); },
-    [](display::ModelInstance&, const sead::SafeString&) -> uint32_t { notPorted(0x00564A78); },
+    [](display::ModelInstance& model, const sead::SafeString& name) { return model.joint(name); },
 };
 
 namespace {

@@ -16,7 +16,7 @@ numbers are hex.
   kind            0x005183A4: Link's player after it, and the word at 0x0070BB68 (docs/link-models.md)
   part v          0x002557A0 alone, given v
   file path       a file read by 0x00504D48 in the task's heap, for the next ones
-  give n          that file as Link's profile's file n
+  give n          that file as Link's profile's file n; 'give m k' or 'give s k', its model k as his own or his second
   find k [name] [x]   0x00533304 in it for the kind k; with x, in no file; the name '@', its first animation's own
   bind a m        0x00133790: its animation a (its targets made 0x7777, its textures 0 and the
                   model's states' flags cleared first) bound to its model m; '-' for none
@@ -204,7 +204,10 @@ class LinkModelsOps:
             self.file = in_heap(LOAD, [u(RENDER), ARG])
             return '%x' % self.file, [o.render.heap], False
         elif verb == 'give':
-            put(self._profile() + 0x1C8 + 4 * x(0), self.file)
+            if w[0] in 'ms':
+                put(models + (0x10 if w[0] == 'm' else 0x90), u(u(self.file + 0xD0) + 4 * x(1)))
+            else:
+                put(self._profile() + 0x1C8 + 4 * x(0), self.file)
         elif verb == 'find':
             name = self._text(TEXT, w[1] if len(w) > 1 else '')
             if w[1:2] == ['@']:   # its first animation's own name

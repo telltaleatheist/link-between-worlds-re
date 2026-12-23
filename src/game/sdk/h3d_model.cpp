@@ -204,7 +204,7 @@ void h3dBuildStates(BchStateSet& u, const H3dResource& h, BchRef model, const ui
 
 // 0x00566750: each bone's pose: its flags with bit 1 set, its scale (+0x08), and its matrix, the rotation of its
 // angles (+0x14, in radians, turned into the sine table's units) moved by its translation (+0x20).
-static void posesFrom(const H3dResource& h, BchRef model, BchSkeleton& sk) {
+void h3dRestJoints(const H3dResource& h, BchRef model, BchSkeleton& sk) {
     for (uint32_t i = 0; i < sk.poseCount; ++i) {
         const BchTarget bt = bchTarget(h, plus(model, 0x70), 0x00566790);
         const uint8_t* const b = bchBytes(*bt.file, plus(bt.ref, 0x64 * i), 0x64, 0x005667A4);
@@ -256,7 +256,7 @@ void h3dBuildSkeleton(BchSkeleton& sk, const H3dResource& h, BchRef model, const
         if (le32(b) & 0x70000)
             moving = true;
     }
-    posesFrom(h, model, sk);
+    h3dRestJoints(h, model, sk);
     sk.kind = m[1];
     if (moving) {
         sk.flags = uint8_t(sk.flags | 1);
