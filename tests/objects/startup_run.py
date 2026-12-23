@@ -78,6 +78,7 @@ import startup_mesh_draw  # noqa: E402
 import startup_mesh_lights  # noqa: E402
 import startup_mesh_uniforms  # noqa: E402
 import startup_shadow  # noqa: E402
+import startup_own_draw  # noqa: E402
 import startup_prim  # noqa: E402
 import startup_romfs  # noqa: E402
 import startup_byaml  # noqa: E402
@@ -166,7 +167,7 @@ SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_ima
                          'tests/objects/effect_ops.h',
                          'tests/objects/startup_resload.py', 'tests/objects/startup_cull.py', 'tests/objects/cull_ops.h', 'tests/objects/startup_pose.py', 'tests/objects/pose_ops.h', 'tests/objects/resload_ops.h',
                          'tests/objects/startup_archive.py', 'tests/objects/archive_ops.h',
-                         'tests/objects/startup_prim.py', 'tests/objects/startup_shadow.py', 'tests/objects/shadow_ops.h', 'tests/objects/startup_frame_draw.py', 'tests/objects/frame_draw_ops.h', 'tests/objects/startup_frame_end.py', 'tests/objects/frame_end_ops.h', 'tests/objects/startup_mesh_draw.py', 'tests/objects/mesh_draw_ops.h', 'tests/objects/startup_mesh_lights.py', 'tests/objects/mesh_lights_ops.h', 'tests/objects/startup_mesh_uniforms.py', 'tests/objects/mesh_uniforms_ops.h', 'src/game/engine/texcoord_math.h', 'src/game/graphics/mesh_draw.h', 'tests/objects/startup_scene_steps.py', 'tests/objects/scene_steps_ops.h', 'src/game/graphics/gpu_frame.h', 'tests/objects/prim_ops.h', 'tests/objects/prim_image.h',
+                         'tests/objects/startup_prim.py', 'tests/objects/startup_shadow.py', 'tests/objects/shadow_ops.h', 'tests/objects/startup_own_draw.py', 'tests/objects/own_draw_ops.h', 'tests/objects/startup_frame_draw.py', 'tests/objects/frame_draw_ops.h', 'tests/objects/startup_frame_end.py', 'tests/objects/frame_end_ops.h', 'tests/objects/startup_mesh_draw.py', 'tests/objects/mesh_draw_ops.h', 'tests/objects/startup_mesh_lights.py', 'tests/objects/mesh_lights_ops.h', 'tests/objects/startup_mesh_uniforms.py', 'tests/objects/mesh_uniforms_ops.h', 'src/game/engine/texcoord_math.h', 'src/game/graphics/mesh_draw.h', 'tests/objects/startup_scene_steps.py', 'tests/objects/scene_steps_ops.h', 'src/game/graphics/gpu_frame.h', 'tests/objects/prim_ops.h', 'tests/objects/prim_image.h',
                          'src/game/graphics/primitive_renderer.h', 'src/game/sdk/gr_shader_full.h',
                          'src/game/sdk/gr_render_parts.h', 'src/game/sdk/gr_texture.h', 'src/game/sdk/h3d_model.h', 'src/game/sdk/h3d_pose.h', 'src/game/sdk/h3d_animation.h', 'src/game/graphics/primitive_util.h',
                          'tests/objects/play_camera_read.py', 'tests/objects/play_camera_ops.h', 'src/game/common/play_camera.h', 'src/game/common/follow_view.h', 'src/game/engine/fading_wave.h', 'tests/objects/startup_byaml.py', 'tests/objects/byaml_ops.h', 'tests/objects/course_read.py', 'tests/objects/course_ops.h', 'tests/objects/stage_read.py', 'tests/objects/stage_ops.h', 'tests/objects/kind_ready.py', 'tests/objects/kind_ops.h', 'tests/objects/camera_read.py', 'tests/objects/camera_ops.h', 'tests/objects/actor_make.py', 'tests/objects/actor_ops.h', 'tests/objects/quiet_actor.h', 'tests/objects/life_run.py', 'tests/objects/life_ops.h', 'tests/objects/world_read.py', 'tests/objects/world_ops.h', 'tests/objects/world_step.py', 'tests/objects/world_step_ops.h', 'src/game/common/stage_lookups.h', 'src/game/actor/area_change_clip.h', 'src/game/collision/shape.h', 'src/game/collision/collider.h', 'src/game/collision/collision_mgr.h', 'src/game/engine/sin_cos_table.h', 'src/game/engine/mtx_math.h', 'src/game/engine/vec_math.h', 'src/game/sound/actor_sounds.h', 'src/game/sead/unit_heap.h', 'src/game/sead/delegate_event.h', 'src/game/common/camera_area.h', 'src/game/common/stage_file.h', 'src/game/common/stage_object.h', 'src/game/common/entry_actor.h', 'src/game/common/actors.h', 'src/game/common/byaml_iter.h'] + ROM_SOURCES + ROM_HEADERS
@@ -223,7 +224,6 @@ NOT_PORTED = [0x0049F6F4,
               0x00489CA0,   # +0x2C, +0x30, +0x34 and +0x48 (file_device.cpp)
               # what each race runs as it ends (world_objects.cpp)
               0x00171C1C, 0x001720D0, 0x00171F08, 0x001718C8, 0x001721F4, 0x00171D64,
-              0x00171510, 0x002C1E4C, 0x002C21E0,   # the other things drawn (mesh_draw.cpp)
               0x002FF5D0,   # the scene's part of the render task's three draws (task_scene.cpp)
               0x00494850,   # a menu's page (pause_menu.cpp)
               # what its calc calls: the effects' links and drawing, a menu's own input, and the parts of the cameras' (calc_parts.cpp)
@@ -421,6 +421,7 @@ class _Original:
         self.mesh_lights = startup_mesh_lights.MeshLightsOps(self)
         self.mesh_uniforms = startup_mesh_uniforms.MeshUniformsOps(self)
         self.shadow = startup_shadow.ShadowOps(self)
+        self.own_draw = startup_own_draw.OwnDrawOps(self)
         self.prim = startup_prim.PrimOps(self, NAME, HEAP_MGR_PTR, DEVICE, DEVICE_SIZE, ROOTS, Fault)
         self.byaml = startup_byaml.ByamlOps(self, HEAP_MGR_PTR)
         self.course = course_read.CourseOps(self, NAME, HEAP_MGR_PTR, DEVICE, DEVICE_SIZE)
@@ -1228,6 +1229,8 @@ class _Original:
             return self.scene_steps.op(kind, rest)
         if kind in startup_shadow.OPS:   # startup_shadow.py
             return self.shadow.op(kind, rest)
+        if kind in startup_own_draw.OPS:   # startup_own_draw.py
+            return self.own_draw.op(kind, rest)
         if kind in startup_mesh_draw.OPS:   # startup_mesh_draw.py
             return self.mesh_draw.op(kind, rest)
         if kind in startup_mesh_lights.OPS:   # startup_mesh_lights.py

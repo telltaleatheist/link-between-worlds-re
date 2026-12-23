@@ -138,10 +138,6 @@ bool MeshDraw::draw(uint32_t kind, gpu::CommandCursor& cursor) {
     return true;
 }
 
-bool MeshDraw2::draw(uint32_t, gpu::CommandCursor&) { notPorted(0x00171510); }
-bool ShaderDraw1::draw(uint32_t, gpu::CommandCursor&) { notPorted(0x002C1E4C); }
-bool ShaderDraw2::draw(uint32_t, gpu::CommandCursor&) { notPorted(0x002C21E0); }
-
 // 0x00170558. Where the instance stands is given to the shader unless the mesh drawn before was one of the same instance.
 void MeshDraw::drawShape(gpu::CommandCursor& cursor) const {
     const RenderSingleton* const render = RenderSingleton::sInstance;

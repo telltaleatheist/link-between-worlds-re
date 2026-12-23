@@ -5790,3 +5790,6 @@ address	status	ported_where	reaching_tests	story	note
 006776F8	full	src/game/sdk/h3d_pose.cpp albw::display::h3dPlaceJoints (kind 1, with a call)	startup_model_pose	ALBW-388	by hand from the disassembly; against the original in Unicorn, on instances of the game's own models
 00677B90	full	src/game/sdk/h3d_pose.cpp albw::display::h3dPlaceJoints (kind 2)	startup_model_pose	ALBW-388	by hand from the disassembly; against the original in Unicorn, on instances of the game's own models, their kind changed: none has this one
 00677FEC	full	src/game/sdk/h3d_pose.cpp albw::display::h3dPlaceJoints (kind 2, with a call)	startup_model_pose	ALBW-388	by hand from the disassembly; against the original in Unicorn, on instances of the game's own models, their kind changed: none has this one
+00171510	full	src/game/graphics/model_instance2.cpp MeshDraw2::draw	startup_own_mesh	ALBW-381	
+002C1E4C	full	src/game/graphics/shader_holder.cpp ShaderDraw1::draw	startup_shader_draws	ALBW-381	never called; preserved
+002C21E0	full	src/game/graphics/shader_holder.cpp ShaderDraw2::draw	startup_shader_draws	ALBW-381	never called; preserved

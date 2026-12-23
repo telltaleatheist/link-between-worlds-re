@@ -19,25 +19,40 @@ class Heap;
 namespace albw {
 namespace display {
 
-// The holder's first draw item (vtable 0x006EF6EC): the base, then its layer (+0x87) 0xF1.
+// What the holder's two draws would draw, by a shader of the holder's own: four ways to, one for each draw and pass, and a bit for
+// each it has. Only its vtable's order and its byte at +0x12 are known: nothing in the game makes one (docs/bch.md, "The shader
+// holder's draws").
+class ShaderDrawn {
+public:
+    enum Way : uint8_t { kFirst0 = 1, kFirst1 = 2, kSecond0 = 4, kSecond5 = 8 };
+    virtual ~ShaderDrawn() = default;
+    virtual void drawSecond0(gpu::CommandCursor& cursor) = 0;   // slot +0x08
+    virtual void drawFirst0(gpu::CommandCursor& cursor) = 0;    // slot +0x0C
+    virtual void drawSecond5(gpu::CommandCursor& cursor) = 0;   // slot +0x10
+    virtual void drawFirst1(gpu::CommandCursor& cursor) = 0;    // slot +0x14
+    uint8_t ways = 0;                                           // +0x12
+};
+
+// The holder's first draw item (vtable 0x006EF6EC): the base, then its layer (+0x87) 0xF1. No list of the game's ever has it or
+// the second.
 class ShaderDraw1 : public DrawItem {
 public:
     ShaderDraw1();
-    bool draw(uint32_t kind, gpu::CommandCursor& cursor) override;   // 0x002C1E4C. Not ported, stops.
+    bool draw(uint32_t kind, gpu::CommandCursor& cursor) override;   // 0x002C1E4C. Never called; preserved.
 };
 
 // The holder's second draw item (vtable 0x006EF708): the base, then its layer 0xF1, +0x88 0 and +0x89 1.
 class ShaderDraw2 : public DrawItem {
 public:
     ShaderDraw2();
-    bool draw(uint32_t kind, gpu::CommandCursor& cursor) override;   // 0x002C21E0. Not ported, stops.
+    bool draw(uint32_t kind, gpu::CommandCursor& cursor) override;   // 0x002C21E0. Never called; preserved.
 };
 
 // sead::FixedPtrArray<T, 4> (0x1C bytes, 0x00688BD4): an empty PtrArray over four pointers of its own.
 struct FixedPtrArray4 {
     FixedPtrArray4() { array.setBuffer(4, ptrs); }
     sead::PtrArrayImpl array{};   // +0x00
-    void* ptrs[4];                // +0x0C
+    void* ptrs[4];                // +0x0C: a ShaderDrawn each
 };
 
 // A command list in VRAM: where, and its words (0x00678708 makes one {0, 0}).
@@ -75,7 +90,8 @@ public:
     VramList shaderLists[3];                                    // +0x37B50: each shader's switch
     ShaderDraw1 draw1;                                          // +0x37B68
     ShaderDraw2 draw2;                                          // +0x37BF8
-    uint8_t m37C88[18] = {};                                    // +0x37C88
+    uint8_t m37C88[18] = {};                                    // +0x37C88: for each shader, the passes (0 to 5) its array is drawn in
+    static uint32_t sLeftOut;                                   // 0x0070BA10: bit 0 leaves the first draw out, bit 1 the second
 };
 
 }  // namespace display

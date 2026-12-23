@@ -337,11 +337,39 @@ bytes; and the end (`0x003CC030`).
 GPU's start, `0x0010190C`, sets it later), so the base is VRAM bank A's flag-0 start (0x03000000 in 8-byte units)
 whatever the flag is later; ours computes that where it is read (docs/gfx-memory.md).
 
+**Its mesh drawn** (`0x00171510`). Nothing is drawn while the first pass's first array has a count of 0. Otherwise the material is given to
+the shader as any mesh's is, then +0x1F0 as the place it stands, and then the commands of the pass +0x1CC names (the first for a number
+past them). Two of their words are changed first: how many corners are drawn, three times that count, whichever pass is in use, and the
+shader's switches, those of the file's first shape. So the file gives this mesh its material and its shader, and the game its triangles.
+What fills the arrays and +0x1CC isn't ported yet. `startup_own_mesh` (tests/differential/test_own_draw.py) compares it.
+
 `startup_model_instance_two` (tests/differential/test_model_instance_two.py) makes type 2 instances on both sides on
 the painting's model from the player's own ActorCommon.szs and on other models, with the object at 0x0070BB18 set by
 the test ('mbb18'), the root's current heap set or not ('lch') and the heap running out at each step, and compares
 every block made and every byte written (tests/objects/instance_image.h). `gr_vertex_commands` and
 `instance_two_leaves` compare the commands' leaves and `0x003FAFD8` and `0x00432EC0` alone.
+
+## The shader holder's draws
+
+The shader holder (docs/render-task.md) has two things to draw of its own (+0x37B68 and +0x37BF8), and an array for each of its three shaders
+(+0x37AF4, room for four). Each thing in an array has a byte (+0x12) that says which of four ways it can be drawn, a virtual function for
+each:
+
+| Draw | Pass | Bit | Slot |
+|---|---|---|---|
+| the first, `0x002C1E4C` | 0 | 1 | +0x0C |
+| the first | 1 | 2 | +0x14 |
+| the second, `0x002C21E0` | 0 | 4 | +0x08 |
+| the second | 5 | 8 | +0x10 |
+
+A draw calls the holder's fixed commands, then goes through the shaders: those whose byte for the pass (+0x37C88, six for each) is set have
+their array's things drawn, the shader given before the first of them. It says it drew in any pass below 6. A bit of the word at 0x0070BA10
+leaves it out, and then it says so too.
+
+**Nothing in the game uses them.** The holder is found through 0x0070BA08, and seven places in the binary name that address: its making, its
+end, the start's setting it to 0, these two draws, and two that take its second shader's symbols (`0x002C02C4`) and its lists (`0x0054391C`). None puts anything in an array, sets one of
+the bytes or puts a draw in one of the render singleton's lists, and only the two draws name 0x0070BA10. They are ported, never called.
+`startup_shader_draws` (tests/differential/test_own_draw.py) compares them on made-up things.
 
 ## A model's culling trees (`0x00522FA4`, `0x00567198`, `0x005688C0`)
 

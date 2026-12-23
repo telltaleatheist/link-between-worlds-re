@@ -160,5 +160,68 @@ ShaderHolder::ShaderHolder(sead::Heap* disposerHeap, uint32_t address3ds) : sing
     RenderMgr::uploadToVram(lists.data(), kStackLists3ds, vram, bytes);   // 0x00504ED0
 }
 
+uint32_t ShaderHolder::sLeftOut = 0;
+
+namespace {
+
+void callList(gpu::CommandCursor& cursor, const VramList& list) {
+    if (list.vram)
+        cursor.call(list.vram, 4 * list.words);
+}
+
+// One pass of one of the two draws: which it is, the bit of the things drawn in it, and how they are.
+struct ShaderPass {
+    uint32_t kind;
+    uint8_t way;
+    void (ShaderDrawn::*draw)(gpu::CommandCursor&);
+};
+
+// 0x002C1E4C and 0x002C21E0, the same but for their passes and their bit of the switch: the state the shaders count on, then for each
+// shader what its array has for this pass, the shader itself given before the first of them.
+bool drawByShader(uint32_t kind, gpu::CommandCursor& cursor, uint32_t leftOut, const ShaderPass (&passes)[2], uint32_t faultAt) {
+    if (kind >= 6)
+        return false;
+    if (ShaderHolder::sLeftOut & leftOut)
+        return true;
+    ShaderHolder* const holder = ShaderHolder::sInstance;
+    if (!holder)
+        originalFaults(faultAt, "no shader holder: its fixed list read through null");
+    callList(cursor, holder->fixedList);
+    for (uint32_t s = 0; s < 3; ++s) {
+        if (!holder->m37C88[6 * s + kind])
+            continue;
+        for (const ShaderPass& pass : passes) {
+            if (pass.kind != kind)
+                continue;
+            const sead::PtrArrayImpl& things = holder->arrays[s].array;
+            bool first = true;
+            for (int32_t i = 0; i < things.ptrNum; ++i) {
+                ShaderDrawn* const thing = static_cast<ShaderDrawn*>(things.ptrs[i]);
+                if (!thing || !(thing->ways & pass.way))
+                    continue;
+                if (first)
+                    callList(cursor, holder->shaderLists[s]);
+                first = false;
+                (thing->*pass.draw)(cursor);
+            }
+        }
+    }
+    return true;
+}
+
+}  // namespace
+
+// 0x002C1E4C
+bool ShaderDraw1::draw(uint32_t kind, gpu::CommandCursor& cursor) {
+    static const ShaderPass kPasses[2] = {{0, ShaderDrawn::kFirst0, &ShaderDrawn::drawFirst0}, {1, ShaderDrawn::kFirst1, &ShaderDrawn::drawFirst1}};
+    return drawByShader(kind, cursor, 1, kPasses, 0x002C1E8C);
+}
+
+// 0x002C21E0
+bool ShaderDraw2::draw(uint32_t kind, gpu::CommandCursor& cursor) {
+    static const ShaderPass kPasses[2] = {{0, ShaderDrawn::kSecond0, &ShaderDrawn::drawSecond0}, {5, ShaderDrawn::kSecond5, &ShaderDrawn::drawSecond5}};
+    return drawByShader(kind, cursor, 2, kPasses, 0x002C2220);
+}
+
 }  // namespace display
 }  // namespace albw

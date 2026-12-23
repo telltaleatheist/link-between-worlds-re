@@ -10,6 +10,9 @@
 #include "game/common/object_0070bb18.h"
 #include "game/engine/camera_math.h"
 #include "game/graphics/bch_model.h"
+#include "game/graphics/gpu_memory.h"
+#include "game/graphics/mesh_draw.h"
+#include "game/graphics/render_mgr.h"
 #include "game/graphics/viewport.h"
 #include "game/sdk/command_iterator.h"
 #include "game/sdk/gx.h"
@@ -315,6 +318,26 @@ void ModelInstance::setStateNumber(uint32_t number, int32_t zero, int32_t force)
         }
     }
     m15C = int32_t(number);
+}
+
+// 0x00171510. As many triangles as the instance's arrays have, by the commands of the pass in use, the shader's switches those of the
+// file's first shape.
+bool MeshDraw2::draw(uint32_t kind, gpu::CommandCursor& cursor) {
+    if (!drawnIn(int32_t(kind)))
+        return false;
+    if (instance2->arrays->a[0].num * 3 == 0)
+        return false;
+    giveMaterial(*this, cursor, true);
+    giveMatrix(cursor, uniformRecord->slots[2], instance2->matrix1F0, 0x00171574);
+    InstancePass& pass = instance2->passes[instance2->m1CC < 2 ? instance2->m1CC : 0];
+    *pass.drawCount = uint32_t(instance2->arrays->a[0].num) * 3;
+    // FIX (A): a shape that sets no switches leaves the place unwritten, and the original reads what the heap held there.
+    if (!instance2->boolWordSet)
+        originalFaults(0x001715C0, "a type 2 instance whose shape sets no switches: their place was never written");
+    *pass.boolWord = le32(bchBytes(*instance2->boolWord.file, instance2->boolWord.at, 4, 0x001715C0));
+    if (pass.commands)
+        cursor.call(sead::Heap::address3dsOf(pass.commands), 4 * uint32_t(pass.words));
+    return true;
 }
 
 }  // namespace display

@@ -3201,7 +3201,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001708A0	2092	unmatched		unknown	no evidence	src/game/graphics/mesh_material.cpp giveMaterial	startup_mesh_material				
 001710CC	488	unmatched		unknown	no evidence	src/game/graphics/model_cull.cpp albw::MeshDraw::update	startup_model_cull,startup_calc_draw				
 001712B4	604	unmatched		unknown	no evidence	src/game/graphics/model_instance.cpp albw::display::MeshDraw::MeshDraw	startup_model_instance				
-00171510	352	unmatched		unknown	no evidence						
+00171510	352	unmatched		unknown	no evidence	src/game/graphics/model_instance2.cpp MeshDraw2::draw	startup_own_mesh				
 00171670	204	unmatched		unknown	no evidence						
 0017173C	8	honest	src/work4/agent2/b5/func_001E536C.cpp	unknown	no evidence				free		
 00171744	108	honest	src/work8/lead/matched_1020/00171744.cpp	unknown	no evidence				free		
@@ -8440,8 +8440,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002C1658	200	unmatched		unknown	no evidence						
 002C1720	52	honest	src/work7/gpt17/func_002C1720.cpp	unknown	no evidence				layout		
 002C1754	1784	unmatched		unknown	no evidence	src/game/graphics/model_instance2.cpp albw::display::ModelInstance2::ModelInstance2	startup_model_instance_two				
-002C1E4C	916	unmatched		unknown	no evidence						
-002C21E0	916	unmatched		unknown	no evidence						
+002C1E4C	916	unmatched		unknown	no evidence	src/game/graphics/shader_holder.cpp ShaderDraw1::draw	startup_shader_draws				
+002C21E0	916	unmatched		unknown	no evidence	src/game/graphics/shader_holder.cpp ShaderDraw2::draw	startup_shader_draws				
 002C2574	104	honest	src/work7/ds3/func_002C2574_nw.cpp	unknown	no evidence	src/game/graphics/shader_holder.cpp ShaderHolder::createInstance	startup_world_singletons		layout		
 002C25DC	52	honest	src/work8/lead/matched_1020/002C25DC_replace_prov1.cpp	unknown	no evidence	src/game/graphics/shader_holder.cpp ShaderHolder::deleteSingleton_			layout		
 002C2610	1676	unmatched		unknown	no evidence	src/game/graphics/shader_holder.cpp ShaderHolder::ShaderHolder	startup_world_singletons				
