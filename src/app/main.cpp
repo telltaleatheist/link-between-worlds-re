@@ -1,14 +1,17 @@
-// The program: opens an SDL3 window, lets the event queue run once and closes it, then runs the game from the player's
+// The program: opens a window with our renderer (docs/renderer.md), then runs the game from the player's
 // dump (ALBW_DUMP: its code.bin's tables and its files, the sound archive among them): main's start-up, whose heap tree
 // it prints, then the framework's run, which never returns: the program ends where the ported code first stops, with
 // that stop's line and exit code (docs/native-objects.md, "The start-up"), or when the player quits. What the player
 // makes is kept in the folder --write-dir or ALBW_WRITE_DIR names, else the player's own (folders.h, player_files.h);
 // when it can't be kept there the program says so and doesn't start. With SDL_VIDEO_DRIVER=dummy and
-// SDL_AUDIO_DRIVER=dummy it runs without a display or sound device.
+// SDL_AUDIO_DRIVER=dummy it runs without a display, graphics card or sound device; --hidden-window makes the window and
+// its pictures without showing it.
 #include <SDL3/SDL.h>
 
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -26,6 +29,9 @@
 #include "../platform/fs/folders.h"
 #include "../platform/fs/rom_host.h"
 #include "../platform/fs/romfs.h"
+#include "../platform/gfx/renderer/renderer.h"
+#include "../platform/gfx/renderer/screen_buffers.h"
+#include "../platform/gfx/renderer/video_config.h"
 #include "../platform/input/game_input_library.h"
 #include "../platform/settings/settings.h"
 #include "../platform/system/console_settings.h"
@@ -42,10 +48,13 @@
 namespace {
 
 const albw_clock::GameClock* sClock = nullptr;
+const albw_gfx::ScreenBuffers* sScreens = nullptr;
 
 // At a stop: how far the program got. A frame takes one step (docs/clock.md).
 void printSteps(uint32_t, bool) {
     std::printf("stopped after %llu steps\n", static_cast<unsigned long long>(sClock ? sClock->steps_run() : 0));
+    if (sScreens)
+        std::printf("%llu pictures shown\n", static_cast<unsigned long long>(sScreens->pictures()));
 }
 
 void sayProblem(const albw_text::StringTable& strings, const albw_app::FolderProblem& p) {
@@ -73,9 +82,10 @@ int main(int argc, char** argv) {
         sayProblem(strings, problem);
         return 1;
     }
-    // Its settings (read, never written): the console's and the Play Coins' tables, the defaults where it has none.
+    // Its settings (read, never written): the console's, the Play Coins' and the picture's tables, the defaults where it has none.
     albw_system::ConsoleSettingsConfig consoleConfig;
     albw_system::PlayCoinsConfig coinsConfig;
+    albw_gfx::VideoConfig videoConfig;
     {
         std::vector<std::string> problems, more;
         albw_input::TomlDoc doc;
@@ -85,6 +95,9 @@ int main(int argc, char** argv) {
         problems.insert(problems.end(), more.begin(), more.end());
         coinsConfig = albw_system::play_coins_config_from_doc(doc, &more);
         problems.insert(problems.end(), more.begin(), more.end());
+        more.clear();
+        videoConfig = albw_gfx::video_config_from_doc(doc, &more);
+        problems.insert(problems.end(), more.begin(), more.end());
         for (const std::string& p : problems)
             std::fprintf(stderr, "settings: %s\n", p.c_str());
     }
@@ -93,24 +106,39 @@ int main(int argc, char** argv) {
         sayProblem(strings, problem);
         return 1;
     }
+    bool hidden = false;
+    for (int i = 1; i < argc; ++i)
+        hidden = hidden || !std::strcmp(argv[i], "--hidden-window");
+    if (hidden)
+        SDL_SetHint(SDL_HINT_MAC_BACKGROUND_APP, "1");
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD)) {
         std::fprintf(stderr, "SDL_Init failed: %s\n", SDL_GetError());
         return 1;
     }
-    SDL_Window* window = SDL_CreateWindow("A Link Between Worlds", 800, 480, 0);
+    const SDL_WindowFlags shape = hidden ? SDL_WINDOW_HIDDEN | SDL_WINDOW_NOT_FOCUSABLE : videoConfig.fullscreen ? SDL_WINDOW_FULLSCREEN : 0;
+    SDL_Window* window = SDL_CreateWindow("A Link Between Worlds", videoConfig.window_width, videoConfig.window_height,
+                                          SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | shape);
     if (!window) {
         std::fprintf(stderr, "SDL_CreateWindow failed: %s\n", SDL_GetError());
         SDL_Quit();
         return 1;
     }
-    SDL_Event ev;
-    while (SDL_PollEvent(&ev)) {
-    }
     std::printf("window opened (video driver %s)\n", SDL_GetCurrentVideoDriver());
-    SDL_DestroyWindow(window);
+    albw_gfx::NoRenderer none;
+    std::unique_ptr<albw_gfx::Renderer> renderer = albw_gfx::Renderer::open(window, videoConfig, &none);
+    if (renderer) {
+        std::printf("the pictures are made with %s\n", renderer->api());
+    } else if (none.no_graphics) {
+        std::printf("no picture is made (%s)\n", none.why.c_str());
+    } else {   // ours is broken: the game would run behind a black window
+        std::fprintf(stderr, "%s\n(%s)\n", strings.get("startup.no_picture").c_str(), none.why.c_str());
+        SDL_Quit();
+        return 1;
+    }
     std::string why;
     if (!albw::enter_game_float_mode(&why)) {   // this thread runs the game's code: the 3DS's float mode, checked
         std::fprintf(stderr, "%s\n", why.c_str());
+        renderer.reset();
         SDL_Quit();
         return 1;
     }
@@ -182,6 +210,7 @@ int main(int argc, char** argv) {
                 std::fprintf(stderr, "%s\n", strings.format("exit.not_saved", {{"folder", folders.saves}}).c_str());
             std::printf("quit after %llu steps\n", static_cast<unsigned long long>(step));
             std::fflush(stdout);
+            renderer.reset();
             SDL_Quit();
             std::_Exit(kept ? 0 : 1);   // the game's own loop never returns, and its threads still wait for their turn
         }
@@ -196,7 +225,9 @@ int main(int argc, char** argv) {
     // The frame's wait for the screens takes the clock's next step (step_wait.h), on this thread, SDL's main one.
     albw_clock::StepWait steps(&clock, {[] { return SDL_GetTicksNS(); }, [](uint64_t ns) { SDL_DelayNS(ns); },
                                         [](int64_t ns) { albw::sdk::kernel::sleepThread(ns); }});
-    albw_ctr::ClockedGpuDriver gpuDriver(&steps);
+    albw_gfx::ScreenBuffers screens(renderer.get());
+    sScreens = renderer ? &screens : nullptr;
+    albw_ctr::ClockedGpuDriver gpuDriver(&steps, renderer ? &screens : nullptr);
     albw::gpu::State::instance().driver = &gpuDriver;
     albw::StartUp made = albw::runStartUp();
     std::printf("main's start-up ran; the framework was %s\n", made.framework ? "made" : "not made");
@@ -204,6 +235,7 @@ int main(int argc, char** argv) {
         printHeap(sead::HeapMgr::sRootHeaps.items[i], 1);
     std::fflush(stdout);
     if (!made.framework) {
+        renderer.reset();
         SDL_Quit();
         return 1;
     }

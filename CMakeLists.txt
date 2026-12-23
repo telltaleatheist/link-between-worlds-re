@@ -52,9 +52,17 @@ add_library(albw_ui STATIC src/platform/ui/focus_nav.cpp src/platform/ui/page_ta
     src/platform/ui/menu.cpp src/platform/ui/layout_raster.cpp src/platform/ui/hud.cpp src/platform/ui/hud_draw.cpp src/platform/ui/map_view.cpp)
 target_include_directories(albw_ui PUBLIC src/platform/ui)
 target_link_libraries(albw_ui PUBLIC albw_layout albw_input)
+# Our renderer's base on SDL3's GPU API (src/platform/gfx/renderer; docs/renderer.md). Its shaders are built ahead of time by tools/build_shaders.py.
+add_library(albw_renderer STATIC src/platform/gfx/renderer/renderer.cpp src/platform/gfx/renderer/built_shaders.cpp
+    src/platform/gfx/renderer/screen_buffers.cpp src/platform/gfx/renderer/video_config.cpp)
+target_include_directories(albw_renderer PUBLIC src/platform/gfx/renderer)
+target_link_libraries(albw_renderer PUBLIC albw_input SDL3::SDL3)
+add_executable(renderer_tests EXCLUDE_FROM_ALL tests/gfx/renderer_tests.cpp src/platform/gfx/cpu_render/raster.cpp)
+target_include_directories(renderer_tests PRIVATE ${CMAKE_SOURCE_DIR})
+target_link_libraries(renderer_tests PRIVATE albw_renderer)
 add_library(albw_settings STATIC src/platform/settings/settings.cpp)
 target_include_directories(albw_settings PUBLIC src/platform/settings)
-target_link_libraries(albw_settings PUBLIC albw_input albw_clock albw_audio albw_fs albw_system)
+target_link_libraries(albw_settings PUBLIC albw_input albw_clock albw_audio albw_fs albw_system albw_renderer)
 add_executable(settings_tests EXCLUDE_FROM_ALL tests/settings/settings_tests.cpp)
 target_include_directories(settings_tests PRIVATE ${CMAKE_SOURCE_DIR})
 target_link_libraries(settings_tests PRIVATE albw_settings)

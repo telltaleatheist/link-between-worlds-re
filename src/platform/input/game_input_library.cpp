@@ -23,6 +23,11 @@ void GameInputLibrary::pumpEvents() {
         for (int i = 0; i < n; ++i)
             pad_.handle_event(events[i]);
     }
+    // The rest is read by no one, and SDL takes no more events once 65,535 wait. A quit stays for the program's loop, and so does a gamepad
+    // that came since the loop above.
+    SDL_FlushEvents(SDL_EVENT_FIRST, SDL_EVENT_QUIT - 1);
+    SDL_FlushEvents(SDL_EVENT_QUIT + 1, SDL_EVENT_GAMEPAD_ADDED - 1);
+    SDL_FlushEvents(SDL_EVENT_GAMEPAD_REMOVED + 1, SDL_EVENT_LAST);
     int keyCount = 0;
     const bool* keys = SDL_GetKeyboardState(&keyCount);
     const PadState s = pad_.update(keys, keyCount);

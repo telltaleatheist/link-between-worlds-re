@@ -6,6 +6,7 @@
 #include "../audio/audio_config.h"
 #include "../clock/game_clock.h"
 #include "../fs/mods_config.h"
+#include "../gfx/renderer/video_config.h"
 #include "../input/input_config.h"
 #include "../system/console_settings.h"
 #include "../system/play_coins.h"
@@ -17,6 +18,7 @@ std::vector<Section> builtin_sections() {
     std::vector<Section> s;
     s.push_back({"input", {"keyboard", "gamepad"}, albw_input::default_settings_section()});
     s.push_back({"clock", {"clock"}, albw_clock::default_settings_section()});
+    s.push_back({"video", {albw_gfx::kVideoTable}, albw_gfx::default_video_section()});
     s.push_back({"audio", {"audio"}, albw_audio::default_settings_section()});
     s.push_back({"mods", {"mods"}, albw_fs::default_settings_section()});
     s.push_back({"play_coins", {"play_coins"}, albw_system::default_settings_section()});

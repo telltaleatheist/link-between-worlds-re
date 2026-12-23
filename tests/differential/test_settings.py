@@ -12,7 +12,7 @@ from check import test
 
 ROOT = native.ROOT
 MODULE = ['src/platform/settings/settings.h', 'src/platform/settings/settings.cpp', 'src/platform/clock/game_clock.h',
-          'src/platform/clock/game_clock.cpp', 'src/platform/audio/audio_config.h',
+          'src/platform/clock/game_clock.cpp', 'src/platform/gfx/renderer/video_config.h', 'src/platform/gfx/renderer/video_config.cpp', 'src/platform/audio/audio_config.h',
           'src/platform/audio/audio_config.cpp', 'src/platform/fs/mods_config.h', 'src/platform/fs/mods_config.cpp', 'src/platform/system/console_settings.h', 'src/platform/system/console_settings.cpp', 'src/game/sdk/system_settings.h', 'src/platform/system/play_coins.h', 'src/platform/system/play_coins.cpp', 'src/platform/system/shadow_links.h', 'src/platform/system/shadow_links.cpp', 'src/platform/system/streetpass_box.h', 'src/platform/system/streetpass_box.cpp', 'src/game/streetpass/bounty_rule.h', 'src/game/streetpass/bounty_rule.cpp', 'src/platform/text/string_table.h', 'src/platform/text/string_table.cpp', 'src/platform/fs/save_store.h', 'src/platform/fs/save_store.cpp', 'src/platform/input/toml_lite.h', 'src/platform/input/toml_lite.cpp',
           'src/platform/input/input_config.h', 'src/platform/input/input_config.cpp', 'src/platform/input/hid_pad.h',
           'tests/settings/settings_tests.cpp', 'tests/native/quiet_faults.h']

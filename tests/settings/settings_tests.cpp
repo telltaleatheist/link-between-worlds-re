@@ -55,8 +55,8 @@ static bool has(const std::vector<std::string>& v, const char* needle) {
 static void test_default_file_has_every_module() {
     std::vector<Section> secs = builtin_sections();
     std::string text = default_settings_text(secs);
-    CHECK(secs.size() == 7, "seven modules contribute today");
-    for (const char* t : {"[keyboard]", "[gamepad]", "[clock]", "[audio]", "[mods]", "[play_coins]", "[shadow_links]", "[console]"})
+    CHECK(secs.size() == 8, "eight modules contribute today");
+    for (const char* t : {"[keyboard]", "[gamepad]", "[clock]", "[video]", "[audio]", "[mods]", "[play_coins]", "[shadow_links]", "[console]"})
         CHECK(text.find(t) != std::string::npos, "the default file holds every module's table");
     CHECK(text.find("# Settings for the game.") == 0, "the file opens with its header comment");
     albw_input::InputConfig in;

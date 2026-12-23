@@ -2,7 +2,7 @@
 
 The game's drawing code is ported. It ends in words for the 3DS's GPU, written into memory, and the program drops them
 (src/platform/ctr/gpu_driver.h): nothing makes a picture of them yet. This is a survey of the ways to do that, measured on 2026-12-22 on
-the ported code, with one recommendation. Nothing here is built.
+the ported code, with one recommendation. Of it, story 1 below is built (docs/renderer.md).
 
 ## The choice, in half a page
 

@@ -12,7 +12,7 @@ from check import test
 
 ROOT = native.ROOT
 _DIRS = ['src/apps/viewer', 'src/platform/assets', 'src/platform/audio', 'src/platform/audio/mixer', 'src/platform/clock', 'src/platform/fs',
-         'src/platform/gfx/combiner', 'src/platform/gfx/cpu_render', 'src/platform/gfx/lighting', 'src/platform/gfx/shader', 'src/platform/gfx/texture', 'src/platform/input', 'src/platform/settings', 'src/platform/system',
+         'src/platform/gfx/combiner', 'src/platform/gfx/cpu_render', 'src/platform/gfx/lighting', 'src/platform/gfx/renderer', 'src/platform/gfx/shader', 'src/platform/gfx/texture', 'src/platform/input', 'src/platform/settings', 'src/platform/system',
          'src/platform/text', 'src/platform/ui', 'src/game/streetpass', 'tests/viewer']
 # the program's own main
 _SKIP = {'src/apps/viewer/main.cpp'}

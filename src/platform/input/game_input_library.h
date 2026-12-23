@@ -17,7 +17,8 @@ public:
     explicit GameInputLibrary(const InputConfig& config = default_config());
 
     // On SDL's main thread, once per step (the platform's loop): SDL's events pumped, gamepads plugged in or out taken
-    // in, and the step's pad state kept for readPadEntries. SDL wants its events pumped on the thread that started
+    // in, and the step's pad state kept for readPadEntries. Every other event but SDL_EVENT_QUIT is thrown away, so the
+    // queue never fills. SDL wants its events pumped on the thread that started
     // video; the game's pad read may run on any of its threads, so it only takes what this kept.
     void pumpEvents();
 

@@ -67,6 +67,15 @@ editing it. Anything the game later shows about input goes in the string table.
 `default_settings_section()` in the clock module gives its commented section. The same rules: an unknown key is
 reported and ignored, a bad value keeps the default.
 
+## [video] (src/platform/gfx/renderer/video_config)
+
+| table | key | meaning | default |
+|---|---|---|---|
+| `[video]` | `window_width` | the window's width when the game starts, 400 to 16384 | 800 |
+| `[video]` | `window_height` | its height, 240 to 16384; the picture keeps its shape, with black beside it when the window has another | 480 |
+| `[video]` | `fullscreen` | `true` fills the whole screen | `false` |
+| `[video]` | `vsync` | `true` shows each picture with the screen's refresh, so it never tears; `false` shows it a little sooner | `true` |
+
 ## [console] (src/platform/system/console_settings)
 
 The 3DS's own system settings, which the game reads through nn::cfg when it starts (docs/fixes.md). The defaults are

@@ -57,5 +57,5 @@ def _t(name):
 
 for _n in ['bit_layout', 'cpad_directions', 'keyboard_buttons_and_edges', 'keyboard_circle_pad', 'stick_scaling_and_dead_zone',
            'gamepad_buttons_by_position', 'gamepad_circle_pad', 'hot_plug_and_several_pads', 'config', 'both_sticks', 'stick_repeat',
-           'game_library']:
+           'game_library', 'events_never_fill']:
     _t(_n)

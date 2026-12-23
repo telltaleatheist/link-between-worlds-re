@@ -416,6 +416,45 @@ static void test_config() {
     CHECK(!problems.empty() && s.keyboard["b"] == std::vector<std::string>{"Space"}, "a broken line is reported, the rest read");
 }
 
+// More events than SDL's queue holds, over several steps: a quit and a gamepad plugged in are still seen.
+static void test_events_never_fill() {
+    GameInputLibrary lib;
+    lib.initialize();
+    lib.pumpEvents();
+    const Uint32 kinds[] = {SDL_EVENT_MOUSE_MOTION, SDL_EVENT_WINDOW_MOVED, SDL_EVENT_KEY_DOWN, SDL_EVENT_GAMEPAD_AXIS_MOTION, SDL_EVENT_JOYSTICK_AXIS_MOTION,
+                            SDL_EVENT_GAMEPAD_UPDATE_COMPLETE, SDL_EVENT_LOCALE_CHANGED, SDL_EVENT_USER, SDL_EVENT_FIRST + 1, SDL_EVENT_LAST};
+    int refused = 0;
+    const auto flood = [&] {
+        for (int i = 0; i < 40000; i++) {
+            SDL_Event e;
+            SDL_zero(e);
+            e.type = kinds[i % 10];
+            refused += !SDL_PushEvent(&e);
+        }
+    };
+    for (int step = 0; step < 3; step++) {
+        flood();
+        lib.pumpEvents();
+        CHECK(SDL_PeepEvents(nullptr, 0, SDL_PEEKEVENT, SDL_EVENT_FIRST, SDL_EVENT_LAST) == 0, "nothing is left waiting after a step");
+    }
+    CHECK(refused == 0, "SDL took every event");
+    SDL_Event quit;
+    SDL_zero(quit);
+    quit.type = SDL_EVENT_QUIT;
+    CHECK(SDL_PushEvent(&quit), "a quit is taken");
+    VirtualPad pad;
+    pad.release_all();
+    pad.button(SDL_GAMEPAD_BUTTON_EAST, true);
+    for (int step = 0; step < 2; step++) {
+        flood();
+        lib.pumpEvents();
+        CHECK(SDL_HasEvent(SDL_EVENT_QUIT), "the quit waits for the program");
+    }
+    albw::PadStatus s{};
+    CHECK(lib.readPadEntries(lib.padDevice(), &s, 1) == 1 && (s.hold & kA), "the gamepad plugged in is read");
+    SDL_FlushEvent(SDL_EVENT_QUIT);
+}
+
 // The game's nn::hid on the PC: what it answers where the 3DS reads the HID layer's shared state (0x003CD750), the
 // touch panel and the accelerometer, and the pad read from the step's kept state.
 static void test_game_library() {
@@ -450,6 +489,7 @@ int main(int argc, char** argv) {
         {"both_sticks", test_both_sticks},
         {"stick_repeat", test_stick_repeat},
         {"game_library", test_game_library},
+        {"events_never_fill", test_events_never_fill},
     };
     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
     SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI, "0");
