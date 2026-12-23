@@ -454,6 +454,7 @@ address	upstream_source	left_out	ours	story
 0023248C	src/work8/lead/matched_1020/0023248C.c	yes	src/game/common/layout_holder.cpp	ALBW-308
 0023251C	src/work7/gpt16/func_0023251C.cpp	yes	src/game/common/layout_holder.cpp	ALBW-302
 00232540	src/work7/gpt24/func_00232540.cpp	yes	src/game/common/object_0070b800.cpp	ALBW-281
+002325F8	src/work8/lead/matched_1020/002325F8.cpp	yes	src/game/layout/drawer_batch.cpp	ALBW-448
 002326C0	src/work8/lead/matched_1020/002326C0.cpp	yes	src/game/common/heart_row.cpp	ALBW-439
 002327BC	src/work8/lead/matched_1020/002327BC.cpp	yes	src/game/common/heart_row.cpp	ALBW-439
 002330A4	src/work8/lead/matched_1020/002330A4_replace_searcher.cpp	yes	src/game/graphics/holder_2330f8.cpp	ALBW-333
@@ -1362,9 +1363,11 @@ address	upstream_source	left_out	ours	story
 00436438	src/work8/auto/var/v_00436438_from_00101F74.cpp	yes	src/game/collision/wall_shapes.h	ALBW-446
 00436444	src/work8/lead/matched_1020/00436444.c	yes	src/game/collision/wall_shapes.h	ALBW-446
 00437144	src/work8/opus_tp3b/func_00437144.cpp	yes	src/game/app/resource_root.cpp	ALBW-164
+004371D8	src/work8/lead/matched_1020/004371D8_replace_pragma1126.c	yes	src/game/layout/drawer.cpp	ALBW-296
 00437244	src/work7/ds5/func_00437244.cpp	yes	src/game/layout/drawer.cpp	ALBW-296
 0043729C	src/work7/ds5/func_0043729C.cpp	yes	src/game/layout/drawer_picture.cpp	ALBW-295
 004372F4	src/work7/ds5/func_004372F4.cpp	yes	src/game/layout/drawer_text.cpp	ALBW-297
+004373AC	src/work8/H3/func_004373AC.cpp	yes	src/game/layout/drawer_batch.cpp	ALBW-448
 004388C4	src/work7/gpt19/func_004388C4.cpp	yes	src/game/common/layout_holder.cpp	ALBW-302
 004388EC	src/work8/lead/matched_1020/004388EC_replace_tools4f_1127.cpp	yes	src/game/common/layout_holder.cpp	ALBW-283
 0043BC1C	src/work7/ds5/func_0043BC1C.cpp	yes	src/game/common/layout_holder.cpp	ALBW-319

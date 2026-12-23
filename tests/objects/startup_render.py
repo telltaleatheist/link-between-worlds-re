@@ -1074,6 +1074,15 @@ class RenderOps:
                     out += ''.join(',%x' % b for b in o.o.read(m + 0x67, gens))
                     out += words(m + 4, 4 * count)
                     covered.append((m + 4, m + 0x6C))
+            if o.u32(p) == PART_VTABLE and any(o.o.read(p + 0xC0, 2)):   # drawn with others (heart_row.h, PartsBatch)
+                num, room, at = o.u32(p + 0xB4), o.u32(p + 0xB8), o.u32(p + 0xBC)
+                out += ';b%x:' % num + ''.join('%x' % b for b in o.o.read(at, num))
+                covered += [(p + 0xB4, p + 0xB8), (at, at + room)]
+                batch = o.u32(p + 0xB0)
+                if batch and o.o.read(p + 0xC1, 1)[0]:
+                    drawn = o.u32(batch + 0x10)
+                    out += ',%x' % drawn + words(o.u32(batch + 0x18), 3 * drawn)
+                    covered += [(batch + 0x10, batch + 0x14), (o.u32(batch + 0x18), o.u32(batch + 0x18) + 12 * drawn)]
             if o.u32(p) in (GAME_TEXT_BOX_VTABLE, TEXT_BOX_VTABLE):   # its flags, and its text as it was last laid out
                 out += ';t%x' % o.o.read(p + 0xF4, 1)[0]
                 t = o.u32(p + 0xFC)

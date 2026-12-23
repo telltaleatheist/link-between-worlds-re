@@ -40,7 +40,7 @@ not separately confirmed; the sizes agree either way.
 
 A pane's matrix is its parent's times translate, rotate z and scale; its rectangle sits at its anchor by the origin bits; parts expand as
 `place_layout` does (a test draws a part and compares the box with `place_layout`'s rectangle). Each rectangle is two triangles cut along the
-bottom-left to top-right diagonal, colors and coordinates linear in each, pixels whose centers are inside (a center on a left or a bottom edge
+top-left to bottom-right diagonal, colors and coordinates linear in each, pixels whose centers are inside (a center on a left or a bottom edge
 counts, on the others not, as on the 3DS). Hidden panes, panes of alpha 0 and their children are skipped and counted.
 
 **In depth.** The game draws its interface in perspective, from an eye 1,505.21 pixels in front of the screen, and some panes stand a little behind
@@ -100,12 +100,13 @@ Each rule is "from code" (read in our code.bin at the address given) or "choice"
 | **Window drawing.** 0x004008C8 (a block inside 0x00400748, reached by its beq at 0x00400800; docs/function-starts.md) sends kind 0 to 0x00403154, kind 1 to 0x00403534, kind 2 to 0x004009BC. Kind 0 draws frames by count (1: 0x00402470, 4: 0x0040279C, 8: 0x00402B98, other counts none), then the content (0x00402F68), the pane inset by the frame sizes and grown by the inflation (a horizontal window insets only left and right). Kind 2 has no content | from code |
 | **Window pieces** now follow the code (above); not checked: the frame color model for content with bit 0 set, the shared-material branch (+0xCE bit 1), the 2 x 4 matrix form of a rotated frame texture, a flip code above 5 (the game reads past its table: drawn as 0) | open |
 | **Flip codes** 0-5 map to flag words {0, 0x20000, 0x40000, 0x30000, 0x60000, 0x50000} (table 0x006F8198); the quarter-turn codes' direction is in the shader | codes from code; turns choice |
-| **Texture coordinates, sampling, quad diagonal** | choice; the message windows come out as the game's own drawing does (docs/renderer.md, "How close") |
+| **Texture coordinates, sampling** | choice; the message windows come out as the game's own drawing does (docs/renderer.md, "How close") |
 | **albw-native's addresses** 00401160, 00401E44, 00402110, 004032F0, 004016FC, 00401A98, 004018A8, 00404CF0 each start a function in our code.bin (sizes 724, 716, 864, 112, 428, 512, 496, 564); only 00401160 and 004018A8 were seen in use, in the window draw path; their bodies were not compared with lyt.c | existence checked |
 
 ## Open questions (hardware or format)
 
-1. **The diagonal** of a quad's two triangles: not known; it only shows where corner colors are not a plane.
+1. **The diagonal** of a quad's two triangles: resolved, top left to bottom right. The frame of the heart that fills has one corner of another color,
+   and the game's own drawing of it comes out only so (`picture_hearts`, docs/renderer.md).
 2. **Window frames:** resolved by ALBW-75 (above); the 2-, 3- and 8-frame and kind 1 and 2 count 2 and 4 flag words are from the disassembly, not seen on any dump window.
 3. **Projection generators:** resolved (above); sources 3 and 4 appear 35 and 23 times in the pages' materials. A flag other than bit 0 is
    not looked at.

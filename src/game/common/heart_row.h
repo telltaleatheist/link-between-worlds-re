@@ -31,16 +31,21 @@ public:
     void add(nw::lyt::Pane* part);         // 0x002326C0: `part` is drawn by the first; nothing for one that is in it already
     void clear();                          // 0x00232750: each of them draws itself again
 
-    // What the drawing keeps for each part: 12 bytes on the 3DS. Nothing that is ported reads or writes it.
+    // The drawing's side (src/game/layout/drawer_batch.cpp).
+    void measure();   // 0x002325F8: how far each of the others is from the first
+    // 0x0023256C: the first's matrix moved to where other `i` is; false, and nothing moved, when pane number `pane` doesn't show in that one.
+    bool placeOther(float mtx[12], uint32_t i, uint32_t pane) const;
+
+    // 12 bytes on the 3DS.
     struct Drawn {
-        uint32_t words[3];
+        float away[3];
     };
 
     nw::lyt::GameParts* first = nullptr;   // +0x00
     sead::PtrArrayImpl others{0, 0, nullptr};   // +0x04
     int32_t drawnNum = 0;                  // +0x10
     int32_t drawnMax = 0;                  // +0x14
-    Drawn* drawn = nullptr;                // +0x18: left as the heap's memory was
+    Drawn* drawn = nullptr;                // +0x18: for each of the others, left as the heap's memory was until it is drawn
 };
 
 // A heart that stays as it is, full or empty (0x34 bytes; vtable 0x006F7F30).

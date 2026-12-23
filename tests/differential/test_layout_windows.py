@@ -152,15 +152,16 @@ def cases():
               window(1, ALONE, draws=('rldraw 0 0 0 0 4',))), None),
             # two and four frames about a content, which no layout has
             ((window(2, SIDES),), 'notported@403848'))] + [
-        # parts that draw themselves, which no layout sets: of alpha 0, hidden, and seen
+        # parts drawn with others, or that draw for them, with no list of them (what they do with one is play_screen_draw's): of alpha 0,
+        # hidden, and seen
         (real(GAME, 'Gm_GameOverT', 'rldraw 0 0 0 0 9', 'rldraw 1 0 0 0 7'), None),
         (real(GAME, 'Gm_GameOverT', 'rldraw 0 0 0 0 a'), None),
         (part(b'\x02', b'\xFF', 'rldraw', 'rldraw 1 0 0 0 7'), None),
         (part(b'\x01', b'\0', 'rldraw'), None),
         (part(b'\x03', b'\xFF', 'rldraw 0 0 0 0 9'), None),
-        (part(b'\x03', b'\xFF', 'rldraw 0 0 0 0 a'), 'notported@5036a0'),
-        (part(b'\x03', b'\xFF', 'rldraw 0 0 0 0 7'), 'notported@67f578'),
-        (real(GAME, 'Gm_GameOverT', 'rldraw 0 0 0 0 8'), 'notported@67f578'),
+        (part(b'\x03', b'\xFF', 'rldraw 0 0 0 0 a'), 'fault@232600'),
+        (part(b'\x03', b'\xFF', 'rldraw 0 0 0 0 7'), None),
+        (real(GAME, 'Gm_GameOverT', 'rldraw 0 0 0 0 8'), None),
         # parts of a second archive, and with a heap that has no room for that one
         shared(FIELD, 'Gm_WarpChoices', GAME, 'Gm_CategoryBtn', '600000'),
         shared(GAME, 'Gm_MainSystemItemTutorialT', COMMON, 'Cm_ItemIcon', '600000'),
@@ -172,8 +173,8 @@ FUNCTIONS = [(0x00437244, 88), (0x0040500C, 24), (0x004371D8, 108), (0x00400634,
              (0x00402470, 804), (0x0040279C, 1008), (0x00402F68, 376), (0x00403154, 412), (0x00403360, 224),
              (0x00403444, 240), (0x00403534, 352), (0x00403694, 428), (0x00403A38, 428), (0x00403BEC, 488),
              (0x00401434, 100), (0x005691D4, 56), (0x0056920C, 16)]
-PARTIAL = 'past 0x005036A0, which is a stop: 0x004371D8 is partial for it'
-WAIVE = [(0x00437218, 'run')]                                                                             # PARTIAL
+LISTED = 'past 0x005036A0, which stops with no list of parts: play_screen_draw goes past it'
+WAIVE = [(0x00437218, 'run')]                                                                             # LISTED
 # Ruled out by the function itself:
 INDEX = 'the frame index asked for its flip: under 4 in the loop, never 8 or more'
 MAPS = 'the texture count is two bits: never over 3'

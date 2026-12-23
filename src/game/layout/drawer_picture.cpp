@@ -580,14 +580,34 @@ void FontDrawer::cornerColors(const uint32_t* colors, uint8_t alpha) {
     colorRow = uint8_t(colorRow + 4);
 }
 
-// 0x00400AB4 (slot +0x2C). FIX (A): a picture with no material reads through null in the original.
+// 0x00403EA0 (inlined in 0x00400AB4): the next rectangle's matrix.
+void FontDrawer::addMatrix(const float mtx[12]) {
+    std::memcpy(uniforms[colorRow], mtx, 12 * sizeof(float));
+    m5FC[0] = float(colorRow);
+    colorRow = uint8_t(colorRow + 3);
+}
+
+// 0x00403F40 (the same): its size and upper left corner.
+void FontDrawer::addSize(const float size[2], const float corner[2]) {
+    const float row[4] = {size[0], size[1], corner[0], corner[1]};
+    m5FC[1] = float(texRow + 0x20u);
+    std::memcpy(uniforms[kTexRows + texRow], row, sizeof row);
+    texRow = uint8_t(texRow + 1);
+}
+
+// 0x00400AB4 (slot +0x2C)
 uint32_t* FontDrawer::picture(uint32_t* commands, nw::lyt::Picture& p, Object70B800Matrices& info) {
+    if (told)
+        from = {Source::Pane, told->object(&p), 0};
+    return addPicture(commands, p, info);
+}
+
+// The same code twice, in 0x00400AB4 and 0x00503388. FIX (A): a picture with no material reads through null in the original.
+uint32_t* FontDrawer::addPicture(uint32_t* commands, nw::lyt::Picture& p, Object70B800Matrices& info) {
     commands = reserve(commands, 1, 8, 7, true);
     Material* const material = p.getMaterialNum() ? p.getMaterial(0) : nullptr;   // 0x00568A68
     std::memcpy(info.m74, p.mtx, sizeof info.m74);
     info.mBA = 0;
-    if (told)
-        from = {Source::Pane, told->object(&p), 0};
     deltas[0] = 0;   // 0x00401434 with no flags
     deltas[1] = 0;
     if (!material)
@@ -595,15 +615,10 @@ uint32_t* FontDrawer::picture(uint32_t* commands, nw::lyt::Picture& p, Object70B
     commands = combiner(commands, *material);
     commands = textures(commands, *material);
     commands = texCoords(commands, info, *material, &p.texCoords);
-    std::memcpy(uniforms[colorRow], info.m74, sizeof info.m74);
-    m5FC[0] = float(colorRow);
-    colorRow = uint8_t(colorRow + 3);
-    m5FC[1] = float(texRow + 0x20u);
-    float* const size = uniforms[kTexRows + texRow];
-    size[0] = p.size[0];
-    size[1] = p.size[1];
-    p.cornerFromOrigin(size + 2);   // 0x00568B68
-    texRow = uint8_t(texRow + 1);
+    addMatrix(info.m74);
+    float corner[2];
+    p.cornerFromOrigin(corner);   // 0x00568B68
+    addSize(p.size, corner);
     cornerColors(p.vtxColors, p.globalAlpha);
     appendVertex();   // 0x0041F5E4
     return commands;

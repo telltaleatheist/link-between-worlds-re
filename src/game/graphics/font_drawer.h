@@ -28,6 +28,7 @@ struct TexCoordAry;
 namespace albw {
 
 struct Object70B800Matrices;
+class PartsBatch;
 
 // The font code's drawer (0x61C bytes; 0x00420110, vtable 0x006F097C): a rectangle drawer of F1's kind at +4 (its
 // constructor 0x003FE044 inlined) and the batch the text commands are built in after it. Slots +0x18 and +0x1C are
@@ -113,6 +114,9 @@ struct FontDrawer : FontDrawerBase {
 
     // Slot +0x2C (0x00400AB4): a picture's settings sent where they change, its rectangle added to those waiting.
     uint32_t* picture(uint32_t* commands, nw::lyt::Picture& p, Object70B800Matrices& info);
+    // 0x005036A0: every pane of `parts`' first, its pictures once for each of the parts. 0x00503388: one of those, pane number `pane`.
+    uint32_t* batch(uint32_t* commands, PartsBatch* parts, Object70B800Matrices& info);
+    uint32_t* pictureOfEach(uint32_t* commands, nw::lyt::Picture& p, const PartsBatch& parts, uint32_t pane, Object70B800Matrices& info);
     // Slot +0x30 (0x00400748): a window's frames and content, the same way (src/game/layout/drawer_window.cpp).
     uint32_t* window(uint32_t* commands, nw::lyt::Window& w, Object70B800Matrices& info);
     // Slot +0x28 (0x00400C80): a text box's text drawn, the rectangles waiting sent first.
@@ -154,6 +158,9 @@ private:
                         const nw::lyt::TexCoordAry* coords);                        // 0x00401C98
     uint32_t* sendColors(uint32_t* commands, uint32_t white, uint32_t black, bool always);   // 0x004032F0
 
+    uint32_t* addPicture(uint32_t* commands, nw::lyt::Picture& p, Object70B800Matrices& info);   // a picture's rectangle: `from` says whose
+    void addMatrix(const float mtx[12]);                                            // 0x00403EA0
+    void addSize(const float size[2], const float corner[2]);                       // 0x00403F40
     void rectangleFlags(uint32_t setting);                                          // 0x00401434
     void addRectangle(float width, float height, float x, float y);
     uint32_t* frameTextures(uint32_t* commands, nw::lyt::Material& material);       // 0x00403360

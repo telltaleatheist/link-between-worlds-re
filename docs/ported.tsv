@@ -4627,10 +4627,10 @@ address	status	ported_where	reaching_tests	story	note
 0040500C	full	src/game/layout/drawer.cpp Window::accept	startup_layout_windows	ALBW-296	
 00400634	full	src/game/layout/drawer.cpp Parts::accept	startup_layout_windows	ALBW-296	
 00437244	full	src/game/layout/drawer.cpp DrawVisitor::window	startup_layout_windows	ALBW-296	
-004371D8	partial	src/game/layout/drawer.cpp DrawVisitor::parts	startup_layout_windows	ALBW-296	stops at a part that draws itself (0x005036A0, not ported)
+004371D8	full	src/game/layout/drawer.cpp DrawVisitor::parts	startup_layout_windows,play_screen_draw	ALBW-296	a part that draws for others since ALBW-448
 005691D4	full	src/game/layout/pane.cpp Window::getMaterial	startup_layout_windows	ALBW-296	
 0056920C	full	src/game/layout/pane.h Window::getMaterialNum	startup_layout_windows	ALBW-296	
-0026E1B0	partial	src/game/layout/drawer.cpp GameParts::calculateMtx	startup_layout_windows	ALBW-296	stops at a part that draws itself (0x0067F578, not ported); with only +0xC0 set, after the alpha: before that path's own copy of the matrix (0x0026E2B8 to 0x0026E620) and its children's alphas
+0026E1B0	full	src/game/layout/drawer.cpp GameParts::calculateMtx	play_screen_draw,startup_layout_windows	ALBW-448	FIX (A): placed by no parent's size, or given no matrix, stops
 00400C80	full	src/game/layout/drawer_text.cpp FontDrawer::text	startup_layout_text_draw	ALBW-297	
 00401E14	full	src/game/layout/drawer_text.cpp FontDrawer::forgetTextures	startup_layout_draw,startup_layout_text_draw	ALBW-297	
 00405614	full	src/game/layout/drawer_text.cpp nw::lyt::TextBox::calculateMtx	startup_layout_text_draw	ALBW-297	a lone nop before 0x00405618: nothing to port
@@ -6603,7 +6603,7 @@ address	status	ported_where	reaching_tests	story	note
 00232818	full	src/game/common/heart_row.cpp albw::PartsBatch::PartsBatch	play_screen_make	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
 0025B8FC	full	src/game/sound/sound_commands.cpp albw::sound::SoundSystem::heartFills	play_screen_row	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main; runs on into 0x0025B904
 0025B904	full	src/game/sound/sound_commands.cpp albw::sound::SoundSystem::heartFills	play_screen_row	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
-0026E6DC	full	src/game/layout/pane.cpp nw::lyt::GameParts::roomForShown	play_screen_make	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+0026E6DC	full	src/game/layout/pane.cpp nw::lyt::GameParts::roomForShown	play_screen_make	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main; FIX (A): the bytes start at 0
 00273ABC	full	src/game/common/heart_row.cpp albw::PlayHeartRow::inEnded	play_screen_row	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
 00273ADC	full	src/game/common/heart_row.cpp albw::PlayHeartRow::startIn	play_screen_row	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
 00273AF8	full	src/game/common/heart_row.cpp albw::PlayHeartRow::hide	play_screen_row	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
@@ -6797,6 +6797,14 @@ address	status	ported_where	reaching_tests	story	note
 00468030	full	src/game/common/dungeon_map.cpp albw::DungeonMap::coverRooms	way_in_over_map	ALBW-432	decompiled by hand from the machine code; against the original in Unicorn after main: made-up pictures, both covers made, kept and found again, the lists at their edges
 00582178	full	src/game/common/dungeon_map.cpp albw::Object0070C8E0::seenClips	way_in_over_map	ALBW-432	decompiled by hand from the machine code; against the original in Unicorn after main
 0052A378	full	src/game/common/dungeon_map.cpp albw::MapKind::seenClips	way_in_over_map	ALBW-432	decompiled by hand from the machine code; against the original in Unicorn after main; past the 128 bits of its kind ours stops (FIX (A))
+0067F578	full	src/game/layout/drawer_batch.cpp nw::lyt::ShownWalk::run	play_screen_draw	ALBW-448	decompiled by hand from the machine code; against the original in Unicorn after main
+005036A0	full	src/game/layout/drawer_batch.cpp FontDrawer::batch	play_screen_draw	ALBW-448	decompiled by hand from the machine code; against the original in Unicorn after main; FIX (A): no list, or none in it to draw for the others, stops
+002325F8	full	src/game/layout/drawer_batch.cpp albw::PartsBatch::measure	play_screen_draw	ALBW-448	decompiled by hand from the machine code; against the original in Unicorn after main; FIX (A): no room stops
+0023256C	full	src/game/layout/drawer_batch.cpp albw::PartsBatch::placeOther	play_screen_draw	ALBW-448	decompiled by hand from the machine code; against the original in Unicorn after main; FIX (A): no such part or no room stops
+00503388	full	src/game/layout/drawer_batch.cpp FontDrawer::pictureOfEach	play_screen_draw	ALBW-448	decompiled by hand from the machine code; against the original in Unicorn after main
+00403EA0	full	src/game/layout/drawer_picture.cpp FontDrawer::addMatrix	play_screen_draw	ALBW-448	decompiled by hand from the machine code; against the original in Unicorn after main
+00403F40	full	src/game/layout/drawer_picture.cpp FontDrawer::addSize	play_screen_draw	ALBW-448	decompiled by hand from the machine code; against the original in Unicorn after main
+004373AC	full	src/game/layout/drawer_batch.cpp BatchVisitor::picture	play_screen_draw	ALBW-448	decompiled by hand from the machine code; against the original in Unicorn after main
 002FD5E4	full	src/game/common/place_request.cpp albw::WayInEvent::askRoom	next_room_ask,next_room_maps	ALBW-445	decompiled by hand from the machine code; against the original in Unicorn after main: each room of a made-up stage into each, the pictures asked for or not, made or not, refused in each way, and over each edge of two rooms of the player's caves and dungeons
 002FDB40	full	src/game/common/place_request.cpp albw::WayInEvent::askFlatRoom	next_room_ask,next_room_maps	ALBW-445	decompiled by hand from the machine code; against the original in Unicorn after main: as 0x002FD5E4
 002769DC	full	src/game/common/stage_object.cpp albw::StageObject::enterRoom	next_room_ready,next_room_ask,next_room_maps	ALBW-445	decompiled by hand from the machine code; against the original in Unicorn after main: from each state of the rooms, with each kind of handler; what the handlers do is answered on both sides. A change that is logged stops at 0x0010BEB4

@@ -246,8 +246,8 @@ void changeMaterials(nw::lyt::Layout& layout, uint32_t change) {
                 window->contentMaterial = nullptr;
         }
         if (auto* const part = dynamic_cast<nw::lyt::GameParts*>(p)) {
-            part->mC0 = change == 7 || change == 9 ? 1 : part->mC0;
-            part->mC1 = change == 8 || change == 10 ? 1 : part->mC1;
+            part->drawnByFirst = change == 7 || change == 9 ? 1 : part->drawnByFirst;
+            part->drawsForOthers = change == 8 || change == 10 ? 1 : part->drawsForOthers;
         }
         for (nw::lyt::ListLink* l = p->children.prev; l != &p->children; l = l->prev)
             todo.push_back(static_cast<nw::lyt::ItemLink<nw::lyt::Pane>*>(l)->owner);
@@ -304,6 +304,17 @@ std::string drawingState(const albw::Object70B800& ui, const nw::lyt::Layout& la
             for (uint32_t i = 0; i < window->getMaterialNum(); ++i)
                 if (const nw::lyt::Material* const m = window->getMaterial(i))
                     materialState(out, *m);
+        if (const auto* const part = dynamic_cast<const nw::lyt::GameParts*>(p); part && (part->drawnByFirst || part->drawsForOthers)) {
+            out += ";b" + hex(part->shown.num) + ":";
+            for (uint32_t i = 0; i < part->shown.num; ++i)
+                out += hex(part->shown.bytes[i]);
+            if (const albw::PartsBatch* const batch = part->batch; batch && part->drawsForOthers) {
+                out += "," + hex(uint32_t(batch->drawnNum));
+                for (int32_t i = 0; i < batch->drawnNum; ++i)
+                    for (float v : batch->drawn[i].away)
+                        f(v);
+            }
+        }
         if (const auto* t = dynamic_cast<const nw::lyt::TextBox*>(p)) {
             out += ";t" + hex(t->bits);
             if (const nw::font::DispStringBuffer* const b = t->dispBuffer) {
@@ -537,7 +548,12 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         return true;
     if (window_ops::op(op, words, gHeap, tm, answer))
         return true;
-    if (play_screen_ops::op(op, words, gHeap, tm, answer))
+    if (op == "rpl" && words.at(0) == "layout") {   // the play screen's layout is what 'rldraw' draws next
+        gBuiltLayout = play_screen_ops::gScreen->m1C->layout;
+        answer = "-";
+        return true;
+    }
+    if (!(op == "rpl" && words[0] == "each") && play_screen_ops::op(op, words, gHeap, tm, answer))
         return true;
     if (op[1] == 'z' && op != "rzwdraw") {
         first_ops::gStopState = tm;
@@ -2117,8 +2133,38 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         answer += (watch().open ? " open " + hex(watch().open) : "") + " calls " + hex(watch().calls) + "." + hex(told->frame.lists_not_told) + " settings " + hex(uint32_t(s.known.count() + s.known_rows[0].count() + s.known_rows[1].count()));
         return true;
     }
-    if (op == "rltold") {   // what the last drawing told our renderer, in words (ours alone)
-        answer = told ? describe(told->frame) : "nothing";
+    if (op == "rltold") {   // what the last drawing told our renderer, in words; 1: each piece with the record's own number (ours alone)
+        answer = told ? describe(told->frame, x(0) != 0) : "nothing";
+        return true;
+    }
+    if (op == "rpl" && words.at(0) == "each") {   // what startup_play_screen.py says
+        albw::Object70B800* const ui = albw::Object70B800::sInstance;
+        albw::UiTextDrawer& d = ui->drawers20;
+        const albw::PartsBatch& batch = *play_screen_ops::gScreen->hearts->fullOnes;
+        nw::lyt::Picture* picture = nullptr;
+        for (nw::lyt::Pane* p = batch.first; !picture; p = nw::lyt::firstChild(*p))
+            picture = dynamic_cast<nw::lyt::Picture*>(p);
+        uint32_t* buffer;
+        {
+            sead::ScopedCurrentHeapSetter current(gHeap);
+            buffer = static_cast<uint32_t*>(sead::allocFromCurrentHeap(0x4000, 0x4000));
+        }
+        std::memset(buffer, 0, 0x4000);
+        startTold();
+        d.vertexCount() = uint8_t(x(1));
+        d.colorRow = uint8_t(x(2));
+        d.colorRowFlushed = uint8_t(x(3));
+        d.texRow = uint8_t(x(4));
+        d.texRowFlushed = uint8_t(x(5));
+        uint32_t* const at = d.pictureOfEach(buffer, *picture, batch, 0, ui->matrices);
+        const uint32_t bytes = uint32_t(at - buffer) * 4;
+        answer = hex(bytes);
+        for (uint8_t b : {d.vertexCount(), d.colorRow, d.colorRowFlushed, d.texRow, d.texRowFlushed})
+            answer += "," + hex(b);
+        endTold(buffer, at);
+        BlockImage image;
+        image.block(buffer).bytes(0, buffer, bytes);
+        blocks = print(image);
         return true;
     }
     if (op == "rldraw") {   // the layout the last 'rlay' built drawn with the interface object's first drawer and draw

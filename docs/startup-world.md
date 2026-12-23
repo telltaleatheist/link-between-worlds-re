@@ -2115,12 +2115,34 @@ The dump's layouts have 251 windows, of kinds 0 to 2, all with one frame or four
   it out. In kind 1 its own combiner is not sent: it keeps the frames'.
 - **With no content**, a frame's material is not checked for a texture, and one without stops the original (fixes.md).
 
-A part (`0x004371D8`) is walked like a plain pane, into its own layout's panes. Two bytes of the game's part (+0xC0, +0xC1)
-have it drawn apart instead: its matrices are then followed by `0x0067F578`, and its drawing is `0x005036A0`. Both are
-stops; building a layout leaves the two bytes 0.
+A part (`0x004371D8`) is walked like a plain pane, into its own layout's panes, unless it is drawn with others (below).
 
 startup_layout_windows (tests/differential/test_layout_windows.py) draws layouts of the dump and, for the rest, the pause
 screen's window changed in memory. 'rldframe' calls a frame function by itself, from counts no layout leaves.
+
+### Parts drawn together
+
+Parts that hold the same layout can be drawn by the first of them (`PartsBatch`, src/game/common/heart_row.h; src/game/layout/drawer_batch.cpp).
+The play screen does it with its resting hearts (docs/game-menus.md), so that all of them take one material's settings and few draws.
+
+- **Which panes show** (`0x0067F578`, at the end of the part's matrices, `0x0026E1B0`): a byte for each pane of the part, in the tree's order:
+  1 when it and all above it in the part are on and have an alpha. The answers of those above are kept in a ring of 64; a part's tree more than
+  64 deep would go wrong. A part that another draws (+0xC0) has its own matrix made and its children's alphas, without the part's own alpha in
+  them; the matrices and alphas further down stay as they were. A part left out, hidden or faded away, keeps the bytes of the last time;
+  before the first time the original has what the heap's memory held, ours 0 (docs/fixes.md).
+- **The draw** (`0x005036A0`): how far each other part is from the first is taken from their two matrices (`0x002325F8`), then the first's panes
+  are walked. Each picture is added once for the first and once for each other part whose byte for that pane says it shows (`0x00503388`,
+  `0x0023256C`), moved by that distance. So the others take their place from themselves, and everything else from the first: size, turn,
+  colors, alpha and picture. Text and windows are drawn for the first alone.
+- **What goes wrong for no layout of the game:** a pane that is hidden in the first part counts as one, but those under it aren't counted, while
+  every part has a byte for each of them. The panes after it are then asked for by too low a number. A number past the last byte reads
+  the first. A still heart has one picture under one root, so neither can happen to it.
+- **Nothing left to draw with:** where a part had no room for its bytes, or the batch none for the distances, the original goes through null and ours
+  stops (docs/fixes.md).
+
+play_screen_draw (tests/differential/test_play_screen_draw.py) draws the rows of hearts as the game leaves them, and the rest with parts and panes of
+that screen changed in memory; play_screen_told checks that each heart is told as itself (docs/draw-record.md), and picture_hearts looks at the picture
+(docs/renderer.md).
 
 ## TaskRender's calc (ALBW-278)
 

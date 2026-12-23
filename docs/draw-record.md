@@ -201,9 +201,13 @@ rectangles of many panes and draws them at once, and particles do the same with 
 |---|---|---|
 | `Model`, `ModelShadow` | the model's instance | the mesh |
 | `Pane` | the pane | which of its rectangles (a window has several) |
+| `Pane`, a picture of parts drawn together | the part it is in, the first's too | the pane's number in the part, as the walk counts |
 | `Text` | the text box | the letter's place in the text |
 | `Particle` | the emitter | the particle's own number |
 | `Primitive`, `Cover`, `Filter` | what asks for it, or 0 | which of its shapes |
+
+Parts drawn together (docs/startup-world.md) change which of them is first as hearts fill and empty. Named by its part, a heart's picture is the same
+piece whichever draws it.
 
 **The number stays the same from frame to frame.** `Recorder::object` gives a number the first time it is asked about an object, and the same one
 until `forget_object`, which the object's end calls. A number is never given again, so a new pane at an old pane's address isn't taken for it. A

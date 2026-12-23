@@ -550,11 +550,11 @@ static void test_lrs_window_colors() {
     wd.flags = 0x12;
     im = draw(s);
     // The top strip (9 x 3, x 0 to 9, y 0 to 3) gets the window's bilinear color at its own corners, rounded to bytes: at (0, 0) red
-    // (255, 0, 0); at (9, 0) 0.25 red + 0.75 green = (64, 191, 0); at (0, 3) 0.75 red + 0.25 blue = (191, 0, 64). The pixel (0, 0) is at
-    // u = 0.5 / 9, v = 0.5 / 3 of the strip, in the triangle top left, top right, bottom left: red = 255 + u (64 - 255) + v (191 - 255) =
-    // 233.7 -> 234, green = u 191 = 10.6 -> 11, blue = v 64 = 10.7 -> 11.
+    // (255, 0, 0); at (0, 3) 0.75 red + 0.25 blue = (191, 0, 64); at (9, 3) 0.1875 red + 0.5625 green + 0.0625 blue + 0.1875 white =
+    // (96, 191, 64). The pixel (0, 0) is at u = 0.5 / 9, v = 0.5 / 3 of the strip, in the triangle top left, bottom left, bottom right:
+    // red = 255 (1 - v) + 191 (v - u) + 96 u = 239.1 -> 239, green = 191 u = 10.6 -> 11, blue = 64 (v - u) + 64 u = 10.7 -> 11.
     const uint8_t* p = im.at(0, 0);
-    CHECK(p[0] == 234 && p[1] == 11 && p[2] == 11 && p[3] == 255, "bit 1 set: the top-left piece takes the window's corner colors");
+    CHECK(p[0] == 239 && p[1] == 11 && p[2] == 11 && p[3] == 255, "bit 1 set: the top-left piece takes the window's corner colors");
     const uint8_t* q = im.at(11, 0);
     CHECK(q[1] > 240 && q[0] < 40 && q[2] < 40, "and green at the top-right");
     const uint8_t* r = im.at(0, 11);

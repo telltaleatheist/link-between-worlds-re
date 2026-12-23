@@ -172,8 +172,8 @@ There are twenty places in two rows of ten. **Nineteen hearts only ever show ful
 - **The second row:** with more than ten hearts the whole row stands higher (`Position`). On the way from the tenth heart to the eleventh it slides there, and nothing else changes meanwhile.
 - **As the screen comes in** all of it is set at once, with no animation.
 
-**Drawing.** The still hearts are drawn together: each step the full ones and the empty ones are put in two lists (`PartsBatch`), and the first of each list draws for the rest. **Our layout drawing can't do this yet:** the draws for such a part stop at `0x0067F578`, `0x005036A0` and in
-`0x0026E1B0` (about 2,200 bytes, in no story here), so the hearts on this screen are right but not seen until those are ported or our own HUD draws them.
+**Drawing.** The still hearts are drawn together: each step the full ones and the empty ones are put in two lists (`PartsBatch`), and the first of each list draws for the rest. How that
+is drawn is in docs/startup-world.md, "Parts drawn together". The filling heart isn't in either list: it is drawn like any other part.
 
 #### How the keys move
 

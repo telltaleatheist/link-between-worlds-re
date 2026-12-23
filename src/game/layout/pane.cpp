@@ -230,7 +230,7 @@ uint32_t panesUnder(const Pane& pane) {
 
 }  // namespace
 
-// 0x0026E6DC
+// 0x0026E6DC. FIX (A): the original leaves the bytes as the heap's memory was.
 void GameParts::roomForShown() {
     const uint32_t n = 1 + panesUnder(*this);
     void* const block = sead::allocFromHeap(n, nullptr, 4, n);   // 0x0010CEE0
@@ -239,6 +239,7 @@ void GameParts::roomForShown() {
     shown.num = 0;
     shown.max = n;
     shown.bytes = static_cast<uint8_t*>(block);
+    std::memset(shown.bytes, 0, n);
 }
 
 // 0x0040064C

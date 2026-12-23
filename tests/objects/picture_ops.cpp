@@ -14,7 +14,9 @@
 #include <vector>
 
 #include "../gfx/frame_reference.h"
+#include "game/common/object_0070b898.h"
 #include "game/layout/layout.h"
+#include "game/layout/resource_accessor.h"
 #include "game/layout/text_box.h"
 #include "platform/assets/layout.h"
 #include "platform/fs/game_files.h"
@@ -133,11 +135,17 @@ private:
     bool haveFont_ = false;
 };
 
-// The live layout as a file's would be, a part's panes among the others: what each pane shows is its file's, and where it is, how large, whether it
-// shows and what it says are the live one's.
+// The live layout as a file's would be, a part's panes among the others: what each pane shows is its file's, but where it is, how large, whether it
+// shows, what it says and which pictures an animation gave it are the live one's.
 class Posed {
 public:
     Posed(Files* files, const nw::lyt::GameLayout& live, const std::string& name) : files_(files) {
+        if (const auto* const ring = dynamic_cast<const albw::Ring0070B898*>(live.accessor))
+            for (int32_t i = 0; i < ring->ringCount; ++i)
+                if (const auto* const archive = dynamic_cast<const nw::lyt::LayoutResourceAccessor*>(ring->entryAccessor(i, 0)))
+                    for (const auto& n : archive->nodes)
+                        if (n.live && n.value)
+                            loaded_[n.value->physical] = n.key;
         const albw_assets::Layout* const from = files->layout(name);
         if (!from) {
             problem = "no layout " + name;
@@ -183,12 +191,20 @@ private:
                 return;
             out.materials.push_back(from.materials[size_t(which)]);
             albw_assets::LayoutMaterial& to = out.materials.back();
-            for (uint32_t i = 0; i < live.getMaterialNum(); ++i) {   // its colors and its textures' moves, which animations change
+            for (uint32_t i = 0; i < live.getMaterialNum(); ++i) {   // what animations change: its colors, its textures and their moves, its alpha test
                 const nw::lyt::Material* const m = live.getMaterial(i);
                 if (!m || to.name != m->name)
                     continue;
                 std::memcpy(&to.black, &m->colors[0], 4);
                 std::memcpy(&to.white, &m->colors[1], 4);
+                for (size_t k = 0; k < to.textures.size() && k < m->used.texMap(); ++k) {
+                    uint32_t at;
+                    std::memcpy(&at, m->mem + 0x20 * k + 0xC, 4);   // where its image is for the GPU
+                    if (const auto name = loaded_.find(at); name != loaded_.end())
+                        to.textures[k] = name->second;
+                }
+                if (to.has_alpha_compare)
+                    std::memcpy(&to.alpha_ref, m->mem + m->cap.alphaCompareAt() + 4, 4);
                 for (size_t k = 0; k < to.srts.size() && k < m->used.texSRT(); ++k)
                     std::memcpy(&to.srts[k], m->mem + m->cap.texSRTAt() + 0x14 * k, 0x14);
             }
@@ -199,6 +215,8 @@ private:
         material(p.window.content_material);
         for (auto& f : p.window.frames)
             material(f.material);
+        if (const auto* const picture = dynamic_cast<const nw::lyt::Picture*>(&live))
+            std::memcpy(p.quad.color, picture->vtxColors, sizeof picture->vtxColors);
         if (const auto* const box = dynamic_cast<const nw::lyt::TextBox*>(&live)) {
             p.text.text.clear();
             p.text.label.clear();
@@ -216,6 +234,7 @@ private:
             add(*static_cast<const nw::lyt::ItemLink<nw::lyt::Pane>*>(l)->owner, *inside, here);
     }
     Files* files_;
+    std::map<uint32_t, std::string> loaded_;   // the textures' names, by where they are for the GPU
 };
 
 // How far two pictures are apart: their largest difference in one part of a pixel, and how many pixels are further apart than each of three marks.

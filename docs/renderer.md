@@ -108,6 +108,11 @@ wrapping, the rectangle drawn in. Most of those pictures are as close. In a few,
 of a pixel at an edge, puts a pixel on the other side of a rule: 521 pixels in the worst of the 60. The test allows 700, and more than 100 in only
 two of a window's 20.
 
+**The rows of hearts** are compared the same way (`picture_hearts`, and `picture_gpu_hearts` for ours): ten, eleven and twenty places. The game's
+code has one heart of a kind draw the others; the layout renderer draws each by itself, so a heart in the wrong place or missing shows.
+Of the 96,000 pixels 1 to 3 are more than 8 apart, where the alpha test cuts the filling heart, and 278 to 506 more than 2 (Mac, 2026-12-23; the
+reference and the layout renderer).
+
 **Fades** are compared the same way (`picture_fades`): the first window under a cover some of the way closed, almost and all of it, and in another
 color than black. The reference's picture has to be the uncovered one with the cover's color over every pixel, to 1 of 255, and ours has to be the
 reference's. So have a ball, a quad of two colors and a turned quad that shows part of a picture; there the ball's edge has 4 pixels that belong to

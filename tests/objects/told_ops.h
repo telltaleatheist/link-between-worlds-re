@@ -409,8 +409,8 @@ inline std::string checkLists() {
 }
 
 // The layouts' and texts' draws of `f` in words: how each is mixed, its alpha test, its textures and its two colors, then each piece: what it
-// came from (its panes and texts numbered as they first come), its part, its first vertex, and where its first and last corners are.
-inline std::string describe(const albw_gfx::record::Frame& f) {
+// came from (its panes and texts numbered as they first come, or by the record's own numbers with `own`), its part, its first vertex, and where its first and last corners are.
+inline std::string describe(const albw_gfx::record::Frame& f, bool own = false) {
     using namespace albw_gfx::record;
     std::string out;
     char b[200];
@@ -443,7 +443,7 @@ inline std::string describe(const albw_gfx::record::Frame& f) {
             const std::size_t at = std::size_t(std::find(objects.begin(), objects.end(), p.source.object) - objects.begin());
             if (at == objects.size())
                 objects.push_back(p.source.object);
-            say(";%s%d.%u at %u+%u", p.source.kind == Source::Text ? "text" : p.source.kind == Source::Pane ? "pane" : "?", int(at), p.source.part,
+            say(";%s%d.%u at %u+%u", p.source.kind == Source::Text ? "text" : p.source.kind == Source::Pane ? "pane" : "?", own ? int(p.source.object) : int(at), p.source.part,
                 p.first, p.count);
             const float* const v = s.rows[0][(9 + p.first / 6) % 96].v;
             const float left = row(v[2], 2), top = row(v[2], 3), right = left + row(v[2], 0), bottom = top - row(v[2], 1);

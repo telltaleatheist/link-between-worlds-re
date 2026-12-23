@@ -11,19 +11,12 @@
 #include "game/graphics/drawer_told.h"
 #include "game/layout/draw.h"
 #include "game/layout/layout.h"
+#include "game/layout/pane_walk.h"
 
 namespace nw {
 namespace lyt {
 
 namespace {
-
-// The first child as the walks read the list, and the next of `pane`; null at the end.
-Pane* firstChild(const Pane& pane) {
-    return pane.children.prev == &pane.children ? nullptr : static_cast<ItemLink<Pane>*>(pane.children.prev)->owner;
-}
-Pane* nextSibling(const Pane& pane, const Pane& parent) {
-    return pane.link.prev == &parent.children ? nullptr : static_cast<ItemLink<Pane>*>(pane.link.prev)->owner;
-}
 
 const float kDegreesToUnits = albw_f32_from_bits(0x3F360B61);   // 256 units a turn
 
@@ -53,6 +46,10 @@ void Pane::cornerFromOrigin(float out[2]) const {
     out[1] = y == 0 ? size[1] * 0.5f : y == 2 ? size[1] : 0.0f;
 }
 
+void Pane::setGlobalAlpha(const MatrixContext& context) {
+    globalAlpha = context.influenced && parent ? uint8_t(albw_f32_to_u32(float(alpha) * context.alpha)) : alpha;
+}
+
 // The pane's alpha with its parents', or false for one left out: hidden, or its alpha 0 and passed down (inlined in both
 // computations). One left out that was to be computed is marked for the next time.
 bool Pane::startMtx(const MatrixContext& context, bool force) {
@@ -61,7 +58,7 @@ bool Pane::startMtx(const MatrixContext& context, bool force) {
             flags = uint8_t((flags & 0xEF) | 0x10);
         return false;
     }
-    globalAlpha = context.influenced && parent ? uint8_t(albw_f32_to_u32(float(alpha) * context.alpha)) : alpha;
+    setGlobalAlpha(context);
     if (alpha == 0 && (flags & 2) && !context.transparent) {
         if (force)
             flags = uint8_t((flags & 0xEF) | 0x10);
@@ -70,11 +67,10 @@ bool Pane::startMtx(const MatrixContext& context, bool force) {
     return true;
 }
 
-// 0x003FF964. FIX (A): a pane placed by its parent's size with no parent, or with flag 0x20 and no matrix, reads
-// through null in the original.
-void Pane::calculateMtx(MatrixContext& context, bool force) {
-    if (!startMtx(context, force))
-        return;
+// The pane's matrix, when it or a parent changed or `force`; whether its children's are to be made (the same code twice, in 0x003FF964
+// and 0x0026E1B0). FIX (A): a pane placed by its parent's size with no parent, or with flag 0x20 and no matrix, reads through null in
+// the original, where `readsParent` says for the first.
+bool Pane::placeMtx(const MatrixContext& context, bool force, const uint32_t (&readsParent)[4]) {
     bool dirty = (flags & 0x10) || force;
     const float* const p = parent ? parent->mtx : context.view;
     if (flags & 0x40) {   // its matrix is set by someone else
@@ -95,13 +91,13 @@ void Pane::calculateMtx(MatrixContext& context, bool force) {
         const float tz = translate[2];
         const uint32_t originX = basePosition >> 4 & 3, originY = basePosition >> 6;
         if ((originX == 1 || originX == 2) && !parent)
-            albw::originalFaults(originX == 1 ? 0x003FFAD8 : 0x003FFAE8, "a pane placed by no parent's width");
+            albw::originalFaults(readsParent[originX - 1], "a pane placed by no parent's width");
         if (originX == 1)
             tx = albw_vfp_mla(tx, -parent->size[0], 0.5f);
         else if (originX == 2)
             tx = albw_vfp_mla(tx, parent->size[0], 0.5f);
         if ((originY == 1 || originY == 2) && !parent)
-            albw::originalFaults(originY == 1 ? 0x003FFB0C : 0x003FFB1C, "a pane placed by no parent's height");
+            albw::originalFaults(readsParent[originY + 1], "a pane placed by no parent's height");
         if (originY == 1)
             ty = albw_vfp_mla(ty, parent->size[1], 0.5f);
         else if (originY == 2)
@@ -142,6 +138,14 @@ void Pane::calculateMtx(MatrixContext& context, bool force) {
             }
         }
     }
+    return dirty;
+}
+
+// 0x003FF964
+void Pane::calculateMtx(MatrixContext& context, bool force) {
+    if (!startMtx(context, force))
+        return;
+    const bool dirty = placeMtx(context, force, {0x003FFAD8, 0x003FFAE8, 0x003FFB0C, 0x003FFB1C});
     const float alphaWas = context.alpha;
     const bool influencedWas = context.influenced;
     const bool passes = (flags & 2) && alpha != 0xFF;
@@ -157,16 +161,23 @@ void Pane::calculateMtx(MatrixContext& context, bool force) {
     }
 }
 
-// 0x0026E1B0. The two bytes are for a part that is drawn apart from its layout's panes (0x0067F578).
+// 0x0026E1B0. A part drawn by another needs no matrix but its own, and its children's alphas only to say whether they show: they don't have the
+// part's own in them, and those further down keep what they had. One that is left out keeps what it had of `shown` too.
 void GameParts::calculateMtx(MatrixContext& context, bool force) {
-    if (mC0 && !mC1) {
-        if (startMtx(context, force))
-            albw::notPorted(0x0067F578);
-        return;
+    if (drawnByFirst && !drawsForOthers) {
+        if (!startMtx(context, force))
+            return;
+        placeMtx(context, force, {0x0026E398, 0x0026E3A8, 0x0026E3B8, 0x0026E3C8});
+        for (Pane* c = firstChild(*this); c; c = nextSibling(*c, *this))
+            if ((c->flags & 1) || context.invisible)
+                c->setGlobalAlpha(context);
+    } else {
+        Pane::calculateMtx(context, force);   // 0x003FF964
+        if (!drawsForOthers)
+            return;
     }
-    Pane::calculateMtx(context, force);   // 0x003FF964
-    if (mC1)
-        albw::notPorted(0x0067F578);
+    shown.num = 0;
+    ShownWalk(&shown).run(*this);   // 0x0067F578
 }
 
 // Slots +0x44: 0x003FFE90, 0x00405EEC, 0x004054B4, 0x0040500C, 0x00400634
@@ -186,11 +197,11 @@ bool DrawVisitor::window(Window& w) {
 // The game's part's bytes are read of any part; a part of the library's own class is smaller.
 bool DrawVisitor::parts(Parts& p) {
     auto& part = static_cast<GameParts&>(p);
-    if (part.mC0)
+    if (part.drawnByFirst)
         return false;
-    if (part.mC1) {
+    if (part.drawsForOthers) {
         if (part.globalAlpha)
-            albw::notPorted(0x005036A0);
+            commands = drawer->batch(commands, part.batch, *info);   // 0x005036A0
         return false;
     }
     return !(part.flags & 2) || part.alpha != 0;
@@ -198,24 +209,7 @@ bool DrawVisitor::parts(Parts& p) {
 
 // 0x0067F3A8
 void walkPanes(DrawVisitor& visitor, Pane& root) {
-    if (!(root.flags & 1) || !root.accept(visitor) || root.childCount == 0)
-        return;
-    for (Pane* pane = firstChild(root); pane;) {
-        if ((pane->flags & 1) && pane->accept(visitor) && pane->childCount != 0) {
-            if (Pane* const child = firstChild(*pane)) {
-                pane = child;
-                continue;
-            }
-        }
-        Pane* next = nextSibling(*pane, *pane->parent);
-        while (!next) {
-            pane = pane->parent;
-            if (pane == &root)
-                return;
-            next = nextSibling(*pane, *pane->parent);
-        }
-        pane = next;
-    }
+    walkTree(root, [&](Pane& p) { return (p.flags & 1) && p.accept(visitor); }, [](Pane&) {});
 }
 
 }  // namespace lyt
@@ -280,7 +274,7 @@ uint32_t* UiTextDrawer::draw(uint32_t* commands, nw::lyt::Layout* layout, Object
     if (!commands || !info.mC0 || !layout->rootPane)
         return commands;
     info.mB0 = layout;
-    nw::lyt::DrawVisitor visitor{commands, &info, this};
+    nw::lyt::DrawVisitor visitor(commands, &info, this);
     nw::lyt::walkPanes(visitor, *layout->rootPane);   // 0x0067F3A8
     info.mB0 = nullptr;
     return visitor.commands;

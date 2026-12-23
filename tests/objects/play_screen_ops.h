@@ -11,6 +11,8 @@
 #include "first_ops.h"
 #include "game/common/object_00709df8.h"
 #include "game/common/play_screen.h"
+#include "game/layout/draw.h"
+#include "game/layout/pane_walk.h"
 #include "game/player/player.h"
 #include "layout_anim_ops.h"
 #include "window_ops.h"
@@ -120,6 +122,35 @@ inline nw::lyt::Pane* firstPicture() {
     return nullptr;
 }
 
+// Heart i's part; from 0x300 on the screen's own parts, the tree's last first.
+inline nw::lyt::GameParts* partOf(uint32_t i) {
+    if (i < 0x300)
+        return static_cast<nw::lyt::GameParts*>(static_cast<albw::StillHeart*>(gScreen->hearts->still.array.ptrs[i])->part);
+    for (const nw::lyt::Pane* p : panes(*gScreen->m1C->layout))
+        if (p->typeInfo3ds() == 0x0070B884 && i-- == 0x300)
+            return static_cast<nw::lyt::GameParts*>(const_cast<nw::lyt::Pane*>(p));
+    return nullptr;
+}
+// That part and the panes under it, the last of a pane's children first.
+inline std::vector<nw::lyt::Pane*> inPart(uint32_t i) {
+    const nw::lyt::Pane* const part = partOf(i);
+    std::vector<nw::lyt::Pane*> out;
+    for (const nw::lyt::Pane* p : panes(*gScreen->m1C->layout))
+        for (const nw::lyt::Pane* up = p; up; up = up->parent)
+            if (up == part)
+                out.push_back(const_cast<nw::lyt::Pane*>(p));
+    return out;
+}
+inline std::string bytesOf(const void* at, size_t n) {
+    std::string out;
+    char two[3];
+    for (size_t i = 0; i < n; ++i) {
+        std::snprintf(two, sizeof two, "%02x", static_cast<const uint8_t*>(at)[i]);
+        out += two;
+    }
+    return out;
+}
+
 inline std::string state(bool whole) {
     if (!gScreen)
         return ";none";
@@ -173,7 +204,7 @@ inline std::string state(bool whole) {
             const auto& k = *static_cast<const albw::StillHeart*>(h.still.array.ptrs[i]);
             out += ";" + hx(k.full) + node(k) + play(k.look, k.m1C) + anims(k.m1C);
             const auto& p = *static_cast<const nw::lyt::GameParts*>(k.part);
-            for (uint32_t v : {order(&p), p.batch ? uint32_t(p.batch == h.fullOnes ? 0 : 1) : 2u, p.shown.max, uint32_t(p.mC0), uint32_t(p.mC1)})
+            for (uint32_t v : {order(&p), p.batch ? uint32_t(p.batch == h.fullOnes ? 0 : 1) : 2u, p.shown.max, uint32_t(p.drawnByFirst), uint32_t(p.drawsForOthers)})
                 out += "," + hx(v);
         }
         const albw::FillingHeart& f = *h.filling;
@@ -207,7 +238,7 @@ inline std::string state(bool whole) {
             continue;
         const auto& g = *static_cast<const nw::lyt::GameParts*>(p);
         const uint32_t batch = !g.batch ? 0 : s.hearts && g.batch == s.hearts->fullOnes ? 1 : s.hearts && g.batch == s.hearts->emptyOnes ? 2 : 9;
-        own += hx(batch) + "," + hx(g.shown.max) + "," + hx(g.mC0) + "," + hx(g.mC1) + ";";
+        own += hx(batch) + "," + hx(g.shown.max) + "," + hx(g.drawnByFirst) + "," + hx(g.drawsForOthers) + ";";
         ++parts;
     }
     out += ";" + hx(parts) + "," + hx(crc(own));
@@ -377,7 +408,7 @@ inline bool op(const std::string& op_, const std::vector<std::string>& w, sead::
         done = done || set("at", h->at) || set("to", h->to) || set("most", h->shownMax) || set("life", h->shownLife) || set("hflags", h->flags) || set("reads", h->reads) ||
             set("moves", h->move.index) || set("quarters", h->filling->quarters) || set("fflags", h->filling->flags) || set("fstate", h->filling->state) ||
             set("bindex", h->filling->beat.index) || set("kindex", s->keys[0]->inOut.index) ||
-            set("hbits", h->m18) || set("fbits", h->filling->m18) || set("sbits", still(0)->m18) || set("sstate", still(0)->state) || set("snext", still(0)->next) || set("room", h->fullOnes->others.ptrNumMax) ||
+            set("hbits", h->m18) || set("fbits", h->filling->m18) || set("sbits", still(0)->m18) || set("sstate", still(0)->state) || set("snext", still(0)->next) || set("room", h->fullOnes->others.ptrNumMax) || set("measured", h->fullOnes->drawnMax) ||
             set("fnext", h->filling->next) || set("machine", h->filling->heartState.current) || set("hstate", h->state) || set("hnext", h->next);
         if (!done)
             unknown(what);
@@ -399,6 +430,9 @@ inline bool op(const std::string& op_, const std::vector<std::string>& w, sead::
         else if (what == "gauges") s->gauges.array.ptrNum = 0;
         else if (what == "beat") h->filling->beat.layout = nullptr;
         else if (what == "batch") (x(2) ? h->emptyOnes : h->fullOnes) = nullptr;
+        else if (what == "away") h->fullOnes->drawn = nullptr;
+        else if (what == "first") h->fullOnes->first = nullptr;
+        else if (what == "bytes") static_cast<nw::lyt::GameParts*>(still(x(2))->part)->shown = {};
         else if (what == "under") h->m10 = nullptr;
         else if (what == "moves") h->move.layout = nullptr;
         else if (what == "flash") s->flashes[x(2)].m1C = nullptr;
@@ -460,7 +494,7 @@ inline bool op(const std::string& op_, const std::vector<std::string>& w, sead::
             albw::PartsBatch& b = *h->fullOnes;
             const uint32_t i = x(2);
             nw::lyt::Pane* const root = still(0)->m1C->layout->rootPane;
-            nw::lyt::Pane* const part = i == 0xFF ? nullptr : i == 0x100 ? root : i == 0x200 ? firstPicture() : what == "new" ? nullptr : still(i)->part;
+            nw::lyt::Pane* const part = i == 0xFF ? nullptr : i == 0x100 ? root : i == 0x200 ? firstPicture() : what == "new" || what == "clear" ? nullptr : partOf(i);
             if (what == "first") b.setFirst(part);
             else if (what == "add") b.add(part);
             else if (what == "clear") b.clear();
@@ -476,6 +510,89 @@ inline bool op(const std::string& op_, const std::vector<std::string>& w, sead::
             still(x(1))->part->childCount = 0;
             static_cast<nw::lyt::GameParts*>(still(x(1))->part)->roomForShown();
             say(0);
+        } else if (verb == "adopt") {
+            nw::lyt::Pane* const to = inPart(x(1)).at(1);
+            nw::lyt::Pane* const p = partOf(x(2));
+            p->parent->removeChild(p);
+            to->appendChild(p);
+        } else if (verb == "orphan") {
+            nw::lyt::Pane* const p = inPart(x(1)).at(x(2));
+            p->parent->removeChild(p);
+        } else if (verb == "lead") {
+            h->fullOnes->first = partOf(x(1));
+        } else if (verb == "measure") {
+            albw::PartsBatch& b = *h->fullOnes;
+            const int32_t kept = b.others.ptrNum;
+            b.others.ptrNum = int32_t(x(1));
+            b.measure();
+            b.others.ptrNum = kept;
+            answer = hx(uint32_t(b.drawnNum));
+        } else if (verb == "pane") {
+            nw::lyt::Pane& p = *inPart(x(1)).at(x(2));
+            const std::string& field = w.at(3);
+            float* const floats[] = {&p.translate[0], &p.translate[1], &p.translate[2], &p.rotate[0], &p.rotate[1], &p.rotate[2], &p.scale[0], &p.scale[1]};
+            static const char* const kNames[] = {"tx", "ty", "tz", "rx", "ry", "rz", "sx", "sy"};
+            bool done = true;
+            if (field == "flags") p.flags = uint8_t(x(4));
+            else if (field == "alpha") p.alpha = uint8_t(x(4));
+            else if (field == "by") static_cast<nw::lyt::GameParts&>(p).drawnByFirst = uint8_t(x(4));
+            else if (field == "for") static_cast<nw::lyt::GameParts&>(p).drawsForOthers = uint8_t(x(4));
+            else if (field == "origin") p.basePosition = uint8_t(x(4));
+            else if (field == "colors") for (uint32_t i = 0; i < 4; ++i) dynamic_cast<nw::lyt::Picture&>(p).vtxColors[i] = x(4) + i;
+            else done = false;
+            for (int i = 0; i < 8; ++i)
+                if (field == kNames[i]) {
+                    *floats[i] = f(4);
+                    done = true;
+                }
+            if (!done)
+                unknown(field);
+        } else if (verb == "matrix") {
+            const std::vector<nw::lyt::Pane*> all = inPart(x(1));
+            auto& part = static_cast<nw::lyt::GameParts&>(*all[0]);
+            nw::lyt::Pane* const parent = part.parent;
+            const uint32_t how = x(2);
+            nw::lyt::MatrixContext context(albw::Object70B800::sInstance->matrices);
+            context.alpha = f(3);
+            context.locationAdjust[0] = 1.5f;
+            context.locationAdjust[1] = 0.75f;
+            context.adjusts = how & 1;
+            context.invisible = how & 2;
+            context.transparent = how & 4;
+            context.influenced = how & 8;
+            if (how & 0x10)
+                part.parent = nullptr;
+            part.calculateMtx(context, how & 0x20);
+            part.parent = parent;
+            answer.clear();
+            for (const nw::lyt::Pane* p : all) {
+                answer += ";" + hx(p->flags) + "," + hx(p->globalAlpha);
+                for (float v : p->mtx)
+                    answer += "," + hx(bits(v));
+            }
+            answer += ";" + hx(part.shown.num) + ":" + bytesOf(part.shown.bytes, part.shown.num);
+        } else if (verb == "shown") {
+            uint8_t bytes[0x40] = {};
+            nw::lyt::GameParts::Shown out{0, x(5), bytes};
+            nw::lyt::ShownWalk walk(&out);
+            for (int i = 0; i < 0x40; ++i)
+                walk.own[i] = int8_t(5 + i);
+            walk.room = int32_t(x(2));
+            walk.start = int32_t(x(3));
+            walk.num = int32_t(x(4));
+            walk.run(*inPart(x(1))[0]);
+            answer = hx(uint32_t(walk.start)) + "," + hx(uint32_t(walk.num)) + "," + hx(out.num) + ";" + bytesOf(walk.own, 0x40) + ";" + bytesOf(bytes, 0x40);
+        } else if (verb == "other") {
+            albw::PartsBatch& b = *h->fullOnes;
+            float mtx[12];
+            for (int i = 0; i < 12; ++i)
+                mtx[i] = float(i) + 0.5f;
+            const int32_t kept = b.drawnNum;
+            b.drawnNum = int32_t(x(3));
+            answer = hx(b.placeOther(mtx, x(1), x(2)));
+            b.drawnNum = kept;
+            for (float v : mtx)
+                answer += "," + hx(bits(v));
         } else if (verb == "still") {
             albw::showRoot(*still(x(1)), x(2) != 0);
             say(0);

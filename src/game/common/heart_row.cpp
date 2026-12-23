@@ -113,18 +113,18 @@ void PartsBatch::setFirst(nw::lyt::Pane* part) {
     nw::lyt::GameParts& p = gamePart(part, 0x00232804);
     first = &p;
     p.batch = this;
-    p.mC1 = 1;
-    p.mC0 = 0;
+    p.drawsForOthers = 1;
+    p.drawnByFirst = 0;
 }
 
 // 0x002326C0
 void PartsBatch::add(nw::lyt::Pane* part) {
     nw::lyt::GameParts& p = gamePart(part, 0x00232700);
-    if (p.mC0 && p.batch == this)
+    if (p.drawnByFirst && p.batch == this)
         return;
     p.batch = this;
-    p.mC0 = 1;
-    p.mC1 = 0;
+    p.drawnByFirst = 1;
+    p.drawsForOthers = 0;
     others.pushBack(&p);
 }
 
@@ -132,13 +132,13 @@ void PartsBatch::add(nw::lyt::Pane* part) {
 void PartsBatch::clear() {
     if (first) {
         first->batch = nullptr;
-        first->mC1 = 0;
+        first->drawsForOthers = 0;
         first = nullptr;
     }
     for (int32_t i = 0; i < others.ptrNum; ++i) {
         nw::lyt::GameParts& p = *static_cast<nw::lyt::GameParts*>(others.ptrs[i]);
         p.batch = nullptr;
-        p.mC0 = 0;
+        p.drawnByFirst = 0;
     }
     others.ptrNum = 0;
 }

@@ -81,7 +81,7 @@ Caveats: labels follow a function's own evidence or its neighbors', so a wrong d
 
 ## What we have ported
 
-From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **6597 functions, 1079.78 KB of 5704 KB (18.93%); 227 functions, 27.80 KB replaced; 4596.7 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
+From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **6607 functions, 1083.31 KB of 5704 KB (18.99%); 227 functions, 27.80 KB replaced; 4593.2 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
 
 **The rule:** a story that ports a function fills `docs/ported.tsv` in the same commit (address, `full`, where, the ledger test names, story) and runs `python3 tools/port_progress.py --fill`. Full means every branch is reproduced and checked; one branch, one table or one piece of a function is `partial` with what is missing. Our platform code that does an SDK function's job differently is `replacement`: counted apart as replaced, never as ported, and not as work left. A check-in's size is the KB of the story's `full` rows (`tools/port_progress.py --stories`).
 
@@ -213,7 +213,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-292 | 13 | 2.30 |
 | ALBW-292, ALBW-295 | 1 | 0.06 |
 | ALBW-295 | 23 | 6.88 |
-| ALBW-296 | 15 | 5.03 |
+| ALBW-296 | 16 | 5.14 |
 | ALBW-297 | 15 | 3.77 |
 | ALBW-299 | 47 | 7.20 |
 | ALBW-299, ALBW-289 | 1 | 0.29 |
@@ -320,6 +320,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-444 | 14 | 1.88 |
 | ALBW-445 | 14 | 3.91 |
 | ALBW-446 | 12 | 3.07 |
+| ALBW-448 | 9 | 3.43 |
 | ALBW-63 | 2 | 0.70 |
 | ALBW-66 | 15 | 3.46 |
 | ALBW-67 | 8 | 1.02 |
@@ -382,8 +383,6 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `00401160` | src/game/layout/drawer_picture.cpp FontDrawer::combiner | stops at three textures (0x00402110, not ported) |
 | `00403154` | src/game/layout/drawer_window.cpp FontDrawer::framedContent | stops at eight frames (0x00402B98, not ported) |
 | `00403534` | src/game/layout/drawer_window.cpp FontDrawer::framedContent | stops at two or four frames (0x00403848, not ported) |
-| `004371D8` | src/game/layout/drawer.cpp DrawVisitor::parts | stops at a part that draws itself (0x005036A0, not ported) |
-| `0026E1B0` | src/game/layout/drawer.cpp GameParts::calculateMtx | stops at a part that draws itself (0x0067F578, not ported); with only +0xC0 set, after the alpha: before that path's own copy of the matrix (0x0026E2B8 to 0x0026E620) and its children's alphas |
 | `0066777C` | src/game/common/state_mgr.h albw::StateMgr::changeState | ported whole; the change logged by name (0x0010BEB4, not ported) runs only once a logger is set; exit handlers, states with no enter handler and the logger are made up in the test |
 | `005CAAD4` | src/game/common/game_tables.cpp loadFileRooms, loadFileRoomPicks | only the rooms of the 27 rows at 0x00712978 (0x005CAD58 to 0x005CAFFC) and of the six lists the pick at 0x0029C0B8 draws from (0x0079B878 to 0x0079B9AF); what else it writes is not ported |
 | `004AD1F4` | src/game/common/world_objects.cpp albw::Object0070C8E0::visitFloor | decompiled by hand from the machine code; against the original in Unicorn after main: rings of 0 to 8 places from every start, and ones that hold more than they can; what follows the call of 0x004ACBA0 (0x004AD498 to 0x004AD4C4, the oldest floor taken out) is ported and not run: the call is not ported and stops by name |

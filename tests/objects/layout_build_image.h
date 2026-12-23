@@ -290,8 +290,8 @@ inline void pane(BlockImage& img, const Pane& p, uint32_t accessor3ds) {
             w.u32(0xB4, g->shown.num);
             w.u32(0xB8, g->shown.max);
             w.ptr(0xBC, g->shown.bytes);
-            w.u8(0xC0, g->mC0);
-            w.u8(0xC1, g->mC1);
+            w.u8(0xC0, g->drawnByFirst);
+            w.u8(0xC1, g->drawsForOthers);
         }
         if (part->layout)
             layout(img, *part->layout, accessor3ds);

@@ -122,6 +122,8 @@ public:
     // changed (flag 0x10) or with `force`, then its children's.
     virtual void calculateMtx(MatrixContext& context, bool force);
     bool startMtx(const MatrixContext& context, bool force);
+    void setGlobalAlpha(const MatrixContext& context);
+    bool placeMtx(const MatrixContext& context, bool force, const uint32_t (&readsParent)[4]);
     // 0x00568B68: the upper left corner, from the origin (+0x47).
     void cornerFromOrigin(float out[2]) const;
     // Slot +0x44 (0x003FFE90): what `visitor` draws for its class.
@@ -277,14 +279,14 @@ public:
     void roomForShown();
 
     // A part drawn together with others that hold the same layout (docs/game-menus.md, "How the hearts move").
-    const albw::PartsBatch* batch = nullptr;   // +0xB0: the one it is in
+    albw::PartsBatch* batch = nullptr;         // +0xB0: the one it is in
     struct Shown {
         uint32_t num = 0, max = 0;      // +0x00
-        uint8_t* bytes = nullptr;       // +0x08: whether each pane shows, in the tree's order
+        uint8_t* bytes = nullptr;       // +0x08: whether each pane shows, with all above it in the part, in the tree's order
     };
     Shown shown;                   // +0xB4
-    uint8_t mC0 = 0;               // +0xC0: it is drawn by the first of its batch
-    uint8_t mC1 = 0;               // +0xC1: it is that first one
+    uint8_t drawnByFirst = 0;      // +0xC0: it is drawn by the first of its batch
+    uint8_t drawsForOthers = 0;    // +0xC1: it is that first one
 };
 
 }  // namespace lyt

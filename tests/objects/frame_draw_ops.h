@@ -31,6 +31,7 @@
 #include "game/sead/method_tree.h"
 #include "game/sead/task_scene.h"
 #include "first_ops.h"
+#include "play_screen_ops.h"
 #include "told_ops.h"
 
 namespace objtest {
@@ -566,9 +567,9 @@ inline void topScreen(albw::display::Viewport& v) {
     v.posture = 1;
 }
 
-// A frame of what `draw` draws on the top screen, `plain` when it is the window alone, given to who draws it (picture_ops.cpp).
+// A frame of what `draw` draws on the top screen, `alone` the layout when it is nothing but one, given to who draws it (picture_ops.cpp).
 template <class F>
-void shown(albw::AppFramework& fw, const std::string& what, const float* cover, F draw, std::string& out, bool plain = true) {
+void shown(albw::AppFramework& fw, const std::string& what, const float* cover, F draw, std::string& out, const nw::lyt::GameLayout* alone) {
     recorder().close();
     recorder().end_frame();
     fw.clearLayer(6);
@@ -580,7 +581,7 @@ void shown(albw::AppFramework& fw, const std::string& what, const float* cover, 
     if (!gPicture || !copied)
         out = gPicture ? "nothing copied to the screen" : "no renderer in this program";
     else
-        gPicture(frame, plain ? first_ops::gWindow->m1C->layout : nullptr, copied->to, what, cover, out);
+        gPicture(frame, alone, copied->to, what, cover, out);
 }
 
 // Plain shapes of every sort the covers are made of, over the middle of `view`: a ball of two colors, a quad of two, and one turned that shows a
@@ -652,7 +653,7 @@ bool op(const std::string& line, albw::AppFramework& fw, std::vector<std::string
     if (kind.compare(0, 2, "fd") != 0)
         return false;
     std::string what;
-    if (kind == "fdput" || kind == "fdpicture" || kind == "fdfaded" || kind == "fdshapes" || kind == "fdcaptured")
+    if (kind == "fdput" || kind == "fdpicture" || kind == "fdscreen" || kind == "fdfaded" || kind == "fdshapes" || kind == "fdcaptured")
         in >> what;
     std::vector<uint32_t> v;
     for (std::string w; in >> w;)
@@ -704,13 +705,23 @@ bool op(const std::string& line, albw::AppFramework& fw, std::vector<std::string
             }
         }
         ui->drawTop();   // the eyes a frame is seen with are those the one before made
-        shown(fw, what, nullptr, [&] { ui->drawTop(); }, out);
+        shown(fw, what, nullptr, [&] { ui->drawTop(); }, out, w.m1C->layout);
+        return true;
+    }
+    if (kind == "fdscreen") {   // a frame of the play screen of 'rpl make' alone
+        albw::PlayScreen& s = *play_screen_ops::gScreen;
+        albw::Object70B800* const ui = albw::Object70B800::sInstance;
+        s.m68 = 8;
+        ui->addNode(&s);
+        s.m1C->layout->calculateMtx(ui->matrices, true);
+        ui->drawTop();   // as in 'fdpicture'
+        shown(fw, what, nullptr, [&] { ui->drawTop(); }, out, s.m1C->layout);
         return true;
     }
     if (kind == "fdshapes") {   // the same again under someShapes()
         albw::display::Viewport over(*fw.m11C);
         topScreen(over);
-        shown(fw, what, nullptr, [&] { albw::Object70B800::sInstance->drawTop(); someShapes(over); }, out, false);
+        shown(fw, what, nullptr, [&] { albw::Object70B800::sInstance->drawTop(); someShapes(over); }, out, nullptr);
         return true;
     }
     if (kind == "fdfaded") {   // the same again under the set's cover v[0], as far closed as v[1] says; the color it comes to is v[2] on
@@ -721,7 +732,7 @@ bool op(const std::string& line, albw::AppFramework& fw, std::vector<std::string
         albw::display::Viewport over(*fw.m11C);
         topScreen(over);
         const float cover[4] = {f(2), f(3), f(4), f(5)};
-        shown(fw, what, cover, [&] { albw::FaderSet::draw(set, {0, &over}); }, out);
+        shown(fw, what, cover, [&] { albw::FaderSet::draw(set, {0, &over}); }, out, nullptr);
         fader->m1E9 = 0;
         return true;
     }
@@ -743,7 +754,7 @@ bool op(const std::string& line, albw::AppFramework& fw, std::vector<std::string
             task.m1B8 = drawnOver(over);
             albw::FaderSet::drawOver(&over);
             capture.drawOver(v[1] == 0, f(2));
-        }, out);
+        }, out, nullptr);
         task.m1B8 = was;
         return true;
     }

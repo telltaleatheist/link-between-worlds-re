@@ -29,6 +29,20 @@ tests/objects/play_screen_ops.h. 'rpl' and a verb; numbers are hex, floats their
   anim i at v          the screen's animation i: its word at that offset (14 its frame, 1c its speed, 20 its frame count) or byte (35 it plays)
   steps n              n frames: its step, then its layouts' (slots +0x0C and +0x08), each with where all stands and a checksum of
                        every pane; the interface's lists of the layouts that moved are emptied before each
+  adopt i j            part j made the last child of the last pane right under heart i's part
+  orphan i k           the k-th pane of heart i's part, the part itself 0, taken out of its parent
+  lead i               heart i's part put in the first batch as its first, nothing else changed
+  measure n            0x002325F8 on the first batch with its number of others n: how many it measured
+  each v m s t u       0x00503388 on the first batch and its first's first picture, the drawer with v rectangles waiting, m matrix rows (s sent)
+                       and t texture rows (u sent): the bytes of commands, the counts after; the commands
+  layout               the screen's layout is what 'rldraw' draws next
+  pane i k name v      a field (PANE) of the k-th pane of heart i's part, the part itself 0; colors: a picture's four corners v, v + 1, ...
+  matrix i how alpha   heart i's part's slot +0x40 alone, with the parents' alpha given; how: 1 its scale adjusted, 2 the hidden computed
+                       too, 4 those of alpha 0 too, 8 its parents' alpha passed down, 10 with no parent, 20 forced
+  shown i r s n m      0x0067F578 on heart i's part with a ring of r bytes that starts at s and has n in it, and room for m answers
+  other i k n          0x0023256C on the first batch: its other i, pane k, with n of them measured: the answer and the matrix
+                       (i from 300 on, here, in 'pane' to 'shown' and in 'batch': the game's own part of that number, the last first, in the
+                       screen's layout)
   see                  where all stands, and a checksum for each pane
 
 Each answers with the calls noted, then where all stands. Every byte the original writes in the task's heap is in one of the
@@ -62,11 +76,13 @@ ROW = {'setall': 0x0038A674, 'follow': 0x0038A2D4, 'arrive': 0x00389F74, 'flash'
 FILL = {'reset': 0x004A4860, 'beat': 0x004A4980, 'in': 'slot 14', 'ended': 'slot 18', 'begin': 'slot 24', 'shown': 'slot 28', 'hide': 'slot 34', 'sound': 'slot 3c',
         'to': 0x0066F7C8}
 FLASH = {'in': 'slot 14', 'hide': 'slot 34', 'setup': 0x004A50E8}
+PANE = {'flags': 0x44, 'alpha': 0x45, 'origin': 0x47, 'tx': 0x1C, 'ty': 0x20, 'tz': 0x24, 'rx': 0x28, 'ry': 0x2C, 'rz': 0x30, 'sx': 0x34, 'sy': 0x38, 'colors': 0xA8, 'by': 0xC0, 'for': 0xC1}
+WALK = AT + 0x1600
 LOSE = {'hearts': 0x74, 'gauge': 0x16C, 'prompt': 0x170, 'position': 0x178}
 FIELDS = {'flags': ('S', 0x177, 1), 'power': ('S', 0x17C, 1), 'other': ('S', 0x175, 1), 'first': ('S', 0x176, 1), 'state': ('S', 0xD, 1), 'next': ('S', 0xE, 1),
           'at': ('H', 0x78, 4), 'to': ('H', 0x7C, 4), 'most': ('H', 0x188, 4), 'life': ('H', 0x18C, 4), 'speed': ('H', 0x190, 4), 'hflags': ('H', 0x194, 1),
           'reads': ('H', 0x195, 1), 'moves': ('H', 0x17E, 2), 'quarters': ('F', 0x9C, 1), 'fflags': ('F', 0x9D, 1), 'bindex': ('F', 0x6A, 2), 'sstate': ('T', 0xD, 1), 'snext': ('T', 0xE, 1), 'hbits': ('H', 0x18, 4), 'fbits': ('F', 0x18, 4), 'sbits': ('T', 0x18, 4),
-          'room': ('B', 8, 4), 'kindex': ('K', 0x2A, 2), 'fspeed': ('F', 0x98, 4), 'fstate': ('F', 0xD, 1),
+          'room': ('B', 8, 4), 'measured': ('B', 0x14, 4), 'kindex': ('K', 0x2A, 2), 'fspeed': ('F', 0x98, 4), 'fstate': ('F', 0xD, 1),
           'fnext': ('F', 0xE, 1), 'machine': ('F', 0x3C, 1), 'follows': ('G', 0xE8, 1), 'hstate': ('H', 0xD, 1), 'hnext': ('H', 0xE, 1)}
 
 
@@ -284,6 +300,26 @@ class PlayScreenOps:
         self.screen = at
         self.o.put(at + 0x16C, 0)
 
+    def _part(self, i):
+        """Heart i's part; from 0x300 on the screen's own parts, the tree's last first."""
+        u = self.o.u32
+        if i >= 0x300:
+            return [p for p in self.r._panes(u(u(self.screen + 0x1C))) if u(p) == GAME_PARTS][i - 0x300]
+        return u(u(u(self.screen + 0x74) + 0x28 + 4 * i) + 0x20)
+
+    def _inPart(self, i):
+        """That part and the panes under it, the last of a pane's children first."""
+        u, part = self.o.u32, self._part(i)
+        panes, out = self.r._panes(u(u(self.screen + 0x1C))), []
+        for p in panes[panes.index(part):]:
+            up = p
+            while up and up != part:
+                up = u(up + 0xC)
+            if not up:
+                break
+            out.append(p)
+        return out
+
     def _text(self, s):
         at = AT + 0x1400
         self.o.o.write(at, struct.pack('<2I', 0x006F5988, at + 8) + s.encode() + b'\0')
@@ -378,6 +414,13 @@ class PlayScreenOps:
                 o.put(f + 0x70, 0)
             elif w[1] == 'batch':
                 o.put(h + 0x80 + 4 * x(2), 0)
+            elif w[1] == 'away':
+                o.put(u(h + 0x80) + 0x18, 0)
+            elif w[1] == 'first':
+                o.put(u(h + 0x80), 0)
+            elif w[1] == 'bytes':
+                part = u(u(h + 0x28 + 4 * x(2)) + 0x20)
+                o.put(part + 0xB8, 0), o.put(part + 0xBC, 0)
             elif w[1] == 'under':
                 o.put(h + 0x10, 0)
             elif w[1] == 'moves':
@@ -454,10 +497,79 @@ class PlayScreenOps:
         if verb == 'batch':
             b, i = u(h + 0x80), x(2)
             root = u(u(u(u(h + 0x28) + 0x1C)) + 0x10)
-            part = 0 if i == 0xFF else root if i == 0x100 else next(p for p in self.r._panes(u(u(s + 0x1C))) if u(p) == PICTURE) if i == 0x200 else u(u(h + 0x28 + 4 * i) + 0x20)
+            part = 0 if i == 0xFF else root if i == 0x100 else next(p for p in self.r._panes(u(u(s + 0x1C))) if u(p) == PICTURE) if i == 0x200 else self._part(i)
             at = {'first': 0x002327BC, 'add': 0x002326C0, 'clear': 0x00232750}[w[1]]
             run(lambda: self.call(at, [b, part][:1 if w[1] == 'clear' else 2]))
             return answer(0)
+        if verb == 'layout':
+            self.r.built_layout = u(u(s + 0x1C))
+            return '-'
+        if verb == 'adopt':
+            to, p = self._inPart(x(1))[1], self._part(x(2))
+            o.call(0x003FF904, [u(p + 0xC), p])
+            o.call(0x003FF898, [to, p])
+            return '-'
+        if verb == 'orphan':
+            p = self._inPart(x(1))[x(2)]
+            o.call(0x003FF904, [u(p + 0xC), p])
+            return '-'
+        if verb == 'lead':
+            o.put(u(h + 0x80), self._part(x(1)))
+            return '-'
+        if verb == 'measure':
+            b = u(h + 0x80)
+            kept = u(b + 4)
+            o.put(b + 4, x(1))
+            run(lambda: self.call(0x002325F8, [b]))
+            o.put(b + 4, kept)
+            return '%x' % u(b + 0x10)
+        if verb == 'each':
+            b, d, info = u(h + 0x80), u(UI_OBJECT) + 0x20, u(UI_OBJECT) + 0x6B4
+            panes = self.r._panes(u(u(s + 0x1C)))
+            picture = next(p for p in panes[panes.index(u(b)):] if u(p) == PICTURE)
+
+            def each():
+                buf = o.call(0x0010BA78, [0x4000])
+                o.o.write(buf, bytes(0x4000))
+                o.o.write(d + 0x30, bytes(x(i) for i in range(1, 6)))
+                return (o.call(0x00503388, [d, buf, picture, b, 0, info]) - buf) & 0xFFFFFFFF
+            got, made = self.r._in_heap(each)
+            o.bl = block_compare.blocks_line(o.o, self.r.watch, made)
+            return '%x' % got + ''.join(',%x' % n for n in o.o.read(d + 0x30, 5))
+        if verb == 'pane':
+            p = self._inPart(x(1))[x(2)]
+            for i in range(4 if w[3] == 'colors' else 1):
+                value = (x(4) + i & 0xFFFFFFFF).to_bytes(4, 'little')
+                o.o.write(p + PANE[w[3]] + 4 * i, value[:1 if PANE[w[3]] in (0x44, 0x45, 0x47, 0xC0, 0xC1) else 4])
+            return '-'
+        if verb == 'matrix':
+            panes, how, info = self._inPart(x(1)), x(2), u(UI_OBJECT) + 0x6B4
+            part = panes[0]
+            parent = u(part + 0xC)
+            o.call(0x0040001C, [WALK, info])
+            o.put(WALK + 0x10, x(3))
+            o.o.write(WALK + 8, struct.pack('<2f', 1.5, 0.75))
+            o.o.write(WALK + 0x14, bytes([how & 1, how >> 1 & 1, how >> 2 & 1, how >> 3 & 1]))
+            if how & 0x10:
+                o.put(part + 0xC, 0)
+            run(lambda: self.call('slot 40', [part, WALK, how >> 5 & 1]))
+            o.put(part + 0xC, parent)
+            out = ''.join(';%x,%x' % (self._b(p + 0x44), self._b(p + 0x46)) + ''.join(',%x' % u(p + 0x48 + 4 * i) for i in range(12)) for p in panes)
+            return out + ';%x:' % u(part + 0xB4) + o.o.read(u(part + 0xBC), u(part + 0xB4)).hex()
+        if verb == 'shown':
+            ring, out = WALK + 0x10, WALK + 0x80
+            o.o.write(WALK, struct.pack('<IIII', ring, *(x(i) for i in range(2, 5))) + bytes(5 + i for i in range(0x40)) + struct.pack('<2I', out, 0xFFFFFFFF))
+            o.o.write(out, struct.pack('<3I', 0, x(5), out + 0x10) + bytes(0x44))
+            run(lambda: self.call(0x0067F578, [WALK, self._inPart(x(1))[0]]))
+            return '%x,%x,%x;' % (u(WALK + 8), u(WALK + 0xC), u(out)) + o.o.read(ring, 0x40).hex() + ';' + o.o.read(out + 0x10, 0x40).hex()
+        if verb == 'other':
+            b = u(h + 0x80)
+            o.o.write(WALK, struct.pack('<12f', *(i + 0.5 for i in range(12))))
+            kept = u(b + 0x10)
+            o.put(b + 0x10, x(3))
+            got = run(lambda: self.call(0x0023256C, [b, WALK, x(1), x(2)]))
+            o.put(b + 0x10, kept)
+            return '%x' % (got & 0xFF) + ''.join(',%x' % u(WALK + 4 * i) for i in range(12))
         if verb == 'still':
             run(lambda: self.call(0x004A523C, [u(h + 0x28 + 4 * x(1)), x(2)]))
             return answer(0)

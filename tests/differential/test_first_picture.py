@@ -1,9 +1,9 @@
-"""The game's message windows drawn from what its code told (docs/renderer.md, "The game's drawing"). Each is drawn three ways, by code that shares
+"""The game's message windows, and its rows of hearts, drawn from what its code told (docs/renderer.md, "The game's drawing"). Each is drawn three ways, by code that shares
 nothing but the player's files: our renderer on the graphics card; a CPU reference that runs the game's own shader (tests/gfx/frame_reference.h);
 and the layout renderer, which knows nothing of the game's drawing (docs/layout-raster.md). Not a differential test: nothing here runs the
 original, whose commands the draw record's own tests compare (docs/draw-record.md).
 
-Only picture_gpu_windows uses the graphics card, and it is registered only with ALBW_GPU_TESTS=1. ALBW_PICTURES names a folder to keep the
+Only the tests with gpu in their names use the graphics card, and they are registered only with ALBW_GPU_TESTS=1. ALBW_PICTURES names a folder to keep the
 pictures in: they have the player's own game in them."""
 import os
 import re
@@ -16,6 +16,7 @@ import native
 import startup_run
 import test_frame_draw as fd
 import test_message_window as mw
+import test_play_screen_draw as ps
 from check import test
 from test_game_ui_setup import NORMAL
 
@@ -36,7 +37,8 @@ HEADERS = ['tests/gfx/frame_reference.h', GFX + 'renderer/renderer.h', GFX + 're
            'src/platform/fs/yaz0.h', 'src/platform/fs/sarc.h', 'src/crt/game_sine.h']
 SOURCES = startup_run.SOURCES + PICTURE + HEADERS + ['tests/differential/test_first_picture.py', 'tests/differential/test_frame_draw.py',
                                                      'tests/differential/test_message_window.py', 'tests/differential/test_game_ui_setup.py',
-                                                     'tests/differential/test_layout_anim.py']
+                                                     'tests/differential/test_layout_anim.py'] + \
+    [s for s in ps.ME if s not in startup_run.SOURCES]
 UI = [{'rtask 200000': 'rtask 800000', 'rgui': 'rgui 0 1'}.get(o, o) for o in mw.UI]   # the interface's drawer set up
 WORDS = 'Our first picture:\n1, 2 and 3.'
 # The system's window, and two of a dialogue's (one with the speaker's name): what makes each, and how many letters it shows.
@@ -93,6 +95,30 @@ def windows(gpu):
         yield name, letters, lines[0], err
 
 
+# The play screen's hearts: Link's life and what it can be, in quarters.
+HEARTS = {'hearts10': (0x16, 0x28), 'hearts11': (0x2A, 0x2C), 'hearts20': (0x36, 0x50)}
+
+
+def hearts(gpu):
+    frame = ['rgx 1', 'mpause 0', 'fdblock 0', 'fdlayer 6', 'fdfresh', 'fdclean', fd.view(fd.TOP)]
+    for (name, life), (lines, err) in zip(HEARTS.items(), said(gpu, [(n, ['main'] + ps.shown(*l) + frame + ['fdscreen ' + n], 1) for n, l in HEARTS.items()])):
+        yield name, life[1] // 4, lines[0], err
+
+
+def heartsDrawn(c, name, places, line, err):
+    m = re.search(r'draws (\d+) pixels (\d+);', line)
+    c.check(m and int(m[2]) >= 100 * places and 'the reference has no' not in line, '%s: the reference: %s %s' % (name, line[:300], err))
+    m = re.search(r"the layout's panes (\d+) letters \d+ skipped 0;", line)
+    c.check(m and int(m[1]) >= places, "%s: the layout's own drawing: %s" % (name, line[:300]))
+
+
+def nearly(c, line, what, name):
+    """The hearts are small and all edge, so more of their pixels are a little apart (up to 8), and one where the alpha test cuts a heart in two can be
+    on its other side. A heart that is missing or in another place is a hundred pixels far apart."""
+    m = re.search(re.escape(what) + r' apart (\d+)/(\d+)/(\d+)/(\d+)', line)
+    c.check(m and int(m[3]) <= 700 and int(m[4]) <= 8, '%s: %s: %s' % (name, what, m[0] if m else 'no comparison: ' + line[:300]))
+
+
 # Covers over a window: which of the set's faders, how far its fade is (a cover is opaque from halfway on), its color, and how strong that makes it.
 # The first's color is black, which it has of its own.
 FADES = {'quarter': (0xE, 0.25, (0, 0, 0), 0.5), 'almost': (0xE, 0.4375, (0, 0, 0), 0.875), 'color': (6, 0.3, (0.9, 0.5, 0.25), 0.6), 'all': (6, 0.5, (0.2, 0.4, 0.6), 1.0)}
@@ -139,6 +165,14 @@ def picture_windows(c):
         close(c, line, 'the reference and the layout', name)
 
 
+@test('picture_hearts', sources=SOURCES)
+def picture_hearts(c):
+    """The rows of hearts as the game's code told them, most drawn by the first of each kind, are the ones the layout's file says, each drawn alone."""
+    for name, places, line, err in hearts(False):
+        heartsDrawn(c, name, places, line, err)
+        nearly(c, line, 'the reference and the layout', name)
+
+
 @test('picture_fades', sources=SOURCES)
 def picture_fades(c):
     """A window under the cover of a fade, some of the way, almost and all of it, drawn by the game's own shader, is the window with the cover's
@@ -166,6 +200,15 @@ if os.environ.get('ALBW_GPU_TESTS') == '1':
             else:
                 close(c, line, 'ours and the reference', name)
             varied(c, line, name)
+
+    @test('picture_gpu_hearts', sources=SOURCES)
+    def picture_gpu_hearts(c):
+        """Our renderer's picture of the hearts is the reference's."""
+        for name, places, line, err in hearts(True):
+            heartsDrawn(c, name, places, line, err)
+            m = re.search(r'; ours draws (\d+) left out 0;', line)
+            c.check(m and int(m[1]) >= 1, '%s: ours: %s %s' % (name, line[:400], err))
+            nearly(c, line, 'ours and the reference', name)
 
     @test('picture_gpu_windows', sources=SOURCES)
     def picture_gpu_windows(c):

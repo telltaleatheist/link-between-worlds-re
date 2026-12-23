@@ -408,10 +408,10 @@ void fill_triangle(Canvas& cv, const PixelShader& ps, const Pipeline* blend_pipe
     }
 }
 
-// A quad as the game draws it: the strip top left, bottom left, top right, bottom right (two triangles sharing bottom left - top right).
+// A quad as the game draws it: two triangles sharing top left - bottom right (docs/layout-raster.md).
 void fill_quad(Canvas& cv, const PixelShader& ps, const Pipeline* blend_pipe, const Corner c[4], int* written) {   // c: TL, TR, BL, BR
-    fill_triangle(cv, ps, blend_pipe, c[0], c[2], c[1], written);
-    fill_triangle(cv, ps, blend_pipe, c[2], c[3], c[1], written);
+    fill_triangle(cv, ps, blend_pipe, c[0], c[2], c[3], written);
+    fill_triangle(cv, ps, blend_pipe, c[0], c[3], c[1], written);
 }
 
 // ---- traversal ----------------------------------------------------------------------------------------------------------------------

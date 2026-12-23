@@ -37,12 +37,14 @@ struct MatrixContext {
 // What the pane walk 0x0067F3A8 calls for each visible pane, by its class (0x10 bytes on 0x00503634's stack, vtable
 // 0x0069C5F4): each answers whether the pane's children are drawn.
 struct DrawVisitor {
+    DrawVisitor(uint32_t* commands_, albw::Object70B800Matrices* info_, albw::FontDrawer* drawer_)
+        : commands(commands_), info(info_), drawer(drawer_) {}
     bool pane(Pane& p);           // slot +0x00 (0x0043736C): drawn unless it passes down an alpha of 0
     bool bounding(Bounding& p);   // slot +0x04 (0x0043734C): the same
-    bool picture(Picture& p);     // slot +0x08 (0x0043729C): drawn unless its alpha is 0
+    virtual bool picture(Picture& p);     // slot +0x08 (0x0043729C): drawn unless its alpha is 0
     bool text(TextBox& p);        // slot +0x0C (0x004372F4): drawn unless its alpha is 0
     bool window(Window& p);       // slot +0x10 (0x00437244): the same as a picture's
-    bool parts(Parts& p);         // slot +0x14 (0x004371D8): its layout's panes, unless it draws itself
+    virtual bool parts(Parts& p);         // slot +0x14 (0x004371D8): its layout's panes, unless it draws itself
 
     uint32_t* commands;                  // +0x04
     albw::Object70B800Matrices* info;    // +0x08
