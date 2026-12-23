@@ -62,7 +62,7 @@ TEXTS = _run((0x00255058, 0x00255058), (0x00255060, 0x00255068), (0x00426108, 0x
              (0x00488610, 0x0048866C), (0x00488674, 0x0048867C), (0x00488A44, 0x00488A4C), (0x00488A58, 0x00488AC0))
 # The handlers and slots called alone, with none of the interface's singletons there: where the original stops for want of one.
 # What starts a sound is left to startup_question, which has the sounds.
-STOPS = {'B 1 1': 'fault@520b50', 'B 1 2': 'notported@429fcc', 'w 1 2': 'fault@4877e4', 'w 24': 'fault@166570', 'w 34': 'fault@166628',
+STOPS = {'B 1 1': 'fault@520b50', 'w 1 2': 'fault@4877e4', 'w 24': 'fault@166570', 'w 34': 'fault@166628',
          'B 24': 'fault@166570', 'B 34': 'fault@166628'}
 HANDLERS = ('b 0 0', 'b 1 0', 'b 0 2', 'b 1 2', 'b 0 3', 'b 1 3', 'b 2 3', 'b 1 4', 'B 0 1', 'B 1 1', 'B 2 1', 'B 0 2', 'B 1 2', 'B 1 3', 'B 0 4', 'B 0 5', 'B 1 5',
             'w 0 1', 'w 1 2', 'w 1 3', 'w 0 4', 'w 0 5', 'w 1 5')

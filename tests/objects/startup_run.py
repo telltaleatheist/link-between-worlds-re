@@ -252,8 +252,6 @@ NOT_PORTED = [0x0049F6F4,
               0x003AF0BC, 0x003AEEB4, 0x003C4950, 0x003C1FC4, 0x00429D40, 0x003BC2A8, 0x003BBBD4,
               0x002FE1B4, 0x002FE3D0, 0x002FE2DC, 0x002FE0A4, 0x0048D8CC,   # faders' own (fader_tasks.cpp), and any fader's +0x18
               0x004C5DA8,   # a message waiting to be sent read from the StreetPass box (streetpass.cpp)
-              0x00429FCC, 0x00179664, 0x00584084, 0x00179DA0, 0x0017A040, 0x0017919C, 0x005847EC, 0x005847C0, 0x00584438, 0x005847DC, 0x005844EC,
-              0x0017988C,   # a message's next page, and what its tags put in it (message_window.cpp, message_text.cpp)
               0x0010BEB4,   # a machine's change of state logged by name (state_mgr.h)
               0x00166CF4, 0x001678B8,   # an animation's shares bound, a "Localize" picture's texture (layout_holder.cpp)
               0x00402110, 0x00402B98, 0x00403848, 0x005036A0, 0x0067F578,   # drawing no layout asks for (drawer*.cpp)

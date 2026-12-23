@@ -3341,17 +3341,17 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00178AE8	108	unmatched		unknown	no evidence	src/game/common/message_text.cpp albw::MessageText::put	startup_question_window				
 00178B54	8	honest	src/work5/templater/gen/func_00178B54.cpp	unknown	no evidence	src/game/common/message_text.cpp albw::MessageText::hurry	startup_question_window		layout		00178B5C
 00178B5C	380	unmatched		game-ui	callers: all 3 callers are game-ui	src/game/common/message_text.cpp albw::MessageText::hurry	startup_question_window,startup_question				
-00178CD8	128	honest	src/work8/lead/matched_1020/00178CD8.cpp	unknown	no evidence				layout		
+00178CD8	128	honest	src/work8/lead/matched_1020/00178CD8.cpp	unknown	no evidence	src/game/common/message_text.cpp albw::MessageText::putMessage	startup_message_words,startup_message_files_english,startup_message_files_french,startup_message_files_spanish		layout		
 00178D58	88	hack	src/work8/perm_server/00178D58_match.cpp	unknown	no evidence	src/game/layout/text_box.cpp nw::lyt::TagOwner::newLine	startup_text_box		layout		
-00178DB0	400	unmatched		unknown	no evidence	src/game/common/message_text.cpp albw::MessageText::applyTags	startup_question_window,startup_question				
-00178F40	452	unmatched		unknown	no evidence	src/game/common/message_text.cpp albw::MessageText::readTags	startup_question_window,startup_question				
+00178DB0	400	unmatched		unknown	no evidence	src/game/common/message_text.cpp albw::MessageText::applyTags	startup_question_window,startup_question,startup_message_words,startup_message_files_english,startup_message_files_french,startup_message_files_spanish				
+00178F40	452	unmatched		unknown	no evidence	src/game/common/message_text.cpp albw::MessageText::readTags	startup_question_window,startup_question,startup_message_words,startup_message_files_english,startup_message_files_french,startup_message_files_spanish				
 00179104	140	hack	src/work8/sol2/variants/00179104_7.c	unknown	no evidence	src/game/common/message_text.cpp albw::MessageText::cut	startup_question_window		casts		
-00179190	844	unmatched		unknown	no evidence						
+00179190	844	unmatched		unknown	no evidence	src/game/common/message_text.cpp albw::MessageText::putUnit	startup_message_words,startup_message_files_english,startup_message_files_french,startup_message_files_spanish				
 001794DC	392	unmatched		unknown	no evidence	src/game/common/message_text.cpp albw::MessageText::putNumber	startup_question_window				
-00179664	552	unmatched		unknown	no evidence						
-0017988C	824	unmatched		world	string: LocationNameUpper (2)						
-00179BC4	1484	unmatched		unknown	no evidence						
-0017A190	872	unmatched		unknown	no evidence						
+00179664	552	unmatched		unknown	no evidence	src/game/common/message_text.cpp albw::MessageText::dropPage	startup_message_words,startup_message_files_english,startup_message_files_french,startup_message_files_spanish				
+0017988C	824	unmatched		world	string: LocationNameUpper (2)	src/game/common/message_text.cpp albw::MessageText::putName	startup_message_words,startup_message_files_english,startup_message_files_french,startup_message_files_spanish				
+00179BC4	1484	unmatched		unknown	no evidence	src/game/common/message_text.cpp albw::MessageText::putFor	startup_question_window,startup_question,startup_message_words,startup_message_files_english,startup_message_files_french,startup_message_files_spanish				
+0017A190	872	unmatched		unknown	no evidence	src/game/common/message_text.cpp albw::MessageText::write	startup_question_window,startup_question,startup_message_words,startup_message_files_english,startup_message_files_french,startup_message_files_spanish				
 0017A4F8	40	honest	src/work7/gpt16/func_0017A4F8.cpp	unknown	no evidence	src/game/layout/text_box.cpp nw::lyt::TagOwner::tag8	startup_text_box		free		
 0017A520	360	unmatched		unknown	no evidence	src/game/common/message_window.cpp MessageText::MessageText	startup_message_window				
 0017A688	24	honest	src/work7/gpt16/func_0017A688.cpp	actor-base	actor-base: in 3 classes' vtables, player only by vtable				free		
@@ -14529,7 +14529,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00429F7C	8	honest	src/work7/gpt19/func_00429F7C.cpp	unknown	no evidence	src/work7/gpt19/func_00429F7C.cpp (upstream source, built natively)	upstream_unknown_13		free		
 00429F84	16	honest	src/work7/gpt19/func_00429F84.cpp	unknown	no evidence				free		
 00429F94	56	honest	src/work7/gpt27/func_00429F94.cpp	unknown	no evidence	src/game/common/float_leaves.cpp round_times_60	hand_round_times_60_429f94		free		
-00429FCC	152	honest	src/work8/lead/matched_1020/00429FCC_replace_pragma1126.c	game-ui	callers: all 2 callers are game-ui				casts		0042A064
+00429FCC	152	honest	src/work8/lead/matched_1020/00429FCC_replace_pragma1126.c	game-ui	callers: all 2 callers are game-ui	src/game/common/message_text.cpp albw::MessageText::nextPage	startup_message_words,startup_message_files_english,startup_message_files_french,startup_message_files_spanish		casts		0042A064
 0042A064	192	unmatched		unknown	no evidence	src/game/common/message_text.cpp albw::hasLargeText	startup_question_window,startup_question				
 0042A124	316	unmatched		unknown	no evidence						
 0042A260	1936	unmatched		unknown	no evidence						
@@ -14834,7 +14834,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00440E60	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	vtable: 6 labelled in its table(s) agree	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_2		free		
 00440E64	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich-wide: 20 unlabelled between 00440E60 and 00441290	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_2		free		
 00440E68	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich-wide: 20 unlabelled between 00440E60 and 00441290	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_2		free		
-00440E6C	116	no_source		game-ui	sandwich-wide: 20 unlabelled between 00440E60 and 00441290						
+00440E6C	116	no_source		game-ui	sandwich-wide: 20 unlabelled between 00440E60 and 00441290	src/game/common/message_window.cpp albw::MessageWindowBase::executeWaitNext	startup_question_window,startup_question,startup_message_words				
 00440EE0	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich-wide: 20 unlabelled between 00440E60 and 00441290	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_2		free		
 00440EE4	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich-wide: 20 unlabelled between 00440E60 and 00441290	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_2		free		
 00440EE8	12	honest	src/work5/templater/gen/func_00440EE8.cpp	game-ui	sandwich-wide: 20 unlabelled between 00440E60 and 00441290	src/game/common/message_window.cpp albw::MessageWindowBase::enterReset	startup_question_window,startup_question		layout		
@@ -21210,7 +21210,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00583C4C	580	honest	src/work8/F2/f_00545AB0.cpp	unknown	no evidence				layout		
 00583E90	80	honest	src/work8/lead/matched_1020/00583E90.c	unknown	no evidence				free		
 00583EE0	420	honest	src/work7/ds7/chain5base.cpp	unknown	no evidence				layout		
-00584084	204	honest	src/work8/lead/matched_1020/00584084_replace_tools3_1127.cpp	unknown	no evidence				layout		
+00584084	204	honest	src/work8/lead/matched_1020/00584084_replace_tools3_1127.cpp	unknown	no evidence	src/game/common/message_text.cpp albw::MessageText::putFor	startup_message_words,startup_message_files_english,startup_message_files_french,startup_message_files_spanish		layout		
 00584150	88	honest	src/work8/lead/matched_1020/00584150_replace_prov1.cpp	unknown	no evidence	src/game/common/actors.cpp albw::Object00706E20::showsModelOf	startup_model_cull		free		
 005841A8	48	honest	src/work7/gpt29/func_005841A8.cpp	unknown	no evidence	src/game/common/actors.cpp albw::Object00706E20::findKind	startup_sound_commands		layout		
 005841D8	48	honest	src/work7/gpt29/func_005841D8.cpp	unknown	no evidence				layout		
@@ -21219,10 +21219,10 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00584368	136	unmatched		unknown	no evidence						
 005843F0	56	honest	src/work8/lead/matched_1020/005843F0.c	unknown	no evidence				free		
 00584428	16	honest	src/work5/templater/gen/func_00584428.cpp	unknown	no evidence				layout		
-00584438	80	honest	src/work8/perm_server/00584438_match.cpp	unknown	no evidence				free		
+00584438	80	honest	src/work8/perm_server/00584438_match.cpp	unknown	no evidence	src/game/common/message_text.cpp albw::MessageText::putFor	startup_message_words,startup_message_files_english,startup_message_files_french,startup_message_files_spanish		free		
 00584488	60	honest	src/work7/ds7/probe_batch11.cpp	unknown	no evidence				layout		
 005844C4	40	honest	src/work7/gpt29/func_005844C4.cpp	unknown	no evidence				layout		
-005844EC	16	honest	src/work7/gpt21/func_005844EC.cpp	unknown	no evidence				layout		
+005844EC	16	honest	src/work7/gpt21/func_005844EC.cpp	unknown	no evidence	src/game/common/message_text.cpp albw::MessageText::putFor	startup_message_words,startup_message_files_english,startup_message_files_french,startup_message_files_spanish		layout		
 005844FC	16	honest	src/work7/gpt21/func_005844FC.cpp	unknown	no evidence				layout		
 0058450C	88	unmatched		unknown	no evidence						
 00584564	116	unmatched		unknown	no evidence						
@@ -21232,9 +21232,9 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00584740	72	honest	src/work8/lead/matched_1020/00584740_replace_flags_1128.c	unknown	no evidence				casts		
 00584788	16	honest	src/work7/gpt21/func_00584788.cpp	unknown	no evidence				layout		
 00584798	40	honest	src/work7/gpt29/func_00584798.cpp	unknown	no evidence				layout		
-005847C0	28	honest	src/work7/gpt21/func_005847C0.cpp	unknown	no evidence				layout		
-005847DC	16	honest	src/work7/gpt21/func_005847DC.cpp	unknown	no evidence				layout		
-005847EC	28	honest	src/work7/gpt29/func_005847EC.cpp	unknown	no evidence				layout		
+005847C0	28	honest	src/work7/gpt21/func_005847C0.cpp	unknown	no evidence	src/game/common/message_text.cpp albw::MessageText::putFor	startup_message_words		layout		
+005847DC	16	honest	src/work7/gpt21/func_005847DC.cpp	unknown	no evidence	src/game/common/message_text.cpp albw::MessageText::putFor	startup_message_words,startup_message_files_english,startup_message_files_french,startup_message_files_spanish		layout		
+005847EC	28	honest	src/work7/gpt29/func_005847EC.cpp	unknown	no evidence	src/game/common/message_text.cpp albw::MessageText::putFor	startup_message_words,startup_message_files_english,startup_message_files_french,startup_message_files_spanish		layout		
 00584808	28	honest	src/work7/gpt21/func_00584808.cpp	unknown	no evidence	src/work7/gpt21/func_00584808.cpp (upstream source, built natively)	upstream_unknown_17		free		
 00584824	340	honest	src/work7/ds7/chain4base.cpp	unknown	no evidence				layout		
 00584978	96	honest	src/work8/lead/matched_1020/00584978_replace_gnu_p5_rtti_rest.cpp	unknown	no evidence				layout		

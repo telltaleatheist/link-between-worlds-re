@@ -81,7 +81,7 @@ Caveats: labels follow a function's own evidence or its neighbors', so a wrong d
 
 ## What we have ported
 
-From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **6319 functions, 1020.80 KB of 5704 KB (17.90%); 225 functions, 27.37 KB replaced; 4656.1 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
+From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **6333 functions, 1026.02 KB of 5704 KB (17.99%); 225 functions, 27.37 KB replaced; 4650.9 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
 
 **The rule:** a story that ports a function fills `docs/ported.tsv` in the same commit (address, `full`, where, the ledger test names, story) and runs `python3 tools/port_progress.py --fill`. Full means every branch is reproduced and checked; one branch, one table or one piece of a function is `partial` with what is missing. Our platform code that does an SDK function's job differently is `replacement`: counted apart as replaced, never as ported, and not as work left. A check-in's size is the KB of the story's `full` rows (`tools/port_progress.py --stories`).
 
@@ -306,6 +306,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-428 | 25 | 3.31 |
 | ALBW-431 | 51 | 6.45 |
 | ALBW-432 | 9 | 2.49 |
+| ALBW-433 | 14 | 5.22 |
 | ALBW-63 | 2 | 0.70 |
 | ALBW-66 | 15 | 3.46 |
 | ALBW-67 | 8 | 1.02 |
@@ -387,9 +388,6 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `005C7318` | src/game/player/link_motion_names_0x005C7318.inc, src/game/common/game_tables.cpp | the names' static initializer: read from the player's code.bin at start; its numbers for playing a motion are not kept yet |
 | `0029CC88` | src/game/common/file_select.cpp albw::TaskFileSelect::fileSelect | by hand from the machine code; against the original in Unicorn with the player's layouts and messages; its steps 0 and 1, but for a file taken that was played before or not (0x0029CD88); steps 2 to 4 are not ported (0x0029D004, 0x0029D020, 0x0029D038) |
 | `003790A0` | src/game/player/player_model.cpp LinkModel::JointCall::placed | only what it does when it turns no joint; the turning stops at 0x00379108, 0x003792CC, 0x00379520 and 0x00379A28 |
-| `00179BC4` | src/game/common/message_text.cpp albw::MessageText::putFor | by hand from the disassembly; against the original in Unicorn; a number is put in; each word put in for another tag stops the program (docs/first-scene.md, "What is left") |
-| `0017A190` | src/game/common/message_text.cpp albw::MessageText::write | by hand from the disassembly; against the original in Unicorn; 0x0017A280 to 0x0017A2E8, after the next page by itself (0x00179664, not ported), is not |
-| `00440E6C` | src/game/common/message_window.cpp albw::MessageWindowBase::executeWaitNext | by hand from the disassembly; against the original in Unicorn; 0x00440EBC to 0x00440EC8, after the next page (0x00429FCC, not ported), is not |
 | `0066E7A0` | src/game/common/state_mgr.h albw::StateMgr<Object007142C8::Part158>::changeState | decompiled by hand from the machine code; against the original in Unicorn after main: the interface's copy of the shared template, between its states with handlers of the test's own; its timeline (0x0010BEB4) is not run |
 | `0065EB40` | src/game/common/state_mgr.h albw::StateMgr<BellEvent>::changeState | decompiled by hand from the machine code; against the original in Unicorn after main; the bell's copy of the shared template; only its first state is entered; its timeline (0x0010BEB4) is not run |
 | `0065EC84` | src/game/common/state_mgr.h albw::StateMgr<TalkEvent>::changeState | decompiled by hand from the machine code; against the original in Unicorn after main; the talk events' copy of the shared template; only its first state is entered; its timeline (0x0010BEB4) is not run |

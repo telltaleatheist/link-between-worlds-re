@@ -268,22 +268,51 @@ that `0x004B083C` names.
 The save's icon has a machine of its own (+0x160): it comes in, turns for as many rounds as it was given (0: until told), is
 waited for until its animation passes its start, and goes.
 
+### A message's further pages
+
+A page waited at is taken by A (`0x00440E6C` calls `0x00429FCC`); one with a time to stay (tag 7) goes by itself, by the same
+steps inside `0x0017A190`. The page written is cut off the front of the text (`0x00179664`), and more of the message is read in
+behind what is left (`0x001787B4`) when that is at most 0x160 bytes or holds fewer newlines than two pages. Reading a piece goes
+over the whole buffer's tags again, so a name's tag that stayed because it ended the text would be expanded once more.
+
+### The words
+
+A tag of group 1 is cut out of the text and what it stands for put there (`0x00179BC4`); a number's (tag 5) is cut as it is put.
+
+| Group, number | What is put | From |
+|---|---|---|
+| 1, 0 | the player's name, at most ten letters; "Link" for an empty one or with no slot current | the current save slot's +0xD60 (`0x00584084`) |
+| 1, 1 | the console's user name; "?" when the byte at +0x16 of it is set | the engine singleton's copy, +0x1098 |
+| 1, 2 and 3 | a StreetPass player's name and user name; "PLAYERNAME" and "USERNAME" for an empty one, "?" with no Shadow Link | +0x10 and +0x28 of the record at +0x51C of the manager in play (`0x005847EC`, `0x005847C0`) |
+| 1, 4 | a text the caller gives, when its size is above 0 | the writer's +0x68 and +0x70 |
+| 1, 5 | a number with two to five digits at the least; then, when the number is the caller's, a word for one or many | the tag, or the writer's +0x60; the word below |
+| 1, 9 | the bits set in two words, 50 at the most | the manager in play's +0x56C and +0x570 (`0x00584438`) |
+| 1, 10 | a byte with a sign | +7 of the same record (`0x005847DC`) |
+| 1, 11 | a half-word with a sign | +0x10 of what the manager in play's +0x5B0 points at (`0x005844EC`) |
+| 2, 0 | a character's name | the message file "NPCName" (`0x0017988C`) |
+| 2, 1 and 2 | a place's and an item's name, with or without a capital | "LocationName", "LocationNameUpper", "ItemName", "ItemNameUpper" |
+
+With no StreetPass manager in play, the tags 2, 3, 9, 10 and 11 put nothing. Numbers 9 to 11 go through the writing of a number, so
+one below 0 is taken as "the caller's first number" and that is written instead.
+
+A group 2 tag's parameters are which name (a byte), whether it is colored and whether it starts with a capital. A colored one gets
+the texts "sys_coloring_start" and "sys_coloring_end" of the file "System" around it. In an answer's text a group 2 tag is not cut:
+the name goes after it.
+
+The word that goes with a number (`0x00179190`) is of three kinds, rupees, seconds and minutes, each a label of "System"
+("sys_unit_rupee_singular", "sys_unit_rupee_plural" and so on). One takes the singular. None (0, and -32768, which stays below 0
+when its sign is taken off) takes the singular for the language bytes 0 and 3 (French) and the plural for any other.
+
 ### What is left
 
-These stop the program at their address. No message here reaches them, nor do the file select's three with a number
-(`T_FileNumber_00`, `T_FileNumber_Hard_00`, `T_Rupee_00`), which were written with 0, 1, 9999 and 65535. The caller's numbers have a
-sign, so 65535 is written as -1:
-
-- the next page of a message (`0x00429FCC`, and by itself `0x00179664`): the six messages have one page each;
-- words put in for a tag: the player's name (`0x00584084`), a text the engine keeps (`0x00179DA0`) or the caller gives
-  (`0x0017A040`), the word that goes with a number (`0x00179190`), a StreetPass player's (`0x005847EC`, `0x005847C0`, `0x00584438`, `0x005847DC`, `0x005844EC`), and group 2's words and button signs
-  (`0x0017988C`);
-- the three other scenes' makers (`0x00688254`, `0x00688308`, `0x00688378`).
+The three other scenes' makers (`0x00688254`, `0x00688308`, `0x00688378`) stop the program at their address.
 
 `startup_question` runs the scene after the game's whole start, with the four buttons held, and compares every frame's
 calls, the window, the save data and the files: yes, no, out by B, both yes, the format failing once and slow, a damaged
 slot, and no save. `startup_question_window` runs the window and the writer on made-up messages and states, windows of the
-other kinds, and each sound.
+other kinds, and each sound. `startup_message_words` does the same for the further pages and each word, and
+`startup_message_files_english`, `_french` and `_spanish` write every message of the player's own message files with the
+writer alone, a letter every frame and each page taken as A takes it, comparing the writer after every frame.
 
 ## The scene goes
 
@@ -308,7 +337,7 @@ title's first frames.
 - What the messages look like. Drawing was run, not looked at, and the sounds were answered for.
 - The touch screen on an answer: the answers were given with buttons only. A touch anywhere, which hurries the text, was run.
 - Who else sets the status word to 4, 7, 8 and 10, and who else uses the message window.
-- What the messages of the other files need of the writer: only "Common"'s were run.
+- What the messages of the other files look like in their windows: the writer alone was run on them.
 - Calls through pointers in the 24 functions that never ran.
 
 ## The functions

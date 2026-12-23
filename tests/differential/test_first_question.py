@@ -119,14 +119,14 @@ def writer_cases():
     c.append((MADE + [o for m in ('T_FileNumber_00', 'T_FileNumber_Hard_00', 'T_Rupee_00') for n in given for o in ('rwput n0 ' + n, 'rwmsg t Mn_FileSelectT/' + m)] + each_(8) +
               ['rwput n0 8000', 'rwput n3 7fff'] + ['rwmsg t - A2 %s B2' % number(d, w, v) for d in range(7) for w, v in ((0, 0xFFFF), (3, 0x8000), (0, 0), (0, 42), (9, 0x7FFF))] +
               ['rwmsg t - A2 %s' % number(1, 0, 7), 'rwmsg t - %s' % number(1, 0, 7), 'rwmsg t - %s %s B' % (number(1, 0, 7), number(3, 3, 0xFFFF)), 'rwmsg t - A2 %s B' % number(1, 0, 7, 3)] + each_(8), None))
-    c += [(MADE + [o], stop) for o, stop in (('rwmsg t - A2 %s B' % number(1, 0, 0xFFFF, 1), 'notported@17919c'), ('rwmsg t - A2 %s B' % number(1, 4, 0xFFFF), 'ours@179500'),
+    c += [(MADE + [o], stop) for o, stop in (('rwmsg t - A2 %s B' % number(1, 0, 0xFFFF, 1), None), ('rwmsg t - A2 %s B' % number(1, 4, 0xFFFF), 'ours@179500'),
                                              ('rwmsg t - A2 e 1 5 40 1 0', 'fault@10e4cc'), ('rwmsg t - A2 e 1 7 40 1 0', 'fault@10e4cc'))]
     c.append((MADE + ['rwput room 1a', 'rwmsg t - A2 %s' % number(5, 0, 0x7FFF)], 'ours@178b2c'))
-    c.append((MADE + ['rwput m70 4', 'rwmsg t - A2 %s B' % tag(4)], 'notported@17a040'))
+    c.append((MADE + ['rwput m70 4', 'rwmsg t - A2 %s B' % tag(4)], 'fault@10e444'))
     # what no game message is
     c += [(MADE + [o], stop) for o, stop in (
         ('rwmsg t -', 'fault@178f5c'), ('rwmsg i - A41', 'ours@178954'), ('rwmsg i - A40', 'ours@1789bc'), ('rwmsg t - A1C0', 'fault@178858'),
-        ('rwmsg t - A2 %s' % tag(0), 'notported@584084'), ('rwmsg t - A2 %s B' % tag(0, group=2), 'notported@17988c'), ('rwmsg i - A2 %s B' % tag(0, group=2), 'notported@17988c'))]
+        ('rwmsg t - A2 %s' % tag(0), None), ('rwmsg t - A2 %s B' % tag(0, group=2), None), ('rwmsg i - A2 %s B' % tag(0, group=2), None))]
     # a long message's pieces, put at every kind of place
     c.append((MADE + ['rwmsg t - ' + ' '.join(['A1F a'] * 12)] + ['rwdo piece %x' % n for n in (0, 0x100, 0x200, 0x300, 0x380, 0, 0, 0)] +
               ['rwput length 0', 'rwdo piece 0', 'rwmsg t - A7F a B100 C80', 'rwdo piece 0', 'rwmsg t - ' + ' '.join(['A1F a'] * 12), 'rwput length 40', 'rwdo hurry',
@@ -139,7 +139,7 @@ def writer_cases():
               ['rwmsg t - A2 %s B2' % tag(7, '4')] + each_(0x18) + ['rwdo hurry', 'rwmsg t - A2 %s B2' % tag(14)] + each_(0xC) + ['rwdo hurry'] +
               ['rwmsg t - A2 %s %s B2' % (tag(7, '3'), tag(14))] + each_(0x18) +
               ['rwmsg t - A2 a B a C a D a %s' % tag(7, '3')] + each_(0x1C) + ['rwput begun 0'] + each_(6) + ['rwdo hurry', 'rwput text 0', 'rwdo write'], None))
-    c.append((MADE + ['rwmsg t - A2 a B a C a D a %s' % tag(7, '3')] + each_(0x30), 'notported@179664'))
+    c.append((MADE + ['rwmsg t - A2 a B a C a D a %s' % tag(7, '3')] + each_(0x30), None))
     c.append((MADE + ['rwmsg t - ' + ' '.join(['A1F a'] * 12), 'rwput where e0', 'rwput bytes 400'] + each_(12) + ['rwput where e0', 'rwput page 0', 'rwput bytes 400', 'rwput fit 1'] + each_(3) +
               ['rwput fit 0', 'rwput page 0', 'rwput where 100', 'rwput bytes 400', 'rwput plate 1'] + each_(6), None))
     return c
@@ -179,7 +179,7 @@ def window_cases():
     c.append((MADE + ['rzput room 8', 'rwput whole 1', 'rwmsg n - A3 %s B2' % tag(15)] + IN + f(0x60) + ['rwdo log 1', 'rwdo step', 'rwdo log 0'], None))
     c.append((MADE + ['rwput gone 1', 'rwmsg n - A3 %s B2' % tag(7, '20')] + IN + f(0x60) + f(1, A) + f(0x1E), None))
     c.append((MADE + ['rwput least 20', 'rwmsg n - A3 B2'] + IN + f(0x40) + f(1, A) + f(0x1E), None))
-    c.append((MADE + ['rwmsg n - A3 a B2 a C2 a D2'] + IN + f(0x1E) + f(1, A) + f(0x1E), 'notported@429fcc'))
+    c.append((MADE + ['rwmsg n - A3 a B2 a C2 a D2'] + IN + f(0x1E) + f(1, A) + f(0x1E), None))
     # touched anywhere: written whole
     c.append((MADE + ['rwmsg n cmn_fileformat_ask'] + IN + f(0x20) + f(1, 0, 0, TOUCHED) + f(3, 0, 0, TOUCH) + f(0x20), None))
     # three choices and four, five asked of room for four, and one: moved round both ways, from none chosen, and taken
@@ -203,8 +203,8 @@ def window_cases():
     c.append((asked + f(1, A) + f(0x30) + ['rwdo leave'] + f(1) + ['rwput two ffff'] + f(0x14), None))
     c.append((asked + f(1, A) + f(0x30) + ['rwdo leave'] + f(1) + ['rwput sindex 3', 'rwput speed bc23d70a'] + f(0x20), None))   # out before its buttons are
     c.append((MADE + ['rwmsg n - A3 B2'] + IN + ['rwput end 1', 'rwdo step', 'rwdo step'] + f(8), None))
-    c += [(asked + ['rwput begun 0', 'rwput end 1', 'rwput left 9'] + f(0xC) + f(1, A) + f(0x20), 'notported@429fcc'),
-          (asked + f(4) + ['rwput base 2', 'rwput end 1', 'rwput left 9'] + f(1, A) + f(0x20), 'notported@429fcc')]
+    c += [(asked + ['rwput begun 0', 'rwput end 1', 'rwput left 9'] + f(0xC) + f(1, A) + f(0x20), None),
+          (asked + f(4) + ['rwput base 2', 'rwput end 1', 'rwput left 9'] + f(1, A), None)]
     c.append((MADE + ['rwput box 0', 'rwmsg n - A3 B2'] + IN + f(0x20), None))
     for put in (['rwput count 0'], ['rwput count 5'], ['rwput choices 5'], ['rwput choices 7'], ['rwput bcan 0'], ['rwput loop ffff']):
         c.append((ask + put + f(0x30) + f(1, DOWN) + f(9) + f(1, UP) + f(9) + f(1, A) + f(0x18), None))
@@ -248,7 +248,7 @@ SCENE_FUNCTIONS = [(0x0037AF34, 96), (0x0037AF94, 48), (0x0037AFC4, 56), (0x0037
                    (0x0037B124, 80), (0x0037B174, 76), (0x0037B1C0, 32), (0x0037B1E0, 16), (0x0037B1F4, 32), (0x0037B214, 16),
                    (0x0037B224, 16), (0x0037B234, 32), (0x0037B254, 100), (0x00440EF8, 8), (0x005473D0, 16), (0x005473E0, 24),
                    (0x005473F8, 12)]
-# 0x00179BC4 and 0x0017A190 are ported in part: the pieces that run (docs/first-scene.md, "What is left")
+# The pieces of 0x00179BC4 that these cases run; startup_message_words (test_message_words.py) has the function whole
 WINDOW_FUNCTIONS = [(0x0012F464, 112), (0x0016656C, 180), (0x001787B4, 296), (0x001788DC, 16), (0x001788EC, 508), (0x00178B54, 8),
                     (0x00178B5C, 380), (0x00178DB0, 400), (0x00178F40, 452), (0x00178AE8, 108), (0x00179104, 140), (0x001794DC, 392),
                     (0x00179BC4, 116), (0x00179C68, 188), (0x00179EA8, 16), (0x00179FA0, 16), (0x0017A034, 12), (0x0017A050, 100), (0x0017A0C0, 16),
@@ -286,9 +286,8 @@ DEAD = (
        (0x0017A3D0, 'failed'), (0x0017A3D4, 'held'), (0x0042A0E0, 'held')) +
     _w('from is never above from + 0x80 or more', (0x00178848, 'failed'), (0x0017884C, 'held')) +
     _w('0x001787B4 is called for the outer writer only (0x001788EC, 0x00179664)', (0x00178818, 'held')) +
-    _w('0x00178DB0 is called by 0x001787B4 only, so for the outer writer', (0x00178EA4, 'failed'), (0x00178EA8, 'failed'), (0x00178EAC, 'held'),
-       (0x0017911C, 'failed')) +
-    _w('a tag has eight bytes at least, inside the text', (0x00179120, 'held'), (0x0017913C, 'failed')) +
+    _w('0x00178DB0 is called by 0x001787B4 only, so for the outer writer', (0x00178EA4, 'failed'), (0x00178EA8, 'failed'), (0x00178EAC, 'held')) +
+    _w('a tag has eight bytes at least, inside the text', (0x0017913C, 'failed')) +
     _w('only a number is put in here, and it has a digit at least', (0x00178AEC, 'held'), (0x00178AF0, 'held')) +
     _w('the menus are looked at in pairs, one alone first when they are odd: that loop goes round once', (0x001665A8, 'held')) +
     _w('the place where a menu was found is 0 or more', (0x001665E4, 'failed')) +
@@ -312,8 +311,6 @@ WAIVE = (
     [(0x00178EC4, 'failed'), (0x00178ECC, 'failed')] + _runs(0x00178ED0, 0x00178EDC) +
     # a handler that is a virtual function: no table of the game's has one here, and ours, C++ member pointers, cannot hold the original's
     [(0x00440C78, 'failed'), (0x00473180, 'failed'), (0x0048785C, 'failed')] + _runs(0x00440C7C, 0x00440C80) + _runs(0x00473184, 0x0047318C) + _runs(0x00487860, 0x00487868) +
-    # what follows a function that is not ported (docs/first-scene.md, "What is left")
-    _runs(0x00178FF4, 0x00178FFC) + _runs(0x00440EBC, 0x00440EC8) +
     # the empty name is made at its first use, by the C++ library's guard; and the StreetPass play is not there before a room is
     [(0x00179C00, 'held'), (0x00179EB4, 'failed'), (0x00179FAC, 'failed'), (0x0017A0CC, 'failed'), (0x0017A104, 'failed'), (0x0017A140, 'failed')] +
     # the texts and the tables of jumps between the code, which are not code

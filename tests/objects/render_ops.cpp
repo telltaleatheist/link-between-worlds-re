@@ -498,7 +498,8 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
                                        "fk", "fs", "fo", "ff", "f60", "fc", "fr", "fb", "fst", "fdrop", "fhand", "fslot", "fempty", "fcl", "fpool", "fset", "ftake", "fsbusy", "fsnone", "fslist", "fsgo", "fg", "fsslot", "ficon", "fscap", "fnull", "frun", "fcall", "ftrees",
                                        "rzinit", "rzframe", "rzput", "rzslot", "rzexec", "rzto", "rzstate", "rznext", "rzask", "rzfrom", "rzsame", "rzone", "rzkind", "rzself", "rzeff", "rzfind", "rzown", "rzroot", "rzstreet", "rztext", "rzbox", "rzrel", "rzwin", "rzplace", "rzwex", "rzwto", "rzcap",
                                        "rzwslot", "rzwstep", "rzwhold", "rzwchild", "rzwtext", "rzwdraw", "rzwbase", "rzwinput", "rzwpart", "rzattach", "rzbye", "rzleft", "rzdrop", "rzcross", "rzboxgone", "rzother", "rzwgone", "rtitle",
-                                       "rwuse", "rwinit", "rwsee", "rwf", "rwmsg", "rwdo", "rwput"};
+                                       "rwuse", "rwinit", "rwsee", "rwf", "rwmsg", "rwdo", "rwput", "rwname", "rwuser", "rwlang", "rwplay", "rwlink",
+                                       "rwdone", "rwrec", "rwgive", "rwgone", "rwhide", "rwfile", "rwall"};
     bool known = false;
     for (const char* k : kOps)
         known = known || op == k;

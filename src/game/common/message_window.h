@@ -1,8 +1,7 @@
 // The game's message window, as the first scene makes it (docs/first-scene.md; docs/render-task.md, "The first scene"):
 // a layout with a text box, an icon that says there is more, up to four buttons, and the object that writes the text out.
-// The states' names are the binary's texts; the classes' names are ours. What only another window or another message does
-// is not ported and stops the program by its address: a next page, and the tags put in a message for a word, a number or a
-// button's sign (docs/first-scene.md, "What is left").
+// The states' names are the binary's texts; the classes' names are ours. docs/first-scene.md has how a message is
+// written and what its tags put in it.
 #ifndef ALBW_GAME_COMMON_MESSAGE_WINDOW_H
 #define ALBW_GAME_COMMON_MESSAGE_WINDOW_H
 
@@ -31,6 +30,10 @@ struct MessageText : nw::lyt::TagOwner {
     bool begin(const FoundMessage& message);
     bool start();                        // 0x001788EC
     void write();                        // 0x0017A190: one frame of writing, a letter every `m24` + 1 frames
+    // 0x00429FCC: the page written dropped and the next made ready; whether its lines written have letters larger than usual.
+    // Nothing, and false, for a message never begun.
+    bool nextPage();
+    void dropPage();                     // 0x00179664: the page cut off the front of the text, the next piece read after it
     bool hurry();                        // 0x00178B5C: the page written whole at once
     uint16_t shown() const;              // 0x00524708: the characters to show, newlines at their end left out
     bool pageFull() const;               // 0x005246D8: a page is written and more waits
@@ -47,6 +50,13 @@ struct MessageText : nw::lyt::TagOwner {
     uint16_t* put(uint16_t* at, const uint16_t* words, uint32_t size);  // 0x00178AE8
     // 0x001794DC: `value`, or with one below 0 the caller's number `which`, put in with `digits` digits at the least (2 to 5).
     uint16_t* putNumber(uint16_t* at, uint8_t digits, int32_t value, uint8_t which);
+    // 0x00179190: the word that goes with the caller's number `which`: of kind `word` 1 (rupees), 2 (seconds) or 3
+    // (minutes), one or many; nothing for any other.
+    uint16_t* putUnit(uint16_t* at, uint8_t word, uint8_t which);
+    // 0x0017988C: the word a tag of group 2, at `tag` and ending at `next`, stands for: a character's, a place's or an
+    // item's name from its message file.
+    uint16_t* putName(uint16_t* tag, uint16_t* next);
+    uint16_t* putMessage(uint16_t* at, const char* label);   // 0x00178CD8: the text `label` of the file "System"
 
     nw::lyt::GameTagProcessor* tags = nullptr;   // +0x00: its text box's
     uint16_t bytes;                              // +0x04: the room for its text
@@ -66,7 +76,9 @@ struct MessageText : nw::lyt::TagOwner {
     sead::PtrArrayImpl texts = {0, 0, nullptr};  // +0x44: the four
     void* textPtrs[kInner];                      // +0x50: left as the heap's memory was
     uint16_t m60[4] = {};                        // +0x60: the numbers the caller gives, for tag 5
-    uint32_t m68 = 0, m6C = 0, m70 = 0;          // +0x68
+    const uint16_t* m68 = nullptr;               // +0x68: the text the caller gives, for tag 4
+    uint32_t m6C = 0;                            // +0x6C
+    int32_t m70 = 0;                             // +0x70: its bytes
     int32_t m74 = -1;                            // +0x74
 };
 

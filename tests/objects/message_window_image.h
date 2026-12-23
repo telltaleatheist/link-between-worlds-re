@@ -91,9 +91,9 @@ inline void messageText(BlockImage& img, const albw::MessageText& t) {
         w.ptr(0x50 + 4 * uint32_t(i), t.texts.ptrs[i]);
     for (uint32_t i = 0; i < 4; ++i)
         w.u16(0x60 + 2 * i, t.m60[i]);
-    w.u32(0x68, t.m68);
+    w.u32(0x68, t.m68 ? 0x201E0A00u : 0u);   // the text given: where startup_window.py puts its own (GIVEN)
     w.u32(0x6C, t.m6C);
-    w.u32(0x70, t.m70);
+    w.u32(0x70, uint32_t(t.m70));
     w.u32(0x74, uint32_t(t.m74));
     if (t.buffer)
         img.block(t.buffer);

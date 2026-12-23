@@ -443,9 +443,12 @@ void MessageWindowBase::enterWaitNext() {
 void MessageWindowBase::executeWaitNext() {
     if (icon && (icon->state != kHidden || icon->next != kHidden))
         return;
-    if (!text->ended())
-        notPorted(0x00429FCC);   // the next page
-    baseState.changeState(EndMsg);
+    if (!text->ended()) {
+        m84 = text->nextPage();
+        baseState.changeState(RunMsg);
+    } else {
+        baseState.changeState(EndMsg);
+    }
 }
 
 // 0x004411F4

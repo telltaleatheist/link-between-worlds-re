@@ -12,7 +12,7 @@ the scene the game makes; tests/objects/window_ops.h has ours. Every value is he
                       to the first under it (i); with units, their text instead of its own ('XN' is N times the letter X, a capital), the
                       memory it is in ending there; 'f' first: with no file
   'rwdo w [a]'        back: brought in (0x001B6C24); leave (0x0012C718); hurry, write, shown and full: the writer's 0x00178B54, 0x0017A190,
-                      0x00524708 and 0x005246D8; piece a: its 0x001787B4; clear: 0x00440F00; icon a: the save's icon in for a turns
+                      0x00524708 and 0x005246D8; next and page: its 0x00429FCC and 0x00179664; piece a: its 0x001787B4; clear: 0x00440F00; icon a: the save's icon in for a turns
                       (0x004734C4), iconend 0x00473518; talk a k: 0x004EC690, talkend 0x004EC8E8, talkn 0x0025B8E0 with a letter's sound;
                       ask: 0x004C4218, ask 0 with no Save thread; low: 0x0029733C; place a: 0x00487AFC; input a: the window's input object put in its list (1, 0x004B9660) or
                       taken out (0, 0x004B96A0); top a: 0x005228A4 with none (0) or the window; touch a: 0x00522828 the same;
@@ -26,13 +26,41 @@ the scene the game makes; tests/objects/window_ops.h has ours. Every value is he
   'rwuse k'           the messages' window made one of kind k by its constructor (0x00488234), or, with B, the window without its buttons
                       by its own (0x00441330), of the plain kind's layout; the messages' holder made first when there is none, and the
                       window put in the interface's list. What it has not is left out of rwsee's words
+
+What a message's words come from (set_words()):
+  'rwname u...'       the current save slot's name; '-': no slot is current
+  'rwuser f u...'     the console's user name, and the byte that marks it
+  'rwlang n'          the console's language
+  'rwplay a'          the StreetPass manager in play, with nothing in it (1), or none (0)
+  'rwlink l u... / u...'  that manager's Shadow Link: its byte +7, its name and its user name; 'rwlink -': none
+  'rwdone a b'        its two words of bits
+  'rwrec v'           the word its record at +0x5B0 holds; '-': no record
+  'rwgive u...'       the text the caller gives, its bytes its length; '-': none
+  'rwgone w'          a singleton's pointer put to null: engine, save or messages
+  'rwhide f'          the start-up's message file f taken from its name: found, and no file there
+  'rwfile hex'        a message file read (0x00490988) from these bytes, for 'rwall' and 'rwmsg' with '@n', its message n
+  'rwall a n'         messages a to a + n - 1 of that file written to their ends by the writer alone, a letter every frame, each
+                      page waited at taken as A takes it (0x00429FCC): for each, its number, its pages, its frames and a checksum of
+                      the writer's words (the four under it with them at its start and end) after every frame
 """
 import struct
 import zlib
 
 import arm_original
 
-OPS = ('rwuse', 'rwinit', 'rwsee', 'rwf', 'rwmsg', 'rwdo', 'rwput')
+OPS = ('rwuse', 'rwinit', 'rwsee', 'rwf', 'rwmsg', 'rwdo', 'rwput', 'rwname', 'rwuser', 'rwlang', 'rwplay', 'rwlink', 'rwdone', 'rwrec', 'rwgive',
+       'rwgone', 'rwhide', 'rwfile', 'rwall')
+ENGINE, PLAY = 0x00712468, 0x00709F30
+FIND_NODE = 0x0069149C   # a message file's node in the manager's tree, by its name; its value at +0x18
+MSG_MAKE, MSG_READ, TEXT_AT, TEXT_LENGTH = 0x004AF390, 0x00490988, 0x00582858, 0x00582888
+BEGIN, WRITE, NEXT_PAGE = 0x001788DC, 0x0017A190, 0x00429FCC
+# The made-up manager in play, its Shadow Link and its record; and the file read, above the texts made up.
+PLAYED, LINK, RECORD = arm_original.HEAP + 0x1E0000, arm_original.HEAP + 0x1E0800, arm_original.HEAP + 0x1E0900
+GIVEN, FILE, FILE_ROOM = arm_original.HEAP + 0x1E0A00, arm_original.HEAP + 0x240000, 0x140000
+FRAMES = 4000   # more than any message takes; one still being written then fails the run
+# Set by a test that counts what 'rwall' writes: called with each message's number of pages and of frames. A function, so
+# that the run's snapshots (startup_run.py) leave what it counts alone.
+REPORT = None
 WINDOW, STACK, SAVE, INPUT, SOUND, UI, MESSAGES = 0x00714248, 0x0070B850, 0x00711DE8, 0x007124F0, 0x00711F50, 0x0070B800, 0x0070D7D0
 REGISTER, NEW, MAKE_HOLDER, MAKE_KIND, MAKE_BASE = 0x004B9958, 0x0010BAB4, 0x002DF790, 0x00488234, 0x00441330
 LEVELS = {0x006F3090: 2, 0x006F4138: 1, 0x006F1758: 0}   # the window's vtable: the system's own, another kind's, the one without buttons
@@ -63,6 +91,7 @@ class WindowOps:
     def __init__(self, render):
         self.r, self.o = render, render.orig
         self.next = MADE
+        self.file = 0
 
     @property
     def level(self):
@@ -86,7 +115,7 @@ class WindowOps:
         inner = b(t + 0x2E)
         room = h(t + 0x20) if inner else h(t + 4) if h(t + 6) else 0
         v = [h(t + 6), h(t + 0x20), h(t + 0x22), h(t + 0x24), h(t + 0x26)] + list(read(t + 0x28, 8)) + [h(t + 0x30 + 2 * i) for i in range(6)] + \
-            list(read(t + 0x3C, 6)) + [u(t + 0x68), u(t + 0x6C), u(t + 0x70), u(t + 0x74), u(t) != 0, u(t + 8) != 0, u(t + 0x18), u(t + 0x1C),
+            list(read(t + 0x3C, 6)) + [u(t + 0x68) != 0, u(t + 0x6C), u(t + 0x70), u(t + 0x74), u(t) != 0, u(t + 8) != 0, u(t + 0x18), u(t + 0x1C),
                                        zlib.crc32(read(u(t + 0xC), room)) if room else 0]
         return ','.join('%x' % x for x in v)
 
@@ -183,6 +212,8 @@ class WindowOps:
     def _found(self, words):
         """The four words of a message as 0x005826A4 gives them, in memory of their own."""
         o, file = self.o, True
+        if words[0].startswith('@'):
+            return self._from_file(int(words[0][1:], 16))
         if words[0] == 'f':
             words, file = words[1:], False
         found = self._room(0x10)
@@ -229,6 +260,10 @@ class WindowOps:
         elif what in WRITER:
             got = o.call(WRITER[what], [u(w + 0x74)], budget=BUDGET)
             return '-' if what == 'write' else '%x' % (got & 0xFFFF)
+        elif what == 'next':
+            return '%x' % (o.call(NEXT_PAGE, [u(w + 0x74)], budget=BUDGET) & 0xFF)
+        elif what == 'page':
+            call(0x00179664, [u(w + 0x74)])
         elif what == 'piece':
             call(0x001787B4, [u(w + 0x74), a[0]])
         elif what == 'icon':
@@ -280,6 +315,111 @@ class WindowOps:
         o.o.write(at, (v & (1 << 8 * size) - 1).to_bytes(size, 'little'))
         return '-'
 
+    def _from_file(self, i):
+        o = self.o
+        found = self._room(0x10)
+        text, length = o.call(TEXT_AT, [self.file, i]), o.call(TEXT_LENGTH, [self.file, i])
+        o.o.write(found, struct.pack('<4I', text, self.file, length, i))
+        return found
+
+    def _units(self, words):
+        return b''.join(units(words))
+
+    def _read_file(self, data):
+        o = self.o
+        assert len(data) <= FILE_ROOM
+        o.o.write(FILE, data)
+        block = o.call(NEW, [0x10])
+        self.file = o.call(MSG_MAKE, [block])
+        o.put(self.file, FILE)                                             # +0x00: the file's bytes
+        o.call(MSG_READ, [self.file + 4, FILE, 0], budget=BUDGET)          # the library's message and its count
+
+    def _set(self, kind, words):
+        o, u = self.o, self.o.u32
+        if kind == 'rwname':
+            save = u(SAVE)
+            if words == ['-']:
+                o.put(save + 0x14, 0)
+            else:
+                o.o.write(u(save + 0x14) + 0xD60, self._units(words) + b'\0\0')
+        elif kind == 'rwuser':
+            at = u(ENGINE) + 0x1098
+            o.o.write(at, (self._units(words[1:]) + bytes(24))[:24])
+            if int(words[0], 16):
+                o.o.write(at + 0x16, bytes([int(words[0], 16)]))
+        elif kind == 'rwlang':
+            o.o.write(u(ENGINE) + 0x2D, bytes([int(words[0], 16)]))
+        elif kind == 'rwplay':
+            o.o.write(PLAYED, bytes(0x600))
+            o.put(PLAY, PLAYED if int(words[0], 16) else 0)
+        elif kind == 'rwlink':
+            o.o.write(LINK, bytes(0x40))
+            if words == ['-']:
+                o.put(PLAYED + 0x51C, 0)
+            else:
+                cut = words.index('/')
+                o.o.write(LINK + 7, bytes([int(words[0], 16)]))
+                o.o.write(LINK + 0x10, self._units(words[1:cut]))
+                o.o.write(LINK + 0x28, self._units(words[cut + 1:]))
+                o.put(PLAYED + 0x51C, LINK)
+        elif kind == 'rwdone':
+            o.put(PLAYED + 0x56C, int(words[0], 16))
+            o.put(PLAYED + 0x570, int(words[1], 16))
+        elif kind == 'rwrec':
+            if words == ['-']:
+                o.put(PLAYED + 0x5B0, 0)
+            else:
+                o.put(RECORD + 0x10, int(words[0], 16))
+                o.put(PLAYED + 0x5B0, RECORD)
+        elif kind == 'rwgive':
+            t = u(self._window() + 0x74)
+            data = b'' if words == ['-'] else self._units(words)
+            o.o.write(GIVEN, data + b'\0\0')
+            o.put(t + 0x68, 0 if words == ['-'] else GIVEN)
+            o.put(t + 0x70, len(data))
+        elif kind == 'rwhide':
+            tree = u(MESSAGES) + 0x38
+            o.o.write(AT, struct.pack('<2I', SAFE_STRING, AT + 0x20))
+            o.o.write(AT + 0x20, words[0].encode() + b'\0')
+            o.put(o.call(FIND_NODE, [tree, u(tree), AT]) + 0x18, 0)
+        elif kind == 'rwgone':
+            o.put({'engine': ENGINE, 'save': SAVE, 'messages': MESSAGES}[words[0]], 0)
+        return '-'
+
+    def _state(self, t, all_five):
+        u = self.o.u32
+        out = self._text(t)
+        if all_five:
+            out += ''.join(';' + self._text(u(t + 0x50 + 4 * i)) for i in range(4))
+        return out.encode()
+
+    def _all(self, first, n):
+        o, u = self.o, self.o.u32
+        t = u(self._window() + 0x74)
+        b = lambda off: o.o.read(t + off, 1)[0]
+        h = lambda off: self._h(t + off)
+        out = []
+        for i in range(first, first + n):
+            self.next = MADE   # no message's text is kept past it
+            o.call(BEGIN, [t, self._from_file(i)], budget=BUDGET)
+            o.o.write(t + 0x24, bytes(2))
+            crc, frames, pages = zlib.crc32(self._state(t, True)), 0, 1
+            while frames < FRAMES and not (b(0x28) and not h(0x36)):
+                o.call(WRITE, [t], budget=BUDGET)
+                frames += 1
+                crc = zlib.crc32(self._state(t, False), crc)
+                if b(0x2B) and not h(0x38) and not b(0x28):
+                    o.call(NEXT_PAGE, [t], budget=BUDGET)
+                    pages += 1
+                    crc = zlib.crc32(self._state(t, False), crc)
+            crc = zlib.crc32(self._state(t, True), crc)
+            if frames >= FRAMES:
+                raise ValueError('message %d was not written to its end' % i)
+            if REPORT:
+                REPORT(pages, frames)
+            out.append('%x.%x.%x.%08x' % (i, pages, frames, crc))
+        return ' '.join(out)
+
     def op(self, kind, words):
         first = self.r.first
         if kind == 'rwinit':
@@ -295,6 +435,12 @@ class WindowOps:
             return '|'.join(first._stopping(lambda i=i: self._frame(x[0], 0 if i else x[1], x[2], x[3])) for i in range(x[4] if len(x) > 4 else 1))
         if kind == 'rwput':
             return self._put(words[0], int(words[1], 16))
+        if kind == 'rwfile':
+            return first._stopping(lambda: self._read_file(bytes.fromhex(words[0]))) or '-'
+        if kind == 'rwall':
+            return first._stopping(lambda: self._all(int(words[0], 16), int(words[1], 16)))
+        if kind in OPS[7:]:
+            return self._set(kind, words)
         if kind == 'rwdo':
             return first._stopping(lambda: self._do(words)) + ';' + self.see()
 
