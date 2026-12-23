@@ -90,6 +90,15 @@ struct Archive final : albw::sound::NotPortedLibrary {
             n = ((n * 31 + uint8_t(*c)) & 0xFFFFFF) | 0x01000000;
         return n;
     }
+    // For who asks a sound of the ring: a player the ring takes some of its sounds from, and nothing against it.
+    uint32_t soundPlayerId(const albw::sound::Part10CAAC&, uint32_t id) override { return asked("pl", id, 0x04000002); }
+    uint32_t soundUserParam(const albw::sound::Part10CAAC&, uint32_t id) override { return asked("up", id, 0); }
+    static uint32_t asked(const char* what, uint32_t id, uint32_t answer) {
+        char b[16];
+        std::snprintf(b, sizeof b, "%s%x", what, unsigned(id));
+        gLog += (gLog.empty() ? "" : " ") + std::string(b);
+        return answer;
+    }
     bool open = false;
     std::map<std::string, uint32_t> numbers;
 } gArchive;
@@ -645,6 +654,9 @@ void linksImage(BlockImage& img) {
         for (uint32_t i = 0; i < 6; ++i)
             img.at(kCounters + 0xA0 * i).u8(0, gCounters.counters[i].running);
 }
+
+std::string& linksLog() { return gLog; }
+albw::effect::Slot288& linksSet(uint32_t i) { return gSets[i]; }
 
 bool linksOp(const std::string& text, std::string& answer, std::string& blocks, std::vector<const sead::Heap*>& heaps) {
     std::istringstream in(text);

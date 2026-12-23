@@ -375,6 +375,8 @@ void StateMachine::resetM20() {
     m3C = -1;
 }
 
+bool StateMachine::stateHas(uint32_t flags, uint32_t at) const { return (stateFlags(current, at) & flags) != 0; }
+
 // 0x0053FD30
 bool StateMachine::check53FD30(uint32_t flag) {
     if (stateRow(current, 0x0053FD44).kind == 0x13)

@@ -144,6 +144,9 @@ public:
     static void startRecordChecked(SoundSystem* system, const sead::SafeString& name, Part10A464* record);
     // 0x00587F74: the same without the first machine's byte: whether the sound started.
     static bool startChecked(SoundSystem* system, const sead::SafeString& name, Part10A464* record);
+    // 0x00587B50: the sound `name` started or, when it plays already, kept going (Ring106FC4::startByIdNamed), and given to `record`;
+    // whether there is one.
+    static bool holdNamed(SoundSystem* system, const sead::SafeString& name, Part10A464* record);
     // 0x00587B7C: the ring's sound `id` started or, when it plays already, kept going (Ring106FC4::startById), and given to
     // `record`; whether there is one.
     static bool holdSound(SoundSystem* system, uint32_t id, Part10A464* record);

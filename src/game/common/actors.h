@@ -252,6 +252,8 @@ public:
     // +0x64, when the room of the one Link holds goes: nothing in fourteen of the classes (0x001E48F4). The fifteenth's
     // (0x0013DD10) has it go; its class overrides this when it is ported.
     virtual void roomGone() {}
+
+    uint8_t m4F1 = 0;   // +0x4F1: 0, and Link lets go of the one he holds (0x001DE420)
 };
 
 // What 0x0052FCA4 asks of each actor (an object whose virtual slot 0 answers for an actor).

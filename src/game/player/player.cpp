@@ -100,7 +100,14 @@ void LinkModel::giveEffects(LinkModel* self, ActorEffects* effects, EffectLinkAr
 namespace player {
 
 PlayerParts gPlayerParts = {
-    [](StateMachine& machine, HitReceiver* hits) { machine.update(hits, 1); },
+    [](StateMachine& machine, HitReceiver* hits, uint32_t busy) { machine.update(hits, busy); },
+    [](StateMachine& machine) { machine.updateCE(); },
+    [](StateMachine& machine) -> int32_t { return machine.stateKind(); },
+    [](StateMachine&, float*) -> uint8_t { notPorted(0x0053F758); },
+    [](PlayerPart604&, bool, bool) { notPorted(0x00342C24); },
+    [](Player& player) { player.ready(); },
+    [](float*, const float*, const float*, float, float, int32_t) { notPorted(0x004D891C); },
+    [](Player&, const float*, float, int32_t) -> bool { notPorted(0x0052E454); },
 };
 
 // --- his small parts ---
@@ -235,7 +242,6 @@ void Player::startEffects() {
     effects.start(arg, m408);
 }
 
-void Player::calc() { notPorted(0x001DE420); }
 void Player::goAway(int32_t, uint32_t) { notPorted(0x001DB544); }
 void Player::told(Object0070B728Part44*) { notPorted(0x001DD334); }
 void Player::slot44(int32_t, int32_t) { notPorted(0x001DC804); }
@@ -246,7 +252,7 @@ void Player::stand(Player* self) {
     StateMachine& machine = there(player.m614, 0x0028F7B0);
     there(machine.slot, 0x002D55D8);
     requestState(machine.action(), 0);   // 0x0028F7B0
-    gPlayerParts.stepMachine(machine, player.m608);
+    gPlayerParts.stepMachine(machine, player.m608, 1);
 }
 
 }  // namespace player

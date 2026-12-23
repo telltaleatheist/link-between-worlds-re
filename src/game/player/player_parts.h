@@ -1,6 +1,6 @@
 // Small parts the Player constructor (0x001DEA54) makes (docs/link.md, "Link's small parts"), decompiled by hand: the
 // slit image at +0x61C, a model with four states, and the parts at +0x5F8, +0x5FC, +0x610 and +0x618,
-// of which only the constructors are ported (docs/link.md).
+// whose frames are in player_frame.cpp (docs/link.md, "Link's own frame").
 //
 // What they reach outside themselves goes through EffectSlotHost (effect_slots.h), as the effect slots' calls do.
 #ifndef ALBW_GAME_PLAYER_PLAYER_PARTS_H
@@ -15,6 +15,8 @@
 namespace albw {
 
 namespace player {
+
+struct WallWay;
 
 // 0x004D02E8: bit 10 of the first halfword of each of the set's material states set (`on`) or cleared.
 void setStatesShown(display::ModelInstance* set, bool on);
@@ -69,21 +71,30 @@ private:
 };
 
 // +0x5F8 (0x002D40FC, vtable 0x006DD688, 0x3C bytes): a disposer of the current heap holding two floats (600 and 1)
-// and words and floats cleared. +0x2C is left as the heap gave it.
+// and words and floats cleared: the gauge of what he does (its use: 0x002D3CD4). +0x2C is left as the heap gave it; ours is 0
+// (FIX (A)).
 class PlayerPart5F8 : public sead::IDisposer {
 public:
     static constexpr uint32_t k3dsSize = 0x3C;
     explicit PlayerPart5F8(uint32_t address3ds);
-    float m10 = 600.0f;   // +0x10
-    float m14 = 1.0f;     // +0x14
-    uint32_t m18 = 0;     // +0x18
-    uint32_t m1C = 0;     // +0x1C
-    uint32_t m20 = 0;     // +0x20
+
+    // 0x002D3CD4: a frame of it. `still`: nothing of it moves. It is filled as someone has asked (+0x20); else it fills by itself, or
+    // is used while he is flat on the wall, with its warnings. True when it is empty, he is flat and `out` says he may be put out.
+    bool step(const WallWay& wall, bool out, bool still);
+    // How much it holds at most: ten seconds of its use, or fifteen (+0x38).
+    float most() const { return (m38 ? 15.0f : 10.0f) * 60.0f; }
+
+    float m10 = 600.0f;   // +0x10: how much there is
+    float m14 = 1.0f;     // +0x14: how much of it a frame on the wall takes
+    uint32_t m18 = 0;     // +0x18: the frames of its use so far, for the warnings
+    uint32_t m1C = 0;     // +0x1C: the frames before it fills by itself again
+    uint32_t m20 = 0;     // +0x20: above 0, it is being filled toward +0x28
     float m24 = 0.0f;     // +0x24
-    float m28 = 0.0f;     // +0x28
+    float m28 = 0.0f;     // +0x28: where the filling ends
+    float m2C = 0.0f;     // +0x2C: where it is now
     float m30[2] = {};    // +0x30: a pair cleared (0x0014D9C4), then each again
-    uint8_t m38 = 0;      // +0x38
-    uint8_t m39 = 0;      // +0x39
+    uint8_t m38 = 0;      // +0x38: it holds half as much again
+    uint8_t m39 = 0;      // +0x39: it is used though he isn't on the wall
 };
 
 // +0x5FC (0x0031E4DC, vtable 0x006E0744, 0x38 bytes): a disposer of the current heap holding the Player and a part of
@@ -92,16 +103,25 @@ class PlayerPart5FC : public sead::IDisposer {
 public:
     static constexpr uint32_t k3dsSize = 0x38;
     PlayerPart5FC(EffectSlotHost& host, Player* player, uint32_t address3ds);
+
+    // 0x0031E324: a frame: the stick read. On the wall only its left and right count, less and less from 45 degrees off the
+    // level to 75, and his way is along the wall.
+    void step(const WallWay& wall);
+
     Player* player;       // +0x10
     void* input;          // +0x14
-    uint32_t m18 = 0;     // +0x18
-    uint32_t m1C = 0;     // +0x1C
+    uint32_t m18 = 0;     // +0x18: the frames the stick counts for nothing
+    uint32_t m1C = 0;     // +0x1C: the frames it counts for less, more and more of it, of +0x20
     uint32_t m20 = 0;     // +0x20
-    float m24 = 0.0f;     // +0x24
-    float m28 = 0.0f;     // +0x28
-    uint32_t m2C = 0;     // +0x2C
-    float m30 = 0.0f;     // +0x30
+    float m24 = 0.0f;     // +0x24: how far it is pushed, 1 at most
+    float m28 = 0.0f;     // +0x28: on the wall the same, below 0 to the left
+    uint32_t m2C = 0;     // +0x2C: the way it says, as the camera stands
+    float m30 = 0.0f;     // +0x30: added to the stick; on the wall for one frame
     float m34 = 0.0f;     // +0x34
+
+private:
+    // 0x0054D04C: how far `stick` is pushed, the way that is as the camera stands, and its own angle, up being 0.
+    void read(const float stick[2], float& far, uint32_t& way, uint32_t& angle) const;
 };
 
 // +0x618 (0x002D1348, vtable 0x006DD678, 0x34 bytes): a disposer of the current heap holding the Player's +0x614 object.
@@ -109,12 +129,15 @@ class PlayerPart618 : public sead::IDisposer {
 public:
     static constexpr uint32_t k3dsSize = 0x34;
     PlayerPart618(StateMachine* part, uint32_t address3ds);
+    // 0x002D12F8: a frame: the last place kept, and the action asked for a new one, unless +0x30 still counts.
+    void step();
+
     StateMachine* part;      // +0x10
     float place[3] = {};   // +0x14: where the camera looks
-    float m20[3] = {};    // +0x20
-    uint8_t m2C = 0;      // +0x2C
-    uint8_t m2D = 0;      // +0x2D
-    uint32_t m30 = 0;     // +0x30
+    float m20[3] = {};    // +0x20: the last +0x14
+    uint8_t m2C = 0;      // +0x2C: whether there is a place, as the action answered
+    uint8_t m2D = 0;      // +0x2D: the last +0x2C
+    uint32_t m30 = 0;     // +0x30: frames in which it isn't asked
 };
 
 struct FoundActor;

@@ -175,6 +175,7 @@ groups, 'K=' +0x4C's kept entries, 'Q=' +0x44's list, 'O=' the objects in use, '
   'soget a'        0x00297674 with actor a (ffffffff: none): the slot taken, alone
   'soback n'       0x00297574 on object n
   'sasnd a name r' actor a's sound (0x001507D8) by `name` (as 'sid'), with the record when r: its answer
+  'sname name r'   0x00587B50 by `name`, with the record when r: its answer
   'srtake n'       the record takes entry n (0x0025B6A8; ffffffff: none)
   'srdrop'         the record dropped (0x0025B70C)
   'srcmd v'        the record's command 0x0B with v (0x0025B74C)
@@ -235,7 +236,7 @@ OPS = ('saudion', 'ssysn', 'senter', 'sactors', 'scmd', 'smove', 'sm3', 'sm3h', 
        'sm2s', 'slinkd', 'sm2st', 'sworld', 'sactor', 'ssavev', 'slinkh', 'slinkc', 'scred', 'spos', 'sm1w', 'sp24',
        'ssysw', 'sm3x', 'sm3l', 'sm1x', 'slink14', 'smap1', 'smapb', 'sflagset', 'sflagof', 'srec', 'sentv', 'ssp30', 'sapos',
        'sobj', 'srecw', 'sebyte', 'sehold', 'sebegin', 'sring1', 'segive', 'setake', 'sostart', 'sostop', 'sopause',
-       'sounpause', 'sostate', 'sogone', 'socount', 'soget', 'soback', 'sasnd', 'srtake', 'srdrop', 'srcmd', 'sgmark', 'snext', 'slevels', 'slevel', 'sstart', 'schange',
+       'sounpause', 'sostate', 'sogone', 'socount', 'soget', 'soback', 'sasnd', 'sname', 'srtake', 'srdrop', 'srcmd', 'sgmark', 'snext', 'slevels', 'slevel', 'sstart', 'schange',
        'sm1st', 'sinfo3', 'sbutton', 'spstop', 'sobjs', 'sering', 'slcount', 'srstart', 'shas', 'sfmt', 'smto', 'sguard', 'schk', 'sfind') + startup_sound_frame.OPS + startup_sound_end.OPS + startup_world_sound.OPS
 INFO, USER_PARAM = 0x00569710, 0x00569884   # the archive's sound info and user parameter (startup_soundprep's ARCHIVE)
 USER_WORD = 0x005699DC                      # the archive's word for a sound (0x00588194 asks with 1)
@@ -308,7 +309,7 @@ ENTRY_OPS = ('ssp30', 'sapos', 'sobj', 'srecw', 'sebyte', 'sehold', 'sebegin', '
 ENTRY_FUNCTIONS = {'sehold': 0x001E0090, 'sebegin': 0x001E035C, 'sring1': 0x0025BAE4, 'segive': 0x002DEAC8,
                    'setake': 0x002DEB34, 'sostart': 0x00199C7C, 'sostop': 0x0019A848, 'sopause': 0x0019A778, 'sounpause': 0x0019A9DC,
                    'soget': 0x00297674,
-                   'soback': 0x00297574, 'sasnd': 0x001507D8, 'srtake': 0x0025B6A8, 'srdrop': 0x0025B70C,
+                   'soback': 0x00297574, 'sasnd': 0x001507D8, 'sname': 0x00587B50, 'srtake': 0x0025B6A8, 'srdrop': 0x0025B70C,
                    'srcmd': 0x0025B74C, 'sgmark': 0x003223B8}
 
 
@@ -470,6 +471,10 @@ class SoundCommands:
             o.o.write(NAME_TEXT, name.encode() + b'\0')
             o.o.write(NAME2, struct.pack('<II', SAFE_STRING_VTABLE, NAME_TEXT))
             answer = '%x' % (o.call(f, [ACTORS + ACTOR_SIZE * i, NAME2, rec if r else 0]) & 0xFF)
+        elif kind == 'sname':
+            o.o.write(NAME_TEXT, self.name(args[0]).encode() + b'\0')
+            o.o.write(NAME2, struct.pack('<II', SAFE_STRING_VTABLE, NAME_TEXT))
+            answer = '%x' % (o.call(f, [s, NAME2, rec if int(args[1], 16) else 0]) & 0xFF)
         elif kind == 'srtake':
             o.call(f, [rec, entry(w[0])])
         elif kind == 'srdrop':
@@ -1022,7 +1027,7 @@ class SoundCommands:
             o.o.write(NAME2, struct.pack('<II', SAFE_STRING_VTABLE, NAME_TEXT))
             f, a, b = [int(w, 16) for w in args[1:4]]
             return self.answer_machine(o.call(PLAY, [m2, NAME2, f, a, b])), [], False
-        if kind == 'sasnd':
+        if kind in ('sasnd', 'sname'):
             return self.entry_op(kind, args, [])
         if kind in startup_sound_frame.OPS:
             return self.frame.op(kind, args)

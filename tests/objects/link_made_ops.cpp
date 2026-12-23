@@ -70,7 +70,9 @@ void floats(const Writer& w, uint32_t at, const float* from, uint32_t n) {
 }
 
 // A frame of his machine, answered: what it calls is not ported.
-void step(StateMachine& machine, HitReceiver* hits) { log("2927a0," + hex(a3(&machine)) + "," + hex(a3(hits)) + ",1," + hex(uint16_t(machine.slot ? machine.action().request : 0))); }
+void step(StateMachine& machine, HitReceiver* hits, uint32_t busy) {
+    log("2927a0," + hex(a3(&machine)) + "," + hex(a3(hits)) + "," + hex(busy) + "," + hex(uint16_t(machine.slot ? machine.action().request : 0)));
+}
 
 void items(const Writer& w, const PlayerItems& p, uint32_t player) {
     w.u32(0x00, p.m00 ? player : 0);
@@ -126,6 +128,7 @@ void contacts(BlockImage& img, const PlayerContacts& c) {
     floats(w, 0x3B64, c.m3B64, 3);
     w.u32(0x3BA4, c.m3BA4);
     w.u16(0x3BAC, c.m3BAC);
+    w.u8(0x3BAE, c.m3BAE);
     w.u32(0x3BB4, uint32_t(c.m3BB4.ptrNum));
     w.u32(0x3BB8, uint32_t(c.m3BB4.ptrNumMax));
     w.u32(0x3BBC, c.m3BB4.ptrs == c.m3BC0 ? w.address() + 0x3BC0 : 0);
@@ -145,6 +148,7 @@ void smallParts(BlockImage& img, const Player& p) {
         w.u32(0x20, o->m20);
         w.f32(0x24, o->m24);
         w.f32(0x28, o->m28);
+        w.f32(0x2C, o->m2C);
         floats(w, 0x30, o->m30, 2);
         w.u8(0x38, o->m38);
         w.u8(0x39, o->m39);
@@ -214,6 +218,7 @@ void action(BlockImage& img, const StateMachine& m, const Player& p) {
     const uint32_t him = a3(&p);
     w.u32(0x00, 0x006E3098);
     w.u16(0x04, uint16_t(a.request));
+    w.bytes(0x08, a.params.bytes, sizeof a.params.bytes);
     w.u32(0x28, a.player == &p ? him : 0);
     w.u32(0x2C, a.machine == &m ? a3(&m) : 0);
     const std::pair<bool, uint32_t> own[] = {{a.position == p.m3D0, 0x3D0}, {a.m34 == p.m3DC, 0x3DC}, {a.m38 == p.m59C, 0x59C},
@@ -547,9 +552,23 @@ void answered(std::string& answer, std::string& blocks, std::vector<const sead::
 
 }  // namespace
 
+namespace {
+
+// The address of an entry of the effects' pool.
+uint32_t entryAt(const albw::PoolEntry40* e) {
+    if (!e)
+        return 0;
+    const albw::PoolEntry40* const all = albw::Object70A500::sInstance->pool40->entries;
+    return a3(all) + 8 + 0x40 * uint32_t(e - all);   // past the array's count
+}
+
+}  // namespace
+
 Player* linkMade() { return gPlayer; }
 
 void linkMadeState(std::string& blocks, std::vector<const sead::Heap*>& heaps) { state(blocks, heaps); }
+std::string& linkMadeLog() { return gLog; }
+void linkMadeAnswered(std::string& answer, std::string& blocks, std::vector<const sead::Heap*>& heaps) { answered(answer, blocks, heaps); }
 
 void linkImage(BlockImage& img, const Writer& w, const Player& p) {
     items(w.sub(0x40C), p.part40C, w.address());
@@ -584,7 +603,8 @@ void linkImage(BlockImage& img, const Writer& w, const Player& p) {
     w.f32(0x6CC, p.m6CC);
     w.f32(0x6D0, p.m6D0);
     w.u32(0x6D4, p.m6D4);
-    w.u32(0x6DC, p.m6DC);
+    w.u32(0x6DC, entryAt(p.run.entry));
+    w.u32(0x6E0, p.run.id);
     w.u32(0x6E4, p.m6E4.m00 ? 1 : 0);
     floats(w, 0x6E8, p.m6E4.m04, 3);
     for (uint32_t i = 0; i < 3; ++i)
@@ -634,7 +654,7 @@ bool linkMadeOp(const std::string& text, std::string& answer, std::string& block
         gInput->random.init(0x12345678, 0x9ABCDEF0, 0x0FEDCBA9, 0x87654321);
         Object0070FB60::sInstance = nullptr;   // 'lvheaps' and the like give their own
         albw::gEffectLinkParts.joint = [](albw::display::ModelInstance& model, const sead::SafeString& name) { return model.joint(name); };   // the game's
-        gPlayerParts = {step};
+        gPlayerParts.stepMachine = step;
         static const bool shown = (alsoImage(more), true);
         (void)shown;
         return true;

@@ -10,6 +10,7 @@
 #include "crt/arm_float.h"
 #include "game/common/actors.h"
 #include "game/common/object_00709df8.h"
+#include "game/effect/effect_links.h"
 #include "game/sead/delegate.h"
 #include "game/sead/disposer.h"
 #include "game/sead/obj_array.h"
@@ -127,6 +128,7 @@ struct PlayerContacts {
     float m3B64[3] = {};                             // +0x3B64: a way the action button reads
     uint32_t m3BA4 = 0;                              // +0x3BA4
     uint16_t m3BAC = 0x1F;                           // +0x3BAC
+    uint8_t m3BAE = 0;                               // +0x3BAE: how the last search for a wall went: 1, one was found; before the first what the heap had (FIX (A))
     sead::PtrArrayImpl m3BB4 = {0, 0, nullptr};      // +0x3BB4
     void* m3BC0[0x80] = {};                          // +0x3BC0: its room
     uint8_t m3DC0 = 1;                               // +0x3DC0
@@ -222,6 +224,8 @@ public:
     // 0x00340704, as he comes in at a door: where he is, in the room the world is in, is every one of his good places, unless he is
     // flat on a wall; and he stands still.
     void enter();
+    // 0x003426E4: what he weighs taken from his speed up, to a fastest fall; none while he is flat on a wall.
+    void fall();
 
     void showPainting(int32_t shown);   // 0x002D16D0: him as a painting, shown or not
 
@@ -252,7 +256,7 @@ public:
     Place good;              // +0x68: the last place he can be put back at
     Place older[4];          // +0x90: those before it
     Place spare;             // +0x130: where he is put when none of them will do (0x003425C4)
-    float m158[3] = {0.0f, 1.0f, 0.0f};   // +0x158
+    float m158[3] = {0.0f, 1.0f, 0.0f};   // +0x158; the second: how much of his weight counts this frame off the ground
     uint8_t m164 = 0;        // +0x164
     uint8_t m165 = 0;        // +0x165
     uint8_t m166 = 1;        // +0x166: kind 14 clears it each frame and sets it when it ends
@@ -315,13 +319,15 @@ public:
 struct ButtonSlot {
     // 0x002D4404: his slot number `i`. Of a number that is none of the three, +0x05 is left as it is.
     void setUp(Player* owner, int8_t i);
+    // 0x002D4460: the item asked for (+0x06) put here, when it is one this button may have and none of the others has it.
+    void take();
 
     Player* player = nullptr;   // +0x00
     int8_t number = -1;         // +0x04
     int8_t m05 = -1;            // +0x05: the item's number
-    uint8_t m06 = 0xFE;         // +0x06
+    uint8_t m06 = 0xFE;         // +0x06: the item asked for; -1 for none, -2 when nothing is asked
     uint8_t m07 = 0;            // +0x07: usable this frame
-    uint8_t m08 = 0;            // +0x08
+    uint8_t m08 = 0;            // +0x08: either set, it is taken though another button has it
     uint8_t m09 = 0;            // +0x09
 };
 
@@ -360,7 +366,7 @@ public:
     static Actor* make(const Placement& record);
 
     void startEffects() override;   // 0x001DBEE4: his effects and sounds, on his model
-    void calc() override;                                 // 0x001DE420, not ported
+    void calc() override;         // 0x001DE420: his frame (player_frame.cpp; docs/link.md, "Link's own frame")
     void goAway(int32_t how, uint32_t number) override;   // 0x001DB544, not ported
     void told(Object0070B728Part44* event) override;      // 0x001DD334, not ported
     void slot44(int32_t a, int32_t b) override;           // 0x001DC804, not ported
@@ -373,6 +379,14 @@ public:
     int8_t slotWith(int8_t item) const;
     // 0x0052E5E4: whether one of the three has it.
     static bool hasItem(const Player* player, int32_t item);
+    // 0x001DDAF0: the first of them that has it, or null.
+    ButtonSlot* slotOf(int32_t item);
+
+    // 0x001DCE44: his machine asked to take him into the wall before him, or out of the one he is in; `empty`: the gauge puts him
+    // out. Whether it was asked.
+    bool askWall(bool empty, int32_t anyway);
+    // 0x0052E620: whether there is a wall he may go into; with `anyway` his standing and the room before the wall aren't asked about.
+    bool wallAhead(int32_t anyway);
 
     // What is shown of him (link_shown.cpp; docs/link.md, "What is shown of him").
     // 0x001DC9C8, at every step and as he is put at his door: what he wears, his pose and his things' own steps, then what is drawn.
@@ -399,7 +413,7 @@ public:
     StateMachine* m614 = nullptr;        // +0x614
     PlayerPart618* m618 = nullptr;       // +0x618: kind 14's stairs keep its +0x30 at least 1
     SlitImage* m61C = nullptr;           // +0x61C
-    uint32_t m620 = 0;                   // +0x620: an actor's number (what it is in play is not traced)
+    uint32_t m620 = 0;                   // +0x620: the number of the actor he holds (Actor007260D0), 0 for none
     uint32_t m624 = 0;                   // +0x624: another's (the Sand Rod's sand)
     uint32_t m628 = 0;                   // +0x628: the Ice Rod's shot's number
     uint32_t m62C = 0;                   // +0x62C: the boomerang's number
@@ -411,11 +425,11 @@ public:
     float m6CC = FLT_MAX;                // +0x6CC
     float m6D0 = 1.0f;                   // +0x6D0
     uint32_t m6D4 = 0;                   // +0x6D4
-    uint32_t m6DC = 0;                   // +0x6DC
+    EffectPlayed run;                    // +0x6DC: the effect "Run" at his feet
     PlayerRail m6E4;                     // +0x6E4
-    float m70C[3] = {0.0f, 0.0f, 0.0f};  // +0x70C
-    float m718 = 0.07f;                  // +0x718
-    uint32_t m71C = 0;                   // +0x71C: the angle he looked at as he was made
+    float m70C[3] = {0.0f, 0.0f, 0.0f};  // +0x70C: with +0x6BF, where he looks
+    float m718 = 0.07f;                  // +0x718: how hard his head is then pulled round
+    uint32_t m71C = 0;                   // +0x71C: his way as the frame began
     float m720 = -9999.0f;               // +0x720
     float m724 = 0.0f;                   // +0x724
 
@@ -424,12 +438,22 @@ public:
 
 private:
     void makeSlots();
+    void look();        // 0x001DD1D8: his head turned to where he looks, or let go
+    void runEffect();   // 0x001DCF58: "Run" started once he is on the ground, let go of when he isn't
 };
 
-// What the making of Link and his taking out call that is not ported: each stops at its address. The tests put their own answers in their place.
+// What Link's making, his frame and his taking out call that is not ported, or calls what is not (gameHost): what is not ported stops
+// at its address. The tests put their own answers in their place.
 struct PlayerParts {
-    void (*stepMachine)(StateMachine& machine, HitReceiver* hits);   // 0x002927A0 with 1, a frame of his machine: ported, but
-                                                                  // what it calls is not (gameHost)
+    void (*stepMachine)(StateMachine& machine, HitReceiver* hits, uint32_t busy);   // 0x002927A0: a frame of his machine
+    void (*updateCE)(StateMachine& machine);                                        // 0x002904F8
+    int32_t (*stateKind)(StateMachine& machine);                                    // 0x0053F5E0
+    uint8_t (*placeAsked)(StateMachine& machine, float place[3]);                   // 0x0053F758: his action's slot +0x24
+    void (*step)(PlayerPart604& moves, bool state2, bool m20Is8);                   // 0x00342C24
+    void (*show)(Player& player);                                                   // 0x001DC9C8
+    // 0x004D891C: `to` turned back toward `way` until it is no further from it than a way may be
+    void (*holdWay)(float out[3], const float way[3], const float to[3], float a, float b, int32_t c);
+    bool (*blocked)(Player& player, const float place[3], float radius, int32_t one);   // 0x0052E454: something is in the way there
 };
 extern PlayerParts gPlayerParts;
 

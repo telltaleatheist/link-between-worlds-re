@@ -94,6 +94,7 @@
 #include "link_motion_ops.h"
 #include "link_move_ops.h"
 #include "link_shown_ops.h"
+#include "link_frame_ops.h"
 #include "link_made_ops.h"
 #include "link_models_ops.h"
 #include "world_ops.h"
@@ -710,7 +711,7 @@ bool soundEntryOp(const std::string& op, const std::string& word, const std::str
                   std::string& blocks) {
     static const char* const kOps[] = {"ssp30",  "sapos",  "sobj",   "srecw", "sebyte", "sehold", "sebegin",
                                        "sring1", "segive", "setake", "sostart", "sostop", "soget", "soback",
-                                       "sasnd",  "srtake", "srdrop", "srcmd",  "sgmark", "sopause", "sounpause",
+                                       "sasnd",  "sname",  "srtake", "srdrop", "srcmd",  "sgmark", "sopause", "sounpause",
                                        "sostate", "sogone", "socount"};
     if (std::find(std::begin(kOps), std::end(kOps), op) == std::end(kOps))
         return false;
@@ -721,9 +722,11 @@ bool soundEntryOp(const std::string& op, const std::string& word, const std::str
     in >> skip;
     std::vector<uint32_t> w;
     std::string name;
-    if (op == "sasnd") {   // the name is the second word
+    if (op == "sasnd" || op == "sname") {   // the name is the second word, or the first
         unsigned long i = 0, r = 0;
-        in >> std::hex >> i >> name >> r;
+        if (op == "sasnd")
+            in >> std::hex >> i;
+        in >> name >> std::hex >> r;
         w = {uint32_t(i), uint32_t(r)};
     } else {
         unsigned long v = 0;
@@ -815,6 +818,9 @@ bool soundEntryOp(const std::string& op, const std::string& word, const std::str
         const std::string text2 = musicName(name);
         answer = hex(snd::startActorSound(gActors[w[0]].get(), sead::SafeString(text2.c_str()), w[1] ? rec : nullptr)
                          ? 1 : 0);
+    } else if (op == "sname") {   // 0x00587B50 with the name and the record (r 1) or none
+        const std::string text2 = musicName(name);
+        answer = hex(snd::SoundSystem::holdNamed(sys, sead::SafeString(text2.c_str()), w[1] ? rec : nullptr) ? 1 : 0);
     } else if (op == "srtake") {   // 0x0025B6A8 on the first machine's record with pool entry n (none: ffffffff)
         rec->take(entry(w[0]));
     } else if (op == "srdrop") {   // 0x0025B70C on the record
@@ -1882,6 +1888,8 @@ int main() {
             // a kind of place made ready and dropped (tests/objects/world_kind_read.py)
         } else if (objtest::linkMadeOp(text, answer, blocks, heaps)) {
             // Link made (tests/objects/link_made_read.py)
+        } else if (objtest::linkFrameOp(text, answer, blocks, heaps)) {
+            // his own frame (tests/objects/link_frame_read.py)
         } else if (objtest::linkBodyOp(text, answer, blocks, heaps)) {
             // Link's drawn model (tests/objects/link_body_read.py)
         } else if (objtest::linkMotionOp(text, answer, blocks, heaps)) {

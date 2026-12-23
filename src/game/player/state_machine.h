@@ -523,6 +523,14 @@ public:
     int32_t burn();
     // 0x002904F8: sets +0xCE from the state Link is in (called from the Player's calc, 0x001DE420).
     void updateCE();
+    // Whether the state it is in has any of these flags; `at` is where the original reads them.
+    bool stateHas(uint32_t flags, uint32_t at) const;
+    // What Link's frame asks (0x001DE420; player_frame.cpp).
+    bool gaugeStill() const;         // 0x0053F4BC: an event runs, or the state has flag 0x40: his gauge stands still
+    bool gaugePutsOut() const;       // 0x0053F998: flag 0x80: the empty gauge puts him out of the wall
+    bool stateFlag2() const;         // 0x0053F910
+    bool takesItems() const;         // 0x00540048: not in 0x4D to 0x50 and 0x52, where his buttons keep what they have
+    int16_t asked();                 // 0x0053F98C: the state asked for
     // 0x0053FD30 (11 callers)
     bool check53FD30(uint32_t flag);
     // 0x00362834: +0x20 to +0x2C cleared, +0x3C to -1.

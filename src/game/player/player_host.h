@@ -111,7 +111,7 @@ public:
     void call29218C(StateMachine*, int32_t, uint32_t, int32_t, int32_t) override { notPorted(0x0029218C); }
     uint32_t call54C998(PlayerPart5FC*, uint32_t) override { notJoined(0x0054C998); }
     uint32_t inputWord(void*) override { notJoined(0x007124F0); }
-    PlayerItem*item(Player*, int32_t) override { notPorted(0x001DDAF0); }
+    PlayerItem*item(Player*, int32_t) override { notJoined(0x001DDAF0); }
     int32_t call1DD3A0(Player*) override { notPorted(0x001DD3A0); }
     int32_t call52E2B8(Player*) override { notPorted(0x0052E2B8); }
     int32_t call537C14(Player*, int32_t) override { notJoined(0x00537C14); }
@@ -150,10 +150,10 @@ public:
     bool isActorType7260C8(FoundActor*) override { notJoined(0x007260C8); }
     uint32_t actorAction(FoundActor*, uint32_t*) override { notJoined(0x00706E20); }
     int32_t actorCall50(FoundActor*, ActorArg50*) override { notJoined(0x00706E20); }
-    int32_t call52E620(Player*, int32_t) override { notPorted(0x0052E620); }
+    int32_t call52E620(Player*, int32_t) override { notJoined(0x0052E620); }
     int32_t call52E83C(Player*) override { notJoined(0x0052E83C); }
     int32_t call588BF0(FoundActor*, int32_t) override { notJoined(0x00588BF0); }
-    int32_t call1DCE44(Player*, int32_t, int32_t) override { notPorted(0x001DCE44); }
+    int32_t call1DCE44(Player*, int32_t, int32_t) override { notJoined(0x001DCE44); }
     void call4EAF8C(void*, const sead::SafeString&, int32_t) override { notPorted(0x004EAF8C); }
     void call2D56A8(StateAction*, float) override { notPorted(0x002D56A8); }
     int32_t call53EE40(LinkModel::Motion*, float) override { notPorted(0x0053EE40); }
@@ -218,7 +218,7 @@ public:
     int32_t call540304(SoundObject711F50*) override { notJoined(0x00540304); }
     int32_t call58843C(SoundObject711F50*, const Room*) override { notJoined(0x0058843C); }
     void call4EC4FC(SoundObject711F50*, int32_t, int32_t) override { notJoined(0x004EC4FC); }
-    void call587B50(void*, const sead::SafeString&, int32_t) override { notPorted(0x00587B50); }
+    void call587B50(void*, const sead::SafeString&, int32_t) override { notJoined(0x00587B50); }
     void call296098(void*) override { notPorted(0x00296098); }
     void call2964B8(void*, uint32_t) override { notPorted(0x002964B8); }
 };

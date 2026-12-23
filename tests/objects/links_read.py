@@ -70,7 +70,7 @@ FIND_GROUP, BEGIN, STEP_EFFECTS, STEP_SOUNDS, END_EFFECT, END_SET, STOP_SOUND, J
     0x00111008, 0x00110DF0, 0x004A1F20, 0x004A6784, 0x00110848, 0x003F7FA0, 0x004A6DE0, 0x00564A78)
 LOG = 0x0011130C   # nothing without counters
 STOPS = (PLAY_EFFECTS, PLAY_SOUNDS, CLIP_NAME, FIND_GROUP, BEGIN, STEP_EFFECTS, STEP_SOUNDS, END_EFFECT, END_SET, STOP_SOUND, JOINT)
-HAS_ARCHIVE, ITEM_ID = 0x0057F260, 0x0056D3E4
+HAS_ARCHIVE, ITEM_ID, SOUND_INFO, USER_PARAM = 0x0057F260, 0x0056D3E4, 0x00569710, 0x00569884
 MAKE_SOUND_ARG, MAKE_SOUND, CLOSE, RESET, END, START_EFFECT, PLACE_OF, INSERT = (
     0x004A6848, 0x004A72F4, 0x004A19EC, 0x004A1B00, 0x00352A28, 0x004A1B9C, 0x00544010, 0x0010F1DC)
 LISTS = {'m': 0x18, 'o': 0x1C, 'l': 0x20, 'g': 0x14, 'M': 0x34, 'O': 0x38}
@@ -96,11 +96,20 @@ class LinksOps:
         self.things, self.log, self.places, self.names, self.commons, self.answering = {}, [], {}, {}, [], False
         self.real_joint = False   # link_made_read.py's: the model's own answer
         self.sounds, self.archive, self.joint, self.entries, self.counters = {}, None, 0xFFFF, [], False
-        for at in STOPS + (LOG, CODE, SOUND_CODE, HAS_ARCHIVE, ITEM_ID):
+        for at in STOPS + (LOG, CODE, SOUND_CODE, HAS_ARCHIVE, ITEM_ID, SOUND_INFO, USER_PARAM):
             orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, self._reached, None, at, at))
 
     def _reached(self, uc, pc, size, user):
         o = self.orig
+        if pc in (SOUND_INFO, USER_PARAM):   # a player the ring takes some of its sounds from, and nothing against any sound
+            if self.archive is None:
+                return
+            self.log.append('%s%x' % ('pl' if pc == SOUND_INFO else 'up', o.reg(1)))
+            if pc == SOUND_INFO:
+                o.put(o.reg(2) + 4, 0x04000002)
+            uc.reg_write(o.A.UC_ARM_REG_R0, int(pc == SOUND_INFO))
+            uc.reg_write(o.A.UC_ARM_REG_PC, uc.reg_read(o.A.UC_ARM_REG_LR))
+            return
         if pc in (HAS_ARCHIVE, ITEM_ID):
             if self.archive is None or not o.reg(0):
                 return

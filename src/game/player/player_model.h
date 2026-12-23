@@ -80,6 +80,8 @@ public:
     // that leads over to it plays.
     int32_t standing(const player::StateMachine& machine) const;
     void face(uint32_t version);        // 0x0028C8EC
+    // 0x0028C920: he looks at `at`, or no longer does: +0xCA, +0xD0 and +0x11C.
+    void lookAt(bool on, const float at[3], float pull, float keep);
     void show();                        // 0x0028C76C: all of him seen at once
     void glow(bool on);                 // 0x0028C4F8: the light of being invincible, on or off
     void stepGlow();                    // 0x0028C5D0: a step of it

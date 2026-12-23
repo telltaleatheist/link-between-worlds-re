@@ -24,6 +24,10 @@ albw::player::Player* linkMade();
 // All there is of him, as 'lk' compares it; which of the shadows' two lists one is in, and where from the front.
 void linkMadeState(std::string& blocks, std::vector<const sead::Heap*>& heaps);
 std::string shadowPlace(const albw::display::Shadow* shadow);
+// What has been asked of what it answers, which its next comparison tells; and that comparison: `answer`, then all link_made_read.py
+// compares.
+std::string& linkMadeLog();
+void linkMadeAnswered(std::string& answer, std::string& blocks, std::vector<const sead::Heap*>& heaps);
 
 // What Link has past what every actor with a place has, written at `w`, and each part of his.
 void linkImage(BlockImage& img, const BlockImage::Writer& w, const albw::player::Player& player);
