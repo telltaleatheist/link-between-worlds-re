@@ -1,6 +1,6 @@
 """The effects' drawing (docs/effects.md, "The drawing") on the original's side of startup_run.py, after the whole start, with
 sets, emitters and pools of the test's own in the effect system's own slots; effect_draw_ops.h is our side. Every value is
-hexadecimal. The three handlers have no port that draws yet, so both sides answer for them and note each call.
+hexadecimal. The three handlers' draws are tested elsewhere (test_effect_plain.py), so both sides answer for them and note each call.
 
   'fxon'               from now on each handler's step, draw and child draw is answered on both sides: ';S<handler>,<emitter>',
                        ';D<handler>,<emitter>,<held>,<place>' and ';C...', in the order they come; the place is in words from where
@@ -10,7 +10,7 @@ hexadecimal. The three handlers have no port that draws yet, so both sides answe
                        no neighbors, and no emitter in any place
   'fxlink g i...'      group g's list made of these sets
   'fxemit i k e h gen rate kind child'   place k of set i is emitter e (ff: none): its handler (0 none, 1 to 3), its +0x20, its rate's
-                       +0x0C, its data's kind and +0x548
+                       +0x0C, its data's kind and +0x548; no particles
   'fxcount h a b c'    a handler's +0x08, +0x10 and +0x14
   'fxends e...'        the emitters whose step ends them (their handler cleared)
   'fxspent e i'        the step of emitter e leaves set i with none alive
@@ -159,6 +159,7 @@ class EffectDrawOps:
                 put(at + 0x20, x[4])
                 put(at + 0x1C, self._rate(e))
                 put(at + 0xD8, self._data(e))
+                write(at + 0xDC, bytes(8))
                 write(self._rate(e), struct.pack('<4I', 0, 0, 0, x[5]))
                 write(self._data(e), bytes(0x600))
                 put(self._data(e), x[6])

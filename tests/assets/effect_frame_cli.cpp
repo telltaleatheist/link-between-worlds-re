@@ -11,6 +11,9 @@
 //                step (a particle, arg= the number of the 19), color (a particle, arg= which), field (an emitter, arg= the
 //                particle, block= its numbers, n= which of the six), begin (an emitter, arg= the handler, cmds= where its
 //                commands go, n= 0 its particles or 1 their children), write (a particle, n= the writer), end (a handler); field, begin and end log what they answer as "A<it>"
+//                draw (an emitter, arg= the handler, cmds= where, n= bit 0 held, bit 1 the third handler's and not the first's),
+//                simplestep (an emitter: 0x003F4A48), frame (the step of the kind n= says, then its draw); draw and frame log the
+//                draw's answer
 //     object     <kind>@<address>=<offset>:<bytes in hex>/..., kind one of sys, set, own, emi, dat, rate, crv, off, par,
 //                pa, ps, anim, heap, hnd (an emitter's +0xD4 object: its +4 the particle kind it gives), shd, prm, rnd (a
 //                shader, a primitive, the renderer), cmd and raw (words as they are; cmd's are in the answer); the bytes
@@ -398,6 +401,14 @@ template <class V> void visit(V& v, EmitterSlot& e) {
         v.u8(0x290 + i, r.b54[i]);
     }
     v.u8(0x292, r.b56);
+    v.u32(0x234, e.particleFlags);
+    v.u32(0x29C, e.written);
+    v.u8(0x2A8, e.motion);
+    v.u8(0x2A9, e.turn);
+    v.u8(0x2AA, e.scroll);
+    v.u8(0x2AB, e.facesMotion);
+    v.u8(0x2AC, e.fadesAlpha);
+    v.u8(0x2AD, e.scales);
 }
 
 template <class V> void visit(V& v, EmitterData& d) {
@@ -491,12 +502,22 @@ template <class V> void visit(V& v, EmitterData& d) {
     v.f32s(0x304, d.gravity, 3);
     v.f32s(0x32C, d.m32C, 2);
     v.f32(0x334, d.m334);
-    v.u8(0x339, d.patternRandom);
-    v.u8(0x33A, d.patternOnce);
-    v.s16(0x340, d.patternFrames);
-    v.s16(0x342, d.patternCount);
-    for (uint32_t i = 0; i < sizeof d.patternCells; ++i)
-        v.u8(0x344 + i, d.patternCells[i]);
+    for (uint32_t t = 0; t < 2; ++t) {
+        const uint32_t at = t ? 0x3B0 : 0x338;
+        TexturePattern& p = d.patterns[t];
+        v.u8(at + 1, p.random);
+        v.u8(at + 2, p.once);
+        v.s16(at + 8, p.frames);
+        v.s16(at + 0xA, p.count);
+        for (uint32_t i = 0; i < sizeof p.cells; ++i)
+            v.u8(at + 0xC + i, p.cells[i]);
+    }
+    v.u32(0x188, d.particleFlags);
+    v.f32s(0x3EC, d.scroll98, 2);
+    v.f32s(0x404, d.scrollA0, 2);
+    v.f32(0x41C, d.scroll8C);
+    v.f32(0x504, d.stretch);
+    v.f32(0x538, d.spinDrag);
     v.f32s(0x38C, d.scroll2, 2);
     v.f32(0x3A4, d.scroll70);
     for (uint32_t c = 0; c < 2; ++c) {
@@ -572,6 +593,9 @@ template <class V> void visit(V& v, ParticleSlot& p) {
 
 template <class V> void visit(V& v, EmitterHandler& h) {
     v.u32(0x8, h.m08);
+    v.u32(0xC, h.m0C);
+    v.u32(0x10, h.m10);
+    v.u32(0x14, h.m14);
     v.u8(0x18, h.b18);
     v.u8(0x19, h.b19);
     v.u8(0x1A, h.b1A);
@@ -766,6 +790,24 @@ template <class T> std::string marks(uint32_t size) {
 }
 
 }  // namespace
+
+// The two handlers' own steps and draws, on the scene's handler object.
+template <class H> void stepAndDrawAs(EmitterSlot* e, EmitterHandler& scene, bool step, bool held, uint32_t* commands) {
+    H h;
+    static_cast<EmitterHandler&>(h) = scene;
+    if (step)
+        h.step(e);
+    if (e->m20 != -1 || !step)
+        gCalls.push_back("A" + hex(wordsAddress(h.draw(commands, e, held))));
+    scene = h;
+}
+void stepAndDraw(EmitterSlot* e, EmitterHandler& scene, bool simple, bool step, bool held, uint32_t cmds) {
+    uint32_t* const commands = reinterpret_cast<uint32_t*>(wordsAt(cmds));
+    if (simple)
+        stepAndDrawAs<Callback24C>(e, scene, step, held, commands);
+    else
+        stepAndDrawAs<Callback24A>(e, scene, step, held, commands);
+}
 
 int main() {
     std::string why;
@@ -965,6 +1007,11 @@ int main() {
                 gCalls.push_back("A" + hex(uint32_t(beginParticles(static_cast<EmitterHandler*>(gScene.at(arg).host),
                                                                    reinterpret_cast<uint32_t*>(wordsAt(cmds)),
                                                                    static_cast<EmitterSlot*>(t), int32_t(number)))));
+            else if (fn == "simplestep")
+                updateSimpleEmitter(gLastSystem, static_cast<EmitterSlot*>(t));
+            else if (fn == "draw" || fn == "frame")
+                stepAndDraw(static_cast<EmitterSlot*>(t), *static_cast<EmitterHandler*>(gScene.at(arg).host), number & 2, fn == "frame",
+                            number & 1, cmds);
             else if (fn == "write")
                 gParticleWriters[number](static_cast<ParticleSlot*>(t));
             else if (fn == "end")

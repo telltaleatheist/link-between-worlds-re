@@ -234,6 +234,7 @@ bool op(const std::string& op, const std::vector<std::string>& words, X x, std::
             to.m20 = int32_t(x(4));
             to.rate = &gRates[e];
             to.data = &gData[e];
+            to.headA = to.headB = nullptr;
         }
     } else if (op == "fxcount") {
         EmitterHandler& to = *handler(x(0));

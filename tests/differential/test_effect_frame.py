@@ -137,6 +137,7 @@ class Scene:
         self.erand = None    # the effect random's four words
         self.guard = 1       # the word of the guard of the static zeros at 0x007270E4
         self.entry = None    # (address, arguments) of a function run() has no name for
+        self.then = None     # and of one called after each call of it, unless that stopped the emitter
         self.answers = False # whether its answer is compared
         self.words = []      # and what ours is told of it, on the line
         self.draw = None     # the 14 words at 0x00716238, answered after the call
@@ -354,17 +355,21 @@ class Original:
                 if n and self.u32(target + 0x20) == 0xFFFFFFFF:
                     break
                 r = o.call(addr, scene.entry[1] if scene.entry else args[fn]())
+                if scene.then:
+                    if self.u32(target + 0x20) == 0xFFFFFFFF:
+                        break
+                    r = o.call(*scene.then)
                 if fn in ('take', 'shape'):
                     self.calls.append('P%x' % r[0])
                 elif scene.answers:
                     self.calls.append('A%x' % r[0])
         finally:
             self.watch.stop()
-        if scene.erand is not None:
-            self.calls.append('R%x,%x,%x,%x' % struct.unpack('<4I', o.read(EFFECT_RANDOM, 16)))
         if scene.draw is not None:
             d = struct.unpack('<14I', o.read(DRAW, 56))
             self.calls.append('D' + ','.join('%x' % d[i] for i in (0, 1, 2, 3, 4, 5, 6, 12, 13)))
+        if scene.erand is not None:
+            self.calls.append('R%x,%x,%x,%x' % struct.unpack('<4I', o.read(EFFECT_RANDOM, 16)))
         lay = layout()
         pieces, modeled = [], set()
         for at, (kind, b) in sorted(scene.objs.items()):
@@ -433,7 +438,7 @@ class Coverage:
 def run_cases(c, name, cases, cover_starts, waive, tables=None, stand_ins=True):
     """cases: [(scene, fn, target, times)]. Both sides run each; every difference is a failed check. tables: the two
     tables of random vectors (bytes), for both sides. stand_ins: the shapes stand in on both sides; off, both run the
-    game's own."""
+    game's own. The original's answers are returned."""
     orig = Original(cover_starts, stand_ins)
     if tables:
         orig.tables(*tables)
@@ -466,6 +471,7 @@ def run_cases(c, name, cases, cover_starts, waive, tables=None, stand_ins=True):
                         % (what, ', '.join(where(cases[i][0], a) for a in stray[:6])))
                 block_compare.compare(c, what, pieces, g_pieces)
     c.check(not bad, '%s: %d of %d cases differ' % (name, bad, len(cases)))
+    return theirs
 
 
 def where(scene, a):

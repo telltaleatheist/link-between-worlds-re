@@ -116,6 +116,15 @@ struct ColorRow {
     uint32_t m0C;
 };
 
+// A row of cells a texture plays through; its cells across and their size are beside it in the data.
+struct TexturePattern {
+    uint8_t random;        // +0x1: each particle starts it at a place of its own
+    uint8_t once;          // +0x2: it plays once and stays at its last cell
+    int16_t frames;        // +0x8: the frames each cell stays (0: the whole row takes the particle's life)
+    int16_t count;         // +0xA: its length
+    uint8_t cells[0x24];   // +0xC
+};
+
 // What an emitter's resource gives it (E+0xD8): only the members the per-frame work and the particles' start read. It
 // lives in the effect resource's memory.
 struct EmitterData {
@@ -133,6 +142,9 @@ struct EmitterData {
     uint8_t cap;                 // +0x182: the sphere is a cap of +0x270 round the axis +0x274, its turns drawn whole;
                                  // shapes 5 and 6 keep only the points in such a cap
     uint8_t flips[3];            // +0x184: each turns a particle's angle and spin about one axis round half the time
+    uint32_t particleFlags;      // +0x188: what its particles do over their life. The bits read here: 0x40 change size, 0x80 fade, 0x100 and
+                                 // 0x200 change the first and second color, 0x400 and 0x800 scroll the first and second texture,
+                                 // 0x2000 and 0x4000 play their patterns, 0x10000 have a second texture
     float scale[3];              // +0x208
     float angles[3];             // +0x214: in radians
     float translation[3];        // +0x220
@@ -169,13 +181,9 @@ struct EmitterData {
     int32_t childKind;           // +0x328: 5 gives each particle an emitter set of its own (0x003F80EC)
     float m32C[2];               // +0x32C: constants of the particles' shader
     float m334;                  // +0x334: another
-    uint8_t patternRandom;       // +0x339: each particle starts the texture's pattern at a place of its own
-    uint8_t patternOnce;         // +0x33A: the pattern plays once and stays at its last cell
     uint8_t cellsAcross;         // +0x33B: the texture's cells in a row
     uint8_t cellCount;           // +0x33D: cells to choose among at random (1 or less: the first)
-    int16_t patternFrames;       // +0x340: the frames each cell of the pattern stays (0: the pattern takes the particle's life)
-    int16_t patternCount;        // +0x342: its length
-    uint8_t patternCells[0x24];  // +0x344: its cells
+    TexturePattern patterns[2];  // +0x338 and, for the second texture, +0x3B0
     float cellSize[2];           // +0x368
     uint32_t cellOffset[2];      // +0x374: the cell the simple particles (0x003E8730) take, as its bits; as floats, what the
                                  // texture scrolls by each frame
@@ -187,8 +195,11 @@ struct EmitterData {
     uint8_t cellsAcross2;        // +0x3B3: the second texture's, as +0x33B
     uint8_t cellCount2;          // +0x3B5
     float cellSize2[2];          // +0x3E0
+    float scroll98[2];           // +0x3EC: added to the particle's +0x98 each frame
     DrawnPair m3F4;              // +0x3F4
+    float scrollA0[2];           // +0x404: to its +0xA0
     DrawnPair m40C;              // +0x40C
+    float scroll8C;              // +0x41C: to its +0x8C
     float m420[2];               // +0x420: a base and a range
     int32_t colorChoice[2];      // +0x428: 1 picks each particle's row of the two colors below at random
     ColorRow colors[2][3];       // +0x430 and +0x460
@@ -207,10 +218,12 @@ struct EmitterData {
     float scaleStart[2];         // +0x4EC
     float scaleIn[2];            // +0x4F4: the scale gained by the end of the scale in
     float scaleOut[2];           // +0x4FC: the scale lost from the scale out
+    float stretch;               // +0x504: above 0, a plain particle is taller by this share of its speed
     float angle[3];              // +0x508: added to the set's +0x264
     float spin[3];               // +0x514: the angles' random part
     float angularVelocity[3];    // +0x520
     float angularRandom[3];      // +0x52C
+    float spinDrag;              // +0x538: times the angular velocity, each frame
     float fadeStep;              // +0x53C
     uint32_t childFlags;         // +0x548: bit 0, the child particles are drawn; bit 15, in the colors they were started with
     float childColor[3];         // +0x63C: their color without that bit
@@ -234,6 +247,7 @@ struct EmitterHandler {
     virtual uint32_t* drawChildren(uint32_t* commands, EmitterSlot* emitter, bool held) = 0;
 
     uint32_t m08 = 0, m10 = 0, m14 = 0;   // +0x08, +0x10, +0x14: what a draw adds to the system's +0x4E0, +0x46C and +0x480
+    uint32_t m0C = 0;                     // +0x0C: cleared with them, not read by what is ported
     // How it draws its emitter, as 0x003F0080 left it (it takes the object from +4 on):
     uint8_t b18 = 0;                      // +0x18: nothing is written
     uint8_t b19 = 0;                      // +0x19: the emitter's record's b56
@@ -246,7 +260,7 @@ struct EmitterHandler {
 struct Callback24A : EmitterHandler {
     void step(EmitterSlot* emitter) override;                                              // 0x003F77B4
     int32_t particleKind() override { return 0; }                                          // 0x005648CC
-    uint32_t* draw(uint32_t* commands, EmitterSlot* emitter, bool held) override;          // 0x003F43DC, not ported
+    uint32_t* draw(uint32_t* commands, EmitterSlot* emitter, bool held) override;          // 0x003F43DC (effect_plain.cpp)
     uint32_t* drawChildren(uint32_t* commands, EmitterSlot*, bool) override { return commands; }   // 0x003EB73C
 };
 // vtable 0x006EFE34 (+0x498)
@@ -258,9 +272,9 @@ struct Callback24B : EmitterHandler {
 };
 // vtable 0x006EFE0C (+0x49C)
 struct Callback24C : EmitterHandler {
-    void step(EmitterSlot* emitter) override;                                              // 0x003F4A48, not ported
+    void step(EmitterSlot* emitter) override;                                              // 0x003F4A48
     int32_t particleKind() override { return 3; }                                          // 0x005648D4
-    uint32_t* draw(uint32_t* commands, EmitterSlot* emitter, bool held) override;          // 0x003F4D34, not ported
+    uint32_t* draw(uint32_t* commands, EmitterSlot* emitter, bool held) override;          // 0x003F4D34 (effect_plain.cpp)
     uint32_t* drawChildren(uint32_t* commands, EmitterSlot*, bool) override { return commands; }   // 0x003EB73C
 };
 
@@ -304,7 +318,7 @@ struct ParticleSlot {
     float startVelocity[3];        // +0x014
     float velocity[3];             // +0x020
     float worldPosition[3];        // +0x02C
-    float offset[3];               // +0x038: written with its vertices when the record's b52 is set
+    float offset[3];               // +0x038: the way it goes, in the world; written when the record's b52 is set
     float angle[3];                // +0x044
     float angularVelocity[3];      // +0x050
     float alpha;                   // +0x05C
@@ -375,9 +389,14 @@ struct EmitterSlot {
     float local[12];               // +0x1CC: angles and translation
     float localScaled[12];         // +0x1FC: scale, angles and translation
     float emitted;                 // +0x22C: the emissions owed, a part of one carried to the next frame
+    uint32_t particleFlags;        // +0x234: its data's +0x188
     Record60 record;               // +0x23C
+    uint32_t written;              // +0x29C: the particles its last draw aged or wrote
     // How its particles move, turn and scroll (effect_motion.h): chosen by 0x00113F2C, when it is made, from what its data has.
     uint8_t motion, turn, scroll;  // +0x2A8
+    uint8_t facesMotion;           // +0x2AB: the way its particles go is worked out, for their drawing
+    uint8_t fadesAlpha;            // +0x2AC: their alpha changes over their life
+    uint8_t scales;                // +0x2AD: and their size
 };
 
 // The set a particle starts for itself (0x003F80EC; 0x5880 bytes). Members without an initializer are left as the heap's memory

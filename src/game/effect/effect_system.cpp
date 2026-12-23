@@ -229,10 +229,8 @@ void EffectSystem::clear() {
 
 void Callback24A::step(EmitterSlot* emitter) { updateEmitter(gLastSystem, emitter); }
 void Callback24B::step(EmitterSlot* emitter) { updateEmitter(gLastSystem, emitter); }
-void Callback24C::step(EmitterSlot*) { notPorted(0x003F4A48); }
-uint32_t* Callback24A::draw(uint32_t*, EmitterSlot*, bool) { notPorted(0x003F43DC); }
+void Callback24C::step(EmitterSlot* emitter) { updateSimpleEmitter(gLastSystem, emitter); }
 uint32_t* Callback24B::draw(uint32_t*, EmitterSlot*, bool) { notPorted(0x003F5498); }
-uint32_t* Callback24C::draw(uint32_t*, EmitterSlot*, bool) { notPorted(0x003F4D34); }
 uint32_t* Callback24B::drawChildren(uint32_t*, EmitterSlot*, bool) { notPorted(0x003F5734); }
 
 // 0x003F8250

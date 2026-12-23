@@ -11,6 +11,7 @@
 #include "game/common/not_ported.h"
 #include "game/crt/float_to_s64.h"
 #include "game/effect/effect_tables.h"
+#include "game/engine/camera_math.h"
 #include "game/engine/mtx_math.h"
 
 namespace albw {
@@ -131,6 +132,51 @@ void keepPosition(EmitterSlot* e) {
     e->lastPosition[2] = e->world[11];
 }
 
+
+// One emission for each offset of the emitter's set, the particles it made moved by it, or one alone without any. The addresses: the
+// call for an offset, the move, the call alone.
+void emitAtOffsets(EmitterSlot* e, uint32_t atOffset, uint32_t atMove, uint32_t atAlone) {
+    const Slot288* const set = e->set;
+    const int32_t shape = e->data->shape;
+    if (set->offsetCount <= 0) {
+        emit(atAlone, shape, e);
+        return;
+    }
+    for (int32_t i = 0; i < set->offsetCount; ++i) {
+        ParticleSlot* const before = e->headA;
+        emit(atOffset, shape, e);
+        for (ParticleSlot* p = e->headA; p != before; p = p->next) {
+            if (!p)
+                originalFaults(atMove, "the new particles' list ends before the old head: read through null");
+            const float* off = set->offsets[i];
+            p->position[0] = off[0] + p->position[0];
+            p->position[1] = off[1] + p->position[1];
+            p->position[2] = off[2] + p->position[2];
+        }
+    }
+}
+
+// The next wait: base plus the high word of the old seed (unsigned) times the range (signed).
+void nextWait(EmitterSlot* e) {
+    const int32_t range = e->data->waitRange;
+    const uint32_t seed = drawSeed(e);
+    uint32_t high = uint32_t((uint64_t(seed) * uint32_t(range)) >> 32);
+    if (range < 0)
+        high -= seed;
+    e->wait = albw_s32_from_u32(high + uint32_t(e->data->waitBase));
+}
+
+// Whether an emitter with `every` frames between emissions is to emit in this one: at once with none, or when the counter is there.
+bool waited(EmitterSlot* e, int32_t every) {
+    if (every == 0)
+        return true;
+    if (every <= e->emitCounter) {
+        e->emitCounter = 0;
+        return true;
+    }
+    e->emitCounter = albw_s32_add(e->emitCounter, 1);
+    return !(e->flags & 8);
+}
 
 // A draw as a number in [-1, 1) times a range.
 float jitterOf(uint32_t drawn, float range) {
@@ -370,45 +416,60 @@ void updateEmitter(EffectSystem* system, EmitterSlot* e) {
                 emitOverDistance(system, d, e);
             } else {
                 const int32_t every = albw_f32_to_s32(float(e->wait) * e->rate->rate);
-                bool now = true;
-                if (every != 0) {
-                    if (every <= e->emitCounter) {
-                        e->emitCounter = 0;
-                    } else {
-                        e->emitCounter = albw_s32_add(e->emitCounter, 1);
-                        now = !(e->flags & 8);
-                    }
-                }
-                if (now) {
-                    if (set->offsetCount > 0) {
-                        for (int32_t i = 0; i < set->offsetCount; ++i) {
-                            ParticleSlot* const before = e->headA;
-                            emit(0x003F7990, d->shape, e);
-                            for (ParticleSlot* p = e->headA; p != before; p = p->next) {
-                                if (!p)
-                                    originalFaults(0x003F79B4, "the new particles' list ends before the old head: "
-                                                               "read through null");
-                                const float* off = set->offsets[i];
-                                p->position[0] = off[0] + p->position[0];
-                                p->position[1] = off[1] + p->position[1];
-                                p->position[2] = off[2] + p->position[2];
-                            }
-                        }
-                    } else {
-                        emit(0x003F7A20, d->shape, e);
-                    }
+                if (waited(e, every)) {
+                    emitAtOffsets(e, 0x003F7990, 0x003F79B4, 0x003F7A20);
                     if (e->data->jitters) {
                         jitterEmitter(e);
                         worldMatrices(e);
                     }
                 }
-                // The next wait: base plus the high word of the old seed (unsigned) times the range (signed).
-                const uint32_t seed = drawSeed(e);
-                const uint32_t range = uint32_t(d->waitRange);
-                uint32_t high = uint32_t((uint64_t(seed) * range) >> 32);
-                if (d->waitRange < 0)
-                    high -= seed;
-                e->wait = albw_s32_from_u32(high + uint32_t(d->waitBase));
+                nextWait(e);
+            }
+        }
+    } else if (!e->headA && !e->headB) {
+        killEmitter(gLastSystem, e);
+        return;
+    }
+    e->flags |= 0x10;
+    keepPosition(e);
+    e->frame = albw_s32_add(e->frame, 1);
+}
+
+// 0x003F4A48
+void updateSimpleEmitter(EffectSystem* system, EmitterSlot* e) {
+    Slot288* const set = e->set;
+    const EmitterData* const d = e->data;
+    bool emitting = true;
+    if (set->fades) {
+        e->fade = e->fade - d->fadeStep;
+        emitting = d->keepsEmitting == 0;
+        if (albw_fcmp_ls(e->fade, 0.0f)) {
+            killEmitter(gLastSystem, e);
+            return;
+        }
+    } else {
+        e->fade = e->fade + d->fadeStep;
+        if (int32_t(albw_f32_bits(e->fade)) > 0x3F800000)   // as in updateEmitter
+            e->fade = 1.0f;
+    }
+    worldMatrices(e);
+    const int32_t at = albw_s32_sub(e->frame, set->startFrame);
+    if (d->emitEnd > at && emitting) {
+        if (d->emitStart <= at) {
+            if (d->byDistance) {
+                emitOverDistance(system, d, e);
+            } else {
+                // The rate is cut to a whole number before it is multiplied: under 1 it is none, and every frame emits.
+                if (waited(e, albw_s32_mul(e->wait, albw_f32_to_s32(e->rate->rate)))) {
+                    emitAtOffsets(e, 0x003F4BC0, 0x003F4BE4, 0x003F4C50);
+                    if (e->data->jitters) {
+                        jitterEmitter(e);
+                        // Not made again from the new jitter: until the next frame the emitter is where its set is.
+                        mtx34_copy(e->world, e->set->matrix);
+                        mtx34_copy(e->worldScaled, e->set->matrixScaled);
+                    }
+                }
+                nextWait(e);
             }
         }
     } else if (!e->headA && !e->headB) {

@@ -72,6 +72,9 @@ void emitOverDistance(EffectSystem* system, const EmitterData* data, EmitterSlot
 // faded-out emitter, or one past its range with no particles left, is stopped (0x003F7B0C, on the system at
 // 0x00716288).
 void updateEmitter(EffectSystem* system, EmitterSlot* emitter);
+// 0x003F4A48: the same for the emitters of simple particles (data flag 0x400000): no curves, an emitter that can't fade out dies only
+// at a fade of 0, and new jitter puts the emitter where its set is until the next frame.
+void updateSimpleEmitter(EffectSystem* system, EmitterSlot* emitter);
 
 }  // namespace effect
 }  // namespace albw

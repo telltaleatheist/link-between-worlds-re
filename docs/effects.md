@@ -268,14 +268,14 @@ unless their fourth argument (the set is held) says not to. So:
 | `0x006EFE34` | `0x003F5494` (jumps to `0x003F77B4`) | 1 | `0x003F5498` | `0x003F5734` |
 | `0x006EFE0C` | `0x003F4A48` | 3 | `0x003F4D34` | `0x003EB73C` (none) |
 
-What is left to port stops by its address at `0x003F43DC`, `0x003F5498`, `0x003F5734`, `0x003F4A48` and `0x003F4D34`. The whole of what `0x002E39E8`
+The first and the third are ported ("The plain particles"). The second's two draws stop by their address, `0x003F5498` and `0x003F5734`. The whole of what `0x002E39E8`
 reaches, measured with its virtual calls and tables of functions, in the parts it is ported in:
 
 | Part | What | Functions | Bytes |
 |---|---|---|---|
 | 1, ported | the draw, a set, the lists | `0x002E39E8`, `0x003F8250`, `0x003F8470`, `0x00689C8C`, `0x003EF0F8`, `0x003CBA0C`, `0x0012E7EC`, `0x0051E92C` | 2,580 |
 | 2, ported | what the others share: the state and textures, the vertex writers, the motion, the fields | `0x003F0080`, `0x003EF244`, `0x005647D4`, `0x003F6E84`, `0x003F8518`, `0x002E361C`; the 16 writers at `0x007161F4` (`0x003EF2FC`, `0x003F11B8`, `0x003F1638`, `0x003F1A80`, `0x003F165C`, `0x003F21C4`, `0x003F3158`, `0x003F34C8`, `0x003F6A10`, `0x003F1204`, `0x003F1A5C`, `0x003F218C`, `0x003F6E04`, `0x003F21F8`, `0x003F317C`, `0x003F3500`) with `0x003F6A20`, `0x003F6A8C`, `0x003F6E1C`; the motion tables at `0x00725730` (`0x003EE4AC`, `0x003EF028`, `0x003EE644`, `0x003EE678`, `0x003EE6B0`, `0x003EE6E4`, `0x003EE728`, `0x003EE790`), `0x00725750` (`0x003EE348`, `0x003EE36C`, `0x003EE34C`, `0x003EE35C`, `0x003EE5C4`, `0x003EE604`, `0x003EE5A4`) and `0x0072576C` (`0x003EE450`, `0x003EE3A0`, `0x003EE454`, `0x003EE4B0`) with `0x003EF02C`, `0x003F6740`; the fields `0x003EBD0C`, `0x003ECC68`, `0x003EC100`, `0x003EB564`, `0x003EBB60`, `0x003EBDB4` | 8,068 |
-| 3 | the first and third handlers | `0x003F43DC` (`0x003ED794`, `0x003EF924`, `0x003F13CC`), `0x003F4A48` and `0x003F4D34` (`0x003EDB8C`, `0x003F06D8`, `0x003F167C`), `0x003F41F8`, `0x003F6B40` | 7,620 |
+| 3, ported | the first and third handlers | `0x003F43DC` (`0x003ED794`, `0x003EF924`, `0x003F13CC`), `0x003F4A48` and `0x003F4D34` (`0x003EDB8C`, `0x003F06D8`, `0x003F167C`), `0x003F41F8`, `0x003F6B40` | 7,620 |
 | 4 | child particles | `0x003F5734` (`0x003ED284`, `0x003EF31C`, `0x003F1234`), `0x003F4E98`, `0x003F58E8` | 7,764 |
 | 5 | the second handler | `0x003F5498` (`0x003EDE3C`, `0x003F0A54`, `0x003F17EC`, `0x003EAA08`, `0x003F5494`) | 4,608 |
 | 6 | trails | `0x003F1AB8` (`0x003F2234`, `0x003F2E98`), `0x003F23C4` (`0x003F31AC`) | 6,420 |
@@ -283,14 +283,14 @@ reaches, measured with its virtual calls and tables of functions, in the parts i
 Not counted: `0x003F4680`, `0x003F4E30`, `0x003F62DC` and `0x003F6638` (1,436 bytes), the handlers' slots +0x18 and +0x1C, whose callers were not looked for.
 `0x003F5494` is ported with part 1.
 
-**The test.** `startup_effect_draw` runs the drawing after the whole start on made-up sets, emitters and pools. Since what draws the particles is
-not ported, each handler is answered on both sides. What each was called with is compared in the order of the calls: the slot, whose handler, the
+**The test.** `startup_effect_draw` runs the drawing after the whole start on made-up sets, emitters and pools. What draws the
+particles has tests of its own, so here each handler is answered on both sides. What each was called with is compared in the order of the calls: the slot, whose handler, the
 emitter, whether held, and where its commands go; then every command, record, counter, list end and link, the pools' order and the flags.
 
 ### What every kind of particle shares
 
 `src/game/effect/effect_particles.h` (the draw) and `effect_motion.h` (the motion). A handler's draw is: begin (`0x003F0080`), then for each
-particle its 0x7C bytes and a writer, its age, fields and steps, then end (`0x003EF244`). The handlers themselves are parts 3 to 6.
+particle its 0x7C bytes and a writer, its age, fields and steps, then end (`0x003EF244`). The handlers themselves are parts 3 (below) to 6.
 
 **The draw's state** (`0x00716238`, `gParticleDraw`): where the next command goes (+0x00), the quads written and not yet drawn (+0x04), the
 particles drawn (+0x08), 7 or 10 by the matrix (+0x0C), which of the particle's two colors goes in the constants and which in the commands
@@ -358,7 +358,8 @@ starts at a cell of its own. The runtime's divide answers 0 for a divide by 0, a
 hundredths of the period, and the period is the life over the repeats. With +0x4B0 set each particle starts somewhere else in it.
 
 **The fields** (`gParticleFields`) push the particles further. The bits of the data's halfword +0x54C say which, and their numbers follow
-each other from the data's halfword +0x556 on; each answers where the next one's numbers start. Each handler loops over them in its own code.
+each other from the data's halfword +0x556 on; each answers where the next one's numbers start. The second handler loops over them in its own code; the
+plain particles have none.
 
 | Bit | Function | What it does | Numbers | Emitters |
 |---|---|---|---|---|
@@ -379,6 +380,70 @@ other edge, and brings it back to the world. Three emitters ask for it, one each
 `effect_fields` the six fields and `effect_draw_state` begin, the 16 writers and end, on made-up emitters; `effect_player_emitters` the steps,
 fields and begin of every emitter in the player's own effect file, read from their dump, with what the original's set-up picks for it. The wrap
 is in `startup_effect_draw`.
+
+### The plain particles
+
+`src/game/effect/effect_plain.cpp`: one flat quad a particle, no fields, no trail, no children. Two of the handlers draw them. An emitter with the
+data's flag 0x400000 gets the third handler (*simple* below, 274 of the game's 2,325 emitters); without it, the data's kind chooses the first (kind
+0, 1,709) or the second (kind 1, 342). The title plays one plain emitter: the sets 604 (`cju_TriForceLight`, the second handler's) and 563
+(`cju_PL_TriForce`, the first's) start in calc 730 and are each drawn 180 times. Left alone until it starts the game, it plays no other set.
+
+**A draw** (`0x003F43DC`, `0x003F4D34`) begins, takes the first list in order and ends. A particle whose age has reached its life is let go, and
+so is any set it started. Any other is moved a frame. It is also written when begin gave a writer. A held set's are only written, or left alone when
+there is no writer. The particles moved or written are counted at the emitter's +0x29C. `0x003F43DC` first clears its handler's counts
+(`0x003F11EC`); `0x003F4D34` doesn't, so its count goes on from the last emitter's.
+
+**A particle has two pieces of code that move it**: one for when it is written, another for when it isn't. They are not the same:
+
+| | First handler, written (`0x003EF924`) | not written (`0x003ED794`) | Simple, written (`0x003F06D8`) | not written (`0x003EDB8C`) |
+|---|---|---|---|---|
+| Gravity, drag | always both, in that order | the emitter's motion step | always both | always both |
+| Turn | three angles | the emitter's turn step | the third angle | the third angle |
+| Spin times +0x538 | yes | yes | no | yes |
+| Color over the life | the one in the constants, at its age | the turn step's, at its age less one | none | none |
+| Texture's pattern, scroll | yes; an offset past 1000 comes back by 1000 | the texture step; no limit | none | none |
+| Second texture's (data's +0x3B0, +0x3EC) | the same | the same, no limit | none | none |
+| Follows its emitter (+0xC8 of 2) | before it is placed | the motion step, after | no | no |
+| Place in the world (+0x2C) | not kept | kept | not kept | kept |
+
+All four add the velocity to the place first. Where the emitter's +0x2AC and +0x2AD are set they change the alpha and the size over the life: a step
+each frame up to one age, another after a second age. A held set's particles are written by `0x003F13CC` and `0x003F167C`, which write the same
+block from the particle as it is.
+
+**The way it goes.** With the emitter's +0x2AB set (281 of the first handler's emitters), the last velocity that wasn't about 0 is kept (+0x14) and
+turned into the world's directions (+0x38), and begin's writer puts it in the block.
+
+**Stretch.** With the data's +0x504 above 0 (25 emitters: bombs, breaking shields, a boss's end) a plain particle's height grows by that share of its
+speed, which is the length of its velocity plus the length of the one kept at +0x14.
+
+**The block**, 0x7C bytes, which the writer finishes. Three or two numbers in a row are written last one first:
+
+| At | What |
+|---|---|
+| +0x00 | where the shader puts this quad of the eight: ten registers each, from 1 |
+| +0x04, +0x0C | the headers of the two runs of registers |
+| +0x08 | the alpha, times the particle's +0xA8 (simple: the alpha) |
+| +0x10 | the color that goes in the constants |
+| +0x1C, +0x20 | the second and first texture's angle |
+| +0x24 | the height and width: the particle's, times the set's +0x218 pair and the particle's +0xAC (simple: without +0xAC) |
+| +0x2C, +0x34 | the first texture's scale and offset |
+| +0x3C, +0x44 | the second's (simple: left as they were) |
+| +0x50 | the place in the world, then 0 |
+| +0x60 | the way it goes, with +0x2AB set |
+| +0x70 | the three angles |
+
+What is not written stays as the memory was: +0x4C, and +0x60 and +0x6C where neither this nor the writer sets them.
+
+**The third handler's step** (`0x003F4A48`, `updateSimpleEmitter`) is the update above with less in it: no curves, no last position kept on its
+first frame, and a fading emitter ends only at a fade of 0 or less. Two things differ:
+
+- The rate is cut to a whole number *before* it is multiplied by the wait. Below 1 it is 0, and every frame emits.
+- After new jitter the emitter's two matrices are not made again: they become copies of its set's. For the rest of that frame, its drawing
+  included, it is exactly where its set is. The next frame starts from the jitter. Two emitters have both, in `cju_DegTail_DeadBombEnd`.
+
+**The tests** (`tests/differential/test_effect_plain.py`): `effect_plain_draw` runs both draws on made-up emitters, held and not, written and not,
+and reaches every branch of the ten functions; `effect_simple_step` the step, up to six frames running; `effect_plain_player` two to twenty-five
+frames of step and draw with the game's own shapes on all 1,983 plain emitters in the player's effect file, each set up by the original's own code.
 
 ## A particle's start
 
@@ -634,9 +699,11 @@ All are FIX (A) in `docs/fixes.md`:
   three of the fields. A texture pattern past its 36 cells, a step past the tables, a color past the two or a writer past the 16: the original
   goes on into what follows; ours stops. So it does at a rate, shader, renderer, list, random vectors or place for commands that isn't there,
   and an emitter begun with no particles: the original faults.
+- In the plain particles' draws, a particle with no numbers for its alpha or size where its emitter asks for them, or no place for its commands: the
+  original faults; ours stops.
 
 ## Not ported here
 
 - What sends a GPU block's records (0x0060226C and the GSP request queue under it) and the cache flush: there is no
   GSP on a PC, and the renderer is handed the bytes and the records instead (docs/fixes.md).
-- What draws the particles ("The drawing", parts 3 to 6).
+- What draws the second handler's particles, their children and the trails ("The drawing", parts 4 to 6).

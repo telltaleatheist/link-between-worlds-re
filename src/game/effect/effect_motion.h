@@ -25,6 +25,12 @@ void scrollParticle(ParticleSlot* particle, uint8_t scroll, uint32_t at);
 
 // 0x003F6740: color `which` (0 or 1) of the particle at its age, from its data's three rows.
 void colorOverLife(ParticleSlot* particle, int which);
+// 0x003F6B40: the same a frame further on, for a particle that is written as it is moved.
+void colorAsWritten(ParticleSlot* particle, int which);
+// 0x003F41F8 (0x003EE3A0 and 0x003ED794 have it inline): the cell of the data's pattern for its first or second texture (0, 1) at
+// the particle's age, as that texture's offset. A pattern that plays once leaves it from its end on. `at`: the original's read of
+// the cell.
+void playPattern(ParticleSlot* particle, const EmitterData& data, int texture, uint32_t at);
 
 // The fields. Each reads its block of the emitter's data and answers the next one's; the handlers call those whose bits are
 // set in the data's halfword at +0x54C, bit 0 first, from the first block (at the data's halfword +0x556) on.

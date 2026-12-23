@@ -1,6 +1,6 @@
 """The effects' drawing (docs/effects.md, "The drawing"): the holder's draw (0x002E39E8), a set's (0x003F8250) and what they are
 made of, against the original after the whole start, on made-up sets, emitters and pools (tests/objects/startup_effect_draw.py).
-What draws the particles has no port, so the three handlers are answered on both sides: which was called, for which emitter, held or
+What draws the particles is tested elsewhere (test_effect_plain.py), so the three handlers are answered on both sides: which was called, for which emitter, held or
 not, and where its commands go are compared in the order they come."""
 import random
 import struct
@@ -197,9 +197,10 @@ def effect_draw(c):
         (['fxemit 0 0 ff 0 0 0 0 0', 'fxdraw 0 0'], 'fault@3f82f0'), (fxset(1, n=17) + ['fxdraw 1 0'], 'fault@3f82f0'))]
     cases += [(NORMAL, START + ['fxnone 0', 'fxwrap 0'], 'fault@51e6b4'), (NORMAL, START + ['fxnone 1', 'fxwrap 0'], 'fault@51e6b8')]
     # the handlers' own slots
-    slots = lambda h: ['fxcall %x c 0' % h] + ['fxcall %x 14 %x' % (h, held) for held in (0, 1) if h != B]
+    # (the first's and the third's draws of an emitter with no particles: nothing written. test_effect_plain.py has the rest)
+    slots = lambda h: ['fxcall %x c 0' % h] + ['fxcall %x %s %x' % (h, slot, held) for slot in ('10', '14') for held in (0, 1) if h != B]
     cases.append((NORMAL, START + one + [x for h in (A, B, C) for x in slots(h)] +
-                  [x for h in (A, B) for x in fxset(0, emitters=((0, h, 5, 1, 0, 0),)) + ['fxstate 0', 'fxkill 0 1', 'fxdraw 0 0', 'fxkill 0 1', 'fxcall %x 8 0' % h]]))
+                  [x for h in (A, B, C) for x in fxset(0, emitters=((0, h, 5, 1, 0, 0),)) + ['fxstate 0', 'fxkill 0 1', 'fxdraw 0 0', 'fxkill 0 1', 'fxcall %x 8 0' % h]]))
     cases += [(NORMAL, START + fxset(0, emitters=((0, h, 5, 1, 1, 1),)) + [x], 'notported@' + at) for h, x, at in (
-        (A, 'fxdraw 0 1', '3f43dc'), (B, 'fxdraw 0 1', '3f5498'), (C, 'fxdraw 0 1', '3f4d34'), (C, 'fxdraw 0 0', '3f4a48'), (B, 'fxcall 2 14 1', '3f5734'))]
+        (B, 'fxdraw 0 1', '3f5498'), (B, 'fxcall 2 14 1', '3f5734'))]
     startup_run.run(c, 'startup_effect_draw', cases, functions=FUNCTIONS, dead=DEAD, start=START)

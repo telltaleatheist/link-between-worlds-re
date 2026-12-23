@@ -89,25 +89,7 @@ void bothColors(ParticleSlot* p) {   // 0x003EE5A4
     colorOverLife(p, 1);
 }
 
-// 0x003EE3A0: the pattern's cell at the particle's age, as the texture's offset. A pattern that plays once stays as it was from
-// its end on.
-void playPattern(ParticleSlot* p) {
-    const EmitterData* const d = p->data;
-    const int32_t frames = d->patternFrames, count = d->patternCount;
-    uint32_t cell = uint32_t(frames == 0 ? albw_s32_divmod(albw_s32_mul(p->age, count), p->life).quotient
-                                         : albw_s32_divmod(p->age, frames).quotient);
-    if (d->patternOnce && uint32_t(count) <= cell)
-        return;
-    if (frames != 0 && !d->patternOnce && d->patternRandom)
-        cell += p->random;
-    cell = divide(cell, uint32_t(count)).remainder;
-    // FIX (A): a pattern longer than its table reads on into what follows it.
-    if (cell >= sizeof d->patternCells)
-        originalFaults(0x003EE41C, "a texture pattern's place past its 36 cells");
-    const Division at = divide(d->patternCells[cell], d->cellsAcross);
-    p->cell[0] = d->cellSize[0] * float(int32_t(at.remainder));
-    p->cell[1] = d->cellSize[1] * float(int32_t(at.quotient));
-}
+void firstPattern(ParticleSlot* p) { playPattern(p, *p->data, 0, 0x003EE41C); }   // 0x003EE3A0
 void scrollTexture(ParticleSlot* p) {   // 0x003EE454
     const EmitterData* const d = p->data;
     p->m7C[0] = p->m7C[0] + albw_f32_from_bits(d->cellOffset[0]);
@@ -117,7 +99,7 @@ void scrollTexture(ParticleSlot* p) {   // 0x003EE454
     p->m70 = p->m70 + d->scroll70;
 }
 void patternScroll(ParticleSlot* p) {   // 0x003EE4B0
-    playPattern(p);
+    firstPattern(p);
     scrollTexture(p);
 }
 
@@ -135,20 +117,41 @@ void stepAt(int32_t first, uint8_t number, ParticleSlot* p, uint32_t at) {
 const ParticleStep gParticleSteps[kMotionSteps + kTurnSteps + kScrollSteps] = {
     nothing, applyGravity, applyDrag, followEmitter, dragGravity, gravityFollow, dragFollow, gravityDragFollow,
     nothing, turn, color0, color1, turnColor0, turnColor1, bothColors,
-    nothing, playPattern, scrollTexture, patternScroll,
+    nothing, firstPattern, scrollTexture, patternScroll,
 };
 
 void moveParticle(ParticleSlot* p, uint8_t motion, uint32_t at) { stepAt(0, motion, p, at); }
 void turnParticle(ParticleSlot* p, uint8_t number, uint32_t at) { stepAt(kMotionSteps, number, p, at); }
 void scrollParticle(ParticleSlot* p, uint8_t scroll, uint32_t at) { stepAt(kMotionSteps + kTurnSteps, scroll, p, at); }
 
-// 0x003F6740
-void colorOverLife(ParticleSlot* p, int which) {
+// 0x003F41F8
+void playPattern(ParticleSlot* p, const EmitterData& d, int texture, uint32_t at) {
+    const TexturePattern& pattern = d.patterns[texture];
+    const int32_t frames = pattern.frames, count = pattern.count;
+    uint32_t cell = uint32_t(frames == 0 ? albw_s32_divmod(albw_s32_mul(p->age, count), p->life).quotient
+                                         : albw_s32_divmod(p->age, frames).quotient);
+    if (pattern.once && uint32_t(count) <= cell)
+        return;
+    if (frames != 0 && !pattern.once && pattern.random)
+        cell += p->random;
+    cell = divide(cell, uint32_t(count)).remainder;
+    // FIX (A): a pattern longer than its table reads on into what follows it.
+    if (cell >= sizeof pattern.cells)
+        originalFaults(at, "a texture pattern's place past its 36 cells");
+    const Division place = divide(pattern.cells[cell], texture == 0 ? d.cellsAcross : d.cellsAcross2);
+    const float* const size = texture == 0 ? d.cellSize : d.cellSize2;
+    float* const out = texture == 0 ? p->cell : p->cell2;
+    out[0] = size[0] * float(int32_t(place.remainder));
+    out[1] = size[1] * float(int32_t(place.quotient));
+}
+
+namespace {
+
+void colorAt(ParticleSlot* p, int which, int32_t at) {
     const EmitterData* const d = p->data;
     int32_t period = albw_s32_divmod(p->life, d->colorRepeat[which]).quotient;
     if (period == 0)
         period = p->life;
-    int32_t at = albw_s32_sub(p->age, 1);
     if (d->colorRandom[which])
         at = albw_s32_add(at, int32_t(p->random >> 6));
     at = albw_s32_divmod(at, period).remainder;
@@ -172,6 +175,11 @@ void colorOverLife(ParticleSlot* p, int which) {
         out[i] = albw_f32_bits(albw_vfp_mla(from, to - from, share));
     }
 }
+
+}  // namespace
+
+void colorOverLife(ParticleSlot* p, int which) { colorAt(p, which, albw_s32_sub(p->age, 1)); }   // 0x003F6740
+void colorAsWritten(ParticleSlot* p, int which) { colorAt(p, which, p->age); }                   // 0x003F6B40
 
 namespace {
 

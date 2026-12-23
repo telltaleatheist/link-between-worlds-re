@@ -243,6 +243,34 @@ STATE_WAIVE = [('0x003F6E1C runs only at the end of the writers (tail calls or r
                 'and moved it on by 0x80 or 0xB0: it is not null there', [(0x003F6E40, 'held')])]
 
 
+def draw_state(scene, e, d):
+    """What beginParticles reads of the set, the emitter, its data and the system, drawn."""
+    rng = scene.rng
+    s = OWNS[0]
+    floats(scene, s, 0x218, 2)
+    floats(scene, s, 0x22C, 4, 0, 1.4)
+    scene.put(s, 0x283, 'B', rng.choice([0] * 9 + [1]))
+    scene.put(RATES[0], 0xC, 'I', rng.choice([0x3F] * 9 + [0]))
+    floats(scene, e, 0x90, 1, 0, 1.2)
+    floats(scene, e, 0x194, 3, 0, 1.3)
+    floats(scene, e, 0x1A0, 1, 0, 1.2)
+    floats(scene, e, 0x1B4, 3, 0, 1.3)
+    scene.put(d, 0x180, 'B', rng.choice([1, 1, 1, 0]))
+    floats(scene, d, 0x32C, 3)
+    floats(scene, d, 0x368, 2)
+    floats(scene, d, 0x3E0, 2)
+    floats(scene, d, 0x430, 24, 0, 1.2)
+    floats(scene, d, 0x63C, 3, 0, 1.2)
+    floats(scene, d, 0x6A4, 2)
+    floats(scene, d, 0x6D0, 2)
+    scene.put(d, 0x548, 'I', rng.getrandbits(32) & ~0x8000 | rng.choice([0, 0x8000]))
+    # Which of the system's functions, for every emitter or by the data's number; some are none.
+    slots = [rng.choice([0, 1, 2]) for _ in range(8)]
+    scene.put(SYS, 0x4C0, '8I', *slots)
+    scene.put(SYS, 0x4B8, '2i', *rng.choice([(-1, -1), (-1, -1), (rng.randrange(8), 0), (rng.randrange(8), -1)]))
+    scene.put(d, 0x34, 'i', rng.choice([-1, -1, rng.randrange(8)]))
+
+
 @test('effect_draw_state', sources=SRC)
 def state(c):
     rng = random.Random(0x3F0080)
@@ -250,29 +278,7 @@ def state(c):
     for i in range(6400):
         scene, e, d, p = body(rng)
         h = drawing(scene, e, d, p)
-        s = OWNS[0]
-        floats(scene, s, 0x218, 2)
-        floats(scene, s, 0x22C, 4, 0, 1.4)
-        scene.put(s, 0x283, 'B', rng.choice([0] * 9 + [1]))
-        scene.put(RATES[0], 0xC, 'I', rng.choice([0x3F] * 9 + [0]))
-        floats(scene, e, 0x90, 1, 0, 1.2)
-        floats(scene, e, 0x194, 3, 0, 1.3)
-        floats(scene, e, 0x1A0, 1, 0, 1.2)
-        floats(scene, e, 0x1B4, 3, 0, 1.3)
-        scene.put(d, 0x180, 'B', rng.choice([1, 1, 1, 0]))
-        floats(scene, d, 0x32C, 3)
-        floats(scene, d, 0x368, 2)
-        floats(scene, d, 0x3E0, 2)
-        floats(scene, d, 0x430, 24, 0, 1.2)
-        floats(scene, d, 0x63C, 3, 0, 1.2)
-        floats(scene, d, 0x6A4, 2)
-        floats(scene, d, 0x6D0, 2)
-        scene.put(d, 0x548, 'I', rng.getrandbits(32) & ~0x8000 | rng.choice([0, 0x8000]))
-        # Which of the system's functions, for every emitter or by the data's number; some are none.
-        slots = [rng.choice([0, 1, 2]) for _ in range(8)]
-        scene.put(SYS, 0x4C0, '8I', *slots)
-        scene.put(SYS, 0x4B8, '2i', *rng.choice([(-1, -1), (-1, -1), (rng.randrange(8), 0), (rng.randrange(8), -1)]))
-        scene.put(d, 0x34, 'i', rng.choice([-1, -1, rng.randrange(8)]))
+        draw_state(scene, e, d)
         kind = i % 4
         if kind < 2:
             which = rng.choice([0, 1])
