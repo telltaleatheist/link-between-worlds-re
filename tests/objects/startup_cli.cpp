@@ -89,6 +89,7 @@
 #include "links_ops.h"
 #include "world_kind_ops.h"
 #include "link_body_ops.h"
+#include "link_motion_ops.h"
 #include "link_models_ops.h"
 #include "world_ops.h"
 #include "game/sound/actor_sounds.h"
@@ -1872,6 +1873,8 @@ int main() {
             // a kind of place made ready and dropped (tests/objects/world_kind_read.py)
         } else if (objtest::linkBodyOp(text, answer, blocks, heaps)) {
             // Link's drawn model (tests/objects/link_body_read.py)
+        } else if (objtest::linkMotionOp(text, answer, blocks, heaps)) {
+            // what plays it (tests/objects/link_motion_read.py)
         } else if (objtest::linkModelsOp(text, answer, blocks, heaps)) {
             // Link's models and motions (tests/objects/link_models_read.py)
         } else if (objtest::archiveOp(text, root(), answer, heaps)) {

@@ -265,6 +265,8 @@ public:
     void start(const EffectLinkArg& arg, SoundOwner* sounds);
     // 0x0010DBBC: the effects and sounds of that name, from that frame; nothing for no name.
     void play(const sead::SafeString& name, float frame, How how);
+    // 0x00352210: how far the clip has come that calls for those in `line` of its links' lists.
+    void logFrame(int32_t line, float frame);
 
     // Its thing's states: the name of each, and the one it is in.
     struct States {

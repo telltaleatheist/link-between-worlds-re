@@ -251,6 +251,11 @@ struct PlayerRail {
     int8_t m20 = 0;                // +0x20: negative, no point
 };
 
+// One of the Player's three item buttons (12 bytes).
+struct ButtonSlot {
+    int8_t m05 = -1;   // +0x05: the item's number
+};
+
 // The Player (0x728 bytes, made by 0x0060456C), the fields the slots read.
 struct Player {
     uint32_t m2CC = 0;            // +0x2CC: his number among the actors
@@ -269,6 +274,7 @@ struct Player {
     uint32_t m454 = 0;            // +0x454: 3 and up, 0x0018B874's fourth argument is 1
     uint32_t m458 = 0;            // +0x458: 3 and up, the Ice Rod's shot's +0x44 is 1.0
     uint32_t m4B4 = 0;            // +0x4B4
+    uint32_t m4C4 = 0;            // +0x4C4: item 0x24's number
     uint8_t m598 = 0;             // +0x598: zero, a hit is not taken
     uint8_t m599 = 0;             // +0x599: how many quarters of a heart he can have
     float m59C[4] = {};           // +0x59C: a speed (each state action keeps a pointer to it)
@@ -292,6 +298,7 @@ struct Player {
     uint32_t m62C = 0;            // +0x62C: the boomerang's number
     FoundActor* m644 = nullptr;   // +0x644: the bow (an actor)
     uint32_t m654 = 0;            // +0x654
+    ButtonSlot m694[3];           // +0x694
     uint8_t m69B = 0;             // +0x69B
     int8_t m6A5 = 0;              // +0x6A5
     uint8_t m6A7 = 0;             // +0x6A7

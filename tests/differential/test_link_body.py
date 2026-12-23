@@ -1,6 +1,7 @@
 """Link's drawn model made (src/game/player/player_model.cpp; docs/link-models.md, "His body"), against the original in Unicorn, from
 the player's files: the object, its two instances, its eight animators, the numbers of his joints and the picture of him; then each
-part's versions, each at more than one frame, and what the model asks as four of its joints are placed; then no room and nulls."""
+part's versions, each at more than one frame, and what the model asks as four of its joints are placed, where it turns none (test_link_motion.py
+has the turning); then no room and nulls."""
 import os
 import struct
 import sys
@@ -54,12 +55,6 @@ def cases():
     case(['lb make'] + [call(j) for j in (HEAD, HAND, SHOULDER, NECK)] +
          [call(SHOULDER, m) for m in range(0x80) if m not in ARM] + [call(HAND, m) for m in range(0x80) if m not in HELD] +
          [call(j, m, a) for j, some in ((SHOULDER, ARM), (HAND, HELD)) for m in some for a in (FAR, 0x7FFFFFFF)] + [call(SHOULDER, -1), call(HAND, -1)])
-    for m in ARM:
-        case(['lb make', call(SHOULDER, m, FAR - 1)], 'notported@379108')
-    for m in HELD:
-        case(['lb make', call(HAND, m, -1)], 'notported@3792cc')
-    case(['lb make', call(HEAD, 0, 0, 1)], 'notported@379520')
-    case(['lb make', call(CHEST)], 'notported@379a28')
     # Something it needs is not there, or has no room
     for name, at in (('links', 0x28C994), ('models', 0x28C99C), ('model', 0x53340C), ('second', 0x53340C), ('file', 0x533314)):
         case(['lb gone ' + name, 'lb make'], 'fault@%x' % at)
@@ -86,12 +81,10 @@ AT_START += ((0x0028D398, 'held'), (0x0028D39C, 'held'))
 NO_FADE = ((0x0028DF34, 'failed'),)
 # Room for 0x80 joints left out: of the player's files' models none with a "waist_jnt" has so many (0x00584D1C's own is tested by itself).
 MANY_JOINTS = ((0x0028DE68, 'held'),)
-# Past the stops of what is not ported; and the numbers and names between the code, which are no code.
-STOPPED = words((0x00379108, 0x00379250), (0x003792CC, 0x00379438), (0x00379520, 0x003796B0), (0x003796CC, 0x0037981C), (0x0037984C, 0x00379A18),
-                (0x00379A28, 0x00379A98))
+# The numbers and names between the code.
 NO_CODE = words((0x0028CDA4, 0x0028CE70), (0x0028CE94, 0x0028CEA0), (0x0028D2FC, 0x0028D378), (0x0028DF60, 0x0028DF80))
-DEAD = HEIGHT + AT_START + NO_FADE + MANY_JOINTS + STOPPED + NO_CODE
-FUNCTIONS = [(0x0028C954, 3100), (0x0028DD64, 576), (0x003790A0, 2576), (0x0028D570, 8), (0x0055326C, 20)]
+DEAD = HEIGHT + AT_START + NO_FADE + MANY_JOINTS + NO_CODE
+FUNCTIONS = [(0x0028C954, 3100), (0x0028DD64, 576), (0x0028D570, 8), (0x0055326C, 20)]
 
 
 @test('link_body', sources=startup_run.SOURCES + ME)

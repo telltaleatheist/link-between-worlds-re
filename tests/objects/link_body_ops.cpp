@@ -46,17 +46,17 @@ void write(BlockImage& image, const LinkModel& m) {
     w.u32(0x38, m.jointCall.owner == &m ? w.address() : 0);
     for (const LinkModel::Motion* c : {&m.upper, &m.lower}) {
         const BlockImage::Writer x = w.sub(c == &m.upper ? 0x3C : 0x5C);
-        x.u32(0x00, c->m00);
+        x.u32(0x00, c->owner ? kLinkMachine : 0);
         x.u8(0x04, c->upper);
         x.u8(0x05, c->m05);
         x.u8(0x06, c->m06);
-        x.u32(0x08, c->m08);
+        x.u32(0x08, uint32_t(c->m08));
         x.u32(0x0C, instance3(c->instance));
         x.u32(0x10, a3(c->animator));
         x.u16(0x14, uint16_t(c->m14));
         x.u16(0x16, uint16_t(c->number));
         x.u32(0x18, c->m18);
-        x.u32(0x1C, c->m1C);
+        x.u32(0x1C, c->effects ? kLinkEffects : 0);
     }
     const LinkModel::Joints& j = m.joints;
     const uint32_t numbers[] = {j.root, j.center, j.chest, j.head, j.neck, j.leftHand, j.rightHand, j.leftShoulder, j.leftLeg, j.rightLeg};
@@ -105,7 +105,11 @@ std::string instanceText(const LinkModel& link, const ModelInstance* i) {
 
 std::string animatorText(const ModelAnimator* a) { return a ? anim_ops::whole(*a) + "&" + area_ops::animator(*a) : "-"; }
 
-void state(std::string& answer, std::string& blocks, std::vector<const sead::Heap*>& heaps) {
+}  // namespace
+
+LinkModel* linkBody() { return gLink; }
+
+void linkBodyState(std::string& answer, std::string& blocks, std::vector<const sead::Heap*>& heaps) {
     const LinkModel& m = *gLink;
     BlockImage image;
     write(image, m);
@@ -120,6 +124,8 @@ void state(std::string& answer, std::string& blocks, std::vector<const sead::Hea
     answer += ";" + animatorText(m.upper.animator) + ";" + animatorText(m.lower.animator);
     heaps = {renderHeap()};
 }
+
+namespace {
 
 void gone(const std::string& what) {
     albw::LinkModels* const models = Object00711010::sInstance->models;
@@ -157,7 +163,7 @@ bool linkBodyOp(const std::string& text, std::string& answer, std::string& block
         sead::ScopedCurrentHeapSetter current(renderHeap());
         void* const block = sead::allocFromCurrentHeap(LinkModel::k3dsSize, sizeof(LinkModel));
         gLink = new (block) LinkModel(sead::Heap::address3ds(block));
-        state(answer, blocks, heaps);
+        linkBodyState(answer, blocks, heaps);
     } else if (verb == "gone") {
         gone(w.at(0));
     } else if (verb == "row") {

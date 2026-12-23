@@ -54,7 +54,7 @@ goes stale: its answer, 1, tells the caller to make its instances again. While t
 `Link_model` and then to `Link_model_sl` (`0x00133790`), so its tracks' targets end as the second model's.
 
 `0x0028E064` (`LinkModels::motionName`) gives a number's name, and `???` for any number the table doesn't have, one below 0 too. The holder's maker and the stage's reading ask
-it, and so does Link's own animation code (`0x0028DA30`, `0x0028DB08`, not ported), with a signed halfword it keeps.
+it, and so does Link's own animation code (`0x0028DA30` and `0x0028DB08`, in `LinkModel::Motion::step`), with a signed halfword it keeps.
 
 - **0 to 0x96 are always there**: 151 numbers for the 146 skeletal animations of `Link_anm.bch`, every one of them. Five names have two numbers with other speeds
   (`CutTurnB`, `DamF`, `DamB`, `GrabP`, `ItemGetA`), which share one object.
@@ -106,7 +106,7 @@ What is drawn as Link is made with him, by `0x0028C954` (`src/game/player/player
   So his arms can do one thing while his legs do another. Both begin with motion 0;
 - **a picture of him drawn beforehand** (+0x30, `0x0030022C`): 128 by 128 pixels, seen from one unit away and looking at a place 0.89 above his feet. What shows it is not checked;
 - the numbers of ten of his joints and of two meshes, the sheath's and the bracelet's, found by their names;
-- the ways his head, his left hand and his left shoulder stood when they were last placed. His model asks for these joints as it places them (`0x003790A0`, docs/poses.md). The same code turns them by hand during some motions, and the chest; that is not ported.
+- the ways his head, his left hand and his left shoulder stood when they were last placed. His model asks for these joints as it places them (`0x003790A0`, docs/poses.md). The same code turns them by hand during some motions, and the chest (docs/link.md, "How Link moves").
 
 **One model, and six animations that never play.** All that he can wear is in the one model. A version is a frame of a material animation: it stands still at frame 0 until something puts it at another, and
 then it is written into his materials once. What puts it there was read, not ported:

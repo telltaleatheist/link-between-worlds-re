@@ -511,4 +511,19 @@ void ActorEffects::play(const sead::SafeString& name, float frame, How how) {
         gEffectLinkParts.playSounds(m24, name.cstr(), albw_f32_to_s32(frame), how);
 }
 
+// 0x00352210
+void ActorEffects::logFrame(int32_t line, float frame) {
+    const int32_t at = albw_f32_to_s32(frame);
+    if (m20 && playsEffects) {   // 0x004A1CC8
+        if (!m20->lists || line >= m20->listCount)
+            originalFaults(0x004A1CD4, "a link without that list of effects: written past those it has");
+        m20->lists[line].m04 = uint32_t(at);
+    }
+    if (m24 && playsSounds) {   // 0x004A66FC
+        if (!m24->lists || line >= m24->listCount)
+            originalFaults(0x004A6708, "a link without that list of sounds: written past those it has");
+        m24->lists[line].m04 = at;
+    }
+}
+
 }  // namespace albw

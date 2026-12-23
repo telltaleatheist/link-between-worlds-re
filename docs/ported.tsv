@@ -4754,7 +4754,7 @@ address	status	ported_where	reaching_tests	story	note
 0026E08C	full	src/game/common/object_0070b800.cpp CaptureNode::step	startup_layout_frame	ALBW-302	FIX (A): with no capture stops
 0012E878	full	src/game/common/object_0070b800.cpp Object70B800::stepNodes	startup_layout_frame	ALBW-302	
 0012ED94	full	src/game/common/object_0070b800.cpp Object70B800::stepLateNodes	startup_layout_frame	ALBW-302	
-00352210	full	src/game/common/state_mgr.cpp StateTimeline::logFrame	startup_layout_frame,link_stage_fissure_in,startup_light_calc	ALBW-302	
+00352210	full	src/game/common/state_mgr.cpp StateTimeline::logFrame; src/game/effect/effect_links.cpp ActorEffects::logFrame	startup_layout_frame,link_stage_fissure_in,startup_light_calc,link_motion_play	ALBW-302	
 00587F74	full	src/game/sound/sound_entries.cpp SoundSystem::startChecked	startup_layout_flash	ALBW-302	FIX (A): with no sound system stops
 0050393C	full	src/game/layout/animation.cpp Layout::animate	startup_layout_values	ALBW-302	
 004388C4	full	src/game/common/layout_holder.cpp HomeButtonNode::startShown	startup_layout_nodes	ALBW-302	
@@ -4920,8 +4920,8 @@ address	status	ported_where	reaching_tests	story	note
 0043BC1C	full	src/game/common/layout_holder.cpp FaderLoadIconNode::startIn	startup_layout_nodes	ALBW-319	
 0043BDAC	full	src/game/common/layout_holder.cpp FaderLoadIconNode::hide	startup_layout_nodes	ALBW-319	
 001681E4	full	src/game/common/layout_holder.cpp LayoutHolder::update (the parents past the first)	startup_layout_play	ALBW-319	the original calls itself for each parent; ours loops
-004A1CC8	full	src/game/common/state_mgr.h StateLogA::setFrame	startup_layout_frame	ALBW-319	
-004A66FC	full	src/game/common/state_mgr.h StateLogB::setFrame	startup_layout_frame	ALBW-319	
+004A1CC8	full	src/game/common/state_mgr.h StateLogA::setFrame; src/game/effect/effect_links.cpp ActorEffects::logFrame	startup_layout_frame,link_motion_play	ALBW-319	
+004A66FC	full	src/game/common/state_mgr.h StateLogB::setFrame; src/game/effect/effect_links.cpp ActorEffects::logFrame	startup_layout_frame,link_motion_play	ALBW-319	
 0012F08C	full	src/game/layout/text_box.cpp nw::lyt::GameTextBox::narrowToFit (its first test)	startup_layout_auto_scale	ALBW-325	by hand from the disassembly; against the original in Unicorn
 0012F0E0	full	src/game/layout/text_box.cpp nw::lyt::GameTextBox::narrowToFit	startup_layout_auto_scale	ALBW-325	by hand from the disassembly; against the original in Unicorn
 00583678	full	src/game/layout/text_box.cpp widthTaken	startup_layout_auto_scale	ALBW-325	by hand from the disassembly; against the original in Unicorn; FIX (A): no font holder, no font, a text read past its file
@@ -6243,7 +6243,7 @@ address	status	ported_where	reaching_tests	story	note
 0028C954	full	src/game/player/player_model.cpp LinkModel::LinkModel	link_body	ALBW-422	null pointers stop (FIX (A), docs/fixes.md)
 0028DD64	full	src/game/player/player_model.cpp LinkModel::Motion::Motion	link_body	ALBW-422	null pointers stop (FIX (A), docs/fixes.md)
 0028D570	full	src/game/player/player_model.cpp LinkModel::~LinkModel	link_body	ALBW-422	
-003790A0	partial	src/game/player/player_model.cpp LinkModel::JointCall::placed	link_body	ALBW-422	only what it does when it turns no joint; the turning stops at 0x00379108, 0x003792CC, 0x00379520 and 0x00379A28
+003790A0	full	src/game/player/player_model.cpp LinkModel::JointCall::placed	link_body,link_motion_joints,link_motion_whole	ALBW-422, ALBW-441	
 0055326C	full	src/game/player/player_model.cpp motionFile	link_body	ALBW-422	inlined in LinkModel
 0016898C	full	src/game/graphics/model_animator.cpp ModelAnimator::playAgain	startup_model_play,link_body	ALBW-422	null pointers stop (FIX (A), docs/fixes.md)
 001692F8	full	src/game/graphics/model_animator.cpp ModelAnimator::ask	startup_model_play	ALBW-422	null pointers stop (FIX (A), docs/fixes.md)
@@ -6744,6 +6744,29 @@ address	status	ported_where	reaching_tests	story	note
 0030C88C	partial	src/game/message/talk.cpp albw::Talk::leave	link_events_run	ALBW-431	decompiled by hand from the machine code; against the original in Unicorn after main; stops at 0x00494194, its file given back
 0030C474	partial	src/game/message/talk.cpp albw::Talk::eventChanged	link_events_run	ALBW-431	decompiled by hand from the machine code; against the original in Unicorn after main; stops at 0x00556B94, while it waits for an event
 00230D40	full	src/game/common/talk_event.cpp albw::TalkEvent::executePop	link_events_run	ALBW-431	decompiled by hand from the machine code; against the original in Unicorn after main
+0014D7F4	full	src/game/common/way_math.cpp albw::spring	link_motion_joints	ALBW-441	decompiled by hand from the machine code; against the original in Unicorn after main
+0014D8A4	full	src/game/common/way_math.cpp albw::spring (that says whether it rests)	link_motion_joints	ALBW-441	decompiled by hand from the machine code; against the original in Unicorn after main
+004D7EB0	full	src/game/common/way_math.cpp albw::mtx34_standing	link_motion_joints,link_motion_whole	ALBW-441	decompiled by hand from the machine code; against the original in Unicorn after main
+0028C068	full	src/game/player/link_motion.cpp LinkModel::step	link_motion_whole	ALBW-441	decompiled by hand from the machine code; against the original in Unicorn after main
+0028C1B0	full	src/game/player/link_motion.cpp LinkModel::flash	link_motion_whole	ALBW-441	decompiled by hand from the machine code; against the original in Unicorn after main
+0028C4F8	full	src/game/player/link_motion.cpp LinkModel::glow	link_motion_whole	ALBW-441	decompiled by hand from the machine code; against the original in Unicorn after main
+0028C5D0	full	src/game/player/link_motion.cpp LinkModel::stepGlow	link_motion_whole	ALBW-441	decompiled by hand from the machine code; against the original in Unicorn after main
+0028C76C	full	src/game/player/link_motion.cpp LinkModel::show	link_motion_whole	ALBW-441	decompiled by hand from the machine code; against the original in Unicorn after main
+0028C788	full	src/game/player/link_motion.cpp LinkModel::setLit	link_motion_whole	ALBW-441	decompiled by hand from the machine code; against the original in Unicorn after main; materials that are not there stop (FIX (A), docs/fixes.md)
+0028C8A0	full	src/game/player/link_motion.cpp LinkModel::plainColor	link_motion_whole	ALBW-441	decompiled by hand from the machine code; against the original in Unicorn after main
+0028C8EC	full	src/game/player/link_motion.cpp LinkModel::face	link_motion_whole	ALBW-441	decompiled by hand from the machine code; against the original in Unicorn after main
+0028D580	full	src/game/player/link_motion.cpp LinkModel::Motion::ask	link_motion_choice	ALBW-441	decompiled by hand from the machine code; against the original in Unicorn after main; a number outside the table stops (FIX (A), docs/fixes.md)
+0028D7B4	full	src/game/player/link_motion.cpp LinkModel::Motion::endFade	link_motion_play	ALBW-441	decompiled by hand from the machine code; against the original in Unicorn after main
+0028D820	full	src/game/player/link_motion.cpp LinkModel::Motion::step	link_motion_play,link_motion_whole	ALBW-441	decompiled by hand from the machine code; against the original in Unicorn after main; a number outside the table stops (FIX (A), docs/fixes.md)
+004CF5DC	full	src/game/player/link_motion.cpp LinkModel::colorAll (inlined)	link_motion_whole	ALBW-441	decompiled by hand from the machine code; against the original in Unicorn after main
+0052E8B4	full	src/game/player/link_motion.cpp StateMachine::lampAtHand (runs on into 0x0052E8BC)	link_motion_choice	ALBW-441	decompiled by hand from the machine code; against the original in Unicorn after main
+0052E8BC	full	src/game/player/link_motion.cpp StateMachine::lampAtHand (with 0x0052E8B4)	link_motion_choice	ALBW-441	decompiled by hand from the machine code; against the original in Unicorn after main
+0052E920	full	src/game/player/link_motion.cpp StateMachine::carries	link_motion_choice	ALBW-441	decompiled by hand from the machine code; against the original in Unicorn after main
+0053EDBC	full	src/game/player/link_motion.cpp LinkModel::Motion::ended	link_motion_choice	ALBW-441	decompiled by hand from the machine code; against the original in Unicorn after main
+0053F164	full	src/game/player/link_motion.cpp StateMachine::item24InHand	link_motion_choice	ALBW-441	decompiled by hand from the machine code; against the original in Unicorn after main
+0053F7CC	full	src/game/player/link_motion.cpp LinkModel::standing	link_motion_choice	ALBW-441	decompiled by hand from the machine code; against the original in Unicorn after main
+0053FF0C	full	src/game/player/link_motion.cpp StateMachine::getsThing	link_motion_choice	ALBW-441	decompiled by hand from the machine code; against the original in Unicorn after main
+0054000C	full	src/game/player/link_motion.cpp StateMachine::shieldInHand	link_motion_choice	ALBW-441	decompiled by hand from the machine code; against the original in Unicorn after main
 002FD11C	full	src/game/common/way_in_event.cpp albw::WayInEvent::arrived	way_in_over	ALBW-432	decompiled by hand from the machine code; against the original in Unicorn after main: each kind, waited for and not, running or not, a camera that will not let its view go
 00276ED4	full	src/game/common/stage_object.cpp albw::StageObject::leaveOtherRooms	way_in_over,way_in_over_rooms,way_in_over_map	ALBW-432	decompiled by hand from the machine code; against the original in Unicorn after main: each room and state, each kind of place, Link in no room; its machines' log (0x0010BEB4) and the room's Destroy (0x0016E95C) are stops
 0027B078	full	src/game/common/stage_object.cpp albw::Object00706E20::floorChanged	way_in_over_rooms	ALBW-432	decompiled by hand from the machine code; against the original in Unicorn after main; what each actor does (0x00437438) is a stop

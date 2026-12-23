@@ -512,6 +512,10 @@ public:
 
     // 0x002933AC
     StateMachine(StateMachineHost& host, Player* player_, uint32_t address3ds);
+    // One the tests make outside any heap, with no action.
+    explicit StateMachine(StateMachineHost& host_)
+        : IDisposer(nullptr, HeapNullOption::NoHeap, 0), host(host_), player(nullptr), m14(nullptr), model(nullptr), m1C(nullptr),
+          m4C(nullptr), m50(this), m54(nullptr), m58(nullptr), m98(this) {}
     StateMachine(const StateMachine&) = delete;
     StateMachine& operator=(const StateMachine&) = delete;
 
@@ -528,6 +532,18 @@ public:
     bool check53FD30(uint32_t flag);
     // 0x00362834: +0x20 to +0x2C cleared, +0x3C to -1.
     void resetM20();
+
+    // What picks his motion (link_motion.cpp; docs/link.md, "How Link moves").
+    // 0x0054000C: he has a shield, is no part of a wall, and neither +0xC3 nor the item in use (+0x84) puts it away.
+    bool shieldInHand() const;
+    // 0x0053F164: he has item 0x24 and no sword, his hands hold nothing, and he is in a state without flag 0x200 or talking.
+    bool item24InHand() const;
+    // 0x0052E8B4: the lamp is on one of his buttons, and he is not lighting something with it (state 0x9C).
+    bool lampAtHand() const;
+    // 0x0052E920: `player` carries something, unless state `state` (0xB2 for the one he is in) is one of getting a thing.
+    static bool carries(const Player& player, int32_t state);
+    // 0x0053FF0C: whether a state is one of getting a thing (kind 19).
+    bool getsThing(int32_t state) const;
 
     // The action now (the original's +0x48).
     StateAction& action();

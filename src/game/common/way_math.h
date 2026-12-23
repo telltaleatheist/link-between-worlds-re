@@ -16,6 +16,15 @@ uint32_t way_angle(const float way[3]);
 // 0x004D8490: `v` made `most` long when it is longer; whether it was. With a NaN it is left alone.
 bool shorten(float v[3], float most);
 
+// 0x0014D7F4: `at` pulled toward `goal` as a spring pulls it: `pull` of the way to it is added to `speed`, `at` moves on by `speed`,
+// and `drag` is what is left of the speed afterward.
+void spring(float at[3], float speed[3], const float goal[3], float pull, float drag);
+// 0x0014D8A4: the same; whether the speed that is left is below `rest`.
+bool spring(float at[3], float speed[3], const float goal[3], float pull, float drag, float rest);
+
+// 0x004D7EB0: the matrix (3x4) of a thing at `place` that stands `yaw` round and is tipped by `pitch`.
+void mtx34_standing(float out[12], uint32_t pitch, uint32_t yaw, const float place[3]);
+
 }  // namespace albw
 
 #endif

@@ -1186,6 +1186,98 @@ and the collision's lists are compared after each step.
 
 **Not checked**: which enemies and hazards look in which list; whether he still finds hits by himself (`0x003617B0`) while others can't touch him in DashBreak; what `around` is asked about.
 
+## How Link moves
+
+What plays his drawn model (docs/link-models.md, "His body") each step of 1/60 s: `src/game/player/link_motion.cpp`, and the turning of his joints in `player_model.cpp`. Decompiled by hand from the
+machine code. His actor calls `LinkModel::step` (`0x0028C068`) once a step, from `0x001DC9C8`, which is not ported.
+
+### Choosing a motion
+
+His motions are numbered 0 to 0xAF; the table at `0x0070FC30` has each one's name, whether it goes round, its speed, its first frame and its last (all are -1: the animation's own). 103 play once and 73 go
+round. Nearly all move on by a frame a step; ten stand still, two go at half speed, one at three quarters, one backward.
+
+His upper and his lower body each have a motion of their own (`LinkModel::Motion`). The code of his states asks each for a number (`ask`, `0x0028D580`), and the next step starts it.
+
+- **What he holds changes the number.** Ten motions have a version with the shield (the names end in S): waiting, walking slowly, walking, dashing, the sword stroke and going from it to holding the sword out, holding it out, crossing
+  swords, and the two spins. It is asked for in their place
+  - when he has a shield (item 1), +0xC3 of his state machine is 0, he is no part of a wall, and no item is in use (`0x0054000C`);
+  - or when he has item 0x24 and no sword, carries nothing, and is in a state without flag 0x200, or in one of talking (`0x0053F164`).
+
+  If neither, and the lamp is on one of his three buttons, three motions have a version with the lamp (the names end in K): waiting, walking and dashing (`0x0052E8B4`). Not while he lights something with it.
+- **-2** asks for nothing, and **-1** for no motion at all.
+- **One that goes round and plays already goes on.** Asked for again, it is not started anew, and what was asked for before it in the same step is dropped. One that plays once and is asked for again while it plays is noted,
+  but starts anew only when the caller says so (+0x05).
+
+`LinkModel::standing` (`0x0053F7CC`) answers which motion he stands about in. The first that is so counts:
+
+| When | Motion |
+|---|---|
+| +0xC5 of his state machine | 0x87 AppleBite |
+| his +0x604's +0x328 has 0x80 and its +0x33C is 0xC: he is in deep water | 0x63 SwimWait |
+| he carries something (+0x620), and isn't in a state of getting a thing (kind 19) | 0x59 GrabWait |
+| his hearts are low (`0x0052EEA4`) and no event runs | 0x4F WaitAtoB, and once that has ended 0x50 WaitB |
+| his +0x6BD is 0, and the place is not of the kinds 7 and 0x25 | 0 Wait |
+| otherwise | 4 WaitFight; from Wait, with +0xC4 of his state machine, first 3 WaitAtoFight |
+
+While a motion that leads over to another plays it answers -2, no change.
+
+### Playing it
+
+`Motion::step` (`0x0028D820`), for the upper body and then the lower:
+
+1. What was asked for, when it is another than plays or is to start anew, is handed to the animator (`0x001692F8`; docs/animations.md, "Making one play"). It fades in over the frames the caller gave, or not at all. The first and last frames
+   of the table are taken only when they are 0 or more; a NaN is not.
+2. The effects and sounds of that name are called for: the motion's own for the upper body, "btm_" and the name for the lower. So a step on the ground can belong to the legs alone.
+3. The animator moves on by a frame's worth, unless +0xC8 of his model holds both still.
+4. His effects are told the frame, so that what belongs to a later frame starts then (`0x00352210`): list 0 for the upper body, 1 for the lower.
+5. The joints are written into the model. The two animators leave out each other's joints, so the halves don't mix; a fade mixes the old motion and the new by their shares (docs/animations.md).
+
+While the first float of the wall's part (+0x5B0) is 0, each step after the first sets the speed to 0 and to twice itself in turn, but only while the joints are written, and nothing reads it there. It may have been
+meant to show every second picture of a Link in a wall. It is kept, with its count (+0x18), and changes nothing.
+
+`ended` (`0x0053EDBC`) is so for a motion that plays once and is at its last frame; one that runs backward, at its first or before it. `endFade` (`0x0028D7B4`) shows the new motion alone from then on.
+
+### His joints
+
+Once the motion is in the joints, his model places them one after another and asks about four (`LinkModel::JointCall::placed`, `0x003790A0`). A joint's place is a matrix: its three columns are the ways its axes point.
+
+- **The left shoulder and the left hand** are held level with the ground he stands on. In the sword's strokes and spins and with the net the shoulder's y axis is brought toward the way at +0xBC; while he holds the sword out, crosses swords or has the hookshot
+  out, the hand's z axis toward the opposite of it. +0xBC is his +0x604's +0x32C, the way up from the ground, and +0x128 how steep that is (`0x0055B350`); from 45 degrees on the arm is left alone. Each step takes a tenth of what is left, 0.05 at least.
+  What the joint kept of its other two axes is made square to that.
+- **The head** turns toward what he looks at (+0xD0) while +0xCA is set:
+  - no more than 45 degrees to either side of the way he faces, and straight ahead for what is behind him;
+  - for what is nearly straight above or below, ahead and half as far up;
+  - up or down by a limit: the way's height above 0.8, or 0.6 when he faces within a quarter turn of -z, up the screen, or below -0.6. Past that the height is made 0.4 of itself, and below 0.16 of itself;
+  - as a spring turns it: +0x11C of the way left is added to its speed, and +0x120 of the speed is kept (0.1 and 0.6 at first). With +0xCD it is there at once.
+
+  With +0xCA clear the same spring takes it back to its motion, until the speed left is below 0.01. Its size is kept.
+- **The chest** is turned by +0x114 and +0x118.
+
+### His flashing
+
+It works on two colors of every material of his (words 1 and 2 past +0x24 of its state), with a color laid over him (bit 0x400 of the state, bit 16 of the instance's flags). Both waves go from half to full strength and back in 16 frames.
+
+- **Red**, after some hits (`flash`, `0x0028C1B0`): 41 steps by the count at +0xF8, the first five without it.
+- **A light** while +0xCC is set (`0x0028C5D0`): a green that comes and goes, and violet for the other color. `0x0028FE68` sets it while he can't be hurt.
+
+### The step
+
+`0x0028C068`: his size (+0xFC) and place (+0xB0 added) and the way he faces put in the instance; both motions; the two flashings; the versions of his six parts; and how much of him is to be seen, brought a tenth of the way
+to +0x100 times +0x104.
+
+### NaN frames
+
+A clip played from a NaN frame never ends in the original: the loop at `0x003E1F98` takes a full turn from an angle for as long as its bits are those of 65536.0 or more, which a NaN's always are. Nothing here starts one so. The first frame
+is the table's when it is 0 or more, and a NaN isn't; the table's own are all -1, and its speeds are plain numbers. Only a NaN given to `0x0028D700` or `0x0028D7A4`, which set a frame and a speed and are not ported, could. Ours reads such an angle
+as 0 (docs/fixes.md, `game_sin_cos`).
+
+### How it was compared
+
+`link_motion_choice`, `link_motion_play`, `link_motion_joints` and `link_motion_whole` run the machine code and ours on the model the player's files make: every number and those past the ends; each of the motions 0 to 0x96 started, and whole ones at several
+speeds, held, stopped, changed and faded into one another; the joints on drawn places over many steps; the flashing from start to end; and the whole step over many. Every joint, frame, flag and color is compared, with what is called for of the effects and sounds.
+
+**Not checked**: motions 0x97 to 0xAF, which are read with a stage, played; what +0xC3 to +0xC5, his +0x6BD and item 0x24 are for; what picks the numbers his states ask for (docs/link.md, "The 25 kinds").
+
 ## Making Link
 
 Written 2026-12-23, at d6df9cc9 (ALBW-420), as a survey: nothing in this section is ported unless it says so. It follows Link from the call that makes him to
@@ -1288,7 +1380,7 @@ In the order the game reaches them. Where "ran" is less than "bytes", the rest i
 | H4 | **Ported** ("What can hit Link"). What can hit him: six shapes in the collision | 2,456 | 10 | 2,456 | enemies and hazards can touch him | `0x003623F8`, then `0x00361C34` for the states and joints it tells apart; the shapes compared | nothing |
 | H5 | The seven events his state machine holds (ported, ALBW-431) | 4,892 | 17 | 4,876 | going down, warps, the bell and camera moves can take over | `link_machine_build` with the seven made for real, every byte compared | W7's event class (at work) |
 | H6 (ported, ALBW-425) | An actor's links to sounds and effects, made and let go; every actor's | 3,448 | 25 | 3,148 | his steps, sword and voice find their sounds; so do everyone's | `effect_links`, and an actor's end; `0x003525AC`'s third argument is the object its sounds are made for. Left: `0x002978FC` with its virtuals `0x0029788C` and `0x00540AF8`, `0x005229E8`, and what plays them (K7, K8, K15) | nothing |
-| H7 | His pose: which motion plays, his joints, his flashing | 7,336 | 24 | 6,532 | he moves instead of standing stiff | `0x0028D580` for every number, `0x0028D820` through a motion, `0x003790A0` on drawn joints; then `0x0028C068` whole | H2 |
+| H7 (ported, ALBW-441; "How Link moves") | His pose: which motion plays, his joints, his flashing | 7,336 | 24 | 6,532 | he moves instead of standing stiff | `0x0028D580` for every number, `0x0028D820` through a motion, `0x003790A0` on drawn joints; then `0x0028C068` whole | H2 |
 | H8 | What of him is shown this step: model, painting, things in his hands, shadow | 4,648 | 37 | 4,376 | you see him, with the right things in his hands | `0x001DC9C8` for each value of the machine's +0x84 and each flag, his calls compared | H2; H7 for the whole |
 | H9 | Put at his door | 3,796 | 18 | 3,212 | he stands where he came in, reset, in the state his way in asks for | `0x001DB8D8` for each old state `0x0028F370` tells apart; then behind the file select | H1, H3, H4, H8; W16's `0x001E1ECC`; W13's ray for one case |
 | H10 | The states a scene puts him in (kind 20): built, entered, left | 6,884 | 19 | 4,708 | he waits hidden behind the file select; warps, whirlwinds and scenes can start | `link_machine_change` with kind 20 real, one case for each of its states | H7, H8; its sounds need K15 |
@@ -1301,15 +1393,15 @@ In the order the game reaches them. Where "ran" is less than "bytes", the rest i
 - **H1**: the steps 1 to 4 above but for the parts that have their own story. Its shadow part, his body's contacts (`0x001FE6C8`), `0x004ECF6C` and `0x002978FC` are shared.
 - **H2**: `0x0028C954` and `0x0028DD64`, one motion's set-up for 0xB0 motions, used twice. Shared: `0x0016898C`, `0x00564A78`, `0x00169608`, `0x00522E7C`, `0x001692F8` and `0x002C2C9C`,
   which serve every animated model. Ported, with `0x002C11E8` and `0x00584C14`. Making it places the joints, so `0x003790A0` (H7) is reached here for the head, the left hand and the left shoulder: its
-  plain ways are ported with it, and the turning by hand stops.
+  plain ways were ported with it, and the turning by hand with H7.
 - **H4** (ported): at every step `0x00361C34` puts the shapes round him, by joint and by state. `0x00432F48` and `0x00433694` are two slots of the shapes' classes. `0x004EDEA0` and `0x004D8054` are shared.
 - **H5**: a plain camera event; a wait of some frames (`0x002FCDA0`); going down (`0x00502E5C`); one that owns a heap,
   GetMdlHeap, for the model of a thing he got (`0x001B687C`); the way in (`0x002FDFE8`); the bell and its warp (`0x00230174`: Wait, UI, SwingBell, Warp, TakeOff and two more); and talks of his own by a number (`0x002FCFC8`).
   Going down and `0x002FCFC8` are built on `0x00230DD0`, with the states Normal, CameraMove, Wait and Pop.
   The event bases under them (`0x00502768`, `0x00230740`, `0x001663BC`, `0x00230DD0`) are shared: other actors' events are built on them.
 - **H6**: nothing of it is Link's alone. It is here because he is the first actor that links sounds.
-- **H7**: `0x003790A0` is called for each joint as the model is posed, and turns four of the ten by hand, by the motion that plays and by his way: the head, the chest, the left hand and the left shoulder. What it does when it turns none is ported (`LinkModel::JointCall`). Its two
-  helpers, `0x0014D7F4` and `0x0014D8A4`, never ran. `0x0053F7CC` and `0x0028D580` choose a motion; today the state machine asks its host for both.
+- **H7**: `0x003790A0` is called for each joint as the model is posed, and turns four of the ten by hand, by the motion that plays and by his way: the head, the chest, the left hand and the left shoulder. Its two
+  helpers, `0x0014D7F4` and `0x0014D8A4`, never ran. `0x0053F7CC` and `0x0028D580` choose a motion. Ported, on his model (`link_motion.cpp`); the state machine still asks its host for both.
 - **H8**: what is shown goes by the machine's +0x84, the item in use, and by flags. `0x002C34A4` and `0x00151148` to `0x001512B4` are the shadow's, shared by nearly every actor (189 callers).
 - **H9**: the resets, the arrival's state, `0x001DD48C` (hearts given and taken), and the invincible Link's blinking and sound (`0x0028FE68`), which the machine runs at every step.
 - **H10**: `0x002D7168` alone is 4,084 bytes. Only what state 0x90, DemoNoMainGame, takes of it ran: it hides him. Its frame (`0x002D8484`, 7,968) is not in here: it runs with his own frame. `0x004EA104` and
