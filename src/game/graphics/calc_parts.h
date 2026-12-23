@@ -1,5 +1,5 @@
 // The functions the render task's calc calls that have no port (docs/render-task.md, "The calc"): the camera holder's
-// entries and an environment of the lights. Each is called through a pointer that stops the program at the function's address; the
+// entries. Each is called through a pointer that stops the program at the function's address; the
 // tests put their own answers in their place, so that the code after each call runs.
 #ifndef ALBW_GAME_GRAPHICS_CALC_PARTS_H
 #define ALBW_GAME_GRAPHICS_CALC_PARTS_H
@@ -12,13 +12,9 @@ namespace display {
 
 class ModelInstance;
 struct Entry50450C;
-struct EnvironmentSource;
-struct LightBuffers;
 
 struct CalcParts {
-    void (*stepEntry)(Entry50450C* entry);                                                // 0x00504804
-    // 0x00564B90: environment `number` of the light buffers written from `source`.
-    void (*writeEnvironment)(EnvironmentSource* source, LightBuffers* buffers, uint32_t number, const float inverse[16]);
+    void (*stepEntry)(Entry50450C* entry);   // 0x00504804
 };
 extern CalcParts gCalcParts;
 

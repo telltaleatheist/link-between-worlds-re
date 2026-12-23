@@ -3,6 +3,7 @@ cameras' step, each camera set, both eyes' matrices and the two views compared b
 import random
 import struct
 
+import startup_romfs
 import startup_run
 import test_layout_anim as anim
 import test_model_cull as cull
@@ -325,10 +326,11 @@ def environments():
     ops += [e(0, 0, 1.0, 0, 0, 0.5, 0, 1, 1), 'rcall 0', e(0, 0, 1.0, 0, 0, 0.5, 1, 1, 0), 'rcall 0', 'rcall 0']
     ops += [e(0, 1, 5.0, 0, 4, 0.25, 1, 1, 0), e(1, 2, -5.0, 2, 3, 0.4, 0x80, 0, 0), e(2, 3, 9.0, 0, 1, 1.0, 1, 0, 0), e(3, 0, 9.0, 7, 7, 1.0, 1, 1, 0),
             e(4, 1, 3.0, 0, 9, 3.0, 1, 0, 0), e(5, 3, 3.0, 0, 9, NAN, 1, 0, 0), e(6, 2, 3.0, 1, 0xFFFFFFFF, 0.9, 1, 0, 1),
-            e(7, 2, 3.0, 5, 9, 0.2, 0, 1, 1)] + ['rcall 0'] * 6
+            e(7, 2, 3.0, 5, 9, 0.2, 0, 1, 1)]
+    ops += ['rcfogof %x %x %s' % (i, i % 5, FS(2.0 + i, 40.0 * i)) for i in range(8)] + ['rcall 0', 'rcfog'] * 6
     # the words of the inverse projection looked at, by the near and far distances it is of, and the view's scale
     for w in ((1.0, 1000.0), (1.0, 900.0), (2.0, 900.0), (2.0, 900.0)):
-        ops += ['rcw 0 804 ' + FS(*w), 'rcall 0', 'rcall 0']
+        ops += ['rcw 0 804 ' + FS(*w), 'rcall 0', 'rcall 0', 'rcfog']
     for word in ('n3c', 'n40', 'n4c', 'n50'):
         ops += ['rcw 0 804 ' + FS(1.0, 1000.0), 'rcall 0', 'rcall 0', 'rcp %s 4 ' % word + F(0.25), 'rcall 0', 'rcall 0']
     ops += ['rcw 0 804 %s %s' % (NAN, F(900.0)), 'rcall 0', 'rcall 0']
@@ -418,6 +420,79 @@ SEEN = [WATER + [cull.T1, 'rcon'] + pools() + CALM + seen(cull.SLOT), WATER + [c
         SAND + [cull.T1, 'rcon'] + seen(cull.SLOT)]
 # the same with the camera still and the Culling thread at work
 SEEN += [WATER + [cull.T1, 'rcon'] + beside(cull.SLOT), WATER + [cull.T1, 'rcon'] + beside(cull.SHADOW), SAND + [cull.T1, 'rcon'] + beside(cull.SLOT)]
+
+
+FOG_FUNCTIONS = [(0x00564B90, 0x84), (0x003FBEE8, 0x3E8), (0x003CC288, 0x2A8)]
+FOG_DEAD = (
+    _w('a shape past the five leaves the array as the stack had it, which is not the same twice (FIX (A), docs/fixes.md)', (0x003FBF20, 'failed'),
+       (0x003FBF24, 'run')) +
+    _w('not instructions: where each shape\'s loop is', *[(pc, 'run') for pc in range(0x003FBF28, 0x003FBF3C, 4)]))
+FOG_FOLDER = 'World/Environment/Fog/'
+
+
+def eye(near, far):
+    """The four numbers a fog reads of the inverse of a perspective between these distances."""
+    return 0.0, -1.0, 1 / far - 1 / near, 1 / far
+
+
+def made_fogs():
+    """0x00564B90 alone, on made-up fogs: each shape over ordinary places; no length and the wrong way round; what overflows a word's
+    bits both ways; the light buffers' own depths; numbers that are none."""
+    fog = lambda n, shape, start, end, density, m, a=0.0, z=1.0, flag=0, color='1 2 3': 'rcfogs %x %x %x %s %s' % (
+        n, shape, flag, color, ' '.join(v if isinstance(v, str) else F(v) for v in (start, end, density, a, z, *m)))
+    ops = [fog(i & 3, shape, start, end, density, eye(near, far), flag=flag, color=color) for i, (shape, (start, end, density), (near, far), flag, color) in enumerate(
+        (shape, place, planes, flag, color) for shape in range(5)
+        for place, flag, color in (((26.0, 35.0, 1.0), 0, 'ff 0 80'), ((3.0, 900.0, 2.5), 1, '0 ff 1'), ((0.0, 100.0, 0.3), 0xFE, '7f 80 81'), ((-5.0, 40.0, 7.0), 0xFF, '0 0 0'))
+        for planes in ((1.0, 1000.0), (0.2, 50.0), (20.0, 40.0)))]
+    for shape in range(5):
+        for start, end in ((30.0, 30.0), (40.0, 20.0), (0.0, 0.0), (5000.0, 6000.0), (30.0, 30.000002), (-20.0, -10.0)):
+            ops.append(fog(0, shape, start, end, 1.0, eye(1.0, 1000.0)))
+        for density in (0.0, -0.0, -1.0, -3.0, -90.0, 90.0, 1e30, -1e30, 1e-30, NAN, INF, NEG_INF):
+            ops.append(fog(1, shape, 10.0, 60.0, density, eye(2.0, 80.0)))
+        for a, z in ((0.0, 0.0), (1.0, 0.0), (0.5, 1.0), (0.0, 0.5), (0.0, -1.0), (0.25, 0.75), (NAN, 1.0), (0.0, NAN), (INF, 1.0), (0.0, INF), (-3.0, 8.0)):
+            ops.append(fog(2, shape, 3.0, 60.0, 1.0, eye(2.0, 80.0), a, z))
+        for m in ((0.0, -1.0, 0.0, 0.0), (0.0, 0.0, 0.0, 0.0), (NAN, -1.0, -0.5, 0.0), (0.0, NAN, -0.5, 0.0), (0.0, -1.0, NAN, 0.0), (0.0, -1.0, -0.5, INF), (2.0, -1.0, 1.0, 0.5),
+                  (-60.0, -3.0, 0.0, 1.0), (60.0, -3.0, 0.0, 1.0)):
+            ops.append(fog(3, shape, 3.0, 60.0, 1.0, m))
+        for start, end in ((NAN, 60.0), (3.0, NAN), (NEG_INF, 60.0), (3.0, INF), (INF, 60.0), (3.0, NEG_INF), ('00000001', '00000002')):
+            ops.append(fog(0, shape, start, end, 1.0, eye(2.0, 80.0)))
+    # the first depth's step and the last one's past what a word holds, up and down
+    for density, start, end, m in ((-300.0, 3.0, 60.0, (60.0, -3.0, 0.0, 1.0)), (-20.0, 3.0, 60.0, (60.0, -3.0, 0.0, 1.0)),
+                                   (-5.0, -20.0, -10.0, (-60.0, -63.0, 0.0, 1.0)), (-1.0, -20.0, -10.0, (-60.0, -63.0, 0.0, 1.0))):
+        ops += [fog(1, shape, start, end, density, m) for shape in (1, 2, 3, 4)]
+    # a depth at the very distance where the fog both starts and ends
+    ops += [fog(2, shape, 33.0, 33.0, 1.0, (60.0, -3.0, 0.0, 1.0)) for shape in range(5)]
+    r = random.Random(0x452)
+    for _ in range(150):
+        start = r.uniform(-10, 60)
+        ops.append(fog(r.randrange(4), r.randrange(5), start, start + r.choice((1, 1, 1, -1)) * r.uniform(0, 100), r.uniform(-1, 4), eye(r.uniform(0.1, 10), r.uniform(20, 9000))))
+    for _ in range(60):   # any numbers at all
+        ops.append(fog(r.randrange(4), r.randrange(5), *['%x' % r.getrandbits(32) for _ in range(3)], ['%x' % r.getrandbits(32) for _ in range(4)]))
+    return ops
+
+
+def game_fogs():
+    """Every fog of the player's files as a place uses it (0x0050419C), one for each of the two numbers at a time, written by the
+    calc for the camera as it starts out and with others, nearer and further."""
+    rom = startup_romfs.romfs()
+    names = sorted(p.split('/')[-1] for p in rom.paths if p.strip('/').startswith(FOG_FOLDER) and rom.paths[p][0] == 'f')
+    ops = at(1.0, 2.0, 3.0)
+    for name in names:
+        ops += ['rjfog - -', 'rjfog 0 ' + name, 'rjfog 1 ' + name]
+        for near, far in ((1.0, 1000.0), (10.0, 100.0), (1.0, 9000.0)):
+            ops += ['rcw 0 804 ' + FS(near, far), 'rcall 0', 'rcfog']
+    return names, ops
+
+
+@test('startup_fog', sources=startup_run.SOURCES + ME)
+def fog(c):
+    """A place's fog written for the GPU (0x00564B90): its curve (0x003FBEE8), the curve's words (0x003CC288), its color and
+    switches, and what is told to our renderer, which has to say what the words do."""
+    names, files = game_fogs()
+    c.check(len(names) == 20, 'the player has %d fogs, not 20' % len(names))
+    cases = [(NORMAL, DRAW_BASE + ['rcon'] + made_fogs(), None), (NORMAL, DRAW_BASE + ['rcon', 'rcblank', 'rjmap'] + files, None),
+             (NORMAL, DRAW_BASE + ['rcon', 'rcentry 0 0 3f800000 0 0 3e800000 1 1 1 ff 1 12 fe 40000000', 'rcnull 0 0', 'rcall 0'], 'fault@564bc4')]
+    startup_run.run(c, 'startup_fog', cases, dead=FOG_DEAD, start=DRAW_BASE, functions=FOG_FUNCTIONS)
 
 
 @test('startup_calc_draw', sources=startup_run.SOURCES + ME)

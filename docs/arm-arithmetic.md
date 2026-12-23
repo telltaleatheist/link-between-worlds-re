@@ -599,7 +599,7 @@ see into between the two switches; `harness_products` checks it.
   `u32`s through a byte pointer over its own loop counter, `cnt`, which the original's code re-reads and so stops after 21 iterations; clang 23 assumes the stores cannot reach it and runs 216, past the buffer: undefined behavior in
   the source, so the heap aborts). Both go to the hand-port list of ALBW-128.
 
-## The float library: sinf, cosf, tanf, powf (ALBW-140)
+## The float library: sinf, cosf, tanf, powf (ALBW-140), expf (ALBW-452)
 
 armcc's mathlib, as linked into the game, in `src/crt/arm_mathf.h` (`albw_crt::sinf`, `cosf`, `tanf`, `powf`):
 
@@ -610,6 +610,7 @@ armcc's mathlib, as linked into the game, in `src/crt/arm_mathf.h` (`albw_crt::s
 | tanf | 0x00591804 | 8 |
 | the reduction of large arguments (Payne-Hanek, 2/pi's bits at 0x006C3A04) | 0x005919C4 | sinf, cosf and tanf only |
 | powf | 0x00590EC8 | 7 |
+| expf | 0x00590B1C | the fog's curve (0x003FBEE8) |
 | powf's tail: two steps of scaling for an exponent of 126 or more, or an overflow or underflow | 0x00591550 | powf only (one branch, 0x005914B4) |
 
 0x00591550 is not a function of its own: powf's 1,672 bytes end exactly there, and the tail pops d8 to d10, which only
@@ -627,6 +628,11 @@ powf pushed. Its row in `docs/ported.tsv` says it is part of 0x00590EC8.
   - it multiplies by y, splitting the same way;
   - then 2^(n/16) comes from three 16-entry tables (0x006C390C, 0x006C394C, 0x006C398C), with the power of two put in
     by building its bits.
+- expf takes n = x * 4 / ln 2, rounded, and a polynomial for what is left. 2^((n & 3) / 4) comes from three tables of four at
+  0x006C385C, 0x006C386C and 0x006C387C. They are every fourth word of powf's three, so ours reads those (mathf_expf compares
+  them).
+  - The rest of n goes into the exponent, in two steps for |x| over 84.
+  - Under 2^-24 it answers 1. Past 104 either way, infinity or 0, with ERANGE.
 
 **The float library's tables.** None of the five is copied from the game: `src/crt/arm_mathf_tables.h` computes them
 once, on first use, with exact integer arithmetic (320-bit fixed point, truncated), and rounds each value once to a

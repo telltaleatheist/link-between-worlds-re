@@ -2419,6 +2419,7 @@ address	upstream_source	left_out	ours	story
 005648DC	src/work4/agent2/b5/func_001E536C.cpp	no	src/game/effect/effect_system.h	ALBW-368
 005648EC	src/work7/gpt21/func_005648EC.cpp	yes	src/game/effect/effect_resource.cpp	ALBW-386
 00564A78	src/work8/H6/func_00564A78.cpp	yes	src/game/graphics/model_instance.cpp	ALBW-422
+00564B90	src/work8/lead/matched_1020/00564B90.cpp	yes	src/game/graphics/fog.cpp	ALBW-452
 005670A0	src/work7/gpt21/func_005670A0.cpp	yes	src/game/sdk/h3d_element.cpp	ALBW-401
 00567588	src/work7/gpt21/func_00567588.cpp	yes	src/game/sdk/h3d_play.cpp	ALBW-389
 005675BC	src/work8/opus5/005675BC.cpp	yes	src/game/sdk/h3d_animation.cpp	ALBW-193

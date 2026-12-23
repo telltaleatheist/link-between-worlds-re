@@ -7,6 +7,7 @@
 #include "crt/arm_arith.h"
 #include "game/common/not_ported.h"
 #include "game/graphics/calc_parts.h"
+#include "game/graphics/fog.h"
 #include "game/graphics/light_buffers.h"
 #include "game/graphics/render_singleton.h"
 #include "game/sead/heap.h"
@@ -91,7 +92,7 @@ void Holder50450C::calc(Holder50450C* self) {
             }
             env[0] = 1;
             if (e.m8A) {
-                gCalcParts.writeEnvironment(source, buffers, e.m70, inverse);   // 0x00564B90
+                writeEnvironment(source, *buffers, e.m70, inverse);   // 0x00564B90
             } else if (e.m89) {
                 needSource(0x00504134);
                 for (int k = 0; k < 3; ++k)

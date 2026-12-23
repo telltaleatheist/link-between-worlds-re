@@ -1,6 +1,7 @@
-// The C library's float sine, cosine, tangent, power and arc tangent, as the game's code has them (armcc's mathlib,
+// The C library's float sine, cosine, tangent, power, exponential and arc tangent, as the game's code has them (armcc's mathlib,
 // docs/arm-arithmetic.md, "The float library"): USA 0x0059163C sinf, 0x005909A0 cosf, 0x00591804 tanf, 0x005919C4
-// their reduction of large arguments, 0x00590EC8 powf with its tail at 0x00591550, 0x0059069C atan2f.
+// their reduction of large arguments, 0x00590EC8 powf with its tail at 0x00591550, 0x00590B1C expf,
+// 0x0059069C atan2f.
 //
 // Every step is the VFP's, in the code's order: a multiply-add (VMLA, VMLS) is a product rounded and then a sum rounded,
 // never fused (build with -ffp-contract=off); every product goes through albw_f32_mul_fz, so a result under the
@@ -414,8 +415,48 @@ inline float powf(float x, float y) {
     }
     game_errno() = 2;
     if (overflow)
-        return signedLike(mul(F(0x70000000u), F(0x70000000u)), sign);   // 2^93 squared: infinity
+        return signedLike(mul(F(0x70000000u), F(0x70000000u)), sign);   // 2^97 squared: infinity
     return signedLike(zero, sign);   // 0x005919B4's tiny square, flushed: zero
+}
+
+// 0x00590B1C: e to the x. x is n quarters of ln 2 and a rest, the rest's part from a polynomial and the quarters' from the powers of
+// 2^(1/4), which are every fourth of powf's (0x006C385C, 0x006C386C, 0x006C387C hold them again); the whole twos go into the exponent,
+// in two steps for |x| from 84 to 104. Under 2^-24 it is 1. Past 104, or where the two steps overflow or come to nothing, errno is 2
+// (ERANGE).
+inline float expf(float x) {
+    using namespace mathf_detail;
+    const uint32_t twice = B(x) << 1;
+    const bool negative = (B(x) & 0x80000000u) != 0;
+    const float infinite = F(0x7F800000u);   // the original squares 2^97 for it, and 2^-95 for a zero (0x005919B4)
+    if (twice >= 0xFF000000u)
+        return B(x) == 0xFF800000u ? 0.0f : albw_f32_canon(x + x);
+    if (twice < 0x67000000u)
+        return 1.0f;
+    if (twice > 0x85A00000u) {
+        game_errno() = 2;
+        return negative ? 0.0f : infinite;
+    }
+    const bool twoSteps = twice > 0x85500000u;
+    const int32_t n = albw_f32_to_s32(mla(negative ? -0.5f : 0.5f, x, F(0x40B8AA3Bu)));   // 4 / ln 2
+    const float quarters = float(n);
+    float r = mls(x, quarters, F(0x3E317000u));   // ln 2 / 4 in two parts
+    r = mls(r, quarters, F(0x3705FDF4u));
+    float p = mla(F(0x3E2ABB12u), r, F(0x3D2ABB12u));
+    p = mla(F(0x3EFFFFFFu), r, p);
+    p = mla(F(0x3F7FFFFFu), r, p);
+    p = mul(p, r);
+    const mathf_tables::Tables& t = mathf_tables::tables();
+    const int k = 4 * (n & 3);
+    const float value = mla(F(t.exp2Low[k]), F(t.exp2[k]), p) + F(t.exp2High[k]);
+    const int32_t twos = n >> 2;
+    const auto power = [](int32_t e) { return F(0x3F800000u + (uint32_t(e) << 23)); };
+    if (!twoSteps)
+        return mul(power(twos), value);
+    const int32_t half = (twos + (twos < 0 ? 1 : 0)) >> 1;
+    const float result = mul(power(twos - half), mul(power(half), value));
+    if (B(result) == 0 || B(result) == 0x7F800000u)
+        game_errno() = 2;
+    return result;   // never a denormal under flush-to-zero (0x0058FBFC)
 }
 
 namespace mathf_detail {

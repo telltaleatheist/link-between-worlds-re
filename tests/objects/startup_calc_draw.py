@@ -30,6 +30,12 @@ answered on both sides; calc_draw_ops.h is our side. Every value is a hexadecima
   'rcplay i'         animation i of the filter's animator playing (its first play's +0x04)
   'rcentry i ...'    the camera holder's entry i made (its count i + 1): +0x70, +0x78, +0x7C, +0x80, +0x84, +0x88 to +0x8A, then
                      its source's +0x29, +0x2C to +0x2E and +0x38
+  'rcfogof i k s e'  entry i's source: its fog's shape (+0x28), start and end (+0x30, +0x34)
+  'rcfog'            the four environments' bytes, their tables too; ours says when a table was told differently from its words
+  'rcfogs n k f r g b s e d a z m0 .. m3'  0x00564B90 alone: environment n from a made-up fog of shape k, +0x29 f, a color, start, end
+                     and density, with the light buffers' +0x58 and +0x5C a and z, and the four numbers of the inverse projection it
+                     reads, the rest made up; then as 'rcfog'
+  'rcblank'          the three bytes of each environment that nothing writes (+5 to +7) cleared: they hold what the heap had
   'rcgone i'         0 the lights', 1 the camera holder, 2 the filters' holder, 3 the culling singleton, 4 the first light,
                      5 the camera holder's light buffers, taken away
   'rcnull w i'       a pointer taken away: entry i's source (0), place i of the singleton's first pool's list (1), the record
@@ -46,15 +52,16 @@ import startup_light_calc
 import startup_place_light
 
 OPS = ('rcon', 'rcall', 'rcp', 'rcshow', 'rcinst', 'rcslot', 'rclist', 'rcrow', 'rcscene', 'rcf74', 'rcsc', 'rclink',
-       'rcmode', 'rcfil', 'rcplay', 'rcentry', 'rcgone', 'rcwire', 'rcents', 'rcnull', 'rcnum', 'rchand') + startup_light_calc.OPS + startup_area.OPS + startup_place_light.OPS
+       'rcmode', 'rcfil', 'rcplay', 'rcentry', 'rcgone', 'rcwire', 'rcents', 'rcnull', 'rcfogof', 'rcfog', 'rcfogs', 'rcblank', 'rcnum', 'rchand') + startup_light_calc.OPS + startup_area.OPS + startup_place_light.OPS
 SINGLETON, ENGINE, LIGHT, CULLING, HOLDER, FILTERS, ASSETS = (0x0070B960, 0x00712468, 0x0070BB18, 0x0070B928, 0x0070B9E8,
                                                               0x0070BB80, 0x0070BC60)
 LINK, PLAY, GAME, SCROLLS, STATICS = 0x0070FB60, 0x00708998, 0x0070B728, 0x0070BBA0, 0x005A5A6C
+WRITE_FOG = 0x00564B90
 CALC, SET_SHOWN, COLOR_NUMBER, HAND_OVER = 0x001312BC, 0x004CF478, 0x00522E00, 0x00233828
 AT = arm_original.HEAP + 0x1F8000
 SOURCES, PARTS, LISTS = AT, AT + 0x400, AT + 0xC00
 ANSWERS = (0x0010B3E4, 0x00109494)     # mov r0, #0 or #1, then bx lr
-STAND_INS = {0x003879FC: 'E', 0x00504804: 'e', 0x00564B90: 'w'}
+STAND_INS = {0x003879FC: 'E', 0x00504804: 'e'}
 
 
 class DrawOps:
@@ -67,18 +74,14 @@ class DrawOps:
 
     def _stand_in(self, uc, pc, size, user):
         from unicorn import arm_const as A
-        o, w = self.render.orig, self.render._words
+        o = self.render.orig
         r = [uc.reg_read(getattr(A, 'UC_ARM_REG_R%d' % i)) for i in range(4)]
-        sp = uc.reg_read(A.UC_ARM_REG_SP)
-        stack = lambda i: o.u32(sp + 4 * i)
-        k, light = STAND_INS[pc], o.u32(LIGHT)
+        k = STAND_INS[pc]
         h = lambda *v: ','.join('%x' % x for x in v)
         if k == 'E':
             line = h((r[0] - startup_light_calc.OBJECTS) // 0x200)
-        elif k == 'e':
-            line = h((r[0] - o.u32(HOLDER) - 0x68) // 0x94, o.u8(r[0] + 0x8A))
         else:
-            line = h((r[0] - SOURCES) // 0x40, r[1] == light + 0x10, r[2]) + ',' + w(r[3], 16)
+            line = h((r[0] - o.u32(HOLDER) - 0x68) // 0x94, o.u8(r[0] + 0x8A))
         self.log.append(k + line)
         uc.reg_write(A.UC_ARM_REG_R0, 0)
         uc.reg_write(A.UC_ARM_REG_PC, uc.reg_read(A.UC_ARM_REG_LR))
@@ -178,6 +181,12 @@ class DrawOps:
                 e = u(states) + 0x154 * i
                 out += ',' + h(struct.unpack('<H', o.o.read(e, 2))[0]) + ',' + w(e + 0xF8, 2) + ',' + w(e + 0x110, 2)
         return out
+
+    def _fogs(self):
+        o = self.render.orig
+        envs = o.u32(o.u32(LIGHT) + 0x18)
+        line = lambda e: ','.join(['%x' % o.u8(e + k) for k in range(5)] + ['%x' % v for v in struct.unpack('<132I', o.o.read(e + 8, 0x210))])
+        return '/'.join(line(envs + 0x218 * i) for i in range(4))
 
     def op(self, kind, words):
         o = self.render.orig
@@ -281,6 +290,25 @@ class DrawOps:
             put(source + 0x38, x[13])
             put(u(n + 0x5C) + 4 * i, e)
             put(n + 0x54, i + 1)
+        elif kind == 'rcfogof':
+            o.o.write(SOURCES + 0x40 * x[0] + 0x28, bytes([x[1]]))
+            o.o.write(SOURCES + 0x40 * x[0] + 0x30, struct.pack('<2I', *x[2:4]))
+        elif kind == 'rcfog':
+            return self._fogs()
+        elif kind == 'rcblank':
+            for i in range(4):
+                o.o.write(u(g + 0x18) + 0x218 * i + 5, bytes(3))
+        elif kind == 'rcfogs':
+            source, inverse = PARTS + 0x600, PARTS + 0x640
+            o.o.write(source, bytes(0x28) + bytes([x[1], x[2], 0, 0, *x[3:6], 0]) + struct.pack('<3I', *x[6:9]))
+            m = [struct.unpack('<I', struct.pack('<f', i - 7.5))[0] for i in range(16)]
+            m[10], m[11], m[14], m[15] = x[11:15]
+            o.o.write(inverse, struct.pack('<16I', *m))
+            kept = o.o.read(g + 0x10 + 0x58, 8)
+            o.o.write(g + 0x10 + 0x58, struct.pack('<2I', *x[9:11]))
+            o.call(WRITE_FOG, [source, g + 0x10, x[0], inverse])
+            o.o.write(g + 0x10 + 0x58, kept)
+            return self._fogs()
         elif kind == 'rcgone':
             put((LIGHT, HOLDER, FILTERS, CULLING, g + 0xF9C, n + 0x10)[x[0]], 0)
         elif kind == 'rcnull':

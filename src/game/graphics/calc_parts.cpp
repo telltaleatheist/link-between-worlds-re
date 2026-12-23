@@ -11,7 +11,6 @@ namespace display {
 
 CalcParts gCalcParts = {
     [](Entry50450C*) { notPorted(0x00504804); },
-    [](EnvironmentSource*, LightBuffers*, uint32_t, const float*) { notPorted(0x00564B90); },
 };
 
 float fadeShare(uint32_t count, uint32_t frames, float step) {

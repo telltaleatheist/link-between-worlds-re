@@ -16,6 +16,7 @@
 #include "game/graphics/bch_animation.h"
 #include "game/graphics/bch_model.h"
 #include "game/graphics/calc_parts.h"
+#include "game/graphics/fog.h"
 #include "game/graphics/holder_2330f8.h"
 #include "game/graphics/holder_50450c.h"
 #include "game/graphics/light_ctrl.h"
@@ -72,9 +73,6 @@ inline void standIn() {
         while (e != Holder50450C::sInstance->entries.slot(int(i)))
             ++i;
         log("e" + hx(i) + "," + hx(e->m8A));
-    };
-    p.writeEnvironment = [](EnvironmentSource* s, LightBuffers* b, uint32_t number, const float* inverse) {
-        log("w" + hx(uint32_t(s - sources())) + "," + hx(b == &lights().buffers) + "," + hx(number) + "," + floats(inverse, 16));
     };
 }
 
@@ -172,6 +170,28 @@ inline std::string word(const uint8_t* p) {
     const uint32_t v = albw_ctr::le32(p);
     std::memcpy(&f, &v, 4);
     return floats(&f, 1);
+}
+
+// The environments' whole bytes; a fog's table told differently from its words, or kept with none written, is said.
+inline std::string fogs() {
+    const LightBuffers& b = lights().buffers;
+    std::string out;
+    for (uint32_t i = 0; i < b.envCount; ++i) {
+        const uint8_t* const env = b.envs + 0x218 * i;
+        out += (i ? "/" : "") + bytes({env[0], env[1], env[2], env[3], env[4]});
+        for (uint32_t at = 8; at < 0x218; at += 4)
+            out += "," + word(env + at);
+        const bool written = albw_ctr::le32(env + 0x0C) != 0;
+        bool right = written == (b.fogs[i] != nullptr) && (!written || b.fogs[i]->size() == 128);
+        for (uint32_t k = 0; written && right && k < 128; ++k) {
+            const uint32_t w = albw_ctr::le32(env + (k ? 0x14 + 4 * k : 0x10));
+            const albw_gfx::record::Step& s = (*b.fogs[i])[k];
+            right = uint32_t(s.value) == w >> 13 && (uint32_t(int32_t(s.to_next)) & 0x1FFF) == (w & 0x1FFF) && s.to_next >= -4096 && s.to_next < 4096;
+        }
+        if (!right)
+            out += " told wrongly";
+    }
+    return out;
 }
 
 inline std::string line() {
@@ -416,6 +436,46 @@ bool op(const std::string& op, const std::vector<std::string>& words, X x, std::
         s.setFloat(0x38, f(13));
         h.entries.ptrs[i] = e;
         h.entries.ptrNum = int32_t(i) + 1;
+        return true;
+    }
+    if (op == "rcfogof") {
+        EnvironmentSource& s = sources()[x(0)];
+        s.bytes[0x28] = uint8_t(x(1));
+        s.setFloat(0x30, f(2));
+        s.setFloat(0x34, f(3));
+        return true;
+    }
+    if (op == "rcfog") {
+        answer = fogs();
+        return true;
+    }
+    if (op == "rcblank") {
+        LightBuffers& b = lights().buffers;
+        for (uint32_t i = 0; i < b.envCount; ++i)
+            std::memset(b.envs + 0x218 * i + 5, 0, 3);
+        return true;
+    }
+    if (op == "rcfogs") {
+        EnvironmentSource s = {};
+        s.bytes[0x28] = uint8_t(x(1));
+        s.bytes[0x29] = uint8_t(x(2));
+        for (size_t k = 0; k < 3; ++k)
+            s.bytes[0x2C + k] = uint8_t(x(3 + k));
+        for (uint32_t k = 0; k < 3; ++k)
+            s.setFloat(0x30 + 4 * k, f(6 + k));
+        LightBuffers& b = lights().buffers;
+        const float nearest = b.m58, farthest = b.m5C;
+        b.m58 = f(9);
+        b.m5C = f(10);
+        float inverse[16];
+        for (uint32_t k = 0; k < 16; ++k)
+            inverse[k] = float(k) - 7.5f;
+        for (uint32_t k = 0; k < 4; ++k)
+            inverse[10 + k % 2 + 4 * (k / 2)] = f(11 + k);
+        writeEnvironment(&s, b, x(0), inverse);
+        b.m58 = nearest;
+        b.m5C = farthest;
+        answer = fogs();
         return true;
     }
     if (op == "rcnull") {

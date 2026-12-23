@@ -1,5 +1,5 @@
 """The C library's float sine, cosine, tangent, power (USA 0x0059163C, 0x005909A0, 0x00591804, 0x00590EC8 with its
-tail at 0x00591550) and arc tangent (0x0059069C, with 0x0058FBFC), and their large-argument reduction (0x005919C4), run as the original code in Unicorn and as
+tail at 0x00591550), exponential (0x00590B1C) and arc tangent (0x0059069C, with 0x0058FBFC), and their large-argument reduction (0x005919C4), run as the original code in Unicorn and as
 src/crt/arm_mathf.h on the same inputs, compared bit for bit, NaNs included, with the errno each leaves
 (0x007A9140, 0 before each call).
 
@@ -25,11 +25,11 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'
 import objects_run  # noqa: E402  (the condition test and the literal finder)
 
 ROOT = native.ROOT
-SIN, COS, TAN, POW, RRED, ATAN2, CLASSIFY = 0x0059163C, 0x005909A0, 0x00591804, 0x00590EC8, 0x005919C4, 0x0059069C, 0x0058FBFC
+SIN, COS, TAN, POW, RRED, ATAN2, CLASSIFY, EXP = 0x0059163C, 0x005909A0, 0x00591804, 0x00590EC8, 0x005919C4, 0x0059069C, 0x0058FBFC, 0x00590B1C
 ERRNO = 0x007A9140
 FMOD, REM, CASES = 0x00590DEC, 0x00691F88, 0x00114D80
 SIZES = {SIN: 456, COS: 380, TAN: 432, RRED: 324, POW: 1908, FMOD: 220, REM: 296,
-         CASES: 160, ATAN2: 624, CLASSIFY: 44}   # docs/port-inventory.tsv
+         CASES: 160, ATAN2: 624, CLASSIFY: 44, EXP: 560}   # docs/port-inventory.tsv
 SRC = ['src/crt/arm_mathf.h', 'src/crt/arm_mathf_tables.h', 'src/crt/arm_float.h', 'src/crt/arm_mul_fz.h', 'tests/assets/mathf_cli.cpp',
        'tests/native/quiet_faults.h', 'tests/differential/test_mathf.py']
 _exe = []
@@ -316,6 +316,46 @@ def tables(c):
     at = [a + 4 * i for a, n in TABLES for i in range(n)]
     bad = ['0x%08X: the original %08x, ours %08x' % (a, w, g) for a, w, g in zip(at, want, got) if w != g]
     c.check(not bad, 'tables: %d words differ: %s' % (len(bad), '; '.join(bad[:8])))
+
+
+def exponents():
+    """Every special, the edges of the code's paths (2^-24, 84 and 104) and of its results (the largest float, the smallest
+    normal), beside each quarter of ln 2 and half way between two, and random values and patterns."""
+    v = list(SPECIAL)
+    for b in (0x33800000, 0x42A80000, 0x42D00000, 0x42B17218, 0x42AEAC50, 0x42CE8ED0):
+        for s in (0, 0x80000000):
+            v += [x | s for x in near(b, 4)]
+    for n in range(-620, 621):
+        for part in (0, 0.5):
+            v += near(bits((n + part) * math.log(2) / 4), 1)
+    rng = random.Random(452)
+    v += [bits(rng.uniform(-110, 110)) for _ in range(8000)]
+    v += [bits(rng.uniform(-2, 2)) for _ in range(4000)]
+    v += [(rng.getrandbits(1) << 31) | (rng.randint(100, 134) << 23) | rng.getrandbits(23) for _ in range(4000)]
+    v += [rng.getrandbits(32) for _ in range(4000)]
+    return v
+
+
+EXP_WAIVE = [
+    ('a product under flush-to-zero is never a denormal, so 0x0058FBFC never answers 4 for the result and 0x005919B4 is '
+     'never called for one', [(0x00590CCC, 'held')]),
+]
+
+
+@test('mathf_expf', sources=SRC)
+def expf(c):
+    """expf (0x00590B1C) with the errno it leaves, and that its three tables of four are every fourth word of powf's, which ours
+    takes them from."""
+    o = arm_original.original()
+    xs = exponents()
+    cover = Coverage(o, [EXP])
+    theirs = [original(o, EXP, [x]) for x in xs]
+    cover.check(c, 'expf', EXP_WAIVE)
+    compare(c, 'expf', [(x,) for x in xs], run_native(['exp %08x' % x for x in xs]), theirs)
+    code = arm_original.code_bin_path().read_bytes()
+    word = lambda a: struct.unpack_from('<I', code, a - 0x00100000)[0]
+    for own, powers in ((0x006C385C, 0x006C390C), (0x006C386C, 0x006C394C), (0x006C387C, 0x006C398C)):
+        c.check([word(own + 4 * i) for i in range(4)] == [word(powers + 16 * i) for i in range(4)], 'the table at 0x%08X' % own)
 
 
 def fmod_pairs():

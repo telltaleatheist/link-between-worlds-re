@@ -187,8 +187,8 @@ file's lists are told once, when the file is loaded. What the game writes betwee
 - **Shadows** (`shadow.cpp`) are `ModelShadow`, and turn the fog off.
 - **The lights' kept lists.** A material's lights are written into a list once and called again while nothing of them changes. Where the lights are
   can change every frame, so that is written after each call. For the second eye there is a list of its own with only that (`0x003FA6B0`).
-- **The fog's table** goes with its numbers: `LightBuffers::fogs` has each place's steps, given by whoever makes the table's words (`0x00564B90`).
-  A place with none tells no table, and then the test fails.
+- **The fog's table** goes with its numbers: `LightBuffers::fogs` has each place's steps, given by `writeEnvironment` (`0x00564B90`, fog.cpp), which
+  makes the table's words. A place with none tells no table, and then the test fails.
 - **Memory.** A setting is 456 bytes, and a surface's list has about 45 of them. They are kept for as long as the file is loaded.
 
 ## Layouts and text

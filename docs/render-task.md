@@ -1111,7 +1111,7 @@ block after each.
 
 The camera holder keeps the last calc's inverse projection (+0x14); when one of four words of it changed, every entry is
 written again. Each entry's number names one of the light buffers' environments. An entry that is on fades one float
-toward its target, and is written whole (`0x00564B90`) when anything changed, or by its four small bytes when only they did.
+toward its target, and is written whole (`0x00564B90`; docs/lighting-setup.md, "Fog") when anything changed, or by its four small bytes when only they did.
 
 ### The filters' step (`0x002709CC`, `0x0016D47C`)
 

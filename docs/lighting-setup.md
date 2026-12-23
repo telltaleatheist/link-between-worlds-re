@@ -165,13 +165,31 @@ a fog section, one fog each.
   the second flag byte) and `0xE1` (a 24-bit color from the fog entry), then, when the entry's first byte is set,
   copies a 0x210-byte block (the density table commands) from the entry. Fog entries are 0x218 bytes each (material
   fog index times that) and the function is called only from 0x1708A0.
-- **0x3CC288** builds a density table: write index `0xE6` = 0 and data `0xE8` (127 words with the hardware's header
-  `0x07FF00E8`) from an array of floats (a minimum and maximum and the samples between), clamped. Called from 0x564B90.
+- **0x564B90** writes a fog entry from a fog's record in its file: a byte for the shape (+0x28), the second flag (+0x29 bit 0),
+  the color (+0x2C) and three floats: where the fog starts and ends (+0x30, +0x34) and its density (+0x38). It turns the entry on.
+- **0x3FBEE8** makes the curve: how much of a model's own color is left at 128 depths, the first at 0 and each 1/128 nearer
+  to -1. The distance of each comes from the inverse of the camera's projection. Up to the start it is 1. Then, with `d` how
+  far along it is from start to end:
+
+  | Shape | Left | Past the end |
+  |---|---|---|
+  | 0 | `1 - d` | 0 |
+  | 1 | `exp(-d * density)` | 0 |
+  | 2 | `exp(-(d * density)^2)` | 0 |
+  | 3 | as 1 | goes on |
+  | 4 | as 2 | goes on |
+
+  The player's 20 files have shape 0, but for `cave_LiftDark`, which has shape 1, and all have a density of 1.
+  A start and end that are the same give 1 up to there and 0 past it, in every shape with a density above 0.
+- **0x3CC288** turns the curve into words: write index `0xE6` = 0 and data `0xE8` (the first word, then 127 more under the header
+  `0x07FF00E8`). Each has 11 bits of the value, held under 1, and 13 bits with a sign of the step to the next, in 2048ths, held from
+  -2 to just under 2. A NaN or an infinite number is 0 in both.
 - **0x3CBF44** (called from 0x2C2610) and the hits at 0x26EB74, 0x2E39E8, 0x401160, 0x401E44, 0x402110, 0x41F970,
   0x518694 and 0x563918 also write `0xE0`; they are other state writers, not read here.
-- **Material fog index:** 0 in 16,436 materials, 1 in 125 (ALBW-58). The BCH fog sections hold two floats the
-  survey read as near and far distances and three float 1.0 scale values; the 20 files and the name of the sets are
-  in the dump's scene files. How a fog entry reaches the entry array 0x565130 reads: **not checked**.
+- **Material fog index:** 0 in 16,436 materials, 1 in 125 (ALBW-58). Entry 0 and 1 are
+  the place's two fogs (below).
+- Ours: fog.cpp, and `giveFog` in mesh_material.cpp. startup_fog compares the entries with the original's, on every fog of the
+  player's and on made-up ones, and what is told to our renderer with the words.
 
 ## A place's light
 

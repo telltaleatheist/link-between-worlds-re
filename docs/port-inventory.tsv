@@ -12558,7 +12558,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003CC140	164	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/common/numeric_leaves.cpp float_to_fixed12	leaf_float_to_fixed12				
 003CC1E4	76	honest	src/work8/lead/matched_1020/003CC1E4.c	sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/sdk/gx_command_call.cpp nn::gx::padList	startup_layout_text_draw		free		
 003CC230	88	honest	src/work8/lead/matched_1020/003CC230.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/sdk/gx_command_call.cpp nn::gx::callList	startup_layout_text_draw		layout		
-003CC288	680	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'						
+003CC288	680	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/graphics/fog.cpp albw::display::writeFogTable	startup_fog				
 003CC530	236	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/sdk/gr_shader_full.cpp nn::gr::FullShader::setUp	gr_shader_full,startup_primitive_renderer				
 003CC61C	2520	unmatched		sdk/system	sandwich: 1 unlabelled between 003CC530 and 003CCFF4	src/game/sdk/gr_shader.cpp nn::gr::writeOutputCommands	gr_shader_full,startup_primitive_renderer,gr_shader_setup				
 003CCFF4	12	honest	src/work5/templater/gen/func_003CCFF4.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/graphics/state_commands.cpp fixedCommands	startup_render_singleton		free		003CD000
@@ -13465,7 +13465,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003FBC88	160	unmatched		unknown	no evidence	src/game/engine/geometry_leaves.cpp mtx34_z_rotation_of_product_column1	geometry_leaves				
 003FBD28	356	unmatched		unknown	no evidence						
 003FBE8C	92	honest	src/work8/lead/matched_1020/003FBE8C.cpp	unknown	no evidence	src/game/engine/vec_leaves.cpp normalize_vector_to	hand_normalize_vector_to_3fbe8c		free		
-003FBEE8	1000	unmatched		unknown	no evidence						
+003FBEE8	1000	unmatched		unknown	no evidence	src/game/graphics/fog.cpp albw::display::fogCurve	startup_fog				
 003FC2D0	40	honest	src/work7/gpt19/func_003FC2D0.cpp	unknown	no evidence	src/game/graphics/light_buffers.cpp (in LightBuffers::setUpAt)	startup_lights		free		
 003FC2F8	92	honest	src/work8/lead/matched_1020/003FC2F8_replace_flags_1128.c	unknown	no evidence	src/game/graphics/mesh_material.cpp giveLightRow	startup_mesh_material		casts		
 003FC354	268	unmatched		unknown	no evidence	src/game/graphics/bch_file.cpp writeTextureList	startup_bch_models				
@@ -20445,7 +20445,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0056497C	252	unmatched		unknown	no evidence	src/game/graphics/mesh_lights.cpp depthOffsetCommands	startup_light_words,startup_mesh_lights,startup_mesh_material				
 00564A78	68	honest	src/work8/H6/func_00564A78.cpp	unknown	no evidence	src/game/graphics/model_instance.cpp ModelInstance::joint	startup_model_play,link_body		layout		00564ABC
 00564ABC	212	unmatched		unknown	no evidence	src/game/graphics/bch_file.cpp albw::display::findName	startup_bch_models				
-00564B90	132	honest	src/work8/lead/matched_1020/00564B90.cpp	unknown	no evidence				layout		
+00564B90	132	honest	src/work8/lead/matched_1020/00564B90.cpp	unknown	no evidence	src/game/graphics/fog.cpp albw::display::writeEnvironment	startup_fog		layout		
 00564C14	396	unmatched		unknown	no evidence	src/game/graphics/mesh_lights.cpp giveKeptLights	startup_mesh_lights,startup_mesh_material				
 00564DA0	912	unmatched		unknown	no evidence	src/game/graphics/mesh_lights.cpp colorLights	startup_light_words,startup_mesh_lights,startup_mesh_material				
 00565130	212	unmatched		unknown	no evidence	src/game/graphics/mesh_material.cpp giveFog	startup_mesh_material				
@@ -21703,7 +21703,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0059069C	624	unmatched		unknown	no evidence	src/crt/arm_mathf.h albw_crt::atan2f	mathf_atan2f,sound_3d_update				
 0059090C	148	unmatched		unknown	no evidence	src/game/crt/runtime_leaves.cpp game_ceilf	leaf_game_ceilf				
 005909A0	380	unmatched		unknown	no evidence	src/crt/arm_mathf.h albw_crt::cosf	mathf_cosf				
-00590B1C	560	unmatched		unknown	no evidence						
+00590B1C	560	unmatched		unknown	no evidence	src/crt/arm_mathf.h albw_crt::expf	mathf_expf				
 00590D4C	160	unmatched		unknown	no evidence	src/game/crt/runtime_leaves.cpp game_floorf	leaf_game_floorf				
 00590DEC	220	unmatched		unknown	no evidence	src/crt/arm_mathf.h albw_crt::fmodf	mathf_fmodf,effect_curve,effect_frame_matrices,effect_frame_update				
 00590EC8	1908	unmatched		unknown	no evidence	src/crt/arm_mathf.h albw_crt::powf	mathf_powf				
