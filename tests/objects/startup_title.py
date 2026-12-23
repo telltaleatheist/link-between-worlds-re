@@ -188,7 +188,8 @@ class TitleOps:
         r = [uc.reg_read(getattr(A, 'UC_ARM_REG_R%d' % i)) for i in range(4)]
         to, answer = uc.reg_read(A.UC_ARM_REG_LR), 0
         world = u(WORLD_PTR)
-        if pc in ANSWERED and pc not in o.until or pc == startup_file_way.FILE_SELECT and self.way.real:   # a stop again; the game's own
+        if (pc in ANSWERED and pc not in o.until or pc == startup_file_way.FILE_SELECT and self.way.real   # a stop again; the game's own
+                or pc == 0x00320DB0 and self.way.naming):
             return
         if pc == 0x00320DB0 and self.way.real_name:
             return

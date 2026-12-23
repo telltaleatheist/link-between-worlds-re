@@ -517,6 +517,18 @@ bool SoundSystem::startChecked(SoundSystem* system, const sead::SafeString& name
     return e != nullptr;
 }
 
+// 0x00587B7C. FIX (A): with no sound system or no ring the original reads through null.
+bool SoundSystem::holdSound(SoundSystem* system, uint32_t id, Part10A464* record) {
+    if (!system)
+        originalFaults(0x00587B80, "no sound system");
+    if (!system->ring40)
+        originalFaults(0x0025BAF0, "no ring");
+    Entry109A64* const e = system->ring40->startById(id);
+    if (e && record)
+        record->take(e);
+    return e != nullptr;
+}
+
 // 0x00379AEC
 Entry10A4CC* SoundSystem::findGroup(uint32_t id) {
     if (!pool48)

@@ -405,7 +405,7 @@ bool bootOp(const std::string& text, sead::Heap* root, std::vector<std::string>&
         answer = cecOp(words);
     } else if (op == "bwake" || op == "bresume" || op == "bquit" || op == "bsend" || op == "bsleep" || op == "bask" ||
                op == "bspend" || op == "btdel" || op == "btfree" || op == "bunpark" || op == "bbusy" || op == "bcoin" ||
-               op == "bsv" || op == "bsopen" || op == "bsstep") {
+               op == "bsv" || op == "bsopen" || op == "bsstep" || op == "bdelfile") {
         // the game threads after the prepare: woken, resumed, told to quit, sent a message, run while main sleeps,
         // asked for coins, destroyed, unparked, put in or out of the busy array; or the coin library's answers set
         albw::EngineSingleton* e = albw::EngineSingleton::sInstance;
@@ -452,6 +452,8 @@ bool bootOp(const std::string& text, sead::Heap* root, std::vector<std::string>&
                 answer = hex(s->thread == e->save);
             } else if (op == "bsstep") {
                 albw::SaveData::sInstance->step();
+            } else if (op == "bdelfile") {
+                answer = hex(albw::SaveData::sInstance->deleteFile(uint32_t(i)));
             } else if (op == "bsv") {   // Save asked for state i through its request
                 albw::SaveThread* s = e->save;
                 bool got = false;

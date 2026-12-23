@@ -58,6 +58,7 @@
   'bsstep'       the save data's status step (0x004C4110)
                  once 'bsfill' has run, the save data from +0x9B8 to its end and the global random generator's state
                  are compared whole after each of these
+  'bdelfile i'   slot i deleted (0x004C3824): its answer; the same compared after it
   'btfree'       BackgroundLoad destroyed and given back through slot +0x04 (0x003AEAAC), after it ended
   'btdel i'      game thread i destroyed through its vtable's slot +0x00, as a heap's destruction does
                  after each of these too: the threads (a destroyed one without its queue buffer and OS object, given
@@ -88,10 +89,11 @@ FRAMEWORK = 0x00714FA8   # the framework (its task manager at +0x1C)
 SAVE, CRC_TABLE, CRC_READY, RANDOM = 0x00711DE8, 0x0079D790, 0x00714E80, 0x00715388
 SAVE_MAKE, RANDOM_INIT = 0x004C3914, 0x0049BB88
 SAVE_OPEN, SAVE_STEP = 0x004C36DC, 0x004C4110
+DELETE_FILE = 0x004C3824
 READ_SETTINGS, PREPARE, WAKE_ALL = 0x00297AD8, 0x0014A6A4, 0x001E2720
 THREAD_SIZES = (0x110, 0xB4, 0xB8)
 THREAD_OPS = ('bwake', 'bresume', 'bquit', 'bsend', 'bsleep', 'bask', 'bspend', 'bunpark', 'bbusy', 'bcoin', 'btdel', 'btfree',
-              'bsv', 'bsopen', 'bsstep')
+              'bsv', 'bsopen', 'bsstep', 'bdelfile')
 STREET = 0x00709EC0   # the file select's StreetPass object
 SAVE_OPS = ('bsfill', 'bsput', 'bfs', 'bfinfo', 'bfpoke', 'bfcrc', 'bftrunc', 'bfdel')
 # Save's requests by the state they ask for
@@ -477,6 +479,8 @@ class Boot:
                     answer = '%x' % (o.u32(o.u32(SAVE) + 0x10) == threads[1])
                 elif kind == 'bsstep':
                     o.call(SAVE_STEP, [o.u32(SAVE)])
+                elif kind == 'bdelfile':   # a file deleted: 0x004C3824's answer
+                    answer = '%x' % (o.call(DELETE_FILE, [o.u32(SAVE), n]) & 0xFF)
                 elif kind == 'btfree':   # BackgroundLoad through slot +0x04, its deleting destructor (0x003AEAAC)
                     self.freed.add(threads[0])
                     o.call(o.u32(o.u32(threads[0]) + 4), [threads[0]])

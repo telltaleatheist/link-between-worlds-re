@@ -17,9 +17,11 @@
 #include "game/common/scene_tasks.h"
 #include "game/app/game_input.h"
 #include "game/app/save_data.h"
+#include "game/app/streetpass.h"
 #include "game/common/message_window.h"
 #include "game/common/object_0070b800.h"
 #include "game/common/object_0070b850.h"
+#include "game/sead/random.h"
 #include "game/layout/text_box.h"
 #include "game/message/msg_mgr.h"
 #include "game/sound/sound_system.h"
@@ -59,9 +61,7 @@ inline void answerWay() {
 // As they are with nothing answered.
 inline const albw::FileNameParts gNameStops = albw::gFileNameParts;
 inline void (*gFileSelect)(albw::TaskFileSelect*) = albw::gFileSelectParts.fileSelect;
-
-// The file's name as the game's own code gives it, kept from before standIn puts its answer in its place.
-inline void (*const gNameFile)(uint8_t*) = albw::SaveData::sNameFile;
+inline void (*const gNameFile)(uint8_t*) = albw::SaveData::sNameFile;   // the game's own, before a test answers it
 
 // What the way to the main game writes: the save data (its status, the three slots and the rest), the scene's fader and
 // step, and what the two faders it may use were told.
@@ -343,7 +343,68 @@ bool wayOp(const std::string& verb, const std::vector<std::string>& w, X x, albw
     const auto saveOf = [&](uint32_t i) -> albw::SaveSlot& { return albw::SaveData::sInstance->files.slots[i]; };
     const auto names = [&](uint32_t i) { out += ";" + hexBytes(saveOf(i).bytes() + 0xD5E, 0x20); };
     bool shown = true;
-    if (verb == "wpad") {
+    const auto saved = [&] {
+        const albw::SaveData& s = *albw::SaveData::sInstance;
+        const uint8_t* const files = reinterpret_cast<const uint8_t*>(&s.files);
+        out += ";s";
+        std::string v;
+        words(v, {crc(files, 0x1604), crc(files + 0x1604, 0x1604), crc(files + 2 * 0x1604, 0x1604), crc(s.files.common, 0x200),
+                  s.files.m440C[0], s.files.m440C[1], s.files.m440C[2], s.currentIndex,
+                  uint32_t(reinterpret_cast<const uint8_t*>(s.current) - files), s.m9C0, s.m9C4,
+                  sead::GlobalRandom::sInstance->state[0], sead::GlobalRandom::sInstance->state[1],
+                  sead::GlobalRandom::sInstance->state[2], sead::GlobalRandom::sInstance->state[3]});
+        out += v;
+    };
+    if (verb == "wkey") {
+        sead::ControllerBase& pad = albw::GameInput::sInstance->wrapper(wayList().m70)->base;
+        pad.padTrig = x(0), pad.padRelease = x(1), pad.padHold = x(2);
+        shown = false;
+    } else if (verb == "wsave") {
+        static char thread;   // only looked at for being there
+        albw::SaveData& s = *albw::SaveData::sInstance;
+        s.thread = x(0) ? reinterpret_cast<albw::SaveThread*>(&thread) : nullptr;
+        s.m9B8[1] = uint8_t(x(1));
+        s.m9C0 = x(2);
+        shown = false;
+    } else if (verb == "wrand") {
+        for (uint32_t i = 0; i < 4; ++i)
+            sead::GlobalRandom::sInstance->state[i] = x(i);
+        shown = false;
+    } else if (verb == "wsaved") {
+        saved();
+        shown = false;
+    } else if (verb == "wdelete") {
+        out += ";" + h_ops::hx(albw::SaveData::sInstance->deleteFile(x(0)));
+        saved();
+        shown = false;
+    } else if (verb == "whold") {
+        albw::sound::SoundSystem* const sys = albw::sound::SoundSystem::sInstance;
+        out += ";" + h_ops::hx(albw::sound::SoundSystem::holdSound(sys, x(0), &sys->machine1->part78));
+    } else if (verb == "wstreet") {
+        albw::StreetPass::sInstance = nullptr;
+        shown = false;
+    } else if (verb == "wplaying") {
+        wayList().m1C->anims[x(0)].playing = uint8_t(x(1));
+        shown = false;
+    } else if (verb == "wfplaying") {
+        FileButton& b = fileButton(x(0));
+        albw::LayoutPlay& p = x(1) ? b.contents->changeState : b.anim;
+        p.layout->anims[p.index].playing = uint8_t(x(2));
+        shown = false;
+    } else if (verb == "wfilename") {
+        gNameFile(saveOf(x(0)).bytes() + 0xD60);
+        names(x(0));
+        shown = false;
+    } else if (verb == "wmessage") {
+        const std::u16string text = wide(1);
+        std::memcpy(const_cast<char16_t*>(albw::SaveData::startingName()), text.c_str(), 2 * text.size() + 2);
+        shown = false;
+    } else if (verb == "wfirstname") {
+        static std::u16string name;
+        name.assign(x(0), char16_t(x(1)));
+        albw::GameInput::sDefaultName = name.c_str();
+        shown = false;
+    } else if (verb == "wpad") {
         albw::GameInput::sInstance->wrapper(wayList().m70)->base.padTrig = x(0);
         shown = false;
     } else if (verb == "wcall") {
@@ -392,6 +453,7 @@ bool wayOp(const std::string& verb, const std::vector<std::string>& w, X x, albw
         case 0x214: n.m214 = int32_t(x(1)); break;
         case 0x218: n.m218 = uint8_t(x(1)); break;
         case 0x224: n.m224 = uint8_t(x(1)); break;
+        case 0x228: n.m228 = x(1); break;
         case 0x230: n.m230 = x(1); break;
         default: n.m234 = uint8_t(x(1)); break;
         }

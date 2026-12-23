@@ -6,12 +6,14 @@
 #include "game/app/engine_singleton.h"
 #include "game/app/game_input.h"
 #include "game/app/streetpass.h"
+#include "game/common/crc_table.h"
 #include "game/common/mem_copy.h"
 #include "game/common/not_ported.h"
 #include "game/common/object_00709df8.h"
 #include "game/common/world_objects.h"
 #include "game/message/msg_mgr.h"
 #include "game/sead/safe_string.h"
+#include "game/sead/random.h"
 #include "platform/ctr/le_bytes.h"
 
 namespace albw {
@@ -39,35 +41,34 @@ void SaveSlot::checkPlace() {
     mem_cpy(head + 0xC, kLinksHouse, sizeof kLinksHouse);
 }
 
-namespace {
-
-// 0x005278B4: the name a player with none is given: the message "cmn_initial_playername" of "Common", and without it the
-// input object's own, "Link".
-const char16_t* initialName() {
+// 0x005278B4
+const char16_t* SaveData::startingName() {
     FoundMessage found;
-    if (MsgMgr::sInstance &&
-        MsgMgr::sInstance->findMessage(&found, sead::SafeString("Common"), sead::SafeString("cmn_initial_playername")))   // 0x005826A4
+    if (MsgMgr::sInstance && MsgMgr::findIn(MsgMgr::sInstance, &found, sead::SafeString("Common"),
+                                            sead::SafeString("cmn_initial_playername")))   // 0x005826A4
         return reinterpret_cast<const char16_t*>(found.text);
-    return GameInput::sDefaultName;
+    return GameInput::sDefaultName;   // 0x007124F8
 }
 
-// 0x00320DB0: `name` given that one when it is empty, ten characters at most.
+namespace {
+
+// 0x00320DB0. The length is counted as a sead string's is (none past 0x40000) and cut to 16 bits before ten is its most.
 void nameFile(uint8_t* name) {
+    constexpr int32_t kMaximumLength = 0x40000;
     if (name[0] || name[1])
         return;
-    const char16_t* const to = initialName();
-    if (!to)   // FIX (A)
-        originalFaults(0x00320E18, "a name with no text: read through null");
-    uint32_t length = 0;
-    while (length <= uint32_t(sead::SafeString::kMaximumLength) && to[length])
-        ++length;
-    if (length > uint32_t(sead::SafeString::kMaximumLength))
-        length = 0;
+    const char16_t* const text = SaveData::startingName();
+    if (!text)   // FIX (A)
+        originalFaults(0x00320E18, "no starting name: it is read through null");
+    int32_t counted = 0;
+    while (counted <= kMaximumLength && text[counted])
+        ++counted;
+    uint16_t length = counted > kMaximumLength ? uint16_t(0) : uint16_t(counted);
     if (length > 10)
         length = 10;
     if (length == 0)
         return;
-    mem_cpy(name, to, 2 * length);
+    mem_cpy(name, text, 2 * length);
     name[2 * length] = 0;
     name[2 * length + 1] = 0;
 }
@@ -75,6 +76,49 @@ void nameFile(uint8_t* name) {
 }  // namespace
 
 void (*SaveData::sNameFile)(uint8_t*) = nameFile;
+
+// 0x00293AE4. FIX (A): a slot past the third would have what follows the slots made new.
+void SaveFiles::makeSlotNew(uint32_t index) {
+    if (index >= 3)
+        originalFaults(0x00293BC0, "a save slot past the third made new");
+    const auto idOf = [this](uint32_t i) { return albw_ctr::le16(slots[i].bytes() + 0x260); };
+    const auto taken = [&](uint16_t id) {
+        for (uint32_t i = 0; i < 3; ++i)
+            if (i != index && idOf(i) == id)
+                return true;
+        return false;
+    };
+    const uint16_t old = idOf(index);
+    if (!taken(old) && StreetPass::sInstance)
+        StreetPass::sInstance->deleteSent(old);   // 0x001520C4
+    if (!sead::GlobalRandom::sInstance)   // FIX (A)
+        originalFaults(0x00111A64, "no global random generator: its state is read through null");
+    uint16_t id;
+    do
+        id = uint16_t(sead::GlobalRandom::sInstance->getU32());
+    while (id == 0xDEAD || taken(id));
+    SaveSlot& slot = slots[index];
+    slot.newGame(id);
+    slot.clearSecondPart();
+    uint8_t* third = slot.bytes() + 0x1400;
+    mem_clr(third, 0x200);
+    putLe32(third + 0x1FC, crc32(third, 0x1FC));
+    slot.bytes()[0x1600] = 1;
+    m440C[index] |= 8;
+}
+
+// 0x004C3824
+bool SaveData::deleteFile(uint32_t index) {
+    if (!thread || m9B8[1] == 0 || m9C0 > 1)
+        return false;
+    files.makeSlotNew(index);
+    currentIndex = index;
+    current = &files.slots[index];
+    files.m440C[index] |= 7;
+    m9C0 = 7;
+    m9C4 = 1;
+    return true;
+}
 
 // 0x004C38B0. FIX (A): an index past the three slots: the original takes what lies after them for a slot.
 void SaveData::setCurrent(uint32_t index) {

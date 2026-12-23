@@ -330,7 +330,7 @@ read into memory (+0x920) is left as it is, and so are the game's 20 default lin
 
 **A file deleted in the file select.** `0x001520C4` runs on into `0x001520CC`, and deletes one message only: the first one
 **waiting to be sent** whose user data (header +0x6E, written by the send, `0x004C5F84`) is the deleted file's id, the 16-bit
-word at slot +0x260 (`0x004C62C4`). Nothing received is touched. Its caller `0x00293AE4` (not ported) asks for it only when
+word at slot +0x260 (`0x004C62C4`). Nothing received is touched. Its caller `0x00293AE4` (`SaveFiles::makeSlotNew`) asks for it only when
 no other file has the same id, which a copied file keeps.
 
 **Ours** (`src/platform/system/streetpass_service`, FIX (A), docs/fixes.md) answers these calls over the mailbox of section

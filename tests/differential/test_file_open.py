@@ -27,8 +27,8 @@ OPEN_WAIVE = (
     _w('the function has compared the button with 6 by then', (0x457744, 'failed'), (0x4577BC, 'held'))
     + _w('its own byte read a second time, with nothing between that writes it but the name shown, which is given the file and the name only',
          (0x458F48, 'failed'), (0x458F9C, 'held'))
-    + _w('the state begun by the call before (copy, delete) is not ported and stops there',
-         *_ran(0x458858, 0x458860), *_ran(0x45886C, 0x458874), *_ran(0x458880, 0x458888), *_ran(0x4588A4, 0x4588C8)))
+    + _w('the state begun by the call before (copy) is not ported and stops there',
+         *_ran(0x458858, 0x458860), *_ran(0x45886C, 0x458874), *_ran(0x458880, 0x458888)))
 PARTS_WAIVE = (
     _w('the compiler\'s check of an index against the array\'s own length, which the loop\'s bound keeps it under', *[(a, 'failed') for a in (
         0x45B65C, 0x45B680, 0x45B6B8, 0x45B6DC, 0x45B704, 0x45B7A4, 0x45B7F0)])
@@ -52,7 +52,7 @@ def file_open_scene(c):
     by button and by finger, then started or left; a new file's name typed, canceled and typed again; and once left, the list as it
     was, with another file picked."""
     go = lambda last, kinds, hard=0: MADE + SOUNDS + files(last, kinds, hard) + PRESSED + T('wcalc 18')
-    taken, mode = None, 'notported@45a1e4'
+    taken = None
     around = [o for m in (DOWN, DOWN, RIGHT, LEFT, LEFT, UP, LEFT, RIGHT, 0xFF0000, UP) for o in calcs(m, 2)]
     cases = []
     for hard in (0, 1):
@@ -63,7 +63,7 @@ def file_open_scene(c):
         cases.append((go(0, (2, 1, 0), hard) + T(*calcs(A, 0x30), *calcs(B, 0x50), *calcs(DOWN, 3), *calcs(A, 0x30), *calcs(A, 0x40)), taken))
         cases.append((go(2, (0, 0, 2), hard) + T(*finger('fin 2', 0x30), *finger('cin 7', 0x50), 'wcall b', 'wcall c'), None))
         # an empty file: with hard mode open it asks for the mode, otherwise for the name
-        cases.append((go(0, (0, 2, 2), 1) + T(*(calcs(A, 0x40) if hard else finger('fin 0', 0x40))), mode))
+        cases.append((go(0, (0, 2, 2), 1) + T(*(calcs(A, 0x40) if hard else finger('fin 0', 0x40))), None))
     empty = go(0, (0, 2, 2)) + T(*calcs(A, 0x40))
     typed = lambda *how: [*calcs(A, 0x28), 'wtyped' + ''.join(' ' + h for h in how), 'wcalc 30']
     # the name typed, canceled and typed again elsewhere in the buffer, and started with it
@@ -95,12 +95,11 @@ def file_open_list(c):
     for hard in (0, 1):
         for kinds in ((0, 1, 2), (2, 0, 1), (1, 2, 0)):
             for f, kind in enumerate(kinds):
-                stop = 'notported@45a1e4' if hard and not kind else None
                 if (hard, kinds[0]) in ((0, 1), (1, 0), (1, 2)) and not (hard and f == 0):
                     continue   # the kinds have been in each place by then
-                cases.append((go + files(0, kinds, hard) + T(*to(f, 2), 'wsteps 30', *(() if stop else (
+                cases.append((go + files(0, kinds, hard) + T(*to(f, 2), 'wsteps 30',
                     'wdraw r', *(o for m in (DOWN, UP) for o in ('wpad %x' % m, 'wsteps 1', 'wpad 0', 'wsteps 6', 'wdraw r')),
-                    'wpad 2', 'wsteps 1', 'wpad 0', 'wsteps 40', 'wdraw r'))), stop))
+                    'wpad 2', 'wsteps 1', 'wpad 0', 'wsteps 40', 'wdraw r'), None))
     # opening: on only when the list's animation and the button's are both over
     cases.append((go + files(0, (2, 2, 2)) + T(*to(1, 2), 'wexec 0 2', 'fto 1 3', 'wexec 0 2', 'wset f8 0', 'wexec 0 2', 'wset 214 0', 'wstate 0 2', 'wexec 0 2'), None))
     # a new file: the name's button lit; without its first name, without any message; from each place of the buttons
@@ -132,7 +131,7 @@ def file_open_list(c):
                 enter = {0: '45a918', 1: '45972c', 2: '45aef0'}[sum(1 for i in range(3) if i != f and not names >> i & 1)]
                 cases.append((go + files_with(names) + T(*to(f, 6), *end(1), *end(2), 'wexec 0 6'), 'notported@' + enter))
     cases.append((go + files(0, (0, 2, 2)) + T(*to(1, 6), *end(1), 'wexec 0 6'), 'notported@45972c'))
-    cases.append((go + T(*to(0, 6), *end(2), 'wexec 0 6'), 'notported@45a570'))
+    cases.append((go + T(*to(0, 6), *end(2), 'wexec 0 6', 'wsteps 30'), None))
     # back to the files: from each state of the headline, with the new file marked for hard mode or not; on when both animations are over
     cases.append((go + T(*[o for s in (0, 1, 2, 0xFF) for f in (0, 1, 2) for mark in (0, 1) for o in (
         *stay(f, 7), 'wset 234 %x' % mark, 'wstate 1 %x' % s, 'fto %x 3' % f, 'wmove %x' % f, 'wenter 0 7')], *stay(0, 7), 'fto 0 0', 'wexec 0 7', 'wsteps 30'), None))

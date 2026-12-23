@@ -44,6 +44,18 @@ m is a machine of the list: 0 its screen's, 1 its headline's.
   wdraw how          the list's draw by itself, with the interface's first drawer: o one its draw info is not set up with, or as it is;
                      r: between its begin and end, the commands' length and CRC (one word more: its matrices as they are)
   wwhere             the list's place among the interface's nodes
+  wplaying i v       the list's animation i playing (v 1) or not
+  wfplaying f w v    file f's button's animation (w 0), or its contents' of a change (w 1), playing or not
+  wkey t r h         the buttons just pressed, let go and held on that controller
+  wsave t r s        the save data with a Save thread (t 1) or none, its saves read (r), its status s (+0x9C0)
+  wrand a b c d      the global random generator's state
+  wstreet            without the StreetPass object (it has no receiver here; its box is startup_save_delete's)
+  whold id           0x00587B7C with a sound's id and the first machine's record (the list itself gives it none)
+  wsaved             what the save data holds: the three slots, the common part, the dirty words, the current slot, the status
+  wdelete i          0x004C3824 for slot i by itself: its answer, then as 'wsaved'
+  wfilename i        0x00320DB0 on slot i's name, the name after
+  wmessage text      the starting name's message written over (hex, 16-bit characters)
+  wfirstname n c     without the message: the starting name the game keeps (0x007124F8) made n characters c
   wmusic name        0x005403CC for a name (hex)
   wrealname          a played file with no name is given one by the game's own code (0x00320DB0) from now on
   wstart             what the way to the main game writes: the save data's files and status, the scene's step and fader, the
@@ -79,7 +91,10 @@ NOT_PORTED = [*NAMES, 0x00539210]
 # The list's functions that are ported: its slots, and its states' handlers.
 PORTED = (0x0045B450, 0x00456D70, 0x00456C90, 0x0045737C, 0x00457440, 0x0045B84C, 0x0045B3D8, 0x0045B1DC, 0x0045AB40, 0x0045B44C,
           0x0045A898, 0x00459630, 0x0045A3E4, 0x00458AD4, 0x0045A090, 0x00458438, 0x0045B640, 0x00459AF0, 0x004596A0, 0x0045A3F4,
-          0x00458E18, 0x0045A264, 0x00458694, 0x00459BCC, 0x0045792C, 0x00457080)
+          0x00458E18, 0x0045A264, 0x00458694, 0x00459BCC, 0x0045792C, 0x00457080,
+          # the choice of mode and delete
+          0x0045A1E4, 0x00458460, 0x0045A89C, 0x0045A570, 0x0045943C, 0x0045A054, 0x004580FC, 0x0045B384, 0x0045AEC8, 0x0045A7A4,
+          0x004594AC, 0x0045969C, 0x00457350, 0x0045A808, 0x00459504, 0x0045B224, 0x0045AAC8, 0x0045A6E4, 0x00459474)
 SPOT = 0x201E8000 + 0x2A00   # the test's own: a string's two words, a play; then a text
 TEXT = SPOT + 0x40
 LONG_AT = 0x50000000   # mapped for the call only
@@ -89,6 +104,9 @@ BYTES = (0x218, 0x224, 0x234)
 LAYOUT, WINDOW = b'Mn_FileSelectB', b'W_HeadLine_00'
 NONE = 0xFFFFFFFF
 CURSOR, COMMANDS = 0x00715480, 0x40000   # the drawing's cursor, and the room its commands are given
+STREET_PASS = 0x00709EC0
+HOLD_SOUND = 0x00587B7C
+DELETE_FILE, NAME_FILE, START_NAME, RANDOM, DEFAULT_NAME = 0x004C3824, 0x00320DB0, 0x005278B4, 0x00715388, 0x007124F8
 
 
 # The way to the main game: the save's write, the checks of a Shadow Link's record and what the scene and the faders hold.
@@ -100,7 +118,7 @@ NOBODY, NAMED, RECORD = SPOT + 0x800, SPOT + 0xA00, SPOT + 0xC00
 
 
 class FileWayOps(startup_file_choice.FileChoiceOps):
-    real, kept, real_name = False, 0, False
+    real, kept, real_name, long, naming = False, 0, False, False, False
 
     def start_text(self):
         o, t, u = self.o, self.t, self.o.u32
@@ -177,6 +195,17 @@ class FileWayOps(startup_file_choice.FileChoiceOps):
             count = u(m + 0x18)
             out += ';m%x,%x,%x,%x' % (count, t.b(m + 0xA4), t.b(m + 0xA5), bool(count) and u(u(m + 0x20) + 4 * (count - 1)) == n)
         return out
+
+    def _saved(self):
+        o, u = self.o, self.o.u32
+        save = u(SAVE)
+        files = save + 0x9CC
+        crc = lambda at, n: zlib.crc32(o.o.read(at, n))
+        out = [crc(files + 0x1604 * i, 0x1604) for i in range(3)] + [crc(files + 3 * 0x1604, 0x200)]
+        out += [u(files + 0x440C + 4 * i) for i in range(3)] + [u(save + 0x9BC), (u(save + 0x14) - files) & NONE, u(save + 0x9C0),
+                                                              o.o.read(save + 0x9C4, 1)[0]]
+        out += struct.unpack('<4I', o.o.read(u(RANDOM), 16))
+        self.t.log += ';s' + ''.join(',%x' % v for v in out)
 
     def panes(self):
         n = self.list()
@@ -487,6 +516,55 @@ class FileWayOps(startup_file_choice.FileChoiceOps):
         elif verb == 'wwhere':
             at = u(u(UI) + 0xE18)
             t.log += ';%x' % next(i for i in range(0x40) if u(at + 4 * i) == n)
+            shown = False
+        elif verb == 'wkey':
+            at = u(INPUT) + 0x20 + 0x190 * u(n + 0x70)
+            o.put(at, x(0)), o.put(at + 4, x(1)), o.put(at + 0x10C, x(2))
+            shown = False
+        elif verb == 'wsave':
+            save = u(SAVE)
+            o.put(save + 0x10, SPOT if x(0) else 0), t.byte(save + 0x9B9, x(1)), o.put(save + 0x9C0, x(2))
+            shown = False
+        elif verb == 'wrand':
+            o.o.write(u(RANDOM), struct.pack('<4I', x(0), x(1), x(2), x(3)))
+            shown = False
+        elif verb == 'wsaved':
+            self._saved()
+            shown = False
+        elif verb == 'wdelete':
+            got, _ = run(DELETE_FILE, [u(SAVE), x(0)])
+            t.log += ';%x' % (got & 0xFF)
+            self._saved()
+            shown = False
+        elif verb == 'whold':
+            got, _ = run(HOLD_SOUND, [u(SOUND), x(0), u(u(SOUND) + 0x50) + 0x78])
+            t.log += ';%x' % (got & 0xFF)
+        elif verb == 'wstreet':
+            o.put(STREET_PASS, 0)
+            shown = False
+        elif verb == 'wplaying':
+            t.byte(u(u(n + 0x1C) + 0xC) + 0x38 * x(0) + 0x35, x(1))
+            shown = False
+        elif verb == 'wfplaying':
+            b = self.button(x(0))
+            play = u(b + 0xFC) + 0x2C if x(1) else b + 0xEC
+            t.byte(u(u(play + 8) + 0xC) + 0x38 * t.h(play + 2) + 0x35, x(2))
+            shown = False
+        elif verb == 'wfilename':
+            self.naming = True
+            run(NAME_FILE, [u(SAVE) + 0x9CC + 0x1604 * x(0) + 0xD60])
+            self._names(x(0))
+            shown = False
+        elif verb == 'wmessage':
+            got, _ = run(START_NAME, [])
+            o.o.write(got, bytes.fromhex(w[0] if w else '') + b'\0\0')
+            shown = False
+        elif verb == 'wfirstname':
+            if not self.long:
+                o.uc.mem_map(LONG_AT, 0x100000)
+                self.long = True
+            o.o.write(LONG_AT, struct.pack('<H', x(1)) * x(0) + b'\0\0')
+            o.put(DEFAULT_NAME, LONG_AT)
             shown = False
         elif verb == 'wmusic':
             got, _ = run(MUSIC_AT, [u(SOUND), self._string(bytes.fromhex(w[0]))])

@@ -127,8 +127,8 @@ The object is 0x238 bytes (vtable `0x006F205C`):
 
 No state is set when it is made. `startShown` (`0x00456D70`) sets the first ones, when the list is called. The three files' buttons
 and the other eight are the real ones. Ported besides: the states Wait, ButtonDecideToSelected, AnimToSelected, NewSelected,
-CntSelected, AnimToWait and End, the wait in ModeSelect, all of the headline's three, `draw`, `startShown`, `shown` and `hide`. The
-handlers of the choice of mode, copy and delete are stops by address.
+CntSelected, AnimToWait and End, the choice of mode, delete, all of the headline's three, `draw`, `startShown`, `shown` and `hide`. The
+handlers of copy are stops by address.
 
 `0x00576194`, listed under F1 below, is not a change of state: it is the list's type check (its slot +0x00), which C++'s own
 type information replaces.
@@ -285,8 +285,8 @@ Ported in `src/game/common/file_select_list.*`. Tests: `file_open_scene`, `file_
 (`tests/differential/test_file_open.py`).
 
 **It opens.** Once the list's animation and the file's own are both over (`0x00459AF0`), a file that was played or has a name shows
-start, back, copy and delete. An empty one asks for its name, or first for normal or hard mode when hard mode is open. The question itself
-is not ported and stops at `0x0045A1E4`.
+start, back, copy and delete. An empty one asks for its name, or first for normal or hard mode when hard mode is open ("The choice of
+mode", below).
 
 **The cursor** starts on start for a file with a name, and on the name for a new one. Going to a button (`0x004576CC`) puts the frame around
 it and starts its waiting animation, with a sound when a direction button brought it there. In a file with a name each direction has its
@@ -311,7 +311,7 @@ mode open.
 `HeadLineText_00` and the frame leaves until the files stand still again (`0x00459BCC`, `0x0045792C`). Then the list listens as it did
 before. A name that was typed is dropped: the file gets its "new file" text back and stays empty.
 
-**Copy and delete** are only led to from here. Copy counts the empty files besides this one: with two it asks which, with one it goes
+**Copy** is only led to from here; **delete** is below ("Delete"). Copy counts the empty files besides this one: with two it asks which, with one it goes
 there, with none it says so.
 
 **A new file's name** begins as the game's own, the message `cmn_initial_playername` of "Common" ("?" if it isn't there). Pressing the name brings a guide over the
@@ -324,6 +324,66 @@ taken from under the list, the open menus take input again, and the list leaves 
 
 **Stops**, by address: a name put on a file's button (`0x0047FD30`), its "new file" text put there again (`0x0047FE10`), and the keyboard asked
 for (`0x0019AC24`). The tests answer all three on both sides, with a name typed, an empty one and a canceled one.
+
+## The choice of mode
+
+Ported in `src/game/common/file_select_list.cpp`. Tests: `file_delete_scene` and `file_delete_list`
+(`tests/differential/test_file_delete.py`).
+
+An empty file opened while hard mode is open asks first (`0x0045A1E4`): NormalMode, HardMode and back come in, with the cursor on
+NormalMode. Down goes from normal to hard to back and around, up the other way. A presses what is under the cursor; B goes to back and
+presses it. The list's frame (`0x00458460`) looks at what has been pressed in this order: normal, hard, back.
+
+- **Normal or hard** (`SE_S_DECIDE_S`): the two buttons are sent away (`0x0045A89C`), the headline changes to `HeadLineText_01`, and once
+  they are gone the new file asks for its name. Hard also brings the hard mode's mark onto the file's button and remembers it (+0x234);
+  the file gets the mark when start is pressed.
+- **Back** (`SE_S_BACK`): to the three files.
+
+## Delete
+
+Ported in `src/game/common/file_select_list.cpp` and `src/game/app/save_handout.cpp`. Tests:
+`file_delete_scene`, `file_delete_list`, `file_delete_parts` (`tests/differential/test_file_delete.py`) and `startup_save_delete`.
+
+| state | what happens | goes on when |
+|---|---|---|
+| AnimToDelete (`0x0045A570`) | the headline is `HeadLineText_07`; start, copy and delete leave, back stays; three checks, for X, L and R, are put at their beginning | their animations are over |
+| DeleteWait (`0x004580FC`) | the cursor is on back | the three have been held for 180 steps, or back is pressed |
+| DeleteCommandDecide (`0x0045B384`) | the checks' own "done" animation | it is over |
+| DeleteDecide (`0x0045A7A4`) | the headline is `HeadLineText_08`, the file's button pulses | the button's animation is over and the save data can take a delete |
+| Deleting (`0x0045969C`) | nothing: the Save thread writes | the save data's status is 0 or 1 again |
+| DeleteFinish (`0x0045A808`) | the headline is `HeadLineText_09`, the file goes from its button, OK comes in | OK is pressed |
+| DeleteFinishToWait (`0x0045B224`) | the headline is `HeadLineText_00`, what delete showed leaves, the file's button goes back to waiting | every animation is over and the button waits |
+| DeleteCancel (`0x0045A6E4`) | back: what the opened file showed returns | then the list is CntSelected again |
+
+**The three held.** Each step, for each of X, L and R in turn: a button pressed now puts its check on; a button held whose check is on
+and past its first frame counts, and asks for its sound (`SE_S_FILE_DELETE_X`, the archive's next two ids for L and R) to keep playing;
+a button let go takes its check off, when that check was past its first frame. A step in which any of the three does not count sets the
+count back to 0. At 180 (`0x004580FC`, compared unsigned, 180 or more) the delete is on, with `SE_S_FILE_DELETE`. So a button held since before the screen
+came counts only once it is let go and pressed again. Any other button held makes no difference. A and B are obeyed before the three are
+looked at: A presses what is under the cursor (back), B goes to back and presses it, and the count is left as it was in that step. While the
+list is not hearing the console's buttons (+0x224), neither A, B nor the three are looked at, and the count stays where it is.
+
+**The delete** (`0x004C3824`) is asked for each step until it is taken: it is refused with no Save thread, before the saves are read, or
+while the status is above 1. Then:
+
+1. the slot is made a new game's (`0x00293AE4`). Unless another slot has the same id, StreetPass is told to drop what this file sent
+   (`0x001520C4`). A new id is drawn: not 0xDEAD and not another slot's; its old one may come again. The three parts are made new with
+   their checksums, the byte at +0x1600 is set, and bit 3 of the slot's word at +0x440C;
+2. it is made the current slot, all three parts are marked to be written, the status becomes 7, and +0x9C4 is set, so the common file is
+   rewritten without this slot as the last one used.
+
+The Save thread then writes the slot whole (0x1604 bytes in one write) and the common file (docs/saves.md).
+
+**When the write fails.** The list only waits for the status. The Save thread does not look at what its writes give back. If the slot's
+file does not open it makes it and opens it again. A commit refused with one of the results it tolerates (descriptions 0x64 to 0xB3) leaves
+the thread's work to be run again, but the status goes to "done" all the same, so the screen says the file is deleted. Any other commit
+failure is the console's fatal error.
+
+**OK** (`0x00459504`). While the menus are not taking input and OK has not been pressed, they are told to again; A is heard once the
+file's button has finished changing. There is no B here.
+
+**A played file with no name** (`0x00320DB0`, run when the file is handed to the game): it is given the name a new file starts with
+(`0x005278B4`: the message `cmn_initial_playername`, "Link" with none), ten characters at most.
 
 ## To the game
 
@@ -354,8 +414,7 @@ archive go (`0x002DFC88`, `0x002DFF3C`).
 **As a file is made the current one** its slot is handed out (`0x004C3A70`, docs/saves.md). Two parts of that were stops on the
 way of a start:
 
-- A played file with no name is given one (`0x00320DB0`): the message `cmn_initial_playername`, else the console user's name, cut
-  to ten letters (`0x005278B4`).
+- A played file with no name is given one (`0x00320DB0`; "Delete" above).
 - The Shadow Links the file has received are given to StreetPass (`0x0019CDBC`, docs/streetpass.md).
 
 **Where ours stops next:** the main game's task, factory `0x00688254`.
@@ -479,7 +538,7 @@ scene's own classes that did not run. Shared code that already has a story is le
 | F6 (ported, ALBW-403) | The chosen file on the top screen | 7,528 | 29 | you see how far each file is | slots drawn with every sword, tunic, shield, place and rupee count | F1 |
 | F7 | The hearts, the name, and typing it | 3,864 | 13 | a file gets its name | names of every length, typed and cancelled; hearts from 3 to 20 | F5, F6 |
 | F8 | Copy | 7,708 | 28 | copy a file to another slot | copies with no, one and two free slots, cancelled at each step | F5 |
-| F9 | Delete and the choice of mode | 4,368 | 24 | delete a file; choose hard mode | X, L and R held for 179 and 180 calcs, one let go; the StreetPass call answered | F5, ALBW-335 |
+| F9 (ported, ALBW-442) | Delete and the choice of mode | 4,368 | 24 | delete a file; choose hard mode | X, L and R held for 179 and 180 calcs, one let go; the StreetPass call answered | F5, ALBW-335 |
 | F10 (ported, ALBW-437) | From the file to the game | 2,884 | 11 | the game starts with your file | both ways to the main game, and the save's bytes compared | F5 |
 | M1 | A model made with its animations, 1 of 2: the maker the logo uses | 2,324 | 11 | things that move in 3D can be made | direct calls on the logo's and the camera's own files | K6, K7 |
 | M2 (in part: 16 of its functions, 4,144 bytes, are ported: they start a thing's effect links, docs/effects.md, "The links") | A model made with its animations, 2 of 2: the set of clips | 7,696 | 33 | the same | the same | M1 |

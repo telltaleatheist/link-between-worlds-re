@@ -762,26 +762,280 @@ void FileSelectList::executeHeadLineIn() {
         headLineState.changeState(HeadLineWait);
 }
 
+// The choice of normal or hard mode, and delete.
+
+namespace {
+
+// An animation of the list's begun.
+void playAnim(LayoutPlay& play, LayoutHolder* layout, int16_t index, LayoutPlay::Mode mode = LayoutPlay::Forward) {
+    play.layout = layout;
+    play.index = index;
+    play.mode = mode;
+    play.play(1.0f);
+}
+
+// What delete asks to be held, X, L and R (their bits of the pad at 0x006A5E30), and each one's animations of a check put on
+// and taken off (0x006A5D7C and 0x006A5D88).
+constexpr int32_t kCommands = 3;
+constexpr uint32_t kCommandButtons[kCommands] = {0x8, 0x2000, 0x4000};
+constexpr int16_t kCheckOn[kCommands] = {0x14, 0x15, 0x16}, kCheckOff[kCommands] = {0x17, 0x18, 0x19};
+constexpr uint32_t kHeldFor = 0xB4;   // the steps all three are held for: three seconds
+constexpr int32_t kOk = 0, kNormalMode = 3, kHardMode = 4;
+
+}  // namespace
+
+// 0x0045A1E4: a new file's mode: normal, hard and back, the cursor on normal.
+void FileSelectList::enterModeSelect() {
+    comeIn(there(choices[kNormalMode], 0x0045A1F8));
+    selectButton(kNormalMode, false);
+    comeIn(there(choices[kHardMode], 0x0045A21C));
+    comeIn(there(back, 0x0045A234));
+    m224 = 1;
+    there(Object70B850::sInstance, 0x00166C00).takeInput(true);
+}
+
+// 0x00458460
+void FileSelectList::executeModeSelect() {
+    watchButtons();
+    if (m224) {
+        const uint32_t pressed = pressedOn(*this, 0x0045849C);
+        if (pressed & (kA | kB)) {
+            if (!(pressed & kA))
+                selectButton(kBack, false);
+            pressButton();
+            return;
+        }
+    }
+    const auto chosen = [this] {
+        playSound("SE_S_DECIDE_S");
+        screenState.changeState(ModeSelected);
+    };
+    if (there(choices[kNormalMode], 0x004584F0).decided) {
+        chosen();
+        return;
+    }
+    if (there(choices[kHardMode], 0x00458530).decided) {
+        m234 = 1;
+        FileStateNode& contents = there(fileAt(m214).contents, 0x00458560);
+        contents.hardModeShown = 1;
+        contents.hardMode.mode = LayoutPlay::Forward;
+        contents.hardMode.play(1.0f);
+        chosen();
+        return;
+    }
+    if (there(back, 0x0045857C).decided) {
+        leaveButtons();
+        screenState.changeState(AnimToWait);
+        playOn(*back, "SE_S_BACK");
+        return;
+    }
+    if (!m224)
+        return;
+    // Normal, hard and back, around at both ends.
+    if (pressedOn(*this, 0x004585E0) & UiCursor::kDown) {
+        const int32_t to = m210 + 1;
+        selectButton(to > kBack ? kNormalMode : to == kHardMode + 1 ? int32_t(kBack) : to, true);
+    }
+    if (pressedOn(*this, 0x0045862C) & UiCursor::kUp) {
+        const int32_t to = m210 - 1;
+        selectButton(to < kNormalMode ? int32_t(kBack) : to == kStart ? kHardMode : to, true);
+    }
+}
+
+// 0x0045A89C: the two modes sent away. Back stays for the name that comes next.
+void FileSelectList::enterModeSelected() {
+    setHeadLine("HeadLineText_01");   // 0x00713998
+    there(choices[kNormalMode], 0x0012C790).dismiss();
+    there(choices[kHardMode], 0x0012C790).dismiss();
+    stopWaiting();
+    m210 = -1;
+    there(FileSelectScreens::sInstance, 0x002DFB38).leaveFrame();
+}
+
+// 0x0045A570: the file's other buttons sent out, all but back, and the three checks put where they begin.
+void FileSelectList::enterAnimToDelete() {
+    setHeadLine("HeadLineText_07");   // 0x007139C8
+    playAnim(plays0F8[0], m1C, 0xF);    // Cancel of G_FileInfo_00
+    playAnim(plays0F8[3], m1C, 0x13);   // InDelete
+    if (settled(there(start, 0x0045A600)))
+        start->leave();
+    for (FileSelectChoice* const c : choices)
+        if (settled(there(c, 0x0045A628)))
+            c->leave();
+    m228 = 0;
+    for (int32_t i = 0; i < kCommands; ++i) {
+        plays158[i].layout = m1C;
+        plays158[i].index = kCheckOn[i];
+        plays158[i].mode = LayoutPlay::Forward;
+        plays158[i].holdAtStart();   // 0x002313DC
+    }
+    stopWaiting();
+    m210 = -1;
+    there(FileSelectScreens::sInstance, 0x002DFB38).leaveFrame();
+}
+
+// 0x0045943C
+void FileSelectList::executeAnimToDelete() {
+    if (!plays0F8[0].playing() && !plays0F8[3].playing())
+        screenState.changeState(DeleteWait);
+}
+
+// 0x0045A054
+void FileSelectList::enterDeleteWait() {
+    selectButton(kBack, false);
+    m224 = 1;
+    there(Object70B850::sInstance, 0x00166C00).takeInput(true);
+    m228 = 0;
+}
+
+// 0x004580FC: X, L and R held together. A check comes on only for a button pressed here, and counts once its animation is past
+// frame 0; a step without one of the three starts the count over. A and B are obeyed before the three are looked at, and leave
+// the count as it is; while the console's buttons are not heard (m224), none of this is looked at and the count stays too.
+void FileSelectList::executeDeleteWait() {
+    watchButtons();
+    const sead::ControllerBase& pad = there(GameInput::sInstance, 0x0045811C).wrapper(m70)->base;
+    if (m224) {
+        if (pad.padTrig & (kA | kB)) {
+            if (!(pad.padTrig & kA))
+                selectButton(kBack, false);
+            pressButton();
+            return;
+        }
+        bool all = true;
+        for (int32_t i = 0; i < kCommands; ++i) {
+            LayoutPlay& check = plays158[i];
+            if (pad.padTrig & kCommandButtons[i])
+                playAnim(check, m1C, kCheckOn[i]);
+            if ((pad.padHold & kCommandButtons[i]) && check.index == kCheckOn[i] && check.frame() != 0) {
+                // The three sounds follow one another in the archive; with none of the first's name they are sounds -1, 0 and 1.
+                const uint32_t id = there(sound::SoundSystem::sInstance, 0x00587FE8).itemId(sead::SafeString("SE_S_FILE_DELETE_X"));
+                sound::SoundSystem::holdSound(sound::SoundSystem::sInstance, id + uint32_t(i), nullptr);   // 0x00587B7C
+            } else {
+                all = false;
+                m228 = 0;
+            }
+            if ((pad.padRelease & kCommandButtons[i]) && check.index == kCheckOn[i] && check.frame() != 0)
+                playAnim(check, m1C, kCheckOff[i]);
+        }
+        if (all && ++m228 >= kHeldFor) {
+            leaveButtons();
+            screenState.changeState(DeleteCommandDecide);
+            playSound("SE_S_FILE_DELETE");
+            return;
+        }
+    }
+    if (there(back, 0x004583A0).decided) {
+        leaveButtons();
+        screenState.changeState(DeleteCancel);
+        playOn(*back, "SE_S_BACK");
+    }
+}
+
+// 0x0045B384
+void FileSelectList::enterDeleteCommandDecide() {
+    playAnim(plays0F8[3], m1C, 0x1B);   // DecideCommand
+    stopWaiting();
+    m210 = -1;
+    there(FileSelectScreens::sInstance, 0x002DFB38).leaveFrame();
+}
+
+// 0x0045AEC8
+void FileSelectList::executeDeleteCommandDecide() {
+    if (!plays0F8[3].playing())
+        screenState.changeState(DeleteDecide);
+}
+
+// 0x0045A7A4
+void FileSelectList::enterDeleteDecide() {
+    setHeadLine("HeadLineText_08");   // 0x007139D0
+    fileAt(m214).fileState.changeState(FileButton::DeleteDecide);
+}
+
+// 0x004594AC: once the file's button is still, the file is deleted; while the save data cannot take it, asked again each step.
+void FileSelectList::executeDeleteDecide() {
+    if (fileAt(m214).anim.playing())
+        return;
+    if (there(SaveData::sInstance, 0x004C382C).deleteFile(uint32_t(m214)))   // 0x004C3824
+        screenState.changeState(Deleting);
+}
+
+void FileSelectList::enterDeleting() {}   // 0x0045969C
+
+// 0x00457350: until the save data's status is idle again (0 or 1): the write has ended, however it went.
+void FileSelectList::executeDeleting() {
+    if (there(SaveData::sInstance, 0x00457358).m9C0 <= 1)
+        screenState.changeState(DeleteFinish);
+}
+
+// 0x0045A808
+void FileSelectList::enterDeleteFinish() {
+    setHeadLine("HeadLineText_09");   // 0x007139D8
+    fileAt(m214).fileState.changeState(FileButton::DeleteFinish);
+    comeIn(there(choices[kOk], 0x0045A86C));
+    selectButton(kOk, false);
+}
+
+// 0x00459504: OK. The console's buttons are taken again here while OK has not been pressed, and heard once the file's button
+// has changed.
+void FileSelectList::executeDeleteFinish() {
+    Object70B850& menus = there(Object70B850::sInstance, 0x00459518);
+    if (!menus.mA4) {
+        const FileSelectChoice& ok = there(choices[kOk], 0x00459528);
+        if (!ok.decided && !ok.byKeys) {
+            if (!there(fileAt(m214).contents, 0x00532C78).changeState.playing())
+                m224 = 1;
+            menus.takeInput(true);
+        }
+    }
+    watchButtons();
+    const uint32_t pressed = pressedOn(*this, 0x00459580);
+    if (m224 && (pressed & kA)) {
+        pressButton();
+        return;
+    }
+    if (there(choices[kOk], 0x004595C8).decided) {
+        leaveButtons();
+        screenState.changeState(DeleteFinishToWait);
+        playSound("SE_S_DECIDE");
+    }
+}
+
+// 0x0045B224
+void FileSelectList::enterDeleteFinishToWait() {
+    setHeadLine("HeadLineText_00");   // 0x00713990
+    for (int32_t i = 0; i < 3; ++i)
+        playAnim(plays0F8[i], m1C, int16_t(0x10 + i));   // Cancel of the three buttons' groups
+    fileAt(m214).fileState.changeState(FileButton::DeleteToWait);
+    stopWaiting();
+    m210 = -1;
+    there(FileSelectScreens::sInstance, 0x002DFB38).leaveFrame();
+    there(Object70B850::sInstance, 0x00166C00).takeInput(false);
+}
+
+// 0x0045AAC8
+void FileSelectList::executeDeleteFinishToWait() {
+    if (!plays0F8[0].playing() && !plays0F8[1].playing() && !plays0F8[2].playing() &&
+        fileAt(m214).fileState.current == FileButton::Wait && !plays0F8[3].playing())
+        screenState.changeState(Wait);
+}
+
+// 0x0045A6E4: delete left: what the opened file showed comes back.
+void FileSelectList::enterDeleteCancel() {
+    setHeadLine("HeadLineText_01");   // 0x00713998
+    playAnim(plays0F8[0], m1C, 0xF, LayoutPlay::Backward);   // Cancel of G_FileInfo_00
+    playAnim(plays0F8[3], m1C, 0x1A);                        // CancelDelete
+    stopWaiting();
+    m210 = -1;
+    there(FileSelectScreens::sInstance, 0x002DFB38).leaveFrame();
+}
+
+// 0x00459474
+void FileSelectList::executeDeleteCancel() {
+    if (!plays0F8[0].playing() && !plays0F8[3].playing())
+        screenState.changeState(CntSelected);
+}
+
 #define ALBW_STOP(handler, at) void FileSelectList::handler() { notPorted(at); }
-ALBW_STOP(enterModeSelect, 0x0045A1E4)
-ALBW_STOP(executeModeSelect, 0x00458460)
-ALBW_STOP(enterModeSelected, 0x0045A89C)
-ALBW_STOP(enterAnimToDelete, 0x0045A570)
-ALBW_STOP(executeAnimToDelete, 0x0045943C)
-ALBW_STOP(enterDeleteWait, 0x0045A054)
-ALBW_STOP(executeDeleteWait, 0x004580FC)
-ALBW_STOP(enterDeleteCommandDecide, 0x0045B384)
-ALBW_STOP(executeDeleteCommandDecide, 0x0045AEC8)
-ALBW_STOP(enterDeleteDecide, 0x0045A7A4)
-ALBW_STOP(executeDeleteDecide, 0x004594AC)
-ALBW_STOP(enterDeleting, 0x0045969C)
-ALBW_STOP(executeDeleting, 0x00457350)
-ALBW_STOP(enterDeleteFinish, 0x0045A808)
-ALBW_STOP(executeDeleteFinish, 0x00459504)
-ALBW_STOP(enterDeleteFinishToWait, 0x0045B224)
-ALBW_STOP(executeDeleteFinishToWait, 0x0045AAC8)
-ALBW_STOP(enterDeleteCancel, 0x0045A6E4)
-ALBW_STOP(executeDeleteCancel, 0x00459474)
 ALBW_STOP(enterStartCopyFull, 0x0045A918)
 ALBW_STOP(executeStartCopyFull, 0x00459A4C)
 ALBW_STOP(enterCopyFull, 0x00459634)

@@ -81,6 +81,9 @@ struct SaveFiles {
     // 0x002939A4: slot `index`'s player named `name`; an empty one, or one too long to be counted, leaves the old name.
     void setName(uint32_t index, const char16_t* name);
     void markHardMode(uint32_t index);   // 0x002937AC, which runs on into 0x00320D50: slot `index`'s
+    // 0x00293AE4: slot `index` made a new game's, as a delete does: StreetPass told to drop what the file sent (unless another
+    // slot has its id), a new id that no other slot has, the three parts made new, +0x1600 set and bit 3 of its word.
+    void makeSlotNew(uint32_t index);
 
     SaveSlot slots[3];       // +0x0000
     uint8_t common[0x200];   // +0x420C: left as the heap had it
@@ -130,9 +133,15 @@ public:
     // 0x004C3A70: the current slot copied to where the game keeps what is being played (docs/title-scene.md, "A file handed
     // out"); false, and nothing done, with no object at 0x00709DF8.
     bool handOut();
-    // 0x00320DB0: a played file with no name given the console's user's (0x005278B4); `name` is the slot's +0xD60. The
-    // tests of what calls it put their own answer here.
+    // 0x00320DB0: a played file with no name given the one a new file starts with (startingName); `name` is the slot's
+    // +0xD60. Called through a pointer, which the tests put their own answer in.
     static void (*sNameFile)(uint8_t* name);
+    // 0x005278B4: the name a new file starts with: the message cmn_initial_playername of "Common", "Link" with none.
+    static const char16_t* startingName();
+    // 0x004C3824: slot `index` deleted: made new (SaveFiles::makeSlotNew), made the current one, all its parts marked to be
+    // written and the write asked for (status 7), the common file to keep its slot. False, and nothing done, before the saves
+    // are read, or with no Save thread, or with something going on.
+    bool deleteFile(uint32_t index);
 
     SaveThread* thread;        // +0x10: null until the first open
     SaveSlot* current;         // +0x14: &files.slots[currentIndex]
