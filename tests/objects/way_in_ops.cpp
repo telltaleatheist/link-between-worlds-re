@@ -161,8 +161,10 @@ std::string state() {
     return out;
 }
 
-void eventImage(BlockImage& img, const WayInEvent& e) {
-    const Writer w = img.at(kEvent);
+}  // namespace
+
+void wayInEventImage(BlockImage& img, const WayInEvent& e, uint32_t at_, uint32_t told) {
+    const Writer w = img.at(at_);
     std::vector<uint8_t> left(0x84, 0xAA);   // what the constructor leaves as it was
     w.bytes(0, left.data(), 0x84);
     sound_image::disposer(w, 0x006DE7F0, e);
@@ -170,8 +172,8 @@ void eventImage(BlockImage& img, const WayInEvent& e) {
     w.u8(0x11, e.m11);
     w.u8(0x12, e.m12);
     w.u8(0x13, uint8_t(e.m13));
-    w.u32(0x14, e.onStart ? kTold : 0);
-    w.u32(0x18, e.onEnd ? kTold + 8 : 0);
+    w.u32(0x14, e.onStart ? told : 0);
+    w.u32(0x18, e.onEnd ? told + 8 : 0);
     for (uint32_t at = 0x1C; at < 0x30; at += 4)
         w.u32(at, 0);
     w.u32(0x30, uint32_t(e.view.id));
@@ -190,7 +192,7 @@ void eventImage(BlockImage& img, const WayInEvent& e) {
     w.u8(0x80, e.m80);
 }
 
-void giveField(WayInEvent& e, const std::string& k, uint32_t v) {
+void wayInField(WayInEvent& e, const std::string& k, uint32_t v) {
     const std::map<std::string, float*> floats = {
         {"x", &e.place[0]}, {"y", &e.place[1]}, {"z", &e.place[2]}, {"fov", &e.look.fov}, {"distance", &e.look.distance},
         {"depth", &e.look.stereo.depth}, {"strength", &e.look.stereo.strength}, {"offset0", &e.look.offset[0]},
@@ -220,6 +222,8 @@ void giveField(WayInEvent& e, const std::string& k, uint32_t v) {
     else
         std::abort();
 }
+
+namespace {
 
 void lack(const std::string& what) {
     if (what == "world")
@@ -275,7 +279,7 @@ bool wayInOp(const std::string& text, std::string& answer, std::string& blocks, 
         }
         BlockImage img;
         if (gEvent)
-            eventImage(img, *gEvent);
+            wayInEventImage(img, *gEvent, kEvent, kTold);
         playCameraImage(img);
         std::ostringstream out;
         img.print(out);
@@ -315,7 +319,7 @@ bool wayInOp(const std::string& text, std::string& answer, std::string& blocks, 
         plain([] { gEvent = new (gEventBytes) WayInEvent(kEvent); });
     } else if (op == "wiput") {
         for (size_t i = 0; i + 1 < w.size(); i += 2)
-            giveField(event(), w[i], x(i + 1));
+            wayInField(event(), w[i], x(i + 1));
     } else if (op == "wiact") {
         gActs[w.at(0)] = uint8_t(x(1));
     } else if (op == "wipace") {

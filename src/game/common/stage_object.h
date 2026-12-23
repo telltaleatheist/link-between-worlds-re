@@ -71,6 +71,7 @@ struct StageRoom {
     enum State : int8_t { Sleep, FadeIn, Active, FadeOut, Destroy };
 
     StageRoom();   // 0x0016ECBC
+    ~StageRoom();  // 0x0016F13C: out of the collision's list, when it is in it
     StageRoom(const StageRoom&) = delete;
     StageRoom& operator=(const StageRoom&) = delete;
 
@@ -123,8 +124,7 @@ struct StageRoom {
     sead::ListImpl m4B4[6];        // +0x4B4 (0x00689C64)
     int32_t number2 = -1;          // +0x4FC: its number again
     uint8_t m500 = 0;              // +0x500
-    uint32_t m504 = 0;             // +0x504
-    uint32_t m508 = 0;             // +0x508
+    sead::ListNode node504;        // +0x504: its place in the collision's list at +0xBF3C
 };
 
 // Degrees to the game's 32-bit angle: by 0x4B360B61 (2^32 / 360), cut to 64 bits, the low word kept (inlined in 0x0027BAFC
@@ -142,7 +142,7 @@ public:
     static constexpr int32_t kRooms = 0x40;
 
     explicit StageObject(uint32_t address3ds);   // 0x00277240
-    ~StageObject() override;                     // 0x0027735C, not ported
+    ~StageObject() override;                     // 0x0027735C: its rooms go, the last first, and 0x0070C8E0 forgets +0x3C
     virtual bool slot08(const void* place);      // 0x002771B4, not ported: keeps the highest place it is given at +0x15B68
 
     // 0x0027BAFC: an entry of the file's "System" list of the kind `id`, moved by `origin`, added to the current stage (the

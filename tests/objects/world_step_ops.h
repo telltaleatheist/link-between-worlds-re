@@ -226,6 +226,8 @@ bool worldStepOp(const std::string& op, const std::vector<std::string>& w, std::
         }
         if (!whole && events)
             image(img, *events);
+        if (!whole && World::sInstance && World::sInstance->listener.connected)   // it is in the events' list
+            image(img, *World::sInstance);
         eventImages(img);
         blocks = print(img);
         heaps.push_back(courseHeap());

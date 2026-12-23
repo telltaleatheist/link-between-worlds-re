@@ -15,6 +15,7 @@
 #include "../native/quiet_faults.h"
 #include "../../src/crt/arm_float.h"
 #include "game/common/game_tables.h"
+#include "game/common/not_ported.h"
 #include "../../src/game/engine/mtx_math.h"
 #include "../../src/game/player/effect_slots.h"
 #include "../../src/game/player/hit_receiver.h"
@@ -23,6 +24,9 @@
 #include "../../src/game/player/state_machine.h"
 #include "game/sead/heap.h"
 #include "link_world.h"
+
+// The world here has no events, so its listener is never told of one.
+void albw::Object00709DF8::eventChanged(albw::Object0070B728Part44*) { albw::notPorted(0x004EF2E4); }
 
 using namespace albw::player;
 using link_harness::World;

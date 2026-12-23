@@ -18,6 +18,7 @@ namespace fade_ops {
 using h_ops::hx;
 
 inline std::vector<std::string>* gLog = nullptr;
+inline sead::Heap* gHeap = nullptr;   // the heap 'rtask' made
 
 inline std::vector<sead::Task*> gMade;   // in the order they were made; 'ftake' adds the set's own
 inline std::vector<bool> gDead;
@@ -148,6 +149,7 @@ private:
 inline bool op(const std::string& op, const std::vector<std::string>& w, sead::Heap* heap, sead::TaskMgr* tm,
                std::vector<std::string>& calls, std::string& answer) {
     gLog = &calls;
+    gHeap = heap;
     auto x = [&](size_t i) { return uint32_t(std::stoul(w.at(i), nullptr, 16)); };
     if (op == "fk") {   // a task made at once (0x0049D4A8) under task p, its argument's slot task k's holder
         sead::TaskCreateArg arg = testArg(heap);

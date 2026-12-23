@@ -127,7 +127,7 @@ TOUR = (0x0029B9CC, 0x00122C78, 0x00122E08)   # the camera's, which have a port:
 # What ours stops at when nothing answers (notPorted): the original is stopped there too (startup_run.NOT_PORTED).
 LIST_H = pathlib.Path(__file__).resolve().parents[2] / 'src/game/common/file_select_list.h'
 HANDLERS = [int(a, 16) for pair in re.findall(r'X\(\w+, +(0x\w+), +(0x\w+)\)', LIST_H.read_text()) for a in pair]
-NOT_PORTED = [a for a in CALLS if a not in TOUR + (startup_file_way.FILE_SELECT,)] + list(SCREENS) + [
+NOT_PORTED = [a for a in CALLS if a not in TOUR + (startup_file_way.FILE_SELECT, 0x004EF418)] + list(SCREENS) + [
     a for a in HANDLERS if a not in startup_file_way.PORTED] + startup_file_button.NOT_PORTED + startup_file_way.NOT_PORTED + [
     0x002DFC88, 0x001DBCBC, 0x004C6A78]
 CHANGE_LIST = 0x0066D544

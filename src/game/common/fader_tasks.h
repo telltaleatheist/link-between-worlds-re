@@ -234,6 +234,8 @@ public:
     void drawCover(const ScreenDraw& arg) override;
     // +0x5C (0x0012C6C4): the icon comes in once the screen is covered, and goes as the fade in starts.
     void onStep(const int32_t& step) override;
+    // 0x0043BC3C (place_request.cpp): the icon's picture for a place of the kind `kind`; the number is not read.
+    void showPlace(int8_t kind, int32_t number);
     FaderLoadIconNode* layout = nullptr;      // +0x1EC
     display::RenderStateObject renderState;   // +0x1F0
     int32_t out = 0x28, wait = 0x78, in = 0x1E;   // +0x2D8

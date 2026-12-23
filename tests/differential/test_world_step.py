@@ -101,8 +101,8 @@ def event_cases():
              None if x != 'fx' else 'fault@%x' % at)
         if x != 'fx':
             case(['woev 0 t 0 0 0 0', 'worun 0', 'wolink %x 0 2 %x 1' % (number, number), 'wolack ' + x, 'woevents'], 'fault@%x' % at)
-    # The world's own listener, which is not ported
-    case([ONE, 'womake world', 'womake events', 'woready 1', 'woengine 0', 'wolisten', 'woevents'], 'notported@4ef2e4', start=ARCHIVES)
+    # The world's own listener, with nothing that waits for it (test_place_request.py has the rest)
+    case([ONE, 'womake world', 'womake events', 'woready 1', 'woengine 0', 'wolisten', 'woevents'], start=ARCHIVES)
 
     # Anything in any order
     rng = random.Random(387)

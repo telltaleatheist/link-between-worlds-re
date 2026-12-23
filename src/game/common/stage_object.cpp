@@ -7,6 +7,7 @@
 
 #include "crt/arm_arith.h"
 #include "crt/arm_float.h"
+#include "game/collision/collision_mgr.h"
 #include "game/common/byaml_iter.h"
 #include "game/common/camera_area.h"
 #include "game/common/not_ported.h"
@@ -135,7 +136,19 @@ StageObject::StageObject(uint32_t address3ds)
     blocks.setBuffer(kMostBlocks, blockBuffer);
 }
 
-StageObject::~StageObject() { notPorted(0x0027735C); }
+// 0x0027735C. The rooms go after this, the last first (0x00100950), then its place among its heap's disposers.
+StageObject::~StageObject() {
+    if (Object0070C8E0* const map = Object0070C8E0::sInstance)
+        map->m3C = 0;
+}
+
+// 0x0016F13C
+StageRoom::~StageRoom() {
+    CollisionMgr* const collision = CollisionMgr::sInstance;
+    if (collision && (node504.next || node504.prev))
+        collision->mBF3C.erase(&node504);
+}
+
 bool StageObject::slot08(const void*) { notPorted(0x002771B4); }
 
 // 0x00276950

@@ -136,6 +136,8 @@ struct Object0070B728 {
     void forget(Object0070B728Part44* event);
     // 0x004CD4D4: those that go with the stage (+0x11) dropped; when the one that runs was, or none runs, the next starts.
     void dropStage();
+    // 0x00584A38 (place_request.cpp): whether `event` neither runs nor waits.
+    bool isFree(const Object0070B728Part44* event) const;
 
     sead::SingletonDisposer<Object0070B728> singletonDisposer;   // +0x00
     uint8_t m10 = 0;                       // +0x10: an event may be asked for
@@ -387,6 +389,8 @@ struct Object0070C8E0 {
     void loadKindFlags();
     // 0x004ACDF4: the current kind's flags at +0x11C cleared.
     void clearFlags11C();
+    // 0x004AB708 (place_request.cpp): what is remembered of every stage of the kind cleared, and each list of `placeFlags`.
+    void forgetStages();
     // 0x004AD81C, a frame of the stage: its rooms, the timers, and the music's part (WorldStepParts::stepMusic).
     static void step(Object0070C8E0* self);
     // 0x004AD9E8: flag `id` of the set `bank` (flagOf's) set or cleared; when that changes it, the actors that wait on it
@@ -680,6 +684,7 @@ struct Object007142C8 {
 };
 
 struct CameraSubject;
+struct StageEntrance;
 
 // The object at 0x0070FB60: Link, for the rest of the game to ask about. The Player's constructor (0x001DEA54) makes it
 // (0x003614CC), and 0x003613F0 gives it the Player (+0x10) and places in him: +0x1C is the Player's +0x3D0.
@@ -691,10 +696,12 @@ struct Object0070FB60 {
         };
         int16_t m42 = 0;    // +0x42
         const Part48* m48 = nullptr;   // +0x48
-        const Object0070B728Part44* m70 = nullptr;   // +0x70
+        Object0070B728Part44* m70 = nullptr;   // +0x70: the event of a way in (WayInEvent)
         uint8_t m7C = 0;    // +0x7C
         // Link's state machine is this part (player::StateMachine): whoever makes it gives its check53FD30 here.
         bool (*check53FD30)(Part14& self, uint32_t flag) = nullptr;
+        uint32_t m88 = 0;   // +0x88: the angle of the entrance he walks in by
+        float m8C = 0.0f;   // +0x8C: and how far along it he is from it
         int8_t mC0 = 0;     // +0xC0
     };
     struct Part28 {
@@ -855,6 +862,12 @@ struct Object0070FB60 {
     static bool hasItem(const Object0070FB60* link, uint32_t item);
     // 0x0055696C: how good the Player's item `item` is. FIX (A): with no object or no Player it is read through null.
     static int32_t itemLevel(const Object0070FB60* object, int32_t item);
+    // place_request.cpp: 0x00292528 (falling into 0x00292530), as another place is asked for: the event of a way in asked for as it
+    // is, of no kind yet, when his machine lets him go.
+    static void holdForPlace(Object0070FB60* link);
+    // 0x002923B0 (falling into 0x002923B8): in his state 0x5F, he walks in by `entrance`, whose way in is `dir`, `along` of it still
+    // to go; false in another state or when the event was not taken.
+    static bool walkIn(Object0070FB60* link, const StageEntrance& entrance, const float dir[3], float along);
 
     // 0x00556E64: whether +0x28's +0x04 is not exactly 1.0 (its bits compared).
     bool part28Not1() const;

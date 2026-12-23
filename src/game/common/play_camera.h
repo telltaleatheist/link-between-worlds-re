@@ -165,6 +165,8 @@ struct CameraView {
     // 0x001E8268, which runs on into the states' change: that view now looks at `place`.
     bool lookOn(int32_t handle, const float place[3], const PlacedLook& look);
     void clearStates108();   // 0x001E8B20: CameraStates::clear108
+    // 0x001E8C44 (falling into 0x001E8C4C; place_request.cpp): the current view's CameraState::flatLook.
+    void flatLook(float place[3], int32_t& turn) const;
     // 0x001212EC: that view let go of, the camera on its way back for `frames`, or there at once with 0.
     bool lookAway(int32_t& handle, int32_t frames, int32_t mode);
 
@@ -233,6 +235,9 @@ public:
     // bit 0 over `up`, 1 under it, 2 left of `across`, 3 right of it.
     static uint32_t sidesPast(const float at[3], float across, float up);
     static uint32_t sidesPast(const float at[3], float both) { return sidesPast(at, both, both); }
+    // 0x00588FD4 (place_request.cpp): how the camera looks now, as a look at a place: its offset and last words left. FIX (A): with
+    // no camera or no view the original reads through null.
+    static void tellLook(const PlayCamera* camera, PlacedLook& look);
 
     sead::SingletonDisposer<PlayCamera> singletonDisposer;   // +0x00
     const CameraRow* row = nullptr;   // +0x10

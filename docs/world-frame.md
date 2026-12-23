@@ -1,6 +1,6 @@
 # The world's own frame: what runs once a place is loaded, and what takes it down
 
-Written 2026-12-22, at 32fa0b9e (ALBW-353), as a survey: nothing here is ported unless it says so (W1, W2, W3, W5, W6, W7, most of W9, W11 and W12 are: "What is ported", below). docs/stages.md has how a
+Written 2026-12-22, at 32fa0b9e (ALBW-353), as a survey: nothing here is ported unless it says so (W1, W2, W3, W5, W6, W7, most of W9, W11, W12 and W17 are: "What is ported", below). docs/stages.md has how a
 stage's file becomes a place with things in it. This is what stands around that: the object that owns the place, its step, the
 camera, and what happens when Link leaves.
 
@@ -122,9 +122,28 @@ place, laid over the one that follows Link.
 room he goes to, it asks whether that room's links name the one he came from, and does nothing with the answer. Then `0x002FD2CC`: from Link's place, the pitch, the yaw and the distance, the camera's place; on a map whose camera has a height of its own, that height over the
 room's floor; then the room's camera area pushes both the place and what it looks at; and the distance is taken again from what came out. In a place of the kind 0x11, the pitch is taken anew too when it was under 45 degrees.
 
-**It is over** when it is asked to be (+0x7D). The kinds with no view are over at once. The others wait until they may let the view go (+0x7E) and the camera has let it go. If the camera refuses, +0x7E is clear again and the event waits for the next time it is set. **Its
+**It is over** when it is asked to be (+0x7D). The kinds with no view are over at once. The others wait until they may let the view go (+0x7E) and the camera has let it go. +0x7E is cleared as it is read, so the camera is asked **once**. If it refuses, the event
+waits for ever: nothing sets +0x7E a second time ("Who asks for it, and who lets it go", below). **Its
 end** (`0x002FDBC4`) clears it, sets +0x108 of every view that follows Link to 0, sets bit 1 of Link's +0x2E0, makes the game's third input wrapper follow the controller again when it was switched off, and does what whoever asked wants done then (+0x18). Withdrawn before that, it lets the view go and ends the same way. Whether Link was flat (+0x80) is
 looked at and makes no difference: both answers go on alike.
+
+**Who asks for it, and who lets it go.** Five places ask, each through a function that fills in what the kind needs:
+
+| asked by | function | what it asks for |
+|---|---|---|
+| Link's state 0x5F, told to walk in (`0x002923B0`, from the listener `0x004EF2E4`) | `0x002FD784` | kind 3, over the edge |
+| Link's code at `0x00291078` | `0x002FD784` | kind 1, through a way in, or 3, as his byte +0xD9 says |
+| Link's code at `0x0029128C` | `0x002FD59C` | kind 5, a crack |
+| Link's code at `0x002911C0` and `0x002911A8` | `0x002FD5E4`, and `0x002FDB40` when he is flat on a wall (neither is ported) | kind 2, and kind 4: another room |
+| a request for another place (`0x00292528`) | none | nothing is filled in: its kind is what it was |
+
+`0x002FD784` (Link walks in by an entrance) works out where the camera is to be: the point on the way in that is nearest to what the camera looks at now, and from there the eye, at the pitch, yaw and distance the camera has. On a map whose camera has a
+height of its own that height over the floor of the room he goes to is taken instead. The camera area of that room then pushes both. If that raised or lowered the eye at a way in that leads toward -z, the point is moved
+along z until the eye looks at it at the pitch it had. The paces are the slow ones in the kinds 0, 1 and 0x20 and the quicker ones everywhere else. When Link is flat on a wall, the view itself tells its place (`0x0034F08C`, a stop).
+
+Only `0x002FD11C` lets it go (432 bytes, called from 14 places, not ported): it sets +0x7D and +0x7E together, and it does nothing when +0x7D is set already. For the kinds with a view of their own it looks first whether the camera is still on its way (the view's +0x10C is 1 or more), and refuses then unless it
+is told to do it now. So the camera is asked in the very next frame, and it says no only when the view with the event's number is gone already (`0x001212EC`). Then the event would run on for good. Whether that can happen in the game is not checked: 18 places in the code let go of
+a view, each by a number it was given.
 
 **Which room Link is in** (`0x0053B3E8`): of the rooms whose box holds him, the one whose corner of the greatest x and z is nearest. When boxes overlap that isn't always the room whose middle is nearest. In none, he stays in the one he was in.
 
@@ -196,8 +215,8 @@ ported: each is a stop with its own address until its story puts its function th
 
 **W6**, in `src/game/common/world_step.cpp` (and `src/game/collision/collision_file.cpp`): the step with all it does itself, the events, the rooms' states and the timers, and the files of the stage that was left. `WorldStepParts` names
 what the step calls apart from itself. The camera's (`PlayCamera::step`), the race's (`Object0070D858::step`) and the music's (`SoundSystem::worldFrame`) are ported and called; the open message's `0x0030C78C`, the cutscene's `0x004B77C4`,
-StreetPass's `0x004C6DD0`, the menus' `0x0051C3C8` and the step over `0x004EF7EC` are stops. So is the world's own listener (`0x004EF2E4`), and it is told every frame: with the engine's +0x25 not 2 the
-step stops there first. The timers of the stage (32 of them have room, +0x7730 says how many run) add their +0x0C each frame and stay between 0 and +0x10, or go round when +0x18 is set.
+StreetPass's `0x004C6DD0`, the menus' `0x0051C3C8` and the step over `0x004EF7EC` are stops. The world's own listener (`0x004EF2E4`) is told every frame, but for the title's world.
+The timers of the stage (32 of them have room, +0x7730 says how many run) add their +0x0C each frame and stay between 0 and +0x10, or go round when +0x18 is set.
 
 W2: the links from things to effects and sounds (`0x004C8C3C`; docs/effects.md, "The links"), each stage's camera values and the race.
 
@@ -211,7 +230,7 @@ waits while the race is held or the play's screens are still in the way (`0x0058
 reaches it, it ends as 1. Kinds 6 to 8 don't: their count stays at the limit.
 
 **W7**, in `src/game/common/way_in_event.cpp` ("The event of a way in", above), with the room Link is in and the rooms that lead to one in `stage_object.cpp`, the interface's part and Link's bit in `world_objects.cpp`, the wrapper in `game_input.cpp`. A walk between rooms lets
-go of the two eyes' views (`0x0012F62C`, docs/startup-world.md), which the tests of the event answer (`WayInParts`). **One stop is left:** at the end of kind 3, the stage object's own destructor (`0x0027735C`), which runs as the left half is emptied. Tests: `way_in`, `way_in_room`,
+go of the two eyes' views (`0x0012F62C`, docs/startup-world.md), which the tests of the event answer (`WayInParts`). Tests: `way_in`, `way_in_room`,
 `way_in_maps` and `way_in_parts` (`tests/differential/test_way_in.py`, `tests/objects/way_in.py`).
 
 W3, in `src/game/common/world_kind.cpp`, with the kind's parts in `map_course.cpp`, `effect_holder.cpp` and `msg_mgr.cpp`: a kind made ready and dropped, the task's prepare, enter and exit
@@ -225,6 +244,10 @@ when each file is read. The items' models and a stage's own motions are read by 
 W5, in `src/game/graphics/place_light.cpp` and `scene_env.cpp`: a place's light, made ready and dropped (docs/lighting-setup.md, "A place's light"). `0x00271494` in the table above is
 its first part. It took five functions that the list below leaves out or gives to L6 (`0x0016A91C`, `0x0016B2E4`, `0x001B78E0`, `0x001E0B94`, `0x0026FB30`) and the reset and read
 of a stage's environment (`0x00387E0C`, `0x00387D10`). `0x00270E38`, which gives an area its lights, came after it (docs/lighting-setup.md, "An area's lights").
+
+**W17**, in `src/game/common/place_request.cpp` ("Asking for another place", below), with the stage's and its rooms' destructors in `stage_object.cpp`. `PlaceParts` names what it calls that the tests answer: the two calls that tell the
+music (`0x004EAD1C`, `0x004EB254`, W14's), and two that are not ported: the room a way in leads to made ready (`0x002769DC`), and where the camera is when Link is flat (`0x0034F08C`). The new stage's task is a stop too (`0x00518CCC`, in `KindParts`). Whether Link may leave (`0x0053FD30`) is
+asked through Link's machine (`Object0070FB60::Part14::check53FD30`), which the player's code is to give. Tests: `place_request`, `place_request_walk`, `place_request_maps` and `place_request_down` (`tests/differential/test_place_request.py`, `tests/objects/place_request.py`).
 
 **What each reads of those before it**, so why the order matters:
 
@@ -262,13 +285,30 @@ the control pad, Link kept in the picture, and the target held in the room's are
 
 ## Asking for another place
 
-`0x004EF418` takes the place wanted and a way to fade. 23 places in the code call it: doors and stairs (`0x005416A0`), warps, cutscenes, the
-file select. It says no when a place is already asked for (+0x48 is not -1) or Link can't leave right now. Else:
+`0x004EF418` takes the place wanted, a way to fade (0: the game picks it) and whether the whole kind is to be made anew. 25 places in the code call it: doors and stairs (`0x005416A0`), warps, cutscenes, the
+file select. It doesn't change the place. It tells one fader which task is to go and which one to make in its stead, and the fader does it once the screen is covered.
 
-- **the same kind, and both stages of the same sort of memory**: only the stage's task is replaced (`0x0014AFE8`, `0x00518B3C`);
-- **anything else**: the kind's task is replaced (`0x0014B00C`), and the stage's goes with it.
+| what it finds | what it answers | the task that goes | the task made |
+|---|---|---|---|
+| the engine has no scene (+0x28) | yes, and does nothing | none | none |
+| a place asked for already (+0x48 is not -1) | no | none | none |
+| Link may not leave (`0x0053FD30`) | no | none | none |
+| a fader at work, the old task on its way out already, or no stage's task to replace | no, but the picture beside "loading" may have been changed | none | none |
+| the same kind of place, both stages of the same sort of memory (`0x004EE86C`), not the whole kind | yes | **the stage's** (`0x0014AFE8`, `0x00518B3C`); the kind's stays | a stage's (`0x00688770`), under the same kind's task and kept at its +0xBC |
+| anything else | yes | **the kind's** (`0x0014B00C`), and the stage's with it, as its child | a kind's (`0x006881E4`), under the scene's task and kept at the world's +0x10. It makes its own stage's task as it is made ready (`0x0014B0D0`) |
 
-It writes the place at +0x48, tells Link, and starts the music's fade. The fader closes, the old task leaves, the new one is made ready.
+**The fade.** With 0, a place of the same field (kinds 0 and 1) and the kinds 8 and 0x26 get the fade 5. All others get 0, the loading screen, and the picture beside "loading" shows where he goes (`0x0043BC3C`): Hyrule's
+for its field, houses, caves and dungeons (kinds 0, 2, 4, 9 to 0xC, 0x12 and 0x16), Lorule's for its own (1, 3, 5, 0xD to 0x11, 0x13 to 0x15, 0x17 to 0x1A), both for the rest. There are 14 fades to ask for.
+
+**With a yes**, in this order: the old task is on its way out (its state is 5) but goes on running; the place is written at +0x48; the event of a way in is asked for as it is (`0x00292528`), so an event runs while the screen closes; the music is told; and, when only the stage goes, +0x7ABE of `0x0070C8E0` is cleared.
+The fader takes some frames to cover the screen (31 calls of its calc for the fade 5). In one of them, with all covered, the old task's exit runs and its memory goes, and only after that is the new one made. The test follows a change of kind to the end, until the
+new kind's task is entered and the fader is free again. Between the two, the pointer to the old task (the world's +0x10, the kind's +0xBC) still leads to where it was. Nothing asks by it then: +0x48 refuses every request, until the new place is being made ready and becomes the current one.
+
+**Three places are kept for later**, and each has its own call: +0x3C (`0x004EFA7C`) and +0x24 (`0x004EFAB0`), which first clear all that is remembered of the stages of this kind (`0x004AB708`), and +0x30 (`0x004EFAE4`), which doesn't. The clearing isn't undone when the
+request is then refused.
+
+**What waits for an event to be over.** The world listens to the events (`0x004EF2E4`). When one is over, or none runs, and +0x63 is set, Link walks in by the entrance kept at `0x0070C8E0`'s +0x10. That is the second half of a step over into the next field. Otherwise,
+with +0x64 set, the place at +0x54 is asked for, by the fade 5. Either byte stays set until it worked, so it is tried again each frame.
 
 ## What takes a place down
 
@@ -282,10 +322,14 @@ The task being replaced runs its exit, then its memory goes, and with it every o
 4. The list that counts down is emptied.
 5. **Everything alive**, each with its own destructor (`0x004C5AF0`).
 6. The stage: its rooms and what they hold (`0x004AD918`); then StreetPass's Links.
+   The stage object itself goes later, with its memory (below).
 7. The events: those that go with the stage are dropped from both queues and the current one is ended if it is one of them; then the next one starts (`0x004CD4D4`).
 8. The sound, the menus, and a cutscene if there is one.
 9. Something about the models' loading (`0x0026110C`), not read closely.
 10. The stage's memory is forgotten (+0x6C, +0x70), all effects stop, and three switches of the picture go back.
+
+**The stage object's own end** (`0x0027735C`) comes as the memory it is in is emptied, or its heap goes. It clears +0x3C of `0x0070C8E0`, then its 64 rooms go, the last first (`0x0016F13C`). A room leaves the collision's list at +0xBF3C if it is in it, and
+does nothing else: the blocks it holds lie in the same memory. **What still points to it after that:** `0x0070C8E0`'s +0x38, and each camera area's room. So nothing may ask for the stage before the next one is there, on the 3DS as here. The collision's object is the scene's, and outlives every stage.
 
 **The kind** (`0x0014B08C`, `0x004EE5AC`), after its stage. Ran, on the way to a dungeon and at the title's end: the lights' second set, the list, Link's
 part, the actors that belong to the kind, the course, the messages, the events, the sound, the menus, the kind's memory, its effects. Last +0x61 is set.
@@ -395,7 +439,7 @@ In porting order. Where "ran" is less than "bytes", the rest is reached only by 
 | W14 (ported) | The world's part in the sound | 7,164 | 35 | 4,268 | a place's music starts, fades and changes with what happens | the calls the sound gets, in order, for each part of a visit | ALBW-324 |
 | W15 (ported) | Link's models and motions read | 5,696 | 12 | 5,696 | Link and what he holds can be drawn | the holder made, then a stage's files; the tables compared | M1, K6 |
 | W16 | The flat Link read | 4,204 | 13 | 3,764 | Link can become a painting | the same, for the flat Link's model and clips | W15, M2 |
-| W17 | Another place asked for | 2,756 | 20 | 976 | doors, stairs and warps lead somewhere | every answer of `0x004EF418`: refused, the same kind, another kind; both tasks' exits follow | W3, W4, W6, W14 |
+| W17 (ported) | Another place asked for | 2,756 | 20 | 976 | doors, stairs and warps lead somewhere | every answer of `0x004EF418`: refused, the same kind, another kind; both tasks' exits follow | W3, W4, W6, W14 |
 | W18 (ported) | The next stage read while you play | 4,260 | 12 | 3,460 | no wait at the edge of a field | `0x001E1A88` on two neighbors, the file's parts compared | none of these |
 | W19 | Walking over into the next stage | 4,952 | 20 | 4,204 | the fields are one piece of land | the walk both ways between two neighbors, then the old one dropped | W7, W17, W18, L10 |
 | **all** | | **96,610** | **370** | **75,782** | | | |
@@ -440,7 +484,7 @@ call in the code. So the unseen half of a function that ran is counted, but a cl
   world was made with +0x25 at 0 as far as the cutscene's script, where the harness stopped at a bad read. No frame of the game itself ran.
 - So the HUD's, StreetPass's and the race's work in a frame, a cutscene, and an open message were read only.
 - A door used by Link: the asking came from the file select, the step over from the test. The delegate at `0x006947EC` (`0x004EF2E4`), which sends Link on after a step over and
-  starts a warp chosen on the map (+0x64), was read only.
+  starts a warp chosen on the map (+0x64), ran in the tests alone, on places given to it.
 - What each function of the camera that follows Link works out, but for W12's (docs/stages.md, "The view that follows Link"): W10 to W13 are cut by who calls whom. Which cases W13's are for, too.
 - `0x004C40E8`, called for one stage of kind 8, was not looked into.
 - What fills the list at `0x00706CC8`.

@@ -28,6 +28,11 @@ public:
     void enter() override;     // +0x30: 0x0014B0C0
     void exit() override;      // +0x34: 0x0014B08C
 
+    // 0x0014AFE8: the stage's task gives way to a new one of its own kind, under the same parent, by the fade `fade`; false with none
+    // or when a fade is on. 0x0014B00C: this task itself gives way to a new course, which is stored in `result`, its stage with it.
+    static bool changeStage(TaskCourse* course, int32_t fade);
+    static bool change(sead::TaskBase* course, sead::TaskBase** result, int32_t fade);
+
     sead::TaskBase* stage = nullptr;   // +0xBC: the task of the stage
 };
 // 0x006881E4: made in the heap the argument names; null with no room.

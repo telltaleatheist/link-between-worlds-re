@@ -222,7 +222,7 @@ inline bool op(const std::string& op, const std::string& text, std::string& answ
         gLibrary.info3DRest.curve = uint8_t(w[1]);
         gLibrary.info3DRest.m09 = uint8_t(w[2]);
     } else if (op == "sfmeet") {
-        static const TestSave44 other;
+        static TestSave44 other;
         albw::Object0070FB60::sInstance->m14->m70 =
             w[0] == 0 ? nullptr : w[0] == 1 ? albw::Object0070B728::sInstance->m44 : &other;
     } else if (op == "sfput") {

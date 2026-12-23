@@ -56,6 +56,11 @@ public:
     // 0x00549BD0: whether `actor` goes on while it runs: its +0x2E0 has bit 3, or bit 0 and the event is of some kind.
     bool hasPart(const Actor* actor) const;
 
+    // Who asks for it (place_request.cpp; docs/world-frame.md, "The event of a way in"): each is false when it was not taken.
+    // 0x002FD784: Link walks in by `entrance`, whose way is `dir` (`wayIn`), or over the edge of the field there.
+    bool askWalk(const StageEntrance& entrance, const float dir[3], bool wayIn);
+    bool askCrack();   // 0x002FD59C
+
     // 0x002FD2CC: `place` and `look` set for a camera that follows Link into the room `room`, held in its camera area.
     void aim();
 

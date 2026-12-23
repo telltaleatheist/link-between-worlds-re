@@ -53,7 +53,9 @@ uint8_t& renderByte(uint32_t i, uint32_t at) { return there(RenderSingleton::sIn
 FileSelectParts gFileSelectParts = {
     Object70A500::readLinks,
     [](Object00709DF8* world) { Object00709DF8::step(world); },
-    [](Object00709DF8*, const Room&, int32_t, int32_t) -> bool { notPorted(0x004EF418); },
+    [](Object00709DF8* world, const Room& room, int32_t fade, int32_t whole) -> bool {
+        return there(world, 0x004EF440).ask(room, fade, whole != 0);
+    },
     [](void*) -> TitleLogo* { notPorted(0x0025FCB4); },
     [](TitleLogo*, bool) { notPorted(0x0025F9FC); },
     [](TitleLogo*, int8_t) { notPorted(0x006600C4); },

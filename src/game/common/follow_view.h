@@ -59,6 +59,8 @@ public:
     // Slot +0x10: where it stands this frame. The base's (0x00261564) forgets +0x1C.
     virtual void step(CameraPose& pose, const CameraSubject& subject) = 0;
     virtual void resume() = 0;   // slot +0x14
+    // Slot +0x20: for a flat Link: what is to be looked at, and how far round from now.
+    virtual void flatLook(float place[3], int32_t& turn) = 0;
     // Slot +0x24: how far away it is, for a view after it that counts from that; below 0, as far as the camera now is.
     virtual float ownDistance() const { return -1.0f; }   // 0x0053A1D8
 
@@ -82,6 +84,7 @@ public:
     void change(const float place[3], const PlacedLook& look);           // 0x002E1904
     void step(CameraPose& pose, const CameraSubject& subject) override;   // 0x002E19EC
     void resume() override {}                                             // 0x0026155C
+    void flatLook(float[3], int32_t&) override {}                         // 0x002E19E8
 
     float target[3];         // +0x20
     PlacedLook seen;         // +0x2C
@@ -164,6 +167,7 @@ public:
 
     void step(CameraPose& pose, const CameraSubject& subject) override;   // 0x0034F96C: not ported, stops
     void resume() override;                        // 0x0034F534
+    void flatLook(float place[3], int32_t& turn) override;   // 0x0034F08C: PlaceParts::flatLook
     float ownDistance() const override { return flat ? m1BC : -1.0f; }   // 0x00554E74
     virtual void touched(const CameraContact&);    // slot +0x38, 0x0034F760: not ported, stops
     virtual void crossed(const CameraContact&);    // slot +0x3C, 0x003516F4: not ported, stops

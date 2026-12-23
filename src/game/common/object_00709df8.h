@@ -125,7 +125,16 @@ struct Object00709DF8 {
     // its files are to be (+0x67), and its half of the stage's memory is emptied, with the stage object and all else in it;
     // docs/world-frame.md says what may still point there.
     void dropOldField();
-    // 0x004EF2E4, told as an event starts or ends. Not ported, stops the program.
+    // Another place asked for (place_request.cpp; docs/world-frame.md, "Asking for another place").
+    // 0x004EF418: the game goes to `to`, by the fader `fade` (0: chosen by where it goes). Within the same kind of place only the
+    // stage's task gives way to a new one, unless `whole`. False when it is on its way already, Link may not leave, or a fade is on.
+    bool ask(const Room& to, int32_t fade, bool whole);
+    bool askAnew3C(int32_t fade);   // 0x004EFA7C: to +0x3C, all that is remembered of the stages of this kind cleared first
+    bool askAnew24(int32_t fade);   // 0x004EFAB0: the same to +0x24
+    bool ask30(int32_t fade);       // 0x004EFAE4: to +0x30, nothing cleared
+
+    // 0x004EF2E4, told as an event starts or ends, or none runs: what waited for that is done: Link walks in (+0x63), or the
+    // place at +0x54 is asked for (+0x64).
     void eventChanged(Object0070B728Part44* event);
     // 0x004EF64C, asked every frame Link stands at a field's edge: the files of `to`, the field beyond it, read ahead by the
     // background loading (docs/world-frame.md, "Read ahead"). True when they are there or have just been asked for.
@@ -153,8 +162,8 @@ struct Object00709DF8 {
     uint8_t m60 = 0;                        // +0x60: either set, no scene is asked for (0x0014AA1C)
     uint8_t m61 = 0;                        // +0x61
     uint8_t m62 = 0;                        // +0x62
-    uint8_t m63 = 0;                        // +0x63
-    uint8_t m64 = 0;                        // +0x64
+    uint8_t m63 = 0;                        // +0x63: Link is to walk in by the entrance kept at 0x0070C8E0's +0x10
+    uint8_t m64 = 0;                        // +0x64: +0x54 is to be asked for
     uint8_t m65 = 0;                        // +0x65: the camera, the stage and the actors run (docs/world-frame.md)
     uint8_t m66 = 0;                        // +0x66: the world's step does nothing: set by a loading fader that covers the screen (0x003AA330)
     uint8_t m67 = 0;                        // +0x67: the files of the stage that was left are to go

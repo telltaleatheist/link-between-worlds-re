@@ -351,8 +351,7 @@ void room(BlockImage& img, const Writer& w, const Room& r) {
         sound_image::listImpl(img, w, 0x4B4 + 0xC * i, r.m4B4[i]);
     w.u32(0x4FC, uint32_t(r.number2));
     w.u8(0x500, r.m500);
-    w.u32(0x504, r.m504);
-    w.u32(0x508, r.m508);
+    sound_image::listNode(img, w, 0x504, r.node504);
 }
 
 }  // namespace

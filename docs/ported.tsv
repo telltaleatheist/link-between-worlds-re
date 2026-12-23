@@ -6524,3 +6524,28 @@ address	status	ported_where	reaching_tests	story	note
 00588F28	full	src/game/common/follow_lead.cpp albw::PlayCamera::sidesPast	lead_parts	ALBW-404	decompiled by hand from the machine code; against the original in Unicorn after main: by each of the cameras and projections, at each bound and beside it
 00589050	full	src/game/common/camera_tags.cpp albw::PlayCamera::areaOffset	lead_parts,lead_step,lead_stages	ALBW-404	decompiled by hand from the machine code; against the original in Unicorn after main: eight numbers, some of none, of one gone and of other actors
 0068C690	full	src/game/common/way_math.cpp albw::way_angle	lead_parts,lead_step	ALBW-404	decompiled by hand from the machine code; against the original in Unicorn after main: 121 pairs of edge values and 200 drawn
+0014AFE8	full	src/game/common/place_request.cpp albw::TaskCourse::changeStage	place_request	ALBW-428	decompiled by hand from the machine code; against the original in Unicorn after main
+0014B00C	full	src/game/common/place_request.cpp albw::TaskCourse::change	place_request	ALBW-428	decompiled by hand from the machine code; against the original in Unicorn after main
+0016F13C	full	src/game/common/stage_object.cpp albw::StageRoom::~StageRoom	place_request_down	ALBW-428	decompiled by hand from the machine code; against the original in Unicorn after main
+001E8C44	full	src/game/common/place_request.cpp albw::CameraView::flatLook	place_request_walk	ALBW-428	decompiled by hand from the machine code; against the original in Unicorn after main; runs on into 0x001E8C4C
+001E8C4C	full	src/game/common/place_request.cpp albw::CameraView::flatLook	place_request_walk	ALBW-428	decompiled by hand from the machine code; against the original in Unicorn after main
+0027735C	full	src/game/common/stage_object.cpp albw::StageObject::~StageObject	place_request_down	ALBW-428	decompiled by hand from the machine code; against the original in Unicorn after main
+002923B0	full	src/game/common/place_request.cpp albw::Object0070FB60::walkIn	place_request_walk,place_request_maps	ALBW-428	decompiled by hand from the machine code; against the original in Unicorn after main; runs on into 0x002923B8
+002923B8	full	src/game/common/place_request.cpp albw::Object0070FB60::walkIn	place_request_walk,place_request_maps	ALBW-428	decompiled by hand from the machine code; against the original in Unicorn after main
+00292528	full	src/game/common/place_request.cpp albw::Object0070FB60::holdForPlace	place_request	ALBW-428	decompiled by hand from the machine code; against the original in Unicorn after main; runs on into 0x00292530
+00292530	full	src/game/common/place_request.cpp albw::Object0070FB60::holdForPlace	place_request	ALBW-428	decompiled by hand from the machine code; against the original in Unicorn after main
+002FD59C	full	src/game/common/place_request.cpp albw::WayInEvent::askCrack	place_request_walk	ALBW-428	decompiled by hand from the machine code; against the original in Unicorn after main
+002FD784	full	src/game/common/place_request.cpp albw::WayInEvent::askWalk	place_request_walk,place_request_maps	ALBW-428	decompiled by hand from the machine code; against the original in Unicorn after main
+0043BC3C	full	src/game/common/place_request.cpp albw::LoadingFaderSteps::showPlace	place_request	ALBW-428	decompiled by hand from the machine code; against the original in Unicorn after main; runs on into 0x0043BD0C
+0043BD0C	full	src/game/common/place_request.cpp albw::FaderLoadIconNode::show	place_request	ALBW-428	decompiled by hand from the machine code; against the original in Unicorn after main
+0049F7B8	full	src/game/common/place_request.cpp albw::giveWay	place_request	ALBW-428	decompiled by hand from the machine code; against the original in Unicorn after main, inlined
+0049F8F0	full	src/game/common/place_request.cpp albw::giveWay	place_request	ALBW-428	decompiled by hand from the machine code; against the original in Unicorn after main, inlined
+004AB708	full	src/game/common/place_request.cpp albw::Object0070C8E0::forgetStages	place_request	ALBW-428	decompiled by hand from the machine code; against the original in Unicorn after main
+004EF2E4	full	src/game/common/place_request.cpp albw::Object00709DF8::eventChanged	place_request,place_request_walk,place_request_maps,world_events	ALBW-428	decompiled by hand from the machine code; against the original in Unicorn after main
+004EF418	full	src/game/common/place_request.cpp albw::Object00709DF8::ask	place_request	ALBW-428	decompiled by hand from the machine code; against the original in Unicorn after main
+004EFA7C	full	src/game/common/place_request.cpp albw::Object00709DF8::askAnew3C	place_request	ALBW-428	decompiled by hand from the machine code; against the original in Unicorn after main
+004EFAB0	full	src/game/common/place_request.cpp albw::Object00709DF8::askAnew24	place_request	ALBW-428	decompiled by hand from the machine code; against the original in Unicorn after main
+004EFAE4	full	src/game/common/place_request.cpp albw::Object00709DF8::ask30	place_request	ALBW-428	decompiled by hand from the machine code; against the original in Unicorn after main
+00518B3C	full	src/game/common/place_request.cpp albw::giveWay	place_request	ALBW-428	decompiled by hand from the machine code; against the original in Unicorn after main
+00584A38	full	src/game/common/place_request.cpp albw::Object0070B728::isFree	place_request_walk	ALBW-428	decompiled by hand from the machine code; against the original in Unicorn after main
+00588FD4	full	src/game/common/place_request.cpp albw::PlayCamera::tellLook	place_request_walk,place_request_maps	ALBW-428	decompiled by hand from the machine code; against the original in Unicorn after main

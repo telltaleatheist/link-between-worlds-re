@@ -158,6 +158,8 @@ struct FaderLoadIconNode : UiNode4B9A10 {
     explicit FaderLoadIconNode(uint32_t address3ds);
     void startIn() override;   // 0x0043BC1C
     void hide() override;      // 0x0043BDAC
+    enum Picture : int32_t { kFront, kBack, kFrontBack };
+    void show(int32_t picture);   // 0x0043BD0C (place_request.cpp): that picture alone; any other number is kFrontBack
 
     LayoutPlay turning;                      // +0x74: Loop
     nw::lyt::Pane* front = nullptr;          // +0x80: N_Omote_00

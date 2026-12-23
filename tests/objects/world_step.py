@@ -53,7 +53,6 @@ STEP, EVENTS_STEP, NEXT, ASK, WITHDRAW, FORGET, DROP, DROP2, POP, MAP_STEP, EMPT
 CALLS = {'ask': ASK, 'withdraw': WITHDRAW, 'forget': FORGET, 'drop': DROP, 'next': NEXT}
 STOPS = (0x0030C78C, 0x004B77C4, 0x004ED740, 0x004EA15C, 0x004C6DD0, 0x0051C3C8, 0x001725D0, 0x004EF7EC)   # answered, or stopped at
 CAMERA_STEP, CAMERA_PTR = 0x004ED740, 0x00708998
-HEARD = 0x004EF2E4                  # the world's own listener: never answered
 SLOTS = {'start': 0x10, 'interrupted': 0x14, 'resumed': 0x18, 'step': 0x1C, 'end': 0x20, 'withdrawn': 0x24, 'forgotten': 0x28, 'actor': 0x2C}
 ORDER = tuple(SLOTS) + ('told', 'heard', 'file', 'room')
 KINDS = {'t': None, 'b': 0x006EE328}
@@ -76,7 +75,7 @@ class StepOps:
         self.on, self.left, self.log, self.acts, self.back = False, 0, [], {}, []
         self.events, self.answers, self.listeners, self.rooms, self.camera = [], {}, 0, 0, False
         orig = self.orig
-        for at in STOPS + (HEARD,):
+        for at in STOPS:
             orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, self._stop, None, at, at))
         orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, self._stub, None, CODE, CODE + 0x20 * len(ORDER) - 1))
 
@@ -85,7 +84,7 @@ class StepOps:
         o = self.orig
         if not self.on or pc == CAMERA_STEP and self.camera:
             return
-        if pc == HEARD or not self.left:
+        if not self.left:
             o._not_ported(uc, pc, size, user)
             return
         self.left -= 1
@@ -149,6 +148,9 @@ class StepOps:
     def _events(self):
         read, ev = self.orig.o.read, self.orig.u32(EVENTS_PTR)
         pieces = [(ev, bytes(read(ev, 0xCC)))] if ev else []
+        world = self.orig.u32(WORLD_PTR)
+        if world and read(world + 0xD0, 1)[0]:   # it is in the events' list
+            pieces.append((world, bytes(read(world, 0x200))))
         pieces += [(EVENTS + 0x40 * k, bytes(read(EVENTS + 0x40 * k, 0x30))) for k in self.events]
         return pieces + [(LISTENERS + 0x40 * i, bytes(read(LISTENERS + 0x40 * i, 0x3C))) for i in range(self.listeners)]
 

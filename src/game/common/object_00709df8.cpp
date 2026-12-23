@@ -15,7 +15,6 @@ void Object00709DF8::deleteSingleton_() {
     sInstance = nullptr;
 }
 
-void Object00709DF8::eventChanged(Object0070B728Part44*) { notPorted(0x004EF2E4); }
 
 // 0x004B083C
 bool object00709DF8Is8Or26() {
