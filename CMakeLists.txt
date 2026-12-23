@@ -105,6 +105,14 @@ add_executable(combiner_tests EXCLUDE_FROM_ALL tests/gfx/combiner_tests.cpp)
 target_include_directories(combiner_tests PRIVATE ${CMAKE_SOURCE_DIR})
 target_link_libraries(combiner_tests PRIVATE albw_combiner)
 
+# What a game's drawing tells our renderer (src/platform/gfx/record; docs/draw-record.md). No GPU code. The game's code tells a Listener alone
+# (draw_record.h), so nothing links this yet but its tests.
+add_library(albw_record STATIC src/platform/gfx/record/draw_record.cpp)
+target_include_directories(albw_record PUBLIC src/platform/gfx/record)
+add_executable(record_tests EXCLUDE_FROM_ALL tests/gfx/record_tests.cpp)
+target_include_directories(record_tests PRIVATE ${CMAKE_SOURCE_DIR})
+target_link_libraries(record_tests PRIVATE albw_record)
+
 # The PICA200 fragment lighting as a CPU reference (src/platform/gfx/lighting; docs/lighting.md). No GPU code, not called by the game yet.
 add_library(albw_lighting STATIC src/platform/gfx/lighting/lighting.cpp)
 target_include_directories(albw_lighting PUBLIC src/platform/gfx/lighting)
@@ -213,6 +221,9 @@ add_library(albw_startup STATIC src/game/app/app_framework.cpp src/game/app/engi
 target_include_directories(albw_startup PUBLIC src)
 find_package(Threads REQUIRED)   # the game's threads (src/game/sdk/kernel.cpp)
 target_link_libraries(albw_startup PUBLIC albw_clock albw_tables Threads::Threads)
+add_executable(told_tests EXCLUDE_FROM_ALL tests/gfx/told_tests.cpp)   # what the builders of GPU lists tell the record, against their words
+target_include_directories(told_tests PRIVATE ${CMAKE_SOURCE_DIR})
+target_link_libraries(told_tests PRIVATE albw_startup albw_record)
 # The game's sound library on the PC (src/platform/audio/game_sound_library.h): the game's side and the audio layer.
 add_library(albw_game_audio STATIC src/platform/audio/game_sound_library.cpp)
 target_include_directories(albw_game_audio PUBLIC src src/platform/audio)

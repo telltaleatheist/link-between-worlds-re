@@ -52,7 +52,7 @@ effects still being ported (ALBW-372 to 374) and the captured pictures' fades (A
 
 <details><summary>The addresses</summary>
 
-- **State builders:** cull 0x00561F74, blend 0x00561EB4, alpha test 0x00561FF0, depth range 0x00562530, logic operation 0x00562430, stencil
+- **State builders:** cull 0x00561F74, blend 0x00561EB4, logic operation 0x00561FF0, a shadow's output 0x00562530, alpha test 0x00562430, stencil
   0x00561E28, depth 0x00562488, what is written 0x00562280, depth map 0x00562060, all of them 0x00561C34; the combiner 0x00563918; shaders
   0x005613D4, 0x00561600, 0x00561808, 0x003CA75C, 0x003CC61C, 0x003CB3DC, 0x003CB2EC, 0x003CD0F0, 0x00562B24, 0x00562D5C, 0x00562F64;
   textures 0x00563220, 0x005632B0, 0x00563548, 0x00563750, 0x00563710; vertices 0x00113388, 0x001132E8, 0x005630C8; viewport 0x00563A5C, scissor

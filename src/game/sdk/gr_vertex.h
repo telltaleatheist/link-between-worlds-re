@@ -7,6 +7,8 @@
 
 #include <cstdint>
 
+#include "platform/gfx/record/draw_record.h"
+
 namespace nn {
 namespace gr {
 
@@ -78,7 +80,8 @@ uint32_t attributeBase();
 
 // 0x001132E8: the 18 words that draw `s`'s indices (0x25F, 0x227, 0x228, 0x245, the kick 0x22F, 0x231, 0x25E twice)
 // from `out` on; the end is returned.
-uint32_t* makeDrawCommands(uint32_t* out, const IndexStream& s);
+// `from` (ours) is what the shape is of, for our renderer.
+uint32_t* makeDrawCommands(uint32_t* out, const IndexStream& s, const albw_gfx::record::Piece& from = {});
 
 }  // namespace gr
 }  // namespace nn

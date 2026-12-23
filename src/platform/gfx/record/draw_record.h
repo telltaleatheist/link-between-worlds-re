@@ -76,17 +76,16 @@ struct ShadowLookup { float bias = 0; bool perspective = false; };
 
 enum class Cull : uint8_t { None, CounterClockwise, Clockwise };   // which triangles are left out, as they are seen with y up
 
-// The buffers drawn in, by the 3DS addresses a game keeps them at (0: none): names for ScreenBuffers and Texture, never read through.
-struct Target {
-    uint32_t color = 0, depth = 0;
-    uint16_t width = 0, height = 0;
-    TexFormat color_format = TexFormat::RGBA8;
-    uint8_t depth_bits = 24;
-    bool stencil = true;
-};
+// Addresses, here and below, are where the 3DS's GPU finds something (0: nowhere). They are names, never read through: Recorder::bytes says which
+// bytes of ours one stands for, and a screen's buffer has none.
+//
+// The buffers drawn in.
+struct ColorBuffer { uint32_t address = 0; TexFormat format = TexFormat::RGBA8; };
+struct DepthBuffer { uint32_t address = 0; uint8_t bits = 24; bool stencil = true; };
+struct TargetSize { uint16_t width = 0, height = 0; };
 struct Viewport { float x = 0, y = 0, width = 0, height = 0; };   // in pixels, from the target's bottom left corner
 enum class ScissorMode : uint8_t { Off, Inside, Outside };          // which side of the rectangle is drawn
-struct Scissor { ScissorMode mode = ScissorMode::Off; uint16_t left = 0, bottom = 0, right = 0, top = 0; };   // right and top not in it
+struct Scissor { ScissorMode mode = ScissorMode::Off; uint16_t left = 0, bottom = 0, right = 0, top = 0; };   // all four in it
 // Whom the picture is for. A list played for both eyes gets its eye from here, not from the list.
 struct View {
     enum Screen : uint8_t { Top, Bottom, Other } screen = Top;
@@ -111,8 +110,7 @@ struct CombinerBufferColor { Rgba value; };
 struct TextureUse { bool on[3] = {false, false, false}; bool third_takes_second_place = false; };   // unit 2 looks up at unit 1's coordinates
 struct TextureImage {
     uint8_t unit = 0;
-    const uint8_t* bytes[6] = {};   // as stored for the 3DS (texture.h); one, or a cube's six faces: +x -x +y -y +z -z
-    uint32_t buffer = 0;            // else the 3DS address of a Target's buffer that is looked up
+    uint32_t address[6] = {};   // as stored for the 3DS (texture.h), or a screen's buffer; one, or a cube's six faces: +x -x +y -y +z -z
 };
 struct TextureSize { uint8_t unit = 0; uint16_t width = 0, height = 0; };
 struct TextureFormat { uint8_t unit = 0; TexFormat format = TexFormat::RGBA8; };
@@ -134,7 +132,8 @@ struct LightingOn { bool on = false; };
 struct Light { uint8_t light = 0; LightSource source; };                                     // all of it
 struct LightColors { uint8_t light = 0; Color10 specular0, specular1, diffuse, ambient; };   // the colors alone
 struct LightAround { Color10 color; };
-struct LightsUsed { uint8_t count = 0; uint8_t light[8] = {}; };   // 0: none
+struct LightCount { uint8_t count = 1; };                          // 1 to 8; none at all is LightingOn
+struct LightOrder { uint8_t light[8] = {0, 1, 2, 3, 4, 5, 6, 7}; };   // the first `count` of these
 struct LightingRule { LightingConfig config; };                    // from enable_shadow to disable_lut_rb; the rest isn't looked at
 struct LightingInputs { bool absolute[7] = {}; uint8_t input[7] = {}, scale[7] = {}; };   // the tables', by LutSlot
 struct Step { int16_t value = 0, to_next = 0; };                   // a table's entry and what is added on the way to the next
@@ -161,24 +160,24 @@ struct Loop { Stage stage = Stage::Vertex; uint8_t number = 0; uint8_t times = 0
 
 // The vertices: what each of the shader's inputs is read from.
 struct Input {
-    enum From : uint8_t { Nothing, Array, Same } from = Nothing;   // Same: `value` for every vertex
+    enum From : uint8_t { Nothing, Array, Same } from = Nothing;   // Same: its InputValue for every vertex
     enum Type : uint8_t { Int8, UInt8, Int16, Float } type = Float;
     uint8_t count = 0;                // numbers in it, 1 to 4; the others are 0, 0 and 1
-    const uint8_t* bytes = nullptr;   // the first vertex's
+    uint32_t address = 0;             // the first vertex's
     uint32_t stride = 0;
-    Row value;
 };
-struct Inputs { std::vector<Input> input; };                 // all of them, in the shader's order
-struct InputValue { uint8_t input = 0; Row value; };         // one, the same for every vertex; the others stay
+struct Inputs { std::vector<Input> input; };                 // all of them, in the shader's order; those past the end are Nothing
+struct InputValue { uint8_t input = 0; Row value; };         // read when the input is Same
 struct FirstVertex { uint32_t number = 0; };                 // added to every vertex's number
 enum class Shape : uint8_t { Triangles, Strip, Fan, ForGeometry };   // ForGeometry: as the geometry shader takes them
 
 using Setting = std::variant<Mixing, ShadowOutput, BlendRule, BlendColor, LogicOp, AlphaTest, AlphaReference, StencilTest, StencilValues,
                              StencilOps, DepthTest, ReadColor, WriteColor, ReadDepth, WriteDepth, DepthScale, DepthOffset, ShadowFade,
-                             ShadowLookup, Cull, Target, Viewport, Scissor, View, CombinerSources, CombinerMath, CombinerConstant, CombinerBuffer,
-                             CombinerBufferColor, TextureUse, TextureImage, TextureSize, TextureFormat, TextureSampling, TextureLevels,
-                             TextureBorder, LightingOn, Light, LightColors, LightAround, LightsUsed, LightingRule, LightingInputs, LightTable,
-                             FogOn, FogDirection, FogColor, FogTable, Shader, Rows, Switches, Loop, Inputs, InputValue, FirstVertex, Shape>;
+                             ShadowLookup, Cull, ColorBuffer, DepthBuffer, TargetSize, Viewport, Scissor, View, CombinerSources, CombinerMath,
+                             CombinerConstant, CombinerBuffer, CombinerBufferColor, TextureUse, TextureImage, TextureSize, TextureFormat,
+                             TextureSampling, TextureLevels, TextureBorder, LightingOn, Light, LightColors, LightAround, LightCount, LightOrder,
+                             LightingRule, LightingInputs, LightTable, FogOn, FogDirection, FogColor, FogTable, Shader, Rows, Switches, Loop,
+                             Inputs, InputValue, FirstVertex, Shape>;
 
 // ---- What a draw came from ---------------------------------------------------------------------------------------------------------------
 
@@ -200,7 +199,7 @@ struct Piece {
 
 struct Draw {
     enum Index : uint8_t { InOrder, Bytes, Halves } index = InOrder;
-    const uint8_t* indices = nullptr;
+    uint32_t indices = 0;   // their address
     uint32_t count = 0;
     std::vector<Piece> pieces;
 };
@@ -212,13 +211,14 @@ struct Draw {
 struct State {
     enum Part : uint8_t {
         kMixing, kShadowOutput, kBlendRule, kBlendColor, kLogicOp, kAlphaTest, kAlphaReference, kStencilTest, kStencilValues, kStencilOps,
-        kDepthTest, kReadColor, kWriteColor, kReadDepth, kWriteDepth, kDepthScale, kDepthOffset, kShadowFade, kShadowLookup, kCull, kTarget,
-        kViewport, kScissor, kView, kCombinerSources, kCombinerMath = kCombinerSources + 6, kCombinerConstant = kCombinerMath + 6, kCombinerBuffer
-        = kCombinerConstant + 6, kCombinerBufferColor, kTextureUse, kTextureImage, kTextureSize = kTextureImage + 3, kTextureFormat = kTextureSize
-        + 3, kTextureSampling = kTextureFormat + 3, kTextureLevels = kTextureSampling + 3, kTextureBorder = kTextureLevels + 3, kLightingOn =
-        kTextureBorder + 3, kLight, kLightColors = kLight + 8, kLightAround = kLightColors + 8, kLightsUsed, kLightingRule, kLightingInputs,
-        kLightTable, kFogOn = kLightTable + 24, kFogDirection, kFogColor, kFogTable, kShader, kSwitches, kLoop = kSwitches + 2, kInput = kLoop +
-        8, kFirstVertex = kInput + 12, kShape, kParts,
+        kDepthTest, kReadColor, kWriteColor, kReadDepth, kWriteDepth, kDepthScale, kDepthOffset, kShadowFade, kShadowLookup, kCull, kColorBuffer,
+        kDepthBuffer, kTargetSize, kViewport, kScissor, kView, kCombinerSources, kCombinerMath = kCombinerSources + 6,
+        kCombinerConstant = kCombinerMath + 6, kCombinerBuffer = kCombinerConstant + 6, kCombinerBufferColor, kTextureUse, kTextureImage,
+        kTextureSize = kTextureImage + 3, kTextureFormat = kTextureSize + 3, kTextureSampling = kTextureFormat + 3,
+        kTextureLevels = kTextureSampling + 3, kTextureBorder = kTextureLevels + 3, kLightingOn = kTextureBorder + 3, kLight,
+        kLightColors = kLight + 8, kLightAround = kLightColors + 8, kLightCount, kLightOrder, kLightingRule, kLightingInputs, kLightTable,
+        kFogOn = kLightTable + 24, kFogDirection, kFogColor, kFogTable, kShader, kSwitches, kLoop = kSwitches + 2, kInput = kLoop + 8,
+        kInputValue = kInput + 12, kFirstVertex = kInputValue + 12, kShape, kParts,
     };
     std::bitset<kParts> known;
     std::bitset<96> known_rows[2];   // by Stage
@@ -243,7 +243,9 @@ struct State {
     ShadowFade shadow_fade;
     ShadowLookup shadow_lookup;
     Cull cull = Cull::None;
-    Target target;
+    ColorBuffer color_buffer;
+    DepthBuffer depth_buffer;
+    TargetSize target_size;
     Viewport viewport;
     Scissor scissor;
     View view;
@@ -266,11 +268,12 @@ struct State {
     uint16_t switches[2] = {0, 0};
     Loop loops[2][4];
     Input input[12];
+    Row input_value[12];
     FirstVertex first_vertex;
     Shape shape = Shape::Triangles;
 };
 
-// Where the game keeps something: its bytes, or its 3DS address when that is all there is.
+// What a list is called by: its bytes, or the address the game has for it when that is all there is.
 struct Place {
     Place(const void* bytes) : bytes(bytes) {}
     Place(uint32_t address) : address(address) {}
@@ -280,23 +283,26 @@ struct Place {
 
 // A screen's buffer filled, a picture copied, or plain bytes. They take their turn among the draws and change no setting.
 struct Fill {
-    Target target;
-    bool color = false, depth_stencil = false;
+    uint32_t address = 0;
+    uint16_t width = 0, height = 0;
+    bool depth_stencil = false;   // else a color buffer
+    TexFormat format = TexFormat::RGBA8;
+    uint8_t depth_bits = 24;
     Rgba value;
     float depth = 1;
     uint8_t stencil = 0;
 };
 struct Copy {
-    uint32_t from = 0, to = 0;   // 3DS addresses, as in Target
+    uint32_t from = 0, to = 0;
     uint16_t from_width = 0, from_height = 0, to_width = 0, to_height = 0;
     TexFormat from_format = TexFormat::RGBA8, to_format = TexFormat::RGBA8;
     bool flip = false;
     bool half_width = false, half_height = false;   // each pixel the middle of two, or of four
 };
 // `size` bytes as they are, into a buffer or out of one: read `from_line` at a time with `from_gap` left out after each, and written the same way.
-// Lines of `size` with no gap: in one piece. They are pixels in the format of whichever of the two is a Target's buffer.
+// Lines of `size` with no gap: in one piece. They are pixels in the format of whichever of the two is a screen's buffer.
 struct ByteCopy {
-    Place from, to;
+    uint32_t from = 0, to = 0;
     uint32_t size = 0, from_line = 0, from_gap = 0, to_line = 0, to_gap = 0;
 };
 
@@ -313,44 +319,74 @@ struct Frame {
 
 // ---- Telling it --------------------------------------------------------------------------------------------------------------------------
 
-// A game tells one Recorder everything, from any of its threads as long as one runs at a time. It becomes a Frame when the frame ends.
+// What a game tells, from any of its threads as long as one runs at a time.
 //
 // Settings, draws and calls are commands: they wait until close() is told, as the GPU gets them only when the game closes them into a piece.
 // A fill or a copy isn't a command and doesn't wait, so one told with commands still open comes before them.
-class Recorder {
+class Listener {
 public:
-    void set(Setting setting);
-    void draw(Draw draw);
-    void fill(const Fill& fill);
-    void copy(const Copy& copy);
-    void copy(const ByteCopy& copy);
-    void close();
+    virtual void set(Setting setting) = 0;
+    virtual void draw(Draw draw) = 0;
+    virtual void fill(const Fill& fill) = 0;
+    virtual void copy(const Copy& copy) = 0;
+    virtual void copy(const ByteCopy& copy) = 0;
+    virtual void close() = 0;
 
     // A list made once and called later. What this thread tells from begin_list on goes in the list, not in the frame, until end_list says where
     // the game keeps it: its bytes or its 3DS address, whichever it calls it by. Lists may be made inside one another. A list told again at
     // the same place replaces the old one, which is also how a change to one is told.
-    void begin_list();
-    void end_list(Place list);
+    virtual void begin_list() = 0;
+    virtual void end_list(Place list) = 0;
     // The list moved to another place, or let go.
-    void move_list(Place from, Place to);
-    void forget_list(Place list);
+    virtual void move_list(Place from, Place to) = 0;
+    virtual void forget_list(Place list) = 0;
     // The list's draws and settings are done here; what it sets stays set after it. It is looked up when the frame ends, as the GPU reads a list
     // when it gets to it: one made anew in between is the one that counts.
-    void call(Place list);
+    virtual void call(Place list) = 0;
 
     // A number for something that is drawn, the same until forget_object. One made later at the same address gets another.
-    uint32_t object(const void* object);
-    void forget_object(const void* object);
+    virtual uint32_t object(const void* object) = 0;
+    virtual void forget_object(const void* object) = 0;
     // A number for a shader program, by its name.
-    uint32_t program(const std::string& name);
-    const std::string& program_name(uint32_t program) const;
+    virtual uint32_t program(const std::string& name) = 0;
 
-    // The bytes there were written: vertices and textures kept from before are read again.
-    void changed(const void* bytes, size_t size);
-    std::vector<std::pair<const void*, size_t>> take_changed();
+    // `size` bytes of ours that the GPU finds at `address` from now on: told where the game flushes its cache or copies them to the GPU's memory.
+    // What was made from the bytes there before (vertices, a texture) is made again.
+    virtual void changed(const void* bytes, uint32_t address, uint32_t size) = 0;
 
-    // Everything closed since the last one, the calls followed. What is still open and the settings go on into the next frame. Bytes that Input,
-    // TextureImage, Draw and ByteCopy point to are read after this and before the game goes on.
+protected:
+    ~Listener() = default;
+};
+
+// Keeps what is told, in order, and makes it into a Frame when the frame ends.
+class Recorder final : public Listener {
+public:
+    Recorder();
+    void set(Setting setting) override;
+    void draw(Draw draw) override;
+    void fill(const Fill& fill) override;
+    void copy(const Copy& copy) override;
+    void copy(const ByteCopy& copy) override;
+    void close() override;
+    void begin_list() override;
+    void end_list(Place list) override;
+    void move_list(Place from, Place to) override;
+    void forget_list(Place list) override;
+    void call(Place list) override;
+    uint32_t object(const void* object) override;
+    void forget_object(const void* object) override;
+    uint32_t program(const std::string& name) override;
+    void changed(const void* bytes, uint32_t address, uint32_t size) override;
+
+    std::string program_name(uint32_t program) const;
+    // What was told of with changed() since the last time this was asked.
+    struct Range { uint32_t address = 0, size = 0; };
+    std::vector<Range> take_changed();
+    // The bytes at an address, and how many follow it; null and 0 for a place no one told about.
+    const uint8_t* bytes(uint32_t address, uint32_t* size = nullptr) const;
+
+    // Everything closed since the last one, the calls followed. What is still open and the settings go on into the next frame. The bytes that
+    // Input, TextureImage, Draw and ByteCopy name are read after this and before the game goes on.
     Frame end_frame();
 
 private:
@@ -359,6 +395,14 @@ private:
     struct Kept;
     std::shared_ptr<Kept> kept_;
 };
+
+// Whom the game's code tells, or no one. Game code knows a Listener alone, so what runs it without a renderer needs no Recorder.
+inline Listener* told = nullptr;
+template <typename T>
+void tell(const T& setting) {
+    if (told)
+        told->set(setting);
+}
 
 }  // namespace record
 }  // namespace albw_gfx

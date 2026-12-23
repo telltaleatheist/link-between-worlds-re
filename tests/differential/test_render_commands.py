@@ -107,8 +107,8 @@ def _light_blocks(rng):
 def light_pica_commands(c):
     rng = random.Random(0x003F9B70)
     out = lambda n: bytes(rng.randrange(256) for _ in range(n))
-    for name, addr, size, at in (('pica_cull', 0x00561F74, 124, 0x5C), ('pica_alpha', 0x00561FF0, 112, 0x10),
-                                 ('pica_logic', 0x00562430, 88, 0x30), ('pica_stencil', 0x00561E28, 140, 0x38),
+    for name, addr, size, at in (('pica_cull', 0x00561F74, 124, 0x5C), ('pica_logic', 0x00561FF0, 112, 0x10),
+                                 ('pica_alpha', 0x00562430, 88, 0x30), ('pica_stencil', 0x00561E28, 140, 0x38),
                                  ('pica_depth_range', 0x00562530, 400, 0x18)):
         cases = []
         for _ in range(1500):

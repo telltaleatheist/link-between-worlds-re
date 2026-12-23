@@ -41,13 +41,13 @@ uint32_t* depthCommands(const StateBlock& block, uint32_t* out, bool more);
 // otherwise 1).
 uint32_t* cullCommands(const StateBlock& block, uint32_t* out, bool more);
 // 0x00561FF0, on +0x10: when +0x10 is set, 0x100 given 0x00E40000, 0x101 0x01010000 and 0x102 the byte +0x11.
-uint32_t* alphaTestCommands(const StateBlock& block, uint32_t* out, bool more);
+uint32_t* logicOpCommands(const StateBlock& block, uint32_t* out, bool more);
 // 0x00562530, on +0x18: when +0x18 is set, 0x100 given 0x00E40103; with `head` the register 0x080's 0 and two zeros;
 // 0x08B from +0x19 and +0x1C (above 0 and finite: times 2^24, truncated, 0xFFFFFF from 2^24 on); 0x130 the halves of
 // +0x24 + +0x28 and of -+0x24 (pica16, below).
 uint32_t* depthRangeCommands(const StateBlock& block, uint32_t* out, bool more, bool head);
 // 0x00562430, on +0x30: the register 0x104 from +0x30 to +0x32.
-uint32_t* logicOpCommands(const StateBlock& block, uint32_t* out, bool more);
+uint32_t* alphaTestCommands(const StateBlock& block, uint32_t* out, bool more);
 // 0x00561E28, on +0x38: 0x105 from +0x38, +0x39, +0x3C, +0x40 and +0x44; 0x106 from +0x48 to +0x4A.
 uint32_t* stencilCommands(const StateBlock& block, uint32_t* out, bool more);
 // The 16-bit float 0x00562530 makes of a float, inline: the bits from the 13th on, the exponent less 112 from the 10th
@@ -72,8 +72,8 @@ uint32_t* lightingEnableCommands(uint32_t* out, bool head);
 // +0x64 at 0.0, +0x70 less +0x74 and +0x70 (less, with +0x68 set, that difference times 128 times +0x6C over 2^+0x78
 // less 1); else -+0x64 and, with +0x68 set, +0x6C over 2^+0x78 less 1 (times 128 over 2^24 less 1 at 24), or 0.
 uint32_t* depthMapCommands(const StateBlock& block, uint32_t* out);
-// 0x00561C34: the whole block's commands, as the writers above with no `more` (cull, blend, alpha test, depth range
-// with its head, logic op, stencil, depth), 0x00562060 and 0x00562280 for the block's +0x7C with `head`.
+// 0x00561C34: the whole block's commands, as the writers above with no `more` (cull, blend, logic op, depth range
+// with its head, alpha test, stencil, depth), 0x00562060 and 0x00562280 for the block's +0x7C with `head`.
 uint32_t* stateBlockCommands(const StateBlock& block, uint32_t* out, bool head);
 
 // 0x003CBA44: 0x040 given 0, 0x100 (mask 3) 0xE40100, 0x101 0x01010000, 0x104 and 0x105 0, 0x107 0xF40; with `head`

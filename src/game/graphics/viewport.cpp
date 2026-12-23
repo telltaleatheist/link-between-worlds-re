@@ -11,6 +11,7 @@
 #include "game/graphics/gx_allocator.h"
 #include "game/graphics/render_mgr.h"
 #include "game/sead/heap.h"
+#include "platform/gfx/record/draw_record.h"
 
 namespace albw {
 namespace display {
@@ -154,6 +155,9 @@ uint32_t* scissorCommands(const Scissor& s, uint32_t* out) {
     }
     out[2] = first | uint32_t(x);
     out[3] = x1 < 0 ? 0 : uint32_t(x1) | uint32_t(y1 < 0 ? 0 : y1) << 16;
+    using albw_gfx::record::ScissorMode;
+    albw_gfx::record::tell(albw_gfx::record::Scissor{s.enabled ? ScissorMode::Inside : ScissorMode::Off, uint16_t(out[2]), uint16_t(out[2] >> 16),
+                                                     uint16_t(out[3]), uint16_t(out[3] >> 16)});
     return out + 4;
 }
 

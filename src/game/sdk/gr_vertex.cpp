@@ -117,6 +117,8 @@ uint32_t* Vertex::makeEnableCommands(uint32_t* out) const {
     out[8] = base;
     out[10] = 0;   // out[11] is only added to: it keeps what the buffer held
     uint32_t* w = out + 12;
+    using namespace albw_gfx::record;
+    Inputs inputs{std::vector<Input>(12)};   // ours
     uint32_t n = 0;        // attributes so far
     uint32_t used = 0;     // load arrays with an address
     for (const LoadArray& a : arrays) {
@@ -125,6 +127,7 @@ uint32_t* Vertex::makeEnableCommands(uint32_t* out) const {
         ++used;
         uint32_t cfg[2] = {0, 0};
         uint32_t bytes = 0, align = 1, elements = 0;
+        std::vector<uint32_t> read;   // ours: the inputs this array has
         for (uint32_t k = 0; k < 12; ++k) {
             switch (uint32_t(a.types[k]) - 2) {
             case 0: case 4: case 8: case 12:   // types 2, 6, 10, 14: halfwords
@@ -155,11 +158,17 @@ uint32_t* Vertex::makeEnableCommands(uint32_t* out) const {
                 perm &= ~(0xFu << at);
                 perm |= uint32_t(a.regs[k]) << at;
                 ++n;
+                if (a.regs[k] < 12) {
+                    inputs.input[a.regs[k]] = {Input::Array, Input::Type(a.types[k] & 3), uint8_t((a.types[k] >> 2 & 3) + 1), a.address + bytes - size, 0};
+                    read.push_back(uint32_t(a.regs[k]));
+                }
             }
             ++elements;
         }
         bytes += align;
         const uint32_t stride = (bytes - 1) & ~(align - 1);
+        for (const uint32_t r : read)
+            inputs.input[r].stride = stride;
         *w++ = a.address - (base << 3);
         *w++ = cfg[0];
         *w++ = (stride << 16) | (elements << 28) | cfg[1];
@@ -184,7 +193,10 @@ uint32_t* Vertex::makeEnableCommands(uint32_t* out) const {
         perm = (perm & ~(0xFu << at)) | (uint32_t(r) << at);
         out[11] |= lslReg(1, n + 16);
         ++n;
+        inputs.input[r].from = Input::Same;
+        tell(InputValue{uint8_t(r), {{c.values[0], c.values[1], c.values[2], c.values[3]}}});
     }
+    tell(inputs);
     out[0] = (n - 1) | 0xA0000000;
     out[2] = n - 1;
     out[11] |= (n - 1) << 28;
@@ -198,6 +210,24 @@ uint32_t attributeBase() {
 
 // 0x005630C8
 uint32_t* Vertex::makeDisableCommands(uint32_t* out) const {
+    // What our renderer is told: the inputs with a constant keep one. The zeros go to the constants by the order makeEnableCommands wrote
+    // them in, the arrays' first and then these from the last down, and not by their inputs' numbers (docs/draw-record.md, "The settings").
+    using namespace albw_gfx::record;
+    Inputs inputs{std::vector<Input>(12)};
+    std::vector<int> order;
+    for (const LoadArray& a : arrays)
+        for (int k = 0; k < 12 && a.address != 0 && a.bytes[k] != 0; ++k)
+            if (a.regs[k] >= 0)
+                order.push_back(-1);
+    for (int r = 11; r >= 0; --r)
+        if (consts[r].set) {
+            order.push_back(r);
+            inputs.input[r].from = Input::Same;
+        }
+    tell(inputs);
+    for (size_t i = 0; i < 12 && i < order.size(); ++i)
+        if (consts[i].set && order[i] >= 0)
+            tell(InputValue{uint8_t(order[i]), {}});
     for (uint32_t i = 0; i < 12; ++i) {
         if (arrays[i].address != 0) {
             *out++ = 0;
@@ -219,12 +249,18 @@ uint32_t* Vertex::makeDisableCommands(uint32_t* out) const {
 }
 
 // 0x001132E8
-uint32_t* makeDrawCommands(uint32_t* out, const IndexStream& s) {
+uint32_t* makeDrawCommands(uint32_t* out, const IndexStream& s, const albw_gfx::record::Piece& from) {
     const uint32_t words[18] = {1,       0x000F025F, (s.bytes ? 0 : 0x80000000u) | (s.address - (attributeBase() << 3)),
                                 0x000F0227, s.count, 0x000F0228, 0, 0x00010245, 1, 0x000F022F, 1, 0x00010245,
                                 1,       0x000F0231, 0, 0x0008025E, 0, 0x0008025E};
     for (int i = 0; i < 18; ++i)
         out[i] = words[i];
+    using namespace albw_gfx::record;
+    if (told) {
+        Piece whole = from;
+        whole.count = s.count;
+        told->draw({s.bytes ? Draw::Bytes : Draw::Halves, s.address, s.count, {whole}});
+    }
     return out + 18;
 }
 

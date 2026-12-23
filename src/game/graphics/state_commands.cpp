@@ -5,11 +5,14 @@
 #include "crt/arm_mul_fz.h"
 #include "game/engine/viewport_math.h"
 #include "game/sdk/gr_render_parts.h"
+#include "platform/gfx/record/draw_record.h"
 
 namespace albw {
 namespace display {
 
 namespace {
+
+using namespace albw_gfx::record;   // what our renderer is told beside the words (docs/draw-record.md)
 
 constexpr uint32_t kFiller = 0xEAD0FEAD;
 
@@ -51,6 +54,7 @@ uint32_t* fixedCommands(uint32_t* out, uint32_t useFlag, uint32_t value) {
     out = fill(out, 30);
     *out++ = useFlag;
     *out++ = 0x00010244;
+    tell(useFlag ? Shape::ForGeometry : Shape(value & 3));
     return out;
 }
 
@@ -61,6 +65,7 @@ uint32_t* blendCommands(const StateBlock& b, uint32_t* out, bool more) {
     if (b.m00 == 0) {
         *out++ = 0x01010000;
         *out++ = 0x000F0101;
+        tell(BlendRule());
     } else {
         *out++ = uint32_t(b.m01) | uint32_t(b.m02) << 8 | uint32_t(b.m03) << 16 | uint32_t(b.m05) << 20 |
                  uint32_t(b.m04) << 24 | uint32_t(b.m06) << 28;
@@ -70,7 +75,12 @@ uint32_t* blendCommands(const StateBlock& b, uint32_t* out, bool more) {
         // One unaligned word load of the bytes +7 to +0x0A.
         *out++ = uint32_t(b.m07) | uint32_t(b.m08) << 8 | uint32_t(b.m09) << 16 | uint32_t(b.m0A) << 24;
         *out++ = 0x000F0103;
+        tell(BlendRule{BlendOp(b.m01), BlendOp(b.m02), Factor(b.m03), Factor(b.m05), Factor(b.m04), Factor(b.m06)});
+        tell(LogicOp::Keep);
+        tell(BlendColor{{b.m07, b.m08, b.m09, b.m0A}});
     }
+    tell(ShadowOutput{false});
+    tell(Mixing::Blend);
     if (!more)
         return out;
     return writeMaskCommands(*b.m0C->m7C, out, true);
@@ -88,6 +98,10 @@ uint32_t* writeMaskCommands(const StateBlock& s, uint32_t* out, bool head) {
         const uint32_t words[8] = {0xF, 0x00010112, 0xF, 0x00010113, 0, 0x00010114, 0, 0x00010115};
         for (uint32_t w : words)
             *out++ = w;
+        tell(ReadColor{true});
+        tell(WriteColor{true});
+        tell(ReadDepth{false, false});
+        tell(WriteDepth{false, false});
         return out;
     }
     uint32_t color;
@@ -132,6 +146,10 @@ uint32_t* writeMaskCommands(const StateBlock& s, uint32_t* out, bool head) {
     *out++ = 0x00010114;
     *out++ = write;
     *out++ = 0x00010115;
+    tell(ReadColor{color != 0});
+    tell(WriteColor{s.m50 != 0});
+    tell(ReadDepth{(read & 2) != 0, (read & 1) != 0});
+    tell(WriteDepth{(write & 2) != 0, (write & 1) != 0});
     return out;
 }
 
@@ -146,6 +164,7 @@ uint32_t* depthCommands(const StateBlock& b, uint32_t* out, bool more) {
     v |= b.m55 != 0 ? 0x1000u : 0u;
     *out++ = v;
     *out++ = 0x000F0107;
+    tell(DepthTest{b.m54 != 0, Compare(b.m56), b.m55 != 0, {(mask & 1) != 0, (mask & 2) != 0, (mask & 4) != 0, (mask & 8) != 0}});
     if (!more)
         return out;
     return writeMaskCommands(*b.m58->m7C, out, true);
@@ -161,14 +180,19 @@ uint32_t* cullCommands(const StateBlock& b, uint32_t* out, bool more) {
     }
     *out++ = v;
     *out++ = 0x000F0040;
+    tell(Cull(v));
     if (!more)
         return out;
     return writeMaskCommands(*b.m60->m7C, out, true);
 }
 
 // 0x00561FF0
-uint32_t* alphaTestCommands(const StateBlock& b, uint32_t* out, bool more) {
+uint32_t* logicOpCommands(const StateBlock& b, uint32_t* out, bool more) {
     if (b.m10 != 0) {
+        tell(ShadowOutput{false});
+        tell(Mixing::Logic);
+        tell(BlendRule());
+        tell(LogicOp(b.m11));
         *out++ = 0x00E40000;
         *out++ = 0x00030100;
         *out++ = 0x01010000;
@@ -219,6 +243,9 @@ uint32_t* depthRangeCommands(const StateBlock& b, uint32_t* out, bool more, bool
         *out++ = 0x000F008B;
         *out++ = uint32_t(pica16(b.m24 + b.m28)) | uint32_t(pica16(-b.m24)) << 16;
         *out++ = 0x000F0130;
+        tell(ShadowOutput{true});
+        tell(ShadowLookup{float(scaled >> 1 << 1) / 16777216.0f, b.m19 != 0});
+        tell(ShadowFade{-b.m24, b.m24 + b.m28});
     }
     if (!more)
         return out;
@@ -226,9 +253,11 @@ uint32_t* depthRangeCommands(const StateBlock& b, uint32_t* out, bool more, bool
 }
 
 // 0x00562430
-uint32_t* logicOpCommands(const StateBlock& b, uint32_t* out, bool more) {
+uint32_t* alphaTestCommands(const StateBlock& b, uint32_t* out, bool more) {
     *out++ = (b.m30 != 0 ? 1u : 0u) | uint32_t(b.m32) << 4 | uint32_t(b.m31) << 8;
     *out++ = 0x00030104;
+    tell(AlphaTest{b.m30 != 0, Compare(b.m32)});
+    tell(AlphaReference{b.m31});
     if (!more)
         return out;
     return writeMaskCommands(*b.m34->m7C, out, true);
@@ -240,6 +269,9 @@ uint32_t* stencilCommands(const StateBlock& b, uint32_t* out, bool more) {
     *out++ = 0x000F0105;
     *out++ = uint32_t(b.m48) | uint32_t(b.m49) << 4 | uint32_t(b.m4A) << 8;
     *out++ = 0x000F0106;
+    tell(StencilTest{b.m38 != 0, Compare(b.m3C)});
+    tell(StencilValues{uint8_t(b.m40), uint8_t(b.m44), b.m39});
+    tell(StencilOps{StencilOp(b.m48), StencilOp(b.m49), StencilOp(b.m4A)});
     if (!more)
         return out;
     return writeMaskCommands(*b.m4C->m7C, out, true);
@@ -256,16 +288,20 @@ uint32_t* depthMapCommands(const StateBlock& b, uint32_t* out) {
         if (b.m68 != 0)
             offset = b.m70 - albw_f32_mul_fz(albw_f32_mul_fz(b.m70 - b.m74, 128.0f), b.m6C) / lowBits(b.m78);
         *out++ = f24(offset);
+        tell(DepthScale{b.m70 - b.m74, false});
+        tell(DepthOffset{offset});
     } else {   // NaN as well: vcmp's not-equal
         *out++ = 0;
         *out++ = 0x000F006D;
         *out++ = f24(-b.m64);
         *out++ = 0x000F004D;
-        uint32_t w = 0;
+        float offset = 0.0f;
         // The word goes through vcvt.f32.u32 and back, exact below 2^24, which a 24-bit float always is.
         if (b.m68 != 0)
-            w = b.m78 == 0x18 ? f24(albw_f32_mul_fz(b.m6C, 128.0f) / 16777215.0f) : f24(b.m6C / lowBits(b.m78));
-        *out++ = w;
+            offset = b.m78 == 0x18 ? albw_f32_mul_fz(b.m6C, 128.0f) / 16777215.0f : b.m6C / lowBits(b.m78);
+        *out++ = f24(offset);
+        tell(DepthScale{-b.m64, true});
+        tell(DepthOffset{offset});
     }
     *out++ = 0x000F004E;
     return out;
@@ -275,9 +311,9 @@ uint32_t* depthMapCommands(const StateBlock& b, uint32_t* out) {
 uint32_t* stateBlockCommands(const StateBlock& b, uint32_t* out, bool head) {
     out = cullCommands(b, out, false);
     out = blendCommands(b, out, false);
-    out = alphaTestCommands(b, out, false);
-    out = depthRangeCommands(b, out, false, true);
     out = logicOpCommands(b, out, false);
+    out = depthRangeCommands(b, out, false, true);
+    out = alphaTestCommands(b, out, false);
     out = stencilCommands(b, out, false);
     out = depthCommands(b, out, false);
     out = depthMapCommands(b, out);
@@ -295,10 +331,20 @@ uint32_t* combinerCommands(const nn::gr::Combiner& c, uint32_t* out) {
         *out++ = uint32_t(s.m00) | uint32_t(s.m09) << 16;
         *out++ = uint32_t(s.m12[0]) | uint32_t(s.m12[1]) << 8 | uint32_t(s.m12[2]) << 16 | uint32_t(s.m12[3]) << 24;
         *out++ = uint32_t(s.m07) | uint32_t(s.m10) << 16;
+        const uint8_t stage = uint8_t(&s - c.stages);
+        tell(CombinerSources{stage, {s.m04[0], s.m04[1], s.m04[2]}, {s.m0D[0], s.m0D[1], s.m0D[2]}});
+        tell(CombinerMath{stage, {s.m01[0], s.m01[1], s.m01[2]}, {s.m0A[0], s.m0A[1], s.m0A[2]}, s.m00, s.m09, s.m07, s.m10});
+        tell(CombinerConstant{stage, {s.m12[0], s.m12[1], s.m12[2], s.m12[3]}});
     }
     uint32_t v = 0;
-    for (uint32_t i = 1; i <= 4; ++i)
+    CombinerBuffer buffer;
+    for (uint32_t i = 1; i <= 4; ++i) {
         v |= uint32_t(c.stages[i].m08) << (7 + i) | uint32_t(c.stages[i].m11) << (11 + i);
+        buffer.color_from |= uint8_t(c.stages[i].m08 << (i - 1));
+        buffer.alpha_from |= uint8_t(c.stages[i].m11 << (i - 1));
+    }
+    tell(buffer);
+    tell(CombinerBufferColor{{c.m90[0], c.m90[1], c.m90[2], c.m90[3]}});
     *out++ = v;
     *out++ = 0x000200E0;
     *out++ = uint32_t(c.m90[0]) | uint32_t(c.m90[1]) << 8 | uint32_t(c.m90[2]) << 16 | uint32_t(c.m90[3]) << 24;
@@ -316,6 +362,7 @@ uint32_t* lightingHeadCommands(uint32_t* out, bool head) {
     }
     *out++ = 0x13000;
     *out++ = 0x000F0080;
+    tell(TextureUse{{false, false, false}, true});
     return out;
 }
 
@@ -333,6 +380,8 @@ uint32_t* lightingEnableCommands(uint32_t* out, bool head) {
     *out++ = 0x000F01C6;
     *out++ = 0;
     *out++ = 0x000F01C2;
+    tell(LightingOn{false});
+    tell(LightCount{1});
     return out;
 }
 
@@ -372,6 +421,17 @@ uint32_t* stateDefaultCommands(uint32_t* out, bool head) {
     *out++ = 0;
     *out++ = 0;
     *out++ = 0;
+    tell(Cull::None);
+    tell(ShadowOutput{false});
+    tell(Mixing::Blend);
+    tell(BlendRule());
+    tell(AlphaTest{false, Compare::Never});
+    tell(StencilTest{false, Compare::Never});
+    tell(DepthTest{false, Compare::Less, false, {true, true, true, true}});
+    tell(ReadColor{true});
+    tell(WriteColor{true});
+    tell(ReadDepth{false, false});
+    tell(WriteDepth{false, false});
     return out;
 }
 
@@ -393,8 +453,12 @@ uint32_t* shaderStateCommands(uint32_t* out) {
         entry += 6;
     }
     out = entry;
+    tell(Inputs());
+    for (uint8_t i = 0; i < 12; ++i)
+        tell(InputValue{i, {}});
     *out++ = 0;
     *out++ = 0x000100E0;
+    tell(FogOn{false});
     out = lightingEnableCommands(out, true);   // 0x003CBC1C
     out = lightingHeadCommands(out, true);     // 0x003CD350
     *out++ = 0;

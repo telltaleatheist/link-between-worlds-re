@@ -12,10 +12,14 @@ all fill the same one.
 ## How a function fills it
 
 ```cpp
-record.set(AlphaTest{true, Compare::Greater});          // beside the words that say the same
-record.set(CombinerConstant{3, {255, 255, 255, 128}});  // one stage's constant color; the rest of the stage stays
-record.draw({Draw::Halves, indices, 6 * quads, pieces});
+tell(AlphaTest{true, Compare::Greater});          // beside the words that say the same
+tell(CombinerConstant{3, {255, 255, 255, 128}});  // one stage's constant color; the rest of the stage stays
+if (told)
+    told->draw({Draw::Halves, indices, 6 * quads, pieces});
 ```
+
+`told` is whom the game's code tells: a `Listener`, or no one, and then nothing is told. The `Recorder` is the listener that keeps it all and makes
+frames of it. The game's code knows only the listener, so programs and tests that run the game without a renderer don't need the recorder at all.
 
 Each struct is what the 3DS always sets together. A function that sets only part of the state says only that part, so the record has the same gaps
 as the words. That is deliberate: a mistake in the game's own order of settings has to show in ours too.
@@ -41,10 +45,13 @@ bytes of a register (0x40 to 0x2FF), and by reading which registers of a group a
 | `CombinerSources` | the rest of the stage | `0x00401160` |
 | `CombinerConstant` | the rest of the stage | `0x004032F0`, `0x004CF6E0`, `0x00565204` |
 | `TextureImage`, `TextureSize`, `TextureFormat`, `TextureSampling` | one another | `0x0041E948`: only what differs from the last letter's sheet |
+| `ColorBuffer`, `DepthBuffer` | each other; `TargetSize` is set each time | `0x00561B30`, by its flags |
 | `TextureLevels` | the rest of the texture | `0x004205A4` |
 | `TextureBorder` | the rest of the texture | `0x00565204` |
 | `LightColors` | the rest of the light | `0x00562A88` |
 | `LightAround` | the lights | `0x00565204` |
+| `LightCount` | `LightOrder` | `0x003CBC1C` |
+| `InputValue` | where the inputs are read from (`Inputs`) | `0x004205A4`, `0x003CBF44` |
 | `Shape`, `FirstVertex` | they are set with a shader, not at the draw | `0x003CB2EC`, `0x004205A4` |
 
 `0x00562060` can leave a depth's offset times w: with `DepthScale::by_w` the depth is z * scale + w * offset. That is how Azahar's software renderer
@@ -80,7 +87,9 @@ call.
 - **Threads.** The lists being made are kept per thread: what a thread tells goes in the list it has open itself. The game's threads run one at a
   time, but one can wait in the middle of a list and another go on, and a file's load isn't known to hold the lock the drawing holds.
 - A call of a list no one told about is counted (`Frame::lists_not_told`). It is 0 when everything is passed on.
-- The lists in the player's model files are told once, when a file is loaded, from what `bch_material` and `bch_model` read in it.
+- The lists in the player's model files are told once, when a file is loaded, from what `bch_material` and `bch_model` read in it. A file's lists
+  may be copied to the GPU's memory and called by the address there (src/game/graphics/mesh_material.cpp works it out), so that address is then
+  their place.
 
 ## The order of clears and copies
 
@@ -96,8 +105,8 @@ open at the end of a frame belongs to the next.
 **Copies.** `Copy` is a picture with formats. `ByteCopy` is plain bytes, with or without gaps between the lines: the picture laid under the world
 (`0x003C1C74`), and a screen taken into a wider picture (`0x005FF064`).
 
-A file's data copied to the GPU's memory (`0x00233F4C`, `0x003F3668`, `0x003F9AA4`) isn't told at all. It is done once at the load and draws
-nothing. A draw's pointers name the bytes the data was copied from, in the file as it was read, never the 3DS's place for the copy.
+A file's data copied to the GPU's memory (`0x00233F4C`, `0x003F3668`, `0x003F9AA4`) isn't one of these. It is done once at the load and draws
+nothing. It is told with `changed`: the address it was copied to stands for the bytes it was copied from.
 
 ## Where a draw came from
 
@@ -129,10 +138,14 @@ This is only what in-between pictures need from the record. They are an upgrade,
 - **Numbers** are as the game gave them: 32-bit floats, colors of 8 bits, a light's in the lights' own small formats (docs/lighting.md).
 - **The shader's rows are numbered**, as the shader's source numbers them. They are the shader's inputs, like a vertex's, and can't be named
   instead: a layout's vertices say by number in which rows their pane's matrix is.
-- **Shaders** are named by program and number. Ours stand in for them; the 3DS's code isn't in the record.
-- **Vertices, indices and textures** are pointers to the game's own bytes. They are read after `end_frame` and before the game goes on, since the
-  3DS's GPU reads them only then. `changed` is told where the game flushes its data cache, so that what didn't change is kept.
-- **Screen buffers** are named by their 3DS addresses, as in docs/renderer.md. An address is a name and is never read through.
+- **Shaders** are named by program and number. Ours stand in for them; the 3DS's code isn't in the record. The files give their programs no name
+  that is the same everywhere, and many files hold a copy of the same one. So a program's name is a fingerprint: 16 hexadecimal digits made from its
+  code and its outputs (`tellShader`, src/game/sdk/gr_shader.cpp). Two copies have the same name wherever they are.
+- **Vertices, indices and textures** are named by the address where the 3DS's GPU finds them, since that is all the game's code has where it sets
+  them. `Recorder::bytes` gives our bytes for an address. `changed` says which they are: it is told where the game flushes its data cache, which it
+  has to do before the GPU can read anything, and that also says what has to be read again. The bytes are read after `end_frame` and before the game
+  goes on, since the 3DS's GPU reads them only then.
+- **Screen buffers** are named the same way, and have no bytes of ours. An address is a name and is never read through.
 - **Fills and copies** take their turn among the draws.
 - **Left out:** the early depth test, the extra clipping plane, the fourth texture unit (made-up textures) and the gas effects. The game's list for
   shaders (`0x003CBF44`) turns the first two off, and no function that sets the others is known; whether a model's file does is not checked. The
@@ -148,8 +161,12 @@ It is the only code that knows both. What it takes from the record:
 | how many draws, fills and copies, and in what order | `Frame::events` |
 | every register at a draw | `Drawn::state`, turned into what the register would hold: the test does the turning, 24-bit floats included |
 | a register that was set and a setting that wasn't, or the other way round | `State::known`, `known_rows` |
-| addresses of vertices, indices and textures | the pointers, by the test's own map of the memory |
+| addresses of vertices, indices, textures and screens | the same addresses |
 | tables of the lights and the fog | `State::light_table`, `fog_table`: values and steps apart |
 | the shader's code | `Recorder::program_name` |
+
+The reader is `tests/gfx/words_check.h`. The library's builders and the fixed lists are compared this way on made-up settings
+(`tests/gfx/told_tests.cpp`), one after another on the same registers, so what one leaves alone has to stay in the record too. A register that was
+written with nothing told about it is a failure, unless the reader lists it as left out or as following from the shader.
 
 What a draw came from isn't in the words. The tests of the functions that say it check it with expectations written by hand.

@@ -239,6 +239,7 @@ void FullShader::makeFullCommand(std::vector<uint32_t>& out) const {
         if (outputWords > kOutputWords + 1)
             out.push_back(constants[0][0]);
     }
+    tellShader(dvle, count, binaryEnd, code, codeWords, descriptors, descriptorCount, vertexIndex, geometryIndex, boolMask);
 }
 
 // 0x00562F64
@@ -273,6 +274,7 @@ void FullShader::makeShaderCommand(std::vector<uint32_t>& out, bool fixed) const
         if (outputWords > kOutputWords + 1)
             out.push_back(constants[0][0]);
     }
+    tellShader(dvle, count, binaryEnd, code, codeWords, descriptors, descriptorCount, vertexIndex, geometryIndex, boolMask);
 }
 
 }  // namespace gr

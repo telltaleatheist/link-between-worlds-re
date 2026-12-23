@@ -256,9 +256,9 @@ void LightBuffers::setUpAt(uint8_t* block, uint32_t block3ds, const LightBufferP
         s.m00 = 1;
     out = cullCommands(s, out, false);             // 0x00561F74
     out = blendCommands(s, out, false);            // 0x00561EB4
-    out = alphaTestCommands(s, out, false);        // 0x00561FF0
+    out = logicOpCommands(s, out, false);          // 0x00561FF0
     out = depthRangeCommands(s, out, false, true); // 0x00562530
-    out = logicOpCommands(s, out, false);          // 0x00562430
+    out = alphaTestCommands(s, out, false);        // 0x00562430
     out = stencilCommands(s, out, false);          // 0x00561E28
     out = depthCommands(s, out, false);            // 0x00562488
     out = writeMaskCommands(*s.m7C, out, true);    // 0x00562280

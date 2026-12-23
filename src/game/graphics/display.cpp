@@ -13,6 +13,7 @@
 #include "game/graphics/viewport.h"
 #include "game/sdk/gx.h"
 #include "game/sead/thread.h"
+#include "platform/gfx/record/draw_record.h"
 
 namespace albw {
 namespace display {
@@ -256,6 +257,7 @@ void clearLastScreen(uint32_t flags, bool split) {
 
 // 0x00561B30
 uint32_t* writeScreenCommands(const sead::ScreenSetup& s, uint32_t* out, uint32_t flags, bool first) {
+    using namespace albw_gfx::record;
     if (!out)
         originalFaults(0x00561B50, "no buffer: the original writes through a null pointer");
     if (first) {
@@ -271,6 +273,7 @@ uint32_t* writeScreenCommands(const sead::ScreenSetup& s, uint32_t* out, uint32_
         out[2] = nn::gx::virtualToPhysical(s.m00) >> 3;   // 0x001139F8
         out[3] = 0x000F011D;
         out += 4;
+        tell(ColorBuffer{nn::gx::virtualToPhysical(s.m00), albw_gfx::TexFormat(s.m04)});
     }
     if (flags & 6) {
         out[0] = s.m28;
@@ -278,6 +281,7 @@ uint32_t* writeScreenCommands(const sead::ScreenSetup& s, uint32_t* out, uint32_
         out[2] = nn::gx::virtualToPhysical(s.m24) >> 3;
         out[3] = 0x000F011C;
         out += 4;
+        tell(DepthBuffer{nn::gx::virtualToPhysical(s.m24), uint8_t(s.m28 == 0 ? 16 : 24), s.m28 == 3});
     }
     const uint32_t size = uint32_t(s.m40) | (0xFFFFF000u + (uint32_t(s.m44) << 12)) | 0x01000000u;
     out[0] = size;
@@ -288,6 +292,7 @@ uint32_t* writeScreenCommands(const sead::ScreenSetup& s, uint32_t* out, uint32_
     out[5] = 0x000F0111;
     out[6] = 1;
     out[7] = 0x000F0110;
+    tell(TargetSize{uint16_t(s.m40), uint16_t(s.m44)});
     return out + 8;
 }
 

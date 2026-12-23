@@ -1,10 +1,13 @@
 // The SDK's shader set-up, decompiled by hand (docs/shader.md, "The SDK's shader set-up").
 #include "game/sdk/gr_shader.h"
 
+#include <algorithm>
+#include <cstdio>
 #include <cstring>
 
 #include "game/common/not_ported.h"
 #include "platform/ctr/le_bytes.h"
+#include "platform/gfx/record/draw_record.h"
 
 namespace nn {
 namespace gr {
@@ -562,6 +565,63 @@ uint32_t Shader::workBytes(const uint8_t* binary, size_t binarySize) {
 
 namespace {
 
+// The number a 24-bit float's bits stand for.
+float fromF24(uint32_t bits) {
+    const uint32_t b = (bits >> 23 & 1) << 31 | (bits & 0x7FFFFF ? ((bits >> 16 & 0x7F) + 0x40) << 23 | (bits & 0xFFFF) << 7 : 0);
+    float f;
+    std::memcpy(&f, &b, 4);
+    return f;
+}
+
+}  // namespace
+
+void tellShader(const uint8_t* const* dvle, uint32_t count, const uint8_t* binaryEnd, const uint8_t* code, uint32_t codeWords,
+                const uint32_t* descriptors, uint32_t descriptorCount, int32_t vertex, int32_t geometry, const uint32_t boolMask[2]) {
+    using namespace albw_gfx::record;
+    if (!told)
+        return;
+    uint64_t hash = 0xCBF29CE484222325;   // FNV-1a, 64 bits
+    const auto add = [&](uint32_t word) {
+        for (int i = 0; i < 4; ++i, word >>= 8)
+            hash = (hash ^ (word & 0xFF)) * 0x100000001B3;
+    };
+    const uint64_t room = code && code < binaryEnd ? uint64_t(binaryEnd - code) / 4 : 0;
+    for (uint32_t i = 0; i < std::min<uint64_t>(codeWords, room); ++i)
+        add(le32(code + 4 * i));
+    for (uint32_t i = 0; i < descriptorCount; ++i)
+        add(descriptors[i]);
+    for (uint32_t i = 0; i < count; ++i) {
+        add(dvle[i][6]);
+        add(le32(dvle[i] + 8));
+        uint32_t rows;
+        const uint8_t* const outputs = table(dvle[i], 0x28, 8, binaryEnd, rows, 0);
+        for (uint32_t r = 0; r < 2 * rows; ++r)
+            add(le32(outputs + 4 * r));
+    }
+    char name[17];
+    std::snprintf(name, sizeof name, "%016llx", static_cast<unsigned long long>(hash));
+    tell(albw_gfx::record::Shader{told->program(name), uint8_t(vertex), int8_t(geometry)});
+
+    for (const Stage stage : {Stage::Geometry, Stage::Vertex}) {
+        const int32_t which = stage == Stage::Geometry ? geometry : vertex;
+        if (which < 0)
+            continue;
+        uint32_t rows;
+        const uint8_t* const t = table(dvle[which], 0x18, 0x14, binaryEnd, rows, 0);
+        for (uint32_t r = 0; r < rows; ++r) {
+            const uint8_t* const e = t + 0x14 * r;
+            const uint8_t reg = e[2];
+            if (le16(e) == 1)
+                tell(Loop{stage, reg, e[4], e[8], e[0xC]});
+            else if (le16(e) == 2)
+                tell(Rows{stage, reg, {{{fromF24(le32(e + 4)), fromF24(le32(e + 8)), fromF24(le32(e + 0xC)), fromF24(le32(e + 0x10))}}}});
+        }
+        tell(Switches{stage, uint16_t(boolMask[int(stage)])});
+    }
+}
+
+namespace {
+
 // 0x003CB2EC: the shader mode's commands (82 words): with a geometry shader 0x300, else the mode byte times 0x100,
 // to 0x25E; register 0x251; two bursts of padding to 0x200 and the geometry flag (2) to 0x229 between them; the
 // flag itself to 0x244.
@@ -585,6 +645,8 @@ uint32_t* writeModeCommands(uint32_t* out, bool geometry, uint8_t mode) {
         *out++ = kPad;
     *out++ = geometry ? 1 : 0;
     *out++ = 0x00010244;
+    using albw_gfx::record::Shape;
+    albw_gfx::record::tell(geometry ? Shape::ForGeometry : Shape(mode & 3));
     return out;
 }
 
@@ -688,6 +750,7 @@ uint32_t* Shader::writeFullCommands(uint32_t* out) const {
     *out++ = mA0 == 3 ? 0x100 : 0;
     *out++ = 0x00020253;
     std::memcpy(out, outputCommands + pairOffsets[m8], 4 * pairWords[m8]);
+    tellShader(dvle, count, binaryEnd, code, codeWords, descriptors, descriptorCount, vertexIndex, geometryIndex, boolMask);
     return out + pairWords[m8];
 }
 
@@ -712,6 +775,7 @@ uint32_t* Shader::writeShaderCommands(uint32_t* out, bool withMode) const {
     *out++ = mA0 == 3 ? 0x100 : 0;
     *out++ = 0x00020253;
     std::memcpy(out, outputCommands + pairOffsets[m8], 4 * pairWords[m8]);
+    tellShader(dvle, count, binaryEnd, code, codeWords, descriptors, descriptorCount, vertexIndex, geometryIndex, boolMask);
     return out + pairWords[m8];
 }
 

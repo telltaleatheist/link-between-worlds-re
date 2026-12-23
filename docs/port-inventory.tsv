@@ -20386,10 +20386,10 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00561E28	140	unmatched		unknown	no evidence	src/game/graphics/state_commands.cpp stencilCommands	startup_lights,render_light_pica_commands				
 00561EB4	192	unmatched		unknown	no evidence	src/game/graphics/state_commands.cpp blendCommands	render_pica_commands,startup_render_singleton				
 00561F74	124	honest	src/work8/lead/matched_1020/00561F74_replace_pragma1126.c	unknown	no evidence	src/game/graphics/state_commands.cpp cullCommands	startup_lights,render_light_pica_commands		casts		
-00561FF0	112	unmatched		unknown	no evidence	src/game/graphics/state_commands.cpp alphaTestCommands	startup_lights,render_light_pica_commands				
+00561FF0	112	unmatched		unknown	no evidence	src/game/graphics/state_commands.cpp logicOpCommands	startup_lights,render_light_pica_commands				
 00562060	544	unmatched		unknown	no evidence	src/game/graphics/state_commands.cpp display::depthMapCommands	render_state_block_commands,startup_game_ui_setup				
 00562280	432	unmatched		unknown	no evidence	src/game/graphics/state_commands.cpp writeMaskCommands	render_pica_commands,startup_render_singleton				
-00562430	88	unmatched		unknown	no evidence	src/game/graphics/state_commands.cpp logicOpCommands	startup_lights,render_light_pica_commands				
+00562430	88	unmatched		unknown	no evidence	src/game/graphics/state_commands.cpp alphaTestCommands	startup_lights,render_light_pica_commands				
 00562488	168	unmatched		unknown	no evidence	src/game/graphics/state_commands.cpp depthCommands	render_pica_commands,startup_render_singleton				
 00562530	400	unmatched		unknown	no evidence	src/game/graphics/state_commands.cpp depthRangeCommands, pica16	startup_lights,render_light_pica_commands				
 005626C0	624	unmatched		unknown	no evidence	src/game/graphics/mesh_lights.cpp lightingCommands	startup_light_words,startup_mesh_lights,startup_mesh_material				

@@ -2,6 +2,8 @@
 
 #include <cstring>
 
+#include "../../platform/gfx/record/draw_record.h"
+
 namespace albw {
 
 uint32_t viewport_f24(uint32_t b) {      // 0x00563A7C to 0x00563AB0
@@ -43,6 +45,7 @@ void viewport_commands(const uint8_t* rect, uint32_t out[10]) {
     out[7] = 0x000F0044;
     out[8] = x | (y << 16);
     out[9] = 0x000F0068;
+    albw_gfx::record::tell(albw_gfx::record::Viewport{float(int32_t(x)), float(int32_t(y)), float(w), float(h)});
 }
 
 }  // namespace albw

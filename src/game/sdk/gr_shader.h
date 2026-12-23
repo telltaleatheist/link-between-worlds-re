@@ -35,6 +35,11 @@ bool searchSymbol(const uint8_t* dvle, const uint8_t* binaryEnd, BindSymbol& sym
 void writeOutputCommands(uint32_t* out, const uint8_t* const* dvle, const uint8_t* binaryEnd, uint32_t vertex,
                          int32_t geometry, bool hasGeometry, uint32_t at);
 
+// Ours: our renderer told of the shaders `vertex` and `geometry` (-1 for none) of a binary, and of the constants the binary gives them, as
+// the words after the mode's set them. A program is named by what its code, descriptors and outputs are, since the same one is in many files.
+void tellShader(const uint8_t* const* dvle, uint32_t count, const uint8_t* binaryEnd, const uint8_t* code, uint32_t codeWords,
+                const uint32_t* descriptors, uint32_t descriptorCount, int32_t vertex, int32_t geometry, const uint32_t boolMask[2]);
+
 struct Shader {
     static constexpr uint32_t kMaxShaders = 32;   // the DVLE pointers' room, +0x10 to +0x8C
     int32_t vertexIndex = 0;                  // +0x00
