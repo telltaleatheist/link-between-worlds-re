@@ -64,6 +64,31 @@ public:
     Method method = nullptr;    // +0x08
 };
 
+// The same with an answer (0x00685E30, vtable 0x006F4B3C for what can hit Link's): 0 without an object or a method.
+template <class R, class A1>
+class IDelegateR1 {
+public:
+    virtual R invoke(A1 a1) = 0;   // slot 0 (+0x00)
+
+protected:
+    ~IDelegateR1() = default;
+};
+
+template <class T, class R, class A1>
+class DelegateR1 : public IDelegateR1<R, A1> {
+public:
+    static constexpr uint32_t k3dsSize = 0x10;
+    using Method = R (T::*)(A1);
+
+    DelegateR1() = default;
+    DelegateR1(T* object_, Method method_) : object(object_), method(method_) {}
+
+    R invoke(A1 a1) override { return object && method ? (object->*method)(a1) : R{}; }
+
+    T* object = nullptr;        // +0x04
+    Method method = nullptr;    // +0x08
+};
+
 // sead's two-argument delegates (the same 0x10 bytes): the call passes both arguments on to the member function.
 template <class A1, class A2>
 class IDelegate2 {

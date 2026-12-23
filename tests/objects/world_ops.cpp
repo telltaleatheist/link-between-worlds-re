@@ -282,9 +282,9 @@ void image(BlockImage& img, const Target& o, uint32_t at) {
     const Writer w = img.at(at);
     clear(w, 0x64);
     sound_image::disposer(w, 0x006ED898, o);
-    w.u32(0x10, o.m10);
+    w.u32(0x10, o.shape ? 1 : 0);   // none is given here
     w.u32(0x14, o.number);
-    w.u16(0x18, o.m18);
+    w.u16(0x18, o.room);
     w.u32(0x1C, o.m1C);
     const uint8_t bytes[] = {o.list, o.m21, o.m22, o.m23};
     w.bytes(0x20, bytes, 4);

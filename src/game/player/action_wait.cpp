@@ -10,6 +10,7 @@
 #include "game/common/object_00709df8.h"
 #include "game/engine/mtx_math.h"
 #include "game/engine/vec_math.h"
+#include "game/player/hit_receiver.h"
 #include "game/player/player_parts.h"
 #include "game/player/state_machine.h"
 
@@ -800,9 +801,9 @@ bool findInFront(StateMachineHost& host, HitReceiver& r) {
     }
     r.m394 = 0;
     HitQuery q;
-    q.m04 = &r.m374;
-    q.m0C = r.m278;
-    q.m1C = &r.mD4;
+    q.m04 = &r.onAhead;
+    q.m0C = r.target.number;
+    q.m1C = &r.ahead;
     host.call4A8F40(host.object709D28(), &q, 0x2000);
     const int32_t found = r.m394;
     if (found > 1)
@@ -814,9 +815,9 @@ bool findInFront(StateMachineHost& host, HitReceiver& r) {
 int32_t check362104(StateMachineHost& host, HitReceiver& r) {
     r.m5D2 = 0;
     HitQuery q;
-    q.m04 = &r.m384;
-    q.m0C = r.m278;
-    q.m1C = &r.m130;
+    q.m04 = &r.onAround;
+    q.m0C = r.target.number;
+    q.m1C = &r.around;
     host.call4A8F40(host.object709D28(), &q, 0x2000);
     return r.m5D2;
 }

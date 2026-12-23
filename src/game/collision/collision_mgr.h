@@ -28,8 +28,7 @@ struct CollisionQuery {
     uint8_t m20 = 0;               // +0x20
 };
 
-// What answers for itself when a shape is tried (vtable 0x006ED898; 0x64 bytes on the 3DS). Its slot +0x10 is each kind's own:
-// none is ported.
+// What answers for itself when a shape is tried (vtable 0x006ED898; 0x64 bytes on the 3DS).
 class CollisionTarget : public sead::IDisposer {
 public:
     static constexpr uint32_t k3dsSize = 0x64;
@@ -37,13 +36,16 @@ public:
     CollisionTarget() : IDisposer(nullptr, HeapNullOption::NoHeap, 0) {}   // the tests' own, in no heap
     ~CollisionTarget() override;                     // 0x004EE540: out of its two lists
 
-    // +0x10: whether the query's shape touches it. `push` (null when the query has no place) takes how far out of it the
-    // place is moved: two vectors, both added.
-    virtual bool touchedBy(float push[6], const CollisionQuery& query) = 0;
+    // 0x004EDEA0: whose it is, and that actor's room when there is such an actor.
+    void setActor(uint32_t number);
 
-    uint32_t m10 = 0;        // +0x10
+    // +0x10 (0x004EDD4C, not ported): whether the query's shape touches it. `push` (null when the query has no place)
+    // takes how far out of it the place is moved: two vectors, both added.
+    virtual bool touchedBy(float push[6], const CollisionQuery& query);
+
+    const Shape* shape = nullptr;   // +0x10: what is touched
     uint32_t number = 0;     // +0x14: its actor's
-    uint16_t m18 = 0xFF;     // +0x18
+    uint16_t room = 0xFF;    // +0x18: its actor's
     uint32_t m1C = 0;        // +0x1C
     uint8_t list = 0;        // +0x20: the last list it was put in, as asked for
     uint8_t m21 = 0x1F;      // +0x21

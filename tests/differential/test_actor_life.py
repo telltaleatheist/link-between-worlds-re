@@ -38,7 +38,7 @@ FUNCTIONS = [
     (0x0014E818, 80), (0x00521028, 24), (0x0058F274, 24), (0x0014E2A0, 152), (0x0054DE00, 24), (0x002C42F0, 8),
     (0x00581C9C, 172), (0x00581F54, 20), (0x0053B6B0, 188), (0x0052781C, 16), (0x0019A4C4, 16),
     # shapes, colliders and the object they are in
-    (0x004356B4, 96), (0x004364B0, 592), (0x00435714, 524), (0x00435B54, 148), (0x0054DE54, 192), (0x004D7E0C, 164), (0x004D8240, 132),
+    (0x004356B4, 96), (0x004364B0, 592), (0x00432F48, 44), (0x00433694, 56), (0x00435714, 524), (0x00435B54, 148), (0x0054DE54, 192), (0x004D7E0C, 164), (0x004D8240, 132),
     (0x0054D978, 964), (0x0054D964, 20), (0x004EDC9C, 100), (0x004EDD04, 72), (0x004EDAD0, 76), (0x004ED9C8, 44), (0x00581A18, 192),
     (0x004A879C, 404), (0x004A7F00, 304), (0x004A8F40, 376), (0x004A9ADC, 172), (0x004A99FC, 224), (0x00589A64, 16), (0x004331A0, 44),
     # the clips
@@ -271,7 +271,7 @@ def shapes(case):
             four = [(typ, v(), v(), v()) if k == i % 4 else (rng.choice((0, 6, 7, 8)), v(), v(), v()) for k in range(4)]
             ops += [profile(shapes=four), record(typ=rng.choice((0, 1, 4, 5, 6, 7)), place=(v(), v(), v()), scale=(v(), v(), v()),
                                                  angles=(angle(), angle(), angle())), 'lvshape %x' % (i % 4)]
-            if typ == 8:
+            if typ in (6, 7, 8):
                 ops += ['lvupdate %x %x' % (i, rng.randrange(1, 3))]
         case(ops + ['lvshape 4', 'lvshape ffffffff', 'lvloose %x' % (typ & 0xFFFFFFFF)])
     # half a side of each type, as asked and past the four
@@ -281,16 +281,17 @@ def shapes(case):
         ops += [profile(shapes=[(typ, v(), v(), v()) for _ in range(4)]), record(scale=(v(), v(), v()))]
         ops += ['lvhalf %x %x' % (k, way) for k in (0, 3, 4, 0x80000000) for way in (0, 1, 2, 0xFFFFFFFF)]
     case(ops)
-    for typ, at in ((1, 0x43244C), (5, 0x432374), (6, 0x432F48), (7, 0x433694), (9, 0x433020)):
+    for typ, at in ((1, 0x43244C), (5, 0x432374), (9, 0x433020)):
         case(world() + ['lvloose %x' % typ, 'lvupdate 0 1'], 'notported@%x' % at)
     # no room for one
     case(['jheap 180', 'lvmgr 0', 'tstage 0'] + ['lvloose %x' % t for t in (8, 1, 5, 6, 7, 8, 9)] * 3)
-    # a box's own box, with what does not compare and what is lost
-    ops = world() + ['lvloose 8']
-    for i in range(80):
-        v = plain if i % 2 else value
-        ops += ['lvput 0 %s' % b(*[v() for _ in range(15)]), 'lvupdate 0 1']
-    case(ops)
+    # the boxes of a box, a ball and what stands upright, with what does not compare and what is lost
+    for typ in (8, 6, 7):
+        ops = world() + ['lvloose %x' % typ]
+        for i in range(80):
+            v = plain if i % 2 else value
+            ops += ['lvput 0 %s' % b(*[v() for _ in range(15)]), 'lvupdate 0 1']
+        case(ops)
 
 
 def colliders(case):
@@ -367,8 +368,6 @@ def clips(case):
     for cls in 'cm':
         for kind in (5, 0x10):
             for shp in (((8, 1, 1, 1), (8, 1, 2, 1), None, None), ((8, 4, 1, 1), None, None, None), ((8, .5, .5, .5), (6, 1, 1, 1), None, None)):
-                if kind == 0x10 and shp[1] and shp[1][0] == 6:
-                    continue   # its box is not ported
                 ops = world(kind=kind) + [profile(shapes=shp)]
                 for room, place, angles in ((0, (1, 2, 3), (0, 0, 0)), (1, (30, 0, -4), turned), (-1, (-7, 1, 8), turned)):
                     ops += [record(room=room & 0xFFFF, place=place, angles=angles), 'lvmake ' + cls]

@@ -83,6 +83,7 @@
 #include "stage_ops.h"
 #include "kind_ops.h"
 #include "actor_ops.h"
+#include "hit_ops.h"
 #include "life_ops.h"
 #include "read_ahead_ops.h"
 #include "links_ops.h"
@@ -1844,6 +1845,8 @@ int main() {
             // the field beyond an edge read ahead (tests/objects/read_ahead.py)
         } else if (objtest::linksOp(text, answer, blocks, heaps)) {
             // the links to effects and sounds (tests/objects/links_read.py)
+        } else if (objtest::hitOp(text, answer, blocks, heaps)) {
+            // what can hit Link (tests/objects/hit_run.py)
         } else if (objtest::worldOp(text, fw, answer, blocks, heaps)) {
             // the world made and ended (tests/objects/world_read.py)
         } else if (objtest::worldKindOp(text, fw, answer, blocks, heaps)) {

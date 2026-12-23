@@ -48,6 +48,15 @@ CollisionTarget::~CollisionTarget() {
         }
 }
 
+// 0x004EDEA0
+void CollisionTarget::setActor(uint32_t actor) {
+    number = actor;
+    if (const Actor* const owner = Object00706E20::find(Object00706E20::sInstance, actor))
+        room = static_cast<uint16_t>(owner->record.room);
+}
+
+bool CollisionTarget::touchedBy(float*, const CollisionQuery&) { notPorted(0x004EDD4C); }
+
 // 0x004A9948
 void CollisionMgr::addTarget(CollisionTarget& target, uint32_t i) {
     target.list = static_cast<uint8_t>(i);

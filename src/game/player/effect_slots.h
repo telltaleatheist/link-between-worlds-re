@@ -18,6 +18,10 @@ template <class Owner>
 class StateMgr;
 
 struct SinCosTable;
+struct ActorProfile;
+namespace display {
+class ModelInstance;
+}
 
 namespace player {
 
@@ -138,7 +142,7 @@ struct AnimRate {
 class StateMachine;
 class PlayerPart5F8;
 class PlayerPart5FC;
-struct HitReceiver;
+class HitReceiver;
 struct Player5F4;
 // The Player's +0x618: kind 14's stairs raise its +0x30 to 1 each frame.
 struct Player618 {
@@ -171,8 +175,11 @@ struct AnimChannel {
 
 // A model of Link's (the Player's +0x600). The slots only hand it to the host; the state machine reads its channels.
 struct Model {
+    const display::ModelInstance* instance = nullptr;   // +0x10
     AnimChannel m3C;   // +0x3C
     AnimChannel m5C;   // +0x5C
+    uint32_t centerJoint = 0;   // +0x80: "center" among the model's joints
+    uint32_t headJoint = 0;     // +0x88: "head_jnt"
     uint8_t mC8 = 0;   // +0xC8: kind 0 sets it when a landing finds the ground gone
     float mFC = 0;     // +0xFC: the state machine sets it to 1.0 with each hit it turns into a damage state
 };
@@ -180,6 +187,7 @@ struct Model {
 // The Player's object at +0x604, the fields Link's state machine reads.
 struct Player604 {
     Player604Part28* m28 = nullptr;   // +0x28: kind 14's destructor hands it to 0x002D3110
+    float m54 = 0.0f;          // +0x54: half of how far in front of a painting what can hit it stands (HitReceiver::step)
     uint8_t m166 = 0;          // +0x166: kind 14 clears it each frame and sets it when it ends
     uint8_t m52A = 0;          // +0x52A: the fissure's crossing sets it
     uint8_t m52C = 0;          // +0x52C: ZeldaScroll sets it each frame
@@ -203,9 +211,17 @@ struct PlayerState {
     int32_t m2C = 0;   // +0x2C (Player +0x438)
 };
 
+// What the machine's +0x48 points to: the action that runs his state, as DashBreak's is read (0x0054012C).
+struct Player614Action {
+    const float* position = nullptr;   // +0x30: the Player's +0x3D0
+    float m78 = 0.0f;                  // +0x78: how high he stood when he ran into what threw him back
+    float m80 = 0.0f;                  // +0x80: how high he is in the hop back
+};
 // The Player's object at +0x614.
 struct Player614 {
-    uint16_t m42 = 0;   // +0x42
+    uint16_t m42 = 0;   // +0x42: his state's number (player_states.h)
+    uint32_t m44 = 0;   // +0x44: how many frames it has run
+    const Player614Action* m48 = nullptr;   // +0x48
     uint32_t m9C = 0;   // +0x9C
 };
 
@@ -237,7 +253,8 @@ struct PlayerRail {
 
 // The Player (0x728 bytes, made by 0x0060456C), the fields the slots read.
 struct Player {
-    uint32_t m2CC = 0;            // +0x2CC
+    uint32_t m2CC = 0;            // +0x2CC: his number among the actors
+    const albw::ActorProfile* profile = nullptr;   // +0x2D0
     uint8_t m324[0x20] = {};      // +0x324: what 0x0010DBBC is given with a state's name
     uint32_t m344 = 0;            // +0x344: nonzero, each change of state hands its name to 0x0010DBBC
     float m3D0[3] = {};           // +0x3D0: Link's position (each state action keeps a pointer to it)
@@ -253,6 +270,7 @@ struct Player {
     uint32_t m458 = 0;            // +0x458: 3 and up, the Ice Rod's shot's +0x44 is 1.0
     uint32_t m4B4 = 0;            // +0x4B4
     uint8_t m598 = 0;             // +0x598: zero, a hit is not taken
+    uint8_t m599 = 0;             // +0x599: how many quarters of a heart he can have
     float m59C[4] = {};           // +0x59C: a speed (each state action keeps a pointer to it)
     uint8_t m5AC[4] = {};         // +0x5AC: each state action keeps a pointer to it
     uint32_t m5B0 = 0;            // +0x5B0: a float, compared with 1.0 as a word

@@ -17,6 +17,7 @@
 #include "game/common/game_tables.h"
 #include "../../src/game/engine/mtx_math.h"
 #include "../../src/game/player/effect_slots.h"
+#include "../../src/game/player/hit_receiver.h"
 #include "../../src/game/player/player_parts.h"
 #include "../../src/game/common/object_00709df8.h"
 #include "../../src/game/player/state_machine.h"
@@ -628,7 +629,7 @@ public:
     int32_t call3617B0(HitReceiver* h, int32_t one, int32_t b) override {
         return word("call3617B0", S{w.name(h), World::hex(uint32_t(one)), World::hex(uint32_t(b))});
     }
-    // A field of a hit receiver (its +0x340 is at the start of ours, so a plain name would give the receiver).
+    // A field of a hit receiver.
     std::string hitsName(const void* p) const {
         for (const link_harness::Block& b : w.blocks)
             if (b.type == "Hits" && p == reinterpret_cast<HitReceiver*>(b.base)->m340) return b.name + "+m340";
@@ -844,7 +845,7 @@ public:
             if (b.type != "Hits") continue;
             for (int i = 0; i < b.count; ++i) {
                 HitReceiver* r = reinterpret_cast<HitReceiver*>(b.base) + i;
-                if (p == &r->m374 || p == &r->m384) return r;
+                if (p == &r->onAhead || p == &r->onAround) return r;
             }
         }
         return nullptr;
@@ -1229,9 +1230,9 @@ void addMachine(World& w, MachineHost& host) {
                                           LINK_FIELD(HitReceiver, "m358", 'f', m354[1]), LINK_FIELD(HitReceiver, "m35C", 'f', m354[2]),
                                           LINK_FIELD(HitReceiver, "m360", 'f', m360[0]), LINK_FIELD(HitReceiver, "m364", 'f', m360[1]),
                                           LINK_FIELD(HitReceiver, "m368", 'f', m360[2]), LINK_FIELD(HitReceiver, "m370", 'u', m370),
-                                          LINK_FIELD(HitReceiver, "mD4", '-', mD4), LINK_FIELD(HitReceiver, "m130", '-', m130),
-                                          LINK_FIELD(HitReceiver, "m278", 'u', m278), LINK_FIELD(HitReceiver, "m374", '-', m374),
-                                          LINK_FIELD(HitReceiver, "m384", '-', m384), LINK_FIELD(HitReceiver, "m394", 'u', m394),
+                                          LINK_FIELD(HitReceiver, "mD4", '-', ahead), LINK_FIELD(HitReceiver, "m130", '-', around),
+                                          LINK_FIELD(HitReceiver, "m278", 'u', target.number), LINK_FIELD(HitReceiver, "m374", '-', onAhead),
+                                          LINK_FIELD(HitReceiver, "m384", '-', onAround), LINK_FIELD(HitReceiver, "m394", 'u', m394),
                                           LINK_FIELD(HitReceiver, "m39C", 'p', m39C), LINK_FIELD(HitReceiver, "m3A0", 'p', m3A0),
                                           LINK_FIELD(HitReceiver, "m5D2", 'b', m5D2)});
     w.types["Room"] = plain<albw::Object00709DF8>({LINK_FIELD(albw::Object00709DF8, "m18", 'b', room.kind),
@@ -1525,6 +1526,14 @@ IDisposer::IDisposer(uint32_t address3ds_)   // of an object made here, in no he
     : disposerHeap(nullptr), listNode(this), objectAddress3ds(address3ds_), destructed_(false) {}
 IDisposer::~IDisposer() {}
 }  // namespace sead
+
+// The hit receiver's shapes and targets are only named here, never asked anything.
+namespace albw {
+void BallShape::updateBox() {}
+void TurnedShape::updateBox() {}
+CollisionTarget::~CollisionTarget() {}
+bool CollisionTarget::touchedBy(float*, const CollisionQuery&) { return false; }
+}  // namespace albw
 
 int main(int argc, char** argv) {
     albw_test::installQuietFaults();

@@ -515,11 +515,11 @@ where he is going. `AreaLoad` (358, `0x0060A600`) is the other that is ported: t
 `src/game/collision/`. The names are ours: the binary has none for them.
 
 - **A shape** (`shape.h`; `0x00435714` makes one by its type): a place, the one before it, and the box around it. A profile has four, each a type and a share of the entry's scale (`0x0054D978`): a point (1), a plane (5), a ball (6), a turned one (7), a box (8) and a capsule (9). Balls, turned ones and boxes
-  stand on the entry's place: they are raised by half their height, along their own up. A capsule goes from the entry's place straight up, by twice its height. Only the box's own box is ported (`0x004364B0`).
+  stand on the entry's place: they are raised by half their height, along their own up. A capsule goes from the entry's place straight up, by twice its height. The boxes of a box (`0x004364B0`), a ball (`0x00432F48`) and a turned one (`0x00433694`, which takes it as standing upright, as deep as it is wide) are ported; those of the other three are not.
 - **A collider** (`collider.h`, 0x48 bytes) is a shape put in a list for others to find.
 - **The object at `0x00709D28`** (`collision_mgr.h`, 0xBFA8 bytes) has the lists. A collider goes in one of six of the cell it stands in: 26 by 26 cells of 2 by 2 about the room's middle, a place outside taking the nearest. One wider or deeper than 2 goes to its room's lists, or to every room's.
   **A quirk**: the cells are shared by all rooms, so two rooms' colliders can be in one cell.
-- **What answers** when a shape is tried is another set of objects, in fifteen lists for each room and fifteen for every room (`0x004A8F40`). Each says whether the shape touches it and how far the place is to be moved out, until one ends the asking. None of their classes is ported, so in our program nothing touches anything yet.
+- **What answers** when a shape is tried is another set of objects, in fifteen lists for each room and fifteen for every room (`0x004A8F40`). Each says whether the shape touches it and how far the place is to be moved out, until one ends the asking. Link has two (docs/link.md, "What can hit Link"). How one finds whether it is touched (`0x004EDD4C`) is not ported, so in our program nothing touches anything yet.
 - The world's scene makes the object (`0x004A90B8`). Its part from +0xBF50, the loader of the stages' collision files, is not ported.
 
 **Tests**: `actor_life` (`tests/differential/test_actor_life.py`, `tests/objects/life_run.py`) has the object made and deleted by the game's code on both sides, with actors of each class made from made-up records and every clip the player's stages make at once, set up, run and deleted; after each step it compares every byte of

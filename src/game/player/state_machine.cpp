@@ -10,6 +10,7 @@
 #include "game/common/not_ported.h"
 #include "game/common/object_00709df8.h"
 #include "game/engine/vec_math.h"
+#include "game/player/hit_receiver.h"
 #include "game/player/player_parts.h"
 #include "game/player/player_states.h"
 

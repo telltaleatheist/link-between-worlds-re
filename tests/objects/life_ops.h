@@ -5,18 +5,35 @@
 #include <string>
 #include <vector>
 
+#include "block_image.h"
 #include "game/sead/heap.h"
+#include "game/sead/list.h"
+#include "sound_image.h"
 
 namespace albw {
+class Shape;
 struct Object00706E20;
 }
 
 namespace objtest {
 
-class BlockImage;
-
 // The object at 0x00706E20 whole, with its table and the actors there.
 void actorsImage(BlockImage& img, const albw::Object00706E20& actors);
+
+// A shape at its place, which may be inside another object.
+void shapeImage(const BlockImage::Writer& w, const albw::Shape& s);
+
+// A list's member (0x10 bytes) of the object at `owner`.
+template <class T>
+void listMember(BlockImage& img, const BlockImage::Writer& w, const sead::TListMember<T>& n, uint32_t owner) {
+    sound_image::listNode(img, w, 0, n);
+    w.u32(8, owner);
+    w.ptr(0xC, n.list ? static_cast<const void*>(&n.list->startEnd) : nullptr, sound_image::kNodes);
+}
+
+// What another module's objects add to every comparison from then on; and the comparison itself.
+void alsoImage(void (*write)(BlockImage&));
+std::string lifeState();
 
 // Runs `text` when it is one of life_run.py's operations; false when it is not.
 bool lifeOp(const std::string& text, std::string& answer, std::string& blocks, std::vector<const sead::Heap*>& heaps);

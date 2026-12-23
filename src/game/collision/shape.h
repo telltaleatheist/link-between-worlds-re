@@ -61,7 +61,7 @@ class BallShape final : public Shape {   // vtable 0x006F0EAC
 public:
     static constexpr uint32_t k3dsSize = 0x5C;
     BallShape() : Shape(Ball) {}
-    void updateBox() override;   // 0x00432F48, not ported
+    void updateBox() override;   // 0x00432F48
 
     float half = 0.0f;   // +0x58
 };
@@ -70,10 +70,10 @@ class TurnedShape final : public Shape {   // vtable 0x006F0F20
 public:
     static constexpr uint32_t k3dsSize = 0x6C;
     TurnedShape() : Shape(Turned) {}
-    void updateBox() override;   // 0x00433694, not ported
+    void updateBox() override;   // 0x00433694
 
     float size[3] = {};            // +0x58: as the heap had it in the original until it is set
-    float m64 = 1.0f, m68 = 1.0f;  // +0x64, +0x68
+    float m64 = 1.0f, m68 = 1.0f;  // +0x64, +0x68: half of its width and of its height, from its last box on
 };
 
 class BoxShape final : public Shape {   // vtable 0x006F0F90
@@ -111,6 +111,9 @@ float halfSize(const ActorProfile& profile, const Placement& record, uint32_t in
 // `length` that such a turn makes of the z axis.
 void turnMatrix(float out[9], uint32_t x, uint32_t y);
 void turnVector(float out[3], uint32_t x, uint32_t y, float length);
+
+// 0x004D8054: a place moved `length` across the ground, toward `angle`; its height stays.
+void moveAlong(float place[3], uint32_t angle, float length);
 
 }  // namespace albw
 

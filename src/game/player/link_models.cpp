@@ -13,6 +13,7 @@
 #include "game/graphics/bch_animation.h"
 #include "game/graphics/model_instance.h"
 #include "game/graphics/render_mgr.h"
+#include "game/player/hit_receiver.h"
 #include "game/sead/heap.h"
 #include "game/sead/resource_mgr.h"
 
@@ -336,14 +337,6 @@ int8_t Object0070FB60::Part10::part694With(int8_t value) const {
         if (m694[i].m05 == value)
             return i;
     return -1;
-}
-
-// 0x003619F4. FIX (A): an actor with no profile gets reactions at 0xE8.
-void Object0070FB60::Part10::Part608::prepareKind() {
-    for (uint32_t i = 0; i < 2; ++i) {   // 0x0054DDF4, which runs on into 0x0054DE00
-        const ActorProfile* const profile = there(m10, 0x0054DDF4).profile;
-        m5C8[i] = actorReaction(there(profile, 0x0054DDF4), i);
-    }
 }
 
 // 0x0055696C

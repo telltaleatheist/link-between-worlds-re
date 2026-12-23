@@ -138,6 +138,7 @@ std::vector<albw::Collider*> gColliders;
 std::vector<std::pair<const albw::Collider*, uint32_t>> gLeft;   // a deleted clip's: they stay in their lists while the heap is there
 std::vector<std::pair<const albw::PlaceFlagGroup*, uint32_t>> gGroups;   // each made, with its address on the 3DS
 std::unique_ptr<CollisionMgr> gMgr;
+std::vector<void (*)(BlockImage&)> gMore;
 std::array<std::unique_ptr<Target>, 12> gTargets;
 sead::DelegateEvent<uint32_t> gTold;
 alignas(albw::PlayCamera) unsigned char gCamera[sizeof(albw::PlayCamera)];   // only its view, and that one's matrix, are read
@@ -173,59 +174,9 @@ uint32_t reactionWord(const albw::ActorProfile& p, const albw::ActorReaction* r)
     return r ? profileWord(&p, 0xE8 + 0x38 * uint32_t(r - p.reactions)) : 0;
 }
 
-template <class T>
-void member(BlockImage& img, const Writer& w, const sead::TListMember<T>& n, uint32_t owner) {
-    sound_image::listNode(img, w, 0, n);
-    w.u32(8, owner);
-    w.ptr(0xC, n.list ? static_cast<const void*>(&n.list->startEnd) : nullptr, sound_image::kNodes);
-}
-
 void shape(BlockImage& img, const albw::Shape* s) {
-    if (!s)
-        return;
-    const Writer w = img.block(s);
-    clear(w, 0x58);
-    for (uint32_t i = 0; i < 3; ++i) {
-        w.f32(4 + 4 * i, s->position[i]);
-        w.f32(0x10 + 4 * i, s->from[i]);
-        w.f32(0x1C + 4 * i, s->last[i]);
-        w.f32(0x34 + 4 * i, s->boxMin[i]);
-        w.f32(0x40 + 4 * i, s->boxMax[i]);
-    }
-    w.u32(0x28, s->flags);
-    w.u32(0x2C, s->m2C);
-    w.u32(0x30, s->updated);
-    w.u32(0x4C, s->m4C);
-    w.u32(0x50, s->m50);
-    w.u32(0x54, uint16_t(s->type));
-    if (dynamic_cast<const albw::PointShape*>(s)) {
-        w.u32(0, 0x006F0E90);
-    } else if (const auto* p = dynamic_cast<const albw::PlaneShape*>(s)) {
-        w.u32(0, 0x006F0E74);
-        for (uint32_t i = 0; i < 3; ++i)
-            w.f32(0x58 + 4 * i, p->normal[i]);
-        w.f32(0x64, p->distance);
-    } else if (const auto* b = dynamic_cast<const albw::BallShape*>(s)) {
-        w.u32(0, 0x006F0EAC);
-        w.f32(0x58, b->half);
-    } else if (const auto* t = dynamic_cast<const albw::TurnedShape*>(s)) {
-        w.u32(0, 0x006F0F20);
-        for (uint32_t i = 0; i < 3; ++i)
-            w.f32(0x58 + 4 * i, t->size[i]);
-        w.f32(0x64, t->m64);
-        w.f32(0x68, t->m68);
-    } else if (const auto* x = dynamic_cast<const albw::BoxShape*>(s)) {
-        w.u32(0, 0x006F0F90);
-        for (uint32_t i = 0; i < 3; ++i)
-            w.f32(0x58 + 4 * i, x->size[i]);
-        for (uint32_t i = 0; i < 9; ++i)
-            w.f32(0x64 + 4 * i, x->matrix[i]);
-    } else if (const auto* c = dynamic_cast<const albw::CapsuleShape*>(s)) {
-        w.u32(0, 0x006F0ECC);
-        for (uint32_t i = 0; i < 6; ++i)
-            w.f32(0x58 + 4 * i, c->ends[i / 3][i % 3]);
-        w.f32(0x70, c->radius);
-    }
+    if (s)
+        shapeImage(img.block(s), *s);
 }
 
 void collider(BlockImage& img, const albw::Collider* c) {
@@ -242,7 +193,7 @@ void collider(BlockImage& img, const albw::Collider* c) {
     w.u32(0x24, c->m24);
     w.u32(0x28, c->m28);
     w.u32(0x2C, uint16_t(c->room));
-    member(img, w.sub(0x30), c->node, w.address());
+    listMember(img, w.sub(0x30), c->node, w.address());
     w.u32(0x40, c->m40);
     w.u32(0x44, c->on);
     shape(img, c->shape);
@@ -268,7 +219,7 @@ void actor(BlockImage& img, const albw::Actor* a) {
     w.u32(0x2E0, a->m2E0);
     const Writer t = w.sub(0x2E4);
     sound_image::disposer(t, 0x006F54BC, a->told2E4);
-    member(img, t.sub(0x10), a->told2E4.node, t.address());
+    listMember(img, t.sub(0x10), a->told2E4.node, t.address());
     w.u32(0x304, a->told2E4.handler == &a->told2E4.delegate ? w.address() + 0x308 : 0);
     w.u32(0x308, 0x006F7B84);
     w.u32(0x30C, a->told2E4.delegate.object == a ? w.address() : 0);
@@ -281,7 +232,7 @@ void actor(BlockImage& img, const albw::Actor* a) {
     const albw::ActorEffects& e = s->effects;
     const Writer x = w.sub(0x324);
     sound_image::disposer(x, 0x006E34E8, e);
-    member(img, x.sub(0x10), e.node, x.address());
+    listMember(img, x.sub(0x10), e.node, x.address());
     w.u32(0x344, e.m20 == static_cast<const void*>(&gRecord) ? 1 : a3(e.m20));   // the test's own word
     w.u32(0x348, a3(e.m24));
     w.u32(0x34C, e.model ? 1 : 0);
@@ -468,6 +419,8 @@ std::string state(bool whole = false) {
         shape(img, s);
     for (const albw::Collider* c : gColliders)
         collider(img, c);
+    for (void (*const more)(BlockImage&) : gMore)
+        more(img);
     lists(img);
     std::ostringstream out;
     img.print(out);
@@ -609,6 +562,57 @@ void setUpEffects(const std::vector<std::string>& w) {
 }
 
 }  // namespace
+
+void shapeImage(const BlockImage::Writer& w, const albw::Shape& shape) {
+    const albw::Shape* const s = &shape;
+    for (uint32_t i = 0; i < 0x58; i += 4)
+        w.u32(i, 0);
+    for (uint32_t i = 0; i < 3; ++i) {
+        w.f32(4 + 4 * i, s->position[i]);
+        w.f32(0x10 + 4 * i, s->from[i]);
+        w.f32(0x1C + 4 * i, s->last[i]);
+        w.f32(0x34 + 4 * i, s->boxMin[i]);
+        w.f32(0x40 + 4 * i, s->boxMax[i]);
+    }
+    w.u32(0x28, s->flags);
+    w.u32(0x2C, s->m2C);
+    w.u32(0x30, s->updated);
+    w.u32(0x4C, s->m4C);
+    w.u32(0x50, s->m50);
+    w.u32(0x54, uint16_t(s->type));
+    if (dynamic_cast<const albw::PointShape*>(s)) {
+        w.u32(0, 0x006F0E90);
+    } else if (const auto* p = dynamic_cast<const albw::PlaneShape*>(s)) {
+        w.u32(0, 0x006F0E74);
+        for (uint32_t i = 0; i < 3; ++i)
+            w.f32(0x58 + 4 * i, p->normal[i]);
+        w.f32(0x64, p->distance);
+    } else if (const auto* b = dynamic_cast<const albw::BallShape*>(s)) {
+        w.u32(0, 0x006F0EAC);
+        w.f32(0x58, b->half);
+    } else if (const auto* t = dynamic_cast<const albw::TurnedShape*>(s)) {
+        w.u32(0, 0x006F0F20);
+        for (uint32_t i = 0; i < 3; ++i)
+            w.f32(0x58 + 4 * i, t->size[i]);
+        w.f32(0x64, t->m64);
+        w.f32(0x68, t->m68);
+    } else if (const auto* x = dynamic_cast<const albw::BoxShape*>(s)) {
+        w.u32(0, 0x006F0F90);
+        for (uint32_t i = 0; i < 3; ++i)
+            w.f32(0x58 + 4 * i, x->size[i]);
+        for (uint32_t i = 0; i < 9; ++i)
+            w.f32(0x64 + 4 * i, x->matrix[i]);
+    } else if (const auto* c = dynamic_cast<const albw::CapsuleShape*>(s)) {
+        w.u32(0, 0x006F0ECC);
+        for (uint32_t i = 0; i < 6; ++i)
+            w.f32(0x58 + 4 * i, c->ends[i / 3][i % 3]);
+        w.f32(0x70, c->radius);
+    }
+}
+
+void alsoImage(void (*write)(BlockImage&)) { gMore.push_back(write); }
+
+std::string lifeState() { return state(); }
 
 void actorsImage(BlockImage& img, const albw::Object00706E20& actors) { world(img, actors, true); }
 
@@ -819,10 +823,19 @@ bool lifeOp(const std::string& text, std::string& answer, std::string& blocks, s
         for (uint32_t i = 0; i < x(1); ++i)
             gShapes.at(x(0))->update();
     } else if (op == "lvput") {
-        auto& s = dynamic_cast<albw::BoxShape&>(*gShapes.at(x(0)));
-        words(w, 1, s.position, 3);
-        words(w, 4, s.size, 3);
-        words(w, 7, s.matrix, 9);
+        albw::Shape* const s = gShapes.at(x(0));
+        words(w, 1, s->position, 3);
+        if (auto* const ball = dynamic_cast<albw::BallShape*>(s)) {
+            words(w, 4, &ball->half, 1);
+        } else if (auto* const turned = dynamic_cast<albw::TurnedShape*>(s)) {
+            words(w, 4, turned->size, 3);
+            words(w, 7, &turned->m64, 1);
+            words(w, 8, &turned->m68, 1);
+        } else {
+            auto& own = dynamic_cast<albw::BoxShape&>(*s);
+            words(w, 4, own.size, 3);
+            words(w, 7, own.matrix, 9);
+        }
         return true;
     } else if (op == "lvcol") {
         auto* const c = albw::game_new<albw::Collider>();

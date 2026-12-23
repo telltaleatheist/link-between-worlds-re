@@ -44,7 +44,7 @@ cleared, so every byte of an object is compared (what the original leaves unset 
   'lvshape k'            0x0054D964 on the record's profile and the record
   'lvloose t'            0x00435714
   'lvupdate i n'         0x004356B4 n times on the shape i
-  'lvput i x*3 y*3 z*9'     the shape i's place, its +0x58 and its matrix (+0x64)
+  'lvput i x*3 y*3 z*9'     the shape i's place, and as much of the rest, from +0x58 on, as it has
   'lvcol o i n r l w'    a collider (0x004EDC9C) with the shape i (or none), another in its +0x10 (o 1), the actor number n, the room r:
                          0x004EDAD0, then into the list l by 0x004A879C (w 0), 0x004A7F00 (1) or not at all (2)
   'lvcolout i'           0x004A8304 on it
@@ -100,7 +100,7 @@ MAKE_SOUND, SOUND_SIZE = 0x00109994, 0x50
 # Where what an actor does goes on into a part that is not ported: a profile's file, effects, an effects' file, models, the
 # delegate at +0x3BC, the shapes' boxes, Link sent to an entrance
 NOT_PORTED = (0x00324AC4, 0x00544088, 0x002978FC, 0x001501D0, 0x004D0194, 0x004D0268, 0x0014D9D8, 0x0043244C, 0x00432374,
-              0x00432F48, 0x00433694, 0x00433020, 0x00291CF0)
+              0x00433020, 0x00291CF0)
 NEW = stage_read.NEW
 BX_LR = 0xE12FFF1E
 BUDGET = 400_000_000
@@ -122,6 +122,7 @@ class LifeOps:
         self.own = self.world = 0
         self.profiles = []   # (where, its actor's number and one)
         self.made, self.sounds, self.shapes, self.colliders, self.targets, self.log = [], [], [], [], {}, []
+        self.more = []   # what else is compared: each adds its pieces
         orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, self._touched, None, CODE, CODE))
         orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, self._predicate, None, CODE + 4, CODE + 4))
         self.go, self.stands = None, {}
@@ -261,6 +262,8 @@ class LifeOps:
             self._shape(s, pieces)
         for c in self.colliders:
             self._collider(c, pieces)
+        for add in self.more:
+            add(pieces)
         self._lists(pieces)
         o.bl = o.course._whole(dict(pieces).items())
         return ('%s;%s' % (answer, ' '.join(log)), [o.course.heap], False)
@@ -454,7 +457,7 @@ class LifeOps:
         if kind == 'lvput':
             s = self.shapes[x(0)]
             write(s + 4, f(1, 3))
-            write(s + 0x58, f(4, 12))
+            write(s + 0x58, f(4, 12)[:SHAPES[u(s)] - 0x58])
             return nothing
         if kind == 'lvcol':
             c = in_heap(lambda: o.call(MAKE_COLLIDER, [o.call(NEW, [COLLIDER_SIZE])]))

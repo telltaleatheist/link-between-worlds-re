@@ -16,9 +16,10 @@
 #include "game/graphics/bch_animation.h"
 #include "game/graphics/model_instance.h"
 #include "game/graphics/render_mgr.h"
+#include "game/player/effect_slots.h"
+#include "game/player/hit_receiver.h"
 #include "game/player/link_models.h"
 #include "game/sead/resource_mgr.h"
-#include "quiet_actor.h"
 #include "render_ops.h"
 #include "resload_ops.h"
 #include "sound_image.h"
@@ -44,9 +45,9 @@ struct Around {
     Object0070FB60 link;
     Object00711010::Part14 player;
     Object0070FB60::Part14 part614;
-    Player::Part608 part608;
+    albw::player::Player hitPlayer;   // the same player, as what can hit him reads him
+    albw::player::HitReceiver part608;
     Player::Part344 part344;
-    QuietActor<> actor;
     BchResource* file = nullptr;
 };
 Around* gAround;
@@ -70,8 +71,8 @@ void begin() {
     a.player.m614 = &a.part614;
     a.player.m344 = &a.part344;
     a.player.part40C.m00 = &a.player;
-    a.part608.m10 = &a.actor;
-    a.actor.profile = albw::actorProfile(kLink);
+    a.part608.player = &a.hitPlayer;
+    a.hitPlayer.profile = albw::actorProfile(kLink);
     a.link.m10 = &a.player;
     Object0070FB60::sInstance = &a.link;
 }
@@ -102,9 +103,9 @@ void gone(const std::string& what) {
     else if (what == "p344")
         a.player.m344 = nullptr;
     else if (what == "actor")
-        a.part608.m10 = nullptr;
+        a.part608.player = nullptr;
     else if (what == "profile")
-        a.actor.profile = nullptr;
+        a.hitPlayer.profile = nullptr;
     else if (what == "owner")
         a.player.part40C.m00 = nullptr;
     else if (what == "model")

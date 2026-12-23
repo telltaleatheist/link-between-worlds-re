@@ -8,6 +8,7 @@
 #include "game/actor/actor_profile.h"
 #include "game/common/not_ported.h"
 #include "game/common/stage_file.h"
+#include "game/engine/geometry_leaves.h"
 #include "game/engine/mtx_math.h"
 #include "game/engine/sin_cos_table.h"
 #include "game/engine/vec_math.h"
@@ -26,8 +27,6 @@ void copy3(float out[3], const float in[3]) { std::memcpy(out, in, 12); }
 
 void PointShape::updateBox() { notPorted(0x0043244C); }
 void PlaneShape::updateBox() { notPorted(0x00432374); }
-void BallShape::updateBox() { notPorted(0x00432F48); }
-void TurnedShape::updateBox() { notPorted(0x00433694); }
 void CapsuleShape::updateBox() { notPorted(0x00433020); }
 
 // 0x004356B4
@@ -39,6 +38,19 @@ void Shape::update() {
     copy3(from, last);
     updateBox();
     copy3(last, position);
+}
+
+// 0x00432F48
+void BallShape::updateBox() {
+    const float size = half * 2.0f;
+    box_from_center_size(boxMin, position, size, size, size);
+}
+
+// 0x00433694. The box of a cylinder that stands upright: as deep as it is wide.
+void TurnedShape::updateBox() {
+    m64 = size[0] * 0.5f;
+    m68 = size[1] * 0.5f;
+    box_from_center_size(boxMin, position, size[0], size[1], size[0]);
 }
 
 // 0x004364B0. The eight corners in the original's order: which NaN or which zero stays depends on it.
@@ -121,6 +133,14 @@ void turnVector(float out[3], uint32_t x, uint32_t y, float length) {
     out[0] = across * sinY;
     out[1] = -(length * sinX);
     out[2] = across * cosY;
+}
+
+// 0x004D8054
+void moveAlong(float place[3], uint32_t angle, float length) {
+    float x, z;
+    angle_table_pair(sinCosTable(), &x, &z, angle);
+    place[0] = albw_vfp_mla(place[0], x, length);
+    place[2] = albw_vfp_mla(place[2], z, length);
 }
 
 // 0x0054D978

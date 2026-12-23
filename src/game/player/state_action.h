@@ -13,7 +13,7 @@ namespace albw {
 namespace player {
 
 class StateMachine;
-struct HitReceiver;
+class HitReceiver;
 struct FoundActor;
 
 // The 32 bytes that come with a request (an action's +0x08, and the change's copy at its +0x08), in the original's byte

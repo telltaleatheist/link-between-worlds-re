@@ -110,7 +110,6 @@ _LEAF = "a leaf no program calls: its differential test builds it"
 OUTSIDE_PROGRAMS = {
     "src/game/common/bit_count.cpp": _LEAF,
     "src/game/enemies/point_slots.cpp": _LEAF,
-    "src/game/engine/geometry_leaves.cpp": _LEAF,
     "src/game/engine/interpolation.cpp": _LEAF,
     "src/game/engine/step_motion.cpp": _LEAF,
     "src/game/input/button_repeat.cpp": _LEAF,

@@ -29,7 +29,9 @@ class StageObject;
 struct StageRoom;
 struct HeapSafeString;
 class LinkModels;
-struct ActorReaction;
+namespace player {
+class HitReceiver;
+}
 namespace display {
 class BchResource;
 class ModelInstance;
@@ -743,11 +745,6 @@ struct Object0070FB60 {
         struct Part344 {
             int32_t m2C = 0;   // +0x2C: the kind of place
         };
-        struct Part608 {
-            void prepareKind();   // 0x003619F4
-            const Actor* m10 = nullptr;               // +0x10
-            const ActorReaction* m5C8[2] = {};        // +0x5C8: the first two of its kind's
-        };
         struct Part694 {
             int8_t m05 = 0;   // +0x05: an item's number
         };
@@ -767,7 +764,7 @@ struct Object0070FB60 {
         Part28 m5AC;           // +0x5AC
         Part5FC* m5FC = nullptr;   // +0x5FC
         Part604* m604 = nullptr;   // +0x604
-        Part608* m608 = nullptr;   // +0x608
+        player::HitReceiver* m608 = nullptr;   // +0x608
         Part14* m614 = nullptr;    // +0x614
         Part618* m618 = nullptr;   // +0x618
         struct Model {

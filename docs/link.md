@@ -341,7 +341,7 @@ and the change (0x002908B8). The tests are `link_machine_build`, `link_machine_r
    found) and the frame goes to the change.
 6. **A fall** (DamageFall, 0x11): the Player's +0x604's +0x4B8 or 0x005530A4, unless 0x0052E8A0, [0x0070B728] busy
    with the part at +0x74, Link in 0x11, 0x28, 0x29, 0x5C, 0x5D, 0x7B to 0x7D, 0xA6 or 0xA9, or a kind-0x15 state.
-7. **A hit**, from the Player's +0x608 (`HitReceiver`, `HitInfo` in state_machine.h): taken only outside flag-0x100
+7. **A hit**, from the Player's +0x608 (`HitReceiver`, `HitInfo` in hit_receiver.h; "What can hit Link"): taken only outside flag-0x100
    states, with +0x6C6 clear, +0x5B0 1.0, 0x00361910 no, +0xB0 clear, 0x003617B0 yes, +0x598 set, no flag, +0x7F
    clear. A push (kind -1) moves Link by +0x354 (y left out). Otherwise the hit's direction is the angle from where it
    came (0x004D80EC), or its own direction's (0x0068C690, turned round) when it has one; "behind" is the turn from
@@ -1127,6 +1127,41 @@ Breaks: every check fails when broken but seven, whose breaks are equivalent cha
 - Whether anything outside 0x002927A0 and the actions asks for a state change (0x002D55D0's callers are not counted).
 - Which of the 178 states the game ever enters.
 
+## What can hit Link
+
+`src/game/player/hit_receiver.*`: the object at the Player's +0x608 (`HitReceiver`; made by `0x003623F8`, moved each frame by `0x00361C34`, taken apart by `0x00362808`). The binary has no names for any of it; ours follow what the code does.
+
+Link's drawn body plays no part in what touches him. Six plain shapes stand round him instead, and each has its own job. Two of them answer when something else in the world looks for him; with the others his own code looks for what is near him. A place below is above his feet unless it says otherwise, and "ahead" is the way he faces.
+
+| shape | how big | where, each frame | what it is for |
+|---|---|---|---|
+| `body` +0x1C, a ball | radius 0.4 (more in five states, below) | 0.4 up | **what others touch**: its target is in the collision's list 8. The first of the two with which he looks for what hit him (`0x003617B0`) |
+| `head` +0x78, a ball | radius 0.4 | 0.4 above his head joint | the second `0x003617B0` tries |
+| `ahead` +0xD4, a ball | radius 0.5 | 0.5 up, 0.5 ahead | what the action button finds (`0x00361A20`) |
+| `around` +0x130, a ball | radius 1 | 1.0 up | what `0x00362104` asks about, when the button found no one |
+| `guard` +0x18C, an upright cylinder | 1 wide, 1.5 high | 0.3 ahead of his center joint, its middle 0.75 up | what `0x00361910` tries before a hit is taken |
+| `painting` +0x1F8, the same | the same | only while he is a painting: ahead of him by twice his +0x604's +0x54, its middle 0.75 up | **what others touch of a painting**: its target is in list 14 |
+
+**By his state.** Three things change, and nothing else does:
+
+- **`body` is bigger** in SwordWalk, AnmFromFlow and FlowRailMove (1.25 times) and in DashShot (1.2 times): `0x0052E860`.
+- **`body` is somewhere else** in SwimDive, where it is at his center joint.
+- **Others can't touch him at all** in part of DashBreak, when he has run into something and hops back (`0x0054012C`): from the state's second counted frame on, for as long as he is no lower than where he stood when he ran into it. If he falls more than 1 below that, he can be touched again. DashBreak's `body` is also placed straight on
+  his feet, which is the same place as ever.
+
+**As a painting** (the Player's +0x5B0 not 1.0) only the second target answers, and otherwise only the first. So a thing has to look in list 14 to hit a painting. The two clips that watch for Link look in both (docs/stages.md).
+
+**Quirks kept**: `body`'s place is all of his own and none of his head joint's (times 1 and times 0), so a head joint that is no number would make it none too. Each frame asks whether his hearts are low (`0x0052EEA4`) and drops the answer. When he is made, `head` stands at his feet until the first frame. `around` starts 0.5 up and moves to 1.0.
+
+**Whether his hearts are low** goes by how many he can have, in quarters: 4 of 12 (one heart of three), 6 of 16 or 20, 8 of 24 or 28, 10 of 32 or 36, and 12, three hearts, of anything else.
+
+**Left as stops**: what four of the five delegates do with what its shape found (`0x00361B04`, `0x00361FA4`, `0x00361BEC`, `0x00362198`; the fifth, `around`'s `0x003623E8`, only notes that there was something, and is ported), and how a target finds whether it is touched (`0x004EDD4C`, the slot +0x10 of `0x006ED898`).
+
+**Test**: `link_hit_shapes` (`tests/differential/test_link_hit_shapes.py`, `tests/objects/hit_run.py`) makes it for a made-up Player on both sides, beside actors and other targets, and moves it through all 178 states, free and as a painting, with his place, his way and his two joints drawn anew each time, numbers that do not compare among them. The whole object
+and the collision's lists are compared after each step.
+
+**Not checked**: which enemies and hazards look in which list; whether he still finds hits by himself (`0x003617B0`) while others can't touch him in DashBreak; what `around` is asked about.
+
 ## Making Link
 
 Written 2026-12-23, at d6df9cc9 (ALBW-420), as a survey: nothing in this section is ported unless it says so. It follows Link from the call that makes him to
@@ -1164,7 +1199,7 @@ What comes back is asked for its class (`0x0052ED54`) and kept at +0x14 of the o
 | +0x600 | **his drawn model**: Link_model, a second one (Link_model_sl), six animations that choose his version (Link_Change, SheathChange, BraceletChange, GloveChange, BootsChange, FaceChange), two that move him, the picture of him drawn beforehand (+0x30, `0x0030022C`, ported), ten joints by name | `0x0028C954` | 0x144 | `0x006DA424` | 3,100, and what it calls | H2 |
 | +0x604 | **how he stands and moves**: his last good place and four older ones, what he touches this step and the step before | `0x003441F0` | 0x53C | `0x006E2FFC` | 1,948 | H3 |
 | +0x604's +0x28 | the flat Link: FrescoBase.bch with a normal map, FlatLightBow.bch and its arrow | `0x002D34B4` | 0x104 | none | 1,620 | H3 |
-| +0x608 | **what can hit him**: six shapes, put into the collision (`0x004A9948`, ported) under his number | `0x003623F8` | 0x5D4 | `0x006E492C` | 1,200 | H4 |
+| +0x608 | **what can hit him**: six shapes, put into the collision (`0x004A9948`, ported) under his number | `0x003623F8` | 0x5D4 | `0x006E492C` | ported (`HitReceiver`, "What can hit Link") | |
 | +0x610 | what he looks at | `0x0038F174` | 0x20 | `0x006E6DA8` | ported (`PlayerPart610`) | |
 | +0x614 | **the state machine**, with seven events at +0x60 to +0x78 | `0x002933AC` | 0x17C | `0x006DA494` | ported (`StateMachine`); the seven are 4,892 | H5 |
 | +0x618 | the wall merge | `0x002D1348` | 0x34 | `0x006DD678` | ported (`PlayerPart618`) | |
@@ -1226,9 +1261,9 @@ In the order the game reaches them. Where "ran" is less than "bytes", the rest i
 | H1 | Link himself: the actor, his smaller parts and his shadow; and taken out | 5,216 | 28 | 5,056 | there is a Link in the game | `0x005182D0` with the big parts answered: the object, its lists and its calls in order compared; then `0x00518488` and `0x001DF43C` | nothing |
 | H2 | His drawn model and its two motions | 5,728 | 14 | 5,648 | his body, with sheath, bracelet, glove, boots and face in the right version | `0x0028C954` alone, on the player's files (as `link_models` reads them): the instances, animations and joint numbers compared | W16's two helpers (280 bytes), or takes them |
 | H3 | How he stands and moves, and the flat Link | 3,984 | 7 | 3,984 | the state his walking and falling is worked out in, and his painting | `0x003441F0` on the player's files, then `0x00340704` on a drawn state | the same two helpers |
-| H4 | What can hit him: six shapes in the collision | 2,456 | 10 | 2,456 | enemies and hazards can touch him | `0x003623F8`, then `0x00361C34` for the states and joints it tells apart; the shapes compared | nothing |
+| H4 | **Ported** ("What can hit Link"). What can hit him: six shapes in the collision | 2,456 | 10 | 2,456 | enemies and hazards can touch him | `0x003623F8`, then `0x00361C34` for the states and joints it tells apart; the shapes compared | nothing |
 | H5 | The seven events his state machine holds | 4,892 | 17 | 4,876 | going down, warps, the bell and camera moves can take over | `link_machine_build` with the seven made for real, every byte compared | W7's event class (at work) |
-| H6 | An actor's links to sounds and effects, made and let go; every actor's | 3,448 | 25 | 3,148 | his steps, sword and voice find their sounds; so do everyone's | `effect_links` past its stop at `0x004A6848`, then the end; on the player's two link files and made-up ones | nothing |
+| H6 (ported, ALBW-425) | An actor's links to sounds and effects, made and let go; every actor's | 3,448 | 25 | 3,148 | his steps, sword and voice find their sounds; so do everyone's | `effect_links`, and an actor's end; `0x003525AC`'s third argument is the object its sounds are made for. Left: `0x002978FC` with its virtuals `0x0029788C` and `0x00540AF8`, `0x005229E8`, and what plays them (K7, K8, K15) | nothing |
 | H7 | His pose: which motion plays, his joints, his flashing | 7,336 | 24 | 6,532 | he moves instead of standing stiff | `0x0028D580` for every number, `0x0028D820` through a motion, `0x003790A0` on drawn joints; then `0x0028C068` whole | H2 |
 | H8 | What of him is shown this step: model, painting, things in his hands, shadow | 4,648 | 37 | 4,376 | you see him, with the right things in his hands | `0x001DC9C8` for each value of the machine's +0x84 and each flag, his calls compared | H2; H7 for the whole |
 | H9 | Put at his door | 3,796 | 18 | 3,212 | he stands where he came in, reset, in the state his way in asks for | `0x001DB8D8` for each old state `0x0028F370` tells apart; then behind the file select | H1, H3, H4, H8; W16's `0x001E1ECC`; W13's ray for one case |
@@ -1242,7 +1277,7 @@ In the order the game reaches them. Where "ran" is less than "bytes", the rest i
 - **H1**: the steps 1 to 4 above but for the parts that have their own story. Its shadow part, his body's contacts (`0x001FE6C8`), `0x004ECF6C` and `0x002978FC` are shared.
 - **H2**: `0x0028C954` and `0x0028DD64`, one motion's set-up for 0xB0 motions, used twice. Shared: `0x0016898C`, `0x00564A78`, `0x00169608`, `0x00522E7C`, `0x001692F8` and `0x002C2C9C`,
   which serve every animated model.
-- **H4**: at every step `0x00361C34` puts the shapes round him, by joint and by state. `0x00432F48` and `0x00433694` are two slots of the shapes' classes. `0x004EDEA0` and `0x004D8054` are shared.
+- **H4** (ported): at every step `0x00361C34` puts the shapes round him, by joint and by state. `0x00432F48` and `0x00433694` are two slots of the shapes' classes. `0x004EDEA0` and `0x004D8054` are shared.
 - **H5**: what each of the seven is for is read from its names and slots only: a plain camera event; `0x002FCDA0`; going down (`0x00502E5C`); one that owns a heap,
   GetMdlHeap, for the model of a thing he got (`0x001B687C`); the way in (`0x002FDFE8`); the bell and its warp (`0x00230174`: Wait, UI, SwingBell, Warp, TakeOff and two more); and `0x002FCFC8`.
   Going down and `0x002FCFC8` are built on `0x00230DD0`, with the states Normal, CameraMove, Wait and Pop.
@@ -1270,7 +1305,7 @@ was filed when this was written. Whoever comes first ports them. `0x003790A0` st
 | H1 | a new `player/player.*`; `common/world_start.cpp` (its two stops), `actor/actor.cpp` | H6 in `actor.cpp` |
 | H2 | a new `player/player_model.*`; `graphics/model_animator.*` | H3 in W16's two helpers |
 | H3 | new `player/player_move.*` and `player/flat_link.*` | H2, as said |
-| H4 | a new `player/hit_receiver.*`; `collision/shape.h` | |
+| H4 (ported) | `player/hit_receiver.*`; `collision/shape.*`, `collision/collision_mgr.*` | |
 | H5 | a new `player/player_events.*`, and the event bases | W7 in the event bases |
 | H6 | `effect/effect_links.*`, a new file for the sounds' links; `actor/actor.cpp` | H1 |
 

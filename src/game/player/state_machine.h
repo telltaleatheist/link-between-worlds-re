@@ -34,45 +34,6 @@ namespace player {
 
 class StateMachine;
 
-// What hit Link, as the Player's +0x608 object's +0x350 points to it (0x002927A0 reads it).
-struct HitInfo {
-    uint8_t m0 = 0;      // +0x00
-    uint8_t m1 = 0;      // +0x01: what hit (9: ice, 0xA: the boomerang's pull, 0xB: a tornado, 0xC: a hammer, 0xD: fire)
-    int8_t kind = 0;     // +0x02: how hard (-1 a push, 0 to 2 the three damage sizes, 3 to 9 the special ones)
-    uint8_t m3 = 0;      // +0x03
-    uint16_t m10 = 0;    // +0x10: the damage
-    float m14 = 0;       // +0x14: the push when a shield took the hit
-};
-
-// One actor the Player's +0x608 object found in front of Link (0x00361A20).
-struct HitNode {
-    uint32_t id = 0;             // +0x00: the actor's number (0x0052FBA0)
-    uint32_t m8 = 0;             // +0x08: what kind 0's action button keeps at the machine's +0x3C
-    // +0x00 again, once the node is let go: the next one no longer in use. On the 3DS the link takes the place of the
-    // number (FIX (A): a pointer does not fit in a word here; docs/fixes.md).
-    HitNode* next = nullptr;
-};
-
-// The Player's object at +0x608, the hit Link takes this frame (+0x33C to +0x370 of it).
-struct HitReceiver {
-    float m340[3] = {};          // +0x340: where the hit came from
-    uint32_t m34C = 0;           // +0x34C: the number of the actor that hit
-    HitInfo* m350 = nullptr;     // +0x350: the hit, null when none
-    float m354[3] = {};          // +0x354: a push (a hit of kind -1)
-    float m360[3] = {};          // +0x360: the hit's direction, zero when none
-    uint32_t m370 = 0;           // +0x370: flags (8: a shield may take it)
-    // What 0x00361A20 and 0x00362104 give 0x004A8F40 (docs/link.md, "The action button").
-    uint8_t mD4 = 0;             // +0xD4: given at the query's +0x1C by 0x00361A20
-    uint8_t m130 = 0;            // +0x130: the same by 0x00362104
-    uint32_t m278 = 0;           // +0x278: the query's +0x0C
-    uint8_t m374 = 0;            // +0x374: the query's +0x04 by 0x00361A20
-    uint8_t m384 = 0;            // +0x384: the same by 0x00362104
-    int32_t m394 = 0;            // +0x394: how many actors 0x004A8F40 found in front of Link
-    HitNode** m39C = nullptr;    // +0x39C: them
-    HitNode* m3A0 = nullptr;     // +0x3A0: the nodes no longer in use, linked through each one's first word
-    int8_t m5D2 = 0;             // +0x5D2: what 0x00362104 answers
-};
-
 // An actor as 0x0052FBA0 finds it by its number.
 // An actor's +0x40C's +0x18: its box (+0x34, the least corner then the most) as 0x00121E7C reads it.
 struct FoundActorShape {
