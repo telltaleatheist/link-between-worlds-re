@@ -82,6 +82,7 @@ m is a machine of the list: 0 its screen's, 1 its headline's.
 import struct
 import zlib
 
+import save_fs_script
 import startup_file_choice
 
 FILE_SELECT = 0x0029CC88
@@ -138,7 +139,7 @@ class FileWayOps(startup_file_choice.FileChoiceOps):
         o, t, u = self.o, self.t, self.o.u32
         s, task = u(SAVE), t.title
         out = ';g' + ''.join(',%x' % v for v in [
-            zlib.crc32(o.o.read(s + FILES, FILES_SIZE)), u(s + 0x9C0), u(s + 0x9BC), t.b(s + 0x9BB), t.b(task + 0xF0),
+            save_fs_script.byte_sum(o.o.read(s + FILES, FILES_SIZE)), u(s + 0x9C0), u(s + 0x9BC), t.b(s + 0x9BB), t.b(task + 0xF0),
             t.b(task + 0x150), u(task + 0x154) != 0, u(u(ENGINE) + 0x28) != 0])
         faders = u(FADERS)
         for i in (0, 5):
@@ -214,8 +215,8 @@ class FileWayOps(startup_file_choice.FileChoiceOps):
         o, u = self.o, self.o.u32
         save = u(SAVE)
         files = save + 0x9CC
-        crc = lambda at, n: zlib.crc32(o.o.read(at, n))
-        out = [crc(files + 0x1604 * i, 0x1604) for i in range(3)] + [crc(files + 3 * 0x1604, 0x200)]
+        summed = lambda at, n: save_fs_script.byte_sum(o.o.read(at, n))
+        out = [summed(files + 0x1604 * i, 0x1604) for i in range(3)] + [summed(files + 3 * 0x1604, 0x200)]
         out += [u(files + 0x440C + 4 * i) for i in range(3)] + [u(save + 0x9BC), (u(save + 0x14) - files) & NONE, u(save + 0x9C0),
                                                               o.o.read(save + 0x9C4, 1)[0]]
         out += struct.unpack('<4I', o.o.read(u(RANDOM), 16))

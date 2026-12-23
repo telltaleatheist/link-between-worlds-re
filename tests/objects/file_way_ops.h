@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "file_choice_ops.h"
+#include "save_fs_script.h"
 #include "game/app/engine_singleton.h"
 #include "game/app/main_singletons.h"
 #include "game/app/streetpass.h"
@@ -69,7 +70,8 @@ inline std::string startText(const albw::TaskFileSelect& t) {
     const albw::SaveData& s = *albw::SaveData::sInstance;
     static_assert(sizeof(albw::SaveFiles) == 0x4420);
     std::string out = ";g";
-    words(out, {crc(&s.files, sizeof s.files), s.m9C0, s.currentIndex, s.m9B8[3], t.step, t.m150, t.m154 != nullptr,
+    words(out, {objtest::ScriptFs::byteSum(reinterpret_cast<const uint8_t*>(&s.files), sizeof s.files),   // as `summed` below
+                s.m9C0, s.currentIndex, s.m9B8[3], t.step, t.m150, t.m154 != nullptr,
                 albw::EngineSingleton::sInstance->m28 != nullptr});
     const albw::FaderSet& f = *albw::FaderSet::sInstance;
     for (int i : {0, 5}) {
@@ -380,7 +382,8 @@ bool wayOp(const std::string& verb, const std::vector<std::string>& w, X x, albw
         const uint8_t* const files = reinterpret_cast<const uint8_t*>(&s.files);
         out += ";s";
         std::string v;
-        words(v, {crc(files, 0x1604), crc(files + 0x1604, 0x1604), crc(files + 2 * 0x1604, 0x1604), crc(s.files.common, 0x200),
+        const auto summed = objtest::ScriptFs::byteSum;   // not a CRC-32: each part ends in its own (save_fs_script.py)
+        words(v, {summed(files, 0x1604), summed(files + 0x1604, 0x1604), summed(files + 2 * 0x1604, 0x1604), summed(s.files.common, 0x200),
                   s.files.m440C[0], s.files.m440C[1], s.files.m440C[2], s.currentIndex,
                   uint32_t(reinterpret_cast<const uint8_t*>(s.current) - files), s.m9C0, s.m9C4,
                   sead::GlobalRandom::sInstance->state[0], sead::GlobalRandom::sInstance->state[1],
