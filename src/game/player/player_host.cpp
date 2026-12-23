@@ -97,7 +97,7 @@ private:
 
 StateMachineHost& gameHost() {
     static GameHost host;
-    return host;
+    return gPlayerParts.host ? *gPlayerParts.host : host;
 }
 
 EffectSlotHost& gameSlotHost() {

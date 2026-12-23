@@ -127,6 +127,7 @@ void contacts(BlockImage& img, const PlayerContacts& c) {
     floats(w, 0x3B58, c.m3B58, 3);
     floats(w, 0x3B64, c.m3B64, 3);
     w.u32(0x3BA4, c.m3BA4);
+    w.u32(0x3BA8, c.m3BA8);
     w.u16(0x3BAC, c.m3BAC);
     w.u8(0x3BAE, c.m3BAE);
     w.u32(0x3BB4, uint32_t(c.m3BB4.ptrNum));
@@ -211,12 +212,15 @@ void smallParts(BlockImage& img, const Player& p) {
     }
 }
 
-// The action of the state he is made in (kind 0's), in its block.
+// The action of the state he is in, in its block: what every kind has, and what kind 0's and kind 14's have of their own.
 void action(BlockImage& img, const StateMachine& m, const Player& p) {
     const Writer w = cleared(img.block(m.slot), 0x1CC);
-    const WaitAction& a = std::get<WaitAction>(*m.slot);
+    constexpr uint32_t kTables[25] = {0x006E3098, 0x006E4984, 0x006E0754, 0x006E30C8, 0x006E49B4, 0x006DA434, 0x006E3038, 0x006E4A14, 0x006DD7E0, 0x006DD6F0, 0x006E6D18, 0x006E58E0, 0x006E49E4,
+                                      0x006E3068, 0x006E8964, 0x006E6D78, 0x006DD7B0, 0x006E5910, 0x006DD750, 0x006DA464, 0x006DD720, 0x006DD810, 0x006DD780, 0x006E6D48, 0x006D6870};
+    const StateAction& a = const_cast<StateMachine&>(m).action();
     const uint32_t him = a3(&p);
-    w.u32(0x00, 0x006E3098);
+    w.u32(0x00, kTables[m.slot->index() - 1]);
+    w.bytes(0x08, a.params.bytes, sizeof a.params.bytes);
     w.u16(0x04, uint16_t(a.request));
     w.bytes(0x08, a.params.bytes, sizeof a.params.bytes);
     w.u32(0x28, a.player == &p ? him : 0);
@@ -232,14 +236,42 @@ void action(BlockImage& img, const StateMachine& m, const Player& p) {
     w.u32(0x58, a.m58);
     w.u32(0x5C, a.m5C);
     w.f32(0x60, a.m60);
-    w.u8(0x70, a.m70);
-    w.u8(0x71, a.m71);
-    w.u8(0x74, a.m74);
-    w.u32(0x78, uint32_t(a.m78));
-    w.u32(0x7C, a.m7C);
-    w.u32(0x80, a.m80);
-    w.u32(0x84, a.m84);
-    w.f32(0x88, a.m88);
+    if (const auto* const wait = std::get_if<WaitAction>(m.slot)) {
+        w.u8(0x70, wait->m70);
+        w.u8(0x71, wait->m71);
+        w.u8(0x74, wait->m74);
+        w.u32(0x78, uint32_t(wait->m78));
+        w.u32(0x7C, wait->m7C);
+        w.u32(0x80, wait->m80);
+        w.u32(0x84, wait->m84);
+        w.f32(0x88, wait->m88);
+    } else if (const auto* const stage = std::get_if<StageAction>(m.slot)) {
+        const StageAction& s = *stage;
+        floats(w, 0x70, s.m70, 3);
+        floats(w, 0x7C, s.m7C, 3);
+        const uint8_t from88[] = {s.m88, s.m89, s.m8A, s.m8B, s.m8C};   // +0x8D is left as its room had it
+        w.bytes(0x88, from88, 5);
+        w.u32(0x90, a3(s.m90));
+        w.u32(0x94, s.m94);
+        const float fromA0[] = {s.mA0, s.mA4, s.mA8, s.mAC};
+        floats(w, 0xA0, fromA0, 4);
+        w.u32(0xB0, s.mB0);
+        w.u8(0xB4, s.mB4);
+        const uint8_t fromB8[] = {s.mB8, s.mB9, s.mBA, s.mBB};
+        w.bytes(0xB8, fromB8, 4);
+        w.u32(0xBC, s.mBC);
+        floats(w, 0xC0, s.mC0, 3);
+        floats(w, 0xCC, s.mCC, 3);
+        w.u32(0xD8, s.mD8);
+        w.u32(0xDC, s.mDC);
+        const uint8_t fromE0[] = {s.mE0, s.mE1, s.mE2, 0, s.mE4};
+        w.bytes(0xE0, fromE0, 5);
+        w.u32(0xE8, s.mE8);
+        w.u8(0xEC, s.mEC);
+        w.u16(0xEE, s.mEE);
+        w.u32(0xF0, s.mF0.m0);
+        w.u16(0xF6, s.mF0.m6);
+    }
 }
 
 void machine(BlockImage& img, const StateMachine& m, const Player& p) {
@@ -580,6 +612,10 @@ void linkImage(BlockImage& img, const Writer& w, const Player& p) {
     w.f32(0x5B0, p.m5AC.m04);
     floats(w, 0x5B4, p.m5AC.m08, 3);
     w.u32(0x5C0, p.m5AC.m14);
+    floats(w, 0x5C4, p.m5AC.m18, 3);
+    floats(w, 0x5D0, p.m5AC.m24, 3);
+    floats(w, 0x5DC, p.m5AC.m30, 3);
+    floats(w, 0x5E8, p.m5AC.m3C, 3);
     const void* const parts[] = {p.m5F4, p.m5F8, p.m5FC, p.model, p.m604, p.m608, p.m60C, p.m610, p.m614, p.m618, p.m61C};
     for (uint32_t i = 0; i < 11; ++i)
         w.u32(0x5F4 + 4 * i, a3(parts[i]));

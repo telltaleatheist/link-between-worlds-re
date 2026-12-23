@@ -105,13 +105,22 @@ public:
     virtual void entered(uint32_t handler, const StateChange& change) = 0;
     virtual void framed(uint32_t handler, int16_t state, uint32_t flag) = 0;
     virtual void hit(uint32_t handler) = 0;
-    virtual void posed(uint32_t handler) { notPorted(handler); }
 };
 extern StandInLog* g_standInLog;
 
 // What is read of a kind that is not ported, by what is.
 template <int Kind>
 struct StandInFields {};
+template <>
+struct StandInFields<1> {
+    float mA4[12] = {};   // +0xA4: where what has him holds him
+    uint8_t mD6 = 0;      // +0xD6: set, in state 0x22 (DamageGrab) he is
+    uint8_t mD7 = 0;      // +0xD7: set, in 0x23 and 0x26 (a Like Like has him)
+};
+template <>
+struct StandInFields<20> {
+    float m100[3] = {};   // +0x100: where the camera looks as he rides the broom
+};
 template <>
 struct StandInFields<9> {   // DashBreak's
     float m78 = 0.0f;   // +0x78: how high he stood when he ran into what threw him back
@@ -135,6 +144,9 @@ public:
     void hit();                                       // vtable +0x20 (the base's, 0x002D5AD8, does nothing)
     void pose();                                      // vtable +0x1C, of kind 1 (0x003647C4)
 };
+
+template <>
+void StandInAction<1>::pose();   // player_door.cpp
 
 }  // namespace player
 }  // namespace albw

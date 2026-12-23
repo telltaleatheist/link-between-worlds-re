@@ -77,7 +77,8 @@ class PlayerPart5F8 : public sead::IDisposer {
 public:
     static constexpr uint32_t k3dsSize = 0x3C;
     explicit PlayerPart5F8(uint32_t address3ds);
-
+    void reset();            // 0x002D3C74: full, by how long it is
+    void setLong(bool on);   // 0x002D3B28: half as long again, and full
     // 0x002D3CD4: a frame of it. `still`: nothing of it moves. It is filled as someone has asked (+0x20); else it fills by itself, or
     // is used while he is flat on the wall, with its warnings. True when it is empty, he is flat and `out` says he may be put out.
     bool step(const WallWay& wall, bool out, bool still);
@@ -94,7 +95,7 @@ public:
     float m2C = 0.0f;     // +0x2C: where it is now
     float m30[2] = {};    // +0x30: a pair cleared (0x0014D9C4), then each again
     uint8_t m38 = 0;      // +0x38: it holds half as much again
-    uint8_t m39 = 0;      // +0x39: it is used though he isn't on the wall
+    uint8_t m39 = 0;      // +0x39: he is invincible: it is used though he isn't on the wall
 };
 
 // +0x5FC (0x0031E4DC, vtable 0x006E0744, 0x38 bytes): a disposer of the current heap holding the Player and a part of
@@ -103,7 +104,7 @@ class PlayerPart5FC : public sead::IDisposer {
 public:
     static constexpr uint32_t k3dsSize = 0x38;
     PlayerPart5FC(EffectSlotHost& host, Player* player, uint32_t address3ds);
-
+    void reset();         // 0x0031E2D0
     // 0x0031E324: a frame: the stick read. On the wall only its left and right count, less and less from 45 degrees off the
     // level to 75, and his way is along the wall.
     void step(const WallWay& wall);
@@ -129,13 +130,14 @@ class PlayerPart618 : public sead::IDisposer {
 public:
     static constexpr uint32_t k3dsSize = 0x34;
     PlayerPart618(StateMachine* part, uint32_t address3ds);
+    void enter();         // 0x002D12B4: the last place kept, and his action asked for a new one; from now on it is asked
     // 0x002D12F8: a frame: the last place kept, and the action asked for a new one, unless +0x30 still counts.
     void step();
 
     StateMachine* part;      // +0x10
     float place[3] = {};   // +0x14: where the camera looks
     float m20[3] = {};    // +0x20: the last +0x14
-    uint8_t m2C = 0;      // +0x2C: whether there is a place, as the action answered
+    uint8_t m2C = 0;      // +0x2C: how his action chose it (StateMachine::lookedAt)
     uint8_t m2D = 0;      // +0x2D: the last +0x2C
     uint32_t m30 = 0;     // +0x30: frames in which it isn't asked
 };

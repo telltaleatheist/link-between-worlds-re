@@ -122,11 +122,6 @@ NotedHost& host() {
     return noted;
 }
 
-// The kinds of action that are not ported, made without a word; what one does before he is drawn is noted.
-struct Posed : QuietActions {
-    void posed(uint32_t) override { ask("a" + now()); }
-};
-
 std::string seen() {
     const Player& p = him();
     const albw::LinkModel& m = *p.model;
@@ -304,8 +299,7 @@ bool linkShownOp(const std::string& text, std::string& answer, std::string& bloc
         h.m14 = &gFilters[1].clear();
         h.m18 = &gFilters[2].clear();
         PostEffectHolder::sInstance = &h;
-        static Posed posed;
-        g_standInLog = &posed;
+        QuietActions::use();
     } else if (verb == "give") {
         for (size_t i = 0; i + 1 < w.size(); i += 2)
             give(w[i], x(i + 1));
@@ -345,8 +339,8 @@ bool linkShownOp(const std::string& text, std::string& answer, std::string& bloc
         p.m630[x(0)] = p.m630[x(1)];
     } else if (verb == "gone") {
         gone(w.at(0), w.size() > 1 ? x(1) : 0);
-    } else if (verb == "ready" || verb == "step") {
-        const std::string log = asked([&] { p.ready(host()); });
+    } else if (verb == "ready" || verb == "step" || verb == "look") {
+        const std::string log = verb == "look" ? "" : asked([&] { p.ready(host()); });
         answer = log + ";" + seen();
         if (verb == "step")
             return true;

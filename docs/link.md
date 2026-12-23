@@ -274,7 +274,7 @@ initializer runs.
 Each action has its own vtable: +0x08 is called when it is left, +0x10 when a state is entered (with the old and
 new state numbers and the parameters), +0x14 each frame (with the state number). +0x18, +0x1C and +0x20 are empty in
 the base (0x002D5A34, 0x002D57F8, 0x002D5AD8) and some kinds override them. +0x1C is asked once a step, just before he is placed
-("What is shown of him"), and one kind alone has it: kind 1, damage (0x003647C4, not ported).
+("What is shown of him"), and one kind alone has it: kind 1, damage (0x003647C4), which holds him where the thing that has him wants him, in states 0x22, 0x23 and 0x26.
 
 **A change of state** is asked for through 0x002D55D0: it writes the wanted state at the action's +4 as a halfword
 (-2 there means none; a number from 0xFFFFFFFE up asks nothing) and returns the action's +8, a parameter block of
@@ -1335,11 +1335,11 @@ Then what he uses, the machine's +0x84: each number has its thing, and -1, 1, 2,
 
 `tests/differential/test_link_shown.py`, with `tests/objects/link_shown_read.py` for the original's side: `link_shown`, on a Link made whole from the player's files ("How he is made in our code"). Every value of +0x84 with each flag, alone
 and all together; every state; every motion; every count of the blinking; each part's versions; the places; the shadow; the filter in every way it can stand; no thing in each of the 25 places; what is not there. After a step are compared all there is of him,
-both his models, his animators, each thing's own, and what was asked in order, with what was already shown at each. His things are given their models as a stage does (each one's slot +0x08), what he uses in its first version. His painting is the real one, but the four bodies its picture is taken of are the test's own, as what reads them is not ported, and one action's own part of the pose (`0x003647C4`) is answered.
+both his models, his animators, each thing's own, and what was asked in order, with what was already shown at each. His things are given their models as a stage does (each one's slot +0x08), what he uses in its first version. His painting is the real one, but the four bodies its picture is taken of are the test's own, as what reads them is not ported.
 
 ## Making Link
 
-Written 2026-12-23, at d6df9cc9 (ALBW-420), as a survey: nothing in this section is ported unless it says so. H1 to H7 and H12 have been since; how
+Written 2026-12-23, at d6df9cc9 (ALBW-420), as a survey: nothing in this section is ported unless it says so. H1 to H9 and H12 have been since; how
 our code makes him is in "How he is made in our code" below. It follows Link from the call that makes him to
 the first moment he can be drawn, and to the end of the scene. docs/world-frame.md has the world around him.
 
@@ -1447,6 +1447,8 @@ field, flat and not; then other files, no room, and what is not there. `link_mad
 
 ### Put at his door
 
+Ported by hand (`src/game/player/player_door.cpp`): `Object00711010::putLink`, which runs on into `Player::putAtDoor`.
+
 `0x001DB8D8` runs on into `0x001DB8E0`. It has one caller, a stage made ready (`0x004EE8DC`, W4), which gives it the place and the way of the entrance. In order:
 
 1. When his items' models were read again (+0x6BE), all 25 things are made again in their heap (`0x001E1ECC`, W16).
@@ -1455,12 +1457,40 @@ field, flat and not; then other files, no room, and what is not there. `link_mad
 3. Each of the three button slots is checked (`0x002D4434`).
 4. The place and the way are taken. Only in state 0x28, DamageSceneChange, does he keep the last good place his movement noted.
 5. Everything is set back: his body, the gauge, the stick, his movement (`0x00340704`), the shapes (`0x00361C34`), the state machine and the wall merge.
-6. **The state he arrives in** (`0x0028F370`): StageIn, unless what he was doing asks for another. Out by a door or a stair becomes in by one, a fall goes on falling, swimming on
-   swimming, a warp ends as the same warp. In stage 0x2A of Hyrule's field he is healed whole.
+6. **The state he arrives in** (`0x0028F370`): StageIn, unless what he was doing asks for another (the table below). In stage 0x2A of Hyrule's field he is healed whole.
 7. Model, painting and things are hidden, and **`0x001DC9C8` makes him ready to draw**: the version of each part, his pose (`0x0028C068`), each thing's own step, what is shown (`0x001DD530`), the shadow ("What is shown of him").
 8. In the game itself he is shown. Behind the file select and in the demos' kinds (8 and 0x26) he goes to state 0x90, DemoNoMainGame, and the machine is run once. That hides him again.
 
 It ran at calc 183 of every run, for the first room, and again at each change of place, a room or a dungeon: the same functions each time. Only step 8's second half ran, since no run reached the game itself.
+
+**The state he arrives in**, by the one he was in. The last row that fits counts:
+
+| he was in, or is in | he arrives in |
+|---|---|
+| anything else | 0x58, StageIn |
+| 0x5E StageOutTornade, 0x63 StairUpOut, 0x64 StairDownOut | 0x5B StageInTornadeJump, 0x65 StairUpIn, 0x66 StairDownIn |
+| 0x83 WarpHoleOut, 0x85 WarpFloorOut, 0x87 WarpSagesOut | 0x84, 0x86, 0x88: the same warp's way in |
+| the machine's +0x164 is 5 and its +0x168 is 9 | 0x84 WarpHoleIn |
+| 0x5D StageOutFalling, 0x62 UraOmoteOut, 0x8B BroomTransferOut or 0x89 BroomRide | 0x59 StageInFalling, 0x61 UraOmoteIn, 0x8C BroomTransferIn, whatever +0x164 says |
+| 0x5C StageOut, its action's +0x89 set: he swam out | 0x5A |
+| 0x22 DamageGrab, with nothing within one unit under him (`0x0052E454`) | 0x59 StageInFalling |
+| in place 0x11 of kind 4, its +0x08 being 7 | 0x66 StairDownIn |
+| in place 0xA of kind 2, its +0x08 being 0 | 0x58 StageIn |
+| in place 3 of kind 0x2F or 0x25 of kind 1 (`0x0052EE58`) | 0xAD RSStart; +0x160 is the third button's item when that is 7 to 10, else 0x17 |
+
+One who was still in StageIn asks for nothing and stays in it. Before he asks, +0xD4 and the marks from +0xBC to +0xD0 are set back, but not +0xBD, +0xBF, +0xC0, +0xC3, +0xC5, +0xC6, +0xC8, +0xCA and +0xCB; after it his two motions' fades end and the light of
+being invincible is put out. Coming out of a wall by a fissure (states 0x61 and 0x62) leaves the wall as it was: his way on it, his body's contacts and +0x5A8.
+
+**His hearts** (`Player::giveHearts`, `0x001DD48C`) change only when he has some and his +0x6C1 is clear. They stay between none and what he can have. Nothing tells the hearts' display: it reads them. In the two kinds of place 7 and 0x25 what he
+loses is added up for StreetPass (`0x004C69DC`), and mark 0x2D is set there.
+
+**The light of being invincible** (`StateMachine::stepShine`, `0x0028FE68`) is a step of the machine's own frame. While +0xB0 is set he glows and `SE_PL_INVINCIBILITY` sounds. The gauge at 0 ends it, and so does +0x6C1. The same step brings a spring at
++0x9C to 1, counts +0xA4 and +0xA8, lowers him a quarter unit in water of kind 0xC (+0xAC), and lets his shadow's share (+0xB4) near 0.5, or 0 for seven motions and in place 0 of kind 2 until the save's flag 9 is set.
+
+**How it was compared**: `tests/differential/test_link_door.py`, with `tests/objects/link_door_read.py` for the original's side, on a Link made whole from the player's files. Every number of his that is only kept is given a drawn one first; then all there is of him
+is compared, byte by byte, and what was asked in order. `link_door` puts him at the door from each of the 178 states and from none; `link_door_places` in each place that asks for something, behind the file select and in the demos, and with his hearts, his things and his
+buttons in every way they can stand; `link_door_parts` compares his hearts, his light and the small ones alone; `link_door_missing` what is not there. Answered, not run: the states' own beginnings and ends of the kinds with no port, a line through the
+collision (`0x004A8030`), his place given anew by a state (`0x001DE378`), and the one frame of the machine.
 
 **A shared piece.** `0x001DC9C8` is also the end of his own frame (`0x001DE420`). So H7 and H8 are not only for the door: they are how he is drawn at every step.
 
@@ -1495,7 +1525,7 @@ In the order the game reaches them. Where "ran" is less than "bytes", the rest i
 | H6 (ported, ALBW-425) | An actor's links to sounds and effects, made and let go; every actor's | 3,448 | 25 | 3,148 | his steps, sword and voice find their sounds; so do everyone's | `effect_links`, and an actor's end; `0x003525AC`'s third argument is the object its sounds are made for. `0x002978FC` came with H1. Left: `0x005229E8`, and what plays them (K7, K8, K15) | nothing |
 | H7 (ported, ALBW-441; "How Link moves") | His pose: which motion plays, his joints, his flashing | 7,336 | 24 | 6,532 | he moves instead of standing stiff | `0x0028D580` for every number, `0x0028D820` through a motion, `0x003790A0` on drawn joints; then `0x0028C068` whole | H2 |
 | H8 (ported) | What of him is shown this step: model, painting, things in his hands, shadow | 4,648 | 37 | 4,376 | you see him, with the right things in his hands | `0x001DC9C8` for each value of the machine's +0x84 and each flag, his calls compared | H2; H7 for the whole |
-| H9 | Put at his door | 3,796 | 18 | 3,212 | he stands where he came in, reset, in the state his way in asks for | `0x001DB8D8` for each old state `0x0028F370` tells apart; then behind the file select | H1, H3, H4, H8; W16's `0x001E1ECC`; W13's ray for one case |
+| H9 (ported, "Put at his door") | Put at his door | 3,796 | 18 | 3,212 | he stands where he came in, reset, in the state his way in asks for | `0x001DB8D8` for each old state `0x0028F370` tells apart; then behind the file select | H1, H3, H4, H8; W16's `0x001E1ECC`; W13's ray for one case |
 | H10 | The states a scene puts him in (kind 20): built, entered, left | 6,884 | 19 | 4,708 | he waits hidden behind the file select; warps, whirlwinds and scenes can start | `link_machine_change` with kind 20 real, one case for each of its states | H7, H8; its sounds need K15 |
 | H11 | Back to safe ground | 5,456 | 13 | 76 | after a hit or a fall that left him nowhere, he comes back where he last stood well | `0x001DC4C8` with made-up ground in the collision | H3, W13's ray (`0x004A8030`) |
 | H12 (ported, ALBW-432) | The way in is over: the other rooms change with him | 2,552 | 9 | 432 | the walk in ends, and the rooms around him change over | `0x002FD11C` for each of the event's five kinds, on a stage with rooms | W7 |
@@ -1517,7 +1547,7 @@ In the order the game reaches them. Where "ran" is less than "bytes", the rest i
 - **H7**: `0x003790A0` is called for each joint as the model is posed, and turns four of the ten by hand, by the motion that plays and by his way: the head, the chest, the left hand and the left shoulder. Its two
   helpers, `0x0014D7F4` and `0x0014D8A4`, never ran. `0x0053F7CC` and `0x0028D580` choose a motion. Ported, on his model (`link_motion.cpp`); the state machine still asks its host for both.
 - **H8** (ported): "What is shown of him". What is shown goes by the machine's +0x84, the item in use, and by flags. `0x002C34A4` and `0x00151148` to `0x001512B4` are the shadow's, shared by nearly every actor (189 callers).
-- **H9**: the resets, the arrival's state, `0x001DD48C` (hearts given and taken), and the invincible Link's blinking and sound (`0x0028FE68`), which the machine runs at every step.
+- **H9** (ported): the resets, the arrival's state, `0x001DD48C` (hearts given and taken), and the invincible Link's light and sound (`0x0028FE68`), which the machine runs at every step.
 - **H10**: `0x002D7168` alone is 4,084 bytes. Only what state 0x90, DemoNoMainGame, takes of it ran: it hides him. Its frame (`0x002D8484`, 7,968) is not in here: it runs with his own frame. `0x004EA104` and
   `0x00150A84`, a sound started at an actor, are shared by hundreds of callers.
 - **H11**: `0x00377308` counts to 150 while he has no hearts, then calls `0x001DC4C8`. So does kind 1, the states of taking a hit. It puts him
@@ -1557,7 +1587,7 @@ needs his place, way and speed, so H1 and H3; W13's line `0x004A8030` is needed 
 | K8 | 6,624 | 17 | 0 | an effect's emitters; reached once an effect starts, which none did | 00111AA0, 00111F1C, 00112394, 00112448, 001124C8, 00112D2C, 00112EA0, 00112F38, 00112F68, 00112F74, 0011300C, 0011307C, 001130F4, 001132C0, 001132CC, 00113A34, 00113F2C |
 | K15 | 4,356 | 23 | 520 | a sound starts and stops by its link; the same | 0010F9AC, 00110080, 001100CC, 00110118, 001101DC, 00110244, 00110318, 001108B0, 00110988, 00110AC0, 00110AEC, 00110EE8, 00110FA0, 001118B8, 0014F0F8, 0019A020, 0019A6DC, 001DF624, 001E02B4, 004A6DE0, 00527794, 00569834, 005881C8 |
 | W13 | 1,060 | 2 | 0 | the ray through the collision; for H9 and H11 | 004A8030, 004A97F8 |
-| W16 | 296 | 3 | 296 | the flat Link's files; the two helpers H2 and H3 need, and the heap H9 asks for | 001E1ECC, 002C11E8, 00584C14 |
+| W16 | 296 | 3 | 296 | the flat Link's files; the two helpers H2 and H3 need, and the heap H9 asks for (all three ported) | 001E1ECC, 002C11E8, 00584C14 |
 | the harness's side | 70 | 5 | 70 | the C++ runtime, taken as it is met | 001002F4, 0010032E, 0010051C, 00100542, 00300E40 |
 
 Not counted, as nothing under the three moments calls them, in a run or in the code:
@@ -1578,7 +1608,8 @@ without a name and none in two. What a recorded function runs on into counts as 
 - The game itself: in every run he was behind the title or the file select. That he is shown there, step 8's first half, was read only.
 - What each number of the player's data at +0x40C stands for, and which save field fills it.
 - What the seven events do beyond their names. Which place stage 0x2A of Hyrule's field is.
-- A kind of place whose door asks for anything but StageIn or DemoNoMainGame: read only.
+- A door that asks for anything but StageIn or DemoNoMainGame, in play: every one is compared with the original in the tests, none was seen in a run. Which places kind 4's 0x11, kind 2's 0xA and the two of `0x0052EE58` are.
+- What sets the machine's +0xB0, +0x164 and +0x168. In our own program the door still stops as StageIn begins: what that asks of the world is not joined yet.
 - Whether a real console ever fails one of the allocations the constructor is careful about.
 
 ### The functions
@@ -1911,7 +1942,7 @@ what it is given, and every byte of him and of his parts, over drawn sticks, gau
 
 - **Standing free**: all of the table but 1 and what is marked "-"; steps 1 to 5 and 7 of his step. 216 functions, ported ones included.
 - **Walking**: the same, and `0x00341458`, `0x0053FC7C`, and seven more that his state machine asks for (`0x002D5350`, `0x002D57FC`, `0x0053EE40`, `0x002900EC`, `0x0028D7A4`, `0x0028F1FC`, `0x004EB78C`).
-- **Falling**: the state changes to 7. The wall isn't looked for, and a line round him is (`0x0052E454`, H9).
+- **Falling**: the state changes to 7. The wall isn't looked for, and a line round him is (`0x0052E454`, ported with H9).
 - **Only near a wall** (read): the rest of `0x001EA96C` but its last part, which makes what is drawn. **Only at a corner** (read): the lines of `0x00341458`, `0x003405D8`.
 - **Only flat** (read): `0x003408B4`, `0x00341C30`, `0x001E44C4`, `0x002D3194`, `0x002D18BC`, `0x001E9098` (C13), the last part of `0x001EA96C`, and C14.
 - **Only with something to look at** (read): `0x004D891C`. **Only in a case**: letting go of what he carries, the empty gauge, the low hearts.

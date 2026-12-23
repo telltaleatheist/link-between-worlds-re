@@ -46,6 +46,9 @@ EVENT_SIZES = (0x108, 0xB0, 0x334, 0x10C, 0x84, 0x28C, 0x2F8)
 SLOTS = {0x630: 0x2C, 0x644: 0x30, 0x64C: 0x20, 0x650: 0x20, 0x654: 0x20, 0x658: 0x2C, 0x65C: 0x60, 0x664: 0x20, 0x670: 0x20, 0x674: 0x20,
          0x67C: 0x20, 0x678: 0x20, 0x684: 0x2C, 0x688: 0x2C}   # the others 0x1C
 SHADOW_SIZES = {0x006DBB28: 0xA8, 0x006E6310: 0xAC}
+# What an action has of its own, by its table: kind 0's, kind 14's
+ACTION_OWN = {0x006E3098: ((0x70, 0x72), (0x74, 0x75), (0x78, 0x8C)),
+              0x006E8964: ((0x70, 0x8D), (0x90, 0x98), (0xA0, 0xB5), (0xB8, 0xE3), (0xE4, 0xE5), (0xE8, 0xED), (0xEE, 0xF4), (0xF6, 0xF8))}
 BUDGET = 2_000_000_000
 
 
@@ -92,7 +95,7 @@ class LinkMadeOps:
         machine = u(at + 0x614)
         if machine:
             if u(machine + 0x48):
-                pieces.append((u(machine + 0x48), bytes(read(u(machine + 0x48), 0x1CC))))
+                pieces.append((u(machine + 0x48), self._action(bytes(read(u(machine + 0x48), 0x1CC)))))
             pieces += [(u(machine + 0x60 + 4 * i), bytes(read(u(machine + 0x60 + 4 * i), n))) for i, n in enumerate(EVENT_SIZES)
                        if u(machine + 0x60 + 4 * i)]
         for off in range(0x630, 0x694, 4):
@@ -100,6 +103,15 @@ class LinkMadeOps:
                 pieces.append((u(at + off), bytes(read(u(at + off), SLOTS.get(off, 0x1C)))))
         if u(at + 0x60C):
             self._shadow(u(at + 0x60C), pieces)
+
+    @staticmethod
+    def _action(b):
+        """His action's bytes, but for those nothing of ours stands for: the ones between its fields, which its room keeps from the
+        action before it, and what a kind that is not ported has of its own."""
+        out = bytearray(len(b))
+        for at, end in ((0, 6), (8, 0x64)) + ACTION_OWN.get(struct.unpack_from('<I', b)[0], ()):
+            out[at:end] = b[at:end]
+        return bytes(out)
 
     def _shadow(self, at, pieces):
         o = self.orig

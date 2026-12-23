@@ -17,6 +17,7 @@ ours. He is made whole first (link_made_read.py's 'lk make'). One op, 'lh' and a
   place k j        his thing j in the place of the thing k too
   ready            0x001DC9C8, and all there is of him after
   step             0x001DC9C8, and what is shown after
+  look             what 'ready' says, with nothing called
   seen             all hidden as 0x001DC9C8 does, then 0x001DD530
   each [x a b]*    'seen' with each x from a to b
   second v         0x001DC928
@@ -31,7 +32,7 @@ ours. He is made whole first (link_made_read.py's 'lk make'). One op, 'lh' and a
   joints           the getters of the places of six of his joints
 
 Each of the calls answers with what was asked in order: each instance of his things shown or hidden, or its joints placed; the places of
-his joints asked for; his animators stepped; what his action does. With each goes what his models, his painting and his shadow were then."""
+his joints asked for; his animators stepped. With each goes what his models, his painting and his shadow were then."""
 import struct
 
 import arm_original
@@ -43,7 +44,7 @@ AT = arm_original.HEAP + 0x3B4000   # past link_made_read.py's
 HOLDER, FILTER, NORMAL, OUT = AT, AT + 0x80, AT + 0x200, AT + 0x240
 READY, SHOW, SECOND, FADE, SLOPE, MESH, SHADOW, IS_SHOWN, UNDER = (0x001DC9C8, 0x001DD530, 0x001DC928, 0x00270878, 0x0055B350, 0x004CEA18,
                                                                  0x00151148, 0x00521380, 0x0028F968)
-SET_SHOWN, PLACE, STEP, WRITE, POSE, MODEL_SHOWN, PAINTING_SHOWN, SLOT_SHOWN = (0x004CF478, 0x004CEAF0, 0x00169A80, 0x00168E9C, 0x003647C4,
+SET_SHOWN, PLACE, STEP, WRITE, MODEL_SHOWN, PAINTING_SHOWN, SLOT_SHOWN = (0x004CF478, 0x004CEAF0, 0x00169A80, 0x00168E9C,
                                                                               0x0028C02C, 0x002D16D0, 0x002D4188)
 JOINTS = (0x0053ECF8, 0x0053ECB4, 0x0053ED3C, 0x0053ED74, 0x0053ED14, 0x0053ED58)
 ASKED = {'kind': 0x0053F5E0, 'blinks': 0x0053F418, 'boomerang': 0x0053F768, 'flippers': 0x0053F9C8, 'bell': 0x00540230}
@@ -73,7 +74,7 @@ class LinkShownOps:
     def __init__(self, orig):
         self.orig, self.log = orig, None
         from unicorn import UC_HOOK_CODE
-        for at in (SET_SHOWN, PLACE, STEP, WRITE, POSE) + JOINTS:
+        for at in (SET_SHOWN, PLACE, STEP, WRITE) + JOINTS:
             orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, self._reached, None, at, at))
 
     # --- the calls in order ---
@@ -91,9 +92,6 @@ class LinkShownOps:
         elif pc in (STEP, WRITE):
             if r0 in self.animators:
                 self.log.append('%s%x' % ('n' if pc == STEP else 'w', r0))
-        elif pc == POSE:
-            self.log.append('a%s' % self._now())
-            uc.reg_write(o.A.UC_ARM_REG_PC, uc.reg_read(o.A.UC_ARM_REG_LR))
         else:
             self.log.append('j%x' % pc)
 
@@ -168,7 +166,8 @@ class LinkShownOps:
         self.sets.discard(0)
         self.log = []
         try:
-            o.course._in_heap(lambda: o.call(at, list(args), budget=BUDGET))
+            if at:
+                o.course._in_heap(lambda: o.call(at, list(args), budget=BUDGET))
         finally:
             log, self.log = self.log, None
         return ' '.join(log)
@@ -277,8 +276,8 @@ class LinkShownOps:
                 at = things[w[0]]
             put(at, 0)
             return nothing
-        if verb in ('ready', 'step'):
-            log = self._run(READY, self.him)
+        if verb in ('ready', 'step', 'look'):
+            log = self._run(verb != 'look' and READY, self.him)
             answer = log + ';' + self._seen()
             o.links.log = []   # what his motions play: test_link_motion.py compares it
             if verb == 'step':

@@ -73,7 +73,7 @@ public:
     Object70C8E0*object70C8E0() override { notJoined(0x0070C8E0); }
     Object708998*object708998() override { notJoined(0x00708998); }
     int32_t call52E8A0(Player*) override { notJoined(0x0052E8A0); }
-    int32_t call52EE58(Player*) override { notPorted(0x0052EE58); }
+    int32_t call52EE58(Player*) override { return Player::inRsPlace(); }
     int32_t call584A38(Object70B728*, void*) override { notJoined(0x00584A38); }
     int32_t call552FC0(PlayerPart604*) override { notJoined(0x00552FC0); }
     int32_t call5530A4(PlayerPart604*) override { notPorted(0x005530A4); }
@@ -85,9 +85,9 @@ public:
     uint32_t call68C690(const float*) override { notJoined(0x0068C690); }
     int32_t call53F2D4(StateMachine*, const float*, const float*, uint32_t) override { notPorted(0x0053F2D4); }
     int32_t call52E7D8(Player*, int32_t) override { notPorted(0x0052E7D8); }
-    int32_t call1DD48C(Player*, int32_t, int32_t) override { notPorted(0x001DD48C); }
+    int32_t call1DD48C(Player* player, int32_t quarters, int32_t) override { return player->giveHearts(quarters); }
     void call1E8A70(Object708998Part18*) override { notPorted(0x001E8A70); }
-    void call28FE68(void*) override { notPorted(0x0028FE68); }
+    void call28FE68(void*) override { notJoined(0x0028FE68); }
     void call377308(void*, uint32_t) override { notPorted(0x00377308); }
     bool isActorType7261E8(void*) override { notJoined(0x007261E8); }
     bool isActorType725EF8(void*) override { notJoined(0x00725EF8); }
@@ -118,7 +118,7 @@ public:
     int32_t call587F74(void*, const sead::SafeString&, int32_t) override { notJoined(0x00587F74); }
     Object7142C8*object7142C8() override { notJoined(0x007142C8); }
     void call519D38(void*) override { notPorted(0x00519D38); }
-    void call4E9BEC(void*, const sead::SafeString&, int32_t) override { notPorted(0x004E9BEC); }
+    void call4E9BEC(void*, const sead::SafeString&, int32_t) override { notJoined(0x004E9BEC); }
     void call2DF0B0(void*, const sead::SafeString&, int32_t) override { notJoined(0x002DF0B0); }
     void call4EB418(void*, int32_t, int32_t) override { notPorted(0x004EB418); }
     void call4EB5E8(void*) override { notPorted(0x004EB5E8); }

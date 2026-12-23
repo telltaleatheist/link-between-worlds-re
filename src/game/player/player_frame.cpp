@@ -28,16 +28,6 @@ namespace albw {
 
 using sound::SoundSystem;
 
-// 0x0028C920
-void LinkModel::lookAt(bool on, const float at[3], float pull, float keep) {
-    mCA = on;
-    std::memcpy(mD0, at, sizeof mD0);
-    m11C[0] = pull;
-    m11C[1] = keep;
-    if (on)
-        mCB = 1;
-}
-
 namespace player {
 
 namespace {
@@ -168,7 +158,7 @@ bool Player::wallAhead(int32_t anyway) {
         const PlayerPart604& moves = there(m604, 0x0052E67C);
         if (!(moves.ground.flags & 9) && moves.m168 == 0 && albw_fcmp_lo(m3DC[1], 0.0f))
             return false;
-        if (gPlayerParts.blocked(*this, m3D0, 1.0f, 1))
+        if (gPlayerParts.nothingUnder(*this, m3D0, 1.0f, 1))
             return false;
     }
     const PlayerPart604& moves = there(m604, 0x0052E6CC);
@@ -189,7 +179,7 @@ bool Player::wallAhead(int32_t anyway) {
     float at[3];
     vec3_scale(at, out, 0.1f);
     vec3_add(at, at, found.m3B40);
-    return !gPlayerParts.blocked(*this, at, radius, 1);
+    return !gPlayerParts.nothingUnder(*this, at, radius, 1);
 }
 
 // 0x001DCE44

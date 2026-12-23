@@ -80,8 +80,6 @@ public:
     // that leads over to it plays.
     int32_t standing(const player::StateMachine& machine) const;
     void face(uint32_t version);        // 0x0028C8EC
-    // 0x0028C920: he looks at `at`, or no longer does: +0xCA, +0xD0 and +0x11C.
-    void lookAt(bool on, const float at[3], float pull, float keep);
     void show();                        // 0x0028C76C: all of him seen at once
     void glow(bool on);                 // 0x0028C4F8: the light of being invincible, on or off
     void stepGlow();                    // 0x0028C5D0: a step of it
@@ -96,6 +94,9 @@ public:
     void wearBracelet(bool shown, bool awake);    // 0x004CE9C4
     void wearGloves(int32_t level);               // 0x0028C40C
     void wearBoots(int32_t level);                // 0x00169A40
+    void place(const float matrix[12], const float scale[3]);   // 0x0028BFC0
+    // 0x0028C920: what his head is turned toward, how hard and how much of its speed it keeps; not `on`, and it goes back.
+    void lookAt(bool on, const float at[3], float pull, float keep);
     void placeJoints();                           // 0x0028C010: his joints placed, and his motions no longer held
     void setShown(int32_t shown);                 // 0x0028C02C: both models, the second only when +0xC9 lets it
     void showSecond(int32_t shown);               // 0x0028C318: +0xC9, and the second model

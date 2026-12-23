@@ -639,6 +639,8 @@ struct Object00711010 {
     // 0x005182D0, as his world is made ready: Link made (Object00706E20::spawnActor) where nothing is, and kept. FIX (A): with
     // no object it is used through null.
     static void makeLink(Object00711010* self);
+    // 0x001DB8D8, as a stage is made: he is put at `place`, turned by `way`. FIX (A): the same.
+    static void putLink(Object00711010* self, const float place[3], uint32_t way);
     // 0x00518488, as his world ends: he stands still (Player::stand). FIX (A): the same.
     static void leaveLink(Object00711010* self);
 

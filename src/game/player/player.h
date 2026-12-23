@@ -25,6 +25,8 @@ class ModelInstance2;
 struct FollowingView;
 }
 
+struct LineQuery;
+
 namespace player {
 
 class EffectSlot;
@@ -52,6 +54,8 @@ struct PlayerItems {
     // 0x00255070, when a kind of place is dropped: two of its bytes kept by the kind and cleared, and what it has at +0x04 to
     // +0x1C let go of when there is something (+0x20).
     void dropKind();
+
+    int32_t levelOf(int8_t item) const;   // 0x00537B18
 
     Player* m00 = nullptr;      // +0x00: whose it is
     uint32_t m04[5] = {};       // +0x04
@@ -111,6 +115,7 @@ struct PlayerContacts {
     PlayerContacts() { m3BB4.ptrs = m3BC0; m3BB4.ptrNumMax = 0x80; }   // 0x001FE6C8
     PlayerContacts(const PlayerContacts&) = delete;
     PlayerContacts& operator=(const PlayerContacts&) = delete;
+    void forget();   // 0x001FE4C0: nothing of what he touched last
 
     sead::OffsetList lists08[2];                     // +0x08: their nodes are at +0x70 and +0x78 of what they hold
     float m30[3] = {};                               // +0x30: the place 0x001E97D8 turns about
@@ -127,6 +132,7 @@ struct PlayerContacts {
     float m3B58[3] = {};                             // +0x3B58
     float m3B64[3] = {};                             // +0x3B64: a way the action button reads
     uint32_t m3BA4 = 0;                              // +0x3BA4
+    uint32_t m3BA8 = 0;                              // +0x3BA8: before he comes in at a door what the heap had (FIX (A))
     uint16_t m3BAC = 0x1F;                           // +0x3BAC
     uint8_t m3BAE = 0;                               // +0x3BAE: how the last search for a wall went: 1, one was found; before the first what the heap had (FIX (A))
     sead::PtrArrayImpl m3BB4 = {0, 0, nullptr};      // +0x3BB4
@@ -321,6 +327,7 @@ struct ButtonSlot {
     void setUp(Player* owner, int8_t i);
     // 0x002D4460: the item asked for (+0x06) put here, when it is one this button may have and none of the others has it.
     void take();
+    void check();   // 0x002D4434: an item he no longer has let go of
 
     Player* player = nullptr;   // +0x00
     int8_t number = -1;         // +0x04
@@ -388,6 +395,15 @@ public:
     // 0x0052E620: whether there is a wall he may go into; with `anyway` his standing and the room before the wall aren't asked about.
     bool wallAhead(int32_t anyway);
 
+    // Coming in at a door (player_door.cpp; docs/link.md, "Put at his door").
+    // 0x001DB8E0: he stands at `place`, turned by `way`, everything of his set back, in the state his way in asks for.
+    void putAtDoor(const float place[3], uint32_t way);
+    void addHearts(int32_t quarters);    // 0x00149BD4: +0x598, never below 0 nor above what he can have
+    bool giveHearts(int32_t quarters);   // 0x001DD48C: the same, or taken; not with none left, nor while +0x6C1 is set
+    static bool inRsPlace();             // 0x0052EE58: in one of the two places of the states named RS
+    // 0x0052E454: whether a line from just above `at` to `reach` below it meets nothing; `more`: of more kinds of thing (0x5BF, not 7).
+    bool nothingUnder(const float at[3], float reach, bool more) const;
+
     // What is shown of him (link_shown.cpp; docs/link.md, "What is shown of him").
     // 0x001DC9C8, at every step and as he is put at his door: what he wears, his pose and his things' own steps, then what is drawn.
     void ready(EffectSlotHost& host = gameSlotHost());
@@ -442,7 +458,8 @@ private:
     void runEffect();   // 0x001DCF58: "Run" started once he is on the ground, let go of when he isn't
 };
 
-// What Link's making, his frame and his taking out call that is not ported, or calls what is not (gameHost): what is not ported stops
+class StateMachineHost;
+// What Link's making, his frame, his coming in and his taking out call that is not ported, or calls what is not (gameHost): what is not ported stops
 // at its address. The tests put their own answers in their place.
 struct PlayerParts {
     void (*stepMachine)(StateMachine& machine, HitReceiver* hits, uint32_t busy);   // 0x002927A0: a frame of his machine
@@ -453,11 +470,12 @@ struct PlayerParts {
     void (*show)(Player& player);                                                   // 0x001DC9C8
     // 0x004D891C: `to` turned back toward `way` until it is no further from it than a way may be
     void (*holdWay)(float out[3], const float way[3], const float to[3], float a, float b, int32_t c);
-    bool (*blocked)(Player& player, const float place[3], float radius, int32_t one);   // 0x0052E454: something is in the way there
+    bool (*nothingUnder)(Player& player, const float place[3], float reach, int32_t more);   // 0x0052E454
+    int32_t (*line)(const LineQuery& query, int32_t layers);   // 0x004A8030 on the collision: 1 when the line meets something
+    StateMachineHost* host = nullptr;   // the tests' own for his machine, in place of gameHost's
 };
 extern PlayerParts gPlayerParts;
 
-class StateMachineHost;
 // What the game gives Link's state machine and his effect slots for what they call.
 StateMachineHost& gameHost();
 

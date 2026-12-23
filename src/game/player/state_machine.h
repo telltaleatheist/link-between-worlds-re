@@ -544,6 +544,17 @@ public:
     void poseAction();                // 0x0028FE4C: what his action does to his pose before it is drawn (its slot +0x1C)
     void shadowPlace(EffectSlotHost& host, float out[3]) const;   // 0x0028F968: under his middle and his feet, by +0xB4
 
+    // As he comes in at a door (player_door.cpp; docs/link.md, "Put at his door").
+    void arrive();   // 0x0028F370: what the last place left is set back, and he goes to the state his way in asks for
+    // The state asked for there: by the one he was in, then by the place. 0x0028F4A4 to 0x0028F684, inlined.
+    uint32_t arrival(const Room& room);
+    // 0x0053F758: where the camera is to look, by his action (its slot +0x24), and how it chose. FIX (A): with no action the original
+    // goes through null.
+    uint8_t lookedAt(float out[3]);
+    // 0x0028FE68, at every step: how far he is tipped into shallow water, the light and sound of being invincible, and what his shadow
+    // goes by.
+    void stepShine();
+
     // The action now (the original's +0x48).
     StateAction& action();
     // The kinds' table (0x006A33C8): builds kind `kind`'s action in place of the one there.

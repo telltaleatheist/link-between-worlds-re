@@ -81,7 +81,7 @@ void answers() {
         note("4d891c," + three(way) + "," + three(to) + "," + hex(albw_f32_bits(a)) + "," + hex(albw_f32_bits(b)) + "," + hex(uint32_t(c)));
         put(out, gWay, 0);
     };
-    gPlayerParts.blocked = [](Player& player, const float place[3], float radius, int32_t one) {
+    gPlayerParts.nothingUnder = [](Player& player, const float place[3], float radius, int32_t one) {
         note("52e454," + hex(a3(&player)) + "," + three(place) + "," + hex(albw_f32_bits(radius)) + "," + hex(uint32_t(one)));
         const bool is = gWalls.at(0) != 0;
         if (gWalls.size() > 1)

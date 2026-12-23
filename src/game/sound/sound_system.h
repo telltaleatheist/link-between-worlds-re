@@ -21,6 +21,7 @@ namespace player {
 class Player;
 }
 namespace sound {
+class Part10A464;
 
 // 0x84 bytes (its disposer's vtable 0x006F80D8).
 class SoundSystem {
@@ -47,6 +48,8 @@ public:
     // 0x0014A0E8, which runs on into 0x0014A0F4: Link given as he is made, and nothing as he is taken out; the 3D engine's part
     // (+0x34) too. FIX (A): with no sound system or no such part it is used through null.
     static void setPlayer(SoundSystem* self, player::Player* player);
+    // 0x004E9BEC, which runs on into 0x001507D8: a sound started at Link, while he is there. FIX (A): as above.
+    static void startOnPlayer(SoundSystem* self, const sead::SafeString& name, Part10A464* record);
     // 0x00540504 (running on into 0x0054050C): the second machine's anyHeld.
     bool musicHeld();
     // 0x004EC178: whether +0x7D, the mark that the dark field's music waits, still holds: cleared once the room is no

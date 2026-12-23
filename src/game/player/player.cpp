@@ -103,11 +103,12 @@ PlayerParts gPlayerParts = {
     [](StateMachine& machine, HitReceiver* hits, uint32_t busy) { machine.update(hits, busy); },
     [](StateMachine& machine) { machine.updateCE(); },
     [](StateMachine& machine) -> int32_t { return machine.stateKind(); },
-    [](StateMachine&, float*) -> uint8_t { notPorted(0x0053F758); },
+    [](StateMachine& machine, float* place) -> uint8_t { return machine.lookedAt(place); },
     [](PlayerPart604&, bool, bool) { notPorted(0x00342C24); },
     [](Player& player) { player.ready(); },
     [](float*, const float*, const float*, float, float, int32_t) { notPorted(0x004D891C); },
-    [](Player&, const float*, float, int32_t) -> bool { notPorted(0x0052E454); },
+    [](Player& player, const float* place, float reach, int32_t more) -> bool { return player.nothingUnder(place, reach, more != 0); },
+    [](const LineQuery&, int32_t) -> int32_t { notPorted(0x004A8030); },
 };
 
 // --- his small parts ---

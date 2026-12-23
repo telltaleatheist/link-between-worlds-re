@@ -95,6 +95,7 @@
 #include "link_move_ops.h"
 #include "link_shown_ops.h"
 #include "link_frame_ops.h"
+#include "link_door_ops.h"
 #include "link_made_ops.h"
 #include "link_models_ops.h"
 #include "world_ops.h"
@@ -1898,6 +1899,8 @@ int main() {
             // how he stands and moves (tests/objects/link_move_read.py)
         } else if (objtest::linkShownOp(text, answer, blocks, heaps)) {
             // what of him is shown (tests/objects/link_shown_read.py)
+        } else if (objtest::linkDoorOp(text, answer, blocks, heaps)) {
+            // how he comes in at a door (tests/objects/link_door_read.py)
         } else if (objtest::collisionOp(text, answer, blocks, heaps)) {
             // the collision's start and its files (tests/objects/collision_read.py)
         } else if (objtest::linkModelsOp(text, answer, blocks, heaps)) {

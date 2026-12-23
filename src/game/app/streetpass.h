@@ -170,10 +170,20 @@ public:
     static StreetPassMgr* current();
 };
 
+// Fifty marks, a bit each (what they are is not traced: the player's 50 medals are as many).
+struct StreetPassMarks {
+    uint32_t m24[2];   // +0x24
+};
+
 // What a message reads at +0x5B0 of the manager in play. Its class is not traced.
 struct StreetPassPlay5B0 {
     uint8_t m00[0x10];
     uint32_t m10;        // +0x10
+    uint8_t m14[0x20];
+    uint32_t m34;        // +0x34: how many quarters of a heart Link lost in it
+    StreetPassMarks* m7C;   // +0x7C
+
+    void mark(uint32_t number);   // 0x002E2074
 };
 
 // The manager in play (0x004C78E4; StreetPassMgr::sPlay is only ever one of these), as far as a message's words read it
@@ -182,7 +192,9 @@ class StreetPassPlay : public StreetPassMgr {
 public:
     const DefaultShadowLink* link = nullptr;   // +0x51C: the Shadow Link the words speak of; none
     uint32_t m56C[2] = {};                     // +0x56C: a bit each; their count is what a tag puts in, 50 at the most
-    const StreetPassPlay5B0* m5B0 = nullptr;   // +0x5B0
+    StreetPassPlay5B0* m5B0 = nullptr;         // +0x5B0
+    // 0x004C69DC: hearts Link lost, in quarters, are counted and marked. FIX (A): with no object the original reads through null.
+    static void heartsLost(StreetPassPlay* self, uint16_t quarters);
 };
 
 // The object itself, the file select's manager: the list (vtable 0x006CE25C, 0x0019CE50, then the class's own 0x006DAF94), the
