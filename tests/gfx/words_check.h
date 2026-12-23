@@ -26,6 +26,7 @@ namespace albw_tests {
 struct Registers {
     static constexpr uint32_t kCount = 0x300;
     uint32_t reg[kCount] = {}, known[kCount] = {};
+    bool byIndex = false;   // how the last draw was started
     // Written through one register, their number first (0x232; 0x290 and 0x2C0): a vertex's constants and the shaders' rows, by Stage. A row
     // comes as 24-bit floats or as 32-bit ones.
     struct Four { bool known = false, wide = false; uint32_t v[4] = {}; } constant[16], row[2][96];
@@ -98,7 +99,7 @@ private:
         const uint32_t* const reg = now_->reg;
         if (d.count != reg[0x228])
             say("told %u vertices, the words have %u", d.count, reg[0x228]);
-        const D::Index index = !drawnByIndex_ ? D::InOrder : reg[0x227] >> 31 ? D::Halves : D::Bytes;
+        const D::Index index = !now_->byIndex ? D::InOrder : reg[0x227] >> 31 ? D::Halves : D::Bytes;
         if (d.index != index)
             say("told indices of kind %d, the words have %d", int(d.index), int(index));
         else if (index != D::InOrder && d.indices != base() + (reg[0x227] & 0x0FFFFFFF))
@@ -343,7 +344,7 @@ private:
         to.reg[reg] = (to.reg[reg] & ~mask) | (value & mask);
         to.known[reg] |= mask;
         if (reg == 0x22E || reg == 0x22F) {
-            drawnByIndex_ = reg == 0x22F;
+            to.byIndex = reg == 0x22F;
             draws_.push_back(to);
         }
         const bool geometry = reg < 0x2C0;
@@ -444,7 +445,6 @@ private:
     std::vector<Registers> draws_;   // at each draw
     std::map<std::tuple<uint32_t, int, int>, std::vector<uint32_t>> shaders_;   // told so far (program, vertex, geometry), and what follows from each
     const Registers* now_ = &registers_;
-    bool drawnByIndex_ = false;
     std::vector<uint32_t> gathered_;   // of the row being written, whose number is next_
     uint32_t next_ = 0;
     bool wide_ = false;

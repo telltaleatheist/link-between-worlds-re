@@ -9,6 +9,8 @@ cbuffer Rows : register(b0, space1) {
 float4 row(int n) { return rows[n].wzyx; }
 bool layout_switch(int n) { return (vertex_switches.x >> n & 1) != 0; }
 #include "layout_vertex.hlsli"
+float4 shape_row(int n) { return rows[n]; }
+#include "shape_vertex.hlsli"
 
 struct Between {
     float4 color : TEXCOORD0;
@@ -18,6 +20,8 @@ struct Between {
     float4 position : SV_Position;
 };
 
+float4 depth_ruled(float4 p) { return float4(p.x, p.y, p.z * depth_rule.x + p.w * depth_rule.y, p.w); }
+
 Between layout_place(float4 v : TEXCOORD0) {
     LayoutPlace p = layout_vertex(v);
     Between o;
@@ -25,7 +29,18 @@ Between layout_place(float4 v : TEXCOORD0) {
     o.uv0 = p.uv[0];
     o.uv1 = p.uv[1];
     o.uv2 = p.uv[2];
-    o.position = float4(p.position.x, p.position.y, p.position.z * depth_rule.x + p.position.w * depth_rule.y, p.position.w);
+    o.position = depth_ruled(p.position);
+    return o;
+}
+
+Between shape_place(float4 at : TEXCOORD0, float4 uv : TEXCOORD1, float4 share : TEXCOORD2) {
+    ShapePlace p = shape_vertex(at, uv, share);
+    Between o;
+    o.color = p.color;
+    o.uv0 = p.uv;
+    o.uv1 = float2(0, 0);   // the game's shader gives one
+    o.uv2 = float2(0, 0);
+    o.position = depth_ruled(p.position);
     return o;
 }
 

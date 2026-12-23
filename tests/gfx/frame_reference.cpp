@@ -12,6 +12,7 @@ using namespace albw_gfx;
 using namespace albw_gfx::record;
 
 static constexpr uint32_t kFar = 0xFFFFFF;
+static constexpr int kArrays = 12;   // inputs that can come from one
 
 ReferencePicture& FrameReference::make(uint32_t address, int width, int height) {
     ReferencePicture& p = pictures_[address];
@@ -171,7 +172,8 @@ void FrameReference::add(const Drawn& drawn) {
     };
     const auto told = [&](int part) { return bool(s.known[size_t(part)]); };
     if (!need(code && s.shader.vertex < code->entries.size() && s.shader.geometry < 0, ("shader " + recorder_->program_name(s.shader.program)).c_str()) ||
-        !need(s.shape == Shape::Triangles && s.input[0].from == Input::Array && s.input[0].type == Input::Float, "vertices like these") ||
+        !need((s.shape == Shape::Triangles || s.shape == Shape::ForGeometry) && std::all_of(s.input, s.input + kArrays, [](const Input& in) { return in.from != Input::Array || in.type == Input::Float; }) &&
+                  s.input[0].from == Input::Array, "vertices like these") ||
         !need(s.depth_buffer.address && s.depth_buffer.bits == 24 && s.depth_buffer.stencil, "a draw without 24 bits of depth and a stencil") ||
         !need(s.mixing == Mixing::Blend || s.logic == LogicOp::Copy || s.logic == LogicOp::Keep, "a color combined bit by bit") ||
         !need(s.scissor.mode == ScissorMode::Off || s.scissor.mode == ScissorMode::Inside, "a rectangle not drawn in") ||
@@ -190,21 +192,31 @@ void FrameReference::add(const Drawn& drawn) {
             uniforms.set_float(i, s.rows[0][i].v);
     for (int i = 0; i < 16; ++i)
         uniforms.b[i] = s.switches[0] >> i & 1;
-    uint32_t indexBytes = 0, vertexBytes = 0;
+    uint32_t indexBytes = 0, vertexBytes[kArrays] = {};
     const uint8_t* const index = drawn.draw.index == Draw::InOrder ? nullptr : recorder_->bytes(drawn.draw.indices, &indexBytes);
-    const uint8_t* const vertex = recorder_->bytes(s.input[0].address, &vertexBytes);
-    if (!need(vertex && (drawn.draw.index == Draw::InOrder || index), "the vertices' bytes"))
+    const uint8_t* vertex[kArrays] = {};
+    bool all = true;
+    for (int i = 0; i < kArrays; ++i)
+        if (s.input[i].from == Input::Array)
+            all = (vertex[i] = recorder_->bytes(s.input[i].address, &vertexBytes[i])) && all;
+    if (!need(all && (drawn.draw.index == Draw::InOrder || index), "the vertices' bytes"))
         return;
     std::vector<cpu::ClipVertex> corners;
     for (uint32_t n = 0; n < drawn.draw.count; ++n) {
         const uint32_t which = (!index ? n : drawn.draw.index == Draw::Halves ? uint32_t(index[2 * n] | index[2 * n + 1] << 8) : index[n]) + s.first_vertex.number;
         shader::Vec4 in[shader::kInputs], out[shader::kOutputs];
-        in[0].v[3] = 1;
-        if (!need((uint64_t(which) + 1) * s.input[0].stride <= vertexBytes, "the vertices' bytes"))
-            return;
-        for (uint32_t k = 0; k < s.input[0].count; ++k) {
-            std::memcpy(&in[0].v[k], vertex + which * s.input[0].stride + 4 * k, 4);
-            in[0].v[k] = shader::f24_round(in[0].v[k]);
+        for (int i = 0; i < kArrays; ++i) {
+            in[i].v[3] = 1;
+            if (s.input[i].from == Input::Same)
+                std::copy(s.input_value[i].v, s.input_value[i].v + 4, in[i].v);
+            if (!vertex[i])
+                continue;
+            if (!need(uint64_t(which) * s.input[i].stride + 4 * s.input[i].count <= vertexBytes[i], "the vertices' bytes"))
+                return;
+            for (uint32_t k = 0; k < s.input[i].count; ++k) {
+                std::memcpy(&in[i].v[k], vertex[i] + which * s.input[i].stride + 4 * k, 4);
+                in[i].v[k] = shader::f24_round(in[i].v[k]);
+            }
         }
         if (!need(shader::run(*code, entry, uniforms, in, out) == shader::Status::Ok, "a shader that ends"))
             return;

@@ -58,8 +58,8 @@ def build():
     return path
 
 
-def windows(gpu):
-    """What picture_ops.cpp says of each window."""
+def said(gpu, cases):
+    """What picture_ops.cpp says of each case's drawings: its name, its ops, and how many of the last ones draw."""
     startup_run.LITS[0] = startup_run.literals_line(arm_original.code_bin_path().read_bytes())
     exe = build()
     env = {'SDL_AUDIO_DRIVER': 'dummy', 'ALBW_GPU_TESTS': '1' if gpu else '0'}
@@ -70,12 +70,10 @@ def windows(gpu):
         os.environ.update(env)
         if gpu:
             os.environ.pop('SDL_VIDEO_DRIVER', None)   # SDL's dummy one has no graphics card
-        for name, (makes, letters) in WINDOWS.items():
-            ops = ['main'] + UI + makes + ['rgx 1', 'mpause 0', 'fdblock 0', 'fdlayer 6', 'fdfresh', 'fdclean', fd.view(fd.TOP), 'rzplace 0',
-                                           'fdpicture %s %s' % (name, ' '.join('%x' % ord(ch) for ch in WORDS))]
+        for name, ops, draws in cases:
             r = startup_run.ours(exe, startup_run.header(NORMAL), ops, name)
             lines = r.stdout.splitlines()
-            yield name, letters, lines[-1] if r.returncode == 0 and len(lines) == len(ops) else '', r.stderr[-300:]
+            yield lines[-draws:] if r.returncode == 0 and len(lines) == len(ops) else [''] * draws, r.stderr[-300:]
     finally:
         for k, v in kept.items():
             if v is None:
@@ -84,9 +82,42 @@ def windows(gpu):
                 os.environ[k] = v
 
 
+def window(name, before=()):
+    """The ops that draw one of WINDOWS."""
+    return ['main'] + UI + WINDOWS[name][0] + [*before, 'rgx 1', 'mpause 0', 'fdblock 0', 'fdlayer 6', 'fdfresh', 'fdclean', fd.view(fd.TOP), 'rzplace 0',
+                                               'fdpicture %s %s' % (name, ' '.join('%x' % ord(ch) for ch in WORDS))]
+
+
+def windows(gpu):
+    for (name, (_, letters)), (lines, err) in zip(WINDOWS.items(), said(gpu, [(name, window(name), 1) for name in WINDOWS])):
+        yield name, letters, lines[0], err
+
+
+# Covers over a window: which of the set's faders, how far its fade is (a cover is opaque from halfway on), its color, and how strong that makes it.
+# The first's color is black, which it has of its own.
+FADES = {'quarter': (0xE, 0.25, (0, 0, 0), 0.5), 'almost': (0xE, 0.4375, (0, 0, 0), 0.875), 'color': (6, 0.3, (0.9, 0.5, 0.25), 0.6), 'all': (6, 0.5, (0.2, 0.4, 0.6), 1.0)}
+
+
+def fades(gpu):
+    ops = window('system', ['fset', 'primheap 80000', 'primsing 1', 'primprep 1 b'])
+    ops += ['fdfade %x c %s' % (FADES['color'][0], ' '.join('%x' % fd.bits(v) for v in (*FADES[n][2], 1.0))) if last else
+            'fdfaded %s %x %s' % (n, FADES[n][0], ' '.join('%x' % fd.bits(v) for v in (FADES[n][1], *FADES[n][2], FADES[n][3])))
+            for n in FADES for last in (1, 0)] + ['fdshapes shapes']
+    (lines, err), = said(gpu, [('fades', ops, 2 * len(FADES) + 1)])
+    for n, line in zip([*FADES, 'shapes'], lines[1::2] + lines[-1:]):
+        yield n, line, err
+
+
 def close(c, line, what, name):
     m = re.search(re.escape(what) + r' apart (\d+)/(\d+)/(\d+)/(\d+)', line)
     c.check(m and int(m[1]) <= MOST and int(m[3]) <= OVER2, '%s: %s: %s' % (name, what, m[0] if m else 'no comparison: ' + line[:300]))
+
+
+def varied(c, line, name):
+    others = [(int(p), int(far)) for p, far in re.findall(r'varied left out 0 pixels (\d+) apart \d+/\d+/\d+/(\d+)', line)]
+    c.check(len(others) == 20, '%s: %d of 20 varied pictures' % (name, len(others)))
+    c.check(all(p > 1000 for p, _ in others), '%s: a varied picture with next to nothing drawn: %s' % (name, others))
+    c.check(all(far <= 700 for _, far in others) and sum(far > 100 for _, far in others) <= 2, '%s: varied pictures apart: %s' % (name, others))
 
 
 def drawn(c, name, letters, line, err):
@@ -104,7 +135,33 @@ def picture_windows(c):
         close(c, line, 'the reference and the layout', name)
 
 
+@test('picture_fades', sources=SOURCES)
+def picture_fades(c):
+    """A window under the cover of a fade, some of the way, almost and all of it, drawn by the game's own shader, is the window with the cover's
+    color over each of its pixels. Shapes with a picture and with two colors are drawn too."""
+    for name, line, err in fades(False):
+        m = re.search(r'draws (\d+) pixels (\d+)', line)
+        c.check(m and int(m[2]) >= (80000 if name == 'shapes' else 96000) and 'the reference has no' not in line, '%s: the reference: %s %s' % (name, line[:300], err))
+        if name == 'shapes':   # there is nothing to compare these with but our renderer's
+            continue
+        m = re.search(r'the cover and the one before apart (\d+)/(\d+)/', line)
+        c.check(m and int(m[1]) <= 1, '%s: %s' % (name, m[0] if m else 'no comparison: ' + line[:300]))
+
+
 if os.environ.get('ALBW_GPU_TESTS') == '1':
+    @test('picture_gpu_fades', sources=SOURCES)
+    def picture_gpu_fades(c):
+        """Our renderer's picture of each of those is the reference's."""
+        for name, line, err in fades(True):
+            m = re.search(r'; ours draws (\d+) left out 0;', line)
+            c.check(m and int(m[1]) >= 10, '%s: ours: %s %s' % (name, line[:400], err))
+            if name == 'shapes':   # the ball's edge, where a sixteenth of a pixel tells
+                m = re.search(r'ours and the reference apart \d+/\d+/(\d+)/(\d+)', line)
+                c.check(m and int(m[1]) <= OVER2 and int(m[2]) <= 12, '%s: %s' % (name, m[0] if m else 'no comparison: ' + line[:300]))
+            else:
+                close(c, line, 'ours and the reference', name)
+            varied(c, line, name)
+
     @test('picture_gpu_windows', sources=SOURCES)
     def picture_gpu_windows(c):
         """Our renderer's picture is the reference's; and with every rule of every draw changed at random, 20 times, it still is but for the pixels
@@ -114,7 +171,4 @@ if os.environ.get('ALBW_GPU_TESTS') == '1':
             m = re.search(r'; ours draws (\d+) left out 0;', line)
             c.check(m and int(m[1]) >= 10, '%s: ours: %s %s' % (name, line[:400], err))
             close(c, line, 'ours and the reference', name)
-            others = [(int(p), int(far)) for p, far in re.findall(r'varied left out 0 pixels (\d+) apart \d+/\d+/\d+/(\d+)', line)]
-            c.check(len(others) == 20, '%s: %d of 20 varied pictures' % (name, len(others)))
-            c.check(all(p > 1000 for p, _ in others), '%s: a varied picture with next to nothing drawn: %s' % (name, others))
-            c.check(all(far <= 700 for _, far in others) and sum(far > 100 for _, far in others) <= 2, '%s: varied pictures apart: %s' % (name, others))
+            varied(c, line, name)

@@ -190,7 +190,7 @@ and text. So the first picture can be the first scene's messages.
 | 4 | The check in the tests: the words read back and compared with what the renderer was told (its core came with story 2; done) | 2 | 2 |
 | 5 | Models tell the renderer what they draw (30 functions, the files' lists) | 8 | 2, 4 |
 | 6 | Models on the screen: the four vertex shaders, the combiner and the lighting, compared with the CPU renderer's picture | 8 | 1, 5 |
-| 7 | Primitives, covers and captures | 3 | 1, 2 |
+| 7 | Primitives, covers and captures (made, but for the captured pictures: ALBW-390) | 3 | 1, 2 |
 | 8 | Particles | 3 | 6, ALBW-371 to 374 |
 | 9 | The Raspberry Pi 5: what its driver has, and how fast it draws | 2 | 3, 6 |
 

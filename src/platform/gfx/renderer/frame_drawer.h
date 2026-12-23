@@ -36,7 +36,7 @@ private:
     // The draws gathered so far, all of them in one screen, given to the renderer.
     void flush();
     bool texture(const record::State& s, int unit, ShaderDraw* to);
-    bool vertices(const record::State& s, const record::Draw& d);
+    bool vertices(const record::State& s, const record::Draw& d, int inputs);
     void note(const std::string& why) { ++report_.why[why]; }
     void leave(const std::string& why) {
         ++report_.left_out;

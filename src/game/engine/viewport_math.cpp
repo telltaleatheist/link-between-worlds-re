@@ -45,7 +45,8 @@ void viewport_commands(const uint8_t* rect, uint32_t out[10]) {
     out[7] = 0x000F0044;
     out[8] = x | (y << 16);
     out[9] = 0x000F0068;
-    albw_gfx::record::tell(albw_gfx::record::Viewport{float(int32_t(x)), float(int32_t(y)), float(w), float(h)});
+    // As the GPU gets them: a place left of the screen puts its sign over how high it is.
+    albw_gfx::record::tell(albw_gfx::record::Viewport{float(int16_t(out[8])), float(int16_t(out[8] >> 16)), float(w), float(h)});
 }
 
 }  // namespace albw

@@ -43,7 +43,8 @@ struct Clear {
 };
 
 // The vertex shaders of ours that draw what a game told (docs/renderer.md, "The game's shaders").
-enum class VertexShader : uint8_t { Layout };
+enum class VertexShader : uint8_t { Layout, Shape };
+constexpr int inputs_of(VertexShader s) { return s == VertexShader::Shape ? 3 : 1; }   // four numbers each, for every vertex
 
 // What a pixel goes through once its color is known, as SDL has it. Made with {}, so two that say the same are the same bytes.
 struct PixelRules {
@@ -70,7 +71,7 @@ struct PixelNumbers {
 
 // Some of the vertices drawn, and all it takes to draw them.
 struct ShaderDraw {
-    uint32_t first = 0, count = 0;
+    uint32_t first = 0, count = 0;   // counted in vertices of its own shader's size
     VertexShader shader = VertexShader::Layout;
     PixelRules rules = {};
     SDL_GPUViewport viewport = {0, 0, 0, 0, 0, 1};
@@ -122,7 +123,7 @@ public:
     // Triangles, three vertices each, through `matrix` (its rows one after another), with `texture` times their color when there is one.
     bool draw(Screen screen, const std::vector<Vertex>& triangles, const float matrix[16], Texture texture = -1, Filter filter = Filter::Nearest,
               Blend blend = Blend::None, Depth depth = Depth::None);
-    // `draws` one after another through our shaders, on vertices of four numbers. `depths` as large as the screen, or none.
+    // `draws` one after another through our shaders, each on vertices of as many numbers as its own takes. `depths` as large as the screen, or none.
     bool draw(Screen screen, Depths depths, const std::vector<float>& vertices, const std::vector<ShaderDraw>& draws);
     // Colors only, stretched to fit; `flip` turns them upside down. The two screens differ.
     bool copy(Screen from, const Rect& source, Screen to, const Rect& target, bool flip, Filter filter);
@@ -180,7 +181,7 @@ private:
     SDL_Window* window_ = nullptr;
     SDL_GPUCommandBuffer* commands_ = nullptr;
     SDL_GPUTextureFormat depth_format_ = SDL_GPU_TEXTUREFORMAT_INVALID;
-    SDL_GPUShader *vertex_ = nullptr, *color_ = nullptr, *textured_ = nullptr, *layout_ = nullptr, *combined_ = nullptr;
+    SDL_GPUShader *vertex_ = nullptr, *color_ = nullptr, *textured_ = nullptr, *layout_ = nullptr, *shape_ = nullptr, *combined_ = nullptr;
     SDL_GPUSampler* samplers_[2] = {nullptr, nullptr};   // by Filter
     SDL_GPUBuffer* vertices_ = nullptr;
     SDL_GPUTransferBuffer* vertices_up_ = nullptr;

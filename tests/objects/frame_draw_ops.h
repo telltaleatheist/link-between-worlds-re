@@ -177,6 +177,12 @@ std::string keep(const std::vector<uint32_t>& v, const albw::AppFramework& fw, c
     return kept(g, fw, screens);
 }
 
+// The check of the shapes drawn one op at a time, from "fdbegin" to "fdend".
+inline std::unique_ptr<ToldCheck>& shapesTold() {
+    static std::unique_ptr<ToldCheck> check;
+    return check;
+}
+
 // A drawing of the interface's: the block, the renderer's and display state's, the eyes made for it and what its drawer
 // is left with.
 template <class Screens>
@@ -506,6 +512,7 @@ bool opening(const std::string& kind, const std::vector<uint32_t>& v, albw::AppF
         nn::gr::Vertex& m = (v.at(0) < 7 ? r->impl->meshes[v[0]] : r->impl->moreMeshes[v[0] - 7]).vertex;
         m.m000 = 0;
         m.consts[v.at(1)].set = 1;
+        shapesTold().reset();   // the record looks a list up when the frame ends, and this one is made again after draws that had it as it was
     } else if (kind == "fdview") {
         view.min[0] = f(0);
         view.min[1] = f(1);
@@ -545,6 +552,90 @@ bool opening(const std::string& kind, const std::vector<uint32_t>& v, albw::AppF
     return true;
 }
 
+inline void topScreen(albw::display::Viewport& v) {
+    v.min[0] = v.min[1] = 0.0f;
+    v.max[0] = 400.0f;
+    v.max[1] = 240.0f;
+    v.posture = 1;
+}
+
+// A frame of what `draw` draws on the top screen, `plain` when it is the window alone, given to who draws it (picture_ops.cpp).
+template <class F>
+void shown(albw::AppFramework& fw, const std::string& what, const float* cover, F draw, std::string& out, bool plain = true) {
+    recorder().close();
+    recorder().end_frame();
+    fw.clearLayer(6);
+    draw();
+    fw.copyTop();
+    recorder().close();
+    const albw_gfx::record::Frame frame = recorder().end_frame();
+    const auto* const copied = frame.events.empty() ? nullptr : std::get_if<albw_gfx::record::Copy>(&frame.events.back());
+    if (!gPicture || !copied)
+        out = gPicture ? "nothing copied to the screen" : "no renderer in this program";
+    else
+        gPicture(frame, plain ? first_ops::gWindow->m1C->layout : nullptr, copied->to, what, cover, out);
+}
+
+// Plain shapes of every sort the covers are made of, over the middle of `view`: a ball of two colors, a quad of two, and one turned that shows a
+// part of a picture of ours, all half through.
+inline void someShapes(const albw::display::Viewport& view) {
+    using sead::PrimitiveRenderer;
+    static const uint32_t kAt = 0x27F00000;   // a physical address the game has nothing at
+    static const std::vector<uint16_t> colors = [] {
+        std::vector<uint16_t> c(8 * 8);   // 5, 6 and 5 bits of red, green and blue
+        for (size_t i = 0; i < c.size(); ++i)
+            c[i] = uint16_t(i * 0x9E37 + 0x1234);
+        return c;
+    }();
+    albw_gfx::record::tell_changed(colors.data(), kAt, uint32_t(colors.size() * 2));
+    sead::PrimitiveTextureDirect picture;
+    picture.w = picture.h = 8;
+    picture.physical = kAt;
+    picture.m10 = uint8_t(albw_gfx::TexFormat::RGB565);
+    PrimitiveRenderer* const r = PrimitiveRenderer::sInstance;
+    albw::FaderSet::drawOver(&view);
+    const float red[4] = {1.0f, 0.2f, 0.1f, 0.5f}, blue[4] = {0.1f, 0.3f, 1.0f, 0.9f}, green[4] = {0.3f, 1.0f, 0.4f, 0.75f};
+    PrimitiveRenderer::begin(r);
+    const float ball[12] = {60, 0, 0, -90, 0, 40, 0, 30, 0, 0, 0.4f, -0.5f};
+    r->setModel(ball);
+    r->drawBall(red, blue);
+    const float still[12] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
+    r->setModel(still);
+    PrimitiveRenderer::Quad q;
+    q.position[0] = 80.0f;
+    q.position[1] = 50.0f;
+    q.position[2] = -0.5f;
+    q.size[0] = 130.0f;
+    q.size[1] = 70.0f;
+    r->drawQuad(q.setColor(green, red));
+    q.position[1] = -40.0f;
+    q.setColor(blue, green).turned = 1;
+    const PrimitiveRenderer::PictureRect part = {{0.125f, 0.25f}, {0.75f, 0.5f}};
+    r->drawTexturedQuad(picture, q, part);
+    PrimitiveRenderer::end(r);
+}
+
+// Where the GPU itself puts the pictures the interface's capture and the faders' take: nobody tells of their bytes.
+inline std::vector<uint32_t> capturedPictures() {
+    using namespace albw;
+    std::vector<const ScreenCapture*> all;
+    if (Object70B800::sInstance && Object70B800::sInstance->capture)
+        all.push_back(Object70B800::sInstance->capture->capture);
+    if (const FaderSet* const set = FaderSet::sInstance)
+        for (sead::TaskBase* const t : set->tasks) {
+            if (const auto* const mosaic = dynamic_cast<const MosaicFader*>(t))
+                all.push_back(mosaic->capture);
+            if (const auto* const holder = dynamic_cast<const CaptureFader*>(t))
+                all.push_back(holder->capture);
+        }
+    std::vector<uint32_t> out;
+    for (const ScreenCapture* const c : all)
+        for (int i = 0; c && i < 4; ++i)
+            if (const CaptureImage* const image = c->images[i / 2][i % 2])
+                out.push_back(nn::gx::virtualToPhysical(sead::Heap::address3dsOf(image->data)));
+    return out;
+}
+
 template <class Screens>
 bool op(const std::string& line, albw::AppFramework& fw, std::vector<std::string>& calls, const Screens& screens,
         std::string& out) {
@@ -554,7 +645,7 @@ bool op(const std::string& line, albw::AppFramework& fw, std::vector<std::string
     if (kind.compare(0, 2, "fd") != 0)
         return false;
     std::string what;
-    if (kind == "fdput" || kind == "fdpicture")
+    if (kind == "fdput" || kind == "fdpicture" || kind == "fdfaded" || kind == "fdshapes")
         in >> what;
     std::vector<uint32_t> v;
     for (std::string w; in >> w;)
@@ -606,32 +697,47 @@ bool op(const std::string& line, albw::AppFramework& fw, std::vector<std::string
             }
         }
         ui->drawTop();   // the eyes a frame is seen with are those the one before made
-        recorder().close();
-        recorder().end_frame();
-        fw.clearLayer(6);
-        ui->drawTop();
-        fw.copyTop();
-        recorder().close();
-        const albw_gfx::record::Frame frame = recorder().end_frame();
-        const auto* const copied = frame.events.empty() ? nullptr : std::get_if<albw_gfx::record::Copy>(&frame.events.back());
-        if (!gPicture || !copied)
-            out = gPicture ? "nothing copied to the screen" : "no renderer in this program";
-        else
-            gPicture(frame, w.m1C->layout, copied->to, what, out);
+        shown(fw, what, nullptr, [&] { ui->drawTop(); }, out);
+        return true;
+    }
+    if (kind == "fdshapes") {   // the same again under someShapes()
+        albw::display::Viewport over(*fw.m11C);
+        topScreen(over);
+        shown(fw, what, nullptr, [&] { albw::Object70B800::sInstance->drawTop(); someShapes(over); }, out, false);
+        return true;
+    }
+    if (kind == "fdfaded") {   // the same again under the set's cover v[0], as far closed as v[1] says; the color it comes to is v[2] on
+        albw::FaderSet* const set = albw::FaderSet::sInstance;
+        auto* const fader = static_cast<sead::Task*>(set->tasks[v.at(0)]);
+        fader->m1E4 = f(1);
+        fader->m1E9 = 1;
+        albw::display::Viewport over(*fw.m11C);
+        topScreen(over);
+        const float cover[4] = {f(2), f(3), f(4), f(5)};
+        shown(fw, what, cover, [&] { albw::FaderSet::draw(set, {0, &over}); }, out);
+        fader->m1E9 = 0;
         return true;
     }
     // What the interface's drawings tell our renderer, compared with the commands they write.
-    const bool checked = kind == "fdscene" || kind == "fdmenu" || kind == "fdtop" || kind == "fdone" || kind == "fdicon";
+    const bool checked = kind == "fdscene" || kind == "fdmenu" || kind == "fdtop" || kind == "fdone" || kind == "fdicon" || kind == "fdopen" || kind == "fdcovers" ||
+                         kind == "fdlay";
+    if (kind == "fdbegin" && !watch().kept)
+        shapesTold() = std::make_unique<ToldCheck>();
     std::unique_ptr<ToldCheck> told = checked ? std::make_unique<ToldCheck>() : nullptr;
     const albw::gpu::State& g = albw::gpu::State::instance();
     const uint32_t from = g.cursor;
-    const auto shapes = [] { return sead::PrimitiveRenderer::sInstance && sead::PrimitiveRenderer::sInstance->impl ? sead::PrimitiveRenderer::sInstance->impl->start : 0; };
-    const uint32_t shapesAt = shapes();
     if (opening(kind, v, fw, screens, out)) {
-        if (told && g.current && shapes() == shapesAt) {   // a captured picture is the shape renderer's to draw, which isn't told
+        if (told && g.current) {
             const uint8_t* const at = g.current->memory.data();
             told->finish(reinterpret_cast<const uint32_t*>(at + (from - g.current->base)), reinterpret_cast<const uint32_t*>(at + (g.cursor - g.current->base)), out);
-            told->bytes(out);
+            told->bytes(out, capturedPictures());
+        }
+        const sead::PrimitiveRendererCTR* const shapes = sead::PrimitiveRenderer::sInstance ? sead::PrimitiveRenderer::sInstance->impl : nullptr;
+        if (shapesTold() && kind == "fdend" && g.current && shapes) {
+            const uint8_t* const at = g.current->memory.data();
+            shapesTold()->finish(reinterpret_cast<const uint32_t*>(at + (shapes->start - g.current->base)),
+                               reinterpret_cast<const uint32_t*>(at + (shapes->commands - g.current->base)), out);
+            shapesTold().reset();
         }
         return true;
     }

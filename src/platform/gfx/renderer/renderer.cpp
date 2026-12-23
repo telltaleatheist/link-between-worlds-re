@@ -55,7 +55,7 @@ bool Renderer::make_shaders(const BuiltShader* shaders, unsigned count) {
         uint32_t samplers, numbers;
         SDL_GPUShader** to;
     } wanted[] = {{"plain_vertex", 0, 1, &vertex_}, {"plain_color", 0, 0, &color_}, {"plain_textured", 1, 0, &textured_}, {"layout_place", 0, 1, &layout_},
-                  {"combined", 3, 1, &combined_}};
+                  {"shape_place", 0, 1, &shape_}, {"combined", 3, 1, &combined_}};
     for (const auto& w : wanted) {
         const std::string what = std::string("the shader ") + w.name + " could not be made";
         const BuiltShader* const b = std::find_if(shaders, shaders + count, [&](const BuiltShader& s) { return std::strcmp(s.name, w.name) == 0; });
@@ -121,7 +121,7 @@ Renderer::~Renderer() {
         SDL_ReleaseGPUGraphicsPipeline(device_, p.pipe);
     for (const LookKept& l : looks_)
         SDL_ReleaseGPUSampler(device_, l.sampler);
-    for (SDL_GPUShader* const s : {vertex_, color_, textured_, layout_, combined_})
+    for (SDL_GPUShader* const s : {vertex_, color_, textured_, layout_, shape_, combined_})
         SDL_ReleaseGPUShader(device_, s);
     for (const ScreenParts& s : screens_) {
         SDL_ReleaseGPUTexture(device_, s.color);
@@ -427,15 +427,18 @@ SDL_GPUGraphicsPipeline* Renderer::pipeline(VertexShader shader, const PixelRule
     for (const RulesKept& p : rules_)
         if (p.shader == shader && p.with_depths == with_depths && std::memcmp(&p.rules, &rules, sizeof rules) == 0)
             return p.pipe;
-    const SDL_GPUVertexBufferDescription buffer = {0, 4 * sizeof(float), SDL_GPU_VERTEXINPUTRATE_VERTEX, 0};
-    const SDL_GPUVertexAttribute numbers = {0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, 0};
+    const uint32_t inputs = uint32_t(inputs_of(shader)), four = 4 * sizeof(float);
+    const SDL_GPUVertexBufferDescription buffer = {0, inputs * four, SDL_GPU_VERTEXINPUTRATE_VERTEX, 0};
+    SDL_GPUVertexAttribute numbers[3];
+    for (uint32_t i = 0; i < inputs; ++i)
+        numbers[i] = {i, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, i * four};
     SDL_GPUColorTargetDescription target = {};
     target.format = kColorFormat;
     target.blend_state = rules.blend;
     SDL_GPUGraphicsPipelineCreateInfo p = {};
-    p.vertex_shader = layout_;
+    p.vertex_shader = shader == VertexShader::Shape ? shape_ : layout_;
     p.fragment_shader = combined_;
-    p.vertex_input_state = {&buffer, 1, &numbers, 1};
+    p.vertex_input_state = {&buffer, 1, numbers, inputs};
     p.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
     p.rasterizer_state.enable_depth_clip = true;
     p.rasterizer_state.cull_mode = rules.cull;

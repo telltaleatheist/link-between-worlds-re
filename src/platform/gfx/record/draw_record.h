@@ -169,7 +169,7 @@ struct Input {
 struct Inputs { std::vector<Input> input; };                 // all of them, in the shader's order; those past the end are Nothing
 struct InputValue { uint8_t input = 0; Row value; };         // read when the input is Same
 struct FirstVertex { uint32_t number = 0; };                 // added to every vertex's number
-enum class Shape : uint8_t { Triangles, Strip, Fan, ForGeometry };   // ForGeometry: as the geometry shader takes them
+enum class Shape : uint8_t { Triangles, Strip, Fan, ForGeometry };   // ForGeometry: as the geometry shader takes them; triangles with none
 
 using Setting = std::variant<Mixing, ShadowOutput, BlendRule, BlendColor, LogicOp, AlphaTest, AlphaReference, StencilTest, StencilValues,
                              StencilOps, DepthTest, ReadColor, WriteColor, ReadDepth, WriteDepth, DepthScale, DepthOffset, ShadowFade,

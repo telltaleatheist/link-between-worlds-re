@@ -15,8 +15,8 @@ MODULE = ['src/platform/gfx/renderer/' + s for s in ('renderer.h', 'renderer.cpp
     'src/platform/gfx/cpu_render/raster.h', 'src/platform/gfx/cpu_render/raster.cpp', 'src/platform/input/toml_lite.h', 'src/platform/input/toml_lite.cpp',
     'tests/gfx/renderer_tests.cpp', 'tests/native/quiet_faults.h']
 # Our shaders' arithmetic run as C++ (tests/gfx/layout_shader_tests.cpp): the shaders' own source files are among its headers.
-SHADERS = ['src/platform/gfx/renderer/shaders/' + s for s in ('layout_vertex.hlsli', 'combiner.hlsli', 'record.hlsl', 'plain.hlsl')]
-SHADER_MODULE = SHADERS[:2] + ['src/platform/gfx/shader/' + s for s in ('shader.h', 'shader_float24.cpp', 'shader_binary.cpp', 'shader_run.cpp', 'shader_disasm.cpp')] + [
+SHADERS = ['src/platform/gfx/renderer/shaders/' + s for s in ('layout_vertex.hlsli', 'shape_vertex.hlsli', 'combiner.hlsli', 'record.hlsl', 'plain.hlsl')]
+SHADER_MODULE = SHADERS[:3] + ['src/platform/gfx/shader/' + s for s in ('shader.h', 'shader_float24.cpp', 'shader_binary.cpp', 'shader_run.cpp', 'shader_disasm.cpp')] + [
     'src/platform/gfx/combiner/combiner.h', 'src/platform/gfx/combiner/combiner.cpp', 'src/platform/gfx/record/draw_record.h',
     'src/platform/fs/romfs.h', 'src/platform/fs/romfs.cpp', 'src/platform/fs/yaz0.h', 'src/platform/fs/yaz0.cpp', 'src/platform/fs/sarc.h', 'src/platform/fs/sarc.cpp',
     'extern/re-setup-kit/include/rekit/ds_dump.h', 'extern/re-setup-kit/src/ds_dump.cpp', 'extern/re-setup-kit/include/rekit/hash.h', 'extern/re-setup-kit/src/hash.cpp',
@@ -76,6 +76,12 @@ for _n in ['config', 'png', 'no_graphics'] + (['gpu_scene', 'gpu_clear', 'gpu_co
 def layout_shader(c):
     """Our vertex shader for layouts and texts gives what the game's does, for made-up numbers of every kind it takes."""
     _count(c, subprocess.run([str(exe('layout_shader_tests')), 'layout_shader'], capture_output=True, text=True, timeout=300))
+
+
+@test('renderer_shape_shader', sources=SHADER_MODULE)
+def shape_shader(c):
+    """Our vertex shader for plain shapes gives what the game's does, for made-up numbers."""
+    _count(c, subprocess.run([str(exe('layout_shader_tests')), 'shape_shader'], capture_output=True, text=True, timeout=300))
 
 
 @test('renderer_combiner_shader', sources=SHADER_MODULE)

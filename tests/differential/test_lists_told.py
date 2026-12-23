@@ -96,7 +96,7 @@ def lists_told(c):
             ('a list played in pieces', keep('1 0', '3 8', '2 1', '4 0'), '- - - - calls 1.0 settings 0'),
             ('the views', views + ['rltoldfrom', 'lydraw 0', 'rltoldstate'], screen + ' calls 2.0 settings 1c'),
             ('the views without their list', views + ['lyput commands 0', 'rltoldfrom', 'lydraw 0', 'rltoldstate'], screen + ' calls 1.0 settings 3'),
-            ('two quads', test_frame_draw.FADERS + ['rltoldfrom', 'fdbegin', quad, quad, 'rltoldstate'], '- - - - open 2 calls 2.0 settings 37')):
+            ('two quads', test_frame_draw.FADERS + ['rltoldfrom', 'fdbegin', quad, quad, 'rltoldstate'], '- - - - open 2 calls 2.0 settings 4f')):
         got = answers(ops, what)
         c.check(got[-1] == want, '%s: %s, not %s' % (what, got[-1], want))
 

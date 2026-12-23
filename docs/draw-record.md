@@ -105,8 +105,7 @@ call.
 
 A list whose words aren't all told is let go when it ends (`tell_list_dropped`), with any list there was at its place, so a call of it counts in
 `lists_not_told` instead of passing for whole: the effects' states (`effect_renderer.cpp`), and the lists of the models that are changed before
-every call (`model_instance2.cpp`). A model file's own lists and the lights' tables are not told either, nor the rows the shape renderer sets for
-each of its shapes.
+every call (`model_instance2.cpp`). A model file's own lists and the lights' tables are not told either.
 
 ### Memory that is freed
 

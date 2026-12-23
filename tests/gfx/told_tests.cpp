@@ -456,6 +456,13 @@ static void vertices() {
         stream.count = 3 + below(300);
         stream.bytes = one(2);
         check("a shape", all.run([&](uint32_t* out) { return makeDrawCommands(out, stream); }));
+        check("one by its indices and one in order", all.run([&](uint32_t* out) {
+            out = makeDrawCommands(out, stream);
+            const uint32_t inOrder[4] = {3 + below(300), 0x000F0228, 1, 0x000F022E};
+            std::copy(inOrder, inOrder + 4, out);
+            told->draw({Draw::InOrder, 0, inOrder[0], {}});
+            return out + 4;
+        }));
         check("the inputs taken back", all.run([&](uint32_t* out) { return v.makeDisableCommands(out); }));
     }
 }

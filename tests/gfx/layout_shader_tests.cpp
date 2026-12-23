@@ -1,5 +1,5 @@
 // Our shaders' own arithmetic (src/platform/gfx/renderer/shaders) run here as C++, with no graphics card, beside what it stands in for: the
-// game's shader for layouts and texts in the interpreter (shader.h; read from the player's dump, ALBW_DUMP), and the combiner reference
+// game's shaders for layouts and texts and for plain shapes in the interpreter (shader.h; read from the player's dump, ALBW_DUMP), and the combiner reference
 // (combiner.h). docs/renderer.md, "The game's shaders".
 #include <cstdio>
 #include <cstdlib>
@@ -33,6 +33,8 @@ static Uniforms* g_uniforms;
 static float4 row(int n) { const float* v = g_uniforms->f[n].v; return {v[3], v[2], v[1], v[0]}; }   // as record.hlsl's row() gives it
 static bool layout_switch(int n) { return g_uniforms->b[n]; }
 #include "../../src/platform/gfx/renderer/shaders/layout_vertex.hlsli"
+static float4 shape_row(int n) { const float* v = g_uniforms->f[n].v; return {v[0], v[1], v[2], v[3]}; }
+#include "../../src/platform/gfx/renderer/shaders/shape_vertex.hlsli"
 
 static albw_gfx::CombinerConfig* g_combiner;
 static int4 combiner_stage(int n) {
@@ -133,6 +135,49 @@ static void layout_shader() {
     CHECK(bad == 0, std::to_string(bad) + " of 2240000 numbers differ; " + first);
 }
 
+static void shape_shader() {
+    Program game;
+    const char* const dump = std::getenv("ALBW_DUMP");
+    albw_fs::RomFs fs;
+    const auto file = dump && fs.open(dump) ? fs.open_file("/World/Shader/primitive_renderer_ctr.bsm") : nullptr;
+    std::vector<uint8_t> bytes(file ? size_t(file->size()) : 0);
+    const bool have = file && file->read_at(0, bytes.data(), bytes.size()) == bytes.size() && read_dvlb(bytes.data(), bytes.size(), &game) == Status::Ok;
+    CHECK(have, "ALBW_DUMP names no dump with the game's shader");
+    if (!have)
+        return;
+    std::mt19937 r(3);
+    const auto among = [&](float a, float b) { return a + (b - a) * float(r() % 4097) / 4096.0f; };
+    Uniforms u;
+    hlsl::g_uniforms = &u;
+    int bad = 0;
+    std::string first;
+    for (int n = 0; n < 40000; ++n) {
+        u = Uniforms();
+        u.load_constants(game.entries[0]);
+        for (int k = 0; k < 12; ++k) {
+            const float q[4] = {among(-2, 2), among(-2, 2), among(-2, 2), among(-2, 2)};
+            u.set_float(k, q);
+        }
+        Vec4 in[kInputs], out[kOutputs];
+        for (int i = 0; i < 3; ++i)   // what no array gives is 0, 0 and 1, and the shader reads some of it
+            for (int k = 0; k < 4; ++k)
+                in[i].v[k] = k < 3 - i ? among(-2, 2) : float(k == 3);
+        if (run(game, game.entries[0], u, in, out) != Status::Ok) {
+            CHECK(false, "the game's shader doesn't end");
+            return;
+        }
+        const auto of = [&](int i) { return hlsl::float4(in[i].v[0], in[i].v[1], in[i].v[2], in[i].v[3]); };
+        const auto p = hlsl::shape_vertex(of(0), of(1), of(2));
+        const float ours[10] = {p.position.x, p.position.y, p.position.z, p.position.w, p.color.x, p.color.y, p.color.z, p.color.w, p.uv.x, p.uv.y};
+        for (int k = 0; k < 10; ++k) {
+            const float want = out[k / 4].v[k % 4];
+            if (!(std::fabs(ours[k] - want) / (1 + std::fabs(want)) < 4e-3f) && bad++ == 0)
+                first = "case " + std::to_string(n) + " number " + std::to_string(k) + ": " + std::to_string(ours[k]) + ", not " + std::to_string(want);
+        }
+    }
+    CHECK(bad == 0, std::to_string(bad) + " of 400000 numbers differ; " + first);
+}
+
 static void combiner_shader() {
     std::mt19937 r(2);
     const auto pick = [&](int n) { return uint8_t(r() % uint32_t(n)); };
@@ -188,7 +233,7 @@ int main(int argc, char** argv) {
     static const struct {
         const char* name;
         void (*run)();
-    } kTests[] = {{"layout_shader", layout_shader}, {"combiner_shader", combiner_shader}};
+    } kTests[] = {{"layout_shader", layout_shader}, {"shape_shader", shape_shader}, {"combiner_shader", combiner_shader}};
     for (const auto& t : kTests)
         if (argc > 1 && !std::strcmp(argv[1], t.name))
             t.run();

@@ -20,7 +20,7 @@ FOLDER = ROOT / 'src/platform/gfx/renderer'
 OUT = FOLDER / 'built_shaders.cpp'
 # (source, entry, stage: v or p); the entry's name is the shader's
 SHADERS = [('plain.hlsl', 'plain_vertex', 'v'), ('plain.hlsl', 'plain_color', 'p'), ('plain.hlsl', 'plain_textured', 'p'),
-           ('record.hlsl', 'layout_place', 'v'), ('record.hlsl', 'combined', 'p')]
+           ('record.hlsl', 'layout_place', 'v'), ('record.hlsl', 'shape_place', 'v'), ('record.hlsl', 'combined', 'p')]
 METAL = '20300'   # Metal 2.3: macOS 11
 
 

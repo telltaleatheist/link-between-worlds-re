@@ -57,7 +57,7 @@ std::string nameOf(const uint8_t* dvlb) {
     return text;
 }
 
-// The programs in the player's RegionBoot archive, by those names.
+// The programs in the player's RegionBoot archive and the plain shapes', by those names.
 const std::map<std::string, shader::Program>& programs() {
     static const std::map<std::string, shader::Program> all = [] {
         std::map<std::string, shader::Program> out;
@@ -75,6 +75,13 @@ const std::map<std::string, shader::Program>& programs() {
             shader::Program p;
             if (shader::read_dvlb(archive.data(e), size_t(e.size), &p) == shader::Status::Ok)
                 out[nameOf(archive.data(e))] = p;
+        }
+        if (const auto shapes = fs.open_file("/World/Shader/primitive_renderer_ctr.bsm")) {
+            std::vector<uint8_t> b(size_t(shapes->size()));
+            shapes->read_at(0, b.data(), b.size());
+            shader::Program p;
+            if (shader::read_dvlb(b.data(), b.size(), &p) == shader::Status::Ok)
+                out[nameOf(b.data())] = p;
         }
         return out;
     }();
@@ -292,7 +299,39 @@ void save(const std::string& path, const albw_gfx::Image& image) {
         std::fprintf(stderr, "%s\n", problem.c_str());
 }
 
-void draw(const albw_gfx::record::Frame& frame, const nw::lyt::GameLayout* layout, uint32_t to, const std::string& what, std::string& answer) {
+// The layout's own picture, drawn from the file by code that knows none of the game's drawing, beside `upright`. False: there is none.
+template <typename F>
+bool layoutApart(const albw_gfx::record::Frame& frame, const nw::lyt::GameLayout& layout, const albw_gfx::Image& upright, F keep, std::string& answer) {
+    static Files files;
+    const Posed posed(&files, layout, layout.name.text(0, 0));
+    albw_ui::RasterResources from;
+    from.texture = [](const std::string& name) { return files.texture(name); };
+    from.font = [](const std::string&) { return files.font(); };
+    albw_ui::RasterOptions options;
+    options.clear_rgba = 0xFF000000;
+    for (const auto& e : frame.events)
+        if (const auto* const d = std::get_if<albw_gfx::record::Drawn>(&e))
+            options.distance = d->state.rows[0][3].v[0];   // the interface's own eye
+    albw_ui::RasterImage plain;
+    albw_ui::RasterReport report;
+    if (!posed.problem.empty() || !albw_ui::render_layout(posed.out, [](const std::string& n) { return files.layout(n); }, from, options, &plain, &report)) {
+        answer += "; no layout picture: " + posed.problem;
+        return false;
+    }
+    albw_gfx::Image layoutPicture{int(plain.width), int(plain.height), plain.rgba};
+    keep("layout", layoutPicture);
+    answer += "; the layout's panes " + std::to_string(report.panes_drawn) + " letters " + std::to_string(report.text_glyphs) + " skipped " +
+              std::to_string(report.skipped_missing_texture + report.skipped_missing_font + report.skipped_unsupported + report.text_missing_glyphs);
+    Apart plainly;
+    for (size_t i = 0; i < upright.rgba.size() && upright.rgba.size() == plain.rgba.size(); i += 4) {
+        const uint8_t *const a = &upright.rgba[i], *const b = &plain.rgba[i];
+        plainly.add({a[0], a[1], a[2], 255}, {b[0], b[1], b[2], 255});
+    }
+    answer += "; the reference and the layout apart " + plainly.text();
+    return true;
+}
+
+void draw(const albw_gfx::record::Frame& frame, const nw::lyt::GameLayout* layout, uint32_t to, const std::string& what, const float* cover, std::string& answer) {
     albw_tests::FrameReference reference;
     reference.program = [](const std::string& name) {
         const auto it = programs().find(name);
@@ -323,33 +362,21 @@ void draw(const albw_gfx::record::Frame& frame, const nw::lyt::GameLayout* layou
             upright.rgba.insert(upright.rgba.end(), {c.r, c.g, c.b, 255});
         }
     keep("reference", upright);
-    // The layout's own picture, drawn from the file by code that knows none of the game's drawing.
-    static Files files;
-    const Posed posed(&files, *layout, layout->name.text(0, 0));
-    albw_ui::RasterResources from;
-    from.texture = [](const std::string& name) { return files.texture(name); };
-    from.font = [](const std::string&) { return files.font(); };
-    albw_ui::RasterOptions options;
-    options.clear_rgba = 0xFF000000;
-    for (const auto& e : frame.events)
-        if (const auto* const d = std::get_if<albw_gfx::record::Drawn>(&e))
-            options.distance = d->state.rows[0][3].v[0];   // the interface's own eye
-    albw_ui::RasterImage plain;
-    albw_ui::RasterReport report;
-    if (!posed.problem.empty() || !albw_ui::render_layout(posed.out, [](const std::string& n) { return files.layout(n); }, from, options, &plain, &report)) {
-        answer += "; no layout picture: " + posed.problem;
-        return;
+    // Under a cover: the picture before with its color over it, worked out from that picture alone.
+    static albw_gfx::Image before;
+    if (cover) {
+        Apart covered;
+        for (size_t i = 0; i < upright.rgba.size() && upright.rgba.size() == before.rgba.size(); i += 4) {
+            const auto over = [&](size_t k) { return uint8_t(before.rgba[i + k] * (1 - cover[3]) + 255 * cover[k] * cover[3] + 0.5f); };
+            const uint8_t* const a = &upright.rgba[i];
+            covered.add({a[0], a[1], a[2], 255}, {over(0), over(1), over(2), 255});
+        }
+        answer += "; the cover and the one before apart " + covered.text();
+    } else if (layout) {
+        before = upright;
+        if (!layoutApart(frame, *layout, upright, keep, answer))
+            return;
     }
-    albw_gfx::Image layoutPicture{int(plain.width), int(plain.height), plain.rgba};
-    keep("layout", layoutPicture);
-    answer += "; the layout's panes " + std::to_string(report.panes_drawn) + " letters " + std::to_string(report.text_glyphs) + " skipped " +
-              std::to_string(report.skipped_missing_texture + report.skipped_missing_font + report.skipped_unsupported + report.text_missing_glyphs);
-    Apart plainly;
-    for (size_t i = 0; i < upright.rgba.size() && upright.rgba.size() == plain.rgba.size(); i += 4) {
-        const uint8_t *const a = &upright.rgba[i], *const b = &plain.rgba[i];
-        plainly.add({a[0], a[1], a[2], 255}, {b[0], b[1], b[2], 255});
-    }
-    answer += "; the reference and the layout apart " + plainly.text();
 
     const char* const gpu = std::getenv("ALBW_GPU_TESTS");
     if (!gpu || std::strcmp(gpu, "1") != 0)

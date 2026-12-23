@@ -2007,6 +2007,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
     if (op == "rltoldfrom") {   // from here on
         startTold();
         watch().calls = watch().open = 0;
+        watch().kept = true;
         return true;
     }
     if (op == "rltolddone") {   // what was closed since is a frame of its own, and its settings are let go: only what is still open is left

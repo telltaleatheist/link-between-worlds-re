@@ -138,6 +138,7 @@ def frame_opening(c):
     alone = [['fdbegin'] + [quad(rng.randrange(0, 2)) for _ in range(6)] + ['fdend', quad(0)] for _ in range(4)]
     alone.append(['fdbegin', 'fdkind 1 1'] + ['fdkind %d %d' % x for a in kinds for b in kinds if a != (1, 0) != b for x in (a, b)] + ['fdend'])
     alone.append(['fdbegin'] + ['fdmesh %x' % m for m in (0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 1, 0)] + ['fdconst 2 5', 'fdconst 2 b', 'fdmesh 2', 'fdmesh 0', 'fdkind 2 0', 'fdmesh 1', 'fdkind 0 0', quad(1), 'fdend'])
+    alone.append(['fdbegin'] + ['fdkind 2 0'] * 2 + ['fdmesh 1', 'fdend'])   # lines after lines
     near = lambda n: bits(rng.choice((0.0, -0.0, 1.0)) if rng.random() < 0.15 else rng.uniform(-n, n))
     alone.append(['fdsrt ' + ' '.join('%x' % near(n) for n in (400, 7, 400) for _ in range(3)) for _ in range(60)])
     placed = FADERS + [view((3, 5, 200, 120)), 'rcent 0 1 1 0', 'fdcovers 1 1']   # with a view and a projection

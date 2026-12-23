@@ -33,7 +33,9 @@ inline albw_gfx::record::Recorder& recorder() {
 }
 
 // Draws a told frame, whose picture is copied to `to`, and compares what it drew (picture_ops.cpp): in the program made with a renderer, else null.
-inline void (*gPicture)(const albw_gfx::record::Frame& frame, const nw::lyt::GameLayout* layout, uint32_t to, const std::string& what, std::string& answer) = nullptr;
+// `layout`: the window's, when the frame shows nothing else. `cover`: the frame is the one before with this color over it.
+inline void (*gPicture)(const albw_gfx::record::Frame& frame, const nw::lyt::GameLayout* layout, uint32_t to, const std::string& what, const float* cover,
+                        std::string& answer) = nullptr;
 
 // The recorder, with every list told of kept in the order they were made: where it is kept now.
 class Watch final : public albw_gfx::record::Listener {
@@ -86,6 +88,7 @@ public:
 
     std::vector<Place> lists;
     unsigned calls = 0, open = 0;   // of lists: since a "rltoldfrom", and those that wait to be closed
+    bool kept = false;              // since a "rltoldfrom": the test looks at the record itself, and nothing else may start it over
 
 private:
     template <typename F>
@@ -259,8 +262,9 @@ public:
         for (char& c : answer)
             c = c == ' ' ? '_' : c;
     }
-    // Whether every texture and vertex the draws name is somewhere in our memory, by what was told of it, and there where the game has it.
-    void bytes(std::string& answer) const {
+    // Whether every texture, vertex and index the draws name is somewhere in our memory, by what was told of it, and there where the game has it;
+    // but for the textures the GPU makes itself.
+    void bytes(std::string& answer, const std::vector<uint32_t>& made = {}) const {
         using namespace albw_gfx::record;
         const auto look = [&](const char* what, uint32_t address) {
             const uint8_t* const at = recorder().bytes(address);
@@ -276,11 +280,14 @@ public:
             if (!d || !d->draw.count)
                 continue;
             for (int i = 0; i < 3; ++i)
-                if (d->state.texture_use.on[i] && d->state.image[i].address[0])   // 0 for one that isn't loaded
-                    look("a_texture", d->state.image[i].address[0]);
+                if (const uint32_t at = d->state.image[i].address[0];   // 0 for one that isn't loaded
+                    d->state.texture_use.on[i] && at && std::find(made.begin(), made.end(), at) == made.end())
+                    look("a_texture", at);
             for (const Input& in : d->state.input)
                 if (in.from == Input::Array)
                     look("vertices", in.address);
+            if (d->draw.index != albw_gfx::record::Draw::InOrder)
+                look("indices", d->draw.indices);
         }
     }
     albw_gfx::record::Frame frame;   // what was told, and at its end a draw of nothing

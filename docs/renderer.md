@@ -2,7 +2,7 @@
 
 `src/platform/gfx/renderer` draws on the graphics card through SDL3's GPU API: Metal on the Mac, Direct3D 12 on Windows, Vulkan on Linux. It has two
 layers: a base that knows no game (screens, clears, copies, triangles, the window, pictures saved to a file), and on it what draws a frame the
-game's code told of (docs/draw-record.md). The game's layouts and text are drawn; its plain shapes, models and particles aren't.
+game's code told of (docs/draw-record.md). The game's layouts, text and plain shapes are drawn; its models and particles aren't.
 
 ## The parts
 
@@ -69,14 +69,22 @@ Each of the game's vertex shaders gets one of ours, written by hand and named by
 | The game's | Draws | Ours |
 |---|---|---|
 | nwfont2_RectDrawerShader, `babb3763b8c00e11` | panes, windows, letters | `shaders/layout_vertex.hlsli` |
-| primitive_renderer_ctr, `8788d9e1e771fc47` | plain shapes and the covers of fades | none |
+| primitive_renderer_ctr, `8788d9e1e771fc47` | plain shapes: the covers of fades | `shaders/shape_vertex.hlsli` |
+| the same program's geometry shader | lines: nothing in the code ported so far draws any | none |
 | the others | models, particles | none |
+
+**The plain shapes** are a quad, a cube, spheres, circles and cylinders, whose corners the game makes at the start. A corner has a place, a place in
+a picture and a share: how much of the shape's second color it has. The game draws them in the mode meant for geometry shaders though they have none.
+The 3DS takes that for plain triangles, as homebrew's citro3d relies on, and so do we.
+
+A shape that shows a picture the graphics chip took of a screen itself, as some fades do, is left out and named: nothing tells where that picture
+was taken from (ALBW-390).
 
 One pixel shader serves all: the combiner with its settings as numbers (`shaders/combiner.hlsli`) and the alpha test.
 
-The `.hlsli` files are HLSL and C++ alike, so the tests run them without a graphics card (`tests/gfx/layout_shader_tests.cpp`): the vertex shader
-beside the game's own in the interpreter (docs/shader.md) on 40,000 made-up rectangles, and the combiner beside its reference (docs/combiner.md) on
-300,000 random settings, equal to the last bit.
+The `.hlsli` files are HLSL and C++ alike, so the tests run them without a graphics card (`tests/gfx/layout_shader_tests.cpp`): the vertex
+shaders beside the game's own in the interpreter (docs/shader.md) on 40,000 made-up rectangles and 40,000 corners of shapes, and the combiner
+beside its reference (docs/combiner.md) on 300,000 random settings, equal to the last bit.
 
 ### How close
 
@@ -100,6 +108,11 @@ wrapping, the rectangle drawn in. Most of those pictures are as close. In a few,
 of a pixel at an edge, puts a pixel on the other side of a rule: 521 pixels in the worst of the 60. The test allows 700, and more than 100 in only
 two of a window's 20.
 
+**Fades** are compared the same way (`picture_fades`): the first window under a cover some of the way closed, almost and all of it, and in another
+color than black. The reference's picture has to be the uncovered one with the cover's color over every pixel, to 1 of 255, and ours has to be the
+reference's. So have a ball, a quad of two colors and a turned quad that shows part of a picture; there the ball's edge has 4 pixels that belong to
+it in one and not in the other.
+
 ### What the program shows today
 
 Its own start, up to the first function that isn't ported (`0x004C8C3C`): 182 steps, 183 frames. The picture is black but for the small loading icon
@@ -107,7 +120,7 @@ at the bottom right, which is right for that far: the game itself is still loadi
 
 | Drawn | Left out |
 |---|---|
-| 1,708 draws, 1,098 clears, 549 copies | 546 draws, all by the plain shapes' shader: the covers of fades |
+| 2,254 draws, 1,098 clears, 549 copies | nothing |
 
 `--picture <file.png>` saves the last picture when the program ends. No message window shows, as the program doesn't get that far on its own.
 

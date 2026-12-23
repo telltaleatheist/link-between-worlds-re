@@ -18,7 +18,8 @@ struct StandIn {
     uint8_t vertex;
     VertexShader ours;
 };
-constexpr StandIn kStandIns[] = {{"babb3763b8c00e11", 0, VertexShader::Layout}};   // nwfont2_RectDrawerShader
+constexpr StandIn kStandIns[] = {{"babb3763b8c00e11", 0, VertexShader::Layout},    // nwfont2_RectDrawerShader
+                                 {"8788d9e1e771fc47", 0, VertexShader::Shape}};   // primitive_renderer_ctr
 
 SDL_GPUCompareOp compare_of(Compare c) {
     switch (c) {
@@ -175,8 +176,8 @@ void FrameDrawer::add(const Copy& c) {
 
 void FrameDrawer::add(const ByteCopy&) { leave("bytes copied by the GPU"); }
 
-// The draw's vertices, in the order they are drawn and as triangles, put after the others that wait: the shader's first input, four numbers each.
-bool FrameDrawer::vertices(const State& s, const Draw& d) {
+// The draw's vertices, in the order they are drawn and as triangles, put after the others that wait: the shader's first `inputs`, four numbers each.
+bool FrameDrawer::vertices(const State& s, const Draw& d, int inputs) {
     const uint8_t* indices = nullptr;
     const uint32_t index_bytes = d.index == Draw::Halves ? 2 : 1;
     if (d.index != Draw::InOrder) {
@@ -191,15 +192,19 @@ bool FrameDrawer::vertices(const State& s, const Draw& d) {
             v = d.index == Draw::Halves ? uint32_t(indices[2 * n] | indices[2 * n + 1] << 8) : indices[n];
         return uint64_t(v) + s.first_vertex.number;
     };
-    const Input& in = s.input[0];
     static const uint32_t kBytes[4] = {1, 1, 2, 4};
-    const uint32_t bytes = kBytes[in.type];
-    uint32_t left = 0;
-    const uint8_t* const from = in.from == Input::Array ? recorder_->bytes(in.address, &left) : nullptr;
-    const auto put = [&](uint32_t n) {
+    const uint8_t* froms[12] = {};
+    uint32_t lefts[12] = {};
+    for (int i = 0; i < inputs; ++i)
+        if (s.input[i].from == Input::Array)
+            froms[i] = recorder_->bytes(s.input[i].address, &lefts[i]);
+    const auto put_input = [&](uint32_t n, int i) {
+        const Input& in = s.input[i];
+        const uint32_t bytes = kBytes[in.type], left = lefts[i];
+        const uint8_t* const from = froms[i];
         float v[4] = {0, 0, 0, 1};
         if (in.from == Input::Same)
-            std::copy(s.input_value[0].v, s.input_value[0].v + 4, v);
+            std::copy(s.input_value[i].v, s.input_value[i].v + 4, v);
         if (in.from == Input::Array) {
             const uint64_t at = number(n) * in.stride;
             if (!from || at + in.count * bytes > left)
@@ -218,7 +223,13 @@ bool FrameDrawer::vertices(const State& s, const Draw& d) {
         numbers_.insert(numbers_.end(), v, v + 4);
         return true;
     };
-    if (s.shape == Shape::Triangles) {
+    const auto put = [&](uint32_t n) {
+        for (int i = 0; i < inputs; ++i)
+            if (!put_input(n, i))
+                return false;
+        return true;
+    };
+    if (s.shape == Shape::Triangles || s.shape == Shape::ForGeometry) {
         for (uint32_t n = 0; n < d.count / 3 * 3; ++n)
             if (!put(n))
                 return false;
@@ -280,7 +291,7 @@ void FrameDrawer::add(const Drawn& drawn) {
     const State& s = drawn.state;
     const std::string program = recorder_->program_name(s.shader.program);
     const StandIn* const ours = std::find_if(std::begin(kStandIns), std::end(kStandIns), [&](const StandIn& i) { return i.program == program && i.vertex == s.shader.vertex; });
-    if (ours == std::end(kStandIns) || s.shader.geometry >= 0 || s.shape == Shape::ForGeometry)
+    if (ours == std::end(kStandIns) || s.shader.geometry >= 0)
         return leave("a shader with none of ours for it: " + program + "." + std::to_string(s.shader.vertex) + (s.shader.geometry >= 0 ? " with a geometry shader" : ""));
     if (s.shadow_output.on)
         return leave("a shadow written");
@@ -386,13 +397,16 @@ void FrameDrawer::add(const Drawn& drawn) {
         flush();
     screen_ = screen;
     depths_ = depths;
+    const int inputs = inputs_of(d.shader);
+    const size_t each = 4 * size_t(inputs);
+    numbers_.resize((numbers_.size() + each - 1) / each * each);   // a vertex's place is counted in vertices of its size
     const size_t before = numbers_.size();
-    if (!vertices(s, drawn.draw)) {
+    if (!vertices(s, drawn.draw, inputs)) {
         numbers_.resize(before);
         return leave("vertices with no bytes told of");
     }
-    d.first = uint32_t(before / 4);
-    d.count = uint32_t((numbers_.size() - before) / 4);
+    d.first = uint32_t(before / each);
+    d.count = uint32_t((numbers_.size() - before) / each);
     if (d.count)
         draws_.push_back(d);
 }

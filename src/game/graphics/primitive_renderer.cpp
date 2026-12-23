@@ -3,6 +3,7 @@
 
 #include <cstring>
 #include <new>
+#include <utility>
 #include <vector>
 
 #include "crt/arm_arith.h"
@@ -29,7 +30,13 @@ using PrimitiveRendererUtil::Vertex;
 
 uint32_t addressOf(const void* p) { return p ? Heap::address3ds(p) : 0; }
 
-uint32_t physical(const void* p) { return nn::gx::virtualToPhysical(addressOf(p)); }   // 0x001139F8
+// Where the GPU finds `size` bytes at `p`, which our renderer is told.
+uint32_t physical(const void* p, uint32_t size) {
+    const uint32_t at = nn::gx::virtualToPhysical(addressOf(p));   // 0x001139F8
+    if (p)
+        albw_gfx::record::tell_changed(p, at, size);
+    return at;
+}
 
 // 0x003E35DC: `size` bytes at `data` flushed from the cache for the GPU (the GSP's call is the renderer's, FIX (A)).
 // A block the heap had no room for is flushed at 0, as the original does.
@@ -64,7 +71,7 @@ void outline(Heap* heap, IndexStream& stream, uint32_t count, uint32_t faultAt) 
     for (uint32_t i = 0; i < count; ++i)
         indices[i] = uint16_t(i);
     indices[count] = 0;
-    stream.physical = physical(indices);
+    stream.physical = physical(indices, 2 * (count + 1));
     stream.count = count + 1;
     stream.m0C = 0;
 }
@@ -158,7 +165,7 @@ void PrimitiveRendererCTR::makeMeshes(Heap* heap) {
         const uint16_t order[5] = {0, 1, 3, 2, 0};
         for (int i = 0; i < 5; ++i)
             indices[i] = order[i];
-        s.physical = physical(indices);
+        s.physical = physical(indices, sizeof order);
         s.count = 5;
         s.m0C = 0;
     }
@@ -229,10 +236,10 @@ void PrimitiveRendererCTR::setMeshVertex(PrimitiveMesh& mesh, const Vertex* tabl
     flushDataCache(mesh.texCoords, 8 * n);
     flushDataCache(mesh.colorRates, 16 * n);   // four times the array: the blocks after it in the heap too
     flushDataCache(mesh.index.indices, 2 * uint32_t(indices));
-    mesh.vertex.enableArray(attribute(shapeSymbols[6]), physical(mesh.positions), 0xB);   // 0x00112D70
-    mesh.vertex.enableArray(attribute(shapeSymbols[7]), physical(mesh.texCoords), 7);
-    mesh.vertex.enableArray(attribute(shapeSymbols[8]), physical(mesh.colorRates), 3);
-    mesh.index.physical = physical(mesh.index.indices);
+    mesh.vertex.enableArray(attribute(shapeSymbols[6]), physical(mesh.positions, 12 * n), 0xB);   // 0x00112D70
+    mesh.vertex.enableArray(attribute(shapeSymbols[7]), physical(mesh.texCoords, 8 * n), 7);
+    mesh.vertex.enableArray(attribute(shapeSymbols[8]), physical(mesh.colorRates, 4 * n), 3);
+    mesh.index.physical = physical(mesh.index.indices, 2 * uint32_t(indices));
     mesh.index.count = uint32_t(indices);
     mesh.index.m0C = 0;
 }
@@ -259,10 +266,10 @@ void PrimitiveRendererCTR::makeLineMesh(Heap* heap) {
         originalFaults(0x00496D5C, "no room for the line's indices: they are written through null");
     mesh.index.indices[0] = 0;
     mesh.index.indices[1] = 1;
-    mesh.vertex.enableArray(attribute(lineSymbols[6]), physical(mesh.positions), 0xB);
-    mesh.vertex.enableArray(attribute(lineSymbols[7]), physical(mesh.texCoords), 7);
-    mesh.vertex.enableArray(attribute(lineSymbols[8]), physical(mesh.colorRates), 3);
-    mesh.index.physical = physical(mesh.index.indices);
+    mesh.vertex.enableArray(attribute(lineSymbols[6]), physical(mesh.positions, sizeof positions), 0xB);
+    mesh.vertex.enableArray(attribute(lineSymbols[7]), physical(mesh.texCoords, sizeof uvs), 7);
+    mesh.vertex.enableArray(attribute(lineSymbols[8]), physical(mesh.colorRates, 2 * sizeof(float)), 3);
+    mesh.index.physical = physical(mesh.index.indices, 2 * sizeof(uint16_t));
     mesh.index.count = 2;
     mesh.index.m0C = 0;
 }
@@ -277,7 +284,7 @@ void PrimitiveRendererCTR::makeCubeOutline(Heap* heap) {
     const uint16_t order[17] = {0, 1, 2, 3, 0, 7, 6, 1, 2, 5, 6, 7, 4, 5, 4, 3, 0};
     for (int i = 0; i < 17; ++i)
         indices[i] = order[i];
-    s.physical = physical(indices);
+    s.physical = physical(indices, sizeof order);
     s.count = 0x11;
     s.m0C = 0;
 }
@@ -332,8 +339,18 @@ void PrimitiveRenderer::prepare(Heap* heap, const SafeString& path) {
 
 namespace {
 
+// Our renderer told of `count` of a shader's rows, four floats each.
+void tellRows(uint8_t first, const float* v, uint32_t count, albw_gfx::record::Stage stage = albw_gfx::record::Stage::Vertex) {
+    if (!albw_gfx::record::told)
+        return;
+    albw_gfx::record::Rows rows{stage, first, std::vector<albw_gfx::record::Row>(count)};
+    std::memcpy(rows.rows.data(), v, count * sizeof(albw_gfx::record::Row));
+    albw_gfx::record::tell(std::move(rows));
+}
+
 // Four floats given to a shader's uniform as they are, the last first (six words).
 uint32_t* writeUniform(uint32_t* out, uint8_t reg, const float v[4]) {
+    tellRows(reg, v, 1);
     *out++ = reg | 0x80000000;
     *out++ = 0x804F02C0;
     for (int i = 3; i >= 0; --i)
@@ -346,6 +363,7 @@ uint32_t* writeMatrix(uint32_t* out, uint8_t reg, const float m[16]) {
     out[0] = reg | 0x80000000;
     out[1] = 0x000F02C0;
     albw::mtx44_to_shader_constants(out + 2, m, 0x00FF02C1);   // 0x00115108
+    tellRows(reg, m, 4);
     return out + 20;
 }
 
@@ -386,6 +404,9 @@ void PrimitiveRendererCTR::begin() {
             *out++ = 0;
     }
     wrote(4 + 0x26 + 12 * 6);
+    albw_gfx::record::tell(albw_gfx::record::Inputs{std::vector<albw_gfx::record::Input>(12)});   // no arrays, and every constant 0
+    for (uint8_t i = 0; i < 12; ++i)
+        albw_gfx::record::tell(albw_gfx::record::InputValue{i, {}});
 }
 
 // 0x00601354
@@ -437,11 +458,13 @@ void PrimitiveRendererCTR::setKind(uint32_t kind, const PrimitiveTexture* pictur
             for (int i = 0; i < 4; ++i)
                 std::memcpy(out + 2 + i, &v[3 - i], 4);
             wrote(6);
+            tellRows(lineSymbols[9].first, v, 1, albw_gfx::record::Stage::Geometry);
         } else {
             uint32_t* const out = space(2, 0x00497C08);
             out[0] = 0;
             out[1] = 0x00030280;
             wrote(2);
+            albw_gfx::record::tell(albw_gfx::record::Switches{albw_gfx::record::Stage::Geometry, 0});
         }
     }
 
@@ -496,7 +519,12 @@ void PrimitiveRendererCTR::drawMesh(PrimitiveMesh& mesh, const IndexStream& inde
     s.count = index.count;
     s.bytes = index.m0C;
     uint32_t* const out = space(18, 0x00113314);
-    wrote(uint32_t(nn::gr::makeDrawCommands(out, s) - out));   // 0x001132E8
+    albw_gfx::record::Piece piece;
+    piece.source.kind = albw_gfx::record::Source::Primitive;
+    piece.source.part = uint32_t(&mesh >= moreMeshes && &mesh < moreMeshes + 2 ? 7 + (&mesh - moreMeshes) : &mesh - meshes);
+    piece.moving_first = shapeSymbols[1].first;   // its matrix
+    piece.moving_count = 3;
+    wrote(uint32_t(nn::gr::makeDrawCommands(out, s, piece) - out));   // 0x001132E8
     lastMesh = &mesh;
 }
 
@@ -505,6 +533,7 @@ void PrimitiveRendererCTR::writeShape(const float model[12], const float color0[
     out[0] = shapeSymbols[1].first | 0x80000000;
     out[1] = 0x000F02C0;
     albw::mtx34_to_shader_constants(out + 2, model, 0x00BF02C1);   // 0x001150CC; the word after it left as it was
+    tellRows(shapeSymbols[1].first, model, 3);
     writeUniform(writeUniform(out + 16, shapeSymbols[2].first, color0), shapeSymbols[3].first, color1);   // 0x004A1828
     wrote(28);
 }
