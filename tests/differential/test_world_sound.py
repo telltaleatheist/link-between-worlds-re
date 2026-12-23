@@ -254,7 +254,7 @@ def frame_cases():
     out = []
     go = call('frame')
     # not at all while +0x58 is 0
-    out.append((MADE + ['ssysw 58 0', 'sm2w 128 1f', go, 'ssysw 58 80000000', go], None))
+    out.append((MADE + ['ssysw 58 0', 'sm2w 128 1f', go, 'ssysw 58 1', go], None))
     # held music over: what it kept waiting goes on, a battle's alone when there is one
     held = lambda k, kinds, **m: (k, 0, 0x30 + k, kinds, {int(n[1:], 16): v for n, v in m.items()})
     for rows_ in ([held(0, 1, m66=1)], [held(0, 1, m66=1), held(1, 4, m66=1), held(2, 8, m66=1)], [held(0, 1, m66=1), held(1, 4), held(2, 2, m65=1)],
