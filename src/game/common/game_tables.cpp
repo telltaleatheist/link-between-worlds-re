@@ -107,6 +107,7 @@ bool loadSoundNames(const uint8_t* code, std::size_t size) {
     gTables.actorKind00693810 = word(code, 0x00693810);
     gTables.actorKind00693700 = word(code, 0x00693700);
     gTables.actorKind00693350 = word(code, 0x00693350);
+    gTables.actorKind006932C4 = word(code, 0x006932C4);
     for (uint32_t i = 0; i < 15; ++i)
         gTables.heightScales[i] = albw_f32_from_bits(word(code, kHeightScales + 4 * i));
     return text(code, size, word(code, kStaffCreditName), gTables.staffCreditName) &&

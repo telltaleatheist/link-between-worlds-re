@@ -685,7 +685,12 @@ struct CameraSubject;
 // (0x003614CC), and 0x003613F0 gives it the Player (+0x10) and places in him: +0x1C is the Player's +0x3D0.
 struct Object0070FB60 {
     struct Part14 {
+        // What he does now, as far as the camera reads it.
+        struct Part48 {
+            uint32_t m58 = 0;   // +0x58: the angle he aims at
+        };
         int16_t m42 = 0;    // +0x42
+        const Part48* m48 = nullptr;   // +0x48
         const Object0070B728Part44* m70 = nullptr;   // +0x70
         uint8_t m7C = 0;    // +0x7C
         // Link's state machine is this part (player::StateMachine): whoever makes it gives its check53FD30 here.
@@ -834,6 +839,8 @@ struct Object0070FB60 {
 
     // 0x0053FD24, which runs on into 0x0053FD30: +0x14's check53FD30 with 0. Asked before Link goes over into the next field.
     static bool check53FD24(const Object0070FB60* link);
+    // 0x0053F400, which runs on into 0x0053F408: the angle he aims at (+0x14's +0x48's +0x58); 0 with no +0x48.
+    uint32_t aimAngle() const;
 
     // 0x005569BC and 0x00556A04: whether it is 0x67; whether it is 0x68, 0x69 or 0x6A.
     bool part14Is67() const;

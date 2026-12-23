@@ -106,13 +106,27 @@ public:
         // how much sooner it counts below or above for each hundredth he moves that way in a frame.
         void pictureLimits(float limits[2], float* give) const;
 
+        // These two are in follow_lead.cpp (docs/stages.md, "How far ahead the camera looks").
+        // 0x0036FA58: a frame of it. `from`: where the target was, for a lead that starts over; `alone`: nothing but Link
+        // is to be kept in the picture.
+        void step(const CameraSubject& subject, const float from[3], bool alone);
+        void settle();   // 0x0036F590: past the limit, what holds it is taken out of `now`; then no limit
+
         float now[3] = {};                         // +0x00
-        float m0C;                                 // +0x0C
-        uint8_t m10 = 0, m11 = 0, m12 = 0, m13 = 0;
-        uint8_t m14 = 0, m15 = 0, m16 = 1, m17 = 0;
+        float m0C;                                 // +0x0C: how much of the way to its goal it goes in a frame
+        uint8_t m10 = 0;                           // +0x10: the last frame's CameraSubject::m00
+        uint8_t m11 = 0;                           // +0x11: it starts over from where the target was
+        uint8_t m12 = 0;                           // +0x12: an aim put it farther out than walking does
+        uint8_t m13 = 0;                           // +0x13: the last aim was of the kind 5
+        uint8_t m14 = 0;                           // +0x14: it jumped this frame
+        uint8_t m15 = 0;                           // +0x15: no aim counts this frame
+        uint8_t m16 = 1;                           // +0x16: the sword's charge held it at nothing this frame
+        uint8_t m17 = 0;                           // +0x17: the frames a tag was looked for, 0 or 1; else done
         int16_t room = -1;                         // +0x18: below 0: every room
-        int16_t m1A = 0;                           // +0x1A
-        float m1C[3] = {}, m28[3] = {}, m34[3] = {};
+        int16_t m1A = 0;                           // +0x1A: the frames m28 has grown, up to 45
+        float m1C[3] = {};                         // +0x1C: the tag's offset
+        float m28[3] = {};                         // +0x28: how much of it is there
+        float m34[3] = {};                         // +0x34: the offset of the area Link is in, on its way
         float limit[3] = {};                       // +0x40: 0: none
 
         Lead();   // 0x003704C8
@@ -121,11 +135,12 @@ public:
     // How far away it is and how wide it sees (+0x98, 0x20 bytes).
     struct Zoom {
         void reset();   // 0x0029F9D0
+        void step();    // 0x0029FA1C: a frame of a change, in follow_lead.cpp
 
         uint8_t m00 = 0;                     // +0x00
-        float m04 = 0.0f, distance = 0.0f;   // +0x04, +0x08
-        float m0C = 0.0f, fov = 0.0f;        // +0x0C, +0x10
-        int32_t m14 = 0, m18 = 0;            // +0x14
+        float m04 = 0.0f, distance = 0.0f;   // +0x04: where it goes, +0x08
+        float m0C = 0.0f, fov = 0.0f;        // +0x0C: the same, +0x10
+        int32_t m14 = 0, m18 = 0;            // +0x14: the frames the change still takes; those before it starts
         const FollowView* owner = nullptr;   // +0x1C
     };
 

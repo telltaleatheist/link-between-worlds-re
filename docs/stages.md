@@ -419,6 +419,49 @@ What the original does that a reader should know:
 - **The 3D's numbers can be another view's.** When a view is let go of that has another over it (`0x001E8660`), its pose is dropped, but the 3D's depth and strength dropped are those kept for the *next* one. Ours does the same.
 - **The place in the ring is not asked for.** `0x001E8270` and `0x001E8660` look for a view from the ring's first slot, though views are put from where the ring starts. It starts at 0, and nothing found moves it.
 
+#### How far ahead the camera looks
+
+`FollowView::Lead` (+0x44 of the view, 0x4C bytes), in `follow_lead.cpp`. The camera looks at a place ahead of Link: the lead is that place less his own, before the height is added. `0x0036FA58` works it out each frame. `0x0034F96C` calls it when Link's +0x00 (`CameraSubject::m00`, what he does as the camera sees it) is 0, 4, 5, 6 or 8, and `0x0036FA1C` (nothing ahead) for any other. It takes where the target was in the last frame (less the view's height +0x24 and, with +0x22 set, less what held it in the room, +0x290) and whether the first box of what must be kept in the picture (+0xB8) is empty; that counts only for 8. Nothing of ours calls it yet.
+
+**How far, at most**: upright, an ellipse on the ground, 2 along x and 2.5 along z (up and down the picture), so it looks farther ahead when he walks up or down. Flat on a wall 1.25 either way. Each is times his speed (`m08`), which past 1 reaches farther and below 1 less far.
+
+**What it does in a frame**, by what Link does. The first that fits is taken:
+
+| when | the lead |
+|---|---|
+| he aims: `m00` is 4, 5 or 6 (and +0x15 is 0) | at once 2.5 the way he aims (`0x0053F400`). For 5 it is 2, the way he looks (the Player's +0x3E8), turned to the nearest of eight. It keeps that place as a limit too |
+| his sword is held ready or spins: 8, with nothing else to keep in the picture | at once 0 |
+| it starts over: +0x11 is set; or the last frame's `m00` was none of 0, 4, 5, 6 and 8 and is 0 now; or it was 8 and that held the lead at 0 | from where the target was: that place less Link's, at most 0.5 up or down, less the two offsets below, cut to the reach |
+| he stands: his speed is not above 0, or bit 0 of `m1C` is set, and nothing pushes him (`m10`, all 0) | it stays |
+| he goes | nearer to a goal: the reach the way he goes, times his speed, plus 35 and 25 times `m10`'s x and z, and that cut to the reach times his speed (or 1, when he is slower), unless he aimed just before |
+
+What gives the number: `0x002D12F8` asks Link's action now, each frame but while the +0x30 of the same object counts down (its slot +0x24, `0x0053F758`). Of the actions of docs/link.md, 4 is the bow's (`0x0053EEEC`), the hookshot's (`0x00559304`), the sand rod's (`0x005572E0`) and that of the `RS` ones (`0x00537C98`); 5 is the shield's (`0x005538D4`) and that of the `FireShot` ones (`0x00557208`); 8 is the sword's (`0x0054D130`) from `SwordWalk`'s 45th frame on, and in its two `Rolling` ones. None was found to give 6. These were read, not run.
+
+**How fast**: each frame it goes a part of what is left of the way (+0x0C), 0.01 at least and 0.5 at most (`0x004D838C`). He stands: the part is 0.0408. He goes: it falls by a tenth (0.1056) of the difference each frame, to 0.0126 when he is upright and 0.0253 when he is flat. So the camera sets off quickest and then drifts: from nothing to 2.5 ahead takes it 149 frames, half of it 34; flat, 79 and 22.
+
+- **After an aim** the lead is farther out than walking takes it (+0x12). While he stands, the part is then smaller the farther out it is, down to 0.01 at the aim's own 2.5 (2 for 5), so it sets off slowly. Going, it is not cut to the reach until it has come within it.
+- **Flat on a wall** it may not swing round: when it moved aside of the line to its goal, five times that is taken back, and when it would cross the line then, it is put on it.
+- +0x14 is set in a frame in which it jumps (an aim's first, or each of 6's; the sword's first; one that starts over). `0x003517A4` reads it: the room then holds the camera at once.
+
+**The limit** (+0x40): an aim's place, which x and z of the lead with its two offsets may not pass (`0x005581D4`). When the aim is over (and in every frame that has nothing to hold), `0x0036F590` takes the limit off: where the sum was past it, the offsets are taken out of the lead, so the place looked at does not jump.
+
+**Two offsets** are added when he is not flat. Both come from actors that show nothing (`camera_tags.h`):
+
+- **Of a room or of all rooms**: a `TagCameraOffset` (the actor 0x99). In the lead's first two frames one is looked for. Its offset is taken and it goes away. It comes in over 45 frames, slowly at both ends (half a cosine). With its `ARG` 3 not 0 it counts only in the room it stands in (`0x0054729C`), else in all.
+- **Of an area**: an `AreaCameraOffset` (0x9A), while Link is in its box. Each puts its number in the camera's +0xC0, eight at most, and the first whose box he is in counts (`0x00589050`, `0x00547D48`). It comes and goes by 0.08 a frame.
+
+Their `ARG` 0 and 1 are the offset along x and z in hundredths. The player's files have 4 of the first and 10 of the second, all with x 0 and z from -1 to -2, so all look farther up: `CaveLight7`, `DungeonBoss1`, `DungeonEast1` (its own room only) and `FieldLight43`; `CaveLight1`, `CaveLight2`, `CaveLight25`, `DungeonDark2` (3), `DungeonEast1` (3) and `FieldDark18`.
+
+**Which room a place is in** (`0x00581D48`, `0x0053B588`): the room whose box holds it, sides included; -1 for none. In several, the one for which half its size less (the place less its middle), squared in x and z, is least: the one whose corner at the greatest x and z is nearest.
+
+**A change of distance** (`0x0029FA1C`, `FollowView::Zoom`, each frame after the lead): +0x18 counts down before it starts; then the distance and the field of view go to +0x04 and +0x0C in a straight line over the frames in +0x14.
+
+**Off the picture's middle** (`0x00588F20`, and `0x00588F28` with a number for each way): Link's place through the top cameras' view and projection, from -1 to 1 each way, against a bound: bit 0 over it, 1 under it, 2 left, 3 right. `0x0034F96C` asks with 0.667.
+
+What else changes what the camera looks at (the height of the ground, jumps, the edges of the room, doors and scenes) is in `0x0034F96C`, not here: the lead's own height is only ever other than 0 after it starts over (0.5 at most), and goes to 0 as he walks.
+
+**Tests**: `lead_parts` calls each of these by itself; `lead_step` runs `0x0036FA58` frame by frame on made-up walks and at each bound, with what is no number among them; `lead_stages` on the rooms of the player's 9 stages with the two actors, with their entries' own numbers. The actors' makers are not run: the test writes what they would.
+
 **Stops, by name**: the step of the view that follows Link (`0x0034F96C`), what it does when it touches or crosses something (`0x0034F760`, `0x003516F4`), and the eye for a flat Link (`0x00670D14`, and `0x0066FA50`, each over 4,500 bytes): **a stage entered with Link flat on a wall stops there**. The world's scene makes the camera (`0x004EE6C8`, docs/world-frame.md).
 
 **Who reads it**: the post-effect filter's scroll (`0x0016D47C`: whether the view's +0x10C is 0 or more) and the 3D sounds (`0x002569FC`: whether there is a camera at all) read this object. Link's states read the view's +0x188 and +0x1BC through his own host (`src/game/player/state_machine.h`), as they do all the world's objects.

@@ -227,6 +227,12 @@ public:
     void step();            // 0x004ED740: a frame, with the picture and the sound told
     // 0x004ED868: the place is of the kind 0, 1 or 0x20 (Object00709DF8's +0x18).
     static bool outdoors();
+    // 0x00589050 (camera_tags.cpp): the offset of the first area of mC0's that `at` is in; false and none when it is in none.
+    bool areaOffset(float out[3], const float at[3]) const;
+    // 0x00588F20, which runs on into 0x00588F28 (follow_lead.cpp): the sides `at` is past in the picture, 1 being its edge:
+    // bit 0 over `up`, 1 under it, 2 left of `across`, 3 right of it.
+    static uint32_t sidesPast(const float at[3], float across, float up);
+    static uint32_t sidesPast(const float at[3], float both) { return sidesPast(at, both, both); }
 
     sead::SingletonDisposer<PlayCamera> singletonDisposer;   // +0x00
     const CameraRow* row = nullptr;   // +0x10
@@ -243,7 +249,8 @@ public:
     uint8_t m96 = 0, m97 = 0;         // +0x96: the last, +0x97
     uint8_t m98 = 0, m99 = 0;         // +0x98
     int32_t m9C = 0;                  // +0x9C
-    uint32_t mA0[8] = {}, mC0[8] = {};   // +0xA0, +0xC0
+    uint32_t mA0[8] = {};             // +0xA0
+    uint32_t mC0[8] = {};             // +0xC0: the numbers of the AreaCameraOffset actors, up to the first 0
     uint8_t mE1 = 0, mE2 = 0;         // +0xE1
     CameraPose poseE4;                // +0xE4
 

@@ -1,6 +1,6 @@
 # The world's own frame: what runs once a place is loaded, and what takes it down
 
-Written 2026-12-22, at 32fa0b9e (ALBW-353), as a survey: nothing here is ported unless it says so (W1, W2, W3, W5, W6, W7, most of W9 and W12 are: "What is ported", below). docs/stages.md has how a
+Written 2026-12-22, at 32fa0b9e (ALBW-353), as a survey: nothing here is ported unless it says so (W1, W2, W3, W5, W6, W7, most of W9, W11 and W12 are: "What is ported", below). docs/stages.md has how a
 stage's file becomes a place with things in it. This is what stands around that: the object that owns the place, its step, the
 camera, and what happens when Link leaves.
 
@@ -388,8 +388,8 @@ In porting order. Where "ran" is less than "bytes", the rest is reached only by 
 | W7 (ported) | The event that brings Link into a place, or over into the next stage | 3,220 | 17 | 1,464 | the short walk in, and the glide when you cross an edge | the event run from its start to its end on a made-up path | W6, W9, P2 |
 | W8 | The camera made, and put where a stage wants it | 4,432 | 23 | 4,432 | the view is right on the first frame | the maker, then a stage of each camera kind with Link at a door | L7 (ported) |
 | W9 | The camera's step | 5,076 | 19 | 4,308 | the view moves and shakes, and the picture and the sound follow it | a camera moved by hand for some hundred frames, with and without a shake and a fade between two views | W8 |
-| W10 | The camera that follows Link, 1 of 4: the function itself | 7,968 | 7 | 7,932 | the camera follows Link | `0x0034F96C` with what it calls answered; then whole, in a room | W9, W11, W12, Link's state |
-| W11 | The camera that follows Link, 2 of 4: `0x0036FA58` and what it calls | 5,076 | 18 | 4,596 | the same | direct calls for made-up places and speeds of Link | W9 |
+| W10 | The camera that follows Link, 1 of 4: the function itself | 7,968 | 7 | 7,932 | the camera follows Link | `0x0034F96C` with what it calls answered; then whole, in a room | W9, W11 (ported), W12 (ported), Link's state |
+| W11 (ported) | The camera that follows Link, 2 of 4: `0x0036FA58` and what it calls | 5,076 | 18 | 4,596 | the same | direct calls for made-up places and speeds of Link | W9 |
 | W12 (ported) | The camera that follows Link, 3 of 4: `0x0034CE10`, `0x002E15CC` and the smaller ones | 6,432 | 17 | 4,740 | the same | each called on made-up views, at the edges of a room and off them | W9 |
 | W13 | The camera that follows Link, 4 of 4: what never ran | 7,988 | 21 | 0 | the camera in the cases the runs did not meet | direct calls; first find which cases these are | W10 |
 | W14 (ported) | The world's part in the sound | 7,164 | 35 | 4,268 | a place's music starts, fades and changes with what happens | the calls the sound gets, in order, for each part of a visit | ALBW-324 |

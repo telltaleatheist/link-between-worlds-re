@@ -656,6 +656,13 @@ bool Object0070C8E0::serialTaken(int32_t serial) const {
     return (states[word / StageState::kWords].bits[word % StageState::kWords] >> (uint32_t(serial) & 31) & 1) != 0;
 }
 
+// 0x0053F400, 0x0053F408
+uint32_t Object0070FB60::aimAngle() const {
+    if (!m14)
+        originalFaults(0x0053F408, "no +0x14 on the Link object");
+    return m14->m48 ? m14->m48->m58 : 0;
+}
+
 // 0x00556D48
 bool Object0070FB60::part14Has44() const {
     if (!m14)

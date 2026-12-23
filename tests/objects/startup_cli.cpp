@@ -97,6 +97,7 @@
 #include "way_in_ops.h"
 #include "follow_ops.h"
 #include "play_camera_ops.h"
+#include "lead_ops.h"
 #include "quiet_actor.h"
 #include "archive_ops.h"
 #include "soundprep_image.h"
@@ -1840,6 +1841,8 @@ int main() {
             // the title's camera (tests/objects/camera_tour.py)
         } else if (objtest::wayInOp(text, answer, blocks, heaps)) {
             // the event of a way in (tests/objects/way_in.py)
+        } else if (objtest::leadOp(text, answer, blocks, heaps)) {
+            // how far ahead the camera looks (tests/objects/lead_read.py)
         } else if (objtest::actorOp(text, answer, blocks, heaps)) {
             // the actors made and run (tests/objects/actor_make.py)
         } else if (objtest::lifeOp(text, answer, blocks, heaps)) {

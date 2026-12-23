@@ -119,6 +119,8 @@ struct GameTables {
     uint32_t actorKind00693700;
     // The actor kind 0x0030598C plays the small Hyrule door's closing for (the word at 0x00693350).
     uint32_t actorKind00693350;
+    // The kind of the actor that moves what the camera looks at for a room (camera_tags.h; the word at 0x006932C4).
+    uint32_t actorKind006932C4;
     StageRow stageInRows[13];
     StageRow stageOutRows[3];
     // How much of a 3D sound's height below the listener counts in its heard distance, by its user parameter's bits 18

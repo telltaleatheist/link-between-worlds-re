@@ -19,6 +19,10 @@ bool roomShown(const Object0070C8E0* map, int32_t room);
 // with no stage or no `out`.
 bool findEntrance(const Object0070C8E0* map, StageEntrance* out, int32_t unique);
 
+// 0x00581D48, a tail call of 0x0053B588: which of the stage's rooms `at` is in, -1 for none or with no stage. In several, the
+// one whose corner at the greatest x and z is the nearest across the ground.
+int32_t roomAt(const Object0070C8E0* map, const float at[3]);
+
 // The stage's room `room`, below 0 the one Link is in. The original reads through null with no map (`atMap`) or no stage
 // (`atStage`), and past the stage's 64 rooms, or before them, whatever lies there (`atRoom`).
 StageRoom& stageRoom(const Object0070C8E0* map, int32_t room, uint32_t atMap, uint32_t atStage, uint32_t atRoom);

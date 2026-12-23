@@ -4,6 +4,7 @@
 #include "crt/arm_arith.h"
 #include "game/actor/actor_profile.h"
 #include "game/common/not_ported.h"
+#include "game/common/way_math.h"
 #include "game/engine/mtx_math.h"
 #include "game/engine/sin_cos_table.h"
 #include "game/engine/vec_math.h"
@@ -163,9 +164,8 @@ void HitReceiver::step() {
         if (albw_fcmp_le(reach, 0.0f))
             reach = -reach;
         reach *= 2.0f;
-        float x, z;
-        angle_table_pair(sinCosTable(), &x, &z, *angle);   // 0x004D80A4
-        const float out[3] = {x * reach, 0.0f, z * reach};
+        float out[3] = {0.0f, 0.0f, 0.0f};
+        way_along(out, *angle, reach);
         vec3_add(painting.position, place, out);
         painting.position[1] += 0.75f;
         set3(painting.size, kCylinder[0], kCylinder[1], kCylinder[2]);
