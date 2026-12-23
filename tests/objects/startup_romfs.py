@@ -122,7 +122,7 @@ class RomHooks:
         if pc in (OPEN_FILE, OPEN_DIR):
             return self._path(o.reg(1))[0] is not None
         if pc == CLOSE_DIR:
-            return o.reg(0) in self.dirs
+            return o.reg(0) in self.dirs or not o.reg(0)   # 0: a folder that did not open, closed
         return (o.reg(1) if pc == SIZE else o.reg(0) if pc == CLOSE else o.u32(o.reg(0)) & ~1) in self.files
 
     def _hook(self, uc, pc, size, user):

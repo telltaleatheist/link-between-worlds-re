@@ -714,9 +714,7 @@ bool op(const std::string& name, const std::vector<std::string>& words, X x0, se
     } else if (verb == "clear") {
         std::memset(save->entries, 0, sizeof save->entries);
     } else if (verb == "pass") {
-        if (x(0) == 2)
-            albw::StreetPassMgr::sTakeShadows = [](const uint8_t* part) { gPass.takeShadows(part); };
-        else
+        if (x(0) != 2)
             albw::StreetPass::sInstance = x(0) ? &gPass : nullptr;
     } else if (verb == "make") {
         sead::TaskBase::MakeArg make;

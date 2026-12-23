@@ -8,7 +8,7 @@ answered on both sides; title_ops.h is our side. One op, 'rtitle' and a verb; nu
                      animations are the first two of the first holder 'ranim hold' made, and whose
                      holder is the second; the 3D logo's two slots are noted too. The world is
                      the real one: world_read.py answers what its making calls
-  pass v             a StreetPass manager that notes what it is given (1), or none (0); 2: the game's own does, for the rest
+  pass v             a StreetPass manager that notes what it is given (1), or none (0); 2: the game's own, which runs on both sides
                      of the case
   make               the task by its factory (0x00688340) in the task's heap: its block, tables, names and camera
   take               the scene is the one the task manager made: its address, its state as the manager keeps it, its own
@@ -145,7 +145,7 @@ class TitleOps:
     def __init__(self, render):
         self.r, self.o = render, render.orig
         self.title, self.making, self.log, self.plays, self.nodes = 0, 0, '', 0, []
-        self.reached, self.stops, self.own_pass, self.areas = False, False, False, False
+        self.reached, self.stops, self.areas = False, False, False
         self.world, self.live = 0, 0   # the scene's, once it is made, and its events
         self.buttons = startup_file_button.FileButtonOps(self)
         self.choices = startup_file_choice.FileChoiceOps(self)
@@ -231,7 +231,7 @@ class TitleOps:
             else:
                 self.note(6, self.b(m + 4), r[1])
         elif pc == SHADOWS:
-            if r[0] != PASS and not self.own_pass:   # another manager's: ours stops there
+            if r[0] != PASS:   # another manager's own, which runs
                 return
             self.note(pc, r[1] - u(u(SAVE) + 0x14))
         elif pc == LOGO_SETUP:
@@ -629,9 +629,7 @@ class TitleOps:
         if verb == 'pass':
             o.put(PASS, PASS_VT)
             o.put(PASS_VT, SHADOWS)
-            if x(0) == 2:
-                self.own_pass = True
-            else:
+            if x(0) != 2:
                 o.put(STREET, PASS if x(0) else 0)
             (o.until.add if x(0) else o.until.discard)(SHADOWS)   # answered, or the stop it is
             return (self.line(),) + none

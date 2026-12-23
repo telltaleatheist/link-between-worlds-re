@@ -88,7 +88,7 @@ inline void picturesTold(const albw::CaptureFader& t, std::string& answer) {
 template <class Screens>
 bool op(const std::string& line, albw::AppFramework& fw, const Screens& screens, std::string& answer) {
     using namespace albw;
-    if (line.compare(0, 2, "cf") != 0)
+    if (line.compare(0, 2, "cf") != 0 || line.compare(0, 5, "cflag") == 0)   // that one is startup_cli.cpp's
         return false;
     std::istringstream in(line);
     std::vector<std::string> text;
