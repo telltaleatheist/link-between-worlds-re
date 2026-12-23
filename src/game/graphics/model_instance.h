@@ -239,6 +239,9 @@ public:
     void drawList2(int32_t on, int32_t index);   // 0x004CF864: slot 3, its third; bit 3
     void drawList3(int32_t on);                  // 0x004CF294: slot 4, its fourth; bit 4
     void drawList4(int32_t on);                  // 0x004CF118: slot 5, its fifth; bit 5
+    // 0x004CE008 (holder_2c3034.cpp): bit 2 of +0x164 cleared (set, with `on` not 1), and, unless `on` is 0, all its meshes put in
+    // the array of the pictures drawn beforehand (RenderSingleton::addToPictures).
+    void putInPictures(int32_t on);
     // 0x0070BB68: the shadow slots' mode for every instance, the argument's when below 0 (-1 at the start).
     static int32_t sShadowMode;
     // 0x004CE804: the material states numbered `number` (kept at +0x15C; nothing done when it is already, unless

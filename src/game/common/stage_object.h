@@ -88,6 +88,9 @@ struct StageRoom {
     bool holdCameraMove(float push[3], const float to[3], const float followed[3], const float from[3]);   // 0x005230E0
     void forgetCamera();
     void step();   // 0x0016EC48: a frame of its state
+    // Inline in 0x002769DC: its things are to be there, faded in or (without `fade`) at once, unless they are or come already.
+    void wake(bool fade);
+    void markSeen() const;   // 0x0016E8A8: in a dungeon, Link has been in it: its bit ("ARG" 10) of the kind's set at +0x15C
 
     // The states' handlers (the table at 0x0069DFFC; docs/world-frame.md, "How a room fills and empties").
     void enterSleep();       // 0x0016E898
@@ -174,6 +177,13 @@ public:
     // 0x002766D0: each room and the rooms its links name (by their "UNQ") put in each other's lists. A link to 0 or below
     // ends a room's links, so a room with the "UNQ" 0 cannot be named.
     void joinRooms();
+    // 0x002769DC: Link is in the room `number` from now on: the collision and the lights told, that room and those whose links name
+    // it woken (StageRoom::wake), its camera area made to forget, and the room noted as seen.
+    static void enterRoom(StageObject* stage, int32_t number, int32_t fade);
+    // 0x00276D80, before the pictures of the way into the room `number` are made: every room with something in it but that one
+    // and those whose links name it given to the render singleton (takeRoom), the last one's meshes left there. False, and
+    // nothing done, while a screen capture is shown.
+    static bool takeOtherRooms(StageObject* stage, int32_t number);
     // 0x00276ED4, as Link's way into the room he is in is over: every room that is there (+0x3FE) but this one, and those whose
     // links name it, sent off: with `fade` by way of FadeOut, else to Destroy at once. Then the floors of a dungeon, when he is
     // on another, and the interface's map.

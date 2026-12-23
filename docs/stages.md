@@ -361,7 +361,7 @@ What the original does that a reader should know:
 | a ring turned the other way | the camera is outside the shape: a tenth off its walls, round its corners too, and back out when it went through a wall since the last place | the same, with each point's number saying from how near its edge counts |
 | a path | to within its points' numbers of the nearest stretch, nine tenths of the way and 0.21 at most each time (`0x0037DE88`) | as for a place (`0x0029FAA8`) |
 
-`StageRoom::forgetCamera` (`0x0016E87C`), which entering a room calls (`0x002769DC`, not ported), makes a ring and a path forget the last place.
+`StageRoom::forgetCamera` (`0x0016E87C`), which entering a room calls (`0x002769DC`, docs/world-frame.md, "Into the next room"), makes a ring and a path forget the last place.
 
 **Who asks**: `0x003517A4`, a part of the camera that follows Link. With the place the camera had last it goes by `0x005820C8`, without one by `0x00581DF8`; the original was run through both, in a room with a box (`FieldDark10`) and in one of the Tower of Hera's rings. It is called by `0x0034F96C` and `0x0034F5B8`; `0x0034F96C` and `0x00120FBC` also call `0x00581DF8` themselves. `0x003517A4` and `0x0034F5B8` are ported (below), the other two are not, and nothing in our program makes the play camera yet, so no camera is held in it.
 

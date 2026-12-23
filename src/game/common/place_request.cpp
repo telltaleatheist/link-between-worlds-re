@@ -21,6 +21,8 @@
 #include "game/common/world_start.h"
 #include "game/engine/mtx_math.h"
 #include "game/engine/vec_math.h"
+#include "game/graphics/asset_singleton.h"
+#include "game/graphics/render_singleton.h"
 #include "game/sead/task_mgr.h"
 #include "game/sound/sound_system.h"
 #include "game/player/state_machine.h"
@@ -30,8 +32,9 @@ namespace albw {
 PlaceParts gPlaceParts = {
     sound::SoundSystem::roomAsked,
     sound::SoundSystem::placeAsked,
-    [](StageObject*, int32_t, int32_t) { notPorted(0x002769DC); },
+    StageObject::enterRoom,
     [](FollowView&, float*, int32_t&) { notPorted(0x0034F08C); },
+    display::AssetSingleton::enterRoom,
 };
 
 namespace {
@@ -301,6 +304,45 @@ bool WayInEvent::askWalk(const StageEntrance& entrance, const float dir[3], bool
     pace = &kWayInPace[kind == 0 || kind == 1 || kind == 0x20 ? kPaceOutdoors : kPaceIndoors];
     if (Object0070C8E0::sInstance && m7C == kWayIn)
         gPlaceParts.readyRoom(Object0070C8E0::sInstance->stage, room, 0);
+    return true;
+}
+
+// 0x002FD5E4
+bool WayInEvent::askRoom(const StageEntrance& entrance, bool pictures) {
+    m12 = 0;
+    if (!Object0070B728::sInstance || !Object0070B728::sInstance->ask(this))
+        return false;
+    m7C = kNextRoom;
+    roomBefore = room;
+    room = entrance.room;
+    PlayCamera::tellLook(PlayCamera::sInstance, look);
+    aim();   // without a stage, or past its rooms, it has stopped
+    const Object0070C8E0& map = *Object0070C8E0::sInstance;
+    // Whether a link of the room he goes to names the one he is in.
+    const int16_t unique = map.stage->rooms[room].entry.unique;
+    const StageRoomList& lead = there(map.currentRoom(), 0x002FD67C).namedBy;
+    bool known = false;
+    for (int32_t i = 0; i < lead.size() && !known; ++i)
+        known = lead.at(i)->entry.unique == unique;
+    pace = &kWayInPace[known ? kPaceNextRoom : kPaceOtherRoom];
+    eyeViewsMade = 0;
+    gPlaceParts.readyRoom(map.stage, room, 1);
+    if (pictures && StageObject::takeOtherRooms(map.stage, room) &&
+        there(display::RenderSingleton::sInstance, 0x0012F98C).makeEyeViews())
+        eyeViewsMade = 1;
+    return true;
+}
+
+// 0x002FDB40
+bool WayInEvent::askFlatRoom(const StageEntrance& entrance) {
+    m12 = 0;
+    if (!Object0070B728::sInstance || !Object0070B728::sInstance->ask(this))
+        return false;
+    m7C = kFlatRoom;
+    roomBefore = room;
+    room = entrance.room;
+    if (const Object0070C8E0* const map = Object0070C8E0::sInstance)
+        gPlaceParts.readyRoom(map->stage, room, 1);
     return true;
 }
 

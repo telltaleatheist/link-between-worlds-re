@@ -134,7 +134,7 @@ looked at and makes no difference: both answers go on alike.
 | Link's state 0x5F, told to walk in (`0x002923B0`, from the listener `0x004EF2E4`) | `0x002FD784` | kind 3, over the edge |
 | Link's code at `0x00291078` | `0x002FD784` | kind 1, through a way in, or 3, as his byte +0xD9 says |
 | Link's code at `0x0029128C` | `0x002FD59C` | kind 5, a crack |
-| Link's code at `0x002911C0` and `0x002911A8` | `0x002FD5E4`, and `0x002FDB40` when he is flat on a wall (neither is ported) | kind 2, and kind 4: another room |
+| Link's code at `0x002911C0` and `0x002911A8` | `0x002FD5E4`, and `0x002FDB40` when he is flat on a wall ("Into the next room", below) | kind 2, and kind 4: another room |
 | a request for another place (`0x00292528`) | none | nothing is filled in: its kind is what it was |
 
 `0x002FD784` (Link walks in by an entrance) works out where the camera is to be: the point on the way in that is nearest to what the camera looks at now, and from there the eye, at the pitch, yaw and distance the camera has. On a map whose camera has a
@@ -314,8 +314,12 @@ its first part. It took five functions that the list below leaves out or gives t
 of a stage's environment (`0x00387E0C`, `0x00387D10`). `0x00270E38`, which gives an area its lights, came after it (docs/lighting-setup.md, "An area's lights").
 
 **W17**, in `src/game/common/place_request.cpp` ("Asking for another place", below), with the stage's and its rooms' destructors in `stage_object.cpp`. `PlaceParts` names what it calls that the tests answer: the two calls that tell the
-music (`0x004EAD1C`, `0x004EB254`, W14's), and two that are not ported: the room a way in leads to made ready (`0x002769DC`), and where the camera is when Link is flat (`0x0034F08C`). The new stage's task is a stop too (`0x00518CCC`, in `KindParts`). Whether Link may leave (`0x0053FD30`) is
+music (`0x004EAD1C`, `0x004EB254`, W14's), the room a way in leads to made ready (`0x002769DC`) and its light (`0x002724E0`), which are ported, and one that is not: where the camera is when Link is flat (`0x0034F08C`). The new stage's task is a stop too (`0x00518CCC`, in `KindParts`). Whether Link may leave (`0x0053FD30`) is
 asked of Link's machine (`StateMachine::check53FD30`). Tests: `place_request`, `place_request_walk`, `place_request_maps` and `place_request_down` (`tests/differential/test_place_request.py`, `tests/objects/place_request.py`).
+
+**Into the next room** (the section of that name): `askRoom` and `askFlatRoom` in `place_request.cpp`, the rooms in `stage_object.cpp`, the collision's list in `collision_mgr.cpp`, the light in `src/game/graphics/place_light.cpp` and the
+pictures in `holder_2c3034.cpp`. What a room does as its things come (`0x0016E930`, `0x0016E8F8`) is ported (docs/stages.md); the writer of a machine's changes (`0x0010BEB4`) is a stop. Tests: `next_room_ask`, `next_room_ready`, `next_room_light`, `next_room_pictures` and
+`next_room_maps` (`tests/differential/test_next_room.py`, `tests/objects/next_room.py`): the rooms' own handlers are answered on both sides, and the light is by itself.
 
 **How it is told it is over**, in the same file, with the other rooms in `stage_object.cpp` and the map in `dungeon_map.cpp`. **One stop of its own is left**, the writer of a machine's
 changes (`0x0010BEB4`). Tests: `way_in_over`, `way_in_over_rooms` and `way_in_over_map` (`tests/differential/test_way_in_over.py`, `tests/objects/way_in_over.py`), on a made-up stage and made-up pictures. The rooms filled and emptied have `room_states`, `room_fill`, `room_actors_gone` and `room_states_player` (`tests/differential/test_room_things.py`), the last on a dungeon and a house of the player's own.
@@ -353,6 +357,40 @@ and what only the main game needs (`0x004C6668`, the layouts' archive 8) is left
 
 **W12**, in `src/game/common/follow_parts.cpp` and `angle_leaves.cpp` (and, from before, `follow_view.cpp` and `world_objects.cpp`): what the camera's frame asks for beside its own work: the angle it stands at, the places it keeps in sight, the look about with
 the control pad, Link kept in the picture, and the target held in the room's area. docs/stages.md, "The view that follows Link", says what each works out and how `0x0034F96C` uses them. Nothing in the game calls those of `follow_parts.cpp` until W10 is ported. `follow_parts` and `play_camera` run them.
+
+## Into the next room
+
+A dungeon, a cave or a house is one stage, with its rooms side by side. Walking from one into the next loads nothing: Link's code has the entrance he goes through (`0x00290EA8`), and it names the room it leads to. `0x002FD5E4` asks for the event of kind 2 with it,
+and `0x002FDB40` for kind 4 when he is flat on a wall. The entrance alone says which room it is: nothing here looks where he stands, so two rooms behind one edge make no difference, and the room he is in is made ready like any other. An entrance
+into no room (-1) isn't checked for: the original reads before the rooms then, and ours stops.
+
+**On foot**, once the events' object has taken the event (it is refused with no such object, when none may be asked, and when this one runs or waits already; then only +0x12 has been cleared):
+
+1. The event has the room he was in and the one he goes to. It takes the camera's own pitch, yaw, distance and depth as they are.
+2. It works out where the camera is to be in the new room (`0x002FD2CC`), held in that room's camera area.
+3. It picks how fast the camera goes there: **20 frames when a link of the new room names the one he is in, and 45 when none does**, with a slow start and end both times. The two are compared by the rooms' "UNQ".
+4. The room is made ready (below).
+5. When the caller wants the pictures of what stays behind (one crossing in the game does: docs/startup-world.md, "The picture under the world"), the other rooms' things are gathered and drawn into them.
+
+**Flat on a wall** the camera isn't the event's: it follows him along the wall. So there is only the room before, the room after, and step 4.
+
+**A room made ready** (`0x002769DC`, `StageObject::enterRoom`). It runs as the walk begins, not at its end:
+
+- The stage has the room as the one he is in, and the last as the one before. So all that asks where Link is gets the new room from then on, while he still walks.
+- The collision is told (`0x004A8610`): that room and each whose links name it go to the end of its list at +0xBF3C, unless they are in it. None is taken out here: only the end of the stage does that. So the list holds all the rooms he has been near.
+- The light changes at once (`0x002724E0`, below).
+- That room, and each whose links name it, is to have its things there: a room that sleeps or goes begins to fade in (1), or has them at once (2) when the caller says so, as at the start of a stage. One that fades in or is there already is left alone.
+- The camera area of the room he is in now forgets the camera's last place.
+- In a dungeon (kinds 9 to 0x15) the room's bit is set among those seen (`0x0016E8A8`), by its number on the map (`ARG` 10). That is what takes its cover off the map when the map is next drawn.
+
+The other rooms aren't touched. They go when the event is told he is there ("The other rooms", above).
+
+**Its light** (`0x002724E0`; docs/lighting-setup.md has where the areas come from). Each room of the stage is given its area anew: the first whose numbers hold the room's "UNQ". Then the area he is in is picked by the flags as they are now. An area for no room in particular whose flag is as it
+asks wins at once. Otherwise, of those that name this room, the one whose flag has the highest set, then the highest number, wins. The new area's color set, places, colors and effects are there in the same frame: nothing fades. In a dark area in the kinds 0x18 to 0x1A bit 3 of the render singleton's +0x2C1F is
+set, elsewhere cleared; what that does in play is not checked.
+
+**The things left behind, for the pictures** (`0x00276D80`). Each room that isn't asleep, but for the new one and those whose links name it, gives the meshes of its things to the array the pictures are drawn from, and they are drawn nowhere else then. Link's own are left out. Each room empties the array first, so only the last room's are in the pictures.
+A thing belongs to a room by its entry (`0x005478B0`): one that is made anew each time (no "SER") also when it has no room, one with a serial only when its profile's +0x21 is 1.
 
 ## Asking for another place
 

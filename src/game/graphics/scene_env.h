@@ -115,6 +115,14 @@ public:
     void reset() override;
     void read(const ByamlIter& entry) override;
 
+    // Whether it is for the room of that "UNQ" (inline in 0x00272E30, 0x00272FA4 and 0x00273210).
+    bool isFor(int16_t unique) const {
+        for (int32_t k = 0; k < count; ++k)
+            if (numbers[k] == unique)
+                return true;
+        return false;
+    }
+
     int32_t count = 0;            // +0x5D4
     int32_t capacity = 0x20;      // +0x5D8 (+0x5DC points at +0x5E0)
     int16_t numbers[32] = {};     // +0x5E0: for kind 3, the AssetSingleton::m7CB0s it is for

@@ -57,6 +57,10 @@ struct Placement {
     // 0x005474F0 (`how` 1) and 0x00547550 (`how` 2): it has a serial, and its profile's +0x21 is `how`.
     bool waitsAs(uint8_t how) const;
 
+    // 0x005478B0: whether its actor belongs to the room `room_`: not with bit 0 of +0x2C0. One with a serial only when it is
+    // that room's and its profile's +0x21 is 1; one without also when it has no room.
+    bool isIn(int32_t room_) const;
+
     // What the making of its actor asks (actor_queue.cpp).
     // 0x00547AE8: it has a serial and its "TYP" is 9: scenery with a heap sized by its links.
     bool isMass() const;

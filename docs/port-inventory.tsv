@@ -2214,7 +2214,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0012F77C	112	honest	src/work7/ds1/func_0012F77C.cpp	unknown	no evidence	src/game/graphics/render_singleton.cpp RenderSingleton::createInstance	startup_render_singleton		layout		
 0012F7EC	148	unmatched		unknown	no evidence	src/game/graphics/render_singleton.cpp albw::display::RenderSingleton::addToList1	startup_instance_down,startup_post_filter				
 0012F880	104	hack	src/work8/perm_server/0012F880_match.cpp	unknown	no evidence	src/game/graphics/render_singleton.cpp albw::RenderSingleton::addToDraw	startup_model_cull,startup_calc_draw		casts		
-0012F8E8	44	honest	src/work7/gpt23/func_0012F8E8.cpp	unknown	no evidence				layout		
+0012F8E8	44	honest	src/work7/gpt23/func_0012F8E8.cpp	unknown	no evidence	src/game/graphics/holder_2c3034.cpp albw::display::RenderSingleton::addToPictures	next_room_pictures,next_room_ask		layout		
 0012F914	664	unmatched		unknown	no evidence	src/game/graphics/holder_2c3034.cpp RenderSingleton::makeEyeViews	startup_eye_views_made				
 0012FBAC	116	unmatched		unknown	no evidence	src/game/graphics/render_singleton.cpp albw::display::RenderSingleton::removeFromList1	startup_instance_down,startup_post_filter				
 0012FC20	280	unmatched		unknown	no evidence	src/game/graphics/render_singleton.cpp RenderSingleton::chooseEye	startup_world_drawn				
@@ -2228,7 +2228,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001302A8	116	unmatched		unknown	no evidence	src/game/graphics/render_singleton.cpp albw::display::RenderSingleton::removeFromList2	startup_instance_down,startup_post_filter				
 0013031C	24	honest	src/work5/templater/gen/func_0013031C.cpp	unknown	no evidence	src/game/graphics/camera_reset.cpp albw::display::RenderSingleton::setStereo	play_camera_step		layout		
 00130334	148	unmatched		unknown	no evidence	src/game/graphics/render_singleton.cpp RenderSingleton::chooseLayer	startup_layers_recorded				
-001303C8	216	unmatched		unknown	no evidence						
+001303C8	216	unmatched		unknown	no evidence	src/game/graphics/holder_2c3034.cpp albw::display::RenderSingleton::takeRoom	next_room_pictures,next_room_ask				
 001304A0	80	honest	src/work7/gpt15/variants/001304A0/v0.cpp	unknown	no evidence				layout		
 001304F0	380	unmatched		unknown	no evidence	src/game/graphics/render_singleton.cpp RenderSingleton::drawList	startup_meshes_walked				
 0013066C	120	hack	src/work8/perm_local/imported/func_0013066C.c	unknown	no evidence	src/game/graphics/render_singleton.cpp RenderSingleton::recordLayer0	startup_layers_recorded		free		
@@ -3131,7 +3131,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0016B1B8	300	honest	src/work8/lead/matched_1020/0016B1B8.cpp	unknown	no evidence	src/game/graphics/place_light.cpp albw::Object70BB18::prepareStage	startup_place_light		layout		
 0016B2E4	340	unmatched		engine	string: %s/%s (1)	src/game/graphics/place_light.cpp albw::Object70BB18::loadLightSet	startup_place_light				
 0016B438	12	honest	src/work5/templater/gen/func_0016B438.cpp	unknown	no evidence	src/work5/templater/gen/func_0016B438.cpp (upstream source, built natively)	upstream_unknown_3		free		
-0016B444	268	unmatched		unknown	no evidence						
+0016B444	268	unmatched		unknown	no evidence	src/game/graphics/place_light.cpp albw::Object70BB18::enterRoom	next_room_light				
 0016B550	104	honest	src/work8/audit_reloc/fix/src/0016B550.cpp	unknown	no evidence	src/game/common/object_0070bb18.cpp albw::Object70BB18::createInstance	startup_lights,startup_render_setup,startup_root_prepare,startup_main_loop		layout		
 0016B5B8	160	unmatched		unknown	no evidence	src/game/graphics/area_change.cpp albw::Object70BB18::useArea	startup_area,startup_light_calc				
 0016B658	76	honest	src/work7/gpt16/func_0016B658.cpp	unknown	no evidence	src/game/graphics/mesh_material.cpp lightChanged	startup_mesh_material		layout		
@@ -3171,7 +3171,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0016E834	72	honest	src/work8/lead/matched_1020/0016E834.cpp	unknown	no evidence	src/game/common/stage_object.cpp albw::StageRoom::executeFadeOut	room_states		layout		
 0016E87C	28	honest	src/work7/gpt16/func_0016E87C.cpp	unknown	no evidence	src/game/common/stage_object.cpp albw::StageRoom::forgetCamera	camera_hold		layout		
 0016E898	16	honest	src/work5/templater/gen/func_0016E898.cpp	unknown	no evidence	src/work5/templater/gen/func_0016E898.cpp (upstream source, built natively)	upstream_unknown_3		free		
-0016E8A8	80	honest	src/work8/lead/matched_1020/0016E8A8.cpp	unknown	no evidence				layout		
+0016E8A8	80	honest	src/work8/lead/matched_1020/0016E8A8.cpp	unknown	no evidence	src/game/common/stage_object.cpp albw::StageRoom::markSeen	next_room_ready,next_room_maps		layout		
 0016E8F8	56	honest	src/work8/nm1/g16_n.cpp	unknown	no evidence	src/game/common/stage_object.cpp albw::StageRoom::enterActive	room_states,room_states_player		free		
 0016E930	44	honest	src/work7/gpt16/func_0016E930.cpp	unknown	no evidence	src/game/common/stage_object.cpp albw::StageRoom::enterFadeIn	room_states,room_states_player		free		
 0016E95C	116	honest	src/work8/lead/matched_1020/0016E95C.c	unknown	no evidence	src/game/common/stage_object.cpp albw::StageRoom::enterDestroy	room_states,room_states_player		casts		
@@ -7084,13 +7084,13 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00271D94	916	unmatched		unknown	no evidence	src/game/graphics/area_change.cpp albw::display::AssetSingleton::changePostEffect	startup_area,startup_light_calc				
 00272128	464	unmatched		unknown	no evidence	src/game/graphics/place_light.cpp albw::display::AssetSingleton::areaEnvironment	startup_place_light				
 002722F8	488	unmatched		unknown	no evidence	src/game/graphics/place_light.cpp albw::display::AssetSingleton::prepareKind	startup_place_light				
-002724E0	144	honest	src/work7/ds3/func_002724E0.cpp	unknown	no evidence				layout		
+002724E0	144	honest	src/work7/ds3/func_002724E0.cpp	unknown	no evidence	src/game/graphics/place_light.cpp albw::display::AssetSingleton::enterRoom	next_room_light		layout		
 00272570	104	honest	src/work7/ds3/func_00272570_nw.cpp	unknown	no evidence	src/game/graphics/asset_singleton.cpp albw::display::AssetSingleton::createInstance	startup_asset_singleton,startup_render_setup,startup_root_prepare,startup_main_loop		layout		
 002725D8	1608	unmatched		unknown	no evidence	src/game/graphics/place_light.cpp albw::display::AssetSingleton::copySwitches	startup_place_light				
 00272C20	416	unmatched		unknown	no evidence	src/game/graphics/area_change.cpp albw::display::AssetSingleton::changeEffect	startup_area,startup_light_calc				
 00272DC0	112	honest	src/work8/lead/matched_1020/00272DC0.cpp	unknown	no evidence				layout		
-00272E30	372	unmatched		unknown	no evidence						
-00272FA4	620	unmatched		unknown	no evidence						
+00272E30	372	unmatched		unknown	no evidence	src/game/graphics/place_light.cpp albw::display::AssetSingleton::giveRoomAreas	next_room_light				
+00272FA4	620	unmatched		unknown	no evidence	src/game/graphics/place_light.cpp albw::display::AssetSingleton::startAreas	next_room_light				
 00273210	844	unmatched		unknown	no evidence	src/game/graphics/asset_singleton.cpp albw::display::AssetSingleton::changeArea	startup_area,startup_light_calc,startup_calc_draw				
 0027355C	852	unmatched		unknown	no evidence	src/game/graphics/area_change.cpp albw::display::AssetSingleton::changeLightPlaces	startup_area,startup_light_calc				
 002738B0	16	honest	src/work8/audit_reloc/fix/src/002738B0.cpp	unknown	no evidence	src/game/common/world_start.cpp albw::Object00709DF8::leave	world_start		layout		
@@ -7136,8 +7136,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002767E8	168	unmatched		unknown	no evidence	src/game/common/stage_object.cpp albw::StageObject::setRoom	stage_system				
 00276890	192	unmatched		unknown	no evidence						
 00276950	140	honest	src/work8/lead/matched_1020/00276950.cpp	unknown	no evidence	src/game/common/stage_object.cpp albw::StageObject::setEntrance	stage_system		free*: wraps		
-002769DC	932	unmatched		unknown	no evidence						
-00276D80	236	unmatched		unknown	no evidence						
+002769DC	932	unmatched		unknown	no evidence	src/game/common/stage_object.cpp albw::StageObject::enterRoom	next_room_ready,next_room_ask,next_room_maps				
+00276D80	236	unmatched		unknown	no evidence	src/game/common/stage_object.cpp albw::StageObject::takeOtherRooms	next_room_pictures,next_room_ask				
 00276E6C	64	honest	src/work8/lead/matched_1020/00276E6C_replace_pragma1126.c	enemies	callers: all 2 callers are enemies				casts		
 00276EAC	40	honest	src/work7/gpt17/func_00276EAC.cpp	unknown	no evidence	src/game/common/stage_object.cpp albw::StageObject::addBlock	stage_system		layout		
 00276ED4	736	unmatched		unknown	no evidence	src/game/common/stage_object.cpp albw::StageObject::leaveOtherRooms	way_in_over,way_in_over_rooms,way_in_over_map				
@@ -9287,10 +9287,10 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002FD11C	432	unmatched		unknown	no evidence	src/game/common/way_in_event.cpp albw::WayInEvent::arrived	way_in_over				
 002FD2CC	720	unmatched		unknown	no evidence	src/game/common/way_in_event.cpp albw::WayInEvent::aim	way_in_room,way_in_maps				
 002FD59C	72	honest	src/work8/nm3/v_fd5.cpp	unknown	no evidence	src/game/common/place_request.cpp albw::WayInEvent::askCrack	place_request_walk		layout		
-002FD5E4	416	unmatched		unknown	no evidence						
+002FD5E4	416	unmatched		unknown	no evidence	src/game/common/place_request.cpp albw::WayInEvent::askRoom	next_room_ask,next_room_maps				
 002FD784	900	unmatched		unknown	no evidence	src/game/common/place_request.cpp albw::WayInEvent::askWalk	place_request_walk,place_request_maps				
 002FDB08	56	honest	src/work7/gpt25/best/func_002FDB08.cpp	unknown	no evidence				layout		
-002FDB40	132	honest	src/work8/lead/matched_1020/002FDB40_replace_pragma1126.c	unknown	no evidence				casts		
+002FDB40	132	honest	src/work8/lead/matched_1020/002FDB40_replace_pragma1126.c	unknown	no evidence	src/game/common/place_request.cpp albw::WayInEvent::askFlatRoom	next_room_ask,next_room_maps		casts		
 002FDBC4	296	no_source		unknown	no evidence	src/game/common/way_in_event.cpp albw::WayInEvent::end	way_in,way_in_room,way_in_maps				
 002FDCEC	312	unmatched		unknown	no evidence	src/game/common/way_in_event.cpp albw::WayInEvent::start	way_in,way_in_room,way_in_maps				
 002FDE24	96	honest	src/work7/ds3/func_002FDE24.cpp	unknown	no evidence	src/game/common/way_in_event.cpp albw::WayInEvent::withdrawn	way_in		layout		
@@ -16815,7 +16815,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004A8304	48	honest	src/work7/gpt28/func_004A8304.cpp	unknown	no evidence	src/game/collision/collision_mgr.cpp albw::CollisionMgr::remove	read_ahead_strip		layout		
 004A8334	560	unmatched		unknown	no evidence						
 004A8564	172	honest	src/work8/lead/matched_1020/004A8564.cpp	unknown	no evidence				layout		
-004A8610	284	unmatched		unknown	no evidence						
+004A8610	284	unmatched		unknown	no evidence	src/game/collision/collision_mgr.cpp albw::CollisionMgr::addRooms	next_room_ready,next_room_ask,next_room_maps				
 004A872C	112	honest	src/work8/lead/matched_1020/004A872C.cpp	unknown	no evidence				layout		
 004A879C	404	unmatched		unknown	no evidence	src/game/collision/collision_mgr.cpp albw::CollisionMgr::add	actor_life				
 004A8930	716	unmatched		unknown	no evidence						
@@ -17337,7 +17337,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004CDF40	72	unmatched		unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070B728::setFlag	startup_sound_commands				
 004CDF88	124	unmatched		unknown	no evidence						
 004CE004	4	honest	src/work8/audit_reloc/fix/src/004CE004.cpp	unknown	no evidence	src/game/common/world_step.cpp albw::Object0070B728::dropStage	world_events		free		
-004CE008	180	unmatched		unknown	no evidence						
+004CE008	180	unmatched		unknown	no evidence	src/game/graphics/holder_2c3034.cpp albw::display::ModelInstance::putInPictures	next_room_pictures,next_room_ask				
 004CE0BC	1036	unmatched		unknown	no evidence	src/game/graphics/model_instance.cpp albw::display::ModelInstance::init	startup_model_instance				
 004CE4C8	452	unmatched		unknown	no evidence	src/game/graphics/model_instance.cpp albw::display::ModelInstance::drawList1	startup_instance_down,startup_post_filter				
 004CE68C	172	unmatched		unknown	no evidence	src/game/graphics/model_instance.cpp albw::display::ModelInstance::attach	startup_model_instance				
@@ -19667,7 +19667,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00547724	12	honest	src/work5/templater/gen/func_00547724.cpp	unknown	no evidence	src/game/common/stage_object.cpp albw::Object00706E20::leaveFloor (inlined)	room_actors_gone		layout		
 00547730	340	unmatched		unknown	no evidence						
 00547884	44	honest	src/work7/gpt29/func_00547884.cpp	enemies	callers: all 2 callers are enemies				layout		
-005478B0	84	honest	src/work8/lead/matched_1020/005478B0_replace_pragma1126.c	unknown	no evidence				casts		
+005478B0	84	honest	src/work8/lead/matched_1020/005478B0_replace_pragma1126.c	unknown	no evidence	src/game/common/stage_entries.cpp albw::Placement::isIn	next_room_pictures,next_room_ask		casts		
 00547904	144	honest	src/work8/lead/matched_1020/00547904_replace_pragma1126.c	unknown	no evidence	src/game/common/actor_queue.cpp albw::Placement::isSmall	stage_actors		casts		
 00547994	304	unmatched		unknown	no evidence						
 00547AC4	36	honest	src/work7/gpt21/func_00547AC4.cpp	unknown	no evidence	src/game/common/stage_object.cpp albw::StageObject::makeRoomThings (inlined)	room_fill		layout		

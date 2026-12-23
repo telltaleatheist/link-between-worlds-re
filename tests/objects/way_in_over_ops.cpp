@@ -14,6 +14,7 @@
 #include "crt/arm_float.h"
 #include "game/actor/actor_profile.h"
 #include "game/common/actors.h"
+#include "game/collision/collision_mgr.h"
 #include "game/common/dungeon_map.h"
 #include "game/common/object_00709df8.h"
 #include "game/common/stage_object.h"
@@ -48,8 +49,12 @@ uint32_t roomNumber(const Room* room) { return uint32_t(room - stageMap().stage-
 struct ToldRoom : Room {
     void leave(int32_t next) { wayInSaid("leave," + hex(roomNumber(this)) + "," + hex(uint8_t(state.current)) + "," + hex(uint8_t(next))); }
     void enter() { wayInSaid("enter," + hex(roomNumber(this)) + "," + hex(uint8_t(state.current)) + "," + hex(uint8_t(state.previous))); }
-    void quiet() {}
-    void quietly(int32_t) {}
+    // The first slot of the original's table is what takes a room down: out of the collision's list, with one.
+    void quiet() {
+        if (albw::CollisionMgr::sInstance && (node504.next || node504.prev))
+            albw::CollisionMgr::sInstance->mBF3C.erase(&node504);
+    }
+    void quietly(int32_t) { quiet(); }
 };
 
 // way_in_over.py's 'ovcrowd': the actors, their classes and their table.

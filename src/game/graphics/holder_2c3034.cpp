@@ -422,6 +422,47 @@ bool RenderSingleton::makeEyeViews() {
     return true;
 }
 
+// 0x0012F8E8
+void RenderSingleton::addToPictures(RenderSingleton* rs, MeshDraw* mesh) {
+    if (!rs)
+        originalFaults(0x0012F8F0, "no render singleton: its array of meshes read through null");
+    sead::PtrArrayImpl& to = rs->poolC.array;
+    if (to.ptrNum < to.ptrNumMax)
+        to.ptrs[to.ptrNum++] = mesh;
+}
+
+// 0x004CE008
+void ModelInstance::putInPictures(int32_t on) {
+    flags = on == 1 ? flags & ~4u : flags | 4u;
+    if (!on)
+        return;
+    for (const sead::PtrArrayImpl* const list : {&meshes, &meshes68})
+        for (int32_t i = 0; i < list->ptrNum; ++i)
+            RenderSingleton::addToPictures(RenderSingleton::sInstance, static_cast<MeshDraw*>(list->ptrs[i]));
+}
+
+// 0x001303C8
+void RenderSingleton::takeRoom(RenderSingleton* rs, int32_t room) {
+    const Object00706E20* const actors = Object00706E20::sInstance;
+    const Object0070FB60* const link = Object0070FB60::sInstance;
+    if (!actors || !link)
+        return;
+    const uint32_t links = Object0070FB60::actorNumber(link);
+    if (!rs)
+        originalFaults(0x00130408, "no render singleton: its array of meshes emptied through null");
+    rs->poolC.array.ptrNum = 0;
+    for (sead::ListNode* n = rs->list50.front(); n != rs->list50.end(); n = n->next) {
+        ModelInstance* const instance = static_cast<sead::TListNode<ModelInstance>*>(n)->data;
+        if (!instance || !instance->world || instance->world->m04 == links)
+            continue;
+        const Actor* const actor = Object00706E20::find(actors, instance->world->m04);
+        if (!actor || !actor->record.isIn(room))
+            continue;
+        instance->putInPictures(1);
+        instance->flags |= 1;
+    }
+}
+
 // 0x0012F62C
 void RenderSingleton::dropEyeViews() {
     eyeViews[0] = eyeViews[1] = nullptr;

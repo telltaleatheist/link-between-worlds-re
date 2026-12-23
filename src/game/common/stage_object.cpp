@@ -15,10 +15,14 @@
 #include "game/common/entry_actor.h"
 #include "game/common/not_ported.h"
 #include "game/common/object_00709df8.h"
+#include "game/common/object_0070b800.h"
+#include "game/common/place_request.h"
 #include "game/common/way_in_event.h"
 #include "game/common/world_objects.h"
 #include "game/crt/float_to_s64.h"
 #include "game/engine/vec_math.h"
+#include "game/graphics/asset_singleton.h"
+#include "game/graphics/render_singleton.h"
 #include "game/message/msg_mgr.h"
 #include "game/sead/heap.h"
 
@@ -433,6 +437,70 @@ void StageObject::joinRooms() {
             }
         }
     }
+}
+
+void StageRoom::wake(bool fade) {
+    if (state.current != FadeIn && state.current != Active)
+        state.changeState(fade ? FadeIn : Active);
+}
+
+// 0x0016E8A8. FIX (A): docs/fixes.md.
+void StageRoom::markSeen() const {
+    const Object00709DF8* const world = Object00709DF8::sInstance;
+    if (!world)
+        originalFaults(0x0016E8B0, "no world: the kind of place read through null");
+    if (static_cast<uint32_t>(world->room.kind - 9) > 0xC)
+        return;
+    Object0070C8E0* const map = Object0070C8E0::sInstance;
+    if (!map)
+        originalFaults(0x0016E8D8, "no object at 0x0070C8E0: its kind read through null");
+    if (!map->m40)
+        originalFaults(0x0016E8E0, "no current kind: the rooms seen read through null");
+    const uint32_t bit = entry.arg10, word = 16 + (bit >> 5);
+    if (word >= sizeof map->m40->bits11C / sizeof map->m40->bits11C[0])
+        originalFaults(0x0016E8E0, "a room's number on the map past the kind's flags: the original writes in the next kind's");
+    map->m40->bits11C[word] |= 1u << (bit & 31);
+}
+
+// 0x002769DC. FIX (A), here and below: docs/fixes.md.
+void StageObject::enterRoom(StageObject* stage, int32_t number, int32_t fade) {
+    if (!stage)
+        originalFaults(0x002769FC, "no stage: the room Link is in read through null");
+    stage->lastRoom = stage->room;
+    stage->room = static_cast<int16_t>(number);
+    CollisionMgr::addRooms(CollisionMgr::sInstance, *stage);
+    if (static_cast<uint32_t>(number) >= static_cast<uint32_t>(kRooms))
+        originalFaults(0x00276A40, "a room past the stage's 64: read past the rooms");
+    StageRoom& to = stage->rooms[number];
+    gPlaceParts.roomLight(display::AssetSingleton::sInstance, to.entry.unique, number);
+    to.wake(fade != 0);
+    for (int32_t i = 0; i < to.namedBy.size(); ++i)
+        to.namedBy.at(i)->wake(fade != 0);
+    // What the rooms' handlers do comes first: the original asks again which room he is in.
+    const int32_t now = stage->room;
+    if (now >= 0 && stage->roomCount > now) {
+        if (now >= kRooms)
+            originalFaults(0x0016E87C, "a room past the stage's 64: its camera area read past the rooms");
+        stage->rooms[now].forgetCamera();
+    }
+    to.markSeen();
+}
+
+// 0x00276D80
+bool StageObject::takeOtherRooms(StageObject* stage, int32_t number) {
+    if (!Object70B800::captureHidden(Object70B800::sInstance))
+        return false;
+    if (!stage)
+        originalFaults(0x00276DC4, "no stage: its count of rooms read through null");
+    if (stage->roomCount > 0 && static_cast<uint32_t>(number) >= static_cast<uint32_t>(kRooms))
+        originalFaults(0x00276DF8, "a room past the stage's 64: the rooms that name it read past the rooms");
+    for (int32_t i = 0; i < stage->roomCount; ++i) {
+        const StageRoom& other = stage->rooms[i];
+        if (i == number || other.state.current < StageRoom::FadeIn || stage->namedBy(i, number))
+            continue;
+        display::RenderSingleton::takeRoom(display::RenderSingleton::sInstance, other.number);
+    }
+    return true;
 }
 
 // 0x00276ED4

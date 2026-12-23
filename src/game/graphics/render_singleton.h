@@ -261,6 +261,11 @@ public:
     // emptied first. The far scenery is left out of the world meanwhile. False, and nothing done, while a screen capture is shown;
     // false with no actors too, though the pictures are made.
     bool makeEyeViews();
+    // 0x001303C8 (there too): the array at +0x207C emptied, and filled with the meshes of every instance whose actor is in the
+    // room `room` of the stage (Placement::isIn), Link's left out; those instances are in no pass but the pictures' then.
+    static void takeRoom(RenderSingleton* rs, int32_t room);
+    // 0x0012F8E8: a mesh put last in that array, nothing when it is full.
+    static void addToPictures(RenderSingleton* rs, MeshDraw* mesh);
     // 0x0012F62C (there too): both let go, and the far scenery back in the world.
     void dropEyeViews();
     // 0x00130C1C: the fixed commands, the state commands and the viewport's called, then that camera and projection given to the
@@ -296,7 +301,7 @@ public:
     sead::ListImpl list50;                                       // +0x50
     SlotPool poolA;                                              // +0x5C
     PointerPool poolB;                                           // +0x1870: the meshes to draw (addToDraw)
-    PointerPool poolC;                                           // +0x207C
+    PointerPool poolC;                                           // +0x207C: the meshes of the pictures drawn beforehand (makeEyeViews)
     PointerPool* layerMeshes = nullptr;                          // +0x2888: the first layer's meshes: the array at +0x1870
     sead::ListImpl lists[5];                                     // +0x288C, 0xC apart
     sead::ListImpl* layerList = nullptr;                         // +0x28C8: the other layers' meshes: list 2 or 3

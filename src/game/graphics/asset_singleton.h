@@ -196,6 +196,16 @@ public:
     // "amb" (area_lights.cpp).
     void giveAreaSets(int32_t area);
 
+    // 0x002724E0, as Link comes into the room whose "UNQ" is `unique` and whose number is `number`: every room's area found and
+    // lit, the area he is in found by the flags as they are, and its light, places, colors and effects there at once.
+    static void enterRoom(AssetSingleton* self, int16_t unique, int32_t number);
+    // 0x00272E30: the area each of the stage's rooms is in (StageRoom::m3FC: the first of the first pool's environments that
+    // names its "UNQ", -1 with none), and an entry of the lights for the stage as a whole and for each area that has none yet.
+    void giveRoomAreas();
+    // 0x00272FA4: the environments' marks cleared, and the area for the room m7CB0 taken (m7CAC): the first whose flag is as it
+    // asks of those for no room, else of those for this one the one whose flag is the furthest on. It starts the list of those on.
+    void startAreas();
+
     // 0x00273210, from the lights' step: the area's environments that wait on a flag (the first pool's, +0x578 the flag's
     // bank and +0x576 its number) come on and go off, the last to come on is the area Link is in, and when that changes
     // and `apply` is set the lights and the environment are told (docs/render-task.md, "The area's environment").
@@ -231,8 +241,8 @@ public:
     EnvColors colors;                                            // +0x7AC0
     sead::NamedResource* sceneEnv = nullptr;                     // +0x7CA8: SceneEnv.byaml
     int32_t m7CAC = -1;                                          // +0x7CAC: the environment in use, by its place in the pool
-    int16_t m7CB0 = 0;                                           // +0x7CB0: looked for in kind 3's numbers (not set by the maker)
-    int16_t m7CB2 = 0;                                           // +0x7CB2: the number 0x002724E0 is given with it (the same)
+    int16_t m7CB0 = 0;                                           // +0x7CB0: the "UNQ" of the room Link is in (not set by the maker)
+    int16_t m7CB2 = 0;                                           // +0x7CB2: that room's number (the same)
     int32_t m7CB4 = 1;                                           // +0x7CB4: the frames an area's change takes
     int32_t m7CB8 = 0;                                           // +0x7CB8: the environments on (+0x7CC0 points at +0x7CC4)
     int32_t m7CBC = 10;                                          // +0x7CBC

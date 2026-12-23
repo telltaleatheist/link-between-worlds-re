@@ -14,6 +14,7 @@
 
 namespace albw {
 
+class StageObject;
 struct ActorReaction;
 
 // A shape tried against the lists (0x24 bytes on the 3DS; 0x004331A0). Link's own code gives it by the addresses it
@@ -89,6 +90,9 @@ public:
     // 0x004A9948: `target` put last in the list `i` (15 or more: the first) of every room, out of the one it was in.
     void addTarget(CollisionTarget& target, uint32_t i);
 
+    // 0x004A8610: the room Link is now in, and those whose links name it, put last in the list at +0xBF3C, each unless it is in it.
+    static void addRooms(CollisionMgr* mgr, StageObject& stage);
+
     // 0x004A879C: a collider put in the list `layer` (6 or more: the first) of the cell its shape stands in. One whose box is
     // more than 2 wide or deep goes to its whole room's (addToRoom).
     static void add(CollisionMgr* mgr, Collider& collider, uint32_t layer);
@@ -113,7 +117,7 @@ public:
     uint8_t m110 = 0;                          // +0x110
     uint32_t m114 = 0, m118 = 0;               // +0x114, +0x118
     sead::ListImpl cells[kCells][kLayers];     // +0x11C
-    sead::ListImpl mBF3C;                      // +0xBF3C
+    sead::ListImpl mBF3C;                      // +0xBF3C: the rooms Link has been near (StageRoom::node504)
     int32_t mBF48 = 0x104;                     // +0xBF48
     uint8_t stop = 0;                          // +0xBF4C: set by a target that is asked: no more are
     uint8_t mBF4D = 0;                         // +0xBF4D

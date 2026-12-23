@@ -47,6 +47,11 @@ What calls (compared: 'rycall''s line, then what is below):
   'rjstep e n'         0x001B74C0 on entry e, n times
   'rjdark e [1]'       0x0039A96C on entry e's object at +0x20, the light singleton gone (1); 'rjread e': 0x0039ADF0
   'rjhas k'            0x00556A44: whether Link has the item k in one of the three places
+Link in another room, on the stage of startup_light_calc.py's 'rqmap':
+  'rjrooms u ..'       its rooms are these: each one's "UNQ", with no area; 'rjfar v': the render singleton's byte +0x2C1F
+  'rjgo u n'           0x002724E0 for the room of that "UNQ" and number
+  'rjplaces' 'rjstart u'  0x00272E30, and 0x00272FA4 for that "UNQ", by themselves
+  'rjturn n a'         0x0016B444 for the room n and the area a
 """
 import struct
 
@@ -55,9 +60,11 @@ import startup_area
 import startup_light_calc
 
 OPS = ('rjmap', 'rjnomap', 'rjon', 'rjp', 'rjitem', 'rjnums', 'rjtext', 'rjfile', 'rjshown', 'rjdemo', 'rjlink', 'rjgone', 'rjfull', 'rjrow', 'rjload', 'rjset', 'rjkind', 'rjstage', 'rjleave',
-       'rjarea', 'rjfog', 'rjdev', 'rjgive', 'rjenv', 'rjfade', 'rjuse', 'rjheld', 'rjroom', 'rjheap', 'rjdull', 'rjsets', 'rjnear', 'rjlight', 'rjstep', 'rjdark', 'rjread', 'rjhas')
+       'rjarea', 'rjfog', 'rjdev', 'rjgive', 'rjenv', 'rjfade', 'rjuse', 'rjheld', 'rjroom', 'rjheap', 'rjdull', 'rjsets', 'rjnear', 'rjlight', 'rjstep', 'rjdark', 'rjread', 'rjhas',
+       'rjrooms', 'rjfar', 'rjgo', 'rjplaces', 'rjstart', 'rjturn')
 LIGHT, ASSETS, FILTERS, HOLDER, MAP, ENGINE, ROOT, DEMO, LINK = (0x0070BB18, 0x0070BC60, 0x0070BB80, 0x0070B9E8, 0x0070C8E0, 0x00712468, 0x00712538,
                                                                  0x0070A210, 0x0070FB60)
+RENDER = 0x0070B960
 MAKE_KIND, READ_MAPDATA, RESET, MAKE_LIST, NEW, SAFE_STRING = (0x001BC1BC, 0x004AB7F0, 0x001B8B1C, 0x00270DFC, 0x0010CF28, 0x006F5988)
 ROW, CURRENT_HEAP = 0x00582260, 0x1FA8
 STATE_CALL = 0x0016B1D4
@@ -180,6 +187,16 @@ class PlaceOps:
             h = u(p + 0x58)
             out.append(('ph', '%x,%x' % (b(p + 0x5C), b(p + 0x5D)) + (',%x' % o.call(u(u(h) + 0x38), [h]) if h else '')))
         return out
+
+    def _rooms(self):
+        """Each room's area, the areas that are on, the one shown and what else the lights keep of the room."""
+        o = self.render.orig
+        u, a, g = o.u32, o.u32(ASSETS), o.u32(LIGHT)
+        stage = u(u(MAP) + 0x38) if u(MAP) else 0
+        out = ','.join('%x' % o.u8(stage + 0x183C + 0x50C * i + 0x3FC) for i in range(u(stage + 0x15B3C))) if stage else '-'
+        out += ';' + o.o.read(a + 0x7CC4, 2 * u(a + 0x7CB8)).hex()
+        out += ';%x,%x' % (u(g + 0xF78), o.u8(g + 0xFA5)) if g else ';-'
+        return out + (';%x' % o.u8(u(RENDER) + 0x2C1F) if u(RENDER) else ';-')
 
     def _line(self):
         out = self.draw.areas._line() if self.render.orig.u32(LIGHT) else ''.join(';' + e for e in self.draw.log)
@@ -322,6 +339,22 @@ class PlaceOps:
             return self._line()
         elif kind == 'rjhas':
             return '%x' % call(0x00556A44, [u(LINK), x[0]]) + self._line()
+        elif kind == 'rjrooms':
+            stage = u(u(MAP) + 0x38)
+            put(stage + 0x15B3C, len(x))
+            for i, v in enumerate(x):
+                write(stage + 0x183C + 0x50C * i + 0x70, struct.pack('<H', v))
+                write(stage + 0x183C + 0x50C * i + 0x3FC, b'\xFF')
+        elif kind == 'rjfar':
+            write(u(RENDER) + 0x2C1F, bytes([x[0]]))
+        elif kind in ('rjgo', 'rjplaces', 'rjstart', 'rjturn'):
+            if kind == 'rjstart':
+                write(a + 0x7CB0, struct.pack('<H', x[0]))
+            signed = lambda v: v | 0xFFFF0000 if v & 0x8000 else v
+            pc, args = {'rjgo': lambda: (0x002724E0, [a, signed(x[0]), x[1]]), 'rjplaces': lambda: (0x00272E30, [a]), 'rjstart': lambda: (0x00272FA4, [a]),
+                        'rjturn': lambda: (0x0016B444, [g] + x)}[kind]()
+            call(pc, args)
+            return self._rooms() + self._line()
         elif kind == 'rjdull':
             file = call(0x0016B2E4, [g, self._name(words[1])])
             contents = u(u(file + 0xC4) + 0x30)

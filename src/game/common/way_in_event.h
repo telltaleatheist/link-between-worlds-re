@@ -60,6 +60,10 @@ public:
     // 0x002FD784: Link walks in by `entrance`, whose way is `dir` (`wayIn`), or over the edge of the field there.
     bool askWalk(const StageEntrance& entrance, const float dir[3], bool wayIn);
     bool askCrack();   // 0x002FD59C
+    // 0x002FD5E4: Link walks on into the room of `entrance`, the camera after him: at the quicker of the two paces for it when that
+    // room's links name the one he is in. With `pictures` the other rooms are drawn beforehand (RenderSingleton::makeEyeViews).
+    bool askRoom(const StageEntrance& entrance, bool pictures);
+    bool askFlatRoom(const StageEntrance& entrance);   // 0x002FDB40: the same flat on a wall: the camera is not asked
 
     // 0x002FD2CC: `place` and `look` set for a camera that follows Link into the room `room`, held in its camera area.
     void aim();

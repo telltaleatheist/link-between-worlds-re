@@ -6,8 +6,8 @@ tests/objects/way_in_over_ops.cpp runs ours. The event is way_in.py's, the stage
   'ovleave f'              0x00276ED4 on the stage, with the flag f
   'ovthere i v'            the byte +0x3FE of the room i ('all': of every room)
   'ovstate i c p n f'      the room i's state c, the one before p, its frames n and its +0x3F8 f
-  'ovexit i s p|v|0|n'     the room i then has a handler for leaving the state s: plain, by its table, the table's first (it does
-                           nothing), or none
+  'ovexit i s p|v|0|n'     the room i then has a handler for leaving the state s: plain, by its table, the table's first (it takes
+                           the room out of the collision's list), or none
   'oventer i s p|v|0|n'    the same for entering it
   'ovlog i n'              its changes are logged, with n names
   'ovlast r'               the room Link was in before

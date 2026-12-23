@@ -16,11 +16,13 @@
 #include "game/app/resource_root.h"
 #include "game/common/object_00709df8.h"
 #include "game/common/object_0070bb18.h"
+#include "game/common/stage_object.h"
 #include "game/common/world_objects.h"
 #include "game/demo/demo.h"
 #include "game/graphics/asset_singleton.h"
 #include "game/graphics/holder_50450c.h"
 #include "game/graphics/render_mgr.h"
+#include "game/graphics/render_singleton.h"
 #include "game/sead/heap.h"
 #include "light_calc_ops.h"
 #include "made_player.h"
@@ -366,6 +368,24 @@ inline void gone(uint32_t what) {
     std::abort();
 }
 
+// startup_place_light.py's _rooms().
+inline std::string rooms() {
+    const AssetSingleton& a = *AssetSingleton::sInstance;
+    const albw::Object0070C8E0* const map = albw::Object0070C8E0::sInstance;
+    std::string out;
+    if (map && map->stage)
+        for (int32_t i = 0; i < map->stage->roomCount; ++i)
+            add(out, hx(uint8_t(map->stage->rooms[i].m3FC)));
+    else
+        out = "-";
+    out += ";";
+    for (int32_t i = 0; i < a.m7CB8; ++i)
+        out += bytesText({uint8_t(a.m7CC4[i]), uint8_t(uint16_t(a.m7CC4[i]) >> 8)});
+    const Object70BB18* const g = Object70BB18::sInstance;
+    out += g ? ";" + hx(g->mF78) + "," + hx(g->mFA5) : std::string(";-");
+    return out + (RenderSingleton::sInstance ? ";" + hx(RenderSingleton::sInstance->m2C18[7]) : std::string(";-"));
+}
+
 template <class X>
 bool op(const std::string& op, const std::vector<std::string>& text, X x, std::string& answer) {
     if (op.compare(0, 2, "rj") != 0)
@@ -462,6 +482,15 @@ bool op(const std::string& op, const std::vector<std::string>& text, X x, std::s
         static std::deque<std::string> texts;   // the rows keep pointing at them
         texts.push_back(text.size() > 2 ? text[2] : "");
         const_cast<albw::MapRow*>(gMap->row(int32_t(x(0)), int32_t(x(1))))->name = sead::SafeString(texts.back().c_str());
+    } else if (op == "rjrooms") {
+        albw::StageObject& stage = *albw::Object0070C8E0::sInstance->stage;
+        stage.roomCount = int32_t(text.size());
+        for (size_t i = 0; i < text.size(); ++i) {
+            stage.rooms[i].entry.unique = int16_t(uint16_t(x(i)));
+            stage.rooms[i].m3FC = -1;
+        }
+    } else if (op == "rjfar") {
+        RenderSingleton::sInstance->m2C18[7] = uint8_t(x(0));
     } else if (op == "rjgone") {
         gone(x(0));
     } else {
@@ -498,6 +527,20 @@ bool op(const std::string& op, const std::vector<std::string>& text, X x, std::s
                 }
                 got = hx(Holder50450C::useFog(Holder50450C::sInstance, x(0), sead::SafeString(name.c_str())));
             }
+        } else if (op == "rjgo") {
+            AssetSingleton::enterRoom(AssetSingleton::sInstance, int16_t(uint16_t(x(0))), int32_t(x(1)));
+            got = rooms();
+        } else if (op == "rjplaces") {
+            a.giveRoomAreas();
+            got = rooms();
+        } else if (op == "rjstart") {
+            a.m7CB0 = int16_t(uint16_t(x(0)));
+            a.startAreas();
+            a.changeArea(0);
+            got = rooms();
+        } else if (op == "rjturn") {
+            Object70BB18::enterRoom(Object70BB18::sInstance, int32_t(x(0)), int32_t(x(1)));
+            got = rooms();
         } else if (op == "rjdull") {
             using namespace albw::display;
             BchResource* const file = Object70BB18::loadLightSet(sead::SafeString(text[1].c_str()));

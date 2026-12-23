@@ -95,6 +95,23 @@ uint32_t CollisionMgr::cellOf(const float place[3], int32_t room) {
     return uint32_t(x + 26 * z);
 }
 
+// 0x004A8610. FIX (A): docs/fixes.md.
+void CollisionMgr::addRooms(CollisionMgr* mgr, StageObject& stage) {
+    if (!mgr)
+        originalFaults(0x004A8640, "no object at 0x00709D28: its list of rooms read through null");
+    const auto add = [&](int32_t number, uint32_t at) {
+        if (static_cast<uint32_t>(number) >= static_cast<uint32_t>(StageObject::kRooms))
+            originalFaults(at, "a room past the stage's 64: its place in the list read past the rooms");
+        sead::ListNode& node = stage.rooms[number].node504;
+        if (!node.next && !node.prev)
+            mgr->mBF3C.pushBack(&node);
+    };
+    add(stage.room, 0x004A8650);
+    const StageRoomList& lead = stage.rooms[stage.room].namedBy;
+    for (int32_t i = 0; i < lead.size(); ++i)
+        add(lead.at(i)->number, 0x004A86C4);
+}
+
 // 0x004A879C
 void CollisionMgr::add(CollisionMgr* mgr, Collider& collider, uint32_t layer) {
     collider.layer = layer;

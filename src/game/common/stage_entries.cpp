@@ -115,6 +115,17 @@ bool Placement::taken(const Object0070C8E0& map) const { return serial >= 0 && m
 // 0x005474F0, 0x00547550
 bool Placement::waitsAs(uint8_t how) const { return serial >= 0 && profile->m21 == how; }
 
+// 0x005478B0
+bool Placement::isIn(int32_t room_) const {
+    if (m2C0 & 1)
+        return false;
+    if (serial < 0)
+        return room < 0 || room == room_;
+    if (!profile)   // FIX (A): docs/fixes.md
+        originalFaults(0x005478E8, "an entry with a serial and no profile: how it waits read through null");
+    return profile->m21 == 1 && room == room_;
+}
+
 // 0x0027AE98
 bool StageObject::readLists(const uint8_t* file, uint32_t size, const float origin[3]) {
     const ByamlIter root(file, size);   // 0x003C7A20

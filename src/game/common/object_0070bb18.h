@@ -199,6 +199,10 @@ struct Object70BB18 {
     // set's "gt_common.bch" (another file in the title scene and in the credits) and "cross_info_f.bch", given to the last
     // three color sets by the second of the pair at +0xEFC; the items at +0x7C all given back.
     static void setUp(Object70BB18* self);
+    // 0x0016B444, as Link comes into the room `room` (its number kept at +0xFA5): the entry of the area `area` made the one shown at
+    // once, nothing faded, and the two lights faded out. In a dark area of a battle's place (the kinds 0x18 to 0x1A) bit 3 of
+    // the render singleton's +0x2C1F is set, else it is cleared.
+    static void enterRoom(Object70BB18* self, int32_t room, int32_t area);
     // 0x0016B2E4: the file `name` of the light set's folder loaded; null when there is no such file.
     static display::BchResource* loadLightSet(const sead::SafeString& name);
     // 0x0016B1B8, for a new stage: nothing shown, the first 48 color sets and their rows of the GPU's lights as they start

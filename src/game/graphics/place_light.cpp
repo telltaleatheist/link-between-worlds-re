@@ -11,6 +11,7 @@
 #include "game/common/not_ported.h"
 #include "game/common/object_00709df8.h"
 #include "game/common/object_0070bb18.h"
+#include "game/common/stage_object.h"
 #include "game/common/world_objects.h"
 #include "game/demo/demo.h"
 #include "game/graphics/asset_singleton.h"
@@ -18,6 +19,7 @@
 #include "game/graphics/holder_50450c.h"
 #include "game/graphics/light_ctrl.h"
 #include "game/graphics/render_mgr.h"
+#include "game/graphics/render_singleton.h"
 #include "game/sead/heap.h"
 #include "game/sead/resource_mgr.h"
 #include "game/sead/safe_string.h"
@@ -281,6 +283,27 @@ bool Object70BB18::addArea(Object70BB18* self, int32_t area) {
     return true;
 }
 
+// 0x0016B444. It answers 1, which its caller does not use.
+void Object70BB18::enterRoom(Object70BB18* self, int32_t room, int32_t area) {
+    if (!self)
+        originalFaults(0x0016B44C, "no light singleton: written through null");
+    self->mF78 = 0;
+    self->mFA5 = uint8_t(room);
+    self->mF74 = nullptr;
+    self->mF74 = self->areaEntry(area, 0x0016B480);
+    if (!self->mF74)
+        originalFaults(0x0016B4BC, "no lights for the area of the room gone into: read through null");
+    const Object00709DF8* const world = Object00709DF8::sInstance;
+    const bool darkBattle = self->mF74->m20 && world && uint32_t(world->room.kind - 0x18) <= 2;
+    display::RenderSingleton* const render = display::RenderSingleton::sInstance;
+    if (!render)
+        originalFaults(0x0016B510, "no render singleton: its flags read through null");
+    uint8_t& flags = render->m2C18[7];
+    flags = darkBattle ? uint8_t(flags | 8) : uint8_t(flags & ~8);
+    for (display::LightCtrl* const light : self->lights)
+        display::LightCtrl::fadeOut(light);
+}
+
 // 0x0053F9B8
 int8_t Object0070FB60::part14ByteC0(const Object0070FB60* object) {
     if (!object)
@@ -291,6 +314,84 @@ int8_t Object0070FB60::part14ByteC0(const Object0070FB60* object) {
 }
 
 namespace display {
+
+// ---- a room's light -------------------------------------------------------------------------------------------------
+
+// 0x00272E30
+void AssetSingleton::giveRoomAreas() {
+    const Object0070C8E0* const map = Object0070C8E0::sInstance;
+    Object70BB18* const lights = Object70BB18::sInstance;
+    if (!map)
+        originalFaults(0x00272E50, "no object at 0x0070C8E0: its stage read through null");
+    StageObject* const stage = map->stage;
+    if (Object70BB18::addArea(lights, -1))
+        giveAreaSets(-1);
+    if (!stage)
+        originalFaults(0x00272E7C, "no stage: its count of rooms read through null");
+    for (int32_t i = 0; i < stage->roomCount; ++i) {
+        StageRoom& room = stage->rooms[i];
+        int32_t area = -1;
+        for (int32_t k = 0; k < poolCount && area < 0; ++k)
+            if (pool[k].isFor(room.entry.unique))
+                area = k;
+        room.m3FC = int8_t(area);
+        if (Object70BB18::addArea(lights, area))
+            giveAreaSets(area);
+    }
+}
+
+// 0x00272FA4, up to where it runs on into changeArea.
+void AssetSingleton::startAreas() {
+    m7CB8 = 0;
+    for (int32_t i = 0; i < poolCount; ++i)
+        pool[i].m584 = 0;
+    const Object0070C8E0* const map = Object0070C8E0::sInstance;
+    const bool follow = map && map->flagOf(1, 4);
+    m7CAC = -1;
+    for (int32_t i = 0; i < poolCount; ++i) {
+        SwitchSceneEnv& env = pool[i];
+        const bool waits = env.m578 >= 0;
+        const bool forRoom = env.kind >= 3 || !waits;
+        if (forRoom && !env.isFor(m7CB0))
+            continue;
+        if (waits) {
+            const bool flag = map && map->flagOf(env.m576, uint8_t(env.m578));
+            if (!follow || int8_t(env.m579) != int32_t(flag))
+                continue;
+            env.m584 = 1;
+        }
+        if (!forRoom) {
+            m7CAC = i;
+            break;
+        }
+        if (m7CAC >= 0) {
+            const SwitchSceneEnv& best = environmentAt(m7CAC);
+            if (env.m578 < best.m578 || (env.m578 == best.m578 && env.m576 <= best.m576))
+                continue;
+        }
+        m7CAC = i;
+    }
+    if (m7CAC >= 0 && m7CB8 < m7CBC)
+        m7CC4[m7CB8++] = int16_t(m7CAC);
+}
+
+// 0x002724E0
+void AssetSingleton::enterRoom(AssetSingleton* self, int16_t unique, int32_t number) {
+    if (!self)
+        originalFaults(0x002724F0, "no asset singleton: the room gone into written through null");
+    self->m7CB0 = unique;
+    self->m7CB2 = int16_t(number);
+    self->giveRoomAreas();
+    self->startAreas();
+    self->changeArea(0);
+    if (StageRoom* const room = Object0070C8E0::sInstance->stageRoom())
+        room->m3FC = int8_t(self->m7CAC);
+    Object70BB18::enterRoom(Object70BB18::sInstance, number, self->m7CAC);
+    self->changeLightPlaces();
+    self->changeColors();
+    self->changePostEffect();
+    self->changeEffect();
+}
 
 // 0x0026FB30
 void LightCtrl::fadeOut(LightCtrl* self) {
