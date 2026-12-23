@@ -1638,15 +1638,17 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
     }
     if (op == "rreuse") {   // made up, for the watch: startup_render.py's 'rreuse' in our heap
         uint8_t *first, *last;
+        uint32_t from;
         {
             sead::ScopedCurrentHeapSetter current(gHeap);
             first = static_cast<uint8_t*>(sead::allocFromCurrentHeap(0x40, 0x40));
+            from = uint32_t(sead::Heap::address3ds(first));   // a block given back has none
             std::memset(first, 0, 0x40);   // 0x00110490
             albw::font::freeFirst(first);
             albw::font::freeFirst(sead::allocFromCurrentHeap(0x10, 0x10));
             last = static_cast<uint8_t*>(sead::allocFromCurrentHeap(0x40, 0x40));
         }
-        answer = hex(uint32_t(sead::Heap::address3ds(last) - sead::Heap::address3ds(first)));
+        answer = hex(uint32_t(sead::Heap::address3ds(last)) - from);
         // The first block's zeros, still in the last where the heap wrote nothing: its header for what was left after
         // the 0x10 block is at +0x10 to +0x1F.
         BlockImage image;
