@@ -49,6 +49,18 @@ STATE = 0x154
 BX_LR, NO = 0xE12FFF1E, 0xE3A00000   # mov r0, #0
 
 
+def call_giving_tables(o, fn, ints):
+    """A call that may reach 0x00565A10, with the stack below that cleared as it starts: for a table the material doesn't have it takes a
+    bit from there (docs/fixes.md)."""
+    from unicorn import UC_HOOK_CODE
+    from unicorn.arm_const import UC_ARM_REG_SP
+    hook = o.uc.hook_add(UC_HOOK_CODE, lambda uc, pc, size, user: o.o.write(uc.reg_read(UC_ARM_REG_SP) - 0x400, bytes(0x400)), None, 0x00565A10, 0x00565A10)
+    try:
+        return o.call(fn, ints)
+    finally:
+        o.uc.hook_del(hook)
+
+
 class MeshDrawOps:
     def __init__(self, orig):
         self.o, self.yes, self.other, self.attach, self.leaves = orig, {}, 0, None, set()
@@ -237,7 +249,8 @@ class MeshDrawOps:
         elif kind in ('mddraw', 'mdgive'):
             m = self._mesh(x(0))
             cursor = u(rs + 0x40) + 0x10 if rs else 0
-            yes = o.call(u(u(m) + 8), [m, x(1), cursor]) if kind == 'mddraw' else o.call(0x001708A0, [m, cursor, x(1)]) and 0
+            yes = call_giving_tables(o, *((u(u(m) + 8), [m, x(1), cursor]) if kind == 'mddraw' else (0x001708A0, [m, cursor, x(1)])))
+            yes = yes if kind == 'mddraw' else 0
             kept = '%x,%s,%x,%s' % (u(rs + 0x14), o.o.read(rs + 0x18, 4).hex(), u(rs + 0x28), o.o.read(rs + 0x2C, 4).hex())
             flags = o.o.read(self._state(struct.unpack('<H', o.o.read(u(m + 0x90), 2))[0]), 2).hex()
             out = '%x;%s;%s;' % (yes, kept, flags) + self._written()

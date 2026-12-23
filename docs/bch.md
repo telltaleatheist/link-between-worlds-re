@@ -480,7 +480,7 @@ in the GPU, and only what differs is written:
 |---|---|---|
 | the shader | when it isn't the last one's (`0x00170378`) | its lists are made when the file is loaded: one with the whole program for another file's shader, one for another shader of the same file, and one more for when a geometry shader comes or goes (none of the default file's 60 has one). The view of the layer goes with it |
 | the fog (flags bit 4) | its switch and color always; its table of 128 steps when the environment is another (`0x00565130`) | without the bit, fog is turned off |
-| the lights, the tables and the textures | nothing for the same material again; for one with the same name and the same light, the material's own lists only | otherwise the lights whole, from what the material's state kept (`0x00564C14`), or written anew when the light's row was filled for this frame (`0x005655D0`) |
+| the lights, the tables and the textures | nothing for the same material again; for one with the same name and the same light, the material's own lists only | otherwise the lights whole, from what the material's state kept (`0x00564C14`; docs/lighting-setup.md, "A material's lights, step by step"), or written anew when the light's row was filled for this frame (`0x005655D0`) |
 | the values the shader reads | for a material that has some (flags bits 9 to 15, +0xE4) | `0x00565204` |
 | the instance's own two colors (instance flags bit 18) | always | in each of the six stages that takes one of them (`0x004CF6E0`); bits 19 and 16 leave one out |
 | the tables of the eight lights | when the light is another one and changed this frame | how a cone fades to its edge, and a light with distance (`0x00565904`) |

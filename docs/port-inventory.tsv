@@ -20392,9 +20392,9 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00562430	88	unmatched		unknown	no evidence	src/game/graphics/state_commands.cpp logicOpCommands	startup_lights,render_light_pica_commands				
 00562488	168	unmatched		unknown	no evidence	src/game/graphics/state_commands.cpp depthCommands	render_pica_commands,startup_render_singleton				
 00562530	400	unmatched		unknown	no evidence	src/game/graphics/state_commands.cpp depthRangeCommands, pica16	startup_lights,render_light_pica_commands				
-005626C0	624	unmatched		unknown	no evidence						
-00562930	72	unmatched		unknown	no evidence						
-00562978	272	unmatched		unknown	no evidence						
+005626C0	624	unmatched		unknown	no evidence	src/game/graphics/mesh_lights.cpp lightingCommands	startup_light_words,startup_mesh_lights,startup_mesh_material				
+00562930	72	unmatched		unknown	no evidence	src/game/graphics/mesh_lights.cpp lightsCommands	startup_light_words,startup_mesh_lights,startup_mesh_material				
+00562978	272	unmatched		unknown	no evidence	src/game/graphics/mesh_lights.cpp lightCommands	startup_light_words,startup_mesh_lights,startup_mesh_material				
 00562A88	156	unmatched		unknown	no evidence						
 00562B24	568	unmatched		unknown	no evidence	src/game/sdk/gr_shader_full.cpp nn::gr::FullShader::makeFullCommand	gr_shader_full,startup_primitive_renderer				
 00562D5C	160	unmatched		unknown	no evidence	src/game/sdk/gr_shader_full.cpp writeBlock	gr_shader_full,startup_primitive_renderer				
@@ -20442,15 +20442,15 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 005648E4	8	honest	src/work5/templater/gen/func_005648E4.cpp	unknown	no evidence	src/work5/templater/gen/func_005648E4.cpp (upstream source, built natively)	upstream_unknown_16		free		
 005648EC	28	honest	src/work7/gpt21/func_005648EC.cpp	unknown	no evidence				layout		
 00564908	116	hack	src/work8/sol2/session4/00564908.cpp	unknown	no evidence						
-0056497C	252	unmatched		unknown	no evidence						
+0056497C	252	unmatched		unknown	no evidence	src/game/graphics/mesh_lights.cpp depthOffsetCommands	startup_light_words,startup_mesh_lights,startup_mesh_material				
 00564A78	68	honest	src/work8/H6/func_00564A78.cpp	unknown	no evidence				layout		00564ABC
 00564ABC	212	unmatched		unknown	no evidence	src/game/graphics/bch_file.cpp albw::display::findName	startup_bch_models				
 00564B90	132	honest	src/work8/lead/matched_1020/00564B90.cpp	unknown	no evidence				layout		
-00564C14	396	unmatched		unknown	no evidence						
-00564DA0	912	unmatched		unknown	no evidence						
+00564C14	396	unmatched		unknown	no evidence	src/game/graphics/mesh_lights.cpp giveKeptLights	startup_mesh_lights,startup_mesh_material				
+00564DA0	912	unmatched		unknown	no evidence	src/game/graphics/mesh_lights.cpp colorLights	startup_light_words,startup_mesh_lights,startup_mesh_material				
 00565130	212	unmatched		unknown	no evidence	src/game/graphics/mesh_material.cpp giveFog	startup_mesh_material				
 00565204	972	unmatched		unknown	no evidence						
-005655D0	820	unmatched		unknown	no evidence						
+005655D0	820	unmatched		unknown	no evidence	src/game/graphics/mesh_lights.cpp giveLights	startup_mesh_lights,startup_mesh_material				
 00565904	268	unmatched		unknown	no evidence	src/game/graphics/mesh_material.cpp giveSpotTables	startup_mesh_material				
 00565A10	380	unmatched		unknown	no evidence	src/game/graphics/mesh_material.cpp giveLightTables	startup_mesh_material				
 00565B8C	500	unmatched		unknown	no evidence	src/game/graphics/mesh_material.cpp giveLightsNow	startup_mesh_material				

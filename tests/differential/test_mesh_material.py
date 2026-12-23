@@ -1,7 +1,7 @@
 """A mesh's material written for the GPU (src/game/graphics/mesh_material.cpp; docs/bch.md, "A mesh's drawing") against the original's
 0x001708A0: which shader, fog, lights and colors are written again after each kind of mesh, on instances of the game's own models with
-the game's lights made. What the lights and the uniforms write is not ported: those cases end there, and the ones that go past them are
-of a mesh whose material's lights the mesh before left as they are wanted."""
+the game's lights made. What the uniforms write is not ported: a case that gets to it ends there. What the lights write has its own test,
+test_mesh_lights.py; here it is part of a mesh's whole."""
 import os
 import random
 import sys
@@ -27,9 +27,7 @@ BEE = 'World/GetItem/GtEvBottleBee.bch'       # three textures on one material
 FUNCTIONS = [(0x001708A0, 2040), (0x00170378, 460), (0x0016B658, 76), (0x00565130, 200), (0x00565B8C, 496), (0x00565A10, 376), (0x004CF6E0, 316),
              (0x00565904, 264), (0x003FC2F8, 92), (0x003CBAE4, 32), (0x00170328, 80)]
 DEAD = [(0x00170928, 'held')]   # the guard is taken when its bit is clear, as just seen
-WAIVE = [(a, 'run') for lo, hi in (
-    (0x00170E20, 0x00170E2C), (0x00170E44, 0x00170E48), (0x00170ED0, 0x00170EE0), (0x00170E6C, 0x00170E74),   # after the lights and the uniforms, which stop
-    (0x00565BEC, 0x00565CC8), (0x00565CFC, 0x00565D04)) for a in range(lo, hi + 4, 4)] + [(0x00170ECC, 'failed'), (0x00565CA4, 'failed'), (0x00565CA4, 'held')]
+WAIVE = [(a, 'run') for a in (0x00170E6C, 0x00170E70, 0x00170E74)]   # after the uniforms, which stop
 
 draw = random.Random(377)
 BASE = test_lights.BASE + ['rlight', 'rcon']
@@ -91,12 +89,13 @@ def mesh_material(c):
     add(made(BOWA) + plain(1) + ['vst 0 0 11'] + fog + ['vst 0 0 1', 'mdgive 0 1', END])
     # what the mesh before left: its parameters' name, its light, whether it gave the shader uniforms
     kept = [('mdkeep 28 1', 0), ('mdkeep 2e 7', 0), ('mdkeep 2c 1', 0)]
-    first = made(BOWA) + plain(1) + ['vst 0 20 0', 'mdblock 0 0 0 1 0', BEGIN, 'mdlast m0', 'mdgive 0 1', 'mdlast -']
+    lit = ['rqlist 0 0 0'] + [op for row in range(3) for op in spots(row)]   # eight lights on in each of the rows a material names
+    first = made(BOWA) + lit + plain(1) + ['vst 0 20 0', 'mdblock 0 0 0 1 0', BEGIN, 'mdlast m0', 'mdgive 0 1', 'mdlast -']
     for left, _ in kept:
-        add(first + [left, 'mdgive 0 1'], 'notported@564c14')
-        add(first + ['mdblock 0 0 0 1 1', left, 'mdgive 0 1'], 'notported@5655d0')
-        add(first + ['vst 0 0 101', left, 'mdgive 0 1'], 'notported@5655d0')
-        add(first + ['vst 0 0 0', 'mdkeep 2e ffff', left, 'mdgive 0 1'], 'notported@564c14')
+        add(first + [left, 'mdgive 0 1', END])
+        add(first + ['mdblock 0 0 0 1 1', left, 'mdgive 0 1', END])
+        add(first + ['vst 0 0 101', left, 'mdgive 0 1', END])
+        add(first + ['vst 0 0 0', 'mdkeep 2e ffff', left, 'mdgive 0 1', END])
     for own in ('vst 0 0 201', 'vst 0 0 8001', 'mdstate 0 e4 1'):
         for left in ('mdkeep 2c 0', 'mdkeep 2c 1'):
             add(first + [own, left, 'mdgive 0 1'], 'notported@565204')
@@ -108,12 +107,12 @@ def mesh_material(c):
             rows += ['vst 0 0 1', 'vst 0 20 %x' % row, 'mdblock 0 %x 0 1 %x' % (row, on), 'mdkeep 2e %x' % row, 'mdlast -', 'mdkeep 2c 0', 'mdgive 0 1']
     rows += ['vst 0 0 0', 'mdkeep 2e ffff', 'mdkeep 2c 0', 'mdgive 0 1', 'vst 0 20 8000', 'mdlast m0', 'mdgive 0 1', 'vst 0 0 1', 'vst 0 20 0', 'mdgive 0 1']
     add(first + rows + [END])
-    # written there and then, for an instance that asks: unlit whole, lit up to the light's colors, moved in depth up to that
+    # written there and then, for an instance that asks: unlit, lit, and moved in depth
     for path, n in ((BOWA, 1), (COURSE, 12)):
-        now = made(path) + ['mflags 2000', BEGIN]
+        now = made(path) + lit + ['mflags 2000', BEGIN]
         add(now + plain(n, 0) + ['mdgive 0 1', 'mdgive 0 0', 'mdlast -', 'mdkeep 28 1', 'mdgive 0 1', END])
-        add(now + plain(n) + ['mdgive 0 1'], 'notported@564da0')
-        add(now + plain(n, 0x20) + ['mdgive 0 1'], 'notported@56497c')
+        for flags in (1, 0x20, 0x21):
+            add(now + plain(n, flags) + [op for m in range(n) for op in ('mdgive %x 1' % m, 'mdlast -', 'mdkeep 28 1')] + [END])
     # its lists called: each one missing, first in the GPU's list and not
     gone = lambda n, off: ['mdstate %x %x 0' % (k, off) for k in range(n)]
     for path, n in ((COURSE, 12), (TITLE, 2), (BEE, 1)):

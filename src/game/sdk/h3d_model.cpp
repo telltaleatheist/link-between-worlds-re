@@ -180,6 +180,7 @@ void h3dBuildStates(BchStateSet& u, const H3dResource& h, BchRef model, const ui
             }
             st.work[k] = work ? hostAt<uint32_t>(work, base, place) : nullptr;
             st.workAt[k] = place;
+            st.workRoom[k] = work && place ? (base + s[1] - place) / 4 : 0;
         }
         fillState(h, model, i, st);
     }

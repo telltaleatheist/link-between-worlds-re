@@ -79,18 +79,18 @@ uint32_t* flushColorCommands(uint32_t* out);
 
 // The material's lights (mesh_lights.cpp).
 
-// 0x00564DA0: the row's lights' colors, each times the material's. Not ported, stops.
+// 0x00564DA0: the row's lights' colors, each times the material's, and what lights the scene where no light reaches.
 void colorLights(const MaterialPlace& material, LightBuffers& lights, const BchMaterialState& state);
-// 0x005626C0: the lighting state's own registers, after the lights turned on with `head`; the end. Not ported, stops.
+// 0x005626C0: the lighting state's own registers, after the lights turned on with `head`; the end.
 uint32_t* lightingCommands(const uint8_t* light, uint32_t* out, bool head);
-// 0x00562930: each of its lights in use (0x00562978), and one of them; the end. Not ported, stop.
+// 0x00562930: each of its lights in use (0x00562978), and one of them; the end.
 uint32_t* lightsCommands(const uint8_t* light, uint32_t* out);
 uint32_t* lightCommands(const uint8_t* part, uint32_t* out);
-// 0x0056497C: how far the material is moved in depth, by the depth buffer's format (`lights` +0x50); the end. Not ported, stops.
+// 0x0056497C: how far the material is moved in depth, by the depth buffer's format (`lights` +0x50); the end.
 uint32_t* depthOffsetCommands(const LightBuffers& lights, uint32_t* out, float offset);
-// 0x005655D0: the material's lights, written into its state's work array and called, or that called again. Not ported, stops.
+// 0x005655D0: the material's lights, written into its state's work array and called, or that called again.
 void giveLights(const MaterialPlace& material, gpu::CommandCursor& cursor, BchMaterialState& state, LightBuffers& lights);
-// 0x00564C14: the ones its state's work array holds. Not ported, stops.
+// 0x00564C14: the ones its state's work array holds.
 void giveKeptLights(const MaterialPlace& material, gpu::CommandCursor& cursor, const BchMaterialState& state,
                     const LightBuffers& lights);
 

@@ -5728,13 +5728,20 @@ address	status	ported_where	reaching_tests	story	note
 00568224	full	src/game/graphics/mesh_draw.cpp drawSeenPosed	startup_mesh_shape	ALBW-375	
 00568798	full	src/game/graphics/mesh_draw.cpp drawSeen	startup_mesh_shape	ALBW-375	
 003CC090	full	src/game/graphics/mesh_draw.cpp callListAt	startup_mesh_shape	ALBW-375	over CommandCursor::call; the same for the state's list in RenderSingleton::beginStateAgain
-001708A0	full	src/game/graphics/mesh_material.cpp giveMaterial	startup_mesh_material	ALBW-377	stops by address at what the lights and the uniforms write (0x005655D0, 0x00564C14, 0x00565204)
+001708A0	full	src/game/graphics/mesh_material.cpp giveMaterial	startup_mesh_material	ALBW-377	stops by address at what the uniforms write (0x00565204)
 00170378	full	src/game/graphics/mesh_material.cpp giveShader	startup_mesh_material	ALBW-377	
 0016B658	full	src/game/graphics/mesh_material.cpp lightChanged	startup_mesh_material	ALBW-377	
 00565130	full	src/game/graphics/mesh_material.cpp giveFog	startup_mesh_material	ALBW-377	
-00565B8C	full	src/game/graphics/mesh_material.cpp giveLightsNow	startup_mesh_material	ALBW-377	stops by address at the lights' colors, 0x00564DA0, and the depth offset, 0x0056497C
+00565B8C	full	src/game/graphics/mesh_material.cpp giveLightsNow	startup_mesh_material	ALBW-377	
 00565A10	full	src/game/graphics/mesh_material.cpp giveLightTables	startup_mesh_material	ALBW-377	
 004CF6E0	full	src/game/graphics/mesh_material.cpp giveInstanceColors	startup_mesh_material	ALBW-377	
 00565904	full	src/game/graphics/mesh_material.cpp giveSpotTables	startup_mesh_material	ALBW-377	
 003FC2F8	full	src/game/graphics/mesh_material.cpp giveLightRow	startup_mesh_material	ALBW-377	
 003CBAE4	full	src/game/graphics/mesh_material.cpp flushColorCommands	startup_mesh_material	ALBW-377	
+00564DA0	full	src/game/graphics/mesh_lights.cpp colorLights	startup_light_words,startup_mesh_lights,startup_mesh_material	ALBW-378	
+005626C0	full	src/game/graphics/mesh_lights.cpp lightingCommands	startup_light_words,startup_mesh_lights,startup_mesh_material	ALBW-378	
+00562930	full	src/game/graphics/mesh_lights.cpp lightsCommands	startup_light_words,startup_mesh_lights,startup_mesh_material	ALBW-378	
+00562978	full	src/game/graphics/mesh_lights.cpp lightCommands	startup_light_words,startup_mesh_lights,startup_mesh_material	ALBW-378	
+0056497C	full	src/game/graphics/mesh_lights.cpp depthOffsetCommands	startup_light_words,startup_mesh_lights,startup_mesh_material	ALBW-378	
+005655D0	full	src/game/graphics/mesh_lights.cpp giveLights	startup_mesh_lights,startup_mesh_material	ALBW-378	a list past the block of the work arrays is kept whole in the state (docs/fixes.md)
+00564C14	full	src/game/graphics/mesh_lights.cpp giveKeptLights	startup_mesh_lights,startup_mesh_material	ALBW-378	

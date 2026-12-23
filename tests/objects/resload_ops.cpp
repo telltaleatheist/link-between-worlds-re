@@ -603,6 +603,11 @@ uint32_t resloadRecordAddress(const void* record) {
     return 0;
 }
 
+const albw::display::H3dResource* lastBchFile() {
+    const auto* const bch = dynamic_cast<albw::display::BchResource*>(gLast);
+    return bch ? bch->h3d : nullptr;
+}
+
 albw::display::ModelInstance* gInstance = nullptr;        // 'minst': the last instance made
 albw::display::MeshAttachment gAttachments[2];            // 'mattach': the test's two attachments
 constexpr uint32_t kAttachments3ds = 0x20186200;          // startup_resload.py's MATT

@@ -34,6 +34,7 @@ struct BchMaterialState {
     uint32_t m10 = 0;              // +0x10
     uint32_t* work[2] = {};        // +0x14, +0x18: in the unit's second block
     uint32_t workAt[2] = {};       // ours: their 3DS addresses (from 0 when the block was not made)
+    uint32_t workRoom[2] = {};     // ours: the words from each to the end of that block
     uint32_t m1C = 0;              // +0x1C
     uint16_t m20 = 0;              // +0x20: the parameters' +0x54
     uint16_t m22 = 0;              // +0x22: the parameters' +0x56
@@ -44,6 +45,10 @@ struct BchMaterialState {
     float coordinators[3][6] = {}; // +0xE8, +0x100, +0x118: the parameters' +0x0C, +0x24, +0x3C
     uint32_t borders[3] = {~0u, ~0u, ~0u};   // +0x130: the three mappers' +0x0C
     BchWordFrom textureWords[6];   // +0x13C to +0x150: texture k's +8k and +8k+4, 0 with no texture
+    // Ours: a list of lights too long for the block of the work arrays (0x005655D0), and its words; 0 for one that is in there.
+    static constexpr uint32_t kLongestLights = 18 + 14 * 8 + 2 + 2 + 2;
+    uint32_t longLights[kLongestLights];
+    uint32_t longWords = 0;
 };
 
 // A bone's pose (0x40 bytes, here as there): its flags with bit 1 set, its scale and its local matrix (3x4).

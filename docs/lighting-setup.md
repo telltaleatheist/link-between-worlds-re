@@ -3,7 +3,8 @@
 For ALBW-59, with the renderer design (ALBW-32, option A in `docs/platform-replacements.md`) in mind. Research only:
 addresses, names and counts. Addresses are the USA build's (code base 0x100000). "Read" means a disassembly of
 `code.bin` was read for this note; "from albw-native" means its `native/sdk/light.c` header and code said so and the
-address was matched against our binary but the function body was not read here (note #829). The registers and their
+address was matched against our binary but the function body was not read here (note #829). "Ported" means decompiled by hand
+and compared with the original by a test (`docs/ported.tsv`). The registers and their
 meanings are in `docs/lighting.md`.
 
 ## What was found, in short
@@ -25,17 +26,17 @@ meanings are in `docs/lighting.md`.
 
 | Address | Evidence | What it writes | Called from |
 |---|---|---|---|
-| 0x5626C0 | read | Environment: `0x8F` (1 if any light enabled), `0x1C0` global ambient (3 bytes at object +0..2), `0x1C2` light count - 1, `0x1C3` config 0, `0x1C4` config 1, `0x1C6` (1 when no light is enabled), `0x1D9` slot map (4 bits per enabled light, the light's number). Optional leading 4-word block with header `0x00200080` when the third argument is nonzero | 0x5655D0, 0x565B8C (and the same writer's output is cached by 0x564C14) |
-| 0x562930 | from albw-native | Loops the 8 light objects, calls 0x562978 for each enabled one | 0x5655D0, 0x565B8C |
-| 0x562978 | read | One light: 12 words at `0x140 + 0x10 * id`: specular 0, specular 1, diffuse, ambient (RGB bytes packed 10/10/10-bit style), position x/y, z, spot direction x/y, z, a zero word, flags (directional, two-sided, geometric factor 0 and 1), distance bias, distance scale (the last two are 20-bit floats stored in the light object) | 0x562930 |
+| 0x5626C0 | ported | Environment: `0x8F` (1 if any light enabled), `0x1C0` global ambient (3 bytes at object +0..2), `0x1C2` light count - 1, `0x1C3` config 0, `0x1C4` config 1, `0x1C6` (1 when no light is enabled), `0x1D9` slot map (4 bits per enabled light, the light's number). Optional leading 4-word block with header `0x00200080` when the third argument is nonzero | 0x5655D0, 0x565B8C (and the same writer's output is cached by 0x564C14) |
+| 0x562930 | ported | Loops the 8 light objects, calls 0x562978 for each enabled one | 0x5655D0, 0x565B8C |
+| 0x562978 | ported | One light: 12 words at `0x140 + 0x10 * id`: specular 0, specular 1, diffuse, ambient (RGB bytes packed 10/10/10-bit style), position x/y, z, spot direction x/y, z, a zero word, flags (directional, two-sided, geometric factor 0 and 1), distance bias, distance scale (the last two are 20-bit floats stored in the light object) | 0x562930 |
 | 0x562A88 | read as far as the callers | One light's four color words only (`0x140`–`0x143`) | 0x565D80 (twice) |
 | 0x3CBC1C | read; also matched in upstream's `src/work8` | Lighting off: `0x8F` = 0, `0x1C6` = 1 (optional leading `0x00200080` block) | 0x3CBF44, 0x3F9B70, 0x564C14, 0x5655D0, 0x565B8C |
-| 0x565A10 | read | The three table-input words of a material: abs (`0x1D0`), inputs (`0x1D1`), scales (`0x1D2`), copied from the material's 0x18-byte block (material parameters +0xA8) with the spot table's input and scale taken from the light set (+0x19C, +0x19E) and the absolute flags rebuilt from the six sampler objects (and +0x19D for the spot table); then for each of the material's six samplers: a `0x1C5` select write (values 0x000, 0x100, 0x300, 0x600, 0x500, 0x400 from a table at 0x6A851C: tables D0, D1, FR, RR, RG, RB) followed by the sampler's data words copied into the command list by 0x3CC090 | 0x564C14, 0x5655D0, 0x565B8C |
-| 0x565904 | read | For each of the 8 lights of the light set: select `0x1C5` = `0x800 + 0x100 * n` (spot table n) then its data, and `0x1000 + 0x100 * n` (distance table n) then its data, each only when the light set holds a sampler for it (set +0x238 + 4n spot, +0x258 + 4n distance) | 0x1708A0 |
-| 0x564DA0, 0x565D80 | from albw-native | The material's color times each light's color (diffuse, ambient, both speculars), stored in the light objects before 0x562978 reads them | 0x5655D0, 0x565B8C (0x564DA0); 0x565D80's caller not listed |
-| 0x5655D0, 0x564C14, 0x565B8C | read (calls only) | The three "bind a material with lighting" paths: unlit (0x3CBC1C), or lit (0x565A10, then the environment from the cache or rebuilt, then the lights); 0x5655D0 rebuilds when its cache flag (state bit 0x80) is clear, 0x565B8C always rebuilds, 0x564C14 never does. Each ends by copying the material's own command blobs | 0x1708A0 (all three), 0x518694 (0x5655D0 and 0x564C14) |
+| 0x565A10 | ported | The three table-input words of a material: abs (`0x1D0`), inputs (`0x1D1`), scales (`0x1D2`), copied from the material's 0x18-byte block (material parameters +0xA8) with the spot table's input and scale taken from the light set (+0x19C, +0x19E) and the absolute flags rebuilt from the six sampler objects (and +0x19D for the spot table); then for each of the material's six samplers: a `0x1C5` select write (values 0x000, 0x100, 0x300, 0x600, 0x500, 0x400 from a table at 0x6A851C: tables D0, D1, FR, RR, RG, RB) followed by the sampler's data words copied into the command list by 0x3CC090 | 0x564C14, 0x5655D0, 0x565B8C |
+| 0x565904 | ported | For each of the 8 lights of the light set: select `0x1C5` = `0x800 + 0x100 * n` (spot table n) then its data, and `0x1000 + 0x100 * n` (distance table n) then its data, each only when the light set holds a sampler for it (set +0x238 + 4n spot, +0x258 + 4n distance) | 0x1708A0 |
+| 0x564DA0, 0x565D80 | 0x564DA0 ported; 0x565D80 from albw-native | The material's color times each light's color (diffuse, ambient, both speculars), stored in the light objects before 0x562978 reads them | 0x5655D0, 0x565B8C (0x564DA0); 0x565D80's caller not listed |
+| 0x5655D0, 0x564C14, 0x565B8C | ported | The three "bind a material with lighting" paths: unlit (0x3CBC1C), or lit (0x565A10, then the environment from the cache or rebuilt, then the lights); 0x5655D0 rebuilds when its cache flag (state bit 0x80) is clear, 0x565B8C always rebuilds, 0x564C14 never does. Each ends by copying the material's own command blobs | 0x1708A0 (all three), 0x518694 (0x5655D0 and 0x564C14) |
 | 0x3FC2F8 | read in upstream's `src/work8` | Calls the per-eye light-position block of the material's light set (the 3DS draws two eyes) | 0x1708A0 |
-| 0x56497C | from albw-native | The depth offset (`0x4E`) of a material, written next to the environment | 0x5655D0, 0x564C14, 0x565B8C |
+| 0x56497C | ported | The depth offset (`0x4E`) of a material, written next to the environment | 0x5655D0, 0x564C14, 0x565B8C |
 | 0x592430 | read | The GPU's start-up state, a long fixed command list. For lighting it writes the seven first tables' zeroing (a select write `0x100 * k` for k = 0 to 6, then 256 zero words in eight-word writes) and one `0x140` write | 0x592354 |
 
 0x1708A0 (2,092 bytes) is the draw driver all three bind paths come from; it is itself called from 0x170328,
@@ -56,6 +57,40 @@ These sit in the code around 0x16B2E4–0x16CEA0, which also holds the loading o
 (string at 0x16B40C and 0x16CDD0 used from the functions at 0x16B2E4 and 0x16C9B0), a `LightHeap` and
 `cmn_eflight.bch` (0x16CDAC, 0x16CDB8; both used from 0x16C9B0). What each of the callers 0x16C058, 0x16AAAC,
 0x16B990 and 0x26FB60 is (scene, effect or actor): **not checked**.
+
+## A material's lights, step by step
+
+How a mesh's material gives its lights to the GPU, as ported in `src/game/graphics/mesh_lights.cpp`. The state here is the material's own
+(0x154 bytes, docs/bch.md); the row is the one of the lights' buffers it names (+0x20).
+
+**Whether it is lit** is bit 0 of the state's flags. Without it, lighting is turned off (0x3CBC1C) and the depth offset written, straight
+into the list being made. With it, the tables come first (0x565A10), then one of two things:
+
+- **The list still holds** (bit 7 of the flags, or always from 0x564C14): it is called again. A light may have moved since it was made, so
+  for each light that is on its place (registers +4 and +5 of the light) and its direction (+6 to +8) follow, straight into the list.
+- **It is made anew** (0x5655D0 with bit 7 clear): the colors (below), the material's switches into the row, then a list of the lighting
+  state, each light and the depth offset, in one of the state's two work arrays (+0x14, chosen by +0x1C), and that list is called. Bit 7 is
+  set, bit 8 cleared.
+
+Last come the lists the file has for the material: its parameters' (+0xC8), its own (+0x10) and one for each of its three textures.
+
+**The colors** (0x564DA0). A light has four in the row (from +0x1B4, 16 bytes a light) and the material's state five (+0x3C to +0x4C): the
+first is what the material gives off by itself, the others go with the light's four. Each is a byte times a byte with the low eight bits
+dropped, so white times white is 254, not 255. With bit 4 of the parameters' +0x06 the light's fourth color is taken as it is. The color with
+no light on it is the material's own plus the row's (+0x234) times the state's second, held at 255.
+
+**The switches** the material gives the row: bits 0 to 4 of the parameters' +0x06 to the lighting state's +0x18D to +0x191, bits 5 and 6 to
+each light that is on (its bytes 2 and 3), +0xA4 (its low four bits) to +0x184, +0xA5 to +0x185, +0xA6 to +0x187 and +0xA7 to +0x188.
+
+**The depth offset** (0x56497C) is the parameters' +0xC4, given with bit 5 of the state's flags; without it, 0 is written. The format word
+(+0x50 of the lights' buffers) has the depth's bits in bits 24 to 30. An offset of 0 writes the word's low 24 bits, or 0 with bit 31 set. Any
+other is divided by the farthest depth those bits hold; with bit 31 clear it is also times 128 and the distance between +0x58 and +0x5C, and
+taken from +0x58. A NaN isn't 0, so it goes through the sum.
+
+**The room for a list** is 76 words. A list is 18 words, 14 for each light, 2 for the depth, then padding and an end, so three lights fit (64
+words) and four don't (80). A longer one runs on over the list after it: the state's second, or the next material's first. That one's words are
+then lost until it is made again, and the last list of a model runs on past the block. `docs/fixes.md` says what ours does there. Whether a
+material in the game ever has four lights on at once: not checked.
 
 ## The environment's two config words (from the read of 0x5626C0)
 

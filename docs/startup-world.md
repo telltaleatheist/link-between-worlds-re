@@ -2835,7 +2835,7 @@ that says it drew is the last mesh drawn from then on, and the next leaves out w
 - **The order.** The array is sorted by swapping within itself (a heap sort, `0x0048C428`): two meshes with the same key may come out
   in either order, but always in the same one. The lists' sort keeps such meshes as they were.
 - **What draws a mesh** (docs/bch.md, "A mesh's drawing") is its material, `0x001708A0`, then its shape, `0x00170558`. Of the
-  material, what the lights and the uniforms write isn't ported yet and stops by address.
+  material, what the uniforms write isn't ported yet and stops by address.
 
 Six kinds of thing draw themselves. Which of them the start needs was measured over 25 saved runs of the original's start. The first scene draws no mesh at all. The title and the file select do, from calc 430 on:
 

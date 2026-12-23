@@ -70,6 +70,7 @@
 #include "frame_end_ops.h"
 #include "scene_steps_ops.h"
 #include "mesh_draw_ops.h"
+#include "mesh_lights_ops.h"
 #include "prim_ops.h"
 #include "resload_ops.h"
 #include "byaml_ops.h"
@@ -2965,6 +2966,7 @@ int main() {
         } else if (objtest::scene_steps_ops::op(text, *fw, gCalls,
                        [](const albw::display::ScreenTarget& t) { return screens(t.setup, addr(&t) + 0x1C); }, answer)) {
         } else if (objtest::mesh_draw_ops::op(text, gCalls, answer)) {
+        } else if (objtest::mesh_lights_ops::op(text, gCalls, answer)) {
         } else if (text.compare(0, 2, "fe") == 0) {
             gDriver.timed = true;
             objtest::frame_end_ops::op(text, *fw, gCalls, answer);
