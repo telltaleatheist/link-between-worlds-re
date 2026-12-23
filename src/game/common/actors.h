@@ -293,6 +293,9 @@ struct Object00706E20 {
     // 0x004C4FF8 (way_in_event.cpp): each actor made for the half `area` told to go, and the heaps for scenery taken from the
     // other end from now on.
     void dropOldField(uint32_t area);
+    // 0x0027B078 (stage_object.cpp): each actor told (WayInParts::floorChanged) that Link is now on `floor` of a dungeon whose
+    // floors are all there at once; nothing for the floor 0.
+    static void floorChanged(int32_t floor);
 
     // These four are in actor_queue.cpp.
     // 0x004C43E0: the actor's model files loaded when one is not yet, then a copy of the record put last in the queue. A

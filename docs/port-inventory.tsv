@@ -7140,7 +7140,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00276D80	236	unmatched		unknown	no evidence						
 00276E6C	64	honest	src/work8/lead/matched_1020/00276E6C_replace_pragma1126.c	enemies	callers: all 2 callers are enemies				casts		
 00276EAC	40	honest	src/work7/gpt17/func_00276EAC.cpp	unknown	no evidence	src/game/common/stage_object.cpp albw::StageObject::addBlock	stage_system		layout		
-00276ED4	736	unmatched		unknown	no evidence						
+00276ED4	736	unmatched		unknown	no evidence	src/game/common/stage_object.cpp albw::StageObject::leaveOtherRooms	way_in_over,way_in_over_rooms,way_in_over_map				
 002771B4	64	honest	src/work8/lead/matched_1020/002771B4_replace_pragma1126.c	unknown	no evidence				casts		
 002771F4	76	honest	src/work8/lead/matched_1020/002771F4_replace_pragma1126.c	unknown	no evidence	src/game/common/world_step.cpp albw::StageObject::step	world_step		casts		
 00277240	284	unmatched		unknown	no evidence	src/game/common/stage_object.cpp albw::StageObject::StageObject	stage_system				
@@ -7166,7 +7166,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0027ACA4	376	unmatched		unknown	no evidence	src/game/common/stage_file.cpp albw::Placement::readNumbers	stage_numbers,viewer_stage_files				
 0027AE1C	124	honest	src/work8/lead/matched_1020/0027AE1C_replace_pragma1126.c	unknown	no evidence				casts		
 0027AE98	480	unmatched		unknown	no evidence	src/game/common/stage_entries.cpp albw::StageObject::readLists	stage_entries				
-0027B078	48	honest	src/work7/gpt25/best/func_0027B078.cpp	unknown	no evidence				layout		
+0027B078	48	honest	src/work7/gpt25/best/func_0027B078.cpp	unknown	no evidence	src/game/common/stage_object.cpp albw::Object00706E20::floorChanged	way_in_over_rooms		layout		
 0027B0A8	72	honest	src/work8/lead/matched_1020/0027B0A8.cpp	unknown	no evidence				casts		
 0027B0F0	1180	unmatched		unknown	no evidence	src/game/common/stage_file.cpp albw::StageRails::join	stage_rails				
 0027B58C	244	unmatched		unknown	no evidence	src/game/common/stage_file.cpp albw::Placement::readLinks	stage_system				
@@ -9284,7 +9284,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002FD0BC	76	honest	src/work8/lead/matched_1020/002FD0BC.cpp	unknown	no evidence				layout		
 002FD108	4	honest	src/work8/audit_reloc/fix/src/002FD108.cpp	unknown	no evidence				free		
 002FD10C	16	honest	src/work7/gpt17/func_002FD10C.cpp	unknown	no evidence				layout		002FD11C
-002FD11C	432	unmatched		unknown	no evidence						
+002FD11C	432	unmatched		unknown	no evidence	src/game/common/way_in_event.cpp albw::WayInEvent::arrived	way_in_over				
 002FD2CC	720	unmatched		unknown	no evidence	src/game/common/way_in_event.cpp albw::WayInEvent::aim	way_in_room,way_in_maps				
 002FD59C	72	honest	src/work8/nm3/v_fd5.cpp	unknown	no evidence	src/game/common/place_request.cpp albw::WayInEvent::askCrack	place_request_walk		layout		
 002FD5E4	416	unmatched		unknown	no evidence						
@@ -14768,7 +14768,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0043D78C	96	honest	src/work8/lead/matched_1020/0043D78C_replace_gnu_p3_0066C424.cpp	unknown	no evidence				layout		
 0043D7EC	68	honest	src/work7/ds5/v_43c.cpp	unknown	no evidence				layout		
 0043D830	68	honest	src/work7/ds5/v_43c.cpp	unknown	no evidence				layout		
-0043D874	36	honest	src/work7/gpt27/func_0043D874.cpp	unknown	no evidence				layout		
+0043D874	36	honest	src/work7/gpt27/func_0043D874.cpp	unknown	no evidence	src/game/common/world_objects.cpp albw::Object007142C8::roomChanged	way_in_over_map		layout		
 0043D898	108	unmatched		unknown	no evidence						
 0043D904	64	honest	src/work8/lead/matched_1020/0043D904.cpp	unknown	no evidence				layout		
 0043D944	112	honest	src/work8/lead/matched_1020/0043D944_replace_gnu_p3_0066C424.cpp	unknown	no evidence				layout		
@@ -15396,14 +15396,14 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00467448	408	no_source		unknown	no evidence						
 004675E0	188	unmatched		unknown	no evidence						
 0046769C	104	honest	src/work8/lead/matched_1020/0046769C_replace_hsweep1_1127.cpp	unknown	no evidence				layout		
-00467704	104	honest	src/work8/lead/matched_1020/00467704.cpp	unknown	no evidence				layout		
+00467704	104	honest	src/work8/lead/matched_1020/00467704.cpp	unknown	no evidence	src/game/common/dungeon_map.cpp albw::DungeonMap::roomChanged	way_in_over_map		layout		
 0046776C	404	unmatched		unknown	no evidence						
 00467900	460	unmatched		unknown	no evidence						
 00467ACC	24	honest	src/work7/gpt19/func_00467ACC.cpp	unknown	no evidence				layout		
 00467AE4	736	unmatched		unknown	no evidence						
 00467DC4	384	honest	src/work8/lead/matched_1020/00467DC4_replace_hsweep2_1127.cpp	unknown	no evidence				layout		
 00467F44	236	honest	src/work8/lead/matched_1020/00467F44_replace_drafter_1211.cpp	unknown	no evidence				layout		
-00468030	924	unmatched		unknown	no evidence						
+00468030	924	unmatched		unknown	no evidence	src/game/common/dungeon_map.cpp albw::DungeonMap::coverRooms	way_in_over_map				
 004683CC	228	unmatched		unknown	no evidence						
 004684B0	880	unmatched		world	string: loc_name_east (14)						
 00468820	1340	unmatched		game-ui	vtable: 7 labelled in its table(s) agree						
@@ -18582,7 +18582,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0051B1D0	20	honest	src/work7/gpt20/func_0051B1D0.cpp	game-ui	sandwich-wide: 38 unlabelled between 0051AEA4 and 0051BAA0	src/work7/gpt20/func_0051B1D0.cpp (upstream source, built natively)	upstream_game_ui_3		free		
 0051B1E4	20	honest	src/work5/templater/gen/func_0051B1E4.cpp	game-ui	sandwich-wide: 38 unlabelled between 0051AEA4 and 0051BAA0				layout		
 0051B1F8	20	honest	src/work5/templater/gen/func_0051B1F8.cpp	game-ui	sandwich-wide: 38 unlabelled between 0051AEA4 and 0051BAA0				layout		
-0051B20C	20	honest	src/work5/templater/gen/func_0051B20C.cpp	game-ui	sandwich-wide: 38 unlabelled between 0051AEA4 and 0051BAA0				layout		
+0051B20C	20	honest	src/work5/templater/gen/func_0051B20C.cpp	game-ui	sandwich-wide: 38 unlabelled between 0051AEA4 and 0051BAA0	src/game/common/world_objects.cpp albw::Object007142C8::roomChanged	way_in_over_map		layout		
 0051B220	32	honest	src/work7/gpt20/func_0051B220.cpp	game-ui	sandwich-wide: 38 unlabelled between 0051AEA4 and 0051BAA0				layout		
 0051B240	108	honest	src/work8/lead/matched_1020/0051B240_replace_pragma1126.c	game-ui	sandwich-wide: 38 unlabelled between 0051AEA4 and 0051BAA0				layout		
 0051B2AC	44	honest	src/work7/gpt20/func_0051B2AC.cpp	game-ui	sandwich-wide: 38 unlabelled between 0051AEA4 and 0051BAA0				layout		
@@ -18978,7 +18978,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0052A0A0	276	unmatched		enemies	sandwich-wide: 35 unlabelled between 005283C8 and 0052A514						
 0052A1B4	32	honest	src/work8/opus_tiny/f52A1B4.cpp	enemies	sandwich-wide: 35 unlabelled between 005283C8 and 0052A514	src/game/common/bit_flags.cpp flag_on_at_13c	hand_flag_sets		free		
 0052A1D4	420	unmatched		enemies	sandwich-wide: 35 unlabelled between 005283C8 and 0052A514						
-0052A378	192	unmatched		enemies	sandwich-wide: 35 unlabelled between 005283C8 and 0052A514						
+0052A378	192	unmatched		enemies	sandwich-wide: 35 unlabelled between 005283C8 and 0052A514	src/game/common/dungeon_map.cpp albw::MapKind::seenClips	way_in_over_map				
 0052A438	220	unmatched		enemies	sandwich-wide: 35 unlabelled between 005283C8 and 0052A514						
 0052A514	236	unmatched		enemies	vtable: 6 labelled in its table(s) agree						
 0052A600	420	honest	src/work7/ds7/chain5base.cpp	enemies	sandwich: 6 unlabelled between 0052A514 and 0052AD58				layout		
@@ -19093,7 +19093,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0052FC3C	104	honest	src/work7/ds6/func_0052FC3C.cpp	enemies	sandwich: 9 unlabelled between 0052FA40 and 0052FE10				layout		
 0052FCA4	112	unmatched		enemies	sandwich: 9 unlabelled between 0052FA40 and 0052FE10	src/game/common/actors.cpp albw::Object00706E20::findIf	startup_sound_commands				
 0052FD14	104	honest	src/work8/lead/matched_1020/0052FD14_replace_pragma1126.c	enemies	sandwich: 9 unlabelled between 0052FA40 and 0052FE10				layout		
-0052FD7C	80	honest	src/work8/lead/matched_1020/0052FD7C_replace_pragma1126.c	unknown	no evidence	src/game/common/way_in_event.cpp albw::Object00706E20::sendAway	way_in_parts		layout		
+0052FD7C	80	honest	src/work8/lead/matched_1020/0052FD7C_replace_pragma1126.c	unknown	no evidence	src/game/common/way_in_event.cpp albw::Object00706E20::sendAway, floorChanged	way_in_parts,way_in_over_rooms		layout		
 0052FDCC	28	honest	src/work7/gpt28/func_0052FDCC.cpp	enemies	sandwich: 9 unlabelled between 0052FA40 and 0052FE10	src/work7/gpt28/func_0052FDCC.cpp (upstream source, built natively)	upstream_enemies_7		free		
 0052FDE8	40	honest	src/work7/gpt28/func_0052FDE8.cpp	enemies	sandwich: 9 unlabelled between 0052FA40 and 0052FE10				layout		
 0052FE10	8	honest	src/work5/templater/gen/func_0052FE10.cpp	enemies	vtable: 13 labelled in its table(s) agree	src/work5/templater/gen/func_0052FE10.cpp (upstream source, built natively)	upstream_enemies_7		free		
@@ -21170,7 +21170,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0058208C	60	honest	src/work7/ds7/probe_batch7.cpp	unknown	no evidence				layout		
 005820C8	104	honest	src/work8/lead/matched_1020/005820C8_replace_pragma1126.c	unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070C8E0::holdCameraMove	camera_hold		casts		
 00582130	72	honest	src/work8/lead/matched_1020/00582130_replace_prov1.cpp	unknown	no evidence				layout		
-00582178	60	honest	src/work7/ds7/probe_batch14.cpp	unknown	no evidence				layout		
+00582178	60	honest	src/work7/ds7/probe_batch14.cpp	unknown	no evidence	src/game/common/dungeon_map.cpp albw::Object0070C8E0::seenClips	way_in_over_map		layout		
 005821B4	40	honest	src/work7/gpt29/func_005821B4.cpp	unknown	no evidence				layout		
 005821DC	72	honest	src/work8/H10/func_005821DC.cpp	enemies	callers: all 2 callers are enemies				casts		
 00582224	44	honest	src/work7/gpt29/func_00582224.cpp	enemies	sandwich-wide: 20 unlabelled between 005821DC and 005830CC				layout		

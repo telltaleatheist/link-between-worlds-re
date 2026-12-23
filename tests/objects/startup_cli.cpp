@@ -99,6 +99,7 @@
 #include "follow_ops.h"
 #include "place_request_ops.h"
 #include "link_events_ops.h"
+#include "way_in_over_ops.h"
 #include "play_camera_ops.h"
 #include "lead_ops.h"
 #include "quiet_actor.h"
@@ -1853,6 +1854,8 @@ int main() {
             // another place asked for (tests/objects/place_request.py)
         } else if (objtest::linkEventsOp(text, answer, blocks, heaps)) {
             // Link's seven events (tests/objects/link_events.py)
+        } else if (objtest::wayInOverOp(text, answer, blocks, heaps)) {
+            // its end, the other rooms and the map of a dungeon (tests/objects/way_in_over.py)
         } else if (objtest::actorOp(text, answer, blocks, heaps)) {
             // the actors made and run (tests/objects/actor_make.py)
         } else if (objtest::lifeOp(text, answer, blocks, heaps)) {

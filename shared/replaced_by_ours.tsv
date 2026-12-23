@@ -561,6 +561,7 @@ address	upstream_source	left_out	ours	story
 002771F4	src/work8/lead/matched_1020/002771F4_replace_pragma1126.c	yes	src/game/common/world_step.cpp	ALBW-387
 00279BDC	src/work7/gpt17/func_00279BDC.cpp	yes	src/game/common/stage_file.cpp	ALBW-309
 0027A4DC	src/work8/lead/matched_1020/0027A4DC_replace_drafter_1211.cpp	yes	src/game/common/kind_ready.cpp	ALBW-321
+0027B078	src/work7/gpt25/best/func_0027B078.cpp	yes	src/game/common/stage_object.cpp	ALBW-432
 0028D570	src/work8/lead/matched_1020/0028D570_replace_prov1.cpp	yes	src/game/player/player_model.cpp	ALBW-422
 0028E064	src/work7/gpt25/func_0028E064.cpp	yes	src/game/player/link_models.cpp	ALBW-410
 0028E3D0	src/work8/lead/matched_1020/0028E3D0.cpp	yes	src/game/player/action_items.cpp	ALBW-232
@@ -1264,6 +1265,7 @@ address	upstream_source	left_out	ours	story
 0043BD0C	src/work8/lead/matched_1020/0043BD0C.cpp	yes	src/game/common/place_request.cpp	ALBW-428
 0043BDAC	src/work7/ds5/func_0043BDAC_nw.cpp	yes	src/game/common/layout_holder.cpp	ALBW-319
 0043BDF4	src/work8/lead/matched_1020/0043BDF4_replace_tools4i_1127.cpp	yes	src/game/common/layout_holder.cpp	ALBW-276
+0043D874	src/work7/gpt27/func_0043D874.cpp	yes	src/game/common/world_objects.cpp	ALBW-432
 00440C18	src/work7/gpt27/func_00440C18_nw.cpp	yes	src/game/common/message_window.cpp	ALBW-416
 00440C48	src/work7/ds5/func_pmf_90.cpp	no	src/game/common/message_window.cpp	ALBW-416
 00440CC0	src/work7/gpt19/func_00440CC0.cpp	yes	src/game/common/message_window.cpp	ALBW-416
@@ -1329,6 +1331,7 @@ address	upstream_source	left_out	ours	story
 00462800	src/work8/lead/matched_1020/00462800.cpp	yes	src/game/common/layout_holder.cpp	ALBW-319
 004628B0	src/work8/lead/matched_1020/004628B0.cpp	yes	src/game/common/layout_holder.cpp	ALBW-319
 00462A34	src/work8/sol2/variants/00462A34_10.cpp	yes	src/game/common/layout_holder.cpp	ALBW-383
+00467704	src/work8/lead/matched_1020/00467704.cpp	yes	src/game/common/dungeon_map.cpp	ALBW-432
 00473468	src/work7/ds5/func_00473468.cpp	yes	src/game/common/message_window.cpp	ALBW-416
 004734C4	src/work8/lead/matched_1020/004734C4_replace_tools4i_1127.cpp	yes	src/game/common/message_window.cpp	ALBW-416
 0047481C	src/work7/ds5/func_pmf_cc.cpp	no	src/game/common/file_select_button.cpp	ALBW-385
@@ -1845,6 +1848,7 @@ address	upstream_source	left_out	ours	story
 00518454	src/work7/gpt20/func_00518454.cpp	yes	src/game/common/world_objects.h	ALBW-410
 00518B3C	src/work8/lead/matched_1020/00518B3C.cpp	yes	src/game/common/place_request.cpp	ALBW-428
 0051AA0C	src/work5/templater/gen/func_0051AA0C.cpp	yes	src/game/common/world_objects.cpp	ALBW-419
+0051B20C	src/work5/templater/gen/func_0051B20C.cpp	yes	src/game/common/world_objects.cpp	ALBW-432
 0051C60C	src/work7/gpt20/func_0051C60C.cpp	yes	src/game/common/world_start.cpp	ALBW-358
 0051C84C	src/work8/lead/matched_1020/0051C84C_replace_pragma1126.c	yes	src/game/common/world_objects.cpp	ALBW-345
 0051D134	src/work7/ds6/func_0051D134.cpp	yes	src/game/common/float_leaves.cpp	ALBW-232
@@ -2229,6 +2233,7 @@ address	upstream_source	left_out	ours	story
 00581F54	src/work5/templater/gen/func_00581F54.cpp	yes	src/game/common/stage_lookups.cpp	ALBW-337
 00581F68	src/work8/lead/matched_1020/00581F68.cpp	yes	src/game/common/world_objects.cpp	ALBW-356
 005820C8	src/work8/lead/matched_1020/005820C8_replace_pragma1126.c	yes	src/game/common/world_objects.cpp	ALBW-328
+00582178	src/work7/ds7/probe_batch14.cpp	no	src/game/common/dungeon_map.cpp	ALBW-432
 00582260	src/work8/lead/matched_1020/00582260.c	yes	src/game/common/world_objects.cpp	ALBW-126
 00582328	src/work8/sol1/00582328.cpp	yes	src/game/message/msg_mgr.cpp	ALBW-289
 00582388	src/work8/sol2/session5/00582388.cpp	yes	src/game/layout/text_box.cpp	ALBW-284

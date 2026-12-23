@@ -8,6 +8,7 @@
 #include "game/app/resource_root.h"
 #include "game/common/byaml_iter.h"
 #include "game/common/actors.h"
+#include "game/common/dungeon_map.h"
 #include "game/common/game_tables.h"
 #include "game/common/mem_copy.h"
 #include "game/common/not_ported.h"
@@ -555,6 +556,12 @@ void Object007142C8::leavePart80() {
     if (!m80->m158)
         originalFaults(0x00476BB0, "the part at +0x80 with none at its +0x158");
     m80->m158->close();
+}
+
+// 0x0051B20C, with 0x0043D874
+void Object007142C8::roomChanged() {
+    if (m80 && m80->m150 && m80->m148 == m80->m150)
+        m80->m150->roomChanged();
 }
 
 // 0x00476BA8

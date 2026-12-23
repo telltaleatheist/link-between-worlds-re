@@ -2,9 +2,12 @@
 #ifndef ALBW_TESTS_OBJECTS_WAY_IN_OPS_H
 #define ALBW_TESTS_OBJECTS_WAY_IN_OPS_H
 
+#include <functional>
 #include <string>
 #include <vector>
 
+#include "game/common/way_in_event.h"
+#include "game/common/world_objects.h"
 #include "game/sead/heap.h"
 
 namespace albw {
@@ -22,6 +25,14 @@ void wayInField(albw::WayInEvent& event, const std::string& name, uint32_t v);
 
 // Runs `text` when it is one of way_in.py's operations; false when it is not.
 bool wayInOp(const std::string& text, std::string& answer, std::string& blocks, std::vector<const sead::Heap*>& heaps);
+
+// For way_in_over_ops.cpp: the event 'wimake' made, 'wiready''s +0x80 of the interface, the place of an actor of 'wiactors', a
+// line of what was called, and `call` run and told as the operations here are.
+albw::WayInEvent& wayInEvent();
+albw::Object007142C8::Part80& wayInPart80();
+uint32_t wayInActor(const albw::Actor* actor);
+void wayInSaid(const std::string& line);
+void wayInRun(const std::function<std::string()>& call, std::string& answer, std::string& blocks, std::vector<const sead::Heap*>& heaps);
 
 }  // namespace objtest
 

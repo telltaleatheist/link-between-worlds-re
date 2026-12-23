@@ -141,9 +141,32 @@ looked at and makes no difference: both answers go on alike.
 height of its own that height over the floor of the room he goes to is taken instead. The camera area of that room then pushes both. If that raised or lowered the eye at a way in that leads toward -z, the point is moved
 along z until the eye looks at it at the pitch it had. The paces are the slow ones in the kinds 0, 1 and 0x20 and the quicker ones everywhere else. When Link is flat on a wall, the view itself tells its place (`0x0034F08C`, a stop).
 
-Only `0x002FD11C` lets it go (432 bytes, called from 14 places, not ported): it sets +0x7D and +0x7E together, and it does nothing when +0x7D is set already. For the kinds with a view of their own it looks first whether the camera is still on its way (the view's +0x10C is 1 or more), and refuses then unless it
+Only `0x002FD11C` lets it go (432 bytes, called from 14 places): it sets +0x7D and +0x7E together, and it does nothing when +0x7D is set already. For the kinds with a view of their own it looks first whether the camera is still on its way (the view's +0x10C is 1 or more), and refuses then unless it
 is told to do it now. So the camera is asked in the very next frame, and it says no only when the view with the event's number is gone already (`0x001212EC`). Then the event would run on for good. Whether that can happen in the game is not checked: 18 places in the code let go of
 a view, each by a number it was given.
+
+**What letting it go does** (`0x002FD11C`, `WayInEvent::arrived`; its flag says to do it now). When the event isn't the one that runs, only the flag does anything: the event is taken out of the queue it waits in, and counts as let go of. When it runs:
+
+- kinds 1 to 3 wait for the camera to get there, unless the flag is set. Then the stage's other rooms change (below; not for 3), and the camera gets its frames back: what the pace says, or 15 with the flag;
+- kind 4 changes the rooms at once, with no camera to wait for; 0 and 5 only end.
+
+A camera that says no has the event wait as long as its view is gone and the camera is there. It ends only when the camera goes, when the event is destroyed or forgotten, or when it is started again.
+
+**The other rooms** (`0x00276ED4`, `StageObject::leaveOtherRooms`). A room whose things are there (+0x3FE) has to go when Link has come into another. Three kinds stay as they are: the room he is in, those whose links name it, and those with nothing there. The rest go
+in one of two ways:
+
+| the event | the room's new state | what that is |
+|---|---|---|
+| 1, in at a way in | 4, Destroy | its things are taken out at once (`0x0016E95C`, a stop), and the frame after it sleeps |
+| 2 and 4, into another room | 3, FadeOut | +0x3F8 falls from 1 by 0.05 a frame (`0x0016E834`, a stop); at 0 it goes to Destroy |
+| 0, 3 and 5 | none | the rooms are left alone |
+
+Then the floors. In a dungeon (the kinds 9 to 0x15) the floor of the room (`ARG` 2) counts as visited (docs/stages.md, "The floors visited last"). In three of them (0xB, 0x11 and 0x14) it doesn't. There, when `ARG` 1 is not the same as in the room before and not 0, every
+actor is told the new one (`0x0027B078`, then `0x00437438` for each, a stop: as read, one whose room is more than a floor away goes). Last the interface is told (`0x0051B20C`).
+
+**The map of a dungeon** (`src/game/common/dungeon_map.cpp`, `DungeonMap`; the binary has no name for it) is told only when it is what is open on the bottom screen (`0x0043D874`). The files in `World/Layout/MapTexture` have a picture of each floor and one for each of its rooms, which
+covers that room (a name with more than three letters; its floor is below 0 when it starts with B). `0x00468030` picks **the covers of the rooms on the floor shown that Link hasn't been in**, lays them all together into one picture of 256 by 256 with 4 bits each, and shows it over the
+map. The rooms he has been in come from the course's "CLP" (`0x00582178`, `0x0052A378`): each has a floor and a number, and a bit in the kind's set at +0x15C. It keeps the last two pictures it made, and what each is made of, and takes one again when just those covers are wanted.
 
 **Which room Link is in** (`0x0053B3E8`): of the rooms whose box holds him, the one whose corner of the greatest x and z is nearest. When boxes overlap that isn't always the room whose middle is nearest. In none, he stays in the one he was in.
 
@@ -268,6 +291,9 @@ of a stage's environment (`0x00387E0C`, `0x00387D10`). `0x00270E38`, which gives
 **W17**, in `src/game/common/place_request.cpp` ("Asking for another place", below), with the stage's and its rooms' destructors in `stage_object.cpp`. `PlaceParts` names what it calls that the tests answer: the two calls that tell the
 music (`0x004EAD1C`, `0x004EB254`, W14's), and two that are not ported: the room a way in leads to made ready (`0x002769DC`), and where the camera is when Link is flat (`0x0034F08C`). The new stage's task is a stop too (`0x00518CCC`, in `KindParts`). Whether Link may leave (`0x0053FD30`) is
 asked through Link's machine (`Object0070FB60::Part14::check53FD30`), which the player's code is to give. Tests: `place_request`, `place_request_walk`, `place_request_maps` and `place_request_down` (`tests/differential/test_place_request.py`, `tests/objects/place_request.py`).
+
+**How it is told it is over**, in the same file, with the other rooms in `stage_object.cpp` and the map in `dungeon_map.cpp`. **Three stops are left:** a room that goes at once (`0x0016E95C`), an actor told of another floor (`0x00437438`, handed over in `WayInParts`), and the writer of a machine's
+changes (`0x0010BEB4`). Tests: `way_in_over`, `way_in_over_rooms` and `way_in_over_map` (`tests/differential/test_way_in_over.py`, `tests/objects/way_in_over.py`), on a made-up stage and made-up pictures, with the first two stops answered on both sides, then run into.
 
 **What each reads of those before it**, so why the order matters:
 

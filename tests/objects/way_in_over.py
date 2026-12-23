@@ -1,0 +1,271 @@
+"""The end of a way in (WayInEvent::arrived), what the other rooms do then and the interface's map of a dungeon
+(src/game/common/way_in_event.cpp, stage_object.cpp, dungeon_map.cpp), on the original's side of startup_run.py, after main;
+tests/objects/way_in_over_ops.cpp runs ours. The event is way_in.py's, the stage stage_read.py's. Numbers are hex.
+
+  'ovarrive n'             0x002FD11C on the event with the flag n: its answer
+  'ovleave f'              0x00276ED4 on the stage, with the flag f
+  'ovthere i v'            the byte +0x3FE of the room i ('all': of every room)
+  'ovstate i c p n f'      the room i's state c, the one before p, its frames n and its +0x3F8 f
+  'ovexit i s p|v|0|n'     the room i then has a handler for leaving the state s: plain, by its table, the table's first (it does
+                           nothing), or none
+  'oventer i s p|v|0|n'    the same for entering it
+  'ovlog i n'              its changes are logged, with n names
+  'ovlast r'               the room Link was in before
+  'ovrooms n'              the stage's count of rooms
+  'ovfloor i a b'          the numbers 1 and 2 of the room i's entry
+  'ovword i k v'           the word k of the stage's entrance i
+  'ovkind k v'             the place's kind, and the world's +0x61
+  'ovanswer d|f'           the entering of Destroy (0x0016E95C) or an actor's leaving of a floor (0x00437438), not ported here, is
+                           answered and told from here on
+  'ovmap f o'              the interface's map, its floor f, no picture yet, its two covers clear; o 1: it is open, 0: another
+                           part is, 'none': there is no map
+  'ovpic i f r c s|none|=j'  its picture i: the floor, the room, whether it covers one, and its pixels, drawn from s or the
+                           picture j's
+  'ovclips a.b ...|none|empty'   the "CLP" of the kind of place, a the floor and b the room of each
+  'ovseen w0 .. w3'        the bits of those seen; 'ovseen none': there is no current kind
+  'ovput k v ...'          the map's 'last', 'floor', 'file', 'count0', 'count1' (what a cover is made of), 'most0', 'most1',
+                           'dirty' (its material's +0x9E); 'pixels0', 'pixels1', 'pane', 'material', 'maps': gone
+  'ovchanged'              0x0051B20C on the interface
+  'ovcover none|i,j.. f'   0x00468030 with no list, or one of those clips, for the floor f
+  'ovlist none|m f'        0x00582178 with a list with room for m, for the floor f: its answer and the list
+"""
+import struct
+import zlib
+
+import arm_original
+import stage_read
+from way_in import ACTORS, EVENT, PART80, UI_PTR
+
+OPS = ('ovarrive', 'ovleave', 'ovthere', 'ovstate', 'ovexit', 'oventer', 'ovlog', 'ovlast', 'ovrooms', 'ovfloor', 'ovword', 'ovkind', 'ovanswer', 'ovmap',
+       'ovpic', 'ovclips', 'ovseen', 'ovput', 'ovchanged', 'ovcover', 'ovlist')
+AT = arm_original.HEAP + 0x3EE000   # after world_step.py's
+CODE, TABLE, MAP, PICTURES, CLIPS, LIST, PANE, MATERIAL, MAPS = (AT + a for a in (0, 0x40, 0x100, 0x600, 0xE00, 0x1400, 0x1600, 0x1700, 0x1800))
+ARRIVED, LEAVE, CHANGED, COVER, SEEN = 0x002FD11C, 0x00276ED4, 0x0051B20C, 0x00468030, 0x00582178
+DESTROY, FAR, TEXMAP, PICTURE_VT = 0x0016E95C, 0x00437438, 0x00404FBC, 0x006F00EC
+WORLD_PTR, MAP_PTR = 0x00709DF8, 0x0070C8E0
+OBJECT, ROOMS, ROOM_SIZE = stage_read.OBJECT, stage_read.ROOMS, stage_read.ROOM_SIZE
+KIND = OBJECT + 0x44
+COVER_BYTES, COVERS, SLOT = 0x8000, 0x21C, 0x110
+BUDGET = 40_000_000
+M = 0xFFFFFFFF
+
+
+def pixels(seed):
+    out = []
+    for k in range(COVER_BYTES // 4):
+        v = (seed * 0x9E3779B1 + k * 0x85EBCA6B) & M
+        v ^= v >> 15
+        v = v * 0x85EBCA77 & M
+        v ^= v >> 13
+        out.append(v & (v >> 7))
+    return struct.pack('<%dI' % len(out), *out)
+
+
+class WayInOverOps:
+    def __init__(self, orig):
+        from unicorn import UC_HOOK_CODE
+        self.orig = orig
+        self.answers, self.pictures, self.there = '', [], False
+        for at, call in ((CODE, self._handler), (CODE + 4, self._handler), (DESTROY, self._destroy), (FAR, self._far)):
+            orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, call, None, at, at))
+
+    # --- what is told ---
+    def _room_of(self, at):
+        return (at - self.orig.u32(OBJECT + 0x38) - ROOMS) // ROOM_SIZE
+
+    def _back(self, uc):
+        A = self.orig.A
+        uc.reg_write(A.UC_ARM_REG_PC, uc.reg_read(A.UC_ARM_REG_LR))
+
+    def _tell(self, line):
+        self.orig.way_in.log.append(line)
+
+    def _handler(self, uc, pc, size, user):
+        o = self.orig
+        state = o.o.read(o.reg(0) + 0x2E4, 2)
+        self._tell(('leave,%x,%x,%x' % (self._room_of(o.reg(0)), state[0], o.reg(1) & 0xFF)) if pc == CODE else
+                   'enter,%x,%x,%x' % (self._room_of(o.reg(0)), state[0], state[1]))
+
+    def _destroy(self, uc, pc, size, user):
+        o = self.orig
+        if 'd' not in self.answers:
+            o._not_ported(uc, pc, size, user)
+            return
+        self._tell('destroy,%x,%x' % (self._room_of(o.reg(0)), o.o.read(o.reg(0) + 0x2E5, 1)[0]))
+        self._back(uc)
+
+    def _far(self, uc, pc, size, user):
+        o = self.orig
+        if 'f' not in self.answers:
+            o._not_ported(uc, pc, size, user)
+            return
+        self._tell('far,%x,%x' % ((o.reg(0) - ACTORS) // 0x300, o.reg(1)))
+        self._back(uc)
+
+    # --- what is compared ---
+    def _state(self):
+        o = self.orig
+        u, read = o.u32, o.o.read
+        out = []
+        stage = u(OBJECT + 0x38)
+        if u(MAP_PTR) and stage:
+            for i in range(u(stage + 0x15B3C)):
+                r = stage + ROOMS + ROOM_SIZE * i
+                c, p = read(r + 0x2E4, 2)
+                out.append('%x,%x,%x,%x,%x' % (u(r + 0x2E0), c, p, u(r + 0x3F8), read(r + 0x3FE, 1)[0]))
+            ring = struct.unpack('<4I', read(OBJECT + 0x7684, 16))
+            out.append('v' + ','.join('%x' % v for v in ring[1:] + (struct.unpack('<4I', read(ring[0], 16)) if ring[0] else ())))
+        if self.there:
+            out.append('m%x,%x' % (u(MAP + 0x43C), read(MAP + 0x12B, 1)[0]))
+            for i in (0, 1):
+                c = MAP + COVERS + SLOT * i
+                n = u(c + 4)
+                made = [self._name(v) for v in struct.unpack('<%dI' % min(n, 0x40), read(c + 0x10, 4 * min(n, 0x40)))]
+                out.append('%x,%s,%x' % (n, '.'.join(made), zlib.crc32(read(u(c), COVER_BYTES)) if u(c) else 0))
+            out.append(read(MAPS, 0x20).hex() + ',%x' % read(MATERIAL + 0x9E, 1)[0])
+        return ';'.join(out)
+
+    def _name(self, at):
+        return next(('%x' % i for i, p in enumerate(self.pictures) if p == at), '?') if at else '0'
+
+    def _run(self, at, *args, answer=False):
+        got, heaps, more = self.orig.way_in._run(at, *args, answer=answer, budget=BUDGET)
+        return got + '#' + self._state(), heaps, more
+
+    def _block(self, data):
+        o = self.orig
+        at = o.course._in_heap(lambda: o.call(stage_read.NEW, [COVER_BYTES]))
+        o.o.write(at, data)
+        return at
+
+    def _list(self, most):
+        o = self.orig
+        o.o.write(LIST, struct.pack('<3I', 0x55, most, LIST + 0x10) + b'\x77' * 0x110)
+
+    def op(self, kind, rest):
+        o = self.orig
+        w = rest.split()
+        put, write, u = o.put, o.o.write, o.u32
+        x = lambda i: int(w[i], 16)
+        nothing = ('-', [], False)
+        stage = u(OBJECT + 0x38)
+        room = lambda i: stage + ROOMS + ROOM_SIZE * i
+        if kind == 'ovarrive':
+            return self._run(ARRIVED, EVENT, x(0), answer=True)
+        if kind == 'ovleave':
+            return self._run(LEAVE, stage, x(0))
+        if kind == 'ovthere':
+            for i in range(0x40) if w[0] == 'all' else [x(0)]:
+                write(room(i) + 0x3FE, bytes([x(1)]))
+            return nothing
+        if kind == 'ovstate':
+            write(room(x(0)) + 0x2E0, struct.pack('<I2B', x(3), x(1), x(2)))
+            put(room(x(0)) + 0x3F8, x(4))
+            return nothing
+        if kind in ('ovexit', 'oventer'):
+            k = 0 if kind == 'ovexit' else 1
+            write(CODE, struct.pack('<2I', 0xE12FFF1E, 0xE12FFF1E))   # bx lr
+            write(TABLE, struct.pack('<2I', CODE, CODE + 4))
+            entry = {'p': (CODE + 4 * k, 0), 'v': ((TABLE + 4 * k - stage_read.ROOM_VTABLE) & M, 1), '0': (0, 1), 'n': (0, 0)}[w[2]]
+            write(u(room(x(0)) + (0x300 if k == 0 else 0x2F8)) + 8 * x(1), struct.pack('<2I', *entry))
+            return nothing
+        if kind == 'ovlog':
+            put(room(x(0)) + 0x2E8, x(1))
+            put(room(x(0)) + 0x2F0, OBJECT)
+            return nothing
+        if kind == 'ovlast':
+            write(stage + 0x15B42, struct.pack('<H', x(0)))
+            return nothing
+        if kind == 'ovrooms':
+            put(stage + 0x15B3C, x(0))
+            return nothing
+        if kind == 'ovfloor':
+            write(room(x(0)) + 0x46, struct.pack('<2H', x(1), x(2)))
+            return nothing
+        if kind == 'ovword':
+            put(stage + stage_read.ENTRANCES + stage_read.ENTRANCE_SIZE * x(0) + 4 * x(1), x(2))
+            return nothing
+        if kind == 'ovkind':
+            write(u(WORLD_PTR) + 0x18, bytes([x(0)]))
+            write(u(WORLD_PTR) + 0x61, bytes([x(1)]))
+            return nothing
+        if kind == 'ovanswer':
+            self.answers += w[0]
+            return nothing
+        if kind == 'ovmap':
+            if w[1] == 'none':
+                put(PART80 + 0x150, 0)
+                put(PART80 + 0x148, 0)
+                return nothing
+            write(MAP, bytes(0x450))
+            write(PANE, bytes(0x100))
+            put(PANE, PICTURE_VT)
+            put(PANE + 0xA4, MATERIAL)
+            write(MATERIAL, bytes(0xA0))
+            put(MATERIAL + 0x7C, MAPS)
+            write(MATERIAL + 0x9E, b'\xFF')
+            write(MAPS, bytes(0x20))
+            o.call(TEXMAP, [MAPS])
+            write(MAP + 0x12B, bytes([x(0)]))
+            put(MAP + 0x210, MAP)
+            put(MAP + 0x218, PANE)
+            put(MAP + 0x448, PICTURES)
+            for i in (0, 1):
+                c = MAP + COVERS + SLOT * i
+                write(c, struct.pack('<4I', self._block(bytes(COVER_BYTES)), 0, 0x40, c + 0x10))
+            put(PART80 + 0x150, MAP)
+            put(PART80 + 0x148, MAP if x(1) else PANE)
+            self.pictures, self.there = [], True
+            return nothing
+        if kind == 'ovpic':
+            i = x(0)
+            at = 0 if w[4] == 'none' else self.pictures[int(w[4][1:], 16)] if w[4][0] == '=' else self._block(pixels(x(4)))
+            self.pictures += [0] * (i + 1 - len(self.pictures))
+            self.pictures[i] = at
+            write(PICTURES + 0x18 * i, struct.pack('<4I', 0, 0, at, x(1) | x(2) << 8 | x(3) << 24))
+            put(MAP + 0x440, len(self.pictures))
+            return nothing
+        if kind == 'ovclips':
+            put(OBJECT + 0x40, KIND)
+            put(KIND + 0x114, len(w) if '.' in w[0] else 0)
+            put(KIND + 0x118, 0 if w[0] == 'none' else CLIPS)
+            if '.' in w[0]:
+                for i, e in enumerate(w):
+                    write(CLIPS + 4 * i, struct.pack('<2H', *(int(v, 16) for v in e.split('.'))))
+            return nothing
+        if kind == 'ovseen':
+            put(OBJECT + 0x40, 0 if w[0] == 'none' else KIND)
+            if w[0] != 'none':
+                write(KIND + 0x15C, struct.pack('<4I', *(x(i) for i in range(4))))
+            return nothing
+        if kind == 'ovput':
+            for k, v in zip(w[::2], w[1::2]):
+                v = int(v, 16)
+                if k == 'floor':
+                    write(MAP + 0x12B, bytes([v]))
+                elif k == 'dirty':
+                    write(MATERIAL + 0x9E, bytes([v]))
+                else:
+                    at = {'last': MAP + 0x43C, 'file': MAP + 0x210, 'pane': MAP + 0x218, 'material': PANE + 0xA4, 'maps': MATERIAL + 0x7C}
+                    for i in (0, 1):
+                        at.update({n + str(i): MAP + COVERS + SLOT * i + a for n, a in (('pixels', 0), ('count', 4), ('most', 8))})
+                    put(at[k], v)
+            return nothing
+        if kind == 'ovchanged':
+            return self._run(CHANGED, u(UI_PTR))
+        if kind == 'ovcover':
+            if w[0] == 'none':
+                return self._run(COVER, MAP, 0, x(1))
+            self._list(0x40)
+            of = [] if w[0] == '-' else [int(v, 16) for v in w[0].split(',')]
+            put(LIST, len(of))
+            for i, v in enumerate(of):
+                put(LIST + 0x10 + 4 * i, CLIPS + 4 * v)
+            return self._run(COVER, MAP, LIST, x(1))
+        # 'ovlist'
+        if w[0] == 'none':
+            return '%x' % o.call(SEEN, [u(MAP_PTR), 0, x(1)]), [], False
+        self._list(x(0))
+        got = o.call(SEEN, [u(MAP_PTR), LIST, x(1)])
+        n = u(LIST)
+        return '%x,%x,%s' % (got, n, '.'.join('%x' % ((u(LIST + 0x10 + 4 * i) - CLIPS) // 4) for i in range(min(n, 0x40) if n != 0x55 else 0))), [], False

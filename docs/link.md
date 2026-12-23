@@ -1293,7 +1293,7 @@ In the order the game reaches them. Where "ran" is less than "bytes", the rest i
 | H9 | Put at his door | 3,796 | 18 | 3,212 | he stands where he came in, reset, in the state his way in asks for | `0x001DB8D8` for each old state `0x0028F370` tells apart; then behind the file select | H1, H3, H4, H8; W16's `0x001E1ECC`; W13's ray for one case |
 | H10 | The states a scene puts him in (kind 20): built, entered, left | 6,884 | 19 | 4,708 | he waits hidden behind the file select; warps, whirlwinds and scenes can start | `link_machine_change` with kind 20 real, one case for each of its states | H7, H8; its sounds need K15 |
 | H11 | Back to safe ground | 5,456 | 13 | 76 | after a hit or a fall that left him nowhere, he comes back where he last stood well | `0x001DC4C8` with made-up ground in the collision | H3, W13's ray (`0x004A8030`) |
-| H12 | The way in is over: the other rooms change with him | 2,552 | 9 | 432 | the walk in ends, and the rooms around him change over | `0x002FD11C` for each of the event's five kinds, on a stage with rooms | W7 |
+| H12 (ported, ALBW-432) | The way in is over: the other rooms change with him | 2,552 | 9 | 432 | the walk in ends, and the rooms around him change over | `0x002FD11C` for each of the event's five kinds, on a stage with rooms | W7 |
 | **all** | | **56,396** | **221** | **44,504** | | | |
 
 **What each is made of:**
@@ -1317,8 +1317,8 @@ In the order the game reaches them. Where "ran" is less than "bytes", the rest i
 - **H11**: `0x00377308` counts to 150 while he has no hearts, then calls `0x001DC4C8`. So does kind 1, the states of taking a hit. It puts him
   on the newest of five noted places where he fits, or on the ground under the newest, and has him swim when it was water. None of it ran but the counter being cleared. `0x004A7620` and
   `0x004A8930`, a body pushed through the collision, are shared.
-- **H12**: `0x002FD11C` lets the event of the way in end (its +0x7D) and the camera start back (+0x7E); `0x00276ED4` puts each of the stage's other rooms in one of two states (3 or 4). What `0x00468030`
-  picks by the room is not checked.
+- **H12**: `0x002FD11C` lets the event of the way in end (its +0x7D) and the camera start back (+0x7E); `0x00276ED4` puts each of the stage's other rooms in one of two states (3, fading out, or 4, gone at once). `0x00468030`
+  covers on the dungeon's map the rooms he has not been in (docs/world-frame.md, "The map of a dungeon").
 
 **20 of these functions, 6,308 bytes, also stand in docs/file-select.md's tables**, under M1, M2, M3 and T3: the title's 3D logo and Link meet the same model and link code. None of those stories
 was filed when this was written. Whoever comes first ports them. `0x003790A0` stands there as a curve; it is Link's own.
@@ -1335,7 +1335,7 @@ was filed when this was written. Whoever comes first ports them. `0x003790A0` st
 | H6 | `effect/effect_links.*`, a new file for the sounds' links; `actor/actor.cpp` | H1 |
 
 **First H1, H2 and H6, or H1, H2 and H4**: those touch nothing in common but one function of `actor.cpp` in the first set, and nothing in the second. Then H7 before H8, as both write `player_model.*`; H9 when H1, H3, H4
-and H8 are in; H10 after it. H11 and H12 can wait: nothing needs them until he falls or walks between rooms.
+and H8 are in; H10 after it. H12 is in. H11 can wait: nothing needs it until he falls.
 
 **Before H1 is cut, one thing to know: we have no Link yet.** What the ported parts call the Player is a plain struct with the fields they read (`src/game/player/effect_slots.h`). A second view of him is
 `Object0070FB60::Part10` (`src/game/common/world_objects.h`), which the camera, the title and the data of a kind read. H1 has to make one class of them, on `Actor006F64F4`. The struct holds copies of what the actor

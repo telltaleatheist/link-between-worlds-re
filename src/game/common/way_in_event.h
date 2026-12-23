@@ -64,13 +64,18 @@ public:
     // 0x002FD2CC: `place` and `look` set for a camera that follows Link into the room `room`, held in its camera area.
     void aim();
 
+    // 0x002FD11C: whoever walks Link in says he is there: the event may end and the camera start back (+0x7D and +0x7E; this alone
+    // sets them, together and once), and the stage's other rooms go. False while the camera is still on its way there, which `now`
+    // doesn't wait for, when it was said before, and when another event runs: `now` then withdraws this one, and it is true.
+    bool arrived(bool now);
+
     ViewHandle view;              // +0x30: the play camera's view it looks through
     float place[3] = {};          // +0x38: what the camera looks at. FIX (A): the original leaves it unset until it is given
     PlacedLook look;              // +0x44: and from where
     int32_t room = -1;            // +0x70: the room gone into
     int32_t roomBefore = -1;      // +0x74: the one Link was in as it was first looked for
     int32_t frames = 0;           // +0x78: since it started
-    uint8_t ending = 0;           // +0x7D: it is to be over once the camera is on its way back
+    uint8_t ending = 0;           // +0x7D: it is to be over once the camera is on its way back (`arrived`)
     uint8_t letViewGo = 0;        // +0x7E: and the camera is to start on it
     uint8_t eyeViewsMade = 0;     // +0x7F: the two eyes' views of the way were made before it (0x0012F914)
     uint8_t m80 = 0;              // +0x80: Link was flat (cleared, and read where it makes no difference)
@@ -84,6 +89,7 @@ private:
 // What the event calls of parts not ported here: it stops at the address. The tests put their own answer in its place.
 struct WayInParts {
     void (*dropEyeViews)(display::RenderSingleton* render);   // 0x0012F62C: the two eyes' views made before let go
+    void (*floorChanged)(Actor* actor, int32_t floor);        // 0x00437438: an actor more than a floor away from `floor` goes
 };
 extern WayInParts gWayInParts;
 

@@ -260,6 +260,36 @@ void lack(const std::string& what) {
 
 }  // namespace
 
+WayInEvent& wayInEvent() { return event(); }
+Ui::Part80& wayInPart80() { return gPart80; }
+void wayInSaid(const std::string& line) { said(line); }
+
+uint32_t wayInActor(const albw::Actor* actor) {
+    uint32_t i = 0;
+    while (&gEach.at(i) != actor)
+        ++i;
+    return i;
+}
+
+void wayInRun(const std::function<std::string()>& call, std::string& answer, std::string& blocks, std::vector<const sead::Heap*>& heaps) {
+    gSaid.clear();
+    {
+        sead::ScopedCurrentHeapSetter current(courseHeap());
+        answer = call();
+    }
+    BlockImage img;
+    if (gEvent)
+        wayInEventImage(img, *gEvent, kEvent, kTold);
+    playCameraImage(img);
+    std::ostringstream out;
+    img.print(out);
+    blocks = out.str();
+    answer += ";" + state();
+    if (courseHeap())
+        heaps.push_back(courseHeap());
+    heaps.insert(heaps.end(), gHeaps.begin(), gHeaps.end());
+}
+
 bool wayInOp(const std::string& text, std::string& answer, std::string& blocks, std::vector<const sead::Heap*>& heaps) {
     std::istringstream in(text);
     std::string op;
@@ -271,24 +301,7 @@ bool wayInOp(const std::string& text, std::string& answer, std::string& blocks, 
         w.push_back(s);
     const auto x = [&](size_t i) { return uint32_t(std::stoul(w.at(i), nullptr, 16)); };
     const auto f = [&](size_t i) { return albw_f32_from_bits(x(i)); };
-    const auto run = [&](auto call) {
-        gSaid.clear();
-        {
-            sead::ScopedCurrentHeapSetter current(courseHeap());
-            answer = call();
-        }
-        BlockImage img;
-        if (gEvent)
-            wayInEventImage(img, *gEvent, kEvent, kTold);
-        playCameraImage(img);
-        std::ostringstream out;
-        img.print(out);
-        blocks = out.str();
-        answer += ";" + state();
-        if (courseHeap())
-            heaps.push_back(courseHeap());
-        heaps.insert(heaps.end(), gHeaps.begin(), gHeaps.end());
-    };
+    const auto run = [&](auto call) { wayInRun(call, answer, blocks, heaps); };
     const auto plain = [&](auto call) {
         run([&] {
             call();
@@ -326,7 +339,7 @@ bool wayInOp(const std::string& text, std::string& answer, std::string& blocks, 
         WayInEvent::pace = w.at(0) == "none" ? nullptr : &albw::kWayInPace[x(0)];
     } else if (op == "wievents") {
         Events::sInstance = w.at(0) == "none" ? nullptr : &gEvents;
-        gEvents.m44 = w[0] == "run" ? &event() : nullptr;
+        gEvents.m44 = w[0] == "run" ? static_cast<Event*>(&event()) : w[0] == "other" ? &gOthers[0] : nullptr;
         if (w[0] == "wait" || w[0] == "ask") {
             gEvents.m10 = 1;
             run([] { return std::string(gEvents.ask(&event()) ? "1" : "0"); });

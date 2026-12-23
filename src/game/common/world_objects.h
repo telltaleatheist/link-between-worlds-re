@@ -25,6 +25,7 @@ namespace albw {
 
 class Actor;
 class ByamlIter;
+class DungeonMap;
 class StageObject;
 struct StageRoom;
 struct HeapSafeString;
@@ -215,11 +216,13 @@ struct MapIcons {
     MapIcon* icons = nullptr;   // +0x04
 };
 
-// An entry of a course's "CLP" (4 bytes; made by 0x002DFF6C).
+// An entry of a course's "CLP" (4 bytes; made by 0x002DFF6C): a room of a dungeon as its map has it (dungeon_map.h).
 struct MapClip {
-    int16_t m00 = 0;
-    int16_t m02 = 0;
+    int16_t m00 = 0;   // +0x00: its floor
+    int16_t m02 = 0;   // +0x02: its number among the floor's rooms
 };
+struct MapClipList;
+struct Room;
 
 // The rows of one room kind, and the course file read for it (0x16C bytes on the 3DS; made by 0x001BC1BC, which sets
 // +0x00 to +0x0C and clears +0x10 to +0x18 and +0xE8 to +0x16C; the groups at +0x1C stay as the memory was there, 0
@@ -263,6 +266,10 @@ struct MapKind {
     void readMaiamai(const ByamlIter& course);
     // 0x001BB924: the course's "ICN" read into `list`, each icon's +0x24 set when `flag` is not 0.
     static void readIcons(MapIcons& list, const ByamlIter& course, uint32_t flag);
+
+    // 0x0052A378 (dungeon_map.cpp): of the rooms on `floor` those Link has seen (their bit of the set at +0x15C) put in `out`, as
+    // far as it has room, and how many; 0 with no list, no "CLP", or in a `room` that is no dungeon's.
+    static int32_t seenClips(const MapKind* self, MapClipList* out, const Room& room, int32_t floor);
 
     static constexpr uint32_t kMaiamaiNumbers = 0x66;   // up to +0xE8
 
@@ -422,6 +429,10 @@ struct Object0070C8E0 {
     // +0x15B40), null the same way.
     const StageRoom* roomOf(int32_t number) const;
     const StageRoom* currentRoom() const;
+
+    // 0x00582178 (dungeon_map.cpp): MapKind::seenClips of the current kind and the place the game is in; 0 while the world's +0x61
+    // is set.
+    static int32_t seenClips(const Object0070C8E0* self, MapClipList* out, int32_t floor);
 
     // 0x004ACC38: the room Link is in; null with no stage, or when the stage's +0x15B40 is no room of it.
     StageRoom* stageRoom() const;
@@ -652,11 +663,15 @@ struct Object007142C8 {
         void close();
     };
     struct Part80 {
+        const void* m148 = nullptr;    // +0x148: what of it is open now
+        DungeonMap* m150 = nullptr;    // +0x150
         Part158* m158 = nullptr;   // +0x158
     };
     Part80* m80 = nullptr;   // +0x80
     // 0x0051AA0C, as Link goes through a crack: +0x80's +0x158 closed, when there is a +0x80.
     void leavePart80();
+    // 0x0051B20C (which goes on to 0x0043D874), as Link is in another room: the map covered anew when it is open.
+    void roomChanged();
 
     struct Part12C {
         uint8_t m10 = 0;   // +0x10

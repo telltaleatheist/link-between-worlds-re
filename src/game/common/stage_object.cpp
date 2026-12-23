@@ -7,10 +7,13 @@
 
 #include "crt/arm_arith.h"
 #include "crt/arm_float.h"
+#include "game/common/actors.h"
 #include "game/collision/collision_mgr.h"
 #include "game/common/byaml_iter.h"
 #include "game/common/camera_area.h"
 #include "game/common/not_ported.h"
+#include "game/common/object_00709df8.h"
+#include "game/common/way_in_event.h"
 #include "game/common/world_objects.h"
 #include "game/crt/float_to_s64.h"
 #include "game/engine/vec_math.h"
@@ -230,6 +233,66 @@ void StageObject::joinRooms() {
             }
         }
     }
+}
+
+// 0x00276ED4
+void StageObject::leaveOtherRooms(bool fade) {
+    // FIX (A), here and below: docs/fixes.md.
+    const auto isRoom = [](int32_t number) { return static_cast<uint32_t>(number) < static_cast<uint32_t>(kRooms); };
+    if (roomCount > 0 && room != -1 && !isRoom(room))
+        originalFaults(0x00276F30, "Link in a room past the stage's 64: the rooms that name it read past the rooms");
+    // Before the first room stand the entrances: the list of the room -1 is in the entrance 51's place, whose x is the count.
+    if (roomCount > 0 && room == -1 && albw_f32_bits_s(entrances[51].position[0]) > 0)
+        originalFaults(0x00276F4C, "Link in no room: a room read through an entrance's place as an address");
+    const StageRoomList* const lead = roomCount > 0 && room != -1 ? &rooms[room].namedBy : nullptr;
+    const auto stays = [&](int32_t i) {
+        if (i == room)
+            return true;
+        for (int32_t k = 0; lead && k < lead->ptrNum; ++k)
+            if (lead->at(k)->number == i)
+                return true;
+        return rooms[i].m3FE == 0;
+    };
+    for (int32_t i = 0; i < roomCount; ++i)
+        if (!stays(i))
+            rooms[i].state.changeState(fade ? StageRoom::FadeOut : StageRoom::Destroy);
+
+    if (room >= 0) {
+        const Object00709DF8* const world = Object00709DF8::sInstance;
+        if (!world)
+            originalFaults(0x0027710C, "no world: the kind of place read through null");
+        const int32_t kind = world->room.kind;
+        const bool allFloors = kind == 0xB || kind == 0x11 || kind == 0x14;
+        const bool dungeon = static_cast<uint32_t>(kind - 9) <= 0xC && !allFloors;
+        if (!isRoom(room))
+            originalFaults(dungeon ? 0x00277144 : 0x00277158, "Link in a room past the stage's 64: its floor read past the rooms");
+        const Placement& here = rooms[room].entry;
+        if (dungeon) {
+            if (!Object0070C8E0::sInstance)
+                originalFaults(0x004AD250, "no object at 0x0070C8E0: the floors visited read through null");
+            Object0070C8E0::sInstance->visitFloor(static_cast<int16_t>(here.arg2), 0);
+        }
+        // The room -1's floor is in the entrance 33's second place, the upper half of its y.
+        if (lastRoom != -1 && !isRoom(lastRoom))
+            originalFaults(0x00277154, "the room before past the stage's 64: its floor read past the rooms");
+        const int16_t before = static_cast<int16_t>(lastRoom == -1 ? albw_f32_bits(entrances[33].position2[1]) >> 16 : rooms[lastRoom].entry.arg1);
+        const int16_t floor = static_cast<int16_t>(here.arg1);
+        if (before != floor && allFloors)
+            Object00706E20::floorChanged(floor);
+    }
+    if (Object007142C8::sInstance)
+        Object007142C8::sInstance->roomChanged();
+}
+
+// 0x0027B078, with 0x0052FD7C
+void Object00706E20::floorChanged(int32_t floor) {
+    if (floor == 0)
+        return;
+    if (!sInstance)
+        originalFaults(0x0052FD88, "no object at 0x00706E20: its actors read through null");
+    for (Actor** slot = sInstance->begin; slot != sInstance->end; ++slot)
+        if (*slot && (*slot)->m2D7 == 0)
+            gWayInParts.floorChanged(*slot, floor);
 }
 
 // 0x0027BAFC

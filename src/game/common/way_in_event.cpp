@@ -41,7 +41,8 @@ const float* linksPlace(uint32_t at) {
 const WayInPace kWayInPace[kWayInPaces] = {{1, 0x22, 1}, {1, 0x22, 1}, {0, 0x14, 1}, {0, 0x2D, 1}};
 const WayInPace* WayInEvent::pace = nullptr;
 
-WayInParts gWayInParts = {[](display::RenderSingleton* render) { there(render, 0x0012F658).dropEyeViews(); }};
+WayInParts gWayInParts = {[](display::RenderSingleton* render) { there(render, 0x0012F658).dropEyeViews(); },
+                          [](Actor*, int32_t) { notPorted(0x00437438); }};
 
 WayInEvent::WayInEvent(uint32_t address3ds) : Object006F650C(address3ds, 7, 0) {
     m10 = 1;
@@ -135,6 +136,37 @@ void WayInEvent::aim() {
         look.pitch = sead::angleIdx(std::sqrt(albw_vfp_mla(way[0] * way[0], way[2], way[2])), way[1]);
     for (int i = 0; i < 3; ++i)
         place[i] = at[i];
+}
+
+bool WayInEvent::arrived(bool now) {
+    Object0070B728* const events = Object0070B728::sInstance;
+    if (!events || ending)
+        return false;
+    if (events->m44 != this) {
+        if (!now || !events->withdraw(this))
+            return false;
+    } else if (m7C >= kWayIn && m7C <= kFlatRoom) {
+        const Object0070C8E0* const map = Object0070C8E0::sInstance;
+        const auto changeRooms = [&](bool fade) {
+            if (map)
+                there(map->stage, 0x00276EF4).leaveOtherRooms(fade);
+        };
+        if (cameraIsIts()) {
+            const bool nextRoom = m7C == kNextRoom;
+            const CameraView* const camera = there(PlayCamera::sInstance, nextRoom ? 0x002FD224 : 0x002FD1B4).view;
+            if (!now && there(camera, nextRoom ? 0x002FD22C : 0x002FD1BC).m10C >= 1)
+                return false;
+        }
+        if (m7C == kWayIn)
+            changeRooms(false);
+        else if (m7C != kNextField)
+            changeRooms(true);
+        if (cameraIsIts())
+            view.frames = now ? 0xF : there(pace, 0x002FD260).back;
+    }
+    ending = 1;
+    letViewGo = 1;
+    return true;
 }
 
 void WayInEvent::end() {

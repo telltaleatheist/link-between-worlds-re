@@ -118,7 +118,7 @@ struct StageRoom {
     float m3F8 = 0.0f;             // +0x3F8
     int8_t m3FC = -1;              // +0x3FC
     int8_t layer = 0;              // +0x3FD: its place among the rooms by height, set by the loader (0x002761A0)
-    uint8_t m3FE = 0;              // +0x3FE
+    uint8_t m3FE = 0;              // +0x3FE: its things are there: made by FadeIn or Active (0x0027A3A8), gone with Destroy
     uint8_t m3FF = 0;              // +0x3FF: its camera area's `turned` when that is a ring
     sead::ListImpl m400[15];       // +0x400 (0x00689C78)
     sead::ListImpl m4B4[6];        // +0x4B4 (0x00689C64)
@@ -172,6 +172,10 @@ public:
     // 0x002766D0: each room and the rooms its links name (by their "UNQ") put in each other's lists. A link to 0 or below
     // ends a room's links, so a room with the "UNQ" 0 cannot be named.
     void joinRooms();
+    // 0x00276ED4, as Link's way into the room he is in is over: every room that is there (+0x3FE) but this one, and those whose
+    // links name it, sent off: with `fade` by way of FadeOut, else to Destroy at once. Then the floors of a dungeon, when he is
+    // on another, and the interface's map.
+    void leaveOtherRooms(bool fade);
 
     sead::PtrArray<Placement> kept{};     // +0x10: the entries that wait for their room
     void* keptBuffer[kMostKept] = {};     // +0x1C

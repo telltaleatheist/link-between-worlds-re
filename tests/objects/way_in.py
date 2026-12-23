@@ -7,7 +7,8 @@ place camera_read.py's 'cplace', the input startup_inputprep.py's 'iprep' and 'y
   'wiput k v ...'          its fields (FIELDS); start and over: whether it has the delegates +0x14 and +0x18
   'wiact start|over k'     that delegate gives the event the kind k
   'wipace i|none'          the three words at 0x0074F50C: the row i of the table, or null
-  'wievents none|idle|run|wait|ask'  no events' object; none runs; the event runs; it waits in the first queue; 0x004CDDEC on it
+  'wievents none|idle|run|wait|ask|other'  no events' object; none runs; the event runs; it waits in the first queue; 0x004CDDEC on it;
+                           another runs
   'wiother q m11'          another event in the queue q, with its +0x11
   'wilink x y z|none'      where Link's +0x1C says he is; he has none
   'wiui cc f0 a b'         the two machines' states and the two parts' +0x3C; 'wiui none|bare': no +0x80; one with no +0x158
@@ -130,9 +131,9 @@ class WayInOps:
         o.bl = o.course._whole(self._pieces())
         return answer + ';' + self._state(), ([o.course.heap] if o.course.heap else []) + self.heaps, False
 
-    def _run(self, at, *args, answer=False):
+    def _run(self, at, *args, answer=False, budget=BUDGET):
         self.log = []
-        got = self.orig.course._in_heap(lambda: self.orig.call(at, list(args), budget=BUDGET))
+        got = self.orig.course._in_heap(lambda: self.orig.call(at, list(args), budget=budget))
         return self._shown('%x' % got if answer else '-')
 
     def _slot(self, slot, *args, answer=False):
@@ -194,7 +195,7 @@ class WayInOps:
             return nothing
         if kind == 'wievents':
             put(EVENTS_PTR, 0 if w[0] == 'none' else EVENTS)
-            put(EVENTS + 0x44, EVENT if w[0] == 'run' else 0)
+            put(EVENTS + 0x44, {'run': EVENT, 'other': OTHERS}.get(w[0], 0))
             if w[0] in ('wait', 'ask'):
                 write(EVENTS + 0x10, b'\1')
                 return self._run(ASK, EVENTS, EVENT, answer=True)
