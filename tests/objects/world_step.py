@@ -199,7 +199,8 @@ class StepOps:
             put(WORD, 0)
             put(u(MSG_PTR) + 0x64, SHOWN)
             put(UI_PTR, UI)
-            put(RACE_PTR, RACE)
+            if not u(RACE_PTR):   # the world's own, once it is made
+                put(RACE_PTR, RACE)
             if x(0):
                 put(ACTORS_PTR, TABLE - TABLE_AT)
                 write(TABLE, words(TABLE_ROOM, TABLE + 0x10) + bytes(4 * TABLE_ROOM + 8))
@@ -333,6 +334,7 @@ class StepOps:
             for i in range(self.rooms):
                 line += ' %x,%s' % (u(STAGE + ROOMS + ROOM_SIZE * i + 0x2E0), bytes(o.o.read(TIMELINES + 0x80 * i + 0x60, 0x18)).hex())
             whole = dict(self.world._pieces())
+            whole.pop(RACE, None)   # ours, which only its address is asked of
             whole.update(self._events())
             o.bl = o.course._whole(whole.items())
             return line, heaps, False
@@ -361,7 +363,8 @@ class StepOps:
             root = u(ROOT_PTR)
             line = self._run(EMPTY, root, answer=False, pieces=[])[0]
             counts = ','.join('%x' % u(root + 0x10 + SLOT_SIZE * i + 0xC) for i in range(7))
-            return '%s;%s;%s;%s' % (line, counts, bytes(o.o.read(BYTES, 0x10 * self.files)).hex(), self.world._pointers()), [o.course.heap], False
+            where = self.world._pointers().replace('%x,' % RACE, '0,')   # ours is in no heap
+            return '%s;%s;%s;%s' % (line, counts, bytes(o.o.read(BYTES, 0x10 * self.files)).hex(), where), [o.course.heap], False
         # 'wounfile'
         write(FILES, bytes(0x100))
         write(BYTES, b'\x77' * 0x14)

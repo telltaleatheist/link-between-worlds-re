@@ -1,0 +1,461 @@
+// The links between the game's things and their effects and sounds (effect_links.h), decompiled by hand.
+#include "game/effect/effect_links.h"
+
+#include <algorithm>
+#include <cstring>
+#include <new>
+
+#include "crt/arm_float.h"
+#include "game/common/not_ported.h"
+#include "game/common/object_00709df8.h"
+#include "game/common/object_0070a500.h"
+#include "game/effect/effect_resource.h"
+#include "game/effect/effect_system.h"
+#include "game/sead/heap.h"
+#include "game/sead/resource_mgr.h"
+#include "platform/ctr/le_bytes.h"
+
+namespace albw {
+
+using albw_ctr::le16;
+using albw_ctr::le32;
+
+EffectLinkParts gEffectLinkParts = {
+    [](ActorEffects&, const EffectLinkArg&) { notPorted(0x004A6848); },
+    [](EffectLinkList*, EffectLink&) { notPorted(0x004A19EC); },
+    [](EffectLink*, const char*, int32_t, int32_t) { notPorted(0x0010F958); },
+    [](SoundLink*, const char*, int32_t, int32_t) { notPorted(0x0010F9AC); },
+    [](const ActorEffects::Clips&, const void*) -> const char* { notPorted(0x005229E8); },
+};
+
+namespace {
+
+constexpr float kIdentity[12] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};   // 0x007A96F0
+constexpr float kOnes[3] = {1.0f, 1.0f, 1.0f};                          // 0x007A9254
+
+// FIX (A), here and at each originalFaults below: a read or a write through null stops (docs/fixes.md).
+template <class T>
+T& there(T* object, uint32_t at) {
+    if (!object)
+        originalFaults(at, "something an effect link needs is not there: used through null");
+    return *object;
+}
+
+// What 0x0011130C does without counters (the first pool's +0x24): nothing. With them it writes a line of a log.
+void log(const Pool40& pool) {
+    if (pool.counters)
+        notPorted(0x0011130C);
+}
+
+// A place in a link file. FIX (A): a read past the file's end, which the original makes in whatever follows it, stops.
+const uint8_t* at(const LinkFile& file, uint32_t offset, uint64_t bytes, uint32_t pc) {
+    if (offset > file.size || file.size - offset < bytes)
+        originalFaults(pc, "a link file read past its end");
+    return file.data + offset;
+}
+uint32_t word(const LinkFile& file, uint32_t offset, uint32_t pc) { return le32(at(file, offset, 4, pc)); }
+const char* text(const LinkFile& file, uint32_t offset, uint32_t pc) {
+    const uint8_t* const p = at(file, offset, 1, pc);
+    if (!std::memchr(p, 0, file.size - offset))
+        originalFaults(pc, "a link file's text read past the file's end");
+    return static_cast<const char*>(static_cast<const void*>(p));
+}
+
+bool same(const char* a, const char* b) { return std::strcmp(a, b) == 0; }   // 0x0010FBAC
+
+// `count` objects of `size` bytes from `heap` (the current one when null), each made; null with no room.
+template <class T>
+T* makeArray(int32_t count, uint32_t size, sead::Heap* heap) {
+    const uint32_t n = static_cast<uint32_t>(count);
+    void* const block = sead::allocFromHeap(n * size, heap, 4, sizeof(T) * std::size_t(n));   // 0x0010CEE0
+    if (!block)
+        return nullptr;
+    T* const made = static_cast<T*>(block);
+    for (uint32_t i = 0; i < n; ++i)
+        new (&made[i]) T;
+    return made;
+}
+
+// A user's part of the file as it is before anything is looked up: a header of 0x1C bytes, then its calls, as many words as
+// the header says for each, its groups, its values and their slots.
+void readCalls(EffectCalls& c, const LinkFile& file, uint32_t header) {
+    const uint8_t* const h = at(file, header, 0x1C, 0x004A2218);
+    c.callCount = static_cast<int32_t>(le32(h + 4));
+    c.valueCount = static_cast<int32_t>(le32(h + 8));
+    c.groupCount = static_cast<int32_t>(le32(h + 0xC));
+    c.slotCount = static_cast<int32_t>(le32(h + 0x10));
+    if (le32(h) != 9)
+        return;
+    const uint32_t calls = header + 0x1C;
+    const uint32_t words = calls + 0x68u * le32(h + 4);
+    const uint32_t groups = words + 4 * (le32(h + 4) * le32(h + 0x18));
+    const uint32_t values = groups + 0x14u * le32(h + 0xC);
+    const uint32_t slots = values + 0x3Cu * le32(h + 8);
+    const uint32_t names = header + le32(h + 0x14);
+    const auto name = [&](const uint8_t* offset, uint32_t pc) { return text(file, names + le32(offset), pc); };
+    const auto table = [&](uint32_t offset, int32_t count, uint32_t unit, uint32_t pc) {
+        return count > 0 ? at(file, offset, uint64_t(count) * unit, pc) : nullptr;
+    };
+
+    if (const uint8_t* p = table(calls, c.callCount, 0x68, 0x004A1DAC)) {
+        c.calls.resize(static_cast<std::size_t>(c.callCount));
+        for (EffectCall& call : c.calls) {
+            call.material = static_cast<int32_t>(le32(p + 0xC));
+            call.option = static_cast<int32_t>(le32(p + 0x14));
+            call.light = static_cast<int32_t>(le32(p + 0x1C));
+            call.resource = static_cast<int16_t>(le16(p + 0x24));
+            call.set = le16(p + 0x26);
+            call.place = name(p + 0x28, 0x004A1DB8);
+            call.b30 = p[0x30];
+            call.b32 = p[0x32];
+            call.pauseGroup = p[0x33];
+            call.endless = p[0x34];
+            p += 0x68;
+        }
+    }
+    if (const uint8_t* p = table(groups, c.groupCount, 0x14, 0x004A22FC)) {
+        c.groups.resize(static_cast<std::size_t>(c.groupCount));
+        for (EffectCallGroup& group : c.groups) {
+            group.name = name(p, 0x004A22FC);
+            group.first = static_cast<int16_t>(le16(p + 0x10));
+            group.last = static_cast<int16_t>(le16(p + 0x12));
+            p += 0x14;
+        }
+    }
+    if (const uint8_t* p = table(values, c.valueCount, 0x3C, 0x004A1EA4)) {
+        c.values.resize(static_cast<std::size_t>(c.valueCount));
+        for (EffectValue& value : c.values) {
+            value.value = name(p + 0x1C, 0x004A1EB0);
+            p += 0x3C;
+        }
+    }
+    if (const uint8_t* p = table(slots, c.slotCount, 0xC, 0x004A2544)) {
+        c.slots.resize(static_cast<std::size_t>(c.slotCount));
+        for (EffectValueSlot& slot : c.slots) {
+            slot.name = name(p, 0x004A2544);
+            slot.first = static_cast<int16_t>(le16(p + 8));
+            slot.last = static_cast<int16_t>(le16(p + 0xA));
+            for (int32_t i = slot.first; i <= slot.last; ++i) {
+                if (i < 0 || i >= c.valueCount)
+                    originalFaults(0x004A2574, "a slot of a value its user does not have");
+                const uint8_t* const v = at(file, values + 0x3Cu * uint32_t(i), 0x3C, 0x004A2574);
+                c.values[std::size_t(i)].slot = name(v + 8, 0x004A2574);
+            }
+            p += 0xC;
+        }
+    }
+}
+
+}  // namespace
+
+// --- the files ---
+
+LinkFile* LinkFile::of(sead::LoadedResource& resource) {
+    if (!resource.data)
+        return nullptr;
+    if (!resource.beside)
+        resource.beside = std::make_shared<LinkFile>(resource.data, resource.dataSize);
+    return static_cast<LinkFile*>(resource.beside.get());
+}
+
+// 0x004A2704 (0x004A6D24). FIX (A): with no room for the places the original clears from null.
+LinkFiles::LinkFiles(uint32_t vtable_, const void* owner_, sead::Heap* heap, int32_t count_)
+    : vtable(vtable_), count(count_), owner(owner_) {
+    const uint32_t n = uint32_t(count_);
+    files = static_cast<LinkFile**>(sead::allocFromHeap(n << 2, heap, 4, sizeof(LinkFile*) * std::size_t(n)));   // 0x0010CEE0
+    if (!files)
+        originalFaults(0x001104A8, "no room for a set's files: they are cleared at null (0x001164F4)");
+    std::fill_n(files, n, nullptr);   // 0x001164F4
+}
+
+// 0x004A26B0. FIX (A): a place past the set, which the original clears all the same, is left alone.
+void LinkFiles::clear(int32_t i) {
+    if (i < 0)
+        std::fill_n(files, count > 0 ? count : 0, nullptr);
+    else if (i < count)
+        files[i] = nullptr;
+}
+
+// 0x004A2658
+int32_t LinkFiles::add(LinkFile* file) {
+    for (int32_t i = 0; i < count; ++i)
+        if (!files[i]) {
+            files[i] = file;
+            return i;
+        }
+    return -1;
+}
+
+// 0x005810A4
+LinkFound LinkFiles::findEffects(const Pool40& pool, const char* name) const {
+    for (int32_t i = 0; i < count; ++i) {
+        LinkFile* const file = files[i];
+        if (!file)
+            continue;
+        if (std::memcmp(at(*file, 0, 0x10, 0x005810D8), "eflk", 4) != 0 || word(*file, 4, 0x00581114) != 9) {
+            log(pool);
+            continue;
+        }
+        const uint32_t names = word(*file, 0xC, 0x00581140);
+        const int32_t users = static_cast<int32_t>(word(*file, 8, 0x00581150));
+        for (int32_t k = 0; k < users; ++k) {
+            const uint8_t* const user = at(*file, 0x10 + 8 * uint32_t(k), 8, 0x00581164);
+            if (same(text(*file, names + le32(user + 4), 0x0058116C), name))
+                return {file, le32(user)};
+        }
+    }
+    return {};
+}
+
+// 0x00581850
+LinkFound LinkFiles::findSounds(const char* name) const {
+    for (int32_t i = 0; i < count; ++i) {
+        if (!files)
+            originalFaults(0x00581870, "a set of link files without its places: read through null");
+        LinkFile* const file = files[i];
+        if (!file || std::memcmp(at(*file, 0, 0x10, 0x0058187C), "SLNK", 4) != 0 || word(*file, 8, 0x005818A4) != 0x32)
+            continue;
+        const uint32_t users = word(*file, 0xC, 0x005818B0);
+        const uint32_t names = 0x10 + 4 * users;
+        for (uint32_t k = 0; k < users; ++k) {
+            const uint32_t user = word(*file, 0x10 + 4 * k, 0x005818D0);
+            if (same(text(*file, names + word(*file, user + 8, 0x005818DC), 0x005818E4), name))
+                return {file, user};
+        }
+    }
+    return {};
+}
+
+// --- a user ---
+
+const EffectCalls EffectUserFile::kNone;
+
+// 0x004A21EC, 0x004A21F8
+void EffectUserFile::take(const LinkFound& found) {
+    if (pool->counters)
+        notPorted(0x004A3C5C);   // 0x004A3954
+    const auto [entry, first] = found.file->users.try_emplace(found.at);
+    EffectCalls& c = entry->second;
+    if (first)
+        readCalls(c, *found.file, found.at);
+    calls = taken = &c;
+    if (word(*found.file, found.at, 0x004A2218) != 9) {
+        log(*pool);
+        calls = &kNone;
+        return;
+    }
+    const uint32_t names = found.at + word(*found.file, found.at + 0x14, 0x004A22A0);
+    const auto number = [&](const NameList* list, const uint8_t* offset) {
+        return list ? list->find(text(*found.file, names + le32(offset), 0x00581074)) : -1;
+    };
+    for (EffectCallGroup& group : c.groups) {
+        group.endless = false;
+        group.m08 = 0;
+        for (int32_t i = group.first; i <= group.last; ++i) {
+            if (i < 0 || i >= c.callCount)
+                originalFaults(0x004A233C, "a group of a call its user does not have");
+            EffectCall& call = c.calls[std::size_t(i)];
+            const uint8_t* const p = at(*found.file, found.at + 0x1C + 0x68u * uint32_t(i), 0x68, 0x004A2348);
+            call.group = &group;
+            call.material = number(user->materials, p + 8);
+            call.option = number(user->options, p + 0x10);
+            call.light = number(user->lights, p + 0x18);
+            call.pauseGroup = 0xFF;
+            const int32_t pause = number(pool->groups, p + 0x2C);
+            if (pause != -1)
+                call.pauseGroup = static_cast<uint8_t>(pause);
+            call.set = 0xFFFF;
+            const effect::EffectSystem& system = there(pool->system, 0x004A23EC);
+            const char* const setName = text(*found.file, names + le32(p + 0x20), 0x0056493C);
+            const int32_t resources = std::min(system.words + 8, static_cast<int32_t>(system.resources.size()));
+            for (int32_t r = 0; r < resources; ++r) {
+                const int32_t set = effect::EffectResource::setNumber(system, setName, r);
+                if (set < 0)
+                    continue;
+                call.set = static_cast<uint16_t>(set);
+                call.resource = static_cast<int16_t>(r);
+                call.endless = system.resources[std::size_t(r)]->isEndless(call.set);
+                group.endless |= call.endless != 0;
+                break;
+            }
+            if (p[0x3A] != 0) {
+                call.endless = 1;
+                group.endless = true;
+            }
+            if (call.set == 0xFFFF)
+                log(*pool);
+        }
+    }
+}
+
+// 0x004A27A4
+EffectUser::EffectUser(const char* name_, sead::Heap* heap_, Pool40* pool_)
+    : name(name_), file(game_new_in<EffectUserFile>(heap_, 4, this, pool_)), heap(heap_) {}
+
+// 0x004A2754
+void EffectUser::read(const LinkFiles* files) {
+    if (there(file, 0x004A2768).calls != &EffectUserFile::kNone)
+        return;
+    if (const LinkFound found = there(files, 0x005810B8).findEffects(*file->pool, name))
+        file->take(found);
+}
+
+// --- a link ---
+
+// 0x004A210C
+EffectLink::EffectLink(const EffectLinkArg& arg, Pool40* pool_, EffectUser* user_, sead::Heap* heap)
+    : pool(pool_),
+      user(user_),
+      owner(arg.owner),
+      matrix(arg.matrix),
+      ownMatrix(arg.matrix),
+      position(arg.position),
+      scale(arg.scale ? arg.scale : kOnes),
+      listCount(arg.lists) {
+    if (arg.lists > 0)
+        lists = makeArray<EffectLinkList>(arg.lists, 0xC, heap);
+}
+
+// 0x004A3968. FIX (A): with no room for a user or a link the original puts null in the list.
+EffectLink* makeEffectLink(Pool40& pool, const EffectLinkArg& arg, sead::Heap* heap) {
+    if (!heap)
+        heap = sead::HeapMgr::getCurrentHeap();   // 0x0010DB90
+    EffectUser* user = nullptr;
+    for (sead::ListNode* n = pool.users.front(); n != pool.users.end(); n = n->next) {
+        EffectUser* const one = static_cast<sead::TListNode<EffectUser>*>(n)->data;
+        if (one->heap == heap && same(one->name, arg.name)) {
+            user = one;
+            break;
+        }
+    }
+    if (!user) {
+        user = game_new_in<EffectUser>(heap, 4, arg.name, heap, &pool);
+        if (!user)
+            originalFaults(0x0010F1E4, "no room for an effect link's user: null put in a list");
+        pool.users.pushBack(&user->node);
+    }
+    auto* const link = game_new_in<EffectLink>(heap, 4, arg, &pool, user, heap);
+    if (!link)
+        originalFaults(0x0010F1E4, "no room for an effect link: null put in a list");
+    user->links.pushBack(&link->node);
+    return link;
+}
+
+// 0x004A1BFC
+void EffectLink::setUp(sead::Heap* heap) {
+    for (int32_t i = 0; i < listCount; ++i)
+        gEffectLinkParts.openList(lists ? &lists[i] : nullptr, *this);
+    user->read(pool->files);
+    const EffectCalls& calls = *user->file->calls;
+    places = makeArray<EffectPlace>(calls.callCount, 8, heap);
+    values = makeArray<EffectLinkValue>(calls.valueCount, 0x10, heap);
+    findPlaces();
+}
+
+// 0x004A1D58
+void EffectLink::findPlaces() {
+    if (!matrix)
+        matrix = kIdentity;
+    const EffectCalls& calls = *user->file->calls;
+    bool needsOwn = false;
+    for (int32_t i = 0; i < calls.callCount; ++i) {
+        const EffectCall& call = calls.calls[std::size_t(i)];
+        const bool named = *call.place != '\0';
+        EffectPlace place{matrix, position};
+        if (!named) {
+            needsOwn |= call.b30 != 0;
+        } else if (const float* const found = there(owner, 0x004A1DC8).placeOf(call.place)) {
+            place = {found, nullptr};
+        } else {
+            log(*pool);
+        }
+        there(places, named ? 0x004A1DD8 : 0x004A1E14);
+        places[i] = place;
+        needsOwn |= call.b32 == 1;
+    }
+    if (needsOwn && !ownMatrix && !position)
+        log(*pool);
+    for (int32_t i = 0; i < calls.valueCount; ++i) {
+        const char* const name = calls.values[std::size_t(i)].value;
+        const bool named = *name != '\0';
+        const float* const found = named ? there(owner, 0x004A1EC4).placeOf(name) : nullptr;
+        there(values, named ? 0x004A1ED8 : 0x004A1EB8);
+        values[i].value = found;
+        if (named && !found)
+            log(*pool);
+    }
+}
+
+// --- a thing's effects ---
+
+ActorEffects::~ActorEffects() {
+    if (m20)
+        notPorted(0x00352A48);   // its links ended
+}
+
+// 0x003525AC
+void ActorEffects::start(const EffectLinkArg& arg, bool sounds) {
+    if (m20)
+        return;
+    EffectLinkArg own(arg.name, arg.owner);
+    own.matrix = arg.matrix;
+    own.position = arg.position;
+    own.scale = arg.scale;
+    own.lists = 3;
+    if (sounds)
+        gEffectLinkParts.startSounds(*this, own);
+    Object70A500& parts = there(Object70A500::sInstance, 0x00352698);
+    Pool40& pool = there(parts.pool40, 0x0035269C);
+    const LinkFound found = there(pool.files, 0x005810B8).findEffects(pool, arg.name);
+    const uint8_t* const user = found ? at(*found.file, found.at, 0x1C, 0x003526B0) : nullptr;
+    if (!m24 && (!user || le32(user + 0xC) == 0)) {
+        m20 = nullptr;
+        return;
+    }
+    playsEffects = user && le32(user + 0xC) != 0 && le32(user + 0x10) != 0;
+    if (!playsEffects)
+        own.lists = 0;
+    m20 = makeEffectLink(pool, own, nullptr);
+    m20->effects = this;
+    m20->user->materials = parts.materials;
+    m20->user->options = parts.options;
+    m20->user->lights = parts.lights;
+    m20->setUp(nullptr);
+    m3A = 1;
+    parts.list.pushBackMember(&node);
+    if (arg.m18 != -1) {
+        m20->m28 = arg.m18;
+        if (m24)
+            m24->m20 = arg.m18;
+    }
+    if (arg.m1C != -1) {
+        m20->m24 = arg.m1C;
+        if (m24)
+            m24->m1C = arg.m1C;
+    }
+    if (const Object00709DF8* const world = Object00709DF8::sInstance)
+        m20->room = world->room.kind;
+    if (m2C)
+        m2C->effects = this;
+    if (m30)
+        m30->effects = this;
+    play("onInitialize", 0.0f, kNow);
+    if (m30 && m30->now >= 0) {
+        const uint32_t now = static_cast<uint32_t>(m30->now);
+        play(m30->states[now < m30->count ? now : 0].name, 0.0f, kState);
+    }
+    if (m2C && m2C->count > 0)
+        play(gEffectLinkParts.clipName(*m2C, m2C->playing->clip), m2C->playing->frame, kFrom);
+}
+
+// 0x0010DBBC
+void ActorEffects::play(const sead::SafeString& name, float frame, How how) {
+    if (*name.cstr() == '\0')
+        return;
+    if (m20 && playsEffects)
+        gEffectLinkParts.play(m20, name.cstr(), albw_f32_to_s32(frame), how);
+    if (m24 && playsSounds)
+        gEffectLinkParts.playSounds(m24, name.cstr(), albw_f32_to_s32(frame), how);
+}
+
+}  // namespace albw

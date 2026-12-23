@@ -61,6 +61,8 @@ using Events = albw::Object0070B728;
 using Map = albw::Object0070C8E0;
 using Waits = albw::Object00706CC8;
 using Pitch = albw::Object0070ADB0;
+using albw::CameraValues;
+using Race = albw::Object0070D858;
 using albw::CollisionMgr;
 using Writer = BlockImage::Writer;
 
@@ -91,8 +93,11 @@ Scene gScene;
 const sead::TaskBase* gSceneTask;   // the task that stands for it
 albw::Object00711010 gLinks;
 albw::Object007142C8 gPlayUi;
-albw::Object0070D858 gRace;
-const WorldStandIns kOwn = {&gLinks, kLinks, &gPlayUi, kPlayUi, &gRace};
+Race gRace;
+bool gRaceEnded;                                       // the race the world has: until then a word of it is the heap's
+uint32_t gAnswers[2];                                  // what a race's step and its over answer
+albw::Object007142C8::Part110 gHolds;
+const WorldStandIns kOwn = {&gLinks, kLinks, &gPlayUi, kPlayUi};
 WorldStandIns gWith = kOwn;
 Cleared<albw::Object70BB18> gLight;
 Cleared<albw::PlayCamera> gCamera;
@@ -101,7 +106,9 @@ Cleared<albw::Object70B898> gLayouts;
 Cleared<albw::Object70B800> gUi;
 Cleared<albw::Object70A500> gObject70A500;
 Cleared<albw::Pool40> gPool;
-Cleared<albw::WordSet> gSet;
+Cleared<albw::LinkFiles> gSet;
+albw::LinkFile gAnyFile(nullptr, 0);
+albw::LinkFile* gPlaces[16];
 std::map<uint32_t, std::array<unsigned char, sizeof(Target)>> gTargetMemory;
 std::map<uint32_t, Target*> gTargets;
 
@@ -154,22 +161,36 @@ const albw::WorldParts kAnswers = {
         albw::Object00711010::sInstance = gWith.links;
     },
     [](albw::Object00711010* o) { answered(0x005182D0, "," + hex(o == gWith.links ? gWith.linksAt : 0) + shadows()); },
-    [](sead::Heap* h) { answered(0x00328114, given(h)); },
+    CameraValues::createInstance,
     [](sead::Heap* h) {
         answered(0x0051AA64, given(h));
         albw::Object007142C8::sInstance = gWith.playUi;
     },
     [](albw::Object007142C8* o) { answered(0x005191F4, "," + hex(o == gWith.playUi ? gWith.playUiAt : 0)); },
-    [](sead::Heap* h) {
-        answered(0x00171E8C, given(h));
-        albw::Object0070D858::sInstance = gWith.race;
-    },
+    Race::createInstance,
     [](albw::TaskCourse&) { answered(0x0014B0D0); },
     [](albw::TaskCourse&) { answered(0x0014B0C0); },
     [](albw::TaskCourse&) { logged(0x0014B08C); },
     [](albw::Object00711010* o) { answered(0x00518488, "," + hex(o == gWith.links ? gWith.linksAt : 0)); },
     [](CollisionMgr&) { logged(0x004A99E0); },
 };
+
+// A race's own functions, answered.
+int32_t raceStep(Race& r) {
+    logged(Race::kSteps[r.m70 < 9 ? r.m70 : 0]);
+    return int32_t(gAnswers[0]);
+}
+int32_t raceOver(Race& r) {
+    logged(Race::kOvers[r.m70 < 9 ? r.m70 : 0]);
+    return int32_t(gAnswers[1]);
+}
+struct RaceEnd final : sead::IDelegate1<int32_t> {
+    void invoke(int32_t how) override {
+        logged(Race::kEnds[which]);
+        gLog += "," + hex(uint32_t(how));
+    }
+    uint32_t which = 0;
+} gRaceEnds[9];
 
 // The answers in place of the stops for as long as it lives.
 struct Answering {
@@ -450,7 +471,60 @@ void image(BlockImage& img, const Pitch& o) {
     w.f32(0x20, o.pitch);
 }
 
-// --- each of the six, by its name ---
+void row(const Writer& w, const albw::CameraRow& r) {
+    const float floats[] = {r.pitch, r.m04, r.m08, r.m0C, r.m10, r.m14, r.distance, r.m1C, r.fov};
+    for (uint32_t i = 0; i < 9; ++i)
+        w.f32(4 * i, floats[i]);
+    const uint8_t bytes[] = {r.steady, r.m25, uint8_t(r.m26), r.m27};
+    w.bytes(0x24, bytes, 4);
+}
+
+void image(BlockImage& img, const CameraValues& o) {
+    const Writer w = img.block(&o);
+    clear(w, o.k3dsSize);
+    sound_image::disposer(w, 0x006EF7CC, o.singletonDisposer);
+    row(w.sub(0x10), o.now);
+    row(w.sub(0x538), o.flatOwn);
+    row(w.sub(0x560), o.flat);
+    row(w.sub(0x588), o.flatField);
+    for (uint32_t i = 0; i < 0x40; ++i)
+        sound_image::objArray(img, w.sub(0x38 + 0x14 * i), o.rows[i], row);
+}
+
+void image(BlockImage& img, const Race& o) {
+    const Writer w = img.block(&o);
+    clear(w, o.k3dsSize);
+    sound_image::disposer(w, 0x006EF61C, o.singletonDisposer);
+    w.bytes(0x10, o.m10, sizeof o.m10);
+    w.u8(0x70, o.m70);
+    const struct { uint32_t at, vtable; const uint32_t* methods; } lists[] = {
+        {0x74, 0x006F7660, o.kBegins}, {0x104, 0x006F7D34, o.kSteps}, {0x194, 0x006F7D34, o.kOvers}, {0x224, 0x006F7AD0, o.kEnds}};
+    for (const auto& l : lists)
+        for (uint32_t i = 0; i < 9; ++i) {
+            const uint32_t d[] = {l.vtable, w.address(), l.methods[i]};
+            for (uint32_t k = 0; k < 3; ++k)
+                w.u32(l.at + 0x10 * i + 4 * k, d[k]);
+        }
+    const uint64_t most = uint64_t(o.m2C0);
+    const uint32_t words[] = {o.m2B4, o.m2B8, 0, uint32_t(most), uint32_t(most >> 32), o.m2C8, o.m2CC, o.m2D0};
+    for (uint32_t i = 0; i < 8; ++i)
+        w.u32(0x2B4 + 4 * i, words[i]);
+    w.u8(0x2D4, o.m2D4);
+    w.u32(0x2D8, o.m2D8);
+    if (gRaceEnded)
+        w.u32(0x2DC, uint32_t(o.m2DC));
+    const uint8_t bytes[] = {o.m2E0, o.m2E1, o.m2E2, o.m2E3, o.m2E4};
+    w.bytes(0x2E0, bytes, 5);
+    w.u16(0x2E6, o.m2E6);
+    w.u16(0x2E8, o.m2E8);
+    const uint8_t more[] = {o.m2EA, o.m2EB, o.m2EC, 0, o.m2EE};
+    w.bytes(0x2EA, more, 5);
+    w.u32(0x2F0, o.m2F0);
+    w.u8(0x2F4, o.m2F4);
+    w.u8(0x2F5, o.m2F5);
+}
+
+// --- each of the eight, by its name ---
 
 template <class T>
 bool is(const std::string&);
@@ -460,6 +534,8 @@ template <> bool is<Events>(const std::string& n) { return n == "events"; }
 template <> bool is<Map>(const std::string& n) { return n == "map"; }
 template <> bool is<Waits>(const std::string& n) { return n == "waits"; }
 template <> bool is<Pitch>(const std::string& n) { return n == "pitch"; }
+template <> bool is<CameraValues>(const std::string& n) { return n == "camera"; }
+template <> bool is<Race>(const std::string& n) { return n == "race"; }
 
 // `f` with a null pointer to each class of the name (every one for none), in world_read.py's order.
 template <class F>
@@ -474,6 +550,8 @@ void each(const std::string& name, F f) {
     one(static_cast<Map*>(nullptr));
     one(static_cast<Waits*>(nullptr));
     one(static_cast<Pitch*>(nullptr));
+    one(static_cast<CameraValues*>(nullptr));
+    one(static_cast<Race*>(nullptr));
 }
 #define EACH(name) each(name, [&](auto* p) { using T = std::remove_pointer_t<decltype(p)>;
 
@@ -548,7 +626,6 @@ void start(const albw::AppFramework* framework, int32_t answers, std::string& an
     albw::CameraAreas::sInstance = nullptr;
     albw::Object00711010::sInstance = nullptr;
     albw::Object007142C8::sInstance = nullptr;
-    albw::Object0070D858::sInstance = nullptr;
     {
         Answering answering(answers);
         sead::ScopedCurrentHeapSetter current(courseHeap());
@@ -611,6 +688,7 @@ bool worldOp(const std::string& op_, const albw::AppFramework* framework, std::s
     if (worldStepOp(op, w, answer, blocks, heaps))
         return true;
     if (op == "womake") {
+        gRaceEnded = false;
         Answering answering(0x100);
         EACH(first)
             T::sInstance = nullptr;
@@ -621,6 +699,29 @@ bool worldOp(const std::string& op_, const albw::AppFramework* framework, std::s
             answer = pointers<T>();
         });
         shown(first);
+    } else if (op == "worace") {
+        Race& r = *Race::sInstance;
+        r.m70 = uint8_t(x(0));
+        r.m2C0 = int64_t(uint64_t(x(2)) << 32 | x(1));
+        r.m2C8 = x(3);
+        r.m2B4 = x(4);
+        gHolds.mD = uint8_t(w.at(5) == "1");
+        gHolds.mE = uint8_t(w.at(5) == "2");
+        gPlayUi.m110 = w[5] == "bare" ? nullptr : &gHolds;
+        albw::Object007142C8::sInstance = w[5] == "none" ? nullptr : &gPlayUi;
+        for (uint32_t i = 0; i < 9; ++i) {
+            r.steps[i] = w.at(6) == "-" ? nullptr : raceStep;
+            r.overs[i] = w.at(7) == "-" ? nullptr : raceOver;
+            gRaceEnds[i].which = i;
+            r.ends[i] = w.at(8) == "-" ? nullptr : &gRaceEnds[i];
+        }
+        gAnswers[0] = w[6] == "-" ? 0 : x(6);
+        gAnswers[1] = w[7] == "-" ? 0 : x(7);
+    } else if (op == "worstep") {
+        const uint8_t on = Race::sInstance ? Race::sInstance->m70 : 9;
+        Race::step(first == "x" ? nullptr : Race::sInstance);
+        gRaceEnded = gRaceEnded || on != Race::sInstance->m70;
+        shown("race");
     } else if (op == "wostart") {
         start(framework, int32_t(x(0)), answer, blocks, heaps);
     } else if (op == "wowhole") {
@@ -792,22 +893,26 @@ bool worldOp(const std::string& op_, const albw::AppFramework* framework, std::s
         const size_t from = op == "woword" ? 1 : 0;
         const std::string how = w.size() > from ? w[from] : "";
         const bool numbers = how != "none" && how != "pool" && how != "words";
-        std::vector<uint32_t> words;
+        std::vector<uint32_t> words;   // each stands for a file there
         for (size_t i = from; numbers && i < w.size(); ++i)
             words.push_back(x(i));
         const int32_t n = int32_t(words.size());
         words.push_back(0x77);
-        albw::WordSet* const set = gSet.clear();
+        for (size_t i = 0; i < words.size(); ++i)
+            gPlaces[i] = words[i] ? &gAnyFile : nullptr;
+        albw::LinkFiles* const set = gSet.clear();
         set->count = n;
-        set->words = words.data();
+        set->files = gPlaces;
         albw::Object70A500* const o = gObject70A500.clear();
         albw::Pool40* const pool = gPool.clear();
         o->pool40 = how == "pool" ? nullptr : pool;
-        pool->bits = how == "words" ? nullptr : set;
+        pool->files = how == "words" ? nullptr : set;
         if (op == "wowords")
             albw::Object70A500::leave(how == "none" ? nullptr : o);
         else
             set->clear(int32_t(x(0)));
+        for (size_t i = 0; i < words.size(); ++i)
+            words[i] = gPlaces[i] ? words[i] : 0;
         answer = hexBytes(words.data(), 4 * words.size());
     } else {
         return false;

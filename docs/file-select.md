@@ -183,7 +183,7 @@ scene's own classes that did not run. Shared code that already has a story is le
 | F9 | Delete and the choice of mode | 4,368 | 24 | delete a file; choose hard mode | X, L and R held for 179 and 180 calcs, one let go; the StreetPass call answered | F5, ALBW-335 |
 | F10 | From the file to the game | 2,884 | 11 | the game starts with your file | both ways to the main game, and the save's bytes compared | F5 |
 | M1 | A model made with its animations, 1 of 2: the maker the logo uses | 2,324 | 11 | things that move in 3D can be made | direct calls on the logo's and the camera's own files | K6, K7 |
-| M2 | A model made with its animations, 2 of 2: the set of clips | 7,696 | 33 | the same | the same | M1 |
+| M2 (in part: 16 of its functions, 4,144 bytes, are ported: they start a thing's effect links, docs/effects.md, "The links") | A model made with its animations, 2 of 2: the set of clips | 7,696 | 33 | the same | the same | M1 |
 | M3 | The curves an animation is made of, 1 of 2 | 6,732 | 11 | the logo and everything else moves as on the 3DS | each evaluator called on the clips of the player's copy and on made-up ones | K18, K19 |
 | M4 | The curves an animation is made of, 2 of 2 | 7,916 | 6 | the same | the same | M3 |
 | T3 | The 3D logo and the opening's camera | 6,528 | 21 | the logo's opening, and it leaving | the scene from calc 429 to 1100 with A pressed | T1, M1 to M4 |

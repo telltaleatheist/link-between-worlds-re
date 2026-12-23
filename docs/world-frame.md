@@ -142,13 +142,24 @@ pitch's step asks for that; the camera's own step does not.
 ## What is ported
 
 W1, in `src/game/common/world_start.cpp`, `object_00709df8.cpp` and `src/game/collision/collision_mgr.cpp`: the world object, `0x004EE6C8`, and the objects of the table above but
-Link's, the HUD's, the race's and StreetPass's. The plain scene itself, `0x001E316C` and its enter, calc and exit, is in `file_select.cpp` and makes and leaves this world. `WorldParts` names what is not
+Link's, the HUD's and StreetPass's. The plain scene itself, `0x001E316C` and its enter, calc and exit, is in `file_select.cpp` and makes and leaves this world. `WorldParts` names what is not
 ported: each is a stop with its own address until its story puts its function there.
 
 **W6**, in `src/game/common/world_step.cpp` (and `src/game/collision/collision_file.cpp`): the step with all it does itself, the events, the rooms' states and the timers, and the files of the stage that was left. `WorldStepParts` names
-what the step calls apart from itself. The camera's (`PlayCamera::step`) is ported and called; the open message's `0x0030C78C`, the cutscene's `0x004B77C4`, the music's `0x004EA15C`,
-StreetPass's `0x004C6DD0`, the menus' `0x0051C3C8`, the race's `0x001725D0` and the step over `0x004EF7EC` are stops. So is the world's own listener (`0x004EF2E4`), and it is told every frame: with the engine's +0x25 not 2 the
+what the step calls apart from itself. The camera's (`PlayCamera::step`) and the race's (`Object0070D858::step`) are ported and called; the open message's `0x0030C78C`, the cutscene's `0x004B77C4`, the music's `0x004EA15C`,
+StreetPass's `0x004C6DD0`, the menus' `0x0051C3C8` and the step over `0x004EF7EC` are stops. So is the world's own listener (`0x004EF2E4`), and it is told every frame: with the engine's +0x25 not 2 the
 step stops there first. The timers of the stage (32 of them have room, +0x7730 says how many run) add their +0x0C each frame and stay between 0 and +0x10, or go round when +0x18 is set.
+
+W2: the links from things to effects and sounds (`0x004C8C3C`; docs/effects.md, "The links"), each stage's camera values and the race.
+
+**Each stage's camera values** (`CameraValues`, 0x5B0 bytes) come from `Byaml/CameraParamStage.byaml`. Three rows are for a flat Link and are
+read by their own keys. Then every room of every kind that `0x0070C8E0` knows is looked up by its name. A row is nine numbers and three yes-or-no's. A room that isn't in the
+file gets the standard row: 82.5 degrees down, 25 away, 20 degrees wide and so on (`0x00708A68`). Its last byte says that it is the standard one.
+
+**The race** (`Object0070D858`, 0x2F8 bytes) is one object for nine kinds of race, and 9 means none is on. Each kind has four functions, from the table at
+`0x0069E980`: as it begins, in each frame, whether it may be over, and as it ends. None of these is ported; each stops by its address. The step (`0x001725D0`, called by the world's step)
+waits while the race is held or the play's screens are still in the way (`0x0058DCB8`). It counts a frame if the race says that it counts, then asks whether it is over. When a race with a limit
+reaches it, it ends as 1. Kinds 6 to 8 don't: their count stays at the limit.
 
 **What each reads of those before it**, so why the order matters:
 
@@ -173,7 +184,7 @@ the race keeps of the save. The objects themselves go when the scene's heap is d
 What asks for collision (`0x004EE484`) leaves its two lists by itself. The map of 8 by 8 squares stays.
 
 **Tests**: `world_start` (`tests/differential/test_world.py`, `tests/objects/world_read.py`) makes the world whole with every stop answered on both sides, compares every byte of every
-object and both heaps, ends it and destroys the heap; it stops at each stop in turn; and it runs each object alone, made twice, with no room, and let go. `world_leave_effects` lets the
+object and both heaps, the camera values and the race among them, ends it and destroys the heap; it stops at each stop in turn; and it runs each object alone, made twice, with no room, and let go. `world_leave_effects` lets the
 effects' files go. `world_events`, `world_step` and `world_drop_bch` (`tests/differential/test_world_step.py`, `tests/objects/world_step.py`) run W6 on made-up events, listeners, rooms, timers and files, with what is not ported
 answered on both sides and what it is given compared. `title_made` runs the title's prepare, enter and exit with the real world. There the engine's +0x25 is 2: the world doesn't listen to the events,
 and what only the main game needs (`0x004C6668`, the layouts' archive 8) is left out.
@@ -287,7 +298,7 @@ In porting order. Where "ran" is less than "bytes", the rest is reached only by 
 | story | what it is | bytes | fns | ran | for players | the test that reaches it | needs |
 |---|---|---|---|---|---|---|---|
 | W1 (ported) | The world object, the scene that makes it, and the holders it makes | 5,500 | 34 | 5,416 | the place the rest of the game stands on | the scene's prepare with the other makers answered: every object made compared; its enter and exit | the start-up's stories |
-| W2 | What is read once: each stage's camera values, the effects' and sounds' links, the race object | 3,332 | 12 | 3,128 | cameras framed as each place wants; actions find their effects and sounds | the makers called on the player's files, the tables compared | W1, M1, M2 |
+| W2 (ported) | What is read once: each stage's camera values, the effects' and sounds' links, the race object | 3,332 | 12 | 3,128 | cameras framed as each place wants; actions find their effects and sounds | the makers called on the player's files, the tables compared | W1, M1, M2 |
 | W3 | A kind of place made ready and dropped: its memory, messages, effects | 5,412 | 31 | 4,368 | a dungeon, a field or a house brings its own text and effects | `0x004EECD4` for every kind with a course, then `0x004EE5AC`; the objects compared after each | W1, W5, L9 |
 | W4 | A stage made ready and dropped | 3,044 | 19 | 3,044 | you arrive somewhere, and it is cleared away when you leave | `0x004EE8DC` on a stage of each kind, one block of memory and two, then `0x00518BCC`; the calls' order and the objects compared | W1, W5, W8, W14, W15, L8, L10 |
 | W5 | The place's light made ready and dropped | 7,058 | 21 | 7,050 | light, fog and color are right the moment you arrive | `0x0027170C` over the player's environments, after K4's set-up | K4, L6 |

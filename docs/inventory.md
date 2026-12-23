@@ -81,7 +81,7 @@ Caveats: labels follow a function's own evidence or its neighbors', so a wrong d
 
 ## What we have ported
 
-From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **5583 functions, 857.86 KB of 5704 KB (15.04%); 222 functions, 26.53 KB replaced; 4819.9 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
+From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **5614 functions, 864.61 KB of 5704 KB (15.16%); 222 functions, 26.53 KB replaced; 4813.1 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
 
 **The rule:** a story that ports a function fills `docs/ported.tsv` in the same commit (address, `full`, where, the ledger test names, story) and runs `python3 tools/port_progress.py --fill`. Full means every branch is reproduced and checked; one branch, one table or one piece of a function is `partial` with what is missing. Our platform code that does an SDK function's job differently is `replacement`: counted apart as replaced, never as ported, and not as work left. A check-in's size is the KB of the story's `full` rows (`tools/port_progress.py --stories`).
 
@@ -275,6 +275,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-381 | 3 | 2.13 |
 | ALBW-382 | 29 | 4.93 |
 | ALBW-383 | 22 | 4.27 |
+| ALBW-386 | 31 | 6.75 |
 | ALBW-387 | 20 | 2.85 |
 | ALBW-388 | 9 | 7.62 |
 | ALBW-402 | 18 | 4.44 |
@@ -348,10 +349,9 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `004AD1F4` | src/game/common/world_objects.cpp albw::Object0070C8E0::visitFloor | decompiled by hand from the machine code; against the original in Unicorn after main: rings of 0 to 8 places from every start, and ones that hold more than they can; what follows the call of 0x004ACBA0 (0x004AD498 to 0x004AD4C4, the oldest floor taken out) is ported and not run: the call is not ported and stops by name |
 | `00455170` | src/game/common/room_exit.cpp albw::mapLeavesOut | only which rooms the mark stays still in (0x0045518C to 0x0045520C); the copy of Link's place and the rest of the step are not ported |
 | `00372798` | src/game/common/room_exit.cpp albw::rupeeRushRoom | only the room it sends Link to (0x0037282C to 0x0037289C); the rest of the man's step is not ported |
-| `00150E40` | src/game/actor/actor.cpp albw::Actor006F64F4::Actor006F64F4 | decompiled by hand from the machine code; against the original in Unicorn after main, with an actor made alone: every byte of it, the lists it is in and the heaps; the part its effects' links are followed by (0x00151044 to 0x00151068, for a kind an effects' file names) is not ported |
+| `00150E40` | src/game/actor/actor.cpp albw::Actor006F64F4::Actor006F64F4 | decompiled by hand from the machine code; against the original in Unicorn after main, with an actor made alone: every byte of it, the lists it is in and the heaps; what a kind the sounds' file names goes on to (0x00151044 to 0x00151068) stops by name (0x002978FC) |
 | `00352A28` | src/game/actor/actor.cpp albw::ActorEffects::~ActorEffects | decompiled by hand from the machine code; against the original in Unicorn after main: one that holds no effect; with one it stops by name (0x00352A48) |
-| `002C40E4` | src/game/actor/actor.cpp albw::Actor006F64F4::startEffects | decompiled by hand from the machine code; against the original in Unicorn after main: one that has no effect to start: it has one already, or its kind has no name for them; starting them (0x003529A0) stops by name |
-| `00581850` | src/game/actor/actor.cpp albw::Actor006F64F4::Actor006F64F4 | decompiled by hand from the machine code; against the original in Unicorn after main: the effects' files looked through where there are none; the first file there is stops by name (0x0058187C) |
+| `002C40E4` | src/game/actor/actor.cpp albw::Actor006F64F4::startEffects | decompiled by hand from the machine code; against the original in Unicorn after main: one that has no effect to start: it has one already, or its kind has no name for them; starting them stops by name (0x00544088) |
 | `004AB348` | src/game/collision/collision_mgr.h albw::CollisionMgr | decompiled by hand from the machine code; against the original in Unicorn after main: every list made empty, and its first words; the loader of the stages' collision files (0x004AB3EC) is not ported: a stop, answered on both sides |
 | `004C62C4` | src/game/app/streetpass.cpp albw::CecBox::deleteSent | with no message waiting to be sent, which is all ours ever has; with one it stops at its read (0x004C5DA8, not ported) |
 | `0032259C` | src/game/app/app_framework.cpp AppFramework::showFrame | ported but for what POWER does (0x00322690 to 0x003226FC), which stops at its first call, 0x0010173C |
@@ -359,6 +359,7 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `0032274C` | src/game/app/app_framework.cpp AppFramework::answerKeyboard | whether the keyboard is asked for; the keyboard (from 0x00322780) stops at its first call, 0x0010173C |
 | `004E9A08` | src/game/sound/sound_frame.cpp albw::sound::SoundSystem::startFrame | by hand from the disassembly; stops at 0x004EA1E4, with +0x83 set |
 | `003AA330` | src/game/common/fader_tasks.cpp LoadingFader::drawCover | by hand from the disassembly; against the original in Unicorn after main, on made-up fades and pictures; stops at its picture: 0x00169A80 and what follows it (003AA384-003AA3E0), 0x003BB8EC |
+| `003525AC` | src/game/effect/effect_links.cpp albw::ActorEffects::start | decompiled by hand from the machine code; against the original in Unicorn after main: on the player's two files and made-up ones; the sounds' link made first (0x00352604 to 0x0035268C) is not ported and stops at 0x004A6848 |
 
 **Not marked, not checked:** other game addresses appear in comments of our code (the saves and Play Coin files, the message, font, layout and region readers, the pan curve byte table 0x4140E4 inside 0x414038); they are read, tested by C++ tests or carry a FIX, and none has a differential run of the whole function or a recorded check of every path, so none is counted. **Replacements:** 222 functions (26.53 KB) are SDK or hardware code that our platform layer does differently (`docs/platform-replacements.md`): their rows in `docs/ported.tsv` say what answers each, and the headline counts them as replaced, apart from ported and from what is left.
 

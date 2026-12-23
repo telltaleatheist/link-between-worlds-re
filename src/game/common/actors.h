@@ -9,6 +9,7 @@
 #include "game/actor/actor_profile.h"
 #include "game/common/stage_file.h"
 #include "game/common/world_objects.h"
+#include "game/effect/effect_links.h"
 #include "game/sead/delegate_event.h"
 #include "game/sead/list.h"
 #include "game/sead/obj_array.h"
@@ -108,26 +109,6 @@ public:
     float m3D0[3] = {};             // +0x3D0: where it is, and where its sounds come from
     sound::Entry109994* sound3F4 = nullptr;   // +0x3F4: its sound object, once it has one (0x001507D8)
     sead::OffsetList list3F8;       // +0x3F8: the sound objects it has made (their node20)
-};
-
-// Whatever keeps effects going for an actor (vtable 0x006E34E8, 0x40 bytes, at its +0x324). None is ported: this is one
-// that holds nothing.
-class ActorEffects final : public sead::IDisposer {
-public:
-    // 0x003529C0: it joins the current heap.
-    explicit ActorEffects(uint32_t address3ds)
-        : sead::IDisposer(nullptr, HeapNullOption::CurrentHeap, address3ds) {}
-    ActorEffects() : sead::IDisposer(nullptr, HeapNullOption::NoHeap, 0) {}
-    ~ActorEffects() override;   // 0x00352A28
-
-    sead::TListMember<ActorEffects> node{this};  // +0x10
-    void* m20 = nullptr;                         // +0x20: the effect it holds
-    void* m24 = nullptr;                         // +0x24
-    void* model = nullptr;                       // +0x28 (the actor's +0x34C): its model's instance
-    void* m2C = nullptr;                         // +0x2C
-    void* m30 = nullptr;                         // +0x30
-    uint16_t m34 = 0, m36 = 0, m38 = 0;          // +0x34, +0x36, +0x38
-    uint8_t m3A = 1, m3B = 1, m3C = 1, m3D = 1;  // +0x3A to +0x3D
 };
 
 // The class nearly every kind of actor is built on (vtable 0x006C7D70; the object at 0x006F64F4 is its run-time type). It

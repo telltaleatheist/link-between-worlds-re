@@ -230,7 +230,7 @@ inline albw::TaskFileSelect* current() {
     return gTitle ? gTitle : static_cast<albw::TaskFileSelect*>(albw::Object00709DF8::sInstance->m14);
 }
 
-// What the world's makers that are not ported make, and a StreetPass at play: startup_title.py's PART, ORDER, OTHER and PLAYING.
+// What the world's makers that are not ported make, a race, and a StreetPass at play: startup_title.py's PART, ORDER, OTHER and PLAYING.
 constexpr uint32_t kAt = 0x201E8000;
 inline albw::Object00711010 gPart;
 inline albw::Object007142C8 gOrder;
@@ -238,9 +238,8 @@ inline albw::Object0070D858 gOther;
 inline albw::StreetPassMgr gPlaying;
 
 inline void standIn() {
-    answerWorld({&gPart, kAt + 0x500, &gOrder, kAt + 0x600, &gOther});
+    answerWorld({&gPart, kAt + 0x500, &gOrder, kAt + 0x600});
     albw::FileSelectParts& p = albw::gFileSelectParts;
-    p.clearObject70A500 = [](albw::Object70A500* o) { log(0x004C8C3C, {o == albw::Object70A500::sInstance}); };
     p.stepWorld = [](albw::Object00709DF8* w) { log(0x004EFB10, {isWorld(w)}); };
     p.roomReached = [](albw::Object00709DF8* w, const albw::Room& r, int32_t a, int32_t b) {
         log(0x004EF418, {isWorld(w), &r == &current()->roomE0, uint32_t(a), uint32_t(b)});
@@ -459,8 +458,11 @@ inline std::string line() {
             add({h->heaps[i].heap != nullptr, h->system->resources[i] != nullptr});
     }
     if (const albw::Object70A500* o = albw::Object70A500::sInstance)
-        if (o->pool40 && o->pool40->bits)
-            out += "|b", add({crc(o->pool40->bits->words, 4 * size_t(o->pool40->bits->count))});
+        if (o->pool40 && o->pool40->files) {
+            out += "|b";
+            for (int32_t i = 0; i < o->pool40->files->count; ++i)
+                add({o->pool40->files->files[i] != nullptr});
+        }
     if (const albw::Object0070B728* o = albw::Object0070B728::sInstance)
         out += "|f", add({crc(o->flags, sizeof o->flags), uint32_t(o->changed.slots.count)});
     if (const albw::Object007142C8* o = albw::Object007142C8::sInstance)
@@ -902,9 +904,6 @@ bool op(const std::string& name, const std::vector<std::string>& words, X x0, se
             albw::Object70B800::sInstance->capture->next = int8_t(v2);
             uint32_t& shown = albw::Object70B800::sInstance->capture->m18;
             shown = (shown & ~1u) | (v3 == 0);
-        } else if (what == "words") {   // the first pool's of 0x0070A500, each v
-            const albw::WordSet& set = *albw::Object70A500::sInstance->pool40->bits;
-            std::fill_n(set.words, set.count, v);
         } else if (what == "flags") {   // the render singleton's +0x2C1B and +0x2C1F, and a count in its second pool
             albw::display::RenderSingleton& r = *albw::display::RenderSingleton::sInstance;
             r.m2C18[3] = uint8_t(v);

@@ -504,26 +504,53 @@ struct Object0070ADB0 {
     float pitch = 0.0f;                                          // +0x20
 };
 
-// The object at 0x0070D858 (the race's, by docs/sound.md's reading of the room music: not checked).
+// The object at 0x0070D858: the race that is on, one of nine kinds, with its time in frames.
 struct Object0070D858 {
+    static constexpr uint32_t k3dsSize = 0x2F8;
+
+    // 0x00171E8C: made once in `heap` (the current heap when null); with no room, none.
+    static void createInstance(sead::Heap* heap);
+    static void deleteSingleton_();   // 0x0017234C, past the disposer's check
+    Object0070D858() = default;       // the tests' own, in no heap
+    Object0070D858(sead::Heap* disposerHeap, uint32_t address3ds) : singletonDisposer(disposerHeap, address3ds) {}   // 0x00172828
+
+    // 0x001725D0, from the world's step: nothing with no race on or while bit 1 of +0x2B4 holds it, or before the play's
+    // interface lets it begin. Else a frame more when the race's own step says so (the count stops at its most), and the
+    // race's end asked for: with a limit that is reached, it ends as 1, but for the kinds 6 to 8, whose frames stay at the
+    // limit. FIX (A): with no object the original reads through null.
+    static void step(Object0070D858* self);
+
     // 0x001726E0: what the save keeps of it (0x60 bytes) copied to +0x10, and bit 0 of +0x2B4 set.
     void load(const uint8_t* saved);
     // 0x00320D34, which runs on into 0x00320D48, as the scene ends: bit 0 of +0x2B4 and what the save keeps of it cleared.
     // FIX (A): with no object the original reads through null.
     static void forgetSaved(Object0070D858* self);
 
+    sead::SingletonDisposer<Object0070D858> singletonDisposer;   // +0x00 (vtable 0x006EF61C)
     uint8_t m10[0x60] = {};   // +0x10
-    uint8_t m70 = 0;      // +0x70: the race on, 0 to 8; 9 none
-    // +0x224: what each race runs as it ends, given how (the constructor 0x00172828, not ported, gives every one). A
-    // null one stops by its function's address (kEnds).
+    uint8_t m70 = 9;      // +0x70: the race on, 0 to 8; 9 none
+    // The functions of each race, from the table at 0x0069E980, which the constructor makes four lists of delegates of
+    // (+0x74, +0x104, +0x194 and +0x224): as it begins, each frame (whether it counts), whether it may be over, and as it
+    // ends, given how. None is ported: a null one stops by its function's address.
+    using Ask = int32_t (*)(Object0070D858& race);
+    Ask steps[9] = {};
+    Ask overs[9] = {};
     sead::IDelegate1<int32_t>* ends[9] = {};
-    static const uint32_t kEnds[9];   // from the table at 0x0069E980
-    uint32_t m2B4 = 4;    // +0x2B4
+    static const uint32_t kBegins[9], kSteps[9], kOvers[9], kEnds[9];
+    uint32_t m2B4 = 4;    // +0x2B4: bit 0 the save's part taken, 1 held, 2 begun
+    uint32_t m2B8 = 0;    // +0x2B8
     int64_t m2C0 = -1;    // +0x2C0
     uint32_t m2C8 = 0;    // +0x2C8
     uint8_t m2D4 = 5;     // +0x2D4: how the last one ended
     uint32_t m2D8 = 0;    // +0x2D8: +0x2C8 as it ended
-    int32_t m2DC = 0;     // +0x2DC: the frames left as it ended, -1 with no limit (the constructor leaves it)
+    int32_t m2DC;         // +0x2DC: the frames left as it ended, -1 with no limit; until then as the heap's memory was
+    uint32_t m2CC = 0, m2D0 = 0;   // +0x2CC
+    // What the races' own functions keep; none is ported.
+    uint8_t m2E0 = 0, m2E1 = 0xFF, m2E2 = 0xFF, m2E3 = 0, m2E4 = 3;   // +0x2E0
+    uint16_t m2E6 = 0x4B, m2E8 = 0x41;                                // +0x2E6
+    uint8_t m2EA = 0, m2EB = 0, m2EC = 0, m2EE = 3;                   // +0x2EA
+    uint32_t m2F0 = 0;                                                // +0x2F0
+    uint8_t m2F4 = 4, m2F5 = 0xFF;                                    // +0x2F4
 
     // 0x00172018: the race on, if any, ended as `how`: the frames it ran and had left kept, its end run, and none on
     // from then.
@@ -538,7 +565,8 @@ struct Object0070D858 {
     // 0 when +0x70 is 9, +0x2C0 is -1 or the difference is negative as a signed word.
     float seconds() const;
 
-    static Object0070D858* sInstance;   // 0x0070D858
+    static Object0070D858* sInstance;                                      // 0x0070D858
+    static sead::SingletonDisposer<Object0070D858>* sSingletonDisposer_;   // 0x0070D85C
 };
 
 // The object at 0x00711010: Link's models and motions. What it holds has not been traced.
@@ -565,6 +593,14 @@ struct Object007142C8 {
         uint8_t m12 = 0;   // +0x12
     };
     static constexpr uint32_t kOrder = 20;
+    // +0x110: something that holds a race up while either is set.
+    struct Part110 {
+        uint8_t mD = 0;   // +0x0D
+        uint8_t mE = 0;   // +0x0E
+    };
+    Part110* m110 = nullptr;   // +0x110
+    // 0x0058DCB8. FIX (A): with no object the original reads through null.
+    static bool letsRaceBegin(const Object007142C8* self);
     Part12C* m12C = nullptr;   // +0x12C
     // +0x136: what the save keeps of it. +0xF0 of it are 20 numbers, each of 0 to 19 once (0x00320CF8 puts them in order),
     // and +0x104 after them a number below 5.

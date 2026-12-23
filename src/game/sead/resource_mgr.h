@@ -4,6 +4,7 @@
 #define ALBW_GAME_SEAD_RESOURCE_MGR_H
 
 #include <cstdint>
+#include <memory>
 
 #include "game/sead/disposer.h"
 #include "game/sead/list.h"
@@ -47,6 +48,7 @@ public:
     uint32_t dataSize = 0;      // +0x18: how many were read
     uint32_t roundupSize = 0;   // +0x1C: the read's word at +0x20
     uint32_t flags = 0;         // +0x20: bit 0, the bytes go back to their heap with the resource
+    std::shared_ptr<void> beside;   // ours: what the game writes over the file's words, kept beside them (#847)
 };
 
 // The resource the resource root's load (0x001E1EDC) gives (vtable 0x006C7C18, 0xB4 bytes): sead's resource base

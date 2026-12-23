@@ -1,0 +1,304 @@
+// The links between the game's things and their effects and sounds (docs/effects.md, "The links"): the player's file
+// Elink/Jack.bin names, for each user ("CommonUser", an actor's kind), the effects it may call for and where each of them
+// goes; Sound/Slink.bin does the same for sounds. The binary has no type names; these names are ours.
+#ifndef ALBW_GAME_EFFECT_EFFECT_LINKS_H
+#define ALBW_GAME_EFFECT_EFFECT_LINKS_H
+
+#include <cstdint>
+#include <map>
+#include <vector>
+
+#include "game/sead/disposer.h"
+#include "game/sead/list.h"
+#include "game/sead/safe_string.h"
+
+namespace sead {
+class Heap;
+class LoadedResource;
+}  // namespace sead
+
+namespace albw {
+
+struct Pool40;
+class ActorEffects;
+
+// Several of a user's calls that go by one name (0x14 bytes in the file).
+struct EffectCallGroup {
+    const char* name = nullptr;   // +0x04
+    uint32_t m08 = 0;             // +0x08
+    bool endless = false;         // +0x0C: one of its calls is
+    int16_t first = 0, last = -1;   // +0x10, +0x12: which calls they are
+};
+
+// One effect a user may call for (0x68 bytes in the file, whose places the offsets are).
+struct EffectCall {
+    EffectCallGroup* group = nullptr;   // +0x04
+    int32_t material = -1;              // +0x0C: the numbers its names have in the user's three lists, -1 with none
+    int32_t option = -1;                // +0x14
+    int32_t light = -1;                 // +0x1C
+    int16_t resource = 0;               // +0x24: the effect file its emitter set is in, by its number
+    uint16_t set = 0xFFFF;              // +0x26: the set's number in it; 0xFFFF when no file has it
+    const char* place = "";             // +0x28: the name of the place it is put at
+    uint8_t b30 = 0;                    // +0x30: with no such name, it needs the user's own place
+    uint8_t b32 = 0;                    // +0x32: 1: it needs that in any case
+    uint8_t pauseGroup = 0xFF;          // +0x33
+    uint8_t endless = 0;                // +0x34: one of the set's emitters never stops, or the file's +0x3A says so
+};
+
+// A value a user is asked for by its name (0x3C bytes in the file), and the names it is looked up by (0xC bytes).
+struct EffectValue {
+    const char* slot = "";     // +0x0C
+    const char* value = "";    // +0x1C
+};
+struct EffectValueSlot {
+    const char* name = "";     // +0x04
+    int16_t first = 0, last = -1;   // +0x08, +0x0A
+};
+
+// A user's part of the effects' file: what 0x004A21F8 makes of it. The original writes its pointers and numbers over the
+// file's own words; here they are kept beside the file (#847).
+struct EffectCalls {
+    int32_t callCount = 0, valueCount = 0, groupCount = 0, slotCount = 0;   // +0x04, +0x08, +0x0C, +0x10
+    std::vector<EffectCall> calls;
+    std::vector<EffectCallGroup> groups;
+    std::vector<EffectValue> values;
+    std::vector<EffectValueSlot> slots;
+};
+
+// One of the two files as they are used: its bytes, and what is kept beside them. It goes with the resource.
+struct LinkFile {
+    LinkFile(const uint8_t* data_, uint32_t size_) : data(data_), size(size_) {}
+    LinkFile(const LinkFile&) = delete;
+    LinkFile& operator=(const LinkFile&) = delete;
+    // The one of a loaded resource, made the first time it is asked for.
+    static LinkFile* of(sead::LoadedResource& resource);
+
+    const uint8_t* const data;
+    const uint32_t size;
+    std::map<uint32_t, EffectCalls> users;   // by their place in the file
+};
+
+// What is found under a name: the file and the place in it; no file when nothing is.
+struct LinkFound {
+    LinkFile* file = nullptr;
+    uint32_t at = 0;
+    explicit operator bool() const { return file != nullptr; }
+};
+
+// Room for sixteen files, kept for an owner (0x10 bytes; vtable 0x006F7E34 from 0x004A2704, 0x006F7FD8 from 0x004A6D24).
+struct LinkFiles {
+    static constexpr uint32_t k3dsSize = 0x10;
+    // 0x004A2704 (0x004A6D24): `count` places from `heap`, cleared (0x001164F4).
+    LinkFiles(uint32_t vtable_, const void* owner_, sead::Heap* heap, int32_t count_);
+    void clear(int32_t i);        // 0x004A26B0: place `i` emptied; every one for an `i` below 0
+    int32_t add(LinkFile* file);  // 0x004A2658 (0x004A6CD4): in the first empty place; its number, -1 with none
+    // 0x005810A4: the effects' user of that name, in the first file that has it. A file that is not one of version 9 is
+    // passed over.
+    LinkFound findEffects(const Pool40& pool, const char* name) const;
+    // 0x00581850: the sounds' user of that name, in files of version 0x32. The original writes the place of the file's
+    // names into what it finds (+0x1C).
+    LinkFound findSounds(const char* name) const;
+
+    uint32_t vtable;              // +0x00
+    int32_t count;                // +0x04
+    LinkFile** files = nullptr;   // +0x08
+    const void* owner;            // +0x0C
+};
+
+// What has effects: it is asked where the place of a name is.
+class EffectOwner {
+public:
+    // The virtual +0x00: the matrix (or the value) it has by that name; null for none.
+    virtual const float* placeOf(const char* name) = 0;
+
+protected:
+    ~EffectOwner() = default;
+};
+
+// What an effect link is asked for with (0x24 bytes on a caller's stack).
+struct EffectLinkArg {
+    // 0x003529A0, which runs on into 0x004A20EC.
+    EffectLinkArg(const char* name_, EffectOwner* owner_) : name(name_), owner(owner_) {}
+
+    const char* name;                  // +0x00: the user's
+    EffectOwner* owner;                // +0x04
+    const float* matrix = nullptr;     // +0x08
+    const float* position = nullptr;   // +0x0C
+    const float* scale = nullptr;      // +0x10: none: 1, 1, 1
+    int32_t lists = 1;                 // +0x14: how many of the link's `lists`
+    int32_t m18 = -1;                  // +0x18: the links' +0x28 and +0x20 when it is not -1
+    int32_t m1C = -1;                  // +0x1C: their +0x24 and +0x1C
+    uint32_t m20 = 0;                  // +0x20
+};
+
+struct NameList;
+struct EffectUser;
+
+// A user's part of the file, or none (0x28 bytes).
+struct EffectUserFile {
+    static constexpr uint32_t k3dsSize = 0x28;
+    EffectUserFile(EffectUser* user_, Pool40* pool_) : user(user_), pool(pool_) {}   // 0x004A25C8
+    // 0x004A21EC and 0x004A21F8: what is found taken in: its names looked up in the user's lists and the pool's, its effects
+    // in the effect system's files.
+    void take(const LinkFound& found);
+
+    static const EffectCalls kNone;       // 0x007161D8: a user with nothing
+    const EffectCalls* calls = &kNone;    // +0x00
+    const EffectCalls* taken = &kNone;    // +0x04: the same, but for a user whose version is wrong
+    EffectUser* user;                     // +0x20
+    Pool40* pool;                         // +0x24
+};
+
+// A user of a name in a heap (0x34 bytes): what its links share.
+struct EffectUser {
+    static constexpr uint32_t k3dsSize = 0x34;
+    EffectUser(const char* name_, sead::Heap* heap_, Pool40* pool_);   // 0x004A27A4
+    void read(const LinkFiles* files);   // 0x004A2754: its part of the file taken in, unless it is
+
+    sead::TListNode<EffectUser> node{this};   // +0x00
+    const char* name;                         // +0x08
+    EffectUserFile* file;                     // +0x0C
+    sead::ListImpl links;                     // +0x10: their `node`s
+    int32_t m1C = 0;                          // +0x1C: where in a link its node is
+    NameList* materials = nullptr;            // +0x20
+    NameList* options = nullptr;              // +0x24
+    NameList* lights = nullptr;               // +0x28
+    sead::Heap* heap;                         // +0x2C
+    uint32_t m30 = 0;                         // +0x30
+};
+
+// Where one of a link's effects goes: a matrix, and a position with it when the matrix is the owner's own (8 bytes).
+struct EffectPlace {
+    const float* matrix;
+    const float* position;
+};
+
+// A value a link has asked its owner for (0x10 bytes; its last two words are left as the heap's memory was).
+struct EffectLinkValue {
+    const float* value;   // +0x00
+    uint32_t m04 = 0;     // +0x04 (0x004A1D4C)
+};
+
+// One of a link's lists of the effects that go (0xC bytes; 0x004A1AE0 clears the first word alone).
+struct EffectLinkList {
+    uint32_t m00 = 0;
+    uint32_t m04, m08;   // left as the heap's memory was
+};
+
+// The effects of one thing (0x5C bytes).
+struct EffectLink {
+    static constexpr uint32_t k3dsSize = 0x5C;
+    EffectLink(const EffectLinkArg& arg, Pool40* pool_, EffectUser* user_, sead::Heap* heap);   // 0x004A210C
+    void setUp(sead::Heap* heap);   // 0x004A1BFC: its user's part of the file, and room for what it asks for
+    void findPlaces();              // 0x004A1D58: each of its effects' places and its values, asked of its owner
+
+    sead::TListNode<EffectLink> node{this};    // +0x00
+    Pool40* pool;                              // +0x08
+    EffectUser* user;                          // +0x0C
+    EffectOwner* owner;                        // +0x10
+    const float* matrix;                       // +0x14: the identity with none
+    const float* ownMatrix;                    // +0x18: as it was given
+    const float* position;                     // +0x1C
+    const float* scale;                        // +0x20
+    int32_t m24 = -1, m28 = -1;                // +0x24, +0x28
+    int32_t room = -1;                         // +0x2C: the kind of place
+    ActorEffects* effects = nullptr;           // +0x30
+    uint8_t m34 = 0;                           // +0x34
+    EffectLinkList* lists = nullptr;           // +0x38
+    int32_t listCount;                         // +0x3C
+    uint8_t m42 = 0;                           // +0x42
+    sead::ListImpl playing;                    // +0x44
+    int32_t m50 = 0;                           // +0x50
+    EffectPlace* places = nullptr;             // +0x54: one a call
+    EffectLinkValue* values = nullptr;         // +0x58: one a value
+};
+
+// 0x004A3968: a link made for `arg` in `heap` (the current one when null), with a user of that name in that heap, made when
+// there is none.
+EffectLink* makeEffectLink(Pool40& pool, const EffectLinkArg& arg, sead::Heap* heap);
+
+// The same for sounds, as far as it is set here.
+struct SoundLink {
+    int32_t m1C = -1;   // +0x1C
+    int32_t m20 = -1;   // +0x20
+};
+
+// What keeps a thing's effects and sounds going (vtable 0x006E34E8, 0x40 bytes; an actor's is at its +0x324).
+class ActorEffects final : public sead::IDisposer {
+public:
+    static constexpr uint32_t k3dsSize = 0x40;
+    // How an effect is called for by name (0x0010F958's last argument).
+    enum How { kFrom = 0, kState = 1, kNow = 2 };
+
+    // 0x003529C0: it joins the current heap.
+    explicit ActorEffects(uint32_t address3ds)
+        : sead::IDisposer(nullptr, HeapNullOption::CurrentHeap, address3ds) {}
+    ActorEffects() : sead::IDisposer(nullptr, HeapNullOption::NoHeap, 0) {}
+    ~ActorEffects() override;   // 0x00352A28
+
+    // 0x003525AC: its links made, once, put among those stepped each frame, and "onInitialize" called for, then what its
+    // states and its clip are at. With `sounds` its sounds' link is made first. No link is made for a user no file has
+    // when there are no sounds either.
+    void start(const EffectLinkArg& arg, bool sounds);
+    // 0x0010DBBC: the effects and sounds of that name, from that frame; nothing for no name.
+    void play(const sead::SafeString& name, float frame, How how);
+
+    // Its thing's states: the name of each, and the one it is in.
+    struct States {
+        struct State {
+            sead::SafeString name;   // of 0x24 bytes on the 3DS
+        };
+        int8_t now = -1;                   // +0x04: below 0 for none
+        uint32_t count = 0;                // +0x08
+        const State* states = nullptr;     // +0x0C
+        ActorEffects* effects = nullptr;   // +0x10
+    };
+    // The clips its model plays.
+    struct Clips {
+        struct Playing {
+            const void* clip = nullptr;   // +0x00
+            float frame = 0.0f;           // +0x08
+        };
+        int32_t count = 0;                  // +0x0C
+        const Playing* playing = nullptr;   // +0x14
+        ActorEffects* effects = nullptr;    // +0xA4
+    };
+
+    sead::TListMember<ActorEffects> node{this};  // +0x10: among Object70A500's `list`
+    EffectLink* m20 = nullptr;                   // +0x20: its effects
+    SoundLink* m24 = nullptr;                    // +0x24: its sounds
+    void* model = nullptr;                       // +0x28 (the actor's +0x34C): its model's instance
+    Clips* m2C = nullptr;                        // +0x2C
+    States* m30 = nullptr;                       // +0x30
+    uint16_t m34 = 0, m36 = 0, m38 = 0;          // +0x34, +0x36, +0x38
+    uint8_t m3A = 1;                             // +0x3A
+    uint8_t playsEffects = 1;                    // +0x3B: its user has names to call for: not for one with calls alone
+    uint8_t playsSounds = 1;                     // +0x3C
+    uint8_t m3D = 1;                             // +0x3D
+};
+
+// "CommonUser" (vtable 0x006F8080, 0x5C bytes): what has the effects that are nobody's own. It has no places.
+class CommonEffects final : public EffectOwner {
+public:
+    static constexpr uint32_t k3dsSize = 0x5C;
+    explicit CommonEffects(uint32_t address3ds) : effects(address3ds + 4) {}
+    const float* placeOf(const char*) override { return nullptr; }   // 0x0051E964
+
+    ActorEffects effects;   // +0x04
+    float position[3];      // +0x44: left as the heap's memory was, and so is `scale`
+    float scale[3];         // +0x50
+};
+
+// What the links call that is not ported: each stops at its address. The tests put their own answers in their place.
+struct EffectLinkParts {
+    void (*startSounds)(ActorEffects& effects, const EffectLinkArg& arg);                      // 0x004A6848 and on
+    void (*openList)(EffectLinkList* list, EffectLink& link);                                  // 0x004A19EC
+    void (*play)(EffectLink* link, const char* name, int32_t frame, int32_t how);              // 0x0010F958
+    void (*playSounds)(SoundLink* link, const char* name, int32_t frame, int32_t how);         // 0x0010F9AC
+    const char* (*clipName)(const ActorEffects::Clips& clips, const void* clip);                // 0x005229E8
+};
+extern EffectLinkParts gEffectLinkParts;
+
+}  // namespace albw
+
+#endif

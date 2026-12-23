@@ -40,11 +40,6 @@ void Actor::goAway(int32_t how, uint32_t number) {
     m2D7 = 1;
 }
 
-ActorEffects::~ActorEffects() {
-    if (m20)
-        notPorted(0x00352A48);   // the effect it holds ended
-}
-
 // 0x00150E40
 Actor006F64F4::Actor006F64F4(const Placement& record_)
     : Actor(record_), effects(sead::Heap::address3ds(this) + 0x324), m364(this),
@@ -66,21 +61,16 @@ Actor006F64F4::Actor006F64F4(const Placement& record_)
     m3A4 = m3A0;
     list3F8.offset = 0x20;
 
-    // 0x00581850: the links the effects' files give this kind's name, looked for in each file there is.
-    const Object70A500* const effectFiles = Object70A500::sInstance;
-    if (!effectFiles)   // FIX (A): docs/fixes.md
+    // The sounds the files link to this kind's name.
+    const Object70A500* const parts = Object70A500::sInstance;
+    if (!parts)   // FIX (A): docs/fixes.md
         originalFaults(0x00151000, "no object at 0x0070A500");
-    if (!effectFiles->pool48)   // FIX (A): docs/fixes.md
+    if (!parts->pool48)   // FIX (A): docs/fixes.md
         originalFaults(0x00151004, "nothing at 0x0070A500's +0x30");
-    const WordSet* const files = effectFiles->pool48->bits;
-    if (!files)   // FIX (A): docs/fixes.md
-        originalFaults(0x0058185C, "no list of the effects' files");
-    for (int32_t i = 0; i < files->count; ++i) {
-        if (!files->words)   // FIX (A): docs/fixes.md
-            originalFaults(0x00581870, "no memory for the list of the effects' files");
-        if (files->words[i] != 0)
-            notPorted(0x0058187C);   // a file: none is put there by what is ported
-    }
+    if (!parts->pool48->files)   // FIX (A): docs/fixes.md
+        originalFaults(0x0058185C, "no list of the sounds' files");
+    if (parts->pool48->files->findSounds(effectsName()))
+        notPorted(0x002978FC);   // what follows them made
 }
 
 // 0x001510A4
@@ -174,7 +164,7 @@ void Actor006F64F4::startEffects() {
         return;
     if (*effectsName() == '\0')
         return;
-    notPorted(0x003529A0);   // the effects of that name started
+    notPorted(0x00544088);   // the effects of that name started, with the matrix its part at +0x320 gives (the virtual +0x28)
 }
 
 void Actor006F64F4::slot40() {

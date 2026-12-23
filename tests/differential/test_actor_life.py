@@ -3,7 +3,9 @@ the player's rooms' records and from made-up ones, set up, run for frames and de
 src/game/actor/, src/game/collision/), each against the original in Unicorn after main. docs/stages.md, "Who makes the actors'
 object" and "What an actor is made of"."""
 import os
+import pathlib
 import random
+import re
 import struct
 import sys
 
@@ -12,11 +14,13 @@ for _p in (_HERE, os.path.join(_HERE, '..', 'objects')):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+import arm_original  # noqa: E402
+import link_file  # noqa: E402
 import startup_run  # noqa: E402
 from check import test  # noqa: E402
 from test_stage_file import ARCHIVES, FULL_HEAP, NORMAL, NOTHING, bits  # noqa: E402
 
-ME = ['tests/differential/test_actor_life.py', 'tests/differential/test_stage_file.py', 'tests/objects/byaml_file.py']
+ME = ['tests/differential/test_actor_life.py', 'tests/differential/test_stage_file.py', 'tests/objects/byaml_file.py', 'tests/objects/link_file.py']
 BOOT = ['run', 'bsing 20000 1', 'tmodel all']
 CLIP = 360   # AreaChangeClip
 WORLD_ROOM = 0x3E000   # what the object takes, and more
@@ -72,6 +76,14 @@ WAIVE = (GUARDED + data(0x00325088, 0x00325094) + data(0x00435730, 0x00435754) +
 def b(*v):
     """Floats as hex words; NAN a quiet one, INF the infinity."""
     return ' '.join({'NAN': '7fc00000', 'INF': '7f800000', '-NAN': 'ffc00001'}.get(x) or bits(x) if isinstance(x, str) else bits(x) for x in v)
+
+
+def actor_name(actor):
+    """An actor's name, from the player's code.bin."""
+    rows = (pathlib.Path(__file__).resolve().parents[2] / 'src/game/actor/actor_names_0x005D0FF8.inc').read_text()
+    at = int(re.search(r'ACTOR_NAME\(%d, (0x\w+)\)' % actor, rows).group(1), 16) - 0x100000
+    code = arm_original.code_bin_path().read_bytes()
+    return code[at:code.index(b'\0', at)].decode()
 
 
 def record(actor=CLIP, typ=6, room=0, m2c0=0, unique=5, serial=3, waits=(0, 0, 0, 0), place=(1, 2, 3), scale=(1, 1, 1), angles=(0, 0, 0),
@@ -226,7 +238,7 @@ def shared_class(case):
     # set up: gone already, its effects by its name, its models
     case(world() + [record(), 'lvmake m', do(0, 's8'), 'lvset 0 2d7 1 1', do(0, 's8'), do(0, 's3c'), do(0, 's48')])
     case(world() + [record(), 'lvmake s', 'lvset 0 2d7 1 1', do(0, 's8'), 'lvset 0 344 4 1', do(0, 's3c'), do(0, 's40')])
-    case(world() + [record(), 'lvmake s', do(0, 's8')], 'notported@3529a0')
+    case(world() + [record(), 'lvmake s', do(0, 's8')], 'notported@544088')
     case(world() + [record(), 'lvmake s', 'lvset 0 344 4 1', do(0, 'drop')], 'notported@352a48')
     for m23 in (0, 1, 2):
         ops = world() + [profile(m23=m23), record(), 'lvmake s', do(0, 's40')] + [do(0, 's44', a, z) for a in (0, 1) for z in (0, 1)]
@@ -242,7 +254,9 @@ def shared_class(case):
         case(world() + ['lvfx ' + what, record(), 'lvmake s'], 'fault@%x' % at)
     case(world() + ['lvfx 0', record(), 'lvmake s'])
     for i in (0, 4):
-        case(world() + ['lvfx 5 %d' % i, record(), 'lvmake s'], 'notported@58187c')
+        # a file of sounds' links with its kind's name in it, and one without
+        case(world() + ['lvfx 5 %d %s' % (i, link_file.sounds(['a', actor_name(CLIP)]).hex()), record(), 'lvmake s'], 'notported@2978fc')
+        case(world() + ['lvfx 5 %d %s' % (i, link_file.sounds(['a', actor_name(CLIP)[:-1]]).hex()), record(), 'lvmake s'])
 
 
 def shapes(case):

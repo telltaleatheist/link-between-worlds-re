@@ -111,8 +111,8 @@ player left it.
 
 ## Where it stops
 
-The scene is made whole. Its first stop is `0x004C8C3C`, the first thing its base's prepare calls for the world; next is
-`0x00271494`, the first of those inside the world's making; past them, in the scene's own prepare, the file select's screens and `0x0019CDBC`, StreetPass's part of a file handed out; and as it is
+The scene is made whole. Its first stop is `0x00271494`, the lights, the first of those
+inside the world's making; past them, in the scene's own prepare, the file select's screens and `0x0019CDBC`, StreetPass's part of a file handed out; and as it is
 entered, `0x0029B9CC`, the camera's tour. The tests answer the calls below and go on past them.
 
 | what | addresses |
@@ -122,7 +122,7 @@ entered, `0x0029B9CC`, the camera's tour. The tests answer the calls below and g
 | the 3D logo | `0x0025FCB4`, `0x0025F9FC`, `0x006600C4` |
 | the camera of the room behind | `0x0029B9CC` (its tour started), `0x00122C78` (a frame of it), `0x00122E08` (let go) |
 | the file select's steps | `0x0029CC88` |
-| the world | `0x004C8C3C`, `0x004EFB10`, `0x004EF418`; and the stops inside the making of the world (docs/world-frame.md) |
+| the world | `0x004EFB10`, `0x004EF418`; and the stops inside the making of the world (docs/world-frame.md) |
 | a file handed out | `0x0019CDBC` (StreetPass), `0x00320DB0` (the file's name), `0x004C6A78` (StreetPass at play), `0x002554A0` (the flags in the main game) |
 | never reached | `0x002DFC88` (the holder of the screens deleted) |
 

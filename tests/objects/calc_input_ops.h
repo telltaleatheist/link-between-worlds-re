@@ -118,7 +118,7 @@ inline void standIn() {
                 at[i] = number + 1;
         return at + gEach;
     };
-    Object70A500::sLinkParts.step = [](void* o) { gLog += ";s" + hx(uint32_t(static_cast<int*>(o) - gObjects)); };
+    Object70A500::sLinkParts.step = [](albw::ActorEffects* o) { gLog += ";s" + hx(uint32_t(reinterpret_cast<int*>(o) - gObjects)); };
     Object70A500::sLinkParts.place = [](void* m00, Object70A500::Slot::Object* o, const float* at) {
         gLog += ";p" + hx(uint32_t(reinterpret_cast<uintptr_t>(m00))) + "," + hx(uint32_t(o - gRing)) + "," + floats(at, 4);
     };
@@ -382,9 +382,9 @@ inline bool op(const std::string& op, const std::vector<std::string>& words, X x
         answer += "/" + floats(reinterpret_cast<const float*>(block), 0x80);
     } else if (op == "rkl") {
         Object70A500& s = *Object70A500::sInstance;
-        std::deque<sead::TListNode<void>> nodes;
+        std::deque<sead::TListNode<albw::ActorEffects>> nodes;
         for (uint32_t k = 0; k < x(1); ++k)
-            s.list.pushBack(&nodes.emplace_back(static_cast<void*>(&gObjects[k])));
+            s.list.pushBack(&nodes.emplace_back(reinterpret_cast<albw::ActorEffects*>(&gObjects[k])));
         const uint32_t count = uint32_t(words.size()) - 3;
         for (Object70A500::Slot& e : s.slots)
             e.m00 = nullptr;   // the maker leaves it as the heap had it, and every one is printed

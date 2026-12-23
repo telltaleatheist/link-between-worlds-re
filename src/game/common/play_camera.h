@@ -9,6 +9,7 @@
 #include "game/engine/fading_wave.h"
 #include "game/graphics/render_cameras.h"
 #include "game/sead/disposer.h"
+#include "game/sead/obj_array.h"
 #include "game/sead/singleton.h"
 
 namespace sead {
@@ -17,10 +18,17 @@ class Heap;
 
 namespace albw {
 
+class ByamlIter;
 struct CameraSubject;
 
 // The numbers a stage's camera goes by (0x28 bytes on the 3DS). The names are of what the ported code does with each.
 struct CameraRow {
+    static constexpr uint32_t k3dsSize = 0x28;
+    static const CameraRow kStandard;   // the nine floats at 0x00708A68, and what every reader sets with them
+    // 0x002E1BC4: the list under `key`: its nine floats, or as many as come first, then a standard one for the next; then
+    // three bools from there on, false and not passed when it is not one. False, and as it was, with no such list.
+    bool read(const ByamlIter& file, const char* key);
+
     float pitch = 0.0f;                                // +0x00: degrees down at what it looks at
     float m04 = 0.0f, m08 = 0.0f, m0C = 0.0f, m10 = 0.0f;
     float m14 = 0.0f;                                  // +0x14: the depth of its StereoLook
@@ -30,19 +38,31 @@ struct CameraRow {
     uint8_t steady = 0;                                // +0x24: its height is told from the room's floor, not from Link's
     uint8_t m25 = 0;                                   // +0x25
     int8_t m26 = 0;                                    // +0x26: not 0: a flat Link is seen by `flatOwn`
-    uint8_t m27 = 0;                                   // +0x27
+    uint8_t m27 = 0;                                   // +0x27: it is the standard one, not the file's
 };
 
-// The object at 0x00708A50 (0x5B0 bytes on the 3DS), as far as the camera reads it.
+// The object at 0x00708A50 (0x5B0 bytes on the 3DS): every stage's numbers, from Byaml/CameraParamStage.byaml.
 struct CameraValues {
-    static CameraValues* createInstance(sead::Heap* heap);   // 0x00328114: not ported, stops
+    static constexpr uint32_t k3dsSize = 0x5B0;
 
+    // 0x00328114: made once in `heap` (the current heap when null); with no room, none.
+    static void createInstance(sead::Heap* heap);
+    static void deleteSingleton_();   // 0x00328178, past the disposer's check
+    CameraValues() = default;         // the tests' own, in no heap
+    // 0x003281AC: the three for a flat Link by their keys, then one a row of the object at 0x0070C8E0, by the room's name. One
+    // the file has not is the standard one. FIX (A): with no such object, no file, or no room for a kind's the original goes
+    // through null.
+    CameraValues(sead::Heap* disposerHeap, uint32_t address3ds);
+
+    sead::SingletonDisposer<CameraValues> singletonDisposer;   // +0x00 (vtable 0x006EF7CC)
     CameraRow now;         // +0x10: the stage's
+    sead::ObjArray<CameraRow> rows[0x40];   // +0x38: by the kind of place and the room's number
     CameraRow flatOwn;     // +0x538: for a flat Link, by the stage's own +0x26
     CameraRow flat;        // +0x560: the same in other places
     CameraRow flatField;   // +0x588: the same outdoors (PlayCamera::outdoors)
 
-    static CameraValues* sInstance;   // 0x00708A50
+    static CameraValues* sInstance;                                        // 0x00708A50
+    static sead::SingletonDisposer<CameraValues>* sSingletonDisposer_;     // 0x00708A54
 };
 
 // Two shakes laid on the view (vtable 0x006E3498; 0x44 bytes on the 3DS).

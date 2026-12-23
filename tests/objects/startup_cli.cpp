@@ -85,6 +85,7 @@
 #include "actor_ops.h"
 #include "life_ops.h"
 #include "read_ahead_ops.h"
+#include "links_ops.h"
 #include "world_ops.h"
 #include "game/sound/actor_sounds.h"
 #include "camera_ops.h"
@@ -1825,6 +1826,8 @@ int main() {
             // the actors' object made by the game's code, and actors of the ported classes (tests/objects/life_run.py)
         } else if (objtest::readAheadOp(text, root(), answer, blocks, heaps)) {
             // the field beyond an edge read ahead (tests/objects/read_ahead.py)
+        } else if (objtest::linksOp(text, answer, blocks, heaps)) {
+            // the links to effects and sounds (tests/objects/links_read.py)
         } else if (objtest::worldOp(text, fw, answer, blocks, heaps)) {
             // the world made and ended (tests/objects/world_read.py)
         } else if (objtest::archiveOp(text, root(), answer, heaps)) {

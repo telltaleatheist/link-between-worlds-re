@@ -32,7 +32,7 @@ using display::RenderSingleton;
 using sound::SoundSystem;
 
 FileSelectParts gFileSelectParts = {
-    [](Object70A500*) { notPorted(0x004C8C3C); },
+    Object70A500::readLinks,
     [](Object00709DF8* world) { Object00709DF8::step(world); },
     [](Object00709DF8*, const Room&, int32_t, int32_t) -> bool { notPorted(0x004EF418); },
     [](void*) -> TitleLogo* { notPorted(0x0025FCB4); },
@@ -82,7 +82,7 @@ void SceneTask1E3228::prepare() {
     there(ResourceRoot::sInstance, 0x001E0F10).openScene();
     sead::TaskRender::startScene();                         // 0x0014B188 reads nothing of the task it is given
     effect::EffectHolder::start(effect::EffectHolder::sInstance);   // 0x002E32DC
-    gFileSelectParts.clearObject70A500(Object70A500::sInstance);
+    gFileSelectParts.readLinks(Object70A500::sInstance);
     Object00709DF8::createInstance(nullptr);
     there(Object00709DF8::sInstance, 0x004EE6EC).make(*taskMgr, *this, *this);
 }

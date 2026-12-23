@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "game/effect/effect_system.h"
 #include "game/sead/framework.h"
 #include "game/sead/heap.h"
 
@@ -14,6 +15,9 @@ namespace objtest {
 // the heaps whose trees the state lists; calls the original logs go in `calls`. `fw` is the framework main made.
 bool effectOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<std::string>& calls,
               std::string& answer, std::string& blocks, std::vector<const sead::Heap*>& heaps);
+
+// The effect system 'esys' made.
+albw::effect::EffectSystem* effectSystem();
 
 }  // namespace objtest
 

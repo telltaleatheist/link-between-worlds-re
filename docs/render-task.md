@@ -554,7 +554,7 @@ calls from `0x0014BF28` to `0x0014C008` take no heap but the fonts'. The next, `
 start-up goes on into the game's frame, through the render task's first calc ("The calc" below) and the root task's
 (docs/startup-world.md, "The root task's step"), draws the top screen, the right eye's picture and the bottom
 screen, and goes on. With no save it runs 182 whole frames, the first scene's 151 and the 31 of the fade that ends
-it, and stops in the next, once the title is made, at the first thing it readies of the world (`0x004C8C3C`, not ported;
+it, and stops in the next, once the title is made, at the first thing it makes of the world, the lights (`0x00271494`, not ported;
 startup_main_loop).
 
 With no room for the camera holder, the original stores the light singleton's buffers through null (`0x0014BF4C`); with
@@ -713,8 +713,8 @@ What the task does, through its base:
 
 **Where it stops.** The whole start runs the scene until it asks for the next one and tells the sound system (docs/sound.md,
 "A scene change"). The next scene's fader ("BootLoadFader") then fades out over 31 frames, the first scene goes with everything it made
-(docs/first-scene.md, "The scene goes"), and the title is made on the next frame, up to the first thing its prepare asks of the world
-(`0x004C8C3C`; docs/title-scene.md, "Where it stops"). A scene that formats the archive because its description is wrong empties the
+(docs/first-scene.md, "The scene goes"), and the title is made on the next frame, up to the first thing it makes of the world
+(`0x00271494`; docs/title-scene.md, "Where it stops"). A scene that formats the archive because its description is wrong empties the
 StreetPass box after the format (`0x00152220`, docs/streetpass.md) and goes on.
 
 The tests: `startup_first_scene` compares the task as it is made and the request; `startup_first_scene_slots` the prepare,

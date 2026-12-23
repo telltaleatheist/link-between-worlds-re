@@ -126,6 +126,13 @@ public:
     // VRAM released.
     void release(EffectHeap* heap);
 
+    // 0x00564908 (0x005648EC over the system's table): the number of the emitter set of that name, -1 with none.
+    int32_t setNumber(const char* name) const;
+    // 0x005648EC: the same in the system's resource `i`, one that is not there having none.
+    static int32_t setNumber(const EffectSystem& system, const char* name, int32_t i);
+    // Whether one of the set's emitters never stops: its +0x31C or +0x2CC the most a number can be (inlined in 0x004A21F8).
+    bool isEndless(int32_t set) const;
+
     EffectSystem* system = nullptr;           // +0x04
     int32_t id = 0;                           // +0x08
     uint8_t* data = nullptr;                  // +0x0C: the file

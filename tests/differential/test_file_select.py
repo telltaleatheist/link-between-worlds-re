@@ -132,8 +132,8 @@ def title_made(c):
     cases = [(NORMAL, BASE + ['rzq ' + o for o in good] + T('make') + ['rzq bsstep', 'rzq bsleep 100000'] * 6 +
               T('slot 28') + ['wowhole'] + T('put kind 0', 'slot 60', 'slot 64'), None)]
     # the world made whole for the scene, with the save handed out to it by the world's making too, or not; the scene's end
-    cases += [(NORMAL, BASE + saved(1, 3, 5) + [put(slot + 0x1600, v) for slot in SLOT] + T('make', 'slot 28') + ['wowhole'] +
-               T('slot 60', 'slot 64', 'put words 7', 'slot 68') + ['wowhole'] + T('gone 0'), None) for v in (0, 1)]
+    cases += [(NORMAL, BASE + saved(1, 3, 5) + [put(slot + 0x1600, v) for slot in SLOT] + T('make', 'slot 28') + ['wowhole', 'lnwhole'] +
+               T('slot 60', 'slot 64', 'slot 68') + ['wowhole', 'lnwhole'] + T('gone 0'), None) for v in (0, 1)]
     # the exit: the render singleton's words, the capture dropped or not, each of the file select's four away or not
     # (the list, place 4, is hidden by a handler of its own: a named stop)
     away = [(n, s, x) for n in (2, 3, 5) for s, x in ((3, 4), (4, 4), (1, 1), (2, 2), (0, 1), (3, 3), (0, 0))]
@@ -253,7 +253,7 @@ def title_stops(c):
     # a place that is none: only the kind's flags need the object at 0x0070C8E0
     cases += [(NORMAL, MADE + saved(1, 0x1B, 0)[2:] + [put(SLOT[1] + 0x1600, v)] + T('put maps ffffffff', 'hand'), stop)
               for v, stop in ((1, None), (0, 'fault@10e4d8'))]
-    cases += [(NORMAL, START + ['rzq bsopen 1'] + saved(1, 3, 5) + T('clear', 'make', 'slot 28'), 'notported@4c8c3c')]
+    cases += [(NORMAL, START + ['rzq bsopen 1'] + saved(1, 3, 5) + T('clear', 'make', 'slot 28'), 'notported@271494')]
     run(c, 'title_stops', cases, functions=[(0x0029B99C, 4)])
 
 

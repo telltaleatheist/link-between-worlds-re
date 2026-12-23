@@ -56,7 +56,7 @@ WorldStepParts gWorldStepParts = {
     [](sound::SoundSystem*) { notPorted(0x004EA15C); },
     [](StreetPassMgr*) { notPorted(0x004C6DD0); },
     [](Object007142C8*) { notPorted(0x0051C3C8); },
-    [](Object0070D858*) { notPorted(0x001725D0); },
+    Object0070D858::step,
     [](Object00709DF8*) { notPorted(0x004EF7EC); },
 };
 

@@ -27,6 +27,13 @@ sead::SingletonDisposer<Object0070B728>* Object0070B728::sSingletonDisposer_ = n
 Object0070C8E0* Object0070C8E0::sInstance = nullptr;
 sead::SingletonDisposer<Object0070C8E0>* Object0070C8E0::sSingletonDisposer_ = nullptr;
 Object0070D858* Object0070D858::sInstance = nullptr;
+sead::SingletonDisposer<Object0070D858>* Object0070D858::sSingletonDisposer_ = nullptr;
+const uint32_t Object0070D858::kBegins[9] = {0x001717B0, 0x00171D98, 0x00171D98, 0x00171B54, 0x00172778,
+                                             0x00171E48, 0x00171874, 0x00171874, 0x00171874};
+const uint32_t Object0070D858::kSteps[9] = {0x00171E4C, 0x00172218, 0x00172218, 0x001720C0, 0x00171C14,
+                                            0x00172220, 0x00171E54, 0x00171E54, 0x00171E54};
+const uint32_t Object0070D858::kOvers[9] = {0x00171670, 0x00171D88, 0x00171D88, 0x00171B2C, 0x00172704,
+                                            0x00171D90, 0x0017173C, 0x0017173C, 0x0017173C};
 const uint32_t Object0070D858::kEnds[9] = {0x00171C1C, 0x001720D0, 0x001720D0, 0x00171F08, 0x001718C8,
                                            0x001721F4, 0x00171D64, 0x00171D64, 0x00171D64};
 Object00711010* Object00711010::sInstance = nullptr;
@@ -386,6 +393,41 @@ void Object0070D858::end(int32_t how) {
     m2C8 = 0;
     m2B4 &= ~2u;
     m2D4 = uint8_t(how);
+}
+
+// 0x0058DCB8
+bool Object007142C8::letsRaceBegin(const Object007142C8* self) {
+    if (!self)
+        originalFaults(0x0058DCB8, "no object at 0x007142C8: its +0x110 is read through null");
+    return !self->m110 || (self->m110->mD == 0 && self->m110->mE == 0);
+}
+
+// 0x001725D0
+void Object0070D858::step(Object0070D858* self) {
+    if (!self)
+        originalFaults(0x001725D8, "no object at 0x0070D858: the race on is read through null");
+    Object0070D858& race = *self;
+    if (race.m70 == 9 || race.m2B4 & 2)
+        return;
+    if (!(race.m2B4 & 4)) {
+        if (!Object007142C8::letsRaceBegin(Object007142C8::sInstance))
+            return;
+        race.m2B4 |= 4;
+    }
+    const auto ask = [&](const Ask* asks, const uint32_t* addresses) {
+        const uint32_t i = race.m70 < 9 ? race.m70 : 0;
+        if (!asks[i])
+            notPorted(addresses[i]);
+        return asks[i](race) != 0;
+    };
+    if (ask(race.steps, kSteps) && race.m2C8 != 0xFFFFFFFF)
+        ++race.m2C8;
+    if (!ask(race.overs, kOvers) || race.m70 == 9 || race.m2C0 == -1 || int64_t(race.m2C8) < race.m2C0)
+        return;
+    if (race.m70 >= 6 && race.m70 <= 8)
+        race.m2C8 = uint32_t(uint64_t(race.m2C0));
+    else
+        race.end(1);
 }
 
 // 0x00523718

@@ -5,9 +5,11 @@
 #include <cstring>
 #include <new>
 
+#include "game/app/resource_root.h"
 #include "game/common/not_ported.h"
 #include "game/effect/effect_holder.h"
 #include "game/sead/heap.h"
+#include "game/sead/resource_mgr.h"
 
 namespace albw {
 
@@ -27,22 +29,50 @@ void NameList::add(const char* name, int32_t number, uint32_t code) {
     ++count;
 }
 
-// 0x004A2704 (0x004A6D24). FIX (A): with no room for the words the original clears from null.
-WordSet::WordSet(uint32_t vtable_, const void* owner_, sead::Heap* heap, int32_t count_)
-    : vtable(vtable_), count(count_), owner(owner_) {
-    const uint32_t bytes = uint32_t(count_) << 2;
-    words = static_cast<uint32_t*>(sead::allocFromHeap(bytes, heap, 4, bytes));   // 0x0010CEE0
-    if (!words)
-        originalFaults(0x001104A8, "no room for a word set's words: they are cleared at null (0x001164F4)");
-    std::memset(words, 0, bytes);   // 0x001164F4
+// 0x00581048
+int32_t NameList::find(const char* name) const {
+    for (int32_t i = 0; i < count; ++i)
+        if (std::strcmp(pairs[i].name, name) == 0)   // 0x0010FBAC
+            return pairs[i].number;
+    return -1;
 }
 
-// 0x004A26B0. FIX (A): a word past the set, which the original clears all the same, is left alone.
-void WordSet::clear(int32_t i) {
-    if (i < 0)
-        std::fill_n(words, count > 0 ? count : 0, 0u);
-    else if (i < count)
-        words[i] = 0;
+// 0x004C8C3C
+void Object70A500::readLinks(Object70A500* self) {
+    if (!self)
+        originalFaults(0x004C8C48, "no singleton at 0x0070A500: its pools read through null");
+    const auto load = [](const char* path, uint8_t b36, uint32_t at) {
+        sead::ResourceLoadArg arg;
+        arg.path = sead::SafeString(path);
+        arg.archiveName = sead::SafeString("World");
+        arg.b36 = b36;
+        sead::NamedResource* const file = ResourceRoot::sInstance->load(arg);   // 0x001E1EDC
+        if (!file)
+            originalFaults(at, "a file of links is not there: its bytes read through null");
+        return LinkFile::of(*file);
+    };
+    const auto keep = [](LinkFiles* files, LinkFile* file, uint32_t at) {
+        if (!files)
+            originalFaults(at, "no room for files in a pool: their number read through null");
+        files->add(file);
+    };
+    LinkFile* const effects = load("Elink/Jack.bin", 0xB, 0x004C8CD4);
+    if (!self->pool40)
+        originalFaults(0x004A2650, "no first pool: its files read through null");
+    keep(self->pool40->files, effects, 0x004A265C);
+    LinkFile* const sounds = load("Sound/Slink.bin", 0xD, 0x004C8D40);
+    if (!self->pool48)
+        originalFaults(0x004A6CCC, "no second pool: its files read through null");
+    keep(self->pool48->files, sounds, 0x004A6CD8);
+    CommonEffects* made = nullptr;
+    if (void* const block = sead::allocFromCurrentHeap(CommonEffects::k3dsSize, sizeof(CommonEffects))) {   // 0x0010BAB4
+        made = new (block) CommonEffects(sead::Heap::address3ds(block));
+        EffectLinkArg arg("CommonUser", made);
+        arg.position = made->position;
+        arg.scale = made->scale;
+        made->effects.start(arg, false);
+    }
+    self->common = made;
 }
 
 // 0x004C90A4
@@ -50,10 +80,10 @@ void Object70A500::leave(Object70A500* self) {
     if (!self)
         originalFaults(0x004C90AC, "no singleton at 0x0070A500: its pools read through null");
     if (!self->pool40)
-        originalFaults(0x004A26A8, "no first pool: its words read through null");
-    if (!self->pool40->bits)
-        originalFaults(0x004A26BC, "no words in the first pool: their number read through null");
-    self->pool40->bits->clear(-1);
+        originalFaults(0x004A26A8, "no first pool: its files read through null");
+    if (!self->pool40->files)
+        originalFaults(0x004A26BC, "no room for files in the first pool: their number read through null");
+    self->pool40->files->clear(-1);
 }
 
 // 0x004A3734
@@ -84,17 +114,17 @@ T* newArray(int32_t count, sead::Heap* heap) {
 
 // 0x004A3B28
 Pool40::Pool40(effect::EffectSystem* system_, sead::Heap* heap, int32_t count_)
-    : listNext(&listNext), listPrev(&listNext), count(count_), system(system_) {
+    : count(count_), system(system_) {
     entries = newArray<PoolEntry40>(count_, heap);
-    if (void* block = sead::allocFromHeap(WordSet::k3dsSize, heap, 4, sizeof(WordSet)))   // 0x0010CF28
-        bits = new (block) WordSet(0x006F7E34, this, heap, 0x10);
+    if (void* block = sead::allocFromHeap(LinkFiles::k3dsSize, heap, 4, sizeof(LinkFiles)))   // 0x0010CF28
+        files = new (block) LinkFiles(0x006F7E34, this, heap, 0x10);
 }
 
 // 0x004A7548
-Pool48::Pool48(sead::Heap* heap) : listNext(&listNext), listPrev(&listNext) {
+Pool48::Pool48(sead::Heap* heap) {
     entries = newArray<PoolEntry48>(0x100, heap);
-    if (void* block = sead::allocFromHeap(WordSet::k3dsSize, heap, 4, sizeof(WordSet)))   // 0x0010CF28
-        bits = new (block) WordSet(0x006F7FD8, this, heap, 0x10);
+    if (void* block = sead::allocFromHeap(LinkFiles::k3dsSize, heap, 4, sizeof(LinkFiles)))   // 0x0010CF28
+        files = new (block) LinkFiles(0x006F7FD8, this, heap, 0x10);
 }
 
 // 0x0059A5F8
@@ -237,7 +267,7 @@ void Object70A500::setUp(sead::Heap* heap) {
 }
 
 Object70A500::LinkParts Object70A500::sLinkParts = {
-    [](void*) { notPorted(0x003524B0); },
+    [](ActorEffects*) { notPorted(0x003524B0); },
     [](void*, Slot::Object*, const float*) { notPorted(0x00352034); },
 };
 
@@ -255,7 +285,7 @@ void Object70A500::stepLinks(Object70A500* self) {
     if (!self->m298)
         return;
     for (sead::ListNode* n = self->list.front(); n != self->list.end(); n = n->next)
-        sLinkParts.step(static_cast<sead::TListNode<void>*>(n)->data);
+        sLinkParts.step(static_cast<sead::TListNode<ActorEffects>*>(n)->data);
     for (int32_t i = 0; i < self->count;) {
         Slot& s = self->slot(i);
         if (s.m04->m04 > 0) {

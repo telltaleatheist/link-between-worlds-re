@@ -107,8 +107,10 @@ BUTTONS = (0x00482360, 0x00482800, 0x00481F98, 0x00474FCC)
 LIST, LIST_SIZE, LOAD_LAYOUT = 0x0045BB5C, 0x238, 0x0016739C
 # What the list does once it comes in: its own slots, and its states' handlers (file_select_list.h).
 LIST_STOPS = (0x0045B450, 0x00456D70, 0x00456C90, 0x0045B640, 0x0045737C)
-CALLS = (0x004C8C3C, 0x004EFB10, 0x004EF418, 0x0025FCB4, 0x0025F9FC,
+CALLS = (0x004EFB10, 0x004EF418, 0x0025FCB4, 0x0025F9FC,
          0x006600C4, 0x0029B9CC, 0x00122C78, 0x00122E08, 0x0029CC88, 0x00320DB0)
+LEAVES_UNSET = (0x004C8C3C, 0x004EEFA0)   # the links read, then the world made, in the task's heap
+MAKE_RACE = 0x00172828
 # What ours stops at when nothing answers (notPorted): the original is stopped there too (startup_run.NOT_PORTED).
 LIST_H = pathlib.Path(__file__).resolve().parents[2] / 'src/game/common/file_select_list.h'
 HANDLERS = [int(a, 16) for pair in re.findall(r'X\(\w+, +(0x\w+), +(0x\w+)\)', LIST_H.read_text()) for a in pair]
@@ -159,10 +161,9 @@ class TitleOps:
         r = [uc.reg_read(getattr(A, 'UC_ARM_REG_R%d' % i)) for i in range(4)]
         to, answer = uc.reg_read(A.UC_ARM_REG_LR), 0
         world = u(WORLD_PTR)
-        if pc == 0x004C8C3C:
-            self.note(pc, r[0] == u(A500))
-            o.world._clear_free(u(t + 0x44))   # the world is made next: what an object leaves unset reads 0, as ours prints it
-        elif pc == 0x004EFB10:
+        if pc in LEAVES_UNSET:   # not answered: what an object leaves unset reads 0, as ours prints it
+            return o.world._clear_free(u(t + 0x44))
+        if pc == 0x004EFB10:
             self.note(pc, r[0] == world)
         elif pc == 0x004EF418:
             self.note(pc, r[0] == world, r[1] == t + 0xE0, r[2], r[3])
@@ -263,8 +264,8 @@ class TitleOps:
         o.o.write(BUTTON_NAME, struct.pack('<2I', 0x006F5988, BUTTON_NAME + 8) + b'Mn_FileSelectBtn\0')
         o.put(LOGO_VT + 0x5C, LOGO_SETUP)
         o.put(LOGO_VT + 0x60, LOGO_STEP)
-        o.put(OTHER + 0x2B4, 4)   # as ours is made
-        o.world.answer(PART, ORDER, OTHER)
+        o.call(MAKE_RACE, [OTHER])
+        o.world.answer(PART, ORDER)
         o.life.name_profiles()
         for a in play_camera_read.INITIALIZERS:   # the words the play camera reads
             o.call(a, [])
@@ -273,6 +274,8 @@ class TitleOps:
                                               LIST_ENTER, LIST_EXIT, SHADOWS):
             if a != SHADOWS:
                 o.until.add(a)   # answered below, not a stop
+            o.uc.hook_add(UC_HOOK_CODE, self._answer, None, a, a)
+        for a in LEAVES_UNSET:
             o.uc.hook_add(UC_HOOK_CODE, self._answer, None, a, a)
 
     def _list(self):
@@ -341,8 +344,8 @@ class TitleOps:
             out += self._play(n + 0x74) + '/%x,%x' % (u(n + 0x80), self.b(n + 0x84))
         return out
 
-    def _words(self):
-        """The words of the first pool of the object at 0x0070A500."""
+    def _link_files(self):
+        """The files of the first pool of the object at 0x0070A500."""
         u = self.o.u32
         return u(u(u(A500) + 0x10) + 0x2C) if u(A500) and u(u(A500) + 0x10) else 0
 
@@ -399,9 +402,9 @@ class TitleOps:
         if o:
             table = u(u(o + 0x10) + 0xC) if u(o + 0x2C) else 0
             out += '|h' + ''.join(add(u(u(o + 0x30) + 8 * i + 4) != 0, u(table + 4 * i) != 0) for i in range(u(o + 0x2C)))
-        words = self._words()
-        if words:
-            out += '|b' + add(self.crc(u(words + 8), 4 * u(words + 4)))
+        files = self._link_files()
+        if files:
+            out += '|b' + add(*(u(u(files + 8) + 4 * i) != 0 for i in range(u(files + 4))))
         o = u(LIVE_PTR)
         if o:
             out += '|f' + add(self.crc(o + 0x48, 0x80), u(o + 0x40))
@@ -537,8 +540,6 @@ class TitleOps:
             self.byte(c + 0xD, v)
             self.byte(c + 0xE, x(2))
             o.put(c + 0x18, u(c + 0x18) & ~1 | (not x(3)))
-        elif what == 'words':   # those of 0x0070A500's first pool, each v
-            o.o.write(u(self._words() + 8), struct.pack('<I', v) * u(self._words() + 4))
         elif what == 'flags':
             r = u(RENDER)
             self.byte(r + 0x2C1B, v)

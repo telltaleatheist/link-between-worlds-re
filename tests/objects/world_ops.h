@@ -11,7 +11,6 @@ namespace albw {
 class AppFramework;
 struct Object00711010;
 struct Object007142C8;
-struct Object0070D858;
 }  // namespace albw
 
 namespace objtest {
@@ -26,7 +25,6 @@ struct WorldStandIns {
     uint32_t linksAt;
     albw::Object007142C8* playUi;
     uint32_t playUiAt;
-    albw::Object0070D858* race;
 };
 
 // From now on every one of albw::gWorldParts is answered so, for a scene that makes the world itself; what was called

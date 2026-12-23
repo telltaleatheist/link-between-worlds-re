@@ -607,6 +607,40 @@ void removeResource(EffectSystem* system, EffectHeap* heap, int32_t id) {
     putLe32(system->table + 4 * uint32_t(id), 0);
 }
 
+// 0x00564908. FIX (A): with no records the original reads through what the heap's memory was.
+int32_t EffectResource::setNumber(const char* name) const {
+    const File file{data, size, data3ds};
+    const int32_t count = static_cast<int32_t>(file.u32(8, 0x0056491C));
+    for (int32_t i = 0; i < count; ++i) {
+        if (!sets)
+            originalFaults(0x00564938, "no sets' records: read through null");
+        if (!sets[i].name.host)
+            originalFaults(0x0056493C, "an effect file read past its end");
+        if (std::strcmp(name, static_cast<const char*>(static_cast<const void*>(sets[i].name.host))) == 0)   // 0x0010FBAC
+            return i;
+    }
+    return -1;
+}
+
+// 0x005648EC
+int32_t EffectResource::setNumber(const EffectSystem& system, const char* name, int32_t i) {
+    const EffectResource* const resource = system.resources[std::size_t(i)];
+    return resource ? resource->setNumber(name) : -1;
+}
+
+bool EffectResource::isEndless(int32_t set) const {
+    const File file{data, size, data3ds};
+    const EffectSetRecord& record = sets[set];
+    for (int32_t i = 0; i < record.count; ++i) {
+        const EffectEmitter* const emitter = record.emitters ? record.emitters[i] : nullptr;
+        if (!emitter)
+            originalFaults(0x004A247C, "an emitter set with no emitter there: read through null");
+        if (file.u32(emitter->offset + 0x31C, 0x004A247C) == 0x7FFFFFFF || file.u32(emitter->offset + 0x2CC, 0x004A2484) == 0x7FFFFFFF)
+            return true;
+    }
+    return false;
+}
+
 // 0x003F7CC4
 void entryResource(EffectSystem* system, EffectHeap* heap, uint8_t* data, uint32_t size, int32_t id,
                    const EffectResource::Option* option) {

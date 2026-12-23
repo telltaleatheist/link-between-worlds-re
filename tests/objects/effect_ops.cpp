@@ -519,6 +519,8 @@ void writeHolder(BlockImage& image, const EffectHolder& h, bool setUp) {
 
 }  // namespace
 
+EffectSystem* effectSystem() { return gSystem; }
+
 bool effectOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<std::string>& calls,
               std::string& answer, std::string& blocks, std::vector<const sead::Heap*>& heaps) {
     std::stringstream in(text);

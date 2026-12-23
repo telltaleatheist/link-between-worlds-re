@@ -14,8 +14,8 @@ cleared, so every byte of an object is compared (what the original leaves unset 
   'lvmgr 0|1'            the object at 0x00709D28: none, or 0x004AB348 as far as 0x004AB3EC on the test's memory
   'lvroom k n'           the object at 0x00709DF8's +0x18 (the kind of room) and +0x6A
   'lvview none|bare|x*12'   the object at 0x00708998: none, without its +0x18, or with these floats at that one's +0x118
-  'lvfx none|bare|empty|lost|n [i]'   the object at 0x0070A500: none, without its +0x30, with that one's +0x20 null, with a list
-                         of 2 with no memory, or with one of n words, the word i set
+  'lvfx none|bare|empty|lost|n [i f]'   the object at 0x0070A500: none, without its +0x30, with that one's +0x20 null, with a list
+                         of 2 with no memory, or with one of n places, in the i-th a file of the bytes f
   'lvlink none|bare|x y z'  the object at 0x0070FB60: none, without its +0x1C, or with this there
   'lvgo none|0|1'        its +0x14: none, or one the test makes, whose 0x0053FD30 gives this answer
   'lvprof a m23 m34 r s*4'  the profile of the actor a: its bytes and floats, its first reaction's +0x34, and four shapes, each
@@ -94,11 +94,12 @@ COLLIDER_SIZE = 0x48
 MAY_LEAVE, TAKE_OUT = 0x0053FD30, 0x004A8304
 MAKE_UNITS, HALF_SIZE, MAKE_TABLE = 0x004A0038, 0x0054DE54, 0x001E5A50
 ADD_FLAGS, REACTION, FIND_ENTRANCE, ASK_EVERYWHERE, ASK_ROOM = 0x004AD590, 0x0054DE00, 0x00581F54, 0x004A9ADC, 0x004A99FC
+FX_FILE = AT + 0x1C00   # a made-up file of sounds' links
 TOLD = AT + 0x1900   # a list for an actor's listener
 MAKE_SOUND, SOUND_SIZE = 0x00109994, 0x50
 # Where what an actor does goes on into a part that is not ported: a profile's file, effects, an effects' file, models, the
 # delegate at +0x3BC, the shapes' boxes, Link sent to an entrance
-NOT_PORTED = (0x00324AC4, 0x003529A0, 0x00352A48, 0x0058187C, 0x001501D0, 0x004D0194, 0x004D0268, 0x0014D9D8, 0x0043244C, 0x00432374,
+NOT_PORTED = (0x00324AC4, 0x00544088, 0x00352A48, 0x002978FC, 0x001501D0, 0x004D0194, 0x004D0268, 0x0014D9D8, 0x0043244C, 0x00432374,
               0x00432F48, 0x00433694, 0x00433020, 0x00291CF0)
 NEW = stage_read.NEW
 BX_LR = 0xE12FFF1E
@@ -347,7 +348,8 @@ class LifeOps:
             put(FX_POOL + 0x20, 0 if w[0] == 'empty' else FX_LIST)
             write(FX_LIST, words(0, 2, 0, 0) if w[0] == 'lost' else words(0, x(0) if w[0][0] in '0123456789' else 0, FX_WORDS, 0))
             if len(w) > 1:
-                put(FX_WORDS + 4 * x(1), FX_WORDS)
+                write(FX_FILE, bytes.fromhex(w[2]))
+                put(FX_WORDS + 4 * x(1), FX_FILE)
             return nothing
         if kind == 'lvlink':
             put(LINK_PTR, 0 if w[0] == 'none' else LINK)

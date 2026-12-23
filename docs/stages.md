@@ -385,7 +385,7 @@ game remembers of that floor's places is cleared (`0x004ACBA0`, L10's). **That c
 | a view that follows Link, `FollowView` (`0x00351964`) | 0x2D0 | two angles, how far away and how wide (+0x98), how far ahead of Link it looks (+0x44), what holds it in the room (+0x198, +0x290) |
 | a view of one place, `PlacedView` (`0x002E1A5C`, not ported) | | a target (+0x20), a field of view (+0x2C), an angle down and one round, a distance (+0x38), how the 3D picture is made (+0x3C) and an offset that turns with it (+0x48) |
 
-**A stage's numbers** are a row of 0x28 bytes in the object at `0x00708A50`, whose maker (`0x00328114`) is not ported: how far down it looks (degrees), how far away it is, how wide it sees (degrees), and bytes. There are three more rows for while Link is flat on a wall: `now`'s own +0x26 not 0 takes the one at +0x538; without it a place of the kind 0, 1 or 0x20 (`0x004ED868`) takes the one at +0x588 and any other the one at +0x560.
+**A stage's numbers** are a row of 0x28 bytes in the object at `0x00708A50`, whose maker is `0x00328114` (docs/world-frame.md, "What is ported"): how far down it looks (degrees), how far away it is, how wide it sees (degrees), and bytes. There are three more rows for while Link is flat on a wall: `now`'s own +0x26 not 0 takes the one at +0x538; without it a place of the kind 0, 1 or 0x20 (`0x004ED868`) takes the one at +0x588 and any other the one at +0x560.
 
 **Put for a stage** (`0x004ED2F4`): Link tells where he is, which way he goes and his room's least height (`0x0052E94C`). Every view is left and a new one made (`0x001E81A8`), which stands so (`0x0034F5B8`):
 
@@ -498,7 +498,7 @@ and its shapes 0 and 1 are boxes of the entry's own scale.
 **So nothing far from the camera moves**, but for the kinds whose profile says so.
 
 **To port a kind**: a class of its own in `src/game/actor/`, its maker (`static Actor* make(const Placement&)`, with `k3dsSize`) set in the profile table's constructor (`actor_profile.cpp`), a slot for each function its vtable has in place of the shared one, and its maker in `PORTED_MAKERS` of
-`tests/objects/life_run.py`, so that the tests let it run. What it asks of a part that is not here stops by that function's address: models (`0x001501D0`, `0x004CEAF0`), effects (`0x003529A0`).
+`tests/objects/life_run.py`, so that the tests let it run. What it asks of a part that is not here stops by that function's address: models (`0x001501D0`, `0x004CEAF0`), effects (`0x00544088`) and, for a kind that `Sound/Slink.bin` names, what follows its sounds (`0x002978FC`).
 
 **The clips.** `ActorClip` (`0x001515F8`, vtable `0x006C7E28`) is an actor that is only a shape Link walks into: each frame it asks the collision's lists 8 and 14 whether anything touches it, and if so calls its slot +0x4C. `AreaChangeClip` (360) is one: a way on to another area. With an empty save, those made as a stage is read are in 23 dungeon stages, three caves, two houses and `AttractionDark2`. It compares two
 ways, from Link to its middle and from its middle on to the entrance each of its links names, and **sends Link there only when the two are no more than a right angle apart** (`0x002611BC`; the sending, `0x00291CF0`, is not ported): once he is past its middle, the entrance behind him is no longer

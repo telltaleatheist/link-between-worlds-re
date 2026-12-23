@@ -18,6 +18,7 @@
 #include "game/sound/sound_effects.h"
 #include "game/sound/sound_parts.h"
 #include "game/sound/sound_system.h"
+#include "renew.h"
 
 namespace objtest {
 namespace root_step_ops {
@@ -151,7 +152,8 @@ bool op(const std::string& op, const std::vector<std::string>& words, X&& x, sea
     if (op == "rkrace") {
         static albw::Object0070D858 race;
         static RaceEnd ends[9];
-        race = albw::Object0070D858();
+        renew(race);
+        race.m2DC = 0;
         race.m70 = uint8_t(x(0));
         race.m2C0 = int64_t(uint64_t(x(2)) << 32 | x(1));
         race.m2C8 = x(3);

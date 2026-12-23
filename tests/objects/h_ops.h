@@ -67,18 +67,18 @@ inline void nameList(BlockImage& img, const albw::NameList* l) {
     }
 }
 
-inline void wordSet(BlockImage& img, const albw::WordSet* s) {
+inline void linkFiles(BlockImage& img, const albw::LinkFiles* s) {
     if (!s)
         return;
     W w = img.block(s);
     w.u32(0, s->vtable);
     w.u32(4, uint32_t(s->count));
-    w.u32(8, p3(s->words));
+    w.u32(8, p3(s->files));
     w.u32(0xC, p3(s->owner));
-    if (s->words) {
-        W b = img.block(s->words);
+    if (s->files) {
+        W b = img.block(s->files);
         for (int32_t i = 0; i < s->count; ++i)
-            b.u32(4 * uint32_t(i), 0);
+            b.u32(4 * uint32_t(i), s->files[i] ? p3(s->files[i]->data) : 0);
     }
 }
 
@@ -103,8 +103,8 @@ inline void pool40(BlockImage& img, const albw::Pool40* p) {
     w.u32(0, 0x006F7E40);
     w.u32(4, me + 4);
     w.u32(8, me + 4);
-    w.u32(0xC, uint32_t(p->listCount));
-    w.u32(0x10, p->m10);
+    w.u32(0xC, uint32_t(p->users.count));
+    w.u32(0x10, uint32_t(p->m10));
     w.u32(0x14, cookieArray(img, p->entries, uint32_t(p->count), [](W e, const albw::PoolEntry40& x) {
         e.u32(0, x.m00);
         e.u32(4, x.m04);
@@ -123,11 +123,11 @@ inline void pool40(BlockImage& img, const albw::Pool40* p) {
     w.u32(0x20, p3(p->system));
     w.u32(0x24, p->counters ? p3(p->counters) : 0);
     w.u32(0x28, p3(p->groups));
-    w.u32(0x2C, p3(p->bits));
+    w.u32(0x2C, p3(p->files));
     w.u32(0x30, p->m30);
     w.u32(0x38, p3(p->m38));
     w.u8(0x3C, p->m3C);
-    wordSet(img, p->bits);
+    linkFiles(img, p->files);
 }
 
 inline void pool48(BlockImage& img, const albw::Pool48* p) {
@@ -138,7 +138,7 @@ inline void pool48(BlockImage& img, const albw::Pool48* p) {
     w.u32(0, 0x006F7FE4);
     w.u32(4, me + 4);
     w.u32(8, me + 4);
-    w.u32(0xC, uint32_t(p->listCount));
+    w.u32(0xC, uint32_t(p->list.count));
     w.u32(0x10, p->m10);
     w.u32(0x14, cookieArray(img, p->entries, uint32_t(p->count), [](W e, const albw::PoolEntry48& x) {
         e.u32(0, x.m00);
@@ -157,9 +157,9 @@ inline void pool48(BlockImage& img, const albw::Pool48* p) {
     }));
     w.u32(0x18, uint32_t(p->count));
     w.u32(0x1C, p->m1C);
-    w.u32(0x20, p3(p->bits));
+    w.u32(0x20, p3(p->files));
     w.u32(0x24, p->m24);
-    wordSet(img, p->bits);
+    linkFiles(img, p->files);
 }
 
 // The singleton at 0x0070A500 as its maker leaves it, and what its set-up made when `setUp` is set.

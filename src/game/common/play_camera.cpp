@@ -6,6 +6,7 @@
 #include <new>
 
 #include "crt/arm_arith.h"
+#include "game/common/byaml_iter.h"
 #include "game/common/fader_set.h"
 #include "game/common/game_tables.h"
 #include "game/common/not_ported.h"
@@ -103,7 +104,36 @@ constexpr uint32_t kShakeTurn = 0x27100000;   // the word at 0x00709A38, set at 
 
 CameraValues* CameraValues::sInstance = nullptr;
 
-CameraValues* CameraValues::createInstance(sead::Heap*) { notPorted(0x00328114); }
+sead::SingletonDisposer<CameraValues>* CameraValues::sSingletonDisposer_ = nullptr;
+void CameraValues::deleteSingleton_() { sInstance = nullptr; }
+
+const CameraRow CameraRow::kStandard = {82.5f, 89.0f, 90.0f, 30.0f, 30.0f, 15.5f, 25.0f, 0.45f, 20.0f, 1, 1, 0, 1};
+
+// 0x002E1BC4
+bool CameraRow::read(const ByamlIter& file, const char* key) {
+    ByamlIter list;
+    if (!file.tryGetIterByKey(&list, key))
+        return false;
+    float CameraRow::*const floats[9] = {&CameraRow::pitch, &CameraRow::m04, &CameraRow::m08, &CameraRow::m0C, &CameraRow::m10,
+                                         &CameraRow::m14, &CameraRow::distance, &CameraRow::m1C, &CameraRow::fov};
+    int32_t i = 0;
+    for (; i < 9; ++i)
+        if (!list.tryGetFloatByIndex(&(this->*floats[i]), i)) {
+            this->*floats[i] = kStandard.*floats[i];
+            break;
+        }
+    const auto next = [&] {
+        bool value = false;
+        if (list.tryGetBoolByIndex(&value, i))
+            ++i;
+        return value;
+    };
+    steady = next();
+    m25 = next();
+    m26 = next();
+    m27 = 0;
+    return true;
+}
 
 // --- the shakes ---
 

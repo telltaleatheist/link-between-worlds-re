@@ -33,10 +33,10 @@ WorldParts gWorldParts = {
     [](CollisionMgr&) { notPorted(0x004AB3EC); },
     [](sead::Heap*) { notPorted(0x005183CC); },
     [](Object00711010*) { notPorted(0x005182D0); },
-    [](sead::Heap* heap) { CameraValues::createInstance(heap); },
+    CameraValues::createInstance,
     [](sead::Heap*) { notPorted(0x0051AA64); },
     [](Object007142C8*) { notPorted(0x005191F4); },
-    [](sead::Heap*) { notPorted(0x00171E8C); },
+    Object0070D858::createInstance,
     [](TaskCourse&) { notPorted(0x0014B0D0); },
     [](TaskCourse&) { notPorted(0x0014B0C0); },
     [](TaskCourse&) { notPorted(0x0014B08C); },
@@ -296,6 +296,38 @@ void Object00706CC8::step() {
     }
 }
 
+// --- the camera's numbers and pitch ---
+
+// 0x00328114
+void CameraValues::createInstance(sead::Heap* heap) { create<CameraValues>(heap); }
+
+// 0x003281AC
+CameraValues::CameraValues(sead::Heap* disposerHeap, uint32_t address3ds)
+    : singletonDisposer(disposerHeap, address3ds),
+      now(CameraRow::kStandard),
+      flatOwn(CameraRow::kStandard),
+      flat(CameraRow::kStandard),
+      flatField(CameraRow::kStandard) {
+    sead::ResourceLoadArg arg;
+    arg.path = sead::SafeString("Byaml/CameraParamStage.byaml");
+    arg.archiveName = sead::SafeString("World");
+    arg.b36 = 0xF;
+    arg.b38 = 1;
+    const auto& loaded = there(ResourceRoot::sInstance->load(arg), 0x003282FC);   // 0x001E1EDC
+    const ByamlIter file(loaded.data, loaded.dataSize);
+    flat.read(file, "FlatAppl");
+    flatField.read(file, "FlatApplField");
+    flatOwn.read(file, "FlatReal");
+    const Object0070C8E0& map = there(Object0070C8E0::sInstance, 0x003283E4);
+    for (int32_t kind = 0; kind < 0x40; ++kind) {
+        const int32_t count = map.kinds[kind].m00;
+        if (count > 0)
+            rows[kind].allocBuffer(count);
+        for (int32_t i = 0; i < count; ++i)
+            there(rows[kind].emplaceBack(CameraRow::kStandard), 0x005611AC).read(file, there(map.row(kind, i), 0x0032849C).name.cstr());
+    }
+}
+
 // --- the camera's pitch ---
 
 Object0070ADB0* Object0070ADB0::sInstance;
@@ -342,6 +374,11 @@ void Object007142C8::leave() {
     if (there(EngineSingleton::sInstance, 0x0051C614).m25 == 0)
         Object70B898::dropArchive(Object70B898::sInstance, 8);
 }
+
+// 0x00171E8C
+void Object0070D858::createInstance(sead::Heap* heap) { create<Object0070D858>(heap); }
+
+void Object0070D858::deleteSingleton_() { sInstance = nullptr; }
 
 // 0x00320D34, 0x00320D48
 void Object0070D858::forgetSaved(Object0070D858* self) {

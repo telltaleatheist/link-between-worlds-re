@@ -846,6 +846,55 @@ to it is its own read.
 startup_effect_resource takes in made-up files (tests/objects/ptcl_file.py) and compares every block made, the file
 and the system's table byte for byte; JackAll itself is taken in by the start-up (startup_render_setup).
 
+## The links
+
+A thing in the game need not know which effects it has. It has a name (an actor's kind, or "CommonUser" for the effects that are
+nobody's own) and calls out what happens to it ("Death", "ReactFire"). Two files in the "World" archive say what is then seen and heard:
+`Elink/Jack.bin` for the effects and `Sound/Slink.bin` for the sounds. The code is `src/game/effect/effect_links.cpp`; "user",
+"call", "group" and the other names here are ours.
+
+**`Elink/Jack.bin`** starts with "eflk", the version (9), how many users it has, where its texts start, and for each user where its
+part is and where its name is. The player's has 592 users with 3,836 calls; 124 of them have none. A user's part:
+
+| what | bytes each | what it holds |
+|---|---|---|
+| a header | 0x1C | the version (9), how many calls, values, groups and slots, where its texts start (from the header), how many words each call has |
+| the calls | 0x68 | one effect each: the names of its ground, its option and its light, the emitter set (+0x20), the place it is put at (+0x28), its pause group (+0x2C) |
+| the calls' words | 4 | not read by what is ported |
+| the groups | 0x14 | a name that can be called out, and the first and last call that go by it |
+| the values | 0x3C | a value asked of the thing by its name |
+| the slots | 0xC | a name, and the first and last value it stands for |
+
+**`Sound/Slink.bin`** starts with "SLNK", its size, its version (0x32) and its count of users (336). Of it only the search for a user's
+name is ported.
+
+**Reading them** (`0x004C8C3C`) is the first thing a scene with a world in it does. The object at `0x0070A500` has room for 16 files of
+each kind, and each file goes into the first free place. Then "CommonUser" is made and its links are started. When the scene ends the
+files are let go (`0x004C90A4`).
+
+**A thing's links started** (`0x003525AC`), once:
+
+1. Its sounds' link, when it is asked for (`0x004A6848`, not ported).
+2. Its name is looked for in each effects' file (`0x005810A4`). When none has it, or it has no groups there, and there are no
+   sounds either, nothing is made.
+3. A link is made (`0x004A3968`). Links of one name in one heap share a user, so the file's part is worked out once.
+   It gets three lists if its user has groups and slots, and none if not: then nothing it calls out is played.
+4. The file's part is taken in (`0x004A21F8`): each name of a call becomes its number in the list it belongs to (-1 when it is not
+   there), and its set's name the first effect file that has a set of that name, with the set's number. A call is endless when one of the set's
+   emitters is, or when its own byte +0x3A says so, and a group when one of its calls is.
+5. The thing is asked where each named place is (`0x004A1D58`): "skl_root", "head". It answers with a matrix. A call with no name,
+   or one the thing doesn't know, uses the thing's own matrix and position. The values are asked for in the same way.
+6. The link joins those stepped each frame, and "onInitialize" is called out, then the state the thing is in and the clip it plays.
+
+The original writes what it works out over the file's own words, addresses too. Ours keeps it beside the file (`EffectCalls`); the
+test puts both side by side, word by word.
+
+**What the title's run gives:** "CommonUser" has 12 calls in one group but no slots, so its link has no lists. The sounds' file doesn't have it.
+
+**The test** (`effect_links`, `tests/differential/test_effect_links.py`, `tests/objects/links_read.py`) reads the player's two files, compares
+every block, and starts 32 users spread over the 592 with places answered. Made-up files (`tests/objects/link_file.py`) have what the player's
+don't: another kind or version, no users, counts of 0 and below, names no list has, and each thing missing.
+
 ## Departures
 
 All are FIX (A) in `docs/fixes.md`:
@@ -888,8 +937,13 @@ All are FIX (A) in `docs/fixes.md`:
 - In the trails: commands past the end of their block, a place past the ring's 256 and a color past the two: the original goes on into what follows; ours stops. A
   particle's set given back, no renderer or no list in it, a ring's emitter with no last particle: the original faults; ours stops. A ribbon through one particle whose emitter
   counts more goes on in the original from what six registers held; ours from 0.
+- In the links, a file read past its end, or a group or slot that names a call or value its user doesn't have: the original reads what follows;
+  ours stops. Something missing that the original reads through null stops ours too.
 
 ## Not ported here
+
+- What the links call: a sounds' link made (`0x004A6848`), a list of a link opened (`0x004A19EC`), an effect or a sound played by its name
+  (`0x0010F958`, `0x0010F9AC`), a clip's name (`0x005229E8`), a link stepped (`0x003524B0`, `0x00352034`) and ended (`0x00352A48`).
 
 - What sends a GPU block's records (0x0060226C and the GSP request queue under it) and the cache flush: there is no
   GSP on a PC, and the renderer is handed the bytes and the records instead (docs/fixes.md).

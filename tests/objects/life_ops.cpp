@@ -154,9 +154,11 @@ struct Effects {
     alignas(albw::Object70A500) unsigned char object[sizeof(albw::Object70A500)] = {};
     alignas(std::remove_pointer_t<decltype(albw::Object70A500::pool48)>) unsigned char
         pool[sizeof(*std::declval<albw::Object70A500>().pool48)] = {};
-    uint32_t words[16] = {};
-    alignas(albw::WordSet) unsigned char list[sizeof(albw::WordSet)] = {};
+    alignas(albw::LinkFiles) unsigned char files[sizeof(albw::LinkFiles)] = {};
+    albw::LinkFile* places[16] = {};
 } gEffects;
+std::vector<uint8_t> gSoundFile;
+std::unique_ptr<albw::LinkFile> gSoundLinks;
 
 // A pointer to a profile, or into one, as its actor's number and one, and how far in.
 uint32_t profileWord(const albw::ActorProfile* p, uint32_t in = 0) {
@@ -280,7 +282,7 @@ void actor(BlockImage& img, const albw::Actor* a) {
     const Writer x = w.sub(0x324);
     sound_image::disposer(x, 0x006E34E8, e);
     member(img, x.sub(0x10), e.node, x.address());
-    w.u32(0x344, e.m20 == &gRecord ? 1 : a3(e.m20));   // the test's own word
+    w.u32(0x344, e.m20 == static_cast<const void*>(&gRecord) ? 1 : a3(e.m20));   // the test's own word
     w.u32(0x348, a3(e.m24));
     w.u32(0x34C, e.model ? 1 : 0);
     w.u32(0x350, a3(e.m2C));
@@ -288,7 +290,7 @@ void actor(BlockImage& img, const albw::Actor* a) {
     w.u16(0x358, e.m34);
     w.u16(0x35A, e.m36);
     w.u16(0x35C, e.m38);
-    const uint8_t on[4] = {e.m3A, e.m3B, e.m3C, e.m3D};
+    const uint8_t on[4] = {e.m3A, e.playsEffects, e.playsSounds, e.m3D};
     w.bytes(0x35E, on, 4);
     w.u32(0x364, a3(s->m364));
     for (uint32_t i = 0; i < 3; ++i) {
@@ -489,7 +491,7 @@ void poke(albw::Actor& a, uint32_t off, uint32_t v) {
     case 0x2D0: a.profile = nullptr; break;
     case 0x2D7: a.m2D7 = uint8_t(v); break;
     case 0x2E0: a.m2E0 = v; break;
-    case 0x344: s.effects.m20 = v ? &gRecord : nullptr; break;
+    case 0x344: s.effects.m20 = v ? reinterpret_cast<albw::EffectLink*>(&gRecord) : nullptr; break;
     case 0x34C: s.effects.model = v ? &gRecord : nullptr; break;
     case 0x391: s.m390[1] = uint8_t(v); break;
     case 0x395: s.m390[5] = uint8_t(v); break;
@@ -590,15 +592,20 @@ void setUpEffects(const std::vector<std::string>& w) {
     std::memset(&e, 0, sizeof e);
     auto* const object = reinterpret_cast<albw::Object70A500*>(e.object);
     auto* const pool = reinterpret_cast<decltype(object->pool48)>(e.pool);
-    auto* const list = reinterpret_cast<albw::WordSet*>(e.list);
+    auto* const list = reinterpret_cast<albw::LinkFiles*>(e.files);
     albw::Object70A500::sInstance = w[0] == "none" ? nullptr : object;
     object->pool48 = w[0] == "bare" ? nullptr : pool;
-    pool->bits = w[0] == "empty" ? nullptr : list;
+    pool->files = w[0] == "empty" ? nullptr : list;
     const bool lost = w[0] == "lost";
     list->count = lost ? 2 : std::isdigit(static_cast<unsigned char>(w[0][0])) ? int32_t(number(w[0])) : 0;
-    list->words = lost ? nullptr : e.words;
-    if (w.size() > 1)
-        e.words[number(w[1])] = 1;
+    list->files = lost ? nullptr : e.places;
+    if (w.size() > 1) {
+        gSoundFile.clear();
+        for (size_t i = 0; i + 1 < w[2].size(); i += 2)
+            gSoundFile.push_back(uint8_t(std::stoul(w[2].substr(i, 2), nullptr, 16)));
+        gSoundLinks = std::make_unique<albw::LinkFile>(gSoundFile.data(), uint32_t(gSoundFile.size()));
+        e.places[number(w[1])] = gSoundLinks.get();
+    }
 }
 
 }  // namespace

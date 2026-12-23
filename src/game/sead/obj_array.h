@@ -82,6 +82,20 @@ public:
         this->ptrNum += n;
     }
 
+    // An object made in the next free slot, or null when none is left, put at the end; null with the array full.
+    template <class... Args>
+    T* emplaceBack(const Args&... args) {
+        if (this->ptrNum >= this->ptrNumMax)
+            return nullptr;
+        T* made = nullptr;
+        if (FreeSlot* slot = freeHead) {
+            freeHead = slot->next;
+            made = new (static_cast<void*>(slot)) T(args...);
+        }
+        this->pushBack(made);
+        return made;
+    }
+
     // The object at `idx` taken out, its slot the free list's first (inlined in 0x00260E30).
     void eraseAt(int32_t idx) {
         T* const object = this->at(idx);

@@ -153,7 +153,7 @@ const albw::WorldStepParts kStepAnswers = {
     [](albw::sound::SoundSystem* sound) { stepAnswered(0x004EA15C, a3(sound)); },
     [](albw::StreetPassMgr* mgr) { stepAnswered(0x004C6DD0, mgr == &gShadowLinks ? kShadowLinks : 0); },
     [](albw::Object007142C8* ui) { stepAnswered(0x0051C3C8, ui == &gStepUi ? kUi : 0); },
-    [](albw::Object0070D858* race) { stepAnswered(0x001725D0, race == &gStepRace ? kRace : 0); },
+    [](albw::Object0070D858* race) { stepAnswered(0x001725D0, race ? race->singletonDisposer.objectAddress3ds : 0); },
     [](World* world) { stepAnswered(0x004EF7EC, a3(world)); },
 };
 
@@ -214,9 +214,15 @@ bool worldStepOp(const std::string& op, const std::vector<std::string>& w, std::
     Events* const events = Events::sInstance;
     auto shown = [&](bool whole) {
         BlockImage img;
-        if (whole)
+        if (whole) {   // but for the race of ours, which only its address is asked of
+            auto*& race = albw::Object0070D858::sInstance;
+            auto* const was = race;
+            if (race == &gStepRace)
+                race = nullptr;
             pieces(img, "");
-        else if (events)
+            race = was;
+        }
+        if (!whole && events)
             image(img, *events);
         eventImages(img);
         blocks = print(img);
@@ -238,7 +244,9 @@ bool worldStepOp(const std::string& op, const std::vector<std::string>& w, std::
         albw::Object0070FB60::sInstance = &gLink;
         albw::MsgMgr::sInstance->m64 = &gShown;
         albw::Object007142C8::sInstance = &gStepUi;
-        albw::Object0070D858::sInstance = &gStepRace;
+        gStepRace.singletonDisposer.objectAddress3ds = kRace;
+        if (!albw::Object0070D858::sInstance)   // the world's own, once it is made
+            albw::Object0070D858::sInstance = &gStepRace;
         if (x(0)) {
             albw::Object00706E20* const actors = gActors.clear();
             actors->slotCount = 0x10;

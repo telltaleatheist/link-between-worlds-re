@@ -14,6 +14,10 @@ of an object is compared (what the original leaves unset reads 0). Numbers are h
   'woengine n'           the engine's +0x25
   'wofactory'            0x006881E4 with that heap: the task made
   'wolisten [x]'         0x004CD7C8 with the world's listener, or (x) with no object to tell it
+  'worace k lo hi n b h s o e'   the race made said to be the kind k, +0x2C0 hi:lo, +0x2C8 n, +0x2B4 b; h what may hold it up: none,
+                         bare, 0, or 1 or 2 with one of its two bytes set; s, o and e what its step and its over answer, and whether
+                         its end is answered: - not (it stops)
+  'worstep [x]'          0x001725D0 on it, or (x) on none
   'womark l|c|n'         the listener said to be out, though it is in a list (l); said to be in (c); its list forgotten (n)
   'wowalk k n', 'wowalk none'   0x004EE86C
   'wosquares [0]'        the areas on the field's squares; with 0 first forgotten
@@ -35,11 +39,12 @@ import world_step
 
 MADE = {'world': (0x004EEFA0, 0x004EF258, 0x00709DF8, 0x200, 0), 'mgr': (0x004A90B8, 0x004A99AC, 0x00709D28, 0xBFA8, 0),
         'events': (0x004CD6EC, 0x004CD8BC, 0x0070B728, 0xCC, 0), 'map': (0x004AC7EC, 0x004ACDC0, 0x0070C8E0, 0x7AC0, 0),
-        'waits': (0x00260D10, 0x00260DFC, 0x00706CC8, 0x5B0, 0), 'pitch': (0x004CD000, 0x004CD40C, 0x0070ADB0, 0x24, 0x10)}
+        'waits': (0x00260D10, 0x00260DFC, 0x00706CC8, 0x5B0, 0), 'pitch': (0x004CD000, 0x004CD40C, 0x0070ADB0, 0x24, 0x10),
+        'camera': (0x00328114, 0x00328178, 0x00708A50, 0x5B0, 0), 'race': (0x00171E8C, 0x0017234C, 0x0070D858, 0x2F8, 0)}
 OPS = ('womake', 'wostart', 'wowhole', 'woleave', 'wodel', 'wodrop', 'wogone', 'woengine', 'wofactory', 'wolisten', 'womark', 'wowalk', 'wosquares', 'wowait', 'wopitch',
-       'wotarget', 'woarch', 'wodroparch', 'woicon', 'wowords', 'woword') + world_step.OPS   # world_step.py
+       'worace', 'worstep', 'wotarget', 'woarch', 'wodroparch', 'woicon', 'wowords', 'woword') + world_step.OPS   # world_step.py
 # What is not ported, in the order it is reached; the last two are answered whenever the first are
-STOPS = (0x00271494, 0x004C6668, 0x004AB3EC, 0x005183CC, 0x005182D0, 0x00328114, 0x0051AA64, 0x005191F4, 0x00171E8C,
+STOPS = (0x00271494, 0x004C6668, 0x004AB3EC, 0x005183CC, 0x005182D0, 0x0051AA64, 0x005191F4,
          0x0014B0D0, 0x0014B0C0, 0x00518488)
 DROP_LOADER, EXIT_COURSE = 0x004A99E0, 0x0014B08C
 AT = arm_original.HEAP + 0x3C0000   # apart from the other modules' areas
@@ -59,6 +64,11 @@ SQUARES, AREAS, AREAS_PTR, AREA = 0x00766C10, 0x0070C4C8, 0x0070C4B4, 0x18
 ACTORS_PTR = 0x00706E20
 BX_LR = 0xE12FFF1E
 KIND, ROW = 0x16C, 0x20
+STEP_RACE, HOLDS = 0x001725D0, AT + 0x3C00
+# Each race's step, over and end (world_objects.cpp's tables)
+RACES = ((0x00171E4C, 0x00172218, 0x001720C0, 0x00171C14, 0x00172220, 0x00171E54),
+         (0x00171670, 0x00171D88, 0x00171B2C, 0x00172704, 0x00171D90, 0x0017173C),
+         (0x00171C1C, 0x001720D0, 0x00171F08, 0x001718C8, 0x001721F4, 0x00171D64))
 BUDGET = 400_000_000
 
 
@@ -70,15 +80,18 @@ class WorldOps:
     def __init__(self, orig):
         from unicorn import UC_HOOK_CODE
         self.orig, self.left, self.log, self.targets, self.scene = orig, None, [], {}, 0
-        self.given = LINKS, PLAY_UI, RACE
+        self.given = LINKS, PLAY_UI
+        self.answers = '-', '-', '-'   # what a race's own functions answer
         self.step = world_step.StepOps(self)
         for at in STOPS + (DROP_LOADER, EXIT_COURSE, CODE):
             orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, self._answer, None, at, at))
+        for at in set(sum(RACES, ())):
+            orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, self._race, None, at, at))
         orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, self._clear_heaps, None, MAKE_TASK_HEAPS, MAKE_TASK_HEAPS))
 
-    def answer(self, links, play_ui, race):
+    def answer(self, links, play_ui):
         """From now on every one of STOPS is answered, for a scene that makes the world itself, with these for what is made."""
-        self.given, self.left, self.log = (links, play_ui, race), 1 << 30, []
+        self.given, self.left, self.log = (links, play_ui), 1 << 30, []
 
     def _clear_heaps(self, uc, pc, size, user):
         """A new task's heaps past the root heaps' count: the stack's leftovers (docs/fixes.md), cleared, as ours are 0."""
@@ -93,7 +106,7 @@ class WorldOps:
         if pc in STOPS:
             self.left -= 1
         line = '%x' % (pc if pc != CODE else 0)
-        if pc in (0x004C6668, 0x005182D0, 0x005191F4, 0x00518488, 0x005183CC, 0x00328114, 0x0051AA64, 0x00171E8C):
+        if pc in (0x004C6668, 0x005182D0, 0x005191F4, 0x00518488, 0x005183CC, 0x0051AA64):
             line += ',%x' % o.reg(0)
         if pc in (0x005183CC, 0x005182D0):
             line += ',%x' % o.u32(SHADOWS)
@@ -103,8 +116,6 @@ class WorldOps:
             self._clear_free(o.u32(o.u32(MADE['world'][2]) + 4))   # what reading the actors' profiles left in it
         elif pc == 0x0051AA64:
             o.put(PLAY_UI_PTR, self.given[1])
-        elif pc == 0x00171E8C:
-            o.put(RACE_PTR, self.given[2])
         if pc == 0x004AB3EC:
             mgr = o.reg(0) - 0xBF50
             o.put(mgr + 0xBF48, 0x104)
@@ -114,6 +125,17 @@ class WorldOps:
             uc.reg_write(o.A.UC_ARM_REG_PC, pc + 4)
         else:
             uc.reg_write(o.A.UC_ARM_REG_PC, uc.reg_read(o.A.UC_ARM_REG_LR))
+
+    def _race(self, uc, pc, size, user):
+        """One of a race's own functions, none of which is ported."""
+        o = self.orig
+        which = next(i for i, l in enumerate(RACES) if pc in l)
+        if self.answers[which] == '-':
+            return o._not_ported(uc, pc, size, user)
+        self.log.append('%x' % pc + (',%x' % o.reg(1) if which == 2 else ''))
+        if which < 2:
+            uc.reg_write(o.A.UC_ARM_REG_R0, int(self.answers[which], 16))
+        uc.reg_write(o.A.UC_ARM_REG_PC, uc.reg_read(o.A.UC_ARM_REG_LR))
 
     def _clear_free(self, heap):
         o = self.orig
@@ -146,6 +168,11 @@ class WorldOps:
             if name == 'mgr':   # its loader, which is not ported, has written its own address
                 data = data[:0xBF50] + bytes(0x58)
             pieces.append((at, data))
+            if name == 'camera':
+                for i in range(0x40):   # each kind's rows, then their pointers
+                    block, most = u(at + 0x38 + 0x14 * i + 0x10), u(at + 0x38 + 0x14 * i + 4)
+                    if block:
+                        pieces.append((block, bytes(read(block, 0x2C * most))))
             if name == 'map':
                 for i in range(0x40):
                     rows, count = u(at + 0x44 + KIND * i + 0xEC), u(at + 0x44 + KIND * i + 0xE8)
@@ -186,7 +213,7 @@ class WorldOps:
         for name in MADE:
             put(MADE[name][2], 0)
             put(MADE[name][2] + 4, 0)
-        for at in (ACTORS_PTR, CAMERA_PTR, 0x00708974, LINKS_PTR, PLAY_UI_PTR, RACE_PTR):
+        for at in (ACTORS_PTR, CAMERA_PTR, 0x00708974, LINKS_PTR, PLAY_UI_PTR):
             put(at, 0)
         o.o.write(VTABLE, o.o.read(u(scene), 0x6C) + words(CODE))
         o.o.write(CODE, words(BX_LR))
@@ -221,6 +248,20 @@ class WorldOps:
                 in_heap(make, 0 if len(w) > 1 else o.course.heap)
             self.left = None
             return self._shown(self._pointers((w[0],)), self._pieces((w[0],)))
+        if kind == 'worace':
+            r = u(RACE_PTR)
+            write(r + 0x70, bytes([x(0)]))
+            write(r + 0x2C0, words(x(1), x(2), x(3)))
+            put(r + 0x2B4, x(4))
+            put(PLAY_UI_PTR, 0 if w[5] == 'none' else PLAY_UI)
+            put(PLAY_UI + 0x110, 0 if w[5] == 'bare' else HOLDS)
+            write(HOLDS + 0xD, bytes([w[5] == '1', w[5] == '2']))
+            self.answers = tuple(w[6:9])
+            o.until.update(a for l, v in zip(RACES, self.answers) if v != '-' for a in l)
+            return nothing
+        if kind == 'worstep':
+            o.call(STEP_RACE, [0 if w else u(RACE_PTR)])
+            return self._shown(pieces=self._pieces(('race',)))
         if kind == 'wostart':
             return self._start(x(0))
         if kind == 'wowhole':

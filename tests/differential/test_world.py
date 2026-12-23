@@ -32,7 +32,9 @@ FUNCTIONS = [(0x0014B148, 64), (0x001B9688, 212), (0x00260D10, 236), (0x00260DFC
              (0x004A99AC, 72), (0x004AC7EC, 104), (0x004ACDC0, 44), (0x004ACE20, 0x3D4), (0x004ADB44, 0x264), (0x004C90A4, 40),
              (0x004CD000, 148), (0x004CD40C, 72), (0x004CD45C, 112), (0x004CD4CC, 4), (0x004CD6EC, 220), (0x004CD7C8, 0x40),
              (0x004CD8BC, 0x94), (0x004EE484, 188), (0x004EE540, 108), (0x004EE6C8, 420), (0x004EE86C, 112), (0x004EEFA0, 100),
-             (0x004EF258, 0x80), (0x004EFCA0, 72), (0x004EFE54, 420), (0x00503970, 284), (0x0051C60C, 48), (0x006881E4, 56)]
+             (0x004EF258, 0x80), (0x004EFCA0, 72), (0x004EFE54, 420), (0x00503970, 284), (0x0051C60C, 48), (0x006881E4, 56),
+             (0x00171E8C, 0x5C), (0x0017234C, 0x2C), (0x001725D0, 0x10C), (0x00172828, 0x33C), (0x0058DCB8, 0x2C), (0x002E1BC4, 0xDC), (0x00328114, 0x5C),
+             (0x00328178, 0x2C), (0x003281AC, 0x410)]
 DATA = [(at, 'run') for at in (*range(0x004AD184, 0x004AD198, 4), 0x004AD1A4, 0x004AD1A8, 0x004AD1B0, 0x004AD1B4)]   # names
 BELOW = 'the place is below the count: the loop\'s own condition'
 OWN_FIELD = 'the address of a field of the object, or of its block plus 0x10, against 0'
@@ -45,6 +47,7 @@ NODE = 'the node is one just read through'
 ENDS = 'a name\'s end is looked for no further than 0x40000'
 KIND_20 = 'kind 0x20 is turned away by the first check (0x004EE87C)'
 COUNTED = 'the ring\'s count is above the place, which is 0 or more'
+FULL = 'a kind\'s rows are walked only when it has some, and with room for them one is free while they are not full'
 DEAD = ([(a, 'failed') for a in (0x001B96B8, 0x001B96BC, 0x00260E58, 0x00260E60, 0x00260E88, 0x00260E94, 0x00260F3C, 0x00260F44,
                                  0x00260F64, 0x00260F6C)] +
         [(a, 'held') for a in (0x00260E5C, 0x00260E8C, 0x00260F40, 0x00260F68, 0x005039C4, 0x005039C8)] +   # BELOW
@@ -58,6 +61,7 @@ DEAD = ([(a, 'failed') for a in (0x001B96B8, 0x001B96BC, 0x00260E58, 0x00260E60,
          (0x004AD16C, 'failed'), (0x004AD170, 'held'),                                 # NODE
          (0x004AD064, 'failed'),                                                       # ENDS
          (0x004EE894, 'failed'), (0x004EE898, 'run'),                                  # KIND_20
+         (0x00328484, 'held'), (0x003284CC, 'failed'), (0x003284D0, 'failed'), (0x003284D4, 'held'), (0x0032850C, 'held'),   # FULL
          (0x005039F8, 'held'), (0x00503A00, 'failed'), (0x00503A04, 'held')])          # COUNTED
 
 
@@ -78,7 +82,7 @@ def cases():
     case(whole + ['woengine 3', 'wostart %x' % ALL, 'woleave 1', 'wodel'])
     case(whole + ['woengine 2', 'jsave 1', 'wostart %x' % ALL, 'wodel'])   # the events are not listened to, the save is not taken
     # Each of what is not ported, stopped at
-    makers = list(world_read.STOPS[:11])
+    makers = list(world_read.STOPS[:9])
     for n, at in enumerate(makers):
         case(whole + ['wostart %x' % n], 'notported@%x' % at)
     # Something it needs is not there
@@ -96,9 +100,10 @@ def cases():
 
     # Each object alone: made twice; let go while it is the one that counts, or not; no room for it
     for x in world_read.MADE:
+        first = ['jheap 20000'] + (['womake map'] if x == 'camera' else [])
         for heap in ('', ' c'):
-            case(['jheap 20000', 'womake %s%s' % (x, heap), 'wodrop ' + x])
-        case(['jheap 20000', 'womake ' + x, 'wodrop %s o' % x])
+            case(first + ['womake %s%s' % (x, heap), 'wodrop ' + x])
+        case(first + ['womake ' + x, 'wodrop %s o' % x])
         case(['jheap b0', 'womake ' + x], 'fault@10da88' if x == 'pitch' else None)
     case([ONE, 'wogone input', 'womake events'])
 
@@ -120,6 +125,40 @@ def cases():
     case(['wosquares 0', ONE, 'womake map', 'wosquares', 'womake map', 'wosquares'])
     case([ONE, 'wofactory'])
     case(['jheap b0', 'wofactory'])
+
+    # The stages' cameras: the player's file above; none, and made up; no map, and no room for a kind's
+    camera = lambda file: 'jfile World/Byaml/CameraParamStage.byaml ' + (byaml_file.build(file).hex() if file is not None else 'none')
+    case([ONE, 'womake camera'], 'fault@3283e4')
+    case([camera(None), ONE, 'womake map', 'womake camera'], 'fault@3282fc', start=['run'])
+    nine = [float(i) + 0.5 for i in range(9)]
+    keys = ['FlatAppl', 'FlatApplField', 'FlatReal', 'FieldLight_00']
+    for lists in ([nine + [True, False, True], nine + [False, True, True], nine + [True, True], nine + [False] * 3],
+                  [nine[:4], nine[:4] + [True, False, True], [], nine[:8] + [True]],
+                  [nine + [1, True, False], nine + ['a', 2.0, True], [3, 4.0], nine[:2] + ['a'] + nine[3:] + [True] * 3],
+                  [nine + [True, 0, True, True], nine[:3] + [False, 1, False, True], [True, False, True, False], [None] * 12]):
+        case([camera(dict(zip(keys, lists))), ONE, 'womake map', 'womake camera'], start=['run'])
+    case([camera({'FlatAppl': 5, 'FlatReal': {'a': nine}}), ONE, 'womake map', 'womake camera'], start=['run'])
+    case([camera([nine]), ONE, 'womake map', 'womake camera'], start=['run'])
+
+    case(['jheap d000', 'womake map', 'womake camera'], 'fault@5611ac', start=['run'])
+
+    # A race: held up, begun, each frame, its limit, and its end, for every kind
+    race = [ONE, 'womake race']
+    F = 'ffffffff'
+    step = lambda *a: ['worace ' + ' '.join(a), 'worstep']
+    case(race + ['worstep'])
+    case(race + ['worstep x'], 'fault@1725d8')
+    case(race + step('0', F, F, '0', '0', 'none', '1', '1', '1'), 'fault@58dcb8')
+    case(race + [o for b in ('0', '2', '4', '6', '80000001') for h in ('bare', '0', '1', '2') for o in step('1', F, F, '5', b, h, '1', '0', '1')])
+    case(race + [o for k in range(11) for a in ('0', '1', '2') for b in ('0', '1') for o in step('%x' % k, '10', '0', 'e', '4', '0', a, b, '1') + ['worstep']])
+    limits = (('0', '0'), ('1', '0'), ('10', '0'), (F, '0'), (F, F), ('fffffffe', F), ('0', '1'), ('0', '80000000'), (F, '7fffffff'))
+    case(race + [o for k in ('0', '5', '6', '7', '8') for lo, hi in limits for n in ('0', 'f', '10', '80000000', 'fffffffe', F)
+                 for o in step(k, lo, hi, n, '4', '0', '1', '1', '1')])
+    for k in range(9):
+        case(race + step('%x' % k, '0', '0', '0', '4', '0', '-', '1', '1'), 'notported@%x' % world_read.RACES[0][min(k, 6) - (k > 1)])
+        case(race + step('%x' % k, '0', '0', '0', '4', '0', '1', '-', '1'), 'notported@%x' % world_read.RACES[1][min(k, 6) - (k > 1)])
+    for k in range(6):
+        case(race + step('%x' % k, '0', '0', '0', '4', '0', '1', '1', '-'), 'notported@%x' % world_read.RACES[2][k - (k > 1)])
 
     # What waits, and what ends
     waits = [ONE, 'womake waits']

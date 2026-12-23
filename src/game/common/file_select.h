@@ -229,8 +229,8 @@ public:
 // The functions this scene calls that have no port. Each is called through a pointer that stops the program at the
 // function's address; the tests put their own answers in their place, so that the code after each call runs.
 struct FileSelectParts {
-    // The world's, for any scene with it in: the counters' object cleared, and the world's frame.
-    void (*clearObject70A500)(Object70A500* object);                                              // 0x004C8C3C
+    // The world's, for any scene with it in: the links to its effects and sounds read, and the world's frame.
+    void (*readLinks)(Object70A500* object);                                                      // 0x004C8C3C
     void (*stepWorld)(Object00709DF8* world);                                                     // 0x004EFB10
     bool (*roomReached)(Object00709DF8* world, const Room& room, int32_t twelve, int32_t zero);   // 0x004EF418
     // The 3D logo's: made in its block, sent on (`now`: straight to its last picture), its machine's change of state.
