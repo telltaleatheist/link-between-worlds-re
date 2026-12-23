@@ -56,9 +56,12 @@ inline std::string name(const DrawItem* p) {
         if (p == &gThings[i])
             return "i" + hx(i);
     for (const ModelInstance* inst : {gInstance, gOther})
-        for (int32_t k = 0; inst && k < inst->meshes.ptrNum; ++k)
-            if (inst->meshes.ptrs[k] == p)
-                return (inst == gInstance ? "m" : "o") + hx(uint32_t(k));
+        for (const uint32_t first : {0u, 0x80u}) {
+            const sead::PtrArrayImpl* const list = !inst ? nullptr : first ? &inst->meshes68 : &inst->meshes;
+            for (int32_t k = 0; list && k < list->ptrNum; ++k)
+                if (list->ptrs[k] == p)
+                    return (inst == gInstance ? "m" : "o") + hx(first + uint32_t(k));
+        }
     return "?";
 }
 
@@ -94,6 +97,8 @@ struct Attached : MeshAttachment, sead::IDelegate1<MeshDrawing&> {
     }
 };
 inline Attached gAttached[8];
+inline FilterTask gFilter{0};
+inline MeshTexture gTextures[4] = {MeshTexture{0}, MeshTexture{0}, MeshTexture{0}, MeshTexture{0}};
 
 // The word at `at` of the file made 0, as if nothing had been relocated there.
 inline void clearWord(const H3dResource& file, BchRef at) {
@@ -121,14 +126,15 @@ inline bool op(const std::string& line, std::vector<std::string>& calls, std::st
     std::string kind;
     in >> kind;
     static const char* const kOps[] = {"mdthings", "mditem", "mdfill", "mdwalk", "mdlast", "mdother", "mdruns", "mdnolist", "mddraw", "mdshape",
-                                       "mdview", "mdkeep", "mdstate", "mdblock", "mdplace", "mdlinks", "mdgeometry", "mdgone", "mdtables", "mdrow", "mdgive", "mdmark", "mdtable", "mdmarks", "mdsame"};
+                                       "mdview", "mdkeep", "mdstate", "mdblock", "mdplace", "mdlinks", "mdgeometry", "mdgone", "mdtables", "mdrow", "mdgive", "mdmark", "mdtable", "mdmarks", "mdsame", "mdtested",
+                                       "mdsurface", "mdlists", "mdtexture", "mdcall", "mdfilter"};
     if (std::none_of(std::begin(kOps), std::end(kOps), [&](const char* k) { return kind == k; }))
         return false;
     std::vector<std::string> words;
     for (std::string w; in >> w;)
         words.push_back(w);
     const auto x = [&](size_t i) { return uint32_t(std::strtoul(words.at(i).c_str(), nullptr, 16)); };
-    const auto mesh = [&](const ModelInstance* inst, uint32_t k) { return static_cast<MeshDraw*>(inst->meshes.ptrs[k]); };
+    const auto mesh = [&](const ModelInstance* inst, uint32_t k) { return static_cast<MeshDraw*>(k < 0x80 ? inst->meshes.ptrs[k] : inst->meshes68.ptrs[k - 0x80]); };
     RenderSingleton* const rs = RenderSingleton::sInstance;
     gNotes = &calls;
     out = "-";
@@ -166,6 +172,9 @@ inline bool op(const std::string& line, std::vector<std::string>& calls, std::st
             made.erase(std::remove_if(made.begin(), made.end(), [&](const BchShaderSetUp& s) {
                 return s.record.section == shader.ref.section && s.record.offset == shader.ref.offset;
             }), made.end());
+        } else if (words[1] == "x") {
+            const BchTarget texture = bchTarget(*d.materialFile, past(d.material, 4 + 4 * x(2)), 0);
+            clearWord(*fileOf(texture), past(texture.ref, 8 * x(3)));
         } else if (words[1] == "p") {
             clearWord(*d.materialFile, past(bchTarget(*d.materialFile, d.material, 0).ref, 0xC8));
         } else if (words[1] == "t") {
@@ -246,6 +255,14 @@ inline bool op(const std::string& line, std::vector<std::string>& calls, std::st
         links.list.count = 0;
         links.m10 = uint8_t(x(1));
         for (size_t i = 2; i < words.size(); ++i) {
+            if (words[i] == "f") {
+                links.list.pushBack(&gFilter.attachment.node);
+                continue;
+            }
+            if (words[i][0] == 't') {
+                links.list.pushBack(&gTextures[std::strtoul(words[i].c_str() + 1, nullptr, 16)].node);
+                continue;
+            }
             Attached& a = gAttached[x(i)];
             a.k = x(i);
             a.leaves = words[i].back() == 'u';
@@ -276,6 +293,29 @@ inline bool op(const std::string& line, std::vector<std::string>& calls, std::st
         const_cast<H3dResource*>(p.file)->bindings.push_back(b);
     } else if (kind == "mdmarks") {
         gMarkFlags = x(0);
+    } else if (kind == "mdtested") {
+        static_cast<MeshDraw0*>(mesh(gInstance, x(0)))->mB1 = uint8_t(x(1));
+    } else if (kind == "mdsurface") {
+        rs->surface = x(0) ? gOther : nullptr;
+        if (x(0) == 2)
+            gOther->meshes.ptrNum = 0;
+    } else if (kind == "mdlists") {
+        uint32_t* const at = reinterpret_cast<uint32_t*>(lights().table);
+        rs->depthList = {x(0) ? at : nullptr, x(0)};
+        rs->maskList = {x(1) ? at + 0x80 / 4 : nullptr, x(1)};
+    } else if (kind == "mdtexture") {
+        const MeshDraw& d = *mesh(gInstance, x(1));
+        gTextures[x(0)].texture = {};
+        if (words[2] != "-") {
+            const BchTarget t = bchTarget(*d.materialFile, {d.material.section, d.material.offset + 4 + 4 * x(2)}, 0);
+            gTextures[x(0)].texture = {t.file, t.ref};
+        }
+        gTextures[x(0)].unit = x(3);
+    } else if (kind == "mdcall") {
+        gTextures[x(0)].call = {x(1) ? &gTextures[x(0)] : nullptr, x(1) & 1 ? nullptr : &MeshTexture::drawn};
+    } else if (kind == "mdfilter") {
+        for (uint32_t k = 0; k < 6; ++k)
+            gFilter.entries[k] = {x(1 + k), uint8_t(x(0) >> k & 1)};
     } else if (kind == "mdgone") {
         switch (x(0)) {
         case 0: albw::Object70BB18::sInstance = nullptr; break;

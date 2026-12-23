@@ -8460,10 +8460,10 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002C34A4	128	honest	src/work8/lead/matched_1020/002C34A4.cpp	unknown	no evidence				layout		
 002C3524	8	honest	src/work5/templater/gen/func_002C3524.cpp	unknown	no evidence				layout		002C352C
 002C352C	120	unmatched		unknown	no evidence						
-002C35A4	716	unmatched		unknown	no evidence						
-002C3870	272	unmatched		unknown	no evidence						
-002C3980	392	unmatched		unknown	no evidence						
-002C3B08	104	honest	src/work8/lead/matched_1020/002C3B08_replace_arity2.cpp	unknown	no evidence				layout		
+002C35A4	716	unmatched		unknown	no evidence	src/game/graphics/shadow.cpp Shadow::isSeen	startup_shadow				
+002C3870	272	unmatched		unknown	no evidence	src/game/graphics/shadow.cpp Shadow::draw	startup_shadow				
+002C3980	392	unmatched		unknown	no evidence	src/game/graphics/shadow.cpp Shadow::Shadow	startup_shadow				
+002C3B08	104	honest	src/work8/lead/matched_1020/002C3B08_replace_arity2.cpp	unknown	no evidence	src/game/graphics/shadow.cpp Shadow::~Shadow	startup_shadow		layout		
 002C3B70	556	unmatched		unknown	no evidence	src/game/graphics/model_instance.cpp albw::display::ModelInstance0::init	startup_model_instance				
 002C3D9C	8	honest	src/work4/agent5/b6/func_001E6948.cpp	unknown	no evidence	src/work4/agent5/b6/func_001E6948.cpp (upstream source, built natively)	upstream_unknown_7		free		
 002C3DA4	272	unmatched		unknown	no evidence	src/game/graphics/model_instance.cpp albw::display::ModelInstance0::setLayer	startup_model_instance				
@@ -10055,7 +10055,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0032FE78	108	honest	src/work8/sol2/session6/0032FE78.cpp	unknown	no evidence				layout		
 0032FEE4	304	unmatched		unknown	no evidence						
 00330014	4	honest	src/work8/audit_reloc/fix/src/00330014.cpp	unknown	no evidence				free		
-00330018	456	honest	src/work8/opus8/00330018.cpp	unknown	no evidence				layout		
+00330018	456	honest	src/work8/opus8/00330018.cpp	unknown	no evidence	src/game/graphics/mesh_pairs.cpp MeshTexture::drawn	startup_mesh_pairs		layout		
 003301E0	88	honest	src/work7/gpt30/variants/6888E0/v120.cpp	unknown	no evidence				layout		
 00330238	336	unmatched		unknown	no evidence						
 00330388	8	honest	src/work8/lead/matched_1020/00330388_replace_prov1.cpp	unknown	no evidence	src/game/input/pause_menu.cpp PauseMenuHolder::drawLeft	startup_scene_ui		layout		00330390
@@ -10065,8 +10065,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003306C0	464	unmatched		unknown	no evidence						
 00330890	40	honest	src/work7/gpt16/func_001BCC28.cpp	unknown	no evidence				layout		
 003308B8	40	honest	src/work7/gpt16/func_001BCC28.cpp	unknown	no evidence				layout		
-003308E0	608	unmatched		unknown	no evidence						
-00330B40	576	unmatched		unknown	no evidence						
+003308E0	608	unmatched		unknown	no evidence	src/game/graphics/mesh_pairs.cpp MeshDraw0Second::draw	startup_mesh_pairs				
+00330B40	576	unmatched		unknown	no evidence	src/game/graphics/mesh_pairs.cpp MeshDraw0First::draw	startup_mesh_pairs				
 00330D80	24	honest	src/work7/gpt18/func_00330D80.cpp	unknown	no evidence	src/game/graphics/model_cull.cpp albw::MeshDraw0First::updated	startup_model_cull,startup_calc_draw		layout		
 00330D98	472	unmatched		unknown	no evidence	src/game/graphics/model_instance.cpp albw::display::MeshDraw0First::MeshDraw0First, depthWritesOff	startup_model_instance				
 00330F70	276	unmatched		unknown	no evidence						
@@ -11286,7 +11286,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0038778C	24	honest	src/work5/lead/dtors/func_0038778C.cpp	unknown	no evidence				layout		
 003877A4	24	honest	src/work5/lead/dtors/func_003877A4.cpp	unknown	no evidence				layout		
 003877BC	224	unmatched		unknown	no evidence						
-0038789C	160	unmatched		unknown	no evidence						
+0038789C	160	unmatched		unknown	no evidence	src/game/graphics/asset_singleton.cpp FilterTask::drawn	startup_mesh_pairs				
 0038793C	20	honest	src/work8/lead/matched_1020/0038793C_replace_pragma1126.cpp	unknown	no evidence				free		
 00387950	88	honest	src/work7/gpt30/variants/6888E0/v120.cpp	unknown	no evidence				layout		
 003879A8	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_10		free		
@@ -18514,7 +18514,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00518454	52	honest	src/work7/gpt20/func_00518454.cpp	unknown	no evidence				layout		
 00518488	8	honest	src/work5/templater/gen/func_00518488.cpp	unknown	no evidence				layout		
 00518490	516	unmatched		unknown	no evidence						
-00518694	840	unmatched		unknown	no evidence						
+00518694	840	unmatched		unknown	no evidence	src/game/graphics/shadow.cpp ShadowDraw::draw	startup_shadow				
 005189DC	352	unmatched		unknown	no evidence	src/game/graphics/shadow_shapes.cpp ShadowDraw::ShadowDraw	startup_world_singletons				
 00518B3C	128	honest	src/work8/lead/matched_1020/00518B3C.cpp	unknown	no evidence				layout		
 00518BBC	16	honest	src/work8/audit_reloc/fix/src/00518BBC.cpp	unknown	no evidence				layout		
@@ -18714,7 +18714,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0051E5F8	180	unmatched		enemies	sandwich-wide: 32 unlabelled between 0051DA04 and 0051EC78						
 0051E6AC	36	honest	src/work7/gpt20/func_0051E6AC.cpp	enemies	sandwich-wide: 32 unlabelled between 0051DA04 and 0051EC78	src/game/graphics/light_calc.cpp and camera_calc.cpp, folded into the callers (the first stereo set's camera in use)	startup_calc_draw		layout		
 0051E6D0	112	unmatched		unknown	no evidence						
-0051E740	268	unmatched		enemies	sandwich-wide: 32 unlabelled between 0051DA04 and 0051EC78						
+0051E740	268	unmatched		enemies	sandwich-wide: 32 unlabelled between 0051DA04 and 0051EC78	src/game/graphics/shadow.cpp boxInView	startup_shadow				
 0051E84C	96	unmatched		enemies	sandwich-wide: 32 unlabelled between 0051DA04 and 0051EC78						
 0051E8AC	108	unmatched		enemies	sandwich-wide: 32 unlabelled between 0051DA04 and 0051EC78						
 0051E918	20	honest	src/work5/templater/gen/func_0051E918.cpp	enemies	sandwich-wide: 32 unlabelled between 0051DA04 and 0051EC78	src/game/graphics/holder_50450c.cpp albw::display::Holder50450C::calc, folded into the caller (the first stereo set's inverse projection)	startup_calc_draw		layout		
@@ -21433,7 +21433,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0058D498	260	honest	src/work7/ds7/chain3base.cpp	unknown	no evidence				layout		
 0058D59C	48	honest	src/work7/gpt29/func_0058D59C.cpp	unknown	no evidence				layout		
 0058D5CC	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence				layout		
-0058D680	64	honest	src/work8/sol1/0058D680.cpp	unknown	no evidence				layout		
+0058D680	64	honest	src/work8/sol1/0058D680.cpp	unknown	no evidence	src/game/graphics/shadow.cpp ShadowDraw::drawnIn	startup_shadow		layout		
 0058D6C0	16	honest	src/work7/gpt21/func_0058D6C0.cpp	unknown	no evidence				layout		
 0058D6D0	84	honest	src/work8/sol1/0058D6D0.cpp	unknown	no evidence				layout		
 0058D724	68	honest	src/work8/nm3/v_58d7.cpp	unknown	no evidence				layout		
@@ -25911,7 +25911,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0068B76C	88	honest	src/work7/gpt22/func_0068B76C.cpp	unknown	no evidence				layout		
 0068B7C4	88	honest	src/work7/gpt22/func_0068B7C4.cpp	unknown	no evidence				layout		
 0068B81C	88	honest	src/work7/gpt22/func_0068B81C.cpp	unknown	no evidence				layout		
-0068B874	88	honest	src/work7/gpt22/func_0068B874.cpp	unknown	no evidence				layout		
+0068B874	88	honest	src/work7/gpt22/func_0068B874.cpp	unknown	no evidence	src/game/sead/delegate.h sead::Delegate1::invoke	startup_mesh_pairs		layout		
 0068B8CC	88	honest	src/work7/gpt22/func_0068B8CC.cpp	unknown	no evidence				layout		
 0068B924	88	honest	src/work7/gpt22/func_0068B924.cpp	unknown	no evidence				layout		
 0068B97C	88	honest	src/work7/gpt22/func_0068B97C.cpp	unknown	no evidence				layout		

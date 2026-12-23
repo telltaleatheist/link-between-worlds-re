@@ -30,12 +30,20 @@ struct MeshDrawing {
     BchMaterialState* state;      // +0x04: the mesh's material's
 };
 
-// An attachment that calls a list of commands of its own (vtable 0x006E16C8).
-struct CommandsTask : sead::IDisposer {
-    using IDisposer::IDisposer;
-    void drawn(MeshDrawing& drawing);   // 0x00330018, its slot +0x08. Not ported, stops.
-    MeshAttachment attachment;          // +0x10 to +0x38
+// A texture that takes the place of a material's own on one of its units, attached to a mesh (0x44 bytes, vtable 0x006E16C8). The
+// four that make one have its constructor inline: they set the texture and the unit, and attach it (0x004CE68C).
+struct MeshTexture : sead::IDisposer, MeshAttachment {
+    explicit MeshTexture(uint32_t address3ds) : IDisposer(address3ds) { onDraw = &call; }
+    MeshTexture(const MeshTexture&) = delete;
+    MeshTexture& operator=(const MeshTexture&) = delete;
+    virtual void drawn(MeshDrawing& drawing);   // 0x00330018, its slot +0x08: the texture's list for the unit called
+    sead::Delegate1<MeshTexture, MeshDrawing&> call{this, &MeshTexture::drawn};   // +0x24
+    BchWordFrom texture;                                                         // +0x3C: the texture's record, or none
+    uint32_t unit = 0;                                                           // +0x40
 };
+
+// The state of a mesh's material (0x154 bytes): its instance's, by the number at the start of the mesh's record.
+BchMaterialState& materialState(const MeshDraw& mesh, uint32_t faultAt);
 
 // A material as its writers read it: the entry (0x2C bytes) in its file.
 struct MaterialPlace {
@@ -54,7 +62,8 @@ void giveMatrix(gpu::CommandCursor& cursor, const UniformSlot& slot, const float
 // its shader (with `shader`), its lights and its uniforms; then what is attached to the mesh.
 void giveMaterial(MeshDraw& mesh, gpu::CommandCursor& cursor, bool shader);
 // 0x00170378: the shader, when it isn't the one in use (+0x14 to +0x1A of `render`), and the view it reads.
-void giveShader(const MeshDraw& mesh, gpu::CommandCursor& cursor, RenderSingleton& render, const float* view);
+void giveShader(const MaterialPlace& material, const UniformRecord& uniforms, gpu::CommandCursor& cursor, RenderSingleton& render,
+                const float* view);
 // 0x0016B658: whether light `number`'s row was filled anew.
 bool lightChanged(const Object70BB18& lights, uint32_t number);
 // 0x00565130: the fog of the material's environment, whole or, when `last` is its number already, its switch alone. Its number.
@@ -114,7 +123,7 @@ bool makeTextureMatrices(BchMaterialState& state, const LightBuffers* lights);
 // +0x18), and stands between them what its kind of mesh needs.
 
 // 0x005681C0: a mesh with no bones, whole: its first group's triangles.
-void drawWhole(const MeshDraw& mesh, gpu::CommandCursor& cursor);
+void drawWhole(const H3dResource& h, BchRef mesh, gpu::CommandCursor& cursor);
 // 0x005683D0: a mesh with bones, whole: for each group its bones' matrices, then its triangles. A smooth group's are from the
 // pose the model was made in (each vertex follows several bones); a rigid one's, and the one of a group that is neither, are the
 // skeleton's own.

@@ -72,6 +72,7 @@
 #include "mesh_draw_ops.h"
 #include "mesh_lights_ops.h"
 #include "mesh_uniforms_ops.h"
+#include "shadow_ops.h"
 #include "prim_ops.h"
 #include "resload_ops.h"
 #include "byaml_ops.h"
@@ -2966,6 +2967,7 @@ int main() {
                        [](const albw::display::ScreenTarget& t) { return screens(t.setup, addr(&t) + 0x1C); }, answer)) {
         } else if (objtest::scene_steps_ops::op(text, *fw, gCalls,
                        [](const albw::display::ScreenTarget& t) { return screens(t.setup, addr(&t) + 0x1C); }, answer)) {
+        } else if (objtest::shadow_ops::op(text, answer)) {
         } else if (objtest::mesh_draw_ops::op(text, gCalls, answer)) {
         } else if (objtest::mesh_lights_ops::op(text, gCalls, answer)) {
         } else if (objtest::mesh_uniforms_ops::op(text, answer)) {

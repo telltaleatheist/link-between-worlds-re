@@ -2843,7 +2843,7 @@ Six kinds of thing draw themselves. Which of them the start needs was measured o
 | a model's mesh, type 1 | `0x00170328` | yes, from the array only |
 | type 0's pair | `0x00330B40`, `0x003308E0` | yes, from the array and the lists |
 | type 2's mesh | `0x00171510` | no |
-| an instance's shadow | `0x00518694` | yes, from calc 431 |
+| the shadows of a kind | `0x00518694` | yes, from calc 431 |
 | the two drawn by a shader alone | `0x002C1E4C`, `0x002C21E0` | no |
 | what is attached to a mesh, called through its delegate | `0x00330018` | yes, from calc 430 |
 | the picture's filter attached to a mesh | `0x0038789C` | no |
@@ -2852,7 +2852,8 @@ Of a mesh's own drawing three functions never ran there: a mesh with bones and a
 then (`0x00565B8C`) and `0x003CBAE4`. In all, 18,432 of the 21,572 bytes counted are needed for the title.
 
 `startup_meshes_walked` runs the two walks on made-up things to draw, `startup_mesh_shape` the shapes on the game's models and
-`startup_mesh_material` what they write of their materials.
+`startup_mesh_material` what they write of their materials. The pair's is in `startup_mesh_pairs` and the shadow's in `startup_shadow`
+(docs/bch.md, "A model that fades"; docs/render-task.md, "The shadows drawn").
 
 **The layers drawn** (ALBW-366). Each is drawn over the top screen, over its right eye and over the bottom: `0x001321B8`, `0x001326D8` and
 `0x00132784`, given 0, 1 or 2.

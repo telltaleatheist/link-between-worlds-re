@@ -1113,6 +1113,25 @@ Ours: camera_calc.cpp, light_calc.cpp, holder_50450c.cpp and filter_calc.cpp in 
 called above with no port are in one table, `gCalcParts` (calc_parts.h), each of which stops with its address.
 startup_calc_draw answers them on both sides, notes their arguments, and compares what the calc leaves after each call.
 
+### The shadows drawn (`0x00518694`)
+
+src/game/graphics/shadow.cpp. A shadow (0xA8 bytes, vtable `0x006DBB28`, made by `0x002C3980`) is a solid shape, one of the five of
+ShadowCmn.bch or another, placed over what casts it so that it goes through the ground. Each joins the list of its kind when it is made
+and leaves it when it goes (`0x002C3B08`).
+
+A kind has two draws, one with cone_f's material and one with cone_b's, in the layers 0x70 and 0x71. Each writes its material once (its
+shader, no fog, its lights), then every shadow of its kind that is seen, with that material and the shadow's own shape: where it stands
+(`0x002C3870`), then its model's first mesh. The materials are named for a front and a back. The plane that comes after them (layer 0x72)
+is what has the color; that the two mark in the stencil where it shows is a guess from the names and the order, not checked. After them
+nothing the render singleton remembers of the last mesh holds, so it is cleared.
+
+**Which are seen** (`0x002C35A4`). A shadow's box is put around it where it stands and looked for in the first of the render singleton's two
+views (`0x0051E740`: the view's own box, then each of its planes against the box's farthest corner). One that is seen isn't looked for
+again for the next 300 times it is asked, and both draws of its kind ask, for each eye: 150 pictures at the most. Its first wait is a
+random number below 300, so that shadows made together aren't all looked for in the same picture. One of a shape past the first five has no box and is always drawn.
+
+`startup_shadow` (tests/differential/test_shadow.py) compares it on the game's own shapes.
+
 ## The 3D slider
 
 The cameras of the game's frame read the 3DS's 3D slider from the kernel's second shared page: the byte at `0x1FF81084`

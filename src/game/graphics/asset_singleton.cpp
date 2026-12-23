@@ -10,6 +10,8 @@
 #include "game/common/world_objects.h"
 #include "game/graphics/bch_animation.h"
 #include "game/graphics/bch_model.h"
+#include "game/graphics/gpu_memory.h"
+#include "game/graphics/mesh_draw.h"
 #include "game/graphics/render_mgr.h"
 #include "game/sead/exp_heap.h"
 #include "game/sead/heap.h"
@@ -51,6 +53,23 @@ PostEffectFilter::PostEffectFilter(uint32_t address3ds_) : address3ds(address3ds
     void* block = sead::allocFromCurrentHeap(FilterTask::k3dsSize, sizeof(FilterTask));
     if (block)
         task = new (block) FilterTask(sead::Heap::address3ds(block));   // cleared by 0x00110490 first
+}
+
+// 0x0038789C
+void FilterTask::drawn(MeshDrawing& drawing) {
+    static const uint16_t kStages[6] = {0xC0, 0xC8, 0xD0, 0xD8, 0xF0, 0xF8};   // 0x0069C6CC: each color stage's first register
+    for (uint32_t color = 0; color < 6; ++color) {
+        if (!entries[color].flag)
+            continue;
+        for (uint32_t k = 0; k < 6; ++k) {
+            if ((drawing.state->m08 >> 4 * k & 0xF) != color)   // which of the six constant colors the stage takes
+                continue;
+            uint32_t* const out = gpu::commandSpace(drawing.cursor->at, 2, 0x00387908);
+            out[0] = entries[color].word;
+            out[1] = uint32_t(kStages[k] + 3) | 0x000F0000;
+            drawing.cursor->at += 8;
+        }
+    }
 }
 
 PostEffectHolder* PostEffectHolder::sInstance = nullptr;

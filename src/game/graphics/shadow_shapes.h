@@ -8,6 +8,7 @@
 #include <cstdint>
 
 #include "game/graphics/draw_item.h"
+#include "game/sead/disposer.h"
 #include "game/sead/obj_array.h"
 #include "game/sead/singleton.h"
 
@@ -16,11 +17,15 @@ class Heap;
 }
 
 namespace albw {
+
+struct H3dCullView;
+
 namespace display {
 
 class BchModel;
 class ModelInstance;
 class ShadowShapes;
+struct UniformRecord;
 
 // A shape's box (0x1C bytes; its constructor 0x001B8DC4 does nothing): its model's box (the model's +0xE0, the least
 // x, y and z, then the most), its center and its half extents.
@@ -37,7 +42,9 @@ public:
     static constexpr uint32_t k3dsSize = 0x98;
     // 0x005189DC
     ShadowDraw(ShadowShapes* owner, BchModel* shape, uint8_t first, uint8_t second);
-    bool draw(uint32_t kind, gpu::CommandCursor& cursor) override;   // 0x00518694. Not ported, stops.
+    // 0x00518694: the shape's first material, then each shadow of its kind that is seen, with its own shape.
+    bool draw(uint32_t kind, gpu::CommandCursor& cursor) override;
+    bool drawnIn(int32_t pass) const;   // 0x0058D680, slot +0x10: in the first six passes, while it is on and has shadows
 
     ShadowShapes* owner;   // +0x8C
     BchModel* shape;       // +0x90
@@ -45,6 +52,42 @@ public:
     uint8_t m95 = 0;       // +0x95
     uint8_t second;        // +0x96
 };
+
+// A shadow (0xA8 bytes, vtable 0x006DBB28): one of the shapes above placed in the scene, cast on what it goes through. It is in the
+// list of its kind from the start.
+class Shadow : public sead::IDisposer {
+public:
+    static constexpr uint32_t k3dsSize = 0xA8;
+    static constexpr uint32_t kWait = 300;
+    Shadow(uint32_t address3ds, uint8_t shape);   // 0x002C3980
+    ~Shadow() override;                           // 0x002C3B08: out of its list
+    // 0x002C35A4: whether it is to be drawn. A shadow seen is taken for seen for the next 300 times it is asked.
+    bool isSeen();
+    // 0x002C3870, slot +0x10: where it stands given to the shader, then its model's first mesh.
+    virtual void draw(gpu::CommandCursor& cursor, const UniformRecord& uniforms, const BchModel& model);
+
+    sead::TListNode<Shadow> node{this};    // +0x10
+    uint8_t shape;                         // +0x18: which of the shapes
+    float boxMin[3];                       // +0x1C: where it is in the scene
+    float boxMax[3];                       // +0x28
+    float matrix[12];                      // +0x34: made of the next three
+    float rotation[9];                     // +0x64
+    float position[3] = {0, 0, 0};         // +0x88
+    float scale[3] = {1, 1, 1};            // +0x94
+    uint8_t moved = 1;                     // +0xA0: its matrix is to be made again
+    uint8_t shown = 1;                     // +0xA1
+    int8_t kind = 0;                       // +0xA2: which of the two lists
+    uint8_t seen = 1;                      // +0xA3
+    uint16_t wait;                         // +0xA4: how many more times it is taken for seen; at first a random number below 300
+    uint8_t boxOld = 1;                    // +0xA6: its box is to be made again
+    uint8_t boxed;                         // +0xA7: it has a box, being one of the first five shapes; without one it is always seen
+
+private:
+    void place();
+};
+
+// 0x0051E740 on a view of the render singleton's: whether a box is at least partly in it.
+bool boxInView(const H3dCullView& view, const float low[3], const float high[3]);
 
 class ShadowShapes {
 public:

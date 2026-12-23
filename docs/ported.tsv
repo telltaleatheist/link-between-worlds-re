@@ -5749,3 +5749,15 @@ address	status	ported_where	reaching_tests	story	note
 003CBE84	full	src/game/graphics/mesh_uniforms.cpp rowCommands	startup_mesh_uniforms	ALBW-379	
 00565D80	full	src/game/graphics/mesh_uniforms.cpp giveLightColors	startup_mesh_uniforms	ALBW-379	
 00562A88	full	src/game/graphics/mesh_uniforms.cpp lightColorCommands	startup_mesh_uniforms	ALBW-379	
+00330B40	full	src/game/graphics/mesh_pairs.cpp MeshDraw0First::draw	startup_mesh_pairs	ALBW-380	
+003308E0	full	src/game/graphics/mesh_pairs.cpp MeshDraw0Second::draw	startup_mesh_pairs	ALBW-380	
+00330018	full	src/game/graphics/mesh_pairs.cpp MeshTexture::drawn	startup_mesh_pairs	ALBW-380	
+0038789C	full	src/game/graphics/asset_singleton.cpp FilterTask::drawn	startup_mesh_pairs	ALBW-380	
+00518694	full	src/game/graphics/shadow.cpp ShadowDraw::draw	startup_shadow	ALBW-380	
+0058D680	full	src/game/graphics/shadow.cpp ShadowDraw::drawnIn	startup_shadow	ALBW-380	
+002C35A4	full	src/game/graphics/shadow.cpp Shadow::isSeen	startup_shadow	ALBW-380	
+0051E740	full	src/game/graphics/shadow.cpp boxInView	startup_shadow	ALBW-380	
+002C3870	full	src/game/graphics/shadow.cpp Shadow::draw	startup_shadow	ALBW-380	runs on into 0x005681C0
+002C3980	full	src/game/graphics/shadow.cpp Shadow::Shadow	startup_shadow	ALBW-380	
+002C3B08	full	src/game/graphics/shadow.cpp Shadow::~Shadow	startup_shadow	ALBW-380	runs on into 0x004A1520
+0068B874	replacement	src/game/sead/delegate.h sead::Delegate1::invoke	startup_mesh_pairs	ALBW-380	a native object and pointer to member (decision #865); the 3DS's member pointer words are only in the test's writer

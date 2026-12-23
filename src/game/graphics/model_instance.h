@@ -146,7 +146,7 @@ protected:
 class MeshDraw0First : public MeshDraw0 {
 public:
     MeshDraw0First(ModelInstance* instance, const H3dResource& file, BchRef mesh);
-    bool draw(uint32_t kind, gpu::CommandCursor& cursor) override;   // 0x00330B40. Not ported, stops.
+    bool draw(uint32_t kind, gpu::CommandCursor& cursor) override;   // 0x00330B40
     bool drawnIn(int32_t pass) const override;   // 0x00550954: not with depth writes off, nor when the instance is faded out
     void updated() override;                     // 0x00330D80: the second's +0x9C the same
 };
@@ -156,7 +156,7 @@ public:
 class MeshDraw0Second : public MeshDraw0 {
 public:
     MeshDraw0Second(ModelInstance* instance, const H3dResource& file, BchRef mesh, MeshDraw0First* first);
-    bool draw(uint32_t kind, gpu::CommandCursor& cursor) override;   // 0x003308E0. Not ported, stops.
+    bool draw(uint32_t kind, gpu::CommandCursor& cursor) override;   // 0x003308E0
     bool drawnIn(int32_t pass) const override;   // 0x005507F0: with depth writes off or the instance partly faded
 };
 

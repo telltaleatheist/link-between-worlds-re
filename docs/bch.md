@@ -528,6 +528,29 @@ none was found with 1, 4 or 5 for any texture.
 
 `startup_mesh_uniforms` (tests/differential/test_mesh_uniforms.py) compares each part on ten of the game's models, SlitImage among them, and
 on made-up states, views and lights, with numbers that are none, endless, tiny and 0.
+**What is attached to a mesh** changes something of its material before the shape is drawn. Two kinds are known. A texture of its own
+(`0x00330018`; four places make one) takes the place of the material's on one of its three units. The picture's filter's
+(`0x0038789C`) replaces the constant colors the material's six color stages take: it has six colors of its own, each used or not, and
+the state's +0x08 says which of the six each stage names.
+
+**A model that fades** (type 0, src/game/graphics/mesh_pairs.cpp) has two things to draw for each mesh, so that its far side doesn't show
+through its near one while it is see-through:
+
+| | The first (`0x00330B40`, in the instance's layer) | The second (`0x003308E0`, in the layer after it) |
+|---|---|---|
+| solid | the mesh as any other | nothing |
+| partly faded | only how far away it is, in the depth buffer: nothing seen | the mesh, mixed with the picture by how solid it is, only where its depth is the very one the first wrote |
+| faded out | nothing | nothing |
+| a material that doesn't write depth | nothing | the mesh as any other, solid or not |
+
+The first needs no colors, so it takes the plainest material there is, the one of the hidden surface the render singleton keeps
+(+0x2BE4). With an alpha test on, the material's own texture says where the holes are, so its own is used, without its lights and with
+the writing of colors turned off by a list (+0x2BF0). The second starts its material over when the last mesh drawn was a first of
+the same material. It turns the alpha test off and calls the list that mixes and compares the depth (+0x2BE8). How solid it is goes in the mixing color's
+alpha, from 0 to 255, rounded down.
+
+`startup_mesh_pairs` (tests/differential/test_mesh_pairs.py) compares both, and both attached things, on BowA's, dgn_MiniCommon's and
+TitleLogo's meshes, at each solidity and after each kind of mesh.
 
 **Where it stands** (`0x00170558`). The shader keeps a matrix for the instance and, for a mesh with bones, up to 20 more. With the last mesh
 drawn one of the same instance, the first is there already. Otherwise it is given again: the instance's own (+0x104), or for one with

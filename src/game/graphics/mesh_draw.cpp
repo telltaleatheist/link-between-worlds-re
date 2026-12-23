@@ -138,14 +138,9 @@ bool MeshDraw::draw(uint32_t kind, gpu::CommandCursor& cursor) {
     return true;
 }
 
-bool MeshDraw0First::draw(uint32_t, gpu::CommandCursor&) { notPorted(0x00330B40); }
-bool MeshDraw0Second::draw(uint32_t, gpu::CommandCursor&) { notPorted(0x003308E0); }
 bool MeshDraw2::draw(uint32_t, gpu::CommandCursor&) { notPorted(0x00171510); }
-bool ShadowDraw::draw(uint32_t, gpu::CommandCursor&) { notPorted(0x00518694); }
 bool ShaderDraw1::draw(uint32_t, gpu::CommandCursor&) { notPorted(0x002C1E4C); }
 bool ShaderDraw2::draw(uint32_t, gpu::CommandCursor&) { notPorted(0x002C21E0); }
-void CommandsTask::drawn(MeshDrawing&) { notPorted(0x00330018); }
-void FilterTask::drawn(MeshDrawing&) { notPorted(0x0038789C); }
 
 // 0x00170558. Where the instance stands is given to the shader unless the mesh drawn before was one of the same instance.
 void MeshDraw::drawShape(gpu::CommandCursor& cursor) const {
@@ -169,19 +164,18 @@ void MeshDraw::drawShape(gpu::CommandCursor& cursor) const {
     } else if (culled) {
         drawSeen(*this, cursor, runsOf(*this, 0x001707D0));
     } else {
-        drawWhole(*this, cursor);
+        drawWhole(*meshFile, mesh, cursor);
     }
 }
 
 // 0x005681C0
-void drawWhole(const MeshDraw& mesh, gpu::CommandCursor& cursor) {
-    const H3dResource& h = *mesh.meshFile;
-    open(mesh, cursor, 0x005681C8);
-    if (le32(bchBytes(h, plus(mesh.mesh, 0x14), 4, 0x005681E0))) {
-        const BchTarget groups = bchTarget(h, plus(mesh.mesh, 0x10), 0x005681F8);
+void drawWhole(const H3dResource& h, BchRef mesh, gpu::CommandCursor& cursor) {
+    callListAt(h, plus(mesh, 0x08), cursor, 0x005681C8);
+    if (le32(bchBytes(h, plus(mesh, 0x14), 4, 0x005681E0))) {
+        const BchTarget groups = bchTarget(h, plus(mesh, 0x10), 0x005681F8);
         callListAt(*groups.file, plus(groups.ref, 0x2C), cursor, 0x005681F8);
     }
-    close(mesh, cursor, 0x0056820C);
+    callListAt(h, plus(mesh, 0x18), cursor, 0x0056820C);
 }
 
 // 0x005683D0. FIX (A): a group has room for 20 bones' numbers, and the original's stack for as many matrices; with more it

@@ -98,21 +98,22 @@ void giveMark(gpu::CommandCursor& cursor, uint32_t test, uint32_t keep, uint16_t
 
 uint32_t gMarkFlags = 0x00308000;
 
+BchMaterialState& materialState(const MeshDraw& mesh, uint32_t faultAt) {
+    return mesh.instance->states->states[le16(bchBytes(*mesh.meshFile, mesh.mesh, 2, faultAt))];
+}
+
 // 0x001708A0
 void giveMaterial(MeshDraw& mesh, gpu::CommandCursor& cursor, bool shader) {
     RenderSingleton* const render = RenderSingleton::sInstance;
     if (!render)
         originalFaults(0x001708D8, "no render singleton: its lights read through null");
-    const auto stateOf = [](const MeshDraw& m, uint32_t pc) {
-        return m.instance->states->states + le16(bchBytes(*m.meshFile, m.mesh, 2, pc));
-    };
     const MaterialPlace material{*mesh.materialFile, mesh.material};
-    BchMaterialState& state = *stateOf(mesh, 0x001708D4);
+    BchMaterialState& state = materialState(mesh, 0x001708D4);
     LightBuffers& lights = *render->lights;
     if (shader)
-        giveShader(mesh, cursor, *render, render->layerView);
+        giveShader(material, *mesh.uniformRecord, cursor, *render, render->layerView);
     const auto* const last = dynamic_cast<const MeshDraw*>(render->lastMesh);   // its slot +0x00
-    const BchMaterialState* const lastState = last ? stateOf(*last, 0x0017097C) : nullptr;
+    const BchMaterialState* const lastState = last ? &materialState(*last, 0x0017097C) : nullptr;
 
     const bool lit = state.flags & 1;
     const int32_t light = lit ? state.m20 : -1;
@@ -201,8 +202,9 @@ void giveMaterial(MeshDraw& mesh, gpu::CommandCursor& cursor, bool shader) {
 }
 
 // 0x00170378
-void giveShader(const MeshDraw& mesh, gpu::CommandCursor& cursor, RenderSingleton& render, const float* view) {
-    const Parameters p({*mesh.materialFile, mesh.material}, 0x00170394);
+void giveShader(const MaterialPlace& material, const UniformRecord& uniforms, gpu::CommandCursor& cursor, RenderSingleton& render,
+                const float* view) {
+    const Parameters p(material, 0x00170394);
     const BchTarget record = bchTarget(p.file, plus(p.at, 8), 0x00170398);
     const H3dResource& file = *record.file;
     const uint8_t* const numbers = bchBytes(file, plus(record.ref, 0x20), 4, 0x001703A0);
@@ -219,7 +221,7 @@ void giveShader(const MeshDraw& mesh, gpu::CommandCursor& cursor, RenderSingleto
 
     if (!view)
         originalFaults(0x001150CC, "a mesh drawn with no layer's view: read through null");
-    const UniformSlot* const slots = mesh.uniformRecord->slots;
+    const UniformSlot* const slots = uniforms.slots;
     giveMatrix(cursor, slots[1], view, 0x001704AC);
     constexpr uint32_t kOne = 0x3F800000;   // the light from below and from above, black, and up: each w first
     const uint32_t rows[3][4] = {{kOne, 0, 0, 0}, {kOne, 0, 0, 0}, {0, 0, kOne, 0}};

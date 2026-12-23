@@ -11,7 +11,8 @@ startup_frame_draw.py's 'fdkeep 0 1 0' and ended with 'fdkeep 0 4 0'.
   'mdother'            the last instance is from now on the one before
   'mdruns h m n w ...' the last instance's slot in the render holder's half h: mesh m's runs, n of them, their words
   'mdnolist m x'       mesh m's list of commands taken away: x o its opening one, c its closing one, a group's number, or
-                       of its material p the parameters' one, t the textures', s its shader's three
+                       of its material p the parameters' one, t the textures', s its shader's three; x k u of its
+                       texture k the one for unit u
   'mdview v..'         the view the meshes are drawn with (12 floats), and the lights' buffers given to the render singleton
   'mdkeep off v'       what the render singleton keeps of the last mesh: a word at +0x14 or +0x28, a halfword at +0x18, +0x1A or
                        +0x2E, a byte at +0x2C or +0x2D
@@ -25,6 +26,16 @@ startup_frame_draw.py's 'fdkeep 0 1 0' and ended with 'fdkeep 0 4 0'.
   'mdtable m i v'      the first byte of mesh m's lighting table i
   'mdsame m i j'       mesh m's lighting table i made its table j
   'mdmarks v'          the word at 0x0070BB6C
+  'mdtested m v'       mesh m's byte at +0xB1 (type 0's meshes)
+  'mdsurface k'        the instance whose material a faded mesh's depth is written with: none (0), the one before the last (1), or that
+                       one with no meshes from now on (2)
+  'mdlists a b'        the render singleton's lists at +0x2BE8 and +0x2BF0: that many words from the lights' block's start and from
+                       0x80 on, or none
+  'mdtexture i m k u'  the i-th texture to attach ('mdlinks' has it as t<i>): texture k of mesh m's material (-: none), for unit u
+  'mdcall i k'         how the i-th texture is called: its delegate with no object (0), no function (1), a plain one (2), or its slot +0x00, whose
+                       answer nothing reads (3)
+  'mdfilter c v..'     the picture's filter's own attachment ('mdlinks' has it as f), each of its six colors taken where c has its
+                       bit
   'mdgone x [m]'       made null: 0 the lights' singleton, 1 the lights' buffers, 2 their table, 3 mesh m's links, 4 the view
   'mddraw m k'         the last instance's mesh m's slot +0x08 in the pass k: its answer, what the render singleton then keeps,
                        and the flags of the mesh's material state
@@ -40,12 +51,15 @@ import struct
 import arm_original
 
 OPS = ('mdthings', 'mditem', 'mdfill', 'mdwalk', 'mdlast', 'mdother', 'mdruns', 'mdnolist', 'mddraw', 'mdshape',
-       'mdview', 'mdkeep', 'mdstate', 'mdblock', 'mdplace', 'mdlinks', 'mdgeometry', 'mdgone', 'mdtables', 'mdrow', 'mdgive', 'mdmark', 'mdtable', 'mdmarks', 'mdsame')
+       'mdview', 'mdkeep', 'mdstate', 'mdblock', 'mdplace', 'mdlinks', 'mdgeometry', 'mdgone', 'mdtables', 'mdrow', 'mdgive', 'mdmark', 'mdtable', 'mdmarks', 'mdsame', 'mdtested',
+       'mdsurface', 'mdlists', 'mdtexture', 'mdcall', 'mdfilter')
 RENDER, HOLDER, LIGHTS = 0x0070B960, 0x0070B928, 0x0070BB18
 AT = arm_original.HEAP + 0x1E3000   # the things' vtable, then the things
 SLOT_DRAWN, SLOT_TYPE = 28, 29      # arm_original's stub slots
 VIEW, ATTACHED = AT + 0x5000, AT + 0x5100   # 'mdview', and what 'mdlinks' attaches (0x40 bytes each)
 STATE = 0x154
+TEXTURES = AT + 0x5800   # 'mdtexture': 0x60 bytes each
+FILTER = AT + 0x5C00
 BX_LR, NO = 0xE12FFF1E, 0xE3A00000   # mov r0, #0
 
 
@@ -77,9 +91,10 @@ class MeshDrawOps:
         if AT <= p < AT + 0x4000:
             return 'i%x' % ((p - AT) // 0x100)
         for name, inst in (('m', now), ('o', self.other)):
-            for k in range(u(inst + 0x5C) if inst else 0):
-                if u(u(inst + 0x64) + 4 * k) == p:
-                    return '%s%x' % (name, k)
+            for first, at in ((0, 0x5C), (0x80, 0x68)):
+                for k in range(u(inst + at) if inst else 0):
+                    if u(u(inst + at + 8) + 4 * k) == p:
+                        return '%s%x' % (name, first + k)
         return '?'
 
     def _place(self):
@@ -123,6 +138,12 @@ class MeshDrawOps:
         self.leaves = {int(t[:-1], 16) for t in things if t[-1] == 'u'}
         at = [links + 4]
         for t in things:
+            if t == 'f':
+                at.append(FILTER + 0x10)
+                continue
+            if t[0] == 't':
+                at.append(TEXTURES + 0x60 * int(t[1:], 16) + 0x10)
+                continue
             k = int(t.rstrip('nu'), 16)
             p = ATTACHED + 0x40 * k
             o.o.write(p, bytes(0x40))
@@ -155,9 +176,10 @@ class MeshDrawOps:
             o.put(a + 8, self._item(i))
         o.put(head + 8, len(items))
 
-    def _mesh(self, k):
-        u, inst = self.o.u32, self.o.resload.instance
-        return u(u(inst + 0x64) + 4 * k)
+    def _mesh(self, k, inst=None):
+        """The last instance's mesh k, or another's: of its list at +0x5C, or from 80 on of the one at +0x68."""
+        u, inst = self.o.u32, inst or self.o.resload.instance
+        return u(u(inst + 0x64) + 4 * k) if k < 0x80 else u(u(inst + 0x70) + 4 * (k - 0x80))
 
     def _written(self):
         o, u = self.o, self.o.u32
@@ -187,8 +209,7 @@ class MeshDrawOps:
             elif w[0] == 'i':
                 p = self._item(int(w[1:], 16))
             else:
-                inst = o.resload.instance if w[0] == 'm' else self.other
-                p = u(u(inst + 0x64) + 4 * int(w[1:], 16))
+                p = self._mesh(int(w[1:], 16), None if w[0] == 'm' else self.other)
             o.put(rs + 0x1C, p)
         elif kind == 'mdother':
             self.other = o.resload.instance
@@ -203,6 +224,9 @@ class MeshDrawOps:
                 o.o.write(u(u(u(self._mesh(x(0)) + 0x94)) + 8) + 8, bytes(24))
                 return '-', [], False
             record, material = u(self._mesh(x(0)) + 0x90), u(self._mesh(x(0)) + 0x94)
+            if words[1] == 'x':
+                o.put(u(material + 4 + 4 * x(2)) + 8 * x(3), 0)
+                return '-', [], False
             o.put({'o': record + 8, 'c': record + 0x18, 'p': u(material) + 0xC8, 't': material + 0x10}.get(words[1]) or u(record + 0x10) + 0x34 * x(1) + 0x2C, 0)
         elif kind == 'mdwalk':
             o.call(0x001309A4, [rs, u(rs + 0x40) + 0x10, u(rs + 0x28D0), x(0)])
@@ -235,6 +259,35 @@ class MeshDrawOps:
             o.put(tables + 4 * x(1), u(tables + 4 * x(2)))
         elif kind == 'mdmarks':
             o.put(0x0070BB6C, x(0))
+        elif kind == 'mdtested':
+            o.o.write(self._mesh(x(0)) + 0xB1, bytes([x(1)]))
+        elif kind == 'mdsurface':
+            o.put(rs + 0x2BE4, self.other if x(0) else 0)
+            if x(0) == 2:
+                o.put(self.other + 0x5C, 0)
+        elif kind == 'mdlists':
+            block = u(u(LIGHTS) + 0x74)
+            for at, start, n in ((0x2BE8, 0, x(0)), (0x2BF0, 0x80, x(1))):
+                o.o.write(rs + at, struct.pack('<2I', block + start if n else 0, n))
+        elif kind == 'mdtexture':
+            p = TEXTURES + 0x60 * x(0)
+            o.o.write(p, bytes(0x60))
+            o.put(p, 0x006E16C8)
+            o.put(p + 0x18, p)
+            o.put(p + 0x20, p + 0x24)
+            o.o.write(p + 0x24, struct.pack('<4I', 0x006F7B6C, p, 8, 1))   # its slot +0x08, called virtually
+            texture = 0 if words[2] == '-' else u(u(self._mesh(x(1)) + 0x94) + 4 + 4 * x(2))
+            o.o.write(p + 0x3C, struct.pack('<2I', texture, x(3)))
+        elif kind == 'mdcall':
+            p = TEXTURES + 0x60 * x(0)
+            o.o.write(p + 0x24, struct.pack('<4I', 0x006F7B6C, p if x(1) else 0, *[(8, 1), (0, 0), (0x00330018, 0), (0, 1)][x(1)]))
+        elif kind == 'mdfilter':
+            o.o.write(FILTER, bytes(0x60))
+            o.put(FILTER, 0x006E62C8)
+            o.put(FILTER + 0x18, FILTER)
+            o.put(FILTER + 0x20, FILTER + 0x24)
+            o.o.write(FILTER + 0x24, struct.pack('<4I', 0x006F7B6C, FILTER, 8, 1))
+            o.o.write(FILTER + 0x39, b''.join(struct.pack('<IB', x(1 + k), x(0) >> k & 1) for k in range(6)))
         elif kind == 'mdgone':
             o.put((lambda: LIGHTS, lambda: rs + 0x24, lambda: u(LIGHTS) + 0x74, lambda: self._mesh(x(1)) + 0xA8, lambda: rs + 0x20)[x(0)](), 0)
         elif kind == 'mdtables':
