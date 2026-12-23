@@ -662,7 +662,7 @@ in code.bin: the only `bl`s to `0x002715F8` and `0x00271968` besides `0x0027139C
   (beside the "TaskStage0" string) and `0x004EF7EC`.
 - `0x002722F8` reads a course's: the row's name with characters taken off its end (the loop at `0x002723E8`) into
   kind 1 (the second environment, a base one), then
-  "<name>_SW" for kind 1 when the engine singleton's (`0x00712468`) byte +0x25 is 2 and a flag byte is 0. Its caller is
+  "<name>_SW" for kind 1, but not when the engine singleton's (`0x00712468`) byte +0x25 is 2 and the room's kind is 0. Its caller is
   `0x004EECD4`.
 
 So a stage's load reaches the third environment's slots, and the switch environments' when the file has a "_SW" list

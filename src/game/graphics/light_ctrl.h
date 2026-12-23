@@ -121,6 +121,8 @@ public:
     // 0x0026FB60: its copy given to row `row` as light `number` while the light shows (+0x71, or any state but Sleep);
     // whether the copy is on.
     bool give(LightBuffers& to, uint16_t row, uint32_t number, const float left[12], const float right[12]);
+    // 0x0026FB30: with an effect past the first, fading in or shining, it fades out.
+    static void fadeOut(LightCtrl* self);
     // 0x0026F16C: the light held at `position` by its caller, who sets it up in the copy answered: state Manual, which
     // lasts while this is called every frame.
     LightInstance* hold(const float position[3]);

@@ -44,8 +44,9 @@ MADE = {'world': (0x004EEFA0, 0x004EF258, 0x00709DF8, 0x200, 0), 'mgr': (0x004A9
 OPS = ('womake', 'wostart', 'wowhole', 'woleave', 'wodel', 'wodrop', 'wogone', 'woengine', 'wofactory', 'wolisten', 'womark', 'wowalk', 'wosquares', 'wowait', 'wopitch',
        'worace', 'worstep', 'wotarget', 'woarch', 'wodroparch', 'woicon', 'wowords', 'woword') + world_step.OPS   # world_step.py
 # What is not ported, in the order it is reached; the last two are answered whenever the first are
-STOPS = (0x00271494, 0x004C6668, 0x004AB3EC, 0x005183CC, 0x005182D0, 0x0051AA64, 0x005191F4,
+STOPS = (0x004C6668, 0x004AB3EC, 0x005183CC, 0x005182D0, 0x0051AA64, 0x005191F4,
          0x0014B0D0, 0x0014B0C0, 0x00518488)
+LIGHTS = 0x00271494   # the lights' set-up, run on the lights in test_place_light.py; answered while the others are
 DROP_LOADER, EXIT_COURSE = 0x004A99E0, 0x0014B08C
 AT = arm_original.HEAP + 0x3C0000   # apart from the other modules' areas
 VTABLE, CODE, LINKS, PLAY_UI, LIGHT, RACE, CAMERA, VIEW, ROOM, WORDS, POOL, SET, OBJ70A, LAYOUTS, UI = (
@@ -83,7 +84,7 @@ class WorldOps:
         self.given = LINKS, PLAY_UI
         self.answers = '-', '-', '-'   # what a race's own functions answer
         self.step = world_step.StepOps(self)
-        for at in STOPS + (DROP_LOADER, EXIT_COURSE, CODE):
+        for at in STOPS + (LIGHTS, DROP_LOADER, EXIT_COURSE, CODE):
             orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, self._answer, None, at, at))
         for at in set(sum(RACES, ())):
             orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, self._race, None, at, at))
@@ -102,7 +103,7 @@ class WorldOps:
         """One of the functions that are not ported, answered while there are answers left."""
         o = self.orig
         if self.left is None or not self.left and pc in STOPS:
-            return o._not_ported(uc, pc, size, user) if pc != CODE else None
+            return o._not_ported(uc, pc, size, user) if pc not in (CODE, LIGHTS) else None
         if pc in STOPS:
             self.left -= 1
         line = '%x' % (pc if pc != CODE else 0)

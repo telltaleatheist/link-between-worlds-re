@@ -266,19 +266,27 @@ inline void singleton(BlockImage& img, const albw::LightSingleton& s) {
         colorSet(w.sub(0xDAC + 0x38 * i), s.colorsDAC[i]);
     for (uint32_t i = 0; i < 2; ++i) {
         W pw = w.sub(0xEFC + 0x38 * i);
-        const albw::LightBlockPair& x = s.pairs[i];
+        const albw::Object70BB18Entry& x = s.pairs[i];
         pw.u32(0, 0x006CEEEC);
         pw.u16(4, uint16_t(x.m04));
         pw.u16(6, uint16_t(x.m06));
         for (uint32_t k = 0; k < 6; ++k)
-            pw.u32(8 + 4 * k, x.m08[k]);
+            pw.u32(8 + 4 * k, x.sets[k] ? at + 0x284 + 0x38 * uint32_t(x.sets[k] - s.colors284) : 0);
         pw.u32(0x20, a3(x.m20));
         pw.u32(0x24, a3(x.m24));
-        pw.u32(0x28, x.m28);
-        pw.u32(0x2C, x.m2C);
-        pw.f32(0x30, x.m30);
-        pw.u8(0x34, x.m34);
+        pw.u32(0x28, x.count);
+        pw.u32(0x2C, x.frames);
+        pw.f32(0x30, x.share);
+        pw.u8(0x34, x.fading);
         pw.u8(0x35, x.m35);
+    }
+    if (s.mF6C) {
+        w.u32(0xF6C, a3(s.mF6C));
+        list(img, *s.mF6C);
+    }
+    if (s.mF70) {
+        w.u32(0xF70, a3(s.mF70));
+        list(img, *s.mF70);
     }
     w.u32(0xF74, a3(s.mF74));
     w.u32(0xF78, s.mF78);

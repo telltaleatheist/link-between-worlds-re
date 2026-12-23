@@ -657,6 +657,7 @@ struct Object0070FB60 {
         uint8_t m7C = 0;    // +0x7C
         // Link's state machine is this part (player::StateMachine): whoever makes it gives its check53FD30 here.
         bool (*check53FD30)(Part14& self, uint32_t flag) = nullptr;
+        int8_t mC0 = 0;     // +0xC0
     };
     struct Part28 {
         float m04 = 1.0f;   // +0x04: not 1 while Link is flat on a wall (not checked in play)
@@ -753,6 +754,9 @@ struct Object0070FB60 {
 
     // 0x00556E7C: whether +0x14's +0x42 (a signed halfword) is `value`.
     bool part14Is(int32_t value) const;
+
+    // 0x0053F9B8, which runs on into 0x0053F9C0: +0x14's +0xC0.
+    static int8_t part14ByteC0(const Object0070FB60* object);
 
     // 0x0053FF30, which runs on into 0x0053FF38: whether the state +0x14's +0x42 numbers has flag 0x4000 (kStates).
     bool stateFlag4000() const;

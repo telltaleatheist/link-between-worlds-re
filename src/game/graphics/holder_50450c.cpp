@@ -86,7 +86,8 @@ void Holder50450C::calc(Holder50450C* self) {
                 ++e.m7C;
                 e.m8A = 1;
                 needSource(0x005040EC);
-                source->m38 = albw_vfp_mla(source->m38, e.m78 - source->m38, fadeShare(e.m7C, e.m80, e.m84));
+                const float now = source->floatAt(0x38);
+                source->setFloat(0x38, albw_vfp_mla(now, e.m78 - now, fadeShare(e.m7C, e.m80, e.m84)));
             }
             env[0] = 1;
             if (e.m8A) {
@@ -94,8 +95,8 @@ void Holder50450C::calc(Holder50450C* self) {
             } else if (e.m89) {
                 needSource(0x00504134);
                 for (int k = 0; k < 3; ++k)
-                    env[2 + k] = source->m2C[k];
-                env[1] = source->m29 & 1;
+                    env[2 + k] = source->bytes[0x2C + k];
+                env[1] = source->bytes[0x29] & 1;
             }
         }
         e.m89 = 0;

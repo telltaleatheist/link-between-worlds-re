@@ -72,6 +72,10 @@ struct LightBuffers {
 // the block stops at the instruction that would read or write there.
 void writeLightTableCommands(LightBuffers& buffers);
 
+// 0x003CBCDC: a light's lighting state (0x1B0 bytes, a row's from its +0x04) as it starts out.
+constexpr uint32_t kLightingStateBytes = 0x1B0;
+void lightingState(uint8_t* x);
+
 // Row `row` of the table's eight entries cleared (+0x1C), as the lights' step (0x0016AAAC) does it inline.
 void clearLightTableRow(LightBuffers& buffers, uint32_t row);
 

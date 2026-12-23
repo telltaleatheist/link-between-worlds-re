@@ -111,8 +111,8 @@ player left it.
 
 ## Where it stops
 
-The scene is made whole. Its first stop is `0x00271494`, the lights, the first of those
-inside the world's making; past them, in the scene's own prepare, the file select's screens and `0x0019CDBC`, StreetPass's part of a file handed out.
+The scene is made whole. Its first stop is `0x004AB3EC`, the first of those inside the world's making (the lights, `0x00271494`, are ported:
+docs/lighting-setup.md, "A place's light"); past them, in the scene's own prepare, the file select's screens and `0x0019CDBC`, StreetPass's part of a file handed out.
 The tests answer the calls below and go on past them.
 
 | what | addresses |

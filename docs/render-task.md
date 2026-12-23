@@ -190,8 +190,8 @@ memory until the reset (slot +0x00, `0x001B8B1C`) clears it. The reader (slot +0
 - "eft": three floats, kept only when the third is not 0 (else all three stay 0).
 
 The other two kinds (the named one's slots `0x00387E0C` and `0x00387D10`, the switch one's `0x00300780` and
-`0x0030059C`) are not ported: nothing at the start-up reaches them. docs/startup-world.md, "Where the scene
-environments' own slots are reached", says where the game does.
+`0x0030059C`) do the same and read what a dark place has; the switch one also its areas' numbers. Nothing at the start-up reaches them.
+docs/startup-world.md, "Where the scene environments' own slots are reached", says where the game does; docs/lighting-setup.md, "A place's light", what for.
 
 ### The color set (`0x001B8114`)
 
@@ -281,7 +281,7 @@ in the heap given or the current one; with no room both words are cleared and no
 - **Two arrays of color sets** made by `0x00234AA4`: 51 at +0x284 and 6 at +0xDAC (0x38 bytes each: +0x00 zero, +0x08
   to +0x10 the float 0.0, +0x14 0 then three 1s, then two colors (0, 0, 0, 1)). +0x04 is not written here: it is the
   set's number among the 51, which an area's entry gives the sets it takes (`0x001B7960` in `0x001B78E0`, `0x001B7178`
-  and `0x001B72A4` in `0x001B7070`, neither ported): six times the entry's +0x04 and the set's place in the entry.
+  and `0x001B72A4` in `0x001B7070`, not ported): six times the entry's +0x04 and the set's place in the entry.
 - **Two objects of vtable `0x006CEEEC`** at +0xEFC and +0xF34 (0x38 bytes: halfwords -1 at +0x04 and +0x06, zeros, 1.0
   at +0x30). Its one slot (`0x001B7980`) gives back the blocks at +0x20 and +0x24.
 - +0xF74 and +0xF78 cleared, 1.0, 0.5, 1.0 and 0.85 from +0xF7C, then **two "LightHeap"s** of 0x2800 bytes made in the

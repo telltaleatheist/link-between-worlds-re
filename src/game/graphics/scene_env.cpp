@@ -254,13 +254,46 @@ void SceneEnv::read(const ByamlIter& entry) {
     }
 }
 
-// 0x00387E0C, 0x00387D10
-void NamedSceneEnv::reset() { notPorted(0x00387E0C); }
-void NamedSceneEnv::read(const ByamlIter&) { notPorted(0x00387D10); }
+// 0x00387E0C
+void NamedSceneEnv::reset() {
+    SceneEnv::reset();
+    m57F = 0;
+    envName.copy("cmn_darkness.bch", -1);   // 0x0069C744
+}
 
-// 0x00300780, 0x0030059C
-void SwitchSceneEnv::reset() { notPorted(0x00300780); }
-void SwitchSceneEnv::read(const ByamlIter&) { notPorted(0x0030059C); }
+// 0x00387D10, inline in the switch one's
+void NamedSceneEnv::read(const ByamlIter& entry) {
+    m57F = 0;
+    m57C = 0;
+    bool b;
+    if (entry.tryGetBoolByKey(&b, "isdark"))   // 0x0070BC80
+        m57C = b ? 1 : 0;
+    if (m57C) {
+        changed = 1;
+        if (entry.tryGetBoolByKey(&b, "darkbgsp"))   // 0x0070BC88
+            m57F = b ? 1 : 0;
+        takeString(entry, "dlgt", envName);   // 0x0070BC90
+    }
+    SceneEnv::read(entry);
+}
+
+// 0x00300780
+void SwitchSceneEnv::reset() {
+    NamedSceneEnv::reset();
+    count = 0;
+}
+
+// 0x0030059C
+void SwitchSceneEnv::read(const ByamlIter& entry) {
+    ByamlIter list;
+    if (entry.tryGetIterByKey(&list, "areaId")) {
+        int32_t v;
+        for (int32_t i = 0; list.tryGetIntByIndex(&v, i); ++i)
+            if (count < capacity)
+                numbers[count++] = int16_t(v);
+    }
+    NamedSceneEnv::read(entry);
+}
 
 }  // namespace display
 }  // namespace albw

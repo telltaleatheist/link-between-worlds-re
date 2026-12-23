@@ -420,7 +420,7 @@ SCRATCH, SCRATCH_SIZE = 0x0074F838, 0x100
 UPLOAD_GPU, UPLOAD_END = 0x00504F4C, 0x0050505C
 # Not ported: the scene environments' own slots and the singletons' disposers. An op that calls one of
 # them itself lets that call through (RenderOps.direct).
-STOPS = [0x00387E0C, 0x00387D10, 0x00300780, 0x0030059C, 0x00270920, 0x00272DC0, 0x0016B880]
+STOPS = [0x00270920, 0x00272DC0, 0x0016B880]
 LIGHT_HANDLERS = [0x0026F4D8, 0x0026F788, 0x0026F8D0]   # 'rlstate': executeSleep, enterLoop, enterFadeOut
 # Start-up H1: the singleton at 0x0070A500 (its maker and set-up), the light names' guard, the fader set and its table
 OBJ70A, MAKE_70A, SET_UP_70A, LIGHT_NAMES_GUARD = 0x0070A500, 0x004C8E10, 0x004C870C, 0x00709E18

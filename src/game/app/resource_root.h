@@ -106,6 +106,8 @@ public:
     // 0x001E2444: the device that has "World/<name>": boot record `index`'s archive when there is one, otherwise the
     // 'any' device (asked under the lock); null when the device has no such file.
     sead::FileDevice* findDevice(const sead::SafeString& name, int32_t index);
+    // 0x001E0B94: the same for a file given by its whole path; inline in findDevice (`at` where the record is read).
+    sead::FileDevice* deviceWith(const sead::SafeString& path, int32_t index, uint32_t at = 0x001E0BB4);
     // 0x001E0C5C: the slots after the current one up to `level` opened: each takes all the heap before it has free as a
     // heap of its own ("Res:Game", "Res:Course", "Res:StageHead", then the next table's), empty, and becomes the current
     // one; then the VRAM slots' push. Nothing for 0 or a level already open.

@@ -6,13 +6,14 @@ display state's lock (0x0010E0E0, 0x0010E15C, through the framework's callback 0
 0x00104338), the vblank counts and their query (0x006020AC, 0x006020F0, 0x005FF6E4), and the loop's door (0x0049AD58)
 and the game's frame (0x00322460) with its calc (0x00323164, 0x00496734), the calc tree called (0x0049A010) and the
 list handed to the GPU (0x00601390); from the loop's door both run the game's first 182 frames whole, the
-first scene and the fade that ends it, and stop in the next at the first thing of the title's world whose code is not ported (0x00271494), and whole frames run with the frame's three slots answered. The run's blocks are compared after every
+first scene and the fade that ends it, and stop in the next at the first thing of the title's world whose code is not ported (0x004AB3EC), and whole frames run with the frame's three slots answered. The run's blocks are compared after every
 operation."""
+import rom_by_path
 import startup_run
 from check import test
 from test_startup import ROOT_PREPARE_BASE, WHOLE_START
 
-ME = ['tests/differential/test_main_loop.py', 'tests/differential/test_startup.py']
+ME = ['tests/differential/test_main_loop.py', 'tests/objects/rom_by_path.py', 'tests/differential/test_startup.py']
 NORMAL = {'prio': 0x30, 'id': 0x20, 'rom': 0x1000}
 FUNCTIONS = [(0x00496678, 44), (0x0048E7E4, 200), (0x0049AD58, 56), (0x0049D1E8, 4), (0x0049D1EC, 492),
              (0x0049D8E0, 4), (0x0049D8E4, 288), (0x0049D060, 120), (0x00490B60, 120), (0x00490BD8, 88),
@@ -83,7 +84,7 @@ OPS = [
     # the wait with +0x28 already set: one pass, the task made and not yet prepared
     ['run', 'fbyte 28 1', 'rfac', 'wait1'],
     # the game's own first 182 frames, whole, after the whole start and with no save: the first scene is made, asks for the save
-    # and shows itself, fades out over 31 frames and goes; the title is made in the 183rd, with the place behind it, and both stop as it makes the world (0x00271494, not ported).
+    # and shows itself, fades out over 31 frames and goes; the title is made in the 183rd, with the place behind it, and both stop as it makes the world, its lights set up (0x004AB3EC, not ported).
     WHOLE,
 ]
 
@@ -159,5 +160,6 @@ WAIVE = _waive() + [
 
 @test('startup_main_loop', sources=startup_run.SOURCES + ME)
 def main_loop(c):
-    cases = [(NORMAL, o, 'notported@271494') if o is WHOLE else (NORMAL, o) for o in OPS]
-    startup_run.run(c, 'startup_main_loop', cases, waive=WAIVE, functions=FUNCTIONS)
+    cases = [(NORMAL, o, 'notported@4ab3ec') if o is WHOLE else (NORMAL, o) for o in OPS]
+    with rom_by_path.on():
+        startup_run.run(c, 'startup_main_loop', cases, waive=WAIVE, functions=FUNCTIONS)

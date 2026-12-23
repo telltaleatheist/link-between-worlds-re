@@ -123,6 +123,21 @@ public:
         return length;
     }
 
+    // The same with a plain SafeString, whose slot +0x08 does nothing.
+    int32_t append(const SafeString& src, int32_t length) {
+        assureTermination();
+        const int32_t at = SafeString(buffer).calcLength();
+        if (length < 0)
+            length = src.calcLength();
+        if (N - at <= length)
+            length = N - at - 1;
+        if (length <= 0)
+            return 0;
+        std::memcpy(buffer + at, src.cstr(), static_cast<std::size_t>(length));   // 0x0010E3C4
+        buffer[at + length] = '\0';
+        return length;
+    }
+
     char buffer[N];   // +0x0C
 };
 

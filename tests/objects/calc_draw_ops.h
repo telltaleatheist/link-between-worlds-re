@@ -2,6 +2,7 @@
 #ifndef ALBW_TESTS_OBJECTS_CALC_DRAW_OPS_H
 #define ALBW_TESTS_OBJECTS_CALC_DRAW_OPS_H
 
+#include <array>
 #include <cstring>
 #include <new>
 #include <string>
@@ -56,7 +57,7 @@ inline ModelInstance* instanceNamed(uint32_t which) {
 }
 
 inline EnvironmentSource* sources() {
-    static EnvironmentSource made[10];
+    static EnvironmentSource made[10] = {};
     return made;
 }
 
@@ -245,7 +246,7 @@ inline std::string line() {
                     out += "," + hx(l.buffers.envs[0x218 * i + k]);
             for (int32_t i = 0; i < h->entries.ptrNum; ++i) {
                 const Entry50450C& e = *static_cast<const Entry50450C*>(h->entries.ptrs[i]);
-                out += "," + bytes({e.m7C, e.m88, e.m89, e.m8A}) + "," + floats(&e.source->m38, 1);
+                out += "," + bytes({e.m7C, e.m88, e.m89, e.m8A}) + "," + floats(std::array<float, 1>{e.source->floatAt(0x38)}.data(), 1);
             }
         }
     }
@@ -408,10 +409,10 @@ bool op(const std::string& op, const std::vector<std::string>& words, X x, std::
         e->m88 = uint8_t(x(6));
         e->m89 = uint8_t(x(7));
         e->m8A = uint8_t(x(8));
-        s.m29 = uint8_t(x(9));
+        s.bytes[0x29] = uint8_t(x(9));
         for (size_t k = 0; k < 3; ++k)
-            s.m2C[k] = uint8_t(x(10 + k));
-        s.m38 = f(13);
+            s.bytes[0x2C + k] = uint8_t(x(10 + k));
+        s.setFloat(0x38, f(13));
         h.entries.ptrs[i] = e;
         h.entries.ptrNum = int32_t(i) + 1;
         return true;

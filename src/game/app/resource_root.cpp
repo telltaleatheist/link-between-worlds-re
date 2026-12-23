@@ -509,14 +509,19 @@ sead::NamedResource* ResourceRoot::load(const sead::ResourceLoadArg& arg) {
 
 // 0x001E2444
 sead::FileDevice* ResourceRoot::findDevice(const sead::SafeString& name, int32_t index) {
-    using namespace sead;
     name.assureTermination();
-    FormatFixedSafeString<256> path;
+    sead::FormatFixedSafeString<256> path;
     path.format(kWorldPath, name.cstr());   // 0x00689650
+    return deviceWith(sead::SafeString(path.cstr()), index, 0x001E2494);
+}
+
+// 0x001E0B94
+sead::FileDevice* ResourceRoot::deviceWith(const sead::SafeString& path, int32_t index, uint32_t at) {
+    using namespace sead;
     FileDevice* device = anyDevice;
     bool locked = true;
     if (index >= 0) {
-        ArchiveRecord* r = record(index, 0x001E2494);
+        ArchiveRecord* r = record(index, at);
         if (r) {
             device = r->device;
             locked = false;
@@ -527,7 +532,7 @@ sead::FileDevice* ResourceRoot::findDevice(const sead::SafeString& name, int32_t
     if (!device)
         originalFaults(0x00489CE0, "no 'any' file device: its permission is read through null");
     int8_t exists = 0;
-    if (!device->tryIsExistFile(&exists, SafeString(path.cstr())) || !exists)
+    if (!device->tryIsExistFile(&exists, path) || !exists)
         device = nullptr;
     if (locked)
         cs.unlock();

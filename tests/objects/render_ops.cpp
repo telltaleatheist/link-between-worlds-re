@@ -45,6 +45,7 @@
 #include "e_ops.h"
 #include "title_ops.h"
 #include "calc_draw_ops.h"
+#include "place_light_ops.h"
 #include "calc_input_ops.h"
 #include "effect_draw_ops.h"
 #include "root_step_ops.h"
@@ -485,6 +486,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
                                        "fxeye", "fxfog", "fxuse", "fxfrom", "fxhold", "fxnone", "fxplay", "fxview", "fxwrap",
                                        "rkion", "rkinode", "rkiin", "rkicur", "rkipad", "rkistate", "rkistep", "rkicalc", "rkifollow", "rkimove", "rkiset", "rkiwrap", "rksh", "rkscol", "rkv", "rkvm", "rkeset", "rkerec", "rkecap", "rkeuse", "rkestep", "rkeclear", "rkl", "rkdraw", "rkvn", "rkcalc", "rkgive", "rkseen", "rkwork",
                                        "rcmode", "rcfil", "rcplay", "rcentry", "rcgone", "rcwire", "rcents", "rcnull", "rcnum", "rchand",
+                                       "rjmap", "rjnomap", "rjon", "rjp", "rjitem", "rjnums", "rjtext", "rjfile", "rjblocks", "rjshown", "rjdemo", "rjlink", "rjgone", "rjfull", "rjrow", "rjload", "rjset", "rjkind", "rjstage", "rjleave", "rjarea", "rjfog", "rjdev", "rjgive", "rjenv", "rjfade",
                                        "rkput", "rknull", "rkrace", "rkstep", "rkmove", "rkrend",
                                        "rqfill", "rqp", "rqview", "rqinst", "rqrow", "rqlog", "rqlut", "rqlist", "rqset", "rqent", "rqef", "rqpts", "rqmap", "rqenv", "rqgone", "rqc", "rqstep", "rqgive", "rqhold", "rqh", "rqent1", "rqlg", "rqig", "rqmove", "rqmix", "rqarea",
                                        "rynew", "rymake", "ryanim", "ryp", "ryf74", "ryuse", "rytext", "ryread", "ryactors", "ryactor", "rypair", "rylink", "ryhis", "ryslot", "ryeye", "ryroom", "ryfil", "rygone", "ryfull", "rycall", "ryshow", "ryplay", "ryseen", "rqrows", "rqone", "rqends", "rqlo", "rqseen",
@@ -510,6 +512,8 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
     if (calc_ops::op(op, words, x, gTask, answer))
         return true;
     if (draw_ops::op(op, words, x, answer))
+        return true;
+    if (place_ops::op(op, words, x, answer))
         return true;
     if (root_step_ops::op(op, words, x, gHeap, tm, calls, answer))
         return true;

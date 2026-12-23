@@ -47,6 +47,8 @@ uint32_t take(uint32_t& cursor, uint32_t size, uint32_t alignment) {
     return at;
 }
 
+}  // namespace
+
 // 0x003CBCDC: a light's lighting state (from its +0x04): eight 0x2C-byte parts (0x003CBC74), each numbered, and the
 // flags after them.
 void lightingState(uint8_t* x) {
@@ -78,6 +80,8 @@ void lightingState(uint8_t* x) {
         x[4 + 0x2C * i] = uint8_t(i);
     }
 }
+
+namespace {
 
 // 0x003FA4EC: the table at `y` laid out from the block's start: its two list pairs, its rows (8 entries of 0x20 each)
 // and two arrays of a pair of halfwords per row.

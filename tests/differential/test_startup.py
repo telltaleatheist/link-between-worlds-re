@@ -2979,11 +2979,7 @@ ASSET_WAIVE = (
        (0x0016A5C4, 'failed'), (0x0016A5F8, 'failed'), (0x0016A62C, 'failed')) +
     # 0x00689928's own code: an end found by the scan is at most at 0x40000 (0x00689978, 0x006899D0), the count of what is
     # there is never below 0 (0x0068998C), and what is added always ends past where the text ended (0x00689A20).
-    [(0x00689978, 'failed'), (0x006899D0, 'failed'), (0x0068998C, 'held'), (0x00689A20, 'failed')] +
-    # The second pool's environments: past the first match, the fill calls their reset (0x00300780), not ported
-    # (docs/startup-world.md, "Where the scene environments' own slots are reached"): no case gets further, and the pool
-    # is never full.
-    [(0x00271A38, 'held'), (0x00271A3C, 'held')] + _runs(0x00271A68, 0x00271AA4))
+    [(0x00689978, 'failed'), (0x006899D0, 'failed'), (0x0068998C, 'held'), (0x00689A20, 'failed')])
 ASSET_FUNCTIONS = [(0x00272570, 104), (0x002738F4, 432), (0x0016A878, 152), (0x0016A65C, 384), (0x001B8C78, 332),
                    (0x002701E0, 288), (0x0016D9C0, 256), (0x0027139C, 248), (0x002715F8, 276), (0x00271968, 336),
                    (0x00300BE4, 136), (0x001B8B1C, 348), (0x001B8290, 2188), (0x00560E74, 60), (0x00561060, 72), (0x00561114, 112), (0x00561184, 60),
@@ -3026,11 +3022,12 @@ def asset_singleton(c):
                                'renv 1 Common', 'renv 0 Missing', 'renv ffffffff Common_K']),
               (NORMAL, made + ['rdata ' + byaml_file.build({'Common': {'cmn': 0}}).hex(), 'renv 0 Common']),
               (NORMAL, made + ['rdata ' + byaml_file.build(['x']).hex(), 'renv 0 Common']),
-              (NORMAL, made + [_env_file(_FULL), 'renv 2 Common'], 'notported@387e0c'),
-              # 0x00271968: no list, entries without the kind's key, then one with it (its reset is not ported)
+              (NORMAL, made + [_env_file(_FULL), 'renv 2 Common']),
+              # 0x00271968: no list, entries without the kind's key, then one with it; more than there is room for
               (NORMAL, made + ['rsw 0 Common_SW', _env_file({'crs': 0}, 5, name='Common_SW'), 'rsw 0 Common_SW',
                                'rsw 1 Common_SW', 'rsw fffffff6 Common_SW']),
-              (NORMAL, made + [_env_file({'cmn': 0}, name='Common_SW'), 'rsw 0 Common_SW'], 'notported@300780')]
+              (NORMAL, made + [_env_file({'cmn': 0}, name='Common_SW'), 'rsw 0 Common_SW']),
+              (NORMAL, made + ['rdata ' + byaml_file.build({'Common_SW': [{'cmn': 0}] * 11}).hex(), 'rsw 0 Common_SW'], 'fault@271a58')]
     # The color set (0x001B8114): an empty name (nothing loaded), a name the archive lacks (_FULL's: the frame heap made
     # and destroyed, nothing read), "Common" again with the resource root's heap (which its loads set) replaced by one
     # with room for the frame heap, by one too small (none made: the original reads its vtable through null) and by none

@@ -59,6 +59,8 @@ void LightSingleton::deleteSingleton_() { notPorted(0x0016B880); }
 LightSingleton::LightSingleton(sead::Heap* heap, uint32_t address3ds_) : singletonDisposer(heap, address3ds_) {
     sSingletonDisposer_ = &singletonDisposer;
     address3ds = address3ds_;
+    for (Object70BB18Entry& e : pairs)
+        e.make();
     const float* const identity = display::identityMatrix();   // 0x007AF2A4, made behind its guard (inline)
     for (int32_t i = 0; i < 12; ++i)                             // 0x001119F4
         buffers.mtx[i] = identity[i];

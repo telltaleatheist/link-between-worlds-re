@@ -7,19 +7,16 @@
 #include <cstdint>
 
 #include "game/graphics/light_buffers.h"
+#include "game/graphics/light_ctrl.h"
 #include "game/sead/singleton.h"
 
 namespace sead {
 class Heap;
 class LoadedResource;
+class SafeString;
 }  // namespace sead
 
 namespace albw {
-namespace display {
-class LightCtrl;
-struct LightList;
-}  // namespace display
-
 struct LightColorSet;
 
 // What an entry's +0x24 is (0xA4 bytes, vtable 0x006E62DC, made in 0x001B7660), and its +0x20's base: the places some of
@@ -69,9 +66,17 @@ struct Object006E757C : Object006E62DC {
     uint32_t m154 = 0;   // +0x154: not 0, and the entry's fourth color set has a color of its own
 };
 
-// One of the eight objects the array at +0x90 holds (0x38 bytes, filled in by 0x001B78E0): the lights of an area.
+// The lights of an area (0x38 bytes, vtable 0x006CEEEC): the array at +0x90 holds up to eight of them, and two more stand
+// at +0xEFC.
 struct Object70BB18Entry {
     static constexpr uint32_t k3dsSize = 0x38;
+    // Its making, inline where one is made: no sets, both numbers -1.
+    void make();
+    // 0x001B7980, its one slot: its sets and numbers taken away, and the blocks at +0x20 and +0x24 given back.
+    void release();
+    // 0x001B78E0: its set `place` (0 to 5, else the first) made the one of the 51 its number and the place give, with the
+    // lights `list`, and `color` its color and the one it fades to.
+    void giveSet(uint32_t place, display::LightList* list, const float color[4]);
     // 0x001B74C0, once a frame: while its fade runs, each of its sets' lights moved toward the lights they are of and
     // the set's color toward its second one; then its two objects' steps.
     void step();
@@ -80,6 +85,7 @@ struct Object70BB18Entry {
     void fadeFrom(const Object70BB18Entry* old, int32_t frames_);
 
     Object70BB18Entry* m00 = nullptr;   // +0x00: the next free slot, while the slot is free
+    int16_t m04 = 0;                    // +0x04: its number: six times it is its first set's among the 51
     int16_t m06 = 0;                    // +0x06: the rooms it is for, by their +0x3FC
     // +0x08: its color sets; the first's number (+0x04) is secondNumberOf's answer, the fourth's firstNumberOf's
     LightColorSet* sets[6] = {};
@@ -92,10 +98,11 @@ struct Object70BB18Entry {
     uint8_t m35 = 0;                    // +0x35: whether +0x20 says if the fourth set has a color of its own
 };
 
-// One of the 32 objects the array at +0x7C holds (0x54 bytes).
+// One of the 32 lists of lights the array at +0x7C holds (0x54 bytes).
 struct Object70BB18Item {
     static constexpr uint32_t k3dsSize = 0x54;
-    Object70BB18Item* m00 = nullptr;   // +0x00: the next free slot, while the slot is free
+    Object70BB18Item* m00 = nullptr;   // +0x00: the next free slot, while the slot is free (over the list's count)
+    display::LightList list;           // +0x00
 };
 
 // A pair of colors and their settings (0x38 bytes, 0x00234AA4): 51 at +0x284 and 6 at +0xDAC.
@@ -109,19 +116,6 @@ struct LightColorSet {
     uint8_t m14 = 0, m15 = 1, m16 = 1, m17 = 1;    // +0x14
     // +0x18: its color, and the one it fades to (0x006A8B44's 0.0 and 0x006A8B40's 1.0)
     float colors[2][4] = {{0, 0, 0, 1}, {0, 0, 0, 1}};
-};
-
-// The two 0x38-byte objects at +0xEFC (vtable 0x006CEEEC, whose one slot, 0x001B7980, gives back the blocks at +0x20
-// and +0x24).
-struct LightBlockPair {
-    static constexpr uint32_t k3dsSize = 0x38;
-    int16_t m04 = -1, m06 = -1;                    // +0x04
-    uint32_t m08[6] = {};                          // +0x08
-    void* m20 = nullptr;                           // +0x20
-    void* m24 = nullptr;                           // +0x24
-    uint32_t m28 = 0, m2C = 0;                     // +0x28
-    float m30 = 1.0f;                              // +0x30
-    uint8_t m34 = 0, m35 = 0;                      // +0x34
 };
 
 // The singleton's members past its disposer (+0x00, LightSingleton's): the tests' stand-ins are made as these alone.
@@ -171,6 +165,32 @@ struct Object70BB18 {
     // 0x0016B5B8, from the change of area: the entry of the area `area` (by its +0x06) made the one shown, faded in from the
     // one before over `frames` frames, the model instances and Link told. Nothing when none is shown yet.
     static void useArea(Object70BB18* self, int32_t area, float frames);
+    // A place's light made ready and dropped (place_light.cpp; docs/lighting-setup.md, "A place's light").
+    // 0x0016AF1C, once, from the world's making: the two lists of lights every place has (+0xF6C, +0xF70), from the light
+    // set's "gt_common.bch" (another file in the title scene and in the credits) and "cross_info_f.bch", given to the last
+    // three color sets by the second of the pair at +0xEFC; the items at +0x7C all given back.
+    static void setUp(Object70BB18* self);
+    // 0x0016B2E4: the file `name` of the light set's folder loaded; null when there is no such file.
+    static display::BchResource* loadLightSet(const sead::SafeString& name);
+    // 0x0016B1B8, for a new stage: nothing shown, the first 48 color sets and their rows of the GPU's lights as they start
+    // out, the areas' entries given back and the other of the two "LightHeap"s emptied for the new ones.
+    static void prepareStage(Object70BB18* self);
+    // 0x0016C710, when a stage is dropped: as prepareStage but for the rows and the heaps, the items given back and the two
+    // lights faded out. With `keep` the shown entry's color sets are kept at +0xDAC, and the items they are lit by.
+    static void dropStage(Object70BB18* self, int32_t keep);
+    // 0x0016A91C: an entry added for the area `area`; false when there is one.
+    static bool addArea(Object70BB18* self, int32_t area);
+    // 0x0016A910 and 0x0016B438 (upstream's matched copies are the ones counted): +0xFA8 set, the lights off.
+    static void turnOff(Object70BB18* self, uint32_t at);
+
+    // Inline in prepareStage and dropStage: the first 48 color sets without lights, and the entries given back.
+    void clearColorSet(uint32_t i);
+    void releaseEntries();
+    // Inline in setUp and dropStage: item `i` given back to the free ones (still in the array), and `num` of the array's
+    // places from `i` closed up (0x0048C320).
+    void freeItem(int32_t i);
+    void eraseItems(int32_t i, int32_t num);
+
     // 0x0016B8DC: Link's models given the shown entry's numbers for their material states (0x001DD0C0).
     void tellLink();
 
@@ -191,7 +211,9 @@ struct Object70BB18 {
     Object70BB18Entry* ptrs264[8] = {};    // +0x264
     LightColorSet colors284[51];           // +0x284
     LightColorSet colorsDAC[6];            // +0xDAC
-    LightBlockPair pairs[2];               // +0xEFC
+    Object70BB18Entry pairs[2];            // +0xEFC
+    display::LightList* mF6C = nullptr;    // +0xF6C: the lights of "gt_common.bch" (not set by the maker)
+    display::LightList* mF70 = nullptr;    // +0xF70: those of "cross_info_f.bch" (the same)
     Object70BB18Entry* mF74 = nullptr;     // +0xF74: the entry of the area shown (0x0016B5B8 finds it by its +0x06)
     uint32_t mF78 = 0;                     // +0xF78
     float mF7C = 1.0f, mF80 = 0.5f, mF84 = 1.0f, mF88 = 0.85f;   // +0xF7C

@@ -78,10 +78,10 @@ public:
     uint8_t m579 = 0;                           // +0x579: "sw"'s bool
     uint8_t postEffectFlags = 0;                // +0x57A: 1 "no_pe", 2 "peclr"
     uint8_t fixedFlags = 0;                     // +0x57B: a bit for each "isfixed" key there was
-    uint8_t m57C = 0;                           // +0x57C
+    uint8_t m57C = 0;                           // +0x57C: "isdark"
     uint8_t changed = 0;                        // +0x57D: set by every key the reader took
     uint8_t m57E = 1;                           // +0x57E
-    uint8_t m57F = 0;                           // +0x57F
+    uint8_t m57F = 0;                           // +0x57F: "darkbgsp"
     uint8_t follow = 0;                         // +0x580: "follow"
     int8_t kind = 0;                            // +0x581: 0 "cmn", 1 "crs", 2 "stg", 3 "obj"; below 0, found by the reader
     uint16_t m582 = 0;                          // +0x582
@@ -94,7 +94,8 @@ public:
 };
 
 // The environment with a name of its own (made inline in 0x002738F4 and 0x00300BE4 over the base): its name at
-// +0x588. Its slots (0x00387E0C, 0x00387D10) are not reached at the start-up: they stop the program.
+// +0x588. Its slots (0x00387E0C, 0x00387D10) also take the entry's darkness: "isdark", "darkbgsp" and the name of a light
+// set, "dlgt".
 class NamedSceneEnv : public SceneEnv {
 public:
     static constexpr uint32_t k3dsSize = 0x5D4;
@@ -102,11 +103,11 @@ public:
     void reset() override;
     void read(const ByamlIter& entry) override;
 
-    sead::FixedSafeString<64> envName;   // +0x588
+    sead::FixedSafeString<64> envName;   // +0x588: "dlgt", "cmn_darkness.bch" until then
 };
 
 // 0x00300BE4: the environment the "_SW" lists fill (0x620 bytes): 32 halfwords at +0x5E0, counted at +0x5D4. Its slots
-// (0x00300780, 0x0030059C) are not reached at the start-up: they stop the program.
+// (0x00300780, 0x0030059C) take the entry's list "areaId" into them, then the named one's.
 class SwitchSceneEnv : public NamedSceneEnv {
 public:
     static constexpr uint32_t k3dsSize = 0x620;

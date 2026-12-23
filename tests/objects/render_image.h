@@ -256,7 +256,7 @@ inline void holder50450C(BlockImage& img, const Holder50450C& h) {
     x.u32(0x10, slotAt(a.work));
     for (const auto* f = a.freeHead; f; f = f->next)
         w.u32(slotAt(f) - w.address(), slotAt(f->next));
-    w.u32(0x658, h.m658);
+    w.u32(0x658, slotAt(h.m658));
     perspective(w.sub(0x65C), h.perspective);
     w.u8(0x714, h.m714);
 }

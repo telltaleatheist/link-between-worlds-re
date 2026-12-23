@@ -153,7 +153,7 @@ std::string given(const sead::Heap* heap) { return "," + hex(heap ? heap->object
 std::string shadows() { return "," + hex(uint32_t(albw::display::ModelInstance::sShadowMode)); }
 
 const albw::WorldParts kAnswers = {
-    [] { answered(0x00271494); },
+    [] { logged(0x00271494); },
     [](sead::Heap* h) { answered(0x004C6668, given(h)); },
     [](CollisionMgr&) { answered(0x004AB3EC); },
     [](sead::Heap* h) {

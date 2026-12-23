@@ -1,6 +1,6 @@
 # The world's own frame: what runs once a place is loaded, and what takes it down
 
-Written 2026-12-22, at 32fa0b9e (ALBW-353), as a survey: nothing here is ported unless it says so (W1, W6, W7 and most of W9 are: "What is ported", below). docs/stages.md has how a
+Written 2026-12-22, at 32fa0b9e (ALBW-353), as a survey: nothing here is ported unless it says so (W1, W2, W5, W6, W7 and most of W9 are: "What is ported", below). docs/stages.md has how a
 stage's file becomes a place with things in it. This is what stands around that: the object that owns the place, its step, the
 camera, and what happens when Link leaves.
 
@@ -196,6 +196,10 @@ reaches it, it ends as 1. Kinds 6 to 8 don't: their count stays at the limit.
 **W7**, in `src/game/common/way_in_event.cpp` ("The event of a way in", above), with the room Link is in and the rooms that lead to one in `stage_object.cpp`, the interface's part and Link's bit in `world_objects.cpp`, the wrapper in `game_input.cpp`. A walk between rooms lets
 go of the two eyes' views (`0x0012F62C`, docs/startup-world.md), which the tests of the event answer (`WayInParts`). **One stop is left:** at the end of kind 3, the stage object's own destructor (`0x0027735C`), which runs as the left half is emptied. Tests: `way_in`, `way_in_room`,
 `way_in_maps` and `way_in_parts` (`tests/differential/test_way_in.py`, `tests/objects/way_in.py`).
+
+W5, in `src/game/graphics/place_light.cpp` and `scene_env.cpp`: a place's light, made ready and dropped (docs/lighting-setup.md, "A place's light"). `0x00271494` in the table above is
+its first part. It took five functions that the list below leaves out or gives to L6 (`0x0016A91C`, `0x0016B2E4`, `0x001B78E0`, `0x001E0B94`, `0x0026FB30`) and the reset and read
+of a stage's environment (`0x00387E0C`, `0x00387D10`). `0x00270E38`, which gives an area its lights, stays with L6: a stage made ready stops there.
 
 **What each reads of those before it**, so why the order matters:
 

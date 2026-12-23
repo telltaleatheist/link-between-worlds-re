@@ -22,6 +22,9 @@ class SafeString;
 }  // namespace sead
 
 namespace albw {
+
+struct Room;
+
 namespace display {
 
 // The 0x58-byte object the filter makes (0x0016D9C0): cleared, a disposer in the heap holding it, its own address at
@@ -127,6 +130,12 @@ public:
     void fadeOthers(uint32_t frames);
     // 0x00270954: with the filter shown and its color reached, it fades out over 30 frames, and the one at +0x1C in.
     void fadeOut();
+    // 0x00270114, for a new kind of place: the filters shown forgotten and their heap emptied; the holder's own fades out when a
+    // demo runs in a place of kind 8 or 0x26, or, when dropKind found it on and Link's +0xC0 is set, fades in.
+    static void prepareKind(PostEffectHolder* self);
+    // 0x002700A8, when a kind of place is dropped: the same forgotten, the holder's own filter clear, and whether it was on
+    // kept (+0x5D).
+    static void dropKind(PostEffectHolder* self);
     sead::SingletonDisposer<PostEffectHolder> singletonDisposer;   // +0x00
     PostEffectFilter* filter = nullptr;   // +0x10
     PostEffectFilter* m14 = nullptr;      // +0x14: up to two filters more
@@ -161,6 +170,29 @@ public:
     // 0x00271968: each entry of the file's `name` list that has kind's key read into the next environment of the
     // second pool, numbered by its place there.
     void readSwitchEnvironments(int32_t kind, const sead::SafeString& name);
+
+    // The environments of the place the game goes to (place_light.cpp; docs/lighting-setup.md, "A place's light").
+    // 0x00271494: the light singleton's set-up, called on this object and not using it.
+    static void setUpLights();
+    // 0x002722F8, for a new kind of place: the environment of its kind read (the row's name without the number at its end,
+    // and that with "_SW", but not for the title scene's), and the post effects dropped.
+    void prepareKind(const Room& room);
+    // 0x0027170C, for a new stage: the environments of its row read, the lights made ready, the areas' environments and
+    // entries made, then a fog for each of the two that one of the environments in use names.
+    void prepareStage(const Room& room);
+    // 0x00271360 and 0x002738C0, when a kind of place and a stage are dropped. `keep` is Object70BB18::dropStage's.
+    void dropKind();
+    void dropStage(int32_t keep);
+    // 0x002714A4: the areas' environments: one for each entry of the file's `name` list that has the key "obj", then the
+    // switches'; and the lights' entries, for no area (-1) and for each of them.
+    void makeAreas(const sead::SafeString& name);
+    // 0x00272128: the first pool's environment of `like`'s kind, flag and numbers, else its next, reset, for objects, named
+    // `name`.
+    SwitchSceneEnv* areaEnvironment(const sead::SafeString& name, const SwitchSceneEnv* like);
+    // 0x002725D8: each of the switches copied into the first pool's environment for it.
+    void copySwitches();
+    // 0x00270E38: the lights' entry of the area `area` given its color sets. Not ported, stops the program.
+    static void (*sGiveAreaSets)(AssetSingleton& self, int32_t area);
 
     // 0x00273210, from the lights' step: the area's environments that wait on a flag (the first pool's, +0x578 the flag's
     // bank and +0x576 its number) come on and go off, the last to come on is the area Link is in, and when that changes
@@ -198,6 +230,7 @@ public:
     sead::NamedResource* sceneEnv = nullptr;                     // +0x7CA8: SceneEnv.byaml
     int32_t m7CAC = -1;                                          // +0x7CAC: the environment in use, by its place in the pool
     int16_t m7CB0 = 0;                                           // +0x7CB0: looked for in kind 3's numbers (not set by the maker)
+    int16_t m7CB2 = 0;                                           // +0x7CB2: the number 0x002724E0 is given with it (the same)
     int32_t m7CB4 = 1;                                           // +0x7CB4: the frames an area's change takes
     int32_t m7CB8 = 0;                                           // +0x7CB8: the environments on (+0x7CC0 points at +0x7CC4)
     int32_t m7CBC = 10;                                          // +0x7CBC

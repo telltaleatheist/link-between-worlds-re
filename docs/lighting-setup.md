@@ -173,6 +173,48 @@ a fog section, one fog each.
   survey read as near and far distances and three float 1.0 scale values; the 20 files and the name of the sets are
   in the dump's scene files. How a fog entry reaches the entry array 0x565130 reads: **not checked**.
 
+## A place's light
+
+Ported in `src/game/graphics/place_light.cpp` (ALBW-391) but for one part, named below. A room gets its light from `World/Byaml/SceneEnv.byaml`: which light
+files, background lights, fogs, colors and filter it uses. Its entries go by the names of the rooms in `Mapdata.byaml`, and each says what it is for with one key:
+
+| key | the entry is for | example |
+|---|---|---|
+| `cmn` | everywhere: the file's "Common" | |
+| `crs` | a kind of place: the room's name without the number at its end | `CaveDark` |
+| `stg` | one stage: the room's name | `CaveDark5` |
+| `obj` | an area inside a stage, by the numbers in its "areaId" | `CaveDark10` |
+
+Names with "_SW" at their end are changes that come and go with the game's flags: the same keys, and in "sw" the flags that turn them on.
+
+**Once a scene** (`0x00271494`, all of it in `0x0016AF1C`): two light files that every place shares are read, `gt_common.bch` and `cross_info_f.bch`, and given to the color sets
+48 and 50. The title reads `title_triforce.bch` in place of the first, and the credits `staffroll_picture.bch`: the engine's +0x25 says which it is.
+
+**For a new kind** (`0x002722F8`): the lights are turned off, everything read for the last kind is forgotten, and the kind's own entry is read, then its "_SW" ones. The title's
+first room gets no "_SW" ones. The filters' heap is emptied (`0x00270114`). With a cutscene in kinds 8 and 0x26, or with the byte `+0x5D` set by the last kind's end
+and the byte at +0xC0 of Link's part, the filters change (`0x00270954`, `0x002707A4`); what that looks like in the game is not checked.
+
+**For a new stage** (`0x0027170C`), in this order:
+
+1. The last stage's "_SW" entries go, the kind's stay; then the stage's own entry and its "_SW" ones are read.
+2. The lights are cleared (`0x0016B1B8`): 48 color sets and their rows of the GPU's lights as they were at the start, and the areas' entries given back. Of the two
+   "LightHeap"s the other one is emptied for the new stage, so what the last stage had is still in memory while the new one is made.
+3. Each area gets an environment (`0x002714A4`): one for each `obj` entry, and one for each different "sw" among the "_SW" ones. Two "_SW" entries of the same kind, with
+   the same first two numbers in "sw" and the same areas in any order, share one (`0x00272128`), and the later one's values stay.
+4. An entry in the lights is made for the stage as a whole (its number -1) and for each of those areas (`0x0016A91C`, up to 8), and **`0x00270E38` gives each its
+   lights. That one is not ported** (4.3 KB with what it calls, L6 of docs/stages.md): it is a named stop, `AssetSingleton::sGiveAreaSets`.
+5. The two fogs: the stage's own if its file is there, else the kind's, else the common one (`0x0050419C`). A fog is kept by its name and which of the two it is.
+
+**When a stage is dropped** (`0x002738C0`, `0x0016C710`): the lights fade out and everything step 2 clears is cleared but for the GPU's rows and the heaps. Asked to keep
+them, it copies the six color sets shown to +0xDAC first and holds on to the lists of lights they use. **When a kind is dropped** (`0x00271360`) the counts go to 0
+and the filters' heap is emptied.
+
+**A dark place** has "isdark" in its entry; then "dlgt" names the light file of what glows there, `cmn_darkness.bch` when it names none, and "darkbgsp" is one more switch.
+Only the stage's, the areas' and the "_SW" ones read these; a kind's own entry can't make a place dark.
+
+The test (startup_place_light) takes every room of the player's Mapdata that has an entry of its own, and one room for each kind that has one, through all of this, one place after
+another. "DungeonGanon5" and "EnemyAttack" are in the file but no room's name leads to them; who reads them is not checked.
+
 ## What it means for option A (ALBW-32)
 
 Option A replaces the builders and the command-list copies and never reads register words. For lighting that gives:

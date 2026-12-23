@@ -21,6 +21,7 @@
 #include "game/common/object_0070bb18.h"
 #include "game/common/play_camera.h"
 #include "game/common/world_objects.h"
+#include "game/graphics/asset_singleton.h"
 #include "game/graphics/model_instance.h"
 #include "game/sead/heap.h"
 #include "game/sead/task_mgr.h"
@@ -28,7 +29,7 @@
 namespace albw {
 
 WorldParts gWorldParts = {
-    [] { notPorted(0x00271494); },
+    [] { display::AssetSingleton::setUpLights(); },
     [](sead::Heap*) { notPorted(0x004C6668); },
     [](CollisionMgr&) { notPorted(0x004AB3EC); },
     [](sead::Heap*) { notPorted(0x005183CC); },

@@ -82,7 +82,7 @@ def cases():
     case(whole + ['woengine 3', 'wostart %x' % ALL, 'woleave 1', 'wodel'])
     case(whole + ['woengine 2', 'jsave 1', 'wostart %x' % ALL, 'wodel'])   # the events are not listened to, the save is not taken
     # Each of what is not ported, stopped at
-    makers = list(world_read.STOPS[:9])
+    makers = list(world_read.STOPS[:8])
     for n, at in enumerate(makers):
         case(whole + ['wostart %x' % n], 'notported@%x' % at)
     # Something it needs is not there
