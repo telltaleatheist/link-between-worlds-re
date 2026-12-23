@@ -402,12 +402,12 @@ list**, so the camera can start at once: W8 and W9 give a camera that stands and
 Until its actors are ported a place stands still and empty, so W1, W4, W6 and W9 are the four that show most.
 
 **ALBW-330** is W8 to W13. Its functions `0x0034F96C` and `0x00120FBC` (ported with P2) are here and in P2 (docs/file-select.md). W10 is nearly one function and can't
-be cut smaller. W13 never ran.
+be cut smaller. W13 never ran. Its ray through the collision (`0x004A8030`) is needed by two of Link's stories too (H9 and H11, docs/link.md).
 
 **Left out, with why:**
 
 - **Everything alive, Link included.** The actors' own code is by far the most: about 247 KB with no story ran over all the runs. Link made
-  (`0x005182D0`) adds about 19 KB and Link put at his door or taken out (`0x001DB8D8`, `0x005183A4`, `0x00518488`) another 19 KB. They need their own survey.
+  (`0x005182D0`), put at his door (`0x001DB8D8`) and taken out (`0x00518488`) have their own survey: docs/link.md, "Making Link", stories H1 to H12. `0x005183A4` came with W15.
 - **The HUD and the menus.** The world only calls their holder (`0x00518D08`, `0x005191F4`, `0x00519594`, `0x0051A350`, `0x0051AA64`, `0x0051C3C8`, `0x0051C900`), but in the
   game itself that makes every screen: 65 KB ran. What of it one screen keeps is a design question first (docs/hud.md, docs/menu.md).
 - **Cutscenes**: `0x004B1A6C`, `0x004B0A0C`, `0x004B77C4`, `0x00122DC0` and the script reader under them (`0x004B79BC`, 5,080). 9 KB ran before the run ended.

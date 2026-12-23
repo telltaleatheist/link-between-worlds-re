@@ -413,7 +413,8 @@ scene's own classes that did not run. Shared code that already has a story is le
 | **all** | | **108,924** | **392** | | | |
 
 **The order.** T1 and T2 put a title on the screen that takes a button. F1 to F10 then make the file select work, on black. M1 to
-M4 and T3 add the 3D logo; M1 to M4 serve every animated model in the game, not only this scene. P1 and P2 wait for the
+M4 and T3 add the 3D logo; M1 to M4 serve every animated model in the game, not only this scene. Link's own stories meet 20 functions of M1, M2, M3
+and T3 as well (docs/link.md, "Making Link"): whoever comes first ports them. P1 and P2 wait for the
 stage loader and are of little use before the actors.
 
 **Left out, with why:**

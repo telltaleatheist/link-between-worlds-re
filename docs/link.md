@@ -1,7 +1,7 @@
 # Link
 
 Link's code: the Player object (0x728 bytes, made by the factory 0x0060456C with the constructor 0x001DEA54) and what hangs off it. This page holds the harness
-that every Link story tests with, then the parts ported so far.
+that every Link story tests with, then the parts ported so far, and last how Link is made, put at his door and taken out, with what of it is open ("Making Link").
 
 ## The harness
 
@@ -233,10 +233,10 @@ it was read at.
 
 ### Where the Player's frame goes
 
-The Player's vtable is 0x006D1A9C; slot 2, the one nearly every actor overrides, is its per-frame update 0x001DE420
+The Player's vtable is 0x006D1A88; its +0x1C, the slot nearly every actor overrides, is its per-frame update 0x001DE420
 (calc). It returns early while Player +0x6BB is set (after a call to 0x002927A0 with its third argument 1), else
-updates its parts in turn: +0x5F8's 0x002D3CD4, the sword (+0x5FC, 0x0031E324), the hammer (+0x604, 0x003426E4),
-0x001DD1D8, **the state machine (0x002927A0 on +0x614, with the Player's +0x608)**, 0x00342C24, the rods (+0x608,
+updates its parts in turn: the gauge (+0x5F8, 0x002D3CD4), the stick (+0x5FC, 0x0031E324), his movement (+0x604, 0x003426E4),
+0x001DD1D8, **the state machine (0x002927A0 on +0x614, with the Player's +0x608)**, 0x00342C24, what can hit him (+0x608,
 0x00361C34), 0x001DC9C8, the wall merge (+0x618, 0x002D12F8), the low-hearts warning sound, 0x001DCF58 and
 0x002904F8 on +0x614. The Player constructor 0x001DEA54 doesn't use main's StateMgr (0x0010A794); the machine is
 the game's own, below.
@@ -1126,3 +1126,424 @@ Breaks: every check fails when broken but seven, whose breaks are equivalent cha
   kinds compare them with 3, and +0x440 with 1); what 0x0018B874, 0x004E2880, 0x00148724 and 0x0051E5F8 do.
 - Whether anything outside 0x002927A0 and the actions asks for a state change (0x002D55D0's callers are not counted).
 - Which of the 178 states the game ever enters.
+
+## Making Link
+
+Written 2026-12-23, at d6df9cc9 (ALBW-420), as a survey: nothing in this section is ported unless it says so. It follows Link from the call that makes him to
+the first moment he can be drawn, and to the end of the scene. docs/world-frame.md has the world around him.
+
+"Ran" means seen in the original, in the test harness. "Read" means read in the code and never seen running. Sizes are bytes of the original's code.
+A function is **open** when neither the main branch nor a branch already accepted for it has it. "Shared" means that other actors use it too.
+
+### In short
+
+- **Link is made once, with the scene, and then only moved.** The scene's prepare makes him (`0x005182D0`). Each stage puts him at a door (`0x001DB8D8`).
+  He is taken out at the scene's end only (`0x00518488`), not when he leaves a stage or a dungeon.
+- **He is an actor like the others**: made through the same queue, on the same base class. What is his own is eleven objects hung on him.
+- **72,062 bytes in 287 functions are open under the three moments.** 56,396 of them, in 221 functions, are the twelve stories below. The rest has a name in another survey.
+- **Six stories can start at once** (H1 to H6), and touch different files but for three small meeting points ("What can start at once").
+- **Taking him out is nearly free**: his own part of it is 124 bytes. The rest lets go of links every actor has.
+
+### The order he is made in
+
+**1. The call** (`0x005182D0`, called once, from `0x004EE6C8` in the scene's prepare). It fills an empty placement record (`0x002DFF7C`), finds the profile of kind
+0x20 (`0x0019B04C`; the kind is the word at `0x006930E0`), and hands both to the actors' queue (`0x004C4AF4`, ported). That gives him a number and a heap and calls his factory.
+What comes back is asked for its class (`0x0052ED54`) and kept at +0x14 of the object at `0x00711010`, the one that also holds his models.
+
+**2. The factory** (`0x0060456C`): 0x728 bytes, then the constructor. The only word that holds its address is his kind's entry at `0x005B8AC0`.
+
+**3. The constructor** (`0x001DEA54`, 2,536 bytes, ran). In this order:
+
+| at | what the code shows it to be | made by | size | table | its code | story |
+|---|---|---|---|---|---|---|
+| +0x000 | the actor all others are built on, with place, effects and sounds. One part of it is open: the object at +0x408 his effects' links are followed by (`0x002978FC`) | `0x00150E40` | 0x40C | `0x006D1A88`; `0x006D1AE4` at +0x320 | ported (`Actor006F64F4`) but for that | H1 |
+| +0x40C | the player's data: a number for each item (2 for most until a save is read), 999, and two lists of 0x40 bytes | `0x00255D48` | about 0x18C | none | 292 | H1 |
+| +0x5F4 | his body against the ground and walls: two lists of 0x30 contacts of 0x9C bytes. Shared: four other callers | `0x001FE6C8` | 0x3DC8 | none | 416; its reset `0x001FE4C0` ported | H1 |
+| +0x5F8 | the energy gauge | `0x002D40FC` | 0x3C | `0x006DD688` | ported (`PlayerPart5F8`) | |
+| +0x5FC | the buttons and the stick | `0x0031E4DC` | 0x38 | `0x006E0744` | ported (`PlayerPart5FC`) | |
+| +0x600 | **his drawn model**: Link_model, a second one (Link_model_sl), six animations that choose his version (Link_Change, SheathChange, BraceletChange, GloveChange, BootsChange, FaceChange), two that move him, the picture of him drawn beforehand (+0x30, `0x0030022C`, ported), ten joints by name | `0x0028C954` | 0x144 | `0x006DA424` | 3,100, and what it calls | H2 |
+| +0x604 | **how he stands and moves**: his last good place and four older ones, what he touches this step and the step before | `0x003441F0` | 0x53C | `0x006E2FFC` | 1,948 | H3 |
+| +0x604's +0x28 | the flat Link: FrescoBase.bch with a normal map, FlatLightBow.bch and its arrow | `0x002D34B4` | 0x104 | none | 1,620 | H3 |
+| +0x608 | **what can hit him**: six shapes, put into the collision (`0x004A9948`, ported) under his number | `0x003623F8` | 0x5D4 | `0x006E492C` | 1,200 | H4 |
+| +0x610 | what he looks at | `0x0038F174` | 0x20 | `0x006E6DA8` | ported (`PlayerPart610`) | |
+| +0x614 | **the state machine**, with seven events at +0x60 to +0x78 | `0x002933AC` | 0x17C | `0x006DA494` | ported (`StateMachine`); the seven are 4,892 | H5 |
+| +0x618 | the wall merge | `0x002D1348` | 0x34 | `0x006DD678` | ported (`PlayerPart618`) | |
+| +0x61C | the slit image | `0x002D4C30` | 0x3C | none | ported (`SlitImage`) | |
+| +0x630 to +0x690 | the 25 things he can hold or wear, one of them made twice | see "The effect slots" | | | ported (`EffectSlots`) | |
+| +0x694 | three button slots of 12 bytes: item 0, none, item 8 | `0x002D4404` | 0x24 | none | 48 | H1 |
+| +0x6E4 | the path he follows when a talk moves him | `0x001E6898` | 0x28 | none | 84 | H1 |
+| +0x2E4 | he listens to the events (`0x004ECF6C`). Shared: 58 callers | | | | 20 | H1 |
+| `0x0070FB60` | the one object the rest of the game asks about Link (`0x003614CC`), told where his things are (`0x003613F0`) | | | `0x006EF7DC` | 204; ours stands made up (`Object0070FB60`) | H1 |
+| +0x60C | his shadow, one of eight kinds, by his profile. Shared: two other callers | `0x0054D8B0` | 0x20 | none | 704; the shadow itself (`0x002C3980`) ported | H1 |
+
+Last the sound object at `0x00711F50` is told of him (`0x0014A0E8`), which keeps him at its +0x58 and hands him on; what it does with him is not traced here.
+
+**4. Set up** (`0x0014E5FC`, ported, calls his slot +0x3C, `0x001DBEE4`). His effects get two numbers, 352 and 178. He has 178 states; that this is why, and what 352 is, is not checked.
+They are given his model's joints, and the name "PlayerObject" to look their links up by (`0x003525AC`). That stops today at the sounds' links: H6.
+
+### Put at his door
+
+`0x001DB8D8` runs on into `0x001DB8E0`. It has one caller, a stage made ready (`0x004EE8DC`, W4), which gives it the place and the way of the entrance. In order:
+
+1. When his items' models were read again (+0x6BE), all 25 things are made again in their heap (`0x001E1ECC`, W16).
+2. His hearts, at +0x598 in quarters. In two kinds of place (7 and 0x25) they are filled. Elsewhere, when he has none left and +0x6C8 is set, he gets half of what he can
+   have in whole hearts, three at least. `0x0036164C` sets that byte, called by the machine's event for going down (`0x00502B40`), which then asks for the next place.
+3. Each of the three button slots is checked (`0x002D4434`).
+4. The place and the way are taken. Only in state 0x28, DamageSceneChange, does he keep the last good place his movement noted.
+5. Everything is set back: his body, the gauge, the stick, his movement (`0x00340704`), the shapes (`0x00361C34`), the state machine and the wall merge.
+6. **The state he arrives in** (`0x0028F370`): StageIn, unless what he was doing asks for another. Out by a door or a stair becomes in by one, a fall goes on falling, swimming on
+   swimming, a warp ends as the same warp. In stage 0x2A of Hyrule's field he is healed whole.
+7. Model, painting and things are hidden, and **`0x001DC9C8` makes him ready to draw**: the version of each part, his pose (`0x0028C068`), each thing's own step, what is shown (`0x001DD530`), the shadow.
+8. In the game itself he is shown. Behind the file select and in the demos' kinds (8 and 0x26) he goes to state 0x90, DemoNoMainGame, and the machine is run once. That hides him again.
+
+It ran at calc 183 of every run, for the first room, and again at each change of place, a room or a dungeon: the same functions each time. Only step 8's second half ran, since no run reached the game itself.
+
+**A shared piece.** `0x001DC9C8` is also the end of his own frame (`0x001DE420`). So H7 and H8 are not only for the door: they are how he is drawn at every step.
+
+### Taken out
+
+`0x00518488` jumps to `0x00292770`: he is asked for state 0 and the machine is run once, so whatever state he was in is left by its own end. Its one caller
+is the world's end (`0x004EFCA0`). Then everything alive goes, him with it (`0x001DF43C`): the sound object forgets him, and the base class (`0x001510A4`, ported) lets go of his
+effects. His parts have no end of their own here: they go with the heap. The untouched title ran it, at calc 3726.
+
+### What really runs
+
+| moment | open | functions | ran | what did not run |
+|---|---|---|---|---|
+| made | 38,130 | 136 | 26,814 | the starting of effects and sounds once they are linked (K7, K8, K15), and small halves of H2 and H6 |
+| put at his door | 50,168 | 201 | 25,220 | the same, back to safe ground (H11), the rooms' change (most of H12), and hearts taken |
+| taken out | 29,612 | 135 | 5,016 | the same: no effect or sound was going |
+| **all three** | **72,062** | **287** | **46,322** | a function two of them need is counted once |
+
+By part of him, what ran is in the stories' table: all of H3 and H4, and nearly all of H1, H2, H5 and H8.
+
+### The stories proposed
+
+In the order the game reaches them. Where "ran" is less than "bytes", the rest is reached only by code that was read.
+
+| story | what it is | bytes | fns | ran | for players | the test that reaches it | needs |
+|---|---|---|---|---|---|---|---|
+| H1 | Link himself: the actor, his smaller parts and his shadow; and taken out | 5,216 | 28 | 5,056 | there is a Link in the game | `0x005182D0` with the big parts answered: the object, its lists and its calls in order compared; then `0x00518488` and `0x001DF43C` | nothing |
+| H2 | His drawn model and its two motions | 5,728 | 14 | 5,648 | his body, with sheath, bracelet, glove, boots and face in the right version | `0x0028C954` alone, on the player's files (as `link_models` reads them): the instances, animations and joint numbers compared | W16's two helpers (280 bytes), or takes them |
+| H3 | How he stands and moves, and the flat Link | 3,984 | 7 | 3,984 | the state his walking and falling is worked out in, and his painting | `0x003441F0` on the player's files, then `0x00340704` on a drawn state | the same two helpers |
+| H4 | What can hit him: six shapes in the collision | 2,456 | 10 | 2,456 | enemies and hazards can touch him | `0x003623F8`, then `0x00361C34` for the states and joints it tells apart; the shapes compared | nothing |
+| H5 | The seven events his state machine holds | 4,892 | 17 | 4,876 | going down, warps, the bell and camera moves can take over | `link_machine_build` with the seven made for real, every byte compared | W7's event class (at work) |
+| H6 | An actor's links to sounds and effects, made and let go; every actor's | 3,448 | 25 | 3,148 | his steps, sword and voice find their sounds; so do everyone's | `effect_links` past its stop at `0x004A6848`, then the end; on the player's two link files and made-up ones | nothing |
+| H7 | His pose: which motion plays, his joints, his flashing | 7,336 | 24 | 6,532 | he moves instead of standing stiff | `0x0028D580` for every number, `0x0028D820` through a motion, `0x003790A0` on drawn joints; then `0x0028C068` whole | H2 |
+| H8 | What of him is shown this step: model, painting, things in his hands, shadow | 4,648 | 37 | 4,376 | you see him, with the right things in his hands | `0x001DC9C8` for each value of the machine's +0x84 and each flag, his calls compared | H2; H7 for the whole |
+| H9 | Put at his door | 3,796 | 18 | 3,212 | he stands where he came in, reset, in the state his way in asks for | `0x001DB8D8` for each old state `0x0028F370` tells apart; then behind the file select | H1, H3, H4, H8; W16's `0x001E1ECC`; W13's ray for one case |
+| H10 | The states a scene puts him in (kind 20): built, entered, left | 6,884 | 19 | 4,708 | he waits hidden behind the file select; warps, whirlwinds and scenes can start | `link_machine_change` with kind 20 real, one case for each of its states | H7, H8; its sounds need K15 |
+| H11 | Back to safe ground | 5,456 | 13 | 76 | after a hit or a fall that left him nowhere, he comes back where he last stood well | `0x001DC4C8` with made-up ground in the collision | H3, W13's ray (`0x004A8030`) |
+| H12 | The way in is over: the other rooms change with him | 2,552 | 9 | 432 | the walk in ends, and the rooms around him change over | `0x002FD11C` for each of the event's five kinds, on a stage with rooms | W7 |
+| **all** | | **56,396** | **221** | **44,504** | | | |
+
+**What each is made of:**
+
+- **H1**: the steps 1 to 4 above but for the parts that have their own story. Its shadow part, his body's contacts (`0x001FE6C8`), `0x004ECF6C` and `0x002978FC` are shared.
+- **H2**: `0x0028C954` and `0x0028DD64`, one motion's set-up for 0xB0 motions, used twice. Shared: `0x0016898C`, `0x00564A78`, `0x00169608`, `0x00522E7C`, `0x001692F8` and `0x002C2C9C`,
+  which serve every animated model.
+- **H4**: at every step `0x00361C34` puts the shapes round him, by joint and by state. `0x00432F48` and `0x00433694` are two slots of the shapes' classes. `0x004EDEA0` and `0x004D8054` are shared.
+- **H5**: what each of the seven is for is read from its names and slots only: a plain camera event; `0x002FCDA0`; going down (`0x00502E5C`); one that owns a heap,
+  GetMdlHeap, for the model of a thing he got (`0x001B687C`); the way in (`0x002FDFE8`); the bell and its warp (`0x00230174`: Wait, UI, SwingBell, Warp, TakeOff and two more); and `0x002FCFC8`.
+  Going down and `0x002FCFC8` are built on `0x00230DD0`, with the states Normal, CameraMove, Wait and Pop.
+  The event bases under them (`0x00502768`, `0x00230740`, `0x001663BC`, `0x00230DD0`) are shared: other actors' events are built on them.
+- **H6**: nothing of it is Link's alone. It is here because he is the first actor that links sounds.
+- **H7**: `0x003790A0` is called for each joint as the model is posed, and turns four of the ten by hand, by the motion that plays and by his way (which four is not looked up). Its two
+  helpers, `0x0014D7F4` and `0x0014D8A4`, never ran. `0x0053F7CC` and `0x0028D580` choose a motion; today the state machine asks its host for both.
+- **H8**: what is shown goes by the machine's +0x84, the item in use, and by flags. `0x002C34A4` and `0x00151148` to `0x001512B4` are the shadow's, shared by nearly every actor (189 callers).
+- **H9**: the resets, the arrival's state, `0x001DD48C` (hearts given and taken), and the invincible Link's blinking and sound (`0x0028FE68`), which the machine runs at every step.
+- **H10**: `0x002D7168` alone is 4,084 bytes. Only what state 0x90, DemoNoMainGame, takes of it ran: it hides him. Its frame (`0x002D8484`, 7,968) is not in here: it runs with his own frame. `0x004EA104` and
+  `0x00150A84`, a sound started at an actor, are shared by hundreds of callers.
+- **H11**: `0x00377308` counts to 150 while he has no hearts, then calls `0x001DC4C8`. So does kind 1, the states of taking a hit. It puts him
+  on the newest of five noted places where he fits, or on the ground under the newest, and has him swim when it was water. None of it ran but the counter being cleared. `0x004A7620` and
+  `0x004A8930`, a body pushed through the collision, are shared.
+- **H12**: `0x002FD11C` lets the event of the way in end (its +0x7D) and the camera start back (+0x7E); `0x00276ED4` puts each of the stage's other rooms in one of two states (3 or 4). What `0x00468030`
+  picks by the room is not checked.
+
+**20 of these functions, 6,308 bytes, also stand in docs/file-select.md's tables**, under M1, M2, M3 and T3: the title's 3D logo and Link meet the same model and link code. None of those stories
+was filed when this was written. Whoever comes first ports them. `0x003790A0` stands there as a curve; it is Link's own.
+
+### What can start at once
+
+| | files it writes | meets |
+|---|---|---|
+| H1 | a new `player/player.*`; `common/world_start.cpp` (its two stops), `actor/actor.cpp` | H6 in `actor.cpp` |
+| H2 | a new `player/player_model.*`; `graphics/model_animator.*` | H3 in W16's two helpers |
+| H3 | new `player/player_move.*` and `player/flat_link.*` | H2, as said |
+| H4 | a new `player/hit_receiver.*`; `collision/shape.h` | |
+| H5 | a new `player/player_events.*`, and the event bases | W7 in the event bases |
+| H6 | `effect/effect_links.*`, a new file for the sounds' links; `actor/actor.cpp` | H1 |
+
+**First H1, H2 and H6, or H1, H2 and H4**: those touch nothing in common but one function of `actor.cpp` in the first set, and nothing in the second. Then H7 before H8, as both write `player_model.*`; H9 when H1, H3, H4
+and H8 are in; H10 after it. H11 and H12 can wait: nothing needs them until he falls or walks between rooms.
+
+**Before H1 is cut, one thing to know: we have no Link yet.** What the ported parts call the Player is a plain struct with the fields they read (`src/game/player/effect_slots.h`). A second view of him is
+`Object0070FB60::Part10` (`src/game/common/world_objects.h`), which the camera, the title and the data of a kind read. H1 has to make one class of them, on `Actor006F64F4`. The struct holds copies of what the actor
+also has (+0x2CC, +0x3D0, +0x3E8), so every ported state and slot will be touched, by name only. The other stories can be tested without it: each part takes the Player as a pointer and reads a
+handful of its fields.
+
+**Where they meet the stories already planned.** W4 calls H9, and can be tested with it answered. W7's event is one of H5's seven, and at work now: `0x002FDFE8` and `0x00502768` drop out of H5 when it lands.
+W16 reads the files H3's flat Link is made of, and has the two helpers `0x002C11E8` and `0x00584C14`. W17 and W19 only move him. The camera that follows Link (ALBW-330, W10 to W13)
+needs his place, way and speed, so H1 and H3; W13's ray `0x004A8030` is needed by H9 and H11.
+
+### Left out, with why
+
+15,666 bytes in 66 functions, reached under the three moments and named elsewhere:
+
+| name | bytes | fns | ran | why it stays there | functions |
+|---|---|---|---|---|---|
+| K7 | 3,260 | 16 | 932 | an effect starts and stops by its link; reached here only in its first look for one | 0010DBB4, 0010F958, 0010F970, 0010FD9C, 001102AC, 001107D8, 00110848, 00110DF0, 00111008, 00111188, 001112A8, 0011130C, 001113A0, 00111C58, 003F7FA0, 003F7FB0 |
+| K8 | 6,624 | 17 | 0 | an effect's emitters; reached once an effect starts, which none did | 00111AA0, 00111F1C, 00112394, 00112448, 001124C8, 00112D2C, 00112EA0, 00112F38, 00112F68, 00112F74, 0011300C, 0011307C, 001130F4, 001132C0, 001132CC, 00113A34, 00113F2C |
+| K15 | 4,356 | 23 | 520 | a sound starts and stops by its link; the same | 0010F9AC, 00110080, 001100CC, 00110118, 001101DC, 00110244, 00110318, 001108B0, 00110988, 00110AC0, 00110AEC, 00110EE8, 00110FA0, 001118B8, 0014F0F8, 0019A020, 0019A6DC, 001DF624, 001E02B4, 004A6DE0, 00527794, 00569834, 005881C8 |
+| W13 | 1,060 | 2 | 0 | the ray through the collision; for H9 and H11 | 004A8030, 004A97F8 |
+| W16 | 296 | 3 | 296 | the flat Link's files; the two helpers H2 and H3 need, and the heap H9 asks for | 001E1ECC, 002C11E8, 00584C14 |
+| the harness's side | 70 | 5 | 70 | the C++ runtime, taken as it is met | 001002F4, 0010032E, 0010051C, 00100542, 00300E40 |
+
+Not counted, as nothing under the three moments calls them, in a run or in the code:
+
+- **His frame** (`0x001DE420`) and what only it calls: how he walks (`0x003426E4`, `0x00342C24`), his items, his death. It is the next survey.
+- **The states with no port** (kinds 1, 2, 6 to 9, 11, 15 to 17, 19, 22 to 24): a door could only reach them through the machine's tables, and none was.
+- **The parts' own ends**, which a scene's heap makes needless.
+
+### How it was measured
+
+The kept recordings of docs/world-frame.md: five of its runs of the original from the start of the program, every call with its caller (the title left alone; the file select with two changes of
+room; one into a dungeon; one over a field's edge; and a short one with every step kept apart). A function is counted when it is open and is called from one of the three moments' functions, in a run or by a direct branch
+in the code, or when it is the one a counted function runs on into (`shared/falls_into.tsv`). A script counts these and the tables' rows apart and compares: 287 functions and 72,062 bytes both ways, none
+without a name and none in two. What a recorded function runs on into counts as ran, though the recording has no call of it. "Nothing calls it" rests on a search of all branches and words of the binary.
+
+### Not checked
+
+- The game itself: in every run he was behind the title or the file select. That he is shown there, step 8's first half, was read only.
+- What each number of the player's data at +0x40C stands for, and which save field fills it.
+- What the seven events do beyond their names. Which place stage 0x2A of Hyrule's field is.
+- A kind of place whose door asks for anything but StageIn or DemoNoMainGame: read only.
+- Whether a real console ever fails one of the allocations the constructor is careful about.
+
+### The functions
+
+"Ran" says in which moment it was seen: `made`, `door`, `out`; `other` when only elsewhere in the runs, `-` never. "From" is one function that calls it.
+
+| story | address | bytes | ran | from |
+|---|---|---|---|---|
+| H1 | 0014A0E8 | 12 | made+out | `0x001DEA54` |
+| H1 | 0014A0F4 | 8 | made+out | `0x0014A0E8` |
+| H1 | 00151358 | 36 | made | `0x0054D8B0` |
+| H1 | 0015137C | 328 | made | `0x0054D8B0` |
+| H1 | 001DBEE4 | 112 | made | `0x0014E5FC` |
+| H1 | 001DEA54 | 2536 | made | `0x0060456C` |
+| H1 | 001DF43C | 60 | out | `0x004C4674` |
+| H1 | 001E6898 | 84 | made | `0x001DEA54` |
+| H1 | 001FE4E0 | 52 | made | `0x00100118` |
+| H1 | 001FE6C8 | 340 | made | `0x001DEA54` |
+| H1 | 00255D48 | 292 | made | `0x001DEA54` |
+| H1 | 0028BF6C | 84 | made | `0x001DBEE4` |
+| H1 | 0028F7B0 | 8 | door+out | `0x001DB8D8` |
+| H1 | 00292770 | 48 | out | `0x00518488` |
+| H1 | 002978FC | 56 | made | `0x00150E40` |
+| H1 | 002C3524 | 8 | - | `0x0054D8B0` |
+| H1 | 002C352C | 120 | - | `0x002C3524` |
+| H1 | 002D4404 | 48 | made | `0x001DEA54` |
+| H1 | 003613F0 | 68 | made | `0x001DEA54` |
+| H1 | 003614CC | 136 | made | `0x001DEA54` |
+| H1 | 00388008 | 32 | - | `0x0015137C` |
+| H1 | 004ECF6C | 20 | made | `0x001DEA54` |
+| H1 | 005182D0 | 212 | made | `0x004EE6C8` |
+| H1 | 00518488 | 8 | out | `0x004EFCA0` |
+| H1 | 0052ED54 | 260 | made | `0x005182D0` |
+| H1 | 0054D8B0 | 180 | made | `0x001DEA54` |
+| H1 | 0060456C | 44 | made | `0x004C4884` |
+| H1 | 006874EC | 24 | made | `0x00100118` |
+| H2 | 0011F6B4 | 48 | made | `0x00584D1C` |
+| H2 | 00133870 | 28 | made | `0x0028C954` |
+| H2 | 0016898C | 980 | made+door | `0x0028C954` |
+| H2 | 001692F8 | 76 | door | `0x0028D820` |
+| H2 | 00169608 | 112 | made+door | `0x0028C954` |
+| H2 | 00169688 | 112 | door | `0x003A5B4C` |
+| H2 | 0028C954 | 3100 | made | `0x001DEA54` |
+| H2 | 0028DD64 | 576 | made | `0x0028C954` |
+| H2 | 002C2C9C | 100 | door | `0x00363978` |
+| H2 | 003B59C8 | 80 | - | `0x001DD530` |
+| H2 | 00522E7C | 200 | made+door | `0x002C2D00` |
+| H2 | 0055326C | 28 | made | `0x0028C954` |
+| H2 | 00564A78 | 68 | made+door | `0x0028C954` |
+| H2 | 00584D1C | 220 | made | `0x0028DD64` |
+| H3 | 002D34B4 | 1620 | made | `0x003441F0` |
+| H3 | 003402A8 | 456 | made+door | `0x003441F0` |
+| H3 | 00340704 | 416 | door | `0x001DB8D8` |
+| H3 | 00341328 | 180 | made+door | `0x003441F0` |
+| H3 | 003441D8 | 24 | made | `0x00100118` |
+| H3 | 003441F0 | 1216 | made | `0x001DEA54` |
+| H3 | 0038AF14 | 72 | made+door | `0x003402A8` |
+| H4 | 00361C34 | 880 | door | `0x001DB8D8` |
+| H4 | 003623F8 | 1040 | made | `0x001DEA54` |
+| H4 | 00432F48 | 44 | made+door | `0x004356B4` |
+| H4 | 00433694 | 56 | made+door | `0x004356B4` |
+| H4 | 004D8054 | 80 | door | `0x00361C34` |
+| H4 | 004EDEA0 | 60 | made | `0x003623F8` |
+| H4 | 0052E860 | 64 | door | `0x00361C34` |
+| H4 | 0052EEA4 | 96 | door+out | `0x00361C34` |
+| H4 | 0053ECB4 | 28 | door | `0x00361C34` |
+| H4 | 0054012C | 108 | door | `0x00361C34` |
+| H5 | 0010BEB4 | 16 | other | `0x0065EB40` |
+| H5 | 001663BC | 164 | made | `0x001B687C` |
+| H5 | 001B687C | 136 | made | `0x002933AC` |
+| H5 | 00230174 | 1124 | made | `0x002933AC` |
+| H5 | 00230740 | 152 | made | `0x001663BC` |
+| H5 | 00230DD0 | 1316 | made | `0x002BE9D4` |
+| H5 | 002BE9D4 | 40 | made | `0x002FCFC8` |
+| H5 | 002FCDA0 | 60 | made | `0x002933AC` |
+| H5 | 002FCFC8 | 172 | made | `0x002933AC` |
+| H5 | 002FDFE8 | 148 | made | `0x002933AC` |
+| H5 | 0030CE3C | 460 | made | `0x003A55A0` |
+| H5 | 00377354 | 16 | made | `0x002933AC` |
+| H5 | 003A55A0 | 48 | made | `0x00230174` |
+| H5 | 00502768 | 88 | made | `0x00230740` |
+| H5 | 00502E5C | 304 | made | `0x002933AC` |
+| H5 | 0065EB40 | 324 | made | `0x00230174` |
+| H5 | 0065EC84 | 324 | made | `0x00230DD0` |
+| H6 | 004A19EC | 232 | made | `0x004A1BFC` |
+| H6 | 004A1AD4 | 12 | out | `0x004A1B00` |
+| H6 | 004A1B00 | 156 | out | `0x00352A28` |
+| H6 | 004A1B9C | 96 | other | `0x002D7168` |
+| H6 | 004A1FCC | 232 | out | `0x00352A28` |
+| H6 | 004A3700 | 52 | - | `0x004A19EC` |
+| H6 | 004A3954 | 20 | made | `0x004A21F8` |
+| H6 | 004A3AC4 | 80 | out | `0x004A1FCC` |
+| H6 | 004A3C5C | 108 | - | `0x004A3954` |
+| H6 | 004A6528 | 64 | made | `0x003525AC` |
+| H6 | 004A6568 | 300 | made | `0x004A6528` |
+| H6 | 004A6848 | 32 | made | `0x003525AC` |
+| H6 | 004A6868 | 212 | made | `0x004A72F4` |
+| H6 | 004A693C | 548 | made | `0x004A6C10` |
+| H6 | 004A6B60 | 44 | - | `0x004A6568` |
+| H6 | 004A6B8C | 132 | made | `0x004A6528` |
+| H6 | 004A6C10 | 40 | made | `0x004A6528` |
+| H6 | 004A6C38 | 24 | made | `0x004A6D68` |
+| H6 | 004A6D68 | 120 | made | `0x004A72F4` |
+| H6 | 004A72F4 | 396 | made | `0x003525AC` |
+| H6 | 004A7480 | 88 | out | `0x00352A28` |
+| H6 | 004A74D8 | 80 | out | `0x004A7480` |
+| H6 | 00544010 | 120 | made | `0x004A1D58` |
+| H6 | 005817F0 | 96 | made | `0x004A693C` |
+| H6 | 00581924 | 164 | made | `0x004A693C` |
+| H7 | 0014D7F4 | 176 | - | `0x003790A0` |
+| H7 | 0014D8A4 | 240 | - | `0x003790A0` |
+| H7 | 0028C068 | 328 | door | `0x001DC9C8` |
+| H7 | 0028C1B0 | 360 | door | `0x0028C068` |
+| H7 | 0028C4F8 | 216 | door+out | `0x0028FE68` |
+| H7 | 0028C5D0 | 368 | door | `0x0028C068` |
+| H7 | 0028C76C | 28 | door | `0x003A5EA4` |
+| H7 | 0028C788 | 140 | - | `0x0028C1B0` |
+| H7 | 0028C8A0 | 76 | - | `0x001DE330` |
+| H7 | 0028C8EC | 52 | door+out | `0x002908B8` |
+| H7 | 0028D580 | 384 | door+out | `0x002908B8` |
+| H7 | 0028D7B4 | 40 | door | `0x0028F370` |
+| H7 | 0028D820 | 1348 | door | `0x0028C068` |
+| H7 | 003790A0 | 2576 | made+door | `0x006776F8` |
+| H7 | 004CF5DC | 36 | other | `0x0028C1B0` |
+| H7 | 004D7EB0 | 192 | door | `0x0028C068` |
+| H7 | 0052E8B4 | 8 | door | `0x0028D580` |
+| H7 | 0052E8BC | 100 | door | `0x0052E8B4` |
+| H7 | 0052E920 | 44 | door+out | `0x002908B8` |
+| H7 | 0053EDBC | 100 | - | `0x0053F7CC` |
+| H7 | 0053F164 | 104 | door | `0x001DD530` |
+| H7 | 0053F7CC | 324 | door+out | `0x002908B8` |
+| H7 | 0053FF0C | 36 | - | `0x0052E920` |
+| H7 | 0054000C | 60 | door+out | `0x001DD530` |
+| H8 | 00151148 | 8 | door+out | `0x001DC844` |
+| H8 | 00151150 | 28 | door | `0x001DC9C8` |
+| H8 | 001512B4 | 52 | door | `0x001DC9C8` |
+| H8 | 00169A40 | 64 | door | `0x001DC9C8` |
+| H8 | 001DC928 | 160 | door+out | `0x001DC844` |
+| H8 | 001DC9C8 | 920 | door | `0x001DB8D8` |
+| H8 | 001DD530 | 1304 | door | `0x001DC9C8` |
+| H8 | 00270878 | 168 | - | `0x001DD530` |
+| H8 | 0028C010 | 28 | door | `0x001DC9C8` |
+| H8 | 0028C02C | 60 | door+out | `0x001DB8D8` |
+| H8 | 0028C318 | 16 | door+out | `0x001DC844` |
+| H8 | 0028C40C | 80 | door | `0x001DC9C8` |
+| H8 | 0028C45C | 112 | door | `0x001DC9C8` |
+| H8 | 0028C4CC | 44 | door | `0x001DC9C8` |
+| H8 | 0028F968 | 220 | door | `0x001DC9C8` |
+| H8 | 0028FE4C | 28 | door | `0x001DC9C8` |
+| H8 | 002C34A4 | 128 | door+out | `0x00151148` |
+| H8 | 002D16D0 | 8 | door+out | `0x001DB8D8` |
+| H8 | 002D16D8 | 76 | door+out | `0x002D16D0` |
+| H8 | 002D4188 | 12 | door+out | `0x001DB8D8` |
+| H8 | 00300218 | 20 | door | `0x001DD530` |
+| H8 | 004CE9C4 | 84 | door | `0x001DC9C8` |
+| H8 | 004CEA18 | 168 | door | `0x0028C45C` |
+| H8 | 00521380 | 12 | door | `0x001DC9C8` |
+| H8 | 0052EE94 | 16 | door | `0x0053F9C8` |
+| H8 | 00537C3C | 20 | door | `0x001DC9C8` |
+| H8 | 0053ED14 | 28 | door | `0x003C0228` |
+| H8 | 0053ED3C | 28 | door | `0x003773BC` |
+| H8 | 0053ED58 | 28 | door | `0x003C0228` |
+| H8 | 0053ED74 | 28 | door | `0x003639D0` |
+| H8 | 0053F418 | 104 | door | `0x001DD530` |
+| H8 | 0053F5E0 | 20 | door | `0x001DD530` |
+| H8 | 0053F768 | 64 | - | `0x001DD530` |
+| H8 | 0053F9C8 | 80 | door | `0x001DD530` |
+| H8 | 00540230 | 64 | door | `0x001DD530` |
+| H8 | 0055B350 | 328 | door | `0x001DC9C8` |
+| H8 | 0055B76C | 40 | - | `0x0053F768` |
+| H9 | 001DB8D8 | 8 | door | `0x004EE8DC` |
+| H9 | 001DB8E0 | 948 | door | `0x001DB8D8` |
+| H9 | 001DD48C | 164 | - | `0x0028F370` |
+| H9 | 0028F370 | 1088 | door | `0x001DB8D8` |
+| H9 | 0028FE68 | 644 | door+out | `0x002927A0` |
+| H9 | 002D12B4 | 68 | door | `0x001DB8D8` |
+| H9 | 002D3C74 | 96 | door | `0x001DB8D8` |
+| H9 | 002D4434 | 44 | door | `0x001DB8D8` |
+| H9 | 002E2074 | 44 | - | `0x004C69DC` |
+| H9 | 0031E2D0 | 48 | door | `0x001DB8D8` |
+| H9 | 004C69DC | 44 | - | `0x001DD48C` |
+| H9 | 004E9BEC | 20 | - | `0x0028FE68` |
+| H9 | 0052E454 | 312 | - | `0x0028F370` |
+| H9 | 0052EE58 | 60 | door+out | `0x0028F370` |
+| H9 | 00537B18 | 32 | door | `0x002D4434` |
+| H9 | 0053F758 | 16 | door | `0x002D12B4` |
+| H9 | 005467C0 | 36 | door | `0x0055E648` |
+| H9 | 0055E648 | 124 | door | `0x0053F758` |
+| H10 | 0014E670 | 252 | - | `0x00150A84` |
+| H10 | 00150A84 | 508 | - | `0x004EA104` |
+| H10 | 0019A014 | 12 | - | `0x00150A84` |
+| H10 | 0019C330 | 44 | - | `0x002D7168` |
+| H10 | 001DC3C4 | 260 | - | `0x002D7168` |
+| H10 | 001DC844 | 228 | door+out | `0x002D7168` |
+| H10 | 001DE2B0 | 56 | - | `0x002D7168` |
+| H10 | 001DE330 | 64 | - | `0x002D7168` |
+| H10 | 001E48E4 | 16 | - | `0x001DC3C4` |
+| H10 | 002D4210 | 140 | - | `0x001DE2B0` |
+| H10 | 002D7168 | 4084 | door | `0x002908B8` |
+| H10 | 002DA3A4 | 276 | door | `0x00654214` |
+| H10 | 002DA4B8 | 120 | door+out | `0x002908B8` |
+| H10 | 004EA104 | 20 | - | `0x002D7168` |
+| H10 | 004EB178 | 28 | - | `0x002D7168` |
+| H10 | 0053EE20 | 16 | - | `0x002D7168` |
+| H10 | 005469FC | 708 | - | `0x002D7168` |
+| H10 | 00581B9C | 36 | - | `0x002D7168` |
+| H10 | 00582250 | 16 | - | `0x002D7168` |
+| H11 | 001DC4C8 | 828 | - | `0x00377308` |
+| H11 | 001DE378 | 168 | - | `0x001DC4C8` |
+| H11 | 002760A4 | 8 | - | `0x003425C4` |
+| H11 | 002760AC | 244 | - | `0x002760A4` |
+| H11 | 00341240 | 80 | - | `0x001DE378` |
+| H11 | 003418E0 | 340 | - | `0x003425C4` |
+| H11 | 003425C4 | 288 | - | `0x001DC4C8` |
+| H11 | 00377308 | 76 | door+out | `0x002927A0` |
+| H11 | 00432F74 | 164 | other | `0x004A7620` |
+| H11 | 004A7620 | 2272 | - | `0x003418E0` |
+| H11 | 004A8930 | 716 | other | `0x004A7620` |
+| H11 | 005373A0 | 196 | - | `0x001DC4C8` |
+| H11 | 0068B2DC | 76 | other | `0x004A8030` |
+| H12 | 00276ED4 | 736 | - | `0x002FD11C` |
+| H12 | 0027B078 | 48 | - | `0x00276ED4` |
+| H12 | 002FD11C | 432 | door | `0x003A9CAC` |
+| H12 | 0043D874 | 36 | - | `0x0051B20C` |
+| H12 | 00467704 | 104 | - | `0x0043D874` |
+| H12 | 00468030 | 924 | - | `0x00467704` |
+| H12 | 0051B20C | 20 | - | `0x00276ED4` |
+| H12 | 0052A378 | 192 | - | `0x00582178` |
+| H12 | 00582178 | 60 | - | `0x00467704` |
