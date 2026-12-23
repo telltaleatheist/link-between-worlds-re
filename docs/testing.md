@@ -394,8 +394,9 @@ tests, though most changes alter nothing they compare. They now count by the two
   reach count: the branches of an `op()` for the operations its inputs give, and the functions, constants and members
   those name, and so on from there. So a new operation, with functions of its own, sends no other test back. What a
   helper does when it is imported or when its object is made counts for every start-up test. **A helper that puts hooks
-  on the emulator does it in its first operation, not in its constructor**: in the constructor it changes every test's
-  run, and they are all due. Everything else a test lists or imports counts by its contents, as before.
+  on the emulator does it in its first operation, not in its constructor**: in the constructor it changes the run of
+  every test that comes to the hook's address, and they are all due. Everything else a test lists or imports counts by
+  its contents, as before.
 - **Our side**: what our program answers to the test's own inputs, as one hash of its exit code, its output, its errors
   and any file it leaves. `status` and `run` record the inputs by calling the test with the runner replaced by a
   recorder, build the program if it changed, and ask it.
@@ -410,8 +411,8 @@ With both as they were when the test passed, it cannot come out otherwise, so it
   flags, the processor, the `ALBW_` and `LEAF_` variables that are set, `code.bin` and the dump's SHA-1 are part of
   what is kept. A variable that only says where something is does not count (`PLACES`); a new one counts until it is
   listed there.
-- **`NOT_PORTED`**: taking an address out reruns the tests whose answers stop at it. Putting one in reruns every
-  start-up test, since the original may now stop where it ran on.
+- **`NOT_PORTED`**: an address put in or taken out reruns the tests whose original came to it, since it may now stop
+  where it ran on, or run on. See below.
 - **An unsteady answer is a fault in our program**, memory nobody set for example. An answer that changed is asked for
   four times more; when those differ, the test is due and `UNSTEADY <test>` is printed at the end, also when the test
   then passes. The same line comes when a test's own run gets another answer than the one asked for before it. Don't
@@ -452,8 +453,20 @@ original's side only when one of these changed:
 - the branches of an `op()` for the test's own operations, any other file it lists, and the harness, all as before.
 
 These no longer send other tests back: a new operation, an entry in a list of source files, a new helper that does nothing when it is made, a new
-test in a module, a function changed that few tests run. **A helper whose constructor puts hooks on the emulator still does**, and so does an address
-added to `NOT_PORTED`: both change what every test's run could do, and the list does not say which of the original's code ran.
+test in a module, a function changed that few tests run.
+
+**Which of the original's code ran** is in the list too (`Passed`): a block hook in C (`tools/blocks_passed.c`) notes every block the emulator
+enters, whole. Two more things then count only for the tests whose original came to the address:
+
+- **a stop**, put into `NOT_PORTED` or taken out of it. A test that stops at a stop came to it: its block was entered.
+- **a hook that a helper's constructor puts on.** One on a range counts for a test that came to any address in it. Recording a checkout's
+  inputs makes one object of each such helper, with a stand-in for the emulator, to see where its hooks go. That is only done for a
+  constructor that does nothing but set its own members to plain values and put code hooks on, with no `if` or comparison; when an
+  address comes from the emulator's side, or the constructor or the module does anything else, the helper counts for every start-up test.
+
+A test that would come to a new stop only because our program answers otherwise needs no rule of its own. The original is given the test's
+inputs, which are recorded, and nothing our program says; a test that looks at an answer before it goes on has no recorded inputs. And where
+the runner's comparison depends on our answers, a changed answer makes the test due by itself.
 
 What cannot be followed falls back to the rule above, and `status` says "its last pass has no list of what it ran, so its files count":
 
@@ -461,11 +474,14 @@ What cannot be followed falls back to the rule above, and `status` says "its las
 - a test that was not the first of its process. An earlier test may have left it something ready made, a table say, by functions its own list would
   not have. Every start-up test has a process of its own; of leaf tests that share a build only the first gets a list.
 
+A list from before runs noted the original's code stays good for everything else. For such a test an address added to `NOT_PORTED`, or any change to
+what a constructor hooks, makes it due, and one taken out does when its answers stop there.
+
 A file that uses `globals()`, `vars()`, `eval()`, `__dict__` or the like reads names it does not spell out, so it counts whole
 (`startup_run.py`'s snapshots are known). So does one with a function made in a way this does not follow, under an `if` say.
 
-The lists are in `<ledger>.answers/ran/`, about 8 KB each, the last 3,000 used. Only a function's first call is noted, so a run costs a fixed
-part of a second, however long it is. `status` takes about 0.1 s for each test whose files changed.
+The lists are in `<ledger>.answers/ran/`, about 12 KB each, the last 3,000 used. Only a function's first call is noted, which costs a fixed
+part of a second however long the run is; the block hook costs too little to measure. `status` takes about 0.1 s for each test whose files changed.
 
 `test_ledger.py selftest` checks these on a small project of its own (`tools/test_answers_selftest.py`).
 

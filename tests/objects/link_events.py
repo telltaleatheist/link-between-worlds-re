@@ -68,9 +68,13 @@ BUDGET = 4_000_000
 
 class LinkEventsOps:
     def __init__(self, orig):
-        from unicorn import UC_HOOK_CODE
-        self.orig = orig
+        self.orig, self.hooked = orig, False
         self.log, self.live, self.fail, self.asked, self.answer, self.upto = [], {}, None, 0, 0, 0
+
+    def _hook(self):
+        """The first operation's: a run without one has none of these hooks."""
+        from unicorn import UC_HOOK_CODE
+        orig, self.hooked = self.orig, True
         for a in STOPS:
             orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, orig._not_ported, None, a, a))
         orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, self._told, None, CODE, CODE + 0x17))
@@ -154,6 +158,8 @@ class LinkEventsOps:
         return ','.join('%x' % v for v in words) + ';' + self._state(), [o.course.heap], False
 
     def op(self, kind, rest):
+        if not self.hooked:
+            self._hook()
         o = self.orig
         w = rest.split()
         put, write, u = o.put, o.o.write, o.u32

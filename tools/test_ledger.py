@@ -17,7 +17,8 @@ or sources marks only that test "not run on this code"; a change to the harness 
 The tests on our two shared programs (startup_run.run and leaf_run.run) count otherwise: by the Python that can run for
 them and by what our program answers on their inputs, in place of the C++ it is built from (tools/test_answers.py,
 docs/testing.md). A run notes which Python functions it ran ("ran" in its row names the list), and then only those count,
-with what they read ("followed"). `status` says why one of them is due.
+with what they read ("followed"). It notes too which of the original's code ran, and a stop added to or taken out of
+NOT_PORTED counts only for the tests whose original came to it. `status` says why one of them is due.
 
 `run` skips each requested test (all of them, without --tests) whose last result on this fingerprint is a pass, runs
 the rest side by side (tools/test_jobs.py: --jobs at once), each job under tests/differential/run_capped.py (ALBW_TEST
@@ -284,7 +285,8 @@ def fingerprints(root, tests, files=None, leave_out=NOT_FINGERPRINTED):
 class Judge:
     """The fingerprints of the requested tests on this checkout, and the last result each has on them. A test that counts by
     our program's answers (test_answers.Rule) has two sides, `theirs` (with the shared part) and `ours`; its rows keep both,
-    so status can say which one changed, and the original's stops as they were (NOT_PORTED), so an added one makes it due."""
+    so status can say which one changed, and the original's stops as they were (NOT_PORTED), so one added or taken out makes it
+    due when its run came there."""
 
     def __init__(self, root, tests, requested, rows, say=print, ask=None):
         """ask: the tests whose answers are wanted whatever the ledger has; else only those with a pass for the same `theirs`."""
@@ -313,7 +315,7 @@ class Judge:
         common = shared_part(root, tests, WorkTree(root)).hexdigest()
         self.theirs = {t: test_answers.sha(common + x)[:20] for t, x in rule.theirs().items()}
         passed = {t: [r for r in self.rows.get(t, ()) if r['result'] == 'ok' and 'theirs' in r] for t in rule.recorded}
-        self.common, self.told = common, {}
+        self.common, self.told, self.passed = common, {}, {}
         same = {t: [r for r in passed[t] if self.same_theirs(t, r)] for t in rule.recorded}
         answered = rule.ask([t for t in rule.recorded if t in wanted or same[t]])
         for t in rule.recorded:
@@ -328,9 +330,10 @@ class Judge:
             rule.known_unsteady(t)
             self._give(t, rule.ours(t))
             if same[t] and not self.last(t):
-                if any(r['ours'] == self.extra[t]['ours'] for r in same[t]):
-                    new = self.stops - self.stop_sets.get(same[t][-1].get('stops'), set())
-                    self.why[t] = 'a stop was added to NOT_PORTED: ' + ', '.join('0x%08X' % a for a in sorted(new)[:4])
+                rows = [r for r in same[t] if r['ours'] == self.extra[t]['ours']]
+                if rows:
+                    new = self.stops_against(rows[-1])
+                    self.why[t] = 'a stop was %s NOT_PORTED: ' % ('added to' if new[0] in self.stops else 'taken out of') + ', '.join('0x%08X' % a for a in new[:4])
                 elif rule.check_steady(t, same[t][-1].get('programs')):
                     self.why[t] = 'its answer changed'
                 else:
@@ -383,9 +386,22 @@ class Judge:
         rows = [r for r in self.rows.get(t, ()) if (r.get('fingerprint') == self.fps[t] or
                                                     t in self.extra and self.extra[t]['ours'] and r.get('ours') == self.extra[t]['ours'] and self.same_theirs(t, r)
                                                     if theirs is None else r.get('theirs') == theirs and r['ours'] == self.extra[t]['ours'])]
-        if 'startup' in self.extra.get(t, {}).get('programs', ()):   # an address added since: the original might stop where it ran on
-            rows = [r for r in rows if self.stops <= self.stop_sets.get(r.get('stops'), set())]
+        if 'startup' in self.extra.get(t, {}).get('programs', ()):   # the original may stop where it ran on, or run on where it stopped
+            rows = [r for r in rows if not self.stops_against(r)]
         return rows[-1] if rows else None
+
+    def stops_against(self, r):
+        """The stops added or taken out since a row's run that make it due, those added first: the ones its original came to, or,
+        when what it passed is not known, every one added (our program's answers name the ones it stopped at)."""
+        was = self.stop_sets.get(r.get('stops'), set())
+        added, gone = sorted(self.stops - was), sorted(was - self.stops)
+        if not added and not gone:
+            return []
+        if r.get('ran') not in self.passed:
+            ran = r.get('ran') and self.rule.kept_ran(r['ran'])
+            self.passed[r.get('ran')] = test_answers.unpack_ranges(ran['passed']) if ran and 'passed' in ran else None
+        passed = self.passed[r.get('ran')]
+        return added if passed is None else [a for a in added + gone if test_answers.came_to(passed, a)]
 
     def stops_row(self, rows):
         """The row that names the stops the results refer to, when the ledger lacks it."""

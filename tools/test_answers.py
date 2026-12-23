@@ -13,9 +13,12 @@ done for keeps the rule every other test has: any change to a file it lists or i
 
 Run by the tests' Python: `record` writes the inputs, `build` builds a program, `checked` is the test runner with each
 recorded test's fingerprint checked against what it really does. That runner also notes which functions each test ran: from
-then on only those count of the original's side, with the values they read (Follow, Helpers.followed).
+then on only those count of the original's side, with the values they read (Follow, Helpers.followed). And it notes which of
+the original's code ran (Passed): a stop or a helper's hook at an address the run never came to counts for nothing.
 """
 import ast
+import base64
+import bisect
 import collections
 import concurrent.futures
 import copy
@@ -25,10 +28,12 @@ import os
 import platform
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
 import time
+import zlib
 from pathlib import Path
 
 try:
@@ -77,6 +82,30 @@ def sha(data):
 
 def counted_env():
     return {k: v for k, v in sorted(os.environ.items()) if k.startswith(('ALBW_', 'LEAF_')) and k not in PLACES}
+
+
+# --- which of the original's code a run passed ---
+
+def pack_ranges(ranges):
+    """[first word, the one after the last, ...] in order, as a list keeps them."""
+    return base64.b64encode(zlib.compress(struct.pack('<%dI' % len(ranges), *[b - a for a, b in zip([0] + ranges, ranges)]), 9)).decode()
+
+
+def unpack_ranges(text):
+    out, at = [], 0
+    for (n,) in struct.iter_unpack('<I', zlib.decompress(base64.b64decode(text))):
+        at += n
+        out.append(at)
+    return out
+
+
+def came_to(ranges, begin, end=None):
+    """Whether a run that passed `ranges` ran an instruction at begin to end, as a hook takes them (begin past end: any)."""
+    end = begin if end is None else end
+    if begin > end:
+        return bool(ranges)
+    i = bisect.bisect_right(ranges, begin >> 2)
+    return i % 2 == 1 or i < len(ranges) and ranges[i] <= end >> 2
 
 
 # --- the original's side: the Python that can run for a test ---
@@ -186,9 +215,11 @@ class Helpers:
 
     A member counts whatever object it is read from. What this leaves out is watched when the test really runs (checked)."""
 
-    def __init__(self, read, ops, follow=False):
-        """follow: for `followed`: a class with a base is taken apart too, and a member may then be any class's."""
-        self.follow = follow
+    def __init__(self, read, ops, follow=False, hooks=None, parts=True):
+        """parts: whether the files are taken apart at all. follow: for `followed`: a class with a base is taken apart too, and a member may then be any class's. hooks: {op module:
+        [[begin, end]]}, where the constructors that do nothing else put theirs: then those modules are quiet too, for a run that
+        came to none of these."""
+        self.follow, self.hooks = follow, hooks or {}
         self.read, self.ops = read, {m: set(o) for m, o in ops.items() if read(OBJECTS + m + '.py') is not None}
         self.trees = {}
         self.classes = collections.defaultdict(list)
@@ -196,7 +227,9 @@ class Helpers:
             for c in self.tree(OBJECTS + m + '.py').body:
                 if isinstance(c, ast.ClassDef):
                     self.classes[c.name].append(c)
-        self.quiet = {m for m in self.ops if self._quiet(m)}
+        self.quiet = {m for m in self.ops if self._quiet(m) or m in self.hooks and self._quiet(m, True)}
+        if not parts:
+            return
         self.attrs = collections.defaultdict(set)     # an op module -> how an object made from it is read
         self.order = []                               # the dispatches set apart: (file, op module), in order
         self.lines = collections.defaultdict(list)    # an op module -> the lines set apart for it, in order: (file, dump, names)
@@ -215,7 +248,8 @@ class Helpers:
             self.trees[f] = without_docs(ast.parse(self.read(f)))
         return self.trees[f]
 
-    def _quiet(self, m):
+    def _quiet(self, m, hooks=False):
+        """hooks: also when its constructors put code hooks on the emulator."""
         body = self.tree(OBJECTS + m + '.py').body
         for n in body:
             if isinstance(n, ast.Assign):
@@ -226,17 +260,21 @@ class Helpers:
             elif not isinstance(n, (ast.Import, ast.ImportFrom, ast.FunctionDef, ast.ClassDef, ast.Pass)) or \
                     getattr(n, 'decorator_list', None):
                 return False
-        return all(self._quiet_class(c, ()) for c in body if isinstance(c, ast.ClassDef))
+        return all(self._quiet_class(c, (), hooks) for c in body if isinstance(c, ast.ClassDef))
 
-    def _quiet_class(self, c, above):
+    def _quiet_class(self, c, above, hooks=False):
         if c.bases or c.keywords or c.decorator_list or c.name in above:
             return False
         init = next((n for n in c.body if isinstance(n, ast.FunctionDef) and n.name == '__init__'), None)
         for n in ast.walk(init) if init else ():
+            if hooks and self._hook_call(n):
+                continue
+            if hooks and isinstance(n, (ast.If, ast.IfExp, ast.Compare, ast.BoolOp, ast.While, ast.Try, ast.With)):
+                return False   # `record` makes one with a stand-in for the emulator, which must take the way the real one does
             if isinstance(n, ast.Call):
                 name = n.func.id if isinstance(n.func, ast.Name) else getattr(n.func, 'attr', None)
                 made = self.classes.get(name)
-                if name not in HARMLESS and not (made and all(self._quiet_class(x, above + (c.name,)) for x in made)):
+                if name not in (AT_IMPORT if hooks else HARMLESS) and not (made and all(self._quiet_class(x, above + (c.name,), hooks) for x in made)):
                     return False
             elif isinstance(n, (ast.Assign, ast.AugAssign, ast.AnnAssign, ast.Delete)):
                 targets = n.targets if isinstance(n, (ast.Assign, ast.Delete)) else [n.target]
@@ -244,6 +282,26 @@ class Helpers:
                     if not (isinstance(t, ast.Name) or _of_module(t) == 'self'):
                         return False
         return True
+
+    @staticmethod
+    def _hook_call(n):
+        """`o.uc.hook_add(...)`, or `o.hooks.append(o.uc.hook_add(...))`."""
+        if not (isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and _plain(n.func) and not n.keywords):
+            return False
+        return n.func.attr == 'hook_add' or n.func.attr == 'append' and getattr(n.func.value, 'attr', None) == 'hooks' and \
+            len(n.args) == 1 and Helpers._hook_call(n.args[0])
+
+    def _puts_hooks(self, c):
+        """Whether making an object of a class puts hooks on, by itself or through one it makes."""
+        init = next((n for n in c.body if isinstance(n, ast.FunctionDef) and n.name == '__init__'), None)
+        calls = [n.func for n in ast.walk(init) if isinstance(n, ast.Call)] if init else []
+        return any(getattr(f, 'attr', None) == 'hook_add' or
+                   any(self._puts_hooks(x) for x in self.classes.get(f.id if isinstance(f, ast.Name) else getattr(f, 'attr', None), ())) for f in calls)
+
+    def hooking(self):
+        """{op module: [its classes that put hooks on as an object is made]}, of the modules that do nothing else then."""
+        return {m: [c.name for c in self.tree(OBJECTS + m + '.py').body if isinstance(c, ast.ClassDef) and self._puts_hooks(c)]
+                for m in self.ops if m not in self.quiet and self._quiet(m, True)}
 
     def _source_list(self, v, known):
         """A list of repo files a build compiles or a test names: our side's, which the answers count."""
@@ -526,13 +584,16 @@ class Helpers:
 
     def followed(self, files, words, ran, whole):
         """What counts for a test whose last run is known: (as text, its op modules), or None when it cannot be told. files: all
-        its Python; ran: {'functions': {file: [name]}, 'ops': [...]}, as Follow and the recorder noted them; whole(file): a
-        whole file's hash.
+        its Python; ran: {'functions': {file: [name]}, 'ops': [...], 'passed': ranges}, as Follow, the recorder and Passed
+        noted them; whole(file): a whole file's hash.
 
         A function counts when it ran, as the test did or as the modules were imported. One that did not run counts only by being
         there (and by its decorators and defaults, when they do something), once something that counts names it: the run came by
         without it, so what is in it changes nothing. All else counts as in `counted`: a value or an import when it is named,
-        any other statement outside the functions always."""
+        any other statement outside the functions always. A module whose constructor puts hooks on counts once the run came to one
+        of their addresses ('passed')."""
+        passed = unpack_ranges(ran['passed']) if self.hooks else []
+        hooked = {m for m, at in self.hooks.items() if any(came_to(passed, *x) for x in at)}
         functions = collections.defaultdict(set, {f: set(n) for f, n in ran['functions'].items()})
         if any(self.read(f) is None for f in functions):
             return None
@@ -555,7 +616,7 @@ class Helpers:
             more = False
             for m, o in self.ops.items():
                 f = OBJECTS + m + '.py'
-                if m not in got and f in parts and (m not in self.quiet or o & kinds or '@' + m in names or self.attrs[m] & names or
+                if m not in got and f in parts and (m not in self.quiet or m in hooked or o & kinds or '@' + m in names or self.attrs[m] & names or
                                                     any(not n.endswith('.__init__') for n in functions[f])):
                     got.add(m)
                     more = True
@@ -614,7 +675,7 @@ class Theirs:
     def __init__(self, read, record, programs):
         self.read, self.record, self.programs = read, record, programs   # programs: kind -> the files it is built from
         self.helpers = Helpers(read, record['ops']) if read(START) is not None and record['ops'] else None
-        self.whole, self.follower = {}, None
+        self.whole, self.followers = {}, {}
 
     def _whole(self, f):
         if f not in self.whole:
@@ -651,9 +712,10 @@ class Theirs:
         if not self.helpers:
             return None
         python = {f for f in files if f.endswith('.py')}
-        if not self.follower:
-            self.follower = Helpers(self.read, self.record['ops'], follow=True)
-        found = self.follower.followed(python, set(rec['words']), ran, self._whole)
+        hooks = 'passed' in ran   # a list from before runs noted what they passed: a constructor's hooks count
+        if hooks not in self.followers:
+            self.followers[hooks] = Helpers(self.read, self.record['ops'], follow=True, hooks=self.record['hooks'] if hooks else None)
+        found = self.followers[hooks].followed(python, set(rec['words']), ran, self._whole)
         if not found:
             return None
         text, got = found
@@ -993,6 +1055,40 @@ class _Checks:
         raise NotRecorded('it looks at the checks so far (%s)' % name)
 
 
+class _Stand(_Nothing):
+    """What `record` gives a constructor for the emulator's side: it notes the code hooks put on, and refuses to be looked at."""
+
+    def __init__(self, at):
+        self.__dict__['at'] = at
+
+    def __getattr__(self, name):
+        if name.startswith('__'):
+            raise AttributeError(name)
+        return {'hook_add': self._hook_add, 'append': lambda x: None}.get(name) or _Stand(self.at)
+
+    def _hook_add(self, kind, call, data=None, begin=1, end=0):
+        import arm_original
+        if kind != arm_original.UC_HOOK_CODE or type(begin) is not int or type(end) is not int:
+            raise NotRecorded('another kind of hook')
+        self.at.append([begin, end])
+
+
+def constructor_hooks(helpers):
+    """{op module: [[begin, end]]}: where the constructors of the modules that do nothing else put their hooks. One whose
+    addresses can't be told is not in it."""
+    out = {}
+    for m, classes in helpers.hooking().items():
+        at = []
+        try:
+            for name in classes:
+                make = getattr(sys.modules[m], name)
+                make(*[_Stand(at) for _ in range(make.__init__.__code__.co_argcount - 1)])
+        except (Exception, NotRecorded):
+            continue
+        out[m] = sorted(at)
+    return out
+
+
 def _paths(root):
     """The checkout's own modules, also when this file is another's (carry-answers --at): what a module reads counts for it."""
     here = Path(__file__).resolve().parent
@@ -1192,7 +1288,9 @@ def record(root, folder, asked):
         now['test'] = None
         shares = any(x.getstate() != state for x, state in generators)   # draws from a generator that others draw from too
         out[t] = {'why': why} if why else {'shares': shares, 'inputs': now['inputs'], 'opened': sorted(now['opened']), 'words': sorted(now['words'])}
-    (folder / 'record.json').write_text(json.dumps({'ops': ops, 'stops': stops, 'units': units, 'at_import': sorted(set(at_import)),
+    read = lambda f: (root / f).read_bytes() if (root / f).is_file() else None
+    hooks = constructor_hooks(Helpers(read, ops, parts=False)) if ops and read(START) is not None else {}
+    (folder / 'record.json').write_text(json.dumps({'ops': ops, 'hooks': hooks, 'stops': stops, 'units': units, 'at_import': sorted(set(at_import)),
                                                     'imported': {f: sorted(n) for f, n in sorted(imported.items()) if not in_harness(f)}, 'tests': out}))
 
 
@@ -1235,6 +1333,7 @@ def checked(root):
     given = json.loads((folder / 'expected.json').read_text())
     expected, left_out = given['asked'], given['left_out']
     _paths(root)
+    passed = Passed()
     now = {'test': None, 'asked': [], 'ran': set(), 'ops': set()}
     watching, generators, before = [], [], []   # before: the tests run before this one in this process
     real = subprocess.run
@@ -1270,7 +1369,7 @@ def checked(root):
                     now['test'] = None
                     before.append(name)
                 if len(before) == 1:   # what a later test found done by an earlier one is not in its own list: it gets none
-                    (folder / ('ran-%s.json' % name)).write_text(json.dumps(dict(watching[0].ran(), ops=sorted(now['ops']))))
+                    (folder / ('ran-%s.json' % name)).write_text(json.dumps(dict(watching[0].ran(), ops=sorted(now['ops']), passed=pack_ranges(passed.ranges()))))
                 c.check(not now['ran'], 'it ran what its fingerprint leaves out (tools/test_answers.py, Helpers): %s' % ', '.join(sorted(now['ran'])[:8]))
                 if not c.failed:
                     compare(c, name, now['asked'], expected[name], folder)
@@ -1280,6 +1379,34 @@ def checked(root):
     check.test = test
     import run_tests
     return run_tests.main([])
+
+
+class Passed:
+    """Notes which of the original's code runs in any emulator made from now on: a hook of its own on every block, in C. A
+    block counts whole once it is entered, so also one that stops at a hook in it: that hook's address is among them."""
+
+    def __init__(self):
+        import ctypes
+        import arm_original
+        import native
+        self.lib = ctypes.CDLL(str(native.build('albwpassed', [(str(Path(__file__).resolve().with_name('blocks_passed.c')), ['-x', 'c'])], ())))
+        note = ctypes.cast(self.lib.albw_block_passed, ctypes.c_void_p)
+        start = arm_original.Emulator.__init__
+
+        def made(uc, *a, **k):
+            start(uc, *a, **k)
+            status = arm_original.uclib.uc_hook_add(uc._uch, ctypes.byref(ctypes.c_size_t()), arm_original.UC_HOOK_BLOCK, note, None,
+                                                    ctypes.c_uint64(1), ctypes.c_uint64(0))
+            if status:
+                raise RuntimeError('the emulator took no hook that notes what runs (%d)' % status)
+        arm_original.Emulator.__init__ = made
+
+    def ranges(self):
+        import ctypes
+        n = self.lib.albw_ranges_passed(None, 0)
+        out = (ctypes.c_uint32 * n)()
+        self.lib.albw_ranges_passed(out, n)
+        return list(out)
 
 
 class Follow:

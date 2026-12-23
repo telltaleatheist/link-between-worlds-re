@@ -9,14 +9,14 @@ import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-COPIED = ('tools/test_ledger.py', 'tools/test_answers.py', 'tools/cxx_standard.py', 'tools/source_closure.py', 'tools/test_jobs.py',
+COPIED = ('tools/test_ledger.py', 'tools/test_answers.py', 'tools/blocks_passed.c', 'tools/cxx_standard.py', 'tools/source_closure.py', 'tools/test_jobs.py',
           'tests/differential/run_capped.py', 'tests/differential/run_tests.py', 'tests/differential/check.py',
           'tests/objects/build_cache.py')
 
 FILES = {
     'CMakeLists.txt': 'set(CMAKE_CXX_STANDARD 17)\n',
     'tests/native/none.txt': '\n',
-    'tests/differential/native.py': '''import os, shutil, sys
+    'tests/differential/native.py': '''import os, shutil, subprocess, sys
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools'))
@@ -35,9 +35,41 @@ def std_flag():
 
 def build_dir():
     return Path(os.environ.get('ALBW_TEST_BUILD') or ROOT / 'build/difftests')
+
+
+def build(base, sources, headers=()):
+    lib = build_dir() / (base + '.%d.lib' % os.getpid())
+    lib.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run([compiler(), '-shared', '-fPIC', *sources[0][1], sources[0][0], '-o', str(lib)], check=True)
+    return lib
 ''',
-    'tests/differential/arm_original.py': '''import os
+    # an emulator that runs what it is told to: blocks, with the hooks on them
+    'tests/differential/arm_original.py': '''import ctypes
+import os
 from pathlib import Path
+UC_HOOK_CODE, UC_HOOK_BLOCK = 4, 8
+
+
+class uclib:
+    @staticmethod
+    def uc_hook_add(uc, handle, kind, call, data, begin, end):
+        uc.append(ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_uint64, ctypes.c_uint32, ctypes.c_void_p)(call.value))
+        return 0
+
+
+class Emulator:
+    def __init__(self):
+        self._uch, self.on = [], []
+
+    def hook_add(self, kind, call, data=None, begin=1, end=0):
+        self.on.append((call, begin, end))
+
+    def run(self, begin, size):
+        for call in self._uch:
+            call(None, begin, size, None)
+        for call, a, b in self.on:
+            if a > b or a < begin + size and b >= begin:
+                call(self, begin, size, None)
 
 
 def code_bin_path():
@@ -46,17 +78,19 @@ def code_bin_path():
     # the original's side, and the runner
     'tests/objects/startup_run.py': '''"""The runner."""
 import subprocess
+import arm_original
 import build_cache
 import native
 from native import ROOT
 import startup_near
 import startup_far
 import startup_hook
+import startup_code
 _exe = []
 LITS = ['']
 CLI_SOURCES = ['tests/objects/cli.cpp', 'src/game/near.cpp', 'src/game/far.cpp']
 ROM_SOURCES = []
-NOT_PORTED = [0x00100000, 0x00200000]
+NOT_PORTED = [0x00100000, 0x00200000, 0x0041000C]
 
 
 def build_cli():
@@ -69,9 +103,12 @@ def build_cli():
 class _Original:
     def __init__(self):
         self.hooks = []
+        self.start = 0x00500000
+        self.uc = arm_original.Emulator()
         self.near = startup_near.NearOps(self)
         self.far = startup_far.FarOps(self)
         self.hook = startup_hook.HookOps(self)
+        self.code = startup_code.CodeOps(self)
 
     def op(self, kind, rest):
         if kind in startup_near.OPS:
@@ -80,6 +117,8 @@ class _Original:
             return self.far.op(kind, rest)
         if kind in startup_hook.OPS:
             return self.hook.op(kind, rest)
+        if kind in startup_code.OPS:
+            return self.code.op(kind, rest)
         return 0
 
 
@@ -116,6 +155,7 @@ class NearOps:
         self.o = o
 
     def op(self, kind, rest):
+        self.o.uc.run(0x00400000 if kind == 'near' else 0x000FFFF8, 16)
         return rest + 1 if kind == 'near' else 0x00100000
 ''',
     'tests/objects/startup_far.py': '''import startup_side
@@ -136,6 +176,7 @@ class FarOps:
         return self.size + startup_side.nothing()
 
     def op(self, kind, rest):
+        self.o.uc.run(0x00410000, 16)
         if kind == 'far':
             return self.ten(rest)
         if kind == 'shape':
@@ -197,15 +238,36 @@ OPS = {'hook', 'hook2'}
 class HookOps:
     def __init__(self, o):
         o.hooks.append(self)
-        self.seen = 0
+        self.seen, self.o = 0, o
 
     def both(self, n):
         return startup_side.Sub().value(startup_side.wrapped(startup_side.CALLS['same'](n)))
 
     def op(self, kind, rest):
+        self.o.uc.run(0x00420000, 4)
         if kind == 'hook':
             return self.both(rest)
         return self.both(rest) + 1
+''',
+    # a helper whose constructor hooks code that no test comes to
+    'tests/objects/startup_code.py': '''OPS = {'code'}
+AT = 0x00500000
+FIRST, LAST = 0x00510000, 0x00510FFF
+
+
+class CodeOps:
+    def __init__(self, o):
+        from arm_original import UC_HOOK_CODE
+        self.o, self.seen = o, 0
+        for at in (AT, AT + 8):
+            o.hooks.append(o.uc.hook_add(UC_HOOK_CODE, self._seen, None, at, at))
+        o.hooks.append(o.uc.hook_add(UC_HOOK_CODE, self._seen, None, FIRST, LAST))
+
+    def _seen(self, uc, pc, size, user):
+        self.seen += 1
+
+    def op(self, kind, rest):
+        return self.seen
 ''',
     'tests/objects/cli.cpp': '''#include <cstdio>
 #include <cstdlib>
@@ -431,7 +493,7 @@ def selftest(tmp, check):
         check('answers: a change to ' + what, set(why) - files == want and all('the original\'s side changed' in why[t] for t in want), said[0])
         back()
     # what a run ran, of helpers and of the test modules
-    side, late = 'tests/objects/startup_side.py', root / 'tests/objects/startup_more.py'
+    side, code, late = 'tests/objects/startup_side.py', 'tests/objects/startup_code.py', root / 'tests/objects/startup_more.py'
     late.write_text('import startup_side\nnothing = 5\n\n\ndef more():\n    return nothing\n')   # a name another module has too
     toy_file = 'tests/differential/test_toy.py'
     for what, f, a, b, want in (
@@ -446,6 +508,14 @@ def selftest(tmp, check):
             ('a function without a name, kept in a table, reruns the tests that run it', side, 'lambda n: n', 'lambda n: 0 + n', {'t_hook'}),
             ('a class with a base: a method put over the base\'s reruns the tests that call it', side, 'def other(self):\n        return 3',
              'def part(self, n):\n        return n', {'t_hook'}),
+            ('a constructor\'s hook at an address no run came to reruns none', code, 'AT = 0x00500000', 'AT = 0x00600000', set()),
+            ('one more such hook reruns none', code, '(AT, AT + 8)', '(AT, AT + 8, AT + 16)', set()),
+            ('what such a hook does reruns none', code, 'self.seen += 1', 'self.seen += 2', set()),
+            ('a constructor\'s hook, put inside a block some runs came to, reruns those', code, 'AT = 0x00500000', 'AT = 0x00400004', near),
+            ('one on a range reruns the tests that came to any of it', code, 'FIRST, LAST = 0x00510000, 0x00510FFF', 'FIRST, LAST = 0x0040FF00, 0x00410000', far),
+            ('one on every address reruns all', code, 'FIRST, LAST = 0x00510000, 0x00510FFF', 'FIRST, LAST = 1, 0', started),
+            ('one whose address can\'t be told reruns all', code, '(AT, AT + 8)', '(AT, o.start)', started),
+            ('one that a constructor puts on only sometimes reruns all', code, '        for at in (AT, AT + 8):\n', '        for at in (AT, AT + 8) if o.start is None else ():\n', started),
             ('one no test runs reruns none', side, 'return 3', 'return 4', set()),
             ('a new function in a helper reruns none', side, 'def unused(n):', 'def unused2(n):\n    return 7\n\n\ndef unused(n):', set()),
             ('a new helper, imported by another, reruns none', side, 'import functools\n', 'import functools\nimport startup_more\n', set()),
@@ -492,18 +562,30 @@ def selftest(tmp, check):
               r.returncode == 1 and 'what its fingerprint leaves out' in r.stdout and (': ten' if t == 't_ten' else ': the op far') in r.stdout, said[0])
         back()
     # stops
-    back = edit('tests/objects/startup_run.py', '[0x00100000, 0x00200000]', '[0x00200000]')
-    why = due()
-    check('answers: a stop taken out of NOT_PORTED reruns the tests that stop there', set(why) - files == {'t_stopped'}, said[0])
-    back()
-    back = edit('tests/objects/startup_run.py', '[0x00100000, 0x00200000]', '[0x00100000]')
-    check('answers: one no test stops at reruns none', names() - files == set(), said[0])
-    back()
-    back = edit('tests/objects/startup_run.py', '[0x00100000, 0x00200000]', '[0x00100000, 0x00200000, 0x00300000]')
-    why = due()
-    check('answers: a stop added to it reruns every start-up test, and says which', set(why) - files == started and
-          all('a stop was added to NOT_PORTED: 0x00300000' in why[t] for t in started), said[0])
-    back()
+    stops, runner = '[0x00100000, 0x00200000, 0x0041000C]', 'tests/objects/startup_run.py'
+    for what, new, want, why_ in (
+            ('a stop taken out of NOT_PORTED reruns the tests that stop there', '[0x00200000, 0x0041000C]', {'t_stopped'}, 'its answer changed'),
+            ('one no test came to reruns none', '[0x00100000, 0x0041000C]', set(), ''),
+            ('one some runs came to and went past reruns those', '[0x00100000, 0x00200000]', far, 'a stop was taken out of NOT_PORTED: 0x0041000C'),
+            ('a stop added where no run came reruns none', stops[:-1] + ', 0x00300000]', set(), ''),
+            ('one added in a block some runs came to reruns those, and says which', stops[:-1] + ', 0x00400008]', near, 'a stop was added to NOT_PORTED: 0x00400008')):
+        back = edit(runner, stops, new)
+        why = due()
+        check('answers: ' + what, set(why) - files == want and all(why_ in why[t] for t in want), said[0])
+        back()
+    # a list from before runs noted what they passed
+    old = edit('tools/test_answers.py', ', passed=pack_ranges(passed.ranges())', '')
+    without = {'ALBW_TEST_LEDGER': str(tmp / 'answers-without.jsonl')}
+    tool('run', '--tests', ','.join(sorted(started)), '--reason', 'lists without addresses', **without)
+    old()
+    check('answers: with a list that has no addresses a test is passed as before', names(**without) & started == set(), said[0])
+    for what, f, a, b, want in (
+            ('a function no test ran reruns none', side, 'def unused(n):\n    return n', 'def unused(n):\n    return n + 1', set()),
+            ('a constructor\'s hook reruns all', code, 'AT = 0x00500000', 'AT = 0x00600000', started),
+            ('a stop added reruns all', runner, stops, stops[:-1] + ', 0x00300000]', started)):
+        back = edit(f, a, b)
+        check('answers: and then ' + what, names(**without) & started == want, said[0])
+        back()
     # what else an answer can depend on
     check('answers: a variable of ours that is set reruns them', every - files <= names(ALBW_SOMETHING='1'), said[0])
     dump.write_bytes(b'dumb')
