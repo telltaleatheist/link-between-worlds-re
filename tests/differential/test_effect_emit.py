@@ -99,7 +99,7 @@ def singular(scene, at, off):
     k = rng.randrange(3)
     others = [r for r in range(3) if r != k]
     for col in range(3):
-        v = rows[others[0]][col] + rows[others[1]][col]
+        v = max(-3.4e38, min(3.4e38, rows[others[0]][col] + rows[others[1]][col]))
         scene.put(at, off + 16 * k + 4 * col, 'f', v)
 
 

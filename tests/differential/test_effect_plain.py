@@ -19,7 +19,9 @@ from test_effect_frame import bits, run_cases, SYS, SETS, OWNS, EMIS, DATS, RATE
 from test_effect_emit import floats, random_tables
 from test_effect_particles import body, particle, pattern, colors, drawing, draw_state, CMDS, RAWS
 
-SRC = tp.SRC + ['tests/differential/test_effect_plain.py', 'src/game/effect/effect_plain.h', 'src/game/effect/effect_plain.cpp']
+SRC = tp.SRC + ['tests/differential/test_effect_plain.py', 'src/game/effect/effect_plain.h', 'src/game/effect/effect_plain.cpp',
+                'src/game/effect/effect_parts.h', 'src/game/effect/effect_parts.cpp', 'src/game/effect/effect_children.h',
+                'src/game/effect/effect_children.cpp']
 PLAIN_DRAW, SIMPLE_DRAW, SIMPLE_STEP = 0x003F43DC, 0x003F4D34, 0x003F4A48
 PLAIN, SIMPLE = 0, 2   # effect_frame_cli's n=, with 1 for held
 PARTS = [PLAIN_DRAW, SIMPLE_DRAW, 0x003F41F8, 0x003F6B40, 0x003ED794, 0x003EF924, 0x003F13CC, 0x003EDB8C, 0x003F06D8, 0x003F167C]
@@ -161,6 +163,50 @@ def made(o, scene, e, d, own):
     scene.objs[e][1][:] = o.read(at_e, 0x2B0)
 
 
+def player_scene(o, rng, data, record, kind):
+    """An emitter of the player's file, its data's bytes `data` and its record's `record` (picked), as the original sets it up, in a
+    set somewhere; its handler answers `kind`; with a pool of 16 particles and room for commands."""
+    scene, e, d, p = body(rng, data)
+    own = OWNS[0]
+    for off in (0x19C, 0x1CC):   # the set somewhere, turned, of its own size
+        for k in range(12):
+            scene.put(own, off + 4 * k, 'f', rng.uniform(-1, 1) if k % 4 != 3 else rng.uniform(-60, 60))
+    for off, n in ((0x214, 6), (0x22C, 6)):
+        scene.put(own, off, '%df' % n, *[1.0] * n)
+    made(o, scene, e, d, own)
+    for off, v in ((0x18, own), (0x1C, RATES[0]), (0xD8, d)):
+        scene.put(e, off, 'I', v)
+    scene.put(RATES[0], 0, '4I', bits(1.0), bits(1.0), bits(1.0), 0x3F)
+    g = rng.randrange(4)
+    scene.put(e, 0x14, 'i', g)
+    tf.link(scene, [e], (SYS, 0x20 + 4 * g), 0xCC, 0xD0)
+    h = drawing(scene, e, d, p)
+    scene.put(e, 0xD4, 'I', h)
+    scene.put(h, 0, '2I', tf.HND_VT, kind)
+    for q in (p, PARS[1]):
+        scene.objs.pop(q, None)
+    scene.put(e, 0xE0, 'I', 0)
+    for i, q in enumerate(PARS[:16]):   # the system's ring, all free, each with its own numbers as the pool gives them
+        scene.add('par', q)
+        scene.put(q, 0x60, 'I', scene.add('pa', ALPHAS[i]))
+        scene.put(q, 0x6C, 'I', scene.add('ps', SCALES[i]))
+    scene.put(SYS, 0x32C, 'I', PARS[0])
+    scene.put(SYS, 0x44C, 'i', 16)
+    scene.put(SYS, 0x458, 'I', 15)
+    scene.objs[e][1][0x23C + 0x18:0x23C + 0x60] = record[0x18:0x60]
+    for i in range(2):   # the texture commands themselves are the test's: only how many there are is the file's
+        n = struct.unpack_from('<I', record, 0x20 + 4 * i)[0]
+        at_ = RAWS + 0x1000 + 0x400 * i
+        scene.objs[at_] = ['raw', bytearray(struct.pack('<%dI' % n, *[rng.getrandbits(32) for _ in range(n)]) or bytes(4))]
+        scene.put(e, 0x254 + 4 * i, 'I', at_)
+    scene.put(e, 0x244, '2I', 0, 0)
+    scene.put(SYS, 0x4B8, '2i', -1, -1)
+    scene.put(SYS, 0x4C0, 'I', 1)
+    scene.objs[CMDS] = ['cmd', bytearray(b'\xCD' * 0x1000)]
+    scene.erand = [rng.getrandbits(32) for _ in range(4)]
+    return scene, e, h
+
+
 @test('effect_plain_player', sources=SRC)
 def player(c):
     import arm_original
@@ -177,44 +223,7 @@ def player(c):
         kinds[simple] += 1
         struct.pack_into('<I', data, 0x138, 0)   # its curves: a place in the file
         numbers, record = tp.picked(o, bytes(data), word(0x190), False)
-        scene, e, d, p = body(rng, bytes(data))
-        own = OWNS[0]
-        for off in (0x19C, 0x1CC):   # the set somewhere, turned, of its own size
-            for k in range(12):
-                scene.put(own, off + 4 * k, 'f', rng.uniform(-1, 1) if k % 4 != 3 else rng.uniform(-60, 60))
-        for off, n in ((0x214, 6), (0x22C, 6)):
-            scene.put(own, off, '%df' % n, *[1.0] * n)
-        made(o, scene, e, d, own)
-        for off, v in ((0x18, own), (0x1C, RATES[0]), (0xD8, d)):
-            scene.put(e, off, 'I', v)
-        scene.put(RATES[0], 0, '4I', bits(1.0), bits(1.0), bits(1.0), 0x3F)
-        g = rng.randrange(4)
-        scene.put(e, 0x14, 'i', g)
-        tf.link(scene, [e], (SYS, 0x20 + 4 * g), 0xCC, 0xD0)
-        h = drawing(scene, e, d, p)
-        scene.put(e, 0xD4, 'I', h)
-        scene.put(h, 0, '2I', tf.HND_VT, 3 if simple else 0)
-        for q in (p, PARS[1]):
-            scene.objs.pop(q, None)
-        scene.put(e, 0xE0, 'I', 0)
-        for i, q in enumerate(PARS[:16]):   # the system's ring, all free, each with its own numbers as the pool gives them
-            scene.add('par', q)
-            scene.put(q, 0x60, 'I', scene.add('pa', ALPHAS[i]))
-            scene.put(q, 0x6C, 'I', scene.add('ps', SCALES[i]))
-        scene.put(SYS, 0x32C, 'I', PARS[0])
-        scene.put(SYS, 0x44C, 'i', 16)
-        scene.put(SYS, 0x458, 'I', 15)
-        scene.objs[e][1][0x23C + 0x18:0x23C + 0x60] = record[0x18:0x60]
-        for i in range(2):   # the texture commands themselves are the test's: only how many there are is the file's
-            n = struct.unpack_from('<I', record, 0x20 + 4 * i)[0]
-            at_ = RAWS + 0x1000 + 0x400 * i
-            scene.objs[at_] = ['raw', bytearray(struct.pack('<%dI' % n, *[rng.getrandbits(32) for _ in range(n)]) or bytes(4))]
-            scene.put(e, 0x254 + 4 * i, 'I', at_)
-        scene.put(e, 0x244, '2I', 0, 0)
-        scene.put(SYS, 0x4B8, '2i', -1, -1)
-        scene.put(SYS, 0x4C0, 'I', 1)
-        scene.objs[CMDS] = ['cmd', bytearray(b'\xCD' * 0x1000)]
-        scene.erand = [rng.getrandbits(32) for _ in range(4)]
+        scene, e, h = player_scene(o, rng, bytes(data), record, 3 if simple else 0)
         cases.append(framed(scene, e, h, SIMPLE if simple else PLAIN, rng.choice([2, 8, 25])))
     c.check(kinds[0] > 1500 and kinds[1] > 200, 'the file has %d emitters of the first kind and %d of the third' % tuple(kinds))
     theirs = run_cases(c, 'player', cases, [], [], tables=random_tables(rng), stand_ins=False)

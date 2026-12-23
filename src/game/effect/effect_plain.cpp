@@ -2,7 +2,6 @@
 #include "game/effect/effect_plain.h"
 
 #include <cmath>
-#include <cstring>
 
 #include "crt/arm_arith.h"
 #include "crt/arm_float.h"
@@ -11,7 +10,7 @@
 #include "game/effect/effect_frame.h"
 #include "game/effect/effect_motion.h"
 #include "game/effect/effect_particles.h"
-#include "game/engine/mtx_math.h"
+#include "game/effect/effect_parts.h"
 
 namespace albw {
 namespace effect {
@@ -22,11 +21,6 @@ namespace {
 constexpr uint32_t kChangesColor[2] = {0x100, 0x200};   // 0x006B4D70
 constexpr uint32_t kScrolls = 0x400, kScrolls2 = 0x800, kPattern = 0x2000, kPattern2 = 0x4000, kSecondTexture = 0x10000;
 
-void addTo(float* to, const float* by, int n) {
-    for (int k = 0; k < n; ++k)
-        to[k] = to[k] + by[k];
-}
-
 // Gravity, then drag: here the original has the steps' code inline.
 enum : uint8_t { kGravity = 1, kDrag = 2, kFollow = 3 };
 void fall(ParticleSlot* p) {
@@ -35,15 +29,7 @@ void fall(ParticleSlot* p) {
 }
 
 // Where it goes: its velocity, kept as it last was while it stands still, in the world's directions.
-void turnToMotion(ParticleSlot* p) {
-    bool moves = false;
-    for (float v : p->velocity)
-        moves = moves || albw_f32_bits_s(std::fabs(v)) > 0x38D1B717;   // 0.0001; compared as integers, so a NaN moves
-    if (moves)
-        for (int k = 0; k < 3; ++k)
-            p->startVelocity[k] = (p->velocity[k] - p->startVelocity[k]) + p->startVelocity[k];
-    mtx34_transform_vector(p->offset, p->worldScaled, p->startVelocity);
-}
+void turnToMotion(ParticleSlot* p) { turnTo(p, p->velocity); }
 
 // The alpha and the size at the particle's age. FIX (A): without their numbers the original reads through null, at `at`.
 void fade(ParticleSlot* p, uint32_t at) {
@@ -86,55 +72,13 @@ void scrollSecond(ParticleSlot* p, const EmitterData& d) {
     p->m8C = p->m8C + d.scroll8C;
 }
 
-// The second and third parts of each sum are added first.
-void placeInWorld(float out[3], const ParticleSlot* p) {
-    const float* const v = p->position;
-    for (int r = 0; r < 3; ++r) {
-        const float* const row = p->worldScaled + 4 * r;
-        out[r] = albw_f32_canon(albw_vfp_mla(row[1] * v[1], row[2], v[2]) + albw_vfp_mla(row[3], row[0], v[0]));
-    }
-}
-
-void put(uint32_t* at, float x) {
-    x = albw_f32_canon(x);
-    std::memcpy(at, &x, 4);
-}
-void putBackward(uint32_t* at, const void* words, int n) {   // the last one first
-    for (int k = 0; k < n; ++k)
-        std::memcpy(at + k, static_cast<const uint8_t*>(words) + 4 * (n - 1 - k), 4);
-}
-
-// What both kinds of block have; the writer that comes next (gParticleWriters) finishes it. Some of its words are nobody's: they stay
-// as they were. `at`: the original's first write.
-uint32_t* writeBlock(const ParticleSlot* p, uint32_t at) {
-    const ParticleDraw& draw = gParticleDraw;
-    uint32_t* const out = draw.at;
-    if (!out)   // FIX (A)
-        originalFaults(at, "no place for a particle's commands: written through null");
-    out[0] = (1 + 10 * draw.waiting) | 0x80000000;   // where the shader has this quad of the eight: ten registers each
-    out[1] = 0x000F02C0;
-    out[3] = 0x000F02C1 | ((draw.m0C << 22) - 0x100000);
-    putBackward(out + 4, p->colors[draw.constantColor], 3);
-    putBackward(out + 7, &p->m8C, 1);
-    putBackward(out + 8, &p->m70, 1);
-    putBackward(out + 11, &p->m7C[2], 2);
-    put(out + 13, p->cell[1] - p->m7C[1]);
-    put(out + 14, p->cell[0] + p->m7C[0]);
-    float place[3];
-    placeInWorld(place, p);
-    putBackward(out + 20, place, 3);
-    out[23] = 0;
-    putBackward(out + 28, p->angle, 3);
-    return out;
-}
-
 float speedOf(const float v[3]) { return std::sqrt(albw_vfp_mla(albw_vfp_mla(v[0] * v[0], v[1], v[1]), v[2], v[2])); }
 
 void writePlain(ParticleSlot* p, uint32_t at) {
     const EmitterSlot* const e = p->emitter;
     if (e->ownMatrices == 2)
         gParticleSteps[kFollow](p);
-    uint32_t* const out = writeBlock(p, at);
+    uint32_t* const out = writeBlock(p, p->worldScaled, at);
     if (e->facesMotion)
         putBackward(out + 24, p->offset, 3);
     put(out + 2, p->alpha * p->mA8);
@@ -150,7 +94,7 @@ void writePlain(ParticleSlot* p, uint32_t at) {
 }
 
 void writeSimple(ParticleSlot* p, uint32_t at) {
-    uint32_t* const out = writeBlock(p, at);
+    uint32_t* const out = writeBlock(p, p->worldScaled, at);
     putBackward(out + 2, &p->alpha, 1);
     put(out + 9, p->scale[1] * gParticleDraw.m30[1]);
     put(out + 10, p->scale[0] * gParticleDraw.m30[0]);
@@ -212,7 +156,7 @@ void movePlain(EmitterSlot* e, ParticleSlot* p) {
             scrollSecond(p, *e->data);
         }
     }
-    placeInWorld(p->worldPosition, p);
+    placeInWorld(p->worldPosition, p->worldScaled, p->position);
     p->age = albw_s32_add(p->age, 1);
 }
 
@@ -266,7 +210,7 @@ void moveSimple(EmitterSlot* e, ParticleSlot* p) {
         fade(p, 0x003EDD04);
     if (e->scales)
         resize(p, 0x003EDD54);
-    placeInWorld(p->worldPosition, p);
+    placeInWorld(p->worldPosition, p->worldScaled, p->position);
     p->age = albw_s32_add(p->age, 1);
 }
 

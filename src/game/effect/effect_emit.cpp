@@ -160,8 +160,9 @@ void startAnglesAndColors(EmitterSlot* e, ParticleSlot* p) {
     }
 }
 
-// A texture cell drawn among `count` (1 or less: none), `across` to a row: its column and row times the cell's size.
-void drawCell(EmitterSlot* e, uint8_t count, uint8_t across, const float size[2], float cell[2]) {
+}  // namespace
+
+void drawCell(EmitterSlot* e, uint16_t count, uint8_t across, const float size[2], float cell[2]) {
     if (count <= 1) {
         cell[0] = 0.0f;
         cell[1] = 0.0f;
@@ -171,6 +172,8 @@ void drawCell(EmitterSlot* e, uint8_t count, uint8_t across, const float size[2]
     cell[0] = size[0] * float(at.remainder);
     cell[1] = size[1] * float(at.quotient);
 }
+
+namespace {
 
 // The scale the emitter's curves drive (target 17, the animated +0x1AC and +0x1B0), when one of its curves has it.
 bool curvesDriveScale(const EmitterSlot* e) {
@@ -283,14 +286,14 @@ SetSlot* startParticleSet(EffectSystem* system, EmitterSlot* e, ParticleSlot* p)
         s->prev = nullptr;
     }
     static const float kZeros[3] = {0.0f, 0.0f, 0.0f};   // a function's static (guard 0x007270EC, value 0x007AF274)
-    s->m580C = 0;
-    s->m08 = 0;
+    s->pointCount = 0;
+    s->nextPoint = 0;
     s->particle = p;
-    s->m04 = 0;
+    s->oldestPoint = 0;
     s->data = e->data;
     s->group = e->group;
     s->m5818 = 0;
-    std::memcpy(s->m4C, kZeros, sizeof kZeros);
+    std::memcpy(s->points[0].side, kZeros, sizeof kZeros);
     return s;
 }
 

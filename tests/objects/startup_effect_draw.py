@@ -1,6 +1,7 @@
 """The effects' drawing (docs/effects.md, "The drawing") on the original's side of startup_run.py, after the whole start, with
 sets, emitters and pools of the test's own in the effect system's own slots; effect_draw_ops.h is our side. Every value is
-hexadecimal. The three handlers' draws are tested elsewhere (test_effect_plain.py), so both sides answer for them and note each call.
+hexadecimal. The three handlers' draws are tested elsewhere (test_effect_plain.py, test_effect_children.py), so both sides answer for
+them and note each call.
 
   'fxon'               from now on each handler's step, draw and child draw is answered on both sides: ';S<handler>,<emitter>',
                        ';D<handler>,<emitter>,<held>,<place>' and ';C...', in the order they come; the place is in words from where

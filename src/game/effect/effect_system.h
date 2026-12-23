@@ -125,6 +125,14 @@ struct TexturePattern {
     uint8_t cells[0x24];   // +0xC
 };
 
+// A particle's trail, as the data's halfword +0x55A leads to it: only what laying it down reads.
+struct TrailData {
+    int32_t kind;        // +0x00: 2 has it lie along its matrix's second axis; any other, across the way it goes
+    int32_t length;      // +0x10: the places it keeps
+    float follow;        // +0x20: below 1, its newest places are drawn in to a line this share of the way behind the particle
+    float turn;          // +0x24: the share of the way its direction turns to the new one, each frame
+};
+
 // What an emitter's resource gives it (E+0xD8): only the members the per-frame work and the particles' start read. It
 // lives in the effect resource's memory.
 struct EmitterData {
@@ -225,10 +233,74 @@ struct EmitterData {
     float angularRandom[3];      // +0x52C
     float spinDrag;              // +0x538: times the angular velocity, each frame
     float fadeStep;              // +0x53C
-    uint32_t childFlags;         // +0x548: bit 0, the child particles are drawn; bit 15, in the colors they were started with
-    float childColor[3];         // +0x63C: their color without that bit
+    uint32_t childFlags;         // +0x548 (ChildFlag): what a child particle takes from the one that throws it off
+    uint16_t fieldBits;          // +0x54C: which of the six fields its particles have
+    uint16_t trailFlags;         // +0x550: bit 0, a trail's places are in the emitter's space, not the world's
+    const void* fields;          // +0x556, a halfword: how far on the fields' numbers are
+    const TrailData* trail;      // +0x55A, likewise: the trail's
+    // The child particles, for those whose kind is 1:
+    int32_t childCount;          // +0x560: how many at a time
+    int32_t childStart;          // +0x564: the hundredths of a particle's life from which it throws them off
+    int32_t childLife;           // +0x568
+    int32_t childEvery;          // +0x56C: the frames between
+    uint32_t childMotion;        // +0x570 (ChildMotion)
+    float childInherit;          // +0x574: the share of the other's velocity they start with
+    float childBurst;            // +0x578: how fast they leave, in a random direction
+    float childRandomVelocity[3];   // +0x57C: each axis of a random vector added to that
+    float childOffset;           // +0x588: how far off they start, in that direction
+    float childFirstColor[3];    // +0x630
+    float childColor[3];         // +0x63C: the second color
+    float childAlpha;            // +0x64C: between its fades
+    float childAlphaEnd;         // +0x650
+    float childAlphaStart;       // +0x654
+    float childScaleShare;       // +0x658: of the other's size
+    float childScale[2];         // +0x65C: or a size of their own
+    float childScaleRandom;      // +0x664: the part of either taken off at random
+    int32_t childAxis;           // +0x668: which of the other's angles they take: 1, 2, 3, any other for all
+    float childAngle[3];         // +0x66C
+    float childAngleRandom[3];   // +0x678
+    float childSpin[3];          // +0x684
+    float childSpinRandom[3];    // +0x690
+    float childSpinDrag;         // +0x69C: times the spin, each frame
+    uint8_t childFlips[3];       // +0x6A0: as +0x184
     float child6A4[2];           // +0x6A4: for them what +0x32C is
-    float childCellSize[2];      // +0x6D0: and +0x368
+    float childGravity[3];       // +0x6AC
+    int32_t childAlphaOutStart;  // +0x6B8: their ages, not hundredths
+    int32_t childAlphaInEnd;     // +0x6BC
+    int32_t childScaleOutStart;  // +0x6C0
+    float childScaleEnd[2];      // +0x6C4: the share of their size they end at
+    uint16_t childCellCount;     // +0x6CC: cells to choose among at random (1 or less: the first)
+    uint8_t childCellsAcross;    // +0x6CE
+    float childCellSize[2];      // +0x6D0
+    uint8_t childCells[0x20];    // +0x6D8: the cells they play through, as a TexturePattern's
+    int16_t childFrames;         // +0x6F8
+    int16_t childPatternCount;   // +0x6FA
+    uint8_t childOnce;           // +0x6FC
+    float childDrag;             // +0x708
+};
+
+// EmitterData::childFlags
+enum ChildFlag : uint32_t {
+    kHasChildren = 0x1,
+    kChildTakesColor = 0x2,
+    kChildTakesAlpha = 0x4,
+    kChildTakesScale = 0x8,
+    kChildTakesAngle = 0x10,
+    kChildTakesVelocity = 0x20,
+    kChildFollows = 0x40,          // it moves with the emitter
+    kChildHasFields = 0x800,       // the fields push it too
+    kChildRandomPattern = 0x4000,
+    kChildTakesColor2 = 0x8000,
+};
+// EmitterData::childMotion, and the emitter's copy of it
+enum ChildMotion : uint32_t {
+    kChildDrag = 0x1,
+    kChildGravity = 0x2,
+    kChildTurns = 0x4,
+    kChildSlowsSpin = 0x8,
+    kChildFacesMotion = 0x10,
+    kChildResizes = 0x40,
+    kChildPattern = 0x2000,
 };
 
 // How an emitter's particles are stepped and drawn (its +0xD4): one of the effect system's three 0x24-byte objects. The base
@@ -268,7 +340,7 @@ struct Callback24B : EmitterHandler {
     void step(EmitterSlot* emitter) override;                                              // 0x003F5494, a jump to 0x003F77B4
     int32_t particleKind() override { return 1; }                                          // 0x005648DC
     uint32_t* draw(uint32_t* commands, EmitterSlot* emitter, bool held) override;          // 0x003F5498, not ported
-    uint32_t* drawChildren(uint32_t* commands, EmitterSlot* emitter, bool held) override;  // 0x003F5734, not ported
+    uint32_t* drawChildren(uint32_t* commands, EmitterSlot* emitter, bool held) override;  // 0x003F5734 (effect_children.cpp)
 };
 // vtable 0x006EFE0C (+0x49C)
 struct Callback24C : EmitterHandler {
@@ -333,6 +405,7 @@ struct ParticleSlot {
     float m98[4];                  // +0x098
     float mA8, mAC;                // +0x0A8
     uint32_t colors[2][3];         // +0x0B0 and +0x0C0
+    uint32_t colorLast[2];         // +0x0BC and +0x0CC: a child particle's fourth numbers, 1 or the other's; not read by what is ported
     float ownWorld[12];            // +0x0D0: copies of its emitter's matrices, when the emitter keeps them apart
     float ownWorldScaled[12];      // +0x100
     const float* world;            // +0x130: its emitter's matrix or its own copy
@@ -344,7 +417,7 @@ struct ParticleSlot {
     SetSlot* childSet;             // +0x148: a set this particle started, stopped with it
     int32_t kind;                  // +0x14C: 2 in the emitter's second list, else its first
     uint32_t random;               // +0x150
-    float m154;                    // +0x154
+    float m154;                    // +0x154: the frames since it last threw off child particles; a large number at its start
 };
 
 // An emitter slot (0x2B0 bytes). Members without an initializer are left as the heap's memory was by the set-up.
@@ -390,8 +463,10 @@ struct EmitterSlot {
     float localScaled[12];         // +0x1FC: scale, angles and translation
     float emitted;                 // +0x22C: the emissions owed, a part of one carried to the next frame
     uint32_t particleFlags;        // +0x234: its data's +0x188
+    uint32_t childMotion;          // +0x238: its data's +0x570 when it has child particles, else 0 (0x00113A34)
     Record60 record;               // +0x23C
     uint32_t written;              // +0x29C: the particles its last draw aged or wrote
+    uint32_t childrenWritten;      // +0x2A0: and the child particles
     // How its particles move, turn and scroll (effect_motion.h): chosen by 0x00113F2C, when it is made, from what its data has.
     uint8_t motion, turn, scroll;  // +0x2A8
     uint8_t facesMotion;           // +0x2AB: the way its particles go is worked out, for their drawing
@@ -399,17 +474,32 @@ struct EmitterSlot {
     uint8_t scales;                // +0x2AD: and their size
 };
 
-// The set a particle starts for itself (0x003F80EC; 0x5880 bytes). Members without an initializer are left as the heap's memory
-// was.
+// One place of a trail (0x58 bytes).
+struct TrailPoint {
+    float place[3];     // +0x00
+    float size;         // +0x0C: the particle's width there
+    float matrix[12];   // +0x10
+    float side[3];      // +0x40: the way the trail is wide
+    float ahead[3];     // +0x4C: the way it goes
+};
+
+// The set a particle starts for itself (0x003F80EC; 0x5880 bytes): its trail, the last places it was at, in a ring. Members without
+// an initializer are left as the heap's memory was.
 struct SetSlot {
+    static constexpr int kPoints = 256;
+
     ParticleSlot* particle;        // +0x0000
-    uint32_t m04 = 0;              // +0x0004
-    uint32_t m08 = 0;              // +0x0008
-    float m4C[3];                  // +0x004C: 0 (a function's static zeros)
-    uint32_t m580C = 0;            // +0x580C
+    int32_t oldestPoint = 0;       // +0x0004
+    int32_t nextPoint = 0;         // +0x0008: where the next one goes
+    TrailPoint points[kPoints];    // +0x000C
+    int32_t pointCount = 0;        // +0x580C
     int32_t group;                 // +0x5810: its list among the system's 64 at +0x340
     const EmitterData* data = nullptr;   // +0x5814: its emitter's; nonzero while in use
-    uint32_t m5818 = 0;            // +0x5818
+    int32_t m5818 = 0;             // +0x5818: the frames it has been laid down
+    float worldScaled[12];         // +0x581C: the emitter's
+    float ahead[3];                // +0x584C: the way it goes, turning no faster than its data lets it
+    float behind[3];               // +0x5858: a place that follows the particle
+    float behind2[3];              // +0x5864: and one that follows that
     SetSlot* prev;                 // +0x5870
     SetSlot* next;                 // +0x5874
     uint32_t m587C = 0;            // +0x587C

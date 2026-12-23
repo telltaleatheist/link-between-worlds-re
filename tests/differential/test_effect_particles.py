@@ -51,7 +51,7 @@ def body(rng, mostly=None):
     s, e, d, p, rate = scene.add('own', OWNS[0]), scene.add('emi', EMIS[0]), scene.add('dat', DATS[0]), scene.add('par', PARS[0]), \
         scene.add('rate', RATES[0])
     if mostly:
-        scene.objs[d][1][:] = mostly[:0x6D8]
+        scene.objs[d][1][:] = mostly
     scene.put(s, 0, 'I', SYS)
     for at, v in ((0x18, s), (0x1C, rate), (0xD8, d), (0xDC, p)):
         scene.put(e, at, 'I', v)

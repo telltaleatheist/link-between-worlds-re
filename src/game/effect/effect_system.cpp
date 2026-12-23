@@ -175,8 +175,8 @@ void EffectSystem::setUp(EffectHeap* heap_, const EffectConfig& config) {
     for (int32_t i = 0; i < setMax; ++i) {
         if (!sets)
             originalFaults(0x003F74A8, "no room for the emitter set slots: they are written through null");
-        sets[i].m04 = 0;
-        sets[i].m08 = 0;
+        sets[i].oldestPoint = 0;
+        sets[i].nextPoint = 0;
         sets[i].data = nullptr;
         sets[i].m587C = 0;
     }
@@ -231,7 +231,6 @@ void Callback24A::step(EmitterSlot* emitter) { updateEmitter(gLastSystem, emitte
 void Callback24B::step(EmitterSlot* emitter) { updateEmitter(gLastSystem, emitter); }
 void Callback24C::step(EmitterSlot* emitter) { updateSimpleEmitter(gLastSystem, emitter); }
 uint32_t* Callback24B::draw(uint32_t*, EmitterSlot*, bool) { notPorted(0x003F5498); }
-uint32_t* Callback24B::drawChildren(uint32_t*, EmitterSlot*, bool) { notPorted(0x003F5734); }
 
 // 0x003F8250
 uint32_t* EffectSystem::drawSet(uint32_t* commands, Slot288* set, int32_t hidden) {

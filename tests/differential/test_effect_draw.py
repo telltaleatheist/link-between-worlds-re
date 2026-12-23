@@ -197,10 +197,9 @@ def effect_draw(c):
         (['fxemit 0 0 ff 0 0 0 0 0', 'fxdraw 0 0'], 'fault@3f82f0'), (fxset(1, n=17) + ['fxdraw 1 0'], 'fault@3f82f0'))]
     cases += [(NORMAL, START + ['fxnone 0', 'fxwrap 0'], 'fault@51e6b4'), (NORMAL, START + ['fxnone 1', 'fxwrap 0'], 'fault@51e6b8')]
     # the handlers' own slots
-    # (the first's and the third's draws of an emitter with no particles: nothing written. test_effect_plain.py has the rest)
-    slots = lambda h: ['fxcall %x c 0' % h] + ['fxcall %x %s %x' % (h, slot, held) for slot in ('10', '14') for held in (0, 1) if h != B]
+    # (the draws there are, of an emitter with no particles: nothing written. test_effect_plain.py and test_effect_children.py have the rest)
+    slots = lambda h: ['fxcall %x c 0' % h] + ['fxcall %x %s %x' % (h, slot, held) for slot in ('10', '14') for held in (0, 1) if h != B or slot == '14']
     cases.append((NORMAL, START + one + [x for h in (A, B, C) for x in slots(h)] +
                   [x for h in (A, B, C) for x in fxset(0, emitters=((0, h, 5, 1, 0, 0),)) + ['fxstate 0', 'fxkill 0 1', 'fxdraw 0 0', 'fxkill 0 1', 'fxcall %x 8 0' % h]]))
-    cases += [(NORMAL, START + fxset(0, emitters=((0, h, 5, 1, 1, 1),)) + [x], 'notported@' + at) for h, x, at in (
-        (B, 'fxdraw 0 1', '3f5498'), (B, 'fxcall 2 14 1', '3f5734'))]
+    cases.append((NORMAL, START + fxset(0, emitters=((0, B, 5, 1, 1, 1),)) + ['fxdraw 0 1'], 'notported@3f5498'))
     startup_run.run(c, 'startup_effect_draw', cases, functions=FUNCTIONS, dead=DEAD, start=START)

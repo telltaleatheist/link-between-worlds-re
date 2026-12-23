@@ -29,9 +29,9 @@ void toEmitter(float out[3], const float* m, const float v[3], const float plus[
         out[k] = albw_vfp_mla(v[1] * m[4 + k], v[2], m[8 + k]) + albw_vfp_mla(plus[k], v[0], m[k]);
 }
 
-// 0x003EF02C (0x003EF028, an empty instruction, runs on into it)
-void applyGravity(ParticleSlot* p) {
-    const float* const g = p->data->gravity;
+}  // namespace
+
+void addGravity(ParticleSlot* p, const float g[3]) {
     if (p->data->worldGravity) {
         const float before[3] = {p->velocity[0], p->velocity[1], p->velocity[2]};
         toEmitter(p->velocity, p->world, g, before);
@@ -40,6 +40,10 @@ void applyGravity(ParticleSlot* p) {
             p->velocity[k] = p->velocity[k] + g[k];
     }
 }
+
+namespace {
+
+void applyGravity(ParticleSlot* p) { addGravity(p, p->data->gravity); }   // 0x003EF02C (0x003EF028, an empty instruction, runs on into it)
 void applyDrag(ParticleSlot* p) {   // 0x003EE644
     for (float& v : p->velocity)
         v = v * p->data->drag;
@@ -126,7 +130,12 @@ void scrollParticle(ParticleSlot* p, uint8_t scroll, uint32_t at) { stepAt(kMoti
 
 // 0x003F41F8
 void playPattern(ParticleSlot* p, const EmitterData& d, int texture, uint32_t at) {
-    const TexturePattern& pattern = d.patterns[texture];
+    const TexturePattern& t = d.patterns[texture];
+    playCells(p, {t.random != 0, t.once != 0, t.frames, t.count, t.cells, sizeof t.cells, texture == 0 ? d.cellsAcross : d.cellsAcross2,
+                  texture == 0 ? d.cellSize : d.cellSize2}, texture == 0 ? p->cell : p->cell2, at);
+}
+
+void playCells(ParticleSlot* p, const CellRow& pattern, float out[2], uint32_t at) {
     const int32_t frames = pattern.frames, count = pattern.count;
     uint32_t cell = uint32_t(frames == 0 ? albw_s32_divmod(albw_s32_mul(p->age, count), p->life).quotient
                                          : albw_s32_divmod(p->age, frames).quotient);
@@ -136,13 +145,11 @@ void playPattern(ParticleSlot* p, const EmitterData& d, int texture, uint32_t at
         cell += p->random;
     cell = divide(cell, uint32_t(count)).remainder;
     // FIX (A): a pattern longer than its table reads on into what follows it.
-    if (cell >= sizeof pattern.cells)
-        originalFaults(at, "a texture pattern's place past its 36 cells");
-    const Division place = divide(pattern.cells[cell], texture == 0 ? d.cellsAcross : d.cellsAcross2);
-    const float* const size = texture == 0 ? d.cellSize : d.cellSize2;
-    float* const out = texture == 0 ? p->cell : p->cell2;
-    out[0] = size[0] * float(int32_t(place.remainder));
-    out[1] = size[1] * float(int32_t(place.quotient));
+    if (cell >= pattern.room)
+        originalFaults(at, "a texture pattern's place past its cells");
+    const Division place = divide(pattern.cells[cell], pattern.across);
+    out[0] = pattern.size[0] * float(int32_t(place.remainder));
+    out[1] = pattern.size[1] * float(int32_t(place.quotient));
 }
 
 namespace {
@@ -305,6 +312,13 @@ const void* addField(EmitterSlot*, ParticleSlot* p, const void* block) {   // 0x
 }  // namespace
 
 const ParticleField gParticleFields[kFields] = {randomField, magnetField, spinField, collisionField, convergenceField, addField};
+
+void applyFields(EmitterSlot* e, ParticleSlot* p) {
+    const void* block = p->data->fields;
+    for (int k = 0; k < kFields; ++k)
+        if (p->data->fieldBits >> k & 1)
+            block = gParticleFields[k](e, p, block);
+}
 
 }  // namespace effect
 }  // namespace albw

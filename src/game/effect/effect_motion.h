@@ -32,11 +32,28 @@ void colorAsWritten(ParticleSlot* particle, int which);
 // the cell.
 void playPattern(ParticleSlot* particle, const EmitterData& data, int texture, uint32_t at);
 
+// A row of cells a texture plays through, wherever its numbers are.
+struct CellRow {
+    bool random, once;
+    int32_t frames, count;
+    const uint8_t* cells;
+    uint32_t room;       // how many cells its table holds
+    uint32_t across;
+    const float* size;
+};
+// The same for any row, its offset put in `out`.
+void playCells(ParticleSlot* particle, const CellRow& row, float out[2], uint32_t at);
+
+// Gravity (`g`) added to the velocity, in the emitter's directions or, with the data's +0x17B, the world's.
+void addGravity(ParticleSlot* particle, const float g[3]);
+
 // The fields. Each reads its block of the emitter's data and answers the next one's; the handlers call those whose bits are
 // set in the data's halfword at +0x54C, bit 0 first, from the first block (at the data's halfword +0x556) on.
 using ParticleField = const void* (*)(EmitterSlot* emitter, ParticleSlot* particle, const void* block);
 constexpr int kFields = 6;
 extern const ParticleField gParticleFields[kFields];
+// Those the data asks for, in their order. Inline in the original, in each piece of code that moves a particle that can have them.
+void applyFields(EmitterSlot* emitter, ParticleSlot* particle);
 
 struct RandomField {          // bit 0, 0x003EBDB4
     int32_t every;            // frames

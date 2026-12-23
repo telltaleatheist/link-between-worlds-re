@@ -34,6 +34,10 @@ sead::Random& effectRandom();
 // is 2^-23 or less, its bits compared as an integer, the half turn round x) applied to `in`, into `out`.
 void turnFromUp(const float direction[3], const float in[3], float out[3]);
 
+// A texture cell drawn among `count` (1 or less: the first), `across` to a row: its column and row times the cell's size. Inline in
+// the original, in 0x003E728C and 0x003F58E8.
+void drawCell(EmitterSlot* emitter, uint16_t count, uint8_t across, const float size[2], float cell[2]);
+
 // 0x003E8730: a simple particle started (the data's flag 0x400000): kind 3; its velocity from the direction, the speed,
 // a random vector and itself; the set's velocity; its random number from effectRandom(); its life, alpha and scale over
 // its life, angles and spin, colors and the drawn numbers; then linked (0x003E8698).

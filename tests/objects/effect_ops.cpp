@@ -311,8 +311,8 @@ void writeSystem(BlockImage& image, const EffectSystem& s) {
         const BlockImage::Writer t = image.block(s.sets);
         for (int32_t i = 0; i < s.setMax; ++i) {
             const BlockImage::Writer x = t.sub(0x5880 * uint32_t(i));
-            x.u32(4, s.sets[i].m04);
-            x.u32(8, s.sets[i].m08);
+            x.u32(4, uint32_t(s.sets[i].oldestPoint));
+            x.u32(8, uint32_t(s.sets[i].nextPoint));
             x.u32(0x5814, addr(s.sets[i].data));
             x.u32(0x587C, s.sets[i].m587C);
         }

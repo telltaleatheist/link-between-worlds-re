@@ -14,6 +14,9 @@
 //                draw (an emitter, arg= the handler, cmds= where, n= bit 0 held, bit 1 the third handler's and not the first's),
 //                simplestep (an emitter: 0x003F4A48), frame (the step of the kind n= says, then its draw); draw and frame log the
 //                draw's answer
+//                leave (an emitter, arg= the particle: 0x003F4E98), children (an emitter, arg= the handler, cmds= where, n= 1 held:
+//                0x003F5734, its answer logged), childframe (the second handler's step, then each particle of the first list let go
+//                at its end or else moved by 0x003ED794 and given to leave, then children)
 //     object     <kind>@<address>=<offset>:<bytes in hex>/..., kind one of sys, set, own, emi, dat, rate, crv, off, par,
 //                pa, ps, anim, heap, hnd (an emitter's +0xD4 object: its +4 the particle kind it gives), shd, prm, rnd (a
 //                shader, a primitive, the renderer), cmd and raw (words as they are; cmd's are in the answer); the bytes
@@ -48,12 +51,14 @@
 #include "../../src/crt/arm_float.h"
 #include "../../src/crt/arm_int.h"
 #include "../../src/crt/arm_mathf.h"
+#include "../../src/game/effect/effect_children.h"
 #include "../../src/game/effect/effect_emit.h"
 #include "../objects/game_tables_env.h"
 #include "../../src/game/effect/effect_frame.h"
 #include "../../src/game/effect/effect_heap.h"
 #include "../../src/game/effect/effect_motion.h"
 #include "../../src/game/effect/effect_particles.h"
+#include "../../src/game/effect/effect_plain.h"
 #include "../../src/game/effect/effect_resource.h"
 #include "../../src/game/effect/effect_shapes.h"
 #include "../../src/game/effect/effect_system.h"
@@ -232,6 +237,21 @@ struct Loader {
         p = words ? words : reinterpret_cast<void*>(uintptr_t(word(off)));
     }
     void words(uint32_t off, const uint32_t*& p) { p = reinterpret_cast<const uint32_t*>(wordsAt(word(off))); }
+    // What a halfword of the object says how far on it is.
+    template <class T> void on(uint32_t off, const T*& p) {
+        uint16_t far;
+        u16(off, far);
+        p = far < o.bytes.size() ? reinterpret_cast<const T*>(o.bytes.data() + far) : nullptr;
+    }
+    void trail(uint32_t off, const TrailData*& p) {
+        static TrailData gTrail;
+        uint16_t far;
+        u16(off, far);
+        if (far + 0x28u > o.bytes.size())
+            return;
+        gTrail = {int32_t(word(far)), int32_t(word(far + 0x10u)), albw_f32_from_bits(word(far + 0x20u)), albw_f32_from_bits(word(far + 0x24u))};
+        p = &gTrail;
+    }
     void s16(uint32_t off, int16_t& x) { x = int16_t(o.bytes.at(off) | o.bytes.at(off + 1) << 8); }
     template <class T> void ptr(uint32_t off, T*& p) {
         const uint32_t a = word(off);
@@ -328,13 +348,25 @@ template <class V> void visit(V& v, Slot288& s) {
 
 template <class V> void visit(V& v, SetSlot& s) {
     v.ptr(0x0, s.particle);
-    v.u32(0x4, s.m04);
-    v.u32(0x8, s.m08);
-    v.f32s(0x4C, s.m4C, 3);
-    v.u32(0x580C, s.m580C);
+    v.s32(0x4, s.oldestPoint);
+    v.s32(0x8, s.nextPoint);
+    for (uint32_t i = 0; i < uint32_t(SetSlot::kPoints); ++i) {
+        TrailPoint& p = s.points[i];
+        const uint32_t at = 0xC + 0x58 * i;
+        v.f32s(at, p.place, 3);
+        v.f32(at + 0xC, p.size);
+        v.f32s(at + 0x10, p.matrix, 12);
+        v.f32s(at + 0x40, p.side, 3);
+        v.f32s(at + 0x4C, p.ahead, 3);
+    }
+    v.s32(0x580C, s.pointCount);
     v.s32(0x5810, s.group);
     v.ptr(0x5814, s.data);
-    v.u32(0x5818, s.m5818);
+    v.s32(0x5818, s.m5818);
+    v.f32s(0x581C, s.worldScaled, 12);
+    v.f32s(0x584C, s.ahead, 3);
+    v.f32s(0x5858, s.behind, 3);
+    v.f32s(0x5864, s.behind2, 3);
     v.ptr(0x5870, s.prev);
     v.ptr(0x5874, s.next);
 }
@@ -402,7 +434,9 @@ template <class V> void visit(V& v, EmitterSlot& e) {
     }
     v.u8(0x292, r.b56);
     v.u32(0x234, e.particleFlags);
+    v.u32(0x238, e.childMotion);
     v.u32(0x29C, e.written);
+    v.u32(0x2A0, e.childrenWritten);
     v.u8(0x2A8, e.motion);
     v.u8(0x2A9, e.turn);
     v.u8(0x2AA, e.scroll);
@@ -526,10 +560,52 @@ template <class V> void visit(V& v, EmitterData& d) {
         v.s32(0x4A8 + 4 * c, d.colorRepeat[c]);
         v.s32(0x4B0 + 4 * c, d.colorRandom[c]);
     }
+    v.s32(0x0, d.kind);
     v.u32(0x548, d.childFlags);
+    v.u16(0x54C, d.fieldBits);
+    v.u16(0x550, d.trailFlags);
+    v.on(0x556, d.fields);
+    v.trail(0x55A, d.trail);
+    v.s32(0x560, d.childCount);
+    v.s32(0x564, d.childStart);
+    v.s32(0x568, d.childLife);
+    v.s32(0x56C, d.childEvery);
+    v.u32(0x570, d.childMotion);
+    v.f32(0x574, d.childInherit);
+    v.f32(0x578, d.childBurst);
+    v.f32s(0x57C, d.childRandomVelocity, 3);
+    v.f32(0x588, d.childOffset);
+    v.f32s(0x630, d.childFirstColor, 3);
     v.f32s(0x63C, d.childColor, 3);
+    v.f32(0x64C, d.childAlpha);
+    v.f32(0x650, d.childAlphaEnd);
+    v.f32(0x654, d.childAlphaStart);
+    v.f32(0x658, d.childScaleShare);
+    v.f32s(0x65C, d.childScale, 2);
+    v.f32(0x664, d.childScaleRandom);
+    v.s32(0x668, d.childAxis);
+    v.f32s(0x66C, d.childAngle, 3);
+    v.f32s(0x678, d.childAngleRandom, 3);
+    v.f32s(0x684, d.childSpin, 3);
+    v.f32s(0x690, d.childSpinRandom, 3);
+    v.f32(0x69C, d.childSpinDrag);
+    for (uint32_t k = 0; k < 3; ++k)
+        v.u8(0x6A0 + k, d.childFlips[k]);
     v.f32s(0x6A4, d.child6A4, 2);
+    v.f32s(0x6AC, d.childGravity, 3);
+    v.s32(0x6B8, d.childAlphaOutStart);
+    v.s32(0x6BC, d.childAlphaInEnd);
+    v.s32(0x6C0, d.childScaleOutStart);
+    v.f32s(0x6C4, d.childScaleEnd, 2);
+    v.u16(0x6CC, d.childCellCount);
+    v.u8(0x6CE, d.childCellsAcross);
     v.f32s(0x6D0, d.childCellSize, 2);
+    for (uint32_t i = 0; i < sizeof d.childCells; ++i)
+        v.u8(0x6D8 + i, d.childCells[i]);
+    v.s16(0x6F8, d.childFrames);
+    v.s16(0x6FA, d.childPatternCount);
+    v.u8(0x6FC, d.childOnce);
+    v.f32(0x708, d.childDrag);
 }
 
 template <class V> void visit(V& v, EmitterRate& r) {
@@ -577,6 +653,8 @@ template <class V> void visit(V& v, ParticleSlot& p) {
     v.f32(0xAC, p.mAC);
     v.u32s(0xB0, p.colors[0], 3);
     v.u32s(0xC0, p.colors[1], 3);
+    v.u32(0xBC, p.colorLast[0]);
+    v.u32(0xCC, p.colorLast[1]);
     v.f32s(0xD0, p.ownWorld, 12);
     v.f32s(0x100, p.ownWorldScaled, 12);
     v.matrix(0x130, p.world);
@@ -638,7 +716,7 @@ template <> void installShapes<kEmitShapes>() {}
 // The bytes each kind's object takes (curves and offsets: as many as given).
 size_t sizeOf(const std::string& k) {
     static const std::map<std::string, size_t> kSizes = {{"sys", 0x4F8}, {"set", 0x5880}, {"own", 0x288}, {"emi", 0x2B0},
-                                                        {"dat", 0x6D8}, {"rate", 0x10},   {"par", 0x158},
+                                                        {"dat", 0x900}, {"rate", 0x10},   {"par", 0x158},
                                                         {"pa", 0x10},   {"ps", 0x18},    {"heap", 4},
                                                         {"hnd", 0x24},  {"shd", 0x10},
                                                         {"prm", 4},     {"rnd", 0x34}};
@@ -807,6 +885,27 @@ void stepAndDraw(EmitterSlot* e, EmitterHandler& scene, bool simple, bool step, 
         stepAndDrawAs<Callback24C>(e, scene, step, held, commands);
     else
         stepAndDrawAs<Callback24A>(e, scene, step, held, commands);
+}
+
+void drawChildrenOf(EmitterSlot* e, EmitterHandler& scene, bool step, bool held, uint32_t cmds) {
+    Callback24B h;
+    static_cast<EmitterHandler&>(h) = scene;
+    if (step) {
+        h.step(e);
+        if (e->m20 == -1)
+            return;
+        for (ParticleSlot* p = e->headA; p;) {
+            if (p->age >= p->life) {
+                p = releaseParticle(p);
+                continue;
+            }
+            movePlain(e, p);
+            leaveBehind(e, p);
+            p = p->next;
+        }
+    }
+    gCalls.push_back("A" + hex(wordsAddress(h.drawChildren(reinterpret_cast<uint32_t*>(wordsAt(cmds)), e, held))));
+    scene = h;
 }
 
 int main() {
@@ -1012,6 +1111,11 @@ int main() {
             else if (fn == "draw" || fn == "frame")
                 stepAndDraw(static_cast<EmitterSlot*>(t), *static_cast<EmitterHandler*>(gScene.at(arg).host), number & 2, fn == "frame",
                             number & 1, cmds);
+            else if (fn == "leave")
+                leaveBehind(static_cast<EmitterSlot*>(t), static_cast<ParticleSlot*>(gScene.at(arg).host));
+            else if (fn == "children" || fn == "childframe")
+                drawChildrenOf(static_cast<EmitterSlot*>(t), *static_cast<EmitterHandler*>(gScene.at(arg).host), fn == "childframe",
+                               number & 1, cmds);
             else if (fn == "write")
                 gParticleWriters[number](static_cast<ParticleSlot*>(t));
             else if (fn == "end")

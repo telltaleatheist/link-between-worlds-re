@@ -48,6 +48,7 @@ UPDATE, DISTANCE, ANIMATE, JITTER, KILL, UNLINK_SET, RELEASE, RELEASE_NOP, RECOR
     0x003F42A4, 0x00114E74)
 TAKE, LINK, START, START_SIMPLE, EFFECT_RANDOM_FN = 0x003F856C, 0x003E8698, 0x003E728C, 0x003E8730, 0x00112388
 START_SET = 0x003F80EC
+INVERTING = (0x003EBB60, 0x003EC100, 0x003ECC68)   # the fields that take an emitter's inverse
 SHAPE_FNS = {0: 0x003E83AC, 1: 0x003E90EC, 3: 0x003EAA88, 4: 0x003E9470, 7: 0x003EAE54, 8: 0x003EA164,
              9: 0x003EB748, 11: 0x003E9B28, 12: 0x003EEC6C, 14: 0x003EA664, 2: 0x003EC2CC, 5: 0x003EC6A4,
              6: 0x003ECD88, 10: 0x003EE804, 13: 0x003EBE38}   # the shapes
@@ -66,7 +67,7 @@ SPAN = 0x20000
 SYS = BASE
 SETS = [BASE + 0x1000 + 0x5880 * i for i in range(3)]
 EMIS = [BASE + 0x12000 + 0x2B0 * i for i in range(5)]
-DATS = [BASE + 0x14000 + 0x700 * i for i in range(5)]
+DATS = [BASE + 0x14000 + 0x900 * i for i in range(5)]
 RATES = [BASE + 0x17000 + 0x10 * i for i in range(5)]
 OWNS = [BASE + 0x17800 + 0x288 * i for i in range(3)]   # the sets emitters are in; SETS are those particles start
 CURVES = BASE + 0x18000          # 0x100 bytes each
@@ -79,7 +80,7 @@ HEAP_OBJ, HEAP_VT = BASE + 0x1F000, BASE + 0x1F010
 HND_VT = BASE + 0x1F020          # an emitter's +0xD4 object's virtual table: +0xC answers the object's +4
 HNDS = [BASE + 0x1F040 + 0x24 * i for i in range(4)]
 TABLES = BASE + SPAN             # the two tables of random vectors, 0x1800 bytes each (not watched: only read)
-KIND_SIZE = {'sys': 0x4F8, 'set': 0x5880, 'own': 0x288, 'emi': 0x2B0, 'dat': 0x6D8, 'rate': 0x10, 'par': 0x158, 'pa': 0x10,
+KIND_SIZE = {'sys': 0x4F8, 'set': 0x5880, 'own': 0x288, 'emi': 0x2B0, 'dat': 0x900, 'rate': 0x10, 'par': 0x158, 'pa': 0x10,
              'ps': 0x18, 'heap': 4, 'hnd': 0x24, 'shd': 0x10, 'prm': 4, 'rnd': 0x34}
 PRINTED = ('sys', 'set', 'own', 'emi', 'par', 'pa', 'ps', 'hnd', 'cmd')
 VECTORS, DIRECTIONS = 0x00716454, 0x00716458
@@ -89,6 +90,7 @@ ZEROS_GUARD, ZEROS = 0x007270E0, 0x007270E4
 BUILT = check.build('tests/differential/test_effect_frame.py', ['tests/assets/effect_frame_cli.cpp'] +
                     native.game_sources() + ['src/platform/audio/seq_math.cpp'])
 ZEROS3_GUARD, ZEROS3 = 0x007270EC, 0x007AF274   # 0x003E83AC's and 0x003F80EC's static zeros (a Vec3)
+IDENTITY_GUARD, IDENTITY = 0x007270F4, 0x007AF2A4   # 0x003F4E98's static identity (a 3x4 matrix)
 _exe, _layout = [], {}
 
 
@@ -138,11 +140,13 @@ class Scene:
         self.guard = 1       # the word of the guard of the static zeros at 0x007270E4
         self.entry = None    # (address, arguments) of a function run() has no name for
         self.then = None     # and of one called after each call of it, unless that stopped the emitter
+        self.between = None  # what the original's side does before that one, given it (tests/assets/effect_frame_cli.cpp does the same)
         self.answers = False # whether its answer is compared
         self.words = []      # and what ours is told of it, on the line
         self.draw = None     # the 14 words at 0x00716238, answered after the call
         self.renderer = 0    # the renderer at 0x00716270
         self.guard3 = 1      # the word of the guard of the static zeros at 0x007AF274
+        self.guard4 = 1      # and of the static identity at 0x007AF2A4
 
     def add(self, kind, at, size=None):
         self.objs[at] = [kind, bytearray(size if size is not None else KIND_SIZE[kind])]
@@ -236,8 +240,9 @@ class Original:
                 self.hooks.append(o.uc.hook_add(UC_HOOK_CODE, self._shape(i), None, a, a))
         self.hooks.append(o.uc.hook_add(UC_HOOK_CODE, self._free, None, self.free_stub, self.free_stub))
         # The stack 0x003E728C finds below it: zeros, as ours has, on every call (a shape starts several particles in a
-        # row; docs/fixes.md, the stack under 0x003E728C's inverse).
-        self.hooks.append(o.uc.hook_add(UC_HOOK_CODE, self._clear_stack, None, START, START))
+        # row; docs/fixes.md, the stack under 0x003E728C's inverse). The fields that take the inverse too.
+        for a in (START, *INVERTING):
+            self.hooks.append(o.uc.hook_add(UC_HOOK_CODE, self._clear_stack, None, a, a))
         self.watch = block_compare.BlockWatch(o.uc, [(BASE, SPAN)])
         self.cover = Coverage(o, cover_starts)
         o.uc.ctl_flush_tb()
@@ -322,6 +327,8 @@ class Original:
         o.write(ZEROS, bytes(8))
         self.w32(ZEROS3_GUARD, scene.guard3)
         o.write(ZEROS3, bytes(12))
+        self.w32(IDENTITY_GUARD, scene.guard4)
+        o.write(IDENTITY, struct.pack('<12f', 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0) if scene.guard4 else bytes(48))
         if scene.erand is not None:
             o.write(EFFECT_RANDOM, struct.pack('<4I', *scene.erand))
         for at, (kind, b) in scene.objs.items():
@@ -358,6 +365,8 @@ class Original:
                 if scene.then:
                     if self.u32(target + 0x20) == 0xFFFFFFFF:
                         break
+                    if scene.between:
+                        scene.between(self)
                     r = o.call(*scene.then)
                 if fn in ('take', 'shape'):
                     self.calls.append('P%x' % r[0])
