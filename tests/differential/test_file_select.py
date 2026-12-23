@@ -5,7 +5,6 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'objects'))   # the helpers' folder
 
-import rom_by_path  # noqa: E402
 import startup_run  # noqa: E402
 from check import test  # noqa: E402
 from test_actor_life import NO_PROFILES  # noqa: E402
@@ -236,7 +235,7 @@ def title_places(c):
         *_ran(0x00320C7C, 0x00320C80), (0x00320C84, 'held'), (0x00320C90, 'held'), *_ran(0x00320CC4, 0x00320CD0)))
 
 
-@test('title_stops', sources=startup_run.SOURCES + ME + ['tests/objects/rom_by_path.py'])
+@test('title_stops', sources=startup_run.SOURCES + ME)
 def title_stops(c):
     """What the scene stops at: each thing it reads through null when it is not there; and, with nothing answered, the first
     function that has no port."""
@@ -257,8 +256,7 @@ def title_stops(c):
     cases += [(NORMAL, MADE + saved(1, 0x1B, 0)[2:] + [put(SLOT[1] + 0x1600, v)] + T('put maps ffffffff', 'hand'), stop)
               for v, stop in ((1, None), (0, 'fault@10e4d8'))]
     cases += [(NORMAL, START + ['rzq bsopen 1'] + saved(1, 3, 5) + T('clear', 'make', 'slot 28'), 'notported@4ab3ec')]
-    with rom_by_path.on():
-        run(c, 'title_stops', cases, functions=[(0x0029B99C, 4)])
+    run(c, 'title_stops', cases, functions=[(0x0029B99C, 4)])
 
 
 # The list's constructor between its literals, its change of state and the two parts of that.

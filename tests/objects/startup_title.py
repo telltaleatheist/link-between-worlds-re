@@ -267,7 +267,6 @@ class TitleOps:
         from unicorn import UC_HOOK_CODE
         o = self.o
         o.o.write(AT, bytes(SIZE))
-        o.rom.prepares = self.r._tm()
         o.call(LIST_NAMES, [])
         o.call(startup_file_button.FRAME_NAMES, [])
         o.call(startup_file_info.NAMES, [])

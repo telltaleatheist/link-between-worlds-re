@@ -71,16 +71,17 @@ class RomHooks:
 
     def reset(self):
         self.files, self.dirs, self.next, self.queue = {}, set(), FIRST_HANDLE, {}
-        # Off while the save tests answer the same SDK addresses for the save data (startup_boot.py, _fs_hooks).
+        # Off while the save tests answer the same SDK addresses for the save data (startup_boot.py, _fs_hooks): then a call is told apart
+        # by its path or its handle, for ours has two file systems.
         self.active = True
-        self.prepares = None   # the task manager whose prepare thread reads the game's files all the same (startup_title.py)
+        self.asked = 0   # how often the call at work is still to be asked about: here, then by the save's hook at the same address
 
     def mine(self):
-        """Whether a call at these addresses, as the running thread makes it, is for the game's files."""
-        if self.active or not self.prepares:
-            return self.active
-        o = self.orig
-        return o.kernel.current.handle == o.u32(o.u32(o.u32(self.prepares + 0x24) + 0x7C))
+        """Whether the call at work at one of these addresses is for the game's files."""
+        if self.asked:
+            self.asked -= 1
+            return True
+        return self.active
 
     def close(self):
         for h in self.hooks:
@@ -116,7 +117,16 @@ class RomHooks:
         self.next += HANDLE_STEP
         return h
 
+    def _of_the_game(self, pc):
+        o = self.orig
+        if pc in (OPEN_FILE, OPEN_DIR):
+            return self._path(o.reg(1))[0] is not None
+        if pc == CLOSE_DIR:
+            return o.reg(0) in self.dirs
+        return (o.reg(1) if pc == SIZE else o.reg(0) if pc == CLOSE else o.u32(o.reg(0)) & ~1) in self.files
+
     def _hook(self, uc, pc, size, user):
+        self.asked = 2 if not self.active and self._of_the_game(pc) else 0   # before the first answer changes the registers
         if not self.mine():
             return
         o = self.orig
