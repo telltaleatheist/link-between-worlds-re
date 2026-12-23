@@ -430,6 +430,23 @@ void ModelInstance::setShown(int32_t v) {
     rs->lockB->unlock();
 }
 
+// 0x004CEA18
+void ModelInstance::showMesh(bool show, int32_t mesh) {
+    const MeshDraw* const draw = uint32_t(meshes.ptrNum) > uint32_t(mesh) ? static_cast<const MeshDraw*>(meshes.ptrs[mesh]) : nullptr;
+    if (!draw)
+        originalFaults(0x004CEA38, "a mesh the instance does not have: read through null");
+    const uint8_t* const record = bchBytes(*draw->meshFile, draw->mesh, 6, 0x004CEA3C);
+    const uint32_t bit = le16(record + 4);
+    uint8_t& bits8 = bits.bits[bit >> 3];
+    const uint8_t mask = uint8_t(1u << (bit & 7));
+    if (show && !(bits8 & mask)) {
+        uint16_t& flags16 = states->states[le16(record)].flags;
+        if (flags16 & 1)
+            flags16 |= 0x100;
+    }
+    bits8 = uint8_t(show ? bits8 | mask : bits8 & ~mask);
+}
+
 // 0x00584CA8. FIX (A): a material past the instance's states is read past them; ours models a state's words up to
 // +0x50 (docs/fixes.md).
 uint32_t* ModelInstance::stateWord(int32_t material, int32_t word) {

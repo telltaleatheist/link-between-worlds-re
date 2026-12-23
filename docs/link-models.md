@@ -100,27 +100,27 @@ Both heaps are the resource root's, made anew when a scene opens (`0x001E1750`).
 
 What is drawn as Link is made with him, by `0x0028C954` (`src/game/player/player_model.*`): 0x144 bytes, kept at the player's +0x600. It has
 
-- **two instances**: one of `Link_model` (+0x10; 31 joints and 8 meshes), which is him, and one of `Link_model_sl` (+0x14; one mesh), in the layer 0xA0, with no pose of its own: it shares the first one's joints. What the second is for is not checked;
+- **two instances**: one of `Link_model` (+0x10; 31 joints and 8 meshes), which is him, and one of `Link_model_sl` (+0x14; one mesh), in the layer 0xA0, with no pose of its own: it shares the first one's joints. Which places it is drawn in: docs/link.md, "What is shown of him". What it looks like there is not checked;
 - **six animations that choose what he wears** (+0x18 to +0x2C), below;
 - **two that move him** (+0x3C and +0x5C, `0x0028DD64`), each with all 176 motions. The upper body's leaves out the joints under `waist_jnt`, `skl_root` and `center`; the lower body's those under `stomach_jnt`.
   So his arms can do one thing while his legs do another. Both begin with motion 0;
-- **a picture of him drawn beforehand** (+0x30, `0x0030022C`): 128 by 128 pixels, seen from one unit away and looking at a place 0.89 above his feet. It is what he is painted with on a wall: "The painting", below;
+- **a picture of him drawn beforehand** (+0x30, `0x0030022C`): 128 by 128 pixels, seen from one unit away and looking at a place 0.89 above his feet. It is taken only while he is flat (docs/link.md, "What is shown of him"), and is what he is painted with on a wall: "The painting", below;
 - the numbers of ten of his joints and of two meshes, the sheath's and the bracelet's, found by their names;
 - the ways his head, his left hand and his left shoulder stood when they were last placed. His model asks for these joints as it places them (`0x003790A0`, docs/poses.md). The same code turns them by hand during some motions, and the chest (docs/link.md, "How Link moves").
 
 **One model, and six animations that never play.** All that he can wear is in the one model. A version is a frame of a material animation: it stands still at frame 0 until something puts it at another, and
-then it is written into his materials once. What puts it there was read, not ported:
+then it is written into his materials once. What puts it there is `src/game/player/link_shown.cpp`:
 
 | Animation | Last frame | What picks the frame |
 |---|---|---|
 | `Link_Change` | 2 | the level of item 0x1F: 3 is frame 1, 4 is frame 2, any other 0 (`0x0028C4CC`) |
 | `Link_SheathChange` | 1 | the level of item 0: 1 from level 3 on (`0x0028C45C`, which also hides or shows the sheath's mesh) |
-| `Link_BraceletChange` | 1 | what `0x00537C3C` says; the mesh is shown when the level of item 0x17 is not 0, but for some places (`0x004CE9C4`) |
+| `Link_BraceletChange` | 1 | the save's flag 0xFA (`0x00537C3C`); the mesh is shown when the level of item 0x17 is not 0, but for some places (`0x004CE9C4`) |
 | `Link_GloveChange` | 2 | the level of item 0x1E: 2 is frame 1, 3 is frame 2 (`0x0028C40C`) |
 | `Link_BootsChange` | 1 | whether item 0x20 has a level (`0x00169A40`) |
 | `Link_FaceChange` | 9 | his face, by what he is doing: 49 places in the code of his states ask for one (`0x0028C8EC`) |
 
-All but the face are picked by `0x001DC9C8`, each time what is shown of him is decided (docs/link.md, "Put at his door"). That his +0x40C part's numbers are those items' is read from their places in it.
+All but the face are picked by `0x001DC9C8`, each time what is shown of him is decided (docs/link.md, "What is shown of him"). That his +0x40C part's numbers are those items' is read from their places in it.
 
 What it uses of the animated models' code (docs/animations.md, "Making one play") has nothing of Link's in it.
 
@@ -133,7 +133,7 @@ object's +0x28), so it is all there before he first goes into a wall:
   animation "nrmMap" (+0x0C) stands at its first frame;
 - **his bow on the wall** (+0x10), `World/PlayerItem/FlatLightBow.bch`, hidden, with the animations "FlatLightBow_ArrowShoot" and "FlatLightBow_linevibrate" (+0x14, +0x18) and the number of its arrow's mesh (+0x1C). The light's state number
   (`0x00522DDC`) picks its materials' state;
-- **room for four bodies** (+0x28), each an instance with three animators and the numbers of some meshes and joints. They are empty: their files are read as a stage is made ready.
+- **room for four bodies** (+0x28), each an instance with three animators and the numbers of some meshes and joints. They are empty: their files are read as a stage is made ready. The painting and those there are shown or hidden together (`0x002D16D8`).
 
 **How the picture gets onto it** was read, not ported. `0x00341290` gives the flat Link the picture that his model has (+0x20, the 128 by 128 one of "His body"). `0x002D175C` reads the body for the level of item 0x1F
 (the names are at `0x00796078`), puts it and the bow in the picture's view, sets where the view looks, and writes the address of the picture's memory into the painting's texture. So what is drawn into the picture is

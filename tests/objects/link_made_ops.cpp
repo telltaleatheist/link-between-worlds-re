@@ -45,6 +45,7 @@ using albw::ActorShadow;
 using albw::Object00706E20;
 using albw::Object00711010;
 using albw::Object0070FB60;
+using albw::display::ModelInstance;
 using Writer = BlockImage::Writer;
 
 std::string gLog;
@@ -340,12 +341,29 @@ void slot(BlockImage& img, const EffectSlot& s, uint32_t at, const Player& p) {
     const auto [vtable, size] = kindOf(s, at);
     const Writer w = cleared(img.block(&s), size);
     w.u32(0x00, vtable);
-    w.u32(0x04, s.set ? 1 : 0);
+    w.u32(0x04, instance3(s.set));
     w.u32(0x08, s.owner == &p.part40C ? a3(&p) + 0x40C : 0);
     for (uint32_t i = 0; i < 3; ++i)
         w.u32(0x0C + 4 * i, s.words[i]);
     w.u8(0x18, s.m18);
-    if (const auto* const a = dynamic_cast<const EffectSlot6E6CA0*>(&s)) {
+    const auto four = [&](ModelInstance* const* sets) {
+        for (uint32_t i = 0; i < 4; ++i)
+            w.u32(0x1C + 4 * i, instance3(sets[i]));
+    };
+    if (const auto* const j = dynamic_cast<const EffectSlotJoint*>(&s)) {
+        if (size == 0x20)
+            w.u8(0x1C, j->eaten);
+    } else if (const auto* const sword = dynamic_cast<const EffectSlot6E6CF0*>(&s)) {
+        four(sword->sets);
+    } else if (const auto* const shield = dynamic_cast<const EffectSlot6E7FE8*>(&s)) {
+        four(shield->sets);
+    } else if (const auto* const b1 = dynamic_cast<const EffectSlot6E893C*>(&s)) {
+        w.u32(0x1C, a3(b1->anim));
+    } else if (const auto* const b2 = dynamic_cast<const EffectSlot6E9904*>(&s)) {
+        w.u32(0x1C, a3(b2->anim));
+    } else if (const auto* const bottle = dynamic_cast<const EffectSlotBottle*>(&s)) {
+        w.u32(0x1C, a3(bottle->anim));
+    } else if (const auto* const a = dynamic_cast<const EffectSlot6E6CA0*>(&s)) {
         w.u32(0x1C, a3(a->bow));
         w.u32(0x20, uint32_t(a->joint));
         floats(w, 0x24, a->where, 3);
@@ -355,6 +373,7 @@ void slot(BlockImage& img, const EffectSlot& s, uint32_t at, const Player& p) {
         w.u32(0x1C, 0x006EF844);
         w.u32(0x20, l->callback.owner == l ? w.address() : 0);
         w.u32(0x24, uint32_t(l->callback.joint));
+        w.u32(0x28, a3(l->anim));
         w.u8(0x2C, l->joint94);
         w.u32(0x30, uint32_t(l->joint));
         w.u32(0x34, uint32_t(l->angle[0]));
@@ -371,6 +390,8 @@ void slot(BlockImage& img, const EffectSlot& s, uint32_t at, const Player& p) {
     }
 }
 
+}  // namespace
+
 // Which of the two lists of the shadows it is in, and where from the front.
 std::string shadowPlace(const albw::display::Shadow* s) {
     const auto* const shapes = albw::display::ShadowShapes::sInstance;
@@ -384,6 +405,8 @@ std::string shadowPlace(const albw::display::Shadow* s) {
     }
     return out;
 }
+
+namespace {
 
 void shadow(BlockImage& img, const ActorShadow& s, uint32_t actor) {
     const Writer w = cleared(img.block(&s), s.k3dsSize);
@@ -510,16 +533,23 @@ void more(BlockImage& img) {
         shadow(img, *gShadow, gShadow->actor ? 1 : 0);
 }
 
-void answered(std::string& answer, std::string& blocks, std::vector<const sead::Heap*>& heaps) {
-    answer += after();
-    const std::string state = lifeState();
-    blocks = state;
+void state(std::string& blocks, std::vector<const sead::Heap*>& heaps) {
+    blocks = lifeState();
     heaps.push_back(courseHeap());
     if (gPlayer && gPlayer->heap && gPlayer->heap != courseHeap())
         heaps.push_back(gPlayer->heap);
 }
 
+void answered(std::string& answer, std::string& blocks, std::vector<const sead::Heap*>& heaps) {
+    answer += after();
+    state(blocks, heaps);
+}
+
 }  // namespace
+
+Player* linkMade() { return gPlayer; }
+
+void linkMadeState(std::string& blocks, std::vector<const sead::Heap*>& heaps) { state(blocks, heaps); }
 
 void linkImage(BlockImage& img, const Writer& w, const Player& p) {
     items(w.sub(0x40C), p.part40C, w.address());

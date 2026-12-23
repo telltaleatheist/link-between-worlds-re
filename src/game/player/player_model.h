@@ -87,6 +87,16 @@ public:
     void setLit(bool on);               // 0x0028C788: his materials drawn with a color laid over them
     void plainColor(int32_t word);      // 0x0028C8A0: a color of all his materials as it was made
     void colorAll(int32_t word, uint32_t color);
+    // What he wears and what of him is shown (link_shown.cpp). The first five put a part's version animation at the frame of the level of
+    // the item it goes by.
+    void wearClothes(int32_t level);              // 0x0028C4CC
+    void wearSheath(int32_t level, bool gear);    // 0x0028C45C: seen when he has a sword, unless without his `gear`
+    void wearBracelet(bool shown, bool awake);    // 0x004CE9C4
+    void wearGloves(int32_t level);               // 0x0028C40C
+    void wearBoots(int32_t level);                // 0x00169A40
+    void placeJoints();                           // 0x0028C010: his joints placed, and his motions no longer held
+    void setShown(int32_t shown);                 // 0x0028C02C: both models, the second only when +0xC9 lets it
+    void showSecond(int32_t shown);               // 0x0028C318: +0xC9, and the second model
     // 0x0028BF6C: `effects`, which are his, put on his model and told where it is; `arg` is what they will be made with. FIX (A):
     // with no `self` it is used through null.
     static void giveEffects(LinkModel* self, ActorEffects* effects, EffectLinkArg& arg);
@@ -106,9 +116,9 @@ public:
     int32_t braceletMesh = -1;                      // +0xA8
     uint32_t mAC = 0;                               // +0xAC: how far he is tipped
     float mB0[3] = {0.0f, 0.0f, 0.0f};              // +0xB0: added to his place
-    float mBC[3] = {0.0f, 1.0f, 0.0f};              // +0xBC: the way the left arm's joints are turned toward
+    float mBC[3] = {0.0f, 1.0f, 0.0f};              // +0xBC: the way the left arm's joints are turned toward: up from the ground he is on
     uint8_t mC8 = 0;                                // +0xC8: his motions stand still
-    uint8_t mC9 = 1;                                // +0xC9
+    uint8_t mC9 = 1;                                // +0xC9: the second model is shown with the first
     uint8_t mCA = 0;                                // +0xCA: he looks at +0xD0; 0, and the head goes back to its motion
     uint8_t mCB = 0;                                // +0xCB: the head is turned by hand
     uint8_t mCC = 0;                                // +0xCC: he glows
@@ -124,10 +134,13 @@ public:
     uint32_t m114 = 0, m118 = 0;                    // +0x114: the chest's turns
     float m11C[2] = {0.1f, 0.6f};                   // +0x11C: how hard the head is pulled round, and what it keeps of its speed
     uint32_t m124 = 0;                              // +0x124: the way he faces
-    int32_t m128 = 0;                               // +0x128
+    int32_t m128 = 0;                               // +0x128: how steep the ground is he stands on
     float shoulderUp[3] = {0.0f, 1.0f, 0.0f};       // +0x12C: the left shoulder's second axis, the same
     float handOut[3] = {0.0f, 1.0f, 0.0f};          // +0x138: the left hand's third axis
 };
+
+// 0x0055B350: how steep ground is whose way up is `up`: 0 for level ground, a quarter turn for a wall.
+uint32_t slopeOf(const float up[3]);
 
 }  // namespace albw
 

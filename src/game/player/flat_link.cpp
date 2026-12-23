@@ -113,5 +113,13 @@ FlatLink::FlatLink(Player* of) : player(of) {
     bowShivers = animated(bowFile.file, "FlatLightBow_linevibrate", kMaterial, bow);
 }
 
+// 0x002D16D8
+void FlatLink::setShown(int32_t shown) {
+    there(painting, 0x004CF484).setShown(shown);
+    for (const Body& made : bodies)
+        if (made.instance)
+            made.instance->setShown(shown);
+}
+
 }  // namespace player
 }  // namespace albw

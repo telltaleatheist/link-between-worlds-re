@@ -115,6 +115,8 @@ public:
     // Slot 7, 0x002D433C: state word `k` given back to every material as it was read at the create.
     virtual void restoreWord(EffectSlotHost& host, int32_t k);
 
+    void show(EffectSlotHost& host, int32_t shown);   // 0x002D4188: its set shown or not
+
     // 0x002D42E8: the first material's state's words 0, 1 and 2 (0x00584CA8) kept.
     void keepWords(EffectSlotHost& host);
 
@@ -174,6 +176,7 @@ public:
     void update(EffectSlotHost& host, Player& player) override;
     static const void* type(Kind kind);
     Kind kind;
+    uint8_t eaten = 0;   // +0x1C, of +0x670 and +0x674 alone, the fruits: he has eaten it, and it is not shown
 };
 
 // +0x644 (0x006E6CA0; 0x0055B54C, 0x0038B0D0, 0x0038B15C): the arrow, on the bow's "Arrow_pos" joint.

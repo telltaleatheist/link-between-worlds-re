@@ -273,7 +273,8 @@ initializer runs.
 7-instruction function (0x006541A4 to 0x00654444) that builds that kind's action in the +0x48 buffer, given +0x4C.
 Each action has its own vtable: +0x08 is called when it is left, +0x10 when a state is entered (with the old and
 new state numbers and the parameters), +0x14 each frame (with the state number). +0x18, +0x1C and +0x20 are empty in
-the base (0x002D5A34, 0x002D57F8, 0x002D5AD8) and some kinds override them.
+the base (0x002D5A34, 0x002D57F8, 0x002D5AD8) and some kinds override them. +0x1C is asked once a step, just before he is placed
+("What is shown of him"), and one kind alone has it: kind 1, damage (0x003647C4, not ported).
 
 **A change of state** is asked for through 0x002D55D0: it writes the wanted state at the action's +4 as a halfword
 (-2 there means none; a number from 0xFFFFFFFE up asks nothing) and returns the action's +8, a parameter block of
@@ -1190,7 +1191,7 @@ and the collision's lists are compared after each step.
 ## How Link moves
 
 What plays his drawn model (docs/link-models.md, "His body") each step of 1/60 s: `src/game/player/link_motion.cpp`, and the turning of his joints in `player_model.cpp`. Decompiled by hand from the
-machine code. His actor calls `LinkModel::step` (`0x0028C068`) once a step, from `0x001DC9C8`, which is not ported.
+machine code. His actor calls `LinkModel::step` (`0x0028C068`) once a step, from `0x001DC9C8` ("What is shown of him").
 
 ### Choosing a motion
 
@@ -1279,6 +1280,63 @@ speeds, held, stopped, changed and faded into one another; the joints on drawn p
 
 **Not checked**: motions 0x97 to 0xAF, which are read with a stage, played; what +0xC3 to +0xC5, his +0x6BD and item 0x24 are for; what picks the numbers his states ask for (docs/link.md, "The 25 kinds").
 
+## What is shown of him
+
+`Player::ready` (`0x001DC9C8`, `src/game/player/link_shown.cpp`) is the end of each of his steps, and of his being put at a door. After it everything that is drawn of him is decided. Decompiled by hand
+from the machine code.
+
+### The order
+
+1. **What he wears.** Each part's version ("One model, and six animations that never play", docs/link-models.md), from the levels of his items. The sheath and the bracelet are left out in three places
+   (kind 0, numbers 0x28, 0x2A and 0x2B) and while the engine's +0x25 is 3. The bracelet's picture goes by the save's flag 0xFA.
+2. **How he stands**: the ground's way up and how steep that is (`0x0055B350`), the way he faces, and whether the way he looks is more than 20 degrees from it. His joints use them ("His joints").
+3. **His pose** (`0x0028C068`), at his place raised by the machine's +0xAC and his +0x724; then his action's own part of it (slot +0x1C); then his joints are placed.
+4. **Each of his 25 things** takes its own step (its slot +0x10), if it is there.
+5. **All of it is hidden**: his models, his painting, every thing.
+6. **What is to be seen is shown again** (`0x001DD530`), below.
+7. **His shadow.** Not while he is flat, on his way in (PreWallIn), in the water (SwimWait, SwimAccel, SwimDive; not SwimLand) or not there at all (+0x6BC). It lies between his feet and the middle of his body, by the
+   machine's +0xB4: 1 is the feet, 0 the body. Unless that is 0, its height is his feet's.
+8. The hint glasses are taken off (the machine's +0xC0) when no button has them any more.
+
+### Which thing for what
+
+First the glasses' picture over the screen: it fades in while they are on and out while they are not, but in states of kind 14, where it is left as it is. Then nothing more is shown when he is not there (+0x6BC), or in the
+steps he blinks out: after a hit the machine's +0x7F counts, and he is gone for 10 of every 18 (but not while an event runs, nor with +0x80 set).
+
+**Flat on a wall** he is his painting and its bodies (docs/link-models.md, "The painting"), and the view that takes his picture is put among the views to be drawn. **Otherwise** that view is taken out, and shown are his model, the second one
+if +0xC9 asks for it, and:
+
+| What | When |
+|---|---|
+| his shield (+0x658) | he has it in hand (`0x0054000C`) |
+| +0x680 | `0x0053F164` |
+| +0x684 or +0x688 | the machine's +0xC5; which one, by +0xC6 |
+| the bell (+0x68C) | in BellWait; in WaitBottleMessage when its action's +0x168 is 11; and during motion 0x8A |
+| the lamp (+0x65C), at his hip | a button has it, and he is not swinging it (Ignite) |
+| the glasses (+0x66C) | they are on |
+| the flippers (+0x678, +0x67C) | he has them, and swims (states 0x3F to 0x42) or plays motion 0x63 |
+
+Then what he uses, the machine's +0x84: each number has its thing, and -1, 1, 2, 5, 0xE and anything past 0x17 have none.
+
+| +0x84 | Thing | +0x84 | Thing |
+|---|---|---|---|
+| 0 | +0x630, the sword, unless +0xC5 is set | 0xB | +0x650 |
+| 3 | +0x654, the boomerang: in its states of kind 10, up to step 4 of the throw | 0xC | +0x65C, the lamp |
+| 4 | +0x640, the bow, and in BowWait +0x644 | 0xD | +0x660 |
+| 6 | +0x648 | 0xF | +0x668 |
+| 7 | +0x638 | 0x10 | +0x670, a fruit, until it is eaten |
+| 8 | +0x634 | 0x11 | +0x674, a fruit, until it is eaten |
+| 9 | +0x63C | 0x12 to 0x16 | +0x664, the bottle |
+| 0xA | +0x64C | 0x17 | +0x690 |
+
+**The second model** (docs/link-models.md) is drawn only where `0x001DC928` says so: his states ask for it as he goes in and out of a place, and it says no in the kinds 0 to 5, 8, 0x18 to 0x1A and 0x26, but for number 0xB of kind 2.
+
+### How it was compared
+
+`tests/differential/test_link_shown.py`, with `tests/objects/link_shown_read.py` for the original's side: `link_shown`, on a Link made whole from the player's files ("How he is made in our code"). Every value of +0x84 with each flag, alone
+and all together; every state; every motion; every count of the blinking; each part's versions; the places; the shadow; the filter in every way it can stand; no thing in each of the 25 places; what is not there. After a step are compared all there is of him,
+both his models, his animators, each thing's own, and what was asked in order, with what was already shown at each. His things are given their models as a stage does (each one's slot +0x08), what he uses in its first version. His painting is the real one, but the four bodies its picture is taken of are the test's own, as what reads them is not ported, and one action's own part of the pose (`0x003647C4`) is answered.
+
 ## Making Link
 
 Written 2026-12-23, at d6df9cc9 (ALBW-420), as a survey: nothing in this section is ported unless it says so. H1 to H7 and H12 have been since; how
@@ -1342,7 +1400,7 @@ slots, model and shapes, the camera, the title, the places' data) reads this cla
 
 **What is answered from outside.** `gPlayerParts` has one thing he calls, `stepMachine`: a frame of his machine as he is taken out. In the game it is the real `StateMachine::update`; the tests answer it.
 
-**His machine and his slots call through two hosts** (`player_host.*`). `gameSlotHost` is the ports themselves, but for `0x004CEA18` and the places of four of his joints. `gameHost` has what makes the
+**His machine and his slots call through two hosts** (`player_host.*`). `gameSlotHost` is the ports themselves. `gameHost` has what makes the
 machine and its seven events, what its buttons ask, how his model is moved, and the event of a way in; every other call of the machine's stops: at the address where the function isn't ported, and with "not joined" where it is
 (docs/native-objects.md, "Stops and their exit codes"). Joining them is what lets him move.
 
@@ -1398,7 +1456,7 @@ field, flat and not; then other files, no room, and what is not there. `link_mad
 5. Everything is set back: his body, the gauge, the stick, his movement (`0x00340704`), the shapes (`0x00361C34`), the state machine and the wall merge.
 6. **The state he arrives in** (`0x0028F370`): StageIn, unless what he was doing asks for another. Out by a door or a stair becomes in by one, a fall goes on falling, swimming on
    swimming, a warp ends as the same warp. In stage 0x2A of Hyrule's field he is healed whole.
-7. Model, painting and things are hidden, and **`0x001DC9C8` makes him ready to draw**: the version of each part, his pose (`0x0028C068`), each thing's own step, what is shown (`0x001DD530`), the shadow.
+7. Model, painting and things are hidden, and **`0x001DC9C8` makes him ready to draw**: the version of each part, his pose (`0x0028C068`), each thing's own step, what is shown (`0x001DD530`), the shadow ("What is shown of him").
 8. In the game itself he is shown. Behind the file select and in the demos' kinds (8 and 0x26) he goes to state 0x90, DemoNoMainGame, and the machine is run once. That hides him again.
 
 It ran at calc 183 of every run, for the first room, and again at each change of place, a room or a dungeon: the same functions each time. Only step 8's second half ran, since no run reached the game itself.
@@ -1435,7 +1493,7 @@ In the order the game reaches them. Where "ran" is less than "bytes", the rest i
 | H5 | The seven events his state machine holds (ported, ALBW-431) | 4,892 | 17 | 4,876 | going down, warps, the bell and camera moves can take over | `link_machine_build` with the seven made for real, every byte compared | W7's event class (at work) |
 | H6 (ported, ALBW-425) | An actor's links to sounds and effects, made and let go; every actor's | 3,448 | 25 | 3,148 | his steps, sword and voice find their sounds; so do everyone's | `effect_links`, and an actor's end; `0x003525AC`'s third argument is the object its sounds are made for. `0x002978FC` came with H1. Left: `0x005229E8`, and what plays them (K7, K8, K15) | nothing |
 | H7 (ported, ALBW-441; "How Link moves") | His pose: which motion plays, his joints, his flashing | 7,336 | 24 | 6,532 | he moves instead of standing stiff | `0x0028D580` for every number, `0x0028D820` through a motion, `0x003790A0` on drawn joints; then `0x0028C068` whole | H2 |
-| H8 | What of him is shown this step: model, painting, things in his hands, shadow | 4,648 | 37 | 4,376 | you see him, with the right things in his hands | `0x001DC9C8` for each value of the machine's +0x84 and each flag, his calls compared | H2; H7 for the whole |
+| H8 (ported) | What of him is shown this step: model, painting, things in his hands, shadow | 4,648 | 37 | 4,376 | you see him, with the right things in his hands | `0x001DC9C8` for each value of the machine's +0x84 and each flag, his calls compared | H2; H7 for the whole |
 | H9 | Put at his door | 3,796 | 18 | 3,212 | he stands where he came in, reset, in the state his way in asks for | `0x001DB8D8` for each old state `0x0028F370` tells apart; then behind the file select | H1, H3, H4, H8; W16's `0x001E1ECC`; W13's ray for one case |
 | H10 | The states a scene puts him in (kind 20): built, entered, left | 6,884 | 19 | 4,708 | he waits hidden behind the file select; warps, whirlwinds and scenes can start | `link_machine_change` with kind 20 real, one case for each of its states | H7, H8; its sounds need K15 |
 | H11 | Back to safe ground | 5,456 | 13 | 76 | after a hit or a fall that left him nowhere, he comes back where he last stood well | `0x001DC4C8` with made-up ground in the collision | H3, W13's ray (`0x004A8030`) |
@@ -1457,7 +1515,7 @@ In the order the game reaches them. Where "ran" is less than "bytes", the rest i
 - **H6**: nothing of it is Link's alone. It is here because he is the first actor that links sounds.
 - **H7**: `0x003790A0` is called for each joint as the model is posed, and turns four of the ten by hand, by the motion that plays and by his way: the head, the chest, the left hand and the left shoulder. Its two
   helpers, `0x0014D7F4` and `0x0014D8A4`, never ran. `0x0053F7CC` and `0x0028D580` choose a motion. Ported, on his model (`link_motion.cpp`); the state machine still asks its host for both.
-- **H8**: what is shown goes by the machine's +0x84, the item in use, and by flags. `0x002C34A4` and `0x00151148` to `0x001512B4` are the shadow's, shared by nearly every actor (189 callers).
+- **H8** (ported): "What is shown of him". What is shown goes by the machine's +0x84, the item in use, and by flags. `0x002C34A4` and `0x00151148` to `0x001512B4` are the shadow's, shared by nearly every actor (189 callers).
 - **H9**: the resets, the arrival's state, `0x001DD48C` (hearts given and taken), and the invincible Link's blinking and sound (`0x0028FE68`), which the machine runs at every step.
 - **H10**: `0x002D7168` alone is 4,084 bytes. Only what state 0x90, DemoNoMainGame, takes of it ran: it hides him. Its frame (`0x002D8484`, 7,968) is not in here: it runs with his own frame. `0x004EA104` and
   `0x00150A84`, a sound started at an actor, are shared by hundreds of callers.
@@ -1785,7 +1843,7 @@ Read from the machine code of `0x001DE420`, 1,336 bytes. S, W and F mark what wa
 | 10 | **his state machine** ("Each frame, as ported") | `0x002927A0` | | SWF | ported; what it asks: L5 |
 | 11 | **his step** (below) | `0x00342C24` | 5,556 | SWF | L2 |
 | 12 | what can hit him | `0x00361C34` | | SWF | ported |
-| 13 | what of him is shown | `0x001DC9C8` | 920 | SWF | H8 |
+| 13 | what of him is shown | `0x001DC9C8` | 920 | SWF | ported |
 | 14 | the wall part's last place | `0x002D12F8` | 80 | SWF | L1 |
 | 15 | the low-hearts sound, `SE_S_HART_WARNING` | `0x00587B50` | 44 | - | L1 |
 | 16 | an effect named `Run` at his feet, kept or let go | `0x001DCF58` | 360 | SWF | L1; starting it: K7 |
@@ -1824,7 +1882,7 @@ On stairs (states 0x63 to 0x66) and wherever a state says so, 3 to 5 are one lin
 
 `0x001EA96C` writes how it went to the contacts' +0x3BAE: 0 none, 1 found, 2 kept. A search of all functions for reads of that byte finds seven: `0x00342C24` itself, `0x0052E620` (may he go in now?), `0x001E9098` (flat), and four
 other actors with contacts of their own. `0x0052E620` asks for save flag 0xFA first (`0x00537C3C`), and does not look at the byte while it is off. The bracelet's picture on Link's arm goes by the same flag
-(docs/link-models.md). So until he has it, the answer seems to change nothing. That was read, not tried.
+("What is shown of him"). So until he has it, the answer seems to change nothing. That was read, not tried.
 
 Three ways, for whoever plans it:
 
@@ -1842,7 +1900,7 @@ Way 3 is what the list below supposes.
 | `0x001DB544` | he is told to go | in two kinds of place (7 and 0x25) his hearts are filled; the machine is told; the place is kept in it (`0x00293388`) | 148: L9 |
 | `0x001DD334` | he is told of the events | not while +0x6BB is set. `0x00290EA8` then does the first thing it finds waiting: a warp, going down, a walk in, another room, **a door or stairs he touched** (`0x005416A0`, which asks for the next stage), a talk (`0x0029218C`). With none, the state's own slot +0x18 is called | 3,336: L9 2,828, W19 508 |
 | `0x001DC804` | drawing | the ground and side told to his model and the 25 things: what `0x001DE0E8` does | 284: L9 64, L2 220 |
-| `0x001DC9C8` | also step 13 | what of him is shown | 4,360: all H8 |
+| `0x001DC9C8` | also step 13 | what of him is shown | ported |
 
 ### The stories proposed
 
@@ -1901,7 +1959,7 @@ Not in it: the effects and sounds of K7 and K15 (his dust and steps; both were a
 | C13 | 2,884 | 2 | 1,028 | the walls round someone flat | 001E9098, 004AAF44 |
 | C14 | 2,636 | 4 | 0 | corners joined | 0042D5B0, 004324A4, 0043285C, 00432DF0 |
 | H3 | 708 | 3 | 708 | what his step keeps from one step to the next | 003402A8, 00341328, 0038AF14 |
-| H8 | 4,360 | 31 | 4,088 | all of `0x001DC9C8` | 00151148, 00151150, 001512B4, 00169A40, 001DC9C8, 001DD530, 00270878, 0028C010, 0028C02C, 0028C40C, 0028C45C, 0028C4CC, 0028F968, 0028FE4C, 002C34A4, 002D16D0, 002D16D8, 002D4188, 00300218, 004CE9C4, 004CEA18, 00521380, 0052EE94, 00537C3C, 0053F418, 0053F5E0, 0053F768, 0053F9C8, 00540230, 0055B350, 0055B76C |
+| H8 | 4,360 | 31 | 4,088 | ported: all of `0x001DC9C8` | 00151148, 00151150, 001512B4, 00169A40, 001DC9C8, 001DD530, 00270878, 0028C010, 0028C02C, 0028C40C, 0028C45C, 0028C4CC, 0028F968, 0028FE4C, 002C34A4, 002D16D0, 002D16D8, 002D4188, 00300218, 004CE9C4, 004CEA18, 00521380, 0052EE94, 00537C3C, 0053F418, 0053F5E0, 0053F768, 0053F9C8, 00540230, 0055B350, 0055B76C |
 | H9 | 328 | 2 | 328 | a line round him; the painting | 0052E454, 0053F758 |
 | H10 | 772 | 3 | 0 | a sound started at an actor | 0014E670, 00150A84, 0019A014 |
 | H11 | 340 | 1 | 0 | does he fit there | 003418E0 |

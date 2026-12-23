@@ -231,6 +231,9 @@ public:
     // 0x004CF478: shown or not (+0x30), with the render singleton's lock held: its slot in the singleton's pool taken
     // when shown, and marked to go (+4) when hidden with all of +0x164's bits 1 to 5 set.
     void setShown(int32_t shown);
+    // 0x004CEA18: the mesh `mesh` drawn or not, by its bit of +0x28; one that comes back has its material written anew. FIX (A): of a
+    // mesh there is none, none is read through null.
+    void showMesh(bool shown, int32_t mesh);
     // The four draw lists of the render singleton its meshes go in or out of (docs/bch.md, "Taking an instance
     // down"): each with `on` nonzero puts them in, else takes them out. With `index` at or above 0, the mesh of that
     // number alone (in each of the instance's two lists). Otherwise all of them, unless the bit of +0x164 that says

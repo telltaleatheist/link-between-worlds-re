@@ -34,7 +34,6 @@ using h_ops::hx;
 LinkModel* gLink;
 
 uint32_t a3(const void* p) { return p ? sead::Heap::address3dsOf(p) : 0; }
-uint32_t instance3(const ModelInstance* i) { return i ? a3(dynamic_cast<const void*>(i)) : 0; }
 
 void write(BlockImage& image, const LinkModel& m) {
     const BlockImage::Writer w = image.block(&m);
@@ -94,12 +93,14 @@ void write(BlockImage& image, const LinkModel& m) {
 
 }  // namespace
 
-std::string instanceText(const LinkModel& link, const ModelInstance* i) {
+uint32_t instance3(const ModelInstance* i) { return i ? a3(dynamic_cast<const void*>(i)) : 0; }
+
+std::string instanceText(const LinkModel& link, const ModelInstance* i, const void* call, uint32_t callAt) {
     if (!i)
         return "-";
     std::string out = instance3(i) ? hx(a3(i->model)) + "," + hx(a3(i->skeleton)) + "," : "";
     out += hx(i->m134) + "," + hx(i->m138) + "," + hx(uint32_t(i->shadowSlot)) + "," + hx(i->argFlags) + "," + hx(i->flags) + "," + hx(i->layer) + "," + hx(i->skinned) + "," +
-           hx(i->m16C == &link.jointCall ? a3(&link) + 0x34 : 0) + "," + hx(uint32_t(i->meshes.ptrNum));
+           hx(!i->m16C ? 0 : i->m16C == &link.jointCall ? a3(&link) + 0x34 : i->m16C == call ? callAt : 1) + "," + hx(uint32_t(i->meshes.ptrNum));
     for (int32_t k = 0; k < i->meshes.ptrNum; ++k) {
         const MeshDraw* const d = static_cast<const MeshDraw*>(i->meshes.ptrs[k]);
         out += "," + hx(d->layer) + ":" + hx(d->keyHigh);

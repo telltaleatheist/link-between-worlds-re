@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <cstring>
 
+#include "game/common/not_ported.h"
 #include "game/player/effect_slots.h"
 
 namespace albw {
@@ -104,6 +105,7 @@ public:
     virtual void entered(uint32_t handler, const StateChange& change) = 0;
     virtual void framed(uint32_t handler, int16_t state, uint32_t flag) = 0;
     virtual void hit(uint32_t handler) = 0;
+    virtual void posed(uint32_t handler) { notPorted(handler); }
 };
 extern StandInLog* g_standInLog;
 
@@ -114,6 +116,10 @@ template <>
 struct StandInFields<9> {   // DashBreak's
     float m78 = 0.0f;   // +0x78: how high he stood when he ran into what threw him back
     float m80 = 0.0f;   // +0x80: how high he is in the hop back
+};
+template <>
+struct StandInFields<23> {
+    uint32_t m168 = 0;   // +0x168: 11, and he holds the bell as he waits for the message
 };
 
 // A kind of state whose action is not ported: its addresses are the original's constructor and vtable slots.
@@ -127,6 +133,7 @@ public:
     void enter(const StateChange& change);           // vtable +0x10
     void frame(int16_t state, uint32_t flag);         // vtable +0x14
     void hit();                                       // vtable +0x20 (the base's, 0x002D5AD8, does nothing)
+    void pose();                                      // vtable +0x1C, of kind 1 (0x003647C4)
 };
 
 }  // namespace player

@@ -46,6 +46,8 @@ public:
     explicit FlatLink(Player* player);
     FlatLink() : player(nullptr) {}   // one the tests make, with nothing made
 
+    void setShown(int32_t shown);   // 0x002D16D8: the painting, and each of the bodies there is
+
     Player* player;                                     // +0x00
     int16_t motion = 0;                                 // +0x04
     display::ModelInstance2* painting = nullptr;        // +0x08: FrescoBase, whose texture is the picture of him

@@ -24,6 +24,11 @@ struct ActorShadow {
     void giveSize();              // 0x00151358: `shadow` as big as the actor's entry says, times `scale`
     void setKind(int32_t kind);   // 0x002C3524: `shadow` put in the list `kind` of the two
 
+    void setShown(int32_t shown);          // 0x00151148: `shadow` in its list and drawn, or out of it
+    int32_t isShown() const;               // 0x00521380
+    void giveSize(const float size[3]);    // 0x00151150: the same as giveSize, with a size of the asker's
+    void moveTo(const float place[3]);     // 0x001512B4: `offset` from there
+
     Actor* actor;                           // +0x00
     float offset[3] = {0.0f, 0.0f, 0.0f};   // +0x04: from the actor
     float scale[3] = {1.0f, 1.0f, 1.0f};    // +0x10

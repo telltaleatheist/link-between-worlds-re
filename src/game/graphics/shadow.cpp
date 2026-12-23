@@ -72,6 +72,18 @@ void Shadow::setKind(int32_t kind_) {
     listOf(shapes, kind).pushBack(&node);
 }
 
+// 0x002C34A4
+void Shadow::setShown(int32_t shown_) {
+    if (int8_t(shown) == shown_)
+        return;
+    sead::OffsetList& list = listOf(theShapes(shown_ ? 0x002C34DC : 0x002C3500), kind);
+    if (shown_)
+        list.pushBack(&node);
+    else
+        list.erase(&node);
+    shown = uint8_t(shown_);
+}
+
 void ShadowAC::draw(gpu::CommandCursor&, const UniformRecord&, const BchModel&) { notPorted(0x00387E58); }
 
 // Inline in both of the next two.

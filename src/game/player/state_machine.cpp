@@ -124,6 +124,13 @@ void StandInAction<Kind>::hit() {
     g_standInLog->hit(kKinds[Kind].hit);
 }
 
+template <>
+void StandInAction<1>::pose() {
+    if (!g_standInLog)
+        notPorted(0x003647C4);
+    g_standInLog->posed(0x003647C4);
+}
+
 template class StandInAction<1>;
 template class StandInAction<2>;
 template class StandInAction<6>;

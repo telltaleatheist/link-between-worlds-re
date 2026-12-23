@@ -130,6 +130,9 @@ public:
     void fadeOthers(uint32_t frames);
     // 0x00270954: with the filter shown and its color reached, it fades out over 30 frames, and the one at +0x1C in.
     void fadeOut();
+    // 0x00270878: the others fade out and the holder's own filter comes in to its color, over 30 frames or, `atOnce`, one. Unless
+    // `atOnce`, only when it is off and stands still, and +0x5C is clear.
+    void fadeIn(bool atOnce);
     // 0x00270114, for a new kind of place: the filters shown forgotten and their heap emptied; the holder's own fades out when a
     // demo runs in a place of kind 8 or 0x26, or, when dropKind found it on and Link's +0xC0 is set, fades in.
     static void prepareKind(PostEffectHolder* self);

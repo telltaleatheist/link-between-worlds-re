@@ -56,6 +56,10 @@ public:
     int32_t call54000C(StateMachine* machine) override { return machine->shieldInHand(); }
     void call28C76C(LinkModel* model) override { model->show(); }
 
+    // What is shown of him (link_shown.cpp).
+    int32_t call53F5E0(StateMachine* machine) override { return machine->stateKind(); }
+    void call1DC928(Player* player, int32_t shown) override { player->showSecond(shown); }
+
     // The event of a way in.
     uint8_t part70Byte7C(void* event) override { return static_cast<WayInEvent*>(event)->m7C; }
     int32_t call2FD11C(void* event, int32_t now) override { return static_cast<WayInEvent*>(event)->arrived(now != 0); }
@@ -122,7 +126,6 @@ public:
     void call4EBC10(void*, SoundArgs688F58*) override { notPorted(0x004EBC10); }
     void call150A84(void*, SoundArgs688F58*, int32_t) override { notPorted(0x00150A84); }
     uint32_t call5466E8(StateAction*, uint32_t*, uint32_t) override { notPorted(0x005466E8); }
-    int32_t call53F5E0(StateMachine*) override { notPorted(0x0053F5E0); }
     int32_t call53F958(StateMachine*) override { notPorted(0x0053F958); }
     void call2919DC(StateMachine*) override { notJoined(0x002919DC); }
     uint32_t call588BE4(FoundActor*) override { notJoined(0x00588BE4); }
@@ -184,7 +187,6 @@ public:
     int32_t call520A8C(Object712450*) override { notJoined(0x00520A8C); }
     int32_t call520B48(Object712450*) override { notJoined(0x00520B48); }
     void entryCall10(Object712450Entry*, uint32_t) override { notJoined(0x00712450); }
-    void call1DC928(Player*, int32_t) override { notPorted(0x001DC928); }
     int32_t call5416A0(void*) override { notPorted(0x005416A0); }
     int32_t call2FDB08(void*, int32_t) override { notPorted(0x002FDB08); }
     void call2D3110(void*, int32_t) override { notPorted(0x002D3110); }
@@ -198,7 +200,7 @@ public:
     Object70BB80*object70BB80() override { notJoined(0x0070BB80); }
     void call27033C(Object70BB80*, const sead::SafeString&, int32_t, int32_t) override { notJoined(0x0027033C); }
     void call270784(Object70BB80*, int32_t) override { notJoined(0x00270784); }
-    void call270878(Object70BB80*, int32_t) override { notPorted(0x00270878); }
+    void call270878(Object70BB80*, int32_t) override { notJoined(0x00270878); }
     void call270954(Object70BB80*) override { notJoined(0x00270954); }
     void call2706E0(Object70BB80*, int32_t) override { notPorted(0x002706E0); }
     void call1696F8(Object70BB80Part1CC*, const BlendList*) override { notJoined(0x001696F8); }

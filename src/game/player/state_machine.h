@@ -540,6 +540,15 @@ public:
     // 0x0053FF0C: whether a state is one of getting a thing (kind 19).
     bool getsThing(int32_t state) const;
 
+    // What decides what is shown of him (link_shown.cpp; docs/link.md, "What is shown of him").
+    uint8_t stateKind() const;        // 0x0053F5E0: the kind of the state he is in
+    bool blinksOut() const;           // 0x0053F418: after a hit, 10 frames of every 18 he is not drawn, but for an event
+    bool boomerangInHand() const;     // 0x0053F768
+    bool flippersOn() const;          // 0x0053F9C8: he has them and swims, or floats
+    bool bellInHand() const;          // 0x00540230
+    void poseAction();                // 0x0028FE4C: what his action does to his pose before it is drawn (its slot +0x1C)
+    void shadowPlace(EffectSlotHost& host, float out[3]) const;   // 0x0028F968: under his middle and his feet, by +0xB4
+
     // The action now (the original's +0x48).
     StateAction& action();
     // The kinds' table (0x006A33C8): builds kind `kind`'s action in place of the one there.

@@ -50,7 +50,6 @@ Bare<Object00709DF8> gWorld;
 PlayerPart604* gMove;
 
 uint32_t a3(const void* p) { return p ? sead::Heap::address3dsOf(p) : 0; }
-uint32_t instance3(const ModelInstance* i) { return i ? a3(dynamic_cast<const void*>(i)) : 0; }
 
 // A number or a float of an object: where it is in ours, and its size.
 struct Field {

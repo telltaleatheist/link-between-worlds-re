@@ -28,6 +28,7 @@ namespace player {
 
 class EffectSlot;
 class FlatLink;
+class EffectSlotHost;
 class HitReceiver;
 class PlayerPart5F8;
 class PlayerPart5FC;
@@ -36,6 +37,7 @@ class PlayerPart618;
 class SlitImage;
 class StateMachine;
 class Player;
+EffectSlotHost& gameSlotHost();
 
 // What he has, and how good (at his +0x40C, 0x18C bytes): every effect slot's owner. On the 3DS +0x04 to +0x1C, +0xFE and +0x100
 // are left as the heap had them.
@@ -221,6 +223,8 @@ public:
     // flat on a wall; and he stands still.
     void enter();
 
+    void showPainting(int32_t shown);   // 0x002D16D0: him as a painting, shown or not
+
     int32_t touched(const TouchContact* contact) override;   // 0x003427F8, not ported (0x003427F0 for the delegate)
     virtual int32_t asked3417D8(const TouchContact* contact);   // 0x003417D8, not ported
     virtual int32_t asked342764(const TouchContact* contact);   // 0x00342764, not ported
@@ -370,6 +374,14 @@ public:
     // 0x0052E5E4: whether one of the three has it.
     static bool hasItem(const Player* player, int32_t item);
 
+    // What is shown of him (link_shown.cpp; docs/link.md, "What is shown of him").
+    // 0x001DC9C8, at every step and as he is put at his door: what he wears, his pose and his things' own steps, then what is drawn.
+    void ready(EffectSlotHost& host = gameSlotHost());
+    // 0x001DD530, with everything hidden: him or his painting, and what he has in his hands or on him.
+    void show(EffectSlotHost& host = gameSlotHost());
+    // 0x001DC928: his second model drawn with the first or not, but for the places where it never is.
+    void showSecond(int32_t shown);
+
     PlayerItems part40C;                 // +0x40C
     uint8_t m598 = 0;                    // +0x598: how many quarters of a heart he has left; zero, a hit is not taken
     uint8_t m599 = 0;                    // +0x599: how many he can have
@@ -422,10 +434,8 @@ struct PlayerParts {
 extern PlayerParts gPlayerParts;
 
 class StateMachineHost;
-class EffectSlotHost;
 // What the game gives Link's state machine and his effect slots for what they call.
 StateMachineHost& gameHost();
-EffectSlotHost& gameSlotHost();
 
 }  // namespace player
 }  // namespace albw

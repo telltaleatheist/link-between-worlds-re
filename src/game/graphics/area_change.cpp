@@ -465,6 +465,17 @@ bool isShown(const PostEffectFilter& f) { return f.m35 && (f.m18 >= f.m1C || uin
 
 }  // namespace
 
+// 0x00270878
+void PostEffectHolder::fadeIn(bool atOnce) {
+    if (!atOnce && (m5C || filter->m35 || filter->m18 < filter->m1C))
+        return;
+    const uint32_t frames = atOnce ? 1 : 30;
+    fadeOthers(frames);
+    const uint8_t* const c = filter->color;
+    filter->m10 = int32_t(c[0] | uint32_t(c[1]) << 8 | uint32_t(c[2]) << 16 | uint32_t(c[3]) << 24);
+    beginFade(*filter, frames);
+}
+
 // 0x00270784
 void PostEffectHolder::hide(int32_t frames) {
     fadeOthers(frames < 0 ? 30u : uint32_t(frames));

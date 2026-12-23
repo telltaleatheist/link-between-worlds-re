@@ -24,8 +24,11 @@ constexpr uint32_t kLinkMachine = 0x203F0800, kLinkEffects = 0x203F0B00;
 // The one made last, and all there is of it.
 albw::LinkModel* linkBody();
 void linkBodyState(std::string& answer, std::string& blocks, std::vector<const sead::Heap*>& heaps);
-// An instance as `link`, or something of Link's, has it, with its joints, bits and materials' states; an animator whole. "-" for none.
-std::string instanceText(const albw::LinkModel& link, const albw::display::ModelInstance* instance);
+// Where the 3DS has an instance; 0 for none.
+uint32_t instance3(const albw::display::ModelInstance* instance);
+// An instance as `link`, or something of Link's, has it, with its joints, bits and materials' states, and what is asked as its joints
+// are placed: `link`'s, or `call` at `callAt`; an animator whole. "-" for none.
+std::string instanceText(const albw::LinkModel& link, const albw::display::ModelInstance* instance, const void* call = nullptr, uint32_t callAt = 0);
 std::string animatorText(const albw::display::ModelAnimator* animator);
 // Link's drawn model, every byte of it.
 void linkModelImage(BlockImage& image, const albw::LinkModel& model);

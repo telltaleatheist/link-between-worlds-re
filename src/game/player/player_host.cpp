@@ -42,10 +42,10 @@ public:
     int32_t meshNamed(display::ModelInstance* set, const SafeName& name) override { return set->meshNamed(sead::SafeString(name.text)); }
     const Mtx34* jointMatrix80(LinkModel* model) override { return matrix(model, &LinkModel::Joints::center, 0x0053ECF8); }
     const Mtx34* jointMatrix88(LinkModel* model) override { return matrix(model, &LinkModel::Joints::head, 0x0053ECB4); }
-    const Mtx34* jointMatrix90(LinkModel*) override { notPorted(0x0053ED3C); }
-    const Mtx34* jointMatrix94(LinkModel*) override { notPorted(0x0053ED74); }
-    const Mtx34* jointMatrix9C(LinkModel*) override { notPorted(0x0053ED14); }
-    const Mtx34* jointMatrixA0(LinkModel*) override { notPorted(0x0053ED58); }
+    const Mtx34* jointMatrix90(LinkModel* model) override { return matrix(model, &LinkModel::Joints::leftHand, 0x0053ED3C); }
+    const Mtx34* jointMatrix94(LinkModel* model) override { return matrix(model, &LinkModel::Joints::rightHand, 0x0053ED74); }
+    const Mtx34* jointMatrix9C(LinkModel* model) override { return matrix(model, &LinkModel::Joints::leftLeg, 0x0053ED14); }
+    const Mtx34* jointMatrixA0(LinkModel* model) override { return matrix(model, &LinkModel::Joints::rightLeg, 0x0053ED58); }
     int32_t stateLevel(PlayerItems* items) override {   // 0x00537B48: how good his item 0 is: 0 to 3 of 2 to 5, else 4
         const int32_t level = items->m28[0];
         return level >= 2 && level <= 5 ? level - 2 : 4;
@@ -71,7 +71,7 @@ public:
     }
     void playAgain(display::ModelAnimator* anim, const display::AnimatorRequest& request) override { anim->playAgain(request); }
     void ask(display::ModelAnimator* anim, const display::AnimatorRequest& request) override { anim->ask(request); }
-    void call4CEA18(display::ModelInstance*, int32_t, int32_t) override { notPorted(0x004CEA18); }
+    void call4CEA18(display::ModelInstance* set, int32_t shown, int32_t mesh) override { set->showMesh(shown != 0, mesh); }
     void restJoints(display::BchModel* model, display::BchSkeleton* skeleton) override {
         display::h3dRestJoints(*model->h3d, model->model, *skeleton);
     }

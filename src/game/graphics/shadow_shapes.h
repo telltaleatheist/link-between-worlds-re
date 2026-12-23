@@ -67,6 +67,9 @@ public:
     virtual void draw(gpu::CommandCursor& cursor, const UniformRecord& uniforms, const BchModel& model);
     void setKind(int32_t kind_);   // 0x002C352C: out of its list and into the other kind's, unless it is of it already
 
+    // 0x002C34A4: into its kind's list, last, and shown, or out of it; nothing when it is so already.
+    void setShown(int32_t shown_);
+
     sead::TListNode<Shadow> node{this};    // +0x10
     uint8_t shape;                         // +0x18: which of the shapes
     float boxMin[3];                       // +0x1C: where it is in the scene
