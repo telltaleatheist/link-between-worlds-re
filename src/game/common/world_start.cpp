@@ -20,6 +20,7 @@
 #include "game/common/object_0070b898.h"
 #include "game/common/object_0070bb18.h"
 #include "game/common/play_camera.h"
+#include "game/common/world_kind.h"
 #include "game/common/world_objects.h"
 #include "game/graphics/asset_singleton.h"
 #include "game/graphics/model_instance.h"
@@ -38,9 +39,9 @@ WorldParts gWorldParts = {
     [](sead::Heap*) { notPorted(0x0051AA64); },
     [](Object007142C8*) { notPorted(0x005191F4); },
     Object0070D858::createInstance,
-    [](TaskCourse&) { notPorted(0x0014B0D0); },
-    [](TaskCourse&) { notPorted(0x0014B0C0); },
-    [](TaskCourse&) { notPorted(0x0014B08C); },
+    [](TaskCourse& task) { albw::prepareCourse(task); },
+    [](TaskCourse&) { albw::enterCourse(); },
+    [](TaskCourse&) { albw::exitCourse(); },
     [](Object00711010*) { notPorted(0x00518488); },
     [](CollisionMgr&) { notPorted(0x004A99E0); },
 };

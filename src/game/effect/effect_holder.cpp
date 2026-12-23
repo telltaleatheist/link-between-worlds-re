@@ -22,6 +22,7 @@
 #include "game/sead/heap.h"
 #include "game/sead/resource_mgr.h"
 #include "game/sead/safe_string.h"
+#include "platform/ctr/le_bytes.h"
 
 namespace albw {
 namespace effect {
@@ -133,6 +134,63 @@ void EffectHolder::leave(EffectHolder* holder) {
             continue;
         removeResource(holder->system, nullptr, i);
         holder->heaps[i].heap = nullptr;
+    }
+}
+
+EffectHeap& EffectHolder::kindHeap(uint32_t at) {
+    if (!heaps)
+        originalFaults(at, "no effect heaps: one's sead heap gone to through null");
+    return heaps[heapCount > 1 ? 1 : 0];
+}
+
+// 0x002E3494
+void EffectHolder::prepareKind(EffectHolder* self, int32_t kind) {
+    if (!self)
+        originalFaults(0x002E34A0, "no effect holder: read through null");
+    self->m14 &= ~1u;
+    if (kind == 8 || kind == 0x26) {
+        if (!self->system)
+            originalFaults(0x002E34D8, "no effect system: its table is read through null");
+        const uint8_t* const table = self->system->table;
+        if (!table)
+            originalFaults(0x002E34DC, "no effect system table: read through null");
+        if (albw_ctr::le32(table + 4) == 0) {
+            sead::ResourceLoadArg arg;
+            arg.alignment = 0x20;
+            arg.loadAlignment = 0x80;
+            arg.archiveName = "World";
+            arg.b34 = 7;
+            arg.b35 = 4;
+            arg.b36 = 0xB;
+            arg.b37 = 0;
+            arg.b38 = 1;
+            const sead::FormatFixedSafeString<64> path("%s.ptcl", "Effect/Demo");   // 0x00689794
+            arg.path = path.cstr();
+            ResourceRoot* const root = ResourceRoot::sInstance;
+            if (!root)
+                originalFaults(0x001E206C, "no resource root: its load reads its records through null");
+            sead::NamedResource* const loaded = root->load(arg);
+            EffectHeap& heap = self->kindHeap(0x002E35AC);
+            heap.heap = root->currentHeap;
+            if (!loaded)
+                originalFaults(0x002E35C8, "the effect file did not load: its bytes are read through null");
+            entryResource(self->system, &heap, loaded->data, loaded->dataSize, 1, nullptr);
+        }
+    }
+    self->m18 = 0;
+}
+
+// 0x002E2F20
+void EffectHolder::dropKind(EffectHolder* self) {
+    if (!self)
+        originalFaults(0x002E2F28, "no effect holder: its system read through null");
+    if (!self->system)
+        originalFaults(0x001104A8, "no effect system: its slots cleared through null");
+    self->system->clear();
+    EffectHeap& heap = self->kindHeap(0x002E2F40);
+    if (heap.heap) {
+        removeResource(self->system, nullptr, 1);
+        heap.heap = nullptr;
     }
 }
 

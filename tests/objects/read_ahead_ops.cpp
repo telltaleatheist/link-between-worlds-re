@@ -66,7 +66,7 @@ bool readAheadOp(const std::string& text, sead::Heap* root, std::string& answer,
     albw::BackgroundLoadThread* const thread = engine ? engine->backgroundLoad : nullptr;
     answer = "-";
     if (op == "ahsteps") {
-        World::sInstance->m74[3] = uint32_t(x(0));
+        World::sInstance->m78[2] = uint32_t(x(0));
         return true;
     } else if (op == "ahask") {
         albw::Room to;

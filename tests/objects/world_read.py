@@ -48,6 +48,7 @@ STOPS = (0x004C6668, 0x004AB3EC, 0x005183CC, 0x005182D0, 0x0051AA64, 0x005191F4,
          0x0014B0D0, 0x0014B0C0, 0x00518488)
 LIGHTS = 0x00271494   # the lights' set-up, run on the lights in test_place_light.py; answered while the others are
 DROP_LOADER, EXIT_COURSE = 0x004A99E0, 0x0014B08C
+COURSE = (0x0014B0D0, 0x0014B0C0, EXIT_COURSE)
 AT = arm_original.HEAP + 0x3C0000   # apart from the other modules' areas
 VTABLE, CODE, LINKS, PLAY_UI, LIGHT, RACE, CAMERA, VIEW, ROOM, WORDS, POOL, SET, OBJ70A, LAYOUTS, UI = (
     AT + a for a in (0, 0x100, 0x200, 0x300, 0x1000, 0x2000, 0x3000, 0x3100, 0x3400, 0x3500, 0x3600, 0x3700, 0x3800, 0x4000, 0x5000))
@@ -81,6 +82,7 @@ class WorldOps:
     def __init__(self, orig):
         from unicorn import UC_HOOK_CODE
         self.orig, self.left, self.log, self.targets, self.scene = orig, None, [], {}, 0
+        self.kinds = False   # the task of the kind of place runs its own slots (world_kind_read.py)
         self.given = LINKS, PLAY_UI
         self.answers = '-', '-', '-'   # what a race's own functions answer
         self.step = world_step.StepOps(self)
@@ -102,6 +104,8 @@ class WorldOps:
     def _answer(self, uc, pc, size, user):
         """One of the functions that are not ported, answered while there are answers left."""
         o = self.orig
+        if self.kinds and pc in COURSE:
+            return None
         if self.left is None or not self.left and pc in STOPS:
             return o._not_ported(uc, pc, size, user) if pc not in (CODE, LIGHTS) else None
         if pc in STOPS:
@@ -166,6 +170,14 @@ class WorldOps:
             if not at:
                 continue
             data = self._waits(at) if name == 'waits' else bytes(read(at, size))
+            if name == 'world':   # its rooms' bytes between the members, as whatever they were copied from had them
+                data = bytearray(data)
+                for i in (0x18, 0x24, 0x30, 0x3C, 0x48, 0x54, 0xD8):
+                    data[i + 1:i + 4], data[i + 0xB] = bytes(3), 0
+                data = bytes(data)
+            if name == 'map':   # the pointers to the lists of place flags past their count
+                n = u(at + 0x76AC)
+                data = data[:0x76B8 + 4 * n] + bytes(0x40 - 4 * n) + data[0x76F8:]
             if name == 'mgr':   # its loader, which is not ported, has written its own address
                 data = data[:0xBF50] + bytes(0x58)
             pieces.append((at, data))
@@ -179,6 +191,14 @@ class WorldOps:
                     rows, count = u(at + 0x44 + KIND * i + 0xEC), u(at + 0x44 + KIND * i + 0xE8)
                     if rows:
                         pieces.append((rows, bytes(read(rows, ROW * count))))
+                    kind = at + 0x44 + KIND * i
+                    pieces += o.course.course_pieces(kind, [(u(kind + 0xF8), u(kind + 0x100))] if u(kind + 0xF8) else [])
+                if u(at + 0x76A0):
+                    pieces.append((u(at + 0x76A0), bytes(read(u(at + 0x76A0), 0x38 * u(at + 0x769C)))))
+                for i in range(u(at + 0x76AC)):
+                    count, flags = u(u(at + 0x76B8 + 4 * i) + 4), u(u(at + 0x76B8 + 4 * i) + 8)
+                    if flags:
+                        pieces.append((flags, bytes(read(flags, 0xC * count))))
         for k in sorted(self.targets):
             pieces.append((TARGETS + 0x80 * k, bytes(read(TARGETS + 0x80 * k, 0x64))))
         return pieces
@@ -203,6 +223,10 @@ class WorldOps:
         data = bytearray(o.o.read(course, 0xC0))
         data[0x65:0x68] = bytes(3)   # past its kind's byte the argument's stack leftovers (0x0049D3D8)
         pieces = self._pieces() + [(course, bytes(data))]
+        if u(course + 0xBC):   # the task of the stage, the same
+            data = bytearray(o.o.read(u(course + 0xBC), 0xBC))
+            data[0x65:0x68] = bytes(3)
+            pieces.append((u(course + 0xBC), bytes(data)))
         pieces += o.life.world_pieces(u(ACTORS_PTR), True) + o.cameras.pieces() + o.play_camera.pieces()
         return course, dict(pieces).items()
 

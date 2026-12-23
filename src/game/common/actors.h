@@ -252,7 +252,12 @@ struct Object00706E20 {
     // 0x004C4708, for each kind of place: its lists of place flags, and the heaps for scenery: one of any size for all of it
     // (`byLinks`), or else eight of the same size.
     void makeKindHeaps(bool byLinks);
+    // 0x004C4364, when a kind of place is dropped: every actor told to go and deleted (KindParts::dropActors), then the scenery's
+    // heaps destroyed.
+    void dropKind();
 
+    // 0x0052FD7C (way_in_event.cpp): every actor not already going told to go (goAway) with these.
+    void sendAway(int32_t how, uint32_t number);
     // 0x004C4FF8 (way_in_event.cpp): each actor made for the half `area` told to go, and the heaps for scenery taken from the
     // other end from now on.
     void dropOldField(uint32_t area);

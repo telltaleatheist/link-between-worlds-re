@@ -133,7 +133,7 @@ std::string state() {
         out += !gEvents.m44 ? "-" : gEvents.m44 == &event() ? "e" : "o";
     }
     const World* const world = World::sInstance;
-    out += ";" + (world ? hex(world->m67) + "," + hex(world->m74[3]) : std::string("-"));
+    out += ";" + (world ? hex(world->m67) + "," + hex(world->m78[2]) : std::string("-"));
     const Link* const link = Link::sInstance;
     out += ";" + (link && link->m10 ? hex(link->m10->m2E0) : std::string("-"));
     out += ";" + hex(gUi.m33E);
@@ -355,7 +355,7 @@ bool wayInOp(const std::string& text, std::string& answer, std::string& blocks, 
         }
     } else if (op == "wiworld") {
         World::sInstance->m6A = uint16_t(x(0));
-        World::sInstance->m74[3] = 0x1234;
+        World::sInstance->m78[2] = 0x1234;
         World::sInstance->m67 = 0;
     } else if (op == "wiheap") {
         if (w.at(1) == "none") {

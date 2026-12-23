@@ -11,6 +11,7 @@
 #include "game/app/resource_root.h"
 #include "game/common/byaml_iter.h"
 #include "game/common/not_ported.h"
+#include "game/sead/exp_heap.h"
 #include "game/sead/frame_heap.h"
 #include "game/sead/heap.h"
 #include "game/sead/resource_mgr.h"
@@ -485,6 +486,76 @@ void MsgMgr::readFlowChart() {
             }
         }
     }
+}
+
+// 0x004AF000
+void MsgMgr::loadFlows(const sead::SafeString& name) {
+    if (!flowChart)   // FIX (A): docs/fixes.md
+        originalFaults(0x004AF010, "no FlowChart.byaml: its bytes are read through null");
+    const ByamlIter root(flowChart->data, flowChart->dataSize);
+    ByamlIter loads;
+    root.tryGetIterByKey(&loads, kLoad);   // 0x0069E978
+    ByamlIter list;
+    name.assureTermination();
+    if (!loads.tryGetIterByKey(&list, name.cstr()))
+        return;
+    const int32_t n = list.getSize();
+    for (int32_t i = 0; i < n; ++i) {
+        const char* file = nullptr;
+        if (!list.tryGetStringByIndex(&file, i))
+            continue;
+        const sead::FormatFixedSafeString<64> path(kMsbfFormat, file);   // 0x00689794
+        loadFile(loadArg(path.cstr(), kWorldFlow, 3, 0));
+    }
+}
+
+// 0x004ADFE4
+void MsgMgr::prepareKind(MsgMgr* self, const sead::SafeString& name) {
+    sead::FrameHeap* const heap =
+        sead::FrameHeap::create(0, "MsgMgr::Course", sead::HeapMgr::getCurrentHeap(), 1, false);   // 0x004A107C
+    sead::Heap* previous = nullptr;
+    if (heap)
+        previous = sead::HeapMgr::setCurrentHeap_(heap);
+    if (!self)   // FIX (A): docs/fixes.md
+        originalFaults(0x004AF00C, "no message manager: its flow chart read through null");
+    self->loadFlows(name);
+    self->readSet(name);
+    void* block = sead::allocFromCurrentHeap(CourseEnd::k3dsSize, sizeof(CourseEnd));   // 0x0010BAB4
+    self->m60 = block ? new (block) CourseEnd(sead::Heap::address3ds(block)) : nullptr;
+    if (heap)
+        sead::HeapMgr::setCurrentHeap_(previous);
+    else   // FIX (A): docs/fixes.md
+        originalFaults(0x004AE08C, "no room for the course's message heap: its slot +0x14 read through null");
+    heap->adjust();
+    block = sead::allocFromCurrentHeap(Shown::k3dsSize, sizeof(Shown));
+    self->m64 = block ? new (block) Shown(sead::Heap::address3ds(block)) : nullptr;
+    Shown::makeHeap(self->m64, nullptr);
+}
+
+// 0x002CB0C0
+void MsgMgr::Shown::makeHeap(Shown* self, sead::Heap* parent) {
+    sead::ExpHeap* const made = sead::ExpHeap::create(0x800, "MsgFlowHeap", parent, 1, false);   // 0x0010B954
+    if (!self)   // FIX (A): docs/fixes.md
+        originalFaults(0x002CB0F8, "no room for what shows the messages: its heap written through null");
+    self->heap = made;
+    self->m18 = 0;
+}
+
+// 0x002CB15C
+MsgMgr::Shown::~Shown() {
+    m18 = 1;
+    if (open)
+        open->mD9 = 0;
+    if (!heap)   // FIX (A): docs/fixes.md
+        originalFaults(0x002CB188, "no heap for the messages shown: destroyed through null");
+    heap->destroy();
+}
+
+// 0x004ADDA8
+void MsgMgr::dropKind(MsgMgr* self) {
+    if (!self)   // FIX (A): docs/fixes.md
+        originalFaults(0x004ADDB4, "no message manager: its course's message files read through null");
+    self->courseTexts.clear();
 }
 
 }  // namespace albw

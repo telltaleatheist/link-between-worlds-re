@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "game/common/world_kind.h"
 #include "game/common/world_start.h"
 #include "game/app/engine_singleton.h"
 #include "game/app/game_threads.h"
@@ -53,6 +54,8 @@ uint32_t factoryAddr(void* (*f)(void*)) {
         return 0x00103C10;
     if (f == albw::createTaskCourse)
         return 0x006881E4;
+    if (f == albw::createTaskStage)
+        return 0x00688770;
     // the fader set's, by their place in its table (0x00796774)
     static const uint32_t kFaders[] = {0x006883B0, 0x00688420, 0x006885D8, 0x00688490, 0x006884C8,
                                        0x00688648, 0x00688690, 0x00688500, 0x00688700, 0x00688610,

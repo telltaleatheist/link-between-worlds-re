@@ -200,12 +200,12 @@ void stage(const Writer& y, const Stages::Node& n, uint32_t map, At at) {
     y.bytes(0x28, n.keyBuffer, uint32_t(n.keyLength) + 1);
 }
 
-void stages(BlockImage& img, const Writer& w, const Stages& m) {
+using NodeArrays = std::vector<std::pair<const Stages::Node*, int32_t>>;
+
+void stages(BlockImage& img, const Writer& w, const Stages& m, const NodeArrays& arrays) {
     using Node = Stages::Node;
-    if (m.nodes && (gNodes.empty() || gNodes.back().first != m.nodes))
-        gNodes.push_back({m.nodes, m.most});
     auto at = [&](const Node* n) {
-        for (const auto& a : gNodes)
+        for (const auto& a : arrays)
             if (n >= a.first && n < a.first + a.second)
                 return a3(a.first) + Node::k3dsSize * uint32_t(n - a.first);
         return 0u;
@@ -215,7 +215,7 @@ void stages(BlockImage& img, const Writer& w, const Stages& m) {
     w.u32(8, at(m.nodes));
     w.u32(0xC, uint32_t(m.count));
     w.u32(0x10, uint32_t(m.most));
-    for (const auto& a : gNodes) {
+    for (const auto& a : arrays) {
         clear(img.block(a.first), Node::k3dsSize * uint32_t(a.second));
         for (int32_t i = 0; i < a.second; ++i)
             stage(Writer(&img, at(&a.first[i])), a.first[i], w.address(), at);
@@ -228,26 +228,14 @@ std::string print(BlockImage& img) {
     return out.str();
 }
 
-std::string kindLine() {
-    BlockImage img;
-    const albw::MapKind& k = gKind;
-    const Writer w = img.at(kKind);
-    clear(w, kKindSize);
-    w.u32(0, uint32_t(k.m00));
-    for (uint32_t i = 0; i < 5; ++i)
-        w.u16(4 + 2 * i, uint16_t(k.floors[i]));
+void courseParts(BlockImage& img, const Writer& w, const albw::MapKind& k, const NodeArrays& arrays) {
     w.u32(0x14, k.counterCount);
     w.u32(0x18, a3(k.counters));
-    for (uint32_t i = 0; i < albw::MapKind::kMaiamaiNumbers; ++i)
-        w.u16(0x1C + 2 * i, uint16_t(k.groups[i]));
-    w.u32(0xE8, k.count);
-    stages(img, w.sub(0xF0), k.stages);
+    stages(img, w.sub(0xF0), k.stages, arrays);
     icons(img, w.sub(0x104), k.icons);
     icons(img, w.sub(0x10C), k.otherIcons);
     w.u32(0x114, k.clipCount);
     w.u32(0x118, a3(k.clips));
-    for (uint32_t i = 0; i < 20; ++i)
-        w.u32(0x11C + 4 * i, k.bits11C[i]);
     if (k.counters) {
         const Writer x = img.block(k.counters);
         for (uint32_t i = 0; i < k.counterCount; ++i)
@@ -260,6 +248,24 @@ std::string kindLine() {
             x.u16(4 * i + 2, uint16_t(k.clips[i].m02));
         }
     }
+}
+
+std::string kindLine() {
+    BlockImage img;
+    const albw::MapKind& k = gKind;
+    const Writer w = img.at(kKind);
+    clear(w, kKindSize);
+    w.u32(0, uint32_t(k.m00));
+    for (uint32_t i = 0; i < 5; ++i)
+        w.u16(4 + 2 * i, uint16_t(k.floors[i]));
+    for (uint32_t i = 0; i < albw::MapKind::kMaiamaiNumbers; ++i)
+        w.u16(0x1C + 2 * i, uint16_t(k.groups[i]));
+    w.u32(0xE8, k.count);
+    if (k.stages.nodes && (gNodes.empty() || gNodes.back().first != k.stages.nodes))
+        gNodes.push_back({k.stages.nodes, k.stages.most});
+    courseParts(img, w, k, gNodes);
+    for (uint32_t i = 0; i < 20; ++i)
+        w.u32(0x11C + 4 * i, k.bits11C[i]);
     if (albw::Object00709DF8::sInstance) {
         const Writer r = img.at(kRoom);
         clear(r, kRoomSize);
@@ -307,6 +313,13 @@ std::string setLine(const albw::MsgMgr& m, std::string& answer) {
 }  // namespace
 
 sead::Heap* courseHeap() { return gHeap; }
+
+void courseImage(BlockImage& img, const Writer& w, const albw::MapKind& kind) {
+    NodeArrays arrays;
+    if (kind.stages.nodes)
+        arrays.push_back({kind.stages.nodes, kind.stages.most});
+    courseParts(img, w, kind, arrays);
+}
 
 bool courseOp(const std::string& text, sead::Heap* parent, std::vector<std::string>& calls, std::string& answer,
               std::string& blocks, std::vector<const sead::Heap*>& heaps) {

@@ -243,6 +243,11 @@ struct MapKind {
     // entry `kind`, or for a field kind its world's (0 Hyrule's, 1 Lorule's). Nothing when the save's current slot has
     // +0x1600 set, nor for the kind -1 or one of 0x20 or more.
     void loadFlags(int32_t kind);
+    // 0x001BC07C: the same back into the save, under the same conditions.
+    void saveFlags(int32_t kind) const;
+    // 0x001BAAF4: the flags put in the save's entry `kind`, then the stages, both lists of icons, the clips and the counters given
+    // back. The rows and the flags stay; the icons' texts go with their heap.
+    void dropCourse(int32_t kind);
     // 0x001BB788: the course's "KST": nine counters made, and each Maiamai not yet in the set at +0x15C counted in its
     // group (one past the counters in the first) and its group kept by its number.
     void readMaiamai(const ByamlIter& course);
@@ -368,6 +373,9 @@ struct Object0070C8E0 {
     // (0x00712468's +0x25 is 2) the save's flags first (Object00709DF8Part138::giveFlags). docs/stages.md, "Making a
     // kind ready".
     void makeKindReady();
+    // 0x004AB5F8: the kind's state given back: its stages', the floors visited, its course (MapKind::dropCourse) and each list of
+    // place flags. The current kind stays the current one.
+    void dropKind();
     // 0x0027A4DC: the kind's extra model file loaded: vr_Omote for Hyrule (0), vr_Ura for Lorule (1), the audience for the
     // battles (0x18 to 0x1A), none for another.
     static void loadKindModel(int32_t kind);
@@ -580,7 +588,11 @@ struct Object0070D858 {
 // The object at 0x00711010: Link's models and motions. What it holds has not been traced.
 struct Object00711010 {
     struct Part14;
-    Part14* m14 = nullptr;   // +0x14
+    Part14* m14 = nullptr;   // +0x14: the Player
+
+    // 0x001DB518, which runs on into 0x001DB520, when a kind of place is dropped: what Link does with the things he holds is
+    // over, and his +0x614's +0x7C is 0. FIX (A): with none of them the original goes through null.
+    static void dropKind(Object00711010* self);
 
     // 0x001DBC94, which runs on into 0x001DBC9C: +0x14's own from the save's part `saved` in the main game; nothing in a
     // scene of another kind. The main game's part is not ported.
@@ -688,7 +700,22 @@ struct Object0070FB60 {
             uint8_t m2C = 0;      // +0x2C
         };
         struct Part40C {
-            int32_t m28 = 0;   // +0x28
+            // 0x00255070, when a kind of place is dropped: two of its bytes kept by the kind and cleared, and what it has at
+            // +0x04 to +0x1C let go of when there is something (+0x20).
+            void dropKind();
+
+            void* m00 = nullptr;     // +0x00: whose it is
+            uint32_t m04[5] = {};    // +0x04
+            uint32_t m18 = 0;        // +0x18
+            int8_t m1C = -1;         // +0x1C: a number among the owner's parts at +0x694, -1 for none
+            uint8_t m20 = 0;         // +0x20
+            uint8_t m24 = 0;         // +0x24
+            uint8_t m25 = 0;         // +0x25
+            int32_t m28 = 0;         // +0x28
+            uint32_t m6C = 0;        // +0x6C: +0x18 as it was let go of
+            uint32_t mDC[5] = {};    // +0xDC: +0x04 on, the same
+            uint8_t m10C[0x40] = {}; // +0x10C: +0x24, by the kind of place left (below 0x20)
+            uint8_t m14C[0x40] = {}; // +0x14C: +0x25, the same
         };
         uint32_t m2CC = 0;     // +0x2CC: his number among the actors
         uint32_t m2E0 = 0;     // +0x2E0: an actor's
@@ -781,6 +808,8 @@ struct Object0070FB60 {
 
     static Object0070FB60* sInstance;   // 0x0070FB60
 };
+
+struct Object00711010::Part14 : Object0070FB60::Part10 {};
 
 // What the camera looks after, as Link tells it (0x34 bytes on the caller's stack: 0x004ED2F4, 0x004ED740).
 struct CameraSubject {

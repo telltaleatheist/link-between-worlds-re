@@ -28,13 +28,13 @@ public:
     void enter() override;     // +0x30: 0x0014B0C0
     void exit() override;      // +0x34: 0x0014B08C
 
-    uint32_t mBC = 0;   // +0xBC
+    sead::TaskBase* stage = nullptr;   // +0xBC: the task of the stage
 };
 // 0x006881E4: made in the heap the argument names; null with no room.
 void* createTaskCourse(void* arg);
 
-// The functions the world calls that are not ported, in the order it does: each stops at its address. The tests put their own
-// answers in their place.
+// What the world calls, in the order it does. Those not ported stop at their address. The tests put their own answers in their
+// place.
 struct WorldParts {
     void (*setUpLights)();                             // 0x00271494, on the object at 0x0070BC60
     void (*makeScreens)(sead::Heap* heap);             // 0x004C6668, only while the engine's +0x25 is 0

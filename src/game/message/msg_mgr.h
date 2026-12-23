@@ -9,11 +9,13 @@
 #include <cstdint>
 
 #include "game/message/lms.h"
+#include "game/sead/disposer.h"
 #include "game/sead/safe_string.h"
 #include "game/sead/str_tree_map.h"
 #include "game/sead/singleton.h"
 
 namespace sead {
+class ExpHeap;
 class Heap;
 class NamedResource;
 }  // namespace sead
@@ -125,9 +127,17 @@ public:
     void readTexts();                     // 0x004AE144
     void readFlowChart();                 // 0x004AE81C
     // 0x004AE4E0: the message files of the set `name` of Message.byaml ("FieldLight" ...) read into courseTexts, from
-    // the current heap; nothing when the map has nodes already or the file has no such set. Its one caller, 0x004ADFE4
-    // (not ported), makes the frame heap "MsgMgr::Course" around it.
+    // the current heap; nothing when the map has nodes already or the file has no such set.
     void readSet(const sead::SafeString& name);
+    // 0x004ADFE4, for a new kind of place, `name` its name: in a frame heap of its own ("MsgMgr::Course") its flow files loaded and
+    // its messages read; then what shows them made in the current heap. FIX (A): with something missing the original goes
+    // through null.
+    static void prepareKind(MsgMgr* self, const sead::SafeString& name);
+    // 0x004ADDA8, when a kind of place is dropped: the course's message files forgotten. Their objects go with their heap.
+    static void dropKind(MsgMgr* self);
+    // 0x004AF000: the flow files (World/Flow/<name>.msbf) of the list `name` of the flow chart's "Load" loaded, and kept by the
+    // resource root.
+    void loadFlows(const sead::SafeString& name);
     // 0x00582328: the message file named `name`: the course's, else the start-up's; null for none.
     const MsgText* findTexts(const sead::SafeString& name) const;
     // 0x005826A4: the message labelled `label` of the file named `file`. False with `out` null, either name empty (`out`
@@ -149,12 +159,30 @@ public:
     FlowEntries flowEntries;                             // +0x24: the flow chart's entries (a name, a number)
     MessageTexts texts;                                  // +0x38: the start-up's message files by name
     MessageTexts courseTexts;                            // +0x4C: the course's message files by name
-    uint32_t m60 = 0;                                    // +0x60
-    // What shows the messages, as far as its step asks. Its class and its maker are not traced.
-    struct Shown {
-        void* open = nullptr;                            // +0x14: the message open, none otherwise
+    // Made with the course's (0x0050D454, 0x14 bytes, vtable 0x006EEAA0): what it is for is not traced.
+    struct CourseEnd final : sead::IDisposer {
+        static constexpr uint32_t k3dsSize = 0x14;
+        explicit CourseEnd(uint32_t address3ds) : IDisposer(nullptr, HeapNullOption::CurrentHeap, address3ds) {}
+        uint32_t m10 = 0;   // +0x10
     };
-    Shown* m64 = nullptr;                                // +0x64
+    CourseEnd* m60 = nullptr;                            // +0x60: gone with the course's heap, the pointer left
+    // What shows the messages (0x002CB12C, 0x1C bytes, vtable 0x006DC704). Its class is not traced.
+    struct Shown final : sead::IDisposer {
+        static constexpr uint32_t k3dsSize = 0x1C;
+        struct Open {
+            uint8_t mD9 = 0;   // +0xD9
+        };
+        explicit Shown(uint32_t address3ds) : IDisposer(nullptr, HeapNullOption::CurrentHeap, address3ds) {}
+        ~Shown() override;   // 0x002CB15C, as its heap goes: the open message told, then the heap destroyed
+        // 0x002CB0C0: "MsgFlowHeap" made in `parent`, the current heap when null. FIX (A): with no object the original writes it
+        // through null.
+        static void makeHeap(Shown* self, sead::Heap* parent);
+
+        sead::ExpHeap* heap = nullptr;   // +0x10
+        Open* open = nullptr;            // +0x14: the message open, none otherwise
+        uint8_t m18 = 0;                 // +0x18: 1 once it goes
+    };
+    Shown* m64 = nullptr;                                // +0x64: gone with the heap that was current, the pointer left
 };
 
 }  // namespace albw

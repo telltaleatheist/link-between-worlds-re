@@ -45,6 +45,7 @@
 #include "game/graphics/model_instance.h"
 #include "game/graphics/render_singleton.h"
 #include "game/message/msg_mgr.h"
+#include "game/sead/frame_heap.h"
 #include "game/sead/task_mgr.h"
 #include "life_ops.h"
 #include "play_camera_ops.h"
@@ -234,8 +235,9 @@ void image(BlockImage& img, const World& o) {
     w.u16(0x6A, o.m6A);
     w.u32(0x6C, a3(o.memory[0]));
     w.u32(0x70, a3(o.memory[1]));
-    for (uint32_t i = 0; i < 6; ++i)
-        w.u32(0x74 + 4 * i, o.m74[i]);
+    w.u32(0x74, o.captureHeap ? o.captureHeap->objectAddress3ds : 0);
+    for (uint32_t i = 0; i < 5; ++i)
+        w.u32(0x78 + 4 * i, o.m78[i]);
     const Writer l = w.sub(0x98);
     sound_image::disposer(l, 0x006F54BC, o.listener);
     member(img, l.sub(0x10), o.listener.node, l.address());
@@ -396,8 +398,10 @@ void image(BlockImage& img, const Map& o) {
     w.u32(0x38, a3(o.stage));
     w.u32(0x3C, o.m3C);
     w.u32(0x40, o.m40 ? w.address() + 0x44 + 0x16C * uint32_t(o.m40 - o.kinds) : 0);
-    for (uint32_t i = 0; i < 0x40; ++i)
+    for (uint32_t i = 0; i < 0x40; ++i) {
         image(img, w.sub(0x44 + 0x16C * i), o.kinds[i]);
+        courseImage(img, w.sub(0x44 + 0x16C * i), o.kinds[i]);
+    }
     w.u32(0x5B50, o.stageNumber);
     w.u32(0x5B54, o.m5B54);
     for (uint32_t i = 0; i < 3; ++i)
@@ -407,15 +411,29 @@ void image(BlockImage& img, const Map& o) {
     w.u32(0x7688, uint32_t(o.visited.most));
     w.u32(0x768C, uint32_t(o.visited.first));
     w.u32(0x7690, uint32_t(o.visited.count));
+    for (uint32_t i = 0; i < 2; ++i)
+        w.u32(0x7694 + 4 * i, uint32_t(o.visitedFloors[i]));
+    w.u32(0x769C, o.stateCount);
+    w.u32(0x76A0, a3(o.states));
+    if (o.states)
+        img.block(o.states).bytes(0, o.states, albw::StageState::k3dsSize * o.stateCount);
     w.u32(0x76AC, uint32_t(o.placeFlags.ptrNum));
     w.u32(0x76B0, uint32_t(o.placeFlags.ptrNumMax));
     w.u32(0x76B4, o.placeFlags.ptrs == o.placeFlagPtrs ? w.address() + 0x76B8 : 0);
+    const auto* const actors = albw::Object00706E20::sInstance;
+    for (int32_t i = 0; i < o.placeFlags.ptrNum; ++i) {   // each one of the actors' group
+        const albw::PlaceFlagList& list = *o.placeFlags.at(i);
+        w.u32(0x76B8 + 4 * uint32_t(i), a3(actors->placeFlags) + 0xC * uint32_t(&list - actors->placeFlags->lists));
+        if (list.flags)
+            img.block(list.flags).bytes(0, list.flags, albw::PlaceFlags::k3dsSize * list.count);
+    }
     for (uint32_t i = 0; i < 5; ++i)
         w.u32(0x76F8 + 4 * i, o.m76F8[i]);
     w.u32(0x7718, o.m7718);
     w.u32(0x771C, o.m771C);
     w.u32(0x7720, uint32_t(o.m7720));
     w.u8(0x7724, uint8_t(o.m7724));
+    w.u32(0x7728, a3(o.bch7728));
     w.u32(0x772C, o.m772C);
     w.u32(0x7730, o.m7730);
     w.u32(0x7734, uint32_t(o.m7734));
@@ -602,11 +620,15 @@ void whole(const sead::TaskMgr& mgr, std::string& blocks) {
         if (static_cast<const void*>(&list.startEnd) != &list)
             img.name(&list.startEnd, at);
         for (const sead::ListNode* n = list.front(); n && n != list.end(); n = n->next)
-            if (const auto* const t = static_cast<const sead::TListMember<sead::TaskBase>*>(n)->data; t != &course)
+            if (const auto* const t = static_cast<const sead::TListMember<sead::TaskBase>*>(n)->data; t != &course && t != course.stage)
                 img.name(n, a3(t) + 0x34);
     }
     clear(img.block(&course), 0xC0);
-    writeSceneTask(img, course, 0x006C7C44, 0x006A48C4).u32(0xBC, course.mBC);
+    writeSceneTask(img, course, 0x006C7C44, 0x006A48C4).u32(0xBC, a3(course.stage));
+    if (course.stage) {   // with the base's slots, as world_kind_read.py makes it
+        clear(img.block(course.stage), 0xBC);
+        writeSceneTask(img, static_cast<const sead::Task48D088&>(*course.stage), 0x006F52FC, 0x006A4C28);
+    }
     actorsImage(img, *albw::Object00706E20::sInstance);
     cameraAreasImage(img);
     playCameraImage(img);
@@ -653,6 +675,11 @@ std::string archives() {
 #include "world_step_ops.h"
 
 }  // namespace
+
+void wholeWorld(const albw::AppFramework* framework, std::string& answer, std::string& blocks) {
+    whole(*framework->taskMgr, blocks);
+    answer = hex(uint32_t(albw::display::ModelInstance::sShadowMode)) + "," + squares();
+}
 
 void answerWorld(const WorldStandIns& with) {
     gWith = with;
@@ -725,8 +752,7 @@ bool worldOp(const std::string& op_, const albw::AppFramework* framework, std::s
     } else if (op == "wostart") {
         start(framework, int32_t(x(0)), answer, blocks, heaps);
     } else if (op == "wowhole") {
-        whole(*framework->taskMgr, blocks);
-        answer = hex(uint32_t(albw::display::ModelInstance::sShadowMode)) + "," + squares();
+        wholeWorld(framework, answer, blocks);
         heaps = {World::sInstance->course->made.heaps[0]};
     } else if (op == "woleave") {
         Answering answering(int32_t(x(0)));
@@ -809,7 +835,7 @@ bool worldOp(const std::string& op_, const albw::AppFramework* framework, std::s
         BlockImage img;
         if (made) {
             clear(img.block(made), 0xC0);
-            writeSceneTask(img, *made, 0x006C7C44, 0x006A48C4).u32(0xBC, made->mBC);
+            writeSceneTask(img, *made, 0x006C7C44, 0x006A48C4).u32(0xBC, a3(made->stage));
         }
         answer = hex(a3(made)) + ";";
         blocks = print(img);

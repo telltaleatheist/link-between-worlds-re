@@ -104,6 +104,16 @@ public:
         this->erase(idx, 1);   // 0x0048C320
     }
 
+    // Every object taken out from the first on, each slot put before the free list's others (inlined in 0x004EE5AC).
+    void clear() {
+        for (int32_t i = 0; i < this->ptrNum; ++i) {
+            T* const object = static_cast<T*>(this->ptrs[i]);
+            object->~T();
+            freeHead = new (static_cast<void*>(object)) FreeSlot{freeHead};
+        }
+        this->ptrNum = 0;
+    }
+
     // 0x0010B3C0: whether `n` more fit at index `idx` (0 to the count).
     bool checkInsert(int32_t idx, int32_t n) const {
         return idx >= 0 && this->ptrNum + n <= this->ptrNumMax && idx <= this->ptrNum;

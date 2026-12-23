@@ -18,7 +18,7 @@ void Object00709DF8::makeArchive(const sead::ResourceLoadArg* arg) {
 
 // 0x004EF64C
 bool Object00709DF8::readAhead(const Room& to) {
-    if (m74[3] < 3)
+    if (m78[2] < 3)
         return false;
     if (!EngineSingleton::sInstance)
         originalFaults(0x004EF670, "no engine: its background loading is read through null");

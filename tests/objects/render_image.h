@@ -808,8 +808,8 @@ inline void msgMgr(BlockImage& img, const albw::MsgMgr& m) {
     w.u32(0x18, m.project ? a3(m.project) : 0);
     w.u32(0x1C, uint32_t(m.fileCount));
     w.u32(0x20, m.files ? a3(m.files) : 0);
-    w.u32(0x60, m.m60);
-    w.u32(0x64, m.m64 ? 1 : 0);   // where it is on the 3DS is not known here
+    w.u32(0x60, m.m60 ? a3(m.m60) : 0);
+    w.u32(0x64, m.m64 ? a3(m.m64) : 0);
     if (m.project)
         msgProject(img, *m.project);
     if (m.files) {

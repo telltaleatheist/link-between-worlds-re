@@ -125,7 +125,7 @@ the arena an actor's constructor faults at `0x002BAC20` with two of its five sti
 
 1. The world's scene object (`0x00709DF8`) holds the next stage: a kind at +0x48, the stage's number in the kind at +0x4C, the entrance at +0x50 (-1 for none). The stage being loaded is the
    same three at +0x18, +0x1C and +0x20.
-2. **A new kind of place** is prepared by `0x004EECD4` (from `0x0014B0D0`): it copies the next stage's words to the current ones, mounts the kind's archive (`0x001E06D0`, record 3), makes the actors'
+2. **A new kind of place** is prepared by `0x004EECD4` (from `0x0014B0D0`; ported, docs/world-frame.md, "A kind made ready"): it copies the next stage's words to the current ones, mounts the kind's archive (`0x001E06D0`, record 3), makes the actors'
    heaps (`0x004C4708`), and calls `0x004AC000`, which makes one 0x38-byte state row for each stage of the kind (at +0x76A0 of the object at `0x0070C8E0`, how many at +0x769C), **reads the
    course** (`0x001BAD4C`, above) and loads the kind's common model ("Making a kind ready", above).
 3. **The stage** is prepared by `0x004EE8DC` (from `0x00518C54`): its heaps, its own archive (record 4), the light set-up (`0x0027170C`), then `0x004ABA98`. Walking into the next stage goes through

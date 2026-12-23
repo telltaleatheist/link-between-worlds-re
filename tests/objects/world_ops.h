@@ -19,6 +19,9 @@ namespace objtest {
 bool worldOp(const std::string& text, const albw::AppFramework* framework, std::string& answer, std::string& blocks,
              std::vector<const sead::Heap*>& heaps);
 
+// What 'wowhole' answers.
+void wholeWorld(const albw::AppFramework* framework, std::string& answer, std::string& blocks);
+
 // What stands for the objects the world's makers that are not ported make, with the 3DS addresses the original's side has them at.
 struct WorldStandIns {
     albw::Object00711010* links;

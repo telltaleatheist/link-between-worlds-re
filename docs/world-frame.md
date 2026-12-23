@@ -1,6 +1,6 @@
 # The world's own frame: what runs once a place is loaded, and what takes it down
 
-Written 2026-12-22, at 32fa0b9e (ALBW-353), as a survey: nothing here is ported unless it says so (W1, W2, W5, W6, W7 and most of W9 are: "What is ported", below). docs/stages.md has how a
+Written 2026-12-22, at 32fa0b9e (ALBW-353), as a survey: nothing here is ported unless it says so (W1, W2, W3, W5, W6, W7 and most of W9 are: "What is ported", below). docs/stages.md has how a
 stage's file becomes a place with things in it. This is what stands around that: the object that owns the place, its step, the
 camera, and what happens when Link leaves.
 
@@ -157,9 +157,26 @@ bytes, at `0x00709DF8`) and calls `0x004EE6C8`. That makes the world's other obj
 | the camera's pitch | `0x0070ADB0` | `0x004CD000` |
 | the race | `0x0070D858` | `0x00171E8C` |
 
-**A kind made ready** (`0x0014B0D0`, `0x004EECD4`): the place asked for becomes the current one. Then come the kind's archive, its
-effects, its lights, its course (`0x004AC000`, ported), Link, the camera set back, the messages, the menus and the sound. Dungeons
-and some other kinds first get a block of 0x80200 bytes of their own.
+**A kind made ready** (`0x0014B0D0`, `0x004EECD4`). The kind's task empties the kind's resource slot ("Res:Course") and opens it anew, then makes the kind
+ready, then makes the task of the stage under itself. In order:
+
+1. +0x60 and +0x61 are set, so the world's step stands still.
+2. The place asked for becomes the current one. It comes from the engine (+0x1138) if +0x62 is set, and is then forgotten there. But when the engine's +0x25 is 2
+   (the title and the file select) or 3, the scene's own room is taken instead (+0xE0 or +0xBC). With no place asked for the current one stays.
+3. A dungeon, a boss's room (kinds 9 to 0x15) or a battle (0x18 to 0x1A) gets a heap named "CaptureDungeon", 0x80200 bytes, out of the kind's resource slot, kept at +0x74.
+   The other kinds have none. What it is filled with was not traced.
+4. The kind's archive in the player's language is opened as record 3, over the one of the kind before: `US_English/FieldLight.szs` for Hyrule's field. It holds the
+   kind's words. Each kind with a course has one; without one the record has no files.
+5. The effects: only the demos' kinds (8 and 0x26) read a file of their own, `Demo.ptcl`.
+6. The lights (docs/lighting-setup.md, "A place's light").
+7. The actors' heaps for a kind that is walked through without loading, for kind 7 and for the developers' kinds.
+8. The course (`0x004AC000`). **This is what sets the map's current kind** (+0x40 of the object at `0x0070C8E0`): until it has run once there is none.
+9. Link's models, and the camera set back.
+10. The messages: a heap "MsgMgr::Course" takes all that is left of the task's, the kind's flow and message files are read, and the heap is cut to what they took. What
+    shows a message is made behind it, with 0x800 bytes of its own.
+11. The menus and the sound. The place is noted twice more (+0x24, +0x3C), and +0x61 is cleared. +0x60 stays set until the stage is ready.
+
+Nothing in it waits for a later frame: each file is there when its read returns.
 
 **A stage made ready** (`0x00518C54`, `0x004EE8DC`): the memory for the stage, then Link's models, the stage's archive, its light, the camera areas, the
 stage itself (`0x004ABA98`, L10), Link put at his door (`0x001DB8D8`), the camera put on him, a cutscene if one starts here, the menus and the sound.
@@ -197,6 +214,11 @@ reaches it, it ends as 1. Kinds 6 to 8 don't: their count stays at the limit.
 go of the two eyes' views (`0x0012F62C`, docs/startup-world.md), which the tests of the event answer (`WayInParts`). **One stop is left:** at the end of kind 3, the stage object's own destructor (`0x0027735C`), which runs as the left half is emptied. Tests: `way_in`, `way_in_room`,
 `way_in_maps` and `way_in_parts` (`tests/differential/test_way_in.py`, `tests/objects/way_in.py`).
 
+W3, in `src/game/common/world_kind.cpp`, with the kind's parts in `map_course.cpp`, `effect_holder.cpp` and `msg_mgr.cpp`: a kind made ready and dropped, the task's prepare, enter and exit
+(`0x0014B0D0`, `0x0014B0C0`, `0x0014B08C`) and the maker of the stage's task (`0x00688770`). `KindParts` names what is not ported: Link's models (`0x005183A4`), the menus (`0x0051A350`,
+`0x00518D08`), the sound (`0x004EA08C`, `0x004E985C`, `0x004E977C`), the actors' end (`0x004C45C4`), what Link holds (`0x002D455C`) and the stage's task
+(`0x00518CCC`). The world calls these functions as its task of the kind is made and ended.
+
 W5, in `src/game/graphics/place_light.cpp` and `scene_env.cpp`: a place's light, made ready and dropped (docs/lighting-setup.md, "A place's light"). `0x00271494` in the table above is
 its first part. It took five functions that the list below leaves out or gives to L6 (`0x0016A91C`, `0x0016B2E4`, `0x001B78E0`, `0x001E0B94`, `0x0026FB30`) and the reset and read
 of a stage's environment (`0x00387E0C`, `0x00387D10`). `0x00270E38`, which gives an area its lights, stays with L6: a stage made ready stops there.
@@ -223,7 +245,10 @@ the race keeps of the save. The objects themselves go when the scene's heap is d
 
 What asks for collision (`0x004EE484`) leaves its two lists by itself. The map of 8 by 8 squares stays.
 
-**Tests**: `world_start` (`tests/differential/test_world.py`, `tests/objects/world_read.py`) makes the world whole with every stop answered on both sides, compares every byte of every
+**Tests**: `world_kind` (`tests/differential/test_world_kind.py`, `tests/objects/world_kind_read.py`) starts where the title's scene has made the world, and goes from one kind to the next the game's way: the
+task of the old kind killed, the new one made. It does so for the 30 kinds with a course in the player's files and compares everything after each. Then come the developers' kinds and made-up states.
+
+`world_start` (`tests/differential/test_world.py`, `tests/objects/world_read.py`) makes the world whole with every stop answered on both sides, compares every byte of every
 object and both heaps, the camera values and the race among them, ends it and destroys the heap; it stops at each stop in turn; and it runs each object alone, made twice, with no room, and let go. `world_leave_effects` lets the
 effects' files go. `world_events`, `world_step` and `world_drop_bch` (`tests/differential/test_world_step.py`, `tests/objects/world_step.py`) run W6 on made-up events, listeners, rooms, timers and files, with what is not ported
 answered on both sides and what it is given compared. `title_made` runs the title's prepare, enter and exit with the real world. There the engine's +0x25 is 2: the world doesn't listen to the events,
@@ -258,6 +283,14 @@ The task being replaced runs its exit, then its memory goes, and with it every o
 
 **The kind** (`0x0014B08C`, `0x004EE5AC`), after its stage. Ran, on the way to a dungeon and at the title's end: the lights' second set, the list, Link's
 part, the actors that belong to the kind, the course, the messages, the events, the sound, the menus, the kind's memory, its effects. Last +0x61 is set.
+
+- **The kind's flags are saved first**, with the course: into the save's entry for the kind, if the kind is below 0x20 and the save's byte +0x1600 is 0. Part of them goes to one entry
+  shared by a whole world.
+- What Link holds is remembered (his part at +0x40C), and the actors not yet going are told to go.
+- **It waits for the loading thread.** If a file is still being read, the game sleeps 4 ms at a time until it is done. It is the only wait here.
+- What stays from the old kind until the next one is ready: the map's current kind, the dungeon's heap at +0x74 and the two pointers to what shows the messages (+0x60 and +0x64 of the
+  message manager). Their memory goes right after, with the task's heap or as the resource slot is emptied, so none of them may be used between two kinds.
+- A kind dropped twice does no harm. The exit also empties one of the picture's lists (`0x0070B960`, +0x1870).
 
 **The scene** (`0x0025D92C`, slot +0x68, `0x001E30E0`), last. Ran, when the untouched title starts the game: Link, the lights, the menus' and the race's leftovers
 (`0x004EFCA0`), the effects of the whole game (`0x002E4324`) and the links. The world object and the ones in the table above go with the scene's memory.
@@ -339,7 +372,7 @@ In porting order. Where "ran" is less than "bytes", the rest is reached only by 
 |---|---|---|---|---|---|---|---|
 | W1 (ported) | The world object, the scene that makes it, and the holders it makes | 5,500 | 34 | 5,416 | the place the rest of the game stands on | the scene's prepare with the other makers answered: every object made compared; its enter and exit | the start-up's stories |
 | W2 (ported) | What is read once: each stage's camera values, the effects' and sounds' links, the race object | 3,332 | 12 | 3,128 | cameras framed as each place wants; actions find their effects and sounds | the makers called on the player's files, the tables compared | W1, M1, M2 |
-| W3 | A kind of place made ready and dropped: its memory, messages, effects | 5,412 | 31 | 4,368 | a dungeon, a field or a house brings its own text and effects | `0x004EECD4` for every kind with a course, then `0x004EE5AC`; the objects compared after each | W1, W5, L9 |
+| W3 (ported) | A kind of place made ready and dropped: its memory, messages, effects | 5,412 | 31 | 4,368 | a dungeon, a field or a house brings its own text and effects | `0x004EECD4` for every kind with a course, then `0x004EE5AC`; the objects compared after each | W1, W5, L9 |
 | W4 | A stage made ready and dropped | 3,044 | 19 | 3,044 | you arrive somewhere, and it is cleared away when you leave | `0x004EE8DC` on a stage of each kind, one block of memory and two, then `0x00518BCC`; the calls' order and the objects compared | W1, W5, W8, W14, W15, L8, L10 |
 | W5 | The place's light made ready and dropped | 7,058 | 21 | 7,050 | light, fog and color are right the moment you arrive | `0x0027170C` over the player's environments, after K4's set-up | K4, L6 |
 | W6 (ported) | The world's step, and the events' queue in it | 3,040 | 19 | 2,936 | everything in a place moves, in the original's order; scenes and doors wait their turn | the step with made-up events in both queues and the actors answered; the flags +0x60, +0x65 to +0x68 each way | W1 |

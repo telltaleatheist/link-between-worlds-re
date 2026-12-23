@@ -102,13 +102,12 @@ class CourseOps:
         """The pieces' bytes, all marked: [(address, bytes)]."""
         return ' '.join('B%x:%s:%s' % (at, data.hex(), '1' * len(data)) for at, data in sorted(pieces))
 
-    def _kind_line(self):
+    def course_pieces(self, KIND, arrays):
+        """What the kind's object at KIND has made of its course: the arrays of stage nodes given, its counters, clips and icons."""
         o = self.orig
         u, read = o.u32, o.o.read
-        pieces = [(KIND, read(KIND, KIND_SIZE))]
-        if u(KIND + 0xF8) and u(KIND + 0xF8) not in [at for at, _ in self.nodes]:
-            self.nodes.append((u(KIND + 0xF8), u(KIND + 0x100)))
-        for nodes, most in self.nodes:
+        pieces = []
+        for nodes, most in arrays:
             data = bytearray(read(nodes, STAGE_NODE * most))
             for i in range(most):   # past a name's end: what an earlier, longer name left
                 at = STAGE_NODE * i + 0x28
@@ -128,6 +127,14 @@ class CourseOps:
                 s = u(icons + 0x38 * i + 0x20)
                 if s:
                     pieces += [(s, read(s, 0xC)), (u(s + 4), read(u(s + 4), u(s + 8)))]
+        return pieces
+
+    def _kind_line(self):
+        o = self.orig
+        u, read = o.u32, o.o.read
+        if u(KIND + 0xF8) and u(KIND + 0xF8) not in [at for at, _ in self.nodes]:
+            self.nodes.append((u(KIND + 0xF8), u(KIND + 0x100)))
+        pieces = [(KIND, read(KIND, KIND_SIZE))] + self.course_pieces(KIND, self.nodes)
         if u(ROOM_PTR):
             data = bytearray(read(ROOM, ROOM_SIZE))
             data[0x31:0x34] = bytes(3)

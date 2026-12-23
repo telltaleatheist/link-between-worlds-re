@@ -77,6 +77,12 @@ public:
     // null.
     static void leave(EffectHolder* holder);
 
+    // 0x002E3494 and 0x002E2F20, for a new kind of place and when it is dropped. The kinds 8 and 0x26 bring the effect file
+    // "Effect/Demo.ptcl" as the system's second, unless there is one, in the second effect heap (the root's current heap);
+    // dropped, every set goes and so does that file. FIX (A): with something missing the original goes through null.
+    static void prepareKind(EffectHolder* self, int32_t kind);
+    static void dropKind(EffectHolder* self);
+
     // 0x002E3DF4, from the render task's calc: unless +0xA0 or the engine singleton's +0x22 holds them, each group's sets put in
     // their pool with their depth, then each pool's sorted and drawn into the frame's command block (docs/effects.md, "The
     // holder's step"); the frame counted either way. Nothing while bit 0 of 0x0070A524 is set. FIX (A): with no holder the
@@ -109,6 +115,7 @@ public:
     EffectPool pools[4];              // +0xA4 (0x002E3DD8 each, through the C library's array constructor)
 
 private:
+    EffectHeap& kindHeap(uint32_t at);   // the second effect heap, the first when there is one only; read by the instruction at `at`
     int32_t hiddenFlag(const Slot288& set) const;   // what 0x003F8250 is given for a set, inline in both callers
 };
 

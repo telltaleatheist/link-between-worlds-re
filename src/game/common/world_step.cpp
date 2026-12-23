@@ -67,8 +67,8 @@ void Object00709DF8::step(Object00709DF8* self) {
     Object00709DF8& world = there(self, 0x004EFB18);
     if (world.m60 || world.m66)
         return;
-    for (uint32_t i = 1; i < 5; ++i)
-        ++world.m74[i];
+    for (uint32_t i = 0; i < 4; ++i)
+        ++world.m78[i];
     const EngineSingleton* const& engine = EngineSingleton::sInstance;
     if (there(there(engine, 0x004EFB6C).backgroundLoad, 0x004EFB70).requestState != 0)
         there(display::RenderSingleton::sInstance, 0x004EFB8C).m2C18[3] = 0;

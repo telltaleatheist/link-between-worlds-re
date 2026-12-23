@@ -86,6 +86,7 @@
 #include "life_ops.h"
 #include "read_ahead_ops.h"
 #include "links_ops.h"
+#include "world_kind_ops.h"
 #include "world_ops.h"
 #include "game/sound/actor_sounds.h"
 #include "camera_ops.h"
@@ -1836,6 +1837,8 @@ int main() {
             // the links to effects and sounds (tests/objects/links_read.py)
         } else if (objtest::worldOp(text, fw, answer, blocks, heaps)) {
             // the world made and ended (tests/objects/world_read.py)
+        } else if (objtest::worldKindOp(text, fw, answer, blocks, heaps)) {
+            // a kind of place made ready and dropped (tests/objects/world_kind_read.py)
         } else if (objtest::archiveOp(text, root(), answer, heaps)) {
             // the boot records' archives (tests/objects/startup_archive.py)
         } else if (op == "S") {   // sead's start-up alone: n bytes of device memory for the root heap, or an arena of m bytes

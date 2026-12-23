@@ -140,7 +140,7 @@ def step_cases():
     # The six objects alone, with every flag each way
     some = [ONE] + ['womake ' + x for x in ('world', 'events', 'map', 'waits', 'pitch')] + ['woready 1', 'woset 60 0', 'woset scene 0', 'woset load 0', 'woset demo 0', 'woset links 0', 'woset message 0']
     flags = ['wostep', 'woset 60 1', 'wostep', 'woset 60 0', 'woset 66 1', 'wostep', 'woset 60 80', 'wostep', 'woset 60 0', 'woset 66 0', 'wostep']
-    case(some + ['woset %x %x' % (a, 0xFFFFFFFE + i) for i, a in enumerate((0x74, 0x78))] + ['woset 7c 5', 'woset 80 7fffffff', 'woset 84 0', 'woset 88 9'] + flags)
+    case(some + ['woset 78 ffffffff', 'woset 7c 5', 'woset 80 7fffffff', 'woset 84 0', 'woset 88 9'] + flags)
     case(some + ['woset 65 1', 'wostep', 'woset 65 0', 'woset scene 1', 'wostep', 'woset load 1', 'wostep', 'woset load 2', 'wostep', 'woset load 0', 'woset message 1', 'wostep',
                  'woset demo 1', 'wostep', 'woset links 1', 'wostep', 'woset 68 1', 'wostep', 'woset 68 100', 'wostep', 'woset 68 0', 'wostep'])
     case(some + ['jheap 1000', 'wofiles 2 3 tn 1', 'wostep', 'woset 67 1', 'wostep', 'wostep'])   # the files of the stage left, once

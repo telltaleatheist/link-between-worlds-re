@@ -135,6 +135,42 @@ void MapKind::loadFlags(int32_t kind) {
     std::memcpy(&bits11C[16], &save->entries[kind].words[8], 0x10);
 }
 
+// 0x001BC07C
+void MapKind::saveFlags(int32_t kind) const {
+    SaveData* const save = SaveData::sInstance;
+    if (!save)   // FIX (A): docs/fixes.md
+        originalFaults(0x001BC090, "no save data: its current slot read through null");
+    if (!save->current)   // FIX (A): docs/fixes.md
+        originalFaults(0x001BC098, "no current save slot: its +0x1600 read through null");
+    if (save->current->bytes()[0x1600] != 0)
+        return;
+    if (kind >= 0x20 || kind == -1)
+        return;
+    if (kind < 0)   // FIX (A): docs/fixes.md
+        originalFaults(0x001BC0C4, "a kind below -1: the original writes over the words before the save's entries");
+    std::memcpy(save->entries[kind].words, &bits11C[0], 0x20);   // 0x0010E3C4
+    if (isField(kind))
+        kind = isDark(kind) ? 1 : 0;
+    std::memcpy(&save->entries[kind].words[8], &bits11C[16], 0x10);
+}
+
+// 0x001BAAF4
+void MapKind::dropCourse(int32_t kind) {
+    saveFlags(kind);
+    stages.clear();
+    const auto giveBack = [](auto*& array, uint32_t& count) {
+        if (!array)
+            return;
+        sead::freeBlock(array);   // 0x0058FA08
+        array = nullptr;
+        count = 0;
+    };
+    giveBack(icons.icons, icons.count);
+    giveBack(otherIcons.icons, otherIcons.count);
+    giveBack(clips, clipCount);
+    giveBack(counters, counterCount);
+}
+
 // 0x001BB788
 void MapKind::readMaiamai(const ByamlIter& course) {
     if (void* block = sead::allocFromHeap(9 * 4, nullptr, 4, 9 * sizeof(int32_t))) {   // 0x0010CEE0

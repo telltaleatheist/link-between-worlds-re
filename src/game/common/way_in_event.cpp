@@ -187,14 +187,19 @@ void Object00709DF8::dropOldField() {
     m67 = 1;
     there(memory[old < 2 ? old : 0], 0x004EF040).freeAll();
     there(there(sound::SoundSystem::sInstance, 0x00297534).pool38, 0x0029753C).allowStarts();
-    m74[3] = 0;
+    m78[2] = 0;
 }
 
-// 0x004C4FF8, with 0x0052FD7C and 0x004C505C
-void Object00706E20::dropOldField(uint32_t area) {
+// 0x0052FD7C
+void Object00706E20::sendAway(int32_t how, uint32_t number) {
     for (Actor** slot = begin; slot != end; ++slot)
         if (*slot && (*slot)->m2D7 == 0)
-            (*slot)->goAway(1, area);
+            (*slot)->goAway(how, number);
+}
+
+// 0x004C4FF8, with 0x004C505C
+void Object00706E20::dropOldField(uint32_t area) {
+    sendAway(1, area);
     m3DBEC = 1 - m3DBEC;
 }
 

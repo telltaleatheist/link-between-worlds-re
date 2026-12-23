@@ -12,6 +12,7 @@
 #include "game/sead/singleton.h"
 
 namespace sead {
+class FrameHeap;
 class Heap;
 class TaskBase;
 class TaskMgr;
@@ -78,6 +79,7 @@ struct Object00709DF8Part14 {
     // 0x0031D8C4 (falling into 0x0031D8CC): +0xF4's leaveState3.
     bool leaveState3();
 
+    Room roomBC;                             // +0xBC: the room the scene starts in while the engine's +0x25 is 3
     Room roomE0;                             // +0xE0: the room shown behind the file select
     Object00709DF8PartF4* mF4 = nullptr;     // +0xF4
     Object00709DF8Part138* m138 = nullptr;   // +0x138
@@ -108,6 +110,13 @@ struct Object00709DF8 {
     // 0x004EFB10, a frame of the world, called by its scene (docs/world-frame.md, "Where it stands in the frame"). Nothing while
     // +0x60 or +0x66 is set. FIX (A): with no world the original reads through null.
     static void step(Object00709DF8* self);
+
+    // 0x004EECD4, for a new kind of place: the place asked for becomes the current one, and what its kind brings is made: the
+    // archive, the effects, the lights, the course, the messages, the menus and the sound (docs/world-frame.md, "A kind made
+    // ready").
+    void prepareKind();
+    // 0x004EE5AC: all of it dropped again, but for what goes with a heap ("A kind dropped").
+    void dropKind();
     // 0x004EE86C: whether `to` is a place that is walked between without a load: a room of Hyrule's or Lorule's field, but for a
     // few. FIX (A): with no room the original reads through null.
     static bool walkedBetween(const Room* to);
@@ -152,7 +161,8 @@ struct Object00709DF8 {
     uint16_t m68 = 0;                       // +0x68: the step over into the next stage is due
     uint16_t m6A = 0;                       // +0x6A: each actor keeps its low byte (what writes it is not traced)
     sead::Heap* memory[2] = {};                 // +0x6C: the stage's memory, in one block or two halves
-    uint32_t m74[6] = {};                   // +0x74: those from +0x78 to +0x84 count steps
+    sead::FrameHeap* captureHeap = nullptr;  // +0x74: "CaptureDungeon", made for a dungeon and a battle; nothing else is known to read it
+    uint32_t m78[5] = {};                   // +0x78: the first four count steps
     Listener listener;                      // +0x98
     ArchiveRecord* mD4 = nullptr;           // +0xD4: what was read ahead; null while it is being read and when there is no file
     Room roomD8;                            // +0xD8: the field it is of

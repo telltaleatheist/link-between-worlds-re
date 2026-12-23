@@ -2575,9 +2575,9 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0014AFE4	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_2		free		
 0014AFE8	36	honest	src/work7/gpt15/variants/0014AFE8/v0.cpp	unknown	no evidence				layout		
 0014B00C	128	honest	src/work8/lead/matched_1020/0014B00C.cpp	unknown	no evidence				layout		
-0014B08C	52	honest	src/work7/gpt15/variants/0014B08C/v0.cpp	unknown	no evidence				layout		
-0014B0C0	16	honest	src/work8/audit_reloc/fix/src/0014B0C0.cpp	unknown	no evidence				layout		
-0014B0D0	120	unmatched		unknown	no evidence						
+0014B08C	52	honest	src/work7/gpt15/variants/0014B08C/v0.cpp	unknown	no evidence	src/game/common/world_kind.cpp albw::exitCourse	world_kind		layout		
+0014B0C0	16	honest	src/work8/audit_reloc/fix/src/0014B0C0.cpp	unknown	no evidence	src/game/common/world_kind.cpp albw::enterCourse	world_kind		layout		
+0014B0D0	120	unmatched		unknown	no evidence	src/game/common/world_kind.cpp albw::prepareCourse	world_kind				
 0014B148	64	honest	src/work7/gpt15/variants/0014B148/v0.cpp	unknown	no evidence	src/game/common/world_start.cpp albw::TaskCourse::TaskCourse	world_start		layout		
 0014B188	40	honest	src/work7/gpt15/variants/0014B188/v0.cpp	unknown	no evidence	src/game/sead/task_scene.cpp sead::TaskRender::startScene	startup_first_scene_slots		layout		
 0014B1B0	36	honest	src/work8/auto/var/v_0014B1B0_from_0048D1EC.cpp	unknown	no evidence	src/game/sead/task_scene.cpp sead::TaskRender::makeInstance	startup_scene		layout		
@@ -4307,7 +4307,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001BAA38	88	unmatched		unknown	no evidence	src/game/common/world_objects.h albw::MapIcon (its member initializers)	course_read				
 001BAA90	44	honest	src/work7/gpt17/func_00273CC8.cpp	unknown	no evidence				layout		
 001BAABC	56	honest	src/work8/lead/matched_1020/001BAABC.cpp	unknown	no evidence	src/game/common/world_objects.h albw::MapRow (its constructor)	startup_byaml; viewer_room_music		layout		
-001BAAF4	412	unmatched		unknown	no evidence						
+001BAAF4	412	unmatched		unknown	no evidence	src/game/common/map_course.cpp albw::MapKind::dropCourse	world_kind				
 001BAC90	104	unmatched		unknown	no evidence	src/game/common/world_objects.cpp albw::MapKind::allocate	startup_byaml; viewer_room_music				
 001BACF8	8	honest	src/work8/nm1/fh_001BACF8.cpp	unknown	no evidence				layout		001BAD00
 001BAD00	76	unmatched		unknown	no evidence						
@@ -4319,7 +4319,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001BB924	1536	unmatched		unknown	no evidence	src/game/common/map_course.cpp albw::MapKind::readIcons	course_read				
 001BBF24	24	honest	src/work7/gpt16/func_001BBF24.cpp	unknown	no evidence				layout		
 001BBF3C	320	honest	src/work8/opus5/001BBF3C.cpp	unknown	no evidence	src/game/common/map_course.cpp albw::MapKind::loadFlags	course_read		layout		
-001BC07C	320	honest	src/work8/lead/matched_1020/001BC07C.cpp	unknown	no evidence				layout		
+001BC07C	320	honest	src/work8/lead/matched_1020/001BC07C.cpp	unknown	no evidence	src/game/common/map_course.cpp albw::MapKind::saveFlags	world_kind		layout		
 001BC1BC	184	honest	src/work8/lead/matched_1020/001BC1BC_replace_diag_1128.c	unknown	no evidence	src/game/common/world_objects.h albw::MapKind (its member initializers)	course_read		casts		
 001BC274	448	unmatched		enemies	vtable: 7 labelled in its table(s) agree						
 001BC434	28	honest	src/work7/gpt16/func_001BC434.cpp	enemies	sandwich: 4 unlabelled between 001BC274 and 001BC8C8				layout		
@@ -4798,8 +4798,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001DB4E4	16	honest	src/work5/agent6/func_001DB4E4.cpp	unknown	no evidence	src/game/effect/effect_heap.h albw::effect::EffectHeap::free	startup_effect_setup		layout		
 001DB4F4	16	honest	src/work5/agent6/func_001DB4F4.cpp	unknown	no evidence	src/game/effect/effect_heap.h albw::effect::EffectHeap::alloc	startup_effect_setup		layout		
 001DB504	20	honest	src/work5/agent6/func_001DB504.cpp	unknown	no evidence	src/game/effect/effect_system.h EffectHeap::EffectHeap	startup_effect_holder		layout		
-001DB518	8	honest	src/work8/lead/matched_1020/001DB518.cpp	unknown	no evidence				layout		001DB520
-001DB520	36	honest	src/work8/lead/matched_1020/001DB520_replace_prov1.cpp	unknown	no evidence				layout		
+001DB518	8	honest	src/work8/lead/matched_1020/001DB518.cpp	unknown	no evidence	src/game/common/world_kind.cpp albw::Object00711010::dropKind	world_kind		layout		001DB520
+001DB520	36	honest	src/work8/lead/matched_1020/001DB520_replace_prov1.cpp	unknown	no evidence	src/game/common/world_kind.cpp albw::Object00711010::dropKind	world_kind		layout		
 001DB544	112	honest	src/work5/agent6/func_001DB544.cpp	player	vtable: 1 labelled in its table(s) agree				layout		
 001DB5B4	464	honest	src/work5/agent6/func_001DB5B4.cpp	player	sandwich-wide: 15 unlabelled between 001DB544 and 001DBEE4	src/game/player/action_items.cpp albw::player::throwBoomerang	link_items_boomerang		layout		
 001DB784	208	honest	src/work5/agent6/func_001DB784.cpp	player	sandwich-wide: 15 unlabelled between 001DB544 and 001DBEE4				layout		
@@ -4913,7 +4913,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001E06D0	1060	unmatched		engine	string: %s/%s (2)	src/game/app/resource_root.cpp albw::ResourceRoot::makeBootRecord	startup_boot				
 001E0AF4	160	honest	src/work4/agent1/func_001E0AF4.cpp	engine	sandwich-wide: 14 unlabelled between 001E06D0 and 001E1A88	src/game/common/world_step.cpp albw::ResourceRoot::dropLeftStage	world_step		layout		
 001E0B94	164	honest	src/work4/gpt/swap/func_001E0B94.cpp	engine	sandwich-wide: 14 unlabelled between 001E06D0 and 001E1A88	src/game/app/resource_root.cpp albw::ResourceRoot::deviceWith	startup_place_light,startup_resource_load		layout		
-001E0C38	36	honest	src/work4/agent4/func_001E0C38.cpp	engine	sandwich-wide: 14 unlabelled between 001E06D0 and 001E1A88				free		001E0C5C
+001E0C38	36	honest	src/work4/agent4/func_001E0C38.cpp	engine	sandwich-wide: 14 unlabelled between 001E06D0 and 001E1A88	src/game/common/world_kind.cpp albw::prepareCourse	world_kind		free		001E0C5C
 001E0C5C	596	unmatched		engine	sandwich-wide: 14 unlabelled between 001E06D0 and 001E1A88	src/game/app/resource_root.cpp albw::ResourceRoot::openSlots	startup_first_scene_slots				
 001E0EB0	72	honest	src/work4/agent4/func_001E0EB0.cpp	engine	sandwich-wide: 14 unlabelled between 001E06D0 and 001E1A88	src/work4/agent4/func_001E0EB0.cpp (upstream source, built natively)	upstream_engine_1		free		
 001E0EF8	8	honest	src/work4/agent4/func_001E0EF8.cpp	engine	sandwich-wide: 14 unlabelled between 001E06D0 and 001E1A88	src/game/app/resource_root.h albw::ResourceRoot::closeScene	startup_first_scene_slots		free		001E0F00
@@ -6501,7 +6501,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00254ED8	36	honest	src/work8/lead/matched_1020/00254ED8_replace_t2audit.cpp	game-ui	vtable: 12 labelled in its table(s) agree	src/game/common/message_window.cpp albw::MessageNextIcon::hide	startup_question_window,startup_question		layout		
 00254EFC	368	honest	src/work8/lead/matched_1020/00254EFC.cpp	game-ui	callers: all 4 callers are game-ui	src/game/common/message_window.cpp MessageNextIcon::MessageNextIcon	startup_message_window		layout		
 0025506C	4	honest	src/work8/lead/matched_1020/0025506C.cpp	unknown	no evidence	src/work8/lead/matched_1020/0025506C.cpp (upstream source, built natively)	upstream_unknown_5		free		
-00255070	176	unmatched		unknown	no evidence						
+00255070	176	unmatched		unknown	no evidence	src/game/common/world_kind.cpp albw::Object0070FB60::Part10::Part40C::dropKind	world_kind				
 00255120	208	unmatched		unknown	no evidence						
 002551F0	28	honest	src/work7/gpt16/func_002551F0.cpp	unknown	no evidence	src/work7/gpt16/func_002551F0.cpp (upstream source, built natively)	upstream_unknown_5		free		
 0025520C	148	honest	src/work8/lead/matched_1020/0025520C_replace_pragma1126.c	unknown	no evidence				casts		
@@ -8609,11 +8609,11 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002CAED0	488	unmatched		unknown	no evidence						
 002CB0B8	4	honest	src/work4/agent1/func_001E2800.cpp	unknown	no evidence				free		
 002CB0BC	4	honest	src/work4/agent1/func_001E2800.cpp	unknown	no evidence				free		
-002CB0C0	80	honest	src/work7/ds3/func_002CB0C0.cpp	unknown	no evidence				layout		
+002CB0C0	80	honest	src/work7/ds3/func_002CB0C0.cpp	unknown	no evidence	src/game/message/msg_mgr.cpp albw::MsgMgr::prepareKind	world_kind		layout		
 002CB110	8	honest	src/work8/nm2/fwd_002CB110.cpp	unknown	no evidence	src/game/common/world_step.cpp albw::MsgMgr::step	world_step		layout		002CB118
 002CB118	20	honest	src/work8/nm2/func_002CB118.cpp	unknown	no evidence	src/game/common/world_step.cpp albw::MsgMgr::step	world_step		layout		
-002CB12C	48	honest	src/work7/gpt17/func_002CB12C.cpp	unknown	no evidence				layout		
-002CB15C	72	honest	src/work8/lead/matched_1020/002CB15C_replace_pragma1126.c	unknown	no evidence				casts		
+002CB12C	48	honest	src/work7/gpt17/func_002CB12C.cpp	unknown	no evidence	src/game/message/msg_mgr.h albw::MsgMgr::Shown	world_kind		layout		
+002CB15C	72	honest	src/work8/lead/matched_1020/002CB15C_replace_pragma1126.c	unknown	no evidence	src/game/message/msg_mgr.cpp albw::MsgMgr::dropKind	world_kind		casts		
 002CB1A4	524	unmatched		unknown	no evidence	src/game/layout/text_box.cpp nw::lyt::GameTagProcessor::processTag	startup_text_box				
 002CB3B0	296	honest	src/work8/lead/matched_1020/002CB3B0.cpp	unknown	no evidence	src/game/layout/text_box.cpp nw::lyt::GameTagProcessor::process	startup_text_box		layout		
 002CB4D8	512	unmatched		unknown	no evidence	src/game/layout/text_box.cpp nw::lyt::GameTagProcessor::calcRect	startup_text_box				
@@ -8972,10 +8972,10 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002E29F8	92	honest	src/work8/doctor_srv/func_002E29F8.cpp	unknown	no evidence				layout		
 002E2A54	1160	unmatched		unknown	no evidence						
 002E2EDC	68	honest	src/work7/ds7/hid/auto_002e2edc_0.cpp	unknown	no evidence	src/work7/ds7/hid/auto_002e2edc_0.cpp (upstream source, built natively)	upstream_unknown_8		free		
-002E2F20	88	honest	src/work8/lead/matched_1020/002E2F20.cpp	unknown	no evidence				layout		
+002E2F20	88	honest	src/work8/lead/matched_1020/002E2F20.cpp	unknown	no evidence	src/game/effect/effect_holder.cpp albw::effect::EffectHolder::dropKind	world_kind		layout		
 002E2F78	868	unmatched		unknown	no evidence	src/game/effect/effect_holder.cpp EffectHolder::setUp	startup_effect_holder				
 002E32DC	440	unmatched		unknown	no evidence	src/game/effect/effect_holder.cpp EffectHolder::start	startup_render_setup				
-002E3494	372	unmatched		unknown	no evidence						
+002E3494	372	unmatched		unknown	no evidence	src/game/effect/effect_holder.cpp albw::effect::EffectHolder::prepareKind	world_kind				
 002E3608	20	honest	src/work7/gpt17/func_002E3608.cpp	unknown	no evidence	src/work7/gpt17/func_002E3608.cpp (upstream source, built natively)	upstream_unknown_8		free		
 002E361C	708	unmatched		unknown	no evidence	src/game/effect/effect_holder.cpp albw::effect::wrapRoundScreen	startup_effect_draw				
 002E38E0	176	honest	src/work8/lead/matched_1020/002E38E0.cpp	unknown	no evidence	src/game/effect/effect_holder.cpp EffectHolder::createInstance	startup_effect_holder		layout		
@@ -16548,7 +16548,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0049D1E8	4	honest	src/work8/lead/matched_1020/0049D1E8.cpp	engine	sdk: albw-native area 'framework'	src/game/sead/task_mgr.cpp sead::TaskMgr::beforeCalc	startup_main_loop		free		
 0049D1EC	492	unmatched		engine	sandwich: 2 unlabelled between 0049D1E8 and 0049D4A0	src/game/sead/task_mgr.cpp sead::TaskMgr::beforeCalc	startup_main_loop,startup_fader_calc				
 0049D3D8	200	unmatched		engine	sandwich: 2 unlabelled between 0049D1E8 and 0049D4A0	src/game/sead/task_mgr.cpp sead::TaskMgr::makeTask	startup_make				
-0049D4A0	8	honest	src/work5/templater/gen/func_0049D4A0.cpp	engine	sdk: albw-native area 'framework'				layout		0049D4A8
+0049D4A0	8	honest	src/work5/templater/gen/func_0049D4A0.cpp	engine	sdk: albw-native area 'framework'	src/game/common/world_kind.cpp albw::prepareCourse	world_kind		layout		0049D4A8
 0049D4A8	716	unmatched		engine	sdk: albw-native area 'framework'	src/game/sead/task_mgr.cpp sead::TaskMgr::createTask	startup_make,startup_fader_calc				
 0049D774	200	unmatched		engine	sdk: albw-native area 'framework'	src/game/sead/task_mgr.cpp sead::TaskMgr::killTask	startup_make				
 0049D83C	72	honest	src/work7/ds6/func_0049D83C.cpp	engine	sandwich: 1 unlabelled between 0049D774 and 0049D884	src/game/sead/task_mgr.cpp sead::TaskMgr::destroyTask	startup_make		layout		
@@ -16845,7 +16845,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004AB548	52	honest	src/work7/gpt28/func_004AB548.cpp	unknown	no evidence	src/game/input/pause_menu.cpp PauseMenuHolder::deleteSingleton_			layout		
 004AB57C	116	unmatched		unknown	no evidence	src/game/app/game_input.cpp albw::GameInput::step	startup_calc_input				
 004AB5F0	8	honest	src/work5/templater/gen/func_004AB5F0.cpp	unknown	no evidence	src/game/input/pause_menu.cpp PauseMenuHolder::drawRight	startup_scene_ui		layout		
-004AB5F8	176	honest	src/work8/lead/matched_1020/004AB5F8_replace_pragma1126.c	unknown	no evidence				casts		
+004AB5F8	176	honest	src/work8/lead/matched_1020/004AB5F8_replace_pragma1126.c	unknown	no evidence	src/game/common/world_kind.cpp albw::Object0070C8E0::dropKind	world_kind		casts		
 004AB6A8	96	unmatched		unknown	no evidence						
 004AB708	232	unmatched		unknown	no evidence						
 004AB7F0	680	unmatched		unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070C8E0::readMapdata	startup_byaml; viewer_room_music				
@@ -16873,15 +16873,15 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004AD918	208	unmatched		world	callers: all 2 callers are world						
 004AD9E8	348	unmatched		unknown	no evidence	src/game/common/kind_ready.cpp albw::Object0070C8E0::setFlag	kind_flags,kind_story				
 004ADB44	612	unmatched		unknown	no evidence	src/game/common/world_start.cpp albw::Object0070C8E0::Object0070C8E0	world_start				
-004ADDA8	308	unmatched		unknown	no evidence						
+004ADDA8	308	unmatched		unknown	no evidence	src/game/message/msg_mgr.cpp albw::MsgMgr::dropKind	world_kind				
 004ADEDC	264	unmatched		unknown	no evidence	src/game/message/msg_mgr.cpp MsgMgr::readProject	startup_messages				
-004ADFE4	252	unmatched		unknown	no evidence						
+004ADFE4	252	unmatched		unknown	no evidence	src/game/message/msg_mgr.cpp albw::MsgMgr::prepareKind	world_kind				
 004AE0E0	100	excluded_library		unknown	no evidence	src/game/message/msg_mgr.cpp MsgMgr::createInstance	startup_messages				
 004AE144	924	unmatched		unknown	no evidence	src/game/message/msg_mgr.cpp MsgMgr::readTexts and src/game/sead/str_tree_map.h sead::StrTreeMap::put (inlined)	startup_messages				
 004AE4E0	776	unmatched		unknown	no evidence	src/game/message/msg_mgr.cpp MsgMgr::readSet and src/game/sead/str_tree_map.h sead::StrTreeMap::put (inlined)	course_messages				
 004AE7E8	52	honest	src/work7/gpt28/func_004AE7E8.cpp	unknown	no evidence	src/game/message/msg_mgr.cpp MsgMgr::deleteSingleton_ (the singleton disposer's destructor)	startup_messages		layout		
 004AE81C	2020	unmatched		unknown	no evidence	src/game/message/msg_mgr.cpp MsgMgr::readFlowChart and src/game/sead/str_tree_map.h sead::StrTreeMap::put (inlined)	startup_messages				
-004AF000	376	unmatched		unknown	no evidence						
+004AF000	376	unmatched		unknown	no evidence	src/game/message/msg_mgr.cpp albw::MsgMgr::loadFlows	world_kind				
 004AF178	20	honest	src/work7/ds7/hid/auto_004af178_0.cpp	unknown	no evidence	src/work7/ds7/hid/auto_004af178_0.cpp (upstream source, built natively)	upstream_unknown_14		free		
 004AF18C	276	unmatched		unknown	no evidence	src/game/message/msg_mgr.cpp MsgMgr::MsgMgr	startup_messages				
 004AF2A0	240	unmatched		unknown	no evidence	src/game/message/msg_mgr.cpp MsgText::load	startup_messages				
@@ -17176,14 +17176,14 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004C4110	264	unmatched		unknown	no evidence	src/game/app/save_data.cpp albw::SaveData::step	startup_save_open,startup_first_scene_start				
 004C4218	80	honest	src/work7/ds6/func_004C4218.cpp	unknown	no evidence	src/game/app/save_data.cpp albw::SaveData::askFormat	startup_question_window,startup_question		layout		
 004C4268	252	unmatched		unknown	no evidence	src/game/app/save_data.cpp albw::SaveData::SaveData	startup_save_data				
-004C4364	124	honest	src/work8/lead/matched_1020/004C4364_replace_flags_1128.c	unknown	no evidence				casts		
+004C4364	124	honest	src/work8/lead/matched_1020/004C4364_replace_flags_1128.c	unknown	no evidence	src/game/common/world_kind.cpp albw::Object00706E20::dropKind	world_kind		casts		
 004C43E0	412	unmatched		unknown	no evidence	src/game/common/actor_queue.cpp albw::Object00706E20::queueRecord	stage_entries				
 004C457C	72	honest	src/work8/lead/matched_1020/004C457C_replace_pragma1126.c	unknown	no evidence				layout		
 004C45C4	176	unmatched		unknown	no evidence						004C4674
 004C4674	148	unmatched		unknown	no evidence	src/game/common/actor_queue.cpp albw::Object00706E20::deleteGone	stage_actors				
 004C4708	256	unmatched		unknown	no evidence	src/game/common/actors_start.cpp albw::Object00706E20::makeKindHeaps	actor_life				
 004C4808	104	excluded_library		unknown	no evidence	src/game/common/actors_start.cpp albw::Object00706E20::createInstance	actor_life				
-004C4870	20	honest	src/work7/ds7/hid/vcall9.cpp	unknown	no evidence				layout		
+004C4870	20	honest	src/work7/ds7/hid/vcall9.cpp	unknown	no evidence	src/game/common/world_kind.cpp albw::Object00706E20::dropKind	world_kind		layout		
 004C4884	624	unmatched		unknown	no evidence	src/game/common/actor_queue.cpp albw::Object00706E20::makeActor	stage_actors,stage_entries				
 004C4AF4	396	unmatched		unknown	no evidence	src/game/common/actor_queue.cpp albw::Object00706E20::spawnActor	stage_actors,stage_entries				
 004C4C80	164	unmatched		unknown	no evidence	src/game/common/actor_queue.cpp albw::Object00706E20::insertLiving	stage_actors				
@@ -17319,7 +17319,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004CD40C	80	honest	src/work8/nm3/f_004CD40C.cpp	unknown	no evidence	src/game/common/world_start.cpp albw::Object0070ADB0::deleteSingleton_	world_start		layout		
 004CD45C	112	honest	src/work8/lead/matched_1020/004CD45C.cpp	unknown	no evidence	src/game/common/world_start.cpp albw::Object0070ADB0::step	world_start		layout		
 004CD4CC	4	honest	src/work8/audit_reloc/fix/src/004CD4CC.cpp	unknown	no evidence	src/game/common/world_start.cpp albw::Object0070ADB0::deleteSingleton_	world_start		free		
-004CD4D0	4	honest	src/work8/lead/matched_1020/004CD4D0.cpp	unknown	no evidence				free		
+004CD4D0	4	honest	src/work8/lead/matched_1020/004CD4D0.cpp	unknown	no evidence	src/game/common/world_kind.cpp albw::Object00709DF8::dropKind	world_kind		free		
 004CD4D4	404	unmatched		unknown	no evidence	src/game/common/world_step.cpp albw::Object0070B728::dropStage	world_events				
 004CD668	60	honest	src/work8/nm3/f_004CD668.cpp	unknown	no evidence	src/game/common/world_step.cpp albw::Object0070B728::forget	world_events		layout		
 004CD6A4	72	honest	src/work7/ds6/func_004CD6A4.cpp	unknown	no evidence				layout		
@@ -17853,11 +17853,11 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004EDEFC	1416	unmatched		unknown	no evidence						
 004EE484	188	unmatched		unknown	no evidence	src/game/collision/collision_mgr.cpp albw::CollisionTarget::CollisionTarget	world_start				
 004EE540	108	honest	src/work8/lead/matched_1020/004EE540_replace_pragma1126.c	unknown	no evidence	src/game/collision/collision_mgr.cpp albw::CollisionTarget::~CollisionTarget	world_start		casts		
-004EE5AC	284	honest	src/work8/lead/matched_1020/004EE5AC_replace_pragma1126.c	unknown	no evidence				layout		
+004EE5AC	284	honest	src/work8/lead/matched_1020/004EE5AC_replace_pragma1126.c	unknown	no evidence	src/game/common/world_kind.cpp albw::Object00709DF8::dropKind	world_kind		layout		
 004EE6C8	420	unmatched		unknown	no evidence	src/game/common/world_start.cpp albw::Object00709DF8::make	world_start,title_made,startup_scene_change				
 004EE86C	112	honest	src/work8/sol1/004EE86C.cpp	unknown	no evidence	src/game/common/world_start.cpp albw::Object00709DF8::walkedBetween	world_start		free		
 004EE8DC	1016	unmatched		world	string: TaskStage0 (3)						
-004EECD4	716	unmatched		world	sandwich-wide: 35 unlabelled between 004EE8DC and 004F0B30						
+004EECD4	716	unmatched		world	sandwich-wide: 35 unlabelled between 004EE8DC and 004F0B30	src/game/common/world_kind.cpp albw::Object00709DF8::prepareKind	world_kind				
 004EEFA0	100	honest	src/work8/audit_reloc/fix/src/004EEFA0.cpp	world	sandwich-wide: 35 unlabelled between 004EE8DC and 004F0B30	src/game/common/world_start.cpp albw::Object00709DF8::createInstance	world_start,title_made,startup_scene_change		layout		
 004EF004	104	honest	src/work8/game_re2/float/barrier/pass/dehacked/004EF004.cpp	world	sandwich-wide: 35 unlabelled between 004EE8DC and 004F0B30	src/game/common/way_in_event.cpp albw::Object00709DF8::dropOldField	way_in,way_in_parts		layout		
 004EF06C	492	unmatched		world	sandwich-wide: 35 unlabelled between 004EE8DC and 004F0B30						
@@ -18360,8 +18360,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0050C678	200	unmatched		unknown	no evidence						
 0050C740	3344	unmatched		unknown	no evidence						
 0050D450	4	honest	src/work4/agent1/func_001E2800.cpp	unknown	no evidence				free		
-0050D454	40	honest	src/work7/gpt28/func_0050D454.cpp	unknown	no evidence				layout		
-0050D47C	4	honest	src/work8/audit_reloc/fix/src/0050D47C.cpp	unknown	no evidence				free		
+0050D454	40	honest	src/work7/gpt28/func_0050D454.cpp	unknown	no evidence	src/game/message/msg_mgr.h albw::MsgMgr::CourseEnd	world_kind		layout		
+0050D47C	4	honest	src/work8/audit_reloc/fix/src/0050D47C.cpp	unknown	no evidence	src/game/message/msg_mgr.h albw::MsgMgr::CourseEnd	world_kind		free		
 0050D480	56	honest	src/work8/lead/matched_1020/0050D480_replace_pragma1126.c	npcs	vtable: 5 labelled in its table(s) agree; npcs by vtable-mates, beyond the NPC range				casts		
 0050D4B8	12	honest	src/work8/audit_reloc/fix/src/0050D4B8.cpp	npcs	sandwich: 1 unlabelled between 0050D480 and 0050D4C4; npcs by neighbors, beyond the NPC range				free		
 0050D4C4	128	honest	src/work8/fam_rtti/func_0050D4C4.cpp	npcs	vtable: 3 labelled in its table(s) agree; npcs by vtable-mates, beyond the NPC range				layout		
@@ -19093,7 +19093,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0052FC3C	104	honest	src/work7/ds6/func_0052FC3C.cpp	enemies	sandwich: 9 unlabelled between 0052FA40 and 0052FE10				layout		
 0052FCA4	112	unmatched		enemies	sandwich: 9 unlabelled between 0052FA40 and 0052FE10	src/game/common/actors.cpp albw::Object00706E20::findIf	startup_sound_commands				
 0052FD14	104	honest	src/work8/lead/matched_1020/0052FD14_replace_pragma1126.c	enemies	sandwich: 9 unlabelled between 0052FA40 and 0052FE10				layout		
-0052FD7C	80	honest	src/work8/lead/matched_1020/0052FD7C_replace_pragma1126.c	unknown	no evidence	src/game/common/way_in_event.cpp albw::Object00706E20::dropOldField	way_in_parts		layout		
+0052FD7C	80	honest	src/work8/lead/matched_1020/0052FD7C_replace_pragma1126.c	unknown	no evidence	src/game/common/way_in_event.cpp albw::Object00706E20::sendAway	way_in_parts		layout		
 0052FDCC	28	honest	src/work7/gpt28/func_0052FDCC.cpp	enemies	sandwich: 9 unlabelled between 0052FA40 and 0052FE10	src/work7/gpt28/func_0052FDCC.cpp (upstream source, built natively)	upstream_enemies_7		free		
 0052FDE8	40	honest	src/work7/gpt28/func_0052FDE8.cpp	enemies	sandwich: 9 unlabelled between 0052FA40 and 0052FE10				layout		
 0052FE10	8	honest	src/work5/templater/gen/func_0052FE10.cpp	enemies	vtable: 13 labelled in its table(s) agree	src/work5/templater/gen/func_0052FE10.cpp (upstream source, built natively)	upstream_enemies_7		free		
@@ -25734,8 +25734,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00687E28	120	honest	src/work7/gpt22/func_00687E28.cpp	npcs	callers: all 4 callers are npcs; npcs by all callers, beyond the NPC range				layout		
 00687EA0	120	honest	src/work8/lead/matched_1020/00687EA0.cpp	unknown	no evidence				layout		
 00687F18	460	unmatched		unknown	no evidence	src/game/sead/str_tree_map.h sead::StrTreeMap::insert	startup_messages,startup_layout_archive,course_messages,course_read				
-006880E4	124	honest	src/work7/gpt22/probe_006880E4_tree1_nw.cpp	unknown	no evidence				layout		
-00688160	124	honest	src/work7/gpt30/func_00688160_nw.cpp	unknown	no evidence				layout		
+006880E4	124	honest	src/work7/gpt22/probe_006880E4_tree1_nw.cpp	unknown	no evidence	src/game/sead/str_tree_map.h sead::StrTreeMap::giveBackAll	world_kind		layout		
+00688160	124	honest	src/work7/gpt30/func_00688160_nw.cpp	unknown	no evidence	src/game/sead/str_tree_map.h sead::StrTreeMap::giveBackAll	world_kind		layout		
 006881DC	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_19		free		
 006881E0	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_19		free		
 006881E4	56	honest	src/work7/gpt22/func_006881E4.cpp	unknown	no evidence	src/game/common/world_start.cpp albw::createTaskCourse	world_start		layout		
@@ -25760,7 +25760,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00688690	112	honest	src/work7/gpt22/probe_00688690_late_body.cpp	unknown	no evidence	src/game/common/fader_tasks.cpp albw::SimpleWhite::SimpleWhite	startup_h_tasks		layout		
 00688700	56	honest	src/work7/gpt22/func_00688700.cpp	unknown	no evidence	src/game/common/fader_tasks.cpp albw::createTask00688700	startup_h_tasks		layout		
 00688738	56	honest	src/work7/gpt22/func_00688738.cpp	unknown	no evidence	src/game/common/fader_tasks.cpp albw::createTask00688738	startup_h_tasks		layout		
-00688770	56	honest	src/work7/gpt22/func_00688770.cpp	unknown	no evidence				layout		
+00688770	56	honest	src/work7/gpt22/func_00688770.cpp	unknown	no evidence	src/game/common/world_kind.cpp albw::createTaskStage	world_kind		layout		
 006887A8	56	honest	src/work7/gpt22/func_006887A8.cpp	unknown	no evidence	src/game/sead/controller_mgr.cpp sead::createControllerMgr	startup_input_prepare		layout		
 006887E0	56	honest	src/work7/gpt22/func_006887E0.cpp	unknown	no evidence	src/game/sead/task_scene.cpp sead::createAudioTask	startup_scene		layout		
 00688818	24	honest	src/work7/gpt22/func_00688818.cpp	unknown	no evidence				layout		

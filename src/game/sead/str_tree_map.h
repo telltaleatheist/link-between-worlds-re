@@ -87,6 +87,9 @@ public:
     // (0x0069149C) and gives its node the value.
     void put(const SafeString& key, const V& value);
     Node* find(const char* key) const;   // 0x0069149C, from the root
+    // Inlined in 0x004ADDA8 and 0x001BAAF4: every node in the tree given back in the keys' order, then the array itself; the map
+    // keeps no nodes. The values are not destroyed.
+    void clear();
 
     Node* root = nullptr;        // +0x00
     Node* freeHead = nullptr;    // +0x04
@@ -96,6 +99,7 @@ public:
 
 private:
     Node* insert(Node* h, Node* x);   // 0x00687F18
+    static void giveBackAll(Node* n);   // 0x006880E4 and 0x00688160, the same code
 };
 
 // 0x00687F18
@@ -143,6 +147,30 @@ typename StrTreeMap<V, KeyBuffer>::Node* StrTreeMap<V, KeyBuffer>::insert(Node* 
         h->right->red = h->right->red == 0 ? 1 : 0;
     }
     return h;
+}
+
+// 0x006880E4, 0x00688160
+template <class V, int32_t KeyBuffer>
+void StrTreeMap<V, KeyBuffer>::giveBackAll(Node* n) {
+    if (n->left)
+        giveBackAll(n->left);
+    n->giveBack();
+    if (n->right)
+        giveBackAll(n->right);
+}
+
+template <class V, int32_t KeyBuffer>
+void StrTreeMap<V, KeyBuffer>::clear() {
+    if (!nodes)
+        return;
+    if (root)
+        giveBackAll(root);
+    count = 0;
+    root = nullptr;
+    freeBlock(nodes);   // 0x0058FA08, once each node names the next again
+    most = 0;
+    freeHead = nullptr;
+    nodes = nullptr;
 }
 
 // 0x0069149C

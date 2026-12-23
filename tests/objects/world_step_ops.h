@@ -54,7 +54,9 @@ Cleared<albw::Demo> gDemo;
 Cleared<albw::BackgroundLoadThread> gLoad;
 struct : albw::StreetPassMgr {
 } gShadowLinks;
-albw::MsgMgr::Shown gShown;
+// Never made: only the message open is read of it.
+alignas(albw::MsgMgr::Shown) unsigned char gShownBytes[sizeof(albw::MsgMgr::Shown)];
+albw::MsgMgr::Shown& gShown = *reinterpret_cast<albw::MsgMgr::Shown*>(gShownBytes);
 albw::Object0070FB60 gLink;
 albw::Object0070FB60::Part10 gPlayer;
 albw::Object0070FB60::Part2C gLinkWord;
@@ -64,7 +66,7 @@ albw::Actor gActor;
 albw::Actor* gTable[0x10];
 std::vector<std::unique_ptr<RoomLog>> gRoomLogs;
 std::vector<std::unique_ptr<sead::NamedResource>> gFiles;
-char gOpen;   // the message open
+albw::MsgMgr::Shown::Open gOpen;   // the message open
 uint8_t gFileBytes[8][0x10];
 
 uint32_t eventAt(const Event* e) {
@@ -383,7 +385,7 @@ bool worldStepOp(const std::string& op, const std::vector<std::string>& w, std::
         else if (n == "68")
             world->m68 = uint16_t(v);
         else
-            world->m74[(x(0) - 0x74) / 4] = v;
+            world->m78[(x(0) - 0x78) / 4] = v;
     } else if (op == "wotime") {
         Map& map = *Map::sInstance;
         map.m7730 = x(0);
