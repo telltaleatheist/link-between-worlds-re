@@ -36,7 +36,7 @@ Which faces of a file are near a place, asked of the shape of the collider i:
   fissures v      the byte at 0x00709C38
   ask way i how n..   one of the ways into its file's tree, once for each group of numbers: the question's mask, its radius and its place, and
                   for 'point' (0x0042E990) no more; for 'whole' (0x004317D4) where the eight cubes are, counted from the first, and how far
-                  past it the cube is; for 'part' (0x0043081C) those and six bounds. how: 1 the faces are gathered, 2 for several places,
+                  past it the cube is; for 'part' (0x0043081C) those and six bounds; for 'box' (0x0042EFB0) the box's two corners. how: 1 the faces are gathered, 2 for several places,
                   4 what was there before is kept (else no face is touched or gathered before each), 8 there are enough before it begins, and
                   the bits from 8 on: there are enough after so many faces
   forget i        no face touched, looked at or gathered
@@ -76,7 +76,7 @@ SAFE_STRING = 0x006F5988
 FILE_SIZE, WALLS_SIZE = 0xEC, 0x14858
 BUDGET = 2_000_000_000
 QUESTION, FISSURES = 0x007307DC, 0x00709C38
-ASK = {'point': (0x0042E990, 5), 'whole': (0x004317D4, 7), 'part': (0x0043081C, 13)}
+ASK = {'point': (0x0042E990, 5), 'whole': (0x004317D4, 7), 'part': (0x0043081C, 13), 'box': (0x0042EFB0, 11)}
 TOLD, TOLD_ROOM = AT + 0x400000, 0x80000   # the faces a visitor is told of
 VISITOR, VISITOR_TABLE, VISITOR_CODE = AT + 0x240, AT + 0x250, AT + 0x260
 # r0: {its table, the next place in the list, how many are left, where to say that there are enough}; r1: the shape
@@ -222,13 +222,16 @@ class CollisionOps:
             if not how & 4:
                 self._forget(shape, 0xEE)
             write(QUESTION + 8, struct.pack('<4I', *v[2:5], v[1]))
-            o.put(QUESTION + 0x68, 0 if way == 'point' else v[0])
+            o.put(QUESTION + 0x68, 0 if way in ('point', 'box') else v[0])
             write(QUESTION + 0x6E, bytes([how & 1, how >> 3 & 1]))
             write(VISITOR, struct.pack('<4I', VISITOR_TABLE, TOLD, how >> 8, QUESTION + 0x6F))
             write(AT + 0x40, struct.pack('<3I', *v[2:5]))
             before = bytes(read(QUESTION, 0x70))
             if way == 'point':
                 o.call(at, [shape, AT + 0x40, v[0], VISITOR], budget=BUDGET)
+            elif way == 'box':
+                write(AT + 0x50, struct.pack('<6I', *v[5:]))
+                o.call(at, [shape, AT + 0x50, AT + 0x5C, v[0], VISITOR], budget=BUDGET)
             else:
                 o.call(at, [shape, u(data + 0xC) + v[5] & 0xFFFFFFFF, v[6], VISITOR] + v[7:], budget=BUDGET)
             after = bytes(read(QUESTION, 0x70))

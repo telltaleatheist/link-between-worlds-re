@@ -342,10 +342,10 @@ void forget(albw::FileShape& s, uint8_t with) {
     s.face = s.cube = nullptr;
 }
 
-// The three ways into the tree of the shape's file, once for each group of numbers in `w` from `from` on.
+// The ways into the tree of the shape's file, once for each group of numbers in `w` from `from` on.
 std::string ask(albw::FileShape& s, const std::string& way, uint32_t how, const std::vector<std::string>& w, size_t from) {
     albw::FileQuestion& q = albw::FileQuestion::sNow;
-    const size_t each = way == "point" ? 5 : way == "whole" ? 7 : 13;
+    const size_t each = way == "point" ? 5 : way == "whole" ? 7 : way == "box" ? 11 : 13;
     const auto x = [&](size_t i) { return uint32_t(std::stoul(w.at(i), nullptr, 16)); };
     std::string out;
     s.nearSeveral = how >> 1 & 1;
@@ -364,6 +364,12 @@ std::string ask(albw::FileShape& s, const std::string& way, uint32_t how, const 
         if (way == "point") {
             q.mask = 0;
             albw::visitCubeAt(s, place, x(from), told);
+        } else if (way == "box") {
+            float ends[6];
+            for (size_t i = 0; i < 6; ++i)
+                ends[i] = real(w[from + 5 + i]);
+            q.mask = 0;
+            albw::visitBox(s, ends, ends + 3, x(from), told);
         } else {
             const uint64_t cubes = uint64_t(s.file->offsets[CollisionFile::Cells]) + x(from + 5);
             if (way == "whole")

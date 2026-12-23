@@ -50,6 +50,12 @@ struct CubePart {
 // 0x0043081C: the same for those of the cube's that the box reaches.
 void visitCubePart(FileShape& shape, uint64_t cubes, uint32_t child, FaceVisitor& visitor, const CubePart& part, uint32_t deep = 0);
 
+// 0x0042EFB0: those of all the cubes the box from `low` to `high` reaches, each face once; none when it reaches none, or when its end is
+// before its start. `high` counts for a whole unit more. At the end the shape's `touched` is emptied, whatever was in it before; a box that
+// reaches no cube leaves it. It isn't emptied at the start: a face that is in it, or in another shape's, is left out. The faces gathered are
+// their asker's to begin and to end (0x0042E7F4).
+void visitBox(FileShape& shape, const float low[3], const float high[3], uint32_t mask, FaceVisitor& visitor);
+
 }  // namespace albw
 
 #endif

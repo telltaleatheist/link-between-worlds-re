@@ -1,7 +1,7 @@
 """Which faces of a collision file are near a place (src/game/collision/file_tree.cpp; docs/collision.md, "Down the tree"), against the
-original in Unicorn: the faces of the cube a point is in, of a whole cube and of the part of one a box covers, told to a visitor and
-gathered; in every collision file the player has, and in made-up trees, with numbers that do not compare, and files whose words lead out
-of them."""
+original in Unicorn: the faces of the cube a point is in, of a whole cube, of the part of one a box covers and of all a box reaches, told to
+a visitor and gathered; in every collision file the player has, and in made-up trees, with numbers that do not compare, and files whose
+words lead out of them."""
 import math
 import os
 import random
@@ -23,6 +23,7 @@ BOOT = ['run', 'rtask 500000', 'bsing 20000 1', 'bcfg 1 1 31 1 0 0', 'brec 0 Reg
         'col mgr', 'col still Actor/NotThere.kcl']
 # The functions without the words that stand between their instructions.
 FUNCTIONS = [(0x0042E990, 0x4A8), (0x0042EE44, 0x16C), (0x0043081C, 0x3C8), (0x00430BF0, 0xBE4), (0x004317D4, 0x380), (0x00431B60, 0x3C8)]
+BOX = [(0x0042EFB0, 0x3E4), (0x0042F3A0, 0xF18)]
 SPECIAL = [0x00000000, 0x80000000, 0x7FC00000, 0xFFC00001, 0x7F800000, 0xFF800000, 0x00000001, 0x80000001, 0x7F7FFFFF, 0xFF7FFFFF, 0x4F000000, 0xCF000000]
 NAN, LARGEST, ALL = 0x7FC00000, 0x7F7FFFFF, 0xFFFFFFFF
 GATHER, SEVERAL, KEEP, ENOUGH = 1, 2, 4, 8
@@ -143,8 +144,8 @@ def word(n, *more):
     return struct.pack('<I%dH' % len(more), n, *more)
 
 
-def flat(cells=word(0x80000004, 0, 1, 0, 0), faces=1):
-    return kcl_file.build([(0.0, 0.0, 0.0)], DIRECTIONS, [(HEIGHT, 0, 0, 1, 2, 3, 0)] * faces, cells=cells, cubes=kcl_file.cubes_of((0.0, 0.0, 0.0), 4, (0, 0, 0)))
+def flat(cells=word(0x80000004, 0, 1, 0, 0), faces=1, many=(0, 0, 0)):
+    return kcl_file.build([(0.0, 0.0, 0.0)], DIRECTIONS, [(HEIGHT, 0, 0, 1, 2, 3, 0)] * faces, cells=cells, cubes=kcl_file.cubes_of((0.0, 0.0, 0.0), 4, many))
 
 
 def third(*face):
@@ -309,18 +310,19 @@ def in_file(r, data):
 PARTS = 4
 
 
-def in_files(c, part):
+def in_files(c, part, name, ops_for):
+    """`ops_for`(r, a file's bytes) for each collision file in one of the PARTS parts of the player's archives."""
     import szs_reader
     r = random.Random(4560 + part)
     dump = szs_reader.open_dump(os.environ['ALBW_DUMP'])
     names = kcl_file.archives()
     seen, cases, ops, size = set(), [], [], 0
-    for name in names[len(names) * part // PARTS:len(names) * (part + 1) // PARTS]:
-        for data in kcl_file.in_archive(name, dump):
+    for archive in names[len(names) * part // PARTS:len(names) * (part + 1) // PARTS]:
+        for data in kcl_file.in_archive(archive, dump):
             if data in seen:
                 continue
             seen.add(data)
-            ops += given(data) + ['col fissures %x' % (len(seen) & 1)] + in_file(r, data)
+            ops += given(data) + ['col fissures %x' % (len(seen) & 1)] + ops_for(r, data)
             size += len(data)
             if size > 2_000_000:
                 cases.append((NORMAL, BOOT + ops, None))
@@ -328,15 +330,230 @@ def in_files(c, part):
     if ops:
         cases.append((NORMAL, BOOT + ops, None))
     c.check(len(seen) > 50, 'the player\'s collision files are found: %d' % len(seen))
-    startup_run.run(c, 'collision_tree_files_%d' % part, cases, functions=(), start=BOOT)
+    startup_run.run(c, '%s_%d' % (name, part), cases, functions=(), start=BOOT)
 
 
 def _register(part):
     @test('collision_tree_files_%d' % part, sources=startup_run.SOURCES + ME)
     def files(c):
-        in_files(c, part)
+        in_files(c, part, 'collision_tree_files', in_file)
 
 
 # Every collision file in the player's archives, the archives in as many parts.
 for _part in range(PARTS):
     _register(_part)
+
+
+def box_of(r, start, whole, edge, around, special=0.0):
+    """A box in a file whose cubes are `edge` long: about a ball, or on each axis thin, wide, across the cubes' edges, on one, outside or the
+    wrong way round."""
+    if r.random() < 0.3:
+        size = r.choice((0.5, 1.0, 2.0, edge))
+        low, high = [v - size for v in around], [v + size for v in around]
+    else:
+        low, high = [], []
+        for s, n in zip(start, whole):
+            k = r.random()
+            a = r.uniform(0, n)
+            if k < 0.35:
+                a, b = a, a + r.uniform(0, 3)
+            elif k < 0.6:
+                a, b = r.choice((0, -1, -0.5, -30, a / 4)), r.choice((n, n - 1, n - 2, n + 1, n + 50, n - a / 4))
+            elif k < 0.75:
+                a, b = sorted((r.uniform(0, n), r.uniform(0, n)))
+            elif k < 0.92:
+                a = edge * r.randrange(int(n // edge)) + r.choice((0, 0, -1, -0.5, 0.5))
+                b = a + r.choice((0, 1, edge - 1, edge - 1, edge, edge - 2, 2 * edge - 1))
+            elif k < 0.94:
+                a, b = r.choice(((-5, -1), (-5, -0.5), (-5, 0), (-1, -1.5)))
+            elif k < 0.96:
+                a, b = n + r.choice((-1, -0.5, 0, 3)), n + 5
+            else:
+                b = a - r.choice((0, 0.5, 1, 1.5, 4))
+            low.append(s + a)
+            high.append(s + b)
+    return bits(*(r.choice(SPECIAL) if r.random() < special else x for x in low + high))
+
+
+def box_ways(r, made, n, special=0.0):
+    whole = [1 << made.size + k for k in made.many]
+    return [q + box_of(r, made.start, whole, 1 << made.size, made.inside(), special) for q in questions(r, made, n, special)]
+
+
+def boxes(r, trees, n, most, longest):
+    """Made-up trees, each asked for n boxes in every way."""
+    cases = []
+    for special in (0.0, 0.0, 0.05, 0.3):
+        ops = []
+        for k in range(trees):
+            made = Made(r, r.randint(5, 60), special / 4, r.randint(2, 6), r.choice(((1, 1, 1), (2, 1, 1), (1, 2, 1), (1, 1, 2), (0, 0, 0), (2, 0, 1))),
+                        r.randint(0, most), r.choice(longest))
+            ops += given(made.data) + ['col fissures %x' % (k & 1 and r.choice((1, 0xFF)))]
+            for how in (TELL, ONE, MANY, ENOUGH, 0x100, 0x300, 0x100 | MANY):
+                ops.append(ask('box', how, box_ways(r, made, n, special)))
+            # the touched from before are left out, and let go of at the end, but not by a box that reaches nothing
+            for how in (TELL, ONE, MANY):
+                part = in_ways(r, made, how | KEEP, 1, 1, 2)[1:]
+                nothing = [q + bits(*made.start, *(x - 2 for x in made.start)) for q in questions(r, made, 1)]
+                ops += ['col gathered 0 0 0', *part, ask('box', how | KEEP, nothing + box_ways(r, made, 3)), *part, ask('box', how | KEEP, nothing), 'col forget 0']
+        cases.append((NORMAL, BOOT + ops, None))
+    return cases
+
+
+EIGHT = (1, 1, 1)
+NEAR = ['ffffffff'] + bits(2.0, 1.0, 0.5, 1.0)
+# What the function's own code rules out: past 0x0042F0A0 a box's end is after its start and both are 0 or more, so its last cube isn't before
+# its first; and such a start moved left, by 31 at most, is never all ones.
+BOX_WAIVE = [(at, 'held') for at in (0x42F118, 0x42F138, 0x42F144, 0x42F1F4)] + [(at, 'failed') for at in (0x42F1F0, 0x42F1FC)]
+# A box that has the first of a file's eight cubes whole, and one that has a part of it.
+BOXES = {'full': NEAR + bits(0.0, 0.0, 0.0, 17.0, 17.0, 17.0), 'part': NEAR + bits(0.0, 0.0, 0.0, 3.0, 3.0, 3.0)}
+
+
+@test('collision_box', sources=startup_run.SOURCES + ME)
+def collision_box(c):
+    """The boxes in made-up trees, in every way of going through a list; faces met again; and where a list of gathered faces is full."""
+    r = random.Random(462)
+    cases = boxes(r, 3, 4, 1, (6,))
+    # a box that ends just where the next cube of the same half begins, on each side; an empty list; faces met again, and of the walls with and
+    # without their fissures
+    made = Made(r, 12, 0.0, 3, (2, 2, 2), 1, 8)
+    ops = given(made.data)
+    for k in range(3):
+        for units in (15, 16, 17, 32):
+            high = [s + 60 for s in made.start]
+            high[k] = made.start[k] + units - 1
+            ops += [ask('box', how, [NEAR + bits(*made.start, *high)]) for how in (TELL, ONE)]
+    kinds = kcl_file.build([(0.0, 0.0, 0.0)], DIRECTIONS, [(HEIGHT, 0, 0, 1, 2, 3, kind) for kind in (0, 0x8000, 0x9000, 0x1F)],
+                           cells=kcl_file.cells([0] * 8, [[1, 2, 3, 4, 1, 2, 3, 4]]), cubes=kcl_file.cubes_of((0.0, 0.0, 0.0), 4, EIGHT))
+    for data in (flat(eight(0x80000020, 0, 0), many=EIGHT), kinds):
+        for fissures in (0, 1):
+            ops += given(data) + ['col fissures %x' % fissures]
+            ops += [ask('box', how, [mask + q[1:]]) for q in BOXES.values() for how in (TELL, ONE, MANY) for mask in (['ffffffff'], ['1'])]
+    cases.append((NORMAL, BOOT + ops + ['col fissures 0'], None))
+    stacked = lambda lists, root: flat(kcl_file.cells(root, lists), 600, EIGHT)
+    # past each side and too far on each side of the plane, and as far behind a face as can be
+    apart = [ask('box', how, [['ffffffff'] + bits(2.0, *at) + q[5:]]) for q in BOXES.values() for how in (TELL, ONE, MANY)
+             for at in ((1.0, 5.0, 1.0), (1.0, -5.0, 1.0), (-5.0, 0.0, 1.0), (1.0, 0.0, -5.0), (12.0, 0.0, 12.0), (1.0, 1.0, 1.0))]
+    far = kcl_file.build([(0.0, LARGEST, 0.0), (0.0, LARGEST | 1 << 31, 0.0)], DIRECTIONS, [(HEIGHT, i, 0, 1, 2, 3, 0) for i in (0, 1)],
+                         cells=kcl_file.cells([0] * 8, [[1, 2]]), cubes=kcl_file.cubes_of((0.0, 0.0, 0.0), 4, EIGHT))
+    cases.append((NORMAL, BOOT + given(stacked([[1]], [0] * 8)) + apart + given(eighth_face(0, 0, 1, 2, 3)) + apart
+                  + given(far) + [ask('box', how, [['ffffffff'] + bits(LARGEST, 1.0, 0.0, 1.0) + q[5:]]) for q in BOXES.values() for how in (ONE, MANY)], None))
+    # more faces than there is room for: in one cube, and over several
+    long = given(stacked([list(range(1, 601)), []], [0] + [1] * 7))
+    several = given(stacked([list(range(1 + 75 * k, 76 + 75 * k)) for k in range(8)], list(range(8))))
+    ops = []
+    for q in BOXES.values():
+        for how in (ONE, MANY):
+            ops += long + [ask('box', how, [q, q])]
+            for before in (510, 511):
+                ops += ['col gathered 0 %x 1' % before, ask('box', how | KEEP, [q] * 3), 'col forget 0']
+            ops += several + [ask('box', how, [q]), 'col gathered 0 1ff 200', ask('box', how | KEEP, [q]), 'col forget 0']
+        ops += long + ['col gathered 0 200 1', ask('box', MANY | KEEP, [q]), 'col forget 0']
+    cases.append((NORMAL, BOOT + ops, None))
+    for name, one, many in (('full', 0x42F820, 0x42F5B0), ('part', 0x42FEB4, 0x42FC20)):
+        q = BOXES[name]
+        cases.append((NORMAL, BOOT + long + ['col gathered 0 0 0 0', ask('box', ONE | KEEP, [q])], 'fault@%x' % one))
+        for how, at in ((ONE, one), (MANY, many)):
+            cases.append((NORMAL, BOOT + given(stacked([[1], []], [0] + [1] * 7)) + ['col gathered 0 200 300', ask('box', how | KEEP, [q])], 'ours@%x' % at))
+    startup_run.run(c, 'collision_box', cases, waive=BOX_WAIVE, functions=BOX, start=BOOT)
+
+
+@test('collision_box_drawn', sources=startup_run.SOURCES + ME)
+def collision_box_drawn(c):
+    """More of the same, in deeper trees with longer lists; each number of a box by itself; and a box taken past each side of a file."""
+    r = random.Random(4621)
+    cases = boxes(r, 4, 12, 3, (6, 30))
+    made = Made(r, 12, 0.0, 3, EIGHT, 1, 8)
+    ops = given(made.data)
+    ends = made.start + [s + 13.5 for s in made.start]
+    for v in SPECIAL:
+        for k in range(6):
+            q = bits(*ends)
+            q[k] = '%x' % v
+            ops.append(ask('box', TELL, [NEAR + q]))
+    # each side of the file, from before its start to past its end, a half at a time
+    for k in range(3):
+        for half in range(-5, 38):
+            for length in (-1.0, -0.5, 0.0, 1.0):
+                q = list(ends)
+                q[k] = made.start[k] + half / 2
+                q[3 + k] = q[k] + length
+                ops.append(ask('box', TELL, [NEAR + bits(*q)]))
+    cases.append((NORMAL, BOOT + ops, None))
+    startup_run.run(c, 'collision_box_drawn', cases, functions=(), start=BOOT)
+
+
+def eight(first, *more):
+    """The cubes of a file with eight, each the same."""
+    return struct.pack('<8I%dH' % len(more), *[first] * 8, *more)
+
+
+def eighth_face(*face):
+    """One whose lists have a face that lies past the cubes, so that nothing reads it before, and with no node of its own."""
+    return flat(eight(0x80000020, 0, 5, 0, 0) + bytes(8) + struct.pack('<I6H', kcl_file.bits(HEIGHT), *face, 0), many=EIGHT)
+
+
+# As WAYS: with the first cube whole in the box, and with a part of it.
+BOX_WAYS = {
+    'full': (0x42F2D0, 0x4317E8, ((0x42F320, 0x42F5C4, 0x42F35C, 0x42F3CC, 0x42F448, 0x42F494, 0x42F4C4, 0x42F4FC, 0x42F534),
+                                  (0x42F320, 0x42F848, 0x42F608, 0x42F66C, 0x42F6E8, 0x42F730, 0x42F760, 0x42F798, 0x42F7D0),
+                                  (0x42F868, 0x42F904, 0x42F88C, 0x42F8F0))),
+    'part': (0x42F210, 0x4308A0, ((0x42F25C, 0x42FC40, 0x42F298, 0x42FA40, 0x42FABC, 0x42FB04, 0x42FB34, 0x42FB6C, 0x42FBA4),
+                                  (0x42FC60, 0x42FED8, 0x42FC9C, 0x42FD00, 0x42FD7C, 0x42FDC4, 0x42FDF4, 0x42FE2C, 0x42FE64),
+                                  (0x42FEFC, 0x42FF94, 0x42FF20, 0x42FF80))),
+}
+
+
+@test('collision_box_ends', sources=startup_run.SOURCES + ME)
+def collision_box_ends(c):
+    """Files whose words lead past their end, for a box: one word at a time, in each loop there is; one with no room for its nodes, and none."""
+    far = 0x1000
+    led = [flat(eight(0x8000001E), many=EIGHT), flat(eight(0x80000020, 0, 1), many=EIGHT), flat(eight(0x80000020, 0, far, 0, 0), many=EIGHT), None,
+           eighth_face(far, 0, 1, 2, 3)] + [eighth_face(0, *(far if i == k else i for i in range(4))) for k in (1, 2, 3, 0)]
+    cases = []
+    for way, (own, below, loops) in BOX_WAYS.items():
+        stops = [(b'', TELL, own), (eight(0x100), TELL, below)]
+        stops = [(flat(cells, many=EIGHT), how, at) for cells, how, at in stops] + [(flat(eight(0x80000020, 0, 1, 0, 0), 40, EIGHT), how, at[3])
+                                                                                  for how, at in zip((MANY, ONE, TELL), loops)]
+        stops += [(data, how, stop) for how, at in zip((MANY, ONE, TELL), loops) for data, stop in zip(led, at) if data]
+        for data, how, stop in stops:
+            room = ['jheap 240'] if stop in [at[3] for at in loops] else []
+            cases.append((NORMAL, BOOT + room + given(data) + [ask('box', how, [BOXES[way]])], 'fault@%x' % stop))
+    cases.append((NORMAL, BOOT + ['col file 0 0', ask('box', TELL, [BOXES['part']])], 'fault@42efd4'))
+    cases.append((NORMAL, BOOT + given(flat(bytes(32), many=EIGHT)) + [ask('box', TELL, [BOXES['full']])], 'fault@4317d4'))
+    startup_run.run(c, 'collision_box_ends', cases, functions=(), start=BOOT)
+
+
+def boxes_in_file(r, data):
+    """Boxes in one of the player's files: about its corners, along lines from one to another, and across the file."""
+    corners, normals = struct.unpack_from('<2I', data)
+    start, outside, size = struct.unpack_from('<3f', data, 0x14), struct.unpack_from('<3I', data, 0x20), struct.unpack_from('<I', data, 0x2C)[0]
+    radius = struct.unpack_from('<f', data, 0x38)[0]
+    whole = [(~m & 0xFFFFFFFF) + 1 for m in outside]
+    corner = lambda: [v + r.uniform(-radius, radius) for v in struct.unpack_from('<3f', data, corners + 12 * r.randrange((normals - corners) // 12))]
+    ops = []
+    for how in (TELL, ONE, MANY):
+        groups = []
+        for k in range(6):
+            at, size_of = corner(), radius * r.choice((0.5, 1.0, 1.0, 2.0))
+            q = question(r, at, size_of, r.choice((ALL, ALL, 1, 2)))
+            if k < 2:
+                box = bits(*(v - size_of for v in at), *(v + size_of for v in at))
+            elif k == 2:
+                to = corner()
+                box = bits(*map(min, at, to), *map(max, at, to))
+            else:
+                box = box_of(r, start, whole, 1 << size, at)
+            groups.append(q + box)
+        ops.append(ask('box', how, groups))
+    return ops
+
+
+def _register_boxes(part):
+    @test('collision_box_files_%d' % part, sources=startup_run.SOURCES + ME)
+    def files(c):
+        in_files(c, part, 'collision_box_files', boxes_in_file)
+
+
+for _part in range(PARTS):
+    _register_boxes(_part)

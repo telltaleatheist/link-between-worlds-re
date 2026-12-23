@@ -14562,7 +14562,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0042E7F4	212	unmatched		unknown	no evidence						
 0042E8C8	200	unmatched		unknown	no evidence						
 0042E990	1568	unmatched		unknown	no evidence	src/game/collision/file_tree.cpp albw::visitCubeAt	collision_tree,collision_tree_drawn,collision_tree_ends,collision_tree_files_0,collision_tree_files_1,collision_tree_files_2,collision_tree_files_3				
-0042EFB0	4872	unmatched		unknown	no evidence						
+0042EFB0	4872	unmatched		unknown	no evidence	src/game/collision/file_tree.cpp albw::visitBox	collision_box,collision_box_drawn,collision_box_ends,collision_box_files_0,collision_box_files_1,collision_box_files_2,collision_box_files_3				
 004302B8	132	honest	src/work8/lead/matched_1020/004302B8.c	unknown	no evidence	src/game/collision/file_shape.cpp albw::FileShape::updateBox	collision_shape		casts		
 0043033C	1248	unmatched		unknown	no evidence						
 0043081C	4024	unmatched		unknown	no evidence	src/game/collision/file_tree.cpp albw::visitCubePart	collision_tree,collision_tree_drawn,collision_tree_ends,collision_tree_files_0,collision_tree_files_1,collision_tree_files_2,collision_tree_files_3				
