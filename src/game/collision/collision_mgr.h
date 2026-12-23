@@ -4,8 +4,10 @@
 #define ALBW_GAME_COLLISION_COLLISION_MGR_H
 
 #include <cstdint>
+#include <optional>
 
 #include "game/collision/collider.h"
+#include "game/collision/collision_file.h"
 #include "game/sead/disposer.h"
 #include "game/sead/list.h"
 #include "game/sead/singleton.h"
@@ -63,7 +65,6 @@ public:
     uint8_t on = 1;          // +0x61
 };
 
-// Its loader of the stages' collision files, from +0xBF50, is not ported (WorldParts, world_start.h).
 class CollisionMgr {
 public:
     static constexpr uint32_t k3dsSize = 0xBFA8;
@@ -79,6 +80,11 @@ public:
 
     CollisionMgr() = default;   // the tests' own, in no heap, with no loader
     CollisionMgr(sead::Heap* disposerHeap, uint32_t address3ds);   // 0x004AB348, after the disposer
+
+    // 0x004AB3EC, the rest of its constructor: what is needed to go flat along walls made ready (wall_shapes.h), and the loader of ".kcl"
+    // files made and told to the resource manager. 0x004A99E0, in its destructor: that loader gone.
+    void makeLoader();
+    void dropLoader() { loader.reset(); }
 
     // 0x004A9948: `target` put last in the list `i` (15 or more: the first) of every room, out of the one it was in.
     void addTarget(CollisionTarget& target, uint32_t i);
@@ -111,6 +117,8 @@ public:
     int32_t mBF48 = 0x104;                     // +0xBF48
     uint8_t stop = 0;                          // +0xBF4C: set by a target that is asked: no more are
     uint8_t mBF4D = 0;                         // +0xBF4D
+    std::optional<CollisionFileFactory> loader;   // +0xBF50
+    static CollisionFileFactory* sLoader;      // 0x00709D34: the last one made, even once it is gone
 
     // The list `i` (15 or more: the first) of every room, or that of a room and then of every room.
     bool askEverywhere(float push[6], uint32_t i, const CollisionQuery& query);                          // 0x004A9ADC

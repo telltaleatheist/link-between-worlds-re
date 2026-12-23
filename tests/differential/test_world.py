@@ -83,7 +83,7 @@ def cases():
     case(whole + ['woengine 2', 'jsave 1', 'wostart %x' % ALL, 'wodel'])   # the events are not listened to, the save is not taken
     # Each of what is not ported, stopped at
     for n, at in enumerate(world_read.STOPS[:8]):
-        if at == 0x005183CC:   # ported; answered here all the same (test_link_models.py)
+        if at in world_read.PORTED:   # answered here all the same (test_link_models.py, test_collision.py)
             continue
         case(whole + ['wostart %x' % n], 'notported@%x' % at)
     # Something it needs is not there

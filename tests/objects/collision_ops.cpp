@@ -1,0 +1,331 @@
+// Our side of collision_read.py's operation, run from startup_cli.cpp.
+#include "collision_ops.h"
+
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <memory>
+#include <set>
+#include <sstream>
+
+#include "block_image.h"
+#include "boot_image.h"
+#include "course_ops.h"
+#include "game/app/resource_root.h"
+#include "game/collision/collision_mgr.h"
+#include "game/collision/wall_shapes.h"
+#include "game/sead/resource_mgr.h"
+#include "sound_image.h"
+
+namespace objtest {
+
+namespace {
+
+using albw::CollisionFile;
+using albw::CollisionMgr;
+using albw::WallMemory;
+using albw::WallTriangle;
+using sound_image::kNodes;
+using Writer = BlockImage::Writer;
+
+constexpr uint32_t kFileEnd = 0x2E300000, kTriangle = 0x2E000100;   // collision_read.py's memory
+constexpr uint32_t kShapes = 0x00734884, kPlane = 0x007348EC, kBox = 0x007349BC;
+
+CollisionFile* gFile;
+std::set<const CollisionFile*> gLoaded;
+std::unique_ptr<uint8_t[]> gBytes;   // just as long as the file, so that a read past it shows under a sanitizer
+
+uint32_t a3(const void* p) { return p ? sead::Heap::address3dsOf(p) : 0; }
+std::string hex(uint32_t v) {
+    char b[12];
+    std::snprintf(b, sizeof b, "%x", unsigned(v));
+    return b;
+}
+float real(const std::string& s) {
+    const uint32_t v = uint32_t(std::stoul(s, nullptr, 16));
+    float f;
+    std::memcpy(&f, &v, 4);
+    return f;
+}
+void clear(const Writer& w, uint32_t size) {
+    for (uint32_t i = 0; i < size; ++i)
+        w.u8(i, 0);
+}
+template <uint32_t N>
+void floats(const Writer& w, uint32_t at, const float (&v)[N]) {
+    for (uint32_t i = 0; i < N; ++i)
+        w.f32(at + 4 * i, v[i]);
+}
+
+void triangle(const Writer& w, const WallTriangle& t) {
+    w.u32(0, a3(t.m00));
+    w.u32(4, a3(t.m04));
+    w.u32(8, a3(t.m08));
+    floats(w, 0xC, t.m0C);
+    w.f32(0x18, t.m18);
+    floats(w, 0x1C, t.corner);
+    floats(w, 0x28, t.normal);
+    for (uint32_t i = 0; i < 3; ++i)
+        floats(w, 0x34 + 12 * i, t.sides[i]);
+    w.f32(0x58, t.depth);
+    w.f32(0x5C, t.depthSquared);
+    w.f32(0x60, t.height);
+    w.u16(0x64, t.kind);
+}
+
+void wallMemory(BlockImage& img) {
+    if (!WallMemory::sInstance)
+        return;
+    const WallMemory& m = *WallMemory::sInstance;
+    const Writer w = img.block(&m);
+    clear(w, m.k3dsSize);
+    for (uint32_t i = 0; i < 2; ++i) {
+        const auto& t = m.things[i];
+        const Writer a = w.sub(0x14 * i);
+        a.u32(0, uint32_t(t.ptrNum));
+        a.u32(4, uint32_t(t.ptrNumMax));
+        if (!t.work)
+            continue;
+        const Writer b = img.block(t.work);
+        const auto slot3ds = [&](const void* s) {
+            return s ? b.address() + uint32_t((static_cast<const uint8_t*>(s) - static_cast<const uint8_t*>(t.work)) / sizeof(WallMemory::Thing)) * 0x80 : 0;
+        };
+        for (const auto* s = t.freeHead; s; s = s->next)
+            b.u32(slot3ds(s) - b.address(), slot3ds(s->next));
+        a.u32(8, slot3ds(t.ptrs));
+        a.u32(0xC, slot3ds(t.freeHead));
+        a.u32(0x10, b.address());
+    }
+    w.u32(0x28, uint32_t(m.faceCount));
+    w.u32(0x2C, uint32_t(m.mostFaces));
+    w.u32(0x30, m.faces == m.ownFaces ? w.address() + 0x34 : 1);
+    for (uint32_t i = 0; i < 0x100; ++i) {
+        const WallMemory::Face& f = m.ownFaces[i];
+        const Writer v = w.sub(0x34 + 0x148 * i);
+        triangle(v, f.triangle);
+        v.bytes(0x68, f.m68, sizeof f.m68);
+        v.u32(0xA4, uint32_t(f.sideCount));
+        v.u32(0xA8, uint32_t(f.mostSides));
+        v.u32(0xAC, f.sides == f.ownSides ? v.address() + 0xB0 : 1);
+        for (uint32_t k = 0; k < 2; ++k) {
+            v.bytes(0xB0 + 0x4C * k, f.ownSides[k].bytes, 0x48);
+            v.u32(0xF8 + 0x4C * k, f.ownSides[k].m48);
+        }
+    }
+    for (uint32_t i = 0; i < 9; ++i)
+        w.u32(0x14834 + 4 * i, m.m14834[i]);
+}
+
+void shapes(BlockImage& img) {
+    const Writer table = img.at(kShapes);
+    const WallTriangle *plane = albw::gWallShapes[albw::Shape::Plane].triangles, *box = albw::gWallShapes[albw::Shape::Box].triangles;
+    for (uint32_t i = 0; i < albw::kWallShapes; ++i) {
+        const auto& s = albw::gWallShapes[i];
+        table.u32(8 * i, uint32_t(s.count));
+        table.u32(8 * i + 4, !s.triangles ? 0 : s.triangles == plane ? kPlane : s.triangles == box ? kBox : 1);
+    }
+    for (const auto& [at, from, count] : {std::tuple{kPlane, plane, 2u}, std::tuple{kBox, box, 12u}})
+        for (uint32_t i = 0; from && i < count; ++i) {
+            const Writer w = img.at(at + 0x68 * i);
+            clear(w, 0x68);
+            triangle(w, from[i]);
+        }
+}
+
+void corners(BlockImage& img) {
+    const Writer w = img.at(0x00733E3C);
+    for (uint32_t i = 0; i < 0x100; ++i)
+        w.u32(4 * i, uint32_t(albw::gWallCorners[i]));
+}
+
+// The collision's loader, its place in the manager's list and what is after it.
+void loader(BlockImage& img) {
+    const CollisionMgr& m = *CollisionMgr::sInstance;
+    const Writer w = img.at(a3(&m) + 0xBF48);
+    w.u32(0, uint32_t(m.mBF48));
+    w.u8(4, m.stop);
+    w.u8(5, m.mBF4D);
+    if (!m.loader)
+        return;
+    const Writer f = w.sub(8);
+    sound_image::disposer(f, 0x006F6F34, *m.loader);
+    const sead::ListImpl& list = sead::ResourceMgr::sInstance->factories;
+    const uint32_t list3ds = sead::ResourceMgr::sInstance->singletonDisposer.objectAddress3ds + 0x10;
+    img.name(&list.startEnd, list3ds, kNodes);
+    img.name(&list, list3ds);
+    for (const sead::ListNode* n = list.front(); n != list.end(); n = n->next)
+        img.name(n, static_cast<const sead::TListMember<sead::ResourceFactory>*>(n)->data->objectAddress3ds + 0x10, kNodes);
+    f.ptr(0x10, m.loader->listNode.prev, kNodes);
+    f.ptr(0x14, m.loader->listNode.next, kNodes);
+    f.u32(0x18, m.loader->listNode.data->objectAddress3ds);
+    f.ptr(0x1C, m.loader->listNode.list);
+    boot_image::safeString32(f.sub(0x20), m.loader->ext);
+}
+
+std::string factories() {
+    std::string out;
+    for (const sead::ListNode* n = sead::ResourceMgr::sInstance->factories.front(); n != sead::ResourceMgr::sInstance->factories.end(); n = n->next)
+        out += std::string(",") + static_cast<const sead::TListMember<sead::ResourceFactory>*>(n)->data->ext.cstr();
+    return out;
+}
+
+// The file as an object. `bytes3ds`: where its bytes are on the 3DS.
+void fileImage(BlockImage& img, const CollisionFile& f, uint32_t bytes3ds) {
+    const Writer w = img.block(&f);
+    w.u32(0, 0x006F0EF4);
+    w.u32(4, 0);
+    w.u32(8, 0);
+    w.u32(0xC, w.address());
+    w.u32(0x10, 0);
+    w.u32(0x14, f.data ? bytes3ds : 0);
+    w.u32(0x18, f.dataSize);
+    w.u32(0x1C, f.roundupSize);
+    w.u32(0x20, f.flags);
+    w.u32(0x24, 0x006F5B80);
+    w.u32(0x28, w.address() + 0x30);
+    w.u32(0x2C, 0x80);
+    w.bytes(0x30, f.name.cstr(), uint32_t(std::strlen(f.name.cstr()) + 1));
+    w.u8(0xAF, 0);
+    w.u8(0xB0, f.slotIndex);
+    w.u8(0xB1, uint8_t(f.recordIndex));
+    w.u32(0xB4, f.file ? bytes3ds : 0);
+    if (f.file)
+        for (uint32_t i = 0; i < 4; ++i)
+            w.u32(0xB8 + 4 * i, f.offsets[i]);
+    w.u32(0xC8, uint32_t(f.nodeCount));
+    w.ptr(0xCC, f.nodes);
+    floats(w, 0xD0, f.boxMin);
+    floats(w, 0xDC, f.boxMax);
+    w.f32(0xE8, f.radiusSquared);
+    if (f.nodes) {
+        const Writer n = img.block(f.nodes);
+        for (int32_t i = 0; i < f.nodeCount; ++i) {
+            n.u32(8 * uint32_t(i), a3(f.nodes[i].prev));
+            n.u32(8 * uint32_t(i) + 4, a3(f.nodes[i].next));
+        }
+    }
+}
+
+std::string smallest() {
+    uint32_t v[2];
+    std::memcpy(v, &CollisionFile::sSmallest, 8);
+    return hex(v[0]) + "," + hex(v[1]);
+}
+
+}  // namespace
+
+bool collisionOp(const std::string& text, std::string& answer, std::string& blocks, std::vector<const sead::Heap*>& heaps) {
+    std::istringstream in(text);
+    std::string op, verb;
+    in >> op;
+    if (op != "col")
+        return false;
+    in >> verb;
+    std::vector<std::string> w;
+    for (std::string s; in >> s;)
+        w.push_back(s);
+    const auto x = [&](size_t i) { return uint32_t(std::stoul(w.at(i), nullptr, 16)); };
+    sead::Heap* const heap = courseHeap();
+    answer = "-";
+    BlockImage img;
+    if (verb == "on") {
+        return true;
+    } else if (verb == "mgr" || verb == "drop") {
+        if (verb == "mgr") {
+            sead::ScopedCurrentHeapSetter current(heap);
+            CollisionMgr::createInstance(nullptr);
+        } else {
+            auto* const d = CollisionMgr::sSingletonDisposer_;
+            if (!w.empty())
+                CollisionMgr::sSingletonDisposer_ = reinterpret_cast<sead::SingletonDisposer<CollisionMgr>*>(uintptr_t(0x55));
+            d->~SingletonDisposer();
+        }
+        if (CollisionMgr::sInstance) {
+            loader(img);
+            wallMemory(img);
+            shapes(img);
+            corners(img);
+        }
+        const uint32_t tail = CollisionMgr::sLoader ? CollisionMgr::sLoader->objectAddress3ds : 0;
+        answer = hex(a3(CollisionMgr::sInstance)) + "," + hex(tail) + factories();
+        heaps = {heap};
+    } else if (verb == "mem") {   // 0x001E8E70 alone
+        sead::ScopedCurrentHeapSetter current(heap);
+        WallMemory::create();
+        wallMemory(img);
+        answer = hex(a3(WallMemory::sInstance));
+        heaps = {heap};
+    } else if (verb == "shapes") {   // those named to be made again
+        for (size_t i = 0; i < w.size(); ++i)
+            albw::gWallShapes[x(i)].triangles = nullptr;
+        albw::makeWallShapes();
+        shapes(img);
+    } else if (verb == "corners") {
+        std::memset(albw::gWallCorners, int(x(0)), sizeof albw::gWallCorners);
+        albw::numberWallCorners();
+        corners(img);
+    } else if (verb == "tri") {
+        WallTriangle t;
+        float c[3][3], n[3];
+        for (size_t i = 0; i < 12; ++i)
+            (i < 9 ? c[i / 3] : n)[i % 3] = real(w.at(i));
+        t.make(c, n);
+        const Writer at = img.at(kTriangle);
+        clear(at, 0x68);
+        triangle(at, t);
+    } else if (verb == "small") {
+        CollisionFile::sSmallest = {real(w.at(0)), real(w.at(1))};
+    } else if (verb == "read") {   // the factory's object, given the bytes
+        const uint32_t size = uint32_t(w.at(0) == "-" ? 0 : w[0].size() / 2);
+        gBytes.reset(new uint8_t[size]);
+        for (uint32_t i = 0; i < size; ++i)
+            gBytes[i] = uint8_t(std::stoul(w[0].substr(2 * i, 2), nullptr, 16));
+        albw::CollisionFileFactory factory(0);
+        gFile = static_cast<CollisionFile*>(factory.newResource_(heap, 4));
+        if (gFile) {
+            gFile->setBytes(gBytes.get(), size, 0, false, heap);
+            fileImage(img, *gFile, kFileEnd - ((size + 3) & ~3u));
+            for (uint32_t i = 0; i < 4; ++i)
+                answer += "," + hex(gFile->offsets[i]);
+        }
+        answer += "," + smallest();
+        heaps = {heap};
+    } else if (verb == "load") {
+        sead::ScopedCurrentHeapSetter current(heap);
+        gFile = CollisionFile::load(sead::SafeString(w.at(0).c_str()));
+        answer = hex(a3(gFile)) + "," + smallest();
+        if (gFile) {
+            if (gLoaded.insert(gFile).second)   // one there was stays as it was
+                fileImage(img, *gFile, 1);
+            for (uint32_t i = 0; i < 4; ++i)
+                answer += "," + hex(gFile->offsets[i]);
+        }
+        heaps = {heap, albw::ResourceRoot::sInstance->currentHeap};
+    } else if (verb == "letgo") {   // the file's first words after it
+        gFile->letGo();
+        for (uint32_t i = 0; i < 4; ++i) {
+            uint32_t v;
+            std::memcpy(&v, gFile->file + 4 * i, 4);
+            answer += "," + hex(v);
+        }
+    } else if (verb == "end") {
+        gFile->destroy();
+        gFile = nullptr;
+        heaps = {heap};
+    } else if (verb == "gone") {
+        if (w.at(0) == "resources")
+            sead::ResourceMgr::sInstance = nullptr;
+        else if (w[0] == "root")
+            albw::ResourceRoot::sInstance = nullptr;
+        else
+            std::abort();
+    } else {
+        std::abort();
+    }
+    std::ostringstream out;
+    img.print(out);
+    blocks = out.str();
+    return true;
+}
+
+}  // namespace objtest

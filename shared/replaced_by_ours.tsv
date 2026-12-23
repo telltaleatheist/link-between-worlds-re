@@ -1349,10 +1349,14 @@ address	upstream_source	left_out	ours	story
 00429A80	src/work7/gpt27/func_00429A80.cpp	yes	src/game/sound/sound_entries.cpp	ALBW-182
 00429F14	src/work8/lead/matched_1020/00429F14.cpp	yes	src/game/graphics/render_singleton.cpp	ALBW-375
 00429FCC	src/work8/lead/matched_1020/00429FCC_replace_pragma1126.c	yes	src/game/common/message_text.cpp	ALBW-433
+0043283C	src/work8/opus_tiny/f43283C.cpp	yes	src/game/collision/wall_shapes.cpp	ALBW-446
 00432E58	src/work8/perm_local/imported/func_00432E58.c	yes	src/game/player/action_stage.cpp	ALBW-254
 00432F48	src/work7/gpt19/func_00432F48_nw.cpp	yes	src/game/collision/shape.cpp	ALBW-424
 004331CC	src/work7/gpt27/func_004331CC.cpp	yes	src/game/collision/collision_file.cpp	ALBW-387
+00433684	src/work8/audit_reloc/fix/src/00433684.cpp	yes	src/game/collision/collision_file.cpp	ALBW-446
 00433694	src/work7/gpt27/func_00433694_nw.cpp	yes	src/game/collision/shape.cpp	ALBW-424
+00436438	src/work8/auto/var/v_00436438_from_00101F74.cpp	yes	src/game/collision/wall_shapes.h	ALBW-446
+00436444	src/work8/lead/matched_1020/00436444.c	yes	src/game/collision/wall_shapes.h	ALBW-446
 00437144	src/work8/opus_tp3b/func_00437144.cpp	yes	src/game/app/resource_root.cpp	ALBW-164
 00437244	src/work7/ds5/func_00437244.cpp	yes	src/game/layout/drawer.cpp	ALBW-296
 0043729C	src/work7/ds5/func_0043729C.cpp	yes	src/game/layout/drawer_picture.cpp	ALBW-295
@@ -1836,6 +1840,7 @@ address	upstream_source	left_out	ours	story
 004A74D8	src/work7/ds6/func_004A74D8.cpp	yes	src/game/effect/link_read.h	ALBW-425
 004A7528	src/work7/gpt20/func_004A7528.cpp	yes	src/game/common/object_0070a500.cpp	ALBW-301
 004A8304	src/work7/gpt28/func_004A8304.cpp	yes	src/game/collision/collision_mgr.cpp	ALBW-412
+004A8D80	src/work8/lead/matched_1020/004A8D80.cpp	yes	src/game/collision/collision_file.cpp	ALBW-446
 004A90B8	src/work8/audit_reloc/fix/src/004A90B8.cpp	yes	src/game/common/world_start.cpp	ALBW-358
 004A9948	src/work8/lead/matched_1020/004A9948.cpp	yes	src/game/collision/collision_mgr.cpp	ALBW-358
 004A99AC	src/work8/lead/matched_1020/004A99AC_replace_prov1.cpp	yes	src/game/common/world_start.cpp	ALBW-358
@@ -2590,6 +2595,7 @@ address	upstream_source	left_out	ours	story
 006893EC	src/work7/gpt22/func_006893EC.cpp	yes	src/game/graphics/render_mgr.cpp	ALBW-169
 006894D0	src/work7/gpt22/probe_006894D0_heap_signature.cpp	yes	src/game/app/resource_root.cpp	ALBW-186
 0068950C	src/work8/audit_reloc/fix/src/0068950C.cpp	yes	src/game/sead/resource_mgr.h	ALBW-136
+00689510	src/work7/gpt22/func_00689510.cpp	yes	src/game/collision/collision_file.cpp	ALBW-446
 00689544	src/work7/gpt22/func_00689544.cpp	yes	src/game/sead/resource_mgr.cpp	ALBW-169
 00689578	src/work8/lead/matched_1020/00689578.cpp	yes	src/game/sead/safe_string.h	ALBW-274
 00689650	src/work8/lead/matched_1020/00689650.cpp	yes	src/game/sead/safe_string.h	ALBW-136

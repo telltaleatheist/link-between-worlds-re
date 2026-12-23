@@ -665,6 +665,8 @@ bool lifeOp(const std::string& text, std::string& answer, std::string& blocks, s
         gWorld = World::sInstance;
         answer = hex(a3(gWorld)) + "," + (World::sSingletonDisposer_ ? hex(World::sSingletonDisposer_->objectAddress3ds) : "0");
         whole = true;
+    } else if (op == "lvnames") {   // ours are never without
+        return true;
     } else if (op == "lvheaps") {
         gWorld->makeHeaps(w.at(0) == "g" ? gOwn : nullptr);
     } else if (op == "lvunits") {

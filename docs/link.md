@@ -1460,7 +1460,7 @@ and H8 are in; H10 after it. H12 is in. H11 can wait: nothing needs it until he 
 
 **Where they meet the stories already planned.** W4 calls H9, and can be tested with it answered. W7's event is one of H5's seven, and in (ALBW-419): `0x002FDFE8` and `0x00502768` were ported there.
 W16 reads the files H3's flat Link is made of, and has the two helpers `0x002C11E8` and `0x00584C14` (ported with H2). W17 and W19 only move him. The camera that follows Link (ALBW-330, W10 to W13)
-needs his place, way and speed, so H1 and H3; W13's ray `0x004A8030` is needed by H9 and H11.
+needs his place, way and speed, so H1 and H3; W13's line `0x004A8030` is needed by H9 and H11 (docs/collision.md, C2 to C6).
 
 ### Left out, with why
 

@@ -230,7 +230,7 @@ bytes, at `0x00709DF8`) and calls `0x004EE6C8`. That makes the world's other obj
 |---|---|---|
 | the lights and their files | | `0x00271494` |
 | StreetPass's shadow Links, only in the game itself | `0x00709F30` | `0x004C6668` |
-| the collision's lists, and the loader of the stages' collision files (docs/stages.md) | `0x00709D28` | `0x004A90B8` |
+| the collision's lists, and the loader of the collision files (docs/collision.md), ported | `0x00709D28` | `0x004A90B8` |
 | the save's flags and the events' queues; the world listens to them | `0x0070B728` | `0x004CD6EC` |
 | the course and the stage | `0x0070C8E0` | `0x004AC7EC` |
 | the list that counts down | `0x00706CC8` | `0x00260D10` |
@@ -338,7 +338,7 @@ the race keeps of the save. The objects themselves go when the scene's heap is d
 
 - the world leaves the events' list if it is still in it;
 - the events tell everyone in their list that they are out of it, so either may go first;
-- the collision's loader leaves the resource manager (a stop).
+- the collision's loader leaves the resource manager.
 
 What asks for collision (`0x004EE484`) leaves its two lists by itself. The map of 8 by 8 squares stays.
 
@@ -520,7 +520,7 @@ list**, so the camera can start at once: W8 and W9 give a camera that stands and
 Until its actors are ported a place stands still and empty, so W1, W4, W6 and W9 are the four that show most.
 
 **ALBW-330** is W8 to W13. Its functions `0x0034F96C` and `0x00120FBC` (ported with P2) are here and in P2 (docs/file-select.md). W10 is nearly one function and can't
-be cut smaller. W13 never ran. Its ray through the collision (`0x004A8030`) is needed by two of Link's stories too (H9 and H11, docs/link.md).
+be cut smaller. W13 never ran. Its line through the collision (`0x004A8030`) is needed by two of Link's stories too (H9 and H11, docs/link.md). That one and what it asks are C2 to C6 of docs/collision.md.
 
 **Left out, with why:**
 

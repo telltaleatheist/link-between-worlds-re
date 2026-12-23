@@ -47,7 +47,7 @@ fell back:
 | Named actors with no `MapActor` model | the names are event, message and hint names, not models (`NpcRentalShopOpen`, `Entry_Kanban_Mayoinomori`, `HintGhost_FieldLight_00_000`): 0 in the castle, 3 in the field, 16 in the house. |
 | Every actor's own model (enemies, NPCs, treasure chests, doors, signs, plants and the like) | other actors' models are a later story. |
 | Animation of Link, his sword, shield and other gear, his shadow | the first picture is a still; a drawn-every-frame Link is not wanted. |
-| Collision (`.kcl`), water, sky, shadows, particles, fog | not read here. |
+| Collision (`.kcl`: docs/collision.md), water, sky, shadows, particles, fog | not read here. |
 
 **A stage whose actors name no room model.** An indoor stage's room is placed by an actor with no name (in `IndoorLight1`, id 179 at the
 origin); what model it uses is not traced. The stand-in: the largest `MapActor` model of the archive whose model name starts `idr_`, `dgn_`,

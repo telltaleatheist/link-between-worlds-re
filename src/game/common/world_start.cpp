@@ -32,7 +32,7 @@ namespace albw {
 WorldParts gWorldParts = {
     [] { display::AssetSingleton::setUpLights(); },
     [](sead::Heap*) { notPorted(0x004C6668); },
-    [](CollisionMgr&) { notPorted(0x004AB3EC); },
+    [](CollisionMgr& mgr) { mgr.makeLoader(); },
     [](sead::Heap* heap) { Object00711010::createInstance(heap); },
     Object00711010::makeLink,
     CameraValues::createInstance,
@@ -43,7 +43,7 @@ WorldParts gWorldParts = {
     [](TaskCourse&) { albw::enterCourse(); },
     [](TaskCourse&) { albw::exitCourse(); },
     Object00711010::leaveLink,
-    [](CollisionMgr&) { notPorted(0x004A99E0); },
+    [](CollisionMgr& mgr) { mgr.dropLoader(); },
 };
 
 namespace {

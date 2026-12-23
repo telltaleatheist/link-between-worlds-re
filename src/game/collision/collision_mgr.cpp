@@ -4,6 +4,7 @@
 #include <cstring>
 
 #include "crt/arm_arith.h"
+#include "game/collision/wall_shapes.h"
 #include "game/common/actors.h"
 #include "game/common/not_ported.h"
 #include "game/common/stage_lookups.h"
@@ -15,6 +16,7 @@ namespace albw {
 
 CollisionMgr* CollisionMgr::sInstance;
 sead::SingletonDisposer<CollisionMgr>* CollisionMgr::sSingletonDisposer_;
+CollisionFileFactory* CollisionMgr::sLoader;
 
 namespace {
 
@@ -56,6 +58,19 @@ void CollisionTarget::setActor(uint32_t actor) {
 }
 
 bool CollisionTarget::touchedBy(float*, const CollisionQuery&) { notPorted(0x004EDD4C); }
+
+// 0x004AB3EC
+void CollisionMgr::makeLoader() {
+    loader.emplace(singletonDisposer.objectAddress3ds + 0xBF50);
+    numberWallCorners();
+    WallMemory::create();
+    makeWallShapes();
+    if (!sead::ResourceMgr::sInstance)   // FIX (A): docs/fixes.md
+        originalFaults(0x0010F1DC, "no resource manager: the loader of collision files put in its list");
+    sead::ResourceMgr::sInstance->registerFactory(&*loader, sead::SafeString("kcl"));   // 0x0048B8B8
+    sLoader = &*loader;
+    mBF48 = 0x104;
+}
 
 // 0x004A9948
 void CollisionMgr::addTarget(CollisionTarget& target, uint32_t i) {

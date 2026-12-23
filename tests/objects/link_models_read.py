@@ -4,6 +4,7 @@ in their place ('jfile'). The world, Link's object, his player and what hangs on
 numbers are hex.
 
   on              the test's own objects put where the game's would be
+  names           the static initializer of the motions' names alone, for a scene that makes the models itself
   scene           0x001E1750: the heaps "Res:PlayerItem" and "Res:LinkAnm2" made anew
   make [n]        0x005183CC with the task's heap current, twice; with n, given that heap
   items           0x00345F20: answers what it did; the items' files with the rest when they were read
@@ -105,11 +106,15 @@ class LinkModelsOps:
         o.bl = ' '.join(x for x in lines if x)
         return '%s,%x,%x' % (answer, u(FALLBACK), u(SHADOW_MODE)), self._heaps(), False
 
+    def _names(self):
+        o = self.orig
+        if not o.u32(NAMES):   # their static initializer, as the 3DS runs it before main
+            o.call(NAMES_INIT, [], budget=BUDGET)
+
     def _on(self):
         o = self.orig
         o.map(AT, 0x10000)
-        if not o.u32(NAMES):   # their static initializer, as the 3DS runs it before main
-            o.call(NAMES_INIT, [], budget=BUDGET)
+        self._names()
         o.o.write(AT, bytes(0x3000))
         for at, value in ((WORLD, WORLD_AT), (LINK_PTR, LINK), (LINK + 0x10, PLAYER), (PLAYER + 0x608, PART608), (PLAYER + 0x614, PART614),
                           (PLAYER + 0x344, PART344), (P40C, PLAYER), (PART608 + 0x10, ACTOR), (ACTOR + 0x2D0, self._profile())):
@@ -149,7 +154,9 @@ class LinkModelsOps:
         _, models = self._made()
         in_heap = lambda at, args: o.render._in_heap(lambda: o.call(at, args, budget=BUDGET))[0]
         nothing = '-', [], False
-        if verb == 'on':
+        if verb == 'names':
+            self._names()
+        elif verb == 'on':
             self._on()
         elif verb == 'scene':
             o.call(SCENE, [u(ROOT)], budget=BUDGET)

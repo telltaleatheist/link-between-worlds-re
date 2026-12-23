@@ -81,7 +81,7 @@ Caveats: labels follow a function's own evidence or its neighbors', so a wrong d
 
 ## What we have ported
 
-From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **6570 functions, 1072.40 KB of 5704 KB (18.80%); 227 functions, 27.80 KB replaced; 4604.1 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
+From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **6583 functions, 1075.86 KB of 5704 KB (18.86%); 227 functions, 27.80 KB replaced; 4600.6 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
 
 **The rule:** a story that ports a function fills `docs/ported.tsv` in the same commit (address, `full`, where, the ledger test names, story) and runs `python3 tools/port_progress.py --fill`. Full means every branch is reproduced and checked; one branch, one table or one piece of a function is `partial` with what is missing. Our platform code that does an SDK function's job differently is `replacement`: counted apart as replaced, never as ported, and not as work left. A check-in's size is the KB of the story's `full` rows (`tools/port_progress.py --stories`).
 
@@ -236,7 +236,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-333 | 26 | 6.45 |
 | ALBW-334 | 9 | 0.78 |
 | ALBW-335 | 10 | 0.55 |
-| ALBW-337 | 77 | 11.82 |
+| ALBW-337 | 78 | 12.21 |
 | ALBW-337, ALBW-423 | 1 | 0.59 |
 | ALBW-337, ALBW-425 | 1 | 0.22 |
 | ALBW-341 | 20 | 2.11 |
@@ -318,6 +318,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-441 | 23 | 4.65 |
 | ALBW-442 | 21 | 3.99 |
 | ALBW-444 | 14 | 1.88 |
+| ALBW-446 | 12 | 3.07 |
 | ALBW-63 | 2 | 0.70 |
 | ALBW-66 | 15 | 3.46 |
 | ALBW-67 | 8 | 1.02 |
@@ -388,7 +389,6 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `00455170` | src/game/common/room_exit.cpp albw::mapLeavesOut | only which rooms the mark stays still in (0x0045518C to 0x0045520C); the copy of Link's place and the rest of the step are not ported |
 | `00372798` | src/game/common/room_exit.cpp albw::rupeeRushRoom | only the room it sends Link to (0x0037282C to 0x0037289C); the rest of the man's step is not ported |
 | `002C40E4` | src/game/actor/actor.cpp albw::Actor006F64F4::startEffects | decompiled by hand from the machine code; against the original in Unicorn after main: one that has no effect to start: it has one already, or its kind has no name for them; starting them stops by name (0x00544088) |
-| `004AB348` | src/game/collision/collision_mgr.h albw::CollisionMgr | decompiled by hand from the machine code; against the original in Unicorn after main: every list made empty, and its first words; the loader of the stages' collision files (0x004AB3EC) is not ported: a stop, answered on both sides |
 | `004C62C4` | src/game/app/streetpass.cpp albw::CecBox::deleteSent | with no message waiting to be sent, which is all ours ever has; with one it stops at its read (0x004C5DA8, not ported) |
 | `0032259C` | src/game/app/app_framework.cpp AppFramework::showFrame | ported but for what POWER does (0x00322690 to 0x003226FC), which stops at its first call, 0x0010173C |
 | `00322944` | src/game/app/app_framework.cpp AppFramework::answerHome | HOME refused; the HOME menu (from 0x00322A08) stops at its first call, 0x0010173C |

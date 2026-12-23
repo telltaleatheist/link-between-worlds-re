@@ -237,7 +237,8 @@ bool linkModelsOp(const std::string& text, std::string& answer, std::string& blo
                 if (h)
                     heaps.push_back(h);
     };
-    if (verb == "on") {
+    if (verb == "names") {   // ours are never without
+    } else if (verb == "on") {
         begin();
     } else if (verb == "scene") {
         albw::ResourceRoot::sInstance->openScene();

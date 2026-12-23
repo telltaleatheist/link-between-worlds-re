@@ -5,6 +5,7 @@ cleared, so every byte of an object is compared (what the original leaves unset 
 
   'lvnew n'              0x004C4808 twice: with n 0 in the current heap, else in one of n bytes made for it. Its address, and its
                          disposer's place in it; then the object whole and its table
+  'lvnames'              each actor's profile given its second name, as the 3DS has it before main: 'lvnew' does it too
   'lvheaps g|c'          0x004C58F0 with the heap 'lvnew' made, or null
   'lvkind 0|1'           0x004C4708
   'lvunits n'            the small actors' heaps (+0x20) made of n units (0x004A0038)
@@ -64,7 +65,7 @@ import struct
 import arm_original
 import stage_read
 
-OPS = ('lvnew', 'lvheaps', 'lvkind', 'lvunits', 'lvlists', 'lvdel', 'lvgone', 'lvmgr', 'lvroom', 'lvview', 'lvfx', 'lvlink', 'lvgo', 'lvexit', 'lvprof', 'lvstage',
+OPS = ('lvnew', 'lvnames', 'lvheaps', 'lvkind', 'lvunits', 'lvlists', 'lvdel', 'lvgone', 'lvmgr', 'lvroom', 'lvview', 'lvfx', 'lvlink', 'lvgo', 'lvexit', 'lvprof', 'lvstage',
        'lvbox', 'lvent', 'lvrec', 'lvmake', 'lvspawn', 'lvobjs', 'lvframe', 'lvset', 'lvdo', 'lvsound', 'lvsnd', 'lvsndat', 'lvtarget', 'lvstand',
        'lvquery', 'lvshape', 'lvloose', 'lvupdate', 'lvput', 'lvcol', 'lvcolout', 'lvcoldrop', 'lvcoladd',
        'lvtold', 'lvhalf', 'lvagain', 'lvreact', 'lvfind', 'lvask', 'lvtable')
@@ -301,6 +302,9 @@ class LifeOps:
                 call(MAKE_WORLD, self.own)
             self.world = u(ACTORS_PTR)
             return self._state('%x,%x' % (self.world, u(ACTORS_PTR + 4)), whole=True)
+        if kind == 'lvnames':
+            self.name_profiles()
+            return nothing
         if kind == 'lvheaps':
             call(MAKE_HEAPS, self.world, self.own if w[0] == 'g' else 0)
             return self._state('-')
