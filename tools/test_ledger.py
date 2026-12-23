@@ -14,6 +14,10 @@ Python imports, such as tools/upstream_root.py, count for every test), the C++ s
 against (its SHA-1: the original is the other side of every comparison). A change to one test's module
 or sources marks only that test "not run on this code"; a change to the harness marks them all.
 
+The tests on our two shared programs (startup_run.run and leaf_run.run) count otherwise: by the Python that can run for
+them and by what our program answers on their inputs, in place of the C++ it is built from (tools/test_answers.py,
+docs/testing.md). `status` says why one of them is due.
+
 `run` skips each requested test (all of them, without --tests) whose last result on this fingerprint is a pass, runs
 the rest side by side (tools/test_jobs.py: --jobs at once), each job under tests/differential/run_capped.py (ALBW_TEST
 names its tests), and adds one line to the ledger for each `ok` or `FAIL` the runner prints. A test that failed, or never ran on this code, runs. --force runs them all
@@ -60,6 +64,7 @@ TOOL_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import cxx_standard  # noqa: E402
 import source_closure  # noqa: E402
+import test_answers  # noqa: E402
 import test_jobs  # noqa: E402
 RUNNER = 'tests/differential/run_tests.py'
 HARNESS_DIRS = ('tests/differential', 'tests/native')
@@ -243,7 +248,19 @@ def standard_of(files):
         return 'c++ standard none\n'
 
 
+def shared_part(root, tests, files, leave_out=NOT_FINGERPRINTED):
+    """What every test's fingerprint begins with."""
+    common = hashlib.sha256()
+    common.update(tool_versions(root).encode())
+    common.update(('code.bin %s\n' % code_bin_sha1(root)).encode())
+    common.update(harness_hash(files, {t['module'] for t in tests.values()}, leave_out).encode())
+    common.update(harness_imports(files, {t['module'] for t in tests.values()}).encode())
+    common.update(standard_of(files).encode())
+    return common
+
+
 def fingerprints(root, tests, files=None, leave_out=NOT_FINGERPRINTED):
+    """{test: its fingerprint by its files}. Judge has those of the tests that count by our program's answers."""
     files = files or WorkTree(root)
     cache = {}
 
@@ -252,12 +269,7 @@ def fingerprints(root, tests, files=None, leave_out=NOT_FINGERPRINTED):
             cache[rel] = files.read(rel)
         return cache[rel]
 
-    common = hashlib.sha256()
-    common.update(tool_versions(root).encode())
-    common.update(('code.bin %s\n' % code_bin_sha1(root)).encode())
-    common.update(harness_hash(files, {t['module'] for t in tests.values()}, leave_out).encode())
-    common.update(harness_imports(files, {t['module'] for t in tests.values()}).encode())
-    common.update(standard_of(files).encode())
+    common = shared_part(root, tests, files, leave_out)
     out = {}
     for name, t in tests.items():
         h = hashlib.sha256(common.digest())
@@ -266,6 +278,97 @@ def fingerprints(root, tests, files=None, leave_out=NOT_FINGERPRINTED):
             h.update(('%s\t%s\n' % (f, sha(data) if data is not None else '<missing>')).encode())
         out[name] = h.hexdigest()[:20]
     return out
+
+
+class Judge:
+    """The fingerprints of the requested tests on this checkout, and the last result each has on them. A test that counts by
+    our program's answers (test_answers.Rule) has two sides, `theirs` (with the shared part) and `ours`; its rows keep both,
+    so status can say which one changed, and the original's stops as they were (NOT_PORTED), so an added one makes it due."""
+
+    def __init__(self, root, tests, requested, rows, say=print, ask=None):
+        """ask: the tests whose answers are wanted whatever the ledger has; else only those with a pass for the same `theirs`."""
+        self.rows = {}
+        for r in rows:
+            if 'test' in r:
+                self.rows.setdefault(r['test'], []).append(r)
+        self.stop_sets = {r['stops']: set(r['addresses']) for r in rows if 'addresses' in r}
+        self.fps, self.why, self.extra = fingerprints(root, tests), {}, {}
+        self.rule = rule = test_answers.Rule(
+            root, {t: tests[t] for t in requested}, lambda t, read: source_closure.closure(read, test_files(tests[t])),
+            python_for(root), tool_versions(root), code_bin_sha1(root),
+            ledger_path(root).with_name(ledger_path(root).name + '.answers'), say)
+        try:
+            self._answers(root, tests, rule, set(requested if ask is True else ask or ()))
+        except BaseException:
+            rule.close()
+            raise
+
+    def _answers(self, root, tests, rule, wanted):
+        self.why.update({t: why for t, why in rule.why.items()})
+        if not rule.recorded:
+            return
+        self.stops = set(rule.stops)
+        self.stops_id = test_answers.sha(json.dumps(sorted(self.stops)))[:16]
+        common = shared_part(root, tests, WorkTree(root)).hexdigest()
+        self.theirs = {t: test_answers.sha(common + x)[:20] for t, x in rule.theirs().items()}
+        passed = {t: [r for r in self.rows.get(t, ()) if r['result'] == 'ok' and 'theirs' in r] for t in rule.recorded}
+        same = {t: [r for r in passed[t] if r['theirs'] == self.theirs[t]] for t in rule.recorded}
+        answered = rule.ask([t for t in rule.recorded if t in wanted or same[t]])
+        for t in rule.recorded:
+            if not same[t]:
+                self.why[t] = 'the original\'s side changed' if passed[t] else 'no pass yet that counts by answers'
+            if not answered.get(t):   # not asked (it is due whatever our program says), or our program did not build
+                self._give(t, None)
+                if t in answered:
+                    self.why[t] = 'our program gave no answers'
+                continue
+            rule.known_unsteady(t)
+            self._give(t, rule.ours(t))
+            if same[t] and not self.last(t):
+                if any(r['ours'] == self.extra[t]['ours'] for r in same[t]):
+                    new = self.stops - self.stop_sets.get(same[t][-1].get('stops'), set())
+                    self.why[t] = 'a stop was added to NOT_PORTED: ' + ', '.join('0x%08X' % a for a in sorted(new)[:4])
+                elif rule.check_steady(t, same[t][-1].get('programs')):
+                    self.why[t] = 'its answer changed'
+                else:
+                    self._give(t, rule.ours(t))
+                    self.why[t] = 'unsteady answer'
+
+    def theirs_with(self, tree, common):
+        """The original's side of the tests that count by answers, with the files and the shared part of another commit."""
+        if not self.extra:
+            return {}
+        cache = {}
+
+        def read(rel):
+            if rel not in cache:
+                cache[rel] = tree.read(rel)
+            return cache[rel]
+        return {t: test_answers.sha(common.hexdigest() + x)[:20] for t, x in self.rule.theirs(read).items()}
+
+    def _give(self, t, ours):
+        theirs = self.theirs[t]
+        self.fps[t] = test_answers.sha('%s %s' % (theirs, ours or 'none %s' % os.urandom(8).hex()))[:20]
+        self.extra[t] = {'theirs': theirs, 'ours': ours, 'stops': self.stops_id,
+                         'programs': {k: self.rule.keys[k] for k in sorted({k for k, _ in self.rule.recorded[t]['inputs']})}}
+
+    def last(self, t, theirs=None):
+        """The last result on this code, or None; with `theirs`, on code with that original's side and our answers here."""
+        rows = [r for r in self.rows.get(t, ()) if (r.get('fingerprint') == self.fps[t] if theirs is None else
+                                                    r.get('theirs') == theirs and r['ours'] == self.extra[t]['ours'])]
+        if 'startup' in self.extra.get(t, {}).get('programs', ()):   # an address added since: the original might stop where it ran on
+            rows = [r for r in rows if self.stops <= self.stop_sets.get(r.get('stops'), set())]
+        return rows[-1] if rows else None
+
+    def stops_row(self, rows):
+        """The row that names the stops the results refer to, when the ledger lacks it."""
+        return [] if not self.extra or any(r.get('stops') == self.stops_id and 'addresses' in r for r in rows) else \
+            [{'stops': self.stops_id, 'addresses': sorted(self.stops)}]
+
+    def tell_unsteady(self, say=print):
+        for t, inputs in sorted(self.rule.unsteady.items()):
+            say('UNSTEADY %s: our program answers the same input differently from one time to the next (input%s %s): it has a fault, '
+                'whatever the test says' % (t, 's' * (len(inputs) > 1), ', '.join(map(str, inputs[:8]))))
 
 
 def git(root, *args):
@@ -342,14 +445,13 @@ def unended_runs(rows, wanted):
             if any((r['test'], r['fingerprint']) in wanted for r in rs)]
 
 
-def prepare(args, root):
+def prepare(args, root, rows, ask=None):
     tests = list_tests(root)
-    fps = fingerprints(root, tests)
     requested = [t for t in (args.tests.split(',') if args.tests else sorted(tests)) if t]
     unknown = [t for t in requested if t not in tests]
     if unknown:
         die('not a test: %s (the whole name, as @test() gives it)' % ', '.join(unknown))
-    return tests, fps, requested
+    return tests, Judge(root, tests, requested, rows, ask=ask), requested
 
 
 def announce(root):
@@ -362,20 +464,23 @@ def announce(root):
 def cmd_status(args, root):
     announce(root)
     check_submodules(root)
-    tests, fps, requested = prepare(args, root)
     rows = read_ledger(ledger_path(root))
+    tests, judge, requested = prepare(args, root, rows)
+    judge.rule.close()
+    fps = judge.fps
     for t in requested:
-        r = last_results(rows, t, fps[t])
+        r = judge.last(t)
         if r and r['result'] == 'ok':
             print('  %s: passed on this code %s (fingerprint %s)%s' % (t, r['time'], fps[t],
                   ' (carried from %s)' % r.get('from', '?') if r.get('carried') else ''))
         elif r:
             print('  %s: FAILED on this code %s' % (t, r['time']))
         else:
-            print('  %s: not run on this code (fingerprint %s)' % (t, fps[t]))
+            print('  %s: not run on this code (%s)' % (t, judge.why.get(t) or 'fingerprint ' + fps[t]))
     for run, n, of, commit, when in unended_runs(rows, {(t, fps[t]) for t in requested}):
         print('run %s at %s has no end marker (stopped, or still going): %d of its %d tests recorded, the last %s'
               % (run, commit, n, of, when))
+    judge.tell_unsteady()
     return 0
 
 
@@ -401,18 +506,27 @@ def cmd_run(args, root):
     if not args.tests and not reason:
         die('no --tests: the whole suite runs only with --reason "why all of it" (it goes in the ledger); '
             'pick --tests by what changed')
-    tests, fps, requested = prepare(args, root)
     path = ledger_path(root)
     rows_before = read_ledger(path)
+    tests, judge, requested = prepare(args, root, rows_before, ask=True)
+    try:
+        return run_due(args, root, reason, path, rows_before, tests, judge, requested)
+    finally:
+        judge.rule.close()
+
+
+def run_due(args, root, reason, path, rows_before, tests, judge, requested):
+    fps = judge.fps
     repo = repo_name(root, args.repo)
     to_run = []
     for t in requested:
-        r = last_results(rows_before, t, fps[t])
+        r = judge.last(t)
         if r and r['result'] == 'ok' and not args.force:
             print('%s: passed on this code %s, not run' % (t, r['time']))
         else:
             to_run.append(t)
     if not to_run:
+        judge.tell_unsteady()
         print('test_ledger: all %d passed on this code; nothing run' % len(requested))
         return 0
     secs = last_secs(rows_before, repo)
@@ -429,11 +543,16 @@ def cmd_run(args, root):
     jobs = test_jobs.split(WorkTree(root).read, tests, to_run, secs)
     commit = git(root, 'rev-parse', '--short=12', 'HEAD')
     run_id = '%s-%d' % (utc_now().strftime('%Y%m%dT%H%M%SZ'), os.getpid())
-    seen = {}
+    seen, unsteady = {}, []
+    append_ledger(path, judge.stops_row(rows_before))
+    runner = RUNNER
+    if any(t in judge.extra for t in to_run):   # the runner, with what each such test asks compared with its record
+        runner = 'tools/test_answers.py'
+        env['ALBW_RECORDED'] = str(judge.rule.expected(to_run))
 
     def record(t, result, took):
         row = {'test': t, 'repo': repo, 'fingerprint': fps[t], 'result': result, 'time': local_now(), 'commit': commit,
-               'secs': took, 'run': run_id, 'of': len(to_run)}
+               'secs': took, 'run': run_id, 'of': len(to_run), **judge.extra.get(t, {})}
         if reason:
             row['reason'] = reason
         if args.force:
@@ -442,12 +561,14 @@ def cmd_run(args, root):
         seen[t] = result
 
     def emit(text):
+        unsteady.extend(l for l in text.splitlines() if l.startswith('UNSTEADY '))
         sys.stdout.write(text)
         sys.stdout.flush()
     emit('test_ledger: %d tests in %d jobs, %d at once, about %.0f min of test time\n'
          % (len(to_run), len(jobs), min(args.jobs, len(jobs)), est / 60))
     run = test_jobs.Run(root, run_id, jobs, args.jobs,
-                        test_jobs.capped_command(root, python_for(root), RUNNER, args.mem_gb, args.secs), env,
+                        test_jobs.capped_command(root, python_for(root), runner, args.mem_gb, args.secs)
+                        + (['checked', str(root)] if runner != RUNNER else []), env,
                         path.with_name(path.name + '.slots'), record, emit)
     test_jobs.stop_on_signals()
     started = time.monotonic()
@@ -466,6 +587,9 @@ def cmd_run(args, root):
         trouble.append('%d recorded and %d missing are not the %d asked for' % (len(seen), len(missing), len(to_run)))
     for line in trouble:
         print('test_ledger: ' + line)
+    judge.tell_unsteady()
+    for line in sorted(set(unsteady)):
+        print(line)
     print('test_ledger: %d of %d recorded in %s; %d failed%s%s; %.1f min, largest job %.2f GB' % (
         len(seen), len(to_run), path, len(failed),
         '; not reported (their job stopped): ' + ', '.join(missing) if missing else '',
@@ -485,7 +609,7 @@ def cmd_run(args, root):
 # under the fingerprint the ledger's code at the base makes (fingerprints_at: ALBW-211 changed what a fingerprint
 # covers), and as that code made it before ALBW-201 (run_capped.py in the hash). Each test is refused if any file its
 # fingerprint covers now, newly covered ones included, reads differently at the base.
-LEDGER_CODE = ('test_ledger', 'source_closure', 'cxx_standard')   # the files that make a fingerprint
+LEDGER_CODE = ('test_ledger', 'source_closure', 'cxx_standard', 'test_answers')   # the files that make a fingerprint
 
 
 def fingerprints_at(root, tests, old_tree):
@@ -498,6 +622,8 @@ def fingerprints_at(root, tests, old_tree):
     try:
         for n in LEDGER_CODE:
             data = old_tree.read('tools/%s.py' % n)
+            if data is None and n == 'test_answers':   # before ALBW-398
+                continue
             if data is None:
                 die('carry refused: %s has no tools/%s.py to fingerprint its passes with' % (old_tree.commit, n))
             (tmp / (n + '.py')).write_bytes(data)
@@ -541,8 +667,12 @@ def carry(root, base, reason, repo, dry_run=False, allow=()):
         die('carry refused: the harness must differ from %s only in %s, and it differs in: %s'
             % (base, ', '.join(sorted(allowed)), ', '.join(differ) or 'nothing'))
     old_fps, legacy_fps = fingerprints_at(root, tests, old_tree)
-    new_fps = fingerprints(root, tests)
     rows = read_ledger(ledger_path(root))
+    judge = Judge(root, tests, sorted(tests), rows, ask=[
+        t for t in tests if (last_results(rows, t, old_fps[t]) or {}).get('result') == 'ok'])
+    judge.rule.close()
+    new_fps = judge.fps
+    theirs_then = judge.theirs_with(old_tree, shared_part(root, tests, old_tree))
     commit = git(root, 'rev-parse', '--short=12', 'HEAD')
     now = local_now()
     out, counts = [], collections.Counter()
@@ -552,22 +682,62 @@ def carry(root, base, reason, repo, dry_run=False, allow=()):
             counts['refused'] += 1
             print('  %s: refused, changed since %s: %s' % (name, base, ', '.join(changed)))
             continue
-        if (last_results(rows, name, new_fps[name]) or {}).get('result') == 'ok':
+        if (judge.last(name) or {}).get('result') == 'ok':
             counts['already passed'] += 1
             continue
-        r = last_results(rows, name, old_fps[name]) or (legacy_fps and last_results(rows, name, legacy_fps[name]))
+        r = last_results(rows, name, old_fps[name]) or (legacy_fps and last_results(rows, name, legacy_fps[name])) \
+            or (name in theirs_then and judge.last(name, theirs_then[name]))
         if not r or r.get('result') != 'ok':
             counts['no pass to carry'] += 1
             print('  %s: not carried: %s on %s' % (name, 'FAILED' if r else 'no result', base))
             continue
+        if name in judge.extra and not judge.extra[name]['ours']:
+            counts['our program gave no answers'] += 1
+            continue
         out.append({'test': name, 'repo': repo, 'fingerprint': new_fps[name], 'result': 'ok', 'time': now, 'commit': commit,
-                    'carried': True, 'from': base, 'from_fingerprint': r['fingerprint'], 'reason': reason, 'allowed': differ})
+                    'carried': True, 'from': base, 'from_fingerprint': r['fingerprint'], 'reason': reason, 'allowed': differ,
+                    **judge.extra.get(name, {})})
         counts['carried'] += 1
     old_tree.close()
     if not dry_run:
-        append_ledger(ledger_path(root), out)
+        append_ledger(ledger_path(root), judge.stops_row(rows) + out)
     print('test_ledger: carry from %s%s: %s' % (base, ' (dry run: nothing written)' if dry_run else '',
                                                ', '.join('%d %s' % (n, k) for k, n in sorted(counts.items()))))
+    return 0
+
+
+def carry_answers(root, reason, repo, dry_run=False):
+    """The passes this very checkout has by its files, as passes by its answers: for the change of rule (the lead runs it, once
+    for each commit whose passes are worth it). The code is the same, so nothing is judged; a test that failed since, or
+    whose answers are not the same when asked once more, or that drew its numbers after other tests, gets none."""
+    if not reason:
+        die('carry-answers needs --reason (it goes on every carried row)')
+    rows, tests = read_ledger(ledger_path(root)), list_tests(root)
+    by_files = fingerprints(root, tests)
+    passed = {t: last_results(rows, t, by_files[t]) for t in tests}
+    passed = {t: r for t, r in passed.items() if r and r['result'] == 'ok'}
+    judge = Judge(root, tests, sorted(tests), rows, ask=passed)
+    try:
+        counts, out = collections.Counter(), []
+        commit, now = git(root, 'rev-parse', '--short=12', 'HEAD'), local_now()
+        for t in sorted(judge.extra):
+            why = 'no pass by its files' if t not in passed else 'our program gave no answers' if not judge.extra[t]['ours'] else \
+                'already passed' if judge.last(t) else 'its numbers depended on the tests that ran before it' if judge.rule.recorded[t]['shares'] else \
+                None if judge.rule.check_steady(t, None, 1) else 'unsteady answer'
+            counts[why or 'carried'] += 1
+            if why:
+                print('  %s: not carried: %s' % (t, why))
+                continue
+            out.append({'test': t, 'repo': repo, 'fingerprint': judge.fps[t], 'result': 'ok', 'time': now, 'commit': commit,
+                        'carried': True, 'from': passed[t].get('commit'), 'from_fingerprint': by_files[t], 'reason': reason, **judge.extra[t]})
+    finally:
+        judge.rule.close()
+    if not dry_run:
+        append_ledger(ledger_path(root), judge.stops_row(rows) + out)
+    judge.tell_unsteady()
+    print('test_ledger: carry-answers at %s%s: %s; %d count by their files as before' % (
+        commit, ' (dry run: nothing written)' if dry_run else '', ', '.join('%d %s' % (n, k) for k, n in sorted(counts.items())),
+        len(tests) - len(judge.extra)))
     return 0
 
 
@@ -925,7 +1095,7 @@ def carry_selftest(tmp, check):
         (root / d).mkdir(parents=True)
     here = Path(__file__).resolve()
     shutil.copy(here.parent.parent / 'tests/differential/run_capped.py', root / 'tests/differential/run_capped.py')
-    for helper in ('test_ledger.py', 'cxx_standard.py', 'source_closure.py', 'test_jobs.py'):
+    for helper in ('test_ledger.py', 'cxx_standard.py', 'source_closure.py', 'test_jobs.py', 'test_answers.py'):
         shutil.copy(here.parent / helper, root / 'tools' / helper)
     (root / RUNNER).write_text(SELF_RUNNER)
     for n in ('test_a.py', 'test_b.py', 'test_d.py'):
@@ -1068,7 +1238,7 @@ def submodule_selftest(tmp, check):
         (root / d).mkdir(parents=True)
     here = Path(__file__).resolve()
     shutil.copy(here.parent.parent / 'tests/differential/run_capped.py', root / 'tests/differential/run_capped.py')
-    for helper in ('test_ledger.py', 'cxx_standard.py', 'source_closure.py', 'test_jobs.py'):
+    for helper in ('test_ledger.py', 'cxx_standard.py', 'source_closure.py', 'test_jobs.py', 'test_answers.py'):
         shutil.copy(here.parent / helper, root / 'tools' / helper)
     (root / RUNNER).write_text(SELF_RUNNER)
     for n in ('test_a.py', 'test_b.py', 'test_d.py'):
@@ -1143,7 +1313,7 @@ def selftest():
         env = dict(os.environ, ALBW_TEST_LEDGER=str(tmp / 'ledger.jsonl'), ALBW_CODE_BIN=str(fake))
         quiet = dict(capture_output=True, text=True, cwd=str(root), env=env)
         # the ledger finds the project from its own place: copy it in
-        for helper in ('test_ledger.py', 'cxx_standard.py', 'source_closure.py', 'test_jobs.py'):
+        for helper in ('test_ledger.py', 'cxx_standard.py', 'source_closure.py', 'test_jobs.py', 'test_answers.py'):
             shutil.copy(Path(__file__).resolve().parent / helper, root / 'tools' / helper)
         me = [sys.executable, str(root / 'tools/test_ledger.py')]
 
@@ -1223,6 +1393,8 @@ def selftest():
         carry_selftest(tmp, check)
         guard_selftest(check)
         submodule_selftest(tmp, check)
+        import test_answers_selftest
+        test_answers_selftest.selftest(tmp, check)
         print('selftest: %d of %d passed' % (sum(checks), len(checks)))
         return 0 if all(checks) else 1
     finally:
@@ -1254,12 +1426,22 @@ def main():
     p.add_argument('--reason', help='written on every carried row (required)')
     p.add_argument('--repo', help='the repo name for the ledger (default: the checkout\'s folder)')
     p.add_argument('--dry-run', action='store_true', help='say what would be carried, write nothing')
+    p = sub.add_parser('carry-answers', help='give the passes a checkout has by its files to the same tests by its answers (the lead runs it)')
+    p.add_argument('--at', type=Path, default=TOOL_ROOT, help='the checkout (default: this one)')
+    p.add_argument('--reason', help='written on every carried row (required)')
+    p.add_argument('--repo', help='the repo name for the ledger (default: the checkout\'s folder)')
+    p.add_argument('--dry-run', action='store_true', help='say what would be carried, write nothing')
     sub.add_parser('selftest')
     args = ap.parse_args()
     if args.cmd == 'run' and args.jobs < 1:
         die('--jobs is at least 1')
     if args.cmd == 'selftest':
         return selftest()
+    if args.cmd == 'carry-answers':
+        root = args.at.resolve()
+        announce(root)
+        check_submodules(root)
+        return carry_answers(root, (args.reason or '').strip(), repo_name(root, args.repo), args.dry_run)
     if args.cmd == 'carry':
         announce(TOOL_ROOT)
         base = git(TOOL_ROOT, 'rev-parse', '--verify', args.base + '^{commit}') or die('not a commit: %s' % args.base)

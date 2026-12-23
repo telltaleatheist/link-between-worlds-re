@@ -622,7 +622,7 @@ def check_ledger(git, rep, sha, game, status_cmd=None):
         if status_cmd is None:
             py = os.environ.get("ALBW_TEST_PYTHON") or sys.executable
             status_cmd = [sys.executable, os.path.join(wt, "tests", "differential", "run_capped.py"), "--mem-gb", game["mem_gb"],
-                          "--secs", "600", "--", py, os.path.join(wt, "tools", "test_ledger.py"), "status"]
+                          "--secs", "5400", "--", py, os.path.join(wt, "tools", "test_ledger.py"), "status"]
         else:
             status_cmd = [part.replace("{wt}", wt) for part in status_cmd]
         r = subprocess.run(status_cmd, cwd=wt, capture_output=True, text=True,

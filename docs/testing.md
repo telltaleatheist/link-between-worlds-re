@@ -217,7 +217,8 @@ the harness stopped counting every instruction ("Hooks and limits"), so those ro
   `tests/native/`), the test's module, the repo sources it lists, the versions of Python, Unicorn and the compiler, and
   the SHA-1 of the `code.bin` it runs against, with what those sources reach and the C++ standard (below, "What a
   fingerprint covers"). A test that passed on its fingerprint is skipped. Change one test's sources and only it reruns;
-  change the harness and all do.
+  change the harness and all do. The tests on our two shared programs count in another way (below, "Tests that count by
+  our program's answers").
 - **A test module never reads the player's dump while it is imported.** The ledger lists the tests (`run_tests.py
   --list`) with `ALBW_DUMP` taken out of the runner's environment, so a module that reads the dump at import fails
   every listing, with the dump or without it, and the listing and fingerprints are the same on every machine. A test
@@ -344,6 +345,61 @@ as passed: nothing they listed had changed. A fingerprint now covers:
   test; the others pass with the same gap. Fix it in every test that shares the build, not only the one that failed.
 
 `test_ledger.py selftest` checks each of these, with a break for each (ALBW-231).
+
+### Tests that count by our program's answers
+
+The start-up tests and the leaf tests each ask one program of ours (`startup_cli`, `leaf_cli`) that is built from nearly
+all of `src/game`. By the rule above, any change to a game source marked all of them "not run", some four hours of
+tests, though most changes alter nothing they compare. They now count by the two sides they compare
+(`tools/test_answers.py`):
+
+- **The original's side**: the Python that can run for the test, without its comments and docstrings. Of the start-up
+  tests' helpers (`tests/objects/startup_run.py` and the modules with an `OPS` table) only the parts its operations can
+  reach count: the branches of an `op()` for the operations its inputs give, and the functions, constants and members
+  those name, and so on from there. So a new operation, with functions of its own, sends no other test back. What a
+  helper does when it is imported or when its object is made counts for every start-up test. **A helper that puts hooks
+  on the emulator does it in its first operation, not in its constructor**: in the constructor it changes every test's
+  run, and they are all due. Everything else a test lists or imports counts by its contents, as before.
+- **Our side**: what our program answers to the test's own inputs, as one hash of its exit code, its output, its errors
+  and any file it leaves. `status` and `run` record the inputs by calling the test with the runner replaced by a
+  recorder, build the program if it changed, and ask it.
+
+With both as they were when the test passed, it cannot come out otherwise, so it is passed. What follows from it:
+
+- **`status` says why a test is due**: its answer changed; the original's side changed; no recorded inputs (with the
+  reason); an unsteady answer; a stop was added to `NOT_PORTED`; no pass yet that counts by answers; our program gave
+  no answers (it did not build).
+- **Both sides hold for one machine and one copy of the game.** The compiler and its version, the C++ standard, the
+  flags, the processor, the `ALBW_` and `LEAF_` variables that are set, `code.bin` and the dump's SHA-1 are part of
+  what is kept. A variable that only says where something is does not count (`PLACES`); a new one counts until it is
+  listed there.
+- **`NOT_PORTED`**: taking an address out reruns the tests whose answers stop at it. Putting one in reruns every
+  start-up test, since the original may now stop where it ran on.
+- **An unsteady answer is a fault in our program**, memory nobody set for example. An answer that changed is asked for
+  four times more; when those differ, the test is due and `UNSTEADY <test>` is printed at the end, also when the test
+  then passes. The same line comes when a test's own run gets another answer than the one asked for before it. Don't
+  rerun it away: find the fault.
+- **A test that cannot be recorded counts by its files**, as every other test does: one that looks at what the runner
+  returned or at its checks so far (its next input could depend on our answer), or that starts a program or library of
+  ours by itself, or puts a function of its own in the runner (another `build_cli`, say), or reads back a file it had
+  one write that way. That is found when it is recorded; `TODAYS_RULE` names the ones known beforehand, which only
+  saves the time to find out.
+- **Numbers from a generator that tests share** (a test module's own, or `random`'s) start anew for each recorded test,
+  so its inputs are the same whichever tests run before it in its process. A test whose inputs depend on earlier ones
+  in another way (a table one test module adds to and another reads) belongs in `TODAYS_RULE`.
+- **Each real run checks its own fingerprint.** A recorded test fails when it asks our program something else than was
+  recorded, or when it runs a helper's function or operation that its fingerprint leaves out (called by a name put
+  together as it runs, say). So a pass is only ever recorded under a fingerprint that saw all it did.
+- **What it costs.** After a change to the game's code, `status` builds the two programs and asks every input anew:
+  about 4 minutes for the builds and 5 to 10 for the questions, two at once (`ALBW_ANSWER_JOBS`). A test with no pass
+  on the same original's side is not asked, since it is due whatever the answer.
+- **The answers are kept in `<ledger>.answers/`**, beside the ledger and never in git: one file for each program, the
+  last 60 used, about 0.6 MB each. Deleting the folder costs only the asking.
+- `carry-answers --at <checkout> --reason "..."` gives the passes a checkout has by its files to the same tests by
+  their answers there, for the change from the one rule to the other. A test that drew shared numbers after others gets
+  none: it runs once. Only the lead runs it; `--dry-run` counts.
+
+`test_ledger.py selftest` checks these on a small project of its own (`tools/test_answers_selftest.py`).
 
 ## Input tests
 
