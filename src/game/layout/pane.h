@@ -136,6 +136,8 @@ public:
     void appendChild(Pane* child);
     // 0x003FFE34: the same, put first.
     void prependChild(Pane* child);
+    // 0x003FF8D0: `child` put just before the child `before`, this its parent, its flag 0x10 set.
+    void insertChild(Pane* before, Pane* child);
     // 0x003FF904: `child` taken out of the children, with no parent then.
     void removeChild(Pane* child);
 

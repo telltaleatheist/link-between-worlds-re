@@ -743,6 +743,10 @@ struct Object0070FB60 {
     player::WallWay* m28 = nullptr;          // +0x28: his +0x5AC
     uint32_t* m2C = nullptr;                 // +0x2C: his +0x620
 
+    // 0x00537C00: what is in bottle `n` (items 0x12 to 0x16), 0xE when he does not have it or `n` is past them. FIX (A):
+    // with no object or no Player it is read through null.
+    static uint32_t bottleContents(const Object0070FB60* link, uint32_t n);
+
     // 0x001DD0C0 (falling into 0x001DD0C8), when the area's lights change: the numbers his models take for their material
     // states, `set0` for his own and those he holds at +0x630, `set3` for +0x604's, whose meshes' +0x89 is told `own`;
     // then slot +0x68 of the actor +0x620 names, when it is of the class 0x006F6314.

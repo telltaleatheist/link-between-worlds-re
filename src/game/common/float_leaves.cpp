@@ -214,4 +214,39 @@ void blend_bytes(uint8_t* dst, const uint8_t* p1, const uint8_t* p2, float t) { 
     }
 }
 
+// 0x00688C34
+bool step_toward(float& value, float target, float step) {
+    const float v = value;
+    if (!(v < target)) {
+        if (!(v > target))
+            return true;
+        const float next = v - step;
+        if (!(next <= target) && !(next > v)) {
+            value = next;
+            return false;
+        }
+        value = target;
+        return true;
+    }
+    const float next = v + step;
+    if (target <= next || v > next) {
+        value = target;
+        return true;
+    }
+    value = next;
+    return false;
+}
+
+// 0x0068C794
+bool approach(float& value, float target, float rate, float minStep, float maxStep) {
+    float step = (target - value) * rate;
+    if (!(step > 0.0f))
+        step = -step;
+    if (step < minStep)
+        step = minStep;
+    else if (step > maxStep)
+        step = maxStep;
+    return step_toward(value, target, step);
+}
+
 }  // namespace albw

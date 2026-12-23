@@ -48,6 +48,8 @@ public:
     void remove(const UiNode4B9A10* node);
     // 0x00522828: whether the screen was touched this frame, by the wrapper of the menu on top: that one must be `node`, when given.
     bool touched(const UiNode4B9A10* node) const;
+    // 0x00522958: whether the screen is held, by the wrapper of the menu on top; false with no menu.
+    bool held() const;
 
     sead::SingletonDisposer<Object70B850> singletonDisposer;   // +0x00
     float m10[2];                                              // +0x10: where the panel was last touched, from its center, up positive

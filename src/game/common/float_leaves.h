@@ -83,6 +83,11 @@ float hermite_segment(float x, float x0, float y0, float t0, float x1, float y1,
 // 0x0051D3EC: each of the four bytes of dst is the Hermite blend (hermite_segment) from the byte of p1 to the byte of p2 at t, cut to an integer and then to a byte.
 void blend_bytes(uint8_t* dst, const uint8_t* p1, const uint8_t* p2, float t);
 
+// 0x00688C34: `value` moved `step` toward `target`; true once it is there (also when the two do not compare).
+bool step_toward(float& value, float target, float step);
+// 0x0068C794: the same by `rate` of what is left, at least `minStep` and at most `maxStep`.
+bool approach(float& value, float target, float rate, float minStep, float maxStep);
+
 }  // namespace albw
 
 #endif

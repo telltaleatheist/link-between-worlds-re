@@ -346,4 +346,10 @@ int32_t Object0070FB60::itemLevel(const Object0070FB60* object, int32_t item) {
     return there(there(object, 0x0055696C).m10, 0x0055697C).part40C.m28[item];
 }
 
+// 0x00537C00
+uint32_t Object0070FB60::bottleContents(const Object0070FB60* object, uint32_t n) {
+    const player::PlayerItems& items = there(there(object, 0x00537C00).m10, 0x00537C24).part40C;
+    return n <= 4 && items.m28[n + 0x12] != 0 ? items.mDC[n] : 0xE;
+}
+
 }  // namespace albw

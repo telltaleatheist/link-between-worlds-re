@@ -6962,6 +6962,44 @@ address	status	ported_where	reaching_tests	story	note
 004349EC	full	src/game/actor/profile_file.cpp albw::findTargetList	actor_profile,actor_profile_player	ALBW-454	decompiled by hand from the machine code; against the original in Unicorn after main: made-up files with every name and value of every type, and every file of the player's
 00434AB8	full	src/game/actor/profile_file.cpp albw::findElement	actor_profile,actor_profile_player	ALBW-454	decompiled by hand from the machine code; against the original in Unicorn after main: made-up files with every name and value of every type, and every file of the player's
 00434C3C	full	src/game/actor/profile_file.cpp albw::targetListName	actor_profile,actor_profile_player	ALBW-454	decompiled by hand from the machine code; against the original in Unicorn after main: made-up files with every name and value of every type, and every file of the player's
+00421D88	full	src/game/common/ui_item_cell.cpp ItemCell::shown	item_cell_states	ALBW-450	by hand from the machine code; against the original in Unicorn after main
+004220F0	full	src/game/common/ui_item_cell.cpp ItemCell::startShown	item_cell_states	ALBW-450	by hand from the machine code; against the original in Unicorn after main
+0042210C	full	src/game/common/ui_item_cell.cpp ItemCell::startIn	item_cell_states	ALBW-450	by hand from the machine code; against the original in Unicorn after main
+00422144	full	src/game/common/ui_item_cell.cpp ItemCell::enterOn	item_cell_states	ALBW-450	by hand from the machine code; against the original in Unicorn after main
+00422178	full	src/game/common/ui_item_cell.cpp ItemCell::startOut	item_cell_states	ALBW-450	by hand from the machine code; against the original in Unicorn after main
+004221A4	full	src/game/common/ui_item_cell.cpp ItemCell::enterOff	item_cell_states	ALBW-450	by hand from the machine code; against the original in Unicorn after main
+004221C8	full	src/game/common/ui_item_cell.cpp ItemCell::enterHide	item_cell_states	ALBW-450	by hand from the machine code; against the original in Unicorn after main
+004221F0	full	src/game/common/ui_item_cell.cpp ItemCell::executeOn	item_cell_states	ALBW-450	by hand from the machine code; against the original in Unicorn after main
+00422218	full	src/game/common/ui_item_cell.cpp ItemCell::executeOff	item_cell_states	ALBW-450	by hand from the machine code; against the original in Unicorn after main
+00422244	full	src/game/common/ui_item_cell.cpp ItemCell::executeIdle	item_cell_states	ALBW-450	by hand from the machine code; against the original in Unicorn after main
+00422274	full	src/game/common/ui_item_cell.cpp ItemCell::executePush	item_cell_states	ALBW-450	by hand from the machine code; against the original in Unicorn after main
+00422298	full	src/game/common/ui_item_cell.cpp ItemCell::ItemCell	item_cell_states	ALBW-450	by hand from the machine code; against the original in Unicorn after main
+0031BE60	full	src/game/common/ui_item_cell.cpp ItemCell::enterIdle	item_cell_states	ALBW-450	by hand from the machine code; against the original in Unicorn after main; runs on into 0x0031BEC0, ItemIcon::setOn, which it calls
+00421E00	full	src/game/common/ui_item_cell.cpp ItemCell::swap	item_cell_swap	ALBW-450	by hand from the machine code; against the original in Unicorn after main
+004228BC	full	src/game/common/ui_item_cell.cpp ItemDragPicture::shown	item_drag_states	ALBW-450	by hand from the machine code; against the original in Unicorn after main
+00422934	full	src/game/common/ui_item_cell.cpp ItemDragPicture::startIn	item_drag_states	ALBW-450	by hand from the machine code; against the original in Unicorn after main
+00422954	full	src/game/common/ui_item_cell.cpp ItemDragPicture::enterDrag	item_drag_states	ALBW-450	by hand from the machine code; against the original in Unicorn after main
+00422978	full	src/game/common/ui_item_cell.cpp ItemDragPicture::enterDrop	item_drag_states	ALBW-450	by hand from the machine code; against the original in Unicorn after main
+0042299C	full	src/game/common/ui_item_cell.cpp ItemDragPicture::enterIdle	item_drag_states	ALBW-450	by hand from the machine code; against the original in Unicorn after main
+004229B8	full	src/game/common/ui_item_cell.cpp ItemDragPicture::enterPick	item_drag_states	ALBW-450	by hand from the machine code; against the original in Unicorn after main
+00422A48	full	src/game/common/ui_item_cell.cpp ItemDragPicture::executeDrag	item_drag_states	ALBW-450	by hand from the machine code; against the original in Unicorn after main
+00422AB4	full	src/game/common/ui_item_cell.cpp ItemDragPicture::executeDrop	item_drag_states	ALBW-450	by hand from the machine code; against the original in Unicorn after main
+00422B8C	full	src/game/common/ui_item_cell.cpp ItemDragPicture::executePick	item_drag_states	ALBW-450	by hand from the machine code; against the original in Unicorn after main
+00422CC4	full	src/game/common/ui_item_cell.cpp ItemDragPicture::ItemDragPicture	item_drag_states	ALBW-450	by hand from the machine code; against the original in Unicorn after main
+002324FC	full	src/game/common/ui_item_cell.cpp ItemDragPicture::hide	item_drag_states	ALBW-450	by hand from the machine code; against the original in Unicorn after main; runs on into 0x0023251C, UiNode232540::hide, which it calls
+0031B220	full	src/game/common/ui_item_icon.cpp ItemIcon::setUp	item_icon_items	ALBW-450	by hand from the machine code; against the original in Unicorn after main
+0031B348	full	src/game/common/ui_item_icon.cpp ItemIcon::showPicture	item_icon_items	ALBW-450	by hand from the machine code; against the original in Unicorn after main
+0031B6A0	full	src/game/common/ui_item_icon.cpp ItemIcon::setItem	item_icon_items	ALBW-450	by hand from the machine code; against the original in Unicorn after main
+0031BC9C	full	src/game/common/ui_item_icon.cpp ItemIcon::numberOf	item_icon_items	ALBW-450	by hand from the machine code; against the original in Unicorn after main
+0031BEC0	full	src/game/common/ui_item_icon.cpp ItemIcon::setOn	item_icon_items	ALBW-450	by hand from the machine code; against the original in Unicorn after main
+0031BFA0	full	src/game/common/ui_item_icon.cpp ItemIcon::ItemIcon	item_icon_items	ALBW-450	by hand from the machine code; against the original in Unicorn after main
+0031C00C	full	src/game/common/ui_item_icon.cpp ItemIcon::~ItemIcon	item_icon_items	ALBW-450	by hand from the machine code; against the original in Unicorn after main
+0012DEC8	full	src/game/common/ui_item_icon.cpp ItemIcon::~ItemIcon	item_icon_items	ALBW-450	by hand from the machine code; against the original in Unicorn after main; a layout taken off the list to be placed, folded into the destructor
+00537C00	full	src/game/player/link_models.cpp Object0070FB60::bottleContents	item_icon_items	ALBW-450	by hand from the machine code; against the original in Unicorn after main; runs on into 0x00537C14, which is part of it
+003FF8D0	full	src/game/layout/pane.cpp Pane::insertChild	item_cell_swap	ALBW-450	by hand from the machine code; against the original in Unicorn after main
+00522958	full	src/game/common/ui_input.cpp Object70B850::held	item_drag_states	ALBW-450	by hand from the machine code; against the original in Unicorn after main
+0068C794	full	src/game/common/float_leaves.cpp approach	item_drag_states	ALBW-450	by hand from the machine code; against the original in Unicorn after main
+00688C34	full	src/game/common/float_leaves.cpp step_toward	item_drag_states	ALBW-450	by hand from the machine code; against the original in Unicorn after main
 00151148	full	src/game/player/link_shown.cpp albw::ActorShadow::setShown	link_shown	ALBW-460	decompiled by hand from the machine code; against the original in Unicorn on a Link made whole from the player's files
 00151150	full	src/game/player/link_shown.cpp albw::ActorShadow::giveSize	link_shown	ALBW-460	decompiled by hand from the machine code; against the original in Unicorn on a Link made whole from the player's files
 001512B4	full	src/game/player/link_shown.cpp albw::ActorShadow::moveTo	link_shown	ALBW-460	decompiled by hand from the machine code; against the original in Unicorn on a Link made whole from the player's files

@@ -270,6 +270,44 @@ Bit 0 of +0x176, with the bell owned (item 0xF), decides whether the bell's butt
 **It reads** each item's level (Player +0x434 + 4 times the item's number, `0x0055696C`). **It writes** the two items to Link when the page closes, not before: `0x004797BC` calls `0x003616D4`, which sets his slots at +0x694 (12 bytes each: 1 is Y, 2 is X).
 It also sets story flag 0x6D the first time, and hands the wheel its list of items (`0x0047B5E4`). (The writing was read; the page's own X and Y were seen to change.)
 
+#### The item's picture
+
+Ported (`src/game/common/ui_item_icon.h`). A cell and the dragged picture each hold one: the layout part `Cm_ItemIcon` with its OnOff animation, and an Item animation that is never played, only held at a frame.
+
+- `0x0031B6A0` takes the item's number and Link's level of it. The item picks which of 32 rows of pictures (`0x0031BC9C`) and the level which picture of the row, so an item can look different at each level.
+  At level 0 the picture is hidden. Which level a rented item and a bought one have is not checked: nothing here asks whether an item is rented.
+- The five bottles (items 0x12 to 0x16) go by what is in them (`0x00537C00`): 14 things, each with its picture.
+- `0x0031BEC0` puts it in its "on" look or out of it: the chosen cell's, and the dragged picture as it comes in.
+- **No texts.** Nothing here shows one.
+
+#### A cell and the dragged picture
+
+Ported (`src/game/common/ui_item_cell.h`). **Neither reads Link.** The page writes them: a cell's item (+0xE0), whether Link lacks it (+0xE1, asked of `0x00427688`) and whether the pointer is on it (+0xE3); the picture's item (+0xB4) and
+the place it flies back to (+0xAC, +0xB0: the cell's own). The page calls `0x0031B6A0` on the picture inside each.
+
+| a cell's state | what it does | next |
+|---|---|---|
+| Idle | the lit or unlit look, by +0xE3 | a touch: Push |
+| Push | nothing to see | no longer touched: Idle |
+| Off | the animation Out | over: Hide |
+| Hide | the animation Empty | none by itself |
+| On | the animation In, not for the chosen one | over: Idle |
+
+| the picture's state | what it does | next |
+|---|---|---|
+| Idle | hidden | none by itself |
+| Pick | shown at the cell, TouchOnOff played; while the screen is held it goes a quarter of the way to the finger each step, at least 1 and at most 32 | the animation over: Drag |
+| Drag | the animation Drag; under the finger | none by itself |
+| Drop | the animation Drag; flies back to its cell, 0.4 of the way each step, at least 1 and at most 32 | there: End |
+| End | nothing | none by itself |
+
+`0x00421E00` makes two cells change places: their positions and their places in the drawing order.
+
+**Without a touch** (decision: our menus are paged with a controller). A cell is chosen as the d-pad does it: the page sets +0xE3 and asks for the state (`changeState`); Push only says a finger is on it, and nothing needs it. An item goes
+to X or Y by the pad's X and Y, with no dragged picture to steer (the page's steps Choice, DropXY, SetItem, EndDrop). Picking up and dragging are the finger's alone: a page of ours that wants the picture to fly from a cell to a
+button by pad asks the picture for Drop with a target of its own, as `changeState(Drop)` after writing +0xAC and +0xB0 and placing its root; Pick and Drag follow `GameInput`'s finger and stay where they are without one.
+Putting cells in another order is the drag's only other use, and a page of ours can call `0x00421E00` (`ItemCell::swap`) for two cells itself.
+
 X takes an item once item 0x27 is owned and Y once 0xC is (`0x00477EF0`, read). If the other button already has the item, the two swap (`0x00477584`, read).
 
 **The slide bar** at the page's left (`0x00425388`; Invalid, Open, Idle, Push, Move, Reset, Demo) sets how many rows of the page the wheel turns through. **The wheel** (`0x0046081C`; Hold, Up, Down, Decide) comes up on the top screen when X or Y
@@ -379,7 +417,7 @@ In the order that gives a player something soonest. "Ran" is how much of it ran 
 | G6 | The touch screen's base page, made | 4,940 | 1 | 4,940 | `0x0043E278` on the player's file; the object compared | G5 |
 | G7 | The base page: Map, Items, Gear and Warp opened and closed | 4,632 | 43 | 4,056 | the machine through every step, the pages answered; then Select, Items, B in the start-up driver | G6 |
 | G8 | The base page: which map it makes, the first-time lessons, and what others ask of it | 7,592 | 46 | 4,724 | `0x0043C870` for each kind of place; the questions one by one | G7 |
-| G9 | Items: a cell, and the picture that is dragged | 5,052 | 23 | 4,220 | a cell and the picture through their states | G5 |
+| G9 | **Ported.** Items: a cell, and the picture that is dragged | 5,052 | 23 | 4,220 | a cell and the picture through their states | G5 |
 | G10 | Items: the X and Y buttons | 6,384 | 29 | 4,412 | the 15 states, by touch and by button | G5 |
 | G11 | Items: the page, made | 5,336 | 3 | 5,304 | `0x0047C084` on the player's file; the object compared | G9, G10 |
 | G12 | Items: the pointer moves, X or Y takes the item | 7,300 | 27 | 6,540 | the machine from Choice to EndDrop with X and Y; Link's slots compared | G11 |

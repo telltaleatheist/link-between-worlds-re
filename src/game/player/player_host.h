@@ -8,6 +8,7 @@
 
 #include "game/actor/actor_profile.h"
 #include "game/common/angle_leaves.h"
+#include "game/common/float_leaves.h"
 #include "game/common/game_tables.h"
 #include "game/common/not_ported.h"
 #include "game/common/way_in_event.h"
@@ -172,7 +173,9 @@ public:
     void setLookAt(LinkModel*, bool, const float*, float, float) override { notJoined(0x0028C920); }
     int32_t refindActor(FoundActor*) override { notPorted(0x00556068); }
     void actorPlace20(FoundActor*, float*) override { notJoined(0x00706E20); }
-    void chaseByRate(float*, float, float, float, float) override { notPorted(0x0068C794); }
+    void chaseByRate(float* value, float target, float rate, float minStep, float maxStep) override {
+        approach(*value, target, rate, minStep, maxStep);   // 0x0068C794
+    }
     void playSwordPutIn(SoundObject711F50*) override { notPorted(0x004EBA34); }
     void footstepSounds(StateAction*, int32_t, float) override { notPorted(0x002D57FC); }
     void call1E6778(PlayerRail*, Player*, uint8_t, int8_t, int32_t, float) override { notPorted(0x001E6778); }

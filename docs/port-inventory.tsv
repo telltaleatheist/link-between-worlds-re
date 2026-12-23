@@ -2177,7 +2177,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0012D9A8	452	unmatched		game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38	src/game/common/object_0070b800.cpp Object70B800::drawBottom	startup_other_draws				
 0012DB6C	392	unmatched		game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38	src/game/common/object_0070b800.cpp Object70B800::drawNode	startup_top_draw				
 0012DCF4	468	unmatched		game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38	src/game/common/object_0070b800.cpp Object70B800::drawTop	startup_top_draw				
-0012DEC8	212	unmatched		game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38						
+0012DEC8	212	unmatched		game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38	src/game/common/ui_item_icon.cpp ItemIcon::~ItemIcon	item_icon_items				
 0012DF9C	112	honest	src/work7/ds1/func_0012DF9C.cpp	game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38	src/game/common/object_0070b800.cpp albw::Object70B800::createInstance	startup_game_ui		layout		
 0012E00C	60	honest	src/work8/lead/matched_1020/0012E00C.cpp	game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38	src/game/common/object_0070b800.cpp Object70B800::drawHomeSign	startup_other_draws		layout		
 0012E048	1024	unmatched		game-ui	sandwich-wide: 21 unlabelled between 0012CE90 and 0012EA38	src/game/common/object_0070b800.cpp Object70B800::recordScene	startup_scene_ui				
@@ -6031,7 +6031,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00232468	16	honest	src/work5/templater/gen/func_00232468.cpp	game-ui	vtable: 466 labelled in its table(s) agree	src/game/common/layout_holder.cpp UiNode232540::startShown	startup_layout_nodes		free		
 00232478	20	honest	src/work5/templater/gen/func_00232478.cpp	game-ui	vtable: 155 labelled in its table(s) agree	src/game/common/layout_holder.cpp UiNode232540::startIn	startup_layout_nodes		free		
 0023248C	112	honest	src/work8/lead/matched_1020/0023248C.c	game-ui	vtable: 237 labelled in its table(s) agree	src/game/common/layout_holder.cpp UiNode232540::draw	startup_message_window		layout		
-002324FC	32	honest	src/work7/gpt16/func_002324FC.cpp	game-ui	vtable: 12 labelled in its table(s) agree				free		0023251C
+002324FC	32	honest	src/work7/gpt16/func_002324FC.cpp	game-ui	vtable: 12 labelled in its table(s) agree	src/game/common/ui_item_cell.cpp ItemDragPicture::hide	item_drag_states		free		0023251C
 0023251C	36	honest	src/work7/gpt16/func_0023251C.cpp	game-ui	vtable: 160 labelled in its table(s) agree	src/game/common/layout_holder.cpp UiNode232540::hide	startup_layout_nodes		layout		
 00232540	44	honest	src/work7/gpt24/func_00232540.cpp	unknown	no evidence	src/game/common/object_0070b800.cpp albw::UiNode232540::UiNode232540	startup_game_ui		layout		
 0023256C	140	unmatched		unknown	no evidence	src/game/layout/drawer_batch.cpp albw::PartsBatch::placeOther	play_screen_draw				
@@ -9712,21 +9712,21 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0031A968	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_8		free		
 0031A96C	2168	unmatched		unknown	no evidence						
 0031B1E4	60	honest	src/work8/opus_tp3b/func_0031B1E4.cpp	unknown	no evidence				layout		
-0031B220	296	unmatched		game-ui	callers: all 7 callers are game-ui						
-0031B348	72	honest	src/work8/game_re2/float/barrier/pass/dehacked/0031B348.cpp	unknown	no evidence				layout		
+0031B220	296	unmatched		game-ui	callers: all 7 callers are game-ui	src/game/common/ui_item_icon.cpp ItemIcon::setUp	item_icon_items				
+0031B348	72	honest	src/work8/game_re2/float/barrier/pass/dehacked/0031B348.cpp	unknown	no evidence	src/game/common/ui_item_icon.cpp ItemIcon::showPicture	item_icon_items		layout		
 0031B390	168	unmatched		unknown	no evidence						0031B438
 0031B438	312	unmatched		unknown	no evidence						
 0031B570	304	unmatched		unknown	no evidence						
-0031B6A0	304	honest	src/work8/lead/matched_1020/0031B6A0_replace_drafter_1211.cpp	unknown	no evidence				layout		
+0031B6A0	304	honest	src/work8/lead/matched_1020/0031B6A0_replace_drafter_1211.cpp	unknown	no evidence	src/game/common/ui_item_icon.cpp ItemIcon::setItem	item_icon_items		layout		
 0031B7D0	504	honest	src/work8/lead/matched_1020/0031B7D0_replace_arity2.c	unknown	no evidence				layout		
 0031B9C8	360	honest	src/work8/lead/matched_1020/0031B9C8_replace_pragma1126.c	game-ui	callers: all 5 callers are game-ui				free		
 0031BB30	364	honest	src/work8/lead/matched_1020/0031BB30_replace_pragma1126.c	game-ui	callers: all 2 callers are game-ui				free		
-0031BC9C	452	honest	src/work8/lead/matched_1020/0031BC9C_replace_pragma1126.c	unknown	no evidence				free		
-0031BE60	96	honest	src/work8/lead/matched_1020/0031BE60.cpp	unknown	no evidence				layout		0031BEC0
-0031BEC0	80	honest	src/work8/lead/matched_1020/0031BEC0.cpp	unknown	no evidence				layout		
+0031BC9C	452	honest	src/work8/lead/matched_1020/0031BC9C_replace_pragma1126.c	unknown	no evidence	src/game/common/ui_item_icon.cpp ItemIcon::numberOf	item_icon_items		free		
+0031BE60	96	honest	src/work8/lead/matched_1020/0031BE60.cpp	unknown	no evidence	src/game/common/ui_item_cell.cpp ItemCell::enterIdle	item_cell_states		layout		0031BEC0
+0031BEC0	80	honest	src/work8/lead/matched_1020/0031BEC0.cpp	unknown	no evidence	src/game/common/ui_item_icon.cpp ItemIcon::setOn	item_icon_items		layout		
 0031BF10	144	honest	src/work8/lead/matched_1020/0031BF10_replace_tools4h_1127.cpp	game-ui	callers: all 2 callers are game-ui				layout		
-0031BFA0	108	honest	src/work8/lead/matched_1020/0031BFA0_replace_tools4h_1127.cpp	game-ui	callers: all 5 callers are game-ui				layout		
-0031C00C	88	honest	src/work8/lead/matched_1020/0031C00C.cpp	unknown	no evidence				layout		
+0031BFA0	108	honest	src/work8/lead/matched_1020/0031BFA0_replace_tools4h_1127.cpp	game-ui	callers: all 5 callers are game-ui	src/game/common/ui_item_icon.cpp ItemIcon::ItemIcon	item_icon_items		layout		
+0031C00C	88	honest	src/work8/lead/matched_1020/0031C00C.cpp	unknown	no evidence	src/game/common/ui_item_icon.cpp ItemIcon::~ItemIcon	item_icon_items		layout		
 0031C064	84	honest	src/work8/lead/matched_1020/0031C064_replace_pragma1126.c	game-ui	callers: all 4 callers are game-ui	src/game/common/energy_gauge.cpp albw::EnergyGauge::show	play_screen_gauge		layout		
 0031C0B8	88	honest	src/work8/lead/matched_1020/0031C0B8_replace_searcher.cpp	unknown	no evidence	src/game/common/energy_gauge.cpp albw::EnergyGauge::executeMinus	play_screen_gauge		layout		
 0031C110	484	unmatched		game-ui	vtable: 12 labelled in its table(s) agree	src/game/common/energy_gauge.cpp albw::EnergyGauge::shown	play_screen_gauge				
@@ -13528,7 +13528,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003FF700	32	honest	src/work7/ds5/func_003FF5B8.cpp	unknown	no evidence	src/work7/ds5/func_003FF5B8.cpp (upstream source, built natively)	upstream_unknown_11		free		
 003FF720	376	unmatched		engine	callers: all 2 callers are engine	src/game/layout/animation.cpp curveValue	startup_layout_curves				
 003FF898	56	honest	src/work8/lead/matched_1020/003FF898.cpp	unknown	no evidence	src/game/layout/pane.cpp Pane::appendChild	startup_layout_build		layout		
-003FF8D0	52	honest	src/work7/gpt19/func_003FF8D0.cpp	unknown	no evidence				layout		
+003FF8D0	52	honest	src/work7/gpt19/func_003FF8D0.cpp	unknown	no evidence	src/game/layout/pane.cpp Pane::insertChild	item_cell_swap		layout		
 003FF904	32	honest	src/work7/gpt19/func_003FF904.cpp	game-ui	callers: all 16 callers are game-ui	src/game/layout/pane.cpp Pane::removeChild	startup_message_window		free		
 003FF924	64	unmatched		unknown	no evidence	src/game/layout/pane.cpp Pane::setUserInfo	startup_text_search				
 003FF964	1232	unmatched		unknown	no evidence	src/game/layout/drawer.cpp Pane::calculateMtx	startup_layout_draw				
@@ -14340,34 +14340,34 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00421CC8	76	honest	src/work8/lead/matched_1020/00421CC8_replace_tools4m_1127.cpp	game-ui	sandwich: 11 unlabelled between 004217C0 and 00421D88				layout		
 00421D14	16	honest	src/work7/gpt19/func_00421D14.cpp	game-ui	sandwich: 11 unlabelled between 004217C0 and 00421D88				layout		
 00421D24	100	unmatched		game-ui	sandwich: 11 unlabelled between 004217C0 and 00421D88						
-00421D88	120	honest	src/work7/ds5/func_pmf_3c.cpp	game-ui	vtable: 11 labelled in its table(s) agree				layout		
-00421E00	752	unmatched		game-ui	sandwich: 1 unlabelled between 00421D88 and 004220F0						
-004220F0	28	honest	src/work7/ds5/func_004220F0_nw.cpp	game-ui	vtable: 10 labelled in its table(s) agree				free		
-0042210C	56	honest	src/work7/gpt19/func_0042210C.cpp	game-ui	vtable: 9 labelled in its table(s) agree				free		
-00422144	52	honest	src/work7/gpt27/func_00422144.cpp	game-ui	sandwich: 1 unlabelled between 0042210C and 00422178				layout		
-00422178	44	honest	src/work7/gpt27/func_00422178.cpp	game-ui	vtable: 12 labelled in its table(s) agree				layout		
-004221A4	36	honest	src/work7/gpt27/func_004221A4.cpp	game-ui	sandwich: 8 unlabelled between 00422178 and 00422298				layout		
-004221C8	36	honest	src/work7/gpt27/func_004221C8.cpp	game-ui	sandwich: 8 unlabelled between 00422178 and 00422298				layout		
+00421D88	120	honest	src/work7/ds5/func_pmf_3c.cpp	game-ui	vtable: 11 labelled in its table(s) agree	src/game/common/ui_item_cell.cpp ItemCell::shown	item_cell_states		layout		
+00421E00	752	unmatched		game-ui	sandwich: 1 unlabelled between 00421D88 and 004220F0	src/game/common/ui_item_cell.cpp ItemCell::swap	item_cell_swap				
+004220F0	28	honest	src/work7/ds5/func_004220F0_nw.cpp	game-ui	vtable: 10 labelled in its table(s) agree	src/game/common/ui_item_cell.cpp ItemCell::startShown	item_cell_states		free		
+0042210C	56	honest	src/work7/gpt19/func_0042210C.cpp	game-ui	vtable: 9 labelled in its table(s) agree	src/game/common/ui_item_cell.cpp ItemCell::startIn	item_cell_states		free		
+00422144	52	honest	src/work7/gpt27/func_00422144.cpp	game-ui	sandwich: 1 unlabelled between 0042210C and 00422178	src/game/common/ui_item_cell.cpp ItemCell::enterOn	item_cell_states		layout		
+00422178	44	honest	src/work7/gpt27/func_00422178.cpp	game-ui	vtable: 12 labelled in its table(s) agree	src/game/common/ui_item_cell.cpp ItemCell::startOut	item_cell_states		layout		
+004221A4	36	honest	src/work7/gpt27/func_004221A4.cpp	game-ui	sandwich: 8 unlabelled between 00422178 and 00422298	src/game/common/ui_item_cell.cpp ItemCell::enterOff	item_cell_states		layout		
+004221C8	36	honest	src/work7/gpt27/func_004221C8.cpp	game-ui	sandwich: 8 unlabelled between 00422178 and 00422298	src/game/common/ui_item_cell.cpp ItemCell::enterHide	item_cell_states		layout		
 004221EC	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich: 8 unlabelled between 00422178 and 00422298	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_1		free		
-004221F0	40	honest	src/work7/gpt27/func_004221F0_nw.cpp	game-ui	sandwich: 8 unlabelled between 00422178 and 00422298				layout		
-00422218	40	honest	src/work7/gpt27/func_00422218_nw.cpp	game-ui	sandwich: 8 unlabelled between 00422178 and 00422298				layout		
+004221F0	40	honest	src/work7/gpt27/func_004221F0_nw.cpp	game-ui	sandwich: 8 unlabelled between 00422178 and 00422298	src/game/common/ui_item_cell.cpp ItemCell::executeOn	item_cell_states		layout		
+00422218	40	honest	src/work7/gpt27/func_00422218_nw.cpp	game-ui	sandwich: 8 unlabelled between 00422178 and 00422298	src/game/common/ui_item_cell.cpp ItemCell::executeOff	item_cell_states		layout		
 00422240	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich: 8 unlabelled between 00422178 and 00422298	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_1		free		
-00422244	48	honest	src/work7/gpt19/func_00422244_nw.cpp	game-ui	sandwich: 8 unlabelled between 00422178 and 00422298				layout		
-00422274	36	honest	src/work7/gpt27/func_00422274_nw.cpp	game-ui	sandwich: 8 unlabelled between 00422178 and 00422298				layout		
-00422298	1572	unmatched		game-ui	string: L_Item_00 (1)						
-004228BC	120	honest	src/work7/ds4/f_3B5F78.cpp	game-ui	vtable: 11 labelled in its table(s) agree				layout		
-00422934	28	honest	src/work7/ds5/func_00422934.cpp	game-ui	vtable: 10 labelled in its table(s) agree				free		
+00422244	48	honest	src/work7/gpt19/func_00422244_nw.cpp	game-ui	sandwich: 8 unlabelled between 00422178 and 00422298	src/game/common/ui_item_cell.cpp ItemCell::executeIdle	item_cell_states		layout		
+00422274	36	honest	src/work7/gpt27/func_00422274_nw.cpp	game-ui	sandwich: 8 unlabelled between 00422178 and 00422298	src/game/common/ui_item_cell.cpp ItemCell::executePush	item_cell_states		layout		
+00422298	1572	unmatched		game-ui	string: L_Item_00 (1)	src/game/common/ui_item_cell.cpp ItemCell::ItemCell	item_cell_states				
+004228BC	120	honest	src/work7/ds4/f_3B5F78.cpp	game-ui	vtable: 11 labelled in its table(s) agree	src/game/common/ui_item_cell.cpp ItemDragPicture::shown	item_drag_states		layout		
+00422934	28	honest	src/work7/ds5/func_00422934.cpp	game-ui	vtable: 10 labelled in its table(s) agree	src/game/common/ui_item_cell.cpp ItemDragPicture::startIn	item_drag_states		free		
 00422950	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich: 11 unlabelled between 00422934 and 00423158	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_1		free		
-00422954	36	honest	src/work7/gpt27/func_00422954.cpp	game-ui	sandwich: 11 unlabelled between 00422934 and 00423158				layout		
-00422978	36	honest	src/work7/gpt27/func_00422978.cpp	game-ui	sandwich: 11 unlabelled between 00422934 and 00423158				layout		
-0042299C	28	honest	src/work7/ds5/func_0042299C_nw.cpp	game-ui	sandwich: 11 unlabelled between 00422934 and 00423158				layout		
-004229B8	140	unmatched		game-ui	sandwich: 11 unlabelled between 00422934 and 00423158						
+00422954	36	honest	src/work7/gpt27/func_00422954.cpp	game-ui	sandwich: 11 unlabelled between 00422934 and 00423158	src/game/common/ui_item_cell.cpp ItemDragPicture::enterDrag	item_drag_states		layout		
+00422978	36	honest	src/work7/gpt27/func_00422978.cpp	game-ui	sandwich: 11 unlabelled between 00422934 and 00423158	src/game/common/ui_item_cell.cpp ItemDragPicture::enterDrop	item_drag_states		layout		
+0042299C	28	honest	src/work7/ds5/func_0042299C_nw.cpp	game-ui	sandwich: 11 unlabelled between 00422934 and 00423158	src/game/common/ui_item_cell.cpp ItemDragPicture::enterIdle	item_drag_states		layout		
+004229B8	140	unmatched		game-ui	sandwich: 11 unlabelled between 00422934 and 00423158	src/game/common/ui_item_cell.cpp ItemDragPicture::enterPick	item_drag_states				
 00422A44	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich: 11 unlabelled between 00422934 and 00423158	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_1		free		
-00422A48	108	unmatched		game-ui	sandwich: 11 unlabelled between 00422934 and 00423158						
-00422AB4	212	unmatched		game-ui	sandwich: 11 unlabelled between 00422934 and 00423158						
+00422A48	108	unmatched		game-ui	sandwich: 11 unlabelled between 00422934 and 00423158	src/game/common/ui_item_cell.cpp ItemDragPicture::executeDrag	item_drag_states				
+00422AB4	212	unmatched		game-ui	sandwich: 11 unlabelled between 00422934 and 00423158	src/game/common/ui_item_cell.cpp ItemDragPicture::executeDrop	item_drag_states				
 00422B88	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich: 11 unlabelled between 00422934 and 00423158	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_1		free		
-00422B8C	312	unmatched		game-ui	sandwich: 11 unlabelled between 00422934 and 00423158						
-00422CC4	1172	unmatched		game-ui	sandwich: 11 unlabelled between 00422934 and 00423158						
+00422B8C	312	unmatched		game-ui	sandwich: 11 unlabelled between 00422934 and 00423158	src/game/common/ui_item_cell.cpp ItemDragPicture::executePick	item_drag_states				
+00422CC4	1172	unmatched		game-ui	sandwich: 11 unlabelled between 00422934 and 00423158	src/game/common/ui_item_cell.cpp ItemDragPicture::ItemDragPicture	item_drag_states				
 00423158	616	no_source		game-ui	string: L_Item_00 (1)						
 004233C0	192	honest	src/work8/lead/matched_1020/004233C0.cpp	game-ui	sandwich: 1 unlabelled between 00423158 and 00423480				layout		
 00423480	120	honest	src/work7/ds5/func_pmf_3c.cpp	game-ui	vtable: 12 labelled in its table(s) agree				layout		
@@ -18817,7 +18817,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00522828	124	honest	src/work8/lead/matched_1020/00522828.cpp	unknown	no evidence	src/game/common/ui_input.cpp albw::Object70B850::touched	startup_question_window,startup_question		layout		
 005228A4	56	honest	src/work7/ds6/func_005228A4.cpp	unknown	no evidence	src/game/common/object_0070b850.cpp Object70B850::isTop	file_way_parts		layout		
 005228DC	124	honest	src/work8/lead/matched_1020/005228DC.cpp	unknown	no evidence				layout		
-00522958	84	honest	src/work8/lead/matched_1020/00522958.cpp	game-ui	callers: all 11 callers are game-ui				layout		
+00522958	84	honest	src/work8/lead/matched_1020/00522958.cpp	game-ui	callers: all 11 callers are game-ui	src/game/common/ui_input.cpp Object70B850::held	item_drag_states		layout		
 005229AC	60	honest	src/work7/ds6/func_005229AC.cpp	unknown	no evidence	src/game/common/layout_holder.cpp LayoutHolder::findPane	startup_layout_faders		layout		
 005229E8	64	honest	src/work8/lead/matched_1020/005229E8_replace_pragma1126.c	enemies	callers: all 3 callers are enemies				casts		
 00522A28	320	unmatched		unknown	no evidence						
@@ -19245,7 +19245,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00537B48	56	honest	src/work7/ds6/func_00537B48.cpp	unknown	no evidence	src/work7/ds6/func_00537B48.cpp (upstream source, built natively)	upstream_unknown_15		free		
 00537B80	16	honest	src/work5/templater/gen/func_00255484.cpp	unknown	no evidence				layout		00537B90
 00537B90	112	honest	src/work8/lead/matched_1020/00537B90_replace_pragma1126.c	unknown	no evidence				casts		
-00537C00	20	honest	src/work7/gpt20/func_00537C00.cpp	unknown	no evidence				layout		00537C14
+00537C00	20	honest	src/work7/gpt20/func_00537C00.cpp	unknown	no evidence	src/game/player/link_models.cpp Object0070FB60::bottleContents	item_icon_items		layout		00537C14
 00537C14	40	honest	src/work7/gpt28/func_00537C14.cpp	unknown	no evidence	src/work7/gpt28/func_00537C14.cpp (upstream source, built natively)	upstream_unknown_15		free		
 00537C3C	20	honest	src/work5/templater/gen/func_00537C3C.cpp	unknown	no evidence	src/game/player/link_shown.cpp albw::player::Player::ready	link_shown		layout		
 00537C50	16	honest	src/work5/templater/gen/func_00255484.cpp	unknown	no evidence				layout		00537C60
@@ -25776,7 +25776,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00688BA4	48	honest	src/work7/gpt22/func_00688BA4.cpp	unknown	no evidence	src/game/common/object_0070b800.h albw::PtrArrayBuffer	startup_game_ui		layout		
 00688BD4	48	honest	src/work7/gpt22/func_00688BD4.cpp	unknown	no evidence	src/game/graphics/shader_holder.h FixedPtrArray4	startup_world_singletons		layout		
 00688C04	48	honest	src/work7/gpt22/func_00688C04.cpp	unknown	no evidence				layout		
-00688C34	108	honest	src/work7/gpt22/probe_00688C34_add_late.cpp	unknown	no evidence				free		
+00688C34	108	honest	src/work7/gpt22/probe_00688C34_add_late.cpp	unknown	no evidence	src/game/common/float_leaves.cpp step_toward	item_drag_states		free		
 00688CA0	252	unmatched		unknown	no evidence						
 00688D9C	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_19		free		
 00688DA0	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_19		free		
@@ -25955,7 +25955,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0068C570	28	honest	src/work8/opus_tiny/f68C570.cpp	unknown	no evidence				layout		
 0068C58C	260	honest	src/work7/ds8/func_0068C58C.cpp	unknown	no evidence				free		
 0068C690	260	honest	src/work7/ds8/func_0068C690.cpp	unknown	no evidence	src/game/common/way_math.cpp albw::way_angle	lead_parts,lead_step		free		
-0068C794	76	honest	src/work7/gpt30/func_0068C794_nw.cpp	unknown	no evidence				free		
+0068C794	76	honest	src/work7/gpt30/func_0068C794_nw.cpp	unknown	no evidence	src/game/common/float_leaves.cpp approach	item_drag_states		free		
 0068C7E0	68	honest	src/work7/gpt22/probe_0068C7E0_mutate2.cpp	unknown	no evidence	src/game/common/float_leaves.cpp hermite_segment	hand_hermite_segment_68c7e0		free		
 0068C824	184	honest	src/work8/lead/matched_1020/0068C824_replace_gnu_p1_001E6B34.cpp	unknown	no evidence				layout		
 0068C8DC	184	honest	src/work8/lead/matched_1020/0068C8DC_replace_gnu_p1_001E6B34.cpp	unknown	no evidence				layout		

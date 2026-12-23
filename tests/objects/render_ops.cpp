@@ -58,6 +58,7 @@
 #include "first_ops.h"
 #include "window_ops.h"
 #include "play_screen_ops.h"
+#include "item_cell_ops.h"
 #include "h_ops.h"
 #include "render_image.h"
 #include "tasks_image.h"
@@ -507,7 +508,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
                                        "rqfill", "rqp", "rqview", "rqinst", "rqrow", "rqlog", "rqlut", "rqlist", "rqset", "rqent", "rqef", "rqpts", "rqmap", "rqenv", "rqgone", "rqc", "rqstep", "rqgive", "rqhold", "rqh", "rqent1", "rqlg", "rqig", "rqmove", "rqmix", "rqarea",
                                        "rynew", "rymake", "ryanim", "ryp", "ryf74", "ryuse", "rytext", "ryread", "ryactors", "ryactor", "rypair", "rylink", "ryhis", "ryslot", "ryeye", "ryroom", "ryfil", "rygone", "ryfull", "rycall", "ryshow", "ryplay", "ryseen", "rqrows", "rqone", "rqends", "rqlo", "rqseen",
                                        "rtop", "rfont", "rpause", "r850", "r898", "rpage", "rshow", "rff", "rgui", "rlhold", "rtypes",
-                                       "rbuf", "rmsg", "rpset", "rtset", "rproj", "rcol", "rflow", "rtxt", "rtree", "rput", "ranim", "rtb",
+                                       "rbuf", "rmsg", "rpset", "rtset", "rproj", "rcol", "rflow", "rtxt", "rtree", "rput", "ranim", "rtb", "ritem",
                                        "fk", "fs", "fo", "ff", "f60", "fc", "fr", "fb", "fst", "fdrop", "fhand", "fslot", "fempty", "fcl", "fpool", "fset", "ftake", "fsbusy", "fsnone", "fslist", "fsgo", "fg", "fsslot", "ficon", "fscap", "fnull", "frun", "fcall", "ftrees",
                                        "rzinit", "rzframe", "rzput", "rzslot", "rzexec", "rzto", "rzstate", "rznext", "rzask", "rzfrom", "rzsame", "rzone", "rzkind", "rzself", "rzeff", "rzfind", "rzown", "rzroot", "rzstreet", "rztext", "rzbox", "rzrel", "rzwin", "rzplace", "rzwex", "rzwto", "rzcap",
                                        "rzwslot", "rzwstep", "rzwhold", "rzwchild", "rzwtext", "rzwdraw", "rzwbase", "rzwinput", "rzwpart", "rzattach", "rzbye", "rzleft", "rzdrop", "rzcross", "rzboxgone", "rzother", "rzwgone", "rtitle",
@@ -545,6 +546,8 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
     if (title_ops::op(op, words, x, gHeap, tm, answer, blocks))
         return true;
     if (touch_button_ops::op(op, words, gHeap, answer))
+        return true;
+    if (item_cell_ops::op(op, words, gHeap, answer))
         return true;
     if (window_ops::op(op, words, gHeap, tm, answer))
         return true;

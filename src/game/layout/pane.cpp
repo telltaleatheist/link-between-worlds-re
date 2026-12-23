@@ -212,6 +212,15 @@ void Pane::prependChild(Pane* child) {
     child->flags = uint8_t((child->flags & ~0x10) | 0x10);
 }
 
+// 0x003FF8D0. FIX (A): before a pane that is in no list, the original writes through null.
+void Pane::insertChild(Pane* before, Pane* child) {
+    if (!before->link.next)
+        albw::originalFaults(0x00112370, "a pane put before one that has no parent");
+    before->link.insertAfter(&child->link, childCount);   // 0x00112364
+    child->parent = this;
+    child->flags = uint8_t((child->flags & ~0x10) | 0x10);
+}
+
 // 0x003FF904
 void Pane::removeChild(Pane* child) {
     ListLink::erase(&child->link, childCount);   // 0x00111EF0
