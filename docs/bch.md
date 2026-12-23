@@ -445,7 +445,7 @@ hand the core over under one host mutex, so nothing is read on one while it is w
 
 - The first time (bit 23), an instance with an actor and no number for its states yet (+0x15C below 0) asks for one: the
   actor's slot +0x2C (`0x00588C58`), which gives a number of the lights of the actor's room, or the lights' own with no
-  actor. Then its pose is set (`0x004CEAF0`, not ported: ours stops there).
+  actor. Then its pose is set (`0x004CEAF0`, docs/poses.md).
 - Each mesh is brought up to date (`0x001710CC`): +0x9C says whether its bit shows it and its slot's byte leaves it in; its
   key takes the number of its material's state when that changed. Then each mesh the pass 0 draws, or that has +0x9D
   set, goes in the render singleton's array at +0x1870 (`0x0012F880`, 0x200 at most; more are dropped).

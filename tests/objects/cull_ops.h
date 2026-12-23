@@ -21,6 +21,7 @@
 #include "game/graphics/model_instance.h"
 #include "game/graphics/render_singleton.h"
 #include "h_ops.h"
+#include "pose_ops.h"
 #include "quiet_actor.h"
 
 namespace objtest {
@@ -435,7 +436,7 @@ bool op(const std::string& kind, const std::vector<std::string>& text, X x, Mode
     }
     if (kind == "vpick" || kind == "vdraw" || kind == "vfade" || kind == "vstep" || kind == "vseen" || kind == "vput" ||
         kind == "vmesh")
-        answer = got + ";" + state(*inst);
+        answer = got + ";" + state(*inst) + (kind == "vdraw" ? ";" + pose_ops::placed(*inst) : std::string());
     else if (!got.empty())
         answer = got;
     return true;

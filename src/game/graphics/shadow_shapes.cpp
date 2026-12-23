@@ -7,7 +7,6 @@
 #include "game/engine/mtx_math.h"
 #include "game/graphics/asset_singleton.h"
 #include "game/graphics/bch_model.h"
-#include "game/graphics/calc_parts.h"
 #include "game/graphics/model_instance.h"
 #include "game/graphics/render_mgr.h"
 #include "game/graphics/render_singleton.h"
@@ -193,7 +192,7 @@ void ShadowShapes::step(ShadowShapes* self) {
                 originalFaults(0x001329BC, "no render singleton: its first camera set read through null");
             plane->flags |= 0x40000000;
             mtx34_multiply(plane->matrix80, render->stereoSets[0]->inverseView, kPlaneInView);   // 0x001157FC
-            gCalcParts.placeInstance(plane);                                                     // 0x004CEAF0
+            plane->placeJoints();                                                                // 0x004CEAF0
         }
         for (int i = 0; i < 2; ++i) {
             ShadowDraw* const draw = self->draws[2 * kind + i];

@@ -500,7 +500,7 @@ inline void writeModelInstance(BlockImage& image, const albw::display::ModelInst
     w.u8(0x169, inst.m169);
     w.u8(0x16A, inst.layer);
     w.u8(0x16B, inst.skinned);
-    w.u32(0x16C, inst.m16C);
+    w.u32(0x16C, inst.m16C ? ~0u : 0);   // nothing gives it one as it is made
     w.u32(0x170, inst.m170);
     w.u32(0x174, inst.m174);
 

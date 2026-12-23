@@ -5,7 +5,7 @@ answered on both sides; calc_draw_ops.h is our side. Every value is a hexadecima
                      returns (the start of the calc's own statics, 0x005A5A6C, run first)
   'rcall c'          the calc, c its second argument (whether the screen is covered): the calls noted; the singleton's
                      fields and both pools, the free slots' order; the culling singleton;
-                     each instance with its slot (cull_ops.h's lines); the lights' singleton with its
+                     each instance with its slot (cull_ops.h's lines) and where it is placed (pose_ops.h's); the lights' singleton with its
                      first view, rows and lights; the environments and the camera holder; the filter and its instance
   'rcnum'            the number of the color set in use (0x00522E00)
   'rchand'           the culling singleton's volume handed over (0x00233828), answered as 'rcall' is
@@ -52,7 +52,7 @@ CALC, SET_SHOWN, COLOR_NUMBER, HAND_OVER = 0x001312BC, 0x004CF478, 0x00522E00, 0
 AT = arm_original.HEAP + 0x1F8000
 SOURCES, PARTS, LISTS = AT, AT + 0x400, AT + 0xC00
 ANSWERS = (0x0010B3E4, 0x00109494)     # mov r0, #0 or #1, then bx lr
-STAND_INS = {0x003879FC: 'E', 0x004CEAF0: 'P', 0x00504804: 'e', 0x00564B90: 'w', 0x00169A80: 'a', 0x00168E9C: 'b'}
+STAND_INS = {0x003879FC: 'E', 0x00504804: 'e', 0x00564B90: 'w', 0x00169A80: 'a', 0x00168E9C: 'b'}
 
 
 class DrawOps:
@@ -72,8 +72,6 @@ class DrawOps:
         h = lambda *v: ','.join('%x' % x for x in v)
         if k == 'E':
             line = h((r[0] - startup_light_calc.OBJECTS) // 0x200)
-        elif k == 'P':
-            line = h(r[0]) + ',' + w(r[0] + 0x74, 3) + ',' + w(r[0] + 0x80, 12) + ',' + h(o.u32(r[0] + 0x164))
         elif k == 'e':
             line = h((r[0] - o.u32(HOLDER) - 0x68) // 0x94, o.u8(r[0] + 0x8A))
         elif k == 'w':
@@ -149,7 +147,7 @@ class DrawOps:
                 if u(m + 0x13C) < 0x80000000:
                     out += '/' + o.resload.cull.holder(m, u(m + 0x13C))
         for m in instances:
-            out += '/' + o.resload.cull.state(m)
+            out += '/' + o.resload.cull.state(m) + '/' + o.resload.pose.placed(m)
         g = u(LIGHT)
         if g:
             out += '/' + h(*[b(g + i) for i in (0xFA6, 0xFA9, 0xFAA, 0xFAB)], u(g + 0xF78)) + ',' + w(g + 0xF88, 1)

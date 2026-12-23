@@ -2,7 +2,7 @@
 the views that follow an instance, and the menus' input; calc_input_ops.h is our side. The ops run after the whole start, on
 the objects it makes, with menus, buttons, views and effects of the test's own. Every value is hexadecimal, a float its bits.
 
-  'rkion'             from now on 0x004CEAF0, 0x003F8250, 0x003524B0 and 0x00352034 are answered on both sides and noted
+  'rkion'             from now on 0x003F8250, 0x003524B0 and 0x00352034 are answered on both sides and noted
   'rkinode f m w g'   the only open menu: its flags (+0x18), +0x68, its wrapper, and a cursor when g is 1; no inputs
   'rkiin b s l f st nx p o w h m...'   an input more: its two masks, level, flags, its node's state and the next (p 2: no node), a
                      pane (p 1) with its origin byte, size and the first two rows of its matrix
@@ -44,7 +44,7 @@ HOLDER, POOLS, SHADOWS, VIEWS, RENDER, ASSETS, BUSY, HOLD = (0x0070A518, 0x0070A
 WINDOW, CULLING = 0x00714248, 0x0070B928   # the system's message window's holder, the culling holder
 AT = arm_original.HEAP + 0x1FA000
 NODE, CURSOR, INPUTS, NODES, PANES, OTHER, VIEW, LINKS = AT, AT + 0x100, AT + 0x200, AT + 0x600, AT + 0x1000, AT + 0x2000, AT + 0x2400, AT + 0x3000
-PLACE, DRAW, LINK_STEP, LINK_PLACE = 0x004CEAF0, 0x003F8250, 0x003524B0, 0x00352034
+DRAW, LINK_STEP, LINK_PLACE = 0x003F8250, 0x003524B0, 0x00352034
 
 
 def hx(*v):
@@ -61,9 +61,7 @@ class InputOps:
         o, w = self.render.orig, self.render._words
         r = [uc.reg_read(getattr(A, 'UC_ARM_REG_R%d' % i)) for i in range(4)]
         answer = 0
-        if pc == PLACE:
-            self.log.append('P' + hx(r[0] != o.u32(o.u32(SHADOWS) + 0x138), o.u32(r[0] + 0x164)) + ',' + w(r[0] + 0x80, 12))
-        elif pc == DRAW:
+        if pc == DRAW:
             block = o.u32(o.u32(HOLDER) + 0x94 + 4 * o.u32(o.u32(HOLDER) + 0x9C))
             number = (r[2] - o.u32(self._system() + 0x14)) // 0x288
             self.log.append('D' + hx((r[1] - block) // 4, number, r[3]))
@@ -101,6 +99,9 @@ class InputOps:
         while node != head:
             out += ',' + hx(draws.index(node - 4) if node - 4 in draws else 9)
             node = u(node + 4)
+        for at in (0x138, 0x13C):   # the two planes
+            plane = u(u(SHADOWS) + at)
+            out += '/' + o.resload.pose.placed(plane)
         return out
 
     def _views(self, count):
@@ -140,7 +141,7 @@ class InputOps:
         half = lambda v: v & 0xFFFF
         if kind == 'rkion':
             from unicorn import UC_HOOK_CODE
-            for a in (PLACE, DRAW, LINK_STEP, LINK_PLACE):
+            for a in (DRAW, LINK_STEP, LINK_PLACE):
                 o.until.add(a)
                 o.uc.hook_add(UC_HOOK_CODE, self._stand_in, None, a, a)
         elif kind == 'rkinode':

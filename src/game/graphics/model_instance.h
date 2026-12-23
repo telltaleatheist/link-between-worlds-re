@@ -32,6 +32,7 @@ class BchResource;
 struct BchCulling;
 struct MeshDrawing;
 class MeshDraw;
+class H3dJointCall;
 class ModelInstance;
 union PoolSlot;
 struct UniformRecord;
@@ -199,9 +200,14 @@ public:
     // before are kept at +0x169, 0 when it missed one. With bit 29 of +0x164 its actor's room fades it first (0x004ECF14).
     // Whether it is shown at all.
     int32_t choosePasses(uint32_t frame);
+    // 0x004CEAF0, whenever it moved or its pose changed: +0xB0 made from its matrix (+0x80) and scale when bit 30 of +0x164
+    // asks, +0x104 from that, turned with the camera's lean by +0x134 and +0x138 when +0x134 is above 0, and each joint of
+    // its skeleton placed from there (h3dPlaceJoints; docs/poses.md), its first one always unless bit 24 says not to. Bit
+    // 27 is set after.
+    void placeJoints();
     // 0x004D033C, for an instance some pass draws: its states' number asked for when it has none (bit 23), its meshes
     // brought up to date (MeshDraw::update) and those the pass 0 draws put in the render singleton's list, and its colors
-    // moved a step and written in its states. `update` 0 leaves its pose as it is (0x004CEAF0, not ported). The camera's
+    // moved a step and written in its states. `update` 0 leaves its pose as it is (placeJoints). The camera's
     // `view` and its `inverse` are for the parts that face the camera (0x003FA428, not ported).
     void prepareDraw(const float view[12], const float inverse[12], int32_t update);
     // 0x004CFA28: with a slot in the render holder, each of its meshes' node boxes made from the model's, moved by
@@ -276,7 +282,8 @@ public:
     uint8_t m169 = 0xFF;                 // +0x169: the frame before's
     uint8_t layer = 0xC4;                // +0x16A
     uint8_t skinned = 0;                 // +0x16B: bit 1 of the model's record's first byte
-    uint32_t m16C = 0, m170 = 0, m174 = 0;   // +0x16C
+    H3dJointCall* m16C = nullptr;        // +0x16C: what changes joints of its own as they are placed, or nothing
+    uint32_t m170 = 0, m174 = 0;         // +0x170
 };
 
 // The instance of type 0 (0x190 bytes, vtable 0x006DBB44; 0x002C4098): two lists of meshes more.

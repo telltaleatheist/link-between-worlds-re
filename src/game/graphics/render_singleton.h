@@ -201,6 +201,10 @@ public:
     // 0x0012FDD0: +0x2B68 to +0x2BA7 for a camera that looks down: a turn about the line across its picture, 0 up to 55
     // degrees down, 30 from 85 on and evenly between.
     void leanTo(const LookAtCamera& camera);
+    // How much of that lean something takes that faces `facing`: `share` of it, that times `upright` when it faces up the
+    // picture, and between the two by how far it does (0x0051E8AC; 1.0 with no lean); and the turn that gives (0x0051E5F8).
+    float leanShare(const float facing[3], float share, float upright) const;
+    void leanTurn(float out[9], const float facing[3], float share, float upright) const;
 
     // `item`'s first slot put at the end of the first list when it is linked in none, leaving any list it still names; or
     // taken out of the list it names. With `lock`, under the lock at +0x2BAC. The singleton may be null, as below.

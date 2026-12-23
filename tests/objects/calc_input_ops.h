@@ -28,6 +28,7 @@
 #include "game/layout/pane.h"
 #include "game/sdk/h3d_model.h"
 #include "h_ops.h"
+#include "pose_ops.h"
 
 namespace objtest {
 namespace input_ops {
@@ -109,9 +110,6 @@ inline std::string wrappers() {
 inline ModelInstance& plane(int k) { return *(k ? ShadowShapes::sInstance->plane2 : ShadowShapes::sInstance->plane); }
 
 inline void standIn() {
-    gCalcParts.placeInstance = [](ModelInstance* m) {
-        gLog += ";P" + hx(m != &plane(0)) + "," + hx(m->flags) + "," + floats(m->matrix80, 12);
-    };
     EffectHolder::sDraw = [](EffectSystem* system, uint32_t* at, Slot288* set, int32_t hidden) {
         const EffectHolder& h = *EffectHolder::sInstance;
         const uint32_t number = uint32_t(set - system->slots288);
@@ -140,6 +138,8 @@ inline std::string drawn() {
                 at = k;
         out += "," + hx(at);
     }
+    for (int k = 0; k < 2; ++k)
+        out += "/" + pose_ops::placed(plane(k));
     return out;
 }
 

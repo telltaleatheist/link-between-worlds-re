@@ -110,7 +110,7 @@ void PostEffectFilter::calc() {
     const float place[3] = {instance->matrix80[3], instance->matrix80[7], instance->matrix80[11]};
     float moved[3];
     vec3_sub(moved, place, m28);               // 0x00115C70
-    gCalcParts.placeInstance(instance);   // 0x004CEAF0
+    instance->placeJoints();              // 0x004CEAF0
     std::memcpy(m28, place, sizeof m28);
     if (scroll) {
         const float* const rate = gFilterScroll.rates[secondRates()];

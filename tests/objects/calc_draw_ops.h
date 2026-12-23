@@ -24,6 +24,7 @@
 #include "h_ops.h"
 #include "light_calc_ops.h"
 #include "platform/ctr/le_bytes.h"
+#include "pose_ops.h"
 #include "sound_image.h"
 
 namespace objtest {
@@ -63,9 +64,6 @@ inline void log(const std::string& line) { gLog += ";" + line; }
 inline void standIn() {
     CalcParts& p = gCalcParts;
     light_ops::gStandIn = true;
-    p.placeInstance = [](ModelInstance* m) {
-        log("P" + hx(at(m)) + "," + floats(m->scale, 3) + "," + floats(m->matrix80, 12) + "," + hx(m->flags));
-    };
     p.stepEntry = [](Entry50450C* e) {
         uint32_t i = 0;
         while (e != Holder50450C::sInstance->entries.slot(int(i)))
@@ -220,7 +218,7 @@ inline std::string line() {
     // the instances themselves, with the slot each has
     for (uint32_t k = 0; k < 5; ++k)
         if (const ModelInstance* m = instanceNamed(k))
-            out += "/" + cull_ops::state(*m);
+            out += "/" + cull_ops::state(*m) + "/" + pose_ops::placed(*m);
     // the lights
     if (albw::Object70BB18::sInstance) {
         const LightSingleton& l = lights();

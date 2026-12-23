@@ -14,6 +14,7 @@
 #include "bch_image.h"
 #include "block_image.h"
 #include "cull_ops.h"
+#include "pose_ops.h"
 #include "instance_image.h"
 #include "prim_image.h"
 #include "game/app/resource_root.h"
@@ -630,13 +631,18 @@ bool resloadOp(const std::string& text, std::string& answer, std::string& blocks
                                            "vlights", "vlset", "vskel", "vskelf", "vnone", "vdrawn", "vback", "vcull", "vpast", "vpick",
                                            "vdraw", "vfade", "vstep", "vseen", "vput", "vmesh", "vact", "vlit", "vroomn", "vroomc",
                                            "vhand", "vtimes", "vwork", "vslots", "vsee", "vhold", "vfree"};
+    static const char* const kPoseOps[] = {"jflag", "jscale", "jown", "jat", "jall", "jparent", "jkind", "jcount", "ji", "jskin", "jcall",   // pose_ops.h
+                                           "jlean", "jnone", "jshare", "jturn", "jplace", "jpose"};
     bool known = false;
     for (const char* k : kOps)
         known = known || op == k;
     bool cull = false;
     for (const char* k : kCullOps)
         cull = cull || op == k;
-    if (!known && !cull)
+    bool pose = false;
+    for (const char* k : kPoseOps)
+        pose = pose || op == k;
+    if (!known && !cull && !pose)
         return false;
     std::vector<std::string> words;
     for (std::string w; in >> w;)
@@ -647,6 +653,8 @@ bool resloadOp(const std::string& text, std::string& answer, std::string& blocks
     answer = "-";
     if (cull)
         return cull_ops::op(op, words, x, gInstance, answer);
+    if (pose)
+        return pose_ops::op(op, words, x, gInstance, answer);
     static std::string texts[3];   // the path, the archive name and a looked-for name
     if (op == "rq") {
         for (size_t j = 1; j < words.size(); ++j)

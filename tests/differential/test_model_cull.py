@@ -323,9 +323,8 @@ LIGHT_CASES = [
     ['vpair 0 0', flags(SLOT | ASK | POSED | MADE), 'vdraw 0'],
     ['vactors 0', 'vpair 2 400001', flags(SLOT | ASK | POSED | MADE), 'vdraw 0'],
     ['vpair 2 400001', 'vi 15c 0', flags(SLOT | ASK | POSED | MADE), 'vdraw 0'])] + [
-    (WATER + [T1, 'vactors 1'] + LIGHTS + ['vb 168 1', 'vpair 2 400001', 'vdraw 0'], 'notported@4ceaf0'),
-    (WATER + [T1, 'vb 168 0', 'vdraw 1', 'vb 168 1', 'venv 0 1 0', 'venv 1 1 0', flags(SLOT | MADE), 'vdraw 1'],
-     'notported@4ceaf0'),
+    (WATER + [T1, 'vactors 1'] + LIGHTS + ['vb 168 1', 'vpair 2 400001', 'vdraw 0'], None),
+    (WATER + [T1, 'vb 168 0', 'vdraw 1', 'vb 168 1', 'venv 0 1 0', 'venv 1 1 0', flags(SLOT | MADE), 'vdraw 1'], None),
 ]
 
 COLORS = ['venv 0 4 ff000000 ff102030 80ffffff 0', 'venv 1 3 ff808080 ff0000ff 40a0b0c0']

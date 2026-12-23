@@ -17,7 +17,6 @@
 #include "game/engine/mtx_math.h"
 #include "game/graphics/asset_singleton.h"
 #include "game/graphics/bch_model.h"
-#include "game/graphics/calc_parts.h"
 #include "game/graphics/holder_2330f8.h"
 #include "game/graphics/render_singleton.h"
 #include "platform/ctr/le_bytes.h"
@@ -289,7 +288,7 @@ void ModelInstance::prepareDraw(const float[12], const float[12], int32_t update
             setStateNumber(number & 0xFFFF, 0, 0);   // 0x004CE804
         }
         if (!(flags & 0x8000000))
-            gCalcParts.placeInstance(this);   // 0x004CEAF0
+            placeJoints();   // 0x004CEAF0
     }
     const int32_t appears = !m169;   // no pass drew it the frame before
     for (int32_t i = 0; i < meshes.ptrNum; ++i) {
@@ -331,7 +330,7 @@ void ModelInstance::prepareDraw(const float[12], const float[12], int32_t update
         flags = first ? flags & ~0x40000u : flags | 0x40000u;
     }
     if (!(flags & 0x8000000) && update)
-        gCalcParts.placeInstance(this);
+        placeJoints();
     flags &= ~0x8000000u;
     if (flags & 0x10000000) {
         if (!skeleton)

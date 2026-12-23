@@ -17348,7 +17348,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004CE9C4	84	honest	src/work7/ds6/func_004CE9C4.cpp	unknown	no evidence				layout		004CEA18
 004CEA18	168	unmatched		unknown	no evidence						
 004CEAC0	48	honest	src/work7/gpt20/func_004CEAC0.cpp	unknown	no evidence				layout		004CEAF0
-004CEAF0	1116	unmatched		unknown	no evidence						
+004CEAF0	1116	unmatched		unknown	no evidence	src/game/graphics/model_pose.cpp albw::display::ModelInstance::placeJoints	startup_model_pose,startup_model_cull,startup_calc_draw,startup_calc_input				
 004CEF4C	460	unmatched		unknown	no evidence	src/game/graphics/model_cull.cpp albw::ModelInstance::choosePasses	startup_model_cull,startup_calc_draw				
 004CF118	280	unmatched		unknown	no evidence	src/game/graphics/model_instance.cpp albw::display::ModelInstance::drawList4	startup_instance_down,startup_post_filter				
 004CF230	100	unmatched		unknown	no evidence	src/game/graphics/model_instance.cpp albw::display::ModelInstance::setLayer	startup_model_instance				
@@ -18711,12 +18711,12 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0051E5AC	12	honest	src/work5/templater/gen/func_0051E5AC.cpp	enemies	sandwich-wide: 32 unlabelled between 0051DA04 and 0051EC78				free		
 0051E5B8	32	honest	src/work7/gpt20/func_0051E5B8.cpp	enemies	sandwich-wide: 32 unlabelled between 0051DA04 and 0051EC78	src/game/graphics/render_cameras.h albw::display::CameraSet::usedCamera	startup_layout_wipe		layout		
 0051E5D8	32	honest	src/work7/gpt28/func_0051E5D8.cpp	enemies	sandwich-wide: 32 unlabelled between 0051DA04 and 0051EC78	src/game/graphics/render_cameras.h albw::display::CameraSet::usedProjection	startup_layout_wipe		layout		
-0051E5F8	180	unmatched		enemies	sandwich-wide: 32 unlabelled between 0051DA04 and 0051EC78						
+0051E5F8	180	unmatched		enemies	sandwich-wide: 32 unlabelled between 0051DA04 and 0051EC78	src/game/graphics/model_pose.cpp albw::display::RenderSingleton::leanTurn	startup_model_pose				
 0051E6AC	36	honest	src/work7/gpt20/func_0051E6AC.cpp	enemies	sandwich-wide: 32 unlabelled between 0051DA04 and 0051EC78	src/game/graphics/light_calc.cpp and camera_calc.cpp, folded into the callers (the first stereo set's camera in use)	startup_calc_draw		layout		
 0051E6D0	112	unmatched		unknown	no evidence						
 0051E740	268	unmatched		enemies	sandwich-wide: 32 unlabelled between 0051DA04 and 0051EC78	src/game/graphics/shadow.cpp boxInView	startup_shadow				
 0051E84C	96	unmatched		enemies	sandwich-wide: 32 unlabelled between 0051DA04 and 0051EC78						
-0051E8AC	108	unmatched		enemies	sandwich-wide: 32 unlabelled between 0051DA04 and 0051EC78						
+0051E8AC	108	unmatched		enemies	sandwich-wide: 32 unlabelled between 0051DA04 and 0051EC78	src/game/graphics/model_pose.cpp albw::display::RenderSingleton::leanShare	startup_model_pose				
 0051E918	20	honest	src/work5/templater/gen/func_0051E918.cpp	enemies	sandwich-wide: 32 unlabelled between 0051DA04 and 0051EC78	src/game/graphics/holder_50450c.cpp albw::display::Holder50450C::calc, folded into the caller (the first stereo set's inverse projection)	startup_calc_draw		layout		
 0051E92C	20	honest	src/work5/templater/gen/func_0051E92C.cpp	enemies	sandwich-wide: 32 unlabelled between 0051DA04 and 0051EC78	src/game/effect/effect_holder.cpp albw::effect::putWorldView, folded in	startup_effect_draw		layout		
 0051E940	36	honest	src/work7/gpt28/func_0051E940.cpp	enemies	sandwich-wide: 32 unlabelled between 0051DA04 and 0051EC78	src/game/graphics/filter_calc.cpp albw::display::markAnimated	startup_calc_draw		layout		
@@ -25377,12 +25377,12 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00676BAC	24	honest	src/work7/ds7/hid/ring24.cpp	unknown	no evidence				layout		
 00676BC4	24	honest	src/work7/ds7/hid/ring24.cpp	unknown	no evidence				layout		
 00676BDC	24	honest	src/work7/ds7/hid/ring24.cpp	unknown	no evidence				layout		
-00676BF4	804	unmatched		unknown	no evidence						
-00676F18	980	unmatched		unknown	no evidence						
-006772EC	1036	unmatched		unknown	no evidence						
-006776F8	1176	unmatched		unknown	no evidence						
-00677B90	1116	unmatched		unknown	no evidence						
-00677FEC	1292	unmatched		unknown	no evidence						
+00676BF4	804	unmatched		unknown	no evidence	src/game/sdk/h3d_pose.cpp albw::display::h3dPlaceJoints (kind 0)	startup_model_pose,startup_calc_draw				
+00676F18	980	unmatched		unknown	no evidence	src/game/sdk/h3d_pose.cpp albw::display::h3dPlaceJoints (kind 0, with a call)	startup_model_pose				
+006772EC	1036	unmatched		unknown	no evidence	src/game/sdk/h3d_pose.cpp albw::display::h3dPlaceJoints (kind 1)	startup_model_pose				
+006776F8	1176	unmatched		unknown	no evidence	src/game/sdk/h3d_pose.cpp albw::display::h3dPlaceJoints (kind 1, with a call)	startup_model_pose				
+00677B90	1116	unmatched		unknown	no evidence	src/game/sdk/h3d_pose.cpp albw::display::h3dPlaceJoints (kind 2)	startup_model_pose				
+00677FEC	1292	unmatched		unknown	no evidence	src/game/sdk/h3d_pose.cpp albw::display::h3dPlaceJoints (kind 2, with a call)	startup_model_pose				
 006784F8	380	unmatched		unknown	no evidence						
 00678674	148	unmatched		unknown	no evidence						
 00678708	16	honest	src/work7/ds7/hid/_bulk_0016a4f8.cpp	unknown	no evidence	src/work7/ds7/hid/_bulk_0016a4f8.cpp (upstream source, built natively)	upstream_unknown_18		free		

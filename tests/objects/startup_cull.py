@@ -40,7 +40,7 @@ What calls the original (compared: what it answers and everything it can write, 
                      first, or left as it is (1)
   'vwork'            0x00232F40, the Culling thread's work; 'vslots h l': 0x001B7E40 on half h, given the holder's lock (l 1) or
                      none; 'vsee': nothing called. Each: both halves' bytes and counts of calcs, the holder's two locks, every slot
-  'vpick frame'      0x004CEF4C; 'vdraw u' 0x004D033C, the camera's view and its inverse zeros
+  'vpick frame'      0x004CEF4C; 'vdraw u' 0x004D033C, the camera's view and its inverse zeros, and where it is placed (pose_ops.h)
   'vfade a f'        the instance's slot +0x18; 'vstep force' 0x0026EEE0 on its colors
   'vseen l i pass'   mesh i's slot +0x10; 'vmesh l i force' 0x001710CC; 'vput l i lock' 0x0012F880
   'vact i'           actor i's slot +0x2C; 'vlit k room' 0x00522E00, 0x00522C70 or 0x00522D28
@@ -217,6 +217,7 @@ class CullOps:
                     r = o.u32(e) + 12 * t
                     out += [(r + 8, 1), (o.u32(r), 8 * o.u32(r + 4))]
             return out
+        out += self.resload.pose.places(inst)
         for d in sum(self._meshes(inst), []):
             out += [(d + 0x78, 8), (d + 0x84, 1), (d + 0x87, 2), (d + 0x9C, 1)]
         for s in self._states(inst):
@@ -411,5 +412,5 @@ class CullOps:
                 self._call(PUT, [o.u32(SINGLETON), mesh, x[2]])
             elif kind == 'vmesh':
                 self._call(MESH, [mesh, x[2]])
-            return got + ';' + self.state(inst)
+            return got + ';' + self.state(inst) + (';' + self.resload.pose.placed(inst) if kind == 'vdraw' else '')
         return '-'

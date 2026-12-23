@@ -85,7 +85,7 @@ what the rest is.
 
 Local = scale on the columns of the rotation, with the translation in the last column; world = parent world * local; skin = world * inverse bind
 (3x4 affine). The game keeps scale apart from the rotation matrix (the bone record has the scale at +4 to +0xC and the matrix at +0x10): how a parent's
-scale compensation is applied is **not checked**.
+scale reaches its children is the skeleton's kind (docs/poses.md).
 
 **The rotation is the game's own.** Euler angles go through 0x003E1F40: radians times 0x4222F983 (40.743664, 256 / 2 pi) give table units, 256 to a
 turn. Each angle is made positive, reduced below 65536 by subtraction, split into a whole part (low 8 bits, the row) and a fraction. The table at
@@ -105,7 +105,7 @@ held at 0 and the frame count.
 ## Not decoded or not checked
 
 - What camera modes 1 and 2 do with their channels.
-- The skeletal player's own frame handling (the loop flag is checked for camera animations only), the blending of layers, and scale compensation.
+- The skeletal player's own frame handling (the loop flag is checked for camera animations only), and the blending of layers.
 - Primitive 6 (a texture pattern index) is read as one slot; how the game uses the value is not checked here.
 - Version 6 and 8 files (7): refused, as for models.
 
