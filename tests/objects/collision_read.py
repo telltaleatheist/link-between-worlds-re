@@ -31,6 +31,20 @@ What is put into the world: colliders, counted from 0 as they are made, their fl
   first i l, last i l, cell i l   0x004A9510, 0x004A7F00, 0x004A879C: put in the list l;  out i: 0x004A8304
   link r          Link is in the room r of the stage;  rooms: 0x004A872C on it;  near: 0x004A8610 alone
 
+Which faces of a file are near a place, asked of the shape of the collider i:
+
+  fissures v      the byte at 0x00709C38
+  ask way i how n..   one of the ways into its file's tree, once for each group of numbers: the question's mask, its radius and its place, and
+                  for 'point' (0x0042E990) no more; for 'whole' (0x004317D4) where the eight cubes are, counted from the first, and how far
+                  past it the cube is; for 'part' (0x0043081C) those and six bounds. how: 1 the faces are gathered, 2 for several places,
+                  4 what was there before is kept (else no face is touched or gathered before each), 8 there are enough before it begins, and
+                  the bits from 8 on: there are enough after so many faces
+  forget i        no face touched, looked at or gathered
+  gathered i n v [0]  n faces gathered before, from v up; with 0, the list of them never begun
+
+Each group answers with the faces told, those gathered, a sum over the room for them, the touched from both ends, the last face and the
+list looked at by where in the file they are, the mask, and whether there are enough. The visitor is code of the test's own.
+
 Each but 'link' answers with what it leads to: a shape's file and the bytes it reads, or every list with something in it, from both ends.
 
 'mgr' and 'drop' compare the loader, the memory for the walls, the shapes' triangles and the corners; 'read' and 'load' the file's object
@@ -61,6 +75,19 @@ MGR, LOADER, WALLS, SMALLEST, SHAPE_TABLE, FILLED, RESOURCES, ROOT = (0x00709D28
 SAFE_STRING = 0x006F5988
 FILE_SIZE, WALLS_SIZE = 0xEC, 0x14858
 BUDGET = 2_000_000_000
+QUESTION, FISSURES = 0x007307DC, 0x00709C38
+ASK = {'point': (0x0042E990, 5), 'whole': (0x004317D4, 7), 'part': (0x0043081C, 13)}
+TOLD, TOLD_ROOM = AT + 0x400000, 0x80000   # the faces a visitor is told of
+VISITOR, VISITOR_TABLE, VISITOR_CODE = AT + 0x240, AT + 0x250, AT + 0x260
+# r0: {its table, the next place in the list, how many are left, where to say that there are enough}; r1: the shape
+VISIT = struct.pack('<11I', 0xE5902004, 0xE5913070, 0xE4823004, 0xE5802004,   # the shape's +0x70 put in the list
+                    0xE5902008, 0xE2522001, 0xE5802008, 0x0590300C, 0x03A02001, 0x05C32000, 0xE12FFF1E)
+
+
+def some(v):
+    """Many numbers as how many there are and a sum over them."""
+    out = '.'.join('%x' % i for i in v)
+    return out if len(v) <= 40 else '%x#%x' % (len(v), zlib.crc32(out.encode()))
 
 
 class CollisionOps:
@@ -168,11 +195,87 @@ class CollisionOps:
                 out.append('%s:%x[%s|%s]' % (name, count, *ways))
         return ' '.join(out) or '-'
 
+    def _forget(self, shape, byte):
+        """No face touched, looked at or gathered."""
+        o = self.orig
+        head = shape + 0x78
+        node = o.u32(head + 4)
+        while node != head:
+            after = o.u32(node + 4)
+            o.o.write(node, bytes(8))
+            node = after
+        o.o.write(head, struct.pack('<3I', head, head, 0))
+        o.o.write(shape + 0x88, bytes([byte]) * 0x400)
+        o.put(shape + 0x488, shape + 0x88 if byte else 0)
+        o.o.write(shape + 0x70, bytes(8))
+
+    def _ask(self, shape, way, how, w):
+        o = self.orig
+        u, write, read = o.u32, o.o.write, o.o.read
+        at, each = ASK[way]
+        write(shape + 0x4A0, bytes([how >> 1 & 1]))
+        file, data = u(shape + 0x58), u(shape + 0x5C)
+        nodes = u(file + 0xCC) if file else 0
+        out = ''
+        for g in range(0, len(w), each):
+            v = [int(n, 16) for n in w[g:g + each]]
+            if not how & 4:
+                self._forget(shape, 0xEE)
+            write(QUESTION + 8, struct.pack('<4I', *v[2:5], v[1]))
+            o.put(QUESTION + 0x68, 0 if way == 'point' else v[0])
+            write(QUESTION + 0x6E, bytes([how & 1, how >> 3 & 1]))
+            write(VISITOR, struct.pack('<4I', VISITOR_TABLE, TOLD, how >> 8, QUESTION + 0x6F))
+            write(AT + 0x40, struct.pack('<3I', *v[2:5]))
+            before = bytes(read(QUESTION, 0x70))
+            if way == 'point':
+                o.call(at, [shape, AT + 0x40, v[0], VISITOR], budget=BUDGET)
+            else:
+                o.call(at, [shape, u(data + 0xC) + v[5] & 0xFFFFFFFF, v[6], VISITOR] + v[7:], budget=BUDGET)
+            after = bytes(read(QUESTION, 0x70))
+            assert before[:0x68] + before[0x6C:0x6F] == after[:0x68] + after[0x6C:0x6F]
+            faces = u(data + 8) if data else 0
+            told = struct.unpack('<%dI' % ((u(VISITOR + 4) - TOLD) // 4), read(TOLD, u(VISITOR + 4) - TOLD))
+            end = u(shape + 0x488)
+            near = bytes(read(shape + 0x88, 0x400))
+            gathered = struct.unpack_from('<%dH' % ((end - shape - 0x88) // 2), near) if shape + 0x88 <= end <= shape + 0x488 else ()
+            touched = []
+            for step in (4, 0):
+                node, way_there = u(shape + 0x78 + step), []
+                while node != shape + 0x78:
+                    way_there.append((node - nodes) // 8)
+                    node = u(node + step)
+                touched.append(some(way_there))
+            where = ['%x' % (u(shape + n) - data) if u(shape + n) else '-' for n in (0x70, 0x74)]
+            out += ' %s;%s;%x;%x[%s|%s];%s;%s;%x,%x' % (some([(f - faces) // 16 for f in told]), some(gathered), zlib.crc32(near), u(shape + 0x80), *touched, *where,
+                                                    u(QUESTION + 0x68), after[0x6F])
+        write(shape + 0x4A0, b'\0')
+        return out
+
     def _world_op(self, verb, w):
         o = self.orig
         u, write, put = o.u32, o.o.write, o.put
         x = lambda i: int(w[i], 16)
+        if verb == 'fissures':
+            write(FISSURES, bytes([x(0)]))
+            return '-', [], False
+        if verb == 'ask':
+            i, how = x(1), x(2)
+            line = self._ask(self._shape(i), w[0], how, w[3:])
+            if not how & 4:
+                self._forget(self._shape(i), 0)
+                self._shape_whole(i)
+            return line, [], False
         c = self.colliders[x(0)] if w and verb not in ('still', 'moved', 'link') else 0
+        if verb == 'forget':
+            self._forget(u(c + 0x10), 0)
+            self._shape_whole(x(0))
+            return '-', [], False
+        if verb == 'gathered':
+            shape = u(c + 0x10)
+            self._forget(shape, 0xEE)
+            write(shape + 0x88, struct.pack('<%dH' % x(1), *(x(2) + k & 0xFFFF for k in range(x(1)))))
+            put(shape + 0x488, 0 if len(w) > 3 else shape + 0x88 + 2 * x(1))
+            return '-', [], False
         given = lambda k, n: write(AT + 0x40, struct.pack('<%dI' % n, *(x(k + j) for j in range(n))))
         if verb in ('still', 'moved', 'bare'):
             def make():
@@ -244,6 +347,9 @@ class CollisionOps:
         if verb == 'on':
             o.map(AT, 0x1000)
             o.map(FILE_START, FILE_END - FILE_START)
+            o.map(TOLD, TOLD_ROOM)
+            write(VISITOR_TABLE, struct.pack('<I', VISITOR_CODE))
+            write(VISITOR_CODE, VISIT)
             self.loaded, self.colliders = set(), []
             for at in INITIALIZERS:
                 o.call(at, [])

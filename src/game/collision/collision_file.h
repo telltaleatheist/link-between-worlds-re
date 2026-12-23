@@ -1,5 +1,5 @@
-// A collision file (.kcl) as a resource, and what makes one (docs/collision.md, "A collision file"). What reads its faces is not
-// ported.
+// A collision file (.kcl) as a resource, and what makes one (docs/collision.md, "A collision file"). What reads its
+// faces: file_tree.h.
 #ifndef ALBW_GAME_COLLISION_COLLISION_FILE_H
 #define ALBW_GAME_COLLISION_COLLISION_FILE_H
 
@@ -32,7 +32,7 @@ public:
     uint8_t* file = nullptr;             // +0xB4
     uint32_t offsets[4] = {};            // +0xB8: where its four parts are: 0x004331F4 makes addresses of the file's own
     int32_t nodeCount = 0;               // +0xC8: the faces, and one: they are counted from 1
-    sead::ListNode* nodes = nullptr;     // +0xCC: each face's place in the list of those that were touched
+    sead::ListNode* nodes = nullptr;     // +0xCC: each face's place in a shape's list of those looked at
     float boxMin[3] = {FLT_MAX, FLT_MAX, FLT_MAX};      // +0xD0
     float boxMax[3] = {-FLT_MAX, -FLT_MAX, -FLT_MAX};   // +0xDC
     float radiusSquared = 0.0f;          // +0xE8: of the largest ball that is tried in one step (the file's +0x38)

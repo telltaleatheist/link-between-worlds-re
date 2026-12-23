@@ -57,8 +57,9 @@ public:
     uint32_t number = 0;                   // +0x68: its actor's
     uint16_t part = 0;                     // +0x6C: told to a ball that touches it
     const uint8_t* face = nullptr;         // +0x70: the one that is asked now
-    uint32_t m74 = 0;                      // +0x74: cleared before a ball is tried
-    sead::ListImpl touched;                // +0x78: the faces a ball touched, by their nodes (CollisionFile::nodes)
+    const uint8_t* cube = nullptr;         // +0x74: the list of the cube a point was in, cleared before a ball or a line is tried; nothing
+                                           // in the collision's code reads it
+    sead::ListImpl touched;                // +0x78: the faces looked at, by their nodes (CollisionFile::nodes)
     // The faces gathered near a place, to be asked again (0x0042E7F4), ended by a 0. The original has at +0x48C where such a list is
     // read from, always two bytes before this one's first.
     uint16_t nearFaces[kMostNear] = {};    // +0x88

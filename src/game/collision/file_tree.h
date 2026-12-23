@@ -1,0 +1,55 @@
+// Which faces of a collision file are near a place: the way down its tree of cubes (docs/collision.md, "Down the tree").
+#ifndef ALBW_GAME_COLLISION_FILE_TREE_H
+#define ALBW_GAME_COLLISION_FILE_TREE_H
+
+#include <cstdint>
+
+namespace albw {
+
+class FileShape;
+
+// What is done with each face of the cubes gone through, when they aren't gathered: the shape's `face` is the one (slot +0x00 of what a
+// question brings).
+class FaceVisitor {
+public:
+    virtual void visit(FileShape& shape) = 0;
+
+protected:
+    ~FaceVisitor() = default;
+};
+
+// The question that is asked now, in the file's space (0x007307DC).
+struct FileQuestion {
+    float place[3] = {};      // +0x08
+    float radius = 0.0f;      // +0x14
+    uint32_t mask = 0;        // +0x68: a face whose kind's bit isn't in it isn't there
+    uint8_t gathering = 0;    // +0x6E: the faces near the ball are put in the shape's `nearFaces`, and no visitor is told
+    uint8_t enough = 0;       // +0x6F: a visitor wants no more
+
+    static FileQuestion sNow;
+};
+
+// 0x00709C38: whether the walls with their fissures are there, or those without.
+extern uint8_t gFissures;
+
+// 0x0042E990: the faces of the one cube `place` is in, whatever is in the shape's `touched`; none outside the cubes. Up to a whole unit
+// before their first corner still counts as in them.
+void visitCubeAt(FileShape& shape, const float place[3], uint32_t mask, FaceVisitor& visitor);
+
+// 0x004317D4: those of a cube and of all it is made of, each face once: one that is in a list of touched faces is left out, and the others
+// go into the shape's. `cubes`: where in the file the cube's eight are; `child`: how many bytes past it its own word is.
+void visitWholeCube(FileShape& shape, uint64_t cubes, uint32_t child, FaceVisitor& visitor, uint32_t deep = 0);
+
+// The part of a cube a box covers, for each of x, y and z: where in the cube it begins and ends, as a binary fraction whose first bit is
+// bit 30. `low` 0: from the cube's start on, all ones: past its end. `high` all ones: to its end, 0: before its start.
+struct CubePart {
+    uint32_t low[3];
+    uint32_t high[3];
+};
+
+// 0x0043081C: the same for those of the cube's that the box reaches.
+void visitCubePart(FileShape& shape, uint64_t cubes, uint32_t child, FaceVisitor& visitor, const CubePart& part, uint32_t deep = 0);
+
+}  // namespace albw
+
+#endif

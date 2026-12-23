@@ -14,6 +14,7 @@
 #include "game/app/resource_root.h"
 #include "game/collision/collision_mgr.h"
 #include "game/collision/file_shape.h"
+#include "game/collision/file_tree.h"
 #include "game/collision/wall_shapes.h"
 #include "game/common/stage_object.h"
 #include "game/common/world_objects.h"
@@ -50,6 +51,15 @@ float real(const std::string& s) {
     float f;
     std::memcpy(&f, &v, 4);
     return f;
+}
+uint32_t crc32(const uint8_t* p, size_t n) {
+    uint32_t crc = 0xFFFFFFFF;
+    for (size_t i = 0; i < n; ++i) {
+        crc ^= p[i];
+        for (int k = 0; k < 8; ++k)
+            crc = crc >> 1 ^ (crc & 1 ? 0xEDB88320 : 0);
+    }
+    return ~crc;
 }
 void clear(const Writer& w, uint32_t size) {
     for (uint32_t i = 0; i < size; ++i)
@@ -240,7 +250,7 @@ void fileShape(BlockImage& img, const albw::FileShape& s, bool whole) {
     w.u32(0x68, s.number);
     w.u16(0x6C, s.part);
     w.u32(0x70, s.face ? 1 : 0);
-    w.u32(0x74, s.m74);
+    w.u32(0x74, s.cube ? 1 : 0);
     sound_image::listImpl(img, w, 0x78, s.touched);
     w.u32(0x84, 0);
     w.bytes(0x88, s.nearFaces, sizeof s.nearFaces);
@@ -303,13 +313,76 @@ std::string leads(const albw::Collider& c) {
     const albw::FileShape& s = *c.fileShape;
     if (!s.file || !s.bytes)
         return hex(a3(s.file)) + "," + hex(s.bytes ? 1 : 0);
-    uint32_t crc = 0xFFFFFFFF;
-    for (uint32_t i = 0x10; i < s.file->dataSize; ++i) {
-        crc ^= s.bytes[i];
-        for (int k = 0; k < 8; ++k)
-            crc = crc >> 1 ^ (crc & 1 ? 0xEDB88320 : 0);
+    return hex(a3(s.file)) + "," + hex(s.bytes == s.file->file) + "," + hex(crc32(s.bytes + 0x10, s.file->dataSize - 0x10));
+}
+
+// Collects the faces it is told of, and wants no more after `left` of them.
+struct Told final : albw::FaceVisitor {
+    void visit(albw::FileShape& shape) override {
+        faces.push_back(uint32_t((shape.face - shape.bytes - shape.file->offsets[CollisionFile::Faces]) / 16));
+        if (--left == 0)
+            albw::FileQuestion::sNow.enough = 1;
     }
-    return hex(a3(s.file)) + "," + hex(s.bytes == s.file->file) + "," + hex(~crc);
+    std::vector<uint32_t> faces;
+    uint32_t left = 0;
+};
+
+// Many numbers as how many there are and a sum over them.
+std::string some(const std::vector<uint32_t>& v) {
+    std::string out;
+    for (size_t i = 0; i < v.size(); ++i)
+        out += (i ? "." : "") + hex(v[i]);
+    return v.size() <= 40 ? out : hex(uint32_t(v.size())) + "#" + hex(crc32(reinterpret_cast<const uint8_t*>(out.data()), out.size()));
+}
+
+void forget(albw::FileShape& s, uint8_t with) {
+    s.touched.clear();
+    std::memset(s.nearFaces, with, sizeof s.nearFaces);
+    s.nearEnd = with ? s.nearFaces : nullptr;
+    s.face = s.cube = nullptr;
+}
+
+// The three ways into the tree of the shape's file, once for each group of numbers in `w` from `from` on.
+std::string ask(albw::FileShape& s, const std::string& way, uint32_t how, const std::vector<std::string>& w, size_t from) {
+    albw::FileQuestion& q = albw::FileQuestion::sNow;
+    const size_t each = way == "point" ? 5 : way == "whole" ? 7 : 13;
+    const auto x = [&](size_t i) { return uint32_t(std::stoul(w.at(i), nullptr, 16)); };
+    std::string out;
+    s.nearSeveral = how >> 1 & 1;
+    for (; from < w.size(); from += each) {
+        if ((how & 4) == 0)
+            forget(s, 0xEE);
+        q.mask = x(from);
+        q.radius = real(w[from + 1]);
+        for (size_t i = 0; i < 3; ++i)
+            q.place[i] = real(w[from + 2 + i]);
+        q.gathering = how & 1;
+        q.enough = how >> 3 & 1;
+        Told told;
+        told.left = how >> 8;
+        const float place[3] = {q.place[0], q.place[1], q.place[2]};
+        if (way == "point") {
+            q.mask = 0;
+            albw::visitCubeAt(s, place, x(from), told);
+        } else {
+            const uint64_t cubes = uint64_t(s.file->offsets[CollisionFile::Cells]) + x(from + 5);
+            if (way == "whole")
+                albw::visitWholeCube(s, cubes, x(from + 6), told);
+            else
+                albw::visitCubePart(s, cubes, x(from + 6), told, {{x(from + 7), x(from + 8), x(from + 9)}, {x(from + 10), x(from + 11), x(from + 12)}});
+        }
+        std::vector<uint32_t> gathered, touched[2];
+        if (s.nearEnd)
+            gathered.assign(s.nearFaces, s.nearEnd);
+        for (int back = 0; back < 2; ++back)
+            for (const sead::ListNode* n = back ? s.touched.back() : s.touched.front(); n != s.touched.end(); n = back ? n->prev : n->next)
+                touched[back].push_back(uint32_t(n - s.file->nodes));
+        out += " " + some(told.faces) + ";" + some(gathered) + ";" + hex(crc32(reinterpret_cast<const uint8_t*>(s.nearFaces), sizeof s.nearFaces)) + ";"
+            + hex(uint32_t(s.touched.count)) + "[" + some(touched[0]) + "|" + some(touched[1]) + "];" + (s.face ? hex(uint32_t(s.face - s.bytes)) : "-") + ";"
+            + (s.cube ? hex(uint32_t(s.cube - s.bytes)) : "-") + ";" + hex(q.mask) + "," + hex(q.enough);
+    }
+    s.nearSeveral = 0;
+    return out;
 }
 
 std::string lists() {
@@ -508,6 +581,24 @@ bool collisionOp(const std::string& text, std::string& answer, std::string& bloc
             (verb == "first" ? CollisionMgr::addToRoomFirst : verb == "last" ? CollisionMgr::addToRoom : CollisionMgr::add)(CollisionMgr::sInstance, c, x(1));
         shapesWhole(img, c);
         answer = hex(c.layer) + ";" + lists();
+    } else if (verb == "fissures") {
+        albw::gFissures = uint8_t(x(0));
+    } else if (verb == "ask") {
+        albw::Collider& c = *gColliders.at(x(1));
+        answer = ask(*c.fileShape, w.at(0), x(2), w, 3);
+        if ((x(2) & 4) == 0) {
+            forget(*c.fileShape, 0);
+            shapesWhole(img, c);
+        }
+    } else if (verb == "forget") {
+        forget(*gColliders.at(x(0))->fileShape, 0);
+        shapesWhole(img, *gColliders[x(0)]);
+    } else if (verb == "gathered") {
+        albw::FileShape& s = *gColliders.at(x(0))->fileShape;
+        forget(s, 0xEE);
+        for (uint32_t i = 0; i < x(1); ++i)
+            s.nearFaces[i] = uint16_t(x(2) + i);
+        s.nearEnd = w.size() > 3 ? nullptr : s.nearFaces + x(1);
     } else if (gColliders.size() > (w.empty() ? 0 : x(0)) && !w.empty()) {   // what is done to one of them
         albw::Collider& c = *gColliders[x(0)];
         float v[9] = {};

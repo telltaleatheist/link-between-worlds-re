@@ -6,6 +6,7 @@
 #include "crt/arm_arith.h"
 #include "game/app/resource_root.h"
 #include "game/collision/collision_mgr.h"
+#include "game/collision/file_bytes.h"
 #include "game/common/not_ported.h"
 #include "game/engine/vec_math.h"
 #include "game/sead/heap.h"
@@ -15,26 +16,6 @@ namespace albw {
 CollisionFile::Smallest CollisionFile::sSmallest;
 
 namespace {
-
-// The file's bytes. Its parts' places are the file's own words, so any of them may lie outside it.
-struct FileBytes {
-    const uint8_t* bytes;
-    uint32_t size;
-
-    // `count` bytes at `offset`, which the instruction at `at` reads.
-    const uint8_t* get(uint64_t offset, uint32_t count, uint32_t at) const {
-        if (!bytes || offset + count > size)   // FIX (A): docs/fixes.md
-            originalFaults(at, "a collision file that ends before what is read of it");
-        return bytes + offset;
-    }
-    template <class T>
-    T read(uint64_t offset, uint32_t at) const {
-        T value;
-        std::memcpy(&value, get(offset, sizeof value, at), sizeof value);
-        return value;
-    }
-    void vector(float out[3], uint64_t offset, uint32_t at) const { std::memcpy(out, get(offset, 12, at), 12); }
-};
 
 // Another corner of a face: along `way` from the first until the side across from it is reached; the first itself when `way`
 // does not lead there.
