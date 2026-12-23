@@ -174,7 +174,7 @@ class SoundPrep:
             part24, part30 = o.u32(s + 0x24), o.u32(s + 0x30)
             for i in range(p):
                 o.o.write(PLAYERS + 0x5C * i, bytes(0x5C))
-                o.o.write(PLAYERS + 0x5C * i + 0x3C, struct.pack('<f', 1.0))
+                o.o.write(PLAYERS + 0x5C * i + 0x3C, struct.pack('<ffi', 1.0, 0.0, -1))   # as 0x00407FA4 leaves them
             o.put(part24 + 0x1C, p)
             o.put(part24 + 0x20, PLAYERS)
             o.put(part24 + 0x144, SNDHEAP)

@@ -31,7 +31,9 @@ struct DspDelayParameter;
 struct DspReverbParameter;
 struct SystemParams;
 
-// One of the archive's sound players (nw::snd's SoundPlayer, 0x5C bytes on the 3DS): what the game reads and writes of it.
+// One of the archive's sound players (nw::snd's SoundPlayer, 0x5C bytes on the 3DS): what the game reads and writes of
+// it, as its constructor (0x00407FA4) leaves it. Each sound on it takes these at its update (0x0040D65C; docs/sound.md,
+// "What a sound player does to its sounds").
 class SoundPlayer {
 public:
     static constexpr uint32_t k3dsSize = 0x5C;
@@ -49,11 +51,11 @@ public:
     }
     void set50(uint32_t i, float value) { m50[i] = value; }   // 0x00407EF8
     float volume = 1.0f;   // +0x3C
-    float m40 = 0.0f;      // +0x40
-    int32_t m44 = 0;       // +0x44
-    float m48 = 0.0f;      // +0x48
-    float m4C = 0.0f;      // +0x4C
-    float m50[2] = {};     // +0x50
+    float m40 = 0.0f;      // +0x40: added to each sound's one-pole filter value (below 0: duller)
+    int32_t m44 = -1;      // +0x44: the kind of a second filter, -1 for the sound's own; 2 takes the low notes away
+    float m48 = 0.0f;      // +0x48: how much it takes away
+    float m4C = 0.0f;      // +0x4C: added to what each sound sends to the speakers directly
+    float m50[2] = {};     // +0x50, +0x54: added to what it sends to effect buses A and B
 };
 
 // A sound playing (nw::snd's BasicSound and the kinds made from it): the library's own object. The game reaches it only
@@ -288,7 +290,7 @@ public:
     // not checked): when the sound is a sequence, command 0x11 queued for it with `ratio`, which its player keeps at
     // +0x64 and multiplies the tempo by (0x0040FDA8). Nothing for another sound.
     virtual void setSequenceTempo(LibrarySound& sound, float ratio) = 0;
-    // 0x0040D8C0: the sound's float +0xE4 set. What it is is not checked.
+    // 0x0040D8C0: the sound's float +0xE4 set, added to its surround pan (0x0040D65C).
     virtual void setSoundE4(LibrarySound& sound, float value) = 0;
     // 0x0040DA3C (from 0x0048BCBC, nw::snd's SoundHandle::Pause by its shape: not checked): the sound paused when
     // `pause`, over `frames`.

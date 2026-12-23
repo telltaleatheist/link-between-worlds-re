@@ -96,8 +96,8 @@ public:
     // 0x0040ECC8 (StreamSound::SetTrackVolume): each of the stream's tracks (up to four) in `mask` moves to `volume` (below
     // 0 is 0) over `frames`. Nothing for a sound that is not a stream.
     void set_track_volume(SoundRef ref, uint32_t mask, float volume, int32_t frames);
-    // The volume of the game's sound player `ref` plays on (its +0x3C), which its loudness is multiplied by (0x0040D69C).
-    void set_player_volume(SoundRef ref, float volume);
+    // The game's sound player `ref` plays on, as it is now (its +0x3C to +0x54): its voices take it at the next update().
+    void set_player_settings(SoundRef ref, const PlayerSettings& settings);
     // The sound's own parameters, taken by its voices at the next update().
     void set_params(SoundRef ref, const SoundParams& params);
     // 0x0040DA3C (BasicSound::Pause): `on` fades the sound out over `frames` times where its pause ramp is (truncated, at
@@ -166,7 +166,7 @@ private:
         bool stream = false, stopping = false;
         uint8_t pause_state = 0;  // +0x9D
         bool resume = false;      // +0x9F: the voices resume at the next update
-        float player_volume = 1.0f;
+        PlayerSettings player;
         SoundParams params;
         StreamDetail detail;
     };

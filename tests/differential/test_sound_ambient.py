@@ -12,7 +12,9 @@ ramps' step left out) and its slot +0x30 is 0x0040D65C; the sound thread's comma
 0x00412C68) are answered by the test, and the command of kind 8 is read. Ours has no pool: a sound always has room
 for its copy, as the game's pool has a slot for every sound (docs/sound.md). Runs are drawn from a fixed seed: each
 engine and none, the set-up with and without each part, an argument of another size, the listener and the actor
-moving, the actor's own volume, pitch and pan, ramps on their way, the sound's own parameters, NaN in places; every
+moving, the actor's own volume, pitch and pan, ramps on their way, the sound's own parameters, its sound player's
+(+0x40 to +0x54: as the constructor leaves them, as Link flat on a wall or the Hint Glasses set them, and drawn), a
+biquad filter of the sound's own, its player's and the 3D part's, NaN in places; every
 instruction and both ways of every condition of the copy, the allocator, the actor's update, the update's 3D part
 (0x0040DD34 to 0x0040DE8C) and 0x0040D65C run but those waived. Needs ALBW_CODE_BIN only."""
 import random
@@ -92,7 +94,7 @@ def run_words(r):
 
 def frame_words(r, fr):
     w = [1] + (fr['listener'] if r['listeners'] else []) + fr['at'] + [fr['user']] + fr['actor'] + \
-        [fr['playerVolume']] + fr['volume'] + fr['fade'] + fr['pause'] + fr['own']
+        [fr['playerVolume']] + fr['volume'] + fr['fade'] + fr['pause'] + fr['own'] + fr['player'] + fr['biquad']
     return ' '.join('%x' % (v & 0xFFFFFFFF) for v in w)
 
 
@@ -185,7 +187,6 @@ class Original:
         w32(vt + 0x30, [COMMAND8])
         player = o.alloc(0x5C)
         o.write(player, b'\0' * 0x5C)
-        w32(player + 0x40, [f32(0.0), 0xFFFFFFFF, f32(0.0), f32(0.0), f32(0.0), f32(0.0)])   # 0x00407FA4's
         w32(snd, [vt])
         w32(snd + 0x10, [player, actor if r['soundActor'] else 0])
         w32(snd + 0x30, [f32(1.0), f32(1.0), 0, 0, 0, 0, 0, 0xFFFFFFFF, 0, 0, f32(1.0), f32(1.0), 0])
@@ -216,7 +217,9 @@ class Original:
         self.user = fr['user'] & 0xFFFFFFFF
         w32(self.actor + 0x48, fr['actor'])
         player = o.read_u32(snd + 0x10)
-        w32(player + 0x3C, [fr['playerVolume']])
+        w32(player + 0x3C, [fr['playerVolume']] + fr['player'])
+        o.write(snd + 0x9A, bytes([fr['biquad'][0] & 0xFF]))
+        w32(snd + 0xD4, fr['biquad'][1:])
         w32(snd + 0x64, fr['fade'])
         w32(snd + 0x74, fr['pause'])
         w32(snd + 0xB4, fr['volume'])
@@ -331,6 +334,21 @@ def runs():
                 fr[key][rng.randrange(len(fr[key]))] = NAN
             frames.append(fr)
         out.append((r, frames))
+    # The sound player's settings and the sound's own biquad (+0x9A, +0xD4), from a seed of their own.
+    rng = random.Random(418)   # fl's too, from here on
+    states = [[0, -1, 0, 0, 0, 0], [0, 2, f32(0.7), f32(-0.1), f32(1.0), f32(1.0)],   # 0x00407FA4's; 0x00293F60's in a wall
+              [f32(-0.5), 2, 0, f32(-0.0), f32(1.0), 0], [0, 2, 0, 0, 0, 0]]   # with the Hint Glasses; 0x0029536C's
+    for _, frames in out:
+        player = states[0]
+        for fr in frames:
+            if rng.random() < 0.4:
+                player = rng.choice(states) if rng.random() < 0.6 else \
+                    [fl(-1, 1), rng.choice([-1, 0, 1, 2, 3, 4, 5]), fl(0, 1), fl(-1, 1), fl(-1, 1), fl(-1, 1)]
+                if rng.random() < 0.05:
+                    player = list(player)
+                    player[rng.choice([0, 2, 3, 4, 5])] = NAN
+            fr['player'] = player
+            fr['biquad'] = [rng.choice([0, 1, 2, 5]), fl(0, 1)] if rng.random() < 0.1 else [-1, fl(0, 1)]
     return out
 
 
@@ -345,10 +363,6 @@ WAIVE = [
      [(0x0040DD9C, 'held')]),
     ('+0x9E is 2 only through the mute that nothing ported calls (its ramp +0x84 is 1 on the PC: "Loudness")',
      [(0x0040D688, 'held'), (0x0040D68C, 'held')]),
-    ('the sound\'s own biquad (+0x9A) is -1 from 0x0040D440 on: nw::snd stores there nowhere else (0x0040D51C is '
-     'its one store between 0x0040D000 and 0x00410000)', [(0x0040D73C, 'held')]),
-    ('the sound player\'s biquad kind (+0x44) is -1 from its constructor (0x0040800C) on: nothing ported sets it',
-     [(0x0040D74C, 'failed'), (0x0040D750, 'failed')]),
 ]
 
 

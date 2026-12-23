@@ -679,6 +679,7 @@ void MusicMachine2::worldFrame() {
     if (!link)
         originalFaults(0x00556E64, "no Link object");
     const bool not1 = link->part28Not1();
+    // What the settings do to the music: docs/sound.md, "What a sound player does to its sounds".
     if ((m128 & 1) != 0) {
         if (!not1)
             clearPlayer0();
@@ -698,7 +699,7 @@ void MusicMachine2::worldFrame() {
             clearPlayer0();
             m128 &= ~2u;
         }
-    } else if (Object0070FB60::part14ByteC0(link)) {
+    } else if (Object0070FB60::part14ByteC0(link)) {   // the Hint Glasses on
         clearPlayer0();
         SoundPlayer& p = firstPlayer(*this);
         p.m40 = -0.5f;

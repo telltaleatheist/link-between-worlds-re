@@ -13664,7 +13664,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00407EF8	12	honest	src/work7/gpt19/func_00407EF8.cpp	unknown	no evidence	src/game/sound/sound_library.h SoundPlayer::set50	startup_world_sound		free*: wraps		
 00407F04	132	unmatched		unknown	no evidence	src/game/sound/sound_frame.cpp albw::sound::MusicMachine2::calc	startup_sound_frame				00407F88
 00407F88	28	honest	src/work7/ds5/func_00407F88.cpp	unknown	no evidence	src/game/common/float_leaves.cpp set_nonnegative_3c	hand_set_nonnegative_3c_407f88,startup_sound_frame		free		
-00407FA4	140	unmatched		unknown	no evidence	src/platform/audio/sound_limits.h albw_audio::PlayerSlots	gamesound_limits				
+00407FA4	140	unmatched		unknown	no evidence	src/platform/audio/sound_limits.h albw_audio::PlayerSlots; src/game/sound/sound_library.h albw::sound::SoundPlayer	gamesound_limits,gamesound_player_settings				
 00408030	548	unmatched		unknown	no evidence						
 00408254	116	unmatched		unknown	no evidence						
 004082C8	160	unmatched		unknown	no evidence						
@@ -13784,7 +13784,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0040D5EC	8	honest	src/work5/templater/gen/func_0040D5EC.cpp	sound-lib	sandwich-wide: 39 unlabelled between 0040C5C0 and 0040D914	src/platform/audio/game_sound_library.cpp albw_audio::GameSoundLibrary::setSoundD8	gamesound_handle		free		
 0040D5F4	92	honest	src/work8/lead/matched_1020/0040D5F4.c	sound-lib	sandwich-wide: 39 unlabelled between 0040C5C0 and 0040D914	src/game/sound/sound_library.h SoundLibrary::soundCommand0A; src/platform/audio/game_sound_library.cpp albw_audio::GameSoundLibrary::soundCommand0A	sound_3d_start		layout		
 0040D650	12	honest	src/work7/gpt19/func_0040D650.cpp	sound-lib	sandwich-wide: 39 unlabelled between 0040C5C0 and 0040D914	src/work7/gpt19/func_0040D650.cpp (upstream source, built natively)	upstream_sound_lib_1		free		
-0040D65C	428	unmatched		sound-lib	sandwich-wide: 39 unlabelled between 0040C5C0 and 0040D914	src/platform/audio/sound_command.h albw_audio::sound_command; src/platform/audio/sound_player.cpp albw_audio::SoundPlayer::gain, voice_mix	gamesound_play,gamesound_handle,sound_ambient,gamesound_3d				
+0040D65C	428	unmatched		sound-lib	sandwich-wide: 39 unlabelled between 0040C5C0 and 0040D914	src/platform/audio/sound_command.h albw_audio::sound_command; src/platform/audio/sound_player.cpp albw_audio::SoundPlayer::gain, voice_mix	gamesound_play,gamesound_handle,sound_ambient,gamesound_3d,gamesound_player_settings				
 0040D808	4	honest	src/work7/ds7/hid_empty.cpp	sound-lib	sandwich-wide: 39 unlabelled between 0040C5C0 and 0040D914	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_sound_lib_1		free		
 0040D80C	12	honest	src/work5/templater/gen/func_0040D80C.cpp	sound-lib	sandwich-wide: 39 unlabelled between 0040C5C0 and 0040D914	src/platform/audio/game_sound_library.cpp albw_audio::GameSoundLibrary::startPrepared	gamesound_handle,gamesound_play		free		
 0040D818	76	honest	src/work7/ds5/f_0040D818.cpp	sound-lib	sandwich-wide: 39 unlabelled between 0040C5C0 and 0040D914	src/game/sound/sound_3d.cpp albw::sound::SoundAmbient3D::setInfo	sound_ambient,gamesound_3d		layout		

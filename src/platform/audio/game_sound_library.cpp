@@ -43,6 +43,7 @@ public:
     // use it (docs/sound.md, "A 3D sound's start priority").
     uint8_t command0A = 0;
     albw_audio::PlayerSlots<LibrarySound>* player = nullptr;
+    uint32_t playerIndex = 0xFFFFFFFFu;   // the number of the sound player it is on: its entry's, or the start info's
     Part10D3B0* actorPlayer = nullptr;
     int pool = -1;
     // The library's updates since the prepare, for the stream's header (kStreamHeaderUpdates).
@@ -425,17 +426,15 @@ void GameSoundLibrary::clearEffect(int32_t bus, int32_t) {
 
 bool GameSoundLibrary::effectBusFree(int32_t bus) { return !mixer_ || !mixer_->aux_active(bus); }
 
-// The sounds on a sound player: those whose entry in the archive names it.
+// The sounds on a sound player.
 std::vector<albw::sound::LibrarySound*> GameSoundLibrary::soundsOn(const albw::sound::SoundPlayer& player) const {
     std::vector<albw::sound::LibrarySound*> on;
     if (players_.empty() || &player < players_.data() || &player >= players_.data() + players_.size())
         return on;
     const uint32_t index = uint32_t(&player - players_.data());
-    for (const auto& s : sounds_) {
-        const uint32_t i = item_index(s->id);
-        if (i < csar_.sounds().size() && item_index(csar_.sounds()[i].player_id) == index)
+    for (const auto& s : sounds_)
+        if (s->playerIndex == index)
             on.push_back(s.get());
-    }
     return on;
 }
 
@@ -585,6 +584,7 @@ uint8_t GameSoundLibrary::setupSound(albw::sound::Part10C428& actor, albw::sound
     poolInsert(pool, s, priority);
     if (ambientInfo)   // 0x0040AAD4, 0x0040AC20, 0x0040AD74
         s->a3d.setInfo(*ambientInfo);
+    s->playerIndex = playerIndex;
     if (!playerAdd(slots, s, shut)) {   // 0x0040AD8C
         release(s);
         return kStartNotTaken;
@@ -939,9 +939,19 @@ void GameSoundLibrary::update() {
     for (const auto& s : sounds_) {
         if (!s->ref)
             continue;
-        const uint32_t i = item_index(s->id);
-        const uint32_t p = i < csar_.sounds().size() ? item_index(csar_.sounds()[i].player_id) : 0xFFFFFFFFu;
-        player_->set_player_volume(s->ref, p < players_.size() ? players_[p].volume : 1.0f);
+        // 0x0040D65C reads its sound player (+0x10) as it is at this update.
+        PlayerSettings on;
+        if (s->playerIndex < players_.size()) {
+            const albw::sound::SoundPlayer& p = players_[s->playerIndex];
+            on.volume = p.volume;
+            on.lowpass = p.m40;
+            on.biquad_kind = p.m44;
+            on.biquad_value = p.m48;
+            on.main_send = p.m4C;
+            on.fx_send[0] = p.m50[0];
+            on.fx_send[1] = p.m50[1];
+        }
+        player_->set_player_settings(s->ref, on);
         // 0x0040DD34 to 0x0040DE7C: the 3D part's update, which command 8 (0x0040D65C) carries to the voices.
         s->a3d.update(s->id, s->actor);
         s->own.ambient = ambient_of(s->a3d);

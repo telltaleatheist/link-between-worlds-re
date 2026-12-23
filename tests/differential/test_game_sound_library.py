@@ -6,11 +6,16 @@ reads of a sound's info as the original code in Unicorn on the archive's info bl
 0x005883B0 answers; 0x0056CDA0, what 0x00588174 answers; 0x0056CE68 with 1, the user word 0x00588194 reads; and
 0x0056B928 on the entry 0x0056AF9C finds, the byte the start sends as command 0x0B) for every sound and for ids that
 are not sounds, against the library's soundPlayerId, soundUserParam and soundUserWord and the archive reader's byte.
+gamesound_player_settings follows a sound player's settings (+0x3C to +0x54) to the voices of the sounds on it.
 Fails without a dump."""
 import os
+import random
 import struct
 import subprocess
 import sys
+
+from unicorn import UC_HOOK_CODE
+from unicorn import arm_const as A
 
 import arm_original
 import native
@@ -253,3 +258,271 @@ def d3_info(c):
     c.check(not wrong, '%d of %d ids differ: %s' % (len(wrong), len(ids), '; '.join(wrong[:10])))
     c.check(found_n > 0, '%d sounds have 3D information (curves %s, flags %s)'
             % (found_n, sorted(curves), sorted('%x' % f for f in flags)[:8]))
+
+
+f32 = arm_original.f32_bits
+NAN = 0x7FC00000
+# A sound player's volume and its +0x40 to +0x54 as its constructor leaves them, and as 0x00293F60 and 0x0029536C set
+# them (startup_world_sound compares those calls): Link flat on a wall, the Hint Glasses on, and back to neither.
+PLAIN = [f32(1.0), 0, 0xFFFFFFFF, 0, 0, 0, 0]
+WALL = [f32(0.8), 0, 2, f32(0.7), f32(-0.1), f32(1.0), f32(1.0)]
+GLASSES = [f32(0.7), f32(-0.5), 2, 0, f32(-0.0), f32(1.0), 0]
+NEITHER = [f32(1.0), 0, 2, 0, 0, 0, 0]
+
+
+class Voices:
+    """nw::snd's side of it in Unicorn: sound players, sounds and their voices laid out in memory. An update steps a
+    sound's ramps (0x0040D8C8), makes its command 8 (0x0040D65C), has the sound thread's part copy that into the sound
+    (0x0040FC8C to 0x0040FD04) and the sound give it to each track's voices (0x0041A728); then each voice's gains are
+    0x00414038's and its filters what 0x00414730 gives the DSP, which it does only for a value that changed."""
+    CMD_OWNER, CMD_ALLOC, CMD_SEND, COPY, COPY_END = 0x00412BB4, 0x00412A3C, 0x00412C68, 0x0040FC8C, 0x0040FD04
+    RESORT = 0x0011224C   # a stop moves its sound in the player's list by priority: no lists here
+
+    def __init__(self):
+        self.o = o = arm_original.original()
+        o.write(arm_original.DATA, o.data_as_loaded)
+        o.reset_heap()
+        for t, vt in enumerate((0x6F05E8, 0x6F05D4, 0x6F065C, 0x6F06AC, 0x6F06C0)):   # the five biquad kinds, as the start-up makes them
+            self.w32(0x7164A4 + 4 * t, [vt])
+            self.w32(0x7A3B1C + 4 * (t + 1), [0x7164A4 + 4 * t])
+        o.write(0x7A3AA9, bytes([1]))   # the output mode: stereo
+        self.owner, self.cmd, self.sink = self.room(0x188), self.room(0x40), self.room(0x40)
+        self.players, self.sounds, self.back = {}, [], 0
+        self.hooks = [o.uc.hook_add(UC_HOOK_CODE, fn, None, at, at) for at, fn in (
+            (self.CMD_OWNER, lambda uc, *a: self.ret(self.owner)), (self.CMD_ALLOC, lambda uc, *a: self.ret(self.cmd)),
+            (self.CMD_SEND, lambda uc, *a: self.ret()), (self.RESORT, lambda uc, *a: self.ret()), (self.COPY, self.enter),
+            (self.COPY_END, lambda uc, *a: uc.reg_write(A.UC_ARM_REG_PC, self.back)))]
+
+    def close(self):
+        for h in self.hooks:
+            self.o.uc.hook_del(h)
+
+    def room(self, n):
+        at = self.o.alloc(n)
+        self.o.write(at, bytes(n))
+        return at
+
+    def w32(self, at, words):
+        self.o.write(at, struct.pack('<%dI' % len(words), *[w & 0xFFFFFFFF for w in words]))
+
+    def ret(self, r0=None):
+        uc = self.o.uc
+        if r0 is not None:
+            uc.reg_write(A.UC_ARM_REG_R0, r0)
+        uc.reg_write(A.UC_ARM_REG_PC, uc.reg_read(A.UC_ARM_REG_LR))
+
+    def enter(self, uc, *a):   # the command in r5, as the thread's loop has it
+        self.back = uc.reg_read(A.UC_ARM_REG_LR)
+        uc.reg_write(A.UC_ARM_REG_R5, self.cmd)
+
+    def player(self, i):
+        if i not in self.players:
+            self.players[i] = self.room(0x5C)
+            self.o.call(0x00407FA4, [self.players[i]])
+        return self.players[i]
+
+    def settings(self, i, w):
+        p = self.player(i)
+        self.o.call(0x00407F88, [p], [w[0]])
+        self.w32(p + 0x40, [w[1]])
+        self.o.call(0x00407B38, [p, w[2]], [w[3]])
+        self.w32(p + 0x4C, [w[4]])
+        self.o.call(0x00407EF8, [p, 0], [w[5]])
+        self.o.call(0x00407EF8, [p, 1], [w[6]])
+
+    def start(self, said):
+        """A sound from the line our side answered its start with, as 0x0040D440 leaves one and started."""
+        one = f32(1.0)
+        index, volume, main, a, b = said[:5]
+        snd, inner, vt = self.room(0x110), self.room(0x200), self.room(0x40)
+        o = self.o
+        n = 2 * len(self.sounds)
+        ret = o.stub([0xE12FFF1E], n)
+        self.w32(vt, [ret] * 16)
+        self.w32(vt + 0x20, [o.stub([0xE59F0000, 0xE12FFF1E, inner], n + 1)])
+        self.w32(snd, [vt])
+        self.w32(snd + 0x10, [self.player(index)])
+        self.w32(snd + 0x30, [one, one, 0, 0, 0, 0, 0, 0xFFFFFFFF, 0, 0, one, one, 0])
+        for at in (0x64, 0x74, 0x84, 0xB4):
+            self.w32(snd + at, [one, one, 0, 0])
+        o.write(snd + 0x95, b'\1')
+        o.write(snd + 0x9A, b'\xff')
+        self.w32(snd + 0xC4, [one, 0, one, 0, 0, 0, 0, 0, 0])
+        self.w32(inner + 0xF4, [one])
+        o.write(inner + 0xF8, bytes([main, a, b]))
+        voices, tracks = [], []
+        for k in range(5, len(said), 11):
+            *track, place = said[k:k + 11]
+            if place == 0:
+                tracks.append(self.room(0x40))
+                o.write(tracks[-1], b'\1')
+                o.write(tracks[-1] + 0xC, bytes(track))
+                self.w32(tracks[-1] + 0x18, [one, 0, 0])
+            hold, voice, dsp, block = self.room(0x40), self.room(0x80), self.room(0x80), self.room(0x100)
+            self.w32(tracks[-1] + 4 + 4 * place, [hold])
+            self.w32(hold + 0x30, [voice])
+            self.w32(dsp + 0x68, [block])
+            self.w32(voice, [dsp])
+            self.w32(voice + 8, [1])
+            o.write(voice + 0x15, b'\1')
+            o.write(voice + 0x20, struct.pack('<H', 0x30))
+            voices.append((voice, dsp))
+        self.sounds.append(dict(player=index, snd=snd, inner=inner, tracks=tracks, voices=voices, scale=volume / 127.0, stopping=False))
+
+    def own(self, k, w):
+        snd = self.sounds[k]['snd']
+        for at, v in zip((0x0040DB44, 0x0040D5E4, 0x0040D5EC), w):
+            self.o.call(at, [snd], [v])
+        self.o.call(0x0040E1B0, [snd, 0], [w[3]])
+        self.o.call(0x0040E1B0, [snd, 1], [w[4]])
+        self.o.call(0x0040D8C0, [snd], [w[5]])
+
+    def update(self):
+        out = []
+        for s in self.sounds:
+            out.append(None if s is None else self.one(s))
+        for k, s in enumerate(self.sounds):   # 0x0040DE90: a stop's fade at its end
+            if s and s['stopping'] and self.o.read_u32(s['snd'] + 0x70) >= self.o.read_u32(s['snd'] + 0x6C):
+                self.sounds[k] = out[k] = None
+        return out
+
+    def one(self, s):
+        o, snd = self.o, s['snd']
+        o.call(0x0040D8C8, [snd])
+        o.call(0x0040D65C, [snd])
+        o.call(self.COPY)
+        for t in s['tracks']:
+            o.call(0x0041A728, [s['inner'], t])
+        out, at = [], self.sink
+        for voice, dsp in s['voices']:
+            o.call(0x00414038, [voice, 0, at])
+            gains = struct.unpack('<12f', o.read(at, 48))
+            volume = arm_original.bits_f32(o.read_u32(voice + 0x24))
+            flags = struct.unpack('<H', o.read(voice + 0x20, 2))[0]
+            o.write(voice + 0x20, struct.pack('<H', flags & 0x30))   # the filters' alone: no volume or pitch to a DSP
+            o.call(0x00414730, [voice])
+            on = o.read(dsp + 7, 1)[0]
+            pole = struct.unpack('<2H', o.read(dsp + 8, 4)) if on & 1 else (0, 0)
+            five = struct.unpack('<5H', o.read(dsp + 0xC, 10)) if on & 2 else (0,) * 5
+            out.append(([s['scale'] * volume * g for g in gains], [on & 1, *pole, on >> 1 & 1, *five]))
+        return out
+
+
+def settings_script():
+    """The lines for both sides: sound 0 a stream on its own player, 1 the same stream on another, 2 a wave."""
+    rng = random.Random(418)
+    hx = lambda *w: ' '.join('%x' % (v & 0xFFFFFFFF) for v in w)
+    out = ['s 1 ffffffff', 's 1 %s', 's 2 ffffffff', 'u']   # %s: a player neither of the others is on
+    put = lambda who, w: out.append('p %s %s' % (who, hx(*w)))
+    # into the wall in the middle of a song, out again; the glasses on and off; from one straight to the other
+    for w in (WALL, NEITHER, GLASSES, NEITHER, WALL, GLASSES, PLAIN):
+        put('A', w)
+        out.extend(['u', 'u'])
+    # in the middle of a fade, there and back
+    out.append('v 0 %s' % hx(f32(0.25), 10))
+    for i in range(12):
+        if i in (3, 8):
+            put('A', WALL if i == 3 else NEITHER)
+        out.append('u')
+    out.append('v 0 %s' % hx(f32(1.0), 0))
+    # sounds with values of their own, on a player with and without any
+    own = [f32(0.25), f32(-0.25), f32(-0.2), f32(0.5), f32(0.125), f32(0.25)]
+    for who in (0, 1):
+        out.append('o %x %s' % (who, hx(*own)))
+    for w in (PLAIN, WALL, GLASSES):
+        put('A', w)
+        put('B', GLASSES if w is WALL else PLAIN)
+        out.append('u')
+    # the edges each value is held to, and past them; every kind of filter and none; no number
+    edge = [f32(v) for v in (0.0, -0.0, 1.0, -1.0, -2.0, 0.5, -0.5, 2.0, 1e-30, -1e-30, -0.1, -0.9, -0.8644)] + \
+        [f32(1.0) - 1, f32(1.0) + 1, f32(-1.0) - 1, f32(-1.0) + 1, f32(0.9) - 0x100, NAN]
+    for i in range(400):
+        pick = lambda: rng.choice(edge) if rng.random() < 0.6 else f32(rng.uniform(-1.2, 1.2))
+        volume = f32(rng.uniform(0.0, 1.5)) if rng.random() < 0.8 else rng.choice([0, f32(-0.5), f32(-0.0)])
+        put(rng.choice('AABW'), [volume, pick(), rng.choice([-1, 0, 1, 2, 3, 4, 5, 6]), pick(), pick(), pick(), pick()])
+        if rng.random() < 0.3:
+            out.append('o %x %s' % (rng.choice([0, 1, 2]), hx(*[pick() for _ in range(6)])))
+        out.append('u')
+    # a sound that leaves its player: its stop over 4 frames in the wall, the others and the next one there as they were
+    put('A', WALL)
+    put('B', PLAIN)
+    out += ['u', 'x 0 4'] + ['u'] * 6 + ['s 1 ffffffff', 'u', 'u']
+    put('A', NEITHER)
+    out += ['u', 'x 2 0', 'u', 'q B', 'u', 'q A', 'u']   # each player's sounds alone: sound 1 is on B by its start info
+    return out
+
+
+@test('gamesound_player_settings', sources=SRC)
+def player_settings(c):
+    """What a sound player's settings do to the voices of the sounds on it (docs/sound.md, "What a sound player does to
+    its sounds"), after each update: the filters' numbers exactly, the gains to a millionth, ours multiplying the
+    volumes in another order."""
+    env = _env(c)
+    if env is None:
+        return
+    script = settings_script()
+    ask = subprocess.run([str(exe()), 'settings'], input='s 1 ffffffff\ns 2 ffffffff\n', capture_output=True, text=True,
+                         env=env, timeout=600)
+    first = [int(l.split()[0], 16) for l in ask.stdout.splitlines()]
+    if len(first) != 2:
+        c.check(False, 'the sounds did not start: exit %d %s' % (ask.returncode, ask.stderr[-200:]))
+        return
+    names = {'A': first[0], 'W': first[1], 'B': next(i for i in range(8) if i not in first)}
+    lines = []
+    for l in script:
+        w = l.split()
+        if w[0] in 'pq':
+            w[1] = '%x' % names[w[1]]
+        lines.append(' '.join(w) % names['B'] if '%s' in l else ' '.join(w))
+    r = subprocess.run([str(exe()), 'settings'], input=''.join(l + '\n' for l in lines), capture_output=True, text=True,
+                       env=env, timeout=600)
+    c.check(r.returncode == 0, 'ours stopped with %d: %s' % (r.returncode, r.stderr[-300:]))
+    answers = iter(r.stdout.splitlines())
+    orig = Voices()
+    wrong, seen = [], {'open': 0, 'mono': 0, 'biquad': 0, 'gone': 0}
+    try:
+        for n, l in enumerate(lines):
+            what, *w = l.split()
+            w = [int(x, 16) for x in w]
+            if what == 's':
+                orig.start([int(x, 16) for x in next(answers, '0 0 0 0 0').split()])
+            elif what == 'p':
+                orig.settings(w[0], w[1:])
+            elif what == 'o':
+                orig.own(w[0], w[1:])
+            elif what == 'v':
+                orig.o.call(0x0040E1BC, [orig.sounds[w[0]]['snd'], w[2]], [w[1]])
+            elif what == 'x' and w[1]:
+                orig.o.call(0x001110BC, [orig.sounds[w[0]]['snd'], w[1]])
+                orig.sounds[w[0]]['stopping'] = True
+            elif what == 'x':
+                orig.sounds[w[0]] = None
+            elif what == 'q':
+                orig.sounds = [None if s and s['player'] == w[0] else s for s in orig.sounds]
+            else:
+                want, got = orig.update(), next(answers, '').split()
+                c.check(len(want) == len(got), 'line %d: %d sounds, ours %d' % (n, len(want), len(got)))
+                for k, (a, b) in enumerate(zip(want, got)):
+                    if a is None or b == '-':
+                        seen['gone'] += a is None
+                        if a is not None or b != '-':
+                            wrong.append('line %d sound %d: one side has ended' % (n, k))
+                        continue
+                    voices = [v.split(',') for v in b.split(';') if v]
+                    if len(voices) != len(a):
+                        wrong.append('line %d sound %d: %d voices, ours %d' % (n, k, len(a), len(voices)))
+                    for (gains, filters), v in zip(a, voices):
+                        nums = [arm_original.bits_f32(int(x, 16)) for x in v[:13]]
+                        mine = [nums[0] * g for g in nums[1:]]
+                        flt = [int(x, 16) for x in v[13:]]
+                        seen['mono' if filters[0] else 'open'] += 1
+                        seen['biquad'] += filters[3]
+                        # a gain that is no number: ours keeps such a voice silent (docs/fixes.md)
+                        near = all(abs(x - y) <= 1e-6 * max(abs(x), 1e-3) or (x != x and y == 0) for x, y in zip(gains, mine))
+                        if flt != filters or not near:
+                            wrong.append('line %d (%s) sound %d: original %s %s, ours %s %s' % (n, lines[n - 1], k, gains, filters, mine, flt))
+    finally:
+        orig.close()
+    c.check(not wrong, '%d differ: %s' % (len(wrong), '; '.join(wrong[:4])))
+    c.check(all(seen.values()), 'every case is met: %s' % seen)
+    c.check(next(answers, None) is None, 'ours answers no more')

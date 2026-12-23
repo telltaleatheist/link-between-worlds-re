@@ -187,7 +187,8 @@ int main() {
         u.actor.m48 = f(r.next());
         u.actor.m4C = f(r.next());
         u.actor.m50 = f(r.next());
-        const float playerVolume = f(r.next());
+        albw_audio::PlayerSettings player;
+        player.volume = f(r.next());
         const albw_audio::Ramp volume = ramp(r), fade = ramp(r), pause = ramp(r);
         albw_audio::SoundParams own;
         own.lowpass = f(r.next());
@@ -197,12 +198,20 @@ int main() {
         own.surround_pan = f(r.next());
         own.pan = f(r.next());
         own.pitch = f(r.next());
+        player.lowpass = f(r.next());
+        player.biquad_kind = int32_t(r.next());
+        player.biquad_value = f(r.next());
+        player.main_send = f(r.next());
+        player.fx_send[0] = f(r.next());
+        player.fx_send[1] = f(r.next());
+        own.biquad_kind = int32_t(r.next());
+        own.biquad_value = f(r.next());
 
         snd::SoundAmbient3D& s = u.sound;
         s.update(u.id, u.soundActor ? &u.actor : nullptr);
         own.ambient = albw_audio::ambient_of(s);
         const albw_audio::SoundCommand c =
-            albw_audio::sound_command(playerVolume, volume.value(), fade.value(), pause.value(), own);
+            albw_audio::sound_command(player, volume.value(), fade.value(), pause.value(), own);
 
         std::vector<uint32_t> out;
         out.push_back((s.manager ? 1u : 0u) | (s.actor ? 2u : 0u) | (s.allocator ? 4u : 0u) | (s.hasArg ? 8u : 0u));

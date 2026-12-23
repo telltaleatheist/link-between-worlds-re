@@ -7,15 +7,19 @@
 //   game_sound_library_tests <test>...   the named tests (all with none); `FAILED file:line: what` for each failure
 //   game_sound_library_tests info         the archive's info block body, in hex
 //   game_sound_library_tests sounds       ids from stdin (hex, one a line): "<player id> <user parameter>" for each
+//   game_sound_library_tests settings     sounds and their sound players' settings from stdin (playerSettings below)
 //   game_sound_library_tests kind2        an open from memory, which stops the program (exit 90)
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <iostream>
+#include <memory>
+#include <sstream>
 #include <string>
 #include <vector>
 
+#include "../../src/crt/arm_float.h"
 #include "../../src/game/app/app_framework.h"
 #include "../../src/game/sdk/ctr_host.h"
 #include "../../src/game/sead/exp_heap.h"
@@ -1356,6 +1360,142 @@ static int answerLimitInfo() {
     return 0;
 }
 
+// Sounds started through the library and its sound players changed by lines on stdin, for test_game_sound_library.py's
+// gamesound_player_settings: numbers in hex, floats as their bits. Nothing is mixed.
+//   s <kind 1 stream, 2 wave> <player, or ffffffff for its own>   a sound started; answers its player, its volume byte, its
+//                              send bytes, and for each voice its track's ten bytes and its place on the track
+//   p <player> <volume> <+40> <+44> <+48> <+4C> <+50> <+54>       a sound player's settings
+//   o <sound> <+C8> <+D0> <+D8> <+DC> <+E0> <+E4>                 a sound's own
+//   v <sound> <volume> <frames>, x <sound> <frames>               its volume moved; its stop
+//   q <player>                                                    every sound on a sound player stopped at once
+//   u                          the library's update; answers, for each sound, '-' once it has ended, else each voice's
+//                              volume, twelve gains and two filters as the mixer has them
+static int playerSettings() {
+    albw_float_mode_set();
+    Opened o;
+    if (!o.lib.open() || !useTables(o.lib))
+        return 1;
+    snd::Part10B64C archivePlayer(0);
+    snd::PlayerSetup setup{};
+    setup.archive = true;
+    o.lib.setUpPlayer(archivePlayer, setup);
+    struct Held {
+        snd::Part10C428 actor;
+        snd::SoundHandle handle;
+        std::vector<int> voices;
+    };
+    std::vector<std::unique_ptr<Held>> held;
+    std::string line;
+    while (std::getline(std::cin, line)) {
+        std::istringstream in(line);
+        std::string what;
+        in >> what;
+        auto word = [&] {
+            uint32_t w = 0;
+            in >> std::hex >> w;
+            return w;
+        };
+        auto number = [&] {
+            const uint32_t w = word();
+            float v;
+            std::memcpy(&v, &w, 4);
+            return v;
+        };
+        if (what == "s") {
+            const uint32_t kind = word(), player = word();
+            const uint32_t id = pickSound(kind == 1 ? SoundKind::Stream : SoundKind::Wave);
+            if (id == 0xFFFFFFFFu)
+                return 1;
+            const CsarSound& entry = g_csar.sounds()[item_index(id)];
+            bool before[mixer::kVoices];
+            for (int v = 0; v < mixer::kVoices; ++v)
+                before[v] = o.mix.allocated(v);
+            held.emplace_back(new Held());
+            Held& h = *held.back();
+            setUpActor(h.actor, o.lib, archivePlayer);
+            snd::SoundStartInfo info;
+            if (player != 0xFFFFFFFFu) {
+                info.m00 = 2;
+                info.m0C[0] = 0x04000000u | player;
+            }
+            if (o.lib.startSound(h.actor, h.handle, id, &info) != 0)
+                return 1;
+            for (int v = 0; v < mixer::kVoices; ++v)
+                if (o.mix.allocated(v) && !before[v])
+                    h.voices.push_back(v);
+            std::printf("%x %x", player != 0xFFFFFFFFu ? player : item_index(entry.player_id), unsigned(entry.volume));
+            if (kind == 1) {
+                std::printf(" %x %x %x", unsigned(entry.send_main), unsigned(entry.send_a), unsigned(entry.send_b));
+                for (size_t c = 0; c < h.voices.size(); ++c)
+                    for (const CsarStreamTrack& t : entry.tracks)
+                        for (size_t q = 0; q < t.channels.size(); ++q)
+                            if (t.channels[q] == c)
+                                std::printf(" %x %x %x %x %x %x %x %x %x %x %x", unsigned(t.channels.size()), unsigned(t.volume),
+                                            unsigned(t.pan), unsigned(t.span), unsigned(t.send_main), unsigned(t.send_a),
+                                            unsigned(t.send_b), unsigned(t.lowpass_freq), unsigned(t.biquad_type),
+                                            unsigned(t.biquad_value), unsigned(q));
+            } else {
+                std::printf(" 7f 0 0");
+                for (size_t c = 0; c < h.voices.size(); ++c)
+                    std::printf(" %x 7f 40 0 7f 0 0 40 0 0 %x", unsigned(h.voices.size()), unsigned(c));
+            }
+            std::printf("\n");
+        } else if (what == "p") {
+            snd::SoundPlayer& p = archivePlayer.players[word()];
+            p.setVolume(number());
+            p.m40 = number();
+            const int32_t kind = int32_t(word());
+            p.set44(kind, number());
+            p.m4C = number();
+            p.set50(0, number());
+            p.set50(1, number());
+        } else if (what == "o") {
+            snd::LibrarySound& s = *held[word()]->handle.sound;
+            o.lib.setSoundC8(s, number());
+            o.lib.setSoundD0(s, number());
+            o.lib.setSoundD8(s, number());
+            o.lib.setSoundDC(s, 0, number());
+            o.lib.setSoundDC(s, 1, number());
+            o.lib.setSoundE4(s, number());
+        } else if (what == "v") {
+            snd::LibrarySound& s = *held[word()]->handle.sound;
+            const float to = number();
+            o.lib.setVolume(s, to, int32_t(word()));
+        } else if (what == "x") {
+            snd::LibrarySound& s = *held[word()]->handle.sound;
+            o.lib.stopSound(s, int32_t(word()));
+        } else if (what == "q") {
+            o.lib.stopAllSounds(archivePlayer.players[word()], 0);
+        } else if (what == "u") {
+            o.lib.update();
+            for (const auto& h : held) {
+                if (!h->handle.attached()) {
+                    std::printf("- ");
+                    continue;
+                }
+                for (int v : h->voices) {
+                    const mixer::Mixer::VoiceState m = o.mix.voice_state(v);
+                    auto bits = [](float x) {
+                        uint32_t w;
+                        std::memcpy(&w, &x, 4);
+                        return w;
+                    };
+                    std::printf("%x,", bits(m.volume));
+                    for (float g : m.gains)
+                        std::printf("%x,", bits(g));
+                    std::printf("%d,%x,%x,%d", m.mono, m.mono ? m.mono_b0 & 0xFFFF : 0, m.mono ? m.mono_a1 & 0xFFFF : 0, m.biquad);
+                    for (int16_t q : m.bq)
+                        std::printf(",%x", m.biquad ? q & 0xFFFF : 0);
+                    std::printf(";");
+                }
+                std::printf(" ");
+            }
+            std::printf("\n");
+        }
+    }
+    return 0;
+}
+
 int main(int argc, char** argv) {
     albw_test::installQuietFaults();
     const char* dump = std::getenv("ALBW_DUMP");
@@ -1383,6 +1523,8 @@ int main(int argc, char** argv) {
         return answerLimitInfo();
     if (argc > 1 && !std::strcmp(argv[1], "3dinfo"))
         return answer3DInfo();
+    if (argc > 1 && !std::strcmp(argv[1], "settings"))
+        return playerSettings();
     if (argc > 1 && !std::strcmp(argv[1], "kind2")) {
         snd::Part10CAAC data;
         snd::Archive1097A4 holder;

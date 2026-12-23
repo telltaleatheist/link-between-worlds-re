@@ -1607,9 +1607,8 @@ when the load worked.
    over 120 frames. What sets the bit is not traced.
 3. **Link flat on a wall**: the first sound player gets its +0x44 at 2 and +0x48 at 0.7, +0x50 and +0x54 at 1 and +0x4C
    at -0.1, the first volume goes to 0.8 over 10 frames, and each song's +0xE4 to 0.25. Back out, all of it is undone
-   (`0x0029536C`). The same with other numbers while Link's +0x14's byte +0xC0 is set (+0x40 at -0.5, the volume at 0.7).
-   nw::snd's meaning of these members is not checked, and **our mixer doesn't read them yet**: until it does, the music
-   doesn't change its sound in the wall.
+   (`0x0029536C`). The same with other numbers while Link wears the Hint Glasses (his +0x14's byte +0xC0: +0x40 at -0.5,
+   +0x50 at 1, the volume at 0.7). What a player hears of it is in "What a sound player does to its sounds" below.
 4. The second machine's state runs.
 5. +0x1A8 counts down while a battle's music plays. At 0 that music ends over 5 frames and the song waiting behind it
    starts (`0x0029669C`). If the battle's music is gone before, the others go on over 120 frames.
@@ -1650,7 +1649,7 @@ sound start-up is ALBW-117's.
 | nw::snd's and nn::snd's start, master volume, output mode (`0x00408030`, `0x003DE268`, `0x003DDB5C`, `0x003DE120`, `0x004102BC`) | the start opens the audio device; the volume goes to the mixer; the mode is stereo (1) | gamesound_system, gamesound_effects |
 | every size the library asks for (`0x00408468`, `0x0040854C`, `0x0056A0D0`, `0x00569F3C`, `0x0056A0A0`, `0x00408F50`) | 0x20 bytes: ours keep their own memory (docs/fixes.md) | gamesound_system |
 | the 3D manager's start (`0x00408EC4`) | taken when an archive is open | gamesound_system |
-| a sound player's sounds stopped (`0x00407AB8`) | each sound whose archive entry names that player stopped as `0x001110BC` | gamesound_play |
+| a sound player's sounds stopped (`0x00407AB8`) | each sound on that player stopped as `0x001110BC` | gamesound_play |
 | a sound player's sounds paused or let go of (`0x00407AF4`) | each of the same sounds, as `0x0040DA3C` | gamesound_play |
 
 **The sound heap's sections** (`0x0041DB40` to `0x0041DCF0`): the frame heap is made with one section (`0x0041DB84`); a
@@ -1740,8 +1739,7 @@ sound player. Each was a stop as not ported before.
   - +0xE4 (`0x0040D8C0`), added to the surround pan (+0x20), heard only in surround output.
 
   The ambient parameters they are added to (+0x30 to +0x54) are a 3D sound's (below, "A 3D sound each frame"); for
-  any other sound they stay as `0x0040D440` sets them. The player's own (+0x40 to +0x54) stay as its constructor
-  (`0x00407FA4`) sets them: nothing ported changes them. `0x001E007C` hands the game the ambient block, which
+  any other sound they stay as `0x0040D440` sets them. The sound player's own (+0x40 to +0x54) are the next section. `0x001E007C` hands the game the ambient block, which
   `0x00257A68` reads at +0x38 and +0x3C (the pan and surround pan by their place in command 8).
 - **Command 0x0B** (`0x0040D864`): a byte the sound thread keeps in the sound player (+0x2E, `0x0040FC7C`). The start
   sends it from the sound info's optional value 0x11, bit 0 (`0x0040ADA4`, read by `0x0056B928`). The sequence player
@@ -1770,6 +1768,47 @@ reaching the started one, a main send taken down by 1 silencing the main bus and
 quieter, the ambient values, the track pans by mask (heard on the left and right), the stream's details against its
 file, its position a second and a half in after a start a second in, and the labels. gamesound_info checks the user
 word and the byte for command 0x0B against the original's readers in Unicorn on every sound.
+
+### What a sound player does to its sounds (ALBW-418)
+
+A sound player of nw::snd's is a group of sounds with settings in common; the music is on the first one. Each sound on
+it takes the player's settings at every update, in its command 8 (`0x0040D65C`), the only place between `0x00406000` and
+`0x00421000` that was found to read them (a search for reads through a sound's +0x10; reads by another way: not checked). So a change
+is heard at the next update, in the middle of a song or of a fade, and a sound that has left the player takes nothing more.
+
+| The player's | How it joins the sound's own | What it does |
+|---|---|---|
+| +0x3C, volume (1) | multiplied | how loud |
+| +0x40 (0) | added to the 3D part's and the sound's own +0xD0, then to the track's own by the voice (`0x0041A728`) | the one-pole filter: 1 is open, less takes the high notes away (`0x00413810` turns it into Hz) |
+| +0x44 (-1) and +0x48 (0) | in place of the 3D part's and the track's, unless the sound has its own (+0x9A not -1, with +0xD4); -1 leaves them theirs | the second filter's kind and strength: 1 low notes only, 2 high notes only, 3 to 5 a band of them; strength held to 0 to 1, and at 0 it is off (`0x00414730`) |
+| +0x4C (0) | added to the sound's +0xD8, then to the archive's own | the main send: how much goes straight to the speakers, held to 0 or more |
+| +0x50, +0x54 (0) | added to the sound's +0xDC and +0xE0, a 3D sound's send to the first of them, then the archive's own | the sends to effect buses A and B, held to 0 or more: the reverb and the delay the start-up puts there |
+
+In brackets, what the constructor (`0x00407FA4`) leaves.
+
+**In a wall** the music plays at 80%, and the second filter takes its low notes away: by the filter's numbers, what is at 800 Hz
+comes out about 16 decibels quieter and 200 Hz about 40, while 3,000 Hz and up stays. A tenth less of it goes straight to the
+speakers, and all of it goes into the reverb and the delay as well. So the song turns thin and far away, and echoes.
+Each song's +0xE4, 0.25 more surround pan, is heard only with the console set to surround; the library answers stereo.
+
+**With the Hint Glasses on** it is the other way round: at 70%, with everything above about 800 Hz softened (the one-pole
+filter's value at 0.5), and into the reverb but not the delay. The byte that says so is set as Link puts them on
+(`0x0038BC30`, beside the sound SE_PL_Glasses_ON) and cleared as he takes them off (`0x0034A1B0`, SE_PL_Glasses_OFF).
+
+**Back to neither**, `0x0029536C` leaves the second filter's kind at 2 with a strength of 0, not at -1: off, but from then
+on a filter of the track's or of the 3D part's on that player isn't used. No track in the dump's streams has one.
+
+**Ours.** The game's `SoundPlayer` (`sound_library.h`) holds the settings, the library hands them to our player at each update
+(`PlayerSettings` in `sound_command.h`), and the mixer had the two filters and the sends already. A sound counts to the
+player its start put it on: its entry's, or the start info's (flag 2).
+
+**Tests.** gamesound_player_settings plays streams and a wave of the dump's archive through the library and lays the same sounds out
+in Unicorn, where nw::snd's own code takes them from the settings to each voice's gains and to the filters' numbers the DSP is
+given: into a wall and out, the glasses, one straight to the other, in the middle of a song and of a fade, sounds with values
+of their own, 400 drawn settings with the edges each value is held to, a sound that ends in the wall, and
+each player's sounds stopped by themselves. The filters'
+numbers are the same; the gains agree to a millionth, since ours multiplies the volumes in another order. sound_ambient
+compares command 8 itself, bit for bit.
 
 ### Priority and the limits (ALBW-218)
 
@@ -2003,8 +2042,10 @@ How the AmbientParam the engines fill ("The 3D update") reaches a sound's voices
   AmbientParam's volume and the actor's volume, multiplied in that order; the pitch the AmbientParam's times the actor's;
   the pan the AmbientParam's plus the actor's; the surround pan the AmbientParam's span plus the sound's +0xE4; the
   one-pole filter value its +0x14 plus the sound's +0xD0; the send to bus A the sound's +0xDC plus the AmbientParam's
-  send; the biquad filter its kind and value (+0x1C, +0x18), the sound's own (+0x9A, -1) and the player's (+0x44, -1)
-  being the track's. The sound thread (`0x0040FC8C`) copies these into the sound's player in place of its own, and the
+  send; the biquad filter's kind and value the sound's own (+0x9A, +0xD4), else its player's (+0x44, +0x48), else its
+  +0x1C and +0x18, a kind of -1 passing on to the next and at last to the track's. The player's other settings join in the
+  same sums ("What a sound player does to its sounds"). The sound thread (`0x0040FC8C`) copies these into the sound's
+  player in place of its own, and the
   voices take them as the player's fields (`game_sound_voice`, `game_track_push`): a wave's or stream's voices take the
   new pitch each update (the wave's own pitch times the command's), a sequence's at its tracks' next push.
 - **What is the same for other sounds:** with no 3D part every value is 1 or 0, so the command is what it was before.
@@ -2019,9 +2060,8 @@ moved, nw::snd's per-sound update with its command 8 (the sound in the pause sta
 test), and compares the sound's +0x1C to +0x60 and the command bit for bit: both engines and none, each part of the
 ambient information missing, an argument of another size, the actor's own values, ramps on their way, the sound's own
 parameters, NaN in places. Every instruction and both ways of every condition of `0x0040D818`, `0x0058E99C`,
-`0x0058F414`, the update's 3D part and `0x0040D65C` run, but a pool with no slot, the update count at 0, the mute
-(+0x9E at 2: its ramp +0x84 is set by nothing ported), the sound's own biquad (+0x9A, stored only by `0x0040D440`: one
-store between `0x0040D000` and `0x00410000`) and the player's (+0x44, -1 from its constructor). gamesound_3d starts a
+`0x0058F414`, the update's 3D part and `0x0040D65C` run, but a pool with no slot, the update count at 0 and the mute
+(+0x9E at 2: its ramp +0x84 is set by nothing ported). gamesound_3d starts a
 wave of the archive's with 3D information through a 3D actor on the plain engine with one listener: near it the sound
 is at full volume, moved away to one side it is quieter and heard on that side, the actor's own volume multiplies it,
 the game reads the values back at +0x30 and +0x38, and the same wave through a plain actor is unchanged. Not checked by

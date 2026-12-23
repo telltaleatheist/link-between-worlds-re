@@ -476,7 +476,7 @@ float SoundPlayer::gain(SoundRef owner, int track) const {
 }
 
 SoundCommand SoundPlayer::command(const Sound& s) const {
-    return sound_command(s.player_volume, s.volume.value(), s.fade.value(), s.pause.value(), s.params);
+    return sound_command(s.player, s.volume.value(), s.fade.value(), s.pause.value(), s.params);
 }
 
 // The voice's input with the sound's command 8 (0x0040D65C, sound_command.h) in place of the player's fields, as
@@ -733,8 +733,8 @@ float SoundPlayer::track_span(SoundRef ref, int track) const {
     return s && track >= 0 && track < 4 ? s->track_span[track] : 0.0f;
 }
 
-void SoundPlayer::set_player_volume(SoundRef ref, float volume) {
-    if (Sound* s = find_sound(ref)) s->player_volume = volume;
+void SoundPlayer::set_player_settings(SoundRef ref, const PlayerSettings& settings) {
+    if (Sound* s = find_sound(ref)) s->player = settings;
 }
 
 float SoundPlayer::track_volume(SoundRef ref, int track) const {

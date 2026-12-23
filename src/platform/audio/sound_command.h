@@ -48,6 +48,18 @@ struct SoundAmbient {
     float actor_pan = 0.0f;      // +0x60
 };
 
+// What a sound player gives each sound on it (nw::snd's SoundPlayer +0x3C to +0x54), as its constructor (0x00407FA4)
+// leaves it: it changes nothing. The game changes them for the music (docs/sound.md, "What a sound player does to its
+// sounds").
+struct PlayerSettings {
+    float volume = 1.0f;               // +0x3C: the volume is multiplied by it
+    float lowpass = 0.0f;              // +0x40: added to the one-pole filter value
+    int32_t biquad_kind = -1;          // +0x44: the biquad filter's kind (-1: the 3D part's); 2 lets the high notes through
+    float biquad_value = 0.0f;         // +0x48: that filter's value
+    float main_send = 0.0f;            // +0x4C: added to the main send
+    float fx_send[2] = {0.0f, 0.0f};   // +0x50, +0x54: added to the sends to effect buses A and B
+};
+
 // The sound's own parameters the game sets (nw::snd's BasicSound +0xC8 to +0xE4; docs/sound.md, "The sound's parameters"),
 // and its 3D part.
 struct SoundParams {
@@ -57,6 +69,8 @@ struct SoundParams {
     float main_send = 0.0f;         // +0xD8 (0x0040D5EC): added to the main send
     float fx_send[2] = {0.0f, 0.0f};   // +0xDC, +0xE0 (0x0040E1B0): added to the sends to effect buses A and B
     float surround_pan = 0.0f;      // +0xE4 (0x0040D8C0): added to the surround pan (heard only in surround output)
+    int32_t biquad_kind = -1;       // +0x9A, a signed byte: the biquad filter's kind (-1: the sound player's)
+    float biquad_value = 0.0f;      // +0xD4: that filter's value
     // Command 0x0B's byte (0x0040D864, set at the start from the sound info's optional value 0x11, 0x0040AD9C): the sequence
     // player keeps it (+0x2E, 0x0040FC7C) and gives it to each track it opens (+0x79, 0x0041BF28), whose voices take it as
     // the pan curve's byte +0x23 (0x00417A08, 0x004143C0): with it set, surround output uses the first curve set.
@@ -73,14 +87,16 @@ struct SoundCommand {
     float biquad_value, main_send, send[2];
 };
 
-// 0x0040D65C, with what ours never sets at the values 0x0040D440 and the sound player's constructor (0x00407FA4) give
-// it: the sound's +0xC4 (1), its +0x84 ramp (1), +0x9E (0, so never silenced), its biquad +0x9A (-1) and +0xD4; the sound player's +0x40 to +0x54 (0, its biquad kind -1). `volume`, `fade` and
-// `pause` are the ramps' values (+0xB4, +0x64, +0x74, Ramp::value). Each sum and product in the original's order.
-inline SoundCommand sound_command(float player_volume, float volume, float fade, float pause, const SoundParams& own) {
+// 0x0040D65C, with what ours never sets at the values 0x0040D440 gives it: the sound's +0xC4 (1), its +0x84 ramp (1)
+// and +0x9E (0, so never silenced). `volume`, `fade` and `pause` are the ramps' values (+0xB4, +0x64, +0x74,
+// Ramp::value). Each sum and product in the original's order. One biquad filter: the sound's own, else its player's,
+// else the 3D part's.
+inline SoundCommand sound_command(const PlayerSettings& player, float volume, float fade, float pause,
+                                  const SoundParams& own) {
     auto v = [](float x) { return albw_f32_canon(x); };
     const SoundAmbient& a = own.ambient;
     SoundCommand c;
-    float g = v(player_volume * v(1.0f * 1.0f));
+    float g = v(player.volume * v(1.0f * 1.0f));
     g = v(volume * g);
     g = v(fade * g);
     g = v(pause * g);
@@ -90,12 +106,20 @@ inline SoundCommand sound_command(float player_volume, float volume, float fade,
     c.pitch = v(a.actor_pitch * v(a.pitch * own.pitch));
     c.pan = v(a.actor_pan + v(a.pan + own.pan));
     c.span = v(a.span + own.surround_pan);
-    c.lowpass = v(0.0f + v(a.lowpass + own.lowpass));
-    c.biquad_kind = a.filter_kind;   // the sound's and the player's kinds are -1: the 3D part's
-    c.biquad_value = a.filter;
-    c.main_send = v(0.0f + own.main_send);
-    c.send[0] = v(v(v(0.0f + own.fx_send[0]) + 0.0f) + a.send);
-    c.send[1] = v(v(0.0f + own.fx_send[1]) + 0.0f);
+    c.lowpass = v(player.lowpass + v(a.lowpass + own.lowpass));
+    c.biquad_kind = own.biquad_kind;
+    c.biquad_value = own.biquad_value;
+    if (c.biquad_kind == -1) {
+        c.biquad_kind = player.biquad_kind;
+        c.biquad_value = player.biquad_value;
+        if (c.biquad_kind == -1) {
+            c.biquad_kind = a.filter_kind;
+            c.biquad_value = a.filter;
+        }
+    }
+    c.main_send = v(player.main_send + own.main_send);
+    c.send[0] = v(v(v(0.0f + own.fx_send[0]) + player.fx_send[0]) + a.send);
+    c.send[1] = v(v(0.0f + own.fx_send[1]) + player.fx_send[1]);
     return c;
 }
 

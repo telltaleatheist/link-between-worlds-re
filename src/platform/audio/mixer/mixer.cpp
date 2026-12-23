@@ -52,6 +52,7 @@ struct Mixer::Voice {
     float mono_b0 = 0, mono_a1 = 0, mono_y1 = 0;
     bool biquad_on = false;
     float bq[5] = {}, bq_x1 = 0, bq_x2 = 0, bq_y1 = 0, bq_y2 = 0;
+    VoiceState set;   // the filters' numbers as they were given
 
     std::deque<Queued> queue;   // front: the buffer at the playhead
     // The decoder runs ahead of the playhead: the buffer it reads (by its place in `queue`) and the next sample there.
@@ -225,6 +226,8 @@ void Mixer::set_mono_filter(int voice, bool enable, int32_t b0, int32_t a1) {
     p->mono_on = enable;
     p->mono_b0 = (float)b0 / 32768.0f;
     p->mono_a1 = (float)a1 / 32768.0f;
+    p->set.mono_b0 = b0;
+    p->set.mono_a1 = a1;
 }
 
 void Mixer::set_biquad(int voice, bool enable, const int16_t coefs[5]) {
@@ -232,7 +235,21 @@ void Mixer::set_biquad(int voice, bool enable, const int16_t coefs[5]) {
     if (!p) return;
     if (enable && !p->biquad_on) p->bq_x1 = p->bq_x2 = p->bq_y1 = p->bq_y2 = 0.0f;
     p->biquad_on = enable;
-    for (int k = 0; k < 5; k++) p->bq[k] = (float)coefs[k] / 16384.0f;
+    for (int k = 0; k < 5; k++) {
+        p->bq[k] = (float)coefs[k] / 16384.0f;
+        p->set.bq[k] = coefs[k];
+    }
+}
+
+Mixer::VoiceState Mixer::voice_state(int voice) const {
+    const Voice* p = voice_at(voice);
+    if (!p) return VoiceState();
+    VoiceState s = p->set;
+    s.volume = p->volume;
+    for (int k = 0; k < kMixGains; k++) s.gains[k] = p->gains[k];
+    s.mono = p->mono_on;
+    s.biquad = p->biquad_on;
+    return s;
 }
 
 // ---- the buffer queue

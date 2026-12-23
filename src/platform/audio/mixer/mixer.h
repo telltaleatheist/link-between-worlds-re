@@ -82,6 +82,14 @@ public:
     double step(int voice) const;
     void set_volume(int voice, float volume);         // not finite: 0
     void set_mix(int voice, const float gains[kMixGains]);   // each not finite: 0
+    // What a voice was last given: its volume, its gains and its two filters, each with the numbers it was set with.
+    struct VoiceState {
+        float volume = 0.0f, gains[kMixGains] = {};
+        bool mono = false, biquad = false;
+        int32_t mono_b0 = 0, mono_a1 = 0;
+        int16_t bq[5] = {};
+    };
+    VoiceState voice_state(int voice) const;
     // y = b0 x + a1 y1, Q15 (the game's 003DE458 makes them).
     void set_mono_filter(int voice, bool enable, int32_t b0, int32_t a1);
     // y = b0 x + b1 x1 + b2 x2 + a1 y1 + a2 y2, Q14, in that order, as the game's tables hold them.
