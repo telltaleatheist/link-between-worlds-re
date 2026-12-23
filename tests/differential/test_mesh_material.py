@@ -1,7 +1,7 @@
 """A mesh's material written for the GPU (src/game/graphics/mesh_material.cpp; docs/bch.md, "A mesh's drawing") against the original's
 0x001708A0: which shader, fog, lights and colors are written again after each kind of mesh, on instances of the game's own models with
-the game's lights made. What the uniforms write is not ported: a case that gets to it ends there. What the lights write has its own test,
-test_mesh_lights.py; here it is part of a mesh's whole."""
+the game's lights made. What the lights and the uniforms write have their own tests, test_mesh_lights.py and test_mesh_uniforms.py; here
+they are part of a mesh's whole."""
 import os
 import random
 import sys
@@ -27,7 +27,6 @@ BEE = 'World/GetItem/GtEvBottleBee.bch'       # three textures on one material
 FUNCTIONS = [(0x001708A0, 2040), (0x00170378, 460), (0x0016B658, 76), (0x00565130, 200), (0x00565B8C, 496), (0x00565A10, 376), (0x004CF6E0, 316),
              (0x00565904, 264), (0x003FC2F8, 92), (0x003CBAE4, 32), (0x00170328, 80)]
 DEAD = [(0x00170928, 'held')]   # the guard is taken when its bit is clear, as just seen
-WAIVE = [(a, 'run') for a in (0x00170E6C, 0x00170E70, 0x00170E74)]   # after the uniforms, which stop
 
 draw = random.Random(377)
 BASE = test_lights.BASE + ['rlight', 'rcon']
@@ -98,7 +97,7 @@ def mesh_material(c):
         add(first + ['vst 0 0 0', 'mdkeep 2e ffff', left, 'mdgive 0 1', END])
     for own in ('vst 0 0 201', 'vst 0 0 8001', 'mdstate 0 e4 1'):
         for left in ('mdkeep 2c 0', 'mdkeep 2c 1'):
-            add(first + [own, left, 'mdgive 0 1'], 'notported@565204')
+            add(first + ['mufill 0 1', own, left, 'mdgive 0 1', END])
         add(first + [own, 'mdlast m0', 'mdkeep 2c 1', 'mdgive 0 1', END])
     # the light's row filled for this frame or not, one of the last rows, an unlit material
     rows = []
@@ -187,4 +186,4 @@ def mesh_material(c):
     add(whole + same + ['mdgone 4', 'mdkeep 18 9', 'mdgive 0 1'], 'fault@1150cc')
     add(whole + same + ['vnone 4', 'mflags 40000', 'mdgive 0 1'], 'fault@4cf6fc')
     add(whole + same + ['vnone 3', 'mdgive 0 1'], 'fault@1708d8')
-    startup_run.run(c, 'startup_mesh_material', cases, functions=FUNCTIONS, dead=DEAD, waive=WAIVE, start=[BASE + ON, BASE])
+    startup_run.run(c, 'startup_mesh_material', cases, functions=FUNCTIONS, dead=DEAD, start=[BASE + ON, BASE])

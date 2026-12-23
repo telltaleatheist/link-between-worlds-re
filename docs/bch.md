@@ -481,7 +481,7 @@ in the GPU, and only what differs is written:
 | the shader | when it isn't the last one's (`0x00170378`) | its lists are made when the file is loaded: one with the whole program for another file's shader, one for another shader of the same file, and one more for when a geometry shader comes or goes (none of the default file's 60 has one). The view of the layer goes with it |
 | the fog (flags bit 4) | its switch and color always; its table of 128 steps when the environment is another (`0x00565130`) | without the bit, fog is turned off |
 | the lights, the tables and the textures | nothing for the same material again; for one with the same name and the same light, the material's own lists only | otherwise the lights whole, from what the material's state kept (`0x00564C14`; docs/lighting-setup.md, "A material's lights, step by step"), or written anew when the light's row was filled for this frame (`0x005655D0`) |
-| the values the shader reads | for a material that has some (flags bits 9 to 15, +0xE4) | `0x00565204` |
+| the values the shader reads | for a material that has some (flags bits 9 to 15, +0xE4) | `0x00565204`: "What a material gives the shader", below |
 | the instance's own two colors (instance flags bit 18) | always | in each of the six stages that takes one of them (`0x004CF6E0`); bits 19 and 16 leave one out |
 | the tables of the eight lights | when the light is another one and changed this frame | how a cone fades to its edge, and a light with distance (`0x00565904`) |
 | the stencil | for an instance with bit 21, 20 or 15 | with the first two the mesh leaves the mark 0x80 or 0x40 wherever it is drawn; with the last it is drawn only where the mark 0x20 is already, and leaves it. The word at `0x0070BB6C` says which of the bits count: all three, and nothing found changes it |
@@ -492,6 +492,42 @@ gathered for all six in one word (`0x00565A10`).
 
 `startup_mesh_material` (tests/differential/test_mesh_material.py) compares it on dgn_MiniCommon's twelve materials, Demo10's, TitleLogo's,
 BowA's and GtEvBottleBee's, each after itself, after another and after nothing, with the lights the game makes.
+
+**What a material gives the shader** (`0x00565204`, src/game/graphics/mesh_uniforms.cpp). What the file's own lists say of a material never
+changes. An animation, or the game, changes the copy in the material's state instead and sets a bit of its flags, and from then on that part is
+written each time the material is:
+
+| Flag | What is written |
+|---|---|
+| bit 10 | the constant color of each of the six stages, one of the state's colors by a digit of +0x08: 0 to 10 those from +0x24 on, 11 the one at +0x50. (12 to 15 would be the first row of the first texture's matrix. No material of today's format in the dump asks for one.) |
+| bit 11 | the color blended with at the end (+0x50) |
+| bits 12 to 14 | the first, second or third texture's place is worked out again |
+| bit 15 | the three textures' border colors (+0x130) |
+| bit 9 | MatAmbi and MatDiff, the colors for the light around and a light's (+0x40, +0x44), each byte divided by 255; MatAmbi's last number is the parameters' +0x88 |
+| bit 0, with bit 9 or when the light's row was filled for this frame | the colors of the row's lights that are on, each times the material's (`0x00565D80`, `0x00562A88`), then the light around: the row's times the material's plus what the material gives off (+0x3C), at most 255. A light's second shine is left as the light has it when bit 4 of the parameters' +0x06 is set |
+
+**Where a texture is taken from** (`0x003FA8AC`). A texture's place is a record of 24 bytes in the state (+0xE8 on): whether it is to be worked
+out (bit 0 of its first byte, which is then cleared), how its scale, turn and move are put together, its mapping, a camera's number, and the
+numbers. They make a matrix (src/game/engine/texcoord_math.h), and the mapping says what becomes of it:
+
+| Mapping | |
+|---|---|
+| 0, 2 and above 4 | the matrix as it is. 0 is by the corners' own coordinates; for 2 the shader takes them from where the surface faces |
+| 1 | the lights' buffers' own matrix (+0x10) in its place |
+| 3 | times a view's projection, then the view: the texture lies on the screen, not on the thing |
+| 4 | the same from a light's place, with the depth made to go from 0 to 1 by the view's near and far (its second byte: 0 and 2 all three rows by one over the distance between them, 1 only the third) |
+
+The view is one of the lights' block, by the camera's number plus one; those of 1, 3, 4 and 5 are worked out again each time when the view is in
+use. With 3 and 4 the texture's move is kept apart, in TexTran: the first pair for the first texture, the second for the others. With 4 it is
+always the first pair, whichever texture it is.
+
+The shader has three matrices, TexMtx0 to TexMtx2 (3, 3 and 2 rows). Which of them a texture's goes to depends on the material's kind (the high
+four bits of the parameters' +0xA4), so that one texture's place can serve two. When any is made, all eight rows are given. Of the 16,537
+materials of today's format in the dump, 16,350 have mapping 0 for their first texture and 186 mapping 2. One has 3 (SlitImage, in ActorCommon), and
+none was found with 1, 4 or 5 for any texture.
+
+`startup_mesh_uniforms` (tests/differential/test_mesh_uniforms.py) compares each part on ten of the game's models, SlitImage among them, and
+on made-up states, views and lights, with numbers that are none, endless, tiny and 0.
 
 **Where it stands** (`0x00170558`). The shader keeps a matrix for the instance and, for a mesh with bones, up to 20 more. With the last mesh
 drawn one of the same instance, the first is there already. Otherwise it is given again: the instance's own (+0x104), or for one with

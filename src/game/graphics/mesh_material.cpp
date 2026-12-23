@@ -162,7 +162,7 @@ void giveMaterial(MeshDraw& mesh, gpu::CommandCursor& cursor, bool shader) {
             giveTextures(material, cursor, state, 0x00170B0C);
         }
         if (uniforms)
-            giveUniforms(material, cursor, state, lights);
+            giveUniforms(material, cursor, state, render->lights);
         render->m2C = uniforms;
     }
 

@@ -34,7 +34,7 @@ def _runs(first, last):
 TEXT = 'the states\' names after the constructor\'s code (cState_Sleep, cState_Capture, cState_Ready)'
 BLOCK = ('the singleton\'s block plus 0x10 is never 0; with no block the disposer is made at 0x10 and the original '
          'faults there, so the checks after it for a null block are not reached')
-GUARD44 = ('the 4x4 identity\'s guard is set only here and by 0x003FA8AC (not ported), and the singleton is made once: '
+GUARD44 = ('the 4x4 identity\'s guard is set only here and by 0x003FA8AC (a mesh\'s textures, not run here), and the singleton is made once: '
            'it is always found clear')
 TAKEN = ('the C library\'s guard (0x00100174) is taken right after it is read clear, on one thread: it never fails; '
          'the third copy\'s guard is the second\'s, just set')

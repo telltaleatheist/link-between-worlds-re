@@ -96,18 +96,19 @@ void giveKeptLights(const MaterialPlace& material, gpu::CommandCursor& cursor, c
 
 // The material's uniforms (mesh_uniforms.cpp).
 
-// 0x00565204: the state's colors, texture matrices and light colors, those it has. Not ported, stops.
-void giveUniforms(const MaterialPlace& material, gpu::CommandCursor& cursor, BchMaterialState& state, LightBuffers& lights);
-// 0x003CBE84: `rows` rows of floats from the shader's register `first`; the end. Not ported, stops.
+// 0x00565204: the state's colors, texture matrices and light colors, those that changed (docs/bch.md, "What a material gives the
+// shader"). `lights` is null before a layer is chosen, and read only for a lit material or a texture placed by a camera.
+void giveUniforms(const MaterialPlace& material, gpu::CommandCursor& cursor, BchMaterialState& state, LightBuffers* lights);
+// 0x003CBE84: `rows` rows of floats from the shader's register `first`, at least one; the end.
 uint32_t* rowCommands(uint32_t* out, uint8_t first, const float* values, uint32_t rows);
-// 0x00565D80: the row's lights' colors times the material's changed ones. Not ported, stops.
+// 0x00565D80: the row's lights' colors times the material's, for the lights that are on, and the light around it, which stays in the row.
 void giveLightColors(const MaterialPlace& material, gpu::CommandCursor& cursor, LightBuffers& lights,
                      const BchMaterialState& state);
-// 0x00562A88: one light's four colors; the end. Not ported, stops.
+// 0x00562A88: one light's four colors; the end.
 uint32_t* lightColorCommands(const uint8_t* part, uint32_t* out);
-// 0x003FA8AC: the state's texture matrices made again where they changed; whether any did. Its plain mappings are in
-// game/engine/texcoord_math.h. Not ported, stops.
-bool makeTextureMatrices(BchMaterialState& state, const LightBuffers& lights);
+// 0x003FA8AC: the state's texture matrices made again where they changed; whether any did. How a texture is moved, turned and scaled is
+// texcoord_matrix's (game/engine/texcoord_math.h).
+bool makeTextureMatrices(BchMaterialState& state, const LightBuffers* lights);
 
 // The shape (mesh_draw.cpp). Each calls the mesh's opening commands first and its closing ones last (its record's +0x08 and
 // +0x18), and stands between them what its kind of mesh needs.

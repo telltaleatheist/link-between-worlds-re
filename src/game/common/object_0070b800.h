@@ -44,7 +44,7 @@ struct GpuMemoryObject;
 extern float gUiFovy;
 
 // The 4x4 identity 0x00405F20 copies (0x007AF2D4), made the first time behind its guard word (0x007270F8, set to 1 by
-// the C library's 0x00100174 and never set back). 0x003FA8AC, not ported, makes it the same way.
+// the C library's 0x00100174 and never set back). 0x003FA8AC (makeTextureMatrices) makes it the same way.
 extern uint32_t gIdentity44Guard;
 extern float gIdentity44[16];
 const float* identityMatrix44();

@@ -41,7 +41,11 @@ struct BchMaterialState {
     // +0x24 to +0x4F: eleven words of -1, then the parameters' +0x6C to +0x80 (six) and +0x58 to +0x68 (five)
     uint32_t m24[11] = {~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u};
     uint32_t m50 = ~0u;            // +0x50: the parameters' +0x84
-    uint8_t mE4 = 0;               // +0xE4
+    // The rows of the shader's TexMtx0, TexMtx1 (three each) and TexMtx2 (two), and its TexTran, from the last time 0x003FA8AC made them.
+    // FIX (A): nothing writes them before; what is left out then is what the heap held on the 3DS, and 0 here (docs/fixes.md).
+    float texMtx[8][4] = {};       // +0x54
+    float texTran[4] = {};         // +0xD4
+    uint8_t mE4 = 0;               // +0xE4: 1 once a texture's move was put in +0xD4
     float coordinators[3][6] = {}; // +0xE8, +0x100, +0x118: the parameters' +0x0C, +0x24, +0x3C
     uint32_t borders[3] = {~0u, ~0u, ~0u};   // +0x130: the three mappers' +0x0C
     BchWordFrom textureWords[6];   // +0x13C to +0x150: texture k's +8k and +8k+4, 0 with no texture

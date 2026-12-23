@@ -81,7 +81,7 @@ Caveats: labels follow a function's own evidence or its neighbors', so a wrong d
 
 ## What we have ported
 
-From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **5468 functions, 807.67 KB of 5704 KB (14.16%); 216 functions, 25.57 KB replaced; 4871.0 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
+From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **5473 functions, 811.46 KB of 5704 KB (14.23%); 216 functions, 25.57 KB replaced; 4867.2 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
 
 **The rule:** a story that ports a function fills `docs/ported.tsv` in the same commit (address, `full`, where, the ledger test names, story) and runs `python3 tools/port_progress.py --fill`. Full means every branch is reproduced and checked; one branch, one table or one piece of a function is `partial` with what is missing. Our platform code that does an SDK function's job differently is `replacement`: counted apart as replaced, never as ported, and not as work left. A check-in's size is the KB of the story's `full` rows (`tools/port_progress.py --stories`).
 
@@ -266,6 +266,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-375 | 11 | 3.84 |
 | ALBW-377 | 10 | 4.35 |
 | ALBW-378 | 7 | 3.27 |
+| ALBW-379 | 4 | 2.22 |
 | ALBW-382 | 29 | 4.93 |
 | ALBW-383 | 22 | 4.27 |
 | ALBW-63 | 2 | 0.70 |
@@ -277,6 +278,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-77 | 5 | 1.18 |
 | ALBW-78 | 2 | 0.49 |
 | ALBW-79 | 1 | 0.41 |
+| ALBW-79, ALBW-379 | 1 | 1.57 |
 | ALBW-80 | 1 | 0.22 |
 | ALBW-88 | 2184 | 31.59 |
 | ALBW-88, ALBW-259 | 1 | 0.04 |
@@ -292,7 +294,6 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `00560A68` | src/platform/system/streetpass_box.cpp | the body check without the name filter (0x00539210, which needs the game text object): the test passes 0 for the filter, so that branch is not compared; runs on into 0x00560AB8, written as a call |
 | `00560AB8` | src/platform/system/streetpass_box.cpp | ported with 0x00560A68 but not run against the original by itself: not checked |
 | `006920B0` | src/platform/audio/seq_math.cpp game_f2u64 | non-error values run against the original (leaf_ptr_f2u64_values); the error path (a call out of the runtime for a negative, too large or NaN value) is not run, FIX (A) returns 0 there |
-| `003FA8AC` | src/game/engine/texcoord_math.cpp texcoord_update, texcoord_matrix | the three texture matrices for mappings 0, 2 and above 5, the whole routine run in Unicorn byte for byte on 600 blocks; the camera-dependent mappings 1, 3, 4 and 5 are not ported (refused, not guessed) |
 | `00100F68` | src/game/app/app_framework.cpp albw::runStartUp (main) | from its start to the framework's run (slot +0x10, called at 0x00101288, ALBW-116); the framework's slot +0x98 (0x00322CF4) skipped on both sides; the sound system's start (0x00103230) run on both, ALBW-125 (docs/native-objects.md, "The start-up") |
 | `00413F7C` | src/platform/audio/seq_math.cpp game_sound_voice (main send setter), game_main_send_value | the value only (game_main_send_value); the compare with the old value, the store at +0x44 and bit 3 of the halfword at +0x20 are in the test's lambda (tests/assets/leaf_cli.cpp), not in game code: they go with the sound porting; run by the original inside the 0x41A728 test, which reads back every store; the upstream as-is build excluded (hand_ported.tsv), ALBW-128 |
 | `004A12E0` | src/game/sead/framework.cpp sead::Framework105C64::run | the run up to its call of slot +0x2C (0x00496678), which is the next story's; the second argument set to several stack sizes and priorities |

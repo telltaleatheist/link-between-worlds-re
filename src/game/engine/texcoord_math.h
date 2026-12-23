@@ -3,7 +3,7 @@
 // TexMtx2. The block this works on is the game's: the uniform rows from the start (TexMtx0 rows 0 to 2, TexMtx1 rows 3 to 5, TexMtx2 rows 6 and 7, then
 // TexTran at +0x80) and, from +0x94, the three units' 24-byte records (flags, transform type, mapping, camera reference, scale x and y, rotation,
 // translation x and y; the same as the material's MaterialTexCoord). Only the mappings that need nothing else are here: 0, 2 and any above 5
-// (the camera-dependent 1, 3, 4 and 5 are not ported and make the function say so).
+// (texcoord_update says no to 1, 3, 4 and 5, which need a camera; the whole routine is makeTextureMatrices, game/graphics/mesh_uniforms.cpp).
 #ifndef ALBW_GAME_ENGINE_TEXCOORD_MATH_H
 #define ALBW_GAME_ENGINE_TEXCOORD_MATH_H
 

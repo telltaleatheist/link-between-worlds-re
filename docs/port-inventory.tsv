@@ -12549,7 +12549,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003CBDDC	68	honest	src/work7/ds4/f_3CBDDC.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/graphics/light_give.cpp albw::display::float16	startup_light_calc		free		
 003CBE20	64	honest	src/work7/ds7/hid/fl_3cbe20.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'	src/work7/ds7/hid/fl_3cbe20.cpp (upstream source, built natively)	upstream_sdk_system_1		free		
 003CBE60	36	unmatched		sdk/system	sandwich: 1 unlabelled between 003CBE20 and 003CBE84	src/game/graphics/bch_file.h albw::display::UniformSlot (the defaults)	startup_bch_file,startup_render_setup				
-003CBE84	192	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'						
+003CBE84	192	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/graphics/mesh_uniforms.cpp rowCommands	startup_mesh_uniforms				
 003CBF44	236	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/graphics/state_commands.cpp shaderStateCommands	startup_world_singletons				
 003CC030	36	honest	src/work7/gpt18/func_003CC030.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/graphics/viewport.cpp albw::display::endCommands	startup_render_setup,startup_bch_file		free		
 003CC054	60	honest	src/work8/lead/matched_1020/003CC054_replace_pragma1126.c	sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/graphics/gpu_memory.cpp CommandCursor::moveTo	startup_recorded_lists		layout		
@@ -13448,7 +13448,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003FA678	16	honest	src/work7/ds7/hid/auto_003fa678_0.cpp	unknown	no evidence	src/work7/ds7/hid/auto_003fa678_0.cpp (upstream source, built natively)	upstream_unknown_11		free		
 003FA688	40	honest	src/work7/ds7/hid/auto_003fa688_0.cpp	unknown	no evidence	src/work7/ds7/hid/auto_003fa688_0.cpp (upstream source, built natively)	upstream_unknown_11		free		
 003FA6B0	508	unmatched		unknown	no evidence	src/game/graphics/light_buffers.cpp albw::display::writeLightTableCommands	startup_lights				
-003FA8AC	1612	unmatched		unknown	no evidence						
+003FA8AC	1612	unmatched		unknown	no evidence	src/game/graphics/mesh_uniforms.cpp makeTextureMatrices, src/game/engine/texcoord_math.cpp texcoord_matrix	startup_mesh_uniforms,texcoord_math_vs_original				
 003FAEF8	124	honest	src/work8/lead/matched_1020/003FAEF8.c	unknown	no evidence	src/game/sdk/h3d_animation.cpp albw::h3dClearFrames	startup_area		layout		
 003FAF74	100	unmatched		unknown	no evidence	src/game/sdk/h3d_animation.cpp albw::display::h3dInitFrames	startup_post_filter,startup_asset_singleton,startup_render_setup,startup_root_prepare,startup_main_loop				
 003FAFD8	172	unmatched		unknown	no evidence	src/game/sdk/command_iterator.cpp albw::display::CommandIterator::next	instance_two_leaves,startup_model_instance_two				
@@ -20395,7 +20395,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 005626C0	624	unmatched		unknown	no evidence	src/game/graphics/mesh_lights.cpp lightingCommands	startup_light_words,startup_mesh_lights,startup_mesh_material				
 00562930	72	unmatched		unknown	no evidence	src/game/graphics/mesh_lights.cpp lightsCommands	startup_light_words,startup_mesh_lights,startup_mesh_material				
 00562978	272	unmatched		unknown	no evidence	src/game/graphics/mesh_lights.cpp lightCommands	startup_light_words,startup_mesh_lights,startup_mesh_material				
-00562A88	156	unmatched		unknown	no evidence						
+00562A88	156	unmatched		unknown	no evidence	src/game/graphics/mesh_uniforms.cpp lightColorCommands	startup_mesh_uniforms				
 00562B24	568	unmatched		unknown	no evidence	src/game/sdk/gr_shader_full.cpp nn::gr::FullShader::makeFullCommand	gr_shader_full,startup_primitive_renderer				
 00562D5C	160	unmatched		unknown	no evidence	src/game/sdk/gr_shader_full.cpp writeBlock	gr_shader_full,startup_primitive_renderer				
 00562DFC	360	unmatched		unknown	no evidence	src/game/sdk/gr_shader_full.cpp nn::gr::FullShader::searchBindSymbol over nn::gr::searchSymbol (gr_shader.cpp)	gr_shader_full,startup_primitive_renderer				
@@ -20449,12 +20449,12 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00564C14	396	unmatched		unknown	no evidence	src/game/graphics/mesh_lights.cpp giveKeptLights	startup_mesh_lights,startup_mesh_material				
 00564DA0	912	unmatched		unknown	no evidence	src/game/graphics/mesh_lights.cpp colorLights	startup_light_words,startup_mesh_lights,startup_mesh_material				
 00565130	212	unmatched		unknown	no evidence	src/game/graphics/mesh_material.cpp giveFog	startup_mesh_material				
-00565204	972	unmatched		unknown	no evidence						
+00565204	972	unmatched		unknown	no evidence	src/game/graphics/mesh_uniforms.cpp giveUniforms	startup_mesh_uniforms				
 005655D0	820	unmatched		unknown	no evidence	src/game/graphics/mesh_lights.cpp giveLights	startup_mesh_lights,startup_mesh_material				
 00565904	268	unmatched		unknown	no evidence	src/game/graphics/mesh_material.cpp giveSpotTables	startup_mesh_material				
 00565A10	380	unmatched		unknown	no evidence	src/game/graphics/mesh_material.cpp giveLightTables	startup_mesh_material				
 00565B8C	500	unmatched		unknown	no evidence	src/game/graphics/mesh_material.cpp giveLightsNow	startup_mesh_material				
-00565D80	956	unmatched		unknown	no evidence						
+00565D80	956	unmatched		unknown	no evidence	src/game/graphics/mesh_uniforms.cpp giveLightColors	startup_mesh_uniforms				
 0056613C	532	unmatched		unknown	no evidence	src/game/sdk/h3d_model.cpp albw::display::h3dModelSizes	startup_bch_objects,startup_bch_models				
 00566350	440	unmatched		unknown	no evidence	src/game/sdk/h3d_model.cpp albw::display::h3dBuildSkeleton	startup_bch_objects,startup_bch_models				
 00566508	460	unmatched		unknown	no evidence	src/game/sdk/h3d_model.cpp albw::display::fillState	startup_bch_objects,startup_bch_models				
