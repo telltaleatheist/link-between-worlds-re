@@ -58,8 +58,9 @@ def unit(t, mark, kind, mapping, camera, *values):
 def lit(row):
     """A light row made up: which of its lights are on, their numbers and their colors, and the light around."""
     b = lambda n: ' '.join('%x' % draw.randrange(256) for _ in range(n))
+    real = draw.randrange(4)   # else a light has any number, and what our renderer is told isn't compared (mesh_uniforms_ops.h)
     return ['murow %x 168 ' % row + ' '.join(draw.choice(('0', '1', '80', '1')) for _ in range(8)), 'murow %x 1b4 ' % row + b(0x83)] + \
-        ['murow %x %x %x' % (row, 8 + 0x2C * i, draw.randrange(256)) for i in range(8)]
+        ['murow %x %x %x' % (row, 8 + 0x2C * i, draw.randrange(8 if real else 256)) for i in range(8)]
 
 
 def colors(i):
@@ -140,8 +141,8 @@ def mesh_uniforms(c):
             ops += ['muview 1 %x ' % (1 | kind << 8) + FS(1.0, 50.0, *m)] + [op for mapping in (3, 4) for op in (unit(0, 1, 0, mapping, 0), 'mutex 0')]
     add(ops)
     # the writers alone, and views that are other parts of the lights' block
-    ops = bow + [BEGIN] + ['mulight ' + ' '.join('%x' % draw.randrange(256) for _ in range(16)) for _ in range(20)] + ['mulight ' + ' '.join(['ff'] * 16)]
-    ops += ['murows %x %x ' % (draw.randrange(256), n) + ' '.join('%x' % word() for _ in range(32)) for n in (0, 1, 2, 3, 8, 0xFFFFFFFF)]
+    ops = bow + [BEGIN] + ['mulight ' + ' '.join('%x' % draw.randrange(8 if k == 0 and n % 4 else 256) for k in range(16)) for n in range(20)] + ['mulight ' + ' '.join(['ff'] * 16)]
+    ops += ['murows %x %x ' % (draw.randrange(most), n) + ' '.join('%x' % word() for _ in range(32)) for most in (256, 88) for n in (0, 1, 2, 3, 8, 0xFFFFFFFF)]
     ops += [op for camera in (2, 3, 0x7F, -2, -128) for mapping in (3, 4) for mark in (0, 1) for op in ('vst 0 0 0', unit(0, mark, 0, mapping, camera), 'mutex 0')]
     add(ops + [END])
     # what is read through null, and past the lights' block

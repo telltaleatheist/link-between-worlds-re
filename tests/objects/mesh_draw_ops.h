@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cstring>
 #include <iterator>
+#include <memory>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -12,6 +13,7 @@
 #include "cull_ops.h"
 #include "frame_draw_ops.h"
 #include "game/common/object_0070bb18.h"
+#include "game/graphics/drawer_told.h"
 #include "game/graphics/light_block.h"
 #include "game/graphics/mesh_draw.h"
 
@@ -46,6 +48,32 @@ struct Thing : DrawItem {
     }
 };
 inline Thing gThings[0x40];
+// What a test has made up that the game can't have, and what is told of it isn't compared: all of it, the vertices' layout, or where the corners are.
+struct MadeUp { bool all = false, layout = false, corners = false; };
+inline MadeUp gMadeUp;
+struct MeshCheck : CursorCheck {
+    explicit MeshCheck(const albw::gpu::CommandCursor& c, uint32_t marks_below = 0) : CursorCheck(c, marks_below) {
+        check.inputs = !gMadeUp.layout;
+        places = !gMadeUp.corners;
+    }
+    // `mesh` is the one drawn, or any of the instances' when null.
+    void finish(std::string& answer, const MeshDraw* mesh = nullptr) {
+        if (gMadeUp.all)
+            return;
+        CursorCheck::finish(answer);
+        check.whose(answer, [&](const albw_gfx::record::Piece& p) {
+            for (const ModelInstance* const inst : {gInstance, gOther}) {
+                if (!inst || p.source.object != recorder().object(inst))
+                    continue;
+                for (const sead::PtrArrayImpl* const list : {&inst->meshes, &inst->meshes68})
+                    for (int32_t k = 0; k < list->ptrNum; ++k)
+                        if (const auto* const d = static_cast<const MeshDraw*>(list->ptrs[k]); d && uint32_t(d->index) == p.source.part && (!mesh || d == mesh))
+                            return p.source.kind == albw_gfx::record::Source::Model && p.moving_first == d->uniformRecord->slots[2].first;
+            }
+            return false;
+        });
+    }
+};
 
 inline LightBuffers& lights() { return albw::Object70BB18::sInstance->buffers; }
 
@@ -127,7 +155,7 @@ inline bool op(const std::string& line, std::vector<std::string>& calls, std::st
     in >> kind;
     static const char* const kOps[] = {"mdthings", "mditem", "mdfill", "mdwalk", "mdlast", "mdother", "mdruns", "mdnolist", "mddraw", "mdshape",
                                        "mdview", "mdkeep", "mdstate", "mdblock", "mdplace", "mdlinks", "mdgeometry", "mdgone", "mdtables", "mdrow", "mdgive", "mdmark", "mdtable", "mdmarks", "mdsame", "mdtested",
-                                       "mdsurface", "mdlists", "mdtexture", "mdcall", "mdfilter"};
+                                       "mdsurface", "mdlists", "mdtexture", "mdcall", "mdfilter", "mdmadeup", "mdfog"};
     if (std::none_of(std::begin(kOps), std::end(kOps), [&](const char* k) { return kind == k; }))
         return false;
     std::vector<std::string> words;
@@ -157,7 +185,23 @@ inline bool op(const std::string& line, std::vector<std::string>& calls, std::st
         rs->lastMesh = w == '-' ? nullptr : w == 'i' ? static_cast<const DrawItem*>(&gThings[k]) : mesh(w == 'm' ? gInstance : gOther, k);
     } else if (kind == "mdother") {
         gOther = gInstance;
+    } else if (kind == "mdmadeup") {
+        gMadeUp.all = x(0) != 0;
+    } else if (kind == "mdfog") {   // environment x(0)'s table as 0x00564B90 leaves it, its steps made of a number
+        LightBuffers& b = lights();
+        auto steps = std::make_shared<std::vector<albw_gfx::record::Step>>();
+        uint32_t fog[0x210 / 4] = {0, 0x000F00E6}, v = x(1);
+        for (uint32_t i = 0; i < 128; ++i) {
+            v = v * 1103515245u + 12345u;
+            const uint32_t w = v >> 8;   // 11 bits of the value, 13 of what comes to it on the way to the next
+            fog[i ? 3 + i : 2] = w;
+            steps->push_back({int16_t(w >> 13), int16_t(int32_t(w << 19) >> 19)});
+        }
+        fog[3] = 0x07FF00E8;
+        std::memcpy(b.envs + 0x218 * x(0) + 8, fog, sizeof fog);
+        b.fogs[x(0)] = steps;
     } else if (kind == "mdruns") {
+        gMadeUp.corners = true;
         H3dRuns& r = cull_ops::slotAt(x(0), uint32_t(gInstance->shadowSlot)).culling.runs[x(1)];
         r.used = uint8_t(x(2));
         for (size_t i = 3; i < words.size(); ++i)
@@ -181,13 +225,20 @@ inline bool op(const std::string& line, std::vector<std::string>& calls, std::st
             clearWord(*d.materialFile, past(d.material, 0x10));
         } else if (words[1] == "o" || words[1] == "c") {
             clearWord(*d.meshFile, past(d.mesh, words[1] == "o" ? 0x08 : 0x18));
+            gMadeUp.layout |= words[1] == "o";
         } else {
             const BchTarget groups = bchTarget(*d.meshFile, past(d.mesh, 0x10), 0);
             clearWord(*groups.file, past(groups.ref, 0x34 * x(1) + 0x2C));
         }
     } else if (kind == "mdwalk") {
+        MeshCheck told(rs->gpuMemory[0]->cursor, kMarks);
+        albw::drawer_told::tellWhose(albw_gfx::record::Source::Model, rs, 0, 0, 3);   // as a mesh drawn before would leave it
         rs->drawMeshes(rs->gpuMemory[0]->cursor, int(x(0)));
         out = written();
+        told.finish(out);
+        if (!(RenderSingleton::sNoMeshes & 1) && !told.check.frame.events.empty() &&
+            std::get<albw_gfx::record::Drawn>(told.check.frame.events.back()).state.whose.source.kind)
+            out += ";told:the_draws_after_the_meshes_are_still_the_last_one's";
     } else if (kind == "mdmark") {
         MeshDraw& d = *mesh(gInstance, x(0));
         d.mA4 = uint16_t(x(1));
@@ -197,6 +248,7 @@ inline bool op(const std::string& line, std::vector<std::string>& calls, std::st
         MeshDraw& d = *mesh(gInstance, x(0));
         albw::gpu::CommandCursor& cursor = rs ? rs->gpuMemory[0]->cursor : none;
         bool yes = false;
+        MeshCheck told(cursor, kMarks);
         if (kind == "mddraw")
             yes = static_cast<DrawItem&>(d).draw(x(1), cursor);
         else
@@ -208,6 +260,7 @@ inline bool op(const std::string& line, std::vector<std::string>& calls, std::st
         std::memcpy(&state, bchBytes(*d.meshFile, d.mesh, 2, 0), 2);
         out = hx(yes) + ";" + hx(rs->m14) + "," + bytes(reinterpret_cast<const uint8_t*>(shader), 4) + "," + hx(rs->m28) + "," + bytes(kept, 4) +
               ";" + bytes(reinterpret_cast<const uint8_t*>(&gInstance->states->states[state].flags), 2) + ";" + written();
+        told.finish(out, &d);
     } else if (kind == "mdview") {
         static float view[12];
         for (size_t i = 0; i < 12; ++i) {
@@ -248,6 +301,11 @@ inline bool op(const std::string& line, std::vector<std::string>& calls, std::st
             std::memcpy(&places, b.table + 8 + 0x20 * k, 4);
             const uint16_t v[2] = {uint16_t(x(1)), uint16_t(x(2))};
             std::memcpy(LightBlock::of(b).host(places + 4 * x(0), 4, 0), v, 4);
+            for (const uint32_t eye : {0x10u, 0x14u}) {
+                uint32_t start;
+                std::memcpy(&start, b.table + eye + 0x20 * k, 4);
+                standIn(start + v[0]);
+            }
         }
     } else if (kind == "mdlinks") {
         MeshLinks& links = *mesh(gInstance, x(0))->links;
@@ -303,6 +361,8 @@ inline bool op(const std::string& line, std::vector<std::string>& calls, std::st
         uint32_t* const at = reinterpret_cast<uint32_t*>(lights().table);
         rs->depthList = {x(0) ? at : nullptr, x(0)};
         rs->maskList = {x(1) ? at + 0x80 / 4 : nullptr, x(1)};
+        standIn(sead::Heap::address3dsOf(at));
+        standIn(sead::Heap::address3dsOf(at + 0x80 / 4));
     } else if (kind == "mdtexture") {
         const MeshDraw& d = *mesh(gInstance, x(1));
         gTextures[x(0)].texture = {};
@@ -327,15 +387,22 @@ inline bool op(const std::string& line, std::vector<std::string>& calls, std::st
         }
     } else if (kind == "mdtables") {
         const MeshDraw& d = *mesh(gInstance, x(0));
+        MeshCheck told(rs->gpuMemory[0]->cursor);
         giveLightTables({*d.materialFile, d.material}, rs->gpuMemory[0]->cursor, lights().lights + 0x278 * x(1) + 4);
         out = written();
+        if (const uint8_t* const light = lights().lights + 0x278 * x(1) + 4; light[0x19C] < 8 && light[0x19E] < 8)   // numbers there are
+            told.finish(out);
     } else if (kind == "mdrow") {
+        MeshCheck told(rs->gpuMemory[0]->cursor);
         giveLightRow(rs->gpuMemory[0]->cursor, gInstance->states->states[x(0)], lights());
         out = written();
+        told.finish(out);
     } else if (kind == "mdshape") {
         static albw::gpu::CommandCursor none;
+        MeshCheck told(rs ? rs->gpuMemory[0]->cursor : none);
         mesh(gInstance, x(0))->drawShape(rs ? rs->gpuMemory[0]->cursor : none);
         out = written();
+        told.finish(out, mesh(gInstance, x(0)));
     } else {
         std::abort();
     }

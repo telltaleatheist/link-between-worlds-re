@@ -119,12 +119,19 @@ inline bool op(const std::string& line, std::string& out) {
         uint16_t i;
         std::memcpy(&i, bchBytes(*d.meshFile, d.mesh, 2, 0), 2);
         BchMaterialState& s = state(i);
+        CursorCheck told(rs->gpuMemory[0]->cursor);
         giveUniforms({*d.materialFile, d.material}, rs->gpuMemory[0]->cursor, s, rs->lights);
         out = stateOf(s) + ";" + (s.flags & 1 ? raw(lights().lights + 0x278 * s.m20, 0x238) : "") + ";" + mesh_draw_ops::written();
+        bool real = true;   // a made-up byte can give a light a number that none has
+        for (uint32_t k = 0; s.flags & 1 && k < 8; ++k)
+            real = real && lights().lights[0x278 * s.m20 + 8 + 0x2C * k] < 8;
+        if (real)
+            told.finish(out);
     } else if (kind == "murows" || kind == "mulight") {
         uint32_t to[0xC0 / 4];
         std::memset(to, 0x5A, sizeof to);
         const uint32_t* end;
+        ToldCheck told{true};
         if (kind == "murows") {
             float values[36] = {};
             many(2, values);
@@ -135,6 +142,8 @@ inline bool op(const std::string& line, std::string& out) {
             end = lightColorCommands(part, to);
         }
         out = hx(uint32_t(4 * (end - to))) + ";" + raw(to, kind == "murows" ? 0xC0 : 0x20);
+        if (kind == "murows" ? x(1) && x(1) <= 8 && x(0) + x(1) <= 96 : x(0) < 8)   // rows and a light there are
+            told.finish(to, end, out);
     }
     return true;
 }

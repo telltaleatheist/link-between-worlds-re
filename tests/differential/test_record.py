@@ -18,7 +18,7 @@ RECORD = ['src/platform/gfx/record/draw_record.h', 'src/platform/gfx/record/draw
 RECORDER = RECORD + ['tests/gfx/record_tests.cpp']
 BUILDERS = ['src/game/graphics/state_commands.cpp', 'src/game/graphics/viewport.cpp', 'src/game/graphics/display.cpp', 'src/game/engine/viewport_math.cpp',
             'src/game/sdk/gr_render_parts.cpp', 'src/game/sdk/gr_shader.cpp', 'src/game/sdk/gr_shader_full.cpp', 'src/game/sdk/gr_texture.cpp',
-            'src/game/sdk/gr_vertex.cpp']
+            'src/game/sdk/gr_vertex.cpp', 'src/game/graphics/mesh_lights.cpp', 'src/game/graphics/mesh_uniforms.cpp']
 # display.cpp calls into the rest of the start-up, so the program is that library's sources with the recorder and the tests
 TOLD = startup_run.GAME + RECORD + BUILDERS + ['tests/gfx/told_tests.cpp', 'tests/gfx/words_check.h']
 
@@ -55,5 +55,5 @@ def _t(name, function, exe, sources):
 
 for _n in ['settings', 'outside', 'stay', 'lists', 'order', 'sources', 'threads', 'changes', 'freed']:
     _t('record_' + _n, _n, _recorder, RECORDER)
-for _n in ['state', 'fixed', 'combiner', 'textures', 'vertices', 'shaders', 'screens', 'tables', 'unknown', 'caught']:
+for _n in ['state', 'fixed', 'combiner', 'textures', 'vertices', 'shaders', 'screens', 'tables', 'lights', 'fog', 'unknown', 'caught']:
     _t('record_told_' + _n, _n, _told, TOLD)

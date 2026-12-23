@@ -7,6 +7,7 @@
 #include "game/common/not_ported.h"
 #include "game/engine/mtx_math.h"
 #include "game/graphics/asset_singleton.h"
+#include "game/graphics/drawer_told.h"
 #include "game/graphics/gpu_memory.h"
 #include "game/graphics/holder_2330f8.h"
 #include "game/graphics/model_instance2.h"
@@ -14,6 +15,7 @@
 #include "game/graphics/render_singleton.h"
 #include "game/graphics/shader_holder.h"
 #include "game/graphics/shadow_shapes.h"
+#include "game/sdk/gx.h"
 #include "platform/ctr/le_bytes.h"
 
 namespace albw {
@@ -25,6 +27,7 @@ using albw_ctr::le16;
 using albw_ctr::le32;
 
 constexpr float kIdentity34[12] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
+constexpr uint32_t kVram = 0x1F000000;     // where the GPU's memory starts for the game
 constexpr uint32_t kGroupBones = 20;   // a group's room for bones' numbers, and the original's for their matrices
 
 BchRef plus(BchRef r, uint32_t off) { return {r.section, r.offset + off}; }
@@ -53,6 +56,7 @@ void giveMatrices(gpu::CommandCursor& cursor, const UniformSlot& slot, const flo
     const uint32_t rows = 3 * count, more = rows ? rows - 1 : 0;
     uint32_t* out = gpu::commandSpace(cursor.at, 8 + 4 * more, pc);
     const float* row = m[0];
+    drawer_told::tellRows(slot.first, row, more + 1);
     *out++ = slot.first | 0x80000000u;
     *out++ = 0x000F02C0;
     std::memcpy(out++, row + 3, 4);
@@ -84,6 +88,8 @@ void giveRuns(gpu::CommandCursor& cursor, uint16_t switches, const H3dRuns* runs
     head[0] = switches | 0x7FFF0000u;
     head[1] = 0x000F02B0;
     cursor.at += 8;
+    namespace record = albw_gfx::record;
+    record::tell(record::Switches{record::Stage::Vertex, switches});
     if (!runs)
         originalFaults(runsAt, "a mesh with no segments looked at: their runs read through null");
     for (uint32_t i = 0; i < runs->used; ++i) {
@@ -92,7 +98,15 @@ void giveRuns(gpu::CommandCursor& cursor, uint16_t switches, const H3dRuns* runs
                                     1, 0x000F0245, 1, 0x000F0231, 0, 0x0008025E, 0, 0x0008025E};
         std::memcpy(gpu::commandSpace(cursor.at, 18, pc), words, sizeof words);
         cursor.at += sizeof words;
+        if (record::told)   // where the triangles are is said from the start of the GPU's memory, and bit 31 how large their numbers are
+            record::told->draw({start >> 31 ? record::Draw::Halves : record::Draw::Bytes, nn::gx::virtualToPhysical(kVram) + (start & 0x7FFFFFFF), length,
+                                {record::Piece{{}, 0, length}}});
     }
+}
+
+// Our renderer told whose the next draws are, placed by `matrices` of the shader's.
+void tellMesh(const MeshDraw& mesh, uint32_t matrices) {
+    drawer_told::tellWhose(albw_gfx::record::Source::Model, mesh.instance, uint32_t(mesh.index), mesh.uniformRecord->slots[2].first, 3 * matrices);
 }
 
 // The runs of the mesh in its instance's slot of the render holder, from the half looked at last (as MeshDraw::update has
@@ -135,6 +149,7 @@ void giveMatrix(gpu::CommandCursor& cursor, const UniformSlot& slot, const float
     out[1] = 0x000F02C0;
     mtx34_to_shader_constants(out + 2, m, 0x00BF02C1);   // 0x001150CC
     cursor.at += 0x40;
+    drawer_told::tellRows(slot.first, m, 3);
 }
 
 // 0x00170328
@@ -159,6 +174,7 @@ void MeshDraw::drawShape(gpu::CommandCursor& cursor) const {
         else
             giveMatrix(cursor, uniformRecord->slots[2], instance->matrix104, 0x001706AC);
     }
+    tellMesh(*this, 1);
     const bool culled = (instance->flags & 0x2000000) != 0;
     if (posed) {
         if (culled)
@@ -210,12 +226,15 @@ void drawPosed(const MeshDraw& mesh, gpu::CommandCursor& cursor) {
                 mtx34_multiply(smooth[k], now, inverse);   // 0x00114E74
             }
             giveMatrices(cursor, slot, smooth, bones, 0x005684A4);
+            tellMesh(mesh, bones);
         } else if (g[0] & 2) {
             for (uint32_t k = 0; k < bones; ++k)
                 std::memcpy(rigid[k], boneMatrix(mesh, le16(g + 4 + 2 * k), 0x0056856C, 0x0056858C), sizeof rigid[k]);
             giveMatrices(cursor, slot, rigid, bones, 0x005685DC);
+            tellMesh(mesh, bones);
         } else {
             giveMatrix(cursor, slot, boneMatrix(mesh, le16(g + 4), 0x00568698, 0x001150CC), 0x005686AC);
+            tellMesh(mesh, 1);
         }
         callListAt(*groups.file, plus(at, 0x2C), cursor, 0x005686D4);
     }

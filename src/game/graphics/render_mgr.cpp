@@ -88,6 +88,7 @@ BchPlace heapBlock(sead::Heap* heap, uint32_t size, int32_t alignment) {
 void BchResource::create_(uint8_t* bytes, uint32_t size, sead::Heap* heap) {
     place_(bytes, size, heap);
     setUpBch(h3d, bytes, size, sections);
+    tellData_();
     bindModels();   // it stops unless the file was prepared, so h3d, its header and its contents are there after it
     sendParts_();
     const uint8_t* const header = h3d->header;
@@ -136,6 +137,18 @@ const BchResource::Faults BchResource::kCreateFaults = {0x00233FBC, 0x0023400C, 
                                                         0x0023439C, 0x002343C0, 0x002343C4, 0x002343EC};
 const BchResource::Faults BchResource::kLeaveFaults = {0x00233924, 0x00233978, 0x00233DB8, 0x00233DBC,
                                                        0x00233D1C, 0x00233D40, 0x00233D44, 0x00233D6C};
+
+void BchResource::tellData_() const {
+    if (!h3d->header)
+        return;
+    const auto part = [](const BchPlace& read, const BchPlace& placed, uint32_t size) {
+        const uint8_t* const bytes = (read.isSet() ? read : placed).host;
+        if (bytes && placed.address3ds)
+            albw_gfx::record::tell_changed(bytes, nn::gx::virtualToPhysical(placed.address3ds), size);
+    };
+    part(dataRead, sections[kBchData], le32(h3d->header + 0x2C));
+    part(dataExtRead, sections[kBchDataExt], le32(h3d->header + 0x30));
+}
 
 // Each part that has a size and both places: the commands, the data, its extension and block B (from its heap block), under
 // the display state's lock.
@@ -325,6 +338,7 @@ void BchResource::leaveVram(sead::Heap* heap) {
         gLoadingName = name.cstr();
         placeParts_(data, dataSize, heap, kLeaveFaults);
         setUpBch(h3d, data, dataSize, sections);
+        tellData_();
         if (h3d->header)
             bindModels_(kLeaveFaults);
         else if (le16(h3d->contents.host + 4))

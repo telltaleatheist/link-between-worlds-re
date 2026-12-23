@@ -1,9 +1,12 @@
-// What the layouts' and text's drawers tell our renderer beside the words they copy whole (docs/draw-record.md): a combiner stage and a
-// texture's sampling, in plain settings.
+// What the game's drawers tell our renderer beside the words they write (docs/draw-record.md): a combiner stage, a texture's sampling, a
+// shader's rows and whose mesh is drawn, in plain settings.
 #ifndef ALBW_GAME_GRAPHICS_DRAWER_TOLD_H
 #define ALBW_GAME_GRAPHICS_DRAWER_TOLD_H
 
 #include <cstdint>
+#include <cstring>
+#include <utility>
+#include <vector>
 
 #include "platform/gfx/record/draw_record.h"
 
@@ -32,6 +35,23 @@ inline void tellStage(uint8_t stage, const CombinerStage& s) {
 
 // A color as the game keeps it in a word: red in its lowest byte.
 inline Rgba colorOf(uint32_t word) { return {uint8_t(word), uint8_t(word >> 8), uint8_t(word >> 16), uint8_t(word >> 24)}; }
+
+// `count` of a shader's rows, four floats each, from the register its uniform has.
+inline void tellRows(uint32_t first, const float* v, uint32_t count, Stage stage = Stage::Vertex) {
+    if (!told)
+        return;
+    Rows rows{stage, uint8_t(first), std::vector<Row>(count)};
+    std::memcpy(rows.rows.data(), v, count * sizeof(Row));
+    tell(std::move(rows));
+}
+
+// Whose the next draws are: part `part` of `object`, whose place is in `rows` of the shader's rows from `first` on.
+inline void tellWhose(Source::Kind kind, const void* object, uint32_t part, uint32_t first, uint32_t rows) {
+    if (told)
+        tell(Whose{{kind, told->object(object), part}, uint8_t(first), uint8_t(rows)});
+}
+// The meshes are done: a draw after them says itself whose it is.
+inline void tellNoOnes() { tell(Whose()); }
 
 // How a texture is looked up, from the word the game's fonts and materials keep it in. None of them has smaller copies.
 inline TextureSampling samplingOf(uint8_t unit, uint32_t word) {

@@ -95,10 +95,12 @@ inline bool op(const std::string& line, std::vector<std::string>& calls, std::st
         static ShaderDraw1 first;
         static ShaderDraw2 second;
         albw::gpu::CommandCursor& c = RenderSingleton::sInstance->gpuMemory[0]->cursor;
+        CursorCheck told(c, kMarks);
         const bool yes = (x(0) ? static_cast<DrawItem&>(second) : static_cast<DrawItem&>(first)).draw(x(1), c);
         const uint32_t n = c.at - c.start;
         out = hx(yes) + ";" + hx(c.at) + "," + hx(c.start) + "," + hx(c.piece) + "," + hx(c.lengthSlot) + "," + hx(c.firstBytes) + ";" +
               (n ? bytes(reinterpret_cast<const uint8_t*>(albw::gpu::commandSpace(c.start, n / 4, 0)), n) : "");
+        told.finish(out);
     } else {
         std::abort();
     }

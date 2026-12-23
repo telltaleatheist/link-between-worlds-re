@@ -296,7 +296,9 @@ void FollowingView::setUp(FollowingView* self, int32_t w, int32_t h, int32_t mos
     makeWords(v.screen, 0x18);
     if (!v.screen.words)   // FIX (A): docs/fixes.md
         originalFaults(0x00561B7C, "no room for the words that draw into a view's picture: written through null");
+    albw_gfx::record::tell_list_begins();
     keepCount(v.screen, writeScreenCommands(v.setup, v.screen.words, 3, false));   // 0x00561B30
+    albw_gfx::record::tell_list_ends(v.screen.words);
 
     nn::gr::UnitSet set;   // 0x003CD3DC
     set.first.kind = 0;
@@ -309,7 +311,9 @@ void FollowingView::setUp(FollowingView* self, int32_t w, int32_t h, int32_t mos
     makeWords(v.texture, 0x32);
     if (!v.texture.words)   // FIX (A): docs/fixes.md
         originalFaults(0x00563230, "no room for the words of a view's texture: written through null");
+    albw_gfx::record::tell_list_begins();
     keepCount(v.texture, nn::gr::writeTextureCommands(set, v.texture.words, true));   // 0x00563710
+    albw_gfx::record::tell_list_ends(v.texture.words);
 
     if (void* const block = sead::allocFromCurrentHeap(RenderViewport::k3dsSize, sizeof(RenderViewport))) {
         RenderViewport::checkTarget(v.target);
@@ -356,6 +360,8 @@ void EyeView::draw(gpu::CommandCursor& cursor) {
     const uint32_t bytes = 4 * screen.count;
     if (bytes)
         std::memcpy(gpu::commandSpace(cursor.at, screen.count, crt::memcpyFirstAccess(cursor.at, 0, bytes)), screen.words, bytes);   // 0x0010E3C4
+    if (bytes)
+        albw_gfx::record::tell_call(screen.words);
     cursor.at += bytes;
     if (!viewport)
         originalFaults(0x003C1DAC, "a view with no viewport: its commands read through null");

@@ -40,10 +40,22 @@ def some(n):
 
 
 def row(r, on, switches=None):
-    """Row r of the lights, anything in it but which lights are on; `switches` every switch's byte, else each 0, 1 or anything."""
+    """Row r of the lights, anything in it but which lights are on; `switches` every switch's byte, else each 0, 1 or anything. Three of
+    four hold only what the game can have there, so that what our renderer is told of them can be compared too (mesh_lights_ops.h)."""
     v = bytearray(some(0x278))
     for at in FLAGS:
         v[at] = draw.choice((0, 0, 1, draw.randrange(256))) if switches is None else switches
+    if draw.randrange(4):
+        for i in range(8):
+            part = 8 + 0x2C * i
+            v[part] = i
+            v[part + 0x18] &= 1
+            for at, bits in ((0x14, 0xFFFF), (0x1C, 0xFFFFF), (0x20, 0xFFFFF), (0x24, 0x1FFF1FFF), (0x28, 0x1FFF)):
+                v[part + at:part + at + 4] = (int.from_bytes(v[part + at:part + at + 4], 'little') & bits).to_bytes(4, 'little')
+        v[0x188] &= 0xF
+        v[0x1A0] &= 7
+        v[0x1A2] &= 7
+        v[0x189:0x18D] = bytes(b & 3 for b in v[0x189:0x18D])
     v[0x168:0x170] = bytes(draw.choice((1, 1, 0xFF)) if i in on else 0 for i in range(8))
     return 'mlrow %x 0 %s' % (r, v.hex())
 
@@ -59,7 +71,8 @@ def state(i, flags, r=0, which=0, kept=None):
 
 
 def parameters(i, switches=None, depth=None, given=None):
-    given = some(4) if given is None else given
+    if given is None:
+        given = bytes(b & m for b, m in zip(some(4), (0xF, 3, 3, 3))) if draw.randrange(4) else some(4)
     return ['mlpar %x 6 %02x' % (i, draw.randrange(256) if switches is None else switches), 'mlpar %x a4 %s' % (i, given.hex())] + \
         ([] if depth is None else ['mlpar %x c4 %s' % (i, struct.pack('<I', depth).hex())])
 

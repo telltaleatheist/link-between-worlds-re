@@ -62,9 +62,27 @@ void tell_list(const SurfaceList& l, const FilePlaces&) {
     tell(WriteDepth{(m.framebuffer_access[3] & 2) != 0, (m.framebuffer_access[3] & 1) != 0});
 }
 
-void tell_list(const TexturesList& l, const FilePlaces&) { tell(TextureUse{{false, false, false}, l.second_place_for_third}); }
+void tell_list(const TexturesList& l, const FilePlaces&) {
+    tell(TextureUse{{l.on[0], l.on[1], l.on[2]}, l.second_place_for_third});
+    for (uint8_t i = 0; i < l.units.size(); ++i) {
+        const TexturesList::Unit& u = l.units[i];
+        tell(TextureBorder{i, {}});
+        tell(TextureSize{i, 0, 0});
+        tell(TextureFormat{i, u.format});
+        tell(TextureSampling{i, TextureSampling::Kind(u.kind), TextureSampling::Wrap(u.s), TextureSampling::Wrap(u.t), false, false, TextureSampling::NearestMip});
+        tell(TextureLevels{i});
+        tell(TextureImage{i, {}});
+    }
+}
 
 uint32_t address(const InData& d, const FilePlaces& places) { return (d.ext ? places.data_ext : places.data) + d.offset; }
+
+void tell_list(const TextureList& l, const FilePlaces& places) {
+    tell(TextureSize{l.unit, l.width, l.height});
+    tell(TextureLastLevel{l.unit, l.last_level});
+    tell(TextureImage{l.unit, {address(l.image, places)}});
+    tell(TextureFormat{l.unit, l.format});
+}
 
 void tell_list(const InputsList& l, const FilePlaces& places) {
     tell_rows(l.inputs.rows);
@@ -114,6 +132,7 @@ void each(const FileLists& l, F f) {
     all(l.lists.ends);
     all(l.lists.indices);
     all(l.tables);
+    all(l.lists.units);
 }
 
 }  // namespace

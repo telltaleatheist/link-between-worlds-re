@@ -15,6 +15,7 @@
 #include <variant>
 
 #include "../../src/game/graphics/display.h"
+#include "../../src/game/graphics/mesh_draw.h"
 #include "../../src/game/graphics/state_commands.h"
 #include "../../src/game/graphics/viewport.h"
 #include "../../src/game/sdk/gr_render_parts.h"
@@ -47,6 +48,7 @@ Each(F...) -> Each<F...>;
 // Every number of what is told, one after another.
 template <typename F>
 static void numbers(Setting& s, F f) {
+    const auto three = [&](auto& c) { f(c.r); f(c.g); f(c.b); };
     const auto place = [&](uint32_t& address) { f(address, 8u); };   // the words leave out an address's last 3 bits
     std::visit(Each{
         [&](ShadowOutput& v) { f(v.on); }, [&](BlendColor& v) { f(v.value.r); f(v.value.g); f(v.value.b); f(v.value.a); },
@@ -72,7 +74,30 @@ static void numbers(Setting& s, F f) {
         [&](TextureImage& v) { for (int i = 0; i < (v.unit ? 1 : 6); ++i) place(v.address[i]); }, [&](TextureSize& v) { f(v.width); f(v.height); },
         [&](TextureFormat& v) { f(v.format); }, [&](TextureSampling& v) { f(v.kind); f(v.s); f(v.t); f(v.linear_up); f(v.linear_down); f(v.mips); },
         [&](TextureLevels& v) { f(v.bias); f(v.first); f(v.last); }, [&](TextureBorder& v) { f(v.color.r); f(v.color.g); f(v.color.b); f(v.color.a); },
-        [&](LightTableNext& v) { f(v.table); },
+        [&](TextureLastLevel& v) { f(v.last); }, [&](LightTableNext& v) { f(v.table); },
+        [&](Light& v) {
+            three(v.source.specular0); three(v.source.specular1); three(v.source.diffuse); three(v.source.ambient);
+            for (auto& p : v.source.position) f(p);
+            for (auto& p : v.source.spot) f(p);
+            f(v.source.directional); f(v.source.two_sided_diffuse); f(v.source.geometric_factor0); f(v.source.geometric_factor1);
+            f(v.source.dist_atten_bias); f(v.source.dist_atten_scale);
+        },
+        [&](LightColors& v) { three(v.specular0); three(v.specular1); three(v.diffuse); three(v.ambient); },
+        [&](LightPosition& v) { for (auto& p : v.position) f(p); }, [&](LightSpot& v) { for (auto& p : v.spot) f(p); },
+        [&](LightAround& v) { three(v.color); }, [&](LightOrder& v) { for (uint8_t& l : v.light) f(l); },
+        [&](LightingRule& v) {
+            albw_gfx::LightingConfig& c = v.config;
+            for (auto* on : {&c.enable_shadow, &c.enable_primary_alpha, &c.enable_secondary_alpha, &c.shadow_primary, &c.shadow_secondary, &c.shadow_invert, &c.shadow_alpha,
+                             &c.clamp_highlights, &c.disable_bump_renorm, &c.disable_lut_d0, &c.disable_lut_d1, &c.disable_lut_fr, &c.disable_lut_rr, &c.disable_lut_rg, &c.disable_lut_rb})
+                f(*on);
+            f(c.config); f(c.bump_selector); f(c.shadow_selector); f(c.bump_mode); f(c.disable_shadow); f(c.disable_spot_atten); f(c.disable_dist_atten);
+        },
+        [&](LightingInputs& v) { for (int k = 0; k < 7; ++k) { f(v.absolute[k]); f(v.input[k]); f(v.scale[k]); } },
+        [&](FogTable& v) {   // of one step
+            auto steps = std::make_shared<std::vector<Step>>(*v.steps);
+            f(steps->at(3).value); f(steps->at(3).to_next);
+            v.steps = steps;
+        },
         [&](LightTableSteps& v) {   // of one step
             auto steps = std::make_shared<std::vector<Step>>(*v.steps);
             f(steps->at(3).value); f(steps->at(3).to_next);
@@ -192,7 +217,9 @@ private:
             [](const CombinerConstant& v) { return int(v.stage); }, [](const TextureImage& v) { return int(v.unit); },
             [](const TextureSize& v) { return int(v.unit); }, [](const TextureFormat& v) { return int(v.unit); },
             [](const TextureSampling& v) { return int(v.unit); }, [](const TextureLevels& v) { return int(v.unit); },
-            [](const TextureBorder& v) { return int(v.unit); }, [](const Rows& v) { return int(v.stage); }, [](const Switches& v) { return int(v.stage); },
+            [](const TextureBorder& v) { return int(v.unit); }, [](const TextureLastLevel& v) { return int(v.unit); }, [](const Light& v) { return int(v.light); },
+            [](const LightColors& v) { return int(v.light); }, [](const LightPosition& v) { return int(v.light); }, [](const LightSpot& v) { return int(v.light); },
+            [](const Rows& v) { return int(v.stage); }, [](const Switches& v) { return int(v.stage); },
             [](const Loop& v) { return 8 * int(v.stage) + v.number; }, [](const InputValue& v) { return int(v.input); }, [](const auto&) { return 0; }}, s);
     }
     bool choose(size_t kind, int part, int fields, bool before) {
@@ -611,6 +638,119 @@ static void tables() {
     }
 }
 
+// The lights as a material's list writes them (mesh_lights.cpp), then parts of them alone.
+static void lights() {
+    using namespace albw::display;
+    Both all;
+    for (int i = 0; i < 300; ++i) {
+        all.anew(i);
+        std::vector<uint8_t> light(0x1B0);
+        const auto word = [&](size_t at, uint32_t v) { std::memcpy(&light[at], &v, 4); };
+        for (size_t k = 0; k < 3; ++k)
+            light[k] = one(256);
+        const bool none = below(3) == 0;
+        for (uint32_t k = 0; k < 8; ++k) {
+            const size_t at = 4 + 0x2C * k;
+            light[at] = uint8_t(k);
+            for (size_t b = 1; b < 4; ++b)
+                light[at + b] = one(2);
+            for (size_t b = 4; b < 16; ++b)
+                light[at + b] = one(256);
+            word(at + 0x10, g_random());
+            word(at + 0x14, below(0x10000));
+            light[at + 0x18] = one(2);
+            word(at + 0x1C, below(0x100000));
+            word(at + 0x20, below(0x100000));
+            word(at + 0x24, below(0x2000) | below(0x2000) << 16);
+            word(at + 0x28, below(0x2000));
+            for (const size_t on : {0x164, 0x16C, 0x174, 0x17C})
+                light[on + k] = one(2);
+            if (none)
+                light[0x164 + k] = 0;
+        }
+        light[0x184] = one(16);
+        for (size_t at = 0x185; at < 0x189; ++at)
+            light[at] = one(4);
+        for (size_t at = 0x189; at < 0x192; ++at)
+            light[at] = one(2);
+        const bool head = one(2);
+        check("the lights' rule", all.run([&](uint32_t* out) { return lightingCommands(light.data(), out, head); }));
+        check("the lights", all.run([&](uint32_t* out) { return lightsCommands(light.data(), out); }));
+        const uint8_t which = one(8);
+        uint8_t* const part = &light[4 + 0x2C * which];
+        for (size_t b = 4; b < 16; ++b)
+            part[b] = one(256);
+        check("a light's colors alone", all.run([&](uint32_t* out) { return lightColorCommands(part, out); }));
+        // The rest by words of our own: the game writes them as part of more.
+        check("where a light is", all.run([&](uint32_t* out) {
+            const uint16_t at[3] = {uint16_t(g_random()), uint16_t(g_random()), uint16_t(g_random())};
+            tell(LightPosition{which, {at[0], at[1], at[2]}});
+            out[0] = at[0] | uint32_t(at[1]) << 16;
+            out[1] = 0x801F0144 + 0x10u * which;
+            out[2] = at[2];
+            out[3] = 0;
+            return out + 4;
+        }));
+        check("which way a light looks", all.run([&](uint32_t* out) {
+            const int to[3] = {int(below(0x2000)) - 0x1000, int(below(0x2000)) - 0x1000, int(below(0x2000)) - 0x1000};
+            tell(LightSpot{which, {int16_t(to[0]), int16_t(to[1]), int16_t(to[2])}});
+            out[0] = (uint32_t(to[0]) & 0x1FFF) | (uint32_t(to[1]) & 0x1FFF) << 16;
+            out[1] = 0x801F0146 + 0x10u * which;
+            out[2] = uint32_t(to[2]) & 0x1FFF;
+            out[3] = 0;
+            return out + 4;
+        }));
+        check("what each lighting table is looked up by", all.run([&](uint32_t* out) {
+            LightingInputs v;
+            uint32_t words[3] = {};
+            for (int k = 0; k < 7; ++k) {
+                v.absolute[k] = one(2);
+                v.input[k] = decltype(v.input[k] + 0)(one(6));
+                v.scale[k] = one(8);
+                words[0] |= uint32_t(!v.absolute[k]) << (4 * k + 1);
+                words[1] |= uint32_t(v.input[k]) << (4 * k);
+                words[2] |= uint32_t(v.scale[k]) << (4 * k);
+            }
+            tell(v);
+            for (uint32_t k = 0; k < 3; ++k) {
+                *out++ = words[k];
+                *out++ = 0xF01D0 + k;
+            }
+            return out;
+        }));
+        check("a texture's last level alone", all.run([&](uint32_t* out) {
+            const uint8_t unit = one(3), last = one(8);
+            tell(TextureLastLevel{unit, last});
+            out[0] = uint32_t(last) << 16;
+            out[1] = 0x40000 | (unit == 0 ? 0x84 : unit == 1 ? 0x94 : 0x9C);
+            return out + 2;
+        }));
+    }
+}
+
+// The fog's table, by words of our own: its numbers' maker is the original's (0x00564B90).
+static void fog() {
+    Both all;
+    for (int i = 0; i < 200; ++i) {
+        all.anew(i);
+        check("the fog", all.run([&](uint32_t* out) {
+            auto steps = std::make_shared<std::vector<Step>>();
+            *out++ = 0;
+            *out++ = 0xF00E6;
+            for (uint32_t k = 0; k < 128; ++k) {
+                const int value = int(below(0x800)), next = int(below(0x2000)) - 0x1000;
+                steps->push_back({int16_t(value), int16_t(next)});
+                *out++ = uint32_t(value) << 13 | (uint32_t(next) & 0x1FFF);
+                if (k == 0)
+                    *out++ = 0x07FF00E8;
+            }
+            *out++ = 0;
+            tell(FogTable{steps});
+            return out;
+        }));
+    }
+}
+
 // One word written, or one thing told, that the other side doesn't have or the reader doesn't know: each has to be said, a 0 too.
 static void unknown() {
     const auto said = [](const std::vector<std::string>& s, const char* what) { return s.size() == 1 && s[0].find(what) != std::string::npos; };
@@ -624,17 +764,19 @@ static void unknown() {
         });
     };
     const auto expect = [](bool ok, const char* what) { check(what, ok ? std::vector<std::string>() : std::vector<std::string>{"not said"}); };
-    for (const uint32_t reg : {0xE8u, 0x140u, 0x1C4u}) {   // the fog's table, a light's color, the lights' terms
+    for (const uint32_t reg : {0x48u, 0xA8u, 0x1C7u}) {   // the extra clipping plane's numbers, a made-up texture's color, one with no meaning known
         expect(said(one(reg, 0), "doesn't know it"), "a register the reader doesn't know, with 0");
         expect(said(one(reg, 5), "doesn't know it"), "a register the reader doesn't know");
     }
-    expect(said(one(0x10, 0, LightAround()), "doesn't know it"), "a setting the reader doesn't know");
-    expect(said(one(0x10, 0, LightOrder()), "doesn't know it"), "another");
     expect(said(one(0x1C8, 0), "no table is chosen"), "a lighting table's step for no table");
+    expect(said(one(0xE8, 0), "none is chosen"), "a step of the fog's table for none");
     expect(one(0x22A, 7, FirstVertex{7}).empty(), "the first vertex");
     expect(said(one(0x22A, 7, FirstVertex{3}), "first vertex"), "another first vertex");
     expect(said(one(0x22A, 0), "no one told"), "a first vertex of 0 that no one told of");
     expect(one(0x10, 0, View()).empty(), "a view, which is in no word");
+    expect(one(0x10, 0, Whose()).empty(), "nor is whose the draws are");
+    for (const Setting& s : {Setting(LightPosition()), Setting(LightSpot()), Setting(LightAround()), Setting(LightOrder())})
+        expect(!one(0x10, 0, s).empty(), "a light's setting told that is in no word");
     expect(said(one(0x10, 0, Cull::CounterClockwise), "isn't written"), "a setting told that is in no word");
     expect(said(one(0x40, 5, Cull::CounterClockwise), "no one told of"), "a bit that no one told of");
     expect(said(one(0x2B0, 0, Switches()), "every list has"), "a bit that every list has, left out");
@@ -647,8 +789,8 @@ static void caught() {
     Spoiler spoiler;
     g_spoiler = &spoiler;
     for (int pass = 0; pass < 4; ++pass)
-        for (const auto run : {state, fixed, combiner, textures, vertices, shaders, screens, tables})
-            for (int i = 0; i < (run == fixed ? 100 : run == shaders ? 5 : run == combiner ? 8 : 1); ++i)   // those that tell the fewest times, more often
+        for (const auto run : {state, fixed, combiner, textures, vertices, shaders, screens, tables, lights, fog})
+            for (int i = 0; i < (run == fixed ? 100 : run == shaders ? 5 : run == combiner ? 8 : run == lights ? 4 : 1); ++i)   // those that tell the fewest times, more often
                 run();
     g_spoiler = nullptr;
     std::set<size_t> kinds;
@@ -659,13 +801,13 @@ static void caught() {
                                  (how == Spoiler::LeftOut ? ", left out" : how == Spoiler::LeftOver ? ", left over" : ", number " + std::to_string(how) + " wrong");
         check(name.c_str(), count.caught ? std::vector<std::string>() : std::vector<std::string>{"not seen in " + std::to_string(count.tried) + " tries"});
     }
-    check("the kinds told", kinds.size() >= 42 ? std::vector<std::string>() : std::vector<std::string>{"only " + std::to_string(kinds.size())});
+    check("the kinds told", kinds.size() >= 60 ? std::vector<std::string>() : std::vector<std::string>{"only " + std::to_string(kinds.size())});
 }
 
 int main(int argc, char** argv) {
     albw_test::installQuietFaults();
     const std::map<std::string, void (*)()> kTests = {{"state", state}, {"fixed", fixed}, {"combiner", combiner}, {"textures", textures},
-                                                       {"vertices", vertices}, {"shaders", shaders}, {"screens", screens}, {"tables", tables}, {"unknown", unknown}, {"caught", caught}};
+                                                       {"vertices", vertices}, {"shaders", shaders}, {"screens", screens}, {"tables", tables}, {"lights", lights}, {"fog", fog}, {"unknown", unknown}, {"caught", caught}};
     const auto it = kTests.find(argc > 1 ? argv[1] : "");
     if (it != kTests.end())
         it->second();

@@ -500,7 +500,7 @@ once, as a file's format; the `file-lists` check keeps their reader to that.
 2. For a function that writes words from settings alone, add it to `tests/gfx/told_tests.cpp`: made-up settings the 3DS has, through `Both::run`.
    Run some one after another on the same `Both`, so that a setting left over from the one before shows.
 3. For a drawing from the player's files, make a `ToldCheck` (`tests/objects/told_ops.h`) before the op of the start-up's test program that
-   draws, and call its `finish` with the first and last word. A difference comes out in the op's answer as `;told:`, and the test fails.
+   draws, and call its `finish` with the first and last word (`CursorCheck` and `BlockCheck` find those themselves). A difference comes out in the op's answer as `;told:`, and the test fails.
 4. When it fails with "this reader doesn't know it", the drawing sets a register, or tells a setting, that no other did before. Add a `part(...)`
    line to `compare`: a name, the register and its bits, the setting's `State::Part`, and what the register holds for it. A bit that means nothing
    for the picture goes in `leftOut`, with what it is. Nothing the reader doesn't know passes, not even a 0.

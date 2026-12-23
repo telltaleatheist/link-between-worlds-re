@@ -4,6 +4,7 @@
 
 #include "game/common/not_ported.h"
 #include "game/common/object_0070bb18.h"
+#include "game/graphics/drawer_told.h"
 #include "game/graphics/gpu_memory.h"
 #include "game/graphics/light_block.h"
 #include "game/graphics/light_ctrl.h"
@@ -20,6 +21,7 @@ namespace {
 
 using albw_ctr::le16;
 using albw_ctr::le32;
+namespace record = albw_gfx::record;
 
 BchRef plus(BchRef r, uint32_t off) { return {r.section, r.offset + off}; }
 
@@ -80,6 +82,17 @@ void callShaderList(const H3dResource& file, BchRef record, int list, gpu::Comma
     callListAt(file, plus(record, 8 + 8 * uint32_t(list)), cursor, 0x001703F4);
 }
 
+void giveNoFog(gpu::CommandCursor& cursor, uint32_t pc) {
+    give(cursor, 0, 0x000100E0, pc);
+    record::tell(record::FogOn{false});
+}
+
+// Which lighting table the next steps are for.
+void chooseTable(gpu::CommandCursor& cursor, uint32_t table) {
+    give(cursor, table, 0x000F01C5, 0x0010E3C4);
+    record::tell(record::LightTableNext{albw_gfx::LutId(table >> 8)});
+}
+
 // What an instance marks its meshes with in the stencil (inline in 0x001708A0, three times).
 void giveMark(gpu::CommandCursor& cursor, uint32_t test, uint32_t keep, uint16_t read, uint16_t write) {
     uint32_t words[12] = {test, 0x000F0105, keep, 0x000F0106};
@@ -89,6 +102,12 @@ void giveMark(gpu::CommandCursor& cursor, uint32_t test, uint32_t keep, uint16_t
     words[10] = write | 1u;
     words[11] = 0x00010115;
     giveAll(cursor, words, 12, 0x00170F24);
+    record::tell(record::StencilTest{(test & 1) != 0, record::Compare(test >> 4 & 7)});
+    record::tell(record::StencilValues{uint8_t(test >> 16), uint8_t(test >> 24), uint8_t(test >> 8)});
+    const record::StencilOp op = keep ? record::StencilOp::Replace : record::StencilOp::Keep;   // 0x222: the instance's number, whatever is there
+    record::tell(record::StencilOps{op, op, op});
+    record::tell(record::ReadDepth{(read & 2) != 0, true});
+    record::tell(record::WriteDepth{(write & 2) != 0, true});
 }
 
 }  // namespace
@@ -132,7 +151,7 @@ void giveMaterial(MeshDraw& mesh, gpu::CommandCursor& cursor, bool shader) {
     if (state.flags & 0x10)
         render->m2D = uint8_t(giveFog(material, cursor, state, lights, uint16_t(int8_t(render->m2D))));
     else
-        give(cursor, 0, 0x000100E0, 0x00170A30);
+        giveNoFog(cursor, 0x00170A30);
 
     const Parameters parameters(material, 0x00170A40);
     const uint32_t name = bchWordAsRead(parameters.file, parameters.at, 0x00170A48);
@@ -225,6 +244,8 @@ void giveShader(const MaterialPlace& material, const UniformRecord& uniforms, gp
     for (int i = 0; i < 3; ++i) {
         const uint32_t words[6] = {slots[3 + i].first | 0x80000000u, 0x804F02C0, rows[i][0], rows[i][1], rows[i][2], rows[i][3]};
         giveAll(cursor, words, 6, 0x001704D4);
+        const float row[4] = {0, i == 2 ? 1.0f : 0.0f, 0, i == 2 ? 0.0f : 1.0f};
+        drawer_told::tellRows(slots[3 + i].first, row, 1);
     }
 }
 
@@ -242,9 +263,14 @@ uint16_t giveFog(const MaterialPlace&, gpu::CommandCursor& cursor, const BchMate
     const uint8_t* const fog = b.host(at, 6, 0x00565168);
     give(cursor, (fog[0] ? 5u : 0u) | (fog[1] ? 0x10000u : 0u), 0x000500E0, 0x00565194);
     give(cursor, le32(fog + 2) & 0x00FFFFFF, 0x000F00E1, 0x005651A0);
+    record::tell(record::FogOn{fog[0] != 0});
+    record::tell(record::FogDirection{fog[1] != 0});
+    record::tell(record::FogColor{{fog[2], fog[3], fog[4], 0}});
     if (state.m22 != last && fog[0]) {
         std::memcpy(gpu::commandSpace(cursor.at, 0x210 / 4, 0x00110D44), b.host(at + 8, 0x210, 0x00110D44), 0x210);
         cursor.at += 0x210;
+        if (state.m22 < lights.fogs.size() && lights.fogs[state.m22])
+            record::tell(record::FogTable{lights.fogs[state.m22]});
     }
     return state.m22;
 }
@@ -275,6 +301,7 @@ void giveLightsNow(const MaterialPlace& material, gpu::CommandCursor& cursor, Bc
     } else {
         *out++ = 0;
         *out++ = 0x000F004E;
+        record::tell(record::DepthOffset{0});
     }
     giveAll(cursor, words, uint32_t(out - words), 0x00565C84);
     giveTextures(material, cursor, state, 0x00565D14);
@@ -299,12 +326,20 @@ void giveLightTables(const MaterialPlace& material, gpu::CommandCursor& cursor, 
         if (bchIsSet(p.file, at, 0x00565A94)) {
             const BchTarget table = bchTarget(p.file, at, 0x00565A94);
             both = *bchBytes(*table.file, table.ref, 1, 0x00565AA0) & 1;
-            give(cursor, kTables[i], 0x000F01C5, 0x0010E3C4);
+            chooseTable(cursor, kTables[i]);
             callListAt(*table.file, plus(table.ref, 4), cursor, 0x00565ACC);
         }
         whole |= both ? 0 : 1u << kBits[i];
     }
     gpu::commandSpace(head, 1, 0x00565B7C)[0] = whole;
+    record::LightingInputs inputs;
+    const uint32_t by = le32(p.bytes(0xB0, 4, 0x0010E3C4)), scale = le32(p.bytes(0xB8, 4, 0x0010E3C4));   // a table's four bits each
+    for (uint32_t k = 0; k < 7; ++k) {
+        inputs.absolute[k] = !(whole >> (4 * k + 1) & 1);
+        inputs.input[k] = (k == albw_gfx::kSlotSpot ? light[0x19C] : by >> (4 * k)) & 7;
+        inputs.scale[k] = (k == albw_gfx::kSlotSpot ? light[0x19E] : scale >> (4 * k)) & 7;
+    }
+    record::tell(inputs);
 }
 
 // 0x004CF6E0
@@ -317,8 +352,10 @@ void giveInstanceColors(const ModelInstance& instance, gpu::CommandCursor& curso
         colors[k] = (le32(instance.colors->slots[k].color) & 0x00FFFFFF) | (state.m24[k] & 0xFF000000);
     for (uint32_t i = 0; i < 6; ++i) {
         const uint32_t which = (state.m08 >> (4 * i)) & 0xF;
-        if (which < 2 && !(instance.flags & (which ? 0x10000 : 0x80000)))
+        if (which < 2 && !(instance.flags & (which ? 0x10000 : 0x80000))) {
             give(cursor, colors[which], (kStages[i] + 3u) | 0x000F0000, which ? 0x004CF808 : 0x004CF7C8);
+            record::tell(record::CombinerConstant{uint8_t(i), drawer_told::colorOf(colors[which])});
+        }
     }
 }
 
@@ -335,7 +372,7 @@ void giveSpotTables(const MaterialPlace&, gpu::CommandCursor& cursor, const BchM
             if (!from.file)
                 originalFaults(k ? 0x005659E4 : 0x00565978, "a light's table that isn't a file's: read wherever its word points");
             const BchTarget table = bchTarget(*from.file, from.at, k ? 0x005659E4 : 0x00565978);
-            give(cursor, (k ? 0x1000 : 0x800) + (i << 8), 0x000F01C5, 0x0010E3C4);
+            chooseTable(cursor, (k ? 0x1000 : 0x800) + (i << 8));
             callListAt(*table.file, plus(table.ref, 4), cursor, k ? 0x005659E4 : 0x00565978);
         }
     }

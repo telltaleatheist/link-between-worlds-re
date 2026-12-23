@@ -238,8 +238,20 @@ const Known kSurface[] = {
     {0x104, 0x104, 3, 0xFF71, true}, {0x105, 0x105, 0xF, 0xFFFFFF71, true}, {0x106, 0x106, 0xF, 0x777, true}, {0x107, 0x107, 0xF, 0x1F71, true},
     {0x110, 0x111, 0xF, 1, true}, {0x112, 0x113, 1, 0xF, true}, {0x114, 0x115, 1, 3, true}, {0x23D, 0x23D, 0xF, 1, true}, {0x2C0, 0x2C8, 0xF, kAny, false},
 };
-// One that uses no texture; bits 12 and 16 say nothing of the picture.
-const Known kTextures[] = {{0x80, 0x80, 0xF, 0x13000, true}, {0x23D, 0x23D, 0xF, 1, true}};
+// One that uses no texture, and one that does; bits 12 and 16 of the first register say nothing of the picture.
+const Known kNoTextures[] = {{0x80, 0x80, 0xF, 0x13000, true}, {0x23D, 0x23D, 0xF, 1, true}};
+const Known kTextures[] = {
+    {0x80, 0x80, 0xF, 0x13007, true}, {0x81, 0x82, 0xF, 0, true}, {0x83, 0x83, 0xF, 0x30007720, true}, {0x84, 0x85, 0xF, 0, true}, {0x8E, 0x8E, 0xF, 0xF, true},
+    {0x91, 0x92, 0xF, 0, true}, {0x93, 0x93, 0xF, 0x7720, true}, {0x94, 0x95, 0xF, 0, true}, {0x96, 0x96, 0xF, 0xF, true},
+    {0x99, 0x9A, 0xF, 0, true}, {0x9B, 0x9B, 0xF, 0x7720, true}, {0x9C, 0x9D, 0xF, 0, true}, {0x9E, 0x9E, 0xF, 0xF, true}, {0x23D, 0x23D, 0xF, 1, true},
+};
+// A texture put in unit k, whose registers start at kUnits[k].
+constexpr uint16_t kUnits[3] = {0x82, 0x92, 0x9A}, kUnitFormats[3] = {0x8E, 0x96, 0x9E};
+const Known kTexture[3][5] = {
+    {{0x82, 0x82, 0xF, 0x07FF07FF, true}, {0x84, 0x84, 4, 0x000F0000, true}, {0x85, 0x85, 0xF, kAny, true}, {0x8E, 0x8E, 0xF, 0xF, true}, {0x23D, 0x23D, 0xF, 1, true}},
+    {{0x92, 0x92, 0xF, 0x07FF07FF, true}, {0x94, 0x94, 4, 0x000F0000, true}, {0x95, 0x95, 0xF, kAny, true}, {0x96, 0x96, 0xF, 0xF, true}, {0x23D, 0x23D, 0xF, 1, true}},
+    {{0x9A, 0x9A, 0xF, 0x07FF07FF, true}, {0x9C, 0x9C, 4, 0x000F0000, true}, {0x9D, 0x9D, 0xF, kAny, true}, {0x9E, 0x9E, 0xF, 0xF, true}, {0x23D, 0x23D, 0xF, 1, true}},
+};
 const Known kInputs[] = {
     {0x200, 0x200, 0xF, kAny, true}, {0x201, 0x202, 0xF, kAny, true}, {0x203, 0x205, 0xF, kAny, true}, {0x232, 0x235, 0xF, kAny, false}, {0x23D, 0x23D, 0xF, 1, true},
     {0x242, 0x242, 1, 0xF, true}, {0x2B9, 0x2B9, 0xB, 0xA000000F, true}, {0x2BB, 0x2BB, 0xF, kAny, true}, {0x2BC, 0x2BC, 0xF, 0xFFFF, true}, {0x2C0, 0x2C8, 0xF, kAny, false},
@@ -298,11 +310,18 @@ const char* take(const BchView&, const std::vector<RegisterWrite>& w, SurfaceLis
     return nullptr;
 }
 const char* take(const BchView&, const std::vector<RegisterWrite>& w, TexturesList* s) {
-    if (std::any_of(w.begin(), w.end(), [](const RegisterWrite& x) { return x.reg == 0x80 && x.mask && x.value & 7; })) return "textures: written by the game once they are found";
-    if (const char* why = unknown(w, kTextures)) return why;
-    SurfaceSettings m;
-    take_surface(fold(w), &m);
-    s->second_place_for_third = m.texture2_uses_coord1;
+    const FoldedRegisters regs = fold(w);
+    const Folded R{regs};
+    const bool any = std::any_of(w.begin(), w.end(), [](const RegisterWrite& x) { return x.reg == 0x80 && x.mask && x.value & 7; });
+    if (const char* why = any ? unknown(w, kTextures) : unknown(w, kNoTextures)) return why;
+    s->second_place_for_third = R[0x80] >> 13 & 1;
+    for (int k = 0; any && k < 3; k++) {
+        const uint32_t how = R[uint16_t(kUnits[k] + 1)], format = R[kUnitFormats[k]];
+        if (format >= (uint32_t)albw_gfx::kTexFormatCount) return "a format the hardware doesn't have";
+        s->on[k] = R[0x80] >> k & 1;
+        s->units.push_back({uint8_t(how >> 28), uint8_t(how >> 12 & 7), uint8_t(how >> 8 & 7), albw_gfx::TexFormat(format)});
+        if (s->units.back().s > 3 || s->units.back().t > 3) return "a way to repeat a texture the hardware doesn't have";
+    }
     return nullptr;
 }
 const char* take(const BchView& v, const std::vector<RegisterWrite>& w, InputsList* s) {
@@ -345,6 +364,25 @@ const char* take(const BchView&, const std::vector<RegisterWrite>& w, LightTable
         s->steps.push_back({(int16_t)(r.value & 0xFFF), (int16_t)(r.value >> 23 & 1 ? -size : size)});
     }
     return s->steps.size() == 256 ? nullptr : "another number of steps than 256";
+}
+const char* take(const BchView& v, const std::vector<RegisterWrite>& w, TextureList* s) {
+    if (const char* why = unknown(w, kTexture[s->unit])) return why;
+    const FoldedRegisters regs = fold(w);
+    const Folded R{regs};
+    const uint16_t at = kUnits[s->unit];
+    s->width = uint16_t(R[at] >> 16);
+    s->height = uint16_t(R[at] & 0xFFFF);
+    s->last_level = uint8_t(R[at + 2] >> 16);
+    const uint32_t format = R[kUnitFormats[s->unit]];
+    if (format >= (uint32_t)albw_gfx::kTexFormatCount) return "a format the hardware doesn't have";
+    s->format = albw_gfx::TexFormat(format);
+    for (const RegisterWrite& r : w) {
+        if (r.reg != at + 3) continue;
+        const int t = v.relocation(r.at);
+        if (t != 5 && t != 10) return "an image that isn't in the file's data";
+        s->image = {t == 10, le32(v.data() + r.at)};
+    }
+    return nullptr;
 }
 // `inputs`: what opened the mesh, or null.
 const char* take_end(const std::vector<RegisterWrite>& w, const InputsList* inputs, InputsEndList* s) {
@@ -415,6 +453,14 @@ public:
         }
         return true;
     }
+    bool texture(uint32_t record) {
+        for (uint8_t unit = 0; unit < 3; unit++)
+            if (!list(record + 8 * unit, &out_->units, [&](const std::vector<RegisterWrite>& w, TextureList* l) {
+                    l->unit = unit;
+                    return take(v_, w, l);
+                })) return false;
+        return true;
+    }
     bool tables(uint32_t record) {
         if (!v_.has(record, 8)) return false;
         const uint32_t entries = v_.word(record), n = le32(v_.data() + record + 4) & 0x0FFFFFFF;
@@ -443,7 +489,7 @@ bool bch_read_lists(const uint8_t* d, size_t n, BchLists* out) {
         for (uint32_t i = 0; i < count; i++) if (!(r.*read)(v.word(table + (uint64_t)i * 4))) return false;
         return true;
     };
-    if (!each(0, &Reader::model) || !each(0x30, &Reader::tables)) return false;
+    if (!each(0, &Reader::model) || !each(0x30, &Reader::tables) || !each(0x24, &Reader::texture)) return false;
     *out = std::move(res);
     return true;
 }

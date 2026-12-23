@@ -47,8 +47,10 @@ bytes of a register (0x40 to 0x2FF), and by reading which registers of a group a
 | `TextureImage`, `TextureSize`, `TextureFormat`, `TextureSampling` | one another | `0x0041E948`: only what differs from the last letter's sheet |
 | `ColorBuffer`, `DepthBuffer` | each other; `TargetSize` is set each time | `0x00561B30`, by its flags |
 | `TextureLevels` | the rest of the texture | `0x004205A4` |
+| `TextureLastLevel` | the first level and the bias, which share its register | a model file's list for a texture put in a unit by an animation or by name |
 | `TextureBorder` | the rest of the texture | `0x00565204` |
 | `LightColors` | the rest of the light | `0x00562A88` |
+| `LightPosition`, `LightSpot` | the rest of the light | `0x005655D0` (a kept list of lights), `0x003FA6B0` (the other eye's) |
 | `LightAround` | the lights | `0x00565204` |
 | `LightTableNext`, then `LightTableSteps` | the other tables | `0x00565A10`, `0x00565904`: which table is next, then a list of the file's with the steps |
 | `LightCount` | `LightOrder` | `0x003CBC1C` |
@@ -74,12 +76,12 @@ setting we forgot to pass on, and the tests can say so.
 | ends it | `end_list(place)`: the place is the list's bytes or its 3DS address, whichever the game calls it by |
 | calls it | `call(place)` |
 | copies its words into the frame instead of calling it | `call(place)` too: to the GPU it is the same |
-| changes words in it after it was made | the whole list told again, at the same place (`begin_list` to `end_list`) |
+| changes words in it after it was made | the whole list told again before the call, at the same place (`begin_list` to `end_list`) |
 | moves it | `move_list` |
 | frees it, or its whole heap | `freed(bytes, size)` and `freed(address, size)` ("Memory that is freed") |
 
 The model instances whose shapes the game makes (`0x00171510`) are the known case of a change: a new number of corners and new switches before every
-call.
+call. `tellPass` (`model_instance2.cpp`) tells such a list whole each time.
 
 - A call does what the GPU does. The list's settings are applied on top of what was there, its draws take the state at that point, and what it set
   stays set after it. A list holds only what was told in it, so the same list called twice can draw two different things.
@@ -97,15 +99,17 @@ call.
 | a layer recorded once | `render_singleton.cpp`, `gpu_memory.cpp` | where it starts in its block |
 | the start-up's fixed settings: depth, masks, state, a shader's own | `render_singleton.cpp`, `shader_holder.cpp`, `holder_2c3034.cpp`, `app_framework.cpp`, `object_0070b800.cpp` | its bytes, or the address in the GPU's memory it was copied to |
 | a view's target and size | `viewport.cpp` | its address in the GPU's memory, or in the heap when that memory was full |
-| a model file's shaders, and its materials' textures when the game writes them again | `bch_file.cpp` | the address the game calls it by |
+| a model file's shaders, and its materials' textures when the game writes them again | `bch_file.cpp` | the address the game calls it by: in the GPU's memory when the file's lists were copied there |
+| a material's lights, kept from the first mesh that has it | `mesh_lights.cpp` | its 3DS address; its bytes when it is too long for the room it has |
+| where each light is for the left eye and for the right | `light_buffers.cpp` | where it starts in its block |
+| a view's own picture: the picture drawn into, and the picture as a texture | `holder_2c3034.cpp` | their bytes |
 | a model file's own ("The lists in the model files") | the tool that made the file; told in `bch_file.cpp` | the address the game calls it by |
 | a texture file's (`.ctpk`) | `render_mgr.cpp` | its 3DS address |
 | the shape renderer's shaders and its shapes' vertices | `primitive_renderer.cpp` | their bytes |
 
 A list whose words aren't all told is let go when it ends (`tell_list_dropped`), with any list there was at its place, so a call of it counts in
-`lists_not_told` instead of passing for whole: the effects' states (`effect_renderer.cpp`), and the lists of the models that are changed before
-every call (`model_instance2.cpp`). Not told either is which lighting table is next
-where a mesh is drawn (`0x00565A10`, `0x00565904`): a table's list called there gives its steps to no table.
+`lists_not_told` instead of passing for whole: the effects' states (`effect_renderer.cpp`), and the list of a model that is changed before every call,
+until its first call tells it whole (`model_instance2.cpp`).
 
 ### The lists in the model files
 
@@ -115,7 +119,7 @@ words are read: as a part of a file format, once, when the game takes the file i
 readers (docs/materials.md, docs/models.md) go through it too.
 
 - **When.** The loader (`setUpBch`, `0x003FCCF8`) has the file read into plain settings the first time and keeps them with the prepared file. It
-  then tells every list at the address the game calls it by. When a file is taken out of the GPU's memory (`0x0023387C`) its parts have new
+  then tells every list at the address the game calls it by, and where the bytes of its vertices, corners and textures are (`BchResource::tellData_`). When a file is taken out of the GPU's memory (`0x0023387C`) its parts have new
   addresses: the same settings are told again with those, and no word is read a second time.
 - **Where.** The lists' place is the 3DS address of the commands' part, in main memory or the GPU's. Vertices and indices are told by the address
   their part has for the GPU. What was told of the old place is forgotten when that memory is handed out again, like any other list's.
@@ -126,7 +130,8 @@ readers (docs/materials.md, docs/models.md) go through it too.
 | A list of | Tells |
 |---|---|
 | a material's settings | `Cull`, the combiner whole, `ShadowOutput` off, `Mixing`, `BlendRule`, `LogicOp` and `BlendColor` where the file has them, the alpha, stencil and depth tests, what is read and written, rows (from 11 on, the material's own) |
-| a material's textures | `TextureUse` with none on. One with textures is told by the game's own writing of it (`0x003FC354`), once they are found by name |
+| a material's textures | `TextureUse`, and for each unit how its texture is repeated and which format it has. The file has no picture and no size there: the game writes the list again (`0x003FC354`) once the textures are found by name, and tells it then |
+| a texture, once for each of the three units | `TextureSize`, `TextureLastLevel`, `TextureImage`, `TextureFormat`: another picture in the unit, looked up as the one before was |
 | a mesh's opening | `Inputs`, `InputValue` for each that is the same for every vertex, rows 6 to 8 |
 | a mesh's closing | `Inputs` with only the ones left that are the same for every vertex, and their values set to 0 |
 | a mesh's group | `Switches`, and the `Draw` |
@@ -136,8 +141,8 @@ readers (docs/materials.md, docs/models.md) go through it too.
 - **A closing sets values for places past the mesh's own inputs too.** The words number them by place, which stands for no input then. They are not
   told: every opening gives all the values its mesh reads.
 - **What the player's files have** (counted on 2026-12-23 with `file_lists_tests dump`, every version 0x21 file in the dump, 3,136 of them): 16,496
-  lists of materials' settings, 17,035 openings and as many closings, 8,781 groups and 998 lighting tables, all told. Of the 16,496 lists of
-  textures, 333 have none and are told; the other 16,163 are the game's to write. The 28 files of version 0x20 are refused by the game's loader.
+  lists of materials' settings and as many of materials' textures, 17,035 openings and as many closings, 8,781 groups, 998 lighting tables and
+  46,077 of textures (three for each of 15,359). All are told. The 28 files of version 0x20 are refused by the game's loader.
 
 ### Memory that is freed
 
@@ -155,6 +160,36 @@ answers null, and `take_changed()` names the range, so that a texture made from 
 
 **What this doesn't see:** a list written over another in memory that stays the owner's, by code that tells nothing. Such code names the place
 itself (`tell_list_dropped`), as the effects' states and the changing models do.
+
+## Models
+
+A mesh is drawn by a chain of lists and of words written on the spot (`MeshDraw::draw`, src/game/graphics/mesh_draw.cpp and the files beside it). The
+file's lists are told once, when the file is loaded. What the game writes between them is told where it is written.
+
+| Step | Told on the spot | Told in a list |
+|---|---|---|
+| the material's shader and settings (`mesh_material.cpp`) | the rows its texture coordinates start from | the shader, the material's settings |
+| the fog of the material's place | `FogOn`, `FogDirection`, `FogColor`, and `FogTable` when it is another place's than the last mesh's | |
+| its lighting tables | `LightTableNext` before each, `LightingInputs` after them | `LightTableSteps` |
+| its lights (`mesh_lights.cpp`) | where each light is and which way it looks, when a kept list is called again | the rest, kept with the material's state |
+| its colors (`mesh_uniforms.cpp`) | the combiner's constants, blend color, borders, texture matrices, the light around | |
+| its textures | | the material's own, or the one an animation has put there |
+| what marks it in the stencil, and an instance's own colors | `StencilTest` and the rest, `CombinerConstant` | |
+| where it is (`mesh_draw.cpp`) | the matrices, as rows | |
+| what is drawn | whose it is; with culling, `Switches` and a `Draw` for each run of triangles seen | the mesh's opening, its groups with their `Draw`, its closing |
+
+- **Whose a draw is.** A file's list draws for every instance of the model, so its `Draw` can't say. `Whose` is a setting for that: the model's
+  instance, the mesh, and the rows its place is in, told before the lists are called. A draw whose piece names no source takes the one told last.
+  `drawMeshes` takes it back after the last mesh.
+- **Meshes with culling** don't call their groups' lists. The game writes the runs of triangles that can be seen, one draw each.
+- **See-through models** (`mesh_pairs.cpp`) are drawn twice, first into the depth alone, so that only what is in front shows. The second drawing calls
+  the list that keeps what lies at the same depth, sets the blend color to how solid the model is, and turns the alpha test off for one with holes.
+- **Shadows** (`shadow.cpp`) are `ModelShadow`, and turn the fog off.
+- **The lights' kept lists.** A material's lights are written into a list once and called again while nothing of them changes. Where the lights are
+  can change every frame, so that is written after each call. For the second eye there is a list of its own with only that (`0x003FA6B0`).
+- **The fog's table** goes with its numbers: `LightBuffers::fogs` has each place's steps, given by whoever makes the table's words (`0x00564B90`).
+  A place with none tells no table, and then the test fails.
+- **Memory.** A setting is 456 bytes, and a surface's list has about 45 of them. They are kept for as long as the file is loaded.
 
 ## Layouts and text
 
@@ -257,19 +292,34 @@ The reader is `tests/gfx/words_check.h`. The library's builders and the fixed li
 (`tests/gfx/told_tests.cpp`), one after another on the same registers, so what one leaves alone has to stay in the record too. A register that was
 written with nothing told about it is a failure, unless the reader lists it as left out or as following from the shader. So is a register, or a
 setting told, that the reader doesn't know at all, whatever its value. `record_told_caught` is the reader's own test: each setting left out, left
-over from the one before, and each of its numbers changed, one thing at a time, has to be seen.
+over from the one before, and each of its numbers changed, one thing at a time, has to be seen. It covers every setting the words have. `View` and `Whose`
+are in no word.
 
 **The lists in the model files** are compared with their own words apart from the reader that tells them: `tests/gfx/file_words.h` does a file's
 relocations by itself. `file_lists_dump` does it for every list of every model file in the player's dump, `file_lists_refused` for made-up files with
 one thing no such list is known to have, and `checkLists` below for the files the game's own loader has put in memory. A closing is compared after its
 opening, and a lighting table after a word that chooses one.
 
-What a draw came from isn't in the words. The tests of the functions that say it check it with expectations written by hand.
+What a draw came from isn't in the words. The tests of the functions that say it check it with expectations written by hand, and those of the meshes
+and shadows look it up (`ToldCheck::whose`): the instance and the mesh drawn, and the rows its matrix is in.
 
 **The whole of what the interface draws** is compared too, wherever a test already runs it (`tests/objects/told_ops.h`): the layouts, windows and
 text of the player's own files, the text boxes, and the top screen's interface as the frame draws it. A case that differs has `;told:` and the first
 difference in its answer, so it fails against the original's answer like any other. Each of these also looks up every texture and vertex address of
 its draws, and expects the bytes of ours that are there on the 3DS.
+
+**The models** are compared the same way, in every test that draws one: single meshes and materials, lights, pairs, shadows, a whole layer of the world,
+a view's own picture, and the battle's and the crack's pictures.
+
+- `CursorCheck` is for meshes written at a cursor, `BlockCheck` for what goes into the GPU's block. Both read the called lists too, the files' and the
+  ones in the GPU's memory.
+- Meshes with different vertices follow one another in one list. A constant left over from the mesh before, which no input of this one reads, isn't
+  compared (`compare_unread`).
+- The tests' own things write registers under 0x40 where they are drawn, so that the order shows. The check passes those over (`kMarks`).
+- Some cases need states no file can have, such as a mark's numbers with bits in the wrong place. After `mdmadeup 1` the words are still compared with
+  the original's, and not with what was told, which has no way to say such a thing.
+- Where a test needs to see which list is called, `standIn` puts one of its own there. It sets the blend color to its own address, in its words and
+  in what is told, so another list called in its place shows.
 
 **Every list told in a run** can be compared with its own words (`checkLists`): called alone on a GPU no one has set, it has to leave the same
 registers behind as its words do. `startup_lists_told` does so for the lists of the start-up, the first scene, model and texture files, and says by

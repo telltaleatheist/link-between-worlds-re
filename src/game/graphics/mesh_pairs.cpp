@@ -6,6 +6,7 @@
 #include "game/graphics/render_mgr.h"
 #include "game/graphics/render_singleton.h"
 #include "game/sead/heap.h"
+#include "platform/gfx/record/draw_record.h"
 
 namespace albw {
 namespace display {
@@ -75,10 +76,16 @@ bool MeshDraw0Second::draw(uint32_t kind, gpu::CommandCursor& cursor) {
         render->lastMesh = nullptr;
     giveMaterial(*this, cursor, true);
     if (!mB0) {
-        if (mB1)
+        namespace record = albw_gfx::record;
+        if (mB1) {
             givePair(cursor, 0, 0x00030104, 0x00330A40);
+            record::tell(record::AlphaTest{false, record::Compare::Never});
+            record::tell(record::AlphaReference{0});
+        }
         callList(cursor, render->depthList);
-        givePair(cursor, albw_f32_to_u32(instance->m154 * 255.0f) << 24, 0x000F0103, 0x00330B04);
+        const uint32_t solid = albw_f32_to_u32(instance->m154 * 255.0f);
+        givePair(cursor, solid << 24, 0x000F0103, 0x00330B04);
+        record::tell(record::BlendColor{{0, 0, 0, uint8_t(solid)}});
     }
     drawShape(cursor);
     return true;

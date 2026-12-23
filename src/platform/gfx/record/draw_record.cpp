@@ -74,7 +74,15 @@ void apply(State& s, const TextureImage& v) { s.image[v.unit] = v; know(s, State
 void apply(State& s, const TextureSize& v) { s.size[v.unit] = v; know(s, State::kTextureSize + v.unit); }
 void apply(State& s, const TextureFormat& v) { s.format[v.unit] = v; know(s, State::kTextureFormat + v.unit); }
 void apply(State& s, const TextureSampling& v) { s.sampling[v.unit] = v; know(s, State::kTextureSampling + v.unit); }
-void apply(State& s, const TextureLevels& v) { s.levels[v.unit] = v; know(s, State::kTextureLevels + v.unit); }
+void apply(State& s, const TextureLevels& v) {
+    s.levels[v.unit] = v;
+    know(s, State::kTextureLevels + v.unit);
+    know(s, State::kTextureLastLevel + v.unit);
+}
+void apply(State& s, const TextureLastLevel& v) {
+    s.levels[v.unit].last = v.last;
+    know(s, State::kTextureLastLevel + v.unit);
+}
 void apply(State& s, const TextureBorder& v) { s.border[v.unit] = v; know(s, State::kTextureBorder + v.unit); }
 
 void apply(State& s, const LightingOn& v) { s.lighting_on = v.on; know(s, State::kLightingOn); }
@@ -88,8 +96,16 @@ void apply(State& s, const LightColors& v) {
 }
 void apply(State& s, const Light& v) {
     s.lighting.light[v.light] = v.source;
-    know(s, State::kLight + v.light);
-    know(s, State::kLightColors + v.light);
+    for (const int part : {State::kLight, State::kLightColors, State::kLightPosition, State::kLightSpot})
+        know(s, part + v.light);
+}
+void apply(State& s, const LightPosition& v) {
+    std::copy(v.position, v.position + 3, s.lighting.light[v.light].position);
+    know(s, State::kLightPosition + v.light);
+}
+void apply(State& s, const LightSpot& v) {
+    std::copy(v.spot, v.spot + 3, s.lighting.light[v.light].spot);
+    know(s, State::kLightSpot + v.light);
 }
 void apply(State& s, const LightAround& v) { s.lighting.global_ambient = v.color; know(s, State::kLightAround); }
 void apply(State& s, const LightCount& v) { s.lighting.max_light_index = uint8_t(v.count ? v.count - 1 : 0); know(s, State::kLightCount); }
@@ -144,6 +160,7 @@ void apply(State& s, const Inputs& v) {
 void apply(State& s, const InputValue& v) { s.input_value[v.input] = v.value; know(s, State::kInputValue + v.input); }
 void apply(State& s, const FirstVertex& v) { s.first_vertex = v; know(s, State::kFirstVertex); }
 void apply(State& s, const Shape& v) { s.shape = v; know(s, State::kShape); }
+void apply(State& s, const Whose& v) { s.whose = v; know(s, State::kWhose); }
 
 // A setting for a unit, stage, light, table or input there isn't is left out.
 template <typename T>
@@ -156,9 +173,12 @@ bool fits(const TextureSize& v) { return v.unit < 3; }
 bool fits(const TextureFormat& v) { return v.unit < 3; }
 bool fits(const TextureSampling& v) { return v.unit < 3; }
 bool fits(const TextureLevels& v) { return v.unit < 3; }
+bool fits(const TextureLastLevel& v) { return v.unit < 3; }
 bool fits(const TextureBorder& v) { return v.unit < 3; }
 bool fits(const Light& v) { return v.light < 8; }
 bool fits(const LightColors& v) { return v.light < 8; }
+bool fits(const LightPosition& v) { return v.light < 8; }
+bool fits(const LightSpot& v) { return v.light < 8; }
 bool fits(const LightTable& v) { return v.table < 24; }
 bool fits(const LightTableNext& v) { return v.table < 24; }
 bool fits(const Loop& v) { return v.number < 4; }
@@ -201,8 +221,15 @@ struct Recorder::Kept {
     }
     void play(const Draw& v, Frame& out) {
         out.events.emplace_back(Drawn{state, v});
-        for (Piece& p : std::get<Drawn>(out.events.back()).draw.pieces)
+        for (Piece& p : std::get<Drawn>(out.events.back()).draw.pieces) {
+            if (p.source.kind == Source::Unknown) {
+                p.source = state.whose.source;
+                p.moving_first = state.whose.moving_first;
+                p.moving_count = state.whose.moving_count;
+                p.jumped = state.whose.jumped;
+            }
             p.repeat = seen[{state.view.screen, state.view.eye, state.view.layer, p.source.kind, p.source.object, p.source.part}]++;
+        }
     }
     void play(const Fill& v, Frame& out) { out.events.emplace_back(v); }
     void play(const Copy& v, Frame& out) { out.events.emplace_back(v); }

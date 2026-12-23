@@ -161,8 +161,8 @@ def mesh_shape(c):
         cases.append((BASE + full(BOWA, *a.bones(0, flags, 1, 0)) + [MADE] + pose(2) + shapes(1, ('-', 'm0')), None))
     for f0, f1 in ((0, 0), (1, 2), (2, 1), (1, 1), (2, 2), (1, 0)):
         cases.append((bee(*b.bones(0, f0, 2, 1, 0), *b.bones(0, f1, 0, 4, k=1), *b.bones(0, f1, 3, 1, 0, 2, k=2)) + shapes(1), None))
-    for flags in (1, 2):   # no bones: the first row of the group before
-        cases.append((bee(*b.bones(0, flags, 1, 2), *b.bones(0, flags, k=1), *b.bones(0, flags, k=2)) + shapes(1), None))
+    for flags in (1, 2):   # no bones: the first row of the group before, and a command as long as if there were 64
+        cases.append((bee(*b.bones(0, flags, 1, 2), *b.bones(0, flags, k=1), *b.bones(0, flags, k=2)) + ['mdmadeup 1'] + shapes(1), None))
         cases.append((BASE + full(BOWA, *a.bones(0, flags, *([0, 1] * 10))) + [MADE] + pose(2) + shapes(1), None))   # twenty
     cases.append((BASE + full(BOWR, *r.groups(0, 0)) + [MADE] + pose(3) + shapes(2), None))
     for gone in (('o',), ('c',), ('0',), ('o', 'c', '0')):

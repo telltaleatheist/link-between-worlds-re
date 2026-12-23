@@ -294,8 +294,10 @@ bool op(const std::string& line, albw::AppFramework& fw, const Screens& screens,
         }
     } else if (kind == "eydraw") {
         GpuMemoryObject& g = *rs->gpuMemory[v.at(1)];
+        CursorCheck told(g.cursor, kMarks);
         view(v.at(0))->draw(g.cursor);
         out = frame_draw_ops::kept(g, fw, screens);
+        told.finish(out);
     } else if (kind == "eystep") {
         view(v.at(0))->step();
     } else if (kind != "eylook") {

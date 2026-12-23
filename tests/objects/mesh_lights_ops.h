@@ -31,6 +31,23 @@ inline MaterialPlace material(uint32_t i) {
     return {*m.h3d, h3dMaterialAt(*m.h3d, m.model, i, 0)};
 }
 
+// Whether row `r` is one the game can have: a made-up byte or word there gives a light no number, or more than its place in a GPU's word has room for.
+inline bool isReal(uint32_t r) {
+    const uint8_t* const light = row(r) + 4;
+    const auto word = [](const uint8_t* at) {
+        uint32_t v;
+        std::memcpy(&v, at, 4);
+        return v;
+    };
+    for (uint32_t i = 0; i < 8; ++i) {
+        const uint8_t* const part = light + 4 + 0x2C * i;
+        if (part[0] >= 8 || part[0x18] > 1 || word(part + 0x14) >> 16 || word(part + 0x1C) >> 20 || word(part + 0x20) >> 20 || word(part + 0x24) & 0xE000E000 ||
+            word(part + 0x28) >> 13)
+            return false;
+    }
+    return light[0x19C] < 8 && light[0x19E] < 8 && light[0x184] < 16 && light[0x185] < 4 && light[0x186] < 4 && light[0x187] < 4 && light[0x188] < 4;
+}
+
 // Where the states' lists start, and their words.
 inline uint32_t* lists(uint32_t& words) {
     const BchStateSet& s = *gInstance->states;
@@ -163,19 +180,25 @@ inline bool op(const std::string& line, std::vector<std::string>&, std::string& 
         colorLights(material(x(0)), lights(), s);
         out = bytes(row(s.m20), 0x278);
     } else if (kind == "mlhead" || kind == "mlall" || kind == "mlone" || kind == "mldepth") {
+        ToldCheck told{true};
         const uint32_t* const end = kind == "mlhead"  ? lightingCommands(row(x(0)) + 4, text, x(1) != 0)
                                     : kind == "mlall" ? lightsCommands(row(x(0)) + 4, text)
                                     : kind == "mlone" ? lightCommands(row(x(0)) + 8 + 0x2C * x(1), text)
                                                       : depthOffsetCommands(lights(), text, f(0));
         out = raw(text, size_t(end - text));
+        if (kind == "mldepth" || isReal(x(0)))
+            told.finish(text, end, out);
     } else {
         albw::gpu::CommandCursor& cursor = RenderSingleton::sInstance->gpuMemory[0]->cursor;
         const uint32_t from = cursor.at;
+        CursorCheck told(cursor);
         if (kind == "mlkept" || (kind == "mlspill" && x(1)))
             giveKeptLights(material(x(0)), cursor, state(x(0)), lights());
         else
             giveLights(material(x(0)), cursor, state(x(0)), lights());
         out = kind == "mlspill" ? raw(&state(x(0)).flags, 1) + ";" + plain(from) : written(x(0));
+        if (!(state(x(0)).flags & 1) || isReal(state(x(0)).m20))
+            told.finish(out);
     }
     return true;
 }

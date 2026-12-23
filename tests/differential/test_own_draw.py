@@ -39,14 +39,15 @@ def own_mesh(c):
         ops = [BEGIN, 'mzwords']
         for n in (0, 1, 2, 0x5A, 0x55555556, 0xFFFFFFFF, 0x80000000):
             for use in (0, 1, 2, 0xFFFFFFFF):
-                ops += ['mztri %x' % n, 'mzuse %x' % use, 'mzbool %x' % r.getrandbits(32)] + READY + ['mddraw 0 0', 'mzwords']
+                ops += ['mztri %x' % n, 'mzuse %x' % use, 'mzbool %x' % (0x7FFF0000 | r.getrandbits(16))] + READY + ['mddraw 0 0', 'mzwords']
             ops += [END, BEGIN]
         ops += ['mztri 3', 'mzuse 0'] + [op for k in (0, 1, 2, 5, 7) for op in READY + ['mddraw 0 %x' % k]]
         ops += ['mzat ' + FS(*(r.uniform(-9, 9) for _ in range(12)))] + READY + ['mddraw 0 0', 'mdlast -', 'mddraw 0 0', 'mzwords']
         ops += ['mdkeep 14 1', 'mddraw 0 0', 'mdkeep 18 7', 'mddraw 0 0']   # another binary's shader there, then another of the same
         ops += ['vb 168 0', 'mddraw 0 0', 'vb 168 ff', 'vme 0 0 9c 0', 'mddraw 0 0', 'mddraw 0 7', 'mzwords']
-        ops += ['vme 0 0 9c 1', 'mzbare 0', 'mzuse 0', 'mzbool 1234', 'mztri 4', 'mddraw 0 0', 'mzwords', 'mzuse 1', 'mddraw 0 0', 'mzbare 1', 'mzbool 5678',
+        ops += ['vme 0 0 9c 1', 'mzbare 0', 'mzuse 0', 'mzbool 7fff1234', 'mztri 4', 'mddraw 0 0', 'mzwords', 'mzuse 1', 'mddraw 0 0', 'mzbare 1', 'mzbool 7fff5678',
                 'mztri 5', 'mddraw 0 0', 'mzwords']   # with no list of its own
+        ops += ['mdmadeup 1', 'mzbool %x' % r.getrandbits(32), 'mzuse 0', 'mddraw 0 0', 'mzwords']   # its switches' word taken whole
         add(BASE + ON + model + MADE + ops + [END])
     add(BASE + ON + fresco((0x4DC, 0)) + MADE + [BEGIN, 'mztri 2'] + READY + ['mddraw 0 0'], 'fault@1715c0')
     startup_run.run(c, 'startup_own_mesh', cases, functions=[(0x00171510, 344)], start=[BASE + ON, BASE])

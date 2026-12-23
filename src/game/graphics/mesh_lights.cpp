@@ -13,6 +13,7 @@
 #include "game/graphics/state_commands.h"
 #include "game/graphics/viewport.h"
 #include "platform/ctr/le_bytes.h"
+#include "platform/gfx/record/draw_record.h"
 
 namespace albw {
 namespace display {
@@ -20,6 +21,7 @@ namespace display {
 namespace {
 
 using albw_ctr::le32;
+namespace record = albw_gfx::record;
 
 constexpr uint32_t kLights = 8;          // the lights a row has room for
 constexpr uint32_t kLightBytes = 0x2C;   // one of them in the row's lighting state, from +0x04 on
@@ -53,6 +55,18 @@ const uint8_t* partOf(const uint8_t* light, uint32_t i) { return light + 4 + kLi
 // Three bytes as the lights' registers have a color: ten bits each, the first the highest.
 uint32_t color(const uint8_t* c) { return uint32_t(c[0]) << 20 | uint32_t(c[1]) << 10 | c[2]; }
 
+// The same for our renderer.
+albw_gfx::Color10 color10(const uint8_t* c) { return {c[0], c[1], c[2]}; }
+record::LightPosition positionOf(const uint8_t* part) {
+    const uint32_t xy = le32(part + 0x10);
+    return {part[0], {uint16_t(xy), uint16_t(xy >> 16), uint16_t(le32(part + 0x14))}};
+}
+record::LightSpot spotOf(const uint8_t* part) {
+    const auto signed13 = [](uint32_t v) { return int16_t(int32_t((v & 0x1FFF) ^ 0x1000) - 0x1000); };
+    const uint32_t xy = le32(part + 0x24);
+    return {part[0], {signed13(xy), signed13(xy >> 16), signed13(le32(part + 0x28))}};
+}
+
 const uint8_t* bytesOf(const uint32_t& word) { return reinterpret_cast<const uint8_t*>(&word); }
 
 uint32_t* put(uint32_t* out, uint32_t value, uint32_t header) {
@@ -74,11 +88,17 @@ uint32_t float24(uint32_t bits) {
     return ((bits << 9) >> 16) | e << 16 | sign << 23;
 }
 
+// The number such a one stands for.
+float fromFloat24(uint32_t bits) {
+    return albw_f32_from_bits(bits & 0x7FFFFF ? (bits >> 23 & 1) << 31 | ((bits >> 16 & 0x7F) + 0x40) << 23 | (bits & 0xFFFF) << 7 : bits << 8);
+}
+
 // The depth's part of a list: the material's own offset with bit 5 of its state's flags, else none.
 uint32_t* depthPart(const MaterialPlace& material, const LightBuffers& lights, const BchMaterialState& state, uint32_t* out,
                     uint32_t pc) {
     if (state.flags & 0x20)
         return depthOffsetCommands(lights, out, albw_f32_from_bits(le32(Parameters(material, pc).bytes + 0xC4)));
+    record::tell(record::DepthOffset{0});
     return put(out, 0, 0x000F004E);
 }
 
@@ -97,6 +117,7 @@ void callOwn(gpu::CommandCursor& cursor, const BchMaterialState& state, uint32_t
         const uint32_t words = state.longWords - 2;
         std::memcpy(gpu::commandSpace(cursor.at, words, pc), state.longLights, 4 * words);
         cursor.at += 4 * words;
+        record::tell_call(state.longLights);
     } else if (state.m0C) {
         cursor.call(state.m0C, 4 * state.m10);
     }
@@ -117,6 +138,8 @@ void callKept(gpu::CommandCursor& cursor, const BchMaterialState& state, const u
         out[4] = le32(part + 0x28);
         out[5] = 0;
         cursor.at += 24;
+        record::tell(positionOf(part));
+        record::tell(spotOf(part));
     }
 }
 
@@ -190,6 +213,38 @@ uint32_t* lightingCommands(const uint8_t* light, uint32_t* out, bool head) {
     out = put(out, with | 0x80000400u, 0x000F01C3);
     out = put(out, without, 0x000F01C4);
     out = put(out, count == 0, 0x000F01C6);
+    if (record::told) {
+        record::tell(record::LightingOn{count != 0});
+        record::tell(record::LightAround{color10(light)});
+        record::tell(record::LightCount{uint8_t(count ? count : 1)});
+        record::LightingRule rule;
+        albw_gfx::LightingConfig& c = rule.config;
+        c.enable_shadow = on(0x189) || on(0x18A) || on(0x18B);
+        c.enable_primary_alpha = light[0x185] & 1;
+        c.enable_secondary_alpha = light[0x185] >> 1 & 1;
+        c.config = light[0x184] & 0xF;
+        c.shadow_primary = on(0x189);
+        c.shadow_secondary = on(0x18A);
+        c.shadow_invert = on(0x18C);
+        c.shadow_alpha = on(0x18B);
+        c.bump_selector = light[0x188] & 3;
+        c.shadow_selector = light[0x186] & 3;
+        c.clamp_highlights = on(0x18E);
+        c.bump_mode = bump & 3;
+        c.disable_bump_renorm = bump && !light[0x18D];
+        c.disable_shadow = uint8_t(without);
+        c.disable_spot_atten = uint8_t(without >> 8);
+        c.disable_dist_atten = uint8_t(without >> 24);
+        c.disable_lut_d0 = off(0x18F);
+        c.disable_lut_d1 = off(0x190);
+        c.disable_lut_fr = off(0x185);
+        c.disable_lut_rr = c.disable_lut_rg = c.disable_lut_rb = off(0x191);
+        record::tell(rule);
+        record::LightOrder order;
+        for (uint32_t i = 0; i < kLights; ++i)
+            order.light[i] = numbers >> (4 * i) & 7;
+        record::tell(order);
+    }
     return put(out, numbers, 0x000F01D9);
 }
 
@@ -213,6 +268,22 @@ uint32_t* lightCommands(const uint8_t* part, uint32_t* out) {
     *out++ = le32(part + 0x1C);   // how it fades with distance
     *out++ = le32(part + 0x20);
     *out++ = 0;
+    albw_gfx::LightSource s;
+    s.specular0 = color10(part + 0x0A);
+    s.specular1 = color10(part + 0x0D);
+    s.diffuse = color10(part + 0x04);
+    s.ambient = color10(part + 0x07);
+    const record::LightPosition position = positionOf(part);
+    const record::LightSpot spot = spotOf(part);
+    std::memcpy(s.position, position.position, sizeof s.position);
+    std::memcpy(s.spot, spot.spot, sizeof s.spot);
+    s.directional = part[0x18] & 1;
+    s.two_sided_diffuse = part[1] != 0;
+    s.geometric_factor0 = part[2] != 0;
+    s.geometric_factor1 = part[3] != 0;
+    s.dist_atten_bias = le32(part + 0x1C);
+    s.dist_atten_scale = le32(part + 0x20);
+    record::tell(record::Light{part[0], s});
     return out;
 }
 
@@ -221,15 +292,19 @@ uint32_t* depthOffsetCommands(const LightBuffers& lights, uint32_t* out, float o
     const uint32_t format = lights.m50, bits = format >> 24 & 0x7F;
     const float most = float(int32_t(albw_lsl(1, bits) - 1));   // the farthest depth the buffer can hold
     float moved;
-    if (offset == 0.0f)   // a NaN isn't
+    if (offset == 0.0f) {   // a NaN isn't
+        record::tell(record::DepthOffset{format & 0x80000000u ? 0 : fromFloat24(format & 0x00FFFFFF)});
         return put(out, format & 0x80000000u ? 0 : format & 0x00FFFFFF, 0x000F004E);
+    }
     if (!(format & 0x80000000u))
         moved = lights.m58 - (lights.m58 - lights.m5C) * offset * 128.0f / most;
     else if (bits == 0x18)
         moved = offset * 128.0f / 16777215.0f;
     else
         moved = offset / most;
-    return put(out, float24(albw_f32_bits(albw_f32_canon(moved))), 0x000F004E);
+    moved = albw_f32_canon(moved);
+    record::tell(record::DepthOffset{moved});
+    return put(out, float24(albw_f32_bits(moved)), 0x000F004E);
 }
 
 // 0x005655D0. With bit 7 of the state's flags its list holds. FIX (A): each of the two lists has room for 76 words, three lights'
@@ -258,6 +333,7 @@ void giveLights(const MaterialPlace& material, gpu::CommandCursor& cursor, BchMa
     light[0x188] = p[0xA7];
 
     uint32_t words[BchMaterialState::kLongestLights];
+    record::tell_list_begins();
     uint32_t* out = lightsCommands(light, lightingCommands(light, words, true));
     out = depthPart(material, lights, state, out, 0x00565788);
     out = endCommands(padCommands(out, words), true);   // 0x003CC030
@@ -270,6 +346,7 @@ void giveLights(const MaterialPlace& material, gpu::CommandCursor& cursor, BchMa
     state.m10 = count;
     state.m0C = state.workAt[which];
     state.flags = uint16_t((state.flags & ~0x100u) | 0x80);
+    record::tell_list_ends(fits ? record::Place(state.m0C) : record::Place(state.longLights));
     callOwn(cursor, state, 0x003CC244);
     callLists(material, cursor, state, 0x00565898, 0x005658AC);
 }

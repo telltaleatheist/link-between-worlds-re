@@ -27,20 +27,27 @@ struct Registers {
     static constexpr uint32_t kCount = 0x300;
     uint32_t reg[kCount] = {}, known[kCount] = {};
     bool byIndex = false;   // how the last draw was started
+    bool sampled[3] = {}, format_alone[3] = {};   // by texture unit: its sampling written since its format was, and its format written without
     // Written through one register, their number first (0x232; 0x290 and 0x2C0): a vertex's constants and the shaders' rows, by Stage. A row
     // comes as 24-bit floats or as 32-bit ones.
     struct Four { bool known = false, wide = false; uint32_t v[4] = {}; } constant[16], row[2][96];
     // The lighting tables' words, each written through 0x1C8 to 0x1CF in turn once 0x1C5 has the table and the first of them.
     std::map<uint32_t, std::map<uint32_t, uint32_t>> table;
+    // The fog's in the same way: through 0xE8 to 0xEF, from the one 0xE6 names.
+    std::map<uint32_t, uint32_t> fog;
 };
 
 class WordsCheck {
 public:
-    // Our words for a list called by its physical address.
-    std::function<const uint32_t*(uint32_t physical)> find;
+    // Our words for a list called by its physical address: null when that many aren't there.
+    std::function<const uint32_t*(uint32_t physical, uint32_t words)> find;
     // Whether a constant that no input reads is compared too. The words number it by its place among the vertex's numbers and the record by its
     // input, so once those places have changed there is nothing to compare it with: for words that set them once.
     bool compare_unread = false;
+    // The registers below this are none of the picture's but marks a test's own things write, which no one tells of.
+    uint32_t marks_below = 0;
+    // Whether the vertices' layout is compared: not where a test has taken away the list that says it.
+    bool inputs = true;
 
     // `n` words: a value, the register with which of its bytes are written and how many more values follow, those, and one of padding when
     // the count is odd. The values go to the registers after it, or all to the same one.
@@ -61,11 +68,11 @@ public:
                 return;
             if (kick == 0x23C) {
                 const uint32_t address = registers_.reg[0x23A] << 3, bytes = registers_.reg[0x238] << 3;
-                const uint32_t* const list = find ? find(address) : nullptr;
+                const uint32_t* const list = find ? find(address, bytes / 4) : nullptr;
                 if (list)
                     feed(list, bytes / 4);
                 else
-                    say("a list called at %08X that no one has", address);
+                    say("a list of %u words called at %08X that no one has", bytes / 4, address);
             }
         }
     }
@@ -206,6 +213,7 @@ private:
         part("lighting on", 0x8F, 1, S::kLightingOn, s.lighting_on);
         part("lighting on (its other place)", 0x1C6, 1, S::kLightingOn, !s.lighting_on);
         part("light count", 0x1C2, 7, S::kLightCount, s.lighting.max_light_index);
+        compareLights(s, part);
 
         static const uint32_t kStage[6] = {0xC0, 0xC8, 0xD0, 0xD8, 0xF0, 0xF8};
         for (int i = 0; i < 6; ++i) {
@@ -221,6 +229,7 @@ private:
         part("combiner buffer", 0xE0, 0xFF00, S::kCombinerBuffer, uint32_t(s.combiner.buffer_update_color) << 8 | uint32_t(s.combiner.buffer_update_alpha) << 12);
         part("fog direction", 0xE0, 0x10000, S::kFogDirection, uint32_t(s.fog_direction.far_first) << 16);
         part("fog color", 0xE1, 0xFFFFFF, S::kFogColor, rgba(s.fog_color.color) & 0xFFFFFF);
+        compareFogTable(s);
         part("combiner buffer color", 0xFD, 0xFFFFFFFF, S::kCombinerBufferColor, rgba(s.combiner.buffer_color));
 
         part("shadow output", 0x100, 3, S::kShadowOutput, s.shadow_output.on ? 3 : 0);
@@ -256,15 +265,19 @@ private:
             part("texture's sampling", r + 2, u ? 0x01007706 : 0x71007706, S::kTextureSampling + u,
                  uint32_t(t.linear_up) << 1 | uint32_t(t.linear_down) << 2 | uint32_t(t.t) << 8 | uint32_t(t.s) << 12 |
                      uint32_t(t.mips == TextureSampling::LinearMip) << 24 | (off ? 5 : uint32_t(t.kind)) << 28);
-            // ETC1 has a bit with the sampling too; a list that leaves the sampling as it was says another format without it.
+            // ETC1 has a bit with the sampling too, which stays as it was where another texture is put in the unit and the sampling left as it is.
             const bool etc1 = s.format[u].format == albw_gfx::TexFormat::ETC1;
-            field("texture's format, with its sampling", r + 2, 0x30, s.known[S::kTextureFormat + u] && (etc1 || (now_->known[r + 2] & 0x30)), etc1 ? 0x20 : 0);
+            if (now_->format_alone[u])
+                mapped_[r + 2] |= 0x30;
+            else
+                field("texture's format, with its sampling", r + 2, 0x30, s.known[S::kTextureFormat + u] && (etc1 || (now_->known[r + 2] & 0x30)), etc1 ? 0x20 : 0);
             if (u && t.kind != TextureSampling::Flat)
                 say("texture %d: told kind %d, and it can only be flat", u, int(t.kind));
             if (u == 0)
                 part("shadow's texture", r + 2, 0x100000, S::kTextureSampling, uint32_t(t.kind == TextureSampling::Shadow || t.kind == TextureSampling::ShadowCube) << 20);
-            part("texture's levels", r + 3, 0x0F0F1FFF, S::kTextureLevels + u, (uint32_t(int32_t(s.levels[u].bias * 256.0f)) & 0x1FFF) |
-                                                                                    uint32_t(s.levels[u].last) << 16 | uint32_t(s.levels[u].first) << 24);
+            part("texture's levels", r + 3, 0x0F001FFF, S::kTextureLevels + u, (uint32_t(int32_t(s.levels[u].bias * 256.0f)) & 0x1FFF) |
+                                                                                    uint32_t(s.levels[u].first) << 24);
+            part("texture's last level", r + 3, 0x000F0000, S::kTextureLastLevel + u, uint32_t(s.levels[u].last) << 16);
             part("texture's address", r + 4, 0x0FFFFFFF, S::kTextureImage + u, s.image[u].address[0] >> 3);
             part("texture's format", format, 0xF, S::kTextureFormat + u, uint32_t(s.format[u].format));
             for (uint32_t face = 1; face < 6 && u == 0; ++face) {
@@ -313,7 +326,8 @@ private:
 
         part("first vertex", 0x22A, 0xFFFFFFFF, S::kFirstVertex, s.first_vertex.number);
         part("shape", 0x25E, 0x300, S::kShape, uint32_t(s.shape) << 8);
-        compareInputs(s);
+        if (inputs)
+            compareInputs(s);
         for (int stage = 0; stage < 2; ++stage) {
             const uint32_t switches = stage ? 0x280 : 0x2B0;
             part(stage ? "geometry shader's switches" : "switches", switches, 0xFFFF, S::kSwitches + stage, s.switches[stage]);
@@ -336,7 +350,7 @@ private:
                 say("shader %u, %u: told, and the words have another than when it was told before", s.shader.program, s.shader.vertex);
         }
 
-        for (uint32_t r = 0; r < Registers::kCount; ++r) {
+        for (uint32_t r = marks_below; r < Registers::kCount; ++r) {
             const uint32_t handled = mapped_[r] | leftOut(r), always = everywhere(r);
             if (now_->known[r] && !handled)
                 say("register %03X is written with %08X, and this reader doesn't know it", r, now_->reg[r]);
@@ -345,14 +359,78 @@ private:
             if (now_->known[r] & always & ~now_->reg[r])
                 say("register %03X has %08X, without the %08X every list has", r, now_->reg[r], always);
         }
-        // The inputs and the shader are compared above. The view is in no word.
-        for (const int k : {int(S::kView), int(S::kShader)})
+        // The inputs and the shader are compared above. The view and whose the draws are is in no word.
+        for (const int k : {int(S::kView), int(S::kShader), int(S::kWhose)})
             compared_.set(size_t(k));
         for (size_t k = 0; k < 12; ++k)
             compared_.set(S::kInput + k).set(S::kInputValue + k);
         for (size_t k = 0; k < S::kParts; ++k)
             if (s.known[k] && !compared_[k])
                 say("setting %zu of State::Part was told, and this reader doesn't know it", k);
+    }
+
+    template <typename Part>
+    void compareLights(const albw_gfx::record::State& s, const Part& part) {
+        using S = albw_gfx::record::State;
+        const albw_gfx::LightingConfig& c = s.lighting;
+        for (int i = 0; i < 8; ++i) {
+            const albw_gfx::LightSource& l = c.light[i];
+            const uint32_t r = 0x140 + 0x10 * uint32_t(i);
+            const albw_gfx::Color10* const colors[4] = {&l.specular0, &l.specular1, &l.diffuse, &l.ambient};
+            for (uint32_t k = 0; k < 4; ++k)
+                part("light's color", r + k, 0x3FFFFFFF, S::kLightColors + i, colors[k]->to_word());
+            part("light's position", r + 4, 0xFFFFFFFF, S::kLightPosition + i, l.position[0] | uint32_t(l.position[1]) << 16);
+            part("light's position", r + 5, 0xFFFF, S::kLightPosition + i, l.position[2]);
+            part("light's direction", r + 6, 0x1FFF1FFF, S::kLightSpot + i, (uint32_t(l.spot[0]) & 0x1FFF) | (uint32_t(l.spot[1]) & 0x1FFF) << 16);
+            part("light's direction", r + 7, 0x1FFF, S::kLightSpot + i, uint32_t(l.spot[2]) & 0x1FFF);
+            part("light's kind", r + 9, 0xF, S::kLight + i, uint32_t(l.directional) | uint32_t(l.two_sided_diffuse) << 1 | uint32_t(l.geometric_factor0) << 2 |
+                                                                uint32_t(l.geometric_factor1) << 3);
+            part("light's fading", r + 0xA, 0xFFFFF, S::kLight + i, l.dist_atten_bias);
+            part("light's fading", r + 0xB, 0xFFFFF, S::kLight + i, l.dist_atten_scale);
+        }
+        part("light around", 0x1C0, 0x3FFFFFFF, S::kLightAround, c.global_ambient.to_word());
+        part("lighting rule", 0x1C3, 0x7BCF00FD, S::kLightingRule,
+             uint32_t(c.enable_shadow) | uint32_t(c.enable_primary_alpha) << 2 | uint32_t(c.enable_secondary_alpha) << 3 | uint32_t(c.config) << 4 |
+                 uint32_t(c.shadow_primary) << 16 | uint32_t(c.shadow_secondary) << 17 | uint32_t(c.shadow_invert) << 18 | uint32_t(c.shadow_alpha) << 19 |
+                 uint32_t(c.bump_selector) << 22 | uint32_t(c.shadow_selector) << 24 | uint32_t(c.clamp_highlights) << 27 | uint32_t(c.bump_mode) << 28 |
+                 uint32_t(c.disable_bump_renorm) << 30);
+        part("what the lights leave out", 0x1C4, 0xFF7BFFFF, S::kLightingRule,
+             uint32_t(c.disable_shadow) | uint32_t(c.disable_spot_atten) << 8 | uint32_t(c.disable_lut_d0) << 16 | uint32_t(c.disable_lut_d1) << 17 |
+                 uint32_t(c.disable_lut_fr) << 19 | uint32_t(c.disable_lut_rr) << 20 | uint32_t(c.disable_lut_rg) << 21 | uint32_t(c.disable_lut_rb) << 22 |
+                 uint32_t(c.disable_dist_atten) << 24);
+        uint32_t signs = 0, inputs = 0, scales = 0, order = 0;
+        for (int k = 0; k < 7; ++k) {
+            signs |= uint32_t(!c.absolute_input[k]) << (4 * k + 1);
+            inputs |= uint32_t(c.input[k]) << (4 * k);
+            scales |= uint32_t(c.scale[k]) << (4 * k);
+        }
+        for (int k = 0; k < 8; ++k)
+            order |= uint32_t(c.light_enable[k]) << (4 * k);
+        part("lighting tables' signs", 0x1D0, 0x02222222, S::kLightingInputs, signs);
+        part("lighting tables' inputs", 0x1D1, 0x07777777, S::kLightingInputs, inputs);
+        part("lighting tables' scales", 0x1D2, 0x07777777, S::kLightingInputs, scales);
+        part("lights' order", 0x1D9, 0x77777777, S::kLightOrder, order);
+    }
+
+    void compareFogTable(const albw_gfx::record::State& s) {
+        compared_.set(size_t(albw_gfx::record::State::kFogTable));
+        const auto& told = s.fog_table;
+        if (bool(told) != !now_->fog.empty()) {
+            say(told ? "the fog's table: told, and not written" : "the fog's table: written, and no one told");
+            return;
+        }
+        if (told && (told->size() != 128 || now_->fog.size() != 128)) {
+            say("the fog's table: %zu steps told, the words have %zu", told->size(), now_->fog.size());
+            return;
+        }
+        for (uint32_t i = 0; told && i < 128; ++i) {   // 11 bits of the value above 13 of the step to the next, with its sign
+            const uint32_t w = now_->fog.count(i) ? now_->fog.at(i) : 0;
+            const albw_gfx::record::Step step = (*told)[i];
+            if (w != ((uint32_t(step.value) & 0x7FF) << 13 | (uint32_t(step.to_next) & 0x1FFF))) {
+                say("the fog's table: step %u told as %d and %d, the words have %08X", i, step.value, step.to_next, w);
+                return;
+            }
+        }
     }
 
     void write(uint32_t reg, uint32_t value, uint32_t bytes) {
@@ -368,6 +446,13 @@ private:
             return;
         to.reg[reg] = (to.reg[reg] & ~mask) | (value & mask);
         to.known[reg] |= mask;
+        for (int u = 0; u < 3; ++u) {
+            static const uint32_t kSampling[3] = {0x83, 0x93, 0x9B}, kFormat[3] = {0x8E, 0x96, 0x9E};
+            if (reg == kSampling[u])
+                to.sampled[u] = true;
+            if (reg == kFormat[u])
+                to.format_alone[u] = !std::exchange(to.sampled[u], false);
+        }
         if (reg == 0x22E || reg == 0x22F) {
             to.byIndex = reg == 0x22F;
             draws_.push_back(to);
@@ -379,6 +464,13 @@ private:
             else
                 to.table[table][to.reg[0x1C5] & 0xFF] = value;
             to.reg[0x1C5] = (to.reg[0x1C5] & ~0xFFu) | ((to.reg[0x1C5] + 1) & 0xFF);
+        }
+        if (reg >= 0xE8 && reg <= 0xEF) {
+            if (!to.known[0xE6])
+                say("a step of the fog's table, and none is chosen");
+            else
+                to.fog[to.reg[0xE6] & 0x7F] = value;
+            to.reg[0xE6] = (to.reg[0xE6] & ~0x7Fu) | ((to.reg[0xE6] + 1) & 0x7F);
         }
         const bool geometry = reg < 0x2C0;
         const uint32_t first = reg >= 0x232 && reg <= 0x235 ? 0x232 : reg >= 0x290 && reg <= 0x298 ? 0x290 : reg >= 0x2C0 && reg <= 0x2C8 ? 0x2C0 : 0;
@@ -429,6 +521,10 @@ private:
             return 0xFFFFFFFF;
         case 0x1C8: case 0x1C9: case 0x1CA: case 0x1CB: case 0x1CC: case 0x1CD: case 0x1CE: case 0x1CF:   // the lighting tables, compared as such
             return 0xFFFFFFFF;
+        case 0xE6: case 0xE8: case 0xE9: case 0xEA: case 0xEB: case 0xEC: case 0xED: case 0xEE: case 0xEF:   // the fog's, as well
+            return 0xFFFFFFFF;
+        case 0x148: case 0x158: case 0x168: case 0x178: case 0x188: case 0x198: case 0x1A8: case 0x1B8:   // no meaning known
+            return 0xFFFFFFFF;
         case 0x80: return 0x00011000;                    // textures looked up at all, and their cache emptied
         case 0x83: case 0x93: case 0x9B: return 1;       // no meaning known
         case 0x6D: case 0x40: return 0;
@@ -444,7 +540,7 @@ private:
     }
     // Bits with no setting of their own that are on in every list.
     static uint32_t everywhere(uint32_t r) {
-        return r == 0x100 ? 0x00E40000 : r == 0x11E || r == 0x6E ? 0x01000000 : r == 0x280 || r == 0x2B0 ? 0x7FFF0000 : 0;
+        return r == 0x1C3 ? 0x80000400 : r == 0x1C4 ? 0x00040000 : r == 0x100 ? 0x00E40000 : r == 0x11E || r == 0x6E ? 0x01000000 : r == 0x280 || r == 0x2B0 ? 0x7FFF0000 : 0;
     }
 
     void field(const char* name, uint32_t reg, uint32_t mask, bool told, uint32_t value) {

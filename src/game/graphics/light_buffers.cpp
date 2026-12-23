@@ -220,6 +220,7 @@ void LightBuffers::setUpAt(uint8_t* block, uint32_t block3ds, const LightBufferP
     const uint32_t envBytes = uint32_t(p.envs) * 0x218;
     envCount = envBytes / 0x218;
     envs = block + off;
+    fogs.assign(envCount, nullptr);
     for (uint32_t i = 0; i < envCount; ++i) {
         uint8_t* const e = envs + 0x218 * i;
         for (uint32_t k = 0; k < 5; ++k)
@@ -303,7 +304,7 @@ void writeLightTableCommands(LightBuffers& buffers) {
     uint32_t c = word(e + 0xC, 0x003FA6D4);
     uint32_t place = 0;
     for (int32_t i = 0; i < rows; ++i) {
-        const uint32_t first = a;
+        const uint32_t first = a, second = c;
         for (uint32_t j = 0; j < 8; ++j) {
             const uint32_t s = albw_ctr::le32(y) + (uint32_t(i) << 8) + 0x20 * j;
             if (!b.host(s + 0x1C, 1, 0x003FA700)[0])
@@ -354,6 +355,22 @@ void writeLightTableCommands(LightBuffers& buffers) {
             b.put32(*list, 1, 0x003CC040);
             b.put32(*list + 4, 0x000F023D, 0x003CC048);
             *list += 8;
+        }
+        for (const bool right : {false, true}) {   // each eye's list, for our renderer
+            namespace record = albw_gfx::record;
+            record::tell_list_begins();
+            for (uint32_t j = 0; j < 8; ++j) {
+                const uint8_t* const s = b.host(albw_ctr::le32(y) + (uint32_t(i) << 8) + 0x20 * j, 0x20, 0x003FA700);
+                if (!s[0x1C])
+                    continue;
+                const auto low = [](uint32_t v) { return uint16_t(v); };
+                const auto signed13 = [](uint32_t v) { return int16_t(int32_t((v & 0x1FFF) ^ 0x1000) - 0x1000); };
+                const uint32_t xy = albw_ctr::le32(s + (right ? 4 : 0)), spot = albw_ctr::le32(s + (right ? 0x10 : 0xC));
+                record::tell(record::LightPosition{uint8_t(j), {low(xy), low(xy >> 16), albw_ctr::le16(s + (right ? 0xA : 8))}});
+                if (s[0x1D])
+                    record::tell(record::LightSpot{uint8_t(j), {signed13(spot), signed13(spot >> 16), signed13(albw_ctr::le32(s + (right ? 0x18 : 0x14)))}});
+            }
+            record::tell_list_ends(right ? second : first);
         }
         const uint32_t size = (a - first) & ~3u;
         putLe16(b.host(word(e, 0x003FA890) + 4 * uint32_t(i), 2, 0x003FA8A0), uint16_t(place));

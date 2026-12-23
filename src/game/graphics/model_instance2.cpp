@@ -10,6 +10,7 @@
 #include "game/common/object_0070bb18.h"
 #include "game/engine/camera_math.h"
 #include "game/graphics/bch_model.h"
+#include "game/graphics/drawer_told.h"
 #include "game/graphics/gpu_memory.h"
 #include "game/graphics/mesh_draw.h"
 #include "game/graphics/render_mgr.h"
@@ -82,6 +83,28 @@ struct FileCommands {
     }
 };
 
+const float kBlend[8] = {1, 1, 0, 0, 1, 0, 0, 0};   // 0x0074F648, behind its guard 0x0070B9D0 (0x00100174)
+
+// What a pass's commands come to for our renderer: its three arrays, the shader's rows 6 to 8, its switches, and what is drawn.
+void tellPass(const InstancePass& pass, uint32_t indices) {
+    namespace record = albw_gfx::record;
+    if (!record::told || !pass.commands)
+        return;
+    record::tell_list_begins();
+    record::Inputs inputs{std::vector<record::Input>(12)};
+    inputs.input[0] = {record::Input::Array, record::Input::Float, 3, physical(pass.attr0), 12};
+    inputs.input[1] = {record::Input::Array, record::Input::Float, 3, physical(pass.attr1), 12};
+    inputs.input[4] = {record::Input::Array, record::Input::Float, 2, physical(pass.attr4), 8};
+    record::tell(std::move(inputs));
+    static const float kNone[4] = {0, 0, 0, 0};
+    drawer_told::tellRows(6, kNone, 1);
+    drawer_told::tellRows(7, kBlend, 2);
+    record::tell(record::Switches{record::Stage::Vertex, uint16_t(*pass.boolWord)});
+    record::told->draw({record::Draw::Halves, indices, *pass.drawCount, {record::Piece{{}, 0, *pass.drawCount}}});
+    record::tell(record::Inputs());
+    record::tell_list_ends(sead::Heap::address3dsOf(pass.commands));
+}
+
 }  // namespace
 
 // 0x002C1490 (the MeshDraw's constructor 0x001712B4 first). The instance is checked against type 2's type
@@ -120,7 +143,7 @@ ModelInstance2::ModelInstance2(uint32_t address3ds) : ModelInstance(address3ds) 
     draw.count = 0;
     draw.bytes = 0;
     draw.address = physical(indices);
-    static const float kBlend[8] = {1, 1, 0, 0, 1, 0, 0, 0};   // 0x0074F648, behind its guard 0x0070B9D0 (0x00100174)
+    albw_gfx::record::tell_changed(indices, draw.address, kIndices * 2);
     for (InstancePass& p : passes) {
         // the arrays' elements are made by 0x00100118 with constructors that do nothing (0x006881E0, 0x006881DC)
         if (void* const b = sead::allocFromHeap(0xCA8, heap, 0x10, 0xCA8)) {
@@ -135,6 +158,10 @@ ModelInstance2::ModelInstance2(uint32_t address3ds) : ModelInstance(address3ds) 
             p.attr4 = static_cast<uint8_t*>(b);
             p.count4 = kElements;
         }
+        const std::pair<const uint8_t*, uint32_t> blocks[] = {{p.attr0, 0xCA8}, {p.attr1, 0xCA8}, {p.attr4, 0x870}};
+        for (const auto& [bytes, size] : blocks)   // where they are; what goes in them is another's to say
+            if (bytes)
+                albw_gfx::record::tell_changed(bytes, physical(bytes), size);
         albw_gfx::record::tell_list_begins();
         nn::gr::Vertex v;   // 0x003CD328's values, as the constructor writes them in place
         nn::gr::AttributeSymbol symbol;
@@ -190,7 +217,7 @@ ModelInstance2::ModelInstance2(uint32_t address3ds) : ModelInstance(address3ds) 
             originalFaults(0x0010E4D8, "no room for a type 2 instance's commands: copied to address 0");
         mem_cpy(copy, buf, uint32_t(p.words) * 4);   // 0x0010E3C4
         p.commands = static_cast<uint32_t*>(copy);
-        albw_gfx::record::tell_list_dropped(p.commands);   // it is changed before every call (0x00171510)
+        albw_gfx::record::tell_list_dropped(sead::Heap::address3dsOf(p.commands));   // told whole before every call, which it is changed for (0x00171510)
         CommandIterator it;
         it.base = p.commands;
         it.count = uint32_t(p.words);
@@ -338,12 +365,14 @@ bool MeshDraw2::draw(uint32_t kind, gpu::CommandCursor& cursor) {
         return false;
     giveMaterial(*this, cursor, true);
     giveMatrix(cursor, uniformRecord->slots[2], instance2->matrix1F0, 0x00171574);
+    drawer_told::tellWhose(albw_gfx::record::Source::Model, instance, uint32_t(index), uniformRecord->slots[2].first, 3);
     InstancePass& pass = instance2->passes[instance2->m1CC < 2 ? instance2->m1CC : 0];
     *pass.drawCount = uint32_t(instance2->arrays->a[0].num) * 3;
     // FIX (A): a shape that sets no switches leaves the place unwritten, and the original reads what the heap held there.
     if (!instance2->boolWordSet)
         originalFaults(0x001715C0, "a type 2 instance whose shape sets no switches: their place was never written");
     *pass.boolWord = le32(bchBytes(*instance2->boolWord.file, instance2->boolWord.at, 4, 0x001715C0));
+    tellPass(pass, instance2->draw.address);
     if (pass.commands)
         cursor.call(sead::Heap::address3dsOf(pass.commands), 4 * uint32_t(pass.words));
     return true;

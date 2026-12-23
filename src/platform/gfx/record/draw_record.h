@@ -125,12 +125,15 @@ struct TextureSampling {
     Mips mips = NoMips;
 };
 struct TextureLevels { uint8_t unit = 0; float bias = 0; uint8_t first = 0, last = 0; };
+struct TextureLastLevel { uint8_t unit = 0, last = 0; };   // the last alone
 struct TextureBorder { uint8_t unit = 0; Rgba color; };
 
 // The lights (lighting.h's own terms).
 struct LightingOn { bool on = false; };
 struct Light { uint8_t light = 0; LightSource source; };                                     // all of it
 struct LightColors { uint8_t light = 0; Color10 specular0, specular1, diffuse, ambient; };   // the colors alone
+struct LightPosition { uint8_t light = 0; uint16_t position[3] = {0, 0, 0}; };               // where it is alone
+struct LightSpot { uint8_t light = 0; int16_t spot[3] = {0, 0, 0}; };                        // which way it looks alone
 struct LightAround { Color10 color; };
 struct LightCount { uint8_t count = 1; };                          // 1 to 8; none at all is LightingOn
 struct LightOrder { uint8_t light[8] = {0, 1, 2, 3, 4, 5, 6, 7}; };   // the first `count` of these
@@ -174,15 +177,6 @@ struct InputValue { uint8_t input = 0; Row value; };         // read when the in
 struct FirstVertex { uint32_t number = 0; };                 // added to every vertex's number
 enum class Shape : uint8_t { Triangles, Strip, Fan, ForGeometry };   // ForGeometry: as the geometry shader takes them; triangles with none
 
-using Setting = std::variant<Mixing, ShadowOutput, BlendRule, BlendColor, LogicOp, AlphaTest, AlphaReference, StencilTest, StencilValues,
-                             StencilOps, DepthTest, ReadColor, WriteColor, ReadDepth, WriteDepth, DepthScale, DepthOffset, ShadowFade,
-                             ShadowLookup, Cull, ColorBuffer, DepthBuffer, TargetSize, Viewport, Scissor, View, CombinerSources, CombinerMath,
-                             CombinerConstant, CombinerBuffer, CombinerBufferColor, TextureUse, TextureImage, TextureSize, TextureFormat,
-                             TextureSampling, TextureLevels, TextureBorder, LightingOn, Light, LightColors, LightAround, LightCount, LightOrder,
-                             LightingRule, LightingInputs, LightTable, LightTableNext,
-                             LightTableSteps, FogOn, FogDirection, FogColor, FogTable, Shader, Rows, Switches, Loop,
-                             Inputs, InputValue, FirstVertex, Shape>;
-
 // ---- What a draw came from ---------------------------------------------------------------------------------------------------------------
 
 struct Source {
@@ -190,6 +184,22 @@ struct Source {
     uint32_t object = 0;   // Recorder::object's number for the instance, pane, text box or emitter: the same in every frame, and never given again
     uint32_t part = 0;     // the mesh, the letter's place in the text, or the particle's own number
 };
+// Whose the draws are that don't say it themselves: a model file's list draws for every instance of the model. Its fields are Piece's.
+struct Whose {
+    Source source;
+    uint8_t moving_first = 0, moving_count = 0;
+    bool jumped = false;
+};
+
+using Setting = std::variant<Mixing, ShadowOutput, BlendRule, BlendColor, LogicOp, AlphaTest, AlphaReference, StencilTest, StencilValues,
+                             StencilOps, DepthTest, ReadColor, WriteColor, ReadDepth, WriteDepth, DepthScale, DepthOffset, ShadowFade,
+                             ShadowLookup, Cull, ColorBuffer, DepthBuffer, TargetSize, Viewport, Scissor, View, CombinerSources, CombinerMath,
+                             CombinerConstant, CombinerBuffer, CombinerBufferColor, TextureUse, TextureImage, TextureSize, TextureFormat,
+                             TextureSampling, TextureLevels, TextureBorder, LightingOn, Light, LightColors, LightAround, LightCount, LightOrder,
+                             LightingRule, LightingInputs, LightTable, LightTableNext,
+                             LightTableSteps, FogOn, FogDirection, FogColor, FogTable, Shader, Rows, Switches, Loop,
+                             Inputs, InputValue, FirstVertex, Shape, LightPosition, LightSpot, Whose, TextureLastLevel>;
+
 // Some of a draw's vertices and where they came from. A draw has several when a game gathers things and draws them at once, as layouts do.
 struct Piece {
     Source source;
@@ -210,7 +220,7 @@ struct Draw {
 
 // ---- What the renderer gets --------------------------------------------------------------------------------------------------------------
 
-// Every setting as it stands. `known` has a bit for each part that was ever set (kLight: all of a light but its colors): what a new GPU would
+// Every setting as it stands. `known` has a bit for each part that was ever set (kLight: what of a light no other part is): what a new GPU would
 // hold isn't guessed.
 struct State {
     enum Part : uint8_t {
@@ -222,7 +232,8 @@ struct State {
         kTextureLevels = kTextureSampling + 3, kTextureBorder = kTextureLevels + 3, kLightingOn = kTextureBorder + 3, kLight,
         kLightColors = kLight + 8, kLightAround = kLightColors + 8, kLightCount, kLightOrder, kLightingRule, kLightingInputs, kLightTable,
         kLightTableNext = kLightTable + 24, kFogOn, kFogDirection, kFogColor, kFogTable, kShader, kSwitches, kLoop = kSwitches + 2, kInput = kLoop + 8,
-        kInputValue = kInput + 12, kFirstVertex = kInputValue + 12, kShape, kParts,
+        kInputValue = kInput + 12, kFirstVertex = kInputValue + 12, kShape, kLightPosition, kLightSpot = kLightPosition + 8, kWhose = kLightSpot + 8, kTextureLastLevel,
+        kParts = kTextureLastLevel + 3,
     };
     std::bitset<kParts> known;
     std::bitset<96> known_rows[2];   // by Stage
@@ -276,6 +287,7 @@ struct State {
     Row input_value[12];
     FirstVertex first_vertex;
     Shape shape = Shape::Triangles;
+    Whose whose;
 };
 
 // What a list is called by: its bytes, or the address the game has for it when that is all there is.

@@ -81,7 +81,7 @@ def mesh_material(c):
     # the fog: none, on and off, its second byte, colored, the same environment as before and another
     fog = [BEGIN, 'mdlast m0']
     for i in range(4):
-        fog += ['mdblock 1 %x %x 4 %x' % (i, 8 + 4 * k, draw.getrandbits(32)) for k in range(0, 0x210 // 4, 7)]
+        fog += ['mdfog %x %x' % (i, draw.getrandbits(32))]
         for on, second in ((0, 0), (1, 0), (0, 1), (0x80, 0xFF)):
             fog += ['mdblock 1 %x 0 2 %x' % (i, on | second << 8), 'mdblock 1 %x 2 4 %x' % (i, draw.getrandbits(32)), 'mdstate 0 22 %x' % i]
             fog += [op for last in (0xFF, i, i ^ 1) for op in ('mdkeep 2d %x' % last, 'mdgive 0 1')]
@@ -161,7 +161,9 @@ def mesh_material(c):
         colors += ['mdstate 0 8 %x' % stages] + [op for f in (0x40000, 0x50000, 0xC0000, 0xD0000, 0x90000) for op in ('mflags %x' % f, 'mdgive 0 1')]
     add(made(BOWA) + plain(1) + colors + [END])
     # its marks in the stencil
-    marks = [BEGIN, 'mdlast m0', 'mdgive 0 1', 'mdmark 0 1230 4562']
+    marks = [BEGIN, 'mdlast m0', 'mdgive 0 1'] + [op for read, write in ((0, 0), (2, 0), (0, 2), (2, 2)) for op in
+                                                 ['mdmark 0 %x %x' % (read, write)] + ['mflags %x' % f if f else 'mdgive 0 1' for f in (0x100000, 0, 0x308000, 0)]]
+    marks += ['mdmark 0 1230 4562', 'mdmadeup 1']
     marks += [op for f in (0x8000, 0x100000, 0x200000, 0x108000, 0x208000, 0x300000, 0x308000, 0x7FFF) for op in ('mflags %x' % f, 'mdgive 0 1')]
     marks += ['mdmarks 9000', 'mflags 1000', 'mdgive 0 1', 'mflags 201000', 'mdgive 0 1', 'mdmarks 0', 'mflags 308000', 'mdgive 0 1', 'mdmarks 308000']
     add(made(BOWA) + plain(1) + marks + ['mdmark 0 ffff 1', 'mflags 8000', 'mdgive 0 1', END])

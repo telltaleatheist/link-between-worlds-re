@@ -11,6 +11,7 @@
 #include <map>
 #include <set>
 #include <string>
+#include <thread>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -113,16 +114,100 @@ inline std::map<uint32_t, std::vector<uint32_t>>& vram() {
     return v;
 }
 inline void keepVram(const void* src, uint32_t dst, uint32_t size) {
-    std::vector<uint32_t>& to = vram()[nn::gx::virtualToPhysical(dst)];
+    const uint32_t start = nn::gx::virtualToPhysical(dst), end = start + size;
+    for (auto it = vram().begin(); it != vram().end();) {   // what was there before stays where this isn't
+        const uint32_t from = it->first, past = from + 4 * uint32_t(it->second.size());
+        std::vector<uint32_t> old;
+        if (from >= end || past <= start) {
+            ++it;
+            continue;
+        }
+        old.swap(it->second);
+        it = vram().erase(it);
+        if (past > end)
+            vram()[end].assign(old.end() - (past - end) / 4, old.end());
+        if (from < start)
+            vram()[from].assign(old.begin(), old.begin() + (start - from) / 4);
+    }
+    std::vector<uint32_t>& to = vram()[start];
     to.assign(size / 4, 0);
     std::memcpy(to.data(), src, size / 4 * 4);
 }
 
-// Our words at a physical address and how many there can be: in the GPU's memory, in one of its blocks, or in a heap's block.
+// The model files there are, and the words of the lists in each as its loader puts its parts: ours leaves the file as it was read.
+struct LoadedFile {
+    uint32_t lists = 0, size = 0;   // where the GPU finds the file's commands
+    bool in_vram = false;
+    albw_tests::FileWords words;
+};
+// The resources a test makes by itself, which no heap lists (resload_ops.cpp).
+inline std::set<const albw::display::BchResource*>& ownFiles() {
+    static std::set<const albw::display::BchResource*> s;
+    return s;
+}
+inline std::vector<const albw::display::BchResource*> loadedResources() {
+    std::set<const albw::display::BchResource*> all = ownFiles();
+    std::vector<const sead::Heap*> todo;
+    for (const sead::HeapArray* list : {&sead::HeapMgr::sRootHeaps, &sead::HeapMgr::sIndependentHeaps})
+        todo.insert(todo.end(), list->items, list->items + list->count);
+    while (!todo.empty()) {
+        const sead::Heap* const h = todo.back();
+        todo.pop_back();
+        for (const sead::ListNode* n = h->disposers.front(); n != h->disposers.end(); n = n->next)
+            all.insert(dynamic_cast<const albw::display::BchResource*>(static_cast<const sead::TListNode<sead::IDisposer>*>(n)->data));
+        for (const sead::ListNode* n = h->children.front(); n != h->children.end(); n = n->next)
+            todo.push_back(static_cast<const sead::TListNode<sead::Heap>*>(n)->data);
+    }
+    std::vector<const albw::display::BchResource*> out;
+    for (const albw::display::BchResource* r : all)
+        if (r && r->h3d && r->h3d->filled && r->h3d->header)
+            out.push_back(r);
+    return out;
+}
+inline LoadedFile loadedFile(const albw::display::H3dResource& h) {
+    const albw::display::BchPlace* const s = h.sections;
+    LoadedFile f;
+    f.lists = s[albw::display::kBchCommands].address3ds;
+    f.in_vram = s[albw::display::kBchCommands].inVram();
+    f.words = albw_tests::fileWords(h.header, nn::gx::virtualToPhysical(s[albw::display::kBchData].address3ds),
+                                    nn::gx::virtualToPhysical(s[albw::display::kBchDataExt].address3ds));
+    f.size = uint32_t(4 * f.words.commands.size());
+    return f;
+}
+inline std::vector<LoadedFile> loadedFiles() {
+    std::vector<LoadedFile> out;
+    for (const albw::display::BchResource* r : loadedResources())
+        out.push_back(loadedFile(*r->h3d));
+    return out;
+}
+
+// Words of ours and how many there can be.
 struct Words {
     const uint32_t* at = nullptr;
     std::size_t count = 0;
 };
+// Our bytes of the part of a model file that is at a physical address: its data, the data's extension or its shaders' lists, which the game may
+// have put in the GPU's memory.
+inline Words wordsInFiles(const std::vector<const albw::display::BchResource*>& files, uint32_t physical) {
+    using namespace albw::display;
+    for (const BchResource* r : files) {
+        const BchPlace* const s = r->sections;
+        const struct {
+            const BchPlace &read, &placed;
+            uint32_t size;   // its word in the header
+        } parts[] = {{r->dataRead, s[kBchData], 0x2C}, {r->dataExtRead, s[kBchDataExt], 0x30}, {s[kBchBlockBHeap], s[kBchBlockB], 0x3C}};
+        for (const auto& p : parts) {
+            uint32_t size;
+            std::memcpy(&size, r->h3d->header + p.size, 4);
+            const uint32_t at = physical - nn::gx::virtualToPhysical(p.placed.address3ds);
+            const uint8_t* const bytes = (p.read.isSet() ? p.read : p.placed).host;
+            if (p.placed.address3ds && bytes && at < size)
+                return {reinterpret_cast<const uint32_t*>(bytes + at), (size - at) / 4};
+        }
+    }
+    return {};
+}
+
 inline std::size_t wordsInHeap(const uint32_t* at) {
     const uint32_t start = sead::Heap::address3dsOf(at);
     std::size_t in = 0, out = start ? 0x4000 : 1;
@@ -132,7 +217,10 @@ inline std::size_t wordsInHeap(const uint32_t* at) {
     }
     return start ? in + 1 : 0;
 }
+// Our words at a physical address and how many there can be: in a model file, in the GPU's memory, in one of its blocks, or in a heap's block.
 inline Words wordsAt(uint32_t physical) {
+    if (const Words w = wordsInFiles(loadedResources(), physical); w.at)
+        return w;
     for (const auto& v : vram())
         if (physical - v.first < 4 * v.second.size())
             return {v.second.data() + (physical - v.first) / 4, v.second.size() - (physical - v.first) / 4};
@@ -230,13 +318,40 @@ inline void picturesTold(const uint8_t* records, uint32_t count, const albw_gfx:
         say("more_than_was_done");
 }
 
+// Lists a test puts where the game would have its own, with other bytes there: each sets the color blended with to its own address. By that.
+inline std::map<uint32_t, std::vector<uint32_t>>& standIns() {
+    static std::map<uint32_t, std::vector<uint32_t>> s;
+    return s;
+}
+inline void standIn(uint32_t address) {
+    std::vector<uint32_t>& words = standIns()[nn::gx::virtualToPhysical(address)];
+    words.assign(0x4000, 0);   // however many are called; what follows writes nothing
+    words[0] = address;
+    words[1] = 0x000F0103;
+    albw_gfx::record::tell_list_begins();
+    albw_gfx::record::tell(albw_gfx::record::BlendColor{{uint8_t(address), uint8_t(address >> 8), uint8_t(address >> 16), uint8_t(address >> 24)}});
+    albw_gfx::record::tell_list_ends(address);
+}
+
+constexpr uint32_t kMarks = 0x40;   // the registers below this are what a test's own things write when they are drawn: none is the picture's
+
 // Made before the commands are written, on a GPU that has nothing set yet.
 class ToldCheck {
 public:
-    ToldCheck() {
-        recorder().close();
+    // `apart`: the commands may be a part of a list being made, so what is told goes in one of its own, which the frame is of.
+    explicit ToldCheck(bool apart = false) : apart_(apart) {
+        frames([] { recorder().close(); });
         recorder().end_frame();
         recorder().forget_settings();
+        if (apart)
+            recorder().begin_list();
+    }
+    ToldCheck(const ToldCheck&) = delete;
+    ~ToldCheck() {   // not finished: what was told is let go
+        if (apart_ && !finished_) {
+            recorder().end_list(this);
+            recorder().forget_list(this);
+        }
     }
     // A list the commands may call.
     void list(const uint32_t* words) {
@@ -246,15 +361,40 @@ public:
     // The commands from `from` to `end` read and compared. A difference goes in the op's answer, which the original's then isn't.
     void finish(const uint32_t* from, const uint32_t* end, std::string& answer) {
         recorder().draw(albw_gfx::record::Draw());
-        recorder().close();
+        finished_ = true;
+        if (apart_) {
+            recorder().end_list(this);
+            frames([this] { recorder().call(this); });
+        }
+        frames([] { recorder().close(); });
         frame = recorder().end_frame();
+        recorder().forget_list(this);
         albw_tests::WordsCheck words;
-        words.compare_unread = true;
-        words.find = [this](uint32_t physical) {
+        words.compare_unread = compare_unread;
+        words.marks_below = marks_below;
+        words.inputs = inputs;
+        if (counted_from_vram) {   // as it is from the first frame on
+            const uint32_t from_there[] = {0x18000000 >> 3, 0x000F0200};
+            words.feed(from_there, 2);
+        }
+        std::map<uint32_t, LoadedFile> files;   // those with a list that is called, by where their commands are
+        const std::vector<const albw::display::BchResource*> resources = loadedResources();
+        words.find = [&](uint32_t physical, uint32_t count) -> const uint32_t* {
+            for (const albw::display::BchResource* r : resources) {
+                const albw::display::H3dResource* const h = r->h3d;
+                const uint32_t at = physical - nn::gx::virtualToPhysical(h->sections[albw::display::kBchCommands].address3ds);
+                uint32_t size;
+                std::memcpy(&size, h->header + 0x28, 4);
+                if (at < size && count <= (size - at) / 4)
+                    return files.try_emplace(physical - at, files.count(physical - at) ? LoadedFile() : loadedFile(*h)).first->second.words.commands.data() + at / 4;
+            }
             for (const uint32_t* l : lists_)
                 if (nn::gx::virtualToPhysical(sead::Heap::address3dsOf(l)) == physical)
                     return l;
-            return wordsAt(physical).at;
+            if (const auto s = standIns().find(physical); s != standIns().end())
+                return count <= s->second.size() ? s->second.data() : nullptr;
+            const Words w = wordsAt(physical);
+            return count <= w.count ? w.at : nullptr;
         };
         words.feed(from, std::size_t(end - from));
         const std::vector<std::string> said = words.compare(frame);
@@ -293,55 +433,92 @@ public:
                 look("indices", d->draw.indices);
         }
     }
+    // Whose each draw is said to be, which no word has: `right` answers it for a piece. The rows it says are moving were
+    // all told here, or none was: the game leaves a matrix standing when the same thing is drawn again.
+    template <typename F>
+    void whose(std::string& answer, F right) const {
+        using namespace albw_gfx::record;
+        for (const Event& e : frame.events) {
+            const Drawn* const d = std::get_if<Drawn>(&e);
+            for (std::size_t i = 0; d && d->draw.count && i < d->draw.pieces.size(); ++i) {
+                const Piece& p = d->draw.pieces[i];
+                uint32_t rows = 0;
+                for (uint32_t r = p.moving_first; r < std::min(uint32_t(p.moving_first) + p.moving_count, 96u); ++r)
+                    rows += d->state.known_rows[0][r];
+                if (!p.moving_count || p.moving_count % 3 || (rows && rows != p.moving_count) || !right(p)) {
+                    char b[96];
+                    std::snprintf(b, sizeof b, ";told:a_draw_of_%d.%u.%u_moved_by_%u+%u", int(p.source.kind), p.source.object, p.source.part, p.moving_first, p.moving_count);
+                    answer += b;
+                    return;
+                }
+            }
+        }
+    }
     albw_gfx::record::Frame frame;   // what was told, and at its end a draw of nothing
+    bool compare_unread = true;      // words_check.h has these two
+    uint32_t marks_below = 0;
+    bool inputs = true;              // whether the vertices' layout is compared
+    bool counted_from_vram = false;  // the vertices' and corners' places: said once, long before
 
 private:
+    // Told to the frame, whatever list is open: by a thread that has none.
+    template <typename F>
+    static void frames(F f) {
+        std::thread(f).join();
+    }
+    bool apart_, finished_ = false;
     std::vector<const uint32_t*> lists_;
+};
+
+// The same for what is written where a cursor stands: meshes, whose layouts follow one another.
+class CursorCheck {
+public:
+    explicit CursorCheck(const albw::gpu::CommandCursor& cursor, uint32_t marks_below = 0) : cursor_(cursor), from_(cursor.at) {
+        check.compare_unread = false;
+        check.counted_from_vram = true;
+        check.marks_below = marks_below;
+    }
+    void finish(std::string& answer) {
+        const uint32_t n = (cursor_.at - from_) / 4;
+        const uint32_t* const words = n ? albw::gpu::commandSpace(from_, n, 0) : nullptr;
+        check.finish(words, words + n, answer);
+        if (places)
+            check.bytes(answer);
+    }
+    ToldCheck check{true};
+    bool places = true;   // whether the vertices, corners and textures are looked for where they are said to be
+
+private:
+    const albw::gpu::CommandCursor& cursor_;
+    uint32_t from_;
+};
+
+// The same for what is written in the GPU's block in use, by what calls lists of meshes: a layer, or a model drawn over another picture.
+class BlockCheck {
+public:
+    explicit BlockCheck(uint32_t marks_below = 0) : block_(albw::gpu::State::instance().current), from_(albw::gpu::State::instance().cursor) {
+        check.compare_unread = false;
+        check.counted_from_vram = true;
+        check.marks_below = marks_below;
+    }
+    void finish(std::string& answer, const std::vector<uint32_t>& made = {}) {
+        const albw::gpu::State& g = albw::gpu::State::instance();
+        if (!block_ || g.current != block_)
+            return;
+        const uint8_t* const at = block_->memory.data();
+        check.finish(reinterpret_cast<const uint32_t*>(at + (from_ - block_->base)), reinterpret_cast<const uint32_t*>(at + (g.cursor - block_->base)), answer);
+        check.bytes(answer, made);
+    }
+    ToldCheck check;
+
+private:
+    const albw::gpu::BlockNode* block_;
+    uint32_t from_;
 };
 
 // Whether a list has been told of at a place.
 inline bool toldAt(const Watch::Place& p) {
     return std::any_of(watch().lists.begin(), watch().lists.end(), [&](const Watch::Place& l) { return l.bytes == p.bytes && l.address == p.address; });
-}
-
-// The model files there are, and the words of the lists in each as its loader puts its parts: ours leaves the file as it was read.
-struct LoadedFile {
-    uint32_t lists = 0, size = 0;   // where the GPU finds the file's commands
-    bool in_vram = false;
-    albw_tests::FileWords words;
-};
-// The resources a test makes by itself, which no heap lists (resload_ops.cpp).
-inline std::set<const albw::display::BchResource*>& ownFiles() {
-    static std::set<const albw::display::BchResource*> s;
-    return s;
-}
-inline std::vector<LoadedFile> loadedFiles() {
-    std::set<const albw::display::BchResource*> all = ownFiles();
-    std::vector<const sead::Heap*> todo;
-    for (const sead::HeapArray* list : {&sead::HeapMgr::sRootHeaps, &sead::HeapMgr::sIndependentHeaps})
-        todo.insert(todo.end(), list->items, list->items + list->count);
-    while (!todo.empty()) {
-        const sead::Heap* const h = todo.back();
-        todo.pop_back();
-        for (const sead::ListNode* n = h->disposers.front(); n != h->disposers.end(); n = n->next)
-            all.insert(dynamic_cast<const albw::display::BchResource*>(static_cast<const sead::TListNode<sead::IDisposer>*>(n)->data));
-        for (const sead::ListNode* n = h->children.front(); n != h->children.end(); n = n->next)
-            todo.push_back(static_cast<const sead::TListNode<sead::Heap>*>(n)->data);
-    }
-    std::vector<LoadedFile> out;
-    for (const albw::display::BchResource* r : all) {
-        if (!r || !r->h3d || !r->h3d->filled || !r->h3d->header)
-            continue;
-        const albw::display::BchPlace* const s = r->h3d->sections;
-        LoadedFile f;
-        f.lists = s[albw::display::kBchCommands].address3ds;
-        f.in_vram = s[albw::display::kBchCommands].inVram();
-        f.words = albw_tests::fileWords(r->h3d->header, nn::gx::virtualToPhysical(s[albw::display::kBchData].address3ds),
-                                        nn::gx::virtualToPhysical(s[albw::display::kBchDataExt].address3ds));
-        f.size = uint32_t(4 * f.words.commands.size());
-        out.push_back(std::move(f));
-    }
-    return out;
 }
 
 // Those files' lists: how many of each kind are told, and after a "-" how many aren't.
@@ -355,7 +532,7 @@ inline std::string fileLists() {
             ++(toldAt(f.lists + l.at) ? told : not_told)[l.kind];
     }
     std::string out = std::to_string(files.size()) + " files, " + std::to_string(vram) + " in the GPU's memory:";
-    static const char* const kNames[] = {"surfaces", "textures", "openings", "ends", "groups", "tables"};
+    static const char* const kNames[] = {"surfaces", "textures", "openings", "ends", "groups", "tables", "units"};
     for (int k = 0; k < albw_tests::FileWords::kKinds; ++k)
         out += " " + std::string(kNames[k]) + " " + std::to_string(told[k]) + (not_told[k] ? "-" + std::to_string(not_told[k]) : "");
     return out;

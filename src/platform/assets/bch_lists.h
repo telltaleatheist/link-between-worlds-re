@@ -44,9 +44,23 @@ struct SurfaceList : FileList {
     bool has_logic_op = false, has_blend_color = false;   // the rest is in every list
     std::vector<NumberedRow> rows;
 };
-// A material's list of textures. One that uses any is written by the game (0x003FC460) before it is called, and not known from here.
+// A material's list of textures. It has how each is read and no texture: the game writes one with them over it once it has found them by name
+// (0x003FC460), and this is what stays when it finds none.
 struct TexturesList : FileList {
-    bool second_place_for_third = false;
+    struct Unit {
+        uint8_t kind = 0, s = 0, t = 0;   // the hardware's numbers
+        albw_gfx::TexFormat format = albw_gfx::TexFormat::RGBA8;
+    };
+    bool on[3] = {false, false, false}, second_place_for_third = false;
+    std::vector<Unit> units;   // three, or none where the list says nothing of them
+};
+// One of the three lists a texture has, one for each unit it can be put in: what the game calls when an animation changes the texture alone.
+struct TextureList : FileList {
+    uint8_t unit = 0;
+    uint16_t width = 0, height = 0;
+    uint8_t last_level = 0;
+    albw_gfx::TexFormat format = albw_gfx::TexFormat::RGBA8;
+    InData image;
 };
 struct InputsList : FileList {
     VertexInputs inputs;    // one buffer
@@ -73,9 +87,10 @@ struct BchLists {
     std::vector<InputsEndList> ends;
     std::vector<IndicesList> indices;
     std::vector<LightTableList> light_tables;
+    std::vector<TextureList> units;
 };
 
-// The lists of every material, mesh, group and lighting table of a version 0x21 file, each place once. False, with `out` cleared, for another
+// The lists of every material, mesh, group, lighting table and texture of a version 0x21 file, each place once. False, with `out` cleared, for another
 // version or a file whose tables don't fit it.
 bool bch_read_lists(const uint8_t* data, size_t n, BchLists* out);
 

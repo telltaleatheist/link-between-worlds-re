@@ -44,9 +44,9 @@ struct Command {
 using Commands = std::vector<Command>;
 static uint32_t wide(float f) { uint32_t u; std::memcpy(&u, &f, 4); return u; }
 
-// What a made-up file has: a material, one mesh with two groups and one lighting table.
+// What a made-up file has: a material, one mesh with two groups, one lighting table and one texture.
 struct Spec {
-    Commands surface, textures, inputs, end, bytes, halves, table;
+    Commands surface, textures, inputs, end, bytes, halves, table, units[3];
 };
 static Spec spec() {
     Spec s;
@@ -78,11 +78,25 @@ static Spec spec() {
         s.table.push_back(c);
     }
     s.table.push_back({0x23D, {1}});
+    const uint32_t formats[] = {0x8E, 0x96, 0x9E}, at[] = {0x82, 0x92, 0x9A};
+    for (uint32_t i = 0; i < 3; ++i)
+        s.units[i] = {{at[i], {0x00400080u + i}}, {at[i] + 2, {0x10000 * (i + 1)}, 4}, {at[i] + 3, {0x80}, 0xF, true, 5}, {formats[i], {0xC + i % 2}}, {0x23D, {1}}};
     return s;
 }
 
+// A material's list with textures: how each is read, and none of them.
+static Commands sampled() {
+    Commands c = {{0x80, {0x11005}}};
+    const uint32_t at[] = {0x81, 0x91, 0x99}, format[] = {0x8E, 0x96, 0x9E};
+    for (uint32_t i = 0; i < 3; ++i)
+        for (const Command& k : Commands{{at[i], {0}}, {at[i] + 1, {0}}, {at[i] + 2, {i ? 0x1200 + i * 0x1000 : 0x30002120}}, {at[i] + 3, {0}}, {at[i] + 4, {0}}, {format[i], {i ? i : 0xC}}})
+            c.push_back(k);
+    c.push_back({0x23D, {1}});
+    return c;
+}
+
 static Bytes build(const Spec& s) {
-    std::vector<uint32_t> contents(0x100), commands, relocations, data(0x80), ext(0x20);
+    std::vector<uint32_t> contents(0x110), commands, relocations, data(0x80), ext(0x20);
     const auto pointer = [&](uint32_t in, uint32_t at, uint32_t kind) { relocations.push_back(in << 29 | kind << 25 | at / 4); };
     const auto put = [&](uint32_t at, uint32_t to) { contents[at / 4] = to; pointer(0, at, 0); };
     const auto list = [&](uint32_t at, const Commands& all) {
@@ -108,6 +122,8 @@ static Bytes build(const Spec& s) {
     put(0x30, 0xC4); contents[0x34 / 4] = 1;
     put(0xC0, 0xD0);
     put(0xC4, 0x3C0);
+    put(0x24, 0xC8); contents[0x28 / 4] = 1;
+    put(0xC8, 0x400);
     put(0xD0 + 0x34, 0x180); contents[(0xD0 + 0x38) / 4] = 1;
     put(0xD0 + 0x40, 0x1C0); contents[(0xD0 + 0x44) / 4] = 1;
     put(0x180, 0x280);
@@ -120,6 +136,8 @@ static Bytes build(const Spec& s) {
     list(0x234 + 0x2C, s.halves);
     put(0x3C0, 0x3D0); contents[0x3C4 / 4] = 0x10000001;
     list(0x3D4, s.table);
+    for (uint32_t i = 0; i < 3; ++i)
+        list(0x400 + 8 * i, s.units[i]);
     std::vector<uint32_t> file(0x44 / 4 + 3);   // the parts start at a multiple of 16
     std::memcpy(file.data(), "BCH", 4);
     file[1] = 0x21;
@@ -135,7 +153,7 @@ static Bytes build(const Spec& s) {
     return b;
 }
 
-static const char* const kNames[] = {"a surface", "textures", "a mesh's opening", "a mesh's end", "a group", "a lighting table"};
+static const char* const kNames[] = {"a surface", "textures", "a mesh's opening", "a mesh's end", "a group", "a lighting table", "a texture"};
 struct Told {
     std::map<uint32_t, const char*> why;   // by the list's place: null for one that is told
     FileWords words;
@@ -175,14 +193,23 @@ static void made() {
     if (!lists)
         return;
     const Told t = compare(r, file, *lists, kPlaces, "a file");
-    check(t.words.lists.size() == 7, "seven lists");
+    check(t.words.lists.size() == 10, "ten lists");
     for (const auto& [at, why] : t.why)
         check(!why, std::string("a list isn't told: ") + (why ? why : ""));
     // two groups with one list
     Bytes shared = file;
     std::memcpy(&shared[0x50 + 0x234 + 0x2C], &shared[0x50 + 0x200 + 0x2C], 8);
     const auto once = read_file_lists(shared.data(), shared.size());
-    check(once && places_of(*once).size() == 6, "a list two groups have is read once");
+    check(once && places_of(*once).size() == 9, "a list two groups have is read once");
+    Spec more = spec();
+    more.textures = sampled();
+    const Bytes with = build(more);
+    Recorder other;
+    const auto textures = read_file_lists(with.data(), with.size());
+    check(textures != nullptr, "one with textures is read");
+    if (textures)
+        for (const auto& [at, why] : compare(other, with, *textures, kPlaces, "with textures").why)
+            check(!why, std::string("with textures, a list isn't told: ") + (why ? why : ""));
     // and by hand
     std::vector<Drawn> drawn;
     r.forget_settings();
@@ -209,6 +236,13 @@ static void made() {
     check(s.cull == Cull::CounterClockwise && s.mixing == Mixing::Blend && s.blend.color == BlendOp::Subtract && s.blend.target_alpha == Factor::OneMinusSourceAlpha,
           "how it is mixed");
     check(s.texture_use.third_takes_second_place && !s.texture_use.on[0], "no textures");
+    r.draw(Draw());
+    r.close();
+    const Frame after = r.end_frame();
+    const Drawn* const last = after.events.empty() ? nullptr : std::get_if<Drawn>(&after.events.back());
+    check(last && last->state.image[2].address[0] == kPlaces.data + 0x80 && last->state.size[2].width == 0x40 && last->state.size[2].height == 0x82 &&
+              last->state.levels[2].last == 3 && last->state.format[2].format == albw_gfx::TexFormat::ETC1,
+          "a texture put in the third unit");
 }
 
 // The parts at other places: told anew from what was read, with the file's bytes gone.
@@ -245,6 +279,7 @@ static void refused() {
     };
     const auto kind = [](Commands Spec::*list, uint32_t reg, int pointer) { return [=](Spec& s) { for (Command& c : s.*list) if (c.reg == reg) c.pointer = pointer; }; };
     const auto S = &Spec::surface, T = &Spec::textures, I = &Spec::inputs, E = &Spec::end, G = &Spec::bytes, L = &Spec::table;
+    const auto unit = [](auto change) { return [=](Spec& s) { for (Command& c : s.units[0]) change(c); }; };
     const char *const kRegister = "a register such a list isn't known to write", *const kBits = "bits such a list isn't known to have", *const kPart = "a register written in part, or whole where it is known in part",
                       *const kMissing = "a register every such list writes is missing", *const kAfter = "something after its end", *const kUnfinished = "a constant left unfinished",
                       *const kNoSuch = "a constant the shader doesn't have", *const kCounts = "counts of the attributes that differ";
@@ -258,7 +293,10 @@ static void refused() {
         {"a shadow", set(S, 0x100, 0x103), FileWords::Surface, kBits}, {"half the colors", set(S, 0x113, 3), FileWords::Surface, "only some of the color buffer's parts read or written"},
         {"no depth", drop(S, 0x107), FileWords::Surface, kMissing}, {"after the end", [](Spec& s) { s.surface.push_back({0x40, {1}}); }, FileWords::Surface, kAfter},
         {"half a row", add(S, {0x2C0, {0x80000001, 1, 2}}), FileWords::Surface, kUnfinished}, {"row 96", add(S, {0x2C0, {0x80000060, 1, 2, 3, 4}}), FileWords::Surface, kNoSuch},
-        {"textures", set(T, 0x80, 0x11001), FileWords::Textures, "textures: written by the game once they are found"}, {"a border", add(T, {0x81, {0}}), FileWords::Textures, kRegister},
+        {"a texture with nothing said of it", set(T, 0x80, 0x11001), FileWords::Textures, kMissing}, {"a border", add(T, {0x81, {0}}), FileWords::Textures, kRegister},
+        {"a texture given", [&](Spec& s) { s.textures = sampled(); s.textures[2].values[0] = 0x00400040; }, FileWords::Textures, kBits},
+        {"no way to repeat", [&](Spec& s) { s.textures = sampled(); s.textures[3].values[0] = 0x4000; }, FileWords::Textures, "a way to repeat a texture the hardware doesn't have"},
+        {"no format 14", [&](Spec& s) { s.textures = sampled(); s.textures[6].values[0] = 14; }, FileWords::Textures, "a format the hardware doesn't have"},
         {"another buffer", add(I, {0x206, {0}}), FileWords::Inputs, kRegister}, {"the outputs", set(I, 0x2B9, 0xA0000103), FileWords::Inputs, kBits},
         {"one attribute less", set(I, 0x242, 2), FileWords::Inputs, kCounts}, {"and the other", set(I, 0x2B9, 0xA0000002), FileWords::Inputs, kCounts},
         {"two of one input", set(I, 0x2BB, 0x3040), FileWords::Inputs, "an input there isn't, or one given twice"}, {"input 12", set(I, 0x2BB, 0x314C), FileWords::Inputs, "an input there isn't, or one given twice"},
@@ -270,6 +308,11 @@ static void refused() {
         {"two draws", add(G, {0x22F, {1}}), FileWords::Indices, "more than one draw"}, {"triangles by strips", set(G, 0x25E, 0x01000000), FileWords::Indices, kBits},
         {"indices in no part", kind(G, 0x227, 2), FileWords::Indices, "indices that aren't in the file's data"}, {"no count", drop(G, 0x228), FileWords::Indices, kMissing},
         {"129 steps", [](Spec& s) { s.table[1].values.resize(1); }, FileWords::Table, "another number of steps than 256"}, {"which table", add(L, {0x1C5, {0}}), FileWords::Table, kRegister},
+        {"a side of 2048", unit([](Command& c) { if (c.reg == 0x82) c.values[0] = 0x08000040; }), FileWords::Texture, kBits},
+        {"the levels whole", unit([](Command& c) { if (c.reg == 0x84) c.mask = 0xF; }), FileWords::Texture, kPart},
+        {"no such format", unit([](Command& c) { if (c.reg == 0x8E) c.values[0] = 0xE; }), FileWords::Texture, "a format the hardware doesn't have"},
+        {"an image in no part", unit([](Command& c) { if (c.reg == 0x85) c.pointer = 2; }), FileWords::Texture, "an image that isn't in the file's data"},
+        {"its sampling", unit([](Command& c) { if (c.reg == 0x8E) c.reg = 0x83; }), FileWords::Texture, kRegister},
     };
     for (const auto& c : kCases) {
         Recorder r;

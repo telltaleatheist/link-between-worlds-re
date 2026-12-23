@@ -289,7 +289,8 @@ void setUpShaders(H3dResource& h3d, BchCursors& cursors) {
             albw_gfx::record::tell_list_begins();
             uint32_t* end = list == 0 ? shader.writeFullCommands(start) : shader.writeShaderCommands(start, list == 2);
             end = endCommands(padCommands(end, start), true);   // 0x003CC030
-            albw_gfx::record::tell_list_ends(cursors.b.address3ds + cursors.bUsed);
+            const BchPlace& called = h3d.sections[kBchBlockB];   // where the GPU finds it: block B may go there from the heap
+            albw_gfx::record::tell_list_ends((called.isSet() ? called : cursors.b).address3ds + cursors.bUsed);
             setUp.start[list] = cursors.bUsed;
             setUp.words[list] = uint32_t(end - start);
             cursors.bUsed += 4 * setUp.words[list];

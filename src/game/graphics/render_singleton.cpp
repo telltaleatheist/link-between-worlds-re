@@ -11,6 +11,7 @@
 #include "game/common/object_0070bb18.h"
 #include "game/engine/mtx_math.h"
 #include "game/graphics/display.h"
+#include "game/graphics/drawer_told.h"
 #include "game/graphics/gpu_frame.h"
 #include "game/graphics/gpu_memory.h"
 #include "game/graphics/gx_allocator.h"
@@ -246,6 +247,7 @@ void RenderSingleton::drawMeshes(gpu::CommandCursor& cursor, int kind) {
     else
         drawList(cursor, kind, kind != 1 || m2C18[1]);
     lockA->unlock();
+    drawer_told::tellNoOnes();
 }
 
 void RenderSingleton::beginMeshes() {
@@ -400,6 +402,8 @@ uint32_t RenderSingleton::putView(uint32_t at, const float* view, const float* p
     out[20] = m2B58[2] | 0x80000000;
     out[21] = 0x000F02C0;
     mtx34_to_shader_constants(out + 22, view, 0x00BF02C1);               // 0x001150CC
+    drawer_told::tellRows(m2B60[2], projection, 4);
+    drawer_told::tellRows(m2B58[2], view, 3);
     return at + 0x90;
 }
 
@@ -426,6 +430,7 @@ void RenderSingleton::drawAlone(RenderSingleton* rs, const ModelInstance* instan
     rs->drawView(&cursor, view, projection);
     for (int32_t i = 0; i < instance->meshes.ptrNum; ++i)
         static_cast<DrawItem*>(static_cast<MeshDraw*>(instance->meshes.ptrs[i]))->draw(7, cursor);   // slot +0x08
+    drawer_told::tellNoOnes();
     cursor.finish();
 }
 

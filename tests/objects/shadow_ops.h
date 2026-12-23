@@ -47,6 +47,15 @@ inline std::string shadow(uint32_t i) {
     return bytes(b + 0x18, 0xA8 - 0x18) + lists();
 }
 
+// Whether a draw is said to be a shadow's, moved by its own matrix.
+inline bool isShadow(const albw_gfx::record::Piece& p) {
+    for (const Shadow* const s : gShadows)
+        if (s && p.source.object == recorder().object(s))
+            return p.source.kind == albw_gfx::record::Source::ModelShadow && !p.source.part && p.moving_count == 3 &&
+                   p.moving_first == ShadowShapes::sInstance->coneF->uniforms[0]->slots[2].first;
+    return false;
+}
+
 inline bool op(const std::string& line, std::string& out) {
     std::istringstream in(line);
     std::string kind;
@@ -108,8 +117,11 @@ inline bool op(const std::string& line, std::string& out) {
             out += hx(gShadows[x(0)]->isSeen());
         out += ";" + shadow(x(0));
     } else if (kind == "mhone") {
+        CursorCheck told(rs.gpuMemory[0]->cursor);
         gShadows[x(0)]->draw(rs.gpuMemory[0]->cursor, *shapes.coneF->uniforms[0], *shapes.shapes[x(1)]);
         out = shadow(x(0)) + ";" + mesh_draw_ops::written();
+        told.finish(out);
+        told.check.whose(out, [&](const albw_gfx::record::Piece& p) { return isShadow(p) && p.source.object == recorder().object(gShadows[x(0)]); });
     } else if (kind == "mhstate") {
         for (BchModel* const m : {shapes.coneF, shapes.coneB})
             m->unit->states[0].flags = uint16_t(x(0));
@@ -142,11 +154,14 @@ inline bool op(const std::string& line, std::string& out) {
     } else if (kind == "mhpass") {
         out = hx(shapes.draws[x(0)]->drawnIn(int32_t(x(1))));
     } else if (kind == "mhdraw") {
+        CursorCheck told(rs.gpuMemory[0]->cursor);
         const bool yes = shapes.draws[x(0)]->draw(x(1), rs.gpuMemory[0]->cursor);
         const uint16_t shader[2] = {rs.m18, rs.m1A};
         const uint8_t lights[4] = {rs.m2C, uint8_t(rs.m2D), uint8_t(rs.m2E), uint8_t(rs.m2E >> 8)};
         out = hx(yes) + ";" + hx(rs.m14) + "," + bytes(reinterpret_cast<const uint8_t*>(shader), 4) + "," + hx(rs.m28) + "," + bytes(lights, 4) + ";" +
               mesh_draw_ops::written();
+        told.finish(out);
+        told.check.whose(out, isShadow);
     } else {
         std::abort();
     }

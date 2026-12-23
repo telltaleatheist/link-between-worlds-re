@@ -42,6 +42,8 @@ startup_frame_draw.py's 'fdkeep 0 1 0' and ended with 'fdkeep 0 4 0'.
   'mdgive m s'         0x001708A0 on it, its shader too with s; no answer of its own, else as 'mddraw'
   'mdmark m a b'       mesh m's halfwords at +0xA4 and +0xA6
   'mdshape m'          0x00170558 on it
+  'mdfog i v'          environment i's fog with a table made from the number v
+  'mdmadeup b'         ours alone: from here on (b 1) things are made that the game can't have, and what our renderer is told isn't compared
   'mdtables m i'       0x00565A10 for mesh m's material and light row i, the stack below it cleared
   'mdrow i'            0x003FC2F8 for material state i
 'mddraw' and the ones after it, and 'mdwalk', answer with the last mesh drawn, the cursor and what was written since it began.
@@ -52,7 +54,7 @@ import arm_original
 
 OPS = ('mdthings', 'mditem', 'mdfill', 'mdwalk', 'mdlast', 'mdother', 'mdruns', 'mdnolist', 'mddraw', 'mdshape',
        'mdview', 'mdkeep', 'mdstate', 'mdblock', 'mdplace', 'mdlinks', 'mdgeometry', 'mdgone', 'mdtables', 'mdrow', 'mdgive', 'mdmark', 'mdtable', 'mdmarks', 'mdsame', 'mdtested',
-       'mdsurface', 'mdlists', 'mdtexture', 'mdcall', 'mdfilter')
+       'mdsurface', 'mdlists', 'mdtexture', 'mdcall', 'mdfilter', 'mdmadeup', 'mdfog')
 RENDER, HOLDER, LIGHTS = 0x0070B960, 0x0070B928, 0x0070BB18
 AT = arm_original.HEAP + 0x1E3000   # the things' vtable, then the things
 SLOT_DRAWN, SLOT_TYPE = 28, 29      # arm_original's stub slots
@@ -244,6 +246,14 @@ class MeshDrawOps:
             b = u(LIGHTS) + 0x10
             at = (lambda: u(b) + 0x278 * x(1), lambda: u(b + 8) + 0x218 * x(1), lambda: u(b + 0x64))[x(0)]()
             o.o.write(at + x(2), x(4).to_bytes(4, 'little')[:x(3)])
+        elif kind == 'mdfog':
+            v, steps = x(1), []
+            for _ in range(128):
+                v = (v * 1103515245 + 12345) & 0xFFFFFFFF
+                steps.append(v >> 8)
+            o.o.write(u(u(LIGHTS) + 0x18) + 0x218 * x(0) + 8, struct.pack('<132I', 0, 0xF00E6, steps[0], 0x07FF00E8, *steps[1:], 0))
+        elif kind == 'mdmadeup':
+            pass
         elif kind == 'mdplace':
             table = u(u(LIGHTS) + 0x10 + 0x64)
             for k in range(2):

@@ -17,7 +17,7 @@
 namespace albw_tests {
 
 struct FileWords {
-    enum Kind { Surface, Textures, Inputs, End, Indices, Table, kKinds };
+    enum Kind { Surface, Textures, Inputs, End, Indices, Table, Texture, kKinds };
     struct List {
         Kind kind = Surface;
         uint32_t at = 0, words = 0;   // in the commands
@@ -83,6 +83,10 @@ inline FileWords fileWords(const uint8_t* file, uint32_t data, uint32_t dataExt)
     each(0x30, [&](uint32_t record) {
         for (uint32_t i = 0; i < (word(contents + record + 4) & 0x0FFFFFFF); ++i)
             list(FileWords::Table, word(contents + record) + 0x10 * i + 4);
+    });
+    each(0x24, [&](uint32_t record) {
+        for (uint32_t unit = 0; unit < 3; ++unit)
+            list(FileWords::Texture, record + 8 * unit);
     });
     return out;
 }

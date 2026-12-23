@@ -196,8 +196,10 @@ bool op(const std::string& line, albw::AppFramework& fw, std::vector<std::string
             p.matrix[i] = albw_f32_from_bits(v.at(2 + i));
         p.dirty = 1;
     } else if (kind == "lyplay") {
+        BlockCheck told(kMarks);
         (v.at(0) == 0 ? RenderSingleton::drawLayer0 : v[0] == 1 ? RenderSingleton::drawLayer1 : RenderSingleton::drawLayer2)(rs, int(v.at(1)));
         out = chosen() + ";" + drawn() + ";" + frame_draw_ops::answer(fw, screens);
+        told.finish(out);
     } else if (kind == "lyunder") {
         static albw::display::EyeView made[2];
         albw::display::EyeView& e = made[v.at(0)];
@@ -224,8 +226,10 @@ bool op(const std::string& line, albw::AppFramework& fw, std::vector<std::string
         rs->chooseLayer(v.at(0));
         out = chosen();
     } else if (kind == "lymeshes") {
+        CursorCheck told(rs->gpuMemory[0]->cursor, kMarks);
         rs->drawMeshes(rs->gpuMemory[0]->cursor, int(v.at(0)));
         out = chosen();
+        told.finish(out);
     } else if (kind == "lyturn") {
         uint8_t* const t = albw::Object70BB18::sInstance->buffers.table;
         const uint32_t at[6] = {0x18, 0x1C, 0x24, 0x38, 0x3C, 0x44};

@@ -69,6 +69,5 @@ def dump(c):
     lines = _run(c, 'dump')
     for l in lines:
         print('  ' + l)
-    # every list is told but those the game writes itself once it has found their textures
     not_told = [l for l in lines if l.startswith('not told')]
-    c.check(len(not_told) == 1 and not_told[0].startswith('not told, textures: textures: written by the game'), 'lists not told: %r' % not_told)
+    c.check(not not_told, 'lists not told: %r' % not_told)

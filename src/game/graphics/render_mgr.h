@@ -72,6 +72,7 @@ private:
     static const Faults kCreateFaults, kLeaveFaults;
     void placeParts_(uint8_t* bytes, uint32_t size, sead::Heap* heap, const Faults& at);
     void bindModels_(const Faults& at);
+    void tellData_() const;   // ours: our renderer told where the vertices, corners and pictures are, by the GPU's address of them
     void sendParts_();   // 0x00234448, 0x00233DC8: the moved parts' bytes sent to VRAM
 };
 

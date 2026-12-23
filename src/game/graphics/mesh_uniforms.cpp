@@ -9,6 +9,7 @@
 #include "game/engine/camera_math.h"
 #include "game/engine/mtx_math.h"
 #include "game/engine/texcoord_math.h"
+#include "game/graphics/drawer_told.h"
 #include "game/graphics/gpu_memory.h"
 #include "game/graphics/light_block.h"
 #include "game/graphics/mesh_draw.h"
@@ -22,6 +23,9 @@ namespace {
 using albw_ctr::f32;
 using albw_ctr::floats;
 using albw_ctr::le32;
+using drawer_told::colorOf;
+using drawer_told::tellRows;
+namespace record = albw_gfx::record;
 
 // The shader's names 0x003FC8DC looked up for its record (BchShaderObject).
 enum Slot { kTexMtx0 = 0, kTexTran = 3, kMatAmbi = 5, kMatDiff = 6 };
@@ -82,10 +86,13 @@ void giveUniforms(const MaterialPlace& material, gpu::CommandCursor& cursor, Bch
             const uint32_t which = (state.m08 >> (4 * i)) & 0xF;
             const uint32_t color = which < 11 ? state.m24[which] : which == 11 ? state.m50 : albw_f32_bits(state.texMtx[0][which - 12]);
             give(cursor, {color, 0x000F0000 | kStages[i]}, 0x00565248);
+            record::tell(record::CombinerConstant{uint8_t(i), colorOf(color)});
         }
     }
-    if (state.flags & 0x800)
+    if (state.flags & 0x800) {
         give(cursor, {state.m50, 0x000F0103}, 0x00565340);
+        record::tell(record::BlendColor{colorOf(state.m50)});
+    }
 
     if (makeTextureMatrices(state, lights)) {
         const uint32_t first = registerOf(material, kTexMtx0, 0x00565384);
@@ -95,6 +102,7 @@ void giveUniforms(const MaterialPlace& material, gpu::CommandCursor& cursor, Bch
             const float* const t = state.texTran;
             give(cursor, {registerOf(material, kTexTran, 0x005653A8), kFourFloats, albw_f32_bits(t[3]), albw_f32_bits(t[2]), albw_f32_bits(t[1]),
                           albw_f32_bits(t[0])}, 0x005653B0);
+            tellRows(registerOf(material, kTexTran, 0x005653A8), t, 1);
         }
     }
 
@@ -102,12 +110,19 @@ void giveUniforms(const MaterialPlace& material, gpu::CommandCursor& cursor, Bch
         give(cursor, {state.borders[0], 0x000F0081}, 0x005653FC);
         give(cursor, {state.borders[1], 0x000F0091}, 0x00565418);
         give(cursor, {state.borders[2], 0x000F0099}, 0x00565434);
+        for (uint8_t i = 0; i < 3; ++i)
+            record::tell(record::TextureBorder{i, colorOf(state.borders[i])});
     }
     if (state.flags & 0x200) {
         const auto part = [&](int color, int k) { return albw_f32_bits(float(state.m24[color] >> (8 * k) & 0xFF) * albw_f32_from_bits(0x3B808081)); };
         const uint32_t scale = le32(parameterBytes(material, 0x88, 4, 0x005654A8));
         give(cursor, {registerOf(material, kMatAmbi, 0x005654E0), kFourFloats, scale, part(7, 2), part(7, 1), part(7, 0)}, 0x005654E8);
         give(cursor, {registerOf(material, kMatDiff, 0x00565514), kFourFloats, part(8, 3), part(8, 2), part(8, 1), part(8, 0)}, 0x0056551C);
+        const auto value = [&](int color, int k) { return albw_f32_from_bits(part(color, k)); };
+        const float around[4] = {value(7, 0), value(7, 1), value(7, 2), albw_f32_from_bits(scale)};
+        const float shone[4] = {value(8, 0), value(8, 1), value(8, 2), value(8, 3)};
+        tellRows(registerOf(material, kMatAmbi, 0x005654E0), around, 1);
+        tellRows(registerOf(material, kMatDiff, 0x00565514), shone, 1);
     }
     if (!(state.flags & 1))
         return;
@@ -119,6 +134,7 @@ void giveUniforms(const MaterialPlace& material, gpu::CommandCursor& cursor, Bch
     giveLightColors(material, cursor, *lights, state);
     const uint8_t* const light = row + 4;
     give(cursor, {uint32_t(light[2] | light[1] << 10 | light[0] << 20), 0x000F01C0}, 0x00565598);
+    record::tell(record::LightAround{{light[0], light[1], light[2]}});
 }
 
 // 0x003CBE84
@@ -133,6 +149,7 @@ uint32_t* rowCommands(uint32_t* out, uint8_t first, const float* values, uint32_
         for (int k = 3; k >= 0; --k)
             *out++ = albw_f32_bits(values[4 * i + k]);
     *out++ = 0;
+    tellRows(first, values, int32_t(rows) > 1 ? rows : 1);
     return out;
 }
 
@@ -175,6 +192,8 @@ uint32_t* lightColorCommands(const uint8_t* part, uint32_t* out) {
     *out++ = color(4);
     *out++ = color(7);
     *out++ = 0;
+    const auto told = [&](int at) { return albw_gfx::Color10{part[at], part[at + 1], part[at + 2]}; };
+    record::tell(record::LightColors{part[0], told(10), told(13), told(4), told(7)});
     return out;
 }
 

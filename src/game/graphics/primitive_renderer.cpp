@@ -11,6 +11,7 @@
 #include "game/engine/camera_math.h"
 #include "game/engine/mtx_math.h"
 #include "game/graphics/display.h"
+#include "game/graphics/drawer_told.h"
 #include "game/graphics/gpu_memory.h"
 #include "game/graphics/state_commands.h"
 #include "game/graphics/viewport.h"
@@ -339,14 +340,7 @@ void PrimitiveRenderer::prepare(Heap* heap, const SafeString& path) {
 
 namespace {
 
-// Our renderer told of `count` of a shader's rows, four floats each.
-void tellRows(uint8_t first, const float* v, uint32_t count, albw_gfx::record::Stage stage = albw_gfx::record::Stage::Vertex) {
-    if (!albw_gfx::record::told)
-        return;
-    albw_gfx::record::Rows rows{stage, first, std::vector<albw_gfx::record::Row>(count)};
-    std::memcpy(rows.rows.data(), v, count * sizeof(albw_gfx::record::Row));
-    albw_gfx::record::tell(std::move(rows));
-}
+using albw::drawer_told::tellRows;
 
 // Four floats given to a shader's uniform as they are, the last first (six words).
 uint32_t* writeUniform(uint32_t* out, uint8_t reg, const float v[4]) {

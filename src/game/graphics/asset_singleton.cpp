@@ -10,6 +10,7 @@
 #include "game/common/world_objects.h"
 #include "game/graphics/bch_animation.h"
 #include "game/graphics/bch_model.h"
+#include "game/graphics/drawer_told.h"
 #include "game/graphics/gpu_memory.h"
 #include "game/graphics/mesh_draw.h"
 #include "game/graphics/render_mgr.h"
@@ -68,6 +69,7 @@ void FilterTask::drawn(MeshDrawing& drawing) {
             out[0] = entries[color].word;
             out[1] = uint32_t(kStages[k] + 3) | 0x000F0000;
             drawing.cursor->at += 8;
+            albw_gfx::record::tell(albw_gfx::record::CombinerConstant{uint8_t(k), drawer_told::colorOf(entries[color].word)});
         }
     }
 }

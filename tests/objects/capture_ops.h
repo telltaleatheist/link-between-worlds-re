@@ -102,8 +102,12 @@ bool op(const std::string& line, albw::AppFramework& fw, const Screens& screens,
         CaptureFader::sSlitSide = int8_t(x(0));
         return true;
     }
-    if (kind == "cfdraw")
-        return frame_draw_ops::opening("fdopen", {x(0), 1}, fw, screens, answer);
+    if (kind == "cfdraw") {
+        BlockCheck told;
+        const bool done = frame_draw_ops::opening("fdopen", {x(0), 1}, fw, screens, answer);
+        told.finish(answer, frame_draw_ops::capturedPictures());
+        return done;
+    }
     if (kind == "cfto") {
         LoadingFader& l = dynamic_cast<LoadingFader&>(*FaderSet::sInstance->tasks[4]);
         l.state.changeState(int(x(0)));

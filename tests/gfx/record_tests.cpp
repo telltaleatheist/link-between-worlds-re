@@ -121,12 +121,15 @@ static void settings() {
         {"texture size", TextureSize{2, 64, 32}, {S::kTextureSize + 2}, [](const S& s) { return s.size[2].width == 64 && s.size[2].height == 32 && !s.size[1].width; }},
         {"texture format", TextureFormat{0, TexFormat::ETC1}, {S::kTextureFormat}, [](const S& s) { return s.format[0].format == TexFormat::ETC1; }},
         {"texture sampling", TextureSampling{1, TextureSampling::Flat, TextureSampling::Repeat}, {S::kTextureSampling + 1}, [](const S& s) { return s.sampling[1].s == TextureSampling::Repeat; }},
-        {"texture levels", TextureLevels{2, 0.5f, 1, 3}, {S::kTextureLevels + 2}, [](const S& s) { return s.levels[2].bias == 0.5f && s.levels[2].last == 3; }},
+        {"texture levels", TextureLevels{2, 0.5f, 1, 3}, {S::kTextureLevels + 2, S::kTextureLastLevel + 2}, [](const S& s) { return s.levels[2].bias == 0.5f && s.levels[2].last == 3; }},
+        {"texture's last level", TextureLastLevel{2, 3}, {S::kTextureLastLevel + 2}, [](const S& s) { return s.levels[2].last == 3 && s.levels[2].bias == 0 && !s.levels[1].last; }},
         {"texture border", TextureBorder{1, {9, 8, 7, 6}}, {S::kTextureBorder + 1}, [](const S& s) { return s.border[1].color == Rgba{9, 8, 7, 6}; }},
         {"lighting on", LightingOn{true}, {S::kLightingOn}, [](const S& s) { return s.lighting_on; }},
-        {"light", Light{3, source}, {S::kLight + 3, S::kLightColors + 3}, [](const S& s) { return s.lighting.light[3].directional && s.lighting.light[3].diffuse.b == 3; }},
+        {"light", Light{3, source}, {S::kLight + 3, S::kLightColors + 3, S::kLightPosition + 3, S::kLightSpot + 3}, [](const S& s) { return s.lighting.light[3].directional && s.lighting.light[3].diffuse.b == 3; }},
         {"light colors", LightColors{4, {1, 1, 1}, {2, 2, 2}, {3, 3, 3}, {4, 4, 4}}, {S::kLightColors + 4},
          [](const S& s) { const LightSource& l = s.lighting.light[4]; return l.specular0.r == 1 && l.specular1.r == 2 && l.diffuse.r == 3 && l.ambient.r == 4; }},
+        {"light's place", LightPosition{4, {1, 2, 3}}, {S::kLightPosition + 4}, [](const S& s) { return s.lighting.light[4].position[2] == 3 && !s.lighting.light[3].position[2]; }},
+        {"light's direction", LightSpot{4, {-1, 2, 3}}, {S::kLightSpot + 4}, [](const S& s) { return s.lighting.light[4].spot[0] == -1 && !s.lighting.light[4].position[0]; }},
         {"light around", LightAround{{6, 7, 8}}, {S::kLightAround}, [](const S& s) { return s.lighting.global_ambient.g == 7; }},
         {"light count", LightCount{3}, {S::kLightCount}, [](const S& s) { return s.lighting.max_light_index == 2; }},
         {"light count of none", LightCount{0}, {S::kLightCount}, [](const S& s) { return s.lighting.max_light_index == 0; }},
@@ -151,6 +154,8 @@ static void settings() {
         {"input value", InputValue{11, {{1, 2, 3, 4}}}, {S::kInputValue + 11}, [](const S& s) { return s.input_value[11].v[3] == 4 && s.input[11].from == Input::Nothing; }},
         {"first vertex", FirstVertex{12}, {S::kFirstVertex}, [](const S& s) { return s.first_vertex.number == 12; }},
         {"shape", Shape::Fan, {S::kShape}, [](const S& s) { return s.shape == Shape::Fan; }},
+        {"whose", Whose{{Source::Model, 7, 2}, 3, 4, true}, {S::kWhose},
+         [](const S& s) { return s.whose.source.kind == Source::Model && s.whose.source.object == 7 && s.whose.moving_first == 3 && s.whose.moving_count == 4 && s.whose.jumped; }},
     };
     CHECK(sizeof kCases / sizeof kCases[0] == std::variant_size_v<Setting>, "every setting but the rows has a case, and the light count two");
     std::bitset<std::variant_size_v<Setting>> seen;
@@ -178,16 +183,16 @@ static void settings() {
 
 // A setting for a unit there isn't changes nothing.
 static void outside() {
-    const Setting kAll[] = {CombinerSources{6}, CombinerMath{6}, CombinerConstant{6}, TextureImage{3}, TextureSize{3}, TextureFormat{3}, TextureSampling{3}, TextureLevels{3}, TextureBorder{3},
-                            Light{8}, LightColors{8}, LightTable{LutId(24)}, LightTableNext{LutId(24)}, LightTableSteps{}, Loop{Stage::Vertex, 4}, InputValue{12}};
+    const Setting kAll[] = {CombinerSources{6}, CombinerMath{6}, CombinerConstant{6}, TextureImage{3}, TextureSize{3}, TextureFormat{3}, TextureSampling{3}, TextureLevels{3}, TextureLastLevel{3}, TextureBorder{3},
+                            Light{8}, LightColors{8}, LightPosition{8}, LightSpot{8}, LightTable{LutId(24)}, LightTableNext{LutId(24)}, LightTableSteps{}, Loop{Stage::Vertex, 4}, InputValue{12}};
     for (const Setting& s : kAll)
         CHECK(after(s).known.none(), "setting " + std::to_string(s.index()) + " outside its range");
     // the last of each that there is
     using S = State;
     const std::pair<Setting, int> kLast[] = {{CombinerSources{5}, S::kCombinerSources + 5}, {CombinerMath{5}, S::kCombinerMath + 5}, {CombinerConstant{5}, S::kCombinerConstant + 5},
                                              {TextureImage{2}, S::kTextureImage + 2}, {TextureSize{2}, S::kTextureSize + 2}, {TextureFormat{2}, S::kTextureFormat + 2},
-                                             {TextureSampling{2}, S::kTextureSampling + 2}, {TextureLevels{2}, S::kTextureLevels + 2}, {TextureBorder{2}, S::kTextureBorder + 2},
-                                             {Light{7}, S::kLight + 7}, {LightColors{7}, S::kLightColors + 7}, {LightTable{LutId(23)}, S::kLightTable + 23}, {LightTableNext{LutId(23)}, S::kLightTableNext},
+                                             {TextureSampling{2}, S::kTextureSampling + 2}, {TextureLevels{2}, S::kTextureLevels + 2}, {TextureBorder{2}, S::kTextureBorder + 2}, {TextureLastLevel{2}, S::kTextureLastLevel + 2},
+                                             {Light{7}, S::kLight + 7}, {LightColors{7}, S::kLightColors + 7}, {LightPosition{7}, S::kLightPosition + 7}, {LightSpot{7}, S::kLightSpot + 7}, {LightTable{LutId(23)}, S::kLightTable + 23}, {LightTableNext{LutId(23)}, S::kLightTableNext},
                                              {Loop{Stage::Geometry, 3}, S::kLoop + 7}, {InputValue{11}, S::kInputValue + 11}};
     for (const auto& [s, part] : kLast)
         CHECK(after(s).known[size_t(part)], "setting " + std::to_string(s.index()) + " at the end of its range");
@@ -346,6 +351,30 @@ static void sources() {
         r.close();
         const std::string got = repeats(r.end_frame());
         CHECK(got == "0001110000", "counted for each piece by its source and view, from 0 in every frame: " + got);
+    }
+
+    // A list drawn for one thing after another: whose it is, is said before each call.
+    int list = 0;
+    Draw d = drawOf(1);
+    d.pieces = {Piece(), Piece{{Source::Pane, 8, 0}}};
+    r.begin_list();
+    r.draw(d);
+    r.end_list(&list);
+    r.set(View{});
+    for (const uint32_t object : {5u, 6u, 5u}) {
+        r.set(Whose{{Source::Model, object, 2}, 3, uint8_t(object), object == 6});
+        r.call(&list);
+    }
+    r.close();
+    const Frame f = r.end_frame();
+    CHECK(f.events.size() == 3, "drawn three times");
+    for (size_t i = 0; i < f.events.size(); ++i) {
+        const std::vector<Piece>& p = std::get<Drawn>(f.events[i]).draw.pieces;
+        const uint32_t object = i == 1 ? 6 : 5;
+        CHECK(p[0].source.kind == Source::Model && p[0].source.object == object && p[0].source.part == 2 && p[0].moving_first == 3 && p[0].moving_count == object &&
+                  p[0].jumped == (i == 1) && p[0].repeat == (i == 2),
+              "the piece that doesn't say whose it is has the one said last");
+        CHECK(p[1].source.kind == Source::Pane && p[1].source.object == 8 && !p[1].moving_count && p[1].repeat == i, "the other its own");
     }
 }
 

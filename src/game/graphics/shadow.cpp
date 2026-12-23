@@ -6,6 +6,7 @@
 #include "game/engine/mtx_math.h"
 #include "game/engine/vec_math.h"
 #include "game/graphics/bch_model.h"
+#include "game/graphics/drawer_told.h"
 #include "game/graphics/gpu_memory.h"
 #include "game/graphics/mesh_draw.h"
 #include "game/graphics/render_mgr.h"
@@ -139,6 +140,7 @@ bool Shadow::isSeen() {
 void Shadow::draw(gpu::CommandCursor& cursor, const UniformRecord& uniforms, const BchModel& model) {
     place();
     giveMatrix(cursor, uniforms.slots[2], matrix, 0x002C3948);
+    drawer_told::tellWhose(albw_gfx::record::Source::ModelShadow, this, 0, uniforms.slots[2].first, 3);
     const BchTarget meshes = bchTarget(*model.h3d, {model.model.section, model.model.offset + 0x40}, 0x002C3968);
     drawWhole(*meshes.file, meshes.ref, cursor);
 }
@@ -181,6 +183,7 @@ bool ShadowDraw::draw(uint32_t kind, gpu::CommandCursor& cursor) {
     out[0] = 0;   // no fog
     out[1] = 0x000100E0;
     cursor.at += 8;
+    albw_gfx::record::tell(albw_gfx::record::FogOn{false});
     if (state.flags & 0x100)
         giveLights(material, cursor, state, *render->lights);
     else

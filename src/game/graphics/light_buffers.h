@@ -5,9 +5,11 @@
 #define ALBW_GAME_GRAPHICS_LIGHT_BUFFERS_H
 
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 #include "game/sdk/h3d_model.h"
+#include "platform/gfx/record/draw_record.h"
 
 namespace albw {
 namespace display {
@@ -64,6 +66,8 @@ struct LightBuffers {
     // Ours: whose word each light's two tables are (+0x238 to +0x274 of its row, 16 a row): the number there names no place on
     // the PC.
     std::vector<BchWordFrom> tables;
+    // Ours: the steps in each environment's fog table (+0x08 of it), for our renderer; null for one never made.
+    std::vector<std::shared_ptr<const std::vector<albw_gfx::record::Step>>> fogs;
 };
 
 // 0x003FA6B0: the table's commands for its current list pair (+0x48): for each row, its eight entries' registers
