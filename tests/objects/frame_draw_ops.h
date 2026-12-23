@@ -286,6 +286,15 @@ struct PauseTold : sead::PauseEventDelegate {
 };
 inline PauseTold gPauseTold;
 
+// The render task's viewport with `view`'s rectangle and posture, the only parts of it that are read.
+inline const albw::display::RenderViewport* drawnOver(const albw::display::Viewport& view) {
+    using albw::display::RenderViewport;
+    alignas(RenderViewport) static uint8_t block[sizeof(RenderViewport)];
+    auto& over = *reinterpret_cast<RenderViewport*>(block);
+    static_cast<albw::display::Viewport&>(over) = view;
+    return &over;
+}
+
 // The faders' covers and the captured picture; false for an op that is none of these.
 template <class Screens>
 bool covers(const std::string& kind, const std::vector<uint32_t>& v, const albw::display::Viewport& view, const albw::AppFramework& fw,
@@ -294,10 +303,8 @@ bool covers(const std::string& kind, const std::vector<uint32_t>& v, const albw:
     using sead::PrimitiveRenderer;
     const auto f = [&](size_t i) { return albw_f32_from_bits(v.at(i)); };
     if (kind == "fdtask" && v.at(0) == 0x1B8) {
-        alignas(display::RenderViewport) static uint8_t block[sizeof(display::RenderViewport)];   // only its rectangle and posture are read
-        auto& over = *reinterpret_cast<display::RenderViewport*>(block);
-        static_cast<display::Viewport&>(over) = view;
-        sead::TaskRender::sInstance->m1B8 = v.at(1) ? &over : nullptr;
+        const display::RenderViewport* const over = drawnOver(view);
+        sead::TaskRender::sInstance->m1B8 = v.at(1) ? over : nullptr;
         return true;
     }
     if (kind == "fdorigin") {
@@ -645,7 +652,7 @@ bool op(const std::string& line, albw::AppFramework& fw, std::vector<std::string
     if (kind.compare(0, 2, "fd") != 0)
         return false;
     std::string what;
-    if (kind == "fdput" || kind == "fdpicture" || kind == "fdfaded" || kind == "fdshapes")
+    if (kind == "fdput" || kind == "fdpicture" || kind == "fdfaded" || kind == "fdshapes" || kind == "fdcaptured")
         in >> what;
     std::vector<uint32_t> v;
     for (std::string w; in >> w;)
@@ -716,6 +723,28 @@ bool op(const std::string& line, albw::AppFramework& fw, std::vector<std::string
         const float cover[4] = {f(2), f(3), f(4), f(5)};
         shown(fw, what, cover, [&] { albw::FaderSet::draw(set, {0, &over}); }, out);
         fader->m1E9 = 0;
+        return true;
+    }
+    if (kind == "fdcaptured") {   // the same again, its picture taken in the mode v[0], and laid over black for the eye v[1], as strong as v[2]
+        albw::ScreenCapture& capture = *albw::Object70B800::sInstance->capture->capture;
+        sead::TaskRender& task = *sead::TaskRender::sInstance;
+        albw::display::Viewport over(*fw.m11C);
+        topScreen(over);
+        task.m1D0 = 0;
+        capture.make(0, uint8_t(v.at(0)), true);
+        const float cover[4] = {0, 0, 0, 1 - f(2)};
+        const albw::display::RenderViewport* const was = task.m1B8;
+        shown(fw, what, cover, [&] {
+            albw::Object70B800::sInstance->drawTop();
+            task.takeCaptures(0, 0);
+            task.takeCaptures(0, 1);
+            fw.clearLayer(6);
+            capture.state.changeState(2);
+            task.m1B8 = drawnOver(over);
+            albw::FaderSet::drawOver(&over);
+            capture.drawOver(v[1] == 0, f(2));
+        }, out);
+        task.m1B8 = was;
         return true;
     }
     // What the interface's drawings tell our renderer, compared with the commands they write.

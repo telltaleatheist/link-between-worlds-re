@@ -1,8 +1,10 @@
 // The start-up's fader tasks (fader_tasks.h), decompiled by hand.
 #include "game/common/fader_tasks.h"
 
+#include <cstring>
 #include <new>
 
+#include "crt/arm_memcpy.h"
 #include "game/common/fader_set.h"
 #include "game/common/layout_holder.h"
 #include "game/common/not_ported.h"
@@ -10,12 +12,22 @@
 #include "game/common/world_objects.h"
 #include "game/engine/mtx_math.h"
 #include "game/engine/vec_leaves.h"
+#include "game/graphics/bch_animation.h"
+#include "game/graphics/bch_file.h"
+#include "game/graphics/bch_model.h"
+#include "game/graphics/model_animator.h"
+#include "game/graphics/model_instance.h"
 #include "game/graphics/primitive_renderer.h"
 #include "game/graphics/render_cameras.h"
+#include "game/graphics/render_mgr.h"
 #include "game/graphics/render_singleton.h"
 #include "game/graphics/viewport.h"
 #include "game/sead/heap.h"
 #include "game/sead/safe_string.h"
+#include "game/sead/task_scene.h"
+#include "game/sound/sound_system.h"
+#include "platform/ctr/le_bytes.h"
+#include "platform/gfx/record/draw_record.h"
 
 namespace albw {
 
@@ -101,6 +113,15 @@ LoadingFaderBattleOut::LoadingFaderBattleOut(const sead::TaskFactoryArg& arg, ui
 
 namespace {
 
+// The animation an animator plays first. FIX (A): with no animator or no plays the original reads through null.
+display::AnimatorPlay& playOf(display::ModelAnimator* animator, uint32_t noAnimatorAt, uint32_t noPlaysAt) {
+    if (!animator)
+        originalFaults(noAnimatorAt, "a fader's model with no animator: read through null");
+    if (!animator->plays0.ptr)
+        originalFaults(noPlaysAt, "a fader's animator with no room for what it plays: read through null");
+    return animator->plays0.ptr[0];
+}
+
 const char* const kLoadingStates[6] = {"cState_MatAnim", "cState_Wait",     "cState_TopIn",
                                        "cState_InfoIn",  "cState_Out",      "cState_WipeOpen"};
 
@@ -133,7 +154,12 @@ LoadingFader::LoadingFader(const sead::TaskFactoryArg& arg, uint32_t address3ds)
     }
 }
 
-void LoadingFader::executeMatAnim() { notPorted(0x003AA098); }
+// 0x003AA098. One that goes round never stops.
+void LoadingFader::executeMatAnim() {
+    const display::AnimatorPlay& p = playOf(animator, 0x003AA09C, 0x003AA0A0);
+    if (p.m1C == 0 && (albw_fcmp_lt(p.m10, 0.0f) ? !albw_fcmp_hi(p.m08, 0.0f) : albw_fcmp_eq(p.m08, p.m14)))
+        state.changeState(Wait);
+}
 void LoadingFader::executeWait() { notPorted(0x003AA594); }
 void LoadingFader::enterTopIn() { notPorted(0x003AA104); }
 void LoadingFader::executeTopIn() { notPorted(0x003A9FB0); }
@@ -141,7 +167,11 @@ void LoadingFader::enterInfoIn() { notPorted(0x003AA130); }
 void LoadingFader::executeInfoIn() { notPorted(0x003A9FF8); }
 void LoadingFader::enterOut() { notPorted(0x003AA080); }
 void LoadingFader::executeOut() { notPorted(0x003AA540); }
-void LoadingFader::enterWipeOpen() { notPorted(0x003AA2D4); }
+void LoadingFader::enterWipeOpen() {
+    prepareNode.setPauseFlag(0);
+    if (Object00709DF8* const world = Object00709DF8::sInstance)
+        world->m66 = 0;
+}
 void LoadingFader::executeWipeOpen() {}   // 0x003AA100: bx lr
 
 // 0x003BCA74; the name's text is at 0x003BCAEC.
@@ -239,12 +269,6 @@ void MosaicFader::onStep(const int32_t&) {
     }
 }
 void MosaicFader::frameEnded() { notPorted(0x002FE724); }
-void CaptureFader::frameEnded() { notPorted(0x00323A64); }
-void CaptureFader::onCount() { notPorted(0x003BC2A8); }
-void CaptureFader::onStep(const int32_t&) { notPorted(0x003BBBD4); }
-
-void LoadingFaderBattleOut::drawCover(const ScreenDraw&) { notPorted(0x003BC77C); }
-
 namespace {
 
 // 0x00539418: one quad of `color` over all of the viewport.
@@ -375,7 +399,285 @@ void CaptureFader::drawCover(const ScreenDraw& arg) {
     if (arg.screen == 2)
         coverBlack(*arg.viewport, twiceAsFar(m1E4));
     else if (m1D4 != 0 && pictureReady(capture, 0x003BC23C))
-        notPorted(0x003BB8EC);   // its picture, on a model of its own
+        drawPicture(arg.screen);
+}
+
+// 0x003BC77C
+void LoadingFaderBattleOut::drawCover(const ScreenDraw& arg) {
+    if (m1E9 == 3 || arg.screen == 2) {
+        renderState.writeCommands();   // 0x0057EAC0
+        coverBlack(*arg.viewport, twiceAsFar(m1E4));
+    } else if (m1D4 > 0 && pictureReady(capture, 0x003BC7B4)) {
+        drawSwirl(arg, materials);
+    }
+}
+
+int8_t CaptureFader::sSlitSide = 1;
+
+namespace {
+
+// 0x00169A80, then 0x00168E9C: an animator's step, and what it moves put in the model.
+void stepInto(display::ModelAnimator* animator, display::ModelInstance* model) {
+    if (!animator)   // FIX (A)
+        originalFaults(0x00169A94, "a fader's model with no animator: its step read through null");
+    animator->step();
+    animator->apply(*model, 0);
+}
+
+display::ModelAnimator& asked(display::ModelAnimator* animator) {
+    if (!animator)   // FIX (A)
+        originalFaults(0x001689B0, "a fader's model with no animator to start: read through null");
+    return *animator;
+}
+
+display::BchResource* resourceOf(const display::ModelInstance& model, uint32_t reader) {
+    if (!model.model)   // FIX (A)
+        originalFaults(reader, "a fader's model instance of no model: its file read through null");
+    return model.model->resource;
+}
+
+constexpr uint32_t kPictureWords3ds = 0x0FFFF0C8;   // where a picture's commands are made: on the stack
+
+display::ModelAnimator* makeAnimator(int32_t count) {
+    void* const block = sead::allocFromCurrentHeap(display::ModelAnimator::k3dsSize, sizeof(display::ModelAnimator));   // 0x0010BAB4
+    return block ? new (block) display::ModelAnimator(count, nullptr, 1) : nullptr;   // 0x0016A2FC
+}
+
+// How many steps an animation of the table takes: its last frame, rounded up. FIX (A): none is read through null.
+int32_t stepsOf(const display::ModelAnimator& animator, uint32_t i, uint32_t noneAt, uint32_t noRecordAt) {
+    const display::BchAnimation* const a = animator.table[i < uint32_t(animator.tableSize) ? i : 0];
+    if (!a)
+        originalFaults(noneAt, "a slit's animation the file does not have: read through null");
+    if (!a->hasRecord)
+        originalFaults(noRecordAt, "a slit's animation with no record: read through null");
+    const float last = albw_f32_from_bits(albw_ctr::le32(display::bchBytes(*a->h3d, a->record, 0xC, noRecordAt) + 8));
+    const int32_t whole = albw_f32_to_s32(last);
+    return whole + (albw_fcmp_ne(float(whole), last) && albw_fcmp_ls(0.0f, last) ? 1 : 0);
+}
+
+}  // namespace
+
+// 0x003BC2A8. FIX (A): with no capture or no interface the original reads through null.
+void CaptureFader::onCount() {
+    if (!capture)
+        originalFaults(0x00231E5C, "a fader with no screen capture: its state read through null");
+    capture->state.executeState(0x00231E78);   // 0x00231E58
+    if (capture->state.current != 2)
+        return;
+    Object70B800* const ui = Object70B800::sInstance;
+    if (!ui)
+        originalFaults(0x0012D8F0, "no interface: its camera read through null");
+    ui->makeEyes();   // 0x0012D8DC
+    showStep();
+}
+
+// 0x003BBBD4. Everything the model takes is in a heap of the capture's, which the next capture empties. FIX (A): with no capture the
+// original reads through null, and so with no room for its heap once the model is made.
+void CaptureFader::onStep(const int32_t& step) {
+    if (step == 2) {
+        if (!capture)
+            originalFaults(0x003BBBFC, "a fader with no screen capture: its vtable read through null");
+        sead::Heap* const heap = capture->make(m1F0, m1F1, m1F2 != 0);
+        {
+            sead::ScopedCurrentHeapSetter current(heap);   // 0x0010983C, when there is one
+            makeModel(heap);
+            if (!capture->heap)   // 0x002319B8
+                originalFaults(0x002319BC, "a capture with no heap: its vtable read through null");
+            capture->heap->adjust();
+        }
+    }
+    startStep(step);
+}
+
+// FIX (A): with no file, no model in it or no room for an instance the original reads or writes through null.
+void CaptureFader::loadModel(const char* file, sead::Heap* heap) {
+    using display::RenderMgr;
+    const sead::FormatFixedSafeString<64> path("Environment/%s", file);
+    RenderMgr::LoadArg arg = RenderMgr::loadArg(sead::SafeString(path.cstr()));   // inlined
+    arg.arg.b35 = 0xFF;
+    arg.arg.b37 = 1;
+    arg.arg.b38 = 1;
+    arg.heap = heap;
+    arg.m4C = 0;
+    auto* const resource = static_cast<display::BchResource*>(RenderMgr::load(RenderMgr::sInstance, arg));   // 0x00504D48
+    if (!resource)
+        originalFaults(0x003BBED0, "no file for a fader's model: its models read through null");
+    display::ModelInstanceArg of(resource->models.ptrNum ? static_cast<display::BchModel*>(resource->models.ptrs[0]) : nullptr);
+    of.flags = 1;
+    of.type = 1;
+    of.mode = 1;
+    model = display::createModelInstance(of);   // 0x002C2D00
+    if (!model)
+        originalFaults(0x003BBF48, "no fader's model: its flags read through null");
+    model->flags |= 1;
+
+    using namespace albw_gfx::record;
+    for (int i = 0; i < 2; ++i) {
+        const CaptureImage* const image = capture->images[i][0];
+        if (!image)
+            originalFaults(0x003BBF90, "a fader's picture that was never made: its place read through null");
+        const uint32_t physical = nn::gx::virtualToPhysical(image->data ? sead::Heap::address3dsOf(image->data) : 0);   // 0x001139F8
+        const uint32_t words[12] = {0x100u << 16 | 0x200, 0x000F0082, 0, 0x000F0084, physical >> 3, 0x000F0085, 3, 0x000F008E,
+                                    0, 0, 1, 0x000F023D};   // the last two by 0x003CC030
+        void* const list = sead::tryAllocFromCurrentHeap(sizeof words, 0x10, sizeof words);   // 0x0058FAAC
+        if (!list)
+            originalFaults(crt::memcpyFirstAccess(0, kPictureWords3ds, sizeof words), "no room for a fader's picture's commands: copied into null");
+        tell_list_begins();
+        tell(TextureSize{0, 0x100, 0x200});
+        tell(TextureLevels{0});
+        tell(TextureImage{0, {physical}});
+        tell(TextureFormat{0, albw_gfx::TexFormat::RGB565});
+        std::memcpy(list, words, sizeof words);   // 0x0010E3C4
+        pictures[i][0] = sead::Heap::address3dsOf(list);
+        pictures[i][1] = 12;
+        tell_list_ends(pictures[i][0]);
+    }
+}
+
+// 0x003BB774
+void CaptureFader::makeModel(sead::Heap* heap) {
+    loadModel("SlitChange.bch", heap);
+    display::BchResource* const resource = resourceOf(*model, 0x003BB7AC);
+    animator = makeAnimator(4);
+    static const char* const kNames[4] = {"inL", "inR", "outL", "outR"};   // 0x007128C0
+    for (uint32_t i = 0; i < 4; ++i)
+        display::ModelAnimator::setMaterials(animator, i, sead::SafeString(kNames[i]), resource);
+    animator->setUp(-1, -1, model);
+    const int32_t in = stepsOf(*animator, 0, 0x003BB83C, 0x003BB840);
+    setSteps(in, 2, int32_t(uint32_t(stepsOf(*animator, 2, 0x003BB87C, 0x003BB880)) << 1));
+}
+
+void CaptureFader::makeSwirl(sead::Heap* heap, display::ModelAnimator*& second) {
+    loadModel("BattleChange.bch", heap);
+    display::BchResource* const resource = resourceOf(*model, 0x003A9E9C);
+    animator = makeAnimator(1);
+    display::ModelAnimator::setJoints(animator, 0, sead::SafeString("BattleChange"), resource);
+    animator->setUp(-1, -1, model);
+    second = makeAnimator(1);
+    display::ModelAnimator::setMaterials(second, 0, sead::SafeString("BattleChange"), resource);   // its own name, which nothing reads, is "MatBattleChange"
+    second->setUp(-1, -1, model);
+}
+
+void CaptureFader::placeModel() {
+    model->flags |= 0x40000000;
+    for (float& s : model->scale)
+        s = 4000.0f;
+    model->placeJoints();   // 0x004CEAF0
+}
+
+// 0x003BBADC. While the screen comes back the material stands at its start until half of it is to be seen, and only then moves.
+void CaptureFader::showStep() {
+    if (m1E9 == 3) {
+        display::AnimatorPlay& p = playOf(animator, 0x003BBB18, 0x003BBB20);
+        if (!covers()) {   // slot +0x64
+            p.m10 = 1.0f;
+        } else if (!albw_fcmp_eq(p.m08, 0.0f)) {
+            p.m08 = 0.0f;
+            p.m26 = 1;
+        }
+    }
+    stepInto(animator, model);
+    model->matrix80[3] = model->matrix80[7] = model->matrix80[11] = 0.0f;   // 0x00115D70: nothing times sead's Vector3f::ez
+    placeModel();
+}
+
+// 0x003BC0AC
+void CaptureFader::startStep(int32_t step) {
+    if (step == 2) {   // the fade out begins: "inR" or "inL"
+        asked(animator).playAgain(display::AnimatorRequest(sSlitSide ^ 1, 0, 0));
+    } else if (step == 0) {   // the fade in begins: "outL" or "outR" at its start, and held there
+        asked(animator).playAgain(display::AnimatorRequest(sSlitSide ? 2 : 3, 0, 0));
+        playOf(animator, 0x003BC200, 0x003BC134).m10 = 0.0f;
+    } else if (step == 3) {   // the screen is covered: the first at its end, and held there
+        display::AnimatorPlay& p = playOf(animator, 0x003BC0FC, 0x003BC104);
+        if (!albw_fcmp_eq(p.m08, p.m14)) {
+            p.m08 = p.m14;
+            p.m26 = 1;
+        }
+        animator->apply(*model, 1);
+        p.m10 = 0.0f;
+    }
+}
+
+void CaptureFader::startSwirl(display::ModelAnimator* second, const char* sound) {
+    const display::AnimatorRequest first(0, 10, 0);
+    asked(animator).playAgain(first);
+    asked(second).playAgain(first);
+    sound::SoundSystem::startChecked(sound::SoundSystem::sInstance, sead::SafeString(sound), nullptr);   // 0x00587F74
+}
+
+// The right eye's picture shows the model where the left one's put it.
+void CaptureFader::drawSwirl(const ScreenDraw& arg, display::ModelAnimator* second) {
+    if (arg.screen == 0) {
+        stepInto(animator, model);
+        stepInto(second, model);
+        placeModel();
+    }
+    drawPicture(arg.screen);
+}
+
+// FIX (A): with no model or no interface the original reads through null.
+void CaptureFader::drawPicture(int screen) {
+    if (!model)
+        originalFaults(screen ? 0x003BBA98 : 0x003BBA58, "a captured picture with no model to show it: read through null");
+    Object70B800* const ui = Object70B800::sInstance;
+    if (!ui)
+        originalFaults(0x00115108, "no interface to say where a captured picture is seen from: its projection read through null");
+    display::BchMaterialState& state = model->states->states[0];
+    for (int i = 0; i < 2; ++i) {
+        state.textureWords[i] = {};
+        state.textureWords[i].own = pictures[screen][i];
+    }
+    state.formatC &= uint8_t(~1u);
+    display::RenderSingleton::drawAlone(display::RenderSingleton::sInstance, model, ui->eyes.view[screen], ui->eyes.projection[screen]);
+}
+
+namespace {
+
+// Whether the world behind a battle's picture is drawn and stepped. FIX (A): with neither it is read or written through null.
+void worldBehind(bool shown, uint32_t noWorldAt) {
+    sead::TaskRender* const task = sead::TaskRender::sInstance;
+    if (!task)
+        originalFaults(0x0014B1D8, "no render task to leave the world out of: read through null");
+    task->leaveOut(!shown, true);   // 0x0014B1D4
+    Object00709DF8* const world = Object00709DF8::sInstance;
+    if (!world)
+        originalFaults(noWorldAt, "no world to stop: written through null");
+    world->m65 = shown;
+}
+
+// Bit 0 of the render singleton's +0x2C1E: the world's first layer is not recorded. FIX (A): with no singleton it is read through null.
+void leaveOutLayer(bool out, uint32_t noneAt) {
+    display::RenderSingleton* const render = display::RenderSingleton::sInstance;   // 0x0070B960
+    if (!render)
+        originalFaults(noneAt, "no render singleton to leave the world out of: read through null");
+    render->m2C18[6] = out ? render->m2C18[6] | 1 : render->m2C18[6] & ~1;
+}
+
+}  // namespace
+
+void LoadingFaderBattleOut::showStep() {
+    if (m1E9 == 1 && capture->state.current == 2)
+        worldBehind(false, 0x003BC5F4);
+}
+
+void LoadingFaderBattleOut::startStep(int32_t step) {
+    if (step == 2)
+        startSwirl(materials, "SE_S_WARP_CROSS_BATTLE_END");
+    else if (step == 0)
+        worldBehind(true, 0x003BC658);
+}
+
+void LoadingFader::showStep() {
+    if (m1E9 == 1 && capture->state.current == 2)
+        leaveOutLayer(true, 0x003AA06C);
+}
+
+void LoadingFader::startStep(int32_t step) {
+    if (step == 2)
+        startSwirl(materials, "SE_S_WARP_CROSS_BATTLE_START");
+    else if (step == 0)
+        leaveOutLayer(false, 0x003AA284);
 }
 
 // 0x003AA330
@@ -384,7 +686,7 @@ void LoadingFader::drawCover(const ScreenDraw& arg) {
         renderState.writeCommands();   // 0x0057EAC0
         coverBlack(*arg.viewport, twiceAsFar(m1E4));
     } else if (m1D4 > 0 && pictureReady(capture, 0x003AA368)) {
-        notPorted(arg.screen == 0 ? 0x003AA37C : 0x003BB8EC);   // its picture, on models that move, up to 0x003AA3E0
+        drawSwirl(arg, materials);
     }
     if (state.current == WipeOpen)
         return;

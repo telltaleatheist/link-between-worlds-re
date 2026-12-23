@@ -81,7 +81,7 @@ Caveats: labels follow a function's own evidence or its neighbors', so a wrong d
 
 ## What we have ported
 
-From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **6488 functions, 1055.89 KB of 5704 KB (18.51%); 226 functions, 27.54 KB replaced; 4620.8 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
+From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **6506 functions, 1061.09 KB of 5704 KB (18.60%); 226 functions, 27.54 KB replaced; 4615.6 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
 
 **The rule:** a story that ports a function fills `docs/ported.tsv` in the same commit (address, `full`, where, the ledger test names, story) and runs `python3 tools/port_progress.py --fill`. Full means every branch is reproduced and checked; one branch, one table or one piece of a function is `partial` with what is missing. Our platform code that does an SDK function's job differently is `replacement`: counted apart as replaced, never as ported, and not as work left. A check-in's size is the KB of the story's `full` rows (`tools/port_progress.py --stories`).
 
@@ -275,13 +275,14 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-380 | 11 | 4.35 |
 | ALBW-381 | 3 | 2.13 |
 | ALBW-382 | 29 | 4.93 |
-| ALBW-383 | 22 | 4.27 |
+| ALBW-383 | 23 | 4.79 |
 | ALBW-385 | 37 | 6.32 |
 | ALBW-386 | 31 | 6.75 |
 | ALBW-386, ALBW-425 | 1 | 0.84 |
 | ALBW-387 | 20 | 2.85 |
 | ALBW-388 | 9 | 7.62 |
 | ALBW-389 | 18 | 9.02 |
+| ALBW-390 | 17 | 4.68 |
 | ALBW-391 | 28 | 8.17 |
 | ALBW-392 | 29 | 4.35 |
 | ALBW-399 | 32 | 21.76 |
@@ -388,7 +389,6 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `00322944` | src/game/app/app_framework.cpp AppFramework::answerHome | HOME refused; the HOME menu (from 0x00322A08) stops at its first call, 0x0010173C |
 | `0032274C` | src/game/app/app_framework.cpp AppFramework::answerKeyboard | whether the keyboard is asked for; the keyboard (from 0x00322780) stops at its first call, 0x0010173C |
 | `004E9A08` | src/game/sound/sound_frame.cpp albw::sound::SoundSystem::startFrame | by hand from the disassembly; stops at 0x004EA1E4, with +0x83 set |
-| `003AA330` | src/game/common/fader_tasks.cpp LoadingFader::drawCover | by hand from the disassembly; against the original in Unicorn after main, on made-up fades and pictures; stops at its picture: 0x00169A80 and what follows it (003AA384-003AA3E0), 0x003BB8EC |
 | `005C7318` | src/game/player/link_motion_names_0x005C7318.inc, src/game/common/game_tables.cpp | the names' static initializer: read from the player's code.bin at start; its numbers for playing a motion are not kept yet |
 | `0066E7A0` | src/game/common/state_mgr.h albw::StateMgr<Object007142C8::Part158>::changeState | decompiled by hand from the machine code; against the original in Unicorn after main: the interface's copy of the shared template, between its states with handlers of the test's own; its timeline (0x0010BEB4) is not run |
 | `0065EB40` | src/game/common/state_mgr.h albw::StateMgr<BellEvent>::changeState | decompiled by hand from the machine code; against the original in Unicorn after main; the bell's copy of the shared template; only its first state is entered; its timeline (0x0010BEB4) is not run |

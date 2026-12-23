@@ -297,6 +297,7 @@ struct Fill {
     float depth = 1;
     uint8_t stencil = 0;
 };
+// A picture put in another, whose first pixels in memory are the first of the other: what is over of the larger one stays as it was, or is left out.
 struct Copy {
     uint32_t from = 0, to = 0;
     uint16_t from_width = 0, from_height = 0, to_width = 0, to_height = 0;

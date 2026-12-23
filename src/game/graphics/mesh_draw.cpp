@@ -121,6 +121,14 @@ void callListAt(const H3dResource& h, BchRef at, gpu::CommandCursor& cursor, uin
         cursor.call(address, 4 * words);
 }
 
+void callTextureList(const BchMaterialState& state, int unit, gpu::CommandCursor& cursor, uint32_t faultAt) {
+    const BchWordFrom& list = state.textureWords[2 * unit];
+    if (list.file)
+        callListAt(*list.file, list.at, cursor, faultAt);
+    else if (list.own)
+        cursor.call(list.own, 4 * state.textureWords[2 * unit + 1].own);
+}
+
 void giveMatrix(gpu::CommandCursor& cursor, const UniformSlot& slot, const float m[12], uint32_t pc) {
     uint32_t* const out = gpu::commandSpace(cursor.at, 0x40 / 4, pc);
     out[0] = slot.first | 0x80000000u;

@@ -48,7 +48,8 @@ cbuffer Combiner : register(b0, space3) {
     int4 stages[6];
     int4 constants[6];
     int4 kept;
-    int4 rules;   // x: which stages keep; y: the alpha test's rule and z its reference; w: 1 when the third texture is looked up where the second is
+    int4 rules;   // x: which stages keep; y: the alpha test's rule and z its reference; w: bit 0 when the third texture is looked up where the second is,
+                  // bit 1 + n when texture n is a screen's picture in a format with no alpha, which counts as all there
 };
 int4 combiner_stage(int n) { return stages[n]; }
 int4 combiner_constant(int n) { return constants[n]; }
@@ -73,7 +74,10 @@ float4 combined(Between b) : SV_Target0 {
     // our pictures have their top row first, and the 3DS counts from the bottom
     from.texture[0] = bytes_of(texture0.Sample(sampler0, float2(b.uv0.x, 1 - b.uv0.y)));
     from.texture[1] = bytes_of(texture1.Sample(sampler1, float2(b.uv1.x, 1 - b.uv1.y)));
-    from.texture[2] = bytes_of(texture2.Sample(sampler2, rules.w != 0 ? float2(b.uv1.x, 1 - b.uv1.y) : float2(b.uv2.x, 1 - b.uv2.y)));
+    from.texture[2] = bytes_of(texture2.Sample(sampler2, (rules.w & 1) != 0 ? float2(b.uv1.x, 1 - b.uv1.y) : float2(b.uv2.x, 1 - b.uv2.y)));
+    for (int n = 0; n < 3; ++n)
+        if ((rules.w >> (1 + n) & 1) != 0)
+            from.texture[n].w = 255;
     int4 color = combine_pixel(from);
     if (!alpha_passes(rules.y, color.w, rules.z))
         discard;

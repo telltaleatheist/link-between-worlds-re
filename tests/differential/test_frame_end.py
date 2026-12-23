@@ -53,14 +53,13 @@ def frame_show(c):
     plain += [['feent 0', SHOW], ['feent 1', SHOW], ['feent 3', SHOW], ['fenull holder', SHOW], ['fenull render', SHOW], ['fenull set', SHOW],
               ['fenull screens', SHOW], ['feput cap 2 0 ff', SHOW, SHOW], ['feput cap 2 ff 4', SHOW], ['feput cap 1 0 4', SHOW],
               ['feput cap ff 0 4', SHOW], ['fenull lights', 'feput covered 0', SHOW], ['feput covered 0', SHOW, SHOW, SHOW]]
-    plain += [['feput fader %x %x' % (i, s), SHOW] for i, s in ((0, 1), (1, 2), (2, 3), (3, 0xFF), (5, 1), (6, 1), (0xC, 1), (0xE, 1))]
+    plain += [['feput fader %x %x' % (i, s), SHOW] for i, s in ((0, 1), (1, 2), (2, 3), (3, 0xFF), (5, 1), (6, 1), (0xC, 1), (0xE, 1), (4, 1), (0xB, 2), (0xD, 3))]
     stops = [('fault@601690', ['fenull buf 0 2', SHOW]), ('fault@601690', ['fenull buf 2 2', SHOW]),
              ('fault@601790', ['fenull buf 1 2', 'feput mode 702', SHOW]), ('fault@14a324', ['fenull fader 7', SHOW]),
              ('fault@26e03c', ['fenull capnode', SHOW]), ('fault@26e040', ['fenull capture', SHOW]),
              ('notported@2ff4c0', ['feview', SHOW]),
              ('ours@322610', ['feput frame fffffffd', SHOW]), ('ours@5ff79c', ['feblk 1 20 ffff', 'fdblock 1', 'fereset'])]
-    stops += [('notported@%s' % at, ['feput fader %x 1' % i, SHOW]) for at, which in (('323a64', (4, 0xB, 0xD)), ('2fe724', (7, 8, 9, 0xA)))
-              for i in which]
+    stops += [('notported@2fe724', ['feput fader %x 1' % i, SHOW]) for i in (7, 8, 9, 0xA)]
     startup_run.run(c, 'startup_frame_show', cases(plain, stops), functions=SHOW_FUNCTIONS, start=START)
 
 

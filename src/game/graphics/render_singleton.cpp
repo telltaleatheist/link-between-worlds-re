@@ -237,14 +237,7 @@ DrawItem* itemOf(const sead::ListNode* n) { return static_cast<const sead::TList
 void RenderSingleton::drawMeshes(gpu::CommandCursor& cursor, int kind) {
     if (sNoMeshes & 1)
         return;
-    m14 = 0;
-    m18 = m1A = 0xFFFF;
-    lastMesh = nullptr;
-    m2C = 0;
-    m2D = 0xFF;
-    m2E = 0xFFFF;
-    m28 = 0;
-    lights = Object70BB18::sInstance ? &Object70BB18::sInstance->buffers : nullptr;
+    beginMeshes();
     lockA->lock();
     if (kind == 2)
         layerMeshes = &poolC;
@@ -253,6 +246,17 @@ void RenderSingleton::drawMeshes(gpu::CommandCursor& cursor, int kind) {
     else
         drawList(cursor, kind, kind != 1 || m2C18[1]);
     lockA->unlock();
+}
+
+void RenderSingleton::beginMeshes() {
+    m14 = 0;
+    m18 = m1A = 0xFFFF;
+    lastMesh = nullptr;
+    m2C = 0;
+    m2D = 0xFF;
+    m2E = 0xFFFF;
+    m28 = 0;
+    lights = Object70BB18::sInstance ? &Object70BB18::sInstance->buffers : nullptr;
 }
 
 void RenderSingleton::beginStateAgain(gpu::CommandCursor& cursor) {
@@ -357,6 +361,10 @@ const float* RenderSingleton::drawnFinishedProjection() {
 // 0x00130C1C
 void RenderSingleton::drawView(gpu::CommandCursor* cursor) {
     const float* const projection = drawnFinishedProjection();   // the callers'
+    drawView(cursor, drawnCamera->view, projection);
+}
+
+void RenderSingleton::drawView(gpu::CommandCursor* cursor, const float* view, const float* projection) {
     gpu::CommandCursor own;
     const bool alone = !cursor;
     if (alone) {
@@ -378,7 +386,7 @@ void RenderSingleton::drawView(gpu::CommandCursor* cursor) {
     const RenderViewport& viewport = *task->m1B8;
     if (viewport.commandsVram || viewport.commands)
         cursor->call(viewport.commands ? sead::Heap::address3dsOf(viewport.commands) : viewport.commandsVram, 4 * viewport.words);
-    cursor->at = putView(cursor->at, drawnCamera->view, projection, alone ? 0x00131058 : 0x00130E18);
+    cursor->at = putView(cursor->at, view, projection, alone ? 0x00131058 : 0x00130E18);
     if (alone)
         cursor->finish();
 }
@@ -406,6 +414,20 @@ gpu::CommandCursor beginList() {
 }
 
 }  // namespace
+
+// 0x003BB918 to 0x003BBA3C
+void RenderSingleton::drawAlone(RenderSingleton* rs, const ModelInstance* instance, const float* view, const float* projection) {
+    if (!rs)   // FIX (A)
+        originalFaults(0x003BB930, "no render singleton to draw a model alone: written through null");
+    rs->beginMeshes();
+    rs->layerView = view;
+    clearLastScreen(2, false);   // 0x00323158
+    gpu::CommandCursor cursor = beginList();
+    rs->drawView(&cursor, view, projection);
+    for (int32_t i = 0; i < instance->meshes.ptrNum; ++i)
+        static_cast<DrawItem*>(static_cast<MeshDraw*>(instance->meshes.ptrs[i]))->draw(7, cursor);   // slot +0x08
+    cursor.finish();
+}
 
 // 0x001321B8
 void RenderSingleton::drawLayer0(RenderSingleton* self, int screen) {

@@ -9849,7 +9849,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003239B8	4	honest	src/work7/ds7/hid_empty.cpp	enemies	sandwich-wide: 33 unlabelled between 00323570 and 0032495C	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_enemies_5		free		
 003239BC	24	unmatched		enemies	sandwich-wide: 33 unlabelled between 00323570 and 0032495C	src/game/common/numeric_leaves.cpp size_constant_140294	leaf_size_constant_140294				
 003239D4	144	honest	src/work8/lead/matched_1020/003239D4.cpp	enemies	sandwich-wide: 33 unlabelled between 00323570 and 0032495C				layout		
-00323A64	12	honest	src/work5/templater/gen/func_00323A64.cpp	enemies	sandwich-wide: 33 unlabelled between 00323570 and 0032495C				layout		
+00323A64	12	honest	src/work5/templater/gen/func_00323A64.cpp	enemies	sandwich-wide: 33 unlabelled between 00323570 and 0032495C	src/game/common/fader_tasks.h CaptureFader::frameEnded	startup_capture_made		layout		
 00323A70	16	honest	src/work5/templater/gen/func_00323A70.cpp	enemies	sandwich-wide: 33 unlabelled between 00323570 and 0032495C				free		
 00323A80	172	honest	src/work8/lead/matched_1020/00323A80.c	enemies	sandwich-wide: 33 unlabelled between 00323570 and 0032495C				layout		
 00323B2C	160	honest	src/work8/lead/matched_1020/00323B2C_replace_pragma1126.c	enemies	sandwich-wide: 33 unlabelled between 00323570 and 0032495C				casts		
@@ -11806,19 +11806,19 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003A7A14	8628	unmatched		player	vtable: 1 labelled in its table(s) agree	src/game/player/action_stage.cpp albw::player::StageAction::frame	link_stage_frame,link_stage_frame_others,link_stage_scroll,link_stage_stairs_out,link_stage_stairs_in,link_stage_fissure_in,link_stage_fissure_out	104			
 003A9BC8	228	honest	src/work8/lead/matched_1020/003A9BC8_replace_fheld_1128.cpp	unknown	no evidence	src/game/player/action_stage.cpp albw::player::StageAction::StageAction	link_stage_enter		layout		
 003A9CAC	440	honest	src/work8/lead/matched_1020/003A9CAC.cpp	unknown	no evidence	src/game/player/action_stage.cpp albw::player::StageAction::~StageAction	link_stage_enter,link_stage_leave		layout		
-003A9E64	332	unmatched		unknown	no evidence						
+003A9E64	332	unmatched		unknown	no evidence	src/game/common/fader_tasks.cpp CaptureFader::makeSwirl	startup_capture_made				
 003A9FB0	72	honest	src/work8/lead/matched_1020/003A9FB0_replace_weak2tmpl_1127.cpp	unknown	no evidence				layout		
 003A9FF8	72	honest	src/work8/lead/matched_1020/003A9FF8_replace_weak2tmpl_1127.cpp	unknown	no evidence				layout		
-003AA040	64	honest	src/work7/ds4/f_3AA040.cpp	unknown	no evidence				layout		
+003AA040	64	honest	src/work7/ds4/f_3AA040.cpp	unknown	no evidence	src/game/common/fader_tasks.cpp LoadingFader::showStep	startup_capture_drawn		layout		
 003AA080	24	honest	src/work7/gpt18/func_003AA080.cpp	unknown	no evidence				layout		
-003AA098	104	honest	src/work8/lead/matched_1020/003AA098_replace_weak2tmpl_1127.cpp	unknown	no evidence				layout		
+003AA098	104	honest	src/work8/lead/matched_1020/003AA098_replace_weak2tmpl_1127.cpp	unknown	no evidence	src/game/common/fader_tasks.cpp LoadingFader::executeMatAnim	startup_capture_drawn		layout		
 003AA100	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/game/common/fader_tasks.cpp albw::LoadingFader::executeWipeOpen	startup_fader_set,startup_h_tasks		free		
 003AA104	44	honest	src/work7/gpt18/func_003AA104.cpp	unknown	no evidence				layout		
 003AA130	24	honest	src/work7/gpt18/func_003AA130.cpp	unknown	no evidence				layout		
 003AA148	40	honest	src/work8/lead/matched_1020/003AA148_replace_weak2tmpl_1127.cpp	unknown	no evidence	src/game/common/fader_tasks.h albw::LoadingFader::reset	startup_fader_set		layout		
-003AA170	356	unmatched		unknown	no evidence						
-003AA2D4	92	honest	src/work8/lead/matched_1020/003AA2D4.cpp	unknown	no evidence				layout		
-003AA330	528	unmatched		unknown	no evidence						
+003AA170	356	unmatched		unknown	no evidence	src/game/common/fader_tasks.cpp LoadingFader::startStep	startup_capture_made				
+003AA2D4	92	honest	src/work8/lead/matched_1020/003AA2D4.cpp	unknown	no evidence	src/game/common/fader_tasks.cpp LoadingFader::enterWipeOpen	startup_capture_drawn		layout		
+003AA330	528	unmatched		unknown	no evidence	src/game/common/fader_tasks.cpp LoadingFader::drawCover	startup_fader_covers,startup_capture_drawn				
 003AA540	84	honest	src/work8/lead/matched_1020/003AA540_replace_weak2tmpl_1127.cpp	unknown	no evidence				layout		
 003AA594	60	honest	src/work8/lead/matched_1020/003AA594_replace_weak2tmpl_1127.cpp	unknown	no evidence				layout		
 003AA5D0	948	unmatched		unknown	no evidence	src/game/common/fader_tasks.cpp albw::LoadingFader::LoadingFader	startup_h_tasks				
@@ -12196,22 +12196,22 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003BB730	60	honest	src/work7/gpt18/func_003BB730.cpp	unknown	no evidence	src/game/player/effect_slots.cpp albw::player::EffectSlotJoint::update	link_slots_joint2		layout		
 003BB76C	4	honest	src/work8/audit_reloc/fix/src/003BB76C.cpp	unknown	no evidence				free		
 003BB770	4	honest	src/work7/ds7/hid_empty.cpp	actor-base	actor-base: in 3 classes' vtables, player only by sandwich-wide	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_player_4		free		
-003BB774	376	unmatched		actor-base	sandwich: 3 unlabelled between 003BB770 and 003BBBD4						
-003BB8EC	496	unmatched		actor-base	sandwich: 3 unlabelled between 003BB770 and 003BBBD4						
-003BBADC	248	unmatched		actor-base	sandwich: 3 unlabelled between 003BB770 and 003BBBD4						
-003BBBD4	160	honest	src/work8/sol1/003BBBD4.cpp	actor-base	actor-base: in 3 classes' vtables, player only by sandwich-wide				layout		
-003BBC74	1064	unmatched		actor-base	sandwich: 4 unlabelled between 003BBBD4 and 003BC2A8						
+003BB774	376	unmatched		actor-base	sandwich: 3 unlabelled between 003BB770 and 003BBBD4	src/game/common/fader_tasks.cpp CaptureFader::makeModel	startup_capture_made				
+003BB8EC	496	unmatched		actor-base	sandwich: 3 unlabelled between 003BB770 and 003BBBD4	src/game/common/fader_tasks.cpp CaptureFader::drawPicture	startup_capture_drawn				
+003BBADC	248	unmatched		actor-base	sandwich: 3 unlabelled between 003BB770 and 003BBBD4	src/game/common/fader_tasks.cpp CaptureFader::showStep	startup_capture_drawn				
+003BBBD4	160	honest	src/work8/sol1/003BBBD4.cpp	actor-base	actor-base: in 3 classes' vtables, player only by sandwich-wide	src/game/common/fader_tasks.cpp CaptureFader::onStep	startup_capture_made		layout		
+003BBC74	1064	unmatched		actor-base	sandwich: 4 unlabelled between 003BBBD4 and 003BC2A8	src/game/common/fader_tasks.cpp CaptureFader::loadModel	startup_capture_made				
 003BC09C	16	honest	src/work5/templater/gen/func_003BC09C.cpp	actor-base	sandwich: 4 unlabelled between 003BBBD4 and 003BC2A8	src/game/common/fader_tasks.h albw::CaptureFader::reset	startup_fader_set		free		
-003BC0AC	364	unmatched		actor-base	sandwich: 4 unlabelled between 003BBBD4 and 003BC2A8						
-003BC218	144	unmatched		actor-base	sandwich: 4 unlabelled between 003BBBD4 and 003BC2A8	src/game/common/fader_tasks.cpp CaptureFader::drawCover	startup_fader_covers				
-003BC2A8	72	honest	src/work7/ds4/f_3BC2A8.cpp	actor-base	actor-base: in 3 classes' vtables, player only by sandwich-wide				layout		
+003BC0AC	364	unmatched		actor-base	sandwich: 4 unlabelled between 003BBBD4 and 003BC2A8	src/game/common/fader_tasks.cpp CaptureFader::startStep	startup_capture_made				
+003BC218	144	unmatched		actor-base	sandwich: 4 unlabelled between 003BBBD4 and 003BC2A8	src/game/common/fader_tasks.cpp CaptureFader::drawCover	startup_fader_covers,startup_capture_drawn				
+003BC2A8	72	honest	src/work7/ds4/f_3BC2A8.cpp	actor-base	actor-base: in 3 classes' vtables, player only by sandwich-wide	src/game/common/fader_tasks.cpp CaptureFader::onCount	startup_capture_drawn		layout		
 003BC2F0	216	unmatched		unknown	no evidence	src/game/common/fader_tasks.cpp albw::CaptureFader::CaptureFader	startup_h_tasks				
 003BC3C8	160	honest	src/work8/lead/matched_1020/003BC3C8_replace_pragma1126.c	unknown	no evidence				casts		
-003BC468	332	unmatched		unknown	no evidence						
-003BC5B4	80	honest	src/work8/nm3/v_3bc5.cpp	unknown	no evidence				layout		
+003BC468	332	unmatched		unknown	no evidence	src/game/common/fader_tasks.cpp CaptureFader::makeSwirl	startup_capture_made				
+003BC5B4	80	honest	src/work8/nm3/v_3bc5.cpp	unknown	no evidence	src/game/common/fader_tasks.cpp LoadingFaderBattleOut::showStep	startup_capture_drawn		layout		
 003BC604	16	honest	src/work5/templater/gen/func_003BC604.cpp	unknown	no evidence	src/game/common/fader_tasks.h albw::LoadingFaderBattleOut::reset	startup_fader_set		free		
-003BC614	360	unmatched		unknown	no evidence						
-003BC77C	280	unmatched		unknown	no evidence						
+003BC614	360	unmatched		unknown	no evidence	src/game/common/fader_tasks.cpp LoadingFaderBattleOut::startStep	startup_capture_made				
+003BC77C	280	unmatched		unknown	no evidence	src/game/common/fader_tasks.cpp LoadingFaderBattleOut::drawCover	startup_capture_drawn				
 003BC894	96	unmatched		unknown	no evidence	src/game/common/fader_tasks.cpp albw::LoadingFaderBattleOut::LoadingFaderBattleOut	startup_h_tasks				
 003BC8F4	176	no_source		unknown	no evidence						
 003BC9A4	16	honest	src/work5/templater/gen/func_003BC9A4.cpp	unknown	no evidence	src/game/common/fader_tasks.cpp albw::TaskCircleWipeLayout::reset	startup_layout_faders		free		

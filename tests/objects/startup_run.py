@@ -76,6 +76,7 @@ import startup_archive  # noqa: E402
 import startup_frame_draw  # noqa: E402
 import startup_frame_end  # noqa: E402
 import startup_scene_steps  # noqa: E402
+import startup_capture  # noqa: E402
 import startup_mesh_draw  # noqa: E402
 import startup_mesh_lights  # noqa: E402
 import startup_eye_views  # noqa: E402
@@ -187,7 +188,7 @@ SOURCES = CLI_SOURCES + ['tests/objects/tasks_image.h', 'tests/objects/block_ima
                          'tests/objects/startup_resload.py', 'tests/objects/startup_cull.py', 'tests/objects/cull_ops.h', 'tests/objects/startup_pose.py', 'tests/objects/pose_ops.h', 'tests/objects/resload_ops.h',
                          'tests/objects/startup_neighbor.py', 'tests/objects/neighbor_ops.h', 'tests/objects/startup_anim.py', 'tests/objects/anim_ops.h',
                          'tests/objects/startup_archive.py', 'tests/objects/archive_ops.h',
-                         'tests/objects/startup_prim.py', 'tests/objects/startup_shadow.py', 'tests/objects/shadow_ops.h', 'tests/objects/startup_own_draw.py', 'tests/objects/own_draw_ops.h', 'tests/objects/startup_frame_draw.py', 'tests/objects/frame_draw_ops.h', 'tests/objects/startup_frame_end.py', 'tests/objects/frame_end_ops.h', 'tests/objects/startup_mesh_draw.py', 'tests/objects/mesh_draw_ops.h', 'tests/objects/startup_mesh_lights.py', 'tests/objects/mesh_lights_ops.h', 'tests/objects/startup_mesh_uniforms.py', 'tests/objects/mesh_uniforms_ops.h', 'src/game/engine/texcoord_math.h', 'src/game/graphics/mesh_draw.h', 'tests/objects/startup_scene_steps.py', 'tests/objects/scene_steps_ops.h', 'tests/objects/startup_eye_views.py', 'tests/objects/eye_views_ops.h', 'src/game/graphics/gpu_frame.h', 'tests/objects/prim_ops.h', 'tests/objects/prim_image.h',
+                         'tests/objects/startup_prim.py', 'tests/objects/startup_shadow.py', 'tests/objects/shadow_ops.h', 'tests/objects/startup_own_draw.py', 'tests/objects/own_draw_ops.h', 'tests/objects/startup_frame_draw.py', 'tests/objects/frame_draw_ops.h', 'tests/objects/startup_frame_end.py', 'tests/objects/frame_end_ops.h', 'tests/objects/startup_mesh_draw.py', 'tests/objects/mesh_draw_ops.h', 'tests/objects/startup_mesh_lights.py', 'tests/objects/mesh_lights_ops.h', 'tests/objects/startup_mesh_uniforms.py', 'tests/objects/mesh_uniforms_ops.h', 'src/game/engine/texcoord_math.h', 'src/game/graphics/mesh_draw.h', 'tests/objects/startup_scene_steps.py', 'tests/objects/scene_steps_ops.h', 'tests/objects/startup_capture.py', 'tests/objects/capture_ops.h', 'tests/objects/startup_eye_views.py', 'tests/objects/eye_views_ops.h', 'src/game/graphics/gpu_frame.h', 'tests/objects/prim_ops.h', 'tests/objects/prim_image.h',
                          'src/game/graphics/primitive_renderer.h', 'src/game/sdk/gr_shader_full.h',
                          'src/game/sdk/gr_render_parts.h', 'src/game/sdk/gr_texture.h', 'src/game/sdk/h3d_model.h', 'src/game/sdk/h3d_pose.h', 'src/game/sdk/h3d_animation.h', 'src/game/graphics/primitive_util.h',
                          'tests/objects/play_camera_read.py', 'tests/objects/play_camera_ops.h', 'src/game/common/play_camera.h', 'src/game/common/follow_view.h', 'src/game/engine/fading_wave.h', 'tests/objects/startup_byaml.py', 'tests/objects/byaml_ops.h', 'tests/objects/course_read.py', 'tests/objects/course_ops.h', 'tests/objects/stage_read.py', 'tests/objects/stage_ops.h', 'tests/objects/kind_ready.py', 'tests/objects/kind_ops.h', 'tests/objects/camera_read.py', 'tests/objects/camera_ops.h', 'tests/objects/actor_make.py', 'tests/objects/actor_ops.h', 'tests/objects/quiet_actor.h', 'tests/objects/life_run.py', 'tests/objects/life_ops.h', 'tests/objects/read_ahead.py', 'tests/objects/read_ahead_ops.h', 'tests/objects/world_read.py', 'tests/objects/world_ops.h', 'tests/objects/world_step.py', 'tests/objects/world_step_ops.h', 'src/game/common/stage_lookups.h', 'src/game/actor/area_change_clip.h', 'src/game/collision/shape.h', 'src/game/collision/collider.h', 'src/game/collision/collision_mgr.h', 'src/game/engine/sin_cos_table.h', 'src/game/engine/mtx_math.h', 'src/game/engine/vec_math.h', 'src/game/sound/actor_sounds.h', 'src/game/sead/unit_heap.h', 'src/game/sead/delegate_event.h', 'src/game/common/camera_area.h', 'src/game/common/stage_file.h', 'src/game/common/stage_object.h', 'src/game/common/entry_actor.h', 'src/game/common/actors.h', 'src/game/common/byaml_iter.h', 'tests/objects/links_read.py', 'tests/objects/links_ops.h', 'src/game/effect/effect_links.h', 'src/game/effect/sound_links.h', 'src/game/effect/link_read.h', 'src/game/sdk/h3d_element.h', 'tests/objects/camera_tour.py', 'tests/objects/camera_tour_ops.h', 'tests/objects/way_in.py', 'tests/objects/way_in_ops.h', 'src/game/common/way_in_event.h', 'src/game/sdk/h3d_curve.h', 'src/game/sdk/h3d_play.h', 'src/game/sdk/h3d_keys.h', 'tests/objects/world_kind_read.py', 'tests/objects/world_kind_ops.h', 'tests/objects/link_models_read.py', 'tests/objects/link_models_ops.h', 'tests/objects/hit_run.py', 'tests/objects/hit_ops.h', 'src/game/player/hit_receiver.h', 'src/game/player/effect_slots.h', 'tests/objects/follow_read.py', 'tests/objects/follow_ops.h', 'src/game/common/angle_leaves.h', 'src/game/common/float_leaves.h', 'src/game/common/camera_tags.h', 'src/game/common/way_math.h', 'tests/objects/lead_read.py', 'tests/objects/lead_ops.h', 'tests/objects/link_body_read.py', 'tests/objects/link_body_ops.h', 'tests/objects/place_request.py', 'tests/objects/place_request_ops.h', 'src/game/common/place_request.h', 'tests/objects/link_events.py', 'tests/objects/link_events_ops.h', 'src/game/common/camera_event.h', 'src/game/common/talk_event.h', 'src/game/message/talk.h', 'src/game/player/player_events.h', 'src/game/player/player_events_order.h', 'tests/objects/way_in_over.py', 'tests/objects/way_in_over_ops.h', 'src/game/common/dungeon_map.h', 'tests/objects/link_motion_read.py', 'tests/objects/link_motion_ops.h', 'src/game/player/state_machine.h', 'src/game/player/state_action.h', 'src/game/player/player_parts.h', 'src/game/player/player_buttons.h', 'src/game/player/state_machine_buttons.h', 'src/game/player/player_states.h', 'src/game/player/action_wait.h', 'src/game/player/action_items.h', 'src/game/player/action_door.h', 'src/game/player/action_stage.h', 'src/game/player/action_talk.h', 'src/game/engine/euler_angles.h'] + ROM_SOURCES + ROM_HEADERS
@@ -238,8 +239,7 @@ LONG_RUN = 2_000_000_000
 TASK_ARG = arm_original.HEAP + 0x500   # 'task': the heaps {heap, 0, 0, 0, 0, 0} and the argument {heaps, manager, 0}
 # Functions ours stops at as not ported (notPorted), which an operation can reach: the original stops there too.
 NOT_PORTED = [0x0049F6F4,
-              0x003BC77C, 0x003BB8EC, 0x003AA37C,   # the covers that are models of their own (fader_tasks.cpp)
-              0x003AA098, 0x003AA594, 0x003A9FB0, 0x003A9FF8, 0x003AA540,   # the loading fader's states' steps
+              0x003AA594, 0x003A9FB0, 0x003A9FF8, 0x003AA540,   # the loading fader's states' steps
               # what each race runs as it ends (world_objects.cpp)
               0x00171C1C, 0x001720D0, 0x00171F08, 0x001718C8, 0x001721F4, 0x00171D64,
               0x002FF5D0,   # the scene's part of the render task's three draws (task_scene.cpp)
@@ -250,7 +250,7 @@ NOT_PORTED = [0x0049F6F4,
               0x003FA428,   # a model instance's parts that face the camera (model_cull.cpp)
               0x002FF4C0,   # a view that follows a model cleared at the frame's end (holder_2c3034.cpp)
               0x00297974,   # the StreetPass object's (streetpass.cpp)
-              0x003AF0BC, 0x003AEEB4, 0x003C4950, 0x003C1FC4, 0x00429D40, 0x003BC2A8, 0x003BBBD4,
+              0x003AF0BC, 0x003AEEB4, 0x003C4950, 0x003C1FC4, 0x00429D40,
               0x002FE1B4, 0x002FE3D0, 0x002FE2DC, 0x002FE0A4, 0x0048D8CC,   # faders' own (fader_tasks.cpp), and any fader's +0x18
               0x004C5DA8,   # a message waiting to be sent read from the StreetPass box (streetpass.cpp)
               0x0010BEB4,   # a machine's change of state logged by name (state_mgr.h)
@@ -260,7 +260,7 @@ NOT_PORTED = [0x0049F6F4,
               *startup_play_screen.NOT_PORTED,   # the energy gauge and the A button's prompt (play_screen.cpp)
               *startup_title.NOT_PORTED,   # the title's (file_select.cpp, save_handout.cpp)
               0x0010173C, 0x004C76D4,   # the HOME menu, POWER and the keyboard (app_framework.cpp); StreetPass after a sleep
-              0x002FE724, 0x00323A64]   # the end of a frame's lights (task_scene.cpp) and faders (fader_tasks.cpp)
+              0x002FE724]   # the end of a frame's faders (fader_tasks.cpp)
 FRAME_SLOTS = (0x00323180, 0x0032259C, 0x00322880)   # its slots +0x68, +0x78 and +0x7C, which 'gframe' answers
 HOST_ENDIAN = 0x007166E0
 RUN_END = 0x004A13A8                                # the run's call of slot +0x2C, where the port stops
@@ -429,6 +429,7 @@ class _Original:
         self.frame_draw = startup_frame_draw.FrameDrawOps(self)
         self.frame_end = startup_frame_end.FrameEndOps(self)
         self.scene_steps = startup_scene_steps.SceneStepsOps(self)
+        self.capture = startup_capture.CaptureOps(self)
         self.eye_views = startup_eye_views.EyeViewsOps(self, NAME, HEAP_MGR_PTR, DEVICE, DEVICE_SIZE)
         self.mesh_draw = startup_mesh_draw.MeshDrawOps(self)
         self.mesh_lights = startup_mesh_lights.MeshLightsOps(self)
@@ -1285,6 +1286,8 @@ class _Original:
             return self.frame_end.op(kind, rest)
         if kind in startup_scene_steps.OPS:   # startup_scene_steps.py
             return self.scene_steps.op(kind, rest)
+        if kind in startup_capture.OPS:   # startup_capture.py
+            return self.capture.op(kind, rest)
         if kind in startup_eye_views.OPS:   # startup_eye_views.py
             return self.eye_views.op(kind, rest)
         if kind in startup_shadow.OPS:   # startup_shadow.py

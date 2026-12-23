@@ -58,11 +58,8 @@ void giveTextures(const MaterialPlace& material, gpu::CommandCursor& cursor, con
     const Parameters p(material, pc);
     callListAt(p.file, plus(p.at, 0xC8), cursor, pc);
     callListAt(material.file, plus(material.at, 0x10), cursor, pc);
-    for (int k = 0; k < 3; ++k) {
-        const BchWordFrom& list = state.textureWords[2 * k];
-        if (list.file)
-            callListAt(*list.file, list.at, cursor, pc);
-    }
+    for (int k = 0; k < 3; ++k)
+        callTextureList(state, k, cursor, pc);
 }
 
 // One of the three lists 0x003FC8DC made for a shader record of `file`: where the record says it is.

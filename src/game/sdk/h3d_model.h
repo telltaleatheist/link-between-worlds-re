@@ -15,10 +15,11 @@ namespace albw {
 namespace display {
 
 // A word the original copies out of a file: where it was read, so that its value is the one the original reads
-// there (the address a relocated or bound word names, else the file's own word). No file: the word is 0.
+// there (the address a relocated or bound word names, else the file's own word). No file: the word is `own`.
 struct BchWordFrom {
     const H3dResource* file = nullptr;
     BchRef at;
+    uint32_t own = 0;   // with no file: the word itself, for what the game made and no file has
 };
 
 // A material's state (0x154 bytes on the 3DS): 0x00566A28 builds it, 0x00566508 fills it from the material.

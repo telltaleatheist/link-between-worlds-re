@@ -253,24 +253,6 @@ void copyScreen(uint32_t bufferId, const sead::ScreenSetup& s, int32_t x, int32_
     c.flip = flip;
     c.block = s.m05 ? 0x20 : 8;
     gpu::appendPictureCopy(c);
-    if (albw_gfx::record::told && c.format && c.dst && c.width && c.height && c.outWidth && c.outHeight && scale >= 0x500 && scale <= 0x502) {
-        albw_gfx::record::Copy t;
-        t.from = nn::gx::virtualToPhysical(c.src);
-        t.to = nn::gx::virtualToPhysical(c.dst);
-        t.from_width = uint16_t(c.width);
-        t.from_height = uint16_t(c.height);
-        t.to_width = uint16_t(c.outWidth);
-        t.to_height = uint16_t(c.outHeight);
-        t.from_format = albw_gfx::TexFormat(s.m04);
-        t.to_format = albw_gfx::TexFormat::RGB8;   // 0x8051, a screen's own usual one
-        for (int k = 0; k < 5; ++k)
-            if (kFormats[k] == c.outFormat)
-                t.to_format = albw_gfx::TexFormat(k);
-        t.flip = flip != 0;
-        t.half_width = scale != 0x500;
-        t.half_height = scale == 0x502;
-        albw_gfx::record::told->copy(t);
-    }
 }
 
 ScreenTarget* currentTarget() { return gCurrentTarget; }

@@ -649,7 +649,7 @@ step, 3 when it is over, 0 as the fade in starts and 1 when that is over. In `se
 | 0, "LoadingFader" | - | `0x0012C6C4`: its icon brought in once the screen is covered, sent out as the fade in starts |
 | 14, "BootLoadFader" | `0x0034B58C`: once the next task is there, the wait held until the start-up's icon (the game UI's +0x1848) has come in and gone again | `0x0034B4F0`: that icon let go of as the fade in starts, and its archive with it (`0x00503970`) |
 | 7 to 10, "MosaicFader" | `0x003AF0BC`, not ported | `0x003AEEB4`, `0x003C4950`, `0x003C1FC4`, `0x00429D40`, not ported |
-| 4, 11 and 13, over a capture | `0x003BC2A8`, not ported | `0x003BBBD4`, not ported |
+| 4, 11 and 13, over a picture of the screen | `0x003BC2A8` | `0x003BBBD4`: "The capture faders", below |
 | the rest | - | - |
 
 The mosaic ones' capture has four functions of its own too (`0x002FE1B4`, `0x002FE3D0`, `0x002FE2DC`, `0x002FE0A4`), and every
@@ -675,6 +675,41 @@ set for that: none while any of the 15 is busy, else the one asked for with its 
 
 `startup_fader_calc` and `startup_fader_set` run these with tasks made up of FaderNone. It also stands in for the
 three faders whose layouts are not ported.
+
+### The capture faders
+
+Three faders show the last picture of the screen on a model of its own while the scene behind it is changed (`CaptureFader`,
+src/game/common/fader_tasks.h):
+
+| Fader | Its model | How it moves |
+|---|---|---|
+| 11, "CapFader_UraOmote": Link through a fissure | SlitChange.bch | the material's animations "inL" and "inR" as the fade out begins, "outL" and "outR" as the fade in does. The byte at `0x007128A8`, which Link's machine writes, picks the side |
+| 4, "LoadingFader": into a battle | BattleChange.bch | the skeletal and the material animation "BattleChange", both going round over 80 frames |
+| 13, "LoadingFaderBattleOut": out of it | the same | the same |
+
+**As the fade out begins** (`0x003BBBD4`, step 2) the fader asks its capture for the screens' pictures and makes the model in the capture's own heap, which
+is then shrunk to what is used. So the next capture frees both. For each eye it makes twelve words of commands that set texture 0 to that eye's
+picture: 0x100 by 0x200 in RGB565, with no smaller sizes. Each has its own numbers for the model and how it moves:
+
+- The slit's (`0x003BB774`) sets how long the fader takes from the model's file: the fade out as many frames as "inL", the wait 2, the fade in
+  twice "outL". All four last 15 frames.
+- The battle's two (`0x003A9E64`, `0x003BC468`, the same code twice) keep the fader's own numbers.
+
+**Each frame** (`0x003BC2A8`) the capture's state steps. Once the pictures are there the eyes are made from the interface's camera and the fader does its
+own step. The slit's (`0x003BBADC`) steps its animation; in the fade in it holds the animation at its start until half of the screen is to be seen. The
+battle's leave out what is behind the picture: `0x003BC5B4` the whole world, which stands still too, and `0x003AA040` the world's first layer. The
+fade in's start gives it back.
+
+**The cover** (`0x003BB8EC`) puts the eye's twelve words in the model's first material as its texture and draws the model alone with the interface's eyes
+(`RenderSingleton::drawAlone`), scaled 4000 times. The battle's animations step as the left eye is drawn, and the right eye shows the model where
+that left it.
+
+The loading fader has a state machine for what its scene shows meanwhile. Its first state (`0x003AA098`) waits for the picture to stand still, and its
+last (`0x003AA2D4`) lets the scene go on. The four between (`0x003AA594`, `0x003AA104`, `0x003A9FB0`, `0x003AA130`, `0x003A9FF8`, with `0x003AA080`
+and `0x003AA540`) are not ported, and each stops at its own address.
+
+`startup_capture_made` and `startup_capture_drawn` compare all of this with the original's, with the game's own two models; `picture_fades` shows a
+picture taken by our renderer's record (docs/renderer.md).
 
 ### The first scene
 

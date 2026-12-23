@@ -243,11 +243,11 @@ inline void writeBchModels(BlockImage& image, const albw::display::BchResource& 
 }
 
 // The value the original reads in a word of a file (a BchWordFrom): the address a bound word names, else a relocated
-// word's stored form, else the file's own bytes; 0 for none.
+// word's stored form, else the file's own bytes; with no file, the word itself.
 inline uint32_t bchWordFrom(const albw::display::BchWordFrom& w) {
     using namespace albw::display;
     if (!w.file)
-        return 0;
+        return w.own;
     const BchBinding* bound = nullptr;
     for (const BchBinding& b : w.file->bindings)
         if (b.at.section == w.at.section && b.at.offset == w.at.offset)

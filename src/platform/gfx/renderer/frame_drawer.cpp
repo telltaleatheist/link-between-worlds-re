@@ -168,7 +168,8 @@ void FrameDrawer::add(const Copy& c) {
         return leave("a picture copied from where there is no screen");
     const int across = c.half_width ? 2 : 1, down = c.half_height ? 2 : 1;
     const Renderer::Screen to = screens_->at(c.to, c.to_width, c.to_height);
-    if (to < 0 || !renderer_->copy(from.screen, {0, from.row, c.to_width * across, c.to_height * down}, to, {0, 0, c.to_width, c.to_height}, c.flip,
+    const int width = std::min<int>(c.to_width, from.width / across), height = std::min<int>(c.to_height, (from.height - from.row) / down);
+    if (to < 0 || !renderer_->copy(from.screen, {0, from.row, width * across, height * down}, to, {0, 0, width, height}, c.flip,
                                    across * down > 1 ? Filter::Linear : Filter::Nearest))
         return leave(renderer_->problem());
     ++report_.copies;
@@ -274,6 +275,8 @@ bool FrameDrawer::texture(const State& s, int unit, ShaderDraw* to) {
         if (found.screen < 0 || found.row || found.width != width || found.height != height)
             return leave("a texture with no bytes told of"), false;
         t.screen = found.screen;
+        if (format == TexFormat::RGB8 || format == TexFormat::RGB565)   // ours keeps an alpha the 3DS's picture doesn't have
+            to->pixel.rules[3] |= 2 << unit;
         return true;
     }
     std::vector<uint8_t> rgba(size_t(width) * height * 4);

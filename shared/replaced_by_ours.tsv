@@ -853,6 +853,7 @@ address	upstream_source	left_out	ours	story
 00323158	src/work8/audit_reloc/fix/src/00323158.cpp	yes	src/game/graphics/display.cpp	ALBW-366
 00323164	src/work7/gpt17/func_00323164.cpp	yes	src/game/app/app_framework.cpp	ALBW-277
 00323180	src/work8/lead/matched_1020/00323180_replace_audit_1210.cpp	yes	src/game/app/app_framework.cpp	ALBW-348
+00323A64	src/work5/templater/gen/func_00323A64.cpp	yes	src/game/common/fader_tasks.h	ALBW-390
 00323BF0	src/work7/gpt17/func_00323BF0.cpp	yes	src/game/common/fader_tasks.cpp	ALBW-276
 00325004	src/work8/lead/matched_1020/00325004_replace_pragma1126.c	yes	src/game/common/actors_start.cpp	ALBW-337
 00328114	src/work7/ds3/func_00328114_nw.cpp	yes	src/game/common/world_start.cpp	ALBW-386
@@ -995,8 +996,11 @@ address	upstream_source	left_out	ours	story
 003A78A8	src/work8/lead/matched_1020/003A78A8_replace_pragma1126.c	yes	src/game/player/action_stage.cpp	ALBW-252
 003A9BC8	src/work8/lead/matched_1020/003A9BC8_replace_fheld_1128.cpp	yes	src/game/player/action_stage.cpp	ALBW-252
 003A9CAC	src/work8/lead/matched_1020/003A9CAC.cpp	yes	src/game/player/action_stage.cpp	ALBW-252
+003AA040	src/work7/ds4/f_3AA040.cpp	yes	src/game/common/fader_tasks.cpp	ALBW-390
+003AA098	src/work8/lead/matched_1020/003AA098_replace_weak2tmpl_1127.cpp	yes	src/game/common/fader_tasks.cpp	ALBW-390
 003AA100	src/work7/ds7/hid_empty.cpp	no	src/game/common/fader_tasks.cpp	ALBW-277
 003AA148	src/work8/lead/matched_1020/003AA148_replace_weak2tmpl_1127.cpp	yes	src/game/common/fader_tasks.h	ALBW-277
+003AA2D4	src/work8/lead/matched_1020/003AA2D4.cpp	yes	src/game/common/fader_tasks.cpp	ALBW-390
 003AE590	src/work8/lead/matched_1020/003AE590_replace_prov1.cpp	yes	src/game/player/effect_slots.cpp	ALBW-214
 003AE634	src/work7/gpt18/func_003AE634.cpp	yes	src/game/player/effect_slots.cpp	ALBW-214
 003AE7C4	src/work7/gpt18/func_003AE7C4.cpp	yes	src/game/app/game_threads.cpp	ALBW-412
@@ -1011,7 +1015,10 @@ address	upstream_source	left_out	ours	story
 003B5754	src/work7/gpt18/func_003B5754.cpp	yes	src/game/player/effect_slots.cpp	ALBW-215
 003BB6CC	src/work7/ds4/f_3BB6CC.cpp	yes	src/game/player/effect_slots.cpp	ALBW-215
 003BB730	src/work7/gpt18/func_003BB730.cpp	yes	src/game/player/effect_slots.cpp	ALBW-215
+003BBBD4	src/work8/sol1/003BBBD4.cpp	yes	src/game/common/fader_tasks.cpp	ALBW-390
 003BC09C	src/work5/templater/gen/func_003BC09C.cpp	yes	src/game/common/fader_tasks.h	ALBW-277
+003BC2A8	src/work7/ds4/f_3BC2A8.cpp	yes	src/game/common/fader_tasks.cpp	ALBW-390
+003BC5B4	src/work8/nm3/v_3bc5.cpp	yes	src/game/common/fader_tasks.cpp	ALBW-390
 003BC604	src/work5/templater/gen/func_003BC604.cpp	yes	src/game/common/fader_tasks.h	ALBW-277
 003BC9A4	src/work5/templater/gen/func_003BC9A4.cpp	yes	src/game/common/fader_tasks.cpp	ALBW-276
 003C0128	src/work7/ds4/f_3C0128.cpp	yes	src/game/player/effect_slots.cpp	ALBW-215

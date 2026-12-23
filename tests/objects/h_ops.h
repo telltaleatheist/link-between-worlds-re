@@ -327,11 +327,11 @@ inline void captureFader(BlockImage& img, W w, const albw::CaptureFader& t) {
     w.u8(0x1F0, t.m1F0);
     w.u8(0x1F1, t.m1F1);
     w.u8(0x1F2, t.m1F2);
-    w.u32(0x1F4, t.m1F4);
-    w.u32(0x1F8, t.m1F8);
+    w.u32(0x1F4, p3(t.model));
+    w.u32(0x1F8, p3(t.animator));
     w.u32(0x1FC, t.m1FC);
     for (uint32_t i = 0; i < 4; ++i)
-        w.u32(0x200 + 4 * i, t.pairs[i / 2][i % 2]);
+        w.u32(0x200 + 4 * i, t.pictures[i / 2][i % 2]);
 }
 
 // A task one of the 14 factories made, by its class.
@@ -394,7 +394,7 @@ inline void faderTask(BlockImage& img, const sead::Task* task) {
         W w = writeSeadTask(img, *t, 0x006E9EC4, 0x003BC8D4);
         captureFader(img, w, *t);
         gfx_image::renderStateAt(img, w.sub(0x210), t->renderState);
-        w.u32(0x2F8, t->m2F8);
+        w.u32(0x2F8, p3(t->materials));
     } else if (auto* t = dynamic_cast<const CapFaderUraOmote*>(task)) {
         W w = writeSeadTask(img, *t, 0x006E9E38, 0x00688588);
         captureFader(img, w, *t);

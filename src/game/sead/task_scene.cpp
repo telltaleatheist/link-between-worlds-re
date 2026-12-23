@@ -40,6 +40,8 @@
 #include "game/common/fader_set.h"
 #include "game/common/numeric_leaves.h"
 #include "game/sead/exp_heap.h"
+#include "game/sdk/gx.h"
+#include "platform/gfx/record/draw_record.h"
 
 namespace sead {
 
@@ -536,6 +538,17 @@ void TaskRender::takeCaptures(uint8_t given, uint8_t screen) {
             const int32_t gap = int32_t((c.width - uint32_t(s.m08)) << 4);
             const int32_t line = gap ? int32_t(uint32_t(s.m08) << 4) : int32_t(size);
             albw::gpu::appendLineCopy({s.m00, int32_t(size), 0, image, line, gap, size});   // 0x005FF064
+            if (albw_gfx::record::told && gap >= 0) {   // the screen's picture, from where the wider one begins
+                albw_gfx::record::Copy t;
+                t.from = nn::gx::virtualToPhysical(s.m00);
+                t.to = nn::gx::virtualToPhysical(image);
+                t.from_width = uint16_t(s.m08);
+                t.from_height = uint16_t(s.m0C);
+                t.to_width = c.width;
+                t.to_height = c.height;
+                t.from_format = t.to_format = albw_gfx::TexFormat::RGB565;
+                albw_gfx::record::told->copy(t);
+            }
             if (c.two)
                 albw::gpu::appendPictureCopy({image, c.width, c.height, 0x8D62, Heap::address3dsOf(c.images[1]),
                                               c.width, c.height, 0x8D62, 0x500, 0, 8});

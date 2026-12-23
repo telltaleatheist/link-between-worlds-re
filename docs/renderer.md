@@ -77,8 +77,8 @@ Each of the game's vertex shaders gets one of ours, written by hand and named by
 a picture and a share: how much of the shape's second color it has. The game draws them in the mode meant for geometry shaders though they have none.
 The 3DS takes that for plain triangles, as homebrew's citro3d relies on, and so do we.
 
-A shape that shows a picture the graphics chip took of a screen itself, as some fades do, is left out and named: nothing tells where that picture
-was taken from (ALBW-390).
+Some fades show a picture the graphics chip took of a screen itself. The copy is told, so the picture is one of our screens and is drawn with as a
+texture. Ours keep an alpha for each pixel, and the 3DS's have none in RGB565 and RGB8: the pixel shader is told to count such a picture as solid.
 
 One pixel shader serves all: the combiner with its settings as numbers (`shaders/combiner.hlsli`) and the alpha test.
 

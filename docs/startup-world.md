@@ -2724,11 +2724,11 @@ with bit 1.
   | 1, "TaskCircleWipe" | `0x0037A9E8` | the top screen black but for a ball round Link (below); the bottom one black, not doubled, so solid only at the end |
   | 2, "TaskCircleWipe" with a layout | `0x003BC9B4` | the bottom screen black; on the top nothing itself: its circle's layout is told to close (`0x00462AA0`) in the fade out and to open (`0x00462A34`) in the fade in |
   | 3, "LoadingFader" | `0x003A0464` | a pale green-white (0.9, 0.91, 0.9); its icon is brought in while the screen is covered and sent away after |
-  | 4, "LoadingFader" with a picture | `0x003AA330` | black on the bottom screen, and on both in its fade in; its picture on models of its own (from `0x003AA37C`, `0x003BB8EC`, not ported); then its state's step |
+  | 4, "LoadingFader" with a picture | `0x003AA330` | black on the bottom screen, and on both in its fade in; its picture on a model of its own (docs/render-task.md, "The capture faders"); then its state's step |
   | 5 and 6, "SimpleBlack" and "SimpleWhite" | `0x003C2184` | its own color |
   | 7 to 10, the mosaics | `0x003AEF7C` | the picture it holds over the top screen, once taken; until then, and on the bottom screen, black or the pale color |
-  | 11, "CapFader_UraOmote" | `0x003BC218` | black on the bottom screen; its picture on the top (`0x003BB8EC`, not ported) |
-  | 13, "LoadingFaderBattleOut" | `0x003BC77C` | not ported |
+  | 11, "CapFader_UraOmote" | `0x003BC218` | black on the bottom screen; its picture on a model of its own on the top |
+  | 13, "LoadingFaderBattleOut" | `0x003BC77C` | black on the bottom screen, and on both in its fade in; its picture on a model of its own |
 
 - **The circle on Link** is a real ball in the world. One above the place he stands, 15 across from its middle and shrinking to nothing
   halfway through the fade, it is drawn with the world's own camera into the stencil alone (0x80), with no depth test and no color. Then

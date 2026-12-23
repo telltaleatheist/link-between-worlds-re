@@ -55,16 +55,16 @@ void FrameReference::add(const Fill& f) {
 
 void FrameReference::add(const Copy& c) {
     const ReferencePicture* const from = picture(c.from);
-    if (!from || c.half_width || c.half_height || c.flip || c.to_width > from->width || c.to_height > from->height) {
+    if (!from || c.half_width || c.half_height || c.flip) {
         missing_.insert("a copy like this one");
         return;
     }
     const ReferencePicture kept = *from;
     ReferencePicture& to = make(c.to, c.to_width, c.to_height);
     // The rows are taken from the buffer's start: the 3DS's top row of the screen's picture on its side, which is the last here.
-    for (int y = 0; y < to.height; ++y)
-        for (int x = 0; x < to.width; ++x)
-            to.pixels[size_t(y) * size_t(to.width) + size_t(x)] = kept.at(x, y + kept.height - to.height);
+    for (int y = 0; y < std::min(to.height, kept.height); ++y)
+        for (int x = 0; x < std::min(to.width, kept.width); ++x)
+            to.pixels[size_t(to.height - 1 - y) * size_t(to.width) + size_t(x)] = kept.at(x, kept.height - 1 - y);
 }
 
 namespace {
@@ -237,11 +237,25 @@ void FrameReference::add(const Drawn& drawn) {
 
     // The textures.
     struct { const std::vector<uint8_t>* rgba = nullptr; int width = 0, height = 0; } textures[3];
+    std::vector<uint8_t> taken[3];   // those the GPU took of a screen, as they are now
     for (int i = 0; i < 3; ++i) {
         if (!s.texture_use.on[i] || !s.image[i].address[0])
             continue;
         textures[i].width = s.size[i].width;
         textures[i].height = s.size[i].height;
+        need(s.sampling[i].s != TextureSampling::ClampToBorder && s.sampling[i].t != TextureSampling::ClampToBorder, "a texture's border");
+        need(s.sampling[i].mips == TextureSampling::NoMips || s.levels[i].last == 0, "a texture's smaller sizes");
+        const ReferencePicture* const from = picture(s.image[i].address[0]);
+        if (from && from->width == textures[i].width && from->height == textures[i].height) {
+            const bool opaque = s.format[i].format == TexFormat::RGB565 || s.format[i].format == TexFormat::RGB8;
+            for (int y = from->height - 1; y >= 0; --y)   // the decoder's order
+                for (int x = 0; x < from->width; ++x) {
+                    const Rgba& p = from->at(x, y);
+                    taken[i].insert(taken[i].end(), {p.r, p.g, p.b, opaque ? uint8_t(255) : p.a});
+                }
+            textures[i].rgba = &taken[i];
+            continue;
+        }
         std::vector<uint8_t>& t = textures_[{s.image[i].address[0], textures[i].width, textures[i].height, int(s.format[i].format)}];
         if (t.empty()) {
             uint32_t size = 0;
@@ -252,8 +266,6 @@ void FrameReference::add(const Drawn& drawn) {
                 return;
         }
         textures[i].rgba = &t;
-        need(s.sampling[i].s != TextureSampling::ClampToBorder && s.sampling[i].t != TextureSampling::ClampToBorder, "a texture's border");
-        need(s.sampling[i].mips == TextureSampling::NoMips || s.levels[i].last == 0, "a texture's smaller sizes");
     }
 
     cpu::Viewport view;

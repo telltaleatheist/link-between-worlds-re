@@ -826,6 +826,23 @@ void appendPictureCopy(const PictureCopy& c) {
     putHalf(blk->memory, rec + 0x12, outHeight);
     putWord(blk->memory, rec + 0x14, flags);
     countRecord(blk);
+    if (albw_gfx::record::told && c.dst) {
+        using albw_gfx::TexFormat;
+        static const TexFormat kFormats[5] = {TexFormat::RGBA8, TexFormat::RGB8, TexFormat::RGB565, TexFormat::RGB5A1, TexFormat::RGBA4};   // by code
+        albw_gfx::record::Copy t;
+        t.from = nn::gx::virtualToPhysical(c.src);
+        t.to = nn::gx::virtualToPhysical(c.dst);
+        t.from_width = uint16_t(c.width);
+        t.from_height = uint16_t(c.height);
+        t.to_width = uint16_t(c.outWidth);
+        t.to_height = uint16_t(c.outHeight);
+        t.from_format = kFormats[code];
+        t.to_format = kFormats[outCode];
+        t.flip = c.flip != 0;
+        t.half_width = across == 2;
+        t.half_height = down == 2;
+        albw_gfx::record::told->copy(t);
+    }
 }
 
 // 0x005FF2C8, 0x00601F38

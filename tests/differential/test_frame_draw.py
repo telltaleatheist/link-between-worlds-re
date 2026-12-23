@@ -132,7 +132,7 @@ def frame_opening(c):
         ('494f50', on + ['fdnone 0', 'fdopen 2 1']), ('494f54', cover + ['fdnone 1', 'fdcovers 1 1']),
         ('563bb4', on + ['fdblock 2', 'fdopen 2 1']), ('5624fc', on + ['fdnone 3', 'fdblock 2', 'fdopen 2 1']),
         ('497e08', ['fdblock 2', 'fdbegin']))]
-    cases.append((NORMAL, FADERS + [view(TOP), 'rcov d %x 1' % bits(0.5), 'fdopen 2 1'], 'notported@3bc77c'))
+    cases.append((NORMAL, FADERS + [view(TOP), 'rcov d %x 1' % bits(0.5), 'fdopen 2 1', 'rcov d %x 3' % bits(0.2), 'fdopen 2 1']))
     quad = lambda turned: 'fdquad %d ' % turned + ' '.join('%x' % value() for _ in range(13))
     kinds = [(k, p) for k in range(4) for p in ((0, 1, 2) if k == 1 else (0,))]
     alone = [['fdbegin'] + [quad(rng.randrange(0, 2)) for _ in range(6)] + ['fdend', quad(0)] for _ in range(4)]
@@ -149,17 +149,11 @@ def frame_opening(c):
 
 
 COVER_FUNCTIONS = [
-    (0x0037A9E8, 864), (0x003AA330, 508), (0x003C2184, 112), (0x003BC218, 144), (0x003A0464, 180), (0x003BC9B4, 192), (0x00462A34, 108),
+    (0x0037A9E8, 864), (0x003C2184, 112), (0x003A0464, 180), (0x003BC9B4, 192), (0x00462A34, 108),
     (0x00462AA0, 96), (0x003AEF7C, 320), (0x00532CC0, 688), (0x0048ADE4, 128), (0x0048AFEC, 84), (0x0048AF54, 84),
     (0x0048AEB8, 84), (0x0048B2A8, 112), (0x00494FFC, 44), (0x00496F50, 156), (0x004951F0, 208), (0x00496ABC, 348), (0x0048C55C, 52),
     (0x0048AC50, 12)]
-_through = lambda first, last: [(a, 'run') for a in range(first, last + 4, 4)]
 COVER_WAIVE = [
-    *_through(0x003AA37C, 0x003AA3D0), *_through(0x003AA3E0, 0x003AA3E8),   # from the stops at 0x003AA37C and 0x003BB8EC on
-    # each state's step stops but the last's, for which the cover has left at 0x003AA43C
-    *_through(0x003AA4F4, 0x003AA520),
-    # the states' steps are plain functions: the table at 0x006A4AF4 the constructor 0x003AA5D0 copies has no virtual one
-    (0x003AA4DC, 'failed'), *_through(0x003AA4E0, 0x003AA4E8),
     (0x00532DEC, 'held'), (0x00496AF4, 'held')]   # a static's guard, always taken by the one thread that draws
 AMOUNTS = (0, bits(0.25), bits(0.5) - 1, bits(0.5), bits(1.0), 0x80000000, 0x7FC00000, 0xFF800000, 1, bits(-0.25), bits(1.5))
 
@@ -214,11 +208,12 @@ def fader_covers(c):
                   each(4, states=(1, 3), amounts=AMOUNTS[:2]) + ['fdfade 4 1d4 ffffffff', 'fdfade 4 50 2'] +
                   each(4, states=(1, 3), amounts=AMOUNTS[:2]) + ['fdfade 4 214 0'] + each(4, states=(1, 3), amounts=AMOUNTS[:2]) + ['fdleft 4', 'fdfade 4 1d4 0'] +
                   [x for more in ([], ['rzput o60 0'], ['fdfade 4 d']) for x in more + each(4, states=(2,), amounts=AMOUNTS[:2]) + ['fdleft 4']]))
-    for state, at in enumerate(('3aa098', '3aa594', '3a9fb0', '3a9ff8', '3aa540')):
-        cases.append((NORMAL, bare + ['fdfade 4 214 %x' % state, 'rcov 4 %x 2' % bits(0.5), 'fdopen %x 1' % (state % 3)], 'notported@' + at))
+    for state, at in enumerate(('fault@3aa09c', 'notported@3aa594', 'notported@3a9fb0', 'notported@3a9ff8', 'notported@3aa540')):
+        cases.append((NORMAL, bare + ['fdfade 4 214 %x' % state, 'rcov 4 %x 2' % bits(0.5), 'fdopen %x 1' % (state % 3)], at))
     ready = lambda i: ['fdfade %x 1d4 1' % i, 'fdfade %x 50 2' % i, 'rcov %x %x 1' % (i, bits(0.5))]
-    cases += [(NORMAL, bare + ready(i) + ['fdopen %x 1' % n], 'notported@' + at) for i, n, at in (
-        (4, 0, '3aa37c'), (4, 1, '3bb8ec'), (0xB, 0, '3bb8ec'), (0xB, 1, '3bb8ec'))]
+    # with a picture and no model to show it, which test_captured_fades.py has
+    cases += [(NORMAL, bare + ready(i) + ['fdopen %x 1' % n], 'fault@' + at) for i, n, at in (
+        (4, 0, '169a94'), (4, 1, '3bba98'), (0xB, 0, '3bba58'), (0xB, 1, '3bba98'))]
     # the nodes brought in and sent out
     nodes = [ranim('ui'), ranim('theirs')]   # after the interface's three: the steps' icon, the circle, the plain icon
     for i, n in ((2, 4), (3, 5)):

@@ -127,11 +127,8 @@ void callLists(const MaterialPlace& material, gpu::CommandCursor& cursor, const 
     const Parameters p(material, paramsAt);
     callListAt(*p.file, plus(p.at, 0xC8), cursor, paramsAt);
     callListAt(material.file, plus(material.at, 0x10), cursor, ownAt);
-    for (uint32_t k = 0; k < 3; ++k) {
-        const BchWordFrom& list = state.textureWords[2 * k];
-        if (list.file)
-            callListAt(*list.file, list.at, cursor, ownAt);
-    }
+    for (int k = 0; k < 3; ++k)
+        callTextureList(state, k, cursor, ownAt);
 }
 
 }  // namespace

@@ -184,7 +184,10 @@ The game's own clears (`0x003CB5F0`) and its copy of a finished picture to a dis
 tests compare each with the record the GPU's driver is given of it (`picturesTold`, tests/objects/told_ops.h).
 
 **Copies.** `Copy` is a picture with formats. `ByteCopy` is plain bytes, with or without gaps between the lines: the picture laid under the world
-(`0x003C1C74`), and a screen taken into a wider picture (`0x005FF064`).
+(`0x003C1C74`).
+
+A screen taken into a wider picture (`0x005FF064`) is told as a `Copy` though the GPU is given bytes: the first pixels of one are the first of the
+other, and what is over of the wider one stays as it was. Every copy of a picture by `0x005FF018` is told in that function.
 
 A file's data copied to the GPU's memory (`0x00233F4C`, `0x003F3668`, `0x003F9AA4`) isn't one of these. It is done once at the load and draws
 nothing. It is told with `changed`: the address it was copied to stands for the bytes it was copied from.

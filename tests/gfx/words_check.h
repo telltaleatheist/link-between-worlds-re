@@ -256,7 +256,9 @@ private:
             part("texture's sampling", r + 2, u ? 0x01007706 : 0x71007706, S::kTextureSampling + u,
                  uint32_t(t.linear_up) << 1 | uint32_t(t.linear_down) << 2 | uint32_t(t.t) << 8 | uint32_t(t.s) << 12 |
                      uint32_t(t.mips == TextureSampling::LinearMip) << 24 | (off ? 5 : uint32_t(t.kind)) << 28);
-            part("texture's format, with its sampling", r + 2, 0x30, S::kTextureFormat + u, s.format[u].format == albw_gfx::TexFormat::ETC1 ? 0x20 : 0);
+            // ETC1 has a bit with the sampling too; a list that leaves the sampling as it was says another format without it.
+            const bool etc1 = s.format[u].format == albw_gfx::TexFormat::ETC1;
+            field("texture's format, with its sampling", r + 2, 0x30, s.known[S::kTextureFormat + u] && (etc1 || (now_->known[r + 2] & 0x30)), etc1 ? 0x20 : 0);
             if (u && t.kind != TextureSampling::Flat)
                 say("texture %d: told kind %d, and it can only be flat", u, int(t.kind));
             if (u == 0)

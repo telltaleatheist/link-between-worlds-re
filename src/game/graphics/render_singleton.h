@@ -236,6 +236,7 @@ public:
     // `kind`: 0 the first layer's, 2 the array at +0x207C, 1, 3, 4 and 5 the list chosen, in which 1 with +0x2C19 clear leaves out
     // some. The original is given the first camera set too, which it does not read.
     void drawMeshes(gpu::CommandCursor& cursor, int kind);
+    void beginMeshes();   // inline in that and in 0x003BB8EC: nothing drawn before, and the lights' block
     // 0x00130160: the meshes of the array sorted by their keys (0x0048C428), then each drawn (its slot +0x08), the last one
     // drawn kept. Going from the picture's own layers (above 0xF0) back to the world's, the GPU's state is begun again.
     void drawArray(gpu::CommandCursor& cursor, int kind);
@@ -263,8 +264,11 @@ public:
     // 0x0012F62C (there too): both let go, and the far scenery back in the world.
     void dropEyeViews();
     // 0x00130C1C: the fixed commands, the state commands and the viewport's called, then that camera and projection given to the
-    // shaders: at `cursor`, or with none in a list of its own. The original is given the two, which are these.
+    // shaders: at `cursor`, or with none in a list of its own. The original is given the two, which are the ones chosen here.
     void drawView(gpu::CommandCursor* cursor);
+    void drawView(gpu::CommandCursor* cursor, const float* view, const float* projection);
+    // Inline in 0x003BB8EC: `instance`'s meshes alone (kind 7) over the screen last drawn to, seen by that camera, its depths begun again.
+    static void drawAlone(RenderSingleton* rs, const ModelInstance* instance, const float* view, const float* projection);
     // 0x00131244: the two matrices at the end of that, at `at`; where they end. `writer` writes first.
     uint32_t putView(uint32_t at, const float* view, const float* projection, uint32_t writer) const;
     // The finished matrix of the projection the last screen or eye was drawn with (+0x29FC).

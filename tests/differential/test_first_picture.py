@@ -97,14 +97,18 @@ def windows(gpu):
 # The first's color is black, which it has of its own.
 FADES = {'quarter': (0xE, 0.25, (0, 0, 0), 0.5), 'almost': (0xE, 0.4375, (0, 0, 0), 0.875), 'color': (6, 0.3, (0.9, 0.5, 0.25), 0.6), 'all': (6, 0.5, (0.2, 0.4, 0.6), 1.0)}
 
+# Pictures the GPU took of the window's screen, shown again over black: one a screen or two, for which eye and how strong.
+CAPTURES = {'captured': (0, 0, 1.0), 'captured-weak': (0, 1, 0.5), 'captured-two': (1, 1, 1.0)}
+
 
 def fades(gpu):
-    ops = window('system', ['fset', 'primheap 80000', 'primsing 1', 'primprep 1 b'])
+    ops = window('system', ['fset', 'primheap 80000', 'primsing 1', 'primprep 1 b', 'ranim froom 180000'])   # with room for four pictures taken
     ops += ['fdfade %x c %s' % (FADES['color'][0], ' '.join('%x' % fd.bits(v) for v in (*FADES[n][2], 1.0))) if last else
             'fdfaded %s %x %s' % (n, FADES[n][0], ' '.join('%x' % fd.bits(v) for v in (FADES[n][1], *FADES[n][2], FADES[n][3])))
             for n in FADES for last in (1, 0)] + ['fdshapes shapes']
-    (lines, err), = said(gpu, [('fades', ops, 2 * len(FADES) + 1)])
-    for n, line in zip([*FADES, 'shapes'], lines[1::2] + lines[-1:]):
+    ops += ['fdcaptured %s %x %x %x' % (n, mode, eye, fd.bits(alpha)) for n, (mode, eye, alpha) in CAPTURES.items()]
+    (lines, err), = said(gpu, [('fades', ops, 2 * len(FADES) + 1 + len(CAPTURES))])
+    for n, line in zip([*FADES, 'shapes', *CAPTURES], lines[1:2 * len(FADES):2] + lines[2 * len(FADES):]):
         yield n, line, err
 
 
@@ -138,7 +142,8 @@ def picture_windows(c):
 @test('picture_fades', sources=SOURCES)
 def picture_fades(c):
     """A window under the cover of a fade, some of the way, almost and all of it, drawn by the game's own shader, is the window with the cover's
-    color over each of its pixels. Shapes with a picture and with two colors are drawn too."""
+    color over each of its pixels; and one whose picture was taken, laid over black, is that window again, as strong as it was laid. Shapes with a
+    picture and with two colors are drawn too."""
     for name, line, err in fades(False):
         m = re.search(r'draws (\d+) pixels (\d+)', line)
         c.check(m and int(m[2]) >= (80000 if name == 'shapes' else 96000) and 'the reference has no' not in line, '%s: the reference: %s %s' % (name, line[:300], err))

@@ -53,6 +53,8 @@ struct MaterialPlace {
 
 // 0x003CC090 on a list named in a file: its address at `at`, its words after it. Nothing with no list.
 void callListAt(const H3dResource& h, BchRef at, gpu::CommandCursor& cursor, uint32_t faultAt);
+// The list of unit `unit`'s texture as the state has it (+0x13C + 8 * unit), which may be one of the game's own, in no file.
+void callTextureList(const BchMaterialState& state, int unit, gpu::CommandCursor& cursor, uint32_t faultAt);
 // A matrix given to the shader from the register `slot` names (0x40 bytes: its last word is left as it was); inline in many.
 void giveMatrix(gpu::CommandCursor& cursor, const UniformSlot& slot, const float m[12], uint32_t pc);
 
