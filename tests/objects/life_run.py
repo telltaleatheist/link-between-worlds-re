@@ -18,7 +18,7 @@ cleared, so every byte of an object is compared (what the original leaves unset 
   'lvfx none|bare|empty|lost|n [i f]'   the object at 0x0070A500: none, without its +0x30, with that one's +0x20 null, with a list
                          of 2 with no memory, or with one of n places, in the i-th a file of the bytes f
   'lvlink none|bare|x y z'  the object at 0x0070FB60: none, without its +0x1C, or with this there
-  'lvgo none|0|1'        its +0x14: none, or one the test makes, whose 0x0053FD30 gives this answer
+  'lvgo none|0|1'        its +0x14: none, or one the test makes, whose 0x0053FD30 gives this answer (with no world it runs)
   'lvprof a m23 m34 r s*4'  the profile of the actor a: its bytes and floats, its first reaction's +0x34, and four shapes, each
                          'type,x,y,z' or '-' for none
   'lvstage n r'          the stage's count of rooms and the room Link is in
@@ -157,6 +157,9 @@ class LifeOps:
         o = self.orig
         if self.go is not None and o.reg(0):
             assert o.reg(0) == LINK_STATE
+            if not o.u32(ROOM_PTR):   # it runs, as far as it reads the world: with an action that asks for nothing
+                o.o.write(LINK_STATE + 0x48, struct.pack('<I', LINK_STATE + 0x60))
+                return
             self.log.append('g%x' % o.reg(1))
             o.ret(self.go)
             uc.reg_write(o.A.UC_ARM_REG_PC, uc.reg_read(o.A.UC_ARM_REG_LR))

@@ -351,6 +351,8 @@ const StateInfo& stateRow(int32_t state, uint32_t at) {
 }
 
 bool isRoom7Or25() {   // [0x00709DF8]'s +0x18 is 7 or 0x25
+    if (!Object00709DF8::sInstance)   // FIX (A): docs/fixes.md
+        originalFaults(0x0053FD6C, "no world: its +0x18 is read through null");
     const int8_t kind = Object00709DF8::sInstance->room.kind;
     return kind == 7 || kind == 0x25;
 }

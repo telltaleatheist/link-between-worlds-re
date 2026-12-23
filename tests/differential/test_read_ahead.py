@@ -53,7 +53,7 @@ def strip_cases():
     case([record(STRIP), 'lvmake l'], 'fault@151680', base=world(0x59BC0))
     case(strip + ['lvlink none', do(0, 's4c')], 'fault@53fd24')
     case(strip + ['lvgo none', do(0, 's4c')], 'fault@53fd3c')
-    case(strip + ['lvgo 1', 'jroom 0', do(0, 's4c')], 'fault@4ef654')
+    case(strip + ['lvgo 1', 'jroom 0', do(0, 's4c')], 'fault@53fd6c')
     # a collider taken out of each kind of list, and out of none
     one = ['lvloose 8', 'lvput 0 ' + b(0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 1, 0, 0, 0, 1)]
     ops = list(one)
