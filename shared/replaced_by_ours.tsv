@@ -1355,13 +1355,17 @@ address	upstream_source	left_out	ours	story
 00429A80	src/work7/gpt27/func_00429A80.cpp	yes	src/game/sound/sound_entries.cpp	ALBW-182
 00429F14	src/work8/lead/matched_1020/00429F14.cpp	yes	src/game/graphics/render_singleton.cpp	ALBW-375
 00429FCC	src/work8/lead/matched_1020/00429FCC_replace_pragma1126.c	yes	src/game/common/message_text.cpp	ALBW-433
+004302B8	src/work8/lead/matched_1020/004302B8.c	yes	src/game/collision/file_shape.cpp	ALBW-455
+00431F28	src/work8/opus_tiny/f431F28.cpp	yes	src/game/collision/file_shape.cpp	ALBW-455
 0043283C	src/work8/opus_tiny/f43283C.cpp	yes	src/game/collision/wall_shapes.cpp	ALBW-446
 00432E58	src/work8/perm_local/imported/func_00432E58.c	yes	src/game/player/action_stage.cpp	ALBW-254
 00432F48	src/work7/gpt19/func_00432F48_nw.cpp	yes	src/game/collision/shape.cpp	ALBW-424
 004331CC	src/work7/gpt27/func_004331CC.cpp	yes	src/game/collision/collision_file.cpp	ALBW-387
 00433684	src/work8/audit_reloc/fix/src/00433684.cpp	yes	src/game/collision/collision_file.cpp	ALBW-446
 00433694	src/work7/gpt27/func_00433694_nw.cpp	yes	src/game/collision/shape.cpp	ALBW-424
+0043422C	src/work8/lead/matched_1020/0043422C_replace_pragma1126.c	yes	src/game/collision/file_shape.cpp	ALBW-455
 00434C3C	src/work8/lead/matched_1020/00434C3C.cpp	yes	src/game/actor/profile_file.cpp	ALBW-454
+0043625C	src/work7/ds5/func_0043625C.cpp	yes	src/game/collision/file_shape.cpp	ALBW-455
 00436438	src/work8/auto/var/v_00436438_from_00101F74.cpp	yes	src/game/collision/wall_shapes.h	ALBW-446
 00436444	src/work8/lead/matched_1020/00436444.c	yes	src/game/collision/wall_shapes.h	ALBW-446
 00436824	src/work8/lead/matched_1020/00436824.cpp	yes	src/game/actor/profile_file.cpp	ALBW-454
@@ -1773,6 +1777,7 @@ address	upstream_source	left_out	ours	story
 0049F5FC	src/work7/gpt20/func_0049F5FC.cpp	yes	src/game/sead/list.cpp	ALBW-110
 0049F634	src/work7/ds6/func_0049F634.cpp	yes	src/game/sead/list.h	ALBW-387
 0049F688	src/work7/ds6/func_0049F688.cpp	yes	src/game/sead/list.h	ALBW-145
+0049F6DC	src/work8/lead/matched_1020/0049F6DC.cpp	yes	src/game/sead/list.cpp	ALBW-455
 0049F734	src/work7/gpt28/func_0049F734.cpp	yes	src/game/sead/task.cpp	ALBW-299
 0049F76C	src/work7/gpt28/func_0049F76C.cpp	yes	src/game/app/engine_singleton.cpp	ALBW-136
 0049F79C	src/work7/gpt20/func_0049F79C.cpp	yes	src/game/sead/task.h	ALBW-299
@@ -1850,6 +1855,7 @@ address	upstream_source	left_out	ours	story
 004A74D8	src/work7/ds6/func_004A74D8.cpp	yes	src/game/effect/link_read.h	ALBW-425
 004A7528	src/work7/gpt20/func_004A7528.cpp	yes	src/game/common/object_0070a500.cpp	ALBW-301
 004A8304	src/work7/gpt28/func_004A8304.cpp	yes	src/game/collision/collision_mgr.cpp	ALBW-412
+004A872C	src/work8/lead/matched_1020/004A872C.cpp	yes	src/game/collision/collision_mgr.cpp	ALBW-455
 004A8D80	src/work8/lead/matched_1020/004A8D80.cpp	yes	src/game/collision/collision_file.cpp	ALBW-446
 004A90B8	src/work8/audit_reloc/fix/src/004A90B8.cpp	yes	src/game/common/world_start.cpp	ALBW-358
 004A9948	src/work8/lead/matched_1020/004A9948.cpp	yes	src/game/collision/collision_mgr.cpp	ALBW-358
@@ -1958,7 +1964,10 @@ address	upstream_source	left_out	ours	story
 004ED47C	src/work7/gpt28/func_004ED47C.cpp	yes	src/game/common/play_camera.cpp	ALBW-356
 004ED868	src/work7/gpt20/func_004ED868.cpp	yes	src/game/common/play_camera.cpp	ALBW-356
 004ED9C8	src/work7/gpt28/func_004ED9C8.cpp	yes	src/game/collision/collider.cpp	ALBW-337
+004EDAB0	src/work7/gpt20/func_004EDAB0.cpp	yes	src/game/collision/collider.cpp	ALBW-455
 004EDAD0	src/work7/ds6/func_004EDAD0.cpp	yes	src/game/collision/collider.cpp	ALBW-337
+004EDB1C	src/work5/templater/gen/func_004EDB1C.cpp	yes	src/game/collision/collider.cpp	ALBW-455
+004EDC5C	src/work8/lead/matched_1020/004EDC5C_replace_pragma1126.c	yes	src/game/collision/collider.cpp	ALBW-455
 004EDC9C	src/work8/lead/matched_1020/004EDC9C.c	yes	src/game/collision/collider.cpp	ALBW-337
 004EDD04	src/work8/lead/matched_1020/004EDD04.cpp	yes	src/game/collision/collider.cpp	ALBW-337
 004EDEA0	src/work7/ds6/func_004EDEA0.cpp	yes	src/game/collision/collision_mgr.cpp	ALBW-424

@@ -73,8 +73,8 @@ std::string gLog;
 void log(const std::string& text) { gLog += (gLog.empty() ? "" : " ") + text; }
 
 // A shape in a collider's +0x10: the made-up box it stands for, its number the box's second matrix word.
-struct Owned : albw::OwnedShape {
-    explicit Owned(albw::BoxShape& box_) : albw::OwnedShape(Box), box(box_) { from(box_, *this); }
+struct Owned : albw::FileShape {
+    explicit Owned(albw::BoxShape& box_) : box(box_) { from(box_, *this); }
     static void from(const albw::Shape& a, albw::Shape& b) {
         for (int i = 0; i < 3; ++i) {
             b.position[i] = a.position[i];
@@ -229,9 +229,9 @@ void collider(BlockImage& img, const albw::Collider* c) {
         return;
     const Writer w = img.block(c);
     sound_image::disposer(w, 0x006ED880, *c);
-    const auto* owned = static_cast<const Owned*>(c->ownedShape);
+    const auto* owned = static_cast<const Owned*>(c->fileShape);
     w.u32(0x10, owned ? a3(&owned->box) : 0);
-    w.u32(0x14, a3(c->m14));
+    w.u32(0x14, c->transform ? 1 : 0);
     w.u32(0x18, a3(c->shape));
     w.u32(0x1C, c->layer);
     w.u32(0x20, c->actor);
@@ -378,8 +378,8 @@ void lists(BlockImage& img) {
             const Writer t = img.at(kMgr + 0x10C);
             t.u32(0, uint32_t(m->m10C));
             t.u32(4, m->m110);
-            t.u32(8, m->m114);
-            t.u32(0xC, m->m118);
+            t.ptr(8, m->node114.prev, sound_image::kNodes);
+            t.ptr(0xC, m->node114.next, sound_image::kNodes);
             const uint8_t end[2] = {m->stop, m->mBF4D};
             img.at(kMgr + 0xBF4C).bytes(0, end, 2);
         }
@@ -922,7 +922,7 @@ bool lifeOp(const std::string& text, std::string& answer, std::string& blocks, s
         albw::Shape* const s = w.at(1) == "none" ? nullptr : gShapes.at(x(1));
         if (x(0)) {
             gOwned.push_back(std::make_unique<Owned>(dynamic_cast<albw::BoxShape&>(*s)));
-            c->ownedShape = gOwned.back().get();
+            c->fileShape = gOwned.back().get();
         } else {
             c->shape = s;
         }

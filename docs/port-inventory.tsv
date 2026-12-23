@@ -14563,13 +14563,13 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0042E8C8	200	unmatched		unknown	no evidence						
 0042E990	1568	unmatched		unknown	no evidence						
 0042EFB0	4872	unmatched		unknown	no evidence						
-004302B8	132	honest	src/work8/lead/matched_1020/004302B8.c	unknown	no evidence				casts		
+004302B8	132	honest	src/work8/lead/matched_1020/004302B8.c	unknown	no evidence	src/game/collision/file_shape.cpp albw::FileShape::updateBox	collision_shape		casts		
 0043033C	1248	unmatched		unknown	no evidence						
 0043081C	4024	unmatched		unknown	no evidence						
 004317D4	1876	unmatched		unknown	no evidence						
-00431F28	28	honest	src/work8/opus_tiny/f431F28.cpp	graphics-code	callers: all 2 callers are graphics-code				layout		
+00431F28	28	honest	src/work8/opus_tiny/f431F28.cpp	graphics-code	callers: all 2 callers are graphics-code	src/game/collision/file_shape.cpp albw::FileShape::setFile	collision_shape		layout		
 00431F44	824	unmatched		unknown	no evidence						
-0043227C	248	unmatched		graphics-code	callers: all 2 callers are graphics-code						
+0043227C	248	unmatched		graphics-code	callers: all 2 callers are graphics-code	src/game/collision/file_shape.cpp albw::FileShape::FileShape	collision_shape				
 00432374	44	honest	src/work7/gpt19/func_00432374.cpp	unknown	no evidence				free		
 004323A0	172	unmatched		unknown	no evidence						
 0043244C	88	unmatched		unknown	no evidence						
@@ -14595,7 +14595,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00433ABC	76	unmatched		unknown	no evidence						
 00433B08	600	unmatched		unknown	no evidence	src/game/actor/profile_file.cpp albw::hitWeaponName	actor_profile,actor_profile_player				
 00433D60	1228	unmatched		unknown	no evidence						
-0043422C	160	honest	src/work8/lead/matched_1020/0043422C_replace_pragma1126.c	unknown	no evidence				casts		
+0043422C	160	honest	src/work8/lead/matched_1020/0043422C_replace_pragma1126.c	unknown	no evidence	src/game/collision/file_shape.cpp albw::MovedFileShape::updateBox	collision_shape		casts		
 004342CC	332	unmatched		unknown	no evidence						
 00434418	320	unmatched		unknown	no evidence						
 00434558	1172	unmatched		unknown	no evidence						
@@ -14613,10 +14613,10 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00435920	564	unmatched		unknown	no evidence	src/game/collision/wall_shapes.cpp albw::makeWallShapes	collision_start				
 00435B54	148	unmatched		unknown	no evidence	src/game/collision/shape.h albw::Shape::Shape	actor_life				
 00435BE8	68	honest	src/work8/game_re2/float/barrier/pass/dehacked/00435BE8.cpp	unknown	no evidence	src/work8/game_re2/float/barrier/pass/dehacked/00435BE8.cpp (upstream source, built natively)	upstream_unknown_13		free		
-00435C2C	676	unmatched		unknown	no evidence						
-00435ED0	572	unmatched		unknown	no evidence						
-0043610C	336	unmatched		unknown	no evidence						
-0043625C	32	honest	src/work7/ds5/func_0043625C.cpp	unknown	no evidence				layout		
+00435C2C	676	unmatched		unknown	no evidence	src/game/collision/file_shape.cpp albw::ShapeTransform::turnBox, refresh	collision_shape				
+00435ED0	572	unmatched		unknown	no evidence	src/game/collision/file_shape.cpp albw::ShapeTransform::setTurn	collision_shape				
+0043610C	336	unmatched		unknown	no evidence	src/game/collision/file_shape.cpp albw::ShapeTransform::setStretch	collision_shape				
+0043625C	32	honest	src/work7/ds5/func_0043625C.cpp	unknown	no evidence	src/game/collision/file_shape.cpp albw::ShapeTransform::setPlace	collision_shape		layout		
 0043627C	264	unmatched		unknown	no evidence						
 00436384	48	honest	src/work7/gpt19/func_00436384.cpp	unknown	no evidence	src/work7/gpt19/func_00436384.cpp (upstream source, built natively)	upstream_unknown_13		free		
 004363B4	116	unmatched		unknown	no evidence						
@@ -16589,7 +16589,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0049F5FC	56	honest	src/work7/gpt20/func_0049F5FC.cpp	engine	sdk: albw-native area 'framework'	src/game/sead/list.cpp sead::ListImpl::clear	exp_heap_alloc_free		layout		
 0049F634	84	honest	src/work7/ds6/func_0049F634.cpp	engine	sdk: albw-native area 'framework'	src/game/sead/list.h sead::ListImpl::popBack	world_events		layout		
 0049F688	84	honest	src/work7/ds6/func_0049F688.cpp	engine	sdk: albw-native area 'framework'	src/game/sead/list.h sead::ListImpl::popFront; src/game/sound/audio_mgr.cpp albw::sound::AudioMgr::start (the pop, inlined)	startup_audio_prepare,startup_engine_prepare		layout		
-0049F6DC	24	honest	src/work8/lead/matched_1020/0049F6DC.cpp	engine	sdk: albw-native area 'framework'				layout		
+0049F6DC	24	honest	src/work8/lead/matched_1020/0049F6DC.cpp	engine	sdk: albw-native area 'framework'	src/game/sead/list.cpp sead::ListNode::insertBack_	collision_lists		layout		
 0049F6F4	60	honest	src/work7/ds6/func_0049F6F4.cpp	engine	sdk: albw-native area 'framework'				layout		
 0049F730	4	honest	src/work7/ds7/hid_empty.cpp	engine	sandwich: 4 unlabelled between 0049F6F4 and 0049F79C	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_engine_1		free		
 0049F734	56	honest	src/work7/gpt28/func_0049F734.cpp	engine	sandwich: 4 unlabelled between 0049F6F4 and 0049F79C	src/game/sead/task.cpp sead::TaskBase::adjustOwnHeap	startup_first_scene_slots		layout		
@@ -16816,7 +16816,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004A8334	560	unmatched		unknown	no evidence						
 004A8564	172	honest	src/work8/lead/matched_1020/004A8564.cpp	unknown	no evidence				layout		
 004A8610	284	unmatched		unknown	no evidence	src/game/collision/collision_mgr.cpp albw::CollisionMgr::addRooms	next_room_ready,next_room_ask,next_room_maps				
-004A872C	112	honest	src/work8/lead/matched_1020/004A872C.cpp	unknown	no evidence				layout		
+004A872C	112	honest	src/work8/lead/matched_1020/004A872C.cpp	unknown	no evidence	src/game/collision/collision_mgr.cpp albw::CollisionMgr::startRooms	collision_lists		layout		
 004A879C	404	unmatched		unknown	no evidence	src/game/collision/collision_mgr.cpp albw::CollisionMgr::add	actor_life				
 004A8930	716	unmatched		unknown	no evidence						
 004A8BFC	388	unmatched		unknown	no evidence						
@@ -16826,7 +16826,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004A90B8	104	honest	src/work8/audit_reloc/fix/src/004A90B8.cpp	unknown	no evidence	src/game/common/world_start.cpp albw::CollisionMgr::createInstance	world_start		layout		
 004A9120	88	honest	src/work8/lead/matched_1020/004A9120.cpp	unknown	no evidence				layout		
 004A9178	920	unmatched		unknown	no evidence						
-004A9510	304	unmatched		unknown	no evidence						
+004A9510	304	unmatched		unknown	no evidence	src/game/collision/collision_mgr.cpp albw::CollisionMgr::addToRoomFirst	collision_lists				
 004A9640	440	unmatched		unknown	no evidence						
 004A97F8	336	unmatched		unknown	no evidence						
 004A9948	100	honest	src/work8/lead/matched_1020/004A9948.cpp	unknown	no evidence	src/game/collision/collision_mgr.cpp albw::CollisionMgr::addTarget	world_start		layout		
@@ -17839,11 +17839,11 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004ED898	304	unmatched		unknown	no evidence	src/game/common/play_camera.cpp albw::PlayCamera::PlayCamera	play_camera				
 004ED9C8	44	honest	src/work7/gpt28/func_004ED9C8.cpp	unknown	no evidence	src/game/collision/collider.cpp albw::Collider::update	actor_life		layout		
 004ED9F4	188	unmatched		unknown	no evidence						
-004EDAB0	32	honest	src/work7/gpt20/func_004EDAB0.cpp	unknown	no evidence				layout		
+004EDAB0	32	honest	src/work7/gpt20/func_004EDAB0.cpp	unknown	no evidence	src/game/collision/collider.cpp albw::Collider::setPlace	collision_shape		layout		
 004EDAD0	76	honest	src/work7/ds6/func_004EDAD0.cpp	unknown	no evidence	src/game/collision/collider.cpp albw::Collider::setActor	actor_life		layout		
-004EDB1C	12	honest	src/work5/templater/gen/func_004EDB1C.cpp	unknown	no evidence				layout		
-004EDB28	308	unmatched		graphics-code	symbol: Model::load(const sead::SafeString& bclPath)						
-004EDC5C	64	honest	src/work8/lead/matched_1020/004EDC5C_replace_pragma1126.c	graphics-code	sandwich: 1 unlabelled between 004EDB28 and 004EDC9C				casts		
+004EDB1C	12	honest	src/work5/templater/gen/func_004EDB1C.cpp	unknown	no evidence	src/game/collision/collider.cpp albw::Collider::setPart	collision_shape		layout		
+004EDB28	308	unmatched		graphics-code	symbol: Model::load(const sead::SafeString& bclPath)	src/game/collision/collider.cpp albw::Collider::makeMoved	collision_shape				
+004EDC5C	64	honest	src/work8/lead/matched_1020/004EDC5C_replace_pragma1126.c	graphics-code	sandwich: 1 unlabelled between 004EDB28 and 004EDC9C	src/game/collision/collider.cpp albw::Collider::makeStill	collision_shape		casts		
 004EDC9C	100	honest	src/work8/lead/matched_1020/004EDC9C.c	graphics-code	symbol: Model::Model() (0x48-byte bcl model holder)	src/game/collision/collider.cpp albw::Collider::Collider	actor_life		casts		
 004EDD00	4	honest	src/work8/lead/matched_1020/004EDD00.cpp	unknown	no evidence				free		004EDD04
 004EDD04	72	honest	src/work8/lead/matched_1020/004EDD04.cpp	unknown	no evidence	src/game/collision/collider.cpp albw::Collider::~Collider	actor_life		layout		

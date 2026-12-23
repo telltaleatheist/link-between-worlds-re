@@ -14,8 +14,8 @@ struct Placement;
 // The base of every shape (0x58 bytes on the 3DS, vtable 0x006F0F64): where it is and the box around it.
 class Shape {
 public:
-    // By the numbers 0x00435714 makes them from; any other makes none.
-    enum Type : int16_t { Point = 1, Plane = 5, Ball = 6, Turned = 7, Box = 8, Capsule = 9 };
+    // By the numbers 0x00435714 makes them from; any other makes none. A shape from a file (file_shape.h) is made apart.
+    enum Type : int16_t { Point = 1, Plane = 5, Ball = 6, Turned = 7, Box = 8, Capsule = 9, File = 12 };
 
     virtual ~Shape() = default;
     // +0x10: the box around it made anew.
@@ -95,6 +95,10 @@ public:
     float ends[2][3] = {{0.0f, 0.0f, 0.0f}, {1.0f, 0.0f, 0.0f}};   // +0x58
     float radius = 0.0f;                                           // +0x70
 };
+
+// The box around the box from `low` to `high` turned by `matrix`, its eight corners in the order the original has them in (inlined in
+// 0x004364B0 and 0x00435C2C).
+void boxOfTurned(float boxMin[3], float boxMax[3], const float low[3], const float high[3], const float matrix[9]);
 
 // 0x00435714: a shape of the type, from the current heap; null for no type, or with no room.
 Shape* makeShape(int32_t type);

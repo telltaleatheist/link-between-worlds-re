@@ -14,7 +14,7 @@ public:
     ListNode* next = nullptr;   // +0x04
 
     void insertFront_(ListNode* node);   // 0x0010F1DC: `node` goes just before this one
-    void insertBack_(ListNode* node);    // `node` goes just after this one (inlined in 0x0049F434)
+    void insertBack_(ListNode* node);    // 0x0049F6DC: `node` goes just after this one
     void erase_();                       // 0x0010F1F8
 };
 
@@ -51,6 +51,10 @@ public:
 
     void pushBack(ListNode* node) {   // inlined everywhere
         startEnd.insertFront_(node);
+        ++count;
+    }
+    void pushFront(ListNode* node) {
+        startEnd.insertBack_(node);
         ++count;
     }
     void erase(ListNode* node) {      // inlined everywhere
@@ -92,6 +96,16 @@ public:
         }
         node->list = this;
         pushBack(node);
+    }
+    // TList::pushFront: the same, at the start of this one.
+    template <class T>
+    void pushFrontMember(TListMember<T>* node) {
+        if (ListImpl* old = node->list) {
+            node->list = nullptr;
+            old->erase(node);
+        }
+        node->list = this;
+        pushFront(node);
     }
     void clear();                     // 0x0049F5FC: unlinks every node
     // 0x0049F434: an insertion sort; `compare(a, b) > 0` puts b before a.

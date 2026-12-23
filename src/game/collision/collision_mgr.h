@@ -93,12 +93,18 @@ public:
     // 0x004A8610: the room Link is now in, and those whose links name it, put last in the list at +0xBF3C, each unless it is in it.
     static void addRooms(CollisionMgr* mgr, StageObject& stage);
 
+    // 0x004A872C: a stage is made: what every room shares goes in the list at +0xBF3C, before any room, unless it is in it; then addRooms,
+    // when Link is in a room.
+    static void startRooms(CollisionMgr* mgr, StageObject& stage);
+
     // 0x004A879C: a collider put in the list `layer` (6 or more: the first) of the cell its shape stands in. One whose box is
     // more than 2 wide or deep goes to its whole room's (addToRoom).
     static void add(CollisionMgr* mgr, Collider& collider, uint32_t layer);
     // 0x004A7F00: its shapes taken as standing still, it goes in the list `layer` of its room, or of every room when its own
     // is below 0.
     static void addToRoom(CollisionMgr* mgr, Collider& collider, uint32_t layer);
+    // 0x004A9510: the same, put first in the list, so asked before all that is in it.
+    static void addToRoomFirst(CollisionMgr* mgr, Collider& collider, uint32_t layer);
     // 0x004A8304: a collider taken out of the list it is in, if any. The manager it is given is not looked at.
     static void remove(Collider& collider);
     // 0x00581A18: the cell of a place in a room: 2 by 2 each, 26 by 26 of them about the room's middle; a place outside takes
@@ -115,10 +121,10 @@ public:
     sead::ListImpl everywhere[kLayers];        // +0xC4: the colliders of every room
     int32_t m10C = -1;                         // +0x10C
     uint8_t m110 = 0;                          // +0x110
-    uint32_t m114 = 0, m118 = 0;               // +0x114, +0x118
+    sead::ListNode node114;                    // +0x114: the place of what every room shares in the list at +0xBF3C, as a room's node504
     sead::ListImpl cells[kCells][kLayers];     // +0x11C
-    sead::ListImpl mBF3C;                      // +0xBF3C: the rooms Link has been near (StageRoom::node504)
-    int32_t mBF48 = 0x104;                     // +0xBF48
+    sead::ListImpl mBF3C;                      // +0xBF3C: whose lists are asked: every room's own (node114), then those Link has been near (StageRoom::node504)
+    int32_t mBF48 = 0x104;                     // +0xBF48: how far such a node lies past the lists of its room
     uint8_t stop = 0;                          // +0xBF4C: set by a target that is asked: no more are
     uint8_t mBF4D = 0;                         // +0xBF4D
     std::optional<CollisionFileFactory> loader;   // +0xBF50

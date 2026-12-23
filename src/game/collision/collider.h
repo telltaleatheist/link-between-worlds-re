@@ -4,20 +4,12 @@
 
 #include <cstdint>
 
-#include "game/collision/shape.h"
+#include "game/collision/file_shape.h"
 #include "game/sead/disposer.h"
 #include "game/sead/list.h"
+#include "game/sead/safe_string.h"
 
 namespace albw {
-
-// What a collider may have in place of a plain shape (its +0x10): one that knows whose it is. None is ported.
-class OwnedShape : public Shape {
-public:
-    uint32_t number = 0;   // +0x68: its actor's
-
-protected:
-    explicit OwnedShape(int16_t type_) : Shape(type_) {}
-};
 
 // 0x48 bytes on the 3DS, vtable 0x006ED880. A disposer: the heap it is in takes it out of its list as it goes.
 class Collider final : public sead::IDisposer {
@@ -32,11 +24,18 @@ public:
     void setActor(uint32_t number);   // 0x004EDAD0: whose it is, and that actor's room when there is one
     void update();                    // 0x004ED9C8: its shapes'
 
-    // The shape it goes by: +0x10 when there, else +0x18.
-    Shape* first() const { return ownedShape ? ownedShape : shape; }
+    // The collision file at `path` (CollisionFile::load) as its shape, from the current heap: 0x004EDC5C, one that stands still,
+    // 0x004EDB28, one that can be moved, turned and stretched. One there was is let go of, not ended. FIX (A): with no room they stop.
+    void makeStill(const sead::SafeString& path);
+    void makeMoved(const sead::SafeString& path);
+    void setPlace(const float place[3]);   // 0x004EDAB0: of the shape from a file
+    void setPart(uint16_t part);           // 0x004EDB1C: its FileShape::part
 
-    OwnedShape* ownedShape = nullptr;    // +0x10
-    void* m14 = nullptr;                 // +0x14
+    // The shape it goes by: +0x10 when there, else +0x18.
+    Shape* first() const { return fileShape ? static_cast<Shape*>(fileShape) : shape; }
+
+    FileShape* fileShape = nullptr;      // +0x10
+    ShapeTransform* transform = nullptr; // +0x14: its transform; null for one that stands still
     Shape* shape = nullptr;              // +0x18
     uint32_t layer = 1;                  // +0x1C
     uint32_t actor = 0;                  // +0x20: its actor's number

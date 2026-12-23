@@ -13,7 +13,10 @@
 #include "course_ops.h"
 #include "game/app/resource_root.h"
 #include "game/collision/collision_mgr.h"
+#include "game/collision/file_shape.h"
 #include "game/collision/wall_shapes.h"
+#include "game/common/stage_object.h"
+#include "game/common/world_objects.h"
 #include "game/sead/resource_mgr.h"
 #include "sound_image.h"
 
@@ -28,11 +31,12 @@ using albw::WallTriangle;
 using sound_image::kNodes;
 using Writer = BlockImage::Writer;
 
-constexpr uint32_t kFileEnd = 0x2E300000, kTriangle = 0x2E000100;   // collision_read.py's memory
+constexpr uint32_t kFileEnd = 0x2E300000, kTriangle = 0x2E000100, kGiven = 0x2E000040;   // collision_read.py's memory
 constexpr uint32_t kShapes = 0x00734884, kPlane = 0x007348EC, kBox = 0x007349BC;
 
 CollisionFile* gFile;
 std::set<const CollisionFile*> gLoaded;
+std::vector<albw::Collider*> gColliders;
 std::unique_ptr<uint8_t[]> gBytes;   // just as long as the file, so that a read past it shows under a sanitizer
 
 uint32_t a3(const void* p) { return p ? sead::Heap::address3dsOf(p) : 0; }
@@ -206,6 +210,146 @@ void fileImage(BlockImage& img, const CollisionFile& f, uint32_t bytes3ds) {
     }
 }
 
+void vectors(const Writer& w, const albw::Shape& s) {
+    floats(w, 0x04, s.position);
+    floats(w, 0x10, s.from);
+    floats(w, 0x1C, s.last);
+    w.u16(0x28, s.flags);
+    w.u32(0x2C, s.m2C);
+    w.u8(0x30, s.updated);
+    floats(w, 0x34, s.boxMin);
+    floats(w, 0x40, s.boxMax);
+    w.u32(0x4C, s.m4C);
+    w.u32(0x50, s.m50);
+    w.u16(0x54, uint16_t(s.type));
+}
+
+// A shape from a file. `whole`: with what its maker leaves as the heap was.
+void fileShape(BlockImage& img, const albw::FileShape& s, bool whole) {
+    const Writer w = whole ? img.at(a3(&s)) : img.block(&s);
+    const auto* const moved = dynamic_cast<const albw::MovedFileShape*>(&s);
+    if (whole)
+        clear(w, moved ? moved->k3dsSize : s.k3dsSize);
+    w.u32(0, moved ? 0x006F0F40 : 0x006F0E50);
+    vectors(w, s);
+    w.u32(0x58, a3(s.file));
+    // where its bytes are is not the 3DS's: they are read through it instead (leads)
+    w.u32(0x5C, s.bytes ? 1 : 0);
+    w.u32(0x60, s.m60);
+    w.u16(0x64, s.kind);
+    w.u32(0x68, s.number);
+    w.u16(0x6C, s.part);
+    w.u32(0x70, s.face ? 1 : 0);
+    w.u32(0x74, s.m74);
+    sound_image::listImpl(img, w, 0x78, s.touched);
+    w.u32(0x84, 0);
+    w.bytes(0x88, s.nearFaces, sizeof s.nearFaces);
+    w.u32(0x48C, w.address() + 0x86);
+    if (whole) {
+        w.u32(0x488, s.nearEnd ? 1 : 0);
+        floats(w, 0x490, s.nearPlace);
+        w.f32(0x49C, s.nearRadius);
+        w.u8(0x4A0, s.nearSeveral);
+    }
+    if (!moved)
+        return;
+    const albw::ShapeTransform& t = moved->transform;
+    const Writer v = w.sub(0x4A4);
+    v.u32(0, t.shape == &s ? w.address() : 1);
+    floats(v, 0x04, t.stretch);
+    v.f32(0x10, t.perStretch);
+    if (whole)
+        v.f32(0x14, t.leastStretch);
+    floats(v, 0x18, t.turn);
+    floats(v, 0x3C, t.matrix);
+    floats(v, 0x60, t.inverse);
+    floats(v, 0x84, t.normals);
+    v.u8(0xA8, t.flags);
+}
+
+void collider(BlockImage& img, const albw::Collider& c) {   // as it is made: in no list
+    const Writer w = img.block(&c);
+    sound_image::disposer(w, 0x006ED880, c);
+    w.u32(0x10, a3(c.fileShape));
+    const auto* const moved = dynamic_cast<const albw::MovedFileShape*>(c.fileShape);
+    w.u32(0x14, !c.transform ? 0 : moved && c.transform == &moved->transform ? a3(moved) + 0x4A4 : 1);
+    w.u32(0x18, a3(c.shape));
+    w.u32(0x1C, c.layer);
+    w.u32(0x20, c.actor);
+    w.u16(0x24, c.m24);
+    w.u32(0x28, c.m28);
+    w.u16(0x2C, uint16_t(c.room));
+    w.u32(0x30, c.node.prev ? 1 : 0);
+    w.u32(0x34, c.node.next ? 1 : 0);
+    w.u32(0x38, c.node.data == &c ? w.address() : 1);
+    w.u32(0x3C, c.node.list ? 1 : 0);
+    w.u32(0x40, c.m40);
+    w.u8(0x44, c.on);
+}
+
+void shapesWhole(BlockImage& img, const albw::Collider& c) {
+    if (c.fileShape)
+        fileShape(img, *c.fileShape, true);
+    if (const auto* const ball = dynamic_cast<const albw::BallShape*>(c.shape)) {
+        const Writer w = img.at(a3(ball));
+        clear(w, ball->k3dsSize);
+        w.u32(0, 0x006F0EAC);
+        vectors(w, *ball);
+        w.f32(0x58, ball->half);
+    }
+}
+
+std::string leads(const albw::Collider& c) {
+    const albw::FileShape& s = *c.fileShape;
+    if (!s.file || !s.bytes)
+        return hex(a3(s.file)) + "," + hex(s.bytes ? 1 : 0);
+    uint32_t crc = 0xFFFFFFFF;
+    for (uint32_t i = 0x10; i < s.file->dataSize; ++i) {
+        crc ^= s.bytes[i];
+        for (int k = 0; k < 8; ++k)
+            crc = crc >> 1 ^ (crc & 1 ? 0xEDB88320 : 0);
+    }
+    return hex(a3(s.file)) + "," + hex(s.bytes == s.file->file) + "," + hex(~crc);
+}
+
+std::string lists() {
+    const CollisionMgr& m = *CollisionMgr::sInstance;
+    const auto* const map = albw::Object0070C8E0::sInstance;
+    const albw::StageObject* const stage = map ? map->stage : nullptr;
+    const auto nameOf = [&](const sead::ListNode* n) -> std::string {
+        for (size_t i = 0; i < gColliders.size(); ++i)
+            if (n == &gColliders[i]->node)
+                return hex(uint32_t(i));
+        if (n == &m.node114)
+            return "*";
+        for (uint32_t i = 0; stage && i < 64; ++i)
+            if (n == &stage->rooms[i].node504)
+                return "r" + hex(i);
+        return "?";
+    };
+    std::string out;
+    const auto list = [&](const std::string& name, const sead::ListImpl& l) {
+        std::string ways[2];
+        for (int back = 0; back < 2; ++back) {
+            int k = 0;
+            for (const sead::ListNode* n = back ? l.back() : l.front(); n != l.end() && k < 0x60; n = back ? n->prev : n->next, ++k)
+                ways[back] += (k ? "." : "") + nameOf(n);
+        }
+        if (l.count || !ways[0].empty() || !ways[1].empty())
+            out += (out.empty() ? "" : " ") + name + ":" + hex(uint32_t(l.count)) + "[" + ways[0] + "|" + ways[1] + "]";
+    };
+    for (uint32_t i = 0; i < 6; ++i)
+        list("e" + hex(i), m.everywhere[i]);
+    for (uint32_t c = 0; c < CollisionMgr::kCells; ++c)
+        for (uint32_t i = 0; i < 6; ++i)
+            list("c" + hex(c) + "." + hex(i), m.cells[c][i]);
+    for (uint32_t r = 0; stage && r < 64; ++r)
+        for (uint32_t i = 0; i < 6; ++i)
+            list("r" + hex(r) + "." + hex(i), stage->rooms[r].m4B4[i]);
+    list("n", m.mBF3C);
+    return out.empty() ? "-" : out;
+}
+
 std::string smallest() {
     uint32_t v[2];
     std::memcpy(v, &CollisionFile::sSmallest, 8);
@@ -317,8 +461,86 @@ bool collisionOp(const std::string& text, std::string& answer, std::string& bloc
             sead::ResourceMgr::sInstance = nullptr;
         else if (w[0] == "root")
             albw::ResourceRoot::sInstance = nullptr;
+        else if (w[0] == "mgr")
+            CollisionMgr::sInstance = nullptr;
+        else if (w[0] == "map")
+            albw::Object0070C8E0::sInstance = nullptr;
+        else if (w[0] == "stage")
+            albw::Object0070C8E0::sInstance->stage = nullptr;
         else
             std::abort();
+    } else if (verb == "still" || verb == "moved" || verb == "bare") {
+        sead::ScopedCurrentHeapSetter current(heap);
+        auto* const c = albw::game_new<albw::Collider>();
+        gColliders.push_back(c);
+        if (verb == "still")
+            c->makeStill(sead::SafeString(w.at(0).c_str()));
+        else if (verb == "moved")
+            c->makeMoved(sead::SafeString(w.at(0).c_str()));
+        collider(img, *c);
+        answer = hex(a3(c)) + "," + hex(a3(c->fileShape));
+        if (c->fileShape) {
+            fileShape(img, *c->fileShape, false);
+            answer += ";" + leads(*c);
+        }
+        heaps = {heap};
+    } else if (verb == "ball") {
+        sead::ScopedCurrentHeapSetter current(heap);
+        albw::Collider& c = *gColliders.at(x(0));
+        c.shape = albw::makeShape(albw::Shape::Ball);
+        for (size_t i = 0; i < 3; ++i)
+            c.shape->position[i] = real(w.at(1 + i));
+        shapesWhole(img, c);
+        answer = hex(a3(c.shape));
+        heaps = {heap};
+    } else if (verb == "link") {
+        albw::Object0070C8E0::sInstance->stage->room = int16_t(uint16_t(x(0)));
+    } else if (verb == "rooms" || verb == "near") {
+        (verb == "rooms" ? CollisionMgr::startRooms : CollisionMgr::addRooms)(CollisionMgr::sInstance, *albw::Object0070C8E0::sInstance->stage);
+        answer = lists();
+    } else if (verb == "room") {
+        gColliders.at(x(0))->room = int16_t(uint16_t(x(1)));
+    } else if (verb == "first" || verb == "last" || verb == "cell" || verb == "out") {
+        albw::Collider& c = *gColliders.at(x(0));
+        if (verb == "out")
+            CollisionMgr::remove(c);
+        else
+            (verb == "first" ? CollisionMgr::addToRoomFirst : verb == "last" ? CollisionMgr::addToRoom : CollisionMgr::add)(CollisionMgr::sInstance, c, x(1));
+        shapesWhole(img, c);
+        answer = hex(c.layer) + ";" + lists();
+    } else if (gColliders.size() > (w.empty() ? 0 : x(0)) && !w.empty()) {   // what is done to one of them
+        albw::Collider& c = *gColliders[x(0)];
+        float v[9] = {};
+        const bool numbers = verb == "place" || verb == "at" || verb == "stretch" || verb == "turn" || verb == "turnbox";
+        for (size_t i = 1; numbers && i < w.size(); ++i)
+            v[i - 1] = real(w[i]);
+        if (verb == "file")
+            c.fileShape->setFile(w.at(1) == "r" ? gFile : nullptr);
+        else if (verb == "part")
+            c.setPart(uint16_t(x(1)));
+        else if (verb == "flags")
+            c.transform->flags = uint8_t(x(1));
+        else if (verb == "box")
+            c.fileShape->updateBox();
+        else if (verb == "update")
+            c.update();
+        else if (verb == "place")
+            c.setPlace(v);
+        else if (verb == "at")
+            c.transform->setPlace(v);
+        else if (verb == "stretch")
+            c.transform->setStretch(v);
+        else if (verb == "turn")
+            c.transform->setTurn(v);
+        else if (verb == "turnbox")
+            c.transform->turnBox(v, v + 3);
+        else
+            std::abort();
+        shapesWhole(img, c);
+        if (verb == "turnbox")
+            for (uint32_t i = 0; i < 6; ++i)
+                img.at(kGiven).f32(4 * i, v[i]);
+        answer = leads(c);
     } else {
         std::abort();
     }

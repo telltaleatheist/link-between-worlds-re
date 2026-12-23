@@ -35,6 +35,22 @@ CollisionMgr& there(CollisionMgr* mgr, uint32_t at) {
     return *mgr;
 }
 
+void standStill(Collider& collider, uint32_t layer) {
+    collider.layer = layer;
+    for (Shape* const shape : {static_cast<Shape*>(collider.fileShape), collider.shape})
+        if (shape) {
+            std::memcpy(shape->last, shape->position, 12);
+            std::memcpy(shape->from, shape->position, 12);
+        }
+}
+
+// The list `layer` (6 or more: the first) of the collider's room, or of every room when its own is below 0.
+sead::ListImpl& listOf(CollisionMgr* mgr, const Collider& collider, uint32_t layer, uint32_t atMap, uint32_t atList) {
+    const uint32_t i = layer < CollisionMgr::kLayers ? layer : 0;
+    return collider.room < 0 ? there(mgr, atList).everywhere[i]
+                             : stageRoom(Object0070C8E0::sInstance, collider.room, atMap, atList, atList).m4B4[i];
+}
+
 }  // namespace
 
 // 0x004EE484
@@ -112,6 +128,17 @@ void CollisionMgr::addRooms(CollisionMgr* mgr, StageObject& stage) {
         add(lead.at(i)->number, 0x004A86C4);
 }
 
+// 0x004A872C. FIX (A): docs/fixes.md.
+void CollisionMgr::startRooms(CollisionMgr* mgr, StageObject& stage) {
+    const int16_t room = stage.room;
+    if (!mgr)
+        originalFaults(0x004A8748, "no object at 0x00709D28: where a room's place in its list is read through null");
+    if (!mgr->node114.next && !mgr->node114.prev)
+        mgr->mBF3C.pushBack(&mgr->node114);
+    if (room >= 0)
+        addRooms(mgr, stage);
+}
+
 // 0x004A879C
 void CollisionMgr::add(CollisionMgr* mgr, Collider& collider, uint32_t layer) {
     collider.layer = layer;
@@ -123,8 +150,8 @@ void CollisionMgr::add(CollisionMgr* mgr, Collider& collider, uint32_t layer) {
         return;
     }
     if (collider.room < 0) {
-        const bool owned = collider.ownedShape != nullptr;
-        stageRoom(Object0070C8E0::sInstance, -1, owned ? 0x004A8810 : 0x004A889C, owned ? 0x004A8814 : 0x004A88A0, 0x00581A40);
+        const bool fromFile = collider.fileShape != nullptr;
+        stageRoom(Object0070C8E0::sInstance, -1, fromFile ? 0x004A8810 : 0x004A889C, fromFile ? 0x004A8814 : 0x004A88A0, 0x00581A40);
     }
     const uint32_t cell = cellOf(shape->position, collider.room);
     there(mgr, 0x0010F1DC).cells[cell][layer < kLayers ? layer : 0].pushBackMember(&collider.node);
@@ -132,17 +159,14 @@ void CollisionMgr::add(CollisionMgr* mgr, Collider& collider, uint32_t layer) {
 
 // 0x004A7F00
 void CollisionMgr::addToRoom(CollisionMgr* mgr, Collider& collider, uint32_t layer) {
-    collider.layer = layer;
-    for (Shape* const shape : {static_cast<Shape*>(collider.ownedShape), collider.shape})
-        if (shape) {
-            std::memcpy(shape->last, shape->position, 12);
-            std::memcpy(shape->from, shape->position, 12);
-        }
-    const uint32_t i = layer < kLayers ? layer : 0;
-    sead::ListImpl& list = collider.room < 0
-                               ? there(mgr, 0x0010F1DC).everywhere[i]
-                               : stageRoom(Object0070C8E0::sInstance, collider.room, 0x004A7FC8, 0x0010F1DC, 0x0010F1DC).m4B4[i];
-    list.pushBackMember(&collider.node);
+    standStill(collider, layer);
+    listOf(mgr, collider, layer, 0x004A7FC8, 0x0010F1DC).pushBackMember(&collider.node);
+}
+
+// 0x004A9510
+void CollisionMgr::addToRoomFirst(CollisionMgr* mgr, Collider& collider, uint32_t layer) {
+    standStill(collider, layer);
+    listOf(mgr, collider, layer, 0x004A95D8, 0x0049F6DC).pushFrontMember(&collider.node);
 }
 
 bool CollisionMgr::ask(const sead::ListImpl& list, float push[6], const CollisionQuery& query) {

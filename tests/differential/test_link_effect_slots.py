@@ -55,7 +55,7 @@ SRC = BUILT + ['src/game/sead/delegate_event.h', 'src/game/common/float_leaves.h
                'src/game/sdk/gr_shader.h', 'src/game/sdk/os_sync.h', 'src/game/sead/critical_section.h',
                'src/game/sead/delegate.h', 'src/game/sead/list.h', 'src/game/sead/ptr_array.h',
                'src/game/sead/resource_mgr.h', 'src/game/sead/singleton.h', 'src/game/sead/thread.h',
-               'src/game/actor/actor_profile.h', 'src/game/collision/collider.h', 'src/game/collision/collision_mgr.h', 'src/game/collision/shape.h',
+               'src/game/actor/actor_profile.h', 'src/game/collision/collider.h', 'src/game/collision/collision_mgr.h', 'src/game/collision/shape.h', 'src/game/collision/file_shape.h',
                'src/game/common/actors.h', 'src/game/common/object_0070bb18.h', 'src/game/common/stage_file.h', 'src/game/common/world_objects.h',
                'src/game/effect/effect_links.h', 'src/game/effect/sound_links.h', 'src/game/engine/fast_math.h', 'src/game/graphics/bch_model.h',
                'src/game/graphics/draw_item.h', 'src/game/graphics/light_buffers.h', 'src/game/graphics/light_ctrl.h',

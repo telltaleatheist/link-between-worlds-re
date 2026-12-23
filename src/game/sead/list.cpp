@@ -12,6 +12,7 @@ void ListNode::insertFront_(ListNode* node) {
         before->next = node;
 }
 
+// 0x0049F6DC sead::ListNode::insertBack_
 void ListNode::insertBack_(ListNode* node) {
     ListNode* after = next;
     next = node;

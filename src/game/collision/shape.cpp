@@ -53,13 +53,8 @@ void TurnedShape::updateBox() {
     box_from_center_size(boxMin, position, size[0], size[1], size[0]);
 }
 
-// 0x004364B0. The eight corners in the original's order: which NaN or which zero stays depends on it.
-void BoxShape::updateBox() {
-    float high[3], low[3];
-    vec3_scale(high, size, 0.5f);
-    for (int i = 0; i < 3; ++i)
-        low[i] = -size[i];
-    vec3_scale(low, low, 0.5f);
+// The corners' order counts: which NaN or which zero stays depends on it.
+void boxOfTurned(float boxMin[3], float boxMax[3], const float low[3], const float high[3], const float matrix[9]) {
     static constexpr bool kHigh[8][3] = {{false, false, false}, {true, false, false}, {true, false, true},
                                          {false, false, true},  {false, true, false}, {true, true, false},
                                          {true, true, true},    {false, true, true}};
@@ -79,6 +74,16 @@ void BoxShape::updateBox() {
                 boxMax[i] = corner[i];
         }
     }
+}
+
+// 0x004364B0
+void BoxShape::updateBox() {
+    float high[3], low[3];
+    vec3_scale(high, size, 0.5f);
+    for (int i = 0; i < 3; ++i)
+        low[i] = -size[i];
+    vec3_scale(low, low, 0.5f);
+    boxOfTurned(boxMin, boxMax, low, high, matrix);
     vec3_add(boxMin, boxMin, position);
     vec3_add(boxMax, boxMax, position);
 }
