@@ -872,6 +872,7 @@ bool WaitAction::interact() {
                 ahead[1] = 0.0f;
                 vec3_add(to, from, ahead);
                 LineQuery q;
+                q.mask = 0x38;
                 q.to = to;
                 q.from = from;
                 if (host.call4A8030(host.object709D28(), &q, 3) != 0) {

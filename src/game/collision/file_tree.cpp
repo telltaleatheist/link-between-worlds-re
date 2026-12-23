@@ -16,6 +16,12 @@ namespace albw {
 FileQuestion FileQuestion::sNow;
 uint8_t gFissures = 0;
 
+bool isThere(uint16_t kind) {
+    if ((FileQuestion::sNow.mask & 1u << (kind & 0x1F)) == 0)
+        return false;
+    return (kind & 0xB000) != (gFissures ? 0x9000 : 0x8000);
+}
+
 namespace {
 
 constexpr uint32_t kList = 0x80000000;    // a cube's word: a list of faces, else its eight cubes
@@ -68,13 +74,6 @@ FileBytes bytesOf(const FileShape& shape) {
 
 Way wayNow(const FileShape& shape) {
     return !FileQuestion::sNow.gathering ? Visit : shape.nearSeveral ? Several : One;
-}
-
-// Whether a face of this kind is there for the question, and with the fissures as they are.
-bool isThere(uint16_t kind) {
-    if ((FileQuestion::sNow.mask & 1u << (kind & 0x1F)) == 0)
-        return false;
-    return (kind & 0xB000) != (gFissures ? 0x9000 : 0x8000);
 }
 
 // How far behind the face the question's place is, or -FLT_MAX when its ball doesn't reach the face. One that does not compare does.

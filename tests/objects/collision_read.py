@@ -42,6 +42,17 @@ Which faces of a file are near a place, asked of the shape of the collider i:
   forget i        no face touched, looked at or gathered
   gathered i n v [0]  n faces gathered before, from v up; with 0, the list of them never begun
 
+A line, asked of the shape of the collider i:
+
+  line i how n..  its slot +0x18 (0x00431F44, 0x00434558), once for each group: the mask, the listener's replies, and the line's start and end.
+                  how: 1 its end is moved back, 2 there is a listener, 4 the faces gathered are asked, 8 no more are wanted before it begins, 0x10
+                  the box of the pushes stays as the last line left it, 0x20 and the bits from 8 on: at the listener's so manieth face it
+                  writes 1 to the flags of the shape's transform, else to who wants no more. Its replies are the bits, the lowest first
+  kept i f*4 v n..  the faces gathered: their ball, for several or not, and the faces, with nothing said of their end
+  whose i k n     its kind and number;  normals i f*9: its transform's +0x84
+  face i n        0x00433ABC on the face n
+  between f*6     0x0068B2DC;  through o f*12..  0x0049EE84 for each line and box; o: 1 where it goes in is wanted, 2 where it goes out
+
 Each group answers with the faces told, those gathered, a sum over the room for them, the touched from both ends, the last face and the
 list looked at by where in the file they are, the mask, and whether there are enough. The visitor is code of the test's own.
 
@@ -88,6 +99,13 @@ def some(v):
     """Many numbers as how many there are and a sum over them."""
     out = '.'.join('%x' % i for i in v)
     return out if len(v) <= 40 else '%x#%x' % (len(v), zlib.crc32(out.encode()))
+
+
+LINE_FACE, BOX_BETWEEN, LINE_MEETS_BOX = 0x00433ABC, 0x0068B2DC, 0x0049EE84
+LISTENER, LISTENER_TABLE, LISTENER_CODE, ANSWER = AT + 0x2C0, AT + 0x2E0, AT + 0x2F0, 0x3C
+# r0: {its table, the next place in the list, how many are left, where to write 1 then, its replies}; r1: the answer, of 0x3C bytes
+LISTEN = struct.pack('<19I', 0xE5902004, 0xE3A0303C, 0xE2533004, 0xE791C003, 0xE782C003, 0x1AFFFFFB, 0xE282203C, 0xE5802004,
+                     0xE5902008, 0xE2522001, 0xE5802008, 0x0590300C, 0x03A02001, 0x05C32000, 0xE5901010, 0xE1A020E1, 0xE5802010, 0xE2010001, 0xE12FFF1E)
 
 
 class CollisionOps:
@@ -152,15 +170,15 @@ class CollisionOps:
         return '%x,%x,%x' % (file, at == o.u32(file + 0xB4), zlib.crc32(bytes(o.o.read(at + 0x10, o.u32(file + 0x18) - 0x10))))
 
     def _as_ours(self, i, line):
-        """`line`(), with 1 for where the file's bytes are: _leads reads them instead."""
+        """`line`(), with 1 for where the file's bytes are, the last face and list looked at and the end of those gathered: _leads and what asks read them."""
         o = self.orig
-        at = self._shape(i) + 0x5C if self._shape(i) else 0
-        was = o.u32(at) if at else 0
-        if was:
+        shape = self._shape(i)
+        was = [(shape + n, o.u32(shape + n)) for n in (0x5C, 0x70, 0x74, 0x488) if o.u32(shape + n)] if shape else []
+        for at, _ in was:
             o.put(at, 1)
         o.bl = line()
-        if was:
-            o.put(at, was)
+        for at, v in was:
+            o.put(at, v)
 
     def _shape_whole(self, i):
         o = self.orig
@@ -254,6 +272,43 @@ class CollisionOps:
         write(shape + 0x4A0, b'\0')
         return out
 
+    def _line(self, i, how, w):
+        o = self.orig
+        u, write, read, put = o.u32, o.o.write, o.o.read, o.put
+        shape, m = self._shape(i), u(MGR)
+        words = lambda at, n: '.'.join('%x' % v for v in struct.unpack('<%dI' % n, read(at, 4 * n)))
+        push, query, ends = AT + 0x340, AT + 0x360, AT + 0x3A0
+        write(push, bytes(0x18))
+        out = ''
+        for g in range(0, len(w), 8):
+            v = [int(n, 16) for n in w[g:g + 8]]
+            if not how & 0x10:
+                write(push, bytes(0x18))
+            if m:
+                write(m + 0xBF4C, bytes([how >> 3 & 1]))
+            flag = u(self.colliders[i] + 0x14) + 0xA8 if how & 0x20 else m + 0xBF4C
+            write(LISTENER, struct.pack('<5I', LISTENER_TABLE, TOLD, how >> 8, flag, v[1]))
+            write(ends, struct.pack('<6I', *v[2:]))
+            write(query, bytes(0x2C))
+            write(query + 4, struct.pack('<I', LISTENER if how & 2 else 0))
+            write(query + 0x14, struct.pack('<I', v[0]))
+            write(query + 0x1C, struct.pack('<2I', ends + 12, ends))
+            write(query + 0x28, bytes([how >> 2 & 1]))
+            put(shape + 0x70, 0)
+            met = o.call(u(u(shape) + 0x18), [shape, push if how & 1 else 0, query], budget=BUDGET)
+            told = ''
+            for at in range(TOLD, u(LISTENER + 4), ANSWER):
+                kind, = struct.unpack('<H', read(at + 0x20, 2))
+                told += '<%s,%s,%s,%x,%x,%x,%x,%x,%x>' % (words(at + 4, 3), words(at + 0x10, 3), words(at + 0x1C, 1), kind, u(at + 0x24), u(at + 0x28), u(at + 0x30), u(at + 0x34),
+                                                         read(at + 0x38, 1)[0])
+            q, face = QUESTION, u(shape + 0x70)
+            flags = read(q + 0x6C, 4)
+            out += ' %x;%s;%s;%s,%s,%s,%s,%s,%x,%x%x%x;%s' % (met, words(push, 6), told, words(q + 0x18, 3), words(q + 0x24, 3), words(q + 0x48, 3), words(q + 0x38, 1),
+                                                              words(q + 0x60, 1), u(q + 0x68), flags[0], flags[1], flags[3], '%x' % (face - u(shape + 0x5C)) if face else '-')
+        if m:
+            write(m + 0xBF4C, b'\0')
+        return out
+
     def _world_op(self, verb, w):
         o = self.orig
         u, write, put = o.u32, o.o.write, o.put
@@ -268,7 +323,35 @@ class CollisionOps:
                 self._forget(self._shape(i), 0)
                 self._shape_whole(i)
             return line, [], False
+        words = lambda at, n: '.'.join('%x' % v for v in struct.unpack('<%dI' % n, o.o.read(at, 4 * n)))
+        if verb == 'between':
+            o.call(BOX_BETWEEN, [AT + 0x40], [x(i) for i in range(6)])
+            return words(AT + 0x40, 6), [], False
+        if verb == 'through':
+            line = '-'
+            for g in range(1, len(w), 12):
+                write(AT + 0x40, struct.pack('<12I', *(x(g + k) for k in range(12))) + struct.pack('<2f', -5, -5))
+                met = o.call(LINE_MEETS_BOX, [AT + 0x40, AT + 0x58, AT + 0x70 if x(0) & 1 else 0, AT + 0x74 if x(0) & 2 else 0])
+                line += ' %x,%s' % (met, words(AT + 0x70, 2))
+            return line, [], False
         c = self.colliders[x(0)] if w and verb not in ('still', 'moved', 'link') else 0
+        if verb == 'line':
+            line = self._line(x(0), x(1), w[2:])
+            self._shape_whole(x(0))
+            return line, [], False
+        if verb == 'kept':
+            shape = u(c + 0x10)
+            self._forget(shape, 0xEE)
+            write(shape + 0x490, struct.pack('<4IB', *(x(k) for k in range(1, 6))))
+            write(shape + 0x88, struct.pack('<%dH' % len(w[6:]), *(x(k) for k in range(6, len(w)))))
+            put(shape + 0x488, shape + 0x88 + 2 * len(w[6:]))
+            return '-', [], False
+        if verb == 'face':
+            shape = u(c + 0x10)
+            data = u(shape + 0x5C)
+            o.call(LINE_FACE, [AT + 0x40, data, u(data + 8) + 16 * x(1)])
+            put(shape + 0x70, u(data + 8) + 16 * x(1))
+            return '%x,%s,%s' % (u(AT + 0x48), words(AT + 0x4C, 3), words(AT + 0x58, 1)), [], False
         if verb == 'forget':
             self._forget(u(c + 0x10), 0)
             self._shape_whole(x(0))
@@ -323,6 +406,11 @@ class CollisionOps:
             o.call(SET_FILE, [u(c + 0x10), self.file if w[1] == 'r' else 0])
         elif verb == 'part':
             o.call(PART, [c, x(1)])
+        elif verb == 'whose':
+            write(u(c + 0x10) + 0x64, struct.pack('<H', x(1)))
+            put(u(c + 0x10) + 0x68, x(2))
+        elif verb == 'normals':
+            write(u(c + 0x14) + 0x84, struct.pack('<9I', *(x(k) for k in range(1, 10))))
         elif verb == 'flags':
             write(u(c + 0x14) + 0xA8, bytes([x(1)]))
         elif verb == 'box':
@@ -353,6 +441,8 @@ class CollisionOps:
             o.map(TOLD, TOLD_ROOM)
             write(VISITOR_TABLE, struct.pack('<I', VISITOR_CODE))
             write(VISITOR_CODE, VISIT)
+            write(LISTENER_TABLE, struct.pack('<I', LISTENER_CODE))
+            write(LISTENER_CODE, LISTEN)
             self.loaded, self.colliders = set(), []
             for at in INITIALIZERS:
                 o.call(at, [])

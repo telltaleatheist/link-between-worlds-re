@@ -7,6 +7,8 @@
 namespace albw {
 
 class FileShape;
+struct LineQuery;
+struct ShapeTransform;
 
 // What is done with each face of the cubes gone through, when they aren't gathered: the shape's `face` is the one (slot +0x00 of what a
 // question brings).
@@ -20,9 +22,19 @@ protected:
 
 // The question that is asked now, in the file's space (0x007307DC).
 struct FileQuestion {
-    float place[3] = {};      // +0x08
+    const LineQuery* line = nullptr;   // +0x00: a line's (line.h), while it is asked
+    float place[3] = {};      // +0x08: a ball's
     float radius = 0.0f;      // +0x14
+    float from[3] = {};       // +0x18: a line's start
+    float to[3] = {};         // +0x24: its end
+    float* push = nullptr;    // +0x30: as LineQuery::place, but a box of all the pushes, while it is asked; null when nobody wants it
+    const ShapeTransform* transform = nullptr;   // +0x34: how the shape is turned and stretched out of the file's space; null: it isn't
+    float depth = 0.0f;       // +0x38: the smallest depth of any file, brought into the file's space
+    float way[3] = {};        // +0x48: from the start to the end
+    float m60 = 0.0f;         // +0x60: the largest number there is, as each question begins; nothing that was read of a line's asks it
     uint32_t mask = 0;        // +0x68: a face whose kind's bit isn't in it isn't there
+    uint8_t met = 0;          // +0x6C: a face was met, whatever its listener said of it
+    uint8_t answered = 0;     // +0x6D: one was, and its listener took it
     uint8_t gathering = 0;    // +0x6E: the faces near the ball are put in the shape's `nearFaces`, and no visitor is told
     uint8_t enough = 0;       // +0x6F: a visitor wants no more
 
@@ -31,6 +43,9 @@ struct FileQuestion {
 
 // 0x00709C38: whether the walls with their fissures are there, or those without.
 extern uint8_t gFissures;
+
+// Whether a face of this kind is there for the question's mask, and with the fissures as they are (inlined in all that ask).
+bool isThere(uint16_t kind);
 
 // 0x0042E990: the faces of the one cube `place` is in, whatever is in the shape's `touched`; none outside the cubes. Up to a whole unit
 // before their first corner still counts as in them.

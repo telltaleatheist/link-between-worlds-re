@@ -16,6 +16,7 @@
 #include <cstdint>
 #include <variant>
 
+#include "game/collision/line.h"
 #include "game/common/object_00709df8.h"
 #include "game/common/object_0070bb18.h"
 #include "game/graphics/render_mgr.h"
@@ -88,21 +89,6 @@ struct SoundObject711F50 {
     uint8_t m7D = 0;       // +0x7D: UraOmoteIn sets it when the dark world's room music plays
 };
 
-// What 0x00348558's line check gives 0x004A8030 (a 0x3C-byte block on its stack, its first 0x2A bytes copied from
-// another block with 0x00110D44): docs/link.md, "The action button".
-struct LineQuery {
-    uint32_t m00 = 0, m04 = 0, m08 = 0, m0C = 0;   // +0x00 to +0x0C
-    uint16_t m10 = 0xFFFF;                          // +0x10 (+0x12, the word's other half, is not set)
-    uint32_t m14 = 0x38;                            // +0x14 (0xFF in the copied block, then 0x38)
-    uint32_t m18 = 0;                               // +0x18
-    const float* to = nullptr;                      // +0x1C: where the line ends
-    const float* from = nullptr;                    // +0x20: where it starts
-    float m24 = 0.0f;                               // +0x24
-    uint8_t m28 = 0, m29 = 1;                       // +0x28, +0x29
-    float m2C = 0.0f;                               // +0x2C
-    float m30[3] = {};                              // +0x30: sead's Vector3f::zero (0x007A9260)
-};
-
 // What 0x00361A20 and 0x00362104 give 0x004A8F40 (0x24 bytes on their stacks).
 struct HitQuery {
     uint32_t m00 = 0;                               // +0x00
@@ -127,6 +113,7 @@ struct SoundArgs688F58 {
     uint8_t bytes[0x50] = {};
 };
 
+using albw::LineQuery;
 using albw::Object70BB18;
 using albw::Object70BB18Entry;
 

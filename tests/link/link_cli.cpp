@@ -912,9 +912,9 @@ public:
     void sortHits(HitReceiver* r) override { w.tag("sortHits", S{w.name(&r->m394), "437950"}); }
     static std::string vec(const float* v) { return bits(v[0]) + "," + bits(v[1]) + "," + bits(v[2]); }
     int32_t call4A8030(void* world, const LineQuery* q, int32_t three) override {
-        return word("call4A8030", S{w.name(world), World::hex(q->m00), World::hex(q->m04), World::hex(q->m08),
-                                    World::hex(q->m0C), World::hex(q->m10), World::hex(q->m14), World::hex(q->m18),
-                                    vec(q->to), vec(q->from), bits(q->m24), World::hex(q->m28), World::hex(q->m29),
+        return word("call4A8030", S{w.name(world), World::hex(q->place != nullptr), World::hex(q->listener != nullptr), World::hex(q->m08),
+                                    World::hex(q->number), World::hex(q->m10), World::hex(q->mask), World::hex(q->m18),
+                                    vec(q->to), vec(q->from), bits(q->m24), World::hex(q->gathered), World::hex(q->m29),
                                     bits(q->m2C), vec(q->m30), World::hex(uint32_t(three))});
     }
     bool isActorType726A64(FoundActor* a) override { return word("actorType0", S{w.name(a), "@726A64"}) != 0; }

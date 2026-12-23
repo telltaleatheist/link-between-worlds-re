@@ -2776,6 +2776,7 @@ address	upstream_source	left_out	ours	story
 0068AFD0	src/work7/gpt22/func_0068AFD0.cpp	yes	src/game/sead/delegate.h	ALBW-348
 0068B070	src/work8/lead/matched_1020/0068B070.cpp	yes	src/game/sound/sound_3d.cpp	ALBW-239
 0068B134	src/work7/gpt30/func_0068B134.cpp	yes	src/game/engine/mtx_math.cpp	ALBW-349
+0068B2DC	src/work7/gpt22/func_0068B2DC.cpp	yes	src/game/collision/line.cpp	ALBW-464
 0068B380	src/work7/gpt22/func_0068B380.cpp	yes	src/game/sead/delegate.h	ALBW-136
 0068B874	src/work7/gpt22/func_0068B874.cpp	yes	src/game/sead/delegate.h	ALBW-380
 0068BB24	src/work7/gpt22/func_0068BB24.cpp	yes	src/game/sead/delegate.h	ALBW-138

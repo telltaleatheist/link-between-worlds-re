@@ -1,6 +1,7 @@
 // Our side of collision_read.py's operation, run from startup_cli.cpp.
 #include "collision_ops.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -13,8 +14,10 @@
 #include "course_ops.h"
 #include "game/app/resource_root.h"
 #include "game/collision/collision_mgr.h"
+#include "game/collision/file_face.h"
 #include "game/collision/file_shape.h"
 #include "game/collision/file_tree.h"
+#include "game/collision/line.h"
 #include "game/collision/wall_shapes.h"
 #include "game/common/stage_object.h"
 #include "game/common/world_objects.h"
@@ -391,6 +394,70 @@ std::string ask(albw::FileShape& s, const std::string& way, uint32_t how, const 
     return out;
 }
 
+std::string hexOf(const float* v, size_t n) {
+    std::string out;
+    for (size_t i = 0; i < n; ++i) {
+        uint32_t b;
+        std::memcpy(&b, v + i, 4);
+        out += (i ? "." : "") + hex(b);
+    }
+    return out;
+}
+
+// Takes down each answer; its replies are the bits of `replies`, round and round, and at the `left`th it writes 1 to `flag`.
+struct Listener final : albw::LineListener {
+    bool met(const albw::LineAnswer& a) override {
+        out += "<" + hexOf(a.normal, 3) + "," + hexOf(a.place, 3) + "," + hexOf(&a.m1C, 1) + "," + hex(a.kind) + "," + hex(a.m24) + "," + hex(a.number) + "," + hex(a.part)
+             + "," + hex(a.m34) + "," + hex(a.m38) + ">";
+        if (--left == 0)
+            *flag = 1;
+        const bool reply = replies & 1;
+        replies = replies >> 1 | replies << 31;
+        return reply;
+    }
+    std::string out;
+    uint32_t left = 0, replies = 0;
+    uint8_t* flag = nullptr;
+};
+
+// A line asked of the shape, once for each group of numbers in `w` from `from` on.
+std::string lineOf(albw::Collider& c, uint32_t how, const std::vector<std::string>& w, size_t from) {
+    const auto x = [&](size_t i) { return uint32_t(std::stoul(w.at(i), nullptr, 16)); };
+    albw::FileShape& s = *c.fileShape;
+    CollisionMgr* const m = CollisionMgr::sInstance;
+    float push[6] = {};
+    std::string out;
+    for (; from < w.size(); from += 8) {
+        float start[3], end[3];
+        for (size_t i = 0; i < 3; ++i) {
+            start[i] = real(w.at(from + 2 + i));
+            end[i] = real(w.at(from + 5 + i));
+        }
+        if ((how & 0x10) == 0)
+            std::fill(push, push + 6, 0.0f);
+        if (m)
+            m->stop = how >> 3 & 1;
+        Listener told;
+        told.replies = x(from + 1);
+        told.left = how >> 8;
+        told.flag = how & 0x20 ? &c.transform->flags : m ? &m->stop : nullptr;
+        albw::LineQuery query;
+        query.listener = how & 2 ? &told : nullptr;
+        query.mask = x(from);
+        query.from = start;
+        query.to = end;
+        query.gathered = how >> 2 & 1;
+        s.face = nullptr;
+        const bool met = s.line(how & 1 ? push : nullptr, query);
+        const albw::FileQuestion& q = albw::FileQuestion::sNow;
+        out += " " + hex(met) + ";" + hexOf(push, 6) + ";" + told.out + ";" + hexOf(q.from, 3) + "," + hexOf(q.to, 3) + "," + hexOf(q.way, 3) + "," + hexOf(&q.depth, 1) + ","
+            + hexOf(&q.m60, 1) + "," + hex(q.mask) + "," + hex(q.met) + hex(q.answered) + hex(q.enough) + ";" + (s.face ? hex(uint32_t(s.face - s.bytes)) : "-");
+    }
+    if (m)
+        m->stop = 0;
+    return out;
+}
+
 std::string lists() {
     const CollisionMgr& m = *CollisionMgr::sInstance;
     const auto* const map = albw::Object0070C8E0::sInstance;
@@ -596,6 +663,29 @@ bool collisionOp(const std::string& text, std::string& answer, std::string& bloc
             forget(*c.fileShape, 0);
             shapesWhole(img, c);
         }
+    } else if (verb == "line") {
+        albw::Collider& c = *gColliders.at(x(0));
+        answer = lineOf(c, x(1), w, 2);
+        shapesWhole(img, c);
+    } else if (verb == "between") {
+        float v[6], box[6];
+        for (size_t i = 0; i < 6; ++i)
+            v[i] = real(w.at(i));
+        albw::boxBetween(box, v, v + 3);
+        answer = hexOf(box, 6);
+    } else if (verb == "through") {
+        for (size_t g = 1; g < w.size(); g += 12) {
+            float v[12], along[2] = {-5.0f, -5.0f};
+            for (size_t i = 0; i < 12; ++i)
+                v[i] = real(w.at(g + i));
+            const bool met = albw::lineMeetsBox(v, v + 3, v + 6, x(0) & 1 ? along : nullptr, x(0) & 2 ? along + 1 : nullptr);
+            answer += " " + hex(met) + "," + hexOf(along, 2);
+        }
+    } else if (verb == "face") {
+        albw::FileShape& s = *gColliders.at(x(0))->fileShape;
+        s.face = s.bytes + s.file->offsets[CollisionFile::Faces] + 16 * x(1);
+        const albw::FileFace f(s);
+        answer = hex(f.number) + "," + hexOf(f.corner, 3) + "," + hexOf(&f.depth, 1);
     } else if (verb == "forget") {
         forget(*gColliders.at(x(0))->fileShape, 0);
         shapesWhole(img, *gColliders[x(0)]);
@@ -605,6 +695,15 @@ bool collisionOp(const std::string& text, std::string& answer, std::string& bloc
         for (uint32_t i = 0; i < x(1); ++i)
             s.nearFaces[i] = uint16_t(x(2) + i);
         s.nearEnd = w.size() > 3 ? nullptr : s.nearFaces + x(1);
+    } else if (verb == "kept") {
+        albw::FileShape& s = *gColliders.at(x(0))->fileShape;
+        forget(s, 0xEE);
+        for (size_t i = 0; i < 3; ++i)
+            s.nearPlace[i] = real(w.at(1 + i));
+        s.nearRadius = real(w.at(4));
+        s.nearSeveral = uint8_t(x(5));
+        for (size_t i = 6; i < w.size(); ++i)
+            *s.nearEnd++ = uint16_t(x(i));
     } else if (gColliders.size() > (w.empty() ? 0 : x(0)) && !w.empty()) {   // what is done to one of them
         albw::Collider& c = *gColliders[x(0)];
         float v[9] = {};
@@ -615,6 +714,12 @@ bool collisionOp(const std::string& text, std::string& answer, std::string& bloc
             c.fileShape->setFile(w.at(1) == "r" ? gFile : nullptr);
         else if (verb == "part")
             c.setPart(uint16_t(x(1)));
+        else if (verb == "whose") {
+            c.fileShape->kind = uint16_t(x(1));
+            c.fileShape->number = x(2);
+        } else if (verb == "normals")
+            for (size_t i = 0; i < 9; ++i)
+                c.transform->normals[i] = real(w.at(1 + i));
         else if (verb == "flags")
             c.transform->flags = uint8_t(x(1));
         else if (verb == "box")

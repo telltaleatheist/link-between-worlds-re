@@ -14564,11 +14564,11 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0042E990	1568	unmatched		unknown	no evidence	src/game/collision/file_tree.cpp albw::visitCubeAt	collision_tree,collision_tree_drawn,collision_tree_ends,collision_tree_files_0,collision_tree_files_1,collision_tree_files_2,collision_tree_files_3				
 0042EFB0	4872	unmatched		unknown	no evidence	src/game/collision/file_tree.cpp albw::visitBox	collision_box,collision_box_drawn,collision_box_ends,collision_box_files_0,collision_box_files_1,collision_box_files_2,collision_box_files_3				
 004302B8	132	honest	src/work8/lead/matched_1020/004302B8.c	unknown	no evidence	src/game/collision/file_shape.cpp albw::FileShape::updateBox	collision_shape		casts		
-0043033C	1248	unmatched		unknown	no evidence						
+0043033C	1248	unmatched		unknown	no evidence	src/game/collision/line.cpp albw::FaceLine	collision_line,collision_line_drawn,collision_line_files_0,collision_line_files_1,collision_line_files_2,collision_line_files_3				
 0043081C	4024	unmatched		unknown	no evidence	src/game/collision/file_tree.cpp albw::visitCubePart	collision_tree,collision_tree_drawn,collision_tree_ends,collision_tree_files_0,collision_tree_files_1,collision_tree_files_2,collision_tree_files_3				
 004317D4	1876	unmatched		unknown	no evidence	src/game/collision/file_tree.cpp albw::visitWholeCube	collision_tree,collision_tree_drawn,collision_tree_ends,collision_tree_files_0,collision_tree_files_1,collision_tree_files_2,collision_tree_files_3				
 00431F28	28	honest	src/work8/opus_tiny/f431F28.cpp	graphics-code	callers: all 2 callers are graphics-code	src/game/collision/file_shape.cpp albw::FileShape::setFile	collision_shape		layout		
-00431F44	824	unmatched		unknown	no evidence						
+00431F44	824	unmatched		unknown	no evidence	src/game/collision/line.cpp albw::FileShape::line	collision_line,collision_line_drawn,collision_line_files_0,collision_line_files_1,collision_line_files_2,collision_line_files_3				
 0043227C	248	unmatched		graphics-code	callers: all 2 callers are graphics-code	src/game/collision/file_shape.cpp albw::FileShape::FileShape	collision_shape				
 00432374	44	honest	src/work7/gpt19/func_00432374.cpp	unknown	no evidence				free		
 004323A0	172	unmatched		unknown	no evidence						
@@ -14592,13 +14592,13 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004336CC	176	unmatched		unknown	no evidence						
 0043377C	456	unmatched		unknown	no evidence	src/game/actor/profile_file.cpp albw::findDamage	actor_profile,actor_profile_player				
 00433944	376	unmatched		unknown	no evidence	src/game/actor/profile_file.cpp albw::findHitWeapon	actor_profile,actor_profile_player				
-00433ABC	76	unmatched		unknown	no evidence						
+00433ABC	76	unmatched		unknown	no evidence	src/game/collision/file_face.cpp albw::FileFace	collision_line,collision_line_drawn,collision_line_files_0,collision_line_files_1,collision_line_files_2,collision_line_files_3				
 00433B08	600	unmatched		unknown	no evidence	src/game/actor/profile_file.cpp albw::hitWeaponName	actor_profile,actor_profile_player				
 00433D60	1228	unmatched		unknown	no evidence						
 0043422C	160	honest	src/work8/lead/matched_1020/0043422C_replace_pragma1126.c	unknown	no evidence	src/game/collision/file_shape.cpp albw::MovedFileShape::updateBox	collision_shape		casts		
 004342CC	332	unmatched		unknown	no evidence						
 00434418	320	unmatched		unknown	no evidence						
-00434558	1172	unmatched		unknown	no evidence						
+00434558	1172	unmatched		unknown	no evidence	src/game/collision/line.cpp albw::MovedFileShape::line	collision_line,collision_line_drawn,collision_line_files_0,collision_line_files_1,collision_line_files_2,collision_line_files_3				
 004349EC	204	unmatched		unknown	no evidence	src/game/actor/profile_file.cpp albw::findTargetList	actor_profile,actor_profile_player				
 00434AB8	388	unmatched		unknown	no evidence	src/game/actor/profile_file.cpp albw::findElement	actor_profile,actor_profile_player				
 00434C3C	476	honest	src/work8/lead/matched_1020/00434C3C.cpp	enemies	string: EnemyItem (1)	src/game/actor/profile_file.cpp albw::targetListName	actor_profile,actor_profile_player		layout		
@@ -16574,10 +16574,10 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0049ED20	224	honest	src/work8/lead/matched_1020/0049ED20.c	engine	sdk: albw-native area 'math'	src/work8/lead/matched_1020/0049ED20.c (upstream source, built natively)	upstream_engine_1		free		
 0049EE00	28	honest	src/work7/ds7/hid/auto_0049ee00_0.cpp	engine	sandwich: 1 unlabelled between 0049ED20 and 0049EE1C	src/work7/ds7/hid/auto_0049ee00_0.cpp (upstream source, built natively)	upstream_engine_1		free		
 0049EE1C	104	unmatched		engine	sdk: albw-native area 'math'						
-0049EE84	88	unmatched		engine	sdk: albw-native area 'math'						
+0049EE84	88	unmatched		engine	sdk: albw-native area 'math'	src/game/collision/line.cpp albw::lineMeetsBox	collision_line_box				
 0049EEDC	164	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/camera_math.cpp point_segment_distance2	leaf_ptr_point_segment_distance2				
 0049EF80	272	unmatched		engine	sdk: albw-native area 'math'						
-0049F090	564	unmatched		engine	sandwich: 1 unlabelled between 0049EF80 and 0049F2C4						
+0049F090	564	unmatched		engine	sandwich: 1 unlabelled between 0049EF80 and 0049F2C4	src/game/collision/line.cpp albw::wayMeetsBox	collision_line_box				
 0049F2C4	256	unmatched		engine	sdk: albw-native area 'framework'	src/game/graphics/display.cpp Guarded::updateRenderState	startup_gfx				
 0049F3C4	24	honest	src/work7/gpt20/func_0049F3C4.cpp	engine	sandwich: 1 unlabelled between 0049F2C4 and 0049F3DC	src/game/app/app_framework.cpp AppFramework::clearLayer	startup_frame_draw		layout		
 0049F3DC	52	honest	src/work7/gpt20/func_0049F3DC.cpp	engine	sdk: albw-native area 'framework'	src/game/graphics/display.cpp Guarded::Guarded	startup_gfx		layout		
@@ -25894,7 +25894,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0068B1E4	28	honest	src/work8/opus_tiny/f68B1E4.cpp	unknown	no evidence				free		
 0068B200	148	honest	src/work7/gpt22/probe_0068B200_bounds1.cpp	unknown	no evidence	src/game/engine/vec_leaves.cpp grow_bounds	hand_grow_bounds_68b200		free		
 0068B294	72	unmatched		unknown	no evidence	src/game/engine/geometry_leaves.cpp box_from_center_size	geometry_leaves				
-0068B2DC	76	honest	src/work7/gpt22/func_0068B2DC.cpp	unknown	no evidence				free		
+0068B2DC	76	honest	src/work7/gpt22/func_0068B2DC.cpp	unknown	no evidence	src/game/collision/line.cpp albw::boxBetween	collision_line_box		free		
 0068B328	88	honest	src/work7/gpt22/func_0068B328.cpp	unknown	no evidence				layout		
 0068B380	88	honest	src/work7/gpt22/func_0068B380.cpp	unknown	no evidence	src/game/sead/delegate.h sead::Delegate1::invoke	startup_boot		layout		
 0068B3D8	88	honest	src/work7/gpt30/func_0068B3D8.cpp	unknown	no evidence				layout		

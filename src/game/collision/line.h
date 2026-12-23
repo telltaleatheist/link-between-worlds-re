@@ -1,0 +1,60 @@
+// A line against what is in its way (docs/collision.md, "A line"). The binary has no names for these: they follow what the code does.
+#ifndef ALBW_GAME_COLLISION_LINE_H
+#define ALBW_GAME_COLLISION_LINE_H
+
+#include <cstdint>
+
+namespace albw {
+
+// Where a line meets something (0x3C bytes on the 3DS, vtable 0x006F0F80).
+struct LineAnswer {
+    float normal[3] = {};     // +0x04: the direction out of what is met
+    float place[3] = {};      // +0x10
+    float m1C = 0.0f;         // +0x1C
+    uint16_t kind = 0x1F;     // +0x20: what may pass it, and what the ground is
+    uint32_t m24 = 0;         // +0x24
+    uint32_t number = 0;      // +0x28: whose it is
+    uint32_t part = 0;        // +0x30
+    uint32_t m34 = 0;         // +0x34
+    uint8_t m38 = 0;          // +0x38
+};
+
+// Told of each thing a line meets.
+class LineListener {
+public:
+    virtual bool met(const LineAnswer& answer) = 0;   // +0x00: whether it counts
+
+protected:
+    ~LineListener() = default;
+};
+
+// A line that is asked. A file's shape takes over the first 0x2A bytes and sets the rest to 0.
+struct LineQuery {
+    float* place = nullptr;             // +0x00: what is moved back to where the line first meets something; null and nothing is
+    LineListener* listener = nullptr;   // +0x04
+    uint32_t m08 = 0;                   // +0x08
+    uint32_t number = 0;                // +0x0C: whose it is: that actor's own are passed over
+    uint16_t m10 = 0xFFFF;              // +0x10
+    uint32_t mask = 0;                  // +0x14: a face whose kind's bit isn't in it isn't there
+    uint32_t m18 = 0;                   // +0x18
+    const float* to = nullptr;          // +0x1C
+    const float* from = nullptr;        // +0x20
+    float m24 = 0.0f;                   // +0x24
+    uint8_t gathered = 0;               // +0x28: of a shape from a file, only the faces gathered before are asked, if both ends lie in their ball
+    uint8_t m29 = 1;                    // +0x29
+    float m2C = 0.0f;                   // +0x2C
+    float m30[3] = {};                  // +0x30
+};
+
+// 0x0068B2DC: the box from one corner to the opposite one: its least x, y, z, then its largest. Of two that do not compare `b`'s is the least.
+void boxBetween(float box[6], const float a[3], const float b[3]);
+
+// 0x0049EE84: whether a line from `from` to `to` goes through the box, and how far along it goes in and out, 0 to 1; either may be null.
+bool lineMeetsBox(const float from[3], const float to[3], const float box[6], float* in, float* out);
+
+// 0x0049F090: the same for a way from `from` on, and only what is of it from `first` to `last`. On a miss nothing is written.
+bool wayMeetsBox(const float from[3], const float way[3], const float low[3], const float high[3], float first, float last, float* in, float* out);
+
+}  // namespace albw
+
+#endif

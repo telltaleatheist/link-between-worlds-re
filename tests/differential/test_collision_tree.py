@@ -310,7 +310,7 @@ def in_file(r, data):
 PARTS = 4
 
 
-def in_files(c, part, name, ops_for):
+def in_files(c, part, name, ops_for, start=BOOT):
     """`ops_for`(r, a file's bytes) for each collision file in one of the PARTS parts of the player's archives."""
     import szs_reader
     r = random.Random(4560 + part)
@@ -325,12 +325,12 @@ def in_files(c, part, name, ops_for):
             ops += given(data) + ['col fissures %x' % (len(seen) & 1)] + ops_for(r, data)
             size += len(data)
             if size > 2_000_000:
-                cases.append((NORMAL, BOOT + ops, None))
+                cases.append((NORMAL, start + ops, None))
                 ops, size = [], 0
     if ops:
-        cases.append((NORMAL, BOOT + ops, None))
+        cases.append((NORMAL, start + ops, None))
     c.check(len(seen) > 50, 'the player\'s collision files are found: %d' % len(seen))
-    startup_run.run(c, '%s_%d' % (name, part), cases, functions=(), start=BOOT)
+    startup_run.run(c, '%s_%d' % (name, part), cases, functions=(), start=start)
 
 
 def _register(part):

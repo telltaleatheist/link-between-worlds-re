@@ -11,6 +11,7 @@
 namespace albw {
 
 class CollisionFile;
+struct LineQuery;
 
 // How a shape is stretched and turned out of its file's own space, and the way back (0xAC bytes on the 3DS).
 struct ShapeTransform {
@@ -49,6 +50,8 @@ public:
 
     void setFile(CollisionFile* from);   // 0x00431F28
     void updateBox() override;           // 0x004302B8
+    // +0x18 (0x00431F44): whether the line meets one of its faces (line.h). `push`, when not null, is made to hold how far back each takes its end.
+    virtual bool line(float push[6], const LineQuery& query);
 
     CollisionFile* file = nullptr;         // +0x58
     const uint8_t* bytes = nullptr;        // +0x5C: the file's own
@@ -78,6 +81,7 @@ public:
     MovedFileShape() : transform(this) {}   // inlined in 0x004EDB28
 
     void updateBox() override;   // 0x0043422C
+    bool line(float push[6], const LineQuery& query) override;   // 0x00434558
 
     ShapeTransform transform;   // +0x4A4
 };

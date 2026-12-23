@@ -1,6 +1,6 @@
 # Collision: walls, floors, and who touches whom
 
-Written 2026-12-23. The reading of the collision files, the shapes made of them, the way down to the faces near a point or a box, the collision's start and its end, and what an actor's own file says of its shapes and reactions are ported ("What is ported"); the rest is a survey, cut into stories.
+Written 2026-12-23. The reading of the collision files, the shapes made of them, the way down to the faces near a point or a box, a line against those faces, the collision's start and its end, and what an actor's own file says of its shapes and reactions are ported ("What is ported"); the rest is a survey, cut into stories.
 
 "**Compared**" means run on both sides, the original and ours, and compared by a test. "**Read**" means read in the code and never seen running. Unless it says "compared", what follows was **read**. Sizes are bytes of the original's code. The names are ours: the binary has none for
 these, but for the names of the lists and of the hits.
@@ -10,7 +10,7 @@ these, but for the names of the lists and of the hits.
 - **Walls and floors come from files** (`.kcl`), the player's own: triangles, sorted into cubes so that few have to be looked at. The rooms' and those of doors, blocks and platforms are the same kind of file.
 - **One object asks everything**, the one at `0x00709D28`. It answers three questions: where does this **line** meet something, how far must this **ball** be moved out of what it touches, and **who is hit** by this shape.
 - **What asks**: 58 functions for a line, 18 and 21 for a ball, and 23, 4 and 1 for who is hit. Link, the enemies, the camera and what is thrown all go through these.
-- **What is left is 54,976 bytes in 81 functions, 10 stories**: all of the table below but C1 to C4. After the first six a line finds walls, which is what Link's start at his door and the camera wait for; after nine, things walk and fall; after eleven, hits land.
+- **What is left is 51,492 bytes in 75 functions, 9 stories**: all of the table below but C1 to C5. After the first six a line finds walls in the world, which is what Link's start at his door and the camera wait for; after nine, things walk and fall; after eleven, hits land.
 - **Where Link can go into a wall, and how he looks flat on it, is one function of 80,724 bytes** (`0x001EA96C`) with 17 helpers of its own, 182,316 bytes in all. It isn't in these stories: docs/link.md, "Link's own frame", has it.
   It is asked at every step he stands or walks, not only when he is flat.
 
@@ -144,9 +144,26 @@ As the code reads it. It begins with 0x3C bytes, then four parts, each at the pl
 `0x004A8030` (object, question, layers) gives the first thing between two points. 58 functions call it, 69 times.
 
 1. `0x004A97F8` gathers the lists of the squares the line's box covers, 100 at most.
-2. Each collider in them, then each of the rooms asked and those of every room, is asked by its slot +0x0C, `0x00589A8C`, layer after layer from 0. Each one that is met makes the line shorter.
+2. Each collider in them, then each of the rooms asked and those of every room, is asked by its slot +0x0C, `0x00589A8C`, layer after layer from 0. None that is met makes the line shorter for the next: each says how far back it takes the line's end, the box of all of these is kept, and its two corners are added to the end when all were asked (`0x004A82D0`).
 3. A plain shape is tried by `0x0042AFC4`: a plane, a ball, a box or a capsule.
-4. A shape from a file: `0x00434558` brings the line into the file's own space (moved, turned or stretched), or `0x00431F44` for one that stands still. A long line is cut into pieces. For each, the faces near it (`0x0042E990`, `0x0042EFB0`) are tried by `0x0043033C`.
+4. A shape from a file: `0x00434558` brings the line into the file's own space (moved, turned or stretched), or `0x00431F44` for one that stands still. The faces near it (`0x0042E990`, `0x0042EFB0`) are tried by `0x0043033C`.
+
+### A line against a file
+
+`src/game/collision/line.h`, compared but for what it says of others.
+
+- **A long line isn't cut into pieces.** One no longer than the file's radius (+0x38) asks the one cube its start is in, by `0x0042E990`: a face that is only in the lists of the next cube isn't seen, though the line reaches it. A longer one asks all the cubes the box round it reaches, by `0x0042EFB0`.
+- **The faces gathered before** are asked instead when the question wants it (+0x28) and both ends lie in the ball they were gathered for, or they were gathered for several. The mask and the fissures count there too; that there are enough doesn't.
+- **A turned or stretched shape**: both ends are brought into the file's space, and what is told is brought out again. One that is neither goes on as one that stands still.
+- **When a line meets a face** (`0x0043033C`): its ends aren't both on one side of the plane, and are more than 0.001 apart across it; and where it goes through the plane is no more than 0.001 past the first two sides, and no more than height and 0.001 past the third. An end on the plane counts. **It doesn't matter from which side it comes.** A line in the face, or of no length, meets nothing.
+- **Which counts**: every face that is met is told, in the order they are looked at; none is the winner. The listener (+0x04) is given each one's direction, place, kind and whose it is, and says whether it counts. For one that does, the way from the line's end back to it goes into a box from 0, 0, 0. So of two the one nearer the start counts, whatever their order, and two equally near are as one.
+- **Without a listener** each counts. The question remembers that one was met (+0x6C) even when the listener refused all; the answer is whether one counted (+0x6D).
+- **Enough**: after each face the byte at +0xBF4C of the object at `0x00709D28` is looked at, and when it is set no more are wanted.
+- **The kind told** is the shape's own (+0x64) unless its low five bits are all set; then it's the face's.
+- **A number that does not compare**, or without end, in either end: nothing is met. The place on the face comes out as no number, and the first two sides are compared as whole numbers (`0x00430504`, `0x00430520`), where that is above all others. The other sort, below all, can't come up: the 3DS's own arithmetic makes only the first. For the third side, compared as a float, such a number passes, but only a file's own could be one.
+- **A quirk**: the way back is brought out of the file's space with the matrix for directions (+0x84), not the one for places. For a turned shape they are the same. For one stretched by 2 it comes out a quarter as long as it should, so the line ends too far on. What the listener is told is right. Whether anything a line meets is stretched was not looked at.
+
+`0x0049EE84` says whether a line goes through a box and from where to where along it, with `0x0049F090`: a line that runs along a side, within 2^-23, is in it when it starts between the two. `0x0068B2DC` makes the box between two corners. Both are for C6.
 
 ## A ball
 
@@ -210,7 +227,7 @@ In the order the game reaches them. The points are for size and difficulty toget
 | C2 (ported) | Walls and floors put into the world | 3,016 | 14 | 4 | the rooms' walls and the doors, blocks and platforms are there to be touched (nothing asks for them yet) | a still and a moved shape from the player's files, turned and stretched by drawn matrices, every byte; the rooms' lists on the player's stages. `0x004A8610` came before it, with the way into the next room | nothing |
 | C3 | Which faces of a file are near a point | 7,468 | 3 | 5 | nothing to see yet; every question below starts here | the tree walked for drawn points in every one of the player's files, and for made-up trees: the lists of faces compared | C2. **Ported** ("What is ported") |
 | C4 | Which faces of a file are near a box | 4,872 | 1 | 4 | the same for what moves far in a step | as C3, with drawn boxes, thin, wide and outside the file | C3. **Ported** ("What is ported") |
-| C5 | A line against faces | 3,484 | 6 | 5 | the first wall between two points | drawn lines through the player's files as still and as turned shapes: where each ends, and at which face | C4 |
+| C5 | A line against faces | 4,048 | 7 | 5 | the first wall between two points | drawn lines through the player's files as still and as turned shapes: where each ends, and at which face | C4. **Ported** ("What is ported") |
 | C6 | A line against everything | 5,832 | 10 | 7 | Link stands on the floor at his door, the camera isn't behind a wall, and what flies or looks finds what is in its way | `0x004A8030` on a made-up room with every kind of shape in it, then on the player's stages; the answer and the collider compared | C5 |
 | C7 | A ball against faces | 5,980 | 4 | 7 | Link and the enemies are kept out of walls and on the floor | drawn balls, at rest and moved, against the player's files; how far each is pushed out | C4; `0x00433ABC` of C5 |
 | C8 | A ball against plain shapes | 5,696 | 7 | 6 | the same for pots, signs, people and blocks | each pair with drawn places, sizes and turns, touching, apart, one inside the other, numbers that do not compare | `0x0042BD5C`, `0x0042D8F4` and `0x004363B4` of C6 |
@@ -220,9 +237,9 @@ In the order the game reaches them. The points are for size and difficulty toget
 | C12 | The faces near a place, one by one | 5,268 | 14 | 6 | what looks at the ground itself: fire that spreads, Link by the edge of a wall, the camera when he is flat | the faces handed over for drawn places in the player's stages, in order | C4; `0x00433ABC` of C5 |
 | C13 | The walls round someone flat | 7,552 | 6 | 8 | Link can go into a wall | `0x001E9098` at walls of the player's stages; the memory at `0x00709C78` compared | C12, C10 |
 | C14 | Corners that lie together joined | 2,636 | 4 | 4 | he goes round a corner without a gap | drawn sets of triangles, corners a little apart, the numbers at `0x00733E3C` compared | C13 |
-| **all** | | **77,236** | **110** | **83** | | | |
+| **all** | | **77,800** | **111** | **83** | | | |
 
-- **C1 is done.** Part of it is not collision: what else the file says of an actor went with it. **So are C2 to C4. Next C5 and C6**: a line is what the way into a stage asks for, before anything moves.
+- **C1 is done.** Part of it is not collision: what else the file says of an actor went with it. **So are C2 to C5. Next C6**: a line is what the way into a stage asks for, before anything moves.
 - **C7 and C8 can go side by side** once C6 is there; so can C10 beside C9.
 - **C6 is W13's `0x004A8030` and `0x004A97F8`**: whoever comes first ports them.
 - **Floats decide it.** Every one of these is long chains of multiplying and adding whose order shows in the last bit, and compares that tell a number from no number. A face touched or missed by one bit is a clip that works or doesn't.
@@ -250,6 +267,8 @@ In the order the game reaches them. The points are for size and difficulty toget
 | the rooms that are asked, as a stage is made and as Link goes on | `0x004A872C`, `0x004A8610` | `CollisionMgr::startRooms`, `addRooms` |
 | a collider put first in its room's list | `0x004A9510` | `CollisionMgr::addToRoomFirst` |
 | which faces of a file are near a place: in its cube, in a whole cube, in the part of one a box covers, in all a box reaches | `0x0042E990`, `0x004317D4`, `0x0043081C`, `0x0042EFB0` | `file_tree.cpp`, `visitCubeAt`, `visitWholeCube`, `visitCubePart`, `visitBox` |
+| a line against a shape from a file: one that stands still, one that can be turned and stretched; against one face; a face taken out of the file | `0x00431F44`, `0x00434558`, `0x0043033C`, `0x00433ABC` | `line.cpp`, `FileShape::line`, `MovedFileShape::line`, `FaceLine`; `file_face.cpp`, `FileFace` |
+| a line and a box, the box between two corners | `0x0049EE84`, `0x0049F090`, `0x0068B2DC` | `line.cpp`, `lineMeetsBox`, `wayMeetsBox`, `boxBetween` |
 | what someone flat needs | `0x0043283C`, `0x001E8E70`, `0x00435920`, `0x00434E18` | `wall_shapes.cpp` |
 
 **A file that ends too soon** stops ours with the address of the instruction that would read past it (docs/fixes.md). The original reads on in the archive. The numbers of the kinds are not looked at here.
@@ -268,6 +287,10 @@ In the order the game reaches them. The points are for size and difficulty toget
 - `collision_tree_files_0` to `_3`: every collision file in the player's archives, by its corners, on the edges of its cubes and outside on each side.
 - `collision_box`, `collision_box_drawn`, `collision_box_ends` and `collision_box_files_0` to `_3`: the same for a box. Drawn ones are about a ball, thin, wide, across the edges of the cubes, on one, outside on each side or the wrong way round; each of a box's numbers is one that does not compare or is without end; one is taken past each side of
   a file by halves; and each finds or leaves faces that were touched before it. The words that lead out are tried in its own six loops.
+- `collision_line` (`tests/differential/test_collision_line.py`): drawn lines through made-up files, still and moved, turned and stretched: through a face from both sides, beside it, along it, on its sides, through its corners, of no length. On one face, each compare a step of a float at a time; faces and lines with a number that does not compare or is without end;
+  the faces gathered; listeners that take some, want no more, or straighten the shape meanwhile. After each: every answer told, how far back the end goes, what is written of the question, and the shape.
+- `collision_line_drawn`: more of the same, and files whose words lead out. `collision_line_box`: a line and a box, the box between two corners.
+- `collision_line_files_0` to `_3`: every collision file in the player's archives, still and as a moved one.
 
 ## Not checked
 
@@ -287,7 +310,7 @@ Address and size, by story.
 | C2 | 004EDB28 308, 004EDC5C 64, 0043227C 248, 00431F28 28, 004302B8 132, 0043422C 160, 00435C2C 676, 00435ED0 572, 0043610C 336, 0043625C 32, 004EDAB0 32, 004EDB1C 12, 004A872C 112, 004A9510 304 |
 | C3 | 0042E990 1568, 0043081C 4024, 004317D4 1876 |
 | C4 | 0042EFB0 4872 |
-| C5 | 00431F44 824, 00434558 1172, 0043033C 1248, 00433ABC 76, 0049EE84 88, 0068B2DC 76 |
+| C5 | 00431F44 824, 00434558 1172, 0043033C 1248, 00433ABC 76, 0049EE84 88, 0068B2DC 76, 0049F090 564 |
 | C6 | 0042AFC4 356, 0042D218 588, 0042D464 332, 0042BD5C 1408, 0042D8F4 420, 0042DA98 672, 004363B4 116, 00589A8C 880, 004A8030 724, 004A97F8 336 |
 | C7 | 0042E4CC 808, 00433D60 1228, 00681D10 1988, 0068156C 1956 |
 | C8 | 0042DD38 1080, 0042AD18 196, 0042B5DC 600, 0042A260 1936, 0042B9C8 356, 0042C2DC 1244, 0042D668 284 |
