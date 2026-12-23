@@ -118,7 +118,8 @@ class NearOps:
     def op(self, kind, rest):
         return rest + 1 if kind == 'near' else 0x00100000
 ''',
-    'tests/objects/startup_far.py': '''OPS = {'far', 'shape', 'unset'}
+    'tests/objects/startup_far.py': '''import startup_side
+OPS = {'far', 'shape', 'unset'}
 TEN = 10
 EIGHT = 8
 
@@ -132,7 +133,7 @@ class FarOps:
         return n * TEN
 
     def shape(self):
-        return self.size
+        return self.size + startup_side.nothing()
 
     def op(self, kind, rest):
         if kind == 'far':
@@ -141,7 +142,56 @@ class FarOps:
             return self.shape()
         return 0
 ''',
-    'tests/objects/startup_hook.py': '''OPS = {'hook', 'hook2'}
+    # a helper with no ops
+    'tests/objects/startup_side.py': '''import functools
+TABLE = {'a': 1}
+ONE, TWO = 1, 2
+
+
+def _made(n):
+    return n
+
+
+MADE = _made(0)
+
+
+def nothing(n=ONE):
+    return n - TABLE['a'] if n < 99 else unused(n)
+
+
+def unused(n):
+    return n
+
+
+def kept(fn):
+    @functools.wraps(fn)
+    def call(*a):
+        return fn(*a) + 0
+    return call
+
+
+@kept
+def wrapped(n):
+    return n
+
+
+CALLS = {'same': lambda n: n}
+
+
+class Base:
+    def value(self, n):
+        return self.part(n)
+
+    def part(self, n):
+        return n
+
+
+class Sub(Base):
+    def other(self):
+        return 3
+''',
+    'tests/objects/startup_hook.py': '''import startup_side
+OPS = {'hook', 'hook2'}
 
 
 class HookOps:
@@ -150,7 +200,7 @@ class HookOps:
         self.seen = 0
 
     def both(self, n):
-        return n
+        return startup_side.Sub().value(startup_side.wrapped(startup_side.CALLS['same'](n)))
 
     def op(self, kind, rest):
         if kind == 'hook':
@@ -253,6 +303,7 @@ BODIES = {
     't_hook': "startup_run.run(c, 'a run', [((), ['hook 5'])])",
     't_stopped': "startup_run.run(c, 'a run', [((), ['near 1', 'stop 0', 'near 5'])])",
     't_leaf': "leaf_run.run(c, 0, 'far', [], [1, 2], theirs=lambda x: x * 10)",
+    't_leaf2': "leaf_run.run(c, 0, 'far', [], [2, 3], theirs=lambda x: x * 10)",
     't_other': "other_run.run(c, 0, 'far', [], [1, 2], theirs=lambda x: x * 10)",
     't_plain': "c.check((startup_run.ROOT / 'src/game/near.cpp').is_file(), 'there')",
     't_looks': "n = startup_run.run(c, 'a run', [((), ['near 1'])])\n    if n > 0:\n        startup_run.run(c, 'a run', [((), ['near 3'])])",
@@ -281,9 +332,10 @@ def selftest(tmp, check):
     texts = {toy: head.replace('import leaf_run\n', ''), leaf: head.replace('import startup_run\n', '').partition('S = [')[0]}
     texts[other] = texts[leaf] + OTHER
     listed = {'t_leaf': "['tests/leaf/leaf_run.py', 'src/game/far.h'] + leaf_run.BUILT", 't_plain': "['src/game/near.cpp']"}
+    listed['t_leaf2'] = listed['t_leaf']
     listed['t_other'] = listed['t_leaf'] + ' + ' + listed['t_plain']
     for n, b in BODIES.items():
-        texts[{'t_leaf': leaf, 't_other': other}.get(n, toy)] += TESTS % {'name': n, 'body': b, 'sources': listed.get(n, 'S')}
+        texts[{'t_leaf': leaf, 't_leaf2': leaf, 't_other': other}.get(n, toy)] += TESTS % {'name': n, 'body': b, 'sources': listed.get(n, 'S')}
     for f, text in texts.items():
         f.write_text(text)
     code, dump = tmp / 'answers.bin', tmp / 'answers.3ds'
@@ -346,7 +398,7 @@ def selftest(tmp, check):
     for what, f, a, b, want in (
             ('function', 'src/game/near.cpp', 'n + step()', 'n + step() + 1', near),
             ('inline function', 'src/game/near.h', 'return 1', 'return 2', near),
-            ('table', 'src/game/far.cpp', '20, 30', '21, 30', {'t_far', 't_leaf'}),
+            ('table', 'src/game/far.cpp', '20, 30', '21, 30', {'t_far', 't_leaf', 't_leaf2'}),
             ('struct\'s layout', 'src/game/far.h', 'int a, b;', 'int a, b, c;', {'t_far'}),
             ('macro', 'src/game/near.h', '#define SPARE', '#define SPARE if (n == 2) puts("x");', {'t_near', 't_far'}),
             ('list of includes, with no answer changed,', 'src/game/far.cpp', '#include "far.h"', '#include "far.h"\n#include "near.h"', set())):
@@ -356,7 +408,7 @@ def selftest(tmp, check):
               all('its answer changed' in why[t] for t in want), said[0])
         back()
     back = edit('src/game/near.cpp', 'return n', 'return n n')
-    check('answers: a program that does not build makes them due and says so', every - {'t_leaf'} <= names() and 'did not build' in said[0], said[0])
+    check('answers: a program that does not build makes them due and says so', every - {'t_leaf', 't_leaf2'} <= names() and 'did not build' in said[0], said[0])
     back()
     # the original's side
     for what, f, a, b, want in (
@@ -378,6 +430,46 @@ def selftest(tmp, check):
         why = due()
         check('answers: a change to ' + what, set(why) - files == want and all('the original\'s side changed' in why[t] for t in want), said[0])
         back()
+    # what a run ran, of helpers and of the test modules
+    side, late = 'tests/objects/startup_side.py', root / 'tests/objects/startup_more.py'
+    late.write_text('import startup_side\nnothing = 5\n\n\ndef more():\n    return nothing\n')   # a name another module has too
+    toy_file = 'tests/differential/test_toy.py'
+    for what, f, a, b, want in (
+            ('a helper\'s function reruns the tests that run it', side, "return n - TABLE['a']", "return 0 + n - TABLE['a']", {'t_far'}),
+            ('one that is only named, and never runs, reruns none', side, 'def unused(n):\n    return n', 'def unused(n):\n    return n + 1', set()),
+            ('a table reruns the tests that read it', side, "{'a': 1}", "{'a': 1, 'b': 2}", {'t_far'}),
+            ('a default value reruns the tests that run its function', side, 'ONE, TWO = 1, 2', 'ONE, TWO = 0 + 1, 2', {'t_far'}),
+            ('a value set beside it reruns none', side, 'ONE, TWO = 1, 2', 'ONE, TWO = 1, 3', set()),
+            ('a function that runs as its module is imported reruns all', side, 'def _made(n):\n    return n', 'def _made(n):\n    return 0 + n', started),
+            ('a function under a decorator reruns the tests that run it', side, 'def wrapped(n):\n    return n', 'def wrapped(n):\n    return 0 + n', {'t_hook'}),
+            ('a decorator, which runs at import, reruns all', side, 'fn(*a) + 0', 'fn(*a) - 0', started),
+            ('a function without a name, kept in a table, reruns the tests that run it', side, 'lambda n: n', 'lambda n: 0 + n', {'t_hook'}),
+            ('a class with a base: a method put over the base\'s reruns the tests that call it', side, 'def other(self):\n        return 3',
+             'def part(self, n):\n        return n', {'t_hook'}),
+            ('one no test runs reruns none', side, 'return 3', 'return 4', set()),
+            ('a new function in a helper reruns none', side, 'def unused(n):', 'def unused2(n):\n    return 7\n\n\ndef unused(n):', set()),
+            ('a new helper, imported by another, reruns none', side, 'import functools\n', 'import functools\nimport startup_more\n', set()),
+            ('a new test in a module reruns no other', toy_file, "@test('t_near'", "@test('t_newer', sources=S)\ndef t_newer(c):\n    c.check(True, '')\n\n\n@test('t_near'", set()),
+            ('a test\'s own code reruns it and no other', toy_file, "startup_run.run(c, 'a run', [((), ['far 3'])])", "startup_run.run(c, 'a  run', [((), ['far 3'])])", {'t_ten'}),
+            ('its cases, too', toy_file, "['far 3']", "['far 3', 'far 2']", {'t_ten'})):
+        back = edit(f, a, b)
+        why = due()
+        check('answers: a change to ' + what, set(why) - files == want and all('the original\'s side changed, in what it ran' in why[t] for t in want), said[0])
+        back()
+    lists = {r['test']: r.get('ran') for r in rows() if 'theirs' in r}
+    check('answers: a test that ran after another in its process has no list of what it ran', lists['t_leaf'] and not lists['t_leaf2'] and
+          all(lists[t] for t in started), lists)
+    held = ledger.with_name(ledger.name + '.answers') / 'ran'
+    held.rename(held.with_name('away'))
+    back = edit(side, 'def unused(n):\n    return n', 'def unused(n):\n    return n + 1')
+    why = due()
+    check('answers: without its list a test counts by its files, and status says so', set(why) - files == started and
+          all('no list of what it ran' in why[t] for t in started), said[0])
+    back()
+    held.with_name('away').rename(held)
+    back = edit(side, 'def unused(n):\n    return n', 'def unused(n):\n    return vars()["n"]')
+    check('answers: a helper that reads names it does not spell out counts whole', names() - files >= started, said[0])
+    back()
     first = edit('tests/objects/startup_near.py', "OPS = {'near', 'stop'}", "import startup_far\nOPS = {'near', 'stop'}")
     edit('tests/objects/startup_near.py', 'rest + 1', 'rest * startup_far.TEN // startup_far.TEN + 1')
     tool('run', '--tests', 't_near,t_far,t_stopped', '--reason', 'an op module that uses another')
@@ -480,7 +572,7 @@ def selftest(tmp, check):
         subprocess.run(['git', '-C', str(root)] + c, check=True, capture_output=True)
     n = len(old.read_text().splitlines())
     r = tool('carry-answers', '--reason', 'the rule', '--dry-run', ALBW_TEST_LEDGER=str(old))
-    check('carry-answers: a dry run counts and writes nothing', '4 carried' in r.stdout and '2 its numbers depended' in r.stdout and len(old.read_text().splitlines()) == n, said[0])
+    check('carry-answers: a dry run counts and writes nothing', '5 carried' in r.stdout and '2 its numbers depended' in r.stdout and len(old.read_text().splitlines()) == n, said[0])
     r = tool('carry-answers', ALBW_TEST_LEDGER=str(old))
     check('carry-answers: needs a reason', r.returncode == 2, said[0])
     other = tmp / 'answers-tool'

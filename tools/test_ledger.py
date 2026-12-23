@@ -16,7 +16,8 @@ or sources marks only that test "not run on this code"; a change to the harness 
 
 The tests on our two shared programs (startup_run.run and leaf_run.run) count otherwise: by the Python that can run for
 them and by what our program answers on their inputs, in place of the C++ it is built from (tools/test_answers.py,
-docs/testing.md). `status` says why one of them is due.
+docs/testing.md). A run notes which Python functions it ran ("ran" in its row names the list), and then only those count,
+with what they read ("followed"). `status` says why one of them is due.
 
 `run` skips each requested test (all of them, without --tests) whose last result on this fingerprint is a pass, runs
 the rest side by side (tools/test_jobs.py: --jobs at once), each job under tests/differential/run_capped.py (ALBW_TEST
@@ -312,11 +313,13 @@ class Judge:
         common = shared_part(root, tests, WorkTree(root)).hexdigest()
         self.theirs = {t: test_answers.sha(common + x)[:20] for t, x in rule.theirs().items()}
         passed = {t: [r for r in self.rows.get(t, ()) if r['result'] == 'ok' and 'theirs' in r] for t in rule.recorded}
-        same = {t: [r for r in passed[t] if r['theirs'] == self.theirs[t]] for t in rule.recorded}
+        self.common, self.told = common, {}
+        same = {t: [r for r in passed[t] if self.same_theirs(t, r)] for t in rule.recorded}
         answered = rule.ask([t for t in rule.recorded if t in wanted or same[t]])
         for t in rule.recorded:
             if not same[t]:
-                self.why[t] = 'the original\'s side changed' if passed[t] else 'no pass yet that counts by answers'
+                self.why[t] = 'no pass yet that counts by answers' if not passed[t] else 'the original\'s side changed' + (
+                    ', in what it ran' if self.told.get((t, passed[t][-1].get('ran'))) else ' (its last pass has no list of what it ran, so its files count)')
             if not answered.get(t):   # not asked (it is due whatever our program says), or our program did not build
                 self._give(t, None)
                 if t in answered:
@@ -352,10 +355,34 @@ class Judge:
         self.extra[t] = {'theirs': theirs, 'ours': ours, 'stops': self.stops_id,
                          'programs': {k: self.rule.keys[k] for k in sorted({k for k, _ in self.rule.recorded[t]['inputs']})}}
 
+    def followed(self, t, ran):
+        """The original's side with only what a run of the test ran (`ran`, or the name of a kept list), or None."""
+        ran = self.rule.kept_ran(ran) if isinstance(ran, str) else ran
+        side = ran and self.rule.followed(t, ran)
+        return side and test_answers.sha(self.common + side)[:20]
+
+    def same_theirs(self, t, r):
+        """Whether a row's result was on the original's side as it is now: every file as it was, or all that its run ran."""
+        if r.get('theirs') == self.theirs[t]:
+            return True
+        if not r.get('ran') or not r.get('followed'):
+            return False
+        key = t, r['ran']
+        if key not in self.told:
+            self.told[key] = self.followed(t, r['ran'])
+        return self.told[key] == r['followed']
+
+    def ran_row(self, t):
+        """What a result's row says of what the run ran."""
+        ran = self.rule.ran(t) if t in self.extra else None
+        side = ran and self.followed(t, ran)
+        return {'ran': self.rule.keep_ran(ran), 'followed': side} if side else {}
+
     def last(self, t, theirs=None):
         """The last result on this code, or None; with `theirs`, on code with that original's side and our answers here."""
-        rows = [r for r in self.rows.get(t, ()) if (r.get('fingerprint') == self.fps[t] if theirs is None else
-                                                    r.get('theirs') == theirs and r['ours'] == self.extra[t]['ours'])]
+        rows = [r for r in self.rows.get(t, ()) if (r.get('fingerprint') == self.fps[t] or
+                                                    t in self.extra and self.extra[t]['ours'] and r.get('ours') == self.extra[t]['ours'] and self.same_theirs(t, r)
+                                                    if theirs is None else r.get('theirs') == theirs and r['ours'] == self.extra[t]['ours'])]
         if 'startup' in self.extra.get(t, {}).get('programs', ()):   # an address added since: the original might stop where it ran on
             rows = [r for r in rows if self.stops <= self.stop_sets.get(r.get('stops'), set())]
         return rows[-1] if rows else None
@@ -552,7 +579,7 @@ def run_due(args, root, reason, path, rows_before, tests, judge, requested):
 
     def record(t, result, took):
         row = {'test': t, 'repo': repo, 'fingerprint': fps[t], 'result': result, 'time': local_now(), 'commit': commit,
-               'secs': took, 'run': run_id, 'of': len(to_run), **judge.extra.get(t, {})}
+               'secs': took, 'run': run_id, 'of': len(to_run), **judge.extra.get(t, {}), **judge.ran_row(t)}
         if reason:
             row['reason'] = reason
         if args.force:
@@ -696,7 +723,7 @@ def carry(root, base, reason, repo, dry_run=False, allow=()):
             continue
         out.append({'test': name, 'repo': repo, 'fingerprint': new_fps[name], 'result': 'ok', 'time': now, 'commit': commit,
                     'carried': True, 'from': base, 'from_fingerprint': r['fingerprint'], 'reason': reason, 'allowed': differ,
-                    **judge.extra.get(name, {})})
+                    **judge.extra.get(name, {}), **({'ran': r['ran'], 'followed': judge.followed(name, r['ran'])} if name in judge.extra and r.get('ran') else {})})
         counts['carried'] += 1
     old_tree.close()
     if not dry_run:

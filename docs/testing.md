@@ -402,6 +402,7 @@ tests, though most changes alter nothing they compare. They now count by the two
 
 With both as they were when the test passed, it cannot come out otherwise, so it is passed. What follows from it:
 
+- **After its first run a test counts by what that run ran.** See below.
 - **`status` says why a test is due**: its answer changed; the original's side changed; no recorded inputs (with the
   reason); an unsteady answer; a stop was added to `NOT_PORTED`; no pass yet that counts by answers; our program gave
   no answers (it did not build).
@@ -434,6 +435,37 @@ With both as they were when the test passed, it cannot come out otherwise, so it
 - `carry-answers --at <checkout> --reason "..."` gives the passes a checkout has by its files to the same tests by
   their answers there, for the change from the one rule to the other. A test that drew shared numbers after others gets
   none: it runs once. Only the lead runs it; `--dry-run` counts.
+
+#### Counting by what a run ran
+
+By the rule above, the helpers without an `OPS` table and the test modules count whole, and an op module counts by what an operation could reach.
+So one line in a function that a single test calls could send every start-up test back. A run therefore notes which Python functions
+it ran (`Follow` in `tools/test_answers.py`), and its row in the ledger names that list. From then on such a test is due by a change on the
+original's side only when one of these changed:
+
+- **a function that ran**, in the test or as the modules were imported, with its decorators, default values and any function made inside it;
+- **a value one of those reads by its name**: a constant, a table, a list of hooks, a member of a class, and what that value is made from. A
+  value of another module counts once something that counts names that module;
+- **the names there are**: a function that did not run counts by being there, once a function that ran uses its name. So a method put over
+  another, or a function taken away, makes the test due; what is written in one that did not run does not;
+- **a statement outside every function**, unless it only gives a name a plain value or imports something;
+- the branches of an `op()` for the test's own operations, any other file it lists, and the harness, all as before.
+
+These no longer send other tests back: a new operation, an entry in a list of source files, a new helper that does nothing when it is made, a new
+test in a module, a function changed that few tests run. **A helper whose constructor puts hooks on the emulator still does**, and so does an address
+added to `NOT_PORTED`: both change what every test's run could do, and the list does not say which of the original's code ran.
+
+What cannot be followed falls back to the rule above, and `status` says "its last pass has no list of what it ran, so its files count":
+
+- a pass from before there were lists, or one whose list is gone;
+- a test that was not the first of its process. An earlier test may have left it something ready made, a table say, by functions its own list would
+  not have. Every start-up test has a process of its own; of leaf tests that share a build only the first gets a list.
+
+A file that uses `globals()`, `vars()`, `eval()`, `__dict__` or the like reads names it does not spell out, so it counts whole
+(`startup_run.py`'s snapshots are known). So does one with a function made in a way this does not follow, under an `if` say.
+
+The lists are in `<ledger>.answers/ran/`, about 8 KB each, the last 3,000 used. Only a function's first call is noted, so a run costs a fixed
+part of a second, however long it is. `status` takes about 0.1 s for each test whose files changed.
 
 `test_ledger.py selftest` checks these on a small project of its own (`tools/test_answers_selftest.py`).
 

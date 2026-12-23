@@ -12,7 +12,8 @@ calling the test's function with the runner (startup_run.run, leaf_run.run) repl
 done for keeps the rule every other test has: any change to a file it lists or includes counts.
 
 Run by the tests' Python: `record` writes the inputs, `build` builds a program, `checked` is the test runner with each
-recorded test's fingerprint checked against what it really does.
+recorded test's fingerprint checked against what it really does. That runner also notes which functions each test ran: from
+then on only those count of the original's side, with the values they read (Follow, Helpers.followed).
 """
 import ast
 import collections
@@ -60,6 +61,7 @@ TODAYS_RULE = {
 FORMAT = 'answers 1'
 C_FILES = ('.h', '.hpp', '.hh', '.inc', '.c', '.cc', '.cpp', '.cxx', '.mm', '.m')
 KEPT_PROGRAMS = 60         # the answers of this many programs are kept, the last used
+KEPT_LISTS = 3000          # and this many lists of what a test ran
 ASK_SECS = 600             # startup_run.OURS_SECS: a case that takes longer fails its test
 ASK_AGAIN = 4              # how often an answer that changed is asked for again, to see whether it is steady
 RECORD_INSTRUCTIONS = 60_000_000   # of the original, for one test's inputs: past it the test is not recorded
@@ -156,9 +158,19 @@ def _pure(v):
                    (n.func.id if isinstance(n.func, ast.Name) else getattr(n.func, 'attr', None)) not in AT_IMPORT for n in ast.walk(v))
 
 
-Part = collections.namedtuple('Part', 'inside when what dump names watch')
+Part = collections.namedtuple('Part', 'inside when what dump names watch form who')
 # A part of a file that counts or not by itself: inside another (its index, or None), when = 'always', 'named' (one of the names
 # `what` is read by something counted) or 'kind' (one of the ops `what` is given); watch: (class, function) for a function.
+# form = 'function', 'test' (a function @test registers), 'class' (its members are parts), 'whole' (a class that is one part), 'import'
+# or 'code'; who: a function's or a class's name, as __qualname__ has it.
+
+# Code that may read names it does not spell out: such a file is not taken apart. startup_run.py's own use of them (the snapshots,
+# which keep whatever there is) is known.
+UNFOLLOWED = re.compile(rb'__doc__|__dict__|\b(?:globals|locals|vars|dir|eval|exec)\(')
+
+
+def in_harness(f):
+    return f.startswith('tests/native/') or f.startswith('tests/differential/') and not f.startswith('tests/differential/test_')
 
 
 class Helpers:
@@ -174,7 +186,9 @@ class Helpers:
 
     A member counts whatever object it is read from. What this leaves out is watched when the test really runs (checked)."""
 
-    def __init__(self, read, ops):
+    def __init__(self, read, ops, follow=False):
+        """follow: for `followed`: a class with a base is taken apart too, and a member may then be any class's."""
+        self.follow = follow
         self.read, self.ops = read, {m: set(o) for m, o in ops.items() if read(OBJECTS + m + '.py') is not None}
         self.trees = {}
         self.classes = collections.defaultdict(list)
@@ -193,6 +207,8 @@ class Helpers:
         self.gives = {f for f in self.parts if _gives_ops(self.tree(f))}
         self.every_kind = set().union(*self.ops.values(), *[p.what for ps in self.parts.values() for p in ps if p.when == 'kind'])
         self.whole = {}
+        self.givers = {}
+        self.others = {}   # for `followed`: the parts of the other Python files
 
     def tree(self, f):
         if f not in self.trees:
@@ -344,9 +360,10 @@ class Helpers:
         """A file's parts, in order. m: its op module's name (None: startup_run.py)."""
         parts = []
 
-        def add(inside, when, what, dumped, named=None, watch=None, cls=None):
+        def add(inside, when, what, dumped, named=None, watch=None, cls=None, form='code', who=None):
+            cls = None if self.follow else cls
             parts.append(Part(inside, when, frozenset(what), dumped if isinstance(dumped, str) else ast.dump(dumped),
-                              _names(dumped, f, cls) if named is None else named, watch))
+                              _names(dumped, f, cls) if named is None else named, watch, form, who))
             return len(parts) - 1
 
         def own(names, cls):   # how a definition is read: by its name in its file, and as a member
@@ -357,12 +374,15 @@ class Helpers:
             decorated = any(not (isinstance(d, ast.Name) and d.id in ('staticmethod', 'classmethod', 'property')) for d in fn.decorator_list)
             head = copy.copy(fn)
             head.body = []
+            registers = [ast.dump(d.func) for d in fn.decorator_list if isinstance(d, ast.Call)] == ["Name(id='test', ctx=Load())"] and \
+                len(fn.decorator_list) == 1 and re.search(rb'^from check import (?:\w+, )*test\b', self.read(f), re.M)
+            is_it = {'form': 'test' if registers else 'function', 'who': '%s.%s' % (cls, fn.name) if cls else fn.name}
             if is_op and m:
-                me = add(inside, 'kind', self.ops[m], head, watch=(cls, 'op'))
-            elif decorated or fn.name.startswith('__'):
-                me = add(inside, 'always', (), head)
+                me = add(inside, 'kind', self.ops[m], head, watch=(cls, 'op'), **is_it)
+            elif decorated and not registers or fn.name.startswith('__'):
+                me = add(inside, 'always', (), head, **is_it)
             else:
-                me = add(inside, 'named', own([fn.name], cls), head, watch=(cls, fn.name))
+                me = add(inside, 'named', own([fn.name], cls), head, watch=(cls, fn.name), **is_it)
             statements(fn.body, me, is_op, cls)
 
         def statements(body, inside, is_op, cls):
@@ -370,7 +390,8 @@ class Helpers:
                 kinds = self._kinds(n.test, m) if is_op and isinstance(n, ast.If) else None
                 if kinds is not None:
                     branch = ast.If(test=n.test, body=n.body, orelse=[])
-                    named = _names(ast.Module(body=n.body, type_ignores=[]), f, cls) | (_names(n.test, f, cls) - {'"' + k for k in kinds})
+                    c = None if self.follow else cls
+                    named = _names(ast.Module(body=n.body, type_ignores=[]), f, c) | (_names(n.test, f, c) - {'"' + k for k in kinds})
                     add(inside, 'kind', kinds, ('else ' if n.orelse else '') + ast.dump(branch), named)
                     statements(n.orelse, inside, is_op, cls)
                 elif isinstance(n, ast.Assign) and len(n.targets) == 1 and _of_module(n.targets[0]) == 'self' and _pure(n.value):
@@ -378,14 +399,28 @@ class Helpers:
                 else:
                     add(inside, 'always', (), n, cls=cls)
 
-        def members(body, inside, cls):
+        def one_by_one(body):   # `a, b = 1, 2` as two values
             for n in body:
+                t, v = (n.targets[0], n.value) if isinstance(n, ast.Assign) and len(n.targets) == 1 else (None, None)
+                if self.follow and isinstance(t, ast.Tuple) and isinstance(v, ast.Tuple) and len(t.elts) == len(v.elts) and _pure(v) and \
+                        all(isinstance(x, ast.Name) for x in t.elts) and not any(isinstance(x, ast.Starred) for x in v.elts):
+                    yield from (ast.Assign(targets=[a], value=b) for a, b in zip(t.elts, v.elts))
+                else:
+                    yield n
+
+        def members(body, inside, cls):
+            for n in one_by_one(body):
                 if isinstance(n, ast.FunctionDef):
                     function(n, inside, cls)
-                elif isinstance(n, ast.ClassDef) and not cls and not (n.bases or n.keywords or n.decorator_list):
-                    members(n.body, add(inside, 'named', own([n.name], None), 'class ' + n.name, set()), n.name)
+                elif isinstance(n, ast.ClassDef) and not cls and not (n.bases and not self.follow or n.keywords or n.decorator_list):
+                    bases = set().union(*[_names(b, f) for b in n.bases])
+                    text = 'class %s%s' % (n.name, ''.join(' ' + ast.dump(b) for b in n.bases))
+                    members(n.body, add(inside, 'named', own([n.name], None), text, bases, form='class', who=n.name), n.name)
                 elif isinstance(n, ast.ClassDef) and not n.decorator_list and not n.keywords:
-                    add(inside, 'named', own([n.name], None), n)
+                    add(inside, 'named', own([n.name], None), n, form='whole', who='%s.%s' % (cls, n.name) if cls else n.name)
+                elif isinstance(n, (ast.Import, ast.ImportFrom)):
+                    add(inside, 'always', own([(a.asname or a.name).split('.')[0] for a in n.names], cls), n,
+                        form='code' if n.names[0].name == '*' else 'import')
                 elif isinstance(n, ast.Assign) and _pure(n.value) and all(
                         isinstance(x, (ast.Name, ast.Tuple, ast.Store)) for t in n.targets for x in ast.walk(t)):
                     add(inside, 'named', own([x.id for t in n.targets for x in ast.walk(t) if isinstance(x, ast.Name)], cls), n)
@@ -453,6 +488,125 @@ class Helpers:
         unused = [[f, *p.watch] for f, ps in self.parts.items() for i, p in enumerate(ps) if p.watch and i not in live[f]]
         return json.dumps(out), got, unused, sorted(kinds & self.every_kind)
 
+    # --- the same, narrowed to what a run of the test ran ---
+    def _parts_of(self, f):
+        """The parts of any Python file, or None for one that counts whole."""
+        if f in self.parts:
+            return self.parts[f]
+        if f not in self.others:
+            self.others[f] = None
+            if in_harness(f) or not UNFOLLOWED.search(self.read(f)):
+                known, body = set(), []
+                for n in self.tree(f).body:
+                    if isinstance(n, ast.Assign) and len(n.targets) == 1 and isinstance(n.targets[0], ast.Name) and \
+                            f in RUNNERS.values() and self._source_list(n.value, known):   # what a test module lists, it may read itself
+                        known.add(n.targets[0].id)
+                    else:
+                        body.append(n)
+                self.others[f] = self._parts(ast.Module(body=body, type_ignores=[]), None, f)
+        return self.others[f]
+
+    def _gives(self, f):
+        if f not in self.givers:
+            self.givers[f] = _gives_ops(self.tree(f))
+        return self.givers[f]
+
+    @staticmethod
+    def _that_ran(parts, names):
+        """The parts that are, or hold, the functions of these names, or None when one is made in a way this does not follow."""
+        out = set()
+        for name in names:
+            hit = {i for i, p in enumerate(parts) if p.who == name and p.form in ('function', 'test') or
+                   p.form == 'whole' and name.startswith(p.who + '.') or
+                   name.endswith('<lambda>') and 'Lambda(' in p.dump and (p.form != 'code' or p.inside is None or parts[p.inside].form == 'class')}
+            if not hit:
+                return None
+            out |= hit
+        return out
+
+    def followed(self, files, words, ran, whole):
+        """What counts for a test whose last run is known: (as text, its op modules), or None when it cannot be told. files: all
+        its Python; ran: {'functions': {file: [name]}, 'ops': [...]}, as Follow and the recorder noted them; whole(file): a
+        whole file's hash.
+
+        A function counts when it ran, as the test did or as the modules were imported. One that did not run counts only by being
+        there (and by its decorators and defaults, when they do something), once something that counts names it: the run came by
+        without it, so what is in it changes nothing. All else counts as in `counted`: a value or an import when it is named,
+        any other statement outside the functions always."""
+        functions = collections.defaultdict(set, {f: set(n) for f, n in ran['functions'].items()})
+        if any(self.read(f) is None for f in functions):
+            return None
+        parts = {f: self._parts_of(f) for f in sorted(set(files) | set(functions)) if self.read(f) is not None}
+        did = {f: self._that_ran(ps, functions[f]) if not in_harness(f) else set(range(len(ps))) for f, ps in parts.items() if ps is not None}
+        parts.update({f: None for f, d in did.items() if d is None})
+        names, kinds = set(), set(words) | set(ran['ops'])
+        for f in [f for f, ps in parts.items() if ps is None]:
+            if f in self.parts:
+                return None
+            n, k = self._of_whole(f)
+            names |= n
+            kinds |= k | _texts(n) & self.every_kind
+        gives = self.gives | {f for f, ps in parts.items() if ps is not None and f not in self.parts and self._gives(f)}
+        busy = {(f, p.inside) for f, ps in parts.items() for p in ps or () if p.when == 'always' and p.form == 'code' and
+                p.inside is not None and ps[p.inside].form == 'class'}   # the classes that do something as they are made
+        got, live, there = set(), {f: set() for f in parts}, {f: set() for f in parts}
+        more = True
+        while more:
+            more = False
+            for m, o in self.ops.items():
+                f = OBJECTS + m + '.py'
+                if m not in got and f in parts and (m not in self.quiet or o & kinds or '@' + m in names or self.attrs[m] & names or
+                                                    any(not n.endswith('.__init__') for n in functions[f])):
+                    got.add(m)
+                    more = True
+                    for _, _, n in self.lines[m]:
+                        names |= n
+            for f, ps in parts.items():
+                if ps is None or f in self.parts and f != START and Path(f).stem not in got:
+                    continue
+                known = {'@' + Path(f).stem, '"' + Path(f).stem} & names   # what a module holds is only reached through it, or in it
+                for i, p in enumerate(ps):
+                    if i in live[f] or p.inside is not None and p.inside not in live[f]:
+                        continue
+                    read = p.what & names if known or p.inside is not None else {x for x in p.what & names if x[0] != '.'}
+                    counts = p.when == 'always' or p.when == 'named' and read or p.when == 'kind' and p.what & kinds or i in did[f]
+                    if p.form in ('function', 'test') and i not in did[f]:
+                        if counts and i not in there[f]:
+                            there[f].add(i)
+                            more = True
+                            names |= p.names if self._does(p) else set()
+                        continue
+                    if p.form == 'class':
+                        counts = counts or (f, i) in busy or any(n.startswith(p.who + '.') for n in functions[f])
+                    elif p.form == 'import':
+                        counts = read
+                    if not counts:
+                        continue
+                    live[f].add(i)
+                    more = True
+                    names |= p.names
+                    kinds |= _texts(p.names) & self.every_kind
+                    if f in gives:
+                        kinds |= {n.split()[0] for n in _texts(p.names) if n.split()}
+            if ANY_MEMBER in names and not {'.' + n for n in _texts(names)} <= names:
+                names |= {'.' + n for n in _texts(names)}
+                more = True
+        out = []
+        for f, ps in parts.items():
+            m = Path(f).stem if f in self.parts and f != START else None
+            if ps is None or in_harness(f):
+                out.append([f, whole(f)])
+            elif not m or m in got:
+                text = [ps[i].dump if i in live[f] or self._does(ps[i]) else 'there: ' + ps[i].who for i in sorted(live[f] | there[f])]
+                out.append([f, sha(json.dumps([text, [sorted(self.ops[m] & kinds), [[g, d] for g, d, _ in self.lines[m]]] if m else []]))])
+        nothing = sha(json.dumps([[], []]))   # a file of which nothing counts might as well not be there
+        return json.dumps([x for x in out if x[1] != nothing] + [['order', [o for o in self.order if o[1] in got]]]), got
+
+    @staticmethod
+    def _does(p):
+        """Whether a function's decorators or defaults do something when it is defined (@test only registers it)."""
+        return p.form == 'function' and ('Call(' in p.dump or not p.dump.endswith('decorator_list=[])'))
+
 
 class Theirs:
     """The original's side of each test, hashed, from the files `read` gives."""
@@ -460,7 +614,7 @@ class Theirs:
     def __init__(self, read, record, programs):
         self.read, self.record, self.programs = read, record, programs   # programs: kind -> the files it is built from
         self.helpers = Helpers(read, record['ops']) if read(START) is not None and record['ops'] else None
-        self.whole = {}
+        self.whole, self.follower = {}, None
 
     def _whole(self, f):
         if f not in self.whole:
@@ -492,6 +646,23 @@ class Theirs:
                 out.append((f, self._whole(f)))
         return sha(json.dumps(sorted(out)))
 
+    def followed(self, files, rec, ran):
+        """The same, of the functions one run of it ran (Helpers.followed), or None."""
+        if not self.helpers:
+            return None
+        python = {f for f in files if f.endswith('.py')}
+        if not self.follower:
+            self.follower = Helpers(self.read, self.record['ops'], follow=True)
+        found = self.follower.followed(python, set(rec['words']), ran, self._whole)
+        if not found:
+            return None
+        text, got = found
+        ours = set().union(*[self.programs[k] for k in {k for k, _ in rec['inputs']}])
+        counted = {f for f in python | set(ran['functions']) if f == START or f not in self.helpers.parts or Path(f).stem in got}
+        opened = set(rec['opened']) | {o for f, o in self.record['at_import'] if (f in counted or not f) and f != 'tools/cxx_standard.py'}
+        return sha(json.dumps([text] + [(f, self._whole(f)) for f in sorted(set(files) - python | opened)
+                                        if not (f.endswith(C_FILES) and f in ours and f not in opened)]))
+
 
 # --- the rule, as the ledger uses it ---
 
@@ -504,6 +675,7 @@ class Rule:
         self.root, self.tests, self.files_of, self.python = root, tests, files_of, python
         self.version, self.code, self.cache, self.say = version, code, cache, say
         self.build = Path(os.environ.get('ALBW_TEST_BUILD') or root / 'build' / 'difftests') / 'shared'
+        self.side = None        # for `followed`: this checkout's, with its files taken apart
         self.unsteady = {}      # test -> [the number of an input]
         self.answers, self.dirty = {}, set()
         candidates = [t for t in tests if set(tests[t]['sources']) & set(RUNNERS.values())]
@@ -610,6 +782,45 @@ class Rule:
     def theirs(self, read=None):
         """{test: the original's side}, of this checkout, or with the files as `read` gives them (a commit's)."""
         return self._sides(read) if read else self.theirs_now
+
+    def followed(self, t, ran):
+        """The original's side of a test, of what one run of it ran, or None when that cannot be told."""
+        if not self.side:
+            self.side = Theirs(self._read, self.record, self.programs)
+        rec = self.recorded[t]
+        text = self.side.followed(self.files_of(t, self._read), rec, ran)
+        return text and sha(json.dumps([FORMAT, counted_env(), self._dump() if any(k == 'startup' for k, _ in rec['inputs']) else '', text]))[:20]
+
+    def ran(self, t):
+        """What the checked runner noted of a test's run, with what ran of its files as they were imported, or None."""
+        try:
+            ran = json.loads((self.folder / ('ran-%s.json' % t)).read_text())
+        except (OSError, ValueError):
+            return None
+        for f in set(self.files_of(t, self._read)) & set(self.record['imported']):
+            ran['functions'][f] = sorted(set(ran['functions'].get(f, ())) | set(self.record['imported'][f]))
+        return ran
+
+    def keep_ran(self, ran):
+        """Keeps a list beside the answers, by its contents: its name."""
+        text = json.dumps(ran, sort_keys=True)
+        name = sha(text)[:20]
+        f = self._made(self.cache / 'ran') / (name + '.json')
+        if not f.is_file():
+            new = f.with_suffix('.%d' % os.getpid())
+            new.write_text(text)
+            os.replace(new, f)
+            for p in sorted(f.parent.glob('*.json'), key=lambda p: p.stat().st_mtime)[:-KEPT_LISTS]:
+                p.unlink(missing_ok=True)
+        return name
+
+    def kept_ran(self, name):
+        f = self.cache / 'ran' / (name + '.json')
+        try:
+            os.utime(f)
+            return json.loads(f.read_text())
+        except (OSError, ValueError):
+            return None
 
     # --- our side ---
     def _file(self, kind):
@@ -859,8 +1070,16 @@ def record(root, folder, asked):
     import arm_original
     import check
     import native
+    called = {}   # the functions that run as the modules are imported: what they make is part of every test that lists them
+    sys.setprofile(lambda frame, event, _: called.setdefault(id(frame.f_code), frame.f_code) if event == 'call' else None)
     for m in sorted(p.stem for p in (root / 'tests/differential').glob('test_*.py')):
         __import__(m)
+    sys.setprofile(None)
+    imported = collections.defaultdict(set)
+    for code in called.values():
+        f, name = os.path.realpath(code.co_filename), code.co_qualname.split('.<locals>')[0]
+        if f.startswith(top) and code.co_flags & 1 and not name.endswith(('comp>', '<genexpr>')):   # 1: a function's, not a class's or a module's
+            imported[f[len(top):].replace(os.sep, '/')].add(name)
     if hasattr(arm_original, '_count_block'):
         arm_original._count_block()   # built before anything is refused: the emulator's own limit
     ops, words, stops, units = {}, set(), [], {}
@@ -973,7 +1192,8 @@ def record(root, folder, asked):
         now['test'] = None
         shares = any(x.getstate() != state for x, state in generators)   # draws from a generator that others draw from too
         out[t] = {'why': why} if why else {'shares': shares, 'inputs': now['inputs'], 'opened': sorted(now['opened']), 'words': sorted(now['words'])}
-    (folder / 'record.json').write_text(json.dumps({'ops': ops, 'stops': stops, 'units': units, 'at_import': sorted(set(at_import)), 'tests': out}))
+    (folder / 'record.json').write_text(json.dumps({'ops': ops, 'stops': stops, 'units': units, 'at_import': sorted(set(at_import)),
+                                                    'imported': {f: sorted(n) for f, n in sorted(imported.items()) if not in_harness(f)}, 'tests': out}))
 
 
 def build(root, kind):
@@ -1015,8 +1235,8 @@ def checked(root):
     given = json.loads((folder / 'expected.json').read_text())
     expected, left_out = given['asked'], given['left_out']
     _paths(root)
-    now = {'test': None, 'asked': [], 'ran': set()}
-    watching, generators = [], []
+    now = {'test': None, 'asked': [], 'ran': set(), 'ops': set()}
+    watching, generators, before = [], [], []   # before: the tests run before this one in this process
     real = subprocess.run
 
     def run(cmd, *a, **k):
@@ -1036,16 +1256,21 @@ def checked(root):
             @functools.wraps(fn)
             def watched(c):
                 if not watching:   # every module is loaded by the first test
-                    watching.append(watch(root, left_out, given['ops'], now))
+                    watching.append(Follow(root))
+                    watch(root, left_out, given['ops'], now)
                     generators.extend(_generators())
                 if name not in expected:
+                    before.append(name)
                     return fn(c)
                 _rewind(generators)
-                now.update(test=name, asked=[], ran=set())
+                now.update(test=name, asked=[], ran=set(), ops=set())
                 try:
                     fn(c)
                 finally:
                     now['test'] = None
+                    before.append(name)
+                if len(before) == 1:   # what a later test found done by an earlier one is not in its own list: it gets none
+                    (folder / ('ran-%s.json' % name)).write_text(json.dumps(dict(watching[0].ran(), ops=sorted(now['ops']))))
                 c.check(not now['ran'], 'it ran what its fingerprint leaves out (tools/test_answers.py, Helpers): %s' % ', '.join(sorted(now['ran'])[:8]))
                 if not c.failed:
                     compare(c, name, now['asked'], expected[name], folder)
@@ -1055,6 +1280,53 @@ def checked(root):
     check.test = test
     import run_tests
     return run_tests.main([])
+
+
+class Follow:
+    """Notes which functions of the repo's Python run from now on, those the harness has left out (a change to it counts for every
+    test). Each gets a first call that notes it and puts its own code back, so only a function's first call costs anything. A
+    function made inside another counts as that one. Every function there is is found through the garbage collector, so one kept in
+    a table, wrapped by a decorator or in a second copy of its module is seen too."""
+
+    def __init__(self, root):
+        import gc
+        self.top, self.noted = str(root.resolve()) + os.sep, set()
+        self.paths = {}
+        self.modules = set(self._modules())
+        for fn in gc.get_objects():
+            if type(fn) is type(_paths):
+                rel = self._rel(fn.__code__.co_filename)
+                if rel and not in_harness(rel) and rel != 'tools/test_answers.py':
+                    self._arm(fn, (rel, fn.__code__.co_qualname.split('.<locals>')[0]))
+
+    def _rel(self, path):
+        if path not in self.paths:
+            real = os.path.realpath(path)
+            rel = real[len(self.top):].replace(os.sep, '/')
+            self.paths[path] = rel if real.startswith(self.top) and real.endswith('.py') and not rel.startswith('build/') else None
+        return self.paths[path]
+
+    def _modules(self):
+        return {self._rel(f) for f in [getattr(m, '__file__', None) for m in list(sys.modules.values())] if f} - {None}
+
+    def _arm(self, fn, name):
+        code = fn.__code__
+
+        def first(*a, **k):
+            self.noted.add(name)
+            fn.__code__ = code
+            return fn(*a, **k)
+        call = (lambda *a, **k: 'first'.call(*a, **k)).__code__   # an object with it takes the text's place: the code runs with the function's own globals
+        holder = type('First', (), {'call': staticmethod(first)})()
+        fn.__code__ = call.replace(co_consts=tuple(holder if x == 'first' else x for x in call.co_consts), co_freevars=code.co_freevars,
+                                   co_filename=code.co_filename, co_name=code.co_name, co_qualname=code.co_qualname, co_firstlineno=code.co_firstlineno)
+
+    def ran(self):
+        """{'functions': {file: [name]}}; a module first imported as the test ran counts whole (no part has the name '')."""
+        out = {f: [''] for f in sorted(self._modules() - self.modules) if not in_harness(f)}
+        for f, name in sorted(self.noted):
+            out.setdefault(f, []).append(name)
+        return {'functions': out}
 
 
 def watch(root, left_out, every, now):
@@ -1072,6 +1344,7 @@ def watch(root, left_out, every, now):
                 now['ran'].add('%s: %s' % (key[0], key[2]))
             if key[2] == 'op' and len(a) > 1 and isinstance(a[1], str) and a[1].split():
                 kind = a[1].split()[0]
+                now['ops'].add(kind)
                 if kind in every and kind not in kinds:
                     now['ran'].add('%s: the op %s' % (key[0], kind))
             return fn(*a, **k)
