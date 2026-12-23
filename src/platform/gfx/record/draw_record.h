@@ -353,6 +353,10 @@ public:
     // `size` bytes of ours that the GPU finds at `address` from now on: told where the game flushes its cache or copies them to the GPU's memory.
     // What was made from the bytes there before (vertices, a texture) is made again.
     virtual void changed(const void* bytes, uint32_t address, uint32_t size) = 0;
+    // `size` bytes that are given back or handed out anew: what was told of them is forgotten, by where they are in our memory (lists, objects,
+    // the bytes an address stands for) or by their 3DS address (lists, and the address itself).
+    virtual void freed(const void* bytes, size_t size) = 0;
+    virtual void freed(uint32_t address, uint32_t size) = 0;
 
 protected:
     ~Listener() = default;
@@ -377,9 +381,11 @@ public:
     void forget_object(const void* object) override;
     uint32_t program(const std::string& name) override;
     void changed(const void* bytes, uint32_t address, uint32_t size) override;
+    void freed(const void* bytes, size_t size) override;
+    void freed(uint32_t address, uint32_t size) override;
 
     std::string program_name(uint32_t program) const;
-    // What was told of with changed() since the last time this was asked.
+    // What was told of with changed() since the last time this was asked, and what was freed of it.
     struct Range { uint32_t address = 0, size = 0; };
     std::vector<Range> take_changed();
     // The bytes at an address, and how many follow it; null and 0 for a place no one told about.
@@ -415,13 +421,12 @@ inline void tell_list_ends(Place list) {
     if (told)
         told->end_list(list);
 }
-// A list whose words aren't all told: what was is let go, so that a call of it counts in lists_not_told.
-inline void tell_list_dropped() {
+// A list whose words aren't all told: what was is let go, and any list there was at its place, so that a call of it counts in lists_not_told.
+inline void tell_list_dropped(Place list) {
     if (!told)
         return;
-    static const char kNowhere = 0;
-    told->end_list(&kNowhere);
-    told->forget_list(&kNowhere);
+    told->end_list(list);
+    told->forget_list(list);
 }
 inline void tell_list_moved(Place from, Place to) {
     if (told)
@@ -434,6 +439,14 @@ inline void tell_call(Place list) {
 inline void tell_changed(const void* bytes, uint32_t address, uint32_t size) {
     if (told)
         told->changed(bytes, address, size);
+}
+inline void tell_freed(const void* bytes, size_t size) {
+    if (told)
+        told->freed(bytes, size);
+}
+inline void tell_freed(uint32_t address, uint32_t size) {
+    if (told)
+        told->freed(address, size);
 }
 
 }  // namespace record

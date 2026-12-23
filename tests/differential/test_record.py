@@ -53,7 +53,7 @@ def _t(name, function, exe, sources):
     return _run
 
 
-for _n in ['settings', 'outside', 'stay', 'lists', 'order', 'sources', 'threads', 'changes']:
+for _n in ['settings', 'outside', 'stay', 'lists', 'order', 'sources', 'threads', 'changes', 'freed']:
     _t('record_' + _n, _n, _recorder, RECORDER)
 for _n in ['state', 'fixed', 'combiner', 'textures', 'vertices', 'shaders', 'screens']:
     _t('record_told_' + _n, _n, _told, TOLD)

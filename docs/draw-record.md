@@ -74,7 +74,8 @@ setting we forgot to pass on, and the tests can say so.
 | calls it | `call(place)` |
 | copies its words into the frame instead of calling it | `call(place)` too: to the GPU it is the same |
 | changes words in it after it was made | the whole list told again, at the same place (`begin_list` to `end_list`) |
-| moves it, frees it | `move_list`, `forget_list` |
+| moves it | `move_list` |
+| frees it, or its whole heap | `freed(bytes, size)` and `freed(address, size)` ("Memory that is freed") |
 
 The model instances whose shapes the game makes (`0x00171510`) are the known case of a change: a new number of corners and new switches before every
 call.
@@ -102,9 +103,27 @@ call.
 | a texture file's (`.ctpk`) | `render_mgr.cpp` | its 3DS address |
 | the shape renderer's shaders and its shapes' vertices | `primitive_renderer.cpp` | their bytes |
 
-A list whose words aren't all told is let go when it ends (`tell_list_dropped`), so a call of it counts in `lists_not_told` instead of passing for
-whole: the effects' states (`effect_renderer.cpp`), and the lists of the models that are changed before every call (`model_instance2.cpp`). A model
-file's own lists and the lights' tables are not told either, nor the rows the shape renderer sets for each of its shapes.
+A list whose words aren't all told is let go when it ends (`tell_list_dropped`), with any list there was at its place, so a call of it counts in
+`lists_not_told` instead of passing for whole: the effects' states (`effect_renderer.cpp`), and the lists of the models that are changed before
+every call (`model_instance2.cpp`). A model file's own lists and the lights' tables are not told either, nor the rows the shape renderer sets for
+each of its shapes.
+
+### Memory that is freed
+
+A list, a drawn object and the bytes of a texture are known by where they are. When the memory is given back, what comes to lie there is something
+else, and nothing may be taken for what was there before. No owner has to say so: the memory itself does, by its range.
+
+- **The game's heaps** (`src/game/sead/heap.cpp`): every block whose host memory goes back, one alone, all of an emptied heap's or all of a
+  destroyed one's, where no destructor runs. Both its bytes and its 3DS addresses are told. A block cut shorter tells the addresses it loses, or all
+  of it when it is cut from its front.
+- **The GPU's memory** (`src/game/graphics/gx_allocator.cpp`) is never freed. Its cursor is put back, so its addresses are told as they are given
+  out.
+
+`freed` forgets the lists, the objects' numbers and the bytes in the range. A list called there afterwards counts in `lists_not_told`, `bytes()`
+answers null, and `take_changed()` names the range, so that a texture made from it is let go too.
+
+**What this doesn't see:** a list written over another in memory that stays the owner's, by code that tells nothing. Such code names the place
+itself (`tell_list_dropped`), as the effects' states and the changing models do.
 
 ## Layouts and text
 

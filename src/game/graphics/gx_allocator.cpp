@@ -7,6 +7,7 @@
 #include "game/common/not_ported.h"
 #include "game/sdk/gx.h"
 #include "game/sead/heap.h"
+#include "platform/gfx/record/draw_record.h"
 
 namespace albw {
 
@@ -170,6 +171,16 @@ uint32_t GxAllocator::allocate(uint32_t type, uint32_t kind, uint32_t id, uint32
     return answer;
 }
 
+// The next `size` bytes of a region. VRAM is never freed: its cursor is put back, and what our renderer was told of the bytes is forgotten once
+// they are given out again.
+static uint32_t allocateFrom(VramRegion& region, uint32_t size, uint32_t alignment) {
+    const uint32_t aligned = alignSigned(region.cursor, alignment);
+    region.cursor = aligned + size;
+    albw_gfx::record::tell_freed(aligned, size);
+    albw_gfx::record::tell_freed(nn::gx::virtualToPhysical(aligned), size);   // where the GPU finds it
+    return aligned;
+}
+
 uint32_t GxAllocator::allocateMemory(uint32_t type, uint32_t kind, uint32_t size) {
     uint32_t alignment = 0x80;
     switch (kind - 0x100) {
@@ -184,9 +195,7 @@ uint32_t GxAllocator::allocateMemory(uint32_t type, uint32_t kind, uint32_t size
     VramRegion* region = type == kAreaVramA ? currentA : type == kAreaVramB ? currentB : nullptr;
     if (!region)
         return 0;
-    const uint32_t aligned = alignSigned(region->cursor, alignment);
-    region->cursor = aligned + size;
-    return aligned;
+    return allocateFrom(*region, size, alignment);
 }
 
 // Main memory from the framework's heap or the current one: 0 for a size of 0 or less.
@@ -225,9 +234,7 @@ uint32_t GxAllocator::allocateVram(uint32_t size, uint32_t alignment, uint32_t p
         from = size <= roomA ? currentA : nullptr;
     if (!from)
         return allocateMain(size, int32_t(alignment));   // 0x0010CEE0
-    const uint32_t aligned = alignSigned(from->cursor, alignment);
-    from->cursor = aligned + size;
-    return aligned;
+    return allocateFrom(*from, size, alignment);
 }
 
 // 0x001B79E8

@@ -401,12 +401,65 @@ static void changes() {
     CHECK(s.size() == 1 && s[0].alpha_reference.value == 2, "told through the recorder in use");
 }
 
+// Memory given back: what was told of it is gone, and nothing beside it.
+static void freed() {
+    Recorder r;
+    const uint8_t block[64] = {}, other[8] = {};
+    const auto told = [&] {
+        std::vector<Place> all;
+        for (const int i : {0, 16, 63})
+            all.push_back(Place(block + i));
+        all.push_back(Place(other));
+        for (const uint32_t a : {0x1000u, 0x1010u, 0x103Fu, 0x1040u})
+            all.push_back(Place(a));
+        for (const Place& p : all) {
+            r.begin_list();
+            r.end_list(p);
+        }
+        r.changed(block, 0x2000, 64);
+        r.changed(other, 0x2010, 8);   // in the middle of the first
+        r.changed(block + 8, 0x3000, 8);
+        r.take_changed();
+        return all;
+    };
+    const auto left = [&](const std::vector<Place>& all) {   // a list that is played: 1
+        std::string out;
+        for (const Place& p : all) {
+            r.call(p);
+            r.close();
+            out += r.end_frame().lists_not_told ? '0' : '1';
+        }
+        for (const uint32_t a : {0x2000u, 0x2010u, 0x2018u, 0x3000u})
+            out += r.bytes(a) ? '1' : '0';
+        return out;
+    };
+    std::vector<Place> all = told();
+    const uint32_t first = r.object(block + 1), second = r.object(other);
+    CHECK(left(all) == "111111111111", "all told: " + left(all));
+    r.freed(block, 0);
+    r.freed(0x1000u, 0);
+    CHECK(left(all) == "111111111111" && r.take_changed().empty(), "nothing freed: " + left(all));
+    r.freed(block, 64);
+    CHECK(left(all) == "000111110100", "our bytes freed: " + left(all));
+    CHECK(r.object(block + 1) != first && r.object(other) == second, "what is drawn from there next is another");
+    const auto c = r.take_changed();
+    CHECK(c.size() == 3, "and what was made from the bytes is told of");
+    all = told();
+    r.freed(0x1010u, 0x30);
+    CHECK(left(all) == "111110011111", "addresses freed: " + left(all));
+    r.freed(0x2004u, 0x10);
+    CHECK(left(all) == "111110011011", "in the middle of the bytes: " + left(all));
+    CHECK(r.bytes(0x2003) && !r.bytes(0x2004) && !r.bytes(0x2013) && r.bytes(0x2014) == other + 4 && r.take_changed().size() == 1, "their edges");
+    r.freed(0u, 0xFFFFFFFFu);
+    CHECK(left(all) == "111100000000", "every address: " + left(all));
+}
+
 int main(int argc, char** argv) {
     albw_test::installQuietFaults();
     static const struct {
         const char* name;
         void (*run)();
-    } kTests[] = {{"settings", settings}, {"outside", outside}, {"stay", stay}, {"lists", lists}, {"order", order}, {"sources", sources}, {"threads", threads}, {"changes", changes}};
+    } kTests[] = {{"settings", settings}, {"outside", outside}, {"stay", stay}, {"lists", lists}, {"order", order}, {"sources", sources}, {"threads", threads}, {"changes", changes}, {"freed", freed}};
     for (const auto& t : kTests)
         if (argc > 1 && !strcmp(argv[1], t.name))
             t.run();

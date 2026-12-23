@@ -64,13 +64,27 @@ public:
     void forget_object(const void* o) override { recorder().forget_object(o); }
     uint32_t program(const std::string& name) override { return recorder().program(name); }
     void changed(const void* bytes, uint32_t address, uint32_t size) override { recorder().changed(bytes, address, size); }
+    void freed(const void* bytes, size_t size) override {
+        recorder().freed(bytes, size);
+        const char* const from = static_cast<const char*>(bytes);
+        const std::less<const char*> before;
+        dropIf([&](const Place& l) { return l.bytes && !before(static_cast<const char*>(l.bytes), from) && before(static_cast<const char*>(l.bytes), from + size); });
+    }
+    void freed(uint32_t address, uint32_t size) override {
+        recorder().freed(address, size);
+        dropIf([&](const Place& l) { return l.address && l.address - address < size; });
+    }
 
     std::vector<Place> lists;
     unsigned calls = 0, open = 0;   // of lists: since a "rltoldfrom", and those that wait to be closed
 
 private:
+    template <typename F>
+    void dropIf(F which) {
+        lists.erase(std::remove_if(lists.begin(), lists.end(), which), lists.end());
+    }
     void drop(const Place& p) {
-        lists.erase(std::remove_if(lists.begin(), lists.end(), [&](const Place& l) { return l.bytes == p.bytes && l.address == p.address; }), lists.end());
+        dropIf([&](const Place& l) { return l.bytes == p.bytes && l.address == p.address; });
     }
 };
 inline Watch& watch() {

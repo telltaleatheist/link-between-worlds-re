@@ -106,5 +106,16 @@ def lists_told(c):
         got = answers(ops + ['rltolddone', 'rltoldstate'], what)
         c.check(got[-1].partition(' calls ')[0].partition(' open ')[0] == want, '%s: %s, not %s' % (what, got[-1], want))
 
+    # memory let go: what was told of a list or of bytes there is forgotten, so a list made there and not told is missed and not taken for the old
+    # one; the list beside it stays
+    for how, want in (('kept', 'played played played played beside played, bytes'), ('free', 'missed missed missed missed beside played, no bytes, told so'),
+                      ('emptied', 'missed missed missed missed beside missed, no bytes, told so'), ('frame', 'missed missed missed missed beside missed, no bytes, told so'),
+                      ('destroyed', 'missed missed missed missed beside missed, no bytes, told so'), ('cut', 'played missed played played beside played, bytes'),
+                      ('front', 'missed missed missed missed beside played, no bytes, told so'),
+                      ('vram', 'missed missed beside played, no bytes, told so'), ('vramB', 'missed missed beside played, no bytes, told so'),
+                      ('untold', 'missed missed missed missed beside played, bytes')):
+        got = answers(UI + ['rltoldfreed ' + how], how)[-1]
+        c.check(got == want, 'memory let go, %s: %s, not %s' % (how, got, want))
+
     got = answers(test_layout_told.GAME_BASE + ['rltoldagain %x' % test_layout_told.GAME], 'made again')
     c.check(got == ['kept new new'], 'a pane and a text made again in the same place: %r' % got)

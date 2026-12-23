@@ -190,7 +190,7 @@ ModelInstance2::ModelInstance2(uint32_t address3ds) : ModelInstance(address3ds) 
             originalFaults(0x0010E4D8, "no room for a type 2 instance's commands: copied to address 0");
         mem_cpy(copy, buf, uint32_t(p.words) * 4);   // 0x0010E3C4
         p.commands = static_cast<uint32_t*>(copy);
-        albw_gfx::record::tell_list_dropped();   // it is changed before every call (0x00171510)
+        albw_gfx::record::tell_list_dropped(p.commands);   // it is changed before every call (0x00171510)
         CommandIterator it;
         it.base = p.commands;
         it.count = uint32_t(p.words);

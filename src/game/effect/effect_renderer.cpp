@@ -217,10 +217,13 @@ bool EffectRenderer::setUp(EffectHeap* heap_, gpu::BlockNode* block, uint8_t are
     lists2[1].assign(heap, words, 18);
     lists2[2].assign(heap, words, 18);
 
-    albw_gfx::record::tell_list_begins();   // the blend's and masks' part of the two alone
+    using namespace albw_gfx::record;
+    tell_list_begins();   // the blend's and masks' part of the two alone
     lists[0].assign(heap, words, uint32_t(stateWords(first, words) - words));
+    tell_list_dropped(lists[0].list);
+    tell_list_begins();
     lists2[0].assign(heap, words, uint32_t(stateWords(second, words) - words));
-    albw_gfx::record::tell_list_dropped();
+    tell_list_dropped(lists2[0].list);
     ready = 1;
     return true;
 }

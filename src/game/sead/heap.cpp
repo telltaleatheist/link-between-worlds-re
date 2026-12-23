@@ -6,6 +6,7 @@
 #include "game/common/not_ported.h"
 #include "game/sdk/os_memory.h"
 #include "game/sead/exp_heap.h"
+#include "platform/gfx/record/draw_record.h"
 
 namespace sead {
 
@@ -17,6 +18,18 @@ struct alignas(std::max_align_t) Heap::Block {
     uint32_t address;   // the 3DS address the original would have given the block
     void* record;       // the allocator's record of the block (its header on the 3DS)
     std::size_t hostSize;   // the host bytes after this record
+    uint32_t size;      // its bytes on the 3DS, as asked for
+
+    // What our renderer was told of the block is told to be forgotten (docs/draw-record.md, "Memory that is freed").
+    void forgotten() const {
+        albw_gfx::record::tell_freed(this + 1, hostSize);
+        albw_gfx::record::tell_freed(address, size);
+    }
+    // The block's host memory given back.
+    static void drop(Block* b) {
+        b->forgotten();
+        ::operator delete(b);
+    }
 };
 
 Heap::Block* Heap::blockOf(const void* p) {
@@ -46,7 +59,7 @@ Heap::~Heap() {
     while (blocks_) {
         Block* b = blocks_;
         blocks_ = b->next;
-        ::operator delete(b);
+        Block::drop(b);
     }
 }
 
@@ -65,6 +78,7 @@ void* Heap::tryAlloc(uint32_t allocSize, int32_t alignment, std::size_t host_siz
     b->address = address;
     b->record = record;
     b->hostSize = host_size;
+    b->size = allocSize;
     std::lock_guard<std::mutex> lock(hostLock_);
     b->prev = nullptr;
     b->next = blocks_;
@@ -95,7 +109,7 @@ void Heap::free(void* block) {
     if (!release(b->address, b->record))
         return;
     unlinkBlock_(b);
-    ::operator delete(b);
+    Block::drop(b);
 }
 
 void* Heap::resizeFront(void* block, uint32_t newSize) {
@@ -105,7 +119,9 @@ void* Heap::resizeFront(void* block, uint32_t newSize) {
     const uint32_t address = reserveResizeFront(b->address, b->record, newSize);
     if (address == 0)
         return nullptr;
+    b->forgotten();   // its first byte is at another address from here on
     b->address = address;
+    b->size = newSize;
     return block;
 }
 
@@ -116,7 +132,10 @@ void* Heap::resizeBack(void* block, uint32_t newSize) {
     const uint32_t address = reserveResizeBack(b->address, b->record, newSize);
     if (address == 0)
         return nullptr;
+    if (newSize < b->size)
+        albw_gfx::record::tell_freed(b->address + newSize, b->size - newSize);
     b->address = address;
+    b->size = newSize;
     return block;
 }
 
@@ -126,7 +145,7 @@ void Heap::freeAll() {
     while (blocks_) {
         Block* b = blocks_;
         blocks_ = b->next;
-        ::operator delete(b);
+        Block::drop(b);
     }
 }
 

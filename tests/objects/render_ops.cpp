@@ -39,6 +39,7 @@
 #include "game/graphics/font_holder.h"
 #include "game/graphics/font_rect_drawer.h"
 #include "game/sead/exp_heap.h"
+#include "game/sead/frame_heap.h"
 #include "game/sead/framework.h"
 #include "game/sead/method_tree.h"
 #include "game/sead/task_mgr.h"
@@ -480,7 +481,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
                                        "rcur", "rhold", "rreset", "rtab", "rsym", "runi", "rfind", "rfill", "rgx",
                                        "rsing", "rcfg", "rm1c", "rcull", "rsleep", "rpskip", "rroots", "rasset", "rdata", "renv", "rsw", "rclr", "rfset", "rdef", "rlight", "rlcut", "rlbuf", "rlent", "rltab", "rcam", "rshd", "rnames", "rgrp", "rload", "rshw",
                                        "rlword", "rlbyte", "rlname", "rlredo", "rlstate", "rlblend",
-                                       "rlyo", "rlyt", "rarc", "rshb", "rlytn", "rtex", "rtmax", "rtlong", "rcmp", "rmpage", "rsapp", "rltold", "rltoldlists", "rltoldfrom", "rltolddone", "rltoldagain", "rltoldstate", "rtred", "rattach", "rregf", "rcre", "rlay", "rfmsg", "rntext", "rlabel", "ruinfo", "rfit", "rreuse", "rdefer", "rcolor", "rring", "rkern", "rtabl", "rwrite", "rfarc", "rldraw", "rldrawg", "rldrawer", "rtdraw", "rtbox", "rtmat", "rpad", "rplace", "rldframe", "rlwmat", "rpat", "rfree",
+                                       "rlyo", "rlyt", "rarc", "rshb", "rlytn", "rtex", "rtmax", "rtlong", "rcmp", "rmpage", "rsapp", "rltold", "rltoldlists", "rltoldfrom", "rltolddone", "rltoldagain", "rltoldstate", "rltoldfreed", "rtred", "rattach", "rregf", "rcre", "rlay", "rfmsg", "rntext", "rlabel", "ruinfo", "rfit", "rreuse", "rdefer", "rcolor", "rring", "rkern", "rtabl", "rwrite", "rfarc", "rldraw", "rldrawg", "rldrawer", "rtdraw", "rtbox", "rtmat", "rpad", "rplace", "rldframe", "rlwmat", "rpat", "rfree",
                                        "rbot", "rvpf", "rvp0", "rstart", "rsclr", "rdpj",
                                        "rcw", "rcb", "rcs", "rcf", "rcdev", "rcup", "rcov", "rcset", "rcent", "rcnt", "rcnone", "rcgo",
                                        "rcon", "rcall", "rcp", "rcshow", "rcinst", "rcslot", "rclist", "rcrow", "rcscene", "rcf74", "rcsc", "rclink",
@@ -2029,6 +2030,67 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
             p->~Pane();
         }
         answer = std::string(panes[0] == panes[1] && texts[0] == texts[1] ? "kept" : "lost") + (panes[2] != panes[0] ? " new" : " old") + (texts[2] != texts[0] ? " new" : " old");
+        return true;
+    }
+    if (op == "rltoldfreed") {   // lists and bytes told of in a block, and what is left once it is let go in this way: calls not told, and the bytes (ours alone)
+        using namespace albw_gfx::record;
+        static const uint8_t kBytes[16] = {};
+        const std::string how = words.at(0);
+        auto* const gx = albw::GxAllocator::sInstance;
+        sead::Heap* const heap = how == "frame" ? static_cast<sead::Heap*>(sead::FrameHeap::create(0x1000, "told", gHeap, 1, false))
+                                                : sead::ExpHeap::create(0x1000, "told", gHeap, 1, false);
+        const bool vram = how.compare(0, 4, "vram") == 0;
+        const uint32_t cursor = vram ? (how == "vram" ? gx->currentA : gx->currentB)->cursor : 0;
+        uint8_t* const block = vram ? nullptr : static_cast<uint8_t*>(heap->tryAlloc(0x40, 4, 0x40));
+        const auto take = [&] { return how == "vram" ? gx->allocateVram(0x40, 0x10, 0) : gx->allocate(nn::gx::kAreaVramB, 0x105, 1, 0x40); };
+        const uint32_t at = vram ? take() : sead::Heap::address3ds(block), physical = nn::gx::virtualToPhysical(at);
+        // the first and the last word of it, by both kinds of place, and of the block after it nothing
+        uint8_t* const after = vram ? nullptr : static_cast<uint8_t*>(heap->tryAlloc(0x40, 4, 0x40));
+        std::vector<Place> places = {at, at + 0x3C};
+        if (block)
+            places.insert(places.end(), {Place(block), Place(block + 0x3C)});
+        const Place beside = after ? Place(sead::Heap::address3ds(after)) : Place(at + 0x40);
+        for (const Place& p : places) {
+            tell_list_begins();
+            tell_list_ends(p);
+        }
+        tell_list_begins();
+        tell_list_ends(beside);
+        tell_changed(block ? block : kBytes, physical, 0x10);
+        recorder().take_changed();
+        if (how == "free") {
+            heap->free(block);
+        } else if (how == "emptied" || how == "frame") {
+            heap->freeAll();
+        } else if (how == "destroyed") {
+            heap->destroy();
+        } else if (how == "cut") {
+            heap->resizeBack(block, 0x20);
+        } else if (how == "front") {
+            heap->resizeFront(block, 0x20);
+        } else if (vram) {
+            (how == "vram" ? gx->currentA : gx->currentB)->cursor = cursor;
+            take();
+        } else if (how == "untold") {   // another list made there, which isn't told whole
+            for (const Place& p : places) {
+                tell_list_begins();
+                tell_list_dropped(p);
+            }
+        }
+        const auto missed = [](const Place& p) {
+            tell_call(p);
+            recorder().close();
+            return recorder().end_frame().lists_not_told;
+        };
+        answer.clear();
+        for (const Place& p : places)
+            answer += missed(p) ? "missed " : "played ";
+        answer += missed(beside) ? "beside missed" : "beside played";
+        answer += recorder().bytes(physical) ? ", bytes" : ", no bytes";
+        answer += recorder().take_changed().empty() ? "" : ", told so";
+        if (how != "destroyed")
+            heap->destroy();
+        watch().forget_list(beside);
         return true;
     }
     if (op == "rltoldstate") {   // the screen's buffers and the depth test as told of since "rltoldfrom", "-" for what wasn't (ours alone)

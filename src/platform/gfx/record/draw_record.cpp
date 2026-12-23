@@ -225,6 +225,36 @@ struct Recorder::Kept {
     std::vector<Range> changed;
     struct Bytes { const uint8_t* at; uint32_t size; };
     std::map<uint32_t, Bytes> memory;   // by address; none overlap
+    std::set<std::pair<const uint8_t*, uint32_t>> places;   // the same by where the bytes are, with their address
+
+    void put(uint32_t address, Bytes b) {
+        memory[address] = b;
+        places.insert({b.at, address});
+    }
+    // What the addresses from `address` to `end` stood for gives way, but for what stands out at either side. Whether there was any.
+    bool letGo(uint32_t address, uint64_t end) {
+        auto it = memory.upper_bound(address);
+        if (it != memory.begin())
+            --it;
+        bool any = false;
+        while (it != memory.end() && it->first < end) {
+            const uint32_t from = it->first;
+            const Bytes old = it->second;
+            const uint64_t to = uint64_t(from) + old.size;
+            if (to <= address) {
+                ++it;
+                continue;
+            }
+            any = true;
+            it = memory.erase(it);
+            places.erase({old.at, from});
+            if (from < address)
+                put(from, {old.at, address - from});
+            if (to > end)
+                put(uint32_t(end), {old.at + (end - from), uint32_t(to - end)});
+        }
+        return any;
+    }
 };
 
 using Guard = std::lock_guard<std::mutex>;
@@ -332,26 +362,37 @@ void Recorder::changed(const void* bytes, uint32_t address, uint32_t size) {
         return;
     const Guard g(kept_->lock);
     kept_->changed.push_back({address, size});
-    // what was told of the same place before gives way, but for what stands out at either side
-    auto& memory = kept_->memory;
-    auto it = memory.upper_bound(address);
-    if (it != memory.begin())
-        --it;
-    while (it != memory.end() && it->first < end) {
-        const uint32_t from = it->first;
-        const Kept::Bytes old = it->second;
-        const uint64_t to = uint64_t(from) + old.size;
-        if (to <= address) {
-            ++it;
-            continue;
-        }
-        it = memory.erase(it);
-        if (from < address)
-            memory[from] = {old.at, address - from};
-        if (to > end)
-            memory[uint32_t(end)] = {old.at + (end - from), uint32_t(to - end)};
+    kept_->letGo(address, end);
+    const uint8_t* const at = static_cast<const uint8_t*>(bytes);
+    kept_->put(address, {at, size});
+}
+
+void Recorder::freed(const void* bytes, size_t size) {
+    if (!size)
+        return;
+    const uint8_t* const from = static_cast<const uint8_t*>(bytes);
+    const uint8_t* const to = from + size;
+    const Guard g(kept_->lock);
+    kept_->lists.erase(kept_->lists.lower_bound(Place(from)), kept_->lists.lower_bound(Place(to)));
+    kept_->objects.erase(kept_->objects.lower_bound(from), kept_->objects.lower_bound(to));
+    // The bytes of an address were told of whole, so none begin before the block they are in.
+    auto& places = kept_->places;
+    for (auto it = places.lower_bound({from, 0}); it != places.end() && it->first < to; it = places.erase(it)) {
+        const auto m = kept_->memory.find(it->second);
+        kept_->changed.push_back({m->first, m->second.size});
+        kept_->memory.erase(m);
     }
-    memory[address] = {static_cast<const uint8_t*>(bytes), size};
+}
+
+void Recorder::freed(uint32_t address, uint32_t size) {
+    const uint64_t end = uint64_t(address) + size;
+    if (!size)
+        return;
+    const Guard g(kept_->lock);
+    auto& lists = kept_->lists;   // those with an address come after those without
+    lists.erase(lists.lower_bound(Place(std::max(address, 1u))), end > 0xFFFFFFFFu ? lists.end() : lists.lower_bound(Place(uint32_t(end))));
+    if (kept_->letGo(address, end))
+        kept_->changed.push_back({address, size});
 }
 
 std::vector<Recorder::Range> Recorder::take_changed() {
