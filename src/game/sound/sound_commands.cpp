@@ -637,6 +637,18 @@ void SoundSystem::startTalk(SoundSystem* s, const sead::SafeString& name) {
         Ring106FC4::startByName(s->ring40, name);
 }
 
+// 0x00581314
+void SoundSystem::heartFills(SoundSystem* s) {
+    if (!s)
+        originalFaults(0x0025B8FC, "no sound system");
+    if (!s->ring40)
+        originalFaults(0x0025B90C, "no ring");
+    if ((s->ring40->m68[2] & 3) == 0)
+        Ring106FC4::startByName(s->ring40, sead::SafeString("SE_S_HEART_RECOVER"));   // 0x0025BDA4
+    s->ring40->m68[0] = 30;
+    ++s->ring40->m68[2];
+}
+
 // 0x005883F8
 bool SoundSystem::lacksItem(const sead::SafeString& name) {
     name.assureTermination();

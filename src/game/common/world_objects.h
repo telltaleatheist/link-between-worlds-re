@@ -30,6 +30,7 @@ class StageObject;
 struct StageRoom;
 struct HeapSafeString;
 class LinkModels;
+struct UiNode;
 namespace player {
 class HitReceiver;
 }
@@ -137,6 +138,8 @@ struct Object0070B728 {
     bool ask(Object0070B728Part44* event);
     // 0x004CDB2C: `event` taken out of the queues, and told so; false when it is none or waits in neither.
     bool withdraw(Object0070B728Part44* event);
+    // 0x004CD6A4: the same, or when it is the one that runs, ended and let go of; false when it is neither.
+    bool endOrWithdraw(Object0070B728Part44* event);
     // 0x004CD668, as an event's object goes: withdrawn, and when it runs, let go of.
     void forget(Object0070B728Part44* event);
     // 0x004CD4D4: those that go with the stage (+0x11) dropped; when the one that runs was, or none runs, the next starts.
@@ -684,6 +687,7 @@ struct Object007142C8 {
         uint8_t mD = 0;   // +0x0D
         uint8_t mE = 0;   // +0x0E
     };
+    const UiNode* itemGuide = nullptr;   // +0xF8: the item's name and text on the top screen (0x004445BC)
     Part110* m110 = nullptr;   // +0x110
     // 0x0058DCB8. FIX (A): with no object the original reads through null.
     static bool letsRaceBegin(const Object007142C8* self);
@@ -766,8 +770,8 @@ struct Object0070FB60 {
             uint32_t m18 = 0;        // +0x18
             int8_t m1C = -1;         // +0x1C: a number among the owner's parts at +0x694, -1 for none
             uint8_t m20 = 0;         // +0x20
-            uint8_t m24 = 0;         // +0x24
-            uint8_t m25 = 0;         // +0x25
+            uint8_t m24 = 0;         // +0x24: keys the play screen shows after those of the next
+            uint8_t m25 = 0;         // +0x25: keys it shows first
             // +0x28: how good each item of his is, by its number (0x0055696C); 0x11's is +0x18 as it was let go of.
             int32_t m28[0x2D] = {};
             uint32_t mDC[5] = {};    // +0xDC: +0x04 on, the same
@@ -794,7 +798,8 @@ struct Object0070FB60 {
         float m3DC = 0.0f;     // +0x3DC
         float m3E4 = 0.0f;     // +0x3E4
         uint32_t m3E8 = 0;     // +0x3E8: an angle
-        uint8_t m598 = 0;      // +0x598
+        uint8_t m598 = 0;      // +0x598: his life, four to a heart
+        uint8_t maxLife = 0;   // +0x599: the most it can be
         Part28 m5AC;           // +0x5AC
         Part5FC* m5FC = nullptr;   // +0x5FC
         Part604* m604 = nullptr;   // +0x604
@@ -847,6 +852,12 @@ struct Object0070FB60 {
     // 0x005568B0: +0x10's byte +0x598 (what it is in play is not traced: the second music machine's PlayerDownResurge
     // waits for it).
     uint8_t part10Byte598() const;
+
+    // 0x005568A4: the most his life can be, four to a heart; 0x00556984 and 0x005569F8: his two kinds of small key
+    // (Part40C::m25 and m24). FIX (A), the three: with no object or no Player they are read through null.
+    static uint8_t maxLife(const Object0070FB60* link);
+    static uint8_t firstKeys(const Object0070FB60* link);
+    static uint8_t otherKeys(const Object0070FB60* link);
 
     // 0x00361658: bit 1 of the Player's +0x2E0 set.
     void setPlayerBit1();

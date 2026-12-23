@@ -159,6 +159,9 @@ public:
     static void talkEnded(SoundSystem* system);
     // 0x0025B8E0: the ring's sound `name` started, when its +0x86 is set.
     static void startTalk(SoundSystem* system, const sead::SafeString& name);
+    // 0x00581314, which runs on into 0x0025B8FC and 0x0025B904: a quarter of a heart fills. SE_S_HEART_RECOVER starts for the
+    // first of a run (the ring's +0x70 is 0) and for each fourth after it; what counts +0x68 down is not traced.
+    static void heartFills(SoundSystem* system);
     // 0x004EAC54: the sound heap taken back to the level kept at `depth` (0 to 3; anything else does nothing), or to the
     // nearest one before it that is above 0, and the deeper levels forgotten. With 0 the heap is asked twice.
     void loadHeapLevel(int32_t depth);

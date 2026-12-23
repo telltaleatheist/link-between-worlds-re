@@ -205,10 +205,40 @@ void Pane::appendChild(Pane* child) {
     child->flags = uint8_t((child->flags & ~0x10) | 0x10);
 }
 
+// 0x003FFE34
+void Pane::prependChild(Pane* child) {
+    children.prev->insertAfter(&child->link, childCount);   // 0x00112364
+    child->parent = this;
+    child->flags = uint8_t((child->flags & ~0x10) | 0x10);
+}
+
 // 0x003FF904
 void Pane::removeChild(Pane* child) {
     ListLink::erase(&child->link, childCount);   // 0x00111EF0
     child->parent = nullptr;
+}
+
+namespace {
+
+uint32_t panesUnder(const Pane& pane) {
+    uint32_t n = 0;
+    if (pane.childCount)
+        for (const ListLink* l = pane.children.prev; l != &pane.children; l = l->prev)
+            n += 1 + panesUnder(*static_cast<const ItemLink<Pane>*>(l)->owner);
+    return n;
+}
+
+}  // namespace
+
+// 0x0026E6DC
+void GameParts::roomForShown() {
+    const uint32_t n = 1 + panesUnder(*this);
+    void* const block = sead::allocFromHeap(n, nullptr, 4, n);   // 0x0010CEE0
+    if (!block)
+        return;
+    shown.num = 0;
+    shown.max = n;
+    shown.bytes = static_cast<uint8_t*>(block);
 }
 
 // 0x0040064C

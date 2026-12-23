@@ -286,9 +286,10 @@ inline void pane(BlockImage& img, const Pane& p, uint32_t accessor3ds) {
         link(img, w.sub(0xA4), part->partsLink);
         w.ptr(0xAC, part->layout);
         if (const auto* g = dynamic_cast<const GameParts*>(&p)) {
-            w.u32(0xB0, g->mB0);
-            for (uint32_t i = 0; i < 3; ++i)
-                w.u32(0xB4 + 4 * i, g->mB4[i]);
+            w.ptr(0xB0, g->batch);
+            w.u32(0xB4, g->shown.num);
+            w.u32(0xB8, g->shown.max);
+            w.ptr(0xBC, g->shown.bytes);
             w.u8(0xC0, g->mC0);
             w.u8(0xC1, g->mC1);
         }

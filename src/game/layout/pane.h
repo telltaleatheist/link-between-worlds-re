@@ -10,6 +10,10 @@
 #include "game/layout/res_ptr.h"
 #include "game/layout/resource_accessor.h"
 
+namespace albw {
+class PartsBatch;
+}
+
 namespace nw {
 namespace lyt {
 
@@ -128,6 +132,8 @@ public:
     virtual void setVtxColorElement(uint8_t, uint8_t) {}
     // 0x003FF898: `child` put last among the children, this its parent, its flag 0x10 set.
     void appendChild(Pane* child);
+    // 0x003FFE34: the same, put first.
+    void prependChild(Pane* child);
     // 0x003FF904: `child` taken out of the children, with no parent then.
     void removeChild(Pane* child);
 
@@ -267,9 +273,18 @@ public:
     uint32_t vtable3ds() const override { return 0x006D77FC; }
     void calculateMtx(MatrixContext& context, bool force) override;   // 0x0026E1B0
 
-    uint32_t mB0 = 0;              // +0xB0
-    uint32_t mB4[3] = {};          // +0xB4
-    uint8_t mC0 = 0, mC1 = 0;      // +0xC0
+    // 0x0026E6DC: room for `shown`: a byte for this pane and one for each under it, from the current heap; as it was with no room.
+    void roomForShown();
+
+    // A part drawn together with others that hold the same layout (docs/game-menus.md, "How the hearts move").
+    const albw::PartsBatch* batch = nullptr;   // +0xB0: the one it is in
+    struct Shown {
+        uint32_t num = 0, max = 0;      // +0x00
+        uint8_t* bytes = nullptr;       // +0x08: whether each pane shows, in the tree's order
+    };
+    Shown shown;                   // +0xB4
+    uint8_t mC0 = 0;               // +0xC0: it is drawn by the first of its batch
+    uint8_t mC1 = 0;               // +0xC1: it is that first one
 };
 
 }  // namespace lyt

@@ -6560,6 +6560,75 @@ address	status	ported_where	reaching_tests	story	note
 00518B3C	full	src/game/common/place_request.cpp albw::giveWay	place_request	ALBW-428	decompiled by hand from the machine code; against the original in Unicorn after main
 00584A38	full	src/game/common/place_request.cpp albw::Object0070B728::isFree	place_request_walk	ALBW-428	decompiled by hand from the machine code; against the original in Unicorn after main
 00588FD4	full	src/game/common/place_request.cpp albw::PlayCamera::tellLook	place_request_walk,place_request_maps	ALBW-428	decompiled by hand from the machine code; against the original in Unicorn after main
+001B692C	full	src/game/common/heart_row.cpp albw::HeartRow::startIn	play_screen_row	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main; runs on into 0x001B6A48
+001B6A48	full	src/game/common/layout_holder.cpp albw::UiNode1B6E04::arrive	play_screen_row	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+001B6AAC	full	src/game/common/heart_row.cpp albw::FillingHeart::inEnded	play_screen_row	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main; runs on into 0x001B6AFC
+00231488	full	src/game/common/layout_holder.cpp LayoutPlay::setSpeed	play_screen_row,touch_decide_button	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+00231774	full	src/game/common/heart_row.cpp albw::FillingHeart::enterDown	play_screen_row	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main; runs on into 0x002317C0
+002326C0	full	src/game/common/heart_row.cpp albw::PartsBatch::add	play_screen_row	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+00232750	full	src/game/common/heart_row.cpp albw::PartsBatch::clear	play_screen_row	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+002327BC	full	src/game/common/heart_row.cpp albw::PartsBatch::setFirst	play_screen_row	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+00232818	full	src/game/common/heart_row.cpp albw::PartsBatch::PartsBatch	play_screen_make	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+0025B8FC	full	src/game/sound/sound_commands.cpp albw::sound::SoundSystem::heartFills	play_screen_row	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main; runs on into 0x0025B904
+0025B904	full	src/game/sound/sound_commands.cpp albw::sound::SoundSystem::heartFills	play_screen_row	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+0026E6DC	full	src/game/layout/pane.cpp nw::lyt::GameParts::roomForShown	play_screen_make	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+00273ABC	full	src/game/common/heart_row.cpp albw::PlayHeartRow::inEnded	play_screen_row	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+00273ADC	full	src/game/common/heart_row.cpp albw::PlayHeartRow::startIn	play_screen_row	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+00273AF8	full	src/game/common/heart_row.cpp albw::PlayHeartRow::hide	play_screen_row	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+00389F74	full	src/game/common/heart_row.cpp albw::HeartRow::arrive	play_screen_row	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+0038A2D4	full	src/game/common/heart_row.cpp albw::HeartRow::follow	play_screen_row	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+0038A4C8	full	src/game/common/heart_row.cpp albw::HeartRow::flash	play_screen_row	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+0038A5C0	full	src/game/common/heart_row.cpp albw::HeartRow::update	play_screen_row	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+0038A61C	full	src/game/common/heart_row.cpp albw::HeartRow::shown	play_screen_row	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+0038A674	full	src/game/common/heart_row.cpp albw::HeartRow::setAll	play_screen_row	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+0038A858	full	src/game/common/heart_row.cpp albw::HeartRow::goTo	play_screen_row	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main; runs on into 0x0038A85C
+0038A85C	full	src/game/common/heart_row.cpp albw::HeartRow::goTo	play_screen_row	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+0038A88C	full	src/game/common/heart_row.cpp albw::HeartRow::startOut	play_screen_row	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+0038A8EC	full	src/game/common/heart_row.cpp albw::HeartRow::placeRow	play_screen_row	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+0038A928	full	src/game/common/heart_row.cpp albw::HeartRow::setMove	play_screen_make,play_screen_row	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+0038A948	full	src/game/common/heart_row.cpp albw::HeartRow::step	play_screen_row	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+0038AA68	full	src/game/common/heart_row.cpp albw::HeartRow::hide	play_screen_row	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+0038AAF4	full	src/game/common/heart_row.cpp albw::HeartRow::HeartRow	play_screen_make	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+003FFE34	full	src/game/layout/pane.cpp nw::lyt::Pane::prependChild	play_screen_keys	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+0043F5C4	full	src/game/common/play_screen.cpp albw::PlayScreen::shown	play_screen_steps,play_screen_keys,play_screen_row	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+0043F768	full	src/game/common/play_screen.cpp albw::PlayScreen::startIn	play_screen_steps,play_screen_keys	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+0043F904	full	src/game/common/play_screen.cpp albw::PlayScreen::setUp	play_screen_keys,play_screen_steps	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+0043FB44	full	src/game/common/play_screen.cpp albw::PlayScreen::showForRoom	play_screen_steps	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+0043FBE8	full	src/game/common/play_screen.cpp albw::PlayScreen::gaugeFails	play_screen_steps	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+0043FC58	full	src/game/common/play_screen.cpp albw::PlayScreen::placeMade	play_screen_steps,play_screen_keys	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+0043FC74	full	src/game/common/play_screen.cpp albw::PlayScreen::followKeys	play_screen_keys,play_screen_steps	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+004400A4	full	src/game/common/play_screen.cpp albw::PlayScreen::pointAtGauge	play_screen_steps	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+00440124	full	src/game/common/play_screen.cpp albw::PlayScreen::startGauge	play_screen_steps	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+0044015C	full	src/game/common/play_screen.cpp albw::PlayScreen::leaveGauge	play_screen_steps	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+004401C8	full	src/game/common/play_screen.cpp albw::PlayScreen::stepPowerUp	play_screen_steps	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+00440358	full	src/game/common/play_screen.cpp albw::PlayScreen::readHeartsAgain	play_screen_steps	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+0044036C	full	src/game/common/play_screen.cpp albw::PlayScreen::bringGauge	play_screen_steps	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+00440388	full	src/game/common/play_screen.cpp albw::PlayScreen::hide	play_screen_steps	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+00440404	full	src/game/common/play_screen.cpp albw::PlayScreen::PlayScreen	play_screen_make	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main; the gauges and the prompt it makes are not ported and answered in the test
+004A4860	full	src/game/common/heart_row.cpp albw::FillingHeart::reset	play_screen_row	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+004A4908	full	src/game/common/heart_row.cpp albw::FillingHeart::shown	play_screen_row	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+004A4980	full	src/game/common/heart_row.cpp albw::FillingHeart::setBeating	play_screen_row	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+004A4A0C	full	src/game/common/heart_row.cpp albw::FillingHeart::startShown	play_screen_row	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+004A4AC4	full	src/game/common/heart_row.cpp albw::FillingHeart::startIn	play_screen_row	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+004A4AE0	full	src/game/common/heart_row.cpp albw::FillingHeart::enterUp	play_screen_row	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+004A4B3C	full	src/game/common/heart_row.cpp albw::FillingHeart::executeUp	play_screen_row	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+004A4B70	full	src/game/common/heart_row.cpp albw::FillingHeart::executeDown	play_screen_row	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+004A4BA4	full	src/game/common/heart_row.cpp albw::FillingHeart::executeWait	play_screen_row	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+004A4BD4	full	src/game/common/heart_row.cpp albw::FillingHeart::FillingHeart	play_screen_make	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+004A50E8	full	src/game/common/heart_row.cpp albw::FullHeartEffect::setUp	play_screen_make,play_screen_row	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+004A519C	full	src/game/common/heart_row.cpp albw::FullHeartEffect::startIn	play_screen_row	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+004A51D0	full	src/game/common/heart_row.cpp albw::FullHeartEffect::hide	play_screen_row	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+004A51FC	full	src/game/common/heart_row.h albw::FullHeartEffect	play_screen_make	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+004A523C	full	src/game/common/heart_row.cpp albw::showRoot	play_screen_row	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+004CD6A4	full	src/game/common/world_step.cpp albw::Object0070B728::endOrWithdraw	play_screen_steps	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+0053ADFC	full	src/game/common/heart_row.cpp albw::PlayHeartRow::maxLife	play_screen_row	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+0053AE18	full	src/game/common/heart_row.cpp albw::PlayHeartRow::life	play_screen_row	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+005568A4	full	src/game/common/world_objects.cpp albw::Object0070FB60::maxLife	play_screen_row,play_screen_keys	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+00556984	full	src/game/common/world_objects.cpp albw::Object0070FB60::firstKeys	play_screen_keys	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+005569F8	full	src/game/common/world_objects.cpp albw::Object0070FB60::otherKeys	play_screen_keys	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+0055B294	full	src/game/common/heart_row.h albw::HeartRow::readsLife	play_screen_row	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+00581314	full	src/game/sound/sound_commands.cpp albw::sound::SoundSystem::heartFills	play_screen_row	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main
+005B90D8	full	src/game/common/heart_row.cpp albw::FillingHeart::FillingHeart	play_screen_make	ALBW-439	decompiled by hand from the machine code; against the original in Unicorn after main; the static initializer of the names at 0x0079C8DC, as constants where they are read; run in the original before each test
 0014D02C	full	src/game/common/file_select_button.cpp UiButtonNode::removeOther	menu_button_users	ALBW-440	by hand from the machine code; against the original in Unicorn after main
 0028BE38	full	src/game/common/ui_touch_button.cpp TouchDecideButton::TouchDecideButton	touch_decide_button	ALBW-440	by hand from the machine code; against the original in Unicorn after main
 0028BC54	full	src/game/common/ui_touch_button.cpp TouchDecideButton::startIn	touch_decide_button	ALBW-440	by hand from the machine code; against the original in Unicorn after main
@@ -6609,7 +6678,6 @@ address	status	ported_where	reaching_tests	story	note
 002C0AEC	full	src/game/common/fissure_marks.cpp FissureMarks::clear	fissure_marks	ALBW-440	by hand from the machine code; against the original in Unicorn after main
 002C0B34	full	src/game/common/fissure_marks.cpp FissureMarks::build	fissure_marks	ALBW-440	by hand from the machine code; against the original in Unicorn after main
 002C0CF4	full	src/game/common/fissure_marks.cpp FissureMarks::add	fissure_marks	ALBW-440	by hand from the machine code; against the original in Unicorn after main
-00231488	full	src/game/common/layout_holder.cpp LayoutPlay::setSpeed	touch_decide_button	ALBW-440	by hand from the machine code; against the original in Unicorn after main
 00112EA0	full	src/game/sdk/gr_vertex.cpp nn::gr::Vertex::setConstant	fissure_marks	ALBW-440	by hand from the machine code; against the original in Unicorn after main; an attribute of number 12 or more stops (FIX (A))
 00230740	full	src/game/common/camera_event.cpp albw::ActorsEvent::ActorsEvent	link_events_build	ALBW-431	decompiled by hand from the machine code; against the original in Unicorn after main
 005027C0	full	src/game/common/camera_event.h albw::ActorsEvent (its destructor)	link_events_run	ALBW-431	decompiled by hand from the machine code; against the original in Unicorn after main; runs on into 0x005027C4

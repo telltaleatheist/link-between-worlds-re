@@ -209,6 +209,19 @@ bool Object0070B728::withdraw(Queued* event) {
     return true;
 }
 
+// 0x004CD6A4. FIX (A): with no event, and none that runs, the original ends one through null.
+bool Object0070B728::endOrWithdraw(Queued* event) {
+    if (withdraw(event))
+        return true;
+    if (m44 != event)
+        return false;
+    if (!event)
+        originalFaults(0x004CD6D0, "no event ended");
+    event->end();   // slot +0x20
+    m44 = nullptr;
+    return true;
+}
+
 // 0x004CD668
 void Object0070B728::forget(Queued* event) {
     withdraw(event);

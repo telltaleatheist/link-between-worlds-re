@@ -542,6 +542,22 @@ uint8_t Object0070FB60::part10Byte598() const {
     return m10->m598;
 }
 
+namespace {
+
+const Object0070FB60::Part10& playerOf(const Object0070FB60* link, uint32_t at) {
+    if (!link)
+        originalFaults(at, "no object of Link's");
+    if (!link->m10)
+        originalFaults(at + 4, "no Player");
+    return *link->m10;
+}
+
+}  // namespace
+
+uint8_t Object0070FB60::maxLife(const Object0070FB60* link) { return playerOf(link, 0x005568A4).maxLife; }
+uint8_t Object0070FB60::firstKeys(const Object0070FB60* link) { return playerOf(link, 0x00556984).part40C.m25; }
+uint8_t Object0070FB60::otherKeys(const Object0070FB60* link) { return playerOf(link, 0x005569F8).part40C.m24; }
+
 // 0x00361658
 void Object0070FB60::setPlayerBit1() {
     if (!m10)

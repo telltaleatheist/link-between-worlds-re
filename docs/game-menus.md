@@ -1,6 +1,6 @@
 # The game's own play screen, touch screen and menus
 
-Written 2026-12-23 (ALBW-434) as a survey: nothing in it is ported unless it says so ("The touch button" and "The fissures' marks" are). It maps the original's code behind what a player sees in the main game: the hearts and
+Written 2026-12-23 (ALBW-434) as a survey: nothing in it is ported unless it says so. The play screen, its hearts and its keys (G1), "The touch button" and "The fissures' marks" (G5) are. It maps the original's code behind what a player sees in the main game: the hearts and
 the rupees over the picture, the map, Items, Gear, pause, game over, and the small windows that come and go. How those pages look is in docs/touch-screen.md, docs/hud.md, docs/menu.md and docs/map.md;
 the scene around them is in docs/world-frame.md, the file select in docs/file-select.md, the message window in docs/first-scene.md.
 
@@ -15,7 +15,7 @@ branch nor a branch already accepted for it has it.
 - **Items, the bell's map, Pause and Gear's cells already work by buttons alone** (ran). Only opening Gear and the bell, the whole of the field map and the dungeon map, the pins and the skip button need a touch.
 - **Four places need a position, not just a touch**: where the map is zoomed in, how far it is dragged, where a pin is let go, and the wheel of items on X and Y. The rest only ask "was this button touched".
 - **Closing a menu writes little.** X and Y go to Link himself when Items closes. Pins stay in the window owner. Nothing in the runs wrote to the save data.
-- **295,896 bytes in 1,248 functions, cut in 51 stories.** The first three give hearts, rupees and the gauge.
+- **305,016 bytes in 1,294 functions, cut in 51 stories.** The first three give hearts, keys, the gauge and rupees; the first of them is done.
 
 ## The owner of the windows
 
@@ -151,8 +151,57 @@ Ported but for its making and its drawing (`src/game/common/fissure_marks.h`). T
 
 **A player sees** hearts, the energy gauge, small keys, X and Y, and rupees. There is nothing to press.
 
-It has no states of its own; its pieces do: the hearts Plus, DownLoop, DownOnce, Minus, EventStart, MaskWait; the gauge Wait, Down, Up; the rupee digits Invalid, Validate, Valid, Invalidate.
-**It reads** Link (`0x0070FB60`) at each step and writes nothing back (read). The five keys (`0x0043FC74`, `Gm_Key`) go by two bytes of his at +0x430 and +0x431. That those are the small keys is our reading of the layout.
+**The screen, its hearts and its keys are ported** (G1: `src/game/common/play_screen.h`, `heart_row.h`), and what follows was compared with the original on the player's own layouts. The energy gauge and the A button's
+prompt are not (G2): the program stops at `0x0031C7D4`, `0x0031C064`, `0x0031C3A4`, `0x00199554`, `0x00199500` and `0x001994AC` (`gPlayScreenParts`), and `EnergyGauge` and `ActionPrompt` name the few of their fields the screen uses.
+
+It has no states of its own, and three of its pieces do: the heart that fills Wait, Down, Up; the energy gauge Plus, DownLoop, DownOnce, Minus, EventStart, MaskWait; the A button's prompt Invalid, Validate, Valid, Invalidate.
+The rupee count is a window of its own (`0x001E38D4`, G3).
+**It reads** Link (`0x0070FB60`) at each step and writes nothing back: his life and the most it can be (Player +0x598 and +0x599, four to a heart), two counts of keys (+0x431 and +0x430), and how good his item 0x26 is, which picks the larger gauge.
+That the keys are the small keys is our reading of the layout; what tells the two kinds apart in play is not checked.
+
+#### How the hearts move
+
+There are twenty places in two rows of ten. **Nineteen hearts only ever show full or empty, and one, the one that beats, is moved to wherever life stands.** It alone can show quarters.
+
+- **Life changes a quarter at a time.** When what the row shows isn't Link's life, the beating heart plays a short animation from one quarter to the next (`Life2-3` and so on; up, they are played backward), then looks again. More than a heart
+  behind on the way up, it goes twice as fast until it has caught up. On the way down the speed is always the same.
+- **At the end of a heart it moves on.** It stops beating (`SetInactive`), a still heart takes its place, full on the way up and empty on the way down, and it appears at the next place, empty or full, and beats again (`SetActive`). At no life it stays
+  on the first heart, still.
+- **Every quarter gained asks for a sound**, `SE_S_HEART_RECOVER`; it starts for the first and then for each fourth.
+- **A new heart container** first fills all of Link's hearts, one after another. Then the beating heart comes in at the new place (`In`) with that sound, and a flash (`FullEffects`) plays there. A heart filled up while the row is still short of what Link can have flashes too. Three flashes can play at once; a fourth is left out.
+- **The second row:** with more than ten hearts the whole row stands higher (`Position`). On the way from the tenth heart to the eleventh it slides there, and nothing else changes meanwhile.
+- **As the screen comes in** all of it is set at once, with no animation.
+
+**Drawing.** The still hearts are drawn together: each step the full ones and the empty ones are put in two lists (`PartsBatch`), and the first of each list draws for the rest. **Our layout drawing can't do this yet:** the draws for such a part stop at `0x0067F578`, `0x005036A0` and in
+`0x0026E1B0` (about 2,200 bytes, in no story here), so the hearts on this screen are right but not seen until those are ported or our own HUD draws them.
+
+#### How the keys move
+
+Five places, filled from the first: the keys of +0x431, then those of +0x430, which have another look (`Switch` at its end or its start). A key that comes plays `In` behind those that are there; one that goes plays `Out`, the last of its kind first, and once
+it is gone the key after it takes its place at once. As the screen comes in they are set with no animation. **With more than five of the first kind it then shows one**; the other kind is cut to what room is left. No more than five can be shown either way.
+
+#### The rest of the screen
+
+- **The gauge that comes in** is the larger one when Link's item 0x26 has a level above 0. The first time it does, everything else goes dark (`InOutMask`), the gauge comes in with `SE_S_GAUGE_POWER_UP`, it gets light again, and the gauge's event ends. Two rooms show no gauge: number 0x2A of kind 0 and number 9 of kind 5.
+- **The first gauge** is brought by an actor's event (`0x0036D994`): the row makes room for it (`AppearHangonGauge`), it is pointed at (`InOutMask`, `InOutArrow`, `LoopArrow`), and both go away again. With the event flag 0xEC set the room is there from the start.
+- **While the item guide is over the picture** (+0xF8 of the window owner, coming in or in place) all of it stands higher (`Up`, `Down`), and turns round halfway when the guide goes early.
+
+#### What a HUD of ours reads to draw the same hearts
+
+Everything is in the screen's `hearts` (`HeartRow`), good after each step:
+
+| to draw | read | it changes |
+|---|---|---|
+| how many places there are | `shownMax / 4`, not Link's own: a new heart counts once it has filled up to it | as the screen comes in, and as a new heart arrives |
+| which place beats | `at` | as `arrive` runs |
+| how full that one is | `filling->quarters`, and while a quarter moves `filling->life`: its animation and frame | as the quarter's animation ends |
+| the others | place `i` before `at` is full, after it empty: `StillHeart::full`, and where each stands is its root pane's place | as `arrive` runs, or all at once in `setAll` |
+| the beat | `filling->beat`, the frame of `WaitActive`; `filling->change` while it starts or stops | each step |
+| a flash | `flashes[0]` to `[2]`: `flash.playing()`, its frame, and the root pane's place | from `flash` until the animation ends |
+| whether the row is up | `kMovedUp`; the way there is the frame of `move` | as the screen comes in, and on the way to the eleventh heart |
+
+For the keys: `keys[i]->kind`, and `inOut` and `look` for their frames; the order in the row is the panes' under `row`, not the array's. The hearts and keys don't move while the larger gauge is being shown for the first time (`powerUp` other than -1).
+**When all of it hides** is asked outside of it (`0x0058DDB0`, G3).
 
 ### The base page
 
@@ -278,8 +327,8 @@ In the order that gives a player something soonest. "Ran" is how much of it ran 
 
 | story | what it is | bytes | fns | ran | the test that tells | needs |
 |---|---|---|---|---|---|---|
-| G1 | The play screen itself: hearts, small keys, and when it comes and goes | 7,676 | 31 | 5,924 | `0x00440404` built, then 60 steps with life, hearts, keys changed; every pane compared | nothing |
-| G2 | The energy gauge and the rolling rupee digits | 4,180 | 27 | 2,716 | the gauge and the digits stepped through drawn values, up and down | G1 |
+| G1 | **Ported.** The play screen itself: hearts whole, small keys, and when it comes and goes | 13,736 | 70 | all | `0x00440404` built, then 60 steps with life, hearts, keys changed; every pane compared | nothing |
+| G2 | The energy gauge, and the prompt that says what the A button does | 7,240 | 34 | 5,552 | each made on the player's file, the gauge stepped through drawn energy, up and down, the prompt through its four states and each action's text; in place of the answers in `gPlayScreenParts` | G1 |
 | G3 | The windows that live as long as the scene, their step, and when the HUD hides | 4,848 | 18 | 4,596 | `0x005191F4` with the windows answered, their order compared; `0x0058DDB0` for each thing it asks | G1 |
 | G4 | A place made ready or left: which windows it gets | 4,656 | 6 | 4,656 | the two and the end for each kind of place 0 to 0x26, the calls compared | G3 |
 | G5 | The touch button, the button turned on and off, and the fissures' marks (**ported**) | 5,388 | 40 | 4,900 | each button through its states, by touch and by button, on a made-up layout | nothing |
@@ -329,11 +378,11 @@ In the order that gives a player something soonest. "Ran" is how much of it ran 
 | G49 | Octoball Derby's two windows | 3,300 | 16 | 0 | each score and what it pays | G2 |
 | G50 | What the rest of the game asks the windows | 7,392 | 98 | 3,068 | each question with the windows there, not there, coming and going | G4 |
 | G51 | The one-line questions | 2,796 | 59 | 1,752 | the same | G4 |
-| **all** | | **295,896** | **1,248** | **209,884** | | |
+| **all** | | **305,016** | **1,294** | **220,532** | | |
 
 **What each step gives the player:**
 
-- **After G1 to G3**: hearts, keys, gauge and rupees over the game.
+- **After G1 to G3**: hearts, keys, the gauge, the A button's prompt and rupees over the game, once the layouts' drawing can draw the hearts (above, "Drawing").
 - **After G13**: Select opens Items, and X and Y get their items. G12 is the one that makes the game playable with more than a sword.
 - **After G20**: Gear, Pause and Game over.
 - **After G24**: the map. Pins, the Maiamai map and the bell stand on it, and need not wait for each other.
@@ -343,7 +392,7 @@ In the order that gives a player something soonest. "Ran" is how much of it ran 
 
 ### What can start at once
 
-**G1 and G5** need nothing and share no file. **G2 and G3** follow G1; **G9 and G10** follow G5, and can go side by side. G6 and G11 are nearly one constructor each, and a constructor sets fields that later stories read: name them all the first time.
+**G5** needs nothing; G1 is done. **G2 and G3** follow G1; **G9 and G10** follow G5, and can go side by side. G6 and G11 are nearly one constructor each, and a constructor sets fields that later stories read: name them all the first time.
 
 **Where they meet others' work.** G1's hearts and G10's items read the Link of docs/link.md (H1). G3 and G4 stand in docs/world-frame.md as what the world calls. Link's side of the bell is H5 there. Parts of G47 and G48 are listed in docs/file-select.md too: whoever comes first ports them.
 Two small functions are at work already and in no story here: `0x0043D874` and `0x0051B20C` (ALBW-432).
@@ -355,7 +404,7 @@ Two small functions are at work already and in no story here: `0x0043D874` and `
 | the StreetPass duel's windows | 33,300 | 117 | its own feature; docs/streetpass.md |
 | the file select's | 17,000 | 60 | docs/file-select.md |
 | the credits' windows | 6,552 | 32 | come with the credits |
-| run-time type questions | 42,380 | 114 | one line each in ours: the class says what it is |
+| run-time type questions | 42,560 | 115 | one line each in ours: the class says what it is |
 | a machine's change of state | 13,032 | 42 | the same code once per class; ours is one template (`state_mgr.h`) |
 | four pieces near the windows, `0x00437560` to `0x00437988` | 1,096 | 4 | Three are called from elsewhere in the world or by a table; not a window's |
 | a small class, table `0x006F0B80` | 1,336 | 7 | nothing found that makes it |
@@ -386,8 +435,8 @@ Address and size, by story. A minus after the size: it didn't run.
 
 | story | functions |
 |---|---|
-| G1 | 0031C064 84, 0031C0B8 88-, 0031C110 484, 0031C2F4 176, 0031C3A4 188, 0031C460 4-, 0031C464 76-, 0031C4B0 216-, 0031C590 84-, 0031C5E8 76-, 0031C634 192-, 0031C6F4 56-, 0031C72C 20-, 0031C740 20-, 0031C754 128, 0043F5C4 420, 0043F768 412, 0043F904 576, 0043FB44 164, 0043FBE8 112-, 0043FC58 28, 0043FC74 1072, 004400A4 128-, 00440124 56-, 0044015C 108-, 004401C8 400-, 00440358 20-, 0044036C 28-, 00440388 124, 00440404 2068, 004CD878 68- |
-| G2 | 00199088 240-, 00199178 120, 001991F0 112, 00199260 60, 0019929C 288-, 001993BC 40-, 001993E4 40-, 0019940C 40, 00199438 80-, 00199488 36, 001994AC 84, 00199500 84-, 00199554 1832, 001B6AAC 80-, 00231774 76-, 0025B8FC 8-, 004A4908 120, 004A4980 140-, 004A4A0C 184, 004A4AC4 28, 004A4AE0 88-, 004A4B3C 52-, 004A4B70 52-, 004A4BA4 48, 004A519C 52, 00581260 180-, 00581314 16- |
+| G1 | 0043F5C4 420, 0043F768 412, 0043F904 576, 0043FB44 164, 0043FBE8 112, 0043FC58 28, 0043FC74 1072, 004400A4 128, 00440124 56, 0044015C 108, 004401C8 400, 00440358 20, 0044036C 28, 00440388 124, 00440404 2068, 00389F74 864, 0038A2D4 500, 0038A4C8 248, 0038A5C0 92, 0038A61C 88, 0038A674 484, 0038A858 4, 0038A85C 48, 0038A88C 96, 0038A8EC 60, 0038A928 32, 0038A948 288, 0038AA68 140, 0038AAF4 716, 004A4860 168, 004A4908 120, 004A4980 140, 004A4A0C 184, 004A4AC4 28, 004A4AE0 88, 004A4B38 4, 004A4B3C 52, 004A4B70 52, 004A4BA4 48, 004A4BD4 1300, 004A50E8 180, 004A519C 52, 004A51D0 44, 004A51FC 64, 004A523C 84, 002326C0 144, 00232750 108, 002327BC 92, 00232818 116, 0026E6DC 248, 001B692C 284, 001B6A48 100, 001B6AAC 80, 00231774 76, 00581314 16, 0025B8FC 8, 0025B904 108, 00231488 56, 003FFE34 56, 004CD6A4 72, 005568A4 12, 00556984 12, 005569F8 12, 00273ABC 32, 00273ADC 24, 00273AF4 4, 00273AF8 24, 0053ADFC 28, 0053AE18 28, 0053AE34 12 |
+| G2 | 0031C064 84, 0031C0B8 88-, 0031C110 484, 0031C2F4 176, 0031C3A4 188, 0031C460 4-, 0031C464 76-, 0031C4B0 216-, 0031C588 4-, 0031C58C 4-, 0031C590 84-, 0031C5E4 4-, 0031C5E8 76-, 0031C634 192-, 0031C6F4 56-, 0031C72C 20-, 0031C740 20-, 0031C754 128, 0031C7D4 2208, 004CD878 68-, 00199088 240-, 00199178 120, 001991F0 112, 00199260 60, 0019929C 288-, 001993BC 40-, 001993E4 40-, 0019940C 40, 00199434 4-, 00199438 80-, 00199488 36, 001994AC 84, 00199500 84-, 00199554 1832 |
 | G3 | 0014D78C 104, 001E3294 112, 001E3704 460, 001E38D0 4, 001E38D4 1460, 0043B484 52-, 0043B4B8 56-, 0043B4F0 220, 0044F2BC 144-, 0044F34C 252, 00486E00 40, 00486E28 192, 00518CCC 56, 005191F4 624, 0051AA64 108, 0051C3C8 356, 0051CC00 384, 0058DDB0 224 |
 | G4 | 00518D04 4, 00518D08 628, 00519594 1464, 0051A350 1552, 0051C900 768, 0051CD84 240 |
 | G5 | 0014D02C 200, 0028BE38 308, 002BEA20 132, 002BED28 188, 002BEDE8 24-, 002BEE00 56, 002BEE38 48, 002BEE68 12, 002BEE80 40-, 002BF2F0 36, 002BF318 64, 002BF358 88-, 002BF3B0 44-, 002BF3DC 16, 002BF3EC 44-, 002BF418 164, 002BF4BC 100, 002BF520 784, 002BF830 4, 002BF834 128, 002BF8B4 32-, 002BF8D4 52, 002BF908 44, 002BF934 28, 002BF950 56, 002BF98C 136, 002BFA1C 68, 002BFA60 32, 002BFA98 36-, 002BFAC8 80-, 002BFB18 44, 002BFB44 76, 002BFB90 96, 002BFBF0 784, 002C0044 100-, 002C00C0 20, 002C0938 380, 002C0AEC 72, 002C0B34 448, 002C0CF4 324. Found on the way and ported with them: 0028BC54 32, 0028BC74 60, 0028BCB0 56, 0028BCE8 148, 0028BD7C 60, 0028BDB8 68, 0028BDFC 60, 001B6BE4 32, 001B6D20 32, 00231488 52, 00112EA0 152 |

@@ -4242,9 +4242,9 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001B6840	60	honest	src/work7/gpt16/func_001B6840.cpp	unknown	no evidence	src/game/player/player_events.cpp albw::player::ItemGotEvent::start	link_events_run		layout		
 001B687C	136	unmatched		unknown	no evidence	src/game/player/player_events.cpp albw::player::ItemGotEvent::ItemGotEvent	link_events_build				
 001B6904	40	honest	src/work7/gpt16/func_001B6904.cpp	unknown	no evidence	src/game/common/camera_event.h albw::CameraEvent::~CameraEvent	link_events_run		layout		
-001B692C	284	unmatched		game-ui	vtable: 20 labelled in its table(s) agree						001B6A48
-001B6A48	100	honest	src/work7/ds2/f_001B6A48.cpp	game-ui	sandwich: 1 unlabelled between 001B692C and 001B6AAC				layout		
-001B6AAC	80	honest	src/work8/lead/matched_1020/001B6AAC.cpp	game-ui	vtable: 10 labelled in its table(s) agree				layout		001B6AFC
+001B692C	284	unmatched		game-ui	vtable: 20 labelled in its table(s) agree	src/game/common/heart_row.cpp albw::HeartRow::startIn	play_screen_row				001B6A48
+001B6A48	100	honest	src/work7/ds2/f_001B6A48.cpp	game-ui	sandwich: 1 unlabelled between 001B692C and 001B6AAC	src/game/common/layout_holder.cpp albw::UiNode1B6E04::arrive	play_screen_row		layout		
+001B6AAC	80	honest	src/work8/lead/matched_1020/001B6AAC.cpp	game-ui	vtable: 10 labelled in its table(s) agree	src/game/common/heart_row.cpp albw::FillingHeart::inEnded	play_screen_row		layout		001B6AFC
 001B6AFC	60	honest	src/work7/gpt16/func_001B6AFC.cpp	game-ui	vtable: 174 labelled in its table(s) agree	src/game/common/layout_holder.cpp UiNode1B6E04::inEnded	startup_layout_nodes		layout		
 001B6B38	172	honest	src/work8/lead/matched_1020/001B6B38_replace_pragma1126.c	unknown	no evidence	src/game/common/layout_holder.cpp albw::UiNode1B6E04::finish	title_made		layout		
 001B6BE4	32	honest	src/work7/gpt16/func_001B6BE4.cpp	game-ui	vtable: 22 labelled in its table(s) agree	src/game/common/ui_touch_button.cpp TouchButton::startIn	touch_button_states,touch_decide_button		free		001B6C04
@@ -6002,12 +6002,12 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00231444	4	honest	src/work8/lead/matched_1020/00231444.cpp	game-ui	sandwich: 3 unlabelled between 002313C4 and 0023146C				free		00231448
 00231448	36	honest	src/work7/gpt16/func_00231448.cpp	unknown	no evidence	src/game/common/layout_holder.cpp LayoutPlay::stop	startup_layout_nodes		layout		
 0023146C	28	honest	src/work7/gpt16/func_0023146C.cpp	game-ui	vtable: 11 labelled in its table(s) agree				free		00231488
-00231488	56	honest	src/work7/gpt16/func_00231488.cpp	game-ui	sandwich-wide: 23 unlabelled between 0023146C and 00232320	src/game/common/layout_holder.cpp LayoutPlay::setSpeed	touch_decide_button		layout		
+00231488	56	honest	src/work7/gpt16/func_00231488.cpp	game-ui	sandwich-wide: 23 unlabelled between 0023146C and 00232320	src/game/common/layout_holder.cpp LayoutPlay::setSpeed	play_screen_row,touch_decide_button		layout		
 002314C0	100	honest	src/work8/sol1/002314C0_nw.cpp	game-ui	sandwich-wide: 23 unlabelled between 0023146C and 00232320				free		00231524
 00231524	116	honest	src/work8/lead/matched_1020/00231524.c	unknown	no evidence	src/game/common/layout_holder.cpp LayoutPlay::holdAtEnd	startup_layout_nodes		layout		
 00231598	308	no_source		game-ui	sandwich-wide: 23 unlabelled between 0023146C and 00232320						002316CC
 002316CC	168	honest	src/work8/lead/matched_1020/002316CC_replace_drafter_1211.cpp	unknown	no evidence	src/game/common/layout_holder.cpp LayoutPlay::holdAt	file_info_parts		layout		
-00231774	76	honest	src/work8/lead/matched_1020/00231774.cpp	game-ui	sandwich-wide: 23 unlabelled between 0023146C and 00232320				layout		002317C0
+00231774	76	honest	src/work8/lead/matched_1020/00231774.cpp	game-ui	sandwich-wide: 23 unlabelled between 0023146C and 00232320	src/game/common/heart_row.cpp albw::FillingHeart::enterDown	play_screen_row		layout		002317C0
 002317C0	396	unmatched		unknown	no evidence	src/game/common/layout_holder.cpp LayoutPlay::play	startup_layout_nodes				
 0023194C	72	honest	src/work8/lead/matched_1020/0023194C.cpp	game-ui	sandwich-wide: 23 unlabelled between 0023146C and 00232320	src/game/common/layout_holder.cpp LayoutPlay::setFrame	file_way_scene,file_way_list,file_way_parts		layout		
 00231994	36	honest	src/work7/ds7/hid/init5.cpp	game-ui	sandwich-wide: 23 unlabelled between 0023146C and 00232320				free		
@@ -6036,10 +6036,10 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00232540	44	honest	src/work7/gpt24/func_00232540.cpp	unknown	no evidence	src/game/common/object_0070b800.cpp albw::UiNode232540::UiNode232540	startup_game_ui		layout		
 0023256C	140	unmatched		unknown	no evidence						
 002325F8	200	honest	src/work8/lead/matched_1020/002325F8.cpp	unknown	no evidence				layout		
-002326C0	144	honest	src/work8/lead/matched_1020/002326C0.cpp	unknown	no evidence				layout		
-00232750	108	unmatched		unknown	no evidence						
-002327BC	92	honest	src/work8/lead/matched_1020/002327BC.cpp	unknown	no evidence				layout		
-00232818	116	unmatched		unknown	no evidence						
+002326C0	144	honest	src/work8/lead/matched_1020/002326C0.cpp	unknown	no evidence	src/game/common/heart_row.cpp albw::PartsBatch::add	play_screen_row		layout		
+00232750	108	unmatched		unknown	no evidence	src/game/common/heart_row.cpp albw::PartsBatch::clear	play_screen_row				
+002327BC	92	honest	src/work8/lead/matched_1020/002327BC.cpp	unknown	no evidence	src/game/common/heart_row.cpp albw::PartsBatch::setFirst	play_screen_row		layout		
+00232818	116	unmatched		unknown	no evidence	src/game/common/heart_row.cpp albw::PartsBatch::PartsBatch	play_screen_make				
 0023288C	816	unmatched		unknown	no evidence	src/game/layout/layout_resource.cpp albw::LayoutArchiveResource::create_	startup_layout_archive				
 00232BBC	72	honest	src/work7/gpt24/func_00232BBC.cpp	unknown	no evidence				layout		
 00232C04	164	unmatched		enemies	callers: all 2 callers are enemies	src/game/graphics/holder_2330f8.cpp albw::display::Holder2330F8::releaseSlot	startup_instance_down				
@@ -6685,8 +6685,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0025B894	76	honest	src/work8/nm1/b28_c.cpp	unknown	no evidence				free		
 0025B8E0	8	honest	src/work8/nm2/fwd_0025B8E0.cpp	unknown	no evidence	src/game/sound/sound_commands.cpp albw::sound::SoundSystem::startTalk	startup_question_window,startup_question		layout		0025B8E8
 0025B8E8	20	honest	src/work8/nm2/func_0025B8E8.cpp	unknown	no evidence	src/game/sound/sound_commands.cpp albw::sound::SoundSystem::startTalk	startup_question_window,startup_question		free		
-0025B8FC	8	honest	src/work5/templater/gen/func_0025B8FC.cpp	unknown	no evidence				layout		0025B904
-0025B904	108	honest	src/work7/ds3/func_0025B904.cpp	unknown	no evidence				layout		
+0025B8FC	8	honest	src/work5/templater/gen/func_0025B8FC.cpp	unknown	no evidence	src/game/sound/sound_commands.cpp albw::sound::SoundSystem::heartFills	play_screen_row		layout		0025B904
+0025B904	108	honest	src/work7/ds3/func_0025B904.cpp	unknown	no evidence	src/game/sound/sound_commands.cpp albw::sound::SoundSystem::heartFills	play_screen_row		layout		
 0025B970	316	unmatched		unknown	no evidence	src/game/sound/sound_commands.cpp Ring106FC4::mayStart	startup_sound_commands				
 0025BAAC	56	honest	src/work7/gpt17/func_0025BAAC.cpp	unknown	no evidence	src/game/sound/music_machine1_dungeons.cpp Ring106FC4::startByIdNamed	startup_sound_commands		layout		
 0025BAE4	376	unmatched		unknown	no evidence	src/game/sound/music_machine1_dungeons.cpp Ring106FC4::startById	startup_sound_commands				
@@ -7020,7 +7020,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0026E108	44	honest	src/work7/gpt25/best/func_0026E108_nw.cpp	game-ui	vtable: 12 labelled in its table(s) agree	src/game/common/object_0070b800.cpp CaptureNode::hide	startup_layout_capture		layout		
 0026E134	124	unmatched		unknown	no evidence	src/game/common/object_0070b800.cpp albw::CaptureNode::CaptureNode	startup_game_ui				
 0026E1B0	1324	unmatched		unknown	no evidence						
-0026E6DC	248	unmatched		unknown	no evidence						
+0026E6DC	248	unmatched		unknown	no evidence	src/game/layout/pane.cpp nw::lyt::GameParts::roomForShown	play_screen_make				
 0026E7D4	60	unmatched		unknown	no evidence	src/game/layout/pane.h GameParts::GameParts	startup_layout_build				
 0026E810	624	unmatched		unknown	no evidence	src/game/layout/resource_accessor.cpp nw::lyt::LayoutResourceAccessor::addTexture (the map put is StrTreeMap::put)	startup_layout_archive				
 0026EA80	244	unmatched		engine	vtable: 2 labelled in its table(s) agree	src/game/layout/resource_accessor.cpp LayoutResourceAccessor::getTexture	startup_layout_build				
@@ -7097,10 +7097,10 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002738C0	52	honest	src/work7/gpt25/best/func_002738C0.cpp	world	callers: all 2 callers are world	src/game/graphics/place_light.cpp albw::display::AssetSingleton::dropStage	startup_place_light		layout		
 002738F4	432	unmatched		unknown	no evidence	src/game/graphics/asset_singleton.cpp albw::display::AssetSingleton::AssetSingleton	startup_asset_singleton,startup_render_setup,startup_root_prepare,startup_main_loop				
 00273AA4	24	honest	src/work5/templater/gen/func_003FD92C.cpp	unknown	no evidence	src/work5/templater/gen/func_003FD92C.cpp (upstream source, built natively)	upstream_unknown_6		free		
-00273ABC	32	honest	src/work7/gpt17/func_00273ABC.cpp	game-ui	vtable: 8 labelled in its table(s) agree				layout		
-00273ADC	24	honest	src/work5/templater/gen/func_00273ADC.cpp	game-ui	vtable: 7 labelled in its table(s) agree				free		
+00273ABC	32	honest	src/work7/gpt17/func_00273ABC.cpp	game-ui	vtable: 8 labelled in its table(s) agree	src/game/common/heart_row.cpp albw::PlayHeartRow::inEnded	play_screen_row		layout		
+00273ADC	24	honest	src/work5/templater/gen/func_00273ADC.cpp	game-ui	vtable: 7 labelled in its table(s) agree	src/game/common/heart_row.cpp albw::PlayHeartRow::startIn	play_screen_row		free		
 00273AF4	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	vtable: 14 labelled in its table(s) agree	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_1		free		
-00273AF8	24	honest	src/work5/templater/gen/func_00273AF8.cpp	game-ui	vtable: 11 labelled in its table(s) agree				free		
+00273AF8	24	honest	src/work5/templater/gen/func_00273AF8.cpp	game-ui	vtable: 11 labelled in its table(s) agree	src/game/common/heart_row.cpp albw::PlayHeartRow::hide	play_screen_row		free		
 00273B10	44	honest	src/work7/gpt17/func_00273B10.cpp	unknown	no evidence				free		
 00273B3C	396	unmatched		unknown	no evidence						
 00273CC8	44	honest	src/work7/gpt17/func_00273CC8.cpp	unknown	no evidence				layout		
@@ -11342,20 +11342,20 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0038989C	284	unmatched		unknown	no evidence						
 003899B8	1464	unmatched		unknown	no evidence						
 00389F70	4	honest	src/work4/agent1/func_001E2800.cpp	unknown	no evidence				free		
-00389F74	864	unmatched		unknown	no evidence						
-0038A2D4	500	unmatched		unknown	no evidence						
-0038A4C8	248	unmatched		unknown	no evidence						
-0038A5C0	92	honest	src/work7/ds4/f_38A5C0.cpp	game-ui	vtable: 17 labelled in its table(s) agree				layout		
-0038A61C	88	honest	src/work7/ds4/f_38A61C.cpp	game-ui	vtable: 25 labelled in its table(s) agree				free		
-0038A674	484	unmatched		game-ui	sandwich: 1 unlabelled between 0038A61C and 0038A858						
-0038A858	4	honest	src/work8/lead/matched_1020/0038A858.cpp	game-ui	vtable: 15 labelled in its table(s) agree				free		0038A85C
-0038A85C	48	honest	src/work8/lead/matched_1020/0038A85C_replace_pragma1126.c	game-ui	vtable: 16 labelled in its table(s) agree				casts		
-0038A88C	96	honest	src/work7/ds4/f_38A88C.cpp	game-ui	vtable: 28 labelled in its table(s) agree				layout		
-0038A8EC	60	honest	src/work8/lead/matched_1020/0038A8EC_replace_pragma1126.c	game-ui	vtable: 14 labelled in its table(s) agree				casts		
-0038A928	32	honest	src/work7/gpt18/func_0038A928.cpp	game-ui	sandwich: 1 unlabelled between 0038A8EC and 0038A948				layout		
-0038A948	288	honest	src/work8/lead/matched_1020/0038A948.c	game-ui	vtable: 20 labelled in its table(s) agree				layout		
-0038AA68	140	unmatched		game-ui	vtable: 22 labelled in its table(s) agree						
-0038AAF4	716	unmatched		game-ui	callers: all 2 callers are game-ui						
+00389F74	864	unmatched		unknown	no evidence	src/game/common/heart_row.cpp albw::HeartRow::arrive	play_screen_row				
+0038A2D4	500	unmatched		unknown	no evidence	src/game/common/heart_row.cpp albw::HeartRow::follow	play_screen_row				
+0038A4C8	248	unmatched		unknown	no evidence	src/game/common/heart_row.cpp albw::HeartRow::flash	play_screen_row				
+0038A5C0	92	honest	src/work7/ds4/f_38A5C0.cpp	game-ui	vtable: 17 labelled in its table(s) agree	src/game/common/heart_row.cpp albw::HeartRow::update	play_screen_row		layout		
+0038A61C	88	honest	src/work7/ds4/f_38A61C.cpp	game-ui	vtable: 25 labelled in its table(s) agree	src/game/common/heart_row.cpp albw::HeartRow::shown	play_screen_row		free		
+0038A674	484	unmatched		game-ui	sandwich: 1 unlabelled between 0038A61C and 0038A858	src/game/common/heart_row.cpp albw::HeartRow::setAll	play_screen_row				
+0038A858	4	honest	src/work8/lead/matched_1020/0038A858.cpp	game-ui	vtable: 15 labelled in its table(s) agree	src/game/common/heart_row.cpp albw::HeartRow::goTo	play_screen_row		free		0038A85C
+0038A85C	48	honest	src/work8/lead/matched_1020/0038A85C_replace_pragma1126.c	game-ui	vtable: 16 labelled in its table(s) agree	src/game/common/heart_row.cpp albw::HeartRow::goTo	play_screen_row		casts		
+0038A88C	96	honest	src/work7/ds4/f_38A88C.cpp	game-ui	vtable: 28 labelled in its table(s) agree	src/game/common/heart_row.cpp albw::HeartRow::startOut	play_screen_row		layout		
+0038A8EC	60	honest	src/work8/lead/matched_1020/0038A8EC_replace_pragma1126.c	game-ui	vtable: 14 labelled in its table(s) agree	src/game/common/heart_row.cpp albw::HeartRow::placeRow	play_screen_row		casts		
+0038A928	32	honest	src/work7/gpt18/func_0038A928.cpp	game-ui	sandwich: 1 unlabelled between 0038A8EC and 0038A948	src/game/common/heart_row.cpp albw::HeartRow::setMove	play_screen_make,play_screen_row		layout		
+0038A948	288	honest	src/work8/lead/matched_1020/0038A948.c	game-ui	vtable: 20 labelled in its table(s) agree	src/game/common/heart_row.cpp albw::HeartRow::step	play_screen_row		layout		
+0038AA68	140	unmatched		game-ui	vtable: 22 labelled in its table(s) agree	src/game/common/heart_row.cpp albw::HeartRow::hide	play_screen_row				
+0038AAF4	716	unmatched		game-ui	callers: all 2 callers are game-ui	src/game/common/heart_row.cpp albw::HeartRow::HeartRow	play_screen_make				
 0038ADC0	340	unmatched		unknown	no evidence						
 0038AF14	72	honest	src/work8/game_re2/float/barrier/pass/dehacked/0038AF14.cpp	unknown	no evidence				layout		
 0038AF5C	36	honest	src/work7/gpt26/func_0038AF5C.cpp	unknown	no evidence	src/work7/gpt26/func_0038AF5C.cpp (upstream source, built natively)	upstream_unknown_10		free		
@@ -13532,7 +13532,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003FF904	32	honest	src/work7/gpt19/func_003FF904.cpp	game-ui	callers: all 16 callers are game-ui	src/game/layout/pane.cpp Pane::removeChild	startup_message_window		free		
 003FF924	64	unmatched		unknown	no evidence	src/game/layout/pane.cpp Pane::setUserInfo	startup_text_search				
 003FF964	1232	unmatched		unknown	no evidence	src/game/layout/drawer.cpp Pane::calculateMtx	startup_layout_draw				
-003FFE34	56	honest	src/work8/lead/matched_1020/003FFE34_replace_arity2.cpp	game-ui	callers: all 4 callers are game-ui				layout		
+003FFE34	56	honest	src/work8/lead/matched_1020/003FFE34_replace_arity2.cpp	game-ui	callers: all 4 callers are game-ui	src/game/layout/pane.cpp nw::lyt::Pane::prependChild	play_screen_keys		layout		
 003FFE6C	36	honest	src/work7/gpt27/func_003FFE6C.cpp	unknown	no evidence				free		
 003FFE90	24	honest	src/work7/gpt19/func_003FFE90.cpp	unknown	no evidence	src/game/layout/drawer.cpp Pane::accept	startup_layout_draw		layout		
 003FFEA8	132	unmatched		unknown	no evidence	src/game/layout/pane.cpp Pane::findPaneByName	startup_layout_build				
@@ -14807,21 +14807,21 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0043E258	16	honest	src/work8/lead/matched_1020/0043E258.cpp	game-ui	sandwich: 4 unlabelled between 0043DF84 and 0043E278				layout		
 0043E268	16	honest	src/work8/lead/matched_1020/0043E268.cpp	game-ui	sandwich: 4 unlabelled between 0043DF84 and 0043E278				layout		
 0043E278	4940	unmatched		game-ui	string: P_Swim_00 (7)						
-0043F5C4	420	unmatched		game-ui	vtable: 11 labelled in its table(s) agree						
-0043F768	412	unmatched		game-ui	vtable: 10 labelled in its table(s) agree						
-0043F904	576	unmatched		game-ui	sandwich: 11 unlabelled between 0043F768 and 00440388						
-0043FB44	164	honest	src/work8/lead/matched_1020/0043FB44.cpp	game-ui	sandwich: 11 unlabelled between 0043F768 and 00440388				layout		
-0043FBE8	112	unmatched		game-ui	sandwich: 11 unlabelled between 0043F768 and 00440388						
-0043FC58	28	honest	src/work7/ds5/func_0043FC58.cpp	game-ui	sandwich: 11 unlabelled between 0043F768 and 00440388				layout		
-0043FC74	1072	unmatched		game-ui	sandwich: 11 unlabelled between 0043F768 and 00440388						
-004400A4	128	honest	src/work8/lead/matched_1020/004400A4_replace_hsweep1_1127.cpp	game-ui	sandwich: 11 unlabelled between 0043F768 and 00440388				layout		
-00440124	56	honest	src/work7/gpt27/func_00440124.cpp	game-ui	sandwich: 11 unlabelled between 0043F768 and 00440388				layout		
-0044015C	108	honest	src/work8/lead/matched_1020/0044015C_replace_hsweep1_1127.cpp	game-ui	sandwich: 11 unlabelled between 0043F768 and 00440388				layout		
-004401C8	400	unmatched		game-ui	sandwich: 11 unlabelled between 0043F768 and 00440388						
-00440358	20	honest	src/work5/templater/gen/func_00440358.cpp	game-ui	sandwich: 11 unlabelled between 0043F768 and 00440388				layout		
-0044036C	28	honest	src/work7/ds5/func_0044036C.cpp	game-ui	sandwich: 11 unlabelled between 0043F768 and 00440388				free		
-00440388	124	unmatched		game-ui	vtable: 12 labelled in its table(s) agree						
-00440404	2068	unmatched		game-ui	string: L_HangonGauge_00 (4)						
+0043F5C4	420	unmatched		game-ui	vtable: 11 labelled in its table(s) agree	src/game/common/play_screen.cpp albw::PlayScreen::shown	play_screen_steps,play_screen_keys,play_screen_row				
+0043F768	412	unmatched		game-ui	vtable: 10 labelled in its table(s) agree	src/game/common/play_screen.cpp albw::PlayScreen::startIn	play_screen_steps,play_screen_keys				
+0043F904	576	unmatched		game-ui	sandwich: 11 unlabelled between 0043F768 and 00440388	src/game/common/play_screen.cpp albw::PlayScreen::setUp	play_screen_keys,play_screen_steps				
+0043FB44	164	honest	src/work8/lead/matched_1020/0043FB44.cpp	game-ui	sandwich: 11 unlabelled between 0043F768 and 00440388	src/game/common/play_screen.cpp albw::PlayScreen::showForRoom	play_screen_steps		layout		
+0043FBE8	112	unmatched		game-ui	sandwich: 11 unlabelled between 0043F768 and 00440388	src/game/common/play_screen.cpp albw::PlayScreen::gaugeFails	play_screen_steps				
+0043FC58	28	honest	src/work7/ds5/func_0043FC58.cpp	game-ui	sandwich: 11 unlabelled between 0043F768 and 00440388	src/game/common/play_screen.cpp albw::PlayScreen::placeMade	play_screen_steps,play_screen_keys		layout		
+0043FC74	1072	unmatched		game-ui	sandwich: 11 unlabelled between 0043F768 and 00440388	src/game/common/play_screen.cpp albw::PlayScreen::followKeys	play_screen_keys,play_screen_steps				
+004400A4	128	honest	src/work8/lead/matched_1020/004400A4_replace_hsweep1_1127.cpp	game-ui	sandwich: 11 unlabelled between 0043F768 and 00440388	src/game/common/play_screen.cpp albw::PlayScreen::pointAtGauge	play_screen_steps		layout		
+00440124	56	honest	src/work7/gpt27/func_00440124.cpp	game-ui	sandwich: 11 unlabelled between 0043F768 and 00440388	src/game/common/play_screen.cpp albw::PlayScreen::startGauge	play_screen_steps		layout		
+0044015C	108	honest	src/work8/lead/matched_1020/0044015C_replace_hsweep1_1127.cpp	game-ui	sandwich: 11 unlabelled between 0043F768 and 00440388	src/game/common/play_screen.cpp albw::PlayScreen::leaveGauge	play_screen_steps		layout		
+004401C8	400	unmatched		game-ui	sandwich: 11 unlabelled between 0043F768 and 00440388	src/game/common/play_screen.cpp albw::PlayScreen::stepPowerUp	play_screen_steps				
+00440358	20	honest	src/work5/templater/gen/func_00440358.cpp	game-ui	sandwich: 11 unlabelled between 0043F768 and 00440388	src/game/common/play_screen.cpp albw::PlayScreen::readHeartsAgain	play_screen_steps		layout		
+0044036C	28	honest	src/work7/ds5/func_0044036C.cpp	game-ui	sandwich: 11 unlabelled between 0043F768 and 00440388	src/game/common/play_screen.cpp albw::PlayScreen::bringGauge	play_screen_steps		free		
+00440388	124	unmatched		game-ui	vtable: 12 labelled in its table(s) agree	src/game/common/play_screen.cpp albw::PlayScreen::hide	play_screen_steps				
+00440404	2068	unmatched		game-ui	string: L_HangonGauge_00 (4)	src/game/common/play_screen.cpp albw::PlayScreen::PlayScreen	play_screen_make				
 00440C18	48	honest	src/work7/gpt27/func_00440C18_nw.cpp	game-ui	sandwich: 1 unlabelled between 00440404 and 00440C48	src/game/common/message_window.cpp albw::MessageWindowBase::executeReset	startup_question_window,startup_question		layout		
 00440C48	120	honest	src/work7/ds5/func_pmf_90.cpp	game-ui	vtable: 88 labelled in its table(s) agree	src/game/common/message_window.cpp albw::MessageWindowBase::shown	startup_question_window,startup_question		layout		
 00440CC0	36	honest	src/work7/gpt19/func_00440CC0.cpp	game-ui	vtable: 57 labelled in its table(s) agree	src/game/common/message_window.cpp albw::MessageWindowBase::startShown	startup_question_window,startup_question		layout		
@@ -16738,22 +16738,22 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004A4790	56	honest	src/work7/gpt20/func_004A4790_nw.cpp	game-ui	sandwich: 4 unlabelled between 004A4764 and 004A4908				free		
 004A47C8	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich: 4 unlabelled between 004A4764 and 004A4908	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_3		free		
 004A47CC	148	honest	src/work8/lead/matched_1020/004A47CC_replace_tools4i_1127.cpp	game-ui	sandwich: 4 unlabelled between 004A4764 and 004A4908				layout		
-004A4860	168	unmatched		game-ui	sandwich: 4 unlabelled between 004A4764 and 004A4908						
-004A4908	120	honest	src/work7/ds5/func_pmf_3c.cpp	game-ui	vtable: 12 labelled in its table(s) agree				layout		
-004A4980	140	unmatched		game-ui	sandwich: 1 unlabelled between 004A4908 and 004A4A0C						
-004A4A0C	184	unmatched		game-ui	vtable: 11 labelled in its table(s) agree						
-004A4AC4	28	honest	src/work7/gpt20/func_004A4AC4_nw.cpp	game-ui	vtable: 9 labelled in its table(s) agree				free		
-004A4AE0	88	honest	src/work8/lead/matched_1020/004A4AE0_replace_pragma1126.c	game-ui	sandwich: 7 unlabelled between 004A4AC4 and 004A519C				casts		
+004A4860	168	unmatched		game-ui	sandwich: 4 unlabelled between 004A4764 and 004A4908	src/game/common/heart_row.cpp albw::FillingHeart::reset	play_screen_row				
+004A4908	120	honest	src/work7/ds5/func_pmf_3c.cpp	game-ui	vtable: 12 labelled in its table(s) agree	src/game/common/heart_row.cpp albw::FillingHeart::shown	play_screen_row		layout		
+004A4980	140	unmatched		game-ui	sandwich: 1 unlabelled between 004A4908 and 004A4A0C	src/game/common/heart_row.cpp albw::FillingHeart::setBeating	play_screen_row				
+004A4A0C	184	unmatched		game-ui	vtable: 11 labelled in its table(s) agree	src/game/common/heart_row.cpp albw::FillingHeart::startShown	play_screen_row				
+004A4AC4	28	honest	src/work7/gpt20/func_004A4AC4_nw.cpp	game-ui	vtable: 9 labelled in its table(s) agree	src/game/common/heart_row.cpp albw::FillingHeart::startIn	play_screen_row		free		
+004A4AE0	88	honest	src/work8/lead/matched_1020/004A4AE0_replace_pragma1126.c	game-ui	sandwich: 7 unlabelled between 004A4AC4 and 004A519C	src/game/common/heart_row.cpp albw::FillingHeart::enterUp	play_screen_row		casts		
 004A4B38	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich: 7 unlabelled between 004A4AC4 and 004A519C	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_3		free		
-004A4B3C	52	honest	src/work7/gpt28/func_004A4B3C_nw.cpp	game-ui	sandwich: 7 unlabelled between 004A4AC4 and 004A519C				free		
-004A4B70	52	honest	src/work7/gpt20/func_004A4B70_nw.cpp	game-ui	sandwich: 7 unlabelled between 004A4AC4 and 004A519C				free		
-004A4BA4	48	honest	src/work7/gpt28/func_004A4BA4.cpp	game-ui	sandwich: 7 unlabelled between 004A4AC4 and 004A519C				free		
-004A4BD4	1300	unmatched		game-ui	sandwich: 7 unlabelled between 004A4AC4 and 004A519C						
-004A50E8	180	honest	src/work8/lead/matched_1020/004A50E8_replace_tools4f_1127.cpp	game-ui	sandwich: 7 unlabelled between 004A4AC4 and 004A519C				layout		
-004A519C	52	honest	src/work7/gpt28/func_004A519C.cpp	game-ui	vtable: 11 labelled in its table(s) agree				layout		
-004A51D0	44	honest	src/work7/gpt20/func_004A51D0.cpp	game-ui	vtable: 12 labelled in its table(s) agree				free		
-004A51FC	64	honest	src/work8/lead/matched_1020/004A51FC.cpp	game-ui	sandwich: 4 unlabelled between 004A51D0 and 004A559C				layout		
-004A523C	84	honest	src/work8/lead/matched_1020/004A523C.cpp	game-ui	sandwich: 4 unlabelled between 004A51D0 and 004A559C				layout		
+004A4B3C	52	honest	src/work7/gpt28/func_004A4B3C_nw.cpp	game-ui	sandwich: 7 unlabelled between 004A4AC4 and 004A519C	src/game/common/heart_row.cpp albw::FillingHeart::executeUp	play_screen_row		free		
+004A4B70	52	honest	src/work7/gpt20/func_004A4B70_nw.cpp	game-ui	sandwich: 7 unlabelled between 004A4AC4 and 004A519C	src/game/common/heart_row.cpp albw::FillingHeart::executeDown	play_screen_row		free		
+004A4BA4	48	honest	src/work7/gpt28/func_004A4BA4.cpp	game-ui	sandwich: 7 unlabelled between 004A4AC4 and 004A519C	src/game/common/heart_row.cpp albw::FillingHeart::executeWait	play_screen_row		free		
+004A4BD4	1300	unmatched		game-ui	sandwich: 7 unlabelled between 004A4AC4 and 004A519C	src/game/common/heart_row.cpp albw::FillingHeart::FillingHeart	play_screen_make				
+004A50E8	180	honest	src/work8/lead/matched_1020/004A50E8_replace_tools4f_1127.cpp	game-ui	sandwich: 7 unlabelled between 004A4AC4 and 004A519C	src/game/common/heart_row.cpp albw::FullHeartEffect::setUp	play_screen_make,play_screen_row		layout		
+004A519C	52	honest	src/work7/gpt28/func_004A519C.cpp	game-ui	vtable: 11 labelled in its table(s) agree	src/game/common/heart_row.cpp albw::FullHeartEffect::startIn	play_screen_row		layout		
+004A51D0	44	honest	src/work7/gpt20/func_004A51D0.cpp	game-ui	vtable: 12 labelled in its table(s) agree	src/game/common/heart_row.cpp albw::FullHeartEffect::hide	play_screen_row		free		
+004A51FC	64	honest	src/work8/lead/matched_1020/004A51FC.cpp	game-ui	sandwich: 4 unlabelled between 004A51D0 and 004A559C	src/game/common/heart_row.h albw::FullHeartEffect	play_screen_make		layout		
+004A523C	84	honest	src/work8/lead/matched_1020/004A523C.cpp	game-ui	sandwich: 4 unlabelled between 004A51D0 and 004A559C	src/game/common/heart_row.cpp albw::showRoot	play_screen_row		layout		
 004A5290	716	unmatched		game-ui	sandwich: 4 unlabelled between 004A51D0 and 004A559C						
 004A555C	64	honest	src/work7/ds6/func_004A555C_nw.cpp	game-ui	sandwich: 4 unlabelled between 004A51D0 and 004A559C				layout		
 004A559C	120	honest	src/work7/ds4/f_3B5F78.cpp	game-ui	vtable: 12 labelled in its table(s) agree				layout		
@@ -17322,7 +17322,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004CD4D0	4	honest	src/work8/lead/matched_1020/004CD4D0.cpp	unknown	no evidence	src/game/common/world_kind.cpp albw::Object00709DF8::dropKind	world_kind		free		004CD4D4
 004CD4D4	404	unmatched		unknown	no evidence	src/game/common/world_step.cpp albw::Object0070B728::dropStage	world_events				
 004CD668	60	honest	src/work8/nm3/f_004CD668.cpp	unknown	no evidence	src/game/common/world_step.cpp albw::Object0070B728::forget	world_events		layout		
-004CD6A4	72	honest	src/work7/ds6/func_004CD6A4.cpp	unknown	no evidence				layout		
+004CD6A4	72	honest	src/work7/ds6/func_004CD6A4.cpp	unknown	no evidence	src/game/common/world_step.cpp albw::Object0070B728::endOrWithdraw	play_screen_steps		layout		
 004CD6EC	220	unmatched		unknown	no evidence	src/game/common/world_start.cpp albw::Object0070B728::createInstance	world_start				
 004CD7C8	176	unmatched		unknown	no evidence	src/game/common/world_start.cpp albw::Object0070B728::listen	world_start				
 004CD878	68	honest	src/work8/nm3/vA.cpp	unknown	no evidence				layout		
@@ -19320,8 +19320,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0053AD64	24	honest	src/work7/gpt20/template_0053AD64_0.cpp	unknown	no evidence	src/game/graphics/area_lights.cpp albw::Object70BB18::listOf	startup_area_lights		layout		
 0053AD7C	36	honest	src/work7/gpt28/func_0053AD7C.cpp	unknown	no evidence	src/game/graphics/area_lights.cpp albw::Object006E757C::beforeStep	startup_area_lights		layout		
 0053ADA0	92	honest	src/work8/lead/matched_1020/0053ADA0.cpp	unknown	no evidence				free		
-0053ADFC	28	honest	src/work7/gpt28/func_0053ADFC.cpp	game-ui	vtable: 13 labelled in its table(s) agree				layout		
-0053AE18	28	honest	src/work7/gpt28/func_0053AE18.cpp	game-ui	vtable: 12 labelled in its table(s) agree				layout		
+0053ADFC	28	honest	src/work7/gpt28/func_0053ADFC.cpp	game-ui	vtable: 13 labelled in its table(s) agree	src/game/common/heart_row.cpp albw::PlayHeartRow::maxLife	play_screen_row		layout		
+0053AE18	28	honest	src/work7/gpt28/func_0053AE18.cpp	game-ui	vtable: 12 labelled in its table(s) agree	src/game/common/heart_row.cpp albw::PlayHeartRow::life	play_screen_row		layout		
 0053AE34	12	honest	src/work5/templater/gen/func_0053AE34.cpp	game-ui	vtable: 16 labelled in its table(s) agree	src/work5/templater/gen/func_0053AE34.cpp (upstream source, built natively)	upstream_game_ui_3		free		
 0053AE40	260	honest	src/work7/ds7/chain3base.cpp	unknown	no evidence				layout		
 0053AF44	340	honest	src/work7/ds7/chain4base.cpp	unknown	no evidence				layout		
@@ -20025,7 +20025,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00556764	48	honest	src/work7/gpt21/func_00556764.cpp	unknown	no evidence				layout		
 00556794	260	honest	src/work7/ds7/chain3base.cpp	unknown	no evidence				layout		
 00556898	12	honest	src/work5/templater/gen/func_00556898.cpp	unknown	no evidence				layout		
-005568A4	12	honest	src/work5/templater/gen/func_005568A4.cpp	unknown	no evidence				layout		
+005568A4	12	honest	src/work5/templater/gen/func_005568A4.cpp	unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070FB60::maxLife	play_screen_row,play_screen_keys		layout		
 005568B0	12	honest	src/work5/templater/gen/func_005568B0.cpp	unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070FB60::part10Byte598	startup_sound_commands		layout		
 005568BC	12	honest	src/work5/templater/gen/func_005568BC.cpp	unknown	no evidence				layout		
 005568C8	12	honest	src/work5/templater/gen/func_005568C8.cpp	unknown	no evidence				layout		
@@ -20035,13 +20035,13 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00556914	40	honest	src/work7/gpt29/func_00556914.cpp	unknown	no evidence				layout		
 0055693C	48	honest	src/work7/gpt21/func_0055693C.cpp	unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070FB60::jointPosition	startup_layout_wipe		layout		
 0055696C	24	honest	src/work7/gpt21/func_0055696C.cpp	unknown	no evidence	src/game/player/link_models.cpp albw::Object0070FB60::itemLevel	link_items		layout		
-00556984	12	honest	src/work5/templater/gen/func_00556984.cpp	unknown	no evidence				layout		
+00556984	12	honest	src/work5/templater/gen/func_00556984.cpp	unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070FB60::firstKeys	play_screen_keys		layout		
 00556990	20	honest	src/work7/gpt21/func_00556990.cpp	unknown	no evidence				layout		
 005569A4	24	honest	src/work7/gpt21/func_005569A4.cpp	unknown	no evidence				layout		
 005569BC	24	honest	src/work5/templater/gen/func_005569BC.cpp	unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070FB60::part14Is67	startup_calc_draw		layout		
 005569D4	24	honest	src/work7/gpt21/func_005569D4.cpp	unknown	no evidence				layout		
 005569EC	12	honest	src/work5/templater/gen/func_005569EC.cpp	unknown	no evidence				layout		
-005569F8	12	honest	src/work5/templater/gen/func_005569F8.cpp	unknown	no evidence				layout		
+005569F8	12	honest	src/work5/templater/gen/func_005569F8.cpp	unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070FB60::otherKeys	play_screen_keys		layout		
 00556A04	40	honest	src/work7/gpt21/func_00556A04.cpp	unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070FB60::part14Is68To6A	startup_calc_draw		layout		
 00556A2C	12	honest	src/work5/templater/gen/func_00556A2C.cpp	unknown	no evidence				layout		
 00556A38	12	honest	src/work5/templater/gen/func_00556A38.cpp	unknown	no evidence				layout		
@@ -20188,7 +20188,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0055B02C	16	honest	src/work7/gpt21/func_0055B02C.cpp	enemies	vtable: 2 labelled in its table(s) agree	src/work7/gpt21/func_0055B02C.cpp (upstream source, built natively)	upstream_enemies_7		free		
 0055B03C	340	honest	src/work7/ds7/chain4base.cpp	unknown	no evidence				layout		
 0055B190	260	honest	src/work7/ds7/chain3base.cpp	unknown	no evidence				layout		
-0055B294	8	honest	src/work4/agent2/b5/func_001E536C.cpp	game-ui	vtable: 18 labelled in its table(s) agree				free		
+0055B294	8	honest	src/work4/agent2/b5/func_001E536C.cpp	game-ui	vtable: 18 labelled in its table(s) agree	src/game/common/heart_row.h albw::HeartRow::readsLife	play_screen_row		free		
 0055B29C	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence				layout		
 0055B350	328	honest	src/work8/lead/matched_1020/0055B350.cpp	unknown	no evidence				free		
 0055B498	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence	src/game/player/effect_slots.cpp albw::player::EffectSlotFade::isType	link_slots_fade		layout		
@@ -21136,7 +21136,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 005811E8	100	honest	src/work8/sol1/005811E8.cpp	unknown	no evidence				layout		
 0058124C	20	honest	src/work5/templater/gen/func_0058124C.cpp	unknown	no evidence	src/work5/templater/gen/func_0058124C.cpp (upstream source, built natively)	upstream_unknown_17		free		
 00581260	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence				layout		
-00581314	16	honest	src/work8/audit_reloc/fix/src/00581314.cpp	game-ui	vtable: 13 labelled in its table(s) agree				layout		
+00581314	16	honest	src/work8/audit_reloc/fix/src/00581314.cpp	game-ui	vtable: 13 labelled in its table(s) agree	src/game/sound/sound_commands.cpp albw::sound::SoundSystem::heartFills	play_screen_row		layout		
 00581324	340	honest	src/work7/ds7/chain4base.cpp	game-ui	sandwich: 3 unlabelled between 00581314 and 00581680				layout		
 00581478	260	honest	src/work7/ds7/chain3base.cpp	game-ui	sandwich: 3 unlabelled between 00581314 and 00581680				layout		
 0058157C	260	honest	src/work7/ds7/chain3base.cpp	game-ui	sandwich: 3 unlabelled between 00581314 and 00581680				layout		
@@ -22115,7 +22115,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 005B8F98	44	honest	src/work8/lead/matched_1020/005B8F98_replace_pragma1126.cpp	unknown	no evidence				free		
 005B8FC4	44	honest	src/work8/lead/matched_1020/005B8FC4_replace_pragma1126.cpp	unknown	no evidence				free		
 005B8FF0	232	honest	src/work8/fam_sti/func_005B8FF0.cpp	unknown	no evidence				free		
-005B90D8	324	honest	src/work8/fam_sti/func_005B90D8.cpp	unknown	no evidence				free		
+005B90D8	324	honest	src/work8/fam_sti/func_005B90D8.cpp	unknown	no evidence	src/game/common/heart_row.cpp albw::FillingHeart::FillingHeart	play_screen_make		free		
 005B921C	44	honest	src/work8/lead/matched_1020/005B921C_replace_pragma1126.cpp	unknown	no evidence				free		
 005B9248	44	honest	src/work8/lead/matched_1020/005B9248_replace_pragma1126.cpp	unknown	no evidence				free		
 005B9274	44	honest	src/work8/lead/matched_1020/005B9274_replace_pragma1126.cpp	unknown	no evidence				free		

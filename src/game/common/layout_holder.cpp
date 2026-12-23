@@ -109,11 +109,11 @@ nw::lyt::Parts* findParts(const nw::lyt::Layout* layout, const char* name) {
 }  // namespace
 
 // 0x00168100. FIX (A): with no such part, the original reads its layout through null.
-void LayoutHolder::attach(LayoutHolder* parent_, const sead::SafeString& part) {
+nw::lyt::Parts* LayoutHolder::attach(LayoutHolder* parent_, const sead::SafeString& part) {
     parent = parent_;
     if (!parent)
         originalFaults(0x0016812C, "a part's layout taken from no holder");
-    const nw::lyt::Parts* const pane = findParts(parent->layout, part.cstr());
+    nw::lyt::Parts* const pane = findParts(parent->layout, part.cstr());
     flags &= ~4;
     if (!pane)
         originalFaults(0x00168148, "a part a layout does not have");
@@ -121,6 +121,7 @@ void LayoutHolder::attach(LayoutHolder* parent_, const sead::SafeString& part) {
     if (!layout)
         originalFaults(0x00168154, "a part that holds no layout");
     name.copy(sead::SafeString(layout->name.text(0, 0x0016817C)));
+    return pane;
 }
 
 // 0x0016773C: the array from 0x0010CEE0 with no heap, at 4, made by 0x00100118 with 0x00168204. FIX (A): with no room,
@@ -390,6 +391,12 @@ void LayoutPlay::holdAt(float frame) {
     transformOf(a, 0x00231764).frame = frame;
 }
 
+// 0x00231488
+void LayoutPlay::setSpeed(float speed) {
+    if (layout && index >= 0)
+        layout->at(index, 0x002314B8).speed = speed;
+}
+
 // 0x0023194C
 void LayoutPlay::setFrame(int32_t frame) {
     if (!layout || index < 0)
@@ -406,12 +413,6 @@ int32_t LayoutPlay::frame() const {
 
 // 0x00532B54
 float LayoutPlay::speed() const { return layout && index >= 0 ? layout->at(index, 0x00532B84).speed : 0.0f; }
-
-// 0x00231488
-void LayoutPlay::setSpeed(float speed) {
-    if (layout && index >= 0)
-        layout->at(index, 0x002314B8).speed = speed;
-}
 
 // 0x0051E300
 bool UiNode::visible() const { return (m18 & 1) || next == kIn || state == kIn || next == kOut || state == kOut; }
@@ -560,6 +561,19 @@ bool UiNode1B6E04::finish() {
     hide();   // slot +0x34
     next = kHidden;
     state = kHidden;
+    return true;
+}
+
+// 0x001B6A48
+bool UiNode1B6E04::arrive() {
+    if (next != kIn)
+        return false;
+    if (state != kIn)
+        startIn();   // slot +0x14
+    in.finish();
+    next = kShown;
+    startShown();   // slot +0x24
+    state = next;
     return true;
 }
 
