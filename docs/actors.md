@@ -43,8 +43,8 @@ profile:
 The constructor then puts the profile in the table at `0x00727C28` (`[id]`) and a float in `0x00728628[id]`.
 Running the 388 initializers gives exactly one profile per id, each with its id at +8 (the test checks it every run).
 
-The port's `albw::ActorProfile` (src/game/actor/actor_profile.h) holds only what the start-up reads: the id and the
-0x20 model slots, one per id in a table of 0x280 made in place of the initializers. It has no create function: the
+The port's `albw::ActorProfile` (src/game/actor/actor_profile.h) holds the id, the 0x20 model slots and what the actor's
+own file sets (docs/stages.md, "The player's profiles"), one per id in a table of 0x280 made in place of the initializers. It has no create function: the
 actor stories give each profile a native one, in place of the original's code address at +4.
 
 ## Loading the model files

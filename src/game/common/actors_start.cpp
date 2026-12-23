@@ -5,7 +5,9 @@
 #include "game/actor/actor_profile.h"
 #include "game/app/resource_root.h"
 #include "game/common/actors.h"
+#include "game/common/byaml_iter.h"
 #include "game/common/not_ported.h"
+#include "game/sead/archive_res.h"
 #include "game/sead/exp_heap.h"
 #include "game/sead/unit_heap.h"
 
@@ -110,8 +112,12 @@ void Object00706E20::makeHeaps(sead::Heap* heap) {
         if (!files)   // FIX (A): docs/fixes.md
             originalFaults(0x00325034, "no archive of the actors' profiles: read through null");
         const int32_t entry = files->convertPathToEntryID(sead::SafeString(path.cstr()));
-        if (entry >= 0 && files->getFileFastImpl(entry, nullptr))
-            notPorted(0x00324AC4);   // the file's values put in the profile
+        const uint8_t* const file = entry >= 0 ? files->getFileFastImpl(entry, nullptr) : nullptr;
+        if (!file)
+            continue;
+        sead::ArchiveRes::FileInfo info;   // for our reader, which stays inside the file
+        files->getFileFastImpl(entry, &info);
+        readActorProfile(*actorProfile(id), ByamlIter(file, info.length));
     }
     if (!reading)   // FIX (A): docs/fixes.md
         originalFaults(0x004C5A60, "no heap to read the actors' profiles in: destroyed through null");

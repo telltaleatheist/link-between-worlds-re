@@ -18,6 +18,7 @@
 #include "game/app/resource_root.h"
 #include "game/collision/collision_mgr.h"
 #include "game/common/actors.h"
+#include "game/common/byaml_iter.h"
 #include "game/common/play_camera.h"
 #include "game/common/object_00709df8.h"
 #include "game/common/object_0070a500.h"
@@ -175,6 +176,47 @@ uint32_t profileWord(const albw::ActorProfile* p, uint32_t in = 0) {
 }
 uint32_t reactionWord(const albw::ActorProfile& p, const albw::ActorReaction* r) {
     return r ? profileWord(&p, 0xE8 + 0x38 * uint32_t(r - p.reactions)) : 0;
+}
+
+// A profile as the 3DS has it from +0x20 to +0x1C8 (life_run.py's PROFILE_PART), field by field.
+std::string profileBytes(const albw::ActorProfile& p) {
+    std::string out;
+    const auto add = [&out](auto value) {
+        unsigned char b[sizeof value];
+        std::memcpy(b, &value, sizeof value);
+        for (const unsigned char c : b) {
+            char text[3];
+            std::snprintf(text, sizeof text, "%02x", unsigned(c));
+            out += text;
+        }
+    };
+    const auto addAll = [&add](const auto& values) {
+        for (const auto& v : values)
+            add(v);
+    };
+    addAll(std::array<uint8_t, 4>{p.m20, p.m21, p.m22, p.m23});
+    add(p.person);
+    addAll(std::array<uint32_t, 3>{p.m28, p.m2C, p.m30});
+    add(p.m34);
+    for (const albw::ActorShape& s : p.shapes) {
+        add(s.type);
+        add(s.m02);
+        addAll(s.scale);
+    }
+    for (const albw::ActorShadowRow& s : p.shadows) {
+        add(s.shape);
+        add(s.m02);
+        add(s.kind);
+        addAll(s.scale);
+        addAll(s.offset);
+    }
+    for (const albw::ActorReaction& r : p.reactions) {
+        addAll(std::array<int16_t, 7>{r.attack, r.life, r.targetList, r.damage, r.element, r.weapon, r.drops});
+        addAll(r.taken);
+        add(r.m32);
+        add(r.m34);
+    }
+    return out;
 }
 
 void shape(BlockImage& img, const albw::Shape* s) {
@@ -667,6 +709,27 @@ bool lifeOp(const std::string& text, std::string& answer, std::string& blocks, s
         whole = true;
     } else if (op == "lvnames") {   // ours are never without
         return true;
+    } else if (op == "lvprofs") {
+        answer.clear();
+        for (uint32_t id = 0; id < albw::kActorIds; ++id)
+            answer += (id ? " " : "") + profileBytes(*albw::actorProfile(id));
+        return true;
+    } else if (op == "lvfile") {
+        std::vector<uint8_t> file;
+        for (size_t i = 0; i < w.at(1).size(); i += 2)
+            file.push_back(uint8_t(number(w[1].substr(i, 2))));
+        albw::readActorProfile(*albw::actorProfile(x(0)), albw::ByamlIter(file.data(), uint32_t(file.size())));
+        answer = profileBytes(*albw::actorProfile(x(0)));
+        return true;
+    } else if (op == "lvcalled") {
+        const uint32_t i = x(1);
+        answer = x(0) == 0 ? albw::dropName(i) : x(0) == 1 ? albw::hitWeaponName(int32_t(i)) : x(0) == 2 ? albw::targetListName(i) : albw::personName(i);
+        return true;
+    } else if (op == "lvfound") {
+        constexpr int32_t (*kFinders[])(const char*) = {albw::findDrop,   albw::findHitWeapon, albw::findTargetList,
+                                                        albw::findDamage, albw::findElement,   albw::findPerson};
+        answer = hex(uint32_t(kFinders[x(0)](w.at(2).c_str())));
+        return true;
     } else if (op == "lvheaps") {
         gWorld->makeHeaps(w.at(0) == "g" ? gOwn : nullptr);
     } else if (op == "lvunits") {
@@ -759,8 +822,7 @@ bool lifeOp(const std::string& text, std::string& answer, std::string& blocks, s
         p.m34 = asFloat(x(2));
         p.reactions[0].m34 = x(3);
         for (size_t i = 0; i < 4; ++i) {
-            p.shapes[i] = albw::ActorShape();
-            p.shapes[i].m02 = 1;
+            p.shapes[i] = {0, 1, {1.0f, 1.0f, 1.0f}};
             if (w.at(4 + i) == "-")
                 continue;
             const std::vector<std::string> s = split(w[4 + i], ',');

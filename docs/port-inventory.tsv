@@ -1942,12 +1942,12 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0011F6B4	48	honest	src/work8/lead/matched_1020/0011F6B4.c	engine	sdk: albw-native area 'framework'	src/game/graphics/model_animator.cpp ModelAnimator::leaveOut	startup_model_play,link_body		layout		
 0011F6E4	48	honest	src/work8/lead/matched_1020/0011F6E4.cpp	engine	sandwich: 1 unlabelled between 0011F6B4 and 0011F714				free		
 0011F714	380	unmatched		engine	sdk: albw-native area 'framework'						
-0011F890	204	unmatched		engine	sdk: albw-native area 'framework'						
+0011F890	204	unmatched		engine	sdk: albw-native area 'framework'	src/game/actor/profile_file.cpp albw::findDrop	actor_profile,actor_profile_player				
 0011F95C	148	honest	src/work8/lead/matched_1020/0011F95C_replace_weak2tmpl_1127.cpp	engine	sandwich: 5 unlabelled between 0011F890 and 0011FE98				layout		
 0011F9F0	176	honest	src/work8/lead/matched_1020/0011F9F0_replace_audit_1210.cpp	engine	sandwich: 5 unlabelled between 0011F890 and 0011FE98				layout		
 0011FAA0	156	honest	src/work8/lead/matched_1020/0011FAA0_replace_audit_1210.cpp	engine	sandwich: 5 unlabelled between 0011F890 and 0011FE98				layout		
 0011FB3C	152	honest	src/work8/lead/matched_1020/0011FB3C_replace_audit_1210.cpp	engine	sandwich: 5 unlabelled between 0011F890 and 0011FE98				layout		
-0011FBD4	708	honest	src/work8/lead/matched_1020/0011FBD4.cpp	engine	sandwich: 5 unlabelled between 0011F890 and 0011FE98				layout		
+0011FBD4	708	honest	src/work8/lead/matched_1020/0011FBD4.cpp	engine	sandwich: 5 unlabelled between 0011F890 and 0011FE98	src/game/actor/profile_file.cpp albw::dropName	actor_profile,actor_profile_player		layout		
 0011FE98	208	unmatched		engine	sdk: albw-native area 'math'						
 0011FF68	188	honest	src/work8/fam_rtti/func_0011FF68.c	unknown	no evidence				layout		
 00120024	1684	honest	src/work8/lead/matched_1020/00120024.cpp	enemies	string: EnemyAttackS (3)	src/game/common/object_0070a500.cpp albw::lightSettingName	startup_h_tasks		layout		
@@ -9884,7 +9884,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00324A1C	20	honest	src/work7/gpt17/func_00324A1C.cpp	enemies	vtable: 57 labelled in its table(s) agree				free		
 00324A30	108	unmatched		enemies	sandwich: 5 unlabelled between 00324A1C and 00325144						
 00324A9C	40	honest	src/work7/gpt16/func_001BCC28.cpp	enemies	sandwich: 5 unlabelled between 00324A1C and 00325144				layout		
-00324AC4	1344	unmatched		enemies	sandwich: 5 unlabelled between 00324A1C and 00325144						
+00324AC4	1344	unmatched		enemies	sandwich: 5 unlabelled between 00324A1C and 00325144	src/game/actor/profile_file.cpp albw::readActorProfile	actor_profile,actor_profile_player				
 00325004	144	honest	src/work8/lead/matched_1020/00325004_replace_pragma1126.c	enemies	sandwich: 5 unlabelled between 00324A1C and 00325144	src/game/common/actors_start.cpp albw::Object00706E20::makeHeaps (each profile)	actor_life		layout		
 00325094	176	unmatched		enemies	sandwich: 5 unlabelled between 00324A1C and 00325144						
 00325144	12	honest	src/work4/agent2/b5/func_001E5B2C.cpp	enemies	vtable: 16 labelled in its table(s) agree				layout		
@@ -11464,7 +11464,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003931EC	132	honest	src/work8/opus_fam/a6/m0.cpp	unknown	no evidence	src/game/common/state_mgr.h StateMgr::changeState (the previous and the current state, and the logger)	file_list		layout		
 00393270	416	unmatched		unknown	no evidence						
 00393410	248	unmatched		unknown	no evidence						
-00393508	316	unmatched		unknown	no evidence						
+00393508	316	unmatched		unknown	no evidence	src/game/actor/profile_file.cpp albw::readActorProfile (readGeneral)	actor_profile,actor_profile_player				
 00393644	4	honest	src/work8/lead/matched_1020/00393644.cpp	unknown	no evidence				free		00393648
 00393648	496	unmatched		unknown	no evidence						
 00393838	8	honest	src/work4/agent2/b5/func_001E536C.cpp	unknown	no evidence				free		
@@ -14590,18 +14590,18 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00433684	16	honest	src/work8/audit_reloc/fix/src/00433684.cpp	unknown	no evidence	src/game/collision/collision_file.cpp albw::CollisionFile	collision_files		free		
 00433694	56	honest	src/work7/gpt27/func_00433694_nw.cpp	unknown	no evidence	src/game/collision/shape.cpp albw::TurnedShape::updateBox	link_hit_shapes,actor_life		free		
 004336CC	176	unmatched		unknown	no evidence						
-0043377C	456	unmatched		unknown	no evidence						
-00433944	376	unmatched		unknown	no evidence						
+0043377C	456	unmatched		unknown	no evidence	src/game/actor/profile_file.cpp albw::findDamage	actor_profile,actor_profile_player				
+00433944	376	unmatched		unknown	no evidence	src/game/actor/profile_file.cpp albw::findHitWeapon	actor_profile,actor_profile_player				
 00433ABC	76	unmatched		unknown	no evidence						
-00433B08	600	unmatched		unknown	no evidence						
+00433B08	600	unmatched		unknown	no evidence	src/game/actor/profile_file.cpp albw::hitWeaponName	actor_profile,actor_profile_player				
 00433D60	1228	unmatched		unknown	no evidence						
 0043422C	160	honest	src/work8/lead/matched_1020/0043422C_replace_pragma1126.c	unknown	no evidence				casts		
 004342CC	332	unmatched		unknown	no evidence						
 00434418	320	unmatched		unknown	no evidence						
 00434558	1172	unmatched		unknown	no evidence						
-004349EC	204	unmatched		unknown	no evidence						
-00434AB8	388	unmatched		unknown	no evidence						
-00434C3C	476	honest	src/work8/lead/matched_1020/00434C3C.cpp	enemies	string: EnemyItem (1)				layout		
+004349EC	204	unmatched		unknown	no evidence	src/game/actor/profile_file.cpp albw::findTargetList	actor_profile,actor_profile_player				
+00434AB8	388	unmatched		unknown	no evidence	src/game/actor/profile_file.cpp albw::findElement	actor_profile,actor_profile_player				
+00434C3C	476	honest	src/work8/lead/matched_1020/00434C3C.cpp	enemies	string: EnemyItem (1)	src/game/actor/profile_file.cpp albw::targetListName	actor_profile,actor_profile_player		layout		
 00434E18	336	unmatched		unknown	no evidence	src/game/collision/wall_shapes.cpp albw::WallTriangle::make	collision_start				
 00434F68	916	unmatched		unknown	no evidence						
 004352FC	728	unmatched		unknown	no evidence						
@@ -14626,8 +14626,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004364B0	592	unmatched		unknown	no evidence	src/game/collision/shape.cpp albw::BoxShape::updateBox	actor_life				
 00436700	44	honest	src/work7/gpt27/func_00436700.cpp	enemies	callers: all 2 callers are enemies				free		
 0043672C	44	honest	src/work7/gpt27/func_0043672C.cpp	enemies	callers: all 3 callers are enemies				free		
-00436758	204	unmatched		unknown	no evidence						
-00436824	2336	honest	src/work8/lead/matched_1020/00436824.cpp	npcs	string: NpcGameStadiumBoy (6)				layout		
+00436758	204	unmatched		unknown	no evidence	src/game/actor/profile_file.cpp albw::findPerson	actor_profile,actor_profile_player				
+00436824	2336	honest	src/work8/lead/matched_1020/00436824.cpp	npcs	string: NpcGameStadiumBoy (6)	src/game/actor/profile_file.cpp albw::personName	actor_profile,actor_profile_player		layout		
 00437144	136	honest	src/work8/opus_tp3b/func_00437144.cpp	unknown	no evidence	src/game/app/resource_root.cpp sameName	startup_resource_load		layout		
 004371CC	4	honest	src/work7/ds7/hid/_bulk_00103c0c.cpp	unknown	no evidence	src/work7/ds7/hid/_bulk_00103c0c.cpp (upstream source, built natively)	upstream_unknown_13		free		
 004371D0	4	honest	src/work8/opus_tiny/fempty.cpp	unknown	no evidence	src/work8/opus_tiny/fempty.cpp (upstream source, built natively)	upstream_unknown_13		free		

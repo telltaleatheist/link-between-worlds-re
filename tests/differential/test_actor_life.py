@@ -167,7 +167,7 @@ def the_object(case):
         case([NO_PROFILES] + world(0xC00000, own) + ['lvlists 8', 'lvheaps ' + how, 'lvkind 0'] + (['lvdel'] if own else []), start=ARCHIVES)
     case([NO_PROFILES] + world(0x800000, WORLD_ROOM + 0x30000) + ['lvheaps g'], 'fault@325034', start=ARCHIVES)   # no room to read them in
     case([ANOTHERS_KEY] + world(0xC00000) + ['lvheaps c'], start=ARCHIVES)
-    case(world(0xC00000) + ['lvheaps c'], 'notported@324ac4', start=ARCHIVES)   # the player's own
+    case(world(0xC00000) + ['lvheaps c', 'lvprofs'], start=ARCHIVES)   # the player's own
     case(['jfile Archive/ActorProfile.szs none'] + world(0x800000) + ['lvheaps c'], 'fault@325034', start=ARCHIVES)
     case([NO_PROFILES] + world(0x800000) + ['lvgone root', 'lvheaps c'], 'fault@10c0cc', start=ARCHIVES)
     case([NO_PROFILES] + world(0x800000, 0x3DCA0) + ['lvheaps g'], 'fault@4c5a60', start=ARCHIVES)

@@ -1,6 +1,6 @@
 # Collision: walls, floors, and who touches whom
 
-Written 2026-12-23. The reading of the collision files, the collision's start and its end are ported ("What is ported"); the rest is a survey, cut into stories.
+Written 2026-12-23. The reading of the collision files, the collision's start and its end, and what an actor's own file says of its shapes and reactions are ported ("What is ported"); the rest is a survey, cut into stories.
 
 "**Compared**" means run on both sides, the original and ours, and compared by a test. "**Read**" means read in the code and never seen running. Unless it says "compared", what follows was **read**. Sizes are bytes of the original's code. The names are ours: the binary has none for
 these, but for the names of the lists and of the hits.
@@ -96,7 +96,7 @@ As the code reads it. It begins with 0x3C bytes, then four parts, each at the pl
 A target's answer, `0x004EDD4C`: it is on, `0x00589DFC` says that this hit may touch it, the boxes meet, and the shapes do (`0x004EDEDC`). Then `0x004EDEFC` tells those who listen on both sides, and works out the push.
 
 **The fifteen lists have names in the binary** (`0x00434C3C`, from the player's profile file): Unknown, MapObj, Enemy, EnemyItem, Npc, Object, Tag, Area, PlayerBody, PlayerSword, PlayerHammer, PlayerShield, PlayerItem, DoAction, PlayerFlatBody. That bears out docs/link.md: list 8 is Link's body, 14 is him flat on a wall.
-**So have the kinds of hit** (`0x00433B08`): among them Sword, SwordBeam, Shield, Arrow, Hammer, Hookshot, Boomerang, Tornade, FirePillar, IcePillar, ShockWave, Kandelaar (the lamp), Insectnet, Bomber. And the ways to be hit (`0x0043377C`): Normal, Middle, Big, Boyoyon, Boyoyon2, Piyori, BiriBiri, FireDamage, FireDamageBig, IceDamage.
+**So have the kinds of hit** (`0x00433B08`): among them Sword, SwordBeam, Shield, Arrow, Hammer, Hookshot, Boomerang, Tornade, FirePillar, IcePillar, ShockWave, Kandelaar (the lamp), Insectnet, Bomber. An actor's reaction has a number for each of the eighteen; when its low byte is 0, that kind of hit doesn't touch it (`0x00589E40`, read). And the ways to be hit (`0x0043377C`): Normal, Middle, Big, Boyoyon, Boyoyon2, Piyori, BiriBiri, FireDamage, FireDamageBig, IceDamage.
 
 ## Faces near a place
 
@@ -133,7 +133,7 @@ In the order the game reaches them. The points are for size and difficulty toget
 
 | story | what it is | bytes | fns | points | for players | the test that tells | needs |
 |---|---|---|---|---|---|---|---|
-| C1 | What an actor's own file says, and the names of the lists and of the kinds of hit | 6,904 | 11 | 6 | an enemy gets its own shapes and weaknesses from its file | each name and some that are none; then every file of the player's profiles through `0x00324AC4`, the profile compared | nothing. **The title stops at `0x00324AC4` now** (docs/stages.md) |
+| C1 | What an actor's own file says, and the names of the lists and of the kinds of hit | 6,904 | 11 | 6 | an enemy gets its own shapes and weaknesses from its file | each name and some that are none; then every file of the player's profiles through `0x00324AC4`, the profile compared | nothing. **Ported** ("What is ported") |
 | C2 | Walls and floors put into the world | 3,300 | 15 | 4 | the rooms' walls and the doors, blocks and platforms are there to be touched (nothing asks for them yet) | a still and a moved shape from the player's files, turned and stretched by drawn matrices, every byte; the rooms' lists on the player's stages | nothing |
 | C3 | Which faces of a file are near a point | 7,468 | 3 | 5 | nothing to see yet; every question below starts here | the tree walked for drawn points in every one of the player's files, and for made-up trees: the lists of faces compared | C2 |
 | C4 | Which faces of a file are near a box | 4,872 | 1 | 4 | the same for what moves far in a step | as C3, with drawn boxes, thin, wide and outside the file | C3 |
@@ -149,7 +149,7 @@ In the order the game reaches them. The points are for size and difficulty toget
 | C14 | Corners that lie together joined | 2,636 | 4 | 4 | he goes round a corner without a gap | drawn sets of triangles, corners a little apart, the numbers at `0x00733E3C` compared | C13 |
 | **all** | | **77,520** | **111** | **83** | | | |
 
-- **C1 first**: the title stops there. Part of it is not collision: what else the file says of an actor goes with it. **Then C2 to C6**: a line is what the way into a stage asks for, before anything moves. C3 and C4 are nothing but the tree; they can be tested against every file the player has.
+- **C1 is done.** Part of it is not collision: what else the file says of an actor went with it. **Next C2 to C6**: a line is what the way into a stage asks for, before anything moves. C3 and C4 are nothing but the tree; they can be tested against every file the player has.
 - **C7 and C8 can go side by side** once C4 and C6 are there; so can C10 beside C9.
 - **C6 is W13's `0x004A8030` and `0x004A97F8`**: whoever comes first ports them.
 - **Floats decide it.** Every one of these is long chains of multiplying and adding whose order shows in the last bit, and compares that tell a number from no number. A face touched or missed by one bit is a clip that works or doesn't.
@@ -170,6 +170,7 @@ In the order the game reaches them. The points are for size and difficulty toget
 | the rest of the object's constructor, and the loader's end | `0x004AB3EC`, `0x004A99E0` | `collision_mgr.cpp`, `CollisionMgr::makeLoader`, `dropLoader` |
 | a file as a resource: made, read, let go, ended | `0x004335D4`, `0x004331F4`, `0x004331CC`, `0x00433684`, `0x00689510` | `collision_file.cpp`, `CollisionFile` |
 | a file asked for by name | `0x004A8EB4`, `0x004A8D80` | `CollisionFile::load`. Nothing calls it yet: C2 does |
+| an actor's own file, and the names of the lists, of the kinds of hit and of the ways to be hurt (C1; docs/stages.md, "The player's profiles") | `0x00324AC4`, `0x00393508`, `0x0011F890`, `0x00436758`, `0x00436824`, `0x0043377C`, `0x00433944`, `0x00433B08`, `0x004349EC`, `0x00434AB8`, `0x00434C3C` | `src/game/actor/profile_file.cpp` |
 | what someone flat needs | `0x0043283C`, `0x001E8E70`, `0x00435920`, `0x00434E18` | `wall_shapes.cpp` |
 
 **A file that ends too soon** stops ours with the address of the instruction that would read past it (docs/fixes.md). The original reads on in the archive. The numbers of the kinds are not looked at here.

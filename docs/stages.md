@@ -558,9 +558,36 @@ its own (`0x001E5A50`).
 
 **So there can be 337 actors at most outside the scenery**: Link, 120 small ones and 216 others. With the 8 of the scenery's unit heap that is fewer than the table's 0x165 places, so it can only fill where +0x1C is there instead. A unit heap (`sead::UnitHeap`, docs/native-objects.md) gives blocks of one size, so an actor's parts can use 0x8000 bytes together, whatever it is.
 
-**The player's profiles.** `0x004C58F0` then opens `Archive/ActorProfile.szs` in a heap for the while and looks for `<name>.byaml` for each of the 640 actors (`0x00325004`). What a file says goes into the profile (`0x00324AC4`, **not ported: it stops there by name** when the first file is found). It was run
-in the original: it changes 607 of the 640 profiles, between +0x20 and +0x1C4, among them whether an entry is made at all (+0x20), whether it waits for its room (+0x21), how far off it is still seen (+0x34) and its shapes (+0x38). For `AreaChangeClip`: +0x20 1, +0x28 4, +0x30 0.5, +0x34 -1.0 (always seen),
+**The player's profiles.** `0x004C58F0` then opens `Archive/ActorProfile.szs` in a heap for the while and looks for `<name>.byaml` for each of the 640 actors (`0x00325004`). What a file says goes into the profile (`0x00324AC4`, `src/game/actor/profile_file.cpp`; ported and compared): it changes 607 of the 640 profiles, between +0x20 and +0x1C4, among them whether an entry is made at all (+0x20), whether it waits for its room (+0x21), how far off it is still seen (+0x34) and its shapes (+0x38). For `AreaChangeClip`: +0x20 1, +0x28 4, +0x30 0.5, +0x34 -1.0 (always seen),
 and its shapes 0 and 1 are boxes of the entry's own scale.
+The player's archive has 673 files, 630 of them for one of the 640 actors. Ten actors have none and keep what the start gives them.
+
+| the file's | goes to | how |
+|---|---|---|
+| "General": "IsValid", "IsClip", "LightType", "GroundColor" | +0x20 to +0x23 | the low byte of each |
+| "ExtraName" | +0x24 | its number in a list of 85 people and places (`0x00436824`); -1 for any other |
+| "MassByteSize", "RotaionScale", "RotateNorthScale", "ExecutableDistance" | +0x28 to +0x34 | |
+| "Collision", a list | the shapes, +0x38 | each: that it is there, "Type", "Scale" |
+| "Shadow", a list | the shadows, +0x78 | each: that it is there, "Type", "IsXlu", "Scale", "Offset" |
+| "Reaction", a list | the reactions, +0xE8 | each: that it is there, and below |
+
+| a reaction's | goes to | looked up in | none of them |
+|---|---|---|---|
+| "A_Attack", "D_Life" | +0x00, +0x02 | a number | |
+| "A_Group" | +0x04 | the fifteen lists of targets, `0x00434C3C` | 0, "Unknown" |
+| "A_Damage" | +0x06 | the ten ways to be hurt, `0x0043377C` | -1 |
+| "A_DmgAttr" | +0x08 | Normal, Fire, Sand, Ice, `0x00434AB8` | -1 |
+| "A_Weapon" | +0x0A | the eighteen kinds of hit, `0x00433B08`; "None" is 0x1F | -1 |
+| "D_Release" | +0x0C | the twenty-five things it may leave behind, `0x0011FBD4` | -1 |
+| one key for each kind of hit ("Sword", "Arrow" ...) | +0x0E on, a halfword each | a number | |
+
+- **What a file leaves out stays as it was**, and so does what has a value of another type. Two things are always written, 0 when they are left out: the "Type" of a shape or a shadow that is there, and the number for each kind of hit.
+- **"Scale" and "Offset" are read by place, not by name**: the files have "X", "Y" and "Z", and a hash's entries are in the order of their names.
+- **A list that is too long is not cut**: a fifth shape goes over the first shadow, a fourth number of a scale over the next shape's type. None of the player's is. Past the last reaction come the model files; there ours stops writing (docs/fixes.md).
+- **Eight actors' files set +0x21 to 2**, so theirs are the entries that wait by floor (`0x00547550`): moving and floating floors, lifts, and a ball of iron.
+- A shape starts as 0 wide, high and deep, as a shadow does (docs/discoveries.md): what both copy is filled in after the profiles are.
+
+**Tests** (`tests/differential/test_actor_profile.py`): `actor_profile`, made-up files with each name and some that are none, each key with a value of each type, lists too short and too long; `actor_profile_player`, every file of the player's one after another, then all 640 profiles as `0x004C58F0` leaves them. Each compares the whole profile from +0x20 to the models.
 
 **Its end** (`0x004C4D24`, `0x004C5C80`) comes with the heap it is in: every actor is deleted, those not set up yet first, then the table.
 

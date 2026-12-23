@@ -6,6 +6,11 @@ cleared, so every byte of an object is compared (what the original leaves unset 
   'lvnew n'              0x004C4808 twice: with n 0 in the current heap, else in one of n bytes made for it. Its address, and its
                          disposer's place in it; then the object whole and its table
   'lvnames'              each actor's profile given its second name, as the 3DS has it before main: 'lvnew' does it too
+  'lvprofs'              each of the 640 profiles from +0x20 to +0x1C8, apart from the models
+  'lvfile a hex'         0x00324AC4 with a file of these bytes on the profile of the actor a: that profile
+  'lvcalled k i'         the name of the number i by the function k of NAMERS
+  'lvfound k i name'     the number the function k of FINDERS gives for the i-th name of its own list, where the list has it (ffffffff: the
+                         weapons' "None"); ours is asked for `name`
   'lvheaps g|c'          0x004C58F0 with the heap 'lvnew' made, or null
   'lvkind 0|1'           0x004C4708
   'lvunits n'            the small actors' heaps (+0x20) made of n units (0x004A0038)
@@ -65,7 +70,7 @@ import struct
 import arm_original
 import stage_read
 
-OPS = ('lvnew', 'lvnames', 'lvheaps', 'lvkind', 'lvunits', 'lvlists', 'lvdel', 'lvgone', 'lvmgr', 'lvroom', 'lvview', 'lvfx', 'lvlink', 'lvgo', 'lvexit', 'lvprof', 'lvstage',
+OPS = ('lvnew', 'lvnames', 'lvprofs', 'lvfile', 'lvcalled', 'lvfound', 'lvheaps', 'lvkind', 'lvunits', 'lvlists', 'lvdel', 'lvgone', 'lvmgr', 'lvroom', 'lvview', 'lvfx', 'lvlink', 'lvgo', 'lvexit', 'lvprof', 'lvstage',
        'lvbox', 'lvent', 'lvrec', 'lvmake', 'lvspawn', 'lvobjs', 'lvframe', 'lvset', 'lvdo', 'lvsound', 'lvsnd', 'lvsndat', 'lvtarget', 'lvstand',
        'lvquery', 'lvshape', 'lvloose', 'lvupdate', 'lvput', 'lvcol', 'lvcolout', 'lvcoldrop', 'lvcoladd',
        'lvtold', 'lvhalf', 'lvagain', 'lvreact', 'lvfind', 'lvask', 'lvtable')
@@ -99,11 +104,17 @@ ADD_FLAGS, REACTION, FIND_ENTRANCE, ASK_EVERYWHERE, ASK_ROOM = 0x004AD590, 0x005
 FX_FILE = AT + 0x1C00   # a made-up file of sounds' links
 TOLD = AT + 0x1900   # a list for an actor's listener
 MAKE_SOUND, SOUND_SIZE = 0x00109994, 0x50
-# Where what an actor does goes on into a part that is not ported: a profile's file, effects, an effects' file, models, the
+# Where what an actor does goes on into a part that is not ported: effects, an effects' file, models, the
 # delegate at +0x3BC, the shapes' boxes, Link sent to an entrance
-NOT_PORTED = (0x00324AC4, 0x00544088, 0x001501D0, 0x004D0194, 0x004D0268, 0x0014D9D8, 0x0043244C, 0x00432374,
+NOT_PORTED = (0x00544088, 0x001501D0, 0x004D0194, 0x004D0268, 0x0014D9D8, 0x0043244C, 0x00432374,
               0x00433020, 0x00291CF0)
 NEW = stage_read.NEW
+READ_PROFILE, PROFILE_PART = 0x00324AC4, (0x20, 0x1C8)
+PROFILE_FILE, PROFILE_ROOM = AT + 0xE000, 0x1F00   # an actor's file, between the collision object and hit_run.py's part
+NAMERS = (0x0011FBD4, 0x00433B08, 0x00434C3C, 0x00436824)
+FINDERS = ((0x0011F890, 0x0072AB94), (0x00433944, 0x00734F8C), (0x004349EC, 0x0073075C), (0x0043377C, 0x007306DC), (0x00434AB8, 0x00730734),
+           (0x00436758, 0x0076EDC8))   # each with its list
+NO_WEAPON, SAFE_STRING = 0x00433AB0, 0x006F5988
 BX_LR = 0xE12FFF1E
 BUDGET = 400_000_000
 ROOMS, ROOM_SIZE = stage_read.ROOMS, stage_read.ROOM_SIZE
@@ -228,6 +239,10 @@ class LifeOps:
                 if data[off:off + 12] != words(at + off, at + off, 0):
                     pieces.append((at + off, data[off:off + 12]))
 
+    def _profile_bytes(self, actor):
+        first, past = PROFILE_PART
+        return bytes(self.orig.o.read(self.orig.u32(stage_read.PROFILES + 4 * actor) + first, past - first)).hex()
+
     def name_profiles(self):
         """Each profile's second name, which the harness leaves out."""
         o = self.orig
@@ -308,6 +323,27 @@ class LifeOps:
         if kind == 'lvnames':
             self.name_profiles()
             return nothing
+        if kind == 'lvprofs':
+            return ' '.join(self._profile_bytes(i) for i in range(stage_read.ACTOR_COUNT)), [], False
+        if kind == 'lvfile':
+            data = bytes.fromhex(w[1])
+            assert len(data) <= PROFILE_ROOM
+            write(PROFILE_FILE, data + bytes(PROFILE_ROOM - len(data)))
+            o.call(stage_read.MAKE_ITER, [SPACE, PROFILE_FILE])
+            # the original's own argument is the profile from its second name on (0x0032507C)
+            o.call(READ_PROFILE, [u(stage_read.PROFILES + 4 * x(0)) + 0x18, SPACE], budget=BUDGET)
+            return self._profile_bytes(x(0)), [], False
+        if kind == 'lvcalled':
+            o.call(NAMERS[x(0)], [SPACE, x(1)])
+            return o.cstr(u(SPACE + 4)), [], False
+        if kind == 'lvfound':
+            find, names = FINDERS[x(0)]
+            write(SPACE, words(SAFE_STRING, PLACE))
+            write(PLACE, b'\0')
+            o.call(find, [SPACE])   # its list is filled by the first to ask
+            put(SPACE + 4, NO_WEAPON if x(1) == 0xFFFFFFFF else u(names + 8 * x(1) + 4))
+            assert o.cstr(u(SPACE + 4)) == w[2]
+            return '%x' % o.call(find, [SPACE]), [], False
         if kind == 'lvheaps':
             call(MAKE_HEAPS, self.world, self.own if w[0] == 'g' else 0)
             return self._state('-')

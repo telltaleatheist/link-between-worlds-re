@@ -153,6 +153,7 @@ address	upstream_source	left_out	ours	story
 0011F1E8	src/work7/ds1/func_0011F1E8.cpp	yes	src/game/message/lms.cpp	ALBW-272, ALBW-329
 0011F2BC	src/work7/ds1/func_0011F2BC.cpp	yes	src/game/message/lms.cpp	ALBW-272
 0011F6B4	src/work8/lead/matched_1020/0011F6B4.c	yes	src/game/graphics/model_animator.cpp	ALBW-422
+0011FBD4	src/work8/lead/matched_1020/0011FBD4.cpp	yes	src/game/actor/profile_file.cpp	ALBW-454
 00120024	src/work8/lead/matched_1020/00120024.cpp	yes	src/game/common/object_0070a500.cpp	ALBW-286
 00120B44	src/work7/gpt15/func_00120B44.cpp	yes	src/game/common/world_objects.cpp	ALBW-177
 00121DF8	src/work8/game_re2/float/barrier/pass/new/00121DF8.cpp	yes	src/game/common/play_camera.cpp	ALBW-356
@@ -1360,8 +1361,10 @@ address	upstream_source	left_out	ours	story
 004331CC	src/work7/gpt27/func_004331CC.cpp	yes	src/game/collision/collision_file.cpp	ALBW-387
 00433684	src/work8/audit_reloc/fix/src/00433684.cpp	yes	src/game/collision/collision_file.cpp	ALBW-446
 00433694	src/work7/gpt27/func_00433694_nw.cpp	yes	src/game/collision/shape.cpp	ALBW-424
+00434C3C	src/work8/lead/matched_1020/00434C3C.cpp	yes	src/game/actor/profile_file.cpp	ALBW-454
 00436438	src/work8/auto/var/v_00436438_from_00101F74.cpp	yes	src/game/collision/wall_shapes.h	ALBW-446
 00436444	src/work8/lead/matched_1020/00436444.c	yes	src/game/collision/wall_shapes.h	ALBW-446
+00436824	src/work8/lead/matched_1020/00436824.cpp	yes	src/game/actor/profile_file.cpp	ALBW-454
 00437144	src/work8/opus_tp3b/func_00437144.cpp	yes	src/game/app/resource_root.cpp	ALBW-164
 004371D8	src/work8/lead/matched_1020/004371D8_replace_pragma1126.c	yes	src/game/layout/drawer.cpp	ALBW-296
 00437244	src/work7/ds5/func_00437244.cpp	yes	src/game/layout/drawer.cpp	ALBW-296
