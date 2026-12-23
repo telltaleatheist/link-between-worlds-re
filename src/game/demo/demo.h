@@ -56,6 +56,7 @@ public:
 
     sead::Heap* commandHeap;                      // +0x20, "DemoCommandHeap": 0x10800 bytes on the 3DS
     sead::PtrArray<DemoCommand> commands;         // +0x18B4
+    float m23C8[3];                               // +0x23C8: added to what the title's camera looks at
     uint32_t m23F8;                               // +0x23F8
     uint8_t m2402;                                // +0x2402
     uint8_t m2403;                                // +0x2403

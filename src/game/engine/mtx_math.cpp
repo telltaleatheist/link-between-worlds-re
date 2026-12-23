@@ -367,6 +367,17 @@ void quat_from_axis_angle(const SinCosTable& table, float out[4], const float ax
     out[1] = y;
 }
 
+// 0x0048B57C
+void quat_from_axis_radians(float out[4], const float axis[3], float angle) {
+    const float half = angle * 0.5f;
+    const float c = albw_crt::cosf(half), s = albw_crt::sinf(half);
+    const float x = axis[0] * s, y = axis[1] * s, z = axis[2] * s;
+    out[0] = x;
+    out[1] = y;
+    out[2] = z;
+    out[3] = c;
+}
+
 // 0x00491D78
 void mtx34_from_srt(float out[12], const float scale[3], const float turn[3], const float move[3]) {
     const float sx = albw_crt::sinf(turn[0]), sy = albw_crt::sinf(turn[1]), sz = albw_crt::sinf(turn[2]);

@@ -330,7 +330,7 @@ screens, and none of them ran.
 
 ## The room behind
 
-Ported since: docs/title-scene.md, "The room behind", has the states and the pick in full. The camera's tour is not.
+Ported since: docs/title-scene.md, "The room behind", has the states and the pick in full; the tour is below, "The camera's tours".
 
 The part at +0x138 (0xFC bytes, `0x0029C760`) picks the place, asks for it and changes it. Its states: Sleep, Wait, FadeOut,
 FadeOut2, Change, PreFileChange, FileChange.
@@ -343,6 +343,34 @@ FadeOut2, Change, PreFileChange, FileChange.
 - **When a file is opened** the room changes to that file's place. Ran, with two files never played.
 
 Which flags the place is shown with is ported (docs/stages.md, "The place behind the file select").
+
+### The camera's tours
+
+`src/game/common/file_select_camera.cpp`. The camera (0x98 bytes, at the scene's +0xF4) plays one animation of
+`TitleCamera.bch`, which has seven, all going round:
+
+| number in the scene (+0x141) | animation | frames | for which part of the field's map |
+|---|---|---|---|
+| 0 | Small_Normal | 1,920 | every other part |
+| 1 | Large_Normal | 2,760 | 0x13 in the light world; 0, 0x11, 0x1E and 0x22 |
+| 2 | Large_Mountain | 2,400 | 2 and 3, in the light world |
+| 3 | Small_Ice | 1,920 | 4 |
+| 4 | Large_Town | 3,200 | 0xF |
+| 5 | Large_Yami | 2,760 | 0x13 in the dark world |
+| 6 | Large_Mountain_death | 2,400 | 2 and 3, in the dark world |
+
+- **Started** (`0x0029B9CC`): the stage's first entrance falls in one of the 8 by 8 squares of the field's map, 32 across, and the
+  table at `0x0069E0B8` says which part that square is of. The dark world is the room's kind 1. The tour is told from
+  the place of the first actor of the kind 0x15B (the field's map) whose +0x564 is 0, or from 0, 0, 0 with none. The camera is held
+  (+0x94) until the scene's wait lets it go.
+- **What an animation tells** (`0x00122688`): all seven are told the second way of docs/animations.md, "How a camera's
+  animation is read", by curves for x and z alone. The height, the turn and the field of view stay the still camera's of
+  the same number: the tours slide over the room and never turn.
+- **A frame** (`0x00122C78`): the first frame lays a view of one place over the play camera's (docs/stages.md, "The play camera, ported");
+  each later one goes on by +0x90 frames (1, or 15 to go by), and moves that view.
+- **Let go of** (`0x00122E08`): the view goes, and the animation with it.
+
+An event running at the title (`0x0070A210`) moves what is looked at by its +0x23C8. Nothing here writes those numbers.
 
 ## What the one-screen design changes here
 
@@ -381,7 +409,7 @@ scene's own classes that did not run. Shared code that already has a story is le
 | M4 | The curves an animation is made of, 2 of 2 | 7,916 | 6 | the same | the same | M3 |
 | T3 | The 3D logo and the opening's camera | 6,528 | 21 | the logo's opening, and it leaving | the scene from calc 429 to 1100 with A pressed | T1, M1 to M4 |
 | P1 (ported, ALBW-382) | The room behind: which one, and when it changes | 4,348 | 23 | the place you saved in is behind your file | the part's seven states with the loader answered; the random draw with a fixed seed | T1, L8, L10 |
-| P2 | The room's camera tour, and its end | 7,964 | 22 | the camera moves through the room; an untouched title goes on by itself | the tour run whole, and the title left for 3,176 calcs | P1 |
+| P2 (ported, ALBW-401) | The room's camera tour, and its end | 7,964 | 22 | the camera moves through the room; an untouched title goes on by itself | the tour run whole, and the title left for 3,176 calcs | P1 |
 | **all** | | **108,924** | **392** | | | |
 
 **The order.** T1 and T2 put a title on the screen that takes a button. F1 to F10 then make the file select work, on black. M1 to

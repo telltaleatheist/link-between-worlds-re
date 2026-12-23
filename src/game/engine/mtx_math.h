@@ -73,6 +73,8 @@ float angle_table_tangent(const SinCosTable& table, uint32_t angle);   // 0x0011
 // 0x0048B5D4: the quaternion (x, y, z, w) of a turn by `angle` about `axis`, not made unit length: the axis times the
 // table's sine of half the angle, and its cosine.
 void quat_from_axis_angle(const SinCosTable& table, float out[4], const float axis[3], uint32_t angle);
+// 0x0048B57C: the same with the angle in radians, by the library's sine and cosine.
+void quat_from_axis_radians(float out[4], const float axis[3], float angle);
 
 struct SinCosTable {
     float row[256][4];   // value a, slope a, value b, slope b

@@ -90,6 +90,7 @@
 #include "game/sound/actor_sounds.h"
 #include "camera_ops.h"
 #include "renew.h"
+#include "camera_tour_ops.h"
 #include "play_camera_ops.h"
 #include "quiet_actor.h"
 #include "archive_ops.h"
@@ -1820,6 +1821,8 @@ int main() {
             // the rooms' camera areas (tests/objects/camera_read.py)
         } else if (objtest::playCameraOp(text, answer, blocks, heaps)) {
             // the play camera (tests/objects/play_camera_read.py)
+        } else if (objtest::cameraTourOp(text, answer)) {
+            // the title's camera (tests/objects/camera_tour.py)
         } else if (objtest::actorOp(text, answer, blocks, heaps)) {
             // the actors made and run (tests/objects/actor_make.py)
         } else if (objtest::lifeOp(text, answer, blocks, heaps)) {

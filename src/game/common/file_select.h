@@ -7,8 +7,10 @@
 
 #include "game/common/fader_set.h"
 #include "game/common/object_00709df8.h"
+#include "game/common/follow_view.h"
 #include "game/common/scene_tasks.h"
 #include "game/common/state_mgr.h"
+#include "game/sdk/h3d_element.h"
 #include "game/sead/delegate_event.h"
 #include "game/sead/safe_string.h"
 #include "game/sead/singleton.h"
@@ -18,6 +20,10 @@ class LoadedResource;
 }
 
 namespace albw {
+
+namespace display {
+class BchResource;
+}
 
 class LayoutHolder;
 class Object0070B728Part44;
@@ -59,31 +65,50 @@ struct TitleLogo {
     uint8_t m195 = 0;       // +0x195: set, the logo's flat part comes in
 };
 
-// The camera that shows the logo and then tours the room behind (0x98 bytes, made in the scene's constructor). What its
-// parts are for is in its own code (0x00122C78), which is not ported.
+// A view of the play camera's (8 bytes, made by 0x002E1BB4).
+struct ViewHandle {
+    bool letGo();   // 0x002E1B70: the camera on its way back from it, in `frames`
+
+    int32_t id = 0;        // +0x00: its number, 0 for none
+    uint16_t frames = 0;   // +0x06; +0x04 is left as it was
+};
+
+// The camera that shows the logo and then tours the room behind (0x98 bytes, made in the scene's constructor): it plays one
+// of the camera animations of a .bch file through a view of the play camera's (docs/file-select.md, "The camera's tours").
+// Its code is in file_select_camera.cpp.
 struct FileSelectCamera {
     static constexpr uint32_t k3dsSize = 0x98;
-    // What it goes along, as far as its end is asked for.
-    struct Path {
-        float frames = 0.0f;   // +0x08
-    };
-    bool ended() const;   // 0x0051D5CC: at its path's end, or past it; false with no path
-    void restart();       // 0x00122670: at its path's start again, when it has one
 
-    const Path* path = nullptr;   // +0x00
-    uint32_t m04 = 0;          // +0x04: a handle's value (0x002E1BB4), and at +0x0A its halfword; +0x08 is left as it was
-    uint16_t m0A = 0;
-    uint32_t m0C[4] = {};
-    float m1C = 4.0f, m20 = 0.5f;
-    uint32_t m24[9] = {};
-    float m48[12] = {};
-    uint32_t m78[4] = {};
-    float m88 = 1.0f;
-    float m8C = 0.0f;          // +0x8C: how far it is
+    void take(uint32_t index, const display::BchResource* file);   // 0x001224C8: the file's animation `index`, from its start
+    void calc();          // 0x00122688: where the animation has it now
+    void step();          // 0x00122C78: a frame
+    void leave();         // 0x00122E08: the view and the animation let go of
+    bool ended() const;   // 0x0051D5CC: at its animation's end, or past it; false with none
+    void restart();       // 0x00122670: at its animation's start again, when it has one
+
+    display::H3dAnimationRef animation;   // +0x00
+    ViewHandle handle;         // +0x04
+    PlacedLook look{0.0f, 0, 0, 0.0f, {4.0f, 0.5f, 0}, {}, 0, 0};   // +0x0C
+    // What the still camera of the same number in the file has, for what the animation does not tell.
+    float ownTurn[4] = {};     // +0x38: how it is turned, or what it looks at
+    float ownPlace[3] = {};    // +0x48
+    float target[3] = {};      // +0x54: what it looks at now
+    float up[3] = {};          // +0x60
+    float base[3] = {};        // +0x6C: where the field's map is
+    float lens[4] = {};        // +0x78: its field of view last, in radians
+    float m88 = 1.0f;          // +0x88: how steeply it looks down: 0 up to 55 degrees, 1 from 85 on
+    float m8C = 0.0f;          // +0x8C: how far it is, in frames
     float m90 = 1.0f;          // +0x90: and how much further each step takes it: 1, or 15 to go by
     uint8_t m94 = 1;           // +0x94: 1 and it stays where it is
-    uint8_t m95 = 0;
+    uint8_t m95 = 0;           // +0x95: its view is there
+
+private:
+    void lookFrom(const float place[3], float time);
+    void turnAt(const float place[3], float time);
 };
+
+// 0x004ACBFC: whether a part of the field's map (GameTables::fieldParts) is four squares wide.
+bool isWidePart(uint8_t part);
 
 // The room behind (0xFC bytes): which place it is and when it changes (docs/title-scene.md, "The room behind").
 struct FileSelectRoom : Object00709DF8Part138 {
@@ -220,6 +245,9 @@ public:
     // 0x0029D164, told as an event starts or ends: +0x144 cleared once the room's place is reached or the file is chosen.
     void eventChanged(Object0070B728Part44* event);
 
+    // 0x0029B9CC: the tour for where on the field's map the room is, from its start.
+    void startTour();
+
     FileSelectRoom* room() const { return static_cast<FileSelectRoom*>(m138); }
 
     // Its place in the object at 0x0070B728's list, with its delegate inside (vtables 0x006F54BC and 0x006F7B0C).
@@ -235,14 +263,15 @@ public:
     FileSelectCamera* camera = nullptr;             // +0xF4
     sead::LoadedResource* cameraFile = nullptr;     // +0xF8: "Environment/TitleCamera.bch"
     Listener listener;                              // +0xFC
-    uint8_t m140 = 1, m141 = 0;                     // +0x140
+    uint8_t m140 = 1;                               // +0x140
+    uint8_t m141 = 0;                               // +0x141: which tour
     uint16_t m142 = 0;                              // +0x142
     uint8_t m144 = 0, m145 = 0;                     // +0x144
     uint8_t m150 = 5;                               // +0x150
 };
 
-// The functions this scene calls that have no port. Each is called through a pointer that stops the program at the
-// function's address; the tests put their own answers in their place, so that the code after each call runs.
+// The functions this scene calls that have no port, and some that have. Each is called through a pointer; one with no port
+// stops the program at the function's address. The tests put their own answers in their place, so that the code after each call runs.
 struct FileSelectParts {
     // The world's, for any scene with it in: the links to its effects and sounds read, and the world's frame.
     void (*readLinks)(Object70A500* object);                                                      // 0x004C8C3C

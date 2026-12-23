@@ -85,6 +85,7 @@ std::string gLog;
 std::vector<int32_t> gTaken;
 std::vector<CameraPose> gPoses;
 bool gLast = false;
+int32_t gHandles[8] = {};   // the numbers of the views laid over the first
 
 std::string hex(uint32_t v) {
     char b[12];
@@ -149,12 +150,18 @@ void placed(const Writer& w, const PlacedView& p) {
     floats(w, 0x10, p.from, 3);
     w.f32(0x1C, p.fromShare);
     floats(w, 0x20, p.target, 3);
-    w.f32(0x2C, p.fov);
-    w.f32(0x38, p.distance);
-    w.f32(0x3C, p.look.depth);
-    w.f32(0x40, p.look.strength);
-    w.u32(0x44, uint32_t(p.look.m08));
-    floats(w, 0x48, p.offset, 3);
+    w.f32(0x2C, p.seen.fov);
+    w.u32(0x30, p.seen.pitch);
+    w.u32(0x34, p.seen.yaw);
+    w.f32(0x38, p.seen.distance);
+    w.f32(0x3C, p.seen.stereo.depth);
+    w.f32(0x40, p.seen.stereo.strength);
+    w.u32(0x44, uint32_t(p.seen.stereo.m08));
+    floats(w, 0x48, p.seen.offset, 3);
+    w.u16(0x54, p.seen.m28);
+    w.u16(0x56, p.seen.m2A);
+    w.f32(0x58, p.distanceMore);
+    w.f32(0x5C, p.depthMore);
 }
 
 bool standsIn(const FollowView& f);
@@ -202,6 +209,7 @@ void follow(const Writer& w, const FollowView& f) {
     w.f32(0x100, f.m100);
     w.f32(0x104, f.m104);
     w.f32(0x108, f.m108);
+    w.f32(0x10C, f.m10C);
     w.u32(0x110, uint32_t(f.heightStep));
     w.f32(0x114, f.heightFrom);
     w.f32(0x118, f.m118);
@@ -296,10 +304,13 @@ void states(BlockImage& img, const CameraStates& s) {
     w.u32(0xE34, slotAddress(s, s.current));
     for (uint32_t i = 0; i < 4; ++i) {
         pose(w.sub(0xE38 + 0x1C * i), s.poses[i]);
-        floats(w, 0xEB8 + 0xC * i, s.vectors[i], 3);
+        const Writer look = w.sub(0xEB8 + 0xC * i);
+        look.f32(0, s.looks[i].depth);
+        look.f32(4, s.looks[i].strength);
+        look.u32(8, uint32_t(s.looks[i].m08));
     }
     ring(w.sub(0xEA8), s.poseRing, w.address() + 0xE38);
-    ring(w.sub(0xEE8), s.vectorRing, w.address() + 0xEB8);
+    ring(w.sub(0xEE8), s.lookRing, w.address() + 0xEB8);
     w.u8(0xEF8, s.mEF8);
     w.u32(0xEFC, uint32_t(s.fromLeft));
     floats(w, 0xF00, s.from, 3);
@@ -472,7 +483,8 @@ void put(const std::string& name, uint32_t v) {
     std::map<std::string, Setter> fields = {
         {"more", into(c.distanceMore)}, {"m84", into(c.m84)}, {"free", into(c.free95)}, {"e1", into(c.mE1)}, {"e2", into(c.mE2)},
         {"a3", into(c.mA0[3])}, {"c7", into(c.mC0[7])}, {"v10c", into(c.view->m10C)}, {"v110", into(c.view->m110)},
-        {"look", into(c.view->lookAt.view[0])}, {"id", into(s.nextId)}, {"start", into(s.views.start)}, {"poses", into(s.poseRing.count)}, {"vectors", into(s.vectorRing.count)},
+        {"look", into(c.view->lookAt.view[0])}, {"id", into(s.nextId)}, {"start", into(s.views.start)}, {"poses", into(s.poseRing.count)}, {"vectors", into(s.lookRing.count)}, {"posesat", into(s.poseRing.start)}, {"vectorsat", into(s.lookRing.start)},
+        {"count", into(s.views.count)}, {"ef8", into(s.mEF8)}, {"m99", into(c.m99)}, {"m9c", into(c.m9C)}, {"m108", into(f.m108)}, {"m1bc", into(f.m1BC)},
         {"pitch", into(f.pitch)}, {"yaw", into(f.yaw)}, {"flat", into(f.flat)}, {"m22", into(f.m22)}, {"height", into(f.height)},
         {"now0", into(f.lead.now[0])}, {"now1", into(f.lead.now[1])}, {"now2", into(f.lead.now[2])}, {"m58", into(f.lead.m14)},
         {"room", into(f.lead.room)}, {"in0", into(f.lead.m28[0])}, {"in1", into(f.lead.m28[1])}, {"in2", into(f.lead.m28[2])},
@@ -566,6 +578,7 @@ struct StandIn final : FollowView {
         }
     }
     void resume() override { told("resume"); }
+    float ownDistance() const override { return m1BC; }
 };
 static_assert(sizeof(StandIn) == sizeof(FollowView), "it goes in a view's place");
 
@@ -598,7 +611,7 @@ bool playCameraOp(const std::string& text, std::string& answer, std::string& blo
                                        "pvback",   "pvplace",  "pvkind", "pvgo",   "pvreset", "pvflat", "pvhold",  "pvlead",   "pveye",
                                        "pvmore",   "pvshow",   "pvaround", "pvnear", "pvangle", "pvstack", "pvfull", "pvwatch",
                                        "pvstep",   "pvplaced", "pvcurrent", "pvstand", "pvpose", "pvshake", "pvfader", "pvsound",
-                                       "pvlean",   "pvhear",   "pvtan",  "pvis"};
+                                       "pvlean",   "pvhear",   "pvtan",  "pvis",   "pvlook", "pvlookon", "pvaway",  "pvresume", "pvall",  "pvhandle"};
     if (std::none_of(std::begin(kOps), std::end(kOps), [&](const char* o) { return op == o; }))
         return false;
     std::vector<std::string> w;
@@ -747,17 +760,48 @@ bool playCameraOp(const std::string& text, std::string& answer, std::string& blo
         shown();
         answer = gLog.empty() ? "-" : gLog;
     } else if (op == "pvplaced") {
-        auto* const p = new (static_cast<void*>(theStates().slots[x(0)].bytes)) PlacedView(int32_t(x(0)));
-        for (size_t i = 0; i < 3; ++i) {
-            p->target[i] = f(1 + i);
-            p->offset[i] = f(11 + i);
-        }
-        p->fov = f(4);
-        p->pitch = x(5);
-        p->yaw = x(6);
-        p->distance = f(7);
-        p->look = {f(8), f(9), int32_t(x(10))};
+        const float at[3] = {f(1), f(2), f(3)};
+        const albw::PlacedLook seen{f(4), x(5), x(6), f(7), {f(8), f(9), int32_t(x(10))}, {f(11), f(12), f(13)}, 0, 0};
+        float depth = 0.0f;
+        auto* const p = new (static_cast<void*>(theStates().slots[x(0)].bytes)) PlacedView(int32_t(x(0)), at, {}, depth, 0, 0.0f, 0.0f);
+        p->seen = seen;
+        p->pitch = seen.pitch;
+        p->yaw = seen.yaw;
         theStates().current = p;
+    } else if (op == "pvlook" || op == "pvlookon") {
+        const size_t from = op == "pvlook" ? 6 : 1;
+        const float at[3] = {f(from), f(from + 1), f(from + 2)};
+        const size_t k = from + 3;
+        const albw::PlacedLook look{f(k), x(k + 1), x(k + 2), f(k + 3), {f(k + 4), f(k + 5), int32_t(x(k + 6))},
+                                    {f(k + 7), f(k + 8), f(k + 9)}, uint16_t(x(k + 10)), uint16_t(x(k + 10) >> 16)};
+        int32_t& handle = gHandles[x(0)];
+        bool done;
+        if (op == "pvlook") {
+            const float limits[3] = {f(3), f(4), f(5)};
+            done = theView().lookTo(handle, at, look, int32_t(x(1)), int32_t(x(2)), limits);
+        } else {
+            done = theView().lookOn(handle, at, look);
+        }
+        shown();
+        answer = std::string(done ? "1," : "0,") + hex(uint32_t(handle));
+    } else if (op == "pvaway") {
+        int32_t& handle = gHandles[x(0)];
+        gLog.clear();
+        const bool done = theView().lookAway(handle, int32_t(x(1)), int32_t(x(2)));
+        if (w.size() < 4)
+            shown();
+        answer = std::string(done ? "1," : "0,") + hex(uint32_t(handle)) + ";" + gLog;
+    } else if (op == "pvresume") {
+        albw::FollowView& view = first();
+        PlayCamera* const made = PlayCamera::sInstance;
+        PlayCamera::sInstance = w.empty() ? made : nullptr;
+        view.resume();
+        PlayCamera::sInstance = made;
+        shown();
+    } else if (op == "pvall") {
+        shown();
+    } else if (op == "pvhandle") {
+        gHandles[x(0)] = int32_t(x(1));
     } else if (op == "pvcurrent") {
         theStates().current = w.at(0) == "none" ? nullptr : &slotView(x(0));
     } else if (op == "pvstand") {
@@ -842,7 +886,7 @@ bool playCameraOp(const std::string& text, std::string& answer, std::string& blo
         s.views.start = start;
         s.views.count = count;
         s.poseRing.count = int32_t(x(2));
-        s.vectorRing.count = int32_t(x(3));
+        s.lookRing.count = int32_t(x(3));
         const bool none = w.size() > 4 && w[4] == "none";
         s.current = count && !none ? s.slots[(start + count - 1) % s.kMost].view() : nullptr;
         gLog.clear();
@@ -851,7 +895,7 @@ bool playCameraOp(const std::string& text, std::string& answer, std::string& blo
             gTaken.push_back(int32_t(x(i)));
         s.leaveAll();
         answer = gLog + ";" + hex(uint32_t(s.views.count)) + "," + (s.current ? hex(slotOf(s, s.current)) : "-") + "," +
-                 hex(uint32_t(s.poseRing.count)) + "," + hex(uint32_t(s.vectorRing.count));
+                 hex(uint32_t(s.poseRing.count)) + "," + hex(uint32_t(s.lookRing.count));
     }
     return true;
 }

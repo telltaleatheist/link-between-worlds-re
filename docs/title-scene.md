@@ -31,7 +31,7 @@ logo, the state, and from state 1 on the camera and the room behind.
 
 The base class (`0x001E3228`) is the scenes that have a world: its prepare, enter, frame and exit call the scene's own
 in between, and they make, step and drop the world. This scene's own enter (`0x0029B930`) puts Link out of the way, gives the
-flags of the room shown, has the scene told as events start and end, and starts the camera's tour (`0x0029B9CC`, not ported).
+flags of the room shown, has the scene told as events start and end, and starts the camera's tour (`0x0029B9CC`; docs/file-select.md, "The camera's tours").
 
 ## The room behind
 
@@ -112,22 +112,24 @@ player left it.
 ## Where it stops
 
 The scene is made whole. Its first stop is `0x00271494`, the lights, the first of those
-inside the world's making; past them, in the scene's own prepare, the file select's screens and `0x0019CDBC`, StreetPass's part of a file handed out; and as it is
-entered, `0x0029B9CC`, the camera's tour. The tests answer the calls below and go on past them.
+inside the world's making; past them, in the scene's own prepare, the file select's screens and `0x0019CDBC`, StreetPass's part of a file handed out.
+The tests answer the calls below and go on past them.
 
 | what | addresses |
 |---|---|
-| the file select's frame, file and guide screens | `0x0045E644`, `0x00475CC4`, `0x0045020C` |
-| the list's buttons, `draw`, handlers and slots (docs/file-select.md) | `0x00474FCC`, `0x00481F98`, `0x00482360`, `0x00482800` and more |
+| the file select's guide screen | `0x00475CC4` |
+| what a press in the list does (docs/file-select.md) | `0x004576CC` and more |
 | the 3D logo | `0x0025FCB4`, `0x0025F9FC`, `0x006600C4` |
-| the camera of the room behind | `0x0029B9CC` (its tour started), `0x00122C78` (a frame of it), `0x00122E08` (let go) |
-| the file select's steps | `0x0029CC88` |
-| the world | `0x004EFB10`, `0x004EF418`; and the stops inside the making of the world (docs/world-frame.md) |
+| the file select's steps once a file is taken | `0x0029CD88`, `0x0029D004`, `0x0029D020`, `0x0029D038` |
+| the world | `0x004EF418`; and the stops inside the making of the world (docs/world-frame.md) |
 | a file handed out | `0x0019CDBC` (StreetPass), `0x00320DB0` (the file's name), `0x004C6A78` (StreetPass at play), `0x002554A0` (the flags in the main game) |
 | never reached | `0x002DFC88` (the holder of the screens deleted) |
 
 `startup_scene_change` has the title made by the task manager as the first scene goes (docs/first-scene.md, "The scene goes"), with
 these answered.
 
-Not checked: the file select's other screens and buttons, the logo and the room behind's camera; the tests' stand-ins only record what they
+The scene's other tests answer the camera's three functions too (`0x0029B9CC`, `0x00122C78`, `0x00122E08`); `title_tour` runs them, each tour to its end, and the title left alone
+from its start until it asks for the main game. `camera_tour` runs the camera by itself.
+
+Not checked: the file select's other screens and buttons, and the logo; the tests' stand-ins only record what they
 are told, and `title_room` sets the camera's path and the world's way by hand. The world around the scene is the real one, made, compared and left. Nothing here has been drawn: the title's screens are compared by their memory, animations and panes.

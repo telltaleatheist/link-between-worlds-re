@@ -51,6 +51,15 @@ answered on both sides; title_ops.h is our side. One op, 'rtitle' and a verb; nu
   frames n           the interface's nodes stepped n times (0x0012E878)
   attach             nodes of the method tree put under others (0x00490A18; ATTACHED), the last a tree of them under one
                      with another lock: each one's links, lock and flag
+  real               from now on the camera's three functions (TOUR) are the game's own, not answered
+  entrance x y z     the stage's first entrance is there: a made-up stage with nothing else (none: no stage)
+  fields h v x y z ...   the actors are these alone: h 1 a map of the field, 2 one that is gone, 3 another kind, 4 one of the
+                     map's number and another class, 0 none in its place; its +0x564 and its place. With nothing: the scene's own
+  start              0x0029B9CC on the task
+  wide part          0x004ACBFC
+  camera             nothing: the camera's 0x98 bytes, as camera_tour.py tells them
+  left n             n frames of the scene (its slot +0x64): after each, the checksum of the camera's bytes, and the state and
+                     count of the scene's machine and the room's; then the camera's bytes
   put what v...      a word of the game's or of a stand-in: see _put
 
 Each answers with the calls noted, then the state of the engine, the task, its camera, logo and room, the render singleton's
@@ -63,6 +72,7 @@ import zlib
 
 import arm_original
 import block_compare
+import camera_tour
 import play_camera_read
 import startup_file_button
 import startup_file_choice
@@ -115,10 +125,11 @@ CALLS = (0x004EFB10, 0x004EF418, 0x0025FCB4, 0x0025F9FC,
          0x006600C4, 0x0029B9CC, 0x00122C78, 0x00122E08, 0x0029CC88, 0x00320DB0)
 LEAVES_UNSET = (0x004C8C3C, 0x004EEFA0)   # the links read, then the world made, in the task's heap
 MAKE_RACE = 0x00172828
+TOUR = (0x0029B9CC, 0x00122C78, 0x00122E08)   # the camera's, which have a port: answered until 'real'
 # What ours stops at when nothing answers (notPorted): the original is stopped there too (startup_run.NOT_PORTED).
 LIST_H = pathlib.Path(__file__).resolve().parents[2] / 'src/game/common/file_select_list.h'
 HANDLERS = [int(a, 16) for pair in re.findall(r'X\(\w+, +(0x\w+), +(0x\w+)\)', LIST_H.read_text()) for a in pair]
-NOT_PORTED = [a for a in CALLS if a != startup_file_way.FILE_SELECT] + list(SCREENS) + [LIST_HIDE] + [
+NOT_PORTED = [a for a in CALLS if a not in TOUR + (startup_file_way.FILE_SELECT,)] + list(SCREENS) + [LIST_HIDE] + [
     a for a in HANDLERS if a not in startup_file_way.PORTED] + startup_file_button.NOT_PORTED + startup_file_way.NOT_PORTED + [
     0x002DFC88, 0x001DBCBC, 0x004C6A78]
 CHANGE_LIST = 0x0066D544
@@ -126,6 +137,10 @@ ANSWERED = startup_file_button.PARTS + (startup_file_way.PRESS,)   # by the file
 EMPTY_TEXT = 0x001680F8   # the text of a box filled later, which its constructor copies by the box's room
 LIST_NAMES = 0x0058FC28   # the static initializer that makes the list's names (0x00713968, 0x0079C3E4 and 0x0079C414)
 SHADOWS = 0x0019CDBC
+# The made-up stage and actors of 'entrance' and 'fields'.
+STAGE, ENTRANCE, FIELD_AT = arm_original.HEAP + 0x37E000, 0xE3C, arm_original.HEAP + 0x37E040   # after camera_tour.py's
+FIELD_VT, OTHER_VT, NEVER, FIELD_PROFILE, OTHER_PROFILE, FIELD_TABLE = (FIELD_AT + 0x40 * i for i in range(6))
+FIELDS, FIELD_SIZE, FIELD_KIND, IS_FIELD, ACTORS_PTR = STAGE + 0x200, 0x568, 0x15B, 0x00584FD0, 0x00706E20
 
 
 class TitleOps:
@@ -139,6 +154,7 @@ class TitleOps:
         self.infos = startup_file_info.FileInfoOps(self)
         self.way = startup_file_way.FileWayOps(self)
         self.logger, self.left = LOGGER, EXITED
+        self.real, self.table = False, None
 
     def b(self, a):
         return self.o.o.read(a, 1)[0]
@@ -168,6 +184,8 @@ class TitleOps:
 
     def _answer(self, uc, pc, size, user):
         from unicorn import arm_const as A
+        if self.real and pc in TOUR:
+            return
         o, u, t = self.o, self.o.u32, self.title or self.making
         r = [uc.reg_read(getattr(A, 'UC_ARM_REG_R%d' % i)) for i in range(4)]
         to, answer = uc.reg_read(A.UC_ARM_REG_LR), 0
@@ -563,6 +581,40 @@ class TitleOps:
         else:
             raise ValueError(what)
 
+    def _camera(self):
+        """The camera's words, its animation as where it is in its file."""
+        u, t = self.o.u32, self.title
+        return camera_tour.words(self.o, u(t + 0xF4), u(u(u(t + 0xF8) + 0xC4) + 0x30))
+
+    def _fields(self, w):
+        o, u = self.o, self.o.u32
+        actors = u(ACTORS_PTR)
+        if self.table is None:
+            self.table = u(actors + 0x3DBC0), u(actors + 0x3DBC8)
+        if not w:
+            o.put(actors + 0x3DBC0, self.table[0])
+            o.put(actors + 0x3DBC8, self.table[1])
+            return
+        o.put(FIELD_VT, IS_FIELD)
+        o.put(OTHER_VT, NEVER)
+        o.o.write(NEVER, struct.pack('<2I', 0xE3A00000, 0xE12FFF1E))   # mov r0, #0; bx lr
+        o.put(FIELD_PROFILE + 8, FIELD_KIND)
+        o.put(OTHER_PROFILE + 8, FIELD_KIND + 1)
+        o.uc.ctl_flush_tb()
+        n = len(w) // 5
+        for i in range(n):
+            how, first, *place = (int(v, 16) for v in w[5 * i:5 * i + 5])
+            a = FIELDS + FIELD_SIZE * i
+            o.o.write(a, bytes(FIELD_SIZE))
+            o.put(a, OTHER_VT if how == 4 else FIELD_VT)
+            o.put(a + 0x2D0, OTHER_PROFILE if how == 3 else FIELD_PROFILE)
+            self.byte(a + 0x2D7, how == 2)
+            self.byte(a + 0x564, first)
+            o.o.write(a + 0x3D0, struct.pack('<3I', *place))
+            o.put(FIELD_TABLE + 4 * i, a if how else 0)
+        o.put(actors + 0x3DBC0, FIELD_TABLE)
+        o.put(actors + 0x3DBC8, FIELD_TABLE + 4 * n)
+
     def op(self, words):
         o, u, t = self.o, self.o.u32, self.title
         verb, w = words[0], words[1:]
@@ -583,6 +635,20 @@ class TitleOps:
                 o.put(STREET, PASS if x(0) else 0)
             (o.until.add if x(0) else o.until.discard)(SHADOWS)   # answered, or the stop it is
             return (self.line(),) + none
+        if verb in ('real', 'entrance', 'fields'):
+            if verb == 'real':
+                self.real = True
+            elif verb == 'fields':
+                self._fields(w)
+            else:
+                o.put(u(KINDS_PTR) + 0x38, 0 if w[0] == 'none' else STAGE - ENTRANCE)
+                if w[0] != 'none':
+                    o.o.write(STAGE, struct.pack('<3I', x(0), x(1), x(2)))
+            return ('-',) + none
+        if verb == 'wide':
+            return ('%x' % o.call(0x004ACBFC, [x(0)]),) + none
+        if verb == 'camera':
+            return (','.join('%x' % v for v in self._camera()),) + none
         if verb == 'put':
             self._put(w)
             return ('-',) + none
@@ -618,6 +684,15 @@ class TitleOps:
                 first, after = u(u(HOLDER) + 0x24), u(u(HOLDER) + 0x2C)
                 self._past_empty(made)
                 o.bl = self.r._line([p for p in made if p[0] == u(HOLDER) or first <= p[0] < after], [(HOLDER, 8)])
+        elif verb == 'start':
+            self._run(lambda: o.call(TOUR[0], [t], budget=BUDGET))
+        elif verb == 'left':
+            r = u(t + 0x138)
+            for _ in range(x(0)):
+                self._run(lambda: o.call(u(u(t) + 0x64), [t], budget=BUDGET))
+                self.log += ';%x,%x,%x,%x,%x' % (zlib.crc32(struct.pack('<38I', *self._camera())), self.b(t + 0xC0), u(t + 0xBC),
+                                                 self.b(r + 8), u(r + 4))
+            self.log += '|a' + ','.join('%x' % v for v in self._camera())
         elif verb == 'middle':
             self._run(lambda: (o.call(MIDDLE_ENTER, [t]), o.call(MIDDLE_SCENE, [t])))
         elif verb == 'to':

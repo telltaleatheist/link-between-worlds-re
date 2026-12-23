@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "crt/arm_arith.h"
+#include "crt/arm_int.h"
 #include "game/common/game_tables.h"
 #include "game/common/not_ported.h"
 #include "game/common/play_camera.h"
@@ -32,6 +33,9 @@ const PlayCamera& camera(uint32_t reader) {
         originalFaults(reader, "no play camera: read through null");
     return *PlayCamera::sInstance;
 }
+
+// At least 1, compared by the bits as a signed number.
+float atLeastOne(float f) { return albw_f32_bits_s(f) <= 0x3F800000 ? 1.0f : f; }
 
 float squares(const float v[3]) { return albw_vfp_mla(albw_vfp_mla(v[0] * v[0], v[1], v[1]), v[2], v[2]); }
 
@@ -72,14 +76,47 @@ bool approach(float v[3], const float goal[3], float ratio, float least, float m
 
 // --- the view of one place ---
 
+void PlacedView::countFrom(float distance, float depth) {
+    seen.distance = atLeastOne(seen.distance + distance);
+    seen.stereo.depth = atLeastOne(seen.stereo.depth + depth);
+    seen.stereo.m08 = 0;
+}
+
+PlacedView::PlacedView(int32_t id_, const float place[3], const PlacedLook& look, float& depth, int32_t pitchMore, float away, float more)
+    : CameraState(id_), seen(look), distanceMore(away + more), depthMore(depth) {
+    copy3(target, place);
+    seen.distance = seen.distance + more;
+    if (seen.stereo.m08) {
+        countFrom(away, depth);
+        depth = seen.stereo.depth;
+    }
+    pitch = seen.pitch;
+    if (pitchMore) {
+        constexpr int32_t kSteepest = 0x3FEDCBC0;
+        const int32_t steep = albw_s32_add(albw_s32_from_u32(pitch), pitchMore);
+        pitch = uint32_t(steep > kSteepest ? kSteepest : steep < -kSteepest ? -kSteepest : steep);
+    }
+    yaw = seen.yaw;
+}
+
+void PlacedView::change(const float place[3], const PlacedLook& look) {
+    copy3(target, place);
+    seen = look;
+    if (seen.stereo.m08)
+        countFrom(distanceMore, depthMore);
+    pitch = seen.pitch;
+    yaw = seen.yaw;
+}
+
 void PlacedView::step(CameraPose& pose, const CameraSubject&) {
-    pose.fov = fov;
+    const float(&offset)[3] = seen.offset;
+    pose.fov = seen.fov;
     float across, along;   // `offset` turned: 0x004D7F70
     angle_table_pair(gameTables().sinCos, &across, &along, yaw);
     const float turned[3] = {albw_vfp_mla(offset[0] * along, offset[2], across), offset[1],
                              albw_vfp_mls(offset[2] * along, offset[0], across)};
     vec3_add(pose.target, target, turned);
-    placeAround(pose.eye, pose.target, pitch, yaw, distance);
+    placeAround(pose.eye, pose.target, pitch, yaw, seen.distance);
     fromShare = 0.0f;
 }
 
@@ -141,9 +178,24 @@ FollowView::FollowView(int32_t id_, uint8_t cameraToo_) : CameraState(id_), came
 }
 
 void FollowView::step(CameraPose&, const CameraSubject&) { notPorted(0x0034F96C); }
-void FollowView::resume() { notPorted(0x0034F534); }
 void FollowView::touched(const CameraContact&) { notPorted(0x0034F760); }
 void FollowView::crossed(const CameraContact&) { notPorted(0x003516F4); }
+
+void FollowView::resume() {
+    lead.reset(0);
+    lead.m11 = 1;
+    m2C = m30;
+    m34 = m38;
+    PlayCamera* const play = PlayCamera::sInstance;
+    if (play && play->m99) {   // it is to look another way than when it was left
+        play->m99 = 0;
+        m34 = m38 = yaw = uint32_t(play->m9C);
+        m250 = 1;
+    }
+    m10C = m108;
+    m108 = 1.0f;
+    m22 = 1;
+}
 
 void FollowView::turnFlat() {
     const uint8_t was = flat;

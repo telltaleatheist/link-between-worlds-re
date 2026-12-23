@@ -102,9 +102,24 @@ of 52,660 matched bones with an absent translation group 50,542 have a bind tran
 do not have a bind rotation of zero. A bone no element names keeps its bind transform. The frame is wrapped by the loop flag (modulo the frame count) or
 held at 0 and the frame count.
 
+## How a camera's animation is read
+
+`src/game/sdk/h3d_element.cpp` has the curves and elements as the game's camera reads them (`0x005670A0`, `0x006911F4`, `0x00691234`,
+`0x00690C88`), `src/game/common/file_select_camera.cpp` the player (`0x00122688`).
+
+- **A curve** (`0x005670A0`): the frame is brought into the curve's own (`0x00566F70`), its keys searched from a guess as if they were
+  evenly apart, and the value worked out between two keys. The original has a function for each of the 22 pairs of way (step, line,
+  cubic) and packing; ours is one. A frame that is no number is taken as the first key's or the last's, by how each compares.
+- **An element**: flags at +0x08 say for each number whether it is a constant, a curve or not there; one not there is left as the caller had it.
+- **The camera's record**: +0x18 the way it is told, then which element tells each part (0xFF: none): +0x1A the place, +0x1B what is looked
+  at, +0x1C the roll, +0x1E the turn, +0x21 the field of view in radians. What no element tells is the still camera's of the same number.
+- **Way 0**: a place and what is looked at from there, with a roll. The original doesn't make the way it looks one long before it rolls about it,
+  so with a roll its "up" comes out stretched; `0x00122C78` makes it one long again.
+- **Way 1**: a view of 20 degrees from 40 away, straight on; nothing else is read. No file of the title's uses it.
+- **Way 2**: a place and three angles, about x, then y, then z. What is looked at is 2 ahead.
+
 ## Not decoded or not checked
 
-- What camera modes 1 and 2 do with their channels.
 - The skeletal player's own frame handling (the loop flag is checked for camera animations only), and the blending of layers.
 - Primitive 6 (a texture pattern index) is read as one slot; how the game uses the value is not checked here.
 - Version 6 and 8 files (7): refused, as for models.

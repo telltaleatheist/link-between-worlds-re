@@ -40,6 +40,13 @@ reads 0. Numbers are hex, floats their bits.
   'pvhear e e e t t t f'   0x00149D98 with a view at e that looks at t
   'pvtan angle'            0x00115194
   'pvis i placed|follow|base'   the type check of the view there (slot +0x00)
+  'pvlook i frames mode l l l t t t f p y d d s n o o o m'   0x00120FBC: a view laid over the others, its number kept as i: the
+                           limits, the place, and how it is looked at (the last word its two halves). Its answer and number
+  'pvlookon i t t t f ...'   0x001E8268 with the number i: the place and how it is looked at
+  'pvaway i frames mode [quiet]'   0x001212EC with the number i: its answer, the number, and what stand-ins were told
+  'pvresume [alone]'       0x0034F534 on the view that follows Link; alone: with no play camera to be had meanwhile
+  'pvall'                  the camera as it is, after a 'quiet' one
+  'pvhandle i v'           the number kept as i is v
   'pvwatch'                a stop from here on prints the camera as it is at the stop
 """
 import struct
@@ -50,13 +57,15 @@ import stage_read
 OPS = ('pvscreen', 'pvrender', 'pvrow', 'pvlink', 'pvtell', 'pvmake', 'pvagain', 'pvdrop', 'pvput', 'pvback', 'pvplace', 'pvkind',
        'pvgo', 'pvreset', 'pvflat', 'pvhold', 'pvlead', 'pveye', 'pvmore', 'pvshow', 'pvaround', 'pvnear', 'pvangle', 'pvstack',
        'pvfull', 'pvwatch', 'pvstep', 'pvplaced', 'pvcurrent', 'pvstand', 'pvpose', 'pvshake', 'pvfader', 'pvsound', 'pvlean', 'pvhear',
-       'pvtan', 'pvis')
+       'pvtan', 'pvis', 'pvlook', 'pvlookon', 'pvaway', 'pvresume', 'pvall', 'pvhandle')
 AT = arm_original.HEAP + 0x360000   # apart from the other modules' areas
 VALUES, TASK, SCREEN, SUBJECT, ARGS = AT, AT + 0x800, AT + 0xA00, AT + 0xB00, AT + 0xC00
 SINGLETON, SET, SET_SIZE = AT + 0x1000, AT + 0x4000, 0x80C
 LINK, PLAYER, PART18, PART28 = AT + 0x5000, AT + 0x5100, AT + 0x5800, AT + 0x5E00
 PART5FC, PART604, PART614, PART618 = AT + 0x5E80, AT + 0x5F00, AT + 0x6300, AT + 0x6380
-STUB_TABLE, STUB_LEAVE, STUB_RESUME, STUB_STEP = AT + 0x7000, AT + 0x7100, AT + 0x7110, AT + 0x7118
+STUB_TABLE, STUB_LEAVE, STUB_RESUME, STUB_STEP, STUB_DISTANCE = AT + 0x7000, AT + 0x7100, AT + 0x7110, AT + 0x7118, AT + 0x7120
+HANDLES, LOOK = AT + 0x7180, AT + 0x71A0
+LOOK_TO, LOOK_ON, LOOK_AWAY, RESUME = 0x00120FBC, 0x001E8268, 0x001212EC, 0x0034F534
 SOUND, EARS, LISTENER, ENGINE = AT + 0x7200, AT + 0x7300, AT + 0x7400, AT + 0x7500
 FADER_SET, IDLE, NOT_IDLE = AT + 0x7600, AT + 0x7700, AT + 0x7A00
 SOUND_PTR, FADERS_PTR = 0x00711F50, 0x00712450
@@ -69,7 +78,7 @@ GO, RESET, FLAT, HOLD, LEAD, EYE, MORE = 0x0034F5B8, 0x0034CC9C, 0x0034E344, 0x0
 SHOW_PROJECTION, SHOW_LOOK, AROUND, NEAR, ANGLE, LEAVE_ALL = 0x0013080C, 0x0012FD38, 0x004D7FBC, 0x004D838C, 0x004904CC, 0x001E89AC
 # the words at 0x00708948, 0x00708920, 0x00710DA8, 0x00709A38 and 0x0070B968: stores only
 INITIALIZERS = (0x005A3F14, 0x005EE298, 0x005E32F8, 0x005F3414, 0x005A5A6C)
-STOPS = (0x0034F534, 0x0034F96C, 0x0034F760, 0x003516F4, 0x00670D14, 0x0066FA50)
+STOPS = (0x0034F96C, 0x0034F760, 0x003516F4, 0x00670D14, 0x0066FA50)
 SIZES = {'camera': 0x100, 'view': 0x1F8, 'shakes': 0x44, 'states': 0xF0C}
 STATE_SIZE = 0x2D0
 ROWS = {'now': 0x10, 'own': 0x538, 'flat': 0x560, 'field': 0x588}
@@ -85,6 +94,8 @@ FIELDS = {'more': ('c', 0x80, 'I'), 'm84': ('c', 0x84, 'I'), 'free': ('c', 0x95,
           'a3': ('c', 0xAC, 'I'), 'c7': ('c', 0xDC, 'I'), 'view': ('c', 0x18, 'I'), 'row': ('c', 0x10, 'I'),
           'v10c': ('v', 0x10C, 'I'), 'v110': ('v', 0x110, 'I'), 'look': ('v', 0x118, 'I'), 'shakes': ('v', 0x184, 'I'),
           'states': ('v', 0x1C8, 'I'), 'buffer': ('s', 0xE24, 'I'), 'start': ('s', 0xE2C, 'I'), 'id': ('s', 0x10, 'I'), 'poses': ('s', 0xEB4, 'I'), 'vectors': ('s', 0xEF4, 'I'),
+          'posesat': ('s', 0xEB0, 'I'), 'vectorsat': ('s', 0xEF0, 'I'), 'count': ('s', 0xE30, 'I'), 'ef8': ('s', 0xEF8, 'B'),
+          'm99': ('c', 0x99, 'B'), 'm9c': ('c', 0x9C, 'I'), 'm108': ('f', 0x108, 'I'), 'm1bc': ('f', 0x1BC, 'I'),
           'pitch': ('f', 8, 'I'), 'yaw': ('f', 0xC, 'I'), 'flat': ('f', 0x20, 'B'), 'm22': ('f', 0x22, 'B'), 'height': ('f', 0x24, 'I'),
           'now0': ('f', 0x44, 'I'), 'now1': ('f', 0x48, 'I'), 'now2': ('f', 0x4C, 'I'), 'm58': ('f', 0x58, 'B'), 'room': ('f', 0x5C, 'H'),
           'in0': ('f', 0x6C, 'I'), 'in1': ('f', 0x70, 'I'), 'in2': ('f', 0x74, 'I'), 'too0': ('f', 0x78, 'I'), 'too1': ('f', 0x7C, 'I'),
@@ -245,7 +256,8 @@ class PlayCameraOps:
         view, first = self._object('v') if o.u32(CAMERA) else 0, 0
         if view and o.u32(view + 0x1C8):
             first = self._object('f')
-        if kind in ('pvstep', 'pvplaced', 'pvcurrent', 'pvstand', 'pvpose', 'pvshake', 'pvfader', 'pvsound', 'pvlean', 'pvhear', 'pvtan', 'pvis'):
+        if kind in ('pvstep', 'pvplaced', 'pvcurrent', 'pvstand', 'pvpose', 'pvshake', 'pvfader', 'pvsound', 'pvlean', 'pvhear', 'pvtan', 'pvis',
+                    'pvlook', 'pvlookon', 'pvaway', 'pvresume', 'pvall', 'pvhandle'):
             return self._frame_op(kind, w, words, view, shown)
         if kind == 'pvgo':
             o.o.write(SUBJECT, bytes(0x34))
@@ -317,8 +329,10 @@ class PlayCameraOps:
 
     def _stubs(self):
         o = self.orig
-        o.o.write(STUB_TABLE, struct.pack('<6I', IS_FOLLOW, 0, STUB_LEAVE, 0, STUB_STEP, STUB_RESUME))
+        o.o.write(STUB_TABLE, struct.pack('<10I', IS_FOLLOW, 0, STUB_LEAVE, 0, STUB_STEP, STUB_RESUME, 0, 0, 0, STUB_DISTANCE))
         o.o.write(STUB_LEAVE, struct.pack('<8I', *[0xE12FFF1E] * 8))   # bx lr
+        o.o.write(STUB_DISTANCE, struct.pack('<2I', 0xED900A6F, 0xE12FFF1E))   # vldr s0, [r0, #0x1bc]; bx lr
+        o.uc.ctl_flush_tb()
 
     def _frame_op(self, kind, w, words, view, shown):
         """The operations of a frame."""
@@ -330,6 +344,34 @@ class PlayCameraOps:
             self.log.clear()
             o.call(STEP, [o.u32(CAMERA)], budget=BUDGET)
             return shown(' '.join(self.log) or '-')
+        if kind in ('pvlook', 'pvlookon'):
+            at = 6 if kind == 'pvlook' else 1
+            o.o.write(ARGS, struct.pack('<3I', *words[at:at + 3]))
+            o.o.write(LOOK, struct.pack('<11I', *words[at + 3:at + 14]))
+            handle = HANDLES + 4 * words[0]
+            if kind == 'pvlook':
+                o.o.write(ARGS + 0xC, struct.pack('<3I', *words[3:6]))
+                r = o.call(LOOK_TO, [view, handle, ARGS, LOOK, words[1], words[2], ARGS + 0xC], budget=BUDGET)
+            else:
+                r = o.call(LOOK_ON, [view, handle, ARGS, LOOK], budget=BUDGET)
+            return shown('%x,%x' % (r, o.u32(handle)))
+        if kind == 'pvaway':
+            handle = HANDLES + 4 * words[0]
+            self.log.clear()
+            r = o.call(LOOK_AWAY, [view, handle, words[1], words[2]], budget=BUDGET)
+            answer = '%x,%x;%s' % (r, o.u32(handle), ' '.join(self.log))
+            return (answer, [], False) if len(w) > 3 else shown(answer)
+        if kind == 'pvresume':
+            at, made = self._object('f'), o.u32(CAMERA)
+            o.put(CAMERA, 0 if w else made)
+            o.call(RESUME, [at])
+            o.put(CAMERA, made)
+            return shown()
+        if kind == 'pvall':
+            return shown()
+        if kind == 'pvhandle':
+            o.put(HANDLES + 4 * words[0], words[1])
+            return '-', [], False
         if kind == 'pvpose':
             self.last = w[0] == 'none'
             if not self.last:
@@ -394,7 +436,7 @@ class PlayCameraOps:
                 o.put(at, PLACED_TABLE)
                 o.put(at + 4, words[0])
                 o.o.write(at + 8, struct.pack('<2I', *words[5:7]))
-                o.o.write(at + 0x20, struct.pack('<4I', *words[1:5]))
+                o.o.write(at + 0x20, struct.pack('<6I', *words[1:7]))
                 o.o.write(at + 0x38, struct.pack('<7I', *words[7:14]))
                 o.put(states + 0xE34, at)
         return '-', [], False

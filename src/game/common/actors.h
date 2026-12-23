@@ -173,6 +173,13 @@ public:
     SoundOwner* m408 = nullptr;      // +0x408: what its sounds are made for (made by 0x002978FC, not ported)
 };
 
+// The field's map ("MapField", the kind 0x15B; the object at 0x006F5D5C is its run-time type), as far as the title's camera
+// asks for it. Its type check (0x00584FD0) names the class it is built on; its maker and the rest of it are not ported.
+class ActorMapField : public Actor006F64F4 {
+public:
+    uint8_t m564 = 0;   // +0x564: 0 for the one the camera tours
+};
+
 // The actors of the class whose run-time type is the object at 0x006F6314: one actor for a group of things that each wait
 // on flags of their own.
 class Actor006F6314 : public Actor {

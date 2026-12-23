@@ -179,6 +179,8 @@ struct GameTables {
     MapArea mapAreas[kMapAreas];
     // The rooms picked from as the story goes on.
     FileRoomPicks fileRoomPicks[kFileRoomPicks];
+    // Which part of the field each square of its map is in (0x0069E0B8, rows of 8).
+    uint8_t fieldParts[64];
 };
 
 // Fills the tables from the player's code.bin (the code segment mapped at 0x00100000); false if it is too short.

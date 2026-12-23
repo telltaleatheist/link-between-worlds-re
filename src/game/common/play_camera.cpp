@@ -6,6 +6,8 @@
 #include <new>
 
 #include "crt/arm_arith.h"
+#include "crt/arm_int.h"
+#include "game/collision/shape.h"
 #include "game/common/byaml_iter.h"
 #include "game/common/fader_set.h"
 #include "game/common/game_tables.h"
@@ -98,6 +100,28 @@ void toward3(float v[3], const float goal[3], float share) {
     vec3_add(v, v, way);
 }
 
+// A new place at the end of a ring; null when it is full.
+template <class T>
+T* putLast(CameraStates::Ring<T>& ring) {
+    return ring.count < ring.most ? ring.at(ring.count++) : nullptr;
+}
+
+// Entry `i` taken out of a ring, the bytes of each one after it moved down; nothing with no such entry.
+template <class T>
+void takeOut(CameraStates::Ring<T>& ring, int32_t i) {
+    if (ring.count <= 0 || i < 0 || i >= ring.count)
+        return;
+    for (; i < ring.count - 1; ++i)
+        std::memcpy(static_cast<void*>(ring.at(i)), static_cast<const void*>(ring.at(i + 1)), sizeof(T));   // 0x001163A0
+    --ring.count;
+}
+
+// Whether the camera's area moves it from `at` by more than `limit` along one axis.
+bool movedFar(float moved, float at, float limit) {
+    const float way = moved - at;
+    return albw_fcmp_gt(albw_fcmp_le(way, 0.0f) ? -way : way, limit);
+}
+
 constexpr uint32_t kShakeTurn = 0x27100000;   // the word at 0x00709A38, set at start-up: a shake's turn in a frame
 
 }  // namespace
@@ -160,7 +184,7 @@ void CameraShakes::step() {
 CameraStates::CameraStates(uint32_t address3ds) : disposer(nullptr, kCurrentHeap, address3ds) {
     views = {slots, kMost, 0, 0};
     poseRing = {poses, 4, 0, 0};
-    vectorRing = {vectors, 4, 0, 0};
+    lookRing = {looks, 4, 0, 0};
 }
 
 void CameraStates::leaveAll() {
@@ -180,8 +204,8 @@ void CameraStates::leaveAll() {
         current->resume();
         if (poseRing.count > 0)
             --poseRing.count;
-        if (vectorRing.count > 0)
-            --vectorRing.count;
+        if (lookRing.count > 0)
+            --lookRing.count;
     }
 }
 
@@ -215,7 +239,81 @@ void CameraStates::step(CameraPose& pose, StereoLook& look, const CameraSubject&
     }
     current->step(pose, subject);
     if (const PlacedView* const placed = dynamic_cast<PlacedView*>(current))   // 0x00548610 or 0x00554DC0
-        look = placed->look;
+        look = placed->seen.stereo;
+}
+
+bool CameraStates::push(int32_t& handle, const CameraPose& pose, const float place[3], const PlacedLook& look, const StereoLook& wanted,
+                        float& depth, int32_t pitchMore, float away, float more) {
+    CameraPose* const kept = putLast(poseRing);
+    if (!kept)
+        return false;
+    *kept = pose;
+    if (StereoLook* const keptLook = putLast(lookRing))
+        *keptLook = wanted;
+    Slot* const at = putLast(views);
+    current = at ? new (static_cast<void*>(at->bytes)) PlacedView(nextId, place, look, depth, pitchMore, away, more) : nullptr;
+    handle = nextId;
+    nextId = albw_s32_add(nextId, 1);
+    return true;
+}
+
+bool CameraStates::change(int32_t handle, const float place[3], const PlacedLook& look) {
+    for (int32_t i = views.count - 1; i >= 0; --i) {
+        CameraState* const view = slots[i].view();
+        if (view->id != handle)
+            continue;
+        if (PlacedView* const placed = dynamic_cast<PlacedView*>(view)) {
+            placed->change(place, look);
+            return true;
+        }
+    }
+    return false;
+}
+
+bool CameraStates::leave(bool& newest, int32_t& handle) {
+    const int32_t id = handle;
+    if (!id)
+        return false;
+    handle = 0;
+    if (mEF8 && current) {
+        mEF8 = 0;
+        fromLeft = 0x41;
+        if (!PlayCamera::sInstance)
+            originalFaults(0x00588F08, "no play camera: its view read through null");
+        if (!PlayCamera::sInstance->view)
+            originalFaults(0x001E86B8, "the play camera with no view: read through null");
+        copy3(from, PlayCamera::sInstance->view->poseTarget);
+    }
+    int32_t i = views.count - 1;
+    while (i >= 0 && slots[i].view()->id != id)
+        --i;
+    if (i < 0)
+        return false;
+    slots[i].view()->leave();
+    newest = views.count - 1 == i;
+    takeOut(views, i);
+    if (views.count == 0) {
+        current = nullptr;
+        return true;
+    }
+    current = (views.count < 0 ? views.buffer : views.at(views.count - 1))->view();
+    current->resume();
+    // What was kept when it was laid over the one below goes too: but the StereoLook taken out is the next one's, when a
+    // view lies over it.
+    const int32_t kept = i - 1;
+    if (kept >= 0 && poseRing.count > kept) {
+        takeOut(lookRing, poseRing.count > kept + 1 ? kept + 1 : kept);
+        takeOut(poseRing, kept);
+    }
+    return true;
+}
+
+bool CameraStates::last(CameraPose& pose, StereoLook& look) const {
+    if (poseRing.count <= 0)
+        return false;
+    pose = *poseRing.at(poseRing.count - 1);
+    look = lookRing.count <= 0 ? *lookRing.buffer : *lookRing.at(lookRing.count - 1);
+    return true;
 }
 
 // --- the view ---
@@ -434,6 +532,113 @@ void CameraView::move(const CameraSubject& subject) {
     if (!render)
         originalFaults(0x00130324, "no render singleton: its camera set read through null");
     render->setStereo(used.depth, used.strength);
+}
+
+void CameraView::leaveFrom() {
+    copy3(from.target, poseTarget);
+    copy3(from.eye, poseEye);
+    from.fov = fov;
+}
+
+bool CameraView::lookTo(int32_t& handle, const float place[3], const PlacedLook& look, int32_t frames, int32_t mode, const float limits[3]) {
+    if (!Object0070B728::sInstance)
+        originalFaults(0x00120FF4, "no events: the one that runs read through null");
+    const PlayCamera* const play = PlayCamera::sInstance;
+    int32_t pitchMore = 0;
+    float more = 0.0f;
+    const auto* const event = dynamic_cast<const Object006F650C*>(Object0070B728::sInstance->m44);
+    const bool laidOn = event && event->m7C == 1;
+    if (!play)
+        originalFaults(laidOn ? 0x0012106C : 0x0012107C, "no play camera: read through null");
+    if (laidOn) {
+        pitchMore = play->m8C;
+        more = play->distanceMore;
+    }
+    float away = distance;
+    if (!play->mE1) {
+        if (!states)
+            originalFaults(0x0053084C, "the view with no states: read through null");
+        if (!states->current)
+            originalFaults(0x00530850, "no current view: read through null");
+        const float own = states->current->ownDistance();
+        if (albw_fcmp_ge(own, 0.0f))
+            away = own;
+    }
+    float to[3];
+    copy3(to, place);
+    if (!(albw_fcmp_lt(limits[0], 0.0f) && albw_fcmp_lt(limits[2], 0.0f))) {
+        float at[3], moved[3];
+        turnVector(at, look.pitch, look.yaw, look.distance);
+        vec3_add(at, at, place);
+        copy3(moved, at);
+        if (!Object0070C8E0::sInstance)
+            originalFaults(0x00581E00, "no map: read through null");
+        if (Object0070C8E0::sInstance->holdCamera(moved, at, at))
+            for (int axis = 0; axis < 3; axis += 2)
+                if (movedFar(moved[axis], at[axis], limits[axis]))
+                    to[axis] = (moved[axis] - at[axis]) + place[axis];
+    }
+    if (!states)
+        originalFaults(0x001E8068, "the view with no states: read through null");
+    float depth = used.depth;
+    if (!states->push(handle, pose, to, look, wanted, depth, pitchMore, away, more))
+        return false;
+    m10C = m110 = frames;
+    m108 = mode;
+    fromLook = wanted;
+    wanted = look.stereo;
+    if (wanted.m08) {
+        wanted.m08 = 0;
+        wanted.depth = depth;
+    }
+    if (mode == 1)
+        leaveFrom();
+    return true;
+}
+
+bool CameraView::lookOn(int32_t handle, const float place[3], const PlacedLook& look) {
+    if (!states)
+        originalFaults(0x001E8284, "the view with no states: read through null");
+    return states->change(handle, place, look);
+}
+
+bool CameraView::lookAway(int32_t& handle, int32_t frames, int32_t mode) {
+    if (!states)
+        originalFaults(0x00530784, "the view with no states: read through null");
+    CameraPose last;
+    // FIX (A): with none kept the original gives the picture what its stack held (docs/fixes.md); here it stays as it was.
+    StereoLook lastLook = wanted;
+    const bool kept = states->last(last, lastLook);
+    bool newest = false;
+    if (!states->leave(newest, handle))
+        return false;
+    if (newest) {
+        m10C = m110 = frames;
+        m108 = mode;
+        wanted = lastLook;
+        PlayCamera* const play = PlayCamera::sInstance;
+        const bool atOnce = frames == 0 && kept;
+        if (!play)
+            originalFaults(atOnce ? 0x00121384 : 0x0012143C, "no play camera: read through null");
+        if (atOnce) {
+            pose = play->mE2 ? play->poseE4 : last;
+            play->mE2 = play->mE1 = 0;
+            measure();
+            copy3(eye, poseEye);
+            copy3(target, poseTarget);
+        }
+        if (play->mE1 && !play->mE2) {
+            play->mE2 = 1;
+            play->poseE4 = last;
+        }
+        if (mode == 1)
+            leaveFrom();
+        started = 0;
+    }
+    if (!shakes)
+        originalFaults(0x00351C8C, "the view with no shakes: written through null");
+    shakes->stop();
+    return true;
 }
 
 // --- the camera ---

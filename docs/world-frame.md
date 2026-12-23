@@ -322,7 +322,7 @@ In porting order. Where "ran" is less than "bytes", the rest is reached only by 
 list**, so the camera can start at once: W8 and W9 give a camera that stands and moves, W11, W12 and then W10 the one that follows Link. W17 opens the doors. W18 and W19 join the fields' screens.
 Until its actors are ported a place stands still and empty, so W1, W4, W6 and W9 are the four that show most.
 
-**ALBW-330** is W8 to W13. Its functions `0x0034F96C` and `0x00120FBC` are here and in P2 (docs/file-select.md). W10 is nearly one function and can't
+**ALBW-330** is W8 to W13. Its functions `0x0034F96C` and `0x00120FBC` (ported with P2) are here and in P2 (docs/file-select.md). W10 is nearly one function and can't
 be cut smaller. W13 never ran.
 
 **Left out, with why:**

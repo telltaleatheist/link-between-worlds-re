@@ -115,6 +115,18 @@ struct CameraStates {
     // 0x001E8C8C: the current view's step, then its own StereoLook into `look` when it is one of a place.
     void step(CameraPose& pose, StereoLook& look, const CameraSubject& subject);
 
+    // 0x001E804C: a view of one place laid over the current one, whose pose and StereoLook are kept; `handle` is given its
+    // number. False, with nothing changed, when four are kept already. The rest is for PlacedView.
+    bool push(int32_t& handle, const CameraPose& pose, const float place[3], const PlacedLook& look, const StereoLook& wanted,
+              float& depth, int32_t pitchMore, float away, float more);
+    // 0x001E8270: the view with that number looks at `place` from here on; false when it is gone or is of another kind.
+    bool change(int32_t handle, const float place[3], const PlacedLook& look);
+    // 0x001E8660: the view with that number left, and the one now on top taken up again. `newest`: it was on top. False
+    // when there is none; `handle` is 0 after either.
+    bool leave(bool& newest, int32_t& handle);
+    // 0x00530780: the pose and StereoLook kept last; false with none.
+    bool last(CameraPose& pose, StereoLook& look) const;
+
     sead::IDisposer disposer;       // +0x000
     int32_t nextId = 1;             // +0x010
     Slot slots[kMost] = {};         // +0x014: 0x2D0 bytes each
@@ -122,11 +134,11 @@ struct CameraStates {
     CameraState* current = nullptr; // +0xE34
     CameraPose poses[4];            // +0xE38
     Ring<CameraPose> poseRing;      // +0xEA8
-    float vectors[4][3] = {};       // +0xEB8
-    Ring<float[3]> vectorRing;      // +0xEE8
+    StereoLook looks[4];            // +0xEB8
+    Ring<StereoLook> lookRing;      // +0xEE8
     uint8_t mEF8 = 0;               // +0xEF8: the place is of the kind 7 or 0x25
     int32_t fromLeft = 0;           // +0xEFC: the frames `from` is still given to the current view; -1 once started
-    float from[3] = {};             // +0xF00: written (0x001E8660) before +0xEFC is above 0
+    float from[3] = {};             // +0xF00: what the camera looked at when a view was left
 };
 
 // What the picture is taken with (vtable 0x006C57FC over 0x006C57EC; 0x1F8 bytes on the 3DS).
@@ -143,6 +155,15 @@ struct CameraView {
     void setFlat(int32_t flat);   // 0x0012217C
     // 0x0012219C: a frame: the depth of its 3D on its way to the row's, the view moved, and all that given to the picture.
     void step(const CameraSubject& subject);
+
+    // 0x00120FBC: `place` looked at from here on, the camera on its way there for `frames` in the way `mode` (+0x108);
+    // `handle` is given the view's number. False when no more views can be laid over each other. `limits`: how far in x and
+    // in z the room's camera area may move the camera before the place is moved as far; with both below 0 it isn't asked.
+    bool lookTo(int32_t& handle, const float place[3], const PlacedLook& look, int32_t frames, int32_t mode, const float limits[3]);
+    // 0x001E8268, which runs on into the states' change: that view now looks at `place`.
+    bool lookOn(int32_t handle, const float place[3], const PlacedLook& look);
+    // 0x001212EC: that view let go of, the camera on its way back for `frames`, or there at once with 0.
+    bool lookAway(int32_t& handle, int32_t frames, int32_t mode);
 
     sead::IDisposer disposer;                    // +0x000
     display::PerspectiveProjection projection;   // +0x010
@@ -182,6 +203,7 @@ private:
     void shake();                              // its part from 0x00121AF0
     void measure();       // 0x001215C0
     void takePose();      // inlined: the eye and target the pose has
+    void leaveFrom();     // inlined: `from` is where the camera now is
     void show() const;    // 0x0013080C and 0x0012FD38 on the render singleton
 };
 

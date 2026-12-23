@@ -410,3 +410,151 @@ def play_camera_step(c):
     shakes and changes of view, and at the edges of each number: every byte of the camera and of what the picture and the
     sound's listener are given, after each frame, and at each stop. A stand-in moves in the place of the view that follows Link."""
     startup_run.run(c, 'play_camera_step', step_cases(), functions=STEP_FUNCTIONS, waive=STEP_WAIVE, start=STEPS)
+
+
+LOOK_FUNCTIONS = [(0x00120FBC, 816), (0x001212EC, 520), (0x001E804C, 348), (0x001E8268, 224), (0x001E8660, 844), (0x002E1904, 228),
+                  (0x002E1A5C, 268), (0x0034F534, 132), (0x00530780, 196), (0x0053084C, 16), (0x0053A1D8, 12), (0x00554E74, 24), (0x00588F08, 12)]
+FIRST_IN = 'a loop of a ring\'s own: the entry taken out was just found in it'
+LOOK_WAIVE = ([(a, 'held') for a in (0x00121020, 0x001E82D4)] +                                       # GUARD
+              # the slots are inside the states' object, never null
+              [(0x001E82F0, 'held'), (0x001E8154, 'held')] +
+              # FIRST_IN: with a view's place found the count is 1 or more and past that place
+              [(0x001E8738, 'held'), (0x001E8740, 'held'), (0x001E8748, 'held'), (0x001E87C8, 'held'), (0x001E87D4, 'held')] +
+              [(0x001E8858, 'held'), (0x001E88DC, 'held'), (0x001E88E4, 'failed'), (0x001E88E8, 'held')])
+
+PLAIN = dict(fov=25.0, pitch=0x20000000, yaw=0x10000000, distance=9.0, depth=3.0, strength=0.5, m08=0, offset=(0.0, 0.0, 0.0), more=0)
+ANYWHERE = (-1.0, 0.0, -1.0)
+
+
+def seen(at=(1.0, 0.5, -2.0), **how):
+    v = dict(PLAIN, **how)
+    return w(*at, v['fov'], v['pitch'], v['yaw'], v['distance'], v['depth'], v['strength'], v['m08'], *v['offset'], v['more'])
+
+
+def look(i, frames=0, mode=0, limits=ANYWHERE, **how):
+    return 'pvlook %x %x %x %s %s' % (i, frames, mode, w(*limits), seen(**how))
+
+
+def look_on(i, **how):
+    return 'pvlookon %x %s' % (i, seen(**how))
+
+
+def away(i, frames=0, mode=0):
+    return 'pvaway %x %x %x' % (i, frames, mode)
+
+
+def look_cases():
+    out = []
+
+    def case(ops, stop=None):
+        out.append((NORMAL, list(ops), stop))
+
+    draw = random.Random(401)
+    ready = STEPS + ['qmode n']
+    edges = (0.0, -0.0, 1e-39, 0.999, 1.0, -5.0, 1e30, INF, -INF, QUIET_NAN, NEGATIVE_NAN)
+
+    def anywhere():
+        return dict(at=[draw.uniform(-20, 20) for _ in range(3)], fov=draw.uniform(5, 90), pitch=draw.getrandbits(32), yaw=draw.getrandbits(32),
+                    distance=draw.uniform(-2, 30), depth=draw.uniform(-3, 9), strength=draw.uniform(0, 1), m08=draw.choice((0, 0, 1, 7, 0x80000000)),
+                    offset=[draw.uniform(-3, 3) for _ in range(3)], more=draw.getrandbits(32))
+
+    # one view laid over the one that follows Link, moved each frame, and let go of: at once and by and by, both ways
+    for frames, mode, back in ((0, 0, 0), (20, 1, 20), (12, 0, 5), (6, 1, 0)):
+        ops = ready + ['pvstand 0'] + [pose(3.0, 9.0 + 0.25 * i, 6.0, 0.5 * i, 0.0, 0.0, 25.0) for i in range(12)] + ['pvstep'] * 4
+        ops += [look(0, frames, mode, yaw=0)] + ['pvstep'] * 3
+        for i in range(14):
+            ops += [look_on(0, at=(0.5 * i, 1.0, -0.25 * i), yaw=0x1000000 * i, distance=9.0 + i), 'pvstep']
+        case(ops + [away(0, back, mode)] + ['pvstep'] * 26)
+    # as many as can be, one more, and let go of from the top, from the bottom, and in every order
+    for order in itertools.permutations(range(4)):
+        ops = ready + ['pvstand 0', 'pvstep'] + [look(i, i, i & 1, distance=9.0 + i, depth=1.0 + i, m08=i & 1) for i in range(5)]
+        for i in order:
+            ops += [away(i, 0, 0), 'pvstep']
+        case(ops + [away(4), away(0)])
+    # the view's own numbers: any, and at their edges; what an event lays on; how far the one before it is
+    ops = list(ready)
+    for k in range(60):
+        ops += [draw.choice(('qmode n', 'qmode o', 'qmode 1', 'qmode 1', 'qmode 2')), 'pvput m8c %x' % draw.choice((0, 1, 0x30000000, 0xD0000000, draw.getrandbits(32))),
+                'pvput more ' + w(draw.choice((0.0, 2.0, -40.0))), 'pvput e1 %x' % draw.randrange(2), 'pvput flat %x' % draw.randrange(2),
+                'pvput m1bc ' + w(draw.uniform(-1, 9)), look(0, draw.randrange(4), draw.choice((0, 1, 2)), **anywhere()), look_on(0, **anywhere()),
+                look(1, 0, 1, **anywhere()), look_on(1, **anywhere()), look_on(0, **anywhere()), away(1), away(0, k & 3, k & 1), 'pvput e2 0']
+    case(ops)
+    ops = ready + ['pvput flat 1']
+    for v, m08 in itertools.product(edges, (0, 1)):
+        ops += ['pvput m1bc ' + w(v), look(0, distance=2.0, m08=m08), away(0), 'pvput m1bc ' + w(1.0)]
+        for what in ('distance', 'depth', 'strength', 'fov'):
+            ops += [look(0, m08=m08, **{what: v}), look_on(0, m08=m08, **{what: v}), away(0)]
+        ops += ['pvput used0 ' + w(v), look(0, m08=m08), away(0), 'pvput used0 ' + w(1.0), 'qmode 1', 'pvput more ' + w(v), look(0, m08=m08), away(0),
+                'pvput more 0', 'qmode n']
+    ops += ['qmode 1']
+    for more, pitch in itertools.product((0, 1, 0xFFFFFFFF, 0x3FEDCBC0, 0x7FFFFFFF, 0x80000000), (0, 0x3FEDCBBF, 0x3FEDCBC0, 0xC0123440, 0xC012343F, 0x7FFFFFFF, 0x80000000)):
+        ops += ['pvput m8c %x' % more, look(0, pitch=pitch), away(0)]
+    case(ops)
+
+    # the place moved as far as the room's camera area moves the camera, past the limits given
+    ops = ready + ['cnow 0 1']
+    for limits in ((0.0, 0.0, 0.0), (-1.0, 0.0, 0.0), (0.0, 5.0, -1.0), (2.0, 0.0, 2.0), (QUIET_NAN, 0.0, -1.0), (-1.0, 0.0, QUIET_NAN), (-0.0, 0.0, -1.0), (INF, 0.0, INF)):
+        for at in ((0.0, 0.0, 0.0), (30.0, 0.0, 0.0), (-30.0, 1.0, 4.0), (1.0, 0.0, 40.0), (5.0, 0.0, -9.0), (QUIET_NAN, 0.0, 1.0)):
+            ops += [look(0, limits=limits, at=at, distance=draw.choice((1.0, 6.0, 12.0)), yaw=draw.getrandbits(32)), away(0)]
+    ops += ['cnow 1 1', look(0, limits=(0.0, 0.0, 0.0), at=(30.0, 0.0, 0.0)), away(0), 'cnow ffff 1', look(0, limits=(0.0, 0.0, 0.0), at=(30.0, 0.0, 0.0)), away(0)]
+    case(ops)
+    case(ready + ['cplace nomap', look(0)])
+    case(ready + ['cplace nomap', look(0, limits=(0.0, 0.0, 0.0))], 'fault@581e00')
+
+    # numbers no view has, the one of the view that follows Link, and none
+    ops = ready + [look(0), look(1), 'pvhandle 2 77', look_on(2), away(2), 'pvhandle 2 ffffffff', look_on(2), away(2)]
+    case(ops + ['pvhandle 2 0', away(2), 'pvput id 9', 'pvput id 7fffffff', look(3), 'pvput id 7fffffff', look(4), away(3), away(1), away(0)])
+    case(ready + ['pvhandle 2 1', look_on(2), look(0), 'pvhandle 2 1', look_on(2), 'pvhandle 2 1', away(2)])
+
+    # what is remembered of the way it looked, as a view goes in a place of the kinds 7 and 0x25
+    for kind in (7, 0x25, 0):
+        ops = ready + [place(kind), 'pvplace', 'pvstand 0', pose(3.0, 9.0, 6.0, 1.0, 2.0, 3.0, 25.0), 'pvstep', look(0), look(1), 'pvput ef8 1', away(1), 'pvstep']
+        case(ops + [away(0), 'pvput ef8 1', look(0), 'pvcurrent none', away(0)] + ['pvstep'] * 3)
+    # the rings begun elsewhere, and with less or more in them than there are views
+    for start in range(5):
+        ops = ready + ['pvplaced 0 ' + w(1.0, 0.5, -2.0, 25.0) + ' 20000000 10000000 ' + w(9.0, 3.0, 0.5) + ' 0 ' + w(0.0, 0.0, 0.0), 'pvput start %x' % start, 'pvput posesat %x' % (start & 3), 'pvput vectorsat %x' % (start + 1 & 3)]
+        ops += [look(i, depth=float(i)) for i in range(3)] + [away(i) for i in (1, 2, 0)]
+        case(ops)
+        ops = ready + ['pvput posesat %x' % (start & 3), 'pvput vectorsat %x' % (start + 1 & 3)]
+        case(ops + [look(i, depth=float(i)) for i in range(4)] + [away(i) for i in range(4)])
+    # the last there is, let go of; then none to move or to let go of
+    case(ready + ['pvplaced 0 ' + w(1.0, 0.5, -2.0, 25.0) + ' 20000000 10000000 ' + w(9.0, 3.0, 0.5) + ' 0 ' + w(0.0, 0.0, 0.0), 'pvput e1 1', 'pvput count 0',
+                  look(0), away(0), 'pvhandle 0 1', look_on(0), away(0)])
+    for poses, looks in itertools.product(range(5), repeat=2):
+        ops = ready + [look(i, depth=1.0 + i, distance=5.0 + i) for i in range(4)]
+        ops += ['pvput poses %x' % poses, 'pvput vectors %x' % looks, 'pvaway %x 0 0 quiet' % draw.choice((0, 1, 2, 3))]
+        ops += ['pvput wanted%x 0' % i for i in range(3)]
+        case(ops + ['pvall'])
+    for full in ('poses 4', 'poses 5', 'vectors 4', 'count 5'):
+        case(ready + ['pvput ' + full, look(0)])
+
+    # where the camera then stands: as the last pose kept, or as it was before a view of the other kind
+    ops = ready + ['pvstand 0', pose(3.0, 9.0, 6.0, 0.0, 1.0, 0.0, 25.0), 'pvstep']
+    for e1, e2, frames, mode in itertools.product((0, 1), (0, 1), (0, 4), (0, 1)):
+        ops += [look(0, 0, mode), 'pvstep', 'pvput e1 %x' % e1, 'pvput e2 %x' % e2, away(0, frames, mode), 'pvstep']
+    case(ops)
+    # the view that follows Link taken up again, to look another way or not
+    ops = list(ready)
+    for m99, m22, m108 in itertools.product((0, 1, 0xFF), (0, 1), (0.25, QUIET_NAN)):
+        ops += ['pvput m99 %x' % m99, 'pvput m9c 87654321', 'pvput m22 %x' % m22, 'pvput m108 ' + w(m108), 'pvput m250 0', 'pvput m58 0', 'pvresume', 'pvput m22 %x' % m22, 'pvresume alone']
+    case(ops)
+
+    # what it reads through null
+    case(STEPS + ['qmode none', 'pvwatch', look(0)], 'fault@120ff4')
+    case(ready + ['pvput states 0', look(0)], 'fault@53084c')
+    case(ready + ['pvput states 0', 'pvput e1 1', look(0)], 'fault@1e8068')
+    case(ready + ['pvcurrent none', look(0)], 'fault@530850')
+    case(ready + ['pvput e1 1', 'pvcurrent none', look(0)])
+    case(ready + ['pvput states 0', look_on(0)], 'fault@1e8284')
+    case(ready + ['pvput states 0', away(0)], 'fault@530784')
+    case(ready + [look(0), 'pvput shakes 0', away(0)], 'fault@351c8c')
+    return out
+
+
+@test('play_camera_look', sources=startup_run.SOURCES + ME)
+def play_camera_look(c):
+    """A view of one place laid over the others (0x00120FBC), moved (0x001E8268) and let go of (0x001212EC) with all under them:
+    the camera whole after each, frame by frame with a stand-in for the view that follows Link, as many as there can be let go of
+    in every order, at the edges of each number, held by the room's camera area, and at each stop; and the view that follows Link
+    taken up again (0x0034F534)."""
+    startup_run.run(c, 'play_camera_look', look_cases(), functions=LOOK_FUNCTIONS, waive=LOOK_WAIVE, start=STEPS)

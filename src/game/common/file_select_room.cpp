@@ -49,15 +49,6 @@ int32_t draw(int32_t count) {
 
 }  // namespace
 
-// 0x0051D5CC. FIX (A): with no camera the original reads its path through null.
-bool FileSelectCamera::ended() const { return path && path->frames <= m8C; }
-
-// 0x00122670
-void FileSelectCamera::restart() {
-    if (path)
-        m8C = 0.0f;
-}
-
 void FileSelectRoom::Shown::add(const Room& room) {
     if (count < size)
         at(count++) = room;

@@ -280,6 +280,7 @@ class ActorOps:
             o.o.write(LIVE, bytes(0x200))
             o.put(LIVE_PTR, 0 if w[0] == 'none' else LIVE)
             if w[0] not in ('none', 'n'):
+                self._code()
                 o.put(LIVE + 0x44, PART)
                 self._w(PART, OTHER_VTABLE if w[0] == 'o' else PART_VTABLE)
                 o.o.write(PART + 0x7C, bytes([3 if w[0] == 'o' else x(0)]))

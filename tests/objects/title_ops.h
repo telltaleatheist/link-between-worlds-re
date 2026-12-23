@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "camera_tour_ops.h"
 #include "e_image.h"
 #include "file_button_ops.h"
 #include "file_choice_ops.h"
@@ -35,7 +36,9 @@
 #include "game_ui_image.h"
 #include "h_ops.h"
 #include "layout_anim_ops.h"
+#include "game/common/stage_object.h"
 #include "platform/ctr/le_bytes.h"
+#include "quiet_actor.h"
 #include "tasks_image.h"
 #include "world_ops.h"
 
@@ -137,7 +140,17 @@ struct RoomExits : albw::FileSelectRoom {
 // Link, his Player, the camera's path and three areas' lights: the test's own, clear until a case says otherwise.
 inline albw::Object0070FB60 gLink;
 inline albw::Object0070FB60::Part10 gPlayer;
-inline albw::FileSelectCamera::Path gPath;
+// The camera's animation: contents of 12 bytes, how long it is at +0x08.
+struct MadeAnimation {
+    uint8_t bytes[0x44] = {}, header[0x44] = {};
+    albw::display::H3dResource file;
+    MadeAnimation() {
+        header[0x20] = sizeof bytes;
+        file.header = header;
+        file.contents = file.sections[0] = {bytes, 0x20000000};
+    }
+};
+inline MadeAnimation gPath;
 inline albw::Object70BB18Entry gAreas[3];
 inline albw::Object006E757C gFirst[3];
 inline albw::Object006E62DC gSecond[3];
@@ -232,6 +245,15 @@ inline albw::Object00711010 gPart;
 inline albw::Object007142C8 gOrder;
 inline albw::Object0070D858 gOther;
 inline albw::StreetPassMgr gPlaying;
+
+inline const albw::FileSelectParts kReal = albw::gFileSelectParts;
+
+// The camera's three are the game's own from here on.
+inline void realTour() {
+    albw::gFileSelectParts.startTour = kReal.startTour;
+    albw::gFileSelectParts.stepCamera = kReal.stepCamera;
+    albw::gFileSelectParts.leaveCamera = kReal.leaveCamera;
+}
 
 inline void standIn() {
     answerWorld({&gPart, kAt + 0x500, &gOrder, kAt + 0x600});
@@ -421,7 +443,7 @@ inline std::string line() {
             }
         }
         if (t->camera)
-            add({t->camera->path != nullptr, albw_f32_bits(t->camera->m8C)});
+            add({bool(t->camera->animation), albw_f32_bits(t->camera->m8C)});
         add({t->listener.connected, uint32_t(gEvent.slots.count)});
     }
     if (albw::Object0070FB60::sInstance && gLink.m10) {
@@ -514,22 +536,11 @@ inline void taskImage(BlockImage& image, const albw::TaskFileSelect& t) {
     w.u8(0x150, t.m150);
     if (const albw::FileSelectCamera* c = t.camera) {
         const W b = image.block(c);
-        b.u32(0, 0);
-        b.u32(4, c->m04);
-        b.u16(0xA, c->m0A);
-        for (uint32_t i = 0; i < 4; ++i)
-            b.u32(0xC + 4 * i, c->m0C[i]);
-        b.f32(0x1C, c->m1C);
-        b.f32(0x20, c->m20);
-        for (uint32_t i = 0; i < 9; ++i)
-            b.u32(0x24 + 4 * i, c->m24[i]);
-        for (uint32_t i = 0; i < 12; ++i)
-            b.f32(0x48 + 4 * i, c->m48[i]);
-        for (uint32_t i = 0; i < 4; ++i)
-            b.u32(0x78 + 4 * i, c->m78[i]);
-        b.f32(0x88, c->m88);
-        b.f32(0x8C, c->m8C);
-        b.f32(0x90, c->m90);
+        const std::array<uint32_t, 0x26> words = tourWords(*c);
+        for (uint32_t i = 0; i < 0x25; ++i)
+            if (i != 2)
+                b.u32(4 * i, words[i]);
+        b.u16(0xA, c->handle.frames);
         b.u8(0x94, c->m94);
         b.u8(0x95, c->m95);
     }
@@ -625,6 +636,32 @@ inline void attach() {
         gLog += ";" + h_ops::node(*a);
 }
 
+// The made-up stage of 'entrance' and actors of 'fields' (startup_title.py).
+alignas(albw::StageObject) inline unsigned char gStage[sizeof(albw::StageObject)];
+
+inline void setFields(const std::vector<uint32_t>& v) {
+    static albw::Actor** const begin = albw::Object00706E20::sInstance->begin;
+    static albw::Actor** const end = albw::Object00706E20::sInstance->end;
+    static albw::ActorProfile field, other;
+    static QuietActor<albw::ActorMapField> maps[8];
+    static QuietActor<albw::Actor006F64F4> others[8];
+    static albw::Actor* table[8];
+    albw::Object00706E20& actors = *albw::Object00706E20::sInstance;
+    actors.begin = v.empty() ? begin : table;
+    actors.end = v.empty() ? end : table + v.size() / 5;
+    field.id = 0x15B;
+    other.id = 0x15C;
+    for (size_t i = 0; i < v.size() / 5; ++i) {
+        const uint32_t* const w = &v[5 * i];
+        maps[i].m564 = uint8_t(w[1]);
+        albw::Actor* const a = w[0] == 4 ? static_cast<albw::Actor*>(&others[i]) : &maps[i];
+        a->profile = w[0] == 3 ? &other : &field;
+        a->m2D7 = w[0] == 2;
+        std::memcpy(a->m3D0, w + 2, 12);
+        table[i] = w[0] ? a : nullptr;
+    }
+}
+
 template <class X>
 bool op(const std::string& name, const std::vector<std::string>& words, X x0, sead::Heap* heap, sead::TaskMgr* tm, std::string& answer,
         std::string& blocks) {
@@ -639,6 +676,41 @@ bool op(const std::string& name, const std::vector<std::string>& words, X x0, se
     gStopping = true;
     if (verb == "on") {
         standIn();
+    } else if (verb == "real" || verb == "entrance" || verb == "fields") {
+        auto& stage = *reinterpret_cast<albw::StageObject*>(gStage);
+        if (verb == "real") {
+            realTour();
+        } else if (verb == "fields") {
+            std::vector<uint32_t> v;
+            for (size_t i = 0; i + 1 < words.size(); ++i)
+                v.push_back(x(i));
+            setFields(v);
+        } else {
+            const bool none = words.at(1) == "none";
+            albw::Object0070C8E0::sInstance->stage = none ? nullptr : &stage;
+            for (size_t i = 0; i < 3 && !none; ++i)
+                stage.entrances[0].position[i] = albw_f32_from_bits(x(i));
+        }
+        answer = "-";
+        gStopping = false;
+        return true;
+    } else if (verb == "wide") {
+        answer = albw::isWidePart(uint8_t(x(0))) ? "1" : "0";
+        gStopping = false;
+        return true;
+    } else if (verb == "camera") {
+        answer = tourText(*t->camera);
+        gStopping = false;
+        return true;
+    } else if (verb == "start") {
+        t->startTour();
+    } else if (verb == "left") {
+        for (uint32_t i = 0; i < x(0); ++i) {
+            t->calcScene();
+            const auto now = tourWords(*t->camera);
+            log(crc(now.data(), sizeof now), {uint8_t(t->state.current), t->state.count, uint8_t(t->room()->state.current), t->room()->state.count});
+        }
+        gLog += "|a" + tourText(*t->camera);
     } else if (verb == "clear") {
         std::memset(save->entries, 0, sizeof save->entries);
     } else if (verb == "pass") {
@@ -818,8 +890,8 @@ bool op(const std::string& name, const std::vector<std::string>& words, X x0, se
         }
         else if (what == "fast") t->room()->mE8 = uint8_t(v);
         else if (what == "path") {   // the camera's path: how long (none: ffffffff), and how far along it is
-            gPath.frames = albw_f32_from_bits(v);
-            t->camera->path = v == 0xFFFFFFFF ? nullptr : &gPath;
+            std::memcpy(gPath.bytes + 8, &v, 4);
+            t->camera->animation = v == 0xFFFFFFFF ? albw::display::H3dAnimationRef() : albw::display::H3dAnimationRef{&gPath.file, {0, 0}};
             t->camera->m8C = albw_f32_from_bits(v2);
         }
         else if (what == "seed") sead::GlobalRandom::sInstance->init(v);

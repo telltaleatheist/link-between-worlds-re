@@ -32,20 +32,6 @@ using display::RenderMgr;
 using display::RenderSingleton;
 using sound::SoundSystem;
 
-FileSelectParts gFileSelectParts = {
-    Object70A500::readLinks,
-    [](Object00709DF8* world) { Object00709DF8::step(world); },
-    [](Object00709DF8*, const Room&, int32_t, int32_t) -> bool { notPorted(0x004EF418); },
-    [](void*) -> TitleLogo* { notPorted(0x0025FCB4); },
-    [](TitleLogo*, bool) { notPorted(0x0025F9FC); },
-    [](TitleLogo*, int8_t) { notPorted(0x006600C4); },
-    [](TaskFileSelect*) { notPorted(0x0029B9CC); },
-    [](FileSelectCamera*) { notPorted(0x00122C78); },
-    [](FileSelectCamera*) { notPorted(0x00122E08); },
-    [](TaskFileSelect* task) { task->fileSelect(); },
-    [](void*) -> UiNode4B9A10* { notPorted(0x00475CC4); },
-};
-
 namespace {
 
 // What a function reads or writes through a pointer, which the start or the scene's prepare has set by then. FIX (A): null
@@ -63,6 +49,20 @@ FileSelectScreens& screens(uint32_t at) { return there(FileSelectScreens::sInsta
 uint8_t& renderByte(uint32_t i, uint32_t at) { return there(RenderSingleton::sInstance, at).m2C18[i]; }
 
 }  // namespace
+
+FileSelectParts gFileSelectParts = {
+    Object70A500::readLinks,
+    [](Object00709DF8* world) { Object00709DF8::step(world); },
+    [](Object00709DF8*, const Room&, int32_t, int32_t) -> bool { notPorted(0x004EF418); },
+    [](void*) -> TitleLogo* { notPorted(0x0025FCB4); },
+    [](TitleLogo*, bool) { notPorted(0x0025F9FC); },
+    [](TitleLogo*, int8_t) { notPorted(0x006600C4); },
+    [](TaskFileSelect* task) { task->startTour(); },
+    [](FileSelectCamera* camera) { camera->step(); },
+    [](FileSelectCamera* camera) { there(camera, 0x002E1B70).leave(); },
+    [](TaskFileSelect* task) { task->fileSelect(); },
+    [](void*) -> UiNode4B9A10* { notPorted(0x00475CC4); },
+};
 
 // 0x001E3228
 SceneTask1E3228::SceneTask1E3228(const sead::TaskFactoryArg& arg, const char* name_, uint32_t address3ds)

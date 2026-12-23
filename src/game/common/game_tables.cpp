@@ -37,6 +37,7 @@ constexpr uint32_t kHeightScales = 0x006A36AC;
 constexpr uint32_t kDefaultShadowLinks = 0x00694940;
 constexpr uint32_t kActorGroups = 0x00693A60;
 constexpr uint32_t kActorModelCounts = 0x00693CE0;
+constexpr uint32_t kFieldParts = 0x0069E0B8;
 constexpr uint32_t kEntryIds = 0x0069E248;
 constexpr uint32_t kFileRoomRows = 0x00712978;
 constexpr uint32_t kMapAreaRows = 0x0070C4C8;
@@ -351,6 +352,7 @@ bool loadGameTables(const uint8_t* code, std::size_t size) {
     loadStageRows(code, kStageInRows, gTables.stageInRows, 13);
     loadStageRows(code, kStageOutRows, gTables.stageOutRows, 3);
     loadFileRooms(code);
+    std::memcpy(gTables.fieldParts, code + (kFieldParts - kCodeBase), sizeof gTables.fieldParts);
     for (int32_t i = 0; i < kMapAreas; ++i) {
         const uint8_t* const p = code + (kMapAreaRows + 0x18 * uint32_t(i) + 0xC - kCodeBase);
         gTables.mapAreas[i] = {p[0], p[1], p[2], p[3]};
