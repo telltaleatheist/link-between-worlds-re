@@ -635,7 +635,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00112D2C	64	honest	src/work8/lead/matched_1020/00112D2C.c	unknown	no evidence				layout		
 00112D6C	4	honest	src/work8/audit_reloc/fix/src/00112D6C.cpp	unknown	no evidence				free		
 00112D70	304	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/sdk/gr_vertex.cpp nn::gr::Vertex::enableArray	gr_vertex_attributes,startup_effect_setup				
-00112EA0	152	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'						
+00112EA0	152	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/sdk/gr_vertex.cpp nn::gr::Vertex::setConstant	fissure_marks				
 00112F38	48	honest	src/work7/gpt15/variants/00112F38/v0.cpp	sdk/system	sandwich: 8 unlabelled between 00112EA0 and 001132E8				layout		
 00112F68	12	honest	src/work7/gpt15/func_00112F68.cpp	sdk/system	sandwich: 8 unlabelled between 00112EA0 and 001132E8				free*: wraps		
 00112F74	152	honest	src/work7/ds1/func_00112F74.cpp	sdk/system	sandwich: 8 unlabelled between 00112EA0 and 001132E8				free*: wraps		
@@ -2596,7 +2596,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0014CF70	48	honest	src/work7/gpt23/func_0014CF70.cpp	unknown	no evidence	src/game/sead/task_scene.cpp sead::TaskRender::~TaskRender	startup_scene		layout		
 0014CFA0	80	honest	src/work7/gpt15/variants/0014CFA0/v0.cpp	game-ui	vtable: 12 labelled in its table(s) agree	src/game/common/file_select_button.cpp UiButtonNode::startIn	file_button_others		layout		
 0014CFF0	60	honest	src/work7/gpt15/variants/0014CFF0/v0.cpp	game-ui	callers: all 5 callers are game-ui	src/game/common/file_select_button.cpp UiButtonNode::addOther	file_button_made		layout		
-0014D02C	200	unmatched		unknown	no evidence						
+0014D02C	200	unmatched		unknown	no evidence	src/game/common/file_select_button.cpp UiButtonNode::removeOther	menu_button_users				
 0014D0F4	64	honest	src/work7/gpt15/variants/0014D0F4/v0.cpp	game-ui	callers: all 5 callers are game-ui	src/game/common/file_select_button.h UiButtonNode	file_button_made,file_list		layout		
 0014D134	140	unmatched		unknown	no evidence						
 0014D1C0	44	honest	src/work7/gpt15/variants/0014D1C0/v0.cpp	unknown	no evidence				layout		
@@ -4247,12 +4247,12 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001B6AAC	80	honest	src/work8/lead/matched_1020/001B6AAC.cpp	game-ui	vtable: 10 labelled in its table(s) agree				layout		001B6AFC
 001B6AFC	60	honest	src/work7/gpt16/func_001B6AFC.cpp	game-ui	vtable: 174 labelled in its table(s) agree	src/game/common/layout_holder.cpp UiNode1B6E04::inEnded	startup_layout_nodes		layout		
 001B6B38	172	honest	src/work8/lead/matched_1020/001B6B38_replace_pragma1126.c	unknown	no evidence	src/game/common/layout_holder.cpp albw::UiNode1B6E04::finish	title_made		layout		
-001B6BE4	32	honest	src/work7/gpt16/func_001B6BE4.cpp	game-ui	vtable: 22 labelled in its table(s) agree				free		001B6C04
+001B6BE4	32	honest	src/work7/gpt16/func_001B6BE4.cpp	game-ui	vtable: 22 labelled in its table(s) agree	src/game/common/ui_touch_button.cpp TouchButton::startIn	touch_button_states,touch_decide_button		free		001B6C04
 001B6C04	32	honest	src/work7/gpt16/func_001B6C04.cpp	game-ui	vtable: 40 labelled in its table(s) agree	src/game/common/layout_holder.cpp UiNode1B6E04::startIn	startup_layout_nodes		free		
 001B6C24	8	honest	src/work5/templater/gen/func_001B6C24.cpp	game-ui	sandwich: 2 unlabelled between 001B6C04 and 001B6CE4	src/game/common/layout_holder.cpp albw::UiNode1B6E04::bringBack (from an object that has the node at its +0x144)	startup_question_window		layout		001B6C2C
 001B6C2C	184	honest	src/work8/lead/matched_1020/001B6C2C_replace_pragma1126.c	unknown	no evidence	src/game/common/layout_holder.cpp UiNode1B6E04::bringBack	file_way_parts		layout		
 001B6CE4	60	honest	src/work7/gpt16/func_001B6CE4.cpp	game-ui	vtable: 647 labelled in its table(s) agree	src/game/common/layout_holder.cpp UiNode1B6E04::outEnded	startup_layout_nodes		layout		
-001B6D20	32	honest	src/work8/lead/matched_1020/001B6D20_replace_searcher.cpp	game-ui	vtable: 29 labelled in its table(s) agree				layout		001B6D40
+001B6D20	32	honest	src/work8/lead/matched_1020/001B6D20_replace_searcher.cpp	game-ui	vtable: 29 labelled in its table(s) agree	src/game/common/ui_touch_button.cpp TouchButton::startOut	touch_button_states,touch_decide_button		layout		001B6D40
 001B6D40	16	honest	src/work5/templater/gen/func_001B6D40.cpp	game-ui	vtable: 383 labelled in its table(s) agree	src/game/common/layout_holder.cpp UiNode1B6E04::startOut	startup_layout_nodes		free		
 001B6D50	60	honest	src/work7/gpt16/func_001B6D50.cpp	game-ui	vtable: 441 labelled in its table(s) agree	src/game/common/layout_holder.cpp UiNode1B6E04::backEnded	startup_layout_nodes		layout		
 001B6D8C	84	honest	src/work7/ds2/f_001B6D8C.cpp	game-ui	vtable: 22 labelled in its table(s) agree	src/game/common/file_select_button.cpp UiButtonNode::hide	file_button_others		layout		001B6DE0
@@ -6002,7 +6002,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00231444	4	honest	src/work8/lead/matched_1020/00231444.cpp	game-ui	sandwich: 3 unlabelled between 002313C4 and 0023146C				free		00231448
 00231448	36	honest	src/work7/gpt16/func_00231448.cpp	unknown	no evidence	src/game/common/layout_holder.cpp LayoutPlay::stop	startup_layout_nodes		layout		
 0023146C	28	honest	src/work7/gpt16/func_0023146C.cpp	game-ui	vtable: 11 labelled in its table(s) agree				free		00231488
-00231488	56	honest	src/work7/gpt16/func_00231488.cpp	game-ui	sandwich-wide: 23 unlabelled between 0023146C and 00232320				layout		
+00231488	56	honest	src/work7/gpt16/func_00231488.cpp	game-ui	sandwich-wide: 23 unlabelled between 0023146C and 00232320	src/game/common/layout_holder.cpp LayoutPlay::setSpeed	touch_decide_button		layout		
 002314C0	100	honest	src/work8/sol1/002314C0_nw.cpp	game-ui	sandwich-wide: 23 unlabelled between 0023146C and 00232320				free		00231524
 00231524	116	honest	src/work8/lead/matched_1020/00231524.c	unknown	no evidence	src/game/common/layout_holder.cpp LayoutPlay::holdAtEnd	startup_layout_nodes		layout		
 00231598	308	no_source		game-ui	sandwich-wide: 23 unlabelled between 0023146C and 00232320						002316CC
@@ -7439,14 +7439,14 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0028BAD0	380	unmatched		unknown	no evidence						
 0028BC4C	4	honest	src/work4/agent1/func_001E2800.cpp	unknown	no evidence				free		
 0028BC50	4	honest	src/work4/agent1/func_001E2800.cpp	unknown	no evidence				free		
-0028BC54	32	honest	src/work7/gpt25/func_0028BC54.cpp	game-ui	vtable: 9 labelled in its table(s) agree				layout		
-0028BC74	60	honest	src/work7/gpt17/func_0028BC74.cpp	game-ui	vtable: 19 labelled in its table(s) agree				layout		
-0028BCB0	56	honest	src/work7/gpt25/best/func_0028BCB0.cpp	game-ui	vtable: 15 labelled in its table(s) agree				free		
-0028BCE8	148	honest	src/work8/lead/matched_1020/0028BCE8_replace_pragma1126.c	game-ui	vtable: 17 labelled in its table(s) agree				casts		
-0028BD7C	60	honest	src/work7/gpt17/func_0028BD7C.cpp	game-ui	vtable: 16 labelled in its table(s) agree				free		
-0028BDB8	68	honest	src/work8/opus_tp2/func_0028BDB8.cpp	game-ui	vtable: 14 labelled in its table(s) agree				layout		
-0028BDFC	60	honest	src/work7/gpt17/func_0028BDFC.cpp	game-ui	vtable: 18 labelled in its table(s) agree				free		
-0028BE38	308	honest	src/work8/lead/matched_1020/0028BE38.cpp	game-ui	string: TouchDecide (1)				layout		
+0028BC54	32	honest	src/work7/gpt25/func_0028BC54.cpp	game-ui	vtable: 9 labelled in its table(s) agree	src/game/common/ui_touch_button.cpp TouchDecideButton::startIn	touch_decide_button		layout		
+0028BC74	60	honest	src/work7/gpt17/func_0028BC74.cpp	game-ui	vtable: 19 labelled in its table(s) agree	src/game/common/ui_touch_button.cpp TouchDecideButton::animPlaying	touch_decide_button		layout		
+0028BCB0	56	honest	src/work7/gpt25/best/func_0028BCB0.cpp	game-ui	vtable: 15 labelled in its table(s) agree	src/game/common/ui_touch_button.cpp TouchDecideButton::showPush	touch_decide_button		free		
+0028BCE8	148	honest	src/work8/lead/matched_1020/0028BCE8_replace_pragma1126.c	game-ui	vtable: 17 labelled in its table(s) agree	src/game/common/ui_touch_button.cpp TouchDecideButton::showCancel	touch_decide_button		casts		
+0028BD7C	60	honest	src/work7/gpt17/func_0028BD7C.cpp	game-ui	vtable: 16 labelled in its table(s) agree	src/game/common/ui_touch_button.cpp TouchDecideButton::showDecide	touch_decide_button		free		
+0028BDB8	68	honest	src/work8/opus_tp2/func_0028BDB8.cpp	game-ui	vtable: 14 labelled in its table(s) agree	src/game/common/ui_touch_button.cpp TouchDecideButton::showIdle	touch_decide_button		layout		
+0028BDFC	60	honest	src/work7/gpt17/func_0028BDFC.cpp	game-ui	vtable: 18 labelled in its table(s) agree	src/game/common/ui_touch_button.cpp TouchDecideButton::showInvalid	touch_decide_button		free		
+0028BE38	308	honest	src/work8/lead/matched_1020/0028BE38.cpp	game-ui	string: TouchDecide (1)	src/game/common/ui_touch_button.cpp TouchDecideButton::TouchDecideButton	touch_decide_button		layout		
 0028BF6C	84	unmatched		unknown	no evidence						
 0028BFC0	80	honest	src/work8/lead/matched_1020/0028BFC0_replace_pragma1126.c	unknown	no evidence				casts		
 0028C010	28	honest	src/work7/gpt17/func_0028C010.cpp	unknown	no evidence				layout		
@@ -8357,77 +8357,77 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002BE9D4	40	honest	src/work7/gpt25/best/func_002BE9D4.cpp	unknown	no evidence	src/game/common/talk_event.h albw::OwnTalkEvent::OwnTalkEvent	link_events_build		layout		
 002BE9FC	4	honest	src/work8/lead/matched_1020/002BE9FC.cpp	unknown	no evidence	src/game/common/talk_event.h albw::OwnTalkEvent (its destructor)	link_events_run		free		002BEA00
 002BEA00	32	honest	src/work7/gpt25/func_002BEA00.cpp	unknown	no evidence	src/game/common/talk_event.h albw::OwnTalkEvent (its destructor)	link_events_run		layout		
-002BEA20	132	honest	src/work8/opus_tp4/func_002BEA20.cpp	game-ui	vtable: 19 labelled in its table(s) agree				layout		
+002BEA20	132	honest	src/work8/opus_tp4/func_002BEA20.cpp	game-ui	vtable: 19 labelled in its table(s) agree	src/game/common/ui_touch_button.cpp TouchButton::shown	touch_button_states,touch_decide_button		layout		
 002BEAA4	520	unmatched		game-ui	sandwich: 6 unlabelled between 002BEA20 and 002BEDE8						002BECAC
 002BECAC	48	honest	src/work7/gpt25/best/func_002BECAC_nw.cpp	game-ui	sandwich: 6 unlabelled between 002BEA20 and 002BEDE8				layout		
 002BECDC	36	honest	src/work7/gpt25/best/func_002BECDC.cpp	game-ui	sandwich: 6 unlabelled between 002BEA20 and 002BEDE8				layout		002BED00
 002BED00	40	honest	src/work7/gpt17/func_002BED00.cpp	game-ui	sandwich: 6 unlabelled between 002BEA20 and 002BEDE8				layout		
-002BED28	188	honest	src/work8/lead/matched_1020/002BED28.cpp	game-ui	sandwich: 6 unlabelled between 002BEA20 and 002BEDE8				layout		
+002BED28	188	honest	src/work8/lead/matched_1020/002BED28.cpp	game-ui	sandwich: 6 unlabelled between 002BEA20 and 002BEDE8	src/game/common/ui_touch_button.cpp TouchButton::enterPop	touch_button_states,touch_decide_button		layout		
 002BEDE4	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich: 6 unlabelled between 002BEA20 and 002BEDE8	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_1		free		
-002BEDE8	24	honest	src/work8/lead/matched_1020/002BEDE8.cpp	game-ui	vtable: 14 labelled in its table(s) agree				free		002BEE00
-002BEE00	56	honest	src/work7/gpt17/func_002BEE00.cpp	game-ui	sandwich: 3 unlabelled between 002BEDE8 and 002BEE74				layout		
-002BEE38	48	honest	src/work7/gpt17/func_002BEE38.cpp	game-ui	sandwich: 3 unlabelled between 002BEDE8 and 002BEE74				layout		
-002BEE68	12	honest	src/work5/templater/gen/func_002BEE68.cpp	game-ui	sandwich: 3 unlabelled between 002BEDE8 and 002BEE74				layout		
+002BEDE8	24	honest	src/work8/lead/matched_1020/002BEDE8.cpp	game-ui	vtable: 14 labelled in its table(s) agree	src/game/common/map_parts.cpp MapArrowButton::hide	touch_button_states		free		002BEE00
+002BEE00	56	honest	src/work7/gpt17/func_002BEE00.cpp	game-ui	sandwich: 3 unlabelled between 002BEDE8 and 002BEE74	src/game/common/ui_touch_button.cpp TouchButton::disable	touch_button_states		layout		
+002BEE38	48	honest	src/work7/gpt17/func_002BEE38.cpp	game-ui	sandwich: 3 unlabelled between 002BEDE8 and 002BEE74	src/game/common/ui_touch_button.cpp TouchButton::enterIdle	touch_button_states,touch_decide_button		layout		
+002BEE68	12	honest	src/work5/templater/gen/func_002BEE68.cpp	game-ui	sandwich: 3 unlabelled between 002BEDE8 and 002BEE74	src/game/common/ui_touch_button.cpp TouchButton::enterPush	touch_button_states,touch_decide_button		layout		
 002BEE74	8	honest	src/work4/agent5/b6/func_001E6948.cpp	game-ui	vtable: 30 labelled in its table(s) agree	src/work4/agent5/b6/func_001E6948.cpp (upstream source, built natively)	upstream_game_ui_1		free		
 002BEE7C	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	vtable: 15 labelled in its table(s) agree	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_1		free		
-002BEE80	40	honest	src/work7/gpt17/func_002BEE80.cpp	game-ui	sandwich: 3 unlabelled between 002BEE7C and 002BF2E4				layout		
+002BEE80	40	honest	src/work7/gpt17/func_002BEE80.cpp	game-ui	sandwich: 3 unlabelled between 002BEE7C and 002BF2E4	src/game/common/ui_touch_button.cpp TouchButton::enable	touch_button_states		layout		
 002BEEA8	1044	honest	src/work8/lead/matched_1020/002BEEA8_replace_drafter_1211.cpp	game-ui	sandwich: 3 unlabelled between 002BEE7C and 002BF2E4				layout		002BF2BC
 002BF2BC	40	honest	src/work7/gpt25/best/func_002BF2BC_nw.cpp	game-ui	sandwich: 3 unlabelled between 002BEE7C and 002BF2E4				layout		
 002BF2E4	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	vtable: 17 labelled in its table(s) agree	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_1		free		
 002BF2E8	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	vtable: 16 labelled in its table(s) agree	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_1		free		
 002BF2EC	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	vtable: 14 labelled in its table(s) agree	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_1		free		
-002BF2F0	36	honest	src/work8/lead/matched_1020/002BF2F0_replace_w2_1126.cpp	game-ui	sandwich: 1 unlabelled between 002BF2EC and 002BF314				layout		
+002BF2F0	36	honest	src/work8/lead/matched_1020/002BF2F0_replace_w2_1126.cpp	game-ui	sandwich: 1 unlabelled between 002BF2EC and 002BF314	src/game/common/ui_touch_button.cpp TouchButton::enterInvalid	touch_button_states,touch_decide_button		layout		
 002BF314	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	vtable: 18 labelled in its table(s) agree	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_1		free		
-002BF318	64	honest	src/work7/ds3/func_002BF318_nw.cpp	game-ui	sandwich: 3 unlabelled between 002BF314 and 002BF3DC				layout		
-002BF358	88	honest	src/work8/lead/matched_1020/002BF358_replace_hsweep1_1127.cpp	game-ui	sandwich: 3 unlabelled between 002BF314 and 002BF3DC				layout		002BF3B0
-002BF3B0	44	honest	src/work7/gpt25/best/func_002BF3B0.cpp	game-ui	sandwich: 3 unlabelled between 002BF314 and 002BF3DC				layout		
-002BF3DC	16	honest	src/work7/gpt17/func_002BF3DC.cpp	game-ui	vtable: 12 labelled in its table(s) agree				layout		002BF3EC
-002BF3EC	44	honest	src/work7/gpt25/best/func_002BF3EC.cpp	game-ui	vtable: 13 labelled in its table(s) agree				layout		
-002BF418	164	no_source		game-ui	sandwich: 3 unlabelled between 002BF3EC and 002BF830						
-002BF4BC	100	honest	src/work8/sol2/variants/002BF4BC_1_nw.cpp	game-ui	sandwich: 3 unlabelled between 002BF3EC and 002BF830				layout		
-002BF520	784	unmatched		game-ui	sandwich: 3 unlabelled between 002BF3EC and 002BF830						
-002BF830	4	honest	src/work8/lead/matched_1020/002BF830.cpp	game-ui	vtable: 11 labelled in its table(s) agree				free		002BF834
-002BF834	128	honest	src/work8/opus_tp4/func_002BF834.cpp	game-ui	vtable: 19 labelled in its table(s) agree				layout		
-002BF8B4	32	honest	src/work7/gpt25/func_002BF8B4.cpp	game-ui	vtable: 25 labelled in its table(s) agree				free		
-002BF8D4	52	honest	src/work7/gpt25/best/func_002BF8D4_nw.cpp	game-ui	sandwich: 1 unlabelled between 002BF8B4 and 002BF908				layout		
-002BF908	44	unmatched		game-ui	vtable: 12 labelled in its table(s) agree						002BF934
-002BF934	28	honest	src/work8/lead/matched_1020/002BF934_replace_searcher.cpp	game-ui	vtable: 11 labelled in its table(s) agree				layout		
-002BF950	56	honest	src/work7/gpt17/func_002BF950_nw.cpp	game-ui	sandwich-wide: 17 unlabelled between 002BF934 and 002BFB18				layout		
+002BF318	64	honest	src/work7/ds3/func_002BF318_nw.cpp	game-ui	sandwich: 3 unlabelled between 002BF314 and 002BF3DC	src/game/common/ui_touch_button.cpp TouchButton::executePop	touch_button_states,touch_decide_button		layout		
+002BF358	88	honest	src/work8/lead/matched_1020/002BF358_replace_hsweep1_1127.cpp	game-ui	sandwich: 3 unlabelled between 002BF314 and 002BF3DC	src/game/common/map_parts.cpp DungeonMapNode::refuseTouches	menu_button_users		layout		002BF3B0
+002BF3B0	44	honest	src/work7/gpt25/best/func_002BF3B0.cpp	game-ui	sandwich: 3 unlabelled between 002BF314 and 002BF3DC	src/game/common/ui_touch_button.cpp TouchButton::disableAlways	touch_button_states,menu_button_users		layout		
+002BF3DC	16	honest	src/work7/gpt17/func_002BF3DC.cpp	game-ui	vtable: 12 labelled in its table(s) agree	src/game/common/ui_touch_button.cpp TouchDecideButton::hide	touch_decide_button		layout		002BF3EC
+002BF3EC	44	honest	src/work7/gpt25/best/func_002BF3EC.cpp	game-ui	vtable: 13 labelled in its table(s) agree	src/game/common/ui_touch_button.cpp TouchButton::hide	touch_button_states,touch_decide_button		layout		
+002BF418	164	no_source		game-ui	sandwich: 3 unlabelled between 002BF3EC and 002BF830	src/game/common/ui_touch_button.cpp TouchButton::executeIdle	touch_button_states,touch_decide_button				
+002BF4BC	100	honest	src/work8/sol2/variants/002BF4BC_1_nw.cpp	game-ui	sandwich: 3 unlabelled between 002BF3EC and 002BF830	src/game/common/ui_touch_button.cpp TouchButton::executePush	touch_button_states,touch_decide_button		layout		
+002BF520	784	unmatched		game-ui	sandwich: 3 unlabelled between 002BF3EC and 002BF830	src/game/common/ui_touch_button.cpp TouchButton::TouchButton	touch_button_states				
+002BF830	4	honest	src/work8/lead/matched_1020/002BF830.cpp	game-ui	vtable: 11 labelled in its table(s) agree	src/game/common/ui_touch_button.cpp ToggleButton::shown	toggle_button		free		002BF834
+002BF834	128	honest	src/work8/opus_tp4/func_002BF834.cpp	game-ui	vtable: 19 labelled in its table(s) agree	src/game/common/ui_touch_button.cpp ToggleButton::shown	toggle_button		layout		
+002BF8B4	32	honest	src/work7/gpt25/func_002BF8B4.cpp	game-ui	vtable: 25 labelled in its table(s) agree	src/game/common/ui_touch_button.cpp ToggleButton::startIn	toggle_button		free		
+002BF8D4	52	honest	src/work7/gpt25/best/func_002BF8D4_nw.cpp	game-ui	sandwich: 1 unlabelled between 002BF8B4 and 002BF908	src/game/common/ui_touch_button.cpp ToggleButton::setOn	toggle_button		layout		
+002BF908	44	unmatched		game-ui	vtable: 12 labelled in its table(s) agree	src/game/common/ui_touch_button.cpp ToggleButton::startOutForGood	toggle_button				002BF934
+002BF934	28	honest	src/work8/lead/matched_1020/002BF934_replace_searcher.cpp	game-ui	vtable: 11 labelled in its table(s) agree	src/game/common/ui_touch_button.cpp ToggleButton::startOut	toggle_button		layout		
+002BF950	56	honest	src/work7/gpt17/func_002BF950_nw.cpp	game-ui	sandwich-wide: 17 unlabelled between 002BF934 and 002BFB18	src/game/common/ui_touch_button.cpp ToggleButton::setOff	toggle_button		layout		
 002BF988	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich-wide: 17 unlabelled between 002BF934 and 002BFB18	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_1		free		
-002BF98C	136	honest	src/work8/sol1/002BF98C.cpp	game-ui	sandwich-wide: 17 unlabelled between 002BF934 and 002BFB18				layout		
+002BF98C	136	honest	src/work8/sol1/002BF98C.cpp	game-ui	sandwich-wide: 17 unlabelled between 002BF934 and 002BFB18	src/game/common/ui_touch_button.cpp ToggleButton::enterPop	toggle_button		layout		
 002BFA14	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich-wide: 17 unlabelled between 002BF934 and 002BFB18	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_1		free		
 002BFA18	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich-wide: 17 unlabelled between 002BF934 and 002BFB18	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_1		free		
-002BFA1C	68	unmatched		game-ui	sandwich-wide: 17 unlabelled between 002BF934 and 002BFB18						
-002BFA60	32	honest	src/work7/gpt25/func_002BFA60.cpp	game-ui	sandwich-wide: 17 unlabelled between 002BF934 and 002BFB18				layout		
+002BFA1C	68	unmatched		game-ui	sandwich-wide: 17 unlabelled between 002BF934 and 002BFB18	src/game/common/ui_touch_button.cpp ToggleButton::enterIdle	toggle_button				
+002BFA60	32	honest	src/work7/gpt25/func_002BFA60.cpp	game-ui	sandwich-wide: 17 unlabelled between 002BF934 and 002BFB18	src/game/common/ui_touch_button.cpp ToggleButton::enterPush	toggle_button		layout		
 002BFA80	8	honest	src/work4/agent5/b6/func_001E6948.cpp	game-ui	sandwich-wide: 17 unlabelled between 002BF934 and 002BFB18	src/work4/agent5/b6/func_001E6948.cpp (upstream source, built natively)	upstream_game_ui_1		free		
 002BFA88	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich-wide: 17 unlabelled between 002BF934 and 002BFB18	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_1		free		
 002BFA8C	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich-wide: 17 unlabelled between 002BF934 and 002BFB18	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_1		free		
 002BFA90	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich-wide: 17 unlabelled between 002BF934 and 002BFB18	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_1		free		
 002BFA94	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich-wide: 17 unlabelled between 002BF934 and 002BFB18	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_1		free		
-002BFA98	36	honest	src/work8/lead/matched_1020/002BFA98_replace_w2_1126.cpp	game-ui	sandwich-wide: 17 unlabelled between 002BF934 and 002BFB18				layout		
+002BFA98	36	honest	src/work8/lead/matched_1020/002BFA98_replace_w2_1126.cpp	game-ui	sandwich-wide: 17 unlabelled between 002BF934 and 002BFB18	src/game/common/ui_touch_button.cpp ToggleButton::enterInvalid	toggle_button		layout		
 002BFABC	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich-wide: 17 unlabelled between 002BF934 and 002BFB18	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_1		free		
 002BFAC0	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich-wide: 17 unlabelled between 002BF934 and 002BFB18	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_1		free		
 002BFAC4	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich-wide: 17 unlabelled between 002BF934 and 002BFB18	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_1		free		
-002BFAC8	80	honest	src/work7/ds3/func_002BFAC8_nw.cpp	game-ui	sandwich-wide: 17 unlabelled between 002BF934 and 002BFB18				layout		
-002BFB18	44	honest	src/work7/gpt17/func_002BFB18.cpp	game-ui	vtable: 31 labelled in its table(s) agree				layout		
-002BFB44	76	honest	src/work7/ds3/func_002BFB44_nw.cpp	unknown	no evidence				layout		
-002BFB90	96	honest	src/work7/ds3/func_002BFB90_nw.cpp	unknown	no evidence				layout		
-002BFBF0	784	unmatched		game-ui	callers: all 2 callers are game-ui						
+002BFAC8	80	honest	src/work7/ds3/func_002BFAC8_nw.cpp	game-ui	sandwich-wide: 17 unlabelled between 002BF934 and 002BFB18	src/game/common/ui_touch_button.cpp ToggleButton::executePop	toggle_button		layout		
+002BFB18	44	honest	src/work7/gpt17/func_002BFB18.cpp	game-ui	vtable: 31 labelled in its table(s) agree	src/game/common/ui_touch_button.cpp ToggleButton::hide	toggle_button		layout		
+002BFB44	76	honest	src/work7/ds3/func_002BFB44_nw.cpp	unknown	no evidence	src/game/common/ui_touch_button.cpp ToggleButton::executeIdle	toggle_button		layout		
+002BFB90	96	honest	src/work7/ds3/func_002BFB90_nw.cpp	unknown	no evidence	src/game/common/ui_touch_button.cpp ToggleButton::executePush	toggle_button		layout		
+002BFBF0	784	unmatched		game-ui	callers: all 2 callers are game-ui	src/game/common/ui_touch_button.cpp ToggleButton::ToggleButton	toggle_button				
 002BFF00	296	honest	src/work8/lead/matched_1020/002BFF00_replace_drafter_1211.cpp	unknown	no evidence	src/game/common/ui_input.cpp albw::UiInput::touch	startup_calc_input		layout		
 002C0028	28	honest	src/work8/opus_tiny/f2C0028.cpp	unknown	no evidence	src/work8/opus_tiny/f2C0028.cpp (upstream source, built natively)	upstream_unknown_7		free		
-002C0044	100	honest	src/work8/lead/matched_1020/002C0044.cpp	unknown	no evidence				layout		002C00A8
+002C0044	100	honest	src/work8/lead/matched_1020/002C0044.cpp	unknown	no evidence	src/game/common/map_parts.cpp StuckPinNode::enterStandL	menu_button_users		layout		002C00A8
 002C00A8	24	honest	src/work7/gpt17/func_002C00A8.cpp	unknown	no evidence	src/game/common/ui_input.cpp albw::UiInput::reset	startup_calc_input		free		
-002C00C0	20	honest	src/work7/gpt17/func_002C00C0.cpp	game-ui	callers: all 2 callers are game-ui				layout		002C00D4
+002C00C0	20	honest	src/work7/gpt17/func_002C00C0.cpp	game-ui	callers: all 2 callers are game-ui	src/game/common/ui_touch_button.cpp TouchButton::attachInput	touch_button_states,touch_decide_button		layout		002C00D4
 002C00D4	160	honest	src/work8/lead/matched_1020/002C00D4_replace_fwall_1127.cpp	game-ui	callers: all 22 callers are game-ui	src/game/common/layout_holder.cpp UiInput::setUp	startup_message_window		layout		
 002C0174	152	honest	src/work8/lead/matched_1020/002C0174_replace_drafter_1211.cpp	unknown	no evidence	src/game/common/ui_input.cpp albw::UiInput::press	startup_calc_input		layout		
 002C020C	136	honest	src/work8/lead/matched_1020/002C020C_replace_drafter_1211.cpp	unknown	no evidence	src/game/common/ui_input.cpp albw::UiInput::pressShortcut	startup_calc_input		layout		
 002C0294	48	honest	src/work7/gpt17/func_002C0294.cpp	game-ui	callers: all 25 callers are game-ui	src/game/common/object_0070b800.h UiInput::UiInput	startup_message_window		free		
 002C02C4	1652	unmatched		unknown	no evidence						
-002C0938	380	unmatched		game-ui	vtable: 9 labelled in its table(s) agree						
+002C0938	380	unmatched		game-ui	vtable: 9 labelled in its table(s) agree	src/game/common/fissure_marks.cpp FissureMarks::update	fissure_marks				
 002C0AB4	56	honest	src/work7/gpt17/func_002C0AB4.cpp	game-ui	sandwich: 4 unlabelled between 002C0938 and 002C0E38	src/work7/gpt17/func_002C0AB4.cpp (upstream source, built natively)	upstream_game_ui_1		free		
-002C0AEC	72	unmatched		game-ui	sandwich: 4 unlabelled between 002C0938 and 002C0E38						
-002C0B34	448	unmatched		game-ui	sandwich: 4 unlabelled between 002C0938 and 002C0E38						
-002C0CF4	324	unmatched		game-ui	sandwich: 4 unlabelled between 002C0938 and 002C0E38						
+002C0AEC	72	unmatched		game-ui	sandwich: 4 unlabelled between 002C0938 and 002C0E38	src/game/common/fissure_marks.cpp FissureMarks::clear	fissure_marks				
+002C0B34	448	unmatched		game-ui	sandwich: 4 unlabelled between 002C0938 and 002C0E38	src/game/common/fissure_marks.cpp FissureMarks::build	fissure_marks				
+002C0CF4	324	unmatched		game-ui	sandwich: 4 unlabelled between 002C0938 and 002C0E38	src/game/common/fissure_marks.cpp FissureMarks::add	fissure_marks				
 002C0E38	360	unmatched		game-ui	vtable: 11 labelled in its table(s) agree						
 002C0FA0	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	vtable: 10 labelled in its table(s) agree	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_1		free		
 002C0FA4	580	unmatched		unknown	no evidence						

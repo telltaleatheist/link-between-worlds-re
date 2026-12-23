@@ -1,6 +1,6 @@
 # The game's own play screen, touch screen and menus
 
-Written 2026-12-23 (ALBW-434) as a survey: nothing in it is ported unless it says so. It maps the original's code behind what a player sees in the main game: the hearts and
+Written 2026-12-23 (ALBW-434) as a survey: nothing in it is ported unless it says so ("The touch button" and "The fissures' marks" are). It maps the original's code behind what a player sees in the main game: the hearts and
 the rupees over the picture, the map, Items, Gear, pause, game over, and the small windows that come and go. How those pages look is in docs/touch-screen.md, docs/hud.md, docs/menu.md and docs/map.md;
 the scene around them is in docs/world-frame.md, the file select in docs/file-select.md, the message window in docs/first-scene.md.
 
@@ -50,6 +50,57 @@ Asking a slot for another kind closes the one that is there. Each has a table of
 Every window is a node (docs/first-scene.md): state 0 hidden, 1 coming in, 3 shown, 4 going out, and the next state asked for beside it. The open menus stand in a stack (`0x0070B850`), and only the top one gets buttons. A touch
 goes to the smallest order number under the finger. A button that can be touched has the states Idle, Push, Pop and Invalid (`0x0028BE38`, table `0x006DB9F0`). It may also have a **shortcut**: a pad button that does the same.
 The page's code only looks at two bytes of it: pushed (+0x5E) and done (+0x5F).
+
+### The touch button
+
+Ported (`src/game/common/ui_touch_button.h`). Three classes, each made from a node with an input object (docs/file-select.md):
+
+| class | table | what it is |
+|---|---|---|
+| the touch button, `0x002BF520` | `0x006DB9F0` | the machine alone. How it looks is left to six slots, +0x40 to +0x54. The dungeon map's arrows (`0x00484238`) are made straight from it |
+| the menus' button, `0x0028BE38` | `0x006DA3C4` | that, with a layout: a part of its page's. Items, Gear, the bell, the bell's OK, Cancel and Back, and the pages' Close are this |
+| the one turned on and off, `0x002BFBF0` | `0x006DBA50` | a machine of its own with the same four states. The map's glass (`0x004729B8`) and the Maiamai map's switch (`0x0047EA88`) are made from it |
+
+**The menus' button** has three animations: TouchOnOff (0), TouchDecide (1) and Disable (2).
+
+| state | what it does | next |
+|---|---|---|
+| Idle | TouchOnOff at its start. It can be touched, if +0x5C says so | touched, and for the first frame: Push. By its pad button: it stays (below). Neither while its animation goes on |
+| Push | TouchOnOff forward | let go of on it, or its pad button: Pop, as a decision. No longer touched: Pop, as nothing. Either waits for the animation |
+| Pop | a decision: `SE_S_DECIDE`, **pushed**, and TouchDecide. Nothing: `SE_S_CANCEL`, and TouchOnOff played back. It can't be touched | the animation over: Idle, and after a decision **done** |
+| Invalid | Disable. It can't be touched | none by itself |
+
+**The two bytes last one step.** Each step of the button clears pushed (+0x5E) and done (+0x5F) before anything else, so a page must look at them after the button's step and before the next one. A touch gives pushed first, and done
+when the animation ends. The other bytes: +0x5C it may be touched, +0x5D it was let go of on it.
+
+**To press it without a touch:**
+
+- **Its shortcut, as the original does.** +0x6C holds the console's buttons that press it. It is copied to the input object's +0x10 when the button comes in (slot +0x14, `0x0028BC54`), and taken away when it is hidden. The menus' step then sets
+  flag 4 in the input object (+0x16) whenever one of those is newly pressed. The button must be in Idle with its animation over, and its node shown.
+- **By hand:** set flag 4 (`UiInput::kActive`) of its input object **after** the menus' step (`0x00166720`), which clears it in each frame, and before the button's own step. That is all the shortcut does.
+- **What happens then:** in that one step pushed and done are both 1 and `SE_S_DECIDE` plays. The state stays Idle and nothing moves in the picture. To show the press as well, a page would have to play it.
+- **Asking for a state** (`changeState`) is not a press: Pop entered with +0x5D at 0 is the one that comes to nothing.
+- A button that can't be touched (+0x5C at 0) still answers its shortcut in Idle. In Invalid it answers nothing.
+
+**To let it be touched or not:** `0x002BEE80` and `0x002BEE00`. The second leaves one in Invalid as it is; `0x002BF3B0` doesn't. An arrow of the dungeon map that is hidden stays so until it is let again (`0x002BEDE8`).
+
+**The one turned on and off** has +0x5D for on, and its slots come in pairs, for off and for on. Its pushed (+0x5E) is not a page's: it says the finger was let go of on it, and it stays until Idle.
+Its done (+0x5F) comes for one step when that press starts to show, and `on` changes only when the animation is over. It makes no sound itself.
+**It doesn't answer flag 4**, so it has no shortcut that works. A page of ours sets it with `0x002BF8D4` (on) or `0x002BF950` (off): it changes at once, without done.
+To have the whole press, its input object needs flag 8 with +0x08 at 0 in one step, then flag 0x10.
+
+Tested on made-up slots over `Gm_CategoryBtn`, and on the player's `Gm_MainSystemBaseB` (Items, the bell) and `Gm_WarpChoices` (OK).
+
+### The fissures' marks
+
+Ported but for its making and its drawing (`src/game/common/fissure_marks.h`). The survey took this for a cursor. It is what draws the fissures on the field map: one object of 0x2A0C bytes (table `0x006DBAC0`), made by the base page at
+`0x0043CC1C` and kept at its +0x15C. **The cursor over cells is another class**, and it was ported with the file select (docs/file-select.md).
+
+- It holds up to 116 marks in two sizes, 8 by 8 and 8 by 16, drawn with `SlitS.tga` and `SlitL.tga` of `World/Layout/Field.ctpk`.
+- `0x002C0CF4` puts a mark down at a place, `0x002C0AEC` takes all away. `0x002C0B34` writes them in the set of meshes that is not being drawn and turns to it. A mesh has room for 29 of its size; more are left out.
+- Its step (`0x002C0938`) moves a phase on by 0.003 and makes the color from it: three sines, a third of a turn apart, so it goes round the rainbow in 667 steps.
+- `0x002C0AB4` sets how much of each size shows: 1 the small ones alone, 0 the large.
+- Left: the constructor `0x002C0FA4` and the set-up `0x002C02C4` (G8), and the drawing `0x002C0E38`, which no story here had. It belongs with them.
 
 ## The windows
 
@@ -231,7 +282,7 @@ In the order that gives a player something soonest. "Ran" is how much of it ran 
 | G2 | The energy gauge and the rolling rupee digits | 4,180 | 27 | 2,716 | the gauge and the digits stepped through drawn values, up and down | G1 |
 | G3 | The windows that live as long as the scene, their step, and when the HUD hides | 4,848 | 18 | 4,596 | `0x005191F4` with the windows answered, their order compared; `0x0058DDB0` for each thing it asks | G1 |
 | G4 | A place made ready or left: which windows it gets | 4,656 | 6 | 4,656 | the two and the end for each kind of place 0 to 0x26, the calls compared | G3 |
-| G5 | The touch button, the map's small button and the cursor | 5,388 | 40 | 4,900 | each button through its states, by touch and by button, on a made-up layout | nothing |
+| G5 | The touch button, the button turned on and off, and the fissures' marks (**ported**) | 5,388 | 40 | 4,900 | each button through its states, by touch and by button, on a made-up layout | nothing |
 | G6 | The touch screen's base page, made | 4,940 | 1 | 4,940 | `0x0043E278` on the player's file; the object compared | G5 |
 | G7 | The base page: Map, Items, Gear and Warp opened and closed | 4,632 | 43 | 4,056 | the machine through every step, the pages answered; then Select, Items, B in the start-up driver | G6 |
 | G8 | The base page: which map it makes, the first-time lessons, and what others ask of it | 7,592 | 46 | 4,724 | `0x0043C870` for each kind of place; the questions one by one | G7 |
@@ -339,10 +390,10 @@ Address and size, by story. A minus after the size: it didn't run.
 | G2 | 00199088 240-, 00199178 120, 001991F0 112, 00199260 60, 0019929C 288-, 001993BC 40-, 001993E4 40-, 0019940C 40, 00199438 80-, 00199488 36, 001994AC 84, 00199500 84-, 00199554 1832, 001B6AAC 80-, 00231774 76-, 0025B8FC 8-, 004A4908 120, 004A4980 140-, 004A4A0C 184, 004A4AC4 28, 004A4AE0 88-, 004A4B3C 52-, 004A4B70 52-, 004A4BA4 48, 004A519C 52, 00581260 180-, 00581314 16- |
 | G3 | 0014D78C 104, 001E3294 112, 001E3704 460, 001E38D0 4, 001E38D4 1460, 0043B484 52-, 0043B4B8 56-, 0043B4F0 220, 0044F2BC 144-, 0044F34C 252, 00486E00 40, 00486E28 192, 00518CCC 56, 005191F4 624, 0051AA64 108, 0051C3C8 356, 0051CC00 384, 0058DDB0 224 |
 | G4 | 00518D04 4, 00518D08 628, 00519594 1464, 0051A350 1552, 0051C900 768, 0051CD84 240 |
-| G5 | 0014D02C 200, 0028BE38 308, 002BEA20 132, 002BED28 188, 002BEDE8 24-, 002BEE00 56, 002BEE38 48, 002BEE68 12, 002BEE80 40-, 002BF2F0 36, 002BF318 64, 002BF358 88-, 002BF3B0 44-, 002BF3DC 16, 002BF3EC 44-, 002BF418 164, 002BF4BC 100, 002BF520 784, 002BF830 4, 002BF834 128, 002BF8B4 32-, 002BF8D4 52, 002BF908 44, 002BF934 28, 002BF950 56, 002BF98C 136, 002BFA1C 68, 002BFA60 32, 002BFA98 36-, 002BFAC8 80-, 002BFB18 44, 002BFB44 76, 002BFB90 96, 002BFBF0 784, 002C0044 100-, 002C00C0 20, 002C0938 380, 002C0AEC 72, 002C0B34 448, 002C0CF4 324 |
+| G5 | 0014D02C 200, 0028BE38 308, 002BEA20 132, 002BED28 188, 002BEDE8 24-, 002BEE00 56, 002BEE38 48, 002BEE68 12, 002BEE80 40-, 002BF2F0 36, 002BF318 64, 002BF358 88-, 002BF3B0 44-, 002BF3DC 16, 002BF3EC 44-, 002BF418 164, 002BF4BC 100, 002BF520 784, 002BF830 4, 002BF834 128, 002BF8B4 32-, 002BF8D4 52, 002BF908 44, 002BF934 28, 002BF950 56, 002BF98C 136, 002BFA1C 68, 002BFA60 32, 002BFA98 36-, 002BFAC8 80-, 002BFB18 44, 002BFB44 76, 002BFB90 96, 002BFBF0 784, 002C0044 100-, 002C00C0 20, 002C0938 380, 002C0AEC 72, 002C0B34 448, 002C0CF4 324. Found on the way and ported with them: 0028BC54 32, 0028BC74 60, 0028BCB0 56, 0028BCE8 148, 0028BD7C 60, 0028BDB8 68, 0028BDFC 60, 001B6BE4 32, 001B6D20 32, 00231488 52, 00112EA0 152 |
 | G6 | 0043E278 4940 |
 | G7 | 002BECAC 48, 002BECDC 36, 002BED00 40, 002BEEA8 1044, 002BF2BC 40, 0043C408 16, 0043C4FC 36, 0043C520 312, 0043C684 16, 0043CE2C 304, 0043CF5C 76-, 0043CFA8 84, 0043CFFC 220, 0043D0D8 44, 0043D104 56, 0043D13C 80-, 0043D18C 72, 0043D1D4 172, 0043D2B8 40, 0043D2E0 48, 0043D388 172, 0043D434 64, 0043D474 20, 0043D488 108, 0043D560 108, 0043D5CC 84-, 0043D620 20-, 0043D634 44-, 0043D660 68, 0043D6A4 48, 0043D6D4 104, 0043D73C 80, 0043D78C 96, 0043D9B4 56, 0043DA18 88-, 0043DBD8 80, 0043DD2C 60, 0043DD68 112-, 0043DDD8 72-, 0043DE20 16, 0043E11C 316, 0043E258 16, 0043E268 16 |
-| G8 | 002C02C4 1652, 002C0FA4 580, 0043BFD4 284-, 0043C0F0 68-, 0043C134 296, 0043C25C 72-, 0043C2A4 36, 0043C2C8 300, 0043C3F4 20-, 0043C418 72-, 0043C460 44-, 0043C48C 112-, 0043C658 44-, 0043C694 36-, 0043C6B8 44-, 0043C6E4 308, 0043C818 88, 0043C870 1464, 0043CE28 4-, 0043D280 56-, 0043D310 44-, 0043D33C 52-, 0043D370 24-, 0043D4F4 108-, 0043D7EC 68-, 0043D830 68-, 0043D898 108-, 0043D904 64-, 0043D944 112-, 0043D9EC 44-, 0043DA74 92-, 0043DAE0 16-, 0043DAF0 108-, 0043DB5C 32-, 0043DB7C 52-, 0043DBB0 20-, 0043DC28 100-, 0043DC90 68-, 0043DCD4 84-, 0043DE30 84-, 0043DE84 68-, 0043DEC8 60-, 0043DF04 60-, 0043DF40 68-, 0043DF84 296-, 0043E0AC 112- |
+| G8 | 002C02C4 1652, 002C0FA4 580, 0043BFD4 284-, 0043C0F0 68-, 0043C134 296, 0043C25C 72-, 0043C2A4 36, 0043C2C8 300, 0043C3F4 20-, 0043C418 72-, 0043C460 44-, 0043C48C 112-, 0043C658 44-, 0043C694 36-, 0043C6B8 44-, 0043C6E4 308, 0043C818 88, 0043C870 1464, 0043CE28 4-, 0043D280 56-, 0043D310 44-, 0043D33C 52-, 0043D370 24-, 0043D4F4 108-, 0043D7EC 68-, 0043D830 68-, 0043D898 108-, 0043D904 64-, 0043D944 112-, 0043D9EC 44-, 0043DA74 92-, 0043DAE0 16-, 0043DAF0 108-, 0043DB5C 32-, 0043DB7C 52-, 0043DBB0 20-, 0043DC28 100-, 0043DC90 68-, 0043DCD4 84-, 0043DE30 84-, 0043DE84 68-, 0043DEC8 60-, 0043DF04 60-, 0043DF40 68-, 0043DF84 296-, 0043E0AC 112-. Found since: 002C0E38 360, the drawing of the fissures' marks |
 | G9 | 00421D88 120, 00421E00 752-, 004220F0 28, 0042210C 56, 00422144 52, 00422178 44-, 004221A4 36, 004221C8 36, 004221F0 40, 00422218 40, 00422244 48, 00422274 36-, 00422298 1572, 004228BC 120, 00422934 28, 00422954 36, 00422978 36, 0042299C 28, 004229B8 140, 00422A48 108, 00422AB4 212, 00422B8C 312, 00422CC4 1172 |
 | G10 | 004233C0 192-, 00423480 120, 004234F8 40-, 00423520 356-, 00423684 40-, 004236AC 60, 004236E8 36-, 0042370C 40-, 0042373C 48, 0042376C 36, 00423790 172, 0042383C 44, 00423868 88, 004238C0 116-, 00423934 36-, 00423958 152-, 004239F0 184-, 00423AA8 60-, 00423AE4 248-, 00423BDC 36-, 00423C00 116, 00423C78 36-, 00423CA0 92, 00423CFC 176, 00423DAC 40-, 00423DD4 40, 00423E00 48-, 00423E30 312-, 00423F68 3420 |
 | G11 | 00475B08 32-, 00475B28 252, 0047C084 5052 |

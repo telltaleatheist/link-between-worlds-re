@@ -48,6 +48,14 @@ void UiButtonNode::addOther(UiNode* node) {
         m10->addChild(node);   // 0x004B948C
 }
 
+void UiButtonNode::removeOther(UiNode* node) {
+    const int32_t at = others.indexOf(node);
+    if (at >= 0)
+        others.erase(at, 1);   // 0x0048C320
+    if (othersIn && m10)
+        m10->removeChild(node);   // 0x004B9528
+}
+
 // 0x0014CFA0
 void UiButtonNode::startIn() {
     UiNode1B6E04::startIn();

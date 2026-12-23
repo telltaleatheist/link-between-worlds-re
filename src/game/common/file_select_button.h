@@ -27,6 +27,8 @@ struct UiButtonNode : UiNode1B6E04 {
     UiButtonNode() { others.setBuffer(kOthers, otherPtrs); }   // 0x0014D0F4
     // 0x0014CFF0: `node` kept while there is room, and at once put under the node this one is under once it is in.
     void addOther(UiNode* node);
+    // 0x0014D02C: `node` let go of, where it is first found among them; while they are in, taken from under that node, found or not.
+    void removeOther(UiNode* node);
     void startIn() override;   // 0x0014CFA0: the others put under that node
     void hide() override;      // 0x001B6D8C: and taken out again
 

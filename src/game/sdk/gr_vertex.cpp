@@ -68,6 +68,21 @@ void Vertex::enableArray(const AttributeSymbol& symbol, uint32_t address, uint32
     m000 = 0;
 }
 
+// 0x00112EA0. The defaults are at 0x006A6D38.
+void Vertex::setConstant(const AttributeSymbol& symbol, uint8_t count, const float* values) {
+    const uint8_t reg = symbol.reg;
+    disable(reg);
+    enabledFlag(*this, reg) = 1;
+    // FIX (A): a register past the twelve stops ours; the original writes its constant past the object.
+    if (reg >= 12)
+        albw::originalFaults(0x00112ED4, "a register past the twelve: its constant past the object");
+    ConstAttribute& c = consts[reg];
+    c.set = count;
+    for (uint32_t i = 0; i < 4; ++i)
+        c.values[i] = count > i ? values[i] : i == 3 ? 1.0f : 0.0f;
+    m000 = 0;
+}
+
 // 0x001138EC
 void Vertex::disable(uint8_t reg) {
     uint8_t& flag = enabledFlag(*this, reg);

@@ -41,6 +41,10 @@ struct Vertex {
     // (0 to 15; its size in bytes from the table at 0x00112D90, 0 for any other): the attribute disabled first
     // (0x001138EC), then the first array with no address taken. With none free, the original writes through null.
     void enableArray(const AttributeSymbol& symbol, uint32_t address, uint32_t type);
+    // 0x00112EA0: the attribute given one value for every vertex, `values`' first `count` (0 to 4 and more), the rest of the four 0,
+    // 0, 0 and 1: disabled first.
+    void setConstant(const AttributeSymbol& symbol, uint8_t count, const float* values);
+
     // 0x001138EC: the attribute in register `reg` disabled, when it is enabled: its constant cleared when it has one,
     // else its element taken out of the first array that reads it, and that array's address and sizes cleared when none
     // of its twelve elements is left (its types stay). The flags are read and written as bytes of the object for any

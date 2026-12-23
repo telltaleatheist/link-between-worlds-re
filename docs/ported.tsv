@@ -6560,6 +6560,57 @@ address	status	ported_where	reaching_tests	story	note
 00518B3C	full	src/game/common/place_request.cpp albw::giveWay	place_request	ALBW-428	decompiled by hand from the machine code; against the original in Unicorn after main
 00584A38	full	src/game/common/place_request.cpp albw::Object0070B728::isFree	place_request_walk	ALBW-428	decompiled by hand from the machine code; against the original in Unicorn after main
 00588FD4	full	src/game/common/place_request.cpp albw::PlayCamera::tellLook	place_request_walk,place_request_maps	ALBW-428	decompiled by hand from the machine code; against the original in Unicorn after main
+0014D02C	full	src/game/common/file_select_button.cpp UiButtonNode::removeOther	menu_button_users	ALBW-440	by hand from the machine code; against the original in Unicorn after main
+0028BE38	full	src/game/common/ui_touch_button.cpp TouchDecideButton::TouchDecideButton	touch_decide_button	ALBW-440	by hand from the machine code; against the original in Unicorn after main
+0028BC54	full	src/game/common/ui_touch_button.cpp TouchDecideButton::startIn	touch_decide_button	ALBW-440	by hand from the machine code; against the original in Unicorn after main
+0028BC74	full	src/game/common/ui_touch_button.cpp TouchDecideButton::animPlaying	touch_decide_button	ALBW-440	by hand from the machine code; against the original in Unicorn after main
+0028BCB0	full	src/game/common/ui_touch_button.cpp TouchDecideButton::showPush	touch_decide_button	ALBW-440	by hand from the machine code; against the original in Unicorn after main
+0028BCE8	full	src/game/common/ui_touch_button.cpp TouchDecideButton::showCancel	touch_decide_button	ALBW-440	by hand from the machine code; against the original in Unicorn after main
+0028BD7C	full	src/game/common/ui_touch_button.cpp TouchDecideButton::showDecide	touch_decide_button	ALBW-440	by hand from the machine code; against the original in Unicorn after main
+0028BDB8	full	src/game/common/ui_touch_button.cpp TouchDecideButton::showIdle	touch_decide_button	ALBW-440	by hand from the machine code; against the original in Unicorn after main
+0028BDFC	full	src/game/common/ui_touch_button.cpp TouchDecideButton::showInvalid	touch_decide_button	ALBW-440	by hand from the machine code; against the original in Unicorn after main
+002BEA20	full	src/game/common/ui_touch_button.cpp TouchButton::shown	touch_button_states,touch_decide_button	ALBW-440	by hand from the machine code; against the original in Unicorn after main
+001B6BE4	full	src/game/common/ui_touch_button.cpp TouchButton::startIn	touch_button_states,touch_decide_button	ALBW-440	by hand from the machine code; against the original in Unicorn after main; runs on into 0x001B6C04
+001B6D20	full	src/game/common/ui_touch_button.cpp TouchButton::startOut	touch_button_states,touch_decide_button	ALBW-440	by hand from the machine code; against the original in Unicorn after main; runs on into 0x001B6D40
+002BED28	full	src/game/common/ui_touch_button.cpp TouchButton::enterPop	touch_button_states,touch_decide_button	ALBW-440	by hand from the machine code; against the original in Unicorn after main
+002BEDE8	full	src/game/common/map_parts.cpp MapArrowButton::hide	touch_button_states	ALBW-440	by hand from the machine code; against the original in Unicorn after main; runs on into 0x002BEE00
+002BEE00	full	src/game/common/ui_touch_button.cpp TouchButton::disable	touch_button_states	ALBW-440	by hand from the machine code; against the original in Unicorn after main
+002BEE38	full	src/game/common/ui_touch_button.cpp TouchButton::enterIdle	touch_button_states,touch_decide_button	ALBW-440	by hand from the machine code; against the original in Unicorn after main
+002BEE68	full	src/game/common/ui_touch_button.cpp TouchButton::enterPush	touch_button_states,touch_decide_button	ALBW-440	by hand from the machine code; against the original in Unicorn after main
+002BEE80	full	src/game/common/ui_touch_button.cpp TouchButton::enable	touch_button_states	ALBW-440	by hand from the machine code; against the original in Unicorn after main
+002BF2F0	full	src/game/common/ui_touch_button.cpp TouchButton::enterInvalid	touch_button_states,touch_decide_button	ALBW-440	by hand from the machine code; against the original in Unicorn after main
+002BF318	full	src/game/common/ui_touch_button.cpp TouchButton::executePop	touch_button_states,touch_decide_button	ALBW-440	by hand from the machine code; against the original in Unicorn after main
+002BF358	full	src/game/common/map_parts.cpp DungeonMapNode::refuseTouches	menu_button_users	ALBW-440	by hand from the machine code; against the original in Unicorn after main; runs on into 0x002BF3B0
+002BF3B0	full	src/game/common/ui_touch_button.cpp TouchButton::disableAlways	touch_button_states,menu_button_users	ALBW-440	by hand from the machine code; against the original in Unicorn after main
+002BF3DC	full	src/game/common/ui_touch_button.cpp TouchDecideButton::hide	touch_decide_button	ALBW-440	by hand from the machine code; against the original in Unicorn after main; runs on into 0x002BF3EC
+002BF3EC	full	src/game/common/ui_touch_button.cpp TouchButton::hide	touch_button_states,touch_decide_button	ALBW-440	by hand from the machine code; against the original in Unicorn after main
+002BF418	full	src/game/common/ui_touch_button.cpp TouchButton::executeIdle	touch_button_states,touch_decide_button	ALBW-440	by hand from the machine code; against the original in Unicorn after main
+002BF4BC	full	src/game/common/ui_touch_button.cpp TouchButton::executePush	touch_button_states,touch_decide_button	ALBW-440	by hand from the machine code; against the original in Unicorn after main
+002BF520	full	src/game/common/ui_touch_button.cpp TouchButton::TouchButton	touch_button_states	ALBW-440	by hand from the machine code; against the original in Unicorn after main
+002BF830	full	src/game/common/ui_touch_button.cpp ToggleButton::shown	toggle_button	ALBW-440	by hand from the machine code; against the original in Unicorn after main; runs on into 0x002BF834
+002BF834	full	src/game/common/ui_touch_button.cpp ToggleButton::shown	toggle_button	ALBW-440	by hand from the machine code; against the original in Unicorn after main
+002BF8B4	full	src/game/common/ui_touch_button.cpp ToggleButton::startIn	toggle_button	ALBW-440	by hand from the machine code; against the original in Unicorn after main
+002BF8D4	full	src/game/common/ui_touch_button.cpp ToggleButton::setOn	toggle_button	ALBW-440	by hand from the machine code; against the original in Unicorn after main
+002BF908	full	src/game/common/ui_touch_button.cpp ToggleButton::startOutForGood	toggle_button	ALBW-440	by hand from the machine code; against the original in Unicorn after main; runs on into 0x002BF934
+002BF934	full	src/game/common/ui_touch_button.cpp ToggleButton::startOut	toggle_button	ALBW-440	by hand from the machine code; against the original in Unicorn after main
+002BF950	full	src/game/common/ui_touch_button.cpp ToggleButton::setOff	toggle_button	ALBW-440	by hand from the machine code; against the original in Unicorn after main
+002BF98C	full	src/game/common/ui_touch_button.cpp ToggleButton::enterPop	toggle_button	ALBW-440	by hand from the machine code; against the original in Unicorn after main
+002BFA1C	full	src/game/common/ui_touch_button.cpp ToggleButton::enterIdle	toggle_button	ALBW-440	by hand from the machine code; against the original in Unicorn after main
+002BFA60	full	src/game/common/ui_touch_button.cpp ToggleButton::enterPush	toggle_button	ALBW-440	by hand from the machine code; against the original in Unicorn after main
+002BFA98	full	src/game/common/ui_touch_button.cpp ToggleButton::enterInvalid	toggle_button	ALBW-440	by hand from the machine code; against the original in Unicorn after main
+002BFAC8	full	src/game/common/ui_touch_button.cpp ToggleButton::executePop	toggle_button	ALBW-440	by hand from the machine code; against the original in Unicorn after main
+002BFB18	full	src/game/common/ui_touch_button.cpp ToggleButton::hide	toggle_button	ALBW-440	by hand from the machine code; against the original in Unicorn after main
+002BFB44	full	src/game/common/ui_touch_button.cpp ToggleButton::executeIdle	toggle_button	ALBW-440	by hand from the machine code; against the original in Unicorn after main
+002BFB90	full	src/game/common/ui_touch_button.cpp ToggleButton::executePush	toggle_button	ALBW-440	by hand from the machine code; against the original in Unicorn after main
+002BFBF0	full	src/game/common/ui_touch_button.cpp ToggleButton::ToggleButton	toggle_button	ALBW-440	by hand from the machine code; against the original in Unicorn after main
+002C0044	full	src/game/common/map_parts.cpp StuckPinNode::enterStandL	menu_button_users	ALBW-440	by hand from the machine code; against the original in Unicorn after main; runs on into 0x002C00A8
+002C00C0	full	src/game/common/ui_touch_button.cpp TouchButton::attachInput	touch_button_states,touch_decide_button	ALBW-440	by hand from the machine code; against the original in Unicorn after main; runs on into 0x002C00D4
+002C0938	full	src/game/common/fissure_marks.cpp FissureMarks::update	fissure_marks	ALBW-440	by hand from the machine code; against the original in Unicorn after main
+002C0AEC	full	src/game/common/fissure_marks.cpp FissureMarks::clear	fissure_marks	ALBW-440	by hand from the machine code; against the original in Unicorn after main
+002C0B34	full	src/game/common/fissure_marks.cpp FissureMarks::build	fissure_marks	ALBW-440	by hand from the machine code; against the original in Unicorn after main
+002C0CF4	full	src/game/common/fissure_marks.cpp FissureMarks::add	fissure_marks	ALBW-440	by hand from the machine code; against the original in Unicorn after main
+00231488	full	src/game/common/layout_holder.cpp LayoutPlay::setSpeed	touch_decide_button	ALBW-440	by hand from the machine code; against the original in Unicorn after main
+00112EA0	full	src/game/sdk/gr_vertex.cpp nn::gr::Vertex::setConstant	fissure_marks	ALBW-440	by hand from the machine code; against the original in Unicorn after main; an attribute of number 12 or more stops (FIX (A))
 00230740	full	src/game/common/camera_event.cpp albw::ActorsEvent::ActorsEvent	link_events_build	ALBW-431	decompiled by hand from the machine code; against the original in Unicorn after main
 005027C0	full	src/game/common/camera_event.h albw::ActorsEvent (its destructor)	link_events_run	ALBW-431	decompiled by hand from the machine code; against the original in Unicorn after main; runs on into 0x005027C4
 00230674	full	src/game/common/camera_event.cpp albw::ActorsEvent::end	link_events_run	ALBW-431	decompiled by hand from the machine code; against the original in Unicorn after main
