@@ -85,7 +85,7 @@ void fadeByActor(const Actor& actor, ModelInstance& instance) {
     if (const Object0070FB60* const link = Object0070FB60::sInstance) {
         if (!link->m2C)
             originalFaults(0x004ECF30, "Link's object with nothing at +0x2C: read through null");
-        if (link->m2C->m00 == actor.m2CC)
+        if (*link->m2C == actor.m2CC)
             return;
     }
     const Object0070C8E0* const map = Object0070C8E0::sInstance;

@@ -11,6 +11,7 @@
 #include "first_ops.h"
 #include "game/common/object_00709df8.h"
 #include "game/common/play_screen.h"
+#include "game/player/player.h"
 #include "layout_anim_ops.h"
 #include "window_ops.h"
 
@@ -23,7 +24,7 @@ using albw::PlayScreen;
 inline PlayScreen* gScreen = nullptr;
 inline albw::LayoutHolder* gMaking = nullptr;   // the screen's layout, from its first call for a gauge on
 inline std::string gLog;
-inline albw::Object0070FB60::Part10 gPlayer;
+inline albw::player::Player gPlayer;
 inline albw::Object0070FB60 gLink;
 inline albw::Object007142C8 gUi;
 struct Guide : albw::UiNode {};
@@ -330,7 +331,7 @@ inline bool op(const std::string& op_, const std::vector<std::string>& w, sead::
             return true;
         gLink.m10 = &gPlayer;
         gPlayer.m598 = uint8_t(x(1));
-        gPlayer.maxLife = uint8_t(x(2));
+        gPlayer.m599 = uint8_t(x(2));
         gPlayer.part40C.m25 = uint8_t(x(3));
         gPlayer.part40C.m24 = uint8_t(x(4));
         gPlayer.part40C.m28[0x26] = int32_t(x(5));

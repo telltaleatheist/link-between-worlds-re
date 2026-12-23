@@ -23,6 +23,7 @@
 #include "game/engine/vec_math.h"
 #include "game/sead/task_mgr.h"
 #include "game/sound/sound_system.h"
+#include "game/player/state_machine.h"
 
 namespace albw {
 
@@ -46,12 +47,7 @@ T& there(T* object, uint32_t at) {
 constexpr int32_t kFadeAuto = 0, kFadeSamePlace = 5;
 
 // Link's machine, and 0x0053FD30 on it with no flag (0x0053FD24, 0x0029253C): whether he may be sent on.
-bool mayGo(Object0070FB60::Part14* machine) {
-    Object0070FB60::Part14& m = there(machine, 0x0053FD3C);
-    if (!m.check53FD30)
-        notPorted(0x001DEA54);   // the Player's constructor, which makes the machine
-    return m.check53FD30(m, 0);
-}
+bool mayGo(player::StateMachine* machine) { return there(machine, 0x0053FD3C).check53FD30(0); }
 
 // 0x00518B3C, and 0x0014B00C but for the factory: `task` gives way to a new task of `factory` under the same parent, stored in
 // `result`, by the fade `fade`: the first 14 numbers are the faders' own, by the bytes at 0x00694802. The fader takes the request
@@ -196,10 +192,9 @@ void Object00709DF8::eventChanged(Object0070B728Part44*) {
         dir[1] = 0.0f;
         vec3_normalize(dir);
         Object0070FB60* const link = Object0070FB60::sInstance;
-        const auto& place = there(there(link, 0x004EF354).m1C, 0x00115C74);
-        const float at[3] = {place.m00, place.m04, place.m08};
+        const float& place = there(there(link, 0x004EF354).m1C, 0x00115C74);
         float way[3];
-        vec3_sub(way, entrance.position, at);
+        vec3_sub(way, entrance.position, &place);
         float along = dot(dir, way);
         if (albw_fcmp_le(along, 0.0f))
             along = -along;
@@ -217,20 +212,20 @@ void Object00709DF8::eventChanged(Object0070B728Part44*) {
 
 // 0x00292528
 void Object0070FB60::holdForPlace(Object0070FB60* link) {
-    Part14* const machine = there(link, 0x00292528).m14;
+    player::StateMachine* const machine = there(link, 0x00292528).m14;
     if (mayGo(machine))
-        there(Object0070B728::sInstance, 0x004CDDF4).ask(machine->m70);
+        there(Object0070B728::sInstance, 0x004CDDF4).ask(machine->wayIn());
 }
 
 // 0x002923B0
 bool Object0070FB60::walkIn(Object0070FB60* link, const StageEntrance& entrance, const float dir[3], float along) {
     constexpr int16_t kStageIn = 0x5F;
-    Part14& machine = there(there(link, 0x002923B0).m14, 0x002923B8);
-    if (machine.m42 != kStageIn)
+    player::StateMachine& machine = there(there(link, 0x002923B0).m14, 0x002923B8);
+    if (machine.current != kStageIn)
         return false;
     machine.m88 = entrance.angle;
     machine.m8C = along;
-    return there(static_cast<WayInEvent*>(machine.m70), 0x002FD7A4).askWalk(entrance, dir, false);
+    return there(static_cast<WayInEvent*>(machine.wayIn()), 0x002FD7A4).askWalk(entrance, dir, false);
 }
 
 // --- the events ---

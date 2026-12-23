@@ -65,6 +65,7 @@ public:
     bool isSeen();
     // 0x002C3870, slot +0x10: where it stands given to the shader, then its model's first mesh.
     virtual void draw(gpu::CommandCursor& cursor, const UniformRecord& uniforms, const BchModel& model);
+    void setKind(int32_t kind_);   // 0x002C352C: out of its list and into the other kind's, unless it is of it already
 
     sead::TListNode<Shadow> node{this};    // +0x10
     uint8_t shape;                         // +0x18: which of the shapes
@@ -84,6 +85,16 @@ public:
 
 private:
     void place();
+};
+
+// A shadow of the last three shapes (0xAC bytes, vtable 0x006E6310; 0x00388008).
+class ShadowAC final : public Shadow {
+public:
+    static constexpr uint32_t k3dsSize = 0xAC;
+    ShadowAC(uint32_t address3ds, uint8_t shape) : Shadow(address3ds, shape) {}
+    void draw(gpu::CommandCursor& cursor, const UniformRecord& uniforms, const BchModel& model) override;   // 0x00387E58, not ported
+
+    uint32_t mA8 = 0;   // +0xA8
 };
 
 // 0x0051E740 on a view of the render singleton's: whether a box is at least partly in it.

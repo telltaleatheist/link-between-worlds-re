@@ -1,5 +1,6 @@
 // Our side of lead_read.py's operations, run from startup_cli.cpp.
 #include "lead_ops.h"
+#include "made_player.h"
 
 #include <cstdio>
 #include <cstring>
@@ -19,6 +20,7 @@
 #include "game/common/way_math.h"
 #include "game/common/world_objects.h"
 #include "game/graphics/render_singleton.h"
+#include "renew.h"
 
 namespace objtest {
 
@@ -54,10 +56,9 @@ FollowView::Lead gLead;
 FollowView::Zoom gZoom;
 albw::CameraSubject gSubject;
 Link gLink;
-Link::Part14 gPart14;
-Link::Part14::Part48 gPart48;
-Link::Part1C gPlace;
-Link::Part28 gUp;
+MadeMachine gPart14;
+float gPlace[3];
+albw::player::WallWay gUp;
 uint32_t gLook;
 float gFrom[3], gAt[3];
 uint32_t gAlone;
@@ -113,10 +114,14 @@ const std::map<std::string, Setter>& fields() {
             {"ratio", into(l.m0C)}, {"m10", into(l.m10)}, {"m11", into(l.m11)}, {"m12", into(l.m12)}, {"m13", into(l.m13)},
             {"m14", into(l.m14)}, {"m15", into(l.m15)}, {"m16", into(l.m16)}, {"m17", into(l.m17)}, {"room", into(l.room)},
             {"m1a", into(l.m1A)}, {"kind", into(gSubject.m00)}, {"speed", into(gSubject.m08)}, {"way", into(gSubject.way)},
-            {"still", into(gSubject.m1C)}, {"up", into(gUp.m04)}, {"aim", into(gPart48.m58)}, {"look", into(gLook)},
+            {"still", into(gSubject.m1C)}, {"up", into(gUp.m04)}, {"look", into(gLook)},
+            {"aim", [](uint32_t v) {   // with no action nobody reads it
+                 if (gPart14->slot->index() != 0)
+                     gPart14->action().m58 = v;
+             }},
             {"alone", into(gAlone)}, {"z04", into(gZoom.m04)}, {"z08", into(gZoom.distance)}, {"z0c", into(gZoom.m0C)},
-            {"z10", into(gZoom.fov)}, {"z14", into(gZoom.m14)}, {"z18", into(gZoom.m18)}, {"lx", into(gPlace.m00)},
-            {"ly", into(gPlace.m04)}, {"lz", into(gPlace.m08)}};
+            {"z10", into(gZoom.fov)}, {"z14", into(gZoom.m14)}, {"z18", into(gZoom.m18)}, {"lx", into(gPlace[0])},
+            {"ly", into(gPlace[1])}, {"lz", into(gPlace[2])}};
         const auto three = [&](const std::string& name, float* at) {
             for (int i = 0; i < 3; ++i)
                 f.insert({name + std::to_string(i), into(at[i])});
@@ -143,18 +148,15 @@ void fresh() {
     gSubject = albw::CameraSubject();
     gSubject.place = gAt;
     gSubject.m20 = &gUp;
-    gUp = Link::Part28();
-    gLink = Link();
-    gPart14 = Link::Part14();
-    gPart48 = Link::Part14::Part48();
-    gPlace = Link::Part1C();
+    gUp = albw::player::WallWay();
+    renew(gLink);
     gLook = 0;
     gAlone = 0;
     for (int i = 0; i < 3; ++i)
         gFrom[i] = gAt[i] = 0.0f;
-    gLink.m14 = &gPart14;
-    gPart14.m48 = &gPart48;
-    gLink.m1C = &gPlace;
+    gLink.m14 = &gPart14.renew();
+    std::fill(gPlace, gPlace + 3, 0.0f);
+    gLink.m1C = gPlace;
     gLink.m24 = &gLook;
     Link::sInstance = &gLink;
     PlayCamera::sInstance = gCamera.clear();
@@ -224,7 +226,7 @@ bool leadOp(const std::string& text, std::string& answer, std::string&, std::vec
         put();
     } else if (op == "ldno") {
         const std::map<std::string, std::function<void()>> parts = {
-            {"link", [] { Link::sInstance = nullptr; }}, {"part14", [] { gLink.m14 = nullptr; }}, {"part48", [] { gPart14.m48 = nullptr; }},
+            {"link", [] { Link::sInstance = nullptr; }}, {"part14", [] { gLink.m14 = nullptr; }}, {"part48", [] { gPart14->slot->emplace<std::monostate>(); }},
             {"place", [] { gLink.m1C = nullptr; }}, {"look", [] { gLink.m24 = nullptr; }}, {"camera", [] { PlayCamera::sInstance = nullptr; }},
             {"actors", [] { Object00706E20::sInstance = nullptr; }}, {"table", [] { world().begin = world().end = nullptr; }}};
         parts.at(w.at(0))();

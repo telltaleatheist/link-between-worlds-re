@@ -32,8 +32,7 @@ T& there(T* object, uint32_t at) {
 StageObject* currentStage() { return Object0070C8E0::sInstance ? Object0070C8E0::sInstance->stage : nullptr; }
 
 const float* linksPlace(uint32_t at) {
-    const auto* const place = there(Object0070FB60::sInstance, at).m1C;
-    return place ? &place->m00 : nullptr;
+    return there(Object0070FB60::sInstance, at).m1C;
 }
 
 }  // namespace

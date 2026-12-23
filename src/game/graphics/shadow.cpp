@@ -62,6 +62,18 @@ Shadow::~Shadow() {
     listOf(theShapes(0x002C3B44), kind).erase(&node);
 }
 
+// 0x002C352C
+void Shadow::setKind(int32_t kind_) {
+    if (kind == kind_)
+        return;
+    ShadowShapes& shapes = theShapes(0x002C3558);
+    listOf(shapes, kind).erase(&node);
+    kind = int8_t(kind_);
+    listOf(shapes, kind).pushBack(&node);
+}
+
+void ShadowAC::draw(gpu::CommandCursor&, const UniformRecord&, const BchModel&) { notPorted(0x00387E58); }
+
 // Inline in both of the next two.
 void Shadow::place() {
     if (!moved)

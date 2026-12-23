@@ -1,6 +1,7 @@
 // Our side of life_run.py's operations, run from startup_cli.cpp.
 #include "life_ops.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdio>
 #include <cstdlib>
@@ -24,6 +25,8 @@
 #include "game/common/stage_object.h"
 #include "game/common/world_objects.h"
 #include "game/sead/exp_heap.h"
+#include "link_made_ops.h"
+#include "made_player.h"
 #include "sound_image.h"
 #include "stage_ops.h"
 
@@ -140,12 +143,12 @@ std::vector<std::pair<const albw::PlaceFlagGroup*, uint32_t>> gGroups;   // each
 std::unique_ptr<CollisionMgr> gMgr;
 std::vector<void (*)(BlockImage&)> gMore;
 std::array<std::unique_ptr<Target>, 12> gTargets;
-sead::DelegateEvent<uint32_t> gTold;
+albw::Object0070B728::Event gTold;
 alignas(albw::PlayCamera) unsigned char gCamera[sizeof(albw::PlayCamera)];   // only its view, and that one's matrix, are read
 alignas(albw::CameraView) unsigned char gView[sizeof(albw::CameraView)];
 albw::Object0070FB60 gLink;
-albw::Object0070FB60::Part1C gLinkPlace;
-albw::Object0070FB60::Part14 gLinkState;   // its +0x14 ('lvgo')
+float gLinkPlace[3];
+MadeMachine gLinkState;   // its +0x14 ('lvgo')
 bool gGo;
 float gStands[12][3];
 albw::PlaceFlagList* gLists[16];
@@ -204,10 +207,11 @@ void actor(BlockImage& img, const albw::Actor* a) {
     const auto* const s = dynamic_cast<const Actor006F64F4*>(a);
     const auto* const clip = dynamic_cast<const albw::ActorClip*>(a);
     const auto* const strip = dynamic_cast<const albw::AreaLoad*>(a);
-    clear(w, strip ? 0x430 : clip ? 0x424 : s ? 0x40C : 0x320);
+    const auto* const link = dynamic_cast<const albw::player::Player*>(a);
+    clear(w, link ? link->k3dsSize : strip ? 0x430 : clip ? 0x424 : s ? 0x40C : 0x320);
     placementImage(w.sub(4), a->record);
     w.u32(4, profileWord(a->record.profile));
-    w.u32(0, strip ? 0x006EBAC4 : dynamic_cast<const albw::AreaChangeClip*>(a) ? 0x006D6DA8 : clip ? 0x006C7E28 : s ? 0x006C7D70 : 0x006ED844);
+    w.u32(0, link ? 0x006D1A88 : strip ? 0x006EBAC4 : dynamic_cast<const albw::AreaChangeClip*>(a) ? 0x006D6DA8 : clip ? 0x006C7E28 : s ? 0x006C7D70 : 0x006ED844);
     w.u32(0x2C8, a->heap ? a->heap->objectAddress3ds : 0);
     w.u32(0x2CC, a->m2CC);
     w.u32(0x2D0, profileWord(a->profile));
@@ -228,7 +232,7 @@ void actor(BlockImage& img, const albw::Actor* a) {
     w.u32(0x31C, a->told2E4.connected);
     if (!s)
         return;
-    w.u32(0x320, strip ? 0x006EBB1C : clip ? (dynamic_cast<const albw::AreaChangeClip*>(a) ? 0x006D6E00 : 0x006C7E80) : 0x006C7DC4);
+    w.u32(0x320, link ? 0x006D1AE4 : strip ? 0x006EBB1C : clip ? (dynamic_cast<const albw::AreaChangeClip*>(a) ? 0x006D6E00 : 0x006C7E80) : 0x006C7DC4);
     const albw::ActorEffects& e = s->effects;
     const Writer x = w.sub(0x324);
     sound_image::disposer(x, 0x006E34E8, e);
@@ -275,6 +279,15 @@ void actor(BlockImage& img, const albw::Actor* a) {
     w.u32(0x3F4, a3(s->sound3F4));
     sound_image::offsetList(img, w, 0x3F8, s->list3F8);
     w.u32(0x408, a3(s->m408));
+    if (const auto* const sounds = dynamic_cast<const albw::ActorSounds*>(s->m408)) {
+        const Writer o = img.block(sounds);
+        o.u32(0, 0x006DA4A4);
+        sound_image::disposer(o.sub(4), 0x006DA4D4, *sounds);
+        o.u32(0x14, sounds->places == s ? w.address() + 0x320 : 0);
+        o.u32(0x18, sounds->actor == s ? w.address() : 0);
+    }
+    if (link)
+        linkImage(img, w, *link);
     if (!clip)
         return;
     w.u32(0x40C, a3(clip->collider));
@@ -503,7 +516,7 @@ std::string act(albw::Actor* a, const std::vector<std::string>& w) {
     else if (f == "s24")
         a->goAway(int32_t(n(0)), n(1));
     else if (f == "s28")
-        a->told(n(0));
+        a->told(n(0) ? reinterpret_cast<albw::Object0070B728Part44*>(uintptr_t(n(0))) : nullptr);
     else if (f == "s34")
         return s->inView() ? "1" : "0";
     else if (f == "s38")
@@ -610,6 +623,9 @@ void shapeImage(const BlockImage::Writer& w, const albw::Shape& shape) {
     }
 }
 
+void addMade(albw::Actor* actor) { gMade.push_back(actor); }
+void dropMade(albw::Actor* actor) { gMade.erase(std::remove(gMade.begin(), gMade.end(), actor), gMade.end()); }
+
 void alsoImage(void (*write)(BlockImage&)) { gMore.push_back(write); }
 
 std::string lifeState() { return state(); }
@@ -712,18 +728,17 @@ bool lifeOp(const std::string& text, std::string& answer, std::string& blocks, s
         return true;
     } else if (op == "lvlink") {
         albw::Object0070FB60::sInstance = w.at(0) == "none" ? nullptr : &gLink;
-        gLink.m1C = w[0] == "bare" ? nullptr : &gLinkPlace;
+        gLink.m1C = w[0] == "bare" ? nullptr : gLinkPlace;
         if (w.size() > 1) {
-            gLinkPlace.m00 = asFloat(x(0));
-            gLinkPlace.m04 = asFloat(x(1));
-            gLinkPlace.m08 = asFloat(x(2));
+            for (uint32_t i = 0; i < 3; ++i)
+                gLinkPlace[i] = asFloat(x(i));
         }
         return true;
     } else if (op == "lvgo") {
-        gLink.m14 = w.at(0) == "none" ? nullptr : &gLinkState;
+        gLink.m14 = w.at(0) == "none" ? nullptr : &gLinkState.renew();
         gGo = w[0] == "1";
-        gLinkState.check53FD30 = [](albw::Object0070FB60::Part14&, uint32_t flag) {
-            log("g" + hex(flag));
+        gLinkState.host.may = [] {
+            log("g0");
             return gGo;
         };
         return true;

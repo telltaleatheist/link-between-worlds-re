@@ -91,6 +91,7 @@
 #include "world_kind_ops.h"
 #include "link_body_ops.h"
 #include "link_motion_ops.h"
+#include "link_made_ops.h"
 #include "link_models_ops.h"
 #include "world_ops.h"
 #include "game/sound/actor_sounds.h"
@@ -106,6 +107,7 @@
 #include "lead_ops.h"
 #include "quiet_actor.h"
 #include "archive_ops.h"
+#include "made_player.h"
 #include "soundprep_image.h"
 #include "tasks_image.h"
 #include "told_ops.h"
@@ -1872,6 +1874,8 @@ int main() {
             // the world made and ended (tests/objects/world_read.py)
         } else if (objtest::worldKindOp(text, fw, answer, blocks, heaps)) {
             // a kind of place made ready and dropped (tests/objects/world_kind_read.py)
+        } else if (objtest::linkMadeOp(text, answer, blocks, heaps)) {
+            // Link made (tests/objects/link_made_read.py)
         } else if (objtest::linkBodyOp(text, answer, blocks, heaps)) {
             // Link's drawn model (tests/objects/link_body_read.py)
         } else if (objtest::linkMotionOp(text, answer, blocks, heaps)) {
@@ -2199,7 +2203,7 @@ int main() {
             albw::Object0070D858::sInstance = uint32_t(b) == 0xFFFFFFFFu ? nullptr : &race;
         } else if (op == "slink") {   // the object at 0x0070FB60: none (0), no +0x28 (1), +0x28's +4 the float m (2)
             static albw::Object0070FB60 link;
-            static albw::Object0070FB60::Part28 part;
+            static albw::player::WallWay part;
             const uint32_t bits = uint32_t(m);
             std::memcpy(&part.m04, &bits, 4);
             link.m28 = n == 2 ? &part : nullptr;
@@ -2264,7 +2268,7 @@ int main() {
             e->m109 = uint8_t(b);
             e->handle20.sound = h ? gLibrary.newSound(uint32_t(soundId)) : nullptr;
         } else if (op == "slinkk") {   // Link's +0x10 with its +0x40C's +0x28 n, or none (ffffffff)
-            static albw::Object0070FB60::Part10 part10;
+            static albw::player::Player part10;
             part10.part40C.m28[0] = int32_t(uint32_t(n));
             albw::Object0070FB60::sInstance->m10 = uint32_t(n) == 0xFFFFFFFFu ? nullptr : &part10;
         } else if (op == "sroomm") {   // the room's music chosen with the flag n (into no string when m is 1)
@@ -2297,7 +2301,7 @@ int main() {
         } else if (op == "sm2s") {   // 0x0058791C with the name
             answer = hex(albw::sound::SoundSystem::sInstance->soundPlays(sead::SafeString(musicName(word).c_str())) ? 1 : 0);
         } else if (op == "slinkd") {   // Link's +0x10 with its byte +0x598 n
-            static albw::Object0070FB60::Part10 part10;
+            static albw::player::Player part10;
             part10.m598 = uint8_t(n);
             albw::Object0070FB60::sInstance->m10 = &part10;
         } else if (op == "sdark") {   // the dark field's rule for the room of 'sscene'
@@ -2342,15 +2346,13 @@ int main() {
         } else if (op == "ssavev") {   // what the save object's virtual +0x2C answers
             gSaveAnswer = uint32_t(n);
         } else if (op == "slinkh") {   // Link's +0x1C with +0x04 the float of bits n, +0x00 of m and +0x08 of k
-            static albw::Object0070FB60::Part1C part;
+            static float part[3];
             const uint32_t bits[3] = {uint32_t(m), uint32_t(n), uint32_t(k)};
-            std::memcpy(&part.m00, &bits[0], 4);
-            std::memcpy(&part.m04, &bits[1], 4);
-            std::memcpy(&part.m08, &bits[2], 4);
-            albw::Object0070FB60::sInstance->m1C = &part;
+            std::memcpy(part, bits, sizeof part);
+            albw::Object0070FB60::sInstance->m1C = part;
         } else if (op == "slinkc") {   // Link's +0x2C with its word n
-            static albw::Object0070FB60::Part2C part;
-            part.m00 = uint32_t(n);
+            static uint32_t part;
+            part = uint32_t(n);
             albw::Object0070FB60::sInstance->m2C = &part;
         } else if (op == "scred") {   // the scene's +0x14: its +0xF4 in state n of 8 with +0x169 m, or none
             if (uint32_t(n) == 0xFFFFFFFFu) {
@@ -2413,9 +2415,9 @@ int main() {
             }
             blocks = soundCmdAfter();
         } else if (op == "slink14") {   // Link's +0x14 with +0x42 n, or none (ffffffff)
-            static albw::Object0070FB60::Part14 part14;
-            part14.m42 = int16_t(uint16_t(n));
-            albw::Object0070FB60::sInstance->m14 = uint32_t(n) == 0xFFFFFFFFu ? nullptr : &part14;
+            static objtest::MadeMachine part14;
+            part14.renew().current = int16_t(uint16_t(n));
+            albw::Object0070FB60::sInstance->m14 = uint32_t(n) == 0xFFFFFFFFu ? nullptr : &part14.get();
         } else if (op == "smap1") {   // the object at 0x0070C8E0 with every flag clear: no +0x40 (0), kind 0x3F (1), with
                                       // its four rows and the first current (2)
             static albw::Object0070C8E0 map1;
@@ -2497,7 +2499,7 @@ int main() {
             default: return 2;
             }
         } else if (op == "ssysw") {   // the sound system's word at n (+0x68)
-            albw::sound::SoundSystem::sInstance->m58[(n - 0x58) / 4] = uint32_t(m);
+            albw::sound::SoundSystem::sInstance->m5C[(n - 0x5C) / 4] = uint32_t(m);
         } else if (op == "sm3x" || op == "sm3l") {   // third machine n's handler at m, or its 0x002589F8 (m, k)
             albw::sound::MusicMachine3* x = albw::sound::SoundSystem::sInstance->machine2->machines.at(int32_t(n));
             if (op == "sm3l") {

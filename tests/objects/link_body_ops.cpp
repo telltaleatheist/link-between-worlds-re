@@ -12,10 +12,12 @@
 #include "game/actor/actor_profile.h"
 #include "game/common/game_tables.h"
 #include "game/common/world_objects.h"
+#include "game/effect/effect_links.h"
 #include "game/graphics/model_animator.h"
 #include "game/graphics/model_instance.h"
 #include "game/player/link_models.h"
 #include "game/player/player_model.h"
+#include "game/player/state_machine.h"
 #include "sound_image.h"
 
 namespace objtest {
@@ -46,7 +48,7 @@ void write(BlockImage& image, const LinkModel& m) {
     w.u32(0x38, m.jointCall.owner == &m ? w.address() : 0);
     for (const LinkModel::Motion* c : {&m.upper, &m.lower}) {
         const BlockImage::Writer x = w.sub(c == &m.upper ? 0x3C : 0x5C);
-        x.u32(0x00, c->owner ? kLinkMachine : 0);
+        x.u32(0x00, !c->owner ? 0 : c->owner->objectAddress3ds ? c->owner->objectAddress3ds : kLinkMachine);
         x.u8(0x04, c->upper);
         x.u8(0x05, c->m05);
         x.u8(0x06, c->m06);
@@ -56,7 +58,7 @@ void write(BlockImage& image, const LinkModel& m) {
         x.u16(0x14, uint16_t(c->m14));
         x.u16(0x16, uint16_t(c->number));
         x.u32(0x18, c->m18);
-        x.u32(0x1C, c->effects ? kLinkEffects : 0);
+        x.u32(0x1C, !c->effects ? 0 : c->effects->objectAddress3ds ? c->effects->objectAddress3ds : kLinkEffects);
     }
     const LinkModel::Joints& j = m.joints;
     const uint32_t numbers[] = {j.root, j.center, j.chest, j.head, j.neck, j.leftHand, j.rightHand, j.leftShoulder, j.leftLeg, j.rightLeg};
@@ -146,6 +148,12 @@ void gone(const std::string& what) {
 }
 
 }  // namespace
+
+void linkModelImage(BlockImage& image, const LinkModel& m) {
+    const std::vector<uint8_t> zeros(LinkModel::k3dsSize);
+    image.block(&m).bytes(0, zeros.data(), LinkModel::k3dsSize);
+    write(image, m);
+}
 
 bool linkBodyOp(const std::string& text, std::string& answer, std::string& blocks, std::vector<const sead::Heap*>& heaps) {
     std::istringstream in(text);

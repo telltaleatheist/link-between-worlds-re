@@ -19,6 +19,7 @@
 #include "game/common/stage_object.h"
 #include "game/layout/material.h"
 #include "game/layout/pane.h"
+#include "game/player/player.h"
 #include "quiet_actor.h"
 #include "stage_ops.h"
 #include "way_in_ops.h"
@@ -65,8 +66,8 @@ struct Crowd {
 
 World gWorld;
 albw::Object0070FB60 gLink;
-albw::Object0070FB60::Part10 gPlayer;
-albw::Object0070FB60::Part2C gHeld;
+albw::player::Player gPlayer;
+uint32_t gHeld;
 
 void makeCrowd(const std::vector<std::string>& w) {
     static albw::FlagListener member;
@@ -352,7 +353,7 @@ bool wayInOverOp(const std::string& text, std::string& answer, std::string& bloc
         Link::sInstance->m10->m2CC = x(0);
         Link::sInstance->m2C = w.at(1) == "none" ? nullptr : &gHeld;
         if (w[1] != "none")
-            gHeld.m00 = x(1);
+            gHeld = x(1);
     } else if (op == "ovcrowd") {
         makeCrowd(w);
     } else if (op == "ovbusy") {

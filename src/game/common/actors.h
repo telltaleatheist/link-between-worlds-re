@@ -10,6 +10,7 @@
 #include "game/common/stage_file.h"
 #include "game/common/world_objects.h"
 #include "game/effect/effect_links.h"
+#include "game/effect/sound_links.h"
 #include "game/sead/delegate_event.h"
 #include "game/sead/list.h"
 #include "game/sead/obj_array.h"
@@ -77,7 +78,8 @@ public:
     // +0x24, 0x004ECDE8: it is to go (+0x2D7). With `how` 1 only when `number` is its +0x2D4 and its record's +0x2C0 has not
     // bit 0.
     virtual void goAway(int32_t how, uint32_t number);
-    virtual void told(uint32_t what) { static_cast<void>(what); }   // +0x28, 0x004ECF80: what `told2E4` listens to
+    // +0x28, 0x004ECF80: the event that starts, or null as one ends, for those that listen (`told2E4`).
+    virtual void told(Object0070B728Part44* event) { static_cast<void>(event); }
     // +0x2C, 0x00588C58: the number a model instance of its takes for its material states (0x004CE804), of the lights of the
     // room it is in (its record's +0x52, else its room), or of no room with no +0x2D0. `instance` is not read.
     virtual uint32_t lightsNumber(display::ModelInstance* instance);
@@ -99,18 +101,30 @@ public:
     uint8_t m2D7 = 0;               // +0x2D7: set, it is gone: passed over by the searches, and deleted at the next frame
     sead::TListNode<Actor> node{this};   // +0x2D8: its place in one of the three lists
     uint32_t m2E0 = 0;              // +0x2E0
-    // +0x2E4 (vtable 0x006F54BC): its place among the listeners of an event, calling `told`. What fires it, and what with,
-    // is not traced: the word is handed on as it comes.
-    class Listener : public sead::DelegateEvent<uint32_t>::Slot {
+    // +0x2E4 (vtable 0x006F54BC): its place among those told of the events (0x004ECF6C puts it there), calling `told`.
+    class Listener : public Object0070B728::Event::Slot {
     public:
-        Listener(uint32_t address3ds, Actor* actor, sead::Delegate1<Actor, uint32_t>::Method method)
-            : sead::DelegateEvent<uint32_t>::Slot(address3ds, &delegate), delegate(actor, method) {}
-        sead::Delegate1<Actor, uint32_t> delegate;   // +0x24 (vtable 0x006F7B84)
+        using Delegate = sead::Delegate1<Actor, Object0070B728Part44*>;
+        Listener(uint32_t address3ds, Actor* actor, Delegate::Method method)
+            : Object0070B728::Event::Slot(address3ds, &delegate), delegate(actor, method) {}
+        Delegate delegate;   // +0x24 (vtable 0x006F7B84)
     } told2E4;
     // These three are Actor006F64F4's on the 3DS; the sound code asks any actor it is given for them.
     float m3D0[3] = {};             // +0x3D0: where it is, and where its sounds come from
     sound::Entry109994* sound3F4 = nullptr;   // +0x3F4: its sound object, once it has one (0x001507D8)
     sead::OffsetList list3F8;       // +0x3F8: the sound objects it has made (their node20)
+};
+
+// What an actor's sounds are made for (0x1C bytes, vtable 0x006DA4A4; the disposer at its +0x04, 0x006DA4D4).
+class ActorSounds final : public SoundOwner, public sead::IDisposer {
+public:
+    static constexpr uint32_t k3dsSize = 0x1C;
+    // 0x002978FC, where the 3DS has it at `address3ds`.
+    ActorSounds(uint32_t address3ds, EffectOwner* places_, Actor* actor_);
+    const float* placeOf(const char* name) override;   // 0x00540AF8: what the actor says
+
+    EffectOwner* places;   // +0x14: the actor's part at +0x320
+    Actor* actor;          // +0x18
 };
 
 // The class nearly every kind of actor is built on (vtable 0x006C7D70; the object at 0x006F64F4 is its run-time type). It
@@ -174,7 +188,7 @@ public:
     uint32_t m3E8 = 0;               // +0x3E8: its angle about y
     sead::IDelegate1<const void*>* m3EC = nullptr;   // +0x3EC: &m3BC
     sound::Entry109994* sound3F0 = nullptr;   // +0x3F0: one given its place at the frame's end, then let go of
-    SoundOwner* m408 = nullptr;      // +0x408: what its sounds are made for (made by 0x002978FC, not ported)
+    SoundOwner* m408 = nullptr;      // +0x408: what its sounds are made for (ActorSounds); null when the files link none to its kind
 };
 
 // The field's map ("MapField", the kind 0x15B; the object at 0x006F5D5C is its run-time type), as far as the title's camera

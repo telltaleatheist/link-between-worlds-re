@@ -71,7 +71,7 @@ void WaitAction::enter(const StateChange& change) {
     StateMachineHost& host = machine->host;
     switch (change.to) {
     case 0:   // Wait
-        if (model->m3C.m14 == 0x4F || model->m3C.m14 == 0x50)
+        if (model->upper.m14 == 0x4F || model->upper.m14 == 0x50)
             host.call28C8EC(model, 4);
         return;
     case 2:   // Jump: asked for with nothing written (0x00349190, 0x002D6904)
@@ -137,10 +137,10 @@ void WaitAction::enter(const StateChange& change) {
         m70 = 0;
         m71 = wordOf(m34[1]) > 0xBE800000u ? 1 : 0;   // -0.25, as an unsigned word
         if (change.to == 7 && change.params.get8(0x01) != 0) {   // the action's +0x09
-            float at = host.call53EDAC(&model->m3C);
-            host.call28D700(&model->m3C, at, 1.0f);
-            at = host.call53EDAC(&model->m3C);
-            host.call28D700(&model->m5C, at, 1.0f);
+            float at = host.call53EDAC(&model->upper);
+            host.call28D700(&model->upper, at, 1.0f);
+            at = host.call53EDAC(&model->upper);
+            host.call28D700(&model->lower, at, 1.0f);
         }
         return;
     case 8:   // Flutter
@@ -160,8 +160,8 @@ void WaitAction::frame(int16_t state, uint32_t flag) {
     const uint32_t s = uint32_t(int32_t(state));
     if ((s == 0 || s == 1 || s == 9 || s == 10) && ok && !(machine->current == 4 || machine->current == 5)) {
         if (machine->m7C != 0 && host.slotOrBit1Pressed(m48) != 0) {
-            const bool a = host.slot2Pressed(m48) != 0 && player->m6B1 <= -1;
-            const bool b = host.slot1Pressed(m48) != 0 && player->m6A5 <= -1;
+            const bool a = host.slot2Pressed(m48) != 0 && player->m694[2].m05 <= -1;
+            const bool b = host.slot1Pressed(m48) != 0 && player->m694[1].m05 <= -1;
             if (!a && !b)
                 host.call587F74(host.object711F50(), sead::SafeString("SE_S_NG"), 0);
             return;
@@ -200,7 +200,7 @@ void WaitAction::frame(int16_t state, uint32_t flag) {
             const float speed = steer(*this, 1.0f);
             int32_t walk = 1;
             if (machine->mBC[0xC5 - 0xBC] == 0 &&
-                (model->m3C.m16 != 0x13 || host.call53EDBC(&model->m3C) != 0) && model->m3C.m14 != 0x13)
+                (model->upper.number != 0x13 || host.call53EDBC(&model->upper) != 0) && model->upper.m14 != 0x13)
                 walk = 0;
             host.call2D5350(this, walk, 7, speed);
             break;
@@ -273,12 +273,12 @@ void WaitAction::frame(int16_t state, uint32_t flag) {
             model->mC8 = 1;
             break;
         }
-        if (albw_f32_bits_s(host.call53EE30(&model->m5C)) < 0x40400000) {   // 3.0, as a signed word
+        if (albw_f32_bits_s(host.call53EE30(&model->lower)) < 0x40400000) {   // 3.0, as a signed word
             if (m70 == 0)
                 host.call4EB5E8(host.object711F50());
         } else if (albw_fcmp_gt(m48->m24, 0.0f)) {
             requestState(*this, 1);
-        } else if (host.call53EDBC(&model->m5C) != 0) {
+        } else if (host.call53EDBC(&model->lower) != 0) {
             requestState(*this, 0);
         }
         if (host.call552FC0(m50) != 0)
@@ -295,13 +295,13 @@ void WaitAction::frame(int16_t state, uint32_t flag) {
         }
         if (m70 == 0) {
             host.call4EB5E8(host.object711F50());
-            if (player->m344 != 0)
-                host.call4A1B9C(player->m344, "Land");
+            if (player->effects.m20)
+                host.call4A1B9C(player->effects.m20, "Land");
         }
-        if (albw_f32_bits_s(host.call53EE30(&model->m5C)) >= 0x40400000) {
+        if (albw_f32_bits_s(host.call53EE30(&model->lower)) >= 0x40400000) {
             if (albw_fcmp_gt(m48->m24, 0.0f))
                 requestState(*this, 1);
-            else if (host.call53EDBC(&model->m5C) != 0)
+            else if (host.call53EDBC(&model->lower) != 0)
                 requestState(*this, 0);
         }
         m70 = 1;
@@ -325,19 +325,19 @@ void WaitAction::frame(int16_t state, uint32_t flag) {
             requestState(*this, 0);
         }
         if (machine->frames == 1) {
-            host.playAnim(&model->m3C, 0x42, 1, true, 6);
+            host.playAnim(&model->upper, 0x42, 1, true, 6);
             host.call4EA104(host.object711F50(), sead::SafeString("SE_PL_FALL"), 0);
         }
         // 0x3F333334: one above 0.7's nearest float.
         model->mFC = 1.0f + albw_f32_from_bits(0x3F333334u) * ((position[1] - m88) - 0.0f) / 5.0f;
-        host.call28D7A4(&model->m3C, 1.0f);
-        host.call28D7A4(&model->m5C, 6.0f);
+        host.call28D7A4(&model->upper, 1.0f);
+        host.call28D7A4(&model->lower, 6.0f);
         m34[0] = m34[0] * 0.9f;
         m34[2] = m34[2] * 0.9f;
         break;
     case 9:     // DashStagger
         steer(*this, 0.8f);
-        if (host.call53EDBC(&model->m3C) != 0)
+        if (host.call53EDBC(&model->upper) != 0)
             requestState(*this, albw_fcmp_gt(m48->m24, 0.0f) ? 1 : 0);
         break;
     case 10:    // IceStagger
@@ -345,7 +345,7 @@ void WaitAction::frame(int16_t state, uint32_t flag) {
             requestState(*this, 1);
         } else if ((m50->m328 & 2) == 0 || m50->m33C != 9) {
             requestState(*this, 0);
-        } else if (host.call53EDBC(&model->m3C) == 0) {
+        } else if (host.call53EDBC(&model->upper) == 0) {
             host.call4E9BEC(host.object711F50(), sead::SafeString("SE_PL_SLIDE"), 0);
         } else {
             requestState(*this, albw_fcmp_gt(m48->m24, 0.0f) ? 1 : 0);
@@ -393,7 +393,7 @@ bool WaitAction::items() {
 
     if (*m44 == 0) {
         // The Player's +0x5B0 (a float) is read again for each item and compared with 1.0 as a word.
-        auto full = [this] { return player->m5B0 == 0x3F800000u; };
+        auto full = [this] { return !player->m5AC.flat(); };
         // An item that needs 0x00552FC0 and a check of the Player's +0x5F8: usable, or "no".
         using ItemReady = int32_t (StateMachineHost::*)(PlayerPart5F8*);
         auto check = [&](PlayerItem* it, ItemReady ready, bool& ng) {
@@ -485,8 +485,8 @@ bool WaitAction::items() {
     };
     auto usable = [](const PlayerItem* it) { return it && it->m7 != 0; };
 
-    if (host.dashPressed(m48) != 0 && player->m5B0 == 0x3F800000u &&   // read through +0x40 (+0x5AC, +4)
-        player->m4B4 != 0 && machine->m7C == 0) {
+    if (host.dashPressed(m48) != 0 && !player->m5AC.flat() &&   // read through +0x40 (+0x5AC, +4)
+        player->part40C.m28[0x20] != 0 && machine->m7C == 0) {
         if (*m44 != 0)
             no();
         else if (requestState(*this, 0x44))
@@ -503,7 +503,7 @@ bool WaitAction::items() {
             }
         }
     }
-    if (host.item1OrBit14Pressed(m48) != 0 && player->m438 != 0) {
+    if (host.item1OrBit14Pressed(m48) != 0 && player->part40C.m28[1] != 0) {
         if (*m44 != 0)
             return host.call587F74(host.object711F50(), sead::SafeString("SE_S_NG"), 0) != 0;
     } else if (host.shieldPressed(m48) != 0 && host.call53F5E0(machine) != 3 &&
@@ -613,7 +613,7 @@ bool WaitAction::items() {
     }
     if (host.item14Pressed(m48) != 0) {
         if (int8_t(machine->mBC[0xC0 - 0xBC]) != 0) {
-            if (player->m5B0 == 0x3F800000u) {
+            if (!player->m5AC.flat()) {
                 machine->mBC[0xC0 - 0xBC] = 0;
                 host.call4EA104(host.object711F50(), sead::SafeString("SE_PL_Glasses_OFF"), 0);
             }
@@ -695,7 +695,7 @@ void WaitAction::requestJump() {
 // 0x002D5ADC
 float steer(StateAction& a, float scale) {
     StateMachineHost& host = a.machine->host;
-    const bool notOne = a.player->m5B0 != 0x3F800000u;   // the Player's +0x5B0, a float, compared as a word
+    const bool notOne = a.player->m5AC.flat();   // the Player's +0x5B0, a float, compared as a word
     const uint32_t way = host.call54C998(a.m48, *a.angle);
     a.m5C = way;
     if (notOne)
@@ -719,10 +719,10 @@ float steer(StateAction& a, float scale) {
         if (albw_fcmp_gt(speed, 0.0f)) {
             const float side = a.m48->m28;
             if (albw_fcmp_gt(side, 0.0f)) {
-                a.m40[0] = 0;
+                a.m40->m00[0] = 0;
                 a.m38[0] = speed;
             } else if (albw_fcmp_lo(side, 0.0f)) {
-                a.m40[0] = 1;
+                a.m40->m00[0] = 1;
                 a.m38[0] = -speed;
             }
         }
@@ -770,7 +770,7 @@ bool canAct(StateAction& a, uint32_t kind) {
         return host.call52E83C(a.player) != 0;
     // FIX (A): a kind past the table reads the words after it on the 3DS; here it reads as 0 (docs/fixes.md).
     const uint32_t flags = kind < 28 ? kActionFlags[kind] : 0;
-    const bool notFull = a.player->m5B0 != 0x3F800000u;
+    const bool notFull = a.player->m5AC.flat();
     if (flags & 1) {
         if (!notFull)
             return false;
@@ -1080,7 +1080,7 @@ bool WaitAction::interact() {
     default:   // 0xA, 0x19 and from 0x1C
         break;
     }
-    if (player->m5B0 != 0x3F800000u && m.m20 == 0)   // read through +0x40 (+0x5AC, +4)
+    if (player->m5AC.flat() && m.m20 == 0)   // read through +0x40 (+0x5AC, +4)
         play("SE_S_NG");
     return false;
 }

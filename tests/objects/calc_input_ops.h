@@ -28,6 +28,7 @@
 #include "game/layout/pane.h"
 #include "game/sdk/h3d_model.h"
 #include "h_ops.h"
+#include "made_player.h"
 #include "pose_ops.h"
 
 namespace objtest {
@@ -236,7 +237,7 @@ inline bool op(const std::string& op, const std::vector<std::string>& words, X x
         static albw::Object0070B728 game;
         static albw::Object0070B728Part44 part;
         static albw::Object0070FB60 link;
-        static albw::Object0070FB60::Part14 state;
+        static objtest::MadeMachine state;
         const uint32_t a = uint32_t(std::stoul(words[1], nullptr, 16)), b = uint32_t(std::stoul(words[2], nullptr, 16));
         if (words[0] == "rel") {
             input->released[a] = int32_t(b);
@@ -246,8 +247,8 @@ inline bool op(const std::string& op, const std::vector<std::string>& words, X x
             game.m44 = a == 2 ? &part : nullptr;
             albw::Object0070B728::sInstance = a ? &game : nullptr;
         } else if (words[0] == "link") {
-            link.m14 = &state;
-            state.m42 = int16_t(b);
+            link.m14 = &state.renew();
+            state->current = int16_t(b);
             albw::Object0070FB60::sInstance = a ? &link : nullptr;
         } else if (words[0] == "menu") {
             stack->m18.ptrs[0] = a ? gNode : nullptr;

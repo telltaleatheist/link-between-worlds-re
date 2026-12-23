@@ -3,6 +3,7 @@
 
 #include <array>
 #include <cstring>
+#include <new>
 #include <type_traits>
 #include <utility>
 
@@ -14,6 +15,7 @@
 #include "game/player/player_events_order.h"
 #include "game/player/player_parts.h"
 #include "game/player/player_states.h"
+#include "game/sead/heap.h"
 
 namespace albw {
 namespace player {
@@ -68,7 +70,7 @@ StandInLog* g_standInLog = nullptr;
 // 0x002D5C70
 StateAction::StateAction(Player* player_, StateMachine* machine_)
     : player(player_), machine(machine_), position(player_->m3D0), m34(player_->m3DC), m38(player_->m59C),
-      angle(&player_->m3E8), m40(player_->m5AC), m44(&player_->m620), m48(player_->m5FC), model(player_->model),
+      angle(&player_->m3E8), m40(&player_->m5AC), m44(&player_->m620), m48(player_->m5FC), model(player_->model),
       m50(player_->m604), m54(player_->m608), m58(player_->m3E8), m5C(player_->m3E8) {}
 
 // 0x002D55D0
@@ -139,6 +141,8 @@ template class StandInAction<23>;
 template class StandInAction<24>;
 
 StateAction& StateMachine::action() {
+    if (!slot)   // FIX (A): docs/fixes.md
+        originalFaults(0x002908CC, "Link's state machine has no action: used through null");
     return *std::visit(
         [](auto& a) -> StateAction* {
             if constexpr (std::is_same_v<std::decay_t<decltype(a)>, std::monostate>)
@@ -146,14 +150,14 @@ StateAction& StateMachine::action() {
             else
                 return &a;
         },
-        slot);
+        *slot);
 }
 
 namespace {
 
 template <int Kind>
 void build(StateMachine& m) {   // the kinds' table's entry: 0x006541A4 to 0x00654444
-    m.slot.emplace<Kind + 1>(m.m4C, m.m50);
+    m.slot->emplace<Kind + 1>(m.m4C, m.m50);
 }
 
 using Builder = void (*)(StateMachine&);
@@ -167,20 +171,29 @@ constexpr auto kBuilders = builders(std::make_integer_sequence<int, 25>());
 
 // The kinds' table at 0x006A33C8: the old action is destroyed (its vtable +0x08), then the new one built in its place.
 void StateMachine::buildAction(uint8_t kind) {
-    kBuilders[kind](*this);
+    if (slot)
+        kBuilders[kind](*this);
 }
+
+namespace {
+
+ActionSlot* roomForAction() {
+    void* const block = sead::allocFromCurrentHeap(0x1CC, sizeof(ActionSlot));   // 0x0010CF28
+    return block ? new (block) ActionSlot : nullptr;
+}
+
+}  // namespace
 
 // 0x002933AC
 StateMachine::StateMachine(StateMachineHost& host_, Player* player_, uint32_t address3ds)
     : IDisposer(nullptr, HeapNullOption::CurrentHeap, address3ds), host(host_), player(player_), m14(player_->m5FC),
-      model(player_->model), m1C(player_->m604), m4C(player_), m50(this), m54(player_), m58(player_), m98(this) {
-    // The 0x1CC-byte action buffer (0x0010CF28 from the current heap) is the variant (FIX (A), docs/fixes.md).
+      model(player_->model), m1C(player_->m604), slot(roomForAction()), m4C(player_), m50(this), m54(player_), m58(player_), m98(this) {
     makeLinkEvents(host, parts);
     // +0xBC to +0xD0, as the constructor leaves them (it writes +0xBC twice: 0, then 1 last)
     static constexpr uint8_t kBytes[0x15] = {1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 1};
     std::memcpy(mBC, kBytes, sizeof mBC);
-    model->m3C.owner = this;
-    model->m5C.owner = this;
+    model->upper.owner = this;
+    model->lower.owner = this;
     buildAction(kStates[current].kind);
 }
 
@@ -207,7 +220,7 @@ int32_t StateMachine::changeState() {
     uint8_t m84new = 0xFF;   // what +0x84 takes when it is set below
     bool set84 = false;
     if (to == 0x58 || to == 0x59) {
-        if (mBC[0xC9 - 0xBC] == 0 && player->m434 != 0)   // +0xC9
+        if (mBC[0xC9 - 0xBC] == 0 && player->part40C.m28[0] != 0)   // +0xC9
             m84 = 0;
         else
             m84 = 0xFF;
@@ -215,7 +228,7 @@ int32_t StateMachine::changeState() {
     const uint8_t kind = row.kind;
     if (m7C != 0 || (row.flags & 0x200) != 0 || (mBC[0xC9 - 0xBC] != 0 && kind == 0)) {
         set84 = true;
-    } else if ((to == 0 || to == 1) && player->m620 == 0 && player->m434 != 0) {
+    } else if ((to == 0 || to == 1) && player->m620 == 0 && player->part40C.m28[0] != 0) {
         m84 = 0;
     } else if ((row.flags & 0x400) != 0) {
         switch (kind) {
@@ -256,11 +269,11 @@ int32_t StateMachine::changeState() {
         anim = host.machineAnim(this);
         if (anim == 3)
             mBC[0xC4 - 0xBC] = 0;
-    } else if (anim == 0x12 && model->m3C.m16 == 0x12) {
+    } else if (anim == 0x12 && model->upper.number == 0x12) {
         anim = -2;
     }
     if (to == 1) {
-        float rate = (player->m5B0 != 0x3F800000u ? 0.0855f : 0.095f) * m14->m24;
+        float rate = (player->m5AC.flat() ? 0.0855f : 0.095f) * m14->m24;
         if (*a->m44 != 0) {
             FoundActor* actor = host.actorById(*a->m44);
             if (actor && !host.isRateActor(actor))
@@ -286,23 +299,23 @@ int32_t StateMachine::changeState() {
     const bool blend = frames_ != 0.0f;
     const int32_t frameCount = int32_t(frames_);   // 0, 1, 3, 5, 6 or 20: exact
     if (c5 == 0)
-        host.playAnim(&model->m3C, anim, 1, blend, frameCount);
-    host.playAnim(&model->m5C, anim, 1, blend, frameCount);
+        host.playAnim(&model->upper, anim, 1, blend, frameCount);
+    host.playAnim(&model->lower, anim, 1, blend, frameCount);
     if ((row.flags & 8) != 0 && host.call52E920(player, to) != 0)
-        host.playAnim(&model->m3C, 0x59, 1, blend, 6);
+        host.playAnim(&model->upper, 0x59, 1, blend, 6);
     host.call28C8EC(model, 0);
     std::visit(
         [&](auto& x) {
             if constexpr (!std::is_same_v<std::decay_t<decltype(x)>, std::monostate>)
                 x.enter(change);
         },
-        slot);
+        *slot);
     previous = current;
     current = int16_t(to);
     frames = 0;
-    if (player->m344 != 0) {
+    if (player->effects.m20) {
         row.name.assureTermination();
-        host.logState(0.0f, player->m324, sead::SafeString(row.name.cstr()), 2);
+        host.logState(0.0f, &player->effects, sead::SafeString(row.name.cstr()), 2);
     }
     return 1;
 }
@@ -400,7 +413,7 @@ int32_t StateMachine::burn() {
         return 0;
     if ((stateFlags(current, 0x0028FB3C) & 0x100) != 0)
         return 0;
-    onAction(slot, [](auto& x) { x.hit(); });   // the action's vtable +0x20
+    onAction(*slot, [](auto& x) { x.hit(); });   // the action's vtable +0x20
     host.call1DD48C(player, host.call52E7D8(player, -2), 1);
     RequestParams* p = requestState(action(), behind ? 0x20 : 0x1F);
     if (p) {
@@ -413,7 +426,7 @@ int32_t StateMachine::burn() {
 // 0x002904F8
 void StateMachine::updateCE() {
     bool set = false;
-    if (player->m5B0 == 0x3F800000u && host.object70B728()->m44 == nullptr && m7C == 0) {
+    if (!player->m5AC.flat() && host.object70B728()->m44 == nullptr && m7C == 0) {
         const uint8_t kind = stateRow(current, 0x00290538).kind;
         if (kind != 8 && kind != 0x11 && kind != 0x12 && host.call52EE58(player) == 0 &&
             !((m1C->m328 & 0x80) != 0 && m1C->m33C == 0xC)) {
@@ -435,9 +448,9 @@ void StateMachine::updateCE() {
 void StateMachine::update(HitReceiver* hits, uint32_t flag) {
     resetM20();
     if (flag != 0 || host.call52E8A0(player) != 0 || (stateFlags(current, 0x002927EC) & 0x1000) == 0) {
-        player->m69B = 0;
-        player->m6A7 = 0;
-        player->m6B3 = 0;
+        player->m694[0].m07 = 0;
+        player->m694[1].m07 = 0;
+        player->m694[2].m07 = 0;
     }
     if (mBC[0xC7 - 0xBC] != 0 && m84 != 0xF && host.call52EE58(player) == 0 && int8_t(m84) != -1 &&
         host.call52E5E4(player, int8_t(m84)) == 0)
@@ -463,7 +476,7 @@ void StateMachine::update(HitReceiver* hits, uint32_t flag) {
                 frames - 3 <= 3 && host.call52E8A0(player) != 0 &&
                 (previous == 0x11 || previous == 0x12 || previous == 0x13 || previous == 0x14))
                 landed = true;
-            if (host.call552FC0(m1C) != 0 || player->m5B0 != 0x3F800000u || host.call5591A0(&m54) != 0 || landed) {
+            if (host.call552FC0(m1C) != 0 || player->m5AC.flat() || host.call5591A0(&m54) != 0 || landed) {
                 void* busy = host.object70B728()->m44;
                 if (busy != nullptr && busy == parts[2] && (stateFlags(current, 0x002929D8) & 0x800) != 0 &&
                     requestState(action(), 0x98) != nullptr)
@@ -504,7 +517,7 @@ void StateMachine::update(HitReceiver* hits, uint32_t flag) {
     {
         if ((stateFlags(current, 0x00292B8C) & 0x100) != 0)
             goto run;
-        if (player->m6C6 != 0 || player->m5B0 != 0x3F800000u)
+        if (player->m6C6 != 0 || player->m5AC.flat())
             goto run;
         if (host.call361910(hits) != 0 || mB0 != 0)
             goto run;
@@ -624,7 +637,7 @@ void StateMachine::update(HitReceiver* hits, uint32_t flag) {
                 goto run;
             to = 0x27;
         }
-        onAction(slot, [](auto& x) { x.hit(); });   // the action's vtable +0x20
+        onAction(*slot, [](auto& x) { x.hit(); });   // the action's vtable +0x20
         if (shield == 0 && host.call1DD48C(player, damage, 1) != 0 && host.call52E8A0(player) != 0 && to == 0x16)
             goto change;
         RequestParams* p = requestState(action(), to);
@@ -644,17 +657,17 @@ void StateMachine::update(HitReceiver* hits, uint32_t flag) {
 
 run:
     frames++;
-    onAction(slot, [&](auto& x) { x.frame(current, flag); });   // the action's vtable +0x14
+    onAction(*slot, [&](auto& x) { x.frame(current, flag); });   // the action's vtable +0x14
 
 change:
     if (changeState() == 0 && stateRow(current, 0x002931A0).m2 == 0 && mBC[0xC5 - 0xBC] == 0 &&
         mBC[0xC7 - 0xBC] != 0) {
-        Model* m = model;
+        LinkModel* m = model;
         const int32_t anim = host.machineAnim(this);
-        host.playAnim(&m->m3C, anim, 1, true, 6);
-        host.playAnim(&m->m5C, anim, 1, true, 6);
+        host.playAnim(&m->upper, anim, 1, true, 6);
+        host.playAnim(&m->lower, anim, 1, true, 6);
     }
-    if (model->m3C.m16 == 0x87 && host.call53EDBC(&model->m3C) != 0)
+    if (model->upper.number == 0x87 && host.call53EDBC(&model->upper) != 0)
         mBC[0xC5 - 0xBC] = 0;
     void* part = parts[4];
     if (part != nullptr) {
@@ -662,7 +675,7 @@ change:
         if (busy != nullptr && busy == part) {
             const uint8_t s = host.part70Byte7C(part);
             if ((s == 2 || s == 4) && (host.call552FC0(m1C) != 0 || m1C->m4B8 != 0 ||
-                                       player->m5B0 != 0x3F800000u || uint16_t(current) == 0x11))
+                                       player->m5AC.flat() || uint16_t(current) == 0x11))
                 host.call2FD11C(part, 0);
         }
     }

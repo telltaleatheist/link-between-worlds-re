@@ -1,4 +1,5 @@
 // Our side of world_kind_read.py's operation, run from startup_cli.cpp.
+#include "made_player.h"
 #include "world_kind_ops.h"
 
 #include <algorithm>
@@ -38,12 +39,11 @@ namespace objtest {
 namespace {
 
 using World = albw::Object00709DF8;
-using Part10 = albw::Object0070FB60::Part10;
 
 int32_t gLeft;   // the answers left
 std::string gLog;
-albw::Object00711010::Part14 gPart14;
-albw::Object0070FB60::Part14 gPart614;
+albw::player::Player gPart14;
+MadeMachine gPart614;
 alignas(albw::Talk) unsigned char gOpenBytes[sizeof(albw::Talk)];
 albw::Talk& gOpen = *reinterpret_cast<albw::Talk*>(gOpenBytes);   // the message open
 
@@ -113,7 +113,7 @@ struct Loader final : sead::IDelegate1<const sead::ResourceLoadArg*> {
 } gLoader;
 
 void begin() {
-    gPart14.m614 = &gPart614;
+    gPart14.m614 = &gPart614.renew();
     gPart14.part40C.m00 = &gPart14;
     albw::Object00711010::sInstance->m14 = &gPart14;
     gLeft = INT32_MAX;
@@ -150,7 +150,7 @@ uint32_t crc(const void* p, size_t n) {
 }
 
 std::string playerPart() {
-    const Part10::Part40C& p = gPart14.part40C;
+    const albw::player::PlayerItems& p = gPart14.part40C;
     uint8_t all[0x18C] = {};
     const auto word = [&](uint32_t off, uint32_t v) {
         for (uint32_t i = 0; i < 4; ++i)
@@ -176,7 +176,7 @@ std::string playerPart() {
         std::snprintf(b, sizeof b, "%02x", v);
         out += b;
     }
-    std::snprintf(b, sizeof b, "%02x", gPart614.m7C);
+    std::snprintf(b, sizeof b, "%02x", gPart614->m7C);
     return out + b;
 }
 
@@ -361,7 +361,7 @@ bool worldKindOp(const std::string& text, const albw::AppFramework* framework, s
     } else if (verb == "room") {
         world->room.kind = int8_t(x(0));
     } else if (verb == "hold") {
-        Part10::Part40C& p = gPart14.part40C;
+        albw::player::PlayerItems& p = gPart14.part40C;
         p.m20 = uint8_t(x(0));
         p.m24 = uint8_t(x(1));
         p.m25 = uint8_t(x(1) + 1);

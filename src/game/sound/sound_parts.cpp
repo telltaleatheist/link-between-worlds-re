@@ -715,7 +715,7 @@ bool Part1095EC::appendEffect(int32_t bus, EffectHolder* holder, sead::Heap* hea
 }
 
 // 0x001064F8 over 0x0010B418
-Part1064F8::Part1064F8() : matrix{}, m5C{} {
+Part1064F8::Part1064F8() : matrix{}, m5C{}, m90{} {
     part0C = game_new<Part10C51C>();
     params = game_new<Params10C5EC>();
     part18 = game_new<Part109D78>(this, &m5C[9]);
@@ -727,10 +727,12 @@ Part1064F8::Part1064F8() : matrix{}, m5C{} {
         floats24 = new (b) Floats6{50.0f, 25.0f, 25.0f, 0, 0.25f, 0.5f};
     for (int i = 0; i < 12; ++i)
         matrix[i] = kIdentity007A96F0[i];   // 0x001119F4
-    const float fill[17] = {0.0f, 0.0f, 10.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f,
-                            0.0f, 1.0f, 0.0f, 0.0f, 20.0f, 0.0f, 25.0f, 25.0f};
-    for (int i = 0; i < 17; ++i)
+    const float fill[12] = {0.0f, 0.0f, 10.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f};
+    for (int i = 0; i < 12; ++i)
         m5C[i] = fill[i];
+    m90[0] = 20.0f;
+    m90[1] = 0.0f;
+    m90[2] = m90[3] = 25.0f;
     useFirstFloats();   // 0x0014A0FC's body, inlined
 }
 

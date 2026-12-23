@@ -17,6 +17,9 @@
 #include "game/sound/sound_library.h"
 
 namespace albw {
+namespace player {
+class Player;
+}
 class Actor;
 namespace sound {
 
@@ -1086,9 +1089,11 @@ public:
     Floats6* floats20 = nullptr;       // +0x20
     Floats6* floats24 = nullptr;       // +0x24
     float matrix[12];                  // +0x2C (the matrix object at +0x28)
-    // +0x5C: the matrix's eye, target and up, the view's way (+0x80), then its field of view in degrees (+0x90), its
-    // eye's height over the listener (+0x94) and how far the listener is from it (+0x9C)
-    float m5C[17];
+    float m5C[12];                          // +0x5C: the matrix's eye, target and up, then the view's way (+0x80)
+    player::Player* player = nullptr;       // +0x8C: Link (SoundSystem::setPlayer)
+    // +0x90: the view's field of view in degrees, its eye's height over the listener (+0x94) and how far the listener is from
+    // it (+0x9C)
+    float m90[4];
     uint8_t mA0 = 0;                   // +0xA0
     uint8_t mA1 = 1;                   // +0xA1
     uint8_t mA2 = 0;                   // +0xA2: the listener was put

@@ -16,7 +16,7 @@ namespace albw::player {
 
 class PlayerPart5F8;
 class PlayerPart5FC;
-struct Player;
+class Player;
 
 // 0x0054CE64: the button of the item `item`: 0x10 when it is in the first slot, else 8 when in the second, else 0.
 uint32_t itemButton(const PlayerPart5FC* part, int32_t item);

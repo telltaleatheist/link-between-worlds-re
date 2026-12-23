@@ -23,6 +23,7 @@
 #include "game/graphics/render_mgr.h"
 #include "game/sead/heap.h"
 #include "light_calc_ops.h"
+#include "made_player.h"
 
 namespace objtest {
 namespace place_ops {
@@ -449,9 +450,9 @@ bool op(const std::string& op, const std::vector<std::string>& text, X x, std::s
         albw::Demo::sInstance = x(0) ? reinterpret_cast<albw::Demo*>(demo) : nullptr;
     } else if (op == "rjlink") {
         static albw::Object0070FB60 link;
-        static albw::Object0070FB60::Part14 part;
-        part.mC0 = int8_t(x(1));
-        link.m14 = x(0) == 2 ? &part : nullptr;
+        static objtest::MadeMachine part;
+        part.renew().mBC[4] = uint8_t(x(1));
+        link.m14 = x(0) == 2 ? &part.get() : nullptr;
         albw::Object0070FB60::sInstance = x(0) ? &link : nullptr;
     } else if (op == "rjfull") {
         sead::Heap* const heap = albw::ResourceRoot::sInstance->currentHeap;

@@ -1,6 +1,7 @@
 // Our side of the operations of tests/objects/link_events.py.
 #include "link_events_ops.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -159,6 +160,10 @@ void floats(W w, uint32_t off, const T (&f)[N]) {
         w.f32(off + 4 * i, f[i]);
 }
 
+// The events' object whose lists they are in, and where the original has it.
+const Events* gOf = &gEvents;
+uint32_t gOfAt = kEvents;
+
 // What is in every event. `whole`: what nothing has written is 0, as the heap's memory was; else it is left unmarked.
 void baseImage(W w, uint32_t vtable, const Event& e) {
     sound_image::disposer(w, vtable, e);
@@ -172,8 +177,8 @@ void baseImage(W w, uint32_t vtable, const Event& e) {
     for (uint32_t q = 0; q < 2; ++q)
         for (uint32_t end = 0; end < 2; ++end) {
             const sead::ListNode* const n = end ? e.nodes[q].next : e.nodes[q].prev;
-            const bool head = n == &gEvents.queues[q].startEnd;
-            w.u32(0x20 + 8 * q + 4 * end, !n ? 0 : head ? kEvents + 0x14 + 0x10 * q : eventAt(static_cast<const sead::TListNode<Event>*>(n)->data) + 0x20 + 8 * q);
+            const bool head = n == &gOf->queues[q].startEnd;
+            w.u32(0x20 + 8 * q + 4 * end, !n ? 0 : head ? gOfAt + 0x14 + 0x10 * q : eventAt(static_cast<const sead::TListNode<Event>*>(n)->data) + 0x20 + 8 * q);
         }
 }
 
@@ -228,11 +233,11 @@ void slotImage(W w, const EventSlot<T>& s, uint32_t delegateVtable, uint32_t obj
     sound_image::disposer(w, 0x006F54BC, s);
     for (uint32_t end = 0; end < 2; ++end) {
         const sead::ListNode* const n = end ? s.node.next : s.node.prev;
-        const bool head = n == &gEvents.changed.slots.startEnd;
-        w.u32(0x10 + 4 * end, !n ? 0 : head ? kEvents + 0x38 : static_cast<const sead::TListMember<Events::Event::Slot>*>(n)->data->objectAddress3ds + 0x10);
+        const bool head = n == &gOf->changed.slots.startEnd;
+        w.u32(0x10 + 4 * end, !n ? 0 : head ? gOfAt + 0x38 : static_cast<const sead::TListMember<Events::Event::Slot>*>(n)->data->objectAddress3ds + 0x10);
     }
     w.u32(0x18, s.node.data->objectAddress3ds);
-    w.u32(0x1C, s.node.list == &gEvents.changed.slots ? kEvents + 0x38 : 0);
+    w.u32(0x1C, s.node.list == &gOf->changed.slots ? gOfAt + 0x38 : 0);
     w.u32(0x20, s.handler == &s.delegate ? w.address() + 0x24 : 0);
     w.u32(0x24, delegateVtable);
     w.u32(0x28, s.delegate.object ? object : 0);
@@ -526,6 +531,22 @@ void handler(const std::string& op, uint32_t i, uint32_t s) {
 }
 
 }  // namespace
+
+void linkEventsImage(BlockImage& img, void* const (&parts)[7]) {
+    void* kept[8];
+    std::copy(gMade, gMade + 8, kept);
+    std::copy(parts, parts + 7, gMade);
+    gOf = Events::sInstance ? Events::sInstance : &gEvents;
+    gOfAt = a3(Events::sInstance);
+    for (uint32_t i = 0; i < 7; ++i)
+        if (parts[i])
+            image(img, i, true);
+    for (const sead::ListNode* n = gOf->changed.slots.front(); n != gOf->changed.slots.end(); n = n->next)   // the others there name them
+        img.name(n, static_cast<const sead::TListMember<Events::Event::Slot>*>(n)->data->objectAddress3ds + 0x10, sound_image::kNodes);
+    std::copy(kept, kept + 8, gMade);
+    gOf = &gEvents;
+    gOfAt = kEvents;
+}
 
 bool linkEventsOp(const std::string& text, std::string& answer, std::string& blocks, std::vector<const sead::Heap*>& heaps) {
     std::istringstream in(text);

@@ -32,7 +32,10 @@ struct HeapSafeString;
 class LinkModels;
 struct UiNode;
 namespace player {
-class HitReceiver;
+class Player;
+class PlayerPart604;
+class StateMachine;
+struct WallWay;
 }
 namespace display {
 class BchResource;
@@ -614,7 +617,6 @@ struct Object0070D858 {
 // The object at 0x00711010 (0x18 bytes): Link's models and motions, and the Player (docs/link-models.md).
 struct Object00711010 {
     static constexpr uint32_t k3dsSize = 0x18;
-    struct Part14;
 
     Object00711010() = default;   // one the tests make outside any heap
     Object00711010(sead::Heap* disposerHeap, uint32_t address3ds) : singletonDisposer(disposerHeap, address3ds) {}
@@ -630,7 +632,13 @@ struct Object00711010 {
 
     sead::SingletonDisposer<Object00711010> singletonDisposer;   // +0x00
     LinkModels* models = nullptr;                                // +0x10
-    Part14* m14 = nullptr;   // +0x14: the Player
+    player::Player* m14 = nullptr;                               // +0x14: Link
+
+    // 0x005182D0, as his world is made ready: Link made (Object00706E20::spawnActor) where nothing is, and kept. FIX (A): with
+    // no object it is used through null.
+    static void makeLink(Object00711010* self);
+    // 0x00518488, as his world ends: he stands still (Player::stand). FIX (A): the same.
+    static void leaveLink(Object00711010* self);
 
     // 0x001DB518, which runs on into 0x001DB520, when a kind of place is dropped: what Link does with the things he holds is
     // over, and his +0x614's +0x7C is 0. FIX (A): with none of them the original goes through null.
@@ -712,128 +720,26 @@ struct StageEntrance;
 // The object at 0x0070FB60: Link, for the rest of the game to ask about. The Player's constructor (0x001DEA54) makes it
 // (0x003614CC), and 0x003613F0 gives it the Player (+0x10) and places in him: +0x1C is the Player's +0x3D0.
 struct Object0070FB60 {
-    struct Part14 {
-        // What he does now, as far as the camera reads it.
-        struct Part48 {
-            uint32_t m58 = 0;   // +0x58: the angle he aims at
-        };
-        int16_t m42 = 0;    // +0x42
-        const Part48* m48 = nullptr;   // +0x48
-        Object0070B728Part44* m70 = nullptr;   // +0x70: the event of a way in (WayInEvent)
-        uint8_t m7C = 0;    // +0x7C
-        // Link's state machine is this part (player::StateMachine): whoever makes it gives its check53FD30 here.
-        bool (*check53FD30)(Part14& self, uint32_t flag) = nullptr;
-        uint32_t m88 = 0;   // +0x88: the angle of the entrance he walks in by
-        float m8C = 0.0f;   // +0x8C: and how far along it he is from it
-        int8_t mC0 = 0;     // +0xC0
-    };
-    struct Part28 {
-        float m04 = 1.0f;   // +0x04: not 1 while Link is flat on a wall (not checked in play)
-        float m08 = 0.0f, m10 = 0.0f;   // +0x08, +0x10: x and z of a way, which the camera takes its own from then
-        // Two more, the wall's to either side of him by how the camera uses them (0x0034CE10): not checked in play.
-        float m24 = 0.0f, m2C = 0.0f;   // +0x24, +0x2C
-        float m3C = 0.0f, m44 = 0.0f;   // +0x3C, +0x44
-    };
-    struct Part1C {
-        float m00 = 0.0f;   // +0x00
-        float m04 = 0.0f;   // +0x04
-        float m08 = 0.0f;   // +0x08
-    };
-    // The Player, as far as others read him.
-    struct Part10 {
-        struct Part5FC {
-            float m24 = 0.0f;     // +0x24
-            uint32_t m2C = 0;     // +0x2C: an angle
-        };
-        struct Part604 {
-            struct Part28 {
-                display::ModelInstance* m08 = nullptr;   // +0x08
-            };
-            Part28* m28 = nullptr;   // +0x28
-            uint32_t m5C = 0;     // +0x5C
-            uint8_t m324 = 0;     // +0x324
-            uint16_t m328 = 0;    // +0x328
-        };
-        struct Part618 {
-            float place[3] = {};  // +0x14
-            uint8_t m2C = 0;      // +0x2C
-        };
-        struct Part40C {
-            // 0x002557A0, when a kind of place is made ready: the kind's two bytes, and with `own` what dropKind kept.
-            void prepareKind(bool own);
-            // 0x00255070, when a kind of place is dropped: two of its bytes kept by the kind and cleared, and what it has at
-            // +0x04 to +0x1C let go of when there is something (+0x20).
-            void dropKind();
+    static constexpr uint32_t k3dsSize = 0x30;
+    Object0070FB60() = default;   // one the tests make outside any heap
+    Object0070FB60(sead::Heap* disposerHeap, uint32_t address3ds) : singletonDisposer(disposerHeap, address3ds) {}
 
-            Part10* m00 = nullptr;   // +0x00: whose it is
-            uint32_t m04[5] = {};    // +0x04
-            uint32_t m18 = 0;        // +0x18
-            int8_t m1C = -1;         // +0x1C: a number among the owner's parts at +0x694, -1 for none
-            uint8_t m20 = 0;         // +0x20
-            uint8_t m24 = 0;         // +0x24: keys the play screen shows after those of the next
-            uint8_t m25 = 0;         // +0x25: keys it shows first
-            // +0x28: how good each item of his is, by its number (0x0055696C); 0x11's is +0x18 as it was let go of.
-            int32_t m28[0x2D] = {};
-            uint32_t mDC[5] = {};    // +0xDC: +0x04 on, the same
-            uint8_t m10C[0x40] = {}; // +0x10C: +0x24, by the kind of place left (below 0x20)
-            uint8_t m14C[0x40] = {}; // +0x14C: +0x25, the same
-        };
-        uint32_t m2CC = 0;     // +0x2CC: his number among the actors
-        uint32_t m2E0 = 0;     // +0x2E0: an actor's
-        struct Part344 {
-            int32_t m2C = 0;   // +0x2C: the kind of place
-        };
-        struct Part694 {
-            int8_t m05 = 0;   // +0x05: an item's number
-        };
-        // 0x001DBD7C
-        static void prepareKind(Part10* self);
-        // 0x0052EB40: which of +0x694 has `value`, or -1.
-        int8_t part694With(int8_t value) const;
+    // 0x003614CC: made once in `heap` (the current heap when null); with no room, none.
+    static void createInstance(sead::Heap* heap);
+    static void deleteSingleton_();   // its disposer's (vtable 0x006EF7DC)
+    // 0x003613F0: Link and his state machine given, and the places of his that others ask for. FIX (A): with no object or no
+    // Player it is used through null.
+    static void setUp(Object0070FB60* self, player::Player* player, player::StateMachine* machine);
 
-        Part344* m344 = nullptr;   // +0x344
-        float m368[3] = {};    // +0x368: his place, as he was last put somewhere
-        Part1C m3D0;           // +0x3D0: his place
-        Part40C part40C;   // +0x40C
-        float m3DC = 0.0f;     // +0x3DC
-        float m3E4 = 0.0f;     // +0x3E4
-        uint32_t m3E8 = 0;     // +0x3E8: an angle
-        uint8_t m598 = 0;      // +0x598: his life, four to a heart
-        uint8_t maxLife = 0;   // +0x599: the most it can be
-        Part28 m5AC;           // +0x5AC
-        Part5FC* m5FC = nullptr;   // +0x5FC
-        Part604* m604 = nullptr;   // +0x604
-        player::HitReceiver* m608 = nullptr;   // +0x608
-        Part14* m614 = nullptr;    // +0x614
-        Part618* m618 = nullptr;   // +0x618
-        struct Model {
-            display::ModelInstance* instance = nullptr;   // +0x10
-            int32_t joint = 0;    // +0x80: the joint of its skeleton whose place is Link's (jointPosition)
-        };
-        Model* model = nullptr;   // +0x600
-        uint32_t m620 = 0;        // +0x620: the number of an actor (what it is in play is not traced)
-        struct Part630 {
-            display::ModelInstance* m04 = nullptr;   // +0x04
-        };
-        Part630* m630[25] = {};   // +0x630
-        Part694 m694[3];          // +0x694: 12 bytes each
-        // 0x0052E5E4: whether one of the three has the item `item`.
-        static bool hasItem(const Part10* player, int32_t item);
-    };
-    struct Part18 {
-        float m4E4[3] = {};   // +0x4E4
-    };
-    struct Part2C {
-        uint32_t m00 = 0;   // +0x00
-    };
-    Part10* m10 = nullptr;   // +0x10
-    Part14* m14 = nullptr;   // +0x14
-    Part18* m18 = nullptr;   // +0x18
-    Part1C* m1C = nullptr;   // +0x1C
-    const Part1C* m20 = nullptr;     // +0x20: the Player's +0x3DC: how far he moves in a frame
-    const uint32_t* m24 = nullptr;   // +0x24: the Player's +0x3E8: the angle he looks at
-    Part28* m28 = nullptr;   // +0x28
-    Part2C* m2C = nullptr;   // +0x2C
+    sead::SingletonDisposer<Object0070FB60> singletonDisposer;   // +0x00
+    player::Player* m10 = nullptr;           // +0x10: Link
+    player::StateMachine* m14 = nullptr;     // +0x14: his state machine (his +0x614)
+    player::PlayerPart604* m18 = nullptr;    // +0x18: his +0x604
+    float* m1C = nullptr;                    // +0x1C: his +0x3D0: where he is
+    float* m20 = nullptr;                    // +0x20: his +0x3DC: how far he moves in a frame
+    uint32_t* m24 = nullptr;                 // +0x24: his +0x3E8: the angle he looks at
+    player::WallWay* m28 = nullptr;          // +0x28: his +0x5AC
+    uint32_t* m2C = nullptr;                 // +0x2C: his +0x620
 
     // 0x001DD0C0 (falling into 0x001DD0C8), when the area's lights change: the numbers his models take for their material
     // states, `set0` for his own and those he holds at +0x630, `set3` for +0x604's, whose meshes' +0x89 is told `own`;
@@ -854,7 +760,7 @@ struct Object0070FB60 {
     uint8_t part10Byte598() const;
 
     // 0x005568A4: the most his life can be, four to a heart; 0x00556984 and 0x005569F8: his two kinds of small key
-    // (Part40C::m25 and m24). FIX (A), the three: with no object or no Player they are read through null.
+    // (PlayerItems::m25 and m24). FIX (A), the three: with no object or no Player they are read through null.
     static uint8_t maxLife(const Object0070FB60* link);
     static uint8_t firstKeys(const Object0070FB60* link);
     static uint8_t otherKeys(const Object0070FB60* link);
@@ -905,10 +811,9 @@ struct Object0070FB60 {
     // 0x0052E94C (falling into 0x0052E954): what the play camera asks of Link, all of it written.
     static void tellCamera(CameraSubject& out);
 
-    static Object0070FB60* sInstance;   // 0x0070FB60
+    static Object0070FB60* sInstance;                                      // 0x0070FB60
+    static sead::SingletonDisposer<Object0070FB60>* sSingletonDisposer_;   // 0x0070FB64
 };
-
-struct Object00711010::Part14 : Object0070FB60::Part10 {};
 
 // What the camera looks after, as Link tells it (0x34 bytes on the caller's stack: 0x004ED2F4, 0x004ED740).
 struct CameraSubject {
@@ -919,7 +824,7 @@ struct CameraSubject {
     float m10[3] = {};               // +0x10
     uint16_t m1C = 0;                // +0x1C: bit 0, he stands still; bit 1, his +0x604's +0x324's bit 3
     uint16_t m1E = 0;                // +0x1E
-    const Object0070FB60::Part28* m20 = nullptr;   // +0x20
+    const player::WallWay* m20 = nullptr;   // +0x20
     uint32_t m24 = 0;                // +0x24
     float floor = 0.0f;              // +0x28: his room's least height
     uint8_t m2C = 0;                 // +0x2C: his +0x614's +0x42 is 0x67

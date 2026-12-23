@@ -13,6 +13,7 @@
 #include "game/engine/mtx_math.h"
 #include "game/engine/vec_math.h"
 #include "game/sead/mathf.h"
+#include "game/player/player.h"
 
 namespace albw {
 
@@ -232,7 +233,7 @@ void FollowView::reset(uint32_t yaw_) {
     const Object0070FB60* const link = Object0070FB60::sInstance;
     if (!link)
         originalFaults(0x0034CCE8, "no Link: read through null");
-    const Object0070FB60::Part28* const way = link->m28;
+    const player::WallWay* const way = link->m28;
     if (!way)
         originalFaults(0x0034CCEC, "Link with no part at +0x28");
     if (isOne(way->m04)) {
@@ -241,7 +242,7 @@ void FollowView::reset(uint32_t yaw_) {
         turnFlat();
         m164 = 0;
         m22A = 1;
-        yaw = sead::angleIdx(way->m10, way->m08);   // 0x004904CC
+        yaw = sead::angleIdx(way->m08[2], way->m08[0]);   // 0x004904CC
         flatDistance = zoom.distance;
         flatHeight = height;
         flatFov = zoom.fov;

@@ -17,7 +17,11 @@ constexpr int kExitNoLibrary = 95;        // noLibrary
 
 [[noreturn]] void notPorted(uint32_t address);
 
-// Called by notPorted, noLibrary and originalFaults with the address (and whether the original faults there) before
+// Where ported code reaches something of the game that ours has, but in a form the caller is not joined to yet: a function that
+// is ported, or a global (by its address). The program stops as notPorted's does, and says which.
+[[noreturn]] void notJoined(uint32_t address);
+
+// Called by notPorted, notJoined, noLibrary and originalFaults with the address (and whether the original faults there) before
 // the program ends; none by default. The tests' program reads what was made up to a stop with it
 // (tests/objects/startup_cli.cpp); it must return.
 using StopHook = void (*)(uint32_t address, bool faults);

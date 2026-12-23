@@ -58,8 +58,8 @@ struct : albw::StreetPassMgr {
 alignas(albw::MsgMgr::Shown) unsigned char gShownBytes[sizeof(albw::MsgMgr::Shown)];
 albw::MsgMgr::Shown& gShown = *reinterpret_cast<albw::MsgMgr::Shown*>(gShownBytes);
 albw::Object0070FB60 gLink;
-albw::Object0070FB60::Part10 gPlayer;
-albw::Object0070FB60::Part2C gLinkWord;
+Kept<albw::player::Player> gPlayer;
+uint32_t gLinkWord;
 albw::Object007142C8 gStepUi;
 albw::Object0070D858 gStepRace;
 albw::Actor gActor;
@@ -244,7 +244,7 @@ bool worldStepOp(const std::string& op, const std::vector<std::string>& w, std::
             RenderSingleton::sInstance = gRender.clear();
         if (albw::EngineSingleton* const engine = albw::EngineSingleton::sInstance; engine && !engine->backgroundLoad)
             engine->backgroundLoad = gLoad.clear();
-        gLink.m10 = &gPlayer;
+        gLink.m10 = &gPlayer.renew();
         gLink.m2C = &gLinkWord;
         albw::Object0070FB60::sInstance = &gLink;
         albw::MsgMgr::sInstance->m64 = &gShown;
@@ -322,14 +322,14 @@ bool worldStepOp(const std::string& op, const std::vector<std::string>& w, std::
     } else if (op == "womay") {
         events->m10 = uint8_t(x(0));
     } else if (op == "wolink") {
-        gPlayer.m2CC = x(0);
+        gPlayer->m2CC = x(0);
         std::fill(std::begin(gTable), std::end(gTable), nullptr);
         gTable[x(0) >> 22] = &gActor;
         gActor.m2D7 = uint8_t(x(1));
         gActor.m2E0 = x(2);
         gActor.m2CC = x(3);
         gLink.m2C = w.at(4) == "none" ? nullptr : &gLinkWord;
-        gLinkWord.m00 = w.at(4) == "none" ? 0 : x(4);
+        gLinkWord = w.at(4) == "none" ? 0 : x(4);
     } else if (op == "wolack") {
         const std::string& n = w.at(0);
         if (n == "fx")

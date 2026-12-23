@@ -36,6 +36,7 @@
 #include "game_ui_image.h"
 #include "h_ops.h"
 #include "layout_anim_ops.h"
+#include "made_player.h"
 #include "game/common/stage_object.h"
 #include "platform/ctr/le_bytes.h"
 #include "quiet_actor.h"
@@ -139,7 +140,7 @@ struct RoomExits : albw::FileSelectRoom {
 
 // Link, his Player, the camera's path and three areas' lights: the test's own, clear until a case says otherwise.
 inline albw::Object0070FB60 gLink;
-inline albw::Object0070FB60::Part10 gPlayer;
+inline Kept<albw::player::Player> gPlayer;
 // The camera's animation: contents of 12 bytes, how long it is at +0x08.
 struct MadeAnimation {
     uint8_t bytes[0x44] = {}, header[0x44] = {};
@@ -274,7 +275,7 @@ inline void standIn() {
         l->state = next;
     };
     p.startTour = [](albw::TaskFileSelect* t) { log(0x0029B9CC, {t == current()}); };
-    gLink.m10 = &gPlayer;
+    gLink.m10 = &gPlayer.renew();
     albw::Object0070FB60::sInstance = &gLink;
     p.stepCamera = [](albw::FileSelectCamera* c) { log(0x00122C78, {c == current()->camera, albw_f32_bits(c->m90)}); };
     p.leaveCamera = [](albw::FileSelectCamera* c) { log(0x00122E08, {c == current()->camera}); };
@@ -448,9 +449,9 @@ inline std::string line() {
     }
     if (albw::Object0070FB60::sInstance && gLink.m10) {
         out += "|l";
-        for (float f : gPlayer.m368)
+        for (float f : gPlayer->m368)
             add({albw_f32_bits(f)});
-        add({albw_f32_bits(gPlayer.m3D0.m00), albw_f32_bits(gPlayer.m3D0.m04), albw_f32_bits(gPlayer.m3D0.m08), gPlayer.m3E8});
+        add({albw_f32_bits(gPlayer->m3D0[0]), albw_f32_bits(gPlayer->m3D0[1]), albw_f32_bits(gPlayer->m3D0[2]), gPlayer->m3E8});
         for (int i = 0; gHasAreas && i < 3; ++i)
             for (const albw::Object006E62DC* o : {static_cast<const albw::Object006E62DC*>(&gFirst[i]),
                                                   static_cast<const albw::Object006E62DC*>(&gSecond[i])})
@@ -916,7 +917,7 @@ bool op(const std::string& name, const std::vector<std::string>& words, X x0, se
             c.paused = uint8_t(x(4));
         }
         else if (what == "link") {   // 0 no object, 1 it and the Player, 2 it alone
-            gLink.m10 = v == 1 ? &gPlayer : nullptr;
+            gLink.m10 = v == 1 ? &gPlayer.get() : nullptr;
             albw::Object0070FB60::sInstance = v ? &gLink : nullptr;
         }
         else if (what == "areas") {   // n areas: the first with both its places' objects, then the second's, then the first's alone

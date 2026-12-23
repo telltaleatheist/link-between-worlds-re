@@ -74,9 +74,9 @@ bool railPlace(const PlayerRail* r, float out[3]) {
 // the animation (0x0028C8EC).
 void TalkAction::playAnim(int32_t anim) {
     StateMachineHost& host = machine->host;
-    const int32_t frames = model->m3C.m16 == 0xAC ? 0 : 6;
-    host.playAnim(&model->m3C, anim, 1, true, frames);
-    host.playAnim(&model->m5C, anim, 1, true, frames);
+    const int32_t frames = model->upper.number == 0xAC ? 0 : 6;
+    host.playAnim(&model->upper, anim, 1, true, frames);
+    host.playAnim(&model->lower, anim, 1, true, frames);
     int32_t mode;
     switch (anim) {
     case 0x9F: mode = 0; break;
@@ -94,7 +94,7 @@ void TalkAction::playAnim(int32_t anim) {
 // look at, his look is let go unless the Player's +0x6BF is set.
 void TalkAction::lookAtTarget() {
     StateMachineHost& host = machine->host;
-    Player610* p = player->m610;
+    PlayerPart610* p = player->m610;
     const auto looked = [p](FoundActor* t) { return t && static_cast<void*>(t) != static_cast<void*>(p); };
     if (!looked(p->m18) || host.refindActor(p->m18) == 0) {
         if (player->m6BF == 0)
@@ -127,9 +127,9 @@ void TalkAction::putSwordAway() {
         return;
     StateMachineHost& host = machine->host;
     machineByte(machine, 0xC7) = 0;
-    if (model->m3C.m16 == 0x88) {
-        if (host.call53EDBC(&model->m3C) == 0) {
-            if (albw_fcmp_ge(host.call53EE30(&model->m3C), 0.0f))
+    if (model->upper.number == 0x88) {
+        if (host.call53EDBC(&model->upper) == 0) {
+            if (albw_fcmp_ge(host.call53EE30(&model->upper), 0.0f))
                 machine->m84 = 0xFF;
             return;
         }
@@ -137,8 +137,8 @@ void TalkAction::putSwordAway() {
     } else {
         const int8_t out = int8_t(machine->m84);
         if (out == 0) {
-            host.playAnim(&model->m3C, 0x88, 1, true, 6);
-            host.playAnim(&model->m5C, 0x88, 1, true, 6);
+            host.playAnim(&model->upper, 0x88, 1, true, 6);
+            host.playAnim(&model->lower, 0x88, 1, true, 6);
             host.playSwordPutIn(host.object711F50());
             return;
         }
@@ -146,8 +146,8 @@ void TalkAction::putSwordAway() {
             machine->m84 = 0xFF;
     }
     const int32_t anim = host.machineAnim(machine);
-    host.playAnim(&model->m3C, anim, 1, true, 6);
-    host.playAnim(&model->m5C, anim, 1, true, 6);
+    host.playAnim(&model->upper, anim, 1, true, 6);
+    host.playAnim(&model->lower, anim, 1, true, 6);
 }
 
 // 0x002DDCE0: FlowRailMove's animation by its speed: standing (0) at 0, else walking (7) or running (10) by +0x98, its
@@ -155,23 +155,23 @@ void TalkAction::putSwordAway() {
 void TalkAction::railAnim(float speed) {
     StateMachineHost& host = machine->host;
     if (speed == 0.0f) {
-        host.playAnim(&model->m3C, 0, 1, true, 6);
-        host.playAnim(&model->m5C, 0, 1, true, 6);
+        host.playAnim(&model->upper, 0, 1, true, 6);
+        host.playAnim(&model->lower, 0, 1, true, 6);
     } else if (m98 == 1 || m98 == 0) {
         const int32_t anim = m98 == 1 ? 10 : 7;
-        host.playAnim(&model->m3C, anim, 1, true, 6);
-        host.playAnim(&model->m5C, anim, 1, true, 6);
+        host.playAnim(&model->upper, anim, 1, true, 6);
+        host.playAnim(&model->lower, anim, 1, true, 6);
         float rate = speed * 16.0f * fromBits(m98 == 1 ? 0x40066666u : 0x402CCCCCu);   // 2.1, and 2.7 a bit under
         if (albw_f32_bits_s(rate) < 0x3F800000)
             rate = 1.0f;
-        host.call28D7A4(&model->m3C, rate);
-        host.call28D7A4(&model->m5C, rate);
+        host.call28D7A4(&model->upper, rate);
+        host.call28D7A4(&model->lower, rate);
         host.footstepSounds(this, anim, 1.0f);
     } else {
         host.call2D5350(this, 0, 7, m94);
     }
     if (*m44 != 0)
-        host.playAnim(&model->m3C, 0x59, 1, true, 6);
+        host.playAnim(&model->upper, 0x59, 1, true, 6);
 }
 
 // 0x002DD5B0
@@ -262,8 +262,8 @@ void TalkAction::talkFrame(int16_t state) {
     StateMachineHost& host = machine->host;
     if (state != 0x95) {
         putSwordAway();
-        if (state == 0x91 && model->m3C.m16 == 0x63)
-            host.call28D7A4(&model->m3C, 0.6f);
+        if (state == 0x91 && model->upper.number == 0x63)
+            host.call28D7A4(&model->upper, 0.6f);
     }
     chase_integer(*angle, int32_t(m58), 0.1f);
     if (state != 0x95)
@@ -308,7 +308,7 @@ void TalkAction::frame(int16_t state, uint32_t) {
         }
         chase_integer(*angle, int32_t(m58), 0.15f);
         lookAtTarget();
-        if (host.call53EDBC(&model->m3C) == 0)
+        if (host.call53EDBC(&model->upper) == 0)
             return;
         if (m8A != 0) {
             if (m8E != -1) {
@@ -337,15 +337,15 @@ void TalkAction::frame(int16_t state, uint32_t) {
                 playAnim(m8C);
                 m9C = 1;
             } else if (m9C == 1) {
-                if (host.call53EDBC(&model->m3C) != 0 && m8E != -1) {
+                if (host.call53EDBC(&model->upper) != 0 && m8E != -1) {
                     playAnim(m8E);
                     m9C = 2;
                 }
             } else if (m9C == 2) {
-                host.call53EDBC(&model->m3C);
+                host.call53EDBC(&model->upper);
             }
             if (*m44 != 0)
-                host.playAnim(&model->m3C, 0x59, 1, true, 6);
+                host.playAnim(&model->upper, 0x59, 1, true, 6);
         }
         lookAtTarget();
         switch (uint32_t(step)) {

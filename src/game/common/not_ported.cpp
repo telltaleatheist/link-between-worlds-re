@@ -26,6 +26,15 @@ void notPorted(uint32_t address) {
     stopProgram(kExitNotPorted, line);
 }
 
+void notJoined(uint32_t address) {
+    if (sStopHook)
+        sStopHook(address, false);
+    char line[100];
+    std::snprintf(line, sizeof line, "what is at 0x%08X is there, but what asks for it is not joined to it yet",
+                  static_cast<unsigned>(address));
+    stopProgram(kExitNotPorted, line);
+}
+
 void noLibrary(uint32_t address, const char* what) {
     if (sStopHook)
         sStopHook(address, false);

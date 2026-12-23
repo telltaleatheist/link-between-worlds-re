@@ -1017,7 +1017,7 @@ void MusicMachine3::enter00258998() {
     }
     if (!SoundSystem::sInstance)
         originalFaults(0x002589C8, "no sound system");
-    m44[4] = SoundSystem::sInstance->m58[4];   // +0x54 = the system's +0x68
+    m44[4] = SoundSystem::sInstance->m5C[3];   // +0x54 = the system's +0x68
     m44[6] = 0;                                // +0x5C
 }
 
@@ -1033,7 +1033,7 @@ void MusicMachine3::enter00258830() {
     }
     if (!SoundSystem::sInstance)
         originalFaults(0x00258860, "no sound system");
-    m44[4] = SoundSystem::sInstance->m58[4];
+    m44[4] = SoundSystem::sInstance->m5C[3];
     m44[6] = 0;
 }
 

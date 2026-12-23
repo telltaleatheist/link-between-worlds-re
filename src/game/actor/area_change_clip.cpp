@@ -94,7 +94,7 @@ void AreaChangeClip::inside() {
         originalFaults(0x00261220, "no object at 0x0070FB60");
     if (!link->m1C)   // FIX (A): docs/fixes.md
         originalFaults(0x00115C74, "Link with no place: read through null");
-    const float place[3] = {link->m1C->m00, link->m1C->m04, link->m1C->m08};
+    const float place[3] = {link->m1C[0], link->m1C[1], link->m1C[2]};
     float toClip[3];
     vec3_sub(toClip, m3D0, place);
     StageEntrance entrance;

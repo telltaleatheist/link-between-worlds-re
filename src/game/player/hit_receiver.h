@@ -16,7 +16,7 @@ struct ActorReaction;
 
 namespace player {
 
-struct Player;
+class Player;
 
 // What hit Link, as the object's +0x350 points to it (0x002927A0 reads it).
 struct HitInfo {

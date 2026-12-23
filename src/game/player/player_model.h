@@ -1,7 +1,6 @@
 // Link's drawn model (docs/link-models.md, "His body"): the object of 0x144 bytes at the Player's +0x600, with an instance of each of
 // the two models of Link_model's file, the animations that choose the version of each part of him, the two that move him and the
-// picture of him drawn beforehand. The binary has no type names; these names are ours. effect_slots.h's Model is the part of it that
-// Link's state machine is tested with.
+// picture of him drawn beforehand. The binary has no type names; these names are ours.
 #ifndef ALBW_GAME_PLAYER_PLAYER_MODEL_H
 #define ALBW_GAME_PLAYER_PLAYER_MODEL_H
 
@@ -19,6 +18,7 @@ struct FollowingView;
 }  // namespace display
 
 class ActorEffects;
+struct EffectLinkArg;
 namespace player {
 class StateMachine;
 }
@@ -87,6 +87,9 @@ public:
     void setLit(bool on);               // 0x0028C788: his materials drawn with a color laid over them
     void plainColor(int32_t word);      // 0x0028C8A0: a color of all his materials as it was made
     void colorAll(int32_t word, uint32_t color);
+    // 0x0028BF6C: `effects`, which are his, put on his model and told where it is; `arg` is what they will be made with. FIX (A):
+    // with no `self` it is used through null.
+    static void giveEffects(LinkModel* self, ActorEffects* effects, EffectLinkArg& arg);
 
     display::ModelInstance* instance;               // +0x10: Link_model
     display::ModelInstance* second = nullptr;       // +0x14: Link_model_sl, posed by the first one's skeleton

@@ -34,7 +34,7 @@ WorldParts gWorldParts = {
     [](sead::Heap*) { notPorted(0x004C6668); },
     [](CollisionMgr&) { notPorted(0x004AB3EC); },
     [](sead::Heap* heap) { Object00711010::createInstance(heap); },
-    [](Object00711010*) { notPorted(0x005182D0); },
+    Object00711010::makeLink,
     CameraValues::createInstance,
     [](sead::Heap*) { notPorted(0x0051AA64); },
     [](Object007142C8*) { notPorted(0x005191F4); },
@@ -42,7 +42,7 @@ WorldParts gWorldParts = {
     [](TaskCourse& task) { albw::prepareCourse(task); },
     [](TaskCourse&) { albw::enterCourse(); },
     [](TaskCourse&) { albw::exitCourse(); },
-    [](Object00711010*) { notPorted(0x00518488); },
+    Object00711010::leaveLink,
     [](CollisionMgr&) { notPorted(0x004A99E0); },
 };
 

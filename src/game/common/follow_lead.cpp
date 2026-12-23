@@ -14,6 +14,7 @@
 #include "game/engine/mtx_math.h"
 #include "game/engine/vec_math.h"
 #include "game/graphics/render_singleton.h"
+#include "game/player/player.h"
 
 namespace albw {
 
@@ -136,7 +137,7 @@ void FollowView::Lead::step(const CameraSubject& subject, const float from[3], b
     if (!PlayCamera::sInstance)
         originalFaults(0x00589084, "no play camera: read through null");
     float area[3], holds[3];
-    if (!PlayCamera::sInstance->areaOffset(area, link->m1C ? &link->m1C->m00 : nullptr)) {
+    if (!PlayCamera::sInstance->areaOffset(area, link->m1C)) {
         vec3_add(holds, roomOffset(), m34);
         if (holds[0] == 0.0f && holds[1] == 0.0f && holds[2] == 0.0f)
             settle();

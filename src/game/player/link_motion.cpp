@@ -16,6 +16,7 @@
 #include "game/graphics/model_instance.h"
 #include "game/player/hit_receiver.h"
 #include "game/player/link_models.h"
+#include "game/player/player.h"
 #include "game/player/player_model.h"
 #include "game/player/player_states.h"
 #include "game/player/state_machine.h"
@@ -103,13 +104,13 @@ bool StateMachine::shieldInHand() const {
     if (mBC[7] != 0)   // +0xC3
         return false;
     const Player& him = there(player, 0x0054001C);
-    return him.m438 != 0 && him.m5B0 == albw_f32_bits(1.0f) && m84 == 0;
+    return him.part40C.m28[1] != 0 && !him.m5AC.flat() && m84 == 0;
 }
 
 // 0x0053F164
 bool StateMachine::item24InHand() const {
     const Player& him = there(player, 0x0053F16C);
-    if (him.m4C4 == 0 || him.m434 != 0 || him.m620 != 0)
+    if (him.part40C.m28[0x24] == 0 || him.part40C.m28[0] != 0 || him.m620 != 0)
         return false;
     const uint8_t kind = kindOf(current, 0x0053F1A0);
     return (current >= 0 && !(kStates[current].flags & 0x200)) || kind == 0x15;
@@ -120,7 +121,7 @@ bool StateMachine::lampAtHand() const {
     const Player& him = there(player, 0x0052E8D4);
     for (const ButtonSlot& button : him.m694)
         if (button.m05 == 12)
-            return there(him.m614, 0x0052E8F8).m42 != 0x9C;
+            return there(him.m614, 0x0052E8F8).current != 0x9C;
     return false;
 }
 
@@ -129,7 +130,7 @@ bool StateMachine::carries(const Player& player, int32_t state) {
     if (player.m620 == 0)
         return false;
     if (state == 0xB2)
-        state = int16_t(there(player.m614, 0x0053FF10).m42);
+        state = there(player.m614, 0x0053FF10).current;
     return kindOf(state, 0x0053FF18) != 0x13;
 }
 
@@ -234,7 +235,7 @@ int32_t LinkModel::standing(const player::StateMachine& machine) const {
     if (machine.mBC[9] != 0)   // +0xC5
         return kAppleBite;
     const player::Player& him = there(machine.player, 0x0053F7E8);
-    const player::Player604& stands = there(him.m604, 0x0053F7EC);
+    const player::PlayerPart604& stands = there(him.m604, 0x0053F7EC);
     if ((stands.m328 & 0x80) && stands.m33C == 0xC)
         return kSwimWait;
     if (player::StateMachine::carries(him, 0xB2))

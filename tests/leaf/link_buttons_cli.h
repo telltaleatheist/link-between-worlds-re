@@ -14,6 +14,8 @@
 #include "../../src/game/common/world_objects.h"
 #include "../../src/game/globals/globals.h"
 #include "../../src/game/player/effect_slots.h"
+#include "../../src/game/graphics/model_animator.h"
+#include "../../src/game/player/player.h"
 #include "../../src/game/player/player_buttons.h"
 #include "../../src/game/player/player_parts.h"
 #include "../../src/game/sead/controller_mgr.h"
@@ -21,53 +23,60 @@
 namespace link_buttons {
 
 using namespace albw::player;
+namespace display = albw::display;
+using albw::ActorProfile;
+using albw::LinkModel;
+using albw::LinkModels;
+using albw::SinCosTable;
 
 // The part's constructor asks its host only for the input; nothing else here is called.
 class ButtonHost : public EffectSlotHost {
 public:
     void* input = nullptr;
     const SinCosTable* sincos = nullptr;
-    const EffectTable* effectTable() override { return nullptr; }
-    void initCreateArg(EffectCreateArg*, uint32_t) override {}
-    EmitterSet* createEmitterSet(EffectCreateArg*) override { return nullptr; }
-    const uint32_t* emitterWord(EmitterSet*, int32_t, int32_t) override { return nullptr; }
-    void setEmitterValue(EmitterSet*, int32_t, int32_t, const void*) override {}
-    void fadeEmitterSet(EmitterSet*, int32_t, int32_t) override {}
-    void updateEmitterSet(EmitterSet*) override {}
-    int32_t emitterIndex(EmitterSet*, const SafeName&) override { return 0; }
-    void* emitterByName(EmitterSet*, const SafeName&) override { return nullptr; }
-    const Mtx34* jointMatrix80(Model*) override { return nullptr; }
-    const Mtx34* jointMatrix88(Model*) override { return nullptr; }
-    const Mtx34* jointMatrix90(Model*) override { return nullptr; }
-    const Mtx34* jointMatrix94(Model*) override { return nullptr; }
-    const Mtx34* jointMatrix9C(Model*) override { return nullptr; }
-    const Mtx34* jointMatrixA0(Model*) override { return nullptr; }
-    int32_t stateLevel(PlayerState*) override { return 0; }
-    void* actorProfile(uint32_t) override { return nullptr; }
-    uint32_t playerProfileId() override { return 0; }
-    void* allocate(uint32_t) override { return nullptr; }
-    ModelAnim* makeModelAnim(void*, int32_t, const SafeName&, int32_t) override { return nullptr; }
-    void bindAnimRes(ModelAnim*, int32_t, uint32_t) override {}
-    void bindAnim(ModelAnim*, int32_t, const SafeName&, uint32_t) override {}
-    void bindAnim2(ModelAnim*, int32_t, const SafeName&, uint32_t) override {}
-    void setAnimRange(ModelAnim*, int32_t, int32_t, const void*) override {}
-    AnimRate* makeAnimRate(int32_t, int32_t, int32_t) override { return nullptr; }
-    void setAnimRate(ModelAnim*, AnimRate*) override {}
-    void setAnimRate2(ModelAnim*, AnimRate*) override {}
-    void setSetFlags(EmitterSet*, int32_t, int32_t) override {}
-    void call566750(void*, EmitterSetRes*) override {}
-    void call4CF864(EmitterSet*, int32_t, int32_t) override {}
-    uint32_t inputRandomU32() override { return 0; }
+    const LinkModels* linkModels() override { return {}; }
+    void initCreateArg(display::ModelInstanceArg*, display::BchModel*) override {}
+    display::ModelInstance* createInstance(display::ModelInstanceArg*) override { return {}; }
+    const uint32_t* stateWord(display::ModelInstance*, int32_t, int32_t) override { return {}; }
+    void setStateWord(display::ModelInstance*, int32_t, int32_t, const void*) override {}
+    void setShown(display::ModelInstance*, int32_t, int32_t) override {}
+    void placeJoints(display::ModelInstance*) override {}
+    int32_t joint(display::ModelInstance*, const SafeName&) override { return {}; }
+    int32_t meshNamed(display::ModelInstance*, const SafeName&) override { return {}; }
+    const Mtx34* jointMatrix80(LinkModel*) override { return {}; }
+    const Mtx34* jointMatrix88(LinkModel*) override { return {}; }
+    const Mtx34* jointMatrix90(LinkModel*) override { return {}; }
+    const Mtx34* jointMatrix94(LinkModel*) override { return {}; }
+    const Mtx34* jointMatrix9C(LinkModel*) override { return {}; }
+    const Mtx34* jointMatrixA0(LinkModel*) override { return {}; }
+    int32_t stateLevel(PlayerItems*) override { return {}; }
+    const ActorProfile* actorProfile(uint32_t) override { return {}; }
+    uint32_t playerProfileId() override { return {}; }
+    void* allocate(uint32_t) override { return {}; }
+    display::ModelAnimator* makeAnimator(void*, int32_t, const SafeName&, int32_t) override { return {}; }
+    void setAnimation(display::ModelAnimator*, int32_t, display::BchAnimation*) override {}
+    void setJoints(display::ModelAnimator*, int32_t, const SafeName&, const display::BchResource*) override {}
+    void setMaterials(display::ModelAnimator*, int32_t, const SafeName&, const display::BchResource*) override {}
+    void setUpAnimator(display::ModelAnimator*, int32_t, int32_t, display::ModelInstance*) override {}
+    display::AnimatorRequest makeRequest(int32_t, int32_t, uint8_t) override { return {}; }
+    void playAgain(display::ModelAnimator*, const display::AnimatorRequest&) override {}
+    void ask(display::ModelAnimator*, const display::AnimatorRequest&) override {}
+    void call4CEA18(display::ModelInstance*, int32_t, int32_t) override {}
+    void restJoints(display::BchModel*, display::BchSkeleton*) override {}
+    void drawList2(display::ModelInstance*, int32_t, int32_t) override {}
+    uint32_t inputRandomU32() override { return {}; }
     void* inputPart340() override { return input; }
-    void stepAnim(ModelAnim*) override {}
-    void applyAnim(ModelAnim*, EmitterSet*, int32_t) override {}
+    void stepAnimator(display::ModelAnimator*) override {}
+    void applyAnimator(display::ModelAnimator*, display::ModelInstance*, int32_t) override {}
     const SinCosTable& sinCos() override { return *sincos; }
 };
 
 struct Scene {
     ButtonHost host;
     sead::ControllerBase pad{32, 0, 0, 0};
-    Player player;
+    // Never destroyed: his destructor tells the sound system, which is not here.
+    alignas(Player) unsigned char him[sizeof(Player)];
+    Player& player = *new (him) Player;
     PlayerPart5FC* part = nullptr;
     albw::Object0070B728 save;
     albw::Object0070B728Part44 busy;
@@ -111,12 +120,12 @@ inline void setUp(Scene& s, const uint8_t* part, const uint8_t* state) {
     s.part->m2C = u32(part + 0x2C);
     s.pad.padTrig = u32(state + 0);
     s.pad.padHold = u32(state + 4);
-    s.player.m6A5 = int8_t(state[8]);
-    s.player.m6B1 = int8_t(state[9]);
+    s.player.m694[1].m05 = int8_t(state[8]);
+    s.player.m694[2].m05 = int8_t(state[9]);
     s.engine->m23 = state[0xA];
     s.save.m44 = state[0xB] ? &s.busy : nullptr;
     std::memcpy(albw::g_00710DA8 + 0x14, state + 0xC, 4);
-    s.player.m5B0 = u32(state + 0x10);
+    std::memcpy(&s.player.m5AC.m04, state + 0x10, 4);
     albw::EngineSingleton::sInstance = s.engine;
     albw::Object0070B728::sInstance = &s.save;
 }

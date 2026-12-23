@@ -22,13 +22,13 @@ enum FieldSound : uint32_t {
 sead::SafeString sound(FieldSound which) { return sead::SafeString(gameTables().fieldSounds[which]); }
 
 // Link's +0x1C (his place, by its use here: not checked), read at `at` for the object and `at` + 4 for the part.
-const Object0070FB60::Part1C& linkPlace(uint32_t at) {
+const float* linkPlace(uint32_t at) {
     const Object0070FB60* link = Object0070FB60::sInstance;
     if (!link)
         originalFaults(at, "no Link object");
     if (!link->m1C)
         originalFaults(at + 4, "no part at Link's +0x1C");
-    return *link->m1C;
+    return link->m1C;
 }
 
 // Volcano's and Mountain's volume by Link's +0x04: 1.0 above 20.0 (a signed compare of its bits), 0.5 at 0 or below
@@ -79,7 +79,7 @@ void MusicMachine1::execute00259388() {
     SoundSystem::startRecordNamed(SoundSystem::sInstance, sound(kVolcano), &part78);
     if (!part78.started())
         return;
-    part78.setVolume(heightVolume(linkPlace(0x002593D8).m04), 0);
+    part78.setVolume(heightVolume(linkPlace(0x002593D8)[1]), 0);
 }
 
 // 0x00259460 (Mountain)
@@ -88,7 +88,7 @@ void MusicMachine1::execute00259460() {
     if (!part78.started())
         return;
     part78.setAutoStop(5);
-    part78.setVolume(heightVolume(linkPlace(0x002594BC).m04), 0);
+    part78.setVolume(heightVolume(linkPlace(0x002594BC)[1]), 0);
 }
 
 // 0x00259800 (HolyPlace): no record.
@@ -114,7 +114,7 @@ void MusicMachine1::execute00259850() {
     if (!part78.started())
         return;
     part78.setAutoStop(5);
-    const float z = linkPlace(0x002598AC).m08;
+    const float z = linkPlace(0x002598AC)[2];
     const uint32_t bits = albw_f32_bits(z);
     float v = 1.0f;
     if (bits > 0xC2A00000u) {
@@ -135,7 +135,7 @@ void MusicMachine1::execute0025A56C() {
     if (!part78.started())
         return;
     part78.setAutoStop(5);
-    const float z = linkPlace(0x0025A5C8).m08;
+    const float z = linkPlace(0x0025A5C8)[2];
     const uint32_t bits = albw_f32_bits(z);
     const float top = albw_f32_from_bits(0x3EB33333u);   // 0.35
     float v = top;
@@ -201,7 +201,7 @@ void MusicMachine1::execute0025AC00() {
         return;
     if (!SoundSystem::musicUnheld(SoundSystem::sInstance))
         return;
-    const float x = linkPlace(0x0025AD74).m00;
+    const float x = linkPlace(0x0025AD74)[0];
     const int32_t bits = int32_t(albw_f32_bits(x));
     float v;
     if (bits > 0x42700000)

@@ -9,6 +9,7 @@
 
 #include "bch_image.h"
 #include "block_image.h"
+#include "made_player.h"
 #include "game/actor/actor_profile.h"
 #include "game/app/resource_root.h"
 #include "game/common/object_00709df8.h"
@@ -35,7 +36,7 @@ using albw::Object0070FB60;
 using albw::display::BchAnimation;
 using albw::display::BchModel;
 using albw::display::BchResource;
-using Player = Object0070FB60::Part10;
+using albw::player::Player;
 
 constexpr uint32_t kLink = 0x20;
 
@@ -43,11 +44,10 @@ constexpr uint32_t kLink = 0x20;
 struct Around {
     alignas(Object00709DF8) unsigned char world[sizeof(Object00709DF8)];
     Object0070FB60 link;
-    Object00711010::Part14 player;
-    Object0070FB60::Part14 part614;
-    albw::player::Player hitPlayer;   // the same player, as what can hit him reads him
+    Player player;
+    MadeMachine part614;
     albw::player::HitReceiver part608;
-    Player::Part344 part344;
+    Bare<albw::EffectLink> part344;
     BchResource* file = nullptr;
 };
 Around* gAround;
@@ -68,11 +68,11 @@ void begin() {
     Object00709DF8::sInstance = world();
     Around& a = *gAround;
     a.player.m608 = &a.part608;
-    a.player.m614 = &a.part614;
-    a.player.m344 = &a.part344;
+    a.player.m614 = &a.part614.renew();
+    a.player.effects.m20 = &a.part344.get();
     a.player.part40C.m00 = &a.player;
-    a.part608.player = &a.hitPlayer;
-    a.hitPlayer.profile = albw::actorProfile(kLink);
+    a.part608.player = &a.player;
+    a.player.profile = albw::actorProfile(kLink);
     a.link.m10 = &a.player;
     Object0070FB60::sInstance = &a.link;
 }
@@ -101,11 +101,11 @@ void gone(const std::string& what) {
     else if (what == "p614")
         a.player.m614 = nullptr;
     else if (what == "p344")
-        a.player.m344 = nullptr;
+        a.player.effects.m20 = nullptr;
     else if (what == "actor")
         a.part608.player = nullptr;
     else if (what == "profile")
-        a.hitPlayer.profile = nullptr;
+        a.player.profile = nullptr;
     else if (what == "owner")
         a.player.part40C.m00 = nullptr;
     else if (what == "model")
@@ -194,7 +194,7 @@ void everything(BlockImage& image, bool items) {
 
 std::string playerLine() {
     const Around& a = *gAround;
-    const Player::Part40C& p = a.player.part40C;
+    const albw::player::PlayerItems& p = a.player.part40C;
     std::string out;
     const auto add = [&out](uint32_t v) { out += "," + hex(v); };
     for (uint32_t v : p.m04)
@@ -203,8 +203,8 @@ std::string playerLine() {
         add(v);
     for (const albw::ActorReaction* r : a.part608.m5C8)
         add(r ? uint32_t(r - albw::actorProfile(kLink)->reactions) : 0xFF);
-    add(uint8_t(a.part614.mC0));
-    add(uint32_t(a.part344.m2C));
+    add(uint8_t(a.part614.kept->mBC[4]));
+    add(uint32_t(a.part344->room));
     return out;
 }
 
@@ -280,8 +280,8 @@ bool linkModelsOp(const std::string& text, std::string& answer, std::string& blo
         }
         for (uint32_t i = 0; i < 3; ++i)
             p.m694[i].m05 = int8_t(x(i));
-        gAround->part614.mC0 = 0x55;
-        gAround->part344.m2C = 0x66;
+        gAround->part614->mBC[4] = 0x55;
+        gAround->part344->room = 0x66;
         Object00711010::sInstance->m14 = &gAround->player;
     } else if (verb == "kind") {
         Object00711010::prepareKind(Object00711010::sInstance);

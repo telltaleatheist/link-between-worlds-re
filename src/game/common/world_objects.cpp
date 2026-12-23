@@ -20,6 +20,10 @@
 #include "game/crt/runtime_leaves.h"
 #include "game/sead/heap.h"
 #include "game/sead/resource_mgr.h"
+#include "game/player/player.h"
+#include "game/player/state_machine.h"
+#include "game/player/player_model.h"
+#include "game/player/player_parts.h"
 
 namespace albw {
 
@@ -41,6 +45,7 @@ Object00711010* Object00711010::sInstance = nullptr;
 sead::SingletonDisposer<Object00711010>* Object00711010::sSingletonDisposer_ = nullptr;
 Object007142C8* Object007142C8::sInstance = nullptr;
 Object0070FB60* Object0070FB60::sInstance = nullptr;
+sead::SingletonDisposer<Object0070FB60>* Object0070FB60::sSingletonDisposer_ = nullptr;
 
 namespace {
 // Whether the scene is the main game's (the engine's +0x25 is 0), as two of the objects ask at `at` before they take a save.
@@ -137,12 +142,13 @@ void Object0070B728::connect(Object0070B728* self, Event::Slot& slot) {
 void Object0070FB60::putAt(const float place[3], uint32_t angle) {
     if (!sInstance)
         originalFaults(0x001DBE44, "Link put somewhere with no object at 0x0070FB60");
-    Part10* const player = sInstance->m10;
+    player::Player* const player = sInstance->m10;
     if (!player)
         originalFaults(0x001DBE5C, "Link put somewhere with no Player");
     for (int i = 0; i < 3; ++i)
         player->m368[i] = place[i];
-    player->m3D0 = {place[0], place[1], place[2]};
+    for (int i = 0; i < 3; ++i)
+        player->m3D0[i] = place[i];
     player->m3E8 = angle;
     const Object70BB18* const lights = Object70BB18::sInstance;
     if (!lights)
@@ -160,7 +166,7 @@ void Object0070FB60::putAt(const float place[3], uint32_t angle) {
 void Object0070FB60::jointPosition(float out[3]) const {
     if (!m10)
         originalFaults(0x00556948, "Link's place asked with nothing at +0x10");
-    const Part10::Model* const model = m10->model;
+    const LinkModel* const model = m10->model;
     if (!model)
         originalFaults(0x0053ECF8, "Link's place asked with no model");
     if (!model->instance)
@@ -169,7 +175,7 @@ void Object0070FB60::jointPosition(float out[3]) const {
         originalFaults(0x0053ED08, "Link's place asked of a model with no skeleton");
     if (!model->instance->skeleton->inverses)
         originalFaults(0x00556950, "Link's place asked of a skeleton with no matrices");
-    const float* const m = model->instance->skeleton->inverses[model->joint];
+    const float* const m = model->instance->skeleton->inverses[model->joints.center];
     out[0] = m[3];
     out[1] = m[7];
     out[2] = m[11];
@@ -187,7 +193,7 @@ bool Object0070B728::holds(const Actor* actor, uint32_t at) const {
     if (link) {
         if (!link->m2C)
             originalFaults(at, "no part at Link's +0x2C");
-        if (link->m2C->m00 == actor->m2CC)
+        if (*link->m2C == actor->m2CC)
             return true;
     }
     return m44->checkActor(*actor);
@@ -546,7 +552,7 @@ uint8_t Object0070FB60::part10Byte598() const {
 
 namespace {
 
-const Object0070FB60::Part10& playerOf(const Object0070FB60* link, uint32_t at) {
+const player::Player& playerOf(const Object0070FB60* link, uint32_t at) {
     if (!link)
         originalFaults(at, "no object of Link's");
     if (!link->m10)
@@ -556,7 +562,7 @@ const Object0070FB60::Part10& playerOf(const Object0070FB60* link, uint32_t at) 
 
 }  // namespace
 
-uint8_t Object0070FB60::maxLife(const Object0070FB60* link) { return playerOf(link, 0x005568A4).maxLife; }
+uint8_t Object0070FB60::maxLife(const Object0070FB60* link) { return playerOf(link, 0x005568A4).m599; }
 uint8_t Object0070FB60::firstKeys(const Object0070FB60* link) { return playerOf(link, 0x00556984).part40C.m25; }
 uint8_t Object0070FB60::otherKeys(const Object0070FB60* link) { return playerOf(link, 0x005569F8).part40C.m24; }
 
@@ -602,7 +608,7 @@ void Object007142C8::Part158::close() {
 bool Object0070FB60::part14Is(int32_t value) const {
     if (!m14)
         originalFaults(0x00556E80, "no part at Link's +0x14");
-    return m14->m42 == value;
+    return m14->current == value;
 }
 
 // 0x0053FD24. FIX (A): with no object or no part at its +0x14 the original reads through null.
@@ -611,18 +617,16 @@ bool Object0070FB60::check53FD24(const Object0070FB60* link) {
         originalFaults(0x0053FD24, "no object at 0x0070FB60");
     if (!link->m14)
         originalFaults(0x0053FD3C, "no part at Link's +0x14");
-    if (!link->m14->check53FD30)
-        notPorted(0x001DEA54);   // the Player's constructor, which makes the part
-    return link->m14->check53FD30(*link->m14, 0);
+    return link->m14->check53FD30(0);
 }
 
 // 0x0053FF30. FIX (A): a state past the table (or below 0) stops; the original reads the words that lie there.
 bool Object0070FB60::stateFlag4000() const {
     if (!m14)
         originalFaults(0x0053FF38, "no part at Link's +0x14");
-    if (uint32_t(int32_t(m14->m42)) >= uint32_t(player::kStateCount))
+    if (uint32_t(int32_t(m14->current)) >= uint32_t(player::kStateCount))
         originalFaults(0x0053FF44, "a state past the table of Link's states");
-    return (player::kStates[m14->m42].flags & 0x4000) != 0;
+    return (player::kStates[m14->current].flags & 0x4000) != 0;
 }
 
 namespace {
@@ -683,7 +687,7 @@ bool Object0070C8E0::serialTaken(int32_t serial) const {
 uint32_t Object0070FB60::aimAngle() const {
     if (!m14)
         originalFaults(0x0053F408, "no +0x14 on the Link object");
-    return m14->m48 ? m14->m48->m58 : 0;
+    return !m14->slot || std::holds_alternative<std::monostate>(*m14->slot) ? 0 : m14->action().m58;
 }
 
 // 0x00556D48
@@ -693,7 +697,7 @@ bool Object0070FB60::part14Has44() const {
     if (!Object0070B728::sInstance)
         originalFaults(0x00556D58, "no object at 0x0070B728");
     const Object0070B728Part44* const other = Object0070B728::sInstance->m44;
-    return other && other == m14->m70;
+    return other && other == static_cast<const Object0070B728Part44*>(m14->parts[4]);
 }
 
 // 0x00361580
@@ -709,20 +713,20 @@ void Object0070FB60::setPart14Byte7C(Object0070FB60* object, uint8_t value) {
 bool Object0070FB60::part14Is67() const {
     if (!m14)
         originalFaults(0x005569C0, "no part at Link's +0x14");
-    return m14->m42 == 0x67;
+    return m14->current == 0x67;
 }
 
 // 0x00556A04
 bool Object0070FB60::part14Is68To6A() const {
     if (!m14)
         originalFaults(0x00556A08, "no part at Link's +0x14");
-    return m14->m42 >= 0x68 && m14->m42 <= 0x6A;
+    return m14->current >= 0x68 && m14->current <= 0x6A;
 }
 
-bool Object0070FB60::Part10::hasItem(const Part10* player, int32_t item) {
+bool player::Player::hasItem(const Player* player, int32_t item) {
     if (!player)   // FIX (A)
         originalFaults(0x0052E5F8, "an item asked for with no Player: read through null");
-    for (const Part694& p : player->m694)
+    for (const ButtonSlot& p : player->m694)
         if (p.m05 == item)
             return true;
     return false;
@@ -733,20 +737,20 @@ bool Object0070FB60::hasItem(const Object0070FB60* link, uint32_t item) {
         return false;
     if (!link)   // FIX (A)
         originalFaults(0x00556A50, "an item asked for with no Link: read through null");
-    return Part10::hasItem(link->m10, int32_t(item));
+    return player::Player::hasItem(link->m10, int32_t(item));
 }
 
 bool Object0070FB60::part28Not1() const {
     if (!m28)
         originalFaults(0x00556E68, "no part at +0x28");
-    return albw_f32_bits(m28->m04) != 0x3F800000u;
+    return m28->flat();
 }
 
 void Object0070FB60::tellCamera(CameraSubject& out) {
     const Object0070FB60* const object = sInstance;   // FIX (A), here and below: docs/fixes.md
     if (!object)
         originalFaults(0x0052E94C, "no Link: the camera's look at him read through null");
-    const Part10* const p = object->m10;
+    const player::Player* const p = object->m10;
     if (!p)
         originalFaults(0x0052E95C, "Link with no Player");
     if (!p->m5FC)
@@ -754,13 +758,13 @@ void Object0070FB60::tellCamera(CameraSubject& out) {
     out.m08 = p->m5FC->m24;
     if (!p->m614)
         originalFaults(0x0052E970, "the Player with no part at +0x614");
-    const int16_t kind = p->m614->m42;
+    const int16_t kind = p->m614->current;
     out.way = p->m3E8;
     if (kind != 0x35 && kind != 0x37 && kind != 0x33 && kind != 0x2C && p->m5FC->m24 > 0.0f)   // 0x0054C998
         out.way = p->m5FC->m2C + 59652324u;   // the word at 0x00710DBC, set at start-up: 5 degrees
     if (!p->m604)
         originalFaults(0x0052E9A8, "the Player with no part at +0x604");
-    out.m1E = p->m604->m328;
+    out.m1E = uint16_t(p->m604->m328);
     out.m20 = &p->m5AC;
     out.m24 = p->m604->m5C;
     out.floor = Object0070C8E0::roomFloor(Object0070C8E0::sInstance);
@@ -769,7 +773,7 @@ void Object0070FB60::tellCamera(CameraSubject& out) {
     for (int i = 0; i < 3; ++i)
         out.m10[i] = object->m18->m4E4[i];
     out.m2C = kind == 0x67;
-    out.m1C = p->m3DC == 0.0f && p->m3E4 == 0.0f ? 1 : 0;
+    out.m1C = p->m3DC[0] == 0.0f && p->m3DC[2] == 0.0f ? 1 : 0;
     if (p->m604->m324 & 8)
         out.m1C |= 2;
     if (!p->m618)   // 0x00546244

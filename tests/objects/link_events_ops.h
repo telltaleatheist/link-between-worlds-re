@@ -9,6 +9,12 @@
 
 namespace objtest {
 
+class BlockImage;
+
+// Every byte of the seven events `parts` of a machine made in the game's own heaps, but for the tables of their states; what
+// nothing has written is 0.
+void linkEventsImage(BlockImage& image, void* const (&parts)[7]);
+
 // Runs `text` when it is one of link_events.py's operations; false when it is not.
 bool linkEventsOp(const std::string& text, std::string& answer, std::string& blocks, std::vector<const sead::Heap*>& heaps);
 

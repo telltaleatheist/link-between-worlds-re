@@ -24,6 +24,8 @@
 #include "game/sead/frame_heap.h"
 #include "game/sead/task_mgr.h"
 #include "game/sound/sound_system.h"
+#include "game/player/player.h"
+#include "game/player/state_machine.h"
 
 namespace albw {
 
@@ -144,7 +146,7 @@ void Object00709DF8::dropKind() {
 
 // 0x001DB518, which runs on into 0x001DB520
 void Object00711010::dropKind(Object00711010* self) {
-    Part14* const player = there(self, 0x001DB518).m14;
+    player::Player* const player = there(self, 0x001DB518).m14;
     const Object00709DF8* const world = Object00709DF8::sInstance;
     const bool own = world && static_cast<uint32_t>(static_cast<int32_t>(world->room.kind)) < 0x20;
     there(player, own ? 0x00255094 : 0x002550B0).part40C.dropKind();
@@ -152,7 +154,7 @@ void Object00711010::dropKind(Object00711010* self) {
 }
 
 // 0x00255070
-void Object0070FB60::Part10::Part40C::dropKind() {
+void player::PlayerItems::dropKind() {
     if (const Object00709DF8* const world = Object00709DF8::sInstance) {
         const uint32_t kind = static_cast<uint32_t>(static_cast<int32_t>(world->room.kind));
         if (kind < 0x20) {

@@ -16,6 +16,8 @@
 #include "game/player/hit_receiver.h"
 #include "game/sead/heap.h"
 #include "game/sead/resource_mgr.h"
+#include "game/player/player.h"
+#include "game/player/state_machine.h"
 
 namespace albw {
 
@@ -295,24 +297,24 @@ GetItemTable::GetItemTable(const uint8_t* file, uint32_t size) {
 // 0x005183A4
 void Object00711010::prepareKind(Object00711010* self) {
     display::ModelInstance::sShadowMode = 1;
-    Part14::prepareKind(there(self, 0x005183B4).m14);
+    player::Player::prepareKind(there(self, 0x005183B4).m14);
     display::ModelInstance::sShadowMode = -1;
 }
 
 // 0x001DBD7C
-void Object0070FB60::Part10::prepareKind(Part10* self) {
-    Part10& player = there(self, 0x001DBD84);
+void player::Player::prepareKind(Player* self) {
+    Player& player = there(self, 0x001DBD84);
     if (object00709DF8Is8Or26())   // 0x0028F7C8, with 0x004B083C
-        there(player.m614, 0x0028F7DC).mC0 = 0;
+        there(player.m614, 0x0028F7DC).mBC[0xC0 - 0xBC] = 0;
     const Room& room = there(Object00709DF8::sInstance, 0x001DBD94).room;
     player.part40C.prepareKind(room.kind == 7 || room.kind == 0x25);
     there(player.m608, 0x003619FC).prepareKind();
-    if (player.m344)   // 0x003521A8
-        player.m344->m2C = room.kind;
+    if (player.effects.m20)   // 0x003521A8
+        player.effects.m20->room = room.kind;
 }
 
 // 0x002557A0
-void Object0070FB60::Part10::Part40C::prepareKind(bool own) {
+void player::PlayerItems::prepareKind(bool own) {
     m24 = 0;
     m25 = 0;
     m20 = own;
@@ -328,13 +330,13 @@ void Object0070FB60::Part10::Part40C::prepareKind(bool own) {
     for (int32_t i = 0; i < 5; ++i)
         m04[i] = mDC[i];
     m18 = static_cast<uint32_t>(m28[0x11]);
-    m1C = there(m00, 0x0052EB54).part694With(0x11);
+    m1C = there(m00, 0x0052EB54).slotWith(0x11);
 }
 
 // 0x0052EB40
-int8_t Object0070FB60::Part10::part694With(int8_t value) const {
+int8_t player::Player::slotWith(int8_t item) const {
     for (int8_t i = 0; i < 3; ++i)
-        if (m694[i].m05 == value)
+        if (m694[i].m05 == item)
             return i;
     return -1;
 }

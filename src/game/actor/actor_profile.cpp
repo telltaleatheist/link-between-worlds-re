@@ -6,6 +6,7 @@
 #include "game/common/game_tables.h"
 #include "game/common/not_ported.h"
 #include "game/graphics/render_mgr.h"
+#include "game/player/player.h"
 #include "game/sead/resource_mgr.h"
 #include "game/sead/safe_string.h"
 #include "game/sdk/ctr_host.h"
@@ -19,6 +20,7 @@ const char kWorld[] = "World";    // 0x0019B398
 const char kActor[] = "Actor/";   // 0x0019B3A4
 const char kBch[] = ".bch";       // 0x0019B3AC
 
+constexpr uint32_t kPlayer = 32;
 constexpr uint32_t kAreaLoad = 358;
 constexpr uint32_t kAreaChangeClip = 360;
 
@@ -28,6 +30,7 @@ struct ProfileTable {
     ProfileTable() {
         for (uint32_t i = 0; i < kActorIds; ++i)
             profiles[i].id = i;
+        profiles[kPlayer].make = player::Player::make;
         profiles[kAreaLoad].make = AreaLoad::make;
         profiles[kAreaChangeClip].make = AreaChangeClip::make;
     }

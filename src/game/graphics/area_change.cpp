@@ -18,6 +18,9 @@
 #include "game/sead/heap.h"
 #include "game/sead/resource_mgr.h"
 #include "game/sead/safe_string.h"
+#include "game/player/player.h"
+#include "game/player/effect_slots.h"
+#include "game/player/player_model.h"
 
 namespace albw {
 
@@ -106,7 +109,7 @@ void Object70BB18::tellLink() {
 void Object0070FB60::setLights(const Object0070FB60* link, uint32_t set0, uint32_t set3, uint8_t own) {
     if (!link)   // FIX (A) throughout: the original reads through null
         originalFaults(0x001DD0C0, "Link told of the lights with no Link: read through null");
-    const Part10* const player = link->m10;
+    const player::Player* const player = link->m10;
     if (!player)
         originalFaults(0x001DD0D4, "Link told of the lights with nothing at +0x10: read through null");
     const auto number = [](display::ModelInstance* instance, uint32_t set) {
@@ -119,14 +122,14 @@ void Object0070FB60::setLights(const Object0070FB60* link, uint32_t set0, uint32
     number(player->model->instance, set0);   // 0x004CE7F4
     if (!player->m604)
         originalFaults(0x001DD0F4, "Link told of the lights with nothing at +0x604: read through null");
-    const Part10::Part604::Part28* const held = player->m604->m28;
+    const player::PlayerPart604::Part28* const held = player->m604->m28;
     if (!held)
         originalFaults(0x001DD0F8, "Link told of the lights with nothing at +0x604's +0x28: read through null");
     number(held->m08, set3);
     held->m08->setMeshes07(own);   // 0x004D012C
-    for (const Part10::Part630* const slot : player->m630)
-        if (slot && slot->m04)
-            number(slot->m04, set0);   // 0x002D4194
+    for (const player::EffectSlot* const slot : player->m630)
+        if (slot && slot->set)
+            number(slot->set, set0);   // 0x002D4194
     Actor* const actor = Object00706E20::find(Object00706E20::sInstance, player->m620);
     if (dynamic_cast<Actor006F6314*>(actor))
         notPorted(0x001DD1C0);
@@ -188,7 +191,7 @@ void Object006E62DC::step() {
         if (!atCamera) {
             if (!link->m1C)
                 originalFaults(0x00115C74, "an area's light placed with no place of Link's: read through null");
-            const float place[3] = {link->m1C->m00, link->m1C->m04, link->m1C->m08};
+            const float place[3] = {link->m1C[0], link->m1C[1], link->m1C[2]};
             const float d[3] = {eye[0] - place[0], eye[1] - place[1], eye[2] - place[2]};
             const float length = __builtin_sqrtf(albw_vfp_mla(albw_vfp_mla(d[0] * d[0], d[1], d[1]), d[2], d[2]));
             if (albw_fcmp_gt(length, 0.0f)) {

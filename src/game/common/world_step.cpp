@@ -19,6 +19,7 @@
 #include "game/message/msg_mgr.h"
 #include "game/sead/heap.h"
 #include "game/sound/sound_system.h"
+#include "game/player/player.h"
 
 namespace albw {
 

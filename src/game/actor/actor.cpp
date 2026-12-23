@@ -1,5 +1,7 @@
 // What every actor is built on: the base (vtable 0x006ED844) and the class nearly every kind derives from (vtable
 // 0x006C7D70), decompiled by hand. docs/stages.md, "What an actor is made of".
+#include <new>
+
 #include "crt/arm_arith.h"
 #include "game/common/actors.h"
 #include "game/common/not_ported.h"
@@ -41,6 +43,12 @@ void Actor::goAway(int32_t how, uint32_t number) {
     m2D7 = 1;
 }
 
+// 0x002978FC
+ActorSounds::ActorSounds(uint32_t address3ds, EffectOwner* places_, Actor* actor_)
+    : IDisposer(nullptr, HeapNullOption::CurrentHeap, address3ds + 4), places(places_), actor(actor_) {}
+
+const float* ActorSounds::placeOf(const char* name) { return places->placeOf(name); }
+
 // 0x00150E40
 Actor006F64F4::Actor006F64F4(const Placement& record_)
     : Actor(record_), effects(sead::Heap::address3ds(this) + 0x324), m364(this),
@@ -71,7 +79,8 @@ Actor006F64F4::Actor006F64F4(const Placement& record_)
     if (!parts->pool48->files)   // FIX (A): docs/fixes.md
         originalFaults(0x0058185C, "no list of the sounds' files");
     if (parts->pool48->files->findSounds(effectsName()))
-        notPorted(0x002978FC);   // what they are made for, +0x408
+        if (void* const block = sead::allocFromCurrentHeap(ActorSounds::k3dsSize, sizeof(ActorSounds)))
+            m408 = new (block) ActorSounds(sead::Heap::address3ds(block), this, this);
 }
 
 // 0x001510A4

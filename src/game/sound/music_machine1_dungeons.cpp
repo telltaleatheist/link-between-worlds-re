@@ -263,7 +263,7 @@ void MusicMachine1::execute0025A4B0() {
         originalFaults(0x0025A524, "no Link object");
     if (!link->m1C)
         originalFaults(0x0025A528, "no part at Link's +0x1C");
-    if (int32_t(albw_f32_bits(link->m1C->m04)) > 0x40800000)
+    if (int32_t(albw_f32_bits(link->m1C[1])) > 0x40800000)
         setBit(0);
 }
 

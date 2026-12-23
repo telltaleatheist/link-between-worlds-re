@@ -54,7 +54,14 @@ SRC = BUILT + ['src/game/sead/delegate_event.h', 'src/game/common/float_leaves.h
                'src/game/crt/runtime_leaves.h', 'src/game/graphics/bch_file.h', 'src/game/graphics/render_mgr.h',
                'src/game/sdk/gr_shader.h', 'src/game/sdk/os_sync.h', 'src/game/sead/critical_section.h',
                'src/game/sead/delegate.h', 'src/game/sead/list.h', 'src/game/sead/ptr_array.h',
-               'src/game/sead/resource_mgr.h', 'src/game/sead/singleton.h', 'src/game/sead/thread.h']
+               'src/game/sead/resource_mgr.h', 'src/game/sead/singleton.h', 'src/game/sead/thread.h',
+               'src/game/actor/actor_profile.h', 'src/game/collision/collider.h', 'src/game/collision/collision_mgr.h', 'src/game/collision/shape.h',
+               'src/game/common/actors.h', 'src/game/common/object_0070bb18.h', 'src/game/common/stage_file.h', 'src/game/common/world_objects.h',
+               'src/game/effect/effect_links.h', 'src/game/effect/sound_links.h', 'src/game/engine/fast_math.h', 'src/game/graphics/bch_model.h',
+               'src/game/graphics/draw_item.h', 'src/game/graphics/light_buffers.h', 'src/game/graphics/light_ctrl.h',
+               'src/game/graphics/model_animator.h', 'src/game/graphics/model_instance.h', 'src/game/player/hit_receiver.h',
+               'src/game/player/link_models.h', 'src/game/player/player.h', 'src/game/player/player_model.h', 'src/game/sdk/h3d_animation.h',
+               'src/game/sdk/h3d_model.h', 'src/game/sdk/h3d_pose.h', 'src/game/sead/obj_array.h', 'src/game/sead/str_tree_map.h']
 
 H.add_type('EmitterSet', 0x170, {'data': (0x20, 'p'), 'res': (0x24, 'p'), 'alive': (0x30, 'b'), 'm50': (0x50, 'p'),
                                  'm74': (0x74, 'u'), 'm78': (0x78, 'u'), 'm7C': (0x7C, 'u'), 'mtx': (0x80, 'm'),
@@ -89,7 +96,7 @@ CLASSES = {
                {0x20: 0xFFFFFFFF}),
     '6E7F98': (0x1C, 0x0055D2FC, 0x0039F9D4, 0x0039FA3C, {}, {}),
     '6E893C': (0x20, 0x0055E594, 0x003A5B4C, 0x003A5C50, {'anim': (0x1C, 'p')}, {}),
-    '6E8F7C': (0x20, 0x0055F040, 0x003AE590, 0x003AE634, {'hook': (0x1C, 'p')}, {0x1C: 0xFFFFFFFF}),
+    '6E8F7C': (0x20, 0x0055F040, 0x003AE590, 0x003AE634, {'hook': (0x1C, 'u')}, {0x1C: 0xFFFFFFFF}),
     '6E9904': (0x20, 0x0055F6D8, 0x003B54E0, 0x003B5688, {'anim': (0x1C, 'p')}, {}),
     '6E7FE8': (0x2C, 0x0055D464, 0x0039FB0C, 0x0039FB94, FOUR, {}),
     '6E992C': (0x1C, 0x0055F78C, 0x003B56FC, 0x003B5754, {}, {}),
@@ -471,7 +478,7 @@ def hook_slot(c):
 slot S 6E8F7C @State
 dump
 ret createEmitterSet @Sets.3
-ret emitterByName @W.1
+ret emitterByName 2
 call S create
 call S update @Player
 ''' + TAIL)

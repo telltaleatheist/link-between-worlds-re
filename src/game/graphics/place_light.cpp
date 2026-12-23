@@ -21,6 +21,7 @@
 #include "game/sead/heap.h"
 #include "game/sead/resource_mgr.h"
 #include "game/sead/safe_string.h"
+#include "game/player/state_machine.h"
 
 namespace albw {
 
@@ -286,7 +287,7 @@ int8_t Object0070FB60::part14ByteC0(const Object0070FB60* object) {
         originalFaults(0x0053F9B8, "no Link object: its +0x14 read through null");
     if (!object->m14)
         originalFaults(0x0053F9C0, "no part at Link's +0x14");
-    return object->m14->mC0;
+    return static_cast<int8_t>(object->m14->mBC[0xC0 - 0xBC]);
 }
 
 namespace display {

@@ -13,6 +13,7 @@
 #include "game/common/world_objects.h"
 #include "game/graphics/render_cameras.h"
 #include "game/graphics/render_singleton.h"
+#include "made_player.h"
 #include "play_camera_ops.h"
 
 namespace objtest {
@@ -22,10 +23,10 @@ namespace {
 using albw::FollowView;
 using Link = albw::Object0070FB60;
 
-Link::Part1C gPlace, gMoved;
-Link::Part14 gState;
+float gPlace[3], gMoved[3];
+MadeMachine gState;
 uint32_t gWay;
-Link::Part28 gWall;
+albw::player::WallWay gWall;
 albw::CameraSubject gSubject;
 // Room for the two singletons, never constructed: what the camera reads of them is set, the rest is 0.
 alignas(albw::EngineSingleton) unsigned char gEngine[sizeof(albw::EngineSingleton)];
@@ -109,15 +110,16 @@ bool followOp(const std::string& text, std::string& answer, std::string& blocks,
                 l.m14 = nullptr;
             return true;
         }
-        gPlace = {f(0), f(1), f(2)};
-        gMoved = {f(3), f(4), f(5)};
+        for (uint32_t i = 0; i < 3; ++i) {
+            gPlace[i] = f(i);
+            gMoved[i] = f(3 + i);
+        }
         gWay = x(6);
-        gState = {};
-        gState.m42 = int16_t(uint16_t(x(7)));
-        l.m1C = &gPlace;
-        l.m20 = &gMoved;
+        gState.renew().current = int16_t(uint16_t(x(7)));
+        l.m1C = gPlace;
+        l.m20 = gMoved;
         l.m24 = &gWay;
-        l.m14 = &gState;
+        l.m14 = &gState.get();
     } else if (op == "pftower") {
         albw::TowerCameraTag& t = followTower();
         t.m40C = int16_t(uint16_t(x(0)));
@@ -148,7 +150,7 @@ bool followOp(const std::string& text, std::string& answer, std::string& blocks,
         gSubject.m08 = f(0);
         gSubject.m24 = x(1);
         gSubject.m2C = uint8_t(x(2));
-        float* const to[] = {&gWall.m04, &gWall.m08, &gWall.m10, &gWall.m24, &gWall.m2C, &gWall.m3C, &gWall.m44};
+        float* const to[] = {&gWall.m04, &gWall.m08[0], &gWall.m08[2], &gWall.m24[0], &gWall.m24[2], &gWall.m3C[0], &gWall.m3C[2]};
         for (size_t i = 0; i < 7; ++i)
             *to[i] = f(3 + i);
     } else if (op == "pfturn") {
@@ -198,10 +200,10 @@ bool followOp(const std::string& text, std::string& answer, std::string& blocks,
         three(eye, 0);
         three(target, 3);
         three(at, 6);
-        Link::Part1C moved;
+        float moved[3] = {};
         if (w.size() > 12)
-            moved = {f(12), f(13), f(14)};
-        answer = FollowView::withinPicture(share, eye, target, f(9), f(10), f(11), at, w.size() > 12 ? &moved : nullptr) ? "1," : "0,";
+            three(moved, 12);
+        answer = FollowView::withinPicture(share, eye, target, f(9), f(10), f(11), at, w.size() > 12 ? moved : nullptr) ? "1," : "0,";
         answer += joined(share, 2);
     } else if (op == "pflimits") {
         float v[3] = {};

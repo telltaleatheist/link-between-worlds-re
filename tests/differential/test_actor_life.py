@@ -254,7 +254,7 @@ def shared_class(case):
     case(world() + ['lvfx 0', record(), 'lvmake s'])
     for i in (0, 4):
         # a file of sounds' links with its kind's name in it, and one without
-        case(world() + ['lvfx 5 %d %s' % (i, link_file.sounds(['a', actor_name(CLIP)]).hex()), record(), 'lvmake s'], 'notported@2978fc')
+        case(world() + ['lvfx 5 %d %s' % (i, link_file.sounds(['a', actor_name(CLIP)]).hex()), record(), 'lvmake s'])
         case(world() + ['lvfx 5 %d %s' % (i, link_file.sounds(['a', actor_name(CLIP)[:-1]]).hex()), record(), 'lvmake s'])
 
 

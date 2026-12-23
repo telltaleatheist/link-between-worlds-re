@@ -53,7 +53,7 @@ public:
     void frame(int16_t state, uint32_t flag);              // 0x0028E210
     void hit() {}
 
-    FoundActor* m70;      // +0x70: the Player's +0x644 when it is of the type at 0x00726E8C, else null
+    EffectSlot* m70;      // +0x70: his arrow's slot (+0x644) when it is of that class (0x00726E8C), else null
     uint8_t m74 = 0;      // +0x74: the button let go while waiting (0x0054CA3C)
     float m78 = 0.0f;     // +0x78, +0x7C, +0x80: cleared by the constructor, read by nothing here
     float m7C = 0.0f;
@@ -71,7 +71,7 @@ public:
     void frame(int16_t state, uint32_t flag);                    // 0x0038B4C0
     void hit() {}
 
-    uint32_t m70;   // +0x70: the Player's +0x654, read by nothing here
+    EffectSlot* m70;   // +0x70: the Player's +0x654, read by nothing here
 };
 
 // Kind 12: 0x53 SandRodWait, 0x54 SandRodShot, 0x55 SandRodDestroy. Vtable 0x006E49E4.

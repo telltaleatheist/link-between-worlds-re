@@ -85,7 +85,9 @@ class LinkEventsOps:
             uc.reg_write(o.A.UC_ARM_REG_R0, self.answer)
 
     def _piece(self, uc, pc, size, user):
-        """The registers the piece finds: the machine, and a 0."""
+        """The registers the piece finds, when 'leseven' runs it by itself: the machine, and a 0."""
+        if self.fail is None:
+            return
         uc.reg_write(self.orig.A.UC_ARM_REG_R4, MACHINE)
         uc.reg_write(self.orig.A.UC_ARM_REG_R6, 0)
 

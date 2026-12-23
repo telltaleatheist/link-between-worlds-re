@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "block_image.h"
 #include "game/sead/heap.h"
 
 namespace albw {
@@ -13,12 +14,14 @@ class LinkModel;
 
 namespace objtest {
 
-// link_motion_read.py's made-up state machine and effects.
+// link_motion_read.py's made-up state machine and effects: where one that is in no heap is.
 constexpr uint32_t kLinkMachine = 0x203F0800, kLinkEffects = 0x203F0B00;
 
 // The one made last, and all there is of it.
 albw::LinkModel* linkBody();
 void linkBodyState(std::string& answer, std::string& blocks, std::vector<const sead::Heap*>& heaps);
+// Link's drawn model, every byte of it.
+void linkModelImage(BlockImage& image, const albw::LinkModel& model);
 
 // Runs `text` when it is link_body_read.py's operation; false when it is not.
 bool linkBodyOp(const std::string& text, std::string& answer, std::string& blocks, std::vector<const sead::Heap*>& heaps);

@@ -17,6 +17,9 @@ struct TaskCreateArg;
 
 namespace albw {
 class LayoutHolder;
+namespace player {
+class Player;
+}
 namespace sound {
 
 // 0x84 bytes (its disposer's vtable 0x006F80D8).
@@ -41,6 +44,9 @@ public:
     // 0x0025BF64 (running on into 0x0025BF90), at its end, after the library's update: the music, the sound entries, the
     // actors' sound objects and the ring stepped (docs/sound.md, "The end of the sound's frame").
     void endFrame();
+    // 0x0014A0E8, which runs on into 0x0014A0F4: Link given as he is made, and nothing as he is taken out; the 3D engine's part
+    // (+0x34) too. FIX (A): with no sound system or no such part it is used through null.
+    static void setPlayer(SoundSystem* self, player::Player* player);
     // 0x00540504 (running on into 0x0054050C): the second machine's anyHeld.
     bool musicHeld();
     // 0x004EC178: whether +0x7D, the mark that the dark field's music waits, still holds: cleared once the room is no
@@ -286,7 +292,8 @@ public:
     MusicMachine2* machine2 = nullptr;                         // +0x4C
     MusicMachine1* machine1 = nullptr;                         // +0x50
     Commands107D38* commands = nullptr;                        // +0x54
-    uint32_t m58[5] = {};                                      // +0x58
+    player::Player* player = nullptr;                          // +0x58: Link, while he is there (setPlayer)
+    uint32_t m5C[4] = {};                                      // +0x5C
     int32_t m6C = -1;                                          // +0x6C
     int32_t m70 = -1;                                          // +0x70
     uint16_t m74 = 0xFFFF;                                     // +0x74

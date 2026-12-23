@@ -26,6 +26,16 @@ struct ActorShape {
     float scale[3] = {1.0f, 1.0f, 1.0f};    // +0x04
 };
 
+// One of a kind's shadows (0x1C bytes; 0x00119A18). It is made from sead's (1, 1, 1), which on the 3DS is itself made only after
+// every profile is (0x005A8AD0), so the scale begins as 0.
+struct ActorShadowRow {
+    int16_t shape = 0;                      // +0x00: which of the shadows' shapes (0x0015137C); below 0, none
+    uint8_t m02 = 0;                        // +0x02
+    uint8_t kind = 0;                       // +0x03: set, it is in the second of the shadows' two lists
+    float scale[3] = {0.0f, 0.0f, 0.0f};    // +0x04
+    float offset[3] = {0.0f, 0.0f, 0.0f};   // +0x10: from the actor
+};
+
 // How a kind answers what touches it (0x38 bytes; 0x003A117C). Only whether it is set is read by what is ported.
 struct ActorReaction {
     uint32_t m34 = 0;   // +0x34: 0, it is not
@@ -47,6 +57,7 @@ struct ActorProfile {
     uint32_t m30 = 0x3F000000;   // +0x30: 0.5
     float m34 = 400.0f;          // +0x34: how far from the camera's middle its actors are still seen, squared; below 0 any
     ActorShape shapes[4];        // +0x38
+    ActorShadowRow shadows[4];   // +0x78
     ActorReaction reactions[4];  // +0xE8
     sead::LoadedResource* models[0x20] = {};        // +0x1C8: 0x0019B51C clears them
 };

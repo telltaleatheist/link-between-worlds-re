@@ -23,6 +23,7 @@
 #include "game/sead/resource_mgr.h"
 #include "h_ops.h"
 #include "light_calc_ops.h"
+#include "made_player.h"
 #include "quiet_actor.h"
 #include "sound_image.h"
 
@@ -52,12 +53,12 @@ struct World {
     albw::ActorProfile infos[8];
     WorldPair pairs[4];
     Object0070FB60 link;
-    Object0070FB60::Part10 player;
-    Object0070FB60::Part10::Model model;
-    Object0070FB60::Part10::Part604 part604;
-    Object0070FB60::Part10::Part604::Part28 part28;
-    Object0070FB60::Part10::Part630 slots[25];
-    Object0070FB60::Part1C place;
+    albw::player::Player player;
+    Bare<albw::LinkModel> model;
+    albw::player::PlayerPart604 part604;
+    albw::player::PlayerPart604::Part28 part28;
+    Bare<albw::player::EffectSlot> slots[25];
+    float place[3] = {};
     albw::Object00709DF8 room;
 };
 inline World& world() {
@@ -284,8 +285,8 @@ inline void setUp() {
     w.object.end = w.places + 8;
     w.object.slotCount = 8;
     w.link.m10 = &w.player;
-    w.link.m1C = &w.place;
-    w.player.model = &w.model;
+    w.link.m1C = w.place;
+    w.player.model = &w.model.get();
     w.player.m604 = &w.part604;
     w.part604.m28 = &w.part28;
     AssetSingleton& a = *AssetSingleton::sInstance;
@@ -374,19 +375,20 @@ bool op(const std::string& op, const std::vector<std::string>& text, X x, std::s
     } else if (op == "rylink") {   // how much of Link there is (startup_area.py), then his place
         const uint32_t gone = x(0);
         w.link.m10 = gone == 2 ? nullptr : &w.player;
-        w.player.model = gone == 3 ? nullptr : &w.model;
+        w.player.model = gone == 3 ? nullptr : &w.model.get();
         w.player.m604 = gone == 4 ? nullptr : &w.part604;
         w.part604.m28 = gone == 5 ? nullptr : &w.part28;
-        w.link.m1C = gone == 6 ? nullptr : &w.place;
-        w.place = {f(1), f(2), f(3)};
+        w.link.m1C = gone == 6 ? nullptr : w.place;
+        for (size_t i = 0; i < 3; ++i)
+            w.place[i] = f(1 + i);
         Object0070FB60::sInstance = gone == 1 ? nullptr : &w.link;
     } else if (op == "ryhis") {
-        w.model.instance = instance(0);
+        w.model->instance = instance(0);
         w.part28.m08 = instance(1);
         w.player.m620 = x(2);
     } else if (op == "ryslot") {
-        w.slots[x(0)].m04 = instance(2);
-        w.player.m630[x(0)] = x(1) ? &w.slots[x(0)] : nullptr;
+        w.slots[x(0)]->set = instance(2);
+        w.player.m630[x(0)] = x(1) ? &w.slots[x(0)].get() : nullptr;
     } else if (op == "ryeye") {
         const float eye[3] = {f(1), f(2), f(3)};
         camera(x(0), eye);

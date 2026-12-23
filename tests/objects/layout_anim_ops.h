@@ -13,6 +13,7 @@
 #include "crt/arm_float.h"
 #include "calc_ops.h"
 #include "e_ops.h"
+#include "made_player.h"
 #include "game/app/engine_singleton.h"
 #include "game/common/layout_holder.h"
 #include "game/common/object_0070b800.h"
@@ -478,26 +479,27 @@ inline bool op(const std::string& name, const std::vector<std::string>& w, sead:
     } else if (verb == "link") {
         using Link = albw::Object0070FB60;
         static Link link;
-        static Link::Part10 body;
-        static Link::Part10::Model model;
+        static albw::player::Player body;
+        static objtest::Bare<albw::LinkModel> model;
         alignas(albw::display::ModelInstance) static uint8_t zeros[sizeof(albw::display::ModelInstance)];   // only its skeleton is read
         auto& instance = *reinterpret_cast<albw::display::ModelInstance*>(zeros);
         static albw::display::BchSkeleton skeleton;
-        static Link::Part1C place;
+        static float place[3];
         static float matrices[3][12];
         const uint32_t has = x(1);
         for (int i = 0; i < 36; ++i)
             matrices[i / 12][i % 12] = float(i);
-        place = {f(3), f(4), f(5)};
+        for (int i = 0; i < 3; ++i)
+            place[i] = f(3 + size_t(i));
         for (int i = 0; i < 3; ++i)
             matrices[x(2)][4 * i + 3] = f(3 + size_t(i));
         skeleton.inverses = has & 0x40 ? matrices : nullptr;
         instance.skeleton = has & 0x20 ? &skeleton : nullptr;
-        model.instance = has & 0x10 ? &instance : nullptr;
-        model.joint = int32_t(x(2));
-        body.model = has & 8 ? &model : nullptr;
+        model->instance = has & 0x10 ? &instance : nullptr;
+        model->joints.center = uint32_t(x(2));
+        body.model = has & 8 ? &model.get() : nullptr;
         link.m10 = has & 4 ? &body : nullptr;
-        link.m1C = has & 2 ? &place : nullptr;
+        link.m1C = has & 2 ? place : nullptr;
         Link::sInstance = has & 1 ? &link : nullptr;
     } else if (verb == "tset") {
         nw::lyt::Material& m = *dynamic_cast<albw::WipeNode&>(*gNodes.at(x(1)).node).wipe->getMaterial(0);

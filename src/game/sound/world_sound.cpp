@@ -184,7 +184,7 @@ void SoundSystem::kindDropped(SoundSystem* s) {
     if (!s->pool38)
         originalFaults(0x00297648, "no sound object pool");
     s->pool38->refuseStarts();
-    s->m58[2] &= ~2u;
+    s->m5C[1] &= ~2u;
     s->m78[10] = 0;
 }
 
@@ -212,7 +212,7 @@ void SoundSystem::stageEntered(SoundSystem* s) {
         originalFaults(0x00149D4C, "no 3D sound part");
     s->part34->stageEntered();
     s->part34->resetListener();
-    uint32_t& flags = s->m58[2];   // +0x60
+    uint32_t& flags = s->m5C[1];   // +0x60
     flags &= ~4u;
     if (!s->ring40)
         originalFaults(0x004E971C, "no ring");
@@ -242,7 +242,7 @@ void SoundSystem::stageEntered(SoundSystem* s) {
     if (!s->machine2)
         originalFaults(0x004E9734, "no second music machine");
     s->machine2->m1A4 = 1;
-    s->m58[3] = 0;
+    s->m5C[2] = 0;
     s->m78[5] = 0;
     s->machine1->raiseRoomVolumes();
 }
@@ -251,7 +251,7 @@ void SoundSystem::stageEntered(SoundSystem* s) {
 void SoundSystem::worldFrame(SoundSystem* s) {
     if (!s)
         originalFaults(0x004EA15C, "no sound system");
-    if (s->m58[0] == 0)
+    if (!s->player)
         return;
     if (!s->machine2)
         originalFaults(0x00293F78, "no second music machine");
@@ -435,8 +435,8 @@ void Part1064F8::stageEntered() {
     if (!part18)
         originalFaults(0x0010C7F8, "no Part109D78");
     part18->reset();
-    m5C[15] = 25.0f;   // +0x98
-    m5C[16] = 25.0f;   // +0x9C
+    m90[2] = 25.0f;   // +0x98
+    m90[3] = 25.0f;   // +0x9C
     useFirstFloats();
     mA1 = 1;
     mA2 = 0;

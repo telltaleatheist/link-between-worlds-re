@@ -81,7 +81,7 @@ Caveats: labels follow a function's own evidence or its neighbors', so a wrong d
 
 ## What we have ported
 
-From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **6541 functions, 1066.96 KB of 5704 KB (18.70%); 226 functions, 27.54 KB replaced; 4609.8 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
+From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **6570 functions, 1072.40 KB of 5704 KB (18.80%); 227 functions, 27.80 KB replaced; 4604.1 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
 
 **The rule:** a story that ports a function fills `docs/ported.tsv` in the same commit (address, `full`, where, the ledger test names, story) and runs `python3 tools/port_progress.py --fill`. Full means every branch is reproduced and checked; one branch, one table or one piece of a function is `partial` with what is missing. Our platform code that does an SDK function's job differently is `replacement`: counted apart as replaced, never as ported, and not as work left. A check-in's size is the KB of the story's `full` rows (`tools/port_progress.py --stories`).
 
@@ -237,6 +237,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-334 | 9 | 0.78 |
 | ALBW-335 | 10 | 0.55 |
 | ALBW-337 | 77 | 11.82 |
+| ALBW-337, ALBW-423 | 1 | 0.59 |
 | ALBW-337, ALBW-425 | 1 | 0.22 |
 | ALBW-341 | 20 | 2.11 |
 | ALBW-342 | 1 | 0.28 |
@@ -302,6 +303,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-421 | 4 | 0.48 |
 | ALBW-422 | 17 | 5.88 |
 | ALBW-422, ALBW-441 | 1 | 2.52 |
+| ALBW-423 | 28 | 4.86 |
 | ALBW-424 | 12 | 2.45 |
 | ALBW-425 | 25 | 3.37 |
 | ALBW-427 | 14 | 4.30 |
@@ -327,8 +329,9 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-79 | 1 | 0.41 |
 | ALBW-79, ALBW-379 | 1 | 1.57 |
 | ALBW-80 | 1 | 0.22 |
-| ALBW-88 | 2174 | 31.22 |
+| ALBW-88 | 2173 | 31.16 |
 | ALBW-88, ALBW-259 | 1 | 0.04 |
+| ALBW-88, ALBW-423 | 1 | 0.06 |
 | ALBW-93 | 6 | 0.45 |
 | ALBW-98 | 16 | 0.71 |
 
@@ -384,7 +387,6 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `004AD1F4` | src/game/common/world_objects.cpp albw::Object0070C8E0::visitFloor | decompiled by hand from the machine code; against the original in Unicorn after main: rings of 0 to 8 places from every start, and ones that hold more than they can; what follows the call of 0x004ACBA0 (0x004AD498 to 0x004AD4C4, the oldest floor taken out) is ported and not run: the call is not ported and stops by name |
 | `00455170` | src/game/common/room_exit.cpp albw::mapLeavesOut | only which rooms the mark stays still in (0x0045518C to 0x0045520C); the copy of Link's place and the rest of the step are not ported |
 | `00372798` | src/game/common/room_exit.cpp albw::rupeeRushRoom | only the room it sends Link to (0x0037282C to 0x0037289C); the rest of the man's step is not ported |
-| `00150E40` | src/game/actor/actor.cpp albw::Actor006F64F4::Actor006F64F4 | decompiled by hand from the machine code; against the original in Unicorn after main, with an actor made alone: every byte of it, the lists it is in and the heaps; what a kind the sounds' file names goes on to (0x00151044 to 0x00151068) stops by name (0x002978FC) |
 | `002C40E4` | src/game/actor/actor.cpp albw::Actor006F64F4::startEffects | decompiled by hand from the machine code; against the original in Unicorn after main: one that has no effect to start: it has one already, or its kind has no name for them; starting them stops by name (0x00544088) |
 | `004AB348` | src/game/collision/collision_mgr.h albw::CollisionMgr | decompiled by hand from the machine code; against the original in Unicorn after main: every list made empty, and its first words; the loader of the stages' collision files (0x004AB3EC) is not ported: a stop, answered on both sides |
 | `004C62C4` | src/game/app/streetpass.cpp albw::CecBox::deleteSent | with no message waiting to be sent, which is all ours ever has; with one it stops at its read (0x004C5DA8, not ported) |
@@ -399,5 +401,5 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `0030C88C` | src/game/message/talk.cpp albw::Talk::leave | decompiled by hand from the machine code; against the original in Unicorn after main; stops at 0x00494194, its file given back |
 | `0030C474` | src/game/message/talk.cpp albw::Talk::eventChanged | decompiled by hand from the machine code; against the original in Unicorn after main; stops at 0x00556B94, while it waits for an event |
 
-**Not marked, not checked:** other game addresses appear in comments of our code (the saves and Play Coin files, the message, font, layout and region readers, the pan curve byte table 0x4140E4 inside 0x414038); they are read, tested by C++ tests or carry a FIX, and none has a differential run of the whole function or a recorded check of every path, so none is counted. **Replacements:** 226 functions (27.54 KB) are SDK or hardware code that our platform layer does differently (`docs/platform-replacements.md`): their rows in `docs/ported.tsv` say what answers each, and the headline counts them as replaced, apart from ported and from what is left.
+**Not marked, not checked:** other game addresses appear in comments of our code (the saves and Play Coin files, the message, font, layout and region readers, the pan curve byte table 0x4140E4 inside 0x414038); they are read, tested by C++ tests or carry a FIX, and none has a differential run of the whole function or a recorded check of every path, so none is counted. **Replacements:** 227 functions (27.80 KB) are SDK or hardware code that our platform layer does differently (`docs/platform-replacements.md`): their rows in `docs/ported.tsv` say what answers each, and the headline counts them as replaced, apart from ported and from what is left.
 

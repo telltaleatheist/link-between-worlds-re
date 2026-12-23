@@ -225,7 +225,7 @@ void Object00706E20::takeRoomThings(int16_t room) {
     if (const Object0070FB60* const link = Object0070FB60::sInstance) {
         if (!link->m2C)   // FIX (A): docs/fixes.md
             originalFaults(0x0027B0BC, "no part at Link's +0x2C: the number he holds read through null");
-        held = link->m2C->m00;
+        held = *link->m2C;
     }
     sHeldNumber = held;
     if (!sInstance)   // FIX (A): docs/fixes.md

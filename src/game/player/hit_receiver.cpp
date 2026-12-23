@@ -9,7 +9,9 @@
 #include "game/engine/sin_cos_table.h"
 #include "game/engine/vec_math.h"
 #include "game/graphics/model_instance.h"
-#include "game/player/effect_slots.h"
+#include "game/player/player.h"
+#include "game/player/player_model.h"
+#include "game/player/state_machine.h"
 #include "game/sdk/h3d_model.h"
 
 namespace albw {
@@ -17,7 +19,6 @@ namespace player {
 
 namespace {
 
-constexpr uint32_t kFree = 0x3F800000;   // the Player's +0x5B0 while he is not a painting: 1.0
 enum State : int16_t { SwordWalk = 0x2C, SwimDive = 0x42, DashShot = 0x45, DashBreak = 0x46, AnmFromFlow = 0x96, FlowRailMove = 0x97 };
 
 template <class T>
@@ -35,19 +36,19 @@ void set3(float out[3], float x, float y, float z) {
 
 // Where joint `joint` of his model is: 0x0053ECB4 for his head's, 0x0053ECF8 (`code`) for his center's. `read` is where
 // the caller reads the matrix.
-void jointPlace(float out[3], const Player& player, uint32_t Model::*joint, uint32_t code, uint32_t read) {
-    const Model& model = *there(player.model, code);
+void jointPlace(float out[3], const Player& player, uint32_t LinkModel::Joints::*joint, uint32_t code, uint32_t read) {
+    const LinkModel& model = *there(player.model, code);
     const display::BchSkeleton& skeleton = *there(there(model.instance, code + 8)->skeleton, code + 0x10);
-    const float* const m = there(skeleton.inverses, read)[model.*joint];
+    const float* const m = there(skeleton.inverses, read)[model.joints.*joint];
     set3(out, m[3], m[7], m[11]);
 }
 
-void headPlace(float out[3], const Player& player, uint32_t read) { jointPlace(out, player, &Model::headJoint, 0x0053ECB4, read); }
-void centerPlace(float out[3], const Player& player, uint32_t read) { jointPlace(out, player, &Model::centerJoint, 0x0053ECF8, read); }
+void headPlace(float out[3], const Player& player, uint32_t read) { jointPlace(out, player, &LinkModel::Joints::head, 0x0053ECB4, read); }
+void centerPlace(float out[3], const Player& player, uint32_t read) { jointPlace(out, player, &LinkModel::Joints::center, 0x0053ECF8, read); }
 
 // 0x0052E860: how much bigger than usual the ball at his feet is.
 float bodyScale(const Player& player) {
-    switch (static_cast<int16_t>(there(player.m614, 0x0052E868)->m42)) {
+    switch (there(player.m614, 0x0052E868)->current) {
     case SwordWalk:
     case AnmFromFlow:
     case FlowRailMove: return 1.25f;
@@ -59,15 +60,15 @@ float bodyScale(const Player& player) {
 // 0x0054012C: whether others can touch him: never while he is a painting; and while he hops back from what he dashed
 // into (DashBreak), not once the state has run 2 frames, unless he is below where he stood by then.
 bool canBeTouched(const Player& player) {
-    if (player.m5B0 != kFree)
+    if (player.m5AC.flat())
         return false;
-    const Player614& machine = *player.m614;
-    if (machine.m42 != DashBreak)
+    StateMachine& machine = *player.m614;
+    if (machine.current != DashBreak)
         return true;
-    const Player614Action& action = *there(machine.m48, 0x00540154);
+    const auto& action = *there(std::get_if<StandInAction<9>>(machine.slot), 0x00540154);
     if (albw_fcmp_gt(action.m78, action.m80))
         return true;
-    return !(albw_fcmp_hs(there(action.position, 0x00540170)[1] + 1.0f, action.m78) && machine.m44 >= 2);
+    return !(albw_fcmp_hs(there(action.position, 0x00540170)[1] + 1.0f, action.m78) && machine.frames >= 2);
 }
 
 }  // namespace
@@ -127,7 +128,7 @@ uint32_t HitReceiver::foundAround(const HitContact*) {
 
 // 0x00361C34
 void HitReceiver::step() {
-    const bool isPainting = player->m5B0 != kFree;
+    const bool isPainting = player->m5AC.flat();
     static constexpr float kRaise[3] = {0.0f, 0.4f, 0.0f};
     static constexpr float kCylinder[3] = {1.0f, 1.5f, 1.0f};
 
@@ -139,9 +140,9 @@ void HitReceiver::step() {
     vec3_add(mixed, feet, top);
     body.half = bodyScale(*player) * 0.4f;
     set3(body.position, mixed[0], place[1] + 0.4f, mixed[2]);
-    if (player->m614->m42 == SwimDive)
+    if (player->m614->current == SwimDive)
         centerPlace(body.position, *player, 0x00361D30);
-    if (player->m614->m42 == DashBreak)
+    if (player->m614->current == DashBreak)
         vec3_add(body.position, place, kRaise);
 
     headPlace(top, *player, 0x00361D8C);

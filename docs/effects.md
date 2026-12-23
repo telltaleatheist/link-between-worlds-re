@@ -986,7 +986,7 @@ All are FIX (A) in `docs/fixes.md`:
 ## Not ported here
 
 - What the links call: an effect or a sound started, stepped or ended (listed in "The links"), a thing's links stepped (`0x003524B0`,
-  `0x00352034`), and what an actor's sounds are made for (`0x002978FC`).
+  `0x00352034`), and the sound an actor is given (`0x0029788C`).
 
 - What sends a GPU block's records (0x0060226C and the GSP request queue under it) and the cache flush: there is no
   GSP on a PC, and the renderer is handed the bytes and the records instead (docs/fixes.md).

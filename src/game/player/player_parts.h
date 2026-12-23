@@ -1,5 +1,5 @@
 // Small parts the Player constructor (0x001DEA54) makes (docs/link.md, "Link's small parts"), decompiled by hand: the
-// slit image at +0x61C, an effect with four states, and the parts at +0x5F8, +0x5FC, +0x610 and +0x618,
+// slit image at +0x61C, a model with four states, and the parts at +0x5F8, +0x5FC, +0x610 and +0x618,
 // of which only the constructors are ported (docs/link.md).
 //
 // What they reach outside themselves goes through EffectSlotHost (effect_slots.h), as the effect slots' calls do.
@@ -13,21 +13,22 @@
 #include "game/sead/disposer.h"
 
 namespace albw {
+
 namespace player {
 
-// 0x004D02E8: bit 10 of the first halfword of each of the set's emitters set (`on`) or cleared.
-void setEmittersShown(EmitterSet* set, bool on);
-// 0x004CF5B0: the top byte (alpha) of colour word `color` of emitter `emitter` of the set.
-void setEmitterAlpha(EmitterSet* set, int32_t emitter, int32_t color, uint8_t alpha);
+// 0x004D02E8: bit 10 of the first halfword of each of the set's material states set (`on`) or cleared.
+void setStatesShown(display::ModelInstance* set, bool on);
+// 0x004CF5B0: the top byte (alpha) of the color `color` of the set's material `material`.
+void setAlpha(display::ModelInstance* set, int32_t material, int32_t color, uint8_t alpha);
 
-// +0x61C (0x002D4C30, 0x3C bytes): the "SlitImage" effect (the table's +0x18) with its model animation, and a state
+// +0x61C (0x002D4C30, 0x3C bytes): the third of Link's models with the animation of its file, and a state
 // machine that shows and hides it: Sleep (hidden), FadeIn, Active, FadeOut (handler table 0x006A3340).
 class SlitImage {
 public:
     static constexpr uint32_t k3dsSize = 0x3C;
     enum State : int8_t { Sleep, FadeIn, Active, FadeOut };
 
-    SlitImage(EffectSlotHost& host, const EffectTable* table);   // 0x002D4C30
+    SlitImage(EffectSlotHost& host, const LinkModels& models);   // 0x002D4C30
 
     void enterSleep();        // 0x004D02B0, falling through into 0x004D02E8
     void enterFadeIn();       // 0x002D481C
@@ -43,13 +44,13 @@ public:
     void start(uint32_t in, uint32_t frames, const float* mtx);
     // 0x002D4A7C: the set placed at `mtx` (its +0x80, bit 30 of its flags set) and updated.
     void place(const float* mtx);
-    // 0x002D4AA8: a frame of the machine (unless +0x38), the first emitter's two values at +0x110 and +0x128 moved
+    // 0x002D4AA8: a frame of the machine (unless +0x38), the second and third coordinators' heights of its first material (+0x110 and +0x128) moved
     // with `speed` and kept within 5 of 0, and the animation stepped and applied unless asleep.
     void step(float speed);
 
     StateMgr<SlitImage> state;   // +0x00
-    EmitterSet* set = nullptr;   // +0x24
-    ModelAnim* anim = nullptr;   // +0x28
+    display::ModelInstance* set = nullptr;   // +0x24
+    display::ModelAnimator* anim = nullptr;   // +0x28
     uint32_t frame = 0;          // +0x2C: frames into a fade
     uint32_t fadeFrames = 0;     // +0x30: the fade's length
     float fadeStep = 1.0f;       // +0x34: how much of the fade one frame is
@@ -107,13 +108,16 @@ public:
 class PlayerPart618 : public sead::IDisposer {
 public:
     static constexpr uint32_t k3dsSize = 0x34;
-    PlayerPart618(Player614* part, uint32_t address3ds);
-    Player614* part;      // +0x10
-    float m14[6] = {};    // +0x14 to +0x28
+    PlayerPart618(StateMachine* part, uint32_t address3ds);
+    StateMachine* part;      // +0x10
+    float place[3] = {};   // +0x14: where the camera looks
+    float m20[3] = {};    // +0x20
     uint8_t m2C = 0;      // +0x2C
     uint8_t m2D = 0;      // +0x2D
     uint32_t m30 = 0;     // +0x30
 };
+
+struct FoundActor;
 
 // 0x0035D69C (vtable 0x006E3FAC): a base holding a word of its owner's (+0x2CC).
 class PlayerPartBase {
@@ -123,9 +127,9 @@ public:
     uint32_t m04 = 0;     // +0x04
     uint32_t m08 = 0;     // +0x08
     uint32_t m0C;         // +0x0C: the owner's +0x2CC
-    uint8_t m10 = 0;      // +0x10
+    uint8_t m10 = 0;      // +0x10: nonzero, his way turns to face it
     uint32_t m14 = 0;     // +0x14
-    uint32_t m18 = 0;     // +0x18
+    FoundActor* m18 = nullptr;   // +0x18: what he looks at; nothing when null or this
 };
 
 // +0x610 (0x0038F174, vtable 0x006E6DA8, 0x20 bytes): the base, and the Player.

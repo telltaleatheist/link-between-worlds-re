@@ -223,8 +223,8 @@ inline bool op(const std::string& op, const std::string& text, std::string& answ
         gLibrary.info3DRest.m09 = uint8_t(w[2]);
     } else if (op == "sfmeet") {
         static TestSave44 other;
-        albw::Object0070FB60::sInstance->m14->m70 =
-            w[0] == 0 ? nullptr : w[0] == 1 ? albw::Object0070B728::sInstance->m44 : &other;
+        albw::Object0070FB60::sInstance->m14->parts[4] =
+            w[0] == 0 ? nullptr : w[0] == 1 ? albw::Object0070B728::sInstance->m44 : static_cast<albw::Object0070B728Part44*>(&other);
     } else if (op == "sfput") {
         if (what == "83") s->m78[11] = uint8_t(w[0]);
         else if (what == "root") s->machine2->root.value = floatOf(w[0]);

@@ -46,6 +46,16 @@ void SoundSystem::deleteSingleton_() {
     notPorted(0x00103294);   // the disposer's destructor (its vtable 0x006F80D8): not read
 }
 
+// 0x0014A0E8, 0x0014A0F4
+void SoundSystem::setPlayer(SoundSystem* self, player::Player* player) {
+    if (!self)
+        originalFaults(0x0014A0E8, "no sound system given Link");
+    self->player = player;
+    if (!self->part34)
+        originalFaults(0x0014A0F4, "Link given to a sound system with no 3D engine's part");
+    self->part34->player = player;
+}
+
 // 0x00105DBC
 SoundSystem::SoundSystem(sead::Heap* disposerHeap, uint32_t address3ds)
     : singletonDisposer(disposerHeap, address3ds) {

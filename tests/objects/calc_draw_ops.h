@@ -25,6 +25,7 @@
 #include "cull_ops.h"
 #include "h_ops.h"
 #include "light_calc_ops.h"
+#include "made_player.h"
 #include "platform/ctr/le_bytes.h"
 #include "pose_ops.h"
 #include "sound_image.h"
@@ -361,11 +362,11 @@ bool op(const std::string& op, const std::vector<std::string>& words, X x, std::
     }
     if (op == "rclink") {
         static albw::Object0070FB60 link;
-        static albw::Object0070FB60::Part14 part14;
-        static albw::Object0070FB60::Part28 part28;
+        static objtest::MadeMachine part14;
+        static albw::player::WallWay part28;
         part28.m04 = f(1);
-        part14.m42 = int16_t(x(2));
-        link.m14 = x(0) == 2 ? nullptr : &part14;
+        part14.renew().current = int16_t(x(2));
+        link.m14 = x(0) == 2 ? nullptr : &part14.get();
         link.m28 = x(0) == 3 ? nullptr : &part28;
         albw::Object0070FB60::sInstance = x(0) ? &link : nullptr;
         return true;

@@ -852,13 +852,14 @@ exits with a code leaves neither.
 | Code | Stop | Line on stderr |
 |---|---|---|
 | 90 | `albw::notPorted`: the original's function is not ported yet | `the original's function at 0x… is not ported yet` |
+| 90 | `albw::notJoined`: ours has it, in a form the caller is not joined to yet | `what is at 0x… is there, but what asks for it is not joined to it yet` |
 | 91 | `albw::originalFaults`: the original faults here (FIX (A)) | `the original faults at 0x… here: <what>` |
 | 92 | `albw::sdk::panic`: the game's own fatal stop (nn::dbg's panic, 0x0010A98C) | `the game stopped: <what> (result 0x…)` |
 | 93 | a test program faulted (`tests/native/quiet_faults.h`) | `the test program faulted: <signal> [at 0x…]` |
 | 94 | `albw::sdk::kernel`: every game thread waits with no timeout, where the 3DS would hang ("Threads") | `every game thread is waiting with no timeout: the 3DS would hang here` |
 | 95 | `albw::noLibrary`: the game called a library or SDK function through a platform interface with no library set (the sound and input libraries, Play Coins, the ROM and save file systems); the function itself may be ported or replaced | `no <library> set: the game's call to 0x… has nothing to answer it` |
 
-Before `notPorted`, `noLibrary` or `originalFaults` ends the program it calls the stop hook (`albw::setStopHook`), if one is set; the game sets none. The
+Before `notPorted`, `notJoined`, `noLibrary` or `originalFaults` ends the program it calls the stop hook (`albw::setStopHook`), if one is set; the game sets none. The
 tests' program sets one that prints the line of an op that reads what was made up to the stop
 (`tests/objects/startup_cli.cpp`, 'rpwire' in `tests/objects/startup_render.py`) and returns, so the stop's frames
 are left as they are, as on the original's side, and nothing is unwound.

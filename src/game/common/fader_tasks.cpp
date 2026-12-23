@@ -336,7 +336,7 @@ void TaskCircleWipe::drawCover(const ScreenDraw& arg) {
         originalFaults(0x0037AAB0, "no Link for the circle to close on: his place read through null");
     if (!link->m1C)
         originalFaults(0x0037AAB4, "Link with no place: read through null");
-    const float at[3] = {link->m1C->m00, link->m1C->m04 + 1.0f, link->m1C->m08};
+    const float at[3] = {link->m1C[0], link->m1C[1] + 1.0f, link->m1C[2]};
     d.setStencilCompare(State::kAlways, 0x80, 0x80);
     d.setStencilChange(State::kKeep, State::kReplace, State::kReplace);
     float model[12];

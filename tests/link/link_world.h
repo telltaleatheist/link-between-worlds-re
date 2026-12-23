@@ -11,6 +11,7 @@
 #include <deque>
 #include <functional>
 #include <map>
+#include <new>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -224,6 +225,20 @@ Type plain(std::vector<Field> fields) {
     Type t;
     t.size = sizeof(T);
     t.make = [](int n) -> void* { return new T[size_t(n)](); };
+    t.fields = std::move(fields);
+    return t;
+}
+
+// The same of a class of the game's that is never constructed here: all zero, and only its fields are used.
+template <class T>
+Type raw(std::vector<Field> fields) {
+    Type t;
+    t.size = sizeof(T);
+    t.make = [](int n) -> void* {
+        void* const at = ::operator new(size_t(n) * sizeof(T), std::align_val_t(alignof(T)));
+        std::memset(at, 0, size_t(n) * sizeof(T));
+        return at;
+    };
     t.fields = std::move(fields);
     return t;
 }

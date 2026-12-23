@@ -488,25 +488,25 @@ void Part1064F8::hearFrom(const float eye[3], const float target[3], float fov) 
         vec3_add(ear.eye, eye, ear.eye);
         float d[3];
         vec3_sub(d, eye, ear.eye);
-        m5C[16] = length3(d);
+        m90[3] = length3(d);
         up[0] = up[1] = 0.0f;
         up[2] = 1.0f;
-        m5C[14] = d[1];
-        if (m5C[13] != fov) {
-            m5C[13] = fov;
+        m90[1] = d[1];
+        if (m90[0] != fov) {
+            m90[0] = fov;
             const float turn = fov * 0.5f * 2147483648.0f * bitsFloat(0x3BB60B61);   // over 180
-            const float side = m5C[16] * angle_table_tangent(gameTables().sinCos, albw_f32_to_u32(turn));
+            const float side = m90[3] * angle_table_tangent(gameTables().sinCos, albw_f32_to_u32(turn));
             if (!part18)
                 originalFaults(0x002568A8, "the 3D part with no engine of its own: written through null");
             // the top screen's 400 by 240
-            part18->m20 = part18->m24 = vfp(side / m5C[14] * 400.0f * bitsFloat(0x3B888889));
+            part18->m20 = part18->m24 = vfp(side / m90[1] * 400.0f * bitsFloat(0x3B888889));
         }
     } else {
         for (int i = 0; i < 3; ++i)
             ear.eye[i] = target[i];
         up[0] = up[2] = 0.0f;
         up[1] = 1.0f;
-        m5C[14] = 0.0f;
+        m90[1] = 0.0f;
     }
     vec3_normalize(up);
     vec3_add(ear.target, ear.eye, way);

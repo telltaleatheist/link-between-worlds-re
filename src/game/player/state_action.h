@@ -14,7 +14,10 @@ namespace player {
 
 class StateMachine;
 class HitReceiver;
+class PlayerPart5FC;
+class PlayerPart604;
 struct FoundActor;
+struct WallWay;
 
 // The 32 bytes that come with a request (an action's +0x08, and the change's copy at its +0x08), in the original's byte
 // order (little-endian). They are read and written only through these, by their offset in the block (the action's
@@ -74,11 +77,11 @@ public:
     float* m34;                // +0x34: the Player's +0x3DC
     float* m38;                // +0x38: the Player's +0x59C
     uint32_t* angle;           // +0x3C: the Player's +0x3E8
-    uint8_t* m40;              // +0x40: the Player's +0x5AC
+    WallWay* m40;              // +0x40: the Player's +0x5AC
     uint32_t* m44;             // +0x44: the Player's +0x620
     PlayerPart5FC* m48;        // +0x48: the Player's +0x5FC
-    Model* model;              // +0x4C: the Player's +0x600
-    Player604* m50;            // +0x50: the Player's +0x604
+    LinkModel* model;              // +0x4C: the Player's +0x600
+    PlayerPart604* m50;            // +0x50: the Player's +0x604
     HitReceiver* m54;          // +0x54: the Player's +0x608
     uint32_t m58;              // +0x58: the Player's +0x3E8 as it was
     uint32_t m5C;              // +0x5C: the same
@@ -104,9 +107,18 @@ public:
 };
 extern StandInLog* g_standInLog;
 
+// What is read of a kind that is not ported, by what is.
+template <int Kind>
+struct StandInFields {};
+template <>
+struct StandInFields<9> {   // DashBreak's
+    float m78 = 0.0f;   // +0x78: how high he stood when he ran into what threw him back
+    float m80 = 0.0f;   // +0x80: how high he is in the hop back
+};
+
 // A kind of state whose action is not ported: its addresses are the original's constructor and vtable slots.
 template <int Kind>
-class StandInAction : public StateAction {
+class StandInAction : public StateAction, public StandInFields<Kind> {
 public:
     StandInAction(Player* player_, StateMachine* machine_);
     ~StandInAction();

@@ -591,7 +591,7 @@ and its shapes 0 and 1 are boxes of the entry's own scale.
 **So nothing far from the camera moves**, but for the kinds whose profile says so.
 
 **To port a kind**: a class of its own in `src/game/actor/`, its maker (`static Actor* make(const Placement&)`, with `k3dsSize`) set in the profile table's constructor (`actor_profile.cpp`), a slot for each function its vtable has in place of the shared one, and its maker in `PORTED_MAKERS` of
-`tests/objects/life_run.py`, so that the tests let it run. What it asks of a part that is not here stops by that function's address: models (`0x001501D0`, `0x004CEAF0`), effects (`0x00544088`) and, for a kind that `Sound/Slink.bin` names, what its sounds are made for (`0x002978FC`).
+`tests/objects/life_run.py`, so that the tests let it run. What it asks of a part that is not here stops by that function's address: models (`0x001501D0`, `0x004CEAF0`) and effects (`0x00544088`).
 
 **The clips.** `ActorClip` (`0x001515F8`, vtable `0x006C7E28`) is an actor that is only a shape Link walks into: each frame it asks the collision's lists 8 and 14 whether anything touches it, and if so calls its slot +0x4C. `AreaChangeClip` (360) is one: a way on to another area. With an empty save, those made as a stage is read are in 23 dungeon stages, three caves, two houses and `AttractionDark2`. It compares two
 ways, from Link to its middle and from its middle on to the entrance each of its links names, and **sends Link there only when the two are no more than a right angle apart** (`0x002611BC`; the sending, `0x00291CF0`, is not ported): once he is past its middle, the entrance behind him is no longer

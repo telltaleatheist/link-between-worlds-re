@@ -15,6 +15,7 @@
 #include "game/player/hit_receiver.h"
 #include "game/sdk/h3d_model.h"
 #include "life_ops.h"
+#include "made_player.h"
 #include "sound_image.h"
 
 namespace objtest {
@@ -31,10 +32,11 @@ constexpr uint32_t kPlayer = 0x203B0000;   // hit_run.py's
 // The Player and what the object reads of him.
 struct Him {
     albw::player::Player player;
-    albw::player::Model model;
-    albw::player::Player604 wall;
-    albw::player::Player614 machine;
-    albw::player::Player614Action action;
+    Bare<albw::LinkModel> model;
+    albw::player::PlayerPart604 wall;
+    MayHost host;
+    Kept<albw::player::ActionSlot> room;
+    Kept<albw::player::StateMachine> machine;
     alignas(albw::display::ModelInstance) unsigned char instance[sizeof(albw::display::ModelInstance)] = {};
     albw::display::ModelInstance* shown() { return reinterpret_cast<albw::display::ModelInstance*>(instance); }
     albw::display::BchSkeleton skeleton;
@@ -61,16 +63,60 @@ const sound_image::PmfName<HitReceiver::Found::Method> kFound[] = {{&HitReceiver
                                                                   {&HitReceiver::found362198, 0x00362198}};
 
 void image(BlockImage& img) {
-    if (!gMade)
-        return;
-    const HitReceiver& r = *gMade;
+    if (gMade)
+        hitReceiverImage(img, *gMade, gHim->player, kPlayer);
+}
+
+void link(uint32_t number) {
+    static const bool shown = (alsoImage(image), true);
+    (void)shown;
+    gMade = nullptr;
+    gHim = std::make_unique<Him>();
+    Him& h = *gHim;
+    h.player.m2CC = number;
+    h.player.model = &h.model.get();
+    h.player.m604 = &h.wall;
+    h.player.m614 = &h.machine.renew(h.host, h.room.renew());
+    h.model->instance = h.shown();
+    h.shown()->skeleton = &h.skeleton;
+    h.skeleton.inverses = h.joints;
+    h.machine->m4C = &h.player;
+    QuietActions::use();
+    h.machine->buildAction(9);
+}
+
+void gone(const std::string& what) {
+    Him& h = *gHim;
+    if (what == "model")
+        h.player.model = nullptr;
+    else if (what == "instance")
+        h.model->instance = nullptr;
+    else if (what == "skeleton")
+        h.shown()->skeleton = nullptr;
+    else if (what == "joints")
+        h.skeleton.inverses = nullptr;
+    else if (what == "machine")
+        h.player.m614 = nullptr;
+    else if (what == "action")
+        h.machine->slot->emplace<std::monostate>();
+    else if (what == "feet")
+        h.machine->action().position = nullptr;
+    else if (what == "wall")
+        h.player.m604 = nullptr;
+    else
+        std::abort();
+}
+
+}  // namespace
+
+void hitReceiverImage(BlockImage& img, const HitReceiver& r, const albw::player::Player& player, uint32_t playerAt) {
     const BlockImage::Writer w = img.block(&r);
     for (uint32_t i = 0; i < r.k3dsSize; i += 4)
         w.u32(i, 0);
     sound_image::disposer(w, 0x006E492C, r);
-    w.u32(0x10, r.player == &gHim->player ? kPlayer : 0);
-    w.u32(0x14, r.place == gHim->player.m3D0 ? kPlayer + 0x3D0 : 0);
-    w.u32(0x18, r.angle == &gHim->player.m3E8 ? kPlayer + 0x3E8 : 0);
+    w.u32(0x10, r.player == &player ? playerAt : 0);
+    w.u32(0x14, r.place == player.m3D0 ? playerAt + 0x3D0 : 0);
+    w.u32(0x18, r.angle == &player.m3E8 ? playerAt + 0x3E8 : 0);
     const std::pair<const albw::Shape*, uint32_t> shapes[] = {{&r.body, 0x1C},    {&r.head, 0x78},   {&r.ahead, 0xD4},
                                                               {&r.around, 0x130}, {&r.guard, 0x18C}, {&r.painting, 0x1F8}};
     for (const auto& [s, at] : shapes)
@@ -129,47 +175,6 @@ void image(BlockImage& img) {
     w.u8(0x5D2, uint8_t(r.m5D2));
 }
 
-void link(uint32_t number) {
-    static const bool shown = (alsoImage(image), true);
-    (void)shown;
-    gMade = nullptr;
-    gHim = std::make_unique<Him>();
-    Him& h = *gHim;
-    h.player.m2CC = number;
-    h.player.model = &h.model;
-    h.player.m604 = &h.wall;
-    h.player.m614 = &h.machine;
-    h.model.instance = h.shown();
-    h.shown()->skeleton = &h.skeleton;
-    h.skeleton.inverses = h.joints;
-    h.machine.m48 = &h.action;
-    h.action.position = h.player.m3D0;
-}
-
-void gone(const std::string& what) {
-    Him& h = *gHim;
-    if (what == "model")
-        h.player.model = nullptr;
-    else if (what == "instance")
-        h.model.instance = nullptr;
-    else if (what == "skeleton")
-        h.shown()->skeleton = nullptr;
-    else if (what == "joints")
-        h.skeleton.inverses = nullptr;
-    else if (what == "machine")
-        h.player.m614 = nullptr;
-    else if (what == "action")
-        h.machine.m48 = nullptr;
-    else if (what == "feet")
-        h.action.position = nullptr;
-    else if (what == "wall")
-        h.player.m604 = nullptr;
-    else
-        std::abort();
-}
-
-}  // namespace
-
 bool hitOp(const std::string& text, std::string& answer, std::string& blocks, std::vector<const sead::Heap*>& heaps) {
     if (text.compare(0, 2, "ht") != 0)
         return false;
@@ -193,19 +198,20 @@ bool hitOp(const std::string& text, std::string& answer, std::string& blocks, st
             h.player.m3D0[i] = f(i);
         h.player.m3E8 = x(3);
     } else if (op == "htstate") {
-        h.machine.m42 = uint16_t(x(0));
-        h.machine.m44 = x(1);
-        h.player.m5B0 = x(2);
+        h.machine->current = int16_t(x(0));
+        h.machine->frames = x(1);
+        h.player.m5AC.m04 = f(2);
     } else if (op == "htdash") {
-        h.action.m78 = f(0);
-        h.action.m80 = f(1);
+        auto& action = std::get<albw::player::StandInAction<9>>(*h.machine->slot);
+        action.m78 = f(0);
+        action.m80 = f(1);
     } else if (op == "htwall") {
         h.wall.m54 = f(0);
     } else if (op == "hthearts") {
         h.player.m598 = uint8_t(x(0));
         h.player.m599 = uint8_t(x(1));
     } else if (op == "htjoint") {
-        (w.at(0) == "c" ? h.model.centerJoint : h.model.headJoint) = x(1);
+        (w.at(0) == "c" ? h.model->joints.center : h.model->joints.head) = x(1);
         for (size_t i = 0; i < 3; ++i)
             h.joints[x(1)][3 + 4 * i] = f(2 + i);
     } else if (op == "htgone") {

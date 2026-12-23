@@ -32,7 +32,7 @@ inline std::string soundState() {
     const snd::SoundSystem* s = snd::SoundSystem::sInstance;
     if (!s)
         return "-";
-    std::string out = hx(s->m58[2]) + "," + hx(s->m78[9]);
+    std::string out = hx(s->m5C[1]) + "," + hx(s->m78[9]);
     if (s->part24)
         out += ";p" + hx(s->part24->m148);
     if (s->pool3C) {

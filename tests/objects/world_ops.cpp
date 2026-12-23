@@ -49,6 +49,7 @@
 #include "game/sead/frame_heap.h"
 #include "game/sead/task_mgr.h"
 #include "life_ops.h"
+#include "made_player.h"
 #include "play_camera_ops.h"
 #include "render_ops.h"
 #include "sound_image.h"

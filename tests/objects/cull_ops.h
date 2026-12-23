@@ -21,6 +21,7 @@
 #include "game/graphics/model_instance.h"
 #include "game/graphics/render_singleton.h"
 #include "h_ops.h"
+#include "made_player.h"
 #include "pose_ops.h"
 #include "quiet_actor.h"
 
@@ -175,7 +176,7 @@ struct World {
     albw::ActorProfile owner;
     WorldPair pair;
     albw::Object0070FB60 link;
-    albw::Object0070FB60::Part2C linkPart;
+    uint32_t linkPart = 0;
     albw::Object0070C8E0 map;
     albw::StageObject* stage = nullptr;
     albw::Object70BB18 lights;
@@ -316,7 +317,7 @@ bool op(const std::string& kind, const std::vector<std::string>& text, X x, Mode
         w.pair.m04 = x(1);
         inst->world = x(0) ? &w.pair : nullptr;
     } else if (kind == "vlink") {
-        w.linkPart.m00 = x(1);
+        w.linkPart = x(1);
         w.link.m2C = x(0) == 2 ? &w.linkPart : nullptr;
         albw::Object0070FB60::sInstance = x(0) ? &w.link : nullptr;
     } else if (kind == "vmap") {

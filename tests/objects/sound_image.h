@@ -536,8 +536,11 @@ inline void part1064F8(BlockImage& img, const Part1064F8& p) {
     w.u32(0x28, 0x006F5108);
     for (uint32_t i = 0; i < 12; ++i)
         w.f32(0x2C + 4 * i, p.matrix[i]);
-    for (uint32_t i = 0; i < 17; ++i)
+    for (uint32_t i = 0; i < 12; ++i)
         w.f32(0x5C + 4 * i, p.m5C[i]);
+    w.ptr(0x8C, p.player);
+    for (uint32_t i = 0; i < 4; ++i)
+        w.f32(0x90 + 4 * i, p.m90[i]);
     img.name(&p.m5C[9], w.address() + 0x80);
     w.u8(0xA0, p.mA0);
     w.u8(0xA1, p.mA1);
@@ -794,8 +797,9 @@ inline void write(BlockImage& img) {
     w.ptr(0x4C, s->machine2);
     w.ptr(0x50, s->machine1);
     w.ptr(0x54, s->commands);
-    for (uint32_t i = 0; i < 5; ++i)
-        w.u32(0x58 + 4 * i, s->m58[i]);
+    w.ptr(0x58, s->player);
+    for (uint32_t i = 0; i < 4; ++i)
+        w.u32(0x5C + 4 * i, s->m5C[i]);
     w.u32(0x6C, uint32_t(s->m6C));
     w.u32(0x70, uint32_t(s->m70));
     w.u16(0x74, s->m74);

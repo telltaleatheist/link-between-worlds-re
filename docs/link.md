@@ -294,7 +294,7 @@ action's +0x14 runs. Then 0x002908B8, then the end-of-frame work.
 and the change (0x002908B8). The tests are `link_machine_build`, `link_machine_request`, `link_machine_change` and
 `link_machine_anims`.
 
-- **The action** is a std::variant over the 25 kinds in the machine, where the original has a pointer to a 0x1CC-byte
+- **The action** is a std::variant over the 25 kinds in a block of the heap, where the original has a 0x1CC-byte
   buffer (FIX (A), docs/fixes.md). A change of kind destroys the old action, then builds the new one, then enters it,
   in the original's order; the tests trace the original's own destructors, constructors and enter handlers and compare.
   On the original's side a kind's constructor runs as the action base and sets its vtable; its own fields belong to
@@ -1280,7 +1280,8 @@ speeds, held, stopped, changed and faded into one another; the joints on drawn p
 
 ## Making Link
 
-Written 2026-12-23, at d6df9cc9 (ALBW-420), as a survey: nothing in this section is ported unless it says so. It follows Link from the call that makes him to
+Written 2026-12-23, at d6df9cc9 (ALBW-420), as a survey: nothing in this section is ported unless it says so. H1, H2, H4 and H6 have been since; how
+our code makes him is in "How he is made in our code" below. It follows Link from the call that makes him to
 the first moment he can be drawn, and to the end of the scene. docs/world-frame.md has the world around him.
 
 "Ran" means seen in the original, in the test harness. "Read" means read in the code and never seen running. Sizes are bytes of the original's code.
@@ -1307,9 +1308,9 @@ What comes back is asked for its class (`0x0052ED54`) and kept at +0x14 of the o
 
 | at | what the code shows it to be | made by | size | table | its code | story |
 |---|---|---|---|---|---|---|
-| +0x000 | the actor all others are built on, with place, effects and sounds. One part of it is open: the object at +0x408 his effects' links are followed by (`0x002978FC`) | `0x00150E40` | 0x40C | `0x006D1A88`; `0x006D1AE4` at +0x320 | ported (`Actor006F64F4`) but for that | H1 |
-| +0x40C | the player's data: a number for each item (2 for most until a save is read), 999, and two lists of 0x40 bytes | `0x00255D48` | about 0x18C | none | 292 | H1 |
-| +0x5F4 | his body against the ground and walls: two lists of 0x30 contacts of 0x9C bytes. Shared: four other callers | `0x001FE6C8` | 0x3DC8 | none | 416; its reset `0x001FE4C0` ported | H1 |
+| +0x000 | the actor all others are built on, with place, effects and sounds. The object at +0x408 is the one his effects' links are followed by (`0x002978FC`, `ActorSounds`) | `0x00150E40` | 0x40C | `0x006D1A88`; `0x006D1AE4` at +0x320 | ported (`Actor006F64F4`) | H1 |
+| +0x40C | the player's data: a number for each item (2 for most until a save is read), 999, and two lists of 0x40 bytes | `0x00255D48` | 0x18C | none | ported (`PlayerItems`) | H1 |
+| +0x5F4 | his body against the ground and walls: two lists of 0x30 contacts of 0x9C bytes. Shared: four other callers | `0x001FE6C8` | 0x3DC8 | none | ported (`PlayerContacts`) | H1 |
 | +0x5F8 | the energy gauge | `0x002D40FC` | 0x3C | `0x006DD688` | ported (`PlayerPart5F8`) | |
 | +0x5FC | the buttons and the stick | `0x0031E4DC` | 0x38 | `0x006E0744` | ported (`PlayerPart5FC`) | |
 | +0x600 | **his drawn model**: Link_model, a second one (Link_model_sl), six animations that choose his version (Link_Change, SheathChange, BraceletChange, GloveChange, BootsChange, FaceChange), two that move him, the picture of him drawn beforehand (+0x30, `0x0030022C`), ten joints by name | `0x0028C954` | 0x144 | `0x006DA424` | ported (`LinkModel`; docs/link-models.md, "His body") | H2 |
@@ -1321,16 +1322,44 @@ What comes back is asked for its class (`0x0052ED54`) and kept at +0x14 of the o
 | +0x618 | the wall merge | `0x002D1348` | 0x34 | `0x006DD678` | ported (`PlayerPart618`) | |
 | +0x61C | the slit image | `0x002D4C30` | 0x3C | none | ported (`SlitImage`) | |
 | +0x630 to +0x690 | the 25 things he can hold or wear, one of them made twice | see "The effect slots" | | | ported (`EffectSlots`) | |
-| +0x694 | three button slots of 12 bytes: item 0, none, item 8 | `0x002D4404` | 0x24 | none | 48 | H1 |
-| +0x6E4 | the path he follows when a talk moves him | `0x001E6898` | 0x28 | none | 84 | H1 |
-| +0x2E4 | he listens to the events (`0x004ECF6C`). Shared: 58 callers | | | | 20 | H1 |
-| `0x0070FB60` | the one object the rest of the game asks about Link (`0x003614CC`), told where his things are (`0x003613F0`) | | | `0x006EF7DC` | 204; ours stands made up (`Object0070FB60`) | H1 |
-| +0x60C | his shadow, one of eight kinds, by his profile. Shared: two other callers | `0x0054D8B0` | 0x20 | none | 704; the shadow itself (`0x002C3980`) ported | H1 |
+| +0x694 | three button slots of 12 bytes: item 0, none, item 8 | `0x002D4404` | 0x24 | none | ported (`ButtonSlot`) | H1 |
+| +0x6E4 | the path he follows when a talk moves him | `0x001E6898` | 0x28 | none | ported (`PlayerRail`) | H1 |
+| +0x2E4 | he listens to the events (`0x004ECF6C`). Shared: 58 callers | | | | ported | H1 |
+| `0x0070FB60` | the one object the rest of the game asks about Link (`0x003614CC`), told where his things are (`0x003613F0`) | | | `0x006EF7DC` | ported (`Object0070FB60`) | H1 |
+| +0x60C | his shadow, one of eight kinds, by his profile. Shared: two other callers | `0x0054D8B0` | 0x20 | none | ported (`ActorShadow`) | H1 |
 
 Last the sound object at `0x00711F50` is told of him (`0x0014A0E8`), which keeps him at its +0x58 and hands him on; what it does with him is not traced here.
 
 **4. Set up** (`0x0014E5FC`, ported, calls his slot +0x3C, `0x001DBEE4`). His effects get two numbers, 352 and 178. He has 178 states; that this is why, and what 352 is, is not checked.
 They are given his model's joints, and the name "PlayerObject" to look their links up by (`0x003525AC`). That stops today at the sounds' links: H6.
+
+### How he is made in our code
+
+`src/game/player/player.*`: one class, `Player`, on `Actor006F64F4`, its fields in the original's order with their offsets. Everything ported before it that reads him (his states,
+slots, model and shapes, the camera, the title, the places' data) reads this class; until then there were two made-up views of him. `Object00711010::makeLink` and `leaveLink` are
+`0x005182D0` and `0x00518488`, which the scene's prepare and end call.
+
+**What is answered from outside.** `gPlayerParts` has two things he calls:
+
+| | the original's | comes with |
+|---|---|---|
+| `makePart604` | how he stands and moves (`0x003441F0`), given the block it is made in | H3 |
+| `stepMachine` | a frame of his machine as he is taken out. In the game it is the real `StateMachine::update`; the tests answer it | |
+
+**His machine and his slots call through two hosts** (`player_host.*`). `gameSlotHost` is the ports themselves, but for `0x004CEA18` and the places of four of his joints. `gameHost` has what makes the
+machine and its seven events, what its buttons ask, how his model is moved, and the event of a way in; every other call of the machine's stops: at the address where the function isn't ported, and with "not joined" where it is
+(docs/native-objects.md, "Stops and their exit codes"). Joining them is what lets him move.
+
+**His own calls that stop**: his frame (`0x001DE420`, slot +0x1C), being told to go (`0x001DB544`), the events he is told of (`0x001DD334`) and `0x001DC804`.
+
+**With no room**, a part is null and he goes on without it, as in the original, until something reads it: `0x0070FB60` (`0x003613FC`), or the shadow (`0x0054D914`, `0x00151364`).
+In the game his heap is 0x24000 bytes, made for him alone, and he fits.
+
+**His shadow's size.** The four shadow rows of an actor's kind start with a size of 0, not 1: the kinds' table is filled before the vector it copies is. ActorProfile.szs then gives the real ones.
+
+**Test**: `link_made` (`tests/differential/test_link_made.py`, `tests/objects/link_made_read.py`). He is made after main and the player's own model, effect and sound files, his effects
+started, stood still and taken out, and every byte of him and of his parts compared, with the calls that were answered, in order. Not compared there: the instances and
+animations of his model and of the slit image, of which `link_body` has the model's; the tables of his events' states, which `link_events_build` has; and the first of the two slots made for +0x680, which the original loses.
 
 ### Put at his door
 
@@ -1374,12 +1403,12 @@ In the order the game reaches them. Where "ran" is less than "bytes", the rest i
 
 | story | what it is | bytes | fns | ran | for players | the test that reaches it | needs |
 |---|---|---|---|---|---|---|---|
-| H1 | Link himself: the actor, his smaller parts and his shadow; and taken out | 5,216 | 28 | 5,056 | there is a Link in the game | `0x005182D0` with the big parts answered: the object, its lists and its calls in order compared; then `0x00518488` and `0x001DF43C` | nothing |
+| H1 (ported, ALBW-423) | Link himself: the actor, his smaller parts and his shadow; and taken out | 5,216 | 28 | 5,056 | there is a Link in the game | `0x005182D0` with the big parts answered: the object, its lists and its calls in order compared; then `0x00518488` and `0x001DF43C` | nothing |
 | H2 (ported) | His drawn model and its two motions | 5,728 | 14 | 5,648 | his body, with sheath, bracelet, glove, boots and face in the right version | `0x0028C954` alone, on the player's files (as `link_models` reads them): the instances, animations and joint numbers compared | W16's two helpers (280 bytes), or takes them |
 | H3 | How he stands and moves, and the flat Link | 3,984 | 7 | 3,984 | the state his walking and falling is worked out in, and his painting | `0x003441F0` on the player's files, then `0x00340704` on a drawn state | the same two helpers |
 | H4 | **Ported** ("What can hit Link"). What can hit him: six shapes in the collision | 2,456 | 10 | 2,456 | enemies and hazards can touch him | `0x003623F8`, then `0x00361C34` for the states and joints it tells apart; the shapes compared | nothing |
 | H5 | The seven events his state machine holds (ported, ALBW-431) | 4,892 | 17 | 4,876 | going down, warps, the bell and camera moves can take over | `link_machine_build` with the seven made for real, every byte compared | W7's event class (at work) |
-| H6 (ported, ALBW-425) | An actor's links to sounds and effects, made and let go; every actor's | 3,448 | 25 | 3,148 | his steps, sword and voice find their sounds; so do everyone's | `effect_links`, and an actor's end; `0x003525AC`'s third argument is the object its sounds are made for. Left: `0x002978FC` with its virtuals `0x0029788C` and `0x00540AF8`, `0x005229E8`, and what plays them (K7, K8, K15) | nothing |
+| H6 (ported, ALBW-425) | An actor's links to sounds and effects, made and let go; every actor's | 3,448 | 25 | 3,148 | his steps, sword and voice find their sounds; so do everyone's | `effect_links`, and an actor's end; `0x003525AC`'s third argument is the object its sounds are made for. `0x002978FC` came with H1. Left: `0x005229E8`, and what plays them (K7, K8, K15) | nothing |
 | H7 (ported, ALBW-441; "How Link moves") | His pose: which motion plays, his joints, his flashing | 7,336 | 24 | 6,532 | he moves instead of standing stiff | `0x0028D580` for every number, `0x0028D820` through a motion, `0x003790A0` on drawn joints; then `0x0028C068` whole | H2 |
 | H8 | What of him is shown this step: model, painting, things in his hands, shadow | 4,648 | 37 | 4,376 | you see him, with the right things in his hands | `0x001DC9C8` for each value of the machine's +0x84 and each flag, his calls compared | H2; H7 for the whole |
 | H9 | Put at his door | 3,796 | 18 | 3,212 | he stands where he came in, reset, in the state his way in asks for | `0x001DB8D8` for each old state `0x0028F370` tells apart; then behind the file select | H1, H3, H4, H8; W16's `0x001E1ECC`; W13's ray for one case |
@@ -1390,7 +1419,7 @@ In the order the game reaches them. Where "ran" is less than "bytes", the rest i
 
 **What each is made of:**
 
-- **H1**: the steps 1 to 4 above but for the parts that have their own story. Its shadow part, his body's contacts (`0x001FE6C8`), `0x004ECF6C` and `0x002978FC` are shared.
+- **H1** (ported): the steps 1 to 4 above but for the parts that have their own story. Its shadow part, his body's contacts (`0x001FE6C8`), `0x004ECF6C` and `0x002978FC` are shared.
 - **H2**: `0x0028C954` and `0x0028DD64`, one motion's set-up for 0xB0 motions, used twice. Shared: `0x0016898C`, `0x00564A78`, `0x00169608`, `0x00522E7C`, `0x001692F8` and `0x002C2C9C`,
   which serve every animated model. Ported, with `0x002C11E8` and `0x00584C14`. Making it places the joints, so `0x003790A0` (H7) is reached here for the head, the left hand and the left shoulder: its
   plain ways were ported with it, and the turning by hand with H7.
@@ -1419,7 +1448,7 @@ was filed when this was written. Whoever comes first ports them. `0x003790A0` st
 
 | | files it writes | meets |
 |---|---|---|
-| H1 | a new `player/player.*`; `common/world_start.cpp` (its two stops), `actor/actor.cpp` | H6 in `actor.cpp` |
+| H1 (ported) | `player/player.*`, `player/player_host.*`, `actor/actor_shadow.*`; `common/world_objects.*`, `common/world_start.cpp` | H6 |
 | H2 | a new `player/player_model.*`; `graphics/model_animator.*` | H3 in W16's two helpers |
 | H3 | new `player/player_move.*` and `player/flat_link.*` | H2, as said |
 | H4 (ported) | `player/hit_receiver.*`; `collision/shape.*`, `collision/collision_mgr.*` | |
@@ -1428,11 +1457,6 @@ was filed when this was written. Whoever comes first ports them. `0x003790A0` st
 
 **First H1, H2 and H6, or H1, H2 and H4**: those touch nothing in common but one function of `actor.cpp` in the first set, and nothing in the second. Then H7 before H8, as both write `player_model.*`; H9 when H1, H3, H4
 and H8 are in; H10 after it. H12 is in. H11 can wait: nothing needs it until he falls.
-
-**Before H1 is cut, one thing to know: we have no Link yet.** What the ported parts call the Player is a plain struct with the fields they read (`src/game/player/effect_slots.h`). A second view of him is
-`Object0070FB60::Part10` (`src/game/common/world_objects.h`), which the camera, the title and the data of a kind read. H1 has to make one class of them, on `Actor006F64F4`. The struct holds copies of what the actor
-also has (+0x2CC, +0x3D0, +0x3E8), so every ported state and slot will be touched, by name only. The other stories can be tested without it: each part takes the Player as a pointer and reads a
-handful of its fields.
 
 **Where they meet the stories already planned.** W4 calls H9, and can be tested with it answered. W7's event is one of H5's seven, and in (ALBW-419): `0x002FDFE8` and `0x00502768` were ported there.
 W16 reads the files H3's flat Link is made of, and has the two helpers `0x002C11E8` and `0x00584C14` (ported with H2). W17 and W19 only move him. The camera that follows Link (ALBW-330, W10 to W13)

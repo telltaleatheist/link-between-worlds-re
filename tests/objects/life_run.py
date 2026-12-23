@@ -83,8 +83,9 @@ WORLD_SIZE, WORLD_TAIL = 0x3DBF0, 0x3DB8C
 MAKE_WORLD, MAKE_HEAPS, MAKE_KIND_HEAPS, SPAWN, FRAME = 0x004C4808, 0x004C58F0, 0x004C4708, 0x004C4AF4, 0x004C5100
 MAKE_HEAP, MAKE_MGR, MGR_MADE = 0x0010B954, 0x004AB348, 0x004AB3EC
 CLASSES = {'a': (0x004ED00C, 0x320), 's': (0x00150E40, 0x40C), 'c': (0x001515F8, 0x424)}
-CLIP_MAKER, LOAD_MAKER = 0x00605758, 0x0060A600
-PORTED_MAKERS = (CLIP_MAKER, LOAD_MAKER)
+CLIP_MAKER, LOAD_MAKER, LINK_MAKER = 0x00605758, 0x0060A600, 0x0060456C
+PORTED_MAKERS = (CLIP_MAKER, LOAD_MAKER, LINK_MAKER)
+LINK_TABLE = 0x006D1A88   # Link's: his size is link_made_read.py's
 SIZES = {0x006ED844: 0x320, SHARED_TABLE: 0x40C, KIND_TABLE: 0x40C, 0x006C7E28: 0x424, 0x006D6DA8: 0x424, 0x006EBAC4: 0x430}   # by the vtable
 SHAPES = {0x006F0E90: 0x58, 0x006F0E74: 0x68, 0x006F0EAC: 0x5C, 0x006F0F20: 0x6C, 0x006F0F90: 0x88, 0x006F0ECC: 0x74}
 TOUCHES, HELD, QUERY_ALL, ACTOR_SHAPE, MAKE_SHAPE, UPDATE_SHAPE = 0x0014E2A0, 0x001514C8, 0x004A8F40, 0x0054D978, 0x00435714, 0x004356B4
@@ -99,7 +100,7 @@ TOLD = AT + 0x1900   # a list for an actor's listener
 MAKE_SOUND, SOUND_SIZE = 0x00109994, 0x50
 # Where what an actor does goes on into a part that is not ported: a profile's file, effects, an effects' file, models, the
 # delegate at +0x3BC, the shapes' boxes, Link sent to an entrance
-NOT_PORTED = (0x00324AC4, 0x00544088, 0x002978FC, 0x001501D0, 0x004D0194, 0x004D0268, 0x0014D9D8, 0x0043244C, 0x00432374,
+NOT_PORTED = (0x00324AC4, 0x00544088, 0x001501D0, 0x004D0194, 0x004D0268, 0x0014D9D8, 0x0043244C, 0x00432374,
               0x00433020, 0x00291CF0)
 NEW = stage_read.NEW
 BX_LR = 0xE12FFF1E
@@ -185,8 +186,13 @@ class LifeOps:
             struct.pack_into('<I', data, off, self._profile(struct.unpack_from('<I', data, off)[0]))
         if o.u32(at) == KIND_TABLE:
             struct.pack_into('<I', data, 0, SHARED_TABLE)
+        link = o.u32(at) == LINK_TABLE
+        if link:
+            o.link_made.parts(at, data, pieces)
         pieces.append((at, bytes(data)))
-        if size >= 0x424:
+        if size > 0x320 and o.u32(at + 0x408):   # what its sounds are made for
+            pieces.append((o.u32(at + 0x408), bytes(o.o.read(o.u32(at + 0x408), 0x1C))))
+        if size >= 0x424 and not link:
             self._shape(o.u32(at + 0x414), pieces)
             for off in (0x40C, 0x410):
                 self._collider(o.u32(at + off), pieces)

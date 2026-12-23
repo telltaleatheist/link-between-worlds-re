@@ -196,11 +196,11 @@ public:
     // (1 is the picture's edge); if not, in `share` what brings it there from the middle, 1 for a side it is within.
     // `moved` (may be null): how far it moved, which with `give` makes `upward` less while it goes out of the picture.
     static bool withinPicture(float share[2], const float eye[3], const float target[3], float across, float upward, float give,
-                              const float at[3], const Object0070FB60::Part1C* moved);
+                              const float at[3], const float* moved);
 
 private:
     // The parts of `turn`: for a Link flat on a wall, and round a tower.
-    void turnFlatView(const Object0070FB60& link, const Object0070FB60::Part28& wall, const CameraSubject& subject,
+    void turnFlatView(const Object0070FB60& link, const player::WallWay& wall, const CameraSubject& subject,
                       const float target[3], bool heldFrom);
     void turnRound(const Object0070FB60* link, const float target[3]);
 

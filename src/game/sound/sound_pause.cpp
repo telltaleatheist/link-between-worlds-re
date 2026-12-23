@@ -150,8 +150,8 @@ void SoundSystem::step() {
         }
     }
 
-    uint32_t& flags = m58[2];   // +0x60
-    if ((flags & 4) != 0 || m58[0] == 0)
+    uint32_t& flags = m5C[1];   // +0x60
+    if ((flags & 4) != 0 || !player)
         return;
     const Object0070FB60* const link = Object0070FB60::sInstance;
     if (!link)

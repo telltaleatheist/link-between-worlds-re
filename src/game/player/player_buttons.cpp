@@ -1,5 +1,7 @@
 #include "game/player/player_buttons.h"
 
+#include "game/player/player.h"
+
 #include <cstring>
 
 #include "game/app/engine_singleton.h"
@@ -58,9 +60,9 @@ int32_t ready(const PlayerPart5F8* part) {
 // 0x0054CE64
 uint32_t itemButton(const PlayerPart5FC* part, int32_t item) {
     const Player* player = part->player;
-    if (player->m6A5 == item)
+    if (player->m694[1].m05 == item)
         return 0x10;
-    return player->m6B1 == item ? 8 : 0;
+    return player->m694[2].m05 == item ? 8 : 0;
 }
 
 // 0x0054CD04
@@ -157,7 +159,7 @@ int32_t bit1PressedWay(const PlayerPart5FC* part, uint32_t* way, uint32_t fallba
         *way = fallback;
         return -1;
     }
-    if (player->m5B0 == 0x3F800000u && part->m24 > 0.0f)
+    if (!player->m5AC.flat() && part->m24 > 0.0f)
         fallback = part->m2C + word00710DBC();
     *way = fallback;
     return 0;

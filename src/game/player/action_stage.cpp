@@ -107,7 +107,7 @@ void raise(StateAction& a, float scale) {
     a.machine->host.call1DE378(a.player, at, *a.angle);
 }
 
-bool p604Busy(const Player604* g) { return (g->m324 & 1) != 0 || (g->m324 & 8) != 0 || g->m168 != 0; }
+bool p604Busy(const PlayerPart604* g) { return (g->m324 & 1) != 0 || (g->m324 & 8) != 0 || g->m168 != 0; }
 
 // The kind of actor the stairs and the fissure look for among the game's actors (the word at 0x006935FC).
 constexpr uint32_t kFoundKind = 0x167;
@@ -164,7 +164,7 @@ float tableSine(StateMachineHost& host, uint32_t way) {
 
 // The Player's +0x618's +0x30 raised to 1.
 void raise618(Player* player) {
-    Player618* p = player->m618;
+    PlayerPart618* p = player->m618;
     if (p->m30 <= 1)
         p->m30 = 1;
 }
@@ -244,7 +244,7 @@ constexpr float kSlitOffset[3] = {0.0f, 0.0f, -5.0f};
 
 // The +0x5F4's axes as the slit image's matrix takes them: its z (+0x3B64) for x and its x (+0x3B4C) negated for z,
 // both turned round when `flip`.
-void slitAxes(const Player5F4* p, bool flip, float x[3], float z[3]) {
+void slitAxes(const PlayerContacts* p, bool flip, float x[3], float z[3]) {
     for (int i = 0; i < 3; ++i) {
         x[i] = p->m3B64[i];
         z[i] = -p->m3B4C[i];
@@ -285,7 +285,7 @@ void turnPoints(PointTriples* t, const float* mtx) {
 }
 
 // 0x001E97D8: the points 0x002C1658 answers for `object` turned half round about the +0x5F4's +0x54 through its +0x30.
-void turnHalfRound(StateMachineHost& host, const Player5F4* p, Player604Part28Part8* object) {
+void turnHalfRound(StateMachineHost& host, const PlayerContacts* p, PlayerPart604::Matrix1F0* object) {
     float m[12] = {1.0f, 0.0f, 0.0f, -p->m30[0], 0.0f, 1.0f, 0.0f, -p->m30[1], 0.0f, 0.0f, 1.0f, -p->m30[2]};
     float q[4], r[12];
     quat_from_axis_angle(host.sinCos(), q, p->m54, kHalfTurn);
@@ -438,9 +438,9 @@ void StageAction::scrollTarget() {
 }
 
 void StageAction::slitMatrix(float out[12]) {
-    const Player5F4* p = player->m5F4;
+    const PlayerContacts* p = player->m5F4;
     float x[3], z[3], at[3];
-    slitAxes(p, player->m5AC[0] != 0, x, z);
+    slitAxes(p, player->m5AC.m00[0] != 0, x, z);
     slitOffset(at, x, p->m3B58, z);
     vec3_add(at, at, p->m3B40);
     axesMatrix(out, x, p->m3B58, z, at);
@@ -452,7 +452,7 @@ void StageAction::scrollPush() {
     const float* p = player->m5F4->m3B4C;
     const float dot = albw_vfp_mla(albw_vfp_mla(p[0] * d[0], p[1], d[1]), p[2], d[2]);
     m8D = albw_fcmp_lo(dot, 0.0f) ? 1 : 0;
-    *m40 = uint8_t(m8D);
+    m40->m00[0] = uint8_t(m8D);
 }
 
 // 0x003A7730
@@ -460,7 +460,7 @@ void StageAction::slot18() {
     StateMachineHost& host = machine->host;
     if (mB8 != 0 && mB9 == 0 && m98 != nullptr && host.call5416A0(m98) != 0) {
         mB9 = 1;
-        Player5F4* p = player->m5F4;
+        PlayerContacts* p = player->m5F4;
         for (float& f : p->m3B4C)
             f = -f;
         for (float& f : p->m3B64)
@@ -501,8 +501,8 @@ void StageAction::enter(const StateChange& change) {
             host.call1DE378(player, at, *angle);
         } else {
             const int32_t anim = host.machineAnim(machine);
-            host.playAnim(&model->m3C, anim, 1, true, 6);
-            host.playAnim(&model->m5C, anim, 1, true, 6);
+            host.playAnim(&model->upper, anim, 1, true, 6);
+            host.playAnim(&model->lower, anim, 1, true, 6);
         }
         mEC = 0;
         if (mE4 != 0) {
@@ -531,8 +531,8 @@ void StageAction::enter(const StateChange& change) {
         m34[1] = 0.0f;
         m34[2] = 0.0f;
         host.call28C76C(model);
-        host.call28D7A4(&model->m3C, 1.0f);
-        host.call28D7A4(&model->m5C, 1.0f);
+        host.call28D7A4(&model->upper, 1.0f);
+        host.call28D7A4(&model->lower, 1.0f);
         break;
     case 0x5B: {   // StageInTornadeJump
         host.call28C76C(model);
@@ -564,8 +564,8 @@ void StageAction::enter(const StateChange& change) {
         if (change.fromKind == 8) {
             m89 = 1;
             const int32_t frames = uint16_t(change.from) == 0x42 ? 0x1E : 6;
-            host.playAnim(&model->m3C, 0x63, 1, true, frames);
-            host.playAnim(&model->m5C, 0x63, 1, true, frames);
+            host.playAnim(&model->upper, 0x63, 1, true, frames);
+            host.playAnim(&model->lower, 0x63, 1, true, frames);
         }
         machineByte(machine, 0xBE) = 0;
         const float none[3] = {0.0f, 0.0f, 0.0f};
@@ -590,8 +590,8 @@ void StageAction::enter(const StateChange& change) {
     }
     case 0x5D:   // StageOutFalling
         if (uint16_t(change.from) == 2) {
-            host.playAnim(&model->m3C, 0x11, 0, true, 6);
-            host.playAnim(&model->m5C, 0x11, 0, true, 6);
+            host.playAnim(&model->upper, 0x11, 0, true, 6);
+            host.playAnim(&model->lower, 0x11, 0, true, 6);
         }
         host.call4EA104(host.object711F50(), sead::SafeString("SE_PL_FALL_FLOOR"), 0);
         machineByte(machine, 0xBE) = 0;
@@ -602,20 +602,20 @@ void StageAction::enter(const StateChange& change) {
     case 0x5F: {   // ZeldaScroll
         scrollTarget();
         m58 = machine->m88 + kHalfTurn;
-        if (player->m5B0 != 0x3F800000u)
+        if (player->m5AC.flat())
             scrollPush();
         if (change.fromKind == 8) {
             m89 = 1;
             const int32_t frames = uint16_t(change.from) == 0x42 ? 0x1E : 6;
-            host.playAnim(&model->m3C, 0x63, 1, true, frames);
-            host.playAnim(&model->m5C, 0x63, 1, true, frames);
+            host.playAnim(&model->upper, 0x63, 1, true, frames);
+            host.playAnim(&model->lower, 0x63, 1, true, frames);
             m34[0] = 0.0f;
             m34[2] = 0.0f;
         }
         if (uint16_t(change.from) == 2) {
             m8C = 1;
-            host.playAnim(&model->m3C, 0x11, 1, true, 6);
-            host.playAnim(&model->m5C, 0x11, 1, true, 6);
+            host.playAnim(&model->upper, 0x11, 1, true, 6);
+            host.playAnim(&model->lower, 0x11, 1, true, 6);
         }
         machineByte(machine, 0xBE) = 0;
         if (player->m620 != 0) {
@@ -646,11 +646,11 @@ void StageAction::enter(const StateChange& change) {
         const float place[3] = {fissure->m3D0[0], fissure->m3D0[1], fissure->m3D0[2]};
         float at[3] = {place[0], place[1], place[2]};
         m50->m52A = 1;
-        Player5F4* p = player->m5F4;
-        Player604Part28* m28 = player->m604->m28;
-        turnHalfRound(host, p, m28->m8);
+        PlayerContacts* p = player->m5F4;
+        PlayerPart604::Part28* m28 = player->m604->m28;
+        turnHalfRound(host, p, m28->more);
         float v[3];
-        vec3_scale(v, p->m3B4C, *m40 != 0 ? 5.0f : -5.0f);
+        vec3_scale(v, p->m3B4C, m40->m00[0] != 0 ? 5.0f : -5.0f);
         vec3_add(at, at, v);
         vec3_scale(v, p->m3B64, 0.125f);
         vec3_sub(at, at, v);
@@ -665,7 +665,7 @@ void StageAction::enter(const StateChange& change) {
         const float dot = albw_vfp_mla(albw_vfp_mla(p->m3B64[0] * d[0], p->m3B64[1], d[1]), p->m3B64[2], d[2]);
         vec3_scale(along, p->m3B64, dot);
         float x[3], z[3], t[3];
-        slitAxes(p, player->m5AC[0] == 0, x, z);
+        slitAxes(p, player->m5AC.m00[0] == 0, x, z);
         slitOffset(t, x, p->m3B58, z);
         vec3_add(t, t, place);
         vec3_add(t, t, along);
@@ -675,7 +675,7 @@ void StageAction::enter(const StateChange& change) {
         m90->start(0, 0x28, mtx);
         m90->m38 = 1;
         host.call27033C(host.object70BB80(), sead::SafeString("Environment/PESlitFilter.bch"), 0, 1);
-        blendTo(host, host.object70BB80()->m1C, *m40 != 0 ? 1 : 0);
+        blendTo(host, host.object70BB80()->m1C, m40->m00[0] != 0 ? 1 : 0);
         break;
     }
     case 0x62: {   // UraOmoteOut
@@ -683,7 +683,7 @@ void StageAction::enter(const StateChange& change) {
         m98 = change.params.actor;
         mB8 = 0;
         mB9 = 0;
-        m94 = player->m5C0;
+        m94 = player->m5AC.m14;
         m9C = nullptr;
         if (host.call584B94(host.object70B728(), 0x161) == 0 && (m98->m2E & 0xFF) == 5 && m98->m32 == 10) {
             display::RenderMgr::LoadArg arg;
@@ -715,8 +715,8 @@ void StageAction::enter(const StateChange& change) {
         slitMatrix(mtx);
         m90->start(1, 0x32, mtx);
         m90->m38 = 1;
-        *host.byte7128A8() = *m40;
-        soundSide(host, int8_t(*m40));
+        *host.byte7128A8() = m40->m00[0];
+        soundSide(host, int8_t(m40->m00[0]));
         machineByte(machine, 0xBE) = 0;
         break;
     }
@@ -843,11 +843,11 @@ void StageAction::frame(int16_t state, uint32_t) {
         return;
     }
     case 0x59:   // StageInFalling
-        host.call28D700(&model->m3C, 4.0f, 1.0f);
-        host.call28D700(&model->m5C, 4.0f, 1.0f);
+        host.call28D700(&model->upper, 4.0f, 1.0f);
+        host.call28D700(&model->lower, 4.0f, 1.0f);
         if (p604Busy(m50) && m8B == 0) {
-            if (player->m344 != 0)
-                host.call4A1B9C(player->m344, "Land");
+            if (player->effects.m20)
+                host.call4A1B9C(player->effects.m20, "Land");
             m8B = 1;
         }
         if (machine->frames >= 0xF0) {
@@ -924,15 +924,15 @@ void StageAction::frame(int16_t state, uint32_t) {
         if (machine->frames == 1) {
             scrollTarget();
             m58 = machine->m88;
-            if (player->m5B0 != 0x3F800000u)
+            if (player->m5AC.flat())
                 scrollPush();
         }
         if (machine->frames >= 0x190) {
             there = true;
-        } else if (player->m5B0 == 0x3F800000u) {
+        } else if (!player->m5AC.flat()) {
             there = walkToward(0.11f, 1);
         } else {
-            *m40 = uint8_t(m8D);
+            m40->m00[0] = uint8_t(m8D);
             m38[0] = m8D != 0 ? -0.07f : 0.07f;
             there = machine->frames >= 0x3C;
         }
@@ -949,22 +949,22 @@ void StageAction::frame(int16_t state, uint32_t) {
         if (!partLetsGo())
             return;
         if (m89 != 0) {
-            host.call28D7A4(&model->m3C, 1.0f);
-            host.call28D7A4(&model->m5C, 1.0f);
+            host.call28D7A4(&model->upper, 1.0f);
+            host.call28D7A4(&model->lower, 1.0f);
             requestState(*this, 0x3F);
         } else if (m8C != 0) {
             requestState(*this, 7);
         } else {
             requestState(*this, stickPushed(host) ? 1 : 0);
         }
-        if (player->m5B0 == 0x3F800000u)
+        if (!player->m5AC.flat())
             host.call341A34(m50, position, 1, 1);
         host.call4EA118(host.object711F50());
         return;
     }
     case 0x60: return;   // LayerScroll: its case is the handler's return (0x003A7E80)
     case 0x61: {   // UraOmoteIn
-        m38[0] = *m40 != 0 ? -0.05f : 0.05f;
+        m38[0] = m40->m00[0] != 0 ? -0.05f : 0.05f;
         m90->step(-0.05f);
         const uint32_t f = machine->frames;
         m50->m52A = int32_t(f) <= 0x5F ? 1 : 0;
@@ -984,16 +984,16 @@ void StageAction::frame(int16_t state, uint32_t) {
             host.call4CDF40(host.object70B728(), 0x3C4, 0);
             break;
         case 0x5F: {   // the other world's way round: the +0x5F4 and the Player's +0x5AC record made again
-            const uint8_t side = player->m5AC[0];
+            const uint8_t side = player->m5AC.m00[0];
             host.call1FE4C0(player->m5F4);
-            host.call1E45E0(player->m5AC);
-            player->m5AC[0] = side;
+            host.call1E45E0(&player->m5AC);
+            player->m5AC.m00[0] = side;
             player->m59C[3] = 0.0f;   // +0x5A8
-            player->m5B0 = 0;
-            player->m5B4[0] = -1.0f;
-            player->m5B4[1] = 0.0f;
-            player->m5B4[2] = 0.0f;
-            Player5F4* p = player->m5F4;
+            player->m5AC.m04 = 0.0f;
+            player->m5AC.m08[0] = -1.0f;
+            player->m5AC.m08[1] = 0.0f;
+            player->m5AC.m08[2] = 0.0f;
+            PlayerContacts* p = player->m5F4;
             for (float& v : p->m3B4C)
                 v = -v;
             for (float& v : p->m3B64)
@@ -1026,7 +1026,7 @@ void StageAction::frame(int16_t state, uint32_t) {
         return;
     }
     case 0x62: {   // UraOmoteOut
-        m38[0] = *m40 != 0 ? -0.05f : 0.05f;
+        m38[0] = m40->m00[0] != 0 ? -0.05f : 0.05f;
         m90->step(0.05f);
         host.object7142C8()->m33E |= 4;
         const uint32_t f = machine->frames;
@@ -1054,7 +1054,7 @@ void StageAction::frame(int16_t state, uint32_t) {
             Object70BB80* o = host.object70BB80();
             host.call270954(o);
             host.call27033C(o, sead::SafeString("Environment/PESlitFilter.bch"), 0, 0x14);
-            blendTo(host, o->m1C, *m40 != 0 ? 1 : 0);
+            blendTo(host, o->m1C, m40->m00[0] != 0 ? 1 : 0);
             host.call2706E0(o, -1);
         }
         bool ending = false;   // the fissure's end: Link's part asked whether he may go on
@@ -1090,7 +1090,7 @@ void StageAction::frame(int16_t state, uint32_t) {
                     for (int c = 0; c < 3; ++c)
                         for (int r = 0; r < 3; ++r)
                             m[4 * r + c] = m[4 * r + c] * sample.scale[c];
-                    const Player5F4* p = player->m5F4;
+                    const PlayerContacts* p = player->m5F4;
                     const float w[12] = {p->m3B4C[0], p->m3B58[0], p->m3B64[0], p->m3B40[0],
                                          p->m3B4C[1], p->m3B58[1], p->m3B64[1], p->m3B40[1],
                                          p->m3B4C[2], p->m3B58[2], p->m3B64[2], p->m3B40[2]};
@@ -1098,16 +1098,16 @@ void StageAction::frame(int16_t state, uint32_t) {
                     mtx34_inverse(inverse, w);
                     mtx34_multiply(m, m, inverse);
                     mtx34_multiply(m, w, m);
-                    Player604Part28* m28 = player->m604->m28;
-                    std::memcpy(m28->m8->m1F0, m, sizeof m);   // 0x001151EC
+                    PlayerPart604::Part28* m28 = player->m604->m28;
+                    std::memcpy(m28->more->m1F0, m, sizeof m);   // 0x001151EC
                     bool done = false;   // a played-out animation that does not loop
                     if (mB4 == 0)
                         done = albw_fcmp_lt(mA8, 0.0f) ? !albw_fcmp_hi(mA0, 0.0f) : albw_fcmp_eq(mA0, mAC) != 0;
                     if (done) {
-                        mtx34_identity(m28->m8->m1F0);
+                        mtx34_identity(m28->more->m1F0);
                         ending = true;
                     } else {
-                        std::memcpy(m28->m8->m1F0, m, sizeof m);
+                        std::memcpy(m28->more->m1F0, m, sizeof m);
                     }
                 }
             }

@@ -82,7 +82,7 @@ void DoorAction::frame(int16_t state, uint32_t) {
     switch (state) {
     case 0x78: {   // OpenDoorSuccess
         chase_integer(*angle, int32_t(m78), 0.2f);
-        if (host.call53EDBC(&model->m3C) != 0) {
+        if (host.call53EDBC(&model->upper) != 0) {
             FoundActor* door = host.actorById(m70);
             if (door && !host.isActorType7260C8(door))
                 door = nullptr;
@@ -98,7 +98,7 @@ void DoorAction::frame(int16_t state, uint32_t) {
             requestWaitOrMove(*this);
             return;
         }
-        if (host.call53EE40(&model->m3C, 10.0f) != 0) {
+        if (host.call53EE40(&model->upper, 10.0f) != 0) {
             FoundActor* door = host.actorById(m70);
             if (door && !host.isActorType726A64(door))
                 door = nullptr;
@@ -112,7 +112,7 @@ void DoorAction::frame(int16_t state, uint32_t) {
     }
     case 0x79:   // OpenDoorFailure
         chase_integer(*angle, int32_t(m78), 0.2f);
-        if (host.call53EDBC(&model->m3C) != 0)
+        if (host.call53EDBC(&model->upper) != 0)
             requestWaitOrMove(*this);
         return;
     case 0x7A: {   // DoorMove
@@ -122,8 +122,8 @@ void DoorAction::frame(int16_t state, uint32_t) {
         if (door && door->m494 != 0)
             m94 = 1;
         if (m94 == 0) {
-            host.playAnim(&model->m3C, 0, 1, true, 6);
-            host.playAnim(&model->m5C, 0, 1, true, 6);
+            host.playAnim(&model->upper, 0, 1, true, 6);
+            host.playAnim(&model->lower, 0, 1, true, 6);
             return;
         }
         chase_integer(*angle, int32_t(m78), 0.1f);

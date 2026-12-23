@@ -40,8 +40,9 @@ inline std::string state() {
     if (!s)
         return "-";
     std::string out = "s";
-    for (int i = 0; i < 5; ++i)
-        out += (i ? "," : "") + hex(s->m58[i]);
+    out += s->player ? "1" : "0";
+    for (uint32_t v : s->m5C)
+        out += "," + hex(v);
     out += ":";
     for (uint8_t b : s->m78)
         out += bytesText({b});
@@ -59,7 +60,7 @@ inline std::string state() {
     if (s->part24)
         out += " v" + rampsText(s->part24->volumes);
     if (const snd::Part1064F8* p = s->part34) {
-        out += " t" + bytesText({p->mA0, p->mA1, p->mA2}) + "," + bitsText(p->m5C[15]) + "," + bitsText(p->m5C[16]);
+        out += " t" + bytesText({p->mA0, p->mA1, p->mA2}) + "," + bitsText(p->m90[2]) + "," + bitsText(p->m90[3]);
         if (p->part18)
             out += " a" + bitsText(p->part18->m1C) + "," + bytesText({p->part18->m48});
         if (const snd::Params10C5EC* q = p->params) {
@@ -89,10 +90,9 @@ inline std::string after(std::string& blocks) {
 inline void put(const std::string& what, const std::vector<uint32_t>& w) {
     snd::SoundSystem* s = snd::SoundSystem::sInstance;
     if (what == "link") {
-        static albw::Object0070FB60::Part14 part14;
-        part14 = {};
-        part14.mC0 = int8_t(uint8_t(w[0]));
-        albw::Object0070FB60::sInstance->m14 = &part14;
+        static objtest::MadeMachine part14;
+        part14.renew().mBC[4] = uint8_t(w[0]);
+        albw::Object0070FB60::sInstance->m14 = &part14.get();
     } else if (what == "rows") {
         static std::vector<albw::MapRow> rows;
         rows.assign(w.size() - 1, albw::MapRow());
@@ -124,7 +124,7 @@ inline void put(const std::string& what, const std::vector<uint32_t>& w) {
         p.m54 = w[0];
         p.m60 = 0;
     } else if (what == "far") {
-        s->part34->m5C[15] = s->part34->m5C[16] = floatOf(w[0]);
+        s->part34->m90[2] = s->part34->m90[3] = floatOf(w[0]);
     } else if (what == "player") {
         snd::SoundPlayer& p = *s->machine2->player0;
         p.m40 = p.m48 = p.m4C = p.m50[0] = p.m50[1] = floatOf(w[0]);

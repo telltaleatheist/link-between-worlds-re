@@ -13,6 +13,7 @@
 #include "course_ops.h"
 #include "crt/arm_float.h"
 #include "follow_ops.h"
+#include "made_player.h"
 #include "game/common/fader_set.h"
 #include "game/common/game_tables.h"
 #include "game/common/play_camera.h"
@@ -24,6 +25,7 @@
 #include "game/sead/task_scene.h"
 #include "game/sound/sound_parts.h"
 #include "game/sound/sound_system.h"
+#include "renew.h"
 #include "sound_image.h"
 
 namespace objtest {
@@ -73,13 +75,13 @@ Cleared<FaderSet> gFaders;
 Cleared<sead::Task> gIdle, gNotIdle;
 CameraValues gValues;
 Link gLink;
-Link::Part10 gPlayer;
-Link::Part18 gPart18;
-Link::Part28 gPart28;
-Link::Part10::Part5FC gPart5FC;
-Link::Part10::Part604 gPart604;
-Link::Part14 gPart614;
-Link::Part10::Part618 gPart618;
+Kept<albw::player::Player> gPlayer;
+albw::player::PlayerPart604 gPart18;
+albw::player::WallWay gPart28;
+Bare<albw::player::PlayerPart5FC> gPart5FC;
+albw::player::PlayerPart604 gPart604;
+MadeMachine gPart614;
+Bare<albw::player::PlayerPart618> gPart618;
 std::vector<PlayCamera*> gMade;
 bool gWatching = false;
 std::string gLog;
@@ -405,7 +407,8 @@ void image(BlockImage& img) {
         const Writer e = img.at(kEars + 0x2C), l = img.at(kListener), n = img.at(kEngine + 0x20);
         clear(e, 0x78);
         floats(e, 0, ears.matrix, 12);
-        floats(e, 0x30, ears.m5C, 17);
+        floats(e, 0x30, ears.m5C, 12);
+        floats(e, 0x64, ears.m90, 4);
         e.u8(0x74, ears.mA0);
         e.u8(0x75, ears.mA1);
         e.u8(0x76, ears.mA2);
@@ -535,33 +538,33 @@ void link(const std::vector<std::string>& w) {
     if (!w.empty() && w[0] == "no") {
         const std::map<std::string, std::function<void()>> parts = {
             {"link", [] { Link::sInstance = nullptr; }}, {"part18", [] { gLink.m18 = nullptr; }}, {"part28", [] { gLink.m28 = nullptr; }},
-            {"player", [] { gLink.m10 = nullptr; }}, {"part5fc", [] { gPlayer.m5FC = nullptr; }}, {"part604", [] { gPlayer.m604 = nullptr; }},
-            {"part614", [] { gPlayer.m614 = nullptr; }}, {"part618", [] { gPlayer.m618 = nullptr; }}};
+            {"player", [] { gLink.m10 = nullptr; }}, {"part5fc", [] { gPlayer->m5FC = nullptr; }}, {"part604", [] { gPlayer->m604 = nullptr; }},
+            {"part614", [] { gPlayer->m614 = nullptr; }}, {"part618", [] { gPlayer->m618 = nullptr; }}};
         parts.at(w.at(1))();
         return;
     }
-    gLink = Link();
-    gPlayer = Link::Part10();
+    renew(gLink);
+    gPlayer.renew();
     gPart18 = {};
     gPart28 = {};
-    gPart5FC = {};
+    gPart5FC.clear();
     gPart604 = {};
-    gPart614 = {};
-    gPart618 = {};
+    gPart614.renew();
+    gPart618.clear();
     Link::sInstance = &gLink;
-    gLink.m10 = &gPlayer;
+    gLink.m10 = &gPlayer.get();
     gLink.m18 = &gPart18;
     gLink.m28 = &gPart28;
-    gPlayer.m5FC = &gPart5FC;
-    gPlayer.m604 = &gPart604;
-    gPlayer.m614 = &gPart614;
-    gPlayer.m618 = &gPart618;
+    gPlayer->m5FC = &gPart5FC.get();
+    gPlayer->m604 = &gPart604;
+    gPlayer->m614 = &gPart614.get();
+    gPlayer->m618 = &gPart618.get();
     std::map<std::string, Setter> fields = {
-        {"flat", into(gPart28.m04)}, {"fx", into(gPart28.m08)}, {"fz", into(gPart28.m10)}, {"own", into(gPlayer.m5AC.m04)},
-        {"p24", into(gPart5FC.m24)}, {"p2c", into(gPart5FC.m2C)}, {"t5c", into(gPart604.m5C)}, {"t324", into(gPart604.m324)},
-        {"t328", into(gPart604.m328)}, {"kind", into(gPart614.m42)}, {"z2c", into(gPart618.m2C)}, {"px", into(gPart618.place[0])},
-        {"py", into(gPart618.place[1])}, {"pz", into(gPart618.place[2])}, {"a3dc", into(gPlayer.m3DC)}, {"a3e4", into(gPlayer.m3E4)},
-        {"way", into(gPlayer.m3E8)}, {"v0", into(gPart18.m4E4[0])}, {"v1", into(gPart18.m4E4[1])}, {"v2", into(gPart18.m4E4[2])}};
+        {"flat", into(gPart28.m04)}, {"fx", into(gPart28.m08[0])}, {"fz", into(gPart28.m08[2])}, {"own", into(gPlayer->m5AC.m04)},
+        {"p24", into(gPart5FC->m24)}, {"p2c", into(gPart5FC->m2C)}, {"t5c", into(gPart604.m5C)}, {"t324", into(gPart604.m324)},
+        {"t328", into(gPart604.m328)}, {"kind", into(gPart614->current)}, {"z2c", into(gPart618->m2C)}, {"px", into(gPart618->place[0])},
+        {"py", into(gPart618->place[1])}, {"pz", into(gPart618->place[2])}, {"a3dc", into(gPlayer->m3DC[0])}, {"a3e4", into(gPlayer->m3DC[2])},
+        {"way", into(gPlayer->m3E8)}, {"v0", into(gPart18.m4E4[0])}, {"v1", into(gPart18.m4E4[1])}, {"v2", into(gPart18.m4E4[2])}};
     for (const std::string& field : w) {
         const size_t eq = field.find('=');
         fields.at(field.substr(0, eq))(uint32_t(std::stoul(field.substr(eq + 1), nullptr, 16)));
@@ -674,8 +677,8 @@ bool playCameraOp(const std::string& text, std::string& answer, std::string& blo
     } else if (op == "pvtell") {
         albw::CameraSubject s;
         Link::tellCamera(s);
-        const uint32_t v[] = {s.m00, s.place == gPart618.place ? kPart618 + 0x14 : 0, albw_f32_bits(s.m08), s.way, albw_f32_bits(s.m10[0]),
-                              albw_f32_bits(s.m10[1]), albw_f32_bits(s.m10[2]), s.m1C, s.m1E, s.m20 == &gPlayer.m5AC ? kPlayer + 0x5AC : 0,
+        const uint32_t v[] = {s.m00, s.place == gPart618->place ? kPart618 + 0x14 : 0, albw_f32_bits(s.m08), s.way, albw_f32_bits(s.m10[0]),
+                              albw_f32_bits(s.m10[1]), albw_f32_bits(s.m10[2]), s.m1C, s.m1E, s.m20 == &gPlayer->m5AC ? kPlayer + 0x5AC : 0,
                               s.m24, albw_f32_bits(s.floor), s.m2C};
         answer.clear();
         for (uint32_t e : v)

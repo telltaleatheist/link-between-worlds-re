@@ -27,6 +27,7 @@
 #include "game/layout/pane.h"
 #include "game/sdk/ctr_host.h"
 #include "game/sound/sound_system.h"
+#include "made_player.h"
 #include "play_camera_ops.h"
 #include "way_in_ops.h"
 
@@ -60,8 +61,8 @@ void said(const std::string& line) { gSaid += (gSaid.empty() ? "" : " ") + line;
 
 Events gEvents;
 Event gOther;
-Link::Part14 gMachine;
-Link::Part1C gPlace;
+MadeMachine gMachine;
+float gPlace[3];
 bool gMay = false, gWalking = false;
 alignas(WayInEvent) unsigned char gEventBytes[sizeof(WayInEvent)];
 WayInEvent& event() { return *reinterpret_cast<WayInEvent*>(gEventBytes); }
@@ -77,8 +78,8 @@ sead::ListNode gNoRoom;
 std::vector<const sead::ListNode*> gTargets;   // what the collision's list is given
 const void* gTaken = nullptr;                  // the stage, that may be gone
 
-bool may(Link::Part14& self, uint32_t flag) {
-    said("may" + hex(&self == &gMachine) + "," + hex(flag));
+bool may() {
+    said("may1,0");
     return gMay;
 }
 
@@ -123,7 +124,7 @@ std::string state() {
     const World* const world = World::sInstance;
     out += ";" + (world ? roomText(world->next) + "/" + hex(world->m63) + "," + hex(world->m64) : std::string("-"));
     out += ";" + (Map::sInstance ? hex(Map::sInstance->m7ABE) : std::string("-"));
-    out += ";" + hex(gMachine.m88) + "," + hex(bits(gMachine.m8C));
+    out += ";" + hex(gMachine->m88) + "," + hex(bits(gMachine->m8C));
     if (Events::sInstance)
         out += std::string(";") + (!gEvents.m44 ? "-" : gEvents.m44 == &event() ? "e" : "o") + "," + hex(uint32_t(gEvents.queues[0].count)) + "," +
                hex(uint32_t(gEvents.queues[1].count));
@@ -166,7 +167,7 @@ void lack(const std::string& what) {
     else if (what == "scene")
         albw::EngineSingleton::sInstance->m28 = nullptr;
     else if (what == "event")
-        gMachine.m70 = nullptr;
+        gMachine->parts[4] = nullptr;
     else
         std::abort();
 }
@@ -234,18 +235,20 @@ bool placeRequestOp(const std::string& text, std::string& answer, std::string& b
             Link::sInstance = nullptr;
             return true;
         }
-        Link::sInstance->m14 = w[0] == "bare" ? nullptr : &gMachine;
-        Link::sInstance->m1C = &gPlace;
-        gMachine.m70 = &event();
-        gMachine.check53FD30 = may;
+        albw::player::StateMachine& machine = gMachine.renew();
+        Link::sInstance->m14 = w[0] == "bare" ? nullptr : &machine;
+        Link::sInstance->m1C = gPlace;
+        machine.parts[4] = static_cast<Event*>(&event());
+        gMachine.host.may = may;
         if (w[0] != "bare") {
-            gMachine.m42 = int16_t(x(0));
+            machine.current = int16_t(x(0));
             gMay = x(1) != 0;
         }
     } else if (op == "pqat") {
-        Link::sInstance->m1C = w.at(0) == "none" ? nullptr : &gPlace;
+        Link::sInstance->m1C = w.at(0) == "none" ? nullptr : gPlace;
         if (w[0] != "none")
-            gPlace = {f(0), f(1), f(2)};
+            for (uint32_t i = 0; i < 3; ++i)
+                gPlace[i] = f(i);
     } else if (op == "pqangle") {
         PlayCamera::sInstance->view->pitch = x(0);
         PlayCamera::sInstance->view->yaw = x(1);

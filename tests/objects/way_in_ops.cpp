@@ -12,6 +12,7 @@
 
 #include "block_image.h"
 #include "course_ops.h"
+#include "made_player.h"
 #include "crt/arm_float.h"
 #include "game/app/game_input.h"
 #include "game/common/actors.h"
@@ -90,7 +91,7 @@ Events gEvents;
 Event gOthers[2];
 alignas(WayInEvent) unsigned char gEventBytes[sizeof(WayInEvent)];
 WayInEvent* gEvent = nullptr;
-Link::Part1C gPlace;
+float gPlace[3];
 Cleared<albw::Object00706E20> gActors;
 std::deque<albw::Actor> gEach;
 std::vector<albw::Actor*> gSlots;
@@ -348,9 +349,10 @@ bool wayInOp(const std::string& text, std::string& answer, std::string& blocks, 
         gOthers[x(0)].m11 = uint8_t(x(1));
         gEvents.queues[x(0)].pushBack(&gOthers[x(0)].nodes[x(0)]);
     } else if (op == "wilink") {
-        Link::sInstance->m1C = w.at(0) == "none" ? nullptr : &gPlace;
+        Link::sInstance->m1C = w.at(0) == "none" ? nullptr : gPlace;
         if (w[0] != "none")
-            gPlace = {f(0), f(1), f(2)};
+            for (uint32_t i = 0; i < 3; ++i)
+                gPlace[i] = f(i);
     } else if (op == "wiui") {
         if (w.at(0) == "none") {
             gUi.m80 = nullptr;

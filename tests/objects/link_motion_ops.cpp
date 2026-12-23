@@ -20,6 +20,7 @@
 #include "game/player/player_model.h"
 #include "game/player/state_machine.h"
 #include "link_body_ops.h"
+#include "made_player.h"
 
 namespace objtest {
 
@@ -36,11 +37,10 @@ using h_ops::hx;
 
 // The test's Player, his machine and his effects. None of what is tested calls the machine's host.
 struct Him {
-    alignas(16) unsigned char host[16] = {};
     albw::player::Player player;
-    albw::player::Player604 stands;
-    albw::player::Player614 other;
-    StateMachine machine{*reinterpret_cast<albw::player::StateMachineHost*>(host)};
+    albw::player::PlayerPart604 stands;
+    MadeMachine other, own;   // the one he has, and the one that asks
+    StateMachine& machine = own.renew();
     ActorEffects effects;
     alignas(albw::EffectLink) unsigned char link[sizeof(albw::EffectLink)] = {};
     alignas(albw::SoundLink) unsigned char sounds[sizeof(albw::SoundLink)] = {};
@@ -64,8 +64,9 @@ Him& him() {
         Him& h = *gHim;
         h.of = linkBody();
         h.player.m604 = &h.stands;
-        h.player.m614 = &h.other;
-        std::memset(&h.player.m694, 0, sizeof h.player.m694);
+        h.player.m614 = &h.other.renew();
+        for (albw::player::ButtonSlot& b : h.player.m694)
+            b.m05 = 0;
         std::memset(h.machine.mBC, 0, sizeof h.machine.mBC);
         h.machine.player = &h.player;
         for (albw::SoundLinkList& l : h.soundLists)
@@ -99,10 +100,10 @@ std::string played(F what) {
 
 void give(const std::string& name, uint32_t v) {
     Him& h = him();
-    if (name == "sword") h.player.m434 = v;
-    else if (name == "shield") h.player.m438 = v;
-    else if (name == "item24") h.player.m4C4 = v;
-    else if (name == "wall") h.player.m5B0 = v;
+    if (name == "sword") h.player.part40C.m28[0] = int32_t(v);
+    else if (name == "shield") h.player.part40C.m28[1] = int32_t(v);
+    else if (name == "item24") h.player.part40C.m28[0x24] = int32_t(v);
+    else if (name == "wall") h.player.m5AC.m04 = toFloat(v);
     else if (name == "held") h.player.m620 = v;
     else if (name == "b0") h.player.m694[0].m05 = int8_t(v);
     else if (name == "b1") h.player.m694[1].m05 = int8_t(v);
@@ -113,7 +114,7 @@ void give(const std::string& name, uint32_t v) {
     else if (name == "water") h.stands.m328 = v;
     else if (name == "deep") h.stands.m33C = uint8_t(v);
     else if (name == "state") h.machine.current = int16_t(v);
-    else if (name == "now") h.other.m42 = uint16_t(v);
+    else if (name == "now") h.other->current = int16_t(v);
     else if (name == "item") h.machine.m84 = uint8_t(v);
     else if (name == "c3") h.machine.mBC[7] = uint8_t(v);
     else if (name == "c4") h.machine.mBC[8] = uint8_t(v);

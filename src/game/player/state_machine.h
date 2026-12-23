@@ -25,11 +25,16 @@
 #include "game/player/action_talk.h"
 #include "game/player/action_wait.h"
 #include "game/player/effect_slots.h"
+#include "game/player/player.h"
+#include "game/player/player_model.h"
 #include "game/player/state_action.h"
 #include "game/sead/disposer.h"
 #include "game/sead/safe_string.h"
 
 namespace albw {
+
+class Object0070B728Part44;
+
 namespace player {
 
 class StateMachine;
@@ -115,16 +120,6 @@ struct HitQuery {
 struct ActorArg50 {
     uint32_t m00 = 0, m04 = 0;                      // +0x00, +0x04
     int32_t m14 = -1;                               // +0x14
-};
-
-// The Player's +0x5F4 object: kind 0's action button reads a direction at its +0x3B64.
-struct Player5F4 {
-    float m30[3] = {};                              // +0x30: the place 0x001E97D8 turns about
-    float m54[3] = {};                              // +0x54: the axis it turns about
-    float m3B40[3] = {};                            // +0x3B40: the fissure's place (UraOmoteIn sets it)
-    float m3B4C[3] = {};                            // +0x3B4C: kind 14's +0x18 turns it round, with +0x3B64
-    float m3B58[3] = {};                            // +0x3B58
-    float m3B64[3] = {};                            // +0x3B64
 };
 
 // What 0x00688F58 builds on 0x004EAA98's stack (0x50 bytes) from a sound's name; only the sound calls read it.
@@ -272,10 +267,10 @@ public:
     virtual FoundActor* actorById(uint32_t id) = 0;                                     // 0x0052FBA0 on [0x00706E20]+0x3DBBC
     virtual bool isRateActor(FoundActor* actor) = 0;   // the actor's vtable +0x00, given the type object [0x007260D0]
     virtual float actorRate(FoundActor* actor) = 0;    // the actor's vtable +0x60
-    virtual void playAnim(AnimChannel* channel, int32_t anim, int32_t one, bool blend, int32_t frames) = 0;   // 0x0028D580
+    virtual void playAnim(LinkModel::Motion* channel, int32_t anim, int32_t one, bool blend, int32_t frames) = 0;   // 0x0028D580
     virtual int32_t call52E920(Player* player, int32_t state) = 0;                      // 0x0052E920
-    virtual void call28C8EC(Model* model, int32_t zero) = 0;                            // 0x0028C8EC
-    virtual void logState(float zero, uint8_t* at, const sead::SafeString& name, int32_t two) = 0;   // 0x0010DBBC
+    virtual void call28C8EC(LinkModel* model, int32_t zero) = 0;                            // 0x0028C8EC
+    virtual void logState(float zero, ActorEffects* at, const sead::SafeString& name, int32_t two) = 0;   // 0x0010DBBC
     // Each frame.
     virtual Object70B728* object70B728() = 0;                                           // [0x0070B728]
     virtual Object70C8E0* object70C8E0() = 0;                                           // [0x0070C8E0]
@@ -285,8 +280,8 @@ public:
     // 0x0052E5E4: whether any of the three 12-byte rows at the Player's +0x694 has `item` at its +5 (a signed byte)
     virtual int32_t call52E5E4(Player* player, int32_t item) = 0;
     virtual int32_t call584A38(Object70B728* object, void* part) = 0;                   // 0x00584A38
-    virtual int32_t call552FC0(Player604* object) = 0;                                  // 0x00552FC0
-    virtual int32_t call5530A4(Player604* object) = 0;                                  // 0x005530A4
+    virtual int32_t call552FC0(PlayerPart604* object) = 0;                                  // 0x00552FC0
+    virtual int32_t call5530A4(PlayerPart604* object) = 0;                                  // 0x005530A4
     virtual int32_t call5591A0(void* at54) = 0;                                         // 0x005591A0 (the machine's +0x54)
     virtual int32_t call53B3E8(void* object, int32_t* out, float* position) = 0;        // 0x0053B3E8
     virtual int32_t call361910(HitReceiver* hits) = 0;                                  // 0x00361910
@@ -298,7 +293,7 @@ public:
     virtual int32_t call53F2D4(StateMachine* machine, const float* direction, const float* from, uint32_t flags) = 0;   // 0x0053F2D4
     virtual int32_t call52E7D8(Player* player, int32_t damage) = 0;                     // 0x0052E7D8
     virtual int32_t call1DD48C(Player* player, int32_t value, int32_t one) = 0;         // 0x001DD48C
-    virtual int32_t call53EDBC(AnimChannel* channel) = 0;                               // 0x0053EDBC
+    virtual int32_t call53EDBC(LinkModel::Motion* channel) = 0;                               // 0x0053EDBC
     virtual int32_t call2FD11C(void* part, int32_t flag) = 0;                           // 0x002FD11C
     virtual void call1E8A70(Object708998Part18* object) = 0;                            // 0x001E8A70
     virtual void call28FE68(void* at98) = 0;                                            // 0x0028FE68 (the machine's +0x98)
@@ -318,15 +313,15 @@ public:
     virtual void call2DEFCC(SoundObject711F50* sound) = 0;                              // 0x002DEFCC
     virtual int32_t actor6C(FoundActor* actor) = 0;                                     // the actor's vtable +0x6C
     virtual bool isActorType725B44(FoundActor* actor) = 0;   // the actor's vtable +0x00, given the object at 0x00725B48
-    virtual void call341A34(Player604* p604, float* position, int32_t a, int32_t b) = 0;   // 0x00341A34
+    virtual void call341A34(PlayerPart604* p604, float* position, int32_t a, int32_t b) = 0;   // 0x00341A34
     virtual Object70FB60* object70FB60() = 0;                                           // [0x0070FB60]
     virtual const CameraRow* cameraRow(uint32_t index) = 0;                             // the row of 0x00708AA0
     virtual void call120FBC(Object708998Part18* object, StageHandle* out, const float* at, const CameraRow* row,
                             uint32_t a, uint32_t b, const float* v) = 0;                // 0x00120FBC
     virtual void call377220(Probe377220* out, uint32_t m2CC, float f, int32_t one, int32_t one2) = 0;   // 0x00377220
     virtual int32_t call5465D0(StateAction* action, Probe377220* probe, uint32_t* angle, float a, float b) = 0;   // 0x005465D0
-    virtual float call53EDAC(AnimChannel* channel) = 0;                                 // 0x0053EDAC
-    virtual void call28D700(AnimChannel* channel, float a, float b) = 0;                // 0x0028D700
+    virtual float call53EDAC(LinkModel::Motion* channel) = 0;                                 // 0x0053EDAC
+    virtual void call28D700(LinkModel::Motion* channel, float a, float b) = 0;                // 0x0028D700
     virtual void call29218C(StateMachine* machine, int32_t a, uint32_t b, int32_t zero, int32_t zero2) = 0;   // 0x0029218C
     // Kind 0's frame.
     // The +0x5FC part's checks (src/game/player/player_buttons.h; StateMachineButtons maps each to its port).
@@ -376,7 +371,7 @@ public:
     virtual void call2DF0B0(void* sound, const sead::SafeString& name, int32_t zero) = 0;   // 0x002DF0B0
     virtual void call4EB418(void* sound, int32_t zero, int32_t one) = 0;               // 0x004EB418
     virtual void call4EB5E8(void* sound) = 0;                                           // 0x004EB5E8
-    virtual void call4A1B9C(uint32_t m344, const char* text) = 0;   // 0x004A1B9C (its first argument, on the stack)
+    virtual void call4A1B9C(EffectLink* link, const char* text) = 0;   // 0x004A1B9C (its first argument, on the stack)
     virtual void call14E500(void* m58, const sead::SafeString& name, int32_t zero) = 0;   // 0x0014E500
     virtual void call688F58(SoundArgs688F58* out, const sead::SafeString& name) = 0;    // 0x00688F58
     virtual void call4EBC10(void* sound, SoundArgs688F58* args) = 0;                    // 0x004EBC10
@@ -394,8 +389,8 @@ public:
     virtual void call2D5350(StateAction* action, int32_t flag, int32_t seven, float speed) = 0;   // 0x002D5350
     virtual int32_t call1DCD60(Player* player, uint32_t* angle, float f) = 0;           // 0x001DCD60
     virtual void call1DC3C4(Player* player, const float* v, int32_t zero) = 0;          // 0x001DC3C4
-    virtual float call53EE30(AnimChannel* channel) = 0;                                 // 0x0053EE30
-    virtual void call28D7A4(AnimChannel* channel, float f) = 0;                         // 0x0028D7A4
+    virtual float call53EE30(LinkModel::Motion* channel) = 0;                                 // 0x0053EE30
+    virtual void call28D7A4(LinkModel::Motion* channel, float f) = 0;                         // 0x0028D7A4
     virtual float call2900EC(StateMachine* machine, int32_t flag) = 0;                  // 0x002900EC
     virtual Object70BB18* object70BB18() = 0;                                           // [0x0070BB18]
     // Kind 0's action button (0x00348558).
@@ -416,17 +411,17 @@ public:
     virtual void call4EAF8C(void* sound, const sead::SafeString& name, int32_t zero) = 0;   // 0x004EAF8C
     // The item kinds (action_items).
     virtual void call2D56A8(StateAction* action, float scale) = 0;                      // 0x002D56A8
-    virtual int32_t call53EE40(AnimChannel* channel, float frame) = 0;                  // 0x0053EE40
+    virtual int32_t call53EE40(LinkModel::Motion* channel, float frame) = 0;                  // 0x0053EE40
     // 0x0018B874: the Fire Rod's fire, from `position` along `angle`
     virtual void call18B874(float* position, const float* v, uint32_t angle, int32_t strong, uint32_t id) = 0;
     // 0x004E2880 on the bow's +0x24: an arrow along `angle`
-    virtual void call4E2880(FoundActor* bow, uint32_t angle, int32_t zero, int32_t zero2, int32_t minus1, float f) = 0;
+    virtual void call4E2880(EffectSlot* arrow, uint32_t angle, int32_t zero, int32_t zero2, int32_t minus1, float f) = 0;
     // The item buttons let go (player_buttons.h; StateMachineButtons maps each to its port).
     virtual int32_t item4Up(PlayerPart5FC* part) = 0;                                   // 0x0054CA3C
     virtual int32_t item7Up(PlayerPart5FC* part) = 0;                                   // 0x0054CC2C
     virtual int32_t item8Up(PlayerPart5FC* part) = 0;                                   // 0x0054CAB4
     virtual int32_t item9Up(PlayerPart5FC* part) = 0;                                   // 0x0054CBB4
-    virtual bool isActorType726E8C(FoundActor* actor) = 0;   // the actor's vtable +0x00, given the object at 0x00726E8C
+    virtual bool isActorType726E8C(EffectSlot* slot) = 0;   // the slot's vtable +0x00, given the object at 0x00726E8C
     virtual bool isActorType7279C4(FoundActor* actor) = 0;   // the same, given the object at 0x007279C4
     virtual void call147DA0(FoundActor* sand) = 0;                                      // 0x00147DA0
     virtual void call147DBC(FoundActor* sand) = 0;                                      // 0x00147DBC
@@ -434,7 +429,7 @@ public:
     virtual void call510288(FoundActor* ice) = 0;                                       // 0x00510288
     virtual void call510388(FoundActor* ice) = 0;                                       // 0x00510388
     virtual uint32_t call148724(int32_t zero, float* position, uint32_t angle, uint32_t id, int32_t strong) = 0;   // 0x00148724
-    virtual const Mtx34* call53ED3C(Model* model) = 0;                                  // 0x0053ED3C
+    virtual const Mtx34* call53ED3C(LinkModel* model) = 0;                                  // 0x0053ED3C
     virtual void* actorProfile(uint32_t kind) = 0;                                      // 0x0019B04C
     // 0x004C4AF4 on the game object [0x00706E20]: the actor made
     virtual FoundActor* spawnActor(ActorSpawn* spawn, int32_t zero) = 0;
@@ -442,7 +437,7 @@ public:
     // Kind 21 (action_talk).
     virtual bool mapFlag(uint32_t id, uint32_t bank) = 0;   // 0x005822A0 on [0x0070C8E0] (world_objects.h's flagOf)
     // 0x0028C920: the model's look (upstream's matched source: +0xCA `on`, +0xD0 `at`, +0x11C and +0x120 the rates)
-    virtual void setLookAt(Model* model, bool on, const float* at, float a, float b) = 0;
+    virtual void setLookAt(LinkModel* model, bool on, const float* at, float a, float b) = 0;
     // 0x00556068: the actor found again by its own number (+0x0C), when still of the type at 0x00725B44
     virtual int32_t refindActor(FoundActor* actor) = 0;
     virtual void actorPlace20(FoundActor* actor, float* out) = 0;                       // the actor's vtable +0x20
@@ -458,7 +453,7 @@ public:
                                float speed) = 0;
     // Kind 14 (action_stage).
     virtual void call4CDB2C(Object70B728* object, void* part) = 0;                      // 0x004CDB2C
-    virtual void call28C76C(Model* model) = 0;                                          // 0x0028C76C
+    virtual void call28C76C(LinkModel* model) = 0;                                          // 0x0028C76C
     virtual void call3879AC(void* object, const float* position) = 0;                   // 0x003879AC
     virtual void call1DE378(Player* player, const float* position, uint32_t angle) = 0;   // 0x001DE378
     virtual void call52138C(FoundActor* actor, StageQuery* out) = 0;                    // 0x0052138C
@@ -479,9 +474,9 @@ public:
     // 0x00150A84 given a sound's name (a sead::SafeString) where kind 0 gives it 0x00688F58's record.
     virtual void call150A84Name(void* actor, const sead::SafeString& name, int32_t zero) = 0;
     // Kind 14's fissure (UraOmoteIn and UraOmoteOut).
-    virtual void call1FE4C0(Player5F4* object) = 0;                                     // 0x001FE4C0
-    virtual void call1E45E0(uint8_t* at) = 0;                                           // 0x001E45E0 (the Player's +0x5AC)
-    virtual PointTriples* call2C1658(Player604Part28Part8* object) = 0;                 // 0x002C1658
+    virtual void call1FE4C0(PlayerContacts* object) = 0;                                     // 0x001FE4C0
+    virtual void call1E45E0(WallWay* at) = 0;                                           // 0x001E45E0 (the Player's +0x5AC)
+    virtual PointTriples* call2C1658(PlayerPart604::Matrix1F0* object) = 0;                 // 0x002C1658
     virtual Object70BB80* object70BB80() = 0;                                           // [0x0070BB80]
     virtual void call27033C(Object70BB80* object, const sead::SafeString& name, int32_t a, int32_t b) = 0;   // 0x0027033C
     virtual void call270784(Object70BB80* object, int32_t frames) = 0;                  // 0x00270784
@@ -512,10 +507,10 @@ public:
 
     // 0x002933AC
     StateMachine(StateMachineHost& host, Player* player_, uint32_t address3ds);
-    // One the tests make outside any heap, with no action.
-    explicit StateMachine(StateMachineHost& host_)
+    // One the tests make outside any heap, its action in `room`.
+    StateMachine(StateMachineHost& host_, ActionSlot& room)
         : IDisposer(nullptr, HeapNullOption::NoHeap, 0), host(host_), player(nullptr), m14(nullptr), model(nullptr), m1C(nullptr),
-          m4C(nullptr), m50(this), m54(nullptr), m58(nullptr), m98(this) {}
+          slot(&room), m4C(nullptr), m50(this), m54(nullptr), m58(nullptr), m98(this) {}
     StateMachine(const StateMachine&) = delete;
     StateMachine& operator=(const StateMachine&) = delete;
 
@@ -550,11 +545,14 @@ public:
     // The kinds' table (0x006A33C8): builds kind `kind`'s action in place of the one there.
     void buildAction(uint8_t kind);
 
+    // The fifth of `parts`: the event of a way in.
+    Object0070B728Part44* wayIn() const { return static_cast<Object0070B728Part44*>(parts[4]); }
+
     StateMachineHost& host;
     Player* player;                  // +0x10
     PlayerPart5FC* m14;              // +0x14: the Player's +0x5FC
-    Model* model;                    // +0x18: the Player's +0x600
-    Player604* m1C;                  // +0x1C: the Player's +0x604
+    LinkModel* model;                    // +0x18: the Player's +0x600
+    PlayerPart604* m1C;                  // +0x1C: the Player's +0x604
     uint8_t m20 = 0;                 // +0x20 (0x00362834 sets +0x20 to +0x3C)
     uint32_t m24 = 0;                // +0x24
     uint32_t m28 = 0;                // +0x28
@@ -564,13 +562,13 @@ public:
     int16_t previous = -1;           // +0x40: the state before
     int16_t current = 0;             // +0x42: the state now (Wait)
     uint32_t frames = 0;             // +0x44: frames in this state
-    ActionSlot slot;                 // +0x48: a pointer to the 0x1CC-byte buffer on the 3DS
+    ActionSlot* slot;                // +0x48: his action, in a block of his heap's; null without room
     Player* m4C;                     // +0x4C: what each action's constructor is given: the Player,
     StateMachine* m50;               // +0x50: then the machine
     Player* m54;                     // +0x54 (0x00377354)
     Player* m58;                     // +0x58
     uint32_t m5C = 0;                // +0x5C
-    void* parts[7] = {};             // +0x60 to +0x78
+    void* parts[7] = {};             // +0x60 to +0x78: the events that can take him over (docs/link.md)
     uint8_t m7C = 0, m7E = 0, m7F = 0, m80 = 0;   // +0x7C, +0x7E, +0x7F, +0x80
     uint8_t m84 = 0;                 // +0x84
     uint32_t m88 = 0;                // +0x88

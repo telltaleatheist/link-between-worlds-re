@@ -17,6 +17,7 @@
 #include "game/engine/vec_math.h"
 #include "game/graphics/render_singleton.h"
 #include "game/sead/mathf.h"
+#include "game/player/player.h"
 
 namespace albw {
 
@@ -182,7 +183,7 @@ void FollowView::Lead::pictureLimits(float limits[2], float* give) const {
 }
 
 bool FollowView::withinPicture(float share[2], const float eye[3], const float target[3], float across, float upward, float give,
-                               const float at_[3], const Object0070FB60::Part1C* moved) {
+                               const float at_[3], const float* moved) {
     display::LookAtCamera look(eye, target, kUp);
     look.updateMatrix(look.view);
     float seen[3], place[3];
@@ -193,7 +194,7 @@ bool FollowView::withinPicture(float share[2], const float eye[3], const float t
     display::projectPoint(place, render.stereoSets[0]->usedProjection(), seen);
     const float x = place[0], y = place[1];
     if (moved && give != 0.0f) {
-        const float z = moved->m08;
+        const float z = moved[2];
         const bool out = !albw_fcmp_le(y, 0.0f) && albw_fcmp_lo(z, 0.0f);
         if (out || (!albw_fcmp_hs(y, 0.0f) && !albw_fcmp_le(z, 0.0f))) {
             upward = albw_vfp_mls(upward, positive(z) * 100.0f, give);
@@ -215,8 +216,8 @@ bool FollowView::keepLinkSeen(float out[3], const float target[3], const float e
     float limits[2], give, share[2];
     lead.pictureLimits(limits, &give);
     const Object0070FB60& link = at(Object0070FB60::sInstance, 0x002E12F4, "no Link");
-    const Object0070FB60::Part1C& place = at(link.m1C, 0x002E12F8, "Link with no place");
-    const float head[3] = {place.m00, place.m04 + up, place.m08};
+    const float* const place = &at(link.m1C, 0x002E12F8, "Link with no place");
+    const float head[3] = {place[0], place[1] + up, place[2]};
     if (withinPicture(share, eye, target, limits[0], limits[1], give, head, link.m20) || (share[0] == 1.0f && share[1] == 1.0f)) {
         out[0] = out[1] = out[2] = 0.0f;
         return true;
@@ -238,14 +239,14 @@ uint32_t FollowView::flatWay(const CameraSubject& subject) const {
             return subject.m24;
         return m29D == 2 ? 0 : 0x80000000u;
     }
-    const Object0070FB60::Part28& wall = at(subject.m20, 0x005549D8, "a subject with no way");
-    const uint32_t way = sead::angleIdx(wall.m10, wall.m08);
+    const player::WallWay& wall = at(subject.m20, 0x005549D8, "a subject with no way");
+    const uint32_t way = sead::angleIdx(wall.m08[2], wall.m08[0]);
     return m29C == 1 ? way : m29C == 2 ? 0 : 0x80000000u;
 }
 
 void FollowView::turn(const CameraSubject& subject, const float target[3]) {
     const Object0070FB60* const link = Object0070FB60::sInstance;
-    const Object0070FB60::Part28& wall = at(subject.m20, 0x0034CE48, "a subject with no way");
+    const player::WallWay& wall = at(subject.m20, 0x0034CE48, "a subject with no way");
     const bool heldFrom = m2A1 && m29E >= 0 && m29E < 1;   // the view is held from +0x2A4
     if (isOne(wall.m04) && subject.m2C == 0 && !heldFrom) {
         m228 = -1;
@@ -271,7 +272,7 @@ void FollowView::turn(const CameraSubject& subject, const float target[3]) {
 }
 
 // 0x0034CEC8 to 0x0034D3A4: Link flat on a wall.
-void FollowView::turnFlatView(const Object0070FB60& link, const Object0070FB60::Part28& wall, const CameraSubject& subject,
+void FollowView::turnFlatView(const Object0070FB60& link, const player::WallWay& wall, const CameraSubject& subject,
                               const float target[3], bool heldFrom) {
     const float told = subject.m08;
     const bool fromPlace = m137 && m148 && m164;   // seen from +0x158
@@ -279,10 +280,10 @@ void FollowView::turnFlatView(const Object0070FB60& link, const Object0070FB60::
     uint32_t way = at(link.m24, 0x0034CED8, "Link with no angle");
     if (fromPlace)
         way = 0;
-    uint32_t out = sead::angleIdx(wall.m10, wall.m08);   // straight out of the wall
+    uint32_t out = sead::angleIdx(wall.m08[2], wall.m08[0]);   // straight out of the wall
     if (heldFrom) {
-        const Object0070FB60::Part1C& place = at(link.m1C, 0x00115C74, "Link with no place");
-        const float v[3] = {place.m00, place.m04, place.m08};
+        const float* const place = &at(link.m1C, 0x00115C74, "Link with no place");
+        const float v[3] = {place[0], place[1], place[2]};
         out = wayTo(m2A4, v);
     }
     if (fromPlace)
@@ -292,7 +293,7 @@ void FollowView::turnFlatView(const Object0070FB60& link, const Object0070FB60::
         m224 = int32_t(out);
     } else if (m22A != 2 && !m164 && !heldFrom) {   // half way to the wall ahead of him
         const bool one = int32_t(way - out) > 0;
-        const uint32_t next = one ? sead::angleIdx(wall.m44, wall.m3C) : sead::angleIdx(wall.m2C, wall.m24);
+        const uint32_t next = one ? sead::angleIdx(wall.m3C[2], wall.m3C[0]) : sead::angleIdx(wall.m24[2], wall.m24[0]);
         out = angle_between(out, next, 0.5f);
     }
     const uint32_t goal = flatWay(subject);
@@ -347,10 +348,10 @@ void FollowView::turnFlatView(const Object0070FB60& link, const Object0070FB60::
 
 // 0x0034D408 to 0x0034D6E8: round a tower.
 void FollowView::turnRound(const Object0070FB60* link, const float target[3]) {
-    const Object0070FB60::Part1C* const place = at(link, 0x0034D408, "no Link").m1C;
+    const float* const place = at(link, 0x0034D408, "no Link").m1C;
     const TowerCameraRow* const by = tower->row();
     if (!m250) {
-        const float height = at(place, 0x0034D45C, "Link with no place").m04;
+        const float height = (&at(place, 0x0034D45C, "Link with no place"))[1];
         if (albw_fcmp_hi(height, at(by, 0x0034D460, "a tower with no row").foot)) {
             turnShare = 0.0f;
             return;
@@ -364,8 +365,8 @@ void FollowView::turnRound(const Object0070FB60* link, const float target[3]) {
     if (m250) {   // with Link, by how fast he goes
         const TowerCameraRow& r = at(by, 0x0034D4A8, "a tower with no row");
         m38 = wayTo(m23C, target) + r.aside;
-        const Object0070FB60::Part1C& moved = at(link->m20, 0x0034D4C4, "Link with no way he moves");
-        const float speed = std::sqrt(albw_vfp_mla(moved.m00 * moved.m00, moved.m08, moved.m08));
+        const float* const moved = &at(link->m20, 0x0034D4C4, "Link with no way he moves");
+        const float speed = std::sqrt(albw_vfp_mla(moved[0] * moved[0], moved[2], moved[2]));
         float part = 1.0f;
         if (albw_fcmp_hs(r.fastest, 0.0f))
             part = !albw_fcmp_le(r.fastest, 0.0f) ? speed / r.fastest : albw_fcmp_lo(0.0f, speed) ? 1.0f : 0.0f;

@@ -236,7 +236,7 @@ bytes, at `0x00709DF8`) and calls `0x004EE6C8`. That makes the world's other obj
 | the list that counts down | `0x00706CC8` | `0x00260D10` |
 | everything alive | `0x00706E20` | `0x004C4808` (ALBW-337) |
 | Link's models and motions (docs/link-models.md) | `0x00711010` | `0x005183CC`, ported |
-| Link himself | | `0x005182D0` |
+| Link himself (docs/link.md, "How he is made in our code") | | `0x005182D0`, ported |
 | each stage's camera values | `0x00708A50` | `0x00328114` |
 | the rooms' camera areas | `0x00708974` | `0x003947D0`, ported |
 | **the camera** | `0x00708998` | `0x004ED408` |
@@ -315,7 +315,7 @@ of a stage's environment (`0x00387E0C`, `0x00387D10`). `0x00270E38`, which gives
 
 **W17**, in `src/game/common/place_request.cpp` ("Asking for another place", below), with the stage's and its rooms' destructors in `stage_object.cpp`. `PlaceParts` names what it calls that the tests answer: the two calls that tell the
 music (`0x004EAD1C`, `0x004EB254`, W14's), and two that are not ported: the room a way in leads to made ready (`0x002769DC`), and where the camera is when Link is flat (`0x0034F08C`). The new stage's task is a stop too (`0x00518CCC`, in `KindParts`). Whether Link may leave (`0x0053FD30`) is
-asked through Link's machine (`Object0070FB60::Part14::check53FD30`), which the player's code is to give. Tests: `place_request`, `place_request_walk`, `place_request_maps` and `place_request_down` (`tests/differential/test_place_request.py`, `tests/objects/place_request.py`).
+asked of Link's machine (`StateMachine::check53FD30`). Tests: `place_request`, `place_request_walk`, `place_request_maps` and `place_request_down` (`tests/differential/test_place_request.py`, `tests/objects/place_request.py`).
 
 **How it is told it is over**, in the same file, with the other rooms in `stage_object.cpp` and the map in `dungeon_map.cpp`. **One stop of its own is left**, the writer of a machine's
 changes (`0x0010BEB4`). Tests: `way_in_over`, `way_in_over_rooms` and `way_in_over_map` (`tests/differential/test_way_in_over.py`, `tests/objects/way_in_over.py`), on a made-up stage and made-up pictures. The rooms filled and emptied have `room_states`, `room_fill`, `room_actors_gone` and `room_states_player` (`tests/differential/test_room_things.py`), the last on a dungeon and a house of the player's own.
@@ -471,7 +471,7 @@ heap for the archive is made in it and cut to its size, and what is left is the 
 Both of its callers ask for the whole read (`0x004EF1C8`, `0x004EF63C`), so the pieces are never used, and the byte `0x004EF64C` sets stops nothing. It is ported, never called.
 
 **Read ahead.** The strips are `AreaLoad` (`src/game/actor/area_change_clip.cpp`), the asking is `Object00709DF8::readAhead` (`src/game/common/read_ahead.cpp`), and the thread's part is `BackgroundLoadThread`'s `request`, `work` and
-`waitIdle` (`src/game/app/game_threads.cpp`). Whether Link may leave is a function of his own class, which is not made yet, so what makes it sets `Part14::check53FD30`; asked before that, the program stops as not ported.
+`waitIdle` (`src/game/app/game_threads.cpp`). Whether Link may leave is asked of his machine (`StateMachine::check53FD30`).
 
 - **A request never runs at once.** `0x003AE7F4` copies it, resumes the thread and only then writes that there is one (+0x10C). The thread is above the main one, so it runs at the resume, finds nothing and parks. It reads when
   the parked threads are next woken (`0x001E2720`), which the game's frame does once (`0x00323178`).
@@ -525,7 +525,7 @@ be cut smaller. W13 never ran. Its ray through the collision (`0x004A8030`) is n
 **Left out, with why:**
 
 - **Everything alive, Link included.** The actors' own code is by far the most: about 247 KB with no story ran over all the runs. Link made
-  (`0x005182D0`), put at his door (`0x001DB8D8`) and taken out (`0x00518488`) have their own survey: docs/link.md, "Making Link", stories H1 to H12. `0x005183A4` came with W15.
+  (`0x005182D0`), put at his door (`0x001DB8D8`) and taken out (`0x00518488`) have their own survey: docs/link.md, "Making Link", stories H1 to H12 (H1, the first and the last, is ported). `0x005183A4` came with W15.
 - **The HUD and the menus.** The world only calls their holder (`0x00518D08`, `0x005191F4`, `0x00519594`, `0x0051A350`, `0x0051AA64`, `0x0051C3C8`, `0x0051C900`), but in the
   game itself that makes every screen: 65 KB ran. What of it one screen keeps is a design question first (docs/hud.md, docs/menu.md). docs/game-menus.md maps it, with its stories.
 - **Cutscenes**: `0x004B1A6C`, `0x004B0A0C`, `0x004B77C4`, `0x00122DC0` and the script reader under them (`0x004B79BC`, 5,080). 9 KB ran before the run ended.

@@ -1067,9 +1067,9 @@ void WipeNode::centerOnLink() {
     if (byPlace) {
         if (!link->m1C)
             originalFaults(0x00462950, "a wipe put on a Link with no place");
-        place[0] = link->m1C->m00;
-        place[1] = link->m1C->m04;
-        place[2] = link->m1C->m08;
+        place[0] = link->m1C[0];
+        place[1] = link->m1C[1];
+        place[2] = link->m1C[2];
     } else {
         link->jointPosition(place);
     }

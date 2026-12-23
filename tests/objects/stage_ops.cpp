@@ -20,6 +20,7 @@
 #include "game/graphics/render_mgr.h"
 #include "game/message/msg_mgr.h"
 #include "game/sdk/rom_fs.h"
+#include "made_player.h"
 #include "sound_image.h"
 #include "renew.h"
 
@@ -44,7 +45,7 @@ albw::MapRow gRow;
 albw::Object007142C8 gLink;
 albw::Object007142C8::Part12C gLinkPart;
 albw::Object0070FB60 gPlayer;
-albw::Object0070FB60::Part14 gPlayerPart;
+MadeMachine gPlayerPart;
 char gLoaded;   // what stands for a model file already loaded
 
 std::string hex(uint32_t v) {
@@ -463,7 +464,7 @@ void findResources(const sead::Heap& heap, std::map<uint32_t, uint32_t>& out) {
 // 'tobjs''s answer after its own: the bytes it sets, and the model files the profiles have.
 std::string told() {
     std::string out = "," + hex(gObject.m7ABE) + "," + hex(gLink.m340) + "," + hex(gLinkPart.m10) + hex(gLinkPart.m11) +
-                      hex(gLinkPart.m12) + "," + hex(gPlayerPart.m7C);
+                      hex(gLinkPart.m12) + "," + hex(gPlayerPart->m7C);
     for (uint32_t id = 0; id < albw::kActorIds; ++id) {
         const albw::ActorProfile& p = *albw::actorProfile(id);
         for (uint32_t k = 0; k < albw::gameTables().actorModelCounts[id]; ++k)
@@ -652,12 +653,12 @@ bool stageOp(const std::string& text, std::vector<std::string>& calls, std::stri
     if (op == "tlinks") {
         gLink = albw::Object007142C8();
         gLinkPart = albw::Object007142C8::Part12C();
-        gPlayer = albw::Object0070FB60();
-        gPlayerPart = albw::Object0070FB60::Part14();
+        renew(gPlayer);
+        gPlayerPart.renew();
         albw::Object007142C8::sInstance = x(0) & 1 ? &gLink : nullptr;
         gLink.m12C = x(0) & 2 ? &gLinkPart : nullptr;
         albw::Object0070FB60::sInstance = x(0) & 4 ? &gPlayer : nullptr;
-        gPlayer.m14 = x(0) & 8 ? &gPlayerPart : nullptr;
+        gPlayer.m14 = x(0) & 8 ? &gPlayerPart.get() : nullptr;
         return true;
     }
     if (op == "tprof") {
