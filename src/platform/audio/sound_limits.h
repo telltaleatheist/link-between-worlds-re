@@ -216,4 +216,22 @@ void poolInsert(SoundPool<S>& pool, S* s, int32_t priority) {
     pool.byPriority.insert(at, s);
 }
 
+// 0x00111128 to 0x00111148, in a stop with a fade (0x001110BC): the sound's own priority is 0 from here on, and its
+// places by priority are taken anew, after those of its own priority: on its sound player (0x0011224C, which takes it
+// off and runs on into 0x00112274), then in its pool (its virtual +0x24: 0x0041DE44 a sequence's, 0x004103A8 a wave's,
+// 0x0040EE8C a stream's). An actor player's list has no order by priority.
+template <class S>
+void sinkPriority(S* s, PlayerSlots<S>* player, SoundPool<S>* pool) {
+    s->basePriority = 0;
+    auto take = [s](std::vector<S*>& v) { v.erase(std::remove(v.begin(), v.end(), s), v.end()); };
+    if (player) {
+        take(player->byPriority);
+        insertByPriority(*player, s);
+    }
+    if (pool) {
+        take(pool->byPriority);
+        poolInsert(*pool, s, soundPriority(*s));
+    }
+}
+
 }  // namespace albw_audio

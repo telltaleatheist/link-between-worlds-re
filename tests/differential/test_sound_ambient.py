@@ -361,7 +361,8 @@ WAIVE = [
      'out', [(0x0058E9C0, 'held'), (0x0058E9C4, 'held')]),
     ('the update\'s count (+0xA4) is past 0 whenever the update reaches its 3D part (docs/sound.md)',
      [(0x0040DD9C, 'held')]),
-    ('+0x9E is 2 only through the mute that nothing ported calls (its ramp +0x84 is 1 on the PC: "Loudness")',
+    ('+0x9E is 2 only after a mute in state 1, and nothing in nw::snd stores 1 or 3 there: 0x0040D4A0 and 0x00111160 '
+     'store 0, 0x0040E000 0 from 3 and 0x0040E014 2 from 1 (docs/sound.md)',
      [(0x0040D688, 'held'), (0x0040D68C, 'held')]),
 ]
 

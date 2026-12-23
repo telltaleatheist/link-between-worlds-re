@@ -429,13 +429,17 @@ bool SoundPlayer::alive(SoundRef ref) const { return find_sound(ref) != nullptr;
 void SoundPlayer::stop(SoundRef ref, int32_t frames) {
     Sound* s = find_sound(ref);
     if (!s) return;
-    if (frames == 0) {   // 0x001110CC: no fade, the sound shut down at once
+    if (frames == 0 || s->pause_state == 2) {   // 0x001110CC: no fade, or paused: the sound shut down at once
         end_sound(ref);
         return;
     }
     // 0x001110EC: the fade's frames are `frames` times where the fade is now, converted as vcvt.s32.f32 does.
     const int32_t over = albw_f32_to_s32(s->fade.value() * float(frames));
     s->fade.move(0.0f, over);
+    // 0x0011114C to 0x0011115C: a pause or a resume under way is over, the pause ramp left where it is; voices a resume
+    // has not let go of yet (+0x9F) stay paused.
+    s->pause_state = 0;
+    s->resume = false;
     s->stopping = true;
 }
 

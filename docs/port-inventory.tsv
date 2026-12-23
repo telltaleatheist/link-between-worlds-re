@@ -604,7 +604,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00110FA0	104	unmatched		graphics-code	sandwich: 2 unlabelled between 00110DF0 and 00111008						
 00111008	108	honest	src/work8/opus_tp2/func_00111008.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'				layout		
 00111074	72	unmatched		graphics-code	sandwich: 1 unlabelled between 00111008 and 001110BC						
-001110BC	204	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/sound/sound_library.h SoundLibrary::stopSound; src/platform/audio/game_sound_library.cpp albw_audio::GameSoundLibrary; src/platform/audio/sound_player.cpp albw_audio::SoundPlayer	startup_sound_commands,gamesound_play				
+001110BC	204	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/sound/sound_library.h SoundLibrary::stopSound; src/platform/audio/game_sound_library.cpp albw_audio::GameSoundLibrary; src/platform/audio/sound_player.cpp albw_audio::SoundPlayer; src/platform/audio/sound_limits.h albw_audio::sinkPriority	startup_sound_commands,gamesound_play,gamesound_limits,gamesound_player_settings				
 00111188	288	unmatched		graphics-code	sandwich: 2 unlabelled between 001110BC and 0011130C						
 001112A8	100	unmatched		graphics-code	sandwich: 2 unlabelled between 001110BC and 0011130C						
 0011130C	148	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'						
@@ -624,7 +624,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00111EE4	12	honest	src/work7/gpt15/func_00111EE4.cpp	engine	sdk: albw-native area 'framework'				free		00111EF0
 00111EF0	44	honest	src/work8/lead/matched_1020/00111EF0_replace_pragma1126.c	engine	sdk: albw-native area 'framework'	src/game/layout/resource_accessor.h ListLink::erase	startup_message_window		casts		
 00111F1C	816	unmatched		unknown	no evidence						
-0011224C	40	honest	src/work7/gpt23/func_0011224C.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'				layout		00112274
+0011224C	40	honest	src/work7/gpt23/func_0011224C.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'	src/platform/audio/sound_limits.h albw_audio::sinkPriority	gamesound_limits		layout		00112274
 00112274	224	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'	src/platform/audio/sound_limits.h albw_audio::insertByPriority	sound_limits_player,sound_limits_drawn				
 00112354	16	honest	src/work7/gpt15/refine/00112354_0.cpp	engine	sdk: albw-native area 'framework'	src/game/layout/layout.h GroupContainer::append	startup_layout_build		free		00112364
 00112364	36	honest	src/work8/lead/matched_1020/00112364_replace_pragma1126.c	engine	sdk: albw-native area 'framework'	src/game/sound/sound_parts.h albw::sound::Ring::insertAfter	startup_audio_prepare		casts		
@@ -13837,7 +13837,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0040ECC8	180	unmatched		unknown	no evidence	src/game/sound/sound_library.h SoundLibrary::setTrackVolume; src/platform/audio/game_sound_library.cpp albw_audio::GameSoundLibrary; src/platform/audio/sound_player.cpp albw_audio::SoundPlayer	startup_sound_commands,gamesound_play				
 0040ED7C	184	honest	src/work8/lead/matched_1020/0040ED7C_replace_pragma1126.c	unknown	no evidence	src/platform/audio/sound_player.cpp albw_audio::SoundPlayer::update	gamesound_play		casts		
 0040EE34	88	honest	src/work8/lead/matched_1020/0040EE34.cpp	unknown	no evidence	src/game/sound/sound_library.h SoundLibrary::streamTrack2D; src/platform/audio/game_sound_library.cpp albw_audio::GameSoundLibrary; src/platform/audio/sound_player.cpp albw_audio::SoundPlayer	gamesound_handle		layout		
-0040EE8C	168	unmatched		unknown	no evidence						
+0040EE8C	168	unmatched		unknown	no evidence	src/platform/audio/sound_limits.h albw_audio::sinkPriority	gamesound_limits				
 0040EF34	8	honest	src/work5/templater/gen/func_0040EF34.cpp	unknown	no evidence				free		
 0040EF3C	24	honest	src/work7/gpt19/func_0040EF3C.cpp	unknown	no evidence	src/work7/gpt19/func_0040EF3C.cpp (upstream source, built natively)	upstream_unknown_11		free		
 0040EF54	212	unmatched		unknown	no evidence						
@@ -13871,7 +13871,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004102B0	12	honest	src/work7/gpt19/func_004102B0.cpp	unknown	no evidence				free		004102BC
 004102BC	68	honest	src/work8/lead/matched_1020/004102BC.cpp	unknown	no evidence				free		
 00410300	168	unmatched		unknown	no evidence						
-004103A8	140	unmatched		unknown	no evidence						
+004103A8	140	unmatched		unknown	no evidence	src/platform/audio/sound_limits.h albw_audio::sinkPriority	gamesound_limits				
 00410434	8	honest	src/work5/templater/gen/func_00410434.cpp	unknown	no evidence				free		
 0041043C	16	honest	src/work5/templater/gen/func_0041043C.cpp	unknown	no evidence				layout		
 0041044C	120	unmatched		unknown	no evidence						
@@ -14244,7 +14244,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0041DD70	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_12		free		
 0041DD74	128	unmatched		unknown	no evidence						
 0041DDF4	80	unmatched		unknown	no evidence						
-0041DE44	140	unmatched		unknown	no evidence						
+0041DE44	140	unmatched		unknown	no evidence	src/platform/audio/sound_limits.h albw_audio::sinkPriority	gamesound_limits				
 0041DED0	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_12		free		
 0041DED4	8	honest	src/work5/templater/gen/func_0041DED4.cpp	unknown	no evidence				free		
 0041DEDC	16	honest	src/work5/templater/gen/func_0041DEDC.cpp	unknown	no evidence				layout		

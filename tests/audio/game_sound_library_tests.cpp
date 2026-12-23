@@ -1496,6 +1496,144 @@ static int playerSettings() {
     return 0;
 }
 
+// A 3D engine whose every sound takes one ambient priority: made up, so that stops() has a priority to add.
+struct FixedPriority : snd::Angles10C4E4 {
+    explicit FixedPriority(int32_t p) : value(p) {}
+    void updateAmbientParam(const snd::Part10C51C&, const snd::Sound3DParam&, uint32_t, uint32_t,
+                            snd::AmbientParam& out) override {
+        out.priority = value;
+    }
+    int32_t value;
+};
+
+// Sounds started, stopped, paused and held through the library by lines on stdin, for test_game_sound_library.py's
+// gamesound_limits, which does the same with nw::snd's own code. A sound is named by its place among the starts.
+//   s <kind 0 sequence, 1 stream, 2 wave> <player> <priority> <ambient 0 none, 1 +20, 2 -20>   prepared and started
+//   q <the same>                 prepared only
+//   x <sound> <frames>           its stop
+//   a <sound> <1 pause, 0 resume> <frames>
+//   h <sound> <count>            its auto-stop count
+//   u                            the library's update
+//   n                            every sound stopped at once
+// After each line: a start's answer; the sounds that have ended; players 1, 6 and 11 (their sounds, then by priority);
+// the sequence, stream and wave pools; and each live sound's priority, pause state and whether its voices are paused.
+static int stops() {
+    albw_float_mode_set();
+    Opened o;
+    if (!o.lib.open() || !useTables(o.lib))
+        return 1;
+    snd::Part10B64C archivePlayer(0);
+    snd::PlayerSetup setup{};
+    setup.archive = true;
+    o.lib.setUpPlayer(archivePlayer, setup);
+    snd::Part10C428 plain;
+    setUpActor(plain, o.lib, archivePlayer);
+    FixedPriority up(20), down(-20);
+    snd::Part10C51C managers[2];
+    snd::Part10C484 threeD[2];
+    managers[0].angles = &up;
+    managers[1].angles = &down;
+    snd::setSoundLibrary(&o.lib);
+    for (int i = 0; i < 2; ++i)
+        threeD[i].setUp3D(&archivePlayer, &managers[i]);
+    snd::setSoundLibrary(nullptr);
+    struct Held {
+        snd::SoundHandle handle;
+        snd::LibrarySound* sound = nullptr;
+        std::vector<int> voices;
+        bool live = false;
+    };
+    std::vector<std::unique_ptr<Held>> held;
+    auto id = [&](const snd::LibrarySound* s) {
+        for (size_t i = 0; i < held.size(); ++i)
+            if (held[i]->live && held[i]->sound == s)
+                return int(i);
+        return -1;
+    };
+    auto list = [&](const std::vector<snd::LibrarySound*>& v) {
+        for (const snd::LibrarySound* s : v)
+            std::printf(" %d", id(s));
+    };
+    std::string line;
+    while (std::getline(std::cin, line)) {
+        std::istringstream in(line);
+        std::string what;
+        long a = 0, b = 0, c = 0, d = 0;
+        in >> what >> a >> b >> c >> d;
+        int answer = -1;
+        if (what == "s" || what == "q") {
+            uint32_t sound = a ? pickSound(a == 1 ? SoundKind::Stream : SoundKind::Wave) : 0xFFFFFFFFu;
+            for (size_t i = 0; !a && i < g_csar.sounds().size() && sound == 0xFFFFFFFFu; ++i)
+                if (g_csar.sounds()[i].kind == SoundKind::Sequence && g_csar.sounds()[i].volume != 0)
+                    sound = (uint32_t(kItemSound) << 24) | uint32_t(i);
+            if (sound == 0xFFFFFFFFu)
+                return 1;
+            bool before[mixer::kVoices];
+            for (int v = 0; v < mixer::kVoices; ++v)
+                before[v] = o.mix.allocated(v);
+            held.emplace_back(new Held());
+            Held& h = *held.back();
+            snd::Part10C428& actor = d == 0 ? plain : static_cast<snd::Part10C428&>(threeD[d - 1]);
+            answer = prepareOn(o.lib, actor, h.handle, sound, uint32_t(b), uint32_t(c), 0);
+            if (answer == 0) {
+                h.sound = h.handle.sound;
+                h.live = true;
+                if (what == "s")
+                    o.lib.startPrepared(*h.sound);
+                for (int v = 0; v < mixer::kVoices; ++v)
+                    if (o.mix.allocated(v) && !before[v])
+                        h.voices.push_back(v);
+            }
+        } else if (what == "u") {
+            o.lib.update();
+        } else if (what == "n") {
+            for (const auto& h : held)
+                if (h->live && h->handle.attached())
+                    o.lib.stopSound(*h->sound, 0);
+        } else if (held.at(size_t(a))->live) {
+            snd::LibrarySound& s = *held[size_t(a)]->sound;
+            if (what == "x")
+                o.lib.stopSound(s, int32_t(b));
+            else if (what == "a")
+                o.lib.pauseSound(s, b != 0, int32_t(c));
+            else if (what == "h")
+                o.lib.setAutoStop(s, int32_t(b));
+        }
+        if (answer >= 0)
+            std::printf("r %d ", answer);
+        std::printf("x");
+        for (size_t i = 0; i < held.size(); ++i)
+            if (held[i]->live && !held[i]->handle.attached()) {
+                held[i]->live = false;
+                std::printf(" %zu", i);
+            }
+        for (uint32_t p : {1u, 6u, 11u}) {
+            std::printf(" | %u:", p);
+            list(o.lib.playerSlots(p)->sounds);
+            std::printf(" ;");
+            list(o.lib.playerSlots(p)->byPriority);
+        }
+        for (SoundKind k : {SoundKind::Sequence, SoundKind::Stream, SoundKind::Wave}) {
+            std::printf(" | pool");
+            list(o.lib.pool(k).byPriority);
+        }
+        std::printf(" |");
+        for (size_t i = 0; i < held.size(); ++i) {
+            Held& h = *held[i];
+            if (!h.live)
+                continue;
+            const SoundRef ref = o.lib.playerSound(*h.sound);
+            bool paused = !h.voices.empty();
+            for (int v : h.voices)
+                paused = paused && o.mix.state(v) == mixer::State::Pause;
+            std::printf(" %zu:%d:%u:%d", i, o.lib.heldPriority(h.handle),
+                        unsigned(ref ? o.lib.player()->pause_state(ref) : 0), int(paused));
+        }
+        std::printf("\n");
+    }
+    return 0;
+}
+
 int main(int argc, char** argv) {
     albw_test::installQuietFaults();
     const char* dump = std::getenv("ALBW_DUMP");
@@ -1525,6 +1663,8 @@ int main(int argc, char** argv) {
         return answer3DInfo();
     if (argc > 1 && !std::strcmp(argv[1], "settings"))
         return playerSettings();
+    if (argc > 1 && !std::strcmp(argv[1], "stops"))
+        return stops();
     if (argc > 1 && !std::strcmp(argv[1], "kind2")) {
         snd::Part10CAAC data;
         snd::Archive1097A4 holder;

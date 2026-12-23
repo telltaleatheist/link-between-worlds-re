@@ -7,6 +7,8 @@ reads of a sound's info as the original code in Unicorn on the archive's info bl
 0x0056B928 on the entry 0x0056AF9C finds, the byte the start sends as command 0x0B) for every sound and for ids that
 are not sounds, against the library's soundPlayerId, soundUserParam and soundUserWord and the archive reader's byte.
 gamesound_player_settings follows a sound player's settings (+0x3C to +0x54) to the voices of the sounds on it.
+gamesound_limits checks the starts' answers and who gives way on the dump's players, and runs stops, pauses and starts
+on full players and pools through nw::snd's own code beside ours.
 Fails without a dump."""
 import os
 import random
@@ -85,7 +87,7 @@ def _t(name):
 
 
 for _n in ['gamesound_open', 'gamesound_players', 'gamesound_heap', 'gamesound_effects', 'gamesound_system',
-           'gamesound_play', 'gamesound_finish', 'gamesound_handle', 'gamesound_frame', 'gamesound_limits', 'gamesound_3d']:
+           'gamesound_play', 'gamesound_finish', 'gamesound_handle', 'gamesound_frame', 'gamesound_3d']:
     _t(_n)
 
 
@@ -526,3 +528,379 @@ def player_settings(c):
     c.check(not wrong, '%d differ: %s' % (len(wrong), '; '.join(wrong[:4])))
     c.check(all(seen.values()), 'every case is met: %s' % seen)
     c.check(next(answers, None) is None, 'ours answers no more')
+
+
+# The original's side of gamesound_limits: the dump's players 1, 6 and 11 (2, 1 and 16 sounds) and its pools.
+PLAYERS = {1: 2, 6: 1, 11: 16}
+POOL_AT = (0x20, 0xB8, 0x6C)                  # sequences, streams, waves (the archive player's)
+FREE = (48, 4, 32)
+RESORT_IN_POOL = (0x0041DE44, 0x0040EE8C, 0x004103A8)   # each kind's virtual +0x24
+MANAGER_AT = (0x118, 0x29E4, 0x118)           # where it keeps its pool
+CHOOSE = (0x0040A9EC, 0x0040AB38, 0x0040AC84)   # the start's choice from the pool of its kind, up to the add's answer
+ADDED, REFUSED = 0x0040AD90, 0x0040AE70
+CAN, INIT, STOP, PAUSE, START, HOLD, FRAME = (0x00407C04, 0x0040D440, 0x001110BC, 0x0040DA3C, 0x0040D80C, 0x0040D9C8,
+                                              0x0040BE08)
+SOUND = 0x2A00                                # room for a stream's pool pointer
+
+
+class Stops:
+    """nw::snd's starts (from the pool's choice on), stops, pauses and frames on its own lists. A sound's shutdown (its
+    virtual +0x10) takes it off its player and back to its pool's free list; its command 8 and what the update sends the
+    sound thread are not run, but for the voices' pause (command 7)."""
+
+    def __init__(self):
+        self.o = o = arm_original.original()
+        o.write(arm_original.DATA, o.data_as_loaded)
+        o.reset_heap()
+        self.cmd, self.owner = self.room(0x40), self.room(0x188)
+        self.shut_fn = o.stub([0xE12FFF1E], 0)   # bx lr, hooked
+        ret, one = o.stub([0xE12FFF1E], 1), o.stub([0xE3A00001, 0xE12FFF1E], 2)   # mov r0, #1
+        self.vtables, self.inners, self.voices_paused, self.sounds, self.ids = [], {}, {}, [], {}
+        self.players = self.room(0x5C * 12)
+        self.archive = self.room(0x200)
+        self.w32(self.archive + 0x18, [12, self.players])
+        for i in range(12):
+            o.call(0x00407FA4, [self.players + 0x5C * i])
+            o.call(0x00407C6C, [self.players + 0x5C * i, PLAYERS.get(i, 1)])
+        for k, at in enumerate(POOL_AT):
+            for head in (at + 0xC, at + 0x18):   # in use, free (their counts before them)
+                self.w32(self.archive + head, [self.archive + head] * 2)
+            vt = self.room(0x40)
+            self.w32(vt, [ret] * 16)
+            for slot, fn in ((0xC, INIT), (0x10, self.shut_fn), (0x14, one), (0x24, RESORT_IN_POOL[k]), (0x28, 0x0040D8C8)):
+                self.w32(vt + slot, [fn])
+            self.vtables.append(vt)
+            for _ in range(FREE[k]):
+                s, inner = self.room(SOUND), self.room(0x40)
+                self.w32(s, [vt])
+                self.w32(s + MANAGER_AT[k], [self.archive + at])
+                self.inners[s] = inner
+                self.link_last(s + 0xF4, at + 0x18)
+        # virtual +0x20, the sound's part on the sound thread: each sound's own
+        get = o.stub([0xE59009F0, 0xE12FFF1E], 3)   # ldr r0, [r0, #0x9F0]
+        for s, inner in self.inners.items():
+            self.w32(s + 0x9F0, [inner])
+        for vt in self.vtables:
+            self.w32(vt + 0x20, [get])
+        self.hooks = [o.uc.hook_add(UC_HOOK_CODE, fn, None, at, at) for at, fn in (
+            (self.shut_fn, self.shutdown), (0x00412BB4, lambda uc, *a: self.ret(self.owner)),
+            (0x00412A3C, lambda uc, *a: self.ret(self.cmd)), (0x00412C68, self.send), (0x00412E2C, self.skip),
+            (0x00412C8C, self.skip), (0x0010A8D4, self.skip), (ADDED, self.added), (REFUSED, self.refused))]
+        self.hooks += [o.uc.hook_add(UC_HOOK_CODE, self.choose, None, at, at) for at in CHOOSE]
+        self.pending = None
+        o.uc.ctl_flush_tb()
+
+    def close(self):
+        for h in self.hooks:
+            self.o.uc.hook_del(h)
+
+    def room(self, n):
+        at = self.o.alloc(n)
+        self.o.write(at, bytes(n))
+        return at
+
+    def w32(self, at, words):
+        self.o.write(at, struct.pack('<%dI' % len(words), *[w & 0xFFFFFFFF for w in words]))
+
+    def r(self, at):
+        return self.o.read_u32(at)
+
+    def ret(self, r0):
+        self.o.uc.reg_write(A.UC_ARM_REG_R0, r0)
+        self.skip(self.o.uc)
+
+    def skip(self, uc, *_):
+        uc.reg_write(A.UC_ARM_REG_PC, uc.reg_read(A.UC_ARM_REG_LR))
+
+    def send(self, uc, *_):
+        kind, inner, on = self.o.read(self.cmd + 4, 1)[0], self.r(self.cmd + 0x10), self.o.read(self.cmd + 0x14, 1)[0]
+        if kind == 7:
+            self.voices_paused[inner] = on
+        self.skip(uc)
+
+    def link_last(self, node, head):
+        end = self.archive + head
+        last = self.r(end + 4)
+        self.w32(node, [end, last])
+        self.w32(last, [node])
+        self.w32(end + 4, [node])
+        self.w32(end - 4, [self.r(end - 4) + 1])
+
+    def unlink(self, node, count_at):
+        nxt, prev = self.r(node), self.r(node + 4)
+        self.w32(prev, [nxt])
+        self.w32(nxt + 4, [prev])
+        self.w32(count_at, [self.r(count_at) - 1])
+        self.w32(node, [0, 0])
+
+    def shutdown(self, uc, *_):
+        s = uc.reg_read(A.UC_ARM_REG_R0)
+        k = self.vtables.index(self.r(s))
+        p = self.r(s + 0x10)
+        if p:
+            self.unlink(s + 0xFC, p)
+            self.unlink(s + 0x104, p + 0xC)
+            self.w32(s + 0x10, [0])
+        self.unlink(s + 0xF4, self.archive + POOL_AT[k] + 8)
+        self.link_last(s + 0xF4, POOL_AT[k] + 0x18)
+        self.sounds[self.ids.pop(s)] = None
+        self.skip(uc)
+
+    def added(self, uc, *_):
+        self.took = (0 if uc.reg_read(A.UC_ARM_REG_R0) else 0xFF, uc.reg_read(A.UC_ARM_REG_R7))
+        uc.reg_write(A.UC_ARM_REG_PC, arm_original.RETURN)
+
+    def refused(self, uc, *_):
+        self.took = (0xD, 0)
+        uc.reg_write(A.UC_ARM_REG_PC, arm_original.RETURN)
+
+    def choose(self, uc, *_):
+        """The start's registers and stack as it reaches the pool, once (its loop goes back past here)."""
+        if not self.pending:
+            return
+        p, base, ambient = self.pending
+        self.pending = None
+        sp = uc.reg_read(A.UC_ARM_REG_SP)
+        self.w32(sp + 0x5C, [p])              # the sound player, for the add
+        self.w32(sp + 0x60, [base + ambient])
+        self.w32(sp + 0x9C, [0])              # the sound's id
+        for reg, v in ((A.UC_ARM_REG_R4, self.archive), (A.UC_ARM_REG_R5, ambient), (A.UC_ARM_REG_R6, 0),
+                       (A.UC_ARM_REG_R7, 0), (A.UC_ARM_REG_R9, base)):
+            uc.reg_write(reg, v & 0xFFFFFFFF)
+
+    def start(self, kind, player, base, ambient, begin):
+        """0x0040A7EC from the sound player's room (0x00407C04; the actor player 0 has no limit to speak of) on."""
+        p, total = self.players + 0x5C * player, base + ambient
+        self.sounds.append(None)
+        if not self.o.call(CAN, [p, min(max(total, 0), 127)])[0]:
+            return 1
+        self.pending, self.took = (p, base, ambient), None
+        self.o.call(CHOOSE[kind], [])
+        code, s = self.took
+        if code == 0:
+            self.sounds[-1], self.ids[s] = s, len(self.sounds) - 1
+            self.voices_paused.pop(self.inners[s], None)
+            if begin:
+                self.o.call(START, [s])
+        return code
+
+    def walk(self, sentinel, offset):
+        out, n = [], self.r(sentinel)
+        while n != sentinel and len(out) < 100:
+            out.append(str(self.ids.get(n - offset, '?')))
+            n = self.r(n)
+        return out
+
+    def run(self, line):
+        what, *w = line.split()
+        a, b, c, d = ([int(x) for x in w] + [0] * 4)[:4]
+        had = set(self.ids.values())
+        answer = None
+        if what in 'sq':
+            answer = self.start(a, b, c, (0, 20, -20)[d], what == 's')
+            if answer == 0:
+                had.add(len(self.sounds) - 1)
+        elif what == 'u':
+            self.o.call(FRAME, [self.archive])
+        elif what == 'n':
+            for s in list(self.sounds):
+                if s:
+                    self.o.call(STOP, [s, 0])
+        elif self.sounds[a]:
+            s = self.sounds[a]
+            if what == 'x':
+                self.o.call(STOP, [s, b])
+            elif what == 'a':
+                self.o.call(PAUSE, [s, b, c])
+            elif what == 'h':
+                self.o.call(HOLD, [s, b])
+        out = [] if answer is None else ['r %d' % answer]
+        out.append(' '.join(['x'] + [str(i) for i in sorted(had - set(self.ids.values()))]))
+        for i in PLAYERS:
+            p = self.players + 0x5C * i
+            out.append(' '.join(['| %d:' % i] + self.walk(p + 4, 0xFC) + [';'] + self.walk(p + 0x10, 0x104)))
+        for at in POOL_AT:
+            out.append(' '.join(['| pool'] + self.walk(self.archive + at + 0xC, 0xF4)))
+        out.append('|')
+        for i, s in enumerate(self.sounds):
+            if s:
+                held = min(max(self.o.read(s + 0x99, 1)[0] + struct.unpack('<i', self.o.read(s + 0x50, 4))[0], 0), 127)
+                state = self.o.read(s + 0x9D, 1)[0]
+                # a sequence has no voices until it runs, and nothing runs it here
+                voiced = self.vtables.index(self.r(s)) and self.o.read(s + 0x95, 1)[0]
+                out.append('%d:%d:%d:%d' % (i, held, state, bool(voiced and self.voices_paused.get(self.inners[s]))))
+        return ' '.join(out)
+
+
+def stop_script():
+    """The lines for both sides. Sounds are numbered by the starts, so each scene names its own by `n`, the next."""
+    out, n = [], [0]
+
+    def new(*w):
+        out.append(' '.join(str(x) for x in w))
+        n[0] += w[0] in 'sq'
+        return n[0] - 1
+
+    def start(kind=2, player=11, base=64, ambient=0, how='s'):
+        return new(how, kind, player, base, ambient)
+
+    def stop(s, frames=30):
+        new('x', s, frames)
+
+    def frames(k=1):
+        for _ in range(k):
+            new('u')
+
+    # a full player of two, its second fading: then one of a lower, the same, a higher priority and of 0
+    for later in (30, 64, 90, 0):
+        new('n')
+        a, b = start(player=1), start(player=1)
+        stop(b)
+        frames()
+        start(player=1, base=later)
+        frames(40)
+    # two fading, stopped in either order, and the first of them stopped again, which puts it behind the other
+    for first, again in ((0, False), (1, False), (0, True), (1, True)):
+        new('n')
+        two = [start(player=1), start(player=1)]
+        stop(two[first])
+        stop(two[1 - first])
+        if again:
+            frames(5)
+            stop(two[first])
+        frames()
+        start(player=1, base=10)
+        frames(40)
+    # one fading stopped again: the rest of its fade, over the new count
+    for second in (30, 100, 1, 0):
+        new('n')
+        a, b = start(player=1), start(player=6)
+        stop(a, 20)
+        stop(b, 20)
+        frames(10)
+        stop(a, second)
+        frames(60)
+    # the ambient priority on top of the fading sound's 0: more, and less, than the newcomer's
+    for ambient, later in ((1, 19), (1, 20), (1, 21), (2, 0), (2, 1)):
+        new('n')
+        a, b = start(player=1, base=10, ambient=ambient), start(player=1, base=15)
+        frames()
+        stop(a)
+        frames()
+        start(player=1, base=later)
+        frames(2)
+        new('n')
+        a, b = start(player=1, base=64, ambient=ambient), start(player=1, base=64)
+        stop(b)
+        stop(a)
+        start(player=1, base=later)
+        frames()
+    # the pools: the streams' four full with one and two fading, then a lower one; and the order in each kind's pool
+    new('n')
+    four = [start(kind=1) for _ in range(4)]
+    stop(four[2])
+    frames()
+    start(kind=1, base=10)
+    start(kind=1, base=5)
+    for i in (1, 3):
+        stop(four[i])
+    start(kind=1, base=0)
+    frames(40)
+    for kind in (0, 1, 2):
+        new('n')
+        three = [start(kind=kind) for _ in range(3)]
+        start(kind=kind, base=0, ambient=1)
+        stop(three[1])
+        stop(three[2])
+        stop(three[1])
+        frames()
+    # a full pool of waves, its last fading
+    new('n')
+    waves = [start() for _ in range(16)] + [start(player=1) for _ in range(2)] + [start(player=6)]
+    waves += [start() for _ in range(2)]
+    frames()
+    stop(waves[0], 0)
+    stop(waves[9])
+    start(base=1)
+    frames(40)
+    # held: a stop's fade is not cut at the hold's end
+    new('n')
+    a = start()
+    new('h', a, 1)
+    frames()
+    new('h', a, 1)
+    stop(a, 10)
+    frames(14)
+    # paused: ended at once. Pausing: never paused. Resuming before the update: its voices stay paused while it fades
+    for kind in (1, 2):
+        new('n')
+        a = start(kind=kind)
+        frames()
+        new('a', a, 1, 1)
+        frames(2)
+        stop(a)
+        frames()
+        b = start(kind=kind)
+        frames()
+        new('a', b, 1, 10)
+        frames(3)
+        stop(b)
+        frames(40)
+        c = start(kind=kind)
+        frames()
+        new('a', c, 1, 2)
+        frames(4)
+        new('a', c, 0, 10)
+        stop(c)
+        frames(40)
+        d = start(kind=kind)
+        frames()
+        new('a', d, 1, 2)
+        frames(4)
+        new('a', d, 0, 10)
+        frames(3)
+        stop(d)
+        frames(40)
+    # prepared only, stopped with a fade: ended at once; started but not yet updated: it fades; no fade: at once
+    new('n')
+    start(player=6)
+    start(player=6, base=63)                    # nothing fading: a lower one refused
+    new('n')
+    a = start(how='q', player=6)
+    stop(a)
+    b = start(player=6)
+    stop(b)
+    frames(40)
+    c = start(player=6)
+    frames()
+    stop(c, 0)
+    return out
+
+
+@test('gamesound_limits', sources=SRC)
+def limits(c):
+    """The starts' answers and who gives way, on the dump's players (ours alone), then stops with a fade and what they
+    do to who gives way (docs/sound.md, "Priority and the limits"): after each line of a script, the sounds ended, the
+    players' and pools' lists and each sound's priority and pause, ours and nw::snd's."""
+    env = _env(c)
+    if env is None:
+        return
+    r = subprocess.run([str(exe()), 'gamesound_limits'], capture_output=True, text=True, env=env, timeout=600)
+    c.check(r.returncode == 0 and 'game_sound_library_tests:' in r.stdout,
+            'ours: exit %s: %s' % (r.returncode, (r.stdout[-1500:] + r.stderr[-300:])))
+    script = stop_script()
+    r = subprocess.run([str(exe()), 'stops'], input=''.join(l + '\n' for l in script), capture_output=True, text=True,
+                       env=env, timeout=600)
+    c.check(r.returncode == 0, 'ours stopped with %d: %s' % (r.returncode, r.stderr[-300:]))
+    mine = [' '.join(l.split()) for l in r.stdout.splitlines()]
+    orig = Stops()
+    try:
+        theirs = [' '.join(orig.run(l).split()) for l in script]
+    finally:
+        orig.close()
+    wrong = [n for n, (a, b) in enumerate(zip(theirs, mine)) if a != b]
+    c.check(not wrong and len(theirs) == len(mine), '%d of %d lines differ (ours %d); the first, line %s (%s): original '
+            '%r, ours %r' % (len(wrong), len(theirs), len(mine), wrong[:1], script[wrong[0]] if wrong else '',
+                             theirs[wrong[0]] if wrong else '', mine[wrong[0]] if wrong else ''))
+    answers = {l.split()[1] for l in theirs if l.startswith('r ')}
+    c.check(answers == {'0', '1', '13'}, 'the starts met: %s' % sorted(answers))

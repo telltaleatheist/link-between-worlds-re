@@ -1687,9 +1687,14 @@ count. What nw::snd does was read from the binary where named; the rest is marke
   track's) is applied as before (`build` in `sound_player.cpp`). The pause fade (+0x74) is below (ALBW-196), and a 3D
   sound's volume (+0x30) and its actor's (+0x58) in "A 3D sound each frame" (ALBW-259). nw::snd's other factors there
   (+0xC4, +0x84) are 1 here: the game's ported code sets neither (the calls that would stop as not ported).
-- **Stop** (`0x001110BC`): with no fade, or on a sound prepared but not started (its +0x94 and +0x95 clear), the sound
-  shuts down at once; otherwise its fade moves to 0 over the frames times where the fade is now (converted as
-  vcvt.s32.f32 converts, truncated), so a stop during a fade-out takes the rest of it at the new rate.
+- **Stop** (`0x001110BC`): the sound shuts down at once with no fade, when it is paused (+0x9D at 2) or when it was
+  prepared but not started (its +0x94 and +0x95 clear). Otherwise its fade moves to 0 over the frames times where the fade
+  is now (converted as vcvt.s32.f32 converts, truncated), so a stop during a fade-out takes the rest of it at the new
+  rate. The sound's own priority becomes 0 (+0x99) and it is placed anew by priority on its sound player and in its pool
+  ("Priority and the limits"). It is no longer held (+0x96), so a held sound's fade is not cut where the hold would end. A
+  pause or resume under way is over (+0x9D and +0x9F at 0) with the pause ramp left where it is: a sound fading to a
+  pause never pauses, and one resumed with no update since stays silent for the whole fade. +0x97 is set, for the update
+  to shut the sound down when the fade is done, and the mute's state (+0x9E) is set to 0.
 - **Handles.** A shut-down sound lets go of its handle and stream handle; a prepare lets go of what the handle held
   before (nw::snd's setup, `0x0040A818`, calls `0x00407A24` on a handle that holds a sound); a stream handle attached to a sound replaces the one before
   (`0x00409BC8`).
@@ -1722,8 +1727,8 @@ sound player. Each was a stop as not ported before.
   (1 - its value), the same way, sets state 3 and the resume flag. A pause while paused, or a resume while playing, does
   nothing.
 - **The update's part** (`0x0040DB4C`). In state 1 only the pause ramp steps; in state 3 it steps and then the fade,
-  the volume and a stream's tracks; in state 0 those step; in state 2 nothing does, so a stop's fade or a volume move
-  waits out a pause. When the pause ramp reaches its frames in state 1 the voices pause (command 7 with 1) and the state
+  the volume and a stream's tracks; in state 0 those step; in state 2 nothing does, so a volume move waits out a pause
+  (a stop does not: it shuts a paused sound down at once). When the pause ramp reaches its frames in state 1 the voices pause (command 7 with 1) and the state
   is 2; in state 3 the state goes back to 0. A resume flag set resumes the voices at that update (command 7 with 0) and
   is cleared. A held sound's auto-stop count runs down whatever the state, but the shutdown at 0 happens only in state 0
   or 3 (`0x0040DC1C`), so a paused sound no longer held ends at the update after it is resumed. On the PC a paused
@@ -1850,6 +1855,14 @@ lists; the start's order is in `GameSoundLibrary::prepare`.
   archive player info, type 0x220B, its halfwords 0, 5 and 2: 48, 32 and 4 in the dump). Empty of free sounds, the
   lowest in use is stopped at once (`0x001110BC` with 0 frames) when its priority is the same or lower, else 0xD. A sound
   in use goes after those of its own priority.
+- **A sound that is fading out gives way first.** A stop with a fade (`0x001110BC`, at `0x00111128`) makes the
+  sound's own priority 0 and places it anew, after those of its own priority: on its sound player (`0x0011224C` into
+  `0x00112274`), then in its pool (its virtual +0x24: `0x0041DE44` for a sequence, `0x004103A8` for a wave, `0x0040EE8C`
+  for a stream). So a full player or pool cuts it for any new sound of the same or higher priority, 0 included, and of
+  two fading sounds the one stopped first goes first; stopping one again puts it behind the other. Its ambient priority
+  still adds to the 0. The actor player's list has no order: its lowest is found by reading +0x99 each time (`0x004128D8`).
+  The other readers of +0x99 are the frame's sorts (`0x0040BE08`, `0x00407DD8`) and the start's choices; no voice takes
+  its priority from it (every load of a byte at +0x99 in nw::snd's code was looked at).
 - **What a full player's lowest is.** The original takes the first link of its list by priority less 0x104 with no
   check that the list is empty (`0x00407C28`, `0x00407B88`, `0x00407CA4`); the list and the count grow and shrink
   together, so a full player always has one. FIX (A): ours stops there (docs/fixes.md).
@@ -1862,7 +1875,9 @@ player's functions as the original in Unicorn on their own linked lists, and our
 down and every list compared after each. sound_limits_frame runs the frame (`0x0040BE08`) on both, with priorities changing in the
 sounds' updates, and then who gives way on a full player and, through the start's own choice (`0x0040A9EC`), a full pool. gamesound_limit_info reads each sound's priority and actor player, each player's
 entry and the archive player info with nw::snd's own readers against ours; gamesound_limits checks the start's answers
-and who gives way on the dump's players.
+and who gives way on the dump's players. It also runs scripted starts, stops, pauses, holds and frames on both sides
+through nw::snd's own code, fading sounds among them, and compares the sounds ended, every list, and each sound's
+priority and pause after each line. The ambient priorities there come from a made-up 3D engine.
 
 ### A 3D sound's start priority (ALBW-238)
 
@@ -2061,7 +2076,11 @@ test), and compares the sound's +0x1C to +0x60 and the command bit for bit: both
 ambient information missing, an argument of another size, the actor's own values, ramps on their way, the sound's own
 parameters, NaN in places. Every instruction and both ways of every condition of `0x0040D818`, `0x0058E99C`,
 `0x0058F414`, the update's 3D part and `0x0040D65C` run, but a pool with no slot, the update count at 0 and the mute
-(+0x9E at 2: its ramp +0x84 is set by nothing ported). gamesound_3d starts a
+(+0x9E at 2, the state of a muted sound). A mute starts from state 1 or 3, and nothing stores either: the stores to a
+sound's +0x9E are the constructor's 0 (`0x0040D4A0`), the stop's 0 (`0x00111160`) and the update's 2 once a mute in
+state 1 is done (`0x0040E014`) and 0 once one in state 3 is (`0x0040E000`) (searched: every store with a fixed offset
+that covers +0x9E in `0x00100000` to `0x00120000`, `0x00400000` to `0x00424000` and `0x00560000` to `0x00574000`; the
+others there are on other objects). gamesound_3d starts a
 wave of the archive's with 3D information through a 3D actor on the plain engine with one listener: near it the sound
 is at full volume, moved away to one side it is quieter and heard on that side, the actor's own volume multiplies it,
 the game reads the values back at +0x30 and +0x38, and the same wave through a plain actor is unchanged. Not checked by

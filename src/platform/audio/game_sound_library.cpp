@@ -841,17 +841,20 @@ uint32_t GameSoundLibrary::soundId(const albw::sound::LibrarySound& sound) { ret
 // taken as whether its data is ready to play, which here it is from the prepare on (not checked against nw::snd).
 bool GameSoundLibrary::soundVirtual14(albw::sound::LibrarySound&) { return true; }
 
-// 0x001110BC: a sound not yet started shuts down at once (0x001110D8), as does a stop with no fade; otherwise the player
-// fades it out and it ends on the update that finishes the fade.
+// 0x001110BC: a stop with no fade, or of a paused sound (0x001110CC) or one not yet started (0x001110D8), shuts it down
+// at once. Otherwise the player fades it out, to end on the update that finishes the fade; until then it has priority 0
+// of its own (sound_limits.h) and is no longer a held sound that ends by itself (+0x96).
 void GameSoundLibrary::stopSound(albw::sound::LibrarySound& sound, int32_t frames) {
     albw::sound::LibrarySound* s = find(sound);
     if (!s)
         return;
-    if (!s->ref || frames == 0 || !player_) {
+    if (!s->ref || frames == 0 || !player_ || player_->pause_state(s->ref) == 2) {
         release(s);
         return;
     }
     player_->stop(s->ref, frames);
+    sinkPriority(s, s->player, s->pool >= 0 ? &pools_[s->pool] : nullptr);
+    s->autoStop = false;
 }
 
 // 0x00409BC8: the stream handle lets go of what it held, then holds the sound `from` holds when that is a stream sound;

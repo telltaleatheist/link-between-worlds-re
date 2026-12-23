@@ -120,6 +120,7 @@ address	upstream_source	left_out	ours	story
 00111A20	src/work7/gpt15/variants/00111A20/v0.cpp	yes	src/game/sead/safe_string.h	ALBW-274
 00111A64	src/work7/gpt15/variants/00111A64/v2.cpp	yes	src/game/sead/random.cpp	ALBW-133
 00111EF0	src/work8/lead/matched_1020/00111EF0_replace_pragma1126.c	yes	src/game/layout/resource_accessor.h	ALBW-308
+0011224C	src/work7/gpt23/func_0011224C.cpp	yes	src/platform/audio/sound_limits.h	ALBW-421
 00112354	src/work7/gpt15/refine/00112354_0.cpp	yes	src/game/layout/layout.h	ALBW-275
 00112364	src/work8/lead/matched_1020/00112364_replace_pragma1126.c	yes	src/game/sound/sound_parts.h	ALBW-145
 00112388	src/work5/templater/gen/func_00112388.cpp	yes	src/game/effect/effect_emit.cpp	ALBW-170
