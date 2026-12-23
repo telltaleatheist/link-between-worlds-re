@@ -1,0 +1,287 @@
+"""A model's animations played (src/game/graphics/model_animator.cpp, src/game/sdk/h3d_play.cpp, h3d_curve.cpp;
+docs/animations.md, "How the game plays one"): the animator's step (0x00169A80) and its write into the model (0x00168E9C) on
+instances 0x002C2D00 made of the game's own models, playing the clips of their own files, against the original in Unicorn
+after main and the run. Every value they can write is compared, and a write anywhere else fails (tests/objects/startup_anim.py).
+The functions that read a curve's keys have no port: both sides answer them alike, and the calls are compared."""
+import os
+import struct
+import sys
+
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_OBJECTS = os.path.join(_HERE, '..', 'objects')   # the helpers' folder
+for _p in (_HERE, _OBJECTS):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+import startup_run  # noqa: E402
+from check import test  # noqa: E402
+from test_bch_file import NORMAL  # noqa: E402
+from test_model_instance import BASE, HOLDER, ME as INSTANCE, full  # noqa: E402
+
+ME = ['tests/differential/test_model_anim.py'] + INSTANCE
+NAN, INF = float('nan'), float('inf')
+WRITE, STEP = 'yawrite 0', 'yastep'
+FRAME = [STEP, WRITE]
+
+
+def bits(v):
+    return '%x' % struct.unpack('<I', struct.pack('<f', v))[0]
+
+
+def play(number, start=0.0, rate=1.0, last=-1.0, share=1.0, loop=-1):
+    return '%x %s %s %s %s %x' % (number & 0xFFFFFFFF, bits(start), bits(rate), bits(last), bits(share), loop & 0xFF)
+
+
+def ask(*plays, frames=10, keep=0, count=None, op='yaask'):
+    return ' '.join([op, '%x %x %x' % ((len(plays) if count is None else count) & 0xFFFFFFFF, frames & 0xFFFFFFFF, keep)] + list(plays))
+
+
+def boot(archive, path, *pokes, model=0, curves=True, first=()):
+    """The file at `path` of `archive` (or of the RomFS itself) loaded, bytes of it changed, and an instance of its model."""
+    where = ['brec 2 %s.szs' % archive] + full(path, *pokes, dev='a2') if archive else full(path, *pokes)
+    return BASE + list(first) + (['yaon'] if curves else []) + where + ['minst 1 1 1 0 0 %x' % model]
+
+
+BEE = boot('ActorCommon', 'World/Actor/Bee.bch')                        # joints by curves (0, 1), a texture's pattern (2)
+DOOR = boot('AttractionDark2', 'World/Actor/DoorSwitch.bch')            # joints (0, 1), a color and a texture's place (2, 3)
+HYRULE = boot('FieldLight18', 'World/Actor/DoorHyruleSmall.bch')        # baked joints
+CHURCH = boot('FieldLight11', 'World/Actor/DoorChurch.bch')             # baked, some with no turn
+WATER = boot('DungeonWater2', 'World/MapActor/dgn_WaterSurfaceB1Nb.bch', first=HOLDER)   # colors and all three textures' places
+BALL = boot('IndoorDark10', 'World/Actor/CrystalBall.bch')              # colors and a texture's turn
+STONE = boot('CaveLight7', 'World/Actor/StoneBeauty.bch')               # the second texture's turn
+FLAT = boot('ActorCommon', 'World/Actor/TestFlat6_skl.bch')             # the first and third textures' patterns
+FRESCO = boot('ActorCommon', 'World/Actor/FrescoBase.bch')              # the second's
+SUN = boot('DungeonDark1', 'World/Actor/SwitchSunlight.bch')            # a texture's size
+DEMO = boot('', 'World/Demo/Demo7.bch')                                 # meshes shown and hidden
+START = [BEE, DOOR, HYRULE, CHURCH, WATER, BALL, STONE, FLAT, FRESCO, SUN, DEMO]
+
+
+def floats(at, *values):
+    """Numbers written in the file at `at`."""
+    return ['bpoke %x %x' % (at + i, b) for i, b in enumerate(struct.pack('<%df' % len(values), *values))]
+
+
+def through(number, last, room=1, flat=0):
+    """A clip played whole: at every frame and past its end, between frames, backward from its end and past its start,
+    round and held."""
+    ops = ['yanew %x %x' % (room, number)] + (['yago 0 %x' % flat] if flat else [])
+    ops += [ask(play(0))] + FRAME * (last + 3)
+    ops += ['yago 1 %x' % flat, ask(play(0, 0.0, 0.40625))] + FRAME * 7
+    ops += [ask(play(0, last - 1.5, 0.75, loop=1))] + FRAME * 5
+    ops += [ask(play(0, last - 1.5, 0.75, loop=0))] + FRAME * 5
+    ops += [ask(play(0, 0.0, -0.75, loop=1))] + FRAME * 3
+    ops += [ask(play(0, 1.25, -0.75, loop=1))] + FRAME * 4
+    ops += [ask(play(0, 1.25, -0.75, loop=0))] + FRAME * 4
+    ops += ['yago 2 %x' % flat, ask(play(0, 2.0, 0.5, 3.0, loop=1))] + FRAME * 5
+    return ops
+
+
+CLIPS = [(b + through(n, last, flat=flat), None) for b, n, last, flat in (
+    (BEE, 0, 12, 0), (BEE, 1, 20, 0), (BEE, 2, 1, 2), (DOOR, 0, 26, 0), (DOOR, 1, 20, 0), (DOOR, 2, 26, 0), (HYRULE, 0, 20, 0),
+    (HYRULE, 1, 20, 0), (CHURCH, 0, 11, 0), (WATER, 0, 12, 0), (WATER, 1, 12, 0), (WATER, 2, 12, 0), (BALL, 0, 12, 0), (BALL, 3, 12, 0),
+    (STONE, 0, 12, 0), (FLAT, 0, 16, 0), (FLAT, 1, 12, 2), (FRESCO, 0, 5, 5), (SUN, 0, 12, 0), (DEMO, 0x32, 12, 0), (DEMO, 0x30, 3, 0))]
+
+def fade(first, second, frames, *ops, keep=0, room=1, table=(0, 1)):
+    """`first` played three steps, then `second` over it."""
+    return (['yanew %x %s' % (room, ' '.join('%x' % t for t in table)), ask(*first)] + FRAME * 3 +
+            [ask(*second, frames=frames, keep=keep)] + list(ops or FRAME * (max(frames, 1) + 2)))
+
+
+FADES = [(o, None) for o in (
+    BEE + fade([play(0)], [play(1)], 10),
+    BEE + fade([play(1, 57.5)], [play(0, 9.5, 0.625)], 6, keep=1),            # both go on: one round, one held
+    BEE + fade([play(1, 1.0, -0.625)], [play(0)], 5, keep=1),
+    BEE + fade([play(0, 10.5)], [play(1)], 6, keep=1),
+    BEE + fade([play(1, 1.5, -0.625)], [play(0)], 5, keep=1),
+    BEE + ['yanew 1 0 1', ask(play(0), op='yaplay'), ask(play(1), op='yaplay', keep=1)] + FRAME * 3,   # one never stepped
+    BEE + ['yanew 1 0 1', ask(play(0)), STEP, 'yaa 88 3f000000', 'yaa 8c 3dcccccd'] + FRAME * 2,   # a fade from nothing
+    BEE + ['yanew 1 0 1', ask(play(0)), STEP, 'yaa 88 3f000000', ask(play(1))] + FRAME * 2,
+    # two fading out when the next comes, and ones that have no slot
+    BEE + fade([play(0), play(1)], [play(1)], 8, *(FRAME * 6 + [ask(play(0), frames=8)] + FRAME * 3), room=2),
+    BEE + fade([play(0)], [play(1)], 8, *(FRAME * 6 + ['yap 1 0 24 ff', ask(play(0), frames=8), STEP])),
+    BEE + fade([play(0)], [play(1)], 8, *(FRAME * 2 + ['yap 0 0 24 ff', ask(play(0), frames=8), STEP])),
+    # numbers that stay the same for a joint's size and turn
+    BEE + floats(0x870, 0.5, 1.5, 2.0, 0.25, 0.5, 0.75, 1.0, 2.0, 3.0) + ['bpoke 86c c0', 'bpoke 86d ff', 'bpoke 86e 0'] +
+    fade([play(0)], [play(1)], 4),
+    BEE + floats(0x870, 0.5, 1.5, 2.0, 0.25, 0.5, 0.75, 1.0, 2.0, 3.0) + ['bpoke 86c c0', 'bpoke 86d f7', 'bpoke 86e 0', 'yaword 884 8a0'] +
+    fade([play(0)], [play(1)], 4),
+    # clips with no tracks, and a model with no joints
+    BEE + ['bpoke 848 0'] + fade([play(0)], [play(1)], 4),
+    BEE + fade([play(0)], [play(1)], 4, STEP, 'yai 24 1', 'yatarget 0 0 ffff', 'bpoke 848 0', 'bpoke 106c 0', WRITE),
+    # interrupted while more than half is to be seen (what was fading in goes), at the half, and later (it fades out)
+    BEE + fade([play(0)], [play(1)], 8, *(FRAME * 2 + [ask(play(0), frames=8)] + FRAME * 9), keep=1),
+    BEE + fade([play(0)], [play(1)], 8, *(FRAME * 4 + [ask(play(0), frames=8)] + FRAME * 3), keep=1),
+    BEE + fade([play(0)], [play(1)], 8, *(FRAME * 5 + [ask(play(0), frames=8)] + FRAME * 9), keep=0),
+    BEE + fade([play(0)], [play(1)], 0),
+    BEE + fade([play(0)], [play(1)], -1),
+    # two at once by shares, over one and over two; a clip against itself turned round
+    BEE + fade([play(0, 1.0, share=0.75), play(1, 7.0, share=0.25)], [play(1)], 4, room=2),
+    BEE + fade([play(0)], [play(1, share=0.25), play(0, 3.0, share=0.75)], 4, room=2, keep=1),
+    BEE + fade([play(0, share=1.0), play(0, 5.0, share=-0.25)], [play(1)], 4, room=2),
+    # shares of nothing, too small to square, and no numbers
+    BEE + fade([play(0, share=0.0)], [play(1, share=0.0)], 4),
+    BEE + fade([play(0, share=1e-30)], [play(1, share=1e-30)], 4),
+    BEE + fade([play(0, share=NAN)], [play(1, share=INF)], 4),
+    # joints no track moves, and weights there before
+    BEE + fade([play(0)], [play(1)], 4, 'yatarget 0 1 ffff', 'yatarget 1 1 ffff', 'yatarget 1 2 ffff', 'yaw 9 %s' % ' '.join(
+        [bits(v) for v in (0.5, 0.5, 0.5, 0.0, 0.25, NAN)]), *(FRAME * 5)),
+    # a skeletal clip and a material's at once: the material's left alone while the joints fade
+    BEE + fade([play(0), play(2)], [play(1), play(2)], 4, room=3, table=(0, 1, 2)),
+    # with only a material's left there is nothing to add up
+    BEE + ['yanew 1 0 2', ask(play(0))] + FRAME * 2 + [ask(play(1), frames=4)] + FRAME * 5,
+    # another kind never fades: what played stops at once
+    WATER + fade([play(0)], [play(1)], 4, table=(1, 2)),
+    WATER + fade([play(0)], [play(1)], 4, keep=1, table=(1, 2)),
+)] + [(b + ['yanew 1 0 1', 'yai 34 %x' % n, ask(play(0))] + FRAME * 3 + list(pokes) + [ask(play(1, 1.25, 0.75), frames=5)] + FRAME * 7, None)
+      for b, n, pokes in (
+    # baked clips, on a model given weights
+    (HYRULE, 0x60, []), (CHURCH, 0x60, []),
+    (HYRULE, 0x60, ['bpoke 7b4 0']), (HYRULE, 0x60, ['yatarget 0 1 ffff']),
+    # a size, from the values of a place; and each part one value that stays (its range's own numbers)
+    (HYRULE, 0x60, ['yaword 7dc 7e4', 'bpoke 7d8 10', 'yaword 1378 1380', 'bpoke 1374 10']),
+    (HYRULE, 0x60, ['yaword 7dc 7e4', 'bpoke 7d8 15', 'bpoke 7f0 2a', 'yaword 1378 1380', 'bpoke 1374 15', 'bpoke 138c 2a']),
+)]
+
+# Frames outside a baked track's own range: held at its ends, round, there and back, and as they are; and one that ends
+# between two frames.
+# The values are made up, each frame's its own: the door's own hardly change there.
+VALUES = floats(0x85C, *(0.25 * k * k - 0.5 for k in range(60))) + floats(0x96C, *(0.25 * k * k - k + 0.5 for k in range(80)))
+RANGES = [(HYRULE + ['yanew 1 0'] + VALUES + floats(at, 5.0, 8.0) + ['bpoke %x %x' % (at + 8, k), 'bpoke %x %x' % (at + 9, k)] +
+           [ask(play(0, 0.0, 0.875))] + FRAME * 21, None) for at in (0x848, 0x958) for k in range(4)] + [
+    (HYRULE + ['yanew 1 0'] + VALUES + floats(at, 0.0, 2.5) + [ask(play(0, 1.0, 0.75))] + FRAME * 4, None) for at in (0x848, 0x958)]
+
+STEPS = [(o, None) for o in (
+    # the same clips asked for again start again where they are, however much of the last is still to be seen
+    BEE + ['yanew 1 0 1', ask(play(0))] + FRAME * 3 + [ask(play(0, 2.0))] + FRAME * 2 + [ask(play(0, 0.0, -1.0))] + FRAME * 2 +
+    [ask(play(0, 0.0, -1.0, 5.0, 0.5, 1))] + FRAME * 2 + [ask(play(0, 3.0, -1.0, NAN, 0.5, 0))] + FRAME * 2,
+    WATER + ['yanew 1 1', ask(play(0, 3.0, NAN, 6.0, 0.5, 1))] + FRAME * 2 + [ask(play(0, 0.0, NAN, 6.0, 0.5, 1))] + FRAME * 2,
+    WATER + ['yanew 1 1', ask(play(0, NAN))] + FRAME * 2,
+    BEE + ['yanew 1 1', ask(play(1))] + FRAME * 3 + [ask(play(1, 2.0))] + FRAME * 2 + [ask(play(1), frames=0, keep=1)] + FRAME * 2,
+    BEE + ['yanew 2 0 1', ask(play(0), play(1))] + FRAME * 3 + [ask(play(0, 1.0), play(1, 2.0))] + FRAME * 2 +
+    [ask(play(0), play(0))] + FRAME * 2 + [ask(play(0))] + FRAME * 2,
+    # a play that found no slot goes by the first one's targets
+    BEE + ['yanew 1 0', ask(play(0)), STEP, 'yap 0 0 24 ff', WRITE] + FRAME,
+    WATER + ['yanew 1 1', ask(play(0)), STEP, 'yap 0 0 24 ff', WRITE] + FRAME,
+    BEE + fade([play(0)], [play(1)], 4, STEP, 'yap 0 0 24 ff', 'yap 1 0 24 ff', WRITE, *FRAME),
+    # nothing asked for, then a clip that is not there (past the table: its first), none, and an empty place
+    BEE + ['yanew 1 0 n', STEP, WRITE, ask(play(5))] + FRAME * 2 + [ask(play(-1))] + FRAME * 2 + [ask(play(0))] + FRAME * 2 +
+    [ask(play(1))] + FRAME * 2 + [ask(count=-1)] + FRAME * 2 + [ask(play(0))] + FRAME,
+    # through the other way in, before a step and in the middle of a fade
+    BEE + ['yanew 1 0 1', ask(play(0), op='yaplay')] + FRAME * 2 + [ask(play(1), op='yaplay')] + FRAME * 2 + [ask(play(1), op='yaplay')] + FRAME,
+    # frames that are no numbers, and one that did not move: written only when asked
+    WATER + ['yanew 1 1', ask(play(0))] + FRAME * 2 + ['yap 0 0 10 0'] + FRAME * 3 + ['yawrite 1', 'yawrite ffffff00'] + FRAME +
+    ['yap 0 0 10 ' + bits(NAN)] + FRAME * 2 + ['yap 0 0 1c 1', 'yap 0 0 8 0'] + FRAME * 2 + ['yap 0 0 14 ' + bits(NAN), 'yap 0 0 8 0',
+                                                                                      'yap 0 0 10 3f800000'] + FRAME * 2,
+    # a fade that is no number, or below nothing
+    BEE + fade([play(0)], [play(1)], 4, STEP, 'yaa 88 ' + bits(NAN), *(FRAME * 2 + ['yaa 88 bf800000'] + FRAME * 2 + ['yaa 88 3f000000', 'yaa 8c bf800000'] + FRAME * 2)),
+)]
+
+MATRICES = ['bpoke 7d6 9', 'bpoke 7de 40', 'bpoke 7df 40', 'yaword 7e4 13f0']   # the first track's, frames 0 to 3
+
+
+def only_first(slot):
+    return [STEP] + ['yatarget %d %d ffff' % (slot, t) for t in range(1, 5)] + [WRITE]
+
+
+MADE_UP = [(o, None) for o in (
+    # whole matrices, alone and in a fade (the place's values read as them)
+    HYRULE + ['yanew 1 0'] + MATRICES + [ask(play(0))] + only_first(0) + FRAME * 6,
+    HYRULE + ['yanew 1 0'] + MATRICES + ['bpoke 7e1 1', ask(play(0))] + only_first(0) + FRAME * 7,
+    HYRULE + ['yanew 1 0 1', 'yai 34 60'] + MATRICES + ['bpoke 1372 9', 'bpoke 137a 40', 'bpoke 137b 40', 'yaword 1380 13f0', ask(play(0))] + only_first(0) + FRAME +
+    [ask(play(1), frames=3)] + only_first(1) + FRAME * 3,
+    HYRULE + ['yanew 1 0'] + MATRICES + ['bpoke 7b4 0', ask(play(0))] + FRAME * 2,
+    # a joint no track moves, in each form
+    BEE + ['yanew 1 0', ask(play(0)), STEP, 'yatarget 0 2 ffff', WRITE],
+    HYRULE + ['yanew 1 0', ask(play(0)), STEP, 'yatarget 0 2 ffff', WRITE] + FRAME,
+)] + [
+    # every color, and the kinds that have none
+    (WATER + ['yanew 1 1', ask(play(0)), 'bpoke bf8 %x' % k] + FRAME * 2, None if k in (*range(1, 12), 12, 14, 16, 18) else 'fault@3fd444') for k in range(0x14)
+] + [
+    # two numbers for each part of a texture's place, and one
+    (WATER + ['yanew 1 2', ask(play(0)), 'bpoke d0c %x' % k] + FRAME * 2, None if k in (0x13, 0x15, 0x16, 0x18, 0x19, 0x1B) else 'fault@68ff78')
+    for k in range(0x12, 0x1D)
+] + [(BALL + ['yanew 1 0', ask(play(0)), 'bpoke 874 %x' % k] + FRAME * 2, None) for k in (0x13, 0x14, 0x17, 0x1A)] + [
+    # a texture shown in each place and in none, one that is not a number, and forms and kinds the game has none of
+    (FLAT + ['yago 0 2', 'yanew 1 1', ask(play(0)), 'bpoke 1f78 %x' % k] + FRAME * 2, None) for k in (0xD, 0xE, 0xF, 0x11)
+] + [
+    (FLAT + ['yago 0 2', 'yanew 1 1', ask(play(0, NAN))] + FRAME * 2, None),
+    (WATER + ['yanew 1 2', ask(play(0)), 'bpoke d0e 1', 'bpoke d22 9'] + FRAME * 2, None),
+    (BEE + ['yago 0 2', 'yanew 1 2', ask(play(0)), 'bpoke 19b1 3'] + FRAME * 2, None),
+    (FRESCO + ['yago 0 5', 'yanew 1 0', ask(play(0)), 'bpoke 648 d'] + FRAME * 2, None),
+    (FRESCO + ['yago 0 5', 'yanew 1 0', ask(play(0)), 'bpoke 648 11'] + FRAME * 2, None),
+    # numbers that stay the same
+    (FRESCO + ['yago 0 5', 'yanew 1 0', ask(play(0)), 'bpoke 64c 1'] + floats(0x650, 3.75) + FRAME, None),
+    (BALL + ['yanew 1 0', ask(play(0)), 'bpoke 878 1'] + floats(0x87C, 1.5) + FRAME, None),
+    (WATER + ['yanew 1 2', ask(play(0)), 'bpoke d10 3'] + floats(0xD14, 1.5, 2.5) + FRAME, None),
+    (WATER + ['yanew 1 1', ask(play(0)), 'bpoke bfd 8'] + FRAME, None),   # its alpha left alone
+    # clips with no tracks
+    (HYRULE + ['yanew 1 0', ask(play(0)), 'bpoke 7b4 0'] + FRAME, None),
+    (WATER + ['yanew 1 1', ask(play(0)), 'bpoke be0 0'] + FRAME, None),
+    (DEMO + ['yanew 1 32', ask(play(0)), 'bpoke 3af38 0'] + FRAME, None),
+    # shown at a clip's last frame, hidden inside it, and shown throughout
+    (DEMO + ['yanew 1 32', 'bpoke 3b09b 7f', 'bpoke 3b080 0', 'bpoke 3b09c 1', ask(play(0))] + FRAME * 3 + [ask(play(0, 221.0))] + FRAME * 3, None),
+    (WATER + ['yanew 1 1', ask(play(0)), 'bpoke bfc f'] + FRAME, None),
+    # the whole model shown or not, by the kind of a visibility track
+    (DEMO + ['yanew 1 32', 'bpoke 3af6c 1', ask(play(0))] + FRAME * 3, None),
+    (DEMO + ['yanew 1 32', 'bpoke 3af6c 1', 'bpoke 3af88 1', ask(play(0))] + FRAME * 3, None),   # the second hides it
+    # the curves' own functions, not answered
+    (boot('ActorCommon', 'World/Actor/Bee.bch', curves=False) + ['yanew 1 0', ask(play(0)), STEP, WRITE], 'notported@67dce0'),
+    (BEE + ['yanew 1 0', 'yaa a4 1', ask(play(0)), STEP], 'notported@10dbb4'),
+    (BEE + ['yanew 1 0', ask(play(0)), STEP, 'yaa a4 1', ask(play(0)), STEP], 'notported@10dbb4'),
+]
+
+FAULTS = [
+    # no slots, no skeleton, no states, no weights
+    (BEE + ['yanew 1 0', ask(play(0)), STEP, 'yaa 94 0', WRITE], 'fault@169220'),
+    (WATER + ['yanew 1 1', ask(play(0)), STEP, 'yaa 94 0', WRITE], 'fault@16925c'),
+    (DEMO + ['yanew 1 32', ask(play(0)), STEP, 'yaa 94 0', WRITE], 'fault@567f60'),
+    (BEE + fade([play(0)], [play(1)], 4, STEP, 'yaa 94 0', WRITE), 'fault@169064'),
+    (BEE + ['yanew 1 0', ask(play(0)), STEP, 'yai 24 0', WRITE], 'fault@6906d4'),
+    (BEE + fade([play(0)], [play(1)], 4, STEP, 'yai 24 0', WRITE), 'fault@690834'),
+    (WATER + ['yanew 1 1', ask(play(0)), STEP, 'yai 20 0', WRITE], 'fault@5675f8'),   # its materials marked first
+    (WATER + ['yanew 1 1', ask(play(0))] + FRAME + ['yai 20 0'] + FRAME, 'fault@68fe4c'),
+    (BEE + fade([play(0)], [play(1)], 4, STEP, 'yai 34 0', WRITE), 'fault@690894'),
+    (HYRULE + ['yanew 1 0 1', ask(play(0))] + FRAME + [ask(play(1)), STEP, 'yai 34 0', WRITE], 'fault@690a18'),
+    # a number left alone where one is needed: the original goes on with a register's old value
+    (BALL + ['yanew 1 0', ask(play(0)), 'bpoke 879 f', STEP, WRITE], 'ours@690090'),
+    (BEE + ['yago 0 2', 'yanew 1 2', ask(play(0)), 'bpoke 19e1 f', STEP, WRITE], 'ours@6900ec'),
+]
+CASES = CLIPS + FADES + RANGES + STEPS + MADE_UP + FAULTS
+CASES = [c for b in START for c in CASES if c[0][:len(b)] == b] + [c for c in CASES if not any(c[0][:len(b)] == b for b in START)]
+FUNCTIONS = [(0x00169A80, 1452), (0x00168E9C, 1116), (0x0069077C, 864), (0x00690F94, 608), (0x00690ADC, 428), (0x006905DC, 416),
+             (0x006784F8, 380), (0x006912A8, 372), (0x00567F30, 312), (0x00566F70, 304), (0x005680A0, 288), (0x0068FC18, 256),
+             (0x0068FD18, 228), (0x00678674, 148), (0x0068FDFC, 1000), (0x003FD364, 824), (0x005670D8, 192), (0x00567588, 52)]
+
+
+def dead(kind, *places):
+    return [(a, kind) for a in places]
+
+
+# Loops over the plays ask again whether the number is within the plays (or the request's), which is what the loop goes by.
+IN_LOOP = (dead('failed', 0x00169AE0, 0x00169AE4, 0x00169AF0, 0x00169AF8, 0x00169B38, 0x00169B3C, 0x00169B4C, 0x00169B50, 0x00169B58,
+                0x00169C98, 0x00169C9C, 0x00169CA0, 0x00169CBC, 0x00169CC4, 0x00169D34, 0x00169D38, 0x00169D3C, 0x00169D58, 0x00169D60,
+                0x00169DB0, 0x00169DB4, 0x00169DBC, 0x00169E80, 0x00169E84, 0x00169F5C, 0x00169F60, 0x00168FD4, 0x00168FD8, 0x00168FE0,
+                0x00168FEC, 0x00168FF0, 0x00168FF4, 0x001690F0, 0x001690F4, 0x001690F8, 0x00169104) +
+           dead('held', 0x00169AE8, 0x00169AFC, 0x00169B5C, 0x00169CA4, 0x00169D40, 0x00169DC0, 0x00168F24, 0x00168F28, 0x00168FE8, 0x00168FF8))
+# The plays are more than 0 here: a number that is not 0 (0x00169AB8), and 0x00169344 only counts up from 0.
+PLAYING = dead('held', 0x00169ACC, 0x00169B24, 0x00169D24) + dead('failed', 0x00169B20)
+# A play's slot is one of the animator's or below 0 (0x00169344), and those below 0 are passed over just before.
+SLOT = dead('failed', 0x00169CD4, 0x00169CD8, 0x00169D70, 0x00169D74)
+# Both arrays have the same room (the constructor, 0x0016A2FC).
+ROOM = dead('failed', 0x00169D10)
+# 0x00169344 makes no play of a place with no animation.
+ANIMATION = dead('held', 0x00169E90, 0x00169F6C)
+# After the call of 0x0010DBB4, which has no port.
+STOPPED = dead('run', 0x00169C54, 0x00169C58, 0x00169C5C)
+# A kind the first jump table has no place for reads through null (0x0068FF78, 0x003FD444) before the second is reached.
+KINDS = dead('failed', 0x0068FFDC, 0x003FD590) + dead('run', 0x0068FFE0, 0x003FD594)
+# The jump tables' own words, data and not code (the others the coverage takes for literals).
+TABLES = dead('run', *range(0x0068FF20, 0x0068FF40, 4), *range(0x0068FFE8, 0x00690008, 4),
+              *(a for a in range(0x003FD37C, 0x003FD3C4, 4) if a not in (0x003FD388, 0x003FD38C, 0x003FD3A4, 0x003FD3A8)),
+              *(a for a in range(0x003FD59C, 0x003FD5E4, 4) if a not in (0x003FD5C0, 0x003FD5C4)))
+DEAD = IN_LOOP + PLAYING + SLOT + ROOM + ANIMATION + STOPPED + KINDS + TABLES
+
+
+@test('startup_model_anim', sources=startup_run.SOURCES + ME)
+def model_anim(c):
+    startup_run.run(c, 'startup_model_anim', [(NORMAL, o, s) for o, s in CASES], functions=FUNCTIONS, dead=DEAD, start=START)

@@ -384,7 +384,7 @@ void LoadingFader::drawCover(const ScreenDraw& arg) {
         renderState.writeCommands();   // 0x0057EAC0
         coverBlack(*arg.viewport, twiceAsFar(m1E4));
     } else if (m1D4 > 0 && pictureReady(capture, 0x003AA368)) {
-        notPorted(arg.screen == 0 ? 0x00169A80 : 0x003BB8EC);   // its picture, on models that move (0x003AA37C to 0x003AA3E0)
+        notPorted(arg.screen == 0 ? 0x003AA37C : 0x003BB8EC);   // its picture, on models that move, up to 0x003AA3E0
     }
     if (state.current == WipeOpen)
         return;

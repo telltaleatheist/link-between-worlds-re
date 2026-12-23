@@ -96,9 +96,10 @@ doubles rounded once, with exact 0 and 1 at the quarter turns. `src/crt/game_sin
 differential test compares all 1,024 words with the game's. A committed hash (SHA-256 of the 4,096 table bytes, tested in `game_sine_hash`) keeps it independent of the host's libm: it printed the same on the Mac (Apple libm), WSL (glibc 2.39) and Windows (MSVC and clang-cl, UCRT). Every target builds with `-ffp-contract=off -fno-fast-math` (CMakeLists.txt). The routine, the table and the quaternion routine are tested bit for bit against the
 original in Unicorn (tests/differential/test_game_sine.py). Angles the reduction loop cannot finish are guarded (docs/fixes.md).
 
-A part the animation leaves absent keeps the bone's bind value, not 0 or 1: 0x00690ADC and 0x005680A0 do not write it, so it stays what the bone
-record held. That the record starts as the bind pose is **not checked** (the player at 0x00168E9C blends layers into it); the dump says it is plausible:
-of 52,660 matched bones with an absent translation group 50,542 have a bind translation that is not zero, and of 4,819 with an absent rotation group 897
+A part the animation leaves absent keeps what the pose held, not 0 or 1: 0x00690ADC and 0x005680A0 do not write it. **The pose does start as the bind
+pose**: when a model's instance is made, 0x00566750 (from 0x002C2D00) fills each joint's pose with its bone's own scale, rotation and translation. After that
+nothing puts it back: a part one animation moved and the next leaves absent stays where the first left it ("How the game plays one", below), which
+the viewer's evaluator, always starting from the bind pose, does not show. The dump fits: of 52,660 matched bones with an absent translation group 50,542 have a bind translation that is not zero, and of 4,819 with an absent rotation group 897
 do not have a bind rotation of zero. A bone no element names keeps its bind transform. The frame is wrapped by the loop flag (modulo the frame count) or
 held at 0 and the frame count.
 
@@ -118,8 +119,48 @@ held at 0 and the frame count.
 - **Way 1**: a view of 20 degrees from 40 away, straight on; nothing else is read. No file of the title's uses it.
 - **Way 2**: a place and three angles, about x, then y, then z. What is looked at is 2 ahead.
 
+## How the game plays one
+
+A model's animator (docs/bch.md, "The animator"; `src/game/graphics/model_animator`) plays up to as many animations at once as it was made for. Each game step it does two
+things: it moves the animations on (0x00169A80), then writes what they say into the model (0x00168E9C, over `src/game/sdk/h3d_play` and `h3d_curve`).
+
+**Asking for one.** A request names up to three animations, each with the frame it starts at, its rate (frames for each step; below 0 it runs backward, and from
+frame 0 then starts at its last), its last frame, its share, and whether it goes round. A last frame below 0 and a loop below 0 mean what the
+animation's own record says. The request also has the frames of a fade, and whether what played before goes on while it fades out.
+
+- The same animations as play already: in a step they start again where they are, with no fade. 0x001696F8, which asks at once, does nothing then.
+- Others: what plays moves to the second array, to fade out, and the new ones start. If half or more of an earlier fade is still to be seen, that one keeps
+  fading, and what had been fading in is dropped at once.
+- With no fade asked for (0 frames or fewer) the fade is over in one step.
+
+**A step.** One just started stays on its first frame. After that the rate is added. Past the last frame, one that goes round has the last frame taken off, once, and its rounds
+counted; another stays on the last frame. Before frame 0 it is the same the other way. Those fading out move only when asked to, and only skeletal ones: no other
+kind fades, what played before simply stops.
+
+**Writing.** Without a fade, each animation that moved is written, and once more after it stops, so its last frame is seen; one standing still is left out. Several at
+once are written one over the other: the last wins. In a fade every joint gets a weighted sum: the old ones by what is left of the fade, the new
+ones by the rest, each times its own share. The part left goes down by the same amount each step, and below 0.01 the fade is over. Sizes, turns and places are summed
+apart, so a part only one animation has counts wholly as that one's, and a part none has stays as it was. Turns are summed as quaternions, turned to the same side first, and made
+a matrix again at the end. A sum of nothing leaves that joint unturned, and the joints after it are not divided by their weights at all: a slip of the
+original's, kept, which needs shares near 0 to show.
+
+**A joint's pose** has flags: 0x2 moved, to be worked out again; 0x2800000 its size is 1; 0xC000000 its turn and place change nothing. An animation that writes the joint clears the second, and the first when it has a size.
+A clip of whole matrices (primitive 9; the game's files have none) writes the model's joint matrix instead, and in a fade is written whole, never summed.
+
+**Curves.** A frame outside a curve's own range is held at the end, wrapped or turned back (0x00566F70). The span of keys read last is kept in a slot, one for each curve, and used
+again while the frame stays in it. When it doesn't, one function moves on from it and another looks from the start (by the way the keys are packed). Neither is ported yet, so a clip
+with curves stops the program there; baked clips and constants play.
+
+**Materials.** A color track writes its parts one by one, 0 to 1 made 0 to 255; a texture's size, turn and place go to its coordinator; a pattern index picks one of the animation's
+textures, and a bit in the state's +0x02 says whether its format is 0xC. **Visibility:** one bit for each frame; target 0x2F is one mesh, any other the whole model.
+
+Tested by `startup_model_anim` (tests/differential/test_model_anim.py) against the original on the game's own models, with the functions that search the keys answered alike on both sides.
+
 ## Not decoded or not checked
 
+- Scale compensation.
+- The functions that find a frame's place among a curve's keys, kind by kind (the tables at 0x00714C10 and 0x00714C34), have no port in the game's code yet.
+- What an action ties to its animation's frames (0x0010DBB4, asked when the animator's +0xA4 is set).
 - The skeletal player's own frame handling (the loop flag is checked for camera animations only), and the blending of layers.
 - Primitive 6 (a texture pattern index) is read as one slot; how the game uses the value is not checked here.
 - Version 6 and 8 files (7): refused, as for models.

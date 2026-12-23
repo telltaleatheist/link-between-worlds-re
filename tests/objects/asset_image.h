@@ -194,11 +194,11 @@ inline void animator(BlockImage& img, const ModelAnimator& a) {
             y.u8(0x26, e.m26);
         }
     }
-    w.u32(0x24, uint32_t(a.m24));
-    w.u32(0x28, uint32_t(a.m28));
+    w.u32(0x24, uint32_t(a.next.count));
+    w.u32(0x28, uint32_t(AnimatorRequest::kRoom));
     w.u32(0x2C, at + 0x30);
-    w.u32(0x78, a.m78);
-    w.u8(0x7C, a.m7C);
+    w.u32(0x78, uint32_t(a.next.frames));
+    w.u8(0x7C, a.next.keep);
     w.u32(0x80, a.m80);
     w.u8(0x84, a.m84);
     w.u8(0x85, a.ready);
@@ -244,10 +244,10 @@ inline void animator(BlockImage& img, const ModelAnimator& a) {
                 W t = img.at(block).sub(in(s.frames.data) - block);
                 for (uint32_t k = 0; k < s.frames.size; ++k) {
                     const H3dFrame& e = s.frames.data[k];
-                    t.u32(32 * k + 0x0, e.m00);
-                    t.u32(32 * k + 0x4, e.m04);
-                    t.f32(32 * k + 0x8, e.m08);
-                    t.f32(32 * k + 0xC, e.m0C);
+                    t.u32(32 * k + 0x0, e.key);
+                    t.u32(32 * k + 0x4, uint32_t(e.rounds));
+                    t.f32(32 * k + 0x8, e.from);
+                    t.f32(32 * k + 0xC, e.until);
                 }
             }
         }

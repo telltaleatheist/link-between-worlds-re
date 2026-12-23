@@ -19,6 +19,7 @@
 #include "game/graphics/holder_50450c.h"
 #include "game/graphics/light_ctrl.h"
 #include "game/graphics/render_singleton.h"
+#include "anim_ops.h"
 #include "area_ops.h"
 #include "cull_ops.h"
 #include "h_ops.h"
@@ -73,10 +74,7 @@ inline void standIn() {
     p.writeEnvironment = [](EnvironmentSource* s, LightBuffers* b, uint32_t number, const float* inverse) {
         log("w" + hx(uint32_t(s - sources())) + "," + hx(b == &lights().buffers) + "," + hx(number) + "," + floats(inverse, 16));
     };
-    p.stepAnimator = [](ModelAnimator* a) { log("a" + hx(a3(a))); };
-    p.applyAnimator = [](ModelAnimator* a, ModelInstance* m, int32_t zero) {
-        log("b" + hx(a3(a)) + "," + hx(at(m)) + "," + hx(uint32_t(zero)));
-    };
+    anim_ops::answerCurves();
 }
 
 // The place 'rcp' names: the object's letter and the 3DS offset.
@@ -179,6 +177,10 @@ inline std::string line() {
     RenderSingleton& s = *RenderSingleton::sInstance;
     std::string out = gLog;
     gLog.clear();
+    const PostEffectHolder* const filters = PostEffectHolder::sInstance;
+    out += anim_ops::takeLog() + "/";
+    if (filters && filters->filter && filters->filter->animator)
+        out += area_ops::animator(*filters->filter->animator);
     out += "/" + bytes({s.m28CC, s.views[1].planeCount, s.m2C18[3], s.culling->m8C}) + "," + floats(s.m29E8, 3) + "," + floats(&s.m29F4, 1);
     // the pools
     const auto slotIndex = [&](const PoolSlot* p) { return p ? uint32_t(p - s.poolA.slots) : 0xFFFFFFFFu; };

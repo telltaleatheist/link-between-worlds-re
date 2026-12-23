@@ -12,6 +12,7 @@
 #include <sstream>
 #include <vector>
 
+#include "anim_ops.h"
 #include "bch_image.h"
 #include "block_image.h"
 #include "cull_ops.h"
@@ -654,7 +655,12 @@ bool resloadOp(const std::string& text, std::string& answer, std::string& blocks
     bool pose = false;
     for (const char* k : kPoseOps)
         pose = pose || op == k;
-    if (!known && !cull && !pose)
+    static const char* const kAnimOps[] = {"yaon", "yago", "yanew", "yaask", "yaplay", "yastep", "yawrite", "yap", "yaa", "yai",   // anim_ops.h
+                                           "yaw", "yapose", "yatarget", "yaword"};
+    bool anim = false;
+    for (const char* k : kAnimOps)
+        anim = anim || op == k;
+    if (!known && !cull && !pose && !anim)
         return false;
     std::vector<std::string> words;
     for (std::string w; in >> w;)
@@ -667,6 +673,8 @@ bool resloadOp(const std::string& text, std::string& answer, std::string& blocks
         return cull_ops::op(op, words, x, gInstance, answer);
     if (pose)
         return pose_ops::op(op, words, x, gInstance, answer);
+    if (anim)
+        return anim_ops::op(op, words, x, gInstance, gLast, answer);
     static std::string texts[3];   // the path, the archive name and a looked-for name
     if (op == "rq") {
         for (size_t j = 1; j < words.size(); ++j)

@@ -6,7 +6,8 @@ answered on both sides; calc_draw_ops.h is our side. Every value is a hexadecima
   'rcall c'          the calc, c its second argument (whether the screen is covered): the calls noted; the singleton's
                      fields and both pools, the free slots' order; the culling singleton;
                      each instance with its slot (cull_ops.h's lines) and where it is placed (pose_ops.h's); the lights' singleton with its
-                     first view, rows and lights; the environments and the camera holder; the filter and its instance
+                     first view, rows and lights; the environments and the camera holder; the filter and its instance;
+                     what was asked of its animation's curves (startup_anim.py) and its animator
   'rcnum'            the number of the color set in use (0x00522E00)
   'rchand'           the culling singleton's volume handed over (0x00233828), answered as 'rcall' is
   'rcp name n v'     n bytes at a field: s the singleton, h the culling singleton, l the lights', f the filter, g its first
@@ -52,7 +53,7 @@ CALC, SET_SHOWN, COLOR_NUMBER, HAND_OVER = 0x001312BC, 0x004CF478, 0x00522E00, 0
 AT = arm_original.HEAP + 0x1F8000
 SOURCES, PARTS, LISTS = AT, AT + 0x400, AT + 0xC00
 ANSWERS = (0x0010B3E4, 0x00109494)     # mov r0, #0 or #1, then bx lr
-STAND_INS = {0x003879FC: 'E', 0x00504804: 'e', 0x00564B90: 'w', 0x00169A80: 'a', 0x00168E9C: 'b'}
+STAND_INS = {0x003879FC: 'E', 0x00504804: 'e', 0x00564B90: 'w'}
 
 
 class DrawOps:
@@ -74,12 +75,8 @@ class DrawOps:
             line = h((r[0] - startup_light_calc.OBJECTS) // 0x200)
         elif k == 'e':
             line = h((r[0] - o.u32(HOLDER) - 0x68) // 0x94, o.u8(r[0] + 0x8A))
-        elif k == 'w':
-            line = h((r[0] - SOURCES) // 0x40, r[1] == light + 0x10, r[2]) + ',' + w(r[3], 16)
-        elif k == 'a':
-            line = h(r[0])
         else:
-            line = h(r[0], r[1], r[2])
+            line = h((r[0] - SOURCES) // 0x40, r[1] == light + 0x10, r[2]) + ',' + w(r[3], 16)
         self.log.append(k + line)
         uc.reg_write(A.UC_ARM_REG_R0, 0)
         uc.reg_write(A.UC_ARM_REG_PC, uc.reg_read(A.UC_ARM_REG_LR))
@@ -117,6 +114,10 @@ class DrawOps:
         s, b, u = o.u32(SINGLETON), o.u8, o.u32
         out = ''.join(';' + e for e in self.log)
         self.log = []
+        anim = o.resload.anim
+        out += anim.take_log()
+        f = u(u(FILTERS) + 0x10) if u(FILTERS) else 0
+        out += '/' + (anim.animator_line(u(f + 0xC)) if f and u(f + 0xC) else '')
         out += '/' + h(u(s + 0x28CC), b(s + 0x29E5), b(s + 0x2C1B), b(u(s + 0x28EC) + 0x8C)) + ',' + w(s + 0x29E8, 3) + ',' + w(s + 0x29F4, 1)
         index = lambda p: (p - s - 0x70) // 8 if p else 0xFFFFFFFF
         out += '/' + h(u(s + 0x5C))
@@ -192,6 +193,7 @@ class DrawOps:
             for a in STAND_INS:
                 o.until.add(a)   # answered below, not a stop
                 o.uc.hook_add(UC_HOOK_CODE, self._stand_in, None, a, a)
+            o.resload.anim.answer_curves()
         elif kind == 'rcall':
             o.call(CALC, [s, x[0]])
             return self._line()

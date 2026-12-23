@@ -3100,7 +3100,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0016898C	980	unmatched		unknown	no evidence						
 00168D60	160	unmatched		unknown	no evidence						
 00168E00	156	honest	src/work8/lead/matched_1020/00168E00_replace_pragma1126.cpp	unknown	no evidence				layout		00168E9C
-00168E9C	1116	unmatched		unknown	no evidence						
+00168E9C	1116	unmatched		unknown	no evidence	src/game/graphics/model_animator.cpp albw::display::ModelAnimator::apply	startup_model_anim				
 001692F8	76	honest	src/work8/lead/matched_1020/001692F8_replace_tools3c_1127.cpp	unknown	no evidence				layout		
 00169344	692	unmatched		unknown	no evidence	src/game/graphics/model_animator.cpp albw::display::ModelAnimator::start	startup_area				
 001695F8	16	honest	src/work7/gpt16/func_001695F8.cpp	unknown	no evidence				layout		00169608
@@ -3111,7 +3111,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001699A0	136	honest	src/work8/lead/matched_1020/001699A0.cpp	enemies	callers: all 2 callers are enemies				layout		
 00169A28	24	honest	src/work8/lead/matched_1020/00169A28_replace_pragma1126.c	unknown	no evidence	src/game/graphics/model_animator.h albw::display::AnimatorSlot::AnimatorSlot	startup_post_filter,startup_asset_singleton,startup_render_setup,startup_root_prepare,startup_main_loop		casts		
 00169A40	64	honest	src/work7/gpt16/func_00169A40.cpp	unknown	no evidence				layout		00169A80
-00169A80	1452	unmatched		unknown	no evidence						
+00169A80	1452	unmatched		unknown	no evidence	src/game/graphics/model_animator.cpp albw::display::ModelAnimator::step	startup_model_anim				
 0016A02C	632	unmatched		unknown	no evidence	src/game/graphics/model_animator.cpp albw::display::ModelAnimator::setUp	startup_post_filter,startup_asset_singleton,startup_render_setup,startup_root_prepare,startup_main_loop				
 0016A2A4	88	honest	src/work8/ghidra_srv/func_0016A2A4.c	unknown	no evidence	src/game/graphics/model_animator.cpp albw::display::ModelAnimator::set	startup_post_filter,startup_asset_singleton,startup_render_setup,startup_root_prepare,startup_main_loop		casts		
 0016A2FC	508	honest	src/work8/lead/matched_1020/0016A2FC_replace_fnx.cpp	unknown	no evidence	src/game/graphics/model_animator.cpp albw::display::ModelAnimator::ModelAnimator	startup_post_filter,startup_asset_singleton,startup_render_setup,startup_root_prepare,startup_main_loop		layout		
@@ -13477,7 +13477,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003FD0C0	8	honest	src/work5/templater/gen/func_003FD0C0.cpp	unknown	no evidence	src/game/graphics/render_mgr.cpp albw::display::BchResource::letGo	world_drop_bch		layout		003FD0C8
 003FD0C8	292	unmatched		unknown	no evidence	src/game/graphics/bch_file.cpp albw::display::releaseBch	startup_bch_release,startup_post_filter				
 003FD1EC	376	unmatched		unknown	no evidence	src/game/graphics/bch_file.cpp albw::display::bindLightLuts	startup_lights,startup_render_setup,startup_root_prepare,startup_main_loop				
-003FD364	824	unmatched		unknown	no evidence						
+003FD364	824	unmatched		unknown	no evidence	src/game/sdk/h3d_play.cpp albw::display::setColor	startup_model_anim				
 003FD69C	60	honest	src/work7/gpt27/func_003FD69C.cpp	unknown	no evidence	src/game/layout/layout.cpp ControlSrc::set	startup_layout_build		layout		
 003FD6D8	28	honest	src/work7/ds5/func_003FD6D8.cpp	unknown	no evidence	src/game/graphics/font_rect_drawer.cpp albw::font::setAllocators	startup_layout		free		
 003FD6F4	68	unmatched		game-ui	callers: all 2 callers are game-ui	src/game/common/layout_holder.cpp nextPane	startup_game_ui_setup				
@@ -20465,18 +20465,18 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00566C34	212	unmatched		unknown	no evidence	src/game/sdk/h3d_model.cpp albw::display::h3dTakeTextures	startup_neighbor_leave				
 00566D08	288	unmatched		unknown	no evidence	src/game/sdk/h3d_model.cpp albw::display::h3dBuildNodeBoxes	startup_model_instance				
 00566E28	328	unmatched		unknown	no evidence	src/game/sdk/h3d_model.cpp albw::display::h3dBuildRuns	startup_model_instance				
-00566F70	304	unmatched		unknown	no evidence	src/game/sdk/h3d_element.cpp albw::display::h3dCurveAt (wrapFrame)	camera_curves,camera_tour				
+00566F70	304	unmatched		unknown	no evidence	src/game/sdk/h3d_curve.cpp albw::display::h3dWrapFrame	startup_model_anim				
 005670A0	56	honest	src/work7/gpt21/func_005670A0.cpp	unknown	no evidence	src/game/sdk/h3d_element.cpp albw::display::h3dCurveAt	camera_curves,camera_tour		layout		
-005670D8	192	unmatched		unknown	no evidence						
+005670D8	192	unmatched		unknown	no evidence	src/game/sdk/h3d_curve.cpp albw::display::h3dReadCurve	startup_model_anim				
 00567198	1008	unmatched		unknown	no evidence	src/game/sdk/h3d_model.cpp albw::display::h3dCullNext	startup_model_instance				
-00567588	52	honest	src/work7/gpt21/func_00567588.cpp	unknown	no evidence				free		
+00567588	52	honest	src/work7/gpt21/func_00567588.cpp	unknown	no evidence	src/game/sdk/h3d_play.cpp albw::display::h3dPlayMaterials	startup_model_anim		free		
 005675BC	376	honest	src/work8/opus5/005675BC.cpp	unknown	no evidence	src/game/sdk/h3d_animation.cpp albw::display::h3dMarkStates	startup_bch_animations,startup_bch_models,startup_bch_objects		layout		
 00567734	464	unmatched		unknown	no evidence	src/game/graphics/light_give.cpp albw::display::LightInstance::writePlaceFor	startup_world_lights				
 00567904	504	unmatched		unknown	no evidence	src/game/graphics/light_give.cpp albw::display::LightInstance::writeState	startup_light_calc,startup_calc_draw				
 00567AFC	1076	unmatched		unknown	no evidence	src/game/graphics/light_give.cpp albw::display::LightInstance::writePlace	startup_light_calc,startup_calc_draw				
-00567F30	312	unmatched		unknown	no evidence						
+00567F30	312	unmatched		unknown	no evidence	src/game/sdk/h3d_play.cpp albw::display::h3dPlayVisibility	startup_model_anim				
 00568068	56	hack	src/work7/gpt21/func_00568068.cpp	unknown	no evidence						005680A0
-005680A0	288	unmatched		unknown	no evidence						
+005680A0	288	unmatched		unknown	no evidence	src/game/sdk/h3d_play.cpp albw::display::playBaked	startup_model_anim				
 005681C0	100	hack	src/work8/sol2/variants/005681C0_0.cpp	unknown	no evidence	src/game/graphics/mesh_draw.cpp drawWhole	startup_mesh_shape				
 00568224	428	unmatched		unknown	no evidence	src/game/graphics/mesh_draw.cpp drawSeenPosed	startup_mesh_shape				
 005683D0	968	unmatched		unknown	no evidence	src/game/graphics/mesh_draw.cpp drawPosed	startup_mesh_shape				
@@ -25383,8 +25383,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 006776F8	1176	unmatched		unknown	no evidence	src/game/sdk/h3d_pose.cpp albw::display::h3dPlaceJoints (kind 1, with a call)	startup_model_pose				
 00677B90	1116	unmatched		unknown	no evidence	src/game/sdk/h3d_pose.cpp albw::display::h3dPlaceJoints (kind 2)	startup_model_pose				
 00677FEC	1292	unmatched		unknown	no evidence	src/game/sdk/h3d_pose.cpp albw::display::h3dPlaceJoints (kind 2, with a call)	startup_model_pose				
-006784F8	380	unmatched		unknown	no evidence						
-00678674	148	unmatched		unknown	no evidence						
+006784F8	380	unmatched		unknown	no evidence	src/game/sdk/h3d_play.cpp albw::display::finishJoint	startup_model_anim				
+00678674	148	unmatched		unknown	no evidence	src/game/sdk/h3d_play.cpp albw::display::h3dFinishJoints	startup_model_anim				
 00678708	16	honest	src/work7/ds7/hid/_bulk_0016a4f8.cpp	unknown	no evidence	src/work7/ds7/hid/_bulk_0016a4f8.cpp (upstream source, built natively)	upstream_unknown_18		free		
 00678718	480	unmatched		unknown	no evidence						
 006788F8	316	unmatched		unknown	no evidence						
@@ -26025,20 +26025,20 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0068F9A8	408	unmatched		unknown	no evidence						
 0068FB40	108	honest	src/work7/gpt30/variants/68FB40/v54.cpp	unknown	no evidence				layout		
 0068FBAC	108	honest	src/work7/gpt30/variants/68FB40/v54.cpp	unknown	no evidence				layout		
-0068FC18	256	unmatched		unknown	no evidence						
-0068FD18	228	honest	src/work8/lead/matched_1020/0068FD18.c	unknown	no evidence				layout		
-0068FDFC	1000	unmatched		unknown	no evidence						
+0068FC18	256	unmatched		unknown	no evidence	src/game/sdk/h3d_curve.cpp albw::display::h3dReadBaked4	startup_model_anim				
+0068FD18	228	honest	src/work8/lead/matched_1020/0068FD18.c	unknown	no evidence	src/game/sdk/h3d_curve.cpp albw::display::h3dReadBaked3	startup_model_anim		layout		
+0068FDFC	1000	unmatched		unknown	no evidence	src/game/sdk/h3d_play.cpp albw::display::h3dPlayMaterials	startup_model_anim				
 006901E4	56	honest	src/work7/gpt22/probe_006901E4_ptrs1.cpp	enemies	callers: all 3 callers are enemies				layout		0069021C
 0069021C	960	unmatched		unknown	no evidence						
-006905DC	416	unmatched		unknown	no evidence						
-0069077C	864	unmatched		unknown	no evidence						
-00690ADC	428	honest	src/work8/lead/matched_1020/00690ADC.c	unknown	no evidence				casts		
+006905DC	416	unmatched		unknown	no evidence	src/game/sdk/h3d_play.cpp albw::display::h3dPlayJoints	startup_model_anim				
+0069077C	864	unmatched		unknown	no evidence	src/game/sdk/h3d_play.cpp albw::display::h3dBlendJoints	startup_model_anim				
+00690ADC	428	honest	src/work8/lead/matched_1020/00690ADC.c	unknown	no evidence	src/game/sdk/h3d_play.cpp albw::display::playCurves	startup_model_anim		casts		
 00690C88	388	honest	src/work8/lead/matched_1020/00690C88_replace_pragma1126.c	unknown	no evidence	src/game/sdk/h3d_element.cpp albw::display::h3dReadNine	camera_curves,camera_tour		casts		
 00690E0C	392	honest	src/work8/lead/matched_1020/00690E0C.c	unknown	no evidence				casts		
-00690F94	608	unmatched		unknown	no evidence						
+00690F94	608	unmatched		unknown	no evidence	src/game/sdk/h3d_play.cpp albw::display::addCurves	startup_model_anim				
 006911F4	64	honest	src/work7/gpt22/probe_006911F4_mask0.cpp	unknown	no evidence	src/game/sdk/h3d_element.cpp albw::display::h3dReadOne	camera_curves,camera_tour		free		
 00691234	116	honest	src/work7/gpt22/probe_00691234_commonfloat0.cpp	unknown	no evidence	src/game/sdk/h3d_element.cpp albw::display::h3dReadThree	camera_curves,camera_tour		layout		
-006912A8	372	unmatched		unknown	no evidence						
+006912A8	372	unmatched		unknown	no evidence	src/game/sdk/h3d_play.cpp albw::display::addBaked	startup_model_anim				
 0069141C	56	honest	src/work7/gpt22/probe_0069141C_null0.cpp	unknown	no evidence	src/game/graphics/text_writer.cpp nw::font::TextWriter::lineHeight	startup_text_box		layout		
 00691454	72	honest	src/work7/gpt22/func_00691454.cpp	unknown	no evidence	src/game/graphics/text_writer.cpp TextWriter::calcStringRect	file_info_parts		free		
 0069149C	196	unmatched		unknown	no evidence	src/game/sead/str_tree_map.h sead::StrTreeMap::find	startup_messages,course_messages,course_read				

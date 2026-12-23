@@ -51,20 +51,20 @@ void h3dInitFrames(H3dFrames& f, H3dFrame* data, uint32_t count) {
     if (count && !data)
         originalFaults(0x003FAFA4, "no room for an animation's frames: written through null");
     for (uint32_t i = 0; i < count; ++i) {
-        data[i].m08 = 0.0f;
-        data[i].m0C = 0.0f;
-        data[i].m00 = 0;
-        data[i].m04 = 0;
+        data[i].from = 0.0f;
+        data[i].until = 0.0f;
+        data[i].key = 0;
+        data[i].rounds = 0;
     }
 }
 
 // 0x003FAEF8
 void h3dClearFrames(const H3dFrames& f) {
     for (uint32_t i = 0; i < f.size; ++i) {
-        f.data[i].m08 = 0.0f;
-        f.data[i].m0C = 0.0f;
-        f.data[i].m00 = 0;
-        f.data[i].m04 = 0;
+        f.data[i].from = 0.0f;
+        f.data[i].until = 0.0f;
+        f.data[i].key = 0;
+        f.data[i].rounds = 0;
     }
 }
 
@@ -144,7 +144,7 @@ uint32_t h3dBindTextures(H3dTextures& t, const H3dResource& h, BchRef animation,
     return missing ? 0x4000 : 0;
 }
 
-void h3dMarkStates(const H3dResource& h, BchRef animation, BchStateSet& states, const H3dTargets& t) {
+void h3dMarkStates(const H3dResource& h, BchRef animation, BchStateSet* states, const H3dTargets& t) {
     const uint32_t count = le32(bchBytes(h, plus(animation, 0x10), 4, 0x005675C4));
     for (uint32_t i = 0; i < count; ++i) {
         // FIX (A): more tracks than targets is read by the original past the targets' array (docs/fixes.md).
@@ -155,13 +155,15 @@ void h3dMarkStates(const H3dResource& h, BchRef animation, BchStateSet& states, 
         if (n == 0xFFFF)
             continue;
         const uint16_t kind = le16(bchBytes(h, entry, 6, 0x005675F4) + 4);
+        if (!states)   // FIX (A): read by the original through null
+            originalFaults(0x005675F8, "a material animation on a model with no states: read through null");
         if (kind >= 0x1C || kind == 0 || kind == 0x0D || kind == 0x0F || kind == 0x11)
             continue;
         // FIX (A): a target past the model's states is written by the original past their block (docs/fixes.md).
-        if (n >= states.count)
+        if (n >= states->count)
             originalFaults(kind <= 6 ? 0x00567690 : kind <= 11 ? 0x00567680 : 0x005676D8,
                            "an animation's material past the model's states");
-        BchMaterialState& st = states.states[n];
+        BchMaterialState& st = states->states[n];
         if (kind <= 11) {
             if (kind >= 7)
                 st.flags |= 0x200;

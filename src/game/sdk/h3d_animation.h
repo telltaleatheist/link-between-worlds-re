@@ -27,23 +27,24 @@ struct H3dTextures {
     uint32_t size = 0;             // +0x04
 };
 
-// A frame of a track (0x20 bytes): two words and two floats, the rest left as the memory had it.
+// What a curve was read from last (0x20 bytes), one for each curve of a playing animation (h3d_curve.h): the span between
+// two of its keys, as a cubic of the frames gone by since the first of them.
 struct H3dFrame {
-    uint32_t m00 = 0;       // +0x00
-    uint32_t m04 = 0;       // +0x04
-    float m08 = 0.0f;       // +0x08
-    float m0C = 0.0f;       // +0x0C
-    uint8_t rest[0x10];     // +0x10 to +0x1F: not written
+    uint32_t key = 0;       // +0x00: the key the span starts at (on the 3DS its address): its number and 1; 0 with none read
+    int32_t rounds = 0;     // +0x04: how many times round the curve the span is
+    float from = 0.0f;      // +0x08: the frame the span starts at
+    float until = 0.0f;     // +0x0C: the frame it ends at
+    float part[4];          // +0x10: the cubic's parts, the constant one first; not written until a span is read
 };
-static_assert(sizeof(H3dFrame) == 0x20, "a frame is 0x20 bytes on the 3DS");
+static_assert(sizeof(H3dFrame) == 0x20, "a curve's span is 0x20 bytes on the 3DS");
 
-// The frames of a track (8 bytes: a pointer and a count).
+// The spans of an animation's curves (8 bytes: a pointer and a count).
 struct H3dFrames {
     H3dFrame* data = nullptr;   // +0x00
     uint32_t size = 0;          // +0x04
 };
 
-// 0x003FAF74: the frames' array over `data` (`count` of them), each 0, 0, 0.0, 0.0. FIX (A): with no array and a
+// 0x003FAF74: the spans' array over `data` (`count` of them), each 0, 0, 0.0, 0.0. FIX (A): with no array and a
 // count, the original writes through null.
 void h3dInitFrames(H3dFrames& f, H3dFrame* data, uint32_t count);
 
@@ -71,7 +72,7 @@ uint32_t h3dBindTextures(H3dTextures& t, const H3dResource& h, BchRef animation,
 // 0x005675BC: for each track matched to a material, its state's flags marked by the track's kind: 0x200 for 7 to 11,
 // with 0x400 for 1 to 11 when one of the six nibbles of its +0x08 is the kind less one; 0x800 for 0x12; 0x8000 for
 // 0x0C, 0x0E and 0x10; 0x1000, 0x2000 and 0x4000 for 0x13 to 0x15, 0x16 to 0x18 and 0x19 to 0x1B.
-void h3dMarkStates(const H3dResource& h, BchRef animation, BchStateSet& states, const H3dTargets& t);
+void h3dMarkStates(const H3dResource& h, BchRef animation, BchStateSet* states, const H3dTargets& t);
 
 }  // namespace display
 }  // namespace albw

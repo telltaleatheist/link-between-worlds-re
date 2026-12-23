@@ -4,7 +4,7 @@
 #include "crt/arm_arith.h"
 #include "crt/arm_float.h"
 #include "game/common/not_ported.h"
-#include "game/crt/runtime_leaves.h"
+#include "game/sdk/h3d_curve.h"
 #include "platform/ctr/le_bytes.h"
 
 namespace albw {
@@ -18,30 +18,6 @@ using albw_ctr::le32;
 BchRef plus(BchRef r, uint32_t off) { return {r.section, r.offset + off}; }
 
 float floatAt(const uint8_t* p) { return albw_f32_from_bits(le32(p)); }
-
-// --- a frame brought into a curve's own ---
-
-float pastEnd(uint8_t how, float first, float last, float held, float frame) {
-    if (how == 0)
-        return held;
-    if (how != 1 && how != 2)
-        return frame;
-    const float length = last - first;
-    const int32_t rounds = albw_f32_to_s32(game_floorf((frame - first) / length));   // 0x00590D4C
-    const float inside = albw_vfp_mls(frame, float(rounds), length);
-    return how == 2 && (rounds & 1) ? (first + last) - inside : inside;
-}
-
-// 0x00566F70: the curve's first and last frame, then what is done before the first and from the last on, a byte each: 0
-// held at that end, 1 round again from the other end, 2 there and back, anything else left as it is.
-float wrapFrame(const uint8_t* range, float frame) {
-    const float first = floatAt(range), last = floatAt(range + 4);
-    if (albw_fcmp_gt(first, frame))
-        return pastEnd(range[8], first, last, first, frame);
-    if (albw_fcmp_hi(last, frame))
-        return frame;
-    return pastEnd(range[9], first, last, last, frame);
-}
 
 // --- the keys ---
 
@@ -186,7 +162,7 @@ uint32_t flagsOf(const H3dResource& h, BchRef element, uint32_t pc) { return le3
 // 0x005670A0
 float h3dCurveAt(const H3dResource& h, BchRef curve, float frame) {
     const uint8_t* const c = bchBytes(h, curve, 0x24, 0x00566F78);
-    const float t = wrapFrame(c, frame) - floatAt(c);
+    const float t = h3dWrapFrame(c, frame) - floatAt(c);
     const uint8_t between = c[0xC], form = c[0xD];
     if (between >= kBetweens || form >= kForms || !kReaders[between][form])   // FIX (A): the original calls what its table has there
         originalFaults(0x005670D0, "a curve of no kind the game has");

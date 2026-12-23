@@ -721,7 +721,8 @@ animations it plays on an instance, made by hundreds of its objects. The start-u
 - **+0x0C and +0x18 two play arrays** (a count 0, room and pointer each): `plays` elements of 0x28 bytes each, from the
   current heap through operator new[] (`0x0010BA78`, `0x00100118`), each -1, 0, 0.0, 0.0, 1.0, 0.0, 0 and bytes 0
   (+0x1C), 0xFF, 0, 1 (+0x24 to +0x26) (`0x00270A2C`); +0x1D to +0x23 and +0x27 are left as they were.
-- **+0x24 a fixed array of three** (count 0, room 3, its own +0x30), then 10 at +0x78 and byte 0 at +0x7C; +0x80 0,
+- **+0x24 what the next step is to start** (docs/animations.md, "How the game plays one"): a fixed array of three (count 0, room 3,
+  its own +0x30), then a fade of 10 frames at +0x78 and byte 0 at +0x7C (what played before stands still); +0x80 0,
   bytes +0x84 and +0x85 0, +0x88 0.0, +0x8C 1.0.
 - **+0x90, +0x94 twice `plays` slots** of 0x14 bytes (`0x00169A28`: four words 0), and +0x98 to +0xA4 0.
 

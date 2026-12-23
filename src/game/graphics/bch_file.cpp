@@ -93,6 +93,23 @@ BchRelocateResult relocateBch(std::vector<BchRelocation>& relocations, std::vect
     return result;
 }
 
+namespace {
+
+uint64_t placeOf(BchRef r) { return uint64_t(r.section) << 32 | r.offset; }
+
+// Ours: the order relocationAt looks words up in (an animation reads hundreds of them each frame).
+void sortRelocations(H3dResource& h) {
+    std::vector<uint32_t>& order = h.relocationsByPlace;
+    order.resize(h.relocations.size());
+    for (uint32_t i = 0; i < order.size(); ++i)
+        order[i] = i;
+    std::stable_sort(order.begin(), order.end(), [&](uint32_t a, uint32_t b) {
+        return placeOf(h.relocations[a].at) < placeOf(h.relocations[b].at);
+    });
+}
+
+}  // namespace
+
 // 0x003FCCF8, up to its call of 0x003FC8DC.
 int32_t prepareBch(H3dResource* h3d, uint8_t* file, uint32_t fileSize, const BchPlace* s, BchCursors& cursors) {
     uint32_t error = 0;
@@ -125,6 +142,7 @@ int32_t prepareBch(H3dResource* h3d, uint8_t* file, uint32_t fileSize, const Bch
     const BchRelocateResult r = relocateBch(relocations, appended, s, file, fileSize, le32(file + 0x34) >> 2, cursors);
     if (h3d) {
         h3d->relocations = std::move(relocations);
+        sortRelocations(*h3d);
         h3d->appended = std::move(appended);
     }
     if (int32_t(r.error) < 0)
@@ -161,6 +179,15 @@ BchTarget placeAt(const H3dResource& h, uint8_t place, BchRef to, uint32_t fault
 
 const BchRelocation* relocationAt(const H3dResource& h, BchRef at) {
     const BchRelocation* found = nullptr;
+    if (h.relocationsByPlace.size() == h.relocations.size()) {
+        const auto after = std::upper_bound(
+            h.relocationsByPlace.begin(), h.relocationsByPlace.end(), placeOf(at),
+            [&](uint64_t place, uint32_t i) { return place < placeOf(h.relocations[i].at); });
+        if (after == h.relocationsByPlace.begin())
+            return nullptr;
+        found = &h.relocations[after[-1]];
+        return placeOf(found->at) == placeOf(at) ? found : nullptr;
+    }
     for (const BchRelocation& r : h.relocations)   // a word the table names twice keeps its last
         if (r.at.section == at.section && r.at.offset == at.offset)
             found = &r;
@@ -870,6 +897,7 @@ uint32_t releaseBch(H3dResource* h3d) {
     h.header[0x40] &= uint8_t(~2u);
     h.header = nullptr;
     h.relocations.clear();
+    h.relocationsByPlace.clear();
     h.textureLists.clear();
     return error;
 }

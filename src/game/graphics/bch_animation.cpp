@@ -63,7 +63,7 @@ void BchAnimation::bind(sead::Heap* heap, BchModel* m, const H3dResource* file, 
         h3dBindTargets(targets, h, record, m->model, H3dTargetKind::kMaterials);   // 0x003FA0B0
         if (hasKind6(h, record, 0x00133734, 0x0013373C, 0x00133740))
             h3dBindTextures(textures, h, record, *m->h3d);   // 0x003FB084
-        h3dMarkStates(h, record, *m->unit, targets);   // 0x005675BC
+        h3dMarkStates(h, record, m->unit, targets);   // 0x005675BC
         break;
     case 2:
         h3dBindTargets(targets, h, record, m->model, H3dTargetKind::kShapes);   // 0x003FA2E0
@@ -94,7 +94,7 @@ uint32_t BchAnimation::rebind(ModelInstance& instance) {
         if (hasKind6(h, record, 0x00133908, 0x00133910, 0x00133914))
             h3dBindTextures(textures, h, record, *m->h3d);   // 0x003FB084, its record's +0x90
         if (states)
-            h3dMarkStates(h, record, *states, targets);   // 0x005675BC
+            h3dMarkStates(h, record, states, targets);   // 0x005675BC
         break;
     case 2:
         answer = h3dBindTargets(targets, h, record, m->model, H3dTargetKind::kShapes);   // 0x003FA2E0

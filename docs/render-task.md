@@ -1086,7 +1086,7 @@ The morning fog's (+0x37) is made larger by the picture's height at that depth: 
 more, never below 1. One
 whose model has "$scroll" (+0x36) moves its two textures: each by its own drift, and against the camera's move at the
 rates at `0x0070BBA0` (its static initializer is `0x005AB0E0`), kept from -5 to 5. A filter with an animation steps it
-(`0x00169A80`, `0x00168E9C`). The holder's fade (`0x00270954`) starts a filter's 30 frames to a clear color.
+(`0x00169A80`, `0x00168E9C`: docs/animations.md, "How the game plays one"). The holder's fade (`0x00270954`) starts a filter's 30 frames to a clear color.
 
 ### After the drawing (`0x004C8F04`, `0x002E3DF4`, `0x001B9410`, `0x002C329C`, `0x004AB57C`)
 

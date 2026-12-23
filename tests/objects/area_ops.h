@@ -78,7 +78,7 @@ inline PostEffectFilter* filter(uint32_t k) {
 }
 
 inline std::string animator(const ModelAnimator& a) {
-    std::string out = hx(uint32_t(a.plays0.num)) + "," + hx(uint32_t(a.plays1.num)) + "," + hx(uint32_t(a.m24)) + "," + words(&a.m88, 1) + "," +
+    std::string out = hx(uint32_t(a.plays0.num)) + "," + hx(uint32_t(a.plays1.num)) + "," + hx(uint32_t(a.next.count)) + "," + words(&a.m88, 1) + "," +
                       words(&a.m8C, 1);
     for (const AnimatorArray<AnimatorPlay>* list : {&a.plays0, &a.plays1})
         for (int32_t i = 0; i < list->num && i < list->max; ++i) {

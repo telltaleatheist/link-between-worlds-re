@@ -114,6 +114,7 @@ import struct
 
 import arm_original
 import block_compare
+import startup_anim
 import startup_cull
 import startup_pose
 import startup_sound
@@ -124,7 +125,7 @@ OPS = ('lres', 'lslot', 'lcnt', 'lmax', 'lsh', 'lcur', 'lch', 'lrec', 'lzdev', '
        'bcreate', 'bsetup', 'bfull', 'bmodels', 'brel', 'cfull', 'bmgr', 'bfall', 'bmap', 'minst', 'mshow', 'mattach',
        'mword',
        'mworld', 'mmode', 'mslot', 'mclaim', 'mfree', 'mflags', 'mattflag', 'mlist', 'mdel', 'mtake', 'mnomesh', 'mcount', 'mtwin', 'mbb18',
-       'mbox', 'mcull', 'mlayer', 'mgive', 'ctex', 'atex') + startup_cull.OPS + startup_pose.OPS
+       'mbox', 'mcull', 'mlayer', 'mgive', 'ctex', 'atex') + startup_cull.OPS + startup_pose.OPS + startup_anim.OPS
 ROOT_PTR = 0x00712538
 LOAD, FIND, FIND_DEVICE = 0x001E1EDC, 0x001E1064, 0x001E2444
 THREAD_MGR = 0x00715430
@@ -186,6 +187,7 @@ class ResLoad:
         self.hooks = []
         self.cull = startup_cull.CullOps(self)
         self.pose = startup_pose.PoseOps(self)
+        self.anim = startup_anim.AnimOps(orig)
         self.reset()
 
     def reset(self):
@@ -279,6 +281,9 @@ class ResLoad:
 
     def _buf(self, p):
         return '0' if not p else ('b' if p == self.buf else '%x' % p)
+
+    def first_heap(self):
+        return self.orig.u32(self._root() + SLOTS)
 
     def _words(self, p):
         """A resource the loader made: its kind, bytes, words and (named ones) name and bytes."""
@@ -377,6 +382,8 @@ class ResLoad:
             return self.cull.op(kind, words), [], False
         if kind in startup_pose.OPS:
             return self.pose.op(kind, words), [], False
+        if kind in startup_anim.OPS:
+            return self.anim.op(kind, words), [], False
         root = self._root()
         if kind == 'lres':
             i, k = int(words[0]), int(words[1])

@@ -5,8 +5,10 @@
 
 #include "crt/arm_arith.h"
 #include "game/common/not_ported.h"
+#include "game/graphics/asset_singleton.h"
 #include "game/graphics/bch_animation.h"
 #include "game/graphics/model_instance.h"
+#include "game/sdk/h3d_play.h"
 #include "game/sead/heap.h"
 #include "platform/ctr/le_bytes.h"
 
@@ -25,6 +27,7 @@ T* at(T* data, int32_t count, uint32_t i) {
 
 // 0x0016A2FC
 ModelAnimator::ModelAnimator(int32_t count, const void*, int32_t plays) {
+    next.frames = 10;
     const uint32_t playBytes = uint32_t(plays) * AnimatorPlay::k3dsSize;
     const std::size_t playHost = plays > 0 ? std::size_t(plays) * sizeof(AnimatorPlay) : 0;
     // The two play arrays: operator new[] from the current heap (0x0010BA78), each made by the array constructor
@@ -173,32 +176,27 @@ void freeSlots(const ModelAnimator& a, const AnimatorArray<AnimatorPlay>& plays,
 
 }  // namespace
 
-// 0x001696F8
-uint32_t ModelAnimator::play(const AnimatorRequest& request) {
-    const int32_t count = request.count;
-    const auto same = [&] {
-        if (plays0.num != count)
+bool ModelAnimator::plays(const AnimatorRequest& request) const {
+    if (plays0.num != request.count)
+        return false;
+    for (int32_t i = 0; i < plays0.num; ++i)
+        if (plays0.ptr[i].m00 != request.plays[i].number)
             return false;
-        for (int32_t i = 0; i < plays0.num; ++i)
-            if (plays0.ptr[i].m00 != request.plays[i].number)
-                return false;
-        return true;
-    };
-    if (count == 0 || (plays0.num != 0 && same())) {
-        m24 = 0;
-        return 0;
-    }
+    return true;
+}
+
+void ModelAnimator::change(const AnimatorRequest& request, const ChangePlaces& pc) {
     if (plays0.num == 0) {
         m8C = 1.0f;
         m88 = 0.0f;
     } else {
         if (albw_fcmp_hi(m88, 0.0f) && albw_f32_bits_s(m88) >= 0x3F000000) {   // 0.5, compared by its bits
-            freeSlots(*this, plays0, 0x001698B4);
+            freeSlots(*this, plays0, pc.freeNew);
         } else {
-            freeSlots(*this, plays1, 0x00169818);
+            freeSlots(*this, plays1, pc.freeOld);
             for (int32_t i = 0; i < plays0.num; ++i) {
                 if (i >= plays1.max)   // FIX (A): the original copies on past the second array's room, or through null
-                    originalFaults(0x00169840, "more animations playing than an animator's second array has room for");
+                    originalFaults(pc.copy, "more animations playing than an animator's second array has room for");
                 plays1.ptr[i] = plays0.ptr[i];
             }
             if (uint32_t(plays1.max) >= uint32_t(plays0.num))
@@ -214,8 +212,83 @@ uint32_t ModelAnimator::play(const AnimatorRequest& request) {
     start(request);
     if (mA4)
         notPorted(0x0010DBB4);
-    m24 = 0;
-    return 1;
+}
+
+// 0x001696F8
+uint32_t ModelAnimator::play(const AnimatorRequest& request) {
+    const bool starts = request.count != 0 && (plays0.num == 0 || !plays(request));
+    if (starts)
+        change(request, {0x001698B4, 0x00169818, 0x00169840});
+    next.count = 0;
+    return starts;
+}
+
+namespace {
+
+// An animation's record. FIX (A): one with no record is read by the original through null.
+const uint8_t* recordOf(const BchAnimation& animation, uint32_t bytes, uint32_t faultAt) {
+    if (!animation.hasRecord)
+        originalFaults(faultAt, "an animation with no record asked to play: read through null");
+    return bchBytes(*animation.h3d, animation.record, bytes, faultAt);
+}
+
+// A play put at the start of what `asked` says; its animation's record gives what it leaves open.
+void begin(AnimatorPlay& p, const AnimatorRequest::Play& asked, uint32_t lastPc, uint32_t loopPc) {
+    p.m14 = albw_fcmp_lo(asked.last, 0.0f) ? albw_f32_from_bits(albw_ctr::le32(recordOf(*p.m04, 0xC, lastPc) + 8))
+                                           : asked.last;
+    p.m1C = asked.loop == 0 ? 0 : asked.loop > 0 ? 1 : recordOf(*p.m04, 0xC, loopPc)[4] & 1;
+    // Backward from frame 0 starts at the last one.
+    const bool fromEnd = !albw_fcmp_ge(asked.rate, 0.0f) && albw_fcmp_eq(asked.from, 0.0f);
+    p.m08 = p.m0C = fromEnd ? p.m14 : asked.from;
+    p.m10 = asked.rate;
+    p.m18 = 0;
+    p.m26 = 1;
+    p.m25 = 1;
+    p.m20 = asked.m10;
+    p.m20Set = true;
+}
+
+// A play moved on by one step. Past its last frame it goes round (by its last frame, once) or stays there; before frame
+// 0 the same.
+void moveOn(AnimatorPlay& p) {
+    if (p.m04 && p.m25 == 0) {
+        const float before = p.m08;
+        const float at = before + p.m10;
+        p.m0C = before;
+        p.m08 = at;
+        if (albw_fcmp_gt(at, p.m14)) {
+            p.m08 = p.m1C ? at - p.m14 : p.m14;
+            p.m18 += p.m1C ? 1 : 0;
+        } else if (!p.m1C) {
+            p.m08 = albw_fcmp_le(at, 0.0f) ? 0.0f : at;   // a NaN too
+        } else if (albw_fcmp_lo(at, 0.0f)) {
+            p.m08 = at + p.m14;
+            ++p.m18;
+        }
+    }
+    p.m25 = 0;
+}
+
+}  // namespace
+
+// 0x00169A80
+void ModelAnimator::step() {
+    if (next.count != 0) {
+        if (plays0.num != 0 && plays(next)) {
+            for (int32_t i = 0; i < next.count; ++i)
+                begin(plays0.ptr[i], next.plays[i], 0x00169B74, 0x00169B94);
+            if (mA4)
+                notPorted(0x0010DBB4);
+        } else {
+            change(next, {0x00169D78, 0x00169CDC, 0x00169D04});
+        }
+        next.count = 0;
+    }
+    if (albw_fcmp_gt(m88, 0.0f) && kind == 0)
+        for (int32_t i = 0; i < plays1.num; ++i)
+            moveOn(plays1.ptr[i]);
+    for (int32_t i = 0; i < plays0.num; ++i)
+        moveOn(plays0.ptr[i]);
 }
 
 // 0x00169344
@@ -231,25 +304,10 @@ void ModelAnimator::start(const AnimatorRequest& request) {
             continue;
         if (plays0.num >= plays0.max)
             originalFaults(0x001693D8, "more animations asked for than an animator has room for: written through null");
-        const auto record = [&](uint32_t pc) {
-            if (!animation->hasRecord)
-                originalFaults(pc, "an animation with no record asked to play: read through null");
-            return bchBytes(*animation->h3d, animation->record, 0xC, pc);
-        };
         AnimatorPlay& p = plays0.ptr[plays0.num++];
         p.m00 = asked.number;
         p.m04 = animation;
-        p.m14 = albw_fcmp_lo(asked.last, 0.0f) ? albw_f32_from_bits(albw_ctr::le32(record(0x001693F0) + 8)) : asked.last;
-        p.m1C = asked.loop == 0 ? 0 : asked.loop > 0 ? 1 : record(0x0016940C)[4] & 1;
-        // Backward from frame 0 starts at the last one.
-        const bool fromEnd = !albw_fcmp_ge(asked.rate, 0.0f) && albw_fcmp_eq(asked.from, 0.0f);
-        p.m08 = p.m0C = fromEnd ? p.m14 : asked.from;
-        p.m10 = asked.rate;
-        p.m18 = 0;
-        p.m26 = 1;
-        p.m25 = 1;
-        p.m20 = asked.m10;
-        p.m20Set = true;
+        begin(p, asked, 0x001693F0, 0x0016940C);
         int32_t k = 0;
         while (k < slotCount && slots[k].m10 != 0)
             ++k;
@@ -258,7 +316,7 @@ void ModelAnimator::start(const AnimatorRequest& request) {
         p.m24 = uint8_t(k);
         AnimatorSlot& slot = slots[k];
         slot.m10 = 1;
-        slot.m11 = record(0x00169518)[5] == 1 ? 1 : 0;
+        slot.m11 = recordOf(*animation, 0xC, 0x00169518)[5] == 1 ? 1 : 0;
         slot.m11Set = true;
         for (uint32_t t = 0; t < animation->targets.size; ++t) {
             uint16_t target = animation->targets.data[t];
@@ -272,6 +330,83 @@ void ModelAnimator::start(const AnimatorRequest& request) {
             slot.targets.data[t] = target;
         }
         h3dClearFrames(slot.frames);
+    }
+}
+
+// 0x00168E9C
+void ModelAnimator::apply(ModelInstance& instance, int32_t always) {
+    if (kind == 0 && albw_fcmp_gt(m88, 0.0f)) {
+        m88 = m88 - m8C;
+        if (albw_f32_bits_s(m88) <= 0x3C23D70A)   // 0.01, compared by its bits
+            m88 = 0.0f;
+    }
+    // A play's slot. FIX (A): with no slots the original reads at a small address.
+    const auto slotOf = [&](const AnimatorPlay& p, uint32_t faultAt) -> AnimatorSlot& {
+        if (!slots)
+            originalFaults(faultAt, "an animator with no slots plays: its targets read through null");
+        return *at(slots, slotCount, uint32_t(int32_t(int8_t(p.m24))));
+    };
+    const auto skeletonOf = [&](uint32_t faultAt) -> BchSkeleton& {
+        if (!instance.skeleton)
+            originalFaults(faultAt, "a skeletal animation on a model with no skeleton: read through null");
+        return *instance.skeleton;
+    };
+    if (kind == 0 && albw_fcmp_gt(m88, 0.0f)) {
+        const H3dJointWeights weights{instance.weights.data, instance.weights.count};
+        const auto add = [&](const AnimatorPlay& p, float share, uint32_t recordPc, uint32_t formPc, uint32_t slotPc) {
+            const BchAnimation& a = *p.m04;
+            const float weight = p.m20 * share;
+            if (recordOf(a, 0x14, recordPc)[5] != 0)
+                return;
+            const AnimatorSlot& s = slotOf(p, slotPc);
+            if (h3dTrackForm(*a.h3d, a.record, formPc, formPc + 4, formPc + 8) == kTrackMatrices)
+                h3dPlayJoints(*a.h3d, a.record, skeletonOf(0x00690644), s.targets, s.frames, p.m08);
+            else
+                h3dBlendJoints(*a.h3d, a.record, skeletonOf(0x00690834), weights, s.targets, s.frames, p.m08, weight);
+        };
+        for (int32_t i = 0; i < plays1.num; ++i)
+            add(plays1.ptr[i], m88, 0x00169038, 0x00169048, 0x00169064);
+        const float rest = 1.0f - m88;
+        for (int32_t i = 0; i < plays0.num; ++i)
+            add(plays0.ptr[i], rest, 0x00169140, 0x00169150, 0x00169168);
+        h3dFinishJoints(weights, skeletonOf(0x0067867C));   // 0x00678674
+        // FIX (A): with no weights the original clears memory from address 0 on without end.
+        if (!weights.count)
+            originalFaults(0x00169208, "a fade on a model with no weights: cleared through null");
+        for (uint32_t i = 0; i < weights.count; ++i)
+            weights.data[i] = 0.0f;
+        return;
+    }
+    for (int32_t i = 0; i < plays0.num; ++i) {
+        AnimatorPlay& p = plays0.ptr[i];
+        const uint8_t moved = !albw_fcmp_eq(p.m0C, p.m08);
+        if (p.m26 == 0)
+            p.m26 = moved;
+        if ((int32_t(int8_t(p.m26)) | always) == 0)
+            continue;
+        const BchAnimation& a = *p.m04;
+        switch (recordOf(a, 0x14, 0x00168F9C)[5]) {
+        case 0: {
+            const AnimatorSlot& s = slotOf(p, 0x00169220);
+            h3dPlayJoints(*a.h3d, a.record, skeletonOf(0x006906D4), s.targets, s.frames, p.m08);
+            break;
+        }
+        case 1: {
+            AnimatorSlot& s = slotOf(p, 0x0016925C);
+            if (s.m11) {
+                markAnimated(p.m04, instance);   // 0x0051E940
+                s.m11 = 0;
+            }
+            h3dPlayMaterials(*a.h3d, a.record, instance.states, s.targets, a.textures, s.frames, p.m08);
+            break;
+        }
+        case 2:
+            h3dPlayVisibility(*a.h3d, a.record, instance.bits, slotOf(p, 0x00567F60).targets, p.m08);
+            break;
+        default:
+            break;
+        }
+        p.m26 = moved;
     }
 }
 

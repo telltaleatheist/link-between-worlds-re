@@ -127,9 +127,9 @@ void PostEffectFilter::calc() {
     }
     if (!animator)
         return;
-    gCalcParts.stepAnimator(animator);   // 0x00169A80
+    animator->step();   // 0x00169A80
     markAnimated(animator->plays0.ptr[0].m04, *instance);
-    gCalcParts.applyAnimator(animator, instance, 0);   // 0x00168E9C
+    animator->apply(*instance, 0);   // 0x00168E9C
 }
 
 // 0x0051E940
@@ -138,7 +138,7 @@ void markAnimated(BchAnimation* animation, ModelInstance& instance) {
         originalFaults(animation ? 0x0051E944 : 0x0051E940, "no animation playing: its record read through null");
     const H3dResource& h = *animation->h3d;
     if (bchBytes(h, animation->record, 0x20, 0x0051E944)[5] == 1)
-        h3dMarkStates(h, animation->record, *instance.states, animation->targets);   // 0x005675BC
+        h3dMarkStates(h, animation->record, instance.states, animation->targets);   // 0x005675BC
 }
 
 // 0x00270954

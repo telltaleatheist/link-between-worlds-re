@@ -130,6 +130,7 @@ struct H3dResource {
     uint8_t* header = nullptr;              // +0x2C: the file
     BchPlace contents;                      // +0x30
     std::vector<BchRelocation> relocations; // the file's words 0x003FCE5C rewrote, in the table's order
+    std::vector<uint32_t> relocationsByPlace;   // ours: their numbers in the order of their words' places
     // The places 0x003FCE5C added to its list in block A (types 5 to 8 and 10 to 13 while the header's bit 2 is
     // clear), one word each from block A's start, in order.
     std::vector<BchRef> appended;

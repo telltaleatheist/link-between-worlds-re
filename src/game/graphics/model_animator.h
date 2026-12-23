@@ -15,23 +15,23 @@ namespace display {
 class BchAnimation;
 class ModelInstance;
 
-// 0x00270A2C (0x28 bytes): -1, 0, 0.0, 0.0, 1.0, 0.0, 0 and bytes 0, 0xFF, 0, 1 at +0x1C and +0x24 to +0x26; +0x1D to
-// +0x23 and +0x27 are left as the heap had them. The play's meanings are 0x00169344's.
+// An animation playing (0x28 bytes; 0x00270A2C): -1, 0, 0.0, 0.0, 1.0, 0.0, 0 and bytes 0, 0xFF, 0, 1 at +0x1C and +0x24
+// to +0x26; +0x1D to +0x23 and +0x27 are left as the heap had them.
 struct AnimatorPlay {
     static constexpr uint32_t k3dsSize = 0x28;
     int32_t m00 = -1;      // +0x00: the animation's place in the table
     BchAnimation* m04 = nullptr;   // +0x04: the animation playing
-    float m08 = 0.0f;      // +0x08
-    float m0C = 0.0f;      // +0x0C
-    float m10 = 1.0f;      // +0x10
+    float m08 = 0.0f;      // +0x08: the frame it is at
+    float m0C = 0.0f;      // +0x0C: the frame it was at before its last step
+    float m10 = 1.0f;      // +0x10: the frames it moves on by each step (below 0, backward)
     float m14 = 0.0f;      // +0x14: its last frame
-    uint32_t m18 = 0;      // +0x18
+    uint32_t m18 = 0;      // +0x18: how many times it went round
     uint8_t m1C = 0;       // +0x1C: it goes round
-    float m20 = 0.0f;      // +0x20: 1.0 for the post effects' (what reads it is not traced)
+    float m20 = 0.0f;      // +0x20: its share while another fades into it or out of it
     bool m20Set = false;   // ours: whether +0x20 was written
     uint8_t m24 = 0xFF;    // +0x24: its slot
-    uint8_t m25 = 0;       // +0x25
-    uint8_t m26 = 1;       // +0x26
+    uint8_t m25 = 0;       // +0x25: just started, so the next step leaves it where it is
+    uint8_t m26 = 1;       // +0x26: it is still to be written into the model, though it may stand still by now
 };
 
 // A slot (0x14 bytes, 0x00169A28 clears its first four words): a track's targets and its frames; +0x10 is cleared
@@ -48,6 +48,7 @@ struct AnimatorSlot {
 
 // What an animator is asked to play (0x5C bytes on the 3DS): up to three animations together, faded in from what plays now.
 struct AnimatorRequest {
+    static constexpr int32_t kRoom = 3;   // +0x04
     struct Play {              // 0x18 bytes
         int32_t number = -1;   // +0x00: the animation's place in the table; below 0, none
         float from = 0.0f;     // +0x04: the frame it starts at; 0 with a rate below 0, its last
@@ -57,7 +58,7 @@ struct AnimatorRequest {
         int8_t loop = -1;      // +0x14: whether it goes round; below 0, as the animation says
     };
     int32_t count = 0;         // +0x00
-    Play plays[3];             // +0x0C (+0x04 is their room, 3, and +0x08 points to them)
+    Play plays[kRoom];         // +0x0C (+0x08 points to them)
     int32_t frames = 0;        // +0x54: the fade's
     uint8_t keep = 0;          // +0x58: what played before goes on while it fades out; 0, it stands still
 };
@@ -94,19 +95,25 @@ public:
     // 0x00169344: each animation of the request given a play and a free slot, its tracks' targets and frames cleared.
     void start(const AnimatorRequest& request);
 
+    // 0x00169A80: a step of 1/60 s. First what `next` asks for is started, as play does it, but the same animations as
+    // play already start again where they are, with no fade. Then each animation moves on by its rate, round again or held
+    // at its end; one just started stays where it is, and those fading out move only while they are still to be seen.
+    void step();
+
+    // 0x00168E9C: the animations' values at the frames they are at written into `instance`: an animation that has not moved
+    // is left out unless `always` is not 0. While another fades out (skeletal animations only) a step of the fade is
+    // taken, both are added up by their shares and every joint is written.
+    void apply(ModelInstance& instance, int32_t always);
+
     uint32_t address3ds = 0;              // ours: where the 3DS has it
     int32_t kind = -1;                    // +0x00: the first animation's kind (its record's +0x05)
     int32_t tableSize = 0;                // +0x04
     BchAnimation** table = nullptr;       // +0x08: `tableSize` of them
     AnimatorArray<AnimatorPlay> plays0;   // +0x0C
     AnimatorArray<AnimatorPlay> plays1;   // +0x18
-    // +0x24: sead's FixedPtrArray of 3: its count, room and pointer to its own +0x30 (0x48 bytes the constructor
-    // leaves as they were), then 10 and 0
-    int32_t m24 = 0;                      // +0x24
-    int32_t m28 = 3;                      // +0x28
-                                          // +0x2C: the animator's +0x30 (the test's image writes it)
-    uint32_t m78 = 10;                    // +0x78
-    uint8_t m7C = 0;                      // +0x7C
+    // +0x24 (0x5C bytes): what the next step is to start; nothing with a count of 0. The constructor writes its count, room
+    // and pointer, a fade of 10 frames and no keep, and leaves its plays as they were (ours have their defaults).
+    AnimatorRequest next;
     uint32_t m80 = 0;                     // +0x80
     uint8_t m84 = 0;                      // +0x84
     uint8_t ready = 0;                    // +0x85: 1 once set up
@@ -120,6 +127,17 @@ public:
     uint32_t mA4 = 0;                     // +0xA4
     void* slotBlock = nullptr;            // ours: setUp's block of targets and frames
     uint32_t slotBlockSize = 0;           // ours: its bytes
+
+private:
+    // Where the original faults in the two copies of the code that makes room for a new start.
+    struct ChangePlaces {
+        uint32_t freeNew, freeOld, copy;
+    };
+    // Whether what plays now is what `request` asks for.
+    bool plays(const AnimatorRequest& request) const;
+    // What plays now left to fade out (or dropped, while half or more of what fades out already is still to be seen), and
+    // what `request` asks for started.
+    void change(const AnimatorRequest& request, const ChangePlaces& at);
 };
 
 }  // namespace display

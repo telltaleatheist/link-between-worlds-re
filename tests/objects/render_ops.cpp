@@ -1064,6 +1064,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
             if (same(m.at, from))
                 rel.push_back({to, m.to, m.type});
         h.relocations = rel;
+        h.relocationsByPlace.clear();
         std::vector<BchBinding> bind;
         for (const BchBinding& b : h.bindings)
             if (!same(b.at, to))

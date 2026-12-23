@@ -154,7 +154,7 @@ COVER_FUNCTIONS = [
     (0x0048AC50, 12)]
 _through = lambda first, last: [(a, 'run') for a in range(first, last + 4, 4)]
 COVER_WAIVE = [
-    *_through(0x003AA384, 0x003AA3D0), *_through(0x003AA3E0, 0x003AA3E8),   # after the stops at 0x00169A80 and 0x003BB8EC
+    *_through(0x003AA37C, 0x003AA3D0), *_through(0x003AA3E0, 0x003AA3E8),   # from the stops at 0x003AA37C and 0x003BB8EC on
     # each state's step stops but the last's, for which the cover has left at 0x003AA43C
     *_through(0x003AA4F4, 0x003AA520),
     # the states' steps are plain functions: the table at 0x006A4AF4 the constructor 0x003AA5D0 copies has no virtual one
@@ -217,7 +217,7 @@ def fader_covers(c):
         cases.append((NORMAL, bare + ['fdfade 4 214 %x' % state, 'rcov 4 %x 2' % bits(0.5), 'fdopen %x 1' % (state % 3)], 'notported@' + at))
     ready = lambda i: ['fdfade %x 1d4 1' % i, 'fdfade %x 50 2' % i, 'rcov %x %x 1' % (i, bits(0.5))]
     cases += [(NORMAL, bare + ready(i) + ['fdopen %x 1' % n], 'notported@' + at) for i, n, at in (
-        (4, 0, '169a80'), (4, 1, '3bb8ec'), (0xB, 0, '3bb8ec'), (0xB, 1, '3bb8ec'))]
+        (4, 0, '3aa37c'), (4, 1, '3bb8ec'), (0xB, 0, '3bb8ec'), (0xB, 1, '3bb8ec'))]
     # the nodes brought in and sent out
     nodes = [ranim('ui'), ranim('theirs')]   # after the interface's three: the steps' icon, the circle, the plain icon
     for i, n in ((2, 4), (3, 5)):
