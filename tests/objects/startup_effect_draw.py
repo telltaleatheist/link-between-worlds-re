@@ -11,7 +11,8 @@ test_effect_full.py), so both sides answer for them and note each call.
                        no neighbors, and no emitter in any place
   'fxlink g i...'      group g's list made of these sets
   'fxemit i k e h gen rate kind child'   place k of set i is emitter e (ff: none): its handler (0 none, 1 to 3), its +0x20, its rate's
-                       +0x0C, its data's kind and +0x548; no particles
+                       +0x0C, its data's kind and +0x548; no particles. What is left of its slot, but for its record, is
+                       filled with 0xA5 on both sides: the set-up leaves it as the heap's memory was
   'fxcount h a b c'    a handler's +0x08, +0x10 and +0x14
   'fxends e...'        the emitters whose step ends them (their handler cleared)
   'fxspent e i'        the step of emitter e leaves set i with none alive
@@ -22,7 +23,7 @@ test_effect_full.py), so both sides answer for them and note each call.
   'fxcall h slot held' a handler's own slot, not answered: 8 the step, c the kind, 10 the draw, 14 the child draw; of emitter 0
   'fxkill e i'         emitter e, on its own in group 0's list, of the system's set i, faded out: its own step ends it
   'fxpool p used words at i d ...'   pool p: the sets in it with their depths, and its commands at word `at` of the first frame block
-                       (or '-': none)
+                       (or '-': none); an entry counted but not given is no set, at depth 0
   'fxfill seed'        every camera the drawing reads filled with words drawn from the seed
   'fxeye k d v...'     the camera and projection drawn with: 0 the first stereo set's left eye by the frustum (its six numbers), 1
                        its look-at camera and perspective, 2 its direct ones (the 16 numbers given); d: bit 0 the base to be made,
@@ -156,11 +157,14 @@ class EffectDrawOps:
             put(s, 0 if e == 0xFF else self._emitter(e))
             if e != 0xFF:
                 at = self._emitter(e)
+                write(at, b'\xA5' * 0x23C)   # all but its record at +0x23C, which the set-up writes
+                write(at + 0x29C, b'\xA5' * 0x14)
                 put(at + 0xD4, self._handler(x[3]) if x[3] else 0)
                 put(at + 0x20, x[4])
                 put(at + 0x1C, self._rate(e))
                 put(at + 0xD8, self._data(e))
-                write(at + 0xDC, bytes(8))
+                write(at + 0xC, bytes(8))   # as 0x001130F4 makes one: no particles, and lists with neither end
+                write(at + 0xDC, bytes(16))
                 write(self._rate(e), struct.pack('<4I', 0, 0, 0, x[5]))
                 write(self._data(e), bytes(0x600))
                 put(self._data(e), x[6])
@@ -219,6 +223,8 @@ class EffectDrawOps:
             put(p + 0x10, x[2])
             for i in range((len(x) - 4) // 2):
                 write(u(p + 8) + 8 * i, struct.pack('<2I', self._set(x[4 + 2 * i]), x[5 + 2 * i]))
+            for i in range((len(x) - 4) // 2, x[1] if x[1] < 0x20 else 0):
+                write(u(p + 8) + 8 * i, bytes(8))
         elif kind == 'fxfill':
             first = u(u(RENDER) + 0x28D0)
             for i, (at, n) in enumerate(((first + 0x120, 12), (first + 0x6D0 + 4, 12), (first + 0x14, 12), (first + 0x194, 12), (u(UI) + 0x143C, 24),

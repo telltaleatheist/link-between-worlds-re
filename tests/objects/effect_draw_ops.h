@@ -86,6 +86,15 @@ inline Noted gNoted[3];
 inline EmitterHandler* handler(uint32_t h) { return !h ? nullptr : gStandIns ? &gNoted[h - 1] : system().callbacks[h - 1]; }
 inline std::string name(const Slot288* s) { return s ? hx(uint32_t(s - system().slots288)) : "-"; }
 
+// The set-up leaves an emitter's slot as the heap's memory was, but for its handler and its record: 0xA5 in all the rest, so what
+// is read before it is set reads the same wrong value every time.
+inline void fillUnset(EmitterSlot& e) {
+    uint8_t* const begin = reinterpret_cast<uint8_t*>(&e);
+    uint8_t* const record = reinterpret_cast<uint8_t*>(&e.record);
+    std::memset(begin, 0xA5, size_t(record - begin));
+    std::memset(record + sizeof e.record, 0xA5, sizeof e - size_t(record - begin) - sizeof e.record);
+}
+
 inline std::string state() {
     const EffectSystem& s = system();
     std::string out = gLog;
@@ -226,6 +235,7 @@ bool op(const std::string& op, const std::vector<std::string>& words, X x, std::
         s.slots288[x(0)].emitters[x(1)] = e == 0xFF ? nullptr : &s.emitters[e];
         if (e != 0xFF) {
             EmitterSlot& to = s.emitters[e];
+            fillUnset(to);
             gRates[e] = {0.0f, 0.0f, 0.0f, x(5)};
             gData[e] = EmitterData();
             gData[e].kind = int32_t(x(6));
@@ -234,7 +244,8 @@ bool op(const std::string& op, const std::vector<std::string>& words, X x, std::
             to.m20 = int32_t(x(4));
             to.rate = &gRates[e];
             to.data = &gData[e];
-            to.headA = to.headB = nullptr;
+            to.countA = to.countB = 0;   // as 0x001130F4 makes one: no particles, and lists with neither end
+            to.headA = to.headB = to.tailA = to.tailB = nullptr;
         }
     } else if (op == "fxcount") {
         EmitterHandler& to = *handler(x(0));
@@ -307,6 +318,8 @@ bool op(const std::string& op, const std::vector<std::string>& words, X x, std::
             e.set = &s.slots288[x(i)];
             std::memcpy(&e.depth, &depth, 4);
         }
+        for (int32_t i = int32_t(words.size() - 4) / 2; p.used < 0x20 && i < p.used; ++i)
+            p.entries[i] = {};
     } else if (op == "fxfill") {
         albw::display::StereoCameraSet& first = *RenderSingleton::sInstance->stereoSets[0];
         albw::Object70B800& ui = *albw::Object70B800::sInstance;

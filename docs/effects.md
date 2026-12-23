@@ -294,6 +294,11 @@ end when the data's flag 0x400 puts new particles there, so always from the newe
 particles has tests of its own, so here each handler is answered on both sides. What each was called with is compared in the order of the calls: the slot, whose handler, the
 emitter, whether held, and where its commands go; then every command, record, counter, list end and link, the pools' order and the flags.
 
+A slot of the test's is made as the game makes one. `0x001130F4` sets an emitter's two particle counts (+0x0C, +0x10) and its lists' ends to 0 before the
+emitter gets its handler, and the second handler's draw of child particles goes by the count alone (`0x003F576C`), not by the list. The set-up leaves the
+slot's memory as the heap had it, so the test fills the rest of each slot with 0xA5 on both sides: a member read before it is set gives the same wrong
+answer in every run.
+
 ### What every kind of particle shares
 
 `src/game/effect/effect_particles.h` (the draw) and `effect_motion.h` (the motion). A handler's draw is: begin (`0x003F0080`), then for each

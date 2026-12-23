@@ -15,7 +15,7 @@ F = lambda v: '%x' % struct.unpack('<I', struct.pack('<f', v))[0]
 FS = lambda *v: ' '.join(F(x) for x in v)
 FUNCTIONS = [(0x002E39E8, 0x3CC), (0x003F8250, 544), (0x003F8470, 144), (0x00689C8C, 364), (0x003EF0F8, 0x140), (0x003CBA0C, 0x30), (0x0012E7EC, 0x68),
              (0x0051E92C, 20), (0x002E361C, 708)]
-START = WHOLE_START + ['fdblock 0', 'fdfresh']
+START = WHOLE_START + ['fdblock 0', 'fdfresh', 'fxstate 0']   # three of the counters are left as the heap's memory was
 A, B, C = 1, 2, 3
 
 
