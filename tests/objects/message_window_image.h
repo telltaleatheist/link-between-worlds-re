@@ -57,9 +57,10 @@ inline void messageText(BlockImage& img, const albw::MessageText& t) {
     w.u16(6, t.m06);
     w.ptr(8, t.text);
     w.ptr(0xC, t.buffer);
-    for (uint32_t i = 0; i < 3; ++i)
-        w.u32(0x10 + 4 * i, t.m10[i]);
-    w.u32(0x1C, uint32_t(t.m1C));
+    w.ptr(0x10, t.found.text);
+    w.ptr(0x14, t.found.file);
+    w.u32(0x18, uint32_t(t.found.length));
+    w.u32(0x1C, uint32_t(t.found.index));
     w.u16(0x20, t.m20);
     w.u16(0x22, t.place);
     w.u16(0x24, t.m24);

@@ -7,6 +7,7 @@
 #include "file_button_image.h"
 #include "game/app/save_data.h"
 #include "game/common/file_select.h"
+#include "game/common/file_select_info.h"
 #include "game/common/file_select_list.h"
 #include "layout_anim_ops.h"
 
@@ -21,7 +22,6 @@ void log(uint32_t at, std::initializer_list<uint32_t> args);
 uint32_t crc(const void* p, size_t n);
 
 inline FileButton& fileButton(uint32_t i) { return *FileSelectScreens::sInstance->files->files[i]; }
-inline bool gLifts = false;   // the finger is off the button once its file is shown ('flift')
 inline albw::FileButtonParts gStops = albw::gFileButtonParts;   // as they are with nothing answered
 
 inline uint32_t place(const albw::FileStateNode* n) {
@@ -32,12 +32,6 @@ inline uint32_t place(const albw::FileStateNode* n) {
 }
 
 inline void answerButtons() {
-    albw::gFileButtonParts.showFile = [](FileSelectScreens* s, uint8_t file) {
-        log(0x0045E4AC, {s == FileSelectScreens::sInstance, file});
-        if (gLifts)
-            fileButton(file).input->flags &= uint16_t(~8u);
-    };
-    albw::gFileButtonParts.fileGone = [](FileSelectScreens* s) { log(0x0045E5C4, {s == FileSelectScreens::sInstance}); };
     albw::gFileButtonParts.readFile = [](albw::FileStateNode* n, uint8_t file) { log(0x0047F9CC, {place(n), file}); };
 }
 
@@ -65,6 +59,8 @@ inline std::string buttonText(const FileButton& b) {
     std::string out = ";b";
     words(out, {b.fileState.count, uint8_t(b.fileState.current), uint8_t(b.fileState.previous), uint8_t(b.state), uint8_t(b.next), b.m18,
                 b.copied, b.contents->hardModeShown, b.contents->m18});
+    if (const albw::FileSelectInfo* const top = FileSelectScreens::sInstance->file)   // what the top screen was told
+        words(out, {top->file, uint8_t(top->inOutState.current), uint8_t(top->fileState.current)});
     out += playText(b.anim) + playText(b.contents->hardMode) + playText(b.contents->inOut);
     std::string anims;
     animText(anims, *b.m1C);
@@ -127,9 +123,7 @@ bool buttonOp(const std::string& verb, const std::vector<std::string>& w, X x, s
     FileSelectScreens* const screens = FileSelectScreens::sInstance;
     const uint32_t i = x(0);
     if (verb == "unanswer") {
-        if (i == 0) albw::gFileButtonParts.showFile = gStops.showFile;
-        if (i == 1) albw::gFileButtonParts.fileGone = gStops.fileGone;
-        if (i == 2) albw::gFileButtonParts.readFile = gStops.readFile;
+        albw::gFileButtonParts = gStops;
     } else if (verb == "fto") {
         fileButton(i).fileState.changeState(int8_t(x(1)));
         out += buttonText(fileButton(i));
@@ -170,8 +164,6 @@ bool buttonOp(const std::string& verb, const std::vector<std::string>& w, X x, s
         b.fileState.current = int8_t(x(2));
         (b.*b.fileState.execute[x(1)])();
         out += buttonText(b) + crcText(layoutsText(b));
-    } else if (verb == "flift") {
-        gLifts = i != 0;
     } else if (verb == "fquiet") {
         fileButton(i).fileState.timeline = &quiet;
     } else if (verb == "fhard") {   // the hard mode's mark in file i's save

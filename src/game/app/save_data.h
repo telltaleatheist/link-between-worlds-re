@@ -38,6 +38,17 @@ struct SaveSlot {
     // 0x00320B74: a place that is not in the game's list of maps (or of the kind 6) made Link's house, with its name.
     void checkPlace();
     uint8_t* bytes() { return reinterpret_cast<uint8_t*>(this); }
+    const uint8_t* bytes() const { return reinterpret_cast<const uint8_t*>(this); }
+
+    // What the file select's top screen shows of it (0x0045DCB0; docs/file-select.md). A level of 2 or more has a picture.
+    int32_t placeKind() const;                                       // +0x00
+    const char* placeName() const { return reinterpret_cast<const char*>(bytes() + 0xC); }   // "<message file>/<label>"
+    uint8_t sword() const { return bytes()[0xC8]; }
+    uint8_t shield() const { return bytes()[0xC9]; }
+    uint8_t clothes() const { return bytes()[0xE7]; }
+    uint16_t rupees() const;                                         // +0x18E
+    bool hasName() const { return bytes()[0xD60] || bytes()[0xD61]; }   // the player's, 16-bit characters
+    bool hardMode() const { return bytes()[0xD76] != 0; }
 
     // +0x00: left as the heap had them. The place it was saved in: its kind, +0x04 its number, +0x08, and +0x0C the
     // label of its name
@@ -60,6 +71,7 @@ struct SaveFiles {
     void makeNew();
     // 0x0029383C: each slot's byte at +0x1600 set.
     void markSlots();
+    bool hardModeOpen() const { return common[8] != 0; }   // a new file asks for normal or hard mode (0x0045DAFC)
 
     SaveSlot slots[3];       // +0x0000
     uint8_t common[0x200];   // +0x420C: left as the heap had it

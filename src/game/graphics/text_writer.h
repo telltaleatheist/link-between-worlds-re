@@ -173,6 +173,8 @@ public:
     float adjustCursor(float* x, float* y, const uint16_t* text, int32_t length);
     // 0x0067FFC8: the rectangle `text` takes, line by line.
     void calcStringRectImpl(Rect* rect, const uint16_t* text, int32_t length);
+    // 0x00691454: the same, this writer left as it is.
+    void calcStringRect(Rect* rect, const uint16_t* text, int32_t length) const;
     // 0x0067FB14: the width of the first line of `text`.
     float calcLineWidth(const uint16_t* text, int32_t length) const;
     // 0x0067FB90: the rectangle of the line from `*text` (at most `length` characters), `*text` moved past it; 1 when

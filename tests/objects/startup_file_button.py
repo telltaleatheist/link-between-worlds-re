@@ -1,15 +1,14 @@
 """The file select's three file buttons and the frame around what is chosen (docs/file-select.md, "The file buttons and the
-frame"), as verbs of 'rtitle' (startup_title.py); file_button_ops.h is our side. The functions they call that have no port
-(0x0045E4AC, 0x0045E5C4 and 0x0047F9CC) are answered with a note. i is a file's button, 0 to 2.
+frame"), as verbs of 'rtitle' (startup_title.py); file_button_ops.h is our side. The function they call that has no port
+(0x0047F9CC) is answered with a note. i is a file's button, 0 to 2.
 
-  unanswer v         the v'th of those three is a stop again
+  unanswer           it is a stop again
   fto i s            button i's machine to state s (0x0066E58C)
   fchange i a b how  the same from state a to b on a machine made up: with an n, b has no enter handler; with an x, a has an
                      exit handler, noted with its argument; with an l, a logger is set
   fin i f n          its input's flags f and frames touched n; f ffffffff: it has none
   fcall i s          its slot at vtable offset s
   fexec i s c        its state s's frame handler, with its machine in state c
-  flift v            from now on the answer of 0x0045E4AC takes the finger off the button (v 1), or doesn't
   fquiet i           its machine given a logger with nothing to tell
   fhard i v          the hard mode's mark (+0xD76) in file i's save
   fsteps i n         in place, n frames of it: its own, its animations' and its file's
@@ -24,7 +23,7 @@ import struct
 import zlib
 
 CHANGE, ADD_OTHER, MOVE = 0x0066E58C, 0x0014CFF0, 0x00450178
-SHOW_FILE, FILE_GONE, READ_FILE = PARTS = (0x0045E4AC, 0x0045E5C4, 0x0047F9CC)
+PARTS = (0x0047F9CC,)
 FRAME, BUTTON = 0x0045020C, 0x00474FCC
 BUTTON_NODE = 0x006F327C   # its vtable
 FRAME_NAMES = 0x005ED528   # the static initializer that makes the frame's names (0x00713FC8 and 0x00713FD0)
@@ -35,7 +34,7 @@ FIND_PANE, STATES, SHOWN = 0x005229AC, 17, 3
 
 class FileButtonOps:
     def __init__(self, title):
-        self.t, self.o, self.lifts = title, title.o, False
+        self.t, self.o = title, title.o
 
     def screens(self):
         return self.o.u32(0x007142B0)
@@ -44,16 +43,7 @@ class FileButtonOps:
         return self.o.u32(self.o.u32(self.screens() + 0x24) + 0x1E4 + 4 * i)
 
     def answer(self, pc, r):
-        t, o = self.t, self.o
-        if pc == SHOW_FILE:
-            t.note(pc, r[0] == self.screens(), r[1] & 0xFF)
-            if self.lifts:
-                n = o.u32(self.button(r[1] & 0xFF) + 0x14)
-                o.o.write(n + 0x16, struct.pack('<H', o.u32(n + 0x14) >> 16 & ~8))
-        elif pc == FILE_GONE:
-            t.note(pc, r[0] == self.screens())
-        else:
-            t.note(pc, next((i for i in range(3) if o.u32(self.button(i) + 0xFC) == r[0]), 9), r[1] & 0xFF)
+        self.t.note(pc, next((i for i in range(3) if self.o.u32(self.button(i) + 0xFC) == r[0]), 9), r[1] & 0xFF)
 
     # --- where things stand ---
     def _anims(self, h):
@@ -70,6 +60,9 @@ class FileButtonOps:
         u, c = o.u32, o.u32(b + 0xFC)
         out = ';b' + ''.join(',%x' % v for v in (u(b + 0xC8), t.b(b + 0xCC), t.b(b + 0xCD), t.b(b + 0xD), t.b(b + 0xE), u(b + 0x18),
                                                  t.b(b + 0x100), t.b(c + 0x158), u(c + 0x18)))
+        top = u(self.screens() + 0x1C)
+        if top:   # what the top screen was told
+            out += ''.join(',%x' % t.b(top + a) for a in (0x168, 0x9C, 0x78))
         out += t._play(b + 0xEC) + t._play(c + 0x20) + t._play(c + 0x5C)
         anims = self._anims(u(b + 0x1C)) + self._anims(u(c + 0x1C))
         return out + ',%x' % zlib.crc32(anims.encode())
@@ -147,7 +140,7 @@ class FileButtonOps:
         x = lambda i: int(w[i], 16) if i < len(w) else 0
         i = x(0)
         if verb == 'unanswer':
-            o.until.discard(PARTS[i])
+            o.until.discard(PARTS[0])
         elif verb == 'fto':
             t._run(lambda: self.call(CHANGE, [self.button(i) + 0xC8, x(1)]))
             t.log += self._button(self.button(i))
@@ -181,8 +174,6 @@ class FileButtonOps:
             else:
                 t._run(lambda: self.slot(b, x(1)))
             t.log += self._button(b) + self._crc(self._layouts(b))
-        elif verb == 'flift':
-            self.lifts = bool(i)
         elif verb == 'fquiet':
             o.put(self.button(i) + 0xD8, t.logger)
         elif verb == 'fhard':

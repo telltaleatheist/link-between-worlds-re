@@ -376,6 +376,29 @@ bool LayoutPlay::ended() const {
 // 0x00532C78
 bool LayoutPlay::playing() const { return layout && index >= 0 && layout->at(index, 0x00532CA8).playing; }
 
+// 0x002316CC
+void LayoutPlay::holdAt(float frame) {
+    if (!layout || index < 0)
+        return;
+    layout->play(index, 0.0f, 0.0f);
+    LayoutAnim& a = layout->at(index, 0x00231734);
+    if (frame < 0.0f)
+        frame = 0.0f;
+    else if (frame > a.frames)
+        frame = a.frames;
+    a.frame = frame;
+    transformOf(a, 0x00231764).frame = frame;
+}
+
+// 0x0023194C
+void LayoutPlay::setFrame(int32_t frame) {
+    if (!layout || index < 0)
+        return;
+    LayoutAnim& a = layout->at(index, 0x00231984);
+    a.frame = float(frame);
+    transformOf(a, 0x0023198C).frame = float(frame);
+}
+
 // 0x0051E300
 bool UiNode::visible() const { return (m18 & 1) || next == kIn || state == kIn || next == kOut || state == kOut; }
 

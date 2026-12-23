@@ -11,6 +11,7 @@
 #include "game/sdk/save_fs.h"
 #include "game/sead/heap.h"
 #include "game/sead/random.h"
+#include "platform/ctr/le_bytes.h"
 
 namespace albw {
 
@@ -231,5 +232,8 @@ void SaveData::step() {
         break;
     }
 }
+
+int32_t SaveSlot::placeKind() const { return int32_t(albw_ctr::le32(head)); }
+uint16_t SaveSlot::rupees() const { return albw_ctr::le16(bytes() + 0x18E); }
 
 }  // namespace albw

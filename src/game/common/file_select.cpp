@@ -10,6 +10,7 @@
 #include "game/app/save_data.h"
 #include "game/app/streetpass.h"
 #include "game/common/fader_set.h"
+#include "game/common/file_select_info.h"
 #include "game/common/file_select_list.h"
 #include "game/common/layout_holder.h"
 #include "game/common/not_ported.h"
@@ -42,7 +43,6 @@ FileSelectParts gFileSelectParts = {
     [](FileSelectCamera*) { notPorted(0x00122C78); },
     [](FileSelectCamera*) { notPorted(0x00122E08); },
     [](TaskFileSelect*) { notPorted(0x0029CC88); },
-    [](void*) -> UiNode4B9A10* { notPorted(0x0045E644); },
     [](void*) -> UiNode4B9A10* { notPorted(0x00475CC4); },
 };
 
@@ -142,7 +142,7 @@ void FileSelectScreens::makeScreens() {
     makeScreen(files, FileSelectList::k3dsSize, construct<FileSelectList>, 4);   // 0x0045BB5C
     makeScreen(frame, SelectFrameNode::k3dsSize, construct<SelectFrameNode>, 4);   // 0x0045020C
     makeScreen(backdrop, UiNode6F400C::k3dsSize, construct<UiNode6F400C>, 4);   // 0x00486EE8
-    makeScreen(file, 0x16C, p.makeFile, 2);
+    makeScreen(file, FileSelectInfo::k3dsSize, construct<FileSelectInfo>, 2);   // 0x0045E644
     makeScreen(title, UiNode6F4070::k3dsSize, construct<UiNode6F4070>, 2);   // 0x00487038
     makeScreen(logo, TitleLogoNode::k3dsSize, construct<TitleLogoNode>, 2);   // 0x00489264
     makeScreen(guide, 0x7C, p.makeGuide, 2);
@@ -179,7 +179,7 @@ void FileSelectScreens::leaveTitle() {
 
 // 0x002DFD00
 void FileSelectScreens::dropFileSelect() {
-    for (UiNode4B9A10* const n : {file, static_cast<UiNode4B9A10*>(files), static_cast<UiNode4B9A10*>(frame), guide})
+    for (UiNode4B9A10* const n : {static_cast<UiNode4B9A10*>(file), static_cast<UiNode4B9A10*>(files), static_cast<UiNode4B9A10*>(frame), guide})
         if (n->state != UiNode::kHidden || n->next != UiNode::kHidden) {
             n->dismiss();   // 0x0012C790
             n->finish();    // 0x001B6B38

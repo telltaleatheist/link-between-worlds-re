@@ -6,6 +6,7 @@
 
 #include "game/app/save_data.h"
 #include "game/common/file_select.h"
+#include "game/common/file_select_info.h"
 #include "game/common/not_ported.h"
 #include "game/engine/camera_math.h"
 #include "game/layout/layout.h"
@@ -16,15 +17,10 @@
 namespace albw {
 
 FileButtonParts gFileButtonParts = {
-    [](FileSelectScreens*, uint8_t) { notPorted(0x0045E4AC); },
-    [](FileSelectScreens*) { notPorted(0x0045E5C4); },
     [](FileStateNode*, uint8_t) { notPorted(0x0047F9CC); },
 };
 
 namespace {
-
-// The hard mode's mark in a file (tested at 0x00474CA4).
-constexpr uint32_t kHardModeByte = 0xD76;
 
 LayoutPlay playOf(LayoutHolder* layout, int16_t index, LayoutPlay::Mode mode = LayoutPlay::Forward) {
     LayoutPlay p;
@@ -190,7 +186,7 @@ void FileButton::touched(int16_t index) {
     const nw::lyt::Pane* const place = m1C->findPane(sead::SafeString("N_SelectFrame_00"));   // 0x005229AC; 0x00713A08
     SelectFrameNode::moveTo(FileSelectScreens::sInstance, place);
     if (fileState.current == Wait)
-        gFileButtonParts.showFile(FileSelectScreens::sInstance, file);
+        FileSelectInfo::showFile(FileSelectScreens::sInstance, file);   // 0x0045E4AC
 }
 
 // 0x004748EC
@@ -230,7 +226,7 @@ void FileButton::enterDeleteDecide() {
 void FileButton::executeDeleteDecide() {}              // 0x00474AEC
 // 0x00474DF0
 void FileButton::enterDeleteFinish() {
-    gFileButtonParts.fileGone(FileSelectScreens::sInstance);
+    FileSelectInfo::fileGone(FileSelectScreens::sInstance);   // 0x0045E5C4
     contents->leaveWaiting();
     if (contents->hardModeShown) {
         contents->hardModeShown = 0;
@@ -282,7 +278,7 @@ void FileButton::enterCopyFinish() {
     contents->leaveWaiting();
     if (!SaveData::sInstance)   // FIX (A)
         originalFaults(0x00474CA4, "a file copied with no save data");
-    if (SaveData::sInstance->files.slots[file].bytes()[kHardModeByte]) {
+    if (SaveData::sInstance->files.slots[file].hardMode()) {
         contents->hardModeShown = 1;
         contents->hardMode.mode = LayoutPlay::Forward;
         contents->hardMode.play(1.0f);

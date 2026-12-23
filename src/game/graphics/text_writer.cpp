@@ -294,6 +294,12 @@ float TextWriter::adjustCursor(float* x, float* y, const uint16_t* text, int32_t
     return width;
 }
 
+// 0x00691454
+void TextWriter::calcStringRect(Rect* rect, const uint16_t* text, int32_t length) const {
+    TextWriter copy = *this;
+    copy.calcStringRectImpl(rect, text, length);
+}
+
 // 0x0067FFC8
 void TextWriter::calcStringRectImpl(Rect* rect, const uint16_t* text, int32_t length) {
     const uint16_t* const end = text + length;

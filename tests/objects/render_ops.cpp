@@ -1782,7 +1782,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
                     std::copy(str.begin(), str.end(), p);
                     given.push_back(p);
                     const auto* u = reinterpret_cast<const uint16_t*>(p);
-                    setAnswers += ";" + hex(t->setString(u, uint16_t(std::stoul(rest.substr(0, dot), nullptr, 16)),
+                    setAnswers += ";" + hex(t->TextBox::setString(u, uint16_t(std::stoul(rest.substr(0, dot), nullptr, 16)),
                                                          uint16_t(str.size() / 2), u + str.size() / 2));
                 }
             }

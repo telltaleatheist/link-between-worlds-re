@@ -79,8 +79,10 @@ MADE_WAIVE = (
        (0x0029D6E0, 'held')) +
     _w('a member\'s address, never null', (0x0029D5A4, 'held'), (0x002DFBCC, 'held')) +
     _w('with no block the disposer\'s write has faulted by then', (0x002DFBEC, 'held')) +
-    _w('the backdrop and the title need over 0x1800 bytes while they are made (their text boxes) and keep under 0x1000: when '
-       'one is made, the next screen\'s block fits', (0x002DFE34, 'failed'), (0x002DFE54, 'failed'), (0x002DFE74, 'failed')))
+    _w('the backdrop needs over 0x1800 bytes while it is made (its text boxes) and keeps under 0x1000: when it is made, the '
+       'file\'s screen\'s block fits', (0x002DFE34, 'failed')) +
+    _w('the file\'s screen needs over 0x13000 bytes while it is made and gives most of them back: with just enough for it (the case '
+       'with room 0x718E0) all that comes after it fits', (0x002DFE54, 'failed'), (0x002DFE74, 'failed'), (0x002DFE94, 'failed'), (0x0029D348, 'failed')))
 SCENE_FUNCTIONS = [
     (0x00661C18, 324), (0x0029B698, 0x200), (0x0029B99C, 48), (0x0029CBF8, 0x38), (0x0029CC38, 0x4C), (0x0029D0DC, 4),
     (0x0029D0E0, 36), (0x0029D104, 0x54), (0x0029D1B4, 12), (0x0029D1C0, 0x30), (0x0029D438, 4), (0x001E30D0, 0xC),
@@ -165,13 +167,13 @@ def title_made(c):
     cases += [(NORMAL, BASE + saved(1, 3, 5) + ['rfill %x' % n] + T('make'), stop) for n, stop in ROOM]
     cases.append((NORMAL, BASE + saved(1, 3, 5) + T('make') + ['rfill 0'] + T('slot 28'), 'fault@4ee6ec'))   # no world
     cases.append((NORMAL, BASE + saved(1, 3, 5) + T('make') + ['rfill 0'] + T('slot 6c'), 'fault@10da88'))
-    # room for the list's block and not its texts; for the list whole and not a screen after it (the frame, the backdrop,
-    # the guide); and for every screen and not the logo. No room for the block of the file, the title or the logo can't
-    # happen (MADE_WAIVE)
+    # room for the list's block and not its texts; for the list whole and not a screen after it (the frame, the backdrop);
+    # and for the file's screen's block and not all of its layout. With room for that, all the others and the logo have it
+    # too (MADE_WAIVE)
     cases += [(NORMAL, ALONE_MADE + ['rfill %x' % n] + T('screens'), 'fault@' + at)
               for n, at in ((0x20, '60b5c4'), (0x250, '1673e4'), (0x5C780, '60b5c4'), (0x5CF80, '60b5c4'),
-                            (0x60640, '60b5c4'))]
-    cases.append((NORMAL, ALONE_MADE + ['rfill %x' % 0x60710] + T('slot 6c'), 'fault@29d350'))
+                            (0x718D0, '41e634'))]
+    cases.append((NORMAL, ALONE_MADE + ['rfill %x' % 0x718E0] + T('slot 6c'), None))
     run(c, 'title_made', cases, functions=MADE_FUNCTIONS, waive=MADE_WAIVE)
 
 
@@ -347,6 +349,8 @@ TOUCHES = [(f, n) for f in (0, 8, 0x10, 0x18, 0x20, 0x28, 0x30, 0x38) for n in (
 STATE_WAIVE = _w('no handler of the button\'s states is virtual, and none has an exit handler', (0x47484C, 'failed'), *_ran(0x474850, 0x474858),
                  (0x66E5C4, 'failed'), *_ran(0x66E5C8, 0x66E5D0), (0x66E5E4, 'failed'), *_ran(0x66E5E8, 0x66E5F0),
                  (0x66E624, 'failed'), *_ran(0x66E628, 0x66E630), (0x66E644, 'failed'), *_ran(0x66E648, 0x66E650))
+STATE_WAIVE += _w('the finger was on the button at 0x00474EC4, and nothing called since writes a button\'s input object: the frame moved (0x00450178) '
+                  'and the top screen told (0x0045E4B4) write only their own', (0x474F4C, 'held'))
 
 
 def touch(i, state, how=TOUCHES):
@@ -371,12 +375,12 @@ def file_button_states(c):
         cases.append((NORMAL, ALONE_MADE + T('fhard 1 %x' % hard, 'fto 1 e', 'fsteps 1 4', 'fto 1 f', 'fsteps 1 3', 'fto 1 10',
                                              'fsteps 1 4', 'fto 1 f', 'fsteps 1 14', 'fto 1 10', 'fsteps 1 28', 'fto 1 5',
                                              'fsteps 1 6', 'fto 1 6', 'fsteps 1 14', 'fto 1 7', 'fsteps 1 28'), None))
-    cases.append((NORMAL, ALONE_MADE + sound + T('flift 1', 'fin 0 8 0', 'fsteps 0 1', 'fto 0 a', 'fin 0 8 0', 'fsteps 0 1'), None))
+    cases.append((NORMAL, ALONE_MADE + sound + T('fin 0 8 0', 'fsteps 0 1', 'fto 0 a', 'fin 0 8 0', 'fsteps 0 1'), None))
     cases.append((NORMAL, ALONE_MADE + T('fquiet 0', 'fsteps 0 3'), None))
     cases.append((NORMAL, ALONE_MADE + T('fchange 0 0 3 x', 'fchange 0 3 4 n', 'fchange 0 5 6 xn', 'fchange 0 ff 2'), None))
     cases.append((NORMAL, ALONE_MADE + T('fchange 0 1 2 l'), 'notported@10beb4'))
-    stops = [(('unanswer 0', 'fin 0 8 0', 'fsteps 0 1'), 'notported@45e4ac'), (('unanswer 1', 'fto 0 6'), 'notported@45e5c4'),
-             (('unanswer 2', 'fto 0 6', 'fsteps 0 14'), 'notported@47f9cc'), (('fin 0 ffffffff', 'fsteps 0 1'), 'fault@474ec0'),
+    stops = [(('ilose 0', 'fin 0 8 0', 'fsteps 0 1'), 'fault@45e4c0'), (('ilose 0', 'fto 0 6'), 'fault@45e5cc'),
+             (('unanswer', 'fto 0 6', 'fsteps 0 14'), 'notported@47f9cc'), (('fin 0 ffffffff', 'fsteps 0 1'), 'fault@474ec0'),
              (('fto 0 a', 'fin 0 ffffffff', 'fsteps 0 1'), 'fault@474968'), (('put lose 9', 'fto 0 f'), 'fault@474ca4')]
     cases += [(NORMAL, ALONE_MADE + T(*ops), at) for ops, at in stops]
     run(c, 'file_button_states', cases, functions=STATE_FUNCTIONS, waive=STATE_WAIVE)

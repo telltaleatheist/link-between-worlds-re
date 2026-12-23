@@ -208,6 +208,8 @@ struct LayoutPlay {
     void finish();            // 0x00231340: at its last frame at once (at its first, when it is played backward)
     bool ended() const;       // 0x00532BA0: not looping and at its last frame (its first, played backward); true with none
     bool playing() const;     // 0x00532C78
+    void holdAt(float frame);       // 0x002316CC: at `frame`, no further than its first and last
+    void setFrame(int32_t frame);   // 0x0023194C: moved to `frame`, playing on if it was
 
     int16_t mode = Forward;                   // +0x00
     int16_t index = -1;                       // +0x02

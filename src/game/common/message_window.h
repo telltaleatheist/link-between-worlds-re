@@ -11,6 +11,7 @@
 #include "game/common/object_0070b800.h"
 #include "game/common/state_mgr.h"
 #include "game/layout/text_box.h"
+#include "game/message/msg_mgr.h"
 #include "game/sead/ptr_array.h"
 #include "game/sead/safe_string.h"
 #include "game/sead/singleton.h"
@@ -24,14 +25,18 @@ struct MessageText : nw::lyt::TagOwner {
     static constexpr int32_t kInner = 4;
     // `textBytes` of text from `heap` (the current heap when null); `inner_`: this is one of the four.
     MessageText(uint16_t textBytes, sead::Heap* heap, uint8_t inner_);
+    // 0x001788DC: the message kept, then written out (0x001788EC, which it runs on into).
+    void begin(const FoundMessage& message);
+    // 0x001788EC, not ported: the message's text and what its tags stand for written into the buffer, its lines counted. It
+    // stops the program; the tests answer it.
+    static void (*sWrite)(MessageText& text);
 
     nw::lyt::GameTagProcessor* tags = nullptr;   // +0x00: its text box's
     uint16_t bytes;                              // +0x04: the room for its text
     uint16_t m06 = 0;                            // +0x06
     uint16_t* buffer = nullptr;                  // +0x0C: the start of the room; TagOwner's `text` is +0x08
-    uint32_t m10[3] = {};                        // +0x10
-    int32_t m1C = -1;                            // +0x1C
-    uint16_t m20 = 0;                            // +0x20
+    FoundMessage found;                          // +0x10: the message it writes
+    uint16_t m20 = 0;                            // +0x20: the bytes of its text
     uint16_t m24 = 4, m26 = 0;                   // +0x24
     uint8_t m28[3] = {};                         // +0x28
     uint8_t m2D = 0;                             // +0x2D

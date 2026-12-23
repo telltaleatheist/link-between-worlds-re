@@ -67,7 +67,8 @@ For our own HUD:
 
 - A text is laid out when it is set, not each frame. Changing a text means setting it again: the box's set (slot
   +0x60, 0x00405A44) marks it changed (+0xF4 bit 2). The next draw's matrix pass (0x00405618) turns that into "commands
-  not built", and the draw lays the text out again. The game's own set (0x0012F464) is not ported yet.
+  not built", and the draw lays the text out again. The game's own set (0x0012F464) first narrows the
+  font to fit when the box's "AutoScale" is on, and marks the display buffer to be written again.
 - Widths come from the font's width tables (each character's left, glyph and advance widths), scaled by the box's font
   size over the font's own, plus the character spacing; a line feed is the font's line feed scaled, plus the line
   spacing. With the width limit (the box's +0xF4 bit 6, from its block) a line breaks before the character that would

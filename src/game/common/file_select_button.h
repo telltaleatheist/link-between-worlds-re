@@ -162,12 +162,10 @@ struct SelectFrameNode : UiNode4B9A10 {
     LayoutPlay waiting;   // +0x74: Wait
 };
 
-// The functions the buttons call that have no port. Each is called through a pointer that stops the program at the function's
-// address; the tests put their own answers in their place.
+// The function the buttons call that has no port, called through a pointer that stops the program at the function's address;
+// the tests put their own answer in its place.
 struct FileButtonParts {
-    void (*showFile)(FileSelectScreens* screens, uint8_t file);   // 0x0045E4AC: the top screen told the file under the cursor
-    void (*fileGone)(FileSelectScreens* screens);                 // 0x0045E5C4: and that it was deleted
-    void (*readFile)(FileStateNode* contents, uint8_t file);      // 0x0047F9CC: what a button shows read from its file
+    void (*readFile)(FileStateNode* contents, uint8_t file);   // 0x0047F9CC: what a button shows read from its file
 };
 extern FileButtonParts gFileButtonParts;
 

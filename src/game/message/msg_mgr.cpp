@@ -345,6 +345,56 @@ bool MsgMgr::findMessage(FoundMessage* out, const sead::SafeString& file, const 
     return true;
 }
 
+bool MsgMgr::findIn(const MsgMgr* mgr, FoundMessage* out, const sead::SafeString& file, const sead::SafeString& label) {
+    if (mgr)
+        return mgr->findMessage(out, file, label);
+    if (label.cstr()[0] && file.cstr()[0] && out)
+        originalFaults(0x005826DC, "a message looked for with no message manager");
+    return false;
+}
+
+// 0x005823E0
+bool MsgMgr::findByPath(const MsgMgr* mgr, FoundMessage* out, const sead::SafeString& path) {
+    // a path too long to be counted is as one with no text, so its "/" isn't found
+    const auto* const slash = static_cast<const char*>(std::memchr(path.cstr(), '/', size_t(path.calcLength())));
+    if (slash == path.cstr())
+        return false;
+    sead::FixedSafeString<0x40> file;
+    file.copy(path, slash ? int32_t(slash - path.cstr()) : -1);
+    return findIn(mgr, out, sead::SafeString(file.cstr()), sead::SafeString(slash ? slash + 1 : path.cstr()));
+}
+
+// 0x00583794
+int32_t FoundMessage::copyPlain(uint16_t* out, int32_t room) const {
+    if (!out || !text || room < 1)
+        return 0;
+    const auto* const end = reinterpret_cast<const uint8_t*>(textEnd);
+    const auto unitAt = [end](const uint8_t* p, uint32_t reader) {
+        if (end - p < 2)   // FIX (A): the original reads on
+            originalFaults(reader, "a message copied past the end of its file");
+        uint16_t v;
+        std::memcpy(&v, p, 2);
+        return v;
+    };
+    int32_t n = 0;
+    out[room - 1] = 0;
+    for (const auto* p = reinterpret_cast<const uint8_t*>(text);;) {
+        const uint16_t c = unitAt(p, 0x005837E4);
+        if (c == 0xE || c == 0xF) {   // a tag, with the bytes it is given, or a tag's end
+            p += c == 0xE ? 8 + unitAt(p + 6, 0x00583874) : 6;
+            continue;
+        }
+        if (n >= room) {
+            out[room - 1] = 0;
+            return n;
+        }
+        out[n++] = c;
+        if (!c)
+            return n;
+        p += 2;
+    }
+}
+
 // 0x004AE81C
 void MsgMgr::readFlowChart() {
     flowChart = loadFile(loadArg(kFlowChartByaml, kWorld, 4, 1));

@@ -61,7 +61,7 @@ half of the scene has to have it.
 | +0x14 | `0x00487038` | `Mn_TitleT` | top | the title's black, and the copyright line | title |
 | +0x18 | `0x00489264` | `Mn_TitleLogoT` | top | the logo's flat part; its opening times state 1 | title |
 | +0x2C | `0x00486EE8` | `Mn_TitleB` | touch | the backdrop and the "press a button" line | title |
-| +0x1C | `0x0045E644` | `Mn_FileSelectT` | top | the chosen file: its number, name, hearts, rupees, equipment, the place it was saved in, and the hard mode warning | file select |
+| +0x1C | `0x0045E644` | `Mn_FileSelectT` | top | the file pointed at: its number, rupees, sword, tunic, shield and the place it was saved in, and a notice about the hard mode (below) | file select |
 | +0x20 | `0x00475CC4` | `Mn_KeyBoardGuideT` | top | the guide shown while the name is typed | file select |
 | +0x24 | `0x0045BB5C` | `Mn_FileSelectB` | touch | the three files and every button and question | file select |
 | +0x28 | `0x0045020C` | `Cm_SelectFrame` | touch | the frame around what is selected | file select |
@@ -182,9 +182,63 @@ puts it around a pane: the frame's cursor gets the pane's size, and its layout g
 itself, and has what it shows read from its file. Told to hide (`0x001B6D8C`), it takes them out again (`0x004B9528`). A node taken
 out is no longer drawn, and its input object no longer hears of a finger. Test: `file_button_others`.
 
-**Stops**, by address: the top screen told which file is under the
-finger (`0x0045E4AC`) and that one is gone (`0x0045E5C4`), and what a button shows read from its file (`0x0047F9CC`). The tests answer the
-last three on both sides with a note of what they were given.
+**A stop**: what a button shows read from its file (`0x0047F9CC`). The tests answer it on both sides with a note of what it was given.
+
+## What the top screen shows of a file
+
+Ported in `src/game/common/file_select_info.*`. Tests: `file_info_made`, `file_info_states`, `file_info_shows`, `file_info_parts`
+(`tests/differential/test_file_info.py`), on saves the tests make up.
+
+The screen (`0x0045E644`, 0x16C bytes, vtable `0x006F20C0`, layout `Mn_FileSelectT`) shows the file a finger is on. The buttons tell it
+which (`0x0045E4AC`), and that a file is gone (`0x0045E5C4`).
+
+**What it reads from the file** (`0x0045DCB0`; offsets from the start of the file's `Save_N.bin`, docs/saves.md):
+
+| shown | from | how |
+|---|---|---|
+| the file's number | which file it is, and the byte at 0xD76 | 1 to 3, by the message `T_FileNumber_00`, or `T_FileNumber_Hard_00` when the byte is not 0 |
+| sword | the byte at 0xC8 | 2, 3, 4 and 5 are the four pictures; more is the fourth; 0 and 1 show no sword |
+| tunic | the byte at 0xE7 | 2, 3 and 4 are the three pictures; more is the third; less is the first. There is always one |
+| shield | the byte at 0xC9 | 2 and 3 are the two pictures; more is the second; 0 and 1 show no shield |
+| rupees | the 16 bits at 0x18E | as they are, by the message `T_Rupee_00`. Nothing here holds them to 9999 |
+| the save point's picture | the word at 0x00, the kind of place | the first picture for kinds 0, 2, 4, 9, 10, 11, 12, 18 and 22 and for a file never played (kind 8, number 0); the second for all others |
+| the place's name | the text at 0x0C, "file/label" | the message of that name (`0x005823E0`), its tags left out, at most 31 characters. An empty text hides the name; one that names no message leaves the last one shown |
+
+There is no play time on this screen, and no name or hearts: those are on the file's button. An empty file (kind 8, number 0, and no
+name at 0xD60) is never shown: the plate goes away.
+
+A place's name is put in its box one character too long: the count of characters includes the 0 at the end. What drawing that 0 does was not checked.
+
+**Its three state machines** (table `0x006A5E3C`; none has a leaving handler):
+
+| machine | state | what happens | goes on to |
+|---|---|---|---|
+| +0x74, the change of file | Wait | | |
+| | ChangeStart | the change's animation starts | ChangeEnd, after 4 frames |
+| | ChangeEnd | the file is read, and the animation goes on from its fourth frame | Wait, when it ends |
+| +0x98, in and out | OutWait | out of sight | |
+| | In | the plate comes in | InWait |
+| | InWait | in place | |
+| | Out | the plate leaves | OutWait |
+| +0xBC, the notice | ScrollWait | the notice fades in and stands still | Scroll, after 160 frames |
+| | Scroll | it moves to the left by 1 a frame. Once it has gone its own width, it starts again 32 to the right of where it stood | |
+| | ScrollOut | it fades out | ScrollNone |
+| | ScrollNone | none is shown | |
+
+Another file pointed at while the plate is in goes through ChangeStart. One pointed at before the change is read (ChangeStart) is just
+noted, and is the one read. One pointed at after that (ChangeEnd) is read at once, the animation going back to its fourth frame.
+Told the same file again while it is in place, the screen does nothing, even if the plate has left since (`0x0045E4C0`). It starts out with
+the first file. Whether that can be seen in play was not checked.
+
+**The notice** about the hard mode comes while the hard mode is open (the byte at 8 of the common save) and none of the three files is in
+it (0xD76 of each). It is in the layout twice, the second copy placed behind the first by the width of the text (`0x00569310` measures it),
+so that one follows the other.
+
+**Not this screen's**, though the survey below lists them under F6: `0x00569310` (a text box's text measured) and `0x00691454` (the text
+writer's part of that) are the text code's, ported with it here. `0x00576338` is the screen's type check, replaced by C++'s own type
+information.
+
+**A stop**: `0x001788EC`, which writes a message with its numbers put in. The tests answer it on both sides: the number and the message are noted, and a made-up text is written.
 
 ## The other buttons
 
@@ -227,8 +281,8 @@ it by itself.
 **Sounds.** A finger just on a waiting button plays `SE_S_SELECT` (`0x00533078`). Lit up and pressed, a button asks only for a sound of its
 own (`0x00532F70`; docs/sound.md, "A button's own sound"). The cartridge has none for these layouts, so both are silent here.
 
-**Not these buttons'**, though the survey below lists them under F3: `0x0012F464` is a slot of the game's text box and `0x0042A064` is called
-by the message text's code; `0x001788DC` copies four floats for 44 callers; `0x0051E5AC` and `0x0056956C` are type getters; and
+**Not these buttons'**, though the survey below lists them under F3: `0x0012F464` is a slot of the game's text box (ported, docs/text.md) and
+`0x0042A064` is called by the message text's code; `0x001788DC` gives a message text the message to write and runs on into `0x001788EC`; `0x0051E5AC` and `0x0056956C` are type getters; and
 `0x004801E0`, `0x0048032C`, `0x0048034C`, `0x0048039C`, `0x00482D70`, `0x00483064`, `0x004836BC` and `0x00523800` are the states of three other
 screens, and none of them ran.
 
@@ -274,7 +328,7 @@ scene's own classes that did not run. Shared code that already has a story is le
 | F3 | The other buttons: start, back, copy, delete, normal and hard | 5,456 | 27 | buttons answer to a press and a touch | the same, by buttons and by touch | F2 |
 | F4 | The screen's own frame, its headline and the way in | 7,304 | 39 | the list comes in and says what to do | the scene from the button to the list | F3 |
 | F5 | Choosing: a file opened, a new one, the mode, start and back | 5,184 | 17 | pick a file and begin, or go back | runs with an empty, a named and a played slot, hard mode open and not | F4 |
-| F6 | The chosen file on the top screen | 7,528 | 29 | you see how far each file is | slots drawn with every sword, tunic, shield, place and rupee count | F1 |
+| F6 (ported, ALBW-403) | The chosen file on the top screen | 7,528 | 29 | you see how far each file is | slots drawn with every sword, tunic, shield, place and rupee count | F1 |
 | F7 | The hearts, the name, and typing it | 3,864 | 13 | a file gets its name | names of every length, typed and cancelled; hearts from 3 to 20 | F5, F6 |
 | F8 | Copy | 7,156 | 26 | copy a file to another slot | copies with no, one and two free slots, cancelled at each step | F5 |
 | F9 | Delete and the choice of mode | 4,368 | 24 | delete a file; choose hard mode | X, L and R held for 179 and 180 calcs, one let go; the StreetPass call answered | F5, ALBW-335 |
@@ -328,8 +382,8 @@ L10, and 488 KB in 1,654 functions has no story.
   (their destructors), and the pause (`0x00109630`). They have "-" in the table.
 - Hard mode chosen by its own button; one free slot for a copy; the music's change.
 - X, Y and Start on the title, and touch there: the mask was read, not tried.
-- A slot with real progress: every run's slots were empty but for the name and the place, so the top screen's equipment, sages and
-  emblems were drawn for a file that has none.
+- A slot with real progress: every run's slots were empty but for the name and the place, so the top screen's equipment was
+  drawn for a file that has none.
 - What the main game shows when the title starts it by itself.
 - Real saves, and a real console.
 

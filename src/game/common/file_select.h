@@ -23,6 +23,7 @@ class LayoutHolder;
 class Object0070B728Part44;
 class Object70A500;
 class TaskFileSelect;
+struct FileSelectInfo;
 struct FileSelectList;
 struct SelectFrameNode;
 struct TitleLogoNode;
@@ -159,7 +160,7 @@ public:
     sead::SingletonDisposer<FileSelectScreens> singletonDisposer;   // +0x04 (vtable 0x006EF770)
     UiNode6F4070* title = nullptr;      // +0x14: Mn_TitleT
     TitleLogoNode* logo = nullptr;      // +0x18: Mn_TitleLogoT (left as the heap had it)
-    UiNode4B9A10* file = nullptr;       // +0x1C: Mn_FileSelectT
+    FileSelectInfo* file = nullptr;     // +0x1C: Mn_FileSelectT
     UiNode4B9A10* guide = nullptr;      // +0x20: Mn_KeyBoardGuideT
     FileSelectList* files = nullptr;    // +0x24: Mn_FileSelectB
     SelectFrameNode* frame = nullptr;   // +0x28: Cm_SelectFrame
@@ -244,8 +245,7 @@ struct FileSelectParts {
     void (*leaveCamera)(FileSelectCamera* camera);                    // 0x00122E08
     // The file select itself, and the way on to the main game.
     void (*fileSelect)(TaskFileSelect* task);                         // 0x0029CC88
-    // The constructors of the file select's other two screens, in the order they are made.
-    UiNode4B9A10* (*makeFile)(void* block);         // 0x0045E644
+    // The constructor of the file select's other screen.
     UiNode4B9A10* (*makeGuide)(void* block);        // 0x00475CC4
 };
 extern FileSelectParts gFileSelectParts;

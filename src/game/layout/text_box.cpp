@@ -238,6 +238,33 @@ uint16_t TextBox::setString(const uint16_t* str, uint16_t pos, uint16_t length, 
     return uint16_t(n);
 }
 
+// 0x00569310
+nw::font::Rect TextBox::textRect() const {
+    nw::font::Rect out;
+    if (!font)
+        return out;
+    nw::font::TextWriter writer;   // 0x006806AC
+    writer.font = font;
+    writer.setFontSize(fontSize[0], fontSize[1]);   // 0x0041E694
+    writer.lineSpace = lineSpace;
+    writer.charSpace = charSpace;
+    writer.widthLimit = (bits & 0x40) ? size[0] : 3.402823466e38f;
+    if (tagProcessor)
+        writer.tagProcessor = tagProcessor;
+    nw::font::Rect taken;
+    writer.calcStringRect(&taken, text, textLength);   // 0x00691454
+    const float area[2] = {taken.right - taken.left, taken.bottom - taken.top};
+    float corner[2], inBox[2], inText[2];
+    cornerFromOrigin(corner);          // 0x00568B68
+    placeInBox(inBox, size, false);    // 0x00569264
+    placeInBox(inText, area, true);
+    out.left = albw_f32_canon((inBox[0] - inText[0]) + corner[0]);
+    out.top = albw_f32_canon(corner[1] - (inBox[1] - inText[1]));
+    out.right = albw_f32_canon(out.left + area[0]);
+    out.bottom = albw_f32_canon(out.top - area[1]);
+    return out;
+}
+
 // 0x00405684
 void TextBox::setupWriter(nw::font::TextWriter* writer) {
     writer->cursorX = 0.0f;
@@ -586,6 +613,20 @@ void GameTextBox::narrowToFit(const albw::FoundMessage& found) {
     bits |= 4;
     fontSize[0] = width;
     fontSize[1] = keptFontSize[1];
+}
+
+// 0x0012F464
+uint16_t GameTextBox::setString(const uint16_t* str, uint16_t pos, uint16_t length, const uint16_t* strEnd) {
+    albw::FoundMessage given;
+    given.text = str + pos;
+    given.length = 2 * length;
+    given.textEnd = strEnd;
+    narrowToFit(given);
+    const uint16_t n = TextBox::setString(str, pos, length, strEnd);   // 0x00405A44
+    if (!dispBuffer)   // FIX (A)
+        albw::originalFaults(0x0012F4C8, "a text set in a box with no display buffer");
+    dispBuffer->drawn = 0;
+    return n;
 }
 
 }  // namespace lyt

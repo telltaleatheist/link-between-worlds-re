@@ -40,10 +40,12 @@ public:
     void allocStringBuffer(uint16_t length);
     // Slot +0x58 (0x00405790): the buffers given back.
     void freeStringBuffer();
-    // Slot +0x60 (0x00405A44; the game's box overrides it, 0x0012F464, not ported): `length` characters of `text`
+    // Slot +0x60 (0x00405A44): `length` characters of `text`
     // put at `pos`, cut to the room; how many. Nothing without a font or a buffer. `textEnd` is ours: the end of the
     // memory `text` is in (FIX (A)).
-    uint16_t setString(const uint16_t* text, uint16_t pos, uint16_t length, const uint16_t* textEnd);
+    virtual uint16_t setString(const uint16_t* text, uint16_t pos, uint16_t length, const uint16_t* textEnd);
+    // 0x00569310: the rectangle its text takes, y up from its bottom to its top; all 0 without a font.
+    nw::font::Rect textRect() const;
     // Slot +0x64 (0x00405810): the text laid out into the display buffer and its commands built by `drawer`.
     void updateCommands(albw::FontDrawerBase* drawer);
     // Slot +0x68 (0x00405684): `writer` set up for this box's font, size, spacing, width limit, alignment, tag
@@ -157,6 +159,9 @@ public:
     // Slot +0x68 (0x0012F0A0): the text box's set-up, the pen at +0x104 and +0x108 (plus the tag processor's +0x30
     // when its owner's byte +0x2C is set, 0x00545248).
     void setupWriter(nw::font::TextWriter* writer) override;
+    // Slot +0x60 (0x0012F464): with "AutoScale", its font narrowed first to fit the text given; and the text laid out anew
+    // at the next draw.
+    uint16_t setString(const uint16_t* text, uint16_t pos, uint16_t length, const uint16_t* textEnd) override;
     // 0x0012F1DC: the box's user data gone through for "RubyMode", "RubyColor" and "AutoScale"; the first two do nothing,
     // the third sets +0x148.
     void readUserData();

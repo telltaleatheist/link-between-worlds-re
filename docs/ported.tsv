@@ -5903,6 +5903,41 @@ address	status	ported_where	reaching_tests	story	note
 005887F8	full	src/game/sound/scene_sound.cpp SoundSystem::startOwn	file_choice_sound,file_choice_states	ALBW-400	by hand from the machine code; against the original in Unicorn with the player's layouts
 0025B738	full	src/game/sound/sound_entries.cpp Part10A464::alsoSound	file_choice_sound	ALBW-400	by hand from the machine code; against the original in Unicorn with the player's layouts
 001DF8F8	full	src/game/sound/sound_entries.cpp Entry109A64::alsoSound	file_choice_sound	ALBW-400	by hand from the machine code; against the original in Unicorn with the player's layouts
+0045E644	full	src/game/common/file_select_info.cpp FileSelectInfo::FileSelectInfo	file_info_made	ALBW-403	by hand from the machine code; against the original in Unicorn with the player's layouts
+0066D8D0	full	src/game/common/file_select_info.cpp setUp (StateMgr::allocTables, allocNames)	file_info_made	ALBW-403	by hand from the machine code; against the original in Unicorn with the player's layouts
+0066D78C	full	src/game/common/state_mgr.h StateMgr::changeState	file_info_made,file_info_states	ALBW-403	by hand from the machine code; against the original in Unicorn with the player's layouts
+0045D9A8	full	src/game/common/file_select_info.cpp FileSelectInfo::shown	file_info_states	ALBW-403	by hand from the machine code; against the original in Unicorn with the player's layouts
+0045DBB0	full	src/game/common/file_select_info.cpp FileSelectInfo::startShown	file_info_states	ALBW-403	by hand from the machine code; against the original in Unicorn with the player's layouts
+0045DBFC	full	src/game/common/file_select_info.cpp FileSelectInfo::enterIn	file_info_states	ALBW-403	by hand from the machine code; against the original in Unicorn with the player's layouts
+0045DC34	full	src/game/common/file_select_info.cpp FileSelectInfo::executeScroll	file_info_states	ALBW-403	by hand from the machine code; against the original in Unicorn with the player's layouts
+0045DCB0	full	src/game/common/file_select_info.cpp FileSelectInfo::fill	file_info_shows	ALBW-403	by hand from the machine code; against the original in Unicorn with the player's layouts
+0045E248	full	src/game/common/file_select_info.cpp FileSelectInfo::enterOut	file_info_states	ALBW-403	by hand from the machine code; against the original in Unicorn with the player's layouts
+0045E28C	full	src/game/common/file_select_info.cpp FileSelectInfo::executeChangeEnd	file_info_states	ALBW-403	by hand from the machine code; against the original in Unicorn with the player's layouts
+0045E2B4	full	src/game/common/file_select_info.cpp FileSelectInfo::executeScrollOut	file_info_states	ALBW-403	by hand from the machine code; against the original in Unicorn with the player's layouts
+0045E2E8	full	src/game/common/file_select_info.cpp FileSelectInfo::executeScrollWait	file_info_states	ALBW-403	by hand from the machine code; against the original in Unicorn with the player's layouts
+0045E308	full	src/game/common/file_select_info.cpp FileSelectInfo::executeChangeStart	file_info_states	ALBW-403	by hand from the machine code; against the original in Unicorn with the player's layouts
+0045E328	full	src/game/common/file_select_info.cpp FileSelectInfo::enterOutWait	file_info_states	ALBW-403	by hand from the machine code; against the original in Unicorn with the player's layouts
+0045E340	full	src/game/common/file_select_info.cpp FileSelectInfo::placeCopy	file_info_states	ALBW-403	by hand from the machine code; against the original in Unicorn with the player's layouts
+0045E3D8	full	src/game/common/file_select_info.cpp FileSelectInfo::enterChangeEnd	file_info_states	ALBW-403	by hand from the machine code; against the original in Unicorn with the player's layouts
+0045E408	full	src/game/common/file_select_info.cpp FileSelectInfo::enterScrollOut	file_info_states	ALBW-403	by hand from the machine code; against the original in Unicorn with the player's layouts
+0045E424	full	src/game/common/file_select_info.cpp FileSelectInfo::enterScrollNone	file_info_states	ALBW-403	by hand from the machine code; against the original in Unicorn with the player's layouts
+0045E438	full	src/game/common/file_select_info.cpp FileSelectInfo::enterScrollWait	file_info_states	ALBW-403	by hand from the machine code; against the original in Unicorn with the player's layouts
+0045E49C	full	src/game/common/file_select_info.cpp FileSelectInfo::enterChangeStart	file_info_states	ALBW-403	by hand from the machine code; against the original in Unicorn with the player's layouts
+0045E4AC	full	src/game/common/file_select_info.cpp FileSelectInfo::showFile	file_info_states,file_button_states	ALBW-403	by hand from the machine code; against the original in Unicorn with the player's layouts; runs on into 0x0045E4B4
+0045E4B4	full	src/game/common/file_select_info.cpp FileSelectInfo::showFile	file_info_states,file_button_states	ALBW-403	by hand from the machine code; against the original in Unicorn with the player's layouts
+0045E5C4	full	src/game/common/file_select_info.cpp FileSelectInfo::fileGone	file_info_states,file_button_states	ALBW-403	by hand from the machine code; against the original in Unicorn with the player's layouts; runs on into 0x0045E5CC
+0045E5CC	full	src/game/common/file_select_info.cpp FileSelectInfo::fileGone	file_info_states,file_button_states	ALBW-403	by hand from the machine code; against the original in Unicorn with the player's layouts
+0045E5F0	full	src/game/common/file_select_info.cpp FileSelectInfo::executeIn	file_info_states	ALBW-403	by hand from the machine code; against the original in Unicorn with the player's layouts
+0045E618	full	src/game/common/file_select_info.cpp FileSelectInfo::executeOut	file_info_states	ALBW-403	by hand from the machine code; against the original in Unicorn with the player's layouts
+00583794	full	src/game/message/msg_mgr.cpp FoundMessage::copyPlain	file_info_parts	ALBW-403	by hand from the machine code; against the original in Unicorn with the player's layouts
+005823E0	full	src/game/message/msg_mgr.cpp MsgMgr::findByPath	file_info_parts	ALBW-403	by hand from the machine code; against the original in Unicorn with the player's layouts
+00569310	full	src/game/layout/text_box.cpp nw::lyt::TextBox::textRect	file_info_parts	ALBW-403	by hand from the machine code; against the original in Unicorn with the player's layouts
+00691454	full	src/game/graphics/text_writer.cpp TextWriter::calcStringRect	file_info_parts	ALBW-403	by hand from the machine code; against the original in Unicorn with the player's layouts
+0012F464	full	src/game/layout/text_box.cpp nw::lyt::GameTextBox::setString	file_info_parts	ALBW-403	by hand from the machine code; against the original in Unicorn with the player's layouts
+002316CC	full	src/game/common/layout_holder.cpp LayoutPlay::holdAt	file_info_parts	ALBW-403	by hand from the machine code; against the original in Unicorn with the player's layouts
+0023194C	full	src/game/common/layout_holder.cpp LayoutPlay::setFrame	file_info_parts	ALBW-403	by hand from the machine code; against the original in Unicorn with the player's layouts
+001788DC	full	src/game/common/message_window.cpp MessageText::begin	file_info_shows	ALBW-403	by hand from the machine code; against the original in Unicorn with the player's layouts; runs on into 0x001788EC, which is not ported
+00576338	replacement	src/game/common/file_select_info.h FileSelectInfo (C++'s own type information)		ALBW-403	sead's type check (the screen's slot +0x00), replaced by C++'s dynamic_cast (#865); nothing ported asks it
 004CEAF0	full	src/game/graphics/model_pose.cpp albw::display::ModelInstance::placeJoints	startup_model_pose,startup_model_cull,startup_calc_draw,startup_calc_input	ALBW-388	by hand from the disassembly; against the original in Unicorn, on instances of the game's own models
 0051E5F8	full	src/game/graphics/model_pose.cpp albw::display::RenderSingleton::leanTurn	startup_model_pose	ALBW-388	by hand from the disassembly; against the original in Unicorn, on instances of the game's own models
 0051E8AC	full	src/game/graphics/model_pose.cpp albw::display::RenderSingleton::leanShare	startup_model_pose	ALBW-388	by hand from the disassembly; against the original in Unicorn, on instances of the game's own models

@@ -85,6 +85,10 @@ struct MsgText {
 
 // A message found (0x10 bytes on the caller's stack), as the lookup fills it.
 struct FoundMessage {
+    // 0x00583794: its text without its tags into `out`, which has room for `room` characters: how many were put there, the 0
+    // at the end counted. One too long is cut to `room` - 1 and a 0. Nothing, and 0, with no text, no `out` or no room.
+    int32_t copyPlain(uint16_t* out, int32_t room) const;
+
     const uint16_t* text = nullptr;      // +0x00
     const MsgText* file = nullptr;       // +0x04
     int32_t length = 0;                  // +0x08: the text's bytes before its 0
@@ -130,6 +134,11 @@ public:
     // left as it is), no such file or no such label (then `out`'s text and length are the developers' own text for
     // that, sNoFileText or sNoLabelText).
     bool findMessage(FoundMessage* out, const sead::SafeString& file, const sead::SafeString& label) const;
+    // The same on what may be no manager. FIX (A): with none, the original looks its files up through null.
+    static bool findIn(const MsgMgr* mgr, FoundMessage* out, const sead::SafeString& file, const sead::SafeString& label);
+    // 0x005823E0: the same for "<file>/<label>", the file's name cut to 63 characters. A path with no "/" is both; one that
+    // begins with it finds nothing.
+    static bool findByPath(const MsgMgr* mgr, FoundMessage* out, const sead::SafeString& path);
 
     sead::SingletonDisposer<MsgMgr> singletonDisposer;   // +0x00 (vtable 0x006F8020)
     sead::NamedResource* messageByaml = nullptr;         // +0x10: World/Byaml/Message.byaml

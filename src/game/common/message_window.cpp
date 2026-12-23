@@ -112,6 +112,13 @@ MessageText::MessageText(uint16_t textBytes, sead::Heap* heap, uint8_t inner_) :
         texts.pushBack(game_new<MessageText>(uint16_t(0x80), heap, uint8_t(1)));
 }
 
+// 0x001788DC
+void MessageText::begin(const FoundMessage& message) {
+    found = message;
+    sWrite(*this);
+}
+void (*MessageText::sWrite)(MessageText& text) = [](MessageText&) { notPorted(0x001788EC); };
+
 // 0x00254EFC
 MessageNextIcon::MessageNextIcon(LayoutHolder* window, const sead::SafeString& part) {
     LayoutHolder* const holder = attachPart(window, part);

@@ -272,6 +272,7 @@ address	upstream_source	left_out	ours	story
 001720C8	src/work5/templater/gen/func_001720C8.cpp	yes	src/game/common/world_objects.h	ALBW-341
 0017234C	src/work7/gpt16/func_0017234C.cpp	yes	src/game/common/world_start.cpp	ALBW-386
 001726E0	src/work7/gpt16/func_001726E0.cpp	yes	src/game/common/world_objects.cpp	ALBW-345
+001788DC	src/work7/gpt16/func_001788DC.cpp	yes	src/game/common/message_window.cpp	ALBW-403
 00178D58	src/work8/perm_server/00178D58_match.cpp	yes	src/game/layout/text_box.cpp	ALBW-284
 0017A4F8	src/work7/gpt16/func_0017A4F8.cpp	yes	src/game/layout/text_box.cpp	ALBW-284
 00199F6C	src/work5/templater/gen/func_00199F6C.cpp	yes	src/game/sound/sound_frame.cpp	ALBW-363
@@ -367,6 +368,8 @@ address	upstream_source	left_out	ours	story
 002313DC	src/work8/lead/matched_1020/002313DC_replace_retype.cpp	yes	src/game/common/layout_holder.cpp	ALBW-308
 00231448	src/work7/gpt16/func_00231448.cpp	yes	src/game/common/layout_holder.cpp	ALBW-302
 00231524	src/work8/lead/matched_1020/00231524.c	yes	src/game/common/layout_holder.cpp	ALBW-302
+002316CC	src/work8/lead/matched_1020/002316CC_replace_drafter_1211.cpp	yes	src/game/common/layout_holder.cpp	ALBW-403
+0023194C	src/work8/lead/matched_1020/0023194C.cpp	yes	src/game/common/layout_holder.cpp	ALBW-403
 002319D0	src/work7/gpt16/func_002319D0_nw.cpp	yes	src/game/common/object_0070b800.cpp	ALBW-319
 00232384	src/work8/lead/matched_1020/00232384_replace_pragma1126.cpp	yes	src/game/common/layout_holder.cpp	ALBW-302
 00232468	src/work5/templater/gen/func_00232468.cpp	yes	src/game/common/layout_holder.cpp	ALBW-302
@@ -1092,6 +1095,25 @@ address	upstream_source	left_out	ours	story
 00450178	src/work5/templater/gen/func_00450178.cpp	yes	src/game/common/file_select_button.cpp	ALBW-385
 00450180	src/work8/lead/matched_1020/00450180_replace_drafter_1211.cpp	yes	src/game/common/file_select_button.cpp	ALBW-385
 0045020C	src/work8/lead/matched_1020/0045020C_replace_tools4f_1127.cpp	yes	src/game/common/file_select_button.cpp	ALBW-385
+0045DBB0	src/work8/lead/matched_1020/0045DBB0_replace_pragma1126.c	yes	src/game/common/file_select_info.cpp	ALBW-403
+0045DBFC	src/work7/gpt19/func_0045DBFC.cpp	yes	src/game/common/file_select_info.cpp	ALBW-403
+0045DC34	src/work8/lead/matched_1020/0045DC34_replace_pragma1126.c	yes	src/game/common/file_select_info.cpp	ALBW-403
+0045E248	src/work8/fam_rtti/func_0045E248.cpp	yes	src/game/common/file_select_info.cpp	ALBW-403
+0045E28C	src/work7/gpt19/func_0045E28C_nw.cpp	yes	src/game/common/file_select_info.cpp	ALBW-403
+0045E2B4	src/work7/gpt19/func_0045E2B4_nw.cpp	yes	src/game/common/file_select_info.cpp	ALBW-403
+0045E2E8	src/work7/ds5/func_0045E2E8_nw.cpp	yes	src/game/common/file_select_info.cpp	ALBW-403
+0045E308	src/work7/ds5/func_0045E308_nw.cpp	yes	src/game/common/file_select_info.cpp	ALBW-403
+0045E328	src/work7/gpt19/func_0045E328.cpp	yes	src/game/common/file_select_info.cpp	ALBW-403
+0045E3D8	src/work7/gpt19/func_0045E3D8.cpp	yes	src/game/common/file_select_info.cpp	ALBW-403
+0045E408	src/work7/ds5/func_0045E408.cpp	yes	src/game/common/file_select_info.cpp	ALBW-403
+0045E424	src/work7/gpt19/func_0045E424.cpp	yes	src/game/common/file_select_info.cpp	ALBW-403
+0045E438	src/work7/ds5/func_0045E438.cpp	yes	src/game/common/file_select_info.cpp	ALBW-403
+0045E49C	src/work5/templater/gen/func_0045E49C.cpp	yes	src/game/common/file_select_info.cpp	ALBW-403
+0045E4AC	src/work5/templater/gen/func_0045E4AC.cpp	yes	src/game/common/file_select_info.cpp	ALBW-403
+0045E5C4	src/work8/nm2/fwd/f_0045E5C4.cpp	yes	src/game/common/file_select_info.cpp	ALBW-403
+0045E5CC	src/work8/lead/matched_1020/0045E5CC_replace_flags_1128.c	yes	src/game/common/file_select_info.cpp	ALBW-403
+0045E5F0	src/work7/gpt19/func_0045E5F0_nw.cpp	yes	src/game/common/file_select_info.cpp	ALBW-403
+0045E618	src/work7/gpt19/func_0045E618_nw.cpp	yes	src/game/common/file_select_info.cpp	ALBW-403
 00462548	src/work8/perm_local/imported/func_00462548.c	yes	src/game/common/layout_holder.cpp	ALBW-319
 00462590	src/work8/lead/matched_1020/00462590.cpp	yes	src/game/common/layout_holder.cpp	ALBW-319
 004626B4	src/work7/gpt27/func_004626B4.cpp	yes	src/game/common/layout_holder.cpp	ALBW-319
@@ -1820,6 +1842,7 @@ address	upstream_source	left_out	ours	story
 0057049C	src/work5/templater/gen/func_0057049C.cpp	yes	src/game/sound/sound_entries.cpp	ALBW-182
 005704A4	src/work8/H1/func_005704A4.cpp	yes	src/game/sound/sound_entries.cpp	ALBW-182
 00576194	src/work7/ds7/chain5base.cpp	no	src/game/common/file_select_list.h	ALBW-347
+00576338	src/work7/ds7/chain5base.cpp	no	src/game/common/file_select_info.h	ALBW-403
 0057C8E0	src/work8/lead/matched_1020/0057C8E0_replace_gnu_p4_004B9748.cpp	yes	src/game/common/layout_holder.h	ALBW-346
 0057C940	src/work8/lead/matched_1020/0057C940_replace_gnu_p4_004B9748.cpp	yes	src/game/common/layout_holder.h	ALBW-346
 0057D058	src/work8/lead/matched_1020/0057D058_replace_gnu_p4_004B9748.cpp	yes	src/game/common/layout_holder.h	ALBW-346
@@ -1989,6 +2012,7 @@ address	upstream_source	left_out	ours	story
 0066C19C	src/work8/opus_fam/a1/006563C8.cpp	no	src/game/common/state_mgr.h	ALBW-308
 0066C748	src/work8/opus_fam/a1/006563C8.cpp	no	src/game/common/state_mgr.h	ALBW-308
 0066D544	src/work8/lead/matched_1020/0066D544_replace_weak2tmpl_1127.cpp	yes	src/game/common/state_mgr.h	ALBW-347
+0066D78C	src/work8/opus_fam/a1/006563C8.cpp	no	src/game/common/state_mgr.h	ALBW-403
 0066E58C	src/work8/opus7/0066BE5C.cpp	no	src/game/common/state_mgr.h	ALBW-385
 00676328	src/work7/gpt22/probe_00676328_separateload0.cpp	yes	src/game/sdk/os_sync.cpp	ALBW-127
 00676478	src/work7/gpt30/func_00676478_late.cpp	yes	src/game/sdk/os_sync.cpp	ALBW-127
@@ -2055,6 +2079,7 @@ address	upstream_source	left_out	ours	story
 0068BB24	src/work7/gpt22/func_0068BB24.cpp	yes	src/game/sead/delegate.h	ALBW-138
 0068C464	src/work7/gpt22/func_0068C464.cpp	yes	src/game/sead/delegate.h	ALBW-127
 0069141C	src/work7/gpt22/probe_0069141C_null0.cpp	yes	src/game/graphics/text_writer.cpp	ALBW-284
+00691454	src/work7/gpt22/func_00691454.cpp	yes	src/game/graphics/text_writer.cpp	ALBW-403
 00691BB0	src/work5/templater/gen/func_00691BB0.cpp	yes	src/game/sound/sound_effects.h	ALBW-88
 00691BC0	src/work5/templater/gen/func_00691BC0.cpp	yes	src/game/sound/sound_effects.h	ALBW-88
 00691BD0	src/work8/opus_tiny/f691BD0.cpp	yes	src/game/sead/safe_string.h	ALBW-136

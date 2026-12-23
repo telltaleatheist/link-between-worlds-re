@@ -12,6 +12,7 @@
 #include "e_image.h"
 #include "file_button_ops.h"
 #include "file_choice_ops.h"
+#include "file_info_ops.h"
 #include "file_list_image.h"
 #include "first_ops.h"
 #include "game/app/engine_singleton.h"
@@ -256,7 +257,7 @@ inline void standIn() {
     p.leaveCamera = [](albw::FileSelectCamera* c) { log(0x00122E08, {c == current()->camera}); };
     p.fileSelect = [](albw::TaskFileSelect* t) { log(0x0029CC88, {t == current()}); };
     answerButtons();
-    p.makeFile = [](void* b) { return screen<albw::UiNode4B9A10>(0x0045E644, b); };
+    answerInfo();
     p.makeGuide = [](void* b) { return screen<albw::UiNode4B9A10>(0x00475CC4, b); };
     albw::SaveData::sNameFile = [](uint8_t* name) {
         log(0x00320DB0, {uint32_t(name - albw::SaveData::sInstance->current->bytes())});
@@ -309,6 +310,13 @@ inline albw::UiNode* makeAlone(uint32_t which, uint32_t file, BlockImage& image)
     if (which == 5) {
         auto* const n = albw::game_new<albw::FileButton>(uint8_t(file));
         file_button_image::button(image, *n);
+        layout_build_image::leftInGivenBack(image, *n->m1C->layout);
+        return n;
+    }
+    if (which == 6) {
+        void* const block = sead::allocFromCurrentHeap(albw::FileSelectInfo::k3dsSize, sizeof(albw::FileSelectInfo));
+        auto* const n = new (block) albw::FileSelectInfo(sead::Heap::address3ds(block));
+        file_info_image::info(image, *n);
         layout_build_image::leftInGivenBack(image, *n->m1C->layout);
         return n;
     }
@@ -464,7 +472,7 @@ inline std::string line() {
     }
     if (const FileSelectScreens* f = FileSelectScreens::sInstance)
         for (const albw::UiNode4B9A10* n : {static_cast<albw::UiNode4B9A10*>(f->title), static_cast<albw::UiNode4B9A10*>(f->logo),
-                                            f->file, f->guide, static_cast<albw::UiNode4B9A10*>(f->files), static_cast<albw::UiNode4B9A10*>(f->frame), static_cast<albw::UiNode4B9A10*>(f->backdrop)})
+                                            static_cast<albw::UiNode4B9A10*>(f->file), f->guide, static_cast<albw::UiNode4B9A10*>(f->files), static_cast<albw::UiNode4B9A10*>(f->frame), static_cast<albw::UiNode4B9A10*>(f->backdrop)})
             out += "|n" + node(n);
     if (const albw::Object70B800* ui = albw::Object70B800::sInstance)
         if (ui->capture)
@@ -931,7 +939,7 @@ bool op(const std::string& name, const std::vector<std::string>& words, X x0, se
         answer = "-";
         gStopping = false;
         return true;
-    } else if (!buttonOp(verb, words, x, gLog) && !choiceOp(verb, words, x, gLog)) {
+    } else if (!infoOp(verb, words, x, gLog) && !buttonOp(verb, words, x, gLog) && !choiceOp(verb, words, x, gLog)) {
         std::fprintf(stderr, "title_ops: no %s\n", verb.c_str());
         std::exit(2);
     }

@@ -150,12 +150,13 @@ three parts). The first part (0 to 0xDFB) is the game's player data; its CRC is 
 | offset | size | what | where it comes from |
 |---|---|---|---|
 | 0x00 | 8 | two words, set to 8 and 0 at a new game: a room's kind and number, which the file select shows behind it (docs/stages.md); what else reads them not checked | `0x001DF4E4`, `0x0029CFE0` |
+| 0x0C | up to 0x33 | the place it was saved in, as the name of its message: "file/label" | the file select shows it, `0x0045E150`; `0x00320BF8` writes the one for Link's house |
 | 0x40 to 0xBF | 0x80 | the flag-bit array: flag id to bit number by the table at `0x00120B44`, test is `word[bit >> 5] & (1 << (bit & 31))` | cleared by `0x00110490` at `0x001DF56C`; which flag is which not checked |
 | 0xC0 to 0x25F | 0x1A0 | **the player block**, below | `0x001DF4A0` clears it, the loader `0x002554A0` reads it into the live state |
 | 0x260 | 2 | a random 16-bit value (or the argument) written at a new game | `0x001DF500`; what reads it not checked |
 | 0x360 + 0xF0 = 0x450 | 20 | the item screen's order: bytes 0 to 19 at a new game | `0x001DF540`; the Items page has 20 slots |
 | 0x560 to 0xD5F | 32 x 0x40 | cleared at a new game | `0x001DF574`; meaning not checked |
-| 0xD60 to 0xD7F, 0xD80 to 0xDDF | 0x20, 0x60 | cleared at a new game; byte 0xD76 is read by the file select as a flag (meaning not checked) | `0x001DF590`, `0x0045DF2C` |
+| 0xD60 to 0xD7F, 0xD80 to 0xDDF | 0x20, 0x60 | cleared at a new game; the player's name is at 0xD60, 16-bit characters; byte 0xD76 is not 0 for a file in the hard mode | `0x001DF590`, `0x0045E51C`, `0x0045DF2C` (it picks the message `T_FileNumber_Hard_00`) |
 | 0xDE0 to 0xDF7 | 6 words | cleared at a new game | `0x001DF484`; meaning not checked |
 | 0xDFC | 4 | CRC-32 of 0 to 0xDFB | `0x001DF5A8` to `0x001DF5B4` |
 
@@ -179,8 +180,9 @@ the table at `0x00694E87`, which we take to be the item bytes' ids) from `block[
 item 0 and **armor** from item 31, `value - 2` held to 0 to 2.
 
 Why those: `0x00537B38` returns the sword's level from item 0 (2, 3, 4, 5 give 0 to 3, anything else 4: none), and the debug "everything" fill `0x00255DE8`
-sets item 0 to 3 and the rest to 2. Item 31 is the only item whose loader range starts at 2 and is 2 at a new game; that it is the clothes (the Gear page's
-"Clothes" slot) is **our reading, not checked by a named getter**.
+sets item 0 to 3 and the rest to 2. Item 31 is the only item whose loader range starts at 2 and is 2 at a new game; that it is the clothes is confirmed by the file select, which
+gives its byte (0xE7 of the slot) to the animation of the group `G_Clothes_00`. It gives item 0's (0xC8) to `G_Sword_00` and item 1's
+(0xC9) to `G_Shield_00`: item 1 is the shield (docs/file-select.md, "What the top screen shows of a file").
 
 **The flag array (ALBW-81; read from code, not checked against a real save).** Flag ids are small numbers the game's code passes as constants or reads
 from its data tables. `0x00120B44` turns an id into a bit number through a table of 16-bit values that begins at `0x0069BC52` (1,017 different values from 0

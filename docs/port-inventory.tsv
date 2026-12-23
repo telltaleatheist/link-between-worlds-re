@@ -2206,7 +2206,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0012F0E0	252	unmatched		unknown	no evidence	src/game/layout/text_box.cpp nw::lyt::GameTextBox::narrowToFit	startup_layout_auto_scale				
 0012F1DC	428	unmatched		unknown	no evidence	src/game/layout/text_box.cpp nw::lyt::GameTextBox::readUserData	startup_layout_user_data				
 0012F388	220	honest	src/work8/lead/matched_1020/0012F388.cpp	unknown	no evidence				layout		
-0012F464	112	unmatched		unknown	no evidence						
+0012F464	112	unmatched		unknown	no evidence	src/game/layout/text_box.cpp nw::lyt::GameTextBox::setString	file_info_parts				
 0012F4D4	312	unmatched		unknown	no evidence	src/game/layout/text_box.cpp nw::lyt::GameTextBox::GameTextBox	startup_text_box				
 0012F60C	32	honest	src/work7/gpt15/variants/0012F60C/v0.cpp	unknown	no evidence	src/game/graphics/camera_reset.cpp albw::display::RenderSingleton::setFar	play_camera_step		layout		
 0012F62C	304	unmatched		unknown	no evidence	src/game/graphics/holder_2c3034.cpp RenderSingleton::dropEyeViews	startup_eye_views_made				
@@ -3336,7 +3336,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001779DC	3504	unmatched		unknown	no evidence						
 0017878C	40	honest	src/work7/gpt16/func_0017878C.cpp	unknown	no evidence				layout		
 001787B4	296	unmatched		unknown	no evidence						
-001788DC	16	honest	src/work7/gpt16/func_001788DC.cpp	unknown	no evidence				free		001788EC
+001788DC	16	honest	src/work7/gpt16/func_001788DC.cpp	unknown	no evidence	src/game/common/message_window.cpp MessageText::begin	file_info_shows		free		001788EC
 001788EC	508	unmatched		unknown	no evidence						
 00178AE8	108	unmatched		unknown	no evidence						
 00178B54	8	honest	src/work5/templater/gen/func_00178B54.cpp	unknown	no evidence				layout		00178B5C
@@ -6006,10 +6006,10 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002314C0	100	honest	src/work8/sol1/002314C0_nw.cpp	game-ui	sandwich-wide: 23 unlabelled between 0023146C and 00232320				free		00231524
 00231524	116	honest	src/work8/lead/matched_1020/00231524.c	unknown	no evidence	src/game/common/layout_holder.cpp LayoutPlay::holdAtEnd	startup_layout_nodes		layout		
 00231598	308	no_source		game-ui	sandwich-wide: 23 unlabelled between 0023146C and 00232320						002316CC
-002316CC	168	honest	src/work8/lead/matched_1020/002316CC_replace_drafter_1211.cpp	unknown	no evidence				layout		
+002316CC	168	honest	src/work8/lead/matched_1020/002316CC_replace_drafter_1211.cpp	unknown	no evidence	src/game/common/layout_holder.cpp LayoutPlay::holdAt	file_info_parts		layout		
 00231774	76	honest	src/work8/lead/matched_1020/00231774.cpp	game-ui	sandwich-wide: 23 unlabelled between 0023146C and 00232320				layout		002317C0
 002317C0	396	unmatched		unknown	no evidence	src/game/common/layout_holder.cpp LayoutPlay::play	startup_layout_nodes				
-0023194C	72	honest	src/work8/lead/matched_1020/0023194C.cpp	game-ui	sandwich-wide: 23 unlabelled between 0023146C and 00232320				layout		
+0023194C	72	honest	src/work8/lead/matched_1020/0023194C.cpp	game-ui	sandwich-wide: 23 unlabelled between 0023146C and 00232320	src/game/common/layout_holder.cpp LayoutPlay::setFrame	file_info_parts		layout		
 00231994	36	honest	src/work7/ds7/hid/init5.cpp	game-ui	sandwich-wide: 23 unlabelled between 0023146C and 00232320				free		
 002319B8	16	honest	src/work5/templater/gen/func_002319B8.cpp	game-ui	sandwich-wide: 23 unlabelled between 0023146C and 00232320				layout		
 002319C8	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich-wide: 23 unlabelled between 0023146C and 00232320	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_1		free		
@@ -15251,37 +15251,37 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0045B640	524	honest	src/work8/lead/matched_1020/0045B640.cpp	game-ui	vtable: 12 labelled in its table(s) agree				layout		
 0045B84C	784	unmatched		game-ui	sandwich: 1 unlabelled between 0045B640 and 0045BB5C						
 0045BB5C	7756	unmatched		game-ui	string: L_Start_00 (2)	src/game/common/file_select_list.cpp FileSelectList::FileSelectList	file_list,title_made				
-0045D9A8	520	unmatched		game-ui	vtable: 12 labelled in its table(s) agree						
-0045DBB0	72	honest	src/work8/lead/matched_1020/0045DBB0_replace_pragma1126.c	game-ui	vtable: 11 labelled in its table(s) agree				casts		
+0045D9A8	520	unmatched		game-ui	vtable: 12 labelled in its table(s) agree	src/game/common/file_select_info.cpp FileSelectInfo::shown	file_info_states				
+0045DBB0	72	honest	src/work8/lead/matched_1020/0045DBB0_replace_pragma1126.c	game-ui	vtable: 11 labelled in its table(s) agree	src/game/common/file_select_info.cpp FileSelectInfo::startShown	file_info_states		casts		
 0045DBF8	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich: 3 unlabelled between 0045DBB0 and 0045DCB0	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_2		free		
-0045DBFC	56	honest	src/work7/gpt19/func_0045DBFC.cpp	game-ui	sandwich: 3 unlabelled between 0045DBB0 and 0045DCB0				layout		
-0045DC34	124	honest	src/work8/lead/matched_1020/0045DC34_replace_pragma1126.c	game-ui	sandwich: 3 unlabelled between 0045DBB0 and 0045DCB0				casts		
-0045DCB0	1432	unmatched		game-ui	string: P_Sword_00 (1)						
-0045E248	60	honest	src/work8/fam_rtti/func_0045E248.cpp	game-ui	sandwich-wide: 25 unlabelled between 0045DCB0 and 0045F114				free		
+0045DBFC	56	honest	src/work7/gpt19/func_0045DBFC.cpp	game-ui	sandwich: 3 unlabelled between 0045DBB0 and 0045DCB0	src/game/common/file_select_info.cpp FileSelectInfo::enterIn	file_info_states		layout		
+0045DC34	124	honest	src/work8/lead/matched_1020/0045DC34_replace_pragma1126.c	game-ui	sandwich: 3 unlabelled between 0045DBB0 and 0045DCB0	src/game/common/file_select_info.cpp FileSelectInfo::executeScroll	file_info_states		casts		
+0045DCB0	1432	unmatched		game-ui	string: P_Sword_00 (1)	src/game/common/file_select_info.cpp FileSelectInfo::fill	file_info_shows				
+0045E248	60	honest	src/work8/fam_rtti/func_0045E248.cpp	game-ui	sandwich-wide: 25 unlabelled between 0045DCB0 and 0045F114	src/game/common/file_select_info.cpp FileSelectInfo::enterOut	file_info_states		free		
 0045E284	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich-wide: 25 unlabelled between 0045DCB0 and 0045F114	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_2		free		
 0045E288	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich-wide: 25 unlabelled between 0045DCB0 and 0045F114	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_2		free		
-0045E28C	40	honest	src/work7/gpt19/func_0045E28C_nw.cpp	game-ui	sandwich-wide: 25 unlabelled between 0045DCB0 and 0045F114				free		
-0045E2B4	40	honest	src/work7/gpt19/func_0045E2B4_nw.cpp	game-ui	sandwich-wide: 25 unlabelled between 0045DCB0 and 0045F114				layout		
+0045E28C	40	honest	src/work7/gpt19/func_0045E28C_nw.cpp	game-ui	sandwich-wide: 25 unlabelled between 0045DCB0 and 0045F114	src/game/common/file_select_info.cpp FileSelectInfo::executeChangeEnd	file_info_states		free		
+0045E2B4	40	honest	src/work7/gpt19/func_0045E2B4_nw.cpp	game-ui	sandwich-wide: 25 unlabelled between 0045DCB0 and 0045F114	src/game/common/file_select_info.cpp FileSelectInfo::executeScrollOut	file_info_states		layout		
 0045E2DC	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich-wide: 25 unlabelled between 0045DCB0 and 0045F114	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_2		free		
 0045E2E0	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich-wide: 25 unlabelled between 0045DCB0 and 0045F114	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_2		free		
 0045E2E4	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich-wide: 25 unlabelled between 0045DCB0 and 0045F114	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_2		free		
-0045E2E8	32	honest	src/work7/ds5/func_0045E2E8_nw.cpp	game-ui	sandwich-wide: 25 unlabelled between 0045DCB0 and 0045F114				free		
-0045E308	32	honest	src/work7/ds5/func_0045E308_nw.cpp	game-ui	sandwich-wide: 25 unlabelled between 0045DCB0 and 0045F114				free		
-0045E328	24	honest	src/work7/gpt19/func_0045E328.cpp	game-ui	sandwich-wide: 25 unlabelled between 0045DCB0 and 0045F114				layout		
-0045E340	152	unmatched		game-ui	sandwich-wide: 25 unlabelled between 0045DCB0 and 0045F114						
-0045E3D8	48	honest	src/work7/gpt19/func_0045E3D8.cpp	game-ui	sandwich-wide: 25 unlabelled between 0045DCB0 and 0045F114				free		
-0045E408	28	honest	src/work7/ds5/func_0045E408.cpp	game-ui	sandwich-wide: 25 unlabelled between 0045DCB0 and 0045F114				free		
-0045E424	20	honest	src/work7/gpt19/func_0045E424.cpp	game-ui	sandwich-wide: 25 unlabelled between 0045DCB0 and 0045F114				free		
-0045E438	100	honest	src/work7/ds5/func_0045E438.cpp	game-ui	sandwich-wide: 25 unlabelled between 0045DCB0 and 0045F114				layout		
-0045E49C	16	honest	src/work5/templater/gen/func_0045E49C.cpp	game-ui	sandwich-wide: 25 unlabelled between 0045DCB0 and 0045F114				free		
-0045E4AC	8	honest	src/work5/templater/gen/func_0045E4AC.cpp	game-ui	sandwich-wide: 25 unlabelled between 0045DCB0 and 0045F114				layout		0045E4B4
-0045E4B4	272	unmatched		game-ui	sandwich-wide: 25 unlabelled between 0045DCB0 and 0045F114						
-0045E5C4	8	honest	src/work8/nm2/fwd/f_0045E5C4.cpp	game-ui	sandwich-wide: 25 unlabelled between 0045DCB0 and 0045F114				layout		0045E5CC
-0045E5CC	36	honest	src/work8/lead/matched_1020/0045E5CC_replace_flags_1128.c	game-ui	sandwich-wide: 25 unlabelled between 0045DCB0 and 0045F114				casts		
-0045E5F0	40	honest	src/work7/gpt19/func_0045E5F0_nw.cpp	game-ui	sandwich-wide: 25 unlabelled between 0045DCB0 and 0045F114				free		
-0045E618	40	honest	src/work7/gpt19/func_0045E618_nw.cpp	game-ui	sandwich-wide: 25 unlabelled between 0045DCB0 and 0045F114				free		
+0045E2E8	32	honest	src/work7/ds5/func_0045E2E8_nw.cpp	game-ui	sandwich-wide: 25 unlabelled between 0045DCB0 and 0045F114	src/game/common/file_select_info.cpp FileSelectInfo::executeScrollWait	file_info_states		free		
+0045E308	32	honest	src/work7/ds5/func_0045E308_nw.cpp	game-ui	sandwich-wide: 25 unlabelled between 0045DCB0 and 0045F114	src/game/common/file_select_info.cpp FileSelectInfo::executeChangeStart	file_info_states		free		
+0045E328	24	honest	src/work7/gpt19/func_0045E328.cpp	game-ui	sandwich-wide: 25 unlabelled between 0045DCB0 and 0045F114	src/game/common/file_select_info.cpp FileSelectInfo::enterOutWait	file_info_states		layout		
+0045E340	152	unmatched		game-ui	sandwich-wide: 25 unlabelled between 0045DCB0 and 0045F114	src/game/common/file_select_info.cpp FileSelectInfo::placeCopy	file_info_states				
+0045E3D8	48	honest	src/work7/gpt19/func_0045E3D8.cpp	game-ui	sandwich-wide: 25 unlabelled between 0045DCB0 and 0045F114	src/game/common/file_select_info.cpp FileSelectInfo::enterChangeEnd	file_info_states		free		
+0045E408	28	honest	src/work7/ds5/func_0045E408.cpp	game-ui	sandwich-wide: 25 unlabelled between 0045DCB0 and 0045F114	src/game/common/file_select_info.cpp FileSelectInfo::enterScrollOut	file_info_states		free		
+0045E424	20	honest	src/work7/gpt19/func_0045E424.cpp	game-ui	sandwich-wide: 25 unlabelled between 0045DCB0 and 0045F114	src/game/common/file_select_info.cpp FileSelectInfo::enterScrollNone	file_info_states		free		
+0045E438	100	honest	src/work7/ds5/func_0045E438.cpp	game-ui	sandwich-wide: 25 unlabelled between 0045DCB0 and 0045F114	src/game/common/file_select_info.cpp FileSelectInfo::enterScrollWait	file_info_states		layout		
+0045E49C	16	honest	src/work5/templater/gen/func_0045E49C.cpp	game-ui	sandwich-wide: 25 unlabelled between 0045DCB0 and 0045F114	src/game/common/file_select_info.cpp FileSelectInfo::enterChangeStart	file_info_states		free		
+0045E4AC	8	honest	src/work5/templater/gen/func_0045E4AC.cpp	game-ui	sandwich-wide: 25 unlabelled between 0045DCB0 and 0045F114	src/game/common/file_select_info.cpp FileSelectInfo::showFile	file_info_states,file_button_states		layout		0045E4B4
+0045E4B4	272	unmatched		game-ui	sandwich-wide: 25 unlabelled between 0045DCB0 and 0045F114	src/game/common/file_select_info.cpp FileSelectInfo::showFile	file_info_states,file_button_states				
+0045E5C4	8	honest	src/work8/nm2/fwd/f_0045E5C4.cpp	game-ui	sandwich-wide: 25 unlabelled between 0045DCB0 and 0045F114	src/game/common/file_select_info.cpp FileSelectInfo::fileGone	file_info_states,file_button_states		layout		0045E5CC
+0045E5CC	36	honest	src/work8/lead/matched_1020/0045E5CC_replace_flags_1128.c	game-ui	sandwich-wide: 25 unlabelled between 0045DCB0 and 0045F114	src/game/common/file_select_info.cpp FileSelectInfo::fileGone	file_info_states,file_button_states		casts		
+0045E5F0	40	honest	src/work7/gpt19/func_0045E5F0_nw.cpp	game-ui	sandwich-wide: 25 unlabelled between 0045DCB0 and 0045F114	src/game/common/file_select_info.cpp FileSelectInfo::executeIn	file_info_states		free		
+0045E618	40	honest	src/work7/gpt19/func_0045E618_nw.cpp	game-ui	sandwich-wide: 25 unlabelled between 0045DCB0 and 0045F114	src/game/common/file_select_info.cpp FileSelectInfo::executeOut	file_info_states		free		
 0045E640	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich-wide: 25 unlabelled between 0045DCB0 and 0045F114	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_2		free		
-0045E644	2768	unmatched		game-ui	sandwich-wide: 25 unlabelled between 0045DCB0 and 0045F114						
+0045E644	2768	unmatched		game-ui	sandwich-wide: 25 unlabelled between 0045DCB0 and 0045F114	src/game/common/file_select_info.cpp FileSelectInfo::FileSelectInfo	file_info_made				
 0045F114	32	honest	src/work7/ds5/func_0045F114.cpp	game-ui	vtable: 36 labelled in its table(s) agree				free		
 0045F134	44	honest	src/work8/lead/matched_1020/0045F134_replace_f16.cpp	game-ui	vtable: 32 labelled in its table(s) agree				layout		
 0045F160	24	honest	src/work5/templater/gen/func_0045F160.cpp	game-ui	vtable: 44 labelled in its table(s) agree				free		
@@ -20507,7 +20507,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00569254	16	honest	src/work7/gpt21/func_00569254.cpp	unknown	no evidence	src/game/layout/text_box.h nw::lyt::TextBox::getMaterial	startup_layout_text_draw		layout		
 00569264	156	unmatched		unknown	no evidence	src/game/layout/drawer_text.cpp nw::lyt::TextBox::placeInBox	startup_layout_text_draw				
 00569300	16	honest	src/work5/templater/gen/func_00569300.cpp	unknown	no evidence	src/game/layout/text_box.h nw::lyt::TextBox::getMaterialNum	startup_layout_text_draw		layout		
-00569310	400	unmatched		game-ui	callers: all 7 callers are game-ui						
+00569310	400	unmatched		game-ui	callers: all 7 callers are game-ui	src/game/layout/text_box.cpp nw::lyt::TextBox::textRect	file_info_parts				
 005694A0	192	unmatched		unknown	no evidence	src/game/layout/drawer_text.cpp nw::lyt::TextBox::textMatrix	startup_layout_text_draw				
 00569560	12	honest	src/work5/templater/gen/func_00569560.cpp	unknown	no evidence				free		
 0056956C	12	honest	src/work5/templater/gen/func_0056956C.cpp	unknown	no evidence				free		
@@ -20904,7 +20904,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00576158	8	honest	src/work5/templater/gen/func_00576158.cpp	unknown	no evidence				layout		00576160
 00576160	52	honest	src/work7/gpt21/func_00576160.cpp	unknown	no evidence				layout		
 00576194	420	honest	src/work7/ds7/chain5base.cpp	unknown	no evidence	src/game/common/file_select_list.h FileSelectList (C++'s own type information)			layout		
-00576338	420	honest	src/work7/ds7/chain5base.cpp	unknown	no evidence				layout		
+00576338	420	honest	src/work7/ds7/chain5base.cpp	unknown	no evidence	src/game/common/file_select_info.h FileSelectInfo (C++'s own type information)			layout		
 005764DC	500	honest	src/work7/ds7/chain6base.cpp	unknown	no evidence				layout		
 005766D0	420	honest	src/work7/ds7/chain5base.cpp	unknown	no evidence				layout		
 00576874	60	honest	src/work8/nm3/v5768_merge2_nw.cpp	unknown	no evidence				layout		
@@ -21179,7 +21179,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 005822A0	136	unmatched		unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070C8E0::flagOf	startup_sound_commands				
 00582328	96	honest	src/work8/sol1/00582328.cpp	enemies	sandwich-wide: 20 unlabelled between 005821DC and 005830CC	src/game/message/msg_mgr.cpp albw::MsgMgr::findTexts	startup_text_search		layout		
 00582388	88	honest	src/work8/sol2/session5/00582388.cpp	enemies	sandwich-wide: 20 unlabelled between 005821DC and 005830CC	src/game/layout/text_box.cpp projectColor	startup_text_box		layout		
-005823E0	708	unmatched		enemies	sandwich-wide: 20 unlabelled between 005821DC and 005830CC						
+005823E0	708	unmatched		enemies	sandwich-wide: 20 unlabelled between 005821DC and 005830CC	src/game/message/msg_mgr.cpp MsgMgr::findByPath	file_info_parts				
 005826A4	436	honest	src/work8/lead/matched_1020/005826A4_replace_drafter_1211.cpp	unknown	no evidence	src/game/message/msg_mgr.cpp albw::MsgMgr::findMessage	startup_text_search		layout		
 00582858	48	honest	src/work7/gpt29/func_00582858.cpp	enemies	sandwich-wide: 20 unlabelled between 005821DC and 005830CC	src/game/message/msg_mgr.cpp albw::MsgText::text	startup_text_search		layout		
 00582888	32	honest	src/work7/gpt29/func_00582888.cpp	enemies	sandwich-wide: 20 unlabelled between 005821DC and 005830CC	src/game/message/msg_mgr.cpp albw::MsgText::textLength	startup_text_search		free		
@@ -21199,7 +21199,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00583420	340	honest	src/work7/ds7/chain4base.cpp	unknown	no evidence				layout		
 00583574	260	honest	src/work7/ds7/chain3base.cpp	unknown	no evidence				layout		
 00583678	284	unmatched		unknown	no evidence	src/game/layout/text_box.cpp widthTaken	startup_layout_auto_scale				
-00583794	376	unmatched		unknown	no evidence						
+00583794	376	unmatched		unknown	no evidence	src/game/message/msg_mgr.cpp FoundMessage::copyPlain	file_info_parts				
 0058390C	184	honest	src/work8/lead/matched_1020/0058390C_replace_weak2tmpl_1127.cpp	unknown	no evidence				layout		
 005839C4	344	unmatched		actor-base	actor-base: in 166 classes' vtables, player only by vtable						
 00583B1C	112	honest	src/work8/F1/gen31/d_idx0_if.cpp	unknown	no evidence				layout		
@@ -25216,8 +25216,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0066D3F0	340	honest	src/work8/lead/matched_1020/0066D3F0.cpp	unknown	no evidence				layout		
 0066D544	208	honest	src/work8/lead/matched_1020/0066D544_replace_weak2tmpl_1127.cpp	game-ui	callers: all 48 callers are game-ui	src/game/common/state_mgr.h StateMgr::changeState (the file select list's two machines)	file_list		layout		
 0066D614	376	unmatched		unknown	no evidence	src/game/common/file_select_list.cpp setUp (the set-up of each of the two state machines)	file_list,title_made				
-0066D78C	324	honest	src/work8/opus_fam/a1/006563C8.cpp	game-ui	callers: all 10 callers are game-ui				layout		
-0066D8D0	344	no_source		unknown	no evidence						
+0066D78C	324	honest	src/work8/opus_fam/a1/006563C8.cpp	game-ui	callers: all 10 callers are game-ui	src/game/common/state_mgr.h StateMgr::changeState	file_info_made,file_info_states		layout		
+0066D8D0	344	no_source		unknown	no evidence	src/game/common/file_select_info.cpp setUp (StateMgr::allocTables, allocNames)	file_info_made				
 0066DA28	324	honest	src/work8/opus_fam/a1/006563C8.cpp	game-ui	callers: all 6 callers are game-ui				layout		
 0066DB6C	324	honest	src/work8/opus_fam/a1/006563C8.cpp	unknown	no evidence				layout		
 0066DCB0	324	honest	src/work8/opus_fam/a1/006563C8.cpp	unknown	no evidence				layout		
@@ -26040,7 +26040,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00691234	116	honest	src/work7/gpt22/probe_00691234_commonfloat0.cpp	unknown	no evidence				layout		
 006912A8	372	unmatched		unknown	no evidence						
 0069141C	56	honest	src/work7/gpt22/probe_0069141C_null0.cpp	unknown	no evidence	src/game/graphics/text_writer.cpp nw::font::TextWriter::lineHeight	startup_text_box		layout		
-00691454	72	honest	src/work7/gpt22/func_00691454.cpp	unknown	no evidence				free		
+00691454	72	honest	src/work7/gpt22/func_00691454.cpp	unknown	no evidence	src/game/graphics/text_writer.cpp TextWriter::calcStringRect	file_info_parts		free		
 0069149C	196	unmatched		unknown	no evidence	src/game/sead/str_tree_map.h sead::StrTreeMap::find	startup_messages,course_messages,course_read				
 00691560	8	honest	src/work5/templater/gen/func_00691560.cpp	unknown	no evidence	src/work5/templater/gen/func_00691560.cpp (upstream source, built natively)	upstream_unknown_19		free		
 00691568	388	unmatched		unknown	no evidence	src/game/sead/safe_string.cpp sead::rfind	startup_boot				
