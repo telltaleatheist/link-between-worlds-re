@@ -5,7 +5,9 @@
 
 #include "game/common/mem_copy.h"
 #include "game/common/not_ported.h"
+#include "game/graphics/drawer_told.h"
 #include "game/graphics/gpu_memory.h"
+#include "game/sdk/gr_shader.h"
 #include "game/sdk/gx.h"
 #include "game/sead/heap.h"
 
@@ -145,6 +147,28 @@ constexpr uint32_t kDrawState[54] = {
     0x0FF00FF0, 0x804F00F8, 0x00000000, 0x00010001, 0x00000000, 0x00000000,
 };
 
+// The same as our renderer is told them: no lights and no fog, every pixel mixed by its alpha, and the combiner's last three stages, which
+// turn the text's or picture's grey into a color between the black color (stage 4's) and the white one (stage 3's), times the corners' own.
+void tellDrawState() {
+    using namespace drawer_told;
+    tellAlphaBlend();
+    tell(AlphaTest{false, Compare::Never});
+    tell(AlphaReference{0});
+    tell(FogOn{false});
+    tell(FogDirection{false});
+    tell(CombinerBuffer{0, 0});
+    tell(LightingOn{false});
+    tell(ReadColor{true});
+    for (uint8_t unit = 0; unit < 3; ++unit)
+        tell(TextureLevels{unit, 0, 0, 0});
+    tell(ShadowLookup{0, false});
+    tell(FirstVertex{0});
+    tell(Shape::Triangles);
+    tellStage(3, {{kSrcConstant, kSrcConstant, kSrcConstant}, {kSrcConstant, kSrcConstant, kSrcConstant}});
+    tellStage(4, {{kSrcPrevious, kSrcConstant, kSrcPreviousBuffer}, {kSrcPrevious, kSrcConstant, kSrcPreviousBuffer}, kOpInterpolate, kOpInterpolate, kClear});
+    tellStage(5, {{kSrcPrimaryColor, kSrcPrevious, kSrcPrevious}, {kSrcPrimaryColor, kSrcPrevious, kSrcPrevious}, kOpModulate, kOpModulate, kClear});
+}
+
 // 0x006A813C (0x28 bytes): the tail.
 constexpr uint32_t kTail[10] = {
     0x00000000, 0x803F0232, 0x3F000000, 0x00000000, 0x00000000,
@@ -160,6 +184,7 @@ constexpr uint8_t kFirstComponent[20] = {0x00, 0x04, 0x08, 0x0C, 0x10, 0x0E, 0x1
 void flushDataCache(const void* data, uint32_t address, uint32_t size) {
     if (gpu::GpuDriver* d = gpu::State::instance().driver)
         d->flushDataCache(data, address, size);
+    albw_gfx::record::tell_changed(data, nn::gx::virtualToPhysical(address), size);
 }
 
 }  // namespace
@@ -214,6 +239,9 @@ void RectDrawer::buildCommands(uint8_t* block_, uint32_t block3ds, const uint8_t
         }
     flushDataCache(vertices, vertices3ds, kVertexBytes);   // 0x003E35DC
 
+    using namespace drawer_told;
+    if (told)
+        told->begin_list();
     uint32_t start[80];
     shaderStart(start);
     commands.append(start, sizeof(start));
@@ -267,6 +295,8 @@ void RectDrawer::buildCommands(uint8_t* block_, uint32_t block3ds, const uint8_t
                                    ((z << 8) >> 24) | (w << 8), (z << 16) | ((y << 8) >> 16),
                                    (x & 0x00FFFFFF) | (y << 24), 0};
         commands.append(words, 0x18);
+        using nn::gr::fromF24;
+        tell(Rows{Stage::Vertex, uint8_t(words[0]), {{{fromF24(x), fromF24(y), fromF24(z), fromF24(w)}}}});
     }
 
     // The vertex buffer's place (0x200, as a physical address in 8-byte units with its low four bits apart).
@@ -275,6 +305,7 @@ void RectDrawer::buildCommands(uint8_t* block_, uint32_t block3ds, const uint8_t
     const uint32_t place[7] = {aligned >> 3, 0x826F0200, 0x0000000F, 0, (physical - aligned) & 0x0FFFFFFF, 0,
                                0x10100000};
     commands.append(place, 0x1C);
+    tell(Inputs{{{Input::Array, Input::Float, 4, physical, 16}}});
     uint32_t vstate[37];
     vertexState(vstate);
     commands.append(vstate, 0x94);
@@ -350,6 +381,22 @@ void RectDrawer::buildCommands(uint8_t* block_, uint32_t block3ds, const uint8_t
     commands.append(kDrawState, sizeof(kDrawState));
     vertexAddress = aligned;
     tail.append(kTail, sizeof(kTail));
+    if (told) {   // the file's shaders and descriptors as programOf wants them; all were read above but the shaders past the first
+        std::vector<const uint8_t*> shaders;
+        for (uint32_t i = 0; i < f.u32(4, 0x004205C8); ++i)
+            shaders.push_back(shbin + f.u32(8 + 4 * i, 0x0042085C));
+        std::vector<uint32_t> descriptors;
+        for (uint32_t i = 0; i < f.u32(p + 0x14, 0x004207BC); ++i)
+            descriptors.push_back(f.u32(ops + 8 * i, 0x00420830));
+        tell(Shader{nn::gr::programOf(shaders.data(), uint32_t(shaders.size()), shbin + size, shbin + code, f.u32(p + 0xC, 0x00420714),
+                                      descriptors.data(), uint32_t(descriptors.size())),
+                    0, -1});
+        tellDrawState();
+        told->end_list(commands.base);
+        told->begin_list();
+        tell(InputValue{0, {{0, 0, 0, 1}}});
+        told->end_list(tail.base);
+    }
 }
 
 }  // namespace font

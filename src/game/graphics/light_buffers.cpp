@@ -13,6 +13,7 @@
 #include "game/sdk/gr_render_parts.h"
 #include "game/sead/heap.h"
 #include "platform/ctr/le_bytes.h"
+#include "platform/gfx/record/draw_record.h"
 
 namespace albw {
 namespace display {
@@ -244,6 +245,7 @@ void LightBuffers::setUpAt(uint8_t* block, uint32_t block3ds, const LightBufferP
     const uint32_t start3ds = (b.base3ds + off + 0x5B) & ~0xFu;
     // The commands' room (0x1D0 bytes less the header's 0x5B, rounded) always holds the fixed commands.
     uint32_t* const start = reinterpret_cast<uint32_t*>(b.host(start3ds, 4, 0x003F9EB0));
+    albw_gfx::record::tell_list_begins();
     uint32_t* out = lightingHeadCommands(start, true);   // 0x003CD350
     out = lightingEnableCommands(out, true);             // 0x003CBC1C
     nn::gr::Combiner combiner;                           // 0x003CD588
@@ -266,6 +268,7 @@ void LightBuffers::setUpAt(uint8_t* block, uint32_t block3ds, const LightBufferP
     out = endCommands(out, true);                  // 0x003CC030
     putLe32(z + 0x10, uint32_t(out - start));
     putLe32(z + 0x0C, start3ds);
+    albw_gfx::record::tell_list_ends(start3ds);
 }
 
 void clearLightTableRow(LightBuffers& buffers, uint32_t row) {

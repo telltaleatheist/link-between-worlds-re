@@ -385,6 +385,9 @@ public:
     // The bytes at an address, and how many follow it; null and 0 for a place no one told about.
     const uint8_t* bytes(uint32_t address, uint32_t* size = nullptr) const;
 
+    // Every setting as if no one had told it yet, as with a new GPU. The lists, objects, programs and bytes stay.
+    void forget_settings();
+
     // Everything closed since the last one, the calls followed. What is still open and the settings go on into the next frame. The bytes that
     // Input, TextureImage, Draw and ByteCopy name are read after this and before the game goes on.
     Frame end_frame();
@@ -402,6 +405,35 @@ template <typename T>
 void tell(const T& setting) {
     if (told)
         told->set(setting);
+}
+// The same for a list being made, one called or copied in, and bytes the GPU can read.
+inline void tell_list_begins() {
+    if (told)
+        told->begin_list();
+}
+inline void tell_list_ends(Place list) {
+    if (told)
+        told->end_list(list);
+}
+// A list whose words aren't all told: what was is let go, so that a call of it counts in lists_not_told.
+inline void tell_list_dropped() {
+    if (!told)
+        return;
+    static const char kNowhere = 0;
+    told->end_list(&kNowhere);
+    told->forget_list(&kNowhere);
+}
+inline void tell_list_moved(Place from, Place to) {
+    if (told)
+        told->move_list(from, to);
+}
+inline void tell_call(Place list) {
+    if (told)
+        told->call(list);
+}
+inline void tell_changed(const void* bytes, uint32_t address, uint32_t size) {
+    if (told)
+        told->changed(bytes, address, size);
 }
 
 }  // namespace record

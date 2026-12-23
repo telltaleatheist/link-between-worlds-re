@@ -18,6 +18,7 @@
 #include "game/sdk/gx.h"
 #include "game/sead/heap.h"
 #include "platform/ctr/le_bytes.h"
+#include "platform/gfx/record/draw_record.h"
 
 namespace albw {
 namespace display {
@@ -134,6 +135,7 @@ ModelInstance2::ModelInstance2(uint32_t address3ds) : ModelInstance(address3ds) 
             p.attr4 = static_cast<uint8_t*>(b);
             p.count4 = kElements;
         }
+        albw_gfx::record::tell_list_begins();
         nn::gr::Vertex v;   // 0x003CD328's values, as the constructor writes them in place
         nn::gr::AttributeSymbol symbol;
         symbol.reg = symbol.m3 = 0;
@@ -188,6 +190,7 @@ ModelInstance2::ModelInstance2(uint32_t address3ds) : ModelInstance(address3ds) 
             originalFaults(0x0010E4D8, "no room for a type 2 instance's commands: copied to address 0");
         mem_cpy(copy, buf, uint32_t(p.words) * 4);   // 0x0010E3C4
         p.commands = static_cast<uint32_t*>(copy);
+        albw_gfx::record::tell_list_dropped();   // it is changed before every call (0x00171510)
         CommandIterator it;
         it.base = p.commands;
         it.count = uint32_t(p.words);

@@ -26,6 +26,7 @@
 #include "game/sead/exp_heap.h"
 #include "game/sead/heap.h"
 #include "game/sead/task_scene.h"
+#include "platform/gfx/record/draw_record.h"
 
 namespace albw {
 namespace display {
@@ -79,7 +80,9 @@ Holder2C3034::Holder2C3034(sead::Heap* disposerHeap, uint32_t address3ds) : sing
 
     uint32_t list_[0x584 / 4];
     uint32_t* const start = list_;
+    albw_gfx::record::tell_list_begins();
     uint32_t* out = fixedCommands(start, 0, 3);
+    tellNoInputs();
     out[0] = 0;
     out[1] = 0x000F0201;
     out[2] = 0;
@@ -103,6 +106,7 @@ Holder2C3034::Holder2C3034(sead::Heap* disposerHeap, uint32_t address3ds) : sing
         originalFaults(crt::memcpyFirstAccess(0, kStackList3ds, bytes), "no room for the holder's command list: copied into null");
     commands = static_cast<uint32_t*>(copy);
     std::memcpy(commands, start, bytes);   // 0x0010E3C4
+    albw_gfx::record::tell_list_ends(sead::Heap::address3dsOf(commands));
 }
 
 namespace {
@@ -114,6 +118,8 @@ uint32_t putFrameworkWords(uint32_t at, int screen) {
     const uint32_t bytes = 4 * words.m00;
     if (bytes)
         std::memcpy(gpu::commandSpace(at, words.m00, crt::memcpyFirstAccess(at, 0, bytes)), words.buffer, bytes);   // 0x0010E3C4
+    if (bytes)
+        albw_gfx::record::tell_call(words.buffer);
     return at + bytes;
 }
 

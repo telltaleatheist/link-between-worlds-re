@@ -368,6 +368,11 @@ const uint8_t* Recorder::bytes(uint32_t address, uint32_t* size) const {
     return found ? it->second.at + (address - it->first) : nullptr;
 }
 
+void Recorder::forget_settings() {
+    const Guard g(kept_->lock);
+    kept_->state = State();
+}
+
 Frame Recorder::end_frame() {
     const Guard g(kept_->lock);
     Frame out;

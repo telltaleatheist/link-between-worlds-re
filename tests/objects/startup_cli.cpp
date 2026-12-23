@@ -102,6 +102,7 @@
 #include "archive_ops.h"
 #include "soundprep_image.h"
 #include "tasks_image.h"
+#include "told_ops.h"
 
 using sead::ExpHeap;
 using sead::Heap;
@@ -1521,6 +1522,7 @@ public:
     bool timed = false;   // the wait for the GPU takes time: not in its manager's start, which runs before any thread
     void applyScreen(const sead::ScreenSetup& screen) override { gCalls.push_back("A" + screens(screen, 0)); }
     void uploadToVram(const void* src, uint32_t dst, uint32_t size) override {
+        objtest::keepVram(src, dst, size);
         std::string bytes;
         for (uint32_t i = 0; i < size; ++i) {
             char b[4];
@@ -1747,6 +1749,7 @@ void wireStop(uint32_t address, bool faults) {
 int main() {
     albw_test::installQuietFaults();
     albw::setStopHook(wireStop);
+    albw_gfx::record::told = &objtest::watch();
     // The game's code runs in the 3DS's float mode, on this thread and any the kernel starts, as the program's main and
     // platform host set it (src/app/main.cpp, src/platform/ctr/ctr_host.cpp).
     albw::enter_game_float_mode(nullptr);

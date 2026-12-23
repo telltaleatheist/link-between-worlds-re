@@ -7,10 +7,12 @@
 #define ALBW_GAME_GRAPHICS_FONT_DRAWER_H
 
 #include <cstdint>
+#include <vector>
 
 #include "game/graphics/font_rect_drawer.h"
 #include "game/graphics/font_text_draw.h"
 #include "game/graphics/text_writer.h"
+#include "platform/gfx/record/draw_record.h"
 
 namespace nw {
 namespace lyt {
@@ -51,6 +53,8 @@ struct FontDrawerBase {
     void setColors(const uint8_t* colors);
     // The batch's next vertex: the base with its deltas (0x0041F5E4's body, inlined in 0x0041E948).
     void appendVertex();
+    // Ours: the draw of the `quads` rectangles gathered told to our renderer, each with what it came from.
+    void tellDraw(uint32_t quads);
 
     font::RectDrawer rect;                    // +0x04 (its +0x24 is not written)
     // +0x30, the rectangle drawer's +0x2C: the batch's vertices (a picture's rectangle is one)
@@ -80,6 +84,9 @@ struct FontDrawerBase {
     // Ours: the end of the command list being written, past which a write stops the port (FIX (A)); the original
     // writes on.
     const uint32_t* commandEnd = nullptr;
+    // Ours: what the next rectangle is of, and what those waiting are of, for our renderer.
+    albw_gfx::record::Source from;
+    std::vector<albw_gfx::record::Piece> pieces;
 };
 
 // 0x00403FCC (vtable 0x006F0008).

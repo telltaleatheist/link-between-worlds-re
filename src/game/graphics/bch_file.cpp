@@ -13,6 +13,7 @@
 #include "game/sdk/gx.h"
 #include "crt/arm_float.h"
 #include "platform/ctr/le_bytes.h"
+#include "platform/gfx/record/draw_record.h"
 
 namespace albw {
 namespace display {
@@ -284,8 +285,10 @@ void setUpShaders(H3dResource& h3d, BchCursors& cursors) {
             // Aligned to 4: bUsed starts at 0 and grows only by whole words, and a host block starts
             // max_align_t-aligned (sead::Heap::tryAlloc).
             uint32_t* const start = reinterpret_cast<uint32_t*>(cursors.b.host + cursors.bUsed);
+            albw_gfx::record::tell_list_begins();
             uint32_t* end = list == 0 ? shader.writeFullCommands(start) : shader.writeShaderCommands(start, list == 2);
             end = endCommands(padCommands(end, start), true);   // 0x003CC030
+            albw_gfx::record::tell_list_ends(cursors.b.address3ds + cursors.bUsed);
             setUp.start[list] = cursors.bUsed;
             setUp.words[list] = uint32_t(end - start);
             cursors.bUsed += 4 * setUp.words[list];
@@ -414,6 +417,7 @@ Name nameAt(const H3dResource& h, BchRef at, uint32_t faultAt) {
 void writeTextureList(H3dResource& h, BchRef listAt, const nn::gr::UnitSet& set, const BchPlace& commandsRead,
                       const BchPlace& commands) {
     uint32_t words[nn::gr::kTextureCommandWords + 5];
+    albw_gfx::record::tell_list_begins();
     uint32_t* end = nn::gr::writeTextureCommands(set, words, true);   // 0x00563710
     end = endCommands(padCommands(end, words), true);                  // 0x003CC030
     const uint32_t n = uint32_t(end - words);
@@ -431,6 +435,7 @@ void writeTextureList(H3dResource& h, BchRef listAt, const nn::gr::UnitSet& set,
         originalFaults(0x003FC3BC, "a material's texture commands past the end of their part");
     for (uint32_t k = 0; k < n; ++k)
         put32(list.host + 4 * k, words[k]);
+    albw_gfx::record::tell_list_ends(list.host);   // where its words are ours: the file's own address for it depends on where its parts went
     if (!moved)   // the list's pointer is stored back as it was
         put32(placeAt(h, listAt.section, listAt, 0x003FC454).host + 4, n);
     BchTextureList written;

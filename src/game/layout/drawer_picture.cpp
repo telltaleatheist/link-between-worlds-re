@@ -8,6 +8,7 @@
 #include "game/common/not_ported.h"
 #include "game/common/object_0070b800.h"
 #include "game/engine/mtx_math.h"
+#include "game/graphics/drawer_told.h"
 #include "game/layout/draw.h"
 #include "game/layout/layout.h"
 #include "game/layout/material.h"
@@ -198,6 +199,7 @@ bool DrawVisitor::picture(Picture& p) {
 namespace albw {
 
 using nw::lyt::Material;
+using namespace drawer_told;
 
 namespace {
 
@@ -249,11 +251,13 @@ uint32_t* FontDrawer::drawWaiting(uint32_t* commands) {
         texRow = texRowFlushed = 0;
     }
     commands = put(commands, m61C[2], 0x000F02B1);
+    tell(Loop{Stage::Vertex, 0, uint8_t(m61C[2]), uint8_t(m61C[2] >> 8), uint8_t(m61C[2] >> 16)});
     // the indices: six a rectangle, from where in the block their last 16 are when there are more
     const uint32_t indices = 6 * quads;
     const uint32_t from = (rect.vertexAddress + (indices > 0x10 ? 2 * indices - 0x20 : 0)) & 0xFFF;
     commands = put(commands, 0x80000000u | (from >= 0xFE0 ? 0x20 : 0), 0x000F0227);
     commands = put(commands, indices, 0x000F0228);
+    tellDraw(quads);
     static const uint32_t kDraw[16] = {1, 0x00010253, 0, 0x00010245, 1, 0x000F022E, 1, 0x00010245,
                                        1, 0x000F0231, 0, 0x0008025E, 0, 0x0008025E, 0, 0x00010253};   // 0x006A8164
     return put(commands, kDraw);
@@ -267,10 +271,12 @@ uint32_t* FontDrawer::sendColors(uint32_t* commands, uint32_t white, uint32_t bl
     if (always || m62C[0] != white) {
         commands = put(commands, white, 0x000F00DB);
         m62C[0] = white;
+        tell(CombinerConstant{3, colorOf(white)});
     }
     if (always || m62C[1] != black) {
         commands = put(commands, black, 0x000F00F3);
         m62C[1] = black;
+        tell(CombinerConstant{4, colorOf(black)});
     }
     return commands;
 }
@@ -292,12 +298,16 @@ uint32_t* FontDrawer::blending(uint32_t* commands, const Material& material) {
         const uint32_t level = albw_f32_to_u32(albw_vfp_mla(0.5f, reference, 255.0f)) & 0xFF;
         commands = put(commands, 1, kUpdate);
         commands = put(commands, uint32_t(kFunction[test[0]]) << 4 | level << 8 | 1, kAlphaTest);
+        tell(AlphaTest{true, Compare(kFunction[test[0]])});
+        tell(AlphaReference{uint8_t(level)});
         updated = true;
     } else if (m629 == 0) {
         commands = drawIfWaiting(commands);
         m629 = 1;
         commands = put(commands, 1, kUpdate);
         commands = put(commands, 0, kAlphaTest);
+        tell(AlphaTest{false, Compare::Never});
+        tell(AlphaReference{0});
         updated = true;
     }
     if (cap.blendMode()) {
@@ -314,22 +324,28 @@ uint32_t* FontDrawer::blending(uint32_t* commands, const Material& material) {
             commands = put(commands, 1, kUpdate);
         static const uint32_t kAlphaBlend[4] = {0x00E40100, 0x000F0100, 0x76760000, 0x000F0101};   // 0x006A872C
         commands = put(commands, kAlphaBlend);
+        tellAlphaBlend();
     }
     return commands;
 }
 
 // 0x00401A98
 uint32_t* FontDrawer::blendMode(uint32_t* commands, const Material& material) {
+    tell(ShadowOutput{false});
     const uint8_t* const color = material.mem + material.cap.blendModeAt();
     if (color[0] == 0) {
         if (color[3] == 0) {
             static const uint32_t kReplace[4] = {0x00E40100, 0x000F0100, 0x01010000, 0x000F0101};   // 0x006A873C
+            tell(Mixing::Blend);
+            tell(BlendRule());
             return put(commands, kReplace);
         }
         static const uint8_t kLogic[17] = {0, 6, 0, 4, 3, 5, 7, 1, 8, 9, 0xA, 0xB, 0xC, 2, 0xD, 0xE, 0xF};   // 0x006A87C4
         if (color[3] >= 17)
             originalFaults(0x00401BEC, "a logic operation past the table: the stack's words read");
         const uint32_t words[4] = {0x00E40000, 0x000F0100, kLogic[color[3]], 0x000F0102};
+        tell(Mixing::Logic);
+        tell(LogicOp(kLogic[color[3]]));
         return put(commands, words);
     }
     // The three tables as they lie on the original's stack, so an index past one reads the next: the source factors
@@ -345,6 +361,9 @@ uint32_t* FontDrawer::blendMode(uint32_t* commands, const Material& material) {
     const uint32_t word = table(16, color[0]) | table(16, alpha[0]) << 8 | table(0, color[1]) << 16 |
                           table(8, color[2]) << 20 | table(0, alpha[1]) << 24 | table(8, alpha[2]) << 28;
     const uint32_t words[4] = {0x00E40100, 0x000F0100, word, 0x000F0101};
+    tell(Mixing::Blend);
+    tell(BlendRule{BlendOp(table(16, color[0])), BlendOp(table(16, alpha[0])), Factor(table(0, color[1])), Factor(table(8, color[2])),
+                   Factor(table(0, alpha[1])), Factor(table(8, alpha[2]))});
     return put(commands, words);
 }
 
@@ -365,6 +384,8 @@ uint32_t* FontDrawer::combiner(uint32_t* commands, const Material& material) {
             return colorsKept(commands);
         static const uint32_t kNoTexture[8] = {0x0EEE0EEE, 0x804F00C0, 0, 0, 0xFFFFFFFF, 0, 0x1100, kStages};   // 0x006A860C
         commands = put(drawIfWaiting(commands), kNoTexture);
+        tellStage(0, {{kSrcConstant, kSrcConstant, kSrcConstant}, {kSrcConstant, kSrcConstant, kSrcConstant}});
+        tell(CombinerBuffer{1, 1});
         commands = sendColors(commands, white, black, false);
         m62A = 0;
         return commands;
@@ -374,13 +395,17 @@ uint32_t* FontDrawer::combiner(uint32_t* commands, const Material& material) {
         if (m62A == 1 || m62A == 2) {
             if (m62A != (alpha ? 2 : 1)) {
                 commands = put(drawIfWaiting(commands), alpha ? 0x0EE30E3E : 0x0EE30E33, 0x000F00C0);
+                tell(CombinerSources{0, {alpha ? kSrcConstant : kSrcTexture0, kSrcTexture0, kSrcConstant}, {kSrcTexture0, kSrcConstant, kSrcConstant}});
                 m62A = alpha ? 2 : 1;
             }
             return colorsKept(commands);
         }
         const uint32_t oneTexture[8] = {alpha ? 0x0EE30E3Eu : 0x0EE30E33u, 0x804F00C0, 0, 0, 0xFFFFFFFF, 0, 0x1100,
                                         kStages};   // 0x006A8624
-        commands = sendColors(put(drawIfWaiting(commands), oneTexture), white, black, false);
+        commands = put(drawIfWaiting(commands), oneTexture);
+        tellStage(0, {{alpha ? kSrcConstant : kSrcTexture0, kSrcTexture0, kSrcConstant}, {kSrcTexture0, kSrcConstant, kSrcConstant}});
+        tell(CombinerBuffer{1, 1});
+        commands = sendColors(commands, white, black, false);
         m62A = alpha ? 2 : 1;
         return commands;
     }
@@ -426,6 +451,33 @@ uint32_t* FontDrawer::twoTextures(uint32_t* commands, const Material& material) 
     if (alphaOnly(material.mem + nw::lyt::texmap::kSize))
         second[0] = (second[0] & ~0xFu) | 0xE;
     second[3] |= alphaMode ? 0x10000 : 0x20000;
+
+    // The first texture; the second mixed with it; then, for the last two ways, what of the first the second's result covers.
+    constexpr uint8_t kT0 = kSrcTexture0, kT1 = kSrcTexture1, kT2 = kSrcTexture2, kC = kSrcConstant, kP = kSrcPrevious, kB = kSrcPreviousBuffer;
+    CombinerStage one = {{kT0, kT0, kC}, {kT0, kC, kC}}, two = {{kT1, kP, kT1}, {kT1, kP, kT1}, kOpInterpolate};
+    two.alpha_op = alphaMode ? kOpModulate : kOpAdd;
+    if (mode >= 2) {
+        one.color_op = kOpModulate;
+        one.operand[1] = kColorAlpha;
+        two.color[1] = kT1;
+        two.color[2] = kP;
+        two.operand[1] = kColorAlpha;
+    } else {
+        two.operand[2] = kColorAlpha;
+    }
+    if (mode)
+        two.color_op = mode == 2 ? kOpMultiplyAdd : kOpModulate;
+    if (alphaOnly(material.mem))
+        one.color[0] = kC;
+    if (alphaOnly(material.mem + nw::lyt::texmap::kSize))
+        two.color[0] = kC;
+    tellStage(0, one);
+    tellStage(1, two);
+    if (mode == 3)
+        tellStage(2, {{kB, kP, kP}, {kT2, kP, kT2}, kOpSubtract});
+    else if (mode == 4)
+        tellStage(2, {{kB, kB, kP}, {kT2, kP, kT2}, kOpInterpolate, kOpReplace, kWhite, {kColorOneMinusSrc}});
+    tell(mode >= 3 ? CombinerBuffer{5, 2} : CombinerBuffer{2, 2});
     m62A = 3;
     return commands;
 }
@@ -461,12 +513,22 @@ uint32_t* FontDrawer::textures(uint32_t* commands, Material& material) {
     if (noneWaiting) {
         commands = put(commands, units << 8, 0x0002006F);
         commands = put(commands, units | 0x11000, 0x000B0080);
+        tell(TextureUse{{maps > 0, maps > 1, maps > 2}, false});
     }
     if (noneWaiting || changed)
         commands = put(commands, units | 0x11000, 0x00040080);
     if (changed) {
         std::memcpy(commands, m634, 0x20 * maps);
         commands = put(commands + 8 * maps, material.textureKinds | 0x7FFF0000u, 0x000F02B0);
+        for (uint32_t i = 0; i < maps && initialized; ++i) {   // before that the words name no register, and set nothing
+            const uint32_t* const unit = m634 + 8 * i;
+            const uint8_t u = uint8_t(i);
+            tell(TextureSize{u, uint16_t(unit[0] >> 16), uint16_t(unit[0])});
+            tell(TextureImage{u, {unit[2] << 3}});
+            tell(TextureFormat{u, TexFormat(unit[4] & 0xF)});
+            tell(samplingOf(u, unit[6]));
+        }
+        tell(Switches{Stage::Vertex, material.textureKinds});
     }
     return commands;
 }
@@ -524,6 +586,8 @@ uint32_t* FontDrawer::picture(uint32_t* commands, nw::lyt::Picture& p, Object70B
     Material* const material = p.getMaterialNum() ? p.getMaterial(0) : nullptr;   // 0x00568A68
     std::memcpy(info.m74, p.mtx, sizeof info.m74);
     info.mBA = 0;
+    if (told)
+        from = {Source::Pane, told->object(&p), 0};
     deltas[0] = 0;   // 0x00401434 with no flags
     deltas[1] = 0;
     if (!material)

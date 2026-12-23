@@ -21,6 +21,7 @@
 #include "game/sead/method_tree.h"
 #include "game/sead/task_scene.h"
 #include "game/sound/sound_system.h"
+#include "platform/gfx/record/draw_record.h"
 
 namespace albw {
 
@@ -115,7 +116,9 @@ void AppFramework::initGraphics(sead::Heap* heap, const float top[2], const floa
             originalFaults(0x00561B50, "no buffer: the original writes through a null pointer");
         if (!targets[i])
             originalFaults(0x00561B60, "no screen target: the original reads its setup through a null pointer");
+        albw_gfx::record::tell_list_begins();
         uint32_t* end = writeScreenCommands(targets[i]->setup, pairs[i]->buffer, 7, true);
+        albw_gfx::record::tell_list_ends(pairs[i]->buffer);
         const uint32_t n = uint32_t(end - pairs[i]->buffer);
         if (pairs[i]->m04 >= n)
             pairs[i]->m00 = n;

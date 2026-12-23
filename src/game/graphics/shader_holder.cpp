@@ -14,6 +14,7 @@
 #include "game/graphics/viewport.h"
 #include "game/sead/heap.h"
 #include "game/sead/resource_mgr.h"
+#include "platform/gfx/record/draw_record.h"
 
 namespace albw {
 namespace display {
@@ -118,17 +119,21 @@ ShaderHolder::ShaderHolder(sead::Heap* disposerHeap, uint32_t address3ds) : sing
     // stack and uploaded to VRAM together.
     std::vector<uint32_t> lists;
     {
+        albw_gfx::record::tell_list_begins();
         uint32_t state[0x100];
         uint32_t* end = shaderStateCommands(state);   // 0x003CBF44
         lists.assign(state, end);
     }
     shaders[0].makeFullCommand(lists);   // 0x00562B24
+    albw_gfx::record::tell_list_ends(&fixedList);   // its address is known below, as the others' are
     finishList(lists, 0);
     const uint32_t fixedWords = uint32_t(lists.size());
     uint32_t words[3];
     for (int i = 0; i < 3; ++i) {
         const std::size_t start = lists.size();
+        albw_gfx::record::tell_list_begins();
         shaders[i].makeShaderCommand(lists, true);   // 0x00562F64
+        albw_gfx::record::tell_list_ends(&shaderLists[i]);
         finishList(lists, start);
         words[i] = uint32_t(lists.size() - start);
     }
@@ -148,6 +153,7 @@ ShaderHolder::ShaderHolder(sead::Heap* disposerHeap, uint32_t address3ds) : sing
         fixedList.vram = 0;
     }
     fixedList.words = fixedWords;
+    albw_gfx::record::tell_list_moved(&fixedList, fixedList.vram);
     for (int i = 0; i < 3; ++i) {
         if (words[i]) {
             shaderLists[i].vram = (next + 15) & ~15u;
@@ -156,6 +162,7 @@ ShaderHolder::ShaderHolder(sead::Heap* disposerHeap, uint32_t address3ds) : sing
             shaderLists[i].vram = 0;
         }
         shaderLists[i].words = words[i];
+        albw_gfx::record::tell_list_moved(&shaderLists[i], shaderLists[i].vram);
     }
     RenderMgr::uploadToVram(lists.data(), kStackLists3ds, vram, bytes);   // 0x00504ED0
 }

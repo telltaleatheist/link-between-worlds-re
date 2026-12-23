@@ -10,6 +10,7 @@
 #include "game/graphics/font_rect_drawer.h"
 #include "game/graphics/light_buffers.h"
 #include "game/layout/material.h"
+#include "platform/gfx/record/draw_record.h"
 
 namespace nw {
 namespace lyt {
@@ -76,6 +77,8 @@ void Pane::init() {
 
 // 0x00400254
 Pane::Pane(ResPtr block, const BuildArgSet& args) {
+    if (albw_gfx::record::told)   // ours: not the pane that was here before
+        albw_gfx::record::told->forget_object(this);
     init();
     ResPtr translateAt = block + 0x2C, rotateAt = block + 0x38, scaleAt = block + 0x44, sizeAt = block + 0x4C;
     ResPtr alphaAt = block + 0xA, userInfoAt = block + 0x24;

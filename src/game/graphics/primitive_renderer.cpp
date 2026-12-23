@@ -17,6 +17,7 @@
 #include "game/sdk/gx.h"
 #include "game/sead/file_device.h"
 #include "game/sead/heap.h"
+#include "platform/gfx/record/draw_record.h"
 
 namespace sead {
 
@@ -121,6 +122,7 @@ void PrimitiveRendererCTR::makeCommands(Heap* heap, const nn::gr::FullShader& sh
         originalFaults(0x004971D0, "no heap for a command list: its vtable is read through null");
     const uint32_t room = h->getMaxAllocatableSize(4);   // slot +0x3C
     std::vector<uint32_t> words;
+    albw_gfx::record::tell_list_begins();
     shader.makeFullCommand(words);   // 0x00562B24
     const uint32_t bytes = uint32_t(4 * words.size());
     void* block = h->tryAlloc(room, 4, bytes ? bytes : 4);   // slot +0x18
@@ -133,6 +135,7 @@ void PrimitiveRendererCTR::makeCommands(Heap* heap, const nn::gr::FullShader& sh
     std::memcpy(block, words.data(), bytes);
     pass.words = uint32_t(words.size());
     pass.commands = static_cast<uint32_t*>(h->resizeBack(block, bytes));   // slot +0x24
+    albw_gfx::record::tell_list_ends(pass.commands);
 }
 
 // 0x00497378 to 0x004978B8. The vertices are made on the stack (as many as the constructor's count says) and copied
@@ -404,6 +407,7 @@ void PrimitiveRendererCTR::writeShader(const Pass& pass, const nn::gr::BindSymbo
         lastMesh = nullptr;
     }
     std::memcpy(space(pass.words, pc), pass.commands, 4 * pass.words);   // 0x0010E3C4
+    albw_gfx::record::tell_call(pass.commands);
     wrote(pass.words);
     float view44[16], both[16];
     albw::mtx44_from_mtx34_row(view44, view, kRow);      // 0x00115234
@@ -478,8 +482,12 @@ void PrimitiveRendererCTR::drawMesh(PrimitiveMesh& mesh, const IndexStream& inde
         if (lastMesh)
             forgetMesh(0x00563108);
         nn::gr::Vertex& v = mesh.vertex;
-        if (v.m000 == 0)
+        if (v.m000 == 0) {
+            albw_gfx::record::tell_list_begins();
             v.m000 = uint32_t(v.makeEnableCommands(v.commands) - v.commands);   // 0x00113388
+            albw_gfx::record::tell_list_ends(v.commands);
+        }
+        albw_gfx::record::tell_call(v.commands);
         std::memcpy(space(v.m000, 0x0049692C), v.commands, 4 * v.m000);          // 0x00110D44
         wrote(v.m000);
     }

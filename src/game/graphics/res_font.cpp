@@ -4,6 +4,7 @@
 #include "game/common/not_ported.h"
 #include "game/sdk/gx.h"
 #include "platform/ctr/le_bytes.h"
+#include "platform/gfx/record/draw_record.h"
 
 namespace nw {
 namespace font {
@@ -128,6 +129,10 @@ void ResFontBase::initTextureObject() {
     const uint16_t count = sheetCount();
     texture.set(0, file.address3ds + le32(g + 0x14), uint8_t(le16(g + 0xA)), le16(g + 0x10), le16(g + 0x12), count,
                 le32(g + 4), 1);
+    // Ours: the sheets are the GPU's to read from here on. The game flushes all its memory each frame (AppFramework) and doesn't say so here.
+    const uint32_t bytes = count * le32(g + 4), sheetsAt = le32(g + 0x14);
+    if (file.address3ds && uint64_t(sheetsAt) + bytes <= file.size)
+        albw_gfx::record::tell_changed(file.bytes + sheetsAt, nn::gx::virtualToPhysical(file.address3ds + sheetsAt), bytes);
 }
 
 FontInformation ResFontBase::information(uint32_t reader) const {

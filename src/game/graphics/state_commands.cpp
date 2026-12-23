@@ -435,6 +435,12 @@ uint32_t* stateDefaultCommands(uint32_t* out, bool head) {
     return out;
 }
 
+void tellNoInputs() {
+    tell(Inputs());
+    for (uint8_t i = 0; i < 12; ++i)
+        tell(InputValue{i, {}});
+}
+
 // 0x003CBF44
 uint32_t* shaderStateCommands(uint32_t* out) {
     out = fixedCommands(out, 0, 3);   // 0x003CCFF4
@@ -453,9 +459,7 @@ uint32_t* shaderStateCommands(uint32_t* out) {
         entry += 6;
     }
     out = entry;
-    tell(Inputs());
-    for (uint8_t i = 0; i < 12; ++i)
-        tell(InputValue{i, {}});
+    tellNoInputs();
     *out++ = 0;
     *out++ = 0x000100E0;
     tell(FogOn{false});

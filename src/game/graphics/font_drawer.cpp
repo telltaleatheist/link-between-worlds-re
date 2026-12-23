@@ -5,6 +5,7 @@
 #include "crt/arm_arith.h"
 #include "crt/arm_float.h"
 #include "game/common/not_ported.h"
+#include "game/graphics/drawer_told.h"
 #include "game/graphics/gpu_memory.h"
 #include "game/graphics/viewport.h"
 #include "game/sead/heap.h"
@@ -15,12 +16,15 @@ namespace {
 
 using nw::font::DispChar;
 using nw::font::DispStringBuffer;
+using namespace drawer_told;
 
 // A command packet in the code's data, with its address (compared as the original compares the table's pointers).
 struct Packet {
     uint32_t address;
     uint32_t size;
     const uint32_t* words;
+    uint8_t stage;               // ours: which of the combiner's stages it sets, and how
+    const CombinerStage* told;
 };
 
 // The packets the drawer copies when a texture's format or filter changes (0x006A8444 to 0x006A8504), and the draw
@@ -36,17 +40,26 @@ constexpr uint32_t k6A84EC[6] = {0x0EE30EE3, 0x804F00C8, 2, 0x00030003, 0, 0x000
 constexpr uint32_t kDrawPacket[16] = {1, 0x00010253, 0, 0x00010245, 1, 0x000F022E, 1, 0x00010245,
                                       1, 0x000F0231, 0, 0x0008025E, 0, 0x0008025E, 0, 0x00010253};
 
+// The same as our renderer is told them. A letter's sheet has its shape in its alpha, or with format 8 or 11 in its alpha alone.
+constexpr uint8_t kConst = kSrcConstant, kTex = kSrcTexture0, kPrev = kSrcPrevious;
+constexpr CombinerStage kSheet = {{kTex, kConst, kConst}, {kTex, kConst, kConst}, kOpReplace, kOpReplace, kClear};
+constexpr CombinerStage kPass = {{kPrev, kConst, kConst}, {kPrev, kConst, kConst}, kOpReplace, kOpReplace, kClear};
+constexpr CombinerStage kAlphaSheet = {{kConst, kConst, kConst}, {kTex, kConst, kConst}, kOpReplace, kOpReplace, kWhite, {kColorAlpha}};
+constexpr CombinerStage kLinearColor = {{kTex, kConst, kConst}, {kTex, kConst, kConst}, kOpAddSigned, kOpReplace, kClear, {kColorAlpha}, 1, 1};
+constexpr CombinerStage kLinearAlpha = {{kTex, kConst, kConst}, {kTex, kConst, kConst}, kOpReplace, kOpAddSigned, kClear, {}, 0, 1};
+constexpr CombinerStage kLinearBoth = {{kTex, kConst, kConst}, {kTex, kConst, kConst}, kOpAddSigned, kOpAddSigned, kClear, {kColorAlpha}, 1, 1};
+
 // 0x00714B38: two packets per kind (format 8 or 11 in bit 0, the linear filter in bit 1); 0x00714B78: one. Both are
 // initialized data, written by no code.
 constexpr Packet kPairs[4][2] = {
-    {{0x006A8444, 0x18, k6A8444}, {0x006A845C, 0x18, k6A845C}},
-    {{0x006A848C, 0x18, k6A848C}, {0, 0x18, nullptr}},
-    {{0x006A84BC, 0x18, k6A84BC}, {0x006A84D4, 0x18, k6A84D4}},
-    {{0, 0x18, nullptr}, {0x006A84EC, 0x18, k6A84EC}},
+    {{0x006A8444, 0x18, k6A8444, 0, &kSheet}, {0x006A845C, 0x18, k6A845C, 1, &kPass}},
+    {{0x006A848C, 0x18, k6A848C, 0, &kAlphaSheet}, {0, 0x18, nullptr, 0, nullptr}},
+    {{0x006A84BC, 0x18, k6A84BC, 0, &kLinearColor}, {0x006A84D4, 0x18, k6A84D4, 1, &kLinearAlpha}},
+    {{0, 0x18, nullptr, 0, nullptr}, {0x006A84EC, 0x18, k6A84EC, 1, &kLinearBoth}},
 };
 constexpr Packet kSingles[4] = {
-    {0x006A8474, 0x18, k6A8474}, {0x006A84A4, 0x18, k6A84A4}, {0, 0x18, nullptr}, {0, 0x18, nullptr}};
-constexpr Packet kNone[2] = {{0, 0, nullptr}, {0, 0, nullptr}};   // the stack entry the first comparison is against
+    {0x006A8474, 0x18, k6A8474, 1, &kSheet}, {0x006A84A4, 0x18, k6A84A4, 1, &kAlphaSheet}, {0, 0x18, nullptr, 0, nullptr}, {0, 0x18, nullptr, 0, nullptr}};
+constexpr Packet kNone[2] = {{0, 0, nullptr, 0, nullptr}, {0, 0, nullptr, 0, nullptr}};   // the stack entry the first comparison is against
 
 // 0x003E35DC: `size` bytes at `data` flushed from the cache (FIX (A): the GSP's call is the renderer's).
 void flushDataCache(const void* data, uint32_t size) {
@@ -84,7 +97,11 @@ void FontDrawerBase::buildTextCommands(const nw::font::CharWriter* writer, const
         b->shadowItalic = albw_f32_to_s16(shadow->italic);
     }
     if (uint32_t* start = b->commands) {
+        if (told)
+            told->begin_list();
         uint32_t* end = buildCommands(start, b);   // slot +0x1C
+        if (told)
+            told->end_list(start);
         b->commandCount = uint32_t(end - start);
     }
 }
@@ -101,6 +118,12 @@ uint32_t* FontDrawerBase::loadUniforms(uint32_t* out, const float (*rows)[4], ui
     out[3] = kReg | uint32_t(int32_t(kReg) >> 19) | (count * 0x400000u - 0x100000u);
     std::memcpy(out + 4, &rows[0][1], count * 16 - 4);   // 0x00110D44
     out[4 + 4 * count - 1] = 0;
+    if (told) {
+        Rows r{Stage::Vertex, uint8_t(index), std::vector<Row>(count)};
+        for (uint32_t i = 0; i < 4 * count; ++i)   // a row of 32-bit floats is given its fourth number first
+            r.rows[i / 4].v[3 - i % 4] = rows[i / 4][i % 4];
+        tell(r);
+    }
     return out + words;
 }
 
@@ -129,6 +152,7 @@ uint32_t* FontDrawerBase::flush(uint32_t* out) {
     out[3] = 0x000F0228;
     out[2] = count * 6;
     std::memcpy(out + 4, kDrawPacket, 0x40);   // 0x006A8164
+    tellDraw(count);
     return out + 20;
 }
 
@@ -153,6 +177,8 @@ void FontDrawerBase::setColors(const uint8_t* colors) {
 // 0x0041F5E4's body (inlined in 0x0041E948): the base, each nonzero delta added in its unit (1/256, 1/16, 1/64 and,
 // for a fourth component above 1.0 by its bits, 1/4).
 void FontDrawerBase::appendVertex() {
+    if (told)   // six corners of the shader's, moved by the matrix in the three rows from the base's first
+        pieces.push_back({from, 6u * vertexCount(), 6, uint8_t(0x20 + albw_f32_to_u32(m5FC[0])), 3});
     float* v = vertices[vertexCount()];
     v[0] = m5FC[0];
     v[1] = m5FC[1];
@@ -168,6 +194,12 @@ void FontDrawerBase::appendVertex() {
         v[3] = albw_vfp_mla(m5FC[3], float(uint32_t(deltas[3])), 0.25f);
     verticesWritten[vertexCount()] = true;
     vertexCount() = uint8_t(vertexCount() + 1);
+}
+
+void FontDrawerBase::tellDraw(uint32_t quads) {
+    if (told)
+        told->draw({Draw::InOrder, 0, 6 * quads, pieces});
+    pieces.clear();
 }
 
 // 0x0041E948. The characters are taken a texture sheet at a time: the first not yet placed names the sheet, its
@@ -204,6 +236,7 @@ uint32_t* FontDrawerBase::buildCommands(uint32_t* out, DispStringBuffer* buffer)
             originalFaults(0x0041EBD0, "a text's commands past the end of their list: written over what follows");
         std::memcpy(out, p.words, p.size);   // 0x00110D44
         out += (p.size & ~3u) >> 2;
+        tellStage(p.stage, *p.told);
     };
     auto need = [&](uint32_t words, uint32_t at) {
         if (commandEnd && out + words > commandEnd)
@@ -257,6 +290,7 @@ uint32_t* FontDrawerBase::buildCommands(uint32_t* out, DispStringBuffer* buffer)
                 out[0] = format;
                 out[1] = 0x000F008E;
                 out += 2;
+                tell(TextureFormat{0, TexFormat(format)});
             }
             need(4, 0x0041ECD0);
             out[0] = 0x00011001;
@@ -264,6 +298,7 @@ uint32_t* FontDrawerBase::buildCommands(uint32_t* out, DispStringBuffer* buffer)
             out[2] = address;
             out[3] = 0x000F0085;
             out += 4;
+            tell(TextureImage{0, {address << 3}});
             const uint32_t size = uint32_t(t->height) | uint32_t(t->width) << 16;
             if (size != lastSize) {
                 need(2, 0x0041ED40);
@@ -271,6 +306,7 @@ uint32_t* FontDrawerBase::buildCommands(uint32_t* out, DispStringBuffer* buffer)
                 out[0] = size;
                 out[1] = 0x000F0082;
                 out += 2;
+                tell(TextureSize{0, uint16_t(t->width), uint16_t(t->height)});
             }
             if (lastParam != t->param) {
                 need(2, 0x0041ED70);
@@ -278,6 +314,7 @@ uint32_t* FontDrawerBase::buildCommands(uint32_t* out, DispStringBuffer* buffer)
                 out[0] = t->param;
                 out[1] = 0x000F0083;
                 out += 2;
+                tell(samplingOf(0, t->param));
             }
         }
         for (; i < n; ++i) {
@@ -320,6 +357,8 @@ uint32_t* FontDrawerBase::buildCommands(uint32_t* out, DispStringBuffer* buffer)
             texRow = uint8_t(t1 + 1);
             byte = uint8_t((byte & ~bit) | bit);
             ++placed;
+            if (told)
+                from = {Source::Text, told->object(buffer), i};
             appendVertex();
             if (vertexCount() > 0x16 || texRow > 0x1E || colorRow > 0x1E) {
                 out = flush(out);

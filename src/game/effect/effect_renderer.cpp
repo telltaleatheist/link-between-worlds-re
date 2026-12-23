@@ -10,6 +10,7 @@
 #include "game/graphics/state_commands.h"
 #include "game/sdk/gx.h"
 #include "game/sead/heap.h"
+#include "platform/gfx/record/draw_record.h"
 
 namespace albw {
 namespace effect {
@@ -216,8 +217,10 @@ bool EffectRenderer::setUp(EffectHeap* heap_, gpu::BlockNode* block, uint8_t are
     lists2[1].assign(heap, words, 18);
     lists2[2].assign(heap, words, 18);
 
+    albw_gfx::record::tell_list_begins();   // the blend's and masks' part of the two alone
     lists[0].assign(heap, words, uint32_t(stateWords(first, words) - words));
     lists2[0].assign(heap, words, uint32_t(stateWords(second, words) - words));
+    albw_gfx::record::tell_list_dropped();
     ready = 1;
     return true;
 }

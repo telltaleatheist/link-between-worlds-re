@@ -83,6 +83,8 @@ uint32_t* stateDefaultCommands(uint32_t* out, bool head);
 // state list), 0x0E0 given 0, the lighting's (0x003CBC1C, then 0x003CD350, each with its head), 0x062, 0x118 and
 // 0x047 given 0, 0x003CBA44 with its head, and 0x11B given 0.
 uint32_t* shaderStateCommands(uint32_t* out);
+// Ours: our renderer told of the words that take every input away and set its value to 0 (0x201 to 0x232), which three lists have.
+void tellNoInputs();
 
 }  // namespace display
 }  // namespace albw

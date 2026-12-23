@@ -8,6 +8,7 @@
 #include "game/common/not_ported.h"
 #include "game/common/object_0070b800.h"
 #include "game/engine/mtx_math.h"
+#include "game/graphics/drawer_told.h"
 #include "game/layout/draw.h"
 #include "game/layout/layout.h"
 
@@ -227,6 +228,8 @@ namespace {
 // The bytes of `buffer` copied after `to`; the word after its last whole one.
 uint32_t* appendBuffer(uint32_t* to, const font::CommandBuffer& buffer) {
     mem_copy(to, buffer.base, buffer.used);   // 0x00110D44
+    if (drawer_told::told && buffer.used)
+        drawer_told::told->call(buffer.base);
     return to + buffer.used / 4;
 }
 
@@ -252,6 +255,7 @@ uint32_t* FontDrawer::beginCommands(uint32_t* commands, uint32_t options) {
     if (!(options & 1)) {
         static const uint32_t kStart[8] = {0, 0x0002006F, 0, 0x00200080, 0, 0, 0x1000, 0x000B0080};
         std::memcpy(commands, kStart, sizeof kStart);
+        drawer_told::tell(drawer_told::TextureUse());
         commands = appendBuffer(commands + 8, rect.commands);
     }
     m35 = 1;

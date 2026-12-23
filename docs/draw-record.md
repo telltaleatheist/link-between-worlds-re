@@ -91,6 +91,34 @@ call.
   may be copied to the GPU's memory and called by the address there (src/game/graphics/mesh_material.cpp works it out), so that address is then
   their place.
 
+### Which lists are told
+
+| The list | Made in | Its place |
+|---|---|---|
+| a layer recorded once | `render_singleton.cpp`, `gpu_memory.cpp` | where it starts in its block |
+| the start-up's fixed settings: depth, masks, state, a shader's own | `render_singleton.cpp`, `shader_holder.cpp`, `holder_2c3034.cpp`, `app_framework.cpp`, `object_0070b800.cpp` | its bytes, or the address in the GPU's memory it was copied to |
+| a view's target and size | `viewport.cpp` | its address in the GPU's memory, or in the heap when that memory was full |
+| a model file's shaders, and its materials' textures when the game writes them again | `bch_file.cpp` | the shaders' 3DS address, the textures' bytes |
+| a texture file's (`.ctpk`) | `render_mgr.cpp` | its 3DS address |
+| the shape renderer's shaders and its shapes' vertices | `primitive_renderer.cpp` | their bytes |
+
+A list whose words aren't all told is let go when it ends (`tell_list_dropped`), so a call of it counts in `lists_not_told` instead of passing for
+whole: the effects' states (`effect_renderer.cpp`), and the lists of the models that are changed before every call (`model_instance2.cpp`). A model
+file's own lists and the lights' tables are not told either, nor the rows the shape renderer sets for each of its shapes.
+
+## Layouts and text
+
+The drawers copy most of their words whole, from tables and from words the file's materials were turned into. They tell the same thing from what
+those words were made of: the material's colors, its combiner's mode, its blend, the font's sheet (`src/game/graphics/drawer_told.h` and the drawers
+beside it).
+
+- **The pieces.** One draw gathers the rectangles of many panes, or the letters of a text. Each pane's rectangle and each letter is a piece of its
+  own, whose object is the pane or the text. A window's rectangles are its parts, in the order the game draws them.
+- **A letter's part is its place in the text**, not its place among the letters drawn: a space draws nothing but still counts, so the letters after
+  it keep their number.
+- **A pane or a text made where another one was is a new one.** Both forget the number at the moment they are made.
+- **An address of 0 for a texture** is how the game draws with one that isn't loaded. It is told as it is, and there are no bytes for it.
+
 ## The order of clears and copies
 
 Settings, draws and calls are commands. On the 3DS they are only bytes until the game closes them into a piece (`splitList` and `endList`,
@@ -170,3 +198,15 @@ The reader is `tests/gfx/words_check.h`. The library's builders and the fixed li
 written with nothing told about it is a failure, unless the reader lists it as left out or as following from the shader.
 
 What a draw came from isn't in the words. The tests of the functions that say it check it with expectations written by hand.
+
+**The whole of what the interface draws** is compared too, wherever a test already runs it (`tests/objects/told_ops.h`): the layouts, windows and
+text of the player's own files, the text boxes, and the top screen's interface as the frame draws it. A case that differs has `;told:` and the first
+difference in its answer, so it fails against the original's answer like any other. Each of these also looks up every texture and vertex address of
+its draws, and expects the bytes of ours that are there on the 3DS.
+
+**Every list told in a run** can be compared with its own words (`checkLists`): called alone on a GPU no one has set, it has to leave the same
+registers behind as its words do. `startup_lists_told` does so for the lists of the start-up, the first scene, model and texture files, and says by
+hand what the calls should leave set.
+
+Two things in the words have no setting. The reader leaves out the word a list ends with (register 0x10), and bit 0 of the textures' registers 0x83,
+0x93 and 0x9B, whose meaning isn't known.

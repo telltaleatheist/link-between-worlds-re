@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <functional>
 #include <iterator>
 #include <string>
 #include <utility>
@@ -29,6 +30,12 @@ struct Registers {
 
 class WordsCheck {
 public:
+    // Our words for a list called by its physical address.
+    std::function<const uint32_t*(uint32_t physical)> find;
+    // Whether a constant that no input reads is compared too. The words number it by its place among the vertex's numbers and the record by its
+    // input, so once those places have changed there is nothing to compare it with: for words that set them once.
+    bool compare_unread = false;
+
     // `n` words: a value, the register with which of its bytes are written and how many more values follow, those, and one of padding when
     // the count is odd. The values go to the registers after it, or all to the same one.
     void feed(const uint32_t* words, size_t n) {
@@ -43,6 +50,17 @@ public:
             for (uint32_t k = 0; k < more; ++k)
                 write(header >> 31 ? ++reg : reg, words[i + 2 + k], header >> 16 & 0xF);
             i += 2 + more + (more & 1);
+            const uint32_t kick = (header & 0xFFFF) + (header >> 31 ? more : 0);
+            if (kick == 0x23D)   // back to the caller, or the end
+                return;
+            if (kick == 0x23C) {
+                const uint32_t address = registers_.reg[0x23A] << 3, bytes = registers_.reg[0x238] << 3;
+                const uint32_t* const list = find ? find(address) : nullptr;
+                if (list)
+                    feed(list, bytes / 4);
+                else
+                    say("a list called at %08X that no one has", address);
+            }
         }
     }
 
@@ -89,6 +107,14 @@ private:
     void compareInputs(const albw_gfx::record::State& s) {
         using namespace albw_gfx::record;
         const uint32_t* const reg = now_->reg;
+        const auto inputOf = [&](uint32_t n) { return reg[n < 8 ? 0x2BB : 0x2BC] >> (4 * (n % 8)) & 0xF; };
+        // The constants that no input reads as things stand; one that is read is compared below.
+        const bool numbered = now_->known[0x2BB] && now_->known[0x202];   // else each is taken for its own input's
+        for (uint32_t n = 0; compare_unread && n < (numbered ? std::min((reg[0x202] >> 28) + 1, 12u) : 12u); ++n) {
+            const uint32_t i = numbered ? inputOf(n) : n;
+            if (i < 12 && s.input[i].from != Input::Same)
+                compareFour("the constant not read of input", i, now_->constant[n], s.known[size_t(State::kInputValue) + i], s.input_value[i]);
+        }
         if (!now_->known[0x201] && !now_->known[0x203]) {
             if (s.known[State::kInput])
                 say("the vertices' inputs were told, and nothing of them is written");
@@ -101,7 +127,6 @@ private:
         Input want[12];
         uint32_t constantOf[12] = {};
         const uint32_t attributes = (reg[0x202] >> 28) + 1;
-        const auto inputOf = [&](uint32_t n) { return reg[n < 8 ? 0x2BB : 0x2BC] >> (4 * (n % 8)) & 0xF; };
         for (uint32_t n = 0; n < attributes && n < 12; ++n)
             if (reg[0x202] >> (16 + n) & 1 && inputOf(n) < 12) {
                 want[inputOf(n)].from = Input::Same;
@@ -326,15 +351,17 @@ private:
     // Bits that set nothing of the picture, follow from something else or are left out of the record.
     static uint32_t leftOut(uint32_t r) {
         switch (r) {
+        case 0x10:              // the list's end
         case 0x47:              // the extra clipping plane
         case 0x62: case 0x118:  // the early depth test
         case 0x110: case 0x111: // the screen's buffers' cache
         case 0x11B:             // which way the buffers are tiled
-        case 0x23C: case 0x23D: // a list called, or this one's end
+        case 0x238: case 0x239: case 0x23A: case 0x23B: case 0x23C: case 0x23D:   // a list called, or this one's end
         case 0x245: case 0x25F: case 0x231: case 0x22E: case 0x22F: case 0x227: case 0x228:   // a draw's own
         case 0x2B9: case 0x2BB: case 0x2BC: case 0x242:   // the inputs: compareInputs
             return 0xFFFFFFFF;
         case 0x80: return 0x00011000;                    // textures looked up at all, and their cache emptied
+        case 0x83: case 0x93: case 0x9B: return 1;       // no meaning known
         case 0x6D: case 0x40: return 0;
         case 0x100: return 0x00E40000;                   // the same in every list
         case 0x11E: case 0x6E: return 0x01000000;        // the same in every list

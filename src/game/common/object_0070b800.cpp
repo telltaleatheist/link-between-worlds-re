@@ -29,6 +29,7 @@
 #include "game/sead/exp_heap.h"
 #include "game/sead/heap.h"
 #include "game/sead/safe_string.h"
+#include "platform/gfx/record/draw_record.h"
 
 namespace albw {
 
@@ -558,6 +559,7 @@ void Object70B800::setUp() {
             i == 2 ? sead::TaskRender::sInstance->m1B4 : sead::TaskRender::sInstance->m1B0;
         if (!vp)   // FIX (A)
             originalFaults(0x0012D350, "a render task's viewport read through null");
+        albw_gfx::record::tell_list_begins();
         uint32_t buffer[0x100];
         viewport_commands(reinterpret_cast<const uint8_t*>(vp->rect), buffer);   // 0x00563A5C
         uint32_t* end = display::scissorCommands(vp->scissor, buffer + 10);       // 0x00563170
@@ -573,6 +575,7 @@ void Object70B800::setUp() {
         std::memcpy(block, buffer, words * 4);   // 0x0010E3C4
         m182C[i].words = words;
         m182C[i].commands = static_cast<uint32_t*>(block);
+        albw_gfx::record::tell_list_ends(block);
     }
     static const float kIdentity44[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};   // 0x007A9860
     for (auto& pair : m169C)
@@ -822,6 +825,7 @@ void Object70B800::writeNodes(const CommandBlock& list, UiNode* const* nodes, in
         if (!list.commands)
             originalFaults(first, "the game UI's command list was never made");
         std::memcpy(gpu::commandSpace(g.cursor, list.words, first), list.commands, 4 * list.words);   // 0x0010E3C4
+        albw_gfx::record::tell_call(list.commands);
     }
     gpu::advanceCursor(4 * list.words);
     keepCommands(drawers20.begin(gpu::commandSpace(g.cursor, 0, 0x0012DE30), matrices, options));   // slot +0x20

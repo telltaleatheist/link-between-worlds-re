@@ -565,7 +565,8 @@ uint32_t Shader::workBytes(const uint8_t* binary, size_t binarySize) {
 
 namespace {
 
-// The number a 24-bit float's bits stand for.
+}  // namespace
+
 float fromF24(uint32_t bits) {
     const uint32_t b = (bits >> 23 & 1) << 31 | (bits & 0x7FFFFF ? ((bits >> 16 & 0x7F) + 0x40) << 23 | (bits & 0xFFFF) << 7 : 0);
     float f;
@@ -573,13 +574,10 @@ float fromF24(uint32_t bits) {
     return f;
 }
 
-}  // namespace
-
-void tellShader(const uint8_t* const* dvle, uint32_t count, const uint8_t* binaryEnd, const uint8_t* code, uint32_t codeWords,
-                const uint32_t* descriptors, uint32_t descriptorCount, int32_t vertex, int32_t geometry, const uint32_t boolMask[2]) {
-    using namespace albw_gfx::record;
-    if (!told)
-        return;
+uint32_t programOf(const uint8_t* const* dvle, uint32_t count, const uint8_t* binaryEnd, const uint8_t* code, uint32_t codeWords,
+                   const uint32_t* descriptors, uint32_t descriptorCount) {
+    if (!albw_gfx::record::told)
+        return 0;
     uint64_t hash = 0xCBF29CE484222325;   // FNV-1a, 64 bits
     const auto add = [&](uint32_t word) {
         for (int i = 0; i < 4; ++i, word >>= 8)
@@ -600,7 +598,16 @@ void tellShader(const uint8_t* const* dvle, uint32_t count, const uint8_t* binar
     }
     char name[17];
     std::snprintf(name, sizeof name, "%016llx", static_cast<unsigned long long>(hash));
-    tell(albw_gfx::record::Shader{told->program(name), uint8_t(vertex), int8_t(geometry)});
+    return albw_gfx::record::told->program(name);
+}
+
+void tellShader(const uint8_t* const* dvle, uint32_t count, const uint8_t* binaryEnd, const uint8_t* code, uint32_t codeWords,
+                const uint32_t* descriptors, uint32_t descriptorCount, int32_t vertex, int32_t geometry, const uint32_t boolMask[2]) {
+    using namespace albw_gfx::record;
+    if (!told)
+        return;
+    const uint32_t program = programOf(dvle, count, binaryEnd, code, codeWords, descriptors, descriptorCount);
+    tell(albw_gfx::record::Shader{program, uint8_t(vertex), int8_t(geometry)});
 
     for (const Stage stage : {Stage::Geometry, Stage::Vertex}) {
         const int32_t which = stage == Stage::Geometry ? geometry : vertex;

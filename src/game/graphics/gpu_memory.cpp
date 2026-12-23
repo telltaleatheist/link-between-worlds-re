@@ -5,6 +5,7 @@
 
 #include "game/common/not_ported.h"
 #include "game/sdk/gx.h"
+#include "platform/gfx/record/draw_record.h"
 
 namespace albw {
 namespace gpu {
@@ -514,6 +515,8 @@ namespace {
 // 0x00601468, and the same inlined in 0x005FFDC0 with `last`: the commands since the last record closed into one. 0x005FFF7C's,
 // with `first`, says the record is that many bytes long: the first piece of a list whose pieces call each other.
 void closeCommands(BlockNode* blk, bool last, const uint32_t* first = nullptr) {
+    if (albw_gfx::record::told)
+        albw_gfx::record::told->close();
     State& s = st();
     uint32_t cursor = s.cursor;
     uint32_t used = cursor - blk->base;
@@ -637,6 +640,10 @@ void appendJump(uint32_t address, uint32_t bytes) {
     packet(uint32_t(int32_t(bytes) >> 3), 0x000F0238, 0x005FF194);
     packet(nn::gx::virtualToPhysical(address) >> 3, 0x000F023A, 0x005FF1C8);   // 0x00601918
     packet(1, 0x000F023C, 0x005FF1F0);
+    if (albw_gfx::record::told) {
+        albw_gfx::record::told->call(address);
+        albw_gfx::record::told->close();
+    }
     const uint32_t rec = recordOffset(*blk, blk->recordCount, 0x005FF1FC);
     blk->memory[rec] = 1;
     putWord(blk->memory, rec + 4, blk->base + blk->m14);
@@ -654,6 +661,10 @@ void appendList(uint32_t address, uint32_t bytes) {
     blk->used = st().cursor - blk->base;
     if (blk->m14 != blk->used)
         appendRecord();
+    if (albw_gfx::record::told) {
+        albw_gfx::record::told->call(address);
+        albw_gfx::record::told->close();
+    }
     const uint32_t rec = recordOffset(*blk, blk->recordCount, 0x005FEFB8);
     blk->memory[rec] = 1;
     putWord(blk->memory, rec + 4, address);
@@ -682,6 +693,7 @@ void putPieceLength(const CommandCursor& c, uint32_t end, uint32_t pc) {
 }  // namespace
 
 void CommandCursor::call(uint32_t target, uint32_t bytes) {
+    albw_gfx::record::tell_call(target);
     const uint32_t padded = ((at - piece) & ~3u) + 0x18;
     if (padded & 0xF)
         for (uint32_t n = 4 - (padded >> 2 & 3); n; --n, at += 4)

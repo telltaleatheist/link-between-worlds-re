@@ -200,6 +200,7 @@ RenderViewport::RenderViewport(const ScreenTarget& target, bool vram) : Viewport
     scissor.limitX = albw_f32_to_s32(size[0]);
     scissor.limitY = albw_f32_to_s32(size[1]);
 
+    albw_gfx::record::tell_list_begins();
     uint8_t rectBytes[16];
     std::memcpy(rectBytes, rect, sizeof rectBytes);
     viewport_commands(rectBytes, gScratch);   // 0x00563A5C
@@ -220,6 +221,7 @@ RenderViewport::RenderViewport(const ScreenTarget& target, bool vram) : Viewport
         const uint32_t at = gx->allocateVram(bytes, 0x10, 2);
         commandsVram = bytes ? (at + 0xF) & ~0xFu : 0;
         RenderMgr::uploadToVram(gScratch, kCommandScratch3ds, at, bytes);   // 0x00504ED0
+        albw_gfx::record::tell_list_ends(commandsVram);
     } else {
         void* block = sead::allocFromHeap(bytes, nullptr, 0x10, bytes);   // 0x0058FAAC
         if (!block && bytes)
@@ -227,6 +229,7 @@ RenderViewport::RenderViewport(const ScreenTarget& target, bool vram) : Viewport
         if (block)
             std::memcpy(block, gScratch, bytes);   // 0x0010E3C4
         commands = static_cast<uint32_t*>(block);
+        albw_gfx::record::tell_list_ends(block ? sead::Heap::address3dsOf(block) : 0);
     }
 }
 

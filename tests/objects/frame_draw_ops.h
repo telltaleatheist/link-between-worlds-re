@@ -4,6 +4,7 @@
 
 #include <cstdlib>
 #include <cstring>
+#include <memory>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -28,6 +29,7 @@
 #include "game/sead/heap.h"
 #include "game/sead/method_tree.h"
 #include "game/sead/task_scene.h"
+#include "told_ops.h"
 
 namespace objtest {
 namespace frame_draw_ops {
@@ -575,8 +577,21 @@ bool op(const std::string& line, albw::AppFramework& fw, std::vector<std::string
         }
         return true;
     }
-    if (opening(kind, v, fw, screens, out))
+    // What the interface's drawings tell our renderer, compared with the commands they write.
+    const bool checked = kind == "fdscene" || kind == "fdmenu" || kind == "fdtop" || kind == "fdone" || kind == "fdicon";
+    std::unique_ptr<ToldCheck> told = checked ? std::make_unique<ToldCheck>() : nullptr;
+    const albw::gpu::State& g = albw::gpu::State::instance();
+    const uint32_t from = g.cursor;
+    const auto shapes = [] { return sead::PrimitiveRenderer::sInstance && sead::PrimitiveRenderer::sInstance->impl ? sead::PrimitiveRenderer::sInstance->impl->start : 0; };
+    const uint32_t shapesAt = shapes();
+    if (opening(kind, v, fw, screens, out)) {
+        if (told && g.current && shapes() == shapesAt) {   // a captured picture is the shape renderer's to draw, which isn't told
+            const uint8_t* const at = g.current->memory.data();
+            told->finish(reinterpret_cast<const uint32_t*>(at + (from - g.current->base)), reinterpret_cast<const uint32_t*>(at + (g.cursor - g.current->base)), out);
+            told->bytes(out);
+        }
         return true;
+    }
     if (kind == "fdblock") {
         albw::gpu::selectBlock(v.at(0) < 2 ? fw.blocks128[v[0]] : 0);
         return true;

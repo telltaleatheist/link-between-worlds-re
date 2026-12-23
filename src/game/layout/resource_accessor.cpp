@@ -13,6 +13,7 @@
 #include "game/sdk/gx.h"
 #include "game/sead/heap.h"
 #include "platform/ctr/le_bytes.h"
+#include "platform/gfx/record/draw_record.h"
 
 namespace nw {
 namespace lyt {
@@ -44,6 +45,7 @@ uint32_t swap32(uint32_t v) { return v >> 24 | (v >> 8 & 0xFF00) | (v << 8 & 0xF
 void flushDataCache(const void* data, uint32_t address, uint32_t size) {
     if (albw::gpu::GpuDriver* d = albw::gpu::State::instance().driver)
         d->flushDataCache(data, address, size);
+    albw_gfx::record::tell_changed(data, nn::gx::virtualToPhysical(address), size);
 }
 
 }  // namespace

@@ -23,6 +23,7 @@
 #include "game/sdk/ctr_host.h"
 #include "game/sead/heap.h"
 #include "game/sead/task_scene.h"
+#include "platform/gfx/record/draw_record.h"
 
 namespace albw {
 namespace display {
@@ -162,12 +163,14 @@ gpu::CommandCursor& GpuMemoryObject::record() {
     cursor.moveTo(at);
     firstBytes = 0;
     recorded = 0;
+    albw_gfx::record::tell_list_begins();
     return cursor;
 }
 
 void GpuMemoryObject::finish() {
     if (!firstBytes)
         gpu::endList();   // 0x005FFDC0
+    albw_gfx::record::tell_list_ends(starts[next]);
     gpu::query(0x208, &ends[next]);
     gpu::selectBlock(previous);
     displayState(false)->release();   // 0x0010E15C
@@ -543,7 +546,12 @@ RenderSingleton::RenderSingleton(sead::Heap* disposerHeap, uint32_t address3ds)
 
     // The fixed commands and the eight-word header with twelve entries, uploaded to VRAM together.
     uint32_t lists[0x100];
+    albw_gfx::record::tell_list_begins();
     uint32_t* end = fixedCommands(lists, 0, 3);   // 0x003CCFF4
+    albw_gfx::record::tell_list_ends(&fixedListVram);   // its address is known below, as the state's is
+    albw_gfx::record::tell_list_begins();
+    tellNoInputs();
+    albw_gfx::record::tell_list_ends(&stateListVram);
     end = padList(lists, end, 8);
     end = endCommands(end, true);
     const uint32_t fixedWords = uint32_t(end - lists);
@@ -579,6 +587,8 @@ RenderSingleton::RenderSingleton(sead::Heap* disposerHeap, uint32_t address3ds)
     fixedListWords = fixedWords;
     stateListVram = stateWords ? (next + 15) & ~15u : 0;
     stateListWords = stateWords;
+    albw_gfx::record::tell_list_moved(&fixedListVram, fixedListVram);
+    albw_gfx::record::tell_list_moved(&stateListVram, stateListVram);
     RenderMgr::uploadToVram(lists, kStackLists3ds, vram, bytes);   // 0x00504ED0
 
     // The blend and depth commands of a state block of the blend's own, copied to the heap.
@@ -593,9 +603,11 @@ RenderSingleton::RenderSingleton(sead::Heap* disposerHeap, uint32_t address3ds)
     blend.m54 = 1;
     blend.m55 = 0;
     blend.m56 = 2;
+    albw_gfx::record::tell_list_begins();
     end = blendCommands(blend, lists, false);   // 0x00561EB4
     end = depthCommands(blend, end, true);      // 0x00562488
     depthList = copyToHeap(lists, finishHeapList(lists, end));
+    albw_gfx::record::tell_list_ends(sead::Heap::address3dsOf(depthList.block));
     depthListAt6 = depthList.block + 6;
 
     // The depth and write mask commands of a block with depth writes and no color writes.
@@ -604,8 +616,10 @@ RenderSingleton::RenderSingleton(sead::Heap* disposerHeap, uint32_t address3ds)
     mask.m55 = 1;
     mask.m56 = 4;
     mask.m50 = 0;
+    albw_gfx::record::tell_list_begins();
     end = depthCommands(mask, lists, true);
     maskList = copyToHeap(lists, finishHeapList(lists, end));
+    albw_gfx::record::tell_list_ends(sead::Heap::address3dsOf(maskList.block));
     eyeViews[0] = nullptr;
     eyeViews[1] = nullptr;
 

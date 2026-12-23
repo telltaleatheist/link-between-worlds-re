@@ -19,6 +19,7 @@
 #include "game/sdk/gx.h"
 #include "game/sead/heap.h"
 #include "platform/ctr/le_bytes.h"
+#include "platform/gfx/record/draw_record.h"
 
 namespace albw {
 namespace display {
@@ -474,7 +475,9 @@ void CtpkResource::create_(uint8_t* bytes, uint32_t size, sead::Heap* heap) {
         // FIX (A): with no room for the words the original's command writer writes through null.
         if (!c->words)
             originalFaults(0x00563230, "no room for a .ctpk texture's commands: written through null");
+        albw_gfx::record::tell_list_begins();
         const uint32_t* const end = nn::gr::writeTextureCommands(*set, c->words, true);   // 0x00563710
+        albw_gfx::record::tell_list_ends(sead::Heap::address3dsOf(c->words));
         const uint32_t written = uint32_t(end - c->words);
         if (uint32_t(c->max) >= written)
             c->num = int32_t(written);

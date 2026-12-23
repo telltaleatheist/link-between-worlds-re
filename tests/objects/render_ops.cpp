@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <memory>
 #include <sstream>
 #include <vector>
 
@@ -57,6 +58,7 @@
 #include "h_ops.h"
 #include "render_image.h"
 #include "tasks_image.h"
+#include "told_ops.h"
 
 namespace objtest {
 
@@ -478,7 +480,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
                                        "rcur", "rhold", "rreset", "rtab", "rsym", "runi", "rfind", "rfill", "rgx",
                                        "rsing", "rcfg", "rm1c", "rcull", "rsleep", "rpskip", "rroots", "rasset", "rdata", "renv", "rsw", "rclr", "rfset", "rdef", "rlight", "rlcut", "rlbuf", "rlent", "rltab", "rcam", "rshd", "rnames", "rgrp", "rload", "rshw",
                                        "rlword", "rlbyte", "rlname", "rlredo", "rlstate", "rlblend",
-                                       "rlyo", "rlyt", "rarc", "rshb", "rlytn", "rtex", "rtmax", "rtlong", "rcmp", "rmpage", "rsapp", "rtred", "rattach", "rregf", "rcre", "rlay", "rfmsg", "rntext", "rlabel", "ruinfo", "rfit", "rreuse", "rdefer", "rcolor", "rring", "rkern", "rtabl", "rwrite", "rfarc", "rldraw", "rldrawg", "rldrawer", "rtdraw", "rtbox", "rtmat", "rpad", "rplace", "rldframe", "rlwmat", "rpat", "rfree",
+                                       "rlyo", "rlyt", "rarc", "rshb", "rlytn", "rtex", "rtmax", "rtlong", "rcmp", "rmpage", "rsapp", "rltold", "rltoldlists", "rltoldfrom", "rltolddone", "rltoldagain", "rltoldstate", "rtred", "rattach", "rregf", "rcre", "rlay", "rfmsg", "rntext", "rlabel", "ruinfo", "rfit", "rreuse", "rdefer", "rcolor", "rring", "rkern", "rtabl", "rwrite", "rfarc", "rldraw", "rldrawg", "rldrawer", "rtdraw", "rtbox", "rtmat", "rpad", "rplace", "rldframe", "rlwmat", "rpat", "rfree",
                                        "rbot", "rvpf", "rvp0", "rstart", "rsclr", "rdpj",
                                        "rcw", "rcb", "rcs", "rcf", "rcdev", "rcup", "rcov", "rcset", "rcent", "rcnt", "rcnone", "rcgo",
                                        "rcon", "rcall", "rcp", "rcshow", "rcinst", "rcslot", "rclist", "rcrow", "rcscene", "rcf74", "rcsc", "rclink",
@@ -1405,6 +1407,11 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
             drawer.vertexCount() = uint8_t(vertices);
         drawer.buildTextCommands(without == "writer" ? nullptr : w, shadow ? &s : nullptr, uint8_t(flags));
         uint32_t written = buffer->commandCount;
+        if (written) {
+            ToldCheck check;
+            recorder().call(commands);
+            check.finish(commands, commands + written, answer);
+        }
         if (again) {
             const uint32_t n = uint32_t(drawer.buildCommands(commands + from, buffer) - commands);
             answer += "," + hex(n);
@@ -1942,6 +1949,104 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         blocks = print(image);
         return true;
     }
+    // What the next commands tell our renderer, and the check of it against them when they are written (told_ops.h).
+    static std::unique_ptr<ToldCheck> told;
+    auto startTold = [&] { told = std::make_unique<ToldCheck>(); };
+    auto endTold = [&](const uint32_t* from, const uint32_t* end) {
+        std::vector<const nw::lyt::Pane*> todo{gBuiltLayout ? gBuiltLayout->rootPane : nullptr};
+        while (!todo.empty()) {
+            const nw::lyt::Pane* const p = todo.back();
+            todo.pop_back();
+            if (!p)
+                continue;
+            if (const auto* t = dynamic_cast<const nw::lyt::TextBox*>(p))
+                if (t->dispBuffer)
+                    told->list(t->dispBuffer->commands);
+            for (const nw::lyt::ListLink* l = p->children.prev; l != &p->children; l = l->prev)
+                todo.push_back(static_cast<const nw::lyt::ItemLink<nw::lyt::Pane>*>(l)->owner);
+        }
+        told->finish(from, end, answer);
+        told->bytes(answer);
+    };
+    if (op == "rltoldlists") {   // every list told of, against its words (ours alone)
+        answer = checkLists();
+        // the lists the start-up makes once, by name: "-" before one no one told of
+        const auto named = [&](const char* name, const albw_gfx::record::Place& p) {
+            if (p.bytes || p.address)
+                answer += std::string(toldAt(p) ? " " : " -") + name;
+        };
+        const auto at = [](const uint32_t* block) { return sead::Heap::address3dsOf(block); };
+        if (const auto* const r = albw::display::RenderSingleton::sInstance) {
+            named("render-fixed", r->fixedListVram);
+            named("render-state", r->stateListVram);
+            named("render-depth", at(r->depthList.block));
+            named("render-mask", at(r->maskList.block));
+        }
+        if (const auto* const s = albw::display::ShaderHolder::sInstance) {
+            named("shaders-fixed", s->fixedList.vram);
+            for (const auto& list : s->shaderLists)
+                named("shader", list.vram);
+        }
+        if (const auto* const h = albw::display::Holder2C3034::sInstance)
+            named("views-fixed", at(h->commands));
+        if (const auto* const task = sead::TaskRender::sInstance)
+            for (const auto* const v : {task->m1B0, task->m1B4})
+                if (v)
+                    named("viewport", v->commandsVram);
+        if (const auto* const app = dynamic_cast<const albw::AppFramework*>(fw))
+            for (const auto& screen : app->m16C)
+                named("screen", static_cast<const void*>(screen.buffer));
+        if (const auto* const ui = albw::Object70B800::sInstance)
+            for (const auto& list : ui->m182C)
+                named("interface", static_cast<const void*>(list.commands));
+        if (gLights && gLights->commands)   // the last "rlbuf"'s
+            named("lights", albw_ctr::le32(gLights->commands + 0x0C));
+        return true;
+    }
+    if (op == "rltoldfrom") {   // from here on
+        startTold();
+        watch().calls = watch().open = 0;
+        return true;
+    }
+    if (op == "rltolddone") {   // what was closed since is a frame of its own, and its settings are let go: only what is still open is left
+        recorder().end_frame();
+        recorder().forget_settings();
+        return true;
+    }
+    if (op == "rltoldagain") {   // a pane and a text made, asked about twice, and made again in the same place: whether each number is another's
+        // the pane's block is whatever the first archive starts with: only which pane it is counts here
+        const auto& archive = dynamic_cast<albw::LayoutArchiveResource&>(*albw::Object70B898::sInstance->archives[x(0)]);
+        alignas(nw::lyt::Pane) unsigned char place[sizeof(nw::lyt::Pane)];
+        std::vector<std::max_align_t> text(nw::font::DispStringBuffer::hostSize(4) / sizeof(std::max_align_t) + 1);
+        uint32_t panes[4], texts[4];
+        for (int i = 0; i < 4; i += 2) {
+            nw::lyt::Pane* const p = new (place) nw::lyt::Pane(nw::lyt::ResPtr(&archive.accessor.extractor, 0), {});
+            const auto* const t = nw::font::DispStringBuffer::make(text.data(), 4, nullptr, 0);
+            for (int k = 0; k < 2; ++k) {
+                panes[i + k] = recorder().object(p);
+                texts[i + k] = recorder().object(t);
+            }
+            p->~Pane();
+        }
+        answer = std::string(panes[0] == panes[1] && texts[0] == texts[1] ? "kept" : "lost") + (panes[2] != panes[0] ? " new" : " old") + (texts[2] != texts[0] ? " new" : " old");
+        return true;
+    }
+    if (op == "rltoldstate") {   // the screen's buffers and the depth test as told of since "rltoldfrom", "-" for what wasn't (ours alone)
+        std::string same;
+        told->finish(nullptr, nullptr, same);
+        const albw_gfx::record::State& s = std::get<albw_gfx::record::Drawn>(told->frame.events.back()).state;
+        using S = albw_gfx::record::State;
+        answer = s.known[S::kColorBuffer] ? "color " + hex(s.color_buffer.address) + "." + hex(uint32_t(s.color_buffer.format)) : "-";
+        answer += s.known[S::kDepthBuffer] ? " depth " + hex(s.depth_buffer.address) + "." + hex(s.depth_buffer.bits) + "." + hex(s.depth_buffer.stencil) : " -";
+        answer += s.known[S::kTargetSize] ? " size " + hex(s.target_size.width) + "." + hex(s.target_size.height) : " -";
+        answer += s.known[S::kDepthTest] ? " test " + hex(s.depth.on) + "." + hex(uint32_t(s.depth.pass)) + "." + hex(s.depth.write_depth) : " -";
+        answer += (watch().open ? " open " + hex(watch().open) : "") + " calls " + hex(watch().calls) + "." + hex(told->frame.lists_not_told) + " settings " + hex(uint32_t(s.known.count() + s.known_rows[0].count() + s.known_rows[1].count()));
+        return true;
+    }
+    if (op == "rltold") {   // what the last drawing told our renderer, in words (ours alone)
+        answer = told ? describe(told->frame) : "nothing";
+        return true;
+    }
     if (op == "rldraw") {   // the layout the last 'rlay' built drawn with the interface object's first drawer and draw
         // info: the bytes of commands, then what drawingState gives; the commands. Words: 1 to force every matrix; the draw
         // info's flags (+0xC4), its scale (+0xA4) then 1.5 by 0.75; the options of the drawer's begin and end; 1 to give
@@ -1957,6 +2062,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
             buffer = static_cast<uint32_t*>(sead::allocFromCurrentHeap(kDrawCommands, kDrawCommands));
             std::memset(buffer, 0, kDrawCommands);
             clearRows(ui->drawers20);
+            startTold();
             if (words.size() > 1) {
                 ui->matrices.mC4 = (ui->matrices.mC4 & ~0xFFu) | x(1);
                 ui->matrices.mA4 = 1.5f;
@@ -1977,6 +2083,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         }
         const uint32_t bytes = uint32_t(at - buffer) * 4;
         answer = hex(bytes) + drawingState(*ui, *gBuiltLayout);
+        endTold(buffer, at);
         BlockImage image;
         image.block(buffer).bytes(0, buffer, bytes);
         blocks = print(image);
@@ -2007,6 +2114,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
             clearRows(d);
             clearKinds(*gBuiltLayout);
             gBuiltLayout->calculateMtx(ui->matrices, false);
+            startTold();
             at = d.begin(buffer, ui->matrices, 0);
             at = d.window(at, *window, ui->matrices);
             const uint8_t frames = window->frameNum;
@@ -2030,6 +2138,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         }
         const uint32_t bytes = uint32_t(at - buffer) * 4;
         answer += drawingState(*ui, *gBuiltLayout);
+        endTold(buffer, at);
         BlockImage image;
         image.block(buffer).bytes(0, buffer, bytes);
         blocks = print(image);
@@ -2038,7 +2147,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
     if (op == "rlwmat") {   // each window of the last layout asked how many materials it has (slot +0x24) and for each by
         // number (slot +0x28), one past them, and 0x100 and 0x101: the numbers and the materials' addresses
         answer.clear();
-        std::vector<const nw::lyt::Pane*> todo{gBuiltLayout->rootPane};
+        std::vector<const nw::lyt::Pane*> todo{gBuiltLayout ? gBuiltLayout->rootPane : nullptr};
         while (!todo.empty()) {
             const nw::lyt::Pane* const p = todo.back();
             todo.pop_back();
@@ -2066,6 +2175,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         }
         std::memset(buffer, 0, kAloneCommands);
         uint32_t* at = buffer;
+        startTold();
         for (uint32_t part = 0; part < 2; ++part) {
             for (uint32_t i = 0; i < 4 * (d.kVertices + d.kUniforms); ++i)
                 (i < 4 * d.kVertices ? d.vertices[i / 4] : d.uniforms[i / 4 - d.kVertices])[i % 4] = float(i);
@@ -2084,6 +2194,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         answer += ";" + hex(albw_f32_bits(d.m5FC[3]));
         d.vertexCount() = 0;
         d.rect.vertexAddress = addressWas;
+        endTold(buffer, at);
         BlockImage image;
         image.block(buffer).bytes(0, buffer, uint32_t(at - buffer) * 4);
         blocks = print(image);
@@ -2186,6 +2297,9 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
             }
         }
         const uint32_t* const from = at;
+        // Two starts the game never makes, whose words no GPU reads as commands: at an odd word, and a list called from its middle.
+        const bool readable = !((at - buffer) & 1) && (!(b->m07 & 4) || b->m14 == b->commands);
+        startTold();
         for (uint32_t i = 0; i < times; ++i)
             at = albw::drawText(d, at, p);
         auto place = [](const void* q) { return "," + hex(sead::Heap::address3dsOf(q)); };
@@ -2198,6 +2312,8 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
         b->commands = was.commands;
         b->charCount = was.charCount;
         answer += drawingState(*ui, *gBuiltLayout);
+        if (readable)
+            endTold(from, at);
         BlockImage image;
         image.block(buffer).bytes(uint32_t(from - buffer) * 4, from, uint32_t(at - from) * 4);
         blocks = print(image);

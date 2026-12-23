@@ -4,6 +4,7 @@
 
 #include "game/engine/mtx_math.h"
 #include "game/graphics/color_pack.h"
+#include "game/graphics/drawer_told.h"
 #include "game/graphics/font_drawer.h"
 #include "game/graphics/light_buffers.h"
 #include "game/sdk/gx_command_call.h"
@@ -14,6 +15,7 @@ namespace albw {
 namespace {
 
 using nw::font::DispStringBuffer;
+using namespace drawer_told;
 
 constexpr uint32_t kUniformBits = 0x000F02B0;
 
@@ -29,6 +31,7 @@ uint32_t bytesBetween(const uint32_t* from, const uint32_t* to) { return uint32_
 uint32_t* passState(FontDrawerBase& d, uint32_t* out, uint32_t bits, const float rows[2][4], const void* colors,
                     const float white[4], const float black[4]) {
     out = put(out, bits, kUniformBits);
+    tell(Switches{Stage::Vertex, uint16_t(bits)});
     d.colorRow = d.colorRowFlushed = 3;
     std::memcpy(d.uniforms[3], rows, 2 * sizeof d.uniforms[3]);
     d.uniformsWritten[3] = d.uniformsWritten[4] = true;
@@ -37,6 +40,8 @@ uint32_t* passState(FontDrawerBase& d, uint32_t* out, uint32_t bits, const float
     const uint32_t from = d.colorRowFlushed;
     out = d.loadUniforms(out, &d.uniforms[from], from + 0x20, d.colorRow - from);
     d.colorRow = d.colorRowFlushed = 0;
+    tell(CombinerConstant{3, colorOf(color_pack_rgba(white))});
+    tell(CombinerConstant{4, colorOf(color_pack_rgb_alpha(black, 0))});
     out = put(out, color_pack_rgba(white), 0x000F00DB);
     return put(out, color_pack_rgb_alpha(black, 0), 0x000F00F3);
 }
@@ -48,6 +53,8 @@ uint32_t* textCommands(FontDrawerBase& d, uint32_t* out, DispStringBuffer& buffe
     if (!buffer.commands)
         return d.buildCommands(out, &buffer);   // slot +0x1C
     std::memcpy(out, buffer.commands, buffer.commandCount * 4);   // 0x00110D44
+    if (told && buffer.commandCount)
+        told->call(buffer.commands);
     return out + buffer.commandCount;
 }
 
@@ -57,6 +64,8 @@ uint32_t* textCommands(FontDrawerBase& d, uint32_t* out, DispStringBuffer& buffe
 uint32_t* callCommands(CommandCalls& calls, uint32_t* commands, const uint32_t* target, uint32_t bytes) {
     using nn::gx::kCallBytes, nn::gx::padList, nn::gx::callList;
     uint32_t* slot = nullptr;
+    if (told && bytes && (target || !calls.list))
+        told->call(target);
     if (CommandCalls::List* const list = calls.list) {
         list->end = padList(commands, bytesBetween(list->start, list->end) + kCallBytes);
         if (!target)
@@ -90,6 +99,9 @@ uint32_t* drawText(FontDrawerBase& d, uint32_t* commands, const TextDrawParams& 
     static const uint32_t kStart[10] = {1, 0x000F0111, 0x100, 0x0002006F, 0, 0x00200080, 0, 0, 0x00011001,
                                         0x000B0080};   // 0x006A803C
     std::memcpy(commands, kStart, sizeof kStart);
+    tell(TextureUse{{true, false, false}, false});
+    const uint8_t buffered = p.bits & 1 ? 2 : 1;
+    tell(CombinerBuffer{buffered, buffered});
     uint32_t* out = put(commands + 10, p.bits & 1 ? 0x2200 : 0x1100, 0x000200E0);
     if (p.projection) {   // with the four floats after it
         std::memcpy(d.m38, p.projection, sizeof d.m38);
@@ -117,6 +129,7 @@ uint32_t* drawText(FontDrawerBase& d, uint32_t* commands, const TextDrawParams& 
     out = passState(d, out, 0x7FFF0001, rows, p.colors ? p.colors : buffer->colors, p.white, p.black);
     out = textCommands(d, out, *buffer);
     out = put(out, 0x7FFF0000, kUniformBits);
+    tell(Switches{Stage::Vertex, 0});
     d.colorRow = d.colorRowFlushed = d.texRow = d.texRowFlushed = 0;
     return out;
 }

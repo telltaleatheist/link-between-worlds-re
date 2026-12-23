@@ -96,6 +96,10 @@ void ScreenTarget::apply() {
         return;
     if (gpu::GpuDriver* d = st().driver)
         d->applyScreen(setup);
+    if (albw_gfx::record::told) {   // FIX (A): the original writes these words at the cursor (0x00561B30); here they only tell our renderer
+        uint32_t words[20];
+        writeScreenCommands(setup, words, 7, true);
+    }
     o.m00 = n.m00;
     o.m04 = n.m04;
     o.m05 = n.m05;
@@ -344,6 +348,10 @@ void Guarded::updateRenderState() {
     RenderStateObject state;
     if (gpu::GpuDriver* d = st().driver)
         d->applyRenderState(state);
+    if (albw_gfx::record::told) {   // FIX (A): as in ScreenTarget::apply, with 0x00561C34
+        uint32_t words[128];
+        stateBlockCommands(state.block, words, true);
+    }
     release();
 }
 

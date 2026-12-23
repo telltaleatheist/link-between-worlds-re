@@ -4,6 +4,7 @@
 
 #include "game/common/not_ported.h"
 #include "game/common/object_0070b800.h"
+#include "game/graphics/drawer_told.h"
 #include "game/layout/layout.h"
 #include "game/layout/material.h"
 
@@ -62,6 +63,7 @@ void FontDrawer::addRectangle(float width, float height, float x, float y) {
     row[3] = y;
     texRow = uint8_t(texRow + 1);
     appendVertex();   // 0x0041F5E4
+    ++from.part;
 }
 
 // 0x00403360: the material's textures, and for each the size of a texel and the part of the texture that is used.
@@ -267,6 +269,8 @@ uint32_t* FontDrawer::framedContent(uint32_t* commands, const Window& w, const O
 // 0x00400748 (slot +0x30), with its block 0x004008C8
 uint32_t* FontDrawer::window(uint32_t* commands, Window& w, Object70B800Matrices& info) {
     commands = reserve(commands, 1, 14, 7, true);
+    if (drawer_told::told)
+        from = {drawer_told::Source::Pane, drawer_told::told->object(&w), 0};
     info.mBA = 0;
     std::memcpy(info.m74, w.mtx, sizeof info.m74);
     float corner[2];

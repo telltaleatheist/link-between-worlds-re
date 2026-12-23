@@ -6,6 +6,7 @@
 #include "crt/arm_float.h"
 #include "game/common/object_0070b800.h"
 #include "game/crt/runtime_leaves.h"
+#include "game/graphics/drawer_told.h"
 #include "game/graphics/font_text_draw.h"
 #include "game/layout/draw.h"
 #include "game/layout/material.h"
@@ -69,6 +70,7 @@ uint32_t* FontDrawer::forgetTextures(uint32_t* commands, bool start) {
         return commands;
     static const uint32_t kStart[8] = {0, 0x0002006F, 0, 0x00200080, 0, 0, 0x1000, 0x000B0080};   // 0x0041F7EC
     std::memcpy(commands, kStart, sizeof kStart);
+    drawer_told::tell(drawer_told::TextureUse());
     return commands + 8;
 }
 

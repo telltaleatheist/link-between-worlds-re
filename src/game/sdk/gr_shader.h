@@ -35,8 +35,14 @@ bool searchSymbol(const uint8_t* dvle, const uint8_t* binaryEnd, BindSymbol& sym
 void writeOutputCommands(uint32_t* out, const uint8_t* const* dvle, const uint8_t* binaryEnd, uint32_t vertex,
                          int32_t geometry, bool hasGeometry, uint32_t at);
 
+// Ours: the number a 24-bit float's bits stand for.
+float fromF24(uint32_t bits);
+// Ours: our renderer's number for a binary's program (0 with no renderer). A program is named by what its code, descriptors and outputs are, since
+// the same one is in many files.
+uint32_t programOf(const uint8_t* const* dvle, uint32_t count, const uint8_t* binaryEnd, const uint8_t* code, uint32_t codeWords,
+                   const uint32_t* descriptors, uint32_t descriptorCount);
 // Ours: our renderer told of the shaders `vertex` and `geometry` (-1 for none) of a binary, and of the constants the binary gives them, as
-// the words after the mode's set them. A program is named by what its code, descriptors and outputs are, since the same one is in many files.
+// the words after the mode's set them.
 void tellShader(const uint8_t* const* dvle, uint32_t count, const uint8_t* binaryEnd, const uint8_t* code, uint32_t codeWords,
                 const uint32_t* descriptors, uint32_t descriptorCount, int32_t vertex, int32_t geometry, const uint32_t boolMask[2]);
 

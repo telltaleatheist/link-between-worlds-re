@@ -6,6 +6,7 @@
 #include "crt/arm_float.h"
 #include "game/common/not_ported.h"
 #include "game/crt/runtime_leaves.h"
+#include "platform/gfx/record/draw_record.h"
 
 namespace nw {
 namespace font {
@@ -88,6 +89,8 @@ DispStringBuffer* DispStringBuffer::make(void* block, uint32_t n, uint32_t* comm
     if (!block)
         return nullptr;
     auto* b = new (block) DispStringBuffer;
+    if (albw_gfx::record::told)   // ours: not the text that was here before
+        albw_gfx::record::told->forget_object(b);
     b->charCountMax = n;
     b->colors[0] = b->colors[1] = 0xFFFFFFFF;               // 0x003E6760, twice
     b->shadowColors[0] = b->shadowColors[1] = 0xFFFFFFFF;
