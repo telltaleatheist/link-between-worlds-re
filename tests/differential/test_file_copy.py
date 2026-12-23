@@ -362,10 +362,8 @@ def save_copy(c):
             'bsv 3', 'bsleep 100000', 'bsopen 0', 'bsput 9b9 1', 'bsput 9bc 0 0 0 0', 'bsput 9c0 1 0 0 0', 'bsput 9c4 0']
     write = ['bsstep', 'bsleep 100000', 'bsstep', 'bsstep']
     back = ['bsv 3', 'bsleep 100000']
-    # what each file holds now, without the CRC after each part (a part with its own sums to one number whatever it holds)
-    paths = [_S0, _S1, _S2]
-    sums = ['bfsum %s %x %x' % (p, at, n) for p in paths for at, n in ((0, 0xDFC), (0xE00, 0x5FC), (0x1400, 0x1FC), (0x1600, 4))]
-    sums += ['bfsum %s 0 1fc' % _COMMON]
+    # what each file holds after the write, the bytes no write reaches included
+    sums = ['bfsum %s 0 1604' % p for p in (_S0, _S1, _S2)] + ['bfsum %s 0 200' % _COMMON]
     done = lambda f, t, *faults: q(made + list(faults) + ['bcopyfile %x %x' % (f, t)] + write + sums + back)
     cases = [(NORMAL, start + done(f, t), None) for f in range(3) for t in range(3) if f != t]
     for (f, t), faults in (

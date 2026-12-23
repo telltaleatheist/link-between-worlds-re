@@ -403,13 +403,9 @@ bool bootOp(const std::string& text, sead::Heap* root, std::vector<std::string>&
             const std::vector<uint8_t>& f = gFs.files[path];
             const uint32_t from = std::min<uint32_t>(at, uint32_t(f.size()));
             const uint32_t count = std::min<uint32_t>(n, uint32_t(f.size()) - from);
-            uint32_t crc = 0xFFFFFFFFu;   // zlib's CRC-32, as binascii.crc32
-            for (uint32_t i = 0; i < count; ++i) {
-                crc ^= f[from + i];
-                for (int k = 0; k < 8; ++k)
-                    crc = (crc & 1) ? 0xEDB88320u ^ (crc >> 1) : crc >> 1;
-            }
-            calls.push_back("fz:" + path + ":" + hex(at) + "," + hex(n) + "," + hex(uint32_t(~crc)));
+            char sum[16];
+            std::snprintf(sum, sizeof sum, "%08x", unsigned(ScriptFs::byteSum(f.data() + from, count)));
+            calls.push_back("fz:" + path + ":" + hex(at) + "," + hex(n) + "," + sum);
         } else if (op != "bsfill" && op != "bsput") {
             gFs.op(op, words);
         }

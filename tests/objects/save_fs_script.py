@@ -12,7 +12,7 @@ arguments, so the order and the arguments are compared:
   fn:<path>,<size>        a file made (0x003C89CC)
   fd:<path>               a file deleted (0x003C8A48)
   fr:<handle>,<size>      a read (0x003C9C94)
-  fw:<handle>,<size>,<flush>,<CRC-32 of the bytes>   a write (0x003C9DCC)
+  fw:<handle>,<size>,<flush>,<byte_sum of the bytes>   a write (0x003C9DCC)
   fs:<handle>,<offset>,<whence>   a seek (0x003C9D1C)
   fl:<handle>             a flush (0x003C8BA4)
   fx:<handle>             a close (0x003C8BD8)
@@ -52,6 +52,16 @@ FATAL = 0x0010AC24   # nn::err's fatal error: ours stops with the result
 MBRLEN, MBRTOWC = 0x001007A2, 0x001007C0
 THUMB_BX_LR = b'\x70\x47'
 NOT_FOUND, EXISTS, MEDIA = 0xC8804478, 0xC82044BE, 0xC8A044F0
+
+
+def byte_sum(data):
+    """The 32-bit FNV-1a sum of `data`, by which the tests compare what was written (ScriptFs::byteSum in save_fs_script.h).
+    Not a CRC-32: every part of a save ends in its own CRC-32, and the CRC-32 of bytes followed by their CRC-32 is the
+    same whatever the bytes are."""
+    h = 0x811C9DC5
+    for b in data:
+        h = (h ^ b) * 0x01000193 & 0xFFFFFFFF
+    return h
 
 
 class ScriptFs:
@@ -179,7 +189,7 @@ class ScriptFs:
             elif tag == 'w':
                 data = o.o.read(r[2], r[3]) if r[3] else b''
                 o.calls.append('fw:%x,%x,%x,%08x' % (o.u32(r[0]) & ~1, r[3], o.stack(0) & 0xFF,
-                                                     binascii.crc32(data)))
+                                                     byte_sum(data)))
             elif tag == 's':
                 o.calls.append('fs:%x,%x,%x' % (o.u32(r[0]) & ~1, r[2] | r[3] << 32, o.stack(0)))
             elif tag == 'l':   # bit 0 cleared first, whatever the flush gives (0x003C8BA4)

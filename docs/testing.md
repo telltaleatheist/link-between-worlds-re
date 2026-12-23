@@ -115,6 +115,13 @@ failed, naming the case and the operation it was in; the ledger records the fail
 test's later cases don't run: a port that loops in one would most likely cost 600 s in each. `startup_hang` checks it
 with programs that loop.
 
+### What the save tests compare of a write
+
+The tests' save archive (`tests/objects/save_fs_script.py` and `.h`) logs every write with a sum of its bytes, and `bfsum` logs
+the sum of a part of a file as it is then. The sum is a 32-bit FNV-1a (`byte_sum`, `ScriptFs::byteSum`), not a CRC-32: every
+part of a save ends in its own CRC-32, and the CRC-32 of bytes followed by their own CRC-32 is the same whatever the bytes are.
+A CRC-32 over a sealed part, in a file or in memory, therefore says nothing about what it holds.
+
 ### Each case's boot in the start-up tests
 
 Every start-up case begins from the state of a boot in a brand-new Unicorn instance. `startup_run.run` takes a Uc of its

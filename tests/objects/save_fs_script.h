@@ -25,6 +25,14 @@ public:
     std::map<char, std::deque<uint32_t>> queue;
     uint32_t info[3] = {4, 1, 1};   // what the archive says it was formatted with: files, directories, duplicate data
 
+    // The 32-bit FNV-1a sum of the bytes (byte_sum in save_fs_script.py, which says why not a CRC-32).
+    static uint32_t byteSum(const uint8_t* d, size_t n) {
+        uint32_t h = 0x811C9DC5u;
+        for (size_t i = 0; i < n; ++i)
+            h = (h ^ d[i]) * 0x01000193u;
+        return h;
+    }
+
     // 'bfs', 'bfinfo', 'bfpoke', 'bfcrc', 'bftrunc' and 'bfdel' (save_fs_script.py)
     void op(const std::string& kind, std::stringstream& words) {
         std::string path;
@@ -143,7 +151,7 @@ public:
     }
     uint32_t write(albw::FsFile* file, int32_t* done, const void* data, uint32_t size, bool flush_) override {
         const uint8_t* d = static_cast<const uint8_t*>(data);
-        log("fw:" + hex(file->handle & ~1u) + "," + hex(size) + "," + hex(flush_) + "," + hex8(crc(d, size)));
+        log("fw:" + hex(file->handle & ~1u) + "," + hex(size) + "," + hex(flush_) + "," + hex8(byteSum(d, size)));
         const uint32_t code = take('w');
         if (code >> 31)
             return code;

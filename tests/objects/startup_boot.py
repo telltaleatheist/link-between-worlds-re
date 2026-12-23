@@ -69,15 +69,14 @@
   'bfs t c...'   results c queued for the archive's calls of letter t; 'bfinfo f d u' the archive described from now on
                  as made with f files, d directories and duplicate data or not (4, 1, 1 until then); 'bfpoke p o b...' bytes b written in its file p
                  at o; 'bfcrc p o n' the CRC-32 of p's bytes o to o + n written after them; 'bftrunc p n' p cut to n
-                 bytes; 'bfdel p' p gone (save_fs_script.py); 'bfsum p o n' the CRC-32 of p's bytes o to o + n logged with
-                 the calls (a part written with its CRC after it sums to the same whatever it holds: this leaves the CRC out)
+                 bytes; 'bfdel p' p gone (save_fs_script.py); 'bfsum p o n' the byte_sum of p's bytes o to o + n logged with
+                 the calls (save_fs_script.py)
   'brand a b c d'  0x0049BB88 on the global random generator with the four words; its state compared
   'brec i text'  boot record i made (0x001E06D0, on the instance the root keeps at 0x00712538) for the name `text`
 
 A record's archive is read from the player's dump (startup_romfs.py) and unpacked by the SZS decompressor; the root's
 words and its table of records are compared (the archive's own tables: startup_archive).
 """
-import binascii
 import struct
 
 BIG_LOAD = 200_000_000   # instructions for a record's load: unpacking takes some 13 a byte (RegionBoot.szs: 7.5 MB)
@@ -301,7 +300,7 @@ class Boot:
                 o.o.write(save + int(words[0], 16), bytes(int(w, 16) & 0xFF for w in words[1:]))
             elif kind == 'bfsum':
                 at, n = int(words[1], 16), int(words[2], 16)
-                o.calls.append('fz:%s:%x,%x,%x' % (words[0], at, n, binascii.crc32(bytes(self.fs.files.get(words[0], b'')[at:at + n]))))
+                o.calls.append('fz:%s:%x,%x,%08x' % (words[0], at, n, save_fs_script.byte_sum(self.fs.files.get(words[0], b'')[at:at + n])))
             elif kind not in ('bsfill', 'bsput'):
                 self.fs.op([kind] + words)
             return '-', [o.root()], False
