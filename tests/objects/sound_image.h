@@ -365,14 +365,14 @@ inline void effectHolder(BlockImage& img, W x, const EffectHolder& e) {
 inline void machine1(BlockImage& img, const MusicMachine1& m) {
     W w = img.block(&m);
     stateMgr(img, w, m.state, kM1, kM1Exit);
-    w.u8(0x24, m.m24);
-    w.u32(0x28, m.m28);
-    w.u16(0x2C, m.m2C);
-    w.u8(0x2E, m.m2E);
-    w.u8(0x30, m.m30);
-    w.u32(0x34, m.m34);
-    w.u16(0x38, m.m38);
-    w.u8(0x3A, m.m3A);
+    const auto room = [&w](uint32_t at, const albw::Room& r) {
+        w.u8(at, uint8_t(r.kind));
+        w.u32(at + 4, uint32_t(r.number));
+        w.u16(at + 8, uint16_t(r.m08));
+        w.u8(at + 10, r.m0A);
+    };
+    room(0x24, m.room24);
+    room(0x30, m.room30);
     w.u32(0x3C, m.m3C);
     w.u32(0x40, m.m40);
     for (uint32_t i = 0; i < 4; ++i)

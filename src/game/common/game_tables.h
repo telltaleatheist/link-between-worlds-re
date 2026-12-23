@@ -129,6 +129,19 @@ struct GameTables {
     char roomDungeonNames[12][64];
     char darkFieldNames[3][64];
     char roomTexts[6][64];
+    // What 0x00259550 names a place's sound groups by (docs/sound.md, "The world's part in the sound"): the group every place
+    // of the maps shares (the word 0x0071222C); each sound group's own (the 37 at 0x00712240); the title's, the one stage of
+    // the dark field's that has its own, and the bosses' rooms' before and after the save's flag 0x2D2 (0x00259784, 0x002597A4,
+    // 0x002597DC, 0x002597C4); and the formats for a cutscene's number (one "%d", 0x006A448C), for a kind's name and for a
+    // sound group's (one "%s" each, 0x006A449C, 0x002597F4).
+    char commonLoadGroup[64];
+    char loadGroupNames[37][64];
+    char loadGroupTexts[4][64];
+    char demoGroupFormat[64];
+    char kindGroupFormat[64];
+    char soundGroupFormat[64];
+    // The two sounds 0x00588268 asks for (0x00588328 and 0x00588340).
+    char riddleSounds[2][64];
     // The first music machine's six texts: the sounds DungeonEast, DungeonWind, DungeonCastle and DungeonHera start
     // (in their code at 0x00259E18, 0x0025A348, 0x0025A840 and 0x0025A1C8) and the two names 0x00539024 gives
     // kinds 9 and 12 (0x006A44A8, 0x006A44B8).

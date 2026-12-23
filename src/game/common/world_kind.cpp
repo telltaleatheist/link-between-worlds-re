@@ -23,16 +23,17 @@
 #include "game/sdk/ctr_host.h"
 #include "game/sead/frame_heap.h"
 #include "game/sead/task_mgr.h"
+#include "game/sound/sound_system.h"
 
 namespace albw {
 
 KindParts gKindParts = {
     [](Object00711010*) { notPorted(0x005183A4); },
     [](Object007142C8*) { notPorted(0x0051A350); },
-    [](const Room&) { notPorted(0x004EA08C); },
-    [] { notPorted(0x004E985C); },
+    [](const Room& room) { sound::SoundSystem::kindMade(sound::SoundSystem::sInstance, room); },
+    [] { sound::SoundSystem::kindEntered(sound::SoundSystem::sInstance); },
     [](Object00706E20&) { notPorted(0x004C45C4); },
-    [] { notPorted(0x004E977C); },
+    [] { sound::SoundSystem::kindDropped(sound::SoundSystem::sInstance); },
     [](Object007142C8*) { notPorted(0x00518D08); },
     [](void*, int32_t) { notPorted(0x002D455C); },
     [](void*, const sead::TaskFactoryArg&) -> sead::TaskBase* { notPorted(0x00518CCC); },

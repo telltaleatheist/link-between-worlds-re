@@ -447,8 +447,15 @@ struct TestLibrary final : albw::sound::SoundLibrary {
         gCalls.push_back("up:" + hex(objtest::soundprep_image::kArchive) + "," + hex(item));
         return userParam;
     }
-    void loadData(albw::sound::Part10CAAC& data, uint32_t item) override {
+    // 'swput' (startup_world_sound.py): whether a load works, and whether the data is loaded already
+    bool loads = true, loadedAlready = false;
+    bool loadData(albw::sound::Part10CAAC& data, uint32_t item) override {
         gCalls.push_back("ld:" + hex(addr(&data)) + "," + hex(item) + ",ffffffff,0,0");
+        return loads;
+    }
+    bool dataLoaded(albw::sound::Part10CAAC& data, const char* name) override {
+        gCalls.push_back("dl:" + hex(addr(&data) + 0xC) + "," + name + ",ffffffff");
+        return loadedAlready;
     }
     int32_t saveHeapState(albw::sound::Part10B64C& player) override {
         gCalls.push_back("hs:" + hex(player.soundHeap == &gSoundHeap ? objtest::soundprep_image::kSoundHeap : 0));
@@ -837,6 +844,7 @@ std::string sceneSoundAfter() {
 
 #include "sound_frame_ops.h"
 #include "sound_end_ops.h"
+#include "world_sound_ops.h"
 
 // The ops on the sound at a scene change and the buttons' sounds (startup_soundcmd.py's SCENE_OPS).
 bool sceneSoundOp(const std::string& op, const std::string& text, std::string& answer, std::string& blocks) {
@@ -2435,6 +2443,8 @@ int main() {
             // the sound system's work at the start of its frame (startup_sound_frame.py)
         } else if (sound_end_ops::op(op, text, answer, blocks)) {
             // and at its end (startup_sound_end.py)
+        } else if (world_sound_ops::op(op, text, answer, blocks)) {
+            // what the world tells the sound (startup_world_sound.py)
         } else if (sceneSoundOp(op, text, answer, blocks)) {
             // the sound at a scene change (startup_soundcmd.py)
         } else if (soundEntryOp(op, word, text, answer, blocks)) {

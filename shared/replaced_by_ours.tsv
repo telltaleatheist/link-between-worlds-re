@@ -209,6 +209,7 @@ address	upstream_source	left_out	ours	story
 0013B418	src/work8/lead/matched_1020/0013B418.cpp	yes	src/game/graphics/font_holder.cpp	ALBW-273
 0013B47C	src/work8/nm1/func_0014A3D8.cpp	no	src/game/graphics/font_holder.cpp	ALBW-273
 001488B8	src/work7/gpt15/variants/001488B8/v0.cpp	yes	src/game/player/action_items.cpp	ALBW-232
+00149D44	src/work8/lead/matched_1020/00149D44_replace_pragma1126.c	yes	src/game/sound/world_sound.cpp	ALBW-409
 00149D90	src/work5/templater/gen/func_00149D90.cpp	yes	src/game/common/play_camera.cpp	ALBW-357
 0014A098	src/work7/gpt23/func_0014A098.cpp	yes	src/game/sound/sound_parts.cpp	ALBW-341
 0014A0FC	src/work7/gpt15/variants/0014A0FC/v0.cpp	yes	src/game/sound/sound_parts.cpp	ALBW-341
@@ -411,6 +412,7 @@ address	upstream_source	left_out	ours	story
 00256870	src/work5/templater/gen/func_00256870.cpp	yes	src/game/sound/music_machine1_dungeons.cpp	ALBW-179
 00256878	src/work7/gpt24/func_00256878.cpp	yes	src/game/sound/music_machine1_dungeons.cpp	ALBW-179
 002568B4	src/work5/templater/gen/func_002568B4.cpp	yes	src/game/sound/sound_frame.cpp	ALBW-363
+002570F0	src/work7/gpt16/func_002570F0.cpp	yes	src/game/sound/world_sound.cpp	ALBW-409
 00257128	src/work5/templater/gen/func_00257128.cpp	yes	src/game/sound/sound_frame.cpp	ALBW-363
 00257130	src/work7/gpt16/func_00257130.cpp	yes	src/game/sound/sound_frame.cpp	ALBW-363
 00257A40	src/work7/gpt24/func_00257A40.cpp	yes	src/game/sound/music_machine2.cpp	ALBW-181
@@ -419,6 +421,7 @@ address	upstream_source	left_out	ours	story
 00257F98	src/work7/gpt24/func_00257F98.cpp	yes	src/game/sound/sound_pause.cpp	ALBW-341
 00258038	src/work8/nm3/f_00258038.cpp	yes	src/game/sound/sound_commands.cpp	ALBW-163
 0025808C	src/work8/opus5/0025808C.cpp	yes	src/game/sound/music_machine3_frames.cpp	ALBW-180
+002581CC	src/work7/gpt24/func_002581CC.cpp	yes	src/game/sound/world_sound.cpp	ALBW-409
 00258244	src/work7/gpt16/func_00258244.cpp	yes	src/game/sound/sound_frame_end.cpp	ALBW-364
 0025825C	src/work7/gpt24/func_0025825C.cpp	yes	src/game/sound/sound_commands.cpp	ALBW-177
 0025828C	src/work8/opus5/0025828C.cpp	yes	src/game/sound/sound_frame_end.cpp	ALBW-364
@@ -430,11 +433,19 @@ address	upstream_source	left_out	ours	story
 00258B2C	src/work7/gpt16/func_00258B2C.cpp	yes	src/game/sound/sound_commands.cpp	ALBW-177
 00258C68	src/work7/gpt16/func_00258C68.cpp	yes	src/game/sound/sound_commands.cpp	ALBW-177
 00258CA8	src/work7/gpt16/func_00258CA8.cpp	yes	src/game/sound/sound_commands.cpp	ALBW-177
+00258CCC	src/work7/gpt16/func_00258CCC.cpp	yes	src/game/sound/world_sound.cpp	ALBW-409
 00258E74	src/work7/ds2/f_00258E74.cpp	yes	src/game/sound/sound_commands.cpp	ALBW-163
 00258ED4	src/work8/lead/matched_1020/00258ED4.cpp	yes	src/game/sound/sound_commands.cpp	ALBW-177
+00258F24	src/work8/lead/matched_1020/00258F24_replace_pragma1126.c	yes	src/game/sound/world_sound.cpp	ALBW-409
+00259118	src/work7/gpt16/func_00259118.cpp	yes	src/game/sound/world_sound.cpp	ALBW-409
 0025915C	src/work7/ds2/f_0025915C.cpp	yes	src/game/sound/music_machine3_frames.cpp	ALBW-180
+002591B4	src/work8/lead/matched_1020/002591B4_replace_pragma1126.c	yes	src/game/sound/world_sound.cpp	ALBW-409
+00259214	src/work8/lead/matched_1020/00259214.c	yes	src/game/sound/world_sound.cpp	ALBW-409
+00259304	src/work7/ds2/f_00259304.cpp	yes	src/game/sound/world_sound.cpp	ALBW-409
 00259354	src/work7/gpt24/func_00259354.cpp	yes	src/game/sound/music_machine2.cpp	ALBW-181
+0025954C	src/work8/lead/matched_1020/0025954C.cpp	yes	src/game/sound/world_sound.cpp	ALBW-409
 00259800	src/work8/lead/matched_1020/00259800_replace_prov1.cpp	yes	src/game/sound/music_machine1_field.cpp	ALBW-183
+00259938	src/work7/ds3/func_00259938.cpp	yes	src/game/sound/world_sound.cpp	ALBW-409
 00259C6C	src/work7/ds3/func_00259C6C.cpp	yes	src/game/sound/music_machine1_field.cpp	ALBW-183
 00259CBC	src/work5/templater/gen/func_00259CBC.cpp	yes	src/game/sound/sound_commands.cpp	ALBW-177
 00259D28	src/work8/lead/matched_1020/00259D28.cpp	yes	src/game/sound/music_machine1_dungeons.cpp	ALBW-179
@@ -553,7 +564,7 @@ address	upstream_source	left_out	ours	story
 002974A0	src/work8/audit_reloc/fix/src/002974A0.cpp	yes	src/game/sound/sound_pause.cpp	ALBW-341
 002974F0	src/work7/ds3/func_002974F0.cpp	yes	src/game/sound/sound_frame_end.cpp	ALBW-364
 00297534	src/work5/templater/gen/func_00297534.cpp	yes	src/game/common/way_in_event.cpp	ALBW-419
-0029753C	src/work7/gpt25/best/func_0029753C.cpp	yes	src/game/sound/scene_sound.cpp	ALBW-419
+0029753C	src/work7/gpt25/best/func_0029753C.cpp	yes	src/game/sound/world_sound.cpp	ALBW-409
 00297574	src/work5/templater/gen/func_00297574.cpp	yes	src/game/sound/sound_entries.cpp	ALBW-182
 0029757C	src/work8/lead/matched_1020/0029757C.cpp	yes	src/game/sound/sound_entries.cpp	ALBW-182
 002975CC	src/work7/ds3/func_002975CC.cpp	yes	src/game/sound/sound_frame_end.cpp	ALBW-364
@@ -561,6 +572,7 @@ address	upstream_source	left_out	ours	story
 00297674	src/work5/templater/gen/func_00297674.cpp	yes	src/game/sound/sound_entries.cpp	ALBW-182
 0029767C	src/work7/ds3/func_0029767C.cpp	yes	src/game/sound/sound_entries.cpp	ALBW-182
 00297750	src/work7/gpt25/best/func_00297750.cpp	yes	src/game/sound/sound_entries.cpp	ALBW-222
+00297780	src/work7/ds3/func_00297780.cpp	yes	src/game/sound/world_sound.cpp	ALBW-409
 00297948	src/work5/templater/gen/func_00297948.cpp	yes	src/game/sound/sound_entries.cpp	ALBW-182
 00297950	src/work7/gpt25/best/func_00297950.cpp	yes	src/game/sound/sound_entries.cpp	ALBW-182
 00297A7C	src/work8/lead/matched_1020/00297A7C_replace_pragma1126.c	yes	src/game/app/streetpass.cpp	ALBW-369
@@ -638,6 +650,7 @@ address	upstream_source	left_out	ours	story
 002DEB34	src/work5/templater/gen/func_002DEB34.cpp	yes	src/game/sound/sound_entries.cpp	ALBW-182
 002DEB3C	src/work8/sol1/002DEB3C.cpp	yes	src/game/sound/sound_entries.cpp	ALBW-182
 002DEBA0	src/work8/lead/matched_1020/002DEBA0.cpp	yes	src/game/sound/scene_sound.cpp	ALBW-324
+002DEE24	src/work8/lead/matched_1020/002DEE24.cpp	yes	src/game/sound/world_sound.cpp	ALBW-409
 002DF0B0	src/work5/templater/gen/func_002DF0B0.cpp	yes	src/game/sound/sound_entries.cpp	ALBW-183
 002DF0B8	src/work8/lead/matched_1020/002DF0B8.cpp	yes	src/game/sound/sound_entries.cpp	ALBW-183
 002DF174	src/work5/templater/gen/func_002DF174.cpp	yes	src/game/sound/sound_entries.cpp	ALBW-183
@@ -699,6 +712,7 @@ address	upstream_source	left_out	ours	story
 00320D78	src/work7/gpt25/best/func_00320D78.cpp	yes	src/game/app/save_data.cpp	ALBW-415
 00320E80	src/work7/ds3/func_00320E80.cpp	yes	src/game/sound/sound_parts.cpp	ALBW-181
 00320EBC	src/work5/templater/gen/func_00320EBC.cpp	yes	src/game/sound/sound_parts.h	ALBW-138
+00320EC4	src/work8/lead/matched_1020/00320EC4.cpp	yes	src/game/sound/world_sound.cpp	ALBW-409
 00320F20	src/work7/ds3/func_00320F20.cpp	yes	src/game/sound/sound_parts.cpp	ALBW-277
 00321368	src/work7/ds3/func_00321368.cpp	yes	src/game/sound/sound_parts.cpp	ALBW-145
 003213FC	src/work8/audit_reloc/fix/src/003213FC.cpp	yes	src/game/sound/sound_commands.cpp	ALBW-133
@@ -1075,6 +1089,7 @@ address	upstream_source	left_out	ours	story
 00407AB8	src/work8/lead/matched_1020/00407AB8.cpp	yes	src/game/sound/sound_library.h	ALBW-178
 00407AF4	src/work8/lead/matched_1020/00407AF4.cpp	yes	src/game/sound/sound_library.h	ALBW-341
 00407C6C	src/work8/lead/matched_1020/00407C6C.c	yes	src/platform/audio/sound_limits.h	ALBW-218
+00407EF8	src/work7/gpt19/func_00407EF8.cpp	yes	src/game/sound/sound_library.h	ALBW-409
 0040854C	src/work7/gpt19/func_0040854C.cpp	yes	src/platform/audio/game_sound_library.cpp	ALBW-290
 0040855C	src/work8/sol2/variants/0040855C_7.c	yes	src/game/sound/sound_library.h	ALBW-149
 004085E8	src/work8/sol2/variants/004085E8_0.cpp	yes	src/game/sound/sound_entries.cpp	ALBW-222
@@ -1083,6 +1098,7 @@ address	upstream_source	left_out	ours	story
 004087F0	src/work8/lead/matched_1020/004087F0.c	yes	src/game/sound/sound_entries.cpp	ALBW-182
 00408F94	src/work7/ds5/v_calls.cpp	yes	src/game/sound/sound_parts.cpp	ALBW-238
 004090E0	src/work7/gpt19/func_004090E0.cpp	yes	src/game/sound/sound_library.h	ALBW-163
+004091F8	src/work8/nm1/fh_004091F8.cpp	yes	src/game/sound/world_sound.cpp	ALBW-409
 00409250	src/work8/nm1/fh_00409250.cpp	yes	src/game/sound/sound_3d.cpp	ALBW-357
 004098FC	src/work8/lead/matched_1020/004098FC_replace_pragma1126.c	yes	src/game/sound/sound_3d.cpp	ALBW-239
 00409B8C	src/work7/gpt19/func_00409B8C.cpp	yes	src/game/sound/sound_library.h	ALBW-163
@@ -1678,10 +1694,17 @@ address	upstream_source	left_out	ours	story
 004D84E8	src/work8/lead/matched_1020/004D84E8.cpp	yes	src/game/common/play_camera.cpp	ALBW-357
 004D8A88	src/work8/perm_server/004D8A88_match_dh.cpp	yes	src/game/graphics/holder_2c3034.cpp	ALBW-344
 004D8AEC	src/work8/lead/matched_1020/004D8AEC_replace_pragma1126.c	yes	src/game/player/effect_slots.cpp	ALBW-214
+004E977C	src/work7/ds6/func_004E977C.cpp	yes	src/game/sound/world_sound.cpp	ALBW-409
 004E97BC	src/work8/sol1/004E97BC.cpp	yes	src/game/sound/sound_entries.cpp	ALBW-183
+004E9C00	src/work7/gpt28/func_004E9C00.cpp	yes	src/game/sound/world_sound.cpp	ALBW-409
+004EA028	src/work8/lead/matched_1020/004EA028_replace_pragma1126.c	yes	src/game/sound/world_sound.cpp	ALBW-409
 004EA120	src/work5/templater/gen/func_004EA120.cpp	yes	src/game/sound/sound_commands.cpp	ALBW-163
+004EA15C	src/work7/gpt20/func_004EA15C.cpp	yes	src/game/sound/world_sound.cpp	ALBW-409
 004EA174	src/work5/templater/gen/func_004EA174.cpp	yes	src/game/sound/sound_frame.cpp	ALBW-363
 004EAA8C	src/work7/gpt20/func_004EAA8C.cpp	yes	src/game/player/action_stage.cpp	ALBW-254
+004EAD1C	src/work8/lead/matched_1020/004EAD1C_replace_pragma1126.c	yes	src/game/sound/world_sound.cpp	ALBW-409
+004EADBC	src/work8/lead/matched_1020/004EADBC_replace_tools4e_1127.cpp	yes	src/game/sound/world_sound.cpp	ALBW-409
+004EB350	src/work7/gpt28/func_004EB350.cpp	yes	src/game/sound/world_sound.cpp	ALBW-409
 004EB380	src/work5/templater/gen/func_004EB380.cpp	yes	src/game/sound/sound_entries.cpp	ALBW-182
 004EB4A4	src/work7/gpt20/func_004EB4A4.cpp	yes	src/game/sound/sound_commands.cpp	ALBW-163
 004EB970	src/work8/lead/matched_1020/004EB970_replace_pragma1126.c	yes	src/game/sound/music_machine2.cpp	ALBW-181
@@ -1782,6 +1805,7 @@ address	upstream_source	left_out	ours	story
 00537D70	src/work8/nm3/f_00537D70.cpp	yes	src/game/sound/sound_commands.cpp	ALBW-177
 00537DB4	src/work8/nm3/v_537d_b.cpp	yes	src/game/sound/music_machines.h	ALBW-126
 00537E04	src/work7/ds6/func_00537E04.cpp	yes	src/game/sound/sound_commands.cpp	ALBW-163
+00537F50	src/work8/lead/matched_1020/00537F50.cpp	yes	src/game/sound/world_sound.cpp	ALBW-409
 00539000	src/work5/templater/gen/func_00539000.cpp	yes	src/game/sound/music_choice.cpp	ALBW-126
 0053900C	src/work7/gpt20/func_0053900C.cpp	yes	src/game/sound/music_choice.cpp	ALBW-126
 005391D8	src/work7/gpt20/func_005391D8.cpp	yes	src/game/sound/sound_entries.cpp	ALBW-183
@@ -2101,6 +2125,7 @@ address	upstream_source	left_out	ours	story
 00584B94	src/work8/sol1/00584B94.cpp	yes	src/game/common/world_objects.cpp	ALBW-126
 00584FD0	src/work7/ds7/chain3base.cpp	no	src/game/common/file_select_camera.cpp	ALBW-401
 0058791C	src/work8/H5/func_0058791C.cpp	yes	src/game/sound/music_machine2.cpp	ALBW-181
+00587BA8	src/work7/ds7/probe_batch4.cpp	no	src/game/sound/world_sound.cpp	ALBW-409
 00587BE0	src/work8/lead/matched_1020/00587BE0.cpp	yes	src/game/sound/scene_sound.cpp	ALBW-324
 00587F74	src/work7/gpt21/func_00587F74.cpp	yes	src/game/sound/sound_entries.cpp	ALBW-302
 00587FCC	src/work7/ds7/probe_batch4.cpp	no	src/game/sound/sound_commands.cpp	ALBW-133

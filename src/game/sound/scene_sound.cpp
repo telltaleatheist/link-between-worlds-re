@@ -138,16 +138,6 @@ void Pool1078C0::refuseStarts() {
         entries.at(i)->m4A = 0;
 }
 
-// 0x0029753C
-void Pool1078C0::allowStarts() {
-    for (int32_t i = 0; i < entries.size(); ++i) {
-        Entry109994* const e = entries.at(i);
-        e->m49 = 1;
-        e->m4A = 1;
-        e->m4B = 0;
-    }
-}
-
 // 0x0025B398
 void MusicMachine1::sceneAsked() {
     const EngineSingleton* engine = EngineSingleton::sInstance;

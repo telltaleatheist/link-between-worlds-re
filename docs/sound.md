@@ -584,7 +584,7 @@ byte at +0x78. Ported by hand in `src/game/sound/` (`SoundSystem::prepare`), wit
 The archive player, the data manager's archive, the group load, the sound heap and the aux buses are nw::snd's objects,
 which the platform layer replaces (the boundary approved on ALBW-138). The game-side code above is ported as it is; its calls into the library
 go through `SoundLibrary` (`sound_library.h`): `hasArchive` (`0x0057F260`), `itemId` (`0x0056D3E4`), `loadData`
-(`0x00495BD0`), `saveHeapState` (`0x0041E1C4`), `appendDspReverb` (`0x004082C8`) and `appendDspDelay` (`0x00408254`).
+(`0x00495BD0`), `dataLoaded` (`0x0056BD28`), `saveHeapState` (`0x0041E1C4`), `appendDspReverb` (`0x004082C8`) and `appendDspDelay` (`0x00408254`).
 The platform answers them since ALBW-146 ("The library on the PC", below); with none set, each stops the program as not
 ported. ALBW-138 kept the bus's hand-off (slot
 +0x24 of the bus owner's +0x14) behind the interface whole; it is game code (`0x0048F0B0`, the framework part's), ported
@@ -605,15 +605,15 @@ and for near misses of each kind the tree tells apart: all agree (3,727 names as
 sections less one after making a new one, or -1 when it has no room for the state record (`0x003E6B78`) or the section
 (`0x0041D87C`). The singleton's +0x10 to +0x1C are a stack of four such levels:
 
-- `0x004EADBC` (save at depth k below 4) keeps a new level at depth k unless one above 0 is there, and clears the deeper ones;
+- `0x004EADBC` (`SoundSystem::keepHeapLevel`: save at depth k below 4) keeps a new level at depth k unless one above 0 is there, and clears the deeper ones;
 - `0x004EAC54` (back to depth k; `SoundSystem::loadHeapLevel`) hands the level at k, or the nearest shallower one above 0, to the heap's load
   (`0x0041E178`, which frees what was loaded after it), and clears the deeper ones;
 - `0x004EB9F4` (`SoundSystem::loadHeapStart`) hands back the level at +0x10 (the one the prepare kept) and clears the rest.
 
 So later game logic reads the level twice: it compares it with 0 and hands it back to the heap. It never reads the heap's
 room: no size check on the sound heap was found in these three or in the prepare. What the group load does to the room on
-the 3DS (the heap's size less GROUP_STATIC's files and nw::snd's records) is **not checked**, and so is whether any other
-code reads a failed load (`0x00495BD0`'s answer is dropped here). The platform's `saveHeapState` must answer as the 3DS
+the 3DS (the heap's size less GROUP_STATIC's files and nw::snd's records) is **not checked**. `0x00495BD0`'s answer is
+dropped here; a place's groups read it (`0x004EA028`): a load that failed keeps no level. The platform's `saveHeapState` must answer as the 3DS
 does: the level its later load returns to, above 0 when it worked, -1 when it did not (docs/fixes.md).
 
 #### Tests
@@ -1550,6 +1550,80 @@ Whether the game ever has the two in that order is not checked.
 **Tests.** `startup_sound_end` (tests/differential/test_sound_end.py) makes up machines in every list, entries, objects and
 the ring on both sides, runs the frame many times and each function by itself, and compares the whole objects and nw::snd's
 calls in order. `startup_audio_calc` runs it inside the audio's frame.
+
+### The world's part in the sound (ALBW-409)
+
+As Link goes from place to place the world tells the sound so, one call for each step of a visit
+(`src/game/sound/world_sound.cpp`; each is called with the sound system). In the order of a visit:
+
+| When | Call | What it does |
+|---|---|---|
+| a kind of place is made ready | `0x004EA08C` `kindMade` | a cutscene (kind 8): the music its row names starts now. Any other kind: nothing |
+| a stage of it is made ready | `0x004E9C00` `stageMade` | the place's sounds are loaded (below); +0x80 cleared |
+| the kind is entered | `0x004E985C` `kindEntered` | the sound players' volumes put back, silent for the title and the room behind the file select, full otherwise; the room's volumes set at once; sounds may start again |
+| the stage is entered | `0x004E9584` `stageEntered` | the first machine takes the room and its sound group (+0x24, +0x3C) and keeps the ones before (+0x30, +0x40); the volumes as above; the 3D sound's part put back and its set of distances chosen (the second one in kinds 8 and 0x26 and while Link is flat on a wall); the room's volumes brought up over 30 frames |
+| each frame of the world | `0x004EA15C` `worldFrame` | below, while +0x58 is not 0 |
+| another room of the same kind is asked for | `0x004EAD1C` `roomAsked` | the music goes on, or all of it stops over 60 frames; the place's sounds stop over 30 |
+| another place is asked for | `0x004EB254` `placeAsked` | the same, but the staff credits' music plays on, and only what `0x00296190` stops goes |
+| the stage is left | `0x004EC784` `stageLeft` | the machines about to play freed; all music stopped when the next place is the same one again, or Link's byte +0x598 is clear; the heap taken back (as at a scene change); a cutscene's music started when one comes next |
+| the kind is dropped | `0x004E977C` `kindDropped` | the room's volumes let down over 30 frames; the heap taken back to depth 1, or to its start on the way to or from kinds 8 and 0x26 and out of the title. With the sound group 0x1A it stays as it is, unless +0x81 is set. In the room behind the file select too |
+
+`0x004EF418` decides between the two that ask: `0x004EE86C` says whether the two places belong together. `world_kind.cpp`
+calls the three about a kind. The callers of the others (`0x00518C2C`, `0x004EE8DC`, `0x004AD81C`, `0x004EF418`,
+`0x004EFCE8`) are not ported, so nothing in the game reaches those yet.
+
+**Whether the music goes on** (`0x00537F50`, which runs on into `0x00537F54`). The place asked for has music of its own or
+not (`0x0053900C`, "Room music" above, with its flag 1). In order:
+
+1. In the title, the file select and the room behind it, always.
+2. Into a building with no music of its own: Hyrule's field music goes on into a house of Hyrule (kind 2), and Lorule's into
+   one of Lorule (kind 3).
+3. Into a place with music of its own: never out of a battle room's music, nor out of a boss's that hasn't been beaten.
+   When that music is the one playing, it goes on.
+4. Otherwise by a bit for each kind of place, the first machine's +0x58 and +0x5C. `setBit` ("The first machine's dungeon
+   handlers") sets them. A kind of 0x40 or more has none: the code has a look at +0x60 for them that it can't reach.
+
+When it goes on into a house of either world, the second machine's third volume is lowered to 0.4 over 60 frames. So the
+field's music is still there indoors, only softer. Going on, it is never started again.
+
+**What is loaded** (`0x0025954C`, which runs on into `0x00259550`). The sounds come in groups of the archive, named in the
+code, at three depths of the sound heap ("The sound heap's level"), so that a change of place frees only what it must
+(nothing in the room behind the file select):
+
+- depth 1: one group every place shares, but for kinds 8 and 0x26 and the sound group 0x1A;
+- depth 2: the kind's own, by its name; a cutscene's, by its number; the title's in the title. One stage of Lorule's field
+  has a group of its own instead, and the bosses' rooms have another once the save's flag 0x2D2 is set. The sound groups
+  0xB and 0x1A have none;
+- depth 3: the sound group's, one of 37 names, when the room's row has a group above 0.
+
+`0x0025B57C` loads one: not when the archive lacks it or it is loaded already (`0x00587BA8`), and the depth is kept only
+when the load worked.
+
+**Each frame** (`0x00293F60`), in order:
+
+1. When a song held everything else back (+0x128's 0x10) and no held one plays any more, the others go on over 30 frames. If
+   a battle's music is among them, the rest wait behind it again.
+2. While a riddle is read (+0x128's 4), nothing; once neither of its two sounds plays, the fourth volume goes back to full
+   over 120 frames. What sets the bit is not traced.
+3. **Link flat on a wall**: the first sound player gets its +0x44 at 2 and +0x48 at 0.7, +0x50 and +0x54 at 1 and +0x4C
+   at -0.1, the first volume goes to 0.8 over 10 frames, and each song's +0xE4 to 0.25. Back out, all of it is undone
+   (`0x0029536C`). The same with other numbers while Link's +0x14's byte +0xC0 is set (+0x40 at -0.5, the volume at 0.7).
+   nw::snd's meaning of these members is not checked, and **our mixer doesn't read them yet**: until it does, the music
+   doesn't change its sound in the wall.
+4. The second machine's state runs.
+5. +0x1A8 counts down while a battle's music plays. At 0 that music ends over 5 frames and the song waiting behind it
+   starts (`0x0029669C`). If the battle's music is gone before, the others go on over 120 frames.
+
+A slip of the original's is kept: `0x0029536C` asks whether any songs are fading out, and then tells the *playing* ones a
+second time. The ones fading out keep the wall's sound to their end.
+
+**Tests.** startup_world_sound (tests/objects/startup_world_sound.py, world_sound_ops.h): after main, with the library
+answered by the test. One visit to a room of each kind and each sound group of the player's own Mapdata, in the game's
+order, with the way to the next; made-up places, songs and sounds for each branch; 24 drawn chains of visits; each part
+the sound system can lack. After each call: the answer, the library's calls in order, every machine, list, sound, volume
+and the words the calls write. Every instruction of the functions runs, and every condition goes both ways but for those
+the code rules out, listed in the test. gamesound_heap checks what our library answers to a load and to whether a group
+is there.
 
 ## The library on the PC (ALBW-146)
 

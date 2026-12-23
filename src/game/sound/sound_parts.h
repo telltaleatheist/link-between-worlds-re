@@ -357,6 +357,8 @@ public:
     void refuseStarts();
     // 0x0029753C: each entry's +0x49 and +0x4A set and +0x4B cleared: sounds may start.
     void allowStarts();
+    // 0x00297780: the ramp +0x5C at 1.0 and +0x74 at 0.0 at once, and +0x8C and +0x90 0.0.
+    void resetVolumes();
     // 0x002977C8, each frame: the ramp +0x74 stepped, its value kept at +0x90; then each object of the second list
     // stepped, and one with no sound left, no +0x38 and no +0x4D moved to the end of the first.
     void calc();
@@ -563,6 +565,9 @@ public:
     // 0x002DEBA0: over the second list, each entry in use stopped over `frames` unless its sound's player is 2, and given
     // back with `frames` 0; one not in use given back.
     void stopForScene(int32_t frames);
+    // 0x002DEE24: over the second list, each entry in use stopped over `frames` unless its sound is on the sound player 2 or
+    // 3 or has bit 4 of its user parameter, and given back with `frames` 0; one not in use given back.
+    void stopForPlace(int32_t frames);
     // 0x002DF220, each frame: over the second list, each entry in use stepped, but with the sounds paused (the sound
     // system's +0x79), and one not in use given back.
     void calc();
@@ -845,6 +850,8 @@ public:
     // `value` over `frames`; nothing for another id. A player past `volumes` has no ramp, and the original sets one
     // through null there.
     void setPlayerVolume(uint32_t id, uint32_t frames, float value);
+    // 0x00320EC4: every sound player's volume ramp set to 1.0 at once.
+    void resetPlayerVolumes();
 
     sead::ObjArray<Ramp> volumes;                                     // +0x16C
     sead::ObjArray<PlayerVolume> playerVolumes;                       // +0x180
@@ -996,6 +1003,8 @@ struct Params10C5EC {
     uint8_t m60 = 1;          // +0x60
     Ring link{nullptr};       // +0x64: its place in Part10C51C's listeners
 
+    // 0x00409200: the matrix (+0x00) and the speed (+0x3C) at 0, and the next moveTo taken as the first.
+    void reset();
     // 0x00409258: the listener where a camera of this view matrix (+0x00) stands (+0x30), and how far it came since
     // the last call (+0x3C), which the first call (+0x60) leaves alone.
     void moveTo(const float view[12]);
@@ -1023,6 +1032,8 @@ public:
     // new one by a step after the first update; and the send ramped by distance unless the user parameter's bit 30.
     void updateAmbientParam(const Part10C51C& manager, const Sound3DParam& arg, uint32_t id, uint32_t flags,
                             AmbientParam& out) override;
+    // 0x002570F0: its ramp, +0x40, +0x44 and +0x1C at 0.
+    void reset();
     // 0x00257130: a step of its ramp, whose value +0x44 keeps, and +0x1C the height of the play camera's eye when there is one.
     void calc();
 
@@ -1058,6 +1069,10 @@ public:
     // 0x002568B4 (falling into 0x002568BC): `out` as the 3D engine gives it for the sound `id` where `object` is, all
     // but the pitch, the filter and the priority, and with no send of the engine's own.
     void ambientFor(uint32_t id, const Entry109994& object, AmbientParam& out);
+    // 0x00149D44: a stage entered: its 3D engine reset and the first Floats6 given, the distance (+0x98, +0x9C) 25.
+    void stageEntered();
+    // 0x004091F8, which runs on into 0x00409200: the listener's parameters back at the start (Params10C5EC::reset).
+    void resetListener();
     void giveFloats(const Floats6* f);   // 0x0010C58C: `f` into the listener's parameters
     // 0x00149D98, each frame: the sounds heard from what a view looks at, a tenth further on along its line, with +z up;
     // or with +0xA0 clear from the target itself, with +y up. Nothing when the eye is at the target or no number.

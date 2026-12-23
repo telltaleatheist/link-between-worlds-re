@@ -2,7 +2,7 @@
 tests/objects/world_kind_ops.cpp runs ours. The world is the one the title's scene has made (startup_title.py), with every
 object of the start-up there. One op, 'wk' and a verb; numbers are hex.
 
-  on              from here on the task of the kind of place runs its own slots, and what they call that has no port (PARTS) is
+  on              from here on the task of the kind of place runs its own slots, and what they call that is not this module's (PARTS) is
                   answered: noted with its arguments. The stage's task is made as its base (0x0048D088). Link's part is the
                   test's own, clear, and so is what the lights' areas are given (0x00270E38)
   left n          only the first n of PARTS answered from here on, the next one stopped at
@@ -45,6 +45,7 @@ PREPARE, DROP, ENTER, EXIT, PREPARE_TASK, FACTORY, MAKE_STAGE, LINK_DROP, PREPAR
 KILL, MAKE_TASK, MAKE_ARG, SLEEP, BASE_TASK, STAGE_NAME = 0x0049D774, 0x0049D4A8, 0x001031B4, 0x001E256C, 0x0048D088, 0x006A4C28
 LINKS_MODELS, MENUS, SOUND, STAGE, ENTER_SOUND, ACTORS_GONE, SOUND_GONE, MENUS_GONE, TELL694 = PARTS = (
     0x005183A4, 0x0051A350, 0x004EA08C, 0x00518CCC, 0x004E985C, 0x004C45C4, 0x004E977C, 0x00518D08, 0x002D455C)
+PORTED = (SOUND, ENTER_SOUND, SOUND_GONE)   # answered in this module's cases, run as they are in the others'
 GIVE_SETS, STATE_CALL, LOAD = 0x00270E38, 0x0016B1D4, 0x003AE758
 LOADER, LOADER_CODE = AT + 0x20C0, AT + 0x2120   # what the loading thread is asked, after the actors' table
 FRAMEWORK, ENGINE, ROOT, SAVE, WORLD, MAP, ACTORS_PTR, LINKS, MENUS_PTR, EVENTS, MESSAGES, EFFECTS, ASSETS, RENDER, CAMERA, WAITS, BUSY = (
@@ -76,7 +77,7 @@ class WorldKindOps:
         r = [o.reg(i) for i in range(4)]
         u = o.u32
         if self.left is None:
-            return o._not_ported(uc, pc, size, user) if pc in PARTS else None
+            return o._not_ported(uc, pc, size, user) if pc in PARTS and pc not in PORTED else None
         if pc == STATE_CALL:   # what 0x003CBCDC leaves unset: the stack's leftovers (docs/fixes.md), cleared, as ours are 0
             return o.o.write(r[0], bytes(0x1B0))
         if pc in PARTS:

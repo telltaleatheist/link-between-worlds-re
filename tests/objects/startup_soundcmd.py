@@ -204,6 +204,7 @@ import arm_original
 import startup_first
 import startup_sound_end
 import startup_sound_frame
+import startup_world_sound
 
 SOUND_PTR = 0x00711F50
 SCENE_PTR = 0x00709DF8
@@ -235,7 +236,7 @@ OPS = ('saudion', 'ssysn', 'senter', 'sactors', 'scmd', 'smove', 'sm3', 'sm3h', 
        'ssysw', 'sm3x', 'sm3l', 'sm1x', 'slink14', 'smap1', 'smapb', 'sflagset', 'sflagof', 'srec', 'sentv', 'ssp30', 'sapos',
        'sobj', 'srecw', 'sebyte', 'sehold', 'sebegin', 'sring1', 'segive', 'setake', 'sostart', 'sostop', 'sopause',
        'sounpause', 'sostate', 'sogone', 'socount', 'soget', 'soback', 'sasnd', 'srtake', 'srdrop', 'srcmd', 'sgmark', 'snext', 'slevels', 'slevel', 'sstart', 'schange',
-       'sm1st', 'sinfo3', 'sbutton', 'spstop', 'sobjs', 'sering', 'slcount', 'srstart', 'shas', 'sfmt', 'smto', 'sguard', 'schk', 'sfind') + startup_sound_frame.OPS + startup_sound_end.OPS
+       'sm1st', 'sinfo3', 'sbutton', 'spstop', 'sobjs', 'sering', 'slcount', 'srstart', 'shas', 'sfmt', 'smto', 'sguard', 'schk', 'sfind') + startup_sound_frame.OPS + startup_sound_end.OPS + startup_world_sound.OPS
 INFO, USER_PARAM = 0x00569710, 0x00569884   # the archive's sound info and user parameter (startup_soundprep's ARCHIVE)
 USER_WORD = 0x005699DC                      # the archive's word for a sound (0x00588194 asks with 1)
 HOLD, SET_D8, SET_DC, TRACK2C, TRACK2D = 0x00409100, 0x0040D5EC, 0x0040E1B0, 0x0040EBA8, 0x0040EE34
@@ -318,11 +319,13 @@ class SoundCommands:
         self.patched = {}
         self.frame = startup_sound_frame.SoundFrameOps(self)
         self.end = startup_sound_end.SoundEndOps(self)
+        self.world = startup_world_sound.WorldSoundOps(self)
         self.reset()
 
     def reset(self):
         self.close()
         self.frame.reset()
+        self.world.reset()
         self.info = (0xFFFFFFFF, 0, 0)
         self.info3d = 0xFFFFFFFF
         self.label = None
@@ -1025,6 +1028,8 @@ class SoundCommands:
             return self.frame.op(kind, args)
         if kind in startup_sound_end.OPS:
             return self.end.op(kind, args)
+        if kind in startup_world_sound.OPS:
+            return self.world.op(kind, args)
         if kind in SCENE_OPS:
             return self.scene_op(kind, args)
         if kind == 'sactor':

@@ -72,6 +72,14 @@ public:
     // 0x00258ED4: nothing when held (+0x6A); otherwise the library's command 0x0B (with 0) sent for the sound it
     // holds, then the sound's +0xE4 set to `value`.
     void setSoundE4(float value);
+    // 0x00259118: setSoundE4's opposite: the library's command 0x0B with 1, then the sound's +0xE4 set to 0.0.
+    void clearSoundE4();
+    // 0x00258CCC: unless it is so already (+0x65), its sound paused over `frames` and +0x65 set.
+    void pause65(int32_t frames);
+    // 0x00258F24 and 0x002581CC: +0x65 (+0x66) cleared when set and, with neither of the other two of +0x65 to +0x67
+    // set, the sound let go of its pause over `frames`.
+    void resume65(int32_t frames);
+    void resume66(int32_t frames);
     // 0x00258CA8: its sound stopped over `frames` (0x00110DDC), +0x40 -1 and +0x64 cleared.
     void stop(int32_t frames);
     // 0x00537D70: whether it waits to start: it holds a sound or has one asked for next (+0x40), is not marked
@@ -266,6 +274,20 @@ public:
     void raiseThirdNode(uint32_t frames);
     void lowerThirdNode(uint32_t frames);
 
+    // 0x00293F60, each frame of the world (docs/sound.md, "The world's part in the sound"): the music back after a held
+    // piece, the first sound player's settings by what Link does, the machine's own state, then the wait after a battle.
+    void worldFrame();
+    // 0x0029536C: the first sound player's settings, its first ramp and the machines' sounds back as they are at the start.
+    void clearPlayer0();
+    // 0x002972C0: resume65 for each machine of the first list.
+    void resume65All(int32_t frames);
+    // 0x0029669C: the first machine of the third list, or else of the second, whose kinds have the bit 8 played by its
+    // sound's id (playId, not held), while +0x1A4 is set.
+    void playKind8();
+    // 0x00296190: the music of the first list stopped over `frames`, but for the machines with the kind 0x80 whose +0x6B is
+    // clear, and those of the second and third lists that wait to start freed.
+    void stopForPlace(int32_t frames);
+
     // 0x00296AF0: its actor (+0x64) set up by the sound system twice (0x00407880), its two sound players kept, and the
     // archive's ids of its names 11 and 12 (of 0x00711E68) in +0x194 and +0x198.
     void setUp();
@@ -377,22 +399,37 @@ public:
     void execute00259388();
     void execute0025A460();
 
+    // The world's part in the sound (docs/sound.md, "The world's part in the sound"), src/game/sound/world_sound.cpp.
+    // 0x002591B4, a stage entered: the room it is in now (the world's) and the sound group of it in Mapdata, with the
+    // last ones kept beside them.
+    void stageEntered();
+    // 0x00259938, the end of it: the three volumes by the room (volume005380E0, volume005381B4, and 0.8 or 0.0 for the
+    // pool's second ramp: 0.8 with the group 0x11), over 30 frames.
+    void raiseRoomVolumes();
+    // 0x00259304, a kind of place entered: the same two at once, and the third 0.0.
+    void setRoomVolumes();
+    // 0x00259214, a kind of place dropped: the three to 0.0 over 30 frames, then the sound heap taken back: to its start
+    // from or to a place outside the maps, else to the first level, but with the group 0x1A not at all.
+    void kindDropped();
+    // 0x0025954C, which runs on into 0x00259550: the sound groups of `room` loaded, each at its own depth of the sound
+    // heap (docs/sound.md). The machine itself is never read.
+    static void loadGroups(const Room& room);
+    // 0x0025B57C: the archive's group `name` loaded unless it is already, and the heap's level kept at `depth`; whether it
+    // was loaded now. The machine itself is never read.
+    static bool loadGroup(const sead::SafeString& name, int32_t depth);
+    // 0x00537F50, which runs on into 0x00537F54: whether the music goes on into `room`.
+    bool musicGoesOn(const Room& room) const;
+
     // 0x0025B398's part from 0x0025B3BC to 0x0025B548: out of state 0, +0x44 to +0x50 set to -1, +0xD9 and +0xDA
     // cleared and, on the way to a room of kind 0x15, its music asked for; then the sound heap taken back as far as the
     // next room's sound group asks (docs/sound.md, "A scene change").
     void freeSceneSounds();
 
     StateMgr<MusicMachine1> state;       // +0x00
-    uint8_t m24 = 0;                     // +0x24
-    uint32_t m28 = 0;                    // +0x28
-    uint16_t m2C = 0;                    // +0x2C
-    uint8_t m2E = 0;                     // +0x2E
-    uint8_t m30 = 0;                     // +0x30
-    uint32_t m34 = 0;                    // +0x34
-    uint16_t m38 = 0;                    // +0x38
-    uint8_t m3A = 0;                     // +0x3A
-    uint32_t m3C = 0;                    // +0x3C
-    uint32_t m40 = 0;                    // +0x40
+    Room room24;                         // +0x24: the room of the stage it is in (stageEntered)
+    Room room30;                         // +0x30: the one before
+    uint32_t m3C = 0;                    // +0x3C: that room's sound group (MapRow::group)
+    uint32_t m40 = 0;                    // +0x40: the group before
     int32_t m44[4] = {-1, -1, -1, -1};   // +0x44
     uint32_t m54 = 0;                    // +0x54
     uint32_t m58[3] = {};                // +0x58 (0x0010BE38 each, and cleared again at the end)

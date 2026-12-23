@@ -183,6 +183,24 @@ bool loadRoomMusicNames(const uint8_t* code, std::size_t size) {
            takes(gTables.groupCountFormat, "%s%d");
 }
 
+bool loadPlaceGroups(const uint8_t* code, std::size_t size) {
+    bool none[37];
+    if (!text(code, size, word(code, 0x0071222C), gTables.commonLoadGroup) ||
+        !loadNames(code, size, 0x00712240, gTables.loadGroupNames, none))
+        return false;
+    for (bool b : none)
+        if (b)
+            return false;
+    static const uint32_t kTexts[4] = {0x00259784, 0x002597A4, 0x002597DC, 0x002597C4};
+    for (uint32_t i = 0; i < 4; ++i)
+        if (!text(code, size, kTexts[i], gTables.loadGroupTexts[i]) || !takes(gTables.loadGroupTexts[i], ""))
+            return false;
+    return text(code, size, 0x006A448C, gTables.demoGroupFormat) && takes(gTables.demoGroupFormat, "%d") &&
+           text(code, size, 0x006A449C, gTables.kindGroupFormat) && takes(gTables.kindGroupFormat, "%s") &&
+           text(code, size, 0x002597F4, gTables.soundGroupFormat) && takes(gTables.soundGroupFormat, "%s") &&
+           text(code, size, 0x00588328, gTables.riddleSounds[0]) && text(code, size, 0x00588340, gTables.riddleSounds[1]);
+}
+
 void loadStageRows(const uint8_t* code, uint32_t at, StageRow* rows, uint32_t count) {
     for (uint32_t i = 0; i < count; ++i, at += 32) {
         StageRow& r = rows[i];
@@ -357,8 +375,8 @@ bool loadGameTables(const uint8_t* code, std::size_t size) {
         const uint8_t* const p = code + (kMapAreaRows + 0x18 * uint32_t(i) + 0xC - kCodeBase);
         gTables.mapAreas[i] = {p[0], p[1], p[2], p[3]};
     }
-    if (!loadFileRoomPicks(code) || !loadSoundNames(code, size) || !loadRoomMusicNames(code, size) || !loadEffectPoints(code) ||
-        !loadActorNames(code, size) || !loadEntryActors(code, size))
+    if (!loadFileRoomPicks(code) || !loadSoundNames(code, size) || !loadRoomMusicNames(code, size) ||
+        !loadPlaceGroups(code, size) || !loadEffectPoints(code) || !loadActorNames(code, size) || !loadEntryActors(code, size))
         return false;
     gLoaded = true;
     return true;

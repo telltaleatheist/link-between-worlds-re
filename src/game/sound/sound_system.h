@@ -205,6 +205,37 @@ public:
     void setMusic1Bit(int32_t bit);
     // 0x00540368: the second music machine's anyKind.
     bool anyMusicKind(uint32_t mask);
+    // The world's part in the sound (docs/sound.md), src/game/sound/world_sound.cpp. `system` is the singleton's pointer
+    // as the caller read it.
+    // 0x004EA08C: a kind of place made ready: for a cutscene's (kind 8), its room's music played by name.
+    static void kindMade(SoundSystem* system, const Room& room);
+    // 0x004E985C: a kind of place entered: the volumes at once, and the ring and the actors' sound objects may start sounds.
+    static void kindEntered(SoundSystem* system);
+    // 0x004E977C: a kind of place dropped: the volumes away, the heap taken back, and no new sounds.
+    static void kindDropped(SoundSystem* system);
+    // 0x004E9C00: a stage made ready: its sound groups loaded.
+    static void stageMade(SoundSystem* system, const Room& room);
+    // 0x004E9584: a stage entered: the room's volumes and 3D settings, and sounds may start.
+    static void stageEntered(SoundSystem* system);
+    // 0x004EA15C: each frame of the world: the second music machine's worldFrame, with +0x58 set.
+    static void worldFrame(SoundSystem* system);
+    // 0x004EAD1C: another place asked for within the same group of places: the music let go on into `room` or stopped.
+    static void roomAsked(SoundSystem* system, const Room& room);
+    // 0x004EB254: any other place asked for: the same, but music that may last from place to place is kept.
+    static void placeAsked(SoundSystem* system, const Room& room);
+    // 0x004EC784: a stage left.
+    static void stageLeft(SoundSystem* system);
+    // 0x00587BA8: whether the data of the archive's item `name` is loaded.
+    bool dataLoaded(const sead::SafeString& name);
+    // 0x004EA028: the data of the archive's item `name` loaded into the sound heap; false when it was not.
+    bool loadNamed(const sead::SafeString& name);
+    // 0x004EADBC: the sound heap's level kept at `depth` (0 to 3; anything else does nothing) unless one above 0 is kept
+    // there, and the deeper ones forgotten.
+    void keepHeapLevel(int32_t depth);
+    // 0x00588268: whether the pool of tracked sounds has one of the two sounds of a riddle being read.
+    bool riddleSoundPlays();
+    // 0x004EB350: the first music machine's record sent the command 0x0B with `value`, which +0xDB keeps.
+    void command0BMusic1(uint8_t value);
     // 0x0048CD04: Part1095EC::appendEffect on +0x30.
     bool appendEffect(int32_t bus, EffectHolder* holder, sead::Heap* heap);
 

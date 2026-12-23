@@ -53,7 +53,7 @@ WorldStepParts gWorldStepParts = {
     [](void*) { notPorted(0x0030C78C); },
     [](Demo*) { notPorted(0x004B77C4); },
     stepCamera,
-    [](sound::SoundSystem*) { notPorted(0x004EA15C); },
+    sound::SoundSystem::worldFrame,
     [](StreetPassMgr*) { notPorted(0x004C6DD0); },
     [](Object007142C8*) { notPorted(0x0051C3C8); },
     Object0070D858::step,

@@ -42,7 +42,18 @@ public:
             v = 0.0f;
         volume = v;
     }
+    // 0x00407B38
+    void set44(int32_t kind, float value) {
+        m44 = kind;
+        m48 = value;
+    }
+    void set50(uint32_t i, float value) { m50[i] = value; }   // 0x00407EF8
     float volume = 1.0f;   // +0x3C
+    float m40 = 0.0f;      // +0x40
+    int32_t m44 = 0;       // +0x44
+    float m48 = 0.0f;      // +0x48
+    float m4C = 0.0f;      // +0x4C
+    float m50[2] = {};     // +0x50
 };
 
 // A sound playing (nw::snd's BasicSound and the kinds made from it): the library's own object. The game reaches it only
@@ -144,8 +155,11 @@ public:
     // 0x00569884 (from 0x00588174) through 0x0056CDA0: the user parameter of the archive's sound `id` (its optional
     // value 31), 0xFFFFFFFF when the sound has none, 0 when `id` is not one of its sounds.
     virtual uint32_t soundUserParam(const Part10CAAC& data, uint32_t id) = 0;
-    // 0x00495BD0 with (-1, 0, 0): the item's data loaded into the sound heap. Its answer is not used.
-    virtual void loadData(Part10CAAC& data, uint32_t id) = 0;
+    // 0x00495BD0 with (-1, 0, 0): the item's data loaded into the sound heap; false when it was not.
+    virtual bool loadData(Part10CAAC& data, uint32_t id) = 0;
+    // 0x0056BD28 on the data manager's +0x0C with -1: whether all the data of the archive's item with this name is loaded;
+    // false when there is no such item.
+    virtual bool dataLoaded(Part10CAAC& data, const char* name) = 0;
     // 0x0041E1C4 on the sound heap (the archive player's +0x144): its state saved, and the level it is at now.
     virtual int32_t saveHeapState(Part10B64C& player) = 0;
     // 0x0041E178 on the same heap: back to the state saved at `level`, what was loaded after it freed.
@@ -333,7 +347,8 @@ public:
     const char* itemLabel(const Part10CAAC&, uint32_t) override { noLibrary(0x0056CAD4, "sound library"); }
     uint32_t soundUserParam(const Part10CAAC&, uint32_t) override { noLibrary(0x00569884, "sound library"); }
     uint32_t soundUserWord(const Part10CAAC&, uint32_t) override { noLibrary(0x005699DC, "sound library"); }
-    void loadData(Part10CAAC&, uint32_t) override { noLibrary(0x00495BD0, "sound library"); }
+    bool loadData(Part10CAAC&, uint32_t) override { noLibrary(0x00495BD0, "sound library"); }
+    bool dataLoaded(Part10CAAC&, const char*) override { noLibrary(0x0056BD28, "sound library"); }
     int32_t saveHeapState(Part10B64C&) override { noLibrary(0x0041E1C4, "sound library"); }
     void loadHeapState(Part10B64C&, int32_t) override { noLibrary(0x0041E178, "sound library"); }
     bool appendDspReverb(int32_t, DspReverb&, const DspReverbParameter*) override {

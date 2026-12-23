@@ -20,7 +20,7 @@ numbered place of that kind. Sizes are bytes of the original's code.
   one while you still walk in the other, then the world steps over in one calc and the old one is dropped later.
 - **The object at `0x00708998` is the play's camera.** `0x004ED408` makes it, called once, from `0x004EE6C8` in the scene's prepare. That is
   before any kind or stage is chosen, so ALBW-330 needs no place to get it.
-- **Nineteen stories, 95,526 bytes.** The camera is 36,972 of them, in six stories, where ALBW-330 expected about 8.4 KB.
+- **Nineteen stories, 96,610 bytes.** The camera is 36,972 of them, in six stories, where ALBW-330 expected about 8.4 KB.
 
 ## Where it stands in the frame
 
@@ -195,7 +195,7 @@ Link's, the HUD's and StreetPass's. The plain scene itself, `0x001E316C` and its
 ported: each is a stop with its own address until its story puts its function there.
 
 **W6**, in `src/game/common/world_step.cpp` (and `src/game/collision/collision_file.cpp`): the step with all it does itself, the events, the rooms' states and the timers, and the files of the stage that was left. `WorldStepParts` names
-what the step calls apart from itself. The camera's (`PlayCamera::step`) and the race's (`Object0070D858::step`) are ported and called; the open message's `0x0030C78C`, the cutscene's `0x004B77C4`, the music's `0x004EA15C`,
+what the step calls apart from itself. The camera's (`PlayCamera::step`), the race's (`Object0070D858::step`) and the music's (`SoundSystem::worldFrame`) are ported and called; the open message's `0x0030C78C`, the cutscene's `0x004B77C4`,
 StreetPass's `0x004C6DD0`, the menus' `0x0051C3C8` and the step over `0x004EF7EC` are stops. So is the world's own listener (`0x004EF2E4`), and it is told every frame: with the engine's +0x25 not 2 the
 step stops there first. The timers of the stage (32 of them have room, +0x7730 says how many run) add their +0x0C each frame and stay between 0 and +0x10, or go round when +0x18 is set.
 
@@ -216,8 +216,8 @@ go of the two eyes' views (`0x0012F62C`, docs/startup-world.md), which the tests
 
 W3, in `src/game/common/world_kind.cpp`, with the kind's parts in `map_course.cpp`, `effect_holder.cpp` and `msg_mgr.cpp`: a kind made ready and dropped, the task's prepare, enter and exit
 (`0x0014B0D0`, `0x0014B0C0`, `0x0014B08C`) and the maker of the stage's task (`0x00688770`). `KindParts` names what is not ported: Link's models (`0x005183A4`), the menus (`0x0051A350`,
-`0x00518D08`), the sound (`0x004EA08C`, `0x004E985C`, `0x004E977C`), the actors' end (`0x004C45C4`), what Link holds (`0x002D455C`) and the stage's task
-(`0x00518CCC`). The world calls these functions as its task of the kind is made and ended.
+`0x00518D08`), the actors' end (`0x004C45C4`), what Link holds (`0x002D455C`) and the stage's task (`0x00518CCC`). The sound's three
+(`0x004EA08C`, `0x004E985C`, `0x004E977C`) are W14's. The world calls these functions as its task of the kind is made and ended.
 
 W5, in `src/game/graphics/place_light.cpp` and `scene_env.cpp`: a place's light, made ready and dropped (docs/lighting-setup.md, "A place's light"). `0x00271494` in the table above is
 its first part. It took five functions that the list below leaves out or gives to L6 (`0x0016A91C`, `0x0016B2E4`, `0x001B78E0`, `0x001E0B94`, `0x0026FB30`) and the reset and read
@@ -309,6 +309,9 @@ stage's memory into two halves (+0x6A says which is in use). For all others both
    +0x67, and the next calc lets the old files go ("The event of a way in", above).
 
 Ran with steps 1 and 3 called by hand, between two neighbors of Hyrule's field, both ways. The new stage stood one calc after it was asked for, as the harness answers a read at once.
+W14, in `src/game/sound/world_sound.cpp`: all of it (docs/sound.md, "The world's part in the sound"). The list below was 1,084 bytes short: `0x00537F50` and `0x0025954C` are
+one instruction each and run on into `0x00537F54` (396 bytes) and `0x00259550` (688). It also took what those call and nothing had ported: `0x002DEE24`, `0x004EA028`, `0x004EADBC`,
+`0x004EB350` and `0x00407EF8` (472 bytes). `0x00294B24` is `0x0029450C` a second time.
 
 ## The next stage
 
@@ -383,13 +386,13 @@ In porting order. Where "ran" is less than "bytes", the rest is reached only by 
 | W11 | The camera that follows Link, 2 of 4: `0x0036FA58` and what it calls | 5,076 | 18 | 4,596 | the same | direct calls for made-up places and speeds of Link | W9 |
 | W12 | The camera that follows Link, 3 of 4: `0x0034CE10`, `0x002E15CC` and the smaller ones | 6,292 | 15 | 4,704 | the same | each called on made-up views, at the edges of a room and off them | W9 |
 | W13 | The camera that follows Link, 4 of 4: what never ran | 7,988 | 21 | 0 | the camera in the cases the runs did not meet | direct calls; first find which cases these are | W10 |
-| W14 | The world's part in the sound | 6,080 | 33 | 4,268 | a place's music starts, fades and changes with what happens | the calls the sound gets, in order, for each part of a visit | ALBW-324 |
+| W14 (ported) | The world's part in the sound | 7,164 | 35 | 4,268 | a place's music starts, fades and changes with what happens | the calls the sound gets, in order, for each part of a visit | ALBW-324 |
 | W15 | Link's models and motions read | 5,696 | 12 | 5,696 | Link and what he holds can be drawn | the holder made, then a stage's files; the tables compared | M1, K6 |
 | W16 | The flat Link read | 4,204 | 13 | 3,764 | Link can become a painting | the same, for the flat Link's model and clips | W15, M2 |
 | W17 | Another place asked for | 2,756 | 20 | 976 | doors, stairs and warps lead somewhere | every answer of `0x004EF418`: refused, the same kind, another kind; both tasks' exits follow | W3, W4, W6, W14 |
 | W18 (ported) | The next stage read while you play | 4,260 | 12 | 3,460 | no wait at the edge of a field | `0x001E1A88` on two neighbors, the file's parts compared | none of these |
 | W19 | Walking over into the next stage | 4,952 | 20 | 4,204 | the fields are one piece of land | the walk both ways between two neighbors, then the old one dropped | W7, W17, W18, L10 |
-| **all** | | **95,526** | **368** | **75,782** | | | |
+| **all** | | **96,610** | **370** | **75,782** | | | |
 
 **The order.** W1 to W4 bring a place up and take it down, with W5, W8, W14 and W15 before W4 calls them. W6 makes it move. **W8 depends on nothing in this
 list**, so the camera can start at once: W8 and W9 give a camera that stands and moves, W11, W12 and then W10 the one that follows Link. W17 opens the doors. W18 and W19 join the fields' screens.
@@ -712,6 +715,7 @@ when the title starts the game, `-` never. "From" is one function that calls it.
 | W14 | 00259214 | 240 | dungeon | `0x004E977C` |
 | W14 | 00259304 | 76 | title | `0x004E985C` |
 | W14 | 0025954C | 4 | title | `0x004E9C00` |
+| W14 | 00259550 | 688 | title | `0x0025954C`, which runs on into it |
 | W14 | 00259938 | 108 | title | `0x004E9584` |
 | W14 | 0025B57C | 152 | title | `0x0025954C` |
 | W14 | 00293F60 | 1188 | title | `0x004EA15C` |
@@ -733,6 +737,7 @@ when the title starts the game, `-` never. "From" is one function that calls it.
 | W14 | 004EB254 | 252 | title | `0x004EF418` |
 | W14 | 004EC784 | 356 | room | `0x004EFCE8` |
 | W14 | 00537F50 | 4 | title | `0x004EAD1C` |
+| W14 | 00537F54 | 396 | title | `0x00537F50`, which runs on into it |
 | W14 | 00587BA8 | 56 | - | `0x0025B57C` |
 | W14 | 00588268 | 236 | - | `0x00293F60` |
 | W15 | 00133790 | 224 | title | `0x006901E4` |

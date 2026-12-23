@@ -63,7 +63,8 @@ public:
     uint32_t soundUserParam(const albw::sound::Part10CAAC& data, uint32_t id) override;
     uint32_t soundUserWord(const albw::sound::Part10CAAC& data, uint32_t id) override;
     const char* itemLabel(const albw::sound::Part10CAAC& data, uint32_t id) override;
-    void loadData(albw::sound::Part10CAAC& data, uint32_t id) override;
+    bool loadData(albw::sound::Part10CAAC& data, uint32_t id) override;
+    bool dataLoaded(albw::sound::Part10CAAC& data, const char* name) override;
     int32_t saveHeapState(albw::sound::Part10B64C& player) override;
     void loadHeapState(albw::sound::Part10B64C& player, int32_t level) override;
     bool appendDspReverb(int32_t bus, albw::sound::DspReverb& effect,

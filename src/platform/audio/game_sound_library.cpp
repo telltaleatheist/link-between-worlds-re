@@ -177,9 +177,19 @@ static bool isItem(const Csar& csar, uint32_t id) {
     }
 }
 
-void GameSoundLibrary::loadData(albw::sound::Part10CAAC&, uint32_t id) {
-    if (!open_ || !heap_ || !isItem(csar_, id) || !heap_->load(id, itemBytes(csar_, id)))
-        refused_.push_back(id);
+bool GameSoundLibrary::loadData(albw::sound::Part10CAAC&, uint32_t id) {
+    if (open_ && heap_ && isItem(csar_, id) && heap_->load(id, itemBytes(csar_, id)))
+        return true;
+    refused_.push_back(id);
+    return false;
+}
+
+bool GameSoundLibrary::dataLoaded(albw::sound::Part10CAAC& data, const char* name) {
+    if (!heap_)
+        return false;
+    const uint32_t id = itemId(data, name);
+    const std::vector<uint32_t> items = heap_->loaded();
+    return id != 0xFFFFFFFFu && std::find(items.begin(), items.end(), id) != items.end();
 }
 
 int32_t GameSoundLibrary::saveHeapState(albw::sound::Part10B64C&) {

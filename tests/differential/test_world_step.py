@@ -153,8 +153,6 @@ def step_cases():
     for n, at in enumerate(world_step.STOPS[:4]):
         case(some + all_on + ['wostep %x' % n], 'notported@%x' % at)
     for n, at in enumerate(world_step.STOPS[4:]):
-        if at == 0x001725D0:   # the race's own step, ported
-            continue
         case(some + all_on + ['woset 65 0', 'wostep %x' % (2 + n)], 'notported@%x' % at)
     case(some + ['woset 65 1', 'woset scene 1', 'wocamera', 'pvlink', 'wostep'], 'fault@4ed780')
     case(some + ['woset 65 1', 'woset scene 1', 'wocamera', 'wolack link', 'wostep'], 'fault@52e94c')

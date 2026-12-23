@@ -152,9 +152,12 @@ static void test_gamesound_heap() {
         snd::Part10B64C player(0);
         o.lib.makeSoundHeap(player, uint32_t(bytes) + 0x10000, nullptr);
         CHECK(player.soundHeap == o.lib.soundHeap(), "the heap kept at the player's +0x144");
-        o.lib.loadData(o.data, group);
+        CHECK(!o.lib.dataLoaded(o.data, "GROUP_STATIC"), "a group is not there before it is loaded");
+        CHECK(o.lib.loadData(o.data, group), "loading it is answered with true");
         CHECK(o.lib.soundHeap()->loaded() == std::vector<uint32_t>{group} && o.lib.refusedLoads().empty(),
               "GROUP_STATIC loaded");
+        CHECK(o.lib.dataLoaded(o.data, "GROUP_STATIC") && !o.lib.dataLoaded(o.data, "GROUP_NONE"),
+              "and it is there by its name, a name the archive lacks is not");
         CHECK(o.lib.soundHeap()->used() == bytes, "taking its file's bytes");
         CHECK(o.lib.saveHeapState(player) == 1, "the first level kept is 1 (two sections, less one)");
         // later loads and levels, as 0x004EADBC, 0x004EAC54 and 0x004EB9F4 use them (docs/sound.md)
@@ -169,6 +172,7 @@ static void test_gamesound_heap() {
         CHECK(o.lib.saveHeapState(player) == 3, "back to the level just kept: the next is one more");
         o.lib.loadHeapState(player, 0);
         CHECK(o.lib.soundHeap()->loaded().empty() && o.lib.soundHeap()->used() == 0, "level 0 empties the heap");
+        CHECK(!o.lib.dataLoaded(o.data, "GROUP_STATIC"), "and the group is no longer there by its name");
         CHECK(o.lib.saveHeapState(player) == 1, "and the first level is 1 again");
     }
     // no room, and items the archive does not have
@@ -176,7 +180,7 @@ static void test_gamesound_heap() {
         Opened o;
         snd::Part10B64C player(0);
         o.lib.makeSoundHeap(player, uint32_t(bytes) - 1, nullptr);
-        o.lib.loadData(o.data, group);
+        CHECK(!o.lib.loadData(o.data, group), "a load that does not fit is answered with false");
         CHECK(o.lib.soundHeap()->loaded().empty() && o.lib.refusedLoads() == std::vector<uint32_t>{group},
               "a group bigger than the heap is not loaded");
         CHECK(o.lib.saveHeapState(player) == 1, "and the level is still kept");
@@ -217,7 +221,8 @@ static void test_gamesound_heap() {
         Opened missing("rom:/none");
         snd::Part10B64C player(0);
         missing.lib.makeSoundHeap(player, 0x100000, nullptr);
-        missing.lib.loadData(missing.data, group);
+        CHECK(!missing.lib.loadData(missing.data, group) && !missing.lib.dataLoaded(missing.data, "GROUP_STATIC"),
+              "with no archive open a load is answered with false, and nothing is there");
         CHECK(missing.lib.soundHeap()->loaded().empty() && missing.lib.refusedLoads().size() == 1,
               "with no archive open nothing loads");
     }
