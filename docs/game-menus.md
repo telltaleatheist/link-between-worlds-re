@@ -310,6 +310,37 @@ Putting cells in another order is the drag's only other use, and a page of ours 
 
 X takes an item once item 0x27 is owned and Y once 0xC is (`0x00477EF0`, read). If the other button already has the item, the two swap (`0x00477584`, read).
 
+#### The X and Y buttons
+
+Ported (`src/game/common/ui_item_slot.h`), X on the part `L_Xbtn_00` of the page's layout, Y on `L_Ybtn_00`. **A slot reads nothing of Link and writes nothing of him.** It reads the story flag 0x383 (from which the
+wheel opens from this page: `Normal` or `ShortCut` look) and two bytes of the page (+0xD0, +0x30C: the wheel is not to be opened). The page writes its item (+0xE4, -1 for none) and calls `0x0031B6A0` on the picture
+inside it (+0x60), and changes its state. It shows no count of bombs or arrows and no text: its builder makes no such thing.
+
+| state | what it does | next |
+|---|---|---|
+| OffIdle | waits for a finger | a fresh touch, when the wheel may open: BarIn |
+| BarIn | the item frame is shown beside the button | finger still near: stays; further than half the button's height and 1: BarTap; let go: BarDecide |
+| BarTap | the wheel turns a step; after 30 frames it runs on while the finger is 12 or more above or below | let go: BarDecide |
+| BarDecide | the wheel stays up | a touch on the frame: BarWait; a touch right of x 98: BarTap |
+| Slot | the wheel turns by the pad while R is held | R let go, or another menu on top: BarWait |
+| BarWait | nothing | by the page |
+| BarOut | the frame goes | animation over: OffIdle |
+| PushOn | `TouchDecideDefault` | over: OnIdle |
+| OnIdle | `Select` or `SelectEmpty`; takes a touch | a fresh touch, with an item: OnPush |
+| OnPush | nothing to see | let go: OnIdle |
+| Hide | the item's picture hidden; shown again on leaving | by the page |
+| Set | the animation as an item arrives, cut short on leaving | over: OnIdle |
+| Disable | greyed; no touch, +0xF7 cleared | by the page |
+| Open | the button comes into use | over: +0xF7 set, OffIdle |
+| Change | the look changes to the short cut's | over: OffIdle |
+
+The item itself makes no difference to a slot: every item, and none, goes through the same states. What cannot be used is the button: the page puts X in Disable until item 0x27 is owned, and Y until 0xC is (`0x0047B448`, `0x0047B470`, read).
+
+**Without a touch** (decision: our menus are paged with a controller). Putting an item on a button is the page's and takes no touch (above). On a slot itself the page's calls are `changeState`: Set, Hide, Disable, Open, Change,
+and OnIdle for a button chosen. The wheel by pad is the state **Slot**, which is written and complete: **no call in the game asks for it** (every call of the slots' `changeState`, `0x0066BFFC`, was read: none passes 4, and none 7,
+PushOn). A page of ours reaches it with `changeState(Slot)` while R is held, the frame shown first (BarIn does that for a finger, `0x0051B2AC`); X's slot then turns the wheel with X (up) and A (down), Y's with Y (up) and B (down),
+a step a press and on while held. R let go leaves for BarWait, from which the page sends BarOut.
+
 **The slide bar** at the page's left (`0x00425388`; Invalid, Open, Idle, Push, Move, Reset, Demo) sets how many rows of the page the wheel turns through. **The wheel** (`0x0046081C`; Hold, Up, Down, Decide) comes up on the top screen when X or Y
 is held by touch in play, and turns when the finger moves 12 pixels up or down. (Read.)
 
@@ -418,7 +449,7 @@ In the order that gives a player something soonest. "Ran" is how much of it ran 
 | G7 | The base page: Map, Items, Gear and Warp opened and closed | 4,632 | 43 | 4,056 | the machine through every step, the pages answered; then Select, Items, B in the start-up driver | G6 |
 | G8 | The base page: which map it makes, the first-time lessons, and what others ask of it | 7,592 | 46 | 4,724 | `0x0043C870` for each kind of place; the questions one by one | G7 |
 | G9 | **Ported.** Items: a cell, and the picture that is dragged | 5,052 | 23 | 4,220 | a cell and the picture through their states | G5 |
-| G10 | Items: the X and Y buttons | 6,384 | 29 | 4,412 | the 15 states, by touch and by button | G5 |
+| G10 | **Ported.** Items: the X and Y buttons | 6,384 | 29 | 4,412 | the 15 states, by touch and by button | G5 |
 | G11 | Items: the page, made | 5,336 | 3 | 5,304 | `0x0047C084` on the player's file; the object compared | G9, G10 |
 | G12 | Items: the pointer moves, X or Y takes the item | 7,300 | 27 | 6,540 | the machine from Choice to EndDrop with X and Y; Link's slots compared | G11 |
 | G13 | Items: opening, closing, and which cells are filled | 6,096 | 21 | 5,540 | each item owned or not, both bottles and arrows counted; the list for the wheel compared | G12 |

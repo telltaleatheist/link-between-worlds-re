@@ -6,52 +6,25 @@
 #include "game/common/float_leaves.h"
 #include "game/common/not_ported.h"
 #include "game/common/object_0070b850.h"
+#include "game/common/ui_item_parts.h"
 #include "game/sead/heap.h"
 
 namespace albw {
 
 namespace {
 
-template <class B>
-struct Row {
-    const char* name;
-    typename StateMgr<B>::Func enter, execute;
-};
 #define ALBW_STATE_ROW(name, entryAt, frameAt) {"cState_" #name, &B::enter##name, &B::execute##name},
-constexpr Row<ItemCell> kCellRows[ItemCell::kStates] = {
+constexpr ItemStateRow<ItemCell> kCellRows[ItemCell::kStates] = {
 #define B ItemCell
     ALBW_ITEM_CELL_STATES(ALBW_STATE_ROW)
 #undef B
 };
-constexpr Row<ItemDragPicture> kDragRows[ItemDragPicture::kStates] = {
+constexpr ItemStateRow<ItemDragPicture> kDragRows[ItemDragPicture::kStates] = {
 #define B ItemDragPicture
     ALBW_ITEM_DRAG_STATES(ALBW_STATE_ROW)
 #undef B
 };
 #undef ALBW_STATE_ROW
-
-template <class B>
-void makeStates(B& owner, StateMgr<B>& states, const Row<B> (&rows)[B::kStates], uint32_t faultEnter, uint32_t faultExit) {
-    states.owner = &owner;
-    states.allocTables(B::kStates, nullptr, nullptr, faultEnter, faultExit);   // 0x0010BA78
-    states.allocNames(B::kStates);                                             // 0x0010CEE0, 0x00100118
-    for (int32_t i = 0; i < B::kStates; ++i) {
-        states.setStateName(i, sead::SafeString(rows[i].name), 0x0010BEE4);   // 0x0010BEC4
-        states.enter[i] = rows[i].enter;
-        states.execute[i] = rows[i].execute;
-    }
-}
-
-// The layout both make for themselves: the part `part` of the page's.
-LayoutHolder* partOf(UiNode232540& node, LayoutHolder* parent, const sead::SafeString& part) {
-    LayoutHolder* const holder = game_new<LayoutHolder>();
-    if (!holder)   // FIX (A)
-        originalFaults(0x00168110, "no room for a menu item's layout holder");
-    holder->attach(parent, part);   // 0x00168100
-    node.m1C = holder;
-    node.m18 |= 0x10;
-    return holder;
-}
 
 // 0x003FFE6C
 void move(nw::lyt::Pane& pane, float x, float y, float z) {
@@ -79,7 +52,7 @@ nw::lyt::Pane* paneAfter(const nw::lyt::Pane& parent, const char* name) {
 ItemCell::ItemCell(LayoutHolder* parent, const sead::SafeString& part)
     : icon(sead::Heap::address3ds(this) + 0x78) {
     name.copy(part);
-    LayoutHolder* const holder = partOf(*this, parent, part);
+    LayoutHolder* const holder = makePartOf(*this, parent, part);
     holder->allocAnims(kAnims);   // 0x0016773C
     static constexpr const char* kNames[kAnims] = {"Get", "Lost", "In", "OnOff", "Out", "Empty"};
     for (int32_t i = 0; i < kAnims; ++i)
@@ -99,7 +72,7 @@ ItemCell::ItemCell(LayoutHolder* parent, const sead::SafeString& part)
     input->reset();
     input->flags = uint16_t(input->flags | UiInput::kDisabled);
     input->flags = uint16_t(input->flags & ~UiInput::kHasPane);
-    makeStates(*this, cellState, kCellRows, 0x004225A4, 0x004225EC);
+    makeItemStates(*this, cellState, kCellRows, 0x004225A4, 0x004225EC);
 }
 
 void ItemCell::startIn() {
@@ -230,7 +203,7 @@ void ItemCell::executeOn() {
 // 0x00422CC4
 ItemDragPicture::ItemDragPicture(LayoutHolder* parent, const sead::SafeString& part)
     : icon(sead::Heap::address3ds(this) + 0x44) {
-    LayoutHolder* const holder = partOf(*this, parent, part);
+    LayoutHolder* const holder = makePartOf(*this, parent, part);
     holder->allocAnims(kAnims);
     holder->bindAnim(kTouchOnOff, sead::SafeString("TouchOnOff"), nullptr);
     holder->bindAnim(kDragAnim, sead::SafeString("Drag"), nullptr);
@@ -239,7 +212,7 @@ ItemDragPicture::ItemDragPicture(LayoutHolder* parent, const sead::SafeString& p
     anim.mode = LayoutPlay::Forward;
     anim.play(1.0f);
     icon.setUp(holder, sead::SafeString("L_Item_00"));
-    makeStates(*this, dragState, kDragRows, 0x00422E34, 0x00422E78);
+    makeItemStates(*this, dragState, kDragRows, 0x00422E34, 0x00422E78);
     dragState.changeState(Idle);   // 0x0066BF2C
 }
 

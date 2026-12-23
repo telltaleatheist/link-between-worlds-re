@@ -31,6 +31,7 @@ struct ItemIcon : sead::IDisposer {
     void setUp(LayoutHolder* parent, const sead::SafeString& name);
     void setOn(bool on);              // 0x0031BEC0: as in a chosen cell, or not
     void showPicture(bool shown);     // 0x0031B348
+    bool pictureShown() const;        // 0x0054C850: its pane is there and shown
     // 0x0031B6A0: the picture of `item` at the level Link has it. None when he has not (or there is no Link), and the frame
     // is left as it was for a level with no picture. `leaveShown`: it is not shown if it was hidden.
     void setItem(int32_t item, bool leaveShown);

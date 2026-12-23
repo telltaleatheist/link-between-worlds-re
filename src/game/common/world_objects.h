@@ -697,6 +697,11 @@ struct Object007142C8 {
         uint8_t mD = 0;   // +0x0D
         uint8_t mE = 0;   // +0x0E
     };
+    // +0xE8: the wheel of items (0x0045F6B0), as far as a slot of the Items page writes it.
+    struct ItemWheel {
+        uint16_t m122 = 0;   // +0x122
+    };
+    ItemWheel* itemWheel = nullptr;
     const UiNode* itemGuide = nullptr;   // +0xF8: the item's name and text on the top screen (0x004445BC)
     Part110* m110 = nullptr;   // +0x110
     // 0x0058DCB8. FIX (A): with no object the original reads through null.

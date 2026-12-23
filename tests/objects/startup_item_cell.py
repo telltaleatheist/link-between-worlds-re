@@ -48,6 +48,20 @@ SET_ITEM, SET_ON, SHOW, SET_UP, NUMBER, DROP, SWAP, APPROACH, STEP = (0x0031B6A0
                                                                   0x00421E00, 0x0068C794, 0x00688C34)
 
 
+def tables(o, m, count, covered):
+    """The tables and names of the machine at `m`, of `count` states."""
+    u = o.u32
+    names, enter, execute, exits = u(m + 0xC), u(m + 0x18), u(m + 0x1C), u(m + 0x20)
+    out = ';t%x,%x,%x,%x' % (names, enter, execute, exits)
+    out += ''.join(',%x' % u(enter + 4 * i) for i in range(4 * count)) + ''.join(',%x' % (u(exits + 4 * i) != 0) for i in range(2 * count))
+    for i in range(count):
+        at = names + 0x24 * i
+        out += ',' + o.cstr(u(at + 4))
+        covered.append((at, at + 0x24))
+    covered += [(names - 8, names), (enter, enter + 16 * count), (exits, exits + 8 * count)]
+    return out
+
+
 class ItemCellOps:
     def __init__(self, render):
         self.r, self.o = render, render.orig
@@ -68,16 +82,7 @@ class ItemCellOps:
         return ';m%x,%x,%x,%x,%x,%x' % (u(m), self.b(m + 4), self.b(m + 5), self.b(m + 6), u(m + 8), u(m + 0x14))
 
     def _tables(self, n, kind, covered):
-        o, u, m = self.o, self.o.u32, n + MACHINE[kind]
-        names, enter, execute, exits = u(m + 0xC), u(m + 0x18), u(m + 0x1C), u(m + 0x20)
-        out = ';t%x,%x,%x,%x' % (names, enter, execute, exits)
-        out += ''.join(',%x' % u(enter + 4 * i) for i in range(20)) + ''.join(',%x' % (u(exits + 4 * i) != 0) for i in range(10))
-        for i in range(5):
-            at = names + 0x24 * i
-            out += ',' + o.cstr(u(at + 4))
-            covered.append((at, at + 0x24))
-        covered += [(names - 8, names), (enter, enter + 0x50), (exits, exits + 0x28)]
-        return out
+        return tables(self.o, n + MACHINE[kind], 5, covered)
 
     def _icon(self, i, covered):
         u = self.o.u32

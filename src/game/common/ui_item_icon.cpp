@@ -69,6 +69,8 @@ void ItemIcon::showPicture(bool shown) {
     node.m1C->setVisible(pane, shown);
 }
 
+bool ItemIcon::pictureShown() const { return pane && (pane->flags & 1); }
+
 int32_t ItemIcon::numberOf(int32_t item) {
     static constexpr int8_t kGear[18] = {0, 1, 3, 4, 7, 8, 5, 0xB, 9, 0xA, 0xC, 6, 0xD, 0xE, 0xF, kNone, 0x10, 0x11};
     static constexpr int8_t kBottled[14] = {0x12, 0x13, 0x14, 0x16, 0x15, 0x17, 0x18, 0x19, 0x1A, 0x1B, 0x1C, 0x1F, 0x1D, 0x1E};

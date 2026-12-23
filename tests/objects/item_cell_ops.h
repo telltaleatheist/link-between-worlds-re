@@ -58,7 +58,7 @@ template <class B, class H>
 std::string tablesText(const albw::StateMgr<B>& m) {
     const uint32_t enter = addr(m.enter);
     std::string out = ";t" + hex(addr(m.names) + 8);
-    put(out, {enter, enter + 0x28, addr(m.exit)});
+    put(out, {enter, enter + 8 * B::kStates, addr(m.exit)});
     for (int32_t i = 0; i < 2 * B::kStates; ++i) {
         uint32_t at = 0;
         for (const auto& h : H::k)

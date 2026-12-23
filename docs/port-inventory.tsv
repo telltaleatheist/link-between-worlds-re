@@ -14369,40 +14369,40 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00422B8C	312	unmatched		game-ui	sandwich: 11 unlabelled between 00422934 and 00423158	src/game/common/ui_item_cell.cpp ItemDragPicture::executePick	item_drag_states				
 00422CC4	1172	unmatched		game-ui	sandwich: 11 unlabelled between 00422934 and 00423158	src/game/common/ui_item_cell.cpp ItemDragPicture::ItemDragPicture	item_drag_states				
 00423158	616	no_source		game-ui	string: L_Item_00 (1)						
-004233C0	192	honest	src/work8/lead/matched_1020/004233C0.cpp	game-ui	sandwich: 1 unlabelled between 00423158 and 00423480				layout		
-00423480	120	honest	src/work7/ds5/func_pmf_3c.cpp	game-ui	vtable: 12 labelled in its table(s) agree				layout		
-004234F8	40	honest	src/work8/lead/matched_1020/004234F8_replace_weak2tmpl_1127.cpp	game-ui	sandwich-wide: 31 unlabelled between 00423480 and 00423F68				layout		
-00423520	356	unmatched		game-ui	sandwich-wide: 31 unlabelled between 00423480 and 00423F68						
-00423684	40	honest	src/work8/lead/matched_1020/00423684_replace_weak2tmpl_1127.cpp	game-ui	sandwich-wide: 31 unlabelled between 00423480 and 00423F68				layout		
-004236AC	60	honest	src/work8/lead/matched_1020/004236AC_replace_weak2tmpl_1127.cpp	game-ui	sandwich-wide: 31 unlabelled between 00423480 and 00423F68				layout		
-004236E8	36	honest	src/work8/lead/matched_1020/004236E8_replace_weak2tmpl_1127.cpp	game-ui	sandwich-wide: 31 unlabelled between 00423480 and 00423F68				layout		
-0042370C	40	honest	src/work8/lead/matched_1020/0042370C_replace_weak2tmpl_1127.cpp	game-ui	sandwich-wide: 31 unlabelled between 00423480 and 00423F68				layout		
+004233C0	192	honest	src/work8/lead/matched_1020/004233C0.cpp	game-ui	sandwich: 1 unlabelled between 00423158 and 00423480	src/game/common/ui_item_slot.cpp ItemSlot::executeBarIn	item_slot_touch,item_slot_states_x		layout		
+00423480	120	honest	src/work7/ds5/func_pmf_3c.cpp	game-ui	vtable: 12 labelled in its table(s) agree	src/game/common/ui_item_slot.cpp ItemSlot::shown	item_slot_states_x		layout		
+004234F8	40	honest	src/work8/lead/matched_1020/004234F8_replace_weak2tmpl_1127.cpp	game-ui	sandwich-wide: 31 unlabelled between 00423480 and 00423F68	src/game/common/ui_item_slot.cpp ItemSlot::executeBarOut	item_slot_states_x		layout		
+00423520	356	unmatched		game-ui	sandwich-wide: 31 unlabelled between 00423480 and 00423F68	src/game/common/ui_item_slot.cpp ItemSlot::executeBarTap	item_slot_touch,item_slot_states_x				
+00423684	40	honest	src/work8/lead/matched_1020/00423684_replace_weak2tmpl_1127.cpp	game-ui	sandwich-wide: 31 unlabelled between 00423480 and 00423F68	src/game/common/ui_item_slot.cpp ItemSlot::executeChange	item_slot_states_x		layout		
+004236AC	60	honest	src/work8/lead/matched_1020/004236AC_replace_weak2tmpl_1127.cpp	game-ui	sandwich-wide: 31 unlabelled between 00423480 and 00423F68	src/game/common/ui_item_slot.cpp ItemSlot::executeOnIdle	item_slot_states_x		layout		
+004236E8	36	honest	src/work8/lead/matched_1020/004236E8_replace_weak2tmpl_1127.cpp	game-ui	sandwich-wide: 31 unlabelled between 00423480 and 00423F68	src/game/common/ui_item_slot.cpp ItemSlot::executeOnPush	item_slot_states_x		layout		
+0042370C	40	honest	src/work8/lead/matched_1020/0042370C_replace_weak2tmpl_1127.cpp	game-ui	sandwich-wide: 31 unlabelled between 00423480 and 00423F68	src/game/common/ui_item_slot.cpp ItemSlot::executePushOn	item_slot_states_x		layout		
 00423734	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich-wide: 31 unlabelled between 00423480 and 00423F68	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_1		free		
 00423738	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich-wide: 31 unlabelled between 00423480 and 00423F68	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_1		free		
-0042373C	48	honest	src/work7/gpt19/func_0042373C.cpp	game-ui	sandwich-wide: 31 unlabelled between 00423480 and 00423F68				free		
-0042376C	36	honest	src/work7/gpt27/func_0042376C.cpp	game-ui	sandwich-wide: 31 unlabelled between 00423480 and 00423F68				layout		
-00423790	172	honest	src/work8/lead/matched_1020/00423790.cpp	game-ui	sandwich-wide: 31 unlabelled between 00423480 and 00423F68				layout		
-0042383C	44	honest	src/work8/lead/matched_1020/0042383C_replace_donor_alias.cpp	game-ui	sandwich-wide: 31 unlabelled between 00423480 and 00423F68				layout		
-00423868	88	honest	src/work8/lead/matched_1020/00423868_replace_donor_alias.cpp	game-ui	sandwich-wide: 31 unlabelled between 00423480 and 00423F68				layout		
-004238C0	116	honest	src/work8/lead/matched_1020/004238C0_replace_tools4n_1127.cpp	game-ui	sandwich-wide: 31 unlabelled between 00423480 and 00423F68				layout		
-00423934	36	honest	src/work8/lead/matched_1020/00423934_replace_searcher.cpp	game-ui	sandwich-wide: 31 unlabelled between 00423480 and 00423F68				layout		
-00423958	152	honest	src/work8/lead/matched_1020/00423958_replace_retype.cpp	game-ui	sandwich-wide: 31 unlabelled between 00423480 and 00423F68				layout		
-004239F0	184	unmatched		game-ui	sandwich-wide: 31 unlabelled between 00423480 and 00423F68						
-00423AA8	60	honest	src/work8/lead/matched_1020/00423AA8.cpp	game-ui	sandwich-wide: 31 unlabelled between 00423480 and 00423F68				layout		
-00423AE4	248	unmatched		game-ui	sandwich-wide: 31 unlabelled between 00423480 and 00423F68						
-00423BDC	36	honest	src/work7/gpt27/func_00423BDC.cpp	game-ui	sandwich-wide: 31 unlabelled between 00423480 and 00423F68				layout		
-00423C00	116	honest	src/work8/lead/matched_1020/00423C00_replace_tools4n_1127.cpp	game-ui	sandwich-wide: 31 unlabelled between 00423480 and 00423F68				layout		
+0042373C	48	honest	src/work7/gpt19/func_0042373C.cpp	game-ui	sandwich-wide: 31 unlabelled between 00423480 and 00423F68	src/game/common/ui_item_slot.cpp ItemSlot::exitSet	item_slot_states_x		free		
+0042376C	36	honest	src/work7/gpt27/func_0042376C.cpp	game-ui	sandwich-wide: 31 unlabelled between 00423480 and 00423F68	src/game/common/ui_item_slot.cpp ItemSlot::enterSet	item_slot_states_x		layout		
+00423790	172	honest	src/work8/lead/matched_1020/00423790.cpp	game-ui	sandwich-wide: 31 unlabelled between 00423480 and 00423F68	src/game/common/ui_item_slot.cpp ItemSlot::executeOffIdle	item_slot_touch,item_slot_states_x		layout		
+0042383C	44	honest	src/work8/lead/matched_1020/0042383C_replace_donor_alias.cpp	game-ui	sandwich-wide: 31 unlabelled between 00423480 and 00423F68	src/game/common/ui_item_slot.cpp ItemSlot::exitHide	item_slot_states_x		layout		
+00423868	88	honest	src/work8/lead/matched_1020/00423868_replace_donor_alias.cpp	game-ui	sandwich-wide: 31 unlabelled between 00423480 and 00423F68	src/game/common/ui_item_slot.cpp ItemSlot::enterHide	item_slot_states_x		layout		
+004238C0	116	honest	src/work8/lead/matched_1020/004238C0_replace_tools4n_1127.cpp	game-ui	sandwich-wide: 31 unlabelled between 00423480 and 00423F68	src/game/common/ui_item_slot.cpp ItemSlot::enterOpen	item_slot_states_x		layout		
+00423934	36	honest	src/work8/lead/matched_1020/00423934_replace_searcher.cpp	game-ui	sandwich-wide: 31 unlabelled between 00423480 and 00423F68	src/game/common/ui_item_slot.cpp ItemSlot::enterSlot	item_slot_states_x		layout		
+00423958	152	honest	src/work8/lead/matched_1020/00423958_replace_retype.cpp	game-ui	sandwich-wide: 31 unlabelled between 00423480 and 00423F68	src/game/common/ui_item_slot.cpp ItemSlot::executeBarDecide	item_slot_touch,item_slot_states_x		layout		
+004239F0	184	unmatched		game-ui	sandwich-wide: 31 unlabelled between 00423480 and 00423F68	src/game/common/ui_item_slot.cpp ItemSlot::enterBarIn	item_slot_touch,item_slot_states_x				
+00423AA8	60	honest	src/work8/lead/matched_1020/00423AA8.cpp	game-ui	sandwich-wide: 31 unlabelled between 00423480 and 00423F68	src/game/common/ui_item_slot.cpp ItemSlot::enterBarOut	item_slot_states_x		layout		
+00423AE4	248	unmatched		game-ui	sandwich-wide: 31 unlabelled between 00423480 and 00423F68	src/game/common/ui_item_slot.cpp ItemSlot::enterBarTap	item_slot_touch,item_slot_states_x				
+00423BDC	36	honest	src/work7/gpt27/func_00423BDC.cpp	game-ui	sandwich-wide: 31 unlabelled between 00423480 and 00423F68	src/game/common/ui_item_slot.cpp ItemSlot::enterChange	item_slot_states_x		layout		
+00423C00	116	honest	src/work8/lead/matched_1020/00423C00_replace_tools4n_1127.cpp	game-ui	sandwich-wide: 31 unlabelled between 00423480 and 00423F68	src/game/common/ui_item_slot.cpp ItemSlot::enterOnIdle	item_slot_states_x		layout		
 00423C74	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich-wide: 31 unlabelled between 00423480 and 00423F68	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_1		free		
-00423C78	36	honest	src/work7/gpt27/func_00423C78.cpp	game-ui	sandwich-wide: 31 unlabelled between 00423480 and 00423F68				layout		
+00423C78	36	honest	src/work7/gpt27/func_00423C78.cpp	game-ui	sandwich-wide: 31 unlabelled between 00423480 and 00423F68	src/game/common/ui_item_slot.cpp ItemSlot::enterPushOn	item_slot_states_x		layout		
 00423C9C	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich-wide: 31 unlabelled between 00423480 and 00423F68	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_1		free		
-00423CA0	92	honest	src/work8/lead/matched_1020/00423CA0_replace_tools4n_1127.cpp	game-ui	sandwich-wide: 31 unlabelled between 00423480 and 00423F68				layout		
-00423CFC	176	unmatched		game-ui	sandwich-wide: 31 unlabelled between 00423480 and 00423F68						
-00423DAC	40	honest	src/work7/gpt27/func_00423DAC.cpp	game-ui	sandwich-wide: 31 unlabelled between 00423480 and 00423F68				layout		
-00423DD4	40	honest	src/work8/lead/matched_1020/00423DD4_replace_weak2tmpl_1127.cpp	game-ui	sandwich-wide: 31 unlabelled between 00423480 and 00423F68				layout		
+00423CA0	92	honest	src/work8/lead/matched_1020/00423CA0_replace_tools4n_1127.cpp	game-ui	sandwich-wide: 31 unlabelled between 00423480 and 00423F68	src/game/common/ui_item_slot.cpp ItemSlot::enterDisable	item_slot_states_x		layout		
+00423CFC	176	unmatched		game-ui	sandwich-wide: 31 unlabelled between 00423480 and 00423F68	src/game/common/ui_item_slot.cpp ItemSlot::enterOffIdle	item_slot_states_x				
+00423DAC	40	honest	src/work7/gpt27/func_00423DAC.cpp	game-ui	sandwich-wide: 31 unlabelled between 00423480 and 00423F68	src/game/common/ui_item_slot.cpp ItemSlot::enterBarDecide	item_slot_states_x		layout		
+00423DD4	40	honest	src/work8/lead/matched_1020/00423DD4_replace_weak2tmpl_1127.cpp	game-ui	sandwich-wide: 31 unlabelled between 00423480 and 00423F68	src/game/common/ui_item_slot.cpp ItemSlot::executeSet	item_slot_states_x		layout		
 00423DFC	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich-wide: 31 unlabelled between 00423480 and 00423F68	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_1		free		
-00423E00	48	honest	src/work8/lead/matched_1020/00423E00_replace_weak2tmpl_1127.cpp	game-ui	sandwich-wide: 31 unlabelled between 00423480 and 00423F68				layout		
-00423E30	312	unmatched		game-ui	sandwich-wide: 31 unlabelled between 00423480 and 00423F68						
-00423F68	3420	unmatched		game-ui	string: L_Item_00 (2)						
+00423E00	48	honest	src/work8/lead/matched_1020/00423E00_replace_weak2tmpl_1127.cpp	game-ui	sandwich-wide: 31 unlabelled between 00423480 and 00423F68	src/game/common/ui_item_slot.cpp ItemSlot::executeOpen	item_slot_states_x		layout		
+00423E30	312	unmatched		game-ui	sandwich-wide: 31 unlabelled between 00423480 and 00423F68	src/game/common/ui_item_slot.cpp ItemSlot::executeSlot	item_slot_pad				
+00423F68	3420	unmatched		game-ui	string: L_Item_00 (2)	src/game/common/ui_item_slot.cpp ItemSlot::ItemSlot	item_slot_states_x				
 00424CC4	156	honest	src/work8/lead/matched_1020/00424CC4.cpp	game-ui	sandwich: 1 unlabelled between 00423F68 and 00424D60				layout		
 00424D60	120	honest	src/work7/ds4/f_3B5F78.cpp	game-ui	vtable: 12 labelled in its table(s) agree				layout		
 00424DD8	56	honest	src/work7/gpt27/func_00424DD8_nw.cpp	game-ui	vtable: 11 labelled in its table(s) agree				free		
@@ -19769,7 +19769,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0054C544	260	honest	src/work7/ds7/chain3base.cpp	unknown	no evidence				layout		
 0054C648	260	honest	src/work7/ds7/chain3base.cpp	unknown	no evidence				layout		
 0054C74C	260	honest	src/work7/ds7/chain3base.cpp	unknown	no evidence				layout		
-0054C850	28	honest	src/work7/gpt21/func_0054C850.cpp	unknown	no evidence				layout		
+0054C850	28	honest	src/work7/gpt21/func_0054C850.cpp	unknown	no evidence	src/game/common/ui_item_icon.cpp ItemIcon::pictureShown	item_slot_states_x		layout		
 0054C86C	260	honest	src/work7/ds7/chain3base.cpp	unknown	no evidence				layout		
 0054C970	20	honest	src/work7/gpt21/func_0054C970.cpp	unknown	no evidence	src/game/player/player_buttons.cpp albw::player::dashHeld	link_buttons_fixed		layout		
 0054C984	20	honest	src/work7/gpt21/func_0054C984.cpp	unknown	no evidence	src/game/player/player_buttons.cpp albw::player::dashPressed	link_buttons_fixed		layout		
