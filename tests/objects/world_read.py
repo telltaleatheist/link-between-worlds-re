@@ -47,6 +47,7 @@ OPS = ('womake', 'wostart', 'wowhole', 'woleave', 'wodel', 'wodrop', 'wogone', '
 STOPS = (0x004C6668, 0x004AB3EC, 0x005183CC, 0x005182D0, 0x0051AA64, 0x005191F4,
          0x0014B0D0, 0x0014B0C0, 0x00518488)
 LIGHTS = 0x00271494   # the lights' set-up, run on the lights in test_place_light.py; answered while the others are
+LINKS_MADE = 0x005183CC   # Link's models, ported (link_models_read.py); answered while the others are
 DROP_LOADER, EXIT_COURSE = 0x004A99E0, 0x0014B08C
 COURSE = (0x0014B0D0, 0x0014B0C0, EXIT_COURSE)
 AT = arm_original.HEAP + 0x3C0000   # apart from the other modules' areas
@@ -107,7 +108,7 @@ class WorldOps:
         if self.kinds and pc in COURSE:
             return None
         if self.left is None or not self.left and pc in STOPS:
-            return o._not_ported(uc, pc, size, user) if pc not in (CODE, LIGHTS) else None
+            return o._not_ported(uc, pc, size, user) if pc not in (CODE, LIGHTS, LINKS_MADE) else None
         if pc in STOPS:
             self.left -= 1
         line = '%x' % (pc if pc != CODE else 0)

@@ -742,6 +742,9 @@ of the same model the file's animations were first bound to (`0x00133600`), so t
 binds again are the ones already there: a break that skips either is not seen by the test (the markings in the
 instance's own states are).
 
+**Bound to a model alone** (`0x00133790`): the same with a model in place of the instance, and the model's own states marked. The model can be another file's than the animation's, as Link's
+is (docs/link-models.md): the tracks' names are looked for in the model's file. `0x00533304` finds an animation in a file by its name and its record's kind, null when there is none.
+
 `startup_post_filter` (tests/differential/test_post_filter.py) sets up the filter with the dump's environment files and
 others (a texture track: GetItem/GtEvNet.bch; visibility animations: Demo/Demo7.bch; no frames:
 PlayerItem/BoomerangA.bch), and with rooms at which each of the animator's blocks is missing.

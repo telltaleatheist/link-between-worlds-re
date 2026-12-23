@@ -84,6 +84,10 @@ constexpr int32_t kFileRoomPicks = 6;
 // How many places the stage files' IDs have (the tables at 0x0069E248 and 0x0070C998).
 constexpr int32_t kEntryPlaces = 570;
 
+// Link's motions (the rows at 0x0070FC30), and the items of his whose models are read as he has them, each in four qualities.
+constexpr int32_t kLinkMotions = 0xB0;
+constexpr int32_t kLinkItems = 11;
+
 struct GameTables {
     AtanRow atan[129];        // 0x006C53D8: atan(i / 128) for i from 0 to 128 (the last row's base is 0x20000000, 45 degrees)
     SinCosTable sinCos;       // 0x006C3AB8: the sine and cosine of each 256th of a turn, with their slopes (0x00115154)
@@ -194,6 +198,10 @@ struct GameTables {
     FileRoomPicks fileRoomPicks[kFileRoomPicks];
     // Which part of the field each square of its map is in (0x0069E0B8, rows of 8).
     uint8_t fieldParts[64];
+    // docs/link-models.md: the names the static initializer 0x005C7318 gives Link's motions (the SafeStrings at 0x0070FC30 + 0x18 * n),
+    // and the names of his items' files (the words at 0x006A3288), by item and quality.
+    char linkMotionNames[kLinkMotions][64];
+    char linkItemFiles[kLinkItems][4][64];
 };
 
 // Fills the tables from the player's code.bin (the code segment mapped at 0x00100000); false if it is too short.

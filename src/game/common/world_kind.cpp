@@ -28,7 +28,7 @@
 namespace albw {
 
 KindParts gKindParts = {
-    [](Object00711010*) { notPorted(0x005183A4); },
+    [](Object00711010* self) { Object00711010::prepareKind(self); },
     [](Object007142C8*) { notPorted(0x0051A350); },
     [](const Room& room) { sound::SoundSystem::kindMade(sound::SoundSystem::sInstance, room); },
     [] { sound::SoundSystem::kindEntered(sound::SoundSystem::sInstance); },
@@ -165,7 +165,7 @@ void Object0070FB60::Part10::Part40C::dropKind() {
     if (!m20)
         return;
     std::memcpy(mDC, m04, sizeof mDC);
-    m6C = m18;
+    m28[0x11] = static_cast<int32_t>(m18);
     if (m1C != -1)
         gKindParts.tellPart694(m00, m1C);
     m20 = 0;

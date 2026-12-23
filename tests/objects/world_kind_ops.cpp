@@ -164,8 +164,8 @@ std::string playerPart() {
     all[0x20] = p.m20;
     all[0x24] = p.m24;
     all[0x25] = p.m25;
-    word(0x28, uint32_t(p.m28));
-    word(0x6C, p.m6C);
+    for (uint32_t i = 0; i < 0x2D; ++i)
+        word(0x28 + 4 * i, uint32_t(p.m28[i]));
     std::memcpy(all + 0x10C, p.m10C, sizeof p.m10C);
     std::memcpy(all + 0x14C, p.m14C, sizeof p.m14C);
     std::string out;

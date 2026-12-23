@@ -9,6 +9,10 @@
 
 #include "game/sead/heap.h"
 
+namespace sead {
+class LoadedResource;
+}
+
 namespace albw {
 class ArchiveRecord;
 namespace display {
@@ -17,6 +21,8 @@ struct H3dResource;
 }  // namespace albw
 
 namespace objtest {
+
+class BlockImage;
 
 // Runs the operation `text` when it is one of startup_resload.py's: returns true, with its answer and the blocks it
 // made (block_image.h's line, empty when it made none).
@@ -28,6 +34,8 @@ bool neighborOp(const std::string& text, sead::Heap* root, std::string& answer, 
 uint32_t resloadRecordAddress(const void* record);
 // The last .bch file made, prepared; null when the last one made was something else.
 const albw::display::H3dResource* lastBchFile();
+// A file the resource root's load read, with all its loader made of it, written into `image`; nothing for null.
+void writeLoadedFile(BlockImage& image, const sead::LoadedResource* r);
 // The RomFS as the game's file devices reach it (game/sdk/rom_fs.h): the dump's (ALBW_DUMP, src/platform/fs/rom_host.h)
 // when there is one, each call logged in `calls` as tests/objects/startup_romfs.py logs the original's, with the answers
 // 'rq' queues; none set without a dump.

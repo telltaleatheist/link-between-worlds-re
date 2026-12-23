@@ -14,7 +14,7 @@ MODULE = ['src/platform/audio/mixer/adpcm.h', 'src/platform/audio/mixer/adpcm.cp
           'src/platform/audio/mixer/mixer.cpp', 'src/platform/audio/frame_queue.h', 'src/platform/audio/frame_queue.cpp',
           'src/platform/audio/audio_output.h', 'src/platform/audio/audio_output.cpp', 'tests/audio/mixer_tests.cpp', 'tests/native/quiet_faults.h',
           'src/platform/system/float_mode.h', 'src/crt/arm_float.h',
-          'src/game/common/game_tables.h', 'src/game/actor/actor_names_0x005D0FF8.inc', 'src/game/common/game_tables.cpp', 'src/game/common/not_ported.h', 'src/game/common/not_ported.cpp', 'tests/objects/game_tables_env.h']
+          'src/game/common/game_tables.h', 'src/game/actor/actor_names_0x005D0FF8.inc', 'src/game/player/link_motion_names_0x005C7318.inc', 'src/game/common/game_tables.cpp', 'src/game/common/not_ported.h', 'src/game/common/not_ported.cpp', 'tests/objects/game_tables_env.h']
 _exe = []
 
 

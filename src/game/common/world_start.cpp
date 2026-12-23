@@ -33,7 +33,7 @@ WorldParts gWorldParts = {
     [] { display::AssetSingleton::setUpLights(); },
     [](sead::Heap*) { notPorted(0x004C6668); },
     [](CollisionMgr&) { notPorted(0x004AB3EC); },
-    [](sead::Heap*) { notPorted(0x005183CC); },
+    [](sead::Heap* heap) { Object00711010::createInstance(heap); },
     [](Object00711010*) { notPorted(0x005182D0); },
     CameraValues::createInstance,
     [](sead::Heap*) { notPorted(0x0051AA64); },

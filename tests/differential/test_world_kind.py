@@ -100,8 +100,8 @@ def cases():
     # The task's slots by hand, and the stage's task
     case([TOY] + P + make(0x2F) + ['wk enter', 'wk exit', 'wk stage', 'wk full t 40', 'wk stage'])
     # Each of what is not ported, stopped at
-    for n, at in enumerate((0x005183A4, 0x0051A350, 0x004EA08C, 0x00518CCC, 0x004E985C)):
-        case([TOY, 'seng 0', 'wk drop', 'wk left %x' % (3 + n), 'wk go 2f 1'], 'notported@%x' % at)
+    for n, at in enumerate((0x0051A350, 0x004EA08C, 0x00518CCC, 0x004E985C)):
+        case([TOY, 'seng 0', 'wk drop', 'wk left %x' % (4 + n), 'wk go 2f 1'], 'notported@%x' % at)
     for n, at in enumerate((0x004C45C4, 0x004E977C, 0x00518D08)):
         case([TOY] + P + ['wk left %x' % n, 'wk drop'], 'notported@%x' % at)
     case([TOY] + P + ['wk hold 1 5 3', 'wk left 0', 'wk drop'], 'notported@2d455c')

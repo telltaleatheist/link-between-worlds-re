@@ -19,7 +19,7 @@ struct Object0070B728;
 struct Object007142C8;
 struct Room;
 
-// Each stops at its address, but for the sound's three. The tests put their own answers in their place.
+// Those not ported stop at their address. The tests put their own answers in their place.
 struct KindParts {
     void (*makeLinkModels)(Object00711010* self);                                     // 0x005183A4
     void (*makeMenus)(Object007142C8* self);                                          // 0x0051A350

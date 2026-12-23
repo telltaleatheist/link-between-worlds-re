@@ -60,11 +60,12 @@ void h3dInitTargets(H3dTargets& t, uint16_t* data, uint32_t count);
 void h3dInitTextures(H3dTextures& t, BchWordFrom* data, uint32_t count);
 
 // What an animation's tracks are matched to (by the name each track's entry names, through 0x00564ABC): bones
-// (0x003FA1C8, the model's record +0x74), materials (0x003FA0B0, +0x38) or shapes (0x003FA2E0, +0x88). A track whose
+// (0x003FA1C8, the model's record +0x74, in the model's own file), materials (0x003FA0B0, +0x38) or shapes (0x003FA2E0, +0x88). A track whose
 // kind (+0x04) is 0x30 takes 0. The answer: 0x80000001 for more tracks than room, else 0x80008000 when none matched,
 // 0x4000 when some name was not found, 0.
 enum class H3dTargetKind { kBones, kMaterials, kShapes };
-uint32_t h3dBindTargets(H3dTargets& t, const H3dResource& h, BchRef animation, BchRef model, H3dTargetKind kind);
+uint32_t h3dBindTargets(H3dTargets& t, const H3dResource& h, BchRef animation, const H3dResource& modelFile, BchRef model,
+                        H3dTargetKind kind);
 
 // 0x003FB084: for each texture name of the animation (+0x18, +0x1C) whose word is 0, the texture of that name in
 // `file`'s contents (+0x24, through +0x28's name tree), else 0; the rest of the array 0. The answer as above.

@@ -138,6 +138,10 @@ public:
     void changeStages();
     // 0x001E06AC: boot record `i` replaced; the one that was there.
     ArchiveRecord* replaceRecord(int32_t i, ArchiveRecord* record);
+    // 0x001E1E84 and 0x001E1EA8: the heap of "Res:LinkAnm2" and of "Res:PlayerItem" emptied, what is in it destroyed. FIX (A):
+    // with no scene open there is none, and the original goes through null.
+    sead::Heap* emptyLinkAnm2();
+    sead::Heap* emptyPlayerItem();
     // Boot record `i` (0 to 6), read for the instruction at `at`; past the table the port stops (FIX (A)).
     ArchiveRecord* record(int32_t i, uint32_t at) const;
 

@@ -27,6 +27,7 @@ struct Object0070C8E0;
 
 namespace display {
 
+class BchAnimation;
 class BchModel;
 class BchResource;
 struct BchCulling;
@@ -315,6 +316,9 @@ public:
 BchResource* findBchResource(const sead::SafeString& name);
 // 0x00533400: the resource's model named `name`, or null.
 BchModel* findModel(const BchResource& resource, const sead::SafeString& name);
+// 0x00533304: the resource's animation of the kind `kind` (its record's +0x05: 0 bones, 1 materials, 2 shapes) named `name`, or
+// null. FIX (A): no resource is read through null.
+BchAnimation* findAnimation(const BchResource* resource, const sead::SafeString& name, uint32_t kind);
 // 0x002C2D00: an instance made as `arg` asks (the states and skeleton built when not given), set up, given its layer
 // and put in the render singleton's list and its model's.
 ModelInstance* createModelInstance(ModelInstanceArg& arg);

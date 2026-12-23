@@ -82,8 +82,9 @@ def cases():
     case(whole + ['woengine 3', 'wostart %x' % ALL, 'woleave 1', 'wodel'])
     case(whole + ['woengine 2', 'jsave 1', 'wostart %x' % ALL, 'wodel'])   # the events are not listened to, the save is not taken
     # Each of what is not ported, stopped at
-    makers = list(world_read.STOPS[:8])
-    for n, at in enumerate(makers):
+    for n, at in enumerate(world_read.STOPS[:8]):
+        if at == 0x005183CC:   # ported; answered here all the same (test_link_models.py)
+            continue
         case(whole + ['wostart %x' % n], 'notported@%x' % at)
     # Something it needs is not there
     for name, at in (('busy', 0x002DF3E8), ('engine', 0x004EE70C), ('save', 0x004EE7E0)):

@@ -221,7 +221,8 @@ struct RenderMgr::LoadArg {
 // 0x0070BC20 and 0x0070BC21: what the last load was given (its +0x4C and +0x37); 0x0070BC40: the name it is loading.
 extern uint8_t gLoadFlag;
 extern uint8_t gLoadByte37;
-// 0x0070BC24: a .bch resource the models' names are looked for in after the LUT file (0x0023387C sets it).
+// 0x0070BC24: a .bch resource the models' names are looked for in after the LUT file: the textures Link's items share, while
+// their models are read (LinkModels::readItems).
 extern BchResource* gModelFallback;
 extern const char* gLoadingName;
 

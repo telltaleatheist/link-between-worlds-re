@@ -8,6 +8,7 @@
 #include "game/app/resource_root.h"
 #include "game/common/actors.h"
 #include "game/common/not_ported.h"
+#include "game/graphics/bch_animation.h"
 #include "game/graphics/bch_model.h"
 #include "game/graphics/holder_2330f8.h"
 #include "game/graphics/render_mgr.h"
@@ -593,6 +594,21 @@ BchModel* findModel(const BchResource& resource, const sead::SafeString& name) {
         name.assureTermination();
         if (name.isEqual(sead::SafeString(reinterpret_cast<const char*>(n.host))))
             return m;
+    }
+    return nullptr;
+}
+
+// 0x00533304
+BchAnimation* findAnimation(const BchResource* resource, const sead::SafeString& name, uint32_t kind) {
+    if (!resource)
+        originalFaults(0x00533314, "no .bch resource to look for an animation in: its animations read through null");
+    for (int32_t i = 0; i < resource->animations.ptrNum; ++i) {
+        BchAnimation* const a = static_cast<BchAnimation*>(resource->animations.ptrs[i]);
+        if (bchBytes(*a->h3d, a->record, 6, 0x00533334)[5] != kind)
+            continue;
+        const BchTarget n = bchTarget(*a->h3d, a->record, 0x00533340);
+        if (name.isEqual(sead::SafeString(reinterpret_cast<const char*>(n.host))))
+            return a;
     }
     return nullptr;
 }

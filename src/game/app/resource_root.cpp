@@ -598,4 +598,20 @@ void ResourceRoot::openScene() {
     }
 }
 
+// 0x001E1E84
+sead::Heap* ResourceRoot::emptyLinkAnm2() {
+    if (!m1C78.heap)
+        originalFaults(0x001E1E94, "no heap for a stage's motions: emptied through null");
+    m1C78.heap->freeAll();   // its slot +0x28
+    return m1C78.heap;
+}
+
+// 0x001E1EA8
+sead::Heap* ResourceRoot::emptyPlayerItem() {
+    if (!m1950.heap)
+        originalFaults(0x001E1EB8, "no heap for the models of Link's items: emptied through null");
+    m1950.heap->freeAll();   // its slot +0x28
+    return m1950.heap;
+}
+
 }  // namespace albw

@@ -626,6 +626,14 @@ albw::display::ModelInstance* gInstance = nullptr;        // 'minst': the last i
 albw::display::MeshAttachment gAttachments[2];            // 'mattach': the test's two attachments
 constexpr uint32_t kAttachments3ds = 0x20186200;          // startup_resload.py's MATT
 
+void writeLoadedFile(BlockImage& image, const sead::LoadedResource* r) {
+    if (!r)
+        return;
+    if (r->data)
+        image.block(r->data).bytes(0, r->data, r->dataSize);
+    writeResource(image, r, true);
+}
+
 bool resloadOp(const std::string& text, std::string& answer, std::string& blocks) {
     std::stringstream in(text);
     std::string op;

@@ -57,16 +57,16 @@ void BchAnimation::bind(sead::Heap* heap, BchModel* m, const H3dResource* file, 
     model = m;
     switch (r[5]) {
     case 0:
-        h3dBindTargets(targets, h, record, m->model, H3dTargetKind::kBones);   // 0x003FA1C8
+        h3dBindTargets(targets, h, record, *m->h3d, m->model, H3dTargetKind::kBones);   // 0x003FA1C8
         break;
     case 1:
-        h3dBindTargets(targets, h, record, m->model, H3dTargetKind::kMaterials);   // 0x003FA0B0
+        h3dBindTargets(targets, h, record, *m->h3d, m->model, H3dTargetKind::kMaterials);   // 0x003FA0B0
         if (hasKind6(h, record, 0x00133734, 0x0013373C, 0x00133740))
             h3dBindTextures(textures, h, record, *m->h3d);   // 0x003FB084
         h3dMarkStates(h, record, m->unit, targets);   // 0x005675BC
         break;
     case 2:
-        h3dBindTargets(targets, h, record, m->model, H3dTargetKind::kShapes);   // 0x003FA2E0
+        h3dBindTargets(targets, h, record, *m->h3d, m->model, H3dTargetKind::kShapes);   // 0x003FA2E0
         break;
     default:
         break;
@@ -87,17 +87,48 @@ uint32_t BchAnimation::rebind(ModelInstance& instance) {
     uint32_t answer = 0;
     switch (r[5]) {
     case 0:
-        answer = h3dBindTargets(targets, h, record, m->model, H3dTargetKind::kBones);   // 0x003FA1C8
+        answer = h3dBindTargets(targets, h, record, *m->h3d, m->model, H3dTargetKind::kBones);   // 0x003FA1C8
         break;
     case 1:
-        answer = h3dBindTargets(targets, h, record, m->model, H3dTargetKind::kMaterials);   // 0x003FA0B0
+        answer = h3dBindTargets(targets, h, record, *m->h3d, m->model, H3dTargetKind::kMaterials);   // 0x003FA0B0
         if (hasKind6(h, record, 0x00133908, 0x00133910, 0x00133914))
             h3dBindTextures(textures, h, record, *m->h3d);   // 0x003FB084, its record's +0x90
         if (states)
             h3dMarkStates(h, record, states, targets);   // 0x005675BC
         break;
     case 2:
-        answer = h3dBindTargets(targets, h, record, m->model, H3dTargetKind::kShapes);   // 0x003FA2E0
+        answer = h3dBindTargets(targets, h, record, *m->h3d, m->model, H3dTargetKind::kShapes);   // 0x003FA2E0
+        break;
+    default:
+        break;
+    }
+    return 1u & ~(answer >> 15);
+}
+
+// 0x00133790
+uint32_t BchAnimation::rebind(BchAnimation* self, BchModel* m) {
+    if (!self)
+        originalFaults(0x0013379C, "no animation to bind to a model: its model written through null");
+    self->model = m;
+    if (!m)
+        originalFaults(0x001337A4, "an animation bound to no model: its record read through null");
+    if (!self->hasRecord)
+        originalFaults(0x001337B0, "an animation with no record bound to a model: its kind read through null");
+    const H3dResource& h = *self->h3d;
+    const BchRef record = self->record;
+    uint32_t answer = 0;
+    switch (bchBytes(h, record, 0x20, 0x001337B0)[5]) {
+    case 0:
+        answer = h3dBindTargets(self->targets, h, record, *m->h3d, m->model, H3dTargetKind::kBones);   // 0x003FA1C8
+        break;
+    case 1:
+        answer = h3dBindTargets(self->targets, h, record, *m->h3d, m->model, H3dTargetKind::kMaterials);   // 0x003FA0B0
+        if (hasKind6(h, record, 0x001337F0, 0x00133808, 0x0013380C))
+            h3dBindTextures(self->textures, h, record, *m->h3d);   // 0x003FB084
+        h3dMarkStates(h, record, m->unit, self->targets);   // 0x005675BC
+        break;
+    case 2:
+        answer = h3dBindTargets(self->targets, h, record, *m->h3d, m->model, H3dTargetKind::kShapes);   // 0x003FA2E0
         break;
     default:
         break;

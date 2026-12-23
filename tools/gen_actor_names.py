@@ -40,7 +40,7 @@ HEADER = """// The rows of the static initializer 0x005D0FF8 (docs/actors.md, "T
 """
 
 
-def run(code):
+def run(code, init=INIT):
     uc = arm_original.Emulator()
     uc.mem_map(BASE, (len(code) + 0x100000 + 0xFFFF) & ~0xFFFF)
     uc.mem_write(BASE, code)
@@ -56,9 +56,9 @@ def run(code):
             stores[address] = (size, value)
 
     uc.hook_add(UC_HOOK_MEM_WRITE, write)
-    uc.emu_start(INIT, RETURN, count=10_000_000)
+    uc.emu_start(init, RETURN, count=10_000_000)
     if uc.reg_read(UC_ARM_REG_PC) != RETURN:
-        sys.exit('0x%08X did not return' % INIT)
+        sys.exit('0x%08X did not return' % init)
     return stores
 
 

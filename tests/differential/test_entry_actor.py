@@ -18,7 +18,7 @@ ROOT = native.ROOT
 BUILT = ['tests/objects/entry_actor_cli.cpp', 'src/game/common/entry_actor.cpp', 'src/game/common/game_tables.cpp',
          'src/game/common/not_ported.cpp']
 SOURCES = BUILT + ['tests/differential/test_entry_actor.py', 'src/game/common/entry_actor.h', 'src/game/common/game_tables.h',
-                   'src/game/common/not_ported.h', 'src/game/actor/actor_names_0x005D0FF8.inc', 'src/crt/arm_float.h',
+                   'src/game/common/not_ported.h', 'src/game/actor/actor_names_0x005D0FF8.inc', 'src/game/player/link_motion_names_0x005C7318.inc', 'src/crt/arm_float.h',
                    'tests/native/quiet_faults.h']
 
 LOOKUP, LOOKUP_SIZE, ACTOR, ACTOR_SIZE = 0x003C79C0, 96, 0x003C5604, 9148

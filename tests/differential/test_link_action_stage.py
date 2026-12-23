@@ -9,7 +9,7 @@ from check import test
 import test_link_state_machine as sm
 
 SRC = sm.SRC + ['tests/differential/test_link_action_stage.py', 'src/game/player/action_stage.h',
-                'src/game/player/action_stage.cpp', 'src/game/player/state_action.h', 'src/game/common/game_tables.h', 'src/game/actor/actor_names_0x005D0FF8.inc',
+                'src/game/player/action_stage.cpp', 'src/game/player/state_action.h', 'src/game/common/game_tables.h', 'src/game/actor/actor_names_0x005D0FF8.inc', 'src/game/player/link_motion_names_0x005C7318.inc',
                 'src/game/common/game_tables.cpp', 'src/game/common/state_mgr.h']
 
 # The machine's world with what kind 14 reads: the stick at [0x0070B728]+0xC8, the 15 entries of [0x00712450] (none

@@ -35,6 +35,10 @@ public:
     // the states. 1, or 0 when the targets' answer has bit 15 (none matched); 1 for a kind past 2.
     uint32_t rebind(ModelInstance& instance);
 
+    // 0x00133790: bound again, to `model` and, for a material animation, its first set of states. The answer is rebind's. FIX
+    // (A): no animation, no record and no model are used through null.
+    static uint32_t rebind(BchAnimation* self, BchModel* model);
+
     const H3dResource* h3d = nullptr;   // ours: the file the record is in
     BchRef record;                      // +0x00
     bool hasRecord = false;             // ours: whether +0x00 was written

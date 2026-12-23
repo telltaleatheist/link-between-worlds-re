@@ -87,6 +87,7 @@
 #include "read_ahead_ops.h"
 #include "links_ops.h"
 #include "world_kind_ops.h"
+#include "link_models_ops.h"
 #include "world_ops.h"
 #include "game/sound/actor_sounds.h"
 #include "camera_ops.h"
@@ -1847,6 +1848,8 @@ int main() {
             // the world made and ended (tests/objects/world_read.py)
         } else if (objtest::worldKindOp(text, fw, answer, blocks, heaps)) {
             // a kind of place made ready and dropped (tests/objects/world_kind_read.py)
+        } else if (objtest::linkModelsOp(text, answer, blocks, heaps)) {
+            // Link's models and motions (tests/objects/link_models_read.py)
         } else if (objtest::archiveOp(text, root(), answer, heaps)) {
             // the boot records' archives (tests/objects/startup_archive.py)
         } else if (op == "S") {   // sead's start-up alone: n bytes of device memory for the root heap, or an arena of m bytes
@@ -2234,7 +2237,7 @@ int main() {
             e->handle20.sound = h ? gLibrary.newSound(uint32_t(soundId)) : nullptr;
         } else if (op == "slinkk") {   // Link's +0x10 with its +0x40C's +0x28 n, or none (ffffffff)
             static albw::Object0070FB60::Part10 part10;
-            part10.part40C.m28 = int32_t(uint32_t(n));
+            part10.part40C.m28[0] = int32_t(uint32_t(n));
             albw::Object0070FB60::sInstance->m10 = uint32_t(n) == 0xFFFFFFFFu ? nullptr : &part10;
         } else if (op == "sroomm") {   // the room's music chosen with the flag n (into no string when m is 1)
             sead::FixedSafeString<64> name;

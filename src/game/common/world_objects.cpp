@@ -37,6 +37,7 @@ const uint32_t Object0070D858::kOvers[9] = {0x00171670, 0x00171D88, 0x00171D88, 
 const uint32_t Object0070D858::kEnds[9] = {0x00171C1C, 0x001720D0, 0x001720D0, 0x00171F08, 0x001718C8,
                                            0x001721F4, 0x00171D64, 0x00171D64, 0x00171D64};
 Object00711010* Object00711010::sInstance = nullptr;
+sead::SingletonDisposer<Object00711010>* Object00711010::sSingletonDisposer_ = nullptr;
 Object007142C8* Object007142C8::sInstance = nullptr;
 Object0070FB60* Object0070FB60::sInstance = nullptr;
 
@@ -521,7 +522,7 @@ bool Object0070C8E0::holdCameraMove(float push[3], const float to[3], const floa
 int32_t Object0070FB60::part10Kind() const {
     if (!m10)
         originalFaults(0x00537B48, "no part at +0x10");
-    switch (m10->part40C.m28) {
+    switch (m10->part40C.m28[0]) {
     case 2:
         return 0;
     case 3:

@@ -35,6 +35,7 @@ constexpr uint32_t kStageInRows = 0x006A3490;
 constexpr uint32_t kStageOutRows = 0x006A3630;
 constexpr uint32_t kHeightScales = 0x006A36AC;
 constexpr uint32_t kDefaultShadowLinks = 0x00694940;
+constexpr uint32_t kLinkItemFiles = 0x006A3288;
 constexpr uint32_t kActorGroups = 0x00693A60;
 constexpr uint32_t kActorModelCounts = 0x00693CE0;
 constexpr uint32_t kFieldParts = 0x0069E0B8;
@@ -258,6 +259,17 @@ bool loadActorNames(const uint8_t* code, std::size_t size) {
     return counted == kActorModelNames;
 }
 
+// 0x005C7318's rows and the table at 0x006A3288; false when one is not a text.
+bool loadLinkNames(const uint8_t* code, std::size_t size) {
+    bool ok = true;
+#define LINK_MOTION_NAME(n, at) ok = ok && text(code, size, at, gTables.linkMotionNames[n]);
+#include "game/player/link_motion_names_0x005C7318.inc"
+#undef LINK_MOTION_NAME
+    for (uint32_t i = 0; i < kLinkItems * 4; ++i)
+        ok = ok && text(code, size, word(code, kLinkItemFiles + 4 * i), gTables.linkItemFiles[i / 4][i % 4]);
+    return ok;
+}
+
 // 0x003C5604's fill, read out of its literal pools: it takes each place's word through a literal that points at it, the
 // places in order and the literals in the same order, so a run of places is a run of literals.
 bool loadEntryActors(const uint8_t* code, std::size_t size) {
@@ -376,7 +388,8 @@ bool loadGameTables(const uint8_t* code, std::size_t size) {
         gTables.mapAreas[i] = {p[0], p[1], p[2], p[3]};
     }
     if (!loadFileRoomPicks(code) || !loadSoundNames(code, size) || !loadRoomMusicNames(code, size) ||
-        !loadPlaceGroups(code, size) || !loadEffectPoints(code) || !loadActorNames(code, size) || !loadEntryActors(code, size))
+        !loadPlaceGroups(code, size) || !loadEffectPoints(code) || !loadActorNames(code, size) || !loadLinkNames(code, size) ||
+        !loadEntryActors(code, size))
         return false;
     gLoaded = true;
     return true;

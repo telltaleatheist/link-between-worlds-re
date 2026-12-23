@@ -28,6 +28,8 @@ class ByamlIter;
 class StageObject;
 struct StageRoom;
 struct HeapSafeString;
+class LinkModels;
+struct ActorReaction;
 namespace display {
 class BchResource;
 class ModelInstance;
@@ -585,9 +587,25 @@ struct Object0070D858 {
     static sead::SingletonDisposer<Object0070D858>* sSingletonDisposer_;   // 0x0070D85C
 };
 
-// The object at 0x00711010: Link's models and motions. What it holds has not been traced.
+// The object at 0x00711010 (0x18 bytes): Link's models and motions, and the Player (docs/link-models.md).
 struct Object00711010 {
+    static constexpr uint32_t k3dsSize = 0x18;
     struct Part14;
+
+    Object00711010() = default;   // one the tests make outside any heap
+    Object00711010(sead::Heap* disposerHeap, uint32_t address3ds) : singletonDisposer(disposerHeap, address3ds) {}
+
+    // 0x005183CC: made once in `heap` (the current heap when null), then Link's models and motions in the current heap; with no
+    // room, none.
+    static void createInstance(sead::Heap* heap);
+    static void deleteSingleton_();   // 0x00518454 past its check: the models are left to their heap
+
+    // 0x005183A4, when a kind of place is made ready: what the Player keeps by the kind (docs/link-models.md, "A new kind of
+    // place"), the models it would make given the shadows' first mode. FIX (A): what is not there is used through null.
+    static void prepareKind(Object00711010* self);
+
+    sead::SingletonDisposer<Object00711010> singletonDisposer;   // +0x00
+    LinkModels* models = nullptr;                                // +0x10
     Part14* m14 = nullptr;   // +0x14: the Player
 
     // 0x001DB518, which runs on into 0x001DB520, when a kind of place is dropped: what Link does with the things he holds is
@@ -598,7 +616,8 @@ struct Object00711010 {
     // scene of another kind. The main game's part is not ported.
     static void load(const Object00711010* object, const uint8_t* saved);
 
-    static Object00711010* sInstance;   // 0x00711010
+    static Object00711010* sInstance;                                       // 0x00711010
+    static sead::SingletonDisposer<Object00711010>* sSingletonDisposer_;   // 0x00711014
 };
 
 // The object at 0x007142C8, as far as a save is handed out to it and the stage loader tells it which of nine actors a
@@ -700,25 +719,44 @@ struct Object0070FB60 {
             uint8_t m2C = 0;      // +0x2C
         };
         struct Part40C {
+            // 0x002557A0, when a kind of place is made ready: the kind's two bytes, and with `own` what dropKind kept.
+            void prepareKind(bool own);
             // 0x00255070, when a kind of place is dropped: two of its bytes kept by the kind and cleared, and what it has at
             // +0x04 to +0x1C let go of when there is something (+0x20).
             void dropKind();
 
-            void* m00 = nullptr;     // +0x00: whose it is
+            Part10* m00 = nullptr;   // +0x00: whose it is
             uint32_t m04[5] = {};    // +0x04
             uint32_t m18 = 0;        // +0x18
             int8_t m1C = -1;         // +0x1C: a number among the owner's parts at +0x694, -1 for none
             uint8_t m20 = 0;         // +0x20
             uint8_t m24 = 0;         // +0x24
             uint8_t m25 = 0;         // +0x25
-            int32_t m28 = 0;         // +0x28
-            uint32_t m6C = 0;        // +0x6C: +0x18 as it was let go of
+            // +0x28: how good each item of his is, by its number (0x0055696C); 0x11's is +0x18 as it was let go of.
+            int32_t m28[0x2D] = {};
             uint32_t mDC[5] = {};    // +0xDC: +0x04 on, the same
             uint8_t m10C[0x40] = {}; // +0x10C: +0x24, by the kind of place left (below 0x20)
             uint8_t m14C[0x40] = {}; // +0x14C: +0x25, the same
         };
         uint32_t m2CC = 0;     // +0x2CC: his number among the actors
         uint32_t m2E0 = 0;     // +0x2E0: an actor's
+        struct Part344 {
+            int32_t m2C = 0;   // +0x2C: the kind of place
+        };
+        struct Part608 {
+            void prepareKind();   // 0x003619F4
+            const Actor* m10 = nullptr;               // +0x10
+            const ActorReaction* m5C8[2] = {};        // +0x5C8: the first two of its kind's
+        };
+        struct Part694 {
+            int8_t m05 = 0;   // +0x05: an item's number
+        };
+        // 0x001DBD7C
+        static void prepareKind(Part10* self);
+        // 0x0052EB40: which of +0x694 has `value`, or -1.
+        int8_t part694With(int8_t value) const;
+
+        Part344* m344 = nullptr;   // +0x344
         float m368[3] = {};    // +0x368: his place, as he was last put somewhere
         Part1C m3D0;           // +0x3D0: his place
         Part40C part40C;   // +0x40C
@@ -729,6 +767,7 @@ struct Object0070FB60 {
         Part28 m5AC;           // +0x5AC
         Part5FC* m5FC = nullptr;   // +0x5FC
         Part604* m604 = nullptr;   // +0x604
+        Part608* m608 = nullptr;   // +0x608
         Part14* m614 = nullptr;    // +0x614
         Part618* m618 = nullptr;   // +0x618
         struct Model {
@@ -741,9 +780,6 @@ struct Object0070FB60 {
             display::ModelInstance* m04 = nullptr;   // +0x04
         };
         Part630* m630[25] = {};   // +0x630
-        struct Part694 {
-            int8_t m05 = 0;   // +0x05: an item's number
-        };
         Part694 m694[3];          // +0x694: 12 bytes each
         // 0x0052E5E4: whether one of the three has the item `item`.
         static bool hasItem(const Part10* player, int32_t item);
@@ -808,6 +844,8 @@ struct Object0070FB60 {
 
     // 0x00556A44: the Player's answer for the item `item`; false for one that is none of the 0x18.
     static bool hasItem(const Object0070FB60* link, uint32_t item);
+    // 0x0055696C: how good the Player's item `item` is. FIX (A): with no object or no Player it is read through null.
+    static int32_t itemLevel(const Object0070FB60* object, int32_t item);
 
     // 0x00556E64: whether +0x28's +0x04 is not exactly 1.0 (its bits compared).
     bool part28Not1() const;

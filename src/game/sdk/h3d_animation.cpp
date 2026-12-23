@@ -77,7 +77,8 @@ void h3dInitTextures(H3dTextures& t, BchWordFrom* data, uint32_t count) {
         data[i] = BchWordFrom{};
 }
 
-uint32_t h3dBindTargets(H3dTargets& t, const H3dResource& h, BchRef animation, BchRef model, H3dTargetKind kind) {
+uint32_t h3dBindTargets(H3dTargets& t, const H3dResource& h, BchRef animation, const H3dResource& modelFile, BchRef model,
+                        H3dTargetKind kind) {
     const BindPlaces& at = kBind[int(kind)];
     const uint32_t count = le32(bchBytes(h, plus(animation, 0x10), 4, at.count));
     if (count > t.size)
@@ -92,7 +93,7 @@ uint32_t h3dBindTargets(H3dTargets& t, const H3dResource& h, BchRef animation, B
         }
         uint32_t length = 0;
         const char* const name = bchName(h, entry, length, at.name);   // 0x00103CBC
-        const uint16_t k = findName(h, plus(model, at.countAt), name, length);   // 0x00564ABC
+        const uint16_t k = findName(modelFile, plus(model, at.countAt), name, length);   // 0x00564ABC
         t.data[i] = k;
         if (k == 0xFFFF)
             missing = true;

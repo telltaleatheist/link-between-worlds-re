@@ -47,7 +47,7 @@ BUILT = ['tests/link/link_cli.cpp', 'src/game/player/effect_slots.cpp', 'src/gam
 SRC = BUILT + ['src/game/sead/delegate_event.h', 'src/game/common/float_leaves.h', 'src/game/common/field_access.h', 'src/game/crt/float_to_s64.h', 'src/game/player/state_machine.h', 'src/game/player/state_action.h', 'src/game/player/action_wait.h', 'src/game/player/action_items.h', 'src/game/player/action_door.h', 'src/game/player/action_stage.h', 'src/game/player/action_talk.h', 'src/game/common/object_00709df8.h', 'src/crt/arm_arith.h', 'src/game/player/player_states.h', 'tests/link/link_world.h', 'src/game/player/effect_slots.h', 'src/game/engine/mtx_math.h',
                'src/game/engine/vec_math.h', 'src/game/engine/vec_leaves.h', 'src/game/engine/camera_math.h',
                'src/game/engine/euler_angles.h', 'src/game/sead/mathf.h', 'src/crt/arm_float.h',
-               'src/game/common/game_tables.h', 'src/game/actor/actor_names_0x005D0FF8.inc', 'src/game/player/player_parts.h', 'src/game/common/state_mgr.h',
+               'src/game/common/game_tables.h', 'src/game/actor/actor_names_0x005D0FF8.inc', 'src/game/player/link_motion_names_0x005C7318.inc', 'src/game/player/player_parts.h', 'src/game/common/state_mgr.h',
                'src/game/sead/safe_string.h', 'src/game/sead/disposer.h', 'src/game/sead/heap.h',
                'tests/link/link_harness.py', 'tests/native/quiet_faults.h', 'src/crt/arm_mathf.h',
                'src/crt/arm_mathf_tables.h', 'src/crt/arm_mul_fz.h', 'src/game/common/not_ported.h',
