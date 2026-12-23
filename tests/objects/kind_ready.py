@@ -14,7 +14,7 @@ files are the player's or 'jfile's (course_read.py), the save data 'bsave's, the
   'ylive none|w'           no object at 0x0070B728; or one whose every word of flags is w
   'yfile s <flags> [<entries>]'   the save slot s's flags (0x80 bytes) and its entries (from entry 0 on)
   'ypass none|i [own]'     no StreetPass manager; or one in the pointer i (play, file select, staff roll) that only logs what
-                           it is given; with 'own' one of the game's class, which is not ported
+                           it is given; with 'own' one of the game's class, which takes the Shadow Links in
   'yjunk'                  the free block of 'jheap's heap filled with 0x5A
   'yready [j]'             0x004AC000, the render task's heap current ('rtask'), or 'jheap's
   'ygive k n'              0x0029BD88 for the room k, n on +0x14's +0x138

@@ -4,11 +4,14 @@
 
 #include "crt/arm_memcpy.h"
 #include "game/app/engine_singleton.h"
+#include "game/app/game_input.h"
 #include "game/app/streetpass.h"
 #include "game/common/mem_copy.h"
 #include "game/common/not_ported.h"
 #include "game/common/object_00709df8.h"
 #include "game/common/world_objects.h"
+#include "game/message/msg_mgr.h"
+#include "game/sead/safe_string.h"
 #include "platform/ctr/le_bytes.h"
 
 namespace albw {
@@ -36,7 +39,42 @@ void SaveSlot::checkPlace() {
     mem_cpy(head + 0xC, kLinksHouse, sizeof kLinksHouse);
 }
 
-void (*SaveData::sNameFile)(uint8_t*) = [](uint8_t*) { notPorted(0x00320DB0); };
+namespace {
+
+// 0x005278B4: the name a player with none is given: the message "cmn_initial_playername" of "Common", and without it the
+// input object's own, "Link".
+const char16_t* initialName() {
+    FoundMessage found;
+    if (MsgMgr::sInstance &&
+        MsgMgr::sInstance->findMessage(&found, sead::SafeString("Common"), sead::SafeString("cmn_initial_playername")))   // 0x005826A4
+        return reinterpret_cast<const char16_t*>(found.text);
+    return GameInput::sDefaultName;
+}
+
+// 0x00320DB0: `name` given that one when it is empty, ten characters at most.
+void nameFile(uint8_t* name) {
+    if (name[0] || name[1])
+        return;
+    const char16_t* const to = initialName();
+    if (!to)   // FIX (A)
+        originalFaults(0x00320E18, "a name with no text: read through null");
+    uint32_t length = 0;
+    while (length <= uint32_t(sead::SafeString::kMaximumLength) && to[length])
+        ++length;
+    if (length > uint32_t(sead::SafeString::kMaximumLength))
+        length = 0;
+    if (length > 10)
+        length = 10;
+    if (length == 0)
+        return;
+    mem_cpy(name, to, 2 * length);
+    name[2 * length] = 0;
+    name[2 * length + 1] = 0;
+}
+
+}  // namespace
+
+void (*SaveData::sNameFile)(uint8_t*) = nameFile;
 
 // 0x004C38B0. FIX (A): an index past the three slots: the original takes what lies after them for a slot.
 void SaveData::setCurrent(uint32_t index) {

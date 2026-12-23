@@ -81,7 +81,7 @@ Caveats: labels follow a function's own evidence or its neighbors', so a wrong d
 
 ## What we have ported
 
-From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **6452 functions, 1045.68 KB of 5704 KB (18.33%); 225 functions, 27.37 KB replaced; 4631.2 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
+From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **6464 functions, 1048.73 KB of 5704 KB (18.38%); 226 functions, 27.54 KB replaced; 4628.0 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
 
 **The rule:** a story that ports a function fills `docs/ported.tsv` in the same commit (address, `full`, where, the ledger test names, story) and runs `python3 tools/port_progress.py --fill`. Full means every branch is reproduced and checked; one branch, one table or one piece of a function is `partial` with what is missing. Our platform code that does an SDK function's job differently is `replacement`: counted apart as replaced, never as ported, and not as work left. A check-in's size is the KB of the story's `full` rows (`tools/port_progress.py --stories`).
 
@@ -295,7 +295,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-409 | 41 | 7.46 |
 | ALBW-410 | 24 | 6.48 |
 | ALBW-412 | 12 | 1.14 |
-| ALBW-415 | 43 | 6.43 |
+| ALBW-415 | 44 | 7.51 |
 | ALBW-416 | 122 | 11.82 |
 | ALBW-419 | 25 | 3.29 |
 | ALBW-421 | 4 | 0.48 |
@@ -307,6 +307,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-431 | 51 | 6.45 |
 | ALBW-432 | 9 | 2.49 |
 | ALBW-433 | 14 | 5.22 |
+| ALBW-437 | 11 | 1.96 |
 | ALBW-439 | 69 | 13.72 |
 | ALBW-440 | 50 | 5.95 |
 | ALBW-63 | 2 | 0.70 |
@@ -332,7 +333,6 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `00414730` | src/platform/audio/seq_math.cpp game_voice_filter | only the one-pole (flag 0x10) and biquad (flag 0x20) paths; the mix send (flag 8, 0x414E2C) and the rest of the apply are not reproduced here |
 | `0041CE60` | src/platform/audio/seq_math.cpp Porta::pitch, Porta::step | two pieces of the channel update (pitch offset 0x41CF80..0x41CFC0, elapsed step 0x41D0B0..0x41D0C8); the rest of the function is not ported |
 | `00560A68` | src/platform/system/streetpass_box.cpp | the body check without the name filter (0x00539210, which needs the game text object): the test passes 0 for the filter, so that branch is not compared; runs on into 0x00560AB8, written as a call |
-| `00560AB8` | src/platform/system/streetpass_box.cpp | ported with 0x00560A68 but not run against the original by itself: not checked |
 | `006920B0` | src/platform/audio/seq_math.cpp game_f2u64 | non-error values run against the original (leaf_ptr_f2u64_values); the error path (a call out of the runtime for a negative, too large or NaN value) is not run, FIX (A) returns 0 there |
 | `00100F68` | src/game/app/app_framework.cpp albw::runStartUp (main) | from its start to the framework's run (slot +0x10, called at 0x00101288, ALBW-116); the framework's slot +0x98 (0x00322CF4) skipped on both sides; the sound system's start (0x00103230) run on both, ALBW-125 (docs/native-objects.md, "The start-up") |
 | `00413F7C` | src/platform/audio/seq_math.cpp game_sound_voice (main send setter), game_main_send_value | the value only (game_main_send_value); the compare with the old value, the store at +0x44 and bit 3 of the halfword at +0x20 are in the test's lambda (tests/assets/leaf_cli.cpp), not in game code: they go with the sound porting; run by the original inside the 0x41A728 test, which reads back every store; the upstream as-is build excluded (hand_ported.tsv), ALBW-128 |
@@ -388,7 +388,6 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `004E9A08` | src/game/sound/sound_frame.cpp albw::sound::SoundSystem::startFrame | by hand from the disassembly; stops at 0x004EA1E4, with +0x83 set |
 | `003AA330` | src/game/common/fader_tasks.cpp LoadingFader::drawCover | by hand from the disassembly; against the original in Unicorn after main, on made-up fades and pictures; stops at its picture: 0x00169A80 and what follows it (003AA384-003AA3E0), 0x003BB8EC |
 | `005C7318` | src/game/player/link_motion_names_0x005C7318.inc, src/game/common/game_tables.cpp | the names' static initializer: read from the player's code.bin at start; its numbers for playing a motion are not kept yet |
-| `0029CC88` | src/game/common/file_select.cpp albw::TaskFileSelect::fileSelect | by hand from the machine code; against the original in Unicorn with the player's layouts and messages; its steps 0 and 1, but for a file taken that was played before or not (0x0029CD88); steps 2 to 4 are not ported (0x0029D004, 0x0029D020, 0x0029D038) |
 | `003790A0` | src/game/player/player_model.cpp LinkModel::JointCall::placed | only what it does when it turns no joint; the turning stops at 0x00379108, 0x003792CC, 0x00379520 and 0x00379A28 |
 | `0066E7A0` | src/game/common/state_mgr.h albw::StateMgr<Object007142C8::Part158>::changeState | decompiled by hand from the machine code; against the original in Unicorn after main: the interface's copy of the shared template, between its states with handlers of the test's own; its timeline (0x0010BEB4) is not run |
 | `0065EB40` | src/game/common/state_mgr.h albw::StateMgr<BellEvent>::changeState | decompiled by hand from the machine code; against the original in Unicorn after main; the bell's copy of the shared template; only its first state is entered; its timeline (0x0010BEB4) is not run |
@@ -396,5 +395,5 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `0030C88C` | src/game/message/talk.cpp albw::Talk::leave | decompiled by hand from the machine code; against the original in Unicorn after main; stops at 0x00494194, its file given back |
 | `0030C474` | src/game/message/talk.cpp albw::Talk::eventChanged | decompiled by hand from the machine code; against the original in Unicorn after main; stops at 0x00556B94, while it waits for an event |
 
-**Not marked, not checked:** other game addresses appear in comments of our code (the saves and Play Coin files, the message, font, layout and region readers, the pan curve byte table 0x4140E4 inside 0x414038); they are read, tested by C++ tests or carry a FIX, and none has a differential run of the whole function or a recorded check of every path, so none is counted. **Replacements:** 225 functions (27.37 KB) are SDK or hardware code that our platform layer does differently (`docs/platform-replacements.md`): their rows in `docs/ported.tsv` say what answers each, and the headline counts them as replaced, apart from ported and from what is left.
+**Not marked, not checked:** other game addresses appear in comments of our code (the saves and Play Coin files, the message, font, layout and region readers, the pan curve byte table 0x4140E4 inside 0x414038); they are read, tested by C++ tests or carry a FIX, and none has a differential run of the whole function or a recorded check of every path, so none is counted. **Replacements:** 226 functions (27.54 KB) are SDK or hardware code that our platform layer does differently (`docs/platform-replacements.md`): their rows in `docs/ported.tsv` say what answers each, and the headline counts them as replaced, apart from ported and from what is left.
 

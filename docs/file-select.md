@@ -279,8 +279,6 @@ limit: whoever comes to the file select later than that hears the music change a
 **The drawing** (`0x0045B450`). Before it draws, the list looks at where the headline's window is. With the window visible and its corner
 left of -160, at 0 or right of it, or above 120, nothing of the list is drawn at all.
 
-**Stops**, by address: of the scene a file taken (`0x0029CD88`) and its steps 2, 3 and 4 (`0x0029D004`, `0x0029D020`, `0x0029D038`).
-
 ## From a picked file
 
 Ported in `src/game/common/file_select_list.*`. Tests: `file_open_scene`, `file_open_list` and `file_open_parts`
@@ -326,6 +324,41 @@ taken from under the list, the open menus take input again, and the list leaves 
 
 **Stops**, by address: a name put on a file's button (`0x0047FD30`), its "new file" text put there again (`0x0047FE10`), and the keyboard asked
 for (`0x0019AC24`). The tests answer all three on both sides, with a name typed, an empty one and a canceled one.
+
+## To the game
+
+Ported in `TaskFileSelect::fileSelect` (`0x0029CC88`) and the files named below. Tests: `file_start_scene` and `file_start_parts`
+(`tests/differential/test_file_start.py`).
+
+**The file is taken** (`0x0029CD88`) in the calc that finds the list gone. It is made the current one (`0x004C38B0`), its mark
+"never written by the game" (+0x1600) is cleared, and the engine is told where the file is: the kind of place, its number, and
+its third word's low half with its sign. Then:
+
+- **A file never played** (a new one, or one only named): the screen goes black with the black fader (5), slowly: 40 calcs out, 2
+  held, 90 in.
+- **A played file:** the loading fader (0) goes out, with the picture of the place saved in (`0x0043BC3C`).
+
+A fader that can't start, because a fade is on already, is left as it was.
+
+**A new file is written first** (steps 2 and 3). The scene asks for the current slot's write (`0x004C3F88`) until it is taken: not
+while the game is closing, without a Save thread or the saves read, or with another of Save's works on (a status over 1). The
+slot's checksum is worked out again and stored; only if it changed is the slot marked for writing and the status set to 7. A slot
+marked at +0x1600 is left alone and counts as done. Then the scene waits for the status to be 0 or 1. A played file skips both
+steps: nothing is written.
+
+**The main game** (step 4) is asked for once the room behind is at rest: the task of the factory at `0x00688254`, with the fader
+chosen above (`0x0014AA1C`). As it is taken, a new game's black fader is given quicker times for its way back: 30, 2, 30. The
+scene then stays as it is (step 5) while its fader takes it away. As its heap goes, the holder of the screens lets Lyt_Menu's
+archive go (`0x002DFC88`, `0x002DFF3C`).
+
+**As a file is made the current one** its slot is handed out (`0x004C3A70`, docs/saves.md). Two parts of that were stops on the
+way of a start:
+
+- A played file with no name is given one (`0x00320DB0`): the message `cmn_initial_playername`, else the console user's name, cut
+  to ten letters (`0x005278B4`).
+- The Shadow Links the file has received are given to StreetPass (`0x0019CDBC`, docs/streetpass.md).
+
+**Where ours stops next:** the main game's task, factory `0x00688254`.
 
 ## The other buttons
 
@@ -447,7 +480,7 @@ scene's own classes that did not run. Shared code that already has a story is le
 | F7 | The hearts, the name, and typing it | 3,864 | 13 | a file gets its name | names of every length, typed and cancelled; hearts from 3 to 20 | F5, F6 |
 | F8 | Copy | 7,708 | 28 | copy a file to another slot | copies with no, one and two free slots, cancelled at each step | F5 |
 | F9 | Delete and the choice of mode | 4,368 | 24 | delete a file; choose hard mode | X, L and R held for 179 and 180 calcs, one let go; the StreetPass call answered | F5, ALBW-335 |
-| F10 | From the file to the game | 2,884 | 11 | the game starts with your file | both ways to the main game, and the save's bytes compared | F5 |
+| F10 (ported, ALBW-437) | From the file to the game | 2,884 | 11 | the game starts with your file | both ways to the main game, and the save's bytes compared | F5 |
 | M1 | A model made with its animations, 1 of 2: the maker the logo uses | 2,324 | 11 | things that move in 3D can be made | direct calls on the logo's and the camera's own files | K6, K7 |
 | M2 (in part: 16 of its functions, 4,144 bytes, are ported: they start a thing's effect links, docs/effects.md, "The links") | A model made with its animations, 2 of 2: the set of clips | 7,696 | 33 | the same | the same | M1 |
 | M3 | The curves an animation is made of, 1 of 2 | 6,732 | 11 | the logo and everything else moves as on the 3DS | each evaluator called on the clips of the player's copy and on made-up ones | K18, K19 |

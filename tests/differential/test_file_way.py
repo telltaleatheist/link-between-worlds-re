@@ -105,8 +105,8 @@ def file_way_scene(c):
     cases.append((go + late + T('put step 6', 'exec 4') + music('BGM_TITLE') + T('put step 1', 'exec 4', 'exec 4', 'wcalc 2') + music('BGM_SELECT'), None))
     cases.append((go + ['spos 927c0', 'sm3h 0 7'] + T('exec 4') + music('BGM_TITLE'), None))
     cases += [(go + T(*ops), at) for ops, at in (
-        (('put step 2', 'exec 4'), 'notported@29d004'), (('put step 3', 'exec 4'), 'notported@29d020'), (('put step 4', 'exec 4'), 'notported@29d038'), (('put step 0', 'put lose 3', 'exec 4'), 'fault@12c740'),
-        (('exec 4', 'wset 214 1', 'wstate 0 8', 'exec 4'), 'notported@29cd88'),
+        (('put step 2', 'exec 4'), None), (('put step 3', 'exec 4'), None), (('put step 4', 'exec 4'), None), (('put step 0', 'put lose 3', 'exec 4'), 'fault@12c740'),
+        (('exec 4', 'wset 214 1', 'wstate 0 8', 'exec 4'), None),
         (('exec 4', 'put here 0', 'exec 4'), 'fault@29cf3c'), (('put lose 3', 'exec 4'), 'fault@576158'),
         (('wlose 9', 'exec 4'), 'fault@540a84'), (('exec 4', 'wset 214 1', 'put slot 0', 'rto 1', 'put lose 9', 'exec 4'), 'fault@54d224'))]
     run(c, 'file_way_scene', cases, functions=[(0x29CC88, 0x29CD4C - 0x29CC88), (0x29CD60, 0x28), (0x29CF34, 0x29D004 - 0x29CF34)])

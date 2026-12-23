@@ -123,11 +123,15 @@ public:
     void setCurrent(uint32_t index);
     // 0x004C3DF4: the same with the slot that is current; whether it was handed out.
     bool giveCurrent();
+    // 0x004C3F88: the current slot's first part written when its checksum has changed (the checksum put in it, the part
+    // marked and the status 7). False while it cannot be asked for: the program busy, the saves not read or something
+    // going on. True also with a slot not to be written (+0x1600).
+    bool saveCurrent();
     // 0x004C3A70: the current slot copied to where the game keeps what is being played (docs/title-scene.md, "A file handed
     // out"); false, and nothing done, with no object at 0x00709DF8.
     bool handOut();
-    // 0x00320DB0, not ported: a played file with no name given the console's user's; `name` is the slot's +0xD60. It
-    // stops the program; the tests answer it.
+    // 0x00320DB0: a played file with no name given the console's user's (0x005278B4); `name` is the slot's +0xD60. The
+    // tests of what calls it put their own answer here.
     static void (*sNameFile)(uint8_t* name);
 
     SaveThread* thread;        // +0x10: null until the first open

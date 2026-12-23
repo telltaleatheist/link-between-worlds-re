@@ -28,6 +28,7 @@ class BchResource;
 class LayoutHolder;
 class Object0070B728Part44;
 class Object70A500;
+class SimpleFader;
 class TaskFileSelect;
 struct FileSelectInfo;
 struct FileSelectList;
@@ -169,7 +170,7 @@ public:
     static FileSelectScreens* sInstance;                                     // 0x007142B0
     static sead::SingletonDisposer<FileSelectScreens>* sSingletonDisposer_;   // 0x007142B4
     static FileSelectScreens* createInstance(sead::Heap* heap);              // 0x002DFB9C
-    static void deleteSingleton_();   // 0x002DFC88, not ported
+    static void deleteSingleton_();   // 0x002DFC88: run as the scene's heap goes
 
     FileSelectScreens(sead::Heap* heap, uint32_t address3ds) : singletonDisposer(heap, address3ds + 4) {}
 
@@ -238,8 +239,7 @@ public:
     void executeLogoFadeOut();   // 0x0029D0E0: on once the logo sleeps
     void enterFileSelect();      // 0x0029D1B4
     void executeFileSelect();
-    // 0x0029CC88: the file select, by steps (+0xF0). Ported as far as the list waits for a file; the way on to the game stops the
-    // program.
+    // 0x0029CC88: the file select, by steps (+0xF0), up to the main game asked for (docs/file-select.md, "To the game").
     void fileSelect();
 
     // 0x0029D164, told as an event starts or ends: +0x144 cleared once the room's place is reached or the file is chosen.
@@ -267,7 +267,13 @@ public:
     uint8_t m141 = 0;                               // +0x141: which tour
     uint16_t m142 = 0;                              // +0x142
     uint8_t m144 = 0, m145 = 0;                     // +0x144
-    uint8_t m150 = 5;                               // +0x150
+    uint8_t m150 = 5;                               // +0x150: the fader the main game is asked for with
+    // +0x154: that fader when it is the black one, to be given its own times back. FIX (A): the original leaves it as the
+    // heap had it, and reads that when the black fader could not be had.
+    SimpleFader* m154 = nullptr;
+
+private:
+    void enterGame(int32_t file);   // inlined: the file taken (0x0029CD88)
 };
 
 // The functions this scene calls that have no port, and some that have. Each is called through a pointer; one with no port

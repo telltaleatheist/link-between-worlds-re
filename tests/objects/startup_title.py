@@ -129,7 +129,7 @@ LIST_H = pathlib.Path(__file__).resolve().parents[2] / 'src/game/common/file_sel
 HANDLERS = [int(a, 16) for pair in re.findall(r'X\(\w+, +(0x\w+), +(0x\w+)\)', LIST_H.read_text()) for a in pair]
 NOT_PORTED = [a for a in CALLS if a not in TOUR + (startup_file_way.FILE_SELECT, 0x004EF418)] + list(SCREENS) + [
     a for a in HANDLERS if a not in startup_file_way.PORTED] + startup_file_button.NOT_PORTED + startup_file_way.NOT_PORTED + [
-    0x002DFC88, 0x001DBCBC, 0x004C6A78]
+    0x001DBCBC, 0x004C6A78]
 CHANGE_LIST = 0x0066D544
 ANSWERED = startup_file_button.PARTS + startup_file_way.NAMES   # by the files' own modules
 EMPTY_TEXT = 0x001680F8   # the text of a box filled later, which its constructor copies by the box's room
@@ -189,6 +189,8 @@ class TitleOps:
         to, answer = uc.reg_read(A.UC_ARM_REG_LR), 0
         world = u(WORLD_PTR)
         if pc in ANSWERED and pc not in o.until or pc == startup_file_way.FILE_SELECT and self.way.real:   # a stop again; the game's own
+            return
+        if pc == 0x00320DB0 and self.way.real_name:
             return
         if pc in LEAVES_UNSET:   # not answered: what an object leaves unset reads 0, as ours prints it
             return o.world._clear_free(u(t + 0x44))

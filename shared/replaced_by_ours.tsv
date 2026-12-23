@@ -771,11 +771,13 @@ address	upstream_source	left_out	ours	story
 002DFB68	src/work5/templater/gen/func_002DFB68.cpp	yes	src/game/common/file_select.cpp	ALBW-345
 002DFB78	src/work7/gpt25/best/func_002DFB78.cpp	yes	src/game/common/file_select.h	ALBW-415
 002DFC2C	src/work7/ds3/func_002DFC2C.cpp	yes	src/game/common/file_select.cpp	ALBW-345
+002DFC88	src/work7/gpt15/variants/0012E744/v0.cpp	no	src/game/common/file_select.cpp	ALBW-437
 002DFCD8	src/work5/templater/gen/func_002DFCD8.cpp	yes	src/game/common/file_select.cpp	ALBW-415
 002DFCEC	src/work5/templater/gen/func_002DFCEC.cpp	yes	src/game/common/file_select.cpp	ALBW-415
 002DFD00	src/work8/lead/matched_1020/002DFD00_replace_pragma1126.c	yes	src/game/common/file_select.cpp	ALBW-345
 002DFDA8	src/work8/lead/matched_1020/002DFDA8_replace_pragma1126.c	yes	src/game/common/file_select.cpp	ALBW-345
 002DFEC0	src/work7/ds3/func_002DFEC0.cpp	yes	src/game/common/file_select.cpp	ALBW-345
+002DFF3C	src/work8/nm3/f_002DFF3C.cpp	yes	src/game/common/file_select.cpp	ALBW-437
 002DFFC0	src/work7/gpt17/func_002DFFC0.cpp	yes	src/game/common/stage_file.h	ALBW-346
 002E0024	src/work7/ds3/func_002E0024.cpp	yes	src/game/common/world_objects.cpp	ALBW-323
 002E011C	src/work7/gpt25/best/func_002E011C.cpp	yes	src/game/common/actors_start.cpp	ALBW-337
@@ -900,6 +902,7 @@ address	upstream_source	left_out	ours	story
 003704C8	src/work8/lead/matched_1020/003704C8.cpp	yes	src/game/common/follow_view.cpp	ALBW-356
 00370608	src/work8/lead/matched_1020/00370608_replace_tools3_1127.cpp	yes	src/game/app/streetpass.cpp	ALBW-299
 003706B0	src/work8/lead/matched_1020/003706B0_replace_tools3_1127.cpp	yes	src/game/app/streetpass.cpp	ALBW-299
+00370754	src/work7/ds4/f_370754.cpp	yes	src/game/app/streetpass.cpp	ALBW-437
 00370A9C	src/work8/sol2/variants/00370A9C_13.cpp	yes	src/game/app/streetpass.cpp	ALBW-299
 003714B4	src/work7/gpt26/func_003714B4.cpp	yes	src/game/graphics/model_instance.h	ALBW-237
 00371554	src/work8/lead/matched_1020/00371554_replace_tools3b_1127.cpp	yes	src/game/common/world_objects.h	ALBW-358
@@ -1905,6 +1908,7 @@ address	upstream_source	left_out	ours	story
 004EFAB0	src/work7/gpt28/func_004EFAB0.cpp	yes	src/game/common/place_request.cpp	ALBW-428
 004EFAE4	src/work7/gpt20/func_004EFAE4.cpp	yes	src/game/common/place_request.cpp	ALBW-428
 004EFCA0	src/work7/ds6/func_004EFCA0.cpp	yes	src/game/common/world_start.cpp	ALBW-358
+004F01F4	src/work7/ds6/func_004F01F4.cpp	yes	src/game/app/streetpass.cpp	ALBW-437
 004F042C	src/work7/gpt28/func_004F042C.cpp	yes	src/game/app/streetpass.cpp	ALBW-321
 004F04C4	src/work8/lead/matched_1020/004F04C4_replace_pragma1126.c	yes	src/game/streetpass/bounty_rule.cpp	ALBW-78
 00502718	src/work7/gpt28/func_00502718.cpp	yes	src/game/common/world_objects.h	ALBW-387
@@ -1995,6 +1999,7 @@ address	upstream_source	left_out	ours	story
 005391D8	src/work7/gpt20/func_005391D8.cpp	yes	src/game/sound/sound_entries.cpp	ALBW-183
 005391EC	src/work5/templater/gen/func_005391EC.cpp	yes	src/game/sound/sound_entries.cpp	ALBW-182
 00539200	src/work5/templater/gen/func_00539200.cpp	yes	src/game/sound/sound_parts.h	ALBW-179
+005394DC	src/work7/ds7/chain2base.cpp	no	src/game/common/fader_tasks.h	ALBW-437
 00539BD4	src/work5/templater/gen/func_00539BD4.cpp	yes	src/game/actor/area_change_clip.h	ALBW-337
 0053A1D8	src/work5/templater/gen/func_0053A1D8.cpp	yes	src/game/common/follow_view.h	ALBW-401
 0053AD64	src/work7/gpt20/template_0053AD64_0.cpp	yes	src/game/graphics/area_lights.cpp	ALBW-406
@@ -2012,6 +2017,7 @@ address	upstream_source	left_out	ours	story
 0053FF38	src/work8/auto/var/v_0053FF38_from_0053F910.cpp	yes	src/game/common/world_objects.cpp	ALBW-344
 005400C4	src/work8/lead/matched_1020/005400C4_replace_pragma1126.c	yes	src/game/player/action_stage.cpp	ALBW-252
 0054012C	src/work8/lead/matched_1020/0054012C.c	yes	src/game/player/hit_receiver.cpp	ALBW-424
+00540270	src/work7/gpt21/func_00540270.cpp	yes	src/game/app/streetpass.cpp	ALBW-437
 00540288	src/work8/lead/matched_1020/00540288.cpp	yes	src/game/sound/sound_commands.cpp	ALBW-177
 00540304	src/work5/templater/gen/func_00540304.cpp	yes	src/game/sound/sound_entries.cpp	ALBW-183
 00540368	src/work5/templater/gen/func_00540368.cpp	yes	src/game/sound/sound_commands.cpp	ALBW-177

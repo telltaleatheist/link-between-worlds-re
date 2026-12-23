@@ -80,7 +80,7 @@ initializer `0x005CAAD4`. For the row of the room shown:
 - up to five of the kind's flags (+0x11C's), as the slot's entry for the kind has them.
 
 They replace the live event flags (`0x0070B728`) and the kind's. A room the table lacks changes nothing. Then the slot's part at +0xE00 is given to the StreetPass manager there is (`0x004F042C`): the one in play, else the file
-select's (docs/streetpass.md), else the staff roll's. That function (`0x0019CDBC`, and `0x004C6A08` for the one in play) is not ported and stops.
+select's (docs/streetpass.md), else the staff roll's. The file select's (`0x0019CDBC`) takes the received Shadow Links in (docs/streetpass.md); the one in play's (`0x004C6A08`) is not ported and stops.
 
 `0x0029C430` (`giveEventFlags`) gives the live event flags alone, made up the same way; the scene's prepare calls it.
 

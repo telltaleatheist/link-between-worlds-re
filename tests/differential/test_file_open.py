@@ -52,7 +52,7 @@ def file_open_scene(c):
     by button and by finger, then started or left; a new file's name typed, canceled and typed again; and once left, the list as it
     was, with another file picked."""
     go = lambda last, kinds, hard=0: MADE + SOUNDS + files(last, kinds, hard) + PRESSED + T('wcalc 18')
-    taken, mode = 'notported@29cd88', 'notported@45a1e4'
+    taken, mode = None, 'notported@45a1e4'
     around = [o for m in (DOWN, DOWN, RIGHT, LEFT, LEFT, UP, LEFT, RIGHT, 0xFF0000, UP) for o in calcs(m, 2)]
     cases = []
     for hard in (0, 1):

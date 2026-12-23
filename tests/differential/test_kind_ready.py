@@ -200,7 +200,7 @@ def story_cases():
     case(ops)
     # what is missing (FIX (A)), and what is not ported
     every = ['yfile 0 %s %s' % ('ff' * 0x80, 'ff' * 0x80), 'ylive 0', 'yworld -']
-    case(every + ['ypart 0 0 0', 'ypass 1 own', 'ygive 0 13'], 'notported@19cdbc')
+    case(every + ['ypart 0 0 0', 'ypass 1 own', 'ygive 0 13'])
     case(every + ['ypart 3 0 0', 'ygive 0 13'], 'ours@29be18')
     case(every + ['ypart ffffffff 0 0', 'ygive 0 13'], 'ours@29be18')
     case(every + ['ypart 3 0 0', 'ypass 1', 'ygive 0 4'], 'ours@29bf40')   # a room the table has not

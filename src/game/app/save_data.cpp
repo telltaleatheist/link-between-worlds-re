@@ -5,6 +5,7 @@
 #include <new>
 
 #include "game/app/game_threads.h"
+#include "game/app/main_singletons.h"
 #include "game/common/crc_table.h"
 #include "game/common/mem_copy.h"
 #include "game/common/not_ported.h"
@@ -232,6 +233,29 @@ void SaveData::step() {
     default:   // 0, 1, 5, 9 (the thread at work) and anything past 10
         break;
     }
+}
+
+// 0x004C3F88. FIX (A): a current slot past the third would have the slots' ids written over.
+bool SaveData::saveCurrent() {
+    if (!current)
+        originalFaults(0x004C3F98, "no current slot: its +0x1600 is read through null");
+    uint8_t* const slot = current->bytes();
+    if (slot[0x1600] != 0)
+        return true;
+    if (!Singleton00712588::sInstance)
+        originalFaults(0x004C3FAC, "no object at 0x00712588: whether the program is busy is read through null");
+    if (Singleton00712588::sInstance->m10 != 0 || !thread || !m9B8[1] || m9C0 > 1)
+        return false;
+    const uint32_t was = albw_ctr::le32(slot + 0xDFC);
+    const uint32_t now = crc32(slot, 0xDFC);   // 0x004A143C
+    put32(slot + 0xDFC, now);
+    if (now != was) {
+        if (currentIndex >= 3)
+            originalFaults(0x004C4018, "a current slot past the third marked to be written");
+        files.m440C[currentIndex] |= 1;
+        m9C0 = 7;
+    }
+    return true;
 }
 
 int32_t SaveSlot::placeKind() const { return int32_t(albw_ctr::le32(head)); }

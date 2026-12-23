@@ -10,6 +10,7 @@
 #include "game/sdk/cec.h"
 #include "game/sead/exp_heap.h"
 #include "game/sead/heap.h"
+#include "platform/ctr/le_bytes.h"
 
 namespace albw {
 
@@ -95,6 +96,94 @@ void DefaultShadowLink::load(int32_t i) {
         setName(nameText);
     if (commentText)
         setComment(commentText);
+}
+
+// 0x004F01F4
+int32_t shadowItemBad(uint32_t item) { return item >= 1 && item < 12 ? 0 : 1; }
+
+// 0x00560AB8
+int32_t checkShadowFields(const uint8_t* record, bool filterName) {
+    const uint32_t w = albw_ctr::le32(record);
+    if ((w & 0x1F) - 3 >= 0x12)   // health: 3 to 20
+        return 1;
+    for (uint32_t at = 7; at <= 13; at += 2)
+        if ((w >> at & 3) > 2)
+            return 1;
+    const uint32_t first = w >> 15 & 0x1F, second = w >> 20 & 0x1F;
+    if (first >= 29 || second >= 29)
+        return 1;
+    if ((w >> 11 & 3) != 1 && first != 0 && shadowItemBad(first))
+        return 1;
+    if ((w >> 13 & 3) != 1 && second != 0 && shadowItemBad(second))
+        return 1;
+    if (w >> 26 > 50)   // challenges
+        return 1;
+    if (record[0x32] != 0)
+        return 2;
+    if (filterName)
+        notPorted(0x00539210);
+    return 0;
+}
+
+// 0x00540270
+int32_t checkSavedShadow(const uint8_t* record) {
+    return int8_t(record[0x34]) < -1 ? 1 : checkShadowFields(record, false);
+}
+
+namespace {
+
+// 0x0037081C: a record's fields laid out in an entry, over what it had.
+void unpackShadow(DefaultShadowLink& entry, const uint8_t* record) {
+    std::memset(static_cast<void*>(&entry), 0, sizeof entry);
+    uint8_t* const e = entry.m00;
+    e[6] = 0xFF;
+    e[0xC] = 1;
+    e[0xD] = 1;
+    const uint32_t w = albw_ctr::le32(record);
+    e[2] = uint8_t(w >> 25 & 1);
+    e[7] = uint8_t(w >> 26);
+    e[8] = uint8_t((w & 0x1F) << 2);   // health, in quarter hearts
+    e[9] = uint8_t(w >> 5 & 3);
+    for (uint32_t i = 0; i < 4; ++i)
+        e[0xA + i] = uint8_t(w >> (7 + 2 * i) & 3);
+    e[0xE] = uint8_t(w >> 15 & 0x1F);
+    e[0xF] = uint8_t(w >> 20 & 0x1F);
+    entry.setName(reinterpret_cast<const char16_t*>(record + 4));
+    entry.setComment(reinterpret_cast<const char16_t*>(record + 0x1C));
+    entry.m3E = record[0x32];
+}
+
+// 0x00370754: the same, and the flags of the record's +0x36 and its kind.
+void takeShadow(DefaultShadowLink& entry, const uint8_t* record) {
+    unpackShadow(entry, record);
+    const uint32_t flags = albw_ctr::le16(record + 0x36);
+    entry.m00[1] = uint8_t(flags >> 15 & 1);
+    entry.m00[3] = uint8_t(flags >> 13 & 1);
+    entry.m00[4] = uint8_t(flags >> 12 & 1);
+    entry.m00[5] = uint8_t(flags >> 14 & 1);
+    entry.m00[6] = record[0x34];
+}
+
+}  // namespace
+
+// 0x0019CDBC
+void StreetPass::takeShadows(const uint8_t* secondPart) {
+    for (int32_t i = 0; i < kDefaults; ++i) {
+        DefaultShadowLink& entry = defaults[i];
+        const uint8_t* const record = secondPart + 0x38 * i;
+        entry.m00[6] = 0xFF;
+        entry.m00[5] = 0;
+        if (int8_t(record[0x34]) >= 0) {
+            if (checkSavedShadow(record) == 0)
+                takeShadow(entry, record);
+            else
+                entry.m00[6] = 0xFF;
+        }
+        if (int8_t(entry.m00[6]) < 0) {
+            entry.m00[6] = 0xFF;
+            entry.m00[5] = 0;
+        }
+    }
 }
 
 // 0x003CEACC
@@ -261,7 +350,11 @@ StreetPassMgr* StreetPassMgr::current() {
     return StreetPass::sInstance ? StreetPass::sInstance : sStaffRoll;
 }
 
-void (*StreetPassMgr::sTakeShadows)(const uint8_t*) = [](const uint8_t*) { notPorted(0x0019CDBC); };
+void (*StreetPassMgr::sTakeShadows)(const uint8_t*) = [](const uint8_t*) {
+    if (sPlay)
+        notPorted(0x004C6A08);   // the one in play's own
+    notPorted(0x002615BC);       // the staff roll's manager: no class of ours
+};
 void StreetPassMgr::takeShadows(const uint8_t* secondPart) { sTakeShadows(secondPart); }
 
 // 0x0019CE50: each entry's +0x05 and +0x06 are kept over its row.

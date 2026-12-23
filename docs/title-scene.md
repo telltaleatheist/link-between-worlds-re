@@ -112,7 +112,7 @@ player left it.
 ## Where it stops
 
 The scene is made whole. Its first stop is `0x004AB3EC`, the first of those inside the world's making (the lights, `0x00271494`, are ported:
-docs/lighting-setup.md, "A place's light"); past them, in the scene's own prepare, the file select's screens and `0x0019CDBC`, StreetPass's part of a file handed out.
+docs/lighting-setup.md, "A place's light"); past them, in the scene's own prepare, the file select's screens.
 The tests answer the calls below and go on past them.
 
 | what | addresses |
@@ -120,10 +120,9 @@ The tests answer the calls below and go on past them.
 | the file select's guide screen | `0x00475CC4` |
 | what a press in the list does (docs/file-select.md) | `0x004576CC` and more |
 | the 3D logo | `0x0025FCB4`, `0x0025F9FC`, `0x006600C4` |
-| the file select's steps once a file is taken | `0x0029CD88`, `0x0029D004`, `0x0029D020`, `0x0029D038` |
 | the world | `0x004EF418`; and the stops inside the making of the world (docs/world-frame.md) |
-| a file handed out | `0x0019CDBC` (StreetPass), `0x00320DB0` (the file's name), `0x004C6A78` (StreetPass at play), `0x002554A0` (the flags in the main game) |
-| never reached | `0x002DFC88` (the holder of the screens deleted) |
+| a file handed out | `0x004C6A78` (StreetPass at play), `0x002554A0` (the flags in the main game) |
+| the main game asked for | its task, factory `0x00688254` |
 
 `startup_scene_change` has the title made by the task manager as the first scene goes (docs/first-scene.md, "The scene goes"), with
 these answered.

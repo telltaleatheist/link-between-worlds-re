@@ -161,7 +161,7 @@ def title_made(c):
     # handed out to it
     cases.append((NORMAL, ALONE_MADE + T('slot 6c', 'put cur 1', 'slot 68'), 'fault@320d34'))
     cases.append((NORMAL, MADE + T('put state 4 3 4', 'slot 68'), None))
-    cases.append((NORMAL, BASE + ['rzinit'] + saved(1, 3, 5) + T('make', 'pass 0', 'slot 28'), 'notported@19cdbc'))
+    cases.append((NORMAL, BASE + ['rzinit'] + saved(1, 3, 5) + T('make', 'pass 0', 'slot 28'), None))
     # too little room: for the task, for its camera, its tables and names, with the room behind made or not; for the holder of the
     # screens; for each screen in turn; for the logo
     cases += [(NORMAL, BASE + saved(1, 3, 5) + ['rfill %x' % n] + T('make'), stop) for n, stop in ROOM]

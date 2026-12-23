@@ -77,6 +77,18 @@ stored message, and `0x00152798`, sending its own). The receiver is 0xDF8 bytes,
 What the game sends (`0x00152798`): it builds a 60-byte body (`0x00152904`, a copy of 0x3C bytes at `0x001529C8`) and writes it with
 `0x004C5F84`. Offline nothing needs it.
 
+### The records a save keeps
+
+Each save slot keeps 20 records of 0x38 bytes from +0xE00. As the slot is made the current one, the manager takes them in
+(`0x0019CDBC`, `StreetPass::takeShadows`): entry by entry of its 20 entries of 0x40 bytes, the old entry is marked empty, then
+filled if the record's signed byte +0x34 is 0 or more and the record passes its check (`0x00540270`, `0x00560AB8`, without the name
+filter): health 3 to 20, the four 2-bit fields at bits 7 to 14 under 3, the two items under 29 and, by the mode beside each, not
+one of those `0x004F01F4` turns down (0, and 12 or more), bits 26 to 31 at most 50, and the byte +0x32 zero.
+
+The entry is made from the record by `0x00370754` over `0x0037081C`: the first word's fields taken apart (+0x02 to +0x0F), the two
+names of up to 10 characters (+0x10 and +0x28), +0x32 kept at +0x3E, and four bits of the halfword at +0x36 (15, 13, 12, 14) at +1,
++3, +4 and +5. How a received 60-byte body becomes a slot's record is not located.
+
 ### The battle record, the bounty and the Gramps duel
 
 The Meadow's signs and the battle use a separate 0x40-byte record, with 20 slots in a table (`0x0023E144` compares the slot index with

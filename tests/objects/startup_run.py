@@ -257,7 +257,6 @@ NOT_PORTED = [0x0049F6F4,
               0x00166CF4, 0x001678B8,   # an animation's shares bound, a "Localize" picture's texture (layout_holder.cpp)
               0x00402110, 0x00402B98, 0x00403848, 0x005036A0, 0x0067F578,   # drawing no layout asks for (drawer*.cpp)
               0x004EA1E4,   # the sound system's part of the frame for a room's change (sound_frame.cpp)
-              0x0019CDBC,   # the StreetPass managers' shadows from a save (streetpass.cpp)
               *startup_play_screen.NOT_PORTED,   # the energy gauge and the A button's prompt (play_screen.cpp)
               *startup_title.NOT_PORTED,   # the title's (file_select.cpp, save_handout.cpp)
               0x0010173C, 0x004C76D4,   # the HOME menu, POWER and the keyboard (app_framework.cpp); StreetPass after a sleep

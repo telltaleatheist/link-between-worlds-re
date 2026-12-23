@@ -81,6 +81,14 @@ struct CecBox {
     uint8_t m8BC = 0;         // +0x8BC (0x004C65A0)
 };
 
+// 0x00560AB8: whether a Shadow Link's record is good (docs/streetpass.md): 0 good, 1 a field out of range, 2 its flag
+// at +0x32 set. With `filterName` the original also puts its name to the game's text filter (0x00539210), not ported.
+int32_t checkShadowFields(const uint8_t* record, bool filterName);
+// 0x00540270: the same for a record a save keeps, whose kind at +0x34 is -1 or more; 1 for the others.
+int32_t checkSavedShadow(const uint8_t* record);
+// 0x004F01F4: 1 for an item a Shadow Link may not carry (0, and 12 or more), else 0.
+int32_t shadowItemBad(uint32_t item);
+
 // The record after the box (0x40 bytes, 0x00328938).
 struct CecRecord {
     uint8_t m00 = 1;
@@ -150,8 +158,9 @@ public:
 class StreetPassMgr {
 public:
     virtual ~StreetPassMgr() = default;
-    // The virtual at +0x00: the shadows of a save slot's second part (+0xE00) taken in. Not ported: 0x0019CDBC, and the
-    // one in play's own, 0x004C6A08. It stops the program; the tests answer it.
+    // The virtual at +0x00: the shadows of a save slot's second part (+0xE00) taken in. The file select's manager has it
+    // (StreetPass, 0x0019CDBC). The one in play's own, 0x004C6A08, is not ported, and the staff roll's (made by
+    // 0x002615BC) has no class of ours: for them it stops the program; the tests answer it.
     virtual void takeShadows(const uint8_t* secondPart);
     static void (*sTakeShadows)(const uint8_t* secondPart);
 
@@ -191,6 +200,9 @@ public:
     static StreetPass* createInstance(sead::Heap* heap);
     static void deleteSingleton_();   // the disposer's destructor (0x0029FB90) past its check: the instance let go
 
+    // 0x0019CDBC: the 20 records of 0x38 bytes a slot keeps, each that is there and good unpacked over its entry of
+    // `defaults`; the others' entries marked empty.
+    void takeShadows(const uint8_t* secondPart) override;
     // 0x00152218: the receiver's emptyBox (runs on into 0x00152220).
     void emptyBox();
     // 0x001520C4: the receiver's deleteSent (runs on into 0x001520CC). A file deleted in the file select does this

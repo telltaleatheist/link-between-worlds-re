@@ -45,6 +45,19 @@ m is a machine of the list: 0 its screen's, 1 its headline's.
                      r: between its begin and end, the commands' length and CRC (one word more: its matrices as they are)
   wwhere             the list's place among the interface's nodes
   wmusic name        0x005403CC for a name (hex)
+  wrealname          a played file with no name is given one by the game's own code (0x00320DB0) from now on
+  wstart             what the way to the main game writes: the save data's files and status, the scene's step and fader, the
+                     two faders it may use and the loading icon's picture
+  wwrite             0x004C3F88 by itself, its answer, then as 'wstart'
+  wguard             sead's type information of a fader's class marked as set up already (0x007263CC; ours has none)
+  wdrop [1]          0x002DFC88, the holder of the screens' disposer destroyed: the holder, its disposer, Lyt_Menu's slot and
+                     the ring's count then; with 1, one the class does not know for its own
+  wshadows           the CRC of the StreetPass object's 20 entries
+  wrecord k r        a Shadow Link's record r (hex) checked: k 0 by 0x00540270, 1 by 0x00560AB8, 2 with its name too
+  witem i            0x004F01F4 for item i
+  wbusy v            the busy word (+0x10 of the object at 0x00712588)
+  wthread v          a Save thread there to be asked about, or none
+  wdefault text      the input object's own name (0x007124F8; hex, 16-bit characters)
 """
 import struct
 import zlib
@@ -62,7 +75,7 @@ MOVE_CURSOR, SET_NAME, NAME_IT, BRING_BACK, FRAME_OF, PLACE_AT, PUSH, IS_TOP, TA
 SCREEN_FRAME, CHANGE_LIST, FIND_PANE, FIND_TEXTS, FLAG_BIT = 0x0012E878, 0x0066D544, 0x005229AC, 0x00582328, 0x00120B44
 MENUS, MESSAGES, SAVE, INPUT, UI, SOUND, HOLDER = 0x0070B850, 0x0070D7D0, 0x00711DE8, 0x007124F0, 0x0070B800, 0x00711F50, 0x007142B0
 # What ours stops at: those answered here, and what the file select's frame goes on to once a file is taken.
-NOT_PORTED = [*NAMES, 0x0029CD88, 0x0029D004, 0x0029D020, 0x0029D038]
+NOT_PORTED = [*NAMES, 0x00539210]
 # The list's functions that are ported: its slots, and its states' handlers.
 PORTED = (0x0045B450, 0x00456D70, 0x00456C90, 0x0045737C, 0x00457440, 0x0045B84C, 0x0045B3D8, 0x0045B1DC, 0x0045AB40, 0x0045B44C,
           0x0045A898, 0x00459630, 0x0045A3E4, 0x00458AD4, 0x0045A090, 0x00458438, 0x0045B640, 0x00459AF0, 0x004596A0, 0x0045A3F4,
@@ -78,8 +91,36 @@ NONE = 0xFFFFFFFF
 CURSOR, COMMANDS = 0x00715480, 0x40000   # the drawing's cursor, and the room its commands are given
 
 
+# The way to the main game: the save's write, the checks of a Shadow Link's record and what the scene and the faders hold.
+WRITE, CHECK_SAVED, CHECK_FIELDS, ITEM_BAD = 0x004C3F88, 0x00540270, 0x00560AB8, 0x004F01F4
+FADERS, BUSY_PTR, STREET, ENGINE, DEFAULT_NAME, MAIN_GAME = 0x00712450, 0x00712588, 0x00709EC0, 0x00712468, 0x007124F8, 0x00688254
+FILES, FILES_SIZE = 0x9CC, 0x4420
+DROP_SCREENS, SCREENS, LOADER = 0x002DFC88, 0x007142B0, 0x0070B898
+NOBODY, NAMED, RECORD = SPOT + 0x800, SPOT + 0xA00, SPOT + 0xC00
+
+
 class FileWayOps(startup_file_choice.FileChoiceOps):
-    real, kept = False, 0
+    real, kept, real_name = False, 0, False
+
+    def start_text(self):
+        o, t, u = self.o, self.t, self.o.u32
+        s, task = u(SAVE), t.title
+        out = ';g' + ''.join(',%x' % v for v in [
+            zlib.crc32(o.o.read(s + FILES, FILES_SIZE)), u(s + 0x9C0), u(s + 0x9BC), t.b(s + 0x9BB), t.b(task + 0xF0),
+            t.b(task + 0x150), u(task + 0x154) != 0, u(u(ENGINE) + 0x28) != 0])
+        faders = u(FADERS)
+        for i in (0, 5):
+            f = u(faders + 0x10 + 4 * i)
+            factory = u(f + 0x78)
+            out += ''.join(',%x' % v for v in [
+                t.b(f + 0x1E9), u(f + 0x1D8), u(f + 0x1DC), u(f + 0x1E0), t.b(f + 0x74),
+                (2 if factory == MAIN_GAME else 1) if factory else 0, u(f + 0x74 + 0x68) == task])
+        black = u(faders + 0x24)
+        out += ''.join(',%x' % u(black + a) for a in (0x1FC, 0x200, 0x204))
+        node = u(u(faders + 0x10) + 0x1EC)
+        if node:
+            out += ''.join(',%x' % t.b(u(node + a) + 0x44) for a in (0x80, 0x84, 0x88))
+        return out
 
     def list(self):
         return self.kept or self.o.u32(self.screens() + 0x24)
@@ -255,6 +296,47 @@ class FileWayOps(startup_file_choice.FileChoiceOps):
         o, u, t = self.o, self.o.u32, self.t
         x = lambda i: int(w[i], 16) if i < len(w) else 0
         run = lambda *a: t._run(lambda: self.call(*a))
+        if verb == 'wrealname':
+            self.real_name = True
+            return True
+        if verb in ('wstart', 'wwrite'):
+            if verb == 'wwrite':
+                got, _ = run(WRITE, [u(SAVE)])
+                t.log += ';%x' % (got & 0xFF)
+            t.log += self.start_text()
+            return True
+        if verb == 'wguard':
+            o.put(0x007263CC, 1)
+            return True
+        if verb == 'wdrop':
+            if x(0):
+                o.put(SCREENS + 4, 0)
+            run(DROP_SCREENS, [u(SCREENS) + 4])
+            loader = u(LOADER)
+            t.log += ';d%x,%x,%x,%x' % (u(SCREENS) != 0, u(SCREENS + 4) != 0, u(loader + 0x10 + 4 * 0xA) != 0, u(loader + 0x64))
+            return True
+        if verb == 'wshadows':
+            t.log += ';p%x' % zlib.crc32(o.o.read(u(STREET) + 4, 20 * 0x40))
+            return True
+        if verb == 'wrecord':
+            o.o.write(RECORD, bytes.fromhex(w[1]).ljust(0x38, b'\0')[:0x38])
+            got, _ = run(CHECK_SAVED if x(0) == 0 else CHECK_FIELDS, [RECORD, int(x(0) == 2)])
+            t.log += ';%x' % got
+            return True
+        if verb == 'witem':
+            got, _ = run(ITEM_BAD, [x(0)])
+            t.log += ';%x' % got
+            return True
+        if verb == 'wbusy':
+            o.put(u(BUSY_PTR) + 0x10, x(0))
+            return True
+        if verb == 'wthread':
+            o.put(u(SAVE) + 0x10, NOBODY if x(0) else 0)
+            return True
+        if verb == 'wdefault':
+            o.o.write(NAMED, bytes.fromhex(w[0] if w else '') + b'\0\0')
+            o.put(DEFAULT_NAME, NAMED)
+            return True
         if verb == 'wreal':
             self.real = True
             return True

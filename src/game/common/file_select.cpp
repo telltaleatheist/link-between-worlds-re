@@ -10,6 +10,7 @@
 #include "game/app/save_data.h"
 #include "game/app/streetpass.h"
 #include "game/common/fader_set.h"
+#include "game/common/fader_tasks.h"
 #include "game/common/file_select_info.h"
 #include "game/common/file_select_list.h"
 #include "game/common/layout_holder.h"
@@ -17,6 +18,7 @@
 #include "game/common/object_0070a500.h"
 #include "game/common/object_0070b800.h"
 #include "game/common/object_0070b898.h"
+#include "game/common/scene_tasks.h"
 #include "game/common/world_objects.h"
 #include "game/effect/effect_holder.h"
 #include "game/graphics/render_mgr.h"
@@ -119,7 +121,13 @@ FileSelectScreens* FileSelectScreens::createInstance(sead::Heap* heap) {
     return made;
 }
 
-void FileSelectScreens::deleteSingleton_() { notPorted(0x002DFC88); }
+// 0x002DFC88, the disposer's destructor past its check: the holder's own destructor, then the instance let go. That
+// destructor (0x002DFF3C) lets Lyt_Menu's archive go; the screens themselves are left to the heap they are in.
+void FileSelectScreens::deleteSingleton_() {
+    constexpr uint32_t kMenuArchive = 0xA;
+    Object70B898::dropArchive(Object70B898::sInstance, kMenuArchive);   // 0x00503970
+    sInstance = nullptr;
+}
 
 namespace {
 // A screen made in its block of the current heap (none when there is no room), kept, and put in the interface's list.
@@ -420,9 +428,45 @@ void TaskFileSelect::executeLogoFadeOut() {
 void TaskFileSelect::enterFileSelect() { step = 0; }   // 0x0029D1B4
 void TaskFileSelect::executeFileSelect() { gFileSelectParts.fileSelect(this); }
 
+namespace {
+enum Step : uint8_t { kShow, kChoose, kSave, kSaving, kLeave, kLeft };
+constexpr int32_t kPlayedFader = 0, kBlackFader = 5;
+}  // namespace
+
+// 0x0029CD88. A new file is written before the game is asked for, with the black fader; one played goes there with the
+// loading fader, which shows the picture of its place.
+void TaskFileSelect::enterGame(int32_t file) {
+    SaveData& save = there(SaveData::sInstance, 0x004C38B8);
+    save.setCurrent(uint32_t(file));
+    save.current->bytes()[0x1600] = 0;
+    // The place the file was saved in, left for the main game with the engine.
+    const uint8_t* const at = save.current->head;
+    const uint32_t kind = albw_ctr::le32(at), number = albw_ctr::le32(at + 4), word8 = albw_ctr::le32(at + 8);
+    EngineSingleton& engine = there(EngineSingleton::sInstance, 0x0029CDE8);
+    engine.m1138 = uint8_t(kind);
+    engine.m113C = number;
+    engine.m1140 = uint16_t(word8);
+    engine.m1142 = int32_t(word8) < 0 ? 0 : 1;
+    if (save.files.slots[file].isNew()) {   // 0x0054D224
+        m150 = kBlackFader;
+        sead::Task* const black = there(FaderSet::sInstance, 0x0014A368).start(kBlackFader);
+        if (black) {
+            // The original's cast asks for the type 0x007263D0, which this fader's slot +0x08 (0x005394DC) answers yes to.
+            m154 = static_cast<SimpleFader*>(black);
+            m154->setTimes(0x28, 2, 0x5A);   // 0x003C2154
+        }
+        step = kSave;
+    } else {
+        m150 = kPlayedFader;
+        if (sead::Task* const loading = there(FaderSet::sInstance, 0x0014A368).start(kPlayedFader))
+            static_cast<LoadingFaderSteps*>(loading)->showPlace(int8_t(save.current->head[0]),
+                                                                int32_t(albw_ctr::le32(save.current->head + 4)));
+        step = kLeave;
+    }
+}
+
 // 0x0029CC88. FIX (A): with no sound system or no save data the original goes through null.
 void TaskFileSelect::fileSelect() {
-    enum Step : uint8_t { kShow, kChoose, kSave, kSaving, kLeave, kLeft };
     if (step != kLeave && step != kLeft) {
         // The title's music gives way after a while: once it is so many of its samples in.
         constexpr int32_t kLongEnough = 600000, kFrames = 120;
@@ -440,18 +484,36 @@ void TaskFileSelect::fileSelect() {
         return;
     case kChoose:
         break;
-    case kSave:
-        notPorted(0x0029D004);
-    case kSaving:
-        notPorted(0x0029D020);
-    case kLeave:
-        notPorted(0x0029D038);
+    case kSave:   // 0x0029D004: a new file, written
+        if (there(SaveData::sInstance, 0x004C3F90).saveCurrent())
+            step = kSaving;
+        return;
+    case kSaving:   // 0x0029D020
+        if (there(SaveData::sInstance, 0x0029D024).m9C0 <= 1)
+            step = kLeave;
+        return;
+    case kLeave: {   // 0x0029D038: the main game asked for, once the room behind is at rest
+        if (there(room(), 0x0029D03C).state.current != FileSelectRoom::Wait)
+            return;
+        sead::TaskClassId mainGame;
+        mainGame.kind = 2;
+        mainGame.factory = createTask00688254;
+        if (!there(EngineSingleton::sInstance, 0x0014AA54).requestScene(mainGame, m150))
+            return;
+        if (m150 == kBlackFader && m154) {
+            m154->setTimes(0x1E, 2, 0x1E);   // 0x003C2160
+            m154 = nullptr;
+        }
+        step = kLeft;
+        return;
+    }
     default:
         return;
     }
 
-    if (screens(0x00576158).takenFile() > -1)
-        notPorted(0x0029CD88);   // the file taken, and the way on to the game
+    const int32_t taken = screens(0x00576158).takenFile();
+    if (taken > -1)
+        return enterGame(taken);
     if (there(Object00709DF8::sInstance, 0x0029CF3C).m60 != 0)
         return;
     const int32_t chosen = screens(0x00547430).chosenFile();

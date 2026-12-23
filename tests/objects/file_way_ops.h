@@ -7,6 +7,14 @@
 #include <vector>
 
 #include "file_choice_ops.h"
+#include "game/app/engine_singleton.h"
+#include "game/app/main_singletons.h"
+#include "game/app/streetpass.h"
+#include "game/common/fader_set.h"
+#include "game/common/fader_tasks.h"
+#include "game/common/layout_holder.h"
+#include "game/common/object_0070b898.h"
+#include "game/common/scene_tasks.h"
 #include "game/app/game_input.h"
 #include "game/app/save_data.h"
 #include "game/common/message_window.h"
@@ -51,6 +59,31 @@ inline void answerWay() {
 // As they are with nothing answered.
 inline const albw::FileNameParts gNameStops = albw::gFileNameParts;
 inline void (*gFileSelect)(albw::TaskFileSelect*) = albw::gFileSelectParts.fileSelect;
+
+// The file's name as the game's own code gives it, kept from before standIn puts its answer in its place.
+inline void (*const gNameFile)(uint8_t*) = albw::SaveData::sNameFile;
+
+// What the way to the main game writes: the save data (its status, the three slots and the rest), the scene's fader and
+// step, and what the two faders it may use were told.
+inline std::string startText(const albw::TaskFileSelect& t) {
+    const albw::SaveData& s = *albw::SaveData::sInstance;
+    static_assert(sizeof(albw::SaveFiles) == 0x4420);
+    std::string out = ";g";
+    words(out, {crc(&s.files, sizeof s.files), s.m9C0, s.currentIndex, s.m9B8[3], t.step, t.m150, t.m154 != nullptr,
+                albw::EngineSingleton::sInstance->m28 != nullptr});
+    const albw::FaderSet& f = *albw::FaderSet::sInstance;
+    for (int i : {0, 5}) {
+        const auto& task = *static_cast<const albw::FaderTaskBase*>(f.tasks[i]);
+        const sead::TaskCreateArg& a = task.createArg;
+        words(out, {task.m1E9, uint32_t(task.m1D8), uint32_t(task.m1DC), uint32_t(task.m1E0), a.m00,
+                    a.factory ? (a.factory == albw::createTask00688254 ? 2u : 1u) : 0u, a.from == &t});
+    }
+    const auto& black = static_cast<const albw::SimpleFader&>(*f.tasks[5]);
+    words(out, {uint32_t(black.m1FC), uint32_t(black.m200), uint32_t(black.m204)});
+    if (const albw::FaderLoadIconNode* n = static_cast<const albw::LoadingFaderSteps*>(f.tasks[0])->layout)
+        words(out, {n->front->flags, n->back->flags, n->frontBack->flags});
+    return out;
+}
 
 inline std::string hexBytes(const void* p, size_t n) {
     static const char kDigits[] = "0123456789abcdef";
@@ -233,6 +266,68 @@ bool wayOp(const std::string& verb, const std::vector<std::string>& w, X x, albw
             const std::string whole = line();
             out = log + crcText(whole);
         }
+        return true;
+    }
+    if (verb == "wrealname") {
+        albw::SaveData::sNameFile = gNameFile;
+        return true;
+    }
+    if (verb == "wstart") {
+        out += startText(*task);
+        return true;
+    }
+    if (verb == "wwrite") {
+        out += ";" + h_ops::hx(albw::SaveData::sInstance->saveCurrent());
+        out += startText(*task);
+        return true;
+    }
+    if (verb == "wguard")   // the original's own: ours asks C++ for a type
+        return true;
+    if (verb == "wdrop") {
+        auto& disposer = albw::FileSelectScreens::sInstance->singletonDisposer;
+        if (x(0))
+            albw::FileSelectScreens::sSingletonDisposer_ = nullptr;
+        disposer.~SingletonDisposer();
+        const albw::Object70B898& loader = *albw::Object70B898::sInstance;
+        out += ";d";
+        std::string got;
+        words(got, {albw::FileSelectScreens::sInstance != nullptr, albw::FileSelectScreens::sSingletonDisposer_ != nullptr,
+                    loader.archives[0xA] != nullptr, uint32_t(loader.ring.ringCount)});
+        out += got.substr(1);
+        return true;
+    }
+    if (verb == "wshadows") {
+        const albw::StreetPass& pass = *albw::StreetPass::sInstance;
+        out += ";p" + h_ops::hx(crc(pass.defaults, sizeof pass.defaults));
+        return true;
+    }
+    if (verb == "wrecord") {
+        uint8_t record[0x38] = {};
+        for (size_t i = 0; i < sizeof record && 2 * i + 1 < w.at(2).size(); ++i)
+            record[i] = uint8_t(std::stoul(w[2].substr(2 * i, 2), nullptr, 16));
+        const uint32_t got = x(0) == 0   ? uint32_t(albw::checkSavedShadow(record))
+                             : x(0) == 1 ? uint32_t(albw::checkShadowFields(record, false))
+                                         : uint32_t(albw::checkShadowFields(record, true));
+        out += ";" + h_ops::hx(got);
+        return true;
+    }
+    if (verb == "witem") {
+        out += ";" + h_ops::hx(uint32_t(albw::shadowItemBad(x(0))));
+        return true;
+    }
+    if (verb == "wbusy") {
+        albw::Singleton00712588::sInstance->m10 = x(0);
+        return true;
+    }
+    if (verb == "wthread") {   // one to be asked about, never called by the write's asking; or none
+        static uint8_t nobody[0x200];
+        albw::SaveData::sInstance->thread = x(0) ? reinterpret_cast<albw::SaveThread*>(nobody) : nullptr;
+        return true;
+    }
+    if (verb == "wdefault") {
+        static std::u16string named;
+        named = w.size() > 1 ? wideText(w[1]) : u"";
+        albw::GameInput::sDefaultName = named.c_str();
         return true;
     }
     FileSelectScreens* const screens = FileSelectScreens::sInstance;
