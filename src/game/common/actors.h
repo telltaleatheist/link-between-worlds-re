@@ -86,6 +86,8 @@ public:
     uint32_t kind() const;
     // The flags it waits on: its record's "ARG" 4 to 7.
     FlagWaits waits() const { return {{record.arg4, record.arg5}, {record.arg6, record.arg7}}; }
+    // 0x00588BF0: whether the first (0) or the second (1) of them is set.
+    bool flagOn(uint32_t i) const;
 
     Placement record;               // +0x04: the record it was made from
     sead::Heap* heap = nullptr;     // +0x2C8: its own, with all it makes; destroyed after it
@@ -178,6 +180,36 @@ public:
 class ActorMapField : public Actor006F64F4 {
 public:
     uint8_t m564 = 0;   // +0x564: 0 for the one the camera tours
+};
+
+// How the camera goes round one kind of tower (0x40 bytes on the 3DS).
+struct TowerCameraRow {
+    uint32_t pitch;       // +0x00: an angle
+    float distance;       // +0x04
+    float above[2];       // +0x08: how high over the actor it looks, with Link at the top of `height` and at its foot
+    float distanceStep;   // +0x10: how fast the distance changes
+    int32_t mostTurn;     // +0x14: an angle: by how much it turns in a frame at most
+    float fastest;        // +0x18: how fast Link must go for that
+    float inner, outer;   // +0x1C: how far from the middle he must be for it to turn with him, and to do so in full
+    float ease;           // +0x24: how much of its turn it gains in a frame
+    int32_t slowNear;     // +0x28: an angle: nearer than this to where it goes, it slows down
+    int32_t slowFar;      // +0x2C: an angle: the same at the far side of the turn
+    uint32_t aside;       // +0x30: an angle: added to the way from Link to there
+    float foot;           // +0x34: how high Link must be for it to turn with him
+    float height;         // +0x38
+    uint32_t yaw;         // +0x3C: the angle it stands at while it does not
+};
+
+// "TagTowerCamera", the kind 0x186: nothing the player sees; its place is the middle of a tower the camera goes round. As far
+// as the camera asks for it: its maker (0x00606680) and the rest of it are not ported.
+class TowerCameraTag : public Actor006F64F4 {
+public:
+    // 0x00541190: its row of the two at 0x00712818 while its first flag, if it waits on one, is set and its second is not;
+    // else null.
+    const TowerCameraRow* row() const;
+    static TowerCameraRow* rows();   // 0x00712818: the two
+
+    int16_t m40C = 0;   // +0x40C: which row
 };
 
 // The actors of the class whose run-time type is the object at 0x006F6314: one actor for a group of things that each wait

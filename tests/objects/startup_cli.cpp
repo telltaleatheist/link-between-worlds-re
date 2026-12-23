@@ -95,6 +95,7 @@
 #include "renew.h"
 #include "camera_tour_ops.h"
 #include "way_in_ops.h"
+#include "follow_ops.h"
 #include "play_camera_ops.h"
 #include "quiet_actor.h"
 #include "archive_ops.h"
@@ -1831,6 +1832,8 @@ int main() {
             // a world, a set of caves or a dungeon made ready (tests/objects/kind_ready.py)
         } else if (objtest::cameraOp(text, answer, blocks, heaps)) {
             // the rooms' camera areas (tests/objects/camera_read.py)
+        } else if (objtest::followOp(text, answer, blocks, heaps)) {
+            // the parts of the view that follows Link (tests/objects/follow_read.py)
         } else if (objtest::playCameraOp(text, answer, blocks, heaps)) {
             // the play camera (tests/objects/play_camera_read.py)
         } else if (objtest::cameraTourOp(text, answer)) {

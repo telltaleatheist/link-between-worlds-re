@@ -695,6 +695,9 @@ struct Object0070FB60 {
     struct Part28 {
         float m04 = 1.0f;   // +0x04: not 1 while Link is flat on a wall (not checked in play)
         float m08 = 0.0f, m10 = 0.0f;   // +0x08, +0x10: x and z of a way, which the camera takes its own from then
+        // Two more, the wall's to either side of him by how the camera uses them (0x0034CE10): not checked in play.
+        float m24 = 0.0f, m2C = 0.0f;   // +0x24, +0x2C
+        float m3C = 0.0f, m44 = 0.0f;   // +0x3C, +0x44
     };
     struct Part1C {
         float m00 = 0.0f;   // +0x00
@@ -791,6 +794,8 @@ struct Object0070FB60 {
     Part14* m14 = nullptr;   // +0x14
     Part18* m18 = nullptr;   // +0x18
     Part1C* m1C = nullptr;   // +0x1C
+    const Part1C* m20 = nullptr;     // +0x20: the Player's +0x3DC: how far he moves in a frame
+    const uint32_t* m24 = nullptr;   // +0x24: the Player's +0x3E8: the angle he looks at
     Part28* m28 = nullptr;   // +0x28
     Part2C* m2C = nullptr;   // +0x2C
 

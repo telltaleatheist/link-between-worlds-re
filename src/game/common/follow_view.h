@@ -1,12 +1,13 @@
 // The views the play camera goes through (docs/stages.md, "The play camera"): the one that follows Link, as far as
-// putting it for a stage and taking it up again go (how it follows him each frame, 0x0034F96C, is not ported), and one
-// that looks at one place. The binary has no type names; these names are ours.
+// putting it for a stage and taking it up again go, with parts of how it follows him each frame (follow_parts.cpp; the frame
+// itself, 0x0034F96C, is not ported), and one that looks at one place. The binary has no type names; these names are ours.
 #ifndef ALBW_GAME_COMMON_FOLLOW_VIEW_H
 #define ALBW_GAME_COMMON_FOLLOW_VIEW_H
 
 #include <cfloat>
 #include <cstdint>
 
+#include "game/common/world_objects.h"
 #include "game/sead/delegate.h"
 
 namespace albw {
@@ -14,6 +15,7 @@ namespace albw {
 struct CameraContact;   // what 0x0034F760 and 0x003516F4 are given
 struct CameraRow;
 struct CameraSubject;
+class TowerCameraTag;
 
 // Where a camera stands (0x1C bytes on the 3DS).
 struct CameraPose {
@@ -100,6 +102,9 @@ public:
         // `at` (may be null) tells: bit 0 for x, bit 1 for z.
         void offset(float out[3], bool held, uint8_t* at) const;
         const float* roomOffset() const;   // 0x005582E8: +0x28 in its own room, nothing in another
+        // 0x00558370: how far from the picture's middle Link may be, across and up, 1 being its edge; `give` (may be null):
+        // how much sooner it counts below or above for each hundredth he moves that way in a frame.
+        void pictureLimits(float limits[2], float* give) const;
 
         float now[3] = {};                         // +0x00
         float m0C;                                 // +0x0C
@@ -124,13 +129,20 @@ public:
         const FollowView* owner = nullptr;   // +0x1C
     };
 
-    // 0x002E1588 (0x24 bytes): a box of nothing.
+    // 0x002E1588 (0x24 bytes): a box of nothing. Places are added to it in a frame, and the target is drawn over to them.
     struct Bounds {
+        // 0x002E11AC: `at` in the box too. The target may be moved by `most`; the higher `rank`, the faster it starts.
+        void add(const float at[3], float most, uint32_t rank);
+        // 0x002E15CC: `target` drawn over to the middle of the box and itself, and `distance` made more when that is far.
+        // `ease`: `share` goes on its way first. `whole`: all the way at once, to the box's least corner. `forget`: the box
+        // is to be filled anew.
+        void draw(float target[3], float& distance, bool ease, bool forget, bool whole);
+
         float min[3] = {FLT_MAX, FLT_MAX, FLT_MAX};
         float max[3] = {-FLT_MAX, -FLT_MAX, -FLT_MAX};
-        float m18 = 0.0f;
-        int32_t m1C = 0;
-        float m20 = 0.0f;
+        float share = 0.0f;   // +0x18: how much of the way counts, from 0 to 1
+        uint32_t rank = 0;    // +0x1C: the highest given; 0: nothing in the box
+        float most = 0.0f;    // +0x20: the most given
     };
 
     FollowView(int32_t id_, uint8_t cameraToo_);   // 0x00351964
@@ -152,6 +164,28 @@ public:
     void putEye(CameraPose& pose, bool first, float distance);
     float heightMore(bool moving) const;   // 0x005548EC: added to a steady view's height
 
+    // Parts of the frame (follow_parts.cpp; docs/stages.md, "The view that follows Link: which way it looks and what it keeps
+    // in sight").
+    void turn(const CameraSubject& subject, const float target[3]);   // 0x0034CE10: the yaw of this frame
+    uint32_t flatWay(const CameraSubject& subject) const;             // 0x005549BC: the way it looks at a flat Link
+    // 0x002E1424: the control pad held: the place that far from `at` put in `box`; false when it is not held or does not count.
+    static bool lookAbout(Bounds& box, const float at[3]);
+    // 0x002E12C0: in `out`, what to add to `target`, seen from `eye`, for Link, `up` over his feet, to stay in the picture.
+    // True: nothing.
+    static bool keepLinkSeen(float out[3], const float target[3], const float eye[3], float up, const Lead& lead);
+    // 0x00588CFC: whether `at` is within `across` and `upward` of the picture's middle, looked at from `eye` toward `target`
+    // (1 is the picture's edge); if not, in `share` what brings it there from the middle, 1 for a side it is within.
+    // `moved` (may be null): how far it moved, which with `give` makes `upward` less while it goes out of the picture.
+    static bool withinPicture(float share[2], const float eye[3], const float target[3], float across, float upward, float give,
+                              const float at[3], const Object0070FB60::Part1C* moved);
+
+private:
+    // The parts of `turn`: for a Link flat on a wall, and round a tower.
+    void turnFlatView(const Object0070FB60& link, const Object0070FB60::Part28& wall, const CameraSubject& subject,
+                      const float target[3], bool heldFrom);
+    void turnRound(const Object0070FB60* link, const float target[3]);
+
+public:
     uint8_t flat = 0;                    // +0x20
     uint8_t m21 = 0, m22 = 0;            // +0x21
     float height = 0.0f;                 // +0x24: of the target over the subject
@@ -176,7 +210,8 @@ public:
     uint8_t m134 = 0, m135 = 0, m136 = 0, m137 = 0, m139 = 0;   // +0x134
     int32_t m13C = 0, m144 = 0;          // +0x13C, +0x144
     uint8_t m148 = 0;                    // +0x148
-    float m158[3] = {};                  // +0x158
+    float m14C[3] = {};                  // +0x14C
+    float m158[3] = {};                  // +0x158: a place a flat Link is seen from
     uint8_t m164 = 0, m165 = 0, m166 = 0, m167 = 0;   // +0x164
     int32_t m174 = 0, m180 = 0, m18C = 0, m190 = 0;   // +0x174, +0x180, +0x18C, +0x190
     float held[3] = {};                  // +0x198: what `hold` adds with no last place
@@ -190,20 +225,24 @@ public:
     int32_t m224 = 0;                    // +0x224
     int16_t m228 = -1;                   // +0x228
     uint8_t m22A = 0, m22C = 0, m22D = 0, m22E = 0xFF;   // +0x22A
-    uint8_t m248 = 0, m249 = 1;          // +0x248
+    float m23C[3] = {};                  // +0x23C: with a tower: a place its distance out from the middle
+    uint8_t m248 = 0, m249 = 1;          // +0x248: +0x23C is set
     uint8_t aboveTarget = 1;             // +0x24A: a steady eye is only raised over the target, not lowered to its height
     float m24C = 0.0f;                   // +0x24C
-    uint8_t m250 = 0;                    // +0x250
-    float m254 = 1.0f;                   // +0x254
+    uint8_t m250 = 0;                    // +0x250: Link is high enough, and far enough from the tower's middle, for it to turn with him
+    float m254 = 1.0f;                   // +0x254: how much of its turn it may make there
     int32_t m258 = 0;                    // +0x258
-    float m25C = 0.0f;                   // +0x25C
-    int32_t m260 = 0, m264 = 0;          // +0x260
+    float turnShare = 0.0f;              // +0x25C: how much of a tower's turn it makes, from -1 to 1, by the way it turns
+    int32_t m260 = 0;                    // +0x260
+    const TowerCameraTag* tower = nullptr;   // +0x264: the tower it goes round (0x0034E3E4 sets it)
     int16_t m268 = 0;                    // +0x268
     uint8_t m26A = 2;                    // +0x26A
     float moved[3] = {};                 // +0x290: what `hold` adds with one
     uint8_t m29C = 0;                    // +0x29C
-    int16_t m29E = 0;                    // +0x29E
+    uint8_t m29D = 0;                    // +0x29D
+    int16_t m29E = 0;                    // +0x29E: 0 for a view that is held (0x0034E460), below 0 for none
     uint8_t m2A0 = 0, m2A1 = 0;          // +0x2A0
+    float m2A4[3] = {};                  // +0x2A4: with +0x29E: the place it is held from
     int32_t m2B0 = 0, m2B4 = 0;          // +0x2B0
     uint8_t m2B8 = 0;                    // +0x2B8
     float m2C8 = 0.0f, m2CC = 0.0f;      // +0x2C8

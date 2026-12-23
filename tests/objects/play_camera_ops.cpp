@@ -12,6 +12,7 @@
 #include "block_image.h"
 #include "course_ops.h"
 #include "crt/arm_float.h"
+#include "follow_ops.h"
 #include "game/common/fader_set.h"
 #include "game/common/game_tables.h"
 #include "game/common/play_camera.h"
@@ -202,9 +203,9 @@ void follow(const Writer& w, const FollowView& f) {
         const Writer at = w.sub(b == &f.boundsB8 ? 0xB8 : 0xDC);
         floats(at, 0, b->min, 3);
         floats(at, 0xC, b->max, 3);
-        at.f32(0x18, b->m18);
-        at.u32(0x1C, uint32_t(b->m1C));
-        at.f32(0x20, b->m20);
+        at.f32(0x18, b->share);
+        at.u32(0x1C, b->rank);
+        at.f32(0x20, b->most);
     }
     w.f32(0x100, f.m100);
     w.f32(0x104, f.m104);
@@ -223,6 +224,7 @@ void follow(const Writer& w, const FollowView& f) {
     w.u32(0x13C, uint32_t(f.m13C));
     w.u32(0x144, uint32_t(f.m144));
     w.u8(0x148, f.m148);
+    floats(w, 0x14C, f.m14C, 3);
     floats(w, 0x158, f.m158, 3);
     const uint8_t bytes164[] = {f.m164, f.m165, f.m166, f.m167};
     w.bytes(0x164, bytes164, 4);
@@ -248,6 +250,7 @@ void follow(const Writer& w, const FollowView& f) {
     w.u8(0x22C, f.m22C);
     w.u8(0x22D, f.m22D);
     w.u8(0x22E, f.m22E);
+    floats(w, 0x23C, f.m23C, 3);
     w.u8(0x248, f.m248);
     w.u8(0x249, f.m249);
     w.u8(0x24A, f.aboveTarget);
@@ -255,16 +258,18 @@ void follow(const Writer& w, const FollowView& f) {
     w.u8(0x250, f.m250);
     w.f32(0x254, f.m254);
     w.u32(0x258, uint32_t(f.m258));
-    w.f32(0x25C, f.m25C);
+    w.f32(0x25C, f.turnShare);
     w.u32(0x260, uint32_t(f.m260));
-    w.u32(0x264, uint32_t(f.m264));
+    w.u32(0x264, f.tower ? kFollowTower : 0);
     w.u16(0x268, uint16_t(f.m268));
     w.u8(0x26A, f.m26A);
     floats(w, 0x290, f.moved, 3);
     w.u8(0x29C, f.m29C);
+    w.u8(0x29D, f.m29D);
     w.u16(0x29E, uint16_t(f.m29E));
     w.u8(0x2A0, f.m2A0);
     w.u8(0x2A1, f.m2A1);
+    floats(w, 0x2A4, f.m2A4, 3);
     w.u32(0x2B0, uint32_t(f.m2B0));
     w.u32(0x2B4, uint32_t(f.m2B4));
     w.u8(0x2B8, f.m2B8);
@@ -491,8 +496,12 @@ void put(const std::string& name, uint32_t v) {
         {"too0", into(f.lead.m34[0])}, {"too1", into(f.lead.m34[1])}, {"too2", into(f.lead.m34[2])}, {"lim0", into(f.lead.limit[0])},
         {"lim1", into(f.lead.limit[1])}, {"lim2", into(f.lead.limit[2])}, {"m104", into(f.m104)}, {"step", into(f.heightStep)},
         {"from", into(f.heightFrom)}, {"steps", into(f.heightSteps)}, {"too", into(f.cameraToo)}, {"m137", into(f.m137)},
-        {"held0", into(f.held[0])}, {"held2", into(f.held[2])}, {"above", into(f.aboveTarget)}, {"m250", into(f.m250)}, {"m264", into(f.m264)},
-        {"moved0", into(f.moved[0])}, {"m29e", into(f.m29E)}, {"m2a0", into(f.m2A0)}, {"m2a1", into(f.m2A1)}, {"m2c8", into(f.m2C8)}};
+        {"held0", into(f.held[0])}, {"held2", into(f.held[2])}, {"above", into(f.aboveTarget)}, {"m250", into(f.m250)}, {"m264", [&f](uint32_t v) { f.tower = v ? &followTower() : nullptr; }},
+        {"moved0", into(f.moved[0])}, {"m29e", into(f.m29E)}, {"m2a0", into(f.m2A0)}, {"m2a1", into(f.m2A1)}, {"m2c8", into(f.m2C8)},
+        {"m34", into(f.m34)}, {"m38", into(f.m38)}, {"m3c", into(f.m3C)}, {"m40", into(f.m40)}, {"m54", into(f.lead.m10)},
+        {"m135", into(f.m135)}, {"m136", into(f.m136)}, {"m148", into(f.m148)}, {"m164", into(f.m164)}, {"m228", into(f.m228)},
+        {"m22a", into(f.m22A)}, {"m248", into(f.m248)}, {"m254", into(f.m254)}, {"m25c", into(f.turnShare)}, {"m29c", into(f.m29C)},
+        {"m29d", into(f.m29D)}, {"m2b0", into(f.m2B0)}, {"m2b4", into(f.m2B4)}, {"m2b8", into(f.m2B8)}};
     CameraView& w = *c.view;
     const std::map<std::string, Setter> more = {
         {"m8c", into(c.m8C)}, {"m90", into(c.m90)}, {"m96", into(c.m96)}, {"mode", into(w.m108)}, {"keep", into(w.keep)},
@@ -515,6 +524,10 @@ void put(const std::string& name, uint32_t v) {
     three("eye", w.poseEye, 0);
     three("target", w.poseTarget, 0);
     three("back", s.from, 0);
+    three("from", f.m14C, 0);
+    three("seen", f.m158, 0);
+    three("tower", f.m23C, 0);
+    three("heldfrom", f.m2A4, 0);
     fields.at(name)(v);
 }
 

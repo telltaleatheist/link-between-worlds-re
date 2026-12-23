@@ -258,7 +258,7 @@ void FollowView::reset(uint32_t yaw_) {
     m2B8 = 0;
     m2C8 = 0.0f;
     m2A0 = m2A1 = 0;
-    m264 = 0;
+    tower = nullptr;
 }
 
 void FollowView::hold(float at[3], const float followed[3], const float last[3], float distance) {
@@ -305,7 +305,7 @@ void FollowView::putEye(CameraPose& pose, bool first, float distance) {
     m26A = 2;
     m268 = 0;
     placeAround(pose.eye, pose.target, pitch, yaw, distance);
-    if (!row->steady || (cameraToo && camera(0x0034DFB4).free95) || (m264 && m250))
+    if (!row->steady || (cameraToo && camera(0x0034DFB4).free95) || (tower && m250))
         return;
     const float height_ = heightMore(true) + (row->distance + m104);
     if (aboveTarget) {

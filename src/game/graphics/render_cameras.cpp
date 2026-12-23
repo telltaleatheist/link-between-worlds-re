@@ -75,6 +75,16 @@ DirectProjection::DirectProjection() {
 
 Camera::Camera() { mtx34_copy(view, kIdentity34); }   // 0x001119F4
 
+// 0x0048C028
+LookAtCamera::LookAtCamera(const float eye_[3], const float target_[3], const float up_[3]) {
+    for (int i = 0; i < 3; ++i) {
+        eye[i] = eye_[i];
+        target[i] = target_[i];
+        up[i] = up_[i];
+    }
+    vec3_normalize(up);   // 0x00115DC8
+}
+
 // 0x0057DAC0
 void LookAtCamera::updateMatrix(float out[12]) const {
     if (eye[0] == target[0] && eye[1] == target[1] && eye[2] == target[2])   // vcmp: a NaN is never equal

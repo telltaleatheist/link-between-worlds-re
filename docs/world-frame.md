@@ -1,6 +1,6 @@
 # The world's own frame: what runs once a place is loaded, and what takes it down
 
-Written 2026-12-22, at 32fa0b9e (ALBW-353), as a survey: nothing here is ported unless it says so (W1, W2, W3, W5, W6, W7 and most of W9 are: "What is ported", below). docs/stages.md has how a
+Written 2026-12-22, at 32fa0b9e (ALBW-353), as a survey: nothing here is ported unless it says so (W1, W2, W3, W5, W6, W7, most of W9 and W12 are: "What is ported", below). docs/stages.md has how a
 stage's file becomes a place with things in it. This is what stands around that: the object that owns the place, its step, the
 camera, and what happens when Link leaves.
 
@@ -257,6 +257,9 @@ effects' files go. `world_events`, `world_step` and `world_drop_bch` (`tests/dif
 answered on both sides and what it is given compared. `title_made` runs the title's prepare, enter and exit with the real world. There the engine's +0x25 is 2: the world doesn't listen to the events,
 and what only the main game needs (`0x004C6668`, the layouts' archive 8) is left out.
 
+**W12**, in `src/game/common/follow_parts.cpp` and `angle_leaves.cpp` (and, from before, `follow_view.cpp` and `world_objects.cpp`): what the camera's frame asks for beside its own work: the angle it stands at, the places it keeps in sight, the look about with
+the control pad, Link kept in the picture, and the target held in the room's area. docs/stages.md, "The view that follows Link", says what each works out and how `0x0034F96C` uses them. Nothing in the game calls those of `follow_parts.cpp` until W10 is ported. `follow_parts` and `play_camera` run them.
+
 ## Asking for another place
 
 `0x004EF418` takes the place wanted and a way to fade. 23 places in the code call it: doors and stairs (`0x005416A0`), warps, cutscenes, the
@@ -385,9 +388,9 @@ In porting order. Where "ran" is less than "bytes", the rest is reached only by 
 | W7 (ported) | The event that brings Link into a place, or over into the next stage | 3,220 | 17 | 1,464 | the short walk in, and the glide when you cross an edge | the event run from its start to its end on a made-up path | W6, W9, P2 |
 | W8 | The camera made, and put where a stage wants it | 4,432 | 23 | 4,432 | the view is right on the first frame | the maker, then a stage of each camera kind with Link at a door | L7 (ported) |
 | W9 | The camera's step | 5,076 | 19 | 4,308 | the view moves and shakes, and the picture and the sound follow it | a camera moved by hand for some hundred frames, with and without a shake and a fade between two views | W8 |
-| W10 | The camera that follows Link, 1 of 4: the function itself | 8,108 | 9 | 7,968 | the camera follows Link | `0x0034F96C` with what it calls answered; then whole, in a room | W9, W11, W12, Link's state |
+| W10 | The camera that follows Link, 1 of 4: the function itself | 7,968 | 7 | 7,932 | the camera follows Link | `0x0034F96C` with what it calls answered; then whole, in a room | W9, W11, W12, Link's state |
 | W11 | The camera that follows Link, 2 of 4: `0x0036FA58` and what it calls | 5,076 | 18 | 4,596 | the same | direct calls for made-up places and speeds of Link | W9 |
-| W12 | The camera that follows Link, 3 of 4: `0x0034CE10`, `0x002E15CC` and the smaller ones | 6,292 | 15 | 4,704 | the same | each called on made-up views, at the edges of a room and off them | W9 |
+| W12 (ported) | The camera that follows Link, 3 of 4: `0x0034CE10`, `0x002E15CC` and the smaller ones | 6,432 | 17 | 4,740 | the same | each called on made-up views, at the edges of a room and off them | W9 |
 | W13 | The camera that follows Link, 4 of 4: what never ran | 7,988 | 21 | 0 | the camera in the cases the runs did not meet | direct calls; first find which cases these are | W10 |
 | W14 (ported) | The world's part in the sound | 7,164 | 35 | 4,268 | a place's music starts, fades and changes with what happens | the calls the sound gets, in order, for each part of a visit | ALBW-324 |
 | W15 (ported) | Link's models and motions read | 5,696 | 12 | 5,696 | Link and what he holds can be drawn | the holder made, then a stage's files; the tables compared | M1, K6 |
@@ -438,7 +441,7 @@ call in the code. So the unseen half of a function that ran is counted, but a cl
 - So the HUD's, StreetPass's and the race's work in a frame, a cutscene, and an open message were read only.
 - A door used by Link: the asking came from the file select, the step over from the test. The delegate at `0x006947EC` (`0x004EF2E4`), which sends Link on after a step over and
   starts a warp chosen on the map (+0x64), was read only.
-- What each function of the camera that follows Link works out: W10 to W13 are cut by who calls whom. Which cases W13's are for, too.
+- What each function of the camera that follows Link works out, but for W12's (docs/stages.md, "The view that follows Link"): W10 to W13 are cut by who calls whom. Which cases W13's are for, too.
 - `0x004C40E8`, called for one stage of kind 8, was not looked into.
 - What fills the list at `0x00706CC8`.
 - Real saves (every slot was empty or just made), and a real console: the threads' order here is the harness's.
@@ -647,13 +650,11 @@ when the title starts the game, `-` never. "From" is one function that calls it.
 | W9 | 00554DC0 | 180 | title | `0x001E8C8C` |
 | W10 | 0029F9D0 | 76 | title | `0x00351964` |
 | W10 | 0034F96C | 7560 | title | `0x001E8C8C` |
-| W10 | 00541190 | 104 | - | `0x0034F96C` |
 | W10 | 00542330 | 32 | title | `0x0034F96C` |
 | W10 | 00553E4C | 120 | title | `0x0034F96C` |
 | W10 | 005548EC | 144 | title | `0x0034F96C` |
 | W10 | 005569A4 | 24 | - | `0x0034F96C` |
 | W10 | 00556A90 | 12 | - | `0x0034F96C` |
-| W10 | 00588BF0 | 36 | title | `0x00135C24` |
 | W11 | 0029FA1C | 136 | title | `0x0034F96C` |
 | W11 | 0036F590 | 312 | title | `0x0036FA58` |
 | W11 | 0036FA58 | 2672 | title | `0x0034F96C` |
@@ -683,9 +684,11 @@ when the title starts the game, `-` never. "From" is one function that calls it.
 | W12 | 004D838C | 260 | title | `0x0034F96C` |
 | W12 | 0051D0B0 | 132 | - | `0x0034CE10` |
 | W12 | 0051D2F4 | 136 | title | `0x004BE858` |
+| W12 | 00541190 | 104 | - | `0x0034F96C` |
 | W12 | 005549BC | 112 | - | `0x0034CE10` |
 | W12 | 00558370 | 136 | - | `0x002E12C0` |
 | W12 | 00581DAC | 76 | title | `0x003517A4` |
+| W12 | 00588BF0 | 36 | title | `0x00135C24` |
 | W12 | 00588CFC | 496 | - | `0x002E12C0` |
 | W13 | 0012217C | 32 | - | `0x0034E344` |
 | W13 | 0029F948 | 136 | - | `0x0034D780` |

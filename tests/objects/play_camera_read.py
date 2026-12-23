@@ -68,6 +68,7 @@ HANDLES, LOOK = AT + 0x7180, AT + 0x71A0
 LOOK_TO, LOOK_ON, LOOK_AWAY, RESUME = 0x00120FBC, 0x001E8268, 0x001212EC, 0x0034F534
 SOUND, EARS, LISTENER, ENGINE = AT + 0x7200, AT + 0x7300, AT + 0x7400, AT + 0x7500
 FADER_SET, IDLE, NOT_IDLE = AT + 0x7600, AT + 0x7700, AT + 0x7A00
+TOWER = AT + 0x8000   # follow_read.py's
 SOUND_PTR, FADERS_PTR = 0x00711F50, 0x00712450
 STEP, LEAN, HEAR, TANGENT = 0x004ED740, 0x0012FDD0, 0x00149D98, 0x00115194
 IS_PLACED, IS_FOLLOW, PLACED_TABLE = 0x00548610, 0x00554DC0, 0x006DDE40
@@ -106,9 +107,14 @@ FIELDS = {'more': ('c', 0x80, 'I'), 'm84': ('c', 0x84, 'I'), 'free': ('c', 0x95,
           'm2a1': ('f', 0x2A1, 'B'), 'm2c8': ('f', 0x2C8, 'I'), 'm8c': ('c', 0x8C, 'I'), 'm90': ('c', 0x90, 'I'), 'm96': ('c', 0x96, 'B'),
           'mode': ('v', 0x108, 'I'), 'keep': ('v', 0x188, 'I'), 'started': ('v', 0x1AC, 'B'), 'vrow': ('v', 0x1D8, 'I'),
           'm1dc': ('v', 0x1DC, 'I'), 'm1e0': ('v', 0x1E0, 'I'), 'vflat': ('v', 0x1F4, 'I'), 'vfov': ('v', 0xE8, 'I'),
+          'm34': ('f', 0x34, 'I'), 'm38': ('f', 0x38, 'I'), 'm3c': ('f', 0x3C, 'I'), 'm40': ('f', 0x40, 'I'), 'm54': ('f', 0x54, 'B'),
+          'm135': ('f', 0x135, 'B'), 'm136': ('f', 0x136, 'B'), 'm148': ('f', 0x148, 'B'), 'm164': ('f', 0x164, 'B'), 'm228': ('f', 0x228, 'H'),
+          'm22a': ('f', 0x22A, 'B'), 'm248': ('f', 0x248, 'B'), 'm254': ('f', 0x254, 'I'), 'm25c': ('f', 0x25C, 'I'), 'm29c': ('f', 0x29C, 'B'),
+          'm29d': ('f', 0x29D, 'B'), 'm2b0': ('f', 0x2B0, 'I'), 'm2b4': ('f', 0x2B4, 'I'), 'm2b8': ('f', 0x2B8, 'B'),
           'left': ('s', 0xEFC, 'I'), 'running': ('k', 0x10, 'B'), 'frames': ('k', 0x14, 'H')}
 for _name, _which, _at, _n in (('pose', 'v', 0xC8, 7), ('last', 'v', 0xEC, 7), ('lastlook', 'v', 0x18C, 3), ('used', 'v', 0x198, 3),
-                               ('eye', 'v', 0x1B0, 3), ('target', 'v', 0x1BC, 3), ('wanted', 'v', 0x1CC, 3), ('back', 's', 0xF00, 3)):
+                               ('eye', 'v', 0x1B0, 3), ('target', 'v', 0x1BC, 3), ('wanted', 'v', 0x1CC, 3), ('back', 's', 0xF00, 3),
+                               ('from', 'f', 0x14C, 3), ('seen', 'f', 0x158, 3), ('tower', 'f', 0x23C, 3), ('heldfrom', 'f', 0x2A4, 3)):
     FIELDS.update({'%s%d' % (_name, _i): (_which, _at + 4 * _i, 'I') for _i in range(_n)})
 BUDGET = 40_000_000
 
@@ -243,7 +249,8 @@ class PlayCameraOps:
             return '%x,%x' % (o.u32(CAMERA), 1 if o.u32(DISPOSER) else 0), heaps, False
         if kind == 'pvput':
             which, off, width = FIELDS[w[0]]
-            o.o.write(self._object(which) + off, struct.pack('<' + width, words[1]))
+            v = words[1] and TOWER if w[0] == 'm264' else words[1]   # not a number: the tower it goes round
+            o.o.write(self._object(which) + off, struct.pack('<' + width, v))
             return '-', [], False
         if kind == 'pvback':
             o.call(BACK, [o.u32(CAMERA)])
