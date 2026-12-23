@@ -191,6 +191,12 @@ bool Object0070B728::holds(const Actor* actor, uint32_t at) const {
     return m44->checkActor(*actor);
 }
 
+// 0x005027C4
+Object0070B728Part44::~Object0070B728Part44() {
+    if (Object0070B728::sInstance)
+        Object0070B728::sInstance->forget(this);
+}
+
 bool Object0070B728Part44::checkActor(const Actor&) { notPorted(0x00584B8C); }
 
 // 0x00582260
@@ -534,6 +540,37 @@ uint8_t Object0070FB60::part10Byte598() const {
     if (!m10)
         originalFaults(0x005568B4, "no part at +0x10");
     return m10->m598;
+}
+
+// 0x00361658
+void Object0070FB60::setPlayerBit1() {
+    if (!m10)
+        originalFaults(0x0036165C, "Link with no Player");
+    m10->m2E0 |= 2;
+}
+
+// 0x0051AA0C, with 0x00476BA0
+void Object007142C8::leavePart80() {
+    if (!m80)
+        return;
+    if (!m80->m158)
+        originalFaults(0x00476BB0, "the part at +0x80 with none at its +0x158");
+    m80->m158->close();
+}
+
+// 0x00476BA8
+void Object007142C8::Part158::close() {
+    const auto between1And5 = [](const State* s, uint32_t at) {
+        if (!s)
+            originalFaults(at, "one of the two parts whose states are asked is not there");
+        return static_cast<uint32_t>(s->m3C - 1) < 5;
+    };
+    if (stateCC.current == 2) {
+        stateF0.changeState(0xB);
+    } else if (between1And5(m1F4, 0x00476BC8) || between1And5(m1F8, 0x00476BDC)) {
+        stateF0.changeState(0xB);
+        stateCC.changeState(2);
+    }
 }
 
 // 0x00556E64

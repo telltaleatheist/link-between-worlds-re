@@ -253,6 +253,10 @@ struct Object00706E20 {
     // (`byLinks`), or else eight of the same size.
     void makeKindHeaps(bool byLinks);
 
+    // 0x004C4FF8 (way_in_event.cpp): each actor made for the half `area` told to go, and the heaps for scenery taken from the
+    // other end from now on.
+    void dropOldField(uint32_t area);
+
     // These four are in actor_queue.cpp.
     // 0x004C43E0: the actor's model files loaded when one is not yet, then a copy of the record put last in the queue. A
     // full queue takes no more: the actor is never made.

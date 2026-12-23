@@ -112,6 +112,10 @@ struct Object00709DF8 {
     // few. FIX (A): with no room the original reads through null.
     static bool walkedBetween(const Room* to);
 
+    // 0x004EF004 (way_in_event.cpp), as Link has come over into the next field: the old one let go. Its actors are told to go,
+    // its files are to be (+0x67), and its half of the stage's memory is emptied, with the stage object and all else in it;
+    // docs/world-frame.md says what may still point there.
+    void dropOldField();
     // 0x004EF2E4, told as an event starts or ends. Not ported, stops the program.
     void eventChanged(Object0070B728Part44* event);
     // 0x004EF64C, asked every frame Link stands at a field's edge: the files of `to`, the field beyond it, read ahead by the
@@ -147,7 +151,7 @@ struct Object00709DF8 {
     uint8_t m67 = 0;                        // +0x67: the files of the stage that was left are to go
     uint16_t m68 = 0;                       // +0x68: the step over into the next stage is due
     uint16_t m6A = 0;                       // +0x6A: each actor keeps its low byte (what writes it is not traced)
-    void* memory[2] = {};                   // +0x6C: the stage's memory, in one block or two halves
+    sead::Heap* memory[2] = {};                 // +0x6C: the stage's memory, in one block or two halves
     uint32_t m74[6] = {};                   // +0x74: those from +0x78 to +0x84 count steps
     Listener listener;                      // +0x98
     ArchiveRecord* mD4 = nullptr;           // +0xD4: what was read ahead; null while it is being read and when there is no file

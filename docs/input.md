@@ -263,7 +263,7 @@ direction, held and repeated; touch in, out, slid off and let go; none, one and 
 
 The calc task's other slots (0x0048CF74, 0x0048D008, 0x0048D01C, 0x00109630), and the teardown: the controller's
 destructor (0x0048A134) and the device's (0x0048BFBC). Nothing in the start-up reaches the teardown. The input
-singleton's other functions (0x0019AC24, 0x0019AD50 onwards) and the other maker of wrappers (0x004A0B4C).
+singleton's other functions (0x0019AC24, and those after 0x0019AD50, which is ported) and the other maker of wrappers (0x004A0B4C).
 
 ### Tests
 

@@ -164,6 +164,11 @@ public:
     void setRoom(const Placement& entry);
     void addBlock(StageBlock* block) { blocks.pushBack(block); }   // 0x00276EAC: nothing once there are 0x200
     void step();   // 0x002771F4: a frame of each room
+    // 0x0053B3E8: the room `place` is in, of those whose box holds it the one whose corner of greatest x and z is nearest,
+    // given to `found`; with none, the room Link was last in. Whether it is another than that one.
+    bool findRoom(int32_t& found, const float* place) const;
+    // 0x00276664: whether a link of the room `number` names the room `room`.
+    bool namedBy(int32_t number, int32_t room) const;
     // 0x002766D0: each room and the rooms its links name (by their "UNQ") put in each other's lists. A link to 0 or below
     // ends a room's links, so a room with the "UNQ" 0 cannot be named.
     void joinRooms();

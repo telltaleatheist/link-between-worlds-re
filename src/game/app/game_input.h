@@ -93,6 +93,10 @@ public:
     // own object or the engine singleton (+0x22) asks (docs/input.md, "The menus' input"); its count from +0x650 one less.
     void follow(int32_t i);
 
+    // 0x0019AD50: wrapper `i` (but 3), when it is not enabled, made to follow the first controller again, idle, with what wrapper 3
+    // held and pointed at taken for its last frame's. FIX (A): with no singleton the original reads through null.
+    static void followAgain(int32_t i);
+
     GamePadWrapper* wrapper(int32_t i) { return reinterpret_cast<GamePadWrapper*>(wrapperStorage[i]); }
     const GamePadWrapper* wrapper(int32_t i) const { return reinterpret_cast<const GamePadWrapper*>(wrapperStorage[i]); }
 

@@ -176,6 +176,24 @@ void GameInput::follow(int32_t i) {
         --released[i];
 }
 
+// 0x0019AD50. FIX (A): the original takes any index, and reads its singletons through null when there are none.
+void GameInput::followAgain(int32_t i) {
+    if (!sInstance)
+        originalFaults(0x0019AD68, "no input singleton: a wrapper read off null");
+    if (uint32_t(i) >= uint32_t(kWrappers))
+        originalFaults(0x0019AD68, "a wrapper past the four");
+    GamePadWrapper& w = *sInstance->wrapper(i);
+    if (w.isEnable || i == 3)
+        return;
+    const sead::ControllerMgr* const mgr = sead::ControllerMgr::sInstance;
+    if (!mgr)
+        originalFaults(0x0019AD8C, "no input task: its controllers' count read through null");
+    w.registerWith(mgr->controllers.ptrNum != 0 ? mgr->controllers.at(0) : nullptr, true);
+    w.setIdle();   // slot +0x14
+    const sead::ControllerBase& last = sInstance->wrapper(3)->base;
+    w.calc(last.padHold, (last.pointerFlag & 1) != 0);   // slot +0x10
+}
+
 // 0x004AB57C
 void GameInput::step() {
     if (!sInstance)

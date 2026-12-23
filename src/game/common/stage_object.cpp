@@ -5,6 +5,7 @@
 #include <cstring>
 #include <new>
 
+#include "crt/arm_arith.h"
 #include "crt/arm_float.h"
 #include "game/common/byaml_iter.h"
 #include "game/common/camera_area.h"
@@ -163,6 +164,40 @@ void StageObject::setRoom(const Placement& entry) {
     r.setUp(entry);
     if (roomCount <= number)
         roomCount = number + 1;
+}
+
+// 0x0053B3E8
+bool StageObject::findRoom(int32_t& found, const float* place) const {
+    int32_t best = -1;
+    float least = FLT_MAX;
+    if (roomCount > 0 && !place)   // FIX (A): docs/fixes.md
+        originalFaults(0x0053B408, "no place to find the room of: read through null");
+    for (int32_t i = 0; i < roomCount; ++i) {
+        const StageRoom& r = rooms[i];
+        if (albw_fcmp_hi(r.boxMin[0], place[0]) || albw_fcmp_hi(place[0], r.boxMax[0]) || albw_fcmp_lt(place[1], r.boxMin[1]) ||
+            albw_fcmp_hi(place[1], r.boxMax[1]) || albw_fcmp_lt(place[2], r.boxMin[2]) || albw_fcmp_hi(place[2], r.boxMax[2]))
+            continue;
+        const float x = albw_vfp_nmls(place[0] - r.middle[0], r.boxMax[0] - r.boxMin[0], 0.5f);
+        const float z = albw_vfp_nmls(place[2] - r.middle[2], r.boxMax[2] - r.boxMin[2], 0.5f);
+        const float far = albw_vfp_mla(x * x, z, z);
+        if (albw_fcmp_gt(least, far)) {
+            least = far;
+            best = i;
+        }
+    }
+    found = best < 0 ? room : best;
+    return found != room;
+}
+
+// 0x00276664
+bool StageObject::namedBy(int32_t number, int32_t room_) const {
+    if (static_cast<uint32_t>(room_) >= static_cast<uint32_t>(kRooms))   // FIX (A): docs/fixes.md
+        originalFaults(0x00276680, "a room past the stage's 64");
+    const StageRoomList& list = rooms[room_].namedBy;
+    for (int32_t i = 0; i < list.size(); ++i)
+        if (list.at(i)->number == number)
+            return true;
+    return false;
 }
 
 // 0x002766D0

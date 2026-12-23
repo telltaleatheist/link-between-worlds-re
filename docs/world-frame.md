@@ -1,6 +1,6 @@
 # The world's own frame: what runs once a place is loaded, and what takes it down
 
-Written 2026-12-22, at 32fa0b9e (ALBW-353), as a survey: nothing here is ported unless it says so (W1, W6 and most of W9 are: "What is ported", below). docs/stages.md has how a
+Written 2026-12-22, at 32fa0b9e (ALBW-353), as a survey: nothing here is ported unless it says so (W1, W6, W7 and most of W9 are: "What is ported", below). docs/stages.md has how a
 stage's file becomes a place with things in it. This is what stands around that: the object that owns the place, its step, the
 camera, and what happens when Link leaves.
 
@@ -100,6 +100,38 @@ are ended. When the one that runs stays, nothing else happens; else the next one
 **The effects** (`0x002E3608`). While an event runs, the groups 0 and 2 stand still. The groups 9 and 10 stand still only when Link has no part in it: he has when his actor's +0x2E0 has
 bit 1, when the word at his +0x2C is his number, or when the event says so (slot +0x2C).
 
+## The event of a way in
+
+One event stands for Link's way into a place through its door, into another room of it, over the edge into the next field, and through a crack in a wall. It has the table `0x006DE7F0` and
+0x84 bytes, the rank 7, and doesn't go with the stage. Whoever asks for it says which of its kinds it is (+0x7C), where the camera is to be (+0x38, and how it looks there from +0x44) and which row of a table of paces the
+camera goes by (three words at `0x0074F50C`: whether it goes evenly or eased, how many frames there, how many back). The event itself doesn't move Link: it holds the camera and says when it is over. What walks him isn't in it.
+
+| kind | what it is | while it runs | at its end |
+|---|---|---|---|
+| 0 | none | nothing | nothing |
+| 1 | a walk in at a way in | the camera goes to the place it was given and stays | |
+| 2 | into another room of the same stage | each frame the camera's place is worked out anew from where Link is, and held in the area of the room he goes to | the two eyes' views made before the walk are let go of (when +0x7F is set; `0x0012F62C`, a stop) |
+| 3 | over the edge into the next field | as 1 | **the field he left is dropped** (below) |
+| 4 | another room, flat on a wall | the camera follows Link as ever | |
+| 5 | through a crack | its start closes a part of the interface (`0x0051AA0C`) and sets a bit of it; the camera follows Link | |
+
+**Its start** (`0x002FDCEC`): what whoever asked wants done (+0x14), and only then its kind is looked at. Any kind but 0 and 5 ends the events that go with a stage. For 1, 2 and 3 the camera is given a view of one
+place, laid over the one that follows Link.
+
+**Each frame** (`0x002FDE84`): it counts (+0x78). In its 15th frame Link is told by way of the lights' object (`0x0016B8DC`). For kind 2 it finds the room Link is in, and keeps the first it finds as the one he came from; once he is in the
+room he goes to, it asks whether that room's links name the one he came from, and does nothing with the answer. Then `0x002FD2CC`: from Link's place, the pitch, the yaw and the distance, the camera's place; on a map whose camera has a height of its own, that height over the
+room's floor; then the room's camera area pushes both the place and what it looks at; and the distance is taken again from what came out. In a place of the kind 0x11, the pitch is taken anew too when it was under 45 degrees.
+
+**It is over** when it is asked to be (+0x7D). The kinds with no view are over at once. The others wait until they may let the view go (+0x7E) and the camera has let it go. If the camera refuses, +0x7E is clear again and the event waits for the next time it is set. **Its
+end** (`0x002FDBC4`) clears it, sets +0x108 of every view that follows Link to 0, sets bit 1 of Link's +0x2E0, makes the game's third input wrapper follow the controller again when it was switched off, and does what whoever asked wants done then (+0x18). Withdrawn before that, it lets the view go and ends the same way. Whether Link was flat (+0x80) is
+looked at and makes no difference: both answers go on alike.
+
+**Which room Link is in** (`0x0053B3E8`): of the rooms whose box holds him, the one whose corner of the greatest x and z is nearest. When boxes overlap that isn't always the room whose middle is nearest. In none, he stays in the one he was in.
+
+**The field he left** (`0x004EF004`), in this order: every actor of the half that isn't in use is told to go; the actors' own half turns over; +0x67 is set; **the whole half of the memory is emptied**, each object that has a disposer destroyed as its turn comes; the sound objects may
+start sounds again; +0x80 is cleared. The actors told to go are only taken off the lists in the next frame of the actors, and the left stage's files a calc later (+0x67). **What still points into the emptied half until then:** the name in each of those actors'
+records (+0x04 of the record is text of the stage). The original doesn't read it again for an actor that goes, and neither does ours: only the queue reads a record's name.
+
 ## Made and made ready
 
 All of this runs on the thread that prepares tasks, while the fader covers the picture.
@@ -160,6 +192,10 @@ file gets the standard row: 82.5 degrees down, 25 away, 20 degrees wide and so o
 `0x0069E980`: as it begins, in each frame, whether it may be over, and as it ends. None of these is ported; each stops by its address. The step (`0x001725D0`, called by the world's step)
 waits while the race is held or the play's screens are still in the way (`0x0058DCB8`). It counts a frame if the race says that it counts, then asks whether it is over. When a race with a limit
 reaches it, it ends as 1. Kinds 6 to 8 don't: their count stays at the limit.
+
+**W7**, in `src/game/common/way_in_event.cpp` ("The event of a way in", above), with the room Link is in and the rooms that lead to one in `stage_object.cpp`, the interface's part and Link's bit in `world_objects.cpp`, the wrapper in `game_input.cpp`. A walk between rooms lets
+go of the two eyes' views (`0x0012F62C`, docs/startup-world.md), which the tests of the event answer (`WayInParts`). **One stop is left:** at the end of kind 3, the stage object's own destructor (`0x0027735C`), which runs as the left half is emptied. Tests: `way_in`, `way_in_room`,
+`way_in_maps` and `way_in_parts` (`tests/differential/test_way_in.py`, `tests/objects/way_in.py`).
 
 **What each reads of those before it**, so why the order matters:
 
@@ -233,7 +269,7 @@ stage's memory into two halves (+0x6A says which is in use). For all others both
 2. At the end of the world's step `0x004EF7EC` waits for the picture's commands, swaps the halves and empties the one it takes. It drops the
    lights, the list, the rooms and the menus' part, and makes the new ones in the same calc. **The old stage's actors live on.** +0x63 is set.
 3. An event takes Link and the camera across (`0x002FDBC4` and its class). At its end `0x004EF004` drops the old actors, empties their half and sets
-   +0x67, and the next calc lets the old files go.
+   +0x67, and the next calc lets the old files go ("The event of a way in", above).
 
 Ran with steps 1 and 3 called by hand, between two neighbors of Hyrule's field, both ways. The new stage stood one calc after it was asked for, as the harness answers a read at once.
 
@@ -303,7 +339,7 @@ In porting order. Where "ran" is less than "bytes", the rest is reached only by 
 | W4 | A stage made ready and dropped | 3,044 | 19 | 3,044 | you arrive somewhere, and it is cleared away when you leave | `0x004EE8DC` on a stage of each kind, one block of memory and two, then `0x00518BCC`; the calls' order and the objects compared | W1, W5, W8, W14, W15, L8, L10 |
 | W5 | The place's light made ready and dropped | 7,058 | 21 | 7,050 | light, fog and color are right the moment you arrive | `0x0027170C` over the player's environments, after K4's set-up | K4, L6 |
 | W6 (ported) | The world's step, and the events' queue in it | 3,040 | 19 | 2,936 | everything in a place moves, in the original's order; scenes and doors wait their turn | the step with made-up events in both queues and the actors answered; the flags +0x60, +0x65 to +0x68 each way | W1 |
-| W7 | The event that brings Link into a place, or over into the next stage | 3,220 | 17 | 1,464 | the short walk in, and the glide when you cross an edge | the event run from its start to its end on a made-up path | W6, W9, P2 |
+| W7 (ported) | The event that brings Link into a place, or over into the next stage | 3,220 | 17 | 1,464 | the short walk in, and the glide when you cross an edge | the event run from its start to its end on a made-up path | W6, W9, P2 |
 | W8 | The camera made, and put where a stage wants it | 4,432 | 23 | 4,432 | the view is right on the first frame | the maker, then a stage of each camera kind with Link at a door | L7 (ported) |
 | W9 | The camera's step | 5,076 | 19 | 4,308 | the view moves and shakes, and the picture and the sound follow it | a camera moved by hand for some hundred frames, with and without a shake and a fade between two views | W8 |
 | W10 | The camera that follows Link, 1 of 4: the function itself | 8,108 | 9 | 7,968 | the camera follows Link | `0x0034F96C` with what it calls answered; then whole, in a room | W9, W11, W12, Link's state |

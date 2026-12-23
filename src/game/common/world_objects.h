@@ -6,8 +6,10 @@
 
 #include <cstdint>
 
+#include "game/common/state_mgr.h"
 #include "game/sead/delegate.h"
 #include "game/sead/delegate_event.h"
+#include "game/sead/disposer.h"
 #include "game/sead/list.h"
 #include "game/sead/obj_array.h"
 #include "game/sead/ptr_array.h"
@@ -38,10 +40,13 @@ uint32_t flagBit(uint32_t id);
 // An event (0x30 bytes on the 3DS, vtable 0x006EE328): something that holds the game while it runs, such as a door or a talk. It
 // waits in the queues of the object at 0x0070B728, which keeps the one that runs at its +0x44. Each kind of event is a class of
 // its own (docs/world-frame.md, "The events").
-class Object0070B728Part44 {
+class Object0070B728Part44 : public sead::IDisposer {
 public:
-    Object0070B728Part44() = default;
-    virtual ~Object0070B728Part44() = default;
+    Object0070B728Part44() : IDisposer(nullptr, HeapNullOption::NoHeap, 0) {}   // the tests' own, in no heap
+    // 0x00502768: it joins the current heap; `rank` is its +0x13, `leaves` its +0x11.
+    Object0070B728Part44(uint32_t address3ds, int8_t rank, uint8_t leaves)
+        : IDisposer(nullptr, HeapNullOption::CurrentHeap, address3ds), m11(leaves), m13(rank) {}
+    ~Object0070B728Part44() override;   // 0x005027C4: the events let go of it (Object0070B728::forget)
     Object0070B728Part44(const Object0070B728Part44&) = delete;
     Object0070B728Part44& operator=(const Object0070B728Part44&) = delete;
 
@@ -64,6 +69,7 @@ public:
     // Whether it waits in a queue.
     bool waits() const { return nodes[0].next || nodes[0].prev || nodes[1].next || nodes[1].prev; }
 
+    uint8_t m10 = 0;    // +0x10: 1 in the event of a way in (what reads it is not traced)
     uint8_t m11 = 0;    // +0x11: it goes when Link leaves the stage, or when a way into one starts (0x004CD4D4)
     uint8_t m12 = 0;    // +0x12: it may interrupt one of a lower rank
     int8_t m13 = 0;     // +0x13: its rank among those that wait
@@ -73,10 +79,12 @@ public:
                                                    sead::TListNode<Object0070B728Part44>(this)};   // +0x20, +0x28: one for each queue
 };
 
-// The +0x44 whose run-time type is the object at 0x006F650C (0x004C5100 and 0x0016D47C ask for it; which class that is
-// has not been traced).
+// The +0x44 whose run-time type is the object at 0x006F650C (0x004C5100 and 0x0016D47C ask for it): the event of a way in, as far
+// as others ask for it (way_in_event.h).
 class Object006F650C : public Object0070B728Part44 {
 public:
+    using Object0070B728Part44::Object0070B728Part44;
+
     uint8_t m7C = 0;   // +0x7C: 2 or 3, the queue's actors are made a few a frame; 3, those of "TYP" 9 all at once first
 };
 
@@ -587,6 +595,28 @@ struct Object007142C8 {
     // 0x0051C60C, as the world's scene ends: the archive of the play's layouts (8) let go while the engine's +0x25 is 0.
     static void leave();
 
+    // What +0x80's +0x158 keeps for it: two machines, whose handlers are its class's, which is not ported: whoever makes one
+    // gives its machines the tables.
+    struct Part158 {
+        struct State {
+            int8_t m3C = 0;   // +0x3C
+        };
+        StateMgr<Part158> stateCC;   // +0xCC
+        StateMgr<Part158> stateF0;   // +0xF0
+        State* m1F4 = nullptr;       // +0x1F4
+        State* m1F8 = nullptr;       // +0x1F8
+
+        // 0x00476BA8 (0x00476BA0 on +0x80): the machine at +0xF0 put in its state 0xB when that at +0xCC is in its state 2, or
+        // when either part's +0x3C is 1 to 5; that at +0xCC then goes to 2 as well.
+        void close();
+    };
+    struct Part80 {
+        Part158* m158 = nullptr;   // +0x158
+    };
+    Part80* m80 = nullptr;   // +0x80
+    // 0x0051AA0C, as Link goes through a crack: +0x80's +0x158 closed, when there is a +0x80.
+    void leavePart80();
+
     struct Part12C {
         uint8_t m10 = 0;   // +0x10
         uint8_t m11 = 0;   // +0x11
@@ -605,6 +635,7 @@ struct Object007142C8 {
     // +0x136: what the save keeps of it. +0xF0 of it are 20 numbers, each of 0 to 19 once (0x00320CF8 puts them in order),
     // and +0x104 after them a number below 5.
     uint8_t m136[0x200] = {};
+    uint16_t m33E = 0;         // +0x33E: bits; 0x80 as Link goes through a crack
 
     // 0x0051C84C, in the main game only: the save's 0x200 bytes taken, the 20 numbers put in order when one of 0 to 19 is
     // not there, and the number after them held to 4.
@@ -659,6 +690,7 @@ struct Object0070FB60 {
             int32_t m28 = 0;   // +0x28
         };
         uint32_t m2CC = 0;     // +0x2CC: his number among the actors
+        uint32_t m2E0 = 0;     // +0x2E0: an actor's
         float m368[3] = {};    // +0x368: his place, as he was last put somewhere
         Part1C m3D0;           // +0x3D0: his place
         Part40C part40C;   // +0x40C
@@ -712,6 +744,9 @@ struct Object0070FB60 {
     // 0x005568B0: +0x10's byte +0x598 (what it is in play is not traced: the second music machine's PlayerDownResurge
     // waits for it).
     uint8_t part10Byte598() const;
+
+    // 0x00361658: bit 1 of the Player's +0x2E0 set.
+    void setPlayerBit1();
 
     // 0x0055693C (0x0053ECF8 inline): where the joint at the model's +0x80 is.
     void jointPosition(float out[3]) const;

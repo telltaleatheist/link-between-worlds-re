@@ -355,6 +355,8 @@ public:
     void setUp3D();
     // 0x00297648: each entry's +0x4A cleared: startSound refuses until it is set.
     void refuseStarts();
+    // 0x0029753C: each entry's +0x49 and +0x4A set and +0x4B cleared: sounds may start.
+    void allowStarts();
     // 0x002977C8, each frame: the ramp +0x74 stepped, its value kept at +0x90; then each object of the second list
     // stepped, and one with no sound left, no +0x38 and no +0x4D moved to the end of the first.
     void calc();

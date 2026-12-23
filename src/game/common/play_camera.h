@@ -124,6 +124,8 @@ struct CameraStates {
     // 0x001E8660: the view with that number left, and the one now on top taken up again. `newest`: it was on top. False
     // when there is none; `handle` is 0 after either.
     bool leave(bool& newest, int32_t& handle);
+    // 0x001E8B28: every view that follows Link given 0.0 at its +0x108.
+    void clear108();
     // 0x00530780: the pose and StereoLook kept last; false with none.
     bool last(CameraPose& pose, StereoLook& look) const;
 
@@ -162,6 +164,7 @@ struct CameraView {
     bool lookTo(int32_t& handle, const float place[3], const PlacedLook& look, int32_t frames, int32_t mode, const float limits[3]);
     // 0x001E8268, which runs on into the states' change: that view now looks at `place`.
     bool lookOn(int32_t handle, const float place[3], const PlacedLook& look);
+    void clearStates108();   // 0x001E8B20: CameraStates::clear108
     // 0x001212EC: that view let go of, the camera on its way back for `frames`, or there at once with 0.
     bool lookAway(int32_t& handle, int32_t frames, int32_t mode);
 
