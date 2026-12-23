@@ -182,6 +182,36 @@ sead::Heap* parentOf(bool inTasks, sead::Heap* root) {
 
 }  // namespace
 
+void gameThreadsImage(BlockImage& image) {
+    const albw::EngineSingleton* const e = albw::EngineSingleton::sInstance;
+    for (const albw::GameThread* t : {static_cast<const albw::GameThread*>(e->backgroundLoad), static_cast<const albw::GameThread*>(e->save),
+                                      static_cast<const albw::GameThread*>(e->gameCoin)}) {
+        if (t == gFreed)
+            continue;   // given back: only the heap's tree shows it
+        auto d = gDestroyed.find(t);
+        if (d == gDestroyed.end())
+            writeGameThread(image, *t);
+        else
+            writeDestroyedGameThread(image, *t, d->second);
+    }
+    writeBusyThreads(image);
+    const albw::Singleton007125B0* b0 = albw::Singleton007125B0::sInstance;
+    const uint32_t b0At = sead::Heap::address3ds(b0);
+    BlockImage::Writer l = image.at(b0At + 0x10);
+    auto node = [&](const sead::ListNode* n) {
+        return n == &b0->list10.startEnd
+                   ? b0At + 0x10
+                   : static_cast<const sead::TListNode<albw::GameThread>*>(n)->data->objectAddress3ds + 0x90;
+    };
+    l.u32(0, node(b0->list10.startEnd.prev));
+    l.u32(4, node(b0->list10.startEnd.next));
+    l.u32(8, uint32_t(b0->list10.count));
+    BlockImage::Writer c = image.at(b0At + 0x40);
+    c.u32(0, 1);
+    c.u32(4, 0);
+    c.u32(8, 0);
+}
+
 bool bootOp(const std::string& text, sead::Heap* root, std::vector<std::string>& calls, std::string& answer,
             std::string& blocks, std::vector<const sead::Heap*>& heaps) {
     std::stringstream words(text);
@@ -438,36 +468,12 @@ bool bootOp(const std::string& text, sead::Heap* root, std::vector<std::string>&
             } else if (op == "btdel") {
                 gDestroyed[threads[i]] = destroyGameThread(threads[i]);
             }
-            for (const albw::GameThread* t : threads) {
-                if (t == gFreed)
-                    continue;   // given back: only the heap's tree shows it
-                auto d = gDestroyed.find(t);
-                if (d == gDestroyed.end())
-                    writeGameThread(image, *t);
-                else
-                    writeDestroyedGameThread(image, *t, d->second);
-            }
-            writeBusyThreads(image);
+            gameThreadsImage(image);
             if (gSaveFilled && albw::SaveData::sInstance) {
                 albw::SaveData& s = *albw::SaveData::sInstance;
                 image.at(sead::Heap::address3ds(&s) + kSaveFrom).bytes(0, saveBytes(s), kSaveSize - kSaveFrom);
                 save_image::random(image);
             }
-            const albw::Singleton007125B0* b0 = albw::Singleton007125B0::sInstance;
-            const uint32_t b0At = sead::Heap::address3ds(b0);
-            BlockImage::Writer l = image.at(b0At + 0x10);
-            auto node = [&](const sead::ListNode* n) {
-                return n == &b0->list10.startEnd
-                           ? b0At + 0x10
-                           : static_cast<const sead::TListNode<albw::GameThread>*>(n)->data->objectAddress3ds + 0x90;
-            };
-            l.u32(0, node(b0->list10.startEnd.prev));
-            l.u32(4, node(b0->list10.startEnd.next));
-            l.u32(8, uint32_t(b0->list10.count));
-            BlockImage::Writer c = image.at(b0At + 0x40);
-            c.u32(0, 1);
-            c.u32(4, 0);
-            c.u32(8, 0);
             image_used = true;
         }
     } else if (op == "bev") {   // nn::os's light event put through each step given

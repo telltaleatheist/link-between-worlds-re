@@ -1232,7 +1232,7 @@ def game_input(c):
 ENGINE_PREPARE_FUNCTIONS = [(0x00297AD8, 328), (0x00689894, 148), (0x0014A6A4, 104), (0x0014A728, 232),
                             (0x0025D640, 156), (0x003AE8B8, 212), (0x0025D488, 92), (0x0034B2BC, 108),
                             (0x0049BD40, 12), (0x0034B278, 20), (0x0049BE9C, 16), (0x0025D5C8, 92), (0x0025D624, 28),
-                            (0x0025D598, 44), (0x001E2664, 104), (0x001E2720, 88), (0x003AE744, 124),
+                            (0x0025D598, 44), (0x001E2664, 104), (0x001E2720, 88),
                             (0x0010A7BC, 196), (0x0010A884, 80), (0x0010A8D4, 100), (0x001080D4, 180),
                             (0x0049F688, 84),
                             # the threads' teardown and GameCoin's work (ALBW-161)
@@ -1267,13 +1267,6 @@ ENGINE_PREPARE_WAIVE = (
     [(0x001E26B8, 'held'), (0x001E26C8, 'run')] +
     # 0x001E2720: a node at the list's offset (an element at address 0) never comes.
     [(0x001E2754, 'held')] +
-    # 0x003AE744: a load request (state 1) runs the World loader's work (0x003AE758 on), not ported: a later story of the
-    # loader.
-    [(0x003AE754, 'failed'), (0x003AE758, 'run'), (0x003AE75C, 'run'), (0x003AE760, 'run'), (0x003AE764, 'run'),
-     (0x003AE768, 'run'), (0x003AE76C, 'run'), (0x003AE770, 'run'), (0x003AE774, 'run'), (0x003AE778, 'run'),
-     (0x003AE77C, 'run'), (0x003AE780, 'run'), (0x003AE784, 'run'), (0x003AE788, 'run'), (0x003AE78C, 'run'),
-     (0x003AE790, 'run'), (0x003AE794, 'run'), (0x003AE798, 'run'), (0x003AE79C, 'run'), (0x003AE7A0, 'run'),
-     (0x003AE7A4, 'run'), (0x003AE7A8, 'run'), (0x003AE7AC, 'run'), (0x003AE7B0, 'run')] +
     # nn::os::LightEvent: the exclusive store's retries and the race checks after a failed compare happen only when
     # another core writes the word between the load and the store; the state is only -2 to 1; and a manual-clear event
     # waited for unsignaled (0x0010A7F8) needs a second thread to signal it, which no event here has (all are

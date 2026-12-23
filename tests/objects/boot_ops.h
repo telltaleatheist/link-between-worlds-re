@@ -19,6 +19,10 @@ void setRootTask(sead::TaskBase* task);
 bool bootOp(const std::string& text, sead::Heap* root, std::vector<std::string>& calls, std::string& answer,
             std::string& blocks, std::vector<const sead::Heap*>& heaps);
 
+// The three game threads after 'bprep', with the list of the parked and the array of the busy (startup_boot.py's thread_pieces).
+class BlockImage;
+void gameThreadsImage(BlockImage& image);
+
 }  // namespace objtest
 
 #endif

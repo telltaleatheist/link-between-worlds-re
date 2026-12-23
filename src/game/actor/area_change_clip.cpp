@@ -5,6 +5,7 @@
 #include "game/collision/collision_mgr.h"
 #include "game/common/not_ported.h"
 #include "game/common/object_00709df8.h"
+#include "game/common/room_exit.h"
 #include "game/common/stage_lookups.h"
 #include "game/common/stage_object.h"
 #include "game/engine/vec_math.h"
@@ -107,6 +108,23 @@ void AreaChangeClip::inside() {
             continue;
         notPorted(0x00291CF0);   // Link sent to the entrance
     }
+}
+
+// 0x0060A600
+Actor* AreaLoad::make(const Placement& record) { return game_new<AreaLoad>(record); }
+
+AreaLoad::AreaLoad(const Placement& record_) : ActorClip(record_) {
+    CollisionMgr::remove(*collider);
+    exitRoom(&to, record);
+}
+
+// 0x004C5D28
+void AreaLoad::inside() {
+    if (!Object0070FB60::check53FD24(Object0070FB60::sInstance) || to.kind == -1)
+        return;
+    if (!Object00709DF8::sInstance)   // FIX (A): docs/fixes.md
+        originalFaults(0x004EF654, "no world: its +0x80 is read through null");
+    Object00709DF8::sInstance->readAhead(to);
 }
 
 }  // namespace albw

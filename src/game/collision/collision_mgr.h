@@ -87,6 +87,8 @@ public:
     // 0x004A7F00: its shapes taken as standing still, it goes in the list `layer` of its room, or of every room when its own
     // is below 0.
     static void addToRoom(CollisionMgr* mgr, Collider& collider, uint32_t layer);
+    // 0x004A8304: a collider taken out of the list it is in, if any. The manager it is given is not looked at.
+    static void remove(Collider& collider);
     // 0x00581A18: the cell of a place in a room: 2 by 2 each, 26 by 26 of them about the room's middle; a place outside takes
     // the nearest.
     static uint32_t cellOf(const float place[3], int32_t room);

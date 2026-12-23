@@ -3,6 +3,7 @@
 #define ALBW_GAME_ACTOR_AREA_CHANGE_CLIP_H
 
 #include "game/common/actors.h"
+#include "game/common/object_00709df8.h"
 
 namespace albw {
 
@@ -39,6 +40,21 @@ public:
 
     const char* effectsName() const override { return ""; }   // 0x00539BD4 (the part's 0x0058F2E8)
     void inside() override;                                   // 0x002611BC
+};
+
+// A strip along a field's edge: while Link stands in it the files of the field beyond are read ahead (actor 358, "AreaLoad",
+// vtable 0x006EBAC4, the part's 0x006EBB1C). Nothing touches it: its collider is in no list.
+class AreaLoad final : public ActorClip {
+public:
+    static constexpr uint32_t k3dsSize = 0x430;
+    static Actor* make(const Placement& record);   // 0x0060A600
+
+    explicit AreaLoad(const Placement& record_);
+
+    const char* effectsName() const override { return ""; }   // 0x00584208 (the part's 0x0058F3F0)
+    void inside() override;                                   // 0x004C5D28
+
+    Room to;   // +0x424: the field its record names
 };
 
 }  // namespace albw

@@ -29,6 +29,7 @@
 #include "game/common/not_ported.h"
 #include "game/common/world_objects.h"
 #include "game/sead/resource_mgr.h"
+#include "game/sdk/ctr_host.h"
 #include "game/sdk/h3d_model.h"
 #include "game/sdk/rom_fs.h"
 #include "platform/fs/rom_host.h"
@@ -67,6 +68,8 @@ public:
     char mode = 'a';
 };
 
+int32_t gSlowRead = 0;     // slowRead
+int64_t gSlowNs = 0;
 int32_t gStopAtRead = 0;   // 'nstream' (neighbor_ops.h): the read that finds the root's reading stopped as it starts (0: none)
 
 // The dump's RomFS, each call logged and the queued answers given first (startup_romfs.py).
@@ -137,6 +140,8 @@ public:
                 count = 0;
         }
         calls->push_back("Rr:" + hex(size) + "@" + hex(uint64_t(position)) + "=" + hex(got) + "," + hex(uint32_t(count)));
+        if (gSlowRead > 0 && --gSlowRead == 0)
+            nn::os::SleepThread(gSlowNs);
         return got;
     }
     uint32_t getSize(uint32_t handle, int64_t* size) override {
@@ -1381,6 +1386,13 @@ bool resloadOp(const std::string& text, std::string& answer, std::string& blocks
 #include "neighbor_ops.h"
 
 namespace objtest {
+
+void slowRead(int32_t k, int64_t ns) {
+    gSlowRead = k;
+    gSlowNs = ns;
+}
+
+std::string archiveRecordWords(const albw::ArchiveRecord* record) { return recordWords(record); }
 
 void installTestRom(std::vector<std::string>* calls) {
     gRom.calls = calls;

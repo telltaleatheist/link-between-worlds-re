@@ -3,6 +3,7 @@
 // the tables and constants the code reads from it.
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <array>
 #include <deque>
@@ -24,6 +25,9 @@
 
 using namespace albw::player;
 using link_harness::World;
+
+// The world names what reads the next field (src/game/common/read_ahead.cpp), which Link's own code never asks for.
+void albw::Object00709DF8::makeArchive(const sead::ResourceLoadArg*) { std::abort(); }
 
 namespace {
 

@@ -150,6 +150,22 @@ class Boot:
         self.coin_hooked = False
         self.coin_only = False   # 'bcoinset': the coin library hooked without the save archive
 
+    def thread_pieces(self):
+        """The three game threads after 'bprep', with the list of the parked and the array of the busy: [(address, size)]."""
+        o = self.orig
+        threads = [o.u32(o.u32(ENGINE) + 0x1128 + 4 * i) for i in range(3)]
+        b0, busy = o.u32(PARKED), o.u32(BUSY)
+        # the busy array was made before 'bprep': its words are compared whole, written or not
+        self.watch.written.update(range(busy + 0x14, busy + 0x38))
+        pieces = [(b0 + 0x10, 0xC), (b0 + 0x40, 0xC), (busy + 0x14, 0x24)]
+        for t, size in zip(threads, THREAD_SIZES):
+            if t in self.freed:   # given back: only the heap's tree shows it
+                continue
+            pieces.append((t, size))
+            if t not in self.destroyed:   # a destroyed thread's queue buffer and OS object were given back
+                pieces += [(o.u32(t + 0x1C), 8), (o.u32(t + 0x7C), 8)]
+        return pieces
+
     def _cfg_hooks(self):
         """nn::cfg's reads answered from self.cfg and logged, each returning at once."""
         from unicorn import UC_HOOK_CODE
@@ -463,15 +479,7 @@ class Boot:
                     o.call(o.u32(o.u32(threads[n])), [threads[n]])   # slot +0x00, as a heap's destruction does
             finally:
                 self.watch.stop()
-            # the busy array was made before 'bprep': its words are compared whole, written or not
-            self.watch.written.update(range(busy + 0x14, busy + 0x38))
-            pieces = [(b0 + 0x10, 0xC), (b0 + 0x40, 0xC), (busy + 0x14, 0x24)]
-            for t, size in zip(threads, THREAD_SIZES):
-                if t in self.freed:   # given back: only the heap's tree shows it
-                    continue
-                pieces.append((t, size))
-                if t not in self.destroyed:   # a destroyed thread's queue buffer and OS object were given back
-                    pieces += [(o.u32(t + 0x1C), 8), (o.u32(t + 0x7C), 8)]
+            pieces = self.thread_pieces()
             save = o.u32(SAVE)
             if self.save_filled and save:   # filled on both sides: compared whole, written or not
                 self.watch.written.update(range(save + SAVE_FROM, save + SAVE_SIZE))

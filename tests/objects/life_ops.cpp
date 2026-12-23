@@ -105,10 +105,17 @@ struct Target final : albw::CollisionTarget {
                 push[i] += add[i];
         if (stops)
             CollisionMgr::sInstance->stop = 1;
+        if (stands) {
+            for (int i = 0; i < 3; ++i)
+                if (!(q.shape->boxMin[i] <= stands[i] && stands[i] <= q.shape->boxMax[i]))
+                    return false;
+            return true;
+        }
         return answer;
     }
     uint32_t index = 0;
     bool answer = false, stops = false;
+    const float* stands = nullptr;   // 'lvstand': it answers by whether this is in the shape's box
     float add[6] = {};
 };
 
@@ -137,6 +144,9 @@ alignas(albw::PlayCamera) unsigned char gCamera[sizeof(albw::PlayCamera)];   // 
 alignas(albw::CameraView) unsigned char gView[sizeof(albw::CameraView)];
 albw::Object0070FB60 gLink;
 albw::Object0070FB60::Part1C gLinkPlace;
+albw::Object0070FB60::Part14 gLinkState;   // its +0x14 ('lvgo')
+bool gGo;
+float gStands[12][3];
 albw::PlaceFlagList* gLists[16];
 
 // The object at 0x0070A500 and what of it an actor's maker reads.
@@ -240,10 +250,11 @@ void actor(BlockImage& img, const albw::Actor* a) {
     const Writer w = img.block(a);
     const auto* const s = dynamic_cast<const Actor006F64F4*>(a);
     const auto* const clip = dynamic_cast<const albw::ActorClip*>(a);
-    clear(w, clip ? 0x424 : s ? 0x40C : 0x320);
+    const auto* const strip = dynamic_cast<const albw::AreaLoad*>(a);
+    clear(w, strip ? 0x430 : clip ? 0x424 : s ? 0x40C : 0x320);
     placementImage(w.sub(4), a->record);
     w.u32(4, profileWord(a->record.profile));
-    w.u32(0, dynamic_cast<const albw::AreaChangeClip*>(a) ? 0x006D6DA8 : clip ? 0x006C7E28 : s ? 0x006C7D70 : 0x006ED844);
+    w.u32(0, strip ? 0x006EBAC4 : dynamic_cast<const albw::AreaChangeClip*>(a) ? 0x006D6DA8 : clip ? 0x006C7E28 : s ? 0x006C7D70 : 0x006ED844);
     w.u32(0x2C8, a->heap ? a->heap->objectAddress3ds : 0);
     w.u32(0x2CC, a->m2CC);
     w.u32(0x2D0, profileWord(a->profile));
@@ -264,7 +275,7 @@ void actor(BlockImage& img, const albw::Actor* a) {
     w.u32(0x31C, a->told2E4.connected);
     if (!s)
         return;
-    w.u32(0x320, clip ? (dynamic_cast<const albw::AreaChangeClip*>(a) ? 0x006D6E00 : 0x006C7E80) : 0x006C7DC4);
+    w.u32(0x320, strip ? 0x006EBB1C : clip ? (dynamic_cast<const albw::AreaChangeClip*>(a) ? 0x006D6E00 : 0x006C7E80) : 0x006C7DC4);
     const albw::ActorEffects& e = s->effects;
     const Writer x = w.sub(0x324);
     sound_image::disposer(x, 0x006E34E8, e);
@@ -319,6 +330,12 @@ void actor(BlockImage& img, const albw::Actor* a) {
     w.u16(0x418, clip->flags);
     w.u32(0x41C, clip->heldBy ? 1 : 0);
     w.u32(0x420, clip->looks);
+    if (strip) {
+        w.u8(0x424, uint8_t(strip->to.kind));
+        w.u32(0x428, uint32_t(strip->to.number));
+        w.u16(0x42C, uint16_t(strip->to.m08));
+        w.u8(0x42E, strip->to.m0A);
+    }
     shape(img, clip->shape);
     collider(img, clip->collider);
     collider(img, clip->second);
@@ -691,6 +708,23 @@ bool lifeOp(const std::string& text, std::string& answer, std::string& blocks, s
             gLinkPlace.m08 = asFloat(x(2));
         }
         return true;
+    } else if (op == "lvgo") {
+        gLink.m14 = w.at(0) == "none" ? nullptr : &gLinkState;
+        gGo = w[0] == "1";
+        gLinkState.check53FD30 = [](albw::Object0070FB60::Part14&, uint32_t flag) {
+            log("g" + hex(flag));
+            return gGo;
+        };
+        return true;
+    } else if (op == "lvstand") {
+        words(w, 1, gStands[x(0)], 3);
+        gTargets.at(x(0))->stands = gStands[x(0)];
+        return true;
+    } else if (op == "lvexit") {
+        gRecord.arg0 = uint16_t(x(0));
+        gRecord.arg10 = uint16_t(x(1));
+        gRecord.arg11 = uint16_t(x(2));
+        return true;
     } else if (op == "lvprof") {
         albw::ActorProfile& p = *albw::actorProfile(x(0));
         p.m23 = uint8_t(x(1));
@@ -748,6 +782,7 @@ bool lifeOp(const std::string& text, std::string& answer, std::string& blocks, s
                                : w[0] == "s" ? construct<Actor006F64F4>()
                                : w[0] == "k" ? construct<KindOutOfView>()
                                : w[0] == "c" ? construct<albw::ActorClip>()
+                               : w[0] == "l" ? albw::AreaLoad::make(gRecord)
                                              : albw::AreaChangeClip::make(gRecord);
         gMade.push_back(a);
         answer = hex(a3(a));
@@ -798,6 +833,8 @@ bool lifeOp(const std::string& text, std::string& answer, std::string& blocks, s
         c->update();
         if (x(5) != 2)
             (x(5) ? CollisionMgr::addToRoom : CollisionMgr::add)(CollisionMgr::sInstance, *c, x(4));
+    } else if (op == "lvcolout") {
+        CollisionMgr::remove(*gColliders.at(x(0)));
     } else if (op == "lvcoldrop") {
         gColliders.at(x(0))->~Collider();
         gColliders.erase(gColliders.begin() + long(x(0)));

@@ -35,6 +35,8 @@ public:
 
     // 0x001E2720: each game thread parked in the list at +0x10 (0x001E2664) taken off and woken.
     void wakeAll();
+    // 0x001E256C: the calling thread sleeps `us` microseconds, with `wake` once the parked threads are woken (wakeAll).
+    static void sleepFor(int32_t us, bool wake);
     // 0x001E26CC: under the lock, the thread's node (at the list's offset, +0x1C) taken out of the list at +0x10 when it
     // is there (0x0058080C).
     void unpark(GameThread* thread);

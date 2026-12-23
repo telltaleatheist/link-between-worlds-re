@@ -163,8 +163,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00102C30	16	honest	src/work5/templater/gen/func_00102C30.cpp	unknown	no evidence	src/work5/templater/gen/func_00102C30.cpp (upstream source, built natively)	upstream_unknown_1		free		
 00102C40	440	unmatched		unknown	no evidence						
 00102DF8	16	honest	src/work8/lead/matched_1020/00102DF8.c	unknown	no evidence	src/work8/lead/matched_1020/00102DF8.c (upstream source, built natively)	upstream_unknown_1		free		
-00102E08	12	honest	src/work7/gpt15/func_00102E08.cpp	sdk/system	sdk: albw-native area 'apt'				free*: an integer passed as a pointer		00102E14
-00102E14	44	honest	src/work7/gpt15/variants/00102E14/v0.cpp	sdk/system	sandwich: 7 unlabelled between 00102E08 and 00103128				free		
+00102E08	12	honest	src/work7/gpt15/func_00102E08.cpp	sdk/system	sdk: albw-native area 'apt'	src/game/app/game_threads.cpp albw::BackgroundLoadThread::work	read_ahead		free*: an integer passed as a pointer		00102E14
+00102E14	44	honest	src/work7/gpt15/variants/00102E14/v0.cpp	sdk/system	sandwich: 7 unlabelled between 00102E08 and 00103128	src/game/app/game_threads.cpp albw::BackgroundLoadThread::work	read_ahead		free		
 00102E40	372	unmatched		sdk/system	sandwich: 7 unlabelled between 00102E08 and 00103128						
 00102FB4	80	honest	src/work8/lead/matched_1020/00102FB4.cpp	sdk/system	sandwich: 7 unlabelled between 00102E08 and 00103128				casts		
 00103004	92	unmatched		sdk/system	sandwich: 7 unlabelled between 00102E08 and 00103128						
@@ -718,9 +718,9 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00115EF8	24	unmatched		unknown	no evidence						
 00115F10	24	unmatched		sdk/system	sdk: albw-native area 'os-threads/sync'						
 00115F28	12	unmatched		sdk/system	sdk: albw-native area 'time'						
-00115F34	752	unmatched		crt/runtime	sdk: albw-native area 'crt/libc'						
+00115F34	752	unmatched		crt/runtime	sdk: albw-native area 'crt/libc'	src/game/app/main_singletons.cpp albw::Singleton007125B0::sleepFor (the unsigned one, under the signed)	read_ahead				
 00116224	40	unmatched		crt/runtime	sdk: albw-native area 'crt/libc'	src/game/crt/runtime_leaves.cpp shift_right_s64	leaf_shift_right_s64				
-0011624C	80	unmatched		crt/runtime	sdk: albw-native area 'crt/libc'						
+0011624C	80	unmatched		crt/runtime	sdk: albw-native area 'crt/libc'	src/game/app/main_singletons.cpp albw::Singleton007125B0::sleepFor (the signed one)	read_ahead				
 0011629C	240	unmatched		crt/runtime	sdk: albw-native area 'crt/libc'	src/game/crt/c_string.cpp gameStrncmp (the host's strncmp)	startup_layout_archive				
 0011638C	20	honest	src/work7/gpt15/func_0011638C.cpp	crt/runtime	sandwich: 1 unlabelled between 0011629C and 001163A0				free		001163A0
 001163A0	136	unmatched		crt/runtime	sdk: albw-native area 'crt/libc'	src/game/effect/effect_resource.cpp, src/game/sdk/gx_tiling.cpp (std::memcpy)	startup_effect_resource,startup_render_setup				
@@ -729,7 +729,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001164C4	16	honest	src/work8/lead/matched_1020/001164C4_replace_pragma1126.c	crt/runtime	sdk: albw-native area 'crt/libc'				free		
 001164D4	32	honest	src/work8/opus_tiny/f1164D4.cpp	crt/runtime	sandwich: 1 unlabelled between 001164C4 and 001164F4				layout		001164F4
 001164F4	64	unmatched		crt/runtime	sdk: albw-native area 'crt/libc'	src/game/common/mem_copy.cpp albw::mem_clr	startup_save_thread				
-00116534	4	honest	src/work8/audit_reloc/fix/src/00116534.cpp	unknown	no evidence				free		
+00116534	4	honest	src/work8/audit_reloc/fix/src/00116534.cpp	unknown	no evidence	src/game/app/main_singletons.cpp albw::Singleton007125B0::sleepFor (its answer to a division by 0, which none is)	read_ahead		free		
 00116538	28	honest	src/work7/gpt15/func_00116538.cpp	unknown	no evidence				free		
 00116554	28	honest	src/work7/gpt15/func_00116554.cpp	unknown	no evidence				free		
 00116570	28	honest	src/work7/gpt15/func_00116570.cpp	unknown	no evidence				free		
@@ -4933,7 +4933,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001E1EDC	1384	unmatched		engine	string: %s/%s (1)	src/game/app/resource_root.cpp albw::ResourceRoot::load	startup_resource_load,startup_render_setup				
 001E2444	232	unmatched		unknown	no evidence	src/game/app/resource_root.cpp albw::ResourceRoot::findDevice	startup_resource_load				
 001E252C	64	honest	src/work4/agent1/func_001E252C.cpp	unknown	no evidence				free		
-001E256C	172	unmatched		unknown	no evidence						
+001E256C	172	unmatched		unknown	no evidence	src/game/app/main_singletons.cpp albw::Singleton007125B0::sleepFor	read_ahead				
 001E2618	76	honest	src/work8/lead/matched_1020/001E2618_replace_prov1.cpp	unknown	no evidence				layout		
 001E2664	104	honest	src/work4/gpt/swap/func_001E2664.cpp	unknown	no evidence	src/game/app/game_threads.cpp albw::GameThread::park (inlined)	startup_engine_prepare		layout		
 001E26CC	84	honest	src/work8/lead/matched_1020/001E26CC_replace_prov1.cpp	unknown	no evidence	src/game/app/main_singletons.cpp albw::Singleton007125B0::unpark	startup_engine_prepare		layout		
@@ -11902,9 +11902,9 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003AE624	16	honest	src/work7/gpt18/func_003AE624.cpp	unknown	no evidence				layout		
 003AE634	60	honest	src/work7/gpt18/func_003AE634.cpp	unknown	no evidence	src/game/player/effect_slots.cpp albw::player::EffectSlot6E8F7C::update	link_slots_hook		layout		
 003AE670	212	honest	src/work8/lead/matched_1020/003AE670.cpp	unknown	no evidence				layout		
-003AE744	128	unmatched		unknown	no evidence						
-003AE7C4	48	honest	src/work7/gpt18/func_003AE7C4.cpp	unknown	no evidence				free		
-003AE7F4	196	honest	src/work8/lead/matched_1020/003AE7F4_replace_pragma1126.c	unknown	no evidence				casts		
+003AE744	128	unmatched		unknown	no evidence	src/game/app/game_threads.cpp albw::BackgroundLoadThread::work	startup_engine_prepare,read_ahead				
+003AE7C4	48	honest	src/work7/gpt18/func_003AE7C4.cpp	unknown	no evidence	src/game/app/game_threads.cpp albw::BackgroundLoadThread::waitIdle	read_ahead		free		
+003AE7F4	196	honest	src/work8/lead/matched_1020/003AE7F4_replace_pragma1126.c	unknown	no evidence	src/game/app/game_threads.cpp albw::BackgroundLoadThread::request	read_ahead		casts		
 003AE8B8	244	unmatched		unknown	no evidence	src/game/app/game_threads.cpp albw::BackgroundLoadThread::BackgroundLoadThread	startup_engine_prepare				
 003AE9AC	256	unmatched		unknown	no evidence						
 003AEAAC	44	honest	src/work7/gpt26/func_003AEAAC.cpp	unknown	no evidence	src/game/app/game_threads.cpp albw::BackgroundLoadThread::destroyAndFree	startup_engine_prepare		layout		
@@ -16812,7 +16812,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004A7620	2272	unmatched		unknown	no evidence						
 004A7F00	304	unmatched		graphics-code	symbol: ModelMgr(*data_00709D28)::regist(Model*, s32)	src/game/collision/collision_mgr.cpp albw::CollisionMgr::addToRoom	actor_life				
 004A8030	724	unmatched		unknown	no evidence						
-004A8304	48	honest	src/work7/gpt28/func_004A8304.cpp	unknown	no evidence				layout		
+004A8304	48	honest	src/work7/gpt28/func_004A8304.cpp	unknown	no evidence	src/game/collision/collision_mgr.cpp albw::CollisionMgr::remove	read_ahead_strip		layout		
 004A8334	560	unmatched		unknown	no evidence						
 004A8564	172	honest	src/work8/lead/matched_1020/004A8564.cpp	unknown	no evidence				layout		
 004A8610	284	unmatched		unknown	no evidence						
@@ -17200,8 +17200,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004C5AF0	60	honest	src/work7/ds6/func_004C5AF0.cpp	unknown	no evidence				free		
 004C5B2C	340	unmatched		unknown	no evidence	src/game/common/actors_start.cpp albw::Object00706E20::Object00706E20	actor_life				
 004C5C80	168	unmatched		unknown	no evidence	src/game/common/actors_start.cpp albw::Object00706E20::deleteAll	actor_life				
-004C5D28	84	honest	src/work7/ds6/func_004C5D28.cpp	unknown	no evidence				layout		
-004C5D7C	4	honest	src/work4/agent1/func_001E2800.cpp	unknown	no evidence				free		
+004C5D28	84	honest	src/work7/ds6/func_004C5D28.cpp	unknown	no evidence	src/game/actor/area_change_clip.cpp albw::AreaLoad::inside	read_ahead_strip,read_ahead		layout		
+004C5D7C	4	honest	src/work4/agent1/func_001E2800.cpp	unknown	no evidence	src/game/actor/area_change_clip.h albw::AreaLoad (its destructor)	read_ahead_strip		free		
 004C5D80	40	honest	src/work7/gpt20/func_004C5D80.cpp	enemies	callers: all 5 callers are enemies	src/game/app/streetpass.cpp albw::CecBox::start	startup_save_box		free		
 004C5DA8	476	honest	src/work8/opus5/004C5DA8.cpp	unknown	no evidence				free		
 004C5F84	832	unmatched		unknown	no evidence						
@@ -17865,8 +17865,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004EF2E4	292	unmatched		world	sandwich-wide: 35 unlabelled between 004EE8DC and 004F0B30						
 004EF408	16	honest	src/work7/gpt20/func_004EF408.cpp	world	sandwich-wide: 35 unlabelled between 004EE8DC and 004F0B30				free		004EF418
 004EF418	528	unmatched		unknown	no evidence						
-004EF628	36	honest	src/work7/gpt28/func_004EF628.cpp	world	sandwich-wide: 35 unlabelled between 004EE8DC and 004F0B30				layout		
-004EF64C	416	unmatched		world	sandwich-wide: 35 unlabelled between 004EE8DC and 004F0B30						
+004EF628	36	honest	src/work7/gpt28/func_004EF628.cpp	world	sandwich-wide: 35 unlabelled between 004EE8DC and 004F0B30	src/game/common/read_ahead.cpp albw::Object00709DF8::makeArchive	read_ahead		layout		
+004EF64C	416	unmatched		world	sandwich-wide: 35 unlabelled between 004EE8DC and 004F0B30	src/game/common/read_ahead.cpp albw::Object00709DF8::readAhead	read_ahead				
 004EF7EC	656	unmatched		world	sandwich-wide: 35 unlabelled between 004EE8DC and 004F0B30						
 004EFA7C	52	honest	src/work7/gpt20/func_004EFA7C.cpp	world	sandwich-wide: 35 unlabelled between 004EE8DC and 004F0B30				layout		
 004EFAB0	52	honest	src/work7/gpt28/func_004EFAB0.cpp	world	sandwich-wide: 35 unlabelled between 004EE8DC and 004F0B30				layout		
@@ -19448,7 +19448,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0053FB2C	336	honest	src/work8/fam_rtti2/func_0053FB2C.cpp	unknown	no evidence				layout		
 0053FC7C	132	honest	src/work8/lead/matched_1020/0053FC7C_replace_pragma1126.c	unknown	no evidence				casts		
 0053FD00	36	honest	src/work7/gpt21/func_0053FD00.cpp	unknown	no evidence				free		
-0053FD24	12	honest	src/work5/templater/gen/func_0053FD24.cpp	unknown	no evidence				layout		0053FD30
+0053FD24	12	honest	src/work5/templater/gen/func_0053FD24.cpp	unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070FB60::check53FD24	read_ahead_strip,read_ahead		layout		0053FD30
 0053FD30	440	unmatched		unknown	no evidence	src/game/player/state_machine.cpp albw::player::StateMachine::check53FD30	link_machine_check, link_machine_update				
 0053FEE8	8	honest	src/work8/nm1/fh_0053FEE8.cpp	unknown	no evidence				layout		0053FEF0
 0053FEF0	28	honest	src/work8/nm1/real53FEE8.cpp	unknown	no evidence				layout		
@@ -21214,7 +21214,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00584150	88	honest	src/work8/lead/matched_1020/00584150_replace_prov1.cpp	unknown	no evidence	src/game/common/actors.cpp albw::Object00706E20::showsModelOf	startup_model_cull		free		
 005841A8	48	honest	src/work7/gpt29/func_005841A8.cpp	unknown	no evidence	src/game/common/actors.cpp albw::Object00706E20::findKind	startup_sound_commands		layout		
 005841D8	48	honest	src/work7/gpt29/func_005841D8.cpp	unknown	no evidence				layout		
-00584208	12	honest	src/work5/templater/gen/func_00584208.cpp	unknown	no evidence				free		
+00584208	12	honest	src/work5/templater/gen/func_00584208.cpp	unknown	no evidence	src/game/actor/area_change_clip.h albw::AreaLoad::effectsName	read_ahead_strip		free		
 00584214	340	honest	src/work7/ds7/chain4base.cpp	unknown	no evidence				layout		
 00584368	136	unmatched		unknown	no evidence						
 005843F0	56	honest	src/work8/lead/matched_1020/005843F0.c	unknown	no evidence				free		
@@ -21659,7 +21659,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0058F3D4	8	honest	src/work5/templater/gen/func_0058F3D4.cpp	unknown	no evidence				free		
 0058F3DC	12	honest	src/work5/templater/gen/func_0058F3DC.cpp	unknown	no evidence				free		
 0058F3E8	8	honest	src/work5/templater/gen/func_0058F3E8.cpp	unknown	no evidence				free		
-0058F3F0	12	honest	src/work5/templater/gen/func_0058F3F0.cpp	unknown	no evidence				free		
+0058F3F0	12	honest	src/work5/templater/gen/func_0058F3F0.cpp	unknown	no evidence	src/game/actor/area_change_clip.h albw::AreaLoad::effectsName (from its part at +0x320)	read_ahead_strip		free		
 0058F3FC	12	honest	src/work5/templater/gen/func_0058F3FC.cpp	unknown	no evidence				layout		
 0058F408	12	honest	src/work5/templater/gen/func_0058F408.cpp	unknown	no evidence				layout		
 0058F414	40	honest	src/work7/gpt29/func_0058F414.cpp	unknown	no evidence	src/work7/gpt29/func_0058F414.cpp (upstream source, built natively); src/game/sound/sound_3d.cpp albw::sound::Part10C484::updateArg (by hand: what the sound's update calls)	upstream_unknown_18,sound_ambient,gamesound_3d		free		
@@ -23517,7 +23517,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0060A56C	60	honest	src/work8/lead/matched_1020/0060A56C.cpp	unknown	no evidence				layout		
 0060A5A8	44	honest	src/work7/gpt22/func_0060A5A8.cpp	unknown	no evidence				free		
 0060A5D4	44	honest	src/work7/gpt22/func_0060A5D4.cpp	unknown	no evidence				free		
-0060A600	124	unmatched		unknown	no evidence						
+0060A600	124	unmatched		unknown	no evidence	src/game/actor/area_change_clip.cpp albw::AreaLoad::make	read_ahead_strip				
 0060A67C	44	honest	src/work7/gpt22/func_0060A67C.cpp	unknown	no evidence				free		
 0060A6A8	56	honest	src/work8/lead/matched_1020/0060A6A8.cpp	unknown	no evidence				layout		
 0060A6E0	60	honest	src/work8/lead/matched_1020/0060A6E0.cpp	unknown	no evidence				layout		

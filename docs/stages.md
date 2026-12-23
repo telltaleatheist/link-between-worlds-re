@@ -502,7 +502,8 @@ and its shapes 0 and 1 are boxes of the entry's own scale.
 
 **The clips.** `ActorClip` (`0x001515F8`, vtable `0x006C7E28`) is an actor that is only a shape Link walks into: each frame it asks the collision's lists 8 and 14 whether anything touches it, and if so calls its slot +0x4C. `AreaChangeClip` (360) is one: a way on to another area. With an empty save, those made as a stage is read are in 23 dungeon stages, three caves, two houses and `AttractionDark2`. It compares two
 ways, from Link to its middle and from its middle on to the entrance each of its links names, and **sends Link there only when the two are no more than a right angle apart** (`0x002611BC`; the sending, `0x00291CF0`, is not ported): once he is past its middle, the entrance behind him is no longer
-where he is going.
+where he is going. `AreaLoad` (358, `0x0060A600`) is the other that is ported: the strip along a field's edge that has the next field read (docs/world-frame.md, "Read ahead"). It takes its collider out of the lists as it is made
+(`0x004A8304`): it asks what touches it, and nothing is told of it.
 
 ### Shapes, colliders and who touches whom
 

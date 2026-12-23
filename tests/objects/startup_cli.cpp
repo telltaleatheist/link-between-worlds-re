@@ -83,6 +83,7 @@
 #include "kind_ops.h"
 #include "actor_ops.h"
 #include "life_ops.h"
+#include "read_ahead_ops.h"
 #include "world_ops.h"
 #include "game/sound/actor_sounds.h"
 #include "camera_ops.h"
@@ -1525,7 +1526,7 @@ std::string ptrArray(const sead::PtrArrayImpl& p, const void* own, uint32_t ownA
 }
 
 std::string slot(const albw::ResourceSlot& s, uint32_t at, bool scene) {
-    return " s" + hex(scene ? objtest::sceneHeapAddress(s.heap) : addrOf(s.heap)) + "," + hex(addrOf(s.subHeap)) + "," + hex(addrOf(s.archiveHeap)) + "," + ptrArray(s.resources, s.buffer, at + 0x18);
+    return " s" + hex(scene ? objtest::sceneHeapAddress(s.heap) : addrOf(s.heap)) + "," + hex(objtest::loadThreadReads() ? 0 : addrOf(s.subHeap)) + "," + hex(addrOf(s.archiveHeap)) + "," + ptrArray(s.resources, s.buffer, at + 0x18);
 }
 
 std::string vramSlots(const albw::VramSlots* v) {
@@ -1760,6 +1761,8 @@ int main() {
             // the actors made and run (tests/objects/actor_make.py)
         } else if (objtest::lifeOp(text, answer, blocks, heaps)) {
             // the actors' object made by the game's code, and actors of the ported classes (tests/objects/life_run.py)
+        } else if (objtest::readAheadOp(text, root(), answer, blocks, heaps)) {
+            // the field beyond an edge read ahead (tests/objects/read_ahead.py)
         } else if (objtest::worldOp(text, fw, answer, blocks, heaps)) {
             // the world made and ended (tests/objects/world_read.py)
         } else if (objtest::archiveOp(text, root(), answer, heaps)) {

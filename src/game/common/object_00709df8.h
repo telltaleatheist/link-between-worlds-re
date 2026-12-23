@@ -43,6 +43,7 @@ public:
 };
 
 struct FileRoomRow;
+class ArchiveRecord;
 struct Object00709DF8Part14;
 
 // The object at +0x14's +0x138: the room behind the file select (FileSelectRoom, file_select.h). Its first word leads back to
@@ -113,7 +114,11 @@ struct Object00709DF8 {
 
     // 0x004EF2E4, told as an event starts or ends. Not ported, stops the program.
     void eventChanged(Object0070B728Part44* event);
-    // 0x004EF628: an archive's record asked of the resource root and kept at +0xD4. Not ported, stops the program.
+    // 0x004EF64C, asked every frame Link stands at a field's edge: the files of `to`, the field beyond it, read ahead by the
+    // background loading (docs/world-frame.md, "Read ahead"). True when they are there or have just been asked for.
+    // FIX (A): with no engine, thread, root or map, or a kind with no rows, the original reads or writes through null.
+    bool readAhead(const Room& to);
+    // 0x004EF628, on the background loading's thread: the archive read (ResourceRoot::readNextStage) and kept at +0xD4.
     void makeArchive(const sead::ResourceLoadArg* arg);
 
     // Its place among those told of the events (vtable 0x006F54BC), with its delegate inside (0x006F7B90).
@@ -145,9 +150,9 @@ struct Object00709DF8 {
     void* memory[2] = {};                   // +0x6C: the stage's memory, in one block or two halves
     uint32_t m74[6] = {};                   // +0x74: those from +0x78 to +0x84 count steps
     Listener listener;                      // +0x98
-    void* mD4 = nullptr;                    // +0xD4
-    Room roomD8;                            // +0xD8
-    sead::FixedSafeString<0x100> nameE4;    // +0xE4
+    ArchiveRecord* mD4 = nullptr;           // +0xD4: what was read ahead; null while it is being read and when there is no file
+    Room roomD8;                            // +0xD8: the field it is of
+    sead::FixedSafeString<0x100> nameE4;    // +0xE4: its file
     sead::Delegate1<Object00709DF8, const sead::ResourceLoadArg*> archiveMaker;   // +0x1F0 (vtable 0x006F7B9C)
 };
 

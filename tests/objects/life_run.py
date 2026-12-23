@@ -17,6 +17,7 @@ cleared, so every byte of an object is compared (what the original leaves unset 
   'lvfx none|bare|empty|lost|n [i]'   the object at 0x0070A500: none, without its +0x30, with that one's +0x20 null, with a list
                          of 2 with no memory, or with one of n words, the word i set
   'lvlink none|bare|x y z'  the object at 0x0070FB60: none, without its +0x1C, or with this there
+  'lvgo none|0|1'        its +0x14: none, or one the test makes, whose 0x0053FD30 gives this answer
   'lvprof a m23 m34 r s*4'  the profile of the actor a: its bytes and floats, its first reaction's +0x34, and four shapes, each
                          'type,x,y,z' or '-' for none
   'lvstage n r'          the stage's count of rooms and the room Link is in
@@ -24,8 +25,9 @@ cleared, so every byte of an object is compared (what the original leaves unset 
   'lvent i u x y z'      the stage's entrance i: its "UNQ" and place
   'lvrec a t r f u n w*4 p*3 s*3 g*3 [l..]'   the record the next are made from: the actor a, its "TYP", room, +0x2C0, "UNQ", serial, "ARG"
                          4 to 7, place, scale and angles, and the first number of each of its links
-  'lvmake a|s|k|c|m'     one made from it in the current heap: 0x004ED00C, 0x00150E40 (k: then made a kind of the test's, whose slot
-                         +0x38 answers 1), 0x001515F8 or the maker 0x00605758
+  'lvexit a0 a10 a11'    the record's "ARG" 0, 10 and 11, the place a way out leads to
+  'lvmake a|s|k|c|m|l'   one made from it in the current heap: 0x004ED00C, 0x00150E40 (k: then made a kind of the test's, whose slot
+                         +0x38 answers 1), 0x001515F8, or the makers 0x00605758 and 0x0060A600
   'lvspawn h'            0x004C4AF4 with the record
   'lvobjs'               0x0027AE98 with stage_read.py's 'tfile'; then what is queued of the kinds that are ported, alone
   'lvframe n'            0x004C5100 n times
@@ -36,6 +38,8 @@ cleared, so every byte of an object is compared (what the original leaves unset 
                          count of sounds (30) or its part taken away (14); 'lvsndat i 3f0|3f4 k': the actor's +0x3F0 or +0x3F4
   'lvtarget k l r n on a s x*6'   the k-th of what answers in the collision list l of the room r (below 0: every room's): its actor's
                          number, its +0x61, its answer, whether it ends the asking, and what it adds to the push
+  'lvstand k x*3'        from now on that one answers by whether this place is in the box of the shape that is tried: the test's stand-in
+                         for Link's own, which is not ported
   'lvquery n mask p s f'    0x004A8F40 for the actor number n: with a place (three floats, or 'none'), the shape i or none, its +0x10
   'lvshape k'            0x0054D964 on the record's profile and the record
   'lvloose t'            0x00435714
@@ -43,6 +47,7 @@ cleared, so every byte of an object is compared (what the original leaves unset 
   'lvput i x*3 y*3 z*9'     the shape i's place, its +0x58 and its matrix (+0x64)
   'lvcol o i n r l w'    a collider (0x004EDC9C) with the shape i (or none), another in its +0x10 (o 1), the actor number n, the room r:
                          0x004EDAD0, then into the list l by 0x004A879C (w 0), 0x004A7F00 (1) or not at all (2)
+  'lvcolout i'           0x004A8304 on it
   'lvcoldrop i'          its destructor
   'lvcoladd i l w'       the collider i put in the list l as 'lvcol' does it, in one already or not
   'lvtold i 0|1'         the actor i's listener (+0x2E4) said to be connected: to nothing, or to a list of the test's
@@ -59,13 +64,14 @@ import struct
 import arm_original
 import stage_read
 
-OPS = ('lvnew', 'lvheaps', 'lvkind', 'lvunits', 'lvlists', 'lvdel', 'lvgone', 'lvmgr', 'lvroom', 'lvview', 'lvfx', 'lvlink', 'lvprof', 'lvstage',
-       'lvbox', 'lvent', 'lvrec', 'lvmake', 'lvspawn', 'lvobjs', 'lvframe', 'lvset', 'lvdo', 'lvsound', 'lvsnd', 'lvsndat', 'lvtarget',
-       'lvquery', 'lvshape', 'lvloose', 'lvupdate', 'lvput', 'lvcol', 'lvcoldrop', 'lvcoladd',
+OPS = ('lvnew', 'lvheaps', 'lvkind', 'lvunits', 'lvlists', 'lvdel', 'lvgone', 'lvmgr', 'lvroom', 'lvview', 'lvfx', 'lvlink', 'lvgo', 'lvexit', 'lvprof', 'lvstage',
+       'lvbox', 'lvent', 'lvrec', 'lvmake', 'lvspawn', 'lvobjs', 'lvframe', 'lvset', 'lvdo', 'lvsound', 'lvsnd', 'lvsndat', 'lvtarget', 'lvstand',
+       'lvquery', 'lvshape', 'lvloose', 'lvupdate', 'lvput', 'lvcol', 'lvcolout', 'lvcoldrop', 'lvcoladd',
        'lvtold', 'lvhalf', 'lvagain', 'lvreact', 'lvfind', 'lvask', 'lvtable')
 AT = arm_original.HEAP + 0x3A0000   # apart from the other modules' areas
 RECORD, VIEW, CAMERA, FX, FX_POOL, FX_LIST, LINK, LINK_PLACE = (AT + a for a in (0, 0x300, 0x400, 0x600, 0x900, 0xA00, 0xB00, 0xC00))
 LISTS, TARGETS, QUERY, SPACE, PLACE, CODE, VTABLE, FX_WORDS = (AT + a for a in (0xD00, 0xE00, 0x1400, 0x1500, 0x1580, 0x1600, 0x1700, 0x1800))
+LINK_STATE = LINK + 0x80   # its +0x14
 KIND_TABLE, KIND_SLOT38 = VTABLE + 0x40, CODE + 8   # the table of the test's own kind ('lvmake k'), and its slot +0x38
 SHARED_TABLE = 0x006C7D70
 MGR = AT + 0x2000
@@ -77,14 +83,15 @@ WORLD_SIZE, WORLD_TAIL = 0x3DBF0, 0x3DB8C
 MAKE_WORLD, MAKE_HEAPS, MAKE_KIND_HEAPS, SPAWN, FRAME = 0x004C4808, 0x004C58F0, 0x004C4708, 0x004C4AF4, 0x004C5100
 MAKE_HEAP, MAKE_MGR, MGR_MADE = 0x0010B954, 0x004AB348, 0x004AB3EC
 CLASSES = {'a': (0x004ED00C, 0x320), 's': (0x00150E40, 0x40C), 'c': (0x001515F8, 0x424)}
-CLIP_MAKER = 0x00605758
-PORTED_MAKERS = (CLIP_MAKER,)
-SIZES = {0x006ED844: 0x320, SHARED_TABLE: 0x40C, KIND_TABLE: 0x40C, 0x006C7E28: 0x424, 0x006D6DA8: 0x424}   # by the vtable
+CLIP_MAKER, LOAD_MAKER = 0x00605758, 0x0060A600
+PORTED_MAKERS = (CLIP_MAKER, LOAD_MAKER)
+SIZES = {0x006ED844: 0x320, SHARED_TABLE: 0x40C, KIND_TABLE: 0x40C, 0x006C7E28: 0x424, 0x006D6DA8: 0x424, 0x006EBAC4: 0x430}   # by the vtable
 SHAPES = {0x006F0E90: 0x58, 0x006F0E74: 0x68, 0x006F0EAC: 0x5C, 0x006F0F20: 0x6C, 0x006F0F90: 0x88, 0x006F0ECC: 0x74}
 TOUCHES, HELD, QUERY_ALL, ACTOR_SHAPE, MAKE_SHAPE, UPDATE_SHAPE = 0x0014E2A0, 0x001514C8, 0x004A8F40, 0x0054D978, 0x00435714, 0x004356B4
 MAKE_COLLIDER, DROP_COLLIDER, SET_ACTOR, UPDATE_COLLIDER, ADD, ADD_TO_ROOM = (0x004EDC9C, 0x004EDD04, 0x004EDAD0, 0x004ED9C8, 0x004A879C,
                                                                               0x004A7F00)
 COLLIDER_SIZE = 0x48
+MAY_LEAVE, TAKE_OUT = 0x0053FD30, 0x004A8304
 MAKE_UNITS, HALF_SIZE, MAKE_TABLE = 0x004A0038, 0x0054DE54, 0x001E5A50
 ADD_FLAGS, REACTION, FIND_ENTRANCE, ASK_EVERYWHERE, ASK_ROOM = 0x004AD590, 0x0054DE00, 0x00581F54, 0x004A9ADC, 0x004A99FC
 TOLD = AT + 0x1900   # a list for an actor's listener
@@ -116,6 +123,8 @@ class LifeOps:
         self.made, self.sounds, self.shapes, self.colliders, self.targets, self.log = [], [], [], [], {}, []
         orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, self._touched, None, CODE, CODE))
         orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, self._predicate, None, CODE + 4, CODE + 4))
+        self.go, self.stands = None, {}
+        orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, self._may_leave, None, MAY_LEAVE, MAY_LEAVE))
         for at in NOT_PORTED:
             orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, orig._not_ported, None, at, at))
 
@@ -134,7 +143,19 @@ class LifeOps:
                 o.o.write(at, struct.pack('<f', struct.unpack('<f', o.o.read(at, 4))[0] + v))
         if stop:
             o.o.write(o.u32(MGR_PTR) + 0xBF4C, b'\1')
-        o.ret(answer)
+        if k in self.stands:
+            low, high = (struct.unpack('<3f', o.o.read(q[7] + at, 12)) for at in (0x34, 0x40))
+            answer = all(a <= v <= z for a, v, z in zip(low, self.stands[k], high))
+        o.ret(int(answer))
+
+    def _may_leave(self, uc, pc, size, user):
+        """Whether Link may leave (his state machine, which is not made here), once 'lvgo' has given him one."""
+        o = self.orig
+        if self.go is not None and o.reg(0):
+            assert o.reg(0) == LINK_STATE
+            self.log.append('g%x' % o.reg(1))
+            o.ret(self.go)
+            uc.reg_write(o.A.UC_ARM_REG_PC, uc.reg_read(o.A.UC_ARM_REG_LR))
 
     def _predicate(self, uc, pc, size, user):
         o = self.orig
@@ -334,6 +355,17 @@ class LifeOps:
             if len(w) > 1:
                 write(LINK_PLACE, f(0, 3))
             return nothing
+        if kind == 'lvgo':
+            put(LINK + 0x14, 0 if w[0] == 'none' else LINK_STATE)
+            self.go = 0 if w[0] == 'none' else x(0)
+            return nothing
+        if kind == 'lvstand':
+            self.stands[x(0)] = struct.unpack('<3f', f(1, 3))
+            return nothing
+        if kind == 'lvexit':
+            write(RECORD + 0x28, struct.pack('<H', x(0)))
+            write(RECORD + 0x3E, struct.pack('<2H', x(1), x(2)))
+            return nothing
         if kind == 'lvprof':
             p = u(stage_read.PROFILES + 4 * x(0))
             write(p + 0x23, bytes([x(1)]))
@@ -375,8 +407,8 @@ class LifeOps:
             write(RECORD, r)
             return nothing
         if kind == 'lvmake':
-            if w[0] == 'm':
-                return self._made(call(CLIP_MAKER, RECORD))
+            if w[0] in 'ml':
+                return self._made(call(CLIP_MAKER if w[0] == 'm' else LOAD_MAKER, RECORD))
             at, size = CLASSES['s' if w[0] == 'k' else w[0]]
             actor = in_heap(lambda: o.call(at, [o.call(NEW, [size]), RECORD], budget=BUDGET))
             if w[0] == 'k':
@@ -438,6 +470,9 @@ class LifeOps:
             if x(5) != 2:
                 call(ADD_TO_ROOM if x(5) else ADD, u(MGR_PTR), c, x(4))
             return self._state('-')
+        if kind == 'lvcolout':
+            call(TAKE_OUT, u(MGR_PTR), self.colliders[x(0)])
+            return self._state('-')
         if kind == 'lvcoldrop':
             call(DROP_COLLIDER, self.colliders.pop(x(0)))
             return self._state('-')
@@ -471,6 +506,7 @@ class LifeOps:
             head = (MGR + 0x10 if x(2) & 0x80000000 else stage + ROOMS + ROOM_SIZE * x(2) + 0x400) + 12 * x(1)
             write(at, words(VTABLE, 0, 0, at) + bytes(4) + words(x(3)))
             write(at + 0x61, bytes([x(4)]))
+            self.stands.pop(x(0), None)
             self.targets[x(0)] = (x(5), x(6), struct.unpack('<6f', f(7, 6)))
             last = u(head)
             write(at + 4, words(last, head))

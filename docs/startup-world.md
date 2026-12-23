@@ -388,7 +388,7 @@ messages, and two automatic-clear nn::os light events at +0xA0 and +0xA8.
 
 | Thread | Size | sead priority (3DS) | Maker | Its work |
 |---|---|---|---|---|
-| BackgroundLoad | 0x110 | 0xF (0x2F) | 0x003AE8B8, ideal processor 1 | 0x003AE744: a load request (+0x10C = 1) runs the World loader (not ported); then it parks |
+| BackgroundLoad | 0x110 | 0xF (0x2F) | 0x003AE8B8, ideal processor 1 | 0x003AE744: a load request (+0x10C = 1) runs the loader it names (docs/world-frame.md, "Read ahead"); then it parks |
 | Save | 0xB4 | 0x12 (0x32) | 0x0025D488 | 0x0025C280 (not ported: ALBW-162) |
 | GameCoin | 0xB8 | 0x13 (0x33) | 0x0034B2BC | 0x0034B1DC, and its own resume 0x0034B28C (ALBW-161, below) |
 

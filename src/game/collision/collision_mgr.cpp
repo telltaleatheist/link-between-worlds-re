@@ -54,6 +54,15 @@ void CollisionMgr::addTarget(CollisionTarget& target, uint32_t i) {
     targets[i < kTargetLists ? i : 0].pushBackMember(&target.node);
 }
 
+// 0x004A8304
+void CollisionMgr::remove(Collider& collider) {
+    sead::ListImpl* const in = collider.node.list;
+    if (!in)
+        return;
+    collider.node.list = nullptr;
+    in->erase(&collider.node);
+}
+
 // 0x00581A18
 uint32_t CollisionMgr::cellOf(const float place[3], int32_t room) {
     const StageRoom& r = stageRoom(Object0070C8E0::sInstance, room, 0x00581A30, 0x00581A40, 0x00581A40);

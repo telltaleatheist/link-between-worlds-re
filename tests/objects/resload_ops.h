@@ -10,6 +10,7 @@
 #include "game/sead/heap.h"
 
 namespace albw {
+class ArchiveRecord;
 namespace display {
 struct H3dResource;
 }
@@ -31,6 +32,10 @@ const albw::display::H3dResource* lastBchFile();
 // when there is one, each call logged in `calls` as tests/objects/startup_romfs.py logs the original's, with the answers
 // 'rq' queues; none set without a dump.
 void installTestRom(std::vector<std::string>* calls);
+// The RomFS's k-th read from now on takes `ns` nanoseconds of virtual time, for the thread that reads (read_ahead.py).
+void slowRead(int32_t k, int64_t ns);
+// An archive's record as startup_neighbor.py's _words gives it.
+std::string archiveRecordWords(const albw::ArchiveRecord* record);
 
 }  // namespace objtest
 

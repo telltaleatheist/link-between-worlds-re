@@ -286,6 +286,7 @@ void albw::Singleton00712588::addBusy(GameThread*) {}
 void albw::Singleton00712588::removeBusy(GameThread*) {}
 albw::Singleton007125B0* albw::Singleton007125B0::sInstance;
 void albw::Singleton007125B0::unpark(GameThread*) {}
+void albw::Singleton007125B0::sleepFor(int32_t, bool) { std::abort(); }   // the background loading's wait: never asked for here
 
 struct Fatal {};   // thrown where the game would stop for good (its fatal error ends the program)
 

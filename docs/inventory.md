@@ -81,7 +81,7 @@ Caveats: labels follow a function's own evidence or its neighbors', so a wrong d
 
 ## What we have ported
 
-From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **5570 functions, 856.60 KB of 5704 KB (15.02%); 217 functions, 25.66 KB replaced; 4822.0 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
+From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **5583 functions, 857.86 KB of 5704 KB (15.04%); 222 functions, 26.53 KB replaced; 4819.9 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
 
 **The rule:** a story that ports a function fills `docs/ported.tsv` in the same commit (address, `full`, where, the ledger test names, story) and runs `python3 tools/port_progress.py --fill`. Full means every branch is reproduced and checked; one branch, one table or one piece of a function is `partial` with what is missing. Our platform code that does an SDK function's job differently is `replacement`: counted apart as replaced, never as ported, and not as work left. A check-in's size is the KB of the story's `full` rows (`tools/port_progress.py --stories`).
 
@@ -108,7 +108,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-133, ALBW-183 | 1 | 0.24 |
 | ALBW-135 | 28 | 3.48 |
 | ALBW-136 | 24 | 5.14 |
-| ALBW-137 | 43 | 5.00 |
+| ALBW-137 | 44 | 5.13 |
 | ALBW-138 | 26 | 2.96 |
 | ALBW-139 | 12 | 3.33 |
 | ALBW-140 | 5 | 3.42 |
@@ -278,6 +278,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-387 | 20 | 2.85 |
 | ALBW-388 | 9 | 7.62 |
 | ALBW-402 | 18 | 4.44 |
+| ALBW-412 | 12 | 1.14 |
 | ALBW-63 | 2 | 0.70 |
 | ALBW-66 | 15 | 3.46 |
 | ALBW-67 | 8 | 1.02 |
@@ -326,7 +327,6 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `0048D288` | src/game/sead/controller_mgr.cpp sead::ControllerMgr::prepare | the default path checked; the Parameter path (no caller gives one) is not run |
 | `0048BB48` | src/game/sead/resource_mgr.cpp sead::ResourceMgr::load | the branch with no buffer (its only caller 0x001E13F0 always gives one) is ported, not run |
 | `0068B45C` | src/game/sead/delegate.h sead::Delegate::invoke | delegates are native C++ (#865): invoke calls the member on the object, and does nothing without both; the null-object and null-method forms are not run, so the row is partial; which test reaches the other form: not checked (row added by the inventory audit, ALBW-158) |
-| `003AE744` | src/game/app/game_threads.cpp albw::BackgroundLoadThread::work | decompiled by hand from the machine code; against the original in Unicorn: the engine's prepare run on both sides after the input task, the root task and the singletons, every byte written compared, then the threads woken, resumed, told to quit and sent messages, compared again; a load request (0x003AE758 on) is not ported |
 | `0058FA08` | src/game/sead/heap.cpp sead::freeBlock | the twin of 0x0058FA5C (the same code); through the destructors, the stack and the queue buffer given back |
 | `00114D80` | src/crt/arm_mathf.h albw_crt::mathf_detail::remainderBits | the C library's case table, for the remainder's word 0x3EFFFFED only (actions 5, 6 and 7); the paths for other words are not ported |
 | `005C1AE4` | src/game/common/game_tables.cpp fillRoomMusicNames | the music tables' null entries filled as it fills them; the four words from 0x00712230 are not (no ported code reads them) |
@@ -360,5 +360,5 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `004E9A08` | src/game/sound/sound_frame.cpp albw::sound::SoundSystem::startFrame | by hand from the disassembly; stops at 0x004EA1E4, with +0x83 set |
 | `003AA330` | src/game/common/fader_tasks.cpp LoadingFader::drawCover | by hand from the disassembly; against the original in Unicorn after main, on made-up fades and pictures; stops at its picture: 0x00169A80 and what follows it (003AA384-003AA3E0), 0x003BB8EC |
 
-**Not marked, not checked:** other game addresses appear in comments of our code (the saves and Play Coin files, the message, font, layout and region readers, the pan curve byte table 0x4140E4 inside 0x414038); they are read, tested by C++ tests or carry a FIX, and none has a differential run of the whole function or a recorded check of every path, so none is counted. **Replacements:** 217 functions (25.66 KB) are SDK or hardware code that our platform layer does differently (`docs/platform-replacements.md`): their rows in `docs/ported.tsv` say what answers each, and the headline counts them as replaced, apart from ported and from what is left.
+**Not marked, not checked:** other game addresses appear in comments of our code (the saves and Play Coin files, the message, font, layout and region readers, the pan curve byte table 0x4140E4 inside 0x414038); they are read, tested by C++ tests or carry a FIX, and none has a differential run of the whole function or a recorded check of every path, so none is counted. **Replacements:** 222 functions (26.53 KB) are SDK or hardware code that our platform layer does differently (`docs/platform-replacements.md`): their rows in `docs/ported.tsv` say what answers each, and the headline counts them as replaced, apart from ported and from what is left.
 

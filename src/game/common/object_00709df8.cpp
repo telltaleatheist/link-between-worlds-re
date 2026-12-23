@@ -16,7 +16,6 @@ void Object00709DF8::deleteSingleton_() {
 }
 
 void Object00709DF8::eventChanged(Object0070B728Part44*) { notPorted(0x004EF2E4); }
-void Object00709DF8::makeArchive(const sead::ResourceLoadArg*) { notPorted(0x004EF628); }
 
 // 0x004B083C
 bool object00709DF8Is8Or26() {

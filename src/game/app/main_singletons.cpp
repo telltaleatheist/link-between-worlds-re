@@ -86,6 +86,16 @@ void Singleton007125B0::wakeAll() {
     cs.unlock();
 }
 
+// 0x001E256C. The divisions are C's 64-bit ones (0x0011624C).
+void Singleton007125B0::sleepFor(int32_t us, bool wake) {
+    if (wake) {
+        if (!sInstance)
+            originalFaults(0x0010C0CC, "no list at 0x007125B0: its lock (+0x30) is taken through null");
+        sInstance->wakeAll();
+    }
+    sead::Thread::sleep(static_cast<int64_t>(us) * nn::os::kTicksPerSecond / 1000 / 1000);   // 0x0049BCF4
+}
+
 // 0x00101FBC
 Singleton00712588* Singleton00712588::createInstance(sead::Heap* heap) { return createSingleton<Singleton00712588>(heap); }
 

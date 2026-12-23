@@ -92,17 +92,45 @@ const char BackgroundLoadThread::kWorld[] = "World";
 // 0x003AE8B8: 10 KB of stack, two messages, on processor 1 (0x0049BE9C).
 BackgroundLoadThread::BackgroundLoadThread(sead::Heap* heap, uint32_t address3ds)
     : GameThread("BackgroundLoad", heap, 0xF, 0x2800, 2, false, address3ds),
-      cs(address3ds + 0xB0),
-      path(kEmptyPath),
-      kind(kWorld) {
+      cs(address3ds + 0xB0) {
+    asked.path = sead::SafeString(kEmptyPath);
+    asked.archiveName = sead::SafeString(kWorld);
     setIdealProcessor(1);
 }
 
-// 0x003AE744. Running a load request (state 1) is not ported.
+// 0x003AE744. FIX (A): on processor 1 the original has the console give the program 30% of it while the loader runs and 20%
+// after (0x00102E08). A PC has no such limit.
 void BackgroundLoadThread::work() {
-    if (requestState == 1)
-        notPorted(0x003AE758);
+    if (requestState == 1) {
+        requestState = 2;
+        if (!asked.loader)
+            originalFaults(0x003AE778, "a load request with no loader: its vtable is read through null");
+        asked.loader->invoke(&asked);
+        requestState = 0;
+        Singleton00712588* busy = Singleton00712588::sInstance;
+        if (!busy)
+            originalFaults(0x002DF458, "no singleton at 0x00712588: its array's count is read through null");
+        busy->removeBusy(this);
+        waitAfterWork = 1;
+    }
     park();
+}
+
+// 0x003AE7F4
+void BackgroundLoadThread::request(const LoadRequest& asked_) {
+    asked = asked_;
+    resume();   // slot +0x44, before the request is there to be seen
+    requestState = 1;
+    Singleton00712588* busy = Singleton00712588::sInstance;
+    if (!busy)
+        originalFaults(0x002DF508, "no singleton at 0x00712588: its array's count is read through null");
+    busy->addBusy(this);
+}
+
+// 0x003AE7C4
+void BackgroundLoadThread::waitIdle() {
+    while (requestState != 0)
+        Singleton007125B0::sleepFor(4000, false);
 }
 
 // 0x003AEAAC

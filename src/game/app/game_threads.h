@@ -7,7 +7,9 @@
 #include <cstdint>
 
 #include "game/sead/critical_section.h"
+#include "game/sead/delegate.h"
 #include "game/sead/list.h"
+#include "game/sead/resource_mgr.h"
 #include "game/sead/thread.h"
 #include "game/sdk/os_sync.h"
 
@@ -48,8 +50,13 @@ public:
     nn::os::LightEvent eventA8;   // +0xA8: what a thread waits on after its work
 };
 
-// "BackgroundLoad" (vtable 0x006E8FB0, 0x110 bytes, priority 0xF, on processor 1): a load request at +0xCC that its
-// work runs when +0x10C is 1, through the loader at +0x108.
+// What the background loading is asked for (0x40 bytes): the load, and who does it, told on that thread.
+struct LoadRequest : sead::ResourceLoadArg {
+    sead::IDelegate1<const sead::ResourceLoadArg*>* loader = nullptr;   // +0x3C
+};
+
+// "BackgroundLoad" (vtable 0x006E8FB0, 0x110 bytes, priority 0xF, on processor 1): one request at a time, run by its work
+// (docs/world-frame.md, "Read ahead").
 class BackgroundLoadThread : public GameThread {
 public:
     static constexpr uint32_t k3dsSize = 0x110;
@@ -65,22 +72,13 @@ public:
     static void destroyAndFree(BackgroundLoadThread* thread);
     // Slot +0x48 (0x003AE744): a request made (+0x10C 1) is run; then the thread parks (0x0025D598).
     void work() override;
+    // 0x003AE7F4: `asked` taken and the thread told. It runs once the parked threads are woken next (wakeAll).
+    void request(const LoadRequest& asked);
+    // 0x003AE7C4: 4 ms slept again and again until there is no request (+0x10C). It wakes no parked thread itself.
+    void waitIdle();
 
     sead::CriticalSection cs;          // +0xB0
-    sead::SafeString path;             // +0xCC: kEmptyPath
-    uint32_t mD4 = 0;                  // +0xD4
-    uint32_t mD8 = 0;                  // +0xD8
-    uint32_t mDC = 0x20;               // +0xDC
-    uint32_t mE0 = 0;                  // +0xE0
-    uint32_t mE4[4] = {};              // +0xE4
-    uint32_t mF4 = 0;                  // +0xF4
-    sead::SafeString kind;             // +0xF8: kWorld
-    uint8_t m100 = 7;                  // +0x100
-    uint8_t m101 = 4;                  // +0x101
-    uint8_t m102 = 0;                  // +0x102
-    uint8_t m103 = 0;                  // +0x103
-    uint8_t m104 = 0;                  // +0x104
-    void* loader = nullptr;            // +0x108
+    LoadRequest asked;                 // +0xCC: as the constructor leaves it, no path, in the archive kWorld
     uint8_t requestState = 0;          // +0x10C: 1 made, 2 running, 0 none
 };
 

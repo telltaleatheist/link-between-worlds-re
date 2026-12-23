@@ -9,6 +9,7 @@
 #include "game/app/game_threads.h"
 #include "game/app/main_singletons.h"
 #include "game/common/fader_set.h"
+#include "game/common/object_00709df8.h"
 #include "game/sdk/kernel.h"
 #include "game/sead/controller_mgr.h"
 #include "game/sead/exp_heap.h"
@@ -377,7 +378,7 @@ void writeThreadBase(BlockImage& img, const sead::Thread& t, uint32_t vtable, ui
     w.u32(0x5C, threadNodeAddr(t.listNode.next));
     w.u32(0x60, w.address());
     w.u32(0x64, t.listNode.list ? blockAddr(sead::ThreadMgr::sInstance) + 0x14 : 0);
-    w.u32(0x68, 0);
+    w.u32(0x68, t.currentHeap ? blockAddr(t.currentHeap) : 0);
     w.u8(0x6C, t.m6C);
     w.u32(0x70, uint32_t(t.m70));
     w.u32(0x74, t.threadId);
@@ -432,22 +433,28 @@ void writeGameThread(BlockImage& img, const albw::GameThread& t) {
         w.u32(0xC4, 0);
         w.u32(0xC8, 0);
         w.u32(0xCC, 0x006F5988);
-        w.u32(0xD0, 0x006C57E0);
-        w.u32(0xD4, b->mD4);
-        w.u32(0xD8, b->mD8);
-        w.u32(0xDC, b->mDC);
-        w.u32(0xE0, b->mE0);
-        for (int i = 0; i < 4; ++i)
-            w.u32(0xE4 + 4 * i, b->mE4[i]);
-        w.u32(0xF4, b->mF4);
+        const albw::Object00709DF8* const world = albw::Object00709DF8::sInstance;
+        const uint32_t worldAt = blockAddr(world);
+        const albw::LoadRequest& asked = b->asked;
+        const bool own = asked.path.cstr() == albw::BackgroundLoadThread::kEmptyPath;
+        w.u32(0xD0, own ? 0x006C57E0 : world && asked.path.cstr() == world->nameE4.cstr() ? worldAt + 0xF0 : 1);
+        w.u32(0xD4, blockAddr(asked.heap));
+        w.u32(0xD8, blockAddr(asked.heap2));
+        w.u32(0xDC, uint32_t(asked.alignment));
+        w.u32(0xE0, uint32_t(asked.loadAlignment));
+        w.u32(0xE4, asked.loadBuffer ? 1 : 0);
+        w.u32(0xE8, asked.loadBufferSize);
+        w.u32(0xEC, asked.factory ? 1 : 0);
+        w.u32(0xF0, asked.device ? 1 : 0);
+        w.u32(0xF4, asked.divSize);
         w.u32(0xF8, 0x006F5988);
-        w.u32(0xFC, 0x006A450C);
-        w.u8(0x100, b->m100);
-        w.u8(0x101, b->m101);
-        w.u8(0x102, b->m102);
-        w.u8(0x103, b->m103);
-        w.u8(0x104, b->m104);
-        w.u32(0x108, blockAddr(b->loader));
+        w.u32(0xFC, asked.archiveName.cstr() == albw::BackgroundLoadThread::kWorld ? 0x006A450C : 0x006947FC);
+        w.u8(0x100, asked.b34);
+        w.u8(0x101, asked.b35);
+        w.u8(0x102, asked.b36);
+        w.u8(0x103, asked.b37);
+        w.u8(0x104, asked.b38);
+        w.u32(0x108, !asked.loader ? 0 : world && asked.loader == &world->archiveMaker ? worldAt + 0x1F0 : 1);
         w.u8(0x10C, b->requestState);
     } else if (kind == 1) {
         w.u32(0xB0, static_cast<const albw::SaveThread*>(&t)->state);

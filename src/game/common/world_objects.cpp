@@ -502,6 +502,17 @@ bool Object0070FB60::part14Is(int32_t value) const {
     return m14->m42 == value;
 }
 
+// 0x0053FD24. FIX (A): with no object or no part at its +0x14 the original reads through null.
+bool Object0070FB60::check53FD24(const Object0070FB60* link) {
+    if (!link)
+        originalFaults(0x0053FD24, "no object at 0x0070FB60");
+    if (!link->m14)
+        originalFaults(0x0053FD3C, "no part at Link's +0x14");
+    if (!link->m14->check53FD30)
+        notPorted(0x001DEA54);   // the Player's constructor, which makes the part
+    return link->m14->check53FD30(*link->m14, 0);
+}
+
 // 0x0053FF30. FIX (A): a state past the table (or below 0) stops; the original reads the words that lie there.
 bool Object0070FB60::stateFlag4000() const {
     if (!m14)

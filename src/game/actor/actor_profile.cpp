@@ -19,6 +19,7 @@ const char kWorld[] = "World";    // 0x0019B398
 const char kActor[] = "Actor/";   // 0x0019B3A4
 const char kBch[] = ".bch";       // 0x0019B3AC
 
+constexpr uint32_t kAreaLoad = 358;
 constexpr uint32_t kAreaChangeClip = 360;
 
 // The 640 profiles, one per id, as the static initializers make them (0x0019B51C): each its id, its models none, and its
@@ -27,6 +28,7 @@ struct ProfileTable {
     ProfileTable() {
         for (uint32_t i = 0; i < kActorIds; ++i)
             profiles[i].id = i;
+        profiles[kAreaLoad].make = AreaLoad::make;
         profiles[kAreaChangeClip].make = AreaChangeClip::make;
     }
     ActorProfile profiles[kActorIds];

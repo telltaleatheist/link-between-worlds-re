@@ -229,7 +229,7 @@ Ran with steps 1 and 3 called by hand, between two neighbors of Hyrule's field, 
 ## The next stage
 
 W18, in `src/game/app/resource_root.cpp` (`ResourceRoot::readNextStage`, `changeStages`, `replaceRecord`, `readStreamed`) and `src/game/graphics/render_mgr.cpp` (`BchResource::leaveVram`; docs/bch.md, "Back from
-VRAM"). Nothing calls it yet: what does is W19's and the actor `AreaLoad`'s, read here but not ported.
+VRAM"). What asks for it is "Read ahead" below; what takes it as Link walks over (`0x004EF06C`, `0x004EF7EC`) is W19's, read here but not ported.
 
 **When, and which one.** A field has shapes laid along its edges that are never seen, the actors named `AreaLoad` (number 358, made by `0x0060A600`), each naming one neighbor. As long as Link stands in one and may
 leave (`0x0053FD24`), it asks for its neighbor, every frame (`0x004C5D28`, the slot +0x4C of docs/stages.md's clips, then `0x004EF64C`). So **the game doesn't guess from where Link is heading: it reads the
@@ -262,11 +262,23 @@ heap for the archive is made in it and cut to its size, and what is left is the 
 **The reader that can be stopped.** `0x001E1A88` can also read in pieces of 0x25800 bytes (`0x001E14F8`), looking at the byte that stops it between them. It gives up only when less than 0.3 of the file is there: past that it finishes.
 Both of its callers ask for the whole read (`0x004EF1C8`, `0x004EF63C`), so the pieces are never used, and the byte `0x004EF64C` sets stops nothing. It is ported, never called.
 
+**Read ahead.** The strips are `AreaLoad` (`src/game/actor/area_change_clip.cpp`), the asking is `Object00709DF8::readAhead` (`src/game/common/read_ahead.cpp`), and the thread's part is `BackgroundLoadThread`'s `request`, `work` and
+`waitIdle` (`src/game/app/game_threads.cpp`). Whether Link may leave is a function of his own class, which is not made yet, so what makes it sets `Part14::check53FD30`; asked before that, the program stops as not ported.
+
+- **A request never runs at once.** `0x003AE7F4` copies it, resumes the thread and only then writes that there is one (+0x10C). The thread is above the main one, so it runs at the resume, finds nothing and parks. It reads when
+  the parked threads are next woken (`0x001E2720`), which the game's frame does once (`0x00323178`).
+- **The wait** (`0x003AE7C4`) sleeps 4 ms again and again until +0x10C is 0, through `0x001E256C`, told not to wake the parked threads. So a request made and waited for with no wake between never ends: ours did that when a break made
+  it happen, the original was only read, and whether the game ever comes to it is not checked. Its two callers are `0x004EE5AC` and `0x004EF06C`.
+- **A place whose file is not there** is held as nothing (+0xD4 null), so it is asked for again each frame.
+- **The processor's share.** While it reads, the original asks the console for 30% of the second processor, and 20% after (`0x00102E08`). A PC has no such limit (docs/fixes.md).
+
 **Not checked**: what moves the world's +0x80; the whole walk with the thread running (W19).
 
 **Tests**, `tests/differential/test_neighbor.py` with `tests/objects/startup_neighbor.py`. `startup_neighbor_read` reads two real neighbors, each as the other would, and compares every file in them; then no such file, no
 room, no heap, and the reader in pieces, stopped at the start of a chosen read rather than after a time. `startup_neighbor_leave` walks from one neighbor to the other and back with files of theirs in VRAM and models made of
-them, and compares every byte written.
+them, and compares every byte written. `tests/differential/test_read_ahead.py` with `tests/objects/read_ahead.py`: `read_ahead_strip` makes the strips, from made-up records and from the file of one of the player's
+fields, stands in them and beside them, and deletes them. `read_ahead` asks with the game's threads running, through to the archive in memory: the strips of `FieldLight22` and `FieldLight19` stood in one after another; the same place
+again, another while one is read, no such file, the wait at each point. A slow read takes virtual time, never the clock's. Link's own shape and his answer are the test's.
 
 ## The stories proposed
 

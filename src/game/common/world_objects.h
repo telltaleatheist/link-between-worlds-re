@@ -588,6 +588,8 @@ struct Object0070FB60 {
         int16_t m42 = 0;    // +0x42
         const Object0070B728Part44* m70 = nullptr;   // +0x70
         uint8_t m7C = 0;    // +0x7C
+        // Link's state machine is this part (player::StateMachine): whoever makes it gives its check53FD30 here.
+        bool (*check53FD30)(Part14& self, uint32_t flag) = nullptr;
     };
     struct Part28 {
         float m04 = 1.0f;   // +0x04: not 1 while Link is flat on a wall (not checked in play)
@@ -683,6 +685,9 @@ struct Object0070FB60 {
 
     // 0x0053FF30, which runs on into 0x0053FF38: whether the state +0x14's +0x42 numbers has flag 0x4000 (kStates).
     bool stateFlag4000() const;
+
+    // 0x0053FD24, which runs on into 0x0053FD30: +0x14's check53FD30 with 0. Asked before Link goes over into the next field.
+    static bool check53FD24(const Object0070FB60* link);
 
     // 0x005569BC and 0x00556A04: whether it is 0x67; whether it is 0x68, 0x69 or 0x6A.
     bool part14Is67() const;
