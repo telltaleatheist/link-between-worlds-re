@@ -689,7 +689,7 @@ void LayoutHolder::setVisible(nw::lyt::Pane* pane, bool visible) {
         flags |= 2;
 }
 
-LayoutHolder* loadNodeLayout(UiNode4B9A10& node, const sead::SafeString& name, nw::lyt::TextSearcher* searcher) {
+LayoutHolder* loadNodeLayout(UiNode232540& node, const sead::SafeString& name, nw::lyt::TextSearcher* searcher) {
     void* const block = sead::allocFromCurrentHeap(LayoutHolder::k3dsSize, sizeof(LayoutHolder));
     LayoutHolder* const holder = block ? new (block) LayoutHolder() : nullptr;   // 0x00168434
     node.m1C = holder;

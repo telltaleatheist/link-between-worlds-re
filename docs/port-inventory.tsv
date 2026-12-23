@@ -2595,9 +2595,9 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0014CEE4	140	unmatched		unknown	no evidence	src/game/sead/task_scene.cpp sead::TaskRender::TaskRender	startup_scene				
 0014CF70	48	honest	src/work7/gpt23/func_0014CF70.cpp	unknown	no evidence	src/game/sead/task_scene.cpp sead::TaskRender::~TaskRender	startup_scene		layout		
 0014CFA0	80	honest	src/work7/gpt15/variants/0014CFA0/v0.cpp	game-ui	vtable: 12 labelled in its table(s) agree				layout		
-0014CFF0	60	honest	src/work7/gpt15/variants/0014CFF0/v0.cpp	game-ui	callers: all 5 callers are game-ui				layout		
+0014CFF0	60	honest	src/work7/gpt15/variants/0014CFF0/v0.cpp	game-ui	callers: all 5 callers are game-ui	src/game/common/file_select_button.cpp UiButtonNode::addOther	file_button_made		layout		
 0014D02C	200	unmatched		unknown	no evidence						
-0014D0F4	64	honest	src/work7/gpt15/variants/0014D0F4/v0.cpp	game-ui	callers: all 5 callers are game-ui				layout		
+0014D0F4	64	honest	src/work7/gpt15/variants/0014D0F4/v0.cpp	game-ui	callers: all 5 callers are game-ui	src/game/common/file_select_button.h UiButtonNode	file_button_made,file_list		layout		
 0014D134	140	unmatched		unknown	no evidence						
 0014D1C0	44	honest	src/work7/gpt15/variants/0014D1C0/v0.cpp	unknown	no evidence				layout		
 0014D1EC	44	honest	src/work7/gpt15/variants/0014D1EC/v0.cpp	unknown	no evidence				layout		
@@ -15056,10 +15056,10 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0044F7D0	2388	unmatched		game-ui	string: N_Drag_00 (1)						
 00450124	16	honest	src/work8/lead/matched_1020/00450124_replace_arity2.cpp	game-ui	sandwich: 2 unlabelled between 0044F7D0 and 00450158				free		
 00450134	36	honest	src/work7/gpt27/func_00450134.cpp	game-ui	sandwich: 2 unlabelled between 0044F7D0 and 00450158				layout		
-00450158	32	honest	src/work7/ds5/func_00450158.cpp	game-ui	vtable: 12 labelled in its table(s) agree				free		
-00450178	8	honest	src/work5/templater/gen/func_00450178.cpp	game-ui	sandwich: 4 unlabelled between 00450158 and 0045036C				layout		00450180
-00450180	140	honest	src/work8/lead/matched_1020/00450180_replace_drafter_1211.cpp	game-ui	sandwich: 4 unlabelled between 00450158 and 0045036C				layout		
-0045020C	312	honest	src/work8/lead/matched_1020/0045020C_replace_tools4f_1127.cpp	game-ui	sandwich: 4 unlabelled between 00450158 and 0045036C				layout		
+00450158	32	honest	src/work7/ds5/func_00450158.cpp	game-ui	vtable: 12 labelled in its table(s) agree	src/game/common/file_select_button.cpp SelectFrameNode::startShown	file_frame		free		
+00450178	8	honest	src/work5/templater/gen/func_00450178.cpp	game-ui	sandwich: 4 unlabelled between 00450158 and 0045036C	src/game/common/file_select_button.cpp SelectFrameNode::moveTo	file_frame,file_button_states		layout		00450180
+00450180	140	honest	src/work8/lead/matched_1020/00450180_replace_drafter_1211.cpp	game-ui	sandwich: 4 unlabelled between 00450158 and 0045036C	src/game/common/file_select_button.cpp SelectFrameNode::moveTo	file_frame,file_button_states		layout		
+0045020C	312	honest	src/work8/lead/matched_1020/0045020C_replace_tools4f_1127.cpp	game-ui	sandwich: 4 unlabelled between 00450158 and 0045036C	src/game/common/file_select_button.cpp SelectFrameNode::SelectFrameNode	file_frame,title_made		layout		
 00450344	40	honest	src/work7/gpt19/func_00450344_nw.cpp	game-ui	sandwich: 4 unlabelled between 00450158 and 0045036C				free		
 0045036C	92	honest	src/work8/lead/matched_1020/0045036C_replace_pragma1126.c	game-ui	vtable: 9 labelled in its table(s) agree				casts		
 004503C8	868	unmatched		game-ui	vtable: 8 labelled in its table(s) agree						
@@ -15604,42 +15604,42 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004747B4	4	honest	src/work8/audit_reloc/fix/src/004747B4.cpp	game-ui	vtable: 42 labelled in its table(s) agree				free		
 004747B8	96	unmatched		game-ui	sandwich: 2 unlabelled between 004747B4 and 0047481C						
 00474818	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich: 2 unlabelled between 004747B4 and 0047481C	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_3		free		
-0047481C	120	honest	src/work7/ds5/func_pmf_cc.cpp	game-ui	vtable: 12 labelled in its table(s) agree				layout		
-00474894	4	honest	src/work8/audit_reloc/fix/src/00474894.cpp	game-ui	vtable: 11 labelled in its table(s) agree				free		
-00474898	40	honest	src/work7/gpt19/func_00474898_nw.cpp	game-ui	sandwich-wide: 33 unlabelled between 00474894 and 00474FCC				layout		
-004748C0	40	honest	src/work7/gpt19/func_004748C0_nw.cpp	game-ui	sandwich-wide: 33 unlabelled between 00474894 and 00474FCC				layout		
+0047481C	120	honest	src/work7/ds5/func_pmf_cc.cpp	game-ui	vtable: 12 labelled in its table(s) agree	src/game/common/file_select_button.cpp FileButton::shown	file_button_states		layout		
+00474894	4	honest	src/work8/audit_reloc/fix/src/00474894.cpp	game-ui	vtable: 11 labelled in its table(s) agree	src/game/common/file_select_button.cpp FileButton::startShown	file_button_states		free		
+00474898	40	honest	src/work7/gpt19/func_00474898_nw.cpp	game-ui	sandwich-wide: 33 unlabelled between 00474894 and 00474FCC	src/game/common/file_select_button.cpp FileButton::executeCancel	file_button_states		layout		
+004748C0	40	honest	src/work7/gpt19/func_004748C0_nw.cpp	game-ui	sandwich-wide: 33 unlabelled between 00474894 and 00474FCC	src/game/common/file_select_button.cpp FileButton::executeDecide	file_button_states		layout		
 004748E8	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich-wide: 33 unlabelled between 00474894 and 00474FCC	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_3		free		
-004748EC	28	honest	src/work7/gpt19/func_004748EC.cpp	game-ui	sandwich-wide: 33 unlabelled between 00474894 and 00474FCC				layout		
+004748EC	28	honest	src/work7/gpt19/func_004748EC.cpp	game-ui	sandwich-wide: 33 unlabelled between 00474894 and 00474FCC	src/game/common/file_select_button.cpp FileButton::enterWait	file_button_states		layout		
 00474908	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich-wide: 33 unlabelled between 00474894 and 00474FCC	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_3		free		
-0047490C	36	honest	src/work7/gpt19/func_0047490C.cpp	game-ui	sandwich-wide: 33 unlabelled between 00474894 and 00474FCC				layout		
+0047490C	36	honest	src/work7/gpt19/func_0047490C.cpp	game-ui	sandwich-wide: 33 unlabelled between 00474894 and 00474FCC	src/game/common/file_select_button.cpp FileButton::enterKeyOn	file_button_states		layout		
 00474930	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich-wide: 33 unlabelled between 00474894 and 00474FCC	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_3		free		
-00474934	40	honest	src/work7/gpt19/func_00474934_nw.cpp	game-ui	sandwich-wide: 33 unlabelled between 00474894 and 00474FCC				layout		
-0047495C	196	unmatched		game-ui	sandwich-wide: 33 unlabelled between 00474894 and 00474FCC						
+00474934	40	honest	src/work7/gpt19/func_00474934_nw.cpp	game-ui	sandwich-wide: 33 unlabelled between 00474894 and 00474FCC	src/game/common/file_select_button.cpp FileButton::executeCopyCancel	file_button_states		layout		
+0047495C	196	unmatched		game-ui	sandwich-wide: 33 unlabelled between 00474894 and 00474FCC	src/game/common/file_select_button.cpp FileButton::executeCopyChoice	file_button_states				
 00474A20	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich-wide: 33 unlabelled between 00474894 and 00474FCC	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_3		free		
-00474A24	44	honest	src/work7/gpt27/func_00474A24.cpp	game-ui	sandwich-wide: 33 unlabelled between 00474894 and 00474FCC				layout		
+00474A24	44	honest	src/work7/gpt27/func_00474A24.cpp	game-ui	sandwich-wide: 33 unlabelled between 00474894 and 00474FCC	src/game/common/file_select_button.cpp FileButton::executeCopyFinish	file_button_states		layout		
 00474A50	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich-wide: 33 unlabelled between 00474894 and 00474FCC	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_3		free		
-00474A54	40	honest	src/work7/gpt19/func_00474A54_nw.cpp	game-ui	sandwich-wide: 33 unlabelled between 00474894 and 00474FCC				layout		
-00474A7C	36	honest	src/work7/gpt19/func_00474A7C.cpp	game-ui	sandwich-wide: 33 unlabelled between 00474894 and 00474FCC				layout		
-00474AA0	36	honest	src/work7/gpt19/func_00474AA0.cpp	game-ui	sandwich-wide: 33 unlabelled between 00474894 and 00474FCC				layout		
-00474AC4	40	honest	src/work7/gpt19/func_00474AC4_nw.cpp	game-ui	sandwich-wide: 33 unlabelled between 00474894 and 00474FCC				layout		
+00474A54	40	honest	src/work7/gpt19/func_00474A54_nw.cpp	game-ui	sandwich-wide: 33 unlabelled between 00474894 and 00474FCC	src/game/common/file_select_button.cpp FileButton::executeCopyToWait	file_button_states		layout		
+00474A7C	36	honest	src/work7/gpt19/func_00474A7C.cpp	game-ui	sandwich-wide: 33 unlabelled between 00474894 and 00474FCC	src/game/common/file_select_button.cpp FileButton::enterCancel	file_button_states		layout		
+00474AA0	36	honest	src/work7/gpt19/func_00474AA0.cpp	game-ui	sandwich-wide: 33 unlabelled between 00474894 and 00474FCC	src/game/common/file_select_button.cpp FileButton::enterDecide	file_button_states		layout		
+00474AC4	40	honest	src/work7/gpt19/func_00474AC4_nw.cpp	game-ui	sandwich-wide: 33 unlabelled between 00474894 and 00474FCC	src/game/common/file_select_button.cpp FileButton::executeCopyChoiced	file_button_states		layout		
 00474AEC	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich-wide: 33 unlabelled between 00474894 and 00474FCC	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_3		free		
-00474AF0	28	honest	src/work7/ds5/func_00474AF0.cpp	game-ui	sandwich-wide: 33 unlabelled between 00474894 and 00474FCC				layout		
-00474B0C	40	honest	src/work7/gpt19/func_00474B0C_nw.cpp	game-ui	sandwich-wide: 33 unlabelled between 00474894 and 00474FCC				layout		
-00474B34	36	honest	src/work7/gpt19/func_00474B34.cpp	game-ui	sandwich-wide: 33 unlabelled between 00474894 and 00474FCC				layout		
+00474AF0	28	honest	src/work7/ds5/func_00474AF0.cpp	game-ui	sandwich-wide: 33 unlabelled between 00474894 and 00474FCC	src/game/common/file_select_button.cpp FileButton::executeDeleteFinish	file_button_states		layout		
+00474B0C	40	honest	src/work7/gpt19/func_00474B0C_nw.cpp	game-ui	sandwich-wide: 33 unlabelled between 00474894 and 00474FCC	src/game/common/file_select_button.cpp FileButton::executeDeleteToWait	file_button_states		layout		
+00474B34	36	honest	src/work7/gpt19/func_00474B34.cpp	game-ui	sandwich-wide: 33 unlabelled between 00474894 and 00474FCC	src/game/common/file_select_button.cpp FileButton::enterCopyDest	file_button_states		layout		
 00474B58	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich-wide: 33 unlabelled between 00474894 and 00474FCC	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_3		free		
-00474B5C	36	honest	src/work7/gpt19/func_00474B5C.cpp	game-ui	sandwich-wide: 33 unlabelled between 00474894 and 00474FCC				layout		
-00474B80	36	honest	src/work7/gpt19/func_00474B80.cpp	game-ui	sandwich-wide: 33 unlabelled between 00474894 and 00474FCC				layout		
-00474BA4	28	honest	src/work7/gpt19/func_00474BA4.cpp	game-ui	sandwich-wide: 33 unlabelled between 00474894 and 00474FCC				layout		
-00474BC0	76	honest	src/work8/lead/matched_1020/00474BC0_replace_tools4i_1127.cpp	game-ui	sandwich-wide: 33 unlabelled between 00474894 and 00474FCC				layout		
-00474C0C	212	unmatched		game-ui	sandwich-wide: 33 unlabelled between 00474894 and 00474FCC						
-00474CE0	36	honest	src/work7/gpt19/func_00474CE0.cpp	game-ui	sandwich-wide: 33 unlabelled between 00474894 and 00474FCC				layout		
-00474D04	84	honest	src/work8/lead/matched_1020/00474D04.cpp	game-ui	sandwich-wide: 33 unlabelled between 00474894 and 00474FCC				layout		
-00474D58	36	honest	src/work7/gpt19/func_00474D58.cpp	game-ui	sandwich-wide: 33 unlabelled between 00474894 and 00474FCC				layout		
-00474D7C	116	honest	src/work8/lead/matched_1020/00474D7C.cpp	game-ui	sandwich-wide: 33 unlabelled between 00474894 and 00474FCC				layout		
-00474DF0	156	unmatched		game-ui	sandwich-wide: 33 unlabelled between 00474894 and 00474FCC						
-00474E8C	36	honest	src/work7/gpt19/func_00474E8C.cpp	game-ui	sandwich-wide: 33 unlabelled between 00474894 and 00474FCC				layout		
-00474EB0	284	unmatched		game-ui	sandwich-wide: 33 unlabelled between 00474894 and 00474FCC						
-00474FCC	2876	unmatched		game-ui	string: TouchOn (2)						
+00474B5C	36	honest	src/work7/gpt19/func_00474B5C.cpp	game-ui	sandwich-wide: 33 unlabelled between 00474894 and 00474FCC	src/game/common/file_select_button.cpp FileButton::enterKeyOnCopy	file_button_states		layout		
+00474B80	36	honest	src/work7/gpt19/func_00474B80.cpp	game-ui	sandwich-wide: 33 unlabelled between 00474894 and 00474FCC	src/game/common/file_select_button.cpp FileButton::enterCopyCancel	file_button_states		layout		
+00474BA4	28	honest	src/work7/gpt19/func_00474BA4.cpp	game-ui	sandwich-wide: 33 unlabelled between 00474894 and 00474FCC	src/game/common/file_select_button.cpp FileButton::enterCopyChoice	file_button_states		layout		
+00474BC0	76	honest	src/work8/lead/matched_1020/00474BC0_replace_tools4i_1127.cpp	game-ui	sandwich-wide: 33 unlabelled between 00474894 and 00474FCC	src/game/common/file_select_button.cpp FileButton::enterCopyDecide	file_button_states		layout		
+00474C0C	212	unmatched		game-ui	sandwich-wide: 33 unlabelled between 00474894 and 00474FCC	src/game/common/file_select_button.cpp FileButton::enterCopyFinish	file_button_states				
+00474CE0	36	honest	src/work7/gpt19/func_00474CE0.cpp	game-ui	sandwich-wide: 33 unlabelled between 00474894 and 00474FCC	src/game/common/file_select_button.cpp FileButton::enterCopyMaster	file_button_states		layout		
+00474D04	84	honest	src/work8/lead/matched_1020/00474D04.cpp	game-ui	sandwich-wide: 33 unlabelled between 00474894 and 00474FCC	src/game/common/file_select_button.cpp FileButton::enterCopyToWait	file_button_states		layout		
+00474D58	36	honest	src/work7/gpt19/func_00474D58.cpp	game-ui	sandwich-wide: 33 unlabelled between 00474894 and 00474FCC	src/game/common/file_select_button.cpp FileButton::enterCopyChoiced	file_button_states		layout		
+00474D7C	116	honest	src/work8/lead/matched_1020/00474D7C.cpp	game-ui	sandwich-wide: 33 unlabelled between 00474894 and 00474FCC	src/game/common/file_select_button.cpp FileButton::enterDeleteDecide	file_button_states		layout		
+00474DF0	156	unmatched		game-ui	sandwich-wide: 33 unlabelled between 00474894 and 00474FCC	src/game/common/file_select_button.cpp FileButton::enterDeleteFinish	file_button_states				
+00474E8C	36	honest	src/work7/gpt19/func_00474E8C.cpp	game-ui	sandwich-wide: 33 unlabelled between 00474894 and 00474FCC	src/game/common/file_select_button.cpp FileButton::enterDeleteToWait	file_button_states		layout		
+00474EB0	284	unmatched		game-ui	sandwich-wide: 33 unlabelled between 00474894 and 00474FCC	src/game/common/file_select_button.cpp FileButton::executeWait	file_button_states				
+00474FCC	2876	unmatched		game-ui	string: TouchOn (2)	src/game/common/file_select_button.cpp FileButton::FileButton	file_button_made,file_list,title_made				
 00475B08	32	honest	src/work7/ds5/func_00475B08.cpp	game-ui	vtable: 12 labelled in its table(s) agree				free		
 00475B28	252	honest	src/work8/lead/matched_1020/00475B28_replace_tools4i_1127.cpp	game-ui	sandwich: 1 unlabelled between 00475B08 and 00475C24				layout		
 00475C24	156	honest	src/work8/lead/matched_1020/00475C24_replace_pragma1126.c	game-ui	vtable: 11 labelled in its table(s) agree				casts		
@@ -15810,7 +15810,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0047F9CC	868	unmatched		game-ui	sandwich: 5 unlabelled between 0047F9B0 and 00480298						
 0047FD30	224	honest	src/work8/lead/matched_1020/0047FD30_replace_tools4d_1127.cpp	game-ui	sandwich: 5 unlabelled between 0047F9B0 and 00480298				layout		
 0047FE10	140	unmatched		game-ui	sandwich: 5 unlabelled between 0047F9B0 and 00480298						
-0047FE9C	836	unmatched		game-ui	sandwich: 5 unlabelled between 0047F9B0 and 00480298						
+0047FE9C	836	unmatched		game-ui	sandwich: 5 unlabelled between 0047F9B0 and 00480298	src/game/common/file_select_button.cpp FileStateNode::FileStateNode	file_button_made,file_list,title_made				
 004801E0	184	honest	src/work8/lead/matched_1020/004801E0_replace_pragma1126.c	game-ui	sandwich: 5 unlabelled between 0047F9B0 and 00480298				casts		
 00480298	120	honest	src/work7/ds5/func_pmf_7c.cpp	game-ui	vtable: 12 labelled in its table(s) agree				layout		
 00480310	28	honest	src/work7/ds5/func_00480310_nw.cpp	game-ui	vtable: 11 labelled in its table(s) agree				free		
@@ -25227,7 +25227,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0066E1C0	324	honest	src/work8/opus_fam/a1/006563C8.cpp	game-ui	callers: all 3 callers are game-ui				layout		
 0066E304	324	honest	src/work8/opus_fam/a1/006563C8.cpp	game-ui	callers: all 7 callers are game-ui				layout		
 0066E448	324	honest	src/work8/opus_fam/a1/006563C8.cpp	game-ui	callers: all 6 callers are game-ui				layout		
-0066E58C	208	honest	src/work8/opus7/0066BE5C.cpp	game-ui	callers: all 22 callers are game-ui				layout		
+0066E58C	208	honest	src/work8/opus7/0066BE5C.cpp	game-ui	callers: all 22 callers are game-ui	src/game/common/state_mgr.h StateMgr::changeState (the file buttons' machine)	file_button_states		layout		
 0066E65C	324	honest	src/work8/opus_fam/a1/006563C8.cpp	unknown	no evidence				layout		
 0066E7A0	208	honest	src/work8/opus7/0066BE5C.cpp	engine	symbol: StateMgr::ChangeState(s8) [weak/inline -> callers never tail				layout		
 0066E870	364	unmatched		unknown	no evidence						

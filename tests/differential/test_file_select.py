@@ -169,9 +169,9 @@ def title_made(c):
     # the guide); and for every screen and not the logo. No room for the block of the file, the title or the logo can't
     # happen (MADE_WAIVE)
     cases += [(NORMAL, ALONE_MADE + ['rfill %x' % n] + T('screens'), 'fault@' + at)
-              for n, at in ((0x20, '60b5c4'), (0x250, '1673e4'), (0x50740, '60b5c4'), (0x507C0, '60b5c4'),
-                            (0x53F00, '60b5c4'))]
-    cases.append((NORMAL, ALONE_MADE + ['rfill %x' % 0x54000] + T('slot 6c'), 'fault@29d350'))
+              for n, at in ((0x20, '60b5c4'), (0x250, '1673e4'), (0x59240, '60b5c4'), (0x59A80, '60b5c4'),
+                            (0x5D100, '60b5c4'))]
+    cases.append((NORMAL, ALONE_MADE + ['rfill %x' % 0x5D1A0] + T('slot 6c'), 'fault@29d350'))
     run(c, 'title_made', cases, functions=MADE_FUNCTIONS, waive=MADE_WAIVE)
 
 
@@ -262,17 +262,16 @@ LIST_PARTS = ((0x45BB5C, 0x45BF28), (0x45BFC8, 0x45C3CC), (0x45C4C4, 0x45C878), 
               (0x45D374, 0x45D73C), (0x45D808, 0x45D954), (0x66D544, 0x66D614), (0x66D614, 0x66D778), (0x3931EC, 0x39326C))
 LIST_FUNCTIONS = [(a, b - a) for a, b in LIST_PARTS]
 LIST_LAYOUT = text('Mn_FileSelectB')
-# Too little room: for the list and not its texts; for its layout and buttons and not its states' tables; and for those
-# and not the states' names.
-NO_TEXTS = 0x260
-NO_TABLES = 0x4C800
-NO_NAMES = 0x50400
+# Too little room: for the list and not its texts; for its layout and none of its buttons; and for one file's button and two,
+# and not the next.
+LIST_ROOM = ((0x260, '1673e4'), (0x33D00, '45c830'), (0x40580, '45c830'), (0x4C7D0, '45c830'))
 LIST_WAIVE = (_w('the compiler\'s check of an index against the array\'s own length, which the loop\'s bound keeps it under',
                  (0x45C764, 'failed'), (0x45C818, 'failed'), (0x45C824, 'failed'), (0x45CA24, 'failed'), (0x45CA2C, 'failed'),
                  (0x45CA30, 'failed'), (0x45CA44, 'failed'))
-              + _w('a button\'s new failing: with the heap that short the layout\'s load before it has already faulted',
-                   (0x45C744, 'held'), (0x45C748, 'held'), (0x45C78C, 'held'), (0x45C7C4, 'held'), (0x45C7FC, 'held'),
-                   (0x45C800, 'held'))
+              + _w('no room for the states\' names: the last file\'s button, made just before, needs far more while its layout '
+                   'loads and gives that back, so with this little it has already faulted (every size from 0x100 to 0x90000 was '
+                   'narrowed down: it stops in that button up to 0x59214, and nowhere after)', (0x66D744, 'held'),
+                   (0x66D76C, 'failed'), (0x66D770, 'failed'))
               + _w('the list\'s handlers are none virtual and every state has an enter handler', (0x66D57C, 'failed'),
                    (0x66D580, 'run'), (0x66D584, 'run'), (0x66D59C, 'failed'), (0x66D5A0, 'run'),
                    (0x66D5A4, 'run'), (0x66D5CC, 'failed'), (0x66D5D0, 'run'), (0x66D5D4, 'run'),
@@ -292,7 +291,7 @@ def renamed(pane, to):
 def file_list(c):
     """The file select's list (0x0045BB5C): made in the scene's prepare (with its world, and by itself) and alone, with the
     player's layouts, every block it allocates compared; each of its two machines from every state to every state
-    (0x0066D544), and each stop its own handlers and slots make; a text box not there or not a text box; a file button lacking each thing; and too little room."""
+    (0x0066D544), and each stop its own handlers and slots make; a text box not there or not a text box; and too little room."""
     cases = [(NORMAL, MADE, None), (NORMAL, ALONE_MADE + T('screen 3'), None), (NORMAL, ALONE_MADE + T('walk 0', 'walk 1'), None)]
     stops = [('lchange 0 ff 0', '457440'), ('lchange 0 0 1', '45737c'), ('lchange 0 1 2', '45ab40'), ('lchange 1 ff 0', '45a898'),
              ('lchange 1 0 2', '45a090'), ('lslot 10', '45b450'), ('lslot 24', '456d70'), ('lslot 28', '456c90'),
@@ -305,7 +304,100 @@ def file_list(c):
         cases.append((NORMAL, ALONE_MADE + T(renamed(name, 'x'), 'screen 3'), 'fault@' + at))
         cases.append((NORMAL, ALONE_MADE + T(renamed('P_BG_00', name), 'screen 3'), 'fault@' + at))
     cases.append((NORMAL, ALONE_MADE + T(renamed('N_FileOne_00', 'x'), 'screen 3'), 'fault@112364'))
-    cases += [(NORMAL, ALONE_MADE + T('lack %x' % n, 'screen 3'), 'fault@' + at) for n, at in ((1, '112368'), (2, '45c840'), (3, '45c834'))]
-    cases += [(NORMAL, ALONE_MADE + ['rfill %x' % n] + T('screen 3'), 'fault@' + at)
-              for n, at in ((NO_TEXTS, '1673e4'), (NO_TABLES, '66d690'), (NO_NAMES, '10bee4'))]
+    cases += [(NORMAL, ALONE_MADE + ['rfill %x' % n] + T('screen 3'), 'fault@' + at) for n, at in LIST_ROOM]
     run(c, 'file_list', cases, functions=LIST_FUNCTIONS, waive=LIST_WAIVE)
+
+
+BUTTON_LAYOUT, FRAME_LAYOUT = text('Mn_FileSelectBtn'), text('Cm_SelectFrame')
+BUTTON_PARTS = ((0x474FCC, 0x4753B8), (0x475468, 0x47583C), (0x47592C, 0x475ABC), (0x47FE9C, 0x480170), (0x14D0F4, 0x14D130),
+                (0x14CFF0, 0x14D02C))
+BUTTON_FUNCTIONS = [(a, b - a) for a, b in BUTTON_PARTS]
+# A file as each of the three kinds has it: empty, named and not played, and played.
+NAME = 0xD60
+FILES = [saved(i, 8, 0) + ([put(SLOT[i] + NAME, 0x4C, 0, 0x69, 0, 0x6E, 0, 0x6B, 0)] if named else []) for i, named in ((0, 0), (1, 1))] + [
+    saved(2, 3, 5) + [put(SLOT[2] + NAME, 0x4C, 0, 0x69, 0, 0x6E, 0, 0x6B, 0)]]
+# Too little room for: its input object, the states' tables, what it shows, the states' names. (Under 0x9FB8 bytes its file's
+# node has no room either, and what comes after it still fits.)
+BUTTON_ROOM = ((0x9DD8, '2c00d8'), (0x9F00, '475308'), (0x9FB0, '475350'), (0x9FD0, '168110'), (0xBE00, '2c00d8'), (0xBEA0, '475308'),
+               (0xBF60, '475350'), (0xC000, '10bee4'))
+BUTTON_WAIVE = (_w('the compiler\'s check of an index against the array\'s own length, which the loop\'s bound keeps it under',
+                   (0x4800C8, 'failed'), (0x4800D0, 'failed'))
+                + _w('the button is given 17 states, a constant: above zero, odd and above one', (0x475334, 'held'),
+                     (0x475340, 'held'), (0x475358, 'held'), (0x475394, 'held')))
+
+
+@test('file_button_made', sources=startup_run.SOURCES + ME)
+def file_button_made(c):
+    """A file's button (0x00474FCC) with what it shows (0x0047FE9C), made alone for each of the three files, each empty, named and
+    played: every block it makes; too little room for each; and another node put with it (0x0014CFF0)."""
+    cases = [(NORMAL, ALONE_MADE + [o for f in FILES for o in f] + T('screen 5 0', 'screen 5 1', 'screen 5 2'), None)]
+    cases += [(NORMAL, ALONE_MADE + FILES[k] + T('screen 5 %x' % i), None) for k in range(3) for i in range(3) if i != k]
+    cases.append((NORMAL, ALONE_MADE + T(*['fother %x %x %x %x' % (i, n, v, u) for i, n, v, u in (
+        (0, 0, 0, 0), (0, 0x1F, 0, 1), (0, 0x20, 0, 0), (1, 1, 1, 0), (1, 1, 1, 1), (2, 0x20, 1, 1))]), None))
+    cases += [(NORMAL, ALONE_MADE + ['rfill %x' % n] + T('screen 5 1'), 'fault@' + at) for n, at in BUTTON_ROOM]
+    run(c, 'file_button_made', cases, functions=BUTTON_FUNCTIONS, waive=BUTTON_WAIVE)
+
+
+STATE_PARTS = ((0x47481C, 0x474894), (0x474894, 0x4748E8), (0x4748E8, 0x47492C), (0x474930, 0x474A18), (0x474A20, 0x474A9C),
+               (0x474AA0, 0x474AC0), (0x474AC4, 0x474B54), (0x474B58, 0x474B7C), (0x474B80, 0x474BA0), (0x474BA4, 0x474C08),
+               (0x474C0C, 0x474CD4), (0x474CE0, 0x474D00), (0x474D04, 0x474D54), (0x474D58, 0x474D78), (0x474D7C, 0x474DEC),
+               (0x474DF0, 0x474E84), (0x474E8C, 0x474EAC), (0x474EB0, 0x474FB4), (0x474818, 0x47481C), (0x66E58C, 0x66E65C))
+STATE_FUNCTIONS = [(a, b - a) for a, b in STATE_PARTS]
+STATES = 17
+TOUCHES = [(f, n) for f in (0, 8, 0x10, 0x18, 0x20, 0x28, 0x30, 0x38) for n in (0, 1)]
+STATE_WAIVE = _w('no handler of the button\'s states is virtual, and none has an exit handler', (0x47484C, 'failed'), *_ran(0x474850, 0x474858),
+                 (0x66E5C4, 'failed'), *_ran(0x66E5C8, 0x66E5D0), (0x66E5E4, 'failed'), *_ran(0x66E5E8, 0x66E5F0),
+                 (0x66E624, 'failed'), *_ran(0x66E628, 0x66E630), (0x66E644, 'failed'), *_ran(0x66E648, 0x66E650))
+
+
+def touch(i, state, how=TOUCHES):
+    return [o for f, n in how for o in ('fto %x %x' % (i, state), 'fin %x %x %x' % (i, f, n), 'fsteps %x 1' % i)]
+
+
+@test('file_button_states', sources=startup_run.SOURCES + ME)
+def file_button_states(c):
+    """The three file buttons' seventeen states (0x0066E58C and each state's handlers): from every state to every state, each
+    stepped until its animations have ended, its plays and every animation's frame compared at each step and every pane at the end;
+    touched, let go and slid off in the two states that wait for it, with the sound; copied into and deleted, with and without
+    the hard mode's mark; and each thing they stop at."""
+    sound = ['sid SE_S_SELECT 7']
+    cases = [(NORMAL, ALONE_MADE + T('fhard %x %x' % (a % 3, a & 1), 'fwalk %x %x %x' % (a % 3, a, (0, 3, 12)[a % 3])), None)
+             for a in range(STATES)]
+    cases += [(NORMAL, ALONE_MADE + sound + T(*touch(i, s)), None) for i, s in ((0, 0), (2, 0), (1, 10))]
+    # each of the two states' frames with the machine in the other's, and the buttons' other slots
+    cases.append((NORMAL, ALONE_MADE + sound + T(*[o for s, cur in ((0, 10), (10, 0)) for f in (0, 8, 0x10) for o in (
+        'fin 1 %x 0' % f, 'fexec 1 %x %x' % (s, cur))], 'fcall 0 24', 'fcall 1 28'), None))
+    # copied into, then back before what it shows is read again, or after; deleted then, with the mark shown
+    for hard in (0, 1):
+        cases.append((NORMAL, ALONE_MADE + T('fhard 1 %x' % hard, 'fto 1 e', 'fsteps 1 4', 'fto 1 f', 'fsteps 1 3', 'fto 1 10',
+                                             'fsteps 1 4', 'fto 1 f', 'fsteps 1 14', 'fto 1 10', 'fsteps 1 28', 'fto 1 5',
+                                             'fsteps 1 6', 'fto 1 6', 'fsteps 1 14', 'fto 1 7', 'fsteps 1 28'), None))
+    cases.append((NORMAL, ALONE_MADE + sound + T('flift 1', 'fin 0 8 0', 'fsteps 0 1', 'fto 0 a', 'fin 0 8 0', 'fsteps 0 1'), None))
+    cases.append((NORMAL, ALONE_MADE + T('fquiet 0', 'fsteps 0 3'), None))
+    cases.append((NORMAL, ALONE_MADE + T('fchange 0 0 3 x', 'fchange 0 3 4 n', 'fchange 0 5 6 xn', 'fchange 0 ff 2'), None))
+    cases.append((NORMAL, ALONE_MADE + T('fchange 0 1 2 l'), 'notported@10beb4'))
+    stops = [(('fcall 0 14',), 'notported@47f9b0'), (('fcall 0 34',), 'notported@1b6d8c'),
+             (('unanswer 0', 'fin 0 8 0', 'fsteps 0 1'), 'notported@45e4ac'), (('unanswer 1', 'fto 0 6'), 'notported@45e5c4'),
+             (('unanswer 2', 'fto 0 6', 'fsteps 0 14'), 'notported@47f9cc'), (('fin 0 ffffffff', 'fsteps 0 1'), 'fault@474ec0'),
+             (('fto 0 a', 'fin 0 ffffffff', 'fsteps 0 1'), 'fault@474968'), (('put lose 9', 'fto 0 f'), 'fault@474ca4')]
+    cases += [(NORMAL, ALONE_MADE + T(*ops), at) for ops, at in stops]
+    run(c, 'file_button_states', cases, functions=STATE_FUNCTIONS, waive=STATE_WAIVE)
+
+
+FRAME_FUNCTIONS = [(0x450158, 0x1C), (0x450178, 8), (0x450180, 0x84), (0x45020C, 0x118)]
+PLACES = ((0, 0, 0, 0), (0x42C80000, 0xC2480000, 0x43160000, 0x42200000), (0xC3200000, 0x42F00000, 0x3F800000, 0x7F800000))
+
+
+@test('file_frame', sources=startup_run.SOURCES + ME)
+def file_frame(c):
+    """The frame around what is chosen (0x0045020C): made alone, every block of it; from each state of a node to each it can be
+    told, stepped until it is at rest; put around each file's button wherever that is (0x00450178); and what it stops at."""
+    cases = [(NORMAL, ALONE_MADE + T('screen 4'), None), (NORMAL, ALONE_MADE + T('gwalk'), None)]
+    cases.append((NORMAL, ALONE_MADE + T('fmove 0', *[o for i in range(3) for p in PLACES for o in (
+        'fpane %x %x %x %x %x' % (i, *p), 'fmove %x' % i)]), None))
+    cases += [(NORMAL, ALONE_MADE + T(*ops), at) for ops, at in (
+        (('fmove 3',), 'fault@4501a4'), (('noframe', 'fmove 3'), 'fault@45018c'))]
+    cases.append((NORMAL, ALONE_MADE + T('put lose 3', 'fmove 3'), 'fault@450178'))
+    cases.append((NORMAL, ALONE_MADE[:-1] + T('rename %s %s %s' % (FRAME_LAYOUT, text('W_SelectCursor_00'), text('x')), 'slot 6c',
+                                              'fmove 0'), 'fault@4501a8'))
+    run(c, 'file_frame', cases, functions=FRAME_FUNCTIONS)

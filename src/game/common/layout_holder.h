@@ -91,7 +91,7 @@ public:
 
 // 0x0016739C (both nodes' slot +0x38): a holder from the current heap kept at +0x1C, then loaded (0x001673D0) with
 // `name` and `searcher`. FIX (A): with no room, the original loads it through null.
-LayoutHolder* loadNodeLayout(UiNode4B9A10& node, const sead::SafeString& name, nw::lyt::TextSearcher* searcher);
+LayoutHolder* loadNodeLayout(UiNode232540& node, const sead::SafeString& name, nw::lyt::TextSearcher* searcher);
 
 // The HOME button's node (0x74 bytes; 0x004388EC, vtable 0x006F137C, its disposer's 0x006F13D0): Cm_HomeBtnB and its
 // animation InOut.

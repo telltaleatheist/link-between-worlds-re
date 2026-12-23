@@ -3,6 +3,7 @@
 #ifndef ALBW_TESTS_OBJECTS_FILE_LIST_IMAGE_H
 #define ALBW_TESTS_OBJECTS_FILE_LIST_IMAGE_H
 
+#include "file_button_image.h"
 #include "game/common/file_select_list.h"
 #include "layout_build_image.h"
 #include "message_window_image.h"
@@ -66,10 +67,8 @@ inline void list(BlockImage& img, const L& n) {
         img.block(b);
     img.block(n.start);
     img.block(n.back);
-    for (const albw::UiNode232540* b : n.files) {
-        img.block(b).ptr(0x1C, b->m1C);
-        game_ui_image::layoutHolder(img, *b->m1C, game_ui_image::ring3ds());
-    }
+    for (const albw::FileButton* b : n.files)
+        file_button_image::button(img, *b);
 }
 
 }  // namespace file_list_image

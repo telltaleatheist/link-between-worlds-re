@@ -7,6 +7,7 @@
 
 #include <cstdint>
 
+#include "game/common/file_select_button.h"
 #include "game/common/layout_holder.h"
 #include "game/common/state_mgr.h"
 
@@ -100,7 +101,7 @@ struct FileSelectList : UiNode4B9A10 {
     UiNode232540* choices[kChoices] = {};      // +0x1C4: OK, Copy, Delete, NormalMode, HardMode, SetName
     UiNode232540* start = nullptr;             // +0x1DC
     UiNode232540* back = nullptr;              // +0x1E0
-    UiNode232540* files[kFiles] = {};          // +0x1E4
+    FileButton* files[kFiles] = {};            // +0x1E4
     Line headLine;                             // +0x1F0: T_HeadLineText_00
     sead::SafeString m1F8{""};                 // +0x1F8
     Line fileFull;                             // +0x200: T_FileFull_00

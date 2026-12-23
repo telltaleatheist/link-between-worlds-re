@@ -77,7 +77,7 @@ away and nothing else of it.
 ## The file select, state by state
 
 The screen `Mn_FileSelectB` has 30 states of its own (+0x17C, the number at +0x180), its headline 3 and each of the three
-file buttons 15.
+file buttons 17.
 
 | states | what the player sees | seen |
 |---|---|---|
@@ -128,12 +128,59 @@ The object is 0x238 bytes (vtable `0x006F205C`):
 | +0x1E4 | the three files |
 | +0x1F0, +0x200, +0x208 | the headline, "file full" and "delete" texts, each a text of 0x400 bytes linked to its text box |
 
-No state is set when it is made. The screen's `shown` (`0x00456D70`, not ported) sets the first ones. The buttons (F2, F3),
-the handlers, `draw`, `startShown`, `shown` and `hide` are stops by address; the tests stand plain buttons in for the
-buttons on both sides.
+No state is set when it is made. The screen's `shown` (`0x00456D70`, not ported) sets the first ones. The three files' buttons
+are the real ones (the next section). The others (F3), the handlers, `draw`, `startShown`, `shown` and `hide` are stops by address;
+the tests stand plain blocks in for the other buttons on both sides.
 
 `0x00576194`, listed under F1 below, is not a change of state: it is the list's type check (its slot +0x00), which C++'s own
 type information replaces.
+
+## The file buttons and the frame
+
+Ported in `src/game/common/file_select_button.*`. Tests: `file_button_made`, `file_button_states`, `file_frame`, and `file_list` for
+the list with its real file buttons (`tests/differential/test_file_select.py`).
+
+**A file's button** (`0x00474FCC`, 0x104 bytes, vtable `0x006F327C`, layout `Mn_FileSelectBtn`) is made of three things: a node with
+14 animations, an input object that says whether a finger is on it, and a second node for what it shows of its file.
+
+| at | what |
+|---|---|
+| +0x38, +0xC4 | up to 32 other nodes that come and go with the button, and whether they are in now |
+| +0xC8 | its state machine, 17 states (table `0x006A5A34`), none with a leaving handler |
+| +0xEC | the animation its state plays |
+| +0xF8 | which file, 0 to 2 |
+| +0xFC | what it shows of its file |
+| +0x100 | a file was just copied here, and what the button shows is still the old one |
+
+**What it shows of its file** (`0x0047FE9C`, 0x15C bytes, vtable `0x006F379C`) is a part of the button's own layout, `L_FileStateOne_00`,
+with 27 animations: the number, 20 hearts, the hard mode's mark, and the ones for a change. The constructor reads nothing from the
+save. `0x0047F9CC` (F7) does that.
+
+The states, by their names in the code. A button "goes on" by itself when its animation has ended; the others wait for the list.
+What each looks like is taken from its animations' names, not from a picture.
+
+| state | what the button does | goes on to |
+|---|---|---|
+| Wait | waits. A finger on it lights it up, puts the frame around it and has the top screen show its file; letting go chooses it; sliding off puts it out | Decide |
+| KeyOn | lit up by the buttons instead of a finger | |
+| Decide, Selected | flashes, then stays chosen | Selected |
+| Cancel | goes back | Wait |
+| DeleteDecide | what it shows of its file starts to pulse: "this one?" | |
+| DeleteFinish | the file goes, and the hard mode's mark with it; on its eighth frame the button reads the file again | |
+| DeleteToWait | goes back | Wait |
+| CopyMaster, CopyCancel | the file to copy from; and not after all | Selected (from CopyCancel) |
+| CopyChoice, KeyOnCopy | a place to copy to, by finger and by the buttons | CopyChoiced |
+| CopyChoiced, CopyDest | that place chosen | CopyDest |
+| CopyDecide | what it shows starts to pulse | |
+| CopyFinish | the copy appears, with the hard mode's mark if the file has it (+0xD76 of the file); on its eighth frame the button reads the file again | |
+| CopyToWait | goes back, first reading the file if CopyFinish was left before its eighth frame | Wait |
+
+**The frame** (`0x0045020C`, 0x80 bytes, vtable `0x006F1CE0`, layout `Cm_SelectFrame`) has three animations: in, out and wait. `0x00450178`
+puts it around a pane: the frame's cursor gets the pane's size, and its layout goes where that pane is on the screen.
+
+**Stops**, by address: a button told to come in (`0x0047F9B0`) and to hide (`0x001B6D8C`), the top screen told which file is under the
+finger (`0x0045E4AC`) and that one is gone (`0x0045E5C4`), and what a button shows read from its file (`0x0047F9CC`). The tests answer the
+last three on both sides with a note of what they were given.
 
 ## The room behind
 
@@ -173,7 +220,7 @@ scene's own classes that did not run. Shared code that already has a story is le
 | T1 | The scene itself: made, prepared, its five states, and the seven screens' holder | 6,532 | 37 | the title is there after the start-up, takes a button and hands over | the scene run on after the first one, compared calc by calc; the room and the 3D logo answered as stops | the first scene (ported) |
 | T2 | The title's three screens | 1,656 | 7 | the title's picture, the copyright line and "press a button" | the same run with the screens' layouts compared | T1 |
 | F1 | The file select's screen made | 8,176 | 2 | the three files and every button are there | the scene's prepare, the layout and every part compared | T1 |
-| F2 | The three file buttons and the frame | 5,308 | 33 | the files light up, open and close | each button's 15 states forced in turn, then the scene | F1 |
+| F2 | The three file buttons and the frame | 5,308 | 33 | the files light up, open and close | each button's 17 states forced in turn, then the scene | F1 |
 | F3 | The other buttons: start, back, copy, delete, normal and hard | 5,456 | 27 | buttons answer to a press and a touch | the same, by buttons and by touch | F2 |
 | F4 | The screen's own frame, its headline and the way in | 7,304 | 39 | the list comes in and says what to do | the scene from the button to the list | F3 |
 | F5 | Choosing: a file opened, a new one, the mode, start and back | 5,184 | 17 | pick a file and begin, or go back | runs with an empty, a named and a played slot, hard mode open and not | F4 |

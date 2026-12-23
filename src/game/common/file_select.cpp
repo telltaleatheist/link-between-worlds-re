@@ -45,8 +45,6 @@ FileSelectParts gFileSelectParts = {
     [](void*, LayoutHolder*, const sead::SafeString&) -> UiNode232540* { notPorted(0x00482360); },
     [](void*, LayoutHolder*, const sead::SafeString&) -> UiNode232540* { notPorted(0x00482800); },
     [](void*, LayoutHolder*, const sead::SafeString&) -> UiNode232540* { notPorted(0x00481F98); },
-    [](void*, uint8_t) -> UiNode232540* { notPorted(0x00474FCC); },
-    [](void*) -> UiNode4B9A10* { notPorted(0x0045020C); },
     [](void*) -> UiNode4B9A10* { notPorted(0x0045E644); },
     [](void*) -> UiNode4B9A10* { notPorted(0x00475CC4); },
 };
@@ -145,7 +143,7 @@ void FileSelectScreens::makeScreens() {
     there(Object70B898::sInstance, 0x00503CC4).loadArchive(kMenuArchive, nullptr);
     const FileSelectParts& p = gFileSelectParts;
     makeScreen(files, FileSelectList::k3dsSize, construct<FileSelectList>, 4);   // 0x0045BB5C
-    makeScreen(frame, 0x80, p.makeFrame, 4);
+    makeScreen(frame, SelectFrameNode::k3dsSize, construct<SelectFrameNode>, 4);   // 0x0045020C
     makeScreen(backdrop, UiNode6F400C::k3dsSize, construct<UiNode6F400C>, 4);   // 0x00486EE8
     makeScreen(file, 0x16C, p.makeFile, 2);
     makeScreen(title, UiNode6F4070::k3dsSize, construct<UiNode6F4070>, 2);   // 0x00487038
@@ -184,7 +182,7 @@ void FileSelectScreens::leaveTitle() {
 
 // 0x002DFD00
 void FileSelectScreens::dropFileSelect() {
-    for (UiNode4B9A10* const n : {file, static_cast<UiNode4B9A10*>(files), frame, guide})
+    for (UiNode4B9A10* const n : {file, static_cast<UiNode4B9A10*>(files), static_cast<UiNode4B9A10*>(frame), guide})
         if (n->state != UiNode::kHidden || n->next != UiNode::kHidden) {
             n->dismiss();   // 0x0012C790
             n->finish();    // 0x001B6B38

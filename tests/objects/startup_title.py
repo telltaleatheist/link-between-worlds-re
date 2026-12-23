@@ -3,7 +3,8 @@ answered on both sides; title_ops.h is our side. One op, 'rtitle' and a verb; nu
 
   clear              the save data's 32 entries cleared
   on                 from now on those functions (file_select.h's FileSelectParts) are answered: each call is noted with its
-                     arguments. Link's object and his Player are the test's, clear. The file select's four screens they make are nodes of the interface's with nothing of their own, whose
+                     arguments. Link's object and his Player are the test's, clear. The two of the file select's
+                     screens they make are nodes of the interface's with nothing of their own, whose
                      animations are, in the order they are made, those of the first holder 'ranim hold' made, and whose
                      holder is the second; the 3D logo's two slots are noted too. The world is
                      the real one: world_read.py answers what its making calls
@@ -38,7 +39,8 @@ answered on both sides; title_ops.h is our side. One op, 'rtitle' and a verb; nu
   walk m             the list's machine m (0, or the headline's 1) from every state to every state, its handlers stood in for
   lchange m a b l    its machine m from its state a to b with its own handlers; with l, a logger set
   lslot s            the list's slot at vtable offset s
-  lack n             what a file's stand-in button lacks from now on: 1 a root pane, 2 a layout, 3 a holder
+  screen 4 / 5 i     the frame made by itself, and file i's button: every block of it
+  (the verbs of the file buttons and the frame at work: startup_file_button.py)
   patch l p how      in the loaded layout l the pane p hidden (0) or renamed (1); names in hex
   drop v             0x0012E60C with v
   finish n s x       0x001B6B38 on screen n, its state s and next x
@@ -60,6 +62,7 @@ import zlib
 import arm_original
 import block_compare
 import play_camera_read
+import startup_file_button
 import startup_scene
 
 OPS = ('rtitle',)
@@ -71,8 +74,7 @@ PART, ORDER, OTHER, PLAYING = AT + 0x500, AT + 0x600, AT + 0xA00, AT + 0xE00
 KINDS, KIND = arm_original.HEAP + 0x1D8000, 0x16C   # the object at 0x0070C8E0: 0x40 kinds from +0x44
 LOGO_SETUP, LOGO_STEP, MADE_NODE, EXITED = (CODE + 0x10 * i for i in range(4))
 LOGGER = AT + 0x3C0   # 0x40 bytes: a logger with nothing to tell
-BUTTON_NAME = AT + 0x2C00   # a SafeString of the file button's layout's name, its text after it
-BUTTON_MADE, LIST_ENTER, LIST_EXIT = (CODE + 0x10 * i for i in range(5, 8))
+LIST_ENTER, LIST_EXIT = (CODE + 0x10 * i for i in range(6, 8))
 FACTORY, CHANGE, GONE, GIVE, SET, HAND, DROP = (0x00688340, 0x00661C18, 0x0029D990, 0x004C3DF4, 0x004C38B0, 0x004C3A70,
                                                 0x0012E60C)
 FINISH, END, MAKE_NODE, MIDDLE_ENTER, MIDDLE_SCENE = (0x001B6B38, 0x00231340, 0x004B9A10, 0x001E3134,
@@ -80,7 +82,7 @@ FINISH, END, MAKE_NODE, MIDDLE_ENTER, MIDDLE_SCENE = (0x001B6B38, 0x00231340, 0x
 MAKE_SCREENS = 0x002DFDA8
 # The title's three screens: their constructors and sizes, and their nodes' vtables.
 TITLE_SCREENS = ((0x00487038, 0x8C), (0x00489264, 0x88), (0x00486EE8, 0x8C))
-TITLE_NODES = (0x006F4070, 0x006F4328, 0x006F400C)
+TITLE_NODES = (0x006F4070, 0x006F4328, 0x006F400C, 0x006F1CE0)
 GET_RESOURCE, RING = 0x626C7974, 0x0070B898
 NAME = AT + 0x2000   # a file's name, for the ring
 LINK, PLAYER, PLACE, AREAS, AREA_PTRS, AREA_OBJECTS = (AT + 0x2100, AT + 0x2140, AT + 0x2600, AT + 0x2640, AT + 0x2700, AT + 0x2740)
@@ -101,9 +103,9 @@ LIVE_PTR, PART_PTR, ORDER_PTR, OTHER_PTR, PLAYING_PTR, KINDS_PTR = (0x0070B728, 
 BUDGET = 400_000_000
 # The file select's screens' constructors: each makes a plain node.
 PLAIN = 0x006EB32C
-SCREENS = (0x0045020C, 0x0045E644, 0x00475CC4)
-# The file select's list: its buttons' constructors (choices, start, back, a file's), answered as its screens are.
-BUTTONS = (0x00482360, 0x00482800, 0x00481F98, 0x00474FCC)
+SCREENS = (0x0045E644, 0x00475CC4)
+# The file select's list: its buttons' constructors (choices, start, back), answered as its screens are.
+BUTTONS = (0x00482360, 0x00482800, 0x00481F98)
 LIST, LIST_SIZE, LOAD_LAYOUT = 0x0045BB5C, 0x238, 0x0016739C
 # What the list does once it comes in: its own slots, and its states' handlers (file_select_list.h).
 LIST_STOPS = (0x0045B450, 0x00456D70, 0x00456C90, 0x0045B640, 0x0045737C)
@@ -114,7 +116,8 @@ MAKE_RACE = 0x00172828
 # What ours stops at when nothing answers (notPorted): the original is stopped there too (startup_run.NOT_PORTED).
 LIST_H = pathlib.Path(__file__).resolve().parents[2] / 'src/game/common/file_select_list.h'
 HANDLERS = [int(a, 16) for pair in re.findall(r'X\(\w+, +(0x\w+), +(0x\w+)\)', LIST_H.read_text()) for a in pair]
-NOT_PORTED = list(CALLS) + list(SCREENS) + list(BUTTONS) + list(LIST_STOPS) + HANDLERS + [0x002DFC88, 0x001DBCBC, 0x004C6A78]
+NOT_PORTED = list(CALLS) + list(SCREENS) + list(BUTTONS) + list(LIST_STOPS) + HANDLERS + startup_file_button.NOT_PORTED + [
+    0x002DFC88, 0x001DBCBC, 0x004C6A78]
 CHANGE_LIST = 0x0066D544
 EMPTY_TEXT = 0x001680F8   # the text of a box filled later, which its constructor copies by the box's room
 LIST_NAMES = 0x0058FC28   # the static initializer that makes the list's names (0x00713968, 0x0079C3E4 and 0x0079C414)
@@ -127,7 +130,8 @@ class TitleOps:
         self.title, self.making, self.log, self.plays, self.nodes = 0, 0, '', 0, []
         self.reached, self.stops, self.own_pass, self.areas = False, False, False, False
         self.world, self.live = 0, 0   # the scene's, once it is made, and its events
-        self.lack, self.button = 0, None
+        self.buttons = startup_file_button.FileButtonOps(self)
+        self.logger, self.left = LOGGER, EXITED
 
     def b(self, a):
         return self.o.o.read(a, 1)[0]
@@ -161,6 +165,8 @@ class TitleOps:
         r = [uc.reg_read(getattr(A, 'UC_ARM_REG_R%d' % i)) for i in range(4)]
         to, answer = uc.reg_read(A.UC_ARM_REG_LR), 0
         world = u(WORLD_PTR)
+        if pc in startup_file_button.PARTS and pc not in o.until:   # a stop again ('unanswer')
+            return
         if pc in LEAVES_UNSET:   # not answered: what an object leaves unset reads 0, as ours prints it
             return o.world._clear_free(u(t + 0x44))
         if pc == 0x004EFB10:
@@ -188,26 +194,11 @@ class TitleOps:
             self.note(pc, r[0] == t)
         elif pc == 0x00320DB0:
             self.note(pc, r[0] - u(u(SAVE) + 0x14))
-        elif pc in BUTTONS[:3]:
+        elif pc in BUTTONS:
             self.note(pc, r[0], r[1], zlib.crc32(o.o.read(u(r[2] + 4), 16).split(b'\0')[0]))
             answer = r[0]
-        elif pc == BUTTONS[3]:   # a node's layout loaded into it, then BUTTON_MADE
-            self.note(pc, r[0], r[1])
-            self.button = to, r[0]
-            for i, v in enumerate((r[0], BUTTON_NAME, 0)):
-                uc.reg_write(getattr(A, 'UC_ARM_REG_R%d' % i), v)
-            uc.reg_write(A.UC_ARM_REG_LR, BUTTON_MADE)
-            uc.reg_write(A.UC_ARM_REG_PC, LOAD_LAYOUT)
-            return
-        elif pc == BUTTON_MADE:
-            to, answer = self.button
-            holder = u(answer + 0x1C)
-            if self.lack == 1:
-                o.put(u(holder) + 0x10, 0)
-            elif self.lack == 2:
-                o.put(holder, 0)
-            elif self.lack == 3:
-                o.put(answer + 0x1C, 0)
+        elif pc in startup_file_button.PARTS:
+            self.buttons.answer(pc, r)
         elif pc in (LIST_ENTER, LIST_EXIT):
             m, head = self._machine(0), self._machine(1)
             if pc == LIST_ENTER:
@@ -223,7 +214,8 @@ class TitleOps:
         elif pc == LOGO_STEP:
             self.note(2, self.b(r[0] + 0x4C))
         elif pc == EXITED:
-            self.note(4, r[0] in (t, u(t + 0x138)), r[1] & 0xFF)
+            whose = [] if u(r[0]) == startup_file_button.BUTTON_NODE else [r[0] in (t, u(t + 0x138))]
+            self.note(4, *whose, r[1] & 0xFF)
         elif pc in SCREENS:   # the node's own constructor, then what makes it the screen's (MADE_NODE)
             self.note(pc, r[0])
             self.back = to, pc
@@ -255,13 +247,13 @@ class TitleOps:
         o.o.write(AT, bytes(SIZE))
         o.rom.prepares = self.r._tm()
         o.call(LIST_NAMES, [])
+        o.call(startup_file_button.FRAME_NAMES, [])
         if not self.b(0x0079B878 + 0xA):
             o.call(ROOM_LISTS, [])   # the rooms picked from, as the 3DS writes them before main
         o.put(LINK + 0x10, PLAYER)
         o.put(LINK_PTR, LINK)
-        for a in (LOGO_SETUP, LOGO_STEP, MADE_NODE, EXITED, BUTTON_MADE, LIST_ENTER, LIST_EXIT):
+        for a in (LOGO_SETUP, LOGO_STEP, MADE_NODE, EXITED, LIST_ENTER, LIST_EXIT):
             o.put(a, 0xE12FFF1E)
-        o.o.write(BUTTON_NAME, struct.pack('<2I', 0x006F5988, BUTTON_NAME + 8) + b'Mn_FileSelectBtn\0')
         o.put(LOGO_VT + 0x5C, LOGO_SETUP)
         o.put(LOGO_VT + 0x60, LOGO_STEP)
         o.call(MAKE_RACE, [OTHER])
@@ -270,7 +262,7 @@ class TitleOps:
         for a in play_camera_read.INITIALIZERS:   # the words the play camera reads
             o.call(a, [])
         o.uc.hook_add(UC_HOOK_CODE, self._made_for, None, MAKE_ROOM, MAKE_ROOM)
-        for a in CALLS + SCREENS + BUTTONS + (LOGO_SETUP, LOGO_STEP, MADE_NODE, EXITED, BUTTON_MADE,
+        for a in CALLS + SCREENS + BUTTONS + startup_file_button.PARTS + (LOGO_SETUP, LOGO_STEP, MADE_NODE, EXITED,
                                               LIST_ENTER, LIST_EXIT, SHADOWS):
             if a != SHADOWS:
                 o.until.add(a)   # answered below, not a stop
@@ -342,6 +334,8 @@ class TitleOps:
             out += self._play(n + 0x74) + self._play(n + 0x80)
         if kind == 0x006F4328:
             out += self._play(n + 0x74) + '/%x,%x' % (u(n + 0x80), self.b(n + 0x84))
+        if kind == 0x006F1CE0:
+            out += self._play(n + 0x74)
         return out
 
     def _link_files(self):
@@ -431,7 +425,7 @@ class TitleOps:
         return out + self._holders()
 
     def _holders(self):
-        """The animations' holders, then those of the title's three screens."""
+        """The animations' holders, then those of the title's three screens and the frame."""
         u, anim = self.o.u32, self.r.anim
         made = anim.holders
         anim.holders = made + [u(n + 0x1C) for n in self._screens() if n and u(n) in TITLE_NODES and u(n + 0x1C)]
@@ -613,8 +607,8 @@ class TitleOps:
                 self.log += ';%x' % u(t + 0x6C + 0x44)
             if at == 0x50:
                 self.log += ';%x' % (got == t + 0x6C)
-            if at in (0x28, 0x6C) and not had:   # the holder of the screens, the list and all it made
-                first, after = u(u(HOLDER) + 0x24), u(u(HOLDER) + 0x28)
+            if at in (0x28, 0x6C) and not had:   # the holder of the screens, the list and the frame, and all they made
+                first, after = u(u(HOLDER) + 0x24), u(u(HOLDER) + 0x2C)
                 self._past_empty(made)
                 o.bl = self.r._line([p for p in made if p[0] == u(HOLDER) or first <= p[0] < after], [(HOLDER, 8)])
         elif verb == 'middle':
@@ -691,8 +685,8 @@ class TitleOps:
         elif verb == 'screens':
             self._reading(lambda: o.call(MAKE_SCREENS, [u(HOLDER)], budget=BUDGET))
         elif verb == 'screen':
-            ctor, size = (TITLE_SCREENS + ((LIST, LIST_SIZE),))[x(0)]
-            got, made = self._reading(lambda: o.call(ctor, [o.call(NEW, [size])], budget=BUDGET))
+            ctor, size = (TITLE_SCREENS + ((LIST, LIST_SIZE), (startup_file_button.FRAME, 0x80), (startup_file_button.BUTTON, 0x104)))[x(0)]
+            got, made = self._reading(lambda: o.call(ctor, [o.call(NEW, [size]), x(1)], budget=BUDGET))
             self._past_empty(made)
             o.bl = block_compare.blocks_line(o.o, self.r.watch, made)
             return ('%x' % got + self.line(),) + none
@@ -700,8 +694,6 @@ class TitleOps:
             self._run(lambda: self._rename(*(bytes.fromhex(v).decode() for v in w)))
         elif verb == 'walk':
             self._walk(x(0))
-        elif verb == 'lack':
-            self.lack = x(0)
         elif verb == 'lchange':
             m = self._machine(x(0))
             self.byte(m + 4, x(1))
@@ -742,7 +734,7 @@ class TitleOps:
         elif verb == 'end':
             o.o.write(PLAY, struct.pack('<HHfI', x(0), x(1) & 0xFFFF, 0.0, self.r.anim.holders[x(2) - 1] if x(2) else 0))
             self._run(lambda: o.call(END, [PLAY], budget=BUDGET))
-        else:
+        elif not self.buttons.op(verb, w):
             raise ValueError(verb)
         return (self.line(),) + none
 

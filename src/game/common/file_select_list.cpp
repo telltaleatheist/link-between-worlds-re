@@ -16,7 +16,7 @@ namespace albw {
 namespace {
 
 // The bytes of the host's block for a button: a menu node's.
-constexpr size_t kChoiceHost = sizeof(UiNode4B9A10), kFileHost = sizeof(UiNode4B9A10);
+constexpr size_t kChoiceHost = sizeof(UiNode4B9A10);
 
 struct Row {
     const char* name;
@@ -128,24 +128,13 @@ FileSelectList::FileSelectList(uint32_t address3ds) : UiNode4B9A10(1, address3ds
     back = backBlock ? p.makeBack(backBlock, holder, sead::SafeString("L_Back_00")) : nullptr;
 
     for (int32_t i = 0; i < kFiles; ++i) {
-        void* const block = sead::allocFromCurrentHeap(0x104, kFileHost);
-        files[i] = block ? p.makeFileButton(block, uint8_t(i)) : nullptr;
-        // FIX (A): the original reads the button, its holder and its layout through null.
-        if (!files[i])
+        files[i] = game_new<FileButton>(uint8_t(i));   // 0x00474FCC
+        if (!files[i])   // FIX (A)
             originalFaults(0x0045C830, "no room for a file's button");
-        const LayoutHolder* const button = files[i]->m1C;
-        if (!button)
-            originalFaults(0x0045C834, "a file's button with no layout holder");
-        nw::lyt::GameLayout* const layout = button->layout;
         nw::lyt::Pane* const under = holder->findPane(sead::SafeString(kFilePanes[i]));
-        if (!layout)
-            originalFaults(0x0045C840, "a file's button with no layout");
-        // FIX (A): 0x003FF898 faults in the list's insert (0x00112364) with no pane to hang under, or none to hang.
-        if (!under)
+        if (!under)   // FIX (A): 0x003FF898 faults in the list's insert (0x00112364)
             originalFaults(0x00112364, "the file select's list has no pane for a file");
-        if (!layout->rootPane)
-            originalFaults(0x00112368, "a file's button with no root pane");
-        under->appendChild(layout->rootPane);   // 0x003FF898
+        under->appendChild(files[i]->m1C->layout->rootPane);   // 0x003FF898
     }
 
     headLine.box = textBox(*holder, "T_HeadLineText_00");   // the names at 0x00713988, 0x007139E8 and 0x007139F0
