@@ -112,6 +112,8 @@ played again pass on what they already have as named fields.
 itself. Fewer places change, but the code that chooses the settings (for models, most of the 19 KB above) would have to be written a second
 time in the renderer, beside the ported code that already does it, and kept the same. Not recommended.
 
+This is the way chosen. The record itself is docs/draw-record.md.
+
 ## B: the renderer reads the words
 
 - **What the renderer is given:** the lists as the GPU got them. It needs a table of the registers: 72 are used by the files' materials, and a

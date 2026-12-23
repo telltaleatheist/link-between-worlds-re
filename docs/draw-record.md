@@ -1,0 +1,155 @@
+# The record of a draw
+
+What the game's drawing code tells our renderer: `src/platform/gfx/record/draw_record.h`. Why it is told at all, and what else was considered, is in
+docs/drawing-to-screen.md ("A: the game's code tells the renderer").
+
+The game's functions still write their GPU commands, word for word. Beside that, each one says what it set in plain settings, and each place that
+starts a draw says what is drawn and what it came from. Nothing that ships reads the words back.
+
+The record knows the 3DS, not this game: it includes no game header, and models, layouts, text, particles, primitives, shadows, covers and filters
+all fill the same one.
+
+## How a function fills it
+
+```cpp
+record.set(AlphaTest{true, Compare::Greater});          // beside the words that say the same
+record.set(CombinerConstant{3, {255, 255, 255, 128}});  // one stage's constant color; the rest of the stage stays
+record.draw({Draw::Halves, indices, 6 * quads, pieces});
+```
+
+Each struct is what the 3DS always sets together. A function that sets only part of the state says only that part, so the record has the same gaps
+as the words. That is deliberate: a mistake in the game's own order of settings has to show in ours too.
+
+### Set in part
+
+What belongs together on paper isn't always written together. Each of these is a setting of its own, because somewhere the game writes it without
+its neighbors, which then stay as they were. Found on 2026-12-22 by a search of the ported code for every command that names less than the four
+bytes of a register (0x40 to 0x2FF), and by reading which registers of a group are written without the others.
+
+| Set alone | What stays | Where |
+|---|---|---|
+| `ShadowOutput` | blend or logic (`Mixing`) | `0x00562530` |
+| `AlphaTest`: on, and how it compares | what it compares with (`AlphaReference`) | `0x003CBA44` |
+| `StencilTest`: on, and how it compares | `StencilValues`, `StencilOps` | `0x003CBA44`, `0x003CBA0C` (the effects) |
+| `ReadDepth` and `WriteDepth` | `ReadColor`, `WriteColor` | `0x001708A0` (a mesh that leaves a mark) |
+| `ReadColor` | the other three | `0x004205A4` (the text's shader) |
+| `DepthOffset` | `DepthScale` | `0x0056497C`, `0x00565B8C` |
+| `ShadowLookup` | `ShadowFade` | `0x004205A4` |
+| `FogOn` | `FogDirection`, `FogColor`, and the combiner's buffer | `0x001708A0`, `0x00518694`, `0x003CBF44` |
+| `FogOn`, `FogDirection`, then `FogColor` | the combiner's buffer, which has the bits between them | `0x00565130`, `0x0026EB74`, `0x002E39E8` |
+| `CombinerBuffer` | the fog | `0x00563918`, `0x0041F970`, `0x00401160` |
+| `CombinerSources` | the rest of the stage | `0x00401160` |
+| `CombinerConstant` | the rest of the stage | `0x004032F0`, `0x004CF6E0`, `0x00565204` |
+| `TextureImage`, `TextureSize`, `TextureFormat`, `TextureSampling` | one another | `0x0041E948`: only what differs from the last letter's sheet |
+| `TextureLevels` | the rest of the texture | `0x004205A4` |
+| `TextureBorder` | the rest of the texture | `0x00565204` |
+| `LightColors` | the rest of the light | `0x00562A88` |
+| `LightAround` | the lights | `0x00565204` |
+| `Shape`, `FirstVertex` | they are set with a shader, not at the draw | `0x003CB2EC`, `0x004205A4` |
+
+`0x00562060` can leave a depth's offset times w: with `DepthScale::by_w` the depth is z * scale + w * offset. That is how Azahar's software renderer
+has it (`sw_rasterizer.cpp`, its "W-Buffer" line, read 2026-12-22).
+
+## Settings stay
+
+A setting stays until it is set again: from draw to draw, into and out of a list, and from one frame to the next. Each `Drawn` holds the whole state
+as it stood at that draw, so the renderer never has to look back.
+
+`State::known` and `State::known_rows` say which parts were ever set. A new GPU's contents aren't guessed. A draw that uses a part nobody set is a
+setting we forgot to pass on, and the tests can say so.
+
+## Lists made once and called later
+
+| The game | The record |
+|---|---|
+| begins to write a list | `begin_list()`: what is told from here goes in the list, not in the frame |
+| ends it | `end_list(place)`: the place is the list's bytes or its 3DS address, whichever the game calls it by |
+| calls it | `call(place)` |
+| copies its words into the frame instead of calling it | `call(place)` too: to the GPU it is the same |
+| changes words in it after it was made | the whole list told again, at the same place (`begin_list` to `end_list`) |
+| moves it, frees it | `move_list`, `forget_list` |
+
+The model instances whose shapes the game makes (`0x00171510`) are the known case of a change: a new number of corners and new switches before every
+call.
+
+- A call does what the GPU does. The list's settings are applied on top of what was there, its draws take the state at that point, and what it set
+  stays set after it. A list holds only what was told in it, so the same list called twice can draw two different things.
+- Lists can call lists. They are followed when the frame ends, in order. A list made again before that counts as it is then, as on the 3DS, where
+  the GPU reads a list only when it gets there.
+- Both eyes play the effects' one list. The screen and the eye are therefore a setting (`View`) made outside the list.
+- **Threads.** The lists being made are kept per thread: what a thread tells goes in the list it has open itself. The game's threads run one at a
+  time, but one can wait in the middle of a list and another go on, and a file's load isn't known to hold the lock the drawing holds.
+- A call of a list no one told about is counted (`Frame::lists_not_told`). It is 0 when everything is passed on.
+- The lists in the player's model files are told once, when a file is loaded, from what `bch_material` and `bch_model` read in it.
+
+## The order of clears and copies
+
+Settings, draws and calls are commands. On the 3DS they are only bytes until the game closes them into a piece (`splitList` and `endList`,
+src/game/graphics/gpu_memory.cpp), and the GPU works through pieces, clears and copies in the order they were closed or asked for. So a clear asked
+for with commands still open goes ahead of them. `RenderSingleton::drawLayer1` has one: `clearLastScreen(2, false)` closes nothing, and the view's
+settings written just before come after the clear. There is no draw among them, so nothing shows of it today.
+
+The record follows the rule. What was told since the last `close()` waits, and a fill or a copy goes in front of it. `close()` is told in the one
+place that closes a piece (`closeCommands`) and where the game jumps to another list (`appendJump`). The same holds inside a list. What is still
+open at the end of a frame belongs to the next.
+
+**Copies.** `Copy` is a picture with formats. `ByteCopy` is plain bytes, with or without gaps between the lines: the picture laid under the world
+(`0x003C1C74`), and a screen taken into a wider picture (`0x005FF064`).
+
+A file's data copied to the GPU's memory (`0x00233F4C`, `0x003F3668`, `0x003F9AA4`) isn't told at all. It is done once at the load and draws
+nothing. A draw's pointers name the bytes the data was copied from, in the file as it was read, never the 3DS's place for the copy.
+
+## Where a draw came from
+
+A draw has one or more **pieces**: some of its vertices, and their `Source`. Most draws have one. Layouts have several, because the game gathers the
+rectangles of many panes and draws them at once, and particles do the same with up to eight.
+
+| Kind | `object` | `part` |
+|---|---|---|
+| `Model`, `ModelShadow` | the model's instance | the mesh |
+| `Pane` | the pane | which of its rectangles (a window has several) |
+| `Text` | the text box | the letter's place in the text |
+| `Particle` | the emitter | the particle's own number |
+| `Primitive`, `Cover`, `Filter` | what asks for it, or 0 | which of its shapes |
+
+**The number stays the same from frame to frame.** `Recorder::object` gives a number the first time it is asked about an object, and the same one
+until `forget_object`, which the object's end calls. A number is never given again, so a new pane at an old pane's address isn't taken for it. A
+particle's place in the emitter's memory is used again when it dies, so its `part` is counted up for each new one.
+
+**In-between pictures.** To draw between two steps, the renderer finds the same piece in the frame before: the same view (screen, eye, layer), the
+same source, and the same `Piece::repeat`, for a mesh that is drawn in several parts or twice. `repeat` is counted for each piece by its own source,
+so it doesn't matter which other panes were gathered in the same draw. It then mixes the rows that say where the piece is (`moving_first`,
+`moving_count`), and the camera's (in `View`). The rows are named by each piece because a pane's matrix may be in other rows in the next frame. A
+piece with no match is drawn as it is, and so is one that was put somewhere else at once (`jumped`).
+
+This is only what in-between pictures need from the record. They are an upgrade, off by default, and aren't made yet.
+
+## What the record holds and what it doesn't
+
+- **Numbers** are as the game gave them: 32-bit floats, colors of 8 bits, a light's in the lights' own small formats (docs/lighting.md).
+- **The shader's rows are numbered**, as the shader's source numbers them. They are the shader's inputs, like a vertex's, and can't be named
+  instead: a layout's vertices say by number in which rows their pane's matrix is.
+- **Shaders** are named by program and number. Ours stand in for them; the 3DS's code isn't in the record.
+- **Vertices, indices and textures** are pointers to the game's own bytes. They are read after `end_frame` and before the game goes on, since the
+  3DS's GPU reads them only then. `changed` is told where the game flushes its data cache, so that what didn't change is kept.
+- **Screen buffers** are named by their 3DS addresses, as in docs/renderer.md. An address is a name and is never read through.
+- **Fills and copies** take their turn among the draws.
+- **Left out:** the early depth test, the extra clipping plane, the fourth texture unit (made-up textures) and the gas effects. The game's list for
+  shaders (`0x003CBF44`) turns the first two off, and no function that sets the others is known; whether a model's file does is not checked. The
+  test below would show it.
+
+## What the test needs
+
+A test (docs/drawing-to-screen.md, "The mix") goes through the words of a list, keeps the registers, and compares them with the record at each draw.
+It is the only code that knows both. What it takes from the record:
+
+| It compares | With |
+|---|---|
+| how many draws, fills and copies, and in what order | `Frame::events` |
+| every register at a draw | `Drawn::state`, turned into what the register would hold: the test does the turning, 24-bit floats included |
+| a register that was set and a setting that wasn't, or the other way round | `State::known`, `known_rows` |
+| addresses of vertices, indices and textures | the pointers, by the test's own map of the memory |
+| tables of the lights and the fog | `State::light_table`, `fog_table`: values and steps apart |
+| the shader's code | `Recorder::program_name` |
+
+What a draw came from isn't in the words. The tests of the functions that say it check it with expectations written by hand.
