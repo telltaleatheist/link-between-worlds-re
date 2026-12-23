@@ -27,10 +27,11 @@ struct H3dTextures {
     uint32_t size = 0;             // +0x04
 };
 
-// What a curve was read from last (0x20 bytes), one for each curve of a playing animation (h3d_curve.h): the span between
+// What a curve was read from last (0x20 bytes), one for each curve of a playing animation (h3d_keys.h): the span between
 // two of its keys, as a cubic of the frames gone by since the first of them.
 struct H3dFrame {
-    uint32_t key = 0;       // +0x00: the key the span starts at (on the 3DS its address): its number and 1; 0 with none read
+    uint32_t key = 0;       // +0x00: the key the next span starts at: its place in its part of the file, and 1 (on the
+                            // 3DS its address); 0 with none
     int32_t rounds = 0;     // +0x04: how many times round the curve the span is
     float from = 0.0f;      // +0x08: the frame the span starts at
     float until = 0.0f;     // +0x0C: the frame it ends at

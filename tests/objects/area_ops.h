@@ -94,8 +94,15 @@ inline std::string animator(const ModelAnimator& a) {
         out += "," + hx(s.m11) + ":";
         for (uint32_t k = 0; k < s.targets.size; ++k)
             out += hx(s.targets.data[k]) + ",";
-        for (uint32_t k = 0; k < s.frames.size; ++k)
-            out += words(&s.frames.data[k], 4) + ",";
+        const BchAnimation* clip = a.tableSize ? a.table[0] : nullptr;   // the one whose keys the slot's spans name
+        for (const AnimatorArray<AnimatorPlay>* list : {&a.plays0, &a.plays1})
+            for (int32_t k = 0; k < list->num && k < list->max; ++k)
+                if (list->ptr[k].m24 == i)
+                    clip = list->ptr[k].m04;
+        for (uint32_t k = 0; k < s.frames.size; ++k) {
+            const H3dFrame& f = s.frames.data[k];
+            out += hx(f.key ? clip->h3d->contents.address3ds + f.key - 1 : 0) + "," + words(&f.rounds, 3) + ",";
+        }
     }
     return out;
 }

@@ -1,10 +1,6 @@
 """A model's animations played (docs/animations.md, "How the game plays one"), after startup_resload.py's 'minst': anim_ops.h
 is our side. Every value is a hexadecimal word, a float its bits.
 
-  'yaon'             from now on the sixteen functions that read a curve's keys (h3d_curve.h), which have no port, are
-                     answered: a made-up span for each curve, each call noted with its kind, slot and frame
-  'yago k [f]'       what the ones that go on from the last span answer: 0 (k 0), the span the frame is in (1) or the
-                     one after it (2); with f, every curve is flat, at a whole number from 0 to f - 1
   'yanew p i...'     an animator (0x0016A2FC) with room for p plays, its table the last file's animations i... ('n'
                      none), set up for the last instance (0x0016A02C); the matrices of its model's joints numbered
   'yaask c f k (n from rate last share loop)...'   what its next step is to start: how many, the fade's frames and whether
@@ -20,76 +16,31 @@ is our side. Every value is a hexadecimal word, a float its bits.
   'yapose j off v...'  words of joint j's pose
   'yatarget s t v'   slot s's target of track t
   'yaword a b'       the pointer at the last file's byte a made the one at its byte b
+  'yabytes a hex'    the file's bytes from a on
+  'yaslot k r f u p...'  a slot of this module's own: its key (its place in the file, 0 none), rounds, from, until and four parts
+  'yacurve a f...'   the curve at the file's byte a read at each frame in turn (0x005670D8) with that slot: each value and
+                     the slot after it
 
-'yanew', 'yastep' and 'yawrite' answer with the animator, its plays and slots, the calls noted and (not 'yastep') the
+'yanew', 'yastep' and 'yawrite' answer with the animator, its plays and slots and (not 'yastep') the
 model: its joints, weights, bits and materials' states. A write anywhere else fails."""
-import math
 import struct
 
 import arm_original
 
-OPS = ('yaon', 'yago', 'yanew', 'yaask', 'yaplay', 'yastep', 'yawrite', 'yap', 'yaa', 'yai', 'yaw', 'yapose', 'yatarget', 'yaword')
+OPS = ('yabytes', 'yaslot', 'yacurve', 'yanew', 'yaask', 'yaplay', 'yastep', 'yawrite', 'yap', 'yaa', 'yai', 'yaw', 'yapose', 'yatarget', 'yaword')
 STEP, WRITE, PLAY = 0x00169A80, 0x00168E9C, 0x001696F8
 MAKE, SET, SET_UP, NEW, SET_HEAP = 0x0016A2FC, 0x0016A2A4, 0x0016A02C, 0x0010BAB4, 0x0010983C
-FIND = (0x0067EF3C, 0x0067E914, 0x0067E1FC, 0x0067DCE0, 0x0067D700, 0x0067CFE0, 0x0067CBE0, 0x0067C5FC)
-GO_ON = (0x0067A334, 0x0067A120, 0x00679EFC, 0x00679D10, 0x00679AEC, 0x006798D0, 0x006796F4, 0x006794E0)
+READ = 0x005670D8
 BUDGET = 40_000_000
 AT, SIZE = 0x2F000000, 0x2000   # this module's own memory: the request 'yaplay' hands over, and the weights 'yai' makes
 WEIGHTS = AT + 0x100
+SLOT = AT + 0x80
 
 
 class AnimOps:
     def __init__(self, orig):
         self.orig = orig
-        self.animator, self.log, self.go, self.flat, self.on = 0, [], 0, 0, False
-
-    def answer_curves(self):
-        """The sixteen functions answered from now on."""
-        from unicorn import UC_HOOK_CODE
-        if self.on:
-            return
-        self.on = True
-        for a in FIND + GO_ON:
-            self.orig.until.add(a)   # answered below, not a stop
-            self.orig.uc.hook_add(UC_HOOK_CODE, self._curve, None, a, a)
-
-    def _curve(self, uc, pc, size, user):
-        A, o = self.orig.A, self.orig
-        curve, slot = uc.reg_read(A.UC_ARM_REG_R0), uc.reg_read(A.UC_ARM_REG_R1)
-        bits = uc.reg_read(A.UC_ARM_REG_S0)
-        frame = struct.unpack('<f', struct.pack('<I', bits))[0]
-        n = struct.unpack('<H', o.o.read(curve + 0xA, 2))[0]
-        small = abs(frame) < 1e6
-        start = float(math.floor(frame)) if small else frame
-        got = 1
-        if pc in FIND:
-            kind = FIND.index(pc)
-            self.log.append('F%x,%x,%x' % (kind, n, bits))
-            self._span(slot, n, kind, start, 2.0, 1)
-        else:
-            kind = GO_ON.index(pc)
-            self.log.append('G%x,%x,%x' % (kind, n, bits))
-            if self.go:
-                self._span(slot, n, kind, start + (1.0 if self.go == 2 else 0.0), 1.0, o.u32(slot + 4) + 1)
-            else:
-                got = 0
-        for i in range(1, 8):   # what a real one may leave in the registers a call does not keep
-            uc.reg_write(getattr(A, 'UC_ARM_REG_S%d' % i), 0x7F812345)
-        uc.reg_write(A.UC_ARM_REG_R0, got)
-        uc.reg_write(A.UC_ARM_REG_PC, uc.reg_read(A.UC_ARM_REG_LR))
-
-    def _span(self, slot, n, kind, start, length, rounds):
-        h = n * 7 + kind + (int(start) * 3 if abs(start) < 1e6 else 1) + 64
-        part = [(math.fmod(h, 23) - 9) * 0.125, (math.fmod(h, 5) - 2) * 0.0625, (math.fmod(h, 7) - 3) * 0.03125,
-                (math.fmod(h, 3) - 1) * 0.015625]
-        if self.flat:
-            part = [float(abs(h) % self.flat), 0.0, 0.0, 0.0]
-        self.orig.o.write(slot, struct.pack('<II', n + 1, rounds & 0xFFFFFFFF) + struct.pack('<6f', start, start + length, *part))
-
-    def take_log(self):
-        out = ''.join(';' + e for e in self.log)
-        self.log = []
-        return out
+        self.animator = 0
 
     def _words(self, at, n):
         return ','.join('%x' % v for v in struct.unpack('<%dI' % n, self.orig.o.read(at, 4 * n))) if n else ''
@@ -134,9 +85,9 @@ class AnimOps:
             s = slots + 0x14 * i
             for k in range(u(s + 0xC) if self.orig.u8(s + 0x10) else 0):
                 f = u(s + 8) + 0x20 * k
-                if u(f):
+                if u(f) or u(f + 4):   # read since the clip started
                     out += self._words(f + 0x10, 4) + ','
-        return out + '&' + self.take_log() + '&' + (self._model(inst) if inst else '')
+        return out + '&' + (self._model(inst) if inst else '')
 
     def _places(self, inst):
         """What the two functions may write (place, bytes): all the answered line shows, and the stack."""
@@ -194,19 +145,23 @@ class AnimOps:
             o.o.write(u(sk + 0x14) + 0x30 * i, struct.pack('<12f', *[float(16 * i + k) for k in range(12)]))
         self.animator = a
 
+    def _read(self, curve, frame):
+        A, o = self.orig.A, self.orig
+        o.call(READ, [curve, SLOT], (frame,), budget=BUDGET)
+        return '%x:%s;' % (o.uc.reg_read(A.UC_ARM_REG_S0), self._words(SLOT, 8))
+
     def op(self, kind, words):
         o = self.orig
         inst, a = o.resload.instance, self.animator
         if kind == 'yanew':
             self._make(int(words[0], 16), words[1:])
             return self._line(inst)
+        if kind == 'yabytes':
+            o.o.write(o.resload.bch_file[0] + int(words[0], 16), bytes.fromhex(words[1]))
+            return '-'
         x = [int(w, 16) for w in words]
         u, put, write = o.u32, o.put, o.o.write
-        if kind == 'yaon':
-            self.answer_curves()
-        elif kind == 'yago':
-            self.go, self.flat = x[0], x[1] if len(x) > 1 else 0
-        elif kind == 'yaask':
+        if kind == 'yaask':
             self._request(a + 0x24, x)
         elif kind == 'yaplay':
             o.map(AT, SIZE)
@@ -241,6 +196,11 @@ class AnimOps:
         elif kind == 'yaword':
             file = o.resload.bch_file[0]
             put(file + x[0], u(file + x[1]))
+        elif kind == 'yaslot':
+            o.map(AT, SIZE)
+            write(SLOT, struct.pack('<8I', x[0] and o.resload.bch_file[0] + x[0], *x[1:]))
+        elif kind == 'yacurve':
+            return ''.join(self._read(o.resload.bch_file[0] + x[0], f) for f in x[1:])
         elif kind == 'yatarget':
             write(u(u(a + 0x94) + 0x14 * x[0]) + 2 * x[1], struct.pack('<H', x[2]))
         return '-'

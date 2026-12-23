@@ -655,8 +655,8 @@ bool resloadOp(const std::string& text, std::string& answer, std::string& blocks
     bool pose = false;
     for (const char* k : kPoseOps)
         pose = pose || op == k;
-    static const char* const kAnimOps[] = {"yaon", "yago", "yanew", "yaask", "yaplay", "yastep", "yawrite", "yap", "yaa", "yai",   // anim_ops.h
-                                           "yaw", "yapose", "yatarget", "yaword"};
+    static const char* const kAnimOps[] = {"yanew", "yaask", "yaplay", "yastep", "yawrite", "yap", "yaa", "yai",   // anim_ops.h
+                                           "yaw", "yapose", "yatarget", "yaword", "yabytes", "yaslot", "yacurve"};
     bool anim = false;
     for (const char* k : kAnimOps)
         anim = anim || op == k;

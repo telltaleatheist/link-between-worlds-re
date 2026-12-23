@@ -10,7 +10,7 @@ The animation curve code is **separate** from the layout curves (ALBW-54, 0x003F
 | Address | What |
 |---|---|
 | 0x005670A0 | curve evaluator entry: repeat handler, subtract start, jump through the table at 0x00714BB0 (interpolation x 0x20 + quantization x 4) |
-| 0x005670D8 | cached variant (tables 0x00714C10 / 0x00714C34), the one the transform evaluator calls |
+| 0x005670D8 | cached variant (tables 0x00714C10, a search, and 0x00714C34, the next span; "The keys" below), the one the transform evaluator calls |
 | 0x00566F70 | repeat handler (hold, wrap, mirror) |
 | 0x00690ADC | evaluates a whole transform element; 0x00690C88 the nine independent slots |
 | 0x003E1A24 | Hermite blend |
@@ -147,22 +147,48 @@ original's, kept, which needs shares near 0 to show.
 **A joint's pose** has flags: 0x2 moved, to be worked out again; 0x2800000 its size is 1; 0xC000000 its turn and place change nothing. An animation that writes the joint clears the second, and the first when it has a size.
 A clip of whole matrices (primitive 9; the game's files have none) writes the model's joint matrix instead, and in a fade is written whole, never summed.
 
-**Curves.** A frame outside a curve's own range is held at the end, wrapped or turned back (0x00566F70). The span of keys read last is kept in a slot, one for each curve, and used
-again while the frame stays in it. When it doesn't, one function moves on from it and another looks from the start (by the way the keys are packed). Neither is ported yet, so a clip
-with curves stops the program there; baked clips and constants play.
+**Curves.** The span of two keys read last is kept in a slot, one for each curve, as a cubic. While the frame stays in it, the keys aren't looked at again: the value is
+`(p0 + p1 t) + ((p2 + p3 t) t) t`, t the frames since the span's first key (0x005670D8). "The keys" says what happens when it leaves.
 
 **Materials.** A color track writes its parts one by one, 0 to 1 made 0 to 255; a texture's size, turn and place go to its coordinator; a pattern index picks one of the animation's
 textures, and a bit in the state's +0x02 says whether its format is 0xC. **Visibility:** one bit for each frame; target 0x2F is one mesh, any other the whole model.
 
-Tested by `startup_model_anim` (tests/differential/test_model_anim.py) against the original on the game's own models, with the functions that search the keys answered alike on both sides.
+Tested by `startup_model_anim` (tests/differential/test_model_anim.py) against the original on the game's own models. Its longest clips (over 60 frames) are played to their end in steps of more than one frame.
+
+## The keys
+
+`src/game/sdk/h3d_keys`. A curve's keys are packed in one of eight ways (the table under "Curves"; the byte at the curve's +0x0D), and the original has two functions for each way, in two tables, and
+two more under each function of the second: 32 in all. They are the same steps with a different key, so ours are two functions and one table of what differs.
+
+**First the next span** (0x00714C34), when the slot has one and the frame is at its end or past it. The slot remembers the key its span ended at. The span from that key to the next is tried, and only that one: when the
+frame isn't in it, the search below runs. At the last key the rounds go up by one, and the curve's end says what follows: hold (the last key's value for good), round again (from the first key),
+or there and back (from the last key backward, every second round). This is the way a clip played forward goes, one span after another.
+
+**Else a search** (0x00714C10), also when the frame is before the slot's span, as when a clip starts again or runs backward. The frame is first brought into the curve's range: before the first frame and past the last key the ends' bytes say hold,
+round again or there and back, and the round is counted from the frame times 1 / length. Then it walks key by key to the last one at or before the frame. It starts at the
+key the slot remembers, or, with none, where the key would be if they were spread evenly.
+
+**What differs from kind to kind:**
+
+- Kinds 0, 3 and 6 have float frames, compared as floats. The others have whole numbers: the frame is divided by the frame scale and cut to a whole number (kind 4 counts in 32nds, signed), and whole numbers are compared.
+- A span's ends are summed in another order: float keys `(key + start) + rounds`, whole ones `(key * scale + rounds) + start`; backward both are `(start - key) + rounds`.
+- Slopes are floats (0, 3), 16 bits over 256 (1, 4), 12 bits over 32 (2, 5), or none, read as 0 (6, 7; backward as -0).
+- Kinds 0, 1 and 2 have a slope before the key and one after it. Backward, the original still takes the first key's slope after it and the second's before it, each with its sign turned, though the way back needs the
+  other two. It would show only at a key whose two slopes differ.
+
+**Kept from the original:** the search has no check for either end of the keys. A key before the frame that isn't there is looked for in whatever the file has next to them, and ours reads the same bytes (a pointer there reads as the
+address the loader made of it), up to the end of that part of the file, where ours stops. Among 12-bit or 8-bit keys, a frame less than one unit from the end of a backward round is looked for below 0, which
+no key is, so the original runs down through memory until it faults. **None of this happens with the game's own files** (every curve of the models' animations in the dump was looked at): each curve's first key is at its first frame and its last at its last, all have at
+least two, and none goes there and back.
+
+Tested by `startup_curve_keys` (tests/differential/test_curve_keys.py): made-up curves of all eight kinds, value and slot compared after every frame; `startup_curve_keys_end` has the searches that
+leave the keys and don't come back. The kinds the game's files have are also played in whole clips by
+`startup_model_anim`: all eight, with every interpolation the files use for them.
 
 ## Not decoded or not checked
 
 - Scale compensation.
-- The functions that find a frame's place among a curve's keys, kind by kind (the tables at 0x00714C10 and 0x00714C34), have no port in the game's code yet.
 - What an action ties to its animation's frames (0x0010DBB4, asked when the animator's +0xA4 is set).
-- The skeletal player's own frame handling (the loop flag is checked for camera animations only), and the blending of layers.
-- Primitive 6 (a texture pattern index) is read as one slot; how the game uses the value is not checked here.
 - Version 6 and 8 files (7): refused, as for models.
 
 ## Dump counts (local check, never committed)

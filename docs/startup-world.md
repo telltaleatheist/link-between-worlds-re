@@ -2312,8 +2312,8 @@ are ported with K16, and so is `0x003879FC` (slot +8 of an area entry's two obje
 missed; the second class's own part (`0x0039ADF0`, `0x0039A96C`) is a stop. K16 also needed K18's `0x00169344` and `0x003FAEF8`. K7, K8
 and K10 to K14 are the same system as docs/effects.md, whose emitter update and particle start are ported. K16 to K19
 never ran in the survey: everything about them was read, not seen. K18 and K19 are ported (docs/animations.md, "How the
-game plays one") but for what the survey missed: the functions that search a curve's keys, reached through the tables at `0x00714C10`
-and `0x00714C34`, 32 with those they go on to, about 22 KB. K16's test makes the area's lights itself, and reads the environments from
+game plays one"), with what the survey missed: the functions that search a curve's keys, reached through the tables at `0x00714C10`
+and `0x00714C34`, 32 with those they go on to, about 22 KB (docs/animations.md, "The keys"). K16's test makes the area's lights itself, and reads the environments from
 World/Byaml/SceneEnv.byaml.
 
 ### Not checked

@@ -25386,22 +25386,22 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 006784F8	380	unmatched		unknown	no evidence	src/game/sdk/h3d_play.cpp albw::display::finishJoint	startup_model_anim				
 00678674	148	unmatched		unknown	no evidence	src/game/sdk/h3d_play.cpp albw::display::h3dFinishJoints	startup_model_anim				
 00678708	16	honest	src/work7/ds7/hid/_bulk_0016a4f8.cpp	unknown	no evidence	src/work7/ds7/hid/_bulk_0016a4f8.cpp (upstream source, built natively)	upstream_unknown_18		free		
-00678718	480	unmatched		unknown	no evidence						
-006788F8	316	unmatched		unknown	no evidence						
-00678A34	552	unmatched		unknown	no evidence						
-00678C5C	484	unmatched		unknown	no evidence						
-00678E40	324	unmatched		unknown	no evidence						
-00678F84	544	unmatched		unknown	no evidence						
-006791A4	504	unmatched		unknown	no evidence						
-0067939C	324	unmatched		unknown	no evidence						
-006794E0	532	unmatched		unknown	no evidence						
-006796F4	476	unmatched		unknown	no evidence						
-006798D0	540	unmatched		unknown	no evidence						
-00679AEC	548	unmatched		unknown	no evidence						
-00679D10	492	unmatched		unknown	no evidence						
-00679EFC	548	unmatched		unknown	no evidence						
-0067A120	532	unmatched		unknown	no evidence						
-0067A334	476	unmatched		unknown	no evidence						
+00678718	480	unmatched		unknown	no evidence	src/game/sdk/h3d_keys.cpp albw::display::h3dNextSpan (the next span, backward), keys of form 7	startup_curve_keys				
+006788F8	316	unmatched		unknown	no evidence	src/game/sdk/h3d_keys.cpp albw::display::h3dNextSpan (the next span, backward), keys of form 6	startup_curve_keys				
+00678A34	552	unmatched		unknown	no evidence	src/game/sdk/h3d_keys.cpp albw::display::h3dNextSpan (the next span, backward), keys of form 5	startup_curve_keys				
+00678C5C	484	unmatched		unknown	no evidence	src/game/sdk/h3d_keys.cpp albw::display::h3dNextSpan (the next span, backward), keys of form 4	startup_curve_keys				
+00678E40	324	unmatched		unknown	no evidence	src/game/sdk/h3d_keys.cpp albw::display::h3dNextSpan (the next span, backward), keys of form 3	startup_curve_keys				
+00678F84	544	unmatched		unknown	no evidence	src/game/sdk/h3d_keys.cpp albw::display::h3dNextSpan (the next span, backward), keys of form 2	startup_curve_keys				
+006791A4	504	unmatched		unknown	no evidence	src/game/sdk/h3d_keys.cpp albw::display::h3dNextSpan (the next span, backward), keys of form 1	startup_curve_keys				
+0067939C	324	unmatched		unknown	no evidence	src/game/sdk/h3d_keys.cpp albw::display::h3dNextSpan (the next span, backward), keys of form 0	startup_curve_keys				
+006794E0	532	unmatched		unknown	no evidence	src/game/sdk/h3d_keys.cpp albw::display::h3dNextSpan, keys of form 7	startup_curve_keys				
+006796F4	476	unmatched		unknown	no evidence	src/game/sdk/h3d_keys.cpp albw::display::h3dNextSpan, keys of form 6	startup_curve_keys				
+006798D0	540	unmatched		unknown	no evidence	src/game/sdk/h3d_keys.cpp albw::display::h3dNextSpan, keys of form 5	startup_curve_keys				
+00679AEC	548	unmatched		unknown	no evidence	src/game/sdk/h3d_keys.cpp albw::display::h3dNextSpan, keys of form 4	startup_curve_keys				
+00679D10	492	unmatched		unknown	no evidence	src/game/sdk/h3d_keys.cpp albw::display::h3dNextSpan, keys of form 3	startup_curve_keys				
+00679EFC	548	unmatched		unknown	no evidence	src/game/sdk/h3d_keys.cpp albw::display::h3dNextSpan, keys of form 2	startup_curve_keys				
+0067A120	532	unmatched		unknown	no evidence	src/game/sdk/h3d_keys.cpp albw::display::h3dNextSpan, keys of form 1	startup_curve_keys				
+0067A334	476	unmatched		unknown	no evidence	src/game/sdk/h3d_keys.cpp albw::display::h3dNextSpan, keys of form 0	startup_curve_keys				
 0067A510	224	honest	src/work8/permuter_match/0067A510.cpp	unknown	no evidence	src/game/sdk/h3d_element.cpp albw::display::h3dCurveAt (Keys)	camera_curves		layout		
 0067A5F0	172	honest	src/work7/ds8/func_0067A5F0.cpp	unknown	no evidence	src/game/sdk/h3d_element.cpp albw::display::h3dCurveAt (Keys)	camera_curves		layout		
 0067A69C	192	honest	src/work8/sol1/0067A69C_dh.cpp	unknown	no evidence	src/game/sdk/h3d_element.cpp albw::display::h3dCurveAt (Keys)	camera_curves		layout		
@@ -25424,25 +25424,25 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0067B558	288	unmatched		unknown	no evidence	src/game/sdk/h3d_element.cpp albw::display::h3dCurveAt (Keys)	camera_curves				
 0067B678	248	unmatched		unknown	no evidence	src/game/sdk/h3d_element.cpp albw::display::h3dCurveAt (Keys)	camera_curves				
 0067B770	248	unmatched		unknown	no evidence	src/game/sdk/h3d_element.cpp albw::display::h3dCurveAt (Keys)	camera_curves				
-0067B868	456	unmatched		unknown	no evidence						
-0067BA30	304	unmatched		unknown	no evidence						
-0067BB60	552	unmatched		unknown	no evidence						
-0067BD88	484	unmatched		unknown	no evidence						
-0067BF6C	316	unmatched		unknown	no evidence						
-0067C0A8	544	unmatched		unknown	no evidence						
-0067C2C8	504	unmatched		unknown	no evidence						
-0067C4C0	316	unmatched		unknown	no evidence						
-0067C5FC	1508	unmatched		unknown	no evidence						
-0067CBE0	1024	unmatched		unknown	no evidence						
-0067CFE0	1640	unmatched		unknown	no evidence						
+0067B868	456	unmatched		unknown	no evidence	src/game/sdk/h3d_keys.cpp albw::display::h3dNextSpan (the next span, forward), keys of form 7	startup_curve_keys				
+0067BA30	304	unmatched		unknown	no evidence	src/game/sdk/h3d_keys.cpp albw::display::h3dNextSpan (the next span, forward), keys of form 6	startup_curve_keys				
+0067BB60	552	unmatched		unknown	no evidence	src/game/sdk/h3d_keys.cpp albw::display::h3dNextSpan (the next span, forward), keys of form 5	startup_curve_keys				
+0067BD88	484	unmatched		unknown	no evidence	src/game/sdk/h3d_keys.cpp albw::display::h3dNextSpan (the next span, forward), keys of form 4	startup_curve_keys				
+0067BF6C	316	unmatched		unknown	no evidence	src/game/sdk/h3d_keys.cpp albw::display::h3dNextSpan (the next span, forward), keys of form 3	startup_curve_keys				
+0067C0A8	544	unmatched		unknown	no evidence	src/game/sdk/h3d_keys.cpp albw::display::h3dNextSpan (the next span, forward), keys of form 2	startup_curve_keys				
+0067C2C8	504	unmatched		unknown	no evidence	src/game/sdk/h3d_keys.cpp albw::display::h3dNextSpan (the next span, forward), keys of form 1	startup_curve_keys				
+0067C4C0	316	unmatched		unknown	no evidence	src/game/sdk/h3d_keys.cpp albw::display::h3dNextSpan (the next span, forward), keys of form 0	startup_curve_keys				
+0067C5FC	1508	unmatched		unknown	no evidence	src/game/sdk/h3d_keys.cpp albw::display::h3dFindSpan, keys of form 7	startup_curve_keys				
+0067CBE0	1024	unmatched		unknown	no evidence	src/game/sdk/h3d_keys.cpp albw::display::h3dFindSpan, keys of form 6	startup_curve_keys				
+0067CFE0	1640	unmatched		unknown	no evidence	src/game/sdk/h3d_keys.cpp albw::display::h3dFindSpan, keys of form 5	startup_curve_keys				
 0067D648	184	honest	src/work8/lead/matched_1020/0067D648.cpp	unknown	no evidence	src/game/sdk/h3d_element.cpp albw::display::h3dCurveAt (Keys::find)	camera_curves		layout		
-0067D700	1504	unmatched		unknown	no evidence						
-0067DCE0	1136	unmatched		unknown	no evidence						
+0067D700	1504	unmatched		unknown	no evidence	src/game/sdk/h3d_keys.cpp albw::display::h3dFindSpan, keys of form 4	startup_curve_keys				
+0067DCE0	1136	unmatched		unknown	no evidence	src/game/sdk/h3d_keys.cpp albw::display::h3dFindSpan, keys of form 3	startup_curve_keys				
 0067E150	172	honest	src/work7/ds8/func_0067E150.cpp	unknown	no evidence	src/game/sdk/h3d_element.cpp albw::display::h3dCurveAt (Keys::find)	camera_curves		layout		
-0067E1FC	1612	unmatched		unknown	no evidence						
+0067E1FC	1612	unmatched		unknown	no evidence	src/game/sdk/h3d_keys.cpp albw::display::h3dFindSpan, keys of form 2	startup_curve_keys				
 0067E848	204	honest	src/work8/sol1/0067E848.cpp	unknown	no evidence	src/game/sdk/h3d_element.cpp albw::display::h3dCurveAt (Keys::find)	camera_curves		layout		
-0067E914	1576	unmatched		unknown	no evidence						
-0067EF3C	1132	unmatched		unknown	no evidence						
+0067E914	1576	unmatched		unknown	no evidence	src/game/sdk/h3d_keys.cpp albw::display::h3dFindSpan, keys of form 1	startup_curve_keys				
+0067EF3C	1132	unmatched		unknown	no evidence	src/game/sdk/h3d_keys.cpp albw::display::h3dFindSpan, keys of form 0	startup_curve_keys				
 0067F3A8	232	unmatched		unknown	no evidence	src/game/layout/drawer.cpp walkPanes	startup_layout_draw				
 0067F490	232	unmatched		unknown	no evidence						
 0067F578	536	unmatched		unknown	no evidence						

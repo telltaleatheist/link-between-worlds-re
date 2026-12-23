@@ -12,25 +12,13 @@
 namespace albw {
 namespace display {
 
-// Where a curve's keys are read, by the byte at its +0x0D (0 to 7, how its keys are packed): each kind's two functions,
-// through a pointer that stops the program at the function's address while it has no port; the tests put their own
-// answers in their place.
-struct H3dCurveParts {
-    // The table at 0x00714C10: the span of the curve's keys around `frame` (counted from the curve's first) found and
-    // its cubic written into the slot.
-    void (*find[8])(const H3dResource& h, BchRef curve, H3dFrame& slot, float frame);
-    // The table at 0x00714C34: the slot moved on from the span it has to the one `frame` is in; 0 when it can't.
-    uint32_t (*goOn[8])(const H3dResource& h, BchRef curve, H3dFrame& slot, float frame);
-};
-extern H3dCurveParts gH3dCurveParts;
-
 // 0x00566F70: `frame` brought into the range at `range` (its first and last frame, two floats, then what is done before
 // the first and after the last, a byte each): 0 held at that end, 1 round again from the other end, 2 there and back,
 // anything else left as it is.
 float h3dWrapFrame(const uint8_t* range, float frame);
 
 // 0x005670D8: the curve's value at `frame`. The slot the curve names (its +0x0A, in `slots`) holds the span read last
-// and is read again without looking at the keys while the frame stays before its end.
+// and is read again without looking at the keys (h3d_keys.h) while the frame stays before its end.
 float h3dReadCurve(const H3dResource& h, BchRef curve, const H3dFrames& slots, float frame);
 
 // 0x0068FD18 (three floats) and 0x0068FC18 (four): a baked value, one for each frame from the range at `range` on

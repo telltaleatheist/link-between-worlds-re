@@ -1,8 +1,8 @@
 """A model's animations played (src/game/graphics/model_animator.cpp, src/game/sdk/h3d_play.cpp, h3d_curve.cpp;
 docs/animations.md, "How the game plays one"): the animator's step (0x00169A80) and its write into the model (0x00168E9C) on
 instances 0x002C2D00 made of the game's own models, playing the clips of their own files, against the original in Unicorn
-after main and the run. Every value they can write is compared, and a write anywhere else fails (tests/objects/startup_anim.py).
-The functions that read a curve's keys have no port: both sides answer them alike, and the calls are compared."""
+after main and the run. Every value they can write is compared, and a write anywhere else fails (tests/objects/startup_anim.py)."""
+import math
 import os
 import struct
 import sys
@@ -36,10 +36,10 @@ def ask(*plays, frames=10, keep=0, count=None, op='yaask'):
     return ' '.join([op, '%x %x %x' % ((len(plays) if count is None else count) & 0xFFFFFFFF, frames & 0xFFFFFFFF, keep)] + list(plays))
 
 
-def boot(archive, path, *pokes, model=0, curves=True, first=()):
+def boot(archive, path, *pokes, model=0, first=()):
     """The file at `path` of `archive` (or of the RomFS itself) loaded, bytes of it changed, and an instance of its model."""
     where = ['brec 2 %s.szs' % archive] + full(path, *pokes, dev='a2') if archive else full(path, *pokes)
-    return BASE + list(first) + (['yaon'] if curves else []) + where + ['minst 1 1 1 0 0 %x' % model]
+    return BASE + list(first) + where + ['minst 1 1 1 0 0 %x' % model]
 
 
 BEE = boot('ActorCommon', 'World/Actor/Bee.bch')                        # joints by curves (0, 1), a texture's pattern (2)
@@ -52,8 +52,9 @@ STONE = boot('CaveLight7', 'World/Actor/StoneBeauty.bch')               # the se
 FLAT = boot('ActorCommon', 'World/Actor/TestFlat6_skl.bch')             # the first and third textures' patterns
 FRESCO = boot('ActorCommon', 'World/Actor/FrescoBase.bch')              # the second's
 SUN = boot('DungeonDark1', 'World/Actor/SwitchSunlight.bch')            # a texture's size
+TAIL = boot('EnemyAttackS5', 'World/Actor/DeguTail.bch')                 # 12-bit frames with 20-bit values; straight lines
 DEMO = boot('', 'World/Demo/Demo7.bch')                                 # meshes shown and hidden
-START = [BEE, DOOR, HYRULE, CHURCH, WATER, BALL, STONE, FLAT, FRESCO, SUN, DEMO]
+START = [BEE, DOOR, HYRULE, CHURCH, WATER, BALL, STONE, FLAT, FRESCO, SUN, DEMO, TAIL]
 
 
 def floats(at, *values):
@@ -61,25 +62,33 @@ def floats(at, *values):
     return ['bpoke %x %x' % (at + i, b) for i, b in enumerate(struct.pack('<%df' % len(values), *values))]
 
 
-def through(number, last, room=1, flat=0):
-    """A clip played whole: at every frame and past its end, between frames, backward from its end and past its start,
-    round and held."""
-    ops = ['yanew %x %x' % (room, number)] + (['yago 0 %x' % flat] if flat else [])
-    ops += [ask(play(0))] + FRAME * (last + 3)
-    ops += ['yago 1 %x' % flat, ask(play(0, 0.0, 0.40625))] + FRAME * 7
+LONG = 60
+
+
+def through(number, last, room=1):
+    """A clip played whole, past its end: at every frame, or a long one at its first frames and then by steps of more than
+    one (LONG in all). Then between frames, backward from its end and past its start, round and held."""
+    ops = ['yanew %x %x' % (room, number)]
+    ops += [ask(play(0))] + FRAME * (last + 3 if last <= LONG else 6)
+    if last > LONG:
+        rate = math.ceil(4.0 * last / LONG) / 4.0
+        ops += [ask(play(0, rate=rate))] + FRAME * (math.ceil(last / rate) + 3)
+    ops += [ask(play(0, 0.0, 0.40625))] + FRAME * 7
     ops += [ask(play(0, last - 1.5, 0.75, loop=1))] + FRAME * 5
     ops += [ask(play(0, last - 1.5, 0.75, loop=0))] + FRAME * 5
     ops += [ask(play(0, 0.0, -0.75, loop=1))] + FRAME * 3
     ops += [ask(play(0, 1.25, -0.75, loop=1))] + FRAME * 4
     ops += [ask(play(0, 1.25, -0.75, loop=0))] + FRAME * 4
-    ops += ['yago 2 %x' % flat, ask(play(0, 2.0, 0.5, 3.0, loop=1))] + FRAME * 5
+    ops += [ask(play(0, 2.0, 0.5, 3.0, loop=1))] + FRAME * 5
     return ops
 
 
-CLIPS = [(b + through(n, last, flat=flat), None) for b, n, last, flat in (
-    (BEE, 0, 12, 0), (BEE, 1, 20, 0), (BEE, 2, 1, 2), (DOOR, 0, 26, 0), (DOOR, 1, 20, 0), (DOOR, 2, 26, 0), (HYRULE, 0, 20, 0),
-    (HYRULE, 1, 20, 0), (CHURCH, 0, 11, 0), (WATER, 0, 12, 0), (WATER, 1, 12, 0), (WATER, 2, 12, 0), (BALL, 0, 12, 0), (BALL, 3, 12, 0),
-    (STONE, 0, 12, 0), (FLAT, 0, 16, 0), (FLAT, 1, 12, 2), (FRESCO, 0, 5, 5), (SUN, 0, 12, 0), (DEMO, 0x32, 12, 0), (DEMO, 0x30, 3, 0))]
+CLIPS = [(b + through(n, last), None) for b, n, last in (
+    (BEE, 0, 12), (BEE, 1, 60), (BEE, 2, 1), (DOOR, 0, 26), (DOOR, 1, 40), (DOOR, 2, 26), (DOOR, 3, 40), (HYRULE, 0, 20),
+    (HYRULE, 1, 20), (CHURCH, 0, 11), (WATER, 0, 180), (WATER, 1, 180), (WATER, 2, 900), (BALL, 0, 120), (BALL, 3, 240),
+    (STONE, 0, 300), (FLAT, 0, 16), (FLAT, 1, 720), (FRESCO, 0, 5), (SUN, 0, 60), (DEMO, 0x32, 12), (DEMO, 0x30, 3), (TAIL, 0, 32),
+    (TAIL, 15, 30))]
+
 
 def fade(first, second, frames, *ops, keep=0, room=1, table=(0, 1)):
     """`first` played three steps, then `second` over it."""
@@ -202,17 +211,20 @@ MADE_UP = [(o, None) for o in (
     for k in range(0x12, 0x1D)
 ] + [(BALL + ['yanew 1 0', ask(play(0)), 'bpoke 874 %x' % k] + FRAME * 2, None) for k in (0x13, 0x14, 0x17, 0x1A)] + [
     # a texture shown in each place and in none, one that is not a number, and forms and kinds the game has none of
-    (FLAT + ['yago 0 2', 'yanew 1 1', ask(play(0)), 'bpoke 1f78 %x' % k] + FRAME * 2, None) for k in (0xD, 0xE, 0xF, 0x11)
+    (FLAT + ['yanew 1 1', ask(play(0)), 'bpoke 1f78 %x' % k] + FRAME * 2, None) for k in (0xD, 0xE, 0xF, 0x11)
 ] + [
-    (FLAT + ['yago 0 2', 'yanew 1 1', ask(play(0, NAN))] + FRAME * 2, None),
+    (FLAT + ['yanew 1 1', ask(play(0, NAN))] + FRAME * 2, None),
     (WATER + ['yanew 1 2', ask(play(0)), 'bpoke d0e 1', 'bpoke d22 9'] + FRAME * 2, None),
-    (BEE + ['yago 0 2', 'yanew 1 2', ask(play(0)), 'bpoke 19b1 3'] + FRAME * 2, None),
-    (FRESCO + ['yago 0 5', 'yanew 1 0', ask(play(0)), 'bpoke 648 d'] + FRAME * 2, None),
-    (FRESCO + ['yago 0 5', 'yanew 1 0', ask(play(0)), 'bpoke 648 11'] + FRAME * 2, None),
+    (BEE + ['yanew 1 2', ask(play(0)), 'bpoke 19b1 3'] + FRAME * 2, None),
+    (FRESCO + ['yanew 1 0', ask(play(0)), 'bpoke 648 d'] + FRAME * 2, None),
+    (FRESCO + ['yanew 1 0', ask(play(0)), 'bpoke 648 11'] + FRAME * 2, None),
     # numbers that stay the same
-    (FRESCO + ['yago 0 5', 'yanew 1 0', ask(play(0)), 'bpoke 64c 1'] + floats(0x650, 3.75) + FRAME, None),
+    (FRESCO + ['yanew 1 0', ask(play(0)), 'bpoke 64c 1'] + floats(0x650, 3.75) + FRAME, None),
     (BALL + ['yanew 1 0', ask(play(0)), 'bpoke 878 1'] + floats(0x87C, 1.5) + FRAME, None),
     (WATER + ['yanew 1 2', ask(play(0)), 'bpoke d10 3'] + floats(0xD14, 1.5, 2.5) + FRAME, None),
+    # a color's numbers above 1, below 0 and no number
+    (WATER + ['yanew 1 1', ask(play(0)), 'bpoke bfc f'] + floats(0xC00, 1.5, 2.0, 1e9, INF) + FRAME +
+     floats(0xC00, -0.5, -1e9, -INF, -0.001) + ['yawrite 1'] + floats(0xC00, NAN, 0.5, NAN, 0.25) + ['yawrite 1'], None),
     (WATER + ['yanew 1 1', ask(play(0)), 'bpoke bfd 8'] + FRAME, None),   # its alpha left alone
     # clips with no tracks
     (HYRULE + ['yanew 1 0', ask(play(0)), 'bpoke 7b4 0'] + FRAME, None),
@@ -224,8 +236,6 @@ MADE_UP = [(o, None) for o in (
     # the whole model shown or not, by the kind of a visibility track
     (DEMO + ['yanew 1 32', 'bpoke 3af6c 1', ask(play(0))] + FRAME * 3, None),
     (DEMO + ['yanew 1 32', 'bpoke 3af6c 1', 'bpoke 3af88 1', ask(play(0))] + FRAME * 3, None),   # the second hides it
-    # the curves' own functions, not answered
-    (boot('ActorCommon', 'World/Actor/Bee.bch', curves=False) + ['yanew 1 0', ask(play(0)), STEP, WRITE], 'notported@67dce0'),
     (BEE + ['yanew 1 0', 'yaa a4 1', ask(play(0)), STEP], 'notported@10dbb4'),
     (BEE + ['yanew 1 0', ask(play(0)), STEP, 'yaa a4 1', ask(play(0)), STEP], 'notported@10dbb4'),
 ]
@@ -244,7 +254,7 @@ FAULTS = [
     (HYRULE + ['yanew 1 0 1', ask(play(0))] + FRAME + [ask(play(1)), STEP, 'yai 34 0', WRITE], 'fault@690a18'),
     # a number left alone where one is needed: the original goes on with a register's old value
     (BALL + ['yanew 1 0', ask(play(0)), 'bpoke 879 f', STEP, WRITE], 'ours@690090'),
-    (BEE + ['yago 0 2', 'yanew 1 2', ask(play(0)), 'bpoke 19e1 f', STEP, WRITE], 'ours@6900ec'),
+    (BEE + ['yanew 1 2', ask(play(0)), 'bpoke 19e1 f', STEP, WRITE], 'ours@6900ec'),
 ]
 CASES = CLIPS + FADES + RANGES + STEPS + MADE_UP + FAULTS
 CASES = [c for b in START for c in CASES if c[0][:len(b)] == b] + [c for c in CASES if not any(c[0][:len(b)] == b for b in START)]
