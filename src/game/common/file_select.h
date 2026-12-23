@@ -156,6 +156,16 @@ public:
     void showTitle();
     void leaveTitle();      // 0x002DFC2C: the title told to go
     void dropFileSelect();  // 0x002DFD00: the file select's four gone at once
+    // 0x0012C738: the list and the top screen's file told to come in, what is left of the title sent away.
+    void showFileSelect();
+    void showFrame();       // 0x002DFB78: the frame told to come in, when it is hidden and not coming
+    void leaveFrame();      // 0x002DFB38: sent out, when it is there or coming
+    void showGuide();       // 0x002DFCD8: the keyboard's guide told to come in, when there is one (UiNode1B6E04::bringBack)
+    void dismissGuide();    // 0x002DFCEC
+    bool guideGone() const;    // 0x00547454: it is hidden and stays so; true with none
+    bool guideShown() const;   // 0x00547480: it is in place and stays so
+    int32_t takenFile() const;    // 0x00576158 (falling into 0x00576160): the list's taken()
+    int32_t chosenFile() const;   // 0x00547430: the file chosen in the list, -1 for none
 
     sead::SingletonDisposer<FileSelectScreens> singletonDisposer;   // +0x04 (vtable 0x006EF770)
     UiNode6F4070* title = nullptr;      // +0x14: Mn_TitleT
@@ -202,7 +212,10 @@ public:
     void enterLogoFadeOut();     // 0x0029D1C0: the logo and the title told to go
     void executeLogoFadeOut();   // 0x0029D0E0: on once the logo sleeps
     void enterFileSelect();      // 0x0029D1B4
-    void executeFileSelect();    // 0x0029CC88, not ported
+    void executeFileSelect();
+    // 0x0029CC88: the file select, by steps (+0xF0). Ported as far as the list waits for a file; the way on to the game stops the
+    // program.
+    void fileSelect();
 
     // 0x0029D164, told as an event starts or ends: +0x144 cleared once the room's place is reached or the file is chosen.
     void eventChanged(Object0070B728Part44* event);

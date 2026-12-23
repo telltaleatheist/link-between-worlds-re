@@ -1,0 +1,393 @@
+"""The file select's list coming in, standing still and answering (docs/file-select.md, "How the list comes in"), as verbs of
+'rtitle' (startup_title.py); file_way_ops.h is our side. 0x001788EC, which writes a message out, and 0x004576CC, what a button of
+the list does, have no port and are answered: the first notes the numbers it is given and the message, and writes the first number
+and the message's own as the text; the second notes the button. m is a machine of the list: 0 its screen's, 1 its headline's.
+
+  wreal              the file select's frame (0x0029CC88) is the game's own from now on
+  wunanswer k        0x001788EC (0) or 0x004576CC (1) is a stop again
+  wcalc n            n calcs of the scene: its own (slot +0x64), then the interface's nodes (0x0012E878)
+  wsteps n           n steps of the interface's nodes alone
+  wpad v             the buttons just pressed on the controller the list listens to
+  wcall k            one of CALLED, by itself: its answer when it has one
+  wslot s            the list's slot at vtable offset s
+  wmove i            0x00459A84 for file i
+  wto m s            machine m to state s with the list's own handlers
+  wstate m s         machine m said to be in state s, nothing called
+  wenter m s         state s's enter handler by itself; 'wexec m s' its frame's
+  wleave             Wait's exit handler (0x0045737C) by itself
+  wset a v           the list's member at a: a word, or a byte (BYTES)
+  whead text         the headline's label (hex; 0: the very name of the one about copying)
+  wwait k v how      button k's waiting animation plays (v 1) or not; how n: it has no layout
+  wplays v           start's animation as it is pressed plays (v 1) or not
+  wback n s x        0x001B6C2C on screen n, its state s and next x; 'wnode k s x' only sets the list's button k's, 'wfile i s x'
+                     its file i's
+  wframe i f         0x00532C2C on a play of the list's animation i at the frame f (a float's bits); i 10000 or more: no layout
+  wplace i f         0x0023194C on such a play, to the frame f (a whole number)
+  wmenus n           the open menus made n; 'wpush k' 0x0016656C, 'wtop k' 0x005228A4 with the list's button k, 8 the list, 9f none;
+                     'wtake a v' 0x00166C00 with v, the menus taking input (a) or not
+  wlose k            without: 0 the open menus, 1 to 3 the headline's, file full's and delete's boxes, 4 the guide, 5 the messages, 6 the
+                     list's root pane, 7 its layout, 8 its holder, 9 the second music machine, a the headline's window (a pane of
+                     another name), b the same named as a pane of another kind, c its back button, d its last choice,
+                     e the seven screens, with the list kept to call things on,
+                     f its root pane, with the headline's window in its place
+  wquiet m           its machine m given a logger with nothing to tell
+  wlabel text        that label (hex) taken out of the list's message file
+  wname i text       0x002939A4 for file i with a name (hex, 16-bit characters); no text: null; 'wempty i' an empty one, 'wlong i n' one of n characters
+  wnamed i n text    0x00320D78 on file i's name: n characters of the text
+  wflag i f v        the event flag f of file i
+  wwindow x y b a    the headline's window's size (floats' bits), where it hangs from and its alpha
+  wdraw how          the list's draw by itself, with the interface's first drawer: o one its draw info is not set up with, or as it is;
+                     r: between its begin and end, the commands' length and CRC (one word more: its matrices as they are)
+  wwhere             the list's place among the interface's nodes
+  wmusic name        0x005403CC for a name (hex)
+"""
+import struct
+import zlib
+
+import startup_file_choice
+
+WRITE, PRESS, FILE_SELECT = 0x001788EC, 0x004576CC, 0x0029CC88
+# On the list, or on the seven screens.
+CALLED = (0x0045918C, 0x00459388, 0x00457510, 0x00459280, 0x0012C738, 0x002DFB78, 0x002DFB38, 0x002DFCD8, 0x002DFCEC, 0x00547454,
+          0x00547480, 0x00576158, 0x00547430)
+MOVE_CURSOR, SET_NAME, NAME_IT, BRING_BACK, FRAME_OF, PLACE_AT, PUSH, IS_TOP, TAKE, MUSIC_AT = (
+    0x00459A84, 0x002939A4, 0x00320D78, 0x001B6C2C, 0x00532C2C, 0x0023194C, 0x0016656C, 0x005228A4, 0x00166C00, 0x005403CC)
+SCREEN_FRAME, CHANGE_LIST, FIND_PANE, FIND_TEXTS, FLAG_BIT = 0x0012E878, 0x0066D544, 0x005229AC, 0x00582328, 0x00120B44
+MENUS, MESSAGES, SAVE, INPUT, UI, SOUND, HOLDER = 0x0070B850, 0x0070D7D0, 0x00711DE8, 0x007124F0, 0x0070B800, 0x00711F50, 0x007142B0
+# What ours stops at: the two answered here, and what the file select's frame goes on to once a file is taken.
+NOT_PORTED = [WRITE, PRESS, 0x0029CD88, 0x0029D004, 0x0029D020, 0x0029D038]
+# The list's functions that are ported: its slots, and its states' handlers.
+PORTED = (0x0045B450, 0x00456D70, 0x00456C90, 0x0045737C, 0x00457440, 0x0045B84C, 0x0045B3D8, 0x0045B1DC, 0x0045AB40, 0x0045B44C,
+          0x0045A898, 0x00459630, 0x0045A3E4, 0x00458AD4, 0x0045A090, 0x00458438)
+SPOT = 0x201E8000 + 0x2A00   # the test's own: a string's two words, a play; then a text
+TEXT = SPOT + 0x40
+LONG_AT = 0x50000000   # mapped for the call only
+COPY_LABEL = 0x007139B0   # the name of the headline about copying, compared with
+ENDED = 0x0057D878   # a return: a string that is ended already has nothing to do in its slot +0x08
+BYTES = (0x218, 0x224, 0x234)
+LAYOUT, WINDOW = b'Mn_FileSelectB', b'W_HeadLine_00'
+NONE = 0xFFFFFFFF
+CURSOR, COMMANDS = 0x00715480, 0x40000   # the drawing's cursor, and the room its commands are given
+
+
+class FileWayOps(startup_file_choice.FileChoiceOps):
+    real, kept = False, 0
+
+    def list(self):
+        return self.kept or self.o.u32(self.screens() + 0x24)
+
+    def answers(self, pc, r):
+        """Whether this address is answered here, and done."""
+        o, t, u = self.o, self.t, self.o.u32
+        if pc == PRESS:
+            t.note(pc, r[0] == self.list(), r[1], r[2])
+        elif pc == WRITE:
+            w = r[0]
+            number, index, length = t.h(w + 0x60), u(w + 0x1C), u(w + 0x18)
+            whose = next((i for i, at in enumerate((0x1F0, 0x200, 0x208)) if u(self.list() + at) == w), 9)
+            t.note(pc, whose, number, t.h(w + 0x62), index, length, zlib.crc32(o.o.read(u(w + 0x10), 2 * (length // 2))))
+            text = ('%d:%x' % (number, index & 0xFF)).encode('utf-16-le')
+            o.o.write(u(w + 0xC), text + b'\0\0')
+            o.put(w + 8, u(w + 0xC))
+            o.o.write(w + 0x20, struct.pack('<H', len(text)))
+            o.o.write(w + 0x32, struct.pack('<H', 7))   # what the caller clears
+            t.byte(w + 0x3D, 5)
+        else:
+            return False
+        return True
+
+    # --- where things stand ---
+    def _box(self, b):
+        o, t, u = self.o, self.t, self.o.u32
+        if not b:
+            return '/-'
+        n, text, shown = t.h(b + 0xCE), u(b + 0xA4), u(b + 0xFC)
+        return '/%x,%x,%x,%x,%x,%s' % (t.b(b + 0x44), t.b(b + 0xF4), u(b + 0xB8), n, t.b(shown + 6) if shown else 2,
+                                       bytes(o.o.read(text, 2 * n + 2)).hex() if text else '')
+
+    def text(self):
+        o, t, u = self.o, self.t, self.o.u32
+        n = self.list()
+        label = b''
+        while (c := bytes(o.o.read(u(n + 0x1FC) + len(label), 1))) != b'\0':
+            label += c
+        out = ';w' + ''.join(',%x' % v for v in [
+            *(v for m in (0x17C, 0x1A0) for v in (u(n + m), t.b(n + m + 4), t.b(n + m + 5))), t.b(n + 0xC), t.b(n + 0xD), t.b(n + 0xE),
+            u(n + 0x18), u(n + 0x50), u(n + 0x60), u(n + 0x210), u(n + 0x214), t.b(n + 0x218), t.b(n + 0x224), u(n + 0x228), u(n + 0x22C),
+            u(n + 0x230), t.b(n + 0x234), zlib.crc32(label)])
+        out += self._crc(''.join(t._play(n + at) for at in range(0x74, 0x17C, 12))) + t._play(n + 0x14C)
+        for at in (0x1F0, 0x200, 0x208):
+            w = u(n + at)
+            out += '/%x,%x,%x,%x' % (t.h(w + 0x32), t.b(w + 0x3D), t.h(w + 0x60), t.h(w + 0x62)) + self._box(u(n + at + 4))
+        if u(n + 0x1C) and u(u(n + 0x1C)):
+            out += ',%x' % zlib.crc32(self._anims(u(n + 0x1C)).encode())
+        out += ''.join(self._button(self.button(i)) for i in range(3))
+        out += self._crc(''.join(self._text(self.choice(k)) for k in range(8)))
+        m = u(MENUS)
+        if m:
+            count = u(m + 0x18)
+            out += ';m%x,%x,%x,%x' % (count, t.b(m + 0xA4), t.b(m + 0xA5), bool(count) and u(u(m + 0x20) + 4 * (count - 1)) == n)
+        return out
+
+    def panes(self):
+        n = self.list()
+        return self._panes(n) if u_root(self.o, n) else ''
+
+    def _calcs(self, n, scene):
+        t, o, u = self.t, self.o, self.o.u32
+        for _ in range(n):
+            if scene:
+                self.slot(t.title, 0x64)
+            self.call(SCREEN_FRAME, [u(UI)])
+            t.log += self.text() + self.panes()
+            log, t.log = t.log, ''
+            whole = t.line()
+            t.log = log + self._crc(whole)
+
+    # --- the work ---
+    def _string(self, text):
+        self.o.o.write(TEXT, text + b'\0\0')
+        self.o.o.write(SPOT, struct.pack('<2I', startup_file_choice.SAFE_STRING, TEXT))
+        return SPOT
+
+    def _drawn(self, n, matrices):
+        """The list's slot +0x10 as startup_render.py's draw_window draws a window, the three files' layouts too."""
+        o, u, r = self.o, self.o.u32, self.t.r
+        ui = u(UI)
+        drawer, info = ui + 0x20, ui + 0x6B4
+        layouts = [u(u(b + 0x1C)) for b in [n] + [self.button(i) for i in range(3)]]
+        slot = lambda obj, at, args: o.call(u(u(obj) + at), [obj] + args, budget=80_000_000)
+
+        def draw():
+            buf = o.call(0x0010BA78, [COMMANDS])
+            o.o.write(buf, bytes(COMMANDS))
+            o.o.write(drawer + 0x88, bytes(0x570)), o.o.write(drawer + 0x62C, bytes(8))
+            for lay in layouts:
+                for m in (m for p in r._panes(lay) for m in r._materials(p)):
+                    if not o.o.read(m + 0x9E, 1)[0] & 4:
+                        o.o.write(m + 0x6A, bytes(2))
+                if matrices:
+                    slot(lay, 0x30, [info, 1])
+            o.call(0x001150B0, [info, ui + 0x179C])
+            o.put(CURSOR, slot(drawer, 0x20, [buf, info, 0]))
+            slot(n, 0x10, [drawer, info])
+            size = o.call(0x00403F18, [drawer, u(CURSOR), info, 0]) - buf
+            crc = zlib.crc32(o.o.read(buf, size))
+            o.call(0x0058FA5C, [buf])
+            return ';%x,%x' % (size, crc)
+        was = u(CURSOR)
+        try:
+            return r._in_heap(draw)[0]
+        finally:
+            o.put(CURSOR, was)
+
+    def _pane(self, name):
+        return self.call(FIND_PANE, [self.o.u32(self.list() + 0x1C), self._string(name)])
+
+    def _play_at(self, i):
+        self.o.o.write(SPOT, struct.pack('<HHfI', 0, i & 0xFFFF, 0.0, 0 if i >= 0x10000 else self.o.u32(self.list() + 0x1C)))
+        return SPOT
+
+    def _way_node(self, k):
+        return 0 if k == 0x9F else self.list() if k == 8 else self.choice(k)
+
+    def _name_file(self, i, at):
+        self.o.o.write(SPOT, struct.pack('<7I', SPOT + 0x10, at, 0, 0, 0, 0, ENDED))
+        self.t._run(lambda: self.o.call(SET_NAME, [self.o.u32(SAVE) + 0x9CC, i, SPOT], budget=40_000_000))
+        self._names(i)
+
+    def _names(self, i):
+        self.t.log += ';%s' % bytes(self.o.o.read(self.o.u32(SAVE) + 0x9CC + 0x1604 * i + 0xD5E, 0x20)).hex()
+
+    def _label(self, name):
+        """The label taken out of the list's message file, as its LBL1 section has them."""
+        o = self.o
+        texts = self.call(FIND_TEXTS, [o.u32(MESSAGES), self._string(LAYOUT)])
+        at = o.u32(texts) + 0x20
+        while bytes(o.o.read(at, 4)) != b'LBL1':
+            at += 0x10 + (o.u32(at + 4) + 15 & ~15)
+        for i in range(o.u32(at + 0x10)):
+            q = at + 0x10 + o.u32(at + 0x18 + 8 * i)
+            for _ in range(o.u32(at + 0x14 + 8 * i)):
+                n = self.t.b(q)
+                if bytes(o.o.read(q + 1, n)) == name:
+                    self.t.byte(q + 1, ord('X'))
+                    self.t.log += ';out'
+                q += 5 + n
+
+    def _lose(self, k):
+        o, u, n = self.o, self.o.u32, self.list()
+        if k in (0, 5):
+            o.put(MENUS if k == 0 else MESSAGES, 0)
+        elif k in (1, 2, 3):
+            o.put(n + (0x1F4, 0x204, 0x20C)[k - 1], 0)
+        elif k == 4:
+            o.put(self.screens() + 0x20, 0)
+        elif k in (6, 7, 8):
+            o.put((u(u(n + 0x1C)) + 0x10, u(n + 0x1C), n + 0x1C)[k - 6], 0)
+        elif k == 9:
+            o.put(u(SOUND) + 0x4C, 0)
+        elif k in (0xC, 0xD):
+            o.put(n + (0x1E0 if k == 0xC else 0x1C4 + 4 * 5), 0)
+        elif k == 0xE:
+            self.kept = n
+            o.put(HOLDER, 0)
+        elif k == 0xF:
+            o.put(u(u(n + 0x1C)) + 0x10, self._pane(WINDOW))
+        else:
+            self.t.byte(self._pane(WINDOW) + 0x80, ord('X'))
+            if k == 0xB:
+                p = self._pane(b'T_FileFull_00')
+                o.o.write(p + 0x80, WINDOW + b'\0')
+
+    def op(self, verb, w):
+        """Whether the verb is one of these; what it says is added to the title's log."""
+        o, u, t = self.o, self.o.u32, self.t
+        x = lambda i: int(w[i], 16) if i < len(w) else 0
+        run = lambda *a: t._run(lambda: self.call(*a))
+        if verb == 'wreal':
+            self.real = True
+            return True
+        if verb == 'wunanswer':
+            o.until.discard((WRITE, PRESS)[x(0)])
+            return True
+        if verb in ('wcalc', 'wsteps'):
+            t._run(lambda: self._calcs(x(0), verb == 'wcalc'))
+            return True
+        n = self.list() if self.kept or self.screens() else 0
+        shown = True
+        if verb == 'wpad':
+            o.put(u(INPUT) + 0x20 + 0x190 * u(n + 0x70), x(0))
+            shown = False
+        elif verb == 'wcall':
+            k = x(0)
+            got, _ = run(CALLED[k], [n if k < 4 else self.screens()])
+            if k >= 9:
+                t.log += ';%x' % (got & (0xFF if k < 11 else NONE))
+        elif verb == 'wslot':
+            t._run(lambda: self.slot(n, x(0)))
+        elif verb == 'wmove':
+            run(MOVE_CURSOR, [n, x(0)])
+        elif verb == 'wto':
+            run(CHANGE_LIST, [n + (0x17C, 0x1A0)[x(0)], x(1)])
+        elif verb == 'wstate':
+            t.byte(n + (0x180, 0x1A4)[x(0)], x(1))
+            shown = False
+        elif verb in ('wenter', 'wexec'):
+            table = u(n + (0x17C, 0x1A0)[x(0)] + (0x18 if verb == 'wenter' else 0x1C))
+            run(u(table + 8 * x(1)), [n])
+        elif verb == 'wset':
+            (t.byte if x(0) in BYTES else o.put)(n + x(0), x(1))
+            shown = False
+        elif verb == 'wquiet':
+            o.put(n + (0x17C, 0x1A0)[x(0)] + 0x10, t.logger)
+            shown = False
+        elif verb == 'whead':
+            o.o.write(TEXT + 0x80, (bytes.fromhex(w[0]) if len(w[0]) > 1 else b'') + b'\0' if w else b'\0')
+            o.put(n + 0x1FC, u(COPY_LABEL + 4) if w == ['0'] else TEXT + 0x80)
+            shown = False
+        elif verb == 'wwait':
+            b, how = self.choice(x(0)), w[2] if len(w) > 2 else ''
+            o.o.write(b + 0x90, struct.pack('<2HfI', 0, 6, 0.0, 0 if 'n' in how else u(b + 0x1C)))
+            t.byte(u(u(b + 0x1C) + 0xC) + 0x38 * 6 + 0x35, x(1))
+        elif verb == 'wleave':
+            run(u(u(n + 0x17C + 0x20)), [n, 2])
+        elif verb == 'wplays':
+            t.byte(u(u(self.choice(6) + 0x1C) + 0xC) + 0x38 * 3 + 0x35, x(0))
+            shown = False
+        elif verb in ('wback', 'wnode', 'wfile'):
+            b = t._screens()[x(0)] if verb == 'wback' else self.choice(x(0)) if verb == 'wnode' else self.button(x(0))
+            o.o.write(b + 0xD, bytes([x(1), x(2)]))
+            if verb == 'wback':
+                run(BRING_BACK, [b])
+        elif verb == 'wframe':
+            p = self._play_at(x(0))
+            if x(0) < 0x8000:
+                o.put(u(u(n + 0x1C) + 0xC) + 0x38 * x(0) + 0x14, x(1))
+            got, _ = run(FRAME_OF, [p])
+            t.log += ';%x' % got
+        elif verb == 'wplace':
+            p = self._play_at(x(0))
+            run(PLACE_AT, [p, x(1)])
+        elif verb == 'wmenus':
+            m = u(MENUS)
+            o.put(m + 0x18, x(0))
+            for i in range(x(0)):
+                o.put(u(m + 0x20) + 4 * i, t._screens()[0])
+        elif verb == 'wpush':
+            run(PUSH, [u(MENUS), self._way_node(x(0))])
+        elif verb == 'wtop':
+            got, _ = run(IS_TOP, [u(MENUS), self._way_node(x(0))])
+            t.log += ';%x' % (got & 0xFF)
+        elif verb == 'wtake':
+            o.o.write(u(MENUS) + 0xA4, bytes([x(0), 0]))
+            run(TAKE, [u(MENUS), x(1)])
+        elif verb == 'wlose':
+            self._lose(x(0))
+            shown = False
+        elif verb == 'wlabel':
+            self._label(bytes.fromhex(w[0]))
+            shown = False
+        elif verb == 'wname':
+            if len(w) > 1:
+                o.o.write(TEXT, bytes.fromhex(w[1]) + b'\0\0')
+            self._name_file(x(0), TEXT if len(w) > 1 else 0)
+            shown = False
+        elif verb == 'wempty':
+            o.o.write(TEXT, b'\0\0')
+            self._name_file(x(0), TEXT)
+            shown = False
+        elif verb == 'wlong':
+            o.uc.mem_map(LONG_AT, 0x100000)
+            o.o.write(LONG_AT, b'A\0' * x(1) + b'\0\0')
+            self._name_file(x(0), LONG_AT)
+            o.uc.mem_unmap(LONG_AT, 0x100000)
+            shown = False
+        elif verb == 'wnamed':
+            if len(w) > 2:
+                o.o.write(TEXT, bytes.fromhex(w[2]) + b'\0\0')
+            run(NAME_IT, [u(SAVE) + 0x9CC + 0x1604 * x(0) + 0xD60, TEXT if len(w) > 2 else 0, x(1)])
+            self._names(x(0))
+            shown = False
+        elif verb == 'wflag':
+            bit = self.call(FLAG_BIT, [x(1)])
+            at = u(SAVE) + 0x9CC + 0x1604 * x(0) + 0x40 + (bit >> 3)
+            t.byte(at, t.b(at) & ~(1 << (bit & 7)) | (1 << (bit & 7) if x(2) else 0))
+            shown = False
+        elif verb == 'wwindow':
+            p = self._pane(WINDOW)
+            o.put(p + 0x3C, x(0)), o.put(p + 0x40, x(1)), t.byte(p + 0x47, x(2)), t.byte(p + 0x46, x(3))
+            shown = False
+        elif verb == 'wdraw' and w and w[0] == 'r':
+            t.log += self._drawn(n, len(w) < 2)
+            shown = False
+        elif verb == 'wdraw':
+            drawer, info = u(UI) + 0x20, u(UI) + 0x6B4
+            was = u(info + 0xC0)
+            o.put(info + 0xC0, 0 if w and w[0] == 'o' else drawer)
+            run(u(u(n) + 0x10), [n, drawer, info])
+            o.put(info + 0xC0, was)
+            shown = False
+        elif verb == 'wwhere':
+            at = u(u(UI) + 0xE18)
+            t.log += ';%x' % next(i for i in range(0x40) if u(at + 4 * i) == n)
+            shown = False
+        elif verb == 'wmusic':
+            got, _ = run(MUSIC_AT, [u(SOUND), self._string(bytes.fromhex(w[0]))])
+            t.log += ';%x' % got
+            m2 = u(u(SOUND) + 0x4C) if u(SOUND) else 0
+            for m in [u(u(m2 + 8) + 4 * i) for i in range(u(m2))] if m2 else []:
+                sound = u(m + 0xC)
+                t.log += ',%x/%x/%x' % (u(sound + 0xAC) if sound else 0, u(m + 0x44), o.o.read(m + 0x64, 1)[0])
+            shown = False
+        else:
+            return False
+        if shown:
+            t.log += self.text() + self.panes()
+        return True
+
+
+def u_root(o, n):
+    """Whether the list has a layout with its panes."""
+    h = o.u32(n + 0x1C)
+    return h and o.u32(h) and o.u32(o.u32(h) + 0x10)

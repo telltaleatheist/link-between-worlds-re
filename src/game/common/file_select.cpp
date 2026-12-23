@@ -42,7 +42,7 @@ FileSelectParts gFileSelectParts = {
     [](TaskFileSelect*) { notPorted(0x0029B9CC); },
     [](FileSelectCamera*) { notPorted(0x00122C78); },
     [](FileSelectCamera*) { notPorted(0x00122E08); },
-    [](TaskFileSelect*) { notPorted(0x0029CC88); },
+    [](TaskFileSelect* task) { task->fileSelect(); },
     [](void*) -> UiNode4B9A10* { notPorted(0x00475CC4); },
 };
 
@@ -187,6 +187,47 @@ void FileSelectScreens::dropFileSelect() {
 }
 
 namespace {
+void comeIn(UiNode& n) {
+    if (n.state == UiNode::kHidden && n.next == UiNode::kHidden)
+        n.next = UiNode::kIn;
+}
+}  // namespace
+
+// 0x0012C738
+void FileSelectScreens::showFileSelect() {
+    comeIn(*files);
+    comeIn(*file);
+    title->dismiss();   // 0x0012C790
+    backdrop->dismiss();
+    logo->dismiss();
+}
+
+void FileSelectScreens::showFrame() { comeIn(*frame); }
+
+// 0x002DFB38
+void FileSelectScreens::leaveFrame() {
+    if (frame->state == UiNode::kIn || (frame->state == UiNode::kShown && frame->next == UiNode::kShown))
+        frame->leave();   // 0x0012C718
+}
+
+// 0x002DFCD8
+void FileSelectScreens::showGuide() {
+    if (guide)
+        guide->bringBack();   // 0x001B6C2C
+}
+
+// 0x002DFCEC
+void FileSelectScreens::dismissGuide() {
+    if (guide)
+        guide->dismiss();   // 0x0012C790
+}
+
+bool FileSelectScreens::guideGone() const { return !guide || (guide->state == UiNode::kHidden && guide->next == UiNode::kHidden); }
+bool FileSelectScreens::guideShown() const { return guide && guide->state == UiNode::kShown && guide->next == UiNode::kShown; }
+int32_t FileSelectScreens::takenFile() const { return files->taken(); }
+int32_t FileSelectScreens::chosenFile() const { return files->m214; }
+
+namespace {
 
 struct Row {
     const char* name;
@@ -208,6 +249,18 @@ Room newFileRoom() {
     r.number = 0x11;
     r.m08 = 0;
     r.m0A = 1;
+    return r;
+}
+
+// The place `file` was saved in, or a new file's.
+Room roomOf(const SaveSlot& file) {
+    if (file.isNew())   // 0x0054D224
+        return newFileRoom();
+    Room r;
+    r.kind = int8_t(file.head[0]);
+    r.number = int32_t(albw_ctr::le32(file.head + 4));
+    r.m08 = int16_t(albw_ctr::le16(file.head + 8));
+    r.m0A = int32_t(albw_ctr::le32(file.head + 8)) < 0 ? 0 : 1;
     return r;
 }
 
@@ -259,15 +312,7 @@ void TaskFileSelect::makeScene() {
     save.setCurrent(lastFile);
     save.giveCurrent();
     slot13C = lastFile;
-    const SaveSlot& file = *save.current;
-    if (file.isNew()) {
-        roomE0 = newFileRoom();
-    } else {
-        roomE0.kind = int8_t(file.head[0]);
-        roomE0.number = int32_t(albw_ctr::le32(file.head + 4));
-        roomE0.m08 = int16_t(albw_ctr::le16(file.head + 8));
-        roomE0.m0A = int32_t(albw_ctr::le32(file.head + 8)) < 0 ? 0 : 1;
-    }
+    roomE0 = roomOf(*save.current);
     there(room(), 0x0029C43C).giveEventFlags(roomE0);
 
     sead::LoadedResource* const model = loadModel("Environment/TitleLogo.bch");
@@ -372,6 +417,57 @@ void TaskFileSelect::executeLogoFadeOut() {
 
 void TaskFileSelect::enterFileSelect() { step = 0; }   // 0x0029D1B4
 void TaskFileSelect::executeFileSelect() { gFileSelectParts.fileSelect(this); }
+
+// 0x0029CC88. FIX (A): with no sound system or no save data the original goes through null.
+void TaskFileSelect::fileSelect() {
+    enum Step : uint8_t { kShow, kChoose, kSave, kSaving, kLeave, kLeft };
+    if (step != kLeave && step != kLeft) {
+        // The title's music gives way after a while: once it is so many of its samples in.
+        constexpr int32_t kLongEnough = 600000, kFrames = 120;
+        SoundSystem& sound = there(SoundSystem::sInstance, 0x00540A70);
+        const sead::SafeString title("BGM_TITLE");   // at 0x00712944
+        if (sound.musicPlays(title) && sound.musicPosition(title) >= kLongEnough) {
+            sound.stopMusic(kFrames);
+            sound.playMusicFor(sead::SafeString("BGM_SELECT"), kFrames);   // 0x00259354; at 0x00712948
+        }
+    }
+    switch (step) {
+    case kShow:
+        screens(0x0012C740).showFileSelect();
+        step = kChoose;
+        return;
+    case kChoose:
+        break;
+    case kSave:
+        notPorted(0x0029D004);
+    case kSaving:
+        notPorted(0x0029D020);
+    case kLeave:
+        notPorted(0x0029D038);
+    default:
+        return;
+    }
+
+    if (screens(0x00576158).takenFile() > -1)
+        notPorted(0x0029CD88);   // the file taken, and the way on to the game
+    if (there(Object00709DF8::sInstance, 0x0029CF3C).m60 != 0)
+        return;
+    const int32_t chosen = screens(0x00547430).chosenFile();
+    if (chosen >= 0 && uint32_t(chosen) != slot13C) {
+        slot13C = uint32_t(chosen);
+        m145 = 1;
+    }
+    if (!m145)
+        return;
+    FileSelectRoom& behind = there(room(), 0x0029CF78);
+    if (behind.state.current != FileSelectRoom::Wait)
+        return;
+    behind.state.changeState(FileSelectRoom::PreFileChange);   // 0x0066BD18
+    if (slot13C >= 3)   // FIX (A): what lies past the slots read as one
+        originalFaults(0x0054D224, "the place of a file past the third");
+    roomE0 = roomOf(there(SaveData::sInstance, 0x0054D224).files.slots[slot13C]);
+    m145 = 0;
+}
 
 // 0x0029D164
 void TaskFileSelect::eventChanged(Object0070B728Part44*) {

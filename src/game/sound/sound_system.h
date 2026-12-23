@@ -103,6 +103,8 @@ public:
     bool roomMusic(sead::BufferedSafeString& out);
     // 0x00540A70 (falling into 0x00540A78): the second machine's playsName.
     bool musicPlays(const sead::SafeString& name);
+    // 0x005403CC (falling into 0x005403D4): the second machine's positionIn.
+    int32_t musicPosition(const sead::SafeString& name);
     // 0x005471AC (falling into 0x005471B4): the pool at +0x3C's anyLabelHas.
     bool soundLabelHas(const sead::SafeString& name);
     // 0x00547224 (falling into 0x0054722C): the pool at +0x3C's anyIsSound.

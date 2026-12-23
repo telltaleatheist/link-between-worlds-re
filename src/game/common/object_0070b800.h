@@ -210,6 +210,7 @@ struct LayoutPlay {
     bool playing() const;     // 0x00532C78
     void holdAt(float frame);       // 0x002316CC: at `frame`, no further than its first and last
     void setFrame(int32_t frame);   // 0x0023194C: moved to `frame`, playing on if it was
+    int32_t frame() const;    // 0x00532C2C: the frame it is at, cut to a whole one; 0 with none
 
     int16_t mode = Forward;                   // +0x00
     int16_t index = -1;                       // +0x02
@@ -230,6 +231,9 @@ struct UiNode1B6E04 : UiNode232540 {
     // 0x001B6B38: gone at once, for a node told to leave: its way out or back begun if it is not on it, that animation at
     // its end, hidden. False, and nothing done, for one that was not told to.
     bool finish();
+    // 0x001B6C2C, which 0x001B6C24 runs on into: told to come in when it is hidden and not coming; on its way out or back, gone
+    // at once first (finish). A node in place or coming in is left as it is.
+    void bringBack();
 
     LayoutPlay in;                            // +0x20
     LayoutPlay out;                           // +0x2C

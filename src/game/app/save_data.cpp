@@ -1,6 +1,7 @@
 // The save data singleton, decompiled by hand (game/app/save_data.h).
 #include "game/app/save_data.h"
 
+#include <cstring>
 #include <new>
 
 #include "game/app/game_threads.h"
@@ -235,5 +236,32 @@ void SaveData::step() {
 
 int32_t SaveSlot::placeKind() const { return int32_t(albw_ctr::le32(head)); }
 uint16_t SaveSlot::rupees() const { return albw_ctr::le16(bytes() + 0x18E); }
+
+// 0x00320D78
+void SaveSlot::setName(const char16_t* name, uint32_t length) {
+    if (length > 10)
+        length = 10;
+    if (!name || length == 0)
+        return;
+    uint8_t* const at = bytes() + 0xD60;
+    std::memcpy(at, name, 2 * length);
+    std::memset(at + 2 * length, 0, 2);
+}
+
+// 0x002939A4. The original first copies the name to its own stack, eleven characters at most, and does nothing with the copy.
+// FIX (A): a slot past the third would have what follows the slots written over.
+void SaveFiles::setName(uint32_t index, const char16_t* name) {
+    constexpr int32_t kMaximumLength = 0x40000;   // a sead string's
+    if (!name)
+        originalFaults(0x002939F8, "a file given no name");
+    int32_t length = 0;
+    while (length <= kMaximumLength && name[length])
+        ++length;
+    if (length > kMaximumLength)
+        length = 0;
+    if (index >= 3)
+        originalFaults(0x00320DA8, "a save slot past the third named");
+    slots[index].setName(name, uint16_t(length));
+}
 
 }  // namespace albw

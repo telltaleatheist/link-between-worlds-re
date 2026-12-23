@@ -3,12 +3,20 @@
 
 #include <iterator>
 
+#include "game/app/game_input.h"
+#include "game/app/save_data.h"
 #include "game/common/file_select.h"
+#include "game/common/file_select_info.h"
 #include "game/common/message_window.h"
 #include "game/common/not_ported.h"
+#include "game/common/object_0070b850.h"
+#include "game/common/world_objects.h"
 #include "game/layout/pane.h"
 #include "game/layout/text_box.h"
+#include "game/message/msg_mgr.h"
 #include "game/sead/heap.h"
+#include "game/sound/sound_system.h"
+#include "platform/ctr/le_bytes.h"
 
 namespace albw {
 
@@ -63,6 +71,7 @@ const Anim kAnims[] = {
     {"CopyFinish", nullptr},                {"CopyBtn2to1", nullptr},
 };
 constexpr int16_t kHeadLineAnim = 0xB, kHeadLineTextAnim = 0xC;
+constexpr int32_t kHeadLineGone = 8;   // the frame of HeadLineText at which there is nothing of the text
 
 // The SafeStrings at 0x0079C414 and 0x0079C3E4: the parts of the six choices and the panes the files hang under.
 const char* const kChoiceParts[FileSelectList::kChoices] = {"L_OK_00",         "L_Copy_00",     "L_Delete_00",
@@ -146,17 +155,397 @@ FileSelectList::FileSelectList(uint32_t address3ds) : UiNode4B9A10(1, address3ds
     setUp(headLineState, this, kHeadLineRows, 0x0066D6DC);
 }
 
-void FileSelectList::draw(UiTextDrawer&, Object70B800Matrices&) { notPorted(0x0045B450); }
-void FileSelectList::startShown() { notPorted(0x00456D70); }
-void FileSelectList::shown() { notPorted(0x00456C90); }
+void (*FileSelectList::sPress)(FileSelectList& list, int32_t button, int32_t zero) = [](FileSelectList&, int32_t, int32_t) {
+    notPorted(0x004576CC);
+};
+
+namespace {
+
+const char kLayout[] = "Mn_FileSelectB";   // 0x00713968
+constexpr const char* kSelectSound = "SE_S_FILE_SELECT";   // 0x0045BB34
+constexpr const char* kDecideSound = "SE_S_FILE_DECIDE";   // 0x0045BB48
+
+// What a function reads through a pointer. FIX (A): null where the original goes through null, `at`.
+template <class T>
+T& there(T* p, uint32_t at) {
+    if (!p)
+        originalFaults(at, "something the file select's list needs is not made: it is reached through null");
+    return *p;
+}
+
+bool settled(const UiNode& n) { return n.state == UiNode::kShown && n.next == UiNode::kShown; }
+
+void comeIn(UiNode& n) {
+    if (n.state == UiNode::kHidden && n.next == UiNode::kHidden)
+        n.next = UiNode::kIn;
+}
+
+// `line`'s message written, and put into its box. The box gets the writer's text whole at once, not letter by letter.
+void put(const FileSelectList::Line& line, const FoundMessage& found) {
+    line.text->begin(found);   // 0x001788DC
+    line.text->lines = 0;
+    line.text->idCount = 0;
+    line.box->setString(line.text->text, 0, uint16_t(line.text->m20 >> 1), line.text->buffer + line.text->bytes / 2);   // slot +0x60
+}
+
+// The message of the list's own file named `label` written into `line`; nothing with no box or no such message.
+void putLabel(const FileSelectList::Line& line, const char* label) {
+    FoundMessage found;
+    if (line.box && MsgMgr::findIn(MsgMgr::sInstance, &found, sead::SafeString(kLayout), sead::SafeString(label)))   // 0x005826A4
+        put(line, found);
+}
+
+void playSound(const char* name) {
+    sound::SoundSystem::startChecked(sound::SoundSystem::sInstance, sead::SafeString(name), nullptr);   // 0x00587F74
+}
+
+// The chosen file's slot. FIX (A): with a number past the third the original reads what lies there as one.
+const SaveSlot& slotOf(int32_t file) {
+    const SaveData& save = there(SaveData::sInstance, 0x0045AB58);
+    if (uint32_t(file) >= 3)
+        originalFaults(0x0054D224, "a file past the third opened");
+    return save.files.slots[file];
+}
+
+}  // namespace
+
+// 0x0045B450
+void FileSelectList::draw(UiTextDrawer& drawer, Object70B800Matrices& info) {
+    if (!m1C || !m1C->layout)
+        return;
+    const nw::lyt::Pane* const window = m1C->findPane(sead::SafeString("W_HeadLine_00"));   // 0x005229AC
+    if (!window || !nw::lyt::isDerivedFrom(window->typeInfo3ds(), 0x00714CA0))
+        return;
+    if (window->globalAlpha != 0) {
+        float corner[2];
+        window->cornerFromOrigin(corner);   // 0x00568B68
+        // The bits compared, not the numbers: below -160 is out, as is above 120 and not a number.
+        if (albw_f32_bits(corner[0]) > 0xC3200000u || corner[0] >= 0.0f || int32_t(albw_f32_bits(corner[1])) > 0x42F00000)
+            return;
+    }
+    if (info.mC0 != &drawer || !m1C->layout->rootPane)
+        return;
+    UiNode4B9A10::draw(drawer, info);   // 0x0023248C and the nodes under it
+}
+
+// 0x00456D70
+void FileSelectList::startShown() {
+    UiNode1B6E04::startShown();   // 0x00232468
+    screenState.changeState(Wait);
+    setHeadLine("HeadLineText_00");   // 0x00713990
+    headLineState.changeState(HeadLineIn);
+    for (int32_t i = 0; i < kFiles; ++i)
+        comeIn(*files[i]);
+    moveCursor(int32_t(albw_ctr::le32(there(SaveData::sInstance, 0x00456E2C).files.common + 4)));
+    for (int32_t i = 0; i < kChoices; ++i)
+        addChild(choices[i]);   // 0x004B948C
+    addChild(start);
+    addChild(back);
+    for (int32_t i = 0; i < kFiles; ++i)
+        addChild(files[i]);
+    Object70B850& menus = there(Object70B850::sInstance, 0x00166570);
+    menus.push(this);
+    menus.takeInput(true);
+    putLabel(fileFull, "T_FileFull_00");   // 0x007139E8
+    putLabel(deleteText, "T_Delete_00");   // 0x007139F0
+    m214 = -1;
+}
+
+// 0x00456C90
+void FileSelectList::shown() {
+    screenState.executeState(0x00456CD4);
+    headLineState.executeState(0x00456D3C);
+}
+
 void FileSelectList::hide() { notPorted(0x0045B640); }
 
-#define ALBW_STATE_STOPS(name, entryAt, frameAt)                        \
-    void FileSelectList::enter##name() { notPorted(entryAt); }          \
-    void FileSelectList::execute##name() { notPorted(frameAt); }
-ALBW_FILE_LIST_STATES(ALBW_STATE_STOPS)
-ALBW_FILE_LIST_HEADLINE_STATES(ALBW_STATE_STOPS)
-#undef ALBW_STATE_STOPS
-void FileSelectList::exitWait(int32_t) { notPorted(0x0045737C); }
+// The headline changed to the message `label`: sent out first when it stands still, written at once when it is coming in. On its
+// way out it goes on, and comes back with the new one. Inlined where it is used.
+void FileSelectList::setHeadLine(const char* label) {
+    m1F8 = sead::SafeString(label);
+    if (headLineState.current == HeadLineWait)
+        headLineState.changeState(HeadLineOut);
+    else if (headLineState.current == HeadLineIn)
+        enterHeadLineIn();
+}
+
+// 0x00459A84
+void FileSelectList::moveCursor(int32_t i) {
+    stopWaiting();
+    const FileButton& file = fileAt(i);
+    FileSelectScreens* const screens = FileSelectScreens::sInstance;
+    SelectFrameNode::moveTo(screens, file.m1C->findPane(sead::SafeString("N_SelectFrame_00")));   // 0x005229AC; 0x00713A08
+    if (file.fileState.current == FileButton::Wait)
+        FileSelectInfo::showFile(screens, file.file);   // 0x0045E4AC
+    m210 = i;
+    there(screens, 0x002DFB78).showFrame();
+}
+
+namespace {
+
+void stopWaitingOf(FileSelectButton* button) {
+    FileSelectButton& b = there(button, 0x00532C78);
+    if (!b.waiting.playing())
+        return;
+    b.m9C.layout = b.m1C;
+    b.m9C.index = FileSelectButton::kOutWait;
+    b.m9C.mode = LayoutPlay::Forward;
+    b.m9C.play(1.0f);
+    b.waiting.stop();   // 0x00231448
+}
+
+}  // namespace
+
+// 0x00459280
+void FileSelectList::stopWaiting() {
+    stopWaitingOf(back);
+    stopWaitingOf(start);
+    for (FileSelectChoice* const c : choices)
+        stopWaitingOf(c);
+}
+
+// 0x0045918C
+void FileSelectList::watchButtons() {
+    const auto press = [this](const FileSelectButton& b, int32_t button) {
+        if (b.buttonState.current == UiPushButton::Stanby && !b.byKeys)
+            return false;
+        sPress(*this, button, 0);   // 0x004576CC
+        m224 = 0;
+        return true;
+    };
+    if (press(*start, kStart) || press(*back, kBack))
+        return;
+    for (int32_t i = 0; i < kChoices; ++i)
+        if (press(choiceAt(i), i))
+            return;
+    if (!m218 && there(FileSelectScreens::sInstance, 0x00547454).guideGone())
+        m224 = 1;
+}
+
+// 0x00459388
+void FileSelectList::pressButton() {
+    if (screenState.current != Wait) {
+        m224 = 0;
+        there(Object70B850::sInstance, 0x00166C00).takeInput(false);
+        if (uint32_t(m210) <= uint32_t(kBack)) {
+            FileSelectButton& b = m210 == kBack ? *back : m210 == kStart ? *start : choiceAt(m210);
+            b.selecting.play(1.0f);
+            b.byKeys = 1;
+        }
+    }
+}
+
+// 0x00457510
+void FileSelectList::leaveButtons() {
+    if (settled(*back))
+        back->leave();   // 0x0012C718
+    if (settled(*start))
+        start->leave();
+    for (FileSelectChoice* const c : choices)
+        if (settled(*c))
+            c->leave();
+}
+
+// 0x00576160
+int32_t FileSelectList::taken() const { return screenState.current == End && !start->deciding.playing() ? m214 : -1; }
+
+// 0x00457440
+void FileSelectList::enterWait() {
+    for (FileButton* const f : files) {
+        f->input->reset();   // 0x002C00A8
+        f->input->flags |= UiInput::kHasPane;
+    }
+    if (m214 != -1) {
+        for (FileButton* const f : files)
+            comeIn(*f);
+        moveCursor(m214);
+    }
+    m214 = -1;
+    m224 = 1;
+    there(Object70B850::sInstance, 0x00166C00).takeInput(true);
+    m234 = 0;
+}
+
+// 0x0045B84C
+void FileSelectList::executeWait() {
+    for (int32_t i = 0; i < kFiles; ++i) {
+        if (files[i]->input->flags & UiInput::kTouched) {
+            m210 = i;
+            m224 = 0;
+        }
+        if (files[i]->input->flags & UiInput::kLetGo) {
+            m214 = i;
+            screenState.changeState(AnimToSelected);
+            playSound(kDecideSound);
+            return;
+        }
+        if (files[i]->input->flags & UiInput::kSlidOff)
+            m224 = 1;
+    }
+    if (!m224)
+        return;
+    const sead::ControllerBase& pad = there(GameInput::sInstance, 0x0045B934).wrapper(m70)->base;
+    constexpr uint32_t kA = 1;
+    if (pad.padTrig & UiCursor::kDown) {
+        moveCursor(m210 + 1 >= kFiles ? 0 : m210 + 1);
+        playSound(kSelectSound);
+    }
+    if (pad.padTrig & UiCursor::kUp) {
+        moveCursor(m210 - 1 < 0 ? kFiles - 1 : m210 - 1);
+        playSound(kSelectSound);
+    }
+    if (pad.padTrig & kA) {
+        m214 = m210;
+        screenState.changeState(ButtonDecideToSelected);
+        playSound(kDecideSound);
+    }
+}
+
+// 0x0045737C
+void FileSelectList::exitWait(int32_t) {
+    for (FileButton* const f : files) {
+        f->input->reset();
+        f->input->flags &= uint16_t(~UiInput::kHasPane);
+    }
+    for (int32_t i = 0; i < kFiles; ++i)
+        if (i != m214 && (files[i]->state == kIn || settled(*files[i])))
+            files[i]->leave();
+    stopWaiting();
+    m210 = -1;
+    there(FileSelectScreens::sInstance, 0x002DFB38).leaveFrame();
+}
+
+void FileSelectList::enterButtonDecideToSelected() { fileAt(m214).fileState.changeState(FileButton::KeyOn); }   // 0x0045B3D8
+// 0x0045B1DC: on once the button's light is on
+void FileSelectList::executeButtonDecideToSelected() {
+    const FileButton& file = fileAt(m214);
+    if (file.fileState.current == FileButton::KeyOn && !file.anim.playing())
+        screenState.changeState(AnimToSelected);
+}
+
+// 0x0045AB40: the chosen file opens. What it shows of a file played: the sages found, or before the first of them the emblems.
+void FileSelectList::enterAnimToSelected() {
+    // The sages' event flags (0x006A5D94) and the emblems' bytes among the items (0x006A5DA4), in the icons' order.
+    static constexpr uint16_t kSages[] = {0x2DA, 0x27D, 0x291, 0x22D, 0x219, 0x241, 0x255, 0x269};
+    static constexpr uint32_t kEmblems[] = {0x18, 0x19, 0x1A};
+    constexpr int32_t kSageCount = int32_t(std::size(kSages));
+
+    const bool open = there(SaveData::sInstance, 0x0045AB58).files.hardModeOpen();
+    const bool fresh = open && slotOf(m214).isNew() && !slotOf(m214).hasName();   // 0x0054D224, 0x0054D240
+    setHeadLine(fresh ? "HeadLineText_10" : "HeadLineText_01");   // 0x007139E0, 0x00713998
+    plays0F8[0].layout = m1C;
+    plays0F8[0].index = 0xD;   // Decide
+    plays0F8[0].mode = LayoutPlay::Forward;
+    plays0F8[0].play(1.0f);
+    fileAt(m214).fileState.changeState(FileButton::Decide);
+
+    const auto show = [this](bool sages, bool emblems) {
+        m1C->setVisible(m1C->findPane(sead::SafeString("N_SageIcon_00")), sages);       // 0x00167E04; 0x00713A28
+        m1C->setVisible(m1C->findPane(sead::SafeString("N_EmblemIcon_00")), emblems);   // 0x00713A30
+    };
+    const SaveSlot& slot = slotOf(m214);
+    if (slot.isNew() && !slot.hasName()) {
+        show(false, false);
+        return;
+    }
+    bool any = false;
+    for (int32_t i = 0; i < kSageCount; ++i) {
+        const bool found = slot.eventFlag(flagBit(kSages[i]));   // 0x00120B44
+        any |= found;
+        found ? icons[i].holdAtEnd() : icons[i].holdAtStart();   // 0x00231524, 0x002313DC
+    }
+    show(any, !any);
+    if (any)
+        return;
+    for (int32_t i = kSageCount; i < kIcons; ++i)
+        slot.bytes()[0xC8 + kEmblems[i - kSageCount]] ? icons[i].holdAtEnd() : icons[i].holdAtStart();
+}
+
+void FileSelectList::executeEnd() {}   // 0x0045B44C
+
+void FileSelectList::enterHeadLineWait() {}      // 0x0045A898
+void FileSelectList::executeHeadLineWait() {}    // 0x00459630
+void FileSelectList::enterHeadLineOut() { headLineText.play(1.0f); }   // 0x0045A3E4
+// 0x00458AD4: its text has faded away
+void FileSelectList::executeHeadLineOut() {
+    if (headLineText.frame() >= kHeadLineGone)   // 0x00532C2C
+        headLineState.changeState(HeadLineIn);
+}
+// 0x0045A090: the text fades in, from the middle of the animation it fades out and in with, its message written now. Of all the
+// headlines only the one about copying is given numbers: the file copied and where to.
+void FileSelectList::enterHeadLineIn() {
+    headLineText.play(1.0f);
+    headLineText.setFrame(kHeadLineGone);   // 0x0023194C
+    FoundMessage found;
+    if (!headLine.box || !MsgMgr::findIn(MsgMgr::sInstance, &found, sead::SafeString(kLayout), m1F8))   // 0x005826A4
+        return;
+    if (m1F8.isEqual(sead::SafeString("HeadLineText_04"))) {   // 0x007139B0
+        headLine.text->m60[0] = uint16_t(m214 + 1);
+        headLine.text->m60[1] = uint16_t(m230 + 1);
+    }
+    put(headLine, found);
+}
+// 0x00458438
+void FileSelectList::executeHeadLineIn() {
+    if (!headLineText.playing())
+        headLineState.changeState(HeadLineWait);
+}
+
+#define ALBW_STOP(handler, at) void FileSelectList::handler() { notPorted(at); }
+ALBW_STOP(executeAnimToSelected, 0x00459AF0)
+ALBW_STOP(enterModeSelect, 0x0045A1E4)
+ALBW_STOP(executeModeSelect, 0x00458460)
+ALBW_STOP(enterModeSelected, 0x0045A89C)
+ALBW_STOP(executeModeSelected, 0x004596A0)
+ALBW_STOP(enterNewSelected, 0x0045A3F4)
+ALBW_STOP(executeNewSelected, 0x00458E18)
+ALBW_STOP(enterCntSelected, 0x0045A264)
+ALBW_STOP(executeCntSelected, 0x00458694)
+ALBW_STOP(enterAnimToWait, 0x00459BCC)
+ALBW_STOP(executeAnimToWait, 0x0045792C)
+ALBW_STOP(enterEnd, 0x00457080)
+ALBW_STOP(enterAnimToDelete, 0x0045A570)
+ALBW_STOP(executeAnimToDelete, 0x0045943C)
+ALBW_STOP(enterDeleteWait, 0x0045A054)
+ALBW_STOP(executeDeleteWait, 0x004580FC)
+ALBW_STOP(enterDeleteCommandDecide, 0x0045B384)
+ALBW_STOP(executeDeleteCommandDecide, 0x0045AEC8)
+ALBW_STOP(enterDeleteDecide, 0x0045A7A4)
+ALBW_STOP(executeDeleteDecide, 0x004594AC)
+ALBW_STOP(enterDeleting, 0x0045969C)
+ALBW_STOP(executeDeleting, 0x00457350)
+ALBW_STOP(enterDeleteFinish, 0x0045A808)
+ALBW_STOP(executeDeleteFinish, 0x00459504)
+ALBW_STOP(enterDeleteFinishToWait, 0x0045B224)
+ALBW_STOP(executeDeleteFinishToWait, 0x0045AAC8)
+ALBW_STOP(enterDeleteCancel, 0x0045A6E4)
+ALBW_STOP(executeDeleteCancel, 0x00459474)
+ALBW_STOP(enterStartCopyFull, 0x0045A918)
+ALBW_STOP(executeStartCopyFull, 0x00459A4C)
+ALBW_STOP(enterCopyFull, 0x00459634)
+ALBW_STOP(executeCopyFull, 0x004570F0)
+ALBW_STOP(enterEndCopyFull, 0x0045A324)
+ALBW_STOP(executeEndCopyFull, 0x00458A3C)
+ALBW_STOP(enterStartCopyChoice, 0x0045AEF0)
+ALBW_STOP(executeStartCopyChoice, 0x0045A538)
+ALBW_STOP(enterCopyChoice, 0x00459E48)
+ALBW_STOP(executeCopyChoice, 0x00457B90)
+ALBW_STOP(enterButtonDecideToStartCopy, 0x0045B400)
+ALBW_STOP(executeButtonDecideToStartCopy, 0x0045B33C)
+ALBW_STOP(enterStartCopy, 0x0045972C)
+ALBW_STOP(executeStartCopy, 0x00457594)
+ALBW_STOP(enterCopyWait, 0x00459668)
+ALBW_STOP(executeCopyWait, 0x004571B0)
+ALBW_STOP(enterCopyDecide, 0x00459ECC)
+ALBW_STOP(executeCopyDecide, 0x00457F88)
+ALBW_STOP(enterCopying, 0x00458AFC)
+ALBW_STOP(executeCopying, 0x00456FD0)
+ALBW_STOP(enterCopyFinish, 0x00459F54)
+ALBW_STOP(executeCopyFinish, 0x00457FC0)
+ALBW_STOP(enterEndCopy, 0x00458B00)
+ALBW_STOP(executeEndCopy, 0x00457008)
+ALBW_STOP(enterCopyCancel, 0x00459CD0)
+ALBW_STOP(executeCopyCancel, 0x00457974)
+#undef ALBW_STOP
 
 }  // namespace albw

@@ -38,10 +38,11 @@ answered on both sides; title_ops.h is our side. One op, 'rtitle' and a verb; nu
   rename l p q       in the loaded layout l the pane p, of any kind, named q; names in hex
   walk m             the list's machine m (0, or the headline's 1) from every state to every state, its handlers stood in for
   lchange m a b l    its machine m from its state a to b with its own handlers; with l, a logger set
-  lslot s            the list's slot at vtable offset s
+  lslot 34           the list hidden, which has no port
   screen 4 / 5 i     the frame made by itself, and file i's button: every block of it
   screen 6           the file select's top screen made by itself: every block of it
-  (the verbs of the file buttons and the frame at work: startup_file_button.py; of the other buttons: startup_file_choice.py)
+  (the verbs of the file buttons and the frame at work: startup_file_button.py; of the other buttons:
+   startup_file_choice.py; of the list coming in: startup_file_way.py; of the top screen: startup_file_info.py)
   patch l p how      in the loaded layout l the pane p hidden (0) or renamed (1); names in hex
   drop v             0x0012E60C with v
   finish n s x       0x001B6B38 on screen n, its state s and next x
@@ -66,6 +67,7 @@ import play_camera_read
 import startup_file_button
 import startup_file_choice
 import startup_file_info
+import startup_file_way
 import startup_scene
 
 OPS = ('rtitle',)
@@ -108,8 +110,7 @@ BUDGET = 400_000_000
 PLAIN = 0x006EB32C
 SCREENS = (0x00475CC4,)
 LIST, LIST_SIZE, LOAD_LAYOUT = 0x0045BB5C, 0x238, 0x0016739C
-# What the list does once it comes in: its own slots, and its states' handlers (file_select_list.h).
-LIST_STOPS = (0x0045B450, 0x00456D70, 0x00456C90, 0x0045B640, 0x0045737C)
+LIST_HIDE = 0x0045B640
 CALLS = (0x004EFB10, 0x004EF418, 0x0025FCB4, 0x0025F9FC,
          0x006600C4, 0x0029B9CC, 0x00122C78, 0x00122E08, 0x0029CC88, 0x00320DB0)
 LEAVES_UNSET = (0x004C8C3C, 0x004EEFA0)   # the links read, then the world made, in the task's heap
@@ -117,9 +118,11 @@ MAKE_RACE = 0x00172828
 # What ours stops at when nothing answers (notPorted): the original is stopped there too (startup_run.NOT_PORTED).
 LIST_H = pathlib.Path(__file__).resolve().parents[2] / 'src/game/common/file_select_list.h'
 HANDLERS = [int(a, 16) for pair in re.findall(r'X\(\w+, +(0x\w+), +(0x\w+)\)', LIST_H.read_text()) for a in pair]
-NOT_PORTED = list(CALLS) + list(SCREENS) + list(LIST_STOPS) + HANDLERS + startup_file_button.NOT_PORTED + startup_file_info.NOT_PORTED + [
+NOT_PORTED = [a for a in CALLS if a != startup_file_way.FILE_SELECT] + list(SCREENS) + [LIST_HIDE] + [
+    a for a in HANDLERS if a not in startup_file_way.PORTED] + startup_file_button.NOT_PORTED + startup_file_way.NOT_PORTED + startup_file_info.NOT_PORTED + [
     0x002DFC88, 0x001DBCBC, 0x004C6A78]
 CHANGE_LIST = 0x0066D544
+ANSWERED = startup_file_button.PARTS + (startup_file_way.WRITE, startup_file_way.PRESS)   # by the files' own modules
 EMPTY_TEXT = 0x001680F8   # the text of a box filled later, which its constructor copies by the box's room
 LIST_NAMES = 0x0058FC28   # the static initializer that makes the list's names (0x00713968, 0x0079C3E4 and 0x0079C414)
 SHADOWS = 0x0019CDBC
@@ -134,6 +137,7 @@ class TitleOps:
         self.buttons = startup_file_button.FileButtonOps(self)
         self.choices = startup_file_choice.FileChoiceOps(self)
         self.infos = startup_file_info.FileInfoOps(self)
+        self.way = startup_file_way.FileWayOps(self)
         self.logger, self.left = LOGGER, EXITED
 
     def b(self, a):
@@ -168,11 +172,13 @@ class TitleOps:
         r = [uc.reg_read(getattr(A, 'UC_ARM_REG_R%d' % i)) for i in range(4)]
         to, answer = uc.reg_read(A.UC_ARM_REG_LR), 0
         world = u(WORLD_PTR)
-        if pc in startup_file_button.PARTS + (startup_file_info.WRITE,) and pc not in o.until:   # a stop again ('unanswer')
+        if pc in ANSWERED and pc not in o.until or pc == startup_file_way.FILE_SELECT and self.way.real:   # a stop again; the game's own
             return
         if pc in LEAVES_UNSET:   # not answered: what an object leaves unset reads 0, as ours prints it
             return o.world._clear_free(u(t + 0x44))
-        if pc == 0x004EFB10:
+        if self.way.answers(pc, r):
+            pass
+        elif pc == 0x004EFB10:
             self.note(pc, r[0] == world)
         elif pc == 0x004EF418:
             self.note(pc, r[0] == world, r[1] == t + 0xE0, r[2], r[3])
@@ -265,7 +271,7 @@ class TitleOps:
         for a in play_camera_read.INITIALIZERS:   # the words the play camera reads
             o.call(a, [])
         o.uc.hook_add(UC_HOOK_CODE, self._made_for, None, MAKE_ROOM, MAKE_ROOM)
-        for a in CALLS + SCREENS + startup_file_button.PARTS + (startup_file_info.WRITE, LOGO_SETUP, LOGO_STEP, MADE_NODE, EXITED,
+        for a in CALLS + SCREENS + ANSWERED + (LOGO_SETUP, LOGO_STEP, MADE_NODE, EXITED,
                                               LIST_ENTER, LIST_EXIT, SHADOWS):
             if a != SHADOWS:
                 o.until.add(a)   # answered below, not a stop
@@ -738,7 +744,7 @@ class TitleOps:
         elif verb == 'end':
             o.o.write(PLAY, struct.pack('<HHfI', x(0), x(1) & 0xFFFF, 0.0, self.r.anim.holders[x(2) - 1] if x(2) else 0))
             self._run(lambda: o.call(END, [PLAY], budget=BUDGET))
-        elif not self.infos.op(verb, w) and not self.buttons.op(verb, w) and not self.choices.op(verb, w):
+        elif not self.way.op(verb, w) and not self.infos.op(verb, w) and not self.buttons.op(verb, w) and not self.choices.op(verb, w):
             raise ValueError(verb)
         return (self.line(),) + none
 

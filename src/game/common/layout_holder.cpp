@@ -399,6 +399,11 @@ void LayoutPlay::setFrame(int32_t frame) {
     transformOf(a, 0x0023198C).frame = float(frame);
 }
 
+// 0x00532C2C
+int32_t LayoutPlay::frame() const {
+    return layout && index >= 0 ? albw_f32_to_s32(layout->at(index, 0x00532C5C).frame) : 0;
+}
+
 // 0x0051E300
 bool UiNode::visible() const { return (m18 & 1) || next == kIn || state == kIn || next == kOut || state == kOut; }
 
@@ -547,6 +552,12 @@ bool UiNode1B6E04::finish() {
     next = kHidden;
     state = kHidden;
     return true;
+}
+
+// 0x001B6C2C
+void UiNode1B6E04::bringBack() {
+    if (finish() || (state == kHidden && next == kHidden))
+        next = kIn;
 }
 
 // 0x001B6DE0: the animations stopped twice.

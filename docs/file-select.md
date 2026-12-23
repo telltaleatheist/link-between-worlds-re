@@ -39,7 +39,7 @@ State 4 has steps of its own, at +0xF0:
 | step | what happens | seen |
 |---|---|---|
 | 0 | the title's screens are sent away and the file select's called (`0x0012C738`) | ran |
-| 1 | waits for a file. While the player moves, the room behind follows the file under the cursor. When one is chosen its slot becomes the current one (`0x004C38B0`). A file that was never played goes to step 2, a played one straight to 4 | ran, both |
+| 1 | waits for a file. The room behind follows the file that was opened, not the cursor. When one is chosen its slot becomes the current one (`0x004C38B0`). A file that was never played goes to step 2, a played one straight to 4 | ran, both |
 | 2 | the save is written (`0x004C3F88`) | ran |
 | 3 | waits for the Save thread | ran |
 | 4 | waits until the room behind is at rest, then asks for TaskMainGame (`0x0014AA1C`), with fader 5 for a new file and 0 for a played one | ran, both |
@@ -47,9 +47,6 @@ State 4 has steps of its own, at +0xF0:
 
 A file counts as never played while its first two words are 8 and 0 (`0x0054D224`): the kind and number of the place a
 new game starts in.
-
-After 600,000 of the sound's time units of title music in state 4 the music changes to BGM_SELECT (`0x0029CCD4`). Read; if
-the unit is a millisecond, as we think, that is ten minutes. Not checked.
 
 ## The seven screens
 
@@ -128,9 +125,9 @@ The object is 0x238 bytes (vtable `0x006F205C`):
 | +0x1E4 | the three files |
 | +0x1F0, +0x200, +0x208 | the headline, "file full" and "delete" texts, each a text of 0x400 bytes linked to its text box |
 
-No state is set when it is made. The screen's `shown` (`0x00456D70`, not ported) sets the first ones. The three files' buttons
-and the other eight are the real ones (the next two sections). The handlers, `draw`, `startShown`, `shown` and `hide` are stops by
-address.
+No state is set when it is made. `startShown` (`0x00456D70`) sets the first ones, when the list is called. The three files' buttons
+and the other eight are the real ones. Ported besides: the states Wait, ButtonDecideToSelected, the start of AnimToSelected and End,
+all of the headline's three, `draw`, `startShown` and `shown`. The other handlers and `hide` are stops by address.
 
 `0x00576194`, listed under F1 below, is not a change of state: it is the list's type check (its slot +0x00), which C++'s own
 type information replaces.
@@ -240,6 +237,53 @@ information.
 
 **A stop**: `0x001788EC`, which writes a message with its numbers put in. The tests answer it on both sides: the number and the message are noted, and a made-up text is written.
 
+## How the list comes in
+
+Ported in `src/game/common/file_select_list.*` and `file_select.cpp`. Tests: `file_way_scene`, `file_way_list` and `file_way_parts`
+(`tests/differential/test_file_way.py`).
+
+**What the player sees.** A button is pressed on the title and the logo leaves. Then the title's screens go and the list comes: the
+three files come in, the frame goes around the file that was used last, and the headline fades in above them. From then on the
+list listens.
+
+**What happens, in order.** When the logo is gone, state 4's step 0 (`0x0012C738`) sends the title's screens away and calls the list
+and the top screen's. On the list's own first frame (`0x00456D70`):
+
+1. its machine goes to Wait, where the three files start to listen to a finger;
+2. the headline is set to `HeadLineText_00` and starts to come in;
+3. the files are told to come in, and the cursor goes to the file used last (+0x04 of the common save);
+4. the buttons and the files are put under the list, and the list is put on top of the open menus (`0x0016656C`), which take input again;
+5. the texts "file full" and "delete" are read.
+
+Each calc after that the list's machine is stepped first and the headline's second (`0x00456C90`).
+
+**Standing still.** Down and up go around at both ends. With both pressed in one calc, down is done and then up. A opens the file under
+the cursor, after its light is on. A finger on a file takes over at once: the buttons are not heard until it slides off, and letting go
+opens the file without waiting for the light. If more than one file is touched the last one counts.
+
+**The headline** changes by fading. Told to change while it stands, it fades out, takes the new message and fades in; told while it is
+coming in, it takes the new one at once and starts again; on its way out it only remembers the new one. One message,
+`HeadLineText_04`, is given two numbers: the file copied and where to.
+
+**A file opens.** The headline becomes `HeadLineText_01`, or `_10` for an empty file when hard mode is open. A file that was
+played or named shows its icons: the sages found, or the three emblems as long as no sage is. An empty one shows neither.
+
+**The room behind** follows the file that was opened (+0x214), not the cursor. With none opened it stays.
+
+**A name given to a file** (`0x002939A4`) is cut to ten letters. An empty name changes nothing: the file keeps the one it has.
+
+**The music.** Once the title's music is 600,000 samples in or more (`0x005403CC`; samples as in docs/sound.md, "Where a
+stream is"), any step but 4 and 5 changes it to BGM_SELECT over 120 frames (`0x0029CCD4`). At the 32,728 samples a second
+of the player's file that is 18.3 seconds. Its loop starts at sample 788,480, so once it has got there it stays past the
+limit: whoever comes to the file select later than that hears the music change at once. Not timed on a 3DS.
+
+**The drawing** (`0x0045B450`). Before it draws, the list looks at where the headline's window is. With the window visible and its corner
+left of -160, at 0 or right of it, or above 120, nothing of the list is drawn at all.
+
+**Stops**, by address: what follows a press of a button (`0x004576CC`), a message's text written out (`0x001788EC`), the rest of the list's
+states, `hide` (`0x0045B640`), and of the scene a file taken (`0x0029CD88`) and its steps 2, 3 and 4 (`0x0029D004`, `0x0029D020`,
+`0x0029D038`). The tests answer the first two on both sides with a note of what they were given.
+
 ## The other buttons
 
 Ported in `src/game/common/file_select_button.*` over `src/game/common/ui_push_button.*`. Tests: `file_choice_made`,
@@ -298,7 +342,7 @@ FadeOut2, Change, PreFileChange, FileChange.
   as above.
 - **In the file select** the end of the tour brings another place, drawn at random from one of six short lists, by how
   far the story is, one not shown lately (`0x0029C0B8`). Ran once.
-- **When the cursor goes to another file** the room changes to that file's place. Ran, with two files never played.
+- **When a file is opened** the room changes to that file's place. Ran, with two files never played.
 
 Which flags the place is shown with is ported (docs/stages.md, "The place behind the file select").
 
@@ -326,7 +370,7 @@ scene's own classes that did not run. Shared code that already has a story is le
 | F1 | The file select's screen made | 8,176 | 2 | the three files and every button are there | the scene's prepare, the layout and every part compared | T1 |
 | F2 | The three file buttons and the frame | 5,308 | 33 | the files light up, open and close | each button's 17 states forced in turn, then the scene | F1 |
 | F3 | The other buttons: start, back, copy, delete, normal and hard | 5,456 | 27 | buttons answer to a press and a touch | the same, by buttons and by touch | F2 |
-| F4 | The screen's own frame, its headline and the way in | 7,304 | 39 | the list comes in and says what to do | the scene from the button to the list | F3 |
+| F4 (ported) | The screen's own frame, its headline and the way in | 7,304 | 39 | the list comes in and says what to do | the scene from the button to the list | F3 |
 | F5 | Choosing: a file opened, a new one, the mode, start and back | 5,184 | 17 | pick a file and begin, or go back | runs with an empty, a named and a played slot, hard mode open and not | F4 |
 | F6 (ported, ALBW-403) | The chosen file on the top screen | 7,528 | 29 | you see how far each file is | slots drawn with every sword, tunic, shield, place and rupee count | F1 |
 | F7 | The hearts, the name, and typing it | 3,864 | 13 | a file gets its name | names of every length, typed and cancelled; hearts from 3 to 20 | F5, F6 |
@@ -380,7 +424,7 @@ L10, and 488 KB in 1,654 functions has no story.
 
 - What did not run, though it belongs to the scene: two of the file buttons' states, some slots of the screens' classes
   (their destructors), and the pause (`0x00109630`). They have "-" in the table.
-- Hard mode chosen by its own button; one free slot for a copy; the music's change.
+- Hard mode chosen by its own button; one free slot for a copy.
 - X, Y and Start on the title, and touch there: the mask was read, not tried.
 - A slot with real progress: every run's slots were empty but for the name and the place, so the top screen's equipment was
   drawn for a file that has none.

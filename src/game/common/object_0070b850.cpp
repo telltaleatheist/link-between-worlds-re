@@ -39,6 +39,22 @@ void Object70B850::remove(const UiNode4B9A10* node) {
     m18.erase(at, 1);   // 0x0048C320
 }
 
+// 0x0016656C
+void Object70B850::push(UiNode4B9A10* node) {
+    if (m18.indexOf(node) < 0)
+        m18.pushBack(node);
+}
+
+// 0x005228A4
+bool Object70B850::isTop(const UiNode4B9A10* node) const { return node && m18.ptrNum != 0 && m18.ptrs[m18.ptrNum - 1] == node; }
+
+// 0x00166C00
+void Object70B850::takeInput(bool on) {
+    if (!mA4 && on)
+        mA5 = 1;
+    mA4 = on;
+}
+
 // 0x00166510 to 0x00166550: sead's Vector2f::zero copied, the array emptied and given the 32 pointers (0x0010B3EC).
 Object70B850::Object70B850(sead::Heap* disposerHeap, uint32_t address3ds)
     : singletonDisposer(disposerHeap, address3ds), m10{0.0f, 0.0f} {

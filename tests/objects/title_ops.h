@@ -14,6 +14,7 @@
 #include "file_choice_ops.h"
 #include "file_info_ops.h"
 #include "file_list_image.h"
+#include "file_way_ops.h"
 #include "first_ops.h"
 #include "game/app/engine_singleton.h"
 #include "game/app/game_input.h"
@@ -262,6 +263,7 @@ inline void standIn() {
     albw::SaveData::sNameFile = [](uint8_t* name) {
         log(0x00320DB0, {uint32_t(name - albw::SaveData::sInstance->current->bytes())});
     };
+    answerWay();
 }
 
 inline std::string play(const albw::LayoutPlay& p) {
@@ -678,14 +680,8 @@ bool op(const std::string& name, const std::vector<std::string>& words, X x0, se
         m.changeState(int8_t(x(2)));
     } else if (verb == "lslot") {
         albw::UiNode4B9A10& n = list();
-        albw::UiTextDrawer* const drawer = nullptr;
-        albw::Object70B800Matrices* const info = nullptr;
-        switch (x(0)) {
-        case 0x10: n.draw(*drawer, *info); break;
-        case 0x24: n.startShown(); break;
-        case 0x28: n.shown(); break;
-        case 0x34: n.hide(); break;
-        }
+        if (x(0) == 0x34)
+            n.hide();
     } else if (verb == "patch") {
         patch(anim_ops::textOf(words.at(1)), anim_ops::textOf(words.at(2)), x(2));
     } else if (verb == "take") {   // the title the task manager made
@@ -939,7 +935,7 @@ bool op(const std::string& name, const std::vector<std::string>& words, X x0, se
         answer = "-";
         gStopping = false;
         return true;
-    } else if (!infoOp(verb, words, x, gLog) && !buttonOp(verb, words, x, gLog) && !choiceOp(verb, words, x, gLog)) {
+    } else if (!wayOp(verb, words, x, t, gLog) && !infoOp(verb, words, x, gLog) && !buttonOp(verb, words, x, gLog) && !choiceOp(verb, words, x, gLog)) {
         std::fprintf(stderr, "title_ops: no %s\n", verb.c_str());
         std::exit(2);
     }

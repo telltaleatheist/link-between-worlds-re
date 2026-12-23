@@ -2149,7 +2149,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0012C6C0	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	vtable: 118 labelled in its table(s) agree	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_1		free		
 0012C6C4	84	honest	src/work7/ds1/func_0012C6C4.cpp	game-ui	sandwich: 4 unlabelled between 0012C6C0 and 0012C7E8	src/game/common/fader_tasks.cpp LoadingFaderSteps::onStep	startup_fader_step		layout		0012C718
 0012C718	32	honest	src/work7/gpt15/variants/0012C718/v0.cpp	unknown	no evidence	src/game/common/object_0070b800.h UiNode232540::leave	startup_layout_wipe		free		
-0012C738	88	honest	src/work7/ds1/func_0012C738.cpp	game-ui	sandwich: 4 unlabelled between 0012C6C0 and 0012C7E8				layout		0012C790
+0012C738	88	honest	src/work7/ds1/func_0012C738.cpp	game-ui	sandwich: 4 unlabelled between 0012C6C0 and 0012C7E8	src/game/common/file_select.cpp albw::FileSelectScreens::showFileSelect	file_way_scene,file_way_parts		layout		0012C790
 0012C790	88	honest	src/work8/lead/matched_1020/0012C790_replace_drafter_1211.cpp	unknown	no evidence	src/game/common/object_0070b800.h UiNode::dismiss	startup_fader_step		free		
 0012C7E8	8	honest	src/work4/agent2/b5/func_001E536C.cpp	game-ui	vtable: 86 labelled in its table(s) agree	src/game/common/object_0070b800.h UiNode::backEnded	startup_layout_nodes		free		
 0012C7F0	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	vtable: 58 labelled in its table(s) agree	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_1		free		
@@ -2206,7 +2206,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0012F0E0	252	unmatched		unknown	no evidence	src/game/layout/text_box.cpp nw::lyt::GameTextBox::narrowToFit	startup_layout_auto_scale				
 0012F1DC	428	unmatched		unknown	no evidence	src/game/layout/text_box.cpp nw::lyt::GameTextBox::readUserData	startup_layout_user_data				
 0012F388	220	honest	src/work8/lead/matched_1020/0012F388.cpp	unknown	no evidence				layout		
-0012F464	112	unmatched		unknown	no evidence	src/game/layout/text_box.cpp nw::lyt::GameTextBox::setString	file_info_parts				
+0012F464	112	unmatched		unknown	no evidence	src/game/layout/text_box.cpp GameTextBox::setString	file_way_scene,file_way_list				
 0012F4D4	312	unmatched		unknown	no evidence	src/game/layout/text_box.cpp nw::lyt::GameTextBox::GameTextBox	startup_text_box				
 0012F60C	32	honest	src/work7/gpt15/variants/0012F60C/v0.cpp	unknown	no evidence	src/game/graphics/camera_reset.cpp albw::display::RenderSingleton::setFar	play_camera_step		layout		
 0012F62C	304	unmatched		unknown	no evidence	src/game/graphics/holder_2c3034.cpp RenderSingleton::dropEyeViews	startup_eye_views_made				
@@ -3073,11 +3073,11 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00166460	40	honest	src/work7/gpt16/func_00166460.cpp	unknown	no evidence				layout		
 00166488	68	honest	src/work7/gpt16/func_00166488.cpp	unknown	no evidence	src/game/common/ui_input.cpp albw::Object70B850::restartFor	startup_calc_input		layout		
 001664CC	160	honest	src/work8/lead/matched_1020/001664CC.cpp	unknown	no evidence	src/game/common/object_0070b850.cpp Object70B850::createInstance	startup_e_singletons		layout		
-0016656C	180	honest	src/work8/lead/matched_1020/0016656C_replace_drafter_1211.cpp	unknown	no evidence				layout		
+0016656C	180	honest	src/work8/lead/matched_1020/0016656C_replace_drafter_1211.cpp	unknown	no evidence	src/game/common/object_0070b850.cpp Object70B850::push	file_way_parts,file_way_list		layout		
 00166620	204	honest	src/work8/lead/matched_1020/00166620_replace_drafter_1211.cpp	unknown	no evidence	src/game/common/object_0070b850.cpp albw::Object70B850::remove	startup_scene_change		layout		
 001666EC	52	honest	src/work7/gpt16/func_001666EC.cpp	unknown	no evidence	src/game/common/object_0070b850.cpp Object70B850::deleteSingleton_			layout		
 00166720	1248	unmatched		unknown	no evidence	src/game/common/ui_input.cpp albw::Object70B850::step	startup_calc_input				
-00166C00	32	honest	src/work7/gpt16/func_00166C00.cpp	game-ui	callers: all 37 callers are game-ui	src/work7/gpt16/func_00166C00.cpp (upstream source, built natively)	upstream_game_ui_1		free		
+00166C00	32	honest	src/work7/gpt16/func_00166C00.cpp	game-ui	callers: all 37 callers are game-ui	src/game/common/object_0070b850.cpp Object70B850::takeInput	file_way_parts,file_way_list		free		
 00166C20	1216	unmatched		unknown	no evidence						
 001670E0	356	unmatched		unknown	no evidence	src/game/common/layout_holder.cpp LayoutHolder::update	startup_layout_play				
 00167244	180	unmatched		game-ui	vtable: 305 labelled in its table(s) agree	src/game/common/layout_holder.cpp UiNode1B6E04::startBack	startup_layout_nodes				001672F8
@@ -3336,7 +3336,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001779DC	3504	unmatched		unknown	no evidence						
 0017878C	40	honest	src/work7/gpt16/func_0017878C.cpp	unknown	no evidence				layout		
 001787B4	296	unmatched		unknown	no evidence						
-001788DC	16	honest	src/work7/gpt16/func_001788DC.cpp	unknown	no evidence	src/game/common/message_window.cpp MessageText::begin	file_info_shows		free		001788EC
+001788DC	16	honest	src/work7/gpt16/func_001788DC.cpp	unknown	no evidence	src/game/common/message_window.cpp MessageText::begin	file_way_scene,file_way_list		free		001788EC
 001788EC	508	unmatched		unknown	no evidence						
 00178AE8	108	unmatched		unknown	no evidence						
 00178B54	8	honest	src/work5/templater/gen/func_00178B54.cpp	unknown	no evidence				layout		00178B5C
@@ -4250,7 +4250,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001B6BE4	32	honest	src/work7/gpt16/func_001B6BE4.cpp	game-ui	vtable: 22 labelled in its table(s) agree				free		001B6C04
 001B6C04	32	honest	src/work7/gpt16/func_001B6C04.cpp	game-ui	vtable: 40 labelled in its table(s) agree	src/game/common/layout_holder.cpp UiNode1B6E04::startIn	startup_layout_nodes		free		
 001B6C24	8	honest	src/work5/templater/gen/func_001B6C24.cpp	game-ui	sandwich: 2 unlabelled between 001B6C04 and 001B6CE4				layout		001B6C2C
-001B6C2C	184	honest	src/work8/lead/matched_1020/001B6C2C_replace_pragma1126.c	unknown	no evidence				layout		
+001B6C2C	184	honest	src/work8/lead/matched_1020/001B6C2C_replace_pragma1126.c	unknown	no evidence	src/game/common/layout_holder.cpp UiNode1B6E04::bringBack	file_way_parts		layout		
 001B6CE4	60	honest	src/work7/gpt16/func_001B6CE4.cpp	game-ui	vtable: 647 labelled in its table(s) agree	src/game/common/layout_holder.cpp UiNode1B6E04::outEnded	startup_layout_nodes		layout		
 001B6D20	32	honest	src/work8/lead/matched_1020/001B6D20_replace_searcher.cpp	game-ui	vtable: 29 labelled in its table(s) agree				layout		001B6D40
 001B6D40	16	honest	src/work5/templater/gen/func_001B6D40.cpp	game-ui	vtable: 383 labelled in its table(s) agree	src/game/common/layout_holder.cpp UiNode1B6E04::startOut	startup_layout_nodes		free		
@@ -6009,7 +6009,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002316CC	168	honest	src/work8/lead/matched_1020/002316CC_replace_drafter_1211.cpp	unknown	no evidence	src/game/common/layout_holder.cpp LayoutPlay::holdAt	file_info_parts		layout		
 00231774	76	honest	src/work8/lead/matched_1020/00231774.cpp	game-ui	sandwich-wide: 23 unlabelled between 0023146C and 00232320				layout		002317C0
 002317C0	396	unmatched		unknown	no evidence	src/game/common/layout_holder.cpp LayoutPlay::play	startup_layout_nodes				
-0023194C	72	honest	src/work8/lead/matched_1020/0023194C.cpp	game-ui	sandwich-wide: 23 unlabelled between 0023146C and 00232320	src/game/common/layout_holder.cpp LayoutPlay::setFrame	file_info_parts		layout		
+0023194C	72	honest	src/work8/lead/matched_1020/0023194C.cpp	game-ui	sandwich-wide: 23 unlabelled between 0023146C and 00232320	src/game/common/layout_holder.cpp LayoutPlay::setFrame	file_way_scene,file_way_list,file_way_parts		layout		
 00231994	36	honest	src/work7/ds7/hid/init5.cpp	game-ui	sandwich-wide: 23 unlabelled between 0023146C and 00232320				free		
 002319B8	16	honest	src/work5/templater/gen/func_002319B8.cpp	game-ui	sandwich-wide: 23 unlabelled between 0023146C and 00232320				layout		
 002319C8	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich-wide: 23 unlabelled between 0023146C and 00232320	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_1		free		
@@ -6596,7 +6596,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00258244	24	honest	src/work7/gpt16/func_00258244.cpp	unknown	no evidence	src/game/sound/sound_frame_end.cpp albw::sound::MusicMachine3::startNext	startup_sound_end		layout		
 0025825C	48	honest	src/work7/gpt24/func_0025825C.cpp	unknown	no evidence	src/game/sound/sound_commands.cpp MusicMachine3::enter0025825C	startup_sound_commands		layout		
 0025828C	276	honest	src/work8/opus5/0025828C.cpp	unknown	no evidence	src/game/sound/sound_frame_end.cpp albw::sound::MusicMachine3::stepWait	startup_sound_end		layout		
-002583A0	68	honest	src/work7/gpt16/func_002583A0.cpp	unknown	no evidence				layout		
+002583A0	68	honest	src/work7/gpt16/func_002583A0.cpp	unknown	no evidence	src/game/sound/music_choice.cpp MusicMachine3::streamPosition	file_way_scene		layout		
 002583E4	316	unmatched		unknown	no evidence	src/game/sound/music_machine3_frames.cpp MusicMachine3::execute002583E4	startup_sound_commands				
 00258520	128	honest	src/work8/lead/matched_1020/00258520.c	unknown	no evidence	src/game/sound/sound_commands.cpp MusicMachine3::startOrWait	startup_sound_commands		layout		
 002585A0	140	honest	src/work8/sol2/session3/002585A0.cpp	unknown	no evidence	src/game/sound/music_machine3_frames.cpp MusicMachine3::execute002585A0	startup_sound_commands		layout		
@@ -7662,7 +7662,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002937C4	120	unmatched		unknown	no evidence						
 0029383C	48	honest	src/work7/gpt17/func_0029383C.cpp	unknown	no evidence	src/game/app/save_data.cpp albw::SaveFiles::markSlots	startup_save_open		free		
 0029386C	312	unmatched		unknown	no evidence	src/game/app/save_data.cpp albw::SaveFiles::makeNew	startup_save_thread				
-002939A4	320	unmatched		unknown	no evidence						
+002939A4	320	unmatched		unknown	no evidence	src/game/app/save_data.cpp SaveFiles::setName	file_way_parts				
 00293AE4	320	unmatched		unknown	no evidence						
 00293C24	76	honest	src/work8/lead/matched_1020/00293C24_replace_pragma1126.c	unknown	no evidence	src/game/app/save_data.cpp albw::SaveFiles::init	startup_save_data		casts		
 00293C70	128	unmatched		unknown	no evidence						
@@ -8890,14 +8890,14 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002DFA3C	128	honest	src/work8/lead/matched_1020/002DFA3C.cpp	unknown	no evidence				layout		
 002DFABC	120	honest	src/work8/lead/matched_1020/002DFABC.cpp	unknown	no evidence				layout		
 002DFB34	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_7		free		
-002DFB38	48	honest	src/work7/gpt17/func_002DFB38.cpp	game-ui	callers: all 15 callers are game-ui				layout		
+002DFB38	48	honest	src/work7/gpt17/func_002DFB38.cpp	game-ui	callers: all 15 callers are game-ui	src/game/common/file_select.cpp albw::FileSelectScreens::leaveFrame	file_way_scene,file_way_list,file_way_parts		layout		
 002DFB68	16	honest	src/work5/templater/gen/func_002DFB68.cpp	unknown	no evidence	src/game/common/file_select.cpp albw::FileSelectScreens::showLogo	title_scene		layout		
-002DFB78	36	honest	src/work7/gpt25/best/func_002DFB78.cpp	game-ui	callers: all 2 callers are game-ui				layout		
+002DFB78	36	honest	src/work7/gpt25/best/func_002DFB78.cpp	game-ui	callers: all 2 callers are game-ui	src/game/common/file_select.h FileSelectScreens::showFrame	file_way_scene,file_way_list		layout		
 002DFB9C	144	no_source		unknown	no evidence	src/game/common/file_select.cpp albw::FileSelectScreens::createInstance	title_made				
 002DFC2C	92	honest	src/work7/ds3/func_002DFC2C.cpp	unknown	no evidence	src/game/common/file_select.cpp albw::FileSelectScreens::leaveTitle	title_made		layout		
 002DFC88	80	honest	src/work7/gpt15/variants/0012E744/v0.cpp	unknown	no evidence				layout		
-002DFCD8	20	honest	src/work5/templater/gen/func_002DFCD8.cpp	unknown	no evidence				layout		
-002DFCEC	20	honest	src/work5/templater/gen/func_002DFCEC.cpp	unknown	no evidence				layout		
+002DFCD8	20	honest	src/work5/templater/gen/func_002DFCD8.cpp	unknown	no evidence	src/game/common/file_select.cpp albw::FileSelectScreens::showGuide	file_way_parts		layout		
+002DFCEC	20	honest	src/work5/templater/gen/func_002DFCEC.cpp	unknown	no evidence	src/game/common/file_select.cpp albw::FileSelectScreens::dismissGuide	file_way_parts		layout		
 002DFD00	168	honest	src/work8/lead/matched_1020/002DFD00_replace_pragma1126.c	unknown	no evidence	src/game/common/file_select.cpp albw::FileSelectScreens::dropFileSelect	title_made		layout		
 002DFDA8	280	honest	src/work8/lead/matched_1020/002DFDA8_replace_pragma1126.c	unknown	no evidence	src/game/common/file_select.cpp albw::FileSelectScreens::makeScreens	title_made		casts		
 002DFEC0	124	honest	src/work7/ds3/func_002DFEC0.cpp	unknown	no evidence	src/game/common/file_select.cpp albw::FileSelectScreens::showTitle	title_made		layout		
@@ -9787,7 +9787,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00320D34	20	honest	src/work7/gpt17/func_00320D34.cpp	unknown	no evidence	src/game/common/world_start.cpp albw::Object0070D858::forgetSaved	world_start		free		00320D48
 00320D48	8	honest	src/work5/templater/gen/func_00320D48.cpp	unknown	no evidence	src/game/common/world_start.cpp albw::Object0070D858::forgetSaved	world_start		free		
 00320D50	40	honest	src/work7/gpt17/func_00320D50.cpp	unknown	no evidence				layout		
-00320D78	56	honest	src/work7/gpt25/best/func_00320D78.cpp	unknown	no evidence				free		
+00320D78	56	honest	src/work7/gpt25/best/func_00320D78.cpp	unknown	no evidence	src/game/app/save_data.cpp SaveSlot::setName	file_way_parts		free		
 00320DB0	208	unmatched		unknown	no evidence						
 00320E80	60	honest	src/work7/ds3/func_00320E80.cpp	unknown	no evidence	src/game/sound/sound_parts.cpp Part107C90::setPlayerVolume	startup_sound_commands		layout		
 00320EBC	8	honest	src/work5/templater/gen/func_00320EBC.cpp	unknown	no evidence	src/game/sound/sound_parts.h albw::sound::PlayerVolume::set	startup_sound_prepare		layout		
@@ -15173,17 +15173,17 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00456354	124	unmatched		game-ui	vtable: 12 labelled in its table(s) agree						
 004563D0	152	unmatched		game-ui	sandwich: 1 unlabelled between 00456354 and 00456468						
 00456468	2088	unmatched		game-ui	string: N_PinS_00 (3)						
-00456C90	224	honest	src/work8/lead/matched_1020/00456C90_replace_pragma1126.cpp	game-ui	vtable: 11 labelled in its table(s) agree				layout		
-00456D70	608	unmatched		game-ui	vtable: 10 labelled in its table(s) agree						
+00456C90	224	honest	src/work8/lead/matched_1020/00456C90_replace_pragma1126.cpp	game-ui	vtable: 11 labelled in its table(s) agree	src/game/common/file_select_list.cpp FileSelectList::shown	file_way_scene,file_way_list		layout		
+00456D70	608	unmatched		game-ui	vtable: 10 labelled in its table(s) agree	src/game/common/file_select_list.cpp FileSelectList::startShown	file_way_scene,file_way_list				
 00456FD0	56	honest	src/work8/lead/matched_1020/00456FD0_replace_weak2tmpl_1127.cpp	game-ui	sandwich-wide: 20 unlabelled between 00456D70 and 00458A3C				layout		
 00457008	120	honest	src/work8/lead/matched_1020/00457008_replace_weak2tmpl_1127.cpp	game-ui	sandwich-wide: 20 unlabelled between 00456D70 and 00458A3C				layout		
 00457080	112	unmatched		game-ui	sandwich-wide: 20 unlabelled between 00456D70 and 00458A3C						
 004570F0	192	unmatched		game-ui	sandwich-wide: 20 unlabelled between 00456D70 and 00458A3C						
 004571B0	416	unmatched		game-ui	sandwich-wide: 20 unlabelled between 00456D70 and 00458A3C						
 00457350	44	honest	src/work8/lead/matched_1020/00457350_replace_weak2tmpl_1127.cpp	game-ui	sandwich-wide: 20 unlabelled between 00456D70 and 00458A3C				layout		
-0045737C	196	hack	src/work8/sol1/0045737C.c	game-ui	sandwich-wide: 20 unlabelled between 00456D70 and 00458A3C						
-00457440	208	no_source		game-ui	sandwich-wide: 20 unlabelled between 00456D70 and 00458A3C						
-00457510	132	honest	src/work8/lead/matched_1020/00457510_replace_pragma1126.c	game-ui	sandwich-wide: 20 unlabelled between 00456D70 and 00458A3C				layout		
+0045737C	196	hack	src/work8/sol1/0045737C.c	game-ui	sandwich-wide: 20 unlabelled between 00456D70 and 00458A3C	src/game/common/file_select_list.cpp FileSelectList::exitWait	file_way_scene,file_way_list				
+00457440	208	no_source		game-ui	sandwich-wide: 20 unlabelled between 00456D70 and 00458A3C	src/game/common/file_select_list.cpp FileSelectList::enterWait	file_way_scene,file_way_list				
+00457510	132	honest	src/work8/lead/matched_1020/00457510_replace_pragma1126.c	game-ui	sandwich-wide: 20 unlabelled between 00456D70 and 00458A3C	src/game/common/file_select_list.cpp FileSelectList::leaveButtons	file_way_parts		layout		
 00457594	312	honest	src/work8/lead/matched_1020/00457594_replace_weak2tmpl_1127.cpp	game-ui	sandwich-wide: 20 unlabelled between 00456D70 and 00458A3C				layout		
 004576CC	608	unmatched		game-ui	sandwich-wide: 20 unlabelled between 00456D70 and 00458A3C						
 0045792C	72	honest	src/work8/lead/matched_1020/0045792C_replace_weak2tmpl_1127.cpp	game-ui	sandwich-wide: 20 unlabelled between 00456D70 and 00458A3C				layout		
@@ -15192,17 +15192,17 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00457F88	56	honest	src/work8/lead/matched_1020/00457F88_replace_weak2tmpl_1127.cpp	game-ui	sandwich-wide: 20 unlabelled between 00456D70 and 00458A3C				layout		
 00457FC0	316	no_source		game-ui	sandwich-wide: 20 unlabelled between 00456D70 and 00458A3C						
 004580FC	828	unmatched		game-ui	sandwich-wide: 20 unlabelled between 00456D70 and 00458A3C						
-00458438	40	honest	src/work8/lead/matched_1020/00458438_replace_weak2tmpl_1127.cpp	game-ui	sandwich-wide: 20 unlabelled between 00456D70 and 00458A3C				layout		
+00458438	40	honest	src/work8/lead/matched_1020/00458438_replace_weak2tmpl_1127.cpp	game-ui	sandwich-wide: 20 unlabelled between 00456D70 and 00458A3C	src/game/common/file_select_list.cpp FileSelectList::executeHeadLineIn	file_way_scene,file_way_list		layout		
 00458460	564	unmatched		game-ui	sandwich-wide: 20 unlabelled between 00456D70 and 00458A3C						
 00458694	936	unmatched		game-ui	sandwich-wide: 20 unlabelled between 00456D70 and 00458A3C						
 00458A3C	152	honest	src/work8/lead/matched_1020/00458A3C.cpp	game-ui	string: L_FileStateOne_00 (1)				layout		
-00458AD4	40	honest	src/work8/lead/matched_1020/00458AD4_replace_weak2tmpl_1127.cpp	game-ui	sandwich-wide: 39 unlabelled between 00458A3C and 0045A918				layout		
+00458AD4	40	honest	src/work8/lead/matched_1020/00458AD4_replace_weak2tmpl_1127.cpp	game-ui	sandwich-wide: 39 unlabelled between 00458A3C and 0045A918	src/game/common/file_select_list.cpp FileSelectList::executeHeadLineOut	file_way_list		layout		
 00458AFC	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich-wide: 39 unlabelled between 00458A3C and 0045A918	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_2		free		
 00458B00	792	unmatched		game-ui	sandwich-wide: 39 unlabelled between 00458A3C and 0045A918						
 00458E18	884	unmatched		game-ui	sandwich-wide: 39 unlabelled between 00458A3C and 0045A918						
-0045918C	244	honest	src/work8/opus6/0045918C.cpp	game-ui	sandwich-wide: 39 unlabelled between 00458A3C and 0045A918				layout		
-00459280	264	unmatched		game-ui	sandwich-wide: 39 unlabelled between 00458A3C and 0045A918						
-00459388	180	honest	src/work8/lead/matched_1020/00459388_replace_pragma1126.c	game-ui	sandwich-wide: 39 unlabelled between 00458A3C and 0045A918				casts		
+0045918C	244	honest	src/work8/opus6/0045918C.cpp	game-ui	sandwich-wide: 39 unlabelled between 00458A3C and 0045A918	src/game/common/file_select_list.cpp FileSelectList::watchButtons	file_way_parts		layout		
+00459280	264	unmatched		game-ui	sandwich-wide: 39 unlabelled between 00458A3C and 0045A918	src/game/common/file_select_list.cpp FileSelectList::stopWaiting	file_way_parts,file_way_list				
+00459388	180	honest	src/work8/lead/matched_1020/00459388_replace_pragma1126.c	game-ui	sandwich-wide: 39 unlabelled between 00458A3C and 0045A918	src/game/common/file_select_list.cpp FileSelectList::pressButton	file_way_parts		casts		
 0045943C	56	honest	src/work8/lead/matched_1020/0045943C_replace_weak2tmpl_1127.cpp	game-ui	sandwich-wide: 39 unlabelled between 00458A3C and 0045A918				layout		
 00459474	56	honest	src/work8/lead/matched_1020/00459474_replace_weak2tmpl_1127.cpp	game-ui	sandwich-wide: 39 unlabelled between 00458A3C and 0045A918				layout		
 004594AC	88	honest	src/work8/lead/matched_1020/004594AC_replace_weak2tmpl_1127.cpp	game-ui	sandwich-wide: 39 unlabelled between 00458A3C and 0045A918				layout		
@@ -15214,7 +15214,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004596A0	140	honest	src/work8/ds_srv/ds3/func_004596A0_nw.c	game-ui	sandwich-wide: 39 unlabelled between 00458A3C and 0045A918				casts		
 0045972C	800	unmatched		game-ui	sandwich-wide: 39 unlabelled between 00458A3C and 0045A918						
 00459A4C	56	honest	src/work8/lead/matched_1020/00459A4C_replace_weak2tmpl_1127.cpp	game-ui	sandwich-wide: 39 unlabelled between 00458A3C and 0045A918				layout		
-00459A84	108	honest	src/work8/lead/matched_1020/00459A84.cpp	game-ui	sandwich-wide: 39 unlabelled between 00458A3C and 0045A918				layout		
+00459A84	108	honest	src/work8/lead/matched_1020/00459A84.cpp	game-ui	sandwich-wide: 39 unlabelled between 00458A3C and 0045A918	src/game/common/file_select_list.cpp FileSelectList::moveCursor	file_way_scene,file_way_list		layout		
 00459AF0	220	unmatched		game-ui	sandwich-wide: 39 unlabelled between 00458A3C and 0045A918						
 00459BCC	260	honest	src/work8/lead/matched_1020/00459BCC.cpp	game-ui	sandwich-wide: 39 unlabelled between 00458A3C and 0045A918				layout		
 00459CD0	376	unmatched		game-ui	sandwich-wide: 39 unlabelled between 00458A3C and 0045A918						
@@ -15222,11 +15222,11 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00459ECC	136	honest	src/work8/lead/matched_1020/00459ECC_replace_weak2tmpl_1127.cpp	game-ui	sandwich-wide: 39 unlabelled between 00458A3C and 0045A918				layout		
 00459F54	256	unmatched		game-ui	sandwich-wide: 39 unlabelled between 00458A3C and 0045A918						
 0045A054	60	honest	src/work7/ds5/func_0045A054.cpp	game-ui	sandwich-wide: 39 unlabelled between 00458A3C and 0045A918				layout		
-0045A090	340	unmatched		game-ui	sandwich-wide: 39 unlabelled between 00458A3C and 0045A918						
+0045A090	340	unmatched		game-ui	sandwich-wide: 39 unlabelled between 00458A3C and 0045A918	src/game/common/file_select_list.cpp FileSelectList::enterHeadLineIn	file_way_scene,file_way_list				
 0045A1E4	128	honest	src/work8/lead/matched_1020/0045A1E4_replace_pragma1126.c	game-ui	sandwich-wide: 39 unlabelled between 00458A3C and 0045A918				casts		
 0045A264	192	honest	src/work8/lead/matched_1020/0045A264.cpp	game-ui	sandwich-wide: 39 unlabelled between 00458A3C and 0045A918				layout		
 0045A324	192	unmatched		game-ui	sandwich-wide: 39 unlabelled between 00458A3C and 0045A918						
-0045A3E4	16	honest	src/work5/templater/gen/func_0045A3E4.cpp	game-ui	sandwich-wide: 39 unlabelled between 00458A3C and 0045A918				free		
+0045A3E4	16	honest	src/work5/templater/gen/func_0045A3E4.cpp	game-ui	sandwich-wide: 39 unlabelled between 00458A3C and 0045A918	src/game/common/file_select_list.cpp FileSelectList::enterHeadLineOut	file_way_list		free		
 0045A3F4	324	unmatched		game-ui	sandwich-wide: 39 unlabelled between 00458A3C and 0045A918						
 0045A538	56	honest	src/work8/lead/matched_1020/0045A538_replace_weak2tmpl_1127.cpp	game-ui	sandwich-wide: 39 unlabelled between 00458A3C and 0045A918				layout		
 0045A570	372	unmatched		game-ui	sandwich-wide: 39 unlabelled between 00458A3C and 0045A918						
@@ -15237,19 +15237,19 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0045A89C	124	honest	src/work8/lead/matched_1020/0045A89C_replace_weak2tmpl_1127.cpp	game-ui	sandwich-wide: 39 unlabelled between 00458A3C and 0045A918				layout		
 0045A918	432	honest	src/work8/lead/matched_1020/0045A918_replace_drafter_1211.cpp	game-ui	string: L_FileStateOne_00 (1)				layout		
 0045AAC8	120	honest	src/work8/lead/matched_1020/0045AAC8_replace_weak2tmpl_1127.cpp	game-ui	sandwich: 11 unlabelled between 0045A918 and 0045B450				layout		
-0045AB40	904	unmatched		game-ui	sandwich: 11 unlabelled between 0045A918 and 0045B450						
+0045AB40	904	unmatched		game-ui	sandwich: 11 unlabelled between 0045A918 and 0045B450	src/game/common/file_select_list.cpp FileSelectList::enterAnimToSelected	file_way_scene,file_way_list				
 0045AEC8	40	honest	src/work8/lead/matched_1020/0045AEC8_replace_weak2tmpl_1127.cpp	game-ui	sandwich: 11 unlabelled between 0045A918 and 0045B450				layout		
 0045AEF0	748	unmatched		game-ui	sandwich: 11 unlabelled between 0045A918 and 0045B450						
-0045B1DC	72	honest	src/work8/lead/matched_1020/0045B1DC_replace_weak2tmpl_1127.cpp	game-ui	sandwich: 11 unlabelled between 0045A918 and 0045B450				layout		
+0045B1DC	72	honest	src/work8/lead/matched_1020/0045B1DC_replace_weak2tmpl_1127.cpp	game-ui	sandwich: 11 unlabelled between 0045A918 and 0045B450	src/game/common/file_select_list.cpp FileSelectList::executeButtonDecideToSelected	file_way_scene,file_way_list		layout		
 0045B224	280	unmatched		game-ui	sandwich: 11 unlabelled between 0045A918 and 0045B450						
 0045B33C	72	honest	src/work8/lead/matched_1020/0045B33C_replace_weak2tmpl_1127.cpp	game-ui	sandwich: 11 unlabelled between 0045A918 and 0045B450				layout		
 0045B384	84	honest	src/work8/lead/matched_1020/0045B384.cpp	game-ui	sandwich: 11 unlabelled between 0045A918 and 0045B450				layout		
-0045B3D8	40	honest	src/work7/gpt19/func_0045B3D8_nw.cpp	game-ui	sandwich: 11 unlabelled between 0045A918 and 0045B450				layout		
+0045B3D8	40	honest	src/work7/gpt19/func_0045B3D8_nw.cpp	game-ui	sandwich: 11 unlabelled between 0045A918 and 0045B450	src/game/common/file_select_list.cpp FileSelectList::enterButtonDecideToSelected	file_way_scene,file_way_list		layout		
 0045B400	76	honest	src/work8/lead/matched_1020/0045B400_replace_pragma1126.c	game-ui	sandwich: 11 unlabelled between 0045A918 and 0045B450				casts		
 0045B44C	4	honest	src/work7/ds7/hid_empty.cpp	game-ui	sandwich: 11 unlabelled between 0045A918 and 0045B450	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_game_ui_2		free		
-0045B450	496	unmatched		game-ui	vtable: 9 labelled in its table(s) agree						
+0045B450	496	unmatched		game-ui	vtable: 9 labelled in its table(s) agree	src/game/common/file_select_list.cpp FileSelectList::draw	file_way_list				
 0045B640	524	honest	src/work8/lead/matched_1020/0045B640.cpp	game-ui	vtable: 12 labelled in its table(s) agree				layout		
-0045B84C	784	unmatched		game-ui	sandwich: 1 unlabelled between 0045B640 and 0045BB5C						
+0045B84C	784	unmatched		game-ui	sandwich: 1 unlabelled between 0045B640 and 0045BB5C	src/game/common/file_select_list.cpp FileSelectList::executeWait	file_way_scene,file_way_list				
 0045BB5C	7756	unmatched		game-ui	string: L_Start_00 (2)	src/game/common/file_select_list.cpp FileSelectList::FileSelectList	file_list,title_made				
 0045D9A8	520	unmatched		game-ui	vtable: 12 labelled in its table(s) agree	src/game/common/file_select_info.cpp FileSelectInfo::shown	file_info_states				
 0045DBB0	72	honest	src/work8/lead/matched_1020/0045DBB0_replace_pragma1126.c	game-ui	vtable: 11 labelled in its table(s) agree	src/game/common/file_select_info.cpp FileSelectInfo::startShown	file_info_states		casts		
@@ -18815,7 +18815,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 005225D0	340	honest	src/work7/ds7/chain4base.cpp	unknown	no evidence				layout		
 00522724	260	honest	src/work7/ds7/chain3base.cpp	unknown	no evidence				layout		
 00522828	124	honest	src/work8/lead/matched_1020/00522828.cpp	unknown	no evidence				layout		
-005228A4	56	honest	src/work7/ds6/func_005228A4.cpp	unknown	no evidence				layout		
+005228A4	56	honest	src/work7/ds6/func_005228A4.cpp	unknown	no evidence	src/game/common/object_0070b850.cpp Object70B850::isTop	file_way_parts		layout		
 005228DC	124	honest	src/work8/lead/matched_1020/005228DC.cpp	unknown	no evidence				layout		
 00522958	84	honest	src/work8/lead/matched_1020/00522958.cpp	game-ui	callers: all 11 callers are game-ui				layout		
 005229AC	60	honest	src/work7/ds6/func_005229AC.cpp	unknown	no evidence	src/game/common/layout_holder.cpp LayoutHolder::findPane	startup_layout_faders		layout		
@@ -19160,7 +19160,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00532B54	68	honest	src/work8/nm3/f_00532B54.cpp	game-ui	callers: all 6 callers are game-ui				layout		
 00532B98	8	honest	src/work5/templater/gen/func_00532B98.cpp	game-ui	vtable: 14 labelled in its table(s) agree				free		00532BA0
 00532BA0	140	honest	src/work8/lead/matched_1020/00532BA0.cpp	unknown	no evidence	src/game/common/layout_holder.cpp LayoutPlay::ended	startup_layout_nodes		layout		
-00532C2C	76	honest	src/work8/lead/matched_1020/00532C2C_replace_pragma1126.c	game-ui	callers: all 7 callers are game-ui				casts		
+00532C2C	76	honest	src/work8/lead/matched_1020/00532C2C_replace_pragma1126.c	game-ui	callers: all 7 callers are game-ui	src/game/common/layout_holder.cpp LayoutPlay::frame	file_way_parts		casts		
 00532C78	72	honest	src/work8/lead/matched_1020/00532C78_replace_pragma1126.c	unknown	no evidence	src/game/common/layout_holder.cpp LayoutPlay::playing	startup_layout_nodes		casts		
 00532CC0	688	unmatched		unknown	no evidence	src/game/common/object_0070b800.cpp ScreenCapture::drawOver	startup_fader_covers,startup_scene_ui				
 00532F70	36	honest	src/work7/gpt20/func_00532F70.cpp	game-ui	callers: all 7 callers are game-ui	src/game/sound/scene_sound.cpp SoundSystem::startOwn	file_choice_sound,file_choice_states		layout		
@@ -19473,8 +19473,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0054030C	92	unmatched		unknown	no evidence	src/game/sound/sound_commands.cpp MusicMachine2::anyUnheld	startup_sound_commands				
 00540368	8	honest	src/work5/templater/gen/func_00540368.cpp	unknown	no evidence	src/game/sound/sound_commands.cpp SoundSystem::anyMusicKind	startup_sound_commands		layout		00540370
 00540370	92	unmatched		unknown	no evidence	src/game/sound/sound_commands.cpp MusicMachine2::anyKind	startup_sound_commands				
-005403CC	8	honest	src/work5/templater/gen/func_005403CC.cpp	unknown	no evidence				layout		005403D4
-005403D4	116	unmatched		unknown	no evidence						
+005403CC	8	honest	src/work5/templater/gen/func_005403CC.cpp	unknown	no evidence	src/game/sound/music_choice.cpp SoundSystem::musicPosition	file_way_scene		layout		005403D4
+005403D4	116	unmatched		unknown	no evidence	src/game/sound/music_choice.cpp MusicMachine2::positionIn	file_way_scene				
 00540448	8	honest	src/work5/templater/gen/func_00540448.cpp	unknown	no evidence	src/game/sound/music_machine3_frames.cpp SoundSystem::heldMusicPlays	startup_sound_commands		layout		00540450
 00540450	56	honest	src/work7/gpt21/func_00540450.cpp	unknown	no evidence	src/game/sound/music_machine3_frames.cpp SoundSystem::heldMusicPlays	startup_sound_commands		layout		
 00540488	124	honest	src/work8/lead/matched_1020/00540488.cpp	unknown	no evidence	src/game/sound/sound_commands.cpp MusicMachine2::anyHeldPlays	startup_sound_commands		layout		
@@ -19652,10 +19652,10 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 005473E0	24	honest	src/work5/templater/gen/func_005473E0.cpp	unknown	no evidence				layout		
 005473F8	12	honest	src/work5/templater/gen/func_005473F8.cpp	unknown	no evidence				layout		
 00547404	44	honest	src/work7/gpt21/func_00547404.cpp	unknown	no evidence				layout		
-00547430	12	honest	src/work5/templater/gen/func_00547430.cpp	unknown	no evidence				layout		
+00547430	12	honest	src/work5/templater/gen/func_00547430.cpp	unknown	no evidence	src/game/common/file_select.h FileSelectScreens::chosenFile	file_way_scene,file_way_parts		layout		
 0054743C	24	honest	src/work5/templater/gen/func_0054743C.cpp	unknown	no evidence	src/game/common/file_select.cpp albw::FileSelectScreens::logoShown	title_scene		layout		
-00547454	44	honest	src/work7/gpt29/func_00547454.cpp	unknown	no evidence				layout		
-00547480	40	honest	src/work7/gpt29/func_00547480.cpp	unknown	no evidence				layout		
+00547454	44	honest	src/work7/gpt29/func_00547454.cpp	unknown	no evidence	src/game/common/file_select.h FileSelectScreens::guideGone	file_way_parts		layout		
+00547480	40	honest	src/work7/gpt29/func_00547480.cpp	unknown	no evidence	src/game/common/file_select.h FileSelectScreens::guideShown	file_way_parts		layout		
 005474A8	36	honest	src/work7/gpt21/func_005474A8.cpp	unknown	no evidence				layout		
 005474CC	36	honest	src/work7/gpt29/func_005474CC.cpp	unknown	no evidence	src/game/common/stage_entries.cpp albw::Placement::taken	stage_entries		layout		
 005474F0	36	honest	src/work7/gpt21/func_005474F0.cpp	unknown	no evidence	src/game/common/stage_entries.cpp albw::Placement::waitsAs(1)	stage_entries		layout		
@@ -20497,10 +20497,10 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00568B68	100	honest	src/work8/H2/func_00568B68.cpp	unknown	no evidence	src/game/layout/drawer.cpp Pane::cornerFromOrigin	startup_layout_pictures,startup_layout_windows		free		
 00568BCC	12	honest	src/work5/templater/gen/func_00568BCC.cpp	unknown	no evidence				free		
 00568BD8	1520	unmatched		unknown	no evidence	src/game/layout/drawer_picture.cpp Material::makeTexCoords	startup_layout_pictures				
-005691C8	12	honest	src/work5/templater/gen/func_005691C8.cpp	unknown	no evidence				free		
+005691C8	12	honest	src/work5/templater/gen/func_005691C8.cpp	unknown	no evidence	src/game/common/file_select_list.cpp FileSelectList::draw (the window's kind, through the type information)	file_way_list		free		
 005691D4	56	honest	src/work7/gpt29/func_005691D4.cpp	unknown	no evidence	src/game/layout/pane.cpp Window::getMaterial	startup_layout_windows		layout		
 0056920C	16	honest	src/work7/gpt21/func_0056920C.cpp	unknown	no evidence	src/game/layout/pane.h Window::getMaterialNum	startup_layout_windows		layout		
-0056921C	12	honest	src/work5/templater/gen/func_0056921C.cpp	unknown	no evidence				free		
+0056921C	12	honest	src/work5/templater/gen/func_0056921C.cpp	unknown	no evidence	src/game/common/file_select_list.cpp put (the text box's kind, through the type information)	file_way_scene,file_way_list		free		
 00569228	16	honest	src/work7/gpt21/func_00569228.cpp	unknown	no evidence	src/game/layout/pane.h Picture::getMaterial	startup_game_ui_setup		layout		
 00569238	16	honest	src/work5/templater/gen/func_00569238.cpp	unknown	no evidence	src/game/layout/pane.h Picture::getMaterialNum	startup_game_ui_setup		layout		
 00569248	12	honest	src/work5/templater/gen/func_00569248.cpp	unknown	no evidence	src/game/layout/pane.h Picture::typeInfo3ds	startup_game_ui_setup		free		
@@ -20901,8 +20901,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00575EB4	152	honest	src/work8/lead/matched_1020/00575EB4_replace_pragma1126.c	unknown	no evidence				casts		
 00575F4C	184	honest	src/work8/lead/matched_1020/00575F4C_replace_gnu_p4_004B9748.cpp	unknown	no evidence				layout		
 00576004	340	honest	src/work7/ds7/chain4base.cpp	unknown	no evidence				layout		
-00576158	8	honest	src/work5/templater/gen/func_00576158.cpp	unknown	no evidence				layout		00576160
-00576160	52	honest	src/work7/gpt21/func_00576160.cpp	unknown	no evidence				layout		
+00576158	8	honest	src/work5/templater/gen/func_00576158.cpp	unknown	no evidence	src/game/common/file_select.h FileSelectScreens::takenFile	file_way_parts,file_way_scene		layout		00576160
+00576160	52	honest	src/work7/gpt21/func_00576160.cpp	unknown	no evidence	src/game/common/file_select_list.cpp FileSelectList::taken	file_way_parts,file_way_scene		layout		
 00576194	420	honest	src/work7/ds7/chain5base.cpp	unknown	no evidence	src/game/common/file_select_list.h FileSelectList (C++'s own type information)			layout		
 00576338	420	honest	src/work7/ds7/chain5base.cpp	unknown	no evidence	src/game/common/file_select_info.h FileSelectInfo (C++'s own type information)			layout		
 005764DC	500	honest	src/work7/ds7/chain6base.cpp	unknown	no evidence				layout		

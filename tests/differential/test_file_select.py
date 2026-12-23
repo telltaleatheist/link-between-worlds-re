@@ -294,9 +294,7 @@ def file_list(c):
     player's layouts, every block it allocates compared; each of its two machines from every state to every state
     (0x0066D544), and each stop its own handlers and slots make; a text box not there or not a text box; and too little room."""
     cases = [(NORMAL, MADE, None), (NORMAL, ALONE_MADE + T('screen 3'), None), (NORMAL, ALONE_MADE + T('walk 0', 'walk 1'), None)]
-    stops = [('lchange 0 ff 0', '457440'), ('lchange 0 0 1', '45737c'), ('lchange 0 1 2', '45ab40'), ('lchange 1 ff 0', '45a898'),
-             ('lchange 1 0 2', '45a090'), ('lslot 10', '45b450'), ('lslot 24', '456d70'), ('lslot 28', '456c90'),
-             ('lslot 34', '45b640')]
+    stops = [('lchange 0 ff 3', '45a1e4'), ('lchange 0 1 1d', '459cd0'), ('lslot 34', '45b640')]
     cases += [(NORMAL, ALONE_MADE + T(op), 'notported@' + at) for op, at in stops]
     # with a logger set: to a state with a name, and to one past the names
     cases += [(NORMAL, ALONE_MADE + T('lchange 0 1 %x 1' % to), 'notported@10beb4') for to in (2, 40)]

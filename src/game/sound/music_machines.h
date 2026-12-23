@@ -33,6 +33,8 @@ public:
     bool plays(uint32_t id) const;
     // 0x00537DB4: whether its handle holds a sound and that sound is the archive's item `name`.
     bool playsName(const sead::SafeString& name) const;
+    // 0x002583A0: where the stream its handle holds is, -1 when it holds none.
+    int32_t streamPosition() const;
     // 0x00257FC4: the archive's item `name` asked for next (+0x40, with `frames` at +0x48), unless it is the sound
     // playing already, when nothing is waiting (+0x40 -1).
     void playNext(const sead::SafeString& name, int32_t frames);
@@ -228,6 +230,8 @@ public:
     bool pending(const sead::SafeString& name);
     // 0x00540A78: whether a machine of the first list plays the archive's item `name` (playsName).
     bool playsName(const sead::SafeString& name);
+    // 0x005403D4: where the first of them that does is in it (streamPosition), -1 when none does.
+    int32_t positionIn(const sead::SafeString& name);
     // 0x0054030C: whether a machine of the first list is not held (its +0x6A clear).
     bool anyUnheld();
     // 0x0029740C: the second node of the tree (+0x164's) set to 1.0, over 30 frames when a machine of the first list

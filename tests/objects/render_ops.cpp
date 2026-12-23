@@ -314,6 +314,32 @@ std::string drawingState(const albw::Object70B800& ui, const nw::lyt::Layout& la
     return out + drawerState(ui);
 }
 
+// 'rtitle wdraw r' (file_way_ops.h): the list with what is under it, the layouts' matrices made first or as they are.
+std::string wayDrawn(albw::FileSelectList& n, bool matrices) {
+    constexpr uint32_t kListCommands = 0x40000;
+    albw::Object70B800& ui = *albw::Object70B800::sInstance;
+    sead::ScopedCurrentHeapSetter current(gHeap);
+    auto* const buffer = static_cast<uint32_t*>(sead::allocFromCurrentHeap(kListCommands, kListCommands));
+    std::memset(buffer, 0, kListCommands);
+    clearRows(ui.drawers20);
+    for (albw::UiNode* const node : {static_cast<albw::UiNode*>(&n), static_cast<albw::UiNode*>(n.files[0]), static_cast<albw::UiNode*>(n.files[1]),
+                                     static_cast<albw::UiNode*>(n.files[2])}) {
+        nw::lyt::GameLayout* const layout = static_cast<albw::UiNode232540*>(node)->m1C->layout;
+        clearKinds(*layout);
+        if (matrices)
+            layout->calculateMtx(ui.matrices, true);
+    }
+    std::memcpy(ui.matrices.m04, ui.m169C[2][0], sizeof ui.matrices.m04);   // 0x001150B0
+    albw::gUiCommands = ui.drawers20.begin(buffer, ui.matrices, 0);
+    n.draw(ui.drawers20, ui.matrices);
+    const uint32_t bytes = uint32_t(ui.drawers20.end(albw::gUiCommands, ui.matrices, 0) - buffer) * 4;
+    albw::gUiCommands = nullptr;
+    const std::string out = ";" + hex(bytes) + "," + hex(title_ops::crc(buffer, bytes));
+    sead::freeBlock(buffer);
+    return out;
+}
+[[maybe_unused]] const bool kWayDrawn = (title_ops::gWayDrawn = wayDrawn, true);
+
 }  // namespace
 
 // The draw info's and the first drawer's part of drawingState.

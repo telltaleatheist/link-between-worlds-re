@@ -1,7 +1,7 @@
 // The file select's screen on the touch screen, Mn_FileSelectB: the three files, every button and question, the headline
-// over them (docs/file-select.md, "The list's screen"). The screen is made here; what it does once it comes in is not
-// ported, and each of those functions stops the program by its address. The states' names are the binary's texts, the
-// other names are ours.
+// over them (docs/file-select.md, "The list's screen"): how it is made, how it comes in, and the three files to choose from. The
+// states past a chosen file's opening are not ported, and each of their functions stops the program by its address. The states'
+// names are the binary's texts, the other names are ours.
 #ifndef ALBW_GAME_COMMON_FILE_SELECT_LIST_H
 #define ALBW_GAME_COMMON_FILE_SELECT_LIST_H
 
@@ -72,10 +72,14 @@ struct FileSelectList : UiNode4B9A10 {
 
     explicit FileSelectList(uint32_t address3ds);
 
-    void draw(UiTextDrawer& drawer, Object70B800Matrices& info) override;   // 0x0045B450, not ported, as are the next three
-    void startShown() override;   // 0x00456D70
-    void shown() override;        // 0x00456C90
-    void hide() override;         // 0x0045B640
+    // 0x0045B450: nothing of it, nor of what is under it, unless the headline's window (W_HeadLine_00) is there; and nothing while
+    // that window, when it can be seen at all, has no width or is larger than the screen.
+    void draw(UiTextDrawer& drawer, Object70B800Matrices& info) override;
+    // 0x00456D70: in place: Wait, the headline and the two other texts written, the frame put around the file used last, and the
+    // eleven buttons put under it.
+    void startShown() override;
+    void shown() override;        // 0x00456C90: its state's frame, then its headline's
+    void hide() override;         // 0x0045B640, not ported
 
 #define ALBW_STATE_HANDLERS(name, entryAt, frameAt) \
     void enter##name();                           \
@@ -84,6 +88,20 @@ struct FileSelectList : UiNode4B9A10 {
     ALBW_FILE_LIST_HEADLINE_STATES(ALBW_STATE_HANDLERS)
 #undef ALBW_STATE_HANDLERS
     void exitWait(int32_t next);   // 0x0045737C
+
+    // 0x00459A84: file `i` under the cursor: the frame put around it, and the top screen told of it when it waits.
+    void moveCursor(int32_t i);
+    // 0x00459280: the other buttons' waiting animation stopped, where it plays, and their way out of it played.
+    void stopWaiting();
+    // 0x0045918C, each frame of a state that asks something: the first of start, back and the six choices that is pressed, or
+    // lit up, done as it says (0x004576CC); with none, the console's buttons heard again once the top screen's guide is gone.
+    void watchButtons();
+    void pressButton();     // 0x00459388: the button under the cursor (+0x210) lit up, as chosen with the console's buttons
+    void leaveButtons();    // 0x00457510: back, start and the choices in place sent out
+    int32_t taken() const;  // 0x00576160: the file the game is to start with, once start's animation is over; -1 before
+    // 0x004576CC, not ported: what a button does. It stops the program; the tests answer it.
+    static void (*sPress)(FileSelectList& list, int32_t button, int32_t zero);
+    enum Button : int32_t { kStart = 6, kBack = 7 };   // below them the choices
 
     // A text box of the screen and what writes its message into it.
     struct Line {
@@ -106,12 +124,18 @@ struct FileSelectList : UiNode4B9A10 {
     sead::SafeString m1F8{""};                 // +0x1F8
     Line fileFull;                             // +0x200: T_FileFull_00
     Line deleteText;                           // +0x208: T_Delete_00
-    int32_t m210 = -1, m214 = -1;              // +0x210
-    uint8_t m218 = 0;                          // +0x218
+    int32_t m210 = -1;                         // +0x210: what the cursor is on: a file, or a Button; -1 for nothing
+    int32_t m214 = -1;                         // +0x214: the file chosen, -1 while there is none
+    uint8_t m218 = 0;                          // +0x218: set, the console's buttons are not heard again by themselves
     const char16_t* m220 = u"";                // +0x21C: a 16-bit string (its vtable 0x006F599C, its text at +0x220)
-    uint8_t m224 = 0;                          // +0x224
+    uint8_t m224 = 0;                          // +0x224: the console's buttons are heard, not only a finger
     uint32_t m228 = 0, m22C = 0, m230 = 0;     // +0x228
     uint8_t m234 = 0;                          // +0x234
+
+private:
+    FileButton& fileAt(int32_t i) const { return *files[uint32_t(i) < uint32_t(kFiles) ? i : 0]; }
+    FileSelectChoice& choiceAt(int32_t i) const { return *choices[uint32_t(i) < uint32_t(kChoices) ? i : 0]; }
+    void setHeadLine(const char* label);
 };
 
 }  // namespace albw

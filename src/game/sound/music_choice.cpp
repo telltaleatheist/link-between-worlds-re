@@ -352,6 +352,31 @@ bool SoundSystem::musicPlays(const sead::SafeString& name) {
     return machine2->playsName(name);
 }
 
+// 0x002583A0
+int32_t MusicMachine3::streamPosition() const {
+    SoundLibrary& library = soundLibrary();
+    StreamSoundHandle stream;
+    library.attachStream(stream, handle);   // 0x00409BC8
+    const int32_t position = stream.sound ? library.streamPosition(*stream.sound) : -1;   // 0x0056A1C0
+    library.detachStream(stream);   // 0x00409B8C
+    return position;
+}
+
+// 0x005403D4
+int32_t MusicMachine2::positionIn(const sead::SafeString& name) {
+    for (sead::ListNode* n = lists[0].startEnd.next; lists[0].count != 0 && n != &lists[0].startEnd; n = n->next)
+        if (reinterpret_cast<MusicMachine3*>(n)->playsName(name))
+            return reinterpret_cast<MusicMachine3*>(n)->streamPosition();
+    return -1;
+}
+
+// 0x005403CC
+int32_t SoundSystem::musicPosition(const sead::SafeString& name) {
+    if (!machine2)
+        originalFaults(0x005403E0, "no second music machine");
+    return machine2->positionIn(name);
+}
+
 // 0x0052EF94
 bool Entry109A64::labelHas(const sead::SafeString& name) const {
     if (m109 == 0) {

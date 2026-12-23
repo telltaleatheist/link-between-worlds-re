@@ -37,6 +37,12 @@ public:
     // 0x00166488: wrapper `wrapper` was made idle: the top menu, when it listens to it and has flag 0x100, starts over.
     void restartFor(int32_t wrapper);
     UiNode4B9A10* top() const;   // inlined: null with none
+    // 0x0016656C: `node` put on top of the stack, when it isn't in it and there is room.
+    void push(UiNode4B9A10* node);
+    // 0x005228A4: whether `node` is the one on top; false for null.
+    bool isTop(const UiNode4B9A10* node) const;
+    // 0x00166C00: the menus take input, or none does; the top one starts over when they do again.
+    void takeInput(bool on);
     // 0x00166620: `node` taken out of the stack, the menu left on top starting over when it was the top one; nothing when
     // it isn't in it. A node destroyed does this.
     void remove(const UiNode4B9A10* node);

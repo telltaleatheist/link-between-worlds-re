@@ -49,6 +49,11 @@ struct SaveSlot {
     uint16_t rupees() const;                                         // +0x18E
     bool hasName() const { return bytes()[0xD60] || bytes()[0xD61]; }   // the player's, 16-bit characters
     bool hardMode() const { return bytes()[0xD76] != 0; }
+    // 0x00320D78: the first `length` characters of `name`, ten at most, made the player's name, with a 0 after them. The name
+    // is left as it was with no text or a length of 0.
+    void setName(const char16_t* name, uint32_t length);
+    // Whether it has the event flag of `bit` (flagBit).
+    bool eventFlag(uint32_t bit) const { return (m40[bit >> 3] >> (bit & 7) & 1) != 0; }
 
     // +0x00: left as the heap had them. The place it was saved in: its kind, +0x04 its number, +0x08, and +0x0C the
     // label of its name
@@ -72,6 +77,8 @@ struct SaveFiles {
     // 0x0029383C: each slot's byte at +0x1600 set.
     void markSlots();
     bool hardModeOpen() const { return common[8] != 0; }   // a new file asks for normal or hard mode (0x0045DAFC)
+    // 0x002939A4: slot `index`'s player named `name`; an empty one, or one too long to be counted, leaves the old name.
+    void setName(uint32_t index, const char16_t* name);
 
     SaveSlot slots[3];       // +0x0000
     uint8_t common[0x200];   // +0x420C: left as the heap had it
