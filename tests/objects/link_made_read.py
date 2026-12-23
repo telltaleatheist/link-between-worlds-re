@@ -66,8 +66,8 @@ class LinkMadeOps:
 
     def _answer(self, uc, pc, size, user):
         o = self.orig
-        if self.log is None:
-            return
+        if self.log is None:   # reached some other way (the title's world): not ported
+            return o._not_ported(uc, pc, size, user) if pc == WALL else None
         r = [o.reg(i) for i in range(3)]
         if pc == STEP:
             slot = o.u32(r[0] + 0x48)

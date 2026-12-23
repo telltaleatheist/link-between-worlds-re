@@ -32,6 +32,7 @@ object whole, and the heaps; what 'items' reads of files, by every byte written.
 import struct
 
 import block_compare
+import link_body_read
 
 OPS = ('lm',)
 AT = 0x2D0A0000   # this module's own memory
@@ -154,8 +155,10 @@ class LinkModelsOps:
         _, models = self._made()
         in_heap = lambda at, args: o.render._in_heap(lambda: o.call(at, args, budget=BUDGET))[0]
         nothing = '-', [], False
-        if verb == 'names':
+        if verb == 'names':   # and those of his body's parts
             self._names()
+            for at in () if o.u32(link_body_read.NAMES) else link_body_read.STATICS:
+                o.call(at, [], budget=BUDGET)
         elif verb == 'on':
             self._on()
         elif verb == 'scene':

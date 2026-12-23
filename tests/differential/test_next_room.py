@@ -383,7 +383,8 @@ def walk_cases():
             ops += ['cnow %x 1' % a, 'wiput room %x eyes 77' % a, 'nrask %x %x' % (b, pictures), 'eylook', 'nrwithdraw', 'wievents run', 'wistart', 'wistep', 'wiend', 'eylook', 'wievents idle']
         case(ops)
     case(ALL_ACTIVE + ['eyput actors', 'nrask 1 1', 'eylook'])   # none can be made ready: the views stay
-    case(ALL_ACTIVE + ['nrnone rs', 'nrask 1 1'], 'fault@12f98c')
+    case(ALL_ACTIVE + ['nrnone rs', 'nrask 1 1'], 'fault@130408')
+    case(ALL_ACTIVE + ['nrnone rs', 'nrnone link', 'nrask 1 1'], 'fault@52e94c')
     return out
 
 
