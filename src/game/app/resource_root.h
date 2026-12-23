@@ -118,6 +118,9 @@ public:
     // 0x001E1750, first in a scene's prepare: slot 1 closed and opened again, then three heaps made in it: "Res:Get",
     // "Res:PlayerItem" and "Res:LinkAnm2", each into a slot of its own.
     void openScene();
+    // 0x001E0AF4, once the stage that was walked out of may go: each of its files told (NamedResource::letGo), then all of them
+    // and their heap's blocks dropped at once. FIX (A): with no root, a file missing or no heap the original reads through null.
+    static void dropLeftStage(ResourceRoot* self);
     // Boot record `i` (0 to 6), read for the instruction at `at`; past the table the port stops (FIX (A)).
     ArchiveRecord* record(int32_t i, uint32_t at) const;
 
@@ -126,7 +129,7 @@ public:
     ResourceSlot m1628;                                        // +0x1628: "Res:Get"
     ResourceSlot m1950;                                        // +0x1950: "Res:PlayerItem"
     ResourceSlot m1C78;                                        // +0x1C78: "Res:LinkAnm2"
-    uint32_t m1FA0 = 0;                                        // +0x1FA0
+    uint32_t m1FA0 = 0;                                        // +0x1FA0: 5 less this is the slot of the stage that was left
     int32_t current = 0;                                       // +0x1FA4: the slot in use
     sead::Heap* currentHeap = nullptr;                         // +0x1FA8: its heap
     sead::PtrArrayImpl* currentResources = nullptr;            // +0x1FAC: its array

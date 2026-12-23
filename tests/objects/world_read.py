@@ -31,12 +31,13 @@ of an object is compared (what the original leaves unset reads 0). Numbers are h
 import struct
 
 import arm_original
+import world_step
 
 MADE = {'world': (0x004EEFA0, 0x004EF258, 0x00709DF8, 0x200, 0), 'mgr': (0x004A90B8, 0x004A99AC, 0x00709D28, 0xBFA8, 0),
         'events': (0x004CD6EC, 0x004CD8BC, 0x0070B728, 0xCC, 0), 'map': (0x004AC7EC, 0x004ACDC0, 0x0070C8E0, 0x7AC0, 0),
         'waits': (0x00260D10, 0x00260DFC, 0x00706CC8, 0x5B0, 0), 'pitch': (0x004CD000, 0x004CD40C, 0x0070ADB0, 0x24, 0x10)}
 OPS = ('womake', 'wostart', 'wowhole', 'woleave', 'wodel', 'wodrop', 'wogone', 'woengine', 'wofactory', 'wolisten', 'womark', 'wowalk', 'wosquares', 'wowait', 'wopitch',
-       'wotarget', 'woarch', 'wodroparch', 'woicon', 'wowords', 'woword')
+       'wotarget', 'woarch', 'wodroparch', 'woicon', 'wowords', 'woword') + world_step.OPS   # world_step.py
 # What is not ported, in the order it is reached; the last two are answered whenever the first are
 STOPS = (0x00271494, 0x004C6668, 0x004AB3EC, 0x005183CC, 0x005182D0, 0x00328114, 0x0051AA64, 0x005191F4, 0x00171E8C,
          0x0014B0D0, 0x0014B0C0, 0x00518488)
@@ -70,6 +71,7 @@ class WorldOps:
         from unicorn import UC_HOOK_CODE
         self.orig, self.left, self.log, self.targets, self.scene = orig, None, [], {}, 0
         self.given = LINKS, PLAY_UI, RACE
+        self.step = world_step.StepOps(self)
         for at in STOPS + (DROP_LOADER, EXIT_COURSE, CODE):
             orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, self._answer, None, at, at))
         orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, self._clear_heaps, None, MAKE_TASK_HEAPS, MAKE_TASK_HEAPS))
@@ -201,6 +203,8 @@ class WorldOps:
         return got[0], got[1] + [u(course + 0x44)], False
 
     def op(self, kind, rest):
+        if kind in world_step.OPS:
+            return self.step.op(kind, rest)
         o = self.orig
         w = rest.split()
         u, put, write = o.u32, o.put, o.o.write

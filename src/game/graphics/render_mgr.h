@@ -39,6 +39,7 @@ public:
     // the moved parts' bytes sent to VRAM, then an object for each model (0x0016E460, 0x0016DAD0) and animation
     // (0x00133984, bound to the first model by 0x00133600).
     void create_(uint8_t* bytes, uint32_t size, sead::Heap* heap) override;
+    void letGo() override;   // 0x003FD0C0, which runs on into 0x003FD0C8: the prepared file let go of
     // 0x0023437C to 0x00234444, create_'s walk of the models: each model's materials bound (0x003FC460) in the file
     // itself, then, while a name is still not found, the default shader's file (the render manager's +0xB0), the LUT
     // file (+0xB4) and the resource at 0x0070BC24 (else the one at 0x0070C8E0's +0x7728), kept at +0xE0.

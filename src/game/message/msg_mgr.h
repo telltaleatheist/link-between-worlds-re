@@ -113,6 +113,10 @@ public:
     // 0x004AF18C
     MsgMgr(sead::Heap* disposerHeap, uint32_t address3ds);
 
+    // 0x002CB110, which runs on into 0x002CB118, from the world's step: the open message's own (WorldStepParts::stepMessage).
+    // FIX (A): with no manager or nothing at +0x64 the original reads through null.
+    static void step(const MsgMgr* self);
+
     void readProject(sead::Heap* heap);   // 0x004ADEDC
     void readTexts();                     // 0x004AE144
     void readFlowChart();                 // 0x004AE81C
@@ -136,7 +140,12 @@ public:
     FlowEntries flowEntries;                             // +0x24: the flow chart's entries (a name, a number)
     MessageTexts texts;                                  // +0x38: the start-up's message files by name
     MessageTexts courseTexts;                            // +0x4C: the course's message files by name
-    uint32_t m60[2] = {};                                // +0x60, +0x64
+    uint32_t m60 = 0;                                    // +0x60
+    // What shows the messages, as far as its step asks. Its class and its maker are not traced.
+    struct Shown {
+        void* open = nullptr;                            // +0x14: the message open, none otherwise
+    };
+    Shown* m64 = nullptr;                                // +0x64
 };
 
 }  // namespace albw

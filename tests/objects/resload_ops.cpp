@@ -1254,7 +1254,10 @@ bool resloadOp(const std::string& text, std::string& answer, std::string& blocks
         albw::display::H3dResource* const h = bch->h3d;
         const size_t before = h ? h->released.size() : 0;
         const bool prepared = h && h->header && (h->header[0x40] & 6) == 2;
-        answer = hex(albw::display::releaseBch(h));
+        if (words.empty())
+            answer = hex(albw::display::releaseBch(h));
+        else
+            bch->letGo();
         BlockImage image;
         listBchBlocks(image, *bch, gBchFile);
         for (size_t i = before; i < h->released.size(); ++i) {

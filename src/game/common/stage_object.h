@@ -86,6 +86,7 @@ struct StageRoom {
     bool holdCamera(float push[3], const float place[3], const float followed[3]);   // 0x005230BC
     bool holdCameraMove(float push[3], const float to[3], const float followed[3], const float from[3]);   // 0x005230E0
     void forgetCamera();
+    void step();   // 0x0016EC48: a frame of its state
 
     // The states' handlers (the table at 0x0069DFFC). FadeIn, Active, FadeOut and Destroy are not ported beyond the
     // empty ones.
@@ -162,6 +163,7 @@ public:
     // 0x002767E8: the room of the entry's number set up, its box standing on the entry's place, as big as its scale.
     void setRoom(const Placement& entry);
     void addBlock(StageBlock* block) { blocks.pushBack(block); }   // 0x00276EAC: nothing once there are 0x200
+    void step();   // 0x002771F4: a frame of each room
     // 0x002766D0: each room and the rooms its links name (by their "UNQ") put in each other's lists. A link to 0 or below
     // ends a room's links, so a room with the "UNQ" 0 cannot be named.
     void joinRooms();

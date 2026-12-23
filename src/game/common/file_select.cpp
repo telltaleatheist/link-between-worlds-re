@@ -33,7 +33,7 @@ using sound::SoundSystem;
 
 FileSelectParts gFileSelectParts = {
     [](Object70A500*) { notPorted(0x004C8C3C); },
-    [](Object00709DF8*) { notPorted(0x004EFB10); },
+    [](Object00709DF8* world) { Object00709DF8::step(world); },
     [](Object00709DF8*, const Room&, int32_t, int32_t) -> bool { notPorted(0x004EF418); },
     [](void*) -> TitleLogo* { notPorted(0x0025FCB4); },
     [](TitleLogo*, bool) { notPorted(0x0025F9FC); },

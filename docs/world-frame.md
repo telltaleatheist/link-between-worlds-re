@@ -1,6 +1,6 @@
 # The world's own frame: what runs once a place is loaded, and what takes it down
 
-Written 2026-12-22, at 32fa0b9e (ALBW-353), as a survey: nothing here is ported unless it says so (W1 is: "What is ported", below). docs/stages.md has how a
+Written 2026-12-22, at 32fa0b9e (ALBW-353), as a survey: nothing here is ported unless it says so (W1, W6 and most of W9 are: "What is ported", below). docs/stages.md has how a
 stage's file becomes a place with things in it. This is what stands around that: the object that owns the place, its step, the
 camera, and what happens when Link leaves.
 
@@ -28,15 +28,15 @@ The game's frame (`0x00322460`, ported) runs everything that computes, then ever
 (`0x0025D920`) calls its own slot +0x64: `0x001E30D0` in the plain scene, `0x0029B698` in the file select, and both call the
 world's step. The root task's step (`0x004EC9F8`) ran before it, and the picture's calc (`0x0014B610`) comes after it.
 
-The step does nothing at all while +0x60 is set (a place is being made or taken down) or +0x66 (`0x003AA330` sets it and
-`0x003AA2D4` clears it; whose they are is not checked). Otherwise, in this order:
+The step does nothing at all while +0x60 is set (a place is being made or taken down) or +0x66 (`0x003AA330` sets it: that is the
+loading fader's cover, while the fader covers the screen. `0x003AA2D4` clears it; whose that is is not checked). Otherwise, in this order:
 
 | # | what | function | bytes | when | seen |
 |---|---|---|---|---|---|
 | 1 | Four counters go up: +0x78, +0x7C, +0x80 and +0x84 | itself | | always | ran |
-| 2 | The byte +0x2C1B of the object at `0x0070B960` is cleared (`0x004EFB8C`). What it says is not checked | itself | | when the byte +0x10C of what the engine's +0x1128 points at isn't 0 | read |
+| 2 | The byte +0x2C1B of the object at `0x0070B960` is cleared (`0x004EFB8C`). What it says is not checked | itself | | while the thread that loads in the background has a request (the byte +0x10C of what the engine's +0x1128 points at) | ran |
 | 3 | The files of the stage that was left are let go | `0x001E0AF4` | 160 | once, when +0x67 is set | ran |
-| 4 | **The events.** The current one steps, or ends and the next is taken from two queues, the urgent one first. Then every listener steps. While an event runs, some groups of effects stand still | `0x004CDBEC` | 512 | always | ran |
+| 4 | **The events.** The current one steps, and ends when it says it is over. Every listener is told which one runs, or that none does. With none, the next starts. While an event runs, some groups of effects stand still ("The events", below) | `0x004CDBEC` | 512 | always | ran |
 | 5 | The messages' own step | `0x002CB110` | 8 | always; what it calls needs a message open | ran, with none open |
 | 6 | The cutscene | `0x004B77C4` | 76 | when there is one | read |
 | 7 | **The camera** | `0x004ED740` | 296 | +0x65 set, and the engine's +0x28 too | ran |
@@ -50,7 +50,7 @@ The step does nothing at all while +0x60 is set (a place is being made or taken 
 | 15 | **The step over into the next stage** | `0x004EF7EC` | 656 | once, when +0x68 is set | ran |
 
 **The place stands still while the scene leaves.** Once the untouched title had asked for the game, the camera, the stage and everything alive ran no more. For the
-120 calcs the fader took to close, only the events, the messages, the menus and the race were still called. The engine's +0x28 or the world's +0x65 does that. Which of
+120 calcs the fader took to close, only the events, the messages, the menus and the race were still called. The engine's +0x28 (the current scene's task: null from when a scene is asked for until the next one runs) or the world's +0x65 does that. Which of
 the two it was is not checked.
 
 "The game itself" is the engine's byte +0x25 at 0 (the engine is `0x00712468`). Behind the file select it is 3, and the world leaves out the HUD and StreetPass.
@@ -68,6 +68,37 @@ code calls from 437 places. Of those whose part of the game is known, most are e
 console: every game thread shares one processor, and this one has the main thread's own priority, so it runs only while the main thread
 waits (docs/bch.md, "The Culling thread"). One such wait is known inside the step, at its very end (15), when the next stage waits for
 the picture's commands; whether there are others is not checked. A model taken down marks its slot under the slot's lock (`0x00232C04`), and the thread passes it by.
+
+## The events
+
+An **event** is something that holds the game while it runs: a door, a talk, the walk into a room. Each kind is a class of its own on a base class (vtable `0x006EE328`,
+0x30 bytes), whose own calls only tell two delegates of its start and its end. The object at `0x0070B728` keeps the one that runs (+0x44) and two queues.
+
+| slot | when it is called |
+|---|---|
+| +0x10 | it starts |
+| +0x14 | a more urgent one runs over it, and it waits |
+| +0x18 | it goes on after that |
+| +0x1C | its frame; 1 says it is over |
+| +0x20 | its end |
+| +0x24 | it is taken out of the queues |
+| +0x28 | its object goes while it runs |
+| +0x2C | whether an actor has part in it |
+
+**Asked for** (`0x004CDDEC`). Only while +0x10 is set, which is during an event's own step and while the listeners are told; and not when it runs or waits already. An event with +0x12 set
+and a higher rank (+0x13, signed) than the one that runs starts at once, in the middle of whatever asked. The other one goes to the end of the second queue. Any other goes into
+the first queue by its rank, behind those of the same rank.
+
+**The next one** (`0x004CD960`), when none runs: **the one interrupted last goes on first** (`0x0049F634` takes from the end), and only when none is left does the first of the first queue start. It takes its first
+step in the same frame. That step's answer is not looked at, so an event that is over at once still holds one frame.
+
+**Withdrawn** (`0x004CDB2C`): told so, then out of both queues. **Forgotten** (`0x004CD668`), from an event's destructor: withdrawn, and let go of when it runs.
+
+**When a stage is left** (`0x004CD4D4`; `0x004CE004` only jumps to it): each event with +0x11 set goes. Those that never started are not told; those interrupted and the one that runs
+are ended. When the one that runs stays, nothing else happens; else the next one starts.
+
+**The effects** (`0x002E3608`). While an event runs, the groups 0 and 2 stand still. The groups 9 and 10 stand still only when Link has no part in it: he has when his actor's +0x2E0 has
+bit 1, when the word at his +0x2C is his number, or when the event says so (slot +0x2C).
 
 ## Made and made ready
 
@@ -114,6 +145,11 @@ W1, in `src/game/common/world_start.cpp`, `object_00709df8.cpp` and `src/game/co
 Link's, the HUD's, the race's and StreetPass's. The plain scene itself, `0x001E316C` and its enter, calc and exit, is in `file_select.cpp` and makes and leaves this world. `WorldParts` names what is not
 ported: each is a stop with its own address until its story puts its function there.
 
+**W6**, in `src/game/common/world_step.cpp` (and `src/game/collision/collision_file.cpp`): the step with all it does itself, the events, the rooms' states and the timers, and the files of the stage that was left. `WorldStepParts` names
+what the step calls apart from itself. The camera's (`PlayCamera::step`) is ported and called; the open message's `0x0030C78C`, the cutscene's `0x004B77C4`, the music's `0x004EA15C`,
+StreetPass's `0x004C6DD0`, the menus' `0x0051C3C8`, the race's `0x001725D0` and the step over `0x004EF7EC` are stops. So is the world's own listener (`0x004EF2E4`), and it is told every frame: with the engine's +0x25 not 2 the
+step stops there first. The timers of the stage (32 of them have room, +0x7730 says how many run) add their +0x0C each frame and stay between 0 and +0x10, or go round when +0x18 is set.
+
 **What each reads of those before it**, so why the order matters:
 
 - All are made in the current heap, the scene's. They lie in it one after another, so another order is another layout.
@@ -138,7 +174,8 @@ What asks for collision (`0x004EE484`) leaves its two lists by itself. The map o
 
 **Tests**: `world_start` (`tests/differential/test_world.py`, `tests/objects/world_read.py`) makes the world whole with every stop answered on both sides, compares every byte of every
 object and both heaps, ends it and destroys the heap; it stops at each stop in turn; and it runs each object alone, made twice, with no room, and let go. `world_leave_effects` lets the
-effects' files go. `title_made` runs the title's prepare, enter and exit with the real world. There the engine's +0x25 is 2: the world doesn't listen to the events,
+effects' files go. `world_events`, `world_step` and `world_drop_bch` (`tests/differential/test_world_step.py`, `tests/objects/world_step.py`) run W6 on made-up events, listeners, rooms, timers and files, with what is not ported
+answered on both sides and what it is given compared. `title_made` runs the title's prepare, enter and exit with the real world. There the engine's +0x25 is 2: the world doesn't listen to the events,
 and what only the main game needs (`0x004C6668`, the layouts' archive 8) is left out.
 
 ## Asking for another place
@@ -163,7 +200,7 @@ The task being replaced runs its exit, then its memory goes, and with it every o
 4. The list that counts down is emptied.
 5. **Everything alive**, each with its own destructor (`0x004C5AF0`).
 6. The stage: its rooms and what they hold (`0x004AD918`); then StreetPass's Links.
-7. The events: the current one is ended and the queues emptied.
+7. The events: those that go with the stage are dropped from both queues and the current one is ended if it is one of them; then the next one starts (`0x004CD4D4`).
 8. The sound, the menus, and a cutscene if there is one.
 9. Something about the models' loading (`0x0026110C`), not read closely.
 10. The stage's memory is forgotten (+0x6C, +0x70), all effects stop, and three switches of the picture go back.
@@ -200,7 +237,7 @@ In porting order. Where "ran" is less than "bytes", the rest is reached only by 
 | W3 | A kind of place made ready and dropped: its memory, messages, effects | 5,412 | 31 | 4,368 | a dungeon, a field or a house brings its own text and effects | `0x004EECD4` for every kind with a course, then `0x004EE5AC`; the objects compared after each | W1, W5, L9 |
 | W4 | A stage made ready and dropped | 3,044 | 19 | 3,044 | you arrive somewhere, and it is cleared away when you leave | `0x004EE8DC` on a stage of each kind, one block of memory and two, then `0x00518BCC`; the calls' order and the objects compared | W1, W5, W8, W14, W15, L8, L10 |
 | W5 | The place's light made ready and dropped | 7,058 | 21 | 7,050 | light, fog and color are right the moment you arrive | `0x0027170C` over the player's environments, after K4's set-up | K4, L6 |
-| W6 | The world's step, and the events' queue in it | 3,040 | 19 | 2,936 | everything in a place moves, in the original's order; scenes and doors wait their turn | the step with made-up events in both queues and the actors answered; the flags +0x60, +0x65 to +0x68 each way | W1 |
+| W6 (ported) | The world's step, and the events' queue in it | 3,040 | 19 | 2,936 | everything in a place moves, in the original's order; scenes and doors wait their turn | the step with made-up events in both queues and the actors answered; the flags +0x60, +0x65 to +0x68 each way | W1 |
 | W7 | The event that brings Link into a place, or over into the next stage | 3,220 | 17 | 1,464 | the short walk in, and the glide when you cross an edge | the event run from its start to its end on a made-up path | W6, W9, P2 |
 | W8 | The camera made, and put where a stage wants it | 4,432 | 23 | 4,432 | the view is right on the first frame | the maker, then a stage of each camera kind with Link at a door | L7 (ported) |
 | W9 | The camera's step | 5,076 | 19 | 4,308 | the view moves and shakes, and the picture and the sound follow it | a camera moved by hand for some hundred frames, with and without a shake and a fade between two views | W8 |

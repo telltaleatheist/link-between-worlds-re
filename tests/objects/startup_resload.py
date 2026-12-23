@@ -568,7 +568,11 @@ class ResLoad:
                 elif kind == 'bsetup':  # 0x003FCCF8 (the shader set-up 0x003FC8DC with it)
                     answer = '%x' % o.call(0x003FCCF8, [o.u32(bch + 0xC4), file, bch + 0xE4])
                 elif kind == 'brel':    # 0x003FD0C8 on the resource's prepared file, as its delete calls it
-                    answer = '%x' % o.call(0x003FD0C8, [o.u32(bch + 0xC4)])
+                    if words:           # 'brel v': as the class's slot +0x20 does, from the resource
+                        o.call(o.u32(o.u32(bch) + 0x20), [bch])
+                        answer = '-'
+                    else:
+                        answer = '%x' % o.call(0x003FD0C8, [o.u32(bch + 0xC4)])
                 elif kind == 'bfull':   # all of create_
                     heap = 0 if words and words[0] == '0' else o.u32(root + SLOTS)
                     o.call(0x00233F4C, [bch, file, size, heap])

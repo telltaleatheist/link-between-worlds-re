@@ -166,8 +166,10 @@ void Object0070FB60::jointPosition(float out[3]) const {
     out[2] = m[11];
 }
 
-// 0x00584B1C
-bool Object0070B728::checkActor(const Actor* actor) {
+bool Object0070B728::checkActor(const Actor* actor) { return holds(actor, 0x00584B70); }
+
+// 0x00584B1C, and inlined in 0x004CDBEC
+bool Object0070B728::holds(const Actor* actor, uint32_t at) const {
     if (!m44 || !actor || actor->m2D7 != 0)
         return false;
     if (actor->m2E0 & 2)
@@ -175,7 +177,7 @@ bool Object0070B728::checkActor(const Actor* actor) {
     const Object0070FB60* link = Object0070FB60::sInstance;
     if (link) {
         if (!link->m2C)
-            originalFaults(0x00584B70, "no part at Link's +0x2C");
+            originalFaults(at, "no part at Link's +0x2C");
         if (link->m2C->m00 == actor->m2CC)
             return true;
     }

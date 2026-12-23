@@ -54,6 +54,8 @@ BchResource::~BchResource() {
         releaseBch(h3d);   // 0x003FD0C8
 }
 
+void BchResource::letGo() { releaseBch(h3d); }
+
 namespace {
 
 using albw_ctr::le32;

@@ -54,6 +54,9 @@ class NamedResource : public LoadedResource {
 public:
     static constexpr uint32_t k3dsSize = 0xB4;
 
+    // Slot +0x20 (0x0014AFE0, nothing): told just before all of its heap is dropped at once.
+    virtual void letGo() {}
+
     FixedSafeString<128> name;   // +0x24: the path the load was given
     uint8_t slotIndex = 7;       // +0xB0: the resource root's slot it was loaded for (7: none)
     int8_t recordIndex = -1;     // +0xB1: the boot record whose archive it came from (-1: the 'any' device)

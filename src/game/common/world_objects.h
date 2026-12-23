@@ -8,6 +8,7 @@
 
 #include "game/sead/delegate.h"
 #include "game/sead/delegate_event.h"
+#include "game/sead/list.h"
 #include "game/sead/obj_array.h"
 #include "game/sead/ptr_array.h"
 #include "game/sead/safe_string.h"
@@ -34,12 +35,42 @@ class ModelInstance;
 // player's code.bin; docs/saves.md, "The flag array"). Bit 0 is no flag.
 uint32_t flagBit(uint32_t id);
 
-// The object at 0x0070B728's +0x44 (what it is has not been traced).
+// An event (0x30 bytes on the 3DS, vtable 0x006EE328): something that holds the game while it runs, such as a door or a talk. It
+// waits in the queues of the object at 0x0070B728, which keeps the one that runs at its +0x44. Each kind of event is a class of
+// its own (docs/world-frame.md, "The events").
 class Object0070B728Part44 {
 public:
+    Object0070B728Part44() = default;
     virtual ~Object0070B728Part44() = default;
+    Object0070B728Part44(const Object0070B728Part44&) = delete;
+    Object0070B728Part44& operator=(const Object0070B728Part44&) = delete;
+
+    virtual void start() {   // +0x10 (0x00502738): it runs from now on
+        if (onStart)
+            onStart->invoke();
+    }
+    virtual void interrupted() {}          // +0x14 (0x00502734): a more urgent one runs, and it waits
+    virtual void resumed() {}              // +0x18 (0x00502760): it runs again
+    virtual bool step() { return false; }  // +0x1C (0x00502758): a frame; true, it is over
+    virtual void end() {                   // +0x20 (0x00502718)
+        if (onEnd)
+            onEnd->invoke();
+    }
+    virtual void withdrawn() {}            // +0x24 (0x00502754): taken out of the queues
+    virtual void forgotten() {}            // +0x28 (0x00502764): its object goes while it runs
     // The virtual +0x2C. Its class's function is not traced: it stops at the call (0x00584B8C).
     virtual bool checkActor(const Actor& actor);
+
+    // Whether it waits in a queue.
+    bool waits() const { return nodes[0].next || nodes[0].prev || nodes[1].next || nodes[1].prev; }
+
+    uint8_t m11 = 0;    // +0x11: it goes when Link leaves the stage, or when a way into one starts (0x004CD4D4)
+    uint8_t m12 = 0;    // +0x12: it may interrupt one of a lower rank
+    int8_t m13 = 0;     // +0x13: its rank among those that wait
+    sead::IDelegate* onStart = nullptr;   // +0x14
+    sead::IDelegate* onEnd = nullptr;     // +0x18
+    sead::TListNode<Object0070B728Part44> nodes[2]{sead::TListNode<Object0070B728Part44>(this),
+                                                   sead::TListNode<Object0070B728Part44>(this)};   // +0x20, +0x28: one for each queue
 };
 
 // The +0x44 whose run-time type is the object at 0x006F650C (0x004C5100 and 0x0016D47C ask for it; which class that is
@@ -77,9 +108,27 @@ struct Object0070B728 {
     // bit 2 or its +0x2CC is the word Link's object's +0x2C points to; otherwise +0x44's virtual +0x2C's answer.
     bool checkActor(const Actor* actor);
 
+    // The queue's own (world_step.cpp; docs/world-frame.md, "The events").
+    // 0x004CDBEC: a frame: the event that runs steps, and ends when it says so; every listener is told of the one that runs, or
+    // of none; the next one starts. Then which groups of effects go on.
+    static void step(Object0070B728* self);
+    // 0x004CD960: with none running, the last of those interrupted goes on, else the first that waits starts, and takes a step.
+    // False when one runs already.
+    bool startNext();
+    // 0x004CDDEC: `event` asked for, while events may be (+0x10): it runs at once over one it may interrupt, else it waits behind
+    // those of its rank. False when it is none, runs or waits already, or none may be asked for.
+    bool ask(Object0070B728Part44* event);
+    // 0x004CDB2C: `event` taken out of the queues, and told so; false when it is none or waits in neither.
+    bool withdraw(Object0070B728Part44* event);
+    // 0x004CD668, as an event's object goes: withdrawn, and when it runs, let go of.
+    void forget(Object0070B728Part44* event);
+    // 0x004CD4D4: those that go with the stage (+0x11) dropped; when the one that runs was, or none runs, the next starts.
+    void dropStage();
+
     sead::SingletonDisposer<Object0070B728> singletonDisposer;   // +0x00
-    uint8_t m10 = 0;                       // +0x10
-    sead::OffsetList queues[2];            // +0x14: the events that wait, their nodes at +0x20 and +0x28
+    uint8_t m10 = 0;                       // +0x10: an event may be asked for
+    // +0x14: the events that wait, by rank, and those interrupted; their nodes at +0x20 and +0x28
+    sead::OffsetList queues[2];
     Event changed;                         // +0x34
     Object0070B728Part44* m44 = nullptr;   // +0x44: the event that runs
     uint32_t flags[32] = {};   // +0x48: 1,024 bits
@@ -90,6 +139,10 @@ struct Object0070B728 {
     bool flag(uint32_t id) const;
 
     const sead::ControllerBase* mC8 = nullptr;   // +0xC8: what the last of the game's input's four wrappers holds
+
+private:
+    // checkActor's own; Link's word is read by the instruction at `at`.
+    bool holds(const Actor* actor, uint32_t at) const;
 };
 
 // A row of Mapdata.byaml as the object at 0x0070C8E0 keeps it (32 bytes on the 3DS; docs/sound.md, "Room music"), as
@@ -253,13 +306,18 @@ struct MapIconPlace {
     float v[3] = {};
 };
 
-// One of the 32 entries at +0x7730 (0x1C bytes on the 3DS; made by 0x00371554). What they are for is not traced.
+// One of the 32 entries at +0x7730 (0x1C bytes on the 3DS; made by 0x00371554): a timer. What they are for is not traced.
 struct MapEntry1C {
     static constexpr uint32_t k3dsSize = 0x1C;
+    void step();   // a frame (inlined in 0x004AD81C)
+
     uint32_t m00 = 0;
-    float m04 = 0.0f, m08 = 0.0f, m0C = 1.0f, m10 = 0.0f;
-    uint32_t m14 = 0;
-    uint8_t m18 = 0;
+    float m04 = 0.0f;   // +0x04: the time
+    float m08 = 0.0f;   // +0x08: the time a frame before
+    float m0C = 1.0f;   // +0x0C: what a frame adds
+    float m10 = 0.0f;   // +0x10: its end
+    uint32_t m14 = 0;   // +0x14: how often it went round
+    uint8_t m18 = 0;    // +0x18: it goes round; else it stays between 0 and its end
 };
 
 // The squares of the field's map: which area each of the 8 by 8 belongs to, as its place among GameTables::mapAreas; -1 for none.
@@ -309,6 +367,8 @@ struct Object0070C8E0 {
     void loadKindFlags();
     // 0x004ACDF4: the current kind's flags at +0x11C cleared.
     void clearFlags11C();
+    // 0x004AD81C, a frame of the stage: its rooms, the timers, and the music's part (WorldStepParts::stepMusic).
+    static void step(Object0070C8E0* self);
     // 0x004AD9E8: flag `id` of the set `bank` (flagOf's) set or cleared; when that changes it, the actors that wait on it
     // are told (Object00706E20::flagChanged). Nothing for the id 0; for another bank nothing changes.
     void setFlag(uint32_t id, uint32_t bank, uint32_t value);
@@ -374,7 +434,7 @@ struct Object0070C8E0 {
     // has none (0x00234610)
     display::BchResource* bch7728 = nullptr;
     uint32_t m772C = 0;   // +0x772C
-    uint32_t m7730 = 0;   // +0x7730: 0 for a new kind (what else writes it is not traced)
+    uint32_t m7730 = 0;   // +0x7730: how many timers run, 0 for a new kind (what else writes it is not traced)
     int32_t m7734 = 0x20;       // +0x7734: how many +0x7738 can hold
     MapEntry1C* m7738 = m773C;  // +0x7738
     MapEntry1C m773C[0x20];     // +0x773C
@@ -560,6 +620,7 @@ struct Object0070FB60 {
         struct Part40C {
             int32_t m28 = 0;   // +0x28
         };
+        uint32_t m2CC = 0;     // +0x2CC: his number among the actors
         float m368[3] = {};    // +0x368: his place, as he was last put somewhere
         Part1C m3D0;           // +0x3D0: his place
         Part40C part40C;   // +0x40C
@@ -604,6 +665,8 @@ struct Object0070FB60 {
     // 0x001DBE44 (falling into 0x001DBE4C): Link put at `place`, turned by `angle`, and the lights of each area with him.
     // FIX (A): with no object, no Player or no lights the original goes through null.
     static void putAt(const float place[3], uint32_t angle);
+    // 0x005568E8: his number among the actors. FIX (A): with no object or no Player the original reads through null.
+    static uint32_t actorNumber(const Object0070FB60* link);
 
     // 0x00537B38 (falling into 0x00537B48): +0x10's +0x40C's +0x28 as a kind: 2 to 5 give 0 to 3, any other 4.
     int32_t part10Kind() const;

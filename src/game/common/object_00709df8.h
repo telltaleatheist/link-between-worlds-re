@@ -104,6 +104,9 @@ struct Object00709DF8 {
     // 0x004EFCA0, as the scene ends: Link's part and the lights told, the archive of the play's layouts let go, what the
     // race keeps of the save cleared.
     static void leave();
+    // 0x004EFB10, a frame of the world, called by its scene (docs/world-frame.md, "Where it stands in the frame"). Nothing while
+    // +0x60 or +0x66 is set. FIX (A): with no world the original reads through null.
+    static void step(Object00709DF8* self);
     // 0x004EE86C: whether `to` is a place that is walked between without a load: a room of Hyrule's or Lorule's field, but for a
     // few. FIX (A): with no room the original reads through null.
     static bool walkedBetween(const Room* to);

@@ -5,7 +5,9 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <algorithm>
 #include <map>
+#include <memory>
 #include <new>
 #include <sstream>
 #include <utility>
@@ -20,6 +22,9 @@
 #include "game/app/main_singletons.h"
 #include "game/app/resource_root.h"
 #include "game/app/save_data.h"
+#include "game/app/streetpass.h"
+#include "game/app/game_threads.h"
+#include "game/collision/collision_file.h"
 #include "game/collision/collision_mgr.h"
 #include "game/common/actors.h"
 #include "game/common/camera_area.h"
@@ -31,9 +36,15 @@
 #include "game/common/object_0070b898.h"
 #include "game/common/object_0070bb18.h"
 #include "game/common/play_camera.h"
+#include "game/common/stage_object.h"
 #include "game/common/world_objects.h"
 #include "game/common/world_start.h"
+#include "game/common/world_step.h"
+#include "game/demo/demo.h"
+#include "game/effect/effect_holder.h"
 #include "game/graphics/model_instance.h"
+#include "game/graphics/render_singleton.h"
+#include "game/message/msg_mgr.h"
 #include "game/sead/task_mgr.h"
 #include "life_ops.h"
 #include "play_camera_ops.h"
@@ -267,6 +278,8 @@ void image(BlockImage& img, const Target& o, uint32_t at) {
     w.u8(0x61, o.on);
 }
 
+uint32_t eventAt(const albw::Object0070B728Part44* e);   // world_step_ops.h
+
 void image(BlockImage& img, const Events& o) {
     const Writer w = img.block(&o);
     clear(w, o.k3dsSize);
@@ -280,6 +293,7 @@ void image(BlockImage& img, const Events& o) {
             !World::sInstance || slot != &World::sInstance->listener)
             img.name(n, slot->objectAddress3ds + 0x10, sound_image::kNodes);
     sound_image::listImpl(img, w, 0x38, o.changed.slots);
+    w.u32(0x44, eventAt(o.m44));
     for (uint32_t i = 0; i < 32; ++i)
         w.u32(0x48 + 4 * i, o.flags[i]);
     const albw::GameInput* const input = albw::GameInput::sInstance;
@@ -559,6 +573,8 @@ std::string archives() {
            hex(reinterpret_cast<const albw::Object70B800*>(gUi.bytes)->m1848 ? 1 : 0);
 }
 
+#include "world_step_ops.h"
+
 }  // namespace
 
 void answerWorld(const WorldStandIns& with) {
@@ -592,6 +608,8 @@ bool worldOp(const std::string& op_, const albw::AppFramework* framework, std::s
         heaps.push_back(courseHeap());
     };
 
+    if (worldStepOp(op, w, answer, blocks, heaps))
+        return true;
     if (op == "womake") {
         Answering answering(0x100);
         EACH(first)
