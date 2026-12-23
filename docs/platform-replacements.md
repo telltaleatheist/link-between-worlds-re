@@ -248,7 +248,7 @@ the timing or threading behavior to preserve. Addresses are USA addresses, as ev
   - **B. Keep the builders and read the register words.** This decodes the console's GPU commands, which is a hardware
     emulation. The playbook's section 1 rules it out for the game; it would be a cross-check at most.
   I recommend A (it fits the playbook), and flag the cost: the unknown number and layout of render-state objects the
-  game's engine code builds (a list the graphics epic's survey must count).
+  game's engine code builds. Both are measured on the ported code in docs/drawing-to-screen.md.
 - **Timing the game relies on:** (1) the **per-frame refresh signal**. The engine's frame functions (the six tick users
   in the table in section 1) wait for the vertical blank through the library's check-and-wait calls and measure
   intervals with the tick. Decision #812 sets the model: fixed 1/60 s logic steps owed from the display clock, the
