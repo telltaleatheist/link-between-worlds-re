@@ -108,8 +108,10 @@ def step_cases():
                       'frun 1 20', 'ficon u'], None))
     # no node of the null fader's; the other classes' own, not ported: each stops at its own address
     c.append((real + ['fnull 0', 'fnull 1', 'fnull 2'], None))
-    for i, count_, told in ((4, 0x3BC2A8, 0x3BBBD4), (0xB, 0x3BC2A8, 0x3BBBD4), (0xD, 0x3BC2A8, 0x3BBBD4),
-                            (7, 0x3AF0BC, 0x3AEEB4), (8, 0x3AF0BC, 0x3C4950), (9, 0x3AF0BC, 0x3C1FC4), (0xA, 0x3AF0BC, 0x429D40)):
+    # the capture faders: a count with nothing captured, and told of its first step before their models are made
+    for i, at_ in ((4, '3aa284'), (0xB, '1689b0'), (0xD, '3bc658')):
+        c += [(real + ['fsslot %x 58' % i], None), (real + ['fsslot %x 5c 0' % i], 'fault@' + at_)]
+    for i, count_, told in ((7, 0x3AF0BC, 0x3AEEB4), (8, 0x3AF0BC, 0x3C4950), (9, 0x3AF0BC, 0x3C1FC4), (0xA, 0x3AF0BC, 0x429D40)):
         c += [(real + ['fsslot %x 58' % i], 'notported@%x' % count_), (real + ['fsslot %x 5c 0' % i], 'notported@%x' % told)]
     c.append((real + ['fsslot 0 18'], 'notported@48d8cc'))
     c += [(real + ['fscap 7 ' + s], 'notported@' + a) for s, a in (('0', '2fe1b4'), ('4', '2fe3d0'), ('c', '2fe2dc'), ('10', '2fe0a4'))]
