@@ -845,6 +845,7 @@ address	upstream_source	left_out	ours	story
 003E6AA8	src/work8/lead/matched_1020/003E6AA8.c	yes	src/game/crt/c_string.cpp	ALBW-280
 003E8698	src/work8/lead/matched_1020/003E8698_replace_pragma1126.c	yes	src/game/effect/effect_emit.cpp	ALBW-170
 003EA524	src/work8/lead/matched_1020/003EA524.cpp	yes	src/game/effect/effect_frame.cpp	ALBW-167
+003EAA08	src/work8/lead/matched_1020/003EAA08.c	yes	src/game/effect/effect_full.cpp	ALBW-373
 003ECB98	src/work8/lead/matched_1020/003ECB98.c	yes	src/game/effect/effect_tables.cpp	ALBW-156
 003EE34C	src/work8/audit_reloc/fix/src/003EE34C.cpp	yes	src/game/effect/effect_motion.cpp	ALBW-370
 003EE35C	src/work8/audit_reloc/fix/src/003EE35C.cpp	yes	src/game/effect/effect_motion.cpp	ALBW-370

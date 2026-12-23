@@ -268,8 +268,8 @@ unless their fourth argument (the set is held) says not to. So:
 | `0x006EFE34` | `0x003F5494` (jumps to `0x003F77B4`) | 1 | `0x003F5498` | `0x003F5734` |
 | `0x006EFE0C` | `0x003F4A48` | 3 | `0x003F4D34` | `0x003EB73C` (none) |
 
-The first and the third are ported ("The plain particles"), and so is the second's draw of child particles ("Child particles"). Its own draw stops by its
-address, `0x003F5498`. The whole of what `0x002E39E8`
+All three are ported ("The plain particles", "Child particles", "The full particles"), but for the second's trails, which stop by their addresses,
+`0x003F1AB8` and `0x003F23C4`. The whole of what `0x002E39E8`
 reaches, measured with its virtual calls and tables of functions, in the parts it is ported in:
 
 | Part | What | Functions | Bytes |
@@ -278,7 +278,7 @@ reaches, measured with its virtual calls and tables of functions, in the parts i
 | 2, ported | what the others share: the state and textures, the vertex writers, the motion, the fields | `0x003F0080`, `0x003EF244`, `0x005647D4`, `0x003F6E84`, `0x003F8518`, `0x002E361C`; the 16 writers at `0x007161F4` (`0x003EF2FC`, `0x003F11B8`, `0x003F1638`, `0x003F1A80`, `0x003F165C`, `0x003F21C4`, `0x003F3158`, `0x003F34C8`, `0x003F6A10`, `0x003F1204`, `0x003F1A5C`, `0x003F218C`, `0x003F6E04`, `0x003F21F8`, `0x003F317C`, `0x003F3500`) with `0x003F6A20`, `0x003F6A8C`, `0x003F6E1C`; the motion tables at `0x00725730` (`0x003EE4AC`, `0x003EF028`, `0x003EE644`, `0x003EE678`, `0x003EE6B0`, `0x003EE6E4`, `0x003EE728`, `0x003EE790`), `0x00725750` (`0x003EE348`, `0x003EE36C`, `0x003EE34C`, `0x003EE35C`, `0x003EE5C4`, `0x003EE604`, `0x003EE5A4`) and `0x0072576C` (`0x003EE450`, `0x003EE3A0`, `0x003EE454`, `0x003EE4B0`) with `0x003EF02C`, `0x003F6740`; the fields `0x003EBD0C`, `0x003ECC68`, `0x003EC100`, `0x003EB564`, `0x003EBB60`, `0x003EBDB4` | 8,068 |
 | 3, ported | the first and third handlers | `0x003F43DC` (`0x003ED794`, `0x003EF924`, `0x003F13CC`), `0x003F4A48` and `0x003F4D34` (`0x003EDB8C`, `0x003F06D8`, `0x003F167C`), `0x003F41F8`, `0x003F6B40` | 7,620 |
 | 4, ported | child particles | `0x003F5734` (`0x003ED284`, `0x003EF31C`, `0x003F1234`), `0x003F4E98`, `0x003F58E8` | 7,764 |
-| 5 | the second handler | `0x003F5498` (`0x003EDE3C`, `0x003F0A54`, `0x003F17EC`, `0x003EAA08`, `0x003F5494`) | 4,608 |
+| 5, ported | the second handler | `0x003F5498` (`0x003EDE3C`, `0x003F0A54`, `0x003F17EC`, `0x003EAA08`, `0x003F5494`) | 4,608 |
 | 6 | trails | `0x003F1AB8` (`0x003F2234`, `0x003F2E98`), `0x003F23C4` (`0x003F31AC`) | 6,420 |
 
 Not counted: `0x003F4680`, `0x003F4E30`, `0x003F62DC` and `0x003F6638` (1,436 bytes), the handlers' slots +0x18 and +0x1C, whose callers were not looked for.
@@ -291,7 +291,7 @@ emitter, whether held, and where its commands go; then every command, record, co
 ### What every kind of particle shares
 
 `src/game/effect/effect_particles.h` (the draw) and `effect_motion.h` (the motion). A handler's draw is: begin (`0x003F0080`), then for each
-particle its 0x7C bytes and a writer, its age, fields and steps, then end (`0x003EF244`). The handlers themselves are parts 3 (below) to 6.
+particle its 0x7C bytes and a writer, its age, fields and steps, then end (`0x003EF244`). The handlers themselves are parts 3 to 5, below; their trails are part 6.
 
 **The draw's state** (`0x00716238`, `gParticleDraw`): where the next command goes (+0x00), the quads written and not yet drawn (+0x04), the
 particles drawn (+0x08), 7 or 10 by the matrix (+0x0C), which of the particle's two colors goes in the constants and which in the commands
@@ -453,7 +453,7 @@ trail behind it, and throw off particles of its own. Of the game's 342 emitters 
 `cju_TriForceLight`, on the title screen, is one of the 48.
 
 **What a particle leaves behind it (`0x003F4E98`, `leaveBehind`)** is asked once a frame for each particle in the emitter's first list, after it has
-moved, by the handler's own draw (part 5). "Its age" here is the age less one: the frame it has just lived.
+moved, by the handler's own draw ("The full particles", below). "Its age" here is the age less one: the frame it has just lived.
 
 *Its trail*, when the data's +0x328 is 5 and it has a set (+0x148). The set keeps its last places in a ring of 256 entries of 0x58 bytes (+0x0C): the
 oldest is +4, the next to be written +8, and how many there are +0x580C. The data's halfword +0x55A leads to the trail's numbers.
@@ -516,14 +516,58 @@ the second texture's words left as they were. `0x003F1234` writes it for a held 
 
 Three things here are never asked for in the game's file: fields for child particles, a pattern that starts at a random cell, and a trail's rounding.
 
-**What is shared.** `effect_parts.h` has what the plain and the child particles do with the same sums in the same order: the block, the place in the world
+**What is shared.** `effect_parts.h` has what the plain, the child and the full particles do with the same sums in the same order: the block, the place in the world
 (from +0x134, or for a child from its own copy) and the way it goes. The gravity, the pattern and the fields are effect_motion's, with the data's numbers for child
 particles, and the drawn cell is effect_emit's.
 
 **The tests** (`tests/differential/test_effect_children.py`): `effect_children_draw` the draw on made-up emitters, held and not, written and not, with
 particles whose life is over anywhere in the list; `effect_children_leave` the trail and the start; both reach every branch of the six functions.
-`effect_children_player` runs up to 150 frames of the step, the first list's particles moved by the plain particles' code and given to `0x003F4E98`, and the
-children's draw, on all 342 emitters of the kind in the player's effect file.
+`effect_full_player` (below) runs both on all 342 emitters of the kind in the player's effect file.
+
+### The full particles
+
+`src/game/effect/effect_full.cpp`: the second handler's own (the data's kind is 1; 342 of the game's 2,325 emitters). They are the plain particles with
+everything else the library has: the fields (75 of the 342), a pulse (207), a trail (17), one trail through all of them (18) and child particles (48).
+
+**The draw (`0x003F5498`)** is the plain one with three things more:
+
+1. **A particle whose life is over stays while its trail runs out.** It is not moved, written or counted. Each frame the oldest place comes off its trail and
+   its two textures scroll on, whatever the data's flags say. Once no place is left it is let go, with its set.
+2. Each particle that was moved lays down its trail and throws off its child particles (`0x003F4E98`, above). A held set's do neither.
+3. After the end, with a particle still on the list, the trails are drawn: `0x003F1AB8` when the data's +0x328 is 5, `0x003F23C4` when it is 6. This is
+   asked even when begin found no writer. Neither is ported (part 6): ours stops there by its address.
+
+**The pulse (`0x003EAA08`)**, with bit 0 of the data's +0x54E: the alpha (bit 1) and the size (bit 2) come and go as the particle ages (eight more emitters have bit 0
+alone, which changes nothing). Each is multiplied by
+1 less a depth times one of the 128 weights (the wave at `0x007162C0`, which goes from 1 to 0 and back). The data's halfword +0x558 leads to its three
+numbers: the depth, the speed in 128ths of the wave each frame, and a whole number times the particle's random number, for where in the wave it starts. That
+last one is 0 or 1 in the game's file: with 0, all of an emitter's particles of one age twinkle together. The result is kept at the particle's +0xA8 and +0xAC.
+
+**Again two pieces of code move a particle**, and they differ:
+
+| | Written (`0x003F0A54`) | Not written (`0x003EDE3C`) |
+|---|---|---|
+| Drag, gravity | always both, in that order (a plain one: gravity first) | the emitter's motion step |
+| Turn | three angles | the emitter's turn step |
+| Color over the life | the one in the constants, at its age | the turn step's, at its age less one |
+| First texture's scroll | once; no limit (a plain one's comes back at 1000) | the texture step, **then again** with the flag 0x400 |
+| Pulse | before the alpha and size of its life | after |
+| Follows its emitter (+0xC8 of 2) | before it moves | the motion step, after |
+| The way it goes, for the drawing | with the emitter's +0x2AB | with 0x10 of its +0x234; in the game's file the two go together (18 emitters) |
+| Place in the world (+0x2C) | not kept | kept |
+
+So the texture of 18 emitters scrolls twice as fast on a particle that is not written.
+
+Both push it by its fields last. How far it came in the frame, the fields' part included, is the way it goes (+0x14), kept while that is about 0. A plain
+particle's is its velocity. Stretch (the data's +0x504, three emitters) goes by the speed before the fields changed it, plus the way it went the frame before.
+
+The block is the plain particles' own, word for word, and `0x003F17EC` writes it for a held set.
+
+**The tests** (`tests/differential/test_effect_full.py`): `effect_full_draw` the draw on made-up emitters, held and not, written and not, with trails to run
+out, fields, pulses and particles that throw off others; it reaches every branch of the five functions. `effect_full_player` runs all 342 emitters of the
+kind in the player's effect file as the game does: the step, the draw and the child particles' draw where it ended, frame after frame (200 for those with
+trails or child particles, 60 for the rest), once shown and once with the set's +0x283 on, so that nothing is written. In both, the trails' own drawing stands
+in: that it is asked for is compared.
 
 ## A particle's start
 

@@ -230,7 +230,6 @@ void EffectSystem::clear() {
 void Callback24A::step(EmitterSlot* emitter) { updateEmitter(gLastSystem, emitter); }
 void Callback24B::step(EmitterSlot* emitter) { updateEmitter(gLastSystem, emitter); }
 void Callback24C::step(EmitterSlot* emitter) { updateSimpleEmitter(gLastSystem, emitter); }
-uint32_t* Callback24B::draw(uint32_t*, EmitterSlot*, bool) { notPorted(0x003F5498); }
 
 // 0x003F8250
 uint32_t* EffectSystem::drawSet(uint32_t* commands, Slot288* set, int32_t hidden) {

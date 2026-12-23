@@ -17,6 +17,13 @@ using ParticleStep = void (*)(ParticleSlot* particle);
 // texture moves (4 from 0x0072576C, by +0x2AA).
 constexpr int kMotionSteps = 8, kTurnSteps = 7, kScrollSteps = 4;
 extern const ParticleStep gParticleSteps[kMotionSteps + kTurnSteps + kScrollSteps];
+enum ParticleStepNumber : uint8_t {   // those that code calls by name, or has inline
+    kGravityStep = 1,
+    kDragStep = 2,
+    kFollowStep = 3,
+    kDragGravityStep = 4,
+    kScrollTextureStep = kMotionSteps + kTurnSteps + 2,
+};
 // The step of each table for an emitter's number, called. A number past its table is the next table's; past the last, `at`
 // (the call) stops ours.
 void moveParticle(ParticleSlot* particle, uint8_t motion, uint32_t at);

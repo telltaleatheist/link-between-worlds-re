@@ -133,6 +133,13 @@ struct TrailData {
     float turn;          // +0x24: the share of the way its direction turns to the new one, each frame
 };
 
+// How a particle's alpha and size come and go, as the data's halfword +0x558 leads to it.
+struct PulseData {
+    float depth;         // +0x0: the share they lose at the lowest
+    float speed;         // +0x4: in 128ths of a turn each frame
+    int32_t spread;      // +0x8: times the particle's random number: where in the turn it starts
+};
+
 // What an emitter's resource gives it (E+0xD8): only the members the per-frame work and the particles' start read. It
 // lives in the effect resource's memory.
 struct EmitterData {
@@ -186,7 +193,8 @@ struct EmitterData {
     int32_t m31C;                // +0x31C: 0x7FFFFFFF: particles live for ever (and keeps a fading emitter alive while
                                  // the fade step is not positive)
     int32_t lifeRange;           // +0x320: the random part taken off the life (the emitter's animated +0x16C)
-    int32_t childKind;           // +0x328: 5 gives each particle an emitter set of its own (0x003F80EC)
+    int32_t childKind;           // +0x328: 5 gives each particle an emitter set of its own (0x003F80EC): its trail; 6 draws a trail
+                                 // through all of them (0x003F23C4)
     float m32C[2];               // +0x32C: constants of the particles' shader
     float m334;                  // +0x334: another
     uint8_t cellsAcross;         // +0x33B: the texture's cells in a row
@@ -235,9 +243,11 @@ struct EmitterData {
     float fadeStep;              // +0x53C
     uint32_t childFlags;         // +0x548 (ChildFlag): what a child particle takes from the one that throws it off
     uint16_t fieldBits;          // +0x54C: which of the six fields its particles have
+    uint16_t pulseFlags;         // +0x54E (PulseFlag)
     uint16_t trailFlags;         // +0x550: bit 0, a trail's places are in the emitter's space, not the world's
     const void* fields;          // +0x556, a halfword: how far on the fields' numbers are
-    const TrailData* trail;      // +0x55A, likewise: the trail's
+    const PulseData* pulse;      // +0x558, likewise: the pulse's
+    const TrailData* trail;      // +0x55A, and the trail's
     // The child particles, for those whose kind is 1:
     int32_t childCount;          // +0x560: how many at a time
     int32_t childStart;          // +0x564: the hundredths of a particle's life from which it throws them off
@@ -279,6 +289,8 @@ struct EmitterData {
     float childDrag;             // +0x708
 };
 
+// EmitterData::pulseFlags
+enum PulseFlag : uint16_t { kPulses = 1, kPulseAlpha = 2, kPulseSize = 4 };
 // EmitterData::childFlags
 enum ChildFlag : uint32_t {
     kHasChildren = 0x1,
@@ -339,7 +351,7 @@ struct Callback24A : EmitterHandler {
 struct Callback24B : EmitterHandler {
     void step(EmitterSlot* emitter) override;                                              // 0x003F5494, a jump to 0x003F77B4
     int32_t particleKind() override { return 1; }                                          // 0x005648DC
-    uint32_t* draw(uint32_t* commands, EmitterSlot* emitter, bool held) override;          // 0x003F5498, not ported
+    uint32_t* draw(uint32_t* commands, EmitterSlot* emitter, bool held) override;          // 0x003F5498 (effect_full.cpp)
     uint32_t* drawChildren(uint32_t* commands, EmitterSlot* emitter, bool held) override;  // 0x003F5734 (effect_children.cpp)
 };
 // vtable 0x006EFE0C (+0x49C)

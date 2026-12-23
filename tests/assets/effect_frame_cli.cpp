@@ -11,12 +11,12 @@
 //                step (a particle, arg= the number of the 19), color (a particle, arg= which), field (an emitter, arg= the
 //                particle, block= its numbers, n= which of the six), begin (an emitter, arg= the handler, cmds= where its
 //                commands go, n= 0 its particles or 1 their children), write (a particle, n= the writer), end (a handler); field, begin and end log what they answer as "A<it>"
-//                draw (an emitter, arg= the handler, cmds= where, n= bit 0 held, bit 1 the third handler's and not the first's),
-//                simplestep (an emitter: 0x003F4A48), frame (the step of the kind n= says, then its draw); draw and frame log the
-//                draw's answer
+//                draw (an emitter, arg= the handler, cmds= where, n= bit 0 held, bit 1 the third handler's, bit 2 the second's, neither
+//                the first's), simplestep (an emitter: 0x003F4A48), frame (the step of the kind n= says, then its draw, and after the
+//                second's its child particles' where the first ended, when its data has them); each draw's answer is logged. The
+//                second handler's trails (0x003F1AB8, 0x003F23C4) stand in: "T<address>", and nothing written
 //                leave (an emitter, arg= the particle: 0x003F4E98), children (an emitter, arg= the handler, cmds= where, n= 1 held:
-//                0x003F5734, its answer logged), childframe (the second handler's step, then each particle of the first list let go
-//                at its end or else moved by 0x003ED794 and given to leave, then children)
+//                0x003F5734, its answer logged)
 //     object     <kind>@<address>=<offset>:<bytes in hex>/..., kind one of sys, set, own, emi, dat, rate, crv, off, par,
 //                pa, ps, anim, heap, hnd (an emitter's +0xD4 object: its +4 the particle kind it gives), shd, prm, rnd (a
 //                shader, a primitive, the renderer), cmd and raw (words as they are; cmd's are in the answer); the bytes
@@ -31,8 +31,8 @@
 //     erand=     the effect random's state (0x007A3548), four words; its state after is logged as "R<a>,<b>,<c>,<d>"
 // The answer, one line: the calls the scene's stand-ins logged (or -), the errno at 0x007A9140, then the image of
 // every sys, set, own, emi, par, pa, ps, hnd and cmd. "layout" prints, for each of those kinds, the bytes the image writes
-// ("<kind>:<marks>"). "tables <hex> <hex>" sets the two tables of 0x200 random vectors (0x00716454, 0x00716458) for
-// the lines after it. take logs the particle it returns as "P<address>".
+// ("<kind>:<marks>"). "tables <hex> <hex> [<hex>]" sets the two tables of 0x200 random vectors (0x00716454, 0x00716458) and the 128
+// weights (0x007162C0) for the lines after it. take logs the particle it returns as "P<address>".
 //
 // The shapes (gEmitShapes) stand in until a line "shapes" puts the game's back for the lines after it. Each stand-in
 // logs "S<index>,<emitter>,<x>,<y>,<z>" (the bits of the emitter's +0x30, +0x40, +0x50) and takes the next (calls so far
@@ -46,11 +46,13 @@
 #include <map>
 #include <sstream>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 #include "../../src/crt/arm_float.h"
 #include "../../src/crt/arm_int.h"
 #include "../../src/crt/arm_mathf.h"
+#include "../../src/game/common/not_ported.h"
 #include "../../src/game/effect/effect_children.h"
 #include "../../src/game/effect/effect_emit.h"
 #include "../objects/game_tables_env.h"
@@ -58,7 +60,6 @@
 #include "../../src/game/effect/effect_heap.h"
 #include "../../src/game/effect/effect_motion.h"
 #include "../../src/game/effect/effect_particles.h"
-#include "../../src/game/effect/effect_plain.h"
 #include "../../src/game/effect/effect_resource.h"
 #include "../../src/game/effect/effect_shapes.h"
 #include "../../src/game/effect/effect_system.h"
@@ -242,6 +243,15 @@ struct Loader {
         uint16_t far;
         u16(off, far);
         p = far < o.bytes.size() ? reinterpret_cast<const T*>(o.bytes.data() + far) : nullptr;
+    }
+    void pulse(uint32_t off, const PulseData*& p) {
+        static PulseData gPulse;
+        uint16_t far;
+        u16(off, far);
+        if (far + 0xCu > o.bytes.size())
+            return;
+        gPulse = {albw_f32_from_bits(word(far)), albw_f32_from_bits(word(far + 4u)), int32_t(word(far + 8u))};
+        p = &gPulse;
     }
     void trail(uint32_t off, const TrailData*& p) {
         static TrailData gTrail;
@@ -563,8 +573,10 @@ template <class V> void visit(V& v, EmitterData& d) {
     v.s32(0x0, d.kind);
     v.u32(0x548, d.childFlags);
     v.u16(0x54C, d.fieldBits);
+    v.u16(0x54E, d.pulseFlags);
     v.u16(0x550, d.trailFlags);
     v.on(0x556, d.fields);
+    v.pulse(0x558, d.pulse);
     v.trail(0x55A, d.trail);
     v.s32(0x560, d.childCount);
     v.s32(0x564, d.childStart);
@@ -869,41 +881,47 @@ template <class T> std::string marks(uint32_t size) {
 
 }  // namespace
 
-// The two handlers' own steps and draws, on the scene's handler object.
+// Where our second handler stops for its trails: the last thing its draw does.
+struct TrailsStop {
+    uint32_t address;
+};
+void onStop(uint32_t address, bool) {
+    if (address == 0x003F1AB8 || address == 0x003F23C4)
+        throw TrailsStop{address};
+}
+
+// The handlers' own steps and draws, on the scene's handler object.
 template <class H> void stepAndDrawAs(EmitterSlot* e, EmitterHandler& scene, bool step, bool held, uint32_t* commands) {
     H h;
     static_cast<EmitterHandler&>(h) = scene;
     if (step)
         h.step(e);
-    if (e->m20 != -1 || !step)
-        gCalls.push_back("A" + hex(wordsAddress(h.draw(commands, e, held))));
+    if (e->m20 != -1 || !step) {
+        try {
+            commands = h.draw(commands, e, held);
+        } catch (const TrailsStop& stop) {
+            gCalls.push_back("T" + hex(stop.address));
+            commands = gParticleDraw.at + (h.b18 ? 0 : gRenderer->lists[0].count);   // where endParticles ended
+        }
+        gCalls.push_back("A" + hex(wordsAddress(commands)));
+        if (step && std::is_same<H, Callback24B>::value && e->data->kind == 1 && (e->data->childFlags & kHasChildren))
+            gCalls.push_back("A" + hex(wordsAddress(h.drawChildren(commands, e, held))));
+    }
     scene = h;
 }
-void stepAndDraw(EmitterSlot* e, EmitterHandler& scene, bool simple, bool step, bool held, uint32_t cmds) {
+void stepAndDraw(EmitterSlot* e, EmitterHandler& scene, uint32_t kind, bool step, bool held, uint32_t cmds) {
     uint32_t* const commands = reinterpret_cast<uint32_t*>(wordsAt(cmds));
-    if (simple)
+    if (kind & 4)
+        stepAndDrawAs<Callback24B>(e, scene, step, held, commands);
+    else if (kind & 2)
         stepAndDrawAs<Callback24C>(e, scene, step, held, commands);
     else
         stepAndDrawAs<Callback24A>(e, scene, step, held, commands);
 }
 
-void drawChildrenOf(EmitterSlot* e, EmitterHandler& scene, bool step, bool held, uint32_t cmds) {
+void drawChildrenOf(EmitterSlot* e, EmitterHandler& scene, bool held, uint32_t cmds) {
     Callback24B h;
     static_cast<EmitterHandler&>(h) = scene;
-    if (step) {
-        h.step(e);
-        if (e->m20 == -1)
-            return;
-        for (ParticleSlot* p = e->headA; p;) {
-            if (p->age >= p->life) {
-                p = releaseParticle(p);
-                continue;
-            }
-            movePlain(e, p);
-            leaveBehind(e, p);
-            p = p->next;
-        }
-    }
     gCalls.push_back("A" + hex(wordsAddress(h.drawChildren(reinterpret_cast<uint32_t*>(wordsAt(cmds)), e, held))));
     scene = h;
 }
@@ -915,6 +933,7 @@ int main() {
     ParticleSlot* (*realShapes[kEmitShapes])(EmitterSlot*);
     std::memcpy(realShapes, gEmitShapes, sizeof realShapes);
     installShapes<0>();
+    albw::setStopHook(onStop);
     albw_test::loadGameTablesFromEnv();   // shapes 5 and 6's point lists; without them those shapes stop
     std::string line;
     while (std::getline(std::cin, line)) {
@@ -935,18 +954,26 @@ int main() {
         }
         if (fn == "tables") {
             std::string h;
-            for (std::vector<Vec3>* t : {&gVectors, &gDirections}) {
-                in >> h;
-                if (h.size() != kRandomVectors * 24)
+            static float weights[kWeights];
+            const struct {
+                float* to;
+                uint32_t count;
+            } tables[3] = {{&gVectors[0].x, kRandomVectors * 3}, {&gDirections[0].x, kRandomVectors * 3}, {weights, kWeights}};
+            for (int k = 0; k < 3; ++k) {
+                if (!(in >> h) && k == 2)
+                    break;
+                if (h.size() != tables[k].count * 8)
                     fail("a table of the wrong size");
                 std::vector<uint8_t> bytes(h.size() / 2);
                 for (size_t i = 0; i < bytes.size(); ++i)
                     bytes[i] = uint8_t(std::stoul(h.substr(2 * i, 2), nullptr, 16));
-                for (uint32_t i = 0; i < kRandomVectors * 3; ++i) {
+                for (uint32_t i = 0; i < tables[k].count; ++i) {
                     uint32_t w;
                     std::memcpy(&w, &bytes[4 * i], 4);   // little-endian, as the hosts we build on are
-                    (&(*t)[0].x)[i] = albw_f32_from_bits(w);
+                    tables[k].to[i] = albw_f32_from_bits(w);
                 }
+                if (k == 2)
+                    gWeights = weights;
             }
             gRandomVectors = gVectors.data();
             gRandomDirections = gDirections.data();
@@ -1109,13 +1136,12 @@ int main() {
             else if (fn == "simplestep")
                 updateSimpleEmitter(gLastSystem, static_cast<EmitterSlot*>(t));
             else if (fn == "draw" || fn == "frame")
-                stepAndDraw(static_cast<EmitterSlot*>(t), *static_cast<EmitterHandler*>(gScene.at(arg).host), number & 2, fn == "frame",
+                stepAndDraw(static_cast<EmitterSlot*>(t), *static_cast<EmitterHandler*>(gScene.at(arg).host), number & 6, fn == "frame",
                             number & 1, cmds);
             else if (fn == "leave")
                 leaveBehind(static_cast<EmitterSlot*>(t), static_cast<ParticleSlot*>(gScene.at(arg).host));
-            else if (fn == "children" || fn == "childframe")
-                drawChildrenOf(static_cast<EmitterSlot*>(t), *static_cast<EmitterHandler*>(gScene.at(arg).host), fn == "childframe",
-                               number & 1, cmds);
+            else if (fn == "children")
+                drawChildrenOf(static_cast<EmitterSlot*>(t), *static_cast<EmitterHandler*>(gScene.at(arg).host), number & 1, cmds);
             else if (fn == "write")
                 gParticleWriters[number](static_cast<ParticleSlot*>(t));
             else if (fn == "end")

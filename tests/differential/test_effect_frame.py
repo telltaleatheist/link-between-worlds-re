@@ -83,7 +83,8 @@ TABLES = BASE + SPAN             # the two tables of random vectors, 0x1800 byte
 KIND_SIZE = {'sys': 0x4F8, 'set': 0x5880, 'own': 0x288, 'emi': 0x2B0, 'dat': 0x900, 'rate': 0x10, 'par': 0x158, 'pa': 0x10,
              'ps': 0x18, 'heap': 4, 'hnd': 0x24, 'shd': 0x10, 'prm': 4, 'rnd': 0x34}
 PRINTED = ('sys', 'set', 'own', 'emi', 'par', 'pa', 'ps', 'hnd', 'cmd')
-VECTORS, DIRECTIONS = 0x00716454, 0x00716458
+VECTORS, DIRECTIONS, WEIGHTS = 0x00716454, 0x00716458, 0x007162C0
+TRAILS = (0x003F1AB8, 0x003F23C4)
 EFFECT_RANDOM = 0x007A3548
 ZEROS_GUARD, ZEROS = 0x007270E0, 0x007270E4
 # what effect_frame_cli compiles: this module's tests are fingerprinted over all of it (check.build)
@@ -140,7 +141,7 @@ class Scene:
         self.guard = 1       # the word of the guard of the static zeros at 0x007270E4
         self.entry = None    # (address, arguments) of a function run() has no name for
         self.then = None     # and of one called after each call of it, unless that stopped the emitter
-        self.between = None  # what the original's side does before that one, given it (tests/assets/effect_frame_cli.cpp does the same)
+        self.after = None    # and what the original's side does after that one, given it and the answer (ours does the same)
         self.answers = False # whether its answer is compared
         self.words = []      # and what ours is told of it, on the line
         self.draw = None     # the 14 words at 0x00716238, answered after the call
@@ -245,12 +246,15 @@ class Original:
             self.hooks.append(o.uc.hook_add(UC_HOOK_CODE, self._clear_stack, None, a, a))
         self.watch = block_compare.BlockWatch(o.uc, [(BASE, SPAN)])
         self.cover = Coverage(o, cover_starts)
+        for a in TRAILS:
+            self.hooks.append(o.uc.hook_add(UC_HOOK_CODE, self._trails, None, a, a))
         o.uc.ctl_flush_tb()
 
     def close(self):
         if getattr(self, 'old_tables', None):
             self.w32(VECTORS, self.old_tables[0])
             self.w32(DIRECTIONS, self.old_tables[1])
+            self.w32(WEIGHTS, self.old_tables[2])
         for h in self.hooks:
             self.o.uc.hook_del(h)
         self.o.uc.ctl_flush_tb()
@@ -274,6 +278,11 @@ class Original:
         self.calls.append('K%x,%x' % (n, e))
         self.w32(at, 0x51070000 | n)
         uc.reg_write(self.A.UC_ARM_REG_R0, at + 4)
+        self._ret(uc)
+
+    def _trails(self, uc, pc, size, user):   # the second handler's trails, not ported: nothing written
+        self.calls.append('T%x' % pc)
+        uc.reg_write(self.A.UC_ARM_REG_R0, uc.reg_read(self.A.UC_ARM_REG_R1))
         self._ret(uc)
 
     def _free(self, uc, pc, size, user):
@@ -310,9 +319,12 @@ class Original:
             self._ret(uc)
         return hook
 
-    def tables(self, vectors, directions):
-        """The two tables of random vectors (bytes) put in place, the old pointers kept for close()."""
-        self.old_tables = (self.u32(VECTORS), self.u32(DIRECTIONS))
+    def tables(self, vectors, directions, weights=None):
+        """The two tables of random vectors (bytes) put in place, and the 128 weights, the old pointers kept for close()."""
+        self.old_tables = (self.u32(VECTORS), self.u32(DIRECTIONS), self.u32(WEIGHTS))
+        if weights:
+            self.o.write(TABLES + 0x3000, weights)
+            self.w32(WEIGHTS, TABLES + 0x3000)
         self.o.write(TABLES, vectors)
         self.o.write(TABLES + 0x1800, directions)
         self.w32(VECTORS, TABLES)
@@ -365,13 +377,13 @@ class Original:
                 if scene.then:
                     if self.u32(target + 0x20) == 0xFFFFFFFF:
                         break
-                    if scene.between:
-                        scene.between(self)
                     r = o.call(*scene.then)
                 if fn in ('take', 'shape'):
                     self.calls.append('P%x' % r[0])
                 elif scene.answers:
                     self.calls.append('A%x' % r[0])
+                if scene.after:
+                    scene.after(self, r[0])
         finally:
             self.watch.stop()
         if scene.draw is not None:
@@ -446,7 +458,7 @@ class Coverage:
 
 def run_cases(c, name, cases, cover_starts, waive, tables=None, stand_ins=True):
     """cases: [(scene, fn, target, times)]. Both sides run each; every difference is a failed check. tables: the two
-    tables of random vectors (bytes), for both sides. stand_ins: the shapes stand in on both sides; off, both run the
+    tables of random vectors (bytes) and, where they are read, the 128 weights, for both sides. stand_ins: the shapes stand in on both sides; off, both run the
     game's own. The original's answers are returned."""
     orig = Original(cover_starts, stand_ins)
     if tables:
@@ -458,7 +470,7 @@ def run_cases(c, name, cases, cover_starts, waive, tables=None, stand_ins=True):
     orig.cover.check(c, name, waive)
     lines = [s.line('release' if fn == 'release0' else fn, t, n) for s, fn, t, n in cases]
     if tables:
-        lines.insert(0, 'tables %s %s' % (tables[0].hex(), tables[1].hex()))
+        lines.insert(0, 'tables ' + ' '.join(t.hex() for t in tables))
     if not stand_ins:
         lines.insert(0, 'shapes')
     r = subprocess.run([str(exe())], input=''.join(l + '\n' for l in lines), capture_output=True, text=True,

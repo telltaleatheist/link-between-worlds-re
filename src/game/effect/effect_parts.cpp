@@ -7,20 +7,71 @@
 #include "crt/arm_arith.h"
 #include "crt/arm_float.h"
 #include "game/common/not_ported.h"
+#include "game/effect/effect_motion.h"
 #include "game/effect/effect_particles.h"
 #include "game/engine/mtx_math.h"
 
 namespace albw {
 namespace effect {
 
-void turnTo(ParticleSlot* p, const float motion[3]) {
+void keepMotion(ParticleSlot* p, const float motion[3]) {
     bool moves = false;
     for (int k = 0; k < 3; ++k)
         moves = moves || albw_f32_bits_s(std::fabs(motion[k])) > 0x38D1B717;   // 0.0001; compared as integers, so a NaN moves
     if (moves)
         for (int k = 0; k < 3; ++k)
             p->startVelocity[k] = (motion[k] - p->startVelocity[k]) + p->startVelocity[k];
-    mtx34_transform_vector(p->offset, p->worldScaled, p->startVelocity);
+}
+void faceMotion(ParticleSlot* p) { mtx34_transform_vector(p->offset, p->worldScaled, p->startVelocity); }
+
+void fade(ParticleSlot* p, uint32_t at) {
+    const ParticleAlpha* const t = p->alphaTiming;
+    if (!t)
+        originalFaults(at, "a particle with no numbers for its alpha: read through null");
+    if (p->age <= t->inEnd)
+        p->alpha = p->alpha + t->in;
+    else if (p->age > t->outStart)
+        p->alpha = p->alpha + t->out;
+}
+void resize(ParticleSlot* p, uint32_t at) {
+    const ParticleScale* const t = p->scaleTiming;
+    if (!t)
+        originalFaults(at, "a particle with no numbers for its size: read through null");
+    if (p->age <= t->inEnd)
+        addTo(p->scale, t->in, 2);
+    else if (p->age > t->outStart)
+        addTo(p->scale, t->out, 2);
+}
+
+void slowSpin(ParticleSlot* p) {
+    for (float& v : p->angularVelocity)
+        v = v * p->data->spinDrag;
+}
+
+void scrollSecond(ParticleSlot* p, const EmitterData& d) {
+    addTo(p->m98 + 2, d.scrollA0, 2);
+    p->m8C = p->m8C + d.scroll8C;
+}
+void playSecondTexture(ParticleSlot* p, const EmitterSlot* e, uint32_t at) {
+    if (!(e->particleFlags & kSecondTexture))
+        return;
+    if (e->particleFlags & kPattern2)
+        playPattern(p, *e->data, 1, at);
+    if (e->particleFlags & kScrolls2) {
+        addTo(p->m98, e->data->scroll98, 2);
+        scrollSecond(p, *e->data);
+    }
+}
+
+namespace {
+float speedOf(const float v[3]) { return std::sqrt(albw_vfp_mla(albw_vfp_mla(v[0] * v[0], v[1], v[1]), v[2], v[2])); }
+}  // namespace
+
+float drawnHeight(const ParticleSlot* p) {
+    const float height = p->scale[1] * gParticleDraw.m30[1] * p->mAC;
+    if (!albw_fcmp_gt(p->data->stretch, 0.0f))
+        return height;
+    return albw_vfp_mla(height, speedOf(p->velocity) + speedOf(p->startVelocity), p->data->stretch);
 }
 
 // The second and third parts of each sum are added first.
@@ -60,6 +111,18 @@ uint32_t* writeBlock(const ParticleSlot* p, const float worldScaled[12], uint32_
     out[23] = 0;
     putBackward(out + 28, p->angle, 3);
     return out;
+}
+
+void writeWhole(const ParticleSlot* p, float height, uint32_t at) {
+    uint32_t* const out = writeBlock(p, p->worldScaled, at);
+    if (p->emitter->facesMotion)
+        putBackward(out + 24, p->offset, 3);
+    put(out + 2, p->alpha * p->mA8);
+    put(out + 9, height);
+    put(out + 10, p->scale[0] * gParticleDraw.m30[0] * p->mAC);
+    putBackward(out + 15, &p->m98[2], 2);
+    put(out + 17, p->cell2[1] - p->m98[1]);
+    put(out + 18, p->cell2[0] + p->m98[0]);
 }
 
 }  // namespace effect

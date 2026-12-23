@@ -5,8 +5,8 @@ particles, the emitter, its sets and its handler, every command, the draw's stat
   effect_children_draw    the second handler's draw of child particles (0x003F5734) on made-up emitters, held and not, written and not,
                           with particles whose life is over anywhere in the list
   effect_children_leave   what a particle leaves behind it (0x003F4E98, 0x003F58E8) on made-up ones: a trail, child particles, both
-  effect_children_player  frames of an emitter's step, its particles' move, what they leave and their child particles' draw, with the
-                          game's own shapes, on every emitter of the player's effect file whose particles leave a trail or have children
+
+test_effect_full.py runs both on every emitter of the kind in the player's effect file.
 """
 import random
 import struct
@@ -15,13 +15,12 @@ from check import test
 import test_effect_frame as tf
 import test_effect_particles as tp
 import test_effect_plain as pl
-from test_effect_frame import bits, run_cases, SYS, SETS, OWNS, RATES, PARS, ALPHAS, SCALES
+from test_effect_frame import bits, run_cases, SYS, SETS, OWNS, PARS, ALPHAS, SCALES
 from test_effect_emit import floats, random_tables
-from test_effect_particles import body, particle, colors, drawing, draw_state, CMDS, RAWS
+from test_effect_particles import body, particle, colors, drawing, draw_state, CMDS
 
 SRC = pl.SRC + ['tests/differential/test_effect_children.py']
 CHILDREN, LEAVE, START, MOVE, DRAW, DRAW_HELD = 0x003F5734, 0x003F4E98, 0x003F58E8, 0x003ED284, 0x003EF31C, 0x003F1234
-MOVE_PARENT, RELEASE = 0x003ED794, 0x003EA528
 tf.SIZES.update({CHILDREN: 436, LEAVE: 1532, START: 2548, MOVE: 1296, DRAW: 1544, DRAW_HELD: 408})   # docs/port-inventory.tsv
 TRAIL, BLOCKS = 0x710, 0x740   # where a made-up emitter's trail and fields are in its data
 
@@ -135,10 +134,10 @@ def draw(c):
     run_cases(c, 'draw', cases, [CHILDREN, MOVE, DRAW, DRAW_HELD], DRAW_WAIVE, tables=random_tables(rng))
 
 
-def trail(scene, e, d, p):
+def trail(scene, d, p, at=SETS[0]):
     """The particle's set, its trail some way round its ring."""
     rng = scene.rng
-    s = scene.add('set', SETS[0])
+    s = scene.add('set', at)
     scene.put(p, 0x148, 'I', s)
     scene.put(s, 0, 'I', p)
     scene.put(s, 0x5814, 'I', d)
@@ -178,19 +177,28 @@ def leave_scene(rng):
     scene.put(e, 0x86, 'H', rng.choice([rng.getrandbits(16), 0xFFFF, 0x1FF]))
     scene.put(e, 0x88, 'I', rng.getrandbits(32))
     if rng.random() < 0.6:
-        trail(scene, e, d, p)
+        trail(scene, d, p)
     elif rng.random() < 0.2:   # it could have one, but no set was free
         scene.put(d, 0x328, 'i', 5)
     if rng.random() < 0.7:
         scene.put(d, 0x548, 'I', scene.get(d, 0x548) | 1)
+    throwing(scene, e, d, [p], 1)
+    return scene, e, d, p
+
+
+def throwing(scene, e, d, items, pool):
+    """When the particles throw off child particles and what those start with, and the pool they come from, from PARS[pool] on."""
+    rng = scene.rng
     life = rng.choice([1, 10, 60, rng.randint(0, 400)])
     timing = lambda: rng.choice([0, life, life - 1, 1, rng.randint(-5, 400)])
     every = rng.choice([0, 0, 1, 3, 10])
     scene.put(d, 0x560, '4i', rng.choice([1, 1, 2, 3, 0, -1]), rng.choice([0, 0, 50, 99, 100, 130, -20, 0x7FFFFFFF]), life, every)
-    scene.put(p, 0x154, 'I', rng.choice([0, bits(float(every)), bits(every + 1.0), bits(every - 1.0), bits(2147483648.0), scene.f(0, 10)]))
+    for p in items:
+        scene.put(p, 0x154, 'I', rng.choice([0, bits(float(every)), bits(every + 1.0), bits(every - 1.0), bits(2147483648.0), scene.f(0, 10)]))
     if rng.random() < 0.05:   # the one life for which no interval means every frame, whatever the counter says
         scene.put(d, 0x568, '2i', 1, 0)
-        scene.put(p, 0x154, 'I', rng.choice([bits(-1.0), 0x7FC00000]))
+        for p in items:
+            scene.put(p, 0x154, 'I', rng.choice([bits(-1.0), 0x7FC00000]))
     floats(scene, d, 0x574, 5, -2, 2)
     floats(scene, d, 0x588, 1, -10, 10)
     floats(scene, d, 0x630, 7, 0, 1.3)
@@ -202,24 +210,23 @@ def leave_scene(rng):
     floats(scene, d, 0x6C4, 2, 0, 2)
     # The pool: one of the two after the last taken is free, or none is.
     room = rng.choice([1, 2, 8])
-    for i, q in enumerate(PARS[1:1 + room]):
+    for i, q in enumerate(PARS[pool:pool + room], pool):
         scene.add('par', q)
         particle(scene, q, e, d, 0)
         scene.put(q, 0x138, 'I', 0 if rng.random() < 0.8 else d)
         scene.put(q, 0x60, 'I', scene.add('pa', ALPHAS[i]))
         scene.put(q, 0x6C, 'I', scene.add('ps', SCALES[i]))
-    scene.put(SYS, 0x32C, 'I', PARS[1])
+    scene.put(SYS, 0x32C, 'I', PARS[pool])
     scene.put(SYS, 0x44C, 'i', room)
     scene.put(SYS, 0x458, 'I', rng.randrange(room))
     if rng.random() < 0.5:   # child particles there already
-        q = scene.add('par', PARS[12])
+        q = scene.add('par', PARS[20])
         particle(scene, q, e, d, 0)
         scene.put(e, 0xE0, 'I', q)
         scene.put(e, 0xE8, 'I', q)
         scene.put(e, 0x10, 'i', 1)
     scene.guard3, scene.guard4 = [rng.choice([1, 1, 1, 0, 2]) for _ in range(2)]
     scene.erand = [rng.getrandbits(32) for _ in range(4)]
-    return scene, e, d, p
 
 
 LEAVE_WAIVE = []
@@ -230,61 +237,3 @@ def leave(c):
     rng = random.Random(0x3F4E98)
     cases = [left(scene, e, p) for scene, e, d, p in (leave_scene(rng) for _ in range(6000))]
     run_cases(c, 'leave', cases, [LEAVE, START], LEAVE_WAIVE, tables=random_tables(rng))
-
-
-# --- the player's own effects ---
-
-def moved(e):
-    """Each particle of the first list let go at the end of its life, or else moved, by the plain particles' code, and given to LEAVE."""
-    def between(side):
-        p = side.u32(e + 0xDC)
-        while p:
-            age, life = struct.unpack('<2i', side.o.read(p, 8))
-            if age >= life:
-                p = side.o.call(RELEASE, [p])[0]
-                continue
-            side.o.call(MOVE_PARENT, [e, p])
-            side.o.call(LEAVE, [e, p])
-            p = side.u32(p + 0x140)
-    return between
-
-
-@test('effect_children_player', sources=SRC)
-def player(c):
-    import arm_original
-    rng = random.Random(0x372)
-    emitters, d8 = tp.effect_file()
-    o = arm_original.original()
-    cases, whose, parents, trails = [], [], 0, 0
-    for at in emitters:
-        data = bytearray(d8[at:at + 0x900].ljust(0x900, b'\0'))
-        word = lambda off: struct.unpack_from('<I', data, off)[0]
-        if word(0) != 1 or word(4) >> 22 & 1:
-            continue
-        children, trailing = word(0x548) & 1, word(0x328) == 5
-        parents += children
-        trails += trailing
-        struct.pack_into('<I', data, 0x138, 0)   # its curves: a place in the file
-        numbers, record = tp.picked(o, bytes(data), word(0x190), children)
-        for times in (3, 30, 150) if children or trailing else (8,):
-            scene, e, h = pl.player_scene(o, rng, bytes(data), record, 1)
-            for i in range(2):   # sets for the particles to start
-                scene.add('set', SETS[i])
-            scene.put(SYS, 0x33C, 'I', SETS[0])
-            scene.put(SYS, 0x450, 'i', 2)
-            scene.put(SYS, 0x45C, 'I', 1)
-            scene.entry, scene.then, scene.between = (tf.UPDATE, [SYS, e]), (CHILDREN, [h, CMDS + 0x10, e, 0]), moved(e)
-            scene.answers, scene.arg, scene.words = True, h, ['n=0', 'cmds=%x' % (CMDS + 0x10)]
-            cases.append((scene, 'childframe', e, times))
-            whose.append(at)
-    c.check(parents == 48 and trails == 17, 'the file has %d emitters with child particles and %d with trails' % (parents, trails))
-    theirs = run_cases(c, 'player', cases, [], [], tables=random_tables(rng), stand_ins=False)
-    drew, trailed = set(), set()
-    for (calls, errno, pieces, stray), which in zip(theirs, whose):
-        if calls.count('A') - calls.count('A%x' % (CMDS + 0x10)) > 0:
-            drew.add(which)
-        blocks = dict(b[1:].split(':')[:2] for b in pieces.split())
-        if any(int(blocks['%x' % s][2 * 0x580C:2 * 0x5810], 16) for s in SETS[:2]):   # its count of places
-            trailed.add(which)
-    c.check(len(drew) >= 40, 'only %d of the emitters drew a child particle' % len(drew))
-    c.check(len(trailed) >= 15, 'only %d of the emitters laid a trail' % len(trailed))
