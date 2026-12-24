@@ -10300,7 +10300,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00340704	416	unmatched		unknown	no evidence	src/game/player/player_move.cpp albw::player::PlayerPart604::enter	link_move				
 003408A4	16	honest	src/work7/gpt18/func_003408A4.cpp	unknown	no evidence	src/work7/gpt18/func_003408A4.cpp (upstream source, built natively)	upstream_unknown_9		free		
 003408B4	200	unmatched		unknown	no evidence						
-0034097C	2180	unmatched		unknown	no evidence						
+0034097C	2180	unmatched		unknown	no evidence	src/game/player/player_good_place.cpp albw::player::PlayerPart604::ballsAndEdge	link_good_place,link_good_place_kept,link_good_place_room				
 00341200	32	honest	src/work7/gpt18/func_00341200.cpp	unknown	no evidence				layout		
 00341220	12	honest	src/work8/lead/matched_1020/00341220.cpp	unknown	no evidence				layout		0034122C
 0034122C	20	honest	src/work8/opus_tiny/f34122C.cpp	unknown	no evidence	src/work8/opus_tiny/f34122C.cpp (upstream source, built natively)	upstream_unknown_9		free		
@@ -10313,8 +10313,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003417D0	8	honest	src/work4/agent2/b5/func_001E536C.cpp	unknown	no evidence	src/game/player/player_move.cpp albw::player::PlayerPart604::asked3417D0	link_move		free		
 003417D8	224	honest	src/work8/lead/matched_1020/003417D8_replace_pragma1126.c	unknown	no evidence	src/game/player/link_touch.cpp albw::player::PlayerPart604::asked3417D8	link_touch_kept		casts		
 003418B8	40	honest	src/work7/gpt18/func_003418B8.cpp	unknown	no evidence	src/game/player/player_move.cpp albw::player::PlayerPart604::asked3418B8	link_move		free		
-003418E0	340	unmatched		unknown	no evidence						
-00341A34	508	unmatched		unknown	no evidence						
+003418E0	340	unmatched		unknown	no evidence	src/game/player/player_good_place.cpp albw::player::PlayerPart604::ballMeets	link_good_place,link_good_place_kept,link_good_place_room				
+00341A34	508	unmatched		unknown	no evidence	src/game/player/player_good_place.cpp albw::player::PlayerPart604::keepPlace	link_good_place,link_good_place_kept,link_good_place_room				
 00341C30	248	unmatched		unknown	no evidence						
 00341D28	2204	unmatched		unknown	no evidence	src/game/player/player_balls.cpp albw::player::PlayerPart604::hold	link_balls,link_balls_told				
 003425C4	288	unmatched		unknown	no evidence						
@@ -19446,7 +19446,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0053FB04	32	honest	src/work7/gpt21/func_0053FB04.cpp	unknown	no evidence	src/game/player/player_step.cpp albw::player::StateMachine::roundsCorners	link_step		free		
 0053FB24	8	honest	src/work8/lead/matched_1020/0053FB24.cpp	game-ui	callers: all 2 callers are game-ui				layout		0053FB2C
 0053FB2C	336	honest	src/work8/fam_rtti2/func_0053FB2C.cpp	unknown	no evidence				layout		
-0053FC7C	132	honest	src/work8/lead/matched_1020/0053FC7C_replace_pragma1126.c	unknown	no evidence				casts		
+0053FC7C	132	honest	src/work8/lead/matched_1020/0053FC7C_replace_pragma1126.c	unknown	no evidence	src/game/player/player_good_place.cpp albw::player::StateMachine::keepsNoPlace	link_good_place,link_good_place_kept,link_good_place_room		casts		
 0053FD00	36	honest	src/work7/gpt21/func_0053FD00.cpp	unknown	no evidence	src/game/player/player_balls.cpp albw::player::StateMachine::strikes	link_balls		free		
 0053FD24	12	honest	src/work5/templater/gen/func_0053FD24.cpp	unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070FB60::check53FD24	read_ahead_strip,read_ahead		layout		0053FD30
 0053FD30	440	unmatched		unknown	no evidence	src/game/player/state_machine.cpp albw::player::StateMachine::check53FD30	link_machine_check, link_machine_update				
@@ -19455,7 +19455,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0053FF0C	36	honest	src/work7/gpt21/func_0053FF0C.cpp	unknown	no evidence	src/game/player/link_motion.cpp StateMachine::getsThing	link_motion_choice		free		
 0053FF30	8	honest	src/work8/nm2/fwd/f_0053FF30.cpp	unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070FB60::stateFlag4000 (runs on into 0x0053FF38)	startup_calc_input		layout		0053FF38
 0053FF38	32	honest	src/work8/auto/var/v_0053FF38_from_0053F910.cpp	unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070FB60::stateFlag4000 (with 0x0053FF30)	startup_calc_input		free		
-0053FF58	180	honest	src/work8/lead/matched_1020/0053FF58_replace_pragma1126.c	unknown	no evidence				layout		
+0053FF58	180	honest	src/work8/lead/matched_1020/0053FF58_replace_pragma1126.c	unknown	no evidence	src/game/player/player_good_place.cpp albw::player::StateMachine::staysPut	link_good_place,link_good_place_kept,link_good_place_room		layout		
 0054000C	60	honest	src/work7/ds7/probe_batch2.cpp	unknown	no evidence	src/game/player/link_motion.cpp StateMachine::shieldInHand	link_motion_choice		layout		
 00540048	60	honest	src/work8/lead/matched_1020/00540048_replace_pragma1126.c	unknown	no evidence	src/game/player/player_frame.cpp albw::player::StateMachine::takesItems	link_frame		casts		
 00540084	64	honest	src/work7/ds7/probe_batch12.cpp	unknown	no evidence	src/game/player/player_step.cpp albw::player::StateMachine::heldToFloor	link_step		layout		
@@ -20081,7 +20081,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00556E94	12	honest	src/work5/templater/gen/func_00556E94.cpp	unknown	no evidence				layout		
 00556EA0	56	honest	src/work7/gpt29/func_00556EA0.cpp	unknown	no evidence				layout		
 00556ED8	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence	src/game/player/effect_slots.cpp albw::player::EffectSlotJoint::isType	link_slots_joint		layout		
-00556F8C	24	honest	src/work5/templater/gen/func_00556F8C.cpp	unknown	no evidence				layout		
+00556F8C	24	honest	src/work5/templater/gen/func_00556F8C.cpp	unknown	no evidence	src/game/player/player_good_place.cpp albw::player::StateMachine::staysPut	link_good_place		layout		
 00556FA4	432	honest	src/work8/lead/matched_1020/00556FA4_replace_drafter_1211.cpp	player	vtable: 4 labelled in its table(s) agree				layout		
 00557154	180	honest	src/work7/ds7/chain2base.cpp	player	sandwich: 1 unlabelled between 00556FA4 and 00557208				layout		
 00557208	36	honest	src/work7/gpt29/func_00557208.cpp	player	vtable: 2 labelled in its table(s) agree				layout		

@@ -98,7 +98,7 @@ StepParts gStepParts = {
         LineQuery asked = question;   // how long the way is, is written into it
         return CollisionMgr::ball(CollisionMgr::sInstance, asked, 0xFF, least, most);
     },
-    [](PlayerPart604&) { notPorted(0x0034097C); },
+    [](PlayerPart604& moves) { moves.ballsAndEdge(); },
     [](PlayerPart604& moves) { moves.roundCorner(); },
     [](uint8_t kind) { sound::groundSound(kind); },
     searchStandIn,

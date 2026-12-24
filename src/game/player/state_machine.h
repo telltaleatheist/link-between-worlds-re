@@ -543,6 +543,9 @@ public:
     bool falling() const { return uint16_t(current) == 0x11; }   // 0x0053F7B8, the other way round
     bool slipsAtWalls() const;       // 0x0053F6D8: held by a wall with no floor under him he is let down a little, but in some states
     bool strikes() const;            // 0x0053FD00: three of a weapon's, in which the ball at his head goes with it
+    // What is asked before a place is kept that he can be put back at (0x0034097C; player_good_place.cpp).
+    bool keepsNoPlace();             // 0x0053FC7C: not in this state, or not yet, or he is in deep water
+    bool staysPut();                 // 0x0053FF58: asked nothing on firm ground, he stays exactly where he is; not when hurt, pushing or pulling
     // 0x0053FD30 (11 callers)
     bool check53FD30(uint32_t flag);
     // 0x00362834: +0x20 to +0x2C cleared, +0x3C to -1.

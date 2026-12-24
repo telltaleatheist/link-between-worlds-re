@@ -2277,11 +2277,13 @@ address	upstream_source	left_out	ours	story
 0053F9C0	src/work8/auto/var/v_0053F9C0_from_0053F7B0.cpp	yes	src/game/graphics/place_light.cpp	ALBW-391
 0053F9C8	src/work8/lead/matched_1020/0053F9C8_replace_pragma1126.c	yes	src/game/player/link_shown.cpp	ALBW-460
 0053FB04	src/work7/gpt21/func_0053FB04.cpp	yes	src/game/player/player_step.cpp	ALBW-466
+0053FC7C	src/work8/lead/matched_1020/0053FC7C_replace_pragma1126.c	yes	src/game/player/player_good_place.cpp	ALBW-482
 0053FD00	src/work7/gpt21/func_0053FD00.cpp	yes	src/game/player/player_balls.cpp	ALBW-481
 0053FD24	src/work5/templater/gen/func_0053FD24.cpp	yes	src/game/common/world_objects.cpp	ALBW-412
 0053FF0C	src/work7/gpt21/func_0053FF0C.cpp	yes	src/game/player/link_motion.cpp	ALBW-441
 0053FF30	src/work8/nm2/fwd/f_0053FF30.cpp	yes	src/game/common/world_objects.cpp	ALBW-344
 0053FF38	src/work8/auto/var/v_0053FF38_from_0053F910.cpp	yes	src/game/common/world_objects.cpp	ALBW-344
+0053FF58	src/work8/lead/matched_1020/0053FF58_replace_pragma1126.c	yes	src/game/player/player_good_place.cpp	ALBW-482
 0054000C	src/work7/ds7/probe_batch2.cpp	yes	src/game/player/link_motion.cpp	ALBW-441
 00540048	src/work8/lead/matched_1020/00540048_replace_pragma1126.c	yes	src/game/player/player_frame.cpp	ALBW-461
 00540084	src/work7/ds7/probe_batch12.cpp	yes	src/game/player/player_step.cpp	ALBW-466
@@ -2425,6 +2427,7 @@ address	upstream_source	left_out	ours	story
 00556E64	src/work5/templater/gen/func_00556E64.cpp	yes	src/game/common/world_objects.cpp	ALBW-177
 00556E7C	src/work7/gpt21/func_00556E7C.cpp	yes	src/game/common/world_objects.cpp	ALBW-179
 00556ED8	src/work7/ds7/chain2base.cpp	no	src/game/player/effect_slots.cpp	ALBW-214
+00556F8C	src/work5/templater/gen/func_00556F8C.cpp	yes	src/game/player/player_good_place.cpp	ALBW-482
 005582E8	src/work8/lead/matched_1020/005582E8.cpp	yes	src/game/common/follow_view.cpp	ALBW-356
 005583F8	src/work8/opus3/005583F8.c	yes	src/game/streetpass/bounty_rule.cpp	ALBW-78
 005591B4	src/work7/ds7/chain2base.cpp	no	src/game/player/effect_slots.cpp	ALBW-215

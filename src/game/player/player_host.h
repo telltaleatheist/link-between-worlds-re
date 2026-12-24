@@ -135,7 +135,7 @@ public:
     void call2DEFCC(SoundObject711F50*) override { notPorted(0x002DEFCC); }
     int32_t actor6C(FoundActor*) override { notJoined(0x00706E20); }
     bool isActorType725B44(FoundActor*) override { notJoined(0x00725B48); }
-    void call341A34(PlayerPart604*, float*, int32_t, int32_t) override { notPorted(0x00341A34); }
+    void call341A34(PlayerPart604* p604, float* position, int32_t a, int32_t b) override { p604->keepPlace(position, a != 0, b != 0); }
     Object70FB60*object70FB60() override { notJoined(0x0070FB60); }
     const CameraRow*cameraRow(uint32_t) override { notJoined(0x00708AA0); }
     void call120FBC(Object708998Part18*, StageHandle*, const float*, const CameraRow*, uint32_t, uint32_t, const float*) override { notJoined(0x00120FBC); }

@@ -176,7 +176,7 @@ public:
     // A place he can be put back at (0x28 bytes; 0x003441D8 clears its room alone, and whoever makes one gives it the rest).
     struct Place {
         float at[3] = {};    // +0x00
-        float m0C[3] = {};   // +0x0C: the same place, in all that is ported
+        float m0C[3] = {};   // +0x0C: the same place, or in `good` the one before it
         Room room;           // +0x18
         uint8_t m24 = 0;     // +0x24
     };
@@ -248,6 +248,14 @@ public:
     // 0x00341D28 (player_balls.cpp; docs/link.md, "The balls that hold him"): he is held by the floor and the walls. `tells`: his listener
     // is told of what they meet; `pushed`: he is moved out of it.
     void hold(bool tells, bool pushed);
+    // 0x0034097C (player_good_place.cpp; docs/link.md, "Where he last stood well"): the balls that hold him, and then whether this is a place
+    // he can be put back at, moved in from an edge.
+    void ballsAndEdge();
+    // 0x00341A34: a place kept as `good`, and with those before it when it is more than 1.5 from the last two. `all`: it is every one of them.
+    // False when a ball his size meets something there, which `anywhere` does not ask.
+    bool keepPlace(const float at[3], bool all, bool anywhere);
+    // 0x003418E0: whether a ball let down onto `at` meets something. `gathered`: only the faces gathered before are asked.
+    bool ballMeets(const float at[3], bool gathered);
     // 0x00552FC0: he stands on something.
     bool stands() const { return (ground.flags & 9) != 0 || m168 != 0; }
 
@@ -359,6 +367,9 @@ private:
     void holdHead(bool tells, bool pushed);
     void holdLow(bool pushed);
     void moveBy(const float way[3], bool first);
+    // Those of the place he can be put back at.
+    bool onlyGround(bool floats) const;
+    int32_t floorApart(const float at[3], uint32_t layers);
 };
 
 // A thing he has on a button (12 bytes; 0x002D4678): the three at his +0x694.

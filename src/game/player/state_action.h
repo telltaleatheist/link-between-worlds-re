@@ -118,6 +118,14 @@ struct StandInFields<1> {
     uint8_t mD7 = 0;      // +0xD7: set, in 0x23 and 0x26 (a Like Like has him)
 };
 template <>
+struct StandInFields<2> {
+    int32_t m160 = 0;     // +0x160: not 0, and he does not stay exactly where he is
+};
+template <>
+struct StandInFields<6> {
+    int32_t m144 = 0;     // +0x144: the same
+};
+template <>
 struct StandInFields<20> {
     float m100[3] = {};   // +0x100: where the camera looks as he rides the broom
 };
