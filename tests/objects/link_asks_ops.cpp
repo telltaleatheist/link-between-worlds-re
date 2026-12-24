@@ -13,6 +13,7 @@
 #include "game/common/met_actors.h"
 #include "game/common/object_0070bb18.h"
 #include "game/common/world_objects.h"
+#include "game/player/link_leap.h"
 #include "game/player/player.h"
 #include "game/player/player_host.h"
 #include "game/player/player_parts.h"
@@ -108,6 +109,11 @@ albw::Actor* actorOf(uint32_t i) {
         kept<QuietActor<albw::Actor00725F18>>(),
         kept<QuietActor<albw::Actor00725B28>>(), kept<QuietActor<albw::Actor007279C4>>()};
     return i < sizeof made / sizeof *made ? made[i] : linkMade();
+}
+
+// Whether a leap's ball met something, and the last thing that counted (its kind is 0x1F until one does).
+std::string metBy(const LeapProbe& probe, bool met) {
+    return hex(met) + "," + hex(probe.kind) + (probe.kind == 0x1F ? "" : "," + hex(probe.surface) + "," + three(probe.normal));
 }
 
 // One of the game's answers asked for by itself, with what its callers give it.
@@ -299,6 +305,33 @@ std::string asked(GameHost& host, const std::string& what, const std::vector<std
         host.call587B50(sound, name(0), 0);
     } else if (what == "music") {
         return hex(uint32_t(host.call540304(sound)));
+    } else if (what == "meets") {   // a leap's ball told of one thing
+        LeapProbe probe;
+        host.call377220(&probe, p.m2CC, 0.2f, int32_t(x(4)), int32_t(x(5)));
+        probe.facing = uint8_t(x(6));
+        probe.way = x(7);
+        albw::LineAnswer answer;
+        answer.kind = uint16_t(x(0));
+        for (int i = 0; i < 3; ++i)
+            answer.normal[i] = f(1 + size_t(i));
+        return metBy(probe, probe.told.met(answer));
+    } else if (what == "leap") {
+        LeapProbe probe;
+        host.call377220(&probe, p.m2CC, 0.2f, 1, 1);
+        uint32_t way = x(0);
+        const int32_t met = host.call5465D0(&m.action(), &probe, &way, f(1), f(2));
+        return metBy(probe, met != 0) + "," + hex(way);
+    } else if (what == "ball") {
+        LeapProbe probe;
+        host.call377220(&probe, p.m2CC, f(6), int32_t(x(7)), int32_t(x(8)));
+        const float from[3] = {f(0), f(1), f(2)}, to[3] = {f(3), f(4), f(5)};
+        return metBy(probe, probe.goes(from, to));
+    } else if (what == "lands") {
+        p.m604->ground.kind = uint8_t(x(0));
+        if (w.size() > 1)
+            sound->player = nullptr;
+        host.call4EB5E8(sound);
+        sound->player = &p;
     } else if (what == "variable") {
         host.GameHost::call4102BC(int32_t(x(0)), int32_t(x(1)));
     } else {

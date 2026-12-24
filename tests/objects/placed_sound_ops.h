@@ -77,6 +77,10 @@ inline bool op(const std::string& op, const std::string& text, std::string& answ
         albw::Actor006F64F4* a = actor();
         const std::string name = word();
         answer = hex(a->playSound(sead::SafeString(name.c_str()), record()) ? 1 : 0);
+    } else if (what == "playf") {
+        albw::Actor006F64F4* a = actor();
+        const std::string name = word();
+        answer = hex(a->playFollowingSound(sead::SafeString(name.c_str()), record()) ? 1 : 0);
     } else if (what == "step") {
         std::string who;
         in >> who;

@@ -26,10 +26,10 @@ WALKS, FIRE, VARIABLE = 0x002D56A8, 0x0018B874, 0x004102BC
 ANSWERED = (WALKS, FIRE, VARIABLE)
 # Not ported and not answered: both sides stop there. What his states ask, and what makes each kind of action that isn't
 STOPS = (
-    0x00147DBC, 0x00148354, 0x00148724, 0x0014E500, 0x001DD3A0, 0x001E4090, 0x001E5FC4, 0x001E6778, 0x001E8A70, 0x002706E0, 0x0028D700,
-    0x0029218C, 0x00296098, 0x002964B8, 0x002C1658, 0x002D3110, 0x002DEFCC, 0x002FDB08, 0x003249B4, 0x00377220, 0x004D80EC, 0x004E2880, 0x004EA118,
-    0x004EAF8C, 0x004EB418, 0x004EB5E8, 0x004EBA34, 0x00510288, 0x00510388, 0x00519D38, 0x0052E2B8, 0x0052E7D8, 0x0053F2D4, 0x0053F958, 0x005416A0,
-    0x005465D0, 0x00556068, 0x00568068, 0x00361FA4, 0x00361B04, 0x00361BEC, 0x00362198)
+    0x00147DBC, 0x00148354, 0x00148724, 0x001DD3A0, 0x001E4090, 0x001E5FC4, 0x001E6778, 0x001E8A70, 0x002706E0, 0x0028D700,
+    0x0029218C, 0x00296098, 0x002964B8, 0x002C1658, 0x002D3110, 0x002DEFCC, 0x002FDB08, 0x003249B4, 0x004D80EC, 0x004E2880, 0x004EA118,
+    0x004EAF8C, 0x004EB418, 0x004EBA34, 0x00510288, 0x00510388, 0x00519D38, 0x0052E2B8, 0x0052E7D8, 0x0053F2D4, 0x0053F958, 0x005416A0,
+    0x00556068, 0x00568068, 0x00361FA4, 0x00361B04, 0x00361BEC, 0x00362198)
 KINDS = (
     0x0032079C, 0x00347950, 0x00366FC8, 0x002DD468, 0x002D6F2C, 0x003782D4, 0x0038EFE8, 0x002DCA80, 0x00379068, 0x0028F108, 0x002DBAF4,
     0x0038DF24, 0x002567B0, 0x00365C84)
@@ -235,6 +235,33 @@ class LinkAsksOps:
             run(0x00587B50, sound, named(w[0]), 0)
         elif what == 'music':
             return '%x' % run(0x00540304, sound)
+        elif what in ('meets', 'leap', 'ball'):   # a leap's ball: told of one thing, sent as an action sends it, or from a place to another
+            o.o.write(THING, bytes(0x100))
+            answer, action, places = THING + 0x40, THING + 0x80, THING + 0xC0
+            met = lambda did: '%x,%x' % (did != 0, u(THING + 0x1C) >> 16) + (
+                '' if u(THING + 0x1C) >> 16 == 0x1F else ',%x,%s' % (o.u8(THING + 0x1C), words(THING + 0x20, 3)))
+            if what == 'meets':
+                run(0x00377220, THING, u(him + 0x2CC), x(4), x(5), floats=[0x3E4CCCCD])
+                o.o.write(THING + 0x32, bytes([x(6)]))
+                put(THING + 0x2C, x(7))
+                o.o.write(answer + 4, numbers(1))
+                o.o.write(answer + 0x20, struct.pack('<H', x(0)))
+                return met(run(0x0037709C, THING, answer))
+            if what == 'leap':
+                run(0x00377220, THING, u(him + 0x2CC), 1, 1, floats=[0x3E4CCCCD])
+                put(action + 0x28, him)
+                put(action + 0x30, him + 0x3D0)
+                put(places, x(0))
+                return met(run(0x005465D0, action, THING, places, floats=reals(1))) + ',%x' % u(places)
+            run(0x00377220, THING, u(him + 0x2CC), x(7), x(8), floats=[x(6)])
+            o.o.write(places, numbers(0, 6))
+            return met(run(0x00376DF8, THING, places, places + 0xC))
+        elif what == 'lands':   # on a kind of ground; and with a number more, with no Link for the sound system
+            o.o.write(moves + 0x33C, bytes([x(0)]))
+            if len(w) > 1:
+                put(sound + 0x58, 0)
+            run(0x004EB5E8, sound)
+            put(sound + 0x58, him)
         elif what == 'variable':
             run(0x004102BC, x(0), x(1))
         else:

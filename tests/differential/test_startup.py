@@ -2022,6 +2022,29 @@ def step_sounds(c):
     startup_run.run(c, 'startup_step_sounds', cases, waive=STEP_WAIVE, functions=STEP_FUNCTIONS, dead=STEP_DATA + STEP_APART)
 
 
+@test('startup_following_sound', sources=startup_run.SOURCES + ME)
+def following_sound(c):
+    """A sound that goes with its actor whatever the archive says of it (0x0014E500, src/game/actor/placed_sound.cpp), on the
+    made-up actors and archive of startup_placed_sounds: with a record and without, one there and one not, one its kind has a
+    sound of its own for, one that may not be played, and names that are cut."""
+    kind = startup_run.startup_soundcmd.startup_placed_sound.kind_name
+    own = kind(startup_run.arm_original.code_bin_path().read_bytes(), 1)
+    start = [POPEN % 0xFFFFFFFF, 'sring 1', 'ssnd 0 0 1', 'sinfo 4000002 0 0', 'sworld 0', 'sactor 1 1 0 0 7',
+             'sactor 1 1 0 0 9', 'pskind 0 2 3', 'pskind 1 18 4', 'sid x 5', 'sid y 6',
+             'sapos 0 3f800000 40000000 40400000', 'sapos 1 c0800000 0 bf800000']
+    w = lambda *ops: (NORMAL, start + list(ops))
+    play = lambda name, a=0, r=0: 'pscall playf %x %s %x' % (a, name, r)
+    cases = [w(*marks, play('x', r=1), play('x'), play('y', r=1), play('x', 1), 'sapos 0 41200000 0 0', play('x'), play('zz', r=1), play('zz'))
+             for marks in ((), ('psup 5 10000000',))]
+    cases += [w('psup 5 %x' % u, play('x'), play('x'), play('x', 1), play('y'), play('x')) for u in (1, 4, 8, 2)]
+    cases.append(w('psup 5 8000', play('x', r=1), 'sid x_%s 21' % own, play('x', r=1), play('x'), 'psup 21 1', play('x')))
+    cases.append(w(play('*3f'), play('*40'), play('*80'), play('*40001')))
+    cases.append(w(*['soget ffffffff'] * 0x60, play('x')))
+    # A scan that found a string's end has counted at most 0x40000 (0x0014E574)
+    startup_run.run(c, 'startup_following_sound', cases, waive=[(0x0014E574, 'failed')], functions=[(0x0014E500, 252)],
+                    dead=_runs(0x0014E5F4, 0x0014E5F8))
+
+
 @test('startup_sound_commands', sources=startup_run.SOURCES + ME)
 def sound_commands(c):
     """The sound commands the event scripts run, through the dispatcher (0x0032178C) after main (tests/objects/

@@ -2637,7 +2637,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0014E428	56	honest	src/work7/gpt23/func_0014E428.cpp	unknown	no evidence	src/game/actor/placed_actor.cpp albw::Actor006F64F4::makeModel	enemy_made_kinds,enemy_made_ways		layout		
 0014E460	80	honest	src/work8/audit_reloc/fix/src/0014E460.cpp	unknown	no evidence				layout		
 0014E4B0	80	honest	src/work8/lead/matched_1020/0014E4B0.cpp	unknown	no evidence				free		
-0014E500	252	honest	src/work8/lead/matched_1020/0014E500_replace_tools3b_1127.cpp	unknown	no evidence				layout		
+0014E500	252	honest	src/work8/lead/matched_1020/0014E500_replace_tools3b_1127.cpp	unknown	no evidence	src/game/actor/placed_sound.cpp albw::Actor006F64F4::playFollowingSound	startup_following_sound		layout		
 0014E5FC	68	honest	src/work8/nm1/e14e_d.cpp	unknown	no evidence	src/game/actor/actor.cpp albw::Actor006F64F4::endSetUp	actor_life		layout		
 0014E640	48	honest	src/work7/gpt15/variants/0014E640/v0.cpp	unknown	no evidence				layout		
 0014E670	252	honest	src/work8/lead/matched_1020/0014E670.cpp	unknown	no evidence	src/game/actor/placed_sound.cpp albw::Actor006F64F4::startFollowingSound	startup_placed_sounds		layout		
@@ -11037,9 +11037,9 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00376774	164	honest	src/work8/lead/matched_1020/00376774.cpp	unknown	no evidence				layout		
 00376818	68	honest	src/work7/ds4/f_376818_nw.cpp	unknown	no evidence				layout		
 0037685C	1436	unmatched		game-ui	callers: all 2 callers are game-ui						
-00376DF8	676	unmatched		unknown	no evidence						
-0037709C	388	unmatched		unknown	no evidence						
-00377220	104	unmatched		unknown	no evidence						
+00376DF8	676	unmatched		unknown	no evidence	src/game/player/link_leap.cpp albw::player::LeapProbe::goes	link_leap_field,link_leap_pool				
+0037709C	388	unmatched		unknown	no evidence	src/game/player/link_leap.cpp albw::player::LeapProbe::counts	link_leap_counts				
+00377220	104	unmatched		unknown	no evidence	src/game/player/link_leap.cpp albw::player::LeapProbe::begin	link_leap_counts,link_leap_field				
 00377288	116	unmatched		unknown	no evidence						
 003772FC	12	honest	src/work5/templater/gen/func_003772FC.cpp	unknown	no evidence	src/game/player/player_door.cpp albw::player::StateMachine::arrive	link_door_places		free		
 00377308	76	honest	src/work7/ds4/f_377308.cpp	unknown	no evidence	src/game/player/player_door.cpp albw::player::StateMachine::countHeartsGone	link_asks_each,link_asks_walks,link_safe_ground		layout		
@@ -17755,7 +17755,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004EB514	16	honest	src/work7/gpt20/func_004EB514.cpp	unknown	no evidence	src/work7/gpt20/func_004EB514.cpp (upstream source, built natively)	upstream_unknown_14		free		
 004EB524	84	unmatched		unknown	no evidence						
 004EB578	112	unmatched		player	string: SE_PL_HIT_HEAD (1)						
-004EB5E8	112	unmatched		player	string: SE_PL_LANDING (1)						
+004EB5E8	112	unmatched		player	string: SE_PL_LANDING (1)	src/game/sound/link_sounds.cpp albw::sound::landing	link_leap_lands,link_walks_field				
 004EB658	100	honest	src/work8/H3/func_004EB658.cpp	player	sandwich: 4 unlabelled between 004EB5E8 and 004EB78C				layout		
 004EB6BC	180	unmatched		player	sandwich: 4 unlabelled between 004EB5E8 and 004EB78C	src/game/sound/scene_sound.cpp SoundSystem::sceneAsked	scene_sound_change				
 004EB770	12	honest	src/work7/gpt20/func_004EB770.cpp	player	sandwich: 4 unlabelled between 004EB5E8 and 004EB78C				free		
@@ -19622,7 +19622,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00546488	12	honest	src/work5/templater/gen/func_00546488.cpp	unknown	no evidence				layout		
 00546494	72	honest	src/work8/lead/matched_1020/00546494_replace_pragma1126.c	unknown	no evidence				layout		
 005464DC	244	unmatched		unknown	no evidence						
-005465D0	188	unmatched		unknown	no evidence						
+005465D0	188	unmatched		unknown	no evidence	src/game/player/link_leap.cpp albw::player::leapMeets	link_leap_field,link_leap_pool,link_walks_field				
 0054668C	92	honest	src/work8/F3/var_54668C.cpp	unknown	no evidence				layout		
 005466E8	72	honest	src/work8/lead/matched_1020/005466E8_replace_prov1.cpp	unknown	no evidence	src/game/player/link_walk.cpp albw::player::swordAsked	link_walk_sword,link_walk_kind0		layout		
 00546730	144	honest	src/work8/lead/matched_1020/00546730_replace_w2_1126.cpp	player	vtable: 3 labelled in its table(s) agree				layout		005467C0

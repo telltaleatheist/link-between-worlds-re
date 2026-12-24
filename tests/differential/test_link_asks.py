@@ -61,13 +61,13 @@ def link_asks_walks(c):
         ([stick(0, -1)] + frames(20) + [stick(1, 0)] + frames(20) + [stick(0, 0)] + frames(20) + [stick(0.3, 0)] + frames(10) + [stick(0, 0)] + frames(10, 60), None),
         ([stick(-1, 0)] + frames(80) + [stick(-1, 1)] + frames(20) + [stick(0, 0)] + frames(4, 15), None),
         ([op for x, z in ((1, 1), (-1, 1), (-1, -1), (0.9, -1), (0.02, 0.01), (0, 1), (0, -1)) for op in [stick(x, z)] + frames(9)], None),
-        ([at(0, 3, -5)] + frames(60), 'notported@4eb5e8')])
+        ([at(0, 3, -5)] + frames(60), None)])
 
 
 # Every state of the kinds of action that are ported, asked for with nothing it needs told: where the original stops, if it does. Those that go
 # on until then ask what is ported; what a state is told, and the world it needs, are in the tests of each kind.
-STATES = {0x0: None, 0x1: None, 0x2: 'notported@377220', 0x3: 'notported@377220', 0x4: None, 0x5: 'notported@4eb5e8', 0x6: 'notported@4eb5e8',
-    0x7: 'notported@4eb5e8', 0x8: 'notported@4eb5e8', 0x9: None, 0xA: None, 0x31: None, 0x32: None, 0x33: None, 0x34: None, 0x35: None,
+STATES = {0x0: None, 0x1: None, 0x2: None, 0x3: None, 0x4: None, 0x5: None, 0x6: None,
+    0x7: None, 0x8: None, 0x9: None, 0xA: None, 0x31: None, 0x32: None, 0x33: None, 0x34: None, 0x35: None,
     0x36: 'notported@4e2880', 0x4A: None, 0x4B: None, 0x53: 'notported@148724', 0x54: None, 0x55: None, 0x56: 'notported@4c4a70', 0x57: None,
     0x58: 'fault@520a9c', 0x59: 'notported@28d700', 0x5A: 'fault@520b50', 0x5B: None, 0x5C: 'fault@52138c', 0x5D: None, 0x5E: None,
     0x5F: 'notported@2defcc', 0x60: None, 0x61: 'fault@3a6a10', 0x63: 'notported@4d80ec', 0x64: 'notported@4d80ec', 0x65: None,
@@ -105,7 +105,7 @@ def link_asks_each(c):
     walked = [stick(0, -1)] + frames(12)
     kinds = [ask('class', i) for i in range(10)]
     # The last of his hearts gone: counted while nothing has him, and from 150 on he is put back on safe ground. Out through the door and down, he lands there
-    ran(c, 'link_asks_each', [(walked + [ask('hearts', 0, 0)] + frames(6, 30), 'notported@4eb5e8')] + [(walked + ops, None) for ops in (
+    ran(c, 'link_asks_each', [(walked + [ask('hearts', 0, 0)] + frames(6, 30), None)] + [(walked + ops, None) for ops in (
         [ask('hearts', 0, 0), stick(0, 0)] + frames(6, 30),
         [ask('size', v) for v in (0, 1, 0x7FFFFFFF, 0x80000000, 0x80000001, 0xFFFFFFFF, 0xC0000000, 0x40B60B60)] +
         [ask('way', *v) for v in ((0.0, 0.0, 1.0), (1.0, 5.0, 0.0), (-0.25, 0.0, -3.0), (0.0, 1.0, 0.0), (0.0, 0.0, NAN), (INF, 0.0, 1.0))] +

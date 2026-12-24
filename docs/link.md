@@ -505,7 +505,36 @@ angle_table_pair) times the sideways speed, with the up speed between them; +0x6
 **+0x18** (0x0034914C): when +0x74 is set, 0x0029218C(the machine, +0x78, +0x7C, 0, 0), then +0x74 = 0, +0x78 = -1,
 +0x7C = 0. Who calls an action's +0x18: not checked.
 
-Outside the kind and not ported: 0x005465D0, 0x00377220, 0x0029218C, 0x0028D700 and 0x0053EDAC.
+Outside the kind and not ported: 0x0029218C and 0x0028D700.
+
+### Off a ledge (ALBW-514)
+
+How far the leap has to carry him is asked with a ball (`src/game/player/link_leap.cpp`), not with a line. 0x00377220 makes it ready: 0x34 bytes on the
+caller's stack, with a listener of its own (0x0037709C, through a delegate at +0x04), whose it is (+0x14, Link's number, so he doesn't meet himself), its
+radius (+0x18) and two switches (+0x30, +0x31). 0x005465D0 sends it, always with a radius of 0.4, whatever it was made with: from Link's place, a hundredth
+up, so far ahead the way he leaps; and when it met nothing, from there so far down. 0x00376DF8 takes each way two radii at a time, the last step to the end
+itself, and asks for a moved ball (0x004A7620) at each. **It met something only when the ball was also pushed**, by more than 2^-23 in x, y or z.
+
+**What counts** (0x0037709C), by the face's kind:
+
+| the face | counts |
+|---|---|
+| looks up by less than a tenth, with +0x31 set (Link's is) | never: a wall |
+| ground 0x13 ("Jump"), kind 2 | yes; with +0x32 set (nobody's here is) only when it doesn't face the way +0x2C |
+| ground 0x13, any other kind, with +0x30 set (Link's is) | never |
+| kinds 3 to 6 | when it is not flat: it looks up by 0.99 or less |
+| any other | never |
+
+So flat ground never counts. What he finds is the lip of another ledge, or a slope, ahead of him or under where he would be; then he leaps a fifth faster and
+higher, over it (the table above). What counted last is kept: its ground at +0x1C, its kind at +0x1E, its normal at +0x20.
+
+As he lands (state 6 or 7) 0x004EB5E8 plays "SE_PL_LANDING", or the sound of that name for the ground under him (0x004EBC10), as his footsteps do.
+
+0x0054668C is the same as 0x005468EC with both distances 0; what calls it isn't ported.
+
+**Tests** (`tests/differential/test_link_leap.py`): `link_leap_counts`, every kind of face on four grounds, with how far it looks up at and beside both limits;
+`link_leap_field` and `link_leap_pool`, balls sent from places drawn in the player's own rooms, with the distances he asks for and with any; `link_leap_lands`,
+each of the 25 grounds. In `link_walks_field` he walks off the ledge before his house, leaps, lands and goes on.
 
 ### Kind 0's frame (ALBW-227)
 
@@ -2193,7 +2222,7 @@ each ball at the walls and floors of the player's files, what his listener makes
 
 His frame, `link_walks_house`, `link_walks_field`, `link_walks_pool`, and each with `_drawn` (`tests/differential/test_link_walks.py`): in his house, before it, and in the water dungeon's first room, a frame at a time as the world runs an actor's (`0x0014DDEC`, and `0x001DE420` when it says so), with the stick held.
 Every byte of him and of his parts is compared after each frame. His machine's frame is his own, with all it asks of the game and what is shown of him. Answered are only what isn't ported and he goes on after (a footstep's sound), and the
-search for a wall to go into, which finds none. A walk ends where he does what isn't ported: he lands from a fall (`0x004EB5E8`), leaps from a ledge before his house (`0x00377220`), goes into deep water (`0x002DD468`, the states of swimming) or is hurt by a fall (`0x00365C84`).
+search for a wall to go into, which finds none. A walk ends where he does what isn't ported: he goes into deep water (`0x002DD468`, the states of swimming) or is hurt by a fall (`0x00365C84`).
 
 **His last place has to be kept up** (+0x368): the feet's ball starts there, and a way cut into steps ends at the first that touches, the floor too. When it is left where it was, he gets a step or two away from it and is put back (seen in both). In play every actor's step does it before the actor's own (`src/game/actor/actor.cpp`, where the actor may move).
 
@@ -2339,9 +2368,7 @@ him by the stick and the buttons, and every call of a function that isn't ported
 | 3 | the action button | kind 16, Grab | 3,444 | with nothing before him too: `0x002DCA80` (96), `0x002DBC50` (2,092), `0x002DC598` (1,256); then `0x004D80EC` (340), the way to what he takes |
 | 4 | the sword | kind 2 | 7,656 | `0x0032079C` (544), `0x0031E54C` (816), `0x0031F000` (6,044), `0x003209BC` (252); `0x002D56A8` (336), his steps with something in hand |
 | 5 | he falls off | kind 1, DamageFall | 8,200 | `0x00363A0C` (3,512), `0x00364A34` (4,688) |
-| 6 | he lands | `0x004EB5E8` | 112 | the landing's sound; a fall of three units is enough |
-| 7 | he walks off a ledge he can leap from (before his house) | `0x00377220`, `0x005465D0` | 104, 188 | where the leap may take him |
-| 8 | he goes into deep water | kind 8 | 2,508 | `0x002DD468` (44), `0x002DD494` (28), `0x002DCAE4` (344), `0x002DCC3C` (2,092): the states of swimming |
+| 6 | he goes into deep water | kind 8 | 2,508 | `0x002DD468` (44), `0x002DD494` (28), `0x002DCAE4` (344), `0x002DCC3C` (2,092): the states of swimming |
 
 **His items**, each on the first button:
 
@@ -2357,16 +2384,16 @@ him by the stick and the buttons, and every call of a function that isn't ported
 | 0x10 | `0x0052E2B8` (116) |
 | 2, 0xC to 0xE, 0x11 to 0x16 | kind 23: `0x0038B670` (2,244), `0x0038C3F8` (6,808) |
 
-**The states of the ported kinds**, asked for with nothing told: 2 and 3 stop at `0x00377220` (104), 5 to 8 at `0x004EB5E8`, 0x59 at `0x0028D700` (164), 0x5F at `0x002DEFCC` (12), 0x63 and 0x64 (stairs) at `0x004D80EC`.
+**The states of the ported kinds**, asked for with nothing told: 0x59 stops at `0x0028D700` (164), 0x5F at `0x002DEFCC` (12), 0x63 and 0x64 (stairs) at `0x004D80EC`.
 The kinds that aren't ported are 1, 2, 6, 7, 8, 9, 11, 15, 16, 17, 19, 22, 23 and 24 ("The 25 kinds" has their sizes). Of kind 20 the frame, `0x002D8484` (7,968), stops.
 
 **All that `gameHost` still stops at**, with its size:
 
 | what of | functions |
 |---|---|
-| the world, and where he goes | `0x004D80EC` 340, `0x0053F2D4` 300, `0x00377220` 104, `0x005465D0` 188, `0x001E6778` 244, `0x001E5FC4` 1,312, `0x002C1658` 200 |
+| the world, and where he goes | `0x004D80EC` 340, `0x0053F2D4` 300, `0x001E6778` 244, `0x001E5FC4` 1,312, `0x002C1658` 200 |
 | himself | `0x0052E7D8` 100 (what a hit takes), `0x0028D700` 164, `0x0029218C` 496, `0x001DD3A0` 176, `0x0052E2B8` 116, `0x0053F958` 52, `0x002D56A8` 336, `0x00556068` 148 |
-| sounds and music | `0x004EA118` 8, `0x002DEFCC` 12, `0x004EB418` 140, `0x004EB5E8` 112, `0x0014E500` 252, `0x004EAF8C` 492, `0x004EBA34` 100, `0x00296098` 28, `0x002964B8` 484 |
+| sounds and music | `0x004EA118` 8, `0x002DEFCC` 12, `0x004EB418` 140, `0x004EAF8C` 492, `0x004EBA34` 100, `0x00296098` 28, `0x002964B8` 484 |
 | his items' things | `0x0018B874` 304, `0x004E2880` 216, `0x00147DBC` 1,416, `0x00148354` 8, `0x00510288` 256, `0x00510388` 844, `0x00148724` 404 |
 | the camera, doors, stairs and the painting | `0x001E8A70` 8, `0x00519D38` 20, `0x005416A0` 740, `0x002FDB08` 56, `0x002D3110` 132, `0x001E4090` 76, `0x003249B4` 44, `0x002706E0` 164, `0x00568068` 56 |
 

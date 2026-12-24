@@ -31,6 +31,7 @@
 #include "game/graphics/render_mgr.h"
 #include "game/graphics/render_singleton.h"
 #include "game/player/hit_receiver.h"
+#include "game/player/link_leap.h"
 #include "game/player/link_models.h"
 #include "game/player/link_walk.h"
 #include "game/player/effect_slots.h"
@@ -41,6 +42,7 @@
 #include "game/player/state_machine.h"
 #include "game/player/state_machine_events.h"
 #include "game/sead/heap.h"
+#include "game/sound/link_sounds.h"
 #include "game/sound/link_steps.h"
 #include "game/sound/sound_library.h"
 #include "game/sound/sound_system.h"
@@ -251,6 +253,7 @@ public:
     void call297298(sound::SoundSystem* system, int32_t how) override { there(system, 0x00297298).stopMusic(how); }
     void call150A84(Actor006F64F4* actor, SoundArgs688F58* sound, int32_t) override { there(actor, 0x00150A84).playSound(sead::SafeString(sound->name.cstr()), nullptr); }
     void call150A84Name(Actor006F64F4* actor, const sead::SafeString& name, int32_t) override { there(actor, 0x00150A84).playSound(name, nullptr); }
+    void call14E500(Actor006F64F4* actor, const sead::SafeString& name, int32_t) override { there(actor, 0x0014E500).playFollowingSound(name, nullptr); }
     void call2DF0B0(sound::SoundSystem* system, const sead::SafeString& name, int32_t frames) override {
         sound::SoundSystem::stopPoolNamed(system, name, frames);
     }
@@ -262,6 +265,10 @@ public:
     void call4EC4FC(sound::SoundSystem* system, int32_t frames, int32_t flag) override { there(system, 0x004EC4FC).playRoomMusic(frames, flag); }
     void call4102BC(int32_t a, int32_t b) override { sound::soundLibrary().writeGlobalVariable(a, b); }
 
+    void call377220(LeapProbe* probe, uint32_t number, float radius, int32_t edgesOnly, int32_t notWalls) override { probe->begin(number, radius, edgesOnly != 0, notWalls != 0); }
+    int32_t call5465D0(StateAction* action, LeapProbe* probe, uint32_t* angle, float length, float down) override { return leapMeets(*action, *probe, *angle, length, down); }
+    void call4EB5E8(sound::SoundSystem* system) override { sound::landing(there(system, 0x004EB5F0)); }
+
     // Not ported.
     uint32_t call4D80EC(float*, const float*, uint32_t) override { notPorted(0x004D80EC); }
     int32_t call53F2D4(StateMachine*, const float*, const float*, uint32_t) override { notPorted(0x0053F2D4); }
@@ -269,16 +276,12 @@ public:
     void call1E8A70(CameraView*) override { notPorted(0x001E8A70); }
     void call4EA118(sound::SoundSystem*) override { notPorted(0x004EA118); }
     void call2DEFCC(sound::SoundSystem*) override { notPorted(0x002DEFCC); }
-    void call377220(Probe377220*, uint32_t, float, int32_t, int32_t) override { notPorted(0x00377220); }
-    int32_t call5465D0(StateAction*, Probe377220*, uint32_t*, float, float) override { notPorted(0x005465D0); }
     void call28D700(LinkModel::Motion*, float, float) override { notPorted(0x0028D700); }
     void call29218C(StateMachine*, int32_t, uint32_t, int32_t, int32_t) override { notPorted(0x0029218C); }
     int32_t call1DD3A0(Player*) override { notPorted(0x001DD3A0); }
     int32_t call52E2B8(Player*) override { notPorted(0x0052E2B8); }
     void call519D38(void*) override { notPorted(0x00519D38); }
     void call4EB418(sound::SoundSystem*, int32_t, int32_t) override { notPorted(0x004EB418); }
-    void call4EB5E8(sound::SoundSystem*) override { notPorted(0x004EB5E8); }
-    void call14E500(Actor*, const sead::SafeString&, int32_t) override { notPorted(0x0014E500); }
     int32_t call53F958(StateMachine*) override { notPorted(0x0053F958); }
     void call4EAF8C(sound::SoundSystem*, const sead::SafeString&, int32_t) override { notPorted(0x004EAF8C); }
     void call2D56A8(StateAction*, float) override { notPorted(0x002D56A8); }

@@ -7479,3 +7479,9 @@ address	status	ported_where	reaching_tests	story	note
 0025B824	full	src/game/sound/step_sound.cpp albw::sound::Part10A464::setPitch	startup_step_sounds	ALBW-506	decompiled by hand from the machine code
 001E05E8	full	src/game/sound/step_sound.cpp albw::sound::Entry109A64::setPitch	startup_step_sounds	ALBW-506	decompiled by hand from the machine code
 0048BD10	replacement	src/game/sound/sound_library.h SoundLibrary::setSoundCC; src/platform/audio/game_sound_library.cpp albw_audio::GameSoundLibrary::setSoundCC	startup_step_sounds	ALBW-506	the pitch through a handle (nothing with no sound), over 0x0040E1A8
+00377220	full	src/game/player/link_leap.cpp albw::player::LeapProbe::begin	link_leap_counts,link_leap_field	ALBW-514	decompiled by hand from the machine code; what it is told, by what counts after
+00376DF8	full	src/game/player/link_leap.cpp albw::player::LeapProbe::goes	link_leap_field,link_leap_pool	ALBW-514	decompiled by hand from the machine code; the ball in rooms of the player's own files, on ways of all lengths
+0037709C	full	src/game/player/link_leap.cpp albw::player::LeapProbe::counts	link_leap_counts	ALBW-514	decompiled by hand from the machine code; every kind of face on four grounds, and how far each looks up, at and about both limits
+005465D0	full	src/game/player/link_leap.cpp albw::player::leapMeets	link_leap_field,link_leap_pool,link_walks_field	ALBW-514	decompiled by hand from the machine code; from places drawn on the floors
+004EB5E8	full	src/game/sound/link_sounds.cpp albw::sound::landing	link_leap_lands,link_walks_field	ALBW-514	decompiled by hand from the machine code; on each kind of ground
+0014E500	full	src/game/actor/placed_sound.cpp albw::Actor006F64F4::playFollowingSound	startup_following_sound	ALBW-514	decompiled by hand from the machine code; with and without a record, its kind's own sound, and names that are cut

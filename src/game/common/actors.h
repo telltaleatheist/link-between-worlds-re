@@ -173,6 +173,8 @@ public:
     // 0x00150A84: the sound `name` started for it as the sound's marks say, kept by `record` when one is given.
     // Whether it started. A caller whose `name` is a fixed string makes its end sure first.
     bool playSound(const sead::SafeString& name, sound::Part10A464* record);
+    // 0x0014E500: the same, but always one that goes with the actor.
+    bool playFollowingSound(const sead::SafeString& name, sound::Part10A464* record);
     // 0x0014F0F8: what the marks ask before a start. `name` is changed to the sound of its kind or of a material
     // where the archive has one (`renamed` set then). False when it is not to be started.
     bool readySound(sead::BufferedSafeString& name, bool& renamed);

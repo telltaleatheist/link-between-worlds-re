@@ -266,6 +266,7 @@ address	upstream_source	left_out	ours	story
 0014D0F4	src/work7/gpt15/variants/0014D0F4/v0.cpp	yes	src/game/common/file_select_button.h	ALBW-385
 0014DDEC	src/work8/lead/matched_1020/0014DDEC_replace_pragma1126.c	yes	src/game/actor/actor.cpp	ALBW-337
 0014E428	src/work7/gpt23/func_0014E428.cpp	yes	src/game/actor/placed_actor.cpp	ALBW-492
+0014E500	src/work8/lead/matched_1020/0014E500_replace_tools3b_1127.cpp	yes	src/game/actor/placed_sound.cpp	ALBW-514
 0014E5FC	src/work8/nm1/e14e_d.cpp	yes	src/game/actor/actor.cpp	ALBW-337
 0014E670	src/work8/lead/matched_1020/0014E670.cpp	yes	src/game/actor/placed_sound.cpp	ALBW-496
 0014E818	src/work7/gpt15/variants/0014E818/v0.cpp	yes	src/game/actor/actor.cpp	ALBW-337

@@ -110,6 +110,15 @@ bool Actor006F64F4::startFollowingSound(const sead::SafeString& name, const sead
     return startHeld(*this, sound3F4, name, alsoName, also, record);
 }
 
+// 0x0014E500
+bool Actor006F64F4::playFollowingSound(const sead::SafeString& name, sound::Part10A464* record) {
+    sead::FixedSafeString<64> copy;
+    copy.copy(name);
+    bool renamed = false;
+    sead::BufferedSafeString buffered(copy);
+    return readySound(buffered, renamed) && startFollowingSound(sead::SafeString(copy.cstr()), name, renamed, record);
+}
+
 // 0x00150A84
 bool Actor006F64F4::playSound(const sead::SafeString& name, sound::Part10A464* record) {
     sead::FixedSafeString<64> copy;

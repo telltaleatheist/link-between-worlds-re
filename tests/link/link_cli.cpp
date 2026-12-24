@@ -783,12 +783,12 @@ public:
     void call4EA104(sound::SoundSystem* s, const sead::SafeString& name, int32_t zero) override {
         w.tag("call4EA104", S{w.name(s), World::text(name.cstr()), World::hex(uint32_t(zero))});
     }
-    void call377220(Probe377220*, uint32_t m2CC, float f, int32_t one, int32_t one2) override {
+    void call377220(LeapProbe*, uint32_t m2CC, float f, int32_t one, int32_t one2) override {
         w.tag("call377220", S{World::hex(m2CC), bits(f), World::hex(uint32_t(one)), World::hex(uint32_t(one2))});
     }
     // the action lies inside our machine, so it is named as the block Buf rather than by the machine's block
     // (the case's `ret leapTurn`, when it has one, is what it writes at the angle)
-    int32_t call5465D0(StateAction* a, Probe377220*, uint32_t* angle, float x, float y) override {
+    int32_t call5465D0(StateAction* a, LeapProbe*, uint32_t* angle, float x, float y) override {
         const int32_t r = word("call5465D0", S{a ? "Buf" : "0", World::hex(*angle), bits(x), bits(y)});
         auto q = w.rets.find("leapTurn");
         if (q != w.rets.end() && !q->second.empty()) *angle = w.retWord("leapTurn");
@@ -868,7 +868,7 @@ public:
     }
     void call4E9BEC(sound::SoundSystem* s, const sead::SafeString& name, int32_t zero) override { soundCall("call4E9BEC", s, name, zero); }
     void call2DF0B0(sound::SoundSystem* s, const sead::SafeString& name, int32_t zero) override { soundCall("call2DF0B0", s, name, zero); }
-    void call14E500(Actor* s, const sead::SafeString& name, int32_t zero) override { soundCall("call14E500", s, name, zero); }
+    void call14E500(Actor006F64F4* s, const sead::SafeString& name, int32_t zero) override { soundCall("call14E500", s, name, zero); }
     void call4EB418(sound::SoundSystem* s, int32_t zero, int32_t one) override {
         w.tag("call4EB418", S{w.name(s), World::hex(uint32_t(zero)), World::hex(uint32_t(one))});
     }

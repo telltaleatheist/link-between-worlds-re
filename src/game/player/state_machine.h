@@ -45,6 +45,7 @@ namespace albw {
 
 namespace player {
 
+class LeapProbe;
 class StateMachine;
 
 // What 0x00688F58 builds on 0x004EAA98's stack from a sound's name: a sead::FixedSafeString<64>.
@@ -55,11 +56,6 @@ struct SoundArgs688F58 {
 using albw::LineQuery;
 using albw::Object70BB18;
 using albw::Object70BB18Entry;
-
-// What 0x00377220 builds on its caller's stack (0x34 bytes) for 0x005465D0; only those two read it.
-struct Probe377220 {
-    uint8_t bytes[0x34] = {};
-};
 
 // What 0x00568068 writes: a scale and a matrix (0x13346C's caller's stack, from +0x48).
 struct SlitAnimSample {
@@ -146,8 +142,8 @@ public:
     virtual PlacedLook cameraRow(uint32_t index) = 0;                                    // the row of 0x00708AA0
     virtual void call120FBC(CameraView* object, ViewHandle* out, const float* at, const PlacedLook* row,
                             uint32_t a, uint32_t b, const float* v) = 0;                // 0x00120FBC
-    virtual void call377220(Probe377220* out, uint32_t m2CC, float f, int32_t one, int32_t one2) = 0;   // 0x00377220
-    virtual int32_t call5465D0(StateAction* action, Probe377220* probe, uint32_t* angle, float a, float b) = 0;   // 0x005465D0
+    virtual void call377220(LeapProbe* out, uint32_t m2CC, float f, int32_t one, int32_t one2) = 0;   // 0x00377220
+    virtual int32_t call5465D0(StateAction* action, LeapProbe* probe, uint32_t* angle, float a, float b) = 0;   // 0x005465D0
     virtual float call53EDAC(LinkModel::Motion* channel) = 0;                                 // 0x0053EDAC
     virtual void call28D700(LinkModel::Motion* channel, float a, float b) = 0;                // 0x0028D700
     virtual void call29218C(StateMachine* machine, int32_t a, uint32_t b, int32_t zero, int32_t zero2) = 0;   // 0x0029218C
@@ -199,7 +195,7 @@ public:
     virtual void call4EB418(sound::SoundSystem* sound, int32_t zero, int32_t one) = 0;               // 0x004EB418
     virtual void call4EB5E8(sound::SoundSystem* sound) = 0;                                           // 0x004EB5E8
     virtual void call4A1B9C(EffectLink* link, const char* text) = 0;   // 0x004A1B9C (its first argument, on the stack)
-    virtual void call14E500(Actor* actor, const sead::SafeString& name, int32_t zero) = 0;   // 0x0014E500
+    virtual void call14E500(Actor006F64F4* actor, const sead::SafeString& name, int32_t zero) = 0;   // 0x0014E500
     virtual void call688F58(SoundArgs688F58* out, const sead::SafeString& name) = 0;    // 0x00688F58
     virtual void call4EBC10(sound::SoundSystem* sound, SoundArgs688F58* args) = 0;                    // 0x004EBC10
     virtual void call150A84(Actor006F64F4* actor, SoundArgs688F58* args, int32_t zero) = 0;        // 0x00150A84

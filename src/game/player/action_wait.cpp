@@ -11,6 +11,7 @@
 #include "game/engine/mtx_math.h"
 #include "game/engine/vec_math.h"
 #include "game/player/hit_receiver.h"
+#include "game/player/link_leap.h"
 #include "game/player/player_parts.h"
 #include "game/player/state_machine.h"
 #include "game/sead/controller_mgr.h"
@@ -56,7 +57,7 @@ float jumpScale(const WaitAction& a) {
 // 0x005468EC
 int32_t canLeap(StateAction& action, uint32_t* angle, float a, float b) {
     StateMachineHost& host = action.machine->host;
-    Probe377220 probe;
+    LeapProbe probe;
     host.call377220(&probe, action.player->m2CC, 0.2f, 1, 1);
     return host.call5465D0(&action, &probe, angle, a, b);
 }
