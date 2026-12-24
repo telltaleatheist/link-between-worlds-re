@@ -2,6 +2,7 @@
 #include "stage_ops.h"
 
 #include <cstdio>
+#include <functional>
 #include <cstring>
 #include <map>
 #include <new>
@@ -145,11 +146,11 @@ void point(BlockImage& img, const albw::RailPoint& p) {
     w.u8(0xB1, p.last);
 }
 
-std::string rails() {
-    BlockImage img;
-    array(img, img.at(kList), gRails);
-    for (int32_t i = 0; i < gRails.ptrNum; ++i) {
-        const albw::Rail* r = gRails.at(i);
+}  // namespace
+
+void railsImage(BlockImage& img, const albw::StageRails& list) {
+    for (int32_t i = 0; i < list.ptrNum; ++i) {
+        const albw::Rail* r = list.at(i);
         if (!r)
             continue;
         const Writer w = img.block(r);
@@ -165,6 +166,14 @@ std::string rails() {
             if (r->points.at(k))
                 point(img, *r->points.at(k));
     }
+}
+
+namespace {
+
+std::string rails() {
+    BlockImage img;
+    array(img, img.at(kList), gRails);
+    railsImage(img, gRails);
     std::ostringstream out;
     img.print(out);
     return out.str();
@@ -363,16 +372,26 @@ void queueImage(BlockImage& img) {
     a.u32(4, uint32_t(gActors.queueRoom));
     a.u32(8, uint32_t(gActors.queueFirst));
     a.u32(0xC, uint32_t(gActors.queueCount));
-    for (size_t i = 0; i < gQueue.size(); ++i) {
-        placement(img.at(uint32_t(kQueue + 0x2C4 * i)), gQueue[i]);
-        if (gQueue[i].name)
-            heapText(img, *gQueue[i].name);
-    }
+    for (size_t i = 0; i < gQueue.size(); ++i)
+        recordImage(img, uint32_t(kQueue + 0x2C4 * i), gQueue[i]);
+}
+
+void nameRooms(BlockImage& img) {
+    const albw::Object0070C8E0* const map = albw::Object0070C8E0::sInstance;
+    for (const albw::StageObject* s : {map ? map->stage : nullptr, map ? map->lastStage : nullptr})
+        for (uint32_t i = 0; s && i < uint32_t(s->kRooms); ++i)
+            img.name(&s->rooms[i].node504, a3(s) + kRooms + Room::k3dsSize * i + 0x504, sound_image::kNodes);
+}
+
+void recordImage(BlockImage& img, uint32_t at, const albw::Placement& p) {
+    placement(img.at(at), p);
+    if (p.name)
+        heapText(img, *p.name);
 }
 
 namespace {
 
-std::string stage(const albw::StageObject& s, bool withActors = false) {
+std::string stage(const albw::StageObject& s, bool withActors = false, const std::function<void(BlockImage&)>& more = nullptr) {
     BlockImage img;
     const Writer w = img.block(&s);
     clear(w, s.k3dsSize);
@@ -389,8 +408,13 @@ std::string stage(const albw::StageObject& s, bool withActors = false) {
         }
     if (withActors)
         queueImage(img);
-    for (uint32_t i = 0; i < 5; ++i)
-        w.u32(0x61C + 4 * i, s.m61C[i]);
+    if (more)
+        more(img);
+    w.u32(0x61C, uint32_t(s.spare.ptrNum));
+    w.u32(0x620, uint32_t(s.spare.ptrNumMax));
+    w.u32(0x624, s.spare.ptrs ? a3(s.spare.work) + 0x2C4 * uint32_t(s.spare.ptrNumMax) : 0);
+    w.u32(0x628, a3(s.spare.freeHead));
+    w.u32(0x62C, a3(s.spare.work));
     w.u32(0x630, uint32_t(s.blocks.ptrNum));
     w.u32(0x634, uint32_t(s.blocks.ptrNumMax));
     w.u32(0x638, w.address() + 0x63C);
@@ -506,7 +530,7 @@ void changeState(Room& r, int8_t to, const std::string& leaving, const std::stri
 void placementImage(const BlockImage::Writer& w, const albw::Placement& p) { placement(w, p); }
 const uint8_t* stageFile() { return gHasFile ? gFile.data() : nullptr; }
 uint32_t stageFileSize() { return uint32_t(gFile.size()); }
-std::string stageImage(const albw::StageObject& s) { return stage(s); }
+std::string stageImage(const albw::StageObject& s, const std::function<void(BlockImage&)>& more) { return stage(s, false, more); }
 albw::StageRails& stageRails() { return gRails; }
 albw::Object0070C8E0& stageMap() { return gObject; }
 albw::Object00706E20& stageActors() { return gActors; }

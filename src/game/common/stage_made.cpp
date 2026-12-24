@@ -18,7 +18,7 @@
 namespace albw {
 
 StageParts gStageParts = {
-    [](StageObject*, int32_t&) { notPorted(0x002761A0); },
+    StageObject::load,
 };
 
 namespace {

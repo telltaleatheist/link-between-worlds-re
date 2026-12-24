@@ -13,6 +13,7 @@
 #include "game/common/state_mgr.h"
 #include "game/sead/disposer.h"
 #include "game/sead/list.h"
+#include "game/sead/obj_array.h"
 #include "game/sead/ptr_array.h"
 
 namespace albw {
@@ -53,6 +54,7 @@ struct StageBlock {
 };
 
 class CameraArea;
+struct Room;
 struct StageRoom;
 
 // Up to four rooms, the room for them inside (0x1C bytes on the 3DS).
@@ -144,6 +146,7 @@ public:
     static constexpr int32_t kMostBlocks = 0x200;
     static constexpr int32_t kEntrances = 0x40;
     static constexpr int32_t kRooms = 0x40;
+    static constexpr int32_t kSpare = 0x40;
 
     explicit StageObject(uint32_t address3ds);   // 0x00277240
     ~StageObject() override;                     // 0x0027735C: its rooms go, the last first, and 0x0070C8E0 forgets +0x3C
@@ -153,6 +156,14 @@ public:
     // `layers` has a bit for; -FLT_MAX with none.
     float floorUnder(const float at[3], uint32_t layers);
     static bool (*sLine)(const LineQuery& query, uint32_t layers);   // 0x004A8030, on the collision; the tests put theirs round it
+
+    // stage_load.cpp. 0x002761A0: the file of the place the map names read into `stage`, each thing moved by the map's origin, and the room
+    // of the entrance `entrance` entered. One that is not there becomes the first that is; below 0 it is the room that the map keeps (+0x771C).
+    static void load(StageObject* stage, int32_t& entrance);
+    // 0x0027B7B4: the sky, which no file lists: a MapVRSimple named after its model, by the kind of place, unless one is queued already.
+    static void queueSky(const Room& place);
+    // 0x0027AE1C: the battles' audience (the kinds 0x18 to 0x1A), which no file lists either: a MojColiseumAudience, made at once.
+    static void makeAudience(int32_t kind);
 
     // 0x0027BAFC: an entry of the file's "System" list of the kind `id`, moved by `origin`, added to the current stage (the
     // object at 0x0070C8E0's): 7 an entrance, 0x1B a room, any other a block of scenery. An entry that lacks what its kind
@@ -198,7 +209,7 @@ public:
 
     sead::PtrArray<Placement> kept{};     // +0x10: the entries that wait for their room
     void* keptBuffer[kMostKept] = {};     // +0x1C
-    uint32_t m61C[5] = {};                // +0x61C: the pool of records for actors made later (made by the loader)
+    sead::ObjArray<Placement> spare;      // +0x61C: room for the records of actors made later (made by load)
     sead::PtrArray<StageBlock> blocks{};  // +0x630
     void* blockBuffer[kMostBlocks] = {};  // +0x63C
     StageEntrance entrances[kEntrances];  // +0xE3C

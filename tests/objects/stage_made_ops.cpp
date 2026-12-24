@@ -1,27 +1,39 @@
 // Our side of stage_made.py's operation, run from startup_cli.cpp.
 #include "stage_made_ops.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <sstream>
 #include <vector>
 
+#include "block_image.h"
+#include "camera_ops.h"
+#include "game/actor/actor_profile.h"
+#include "game/app/app_framework.h"
+#include "game/app/engine_singleton.h"
 #include "game/app/resource_root.h"
+#include "game/collision/collision_mgr.h"
 #include "game/common/actors.h"
-#include "game/common/byaml_iter.h"
+#include "game/common/camera_area.h"
 #include "game/common/object_00709df8.h"
+#include "game/common/object_0070bb18.h"
 #include "game/common/stage_made.h"
 #include "game/common/stage_object.h"
 #include "game/common/world_objects.h"
 #include "game/common/world_start.h"
+#include "game/graphics/asset_singleton.h"
 #include "game/graphics/model_instance.h"
+#include "game/graphics/model_instance2.h"
 #include "game/graphics/render_singleton.h"
 #include "game/message/msg_mgr.h"
+#include "game/player/flat_link.h"
 #include "game/sead/exp_heap.h"
 #include "game/sead/heap.h"
 #include "made_player.h"
 #include "quiet_actor.h"
+#include "sound_image.h"
 #include "stage_ops.h"
 
 namespace objtest {
@@ -43,13 +55,38 @@ struct Given {
 std::string gEntrance = "-";
 std::vector<Given> gGiven;
 bool gReal;
-std::string gLog;
+std::string gLog, gAsked;
+std::vector<albw::Placement> gRing;   // the queue's records as nothing has been queued
 uint32_t gStates;
 albw::Object0070FB60 gLink;
 MadeMachine gPart;
 Bare<albw::display::ModelInstance> gModels[kMost];
 Slot gSlots[kMost];
 uint32_t gMaps;
+
+// Link himself, as much of him as the lights ask for: three models, which note the number they are given.
+struct Him {
+    albw::player::Player player;
+    albw::player::PlayerPart604 moves;
+    albw::player::FlatLink flat;
+    Bare<albw::LinkModel> model;
+    Bare<albw::player::EffectSlot> effect;
+    Bare<albw::display::ModelInstance2> instances[3];
+    albw::display::BchStateSet states{};
+
+    Him() {
+        for (auto& i : instances)
+            i.clear().states = &states;
+        model.clear().instance = &instances[0].get();
+        flat.painting = &instances[1].get();
+        effect.clear().set = &instances[2].get();
+        moves.m28 = &flat;
+        player.model = &model.get();
+        player.m604 = &moves;
+        player.m630[0] = &effect.get();
+    }
+};
+Him* gHim;
 albw::Actor** gWasBegin;
 albw::Actor** gWasEnd;
 sead::Heap* gHalf;
@@ -104,42 +141,12 @@ uint32_t crc(const uint32_t* words, uint32_t n) {
     return ~c;
 }
 
-// The file of the place, as 0x002761A0 loads it; of its things the rooms, entrances and blocks alone.
-void readPlace(albw::StageObject& stage, int32_t& entrance) {
-    const Map& map = *Map::sInstance;
-    const std::string path = std::string("Byaml/") + map.names[0].cstr() + "_stage.byaml";
-    sead::ResourceLoadArg arg;
-    arg.path = sead::SafeString(path.c_str());
-    arg.archiveName = sead::SafeString("World");
-    arg.b35 = 0xFF;
-    arg.b36 = 0xF;
-    arg.b38 = 1;
-    const sead::NamedResource& file = *albw::ResourceRoot::sInstance->load(arg);
-    const albw::ByamlIter root(file.data, file.dataSize);
-    albw::ByamlIter list;
-    root.tryGetIterByKey(&list, "System");
-    for (int32_t i = 0; i < list.getSize(); ++i) {
-        albw::ByamlIter entry;
-        list.tryGetIterByIndex(&entry, i);
-        int32_t id = 0;
-        if (entry.tryGetIntByKey(&id, "ID"))
-            albw::StageObject::readSystem(uint16_t(id), entry, map.origin);
-    }
-    stage.joinRooms();
-    if (entrance >= 0 && stage.entrances[entrance].unique < 0)
-        for (int32_t i = 0; i < stage.kEntrances; ++i)
-            if (stage.entrances[i].unique >= 0) {
-                entrance = i;
-                break;
-            }
-}
-
 void answerLoad(albw::StageObject* stage, int32_t& entrance) {
     const Map& map = *Map::sInstance;
     gLog += (gLog.empty() ? "" : " ") + hex(a3(stage)) + "," + hex(uint32_t(entrance)) + "," + hex(a3(map.stage)) + "," + hex(a3(map.lastStage)) + "," +
             hex(sead::HeapMgr::getCurrentHeap()->objectAddress3ds) + "," + hex(bits(map.origin[0])) + "," + hex(bits(map.origin[1])) + "," + hex(bits(map.origin[2]));
-    if (stage && gReal)
-        readPlace(*stage, entrance);
+    if (gReal)
+        return albw::StageObject::load(stage, entrance);
     if (stage)
         for (const Given& g : gGiven) {
             albw::StageEntrance& e = stage->entrances[g.number];
@@ -154,6 +161,72 @@ void answerLoad(albw::StageObject* stage, int32_t& entrance) {
         }
     if (gEntrance != "-")
         entrance = int32_t(uint32_t(std::stoul(gEntrance, nullptr, 16)));
+}
+
+// Every actor's maker: told of, and none made.
+albw::Actor* tellMaker(const albw::Placement& p) {
+    gAsked += (gAsked.empty() ? "" : " ") + hex(p.profile->id) + "." + hex(uint16_t(p.unique)) + "." + hex(uint16_t(p.serial)) + "." + hex(uint16_t(p.room)) + "@" +
+              hex(sead::HeapMgr::getCurrentHeap()->objectAddress3ds);
+    return nullptr;
+}
+
+int32_t& screens() { return static_cast<albw::AppFramework*>(albw::EngineSingleton::sInstance->m1C)->m168; }
+
+// What the actors' object was asked for: those made at once, how many queued, and the blocks of the queue's records.
+std::string things(BlockImage& img) {
+    albw::Object00706E20& actors = *albw::Object00706E20::sInstance;
+    const uint32_t ring = a3(&actors) + 0x38, most = uint32_t(actors.queueRoom), count = uint32_t(actors.queueCount);
+    for (uint32_t i = 0; i < count; ++i) {
+        const uint32_t k = (uint32_t(actors.queueFirst) + i) % most;
+        recordImage(img, ring + 0x2C4 * k, actors.queue[k]);
+    }
+    const std::string out = gAsked + ";" + hex(count) + "," + hex(Map::sInstance->m7ABE) + "," + hex(uint32_t(screens()));
+    gAsked.clear();
+    actors.queueFirst = actors.queueCount = 0;
+    std::copy(gRing.begin(), gRing.end(), actors.queue);
+    return out;
+}
+
+bool gLit;   // a place has its light
+
+void dark() {
+    if (gLit)
+        albw::display::AssetSingleton::sInstance->dropStage(0);
+    gLit = false;
+}
+
+std::string printed(BlockImage& img) {
+    std::ostringstream out;
+    img.print(out);
+    return out.str();
+}
+
+// What the loader did besides the stage object: the answer, and the blocks added to its own.
+std::string loaded(BlockImage& img, const albw::StageObject& s) {
+    std::string out = ";" + things(img) + ";";
+    for (auto& i : gHim->instances)
+        out += hex(uint32_t(i->m15C)) + ",";
+    albw::Object007142C8::Part12C& links = *albw::Object007142C8::sInstance->m12C;
+    out += hex(links.m10) + hex(links.m11) + hex(links.m12);
+    links.m10 = links.m11 = links.m12 = 0;
+    railsImage(img, s.rails);
+    const auto* const free = static_cast<const unsigned char*>(s.spare.work);
+    for (uint32_t i = 0; free && i < 0x40; ++i) {   // each free one names the next
+        const void* next;
+        std::memcpy(&next, free + i * sizeof(albw::Placement), sizeof next);
+        const auto place = uint32_t((static_cast<const unsigned char*>(next) - free) / std::ptrdiff_t(sizeof(albw::Placement)));
+        img.at(a3(free) + 0x2C4 * i).u32(0, next ? a3(free) + 0x2C4 * place : 0);
+    }
+    cameraAreasImage(img);
+    // The list of whose colliders are asked: every room's own, then the rooms Link has been near, the older stage's too
+    const albw::CollisionMgr& mgr = *albw::CollisionMgr::sInstance;
+    nameRooms(img);
+    const BlockImage::Writer list = img.at(a3(&mgr) + 0x114);
+    list.ptr(0, mgr.node114.prev, sound_image::kNodes);
+    list.ptr(4, mgr.node114.next, sound_image::kNodes);
+    img.name(&mgr.node114, a3(&mgr) + 0x114, sound_image::kNodes);
+    sound_image::listImpl(img, img.at(a3(&mgr) + 0xBF3C), 0, mgr.mBF3C);
+    return out;
 }
 
 std::string ring(const Map& m) {
@@ -222,6 +295,14 @@ void gone(const std::string& what) {
         Map::sInstance->states = nullptr;
     else if (what == "root")
         albw::ResourceRoot::sInstance = nullptr;
+    else if (what == "engine")
+        albw::EngineSingleton::sInstance = nullptr;
+    else if (what == "framework")
+        albw::EngineSingleton::sInstance->m1C = nullptr;
+    else if (what == "lights")
+        albw::Object70BB18::sInstance = nullptr;
+    else if (what == "areas")
+        albw::CameraAreas::sInstance = nullptr;
     else if (what == "map")
         Map::sInstance = nullptr;
 }
@@ -252,12 +333,18 @@ bool stageMadeOp(const std::string& text, std::string& answer, std::string& bloc
         kept = map;
     Map& m = *kept;
     if (verb == "on") {
-        if (!w.empty())
-            albw::gStageParts.load = answerLoad;
+        albw::gStageParts.load = answerLoad;
         gPart.renew().current = 0;
         gLink.m14 = &gPart.get();
+        gHim = new Him;
+        gLink.m10 = &gHim->player;
         albw::Object0070FB60::sInstance = &gLink;
+        static albw::Object007142C8::Part12C links;
+        if (!albw::Object007142C8::sInstance->m12C)
+            albw::Object007142C8::sInstance->m12C = &links;
         gStates = m.stateCount;
+        const albw::Object00706E20& actors = *albw::Object00706E20::sInstance;
+        gRing.assign(actors.queue, actors.queue + actors.queueRoom);
     } else if (verb == "room") {
         albw::Room r;
         r.kind = int8_t(x(0));
@@ -270,10 +357,34 @@ bool stageMadeOp(const std::string& text, std::string& answer, std::string& bloc
             sead::ScopedCurrentHeapSetter current(gHalf);
             m.makeStage();
         }
-        blocks = stageImage(*m.stage);
         heaps = {gHalf};
         answer = gLog + ";" + mapText(m);
         gLog.clear();
+        std::string asked;
+        blocks = stageImage(*m.stage, [&](BlockImage& img) {
+            if (gReal)
+                asked = loaded(img, *m.stage);
+        });
+        answer += asked;
+    } else if (verb == "queue" || verb == "crowd") {
+        {
+            sead::ScopedCurrentHeapSetter current(gHalf);
+            if (verb == "queue")
+                albw::StageObject::queueSky(World::sInstance->room);
+            else
+                albw::StageObject::makeAudience(int8_t(x(0)));
+        }
+        BlockImage img;
+        answer = things(img);
+        blocks = printed(img);
+        heaps = {gHalf};
+    } else if (verb == "makers") {
+        for (uint32_t i = 0; i < albw::kActorIds; ++i)
+            albw::actorProfile(i)->make = tellMaker;
+    } else if (verb == "sky") {
+        m.m7ABE = uint8_t(x(0));
+    } else if (verb == "screens") {
+        screens() = int32_t(x(0));
     } else if (verb == "give") {
         gReal = false;
         gEntrance = w.at(0);
@@ -289,8 +400,15 @@ bool stageMadeOp(const std::string& text, std::string& answer, std::string& bloc
         gReal = true;
         gEntrance = "-";
         gGiven.clear();
+    } else if (verb == "light") {
+        dark();
+        gLit = true;
+        sead::ScopedCurrentHeapSetter current(gHalf);
+        albw::display::AssetSingleton::sInstance->prepareStage(World::sInstance->room);
     } else if (verb == "empty") {
+        dark();
         gHalf->freeAll();
+        albw::CameraAreas::sInstance->clear();
     } else if (verb == "heap") {
         const auto* const course = static_cast<const albw::TaskCourse*>(World::sInstance->course);
         sead::Heap* const stage = course->stage->made.heaps[0];

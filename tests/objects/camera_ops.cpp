@@ -5,6 +5,7 @@
 #include <array>
 #include <cstdio>
 #include <cstring>
+#include <functional>
 #include <iterator>
 #include <sstream>
 
@@ -60,7 +61,10 @@ albw::StageRoom& room(uint32_t i) { return stageMap().stage->rooms[i]; }
 uint32_t roomAddress(const albw::StageRoom* r) {
     if (!r)
         return 0;
-    const albw::StageObject* const s = stageMap().stage;
+    const albw::Object0070C8E0& map = *albw::Object0070C8E0::sInstance;
+    const albw::StageObject* s = map.stage;   // or a room of the older stage's
+    if (map.lastStage && !(s && std::less_equal<>()(&s->rooms[0], r) && std::less<>()(r, &s->rooms[0] + s->kRooms)))
+        s = map.lastStage;
     return a3(s) + kRooms + albw::StageRoom::k3dsSize * uint32_t(r - s->rooms);
 }
 

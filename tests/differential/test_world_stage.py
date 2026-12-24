@@ -126,8 +126,8 @@ def stops():
     first = stage(2, 1)
     for n, at in ((0, 0x001DCD9C), (1, 0x004C65B8), (4, 0x004C6838), (5, 0x004B1A6C), (6, 0x004B0A0C), (7, 0x00519594), (8, 0x004C40E8)):
         out.append(case(first + ['ws next 8 8 0 0', 'ws left %x' % n, 'ws make'], 'notported@%x' % at))
-    # the place itself, which is made to where its file is read
-    out.append(case(first + ['sm on', 'ws left 2', 'ws make'], 'notported@2761a0'))
+    # the place itself, its loader the real one: this world's memory has no room for a stage object
+    out.append(case(first + ['sm on', 'sm real', 'ws left 2', 'ws make'], 'fault@10b3b4'))
     # a stage made with something it needs gone
     for where, name, at in ((2, 'map', 0x00582278), (2, 'events', 0x00584BB0), (2, 'engine', 0x004EEA54), (2, 'root', 0x001E0750), (2, 'assets', 0x00271724),
                             (2, 'actors', 0x004C45BC), (2, 'areas', 0x00394794), (2, 'values', 0x003280DC), (2, 'camera', 0x004ED2FC), (2, 'pitch', 0x004CCFF4),

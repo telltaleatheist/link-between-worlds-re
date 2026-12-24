@@ -686,6 +686,7 @@ address	upstream_source	left_out	ours	story
 002771F4	src/work8/lead/matched_1020/002771F4_replace_pragma1126.c	yes	src/game/common/world_step.cpp	ALBW-387
 00279BDC	src/work7/gpt17/func_00279BDC.cpp	yes	src/game/common/stage_file.cpp	ALBW-309
 0027A4DC	src/work8/lead/matched_1020/0027A4DC_replace_drafter_1211.cpp	yes	src/game/common/kind_ready.cpp	ALBW-321
+0027AE1C	src/work8/lead/matched_1020/0027AE1C_replace_pragma1126.c	yes	src/game/common/stage_load.cpp	ALBW-521
 0027B078	src/work7/gpt25/best/func_0027B078.cpp	yes	src/game/common/stage_object.cpp	ALBW-432
 0027B0A8	src/work8/lead/matched_1020/0027B0A8.cpp	yes	src/game/common/stage_object.cpp	ALBW-444
 00288224	src/work8/game_re2/float/barrier/pass/dehacked/00288224.cpp	yes	src/game/actor/left_things.cpp	ALBW-503

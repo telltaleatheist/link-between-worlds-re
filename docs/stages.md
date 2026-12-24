@@ -140,14 +140,14 @@ HUD's and menus' holder (`0x007142C8`, docs/world-frame.md).
 
 ### What the loader does, in order
 
-`0x002761A0`:
+`0x002761A0` (ported, "A stage loaded, ported", below):
 
 1. Loads `World/Byaml/<stage>_stage.byaml` (`0x001E1EDC`, ported). Every key below is read with the game's BYAML iterator, ported too.
 2. `Rails` (`0x0027A604`), then `System` and `Objs` (`0x0027AE98`), each place moved by the stage's origin.
-3. `0x0027B7B4`: once per kind of place, an actor of its own that no file lists. `0x0027AE1C`: one more for the kinds 0x18 to 0x1A.
+3. `0x0027B7B4`: the far scenery `MapVRSimple` queued, for a place whose file lists none. `0x0027AE1C`: the audience `MojColiseumAudience` made, for the kinds 0x18 to 0x1A.
 4. A pool of 0x40 placement records for actors made later (0xB200 bytes, at +0x61C).
-5. Finds the entrance's room, or the first entrance that has one, and enters it (`0x002769DC`). With no room at all it makes the entries kept for no room (`0x0027A3A8` with -1).
-6. The scene's light environment (`0x0016B8DC`), the rooms put in order of height with a layer number each (+0x3FD), and a camera area for each room (`0x00394834`, `0x0016E9D4`).
+5. Finds the entrance's room, the entrance being the first with a `UNQ` of 0 or more when the one asked for has none, and enters it (`0x002769DC`). With no room at all it makes the entries kept for no room (`0x0027A3A8` with -1).
+6. The scene's light environment (`0x0016B8DC`), the rooms put in order of height with a layer number each (+0x3FD), a camera area for each room (`0x00394834`, `0x0016E9D4`), and the rooms' lists of colliders (`0x004A872C`).
 
 | what | made as | kept at (stage object) | read by |
 |---|---|---|---|
@@ -287,8 +287,8 @@ and the links and rails of made-up entries are read into a record by themselves,
 ### A place comes into being, ported
 
 `src/game/common/stage_made.cpp` has L10: `Object0070C8E0::makeStage` (`0x004ABA98`) and what it calls. Two ask for it: `0x004EE8DC` (ported: docs/world-frame.md), for a place come to through a fade, and `0x004EF7EC` (not ported), for the next field
-walked into. Both give it nothing but the map's object, so what differs is what that object holds: a stage already there or not, and which half of the memory is current. The loader (`0x002761A0`, with `0x0027B7B4` and
-`0x0027AE1C`) is not ported: ours stops there (`gStageParts`).
+walked into. Both give it nothing but the map's object, so what differs is what that object holds: a stage already there or not, and which half of the memory is current. The loader (`0x002761A0`) is the
+next section's; a test may answer it (`gStageParts`).
 
 In order:
 
@@ -311,9 +311,37 @@ leaves +0x38 as it is.
 **The places visited last.** The kinds 0 to 5 and 0x16 to 0x1A (the fields, the houses, the caves and the battles) use the ring that a dungeon uses for its floors (+0x7684), with two places, by the number in the kind. A place that is in it becomes the
 newest. For one that is not, with the ring full, the oldest goes with all that is remembered of it: its state row (the first row when it has none) and its place in each list of flags.
 
-**Tests** (`tests/differential/test_stage_made.py`, with `tests/objects/stage_made.py`): `stage_made_0` to `stage_made_3` make every place the player's copy has a file for, with an entrance and without, and with one the file
-lacks. The original's own loader runs in them, but not its rails, its `Objs` and what comes after; ours reads the same entries with what is ported. `stage_made` takes made-up states through each branch,
-`stage_made_stops` what is not there. The stage object is compared whole, then the map, then the world with its heaps.
+**Tests** (`tests/differential/test_stage_made.py`, with `tests/objects/stage_made.py`): `stage_made_0` to `stage_made_7` make every place the player's copy has a file for, with an entrance and without, and with one the file
+lacks, the loader run whole on both sides. `stage_made` takes made-up states through each branch with the loader answered, `stage_made_stops` what is not there. The stage object is compared whole, then the map, then the world with its heaps.
+
+### A stage loaded, ported
+
+`src/game/common/stage_load.cpp` has the loader, `StageObject::load` (`0x002761A0`), its order that of the list above.
+
+**The way in.** The entrance asked for counts when its `UNQ` is 0 or more. Otherwise the first that does takes its place, for the caller too; with none in the file the one asked for stays, with the room -1 when the file does not have it. Its room goes to +0x15B40 and +0x15B42.
+A room below 0 is not entered: the entries kept for no room are made instead (`0x0027A3A8`). With no entrance asked for (below 0) the room is the one kept with the place to come back to (+0x771C of the object at `0x0070C8E0`): its lower half is the room's number and
+the whole word's sign says whether there is one. In a dungeon (9 to 0x15 but 0xB, 0x11 and 0x14) the floor of the entrance's room, its `ARG` 2, is noted as visited (`0x004AD1F4`); not that of a room kept.
+
+**The rooms' layers** (+0x3FD), which move a room's meshes to a later layer of the drawing (docs/bch.md). The rooms are sorted by the floor of their boxes, those of one height as the file has them, and a NaN is the same as anything. The number goes up by 2 after each room whose height is not
+the last one's, so **the second of two rooms of one height has a number of its own, and the next higher room shares it**: the heights 0, 0, 5 give 0, 2, 2. Eight of the player's stages have such rooms (`CaveLight9` and seven dungeons).
+
+**The actors no file lists.** `MapVRSimple` (351), the far scenery, is queued with the `UNQ` -351, bit 0 of its record's +0x2C0 and a model's name, unless the file has queued a `MapVRSimple`, `MapVRHera` or `MapVRSky` (+0x7ABE; eleven of the player's stages do):
+
+| kind of place | the model |
+|---|---|
+| 0, Hyrule's field | `vr_Omote`; none for the number 0x2A |
+| 1, Lorule's field | `vr_Ura` |
+| 5, Lorule's caves | `vr_Black`; none for the number 9 |
+| 7, the crossing battles | `vr_Black`; none for the numbers 0 and 3 |
+| 2 to 4 and 9 to 0x1A: houses, Hyrule's caves, dungeons, games and battles | `vr_Black` |
+| 6, 8 (the demos), and any other | none |
+
+For the field 0x2A and the cave 9 the pictures of the three screens are not cleared to a color first either (`0x0014A998`). In the battles 0x18 to 0x1A (`EnemyAttackS`, `M` and `L`) `MojColiseumAudience` (243), the audience, is made at once with the `UNQ` -243.
+
+**What stops.** An actor whose maker is not ported (`0x004C4A70`). In 289 of the player's 292 places the file lists one that is made at once: `MapDungeon` (348), `AreaChangeScene` (359), `MapField` (347), `MapFixed` (355) or the actor 0, so a real place stops while its `Objs` are read. Whether the save leaves each of them there was not checked.
+
+**Tests**: `stage_made_0` to `stage_made_7`, above, with every actor's maker answered on both sides: the stage object, its rails, the free list of the spare records, the camera areas, the collision's list of rooms, each record queued and each actor asked for with its heap, in order. `stage_load` and
+`stage_load_files` take made-up files: ways in that are there and not, rooms kept, rooms of one height, NaN heights, 64 rooms, every dungeon, missing and broken keys, each kind and number of place told apart. `stage_load_stops` has what is not there.
 
 ### What is in a room now, ported
 
@@ -739,9 +767,9 @@ In porting order, 8 KB or less each, but for L3: one function of 9,148 bytes tha
 | L5 (ported, ALBW-327, with `0x003AF224`) | The queue that makes the actors | 4,084 | 8 | 3,804 | `0x004C5100`, `0x004C4884`, `0x001E5884`, `0x004C4AF4` | enemies, chests and people come into being, a few a frame during a scene | the queue filled by L4, with made-up profiles whose maker both sides answer; then with the first ported actor | L4 |
 | L6 (part ported: `0x0016A91C`, `0x00270E38` and all it calls, `0x001E0B94`, `0x0026FB30`; docs/lighting-setup.md) | A room's own light | 6,712 | 18 | 6,712 | `0x00270E38`, `0x001B7070`, `0x001B7660`, `0x00272FA4` | light, fog and colors change with the room | an op on the light singleton after K4's set-up, over the player's environments | K4, K16 |
 | L7 (ported, with the list's own `0x003947D0`, `0x00394B90`, `0x00394D28` and `0x00394794`; `0x004AD1F4` and its `0x004ACBA0`) | Each room's camera area | 5,316 | 13 | 3,692 | `0x003A1FB0`, `0x004AD1F4`, `0x00394834`, `0x0037E190` | the camera stops at a room's edges or follows its rail | the areas made for every room of every stage, compared; made-up rails for the two kinds | L2 |
-| L8 | The loader itself and entering a room | 4,908 | 22 | 4,388 | `0x002761A0`, `0x002769DC`, `0x0027B7B4`, `0x006890C8` | a stage comes up at the right door, and a room's things appear as Link walks in | `0x002761A0` whole on stages of each kind, every entrance, `0x004C4884` answered; then each room entered and left | L4 to L7, K16 |
+| L8 (ported) | The loader itself and entering a room | 4,908 | 22 | 4,388 | `0x002761A0`, `0x002769DC`, `0x0027B7B4`, `0x006890C8` | a stage comes up at the right door, and a room's things appear as Link walks in | `0x002761A0` whole on stages of each kind, every entrance, `0x004C4884` answered; then each room entered and left | L4 to L7, K16 |
 | L9 (ported, ALBW-321) | A kind of place made ready | 4,052 | 8 | 3,772 | `0x004AC000`, `0x004C4D6C`, `0x0029BD88`, `0x004AD9E8` | one world, cave set or dungeon: what was opened or taken in each of its stages, and its common model | `0x004AC000` for every kind with a course, the rows and lists compared | the course reader (ported) |
-| L10 (ported; the loader it calls, `0x002761A0`, is L8's and is not) | A stage made ready | 2,716 | 7 | 2,552 | `0x004ABA98`, `0x004AC884`, `0x0052A0A0`, `0x004ACBA0` | the right stage, moved to its place in the world; the last visited ones remembered | `0x004ABA98` on stages of each kind after L9's, with and without an entrance; `startup_main_loop`'s door past calc 183 | L8, L9 |
+| L10 (ported) | A stage made ready | 2,716 | 7 | 2,552 | `0x004ABA98`, `0x004AC884`, `0x0052A0A0`, `0x004ACBA0` | the right stage, moved to its place in the world; the last visited ones remembered | `0x004ABA98` on stages of each kind after L9's, with and without an entrance; `startup_main_loop`'s door past calc 183 | L8, L9 |
 | **all** | | **48,784** | **111** | **45,860** | | | | |
 
 **Reading the file** is L1 to L4, 20,996 bytes, 9,148 of them the table's fill, which becomes rows. **Making what it names** is L5 to L8, 21,020 bytes, and then the actors themselves: every maker leads to a
@@ -920,4 +948,4 @@ pieces must come from somewhere else (`GetItem.byaml` lists `HeartPiece`): not t
 The courses are read by the game's reader above: the map page asks for them through `game_course` (`src/apps/viewer/game_side.h`). The stages
 are read by `read_stage` (`src/apps/viewer/stage_places.cpp`): the game's BYAML iterator walks `Objs` and `System`, and the game's `0x0027BA50` and `0x0027ACA4` read each entry's place and numbers. It lists every entry's name and place,
 and apart the `Objs` entries with their `ID`, first number and place, from which the map page picks the Maiamai and heart pieces by actor (`actorOfEntryId`, `src/game/common/entry_actor.h`), where each would lead if it is an exit, and the entrances. It refuses a file with no such list, or an entry with no kind, place or numbers. The game's reader checks a file's header and string tables only, so a file damaged past
-those is read as it stands, as on the console, and opening the dump does not check every file's hash. The rest of the stage loader (`0x002761A0`) is not ported.
+those is read as it stands, as on the console, and opening the dump does not check every file's hash.

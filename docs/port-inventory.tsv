@@ -7130,7 +7130,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00275FF4	176	unmatched		unknown	no evidence						
 002760A4	8	honest	src/work5/templater/gen/func_002760A4.cpp	unknown	no evidence	src/game/player/link_safe_ground.cpp (in albw::player::PlayerPart604::safePlace)	link_safe_ground		layout		002760AC
 002760AC	244	unmatched		unknown	no evidence	src/game/common/stage_object.cpp albw::StageObject::floorUnder	link_safe_ground				
-002761A0	1220	unmatched		unknown	no evidence						
+002761A0	1220	unmatched		unknown	no evidence	src/game/common/stage_load.cpp albw::StageObject::load	stage_load,stage_load_files,stage_made_0,stage_made_1,stage_made_2,stage_made_3,stage_made_4,stage_made_5,stage_made_6,stage_made_7,stage_load_stops				
 00276664	108	unmatched		unknown	no evidence	src/game/common/stage_object.cpp albw::StageObject::namedBy	way_in_room,way_in_maps				
 002766D0	280	unmatched		unknown	no evidence	src/game/common/stage_object.cpp albw::StageObject::joinRooms	stage_system				
 002767E8	168	unmatched		unknown	no evidence	src/game/common/stage_object.cpp albw::StageObject::setRoom	stage_system				
@@ -7164,14 +7164,14 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0027A4DC	296	honest	src/work8/lead/matched_1020/0027A4DC_replace_drafter_1211.cpp	unknown	no evidence	src/game/common/kind_ready.cpp albw::Object0070C8E0::loadKindModel	kind_ready		layout		
 0027A604	1696	unmatched		unknown	no evidence	src/game/common/stage_file.cpp albw::StageRails::read	stage_rails				
 0027ACA4	376	unmatched		unknown	no evidence	src/game/common/stage_file.cpp albw::Placement::readNumbers	stage_numbers,viewer_stage_files				
-0027AE1C	124	honest	src/work8/lead/matched_1020/0027AE1C_replace_pragma1126.c	unknown	no evidence				casts		
+0027AE1C	124	honest	src/work8/lead/matched_1020/0027AE1C_replace_pragma1126.c	unknown	no evidence	src/game/common/stage_load.cpp albw::StageObject::makeAudience	stage_load,stage_made_0,stage_made_1,stage_made_2,stage_made_3,stage_made_4,stage_made_5,stage_made_6,stage_made_7		casts		
 0027AE98	480	unmatched		unknown	no evidence	src/game/common/stage_entries.cpp albw::StageObject::readLists	stage_entries				
 0027B078	48	honest	src/work7/gpt25/best/func_0027B078.cpp	unknown	no evidence	src/game/common/stage_object.cpp albw::Object00706E20::floorChanged	way_in_over_rooms,room_actors_gone,room_states_player		layout		
 0027B0A8	72	honest	src/work8/lead/matched_1020/0027B0A8.cpp	unknown	no evidence	src/game/common/stage_object.cpp albw::Object00706E20::takeRoomThings	room_actors_gone,room_states,room_states_player		casts		
 0027B0F0	1180	unmatched		unknown	no evidence	src/game/common/stage_file.cpp albw::StageRails::join	stage_rails				
 0027B58C	244	unmatched		unknown	no evidence	src/game/common/stage_file.cpp albw::Placement::readLinks	stage_system				
 0027B680	308	unmatched		unknown	no evidence	src/game/common/stage_file.cpp albw::Placement::readRails	stage_system				
-0027B7B4	668	unmatched		unknown	no evidence						
+0027B7B4	668	unmatched		unknown	no evidence	src/game/common/stage_load.cpp albw::StageObject::queueSky	stage_load,stage_made_0,stage_made_1,stage_made_2,stage_made_3,stage_made_4,stage_made_5,stage_made_6,stage_made_7,stage_load_stops				
 0027BA50	172	unmatched		unknown	no evidence	src/game/common/stage_file.cpp albw::readPlace	stage_numbers,stage_rails,viewer_stage_files				
 0027BAFC	1052	unmatched		unknown	no evidence	src/game/common/stage_object.cpp albw::StageObject::readSystem	stage_system				
 0027BF18	28	honest	src/work8/auto/var/v_0027BF18_from_00138DC0.cpp	unknown	no evidence				layout		
@@ -16849,7 +16849,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004AB6A8	96	unmatched		unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070C8E0::setSerialTaken	startup_enemy_death				
 004AB708	232	unmatched		unknown	no evidence	src/game/common/place_request.cpp albw::Object0070C8E0::forgetStages	place_request				
 004AB7F0	680	unmatched		unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070C8E0::readMapdata	startup_byaml; viewer_room_music				
-004ABA98	1384	unmatched		world	callers: all 2 callers are world	src/game/common/stage_made.cpp albw::Object0070C8E0::makeStage	stage_made,stage_made_0,stage_made_1,stage_made_2,stage_made_3,stage_made_stops				
+004ABA98	1384	unmatched		world	callers: all 2 callers are world	src/game/common/stage_made.cpp albw::Object0070C8E0::makeStage	stage_made,stage_made_0,stage_made_1,stage_made_2,stage_made_3,stage_made_4,stage_made_5,stage_made_6,stage_made_7,stage_made_stops				
 004AC000	2028	unmatched		unknown	no evidence	src/game/common/kind_ready.cpp albw::Object0070C8E0::makeKindReady	kind_ready				
 004AC7EC	104	honest	src/work8/audit_reloc/fix/src/004AC7EC.cpp	unknown	no evidence	src/game/common/world_start.cpp albw::Object0070C8E0::createInstance	world_start		layout		
 004AC854	48	honest	src/work7/gpt20/func_004AC854.cpp	unknown	no evidence	src/game/common/file_select_camera.cpp albw::mapPart	title_tour		free		

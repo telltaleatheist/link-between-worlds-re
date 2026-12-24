@@ -110,23 +110,25 @@ class StageOps:
         sp = uc.reg_read(self.orig.A.UC_ARM_REG_SP)
         uc.mem_write(sp - PLACE_FRAME, bytes(PLACE_FRAME))
 
-    def _array(self, at, pieces):
-        """The pointers of the list at `at`, its buffer added to the pieces unless it is inside its owner."""
+    def _array(self, at, pieces, own=False):
+        """The pointers of the list at `at`, its buffer added to the pieces unless it is inside its owner (`own`: it never is, but may
+        be the next thing after it)."""
         u = self.orig.u32
         n, most, buffer = u(at), u(at + 4), u(at + 8)
-        if buffer and n and buffer != at + 0xC:
+        if buffer and n and (own or buffer != at + 0xC):
             pieces.append((buffer, self.orig.o.read(buffer, 4 * n)))
         return [u(buffer + 4 * i) for i in range(n)] if buffer else []
 
-    def _rails(self):
+    def rails(self, at):
+        """The list of rails at `at` with all it holds."""
         o = self.orig
         read = o.o.read
-        pieces = [(LIST, read(LIST, 0xC))]
-        for rail in self._array(LIST, pieces):
+        pieces = [(at, read(at, 0xC))]
+        for rail in self._array(at, pieces):
             if not rail:
                 continue
             pieces.append((rail, read(rail, RAIL_SIZE)))
-            for point in self._array(rail + 0x20, pieces):
+            for point in self._array(rail + 0x20, pieces, True):
                 if not point:
                     continue
                 pieces.append((point, read(point, POINT_SIZE)))
@@ -134,7 +136,10 @@ class StageOps:
                     pieces += [(k, read(k, 8)) for k in self._array(point + links, pieces) if k]
                 for points in (0x94, 0xA0):
                     self._array(point + points, pieces)
-        return o.course._whole(pieces)
+        return pieces
+
+    def _rails(self):
+        return self.orig.course._whole(self.rails(LIST))
 
     def _text(self, s, pieces):
         """The text object at `s` and its buffer."""

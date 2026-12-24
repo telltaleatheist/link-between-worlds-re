@@ -54,6 +54,7 @@
 #include "play_camera_ops.h"
 #include "render_ops.h"
 #include "sound_image.h"
+#include "stage_ops.h"
 #include "tasks_image.h"
 
 namespace objtest {
@@ -270,6 +271,7 @@ void image(BlockImage& img, const CollisionMgr& o) {
         sound_image::listImpl(img, w, 0xC4 + 0xC * i, o.everywhere[i]);
     w.u32(0x10C, uint32_t(o.m10C));
     w.u8(0x110, o.m110);
+    nameRooms(img);
     sound_image::listNode(img, w, 0x114, o.node114);
     for (uint32_t c = 0; c < o.kCells; ++c)
         for (uint32_t i = 0; i < o.kLayers; ++i)
