@@ -130,7 +130,7 @@ the arena an actor's constructor faults at `0x002BAC20` with two of its five sti
    course** (`0x001BAD4C`, above) and loads the kind's common model ("Making a kind ready", above).
 3. **The stage** is prepared by `0x004EE8DC` (from `0x00518C54`): its heaps, its own archive (record 4), the light set-up (`0x0027170C`), then `0x004ABA98`. Walking into the next stage goes through
    `0x004EF7EC` (read), which empties the old stage's heap and calls `0x004ABA98` too.
-4. `0x004ABA98` copies the stage's names from the kind's row to +0x5B54, notes it among the recently visited (`0x004AC884`), **looks the stage's origin up in the course's `SET` by its name**
+4. `0x004ABA98` (ported, "A place comes into being, ported", below) copies the stage's names from the kind's row to +0x5B54, notes it among the recently visited (`0x004AC884`), **looks the stage's origin up in the course's `SET` by its name**
    (`0x0052A0A0`, to +0x5B44; 0, 0, 0 with none), makes the stage object (0x15B74 bytes, `0x00277240`; it goes to +0x38 and the old one to +0x3C) and calls the loader `0x002761A0` with it. This is
    the loader's one caller (`0x004ABD30`). After it, the entrance's record is copied to +0x10.
 
@@ -283,6 +283,37 @@ The player's 295 files have 523 rooms (26 at most in a stage; 42 stages have mor
 **Test**: `stage_system` runs the original's own loop over `System` (`0x0027AE98` up to `0x0027AF50`, its join of the rooms included) on every stage file of the player's and on made-up ones, on a stage object made by `0x00277240`, and compares every byte of the
 object, of what each of its 64 rooms allocates, and of the blocks and texts. The machine's change of state (`0x0065888C`) is also run between states whose enter handlers are ported, with handlers for leaving one that the game's rooms do not have,
 and the links and rails of made-up entries are read into a record by themselves, for what a room passed over does not show.
+
+### A place comes into being, ported
+
+`src/game/common/stage_made.cpp` has L10: `Object0070C8E0::makeStage` (`0x004ABA98`) and what it calls. What asks for it is not ported: `0x004EE8DC`, for a place come to through a fade, and `0x004EF7EC`, for the next field
+walked into. Both give it nothing but the map's object, so what differs is what that object holds: a stage already there or not, and which half of the memory is current. The loader (`0x002761A0`, with `0x0027B7B4` and
+`0x0027AE1C`) is not ported: ours stops there (`gStageParts`).
+
+In order:
+
+1. A frame heap "MapMgr" is made of all that is free in the current heap and is the current one until the end, when it is cut to what it holds.
+2. The map's own 64 flags (+0x76A4) are cleared.
+3. A demo's place (the kind 8, the numbers 2, 4 and 8) loads the common models of the dungeon or demo it is set in (+0x772C), and they take the place of the kind's (+0x7728). The kind's are not put back by a later place.
+4. With Link in his state 0xA6, the halfword +0x30 beside the actors' lists of place flags is 0 (what reads it was not traced).
+5. The place's row is the kind's current one (`setRow`, `0x001BBF24`), and its number, sound group and three texts are kept.
+6. It is noted among those visited last (`visitPlace`, `0x004AC884`), below.
+7. Its origin is looked up by its name in the course's `SET` (`stageOrigin`, `0x0052A0A0`) and kept at +0x5B44; 0, 0, 0 with none.
+8. The stage there was goes to +0x3C and the new object to +0x38; the loader is called with it and the entrance's number, which it may change.
+9. The entrance's record is copied to +0x10. Below 0 it is the first one's; when a place is kept (+0x7ABD), Link comes in there instead, once: its place, angle and room, and no `UNQ`.
+10. The place to come back to (+0x24 of the object at `0x00709DF8`) is this one. In a dungeon (9 to 0x15) or a kind from 0x24 on it is only when the entrance's `ARG` 1 is 1.
+11. Before that, but in those kinds, each `MapField` with "low" in its name, a field's simple map (+0x564, set by its maker at `0x004D21A8`), is shown or not (`showLow`, `0x004D15E8`): not when its number (+0x560) is the map Link is in (+0x7704) or the one he just left (+0x7708)
+    (`isOtherMap`, `0x005821DC`).
+
+**Who owns a stage**: the heap it is made in, not the map. The map only points at two: the one there is and the one before. When a heap is emptied its stage's end (`0x0027735C`) clears +0x3C, whichever of the two it is, and
+leaves +0x38 as it is.
+
+**The places visited last.** The kinds 0 to 5 and 0x16 to 0x1A (the fields, the houses, the caves and the battles) use the ring that a dungeon uses for its floors (+0x7684), with two places, by the number in the kind. A place that is in it becomes the
+newest. For one that is not, with the ring full, the oldest goes with all that is remembered of it: its state row (the first row when it has none) and its place in each list of flags.
+
+**Tests** (`tests/differential/test_stage_made.py`, with `tests/objects/stage_made.py`): `stage_made_0` to `stage_made_3` make every place the player's copy has a file for, with an entrance and without, and with one the file
+lacks. The original's own loader runs in them, but not its rails, its `Objs` and what comes after; ours reads the same entries with what is ported. `stage_made` takes made-up states through each branch,
+`stage_made_stops` what is not there. The stage object is compared whole, then the map, then the world with its heaps.
 
 ### What is in a room now, ported
 
@@ -710,7 +741,7 @@ In porting order, 8 KB or less each, but for L3: one function of 9,148 bytes tha
 | L7 (ported, with the list's own `0x003947D0`, `0x00394B90`, `0x00394D28` and `0x00394794`; `0x004AD1F4` and its `0x004ACBA0`) | Each room's camera area | 5,316 | 13 | 3,692 | `0x003A1FB0`, `0x004AD1F4`, `0x00394834`, `0x0037E190` | the camera stops at a room's edges or follows its rail | the areas made for every room of every stage, compared; made-up rails for the two kinds | L2 |
 | L8 | The loader itself and entering a room | 4,908 | 22 | 4,388 | `0x002761A0`, `0x002769DC`, `0x0027B7B4`, `0x006890C8` | a stage comes up at the right door, and a room's things appear as Link walks in | `0x002761A0` whole on stages of each kind, every entrance, `0x004C4884` answered; then each room entered and left | L4 to L7, K16 |
 | L9 (ported, ALBW-321) | A kind of place made ready | 4,052 | 8 | 3,772 | `0x004AC000`, `0x004C4D6C`, `0x0029BD88`, `0x004AD9E8` | one world, cave set or dungeon: what was opened or taken in each of its stages, and its common model | `0x004AC000` for every kind with a course, the rows and lists compared | the course reader (ported) |
-| L10 | A stage made ready | 2,716 | 7 | 2,552 | `0x004ABA98`, `0x004AC884`, `0x0052A0A0`, `0x004ACBA0` | the right stage, moved to its place in the world; the last visited ones remembered | `0x004ABA98` on stages of each kind after L9's, with and without an entrance; `startup_main_loop`'s door past calc 183 | L8, L9 |
+| L10 (ported; the loader it calls, `0x002761A0`, is L8's and is not) | A stage made ready | 2,716 | 7 | 2,552 | `0x004ABA98`, `0x004AC884`, `0x0052A0A0`, `0x004ACBA0` | the right stage, moved to its place in the world; the last visited ones remembered | `0x004ABA98` on stages of each kind after L9's, with and without an entrance; `startup_main_loop`'s door past calc 183 | L8, L9 |
 | **all** | | **48,784** | **111** | **45,860** | | | | |
 
 **Reading the file** is L1 to L4, 20,996 bytes, 9,148 of them the table's fill, which becomes rows. **Making what it names** is L5 to L8, 21,020 bytes, and then the actors themselves: every maker leads to a

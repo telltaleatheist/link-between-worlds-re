@@ -25,6 +25,7 @@ object of the start-up there. One op, 'wk' and a verb; numbers are hex.
   wait e n [end]  one more thing that waits, with these counts, and among those that end
   busy            the loading thread asked for a file, as the game asks: its work is noted, and takes 10 ms
   sleep us w      0x001E256C
+  see             nothing called: the state alone
   open, closed    a message open in what shows them (+0x14); whether it was told that that goes (+0xD9)
   gone x          a pointer (GONE) null
   full t|r n      the task's heap, or the resource root's current one, taken until no block over n bytes fits
@@ -241,6 +242,8 @@ class WorldKindOps:
             return self._state()
         if verb in ('prepare', 'enter', 'exit'):
             call({'prepare': PREPARE_TASK, 'enter': ENTER, 'exit': EXIT}[verb], course)
+            return self._state()
+        if verb == 'see':
             return self._state()
         if verb == 'effects':
             call(PREPARE_EFFECTS, u(EFFECTS), x(0))

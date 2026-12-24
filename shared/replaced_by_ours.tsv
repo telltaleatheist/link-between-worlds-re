@@ -400,6 +400,7 @@ address	upstream_source	left_out	ours	story
 001BB724	src/work7/gpt16/func_001BB724.cpp	yes	src/game/common/kind_ready.cpp	ALBW-321
 001BB754	src/work8/perm_server/001BB754_match.cpp	yes	src/game/common/world_objects.cpp	ALBW-185
 001BB8F4	src/work7/gpt16/func_001BB8F4.cpp	yes	src/game/common/kind_ready.cpp	ALBW-321
+001BBF24	src/work7/gpt16/func_001BBF24.cpp	yes	src/game/common/stage_made.cpp	ALBW-512
 001BBF3C	src/work8/opus5/001BBF3C.cpp	yes	src/game/common/map_course.cpp	ALBW-195
 001BC07C	src/work8/lead/matched_1020/001BC07C.cpp	yes	src/game/common/map_course.cpp	ALBW-392
 001BC1BC	src/work8/lead/matched_1020/001BC1BC_replace_diag_1128.c	yes	src/game/common/world_objects.h	ALBW-195
@@ -2158,6 +2159,7 @@ address	upstream_source	left_out	ours	story
 004D0268	src/work8/perm_local/imported/func_004D0268.cpp	yes	src/game/graphics/model_instance.cpp	ALBW-466
 004D02B0	src/work7/gpt20/func_004D02B0.cpp	yes	src/game/player/player_parts.cpp	ALBW-216
 004D02E8	src/work8/lead/matched_1020/004D02E8.cpp	yes	src/game/player/player_parts.cpp	ALBW-216
+004D15E8	src/work8/lead/matched_1020/004D15E8_replace_pragma1126.c	yes	src/game/common/stage_made.cpp	ALBW-512
 004D7E0C	src/work8/lead/matched_1020/004D7E0C_replace_pragma1126.c	yes	src/game/collision/shape.cpp	ALBW-337
 004D7EB0	src/work8/lead/matched_1020/004D7EB0_replace_pragma1126.c	yes	src/game/common/way_math.cpp	ALBW-441
 004D7F70	src/work8/lead/matched_1020/004D7F70.c	yes	src/game/player/effect_slots.cpp	ALBW-215
@@ -2776,6 +2778,7 @@ address	upstream_source	left_out	ours	story
 005820C8	src/work8/lead/matched_1020/005820C8_replace_pragma1126.c	yes	src/game/common/world_objects.cpp	ALBW-328
 00582178	src/work7/ds7/probe_batch14.cpp	yes	src/game/common/dungeon_map.cpp	ALBW-432
 005821B4	src/work7/gpt29/func_005821B4.cpp	yes	src/game/common/stage_object.cpp	ALBW-444
+005821DC	src/work8/H10/func_005821DC.cpp	yes	src/game/common/stage_made.cpp	ALBW-512
 00582250	src/work5/templater/gen/func_00582250.cpp	yes	src/game/common/stage_lookups.cpp	ALBW-502
 00582260	src/work8/lead/matched_1020/00582260.c	yes	src/game/common/world_objects.cpp	ALBW-126
 00582328	src/work8/sol1/00582328.cpp	yes	src/game/message/msg_mgr.cpp	ALBW-289

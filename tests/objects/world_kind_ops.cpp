@@ -321,6 +321,8 @@ bool worldKindOp(const std::string& text, const albw::AppFramework* framework, s
                 albw::exitCourse();
         }
         state();
+    } else if (verb == "see") {
+        state();
     } else if (verb == "effects") {
         {
             sead::ScopedCurrentHeapSetter current(heap);

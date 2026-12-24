@@ -4317,7 +4317,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001BB788	364	unmatched		unknown	no evidence	src/game/common/map_course.cpp albw::MapKind::readMaiamai	course_read,viewer_game_files				
 001BB8F4	48	honest	src/work7/gpt16/func_001BB8F4.cpp	unknown	no evidence	src/game/common/kind_ready.cpp albw::MapKind::setFlag13C	kind_flags		free		
 001BB924	1536	unmatched		unknown	no evidence	src/game/common/map_course.cpp albw::MapKind::readIcons	course_read				
-001BBF24	24	honest	src/work7/gpt16/func_001BBF24.cpp	unknown	no evidence				layout		
+001BBF24	24	honest	src/work7/gpt16/func_001BBF24.cpp	unknown	no evidence	src/game/common/stage_made.cpp albw::MapKind::setRow	stage_made		layout		
 001BBF3C	320	honest	src/work8/opus5/001BBF3C.cpp	unknown	no evidence	src/game/common/map_course.cpp albw::MapKind::loadFlags	course_read		layout		
 001BC07C	320	honest	src/work8/lead/matched_1020/001BC07C.cpp	unknown	no evidence	src/game/common/map_course.cpp albw::MapKind::saveFlags	world_kind		layout		
 001BC1BC	184	honest	src/work8/lead/matched_1020/001BC1BC_replace_diag_1128.c	unknown	no evidence	src/game/common/world_objects.h albw::MapKind (its member initializers)	course_read		casts		
@@ -16849,11 +16849,11 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004AB6A8	96	unmatched		unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070C8E0::setSerialTaken	startup_enemy_death				
 004AB708	232	unmatched		unknown	no evidence	src/game/common/place_request.cpp albw::Object0070C8E0::forgetStages	place_request				
 004AB7F0	680	unmatched		unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070C8E0::readMapdata	startup_byaml; viewer_room_music				
-004ABA98	1384	unmatched		world	callers: all 2 callers are world						
+004ABA98	1384	unmatched		world	callers: all 2 callers are world	src/game/common/stage_made.cpp albw::Object0070C8E0::makeStage	stage_made,stage_made_0,stage_made_1,stage_made_2,stage_made_3,stage_made_stops				
 004AC000	2028	unmatched		unknown	no evidence	src/game/common/kind_ready.cpp albw::Object0070C8E0::makeKindReady	kind_ready				
 004AC7EC	104	honest	src/work8/audit_reloc/fix/src/004AC7EC.cpp	unknown	no evidence	src/game/common/world_start.cpp albw::Object0070C8E0::createInstance	world_start		layout		
 004AC854	48	honest	src/work7/gpt20/func_004AC854.cpp	unknown	no evidence	src/game/common/file_select_camera.cpp albw::mapPart	title_tour		free		
-004AC884	796	unmatched		unknown	no evidence						
+004AC884	796	unmatched		unknown	no evidence	src/game/common/stage_made.cpp albw::Object0070C8E0::visitPlace	stage_made				
 004ACBA0	92	unmatched		unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070C8E0::forgetFloorPlaces	dungeon_floors				
 004ACBFC	60	honest	src/work7/ds6/func_004ACBFC.cpp	unknown	no evidence	src/game/common/file_select_camera.cpp albw::isWidePart	title_tour		free		
 004ACC38	88	honest	src/work7/ds6/func_004ACC38.cpp	unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070C8E0::stageRoom	startup_light_calc		casts		
@@ -17391,7 +17391,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004D1420	40	honest	src/work7/gpt16/func_001BCC28.cpp	enemies	sandwich: 6 unlabelled between 004D0C60 and 004D1448				layout		
 004D1448	116	honest	src/work8/H6/func_004D1448.cpp	enemies	vtable: 3 labelled in its table(s) agree				layout		
 004D14BC	300	unmatched		enemies	vtable: 1 labelled in its table(s) agree						
-004D15E8	72	honest	src/work8/lead/matched_1020/004D15E8_replace_pragma1126.c	enemies	sandwich: 1 unlabelled between 004D14BC and 004D1630				casts		
+004D15E8	72	honest	src/work8/lead/matched_1020/004D15E8_replace_pragma1126.c	enemies	sandwich: 1 unlabelled between 004D14BC and 004D1630	src/game/common/stage_made.cpp albw::ActorMapField::showLow	stage_made		casts		
 004D1630	596	unmatched		enemies	vtable: 5 labelled in its table(s) agree						
 004D1884	48	honest	src/work7/gpt20/func_004D1884.cpp	enemies	sandwich-wide: 14 unlabelled between 004D1630 and 004D3A24				layout		
 004D18B4	812	unmatched		enemies	sandwich-wide: 14 unlabelled between 004D1630 and 004D3A24						
@@ -18975,7 +18975,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0052A024	56	unmatched		enemies	sandwich-wide: 35 unlabelled between 005283C8 and 0052A514						
 0052A05C	32	honest	src/work8/opus_tiny/f52A05C.cpp	enemies	sandwich-wide: 35 unlabelled between 005283C8 and 0052A514	src/game/common/bit_flags.cpp flag_on_at_11c	hand_flag_sets		free		
 0052A07C	36	unmatched		enemies	sandwich-wide: 35 unlabelled between 005283C8 and 0052A514	src/game/common/world_objects.cpp albw::MapKind::flag	startup_sound_commands				
-0052A0A0	276	unmatched		enemies	sandwich-wide: 35 unlabelled between 005283C8 and 0052A514						
+0052A0A0	276	unmatched		enemies	sandwich-wide: 35 unlabelled between 005283C8 and 0052A514	src/game/common/stage_made.cpp albw::MapKind::stageOrigin	stage_made				
 0052A1B4	32	honest	src/work8/opus_tiny/f52A1B4.cpp	enemies	sandwich-wide: 35 unlabelled between 005283C8 and 0052A514	src/game/common/bit_flags.cpp flag_on_at_13c	hand_flag_sets		free		
 0052A1D4	420	unmatched		enemies	sandwich-wide: 35 unlabelled between 005283C8 and 0052A514						
 0052A378	192	unmatched		enemies	sandwich-wide: 35 unlabelled between 005283C8 and 0052A514	src/game/common/dungeon_map.cpp albw::MapKind::seenClips	way_in_over_map				
@@ -21172,7 +21172,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00582130	72	honest	src/work8/lead/matched_1020/00582130_replace_prov1.cpp	unknown	no evidence				layout		
 00582178	60	honest	src/work7/ds7/probe_batch14.cpp	unknown	no evidence	src/game/common/dungeon_map.cpp albw::Object0070C8E0::seenClips	way_in_over_map		layout		
 005821B4	40	honest	src/work7/gpt29/func_005821B4.cpp	unknown	no evidence	src/game/common/stage_object.cpp albw::StageObject::makeRoomThings, albw::Object00706E20::leaveFloor (inlined)	room_actors_gone		layout		
-005821DC	72	honest	src/work8/H10/func_005821DC.cpp	enemies	callers: all 2 callers are enemies				casts		
+005821DC	72	honest	src/work8/H10/func_005821DC.cpp	enemies	callers: all 2 callers are enemies	src/game/common/stage_made.cpp albw::Object0070C8E0::isOtherMap	stage_made		casts		
 00582224	44	honest	src/work7/gpt29/func_00582224.cpp	enemies	sandwich-wide: 20 unlabelled between 005821DC and 005830CC				layout		
 00582250	16	honest	src/work5/templater/gen/func_00582250.cpp	unknown	no evidence	src/game/common/stage_lookups.cpp albw::railsOf	link_scene_asked		layout		
 00582260	64	honest	src/work8/lead/matched_1020/00582260.c	enemies	sandwich-wide: 20 unlabelled between 005821DC and 005830CC	src/game/common/world_objects.cpp albw::Object0070C8E0::row	startup_room_music		layout		

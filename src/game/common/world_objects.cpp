@@ -240,6 +240,16 @@ void FloorRing::popFront() {
     count -= 1;
 }
 
+void FloorRing::renew(int32_t value) {
+    int32_t two[2];
+    for (int32_t& v : two) {
+        v = count > 0 ? at(0) : buffer[0];
+        popFront();
+    }
+    pushBack(two[0] == value ? two[1] : two[0]);
+    pushBack(two[0] == value ? two[0] : two[1]);
+}
+
 // 0x004ACBA0
 void Object0070C8E0::forgetFloorPlaces(int32_t place) {
     for (int32_t i = 0; i < placeFlags.size(); ++i) {
@@ -274,14 +284,7 @@ void Object0070C8E0::visitFloor(int32_t floor, uint32_t left) {
     for (int32_t i = visited.count - 1; i != -1 && !found; --i)
         found = visited.at(i) == value;
     if (found && visited.count != 1) {
-        // The two oldest come out and go back in, this floor after the other when it was the older.
-        int32_t two[2];
-        for (int32_t& v : two) {
-            v = visited.count > 0 ? visited.at(0) : visited.buffer[0];
-            visited.popFront();
-        }
-        visited.pushBack(two[0] == value ? two[1] : two[0]);
-        visited.pushBack(two[0] == value ? two[0] : two[1]);
+        visited.renew(value);
     } else if (!found && visited.count > 1) {
         forgetFloorPlaces(visited.at(0));   // the oldest
         visited.popFront();                 // 0x004AD498

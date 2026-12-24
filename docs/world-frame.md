@@ -267,7 +267,7 @@ ready, then makes the task of the stage under itself. In order:
 Nothing in it waits for a later frame: each file is there when its read returns.
 
 **A stage made ready** (`0x00518C54`, `0x004EE8DC`): the memory for the stage, then Link's models, the stage's archive, its light, the camera areas, the
-stage itself (`0x004ABA98`, L10), Link put at his door (`0x001DB8D8`), the camera put on him, a cutscene if one starts here, the menus and the sound.
+stage itself (`0x004ABA98`, ported: docs/stages.md, "A place comes into being, ported"), Link put at his door (`0x001DB8D8`), the camera put on him, a cutscene if one starts here, the menus and the sound.
 At the end +0x60 is cleared and +0x65 set, and the next calc runs the world.
 
 **Then the enters**: the scene's `0x001E3134`, the kind's `0x0014B0C0` and the stage's `0x00518C2C`. The last starts the room's music.

@@ -244,6 +244,10 @@ struct MapKind {
     // strings and past the block (FIX (A), docs/fixes.md).
     bool flag(uint32_t id) const;
     void setFlag(uint32_t id, bool on);
+    // 0x001BBF24: the row `number` made the current one, the first when there are no more than that.
+    void setRow(uint32_t number);
+    // 0x0052A0A0: where the stage `name` lies in the world, from the course's "SET"; 0, 0, 0 for one it does not name.
+    void stageOrigin(float* out, const sead::SafeString& name) const;
 
     // 0x001BB8F4 and 0x001BB724: flag `id` of the set at +0x13C (bank 2) and of the one at +0x11C (bank 3) set or
     // cleared. An id past its set reaches the next one, as reading does; past the object ours stops (FIX (A)).
@@ -283,7 +287,7 @@ struct MapKind {
 
     int32_t m00 = -1;         // +0x00: the count asked for, -1 before any is
     int16_t floors[5] = {1, 1, 1, 0, 0};   // +0x04: "FLR"
-    MapRow* m10 = nullptr;    // +0x10: the current row (0x001BBF24: row n of the rows, the first past the count)
+    MapRow* m10 = nullptr;    // +0x10: the current row (setRow)
     uint32_t counterCount = 0;       // +0x14
     int32_t* counters = nullptr;     // +0x18: the Maiamai not yet found, by group
     int16_t groups[kMaiamaiNumbers] = {};   // +0x1C: a Maiamai's group, by its number
@@ -337,6 +341,9 @@ struct FloorRing {
     int32_t& at(int32_t i) const;
     void pushBack(int32_t value);   // nothing when it is full
     void popFront();                // nothing when it is empty
+    // The two oldest taken out and put back, `value` last when it is one of them (inlined in 0x004AC884 and 0x004AD1F4). A ring
+    // that says it holds fewer than one gives what its first place holds.
+    void renew(int32_t value);
 };
 
 // Where MapIcon.byaml puts an icon: the second and third numbers of its "Param", then the first (three floats on the 3DS).
@@ -433,6 +440,16 @@ struct Object0070C8E0 {
     // there yet and two or more are, the oldest is dropped with what is remembered of it. With `left` what is remembered of the floor goes, but for the floor 0.
     void visitFloor(int32_t floor, uint32_t left);
 
+    // stage_made.cpp. 0x004ABA98: the place the world's room (Object00709DF8::room) names comes into being: in a heap of its own
+    // ("MapMgr", in the current one) the stage object is made and loaded, moved to where the course says it lies, and the entrance
+    // Link comes in by is kept (+0x10). The stage there was goes to +0x3C. docs/stages.md, "A place comes into being, ported".
+    void makeStage();
+    // 0x004AC884: a place of the fields, the houses, the caves or the battles (the kinds 0 to 5 and 0x16 to 0x1A) come to: it is
+    // put newest in the ring. When it is not there and the ring is full, the oldest is dropped with what is remembered of it.
+    void visitPlace(const Room& place);
+    // 0x005821DC: whether the field's map `id` is neither the one Link is in nor the one he just left (+0x7704 and +0x7708).
+    static bool isOtherMap(const Object0070C8E0* map, uint32_t id);
+
     // The camera held in the area of the room Link is in (StageRoom::holdCamera, holdCameraMove): false with none.
     bool holdCamera(float push[3], const float place[3], const float followed[3]);   // 0x00581DF8
     bool holdCameraMove(float push[3], const float to[3], const float followed[3], const float from[3]);   // 0x005820C8
@@ -458,11 +475,13 @@ struct Object0070C8E0 {
     uint32_t m28 = 0;               // +0x28
     int16_t m2C = 0;                // +0x2C
     int16_t m2E[3] = {};            // +0x2E: -1 when made
-    uint32_t m34 = 0;               // +0x34
+    HeapSafeString* m34 = nullptr;  // +0x34: the entrance's name; from +0x10 on it is the one Link came in by (StageEntrance)
     StageObject* stage = nullptr;   // +0x38: the stage Link is in (stage_object.h)
-    uint32_t m3C = 0;               // +0x3C
+    // +0x3C: the stage before that one, until it is taken down (whichever is, 0x0027735C clears this). Both belong to their heaps.
+    StageObject* lastStage = nullptr;
     MapKind* m40 = nullptr;    // +0x40: the current kind, one of `kinds` (0x004AC03C)
     MapKind kinds[0x40];       // +0x44
+    float origin[3] = {};           // +0x5B44: where the stage lies in the world, added to the places its file gives
     uint32_t stageNumber = 0;       // +0x5B50: the stage's number in its kind
     uint32_t m5B54 = 0;             // +0x5B54
     sead::SafeString names[3];      // +0x5B58
@@ -475,21 +494,24 @@ struct Object0070C8E0 {
     uint32_t m76A4[2] = {};    // +0x76A4: 64 flag bits (both words cleared at 0x004ABB04)
     sead::PtrArray<PlaceFlagList> placeFlags{};   // +0x76AC, over the 16 at +0x76B8
     void* placeFlagPtrs[0x10];                      // +0x76B8: left as the heap had them
-    uint32_t m76F8[5] = {};     // +0x76F8
-    uint32_t m7718 = 0;         // +0x7718
-    uint32_t m771C = 0;         // +0x771C
+    uint32_t m76F8[3] = {};     // +0x76F8
+    uint32_t mapHere = 0;       // +0x7704: the field's map Link is in, by its number (set by 0x004AD554)
+    uint32_t mapLeft = 0;       // +0x7708: the one he was in before, until it is gone
+    float keptPlace[3] = {};    // +0x770C: a place kept to come back to (+0x7ABD, by 0x004ACC90)
+    uint32_t keptAngle = 0;     // +0x7718
+    uint32_t keptRoom = 0;      // +0x771C: its room, the low halfword read
     int32_t m7720 = -1;         // +0x7720
     int8_t m7724 = -1;          // +0x7724
     // +0x7728: the current kind's common model file, which the models' names are looked for in last, when 0x0070BC24
     // has none (0x00234610)
     display::BchResource* bch7728 = nullptr;
-    uint32_t m772C = 0;   // +0x772C
+    display::BchResource* bch772C = nullptr;   // +0x772C: the demos' (the kind 8), loaded with the place
     uint32_t m7730 = 0;   // +0x7730: how many timers run, 0 for a new kind (what else writes it is not traced)
     int32_t m7734 = 0x20;       // +0x7734: how many +0x7738 can hold
     MapEntry1C* m7738 = m773C;  // +0x7738
     MapEntry1C m773C[0x20];     // +0x773C
     uint8_t m7ABC = 0;   // +0x7ABC: 0 and no camera is held in a room (what sets it is not traced)
-    uint8_t m7ABD = 0;   // +0x7ABD
+    uint8_t placeKept = 0;   // +0x7ABD: with no entrance, Link comes in at `keptPlace` (then 0 again)
     uint8_t m7ABE = 0;   // +0x7ABE: set when a MapVRSimple, MapVRHera or MapVRSky is queued by the loader
     uint8_t m7ABF = 0;   // +0x7ABF
 

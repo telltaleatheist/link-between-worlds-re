@@ -253,7 +253,12 @@ public:
 // asks for it. Its type check (0x00584FD0) names the class it is built on; its maker and the rest of it are not ported.
 class ActorMapField : public Actor006F64F4 {
 public:
-    uint8_t m564 = 0;   // +0x564: 0 for the one the camera tours
+    // 0x004D15E8 (stage_made.cpp): the simple one of a field shown, but not while Link is in that field or has just left it.
+    void showLow();
+
+    display::ModelInstance* m530 = nullptr;   // +0x530
+    uint32_t m560 = 0;   // +0x560: the number of its field's map, 0 with none
+    uint8_t m564 = 0;    // +0x564: its name has "low" in it: the simple map of a field; 0 for the one the camera tours
 };
 
 // How the camera goes round one kind of tower (0x40 bytes on the 3DS).

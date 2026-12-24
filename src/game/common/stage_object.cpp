@@ -361,7 +361,7 @@ StageObject::StageObject(uint32_t address3ds)
 // 0x0027735C. The rooms go after this, the last first (0x00100950), then its place among its heap's disposers.
 StageObject::~StageObject() {
     if (Object0070C8E0* const map = Object0070C8E0::sInstance)
-        map->m3C = 0;
+        map->lastStage = nullptr;
 }
 
 // 0x0016F13C

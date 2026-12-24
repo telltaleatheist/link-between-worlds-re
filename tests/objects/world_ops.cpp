@@ -395,13 +395,17 @@ void image(BlockImage& img, const Map& o) {
     w.u16(0x2C, uint16_t(o.m2C));
     for (uint32_t i = 0; i < 3; ++i)
         w.u16(0x2E + 2 * i, uint16_t(o.m2E[i]));
-    w.u32(0x34, o.m34);
+    w.u32(0x34, a3(o.m34));
     w.u32(0x38, a3(o.stage));
-    w.u32(0x3C, o.m3C);
+    w.u32(0x3C, a3(o.lastStage));
     w.u32(0x40, o.m40 ? w.address() + 0x44 + 0x16C * uint32_t(o.m40 - o.kinds) : 0);
     for (uint32_t i = 0; i < 0x40; ++i) {
         image(img, w.sub(0x44 + 0x16C * i), o.kinds[i]);
         courseImage(img, w.sub(0x44 + 0x16C * i), o.kinds[i]);
+    }
+    for (uint32_t i = 0; i < 3; ++i) {
+        w.f32(0x5B44 + 4 * i, o.origin[i]);
+        w.f32(0x770C + 4 * i, o.keptPlace[i]);
     }
     w.u32(0x5B50, o.stageNumber);
     w.u32(0x5B54, o.m5B54);
@@ -428,14 +432,16 @@ void image(BlockImage& img, const Map& o) {
         if (list.flags)
             img.block(list.flags).bytes(0, list.flags, albw::PlaceFlags::k3dsSize * list.count);
     }
-    for (uint32_t i = 0; i < 5; ++i)
+    for (uint32_t i = 0; i < 3; ++i)
         w.u32(0x76F8 + 4 * i, o.m76F8[i]);
-    w.u32(0x7718, o.m7718);
-    w.u32(0x771C, o.m771C);
+    w.u32(0x7704, o.mapHere);
+    w.u32(0x7708, o.mapLeft);
+    w.u32(0x7718, o.keptAngle);
+    w.u32(0x771C, o.keptRoom);
     w.u32(0x7720, uint32_t(o.m7720));
     w.u8(0x7724, uint8_t(o.m7724));
     w.u32(0x7728, a3(o.bch7728));
-    w.u32(0x772C, o.m772C);
+    w.u32(0x772C, a3(o.bch772C));
     w.u32(0x7730, o.m7730);
     w.u32(0x7734, uint32_t(o.m7734));
     w.u32(0x7738, o.m7738 == o.m773C ? w.address() + 0x773C : 0);
@@ -449,7 +455,7 @@ void image(BlockImage& img, const Map& o) {
         e.u32(0x14, m.m14);
         e.u8(0x18, m.m18);
     }
-    const uint8_t end[] = {o.m7ABC, o.m7ABD, o.m7ABE, o.m7ABF};
+    const uint8_t end[] = {o.m7ABC, o.placeKept, o.m7ABE, o.m7ABF};
     w.bytes(0x7ABC, end, 4);
 }
 

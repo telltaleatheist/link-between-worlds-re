@@ -9,6 +9,7 @@
 #include "game/sead/heap.h"
 
 namespace albw {
+class StageObject;
 class StageRails;
 struct Object00706E20;
 struct Object0070C8E0;
@@ -21,6 +22,9 @@ namespace objtest {
 // to `calls`.
 bool stageOp(const std::string& text, std::vector<std::string>& calls, std::string& answer, std::string& blocks,
              std::vector<const sead::Heap*>& heaps);
+
+// A stage object as 'tstage' prints it.
+std::string stageImage(const albw::StageObject& stage);
 
 // 'trails''s list of rails, and the object 'tstage' gives a stage.
 albw::StageRails& stageRails();

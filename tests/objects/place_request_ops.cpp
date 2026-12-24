@@ -481,7 +481,7 @@ bool placeRequestOp(const std::string& text, std::string& answer, std::string& b
             put(Map::sInstance->stage->rooms[x(i)].node504);
     } else if (op == "pqkept") {
         world->memory[x(0)] = courseHeap();
-        Map::sInstance->m3C = 5;
+        Map::sInstance->lastStage = Map::sInstance->stage;   // for the original's 5: never read
         gTaken = Map::sInstance->stage;
     } else if (op == "pqdown") {
         albw::StageObject* const stage = Map::sInstance->stage;
@@ -490,7 +490,7 @@ bool placeRequestOp(const std::string& text, std::string& answer, std::string& b
         stage->~StageObject();
     } else if (op == "pqleft") {
         const Map* const map = Map::sInstance;
-        answer = map ? hex(static_cast<const void*>(map->stage) == gTaken) + "," + hex(map->m3C) : std::string("-");
+        answer = map ? hex(static_cast<const void*>(map->stage) == gTaken) + "," + hex(map->lastStage ? 5 : 0) : std::string("-");
         if (const albw::CollisionMgr* const collision = albw::CollisionMgr::sInstance) {
             const sead::ListImpl& list = collision->mBF3C;
             std::string seen;
