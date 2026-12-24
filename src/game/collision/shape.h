@@ -15,7 +15,7 @@ struct Placement;
 class Shape {
 public:
     // By the numbers 0x00435714 makes them from; any other makes none. A shape from a file (file_shape.h) is made apart.
-    enum Type : int16_t { Point = 1, Plane = 5, Ball = 6, Turned = 7, Box = 8, Capsule = 9, File = 12 };
+    enum Type : int16_t { Point = 1, Plane = 5, Ball = 6, Cylinder = 7, Box = 8, Capsule = 9, File = 12 };
 
     virtual ~Shape() = default;
     // +0x10: the box around it made anew.
@@ -44,14 +44,15 @@ class PointShape final : public Shape {   // vtable 0x006F0E90
 public:
     static constexpr uint32_t k3dsSize = 0x58;
     PointShape() : Shape(Point) {}
-    void updateBox() override;   // 0x0043244C, not ported
+    void updateBox() override;   // 0x0043244C
 };
 
 class PlaneShape final : public Shape {   // vtable 0x006F0E74
 public:
     static constexpr uint32_t k3dsSize = 0x68;
     PlaneShape() : Shape(Plane) {}
-    void updateBox() override;   // 0x00432374, not ported
+    PlaneShape(const float normal_[3], float distance_) : Shape(Plane), normal{normal_[0], normal_[1], normal_[2]}, distance(distance_) {}   // 0x004323A0
+    void updateBox() override;   // 0x00432374
 
     float normal[3] = {1.0f, 0.0f, 0.0f};   // +0x58
     float distance = 0.0f;                  // +0x64
@@ -66,10 +67,11 @@ public:
     float half = 0.0f;   // +0x58
 };
 
-class TurnedShape final : public Shape {   // vtable 0x006F0F20
+// It stands upright however its entry is turned: as wide as size[0] and as high as size[1]. size[2] counts for nothing.
+class CylinderShape final : public Shape {   // vtable 0x006F0F20
 public:
     static constexpr uint32_t k3dsSize = 0x6C;
-    TurnedShape() : Shape(Turned) {}
+    CylinderShape() : Shape(Cylinder) {}
     void updateBox() override;   // 0x00433694
 
     float size[3] = {};            // +0x58: as the heap had it in the original until it is set
@@ -90,7 +92,7 @@ class CapsuleShape final : public Shape {   // vtable 0x006F0ECC
 public:
     static constexpr uint32_t k3dsSize = 0x74;
     CapsuleShape() : Shape(Capsule) {}
-    void updateBox() override;   // 0x00433020, not ported
+    void updateBox() override;   // 0x00433020
 
     float ends[2][3] = {{0.0f, 0.0f, 0.0f}, {1.0f, 0.0f, 0.0f}};   // +0x58
     float radius = 0.0f;                                           // +0x70
@@ -108,7 +110,7 @@ Shape* makeShape(int32_t type);
 Shape* makeActorShape(const ActorProfile& profile, const Placement& record, uint32_t index);
 
 // 0x0054DE54: half of how big the profile's shape `index` is: `way` 0 along x, 1 along y, any other along z; 0 for a shape
-// other than a ball, a turned one or a box.
+// other than a ball, a cylinder or a box.
 float halfSize(const ActorProfile& profile, const Placement& record, uint32_t index, int32_t way);
 
 // 0x004D7E0C: the 3x3 of a turn by `x` about the x axis, then by `y` about the y axis. 0x004D8240: the vector of the length

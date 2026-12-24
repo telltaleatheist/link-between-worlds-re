@@ -31,6 +31,12 @@ protected:
     ~LineListener() = default;
 };
 
+// One to whom everything counts: a part of nine kinds of actor, at their +0x40C or +0x478.
+class CountsAll final : public LineListener {
+public:
+    bool met(const LineAnswer&) override { return true; }   // 0x00433018
+};
+
 // One that asks a function of `object`'s: on the 3DS a sead delegate (0x10 bytes). With either null nothing counts.
 template <class T>
 class LineDelegate final : public LineListener {

@@ -6,7 +6,6 @@
 
 #include "crt/arm_arith.h"
 #include "game/actor/actor_profile.h"
-#include "game/common/not_ported.h"
 #include "game/common/stage_file.h"
 #include "game/engine/geometry_leaves.h"
 #include "game/engine/mtx_math.h"
@@ -25,10 +24,6 @@ void copy3(float out[3], const float in[3]) { std::memcpy(out, in, 12); }
 
 }  // namespace
 
-void PointShape::updateBox() { notPorted(0x0043244C); }
-void PlaneShape::updateBox() { notPorted(0x00432374); }
-void CapsuleShape::updateBox() { notPorted(0x00433020); }
-
 // 0x004356B4
 void Shape::update() {
     if (updated == 0) {
@@ -40,6 +35,36 @@ void Shape::update() {
     copy3(last, position);
 }
 
+// 0x0043244C. A small square about it, and all heights.
+void PointShape::updateBox() {
+    constexpr float kAside = 0.01f, kHeight = 1000.0f;
+    for (int i = 0; i < 3; ++i) {
+        boxMin[i] = i == 1 ? -kHeight : position[i] - kAside;
+        boxMax[i] = i == 1 ? kHeight : position[i] + kAside;
+    }
+}
+
+// 0x00432374. The original's slip: the empty box instead of an endless one, so whoever asks a plane's box first never gets to the plane.
+void PlaneShape::updateBox() {
+    for (int i = 0; i < 3; ++i) {
+        boxMin[i] = FLT_MAX;
+        boxMax[i] = -FLT_MAX;
+    }
+}
+
+// 0x00433020
+void CapsuleShape::updateBox() {
+    for (int i = 0; i < 3; ++i) {
+        float low = FLT_MAX, high = -FLT_MAX;
+        for (const float (&end)[3] : ends) {
+            low = arm_fcmp(low, end[i]).gt() ? end[i] : low;
+            high = arm_fcmp(high, end[i]).gt() ? high : end[i];   // the end also when the two do not compare
+        }
+        boxMin[i] = low - radius;
+        boxMax[i] = high + radius;
+    }
+}
+
 // 0x00432F48
 void BallShape::updateBox() {
     const float size = half * 2.0f;
@@ -47,7 +72,7 @@ void BallShape::updateBox() {
 }
 
 // 0x00433694. The box of a cylinder that stands upright: as deep as it is wide.
-void TurnedShape::updateBox() {
+void CylinderShape::updateBox() {
     m64 = size[0] * 0.5f;
     m68 = size[1] * 0.5f;
     box_from_center_size(boxMin, position, size[0], size[1], size[0]);
@@ -94,7 +119,7 @@ Shape* makeShape(int32_t type) {
     case Shape::Point: return game_new<PointShape>();
     case Shape::Plane: return game_new<PlaneShape>();
     case Shape::Ball: return game_new<BallShape>();
-    case Shape::Turned: return game_new<TurnedShape>();
+    case Shape::Cylinder: return game_new<CylinderShape>();
     case Shape::Box: return game_new<BoxShape>();
     case Shape::Capsule: return game_new<CapsuleShape>();
     default: return nullptr;
@@ -105,7 +130,7 @@ Shape* makeShape(int32_t type) {
 float halfSize(const ActorProfile& profile, const Placement& record, uint32_t index, int32_t way) {
     const ActorShape none{0, 0, {0.0f, 0.0f, 0.0f}};   // 0x0072AA58
     const ActorShape& shape = index < 4 ? profile.shapes[index] : none;
-    if (shape.type != Shape::Ball && shape.type != Shape::Turned && shape.type != Shape::Box)
+    if (shape.type != Shape::Ball && shape.type != Shape::Cylinder && shape.type != Shape::Box)
         return 0.0f;
     const int i = way == 0 ? 0 : way == 1 ? 1 : 2;
     return record.scale[i] * shape.scale[i] * 0.5f;
@@ -186,11 +211,11 @@ Shape* makeActorShape(const ActorProfile& profile, const Placement& record, uint
         static_cast<BallShape&>(*shape).half = half;
         break;
     }
-    case Shape::Turned: {
+    case Shape::Cylinder: {
         float matrix[9];
         turnMatrix(matrix, record.angles[0], record.angles[1]);
         standOn(matrix);
-        setSize(static_cast<TurnedShape&>(*shape).size);
+        setSize(static_cast<CylinderShape&>(*shape).size);
         break;
     }
     case Shape::Box: {

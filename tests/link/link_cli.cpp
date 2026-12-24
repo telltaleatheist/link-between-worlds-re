@@ -1727,7 +1727,7 @@ IDisposer::~IDisposer() {}
 // The hit receiver's shapes and targets are only named here, never asked anything.
 namespace albw {
 void BallShape::updateBox() {}
-void TurnedShape::updateBox() {}
+void CylinderShape::updateBox() {}
 CollisionTarget::~CollisionTarget() {}
 bool CollisionTarget::touchedBy(float*, const CollisionQuery&) { return false; }
 }  // namespace albw

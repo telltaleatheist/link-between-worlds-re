@@ -1491,9 +1491,11 @@ address	upstream_source	left_out	ours	story
 00429FCC	src/work8/lead/matched_1020/00429FCC_replace_pragma1126.c	yes	src/game/common/message_text.cpp	ALBW-433
 004302B8	src/work8/lead/matched_1020/004302B8.c	yes	src/game/collision/file_shape.cpp	ALBW-455
 00431F28	src/work8/opus_tiny/f431F28.cpp	yes	src/game/collision/file_shape.cpp	ALBW-455
+00432374	src/work7/gpt19/func_00432374.cpp	yes	src/game/collision/shape.cpp	ALBW-489
 0043283C	src/work8/opus_tiny/f43283C.cpp	yes	src/game/collision/wall_shapes.cpp	ALBW-446
 00432E58	src/work8/perm_local/imported/func_00432E58.c	yes	src/game/player/action_stage.cpp	ALBW-254
 00432F48	src/work7/gpt19/func_00432F48_nw.cpp	yes	src/game/collision/shape.cpp	ALBW-424
+00433018	src/work4/agent2/b5/func_001E536C.cpp	no	src/game/collision/line.h	ALBW-489
 004331CC	src/work7/gpt27/func_004331CC.cpp	yes	src/game/collision/collision_file.cpp	ALBW-387
 00433684	src/work8/audit_reloc/fix/src/00433684.cpp	yes	src/game/collision/collision_file.cpp	ALBW-446
 00433694	src/work7/gpt27/func_00433694_nw.cpp	yes	src/game/collision/shape.cpp	ALBW-424

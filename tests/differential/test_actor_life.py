@@ -270,7 +270,7 @@ def shapes(case):
             four = [(typ, v(), v(), v()) if k == i % 4 else (rng.choice((0, 6, 7, 8)), v(), v(), v()) for k in range(4)]
             ops += [profile(shapes=four), record(typ=rng.choice((0, 1, 4, 5, 6, 7)), place=(v(), v(), v()), scale=(v(), v(), v()),
                                                  angles=(angle(), angle(), angle())), 'lvshape %x' % (i % 4)]
-            if typ in (6, 7, 8):
+            if typ in (1, 5, 6, 7, 8, 9):
                 ops += ['lvupdate %x %x' % (i, rng.randrange(1, 3))]
         case(ops + ['lvshape 4', 'lvshape ffffffff', 'lvloose %x' % (typ & 0xFFFFFFFF)])
     # half a side of each type, as asked and past the four
@@ -280,8 +280,6 @@ def shapes(case):
         ops += [profile(shapes=[(typ, v(), v(), v()) for _ in range(4)]), record(scale=(v(), v(), v()))]
         ops += ['lvhalf %x %x' % (k, way) for k in (0, 3, 4, 0x80000000) for way in (0, 1, 2, 0xFFFFFFFF)]
     case(ops)
-    for typ, at in ((1, 0x43244C), (5, 0x432374), (9, 0x433020)):
-        case(world() + ['lvloose %x' % typ, 'lvupdate 0 1'], 'notported@%x' % at)
     # no room for one
     case(['jheap 180', 'lvmgr 0', 'tstage 0'] + ['lvloose %x' % t for t in (8, 1, 5, 6, 7, 8, 9)] * 3)
     # the boxes of a box, a ball and what stands upright, with what does not compare and what is lost

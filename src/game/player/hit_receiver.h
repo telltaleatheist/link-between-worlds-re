@@ -71,8 +71,8 @@ public:
     BallShape head;                       // +0x78: 0.4 above his head joint: the second 0x003617B0 tries
     BallShape ahead;                      // +0xD4: half a unit ahead of him: what the action button finds (0x00361A20)
     BallShape around;                     // +0x130: twice as big, 1.0 up (0x00362104)
-    TurnedShape guard;                    // +0x18C: ahead of his center joint (0x00361910)
-    TurnedShape painting;                 // +0x1F8: in front of him while he is a painting
+    CylinderShape guard;                  // +0x18C: ahead of his center joint (0x00361910)
+    CylinderShape painting;               // +0x1F8: in front of him while he is a painting
     CollisionTarget target{};             // +0x264: answers for `body`
     CollisionTarget paintingTarget{};     // +0x2C8: answers for `painting`
     Found onHit;                          // +0x32C

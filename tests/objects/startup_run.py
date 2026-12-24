@@ -272,8 +272,6 @@ NOT_PORTED = [0x0049F6F4,
               0x004EA1E4,   # the sound system's part of the frame for a room's change (sound_frame.cpp)
               *startup_title.NOT_PORTED,   # the title's (file_select.cpp, save_handout.cpp)
               0x0010173C, 0x004C76D4,   # the HOME menu, POWER and the keyboard (app_framework.cpp); StreetPass after a sleep
-              # two plain shapes that touch, neither a ball (shape_pair.cpp)
-              0x0042D784, 0x0042B834, 0x0042D064, 0x0042B128, 0x0042C7B8, 0x0042CBE4, 0x0042E2E8, 0x0042E170, 0x0042A9F0, 0x0042ADDC, 0x0042BB2C,
               0x002FE724]   # the end of a frame's faders (fader_tasks.cpp)
 FRAME_SLOTS = (0x00323180, 0x0032259C, 0x00322880)   # its slots +0x68, +0x78 and +0x7C, which 'gframe' answers
 HOST_ENDIAN = 0x007166E0

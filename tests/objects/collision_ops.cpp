@@ -496,8 +496,8 @@ std::vector<float*> numbersOf(albw::Shape& s) {
         add(&plane->distance, 1);
     } else if (auto* const ball = dynamic_cast<albw::BallShape*>(&s)) {
         add(&ball->half, 1);
-    } else if (auto* const turned = dynamic_cast<albw::TurnedShape*>(&s)) {
-        add(turned->size, 3);
+    } else if (auto* const cylinder = dynamic_cast<albw::CylinderShape*>(&s)) {
+        add(cylinder->size, 3);
     } else if (auto* const box = dynamic_cast<albw::BoxShape*>(&s)) {
         add(box->size, 3);
         add(box->matrix, 9);
@@ -1044,6 +1044,21 @@ bool collisionOp(const std::string& text, std::string& answer, std::string& bloc
             const bool met = albw::shapesTouch(a, b, x(2) ? &given : nullptr);
             answer += " " + hex(met) + "," + hexOf(given.normal, 3) + "," + hexOf(given.place, 3) + "," + hexOf(&given.m1C, 1);
         }
+    } else if (verb == "flat") {
+        float v[4];
+        for (size_t i = 0; i < 4; ++i)
+            v[i] = real(w.at(i));
+        const albw::PlaneShape plane(v, v[3]);
+        answer.clear();
+        const float* const threes[5] = {plane.position, plane.from, plane.last, plane.boxMin, plane.boxMax};
+        for (const float* const three : threes)
+            answer += hexOf(three, 3) + ",";
+        answer += hexOf(plane.normal, 3) + "," + hexOf(&plane.distance, 1) + "," + hex(plane.flags) + "," + hex(plane.m2C) + "," + hex(plane.updated) + "," + hex(plane.m4C) + ","
+            + hex(plane.m50) + "," + hex(uint16_t(plane.type));
+    } else if (verb == "counts") {
+        albw::CountsAll all;
+        albw::LineListener& listener = all;
+        answer = hex(listener.met(albw::LineAnswer{}));
     } else if (verb == "round") {
         albw::LineAnswer a;
         for (size_t i = 0; i < 3; ++i) {

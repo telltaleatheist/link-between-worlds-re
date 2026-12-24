@@ -111,8 +111,8 @@ def edges():
 
 @test('collision_pairs', sources=startup_run.SOURCES + ME)
 def collision_pairs(c):
-    """0x0042DD38 with a ball and each kind of plain shape: drawn, at each edge a step of a float at a time, with numbers that do not compare; pairs there is
-    no function for; and where the other pairs stop."""
+    """0x0042DD38 with a ball and each kind of plain shape: drawn, at each edge a step of a float at a time, with numbers that do not compare; and pairs there is
+    no function for."""
     r = random.Random(479)
     cases = [(NORMAL, TWO + [op for kind in KINDS for op in drawn(r, kind, 12) + drawn(r, kind, 8, 0.05)], None), (NORMAL, TWO + edges(), None)]
     here = words(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0, 0.0, 0.0, 0.0)
@@ -121,10 +121,6 @@ def collision_pairs(c):
     for one, other in ((POINT, POINT), (POINT, PLANE), (PLANE, POINT), (PLANE, PLANE), (POINT, CAPSULE), (CAPSULE, POINT)):
         none += [made(0, one), made(1, other), 'col touch 0 1 1 ' + here]
     cases.append((NORMAL, TWO + none, None))
-    for one, other, at in ((TURNED, POINT, '42d784'), (TURNED, PLANE, '42b834'), (TURNED, TURNED, '42d064'), (TURNED, BOX, '42b128'), (TURNED, CAPSULE, '42c7b8'), (BOX, POINT, '42cbe4'),
-                           (BOX, PLANE, '42e2e8'), (BOX, BOX, '42e170'), (BOX, CAPSULE, '42a9f0'), (CAPSULE, PLANE, '42addc'), (CAPSULE, CAPSULE, '42bb2c')):
-        for a, b in {(one, other), (other, one)}:
-            cases.append((NORMAL, TWO + [made(0, a), made(1, b), 'col touch 0 1 1 ' + here], 'notported@' + at))
     startup_run.run(c, 'collision_pairs', cases, waive=WAIVE, functions=PAIRS, start=TWO)
 
 

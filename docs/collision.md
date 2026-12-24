@@ -1,6 +1,6 @@
 # Collision: walls, floors, and who touches whom
 
-Written 2026-12-23. The reading of the collision files, the shapes made of them, the way down to the faces near a point or a box, a line against those faces and against everything, a ball against plain shapes and its way through the world, the collision's start and its end, and what an actor's own file says of its shapes and reactions are ported ("What is ported"); the rest is a survey, cut into stories.
+Written 2026-12-23. The reading of the collision files, the shapes made of them, the way down to the faces near a point or a box, a line against those faces and against everything, a ball against plain shapes and its way through the world, plain shapes against each other, the collision's start and its end, and what an actor's own file says of its shapes and reactions are ported ("What is ported"); the rest is a survey, cut into stories.
 
 "**Compared**" means run on both sides, the original and ours, and compared by a test. "**Read**" means read in the code and never seen running. Unless it says "compared", what follows was **read**. Sizes are bytes of the original's code. The names are ours: the binary has none for
 these, but for the names of the lists and of the hits.
@@ -10,7 +10,7 @@ these, but for the names of the lists and of the hits.
 - **Walls and floors come from files** (`.kcl`), the player's own: triangles, sorted into cubes so that few have to be looked at. The rooms' and those of doors, blocks and platforms are the same kind of file.
 - **One object asks everything**, the one at `0x00709D28`. It answers three questions: where does this **line** meet something, how far must this **ball** be moved out of what it touches, and **who is hit** by this shape.
 - **What asks**: 58 functions for a line, 18 and 21 for a ball, and 23, 4 and 1 for who is hit. Link, the enemies, the camera and what is thrown all go through these.
-- **What is left is 26,100 bytes in 45 functions, 5 stories**: all of the table below but C1 to C9 and the gathering ("The faces gathered") of C12. A line finds walls in the world now, which is what Link's start at his door and the camera wait for; after nine, things walk and fall; after eleven, hits land.
+- **What is left is 18,412 bytes in 29 functions, 4 stories**: all of the table below but C1 to C10 and the gathering ("The faces gathered") of C12. A line finds walls in the world now, which is what Link's start at his door and the camera wait for; after nine, things walk and fall; after eleven, hits land.
 - **Where Link can go into a wall, and how he looks flat on it, is one function of 80,724 bytes** (`0x001EA96C`) with 17 helpers of its own, 182,316 bytes in all. It isn't in these stories: docs/link.md, "Link's own frame", has it.
   It is asked at every step he stands or walks, not only when he is flat.
 
@@ -235,7 +235,7 @@ The listener is told of each thing that is met, a push along `normal` by `m1C`; 
 
 **Order matters**: the pushes are taken in the order of the lists, so in the order things came into the world. docs/glitches.md has the clips that hang on it.
 
-`0x0042DD38` knows six kinds of shape (docs/stages.md): point 1, plane 5, ball 6, turned box 7 (which is taken as a cylinder that stands), box 8, capsule 9. Two of a pair have one function, and `0x004363B4` turns the answer round for the other order.
+`0x0042DD38` knows six kinds of shape (docs/stages.md): point 1, plane 5, ball 6, cylinder 7 (which always stands upright), box 8, capsule 9. Two of a pair have one function, and `0x004363B4` turns the answer round for the other order.
 
 ### A ball against a plain shape
 
@@ -258,7 +258,41 @@ The listener is told of each thing that is met, a push along `normal` by `m1C`; 
 - **Two slips with planes** (`0x0042AD54`, `0x0042ADA0`): the radius is compared with the radius less the distance, so every ball in front touches, and one that is far is to be moved toward the plane; and the place comes out as far off again as the middle is. **It never shows with a moved ball**: a plane's own box is always the empty one (`0x00432374`, read), and `0x005896AC` leaves out a shape whose box doesn't meet the ball's (compared). Who else asks was not looked at.
 - **A number that does not compare** counts as touching, as a rule.
 
-**For the next stories**: C10's eleven functions are called from `shapesTouch`, each at its `notPorted`; the order of the two and who is turned round is written there as `0x0042DD38` has it: for each, the first named is the one the function takes first. `0x0042D784` and `0x0042CBE4` take the point's place alone, the second a thickness too, 0 here.
+### Two plain shapes, neither a ball
+
+In the same files, compared. `0x0042DD38` gives each function its two in one order, and turns the answer round (`0x004363B4`) when they came the other way about. A point and a plane, two points, two planes, and a point and a capsule have no function: they never touch. Just touching doesn't count, but for a point on the edge of a box or a cylinder.
+
+| the first | against | touches when | the way out for the first |
+|---|---|---|---|
+| cylinder | a point `0x0042D784` | it is inside | the nearer of its side and its end, away from the point |
+| cylinder | a plane `0x0042B834` | its edge is behind it, see below | the plane's direction |
+| cylinder | a cylinder `0x0042D064` | the middles are nearer than both radii, and the heights than both halves | always aside; along z when one stands in the other's middle |
+| cylinder | a box `0x0042B128` | see below | aside, as the box is turned or not, see below |
+| box | a point `0x0042CBE4` | it is inside | the nearest side; between two or three that are just as near, slantwise |
+| box | a plane `0x0042E2E8` | the corner furthest behind it is behind it | the plane's direction |
+| box | a box `0x0042E170` | see below | away from the other |
+| capsule | a plane `0x0042ADDC` | the end furthest behind it is, see below | the plane's direction |
+| capsule | a cylinder `0x0042C7B8` | the lines are nearer than both radii, by a rule of its own at the ends, see below | along the shortest way between the two lines |
+| capsule | a box `0x0042A9F0` | its line meets the box made larger by its radius, from either end, or both ends are in that | by the side its line comes in by; with both ends inside by the way it came |
+| capsule | a capsule `0x0042BB2C` | the lines are nearer than both radii | nearly right, see below |
+
+- **A cylinder against a box** is judged in the box's own frame, and stands upright there however the box is turned: as deep as `size[0]` along the box's x and z, as high as `size[1]` along its y. Then its round side counts against the box's edge. With its middle beside the box the way out is aside, and **a slip** leaves it in the box's frame (`0x0042B2F0`):
+  with a turned box it points elsewhere. The place is in the middle of the heights they share. With its middle inside it goes out by the way it came or by the nearest of the four sides, never by the top or the bottom. **A second slip** there (`0x0042B3A8`): where it was is compared with that same place at the height it has now, so only a rise or a fall counts as a way.
+- **A cylinder against a plane**: **a slip** (`0x0042B8CC` to `0x0042B904`) compares each number of the plane's direction with 2^-23 and not its size, so on a way on which the plane leans to the minus side the middle counts and not the edge. A ceiling meets a cylinder at half its height.
+- **Two boxes**: the first is taken as the ball round its corners, and that against the other box (`0x0042A260`). The place on the ball deepest in the other must then lie in the first box itself (`0x0042CBE4`). So a corner of one that sticks into the other's side is found or not by how the first lies to that way, and **which of the two is asked first counts**.
+  How far is the first box's own depth at that place, the way is the ball's. **A slip**: the ball isn't told where the box was, so when its middle is in the other box it is taken to have come from the world's 0, 0, 0.
+- **A place in a box**, just as near two sides, goes out over the edge between them, as far as both together; three, over the corner. **A slip** (`0x0042CDF8`): for the edges that lie along x how far is 0. The radius given (by a capsule; 0 for others) makes the box larger on every side, the corners square.
+- **A capsule against a plane**: **a slip** (`0x0042AE94`). When its first end is the one further behind, the place taken is not that end but one as far past it as the capsule is long.
+- **A capsule against a cylinder**: its line must be nearer than both radii to the cylinder's whole middle line, and also to that line cut short by the radius at each end (`0x0042C8B8`). So to a capsule **a cylinder has round ends**, and one that is lower than it is wide reaches up to its radius above its flat end, since there the second line is the longer one.
+  When only the second is missed, the edge of the flat end is asked, and must be reached **on both sides** (`0x0042C97C` and `0x0042C9EC`). A capsule that does that is near enough to the second line too, so the question is never answered yes but for rounding and for sizes below 0 (worked out, and compared for those). An upright one is met there when either end is higher than the cylinder's end, for the lower end too.
+- **A capsule with both ends in a box**: by the way it came since the step before, the box's own way counted, and as far as its place is to go. When it hasn't moved, its place in the box gives a plane, and the capsule against that plane the answer; with its place outside the box what the ends gave stays. It touches in every case.
+- **Two capsules**: how far is right. For the direction the part of each line is taken of a way of length 1 (as with a ball), and for the other one it is counted on from its second end (`0x0042BC70`), so it is right by luck only. And the place is on the first one's far side (`0x0042BD1C` adds where the others take away).
+- **On a miss** something may be written: by a capsule with one end in a box whose line then meets nothing, and by the line itself (`lineMeetsTurnedBox`). Who asks looks at the answer only when it is told of a touch; the seven that call `0x0042DD38` were not all read.
+- **A number that does not compare** counts as touching, as a rule, as with a ball.
+
+**Their own boxes**: a point's is 0.01 to each side and from -1000 to 1000 in height, wherever it is (`0x0043244C`); a capsule's goes round both ends (`0x00433020`); a plane's is the empty one (`0x00432374`), so whoever asks the boxes first never gets to a plane.
+
+**The seven who ask**, by their calls: `0x001AB970`, `0x001D6660`, `0x004AB160`, `0x004AB2C0`, `0x004EDEF4` (C11, who is hit), `0x00506898` and `0x005897E4` (`Collider::ball`).
 
 ### A ball against a file
 
@@ -309,7 +343,7 @@ A target's answer, `0x004EDD4C`: it is on, `0x00589DFC` says that this hit may t
 
 ## Flat on a wall
 
-What the start makes ready is ported and compared: the 256 numbers at `0x00733E3C`, each its own; the memory at `0x00709C78`, 0x14858 bytes, with two sets of 256 things and 256 faces; and the triangles that stand for plain shapes (`0x00734884`): two for a plane, 1000 each way, and twelve for a box, which also stand for a turned box and a capsule. A ball, a point and the others have none, so `0x001E9E40` finds no wall on a ball.
+What the start makes ready is ported and compared: the 256 numbers at `0x00733E3C`, each its own; the memory at `0x00709C78`, 0x14858 bytes, with two sets of 256 things and 256 faces; and the triangles that stand for plain shapes (`0x00734884`): two for a plane, 1000 each way, and twelve for a box, which also stand for a cylinder and a capsule. A ball, a point and the others have none, so `0x001E9E40` finds no wall on a ball.
 
 `0x001E9098` (from `0x00342C24`, Link's step) looks for the walls round him: faces of files by `0x001E98DC`, plain shapes by `0x001E9E40` with those triangles. `0x0043285C` makes one of the corners that lie together, starting from the 256 numbers. The rest of what uses that memory (`0x0015D6F4`, `0x001FF628`, `0x002F08B0`, `0x0033C524`) goes through `0x001EA96C` (docs/link.md, "Link's own frame").
 
@@ -347,14 +381,14 @@ In the order the game reaches them. The points are for size and difficulty toget
 | C7 | A ball against faces | 5,980 | 4 | 7 | Link and the enemies are kept out of walls and on the floor | drawn balls, at rest and moved, against the player's files; how far each is pushed out | C4; `0x00433ABC` of C5. **Ported** ("What is ported") |
 | C8 | A ball against plain shapes | 5,696 | 7 | 6 | the same for pots, signs, people and blocks | each pair with drawn places, sizes and turns, touching, apart, one inside the other, numbers that do not compare | `0x0042BD5C`, `0x0042D8F4` and `0x004363B4` of C6. **Ported** ("What is ported") |
 | C9 | A ball moved through the world | 6,752 | 5 | 7 | **things walk, fall and slide along walls**: the step of everything that moves | `0x004A7620` and `0x004A9F98` on the player's stages with drawn moves, short and long, with and without a room; the place each ends at | C7, C8. **Ported** ("What is ported") |
-| C10 | The other pairs of plain shapes | 7,688 | 16 | 8 | swords, doors and areas that are no balls | as C8 | C8 |
+| C10 | The other pairs of plain shapes | 7,688 | 16 | 8 | swords, doors and areas that are no balls | as C8 | C8. **Ported** ("What is ported") |
 | C11 | Who is hit | 4,088 | 9 | 6 | **hits land**: a sword on an enemy, an enemy on Link, a step on a switch | targets of every pair of shapes and of drawn reactions in drawn lists; who is told, with what, in which order | C8, C10 |
 | C12 | The faces near a place, one by one | 5,268 | 14 | 6 | what looks at the ground itself: fire that spreads, Link by the edge of a wall, the camera when he is flat | the faces handed over for drawn places in the player's stages, in order | C4; `0x00433ABC` of C5. `0x004ED9F4`, `0x0042E7F4`, `0x004A8334` and `0x004A8564` are ported ("The faces gathered") |
 | C13 | The walls round someone flat | 7,552 | 6 | 8 | Link can go into a wall | `0x001E9098` at walls of the player's stages; the memory at `0x00709C78` compared | C12, C10 |
 | C14 | Corners that lie together joined | 2,636 | 4 | 4 | he goes round a corner without a gap | drawn sets of triangles, corners a little apart, the numbers at `0x00733E3C` compared | C13 |
 | **all** | | **77,800** | **111** | **83** | | | |
 
-- **C1 is done.** Part of it is not collision: what else the file says of an actor went with it. **So are C2 to C9. Next C10.**
+- **C1 is done.** Part of it is not collision: what else the file says of an actor went with it. **So are C2 to C10. Next C11.**
 - **C6 was W13's `0x004A8030` and `0x004A97F8` too.**
 - **Floats decide it.** Every one of these is long chains of multiplying and adding whose order shows in the last bit, and compares that tell a number from no number. A face touched or missed by one bit is a clip that works or doesn't.
 
@@ -386,6 +420,9 @@ In the order the game reaches them. The points are for size and difficulty toget
 | a line against everything; the squares about it; against one collider | `0x004A8030`, `0x004A97F8`, `0x00589A8C` | `CollisionMgr::line`, `gatherCells`, `Collider::line` |
 | a line against a plain shape: which, a ball, a capsule, a turned box; a place and a line, two lines, an answer turned round | `0x0042AFC4`, `0x0042D218`, `0x0042D464`, `0x0042BD5C`, `0x0042D8F4`, `0x0042DA98`, `0x004363B4` | `shape_line.cpp` |
 | two plain shapes, which function; a ball against a plane, a ball, a box, a capsule, a cylinder, a point | `0x0042DD38`, `0x0042AD18`, `0x0042B5DC`, `0x0042A260`, `0x0042B9C8`, `0x0042C2DC`, `0x0042D668` | `shape_pair.cpp` |
+| the other pairs: a cylinder against a point, a plane, a cylinder, a box; a box against a point, a plane, a box; a capsule against a plane, a cylinder, a box, a capsule | `0x0042D784`, `0x0042B834`, `0x0042D064`, `0x0042B128`, `0x0042CBE4`, `0x0042E2E8`, `0x0042E170`, `0x0042ADDC`, `0x0042C7B8`, `0x0042A9F0`, `0x0042BB2C` | `shape_pair.cpp` |
+| the boxes of a point, a plane and a capsule; a plane of four numbers | `0x0043244C`, `0x00432374`, `0x00433020`, `0x004323A0` | `shape.cpp`, `shape.h` |
+| a listener to whom everything counts: the last part of nine kinds of actor, at +0x40C or +0x478 | `0x00433018` | `line.h`, `CountsAll` |
 | a ball against a shape from a file: one that stands still, one that can be turned and stretched; against one face, in each of the two ways | `0x0042E4CC`, `0x00433D60`, `0x0068156C`, `0x00681D10` | `ball.cpp`, `FileShape::ball`, `MovedFileShape::ball`, `FaceBall` |
 | the faces gathered about a ball: the squares about a place, one shape, one collider, all in the rooms asked | `0x004A8930`, `0x0042E7F4`, `0x004ED9F4`, `0x004A8334`, `0x004A8564`, `0x00432F74` | `gathered.cpp`; the last is `BallShape`'s constructor |
 | a ball moved through the world, and in one room; against one collider | `0x004A7620`, `0x004A9F98`, `0x005896AC` | `moved_ball.cpp`, `CollisionMgr::ball`, `ballInRoom`, `Collider::ball` |
@@ -414,7 +451,10 @@ In the order the game reaches them. The points are for size and difficulty toget
 - `collision_line_shapes`, `collision_line_shapes_drawn` (`tests/differential/test_collision_shapes.py`): each plain shape's own function, and each through its collider: drawn sizes, places and turns, flat ones, lines that start inside, just touch, run along a side, of no length, each number a step of a float at a time or one that does not compare; a collider with a file and a ball.
 - `collision_line_world`: every kind of plain shape in a room of one of the player's stages, in its lists and squares, some off or the asker's own: what is told, of which collider, in which order, where the end lies; and the squares about lines from all sides.
 - `collision_line_water`, `collision_line_ice`: the player's collision files of two dungeons, still and turned, put in a room of each with plain shapes among them. Where the game itself puts them is not used: the places are drawn.
-- `collision_pairs`, `collision_pairs_boxes`, `collision_pairs_drawn` (`tests/differential/test_collision_pairs.py`): a ball and each kind, either first, with and without an answer: drawn sizes, turns, places and places before, one inside the other, in one place, just touching a step of a float at a time, sizes of 0 and below, numbers that do not compare; and the pairs that stop.
+- `collision_pairs`, `collision_pairs_boxes`, `collision_pairs_drawn` (`tests/differential/test_collision_pairs.py`): a ball and each kind, either first, with and without an answer: drawn sizes, turns, places and places before, one inside the other, in one place, just touching a step of a float at a time, sizes of 0 and below, numbers that do not compare.
+- `collision_solids_upright`, `collision_solids_boxes`, `collision_solids_capsules` (`tests/differential/test_collision_solids.py`): the pairs without a ball, either first, with and without an answer: made ones that stand along the axes, turned and tilted, a step of a float at a time about each compare; each number of a shape, its place and its place before one that does not compare, is without end or
+  loses itself; then drawn ones, on each other's edge, apart, inside one another, middle on middle, of no size and flat, some of their numbers special ones.
+- `collision_solids_own`: the boxes of a point, a plane and a capsule, the plane of four numbers, and the listener to whom everything counts.
 - `collision_ball` (`tests/differential/test_collision_ball.py`): drawn balls at made-up files, still and moved, turned and stretched, with a shape that has moved itself: over a face, beside an edge, a corner, at rest, on their way, from behind. On one face, each compare a step of a float at a time, and each number of the question one that does not compare; faces with such numbers, and with sides along each other; one face further and further from the file's 0; the faces gathered; listeners. After each: every answer told, the box of the pushes, what is written of the question, and the shape.
 - `collision_ball_drawn`: more of the same, and files whose words lead out. `collision_ball_files_0` to `_3`: every collision file in the player's archives, still and as a moved one.
 - `collision_gather` (`tests/differential/test_collision_gather.py`): made-up files; one ball, several and none; a list that is full; each compare of the box, a step of a float at a time and with numbers that do not compare; the squares about places all over a stage's room.

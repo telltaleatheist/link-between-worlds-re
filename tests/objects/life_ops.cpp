@@ -658,7 +658,7 @@ void shapeImage(const BlockImage::Writer& w, const albw::Shape& shape) {
     } else if (const auto* b = dynamic_cast<const albw::BallShape*>(s)) {
         w.u32(0, 0x006F0EAC);
         w.f32(0x58, b->half);
-    } else if (const auto* t = dynamic_cast<const albw::TurnedShape*>(s)) {
+    } else if (const auto* t = dynamic_cast<const albw::CylinderShape*>(s)) {
         w.u32(0, 0x006F0F20);
         for (uint32_t i = 0; i < 3; ++i)
             w.f32(0x58 + 4 * i, t->size[i]);
@@ -919,10 +919,10 @@ bool lifeOp(const std::string& text, std::string& answer, std::string& blocks, s
         words(w, 1, s->position, 3);
         if (auto* const ball = dynamic_cast<albw::BallShape*>(s)) {
             words(w, 4, &ball->half, 1);
-        } else if (auto* const turned = dynamic_cast<albw::TurnedShape*>(s)) {
-            words(w, 4, turned->size, 3);
-            words(w, 7, &turned->m64, 1);
-            words(w, 8, &turned->m68, 1);
+        } else if (auto* const cylinder = dynamic_cast<albw::CylinderShape*>(s)) {
+            words(w, 4, cylinder->size, 3);
+            words(w, 7, &cylinder->m64, 1);
+            words(w, 8, &cylinder->m68, 1);
         } else {
             auto& own = dynamic_cast<albw::BoxShape&>(*s);
             words(w, 4, own.size, 3);

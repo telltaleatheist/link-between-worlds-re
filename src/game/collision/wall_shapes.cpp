@@ -70,7 +70,7 @@ void makeWallShapes() {
             for (int32_t i = 0; i < 2; ++i)
                 gPlaneTriangles[i].make(kPlaneCorners[i], kPlaneNormal);
             shape = {2, gPlaneTriangles};
-        } else if (type == Shape::Turned || type == Shape::Box || type == Shape::Capsule) {
+        } else if (type == Shape::Cylinder || type == Shape::Box || type == Shape::Capsule) {
             for (int32_t i = 0; i < 12; ++i) {
                 float corners[3][3];
                 for (int32_t k = 0; k < 3; ++k)

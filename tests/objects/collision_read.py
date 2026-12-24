@@ -69,6 +69,7 @@ A plain shape, and lines asked of a collider or of the world:
   pair i a n..    the shape's own function (0x0042D218, 0x0042D464, 0x0042BD5C) for each start, way, length and thickness; a: with an answer
   apart o n..     0x0042D8F4, a place and a line's ends;  lines o n..: 0x0042DA98, two lines' ends;  round f*7: 0x004363B4
   touch i j a n.. 0x0042DD38 for the shapes of the colliders i and j, for each place of i, where it was before, and the same of j; a: with an answer
+  flat f*4        0x004323A0: a plane of that direction and distance, every byte;  counts: 0x00433018, the listener to whom everything counts
   faces n..       from then on the test's own answers to a ball asked of a file's faces (slot +0x14), round and round, each: 1 it is met, 2 it is pushed by the
                   three that follow; without it they answer for themselves
   strike i how n..  its slot +0x08 (0x005896AC), once for each group: the mask, the listener's replies, the ball's place, where it was before, its radius,
@@ -100,6 +101,7 @@ and its nodes; all by every byte written, with the heaps."""
 import struct
 import zlib
 
+import arm_original
 import block_compare
 import stage_read
 
@@ -148,7 +150,7 @@ WATCHER, WATCHER_TABLE, WATCHER_CODE, WATCHED = AT + 0x440, AT + 0x450, AT + 0x4
 # r0: {its table, the next place in the list}; r1: whose touched it; r2: by what
 WATCH = struct.pack('<6I', 0xE5903004, 0xE591C000, 0xE483C004, 0xE4832004, 0xE5803004, 0xE12FFF1E)
 WORLD_LINE, SQUARES, TO_LINE, OF_LINES, TURN_ROUND, LINE_CELLS = 0x004A8030, 0x004A97F8, 0x0042D8F4, 0x0042DA98, 0x004363B4, 0x007342FC
-TOUCH = 0x0042DD38
+TOUCH, NEW_PLANE, COUNTS_ALL = 0x0042DD38, 0x004323A0, 0x00433018
 MOVE_BALL, MOVE_BALL_IN_ROOM, NEW_BALL, BALL_FACES = 0x004A7620, 0x004A9F98, 0x00432F74, (0x0042E4CC, 0x00433D60)
 BALL_SQUARES = (0x007AF404, 0x007342CC, 0x007AF3D4, 0x0073429C)
 BALL_AT = AT + 0x800   # the question, its ends, its place, the push, the ball
@@ -660,9 +662,20 @@ class CollisionOps:
                 for shape, k in ((a, g), (b, g + 6)):
                     write(shape + 4, struct.pack('<6I', *(x(k + i) for i in range(6))))
                 write(AT + 0x60, bytes(ANSWER))
+                # The stack below a call, where 0x0042ADDC and 0x0042BB2C read the direction of a capsule of no length
+                write(arm_original.STACK_TOP - 0x500, bytes(0x400))
                 met = o.call(TOUCH, [a, b, AT + 0x60 if x(2) else 0])
                 line += ' %x,%s,%s,%s' % (met, words(AT + 0x64, 3), words(AT + 0x70, 3), words(AT + 0x7C, 1))
             return line, [], False
+        if verb == 'flat':
+            write(AT + 0x40, struct.pack('<4I', *(x(k) for k in range(4))))
+            write(AT + 0x60, bytes([0xA5]) * 0x68)
+            o.call(NEW_PLANE, [AT + 0x60, AT + 0x40])
+            at = AT + 0x60
+            tail = [struct.unpack('<H', o.o.read(at + 0x28, 2))[0], u(at + 0x2C), o.o.read(at + 0x30, 1)[0], u(at + 0x4C), u(at + 0x50), struct.unpack('<H', o.o.read(at + 0x54, 2))[0]]
+            return ','.join([words(at + k, 3) for k in (4, 0x10, 0x1C, 0x34, 0x40, 0x58)] + [words(at + 0x64, 1)] + ['%x' % v for v in tail]), [], False
+        if verb == 'counts':
+            return '%x' % o.call(COUNTS_ALL, [0, 0]), [], False
         if verb == 'round':
             write(AT + 0x40, bytes(4) + struct.pack('<7I', *(x(k) for k in range(7))))
             o.call(TURN_ROUND, [AT + 0x40])
