@@ -1467,9 +1467,9 @@ actor's sounds, and compares nw::snd's calls in order. The library's own part of
 Each frame, before the library's update, the sound system does its own work (`0x004E9A08`, `SoundSystem::startFrame`,
 `src/game/sound/sound_frame.cpp`), in this order:
 
-1. **A room's change of sounds**, only with +0x83 set: `0x004EA1E4` (not ported, a stop), then +0x83 cleared. One function
-   sets +0x83, `0x004E985C`, when +0x82 is 0; it is reached through `0x0014B0C0`, a slot in the vtable word at `0x006C7C74`.
-   The start-up doesn't come there, and the program passes this point without the stop.
+1. **The place's music**, only with +0x83 set: `0x004EA1E4` ("The music as a place is entered" below), then +0x83 cleared.
+   +0x83 is set as a kind of place is entered with +0x82 at 0 (`0x004E985C`), and as a stage is with +0x82 set
+   (`0x004E9584`): another stage of the same kind, as `0x004EC784` sets +0x82 and a kind dropped clears it.
 2. **The music's volume** (`0x00407F04` on the second machine). Its tree of ramps (+0x16C) steps, the parent before its
    children (`0x0048F288`), and the least value of the nodes that count is taken (`0x0057E558` in mode 2; the modes 0, 1 and
    3 are the product, the sum and the most): a node's own, its parent's when the parent's +0x18 is 1, and those of the
@@ -1623,6 +1623,55 @@ the sound system can lack. After each call: the answer, the library's calls in o
 and the words the calls write. Every instruction of the functions runs, and every condition goes both ways but for those
 the code rules out, listed in the test. gamesound_heap checks what our library answers to a load and to whether a group
 is there.
+
+### The music as a place is entered
+
+`0x004EA1E4` (`SoundSystem::startPlaceMusic`, `src/game/sound/place_music.cpp`) chooses what is heard in the place Link has
+come to. The sound's frame calls it after a place is entered, and `0x002976F8` (`walkedOver`) when he walks over
+into the next field without a stop. In order:
+
+1. In the title and the room behind the file select no music is chosen: the volumes go back to full at once, and that is all.
+2. It asks whether the music goes on ("Whether the music goes on" above, for the room he is in now) and whether any is
+   there that isn't held. If both, it plays on. When he comes out of a house, the volume lowered in it goes back to full
+   over 45 frames.
+3. The first machine's bits for the kinds of place (+0x58 to +0x60) are cleared: the place he left no longer counts.
+4. With +0x82 set (another stage of the same kind) the tune after a boss's defeat plays on in the kinds 9 to 0x15, and
+   nothing else is asked.
+5. Otherwise the room's music is chosen ("Room music"). When it is the one playing, it plays on. If not, all music goes:
+   over 60 frames, or 30 when he walked over or +0x82 is set. After a cutscene, and with the staff credits' music, what is
+   held or a battle's may last (`0x00296190`), unless +0x7E is set. With nothing playing yet, music that only waits is
+   stopped at once.
+6. The room's own starts. Its name alone is asked for (`0x00297140`) in three cases: a battle with another Link, Link's
+   +0x14 with 0x61 at +0x42, and in a cutscene's room or with +0x7F set. The dark field's intro, and that field where the
+   intro is due, wait 60 frames with both marks (+0x68, +0x69). Any other waits 30 frames; or, when music was playing and he
+   walked over or +0x82 is set, 10 frames longer than that takes to go.
+7. When the music didn't go on, the second machine is put back over 30 frames (`0x00296C48`): its four volumes and three
+   nodes to full, the wall's sound undone, its state Normal.
+8. The sound players 4 to 10 go to full, over 15 frames when he walked over and at once otherwise.
+9. The first machine notes where this music may go on (`0x0025AA50`), and takes its state for the place (`0x002599A4`).
+
+The bits of step 9, which the next place is asked by:
+
+| In | with the music | it goes on into the kinds |
+|---|---|---|
+| Hyrule's field (0) | the castle's | 2, 0xC |
+| kind 0xC | the castle's, as the room's own | 0 |
+| kind 0x10 | the escape's | 0x10 |
+| the sound groups 4 and 6 | the intro with the Master Sword | 0, 2 |
+| the sound group 5 | the same | 0 |
+
+The state is 2 for a cutscene's room, 3 to 6 for the kinds 9 to 0xC, and else one for each sound group, a table of bytes at
+`0x00712368` read from the player's code. The groups 0x11 and 0x13 also give the 3D sounds their second and third set of
+distances, and keep them (+0x60's bit 2).
+
+`0x002976F8` first stops the sounds that don't come along, over 30 frames (`0x002DEFD8`). At its end each actor's sound object
+is marked (`0x00297724`, +0x4B): until `0x004EA118` clears that, it starts only sounds of the players 5 to 7.
+
+**Tests.** startup_place_music (tests/differential/test_place_music.py): after main, with the names and ids of the music in the
+player's own sound archive. Every kind and every sound group, entered and walked into, with nothing playing, with music that
+gives way and with their own; each branch above; the player's rooms one after another in the game's order, the sound's
+frames run in each; 60 drawn chains. The choice, what starts, stops and fades, and every machine, list, volume and mark are
+compared after each call.
 
 ## A placed actor's sounds
 

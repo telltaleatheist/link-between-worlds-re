@@ -376,6 +376,8 @@ public:
     void refuseStarts();
     // 0x0029753C: each entry's +0x49 and +0x4A set and +0x4B cleared: sounds may start.
     void allowStarts();
+    // 0x00297724: each entry's +0x4B set: until allowStarts it starts only sounds of the players 5 to 7.
+    void limitStarts();
     // 0x00297780: the ramp +0x5C at 1.0 and +0x74 at 0.0 at once, and +0x8C and +0x90 0.0.
     void resetVolumes();
     // 0x002977C8, each frame: the ramp +0x74 stepped, its value kept at +0x90; then each object of the second list
@@ -1093,6 +1095,8 @@ public:
     // and the first given; +0xA0 says which (1 the first).
     void useSecondFloats();
     void useFirstFloats();
+    // 0x0014A0C0: +0x48 cleared and the third given; +0xA0 0.
+    void useThirdFloats();
     // 0x00257128 (falling into 0x00257130): its 3D engine's calc.
     void stepEngine();
     // 0x002568B4 (falling into 0x002568BC): `out` as the 3D engine gives it for the sound `id` where `object` is, all

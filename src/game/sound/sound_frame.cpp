@@ -619,8 +619,10 @@ bool SoundSystem::sound3DInfo(uint32_t id, Sound3DInfo* out) {
 
 // 0x004E9A08
 void SoundSystem::startFrame() {
-    if (m78[11] != 0)
-        notPorted(0x004EA1E4);   // then +0x83 cleared
+    if (m78[11] != 0) {
+        startPlaceMusic(false);
+        m78[11] = 0;
+    }
     if (!machine2)
         originalFaults(0x0048F290, "no second music machine");
     machine2->calc();

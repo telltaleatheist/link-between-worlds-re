@@ -18,6 +18,9 @@ constexpr uint32_t kSoundNames = 0x00711FC8;
 constexpr uint32_t kSoundRows = 0x007120E4;
 constexpr uint32_t kSoundRowNames = 0x00711F90;
 constexpr uint32_t kStaffCreditName = 0x00711F6C;
+constexpr uint32_t kCrossBattleName = 0x00711F64;
+constexpr uint32_t kBossClearName = 0x00711F68;
+constexpr uint32_t kGroupStates = 0x00712368;
 constexpr uint32_t kMusicNames = 0x00711EB0;
 constexpr uint32_t kMusicName00257918 = 0x00257918;
 constexpr uint32_t kMachine2Names = 0x00711E68;
@@ -114,7 +117,14 @@ bool loadSoundNames(const uint8_t* code, std::size_t size) {
     gTables.actorKind006932C4 = word(code, 0x006932C4);
     for (uint32_t i = 0; i < 15; ++i)
         gTables.heightScales[i] = albw_f32_from_bits(word(code, kHeightScales + 4 * i));
+    for (uint32_t i = 0; i < sizeof gTables.groupStates; ++i) {
+        gTables.groupStates[i] = code[kGroupStates - kCodeBase + i];
+        if (gTables.groupStates[i] >= 19)   // the states the machine has
+            return false;
+    }
     return text(code, size, word(code, kStaffCreditName), gTables.staffCreditName) &&
+           text(code, size, word(code, kCrossBattleName), gTables.crossBattleName) &&
+           text(code, size, word(code, kBossClearName), gTables.bossClearName) &&
            text(code, size, word(code, kSoundRowNames + 0x1C), gTables.soundName00711FB0);
 }
 

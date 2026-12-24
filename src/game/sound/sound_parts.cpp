@@ -767,6 +767,16 @@ void Part1064F8::useSecondFloats() {
     mA0 = 0;
 }
 
+void Part1064F8::useThirdFloats() {
+    if (!part18)
+        originalFaults(0x002569E4, "no Part109D78");
+    part18->m48 = 0;   // 0x002569E0
+    if (!floats24)
+        originalFaults(0x0010C59C, "no third Floats6");
+    giveFloats(floats24);
+    mA0 = 0;
+}
+
 // 0x00109D78
 Part109D78::Part109D78(Part1064F8* owner_, float* at80_) : owner(owner_), at80(at80_), ramp(1.0f) {}
 

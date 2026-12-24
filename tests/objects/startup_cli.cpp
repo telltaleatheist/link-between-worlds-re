@@ -321,6 +321,12 @@ struct TestLibrary final : albw::sound::SoundLibrary {
     albw::sound::LibrarySound* newSound(uint32_t soundId);
     const char* itemLabel(const albw::sound::Part10CAAC&, uint32_t item) override {
         gCalls.push_back("lb:" + hex(objtest::soundprep_image::kArchive) + "," + hex(item));
+        if (label == "=") {
+            for (const auto& own : ids)
+                if (own.second == item)
+                    return own.first.c_str();
+            return nullptr;
+        }
         return hasLabel ? label.c_str() : nullptr;
     }
     uint8_t start(const char* tag, albw::sound::Part10C428& actor, albw::sound::SoundHandle& handle, uint32_t item,

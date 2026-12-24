@@ -77,6 +77,7 @@ inline std::string state() {
             out += " y" + bitsText(p->m40) + "," + hex(uint32_t(p->m44)) + "," + bitsText(p->m48) + "," + bitsText(p->m4C) + "," +
                    bitsText(p->m50[0]) + "," + bitsText(p->m50[1]);
         out += " m" + rampsText(m->ramps);
+        out += " q" + rampsText(m->nodes);
     }
     return out;
 }
@@ -111,6 +112,10 @@ inline void put(const std::string& what, const std::vector<uint32_t>& w) {
         gLibrary.level = int32_t(w[0]);
     } else if (what == "mramps") {
         s->machine2->ramps.ptrNum = int32_t(w[0]);
+    } else if (what == "mnodes") {
+        s->machine2->nodes.ptrNum = int32_t(w[0]);
+    } else if (what == "mnode") {
+        s->machine2->nodes.at(int32_t(w[0]))->value = floatOf(w[1]);
     } else if (what == "mramp") {
         s->machine2->ramps.at(int32_t(w[0]))->value = floatOf(w[1]);
     } else if (what == "vramps") {
@@ -137,6 +142,8 @@ inline void put(const std::string& what, const std::vector<uint32_t>& w) {
     } else if (what == "bits") {
         s->machine1->m58[0] = w[0];
         s->machine1->m58[1] = w[1];
+    } else if (what == "from") {
+        s->machine1->room30.kind = int8_t(w[0]);
     } else if (what == "world") {
         albw::Object00709DF8::sInstance->next.number = int32_t(w[0]);
     } else if (what == "virtual") {
@@ -223,6 +230,8 @@ inline bool op(const std::string& op, const std::string& text, std::string& answ
     else if (what == "resume") s->machine2->resume65All(int32_t(w[0]));
     else if (what == "kind8") s->machine2->playKind8();
     else if (what == "clear") s->machine2->clearPlayer0();
+    else if (what == "music") s->startPlaceMusic(w[0] != 0);
+    else if (what == "walked") snd::SoundSystem::walkedOver(s);
     else if (what == "scrolled") s->pool3C->stopForScroll(int32_t(w[0]));
     else if (what == "scrolls") albw::player::gameHost().call2DEFCC(s);
     else if (what == "allows") albw::player::gameHost().call4EA118(s);

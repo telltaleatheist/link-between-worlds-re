@@ -39,8 +39,8 @@ public:
     // 0x004EC564, from the root task's prepare, once: a volume ramp for each sound player, the effects started, the
     // archive's "GROUP_STATIC" loaded and the sound heap's state saved (its level in +0x10).
     void prepare();
-    // 0x004E9A08, at the start of the sound's frame (0x00320F20): with +0x83 set, 0x004EA1E4 (not ported) and +0x83
-    // cleared; then the second music machine's volume, the first's room sound, the sounds waiting to start, the groups
+    // 0x004E9A08, at the start of the sound's frame (0x00320F20): with +0x83 set, startPlaceMusic and +0x83 cleared;
+    // then the second music machine's volume, the first's room sound, the sounds waiting to start, the groups
     // and the 3D engine's ramp (docs/sound.md, "The start of the sound's frame").
     void startFrame();
     // 0x0025BF64 (running on into 0x0025BF90), at its end, after the library's update: the music, the sound entries, the
@@ -249,6 +249,17 @@ public:
     static void placeAsked(SoundSystem* system, const Room& room);
     // 0x004EC784: a stage left.
     static void stageLeft(SoundSystem* system);
+    // The music as a place is entered (docs/sound.md), src/game/sound/place_music.cpp.
+    // 0x004EA1E4: the music of the place Link has come to: what plays goes on, or goes and the place's own starts; with
+    // `walked`, he came over from the next field without a stop.
+    void startPlaceMusic(bool walked);
+    // 0x002976F8, which runs on into 0x00297724: Link has walked over into the next field: the sounds that don't come along
+    // stopped over 30 frames, startPlaceMusic, and the actors' sound objects start only some sounds for now.
+    static void walkedOver(SoundSystem* system);
+    // 0x004EAA3C and 0x004EAE34: the second (third) set of distances given to the 3D sounds, and +0x60's bit 0 cleared (and
+    // bit 2 set, which keeps `step` from changing the set).
+    void listenSecond();
+    void listenThird();
     // 0x00587BA8: whether the data of the archive's item `name` is loaded.
     bool dataLoaded(const sead::SafeString& name);
     // 0x004EA028: the data of the archive's item `name` loaded into the sound heap; false when it was not.

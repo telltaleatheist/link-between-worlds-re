@@ -267,8 +267,8 @@ def all_cases():
     for part in (start_cases, ramp_cases, tree_cases, music_cases, room_cases, group_cases, one_cases, long_cases):
         c, f = part()
         out += [(NORMAL, SOUND + x, None) for x in c] + [(NORMAL, SOUND + x, 'fault@' + at) for x, at in f]
-    # the byte +0x83: 0x004EA1E4 is not ported; with no sound system, the caller's read of its +0x83
-    out.append((NORMAL, SOUND + ['sfput 83 1', 'sfrun 1'], 'notported@4ea1e4'))
+    # the byte +0x83: the place's music asked for (test_place_music.py has it with an engine and a world)
+    out.append((NORMAL, SOUND + ['sfput 83 1', 'sfrun 1'], 'fault@4ea200'))
     return out
 
 

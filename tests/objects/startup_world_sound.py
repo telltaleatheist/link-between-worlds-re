@@ -4,15 +4,15 @@ sounds, machines, entries and rooms; world_sound_ops.h is our side. Every value 
   'swcall what ...'    one of CALLS; its answer, then the words startup_soundcmd.py shows after a scene change and this
                        module's (state()): those that take a room (ROOMS) with its kind, its number and its +0x08, or with
                        'next' the world's next one; pool, scrolled, place, resume and warp with the frames; keep with the depth; load and
-                       named with a name (as 'sid') and the depth
+                       named with a name (as 'sid') and the depth; music with 1 when Link walked over
   'swput what ...'     link v Link given a +0x14 with the byte +0xC0 v ('slink' makes Link); rows k g ... kind k's
                        rows of Mapdata, as many as there are sound groups g ('smap1' makes the object); load v whether
                        the library loads what it is asked to; loaded v whether it says that it has; level v the sound heap's next level; mramps n the
-                       second machine's ramps' count; mramp i v that ramp at v; vramps n the players' ramps' count,
+                       second machine's ramps' count; mnodes n its nodes'; mramp i v that ramp at v, mnode i v that node; vramps n the players' ramps' count,
                        players n their own; params v
                        the listener's words all v; far v +0x34's +0x98 and +0x9C; player v the first sound player's +0x40 to
                        +0x54; ring a b c its +0x84 to +0x86; bits a b the
-                       first machine's words +0x58 and +0x5C; world v the world's word +0x4C (the next room's number); logger 1
+                       first machine's words +0x58 and +0x5C; from k its last room's kind; world v the world's word +0x4C (the next room's number); logger 1
                        the second machine given a state logger with nothing to tell; virtual 1 its state 1's handler of the
                        form a virtual member has, noted as 'vh:'
   'swnull what'        a pointer taken away: system, engine, link, map, or one of the sound system's (NULLS)
@@ -26,7 +26,8 @@ CALLS = {'kindmade': 0x004EA08C, 'kindenter': 0x004E985C, 'kinddrop': 0x004E977C
          'stageenter': 0x004E9584, 'frame': 0x004EA15C, 'room': 0x004EAD1C, 'place': 0x004EB254, 'left': 0x004EC784,
          'goeson': 0x00537F50, 'load': 0x0025B57C, 'keep': 0x004EADBC, 'plays': 0x00588268, 'pool': 0x002DEE24,
          'stopplace': 0x00296190, 'kind8': 0x0029669C, 'named': 0x004EA028, 'resume': 0x002972C0, 'clear': 0x0029536C,
-         'scrolls': 0x002DEFCC, 'scrolled': 0x002DEFD8, 'allows': 0x004EA118, 'warp': 0x002964B8, 'halt': 0x00296098}
+         'scrolls': 0x002DEFCC, 'scrolled': 0x002DEFD8, 'allows': 0x004EA118, 'warp': 0x002964B8, 'halt': 0x00296098,
+         'music': 0x004EA1E4, 'walked': 0x002976F8}
 ROOMS = ('kindmade', 'stagemade', 'room', 'place', 'goeson')
 NULLS = {'part24': 0x24, 'part34': 0x34, 'pool38': 0x38, 'pool3c': 0x3C, 'ring': 0x40, 'machine2': 0x4C, 'machine1': 0x50}
 DATA_LOADED, LOAD, SOUND_PTR = 0x0056BD28, 0x00495BD0, 0x00711F50
@@ -89,6 +90,7 @@ class WorldSoundOps:
             if u(m2 + 0xBC):
                 out.append('y' + words(u(m2 + 0xBC) + 0x40, 6))
             out.append('m' + ';'.join(words(u(u(m2 + 0x180) + 4 * i) + 4, 4) for i in range(u(m2 + 0x178))))
+            out.append('q' + ';'.join(words(u(u(m2 + 0x16C) + 4 * i) + 4, 4) for i in range(u(m2 + 0x164))))
         return ' '.join(out)
 
     def _after(self):
@@ -119,6 +121,10 @@ class WorldSoundOps:
             o.prep.answers['level'] = w[0]
         elif what == 'mramps':
             o.put(m2 + 0x178, w[0])
+        elif what == 'mnodes':
+            o.put(m2 + 0x164, w[0])
+        elif what == 'mnode':
+            o.put(u(u(m2 + 0x16C) + 4 * w[0]) + 4, w[1])
         elif what == 'mramp':
             o.put(u(u(m2 + 0x180) + 4 * w[0]) + 4, w[1])
         elif what == 'vramps':
@@ -140,6 +146,8 @@ class WorldSoundOps:
         elif what == 'bits':
             o.put(m1 + 0x58, w[0])
             o.put(m1 + 0x5C, w[1])
+        elif what == 'from':
+            o.o.write(m1 + 0x30, bytes([w[0] & 0xFF]))
         elif what == 'world':
             o.put(u(0x00709DF8) + 0x4C, w[0])
         elif what == 'virtual':
@@ -193,6 +201,8 @@ class WorldSoundOps:
             o.call(f, [u(s + 0x3C), int(args[0], 16)])
         elif what in ('stopplace', 'resume', 'warp'):
             o.call(f, [m2, int(args[0], 16)])
+        elif what == 'music':
+            o.call(f, [s, int(args[0], 16)])
         elif what in ('kind8', 'clear', 'halt'):
             o.call(f, [m2])
         else:

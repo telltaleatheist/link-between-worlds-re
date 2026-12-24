@@ -31,7 +31,8 @@ of startup_run.py, after main has made the sound system:
                    user parameter u (0x00569884) and its word k (0x005699DC, 0 when not given), logged as
                    'pi:<archive>,<id>', 'up:<archive>,<id>' and 'uw:<archive>,<id>'
   'sid name i'     the archive's item `name` given the id i (the rest keep the one 'popen' sets)
-  'slab name'      the archive's label for any item (0x0056CAD4), '-' for none
+  'slab name'      the archive's label for any item (0x0056CAD4), '-' for none, '=' for the name 'sid' gave that id to
+                   (the first by its letters; none when it gave it to none)
                    (in both names, '@n' stands for the n'th (hex) music name of the table at 0x00711EB0, '&nn' for
                    the nn'th of the field table at 0x007121C0, '$n' for the n'th text of 0x005382AC's code, '#n' for
                    the n'th name of the second machine's table at 0x00711E68 and '!' for the text in 0x00295ABC's
@@ -744,6 +745,13 @@ class SoundCommands:
         if not o.reg(0):
             return
         o.calls.append('lb:%x,%x' % (o.reg(0), o.reg(1)))
+        if self.label == '=':
+            names = sorted(n for n, i in o.prep.ids.items() if i == o.reg(1))
+            if names:
+                o.o.write(LABEL_TEXT, names[0].encode() + b'\0')
+            o.ret(LABEL_TEXT if names else 0)
+            o.uc.reg_write(o.A.UC_ARM_REG_PC, o.uc.reg_read(o.A.UC_ARM_REG_LR))
+            return
         o.ret(self.label_at if self.label is not None else 0)
         o.uc.reg_write(o.A.UC_ARM_REG_PC, o.uc.reg_read(o.A.UC_ARM_REG_LR))
 

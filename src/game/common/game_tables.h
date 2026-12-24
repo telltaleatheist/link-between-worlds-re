@@ -115,6 +115,12 @@ struct GameTables {
     char soundName00711FB0[64];
     // The staff credits' music (the word 0x00711F6C), which a scene change lets play on (0x004EB6BC).
     char staffCreditName[64];
+    // The two other names 0x004EA1E4 asks for (the words 0x00711F64 and 0x00711F68): the battle against a Shadow Link's, and
+    // the one after a boss.
+    char crossBattleName[64];
+    char bossClearName[64];
+    // The first music machine's state for each sound group (0x00712368).
+    uint8_t groupStates[37];
     // The music names the third music machine knows (docs/sound.md, "The music's kinds"): the 15 at 0x00711EB0.
     char musicNames[15][64];
     // The music name in 0x00257528's own code (its literal at 0x00257918).

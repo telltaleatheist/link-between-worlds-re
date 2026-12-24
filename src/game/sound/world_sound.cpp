@@ -473,11 +473,13 @@ void Params10C5EC::reset() {
 // ---- The first music machine ----
 
 // 0x002591B4
-void MusicMachine1::stageEntered() {
+void MusicMachine1::stageEntered() { takeRoom(0x002591DC, 0x00259200); }
+
+void MusicMachine1::takeRoom(uint32_t worldFault, uint32_t rowFault) {
     room30 = room24;
     const Object00709DF8* const world = Object00709DF8::sInstance;
     if (!world)
-        originalFaults(0x002591DC, "no object at 0x00709DF8: its room read through null");
+        originalFaults(worldFault, "no object at 0x00709DF8: its room read through null");
     room24 = world->room;
     m40 = m3C;
     const Object0070C8E0* const map = Object0070C8E0::sInstance;
@@ -485,7 +487,7 @@ void MusicMachine1::stageEntered() {
         originalFaults(0x00582278, "no Mapdata object at 0x0070C8E0");
     const MapRow* const row = map->row(world->room.kind, world->room.number);
     if (!row)
-        originalFaults(0x00259200, "a kind with no rows: its sound group read through null");
+        originalFaults(rowFault, "a kind with no rows: its sound group read through null");
     m3C = row->group;
 }
 

@@ -296,6 +296,15 @@ public:
     // clear, and those of the second and third lists that wait to start freed.
     void stopForPlace(int32_t frames);
 
+    // 0x00540AE8: whether the first list has a machine, held or not.
+    bool anyListed() const;
+    // 0x00540784: whether there is music at all: a machine in the first list, or one of the third or second that waits to
+    // start (held or not, unlike busy).
+    bool anyListedOrWaiting() const;
+    // 0x00296C48: as a place's music starts anew: the four ramps and the three nodes back to 1.0 over `frames`, clearPlayer0
+    // (whose first ramp takes its own 10 frames), the state Normal, and +0x1A5 and +0x128 cleared.
+    void putBack(int32_t frames);
+
     // 0x00296AF0: its actor (+0x64) set up by the sound system twice (0x00407880), its two sound players kept, and the
     // archive's ids of its names 11 and 12 (of 0x00711E68) in +0x194 and +0x198.
     void setUp();
@@ -428,10 +437,28 @@ public:
     // 0x00537F50, which runs on into 0x00537F54: whether the music goes on into `room`.
     bool musicGoesOn(const Room& room) const;
 
+    // The music as a place is entered (docs/sound.md), src/game/sound/place_music.cpp.
+    // 0x00538FEC: whether the music goes on into the room the world is in now.
+    bool musicGoesOnHere() const;
+    // 0x0053819C: whether the room before was a cutscene's (kind 8 or 0x26).
+    bool cameFromCutscene() const;
+    // 0x00538274: whether it was a house of either world (kind 2 or 3).
+    bool cameFromIndoors() const;
+    // 0x00538F00: whether the music of the room the world is in is `name`. The machine itself is never read.
+    static bool roomMusicIs(const sead::SafeString& name);
+    // 0x0025AA50, once a place's music is chosen: the kinds of place it goes on into (setBit), then stateForPlace.
+    void placeMusicChosen(bool walked);
+    // 0x002599A4: the state for the place: by its kind for a cutscene and the dungeons 9 to 0xC, else by its sound group. With
+    // `walked`, the room taken first, as stageEntered does.
+    void stateForPlace(bool walked);
+
     // 0x0025B398's part from 0x0025B3BC to 0x0025B548: out of state 0, +0x44 to +0x50 set to -1, +0xD9 and +0xDA
     // cleared and, on the way to a room of kind 0x15, its music asked for; then the sound heap taken back as far as the
     // next room's sound group asks (docs/sound.md, "A scene change").
     void freeSceneSounds();
+
+    // The room of the world, whose object is there, and its sound group taken, the last ones kept; the faults are the caller's.
+    void takeRoom(uint32_t worldFault, uint32_t rowFault);
 
     StateMgr<MusicMachine1> state;       // +0x00
     Room room24;                         // +0x24: the room of the stage it is in (stageEntered)
