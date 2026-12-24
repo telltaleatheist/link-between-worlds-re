@@ -171,6 +171,7 @@ class NearOps:
 ''',
     'tests/objects/startup_far.py': '''import startup_side
 OPS = {'far', 'shape', 'unset'}
+SHAPES = ('shape', 'shapes')
 TEN = 10
 EIGHT = 8
 
@@ -190,7 +191,7 @@ class FarOps:
         self.o.uc.run(0x00410000, 16)
         if kind == 'far':
             return self.ten(rest)
-        if kind == 'shape':
+        if kind in SHAPES:
             return self.shape()
         return 0
 ''',
@@ -546,8 +547,8 @@ def selftest(tmp, check):
             ('a constant only one op uses reruns the tests that give it', 'tests/objects/startup_far.py', 'EIGHT = 8', 'EIGHT = 4 * 2', {'t_far'}),
             ('one op\'s branch reruns the tests that give it', 'tests/objects/startup_far.py', 'return self.shape()', 'return self.shape() + 0', {'t_far'}),
             ('a new op, with a function, a constant and a member of its own, reruns none', 'tests/objects/startup_far.py',
-             "'unset'}\nTEN = 10\nEIGHT = 8\n\n\nclass FarOps:\n    def __init__(self, o):\n        self.o = o\n",
-             "'unset', 'fresh'}\nTEN = 10\nEIGHT = 8\nNEW = 3\n\n\nclass FarOps:\n    def fresh(self):\n        self.new += NEW\n        return self.new\n\n"
+             "'unset'}\nSHAPES = ('shape', 'shapes')\nTEN = 10\nEIGHT = 8\n\n\nclass FarOps:\n    def __init__(self, o):\n        self.o = o\n",
+             "'unset', 'fresh'}\nSHAPES = ('shape', 'shapes')\nTEN = 10\nEIGHT = 8\nNEW = 3\n\n\nclass FarOps:\n    def fresh(self):\n        self.new += NEW\n        return self.new\n\n"
              "    def __init__(self, o):\n        self.o = o\n        self.new = 0\n", set()),
             ('the list of sources reruns none', 'tests/objects/startup_run.py', "'src/game/near.cpp', 'src/game/far.cpp'", "'src/game/far.cpp', 'src/game/near.cpp'", set())):
         back = edit(f, a, b)
@@ -557,8 +558,17 @@ def selftest(tmp, check):
     # what a run ran, of helpers and of the test modules
     side, code, late = 'tests/objects/startup_side.py', 'tests/objects/startup_code.py', root / 'tests/objects/startup_more.py'
     late.write_text('import startup_side\nnothing = 5\n\n\ndef more():\n    return nothing\n')   # a name another module has too
+    far_file = 'tests/objects/startup_far.py'
     toy_file, loops = 'tests/differential/test_toy.py', 'tests/objects/startup_loops.py'
     for what, f, a, b, want in (
+            ('a branch for a table of ops reruns the tests that give one', far_file, 'return self.shape()', 'return self.shape() + 0', {'t_far'}),
+            ('an op taken out of the table reruns the tests that gave it', far_file, "('shape', 'shapes')", "('shapes',)", {'t_far'}),
+            ('one no test gives, taken out, reruns those of the others in it', far_file, "('shape', 'shapes')", "('shape',)", {'t_far'}),
+            ('an op put in it reruns the tests that give it', far_file, "('shape', 'shapes')", "('shape', 'shapes', 'far')", far),
+            ('a table a function can give another value counts for the tests that give none of its ops, too', far_file, 'TEN = 10\n',
+             "TEN = 10\n\n\ndef other():\n    global SHAPES\n    SHAPES = ('far',)\n\n\n", {'t_ten'}),
+            ('one looked for by its name, too', far_file, '        self.size = EIGHT\n', "        self.size = EIGHT\n        self.name = 'SHAPES'\n", {'t_ten'}),
+            ('one that is a list, too', far_file, "('shape', 'shapes')", "['shape', 'shapes']", far),
             ('a helper\'s function reruns the tests that run it', side, "return n - TABLE['a']", "return 0 + n - TABLE['a']", {'t_far'}),
             ('one that is only named, and never runs, reruns none', side, 'def unused(n):\n    return n', 'def unused(n):\n    return n + 1', set()),
             ('a table reruns the tests that read it', side, "{'a': 1}", "{'a': 1, 'b': 2}", {'t_far'}),

@@ -157,7 +157,8 @@ class Helpers:
     """tests/objects as the start-up tests use it: startup_run.py and the op modules (each has an OPS table). A test's inputs
     give some ops, and only what those can reach counts for it, part by part:
 
-    - in an op() method, a branch `if kind == 'x'` or `if kind in (...)` counts for a test that gives such an op;
+    - in an op() method, a branch `if kind == 'x'` or `if kind in (...)` counts for a test that gives such an op, with the tuple when it is
+      asked for by a name that is given once (_table);
     - a function, a constant or a member set to a plain value counts when anything counted names it;
     - an op module whose import and whose object only set their own names and members (a quiet one, class Still) counts when one
       of its ops is given or something counted names it, with the lines that merely name it: the object made from it, its
@@ -186,6 +187,7 @@ class Helpers:
         self.properties = {n.name for f in files for n in ast.walk(self.tree(f)) if isinstance(n, ast.FunctionDef) and any(ast.unparse(d) == 'property' for d in n.decorator_list)}
         self.methods = {n.name for f in [START] + [OBJECTS + m + '.py' for m in self.ops] for c in self.tree(f).body if isinstance(c, ast.ClassDef)
                         for n in c.body if isinstance(n, ast.FunctionDef)}
+        self.set_outside = None
         self.alone = {}   # an op module -> its functions that run as it is imported, as its object is made, or in a call set apart
         self.adds_to = {}   # an op module -> the others that its import or its constructor puts something in
         nodes = [n for f in [START] + [OBJECTS + m + '.py' for m in self.ops] for n in ast.walk(self.tree(f))]
@@ -349,10 +351,10 @@ class Helpers:
         return any(isinstance(n.ctx, ast.Load) and id(n) not in asked for n in ast.walk(self.tree(f))
                    if isinstance(n, ast.Name) and n.id == 'OPS' or isinstance(n, ast.Attribute) and n.attr == 'OPS')
 
-    def _kinds(self, test, m):
+    def _kinds(self, test, m, f):
         """The ops a branch's test asks for, or None."""
         if isinstance(test, ast.BoolOp) and isinstance(test.op, ast.And):
-            return self._kinds(test.values[0], m)
+            return self._kinds(test.values[0], m, f)
         if not (isinstance(test, ast.Compare) and len(test.ops) == 1 and isinstance(test.left, ast.Name) and test.left.id == 'kind'):
             return None
         c = test.comparators[0]
@@ -365,7 +367,32 @@ class Helpers:
                 return frozenset(self.ops[m])
             if _of_module(c, 'OPS') in self.ops:
                 return frozenset(self.ops[_of_module(c, 'OPS')])
+            if isinstance(c, ast.Name):
+                return self._table(c.id, f)
         return None
+
+    def _table(self, name, f):
+        """The ops in a tuple of texts that the file gives a name once, outside its functions, and that nothing can give another value; else
+        None. The branch that asks for it names it, so the tuple counts with the branch."""
+        if self.set_outside is None:   # what the helpers set in, or may look for by its name in, another object or module
+            nodes = [n for g in [START] + [OBJECTS + x + '.py' for x in self.ops] for n in ast.walk(self.tree(g))]
+            self.set_outside = {n.attr for n in nodes if isinstance(n, ast.Attribute) and not isinstance(n.ctx, ast.Load)} | \
+                {n.value for n in nodes if isinstance(n, ast.Constant) and isinstance(n.value, str)}
+        given, tuples = 0, []
+        for n in ast.walk(self.tree(f)):
+            if isinstance(n, ast.ImportFrom) and any(a.name == '*' for a in n.names):
+                return None
+            given += name == n.id if isinstance(n, ast.Name) and not isinstance(n.ctx, ast.Load) else \
+                name == n.arg if isinstance(n, ast.arg) else name == (n.asname or n.name).split('.')[0] if isinstance(n, ast.alias) else \
+                name in n.names if isinstance(n, (ast.Global, ast.Nonlocal)) else \
+                name in (getattr(n, 'name', None), getattr(n, 'rest', None))   # a function, a class, a caught error, a `case`
+        for n in self.tree(f).body:
+            if isinstance(n, ast.Assign) and len(n.targets) == 1 and isinstance(n.targets[0], ast.Name) and n.targets[0].id == name:
+                tuples.append(n.value)
+        if given != 1 or len(tuples) != 1 or name in self.set_outside or not isinstance(tuples[0], ast.Tuple) or \
+                not all(isinstance(e, ast.Constant) and isinstance(e.value, str) for e in tuples[0].elts):
+            return None
+        return frozenset(e.value for e in tuples[0].elts)
 
     @staticmethod
     def _knows_kind(fn):
@@ -417,7 +444,7 @@ class Helpers:
 
         def statements(body, inside, is_op, cls):
             for n in body:
-                kinds = self._kinds(n.test, m) if is_op and isinstance(n, ast.If) else None
+                kinds = self._kinds(n.test, m, f) if is_op and isinstance(n, ast.If) else None
                 if kinds is not None:
                     branch = ast.If(test=n.test, body=n.body, orelse=[])
                     c = None if self.follow else cls

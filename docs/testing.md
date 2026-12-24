@@ -405,7 +405,8 @@ tests, though most changes alter nothing they compare. They now count by the two
 
 - **The original's side**: the Python that can run for the test, without its comments and docstrings. Of the start-up
   tests' helpers (`tests/objects/startup_run.py` and the modules with an `OPS` table) only the parts its operations can
-  reach count: the branches of an `op()` for the operations its inputs give, and the functions, constants and members
+  reach count: the branches of an `op()` for the operations its inputs give (`if kind == 'x'`, `in ('x', 'y')`,
+  or `in NAME` for a tuple of texts the module gives that name once), and the functions, constants and members
   those name, and so on from there. So a new operation, with functions of its own, sends no other test back, and neither
   does a new helper module or a change to one ("A helper module's set-up" below says what it takes). **A helper that puts hooks
   on the emulator does it in its first operation, not in its constructor**: in the constructor it changes the run of
