@@ -445,8 +445,8 @@ Story L5 of the survey below: what his state machine and kind 0's frame ask outs
 - **`0x0054682C` takes the actor's number as its second argument**: Link's +0x620 from `0x0055365C`, the action's +0x70
   from `0x00546F18`.
 
-What stops, each at its own address: the world's query for what his body, head and shield touch (`0x004A9640`, so
-`0x003617B0` and `0x00361910` stop in the game), the start of a footstep's sound (`0x004EA868`), and the walk of the
+What his body, head and shield touch is asked of the world (`0x004A9640`, docs/collision.md, "Who is hit"); his
+listeners `0x00361B04`, `0x00361BEC` and `0x00362198` stop when something does. What else stops, each at its own address: the start of a footstep's sound (`0x004EA868`), and the walk of the
 actors' table of `0x005530A4`, which is not joined. The jump's sound (`0x004EAA98`) still stops at the sound object of
 kind 0's stand-in, which the joining story (ALBW-457) has.
 
@@ -628,8 +628,8 @@ order: the actor by its number (0x0052FBA0), of the type at 0x00726A64; its kind
 The first whose kind 0x00553720 allows is taken, unless the kind is 1, 4, 5, 0xC or 0x14 (0xB only in room 0x10)
 and 0x004A8030 finds something (mask 0x38) on the line from half a unit above Link to half a unit ahead of that
 point, along the way he faces (0x004D80A4 with y zeroed). In the game's own host that line is the world's (`CollisionMgr::line`,
-docs/collision.md), but the button stops before it: at 0x004A8F40, which is ported and not joined (its targets' answer, 0x004EDD4C, isn't
-ported), and with something found at the sorting, the actor by its number and its kind, none of them joined.
+docs/collision.md), and the actors in front of him are the world's too (0x004A8F40, docs/collision.md, "Who is hit"). The button stops at
+the first one found (his listener 0x00361FA4), and with more at the sorting, the actor by its number and its kind, none of them joined.
 
 **0x00553720**, may Link do kind k: 0 never; 8 as 0x0052E620 answers, 9 as 0x0052E83C answers; the rest by the word
 at 0x00710E10 + 12k + 8 (28 rows; only kind 7's, 0x18, and kind 9's, 1, are nonzero), three checks in turn: the
@@ -1252,7 +1252,7 @@ Link's drawn body plays no part in what touches him. Six plain shapes stand roun
 
 **Whether his hearts are low** goes by how many he can have, in quarters: 4 of 12 (one heart of three), 6 of 16 or 20, 8 of 24 or 28, 10 of 32 or 36, and 12, three hearts, of anything else.
 
-**Left as stops**: what four of the five delegates do with what its shape found (`0x00361B04`, `0x00361FA4`, `0x00361BEC`, `0x00362198`; the fifth, `around`'s `0x003623E8`, only notes that there was something, and is ported), and how a target finds whether it is touched (`0x004EDD4C`, the slot +0x10 of `0x006ED898`).
+**Left as stops**: what four of the five delegates do with what its shape found (`0x00361B04`, `0x00361FA4`, `0x00361BEC`, `0x00362198`; the fifth, `around`'s `0x003623E8`, only notes that there was something, and is ported). How a target finds whether it is touched, and what these are told, is in docs/collision.md, "Who is hit".
 
 **Test**: `link_hit_shapes` (`tests/differential/test_link_hit_shapes.py`, `tests/objects/hit_run.py`) makes it for a made-up Player on both sides, beside actors and other targets, and moves it through all 178 states, free and as a painting, with his place, his way and his two joints drawn anew each time, numbers that do not compare among them. The whole object
 and the collision's lists are compared after each step.
@@ -2173,7 +2173,7 @@ In the order: standing, walking, walls, the rest. L3 and L4 can be written befor
 | L2, **ported** | 6,832 | 15 | 6,628 | His step | he goes where he looks, down slopes and slower in sand and water, with his splash | `0x00342C24` with the balls answered by hand: place, speed and every byte of +0x604, standing, walking, on slopes, in water, below the world | H3, L1; stops for L3, L4, L6 to L8 | no: 5,556 bytes of floats in one function |
 | L3, **ported** | 4,656 | 12 | 2,240 | The balls that hold him, and who listens to them | he stands on the floor, stops at walls, falls off edges | `0x00341D28` on the player's stages with drawn moves; the listeners alone with drawn faces and actors of each kind | C2 to C9, H3 | the listeners yes; `0x00341D28` with a careful review |
 | L4, **ported** | 3,364 | 6 | 2,492 | Where he last stood well | after a fall he comes back to a sensible place | `0x0034097C` in a made-up room with a floor, an edge and a pit: the five kept places compared | L3, C6; `0x003418E0` of H11 | no |
-| L5, **ported** | 4,708 | 27 | 3,736 | What his machine asks as he stands and walks | he turns, starts, stops, and his feet are heard | kind 0's own test with these no longer answered | C11 for `0x004A9640`, H9 for `0x005467C0`; ALBW-457 joins it | yes |
+| L5, **ported** | 4,708 | 27 | 3,736 | What his machine asks as he stands and walks | he turns, starts, stops, and his feet are heard | kind 0's own test with these no longer answered | H9 for `0x005467C0`; ALBW-457 joins it | yes |
 | L6 | 3,600 | 16 | 912 | Slipping round a corner, turning his head, and the ground told to the sound | he doesn't catch on corners; he looks at people; steps sound like the ground | `0x00341458` at a made-up corner; `0x001DD1D8` with drawn places to look at; the sound's command compared | L2, C6 | yes |
 | L7 | 3,600 of 80,724 | part of 1 | 1,536 | Looking for a wall to slip into, and finding none: the start of `0x001EA96C`, `0x001EA96C` to `0x001EB72C`, and its end from `0x001FE470` | nothing to see | the same calls with no face near, and with faces that are turned down; a loud stop where a wall is taken | C10, C12, `0x004AAF44` of C13 | no |
 | L8 | 6,124 | 20 | 0 | Link as a painting: his step on the wall and what is drawn of him | he walks along walls, blinks and stretches | the flat ways of `0x00342C24` on a hand-made wall; `0x002D3194` for each number of motion | L2, H3, H8, C13 | no |

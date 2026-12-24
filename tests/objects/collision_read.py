@@ -94,6 +94,8 @@ How: 0x20 the balls have no start, 0x40 no end.
 Each group answers with the faces told, those gathered, a sum over the room for them, the touched from both ends, the last face and the
 list looked at by where in the file they are, the mask, and whether there are enough. The visitor is code of the test's own.
 
+Who is hit: the verbs of collision_hits.py.
+
 Each but 'link' answers with what it leads to: a shape's file and the bytes it reads, or every list with something in it, from both ends.
 
 'mgr' and 'drop' compare the loader, the memory for the walls, the shapes' triangles and the corners; 'read' and 'load' the file's object
@@ -103,6 +105,7 @@ import zlib
 
 import arm_original
 import block_compare
+import collision_hits
 import stage_read
 
 OPS = ('col',)
@@ -161,6 +164,7 @@ GATHER, FIT, NEAR_ALL, ABOUT = 0x0042E7F4, 0x004ED9F4, 0x004A8564, 0x004A8930
 class CollisionOps:
     def __init__(self, orig):
         self.orig, self.file, self.loaded, self.colliders = orig, 0, set(), []
+        self.hits = collision_hits.HitOps(orig)
         self.faces, self.asked, self.events, self.end_goes, self.hooked = [], 0, None, 0, set()   # how many answers until the listener takes a way's end away
 
     def _whole(self, pieces):
@@ -692,6 +696,9 @@ class CollisionOps:
         return None
 
     def _world_op(self, verb, w):
+        hit = self.hits.op(verb, w, self.colliders)
+        if hit is not None:
+            return hit, [], False
         plain = self._gather_op(verb, w) or self._ball_op(verb, w) or self._plain_op(verb, w)
         if plain:
             return plain

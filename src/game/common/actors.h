@@ -31,6 +31,7 @@ class ModelInstance;
 struct WorldPair;
 }
 class Shape;
+class LineListener;
 
 // The two flags something waits on: each one's bank (Object0070C8E0::flagOf's) and id.
 struct FlagWaits {
@@ -158,8 +159,8 @@ public:
     const float* placeOf(const char* name) override;
 
     // 0x0014E2A0: whether anything of the collision lists `mask` that is not itself touches `shape`. `reaction` is its +0x3A0
-    // when null.
-    bool touches(Shape* shape, const void* m04, uint32_t mask, float m08, const ActorReaction* reaction);
+    // when null; `listener` and `first` as CollisionQuery's.
+    bool touches(Shape* shape, LineListener* listener, uint32_t mask, LineListener* first, const ActorReaction* reaction);
 
     // 0x001507A8, by the delegate +0x3BC (what calls it is not traced): not ported.
     void call1507A8(const void* what);

@@ -800,11 +800,11 @@ bool findInFront(StateMachineHost& host, HitReceiver& r) {
         r.m3A0 = n;
     }
     r.m394 = 0;
-    HitQuery q;
-    q.m04 = &r.onAhead;
-    q.m0C = r.target.number;
-    q.m1C = &r.ahead;
-    host.call4A8F40(host.object709D28(), &q, 0x2000);
+    CollisionQuery q;
+    q.listener = &r.onAhead;
+    q.number = r.target.number;
+    q.shape = &r.ahead;
+    host.call4A8F40(host.object709D28(), q, 0x2000);
     const int32_t found = r.m394;
     if (found > 1)
         host.sortHits(&r);
@@ -814,11 +814,11 @@ bool findInFront(StateMachineHost& host, HitReceiver& r) {
 // 0x00362104
 int32_t check362104(StateMachineHost& host, HitReceiver& r) {
     r.m5D2 = 0;
-    HitQuery q;
-    q.m04 = &r.onAround;
-    q.m0C = r.target.number;
-    q.m1C = &r.around;
-    host.call4A8F40(host.object709D28(), &q, 0x2000);
+    CollisionQuery q;
+    q.listener = &r.onAround;
+    q.number = r.target.number;
+    q.shape = &r.around;
+    host.call4A8F40(host.object709D28(), q, 0x2000);
     return r.m5D2;
 }
 

@@ -57,7 +57,7 @@ void ActorClip::calc() {
     if (collider->on == 0 || looks == 0)
         return;
     shape->flags = 7;
-    if (touches(shape, nullptr, kLooksFor, 0.0f, nullptr))
+    if (touches(shape, nullptr, kLooksFor, nullptr, nullptr))
         inside();
     else if (second)
         second->on = 0;

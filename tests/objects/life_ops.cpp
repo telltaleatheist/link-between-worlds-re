@@ -100,10 +100,9 @@ struct Owned : albw::FileShape {
 };
 
 struct Target final : albw::CollisionTarget {
-    bool touchedBy(float push[6], const albw::CollisionQuery& q) override {
-        uint32_t m08;
-        std::memcpy(&m08, &q.m08, 4);
-        log("t" + hex(index) + ":" + (push ? "1" : "0") + "," + hex(m08) + "." + hex(q.number) + "." + hex(uint16_t(q.room)) + "." +
+    bool touchedBy(float push[6], albw::CollisionQuery& q) override {
+        const uint32_t first = uint32_t(reinterpret_cast<uintptr_t>(q.first));
+        log("t" + hex(index) + ":" + (push ? "1" : "0") + "," + hex(first) + "." + hex(q.number) + "." + hex(uint16_t(q.room)) + "." +
             hex(q.m14) + "." + (q.shape ? "1" : "0") + "." + hex(q.m20));
         if (push)
             for (int i = 0; i < 6; ++i)
@@ -524,7 +523,7 @@ std::string act(albw::Actor* a, const std::vector<std::string>& w) {
     const std::string& f = w.at(1);
     auto n = [&](size_t i) { return number(w.at(2 + i)); };
     if (f == "touches")
-        return s->touches(gShapes.empty() ? clip->shape : gShapes.at(n(0)), nullptr, n(1), 0.0f, nullptr) ? "1" : "0";
+        return s->touches(gShapes.empty() ? clip->shape : gShapes.at(n(0)), nullptr, n(1), nullptr, nullptr) ? "1" : "0";
     if (f == "held") {
         Predicate p;
         p.answer = n(0) != 0;
@@ -678,6 +677,7 @@ void shapeImage(const BlockImage::Writer& w, const albw::Shape& shape) {
     }
 }
 
+albw::Actor* madeActor(size_t i) { return gMade.at(i); }
 void addMade(albw::Actor* actor) { gMade.push_back(actor); }
 void dropMade(albw::Actor* actor) { gMade.erase(std::remove(gMade.begin(), gMade.end(), actor), gMade.end()); }
 
@@ -997,7 +997,7 @@ bool lifeOp(const std::string& text, std::string& answer, std::string& blocks, s
             words(split(w[2], ','), 0, place, 3);
             q.place = place;
         }
-        q.m08 = asFloat(x(5));
+        q.first = reinterpret_cast<albw::LineListener*>(uintptr_t(x(5)));
         q.number = x(0);
         q.room = int16_t(std::stoi(w.at(4), nullptr, 16));
         q.shape = w.at(3) == "none" ? nullptr : gShapes.at(x(3));

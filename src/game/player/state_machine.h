@@ -96,19 +96,6 @@ struct SoundObject711F50 {
     uint8_t m7D = 0;       // +0x7D: UraOmoteIn sets it when the dark world's room music plays
 };
 
-// What 0x00361A20 and 0x00362104 give 0x004A8F40 (0x24 bytes on their stacks).
-struct HitQuery {
-    uint32_t m00 = 0;                               // +0x00
-    void* m04 = nullptr;                            // +0x04: the receiver's +0x374 or +0x384
-    uint32_t m08 = 0;                               // +0x08
-    uint32_t m0C = 0;                               // +0x0C: the receiver's +0x278
-    uint16_t m10 = 0xFFFF;                          // +0x10 (+0x12 is not set)
-    uint32_t m14 = 0xFF;                            // +0x14
-    uint32_t m18 = 0;                               // +0x18
-    void* m1C = nullptr;                            // +0x1C: the receiver's +0xD4 or +0x130
-    uint8_t m20 = 0;                                // +0x20
-};
-
 // What kind 0's action button gives an actor's vtable +0x50 (on its stack; the rest is not set).
 struct ActorArg50 {
     uint32_t m00 = 0, m04 = 0;                      // +0x00, +0x04
@@ -389,7 +376,7 @@ public:
     virtual Object70BB18* object70BB18() = 0;                                           // [0x0070BB18]
     // Kind 0's action button (0x00348558).
     virtual void* object709D28() = 0;                                                   // [0x00709D28]
-    virtual void call4A8F40(void* world, const HitQuery* query, uint32_t mask) = 0;     // 0x004A8F40
+    virtual void call4A8F40(void* world, CollisionQuery& query, uint32_t mask) = 0;     // 0x004A8F40
     // 0x0048C258 on the receiver's +0x394, given the comparer 0x00437950: the found actors put in order.
     virtual void sortHits(HitReceiver* receiver) = 0;
     virtual int32_t call4A8030(void* world, const LineQuery* query, int32_t three) = 0;   // 0x004A8030
@@ -493,8 +480,7 @@ public:
     virtual void call296098(void* object) = 0;                                          // 0x00296098
     virtual void call2964B8(void* object, uint32_t frames) = 0;                         // 0x002964B8
     // What Link asks as he stands and walks (link_walk.h).
-    // 0x004A9640 on the world: the shape of `query` tried, `second` told too when given.
-    virtual uint32_t call4A9640(void* world, const CollisionQuery& query, const void* second, uint32_t mask) = 0;
+    virtual uint32_t call4A9640(void* world, CollisionQuery& query, uint32_t mask) = 0;   // 0x004A9640
     virtual FoundActor* actorAt(const void* entry) = 0;                  // the actor an entry of the actors' table holds
     virtual const void* nextEntry(const void* entry) = 0;               // the entry after it
     virtual bool isActorType725F18(FoundActor* actor) = 0;   // the actor's vtable +0x00, given the object at 0x00725F18

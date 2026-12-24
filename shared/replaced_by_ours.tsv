@@ -2008,6 +2008,7 @@ address	upstream_source	left_out	ours	story
 004A872C	src/work8/lead/matched_1020/004A872C.cpp	yes	src/game/collision/collision_mgr.cpp	ALBW-455
 004A8D80	src/work8/lead/matched_1020/004A8D80.cpp	yes	src/game/collision/collision_file.cpp	ALBW-446
 004A90B8	src/work8/audit_reloc/fix/src/004A90B8.cpp	yes	src/game/common/world_start.cpp	ALBW-358
+004A9120	src/work8/lead/matched_1020/004A9120.cpp	yes	src/game/collision/collision_mgr.cpp	ALBW-494
 004A9948	src/work8/lead/matched_1020/004A9948.cpp	yes	src/game/collision/collision_mgr.cpp	ALBW-358
 004A99AC	src/work8/lead/matched_1020/004A99AC_replace_prov1.cpp	yes	src/game/common/world_start.cpp	ALBW-358
 004AB4D0	src/work8/opus_tp3b/func_004AB4D0.cpp	yes	src/game/input/pause_menu.cpp	ALBW-273
@@ -2127,6 +2128,7 @@ address	upstream_source	left_out	ours	story
 004EDC9C	src/work8/lead/matched_1020/004EDC9C.c	yes	src/game/collision/collider.cpp	ALBW-337
 004EDD04	src/work8/lead/matched_1020/004EDD04.cpp	yes	src/game/collision/collider.cpp	ALBW-337
 004EDEA0	src/work7/ds6/func_004EDEA0.cpp	yes	src/game/collision/collision_mgr.cpp	ALBW-424
+004EDEDC	src/work7/gpt20/func_004EDEDC.cpp	yes	src/game/collision/target.cpp	ALBW-494
 004EE540	src/work8/lead/matched_1020/004EE540_replace_pragma1126.c	yes	src/game/collision/collision_mgr.cpp	ALBW-358
 004EE5AC	src/work8/lead/matched_1020/004EE5AC_replace_pragma1126.c	yes	src/game/common/world_kind.cpp	ALBW-392
 004EE86C	src/work8/sol1/004EE86C.cpp	yes	src/game/common/world_start.cpp	ALBW-358
@@ -2675,6 +2677,7 @@ address	upstream_source	left_out	ours	story
 00588FD4	src/work8/lead/matched_1020/00588FD4.c	yes	src/game/common/place_request.cpp	ALBW-428
 00589A64	src/work5/templater/gen/func_00589A64.cpp	yes	src/game/collision/collider.h	ALBW-337
 00589A74	src/work7/gpt21/func_00589A74.cpp	yes	src/game/player/link_walk.cpp	ALBW-475
+00589DFC	src/work8/lead/matched_1020/00589DFC_replace_audit_1210.cpp	yes	src/game/collision/target.cpp	ALBW-494
 0058B708	src/work7/gpt21/func_0058B708.cpp	yes	src/game/common/world_objects.h	ALBW-431
 0058D680	src/work8/sol1/0058D680.cpp	yes	src/game/graphics/shadow.cpp	ALBW-380
 0058DCB8	src/work7/gpt29/func_0058DCB8.cpp	yes	src/game/common/world_objects.cpp	ALBW-386

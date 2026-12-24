@@ -2,6 +2,7 @@
 #include "game/collision/collision_mgr.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <cstring>
 
@@ -40,6 +41,30 @@ CollisionMgr& there(CollisionMgr* mgr, uint32_t at) {
     return *mgr;
 }
 
+// The stage there is; `atMap` and `atStage`: where the original reads through null without.
+const StageObject& stageOf(uint32_t atMap, uint32_t atStage) {
+    const Object0070C8E0* const map = Object0070C8E0::sInstance;
+    if (!map)   // FIX (A): docs/fixes.md
+        originalFaults(atMap, "no object at 0x0070C8E0");
+    if (!map->stage)   // FIX (A): docs/fixes.md
+        originalFaults(atStage, "no stage");
+    return *map->stage;
+}
+
+// The room of the actor `number`, or the one Link is in when it has none.
+int32_t roomOf(uint32_t number, uint32_t atMap, uint32_t atStage) {
+    const Actor* const actor = Object00706E20::find(Object00706E20::sInstance, number);
+    return actor && actor->record.room >= 0 ? actor->record.room : stageOf(atMap, atStage).room;
+}
+
+// What was met pushes the query's place.
+void pushPlace(const CollisionQuery& query, const float push[6]) {
+    if (!query.place)
+        return;
+    vec3_add(query.place, query.place, push);
+    vec3_add(query.place, query.place, push + 3);
+}
+
 void standStill(Collider& collider, uint32_t layer) {
     collider.layer = layer;
     for (Shape* const shape : {static_cast<Shape*>(collider.fileShape), collider.shape})
@@ -63,13 +88,7 @@ CollisionTarget::CollisionTarget(uint32_t address3ds)
     : IDisposer(nullptr, HeapNullOption::CurrentHeap, address3ds) {}
 
 // 0x004EE540
-CollisionTarget::~CollisionTarget() {
-    for (sead::TListMember<CollisionTarget>* const n : {&node50, &node})
-        if (sead::ListImpl* const in = n->list) {
-            n->list = nullptr;
-            in->erase(n);
-        }
-}
+CollisionTarget::~CollisionTarget() { CollisionMgr::removeTarget(*this); }
 
 // 0x004EDEA0
 void CollisionTarget::setActor(uint32_t actor) {
@@ -77,8 +96,6 @@ void CollisionTarget::setActor(uint32_t actor) {
     if (const Actor* const owner = Object00706E20::find(Object00706E20::sInstance, actor))
         room = static_cast<uint16_t>(owner->record.room);
 }
-
-bool CollisionTarget::touchedBy(float*, const CollisionQuery&) { notPorted(0x004EDD4C); }
 
 // 0x004AB3EC
 void CollisionMgr::makeLoader() {
@@ -95,8 +112,34 @@ void CollisionMgr::makeLoader() {
 
 // 0x004A9948
 void CollisionMgr::addTarget(CollisionTarget& target, uint32_t i) {
-    target.list = static_cast<uint8_t>(i);
+    target.hit.m0 = static_cast<uint8_t>(i);
     targets[i < kTargetLists ? i : 0].pushBackMember(&target.node);
+}
+
+// 0x004A9120
+void CollisionMgr::removeTarget(CollisionTarget& target) {
+    for (sead::TListMember<CollisionTarget>* const n : {&target.node50, &target.node})
+        if (sead::ListImpl* const in = n->list) {
+            n->list = nullptr;
+            in->erase(n);
+        }
+}
+
+// 0x004A8BFC
+void CollisionMgr::addTargetToRoom(CollisionMgr* mgr, CollisionTarget& target, uint32_t i) {
+    target.hit.m0 = static_cast<uint8_t>(i);
+    if (Shape* const shape = target.shape) {
+        std::memcpy(shape->last, shape->position, 12);
+        std::memcpy(shape->from, shape->position, 12);
+    }
+    int32_t room = static_cast<int16_t>(target.room);
+    if (room == 0xFF)
+        room = roomOf(target.number, 0x004A8C90, 0x004A8C9C);
+    const uint32_t list = i < kTargetLists ? i : 0;
+    if (room >= 0 && stageOf(0x004A8CD0, 0x004A8CD4).room >= 0)
+        stageRoom(Object0070C8E0::sInstance, room, 0, 0, 0x0010F1DC).m400[list].pushBackMember(&target.node);
+    else
+        there(mgr, 0x0010F1DC).targets[list].pushBackMember(&target.node);
 }
 
 // 0x004A8304
@@ -174,7 +217,7 @@ void CollisionMgr::addToRoomFirst(CollisionMgr* mgr, Collider& collider, uint32_
     listOf(mgr, collider, layer, 0x004A95D8, 0x0049F6DC).pushFrontMember(&collider.node);
 }
 
-bool CollisionMgr::ask(const sead::ListImpl& list, float push[6], const CollisionQuery& query) {
+bool CollisionMgr::ask(const sead::ListImpl& list, float push[6], CollisionQuery& query) {
     bool any = false;
     for (const sead::ListNode* node = list.front(); node != list.end(); node = node->next) {
         CollisionTarget& target = *static_cast<const sead::TListMember<CollisionTarget>*>(node)->data;
@@ -188,12 +231,12 @@ bool CollisionMgr::ask(const sead::ListImpl& list, float push[6], const Collisio
     return any;
 }
 
-bool CollisionMgr::askEverywhere(float push[6], uint32_t i, const CollisionQuery& query) {
+bool CollisionMgr::askEverywhere(float push[6], uint32_t i, CollisionQuery& query) {
     stop = 0;
     return ask(targets[i < kTargetLists ? i : 0], push, query);
 }
 
-bool CollisionMgr::askRoom(const sead::ListImpl* lists, float push[6], uint32_t i, const CollisionQuery& query) {
+bool CollisionMgr::askRoom(const sead::ListImpl* lists, float push[6], uint32_t i, CollisionQuery& query) {
     stop = 0;
     const bool any = ask(lists[i < kTargetLists ? i : 0], push, query);
     if (stop != 0)
@@ -202,18 +245,10 @@ bool CollisionMgr::askRoom(const sead::ListImpl* lists, float push[6], uint32_t 
 }
 
 // 0x004A8F40
-bool CollisionMgr::query(CollisionMgr* mgr, const CollisionQuery& query, uint32_t mask) {
+bool CollisionMgr::query(CollisionMgr* mgr, CollisionQuery& query, uint32_t mask) {
     float push[6] = {};   // 0x0068B2DC on zeros
     const Object0070C8E0* const map = Object0070C8E0::sInstance;
-    const Actor* const actor = Object00706E20::find(Object00706E20::sInstance, query.number);
-    int32_t room = actor ? actor->record.room : -1;
-    if (room < 0) {
-        if (!map)   // FIX (A): docs/fixes.md
-            originalFaults(0x004A8FAC, "no object at 0x0070C8E0");
-        if (!map->stage)   // FIX (A): docs/fixes.md
-            originalFaults(0x004A8FB8, "no stage");
-        room = map->stage->room;
-    }
+    const int32_t room = roomOf(query.number, 0x004A8FAC, 0x004A8FB8);
     if (room >= 0 && !map)   // FIX (A): docs/fixes.md
         originalFaults(0x004A8FD4, "no object at 0x0070C8E0");
     bool any = false;
@@ -227,11 +262,94 @@ bool CollisionMgr::query(CollisionMgr* mgr, const CollisionQuery& query, uint32_
         if (m.stop != 0)
             break;
     }
-    if (any && query.place) {
-        vec3_add(query.place, query.place, push);
-        vec3_add(query.place, query.place, push + 3);
-    }
+    if (any)
+        pushPlace(query, push);
     return any;
+}
+
+// 0x004A9640
+bool CollisionMgr::queryRooms(CollisionMgr* mgr, CollisionQuery& query, uint32_t mask) {
+    float push[6] = {};   // 0x0068B2DC on zeros
+    const int32_t room = roomOf(query.number, 0x004A96A8, 0x004A96B4);
+    if (room >= 0 && !Object0070C8E0::sInstance)   // FIX (A): docs/fixes.md
+        originalFaults(0x004A96D4, "no object at 0x0070C8E0");
+    bool any = false;
+    const auto askList = [&](uint32_t i) {   // whether the asking goes on
+        CollisionMgr& m = there(mgr, room < 0 ? 0x004A9AF8 : 0x004A974C);
+        if (room < 0) {
+            any = m.askEverywhere(push, i, query) || any;
+            return m.stop == 0;
+        }
+        for (const sead::ListNode* node = m.mBF3C.front(); node != m.mBF3C.end(); node = node->next) {
+            any = m.askRoom(static_cast<const RoomLists*>(node)->targets, push, i, query) || any;
+            if (m.stop != 0)
+                return false;
+        }
+        return true;
+    };
+    for (uint32_t i = 0; i < kTargetLists; ++i)
+        if ((mask & (1u << i)) != 0 && !askList(i))
+            break;
+    if (any)
+        pushPlace(query, push);
+    return any;
+}
+
+// 0x004A9BDC. What it asks with is a copy, so the reaction a target finds stays in that.
+bool CollisionMgr::queryAlong(CollisionMgr* mgr, CollisionQuery& query, uint32_t mask) {
+    float push[6] = {};   // 0x0068B2DC on zeros
+    const int32_t room = roomOf(query.number, 0x004A9C54, 0x004A9C60);
+    const Object0070C8E0* const map = Object0070C8E0::sInstance;
+    if (room >= 0 && !map)   // FIX (A): docs/fixes.md
+        originalFaults(0x004A9C74, "no object at 0x0070C8E0");
+    const Shape* const shape = query.shape;
+    if (!shape)   // FIX (A): docs/fixes.md
+        originalFaults(0x004A9CEC, "a query with no shape");
+    float way[3];
+    vec3_sub(way, shape->position, shape->from);
+    BallShape ball;
+    ball.half = shape->type == Shape::Ball ? static_cast<const BallShape*>(shape)->half
+        : shape->type == Shape::Cylinder   ? static_cast<const CylinderShape*>(shape)->m64
+                                           : 0.0f;
+    for (float* const to : {ball.position, ball.last, ball.from})
+        std::memcpy(to, shape->from, 12);
+    ball.flags = shape->flags;
+    ball.m2C = shape->m2C;
+    ball.update();
+    CollisionQuery now = query;
+    now.shape = &ball;
+    const float length = albw_f32_canon(std::sqrt(albw_vfp_mla(albw_vfp_mla(way[0] * way[0], way[1], way[1]), way[2], way[2])));
+    vec3_normalize(way);
+    vec3_scale(way, way, ball.half);
+    if (albw_f32_bits_s(length) > 0x40400000)   // the bits of 3.0, compared as numbers
+        return CollisionMgr::query(mgr, query, mask);
+
+    float gone = 0.0f;
+    while (true) {
+        bool any = false;
+        for (uint32_t i = 0; i < kTargetLists; ++i) {   // one that ends the asking ends only its list's
+            if ((mask & (1u << i)) == 0)
+                continue;
+            CollisionMgr& m = there(mgr, room < 0 ? 0x004A9AF8 : 0x004A9A24);
+            if (room < 0 ? m.askEverywhere(push, i, now) : m.askRoom(stageRoom(map, room, 0, 0x004A9A3C, 0x004A9A3C).m400, push, i, now))
+                any = true;
+        }
+        if (any) {
+            pushPlace(now, push);
+            return true;
+        }
+        if (arm_fcmp(gone, length).ge())
+            return false;
+        const float before = gone;
+        gone = gone + ball.half;
+        if (arm_fcmp(gone, before).eq() || gone != gone)   // FIX (A): docs/fixes.md
+            originalFaults(room < 0 ? 0x004A9EB4 : 0x004A9F94, "a way asked along without a step: it never ends");
+        if (arm_fcmp(gone, length).lt())
+            vec3_add(ball.position, ball.position, way);
+        else
+            std::memcpy(ball.position, shape->position, 12);
+        ball.update();
+    }
 }
 
 // 0x004A97F8. From the square before the lower of the two numbers on, row by row: as wide as what is left of their difference past whole rows,

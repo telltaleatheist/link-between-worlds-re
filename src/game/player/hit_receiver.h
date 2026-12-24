@@ -7,7 +7,6 @@
 
 #include "game/collision/collision_mgr.h"
 #include "game/collision/shape.h"
-#include "game/sead/delegate.h"
 #include "game/sead/disposer.h"
 
 namespace albw {
@@ -21,16 +20,6 @@ class Player;
 // Where his head is, by his model's joint (0x0053ECB4); `read` is where the caller reads its matrix.
 void headPlace(float out[3], const Player& player, uint32_t read);
 
-// What hit Link, as the object's +0x350 points to it (0x002927A0 reads it).
-struct HitInfo {
-    uint8_t m0 = 0;      // +0x00
-    uint8_t m1 = 0;      // +0x01: what hit (9: ice, 0xA: the boomerang's pull, 0xB: a tornado, 0xC: a hammer, 0xD: fire)
-    int8_t kind = 0;     // +0x02: how hard (-1 a push, 0 to 2 the three damage sizes, 3 to 9 the special ones)
-    uint8_t m3 = 0;      // +0x03
-    uint16_t m10 = 0;    // +0x10: the damage
-    float m14 = 0;       // +0x14: the push when a shield took the hit
-};
-
 // One actor found in front of Link (0x00361A20).
 struct HitNode {
     static constexpr uint32_t k3dsSize = 0xC;
@@ -41,14 +30,11 @@ struct HitNode {
     HitNode* next = nullptr;
 };
 
-// What a query's delegate is given with each thing its shape touches: made by code that is not ported.
-struct HitContact;
-
 class HitReceiver final : public sead::IDisposer {
 public:
     static constexpr uint32_t k3dsSize = 0x5D4;
     static constexpr int32_t kFound = 32;
-    using Found = sead::DelegateR1<HitReceiver, uint32_t, const HitContact*>;
+    using Found = LineDelegate<HitReceiver>;
 
     HitReceiver() : IDisposer(nullptr, HeapNullOption::NoHeap, 0) {}   // the tests' own, in no heap and in no list
     HitReceiver(Player* player, uint32_t address3ds);   // 0x003623F8: in the current heap
@@ -58,11 +44,11 @@ public:
     void step();
     void prepareKind();   // 0x003619F4
 
-    uint32_t foundHit(const HitContact* contact);       // 0x00361B04, not ported
-    uint32_t foundAhead(const HitContact* contact);     // 0x00361FA4, not ported
-    uint32_t foundAround(const HitContact* contact);    // 0x003623E8: something is
-    uint32_t foundGuarded(const HitContact* contact);   // 0x00361BEC, not ported
-    uint32_t found362198(const HitContact* contact);    // 0x00362198, not ported
+    int32_t foundHit(const LineAnswer* contact);       // 0x00361B04, not ported
+    int32_t foundAhead(const LineAnswer* contact);     // 0x00361FA4, not ported
+    int32_t foundAround(const LineAnswer* contact);    // 0x003623E8: something is
+    int32_t foundGuarded(const LineAnswer* contact);   // 0x00361BEC, not ported
+    int32_t found362198(const LineAnswer* contact);    // 0x00362198, not ported
 
     Player* player = nullptr;             // +0x10
     const float* place = nullptr;         // +0x14: the Player's +0x3D0
@@ -79,7 +65,7 @@ public:
     uint8_t m33F = 0;                     // +0x33F
     float m340[3] = {};                   // +0x340: where the hit came from
     uint32_t m34C = 0;                    // +0x34C: the number of the actor that hit
-    HitInfo* m350 = nullptr;              // +0x350: the hit, null when none
+    HitInfo* m350 = nullptr;              // +0x350: how the target hits that hit him, null when none
     float m354[3] = {};                   // +0x354: a push (a hit of kind -1)
     float m360[3] = {};                   // +0x360: the hit's direction, zero when none
     uint16_t m36C = 0x1F;                 // +0x36C

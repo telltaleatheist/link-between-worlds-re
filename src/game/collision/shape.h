@@ -71,7 +71,7 @@ public:
 class CylinderShape final : public Shape {   // vtable 0x006F0F20
 public:
     static constexpr uint32_t k3dsSize = 0x6C;
-    CylinderShape() : Shape(Cylinder) {}
+    CylinderShape() : Shape(Cylinder) {}   // 0x004336CC
     void updateBox() override;   // 0x00433694
 
     float size[3] = {};            // +0x58: as the heap had it in the original until it is set

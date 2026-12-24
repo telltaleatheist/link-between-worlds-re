@@ -1,6 +1,6 @@
 # Collision: walls, floors, and who touches whom
 
-Written 2026-12-23. The reading of the collision files, the shapes made of them, the way down to the faces near a point or a box, a line against those faces and against everything, a ball against plain shapes and its way through the world, plain shapes against each other, the collision's start and its end, and what an actor's own file says of its shapes and reactions are ported ("What is ported"); the rest is a survey, cut into stories.
+Written 2026-12-23. The reading of the collision files, the shapes made of them, the way down to the faces near a point or a box, a line against those faces and against everything, a ball against plain shapes and its way through the world, plain shapes against each other, who is hit, the collision's start and its end, and what an actor's own file says of its shapes and reactions are ported ("What is ported"); the rest is a survey, cut into stories.
 
 "**Compared**" means run on both sides, the original and ours, and compared by a test. "**Read**" means read in the code and never seen running. Unless it says "compared", what follows was **read**. Sizes are bytes of the original's code. The names are ours: the binary has none for
 these, but for the names of the lists and of the hits.
@@ -10,7 +10,7 @@ these, but for the names of the lists and of the hits.
 - **Walls and floors come from files** (`.kcl`), the player's own: triangles, sorted into cubes so that few have to be looked at. The rooms' and those of doors, blocks and platforms are the same kind of file.
 - **One object asks everything**, the one at `0x00709D28`. It answers three questions: where does this **line** meet something, how far must this **ball** be moved out of what it touches, and **who is hit** by this shape.
 - **What asks**: 58 functions for a line, 18 and 21 for a ball, and 23, 4 and 1 for who is hit. Link, the enemies, the camera and what is thrown all go through these.
-- **What is left is 18,412 bytes in 29 functions, 4 stories**: all of the table below but C1 to C10 and the gathering ("The faces gathered") of C12. A line finds walls in the world now, which is what Link's start at his door and the camera wait for; after nine, things walk and fall; after eleven, hits land.
+- **What is left is 14,324 bytes in 20 functions, 3 stories**: all of the table below but C1 to C11 and the gathering ("The faces gathered") of C12. A line finds walls in the world now, which is what Link's start at his door and the camera wait for; things walk and fall; and a hit is found and told, though most of those who are told are not ported yet.
 - **Where Link can go into a wall, and how he looks flat on it, is one function of 80,724 bytes** (`0x001EA96C`) with 17 helpers of its own, 182,316 bytes in all. It isn't in these stories: docs/link.md, "Link's own frame", has it.
   It is asked at every step he stands or walks, not only when he is flat.
 
@@ -287,7 +287,7 @@ In the same files, compared. `0x0042DD38` gives each function its two in one ord
   When only the second is missed, the edge of the flat end is asked, and must be reached **on both sides** (`0x0042C97C` and `0x0042C9EC`). A capsule that does that is near enough to the second line too, so the question is never answered yes but for rounding and for sizes below 0 (worked out, and compared for those). An upright one is met there when either end is higher than the cylinder's end, for the lower end too.
 - **A capsule with both ends in a box**: by the way it came since the step before, the box's own way counted, and as far as its place is to go. When it hasn't moved, its place in the box gives a plane, and the capsule against that plane the answer; with its place outside the box what the ends gave stays. It touches in every case.
 - **Two capsules**: how far is right. For the direction the part of each line is taken of a way of length 1 (as with a ball), and for the other one it is counted on from its second end (`0x0042BC70`), so it is right by luck only. And the place is on the first one's far side (`0x0042BD1C` adds where the others take away).
-- **On a miss** something may be written: by a capsule with one end in a box whose line then meets nothing, and by the line itself (`lineMeetsTurnedBox`). Who asks looks at the answer only when it is told of a touch; the seven that call `0x0042DD38` were not all read.
+- **On a miss** something may be written: by a capsule with one end in a box whose line then meets nothing, and by the line itself (`lineMeetsTurnedBox`). Nobody sees it: of the seven that call `0x0042DD38`, five want no answer (`0x001AB970`, `0x001D6660`, `0x004AB160`, `0x004AB2C0`, `0x00506898`) and two leave theirs unread after a miss (`0x005897E4`, and `0x004EDEDC` for `0x004EDD4C`). (Read.)
 - **A number that does not compare** counts as touching, as a rule, as with a ball.
 
 **Their own boxes**: a point's is 0.01 to each side and from -1000 to 1000 in height, wherever it is (`0x0043244C`); a capsule's goes round both ends (`0x00433020`); a plane's is the empty one (`0x00432374`), so whoever asks the boxes first never gets to a plane.
@@ -330,9 +330,56 @@ In the same files, compared. `0x0042DD38` gives each function its two in one ord
 
 ## Who is hit
 
-`0x004A8F40` (ported, docs/stages.md) asks the targets of chosen lists, each by its slot +0x10. `0x004A9640` asks them in every room, `0x004A9BDC` along a way, in steps.
+`src/game/collision/target.cpp` and `collision_mgr.cpp`, compared.
 
-A target's answer, `0x004EDD4C`: it is on, `0x00589DFC` says that this hit may touch it, the boxes meet, and the shapes do (`0x004EDEDC`). Then `0x004EDEFC` tells those who listen on both sides, and works out the push.
+**A target is what hits**, and who asks is what may be hit: "which of these is touching me". A sword is a target, and the enemy asks. Link's body is one too, for what looks for him.
+
+**A target** (`CollisionTarget`, 0x64 bytes) has a shape, whose it is, one who is told when it is touched (+0x1C), and at +0x20 **how it hits** (`HitInfo`):
+
+| at | what |
+|---|---|
+| +0x01 | what it hits as, one of the eighteen kinds of hit; 0x1F as it is made: none, which every reaction lets touch |
+| +0x02 | how hard: -1 a push, 0 to 2 the three sizes of damage, 3 to 9 the special ones |
+| +0x04 | which way it hits, 0, 0, 0 for none |
+| +0x10 | the damage |
+| +0x12 | whom it may touch, a bit for each group; every bit as it is made |
+| +0x14 | the push when a shield took the hit |
+
+Beside it, +0x38 is a number told to all (`LineAnswer::part`), and +0x3C how much of a push is taken by one that asks with +0x20 set.
+
+**The question** (`CollisionQuery`, 0x24 bytes): a place to be pushed or none, two listeners, whose it is, its reaction, its shape. Whoever makes one fills these in; all else stays as the struct has it.
+
+**Three ways to ask**, each through the lists its mask has bits for, from 0 to 14:
+
+- `0x004A8F40`, `CollisionMgr::query`: the lists of its actor's room, or of Link's when it has none, and those of every room after each.
+- `0x004A9640`, `queryRooms`: the same for every room that is asked (+0xBF3C). **A quirk**: every room's own lists are in that list too, and are asked again after each. So with n rooms, **a target of every room is asked n + 2 times, and all are told as often**.
+- `0x004A9BDC`, `queryAlong` (one caller, `0x00386EC4`, with a cylinder and list 9, the sword's): a ball as wide as the shape goes the way the shape has come, a radius at a time, and asks at each step until something is touched. A way longer than 3 isn't gone; the shape asks where it is.
+  A shape that is no ball and no cylinder is a point: it never gets on and the original never ends (docs/fixes.md). One who ends the asking ends only that list here. The reaction found for the asker isn't given back.
+
+**One target asked** (`0x004EDD4C`, `CollisionTarget::touchedBy`), in this order:
+
+1. The two boxes must meet; just touching does. Numbers that do not compare don't.
+2. The hit must be one the asker takes (`0x00589DFC`): the low byte of its reaction's number for this kind of hit isn't 0, and the target's groups have the bit of the asker's own (`ActorReaction::targetList`; past 31 there is no such bit). An asker without a reaction gets its actor's (+0x3A0), and **keeps it for the targets that follow**; with none there either, everything may touch it.
+   **A quirk**: number 0x12, one past the kinds, is taken as kind 0; from 0x13 on nothing is looked up.
+3. The two shapes must touch (`0x0042DD38`, the target's first).
+4. Those who listen are told (`0x004EDEFC`), and a "no" from the first two means it was not touched:
+
+| who | told of | the way in it | "no" |
+|---|---|---|---|
+| the asker's first (+0x08; Link's shield has one, others were not looked for) | the target, with how it hits | out, for the asker | not touched. **A quirk**: the place is pushed all the same, and **into** the target |
+| the target's own (+0x1C) | the asker, with its reaction | out, for the target | not touched |
+| the asker's last (+0x04) | the target, with how it hits | out, for the asker | **touched**, but no push |
+
+- **A quirk**: when only the asker's first would listen, with no place to push, it isn't told.
+- The pushes of all targets make one box, whose two corners are both added at the end, as with a ball.
+- One who is told may end the asking (+0xBF4C).
+
+**What a hit needs from others** (docs/enemies.md, B5 and B7; Link's own hits, docs/link.md, "What can hit Link"):
+
+- **To hit**: a target with its shape, `number`, `hit` filled in and, to know that it hit, a `listener`; put in a list by `CollisionMgr::addTargetToRoom` (`0x004A8BFC`: its room's, its actor's room's with 0xFF, or every room's while Link is in none; it is taken as standing still) or `addTarget` (every room's), and out by `removeTarget`. The shape's `updateBox` is the owner's to call when it moves.
+- **To be hit**: a question each frame, with its shape, `number`, its reaction or none for the one at +0x3A0, and a `LineListener`. `Actor006F64F4::touches` makes one for an actor.
+- **What comes back** is `LineListener::met`, once for each target and more often by the quirk above, with a `LineAnswer`: `hit` (what, how hard, how much, which way), `number` (whose), `normal` and `m1C` (the way out and how far), `place`, `at` (where the target's shape stands), `kind` and `m24` (the shape's flags and mark). `hit` is the target's own and lasts as long as the target, not longer. The return says whether it counts.
+- What is made of it, hearts, stun, being thrown back, is the listener's. Of Link's five one is ported; the others stop where they begin.
 
 **The fifteen lists have names in the binary** (`0x00434C3C`, from the player's profile file): Unknown, MapObj, Enemy, EnemyItem, Npc, Object, Tag, Area, PlayerBody, PlayerSword, PlayerHammer, PlayerShield, PlayerItem, DoAction, PlayerFlatBody. That bears out docs/link.md: list 8 is Link's body, 14 is him flat on a wall.
 **So have the kinds of hit** (`0x00433B08`): among them Sword, SwordBeam, Shield, Arrow, Hammer, Hookshot, Boomerang, Tornade, FirePillar, IcePillar, ShockWave, Kandelaar (the lamp), Insectnet, Bomber. An actor's reaction has a number for each of the eighteen; when its low byte is 0, that kind of hit doesn't touch it (`0x00589E40`, read). And the ways to be hit (`0x0043377C`): Normal, Middle, Big, Boyoyon, Boyoyon2, Piyori, BiriBiri, FireDamage, FireDamageBig, IceDamage.
@@ -382,13 +429,13 @@ In the order the game reaches them. The points are for size and difficulty toget
 | C8 | A ball against plain shapes | 5,696 | 7 | 6 | the same for pots, signs, people and blocks | each pair with drawn places, sizes and turns, touching, apart, one inside the other, numbers that do not compare | `0x0042BD5C`, `0x0042D8F4` and `0x004363B4` of C6. **Ported** ("What is ported") |
 | C9 | A ball moved through the world | 6,752 | 5 | 7 | **things walk, fall and slide along walls**: the step of everything that moves | `0x004A7620` and `0x004A9F98` on the player's stages with drawn moves, short and long, with and without a room; the place each ends at | C7, C8. **Ported** ("What is ported") |
 | C10 | The other pairs of plain shapes | 7,688 | 16 | 8 | swords, doors and areas that are no balls | as C8 | C8. **Ported** ("What is ported") |
-| C11 | Who is hit | 4,088 | 9 | 6 | **hits land**: a sword on an enemy, an enemy on Link, a step on a switch | targets of every pair of shapes and of drawn reactions in drawn lists; who is told, with what, in which order | C8, C10 |
+| C11 | Who is hit | 4,088 | 9 | 6 | **hits land**: a sword on an enemy, an enemy on Link, a step on a switch | targets of every pair of shapes and of drawn reactions in drawn lists; who is told, with what, in which order | C8, C10. **Ported** ("What is ported") |
 | C12 | The faces near a place, one by one | 5,268 | 14 | 6 | what looks at the ground itself: fire that spreads, Link by the edge of a wall, the camera when he is flat | the faces handed over for drawn places in the player's stages, in order | C4; `0x00433ABC` of C5. `0x004ED9F4`, `0x0042E7F4`, `0x004A8334` and `0x004A8564` are ported ("The faces gathered") |
 | C13 | The walls round someone flat | 7,552 | 6 | 8 | Link can go into a wall | `0x001E9098` at walls of the player's stages; the memory at `0x00709C78` compared | C12, C10 |
 | C14 | Corners that lie together joined | 2,636 | 4 | 4 | he goes round a corner without a gap | drawn sets of triangles, corners a little apart, the numbers at `0x00733E3C` compared | C13 |
 | **all** | | **77,800** | **111** | **83** | | | |
 
-- **C1 is done.** Part of it is not collision: what else the file says of an actor went with it. **So are C2 to C10. Next C11.**
+- **C1 is done.** Part of it is not collision: what else the file says of an actor went with it. **So are C2 to C11. Next C12.**
 - **C6 was W13's `0x004A8030` and `0x004A97F8` too.**
 - **Floats decide it.** Every one of these is long chains of multiplying and adding whose order shows in the last bit, and compares that tell a number from no number. A face touched or missed by one bit is a clip that works or doesn't.
 
@@ -422,6 +469,9 @@ In the order the game reaches them. The points are for size and difficulty toget
 | two plain shapes, which function; a ball against a plane, a ball, a box, a capsule, a cylinder, a point | `0x0042DD38`, `0x0042AD18`, `0x0042B5DC`, `0x0042A260`, `0x0042B9C8`, `0x0042C2DC`, `0x0042D668` | `shape_pair.cpp` |
 | the other pairs: a cylinder against a point, a plane, a cylinder, a box; a box against a point, a plane, a box; a capsule against a plane, a cylinder, a box, a capsule | `0x0042D784`, `0x0042B834`, `0x0042D064`, `0x0042B128`, `0x0042CBE4`, `0x0042E2E8`, `0x0042E170`, `0x0042ADDC`, `0x0042C7B8`, `0x0042A9F0`, `0x0042BB2C` | `shape_pair.cpp` |
 | the boxes of a point, a plane and a capsule; a plane of four numbers | `0x0043244C`, `0x00432374`, `0x00433020`, `0x004323A0` | `shape.cpp`, `shape.h` |
+| who is hit: one target asked, whether the hit may touch, whether the shapes do, who is told | `0x004EDD4C`, `0x00589DFC`, `0x004EDEDC`, `0x004EDEFC` | `target.cpp`, `CollisionTarget` |
+| all targets asked, in every room and along a way; a target put in its room's list and taken out | `0x004A9640`, `0x004A9BDC`, `0x004A8BFC`, `0x004A9120` | `collision_mgr.cpp`, `CollisionMgr::queryRooms`, `queryAlong`, `addTargetToRoom`, `removeTarget` |
+| a cylinder's constructor | `0x004336CC` | `shape.h`, `CylinderShape` |
 | a listener to whom everything counts: the last part of nine kinds of actor, at +0x40C or +0x478 | `0x00433018` | `line.h`, `CountsAll` |
 | a ball against a shape from a file: one that stands still, one that can be turned and stretched; against one face, in each of the two ways | `0x0042E4CC`, `0x00433D60`, `0x0068156C`, `0x00681D10` | `ball.cpp`, `FileShape::ball`, `MovedFileShape::ball`, `FaceBall` |
 | the faces gathered about a ball: the squares about a place, one shape, one collider, all in the rooms asked | `0x004A8930`, `0x0042E7F4`, `0x004ED9F4`, `0x004A8334`, `0x004A8564`, `0x00432F74` | `gathered.cpp`; the last is `BallShape`'s constructor |
@@ -466,8 +516,14 @@ In the order the game reaches them. The points are for size and difficulty toget
 - `collision_moved_water_0`, `_1`, `collision_moved_ice_0`, `_1`: ways through the faces of the player's collision files of two dungeons, put in a room of each at drawn places with plain shapes among them.
 - `collision_rooms_water_0`, `_1`, `collision_rooms_ice_0`, `_1` (`tests/differential/test_collision_rooms.py`): **a ball run whole, with nothing answered.** The rooms' own files where they lie, those of a door, a platform or a girder turned among them, and plain shapes: balls at the faces, over the floors, against walls, in one go and in steps, for all rooms and for one, most with
   a listener, a third with only the faces gathered before. After each, what was told in which order, the place, and every byte of the files' shapes. `link_rooms` (docs/link.md) runs it under Link.
+- `collision_hits` (`tests/differential/test_collision_hits.py`): one target asked: every pair of kinds of shape, drawn, some of their numbers special ones; every kind of hit against drawn reactions, every group against every bit; whose reaction an asker without one gets; every way of who listens with what each says; boxes a step of a float at a time.
+  After each: who was told, in order, all each was told with the bytes its pointers lead to, the push, and the reaction the question has afterwards.
+- `collision_hits_player`: the reactions of the player's own actors.
+- `collision_hits_world`: many targets in rooms' lists and in every room's, some in two, asked in each of the three ways for actors in rooms and in none, ended at each of those who are told; the way a ball goes, how far is too far a step of a float at a time; targets put in lists and taken out, with every list from both ends. `collision_hits_stops`: what is not there, and a way that never ends. `collision_hits_tube`: a cylinder as it is made.
 
 ## Not checked
+
+- Who is hit, in play: what the tests ask with is made up but for the reactions, and the listeners are the tests' own.
 
 - A place whose cube lies in itself: the original never ends there, so only ours was read for it (docs/fixes.md).
 - Everything said here of the questions themselves, past the tree: none of it ran. The six lists by who uses them are read off the calls; for a few the number comes from elsewhere and was not followed.

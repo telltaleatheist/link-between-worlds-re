@@ -8,6 +8,8 @@
 
 #include "game/collision/collider.h"
 #include "game/collision/collision_file.h"
+#include "game/collision/line.h"
+#include "game/collision/room_lists.h"
 #include "game/sead/disposer.h"
 #include "game/sead/list.h"
 #include "game/sead/singleton.h"
@@ -15,21 +17,18 @@
 namespace albw {
 
 class StageObject;
-struct ActorReaction;
-struct LineQuery;
 
-// A shape tried against the lists (0x24 bytes on the 3DS; 0x004331A0). Link's own code gives it by the addresses it
-// knows (HitQuery, src/game/player/state_machine.h).
+// A shape tried against the lists (0x24 bytes on the 3DS; 0x004331A0). Both listeners are told of the target.
 struct CollisionQuery {
     float* place = nullptr;        // +0x00: moved out of what it touches; null and nothing is
-    const void* m04 = nullptr;     // +0x04
-    float m08 = 0.0f;              // +0x08
+    LineListener* listener = nullptr;   // +0x04: the last told; the place is pushed when it counts
+    LineListener* first = nullptr;      // +0x08: told before the target's own: when it doesn't count, the target isn't touched
     uint32_t number = 0;           // +0x0C: whose it is: that actor's own are passed over
     int16_t room = -1;             // +0x10
     uint32_t m14 = 0xFF;           // +0x14
-    const ActorReaction* reaction = nullptr;   // +0x18
+    const ActorReaction* reaction = nullptr;   // +0x18: how it takes hits; null: the first target near it puts its actor's here
     Shape* shape = nullptr;        // +0x1C
-    uint8_t m20 = 0;               // +0x20
+    uint8_t m20 = 0;               // +0x20: a push is times the target's +0x3C
 };
 
 // What answers for itself when a shape is tried (vtable 0x006ED898; 0x64 bytes on the 3DS).
@@ -43,28 +42,27 @@ public:
     // 0x004EDEA0: whose it is, and that actor's room when there is such an actor.
     void setActor(uint32_t number);
 
-    // +0x10 (0x004EDD4C, not ported): whether the query's shape touches it. `push` (null when the query has no place)
+    // +0x10 (0x004EDD4C): whether the query's shape touches it, those who listen told. `push` (null when the query has no place)
     // takes how far out of it the place is moved: two vectors, both added.
-    virtual bool touchedBy(float push[6], const CollisionQuery& query);
+    virtual bool touchedBy(float push[6], CollisionQuery& query);
+    // +0x18 (0x004EDEDC): whether the two shapes touch, by shapesTouch. `answer`, when not null, is its.
+    virtual bool meets(LineAnswer* answer, const CollisionQuery& query) const;
 
-    const Shape* shape = nullptr;   // +0x10: what is touched
+    Shape* shape = nullptr;   // +0x10: what is touched
     uint32_t number = 0;     // +0x14: its actor's
     uint16_t room = 0xFF;    // +0x18: its actor's
-    uint32_t m1C = 0;        // +0x1C
-    uint8_t list = 0;        // +0x20: the last list it was put in, as asked for
-    uint8_t m21 = 0x1F;      // +0x21
-    uint8_t m22 = 0xFF;      // +0x22
-    uint8_t m23 = 0;         // +0x23
-    float m24[3] = {};       // +0x24
-    uint16_t m30 = 0;        // +0x30
-    int16_t m32 = -1;        // +0x32
-    float m34 = 1.0f;        // +0x34
-    float m38 = 0.0f;        // +0x38
-    float m3C = 1.0f;        // +0x3C
+    LineListener* listener = nullptr;   // +0x1C: told of who touches it; when it doesn't count, it isn't touched
+    HitInfo hit{0, 0x1F, -1, 0, {}, 0, 0xFFFF, 1.0f};   // +0x20
+    float m38 = 0.0f;        // +0x38: told to all (LineAnswer::part)
+    float m3C = 1.0f;        // +0x3C: how much of a push is taken by one that asks with CollisionQuery::m20
     sead::TListMember<CollisionTarget> node{this};    // +0x40: in a list of the manager's or a room's
     sead::TListMember<CollisionTarget> node50{this};  // +0x50
     uint8_t m60 = 0;         // +0x60
     uint8_t on = 1;          // +0x61
+
+private:
+    bool takes(CollisionQuery& query) const;                                       // 0x00589DFC: whether the asker may be hit by it at all
+    bool tell(float push[6], LineAnswer* answer, const CollisionQuery& query);     // 0x004EDEFC
 };
 
 class CollisionMgr {
@@ -91,6 +89,12 @@ public:
     // 0x004A9948: `target` put last in the list `i` (15 or more: the first) of every room, out of the one it was in.
     void addTarget(CollisionTarget& target, uint32_t i);
 
+    // 0x004A8BFC: `target`, its shape taken as standing still, put last in the list `i` (15 or more: the first) of its room (its actor's, or Link's
+    // when that has none; none of its own: 0xFF), or of every room when Link is in none. 0x004A9120: a target out of both its lists; the manager it
+    // is given is not looked at.
+    static void addTargetToRoom(CollisionMgr* mgr, CollisionTarget& target, uint32_t i);
+    static void removeTarget(CollisionTarget& target);
+
     // 0x004A8610: the room Link is now in, and those whose links name it, put last in the list at +0xBF3C, each unless it is in it.
     static void addRooms(CollisionMgr* mgr, StageObject& stage);
 
@@ -115,7 +119,13 @@ public:
     // 0x004A8F40: each target there is in the room of the query's actor (Link's when that has none) and in every room, in the
     // lists `mask` has a bit for, asked whether the query's shape touches it, until one ends the asking (`stop`). Whether
     // any did; then the query's place is moved.
-    static bool query(CollisionMgr* mgr, const CollisionQuery& query, uint32_t mask);
+    static bool query(CollisionMgr* mgr, CollisionQuery& query, uint32_t mask);
+    // 0x004A9640: the same in every room that is asked (mBF3C). Those of every room are asked once more for each of these.
+    static bool queryRooms(CollisionMgr* mgr, CollisionQuery& query, uint32_t mask);
+    // 0x004A9BDC: a ball as wide as the query's (a ball, or an upright cylinder; any other shape's is a point) goes from where its shape was to where
+    // it is, a radius at a time, and asks at each step as `query` does, until one is touched. A way longer than 3 is not gone: the shape asks where
+    // it is. FIX (A): a way that never ends, a point's, stops.
+    static bool queryAlong(CollisionMgr* mgr, CollisionQuery& query, uint32_t mask);
 
     // 0x004A8030: each collider in the lists `layers` has a bit for asked whether the line meets it, until one ends the asking (`stop`): those of
     // the rooms that are asked, then of the squares about the line. Whether any was met; then the query's place is moved.
@@ -145,7 +155,7 @@ public:
     sead::ListImpl everywhere[kLayers];        // +0xC4: the colliders of every room
     int32_t m10C = -1;                         // +0x10C
     uint8_t m110 = 0;                          // +0x110
-    sead::TListNode<sead::ListImpl> node114{everywhere};   // +0x114: the place of what every room shares in the list at +0xBF3C, as a room's node504
+    RoomLists node114{everywhere, targets};   // +0x114: the place of what every room shares in the list at +0xBF3C, as a room's node504
     sead::ListImpl cells[kCells][kLayers];     // +0x11C
     sead::ListImpl mBF3C;                      // +0xBF3C: whose lists are asked: every room's own (node114), then those Link has been near (StageRoom::node504)
     int32_t mBF48 = 0x104;                     // +0xBF48: how far such a node lies past the lists of its room
@@ -155,11 +165,11 @@ public:
     static CollisionFileFactory* sLoader;      // 0x00709D34: the last one made, even once it is gone
 
     // The list `i` (15 or more: the first) of every room, or that of a room and then of every room.
-    bool askEverywhere(float push[6], uint32_t i, const CollisionQuery& query);                          // 0x004A9ADC
-    bool askRoom(const sead::ListImpl* lists, float push[6], uint32_t i, const CollisionQuery& query);   // 0x004A99FC
+    bool askEverywhere(float push[6], uint32_t i, CollisionQuery& query);                          // 0x004A9ADC
+    bool askRoom(const sead::ListImpl* lists, float push[6], uint32_t i, CollisionQuery& query);   // 0x004A99FC
 
 private:
-    bool ask(const sead::ListImpl& list, float push[6], const CollisionQuery& query);
+    bool ask(const sead::ListImpl& list, float push[6], CollisionQuery& query);
     bool askLine(const sead::ListImpl& list, float push[6], const LineQuery& query);
 };
 

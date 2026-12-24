@@ -35,6 +35,7 @@ void listMember(BlockImage& img, const BlockImage::Writer& w, const sead::TListM
 // What another module's objects add to every comparison from then on; and the comparison itself.
 void alsoImage(void (*write)(BlockImage&));
 // An actor another module makes or destroys: from then on in every comparison, or in none.
+albw::Actor* madeActor(size_t i);   // the i-th that life_run.py's 'lvmake' has made
 void addMade(albw::Actor* actor);
 void dropMade(albw::Actor* actor);
 std::string lifeState();

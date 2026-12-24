@@ -6,7 +6,21 @@
 
 namespace albw {
 
-// Where a line meets something (0x3C bytes on the 3DS, vtable 0x006F0F80).
+struct ActorReaction;
+
+// How a target hits what touches it (its +0x20 to +0x37): who is told of a touch reads it.
+struct HitInfo {
+    uint8_t m0 = 0;            // +0x00: the last list the target was put in, as asked for
+    uint8_t m1 = 0;            // +0x01: what it hits as, one of the eighteen kinds of hit (hitWeaponName); 0x1F, as a target is made: none
+    int8_t kind = 0;           // +0x02: how hard (-1 a push, 0 to 2 the three damage sizes, 3 to 9 the special ones)
+    uint8_t m3 = 0;            // +0x03
+    float way[3] = {};         // +0x04: which way it hits; 0, 0, 0 for none
+    uint16_t m10 = 0;          // +0x10: the damage
+    uint16_t groups = 0;       // +0x12: whom it may touch: a bit for each ActorReaction::targetList
+    float m14 = 0;             // +0x14: the push when a shield took the hit
+};
+
+// Where a line, a ball or another shape meets something (0x48 bytes on the 3DS, vtable 0x006F0F80).
 struct LineAnswer {
     float normal[3] = {};     // +0x04: the direction out of what is met
     float place[3] = {};      // +0x10
@@ -14,15 +28,17 @@ struct LineAnswer {
     uint16_t kind = 0x1F;     // +0x20: what may pass it, and what the ground is
     uint32_t m24 = 0;         // +0x24
     uint32_t number = 0;      // +0x28: whose it is
-    uint32_t part = 0;        // +0x30: which part of it; a line isn't told
-    uint32_t m34 = 0;         // +0x34
-    uint8_t m38 = 0;          // +0x38
+    const HitInfo* hit = nullptr;   // +0x2C: a target's; null of what isn't one
+    uint32_t part = 0;        // +0x30: which part of it; a line isn't told. Of a target its +0x38, a float
+    const ActorReaction* reaction = nullptr;   // +0x34: the asker's, when a target is told
+    uint8_t m38 = 0;          // +0x38: a target's: what asks may be pushed
+    float at[3] = {};         // +0x3C: a target's: where the shape stands that is told of
 
     uint32_t type() const { return kind & 0x1Fu; }                // what may pass it
     uint32_t surface() const { return (kind & 0x7E0u) >> 5; }     // what the ground is
 };
 
-// Told of each thing a line or a ball meets.
+// Told of each thing a line, a ball or a target meets.
 class LineListener {
 public:
     virtual bool met(const LineAnswer& answer) = 0;   // +0x00: whether it counts

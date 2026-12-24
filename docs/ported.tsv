@@ -7196,8 +7196,8 @@ address	status	ported_where	reaching_tests	story	note
 002D5A38	full	src/game/player/link_walk.cpp albw::player::dropsDown	link_walk_drop,link_walk_kind0	ALBW-475	
 002D5AB0	full	src/game/player/link_walk.cpp albw::player::sizeBack	link_walk_size,link_walk_kind0	ALBW-475	
 00352198	full	src/game/player/link_walk.cpp albw::player::groundState (inline)	link_walk_ground	ALBW-475	
-003617B0	full	src/game/player/link_walk.cpp albw::player::tryHits	link_walk_hits,link_walk_machine	ALBW-475	the world's query (0x004A9640) has no port: a stop there
-00361910	full	src/game/player/link_walk.cpp albw::player::tryShield	link_walk_shield,link_walk_machine	ALBW-475	the world's query (0x004A9640) has no port: a stop there
+003617B0	full	src/game/player/link_walk.cpp albw::player::tryHits	link_walk_hits,link_walk_machine	ALBW-475	the world's query (0x004A9640) is answered by the case
+00361910	full	src/game/player/link_walk.cpp albw::player::tryShield	link_walk_shield,link_walk_machine	ALBW-475	the world's query (0x004A9640) is answered by the case
 004EB78C	full	src/game/sound/link_steps.cpp albw::sound::footstep	link_steps_step	ALBW-475	the sound's start (0x004EA868) has no port: a stop there
 004EBC10	full	src/game/sound/link_steps.cpp albw::sound::namedByGround	link_steps_ground,link_steps_step	ALBW-475	
 005299E4	full	src/game/player/link_walk.cpp albw::player::insideActor	link_walk_inside,link_walk_falls	ALBW-475	
@@ -7276,3 +7276,12 @@ address	status	ported_where	reaching_tests	story	note
 00433020	full	src/game/collision/shape.cpp albw::CapsuleShape::updateBox	collision_solids_own,actor_life	ALBW-489	decompiled by hand from the machine code; against the original in Unicorn after main, with drawn numbers and ones that do not compare: its box
 004323A0	full	src/game/collision/shape.h albw::PlaneShape::PlaneShape	collision_solids_own	ALBW-489	decompiled by hand from the machine code; against the original in Unicorn after main, with drawn numbers and ones that do not compare: every field
 00433018	full	src/game/collision/line.h albw::CountsAll::met	collision_solids_own	ALBW-489	the slot +0x00 of the last part of nine kinds of actor, given as the listener of a moved ball by 0x0018DC1C: always true
+004EDD4C	full	src/game/collision/target.cpp albw::CollisionTarget::touchedBy	collision_hits,collision_hits_world,collision_hits_player	ALBW-494	decompiled by hand from the machine code; against the original in Unicorn after main: the boxes, then the three below; who is told in which order, with every field and what its pointers lead to
+004EDEDC	full	src/game/collision/target.cpp albw::CollisionTarget::meets	collision_hits	ALBW-494	decompiled by hand from the machine code; against the original in Unicorn after main: every pair of shapes, and a target with none
+00589DFC	full	src/game/collision/target.cpp albw::CollisionTarget::takes	collision_hits,collision_hits_player	ALBW-494	decompiled by hand from the machine code; against the original in Unicorn after main: every kind of hit and every group against drawn reactions and the player's own; an asker with none
+004EDEFC	full	src/game/collision/target.cpp albw::CollisionTarget::tell	collision_hits,collision_hits_world	ALBW-494	decompiled by hand from the machine code; against the original in Unicorn after main: every way of who listens and what each says, and the push
+004A9640	full	src/game/collision/collision_mgr.cpp albw::CollisionMgr::queryRooms	collision_hits_world,collision_hits_stops	ALBW-494	decompiled by hand from the machine code; against the original in Unicorn after main: many targets in rooms and in every room, ended at each told
+004A9BDC	full	src/game/collision/collision_mgr.cpp albw::CollisionMgr::queryAlong	collision_hits_world,collision_hits_stops	ALBW-494	decompiled by hand from the machine code; against the original in Unicorn after main: the same along a way; FIX (A) for one that never ends
+004A8BFC	full	src/game/collision/collision_mgr.cpp albw::CollisionMgr::addTargetToRoom	collision_hits_world,collision_hits_stops	ALBW-494	decompiled by hand from the machine code; against the original in Unicorn after main: every list from both ends
+004A9120	full	src/game/collision/collision_mgr.cpp albw::CollisionMgr::removeTarget	collision_hits_world	ALBW-494	decompiled by hand from the machine code; against the original in Unicorn after main: every list from both ends
+004336CC	full	src/game/collision/shape.h albw::CylinderShape::CylinderShape	collision_hits_tube	ALBW-494	decompiled by hand from the machine code; against the original in Unicorn after main: every field, over memory full of something else

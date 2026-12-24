@@ -555,10 +555,8 @@ public:
     bool ours(uint32_t address) const { return real.count(address) != 0; }
 
     // ---- as he stands and walks (link_walk.cpp) ----
-    uint32_t call4A9640(void* world, const CollisionQuery& q, const void* second, uint32_t mask) override {
-        uint32_t reach;
-        std::memcpy(&reach, &q.m08, 4);
-        w.tag("call4A9640", S{w.name(world), w.name(q.place), w.name(q.m04), second ? w.name(second) : World::hex(reach),
+    uint32_t call4A9640(void* world, CollisionQuery& q, uint32_t mask) override {
+        w.tag("call4A9640", S{w.name(world), w.name(q.place), w.name(q.listener), w.name(q.first),
                               World::hex(q.number), World::hex(uint16_t(q.room)), World::hex(q.m14), w.name(q.reaction),
                               w.name(q.shape), World::hex(q.m20), World::hex(mask)});
         // the case's `ret hitMark` is written at the receiver's +0x33F, as a contact would
@@ -567,7 +565,7 @@ public:
             for (const link_harness::Block& b : w.blocks)
                 for (int i = 0; b.type == "Hits" && i < b.count; ++i) {
                     HitReceiver* const r = reinterpret_cast<HitReceiver*>(b.base) + i;
-                    if (q.m04 != &r->onHit && q.m04 != &r->onGuarded) continue;
+                    if (q.listener != &r->onHit && q.listener != &r->onGuarded) continue;
                     r->m33F = uint8_t(w.retWord("hitMark"));
                     auto found = w.rets.find("hitFound");
                     if (found != w.rets.end() && !found->second.empty())
@@ -962,11 +960,11 @@ public:
     }
     // 0x004A8F40 adds the case's `ret hitCount` nodes (`ret hitNode`, each given the number `ret hitId`) to the
     // receiver's list, then sets its +0x5D2 to `ret m5D2` when the case has one.
-    void call4A8F40(void* world, const HitQuery* q, uint32_t mask) override {
-        w.tag("call4A8F40", S{w.name(world), World::hex(q->m00), w.name(q->m04), World::hex(q->m08), World::hex(q->m0C),
-                              World::hex(q->m10), World::hex(q->m14), World::hex(q->m18), w.name(q->m1C),
-                              World::hex(q->m20), World::hex(mask)});
-        HitReceiver* r = receiverOf(q->m04);
+    void call4A8F40(void* world, CollisionQuery& q, uint32_t mask) override {
+        w.tag("call4A8F40", S{w.name(world), World::hex(q.place != nullptr), w.name(q.listener), World::hex(q.first != nullptr), World::hex(q.number),
+                              World::hex(uint16_t(q.room)), World::hex(q.m14), World::hex(q.reaction != nullptr), w.name(q.shape),
+                              World::hex(q.m20), World::hex(mask)});
+        HitReceiver* r = receiverOf(q.listener);
         const uint32_t n = w.retWord("hitCount");
         for (uint32_t i = 0; i < n; ++i) {
             HitNode* node = static_cast<HitNode*>(w.retPtr("hitNode"));
@@ -1729,7 +1727,8 @@ namespace albw {
 void BallShape::updateBox() {}
 void CylinderShape::updateBox() {}
 CollisionTarget::~CollisionTarget() {}
-bool CollisionTarget::touchedBy(float*, const CollisionQuery&) { return false; }
+bool CollisionTarget::touchedBy(float*, CollisionQuery&) { return false; }
+bool CollisionTarget::meets(LineAnswer*, const CollisionQuery&) const { return false; }
 }  // namespace albw
 
 int main(int argc, char** argv) {

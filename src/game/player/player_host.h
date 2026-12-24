@@ -98,7 +98,7 @@ public:
     int32_t call54CB00(PlayerPart5FC* part, uint32_t* way, uint32_t fallback, Player* player) override {
         return bit1PressedWay(part, way, fallback, player);
     }
-    uint32_t call4A9640(void*, const CollisionQuery&, const void*, uint32_t) override { notPorted(0x004A9640); }
+    uint32_t call4A9640(void* world, CollisionQuery& query, uint32_t mask) override { return CollisionMgr::queryRooms(static_cast<CollisionMgr*>(world), query, mask); }
     FoundActor* actorAt(const void*) override { notJoined(0x00706E20); }
     const void* nextEntry(const void*) override { notJoined(0x00706E20); }
     bool isActorType725F18(FoundActor*) override { notJoined(0x00725F18); }
@@ -167,7 +167,7 @@ public:
     float call53EE30(LinkModel::Motion*) override { notPorted(0x0053EE30); }
     Object70BB18*object70BB18() override { notJoined(0x0070BB18); }
     void*object709D28() override { return CollisionMgr::sInstance; }
-    void call4A8F40(void*, const HitQuery*, uint32_t) override { notJoined(0x004A8F40); }
+    void call4A8F40(void* world, CollisionQuery& query, uint32_t mask) override { CollisionMgr::query(static_cast<CollisionMgr*>(world), query, mask); }
     void sortHits(HitReceiver*) override { notJoined(0x0048C258); }
     int32_t call4A8030(void* mgr, const LineQuery* query, int32_t layers) override {
         return CollisionMgr::line(static_cast<CollisionMgr*>(mgr), *query, uint32_t(layers));

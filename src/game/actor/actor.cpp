@@ -207,10 +207,10 @@ const float* Actor006F64F4::placeOf(const char* name) {
 
 const char* Actor006F64F4::effectsName() const { return profile ? actorName(*profile) : ""; }
 
-bool Actor006F64F4::touches(Shape* shape, const void* m04, uint32_t mask, float m08, const ActorReaction* reaction) {
+bool Actor006F64F4::touches(Shape* shape, LineListener* listener, uint32_t mask, LineListener* first, const ActorReaction* reaction) {
     CollisionQuery query;
-    query.m04 = m04;
-    query.m08 = m08;
+    query.listener = listener;
+    query.first = first;
     query.number = m2CC;
     query.room = record.room;
     query.reaction = reaction ? reaction : m3A0;

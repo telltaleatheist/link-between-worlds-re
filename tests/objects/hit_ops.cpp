@@ -23,7 +23,6 @@ namespace objtest {
 namespace {
 
 using albw::CollisionTarget;
-using albw::player::HitContact;
 using albw::player::HitNode;
 using albw::player::HitReceiver;
 
@@ -129,14 +128,14 @@ void hitReceiverImage(BlockImage& img, const HitReceiver& r, const albw::player:
                 o.u32(0x10, w.address() + place);
         o.u32(0x14, t->number);
         o.u16(0x18, t->room);
-        o.u32(0x1C, t->m1C);
-        const uint8_t bytes[] = {t->list, t->m21, t->m22, t->m23};
+        o.u32(0x1C, t->listener ? 1 : 0);
+        const uint8_t bytes[] = {t->hit.m0, t->hit.m1, uint8_t(t->hit.kind), t->hit.m3};
         o.bytes(0x20, bytes, 4);
         for (uint32_t i = 0; i < 3; ++i)
-            o.f32(0x24 + 4 * i, t->m24[i]);
-        o.u16(0x30, t->m30);
-        o.u16(0x32, uint16_t(t->m32));
-        o.f32(0x34, t->m34);
+            o.f32(0x24 + 4 * i, t->hit.way[i]);
+        o.u16(0x30, t->hit.m10);
+        o.u16(0x32, t->hit.groups);
+        o.f32(0x34, t->hit.m14);
         o.f32(0x38, t->m38);
         o.f32(0x3C, t->m3C);
         listMember(img, o.sub(0x40), t->node, o.address());
@@ -237,7 +236,7 @@ bool hitOp(const std::string& text, std::string& answer, std::string& blocks, st
         } else if (op == "htstep") {
             gMade->step();
         } else if (op == "htfound") {
-            answer = hex(gMade->onAround.invoke(nullptr));
+            answer = hex(gMade->onAround.met(albw::LineAnswer{}));
         } else if (op == "htdrop") {
             gMade->~HitReceiver();
             gMade = nullptr;

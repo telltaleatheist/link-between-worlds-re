@@ -7,6 +7,7 @@
 #include <cfloat>
 #include <cstdint>
 
+#include "game/collision/room_lists.h"
 #include "game/common/stage_file.h"
 #include "game/common/state_mgr.h"
 #include "game/sead/disposer.h"
@@ -126,7 +127,7 @@ struct StageRoom {
     sead::ListImpl m4B4[6];        // +0x4B4 (0x00689C64)
     int32_t number2 = -1;          // +0x4FC: its number again
     uint8_t m500 = 0;              // +0x500
-    sead::TListNode<sead::ListImpl> node504{m4B4};   // +0x504: its place in the collision's list at +0xBF3C
+    RoomLists node504{m4B4, m400};   // +0x504: its place in the collision's list at +0xBF3C
 };
 
 // Degrees to the game's 32-bit angle: by 0x4B360B61 (2^32 / 360), cut to 64 bits, the low word kept (inlined in 0x0027BAFC

@@ -87,7 +87,7 @@ struct Scene final : albw::Object00709DF8Part14 {
 
 struct Target final : albw::CollisionTarget {
     explicit Target(uint32_t address3ds) : CollisionTarget(address3ds) {}
-    bool touchedBy(float*, const albw::CollisionQuery&) override { return false; }
+    bool touchedBy(float*, albw::CollisionQuery&) override { return false; }
 };
 
 int32_t gLeft;   // the answers left
@@ -286,14 +286,14 @@ void image(BlockImage& img, const Target& o, uint32_t at) {
     w.u32(0x10, o.shape ? 1 : 0);   // none is given here
     w.u32(0x14, o.number);
     w.u16(0x18, o.room);
-    w.u32(0x1C, o.m1C);
-    const uint8_t bytes[] = {o.list, o.m21, o.m22, o.m23};
+    w.u32(0x1C, o.listener ? 1 : 0);
+    const uint8_t bytes[] = {o.hit.m0, o.hit.m1, uint8_t(o.hit.kind), o.hit.m3};
     w.bytes(0x20, bytes, 4);
     for (uint32_t i = 0; i < 3; ++i)
-        w.f32(0x24 + 4 * i, o.m24[i]);
-    w.u16(0x30, o.m30);
-    w.u16(0x32, uint16_t(o.m32));
-    w.f32(0x34, o.m34);
+        w.f32(0x24 + 4 * i, o.hit.way[i]);
+    w.u16(0x30, o.hit.m10);
+    w.u16(0x32, o.hit.groups);
+    w.f32(0x34, o.hit.m14);
     w.f32(0x38, o.m38);
     w.f32(0x3C, o.m3C);
     member(img, w.sub(0x40), o.node, at);

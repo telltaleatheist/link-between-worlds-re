@@ -101,9 +101,9 @@ HitReceiver::HitReceiver(Player* player_, uint32_t address3ds)
         shape.update();
         t.shape = &shape;
         t.setActor(player->m2CC);
-        t.m21 = 0x11;
-        t.m22 = 0;
-        t.m30 = 0;
+        t.hit.m1 = 0x11;
+        t.hit.kind = 0;
+        t.hit.m10 = 0;
         there(CollisionMgr::sInstance, 0x0010F1DC)->addTarget(t, list);
     };
     join(target, body, 8);
@@ -116,13 +116,13 @@ HitReceiver::HitReceiver(Player* player_, uint32_t address3ds)
     on362198 = Found(this, &HitReceiver::found362198);
 }
 
-uint32_t HitReceiver::foundHit(const HitContact*) { notPorted(0x00361B04); }
-uint32_t HitReceiver::foundAhead(const HitContact*) { notPorted(0x00361FA4); }
-uint32_t HitReceiver::foundGuarded(const HitContact*) { notPorted(0x00361BEC); }
-uint32_t HitReceiver::found362198(const HitContact*) { notPorted(0x00362198); }
+int32_t HitReceiver::foundHit(const LineAnswer*) { notPorted(0x00361B04); }
+int32_t HitReceiver::foundAhead(const LineAnswer*) { notPorted(0x00361FA4); }
+int32_t HitReceiver::foundGuarded(const LineAnswer*) { notPorted(0x00361BEC); }
+int32_t HitReceiver::found362198(const LineAnswer*) { notPorted(0x00362198); }
 
 // 0x003623E8
-uint32_t HitReceiver::foundAround(const HitContact*) {
+int32_t HitReceiver::foundAround(const LineAnswer*) {
     m5D2 = 1;
     return 0;
 }

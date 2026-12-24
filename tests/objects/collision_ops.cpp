@@ -11,6 +11,7 @@
 
 #include "block_image.h"
 #include "boot_image.h"
+#include "collision_hits.h"
 #include "course_ops.h"
 #include "game/app/resource_root.h"
 #include "game/collision/ball.h"
@@ -418,7 +419,7 @@ struct Listener final : albw::LineListener {
     bool met(const albw::LineAnswer& a) override {
         gOrder += gOrder.empty() ? "L" : "/L";
         out += "<" + hexOf(a.normal, 3) + "," + hexOf(a.place, 3) + "," + hexOf(&a.m1C, 1) + "," + hex(a.kind) + "," + hex(a.m24) + "," + hex(a.number) + "," + hex(a.part)
-             + "," + hex(a.m34) + "," + hex(a.m38) + (named ? "," + nameOf(CollisionMgr::sAsked) : "") + ">";
+             + "," + (a.reaction ? "1" : "0") + "," + hex(a.m38) + (named ? "," + nameOf(CollisionMgr::sAsked) : "") + ">";
         if (--left == 0) {
             if (end)
                 *end = nullptr;
@@ -761,7 +762,9 @@ bool collisionOp(const std::string& text, std::string& answer, std::string& bloc
     sead::Heap* const heap = courseHeap();
     answer = "-";
     BlockImage img;
-    if (verb == "on") {
+    if (hitVerb(verb, w, gColliders, answer)) {
+        return true;
+    } else if (verb == "on") {
         return true;
     } else if (verb == "mgr" || verb == "drop") {
         if (verb == "mgr") {

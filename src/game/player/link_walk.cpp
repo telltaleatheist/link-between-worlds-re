@@ -228,7 +228,7 @@ int32_t tryHits(StateMachineHost& host, HitReceiver& r, int32_t body, int32_t he
     r.m350 = nullptr;
     r.m5D1 = 0;
     CollisionQuery q;
-    q.m04 = &r.onHit;
+    q.listener = &r.onHit;
     q.room = -1;
     if (body != 0) {
         q.place = r.m354;
@@ -237,7 +237,7 @@ int32_t tryHits(StateMachineHost& host, HitReceiver& r, int32_t body, int32_t he
         q.shape = &r.body;
         q.m20 = 1;
         r.m5D0 = 1;
-        host.call4A9640(host.object709D28(), q, nullptr, 0xC);
+        host.call4A9640(host.object709D28(), q, 0xC);
     }
     if (head != 0) {
         q.place = nullptr;
@@ -246,7 +246,7 @@ int32_t tryHits(StateMachineHost& host, HitReceiver& r, int32_t body, int32_t he
         q.shape = &r.head;
         q.m20 = 1;
         r.m5D0 = 0;
-        host.call4A9640(host.object709D28(), q, nullptr, 0xC);
+        host.call4A9640(host.object709D28(), q, 0xC);
     }
     return int8_t(r.m33F);
 }
@@ -258,13 +258,14 @@ int32_t tryShield(StateMachineHost& host, HitReceiver& r) {
     r.guard.flags = 0xE0;
     r.guard.m2C |= 0x70;
     CollisionQuery q;
-    q.m04 = &r.onGuarded;
+    q.listener = &r.onGuarded;
+    q.first = &r.on362198;
     q.number = r.player->m2CC;
     q.room = -1;
     q.m14 = 0xFFFFFFFFu;
     q.reaction = r.m5C8[0];
     q.shape = &r.guard;
-    return int32_t(host.call4A9640(host.object709D28(), q, &r.on362198, 0xC));
+    return int32_t(host.call4A9640(host.object709D28(), q, 0xC));
 }
 
 // 0x0053F5F4
