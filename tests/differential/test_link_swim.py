@@ -133,3 +133,10 @@ def ran(c, name, scenes, field, **how):
 def link_swim(c):
     ran(c, 'link_swim', pool_scenes() + alone_scenes() + edge_scenes(EDGES, -0.5) + starts_scenes(), edge_scenes(LEDGE, 3.2),
         functions=FUNCTIONS, dead=DEAD)
+
+
+@test('link_swim_left', sources=startup_run.SOURCES + ME)
+def link_swim_left(c):
+    """What is left of swimming once another kind of action has him, asked for in the middle of each state; and his face as something carries him."""
+    left = [begin(IN, state=0) + ask(state, *frames(2), 'lst put m166 0', put(request=to), *frames(2)) for state in STATES for to in (0, 2)]
+    ran(c, 'link_swim_left', left + [begin(IN, state=0) + ask(state) + ['lh look'] + frames(3) + ['lh look'] for state in (WAIT, FLOWING)], [], functions=())

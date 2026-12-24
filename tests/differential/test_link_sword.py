@@ -12,12 +12,13 @@ for _p in (_HERE, os.path.join(_HERE, '..', 'objects')):
 import ptcl_file  # noqa: E402
 import startup_run  # noqa: E402
 from check import test  # noqa: E402
+from test_bch_file import full  # noqa: E402
 from test_enemy_made import ME as ENEMIES, medium  # noqa: E402
 from test_link_asks import ME as ASKS, at, frames, house, press, stick  # noqa: E402
 from test_link_body import NORMAL  # noqa: E402
 from test_link_frame import b  # noqa: E402
 
-ME = ['tests/differential/test_link_sword.py', 'tests/objects/ptcl_file.py'] + ASKS
+ME = ['tests/differential/test_link_sword.py', 'tests/objects/ptcl_file.py', 'tests/differential/test_bch_file.py'] + ASKS
 SWORD = 2   # its button
 
 
@@ -39,9 +40,12 @@ def with_sets(ops):
     return ops[:i] + made + ops[i:j] + ['lnsys 1'] + ops[j:]
 
 
+EFFECTS = ['lnreal'] + ['lnemit %x %x 1' % (i, 5 + i) for i in range(4)] + ['la spawn 0']   # the made-up sets, each with one alive
+
+
 def ran(c, name, scenes, functions=(), dead=()):
     """Each scene's ops from his house, the effects made up of four sets that all have emitters alive; and where the original stops."""
-    start = with_sets(house()) + ['lnreal'] + ['lnemit %x %x 1' % (i, 5 + i) for i in range(4)] + ['la spawn 0']
+    start = with_sets(house()) + EFFECTS
     startup_run.run(c, name, [(NORMAL, start + frames(3) + ops, stop) for ops, stop in scenes], functions=functions, dead=dead, start=start)
 
 
@@ -219,6 +223,56 @@ DEAD = {
 def link_sword(c):
     ran(c, 'link_sword', swing_scenes() + held_scenes() + spins_scenes() + edges_scenes() + asked_scenes() + places_scenes() + ends_scenes(), functions=FUNCTIONS,
         dead=[w for why in DEAD.values() for w in why])
+
+
+def seen(ops):
+    """After each frame what the pool's first effects are too, with their sets of emitters and where those are: it goes with the answer to a ball, far
+    from the sword, of nobody's."""
+    return ['sw make'] + [x for op in ops for x in ([op, 'sw ask 5 0 0 %x %x 0 0' % (b(0.1), b(1000.0))] if op == 'la frames 1' else [op])]
+
+
+def shown_scenes():
+    """What the sword's effects are on each frame; and what only one angle, one number or one place tells apart."""
+    held = ['la pad 2 0']
+    gone = ['lnemit %x %x 0' % (i, 5 + i) for i in range(4)]   # sets with nothing alive
+    return [
+        # One swing after another; the sword held until it is charged, and charged again; a spin to its end and one left with the stick
+        (level(2) + seen(press(SWORD, after=6) + press(SWORD, after=16)), None),
+        (level(5, spin=3) + seen(held + ask(0x2C, *frames(6), set_(held=0x2B), *frames(5), set_(held=0x2C), *frames(3)) + go(4)), None),
+        (level(2) + press(SWORD, after=20) + seen(ask(0x2E, *frames(45))), None),
+        (level(3) + press(SWORD, after=20) + seen(ask(0x2E, *frames(12), stick(0, 1), *frames(33))), None),
+        # The same with effects that have nothing alive
+        (level(3) + gone + seen(press(SWORD, after=10) + held + ask(0x2C, *frames(6)) + go(2)), None),
+        # An effect that goes where his body goes until it is put somewhere, as a swing's then is
+        (level(2) + seen(press(SWORD, n=2, after=0) + ['lf entry 0 1 1 0 5'] + frames(6)), None),
+        # He turns to the nearest eighth as he walks with it held, from ways between two of them
+        (level(2) + held + [op for way in (0x34000000, 0x0C000000, 0x10000000, 0xF7000000) for op in ask(0x2C, put(way=way), *frames(3)) + ask(0)], None),
+        # Charged with each of the numbers that could make its spin the great one
+        ([op for spin in (0, 1, 2, 3, 4) for op in level(3, spin=spin) + ask(0x2C, set_(held=0x2C), *held, *frames(3)) + go(2)], None),
+        # Flat, or on nothing, with a speed
+        (level(2) + [op for state in STATES for free in (0.0, 1.0) for op in [at(0, 0, -5), put(free=1.0)] + ask(state, *held, *frames(1), put(free=free, ground=0, speedx=0.1, speedz=0.2), 'la ask act 0')], None),
+        # Nearer and nearer to the wall, where his head is nearer than he is
+        (level(2) + [op for state in (0x2A, 0x2C, 0x2D) for n in range(24) for op in [at(0, 0, -8.6 - 0.04 * n, 0x80000000)] + ask(state, *held, *frames(3)) + go(1)], None)]
+
+
+def tilted():
+    """The picture tilted, as it is where the camera looks down steeply, while he spins: his house after another model, which 'jlean' asks for."""
+    start = with_sets(house())
+    i = start.index('brec 2 ActorCommon.szs')
+    start[i:i] = ['brec 2 DungeonWater2.szs'] + full('World/Actor/WaterFlowB1Ea.bch', dev='a2') + ['minst 1 0 1 0 0 0']
+    lean = 'jlean eaaaaaa0 ' + ' '.join('%x' % b(v) for v in (1.0, 0.0, 0.0, 0.3, 0.8, 0.5, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0))
+    return start, [lean] + level(4) + ask(0x2E, *frames(16)) + ask(0x2F, *frames(16))
+
+
+@test('link_sword_shown', sources=startup_run.SOURCES + ME)
+def link_sword_shown(c):
+    ran(c, 'link_sword_shown', shown_scenes())
+
+
+@test('link_sword_tilted', sources=startup_run.SOURCES + ME)
+def link_sword_tilted(c):
+    start, ops = tilted()
+    startup_run.run(c, 'link_sword_tilted', [(NORMAL, start + EFFECTS + frames(3) + ops, None)], functions=(), start=start)
 
 
 HURTS = 'notported@52e7d8'   # how much a blast takes from Link

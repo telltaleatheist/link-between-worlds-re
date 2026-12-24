@@ -2477,7 +2477,7 @@ from 0 to 3 here (`0x00537B48`), for the levels 2 to 5 of the item 0, and is 4 f
   from an edge until the action is over (+0x155); in a spin he goes on turning if it says so (+0x158). `0x0031EFC4` (44, through `0x00291918`) asks for SwordCompete while the sword is held, and `0x0031EFF0` (16, through `0x00291F28`) sets
   +0x157, which no state reads. The states here do all of their own part of it.
 
-How it was compared: `link_sword` runs each state from its start to its end on Link's own machine, in his house, with his effects made from a made-up file that has their names; `link_sword_blast` and `link_sword_told` run the blast. Not
+How it was compared: `link_sword` runs each state from its start to its end on Link's own machine, in his house, with his effects made from a made-up file that has their names; `link_sword_blast` and `link_sword_told` run the blast. `link_sword_shown`, `link_sword_tilted` and, in the water, `link_swim_left` look at what those leave out: where a running effect is and whether it is ending, how he leans when the picture is tilted, and which face he shows. Not
 checked: how it looks and sounds.
 
 ### Swimming
