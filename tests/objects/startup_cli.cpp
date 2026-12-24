@@ -2576,8 +2576,14 @@ int main() {
             case 0x4C: sys->machine2 = nullptr; break;
             default: return 2;
             }
-        } else if (op == "ssysw") {   // the sound system's word at n (+0x68)
-            albw::sound::SoundSystem::sInstance->m5C[(n - 0x5C) / 4] = uint32_t(m);
+        } else if (op == "ssysw") {   // the sound system's word at n: +0x58, whether Link is there; +0x60 to +0x68
+            static objtest::Bare<albw::player::Player> link;
+            if (n == 0x58)
+                albw::sound::SoundSystem::sInstance->player = m ? &link.get() : nullptr;
+            else if (n >= 0x60 && n <= 0x68)
+                albw::sound::SoundSystem::sInstance->m60[(n - 0x60) / 4] = uint32_t(m);
+            else
+                return 2;
         } else if (op == "sm3x" || op == "sm3l") {   // third machine n's handler at m, or its 0x002589F8 (m, k)
             albw::sound::MusicMachine3* x = albw::sound::SoundSystem::sInstance->machine2->machines.at(int32_t(n));
             if (op == "sm3l") {

@@ -10,6 +10,10 @@ name is as 'sid' reads it, or '*n' for n letters 'a'.
   'pscall what ...' one of CALLS; its answer, then each actor's object at +0x3F0 and what startup_soundcmd.py shows
                     after a command:
                       play a name r            0x00150A84 on actor a, with the first machine's record when r
+                      step a name r v s..      0x004EA868 for Shadow Link's steps, actor a in Shadow Link's place (+0x5C, 'n' for none), at the rate v, with the
+                                               game's random state s0 to s3; its answer, and the state after
+                      pitch v, player v        0x0025B824 with the float of bits v, 0x0025B7D8 with the sound player v, on the
+                                               first machine's record
                       ready a name             0x0014F0F8 with the name in a fixed string; its answer, the flag it
                                                sets and the string's first 64 bytes
                       follow a name other w r  0x0014E670, w whether the entry answers to `other` too
@@ -37,7 +41,8 @@ EFFECTS_NAME, SOUND_PTR = 0x00521028, 0x00711F50
 SAFE_STRING_VTABLE, FIXED_STRING_VTABLE = 0x006F5988, 0x006F5C98
 AREA = arm_original.HEAP + 0x96000   # after startup_world_sound's
 VTABLE, FLAG, OUT, STRING, OTHER, OTHER_TEXT = AREA, AREA + 0x60, AREA + 0x64, AREA + 0x70, AREA + 0x80, AREA + 0x90
-PROFILES, TEXTS, SIZE = AREA + 0x100, AREA + 0x400, 0x800
+PROFILES, TEXTS, STATE, SIZE = AREA + 0x100, AREA + 0x400, AREA + 0x700, 0x800
+INPUT_PTR = 0x007124F0   # the game input, whose random numbers are at +0x660
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -101,7 +106,7 @@ class PlacedSoundOps:
             return '-', [], False
         s._library_all()
         what, args = args[0], args[1:]
-        f, sound = CALLS[what], o.u32(SOUND_PTR)
+        f, sound = CALLS.get(what), o.u32(SOUND_PTR)
         actor = lambda: sc.ACTORS + sc.ACTOR_SIZE * int(args[0], 16)
         record = lambda r: o.u32(sound + 0x50) + 0x78 if int(r, 16) else 0
         holder = lambda h: {0: 0, 1: s.machines()[0][0] + 0xC, 2: s.entry_at(0) + 0x20}[int(h, 16)]
@@ -110,6 +115,20 @@ class PlacedSoundOps:
         answer = '-'
         if what == 'play':
             answer = '%x' % (run(actor(), name(args[1]), record(args[2])) & 0xFF)
+        elif what == 'step':
+            state, input_was = STATE, o.u32(INPUT_PTR)
+            o.o.write(state, struct.pack('<4I', *(int(v, 16) for v in args[4:8])))
+            o.put(INPUT_PTR, state - 0x660)
+            o.put(sound + 0x5C, 0 if args[0] == 'n' else actor())
+            got = o.call(0x004EA868, [sound, name(args[1]), record(args[2]), 1], [int(args[3], 16)], budget=50_000_000) & 0xFF
+            o.put(sound + 0x5C, 0)
+            o.put(INPUT_PTR, input_was)
+            answer = '%x:%s' % (got, ','.join('%x' % o.u32(state + 4 * i) for i in range(4)))
+        elif what == 'pitch':
+            s.frame._setup()   # which answers the sound's own pitch (0x0040E1A8)
+            o.call(0x0025B824, [record('1')], [int(args[0], 16)])
+        elif what == 'player':
+            o.call(0x0025B7D8, [record('1'), int(args[0], 16)])
         elif what == 'ready':
             text = self._text(args[1]).encode()
             size = 64 if len(text) < 64 else len(text) + 1

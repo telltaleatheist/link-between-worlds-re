@@ -467,6 +467,7 @@ address	upstream_source	left_out	ours	story
 001E035C	src/work8/lead/matched_1020/001E035C_replace_prov1.cpp	yes	src/game/sound/sound_parts.h	ALBW-182
 001E0364	src/work8/lead/matched_1020/001E0364_replace_prov1.cpp	yes	src/game/sound/sound_entries.cpp	ALBW-182
 001E05CC	src/work8/lead/matched_1020/001E05CC_replace_t2audit.cpp	yes	src/game/sound/sound_entries.cpp	ALBW-182
+001E05E8	src/work8/lead/matched_1020/001E05E8_replace_prov1.cpp	yes	src/game/sound/step_sound.cpp	ALBW-506
 001E0628	src/work8/lead/matched_1020/001E0628_replace_prov1.cpp	yes	src/game/sound/sound_parts.h	ALBW-182
 001E0634	src/work8/lead/matched_1020/001E0634_replace_prov1.cpp	yes	src/game/sound/music_machine1_dungeons.cpp	ALBW-179
 001E06AC	src/work4/agent1/func_001E06AC.cpp	yes	src/game/app/resource_root.cpp	ALBW-402
@@ -589,7 +590,9 @@ address	upstream_source	left_out	ours	story
 0025B738	src/work5/templater/gen/func_0025B738.cpp	yes	src/game/sound/sound_entries.cpp	ALBW-400
 0025B74C	src/work5/templater/gen/func_0025B74C.cpp	yes	src/game/sound/sound_entries.cpp	ALBW-182
 0025B788	src/work5/templater/gen/func_0025B788.cpp	yes	src/game/sound/sound_entries.cpp	ALBW-183
+0025B7D8	src/work7/gpt25/best/func_0025B7D8.cpp	yes	src/game/sound/step_sound.cpp	ALBW-506
 0025B810	src/work5/templater/gen/func_0025B810.cpp	yes	src/game/sound/sound_entries.cpp	ALBW-183
+0025B824	src/work5/templater/gen/func_0025B824.cpp	yes	src/game/sound/step_sound.cpp	ALBW-506
 0025B838	src/work5/templater/gen/func_0025B838.cpp	yes	src/game/sound/music_machine1_dungeons.cpp	ALBW-179
 0025B84C	src/work8/lead/matched_1020/0025B84C_replace_pragma1126.c	yes	src/game/sound/sound_entries.cpp	ALBW-182
 0025B8E0	src/work8/nm2/fwd_0025B8E0.cpp	yes	src/game/sound/sound_commands.cpp	ALBW-416
@@ -1760,6 +1763,7 @@ address	upstream_source	left_out	ours	story
 0048BCD8	src/work8/nm1/fh_0048BCD8.cpp	yes	src/game/sound/sound_parts.cpp	ALBW-363
 0048BCE0	src/work8/nm1/r_0048BCD8.cpp	yes	src/game/sound/sound_parts.cpp	ALBW-363
 0048BCF4	src/work7/ds5/func_0048BCF4.cpp	yes	src/game/sound/sound_library.h	ALBW-180
+0048BD10	src/work5/templater/gen/func_0048BD10.cpp	yes	src/game/sound/sound_library.h	ALBW-506
 0048BD2C	src/work5/templater/gen/func_0048BD2C.cpp	yes	src/game/sound/sound_library.h	ALBW-180
 0048BDDC	src/work8/lead/matched_1020/0048BDDC.c	yes	src/game/sead/controller_mgr.cpp	ALBW-150
 0048BFF4	src/work7/gpt19/func_0048BFF4.cpp	yes	src/game/sead/random.cpp	ALBW-113

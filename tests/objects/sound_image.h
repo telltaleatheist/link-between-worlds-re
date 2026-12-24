@@ -798,8 +798,9 @@ inline void write(BlockImage& img) {
     w.ptr(0x50, s->machine1);
     w.ptr(0x54, s->commands);
     w.ptr(0x58, s->player);
-    for (uint32_t i = 0; i < 4; ++i)
-        w.u32(0x5C + 4 * i, s->m5C[i]);
+    w.ptr(0x5C, s->shadowLink);
+    for (uint32_t i = 0; i < 3; ++i)
+        w.u32(0x60 + 4 * i, s->m60[i]);
     w.u32(0x6C, uint32_t(s->m6C));
     w.u32(0x70, uint32_t(s->m70));
     w.u16(0x74, s->m74);

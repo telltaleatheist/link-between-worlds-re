@@ -41,7 +41,8 @@ inline std::string state() {
         return "-";
     std::string out = "s";
     out += s->player ? "1" : "0";
-    for (uint32_t v : s->m5C)
+    out += s->shadowLink ? ",1" : ",0";
+    for (uint32_t v : s->m60)
         out += "," + hex(v);
     out += ":";
     for (uint8_t b : s->m78)

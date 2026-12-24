@@ -464,6 +464,8 @@ public:
     // 0x001DF8F8: with a sound in use, that it is the archive's sound `name` as well (+0xE4), and whether that is another one
     // than its own (+0x10F).
     void alsoSound(const sead::SafeString& name);
+    // 0x001E05E8: +0x118, its own pitch, set, and given to its sound (0x0048BD10) when its handle holds one.
+    void setPitch(float pitch);
     // 0x001DF690: +0x128 set, and given to its sound (0x0040D5EC) when its handle holds one.
     void set128(float value);
     // 0x001E02FC, 0x001DF984, 0x001DF5C4 and 0x001DF80C: +0x11C, +0x120, +0x124 or +0x12C set, and that ramp moved
@@ -1223,6 +1225,11 @@ public:
     bool started() const { return entry != nullptr; }
     // 0x0025B838: its entry given the volume (Entry109A64::setVolume); nothing with none.
     void setVolume(float volume, int32_t frames);
+    // 0x0025B824: its entry's setPitch; nothing with none.
+    void setPitch(float pitch);
+    // 0x0025B7D8: the sound player `player`, one of 0x04000002 to 0x0400000A, kept for the entry it takes (+0x14's bit 2) and given to the
+    // one it has.
+    void setPlayer(uint32_t player);
     // 0x0025B6A8: `e` taken (the entry it had let go first: 0x001DFECC), and `e` told to keep it (0x001DFE74); with
     // +0x14's bit 2, `e` given +0x20 as its player (0x001E0018).
     void take(Entry109A64* e);

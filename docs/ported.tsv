@@ -7176,7 +7176,7 @@ address	status	ported_where	reaching_tests	story	note
 00352198	full	src/game/player/link_walk.cpp albw::player::groundState (inline)	link_walk_ground	ALBW-475	
 003617B0	full	src/game/player/link_walk.cpp albw::player::tryHits	link_walk_hits,link_walk_machine	ALBW-475	the world's query (0x004A9640) is answered by the case
 00361910	full	src/game/player/link_walk.cpp albw::player::tryShield	link_walk_shield,link_walk_machine	ALBW-475	the world's query (0x004A9640) is answered by the case
-004EB78C	full	src/game/sound/link_steps.cpp albw::sound::footstep	link_steps_step	ALBW-475	the sound's start (0x004EA868) has no port: a stop there
+004EB78C	full	src/game/sound/link_steps.cpp albw::sound::footstep	link_steps_step	ALBW-475	
 004EBC10	full	src/game/sound/link_steps.cpp albw::sound::namedByGround	link_steps_ground,link_steps_step	ALBW-475	
 005299E4	full	src/game/player/link_walk.cpp albw::player::insideActor	link_walk_inside,link_walk_falls	ALBW-475	
 0052E58C	full	src/game/player/link_walk.cpp albw::player::shieldReady	link_walk_shield	ALBW-475	
@@ -7466,3 +7466,8 @@ address	status	ported_where	reaching_tests	story	note
 002C42E0	full	src/game/actor/left_things.cpp gLeftThingParts.effect (inline)	startup_enemy_death	ALBW-503	decompiled by hand from the machine code; against the original in Unicorn on made-up actors, every call in order and what it writes (startup_enemy_death); runs on into 0x00352198
 002C42F8	full	src/game/actor/left_things.cpp gLeftThingParts.effect (inline)	startup_enemy_death	ALBW-503	decompiled by hand from the machine code; against the original in Unicorn on made-up actors, every call in order and what it writes (startup_enemy_death); runs on into 0x00352198
 002C4368	full	src/game/actor/left_things.cpp gLeftThingParts.effect (inline)	startup_enemy_death	ALBW-503	decompiled by hand from the machine code; against the original in Unicorn on made-up actors, every call in order and what it writes (startup_enemy_death); runs on into 0x00352198
+004EA868	full	src/game/sound/step_sound.cpp albw::sound::startStep	startup_step_sounds,link_asks_each	ALBW-506	decompiled by hand from the machine code; Link's step in link_asks_each and the walks, Shadow Link's in startup_step_sounds
+0025B7D8	full	src/game/sound/step_sound.cpp albw::sound::Part10A464::setPlayer	startup_step_sounds	ALBW-506	decompiled by hand from the machine code; the record with an entry and with none, every player at and about its limits
+0025B824	full	src/game/sound/step_sound.cpp albw::sound::Part10A464::setPitch	startup_step_sounds	ALBW-506	decompiled by hand from the machine code
+001E05E8	full	src/game/sound/step_sound.cpp albw::sound::Entry109A64::setPitch	startup_step_sounds	ALBW-506	decompiled by hand from the machine code
+0048BD10	replacement	src/game/sound/sound_library.h SoundLibrary::setSoundCC; src/platform/audio/game_sound_library.cpp albw_audio::GameSoundLibrary::setSoundCC	startup_step_sounds	ALBW-506	the pitch through a handle (nothing with no sound), over 0x0040E1A8

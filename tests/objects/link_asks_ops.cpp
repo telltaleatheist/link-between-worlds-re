@@ -283,6 +283,8 @@ std::string asked(GameHost& host, const std::string& what, const std::vector<std
         host.call4A1B9C(p.effects.m20, w.at(0).c_str());
     } else if (what == "start") {
         host.call4E9BEC(sound, name(0), 0);
+    } else if (what == "step") {
+        return hex(albw::sound::startStep(*sound, name(0), nullptr, false, f(1)));
     } else if (what == "speak") {
         if (x(0) == 0) {
             host.call150A84Name(&p, name(1), 0);
@@ -328,9 +330,6 @@ bool linkAsksOp(const std::string& text, std::string& answer, std::string& block
         gPlayerParts.host = &host;
         g_standInLog = nullptr;   // the kinds of action that aren't ported stop, as in the game
         gStepParts = gGameStep;
-        albw::sound::g_startStep = [](SoundSystem&, const sead::FixedSafeString<64>& name, float rate) {
-            note(std::string("4ea868:") + name.cstr() + "," + word(rate));
-        };
     } else if (verb == "pad") {
         auto& pad = *static_cast<sead::ControllerBase*>(linkMade()->m5FC->input);
         pad.padHold = x(0);

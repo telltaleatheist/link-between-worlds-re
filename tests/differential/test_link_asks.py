@@ -135,4 +135,6 @@ def link_asks_each(c):
         ['la ask named %x SE_PL_JUMP' % kind for kind in (0, 1, 8, 0x18)] +
         [op for name in SOUNDS for op in ('la ask start ' + name, 'la ask stop %s 0' % name, 'la ask hold ' + name, 'la ask stop %s 5' % name)] +
         [op for i, name in enumerate(SOUNDS[:2]) for op in ('la ask speak %x %s' % (i, name), 'la ask stop %s 0' % name)] +
+        [op for rate in ('0', '3f800000', '40000000', '40a00000') for name in (SOUNDS[0], 'SE_NONE') for op in
+         ('la ask step %s %s' % (name, rate), 'la ask stop %s 0' % name)] +
         [ask('variable', 4, 1), ask('variable', 4, 0), ask('music')] + frames(2))])

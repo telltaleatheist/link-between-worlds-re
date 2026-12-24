@@ -22,8 +22,8 @@ from links_read import SAFE_STRING
 OPS = ('la',)
 TRIG, HOLD = 0x340, 0x44C   # in the input: the third controller's buttons
 FRAME, MAY, SEARCH = 0x001DE420, 0x0014DDEC, 0x001EA96C
-WALKS, FIRE, STEP_SOUND, VARIABLE = 0x002D56A8, 0x0018B874, 0x004EA868, 0x004102BC
-ANSWERED = (WALKS, FIRE, STEP_SOUND, VARIABLE)
+WALKS, FIRE, VARIABLE = 0x002D56A8, 0x0018B874, 0x004102BC
+ANSWERED = (WALKS, FIRE, VARIABLE)
 # Not ported and not answered: both sides stop there. What his states ask, and what makes each kind of action that isn't
 STOPS = (
     0x00147DBC, 0x00148354, 0x00148724, 0x0014E500, 0x001DD3A0, 0x001E4090, 0x001E5FC4, 0x001E6778, 0x001E8A70, 0x002706E0, 0x0028D700,
@@ -72,8 +72,6 @@ class LinkAsksOps:
             said += ':%x' % s0
         elif pc == FIRE:
             said += ':%s,%s,%x,%x,%x' % (three(r[0]), three(r[1]), r[2], r[3], u(uc.reg_read(o.A.UC_ARM_REG_SP)))
-        elif pc == STEP_SOUND:
-            said += ':%s,%x' % (text(r[1]), s0)
         elif pc == VARIABLE:
             if r[0] == 1 or self.asking:   # by itself; and the ground's own sound (0x004EAA74), which asks the library itself
                 said = ''
@@ -225,6 +223,8 @@ class LinkAsksOps:
             run(0x004A1B9C, NAME, u(him + 0x344), THING)
         elif what == 'start':
             run(0x004E9BEC, sound, named(w[0]), 0)
+        elif what == 'step':
+            return '%x' % run(0x004EA868, sound, named(w[0]), 0, 0, floats=[x(1)])
         elif what == 'speak':   # at himself, by the record 0x00688F58 makes of the name or by the name
             if x(0):
                 run(0x00688F58, THING, named(w[1]))

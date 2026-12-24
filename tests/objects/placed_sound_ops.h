@@ -77,6 +77,28 @@ inline bool op(const std::string& op, const std::string& text, std::string& answ
         albw::Actor006F64F4* a = actor();
         const std::string name = word();
         answer = hex(a->playSound(sead::SafeString(name.c_str()), record()) ? 1 : 0);
+    } else if (what == "step") {
+        std::string who;
+        in >> who;
+        const std::string name = word();
+        snd::Part10A464* const kept = record();
+        const float rate = albw_f32_from_bits(number());
+        albw::GameInput* const was = albw::GameInput::sInstance;
+        static auto* const input = static_cast<albw::GameInput*>(std::calloc(1, sizeof(albw::GameInput)));
+        albw::GameInput::sInstance = input;
+        uint32_t (&state)[4] = input->random.state;
+        for (uint32_t& v : state)
+            v = number();
+        sys->shadowLink = who == "n" ? nullptr : static_cast<albw::Actor006F64F4*>(gActors.at(std::stoul(who, nullptr, 16)).get());
+        answer = hex(snd::startStep(*sys, sead::SafeString(name.c_str()), kept, true, rate) ? 1 : 0) + ":";
+        sys->shadowLink = nullptr;
+        albw::GameInput::sInstance = was;
+        for (int i = 0; i < 4; ++i)
+            answer += (i ? "," : "") + hex(state[i]);
+    } else if (what == "pitch") {
+        rec->setPitch(albw_f32_from_bits(number()));
+    } else if (what == "player") {
+        rec->setPlayer(number());
     } else if (what == "ready") {
         albw::Actor006F64F4* a = actor();
         const std::string name = word();

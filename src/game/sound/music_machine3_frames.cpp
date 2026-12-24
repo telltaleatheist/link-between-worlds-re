@@ -301,7 +301,7 @@ void MusicMachine3::checkLoop(int32_t position, int32_t count) {
         SoundSystem& sys = system(0x00258A50);
         const uint32_t rate = m62;
         const uint32_t seconds = (rate * 0x8889u) >> 21;
-        const int32_t played = int32_t(rate * (sys.m5C[3] - m44[4]));   // +0x68, +0x54
+        const int32_t played = int32_t(rate * (sys.m60[2] - m44[4]));   // +0x68, +0x54
         const int32_t expected = played / 60;
         if (int32_t(uint32_t(position) - uint32_t(expected)) > int32_t(seconds << 1)) {
             if (count == 0 || m64[1] != 0 || m64[2] != 0 || sys.part24Byte148() != 0)   // +0x65, +0x66

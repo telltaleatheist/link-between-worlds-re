@@ -47,6 +47,11 @@ const char* albw::sound::SoundSystem::itemLabel(uint32_t id) {
     return it == labels.end() ? "" : it->second.c_str();
 }
 
+bool albw::sound::startStep(SoundSystem&, const sead::SafeString& name, Part10A464* record, bool shadow, float rate) {
+    std::printf("start %s %d %d %X\n", name.cstr(), record != nullptr, shadow, albw_f32_bits(rate));
+    return true;
+}
+
 // What random.cpp's makers call, which nothing here does.
 uint64_t nn::os::GetSystemTick() { std::abort(); }
 void* sead::allocFromHeap(uint32_t, sead::Heap*, int, size_t) { std::abort(); }
@@ -64,9 +69,6 @@ int main() {
     auto* const moves = static_cast<player::PlayerPart604*>(block(sizeof(player::PlayerPart604)));
     Object0070FB60::sInstance->m18 = moves;
     auto* const link = static_cast<player::Player*>(block(sizeof(player::Player)));
-    sound::g_startStep = [](sound::SoundSystem&, const sead::FixedSafeString<64>& name, float rate) {
-        std::printf("start %s %X\n", name.cstr(), albw_f32_bits(rate));
-    };
     std::string line;
     while (std::getline(std::cin, line)) {
         std::istringstream in(line);

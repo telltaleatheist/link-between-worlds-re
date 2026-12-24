@@ -440,14 +440,18 @@ Story L5 of the survey below: what his state machine and kind 0's frame ask outs
   46 of motions 5 and 7, 38 and 8 of 10, 15 and 33 of 13, 23 and 0 of 14. `0x004EB78C` names the sound
   `SE_PL_FOOTSTEP`, adds the ground's name when the archive has that, takes one of three versions of it, drawing again
   while it gets the last one, and gives its label to `0x004EA868`.
+- **How a step sounds** (`0x004EA868`, `src/game/sound/step_sound.cpp`). The rate of the legs' motion gives half of itself:
+  that much of the full volume, up to all of it at a rate of 2, and a tenth of it added to the pitch. Then chance: up to a fifth
+  off the volume, and the pitch from 0.9 to 1. Its fourth argument asks for Shadow Link's step instead of Link's: at the actor at the sound system's
+  +0x5C, which is `EnemyShadowLink` while he is there (set at `0x002BB248`, cleared at `0x002BB338`), and through the sound player
+  0x04000008. Who asks for that is `0x004EBEB0`, not ported.
 - **The ground** (`0x002D55E8`), when its flags have 0x80, takes him into state 0x14 (kind 0xB), 0x13 (kind 6), or, for
   kind 0xC, 0x3F with the flippers and 0x12 without.
 - **`0x0054682C` takes the actor's number as its second argument**: Link's +0x620 from `0x0055365C`, the action's +0x70
   from `0x00546F18`.
 
 What his body, head and shield touch is asked of the world (`0x004A9640`, docs/collision.md, "Who is hit"); his
-listeners `0x00361B04`, `0x00361BEC` and `0x00362198` stop when something does. The start of a footstep's sound
-(`0x004EA868`) stops too. "What still stops him" has the whole list, in the order he meets it.
+listeners `0x00361B04`, `0x00361BEC` and `0x00362198` stop when something does. "What still stops him" has the whole list, in the order he meets it.
 
 **Tests.** `test_link_walk.py` runs each function alone against the original, and kind 0's frame cases and the machine's
 hit cases with them run on both sides instead of answered; `test_link_steps.py` the footsteps; `link_door` kind 0's
@@ -2329,17 +2333,15 @@ him by the stick and the buttons, and every call of a function that isn't ported
 
 | | when | what | bytes | for what |
 |---|---|---|---|---|
-| 1 | he is made | `0x0010F958` | 24 | his effect "onInitialize", by name (K7). It is asked again at each change of state (`0x0010DC1C`), with the sounds by name, `0x0010F9AC` (412, from `0x0028DA64`) |
-| 2 | a few steps on | `0x00111008`, `0x00110DF0` | 108, 248 | the dust of his feet, "Run", started by name (`0x004A1B9C`) |
-| 3 | walking | `0x004EA868` | 380 | a footstep's sound |
-| | turning, stopping, slow steps, standing for long; along a wall, against it, in a corner | nothing more | | |
-| 4 | something before him that can be used (a pot) | `0x00361FA4` | 352 | at every step: his receiver's note of it. Then the thing's own slot +0x4C, `0x0052F888` for a pot's class, and +0x50, `0x001E4694`, once he does it |
-| 5 | the action button | kind 16, Grab | 3,444 | with nothing before him too: `0x002DCA80` (96), `0x002DBC50` (2,092), `0x002DC598` (1,256); then `0x004D80EC` (340), the way to what he takes |
-| 6 | the sword | kind 2 | 7,656 | `0x0032079C` (544), `0x0031E54C` (816), `0x0031F000` (6,044), `0x003209BC` (252); `0x002D56A8` (336), his steps with something in hand |
-| 7 | he falls off | kind 1, DamageFall | 8,200 | `0x00363A0C` (3,512), `0x00364A34` (4,688) |
-| 8 | he lands | `0x004EB5E8` | 112 | the landing's sound; a fall of three units is enough |
-| 9 | he walks off a ledge he can leap from (before his house) | `0x00377220`, `0x005465D0` | 104, 188 | where the leap may take him |
-| 10 | he goes into deep water | kind 8 | 2,508 | `0x002DD468` (44), `0x002DD494` (28), `0x002DCAE4` (344), `0x002DCC3C` (2,092): the states of swimming |
+| 1 | he is made, and at each change of state | `0x0010F9AC` | 412 | the sounds of his motions, by name (from `0x0028DA64`) |
+| | walking, turning, stopping, slow steps, standing for long; along a wall, against it, in a corner | nothing more | | |
+| 2 | something before him that can be used (a pot) | `0x00361FA4` | 352 | at every step: his receiver's note of it. Then the thing's own slot +0x4C, `0x0052F888` for a pot's class, and +0x50, `0x001E4694`, once he does it |
+| 3 | the action button | kind 16, Grab | 3,444 | with nothing before him too: `0x002DCA80` (96), `0x002DBC50` (2,092), `0x002DC598` (1,256); then `0x004D80EC` (340), the way to what he takes |
+| 4 | the sword | kind 2 | 7,656 | `0x0032079C` (544), `0x0031E54C` (816), `0x0031F000` (6,044), `0x003209BC` (252); `0x002D56A8` (336), his steps with something in hand |
+| 5 | he falls off | kind 1, DamageFall | 8,200 | `0x00363A0C` (3,512), `0x00364A34` (4,688) |
+| 6 | he lands | `0x004EB5E8` | 112 | the landing's sound; a fall of three units is enough |
+| 7 | he walks off a ledge he can leap from (before his house) | `0x00377220`, `0x005465D0` | 104, 188 | where the leap may take him |
+| 8 | he goes into deep water | kind 8 | 2,508 | `0x002DD468` (44), `0x002DD494` (28), `0x002DCAE4` (344), `0x002DCC3C` (2,092): the states of swimming |
 
 **His items**, each on the first button:
 
@@ -2517,10 +2519,10 @@ So the listeners, and all that a face leads to, were read only.
 | L6, ported | 00590570 | 300 | - | `0x004D8650` |
 | L6, ported | 00601AA0 | 80 | - | `0x00590570` |
 | L8 | 00168D60 | 160 | - | `0x002D2648` |
-| L8 | 001E05E8 | 64 | - | `0x0025B824` |
+| L8, ported | 001E05E8 | 64 | - | `0x0025B824` |
 | L8 | 001E44C4 | 284 | - | `0x00342C24` |
-| L8 | 0025B7D8 | 56 | - | `0x004EA868` |
-| L8 | 0025B824 | 20 | - | `0x004EA868` |
+| L8, ported | 0025B7D8 | 56 | - | `0x004EA868` |
+| L8, ported | 0025B824 | 20 | - | `0x004EA868` |
 | L8 | 002C1540 | 140 | - | `0x002D3194` |
 | L8 | 002C15CC | 140 | - | `0x002D3194` |
 | L8 | 002D1724 | 56 | - | `0x00341C30` |
@@ -2532,8 +2534,8 @@ So the listeners, and all that a face leads to, were read only.
 | L8 | 002D3194 | 660 | - | `0x00342C24` |
 | L8 | 003408B4 | 200 | - | `0x00342C24` |
 | L8 | 00341C30 | 248 | - | `0x00342C24` |
-| L8 | 0048BD10 | 20 | - | `0x001E05E8` |
-| L8 | 004EA868 | 380 | - | `0x004EB78C` |
+| L8, ported | 0048BD10 | 20 | - | `0x001E05E8` |
+| L8, ported | 004EA868 | 380 | - | `0x004EB78C` |
 | L8 | 004EBD0C | 420 | - | `0x002D2AEC` |
 | L8 | 00520F54 | 80 | - | `0x001E44C4` |
 | L9 + | 001DB544 | 112 | - | his table |

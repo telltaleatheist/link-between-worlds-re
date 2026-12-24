@@ -1982,6 +1982,46 @@ def placed_sounds(c):
                     dead=_placed_data())
 
 
+STEP_FUNCTIONS = [(0x004EA868, 380), (0x0025B7D8, 56), (0x0025B824, 20), (0x001E05E8, 64), (0x0048BD10, 20)]
+STEP_DATA = _runs(0x004EA9C4, 0x004EA9E0) + _runs(0x0025B80C, 0x0025B80C)
+# Link's own (0x004EA8F0 to 0x004EA908) are test_link_asks.py's. The record was given one before the second test for it (0x004EA8C0).
+# The pitch is given through a handle only when it holds a sound (0x001E0608 before 0x0048BD18).
+STEP_APART = _runs(0x004EA8F0, 0x004EA908) + _runs(0x0048BD20, 0x0048BD20)
+STEP_WAIVE = [(0x004EA89C, 'held'), (0x004EA8C0, 'held'), (0x0048BD18, 'held')]
+
+
+@test('startup_step_sounds', sources=startup_run.SOURCES + ME)
+def step_sounds(c):
+    """A step's sound started for Shadow Link (0x004EA868 with its fourth argument, 0x0025B7D8, 0x0025B824,
+    src/game/sound/step_sound.cpp) on the made-up actors and archive of startup_placed_sounds: how loud and how high it is
+    by the rate and by chance, its sound player, with a record and without, and when nothing starts."""
+    one = lambda *ops: (NORMAL, list(ops))
+    start = [POPEN % 0xFFFFFFFF, 'sring 1', 'ssnd 0 0 1', 'sinfo 4000002 0 0', 'sworld 0', 'sactor 1 1 0 0 7',
+             'sactor 1 1 0 0 9', 'pskind 0 2 3', 'pskind 1 18 4', 'sid x 5', 'sid y 6',
+             'sapos 0 3f800000 40000000 40400000', 'sapos 1 c0800000 0 bf800000']
+    step = lambda rate, state='12345678 9abcdef0 fedcba9 87654321', name='x', a='0', r=1: \
+        'pscall step %s %s %x %s %s' % (a, name, r, rate, state)
+    # The rate: still, slow, at and about 2 (where it is loudest), fast, backward, not a number
+    rates = [step(v) for v in ('0', '3f000000', '3f800000', '3fffffff', '40000000', '40000001', '40a00000', 'bf800000',
+                               '80000000', '7fc00000')]
+    # Chance: none, all of it, the first draw against the second
+    draws = [step('3f800000', v) for v in ('0 0 0 0', '1 0 0 0', '0 0 0 ffffffff', 'ffffffff 0 0 0', '0 ffffffff 0 0',
+                                           'ffffffff ffffffff ffffffff ffffffff', '80000000 1 7fffffff 80000001')]
+    cases = [one(*start, *rates), one(*start, *draws)]
+    # No record of its own; another actor; no such sound, with a record and without; nobody there
+    cases.append(one(*start, step('3f800000', r=0), step('3f800000', name='y', a='1'), step('3f800000', name='zz'),
+                     step('3f800000', name='zz', r=0), step('3f800000', a='n'), step('3f800000', a='n', r=0),
+                     step('3f800000')))
+    # A record that has an entry already; its actor's object paused: the entry holds no sound
+    cases.append(one(*start, 'pscall play 0 y 1', step('3f800000'), 'sobj 0 48 1', step('3f800000'), step('3f800000', r=0)))
+    # The record alone: the players it takes and leaves, and the pitch, with no entry, with one that holds a sound, and none
+    players = ['pscall player %x' % p for p in (0, 0x04000001, 0x04000002, 0x04000008, 0x0400000A, 0x0400000B, 0xFFFFFFFF)]
+    pitches = ['pscall pitch %x' % p for p in (0x3F800000, 0x3F666666, 0, 0x7FC00000)]
+    cases.append(one(*start, *players, *pitches, 'sringl 1 5', 'srtake 0', *pitches, *players, 'srdrop', *pitches,
+                     'pscall play 0 y 1', *pitches, *players))
+    startup_run.run(c, 'startup_step_sounds', cases, waive=STEP_WAIVE, functions=STEP_FUNCTIONS, dead=STEP_DATA + STEP_APART)
+
+
 @test('startup_sound_commands', sources=startup_run.SOURCES + ME)
 def sound_commands(c):
     """The sound commands the event scripts run, through the dispatcher (0x0032178C) after main (tests/objects/

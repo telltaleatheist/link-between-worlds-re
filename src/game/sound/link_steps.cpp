@@ -13,9 +13,6 @@
 namespace albw {
 namespace sound {
 
-void (*g_startStep)(SoundSystem&, const sead::FixedSafeString<64>&, float) =
-    [](SoundSystem&, const sead::FixedSafeString<64>&, float) { notPorted(0x004EA868); };
-
 // 0x004EBC10
 bool namedByGround(SoundSystem& sound, sead::FixedSafeString<64>& name) {
     if (!sound.player)
@@ -63,7 +60,7 @@ void footstep(SoundSystem& sound, float rate) {
     if (!label)
         originalFaults(0x004994BC, "a footstep the archive has no label for");   // FIX (A): docs/fixes.md
     sead::BufferedSafeString(name).format(label);
-    g_startStep(sound, name, rate);
+    startStep(sound, sead::SafeString(name.cstr()), nullptr, false, rate);
 }
 
 }  // namespace sound

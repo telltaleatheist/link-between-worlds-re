@@ -16,6 +16,7 @@ struct TaskCreateArg;
 }
 
 namespace albw {
+class Actor006F64F4;
 class LayoutHolder;
 namespace player {
 class Player;
@@ -308,7 +309,8 @@ public:
     MusicMachine1* machine1 = nullptr;                         // +0x50
     Commands107D38* commands = nullptr;                        // +0x54
     player::Player* player = nullptr;                          // +0x58: Link, while he is there (setPlayer)
-    uint32_t m5C[4] = {};                                      // +0x5C
+    Actor006F64F4* shadowLink = nullptr;                       // +0x5C: EnemyShadowLink, from its making (0x002BABF4) to its end (0x002BB304)
+    uint32_t m60[3] = {};                                      // +0x60
     int32_t m6C = -1;                                          // +0x6C
     int32_t m70 = -1;                                          // +0x70
     uint16_t m74 = 0xFFFF;                                     // +0x74

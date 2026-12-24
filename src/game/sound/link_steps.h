@@ -8,6 +8,7 @@
 namespace albw {
 namespace sound {
 
+class Part10A464;
 class SoundSystem;
 
 // 0x004EBC10: with Link there, `name` made `name`_<the ground he stands on> when the archive has a sound of that name.
@@ -16,8 +17,9 @@ bool namedByGround(SoundSystem& sound, sead::FixedSafeString<64>& name);
 // 0x004EB78C: a footstep of Link's, one of three versions, never the one before; `rate` is the walking motion's.
 void footstep(SoundSystem& sound, float rate);
 
-// 0x004EA868, which starts the step's sound and is not ported: `name` is the record it is given.
-extern void (*g_startStep)(SoundSystem& sound, const sead::FixedSafeString<64>& name, float rate);
+// 0x004EA868 (step_sound.cpp): a step's sound started at Link, or with `shadow` at Shadow Link through its own sound player, and given to `record`. The
+// faster the step, the louder, up to a rate of 2, and the higher; each up to a fifth softer and a tenth lower by chance. Whether it started.
+bool startStep(SoundSystem& sound, const sead::SafeString& name, Part10A464* record, bool shadow, float rate);
 
 }  // namespace sound
 }  // namespace albw

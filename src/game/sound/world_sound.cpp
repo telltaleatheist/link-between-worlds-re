@@ -184,7 +184,7 @@ void SoundSystem::kindDropped(SoundSystem* s) {
     if (!s->pool38)
         originalFaults(0x00297648, "no sound object pool");
     s->pool38->refuseStarts();
-    s->m5C[1] &= ~2u;
+    s->m60[0] &= ~2u;
     s->m78[10] = 0;
 }
 
@@ -212,7 +212,7 @@ void SoundSystem::stageEntered(SoundSystem* s) {
         originalFaults(0x00149D4C, "no 3D sound part");
     s->part34->stageEntered();
     s->part34->resetListener();
-    uint32_t& flags = s->m5C[1];   // +0x60
+    uint32_t& flags = s->m60[0];   // +0x60
     flags &= ~4u;
     if (!s->ring40)
         originalFaults(0x004E971C, "no ring");
@@ -242,7 +242,7 @@ void SoundSystem::stageEntered(SoundSystem* s) {
     if (!s->machine2)
         originalFaults(0x004E9734, "no second music machine");
     s->machine2->m1A4 = 1;
-    s->m5C[2] = 0;
+    s->m60[1] = 0;
     s->m78[5] = 0;
     s->machine1->raiseRoomVolumes();
 }

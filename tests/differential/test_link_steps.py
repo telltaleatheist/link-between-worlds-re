@@ -90,7 +90,8 @@ class Original:
 
     def _start(self, uc):
         record = uc.reg_read(A.UC_ARM_REG_R1)
-        self.out.append('start %s %X' % (text_at(self.o, self.o.read_u32(record + 4)), uc.reg_read(A.UC_ARM_REG_S0)))
+        self.out.append('start %s %d %d %X' % (text_at(self.o, self.o.read_u32(record + 4)), uc.reg_read(A.UC_ARM_REG_R2) != 0, uc.reg_read(A.UC_ARM_REG_R3) != 0,
+                                            uc.reg_read(A.UC_ARM_REG_S0)))
 
     def run(self, line):
         o = self.o
