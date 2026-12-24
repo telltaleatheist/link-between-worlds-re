@@ -134,7 +134,7 @@ class WorkTree:
     """The files a fingerprint reads, from the checkout as it is."""
 
     def __init__(self, root):
-        self.root = root
+        self.root, self.other = root, {}
 
     def harness(self):
         """{path: bytes} of every file in the harness folders (no __pycache__, no dot files)."""
@@ -147,19 +147,27 @@ class WorkTree:
 
     def read(self, rel):
         p = self.root / rel
-        return p.read_bytes() if p.is_file() else None
+        return self.counted(rel, p.read_bytes() if p.is_file() else None)
+
+    def counted(self, rel, data):
+        """test_answers.counted, with a note of each file that counts by other contents: its own blob."""
+        out = test_answers.counted(self.root, rel, data)
+        if out is not data:
+            self.other[rel] = test_answers.blob(data)
+        return out
 
     def close(self):
         pass
 
 
-class CommitTree:
+class CommitTree(WorkTree):
     """The same files as a commit has them, read through git; a path inside a submodule is read from the submodule's
     own repository at the commit the superproject pins (None when that commit or file is not there). Reads go
     through one `git cat-file --batch` per repository and are kept by path, since tests share most of their sources."""
 
     def __init__(self, root, commit):
-        self.root, self.commit = root, commit
+        super().__init__(root)
+        self.commit = commit
         mods = subprocess.run(['git', '-C', str(root), 'config', '--blob', '%s:.gitmodules' % commit, '--get-regexp', r'\.path$'],
                               capture_output=True, text=True).stdout
         self.pins = {}
@@ -203,7 +211,7 @@ class CommitTree:
         if rel not in self.cache:
             sub = next((m for m in self.pins if rel.startswith(m + '/')), None)
             if sub is None:
-                self.cache[rel] = self._blob(self.root, '%s:%s' % (self.commit, rel))
+                self.cache[rel] = self.counted(rel, self._blob(self.root, '%s:%s' % (self.commit, rel)))
             else:
                 pinned = self.pins[sub]
                 self.cache[rel] = self._blob(self.root / sub, '%s:%s' % (pinned, rel[len(sub) + 1:])) if pinned else None
@@ -278,6 +286,8 @@ def fingerprints(root, tests, files=None, leave_out=NOT_FINGERPRINTED):
         for f in source_closure.closure(read, test_files(t)):
             data = read(f)
             h.update(('%s\t%s\n' % (f, sha(data) if data is not None else '<missing>')).encode())
+            if f in files.other and t['module'] == 'test_' + Path(f).name:   # its own test counts by the file as it is
+                h.update(files.other[f].encode())
         out[name] = h.hexdigest()[:20]
     return out
 

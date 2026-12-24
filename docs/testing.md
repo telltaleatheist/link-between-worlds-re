@@ -66,6 +66,44 @@ one build. The run's guard (tests/differential/run_tests.py) checks a build's fi
 when it compiles; a test that reuses the program reads the same files byte for byte, and every test that runs this
 program lists startup_run.SOURCES. The cache's own test is `build_cache` (tests/differential/test_build_cache.py).
 
+#### Objects are kept between builds
+
+A build compiles only what changed. Each object is kept in a store that all checkouts share (`_Store` in `tests/objects/build_cache.py`), so one edited
+file costs one compile and a link, and a new checkout of code that was built before costs a link and the few objects that hold their own path.
+
+**What names an object** is worked out without running the compiler, from the files the last compile listed:
+
+- the compiler (all of `--version`, and its file's size and time), the variables it reads (`_Store.ENV`), the unit's flags, its path and contents;
+- the path and contents of every file the compiler listed (`-MD`), the system's headers too;
+- **for every name those files include or ask for** (`#include`, `__has_include`), in which of the folders it is looked for there is such a file. The list alone
+  can't show this: a header that newly comes before another on the `-I` path, or appears where one was missing, changes no listed file.
+
+The other way, a hash of the preprocessed text, needs no such care, but it runs the compiler's first half for every unit of every build. Reading the
+listed files once for all units takes well under a second.
+
+The checkout's folder is written `<root>` in a name, so the same code has the same name in every checkout. An object that holds that folder's path, or whose
+own files say `__FILE__` or the like, is named by the checkout too. The list a build gives back names this checkout's files, as the manifest needs them, and
+`run_tests.py`'s guard is told of the files of an object that was taken, as it sees those of a compile.
+
+**What isn't kept:** a unit where the listed files can't show everything (an include whose name a macro makes, `__DATE__` or `__TIME__`, `.incbin`), one with
+a flag the store doesn't know, and one for which a file it read changed, or a folder it looked in got or lost an entry, since the build began.
+
+Every file is written beside its place and renamed, and begins with a checksum of its name and contents that is checked as it is read. What goes wrong
+in the store costs a compile.
+
+- `ALBW_TEST_OBJECTS`: where the store is. Without it: beside the ledger (`<ledger>.objects`), or in the build folder when `ALBW_TEST_LEDGER` isn't set.
+  `off` keeps nothing. Deleting the folder costs only compiling.
+- `ALBW_TEST_OBJECTS_GB`: its limit, 10 without it. Over it, what was used longest ago goes first.
+- `ALBW_COMPILERS`: how many compilers these builds run at once over the whole machine, 12 without it. A place is a locked file in `/tmp/albw-compilers-<user id>`
+  (`ALBW_COMPILER_SLOTS`), and is free when its compiler ends, also when the build was killed. Windows has no limit. A program that a test compiles with a
+  command of its own, without `cached_build`, and CMake's builds use neither the store nor the places.
+
+**A change to the builder makes no test due when it makes the same programs.** `SAME_WORK` in `tools/test_answers.py` says of a file which contents (a git blob) count
+as which others, that were there before; the ledger then reads the earlier ones, and all passes stand. That is a claim to be shown, not a setting:
+`build_cache_objects` compares the program built with the store and without it, byte for byte. After another change to `build_cache.py`, its tests are run, and its new
+blob (`git hash-object`) goes in; until then every test that uses it is due. The builder's own tests always count it as it is. **So whoever joins a pile that
+touches `build_cache.py` looks at that line**: two branches' changes joined are a third blob.
+
 ### Heap memory in the start-up tests
 
 The start-up tests compare the bytes a call writes into the blocks it allocates. On our side a block's memory comes from

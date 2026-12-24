@@ -66,7 +66,44 @@ RECORD_INSTRUCTIONS = 60_000_000   # of the original, for one test's inputs: pas
 # Variables that say where things are, or how a run is made: what they lead to counts by itself (code.bin, the dump), or
 # no answer can depend on it. Any other ALBW_ or LEAF_ variable that is set counts.
 PLACES = {'ALBW_CODE_BIN', 'ALBW_DUMP', 'ALBW_WRITE_DIR', 'ALBW_TEST', 'ALBW_TEST_BUILD', 'ALBW_TEST_LEDGER', 'ALBW_TEST_PYTHON',
-          'ALBW_TEST_MACHINE_JOBS', 'ALBW_ANSWER_JOBS', 'ALBW_RECORDED', 'ALBW_NO_USER_FOLDERS', 'ALBW_REKIT_DIR'}
+          'ALBW_TEST_MACHINE_JOBS', 'ALBW_ANSWER_JOBS', 'ALBW_RECORDED', 'ALBW_NO_USER_FOLDERS', 'ALBW_REKIT_DIR',
+          'ALBW_TEST_OBJECTS', 'ALBW_TEST_OBJECTS_GB', 'ALBW_COMPILERS', 'ALBW_COMPILER_SLOTS'}
+# A file whose contents (a git blob) count as another's, which were there before: a builder that makes the same program of the same files,
+# in another way. Who changes the file again shows that again and puts the new blob here; until then every test that uses it is due. Its own test
+# counts by the file as it is (test_ledger.fingerprints).
+SAME_WORK = {
+    # objects kept between builds, and a limit on compilers: build_cache_objects compares the programs byte for byte
+    'tests/objects/build_cache.py': ('64c68dfd4ee93d7a0b85cac648d4d0a50b28de58', '3913f53c2794c7b3b2d306f47cc4166538ef3ea0'),
+}
+
+
+def blob(data):
+    return hashlib.sha1(b'blob %d\0' % len(data) + data).hexdigest()
+
+
+_blobs = {}
+
+
+def counted(root, rel, data):
+    """The contents a file counts by: its own, or those SAME_WORK names, when the repository has them."""
+    now, was = SAME_WORK.get(rel, ('', ''))
+    if data is None or blob(data) != now:
+        return data
+    if was not in _blobs:
+        r = subprocess.run(['git', '-C', str(root), 'cat-file', 'blob', was], capture_output=True)
+        _blobs[was] = r.stdout if r.returncode == 0 and blob(r.stdout) == was else None
+    return data if _blobs[was] is None else _blobs[was]
+
+
+def functions_of(data):
+    """The names of a file's functions, as a run's list has them."""
+    out, todo = set(), [(n, '') for n in ast.parse(data).body]
+    while todo:
+        n, inside = todo.pop()
+        if isinstance(n, (ast.FunctionDef, ast.ClassDef)):
+            out.add(inside + n.name)
+            todo += [(x, inside + n.name + '.') for x in n.body] if isinstance(n, ast.ClassDef) else []
+    return out
 
 
 def counted_env():
@@ -188,7 +225,7 @@ class Rule:
     def _read(self, rel):
         if rel not in self.reads:
             p = self.root / rel
-            self.reads[rel] = p.read_bytes() if p.is_file() else None
+            self.reads[rel] = counted(self.root, rel, p.read_bytes() if p.is_file() else None)
         return self.reads[rel]
 
     def _tool(self, what, *args, **kw):
@@ -267,6 +304,8 @@ class Rule:
             return None
         for f in set(self.files_of(t, self._read)) & set(self.record['imported']):
             ran['functions'][f] = sorted(set(ran['functions'].get(f, ())) | set(self.record['imported'][f]))
+        for f in set(SAME_WORK) & set(ran['functions']):   # by the contents it counts by
+            ran['functions'][f] = sorted(set(ran['functions'][f]) & functions_of(self._read(f)))
         return ran
 
     def keep_ran(self, ran):
