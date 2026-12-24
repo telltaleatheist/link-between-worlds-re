@@ -2098,9 +2098,17 @@ Each ball is a question to `0x004A7620`: a way, a radius (0.4 times a size), wha
 **Tests**: `link_balls` and `link_balls_told` (`tests/differential/test_link_balls.py`): every ball in order with what it is given and where he is, and every byte of him after it. `0x004A7620` is answered there: whether it met something, the push, and what his listener, which runs itself, is told.
 Then his step taken along in a made-up room, with the balls in it and its line down through the real collision.
 
-**Run whole**: `link_rooms`, `link_rooms_water` and `link_rooms_ice` (`tests/differential/test_link_rooms.py`): dozens of his steps on end in rooms of two dungeons, each from where the last left him, with nothing of the collision answered: the faces gathered round him, each ball at the walls and floors of the player's files, what his listener makes of them.
-He stands, walks into a wall and stops, goes along it into a corner, up and down a slope, off an edge, falls onto the floor. In place of `0x0034097C`, which holds him when he goes by himself, only his balls are run, told and pushing, on both sides, so the edges it looks for are not in it.
-**His last place has to be kept up** (+0x368): the feet's ball starts there, and a way cut into steps ends at the first that touches, the floor too. When it is left where it was, he gets a step or two away from it and is put back (seen in both). In play every actor's step does it before the actor's own (`src/game/actor/actor.cpp`, where the actor may move); the tests do it with `lst from`.
+**Run whole**: his step, `link_rooms`, `link_rooms_edge`, `link_rooms_water` and `link_rooms_ice` (`tests/differential/test_link_rooms.py`): dozens of his steps on end in rooms of two dungeons, each from where the last left him, with nothing of the collision answered: the faces gathered round him,
+each ball at the walls and floors of the player's files, what his listener makes of them, the lines round him that look for an edge, and the places kept. He stands, walks into a wall and stops, goes along it into a corner, up and down a slope, off an edge, falls onto the floor.
+
+His frame, `link_walks_house`, `link_walks_field`, `link_walks_pool`, and each with `_drawn` (`tests/differential/test_link_walks.py`): in his house, before it, and in the water dungeon's first room, a frame at a time as the world runs an actor's (`0x0014DDEC`, and `0x001DE420` when it says so), with the stick held.
+Every byte of him and of his parts is compared after each frame. Answered there are his machine's frame, which makes him go where the stick says; what is shown of him; and the search for a wall to go into, which finds none.
+With his machine's own (`0x002927A0`, `0x002904F8`) the frame stops at `0x0070B728`: what the machine asks of the events isn't joined to it (`player_host.h`).
+
+**His last place has to be kept up** (+0x368): the feet's ball starts there, and a way cut into steps ends at the first that touches, the floor too. When it is left where it was, he gets a step or two away from it and is put back (seen in both). In play every actor's step does it before the actor's own (`src/game/actor/actor.cpp`, where the actor may move).
+
+**What holds him in a pool is the water, not the floor.** The bottom of the water dungeon's first pool, 2.5 under the floor, is made of faces of the kind 10, which his listener (`0x003427F8`) answers with +0x4B8, he falls, and with "not met" in every state; his feet go through it.
+The water's surface is a file of its own (`dgn_WaterSurfaceEnt`, two faces of the kind 7 and the surface 0xC), which the stage places on a rail from 20 under to 0.5 under. With it there he stops at 0.5 under and stands in deep water. (The actor that moves it was not looked at.)
 
 ### Where he last stood well
 
@@ -2127,7 +2135,7 @@ asked whether he fits: that is what `ZeldaScroll` does. Whether he stood in deep
 A distance between two places that is no number counts as far. A floor's height that is none counts as his own: its sign is turned before its bits are compared.
 
 **Tests**: `link_good_place`, `link_good_place_kept`, `link_good_place_room` (`tests/differential/test_link_good_place.py`, `tests/objects/link_good_place_read.py`), on the Link of `link_made`: every ball and line in order with what it is given, what his listeners say of what they
-are told, and every byte of him and of his parts. The lines and balls are answered; in the last test the lines go through the collision, over a made-up room with a floor, two steps, a bridge, a post and walls. The balls are answered there too.
+are told, and every byte of him and of his parts. The lines and balls are answered; in the last test the lines go through the collision, over a made-up room with a floor, two steps, a bridge, a post and walls. The balls are answered there too. With nothing answered, in the player's rooms: "Run whole", above.
 
 ### What runs when
 

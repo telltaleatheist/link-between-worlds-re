@@ -1,7 +1,7 @@
 """Link held by the balls in rooms of the player's own (docs/link.md, "The balls that hold him"), with nothing of the collision answered by the test,
 against the original in Unicorn. Dozens of his steps one after the other, each from where the last left him: standing, into a wall, along it, into a corner,
 up and down a slope, off an edge, down onto the floor, and drawn. In each: the faces gathered round him, every ball in order with where he is then, and
-every byte of him after it. Where he moves by himself (0x0034097C) his balls are run in its place."""
+every byte of him after it. Where he moves by himself (0x0034097C) the edges are looked for and the places he can be put back at kept, too."""
 import math
 import os
 import random
@@ -17,23 +17,26 @@ from check import test  # noqa: E402
 from test_collision import ONE as TURN, words  # noqa: E402
 from test_collision_rooms import ME as COLLISION, files_of  # noqa: E402
 from test_link_balls import ME as BALLS  # noqa: E402
+from test_link_good_place import FIELD, HERE, PLAIN as KEEPS  # noqa: E402
 from test_link_step import NORMAL, ONE, PLAIN, READY, b, put  # noqa: E402
 
-ME = ['tests/differential/test_link_rooms.py'] + BALLS + COLLISION
+ME = ['tests/differential/test_link_rooms.py', 'tests/differential/test_link_good_place.py'] + BALLS + COLLISION
+# His machine lets his places be kept, and those he has: five far apart
+KEPT = {n: v for n, v in KEEPS.items() if n in ('request', 'frames', 'mcd', 'keeps') or (n[0] == 'm' and n != 'mcd' and 0x64 <= int(n[1:], 16) < 0x130)}
 
 
 def room(stage, path, more):
-    """A room of a stage with its file where it lies, in the lists of every room, and one more, which can be moved, at a place."""
+    """A room of a stage with its file where it lies, in the lists of every room, and one more, which can be moved, at a place. The room is the map's field's."""
     other, place = more
-    return ['brec 4 %s.szs' % stage, 'tfile World/Byaml/%s_stage.byaml' % stage, 'tstage 2', 'tsystem 0 0 0', 'col on', 'col gone mgr', 'col mgr', 'col link 0', 'col rooms',
-            'col still ' + path, 'col place 0 ' + words(0.0, 0.0, 0.0), 'col update 0', 'col as 0 41 1 0 0', 'col room 0 ffff', 'col last 0 0',
+    return ['lt on', 'lt actor 1 %x 0 %x 0' % (HERE, FIELD), 'brec 4 %s.szs' % stage, 'tfile World/Byaml/%s_stage.byaml' % stage, 'tstage 2', 'tsystem 0 0 0', 'col on', 'col gone mgr', 'col mgr', 'col link 0', 'col rooms',
+            'col still ' + path, 'col place 0 ' + words(0.0, 0.0, 0.0), 'col update 0', 'col as 0 %x 1 0 0' % HERE, 'col room 0 ffff', 'col last 0 0',
             'col moved ' + other, 'col turn 1 ' + words(*TURN), 'col at 1 ' + words(*place), 'col update 1', 'col as 1 42 1 0 0', 'col room 1 ffff', 'col last 1 1', 'lst holds f']
 
 
 def walk(at, legs, how=0, **fields):
     """From `at`, for each leg so many steps, each from where the last left him, with the speed (x, y, z)."""
     x, y, z = map(b, at)
-    ops = ['lst quiet', put(**{**PLAIN, 'state': 0, 'nowall': 1, 'ground': 0, 'm166': 1, 'atx': x, 'aty': y, 'atz': z, 'lastx': x, 'lasty': y, 'lastz': z, **fields})]
+    ops = ['lst quiet', put(**{**PLAIN, **KEPT, 'state': 0, 'nowall': 1, 'ground': 0, 'm166': 1, 'atx': x, 'aty': y, 'atz': z, 'lastx': x, 'lasty': y, 'lastz': z, **fields})]
     for steps, speed in legs:
         for _ in range(steps):
             ops += ['lst from', put(speedx=b(speed[0]), speedy=b(speed[1]), speedz=b(speed[2])), 'lst step %x' % how]
@@ -47,7 +50,7 @@ WATER = {
     'wall': [walk((-7.5, 0, -3), [(16, (-0.15, DOWN, 0)), (24, (-0.1, DOWN, 0.12)), (8, (0.1, DOWN, 0))])],   # into it, along it into the corner, and out
     'slope': [walk((-7.5, 0, -3), [(40, (-0.05, DOWN, -0.2)), (16, (0, DOWN, 0.2))])],
     'edge': [walk((0, 0, -3), [(24, (0.2, -0.1, 0)), (16, (0.05, -0.2, 0.1))]), walk((-7.5, 0, -2), [(12, (0.3, DOWN, 0)), (14, (0, -0.3, 0))]),
-             walk((-4.5, -1.5, -2), [(10, (0.05, -0.2, 0))], state=0x46)],   # the pool's floor doesn't hold him
+             walk((-4.5, -1.5, -2), [(10, (0.05, -0.2, 0))], state=0x46)],   # the pool's floor is one he falls through
     'falls': [walk((-7.5, 4, -3), [(20, (0, -0.3, 0))]), walk((0, 3, -3), [(8, (0.02, -0.7, 0.03))]), walk((-8.7, 3, -0.5), [(24, (-0.1, -0.25, 0.1))])],
     'fast': [walk((-7.5, 0, -3), [(4, (-0.9, DOWN, 0)), (4, (-0.5, DOWN, 0.9)), (4, (1.1, DOWN, -0.8))]), walk((0, 0, -5), [(8, (0.7, -0.4, 0.6))])]}
 STATES = (0, 0, 0, 7, 0x45, 0x46, 0x3C, 0x2A)
@@ -73,11 +76,21 @@ def drawn(r, faces, walks, base):
     return ops
 
 
+def some(c, name, which):
+    start = READY + room('DungeonWater1', 'MapActor/dgn_Water1F00.kcl', ('MapActor/dgn_Water1F_MoveFloor_In.kcl', (5.0, 0.2, -2.0)))
+    startup_run.run(c, name, [(NORMAL, start + sum(WATER[n], []), None) for n in which], functions=(), start=start)
+
+
 @test('link_rooms', sources=startup_run.SOURCES + ME)
 def link_rooms(c):
     """Each thing he does by itself."""
-    start = READY + room('DungeonWater1', 'MapActor/dgn_Water1F00.kcl', ('MapActor/dgn_Water1F_MoveFloor_In.kcl', (5.0, 0.2, -2.0)))
-    startup_run.run(c, 'link_rooms', [(NORMAL, start + sum(ways, []), None) for ways in WATER.values()], functions=(), start=start)
+    some(c, 'link_rooms', ('stands', 'wall', 'slope'))
+
+
+@test('link_rooms_edge', sources=startup_run.SOURCES + ME)
+def link_rooms_edge(c):
+    """And over the edge."""
+    some(c, 'link_rooms_edge', ('edge', 'falls', 'fast'))
 
 
 def _register(name, stage, which, more, base):

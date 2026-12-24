@@ -23,8 +23,8 @@ one of link_frame_read.py's.
                         same, for one that finds none; with 2 the original is stopped there, as not ported
   step how [n]          0x00342C24, n times; under 'standin' what REST lists, and under 1 what SHOWN does, is then cleared on both sides, and the rest compared
   holds v               from here on the bits of v: 1 the step runs his balls (0x00341D28) itself; 2 the line down goes through the world's collision; 4 so
-                        do the balls (0x004A7620) and the faces gathered (0x004A8564), each still noted; 8 where he moves by himself (0x0034097C) his
-                        balls are run, told and pushing
+                        do the balls (0x004A7620) and the faces gathered (0x004A8564), each still noted; 8 so
+                        does what keeps his good places (0x0034097C)
   from                  where he is becomes his last place (+0x368), as in his frame
   head x y z            where his head's joint is
   hold a b              0x00341D28
@@ -137,7 +137,7 @@ class LinkStepOps:
             q = r[1]
             assert r[0] == u(COLLISION) and r[2] == 0xFF and half(q + 0x10) == 0xFFFF and not (u(q + 8) or u(q + 0x18))
             assert not u(q + 0x24) or self.holds & 4   # the world has written there how long the way was, when the same is asked again
-            assert u(q + 4) in (0, moves + 0x14)
+            assert u(q + 4) in (0, moves + 0x14) or self.holds & 8
             said = '%s,%x,%x,%x,%s,%s,%x,%x,%s,%x,%x,%x' % (w(u(q), 3) if u(q) else '-', u(q + 4) != 0, u(q + 0xC), u(q + 0x14), w(u(q + 0x1C), 3), w(u(q + 0x20), 3), o.u8(q + 0x28), o.u8(q + 0x29),
                                                          w(q + 0x2C, 4), s0, uc.reg_read(o.A.UC_ARM_REG_S1), o.u8(moves + 0x164))
             o.links.log.append('%s:%s:%s' % (name, said, w(him + 0x3D0, 6)))
@@ -171,8 +171,6 @@ class LinkStepOps:
         if name == 'faces' and self.holds & 4:
             return
         if name == 'edge' and self.holds & 8:
-            for k, v in (('R1', 1), ('R2', 1), ('PC', HOLD)):
-                uc.reg_write(getattr(o.A, 'UC_ARM_REG_' + k), v)
             return
         if name == 'search' and self.standin == 2:
             from startup_run import Fault
@@ -233,10 +231,10 @@ class LinkStepOps:
     def _run(self, at, *args, n=1):
         o, u = self.orig, self.orig.u32
         o.links.log = o.link_made.log = []
-        joined, o.link_frame.steps = o.link_frame.steps, True
+        o.link_frame.inside = True
         for _ in range(n):
             o.course._in_heap(lambda: o.call(at, list(args), budget=BUDGET))
-        o.link_frame.steps = joined
+        o.link_frame.inside = False
         if self.standin:
             self._clear()
         him = self._him()

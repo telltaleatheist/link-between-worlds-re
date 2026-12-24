@@ -14,6 +14,7 @@
 #include "game/common/object_0070a500.h"
 #include "game/common/object_00709df8.h"
 #include "game/common/play_camera.h"
+#include "game/common/way_math.h"
 #include "game/common/world_objects.h"
 #include "game/effect/effect_system.h"
 #include "game/globals/globals.h"
@@ -40,6 +41,7 @@ using albw::Object00706E20;
 using albw::Object00709DF8;
 using albw::Object0070B728;
 
+const PlayerParts gGame = gPlayerParts;   // as the game has them, before any test
 Bare<albw::PlayCamera> gCamera;
 Bare<albw::CameraView> gView;
 Bare<albw::Object0070B728Part44> gOther;
@@ -47,6 +49,7 @@ std::unique_ptr<albw::Actor> gHeld;
 bool gInTable;
 int32_t gKind;
 std::vector<uint32_t> gWalls, gPlace, gWay;
+float gWalks;   // above 0: how far a frame he goes where the stick says
 
 std::string hex(uint32_t v) {
     char b[12];
@@ -64,6 +67,11 @@ void put(float* to, const std::vector<uint32_t>& from, size_t at) {
 void answers() {
     gPlayerParts.stepMachine = [](StateMachine& machine, HitReceiver* hits, uint32_t busy) {
         note("2927a0," + hex(a3(&machine)) + "," + hex(a3(hits)) + "," + hex(busy) + "," + hex(uint16_t(machine.slot ? machine.action().request : 0)));
+        Player& p = *linkMade();
+        if (gWalks != 0.0f && p.m5FC->m24 != 0.0f) {
+            p.m3E8 = p.m5FC->m2C;
+            albw::way_along(p.m59C, p.m5FC->m2C, p.m5FC->m24 * gWalks);
+        }
     };
     gPlayerParts.updateCE = [](StateMachine& machine) { note("2904f8," + hex(a3(&machine))); };
     gPlayerParts.stateKind = [](StateMachine& machine) {
@@ -152,6 +160,8 @@ std::pair<void*, size_t> field(const std::string& n, Player& p) {
     if (n == "m7c") return at(p.m614->m7C);
     if (n == "mcd") return at(p.m614->mBC[0xCD - 0xBC]);
     if (n == "request") return at(p.m614->action().request);
+    if (n == "frames") return at(p.m614->frames);
+    if (n == "keeps") return at(p.m614->mBC[0xD0 - 0xBC]);
     if (n == "found") return at(p.m5F4->m3BAE);
     if (n == "foundword") return at(p.m5F4->m3BA4);
     if (n == "nohow") return at(p.m618->m30);
@@ -206,6 +216,7 @@ bool linkFrameOp(const std::string& text, std::string& answer, std::string& bloc
     answer = "-";
     if (verb == "on") {
         gKind = 0;
+        gWalks = 0.0f;
         gWalls = {0};
         gPlace = {0, 0, 0, 0};
         gWay = {0, 0, 0};
@@ -226,6 +237,14 @@ bool linkFrameOp(const std::string& text, std::string& answer, std::string& bloc
         gone(w.at(0), p);
     } else if (verb == "button") {
         p.m694[x(0)].player = x(1) ? &p : nullptr;
+    } else if (verb == "whole") {
+        const PlayerParts answered = gPlayerParts;
+        gPlayerParts = gGame;
+        gPlayerParts.stepMachine = answered.stepMachine;
+        gPlayerParts.updateCE = answered.updateCE;
+        gPlayerParts.show = answered.show;
+    } else if (verb == "walks") {
+        gWalks = albw_f32_from_bits(x(0));
     } else if (verb == "stick") {
         auto& pad = *static_cast<sead::ControllerBase*>(p.m5FC->input);
         for (size_t i = 0; i < 2; ++i)
@@ -289,6 +308,14 @@ bool linkFrameOp(const std::string& text, std::string& answer, std::string& bloc
         if (verb == "calc") {
             p.calc();
             answer = "0;";
+        } else if (verb == "play") {
+            uint32_t moved = 0;
+            for (uint32_t i = 0; i < x(0); ++i)
+                if (p.mayCalc()) {
+                    p.calc();
+                    ++moved;
+                }
+            answer = hex(moved) + ";";
         } else if (verb == "ask") {
             answer = hex(p.askWall(x(0) != 0, int32_t(x(1)))) + ";";
         } else if (verb == "ahead") {

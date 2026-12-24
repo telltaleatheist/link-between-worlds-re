@@ -73,6 +73,8 @@ class LinkMadeOps:
         slot = o.u32(r[0] + 0x48)
         self.log.append('%x,%x,%x,%x,%x' % (pc, *r, struct.unpack('<H', o.o.read(slot + 4, 2))[0]))
         uc.reg_write(o.A.UC_ARM_REG_PC, uc.reg_read(o.A.UC_ARM_REG_LR))
+        if o.link_frame.walks:
+            o.link_frame.walk(uc)
 
     # --- what is compared ---
     def parts(self, at, data, pieces):

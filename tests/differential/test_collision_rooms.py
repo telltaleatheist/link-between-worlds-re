@@ -60,10 +60,14 @@ class Floors(Balls):
 
 def files_of(name):
     """The stage's collision files that are used, by their bytes."""
-    import szs_reader
     stage_name, path, which = STAGES[name]
+    return [('MapActor/' + path % n, file_of(stage_name, (path % n)[:-4])) for n in which]
+
+
+def file_of(stage_name, name):
+    import szs_reader
     files = szs_reader.Sarc(szs_reader.yaz0_decompress(szs_reader.open_dump(os.environ['ALBW_DUMP']).read('Archive/%s.szs' % stage_name)))
-    return [('MapActor/' + path % n, Floors(bytes(files.read(files.find('World/MapActor/' + path % n))))) for n in which]
+    return Floors(bytes(files.read(files.find('World/MapActor/%s.kcl' % name))))
 
 
 def ways(r, places, shapes, top):

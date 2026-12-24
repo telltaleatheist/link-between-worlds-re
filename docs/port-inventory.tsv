@@ -2626,7 +2626,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0014DBF4	400	honest	src/work8/lead/matched_1020/0014DBF4_replace_drafter_1211.cpp	unknown	no evidence				layout		
 0014DD84	80	honest	src/work7/gpt23/func_0014DD84.cpp	unknown	no evidence				layout		
 0014DDD4	24	honest	src/work7/gpt15/func_0014DDD4.cpp	enemies	vtable: 2 labelled in its table(s) agree				free		0014DDEC
-0014DDEC	172	honest	src/work8/lead/matched_1020/0014DDEC_replace_pragma1126.c	enemies	sandwich: 3 unlabelled between 0014DDD4 and 0014E024	src/game/actor/actor.cpp albw::Actor006F64F4::mayCalc	actor_life		casts		
+0014DDEC	172	honest	src/work8/lead/matched_1020/0014DDEC_replace_pragma1126.c	enemies	sandwich: 3 unlabelled between 0014DDD4 and 0014E024	src/game/actor/actor.cpp albw::Actor006F64F4::mayCalc	actor_life,link_walks_house,link_walks_house_drawn,link_walks_field,link_walks_field_drawn,link_walks_pool,link_walks_pool_drawn		casts		
 0014DE98	128	honest	src/work7/ds1/func_0014DE98.cpp	enemies	sandwich: 3 unlabelled between 0014DDD4 and 0014E024				free		
 0014DF18	268	unmatched		unknown	no evidence						
 0014E024	276	unmatched		enemies	vtable: 1 labelled in its table(s) agree						0014E138
@@ -4861,7 +4861,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001DE330	64	honest	src/work4/agent6/func_001DE330.cpp	player	sandwich: 10 unlabelled between 001DDDF0 and 001DE420				layout		
 001DE370	8	honest	src/work4/agent6/func_001DE370.cpp	player	sandwich: 10 unlabelled between 001DDDF0 and 001DE420				layout		001DE378
 001DE378	168	honest	src/work4/agent6/func_001DE378.cpp	player	sandwich: 10 unlabelled between 001DDDF0 and 001DE420				layout		
-001DE420	1336	honest	src/work8/lead/matched_1020/001DE420_replace_prov1.cpp	player	symbol: Player::calc() (inferred descriptive name; matched)	src/game/player/player_frame.cpp albw::player::Player::calc	link_frame,link_frame_gauge,link_frame_stick,link_frame_wall		layout		
+001DE420	1336	honest	src/work8/lead/matched_1020/001DE420_replace_prov1.cpp	player	symbol: Player::calc() (inferred descriptive name; matched)	src/game/player/player_frame.cpp albw::player::Player::calc	link_frame,link_frame_gauge,link_frame_stick,link_frame_wall,link_walks_house,link_walks_house_drawn,link_walks_field,link_walks_field_drawn,link_walks_pool,link_walks_pool_drawn		layout		
 001DE958	252	honest	src/work8/lead/matched_1020/001DE958_replace_prov1.cpp	player	string: SE_PL_Shield_GARD (1)				layout		
 001DEA54	2536	honest	src/work8/lead/matched_1020/001DEA54_replace_prov1.cpp	player	sandwich: 1 unlabelled between 001DE958 and 001DF43C	src/game/player/player.cpp albw::player::Player::Player, makeSlots	link_made		layout		
 001DF43C	60	honest	src/work4/agent8/func_001DF43C.cpp	player	symbol: Player::~Player (D1)	src/game/player/player.cpp albw::player::Player::~Player	link_made		layout		
@@ -10300,7 +10300,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00340704	416	unmatched		unknown	no evidence	src/game/player/player_move.cpp albw::player::PlayerPart604::enter	link_move				
 003408A4	16	honest	src/work7/gpt18/func_003408A4.cpp	unknown	no evidence	src/work7/gpt18/func_003408A4.cpp (upstream source, built natively)	upstream_unknown_9		free		
 003408B4	200	unmatched		unknown	no evidence						
-0034097C	2180	unmatched		unknown	no evidence	src/game/player/player_good_place.cpp albw::player::PlayerPart604::ballsAndEdge	link_good_place,link_good_place_kept,link_good_place_room				
+0034097C	2180	unmatched		unknown	no evidence	src/game/player/player_good_place.cpp albw::player::PlayerPart604::ballsAndEdge	link_good_place,link_good_place_kept,link_good_place_room,link_rooms,link_rooms_edge,link_rooms_water,link_rooms_ice,link_walks_house,link_walks_house_drawn,link_walks_field,link_walks_field_drawn,link_walks_pool,link_walks_pool_drawn				
 00341200	32	honest	src/work7/gpt18/func_00341200.cpp	unknown	no evidence				layout		
 00341220	12	honest	src/work8/lead/matched_1020/00341220.cpp	unknown	no evidence				layout		0034122C
 0034122C	20	honest	src/work8/opus_tiny/f34122C.cpp	unknown	no evidence	src/work8/opus_tiny/f34122C.cpp (upstream source, built natively)	upstream_unknown_9		free		
@@ -10313,17 +10313,17 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003417D0	8	honest	src/work4/agent2/b5/func_001E536C.cpp	unknown	no evidence	src/game/player/player_move.cpp albw::player::PlayerPart604::asked3417D0	link_move		free		
 003417D8	224	honest	src/work8/lead/matched_1020/003417D8_replace_pragma1126.c	unknown	no evidence	src/game/player/link_touch.cpp albw::player::PlayerPart604::asked3417D8	link_touch_kept		casts		
 003418B8	40	honest	src/work7/gpt18/func_003418B8.cpp	unknown	no evidence	src/game/player/player_move.cpp albw::player::PlayerPart604::asked3418B8	link_move		free		
-003418E0	340	unmatched		unknown	no evidence	src/game/player/player_good_place.cpp albw::player::PlayerPart604::ballMeets	link_good_place,link_good_place_kept,link_good_place_room				
-00341A34	508	unmatched		unknown	no evidence	src/game/player/player_good_place.cpp albw::player::PlayerPart604::keepPlace	link_good_place,link_good_place_kept,link_good_place_room				
+003418E0	340	unmatched		unknown	no evidence	src/game/player/player_good_place.cpp albw::player::PlayerPart604::ballMeets	link_good_place,link_good_place_kept,link_good_place_room,link_rooms,link_rooms_edge,link_rooms_water,link_rooms_ice,link_walks_house,link_walks_house_drawn,link_walks_field,link_walks_field_drawn,link_walks_pool,link_walks_pool_drawn				
+00341A34	508	unmatched		unknown	no evidence	src/game/player/player_good_place.cpp albw::player::PlayerPart604::keepPlace	link_good_place,link_good_place_kept,link_good_place_room,link_rooms,link_rooms_edge,link_rooms_water,link_rooms_ice,link_walks_house,link_walks_house_drawn,link_walks_field,link_walks_field_drawn,link_walks_pool,link_walks_pool_drawn				
 00341C30	248	unmatched		unknown	no evidence						
-00341D28	2204	unmatched		unknown	no evidence	src/game/player/player_balls.cpp albw::player::PlayerPart604::hold	link_balls,link_balls_told,link_rooms,link_rooms_water,link_rooms_ice				
+00341D28	2204	unmatched		unknown	no evidence	src/game/player/player_balls.cpp albw::player::PlayerPart604::hold	link_balls,link_balls_told,link_rooms,link_rooms_water,link_rooms_ice,link_rooms_edge,link_walks_house,link_walks_house_drawn,link_walks_field,link_walks_field_drawn,link_walks_pool,link_walks_pool_drawn				
 003425C4	288	unmatched		unknown	no evidence						
 003426E4	128	honest	src/work8/lead/matched_1020/003426E4_replace_pragma1126.c	unknown	no evidence	src/game/player/player_frame.cpp albw::player::PlayerPart604::fall	link_frame_stick,link_frame		casts		
 00342764	60	honest	src/work8/lead/matched_1020/00342764_replace_pragma1126.c	unknown	no evidence	src/game/player/link_touch.cpp albw::player::PlayerPart604::asked342764	link_touch_kept		casts		
 003427A0	80	honest	src/work8/sol1/003427A0.cpp	unknown	no evidence	src/game/player/player_move.cpp albw::player::PlayerPart604::asked3427A0	link_move		free		
 003427F0	8	honest	src/work8/lead/matched_1020/003427F0.cpp	unknown	no evidence	src/game/player/link_touch.cpp albw::player::PlayerPart604::touched (its delegate's way in)	link_touch		layout		003427F8
 003427F8	1068	unmatched		unknown	no evidence	src/game/player/link_touch.cpp albw::player::PlayerPart604::touched	link_touch				
-00342C24	5556	unmatched		unknown	no evidence	src/game/player/player_step.cpp albw::player::PlayerPart604::step	link_step,link_step_drawn				
+00342C24	5556	unmatched		unknown	no evidence	src/game/player/player_step.cpp albw::player::PlayerPart604::step	link_step,link_step_drawn,link_rooms,link_rooms_edge,link_rooms_water,link_rooms_ice,link_walks_house,link_walks_house_drawn,link_walks_field,link_walks_field_drawn,link_walks_pool,link_walks_pool_drawn				
 003441D8	24	honest	src/work8/opus_tiny/f3441D8.cpp	unknown	no evidence	src/game/player/player.h albw::player::PlayerPart604::Place	link_move,link_made		free		
 003441F0	1216	unmatched		unknown	no evidence	src/game/player/player_move.cpp albw::player::PlayerPart604::PlayerPart604	link_move,link_made,title_stops				
 003446B0	4	honest	src/work8/audit_reloc/fix/src/003446B0.cpp	unknown	no evidence	src/game/player/player.h albw::player::PlayerPart604::~PlayerPart604	link_move		free		
@@ -14558,7 +14558,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0042DD38	1080	unmatched		unknown	no evidence	src/game/collision/shape_pair.cpp albw::shapesTouch	collision_pairs,collision_pairs_drawn,collision_pairs_boxes,collision_solids_upright,collision_solids_boxes,collision_solids_capsules				
 0042E170	376	unmatched		unknown	no evidence	src/game/collision/shape_pair.cpp albw::boxTouchesBox	collision_solids_boxes				
 0042E2E8	484	unmatched		unknown	no evidence	src/game/collision/shape_pair.cpp albw::boxTouchesPlane	collision_solids_boxes				
-0042E4CC	808	unmatched		unknown	no evidence	src/game/collision/ball.cpp albw::FileShape::ball	collision_ball,collision_ball_drawn,collision_ball_files_0,collision_ball_files_1,collision_ball_files_2,collision_ball_files_3,collision_rooms_water_0,collision_rooms_water_1,collision_rooms_ice_0,collision_rooms_ice_1,link_rooms,link_rooms_water,link_rooms_ice				
+0042E4CC	808	unmatched		unknown	no evidence	src/game/collision/ball.cpp albw::FileShape::ball	collision_ball,collision_ball_drawn,collision_ball_files_0,collision_ball_files_1,collision_ball_files_2,collision_ball_files_3,collision_rooms_water_0,collision_rooms_water_1,collision_rooms_ice_0,collision_rooms_ice_1,link_rooms,link_rooms_water,link_rooms_ice,link_rooms_edge,link_walks_house,link_walks_house_drawn,link_walks_field,link_walks_field_drawn,link_walks_pool,link_walks_pool_drawn				
 0042E7F4	212	unmatched		unknown	no evidence	src/game/collision/gathered.cpp albw::gatherFaces	collision_gather,collision_gather_world,collision_gather_files_0,collision_gather_files_1,collision_gather_files_2,collision_gather_files_3				
 0042E8C8	200	unmatched		unknown	no evidence						
 0042E990	1568	unmatched		unknown	no evidence	src/game/collision/file_tree.cpp albw::visitCubeAt	collision_tree,collision_tree_drawn,collision_tree_ends,collision_tree_files_0,collision_tree_files_1,collision_tree_files_2,collision_tree_files_3				
@@ -14594,7 +14594,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00433944	376	unmatched		unknown	no evidence	src/game/actor/profile_file.cpp albw::findHitWeapon	actor_profile,actor_profile_player				
 00433ABC	76	unmatched		unknown	no evidence	src/game/collision/file_face.cpp albw::FileFace	collision_line,collision_line_drawn,collision_line_files_0,collision_line_files_1,collision_line_files_2,collision_line_files_3				
 00433B08	600	unmatched		unknown	no evidence	src/game/actor/profile_file.cpp albw::hitWeaponName	actor_profile,actor_profile_player				
-00433D60	1228	unmatched		unknown	no evidence	src/game/collision/ball.cpp albw::MovedFileShape::ball	collision_ball,collision_ball_drawn,collision_ball_files_0,collision_ball_files_1,collision_ball_files_2,collision_ball_files_3,collision_rooms_water_0,collision_rooms_water_1,collision_rooms_ice_0,collision_rooms_ice_1,link_rooms,link_rooms_water,link_rooms_ice				
+00433D60	1228	unmatched		unknown	no evidence	src/game/collision/ball.cpp albw::MovedFileShape::ball	collision_ball,collision_ball_drawn,collision_ball_files_0,collision_ball_files_1,collision_ball_files_2,collision_ball_files_3,collision_rooms_water_0,collision_rooms_water_1,collision_rooms_ice_0,collision_rooms_ice_1,link_rooms,link_rooms_water,link_rooms_ice,link_rooms_edge,link_walks_house,link_walks_house_drawn,link_walks_field,link_walks_field_drawn,link_walks_pool,link_walks_pool_drawn				
 0043422C	160	honest	src/work8/lead/matched_1020/0043422C_replace_pragma1126.c	unknown	no evidence	src/game/collision/file_shape.cpp albw::MovedFileShape::updateBox	collision_shape		casts		
 004342CC	332	unmatched		unknown	no evidence						
 00434418	320	unmatched		unknown	no evidence						
@@ -16809,16 +16809,16 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004A7544	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_14		free		
 004A7548	184	unmatched		unknown	no evidence	src/game/common/object_0070a500.cpp albw::Pool48::Pool48	startup_h_tasks				
 004A7600	32	honest	src/work7/ds7/hid/init10.cpp	unknown	no evidence	src/work7/ds7/hid/init10.cpp (upstream source, built natively)	upstream_unknown_14		free		
-004A7620	2272	unmatched		unknown	no evidence	src/game/collision/moved_ball.cpp albw::CollisionMgr::ball	collision_moved_world,collision_moved_stops,collision_moved_water_0,collision_moved_water_1,collision_moved_ice_0,collision_moved_ice_1,collision_rooms_water_0,collision_rooms_water_1,collision_rooms_ice_0,collision_rooms_ice_1,link_rooms,link_rooms_water,link_rooms_ice				
+004A7620	2272	unmatched		unknown	no evidence	src/game/collision/moved_ball.cpp albw::CollisionMgr::ball	collision_moved_world,collision_moved_stops,collision_moved_water_0,collision_moved_water_1,collision_moved_ice_0,collision_moved_ice_1,collision_rooms_water_0,collision_rooms_water_1,collision_rooms_ice_0,collision_rooms_ice_1,link_rooms,link_rooms_water,link_rooms_ice,link_rooms_edge,link_walks_house,link_walks_house_drawn,link_walks_field,link_walks_field_drawn,link_walks_pool,link_walks_pool_drawn				
 004A7F00	304	unmatched		graphics-code	symbol: ModelMgr(*data_00709D28)::regist(Model*, s32)	src/game/collision/collision_mgr.cpp albw::CollisionMgr::addToRoom	actor_life				
 004A8030	724	unmatched		unknown	no evidence	src/game/collision/collision_mgr.cpp albw::CollisionMgr::line	collision_line_world,collision_line_water,collision_line_ice				
 004A8304	48	honest	src/work7/gpt28/func_004A8304.cpp	unknown	no evidence	src/game/collision/collision_mgr.cpp albw::CollisionMgr::remove	read_ahead_strip		layout		
 004A8334	560	unmatched		unknown	no evidence	src/game/collision/gathered.cpp albw::gatherColliders	collision_gather,collision_gather_world,collision_gather_files_0,collision_gather_files_1,collision_gather_files_2,collision_gather_files_3				
-004A8564	172	honest	src/work8/lead/matched_1020/004A8564.cpp	unknown	no evidence	src/game/collision/gathered.cpp albw::gatherAround	collision_gather,collision_gather_world,collision_gather_files_0,collision_gather_files_1,collision_gather_files_2,collision_gather_files_3,collision_rooms_water_0,collision_rooms_water_1,collision_rooms_ice_0,collision_rooms_ice_1,link_rooms,link_rooms_water,link_rooms_ice		layout		
+004A8564	172	honest	src/work8/lead/matched_1020/004A8564.cpp	unknown	no evidence	src/game/collision/gathered.cpp albw::gatherAround	collision_gather,collision_gather_world,collision_gather_files_0,collision_gather_files_1,collision_gather_files_2,collision_gather_files_3,collision_rooms_water_0,collision_rooms_water_1,collision_rooms_ice_0,collision_rooms_ice_1,link_rooms,link_rooms_water,link_rooms_ice,link_rooms_edge,link_walks_house,link_walks_house_drawn,link_walks_field,link_walks_field_drawn,link_walks_pool,link_walks_pool_drawn		layout		
 004A8610	284	unmatched		unknown	no evidence	src/game/collision/collision_mgr.cpp albw::CollisionMgr::addRooms	next_room_ready,next_room_ask,next_room_maps				
 004A872C	112	honest	src/work8/lead/matched_1020/004A872C.cpp	unknown	no evidence	src/game/collision/collision_mgr.cpp albw::CollisionMgr::startRooms	collision_lists		layout		
 004A879C	404	unmatched		unknown	no evidence	src/game/collision/collision_mgr.cpp albw::CollisionMgr::add	actor_life				
-004A8930	716	unmatched		unknown	no evidence	src/game/collision/gathered.cpp albw::gatherSquares	collision_gather,collision_gather_world,collision_gather_files_0,collision_gather_files_1,collision_gather_files_2,collision_gather_files_3,collision_rooms_water_0,collision_rooms_water_1,collision_rooms_ice_0,collision_rooms_ice_1,link_rooms,link_rooms_water,link_rooms_ice				
+004A8930	716	unmatched		unknown	no evidence	src/game/collision/gathered.cpp albw::gatherSquares	collision_gather,collision_gather_world,collision_gather_files_0,collision_gather_files_1,collision_gather_files_2,collision_gather_files_3,collision_rooms_water_0,collision_rooms_water_1,collision_rooms_ice_0,collision_rooms_ice_1,link_rooms,link_rooms_water,link_rooms_ice,link_rooms_edge,link_walks_house,link_walks_house_drawn,link_walks_field,link_walks_field_drawn,link_walks_pool,link_walks_pool_drawn				
 004A8BFC	388	unmatched		unknown	no evidence	src/game/collision/collision_mgr.cpp albw::CollisionMgr::addTargetToRoom	collision_hits_world,collision_hits_stops				
 004A8D80	308	honest	src/work8/lead/matched_1020/004A8D80.cpp	unknown	no evidence	src/game/collision/collision_file.cpp albw::CollisionFile::load	collision_load		layout		
 004A8EB4	140	unmatched		graphics-code	callers: all 2 callers are graphics-code	src/game/collision/collision_file.cpp albw::CollisionFile::load	collision_load				
@@ -21344,7 +21344,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00589170	1068	unmatched		unknown	no evidence						
 0058959C	40	honest	src/work7/gpt29/func_0058959C.cpp	unknown	no evidence				layout		
 005895C4	232	honest	src/work8/opus7/005895C4.cpp	unknown	no evidence				free		
-005896AC	940	unmatched		unknown	no evidence	src/game/collision/moved_ball.cpp albw::Collider::ball	collision_moved,collision_moved_world,collision_moved_water_0,collision_moved_ice_0,collision_rooms_water_0,collision_rooms_water_1,collision_rooms_ice_0,collision_rooms_ice_1,link_rooms,link_rooms_water,link_rooms_ice				
+005896AC	940	unmatched		unknown	no evidence	src/game/collision/moved_ball.cpp albw::Collider::ball	collision_moved,collision_moved_world,collision_moved_water_0,collision_moved_ice_0,collision_rooms_water_0,collision_rooms_water_1,collision_rooms_ice_0,collision_rooms_ice_1,link_rooms,link_rooms_water,link_rooms_ice,link_rooms_edge,link_walks_house,link_walks_house_drawn,link_walks_field,link_walks_field_drawn,link_walks_pool,link_walks_pool_drawn				
 00589A58	12	honest	src/work5/templater/gen/func_00589A58.cpp	unknown	no evidence				layout		
 00589A64	16	honest	src/work5/templater/gen/func_00589A64.cpp	unknown	no evidence	src/game/collision/collider.h albw::Collider::first (whether it has a shape of its own)	actor_life		layout		
 00589A74	24	honest	src/work7/gpt21/func_00589A74.cpp	unknown	no evidence	src/game/player/link_walk.cpp albw::player::insideActor (inline)	link_walk_inside		layout		

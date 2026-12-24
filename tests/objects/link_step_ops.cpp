@@ -152,7 +152,7 @@ void answers() {
     };
     gStepParts.ball = [](const albw::LineQuery& q, float least, float most) {
         const PlayerPart604& moves = *linkMade()->m604;
-        if (q.m08 || q.m10 != 0xFFFF || q.m18 || q.m24 != 0.0f || (q.listener && q.listener != &moves.told))
+        if (q.m08 || q.m10 != 0xFFFF || q.m18 || q.m24 != 0.0f || (q.listener && q.listener != &moves.told && q.listener != &moves.ask3417D0))
             std::abort();
         gTells.clear();
         const bool met = called("ball", (q.place ? words(q.place, 3) : "-") + "," + hex(q.listener != nullptr) + "," + hex(q.number) + "," + hex(q.mask) + "," + words(q.to, 3) + "," + words(q.from, 3) + "," +
@@ -347,7 +347,7 @@ bool linkStepOp(const std::string& text, std::string& answer, std::string& block
         if (x(0) & 8)
             gStepParts.ballsAndEdge = [](PlayerPart604& moves) {
                 called("edge", "");
-                moves.hold(true, true);
+                gGameStep.ballsAndEdge(moves);
             };
     } else if (verb == "from") {
         std::copy(p.m3D0, p.m3D0 + 3, p.m368);

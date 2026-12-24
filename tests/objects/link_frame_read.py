@@ -22,11 +22,14 @@ runs ours. He is made by link_made_read.py's 'lk make'. One op, 'lf' and a verb;
   say place v x y z   0x0053F758's, and what it writes
   say way x y z       what 0x004D891C writes
   calc                0x001DE420
+  whole               from here on only his machine's frame (0x002927A0, 0x002904F8) and what is shown of him (0x001DC9C8) are answered, and what his step asks
+  walks k|0           his machine's frame, answered, makes him go where the stick says, the way it says, k a frame at most
+  play n              what the world does of a frame, n times: may he move (0x0014DDEC), and 0x001DE420 if he may; how often he did
   ask r1 r2           0x001DCE44
   ahead r1            0x0052E620
   slot i              0x001DDAF0: which
 
-'calc', 'ask' and 'ahead' compare what link_made_read.py does, with what was asked, in order; and the entries' words."""
+'calc', 'play', 'ask' and 'ahead' compare what link_made_read.py does, with what was asked, in order; and the entries' words."""
 import struct
 
 import arm_original
@@ -37,8 +40,8 @@ OPS = ('lf',)
 AT = arm_original.HEAP + 0x3B4000   # past link_made_read.py's
 CAMERA, VIEW, ACTOR, OTHER = AT, AT + 0x100, AT + 0x400, AT + 0xB00
 FRAME, ASK, AHEAD, SLOT = 0x001DE420, 0x001DCE44, 0x0052E620, 0x001DDAF0
-# His step, and the balls and the one question of theirs that run in it
-OWN = ((0x00342C24, 0x003441D8), (0x00341D28, 0x003425C4), (0x0052EB7C, 0x0052EB98))
+STEPPED = 0x001DE6B4   # in his frame, after his step
+MAY, WAY = 0x0014DDEC, 0x004D80A4
 MOVE, SHOW, PLACE, HOLD, BLOCKED, KIND, LAST = 0x00342C24, 0x001DC9C8, 0x0053F758, 0x004D891C, 0x0052E454, 0x0053F5E0, 0x002904F8
 STATICS, TAKE_ENTRY, HEAD, SET_FLAG = (0x005E32F8, 0x005C88D4), 0x002DEB34, 0x0053ECB4, 0x004CDF40
 CAMERA_PTR, ACTORS_PTR, WORLD_PTR = 0x00708998, 0x00706E20, 0x00709DF8
@@ -55,7 +58,7 @@ FIELDS = {'quiet': (0, 0x6BB, 1), 'way': (0, 0x3E8, 4), 'held': (0, 0x620, 4), '
           'ground': (0x604, 0x324, 1), 'groundis': (0x604, 0x328, 4), 'groundkind': (0x604, 0x33C, 1), 'weight': (0x604, 0x15C, 4),
           'stood': (0x604, 0x168, 1),
           'state': (0x614, 0x42, 2), 'm20': (0x614, 0x20, 1), 'm7c': (0x614, 0x7C, 1), 'mcd': (0x614, 0xCD, 1),
-          'request': ('action', 4, 2), 'found': (0x5F4, 0x3BAE, 1), 'foundword': (0x5F4, 0x3BA4, 4), 'nohow': (0x618, 0x30, 4), 'isplace': (0x618, 0x2C, 1)}
+          'request': ('action', 4, 2), 'frames': (0x614, 0x44, 4), 'keeps': (0x614, 0xD0, 1), 'found': (0x5F4, 0x3BAE, 1), 'foundword': (0x5F4, 0x3BA4, 4), 'nohow': (0x618, 0x30, 4), 'isplace': (0x618, 0x2C, 1)}
 for _i, _c in enumerate('xyz'):
     FIELDS.update({'at' + _c: (0, 0x3D0 + 4 * _i, 4), 'speed' + _c: (0, 0x3DC + 4 * _i, 4), 'look' + _c: (0, 0x70C + 4 * _i, 4),
                    'pair' + _c: (0, 0x59C + 4 * _i, 4), 'wallat' + _c: (0x5F4, 0x3B40 + 4 * _i, 4), 'wallway' + _c: (0x5F4, 0x3B64 + 4 * _i, 4),
@@ -70,12 +73,16 @@ BUDGET = 100_000_000
 class LinkFrameOps:
     def __init__(self, orig):
         from unicorn import UC_HOOK_CODE
-        self.orig, self.on, self.steps = orig, False, False   # `steps`: his step runs (link_step_read.py)
+        self.orig, self.on, self.steps, self.inside, self.whole, self.walks = orig, False, False, False, False, None   # `steps`: his step runs (link_step_read.py), and `inside` it
+        orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, self._stepped, None, STEPPED, STEPPED))
         for at in (MOVE, SHOW, PLACE, HOLD, BLOCKED, KIND, LAST):
             orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, self._answer, None, at, at))
 
     def _answer(self, uc, pc, size, user):
-        if not self.on or (self.steps and (pc == MOVE or any(a < uc.reg_read(self.orig.A.UC_ARM_REG_LR) < b for a, b in OWN))):
+        if not self.on or self.inside or (self.whole and pc not in (SHOW, LAST)):
+            return
+        if self.steps and pc == MOVE:
+            self.inside = True
             return
         o = self.orig
         r = [o.reg(i) for i in range(4)]
@@ -101,6 +108,19 @@ class LinkFrameOps:
         uc.reg_write(o.A.UC_ARM_REG_R0, back)
         uc.reg_write(o.A.UC_ARM_REG_PC, uc.reg_read(o.A.UC_ARM_REG_LR))
 
+    def _stepped(self, uc, pc, size, user):
+        self.inside = False
+
+    def walk(self, uc):
+        """In place of his machine's frame: the way the stick says, by the game's own function, written where the machine says where he is to go."""
+        o, him = self.orig, self.orig.link_made.player
+        far, way = struct.unpack('<f', o.o.read(o.u32(him + 0x5FC) + 0x24, 4))[0], o.u32(o.u32(him + 0x5FC) + 0x2C)
+        if far == 0:
+            return
+        o.put(him + 0x3E8, way)
+        for k, v in (('R0', him + 0x59C), ('R1', way), ('S0', struct.unpack('<I', struct.pack('<f', far * self.walks))[0]), ('PC', WAY)):
+            uc.reg_write(getattr(o.A, 'UC_ARM_REG_' + k), v)
+
     def put(self, name, v):
         o, him = self.orig, self.orig.link_made.player
         part, off, size = FIELDS[name]
@@ -110,7 +130,7 @@ class LinkFrameOps:
         o = self.orig
         return o.u32(o.u32(o.u32(links_read.SINGLETON) + 0x10) + 0x14) + 0x40 * i
 
-    def _run(self, at, *args):
+    def _run(self, at, *args, n=1):
         o = self.orig
         o.links.log = o.link_made.log = []
         actors = o.u32(ACTORS_PTR)
@@ -118,7 +138,16 @@ class LinkFrameOps:
         kept = place and o.u32(place)
         if place and self.held:
             o.put(place, ACTOR)
-        got = o.course._in_heap(lambda: o.call(at, list(args), budget=BUDGET))
+        moved = 0
+        for _ in range(n):
+            if at == MAY:
+                may = o.course._in_heap(lambda: o.call(MAY, list(args), budget=BUDGET))
+                moved += may
+                if not may:
+                    continue
+            got = o.course._in_heap(lambda: o.call(FRAME if at == MAY else at, list(args), budget=BUDGET))
+        if at == MAY:
+            got = moved
         if place:
             o.put(place, kept)
         entries = ' '.join('%x,%x,%x' % tuple(o.u32(self.entry(i) + a) for a in (0x18, 0x1C, 0x3C)) for i in range(4))
@@ -134,7 +163,7 @@ class LinkFrameOps:
         him = o.link_made.player
         nothing = ('-', [], False)
         if verb == 'on':
-            self.steps = False
+            self.steps, self.inside, self.whole, self.walks = False, False, False, None
             self.on, self.held, self.kind, self.walls, self.place, self.way = True, False, 0, [0], [0] * 4, [0] * 3
             for at in STATICS:
                 o.call(at, [], budget=BUDGET)
@@ -197,6 +226,12 @@ class LinkFrameOps:
                 setattr(self, {'wall': 'walls', 'place': 'place', 'way': 'way'}[w[0]], v)
         elif verb == 'calc':
             return self._run(FRAME, him)
+        elif verb == 'whole':
+            self.whole = True
+        elif verb == 'walks':
+            self.walks = struct.unpack('<f', struct.pack('<I', x(0)))[0] if x(0) else None
+        elif verb == 'play':
+            return self._run(MAY, him, n=x(0))
         elif verb == 'ask':
             return self._run(ASK, him, x(0), x(1))
         elif verb == 'ahead':
