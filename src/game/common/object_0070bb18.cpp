@@ -142,6 +142,18 @@ const Object70BB18Entry* entryOf(const Object70BB18& lights, int32_t kind) {
 
 }  // namespace
 
+// 0x0014FF58
+void Object70BB18::flashSword(const float place[3], uint32_t sword) {
+    constexpr uint8_t kLights[] = {2, 3};   // LightCtrl's "rebound_swordA" and "rebound_swordB"
+    if (sword >= 2)
+        return;
+    if (!sInstance)
+        originalFaults(sword == 0 ? 0x0014FF88 : 0x0014FF7C, "no lights: the first of the two read through null");
+    if (!sInstance->lights[0])
+        originalFaults(0x0026F4F0, "no first light to set off");
+    sInstance->lights[0]->start(kLights[sword], place);
+}
+
 // 0x00522C70. FIX (A): with no lights this and the one below read through null (docs/fixes.md).
 uint32_t Object70BB18::firstNumberOf(const Object70BB18* lights, int32_t room) {
     const Object0070C8E0* const map = Object0070C8E0::sInstance;

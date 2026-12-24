@@ -12,7 +12,7 @@ others, so once the base is there many can be ported at once.
 <!-- actor_map: enemies -->
 | Of the enemies | Functions | Bytes | Matched upstream | Ported | Left | Labeled unknown |
 |---|---:|---:|---:|---:|---:|---:|
-| The base (stories B1 to B16) | 313 | 74,540 | 14,860 | 24,344 | 50,196 | 49,880 |
+| The base (stories B1 to B16) | 311 | 74,360 | 14,792 | 28,548 | 45,812 | 49,700 |
 | Shared by some enemies only | 484 | 109,888 | 34,656 | 1,312 | 108,576 | 20,368 |
 | One enemy maker's own | 3,765 | 923,488 | 272,520 | 8,152 | 915,336 | 279,816 |
 <!-- end -->
@@ -39,17 +39,17 @@ blasts enemies fire (part 4).
 <!-- actor_map: whole -->
 | Whose | Functions | Bytes | Matched upstream | Ported | Of it labeled enemies | Labeled unknown |
 |---|---:|---:|---:|---:|---:|---:|
-| The enemies' base class | 145 | 34,512 | 6,400 | 17,776 | 14,236 | 20,276 |
+| The enemies' base class | 145 | 34,512 | 6,400 | 21,980 | 14,236 | 20,276 |
 | The enemies' reactions to being hit | 134 | 34,300 | 4,840 | 4,796 | 9,664 | 24,636 |
 | The class of every actor | 13 | 1,100 | 564 | 740 | 164 | 936 |
-| The class of everything placed in a room | 79 | 14,400 | 7,656 | 10,376 | 1,324 | 12,668 |
+| The class of everything placed in a room | 79 | 14,400 | 7,656 | 10,444 | 1,324 | 12,668 |
 | One maker's own | 9,933 | 2,321,384 | 833,744 | 77,348 | 872,308 | 1,015,192 |
 | Shared by two makers or more | 2,602 | 552,476 | 217,464 | 30,960 | 183,036 | 245,580 |
-| The game's: used without any actor too | 10,432 | 2,373,314 | 597,164 | 1,169,426 | 45,892 | 1,352,818 |
+| The game's: used without any actor too | 10,432 | 2,373,314 | 597,164 | 1,169,538 | 45,892 | 1,352,818 |
 | Static initializers of the kinds' files | 388 | 228,376 | 133,232 | 0 | 15,128 | 175,000 |
 | The other static initializers | 842 | 213,384 | 107,896 | 57,976 | 0 | 163,688 |
 | Reached by nothing found: unknown | 1,509 | 67,926 | 44,916 | 17,248 | 3,636 | 54,804 |
-| **All** | 26,077 | 5,841,172 | 1,953,876 | 1,386,646 | 1,145,388 | 3,065,598 |
+| **All** | 26,077 | 5,841,172 | 1,953,876 | 1,391,030 | 1,145,388 | 3,065,598 |
 <!-- end -->
 
 The label "enemies" of docs/inventory.md is not the same set: part of it belongs to other actors, and much of the enemies'
@@ -70,7 +70,7 @@ code is labeled unknown.
 **Ported today:** actors made, set up, stepped, held and removed; their models loaded; the lists of collision; shadows; the state machine
 kinds use; and an enemy made, set up, shown, put in its place each frame and destroyed (`src/game/enemies/enemy.h`, `enemy.cpp`, `enemy_draw.cpp`), with what that asks of the placed
 actor (`src/game/actor/placed_actor.cpp`): its models, its targets, and the ground looked at under it; and an enemy moved, put on the ground and kept out of walls and others
-(`enemy_move.cpp`, `src/game/actor/placed_move.cpp`), with what it notes of the ground, what may hit it and what it notes of a hit (`enemy_hit.cpp`). **A stop today:** the rest of the
+(`enemy_move.cpp`, `src/game/actor/placed_move.cpp`), with what it notes of the ground, what may hit it and what it notes of a hit (`enemy_hit.cpp`); and which reaction a hit gives it, and which way it goes (`enemy_react.cpp`). **A stop today:** the rest of the
 class and its reactions. Each of those functions is declared and
 stops at its address in the file of the story that ports it, so a story touches no other's file.
 What belongs to another object (`0x004F790C`, `0x004F8738`, `0x004F9434`, `0x004FC158` and the like) is not declared: its story adds it.
@@ -299,6 +299,64 @@ enemy's model, or somewhere of its own.
 **Where Link looks** (`0x001DDDF0`): at the nearest thing offered him, not further than 95 degrees to a side. +0x850 says when: 1 only when he has stood still
 for 16 frames, 2 when he stands or walks, 3 whatever he does but in his states 2 and 7. Standing still and low on hearts he looks at nothing offered by 1 or 2.
 
+### Which reaction a hit gives
+
+`src/game/enemies/enemy_react.cpp`. A hit names its weapon, an element (fire, sand, ice or none) and a damage, which can be 0. `0x004FB4FC` makes one
+of the 33 reactions (below, "What they share") of that and of how the enemy is at the time:
+
+| Hit by | What it does to the enemy |
+|---|---|
+| The sword | Knocks it back, or only a little when it does no damage. The hit has the number of the swing (the bits 28 up of its +0x38): 1 is one size less, 2 and 4 are one size more |
+| A sword whose number isn't 0 (the bits 26 and 27 there), in the swing 0 | The special death, if it did damage, the enemy was at full life (+0x50C at least +0x50A), is now at 4 below none or less, and its kind has one (bit 27 of +0x59C, which the class sets) |
+| The hammer | A big knock back. One that kills flattens the enemy, or breaks it if its kind breaks (+0x894), but not in the mode 5 or with +0x848 set. Without damage a plain knock back |
+| A bomb | A big knock back |
+| A Bomber | The reaction named DrinkPurple |
+| The lamp | A small knock back |
+| The net | A small knock back, a plain one from 8 damage up |
+| The hookshot, the boomerang | Holds it in place. A small knock back instead: with no life left; where it was touched is of the surface 5, 7 or 9; or it was hurt and its kind can't be held (bit 29 of +0x59C). Without damage on one that is held already it comes back with a sound |
+| The tornado, the hammer's shock | Stops it. The shock does nothing in the modes 2 and 3 (+0x7FC) |
+| A pillar of fire, magic of fire | Throws it up in the modes 0 and 4 (+0x7FC) if it kills it, in the mode 5 always; else a plain knock back |
+| A pillar of ice, a thing of ice | Knocks it back frozen; it stays where it is if its kind is so (+0x895 is 2) or its mode is 5. Without damage a small knock back |
+| Magic of sand | Makes it faint, if a ball as wide as what it wants for walls can be seen (`0x0051E6D0`); else nothing at all |
+| The weapon 18 | The reaction named DalianFaint |
+| The sword's beam, an arrow, a thing thrown, and any other number | Knocks it back, or only a little without damage |
+| Link's shield, his body | Nothing |
+
+Then, in this order:
+
+1. **It is frozen** (bit 21 of +0x5A0). A hit without damage does nothing if it was the tornado, the shock, sand or the weapon 18, and the hookshot and
+   the boomerang come back with a sound. When it has no life left it breaks as ice, whatever hit it, but for one more blow of ice.
+2. **Its kind can't be stunned** (bit 18 of +0x59C): held, stopped by the shock or the tornado, or fainting becomes a small knock back.
+3. **Its kind can't be lifted** (bit 17): thrown up, or stopped by the shock or the tornado, becomes a small knock back.
+
+What the kinds' own code gives the class, by reading it (it can change as the enemy lives, and a kind may answer a hit itself before it comes here):
+
+| Kinds | |
+|---|---|
+| Fall Master, WirtBody, HagureBoss, MediumGanon, BigIceGimos, Tainon | can't be stunned or lifted |
+| Bari, Biri, Gigabari and the two Kata ones, Kyameron, Bee | can't be held when hurt |
+| Amos and the three of its maker, Bubble, IceBubble, Stalfos, Stal | break under the hammer (+0x894 is 1 or 2) |
+| BigIceGimos | is neither flattened nor broken by it (+0x894 is 4) |
+| ShadowLink | has the mode 5 |
+
+No kind was found that sets +0x895 to 2.
+
+**Which way** (`0x004FA174`), always level and one long: away from where it was hit, but for these.
+
+| Reaction | Way |
+|---|---|
+| Stopped by the shock, thrown up, sinking, frozen in place, falling | none |
+| Held by the hookshot or the boomerang, fainting, DrinkPurple | away from Link |
+| The small to the big knock back and the special death | the way Link looks and twice the way from Link to it. The sword's swing 3: the same with where it was hit for Link. The hookshot and the boomerang: away from Link. A bomb: away from where it was hit. Of the lists 3 and 12, what enemies and Link send out: away from where it was hit and two and a half times the way the thing flew; without such a way as the others, but of the list 3 away from where it was hit |
+| Knocked back frozen | the way Link looks and one and a quarter times the way from Link to it |
+
+**How long it isn't hit by the same again** (`0x004FBA3C`), in frames, by the element first: fire 22, ice 50, sand 45. Without one by the weapon: the sword 60, and three more
+counts of 32 and of two numbers of the kind's own (+0x786 and +0x788, 22 when below 0); its beam 30; the hammer, the net and the shock 50; the hookshot 24;
+the tornado 70; the lamp 22; the boomerang, an arrow, a bomb and the rest nothing here.
+
+**A hit taken without a reaction started** (`0x004FC244`): the reaction and the way are worked out all the same, the effects of the one running are stopped, and the blow is
+handed to the reactions (`0x002AFA70`) with the sound of being hurt, SE_EN_DAMAGE or SE_EN_DAMAGE_FIRE, if it hurt. `0x004FBF58` does so with its own hit for 12 frames, and it hurts no one from then on.
+
 ## 2. What they share
 
 <!-- actor_map: shared -->
@@ -311,7 +369,7 @@ for 16 frames, 2 when he stands or walks, 3 whatever he does but in his states 2
 | B5 | What may hit it, and what is noted of a hit | 4 | 3,580 | 0 | 3,580 | 54 |
 | B6 | It sees Link | 7 | 1,548 | 1,204 | 0 | 21 |
 | B7 | Its frame begins: hit, held or dead | 14 | 5,924 | 440 | 140 | 94 |
-| B8 | Which reaction a hit gives, and which way | 8 | 4,384 | 68 | 0 | 31 |
+| B8 | Which reaction a hit gives, and which way | 6 | 4,204 | 0 | 4,204 | 22 |
 | B9 | It dies and leaves something | 7 | 1,340 | 156 | 1,340 | 4 |
 | B10 | The object of the reactions is made | 5 | 4,768 | 444 | 4,428 | 92 |
 | B11 | Knocked back | 33 | 5,992 | 1,780 | 0 | 78 |
@@ -320,7 +378,7 @@ for 16 frames, 2 when he stands or walks, 3 whatever he does but in his states 2
 | B14 | Thrown up and coming back | 11 | 7,328 | 180 | 0 | 0 |
 | B15 | What the kinds ask of the base | 102 | 8,036 | 5,076 | 984 | 97 |
 | B16 | What the reactions share | 58 | 6,384 | 1,984 | 472 | 78 |
-|  | **Together** | 313 | 74,540 | 14,860 | 24,344 | 97 |
+|  | **Together** | 311 | 74,360 | 14,792 | 28,548 | 97 |
 <!-- end -->
 
 The bytes hold what each part needs from outside the class and isn't ported; a function is counted in the first story that
@@ -631,7 +689,7 @@ begin with actor/ in `src/game/`.
 | B5 | What may hit it, and what is noted of a hit | 0 | 0 | 0 | enemy_hit.cpp | every weapon against every resistance | B1, B2 | Opus |
 | B6 | It sees Link | 1,548 | 7 | 1,204 | enemy_sight.cpp | Link in and out of its sight, with and without a wall | B1 | Opus |
 | B7 | Its frame begins: hit, held or dead | 5,784 | 13 | 440 | enemy_frame.cpp | life, timers and flags after each kind of hit | B5 | Opus |
-| B8 | Which reaction a hit gives, and which way | 4,384 | 8 | 68 | enemy_react.cpp | every weapon and way of being hit | B1 | Opus |
+| B8 | Which reaction a hit gives, and which way | 0 | 0 | 0 | enemy_react.cpp | every weapon and way of being hit | B1 | Opus |
 | B9 | It dies and leaves something | 0 | 0 | 0 | enemy_die.cpp | what it leaves for each table and each random number | B2 | Sonnet |
 | B10 | The object of the reactions is made | 340 | 2 | 340 | reactions.h, reactions.cpp | its bytes and its 33 states' names and functions | B1 | Opus |
 | B11 | Knocked back | 5,992 | 33 | 1,780 | reactions_blow.cpp | each function against the original's on made-up enemies | B10 | Opus |

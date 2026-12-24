@@ -152,6 +152,10 @@ public:
     // and the projections taken down. Never called; preserved.
     static void destroy(RenderSingleton* self);
 
+    // 0x0051E6D0: whether a ball `radius` wide at `place` can be seen by either eye, by the planes of the first of the two views
+    // alone. A place with a number that isn't one can. FIX (A): with no singleton it is read through null.
+    static bool ballInView(const RenderSingleton* self, const float place[3], float radius);
+
     // 0x00132A20
     RenderSingleton(sead::Heap* disposerHeap, uint32_t address3ds);
 

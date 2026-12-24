@@ -262,13 +262,18 @@ public:
     void take4FBD44(HitRecord& hit, int32_t a, int32_t b);              // 0x004FBD44
 
     // --- which reaction a hit gives, and which way (enemy_react.cpp) ---
-    static void reflectSound(int32_t weapon, Actor006F64F4* actor, const float place[3], int32_t a);   // 0x004F9880
-    static void wayOf(float out[3], const float place[3], const HitRecord& hit, uint32_t reaction, uint32_t list, const float from[3],
-                      int32_t weapon, uint32_t part);                   // 0x004FA174
-    uint32_t reactionTo(const HitRecord& hit, int32_t a);               // 0x004FB4FC
-    void waitAfter(int32_t weapon, int32_t damage);                     // 0x004FBA3C: how long it isn't hit by the same again
-    void call4FBF58();                                                  // 0x004FBF58
-    void takeHit(HitRecord& hit, uint32_t reaction, int32_t a, int32_t b);   // 0x004FC244
+    // 0x004F9880: the sound of `weapon` coming back: with `a` the hookshot's and the boomerang's, else the sword's, the hammer's and the net's.
+    static void reflectSound(int32_t weapon, Actor006F64F4* actor, const float place[3], int32_t a);
+    // 0x004FA174: which way `reaction` throws what stands at `place`, one long and level, or none: from Link or from `from`, where it was
+    // hit, with the way he looks or the way the hit went (`hit`, read for the lists 3 and 12 alone). `part`: which swing of his sword.
+    static void wayOf(float out[3], const float place[3], const HitRecord* hit, uint32_t reaction, uint32_t list, const float from[3],
+                      int32_t weapon, uint32_t part);
+    uint32_t reactionTo(const HitRecord& hit, int32_t a);               // 0x004FB4FC: which one the hit gives, 0 for none; `a` isn't read
+    void waitAfter(int32_t weapon, int32_t element);                    // 0x004FBA3C: how long it isn't hit by the same again
+    void call4FBF58();                                                  // 0x004FBF58: its hit taken, for 12 frames, and it hurts no one
+    // 0x004FC244: hit by `by` without a reaction of its own started: the blow is shown, with `always` 0 whatever it gives, else only for
+    // one that knocks it back, freezes it in place or stops it; it can't be hit for `frames` (at least 1) if it was hurt.
+    void takeHit(HitRecord& by, uint32_t frames, uint32_t m34, int32_t always);
 
     // --- it dies and leaves something (enemy_die.cpp) ---
     // 0x004F499C: with `drop` what it leaves; it is gone.

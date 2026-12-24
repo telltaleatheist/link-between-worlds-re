@@ -159,6 +159,10 @@ struct Object70BB18 {
     Object70BB18(const Object70BB18&) = delete;
     Object70BB18& operator=(const Object70BB18&) = delete;
 
+    // 0x0014FF58: the first of the two lights flashes at `place` for a sword that comes back: 0 and 1 as its number says, no other.
+    // FIX (A): with no singleton or no light it is read through null.
+    static void flashSword(const float place[3], uint32_t sword);
+
     // 0x00522DDC: +0xF74's fourth set's number, or 3 when either is null. Type 2's model instances give it to
     // 0x004CE804 as their material states' number.
     uint32_t stateNumber() const;

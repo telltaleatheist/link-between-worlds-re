@@ -291,6 +291,7 @@ address	upstream_source	left_out	ours	story
 0014F794	src/work7/ds1/func_0014F794.cpp	yes	src/game/actor/actor.cpp	ALBW-337
 0014FA44	src/work8/lead/matched_1020/0014FA44.cpp	yes	src/game/actor/placed_move.cpp	ALBW-510
 0014FD48	src/work7/gpt23/func_0014FD48.cpp	yes	src/game/actor/actor.cpp	ALBW-337
+0014FF58	src/work7/gpt16/func_0014FF58.cpp	yes	src/game/common/object_0070bb18.cpp	ALBW-525
 0014FF9C	src/work7/ds2/f_0014FF9C.cpp	yes	src/game/player/sword_hit.cpp	ALBW-518
 0014FFEC	src/work8/lead/matched_1020/0014FFEC.cpp	yes	src/game/actor/placed_move.cpp	ALBW-510
 001503F4	src/work8/lead/matched_1020/001503F4.cpp	yes	src/game/actor/placed_move.cpp	ALBW-510

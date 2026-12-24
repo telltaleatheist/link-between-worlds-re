@@ -852,6 +852,19 @@ void RenderSingleton::addToDraw(RenderSingleton* rs, MeshDraw* mesh, int32_t loc
         rs->lockA->unlock();
 }
 
+// 0x0051E6D0
+bool RenderSingleton::ballInView(const RenderSingleton* self, const float place[3], float radius) {
+    if (!self)
+        originalFaults(0x0051E6DC, "no render singleton: how many planes its view has read through null");
+    const H3dCullView& view = self->views[0];
+    for (uint32_t i = 0; i < view.planeCount; ++i) {
+        const float* const p = view.planes[i];
+        if (radius < (p[1] * place[1] + p[2] * place[2]) + (p[3] + p[0] * place[0]))
+            return false;
+    }
+    return true;
+}
+
 PoolSlot* RenderSingleton::takeSlot(ModelInstance* instance) {
     SlotPool& p = poolA;
     if (p.array.ptrNum >= p.array.ptrNumMax)
