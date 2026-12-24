@@ -69,6 +69,15 @@ A plain shape, and lines asked of a collider or of the world:
   pair i a n..    the shape's own function (0x0042D218, 0x0042D464, 0x0042BD5C) for each start, way, length and thickness; a: with an answer
   apart o n..     0x0042D8F4, a place and a line's ends;  lines o n..: 0x0042DA98, two lines' ends;  round f*7: 0x004363B4
   touch i j a n.. 0x0042DD38 for the shapes of the colliders i and j, for each place of i, where it was before, and the same of j; a: with an answer
+  faces n..       the test's own answers to a ball asked of a file's faces (slot +0x14), round and round, each: 1 it is met, 2 it is pushed by the three
+                  that follow; from then on it goes on past the three parts that are stops
+  strike i how n..  its slot +0x08 (0x005896AC), once for each group: the mask, the listener's replies, the ball's place, where it was before, its radius,
+                  how long the way is said to be, and its middle from its place. how: 1 there is a push, 2 a listener, 4 the faces gathered are asked,
+                  0x200 all pushes count
+  roll how l n r s s n..  0x004A7620 on the lists l has bits for, for the actor n in the room r, cut from and to so many radii, once for each group: the mask,
+                  the replies, start and end, the radius, the middle from the place. how: 1 a place is moved, 2 there is a listener, 4 as above, 8 0x004A9F98,
+                  0x10 the place is the end itself, 0x20 no start, 0x40 no end, 0x100 the listener takes the end away then, 0x200 as above; from 0x1000 on: at the listener's so manieth it writes 1
+                  to who wants no more, or with 0x80 to the count of one of the four lists of squares, the bits 0x400 and 0x800
   squares l c n.. 0x004A97F8 for the list l with c gathered before, for each line's two ends
 
 The faces gathered around a ball (a ball's group of numbers as for 'push'; how: 8 it is a steep one):
@@ -140,6 +149,9 @@ WATCHER, WATCHER_TABLE, WATCHER_CODE, WATCHED = AT + 0x440, AT + 0x450, AT + 0x4
 WATCH = struct.pack('<6I', 0xE5903004, 0xE591C000, 0xE483C004, 0xE4832004, 0xE5803004, 0xE12FFF1E)
 WORLD_LINE, SQUARES, TO_LINE, OF_LINES, TURN_ROUND, LINE_CELLS = 0x004A8030, 0x004A97F8, 0x0042D8F4, 0x0042DA98, 0x004363B4, 0x007342FC
 TOUCH = 0x0042DD38
+MOVE_BALL, MOVE_BALL_IN_ROOM, NEW_BALL, BALL_PARTS = 0x004A7620, 0x004A9F98, 0x00432F74, (0x0042E4CC, 0x00433D60, 0x004A8930)
+BALL_SQUARES = (0x007AF404, 0x007342CC, 0x007AF3D4, 0x0073429C)
+BALL_AT = AT + 0x800   # the question, its ends, its place, the push, the ball
 PAIR = {6: 0x0042D218, 9: 0x0042D464, 8: 0x0042BD5C}
 GATHER, FIT, NEAR_ALL, ABOUT = 0x0042E7F4, 0x004ED9F4, 0x004A8564, 0x004A8930
 
@@ -147,6 +159,7 @@ GATHER, FIT, NEAR_ALL, ABOUT = 0x0042E7F4, 0x004ED9F4, 0x004A8564, 0x004A8930
 class CollisionOps:
     def __init__(self, orig):
         self.orig, self.file, self.loaded, self.colliders = orig, 0, set(), []
+        self.faces, self.asked, self.events, self.end_goes = [], 0, None, 0   # how many answers until the listener takes a way's end away
 
     def _whole(self, pieces):
         read = self.orig.o.read
@@ -492,6 +505,95 @@ class CollisionOps:
             out += ' %x;%s;%s;%s;%s;%x,%s' % (met, words(push, 6), words(place, 3), words(ends + 12, 3), told, read(m + 0xBF4C, 1)[0] if m else 0, self._name(u(ASKED)))
         return out
 
+    def _ball_faces(self, uc, pc, size, user):
+        """The slot +0x14 of a shape from a file: (itself, the push, the question)."""
+        if self.events is None:
+            return
+        o = self.orig
+        A, u, read = o.A, o.u32, o.o.read
+        shape, push, q = (uc.reg_read(r) for r in (A.UC_ARM_REG_R0, A.UC_ARM_REG_R1, A.UC_ARM_REG_R2))
+        words = lambda at, n: '.'.join('%x' % v for v in struct.unpack('<%dI' % n, read(at, 4 * n)))
+        room, = struct.unpack('<H', read(q + 0x10, 2))
+        self.events.append('F%x:%s;%s,%s,%s,%s,%x,%x,%x,%s,%s' % ([self._shape(i) for i in range(len(self.colliders))].index(shape), words(push, 6) if push else '-', words(u(q + 0x1C), 3),
+                                                                 words(u(q + 0x20), 3), words(q + 0x24, 1), words(q + 0x2C, 4), u(q + 0xC), u(q + 0x14), room, bytes(read(q + 0x28, 2)).hex(),
+                                                                 self._name(u(ASKED))))
+        how, *way = self.faces[self.asked % len(self.faces)]
+        self.asked += 1
+        if push and how & 2:
+            box = struct.unpack('<6f', read(push, 24))
+            f = struct.unpack('<3f', struct.pack('<3I', *way))
+            o.o.write(push, struct.pack('<6f', *(min(a, b) for a, b in zip(box, f)), *(max(a, b) for a, b in zip(box[3:], f))))
+        uc.reg_write(A.UC_ARM_REG_R0, how & 1)
+        uc.reg_write(A.UC_ARM_REG_PC, uc.reg_read(A.UC_ARM_REG_LR))
+
+    def _told_now(self, uc, pc, size, name):
+        if self.events is None:
+            return
+        self.events.append(name)
+        if name == 'L' and self.end_goes:
+            self.end_goes -= 1
+            if not self.end_goes:
+                self.orig.put(BALL_AT + 0x1C, 0)
+
+    def _ball_op(self, verb, w):
+        """What is asked of a ball on its way, or None for another verb."""
+        o = self.orig
+        u, write, read = o.u32, o.o.write, o.o.read
+        x = lambda i: int(w[i], 16)
+        words = lambda at, n: '.'.join('%x' % v for v in struct.unpack('<%dI' % n, read(at, 4 * n)))
+        if verb == 'faces':
+            self.faces = [[int(n, 16) for n in w[i:i + 4]] for i in range(0, len(w), 4)]
+            self.asked = 0
+            if not o.until.issuperset(BALL_PARTS):
+                from unicorn import UC_HOOK_CODE
+                o.until.update(BALL_PARTS)
+                for at, hook, name in [(at, self._ball_faces, None) for at in BALL_PARTS[:2]] + [(LISTENER_CODE, self._told_now, 'L'), (WATCHER_CODE, self._told_now, 'W')]:
+                    o.hooks.append(o.uc.hook_add(UC_HOOK_CODE, hook, name, at, at))
+                o.uc.ctl_flush_tb()
+            return '-', [], False
+        if verb not in ('strike', 'roll'):
+            return None
+        q, ends, place, push, ball = (BALL_AT + n for n in (0, 0x40, 0x60, 0x70, 0xA0))
+        roll, m, out = verb == 'roll', u(MGR), ''
+        how = x(0 if roll else 1)
+        each = 12 if roll else 13
+        for g in range(6 if roll else 2, len(w), each):
+            v = [int(n, 16) for n in w[g:g + each]]
+            if roll:
+                flag = BALL_SQUARES[how >> 10 & 3] if how & 0x80 else m + 0xBF4C
+                left, number, room = how >> 12, x(2), x(3)
+                write(ends, struct.pack('<6I', *v[2:8]))
+                radius, middle, length = v[8], v[9:12], 0x7FC00000
+            else:
+                flag, left, number, room = m + 0xBF4C, 0, 7, 0x1234
+                write(ends, struct.pack('<6I', *v[5:8], *v[2:5]))
+                radius, length, middle = v[8], v[9], v[10:13]
+            write(LISTENER, struct.pack('<5I', LISTENER_TABLE, TOLD, left, flag, v[1]))
+            write(WATCHER, struct.pack('<2I', WATCHER_TABLE, WATCHED))
+            write(place, bytes(read(ends + 12, 12)))
+            write(push, bytes(0x18))
+            at = ends + 12 if how & 0x10 else place
+            write(q, struct.pack('<4IH2xI', at if how & 1 else 0, LISTENER if how & 2 else 0, 0, number, room, v[0]) + struct.pack(
+                '<3I', 0, 0 if how & 0x40 else ends + 12, 0 if how & 0x20 else ends) + struct.pack('<IBB2x4I', length, how >> 2 & 1, not how & 0x200, radius, *middle))
+            self.events, self.end_goes = [], left if how & 0x100 else 0
+            if how & 0x100:
+                write(LISTENER + 8, bytes(4))
+            if roll:
+                met = o.call(MOVE_BALL_IN_ROOM if how & 8 else MOVE_BALL, [m, q, x(1)], [x(4), x(5)], budget=BUDGET)
+            else:
+                o.call(NEW_BALL, [ball])
+                write(ball + 4, struct.pack('<9I', *v[2:5], *v[5:8], *v[5:8]))
+                write(ball + 0x58, struct.pack('<I', radius))
+                c = self.colliders[x(0)]
+                met = o.call(u(u(c) + 8), [c, push if how & 1 else 0, q, ball], budget=BUDGET)
+            watched = struct.unpack('<%dI' % ((u(WATCHER + 4) - WATCHED) // 4), read(WATCHED, u(WATCHER + 4) - WATCHED))
+            out += ' %x;%s;%s;%s;%s;%s;%s;%s;%x,%s' % (met, words(place, 3), words(push, 6), words(ends, 6), words(q + 0x24, 1), self._told(words, True), ''.join(
+                '(%x,%x)' % watched[i:i + 2] for i in range(0, len(watched), 2)), '/'.join(self.events), read(m + 0xBF4C, 1)[0] if m else 0, self._name(u(ASKED)))
+            self.events = None
+            if m:
+                write(m + 0xBF4C, b'\0')
+        return out, [], False
+
     def _plain_op(self, verb, w):
         """What is asked of plain shapes, or None for another verb."""
         o = self.orig
@@ -571,7 +673,7 @@ class CollisionOps:
         return None
 
     def _world_op(self, verb, w):
-        plain = self._gather_op(verb, w) or self._plain_op(verb, w)
+        plain = self._gather_op(verb, w) or self._ball_op(verb, w) or self._plain_op(verb, w)
         if plain:
             return plain
         o = self.orig

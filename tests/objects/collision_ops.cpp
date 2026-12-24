@@ -20,6 +20,7 @@
 #include "game/collision/file_shape.h"
 #include "game/collision/file_tree.h"
 #include "game/collision/line.h"
+#include "game/collision/moved_ball.h"
 #include "game/collision/shape_line.h"
 #include "game/collision/shape_pair.h"
 #include "game/collision/wall_shapes.h"
@@ -410,13 +411,20 @@ std::string hexOf(const float* v, size_t n) {
     return out;
 }
 
+std::string gOrder;   // who was told or asked of a ball, in order
+
 // Takes down each answer; its replies are the bits of `replies`, round and round, and at the `left`th it writes 1 to `flag`.
 struct Listener final : albw::LineListener {
     bool met(const albw::LineAnswer& a) override {
+        gOrder += gOrder.empty() ? "L" : "/L";
         out += "<" + hexOf(a.normal, 3) + "," + hexOf(a.place, 3) + "," + hexOf(&a.m1C, 1) + "," + hex(a.kind) + "," + hex(a.m24) + "," + hex(a.number) + "," + hex(a.part)
              + "," + hex(a.m34) + "," + hex(a.m38) + (named ? "," + nameOf(CollisionMgr::sAsked) : "") + ">";
-        if (--left == 0)
-            *flag = 1;
+        if (--left == 0) {
+            if (end)
+                *end = nullptr;
+            else
+                *flag = 1;
+        }
         const bool reply = replies & 1;
         replies = replies >> 1 | replies << 31;
         return reply;
@@ -428,11 +436,15 @@ struct Listener final : albw::LineListener {
     std::string out;
     uint32_t left = 0, replies = 0;
     uint8_t* flag = nullptr;
+    const float** end = nullptr;   // a way's end that is taken away then, in place of what is written to `flag`
     bool named = false;   // with the collider that is asked
 };
 
 struct Watcher final : albw::ColliderWatcher {
-    void touched(const uint32_t& number, bool byBall) override { out += "(" + hex(number) + "," + hex(byBall) + ")"; }
+    void touched(const uint32_t& number, bool byBall) override {
+        gOrder += gOrder.empty() ? "W" : "/W";
+        out += "(" + hex(number) + "," + hex(byBall) + ")";
+    }
     std::string out;
 };
 Watcher gWatcher;
@@ -610,6 +622,83 @@ std::string askedAfter(const albw::FileShape& s) {
 void clearFlags() {
     albw::FileQuestion& q = albw::FileQuestion::sNow;
     q.met = q.answered = q.gathering = q.enough = 0;
+}
+
+// The test's own answers to a ball asked of a file's faces, round and round.
+struct FacesAnswer {
+    uint32_t how;
+    float way[3];
+};
+std::vector<FacesAnswer> gFaces;
+size_t gFacesAsked;
+
+bool facesAnswer(albw::FileShape& shape, float push[6], const albw::LineQuery& q) {
+    const auto at = std::find_if(gColliders.begin(), gColliders.end(), [&](const albw::Collider* c) { return c->fileShape == &shape; });
+    char flags[8];
+    std::snprintf(flags, sizeof flags, "%02x%02x", unsigned(q.gathered), unsigned(q.m29));
+    gOrder += (gOrder.empty() ? "F" : "/F") + hex(uint32_t(at - gColliders.begin())) + ":" + (push ? hexOf(push, 6) : "-") + ";" + hexOf(q.to, 3) + "," + hexOf(q.from, 3) + ","
+        + hexOf(&q.m24, 1) + "," + hexOf(&q.m2C, 1) + "." + hexOf(q.m30, 3) + "," + hex(q.number) + "," + hex(q.mask) + "," + hex(q.m10) + "," + flags + ","
+        + Listener::nameOf(CollisionMgr::sAsked);
+    const FacesAnswer& a = gFaces.at(gFacesAsked++ % gFaces.size());
+    if (push && (a.how & 2))
+        for (int i = 0; i < 3; ++i) {
+            push[i] = std::min(push[i], a.way[i]);
+            push[3 + i] = std::max(push[3 + i], a.way[i]);
+        }
+    return a.how & 1;
+}
+
+// A ball asked of the collider `only`, or moved through the world, once for each group of numbers in `w`.
+std::string rolled(const std::vector<std::string>& w, bool roll) {
+    const auto x = [&](size_t i) { return uint32_t(std::stoul(w.at(i), nullptr, 16)); };
+    const uint32_t how = x(roll ? 0 : 1);
+    const size_t each = roll ? 12 : 13;
+    CollisionMgr* const m = CollisionMgr::sInstance;
+    std::string out;
+    for (size_t g = roll ? 6 : 2; g < w.size(); g += each) {
+        float start[3], end[3], place[3], push[6] = {};
+        albw::LineQuery query;
+        for (size_t i = 0; i < 3; ++i) {
+            start[i] = real(w.at(g + (roll ? 2 : 5) + i));
+            end[i] = place[i] = real(w.at(g + (roll ? 5 : 2) + i));
+            query.m30[i] = real(w.at(g + (roll ? 9 : 10) + i));
+        }
+        Listener told;
+        told.named = true;
+        told.replies = x(g + 1);
+        told.left = roll ? how >> 12 : 0;
+        told.flag = how & 0x80 ? reinterpret_cast<uint8_t*>(&albw::gBallSquares[how >> 11 & 1][how >> 10 & 1].count) : m ? &m->stop : nullptr;
+        gWatcher.out.clear();
+        gOrder.clear();
+        query.place = how & 1 ? how & 0x10 ? end : place : nullptr;
+        query.listener = how & 2 ? &told : nullptr;
+        query.number = roll ? x(2) : 7;
+        query.m10 = uint16_t(roll ? x(3) : 0x1234);
+        query.mask = x(g);
+        query.to = how & 0x40 ? nullptr : end;
+        query.from = how & 0x20 ? nullptr : start;
+        told.end = how & 0x100 ? &query.to : nullptr;
+        query.gathered = how >> 2 & 1;
+        query.m29 = (how & 0x200) == 0;
+        query.m2C = real(w.at(g + 8));
+        query.m24 = roll ? NAN : real(w.at(g + 9));
+        bool met;
+        if (roll) {
+            met = (how & 8 ? CollisionMgr::ballInRoom : CollisionMgr::ball)(m, query, x(1), real(w.at(4)), real(w.at(5)));
+        } else {
+            albw::BallShape ball;
+            std::copy(end, end + 3, ball.position);
+            std::copy(start, start + 3, ball.from);
+            std::copy(start, start + 3, ball.last);
+            ball.half = query.m2C;
+            met = gColliders.at(x(0))->ball(how & 1 ? push : nullptr, query, ball);
+        }
+        out += " " + hex(met) + ";" + hexOf(place, 3) + ";" + hexOf(push, 6) + ";" + hexOf(start, 3) + "." + hexOf(end, 3) + ";" + hexOf(&query.m24, 1) + ";" + told.out + ";"
+            + gWatcher.out + ";" + gOrder + ";" + hex(m ? m->stop : 0) + "," + Listener::nameOf(CollisionMgr::sAsked);
+        if (m)
+            m->stop = 0;
+    }
+    return out;
 }
 
 std::string lists() {
@@ -910,6 +999,14 @@ bool collisionOp(const std::string& text, std::string& answer, std::string& bloc
         shapesWhole(img, c);
     } else if (verb == "world") {
         answer = metOf(nullptr, x(0), x(1), x(2), w, 3);
+    } else if (verb == "faces") {
+        gFaces.clear();
+        gFacesAsked = 0;
+        for (size_t i = 0; i < w.size(); i += 4)
+            gFaces.push_back({x(i), {real(w.at(i + 1)), real(w.at(i + 2)), real(w.at(i + 3))}});
+        albw::gBallParts.faces = facesAnswer;
+    } else if (verb == "strike" || verb == "roll") {
+        answer = rolled(w, verb == "roll");
     } else if (verb == "pair") {
         const albw::Shape& s = *gColliders.at(x(0))->shape;
         for (size_t g = 2; g < w.size(); g += 8) {

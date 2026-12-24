@@ -94,7 +94,10 @@ StepParts gStepParts = {
     [](const LineQuery& question, uint32_t layers) { return CollisionMgr::line(CollisionMgr::sInstance, question, layers); },
     [](PlayerPart604::Ground& ground, const LineAnswer& on, int32_t below) { ground.take(on, below != 0); },
     [](PlayerPart604& moves, int32_t tells, int32_t pushed) { moves.hold(tells != 0, pushed != 0); },
-    [](const LineQuery&, float, float) -> bool { notPorted(0x004A7620); },
+    [](const LineQuery& question, float least, float most) {
+        LineQuery asked = question;   // how long the way is, is written into it
+        return CollisionMgr::ball(CollisionMgr::sInstance, asked, 0xFF, least, most);
+    },
     [](PlayerPart604&) { notPorted(0x0034097C); },
     [](PlayerPart604& moves) { moves.roundCorner(); },
     [](uint8_t kind) { sound::groundSound(kind); },

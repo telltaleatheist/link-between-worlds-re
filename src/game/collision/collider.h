@@ -11,6 +11,7 @@
 
 namespace albw {
 
+class BallShape;
 struct LineQuery;
 
 // Told that something touched a collider (its +0x28).
@@ -42,6 +43,9 @@ public:
     void setPlace(const float place[3]);   // 0x004EDAB0: of the shape from a file
     void setPart(uint16_t part);           // 0x004EDB1C: its FileShape::part
 
+    // +0x08 (0x005896AC, moved_ball.cpp): whether `ball` meets one of its shapes, on the way the query says; of one with both the shape from a file
+    // says, when it is near. `push`, when not null, is made to hold how far each pushes the ball out.
+    bool ball(float push[6], const LineQuery& query, const BallShape& ball);
     // +0x0C (0x00589A8C): whether the line meets one of its shapes, and the line's listener takes it (line.h). `push`, when not null, is made
     // to hold how far each moves the line's end.
     bool line(float push[6], const LineQuery& query);

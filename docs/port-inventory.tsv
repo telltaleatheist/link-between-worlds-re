@@ -16809,7 +16809,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004A7544	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_14		free		
 004A7548	184	unmatched		unknown	no evidence	src/game/common/object_0070a500.cpp albw::Pool48::Pool48	startup_h_tasks				
 004A7600	32	honest	src/work7/ds7/hid/init10.cpp	unknown	no evidence	src/work7/ds7/hid/init10.cpp (upstream source, built natively)	upstream_unknown_14		free		
-004A7620	2272	unmatched		unknown	no evidence						
+004A7620	2272	unmatched		unknown	no evidence	src/game/collision/moved_ball.cpp albw::CollisionMgr::ball	collision_moved_world,collision_moved_stops,collision_moved_water_0,collision_moved_water_1,collision_moved_ice_0,collision_moved_ice_1				
 004A7F00	304	unmatched		graphics-code	symbol: ModelMgr(*data_00709D28)::regist(Model*, s32)	src/game/collision/collision_mgr.cpp albw::CollisionMgr::addToRoom	actor_life				
 004A8030	724	unmatched		unknown	no evidence	src/game/collision/collision_mgr.cpp albw::CollisionMgr::line	collision_line_world,collision_line_water,collision_line_ice				
 004A8304	48	honest	src/work7/gpt28/func_004A8304.cpp	unknown	no evidence	src/game/collision/collision_mgr.cpp albw::CollisionMgr::remove	read_ahead_strip		layout		
@@ -16835,7 +16835,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004A9ADC	172	unmatched		unknown	no evidence	src/game/collision/collision_mgr.cpp albw::CollisionMgr::askEverywhere	actor_life				
 004A9B88	84	honest	src/work8/lead/matched_1020/004A9B88_replace_pragma1126.c	unknown	no evidence				layout		
 004A9BDC	956	unmatched		unknown	no evidence						
-004A9F98	2660	unmatched		unknown	no evidence						
+004A9F98	2660	unmatched		unknown	no evidence	src/game/collision/moved_ball.cpp albw::CollisionMgr::ballInRoom	collision_moved_world,collision_moved_stops,collision_moved_water_0,collision_moved_water_1,collision_moved_ice_0,collision_moved_ice_1				
 004AA9FC	676	unmatched		unknown	no evidence						
 004AACA0	172	honest	src/work8/lead/matched_1020/004AACA0_replace_residue_1211.cpp	unknown	no evidence				layout		
 004AAD4C	504	unmatched		unknown	no evidence						
@@ -21344,7 +21344,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00589170	1068	unmatched		unknown	no evidence						
 0058959C	40	honest	src/work7/gpt29/func_0058959C.cpp	unknown	no evidence				layout		
 005895C4	232	honest	src/work8/opus7/005895C4.cpp	unknown	no evidence				free		
-005896AC	940	unmatched		unknown	no evidence						
+005896AC	940	unmatched		unknown	no evidence	src/game/collision/moved_ball.cpp albw::Collider::ball	collision_moved,collision_moved_world,collision_moved_water_0,collision_moved_ice_0				
 00589A58	12	honest	src/work5/templater/gen/func_00589A58.cpp	unknown	no evidence				layout		
 00589A64	16	honest	src/work5/templater/gen/func_00589A64.cpp	unknown	no evidence	src/game/collision/collider.h albw::Collider::first (whether it has a shape of its own)	actor_life		layout		
 00589A74	24	honest	src/work7/gpt21/func_00589A74.cpp	unknown	no evidence	src/game/player/link_walk.cpp albw::player::insideActor (inline)	link_walk_inside		layout		

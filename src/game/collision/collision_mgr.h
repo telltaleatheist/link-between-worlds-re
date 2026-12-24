@@ -121,6 +121,14 @@ public:
     // the rooms that are asked, then of the squares about the line. Whether any was met; then the query's place is moved.
     static bool line(CollisionMgr* mgr, const LineQuery& query, uint32_t layers);
 
+    // In moved_ball.cpp. 0x004A7620: a ball goes its way, longer than `least` of its radii but no more than `most` in steps, else in one go, and
+    // each collider in the lists `layers` has a bit for is asked whether it meets it, from the layer 5 down. Whether one does; then the query's
+    // place is moved out. The steps end at the first that meets something. The query's +0x24 is made how long the way is.
+    static bool ball(CollisionMgr* mgr, LineQuery& query, uint32_t layers, float least, float most);
+    // 0x004A9F98: the same with the lists of one room, the query's +0x10, in place of those of every room Link has been near; 0xFF: its actor's
+    // room, or the one Link is in. With no room it is the other, from 2 to 4 radii in steps.
+    static bool ballInRoom(CollisionMgr* mgr, LineQuery& query, uint32_t layers, float least, float most);
+
     // Lists of colliders that are asked one after the other.
     struct CellLists {
         static constexpr int32_t kMost = 100;

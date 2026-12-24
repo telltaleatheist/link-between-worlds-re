@@ -2060,7 +2060,7 @@ what it is given, and every byte of him and of his parts, over drawn sticks, gau
 | function | story | what for | what the step takes from it |
 |---|---|---|---|
 | `0x004A8564` | ported (docs/collision.md, "The faces gathered") | the faces near him gathered, each step he is free | nothing itself. The list is read by the balls (`0x004A7620`, each question's +0x28) and by the line down |
-| `0x004A7620` | C9 | a ball moved through the world, for `0x00341D28` ("The balls that hold him") | what it met, how far it pushes him, and what his listener is told |
+| `0x004A7620` | ported (docs/collision.md, "A ball") | a ball moved through the world, for `0x00341D28` ("The balls that hold him") | what it met, how far it pushes him, and what his listener is told |
 | `0x0034097C` | L4 | the balls and the edges, when he moves by himself | the same |
 | `0x00341458` | L6, ported | round a corner, in states with flag 0x8000 on the ground | nothing |
 | `0x004EAA74` | L6, ported | the kind of ground told to the sound, last of all | nothing |
@@ -2183,7 +2183,7 @@ Not in it: the effects and sounds of K7 and K15 (his dust and steps; both were a
 | C5 | 76 | 1 | 76 | a line against faces | 0068B2DC |
 | C6 | 3,676 | 6 | 1,060 | the line, and lines against plain shapes | 0042BD5C, 0042D8F4, 0042DA98, 004363B4, 004A8030, 004A97F8 |
 | C8 | 5,696 | 7 | 0 | a ball against plain shapes | 0042A260, 0042AD18, 0042B5DC, 0042B9C8, 0042C2DC, 0042D668, 0042DD38 |
-| C9 | 3,152 | 3 | 3,152 | the moved ball | 00432F74, 004A7620, 004A8930 |
+| C9 | 3,152 | 3 | 3,152 | the moved ball; `0x004A7620` is ported (docs/collision.md, "A ball") | 00432F74, 004A7620, 004A8930 |
 | C10 | 6,992 | 11 | 0 | the other pairs | 0042A9F0, 0042ADDC, 0042B128, 0042B834, 0042BB2C, 0042C7B8, 0042CBE4, 0042D064, 0042D784, 0042E170, 0042E2E8 |
 | C12 | 3,420 | 10 | 1,236 | faces one by one | 0042E7F4, 0042E8C8, 004342CC, 00434418, 004A8334, 004A8564, 004A9178, 004AAD4C, 004ED9F4, 005706B0 |
 | C13 | 2,884 | 2 | 1,028 | the walls round someone flat | 001E9098, 004AAF44 |
