@@ -51,6 +51,8 @@
 #include "place_light_ops.h"
 #include "calc_input_ops.h"
 #include "effect_draw_ops.h"
+#include "effect_entry_ops.h"
+#include "effect_start_ops.h"
 #include "root_step_ops.h"
 #include "calc_ops.h"
 #include "fade_ops.h"
@@ -500,7 +502,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
                                        "rbot", "rvpf", "rvp0", "rstart", "rsclr", "rdpj",
                                        "rcw", "rcb", "rcs", "rcf", "rcdev", "rcup", "rcov", "rcset", "rcent", "rcnt", "rcnone", "rcgo",
                                        "rcon", "rcall", "rcp", "rcshow", "rcinst", "rcslot", "rclist", "rcrow", "rcscene", "rcf74", "rcsc", "rclink",
-                                       "fxon", "fxset", "fxlink", "fxemit", "fxcount", "fxends", "fxspent", "fxstencil", "fxlack", "fxstate", "fxdraw", "fxunlink", "fxcall", "fxkill", "fxpool", "fxfill",
+                                       "fgfill", "fgrand", "fgset", "fgdraw", "fgat", "fgfade", "fgend", "fgahead", "fgpoke", "fgpokes", "fgfile", "fgcount", "fgshape", "fgnofile", "fgfree", "fgtries", "fgcursors", "fgbusy", "fgheap", "fgfull", "fgemit", "fgshapes", "fgpart", "fgmake", "fgguard", "fgroom", "fgwas", "fjread", "fjplace", "fjlink", "fjstart", "fjstep", "fjone", "fjcolor", "fjput", "fjcall", "fjvalue", "fjgroup", "fjword", "fjat", "fjval", "fjentry", "fjdeaf", "fjunmade", "fjdraw", "fxon", "fxset", "fxlink", "fxemit", "fxcount", "fxends", "fxspent", "fxstencil", "fxlack", "fxstate", "fxdraw", "fxunlink", "fxcall", "fxkill", "fxpool", "fxfill",
                                        "fxeye", "fxfog", "fxuse", "fxfrom", "fxhold", "fxnone", "fxplay", "fxview", "fxwrap",
                                        "rkion", "rkinode", "rkiin", "rkicur", "rkipad", "rkistate", "rkistep", "rkicalc", "rkifollow", "rkimove", "rkiset", "rkiwrap", "rksh", "rkscol", "rkv", "rkvm", "rkeset", "rkerec", "rkecap", "rkeuse", "rkestep", "rkeclear", "rkl", "rkdraw", "rkvn", "rkcalc", "rkgive", "rkseen", "rkwork",
                                        "rcmode", "rcfil", "rcplay", "rcentry", "rcfogof", "rcfog", "rcfogs", "rcblank", "rcheight", "rcpin", "rcstep", "rcgone", "rcwire", "rcents", "rcnull", "rcnum", "rchand",
@@ -539,6 +541,10 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
     if (input_ops::op(op, words, x, answer))
         return true;
     if (effect_draw_ops::op(op, words, x, answer))
+        return true;
+    if (effect_start_ops::op(op, words, x, answer))
+        return true;
+    if (effect_entry_ops::op(op, words, x, answer))
         return true;
     if (h_ops::op(op, words, x, gHeap, tm, gTask, answer, blocks))
         return true;

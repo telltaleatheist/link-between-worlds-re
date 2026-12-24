@@ -1809,7 +1809,7 @@ needs his place, way and speed, so H1 and H3; W13's line `0x004A8030` is needed 
 | name | bytes | fns | ran | why it stays there | functions |
 |---|---|---|---|---|---|
 | K7 (ported) | 3,260 | 16 | 932 | an effect starts and stops by its link; reached here only in its first look for one: docs/effects.md, "An effect by its name" | 0010DBB4, 0010F958, 0010F970, 0010FD9C, 001102AC, 001107D8, 00110848, 00110DF0, 00111008, 00111188, 001112A8, 0011130C, 001113A0, 00111C58, 003F7FA0, 003F7FB0 |
-| K8 | 6,624 | 17 | 0 | an effect's emitters; reached once an effect starts, which none did | 00111AA0, 00111F1C, 00112394, 00112448, 001124C8, 00112D2C, 00112EA0, 00112F38, 00112F68, 00112F74, 0011300C, 0011307C, 001130F4, 001132C0, 001132CC, 00113A34, 00113F2C |
+| K8 (ported) | 6,624 | 17 | 0 | an effect's emitters; reached once an effect starts, which none did: docs/effects.md, "An effect started" | 00111AA0, 00111F1C, 00112394, 00112448, 001124C8, 00112D2C, 00112EA0, 00112F38, 00112F68, 00112F74, 0011300C, 0011307C, 001130F4, 001132C0, 001132CC, 00113A34, 00113F2C |
 | K15 | 4,356 | 23 | 520 | a sound starts and stops by its link; the same | 0010F9AC, 00110080, 001100CC, 00110118, 001101DC, 00110244, 00110318, 001108B0, 00110988, 00110AC0, 00110AEC, 00110EE8, 00110FA0, 001118B8, 0014F0F8, 0019A020, 0019A6DC, 001DF624, 001E02B4, 004A6DE0, 00527794, 00569834, 005881C8 |
 | W13 | 1,060 | 2 | 0 | the ray through the collision; for H9 and H11 | 004A8030, 004A97F8 |
 | W16 | 296 | 3 | 296 | the flat Link's files; the two helpers H2 and H3 need, and the heap H9 asks for (all three ported) | 001E1ECC, 002C11E8, 00584C14 |

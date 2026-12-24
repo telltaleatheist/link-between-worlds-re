@@ -137,10 +137,9 @@ def effect_links(c):
                                             ('x', '4f000000', 1), ('x', '1', 0))] +
          [o for off, v in ((0x3B, 0), (0x3C, 0), (0x3B, 1)) for o in ('lnset 0 %x %x' % (off, v), 'lnplay 0 Name %s 0' % one)])
 
-    # Each thing that is not ported
-    for ops, at in ((['lnmake 0', 'lnstart 0 Calls 0', 'lnbegin 0 First'], 0x00111AA0),
-                    (['lnmake 0', 'lnstart 0 Calls 0', 'lnplays 0 e 3 n n 0', 'lnrun 1', 'lnend 0'], 0x004A2934)):
-        case(ready + ops, 'notported@%x' % at)
+    # An effect begun and stepped with nothing answered (test_effect_entry.py has the rest)
+    case(ready + ['lnmake 0', 'lnstart 0 Calls 0', 'lnbegin 0 First'])
+    case(ready + ['lnmake 0', 'lnstart 0 Calls 0', 'lnplays 0 e 3 n n 0', 'lnrun 1', 'lnend 0'], 'fault@4a298c')
     # the sounds' links stepped with nothing going, a sound let go at a thing's end, and one called for by name
     # (startup_sound_play has the rest)
     case(ready + ['lnmake 0', 'lnstart 0 Silent 1', 'lnrun 1', 'lnend 0'])

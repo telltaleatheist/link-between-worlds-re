@@ -69,58 +69,6 @@ void emit(uint32_t at, int32_t shape, EmitterSlot* emitter) {
     gEmitShapes[shape](emitter);
 }
 
-
-// The matrix builder 0x003F4750 and 0x0011410C share (the same instructions in each): localScaled from the scale,
-// the angles (x, then y, then z) and the translation, then local from the angles and the translation alone.
-void buildMatrices(EmitterSlot* e, const float scale[3], const float angle[3], const float t[3]) {
-    {
-        const SinCos x = sinCos(angle[0]), y = sinCos(angle[1]), z = sinCos(angle[2]);
-        float* m = e->localScaled;
-        const float sxsy = x.sin * y.sin;
-        const float m8 = -(scale[0] * y.sin);
-        const float cxcy = x.cos * y.cos, sxcy = x.sin * y.cos, cycz = y.cos * z.cos, cysz = y.cos * z.sin;
-        const float sxsz = x.sin * z.sin;
-        const float m10 = cxcy * scale[2], m9 = sxcy * scale[1], m0 = cycz * scale[0];
-        const float cxsz = x.cos * z.sin, m4 = cysz * scale[0], cxcz = x.cos * z.cos;
-        m[0] = m0;
-        float r6 = y.sin * cxsz;
-        const float r1 = albw_vfp_nmls(cxsz, sxsy, z.cos);
-        const float r2 = albw_vfp_mla(sxsz, cxcz, y.sin);
-        const float r5 = albw_vfp_mla(cxcz, sxsy, z.sin);
-        m[4] = m4;
-        m[8] = m8;
-        r6 = albw_vfp_mls(r6, x.sin, z.cos);
-        m[1] = scale[1] * r1;
-        m[5] = scale[1] * r5;
-        m[9] = m9;
-        m[2] = r2 * scale[2];
-        m[6] = r6 * scale[2];
-        m[10] = m10;
-        m[3] = t[0];
-        m[7] = t[1];
-        m[11] = t[2];
-    }
-    {
-        const SinCos x = sinCos(angle[0]), y = sinCos(angle[1]), z = sinCos(angle[2]);
-        float* m = e->local;
-        const float sxcy = x.sin * y.cos, cxcy = x.cos * y.cos, sxsy = x.sin * y.sin, cxsz = x.cos * z.sin;
-        m[0] = y.cos * z.cos;
-        const float sxsz = x.sin * z.sin, cxcz = x.cos * z.cos;
-        m[4] = y.cos * z.sin;
-        m[8] = -y.sin;
-        const float r6 = y.sin * cxsz;
-        m[1] = albw_vfp_nmls(cxsz, sxsy, z.cos);
-        m[2] = albw_vfp_mla(sxsz, cxcz, y.sin);
-        m[5] = albw_vfp_mla(cxcz, sxsy, z.sin);
-        m[6] = albw_vfp_mls(r6, x.sin, z.cos);
-        m[9] = sxcy;
-        m[10] = cxcy;
-        m[3] = t[0];
-        m[7] = t[1];
-        m[11] = t[2];
-    }
-}
-
 void worldMatrices(EmitterSlot* e) {
     mtx34_multiply(e->world, e->set->matrix, e->local);                     // 0x00114E74
     mtx34_multiply(e->worldScaled, e->set->matrixScaled, e->localScaled);   // 0x00114E74
@@ -184,6 +132,56 @@ float jitterOf(uint32_t drawn, float range) {
 }
 
 }  // namespace
+
+// Inlined in 0x003F4750, 0x0011410C and 0x00113A34 (effect_frame.h)
+void buildMatrices(EmitterSlot* e, const float scale[3], const float angle[3], const float t[3]) {
+    {
+        const SinCos x = sinCos(angle[0]), y = sinCos(angle[1]), z = sinCos(angle[2]);
+        float* m = e->localScaled;
+        const float sxsy = x.sin * y.sin;
+        const float m8 = -(scale[0] * y.sin);
+        const float cxcy = x.cos * y.cos, sxcy = x.sin * y.cos, cycz = y.cos * z.cos, cysz = y.cos * z.sin;
+        const float sxsz = x.sin * z.sin;
+        const float m10 = cxcy * scale[2], m9 = sxcy * scale[1], m0 = cycz * scale[0];
+        const float cxsz = x.cos * z.sin, m4 = cysz * scale[0], cxcz = x.cos * z.cos;
+        m[0] = m0;
+        float r6 = y.sin * cxsz;
+        const float r1 = albw_vfp_nmls(cxsz, sxsy, z.cos);
+        const float r2 = albw_vfp_mla(sxsz, cxcz, y.sin);
+        const float r5 = albw_vfp_mla(cxcz, sxsy, z.sin);
+        m[4] = m4;
+        m[8] = m8;
+        r6 = albw_vfp_mls(r6, x.sin, z.cos);
+        m[1] = scale[1] * r1;
+        m[5] = scale[1] * r5;
+        m[9] = m9;
+        m[2] = r2 * scale[2];
+        m[6] = r6 * scale[2];
+        m[10] = m10;
+        m[3] = t[0];
+        m[7] = t[1];
+        m[11] = t[2];
+    }
+    {
+        const SinCos x = sinCos(angle[0]), y = sinCos(angle[1]), z = sinCos(angle[2]);
+        float* m = e->local;
+        const float sxcy = x.sin * y.cos, cxcy = x.cos * y.cos, sxsy = x.sin * y.sin, cxsz = x.cos * z.sin;
+        m[0] = y.cos * z.cos;
+        const float sxsz = x.sin * z.sin, cxcz = x.cos * z.cos;
+        m[4] = y.cos * z.sin;
+        m[8] = -y.sin;
+        const float r6 = y.sin * cxsz;
+        m[1] = albw_vfp_nmls(cxsz, sxsy, z.cos);
+        m[2] = albw_vfp_mla(sxsz, cxcz, y.sin);
+        m[5] = albw_vfp_mla(cxcz, sxsy, z.sin);
+        m[6] = albw_vfp_mls(r6, x.sin, z.cos);
+        m[9] = sxcy;
+        m[10] = cxcy;
+        m[3] = t[0];
+        m[7] = t[1];
+        m[11] = t[2];
+    }
+}
 
 // 0x006BE07C's lookup (effect_frame.h)
 SinCos sinCos(float angle) {

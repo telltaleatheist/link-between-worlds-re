@@ -36,7 +36,7 @@ import objects_run  # noqa: E402  (the condition test and the literal finder)
 
 ROOT = native.ROOT
 SRC = ['tests/differential/test_effect_frame.py', 'tests/assets/effect_frame_cli.cpp', 'tests/objects/block_image.h',
-       'tests/objects/block_compare.py', 'src/game/effect/effect_frame.h', 'src/game/effect/effect_frame.cpp',
+       'tests/objects/block_compare.py', 'tests/objects/effect_visits.h', 'src/game/effect/effect_data.h', 'src/game/effect/effect_frame.h', 'src/game/effect/effect_frame.cpp',
        'src/game/effect/effect_system.h', 'src/game/effect/effect_system.cpp', 'src/game/effect/effect_tables.h',
        'src/game/sdk/gr_vertex.h',
        'src/game/effect/effect_tables.cpp', 'src/game/effect/effect_heap.h', 'src/game/engine/mtx_math.h',

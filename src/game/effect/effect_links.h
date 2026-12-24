@@ -43,6 +43,7 @@ struct EffectCallGroup {
 
 // One effect a user may call for (0x68 bytes in the file, whose places the offsets are).
 struct EffectCall {
+    uint32_t index = 0;                 // +0x00: its place among the user's, as the file has it
     EffectCallGroup* group = nullptr;   // +0x04
     int32_t material = -1;              // +0x0C: the numbers its names have in the user's three lists, -1 with none
     int32_t option = -1;                // +0x14
@@ -50,25 +51,50 @@ struct EffectCall {
     int16_t resource = 0;               // +0x24: the effect file its emitter set is in, by its number
     uint16_t set = 0xFFFF;              // +0x26: the set's number in it; 0xFFFF when no file has it
     const char* place = "";             // +0x28: the name of the place it is put at
-    uint8_t b30 = 0;                    // +0x30: with no such name, it needs the user's own place
+    uint8_t b30 = 0;                    // +0x30: what it takes of that place (EffectFollow); but for 0, with no such name it needs the
+                                        // user's own
+    uint8_t b31 = 0;                    // +0x31: 1: it stays where it is put first
     uint8_t b32 = 0;                    // +0x32: 1: it needs that in any case
     uint8_t pauseGroup = 0xFF;          // +0x33
     uint8_t endless = 0;                // +0x34: one of the set's emitters never stops, or the file's +0x3A says so
-    uint8_t b37 = 0;                    // +0x37: for a link that is not seen: 0 or 1, it starts no emitters
-    float scale = 0.0f;                 // +0x3C
+    uint8_t b37 = 0;                    // +0x37: for a link that is not seen: 0 or 1, it starts no emitters. As it goes on, 0 ends it, 1 stops
+                                        // it until the link is seen, 2 holds it still, undrawn, 3 leaves it be
+    int16_t ahead = 0;                  // +0x38: the frames it has already gone on for when it starts
+    float scale = 0.0f;                 // +0x3C: these three in the place's own directions
     float move[3] = {};                 // +0x40
-    float turn[3] = {};                 // +0x4C: radians about x, then y, then z
+    float turn[3] = {};                 // +0x4C: in radians, about x, then y, then z
+    float color[3] = {};                // +0x58
+    float alpha = 0.0f;                 // +0x64
+};
+// EffectCall::b30: which way an effect is turned and how large it is.
+enum EffectFollow : uint8_t {
+    kFollowScale = 0,        // as the place is, and as large as its thing
+    kFollowScaleAll = 1,     // that, how far off it is put too
+    kFollowTurn = 2,         // turned as the place is alone
+    kFollowOnlyScale = 3,    // where the place is, as large as its thing, not turned
+    kFollowPosition = 4,     // where the place is alone
 };
 
 // Something a slot, a state or a clip of the thing's by its name, calls out over time (0x3C bytes in the file: the group it
 // calls for is named at +0x08, the frames from and to are at +0x10 and +0x14), with a value the owner is asked for; and the
 // slots (0xC bytes).
 struct EffectValue {
+    uint32_t index = 0;        // +0x00: its place among the user's, as the file has it
     uint32_t m04 = 0;          // +0x04: as the file has it: one that is not 0 goes on when another slot has it too
     const char* slot = "";     // +0x0C
     int32_t from = 0, to = 0;  // +0x10, +0x14: the first frame, and the one after the last
+    uint16_t flags = 0;        // +0x18 (EffectValueFlag): what it has in place of its call's
     uint8_t once = 0;          // +0x1A: its slot's steps don't start it again
     const char* value = "";    // +0x1C
+    float scale = 0.0f;        // +0x20
+    float move[3] = {};        // +0x24
+    float turn[3] = {};        // +0x30
+};
+enum EffectValueFlag : uint16_t {
+    kValuePlace = 1,           // the owner's value of its name is the place
+    kValueScale = 2,
+    kValueMove = 4,            // and the next two, one for each axis
+    kValueTurn = 0x20,         // likewise
 };
 struct EffectValueSlot {
     const char* name = "";     // +0x04
@@ -281,6 +307,10 @@ struct EffectLink {
 // there is none.
 EffectLink* makeEffectLink(Pool40& pool, const EffectLinkArg& arg, sead::Heap* heap);
 
+// 0x004A323C: where an effect is to be, how it is turned and how large: its call's numbers, or its value's in their place, on the
+// place it was started for.
+void placeEffect(float out[12], const EffectCall& call, const EffectValue* value, const EffectLink& link);
+
 // 0x00714AB0: the next effect's number, never 0.
 extern uint32_t gEffectNumber;
 // 0x004A1B9C: the link's effects of that name started, with what it keeps for all of them.
@@ -371,10 +401,15 @@ struct EffectLinkParts {
     void (*endSet)(effect::Slot288& set);                                                      // 0x003F7FA0
     void (*stopSound)(PoolEntry48& entry, int32_t how);                                        // 0x004A6DE0
     uint32_t (*joint)(display::ModelInstance& model, const sead::SafeString& name);            // 0x00564A78: 0xFFFF for none
-    // Not ported: an effect's emitters started, a step of an effect (not 0 once it is over). The sound of an effect's name
-    // (sound_play.h).
+    // An effect's emitters started; a step of an effect (not 0 once it is over).
     void (*startEmitters)(PoolEntry40& entry, const EffectCall& call);                         // 0x00111AA0
     int32_t (*stepEffect)(PoolEntry40& entry);                                                 // 0x004A2934
+    // Not ported: told of an effect that has been given its color, and of each at the end of its step: the lights of the place
+    // it is in, and the light it gives. The original calls them as the virtuals +0x0C and +0x10 of the object at the pool's
+    // +0x38, the only one of its class.
+    void (*colored)(PoolEntry40& entry);                                                       // 0x0020029C
+    void (*stepped)(PoolEntry40& entry);                                                       // 0x001FFE2C
+    // The sound of an effect's name (sound_play.h).
     void (*soundOf)(SoundLink& link, const char* name);                                        // 0x004A6694
 };
 extern EffectLinkParts gEffectLinkParts;

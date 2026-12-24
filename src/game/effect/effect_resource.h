@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <deque>
 #include <map>
+#include <memory>
 #include <vector>
 
 #include "game/sdk/gr_vertex.h"
@@ -21,7 +22,9 @@ struct BlockNode;
 namespace effect {
 
 class EffectHeap;
+class EffectResource;
 class EffectSystem;
+struct EmitterData;
 
 // A pointer word the set-up writes (#847): the 3DS address the original stores, and where its bytes are for ours (in
 // the file or a block of the heap), null where the PC has none (VRAM, a word the file already had, a place past the
@@ -81,6 +84,9 @@ struct EffectEmitter {
     uint8_t* tiled[3] = {};           // the heap's block a texture was tiled into, or null
     bool table = false;               // whether +0x138 was written
     EffectPointer m138;               // +0x138
+    // Ours: its data as numbers, read from `resource`'s file the first time an effect starts it (effect_data.cpp).
+    const EmitterData* read(const EffectResource& resource);
+    std::shared_ptr<const EmitterData> data;
 };
 
 // An emitter set's record (0x3C bytes, an array of them from the effect heap, at the resource's +0x18).

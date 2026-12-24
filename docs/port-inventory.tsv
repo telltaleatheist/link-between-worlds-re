@@ -618,40 +618,40 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00111A14	12	honest	src/work5/templater/gen/func_00111A14.cpp	unknown	no evidence				free		
 00111A20	68	honest	src/work7/gpt15/variants/00111A20/v0.cpp	crt/runtime	sdk: albw-native area 'crt/libc'	src/game/sead/safe_string.h sead::FormatFixedSafeString::vformat	startup_layout,startup_messages		layout		
 00111A64	60	honest	src/work7/gpt15/variants/00111A64/v2.cpp	engine	sdk: albw-native area 'math'	src/game/sead/random.cpp sead::Random::getU32	sound_ranges,startup_save_thread		free		
-00111AA0	440	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'						
+00111AA0	440	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/effect/effect_played.cpp albw::PoolEntry40::startEmitters	effect_entry				
 00111C58	592	unmatched		graphics-code	sandwich: 1 unlabelled between 00111AA0 and 00111EA8	src/game/effect/effect_played.cpp albw::PoolCounters::add	effect_played				
 00111EA8	60	honest	src/work7/gpt15/variants/00111EA8/v1.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'	src/work7/gpt15/variants/00111EA8/v1.cpp (upstream source, built natively)	upstream_graphics_code_1		free		
 00111EE4	12	honest	src/work7/gpt15/func_00111EE4.cpp	engine	sdk: albw-native area 'framework'				free		00111EF0
 00111EF0	44	honest	src/work8/lead/matched_1020/00111EF0_replace_pragma1126.c	engine	sdk: albw-native area 'framework'	src/game/layout/resource_accessor.h ListLink::erase	startup_message_window		casts		
-00111F1C	816	unmatched		unknown	no evidence						
+00111F1C	816	unmatched		unknown	no evidence	src/game/effect/effect_start.cpp albw::effect::EffectSystem::startSet	effect_start				
 0011224C	40	honest	src/work7/gpt23/func_0011224C.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'	src/platform/audio/sound_limits.h albw_audio::sinkPriority	gamesound_limits		layout		00112274
 00112274	224	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'	src/platform/audio/sound_limits.h albw_audio::insertByPriority	sound_limits_player,sound_limits_drawn				
 00112354	16	honest	src/work7/gpt15/refine/00112354_0.cpp	engine	sdk: albw-native area 'framework'	src/game/layout/layout.h GroupContainer::append	startup_layout_build		free		00112364
 00112364	36	honest	src/work8/lead/matched_1020/00112364_replace_pragma1126.c	engine	sdk: albw-native area 'framework'	src/game/sound/sound_parts.h albw::sound::Ring::insertAfter	startup_audio_prepare		casts		
 00112388	12	honest	src/work5/templater/gen/func_00112388.cpp	unknown	no evidence	src/game/effect/effect_emit.cpp albw::effect::effectRandom	effect_particle_start		free		
-00112394	180	unmatched		unknown	no evidence						
-00112448	128	unmatched		unknown	no evidence						
-001124C8	2148	unmatched		unknown	no evidence						
-00112D2C	64	honest	src/work8/lead/matched_1020/00112D2C.c	unknown	no evidence				layout		
+00112394	180	unmatched		unknown	no evidence	src/game/effect/effect_start.cpp albw::effect::EffectSystem::takeEmitter	effect_start				
+00112448	128	unmatched		unknown	no evidence	src/game/effect/effect_start.cpp albw::effect::EffectSystem::takeSet	effect_start				
+001124C8	2148	unmatched		unknown	no evidence	src/game/effect/effect_start.cpp albw::effect::EffectSystem::startEmitter	effect_start				
+00112D2C	64	honest	src/work8/lead/matched_1020/00112D2C.c	unknown	no evidence	src/game/effect/effect_start.cpp albw::effect::EffectSystem::linkDrawn	effect_start		layout		
 00112D6C	4	honest	src/work8/audit_reloc/fix/src/00112D6C.cpp	unknown	no evidence				free		
 00112D70	304	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/sdk/gr_vertex.cpp nn::gr::Vertex::enableArray	gr_vertex_attributes,startup_effect_setup				
 00112EA0	152	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/sdk/gr_vertex.cpp nn::gr::Vertex::setConstant	fissure_marks				
-00112F38	48	honest	src/work7/gpt15/variants/00112F38/v0.cpp	sdk/system	sandwich: 8 unlabelled between 00112EA0 and 001132E8				layout		
-00112F68	12	honest	src/work7/gpt15/func_00112F68.cpp	sdk/system	sandwich: 8 unlabelled between 00112EA0 and 001132E8				free*: wraps		
-00112F74	152	honest	src/work7/ds1/func_00112F74.cpp	sdk/system	sandwich: 8 unlabelled between 00112EA0 and 001132E8				free*: wraps		
-0011300C	112	honest	src/work8/lead/matched_1020/0011300C_replace_pragma1126.c	sdk/system	sandwich: 8 unlabelled between 00112EA0 and 001132E8				layout		
-0011307C	120	honest	src/work8/game_re2/float/barrier/pass/dehacked/0011307C.cpp	sdk/system	sandwich: 8 unlabelled between 00112EA0 and 001132E8				layout		
-001130F4	460	honest	src/work8/lead/matched_1020/001130F4_replace_drafter_1211.cpp	sdk/system	sandwich: 8 unlabelled between 00112EA0 and 001132E8				layout		
-001132C0	12	honest	src/work5/templater/gen/func_001132C0.cpp	sdk/system	sandwich: 8 unlabelled between 00112EA0 and 001132E8				layout		
-001132CC	28	honest	src/work7/gpt15/func_001132CC.cpp	sdk/system	sandwich: 8 unlabelled between 00112EA0 and 001132E8				layout		
+00112F38	48	honest	src/work7/gpt15/variants/00112F38/v0.cpp	sdk/system	sandwich: 8 unlabelled between 00112EA0 and 001132E8	src/game/effect/effect_start.cpp albw::effect::Record60::fill	effect_start		layout		
+00112F68	12	honest	src/work7/gpt15/func_00112F68.cpp	sdk/system	sandwich: 8 unlabelled between 00112EA0 and 001132E8	src/game/effect/effect_start.cpp albw::effect::drawAsShape	effect_start		free*: wraps		
+00112F74	152	honest	src/work7/ds1/func_00112F74.cpp	sdk/system	sandwich: 8 unlabelled between 00112EA0 and 001132E8	src/game/effect/effect_start.cpp albw::effect::Record60::setLook	effect_start		free*: wraps		
+0011300C	112	honest	src/work8/lead/matched_1020/0011300C_replace_pragma1126.c	sdk/system	sandwich: 8 unlabelled between 00112EA0 and 001132E8	src/game/effect/effect_start.cpp albw::effect::Record60::makeBuffer	effect_start		layout		
+0011307C	120	honest	src/work8/game_re2/float/barrier/pass/dehacked/0011307C.cpp	sdk/system	sandwich: 8 unlabelled between 00112EA0 and 001132E8	src/game/effect/effect_start.cpp albw::effect::Record60::take	effect_start		layout		
+001130F4	460	honest	src/work8/lead/matched_1020/001130F4_replace_drafter_1211.cpp	sdk/system	sandwich: 8 unlabelled between 00112EA0 and 001132E8	src/game/effect/effect_start.cpp albw::effect::beginEmitter	effect_start		layout		
+001132C0	12	honest	src/work5/templater/gen/func_001132C0.cpp	sdk/system	sandwich: 8 unlabelled between 00112EA0 and 001132E8	src/game/effect/effect_start.cpp albw::effect::EffectSystem::startEmitter	effect_start		layout		
+001132CC	28	honest	src/work7/gpt15/func_001132CC.cpp	sdk/system	sandwich: 8 unlabelled between 00112EA0 and 001132E8	src/game/effect/effect_start.cpp albw::effect::shaderOf	effect_start		layout		
 001132E8	160	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/sdk/gr_vertex.cpp nn::gr::makeDrawCommands	gr_vertex_commands,startup_model_instance_two				
 00113388	1324	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/sdk/gr_vertex.cpp nn::gr::Vertex::makeEnableCommands	gr_vertex_commands,startup_model_instance_two				
 001138B4	56	unmatched		sdk/system	sandwich: 2 unlabelled between 00113388 and 001139F8						
 001138EC	268	honest	src/work8/lead/matched_1020/001138EC_replace_rauto_1211.c	sdk/system	sandwich: 2 unlabelled between 00113388 and 001139F8	src/game/sdk/gr_vertex.cpp nn::gr::Vertex::disable	gr_vertex_attributes,startup_effect_setup		casts		
 001139F8	4	honest	src/work8/lead/matched_1020/001139F8.cpp	sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/sdk/gx.cpp nn::gx::virtualToPhysical	startup_gfx		free		001139FC
 001139FC	56	honest	src/work7/gpt15/variants/001139FC/v0.cpp	sdk/system	sandwich: 3 unlabelled between 001139F8 and 0011410C	src/game/sdk/gx.cpp nn::gx::virtualToPhysical	startup_gfx		free		
-00113A34	1272	unmatched		sdk/system	sandwich: 3 unlabelled between 001139F8 and 0011410C						00113F2C
-00113F2C	480	unmatched		sdk/system	sandwich: 3 unlabelled between 001139F8 and 0011410C						
+00113A34	1272	unmatched		sdk/system	sandwich: 3 unlabelled between 001139F8 and 0011410C	src/game/effect/effect_start.cpp albw::effect::readEmitter	effect_start				00113F2C
+00113F2C	480	unmatched		sdk/system	sandwich: 3 unlabelled between 001139F8 and 0011410C	src/game/effect/effect_start.cpp albw::effect::chooseSteps	effect_start				
 0011410C	1204	unmatched		sdk/system	sdk: albw-native area 'gsp/graphics'	src/game/effect/effect_frame.cpp albw::effect::jitterEmitter	effect_frame_matrices,effect_frame_update				
 001145C0	64	honest	src/work8/lead/matched_1020/001145C0.c	unknown	no evidence				free		
 00114600	8	honest	src/work4/agent5/b6/func_001E6948.cpp	unknown	no evidence	src/work4/agent5/b6/func_001E6948.cpp (upstream source, built natively)	upstream_unknown_1		free		
@@ -16703,15 +16703,15 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004A274C	8	honest	src/work4/agent5/b6/func_001E6948.cpp	unknown	no evidence	src/work4/agent5/b6/func_001E6948.cpp (upstream source, built natively)	upstream_unknown_14		free		
 004A2754	80	honest	src/work8/lead/matched_1020/004A2754_replace_pragma1126.c	unknown	no evidence	src/game/effect/effect_links.cpp albw::EffectUser::read	effect_links		layout		
 004A27A4	132	unmatched		unknown	no evidence	src/game/effect/effect_links.cpp albw::EffectUser::EffectUser	effect_links				
-004A2828	268	unmatched		unknown	no evidence						
-004A2934	1000	unmatched		unknown	no evidence						
+004A2828	268	unmatched		unknown	no evidence	src/game/effect/effect_played.cpp albw::PoolEntry40::giveColor	effect_entry				
+004A2934	1000	unmatched		unknown	no evidence	src/game/effect/effect_played.cpp albw::PoolEntry40::step	effect_entry				
 004A2D1C	144	unmatched		unknown	no evidence						
 004A2DAC	212	unmatched		unknown	no evidence						
 004A2E80	184	unmatched		unknown	no evidence						
 004A2F38	224	unmatched		unknown	no evidence	src/game/effect/effect_played.cpp albw::PoolEntry40::putAt	effect_put_at,sword_hit				
 004A3018	288	unmatched		unknown	no evidence						
 004A3138	260	unmatched		unknown	no evidence						
-004A323C	1220	unmatched		unknown	no evidence						
+004A323C	1220	unmatched		unknown	no evidence	src/game/effect/effect_played.cpp albw::placeEffect	effect_entry				
 004A3700	52	unmatched		unknown	no evidence	src/game/common/object_0070a500.cpp albw::PoolEntry40::letSetGo	effect_links				
 004A3734	84	honest	src/work8/lead/matched_1020/004A3734_replace_pragma1126.c	unknown	no evidence	src/game/common/object_0070a500.cpp albw::PoolEntry40::PoolEntry40	startup_h_tasks		casts		
 004A3788	100	honest	src/work8/lead/matched_1020/004A3788_replace_prov1.cpp	unknown	no evidence	src/game/effect/effect_played.cpp albw::EffectPlayed::fadeOut	effect_fades,effect_played		layout		

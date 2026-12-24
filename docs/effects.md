@@ -287,7 +287,7 @@ Not counted, because the drawing doesn't reach them: `0x003F4680`, `0x003F4E30`,
 **A set run ahead (`0x003E6F60`, `Slot288::runAhead`)** goes through a number of frames at once with nothing written, so that an effect can start part way
 through. Each frame every emitter of the set is stepped, its particles are moved (+0x18), and its child particles with them (+0x1C), by the code for particles that are
 not written. The emitters go first to last; a drawn frame goes last to first. Once none is alive the set is taken off its list. Its one caller,
-`0x004A2934`, is not ported; it gives the number of frames from the halfword at +0x38 of its data. The first and second handlers go through their list from the
+`0x004A2934`, gives the number of frames from the halfword at +0x38 of its call ("An effect started"). The first and second handlers go through their list from the
 end when the data's flag 0x400 puts new particles there, so always from the newest to the oldest; the third from the head.
 
 **Where a set is (`0x003E6DD4`, `Slot288::setMatrix`)** is given as one matrix with its scale in it. The set keeps it whole (+0x19C), the length of each of its
@@ -851,6 +851,68 @@ to it is its own read.
 startup_effect_resource takes in made-up files (tests/objects/ptcl_file.py) and compares every block made, the file
 and the system's table byte for byte; JackAll itself is taken in by the start-up (startup_render_setup).
 
+## An effect started
+
+`src/game/effect/effect_start.cpp`, and an entry's own part in `effect_played.cpp`. "An effect by its name" below says how a call comes to be started.
+
+**An entry's emitters** (`0x00111AA0`, `PoolEntry40::startEmitters`): the call's set, from its file, in the call's pause group or, with none (0xFF), the link's, every
+emitter of it wanted, at the origin. The entry keeps the set and its generation, and three things to do at its next step: bit 0, put it in its place, but
+not for a call whose +0x30 is 0, which stays at the origin (1,063 of the 3,836 calls); bits 4 and 5, give it its color and its alpha. Before and after, an object at the pool's
++0x38 is asked; it always says yes (`0x004A274C`) and does nothing (`0x004A2748`).
+
+**A set** (`0x00111F1C`, `EffectSystem::startSet`) starts nothing when the file has no such set or fewer emitters are free (+0x328) than it has. Else:
+
+1. The next set with none alive is taken, going round the 128 from the last one taken (`0x00112448`). It starts white, unscaled, at the matrix given, with a generation of its own (+0x490).
+2. It goes last on its group's list of those drawn (`0x00112D2C`).
+3. One random number is drawn for the whole set.
+4. For each emitter the mask asks for, the last one first, the next free of the system's 128 is taken (`0x00112394`) and goes first on its group's list. None free: the set makes do with
+   what it has. An emitter that never stops (data +0x31C is 0x7FFFFFFF) marks the set as endless (+0x284).
+
+**An emitter** (`0x001124C8`, `EffectSystem::startEmitter`):
+
+1. **Its seed** is a new random number (data +8 is 0, 2,212 of the 2,325), the set's own (-1, 54: emitters that are to be alike), or the one the file gives (59: the same
+   every time). Its halves say where in the random vectors it starts.
+2. **It is as new** (`0x001130F4`): no particles, its counts 0, not faded, its wait drawn, the last place it was at taken from the world matrix that whoever had the slot before
+   left there. It is shaken once (`0x0011410C`), as it is at each emission when the data asks for that.
+3. **What draws it**: the third handler with the data's flag 0x400000, else the first or second by its kind. It gets its shader and what its record keeps of the data
+   (`0x00112F74`: its textures' commands, its color rows), and its children's when it has any.
+4. **Its numbers** (`0x00113A34`): the 25 floats at +0x168 from the data, with the shake added; the curves that drive them, with flags for those that move the matrices; the matrices.
+5. **How its particles move** (`0x00113F2C`, on which both of the above run on): which entry of each of the three step tables, by which of turning, scrolling, falling and drag
+   the data has ("What every kind of particle shares").
+6. **A shape of the file's** (data +0x324 is 1, 454 emitters; children, 1): the shape's arrays and constants, then the commands that draw it are written into a buffer of the emitter's
+   own from the effect heap (`0x0011300C`, `0x00112F38`), which goes back when the slot is taken next (`0x0011307C`). A shape with no colors is white.
+
+**A step of an entry** (`0x004A2934`, `PoolEntry40::step`), each frame. It answers 1 once the effect is over.
+
+1. A thing not seen (the link's +0x42) ends an effect whose call's +0x37 is 0.
+2. **An endless group's** effect that has not been told to end asks again when the ground or the option is another than its call wants: its emitters fade, and the call that fits now is started in its place, or none
+   until one does.
+3. By the call's +0x37 while the thing is not seen: 1 stops the set until it is seen again, then starts it anew; 2 holds it still, not drawn; 3 leaves it be. One told to end
+   ends at once but for 3.
+4. With no emitter alive it is over, but for an endless group's.
+5. It is put in its place (below) while bit 0 is set; a call whose +0x31 is 1 (1,629 of them) is put there once and stays.
+6. **Its color and alpha** (`0x004A2828`): the call's times the entry's own (+0x28), once after a start. `0x0020029C` is told.
+7. In its first step it is run ahead by the call's +0x38 (23 calls, 10 to 120 frames: `0x003E6F60`).
+8. `0x001FFE2C` is told.
+
+**Where it goes** (`0x004A323C`, `placeEffect`). The call gives a size, a move and three angles; the value it was started for may have any of the seven in their place (+0x18's bits 1 to 7), and with bit 0 the
+place is the owner's value of its name. Else the place is the call's own, a position alone or a matrix, or the thing's when it has none. With +0x32 set the turn is the thing's whatever the place.
+What the effect takes of its place goes by +0x30:
+
+| +0x30 | calls | turned as the place | sized as the thing | its move sized too |
+|---|---|---|---|---|
+| 0 | 1,063 | yes | yes | no |
+| 1 | 403 | yes | yes | yes |
+| 2 | 731 | yes | no | no |
+| 3 | 12 | no | yes | yes |
+| 4 | 1,627 | no | no | no |
+
+The thing's own size counts only for its own matrix, a position, or with +0x32; for another matrix it is 1. For 2 and 3 the place's axes are made 1 long. The step never asks for 0's place, so its row is what the function would do.
+
+**The tests:** `effect_start` (tests/differential/test_effect_start.py) starts each of the 782 sets of the player's file, plays those that have between them all there is in it to their end, frame by frame, and starts others with
+drawn numbers in their data. `effect_entry` (tests/differential/test_effect_entry.py) puts all 3,836 calls and 1,997 values of the player's links where they go, and
+starts, hides, shows, moves and ends one of each kind. Both have the system, its lists, sets, emitters, particles and trails, the shapes, the buffers and the commands drawn compared after each step.
+
 ## The links
 
 A thing in the game need not know which effects and sounds it has. It has a name (an actor's kind, or "CommonUser" for the effects that are
@@ -972,7 +1034,7 @@ in no list (`0x004A1B9C`).
 3. The next free entry of the pool's 300 is taken (`0x001112A8`), looking on from the last one taken. With none free, nothing starts.
 4. The entry gets what it was started with, the link, and a number of its own (`0x00714AB0`, counted up, never 0). Whoever keeps an effect keeps
    both, and once the entry has another number the effect is over.
-5. Its emitters are made (`0x00111AA0`, not ported) when the call has a set: bit 7. While the thing's model is not drawn (the link's +0x42), a call whose +0x37 is 0
+5. Its emitters are made (`0x00111AA0`: "An effect started") when the call has a set: bit 7. While the thing's model is not drawn (the link's +0x42), a call whose +0x37 is 0
    makes none, and one whose +0x37 is 1 makes none and is marked with bit 2.
 6. A thing with sounds is asked for the sound "el_" and the group's name, cut to 63 letters (`0x0035229C`, `0x003522A8`).
 
@@ -984,7 +1046,7 @@ links stepped, the sounds' only while neither pause of the sound system (+0x79, 
 - A value whose last frame has gone by since the last step is told to end.
 - When the frame is behind the last step's, the clip has gone round: the last step counts as the frame before this one, so only a value that starts at just this frame starts.
 
-Then each effect that goes is stepped (`0x004A2934`, not ported), and one that says it is over leaves the link and its entry is free.
+Then each effect that goes is stepped (`0x004A2934`: "An effect started"), and one that says it is over leaves the link and its entry is free.
 
 **An effect is told to end** (`0x00110848`): bit 3 is set and bit 2 cleared, and an endless one's emitters fade out. **It is stopped at once** (`0x003F7FA0`, `0x003F7FB0`)
 when its link is let go of: each emitter of its set is killed with its particles, as `0x003F7B0C` does it, and the set leaves the list of those drawn. Who has started one
@@ -1095,14 +1157,13 @@ All are FIX (A) in `docs/fixes.md`:
 - In the links, a file read past its end, or a group or slot that names a call or value its user doesn't have: the original reads what follows;
   ours stops. Something missing that the original reads through null stops ours too. An effect that did not start has the number 0 in ours; the original
   leaves what a register held there; the callers ported look at the entry first. A list past those a link has, and an emitter past a set's 16: the original reads what follows; ours stops.
+- As an effect starts: a file, a group, a kind of emitter or a shader past those there are, a set of more than 16 emitters, one of more than 25 curves, an emitter with no data, no room for the commands
+  of a shape: the original goes on in what follows or faults; ours stops. Textures' commands that aren't all in the file are none in ours, and data past the file's end is 0. A call whose +0x30 is
+  above 4 is put as its place is; the original goes on with what its stack held. None of the game's are.
 
 ## Not ported here
 
-- What the links call: a sound started, stepped or ended (listed in "The links"), an effect's emitters made (`0x00111AA0`) and its step (`0x004A2934`),
-  what the pool's ring of links is stepped with (`0x00352034`), and the sound an actor is given (`0x0029788C`).
-- What the links call for effects: started, stepped or ended (listed in "The links"), and a thing's links stepped (`0x003524B0`,
-  `0x00352034`).
-
+- The light of the place an effect is in and the light it gives: `0x0020029C`, told as an effect gets its color, `0x001FFE2C`, told at the end of each step, and `0x00352034`,
+  the world's step of those waiting for theirs.
 - What sends a GPU block's records (0x0060226C and the GSP request queue under it) and the cache flush: there is no
   GSP on a PC, and the renderer is handed the bytes and the records instead (docs/fixes.md).
-- What runs a set ahead as it starts (`0x004A2934`, the caller of `0x003E6F60`).

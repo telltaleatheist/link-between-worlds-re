@@ -204,6 +204,8 @@ const albw::EffectLinkParts kAnswers = {
         note("4a2934," + hex(entryAt(&entry)));
         return std::count(gOver.begin(), gOver.end(), uint32_t(&entry - Object70A500::sInstance->pool40->entries)) != 0;
     },
+    [](albw::PoolEntry40& entry) { note("20029c," + hex(entryAt(&entry))); },
+    [](albw::PoolEntry40& entry) { note("1ffe2c," + hex(entryAt(&entry))); },
     [](SoundLink& link, const char* name) { note("4a6694," + hex(a3(&link)) + "," + name); },
 };
 

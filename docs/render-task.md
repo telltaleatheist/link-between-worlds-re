@@ -799,7 +799,7 @@ Its set-up makes, from the current heap (the lists' pairs too) except where a he
 | +0x18, +0x34 | the 25 ground materials ("Default", "Ground", "Soil" ... "Close2", from the table at `0x00709B0C` through `0x004B070C`), in a list looked up by name (`0x004A25E4`) and one looked up by number (`0x004A6C60`) |
 | +0x1C, +0x38 | "Option_0" to "Option_9", the same two ways, from the SafeStrings the static initializer `0x0059A5F8` makes at `0x00735DE4` |
 | +0x20 | the 64 light settings' names (`0x00120024`): "FieldLight", "FieldDark" ... "Dummy64", made on the first call behind the guard `0x00709E18` |
-| +0x24 | a 4-byte object (vtable `0x006D2490`), which the pool also keeps at its +0x38 |
+| +0x24 | a 4-byte object (vtable `0x006D2490`), which the pool also keeps at its +0x38: asked and told of as effects start and step (docs/effects.md, "An effect started") |
 | +0x30 | a second pool (`0x004A7548`, 0x28 bytes, vtable `0x006F7FE4`). It holds 256 entries of 0x48 bytes (`0x004A72B4`) and a set of 16 words (`0x004A6D24`), from the heap given. |
 
 A list's add (`0x004A25E4`, `0x004A6C60`) does not check its count against its size. Where the original reads or writes

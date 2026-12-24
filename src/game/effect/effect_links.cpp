@@ -43,8 +43,10 @@ EffectLinkParts gEffectLinkParts = {
     [](effect::Slot288& set) { there(set.system, 0x003F8074).endSet(set); },
     releaseSoundEntry,
     [](display::ModelInstance& model, const sead::SafeString& name) { return model.joint(name); },
-    [](PoolEntry40&, const EffectCall&) { notPorted(0x00111AA0); },
-    [](PoolEntry40&) -> int32_t { notPorted(0x004A2934); },
+    [](PoolEntry40& entry, const EffectCall& call) { entry.startEmitters(call); },
+    [](PoolEntry40& entry) -> int32_t { return entry.step(); },
+    [](PoolEntry40&) { notPorted(0x0020029C); },
+    [](PoolEntry40&) { notPorted(0x001FFE2C); },
     playLinkSoundOf,
 };
 
@@ -71,6 +73,7 @@ void readCalls(EffectCalls& c, const LinkFile& file, uint32_t header) {
     const uint32_t slots = values + 0x3Cu * le32(h + 8);
     const uint32_t names = header + le32(h + 0x14);
     const auto name = [&](const uint8_t* offset, uint32_t pc) { return text(file, names + le32(offset), pc); };
+    const auto real = [](const uint8_t* p) { return albw_f32_from_bits(le32(p)); };
     const auto table = [&](uint32_t offset, int32_t count, uint32_t unit, uint32_t pc) {
         return count > 0 ? at(file, offset, uint64_t(count) * unit, pc) : nullptr;
     };
@@ -78,6 +81,7 @@ void readCalls(EffectCalls& c, const LinkFile& file, uint32_t header) {
     if (const uint8_t* p = table(calls, c.callCount, 0x68, 0x004A1DAC)) {
         c.calls.resize(static_cast<std::size_t>(c.callCount));
         for (EffectCall& call : c.calls) {
+            call.index = le32(p);
             call.material = static_cast<int32_t>(le32(p + 0xC));
             call.option = static_cast<int32_t>(le32(p + 0x14));
             call.light = static_cast<int32_t>(le32(p + 0x1C));
@@ -85,14 +89,18 @@ void readCalls(EffectCalls& c, const LinkFile& file, uint32_t header) {
             call.set = le16(p + 0x26);
             call.place = name(p + 0x28, 0x004A1DB8);
             call.b30 = p[0x30];
+            call.b31 = p[0x31];
             call.b32 = p[0x32];
             call.pauseGroup = p[0x33];
             call.endless = p[0x34];
             call.b37 = p[0x37];
-            call.scale = albw_f32_from_bits(le32(p + 0x3C));
+            call.ahead = static_cast<int16_t>(le16(p + 0x38));
+            call.scale = real(p + 0x3C);
+            call.alpha = real(p + 0x64);
             for (int k = 0; k < 3; ++k) {
-                call.move[k] = albw_f32_from_bits(le32(p + 0x40 + 4 * k));
-                call.turn[k] = albw_f32_from_bits(le32(p + 0x4C + 4 * k));
+                call.move[k] = real(p + 0x40 + 4 * k);
+                call.turn[k] = real(p + 0x4C + 4 * k);
+                call.color[k] = real(p + 0x58 + 4 * k);
             }
             p += 0x68;
         }
@@ -109,10 +117,17 @@ void readCalls(EffectCalls& c, const LinkFile& file, uint32_t header) {
     if (const uint8_t* p = table(values, c.valueCount, 0x3C, 0x004A1EA4)) {
         c.values.resize(static_cast<std::size_t>(c.valueCount));
         for (EffectValue& value : c.values) {
+            value.index = le32(p);
             value.m04 = le32(p + 4);
             value.from = static_cast<int32_t>(le32(p + 0x10));
             value.to = static_cast<int32_t>(le32(p + 0x14));
+            value.flags = le16(p + 0x18);
             value.once = p[0x1A];
+            value.scale = real(p + 0x20);
+            for (int k = 0; k < 3; ++k) {
+                value.move[k] = real(p + 0x24 + 4 * k);
+                value.turn[k] = real(p + 0x30 + 4 * k);
+            }
             value.value = name(p + 0x1C, 0x004A1EB0);
             p += 0x3C;
         }

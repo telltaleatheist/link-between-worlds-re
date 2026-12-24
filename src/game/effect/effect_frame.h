@@ -57,6 +57,9 @@ void unlinkSet(EffectSystem* system, SetSlot* set);
 // as 0x003F3600), one emitter fewer alive in its set (a set left with none counts at the system's +0x474), its slot
 // free again (+0x328) and the emitter taken off its group's list.
 void killEmitter(EffectSystem* system, EmitterSlot* emitter);
+// The two matrices 0x003F4750, 0x0011410C and 0x00113A34 make (the same instructions in each): localScaled from the scale, the angles (x,
+// then y, then z) and the translation, then local from the angles and the translation alone.
+void buildMatrices(EmitterSlot* emitter, const float scale[3], const float angle[3], const float translation[3]);
 // 0x003F4750: each curve's value at the emitter's frame stored at its target; then, with flag 4, the two matrices
 // built from the animated scale, angles and translation. The system is not used.
 void animateEmitter(EffectSystem* system, EmitterSlot* emitter);

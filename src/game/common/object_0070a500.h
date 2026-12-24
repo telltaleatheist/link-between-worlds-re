@@ -55,6 +55,9 @@ struct PoolEntry40 {
     void start(EffectLink& owner, const EffectStart& what, Pool40& pool, uint32_t id);
     // 0x004A2F38: its emitters put at `place`, sized, turned and moved as its call says, and its bit 0 cleared.
     void putAt(const float place[3]);
+    void startEmitters(const EffectCall& call);   // 0x00111AA0: a set of emitters started for it, which its next step puts in its place
+    int32_t step();       // 0x004A2934: one frame of it; not 0 once it is over
+    void giveColor();     // 0x004A2828: its color and alpha given to its set, once after it has started
     void end();        // 0x00110848: told to end; an endless one's emitters fade out
     void letSetGo();   // 0x004A3700: 0x003F7FA0 with its set of emitters, while that is still its own and has one alive
     void letGo();      // inlined in 0x004A19EC and 0x004A1B00: that, its bits 2 and 6 cleared and bit 3 set, and +0x18 cleared
@@ -65,8 +68,9 @@ struct PoolEntry40 {
     uint32_t number = 0;        // +0x1C: 0x00714AB0's
     effect::Slot288* set;       // +0x20
     int32_t id;                 // +0x24: the set's generation when it was started
-    float m28[4];               // +0x28: 0.0, 0.0, 0.0 (0x006A8B44) and 1.0 (0x006A8B40); each start sets all four
-    uint32_t m38, m3C;          // +0x38; +0x3C: bit 2 no emitters wanted, 3 to end, 6 no call fits, 7 emitters started
+    float m28[4];               // +0x28: times its call's color and alpha. 0.0, 0.0, 0.0 (0x006A8B44) and 1.0 (0x006A8B40); each start sets all four
+    uint32_t m38, m3C;          // +0x38; +0x3C: bit 0 it goes where its place goes, 2 no emitters wanted, 3 to end, 4 its color to be given,
+                                // 5 its alpha, 6 no call fits, 7 emitters started
 };
 
 // An entry of the second pool (0x48 bytes; 0x004A72B4): a sound a link has going.

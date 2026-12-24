@@ -91,7 +91,7 @@ PLAY_EFFECTS, PLAY_SOUNDS, CLIP_NAME = 0x0010F958, 0x0010F9AC, 0x005229E8
 FIND_GROUP, BEGIN, STEP_EFFECTS, STEP_SOUNDS, END_EFFECT, END_SET, STOP_SOUND, JOINT = (
     0x00111008, 0x00110DF0, 0x004A1F20, 0x004A6784, 0x00110848, 0x003F7FA0, 0x004A6DE0, 0x00564A78)
 START_EMITTERS, STEP_EFFECT, SOUND_OF = 0x00111AA0, 0x004A2934, 0x004A6694
-NOT_PORTED = (START_EMITTERS, STEP_EFFECT)
+COLORED, STEPPED = NOT_PORTED = (0x0020029C, 0x001FFE2C)
 SOUNDS = (PLAY_SOUNDS, STEP_SOUNDS, STOP_SOUND, SOUND_OF)   # ported (startup_sound_play compares them): answered here when asked
 COLORS = 0x005A3A28   # the static initializer of sead's colors
 GO, SOUND_SYSTEM = 0x003524B0, 0x00711F50
@@ -99,7 +99,7 @@ FADE_OUT, SET_OPTION = 0x004A3788, 0x003521F0
 NUMBER, FIXED_STRING = 0x00714AB0, 0x006F5BF8
 PUT_AT, START_COMMON = 0x004A2F38, 0x004C8AFC
 STOPS = (PLAY_EFFECTS, PLAY_SOUNDS, CLIP_NAME, FIND_GROUP, BEGIN, STEP_EFFECTS, STEP_SOUNDS, END_EFFECT, END_SET, STOP_SOUND, JOINT,
-         START_EMITTERS, STEP_EFFECT, SOUND_OF)
+         START_EMITTERS, STEP_EFFECT, SOUND_OF) + NOT_PORTED
 HAS_ARCHIVE, ITEM_ID, SOUND_INFO, USER_PARAM = 0x0057F260, 0x0056D3E4, 0x00569710, 0x00569884
 START_GO = 0x0019C330
 MAKE_SOUND_ARG, MAKE_SOUND, CLOSE, RESET, END, START_EFFECT, PLACE_OF, INSERT = (
@@ -126,6 +126,7 @@ class LinksOps:
         self.orig = orig
         self.things, self.log, self.places, self.names, self.commons, self.answering = {}, [], {}, {}, [], False
         self.others = ()   # links another module's hooks answer for
+        self.told = None   # startup_effect_entry.py's, for what an effect tells
         self.real_joint = False   # link_made_read.py's: the model's own answer
         self.sounds, self.archive, self.joint, self.entries, self.counters = {}, None, 0xFFFF, [], False
         self.real, self.over, self.started = False, set(), []
@@ -162,9 +163,15 @@ class LinksOps:
             return
         if pc == JOINT and self.real_joint or pc in (PLAY_EFFECTS, PLAY_SOUNDS) and o.reg(0) in self.others:
             return
+        if pc in NOT_PORTED:
+            if not self.told:
+                return o._not_ported(uc, pc, size, user)
+            self.told(pc, o.reg(1))
+            uc.reg_write(o.A.UC_ARM_REG_PC, uc.reg_read(o.A.UC_ARM_REG_LR))
+            return
         if not self.answering:
-            return o._not_ported(uc, pc, size, user) if pc in NOT_PORTED else None
-        if self.real and pc not in NOT_PORTED + SOUNDS + (END_SET, CLIP_NAME):   # a made-up set is no whole one, nor is a clip
+            return
+        if self.real and pc not in (START_EMITTERS, STEP_EFFECT) + SOUNDS + (END_SET, CLIP_NAME):   # a made-up set is no whole one, nor is a clip
             return
         r = [o.reg(i) for i in range(4)]
         if pc in (PLAY_EFFECTS, PLAY_SOUNDS):
