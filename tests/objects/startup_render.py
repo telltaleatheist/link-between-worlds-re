@@ -239,6 +239,7 @@ import startup_calc_draw
 import startup_calc_input
 import startup_effect_draw
 import startup_effect_entry
+import startup_effect_lit
 import startup_effect_start
 import startup_fade  # noqa: E402
 import startup_layout_anim  # noqa: E402
@@ -258,7 +259,7 @@ OPS = ('rtask', 'rprep', 'rpwire', 'rinst', 'r70a', 'rfaders', 'rfmk', 'rscene',
        'rlword', 'rlbyte', 'rlname', 'rlredo', 'rlstate', 'rlblend', 'rlyo', 'rlyt', 'rarc', 'rshb', 'rlytn', 'rtex', 'rtmax', 'rtlong', 'rcmp', 'rmpage', 'rsapp', 'rtred', 'rattach', 'rregf', 'rcre', 'rlay', 'rfmsg', 'rntext', 'rlabel', 'ruinfo', 'rfit', 'rreuse', 'rdefer', 'rcolor', 'rring', 'rkern', 'rtabl', 'rwrite', 'rfarc', 'rldraw', 'rldrawg', 'rldrawer', 'rtdraw', 'rtbox', 'rtmat', 'rpad', 'rplace', 'rldframe', 'rlwmat', 'rpat', 'rfree',
        'rbot', 'rvpf', 'rvp0', 'rstart', 'rsclr', 'rdpj',
        'rtop', 'rfont', 'rpause', 'r850', 'r898', 'rpage', 'rshow', 'rff', 'rgui', 'rlhold', 'rtypes',
-       'rbuf', 'rmsg', 'rpset', 'rtset', 'rproj', 'rcol', 'rflow', 'rtxt', 'rtree', 'rput') + startup_calc.OPS + startup_calc_draw.OPS + startup_calc_input.OPS + startup_effect_draw.OPS + startup_effect_start.OPS + startup_effect_entry.OPS + startup_fade.OPS + startup_layout_anim.OPS + startup_first.OPS + startup_root_step.OPS + startup_title.OPS + startup_item_slot.OPS + startup_touch_button.OPS + startup_item_cell.OPS + startup_window.OPS + startup_play_screen.OPS
+       'rbuf', 'rmsg', 'rpset', 'rtset', 'rproj', 'rcol', 'rflow', 'rtxt', 'rtree', 'rput') + startup_calc.OPS + startup_calc_draw.OPS + startup_calc_input.OPS + startup_effect_draw.OPS + startup_effect_start.OPS + startup_effect_entry.OPS + startup_effect_lit.OPS + startup_fade.OPS + startup_layout_anim.OPS + startup_first.OPS + startup_root_step.OPS + startup_title.OPS + startup_item_slot.OPS + startup_touch_button.OPS + startup_item_cell.OPS + startup_window.OPS + startup_play_screen.OPS
 # 'rtdraw': its parameters, a caller's list and two colors, on the original's side
 PARAMS = arm_original.HEAP + 0x900
 _F32 = lambda v: struct.unpack('<f', struct.pack('<f', v))[0]
@@ -475,6 +476,7 @@ class RenderOps:
         self.effect_draw = startup_effect_draw.EffectDrawOps(self)
         self.effect_start = startup_effect_start.EffectStartOps(self)
         self.effect_entry = startup_effect_entry.EffectEntryOps(self, self.effect_start)
+        self.effect_lit = startup_effect_lit.EffectLitOps(self, self.effect_start, self.effect_entry)
         self.first = startup_first.FirstOps(self)
         self.window = startup_window.WindowOps(self)
         self.play_screen = startup_play_screen.PlayScreenOps(self)
@@ -2508,6 +2510,8 @@ class RenderOps:
             return self.effect_start.op(kind, words), [], False
         if kind in startup_effect_entry.OPS:
             return self.effect_entry.op(kind, words), [], False
+        if kind in startup_effect_lit.OPS:
+            return self.effect_lit.op(kind, words), [], False
         if kind in startup_fade.OPS:
             return self.fade.op(kind, words), [], False
         if kind in startup_first.OPS:

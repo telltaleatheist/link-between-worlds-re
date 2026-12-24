@@ -8,6 +8,7 @@
 #include "game/app/resource_root.h"
 #include "game/common/not_ported.h"
 #include "game/effect/effect_holder.h"
+#include "game/effect/effect_lit.h"
 #include "game/effect/effect_system.h"
 #include "game/sead/heap.h"
 #include "game/sead/resource_mgr.h"
@@ -292,7 +293,7 @@ void Object70A500::setUp(sead::Heap* heap) {
 
 Object70A500::LinkParts Object70A500::sLinkParts = {
     [](ActorEffects* effects) { effects->step(); },
-    [](void*, Slot::Object*, const float*) { notPorted(0x00352034); },
+    [](ActorEffects*, effect::Slot288* set, const float color[3]) { effect::lightSetAgain(*set, color); },
 };
 
 Object70A500::Slot& Object70A500::slot(int32_t i) {
@@ -300,6 +301,17 @@ Object70A500::Slot& Object70A500::slot(int32_t i) {
         return buffer[0];
     const int32_t at = first + i;
     return buffer[at >= most ? at - most : at];
+}
+
+void Object70A500::addLit(ActorEffects* effects, effect::Slot288& set, const float color[4]) {
+    if (most <= count)
+        return;
+    const int32_t at = first + count++;
+    Slot& s = buffer[at >= most ? at - most : at];
+    s.effects = effects;
+    s.set = &set;
+    for (int k = 0; k < 4; ++k)
+        s.color[k] = color[k];
 }
 
 // 0x004C8F04
@@ -312,8 +324,8 @@ void Object70A500::stepLinks(Object70A500* self) {
         sLinkParts.step(static_cast<sead::TListNode<ActorEffects>*>(n)->data);
     for (int32_t i = 0; i < self->count;) {
         Slot& s = self->slot(i);
-        if (s.m04->m04 > 0) {
-            sLinkParts.place(s.m00, s.m04, &s.m08);
+        if (s.set->liveEmitters > 0) {
+            sLinkParts.light(s.effects, s.set, s.color);
             ++i;
             continue;
         }

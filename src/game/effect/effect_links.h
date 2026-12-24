@@ -411,7 +411,7 @@ struct EffectLinkParts {
     // An effect's emitters started; a step of an effect (not 0 once it is over).
     void (*startEmitters)(PoolEntry40& entry, const EffectCall& call);                         // 0x00111AA0
     int32_t (*stepEffect)(PoolEntry40& entry);                                                 // 0x004A2934
-    // Not ported: told of an effect that has been given its color, and of each at the end of its step: the lights of the place
+    // Told of an effect that has been given its color, and of each at the end of its step: the lights of the place
     // it is in, and the light it gives. The original calls them as the virtuals +0x0C and +0x10 of the object at the pool's
     // +0x38, the only one of its class.
     void (*colored)(PoolEntry40& entry);                                                       // 0x0020029C

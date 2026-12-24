@@ -176,10 +176,10 @@ inline void object70A500(BlockImage& img, const albw::Object70A500& o) {
     w.u32(0x54, uint32_t(o.count));
     for (uint32_t i = 0; i < 0x18; ++i) {
         W s = w.sub(0x58 + 0x18 * i);
-        s.f32(8, o.slots[i].m08);
-        s.f32(0xC, o.slots[i].m0C);
-        s.f32(0x10, o.slots[i].m10);
-        s.f32(0x14, o.slots[i].m14);
+        s.f32(8, o.slots[i].color[0]);
+        s.f32(0xC, o.slots[i].color[1]);
+        s.f32(0x10, o.slots[i].color[2]);
+        s.f32(0x14, o.slots[i].color[3]);
     }
     w.u8(0x298, o.m298);
 }

@@ -345,6 +345,8 @@ address	upstream_source	left_out	ours	story
 0016B550	src/work8/audit_reloc/fix/src/0016B550.cpp	yes	src/game/common/object_0070bb18.cpp	ALBW-269
 0016B658	src/work7/gpt16/func_0016B658.cpp	yes	src/game/graphics/mesh_material.cpp	ALBW-377
 0016B8DC	src/work8/lead/matched_1020/0016B8DC.c	yes	src/game/graphics/area_change.cpp	ALBW-355
+0016C004	src/work8/lead/matched_1020/0016C004.c	yes	src/game/effect/effect_lit.cpp	ALBW-519
+0016C3C8	src/work8/lead/matched_1020/0016C3C8_replace_pragma1126.c	yes	src/game/effect/effect_lit.cpp	ALBW-519
 0016E7AC	src/work8/lead/matched_1020/0016E7AC.cpp	yes	src/game/common/stage_object.cpp	ALBW-444
 0016E820	src/work8/lead/matched_1020/0016E820.cpp	yes	src/game/common/stage_object.cpp	ALBW-444
 0016E834	src/work8/lead/matched_1020/0016E834.cpp	yes	src/game/common/stage_object.cpp	ALBW-444
@@ -532,6 +534,7 @@ address	upstream_source	left_out	ours	story
 001FE4E0	src/work5/agent7/func_001FE4E0.cpp	yes	src/game/player/player.h	ALBW-423
 001FE680	src/work8/lead/matched_1020/001FE680_replace_prov1.cpp	yes	src/game/player/flat_walls.h	ALBW-507
 001FE81C	src/work5/agent7/func_001FE81C.cpp	yes	src/game/common/object_00709df8.h	ALBW-382
+0020029C	src/work8/opus4/0020029C.cpp	yes	src/game/effect/effect_lit.cpp	ALBW-519
 002305D8	src/work7/gpt16/func_002305D8.cpp	yes	src/game/player/player_events.h	ALBW-431
 00230674	src/work8/opus_tp3b/func_00230674.cpp	yes	src/game/common/camera_event.cpp	ALBW-431
 002306DC	src/work7/gpt16/func_002306DC.cpp	yes	src/game/common/world_objects.h	ALBW-431
@@ -1114,6 +1117,7 @@ address	upstream_source	left_out	ours	story
 00351BEC	src/work8/audit_reloc/fix/src/00351BEC.cpp	yes	src/game/common/follow_view.h	ALBW-356
 00351C7C	src/work8/lead/matched_1020/00351C7C.c	yes	src/game/common/play_camera.cpp	ALBW-356
 00351CF8	src/work8/lead/matched_1020/00351CF8_replace_pragma1126.c	yes	src/game/common/play_camera.cpp	ALBW-356
+00351FC0	src/work8/lead/matched_1020/00351FC0.c	yes	src/game/effect/effect_lit.cpp	ALBW-519
 00352128	src/work8/sol2/variants/00352128_2.cpp	yes	src/game/effect/effect_played.cpp	ALBW-515
 00352198	src/work7/gpt18/func_00352198.cpp	yes	src/game/player/link_walk.cpp	ALBW-475
 003521A8	src/work7/gpt18/func_003521A8.cpp	yes	src/game/player/link_models.cpp	ALBW-410
@@ -1349,6 +1353,7 @@ address	upstream_source	left_out	ours	story
 003E6A30	src/work7/gpt27/func_003E6A30.cpp	yes	src/game/graphics/font_rect_drawer.cpp	ALBW-274
 003E6A5C	src/work8/lead/matched_1020/003E6A5C_replace_pragma1126.c	yes	src/game/graphics/font_rect_drawer.cpp	ALBW-274
 003E6AA8	src/work8/lead/matched_1020/003E6AA8.c	yes	src/game/crt/c_string.cpp	ALBW-280
+003E6D64	src/work8/lead/matched_1020/003E6D64_replace_pragma1126.c	yes	src/game/effect/effect_system.cpp	ALBW-519
 003E6F60	src/work8/lead/matched_1020/003E6F60_replace_pragma1126.c	yes	src/game/effect/effect_system.cpp	ALBW-374
 003E8698	src/work8/lead/matched_1020/003E8698_replace_pragma1126.c	yes	src/game/effect/effect_emit.cpp	ALBW-170
 003EA524	src/work8/lead/matched_1020/003EA524.cpp	yes	src/game/effect/effect_frame.cpp	ALBW-167

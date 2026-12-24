@@ -62,7 +62,7 @@ inline sead::TListNode<FollowingView> gViewNodes[4]{sead::TListNode<FollowingVie
                                                          sead::TListNode<FollowingView>(&gView), sead::TListNode<FollowingView>(&gView)};
 inline char gNoThread;
 inline int gObjects[0x20];
-inline Object70A500::Slot::Object gRing[0x18];
+inline albw::effect::Slot288 gRing[0x18];
 
 inline float real(uint32_t v) {
     float f;
@@ -120,8 +120,8 @@ inline void standIn() {
         return at + gEach;
     };
     Object70A500::sLinkParts.step = [](albw::ActorEffects* o) { gLog += ";s" + hx(uint32_t(reinterpret_cast<int*>(o) - gObjects)); };
-    Object70A500::sLinkParts.place = [](void* m00, Object70A500::Slot::Object* o, const float* at) {
-        gLog += ";p" + hx(uint32_t(reinterpret_cast<uintptr_t>(m00))) + "," + hx(uint32_t(o - gRing)) + "," + floats(at, 4);
+    Object70A500::sLinkParts.light = [](albw::ActorEffects* effects, albw::effect::Slot288* set, const float* color) {
+        gLog += ";p" + hx(uint32_t(reinterpret_cast<uintptr_t>(effects))) + "," + hx(uint32_t(set - gRing)) + "," + floats(color, 4);
     };
 }
 
@@ -388,16 +388,16 @@ inline bool op(const std::string& op, const std::vector<std::string>& words, X x
             s.list.pushBack(&nodes.emplace_back(reinterpret_cast<albw::ActorEffects*>(&gObjects[k])));
         const uint32_t count = uint32_t(words.size()) - 3;
         for (Object70A500::Slot& e : s.slots)
-            e.m00 = nullptr;   // the maker leaves it as the heap had it, and every one is printed
+            e.effects = nullptr;   // the maker leaves it as the heap had it, and every one is printed
         for (uint32_t k = 0; k < count; ++k) {
-            gRing[k].m04 = int32_t(x(3 + k));
+            gRing[k].liveEmitters = int32_t(x(3 + k));
             Object70A500::Slot& e = s.slots[(x(2) + k) % 0x18];
-            e.m00 = reinterpret_cast<void*>(uintptr_t(0x70 + k));
-            e.m04 = &gRing[k];
-            e.m08 = real(0x3F800000 + k);
-            e.m0C = 2.0f;
-            e.m10 = 0.0f;
-            e.m14 = 1.0f;
+            e.effects = reinterpret_cast<albw::ActorEffects*>(uintptr_t(0x70 + k));
+            e.set = &gRing[k];
+            e.color[0] = real(0x3F800000 + k);
+            e.color[1] = 2.0f;
+            e.color[2] = 0.0f;
+            e.color[3] = 1.0f;
         }
         s.first = int32_t(x(2));
         s.count = int32_t(count);
@@ -405,16 +405,16 @@ inline bool op(const std::string& op, const std::vector<std::string>& words, X x
         Object70A500::stepLinks(&s);
         answer = took() + "/" + hx(uint32_t(s.first)) + "," + hx(uint32_t(s.count)) + ",";
         for (uint32_t k = 0; s.count && k < 0x18; ++k)
-            answer += (k ? "," : "") + hx(uint32_t(reinterpret_cast<uintptr_t>(s.slots[k].m00)));
+            answer += (k ? "," : "") + hx(uint32_t(reinterpret_cast<uintptr_t>(s.slots[k].effects)));
         while (s.list.count)
             s.list.popFront();
         s.count = 0;
         s.m298 = 0;
         for (Object70A500::Slot& e : s.slots) {
             e = Object70A500::Slot();
-            e.m00 = nullptr;
-            e.m04 = nullptr;
-            e.m14 = 0.0f;
+            e.effects = nullptr;
+            e.set = nullptr;
+            e.color[3] = 0.0f;
         }
     } else {
         return false;

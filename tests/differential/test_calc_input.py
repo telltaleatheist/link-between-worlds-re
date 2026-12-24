@@ -204,11 +204,10 @@ DEAD = (
 @test('startup_calc_input', sources=startup_run.SOURCES + ME)
 def calc_input(c):
     """The menus' input (0x004AB57C, 0x0019ADE8, 0x00166720 and the cursor 0x001684B8), the shadows (0x001B9410), the views
-    (0x002C329C), the effects' links (0x004C8F04) and step (0x002E3DF4), after the whole start; 0x00352034,
-    which has no port, 0x003524B0 (effect_played's) and 0x003F8250 (startup_effect_draw's) answered on both sides and noted with their arguments."""
+    (0x002C329C), the effects' links (0x004C8F04) and step (0x002E3DF4), after the whole start; 0x00352034 (effect_lit's),
+    0x003524B0 (effect_played's) and 0x003F8250 (startup_effect_draw's) answered on both sides and noted with their arguments."""
     cases = [(NORMAL, BASE + menus() + wrappers() + shadows() + views() + links() + effects(), None), (NORMAL, BASE + cursors(), None)]
     cases += [(NORMAL, first_scene(), None), (NORMAL, first_scene(True), None)]
     cases += [(NORMAL, WHOLE_START + ops, stop) for ops, stop in (
-        (['rkiset ctl 0 0', 'rkifollow 0'], 'fault@4981e0'), (['rkinode 0 6 0 0', 'rkistep'], 'notported@4b9704'),
-        (['rkl 1 0 0 1'], 'notported@352034'))]
+        (['rkiset ctl 0 0', 'rkifollow 0'], 'fault@4981e0'), (['rkinode 0 6 0 0', 'rkistep'], 'notported@4b9704'))]
     startup_run.run(c, 'startup_calc_input', cases, waive=WAIVE, functions=FUNCTIONS, dead=DEAD, start=WHOLE_START)

@@ -23,6 +23,7 @@ namespace albw {
 
 namespace effect {
 class EffectSystem;
+struct Slot288;
 }
 
 // A list of names, each with a number (0xC bytes): its most entries, its count and the pairs, from a heap. 0x004A261C
@@ -198,16 +199,12 @@ class Object70A500 {
 public:
     static constexpr uint32_t k3dsSize = 0x29C;
 
-    // An element of the array at +0x58 (0x18 bytes; 0x004C86E8 makes each).
+    // An element of the array at +0x58 (0x18 bytes; 0x004C86E8 makes each): a set of emitters lit anew each frame.
     struct Slot {
         static constexpr uint32_t k3dsSize = 0x18;
-        struct Object {
-            int32_t m04;   // +0x04: 0 or less once it is over
-        };
-        void* m00;      // +0x00: left as the heap had it, as the next
-        Object* m04;    // +0x04
-        float m08 = 0.0f, m0C = 0.0f, m10 = 0.0f;   // +0x08
-        float m14 = 1.0f;                           // +0x14
+        ActorEffects* effects;                       // +0x00: whose it is; left as the heap had it, as the next
+        effect::Slot288* set;                        // +0x04
+        float color[4] = {0.0f, 0.0f, 0.0f, 1.0f};   // +0x08: what it had before it was lit, and its alpha
     };
 
     static Object70A500* sInstance;                                    // 0x0070A500
@@ -251,16 +248,17 @@ public:
     static void stepCounters(Object70A500* self);
 
     // 0x004C8F04, from the render task's calc, while +0x298 is set: each object of the list at +0x3C stepped (0x003524B0), then
-    // the ring's slots: one whose object is over taken out, the ones after it moved up, else 0x00352034 with it. FIX (A):
+    // the ring's slots: one with no emitter alive taken out, the ones after it moved up, each other lit (0x00352034). FIX (A):
     // with no singleton the original reads +0x298 through null.
     static void stepLinks(Object70A500* self);
-    // The two it calls, for the tests to put their own answers in their place; the second is not ported and stops at its address.
+    // The two it calls, for the tests to put their own answers in their place.
     struct LinkParts {
-        void (*step)(ActorEffects* effects);                                    // 0x003524B0
-        void (*place)(void* m00, Slot::Object* object, const float* position);   // 0x00352034
+        void (*step)(ActorEffects* effects);                                                // 0x003524B0
+        void (*light)(ActorEffects* effects, effect::Slot288* set, const float color[3]);   // 0x00352034
     };
     static LinkParts sLinkParts;
     Slot& slot(int32_t i);   // inlined: the ring's `i`th; its buffer's first past the count
+    void addLit(ActorEffects* effects, effect::Slot288& set, const float color[4]);   // inlined in 0x0020029C: at the ring's end, if there is room
 
     // 0x004C870C: the pools and the name lists, from the current heap and `heap`; its third argument is not read.
     void setUp(sead::Heap* heap);

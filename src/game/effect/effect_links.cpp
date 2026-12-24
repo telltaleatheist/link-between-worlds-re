@@ -8,6 +8,7 @@
 #include "game/common/not_ported.h"
 #include "game/common/object_00709df8.h"
 #include "game/common/object_0070a500.h"
+#include "game/effect/effect_lit.h"
 #include "game/effect/effect_resource.h"
 #include "game/effect/effect_system.h"
 #include "game/effect/link_read.h"
@@ -45,8 +46,8 @@ EffectLinkParts gEffectLinkParts = {
     [](display::ModelInstance& model, const sead::SafeString& name) { return model.joint(name); },
     [](PoolEntry40& entry, const EffectCall& call) { entry.startEmitters(call); },
     [](PoolEntry40& entry) -> int32_t { return entry.step(); },
-    [](PoolEntry40&) { notPorted(0x0020029C); },
-    [](PoolEntry40&) { notPorted(0x001FFE2C); },
+    effect::lightStarted,
+    effect::giveLight,
     playLinkSoundOf,
 };
 

@@ -3142,11 +3142,11 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0016B990	360	unmatched		unknown	no evidence	src/game/graphics/light_calc.cpp albw::Object70BB18::giveLastRows	startup_last_rows,startup_layers_recorded				
 0016BAF8	316	unmatched		unknown	no evidence						
 0016BC34	136	unmatched		unknown	no evidence						
-0016BCBC	840	unmatched		unknown	no evidence						
-0016C004	84	honest	src/work8/lead/matched_1020/0016C004.c	unknown	no evidence				free		
+0016BCBC	840	unmatched		unknown	no evidence	src/game/effect/effect_lit.cpp albw::effect::lightByArea	effect_lit				
+0016C004	84	honest	src/work8/lead/matched_1020/0016C004.c	unknown	no evidence	src/game/effect/effect_lit.cpp albw::effect::lightSet (inlined)	effect_lit		free		
 0016C058	164	unmatched		unknown	no evidence	src/game/graphics/light_calc.cpp albw::Object70BB18::giveLastRowsFor	startup_world_lights,startup_world_drawn				
-0016C0FC	716	unmatched		unknown	no evidence						
-0016C3C8	100	honest	src/work8/lead/matched_1020/0016C3C8_replace_pragma1126.c	unknown	no evidence				casts		
+0016C0FC	716	unmatched		unknown	no evidence	src/game/effect/effect_lit.cpp albw::effect::darkenByDistance	effect_lit				
+0016C3C8	100	honest	src/work8/lead/matched_1020/0016C3C8_replace_pragma1126.c	unknown	no evidence	src/game/effect/effect_lit.cpp albw::effect::lightSet (inlined)	effect_lit		casts		
 0016C42C	104	honest	src/work8/lead/matched_1020/0016C42C.cpp	unknown	no evidence				layout		
 0016C494	144	unmatched		unknown	no evidence	src/game/graphics/area_lights.cpp albw::Object70BB18::giveAreaDarkness	startup_area_lights				
 0016C524	100	hack	src/work8/permuter_match/0016C524.cpp	unknown	no evidence				layout		
@@ -5165,8 +5165,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001FF5FC	44	honest	src/work5/agent7/func_001FF5FC.cpp	unknown	no evidence				layout		
 001FF628	1804	unmatched		unknown	no evidence						
 001FFD34	248	unmatched		unknown	no evidence						
-001FFE2C	1136	unmatched		unknown	no evidence						
-0020029C	212	honest	src/work8/opus4/0020029C.cpp	unknown	no evidence				layout		
+001FFE2C	1136	unmatched		unknown	no evidence	src/game/effect/effect_lit.cpp albw::effect::giveLight	effect_lit				
+0020029C	212	honest	src/work8/opus4/0020029C.cpp	unknown	no evidence	src/game/effect/effect_lit.cpp albw::effect::lightStarted; src/game/common/object_0070a500.cpp albw::Object70A500::addLit	effect_lit		layout		
 00200370	236	honest	src/work8/lead/matched_1020/00200370_replace_weak2tmpl_1127.cpp	unknown	no evidence				layout		
 0020045C	256	unmatched		unknown	no evidence						
 0020055C	208	honest	src/work8/lead/matched_1020/0020055C_replace_weak2tmpl_1127.cpp	unknown	no evidence				layout		
@@ -10434,8 +10434,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00351D40	556	unmatched		unknown	no evidence						
 00351F6C	80	unmatched		unknown	no evidence						
 00351FBC	4	honest	src/work8/audit_reloc/fix/src/00351FBC.cpp	unknown	no evidence				free		
-00351FC0	116	honest	src/work8/lead/matched_1020/00351FC0.c	unknown	no evidence				layout		
-00352034	244	unmatched		unknown	no evidence						
+00351FC0	116	honest	src/work8/lead/matched_1020/00351FC0.c	unknown	no evidence	src/game/effect/effect_lit.cpp albw::effect::lightSet	effect_lit		layout		
+00352034	244	unmatched		unknown	no evidence	src/game/effect/effect_lit.cpp albw::effect::lightSetAgain	effect_lit				
 00352128	112	honest	src/work8/sol2/variants/00352128_2.cpp	unknown	no evidence	src/game/effect/effect_played.cpp albw::EffectPlayed::startIn	link_sword		layout		
 00352198	16	honest	src/work7/gpt18/func_00352198.cpp	unknown	no evidence	src/game/player/link_walk.cpp albw::player::groundState (inline)	link_walk_ground		free		
 003521A8	16	honest	src/work7/gpt18/func_003521A8.cpp	unknown	no evidence	src/game/player/link_models.cpp albw::player::Player::prepareKind (inlined)	link_kind		layout		
@@ -13283,7 +13283,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003E6C04	184	unmatched		engine	sdk: albw-native area 'os-memory/heap'						
 003E6CBC	148	unmatched		engine	sdk: albw-native area 'os-memory/heap'						
 003E6D50	20	honest	src/work8/lead/matched_1020/003E6D50.c	engine	sdk: albw-native area 'os-memory/heap'				free		
-003E6D64	112	honest	src/work8/lead/matched_1020/003E6D64_replace_pragma1126.c	engine	sdk: albw-native area 'os-memory/heap'				casts		
+003E6D64	112	honest	src/work8/lead/matched_1020/003E6D64_replace_pragma1126.c	engine	sdk: albw-native area 'os-memory/heap'	src/game/effect/effect_system.cpp albw::effect::Slot288::aliveEmitter	effect_lit		casts		
 003E6DD4	396	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/effect/effect_system.cpp albw::effect::Slot288::setMatrix	effect_frame_place				
 003E6F60	240	honest	src/work8/lead/matched_1020/003E6F60_replace_pragma1126.c	graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/effect/effect_system.cpp albw::effect::Slot288::runAhead	effect_run_ahead		layout		
 003E7050	120	unmatched		graphics-code	sandwich: 1 unlabelled between 003E6F60 and 003E70C8	src/game/effect/effect_system.h albw::effect::Slot288	startup_effect_setup				
@@ -13344,7 +13344,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003EEC6C	696	unmatched		unknown	no evidence	src/game/effect/effect_shapes.cpp albw::effect::emitLine	effect_shapes				
 003EEF24	68	honest	src/work8/lead/matched_1020/003EEF24_replace_pragma1126.c	sdk/system	sdk: albw-native area 'fs'	src/game/effect/effect_resource.cpp tile	startup_effect_resource,startup_render_setup		casts		
 003EEF68	32	honest	src/work7/ds5/func_003EEF68.cpp	unknown	no evidence	src/work7/ds5/func_003EEF68.cpp (upstream source, built natively)	upstream_unknown_11		free		
-003EEF88	160	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'						
+003EEF88	160	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/effect/effect_lit.cpp albw::effect::colorOf	effect_lit				
 003EF028	4	honest	src/work8/lead/matched_1020/003EF028.cpp	graphics-code	sandwich: 2 unlabelled between 003EEF88 and 003EF0F8	src/game/effect/effect_motion.cpp albw::effect::applyGravity	effect_steps,effect_player_emitters		free		003EF02C
 003EF02C	204	unmatched		graphics-code	sandwich: 2 unlabelled between 003EEF88 and 003EF0F8	src/game/effect/effect_motion.cpp albw::effect::applyGravity	effect_steps,effect_player_emitters				
 003EF0F8	332	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/effect/effect_holder.cpp albw::effect::putView	startup_effect_draw				

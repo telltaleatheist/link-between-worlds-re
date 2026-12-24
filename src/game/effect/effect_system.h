@@ -57,6 +57,9 @@ struct Slot288 {
     // 0x003E6DD4: where the set is, how it is turned and how large, from here on; `m`'s columns are its axes.
     void setMatrix(const float m[12]);
 
+    // 0x003E6D64: the `n`-th of its emitters that is still its own and has a handler; null when there are fewer.
+    EmitterSlot* aliveEmitter(int32_t n) const;
+
     static constexpr int kEmitters = 16;
     class EffectSystem* system = nullptr;   // +0x000, written by the set-up's loop
     int32_t liveEmitters = 0;               // +0x004

@@ -1131,9 +1131,8 @@ rates at `0x0070BBA0` (its static initializer is `0x005AB0E0`), kept from -5 to 
 ### After the drawing (`0x004C8F04`, `0x002E3DF4`, `0x001B9410`, `0x002C329C`, `0x004AB57C`)
 
 1. **What the effects are tied to** (`0x004C8F04`), while the singleton at `0x0070A500` has +0x298 set. Each object of its list at +0x3C is
-   stepped (`0x003524B0`). Then its ring of up to 24 links (+0x48): one whose object's count (+0x04) is 0 or less is taken out, the
-   later ones moved up; each other is placed (`0x00352034`). Neither function is ported: each stops the program, so an empty list and
-   ring go through.
+   stepped (`0x003524B0`). Then its ring of up to 24 sets of emitters (+0x48): one with none alive is taken out, the
+   later ones moved up; each other is lit anew (`0x00352034`: docs/effects.md, "An effect and the light").
 2. **The effects** (`0x002E3DF4`): docs/effects.md, "The holder's step".
 3. **The shadows** (`0x001B9410`). There are two kinds, and each has a list of what casts it. When a list holds something, and
    +0x151 is clear, the kind's plane is shown and put in front of the camera, one unit away and 16 times its size, turned

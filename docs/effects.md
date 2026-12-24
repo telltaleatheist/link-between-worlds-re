@@ -891,9 +891,9 @@ not for a call whose +0x30 is 0, which stays at the origin (1,063 of the 3,836 c
    ends at once but for 3.
 4. With no emitter alive it is over, but for an endless group's.
 5. It is put in its place (below) while bit 0 is set; a call whose +0x31 is 1 (1,629 of them) is put there once and stays.
-6. **Its color and alpha** (`0x004A2828`): the call's times the entry's own (+0x28), once after a start. `0x0020029C` is told.
+6. **Its color and alpha** (`0x004A2828`): the call's times the entry's own (+0x28), once after a start. Then it is lit (`0x0020029C`, below).
 7. In its first step it is run ahead by the call's +0x38 (23 calls, 10 to 120 frames: `0x003E6F60`).
-8. `0x001FFE2C` is told.
+8. It gives its light, if it has any (`0x001FFE2C`, below).
 
 **Where it goes** (`0x004A323C`, `placeEffect`). The call gives a size, a move and three angles; the value it was started for may have any of the seven in their place (+0x18's bits 1 to 7), and with bit 0 the
 place is the owner's value of its name. Else the place is the call's own, a position alone or a matrix, or the thing's when it has none. With +0x32 set the turn is the thing's whatever the place.
@@ -912,6 +912,40 @@ The thing's own size counts only for its own matrix, a position, or with +0x32; 
 **The tests:** `effect_start` (tests/differential/test_effect_start.py) starts each of the 782 sets of the player's file, plays those that have between them all there is in it to their end, frame by frame, and starts others with
 drawn numbers in their data. `effect_entry` (tests/differential/test_effect_entry.py) puts all 3,836 calls and 1,997 values of the player's links where they go, and
 starts, hides, shows, moves and ends one of each kind. Both have the system, its lists, sets, emitters, particles and trails, the shapes, the buffers and the commands drawn compared after each step.
+
+## An effect and the light
+
+`src/game/effect/effect_lit.cpp`. An effect isn't lit as a model is, by the GPU from its lights: once, as it gets its color, the whole set is given a color that suits the light where it is. The
+high bits of the word at +0x0C of its record in the effect file say how. Of the player's 782 sets:
+
+| Bit | sets | what it says |
+|---|---|---|
+| 0x00010000 | 393 | the area's light leaves it alone |
+| 0x00020000 | 25 | it is lit anew each frame |
+| 0x00080000 | 4 | it shines, with the first of the two effect lights |
+| 0x00100000 | 9 | it shines with the second |
+| 0x00200000 | 7 | the area's fourth color set lights it, not the first |
+| 0x00400000 | 12 | by which way the camera looks now, not as the frame's start had it |
+| 0x00800000 | 5 | half again as bright in a dark area |
+| 0x20000000, 0x40000000, 0x80000000 | 0, 2, 2 | in the dark it goes toward a blue, toward white, or toward the same blue |
+
+**The area's light** (`0x0016BCBC`) takes the color set and the first light in it. How much of that light there is goes from 0 when the camera looks against it to 1 when it looks along with it; a light with a
+place (kinds 0xA and 0xB) shines from there to the effect. The color is the set's own, and so much of the light's two colors (+0x34, and +0x38 times the lights' +0xF80), all times the lights' +0xF7C. In a dark
+area those two numbers are 0.3 and 1.
+
+**The dark** (`0x0016C0FC`) is for the pause groups 0, 1 and 9 alone, in an area that is dark. The nearer to the light that shines there, by x and z alone, the less it does: nothing within half the light's
++0x58, all of it past eight tenths of its +0x54, and in between a share. All of it is the area's color; with one of the three bits, that mixed with the bit's own color, by the word's low byte of 255. The four sets with a bit
+have 255 there: the two with white are not darkened at all.
+
+**Lit anew** (`0x0020029C`, `0x00352034`): those with the bit, in the same three groups, are put in a ring of 24 with the color they had, and each frame lit from that (docs/render-task.md, "After the
+drawing"). With the ring full one keeps the light it was started in.
+
+**Its own light** (`0x001FFE2C`): each frame, one of the two effect lights is held at the newest particle of the set's first emitter (`0x003E6D64`). Its four colors are the
+emitter's first four color rows times that particle's alpha (`0x003EEF88`, held to 0 to 1), and its reach the particle's two sizes. There are two such lights for the whole world, so when two effects ask for the same one the last to
+be stepped has it.
+
+**The tests:** `effect_lit` (tests/differential/test_effect_lit.py) has a set of three emitters in made-up lights: each kind of light, dark and not, near and far, each bit, the ring empty, full and
+going round its end, and each effect light given by particles of its own numbers. Then the player's own effects, all 13 that give light and one of each other kind, are started and stepped where there is one light, several and none.
 
 ## The links
 
@@ -1157,13 +1191,12 @@ All are FIX (A) in `docs/fixes.md`:
 - In the links, a file read past its end, or a group or slot that names a call or value its user doesn't have: the original reads what follows;
   ours stops. Something missing that the original reads through null stops ours too. An effect that did not start has the number 0 in ours; the original
   leaves what a register held there; the callers ported look at the entry first. A list past those a link has, and an emitter past a set's 16: the original reads what follows; ours stops.
+- As an effect is lit: with no lights, no singleton at `0x0070A500`, or a color set with no light in it, the original reads through null; ours stops.
 - As an effect starts: a file, a group, a kind of emitter or a shader past those there are, a set of more than 16 emitters, one of more than 25 curves, an emitter with no data, no room for the commands
   of a shape: the original goes on in what follows or faults; ours stops. Textures' commands that aren't all in the file are none in ours, and data past the file's end is 0. A call whose +0x30 is
   above 4 is put as its place is; the original goes on with what its stack held. None of the game's are.
 
 ## Not ported here
 
-- The light of the place an effect is in and the light it gives: `0x0020029C`, told as an effect gets its color, `0x001FFE2C`, told at the end of each step, and `0x00352034`,
-  the world's step of those waiting for theirs.
 - What sends a GPU block's records (0x0060226C and the GSP request queue under it) and the cache flush: there is no
   GSP on a PC, and the renderer is handed the bytes and the records instead (docs/fixes.md).

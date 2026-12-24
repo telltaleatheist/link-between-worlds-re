@@ -283,6 +283,14 @@ uint32_t* EffectSystem::drawSet(uint32_t* commands, Slot288* set, int32_t hidden
     return commands;
 }
 
+// 0x003E6D64
+EmitterSlot* Slot288::aliveEmitter(int32_t n) const {
+    for (int32_t i = 0, found = 0; i < emitterCount; ++i)
+        if (emitters[i]->m20 == generation && emitters[i]->handler && found++ == n)
+            return emitters[i];
+    return nullptr;
+}
+
 // 0x003E6F60
 void Slot288::runAhead(int32_t frames) {
     for (int32_t n = 0; liveEmitters > 0 && n < frames; ++n) {
