@@ -994,7 +994,7 @@ public:
     static std::string vec(const float* v) { return bits(v[0]) + "," + bits(v[1]) + "," + bits(v[2]); }
     int32_t call4A8030(CollisionMgr* world, const LineQuery* q, int32_t three) override {
         return word("call4A8030", S{w.name(world), World::hex(q->place != nullptr), World::hex(q->listener != nullptr), World::hex(q->m08),
-                                    World::hex(q->number), World::hex(q->m10), World::hex(q->mask), World::hex(q->m18),
+                                    World::hex(q->number), World::hex(q->m10), World::hex(q->mask), World::hex(q->m18 != nullptr),
                                     vec(q->to), vec(q->from), bits(q->m24), World::hex(q->gathered), World::hex(q->m29),
                                     bits(q->m2C), vec(q->m30), World::hex(uint32_t(three))});
     }

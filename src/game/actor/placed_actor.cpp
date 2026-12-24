@@ -105,7 +105,12 @@ void Actor006F64F4::lookAtGround(display::ModelInstance* model) {
     query.m2C = radius;
     clearGround();
     CollisionMgr::ballInRoom(CollisionMgr::sInstance, query, 0xF, 2.0f, 4.0f);
+    tellGround();
+    model->askFirstColor(m390[2]);
+    model->askSecondColor(m390[4]);
+}
 
+void Actor006F64F4::tellGround() {
     if ((m390[7] & 1) && (m398 & 0x80)) {
         if (m38C[1])
             playWaterFall();
@@ -119,8 +124,6 @@ void Actor006F64F4::lookAtGround(display::ModelInstance* model) {
         effects.model->askFirstColor(m390[2]);
         effects.model->askSecondColor(m390[4]);
     }
-    model->askFirstColor(m390[2]);
-    model->askSecondColor(m390[4]);
 }
 
 // 0x002C4338, 0x002C4308, both falling into 0x00352198

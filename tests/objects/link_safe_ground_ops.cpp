@@ -47,7 +47,7 @@ std::string bits(float f) { return hex(albw_f32_bits(f)); }
 std::string three(const float* v) { return bits(v[0]) + "," + bits(v[1]) + "," + bits(v[2]); }
 
 std::string asked(const LineQuery& q) {
-    return hex(q.place ? 1 : 0) + "," + hex(q.m08) + "," + hex(q.number) + "," + hex(q.m10) + "," + hex(q.mask) + "," + hex(q.m18) + "," + three(q.to) + "," +
+    return hex(q.place ? 1 : 0) + "," + hex(q.m08) + "," + hex(q.number) + "," + hex(q.m10) + "," + hex(q.mask) + "," + hex(q.m18 != nullptr) + "," + three(q.to) + "," +
            three(q.from) + "," + bits(q.m24) + "," + hex(q.gathered) + "," + hex(q.m29);
 }
 void called(const std::string& name, const std::string& given) {

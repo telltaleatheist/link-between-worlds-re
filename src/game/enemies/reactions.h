@@ -245,7 +245,7 @@ public:
     Enemy* enemy = nullptr;        // +0x34
     uint16_t m38 = 0;              // +0x38: flags
     uint8_t m3A = 0;               // +0x3A: flags; bit 0: the state's frames are run (runState)
-    float m3C[3] = {};             // +0x3C: how it moves, a frame
+    float m3C[3] = {};             // +0x3C: how it moves, a frame, while a state runs, in place of its own speed
     float m48[3] = {1.0f, 1.0f, 1.0f};   // +0x48
     uint32_t m54 = 0;              // +0x54: an angle
     float m58[3] = {1.0f, 1.0f, 1.0f};   // +0x58

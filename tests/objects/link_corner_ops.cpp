@@ -87,7 +87,7 @@ void note(const std::string& text) { gLog += (gLog.empty() ? "" : " ") + text; }
 int32_t scriptedLine(const albw::LineQuery& q, int32_t layers) {
     // The 3DS's query: nothing to move back, +0x08 0, +0x10 0xFFFF, +0x18 0, +0x24 0.
     note("ln:" + hex(q.place ? 1 : 0) + "," + hex(q.m08) + "," + hex(q.number) + "," + hex(q.m10) + "," + hex(q.mask) + "," +
-         hex(q.m18) + "," + three(q.to) + "," + three(q.from) + "," + hex(bits(q.m24)) + "," + hex(q.gathered) + "," + hex(q.m29) +
+         hex(q.m18 != nullptr) + "," + three(q.to) + "," + three(q.from) + "," + hex(bits(q.m24)) + "," + hex(q.gathered) + "," + hex(q.m29) +
          "," + hex(bits(q.m2C)) + "," + three(q.m30) + "," + hex(uint32_t(layers)));
     Scripted s = {};
     if (!gLines.empty()) {

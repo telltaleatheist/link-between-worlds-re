@@ -93,7 +93,7 @@ struct Told final : StandInLog {
 };
 
 int32_t line(const LineQuery& q, int32_t layers) {
-    ask("4a8030," + hx(q.place != nullptr) + "," + hx(q.listener != nullptr) + "," + hx(q.m08) + "," + hx(q.number) + "," + hx(q.m10) + "," + hx(q.mask) + "," + hx(q.m18) + "," + words(q.to, 3) + "," +
+    ask("4a8030," + hx(q.place != nullptr) + "," + hx(q.listener != nullptr) + "," + hx(q.m08) + "," + hx(q.number) + "," + hx(q.m10) + "," + hx(q.mask) + "," + hx(q.m18 != nullptr) + "," + words(q.to, 3) + "," +
         words(q.from, 3) + "," + words(&q.m24, 1) + "," + hx(q.gathered) + "," + hx(q.m29) + "," + hx(uint32_t(layers)));
     return gLine;
 }

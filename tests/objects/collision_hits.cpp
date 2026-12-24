@@ -7,6 +7,7 @@
 #include <memory>
 
 #include "course_ops.h"
+#include "sound_image.h"
 #include "game/actor/actor_profile.h"
 #include "game/collision/collision_mgr.h"
 #include "game/common/actors.h"
@@ -157,6 +158,13 @@ std::string hit(const std::vector<std::string>& w, albw::Shape* shape) {
 }
 
 }  // namespace
+
+void nameTargets(BlockImage& img) {
+    for (const CollisionTarget* const t : gTargets) {
+        img.name(&t->node, sead::Heap::address3ds(t) + 0x40, sound_image::kNodes);
+        img.name(&t->node50, sead::Heap::address3ds(t) + 0x50, sound_image::kNodes);
+    }
+}
 
 bool hitVerb(const std::string& verb, const std::vector<std::string>& w, const std::vector<albw::Collider*>& colliders, std::string& answer) {
     const auto x = [&](size_t i) { return uint32_t(std::stoul(w.at(i), nullptr, 16)); };

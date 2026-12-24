@@ -410,6 +410,7 @@ void lists(BlockImage& img) {
             for (uint32_t i = 0; i < 6; ++i)
                 list(m->cells[c][i], kMgr + 0x11C + 12 * (6 * c + i));
         list(m->mBF3C, kMgr + 0xBF3C);
+        img.name(&m->node114, kMgr + 0x114, sound_image::kNodes);
         there = true;
     }
     const albw::StageObject* const stage = albw::Object0070C8E0::sInstance ? albw::Object0070C8E0::sInstance->stage : nullptr;
@@ -422,6 +423,7 @@ void lists(BlockImage& img) {
             list(stage->rooms[r].m400[i], at + 0x400 + 12 * i);
         for (uint32_t i = 0; i < 6; ++i)
             list(stage->rooms[r].m4B4[i], at + 0x4B4 + 12 * i);
+        img.name(&stage->rooms[r].node504, at + 0x504, sound_image::kNodes);
     }
 }
 

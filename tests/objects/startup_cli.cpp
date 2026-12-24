@@ -109,6 +109,7 @@
 #include "link_asks_ops.h"
 #include "link_made_ops.h"
 #include "enemy_made_ops.h"
+#include "enemy_move_ops.h"
 #include "link_models_ops.h"
 #include "world_ops.h"
 #include "game/effect/sound_links.h"
@@ -1926,6 +1927,8 @@ int main() {
             // Link made (tests/objects/link_made_read.py)
         } else if (objtest::enemyMadeOp(text, answer, blocks, heaps)) {
             // an enemy made (tests/objects/enemy_made_read.py)
+        } else if (objtest::enemyMoveOp(text, answer, blocks, heaps)) {
+            // an enemy moved (tests/objects/enemy_move_read.py)
         } else if (objtest::linkFrameOp(text, answer, blocks, heaps)) {
             // his own frame (tests/objects/link_frame_read.py)
         } else if (objtest::linkStepOp(text, answer, blocks, heaps)) {

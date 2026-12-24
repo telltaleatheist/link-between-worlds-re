@@ -272,9 +272,14 @@ address	upstream_source	left_out	ours	story
 0014E818	src/work7/gpt15/variants/0014E818/v0.cpp	yes	src/game/actor/actor.cpp	ALBW-337
 0014EB8C	src/work8/lead/matched_1020/0014EB8C_replace_tools3f_1127.cpp	yes	src/game/actor/placed_actor.cpp	ALBW-492
 0014EE44	src/work8/lead/matched_1020/0014EE44.cpp	yes	src/game/actor/placed_actor.cpp	ALBW-492
+0014EEC8	src/work8/lead/matched_1020/0014EEC8.cpp	yes	src/game/actor/placed_move.cpp	ALBW-510
 0014F0B0	src/work7/gpt15/variants/0014F0B0/v0.cpp	yes	src/game/actor/placed_actor.cpp	ALBW-492
+0014F5A8	src/work8/lead/matched_1020/0014F5A8.cpp	yes	src/game/actor/placed_move.cpp	ALBW-510
 0014F794	src/work7/ds1/func_0014F794.cpp	yes	src/game/actor/actor.cpp	ALBW-337
+0014FA44	src/work8/lead/matched_1020/0014FA44.cpp	yes	src/game/actor/placed_move.cpp	ALBW-510
 0014FD48	src/work7/gpt23/func_0014FD48.cpp	yes	src/game/actor/actor.cpp	ALBW-337
+0014FFEC	src/work8/lead/matched_1020/0014FFEC.cpp	yes	src/game/actor/placed_move.cpp	ALBW-510
+001503F4	src/work8/lead/matched_1020/001503F4.cpp	yes	src/game/actor/placed_move.cpp	ALBW-510
 00150A84	src/work8/lead/matched_1020/00150A84_replace_drafter_1211.cpp	yes	src/game/actor/placed_sound.cpp	ALBW-496
 00151148	src/work5/templater/gen/func_00151148.cpp	yes	src/game/player/link_shown.cpp	ALBW-460
 00151150	src/work7/gpt16/func_00151150.cpp	yes	src/game/player/link_shown.cpp	ALBW-460
@@ -2307,6 +2312,7 @@ address	upstream_source	left_out	ours	story
 00520B48	src/work8/lead/matched_1020/00520B48_replace_pragma1126.c	yes	src/game/common/fader_set.cpp	ALBW-344
 00520B98	src/work7/ds7/chain3base.cpp	no	C++	ALBW-280
 00521028	src/work7/gpt20/func_00521028.cpp	yes	src/game/actor/actor.cpp	ALBW-337
+005211A0	src/work7/gpt20/func_005211A0.cpp	yes	src/game/actor/placed_move.cpp	ALBW-510
 00521380	src/work5/templater/gen/func_00521380.cpp	yes	src/game/player/link_shown.cpp	ALBW-460
 00522828	src/work8/lead/matched_1020/00522828.cpp	yes	src/game/common/ui_input.cpp	ALBW-416
 005228A4	src/work7/ds6/func_005228A4.cpp	yes	src/game/common/object_0070b850.cpp	ALBW-415

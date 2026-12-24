@@ -210,8 +210,10 @@ public:
     virtual bool dieNow(uint32_t a, uint8_t how);
 
     // --- it moves, stands on ground and against walls (enemy_move.cpp) ---
-    void moveBySpeed();     // 0x004F48F0: by its speed (+0x3DC) and turn, or its reactions'
-    void standOnGround();   // 0x004F5588: the ground and the walls
+    void moveBySpeed();     // 0x004F48F0: by its speed (+0x3DC) and turn, or its reactions', and by `m7A8`
+    // 0x004F5588: pushed out of others when `m59C` says so (bit 5), then the ground and the walls (bit 4). It goes away below the world.
+    void standOnGround();
+    void standOn();         // of it: the ground and the walls
     void easeWall();        // 0x004F7D3C: `wallRadius` a step nearer to `wallRadiusWanted`
 
     // --- it is drawn, and its frame ends (enemy_draw.cpp) ---
@@ -331,7 +333,7 @@ public:
     HitRecord* hit = nullptr;                      // +0x43C: what hit it this frame
     Found* m440 = &onFound;                        // +0x440: what the query with `hittingShape` tells
     Found* m444 = &onWeapon;                       // +0x444
-    Found* m448 = &onOther;                        // +0x448
+    LineListener* m448 = &onOther;                 // +0x448: told of others it stands in (0x004F5588)
     // Where the middle of each shape is from the enemy, and how big it is.
     float bodyMiddle[3] = {0.0f, 0.0f, 0.0f};        // +0x44C
     float bodySize[3] = {1.0f, 1.0f, 1.0f};          // +0x458
@@ -348,8 +350,8 @@ public:
     float wallMiddle[3] = {0.0f, 0.0f, 0.0f};        // +0x4B8: of the ball that goes against walls
     float wallRadiusWanted = 1.0f;                   // +0x4C4
     float wallRadius = 1.0f;                         // +0x4C8
-    float m4CC = 1.0f;                               // +0x4CC
-    float m4D0[3] = {0.0f, 0.0f, 0.0f};              // +0x4D0
+    float m4CC = 1.0f;                               // +0x4CC: how much of a push by others it takes
+    float m4D0[3] = {0.0f, 0.0f, 0.0f};              // +0x4D0: where its speed took it, before anything stopped it
     uint8_t m4DC = 8;                                // +0x4DC: how it dies
     display::BchResource* modelFile = nullptr;       // +0x4E0
     float m4E4[3] = {1.0f, 1.0f, 1.0f};              // +0x4E4: how big its model is
@@ -372,16 +374,17 @@ public:
     LineDelegate<Enemy> onGround;                    // +0x554 (vtable 0x006F4C98 too): told of what it comes against as it moves
     float m564[3] = {0.0f, 0.0f, 0.0f};              // +0x564
     float m570[3] = {0.0f, 0.0f, 0.0f};              // +0x570: added to where its model is
-    float m57C = 0.0f;                               // +0x57C
-    float m580 = 0.0f;                               // +0x580
+    float m57C = 0.0f;                               // +0x57C: goes to `m580` by a tenth a frame, with bit 24 of `m59C`
+    float m580 = 0.0f;                               // +0x580: -0.25 with bit 15 of `m5A0`, else 0
     uint32_t hitLists = 0x1F08;                      // +0x584: a bit for each list of targets that can hit it
     uint32_t m588 = 0x36;                            // +0x588: the layers of colliders it goes against, a bit each
     uint32_t m58C = 0xDDF;                           // +0x58C: a bit for each type of face it does not go through
     float m590[3] = {0.0f, 0.0f, 0.0f};              // +0x590
-    // Bits 0 to 3 the models, shadows, targets and second targets shown and on; 10 it has a model; 12 and 13 it is dying; 15 it falls.
+    // Bits 0 to 3 the models, shadows, targets and second targets shown and on; 4 it goes against the ground and walls; 5 others push it;
+    // 10 it has a model; 12 and 13 it is dying; 15 it falls.
     uint32_t m59C = 0x1F390003;                      // +0x59C
     uint32_t m5A0 = 0x3000;                          // +0x5A0: bits 12 and 13 let the above be shown; 17 it hurts no one
-    uint32_t m5A4 = 0x3000;                          // +0x5A4
+    uint32_t m5A4 = 0x3000;                          // +0x5A4: `m5A0` as it was before this frame's ground was asked for
     EnemyParts parts;                                // +0x5A8
     uint8_t m654 = 0xA;                              // +0x654: how many frames a motion takes to go over into the next
     uint8_t m655 = 0xA;                              // +0x655: the same, of those started with no number of their own
@@ -408,9 +411,9 @@ public:
     Counter m724;                                    // +0x724
     Counter m730;                                    // +0x730
     Counter m73C;                                    // +0x73C
-    PointSlot points[2];                             // +0x748
+    PointSlot points[2];                             // +0x748: balls it is kept out of walls with, too: how wide, and over it where
     uint8_t pointsSet = 0;                           // +0x768: a bit for each
-    uint8_t m76C = 0;                                // +0x76C
+    uint8_t m76C = 0;                                // +0x76C: for how many frames bit 8 of `m5A0` is set, 0x80 at most
     float m770[3] = {0.0f, 0.0f, 0.0f};              // +0x770
     uint8_t m77C = 1;                                // +0x77C: colorModels's
     uint8_t m77D = 0xFF;                             // +0x77D
@@ -446,7 +449,7 @@ public:
     uint16_t m838 = 0;                               // +0x838
     float noticed[3] = {0.0f, 0.0f, 0.0f};           // +0x83C: notice()'s place
     uint8_t m848 = 0;                                // +0x848
-    uint8_t m849 = 0;                                // +0x849
+    uint8_t m849 = 0;                                // +0x849: 1 while the balls of `points` are asked
     uint8_t isSetUp = 0;                             // +0x84A: setUp was called
     float m84C = 0.0f;                               // +0x84C: a distance, squared (setNear)
     uint8_t m850 = 2;                                // +0x850
@@ -477,8 +480,8 @@ public:
     uint8_t m89F = 0;                                // +0x89F
     uint32_t m8A0 = 0;                               // +0x8A0
     uint32_t m8A4 = 0;                               // +0x8A4
-    float m8A8[3] = {0.0f, 0.0f, 0.0f};              // +0x8A8
-    uint8_t m8B4 = 0;                                // +0x8B4
+    float m8A8[3] = {0.0f, 0.0f, 0.0f};              // +0x8A8: how far it came, with all that pushed it
+    uint8_t m8B4 = 0;                                // +0x8B4: 1 from when the ball of its walls is asked
     uint8_t m8B5 = 0;                                // +0x8B5: made in a room of the kind 0x14
     uint8_t m8B6 = 0;                                // +0x8B6: set up in a room of the kinds 0 to 5 or 0x16 to 0x1A
     uint8_t m8B7 = 1;                                // +0x8B7

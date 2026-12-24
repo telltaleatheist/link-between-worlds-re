@@ -75,7 +75,7 @@ void called(const std::string& name, const std::string& given) {
 }
 
 std::string asked(const LineQuery& q, uint32_t layers) {
-    return hex(q.place ? 1 : 0) + "," + hex(q.m08) + "," + hex(q.number) + "," + hex(q.m10) + "," + hex(q.mask) + "," + hex(q.m18) + "," + three(q.to) + "," +
+    return hex(q.place ? 1 : 0) + "," + hex(q.m08) + "," + hex(q.number) + "," + hex(q.m10) + "," + hex(q.mask) + "," + hex(q.m18 != nullptr) + "," + three(q.to) + "," +
            three(q.from) + "," + bits(q.m24) + "," + hex(q.gathered) + "," + hex(q.m29) + "," + hex(layers);
 }
 

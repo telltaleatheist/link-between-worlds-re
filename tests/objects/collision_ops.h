@@ -15,6 +15,8 @@ bool collisionOp(const std::string& text, std::string& answer, std::string& bloc
 
 // The places of its colliders in a list named in `img`.
 void collisionNodes(BlockImage& img);
+// Those, and its targets'.
+void nameColliders(BlockImage& img);
 
 }  // namespace objtest
 

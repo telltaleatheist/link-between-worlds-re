@@ -307,6 +307,21 @@ std::string modelText() {
 
 }  // namespace
 
+Enemy* madeEnemy() { return gEnemy; }
+
+void linkEffects(bool on) {
+    gEnemy->effects.m20 = on ? &gLink.get() : nullptr;
+    gEnemy->effects.m24 = on ? &gSounds.get() : nullptr;
+    if (on)
+        gLink->m24 = gSounds->m1C = -1;
+}
+
+std::string playedByEnemy() { return std::exchange(gLog, {}); }
+
+std::string enemyModel() { return modelText(); }
+
+std::string groundOfEffects() { return hex(uint32_t(gLink->m24)) + "," + hex(uint32_t(gSounds->m1C)); }
+
 void enemyImage(BlockImage& img, const Writer& w, const Enemy& e) {
     w.u32(0x40C, a3(e.model));
     w.u32(0x410, a3(e.motions));
@@ -322,7 +337,7 @@ void enemyImage(BlockImage& img, const Writer& w, const Enemy& e) {
     w.u32(0x438, a3(e.sight));
     w.u32(0x43C, a3(e.hit));
     const std::pair<const Enemy::Found*, uint32_t> own[] = {{&e.onFound, 0x524}, {&e.onWeapon, 0x534}, {&e.onOther, 0x544}};
-    const Enemy::Found* const asked[] = {e.m440, e.m444, e.m448};
+    const albw::LineListener* const asked[] = {e.m440, e.m444, e.m448};
     for (uint32_t i = 0; i < 3; ++i) {
         w.u32(0x440 + 4 * i, 0);
         for (const auto& [d, at] : own)

@@ -77,7 +77,7 @@ struct LineQuery {
     uint32_t number = 0;                // +0x0C: whose it is: that actor's own are passed over
     uint16_t m10 = 0xFFFF;              // +0x10
     uint32_t mask = 0;                  // +0x14: a face whose kind's bit isn't in it isn't there
-    uint32_t m18 = 0;                   // +0x18
+    const ActorReaction* m18 = nullptr; // +0x18: an actor's own reaction; nothing that is ported looks at it
     const float* to = nullptr;          // +0x1C
     const float* from = nullptr;        // +0x20
     float m24 = 0.0f;                   // +0x24

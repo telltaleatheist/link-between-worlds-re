@@ -209,15 +209,20 @@ public:
     virtual void playWaterFall();
     virtual void playLavaFall();
 
-    // In placed_move.cpp: a ball of the radius `radius` about `place`, `middle` over it, against the ground and the walls of `mask`. Each
-    // of the four asks in a way of its own.
-    bool moveBall14EEC8(float radius, float place[3], const float middle[3], uint32_t mask);   // 0x0014EEC8
-    bool moveBall14F5A8(float radius, float place[3], const float middle[3], uint32_t mask);   // 0x0014F5A8
-    bool moveBall14FFEC(float radius, float place[3], const float middle[3], uint32_t mask);   // 0x0014FFEC
-    bool moveBall1503F4(float radius, float place[3], const float middle[3], uint32_t mask);   // 0x001503F4
+    // In each of the five that ask for the ground, once it is known: its splash, its effects and its model's colors.
+    void tellGround();
+
+    // In placed_move.cpp: a ball of the radius `radius` goes from where it last was to where it is, its middle `middle` over it, against what
+    // its +0x3B8 names; a face whose kind's bit isn't in `mask` lets it through. Whether it met anything; `push` is then how far it is moved
+    // out. The first two forget what was known of the ground before, the others add to it. The original has each of them twice.
+    bool moveBall14EEC8(float radius, float push[3], const float middle[3], uint32_t mask);   // 0x0014EEC8
+    bool moveBall14F5A8(float radius, float push[3], const float middle[3], uint32_t mask);   // 0x0014F5A8
+    bool moveBall14FFEC(float radius, float push[3], const float middle[3], uint32_t mask);   // 0x0014FFEC
+    bool moveBall1503F4(float radius, float push[3], const float middle[3], uint32_t mask);   // 0x001503F4
     // 0x0014FA44: as `touches`, and `place` is moved out of what touches.
     bool pushOut(float* place, Shape* shape, LineListener* listener, uint32_t mask, LineListener* first, const ActorReaction* reaction);
-    bool check5211A0() const;   // 0x005211A0
+    bool isBelowWorld() const;   // 0x005211A0: lower than -75
+    bool moveBall(float radius, float push[3], const float middle[3], uint32_t mask);   // what the four do alike
 
     ActorEffects effects;            // +0x324
     Actor006F64F4* m364 = nullptr;   // +0x364: itself
@@ -236,7 +241,7 @@ public:
     float m3AC = 0.0f;               // +0x3AC: how far from the camera's middle it is still seen, squared; below 0 any
     float m3B0 = 0.0f;               // +0x3B0
     float m3B4 = 0.0f;               // +0x3B4
-    uint32_t m3B8 = 0;               // +0x3B8
+    uint32_t m3B8 = 0;               // +0x3B8: the lists of colliders it goes against, a bit each
     LineDelegate<Actor006F64F4> m3BC;   // +0x3BC (vtable 0x006F44C4)
     uint8_t m3CC = 0;                // +0x3CC
     uint8_t m3CD = 0;                // +0x3CD: it did not move this frame

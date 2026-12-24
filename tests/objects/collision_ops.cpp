@@ -755,6 +755,11 @@ void collisionNodes(BlockImage& img) {
         img.name(&c->node, a3(c) + 0x30, sound_image::kNodes);
 }
 
+void nameColliders(BlockImage& img) {
+    collisionNodes(img);
+    nameTargets(img);
+}
+
 bool collisionOp(const std::string& text, std::string& answer, std::string& blocks, std::vector<const sead::Heap*>& heaps) {
     std::istringstream in(text);
     std::string op, verb;
