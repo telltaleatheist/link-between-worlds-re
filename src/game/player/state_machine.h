@@ -535,6 +535,11 @@ public:
     bool stateFlag2() const;         // 0x0053F910
     bool takesItems() const;         // 0x00540048: not in 0x4D to 0x50 and 0x52, where his buttons keep what they have
     int16_t asked();                 // 0x0053F98C: the state asked for
+    // What Link's own step asks (0x00342C24; player_step.cpp).
+    bool looksForWall() const;       // 0x0053F608: a wall is looked for: not while he falls, nor in most states but the first kind's
+    bool slowsWhenLet() const;       // 0x0053F72C: once more slower when nothing pushes him: in the air, and in the state 0x43
+    bool roundsCorners() const;      // 0x0053FB04: flag 0x8000
+    bool heldToFloor() const;        // 0x00540084: taken along, he is kept from going under the floor
     // 0x0053FD30 (11 callers)
     bool check53FD30(uint32_t flag);
     // 0x00362834: +0x20 to +0x2C cleared, +0x3C to -1.

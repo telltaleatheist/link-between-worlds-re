@@ -37,6 +37,7 @@ OPS = ('lf',)
 AT = arm_original.HEAP + 0x3B4000   # past link_made_read.py's
 CAMERA, VIEW, ACTOR, OTHER = AT, AT + 0x100, AT + 0x400, AT + 0xB00
 FRAME, ASK, AHEAD, SLOT = 0x001DE420, 0x001DCE44, 0x0052E620, 0x001DDAF0
+MOVE_END = 0x003441D8
 MOVE, SHOW, PLACE, HOLD, BLOCKED, KIND, LAST = 0x00342C24, 0x001DC9C8, 0x0053F758, 0x004D891C, 0x0052E454, 0x0053F5E0, 0x002904F8
 STATICS, TAKE_ENTRY, HEAD, SET_FLAG = (0x005E32F8, 0x005C88D4), 0x002DEB34, 0x0053ECB4, 0x004CDF40
 CAMERA_PTR, ACTORS_PTR, WORLD_PTR = 0x00708998, 0x00706E20, 0x00709DF8
@@ -68,12 +69,12 @@ BUDGET = 100_000_000
 class LinkFrameOps:
     def __init__(self, orig):
         from unicorn import UC_HOOK_CODE
-        self.orig, self.on = orig, False
+        self.orig, self.on, self.steps = orig, False, False   # `steps`: his step runs (link_step_read.py)
         for at in (MOVE, SHOW, PLACE, HOLD, BLOCKED, KIND, LAST):
             orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, self._answer, None, at, at))
 
     def _answer(self, uc, pc, size, user):
-        if not self.on:
+        if not self.on or (self.steps and (pc == MOVE or MOVE < uc.reg_read(self.orig.A.UC_ARM_REG_LR) < MOVE_END)):
             return
         o = self.orig
         r = [o.reg(i) for i in range(4)]
@@ -99,7 +100,12 @@ class LinkFrameOps:
         uc.reg_write(o.A.UC_ARM_REG_R0, back)
         uc.reg_write(o.A.UC_ARM_REG_PC, uc.reg_read(o.A.UC_ARM_REG_LR))
 
-    def _entry(self, i):
+    def put(self, name, v):
+        o, him = self.orig, self.orig.link_made.player
+        part, off, size = FIELDS[name]
+        o.o.write((o.u32(o.u32(him + 0x614) + 0x48) if part == 'action' else o.u32(him + part) if part else him) + off, struct.pack('<I', v)[:size])
+
+    def entry(self, i):
         o = self.orig
         return o.u32(o.u32(o.u32(links_read.SINGLETON) + 0x10) + 0x14) + 0x40 * i
 
@@ -114,7 +120,7 @@ class LinkFrameOps:
         got = o.course._in_heap(lambda: o.call(at, list(args), budget=BUDGET))
         if place:
             o.put(place, kept)
-        entries = ' '.join('%x,%x,%x' % tuple(o.u32(self._entry(i) + a) for a in (0x18, 0x1C, 0x3C)) for i in range(4))
+        entries = ' '.join('%x,%x,%x' % tuple(o.u32(self.entry(i) + a) for a in (0x18, 0x1C, 0x3C)) for i in range(4))
         answer = o.link_made._after('%x;%s' % (got if at != FRAME else 0, entries))
         o.links.log = []
         return answer
@@ -127,6 +133,7 @@ class LinkFrameOps:
         him = o.link_made.player
         nothing = ('-', [], False)
         if verb == 'on':
+            self.steps = False
             self.on, self.held, self.kind, self.walls, self.place, self.way = True, False, 0, [0], [0] * 4, [0] * 3
             for at in STATICS:
                 o.call(at, [], budget=BUDGET)
@@ -139,8 +146,7 @@ class LinkFrameOps:
             put(CAMERA + 0x18, VIEW)
         elif verb == 'put':
             for name, v in zip(w[::2], w[1::2]):
-                part, off, size = FIELDS[name]
-                write((u(u(him + 0x614) + 0x48) if part == 'action' else u(him + part) if part else him) + off, struct.pack('<I', int(v, 16))[:size])
+                self.put(name, int(v, 16))
         elif verb == 'gone':
             if w[0] in GONE:
                 put(him + GONE[w[0]], 0)
@@ -174,10 +180,10 @@ class LinkFrameOps:
                 put(ACTOR + 0x2CC, x(1))
                 write(ACTOR + 0x4F1, bytes([x(2)]))
         elif verb == 'run':
-            put(him + 0x6DC, 0 if w[0] == 'n' else self._entry(x(0)))
+            put(him + 0x6DC, 0 if w[0] == 'n' else self.entry(x(0)))
             put(him + 0x6E0, x(1))
         elif verb == 'entry':
-            e = self._entry(x(0))
+            e = self.entry(x(0))
             put(e + 0x1C, x(1))
             put(e + 0x3C, x(2))
             put(e + 0x20, 0 if w[3] == 'n' else links_read.SETS + 0x10 * x(3))

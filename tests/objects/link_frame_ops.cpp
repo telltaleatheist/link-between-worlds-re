@@ -185,6 +185,11 @@ albw::PoolEntry40& entry(uint32_t i) { return albw::Object70A500::sInstance->poo
 
 }  // namespace
 
+void linkFramePut(const std::string& name, Player& player, uint32_t v) {
+    const auto [to, size] = field(name, player);
+    std::memcpy(to, &v, size);
+}
+
 bool linkFrameOp(const std::string& text, std::string& answer, std::string& blocks, std::vector<const sead::Heap*>& heaps) {
     std::istringstream in(text);
     std::string op, verb;
@@ -215,11 +220,8 @@ bool linkFrameOp(const std::string& text, std::string& answer, std::string& bloc
         albw::PlayCamera::sInstance = &gCamera.clear();
         gCamera->view = &gView.clear();
     } else if (verb == "put") {
-        for (size_t i = 0; i + 1 < w.size(); i += 2) {
-            const auto [to, size] = field(w[i], p);
-            const uint32_t v = x(i + 1);
-            std::memcpy(to, &v, size);
-        }
+        for (size_t i = 0; i + 1 < w.size(); i += 2)
+            linkFramePut(w[i], p, x(i + 1));
     } else if (verb == "gone") {
         gone(w.at(0), p);
     } else if (verb == "button") {

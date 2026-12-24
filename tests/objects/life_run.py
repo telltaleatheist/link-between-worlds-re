@@ -102,11 +102,12 @@ MAY_LEAVE, TAKE_OUT = 0x0053FD30, 0x004A8304
 MAKE_UNITS, HALF_SIZE, MAKE_TABLE = 0x004A0038, 0x0054DE54, 0x001E5A50
 ADD_FLAGS, REACTION, FIND_ENTRANCE, ASK_EVERYWHERE, ASK_ROOM = 0x004AD590, 0x0054DE00, 0x00581F54, 0x004A9ADC, 0x004A99FC
 FX_FILE = AT + 0x1C00   # a made-up file of sounds' links
+MODEL, COLORS = AT + 0x1A00, AT + 0x1B80   # an actor's model, as far as its two colors
 TOLD = AT + 0x1900   # a list for an actor's listener
 MAKE_SOUND, SOUND_SIZE = 0x00109994, 0x50
 # Where what an actor does goes on into a part that is not ported: effects, an effects' file, models, the
 # delegate at +0x3BC, the shapes' boxes, Link sent to an entrance
-NOT_PORTED = (0x00544088, 0x001501D0, 0x004D0194, 0x004D0268, 0x0014D9D8, 0x0043244C, 0x00432374,
+NOT_PORTED = (0x00544088, 0x001501D0, 0x0014D9D8, 0x0043244C, 0x00432374,
               0x00433020, 0x00291CF0)
 NEW = stage_read.NEW
 READ_PROFILE, PROFILE_PART = 0x00324AC4, (0x20, 0x1C8)
@@ -201,6 +202,8 @@ class LifeOps:
             struct.pack_into('<I', data, off, self._profile(struct.unpack_from('<I', data, off)[0]))
         if o.u32(at) == KIND_TABLE:
             struct.pack_into('<I', data, 0, SHARED_TABLE)
+        if size > 0x320 and struct.unpack_from('<I', data, 0x34C)[0] == MODEL:
+            struct.pack_into('<I', data, 0x34C, 1)
         link = o.u32(at) == LINK_TABLE
         if link:
             o.link_made.parts(at, data, pieces)
@@ -588,7 +591,9 @@ class LifeOps:
         # the rest are of the actor i: of those made alone, or in the table
         actor = self.made[x(0)] if self.made else u(u(self.world + 0x3DBC0) + 4 * x(0))
         if kind == 'lvset':
-            write(actor + x(1), struct.pack('<I', x(3))[:x(2)])
+            write(actor + x(1), struct.pack('<I', MODEL if x(1) == 0x34C and x(3) else x(3))[:x(2)])
+            put(MODEL + 0x150, COLORS)
+            write(COLORS, b'\xFF' * 0x28)
             return nothing
         if kind == 'lvsound':
             for _ in range(x(1)):
@@ -639,4 +644,6 @@ class LifeOps:
             got = call(at, actor, *args)
             if w[1] not in ('s18', 's34', 's38', '4eceb0'):   # what gives an answer
                 got = 0
+            if w[1] == 's44' and u(actor + 0x34C):
+                return self._state('0:%x,%x' % (o.u8(COLORS + 1), o.u8(COLORS + 0x15)))
         return self._state('%x' % (got & 0xFF))

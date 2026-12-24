@@ -30,6 +30,8 @@ struct LineQuery;
 namespace player {
 
 class EffectSlot;
+class StateMachine;
+struct WallSearch;
 class FlatLink;
 class EffectSlotHost;
 class HitReceiver;
@@ -115,7 +117,8 @@ struct PlayerContacts {
     PlayerContacts() { m3BB4.ptrs = m3BC0; m3BB4.ptrNumMax = 0x80; }   // 0x001FE6C8
     PlayerContacts(const PlayerContacts&) = delete;
     PlayerContacts& operator=(const PlayerContacts&) = delete;
-    void forget();   // 0x001FE4C0: nothing of what he touched last
+    void forget();   // 0x001FE4C0: nothing of what he touched last, and no wall he is by
+
 
     sead::OffsetList lists08[2];                     // +0x08: their nodes are at +0x70 and +0x78 of what they hold
     float m30[3] = {};                               // +0x30: the place 0x001E97D8 turns about
@@ -131,8 +134,13 @@ struct PlayerContacts {
     float m3B4C[3] = {};                             // +0x3B4C: kind 14's +0x18 turns it round, with +0x3B64
     float m3B58[3] = {};                             // +0x3B58
     float m3B64[3] = {};                             // +0x3B64: a way the action button reads
+    // The rest of the wall found, which his WallWay is given: its +0x18, +0x30, +0x24 and +0x3C.
+    float m3B70[3] = {};                             // +0x3B70
+    float m3B7C[3] = {};                             // +0x3B7C
+    float m3B88[3] = {};                             // +0x3B88
+    float m3B94[3] = {};                             // +0x3B94
     uint32_t m3BA4 = 0;                              // +0x3BA4
-    uint32_t m3BA8 = 0;                              // +0x3BA8: before he comes in at a door what the heap had (FIX (A))
+    int32_t m3BA8 = 0;                               // +0x3BA8: -1 for none; before he comes in at a door what the heap had (FIX (A))
     uint16_t m3BAC = 0x1F;                           // +0x3BAC
     uint8_t m3BAE = 0;                               // +0x3BAE: how the last search for a wall went: 1, one was found; before the first what the heap had (FIX (A))
     sead::PtrArrayImpl m3BB4 = {0, 0, nullptr};      // +0x3BB4
@@ -172,7 +180,7 @@ protected:
 };
 
 // How he stands and moves (at his +0x604; docs/link.md, "How he stands and moves"): his last good places, what he stands on and
-// touches in this step and had in the one before, and himself as a painting. What works it out each step (0x00342C24) is not ported.
+// touches in this step and had in the one before, and himself as a painting. `step` works it out.
 class PlayerPart604 : public sead::IDisposer, public TouchListener {   // vtables 0x006E2FFC and, at +0x10, 0x006E3018
 public:
     static constexpr uint32_t k3dsSize = 0x53C;
@@ -243,6 +251,11 @@ public:
     void enter();
     // 0x003426E4: what he weighs taken from his speed up, to a fastest fall; none while he is flat on a wall.
     void fall();
+    // 0x00342C24, his own step (player_step.cpp; docs/link.md, "His step, as ported"): his speed, his place, what he stands on and
+    // touches, the wall before him, and how fast he slows. `how`: 0, he moves by himself; 1, his state takes him along.
+    void step(int32_t how);
+    // 0x00552FC0: he stands on something.
+    bool stands() const { return (ground.flags & 9) != 0 || m168 != 0; }
 
     void showPainting(int32_t shown);   // 0x002D16D0: him as a painting, shown or not
 
@@ -260,7 +273,7 @@ public:
     uint32_t m30 = 0;                            // +0x30
     PlayerPart5FC* m34 = nullptr;                // +0x34: his +0x5FC
     LinkModel* model = nullptr;                  // +0x38
-    const float* place = nullptr;                // +0x3C: his +0x3D0
+    float* place = nullptr;                      // +0x3C: his +0x3D0
     const float* lastPlace = nullptr;            // +0x40: his +0x368
     float* speed = nullptr;                      // +0x44: his +0x3DC
     uint32_t* angle = nullptr;                   // +0x48: his +0x3E8
@@ -329,8 +342,25 @@ public:
     uint8_t m52D = 0;        // +0x52D
     uint8_t m52E = 0;        // +0x52E
     float m530 = 1.0f;       // +0x530
-    uint8_t m534 = 0;        // +0x534
+    uint8_t m534 = 0;        // +0x534: what he splashes in, 6 or 0xC, or 0 (Player::splashIn)
     uint32_t m538 = 0;       // +0x538: an actor's number
+
+private:
+    bool onIce() const { return (ground.m04 & 2) && ground.kind == 9; }
+    bool inDeepWater() const { return (ground.m04 & 0x80) && ground.kind == 0xC; }
+    // The step's parts, in its order.
+    void gainSpeed(int32_t how);
+    void move();
+    void moveOnGround();
+    void gatherFaces();
+    void takenAlong(StateMachine& machine);
+    void lookForWall(StateMachine& machine);
+    void lookFlat(WallSearch& search, StateMachine& machine, int32_t side);
+    void lookFree(WallSearch& search, const float moved[3]);
+    void wallFound(int32_t side);
+    void noWall();
+    void slowDown(int32_t how, StateMachine& machine);
+    void slowTo(float down, bool all);
 };
 
 // A thing he has on a button (12 bytes; 0x002D4678): the three at his +0x694.
@@ -454,7 +484,7 @@ public:
     uint8_t m6C0 = 0, m6C1 = 0, m6C2 = 0, m6C3 = 0, m6C4 = 0, m6C5 = 0, m6C6 = 0, m6C7 = 0, m6C8 = 0;   // +0x6C0
     float m6CC = FLT_MAX;                // +0x6CC
     float m6D0 = 1.0f;                   // +0x6D0
-    uint32_t m6D4 = 0;                   // +0x6D4
+    EffectPlayed splash;                 // +0x6D4: "Splash" or "SplashSand" where he stands
     EffectPlayed run;                    // +0x6DC: the effect "Run" at his feet
     PlayerRail m6E4;                     // +0x6E4
     float m70C[3] = {0.0f, 0.0f, 0.0f};  // +0x70C: with +0x6BF, where he looks
@@ -462,6 +492,12 @@ public:
     uint32_t m71C = 0;                   // +0x71C: his way as the frame began
     float m720 = -9999.0f;               // +0x720
     float m724 = 0.0f;                   // +0x724
+
+    // 0x001DE0E8: what he stands on (its kind and its light) told to his model and to all his things, for their colors.
+    void lightBy(int32_t kind, int32_t light);
+    // 0x001DDB70: "SplashSand" (`what` 6) or "Splash" (0xC) kept going where he stands, or ended. The one that goes on is kept, whatever
+    // `what` is by then.
+    void splashIn(bool on, int32_t what);
 
     // The slot at +`at`.
     EffectSlot*& slotAt(uint32_t at) { return m630[(at - 0x630) / 4]; }

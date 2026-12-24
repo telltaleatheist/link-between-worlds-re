@@ -110,6 +110,12 @@ void LinkModel::showSecond(int32_t shown) {
     there(second, 0x004CF484).setShown(shown);
 }
 
+// 0x0028C3E8
+void LinkModel::lightBy(int32_t kind, int32_t light) {
+    there(instance, 0x004D01C0).askFirstColor(kind);
+    instance->askSecondColor(light);
+}
+
 // --- his shadow ---
 
 // 0x00151148
@@ -134,6 +140,19 @@ namespace player {
 
 // 0x002D4188
 void EffectSlot::show(EffectSlotHost& host, int32_t shown) { host.setShown(&there(set, 0x004CF484), shown, 0); }
+
+// 0x002D41B0
+void EffectSlot::lightBy(int32_t kind, int32_t light) {
+    there(set, 0x004D01C0).askFirstColor(kind);
+    set->askSecondColor(light);
+}
+
+// 0x001DE0E8
+void Player::lightBy(int32_t kind, int32_t light) {
+    there(model, 0x0028C3F0).lightBy(kind, light);
+    for (EffectSlot* const slot : m630)
+        there(slot, 0x002D41B8).lightBy(kind, light);
+}
 
 // 0x002D16D0, which runs on into 0x002D16D8
 void PlayerPart604::showPainting(int32_t shown) { there(m28, 0x002D16E0).setShown(shown); }

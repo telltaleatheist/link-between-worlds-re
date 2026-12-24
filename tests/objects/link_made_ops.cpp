@@ -126,8 +126,12 @@ void contacts(BlockImage& img, const PlayerContacts& c) {
     floats(w, 0x3B4C, c.m3B4C, 3);
     floats(w, 0x3B58, c.m3B58, 3);
     floats(w, 0x3B64, c.m3B64, 3);
+    floats(w, 0x3B70, c.m3B70, 3);
+    floats(w, 0x3B7C, c.m3B7C, 3);
+    floats(w, 0x3B88, c.m3B88, 3);
+    floats(w, 0x3B94, c.m3B94, 3);
     w.u32(0x3BA4, c.m3BA4);
-    w.u32(0x3BA8, c.m3BA8);
+    w.u32(0x3BA8, uint32_t(c.m3BA8));
     w.u16(0x3BAC, c.m3BAC);
     w.u8(0x3BAE, c.m3BAE);
     w.u32(0x3BB4, uint32_t(c.m3BB4.ptrNum));
@@ -638,7 +642,8 @@ void linkImage(BlockImage& img, const Writer& w, const Player& p) {
     w.bytes(0x6B9, from6B9, sizeof from6B9);
     w.f32(0x6CC, p.m6CC);
     w.f32(0x6D0, p.m6D0);
-    w.u32(0x6D4, p.m6D4);
+    w.u32(0x6D4, entryAt(p.splash.entry));
+    w.u32(0x6D8, p.splash.id);
     w.u32(0x6DC, entryAt(p.run.entry));
     w.u32(0x6E0, p.run.id);
     w.u32(0x6E4, p.m6E4.m00 ? 1 : 0);

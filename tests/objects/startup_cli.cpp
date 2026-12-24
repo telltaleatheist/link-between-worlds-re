@@ -97,6 +97,7 @@
 #include "link_frame_ops.h"
 #include "link_door_ops.h"
 #include "link_touch_ops.h"
+#include "link_step_ops.h"
 #include "link_made_ops.h"
 #include "link_models_ops.h"
 #include "world_ops.h"
@@ -1892,6 +1893,8 @@ int main() {
             // Link made (tests/objects/link_made_read.py)
         } else if (objtest::linkFrameOp(text, answer, blocks, heaps)) {
             // his own frame (tests/objects/link_frame_read.py)
+        } else if (objtest::linkStepOp(text, answer, blocks, heaps)) {
+            // his own step (tests/objects/link_step_read.py)
         } else if (objtest::linkBodyOp(text, answer, blocks, heaps)) {
             // Link's drawn model (tests/objects/link_body_read.py)
         } else if (objtest::linkMotionOp(text, answer, blocks, heaps)) {

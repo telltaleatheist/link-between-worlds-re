@@ -125,7 +125,7 @@ void junk(uint32_t seed) {
     albw::LinkModel& b = *p.model;
     Junk j{seed};
     j(p.m368, p.m3D0, p.m3DC, p.m3E8, p.m59C, p.m5AC.m00, p.m5AC.m08, p.m5AC.m14, p.m5AC.m18, p.m5AC.m24, p.m5AC.m30, p.m5AC.m3C, p.m620);
-    j(p.m6B9, p.m6BA, p.m6BB, p.m6BC, p.m6BD, p.m6BF, p.m6C0, p.m6C2, p.m6C3, p.m6C4, p.m6C5, p.m6C6, p.m6C7, p.m6CC, p.m6D0, p.m6D4, p.m70C, p.m718, p.m71C, p.m720, p.m724);
+    j(p.m6B9, p.m6BA, p.m6BB, p.m6BC, p.m6BD, p.m6BF, p.m6C0, p.m6C2, p.m6C3, p.m6C4, p.m6C5, p.m6C6, p.m6C7, p.m6CC, p.m6D0, p.splash.id, p.m70C, p.m718, p.m71C, p.m720, p.m724);
     j(p.m5F4->m3BA4, p.m5F4->m3BA8);
     j(p.m5F8->m10, p.m5F8->m14, p.m5F8->m18, p.m5F8->m1C, p.m5F8->m20, p.m5F8->m24, p.m5F8->m28, p.m5F8->m30, p.m5F8->m38, p.m5F8->m39);
     j(p.m5FC->m18, p.m5FC->m1C, p.m5FC->m20, p.m5FC->m24, p.m5FC->m28, p.m5FC->m2C, p.m5FC->m30, p.m5FC->m34);

@@ -1,6 +1,7 @@
 #include "game/graphics/model_instance.h"
 #include "game/graphics/model_instance2.h"
 
+#include <algorithm>
 #include <cstring>
 #include <new>
 
@@ -408,6 +409,20 @@ void ModelInstance::attach(uint32_t meshNumber, MeshAttachment* a) {
     a->node.list = &l->list;
     l->list.pushBack(&a->node);
     a->attached = 1;
+}
+
+// 0x004D0194. The original compares the numbers as floats, here and in the next.
+void ModelInstance::askFirstColor(int32_t which) {
+    if (!colors)
+        originalFaults(0x004D01D0, "a model with no colors: written through null");
+    colors->slots[0].m01 = uint8_t(std::clamp(which, 0, 25));
+}
+
+// 0x004D0268
+void ModelInstance::askSecondColor(int32_t which) {
+    if (!colors)
+        originalFaults(0x004D02A0, "a model with no colors: written through null");
+    colors->slots[1].m01 = uint8_t(std::clamp(which, 0, 4));
 }
 
 // 0x004CF478

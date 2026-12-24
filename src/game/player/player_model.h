@@ -100,6 +100,7 @@ public:
     void placeJoints();                           // 0x0028C010: his joints placed, and his motions no longer held
     void setShown(int32_t shown);                 // 0x0028C02C: both models, the second only when +0xC9 lets it
     void showSecond(int32_t shown);               // 0x0028C318: +0xC9, and the second model
+    void lightBy(int32_t kind, int32_t light);    // 0x0028C3E8: what he stands on: his colors
     // 0x0028BF6C: `effects`, which are his, put on his model and told where it is; `arg` is what they will be made with. FIX (A):
     // with no `self` it is used through null.
     static void giveEffects(LinkModel* self, ActorEffects* effects, EffectLinkArg& arg);

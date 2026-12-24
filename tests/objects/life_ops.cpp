@@ -25,6 +25,7 @@
 #include "game/common/stage_lookups.h"
 #include "game/common/stage_object.h"
 #include "game/common/world_objects.h"
+#include "game/graphics/model_instance.h"
 #include "game/sead/exp_heap.h"
 #include "link_made_ops.h"
 #include "made_player.h"
@@ -134,6 +135,8 @@ struct Predicate : albw::ActorPredicate {
 sead::Heap* gOwn;
 World* gWorld;
 albw::Placement gRecord;
+Bare<albw::display::ModelInstance> gModel;
+albw::display::ColorPair gColors;
 std::vector<albw::Actor*> gMade;
 std::vector<albw::sound::Entry109994*> gSounds;
 std::vector<albw::Shape*> gShapes;
@@ -500,7 +503,11 @@ void poke(albw::Actor& a, uint32_t off, uint32_t v) {
     case 0x2D7: a.m2D7 = uint8_t(v); break;
     case 0x2E0: a.m2E0 = v; break;
     case 0x344: s.effects.m20 = v ? reinterpret_cast<albw::EffectLink*>(&gRecord) : nullptr; break;
-    case 0x34C: s.effects.model = v ? reinterpret_cast<albw::display::ModelInstance*>(&gRecord) : nullptr; break;
+    case 0x34C:   // as far as its two colors
+        gColors = {};
+        gModel->colors = &gColors;
+        s.effects.model = v ? &gModel.get() : nullptr;
+        break;
     case 0x391: s.m390[1] = uint8_t(v); break;
     case 0x395: s.m390[5] = uint8_t(v); break;
     case 0x396: s.m390[6] = uint8_t(v); break;
@@ -567,8 +574,14 @@ std::string act(albw::Actor* a, const std::vector<std::string>& w) {
         s->startEffects();
     else if (f == "s40")
         s->slot40();
-    else if (f == "s44")
+    else if (f == "s44") {
         s->slot44(int32_t(n(0)), int32_t(n(1)));
+        if (!s->effects.model)
+            return "0";
+        char two[16];
+        std::snprintf(two, sizeof two, "0:%x,%x", gColors.slots[0].m01, gColors.slots[1].m01);
+        return two;
+    }
     else if (f == "s4c")
         clip->inside();
     else if (f == "4ecf08")

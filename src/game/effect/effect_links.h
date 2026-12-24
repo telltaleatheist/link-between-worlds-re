@@ -267,6 +267,8 @@ public:
     void play(const sead::SafeString& name, float frame, How how);
     // 0x00352210: how far the clip has come that calls for those in `line` of its links' lists.
     void logFrame(int32_t line, float frame);
+    // 0x0035227C: the kind of ground its effects, and then its sounds, are for; nothing without effects.
+    void setGround(int32_t kind);
 
     // Its thing's states: the name of each, and the one it is in.
     struct States {

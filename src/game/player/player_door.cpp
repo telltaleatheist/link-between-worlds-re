@@ -136,7 +136,7 @@ void ButtonSlot::check() {
 // 0x001FE4C0
 void PlayerContacts::forget() {
     m3BA4 = 0;
-    m3BA8 = 0xFFFFFFFF;
+    m3BA8 = -1;
 }
 
 // 0x002D3C74

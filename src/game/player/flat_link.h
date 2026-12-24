@@ -47,6 +47,10 @@ public:
     FlatLink() : player(nullptr) {}   // one the tests make, with nothing made
 
     void setShown(int32_t shown);   // 0x002D16D8: the painting, and each of the bodies there is
+    // 0x002D2A74: he has the body `is`, or, in rooms of the kinds 0xE and 0x14 in two of his clothes, the second after it, which then
+    // starts anew.
+    void setBody(int32_t is);
+    void startBody();               // 0x002D3428: its third animation at its first frame, standing still
 
     Player* player;                                     // +0x00
     int16_t motion = 0;                                 // +0x04

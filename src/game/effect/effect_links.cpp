@@ -511,6 +511,15 @@ void ActorEffects::play(const sead::SafeString& name, float frame, How how) {
         gEffectLinkParts.playSounds(m24, name.cstr(), albw_f32_to_s32(frame), how);
 }
 
+// 0x0035227C
+void ActorEffects::setGround(int32_t kind) {
+    if (!m20)
+        return;
+    m20->m24 = kind;
+    if (m24)
+        m24->m1C = kind;
+}
+
 // 0x00352210
 void ActorEffects::logFrame(int32_t line, float frame) {
     const int32_t at = albw_f32_to_s32(frame);

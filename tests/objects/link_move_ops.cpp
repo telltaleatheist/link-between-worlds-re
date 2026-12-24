@@ -302,6 +302,15 @@ void linkMoveImage(BlockImage& image, const PlayerPart604& m, const Player& p, c
         flatImage(image, *m.m28, p, of.player);
 }
 
+bool linkMovePut(PlayerPart604& move, uint32_t at, uint32_t v) {
+    const Fields fields = fieldsOf(move);
+    const auto it = fields.find(at);
+    if (it == fields.end())
+        return false;
+    std::memcpy(it->second.at, &v, it->second.size);
+    return true;
+}
+
 bool linkMoveOp(const std::string& text, std::string& answer, std::string& blocks, std::vector<const sead::Heap*>& heaps) {
     std::istringstream in(text);
     std::string op, verb;

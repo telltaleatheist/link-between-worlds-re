@@ -82,6 +82,17 @@ bool goesOn(const EffectPlayed& played) {
     return (e->m3C & 0x44) != 0 || (e->set && e->id == e->set->generation && e->set->liveEmitters > 0);
 }
 
+// `played` an effect of that name now, in place of what it was; with no effects of his, nothing.
+void startIn(EffectPlayed& played, EffectLink* effects, const char* name) {
+    if (!effects) {
+        played = EffectPlayed();
+        return;
+    }
+    if (played.entry && played.entry->m1C == played.id)
+        gEffectLinkParts.endEffect(*played.entry);
+    played = startEffect(*effects, name);
+}
+
 // How few quarters of a heart are few, by how many he can have.
 uint8_t fewHearts(uint8_t most) {
     switch (most) {
@@ -387,15 +398,23 @@ void Player::runEffect() {
         }
         return;
     }
-    if (goesOn(run))
-        return;
-    if (!effects.m20) {
-        run = EffectPlayed();
+    if (!goesOn(run))
+        startIn(run, effects.m20, "Run");
+}
+
+// 0x001DDB70
+void Player::splashIn(bool on, int32_t what) {
+    if (!on) {
+        if (splash.entry && splash.entry->m1C == splash.id)
+            gEffectLinkParts.endEffect(*splash.entry);
         return;
     }
-    if (run.entry && run.entry->m1C == run.id)
-        gEffectLinkParts.endEffect(*run.entry);
-    run = startEffect(*effects.m20, "Run");
+    if (goesOn(splash))
+        return;
+    if (what == 0xC)
+        startIn(splash, effects.m20, "Splash");
+    else if (what == 6)
+        startIn(splash, effects.m20, "SplashSand");
 }
 
 // --- the frame ---

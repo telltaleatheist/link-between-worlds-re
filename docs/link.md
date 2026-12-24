@@ -1448,7 +1448,7 @@ animations of his model and of the slit image, of which `link_body` has the mode
 
 ### How he stands and moves
 
-`src/game/player/player_move.cpp`: `PlayerPart604`, 0x53C bytes at his +0x604, made by `0x003441F0`. It works nothing out by itself: what does, each step (`0x00342C24`, called by `0x003426E4`), is not ported. It keeps:
+`src/game/player/player_move.cpp`: `PlayerPart604`, 0x53C bytes at his +0x604, made by `0x003441F0`. It works nothing out by itself: what does, each step, is `0x00342C24` ("His step, as ported"). It keeps:
 
 | at | what |
 |---|---|
@@ -1938,7 +1938,7 @@ Read from the machine code of `0x001DE420`, 1,336 bytes. S, W and F mark what wa
 | 8 | his weight, up to a fastest fall | `0x003426E4` | 128 | SWF | L1 |
 | 9 | where he looks: ahead (+0x6BF clear), or at a place (+0x70C) with his head turned to it | `0x001DD1D8`; `0x004D891C` | 348; 1,468 | SWF; - | L1; L6 |
 | 10 | **his state machine** ("Each frame, as ported") | `0x002927A0` | | SWF | ported; what it asks: L5 |
-| 11 | **his step** (below) | `0x00342C24` | 5,556 | SWF | L2 |
+| 11 | **his step** (below) | `0x00342C24` | 5,556 | SWF | ported ("His step, as ported") |
 | 12 | what can hit him | `0x00361C34` | | SWF | ported |
 | 13 | what of him is shown | `0x001DC9C8` | 920 | SWF | ported |
 | 14 | the place his action could be used on (+0x618) kept, and a new one asked for (`0x0053F758`, H9) | `0x002D12F8` | 80 | SWF | L1 |
@@ -1967,12 +1967,11 @@ On stairs (states 0x63 to 0x66) and wherever a state says so, 3 to 5 are one lin
 
 ### His frame, as ported
 
-`src/game/player/player_frame.cpp` (`Player::calc` and the parts' own steps). **His step, what is shown of him, and four they share are not ported and stop at their address in the game** (`gPlayerParts`), so his frame ends at the first of them
-that it reaches:
+`src/game/player/player_frame.cpp` (`Player::calc` and the parts' own steps). What it needs of others is called through `gPlayerParts`; what of it is not ported stops at its address in the game:
 
 | what it needs | function | story | how his frame uses it |
 |---|---|---|---|
-| his step | `0x00342C24` | L2 | given +0x604, whether his state has flag 2, and whether his machine's +0x20 is 8 |
+| his step | `0x00342C24` | L2 (ported) | given +0x604, whether his state has flag 2, and whether his machine's +0x20 is 8, which it never reads |
 | what is shown of him | `0x001DC9C8` | H8 (ported) | given him |
 | a place his action could be used on | `0x0053F758` | H9 | his action's slot +0x24, given the place to write (+0x618's +0x14); the byte it answers is kept at +0x2C |
 | something in the way there | `0x0052E454` | H9 | given a place, how near (1 round him; 0.1 before the wall, or 0.15 when he stands on kind 0xC with flag 2) and 1 |
@@ -2003,6 +2002,37 @@ asked for 0x5F. The wall ahead needs the bracelet's flag 0xFA, him free, ground 
 **Tests**: `link_frame`, `link_frame_gauge`, `link_frame_stick`, `link_frame_wall`, `link_frame_sound` (`tests/differential/test_link_frame.py`, `tests/objects/link_frame_read.py`). On the Link of `link_made`, with the six above and his machine's two answered: every call in order with
 what it is given, and every byte of him and of his parts, over drawn sticks, gauges, hearts, ground, events and rooms.
 
+### His step, as ported
+
+`src/game/player/player_step.cpp`: `PlayerPart604::step`, in pieces by what they do, in the original's order. It is given how he moves: 0 by the balls, 1 taken along by his state, 2 neither (only the machine's state decides).
+
+- **His speed** goes a share of the way asked for (+0x60): all of it on the ground and in state flag 2, 0.015 in deep water, 0.05 on ice, none otherwise in the air. "All" is +0x158 and a 64th of what that leaves of 1. The two pushes (+0x510, +0x51C) come after it, then +0x530
+  times all. As a painting he has the way asked for as it is, without the height.
+- **His place** is his speed and what carries him (+0x4D8). On the ground both are shortened by the slope's cosine, and he goes up by its sine; downhill twice that, so he doesn't leave the ground. The slope pulls him 0.025 times its sine and cosine; where it is too steep +0x15C times that.
+- **20 below or lower** +0x4B8 is set and the step ends: nothing is told to anyone, and the requests stay.
+- **Taken along**, he stands on what he stood on the step before, made level. The floor under him lifts him when it is less than half a unit up. In states 0x63 to 0x66 he then stands on level ground of the kind 5 whatever is there.
+- **He slows** by half of +0x4D0 each step on the ground, by 0.02 times +0x500 in deep water, by 0.05 times +0x4FC on ice (0.02 when nothing is asked of him), by a tenth when pushed. In the air it is a 64th. On the ground he stops at once below 0.0125 of what he slows by, when nothing is asked of him.
+
+**What it calls that isn't ported** (`gStepParts`, `player_step.h`). In the game each stops at its address, so **his step ends at the first one when he is free, `0x004A8564`**. The tests answer them:
+
+| function | story | what for | what the step takes from it |
+|---|---|---|---|
+| `0x004A8564` | ALBW-468, with `0x004A8334`, `0x004ED9F4`, `0x0042E7F4`, `0x004A8930` | the faces near him gathered, each step he is free | nothing itself. The list is read by the balls (`0x004A7620`, each question's +0x28) and by the line down |
+| `0x004A8030` | ported (`CollisionMgr::line`); L3 joins his listeners to it | a line from 1 over him to 20 under | whether it met something, and the height at +0x1D8, which it writes through his listener |
+| `0x00341D28` | L3 | the balls, when he is taken along: given 1 and 0 | his place, speed, ground and what he touches |
+| `0x0034097C` | L4 | the balls and the edges, when he moves by himself | the same |
+| `0x00341458` | L6 | round a corner, in states with flag 0x8000 on the ground | nothing |
+| `0x004EAA74` | L6 | the kind of ground told to the sound, last of all | nothing |
+| `0x001EA96C` | L7, L10 to L15 | the wall before him | "The wall he can't enter yet" |
+| `0x003408B4`, `0x00341C30`, `0x001E44C4`, `0x002D3194`, `0x002D18BC`, `0x001E9098` | L8 | as a painting | his place; the way he is turned; his size on the wall; the wall ahead |
+
+**What L3 and L4 find done.** The step has moved him already: +0x3C's place is the new one, +0x40's the last. What he stood on is at +0x300 on (`groundBefore`) and +0x324 is empty, as are what he touches, both pushes, +0x4B8, +0x4B9, +0x534 and +0x168 to +0x16A but for which way the slope went (+0x169 up, +0x16A down);
++0x16C is 1 when he is free. **What they must leave**: +0x324 on of what he stands on now, as how he slows, the corner, the light on him and the sounds go by it in the same step; +0x534 when he splashes; each touch counted at +0x3CC with its way at +0x348 on, which the step then makes level.
+The step reads his place and speed through +0x3C and +0x44 again after them.
+
+**Tests**: `link_step_*` (`tests/differential/test_link_step.py`, `tests/objects/link_step_read.py`), on the Link of `link_made` with his things' models: every call above in order with what it is given and his place and speed then, and every byte of him and of his parts after it.
+For the stand-in the original's search runs itself up to where it asks for the first face, and is answered there: none, or a wall. Where a wall is answered, the bytes listed below are cleared on both sides then; where none is, only those ours has nothing of.
+
 ### What runs when
 
 - **Standing free**: all of the table but 1 and what is marked "-"; steps 1 to 5 and 7 of his step. 216 functions, ported ones included.
@@ -2019,14 +2049,14 @@ what it is given, and every byte of him and of his parts, over drawn sticks, gau
 other actors with contacts of their own. `0x0052E620` asks for save flag 0xFA first (`0x00537C3C`), and does not look at the byte while it is off. The bracelet's picture on Link's arm goes by the same flag
 ("What is shown of him"). So until he has it, the answer seems to change nothing. That was read, not tried.
 
-Three ways, for whoever plans it:
+Three ways there were: all of it before he can stand by a wall (205,460 bytes); the start of it with a stop where a wall is taken, which is right in the open and useless in a house; or not to look while flag 0xFA is off. **The third is what the game does now**, until L15 is in (`searchStandIn`,
+`player_step.cpp`). It is a stand-in for what isn't ported, not a change of ours:
 
-1. **As the original**: L7, L10 to L15, C10 and C12 to C14 before he can stand by a wall. Nothing to explain, and 205,460 bytes later.
-2. **L7 now, and a loud stop where a wall is taken.** Right in the open and useless in a house.
-3. **Not looked for while flag 0xFA is off**, marked as ours, until L15 is in. He walks everywhere in the game's first part. It needs one more look first: who reads the other things it writes (+0x5AE to +0x5EC and part +0x604's
-   +0x58) through a kept pointer.
-
-Way 3 is what the list below supposes.
+- **With the flag on it stops** at `0x001EA96C`.
+- **With it off** nothing is looked for, and what the original writes when it finds none is written, as far as ours has it: +0x3BAE, +0x3BA4 and the count at +0x3BB4 are 0, +0x3BA8 is -1; and where it would have looked: its place (+0x30) and axis (+0x54), and a box with its middle and half its longest side (+0x7C to +0xA3).
+- **Not written**, as nothing of ours has it: +0x00, +0x04, +0x28, +0x48 to +0x53, +0x60 to +0x73, +0x78, +0x3BB0, and +0x3DC2 to +0x3DC4 of his contacts (+0x5F4).
+- **By a real wall our memory differs.** The original then finds it, and keeps where it is: +0x3B40 to +0x3BAF of the contacts, himself +0x5AE, +0x5AF, +0x5B4 to +0x5BF and +0x5C4 to +0x5F3, and his moves' +0x58. No reader of these was found that runs while he is free and the flag is off:
+  they are read when he is flat, in state 0x67, or after `0x0052E620` has said yes. The action button (`0x00348558`) reads +0x3B64 behind a check of its own that he may go in.
 
 ### The other four calls
 
@@ -2044,7 +2074,7 @@ In the order: standing, walking, walls, the rest. L3 and L4 can be written befor
 | story | bytes | fns | seen | what it is | for players | the test that tells | needs | for Sonnet |
 |---|---|---|---|---|---|---|---|---|
 | L1, **ported** | 5,000 | 18 | 4,716 | His frame, the stick, the gauge, his fall | he answers the stick; the purple gauge fills and warns; the low-hearts sound | `0x001DE420` with the machine, his step and H8 answered: every call in order with what it is given, for drawn sticks, gauges, hearts and flags | H8 and H9 for the whole; can be written with both as stops | yes |
-| L2 | 6,832 | 15 | 6,628 | His step | he goes where he looks, down slopes and slower in sand and water, with his splash | `0x00342C24` with the balls answered by hand: place, speed and every byte of +0x604, standing, walking, on slopes, in water, below the world | H3, L1; stops for L3, L4, L6 to L8 | no: 5,556 bytes of floats in one function |
+| L2, **ported** | 6,832 | 15 | 6,628 | His step | he goes where he looks, down slopes and slower in sand and water, with his splash | `0x00342C24` with the balls answered by hand: place, speed and every byte of +0x604, standing, walking, on slopes, in water, below the world | H3, L1; stops for L3, L4, L6 to L8 | no: 5,556 bytes of floats in one function |
 | L3 | 4,656 | 12 | 2,240 | The balls that hold him, and who listens to them | he stands on the floor, stops at walls, falls off edges | `0x00341D28` on the player's stages with drawn moves; the listeners alone with drawn faces and actors of each kind | C2 to C9, H3 | the listeners yes; `0x00341D28` with a careful review |
 | L4 | 3,364 | 6 | 2,492 | Where he last stood well | after a fall he comes back to a sensible place | `0x0034097C` in a made-up room with a floor, an edge and a pit: the five kept places compared | L3, C6; `0x003418E0` of H11 | no |
 | L5, **ported** | 4,708 | 27 | 3,736 | What his machine asks as he stands and walks | he turns, starts, stops, and his feet are heard | kind 0's own test with these no longer answered | C11 for `0x004A9640`, H9 for `0x005467C0`; ALBW-457 joins it | yes |
@@ -2076,7 +2106,7 @@ In the order: standing, walking, walls, the rest. L3 and L4 can be written befor
 3. **L1, L3, L4, L2, L5** (24,560): his frame, the balls, the kept places, his step, what his states ask. `0x003418E0` (340, H11) comes with L4.
 4. **L6** (3,600) for corners.
 
-That is 80,372 bytes, 83,972 with L6. It supposes way 3 above. With way 2 add L7, C10, C12 and `0x004AAF44`: 17,584.
+That is 80,372 bytes, 83,972 with L6. It supposes that no wall is looked for while flag 0xFA is off. To look and stop where one is taken, add L7, C10, C12 and `0x004AAF44`: 17,584.
 Not in it: the effects and sounds of K7 and K15 (his dust and steps; both were asked for while he walked), the camera, other actors in the house, and going out by the door (L9, W19).
 
 ### What stands elsewhere
@@ -2119,7 +2149,7 @@ So the listeners, and all that a face leads to, were read only.
 ### Not checked
 
 - The game itself. That he stands and walks here is in a made-up empty place.
-- **Way 3**: who reads the other things `0x001EA96C` writes, as said there; and whether the list `0x004A8564` (C12) gathers for it at every step has another reader.
+- That nothing reads what is not written of a wall while flag 0xFA is off was read in the code, not seen in play.
 - What `0x001EA96C` and its helpers do inside: their shape and calls were read, not their arithmetic. How near a wall has to be for it to go on.
 - Which of the listeners' tables serves which ball or line: read from their code, not from the constructor.
 - Which places of the game row 18's rooms are, and the states' numbers in `0x00341D28` and `0x0053F608` by name.
@@ -2149,21 +2179,21 @@ So the listeners, and all that a face leads to, were read only.
 | L1, ported | 00540048 | 60 | SWF | `0x001DE420` |
 | L1, ported | 0054D04C | 188 | SWF | `0x0031E324` |
 | L1, ported | 00587B50 | 44 | - | `0x001DE420` |
-| L2 | 001DDB70 | 340 | SWF | `0x00342C24` |
-| L2 | 001DE0E8 | 64 | SWF | `0x00342C24` |
-| L2 | 0028C3E8 | 36 | SWF | `0x001DC804` |
-| L2 | 002D2A74 | 120 | SW | `0x00341C30` |
-| L2 | 002D3428 | 140 | - | `0x002D18BC` |
-| L2 | 002D41B0 | 36 | SWF | `0x001DC804` |
-| L2 | 00342C24 | 5556 | SWF | `0x001DE420` |
-| L2 | 0035227C | 32 | SWF | `0x00342C24` |
-| L2 | 004D0194 | 76 | SWF | `0x0028C3E8` |
-| L2 | 004D0268 | 72 | SWF | `0x0028C3E8` |
-| L2 | 0053ECEC | 12 | SW | `0x00342C24` |
-| L2 | 0053F608 | 208 | SWF | `0x00342C24` |
-| L2 | 0053F72C | 44 | SWF | `0x00342C24` |
-| L2 | 0053FB04 | 32 | SWF | `0x00342C24` |
-| L2 | 00540084 | 64 | - | `0x00342C24` |
+| L2, ported | 001DDB70 | 340 | SWF | `0x00342C24` |
+| L2, ported | 001DE0E8 | 64 | SWF | `0x00342C24` |
+| L2, ported | 0028C3E8 | 36 | SWF | `0x001DC804` |
+| L2, ported | 002D2A74 | 120 | SW | `0x00341C30` |
+| L2, ported | 002D3428 | 140 | - | `0x002D18BC` |
+| L2, ported | 002D41B0 | 36 | SWF | `0x001DC804` |
+| L2, ported | 00342C24 | 5556 | SWF | `0x001DE420` |
+| L2, ported | 0035227C | 32 | SWF | `0x00342C24` |
+| L2, ported | 004D0194 | 76 | SWF | `0x0028C3E8` |
+| L2, ported | 004D0268 | 72 | SWF | `0x0028C3E8` |
+| L2, ported | 0053ECEC | 12 | SW | `0x00342C24` |
+| L2, ported | 0053F608 | 208 | SWF | `0x00342C24` |
+| L2, ported | 0053F72C | 44 | SWF | `0x00342C24` |
+| L2, ported | 0053FB04 | 32 | SWF | `0x00342C24` |
+| L2, ported | 00540084 | 64 | - | `0x00342C24` |
 | L3, ported | 00145B68 | 384 | - | `0x0052EA80` |
 | L3, ported | 00340470 | 360 | - | `0x003427F8` |
 | L3 + | 003417D0 | 8 | - | table `0x006A3208` |

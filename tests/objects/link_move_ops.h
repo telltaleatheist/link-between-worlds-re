@@ -22,6 +22,9 @@ struct MoveOf {
 // How he stands and moves and the flat Link, every byte of both; 0 where the 3DS has what the heap had.
 void linkMoveImage(BlockImage& image, const albw::player::PlayerPart604& move, const albw::player::Player& player, const MoveOf& of);
 
+// The number at +`at` of how he stands and moves (link_move_read.py's FIELDS) made `v`; false when there is none there.
+bool linkMovePut(albw::player::PlayerPart604& move, uint32_t at, uint32_t v);
+
 // Runs `text` when it is link_move_read.py's operation; false when it is not.
 bool linkMoveOp(const std::string& text, std::string& answer, std::string& blocks, std::vector<const sead::Heap*>& heaps);
 

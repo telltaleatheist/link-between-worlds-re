@@ -186,9 +186,9 @@ void Actor006F64F4::slot44(int32_t a, int32_t b) {
     if (!profile || profile->m23 == 2 || !effects.model)
         return;
     if (a > 0)
-        notPorted(0x004D0194);
+        effects.model->askFirstColor(a);
     if (b > 0)
-        notPorted(0x004D0268);
+        effects.model->askSecondColor(b);
 }
 
 const float* Actor006F64F4::placeOf(const char* name) {

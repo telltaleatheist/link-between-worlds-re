@@ -105,7 +105,7 @@ PlayerParts gPlayerParts = {
     [](StateMachine& machine) { machine.updateCE(); },
     [](StateMachine& machine) -> int32_t { return machine.stateKind(); },
     [](StateMachine& machine, float* place) -> uint8_t { return machine.lookedAt(place); },
-    [](PlayerPart604&, bool, bool) { notPorted(0x00342C24); },
+    [](PlayerPart604& moves, bool state2, bool) { moves.step(state2); },
     [](Player& player) { player.ready(); },
     [](float*, const float*, const float*, float, float, int32_t) { notPorted(0x004D891C); },
     [](Player& player, const float* place, float reach, int32_t more) -> bool { return player.nothingUnder(place, reach, more != 0); },

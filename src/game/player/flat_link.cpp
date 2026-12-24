@@ -5,11 +5,13 @@
 
 #include "crt/arm_arith.h"
 #include "game/common/not_ported.h"
+#include "game/common/object_00709df8.h"
 #include "game/common/object_0070bb18.h"
 #include "game/graphics/mesh_draw.h"
 #include "game/graphics/model_animator.h"
 #include "game/graphics/model_instance2.h"
 #include "game/graphics/render_mgr.h"
+#include "game/player/player.h"
 #include "game/sead/heap.h"
 
 namespace albw {
@@ -119,6 +121,34 @@ void FlatLink::setShown(int32_t shown) {
     for (const Body& made : bodies)
         if (made.instance)
             made.instance->setShown(shown);
+}
+
+// 0x002D2A74
+void FlatLink::setBody(int32_t is) {
+    const int8_t kind = there(Object00709DF8::sInstance, 0x002D2A80).room.kind;
+    bool other = false;
+    if (kind == 0xE || kind == 0x14) {
+        const int32_t clothes = there(player, 0x002D2A94).part40C.m28[0x1F];
+        other = (clothes == 3 && mC8 == 0) || (clothes == 4 && mC8 == 1);
+    }
+    body = uint8_t(is + (other ? 2 : 0));
+    if (body != is)
+        startBody();
+}
+
+// 0x002D3428
+void FlatLink::startBody() {
+    ModelAnimator& animator = there(bodies[body].animators[2], 0x001689B0);
+    animator.playAgain(AnimatorRequest(0, 10, 0));   // 0x002C11E8, 0x0016898C
+    AnimatorPlay& play = there(animator.plays0.ptr, 0x002D3470);
+    play.m1C = 0;
+    play.m10 = 0.0f;
+    if (!albw_fcmp_eq(play.m08, 0.0f)) {
+        play.m08 = 0.0f;
+        play.m26 = 1;
+    }
+    animator.step();
+    mF8 = 0;
 }
 
 }  // namespace player
