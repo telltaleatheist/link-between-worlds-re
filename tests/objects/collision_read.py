@@ -69,8 +69,8 @@ A plain shape, and lines asked of a collider or of the world:
   pair i a n..    the shape's own function (0x0042D218, 0x0042D464, 0x0042BD5C) for each start, way, length and thickness; a: with an answer
   apart o n..     0x0042D8F4, a place and a line's ends;  lines o n..: 0x0042DA98, two lines' ends;  round f*7: 0x004363B4
   touch i j a n.. 0x0042DD38 for the shapes of the colliders i and j, for each place of i, where it was before, and the same of j; a: with an answer
-  faces n..       the test's own answers to a ball asked of a file's faces (slot +0x14), round and round, each: 1 it is met, 2 it is pushed by the three
-                  that follow; from then on it goes on past the three parts that are stops
+  faces n..       from then on the test's own answers to a ball asked of a file's faces (slot +0x14), round and round, each: 1 it is met, 2 it is pushed by the
+                  three that follow; without it they answer for themselves
   strike i how n..  its slot +0x08 (0x005896AC), once for each group: the mask, the listener's replies, the ball's place, where it was before, its radius,
                   how long the way is said to be, and its middle from its place. how: 1 there is a push, 2 a listener, 4 the faces gathered are asked,
                   0x200 all pushes count
@@ -149,7 +149,7 @@ WATCHER, WATCHER_TABLE, WATCHER_CODE, WATCHED = AT + 0x440, AT + 0x450, AT + 0x4
 WATCH = struct.pack('<6I', 0xE5903004, 0xE591C000, 0xE483C004, 0xE4832004, 0xE5803004, 0xE12FFF1E)
 WORLD_LINE, SQUARES, TO_LINE, OF_LINES, TURN_ROUND, LINE_CELLS = 0x004A8030, 0x004A97F8, 0x0042D8F4, 0x0042DA98, 0x004363B4, 0x007342FC
 TOUCH = 0x0042DD38
-MOVE_BALL, MOVE_BALL_IN_ROOM, NEW_BALL, BALL_PARTS = 0x004A7620, 0x004A9F98, 0x00432F74, (0x0042E4CC, 0x00433D60, 0x004A8930)
+MOVE_BALL, MOVE_BALL_IN_ROOM, NEW_BALL, BALL_FACES = 0x004A7620, 0x004A9F98, 0x00432F74, (0x0042E4CC, 0x00433D60)
 BALL_SQUARES = (0x007AF404, 0x007342CC, 0x007AF3D4, 0x0073429C)
 BALL_AT = AT + 0x800   # the question, its ends, its place, the push, the ball
 PAIR = {6: 0x0042D218, 9: 0x0042D464, 8: 0x0042BD5C}
@@ -159,7 +159,7 @@ GATHER, FIT, NEAR_ALL, ABOUT = 0x0042E7F4, 0x004ED9F4, 0x004A8564, 0x004A8930
 class CollisionOps:
     def __init__(self, orig):
         self.orig, self.file, self.loaded, self.colliders = orig, 0, set(), []
-        self.faces, self.asked, self.events, self.end_goes = [], 0, None, 0   # how many answers until the listener takes a way's end away
+        self.faces, self.asked, self.events, self.end_goes, self.hooked = [], 0, None, 0, set()   # how many answers until the listener takes a way's end away
 
     def _whole(self, pieces):
         read = self.orig.o.read
@@ -526,6 +526,15 @@ class CollisionOps:
         uc.reg_write(A.UC_ARM_REG_R0, how & 1)
         uc.reg_write(A.UC_ARM_REG_PC, uc.reg_read(A.UC_ARM_REG_LR))
 
+    def _hook(self, *what):
+        from unicorn import UC_HOOK_CODE
+        o = self.orig
+        for at, hook, name in what:
+            if at not in self.hooked:
+                self.hooked.add(at)
+                o.hooks.append(o.uc.hook_add(UC_HOOK_CODE, hook, name, at, at))
+                o.uc.ctl_flush_tb()
+
     def _told_now(self, uc, pc, size, name):
         if self.events is None:
             return
@@ -544,15 +553,12 @@ class CollisionOps:
         if verb == 'faces':
             self.faces = [[int(n, 16) for n in w[i:i + 4]] for i in range(0, len(w), 4)]
             self.asked = 0
-            if not o.until.issuperset(BALL_PARTS):
-                from unicorn import UC_HOOK_CODE
-                o.until.update(BALL_PARTS)
-                for at, hook, name in [(at, self._ball_faces, None) for at in BALL_PARTS[:2]] + [(LISTENER_CODE, self._told_now, 'L'), (WATCHER_CODE, self._told_now, 'W')]:
-                    o.hooks.append(o.uc.hook_add(UC_HOOK_CODE, hook, name, at, at))
-                o.uc.ctl_flush_tb()
+            o.until.update(BALL_FACES)
+            self._hook(*((at, self._ball_faces, None) for at in BALL_FACES))
             return '-', [], False
         if verb not in ('strike', 'roll'):
             return None
+        self._hook((LISTENER_CODE, self._told_now, 'L'), (WATCHER_CODE, self._told_now, 'W'))
         q, ends, place, push, ball = (BALL_AT + n for n in (0, 0x40, 0x60, 0x70, 0xA0))
         roll, m, out = verb == 'roll', u(MGR), ''
         how = x(0 if roll else 1)

@@ -420,10 +420,12 @@ In the order the game reaches them. The points are for size and difficulty toget
 - `collision_gather` (`tests/differential/test_collision_gather.py`): made-up files; one ball, several and none; a list that is full; each compare of the box, a step of a float at a time and with numbers that do not compare; the squares about places all over a stage's room.
 - `collision_gather_world`: all of `0x004A8564` in a room of two of the player's stages, with their files still and turned and plain shapes among them: every byte of each shape, then lines and balls asked with what was gathered and without.
 - `collision_gather_files_0` to `_3`: every collision file in the player's archives, still and turned.
-- `collision_moved` (`tests/differential/test_collision_moved.py`): balls against one collider, with a plain shape, with one from a file, with both: how near is near enough, a step of a float at a time on each side; listeners that refuse; the watcher; the faces gathered. **What a file's faces answer is the test's own**, here and in all that follow: met or not, with a push or without.
+- `collision_moved` (`tests/differential/test_collision_moved.py`): balls against one collider, with a plain shape, with one from a file, with both: how near is near enough, a step of a float at a time on each side; listeners that refuse; the watcher; the faces gathered. **What a file's faces answer is the test's own**, here and in the other `collision_moved` tests: met or not, with a push or without.
 - `collision_moved_world`: drawn ways, short and long, in a room of one of the player's stages with every kind of plain shape in its lists and squares: where each ends, and who is told and asked of what, in one order. Where the cutting begins and ends, a step of a float at a time; the length of a step by the smallest depth; pushes from one layer to the next; whose room it is;
-  the order of the nine squares; a list cut short and an end taken away meanwhile. `collision_moved_stops`: what is not there, and the two parts that stop.
+  the order of the nine squares; a list cut short and an end taken away meanwhile. `collision_moved_stops`: what is not there.
 - `collision_moved_water_0`, `_1`, `collision_moved_ice_0`, `_1`: ways through the faces of the player's collision files of two dungeons, put in a room of each at drawn places with plain shapes among them.
+- `collision_rooms_water_0`, `_1`, `collision_rooms_ice_0`, `_1` (`tests/differential/test_collision_rooms.py`): **a ball run whole, with nothing answered.** The rooms' own files where they lie, those of a door, a platform or a girder turned among them, and plain shapes: balls at the faces, over the floors, against walls, in one go and in steps, for all rooms and for one, most with
+  a listener, a third with only the faces gathered before. After each, what was told in which order, the place, and every byte of the files' shapes. `link_rooms` (docs/link.md) runs it under Link.
 
 ## Not checked
 
@@ -431,7 +433,6 @@ In the order the game reaches them. The points are for size and difficulty toget
 - Everything said here of the questions themselves, past the tree: none of it ran. The six lists by who uses them are read off the calls; for a few the number comes from elsewhere and was not followed.
 - What a file's bits 11, 14 and what is left of 0xB000 mean, and what the table of grounds says of each number.
 - What each story flag is in play: 0x1FE is called the fissures here because of what it shows and hides.
-- A ball's way with a file's real faces in it: until C7 is joined the tests answer for them.
 - What `0x0042A124` and `0x00581A08` are for.
 
 ## The functions

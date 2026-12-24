@@ -333,6 +333,24 @@ bool linkStepOp(const std::string& text, std::string& answer, std::string& block
             gStepParts.balls = gGameStep.balls;
         if (x(0) & 2)
             gStepParts.line = gGameStep.line;
+        if (x(0) & 4) {
+            static const auto noted = gStepParts;
+            gStepParts.ball = [](const albw::LineQuery& q, float least, float most) {
+                noted.ball(q, least, most);
+                return gGameStep.ball(q, least, most);
+            };
+            gStepParts.gatherFaces = [](const FacesQuestion& q) {
+                noted.gatherFaces(q);
+                gGameStep.gatherFaces(q);
+            };
+        }
+        if (x(0) & 8)
+            gStepParts.ballsAndEdge = [](PlayerPart604& moves) {
+                called("edge", "");
+                moves.hold(true, true);
+            };
+    } else if (verb == "from") {
+        std::copy(p.m3D0, p.m3D0 + 3, p.m368);
     } else if (verb == "head") {
         albw::LinkModel& model = *p.model;
         auto& m = const_cast<albw::display::BchSkeleton*>(model.instance->skeleton)->inverses[model.joints.head];

@@ -2098,6 +2098,10 @@ Each ball is a question to `0x004A7620`: a way, a radius (0.4 times a size), wha
 **Tests**: `link_balls` and `link_balls_told` (`tests/differential/test_link_balls.py`): every ball in order with what it is given and where he is, and every byte of him after it. `0x004A7620` is answered there: whether it met something, the push, and what his listener, which runs itself, is told.
 Then his step taken along in a made-up room, with the balls in it and its line down through the real collision.
 
+**Run whole**: `link_rooms`, `link_rooms_water` and `link_rooms_ice` (`tests/differential/test_link_rooms.py`): dozens of his steps on end in rooms of two dungeons, each from where the last left him, with nothing of the collision answered: the faces gathered round him, each ball at the walls and floors of the player's files, what his listener makes of them.
+He stands, walks into a wall and stops, goes along it into a corner, up and down a slope, off an edge, falls onto the floor. In place of `0x0034097C`, which holds him when he goes by himself, only his balls are run, told and pushing, on both sides, so the edges it looks for are not in it.
+**His last place has to be kept up** (+0x368): the feet's ball starts there, and a way cut into steps ends at the first that touches, the floor too. When it is left where it was, he gets a step or two away from it and is put back (seen in both). In play every actor's step does it before the actor's own (`src/game/actor/actor.cpp`, where the actor may move); the tests do it with `lst from`.
+
 ### Where he last stood well
 
 `src/game/player/player_good_place.cpp`: `PlayerPart604::ballsAndEdge` (`0x0034097C`), `keepPlace` (`0x00341A34`), `ballMeets` (`0x003418E0`), and what his machine says of it, `keepsNoPlace` (`0x0053FC7C`) and `staysPut` (`0x0053FF58`,

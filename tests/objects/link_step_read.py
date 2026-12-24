@@ -22,7 +22,10 @@ one of link_frame_read.py's.
   standin 0|1|2|3       with 1, ours answers the search for a wall itself, and the original's runs up to LOOKS and is answered there; with 3 the
                         same, for one that finds none; with 2 the original is stopped there, as not ported
   step how [n]          0x00342C24, n times; under 'standin' what REST lists, and under 1 what SHOWN does, is then cleared on both sides, and the rest compared
-  holds v               from here on 1: the step runs his balls (0x00341D28) itself; 2: the line down goes through the world's collision
+  holds v               from here on the bits of v: 1 the step runs his balls (0x00341D28) itself; 2 the line down goes through the world's collision; 4 so
+                        do the balls (0x004A7620) and the faces gathered (0x004A8564), each still noted; 8 where he moves by himself (0x0034097C) his
+                        balls are run, told and pushing
+  from                  where he is becomes his last place (+0x368), as in his frame
   head x y z            where his head's joint is
   hold a b              0x00341D28
   joined                from here on his frame ('lf calc') runs the step itself
@@ -132,12 +135,13 @@ class LinkStepOps:
             said = '%x,%s,%s,%x' % (u(q + 4) == moves + 0x184, w(u(q + 0x1C), 3), w(u(q + 0x20), 3), o.u8(q + 0x28))
         elif name == 'ball':
             q = r[1]
-            assert r[0] == u(COLLISION) and r[2] == 0xFF and half(q + 0x10) == 0xFFFF and not (u(q + 8) or u(q + 0x18) or u(q + 0x24))
+            assert r[0] == u(COLLISION) and r[2] == 0xFF and half(q + 0x10) == 0xFFFF and not (u(q + 8) or u(q + 0x18))
+            assert not u(q + 0x24) or self.holds & 4   # the world has written there how long the way was, when the same is asked again
             assert u(q + 4) in (0, moves + 0x14)
             said = '%s,%x,%x,%x,%s,%s,%x,%x,%s,%x,%x,%x' % (w(u(q), 3) if u(q) else '-', u(q + 4) != 0, u(q + 0xC), u(q + 0x14), w(u(q + 0x1C), 3), w(u(q + 0x20), 3), o.u8(q + 0x28), o.u8(q + 0x29),
                                                          w(q + 0x2C, 4), s0, uc.reg_read(o.A.UC_ARM_REG_S1), o.u8(moves + 0x164))
             o.links.log.append('%s:%s:%s' % (name, said, w(him + 0x3D0, 6)))
-            return self._ball(uc, u(q), u(q + 4))
+            return None if self.holds & 4 else self._ball(uc, u(q), u(q + 4))
         elif name == 'stand':
             said = '%x,%s,%x,%x,%x,%x' % (r[0] == moves + 0x324, w(r[1] + 4, 3), u(r[1] + 0x1C), half(r[1] + 0x20), u(r[1] + 0x28), r[2])
         elif name == 'sound':
@@ -164,6 +168,12 @@ class LinkStepOps:
             said = '%x,%x' % (r[1], r[2]) if name == 'balls' else ''
         if name != 'search' or not self.standin:   # ours is not a call then
             o.links.log.append('%s:%s:%s' % (name, said, w(him + 0x3D0, 6)))
+        if name == 'faces' and self.holds & 4:
+            return
+        if name == 'edge' and self.holds & 8:
+            for k, v in (('R1', 1), ('R2', 1), ('PC', HOLD)):
+                uc.reg_write(getattr(o.A, 'UC_ARM_REG_' + k), v)
+            return
         if name == 'search' and self.standin == 2:
             from startup_run import Fault
             raise Fault('notported@%x' % pc)
@@ -336,6 +346,8 @@ class LinkStepOps:
             at = u(u(u(model + 0x10) + 0x24) + 0x14) + 0x30 * u(model + 0x88)
             for i in range(3):
                 put(at + 0xC + 0x10 * i, x(i))
+        elif verb == 'from':
+            o.o.write(self._him() + 0x368, bytes(o.o.read(self._him() + 0x3D0, 12)))
         elif verb == 'hold':
             holds, self.holds = self.holds, self.holds | 1
             answer = self._run(HOLD, self._part(0x604), x(0), x(1))
