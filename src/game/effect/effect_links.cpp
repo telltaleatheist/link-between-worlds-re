@@ -89,6 +89,11 @@ void readCalls(EffectCalls& c, const LinkFile& file, uint32_t header) {
             call.pauseGroup = p[0x33];
             call.endless = p[0x34];
             call.b37 = p[0x37];
+            call.scale = albw_f32_from_bits(le32(p + 0x3C));
+            for (int k = 0; k < 3; ++k) {
+                call.move[k] = albw_f32_from_bits(le32(p + 0x40 + 4 * k));
+                call.turn[k] = albw_f32_from_bits(le32(p + 0x4C + 4 * k));
+            }
             p += 0x68;
         }
     }

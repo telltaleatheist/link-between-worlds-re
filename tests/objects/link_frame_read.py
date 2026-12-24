@@ -193,7 +193,7 @@ class LinkFrameOps:
             e = self.entry(x(0))
             put(e + 0x1C, x(1))
             put(e + 0x3C, x(2))
-            put(e + 0x20, 0 if w[3] == 'n' else links_read.SETS + 0x10 * x(3))
+            put(e + 0x20, 0 if w[3] == 'n' else links_read.SETS + links_read.SET_SIZE * x(3))
             put(e + 0x24, x(4))
         elif verb == 'say':
             v = [int(a, 16) for a in w[1:]]

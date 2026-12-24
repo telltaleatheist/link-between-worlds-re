@@ -53,6 +53,8 @@ struct PoolEntry40 {
     PoolEntry40();
     // 0x00111188: `link`'s from now on, with that number, and its emitters started when it has any; then the sound of its name.
     void start(EffectLink& owner, const EffectStart& what, Pool40& pool, uint32_t id);
+    // 0x004A2F38: its emitters put at `place`, sized, turned and moved as its call says, and its bit 0 cleared.
+    void putAt(const float place[3]);
     void end();        // 0x00110848: told to end; an endless one's emitters fade out
     void letSetGo();   // 0x004A3700: 0x003F7FA0 with its set of emitters, while that is still its own and has one alive
     void letGo();      // inlined in 0x004A19EC and 0x004A1B00: that, its bits 2 and 6 cleared and bit 3 set, and +0x18 cleared
@@ -226,6 +228,17 @@ public:
     // one at +0x28; stopLinks lets them run. FIX (A): with no singleton or pool the original goes through null.
     static void startLinks(Object70A500* self, bool keepCounters);
     static void stopLinks(Object70A500* self);
+
+    // What an effect that is nobody's own is started with (0x18 bytes on the caller's stack).
+    struct CommonArg {
+        sead::SafeString name;              // +0x00
+        const float* position = nullptr;    // +0x08: none: where the last one was
+        const float* scale = nullptr;       // +0x0C: none: 1, 1, 1
+        int32_t ground = 0;                 // +0x10
+        int32_t option = 0;                 // +0x14
+    };
+    // 0x004C8AFC: the CommonEffects' effect of that name started there; nothing for no name.
+    void startCommon(const CommonArg& arg);
 
     // 0x004A7528, from the render task's calc: the first pool's counters stepped when it has them (0x004A3B14). FIX (A):
     // with no singleton or no pool the original reads through null.

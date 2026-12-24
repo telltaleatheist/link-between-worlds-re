@@ -118,6 +118,8 @@ public:
     // by name, the first copy made, then state 0 entered.
     void setUp(BchResource* lights, sead::Heap* heap);
 
+    // 0x0026F4EC: the light of `effect` (its place in kLightEffects) set off at `at`, fading in from nothing; not over one that ranks higher.
+    void start(uint8_t effect, const float at[3]);
     // 0x0026F910, once a frame: its state's handler; then, for the two "rodfire" effects (7 and 8), its place and reach
     // drawn toward the middle and the spread of the points it was given (+0x50).
     void step();

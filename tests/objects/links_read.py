@@ -34,7 +34,7 @@ file as the original has written over it, every link, and each entry of the pool
                     letters; x: 'yes', 'none' no archive open, 'nodata', 'noplayer', 'no' no manager
   'lnslink n h l b [m|p v]*'   0x004A72F4 for the user n, in that heap by itself (1) or as the current one (0), l lists, its byte
                     +0x14 b
-  'lnemit i g a'    a made-up set of emitters, the i-th: its generation, and how many are alive
+  'lnemit i g a [x y]'    a made-up set of emitters, the i-th: its generation, how many are alive, and its own size
   'lnplays k e|s i [l s g]'   the pool's i-th entry put among what the k-th's link has going; an effect's in its list l ('n' none), with
                     the set s ('n' none) as it was at the generation g
   'lnslot k l j'    the k-th's list l goes through the user's slot j, and all its values have been asked for
@@ -58,6 +58,9 @@ file as the original has written over it, every link, and each entry of the pool
   'lndone i'        0x00110848 with the pool's i-th entry
   'lnfade i d'      0x004A3788 for the pool's i-th entry ('n': none) as it was with the number d
   'lnoption k v'    0x003521F0
+  'lnmove i x y z [m]'  0x004A2F38 for the pool's i-th entry, put there; its +0x3C is m before
+  'lncommon n g o [p|s x y z]*'  0x004C8AFC for the CommonEffects' effect n ('-': no name), on the ground g, with the option o, there (p) and so large (s)
+  'lnbare c|l'      there are no CommonEffects, or they have no link
   'lnby k'          its link is no ActorEffects'
   'lngo k'          0x003524B0; 'lnseen k a b': its model's +0x30 and +0x168, or 'n'; 'lnpause a b': the sound system's +0x79 and +0x7A
   'lnasked'         what has been asked since the last of these operations
@@ -69,13 +72,15 @@ import arm_original
 OPS = ('lnread', 'lnwhole', 'lnsys', 'lnlist', 'lncount', 'lnworld', 'lnplaces', 'lnanswer', 'lnmake', 'lngive', 'lnset', 'lnstart', 'lnplay', 'lnfind',
        'lnback', 'lnput', 'lnfiles', 'lnset2', 'lnlink', 'lnagain', 'lnaudio', 'lnslink', 'lnemit', 'lnplays', 'lnslot', 'lnclose',
        'lnreset', 'lnrun', 'lnend', 'lnbegin', 'lngo', 'lnfloor', 'lnjoint', 'lnreal', 'lnover', 'lnnumber', 'lnstep', 'lnat', 'lnunseen', 'lnkinds', 'lnpool', 'lndone', 'lnby', 'lnseen', 'lnpause', 'lnwhere', 'lnasked', 'lnfade',
-       'lnoption')
+       'lnoption', 'lnmove', 'lncommon', 'lnbare')
 AT = arm_original.HEAP + 0x3E0000   # apart from the other modules' areas
 THING, SOUND_THING, VTABLE, SOUND_VTABLE, CODE, SOUND_CODE, ARG, PLACES, STRING, WORLD, CLIPS, STATES = (
     AT + a for a in (0, 0x20, 0x40, 0x60, 0x100, 0x140, 0x300, 0x400, 0x800, 0x900, 0x1000, 0x2000))
-COUNTERS, TOLD, SETS, OUT, AUDIO, PLAYER, DATA, ACTOR, MODEL, SKELETON, MATRICES = (
-    AT + a for a in (0x8000, 0x8400, 0x8600, 0x8700, 0x8800, 0x8900, 0x8B00, 0x8E00, 0x8F00, 0x9100, 0x9200))
+COUNTERS, TOLD, OUT, AUDIO, PLAYER, DATA, ACTOR, MODEL, SKELETON, MATRICES = (
+    AT + a for a in (0x8000, 0x8400, 0x8700, 0x8800, 0x8900, 0x8B00, 0x8E00, 0x8F00, 0x9100, 0x9200))
 TEXTS, TEXT_SIZE = AT + 0x3000, 0x20   # each name's own
+SETS, SET_SIZE = arm_original.HEAP + 0x3B9000, 0x300   # past link_door_read.py's
+SET_PARTS = ((0, 0x10), (0x19C, 0x84), (0x280, 1))   # what is compared of one
 SINGLETON, WORLD_PTR, NONE, NO_SOUNDS = 0x0070A500, 0x00709DF8, 0x007161D8, 0x00716538
 AUDIO_MGR, PLAYER_VTABLE = 0x007165A0, 0x006F56C4
 READ, ARGUMENT, START, PLAY, MAKE, NEW = 0x004C8C3C, 0x003529A0, 0x003525AC, 0x0010DBBC, 0x003529C0, 0x0010BAB4
@@ -91,7 +96,8 @@ SOUNDS = (PLAY_SOUNDS, STEP_SOUNDS, STOP_SOUND, SOUND_OF)   # ported (startup_so
 COLORS = 0x005A3A28   # the static initializer of sead's colors
 GO, SOUND_SYSTEM = 0x003524B0, 0x00711F50
 FADE_OUT, SET_OPTION = 0x004A3788, 0x003521F0
-NUMBER, FIXED_STRING, FADES = 0x00714AB0, 0x006F5BF8, SETS + 0x280   # the sets', their +0x280
+NUMBER, FIXED_STRING = 0x00714AB0, 0x006F5BF8
+PUT_AT, START_COMMON = 0x004A2F38, 0x004C8AFC
 STOPS = (PLAY_EFFECTS, PLAY_SOUNDS, CLIP_NAME, FIND_GROUP, BEGIN, STEP_EFFECTS, STEP_SOUNDS, END_EFFECT, END_SET, STOP_SOUND, JOINT,
          START_EMITTERS, STEP_EFFECT, SOUND_OF)
 HAS_ARCHIVE, ITEM_ID, SOUND_INFO, USER_PARAM = 0x0057F260, 0x0056D3E4, 0x00569710, 0x00569884
@@ -166,7 +172,7 @@ class LinksOps:
         elif pc in (STEP_EFFECTS, STEP_SOUNDS, END_EFFECT, END_SET):
             self.log.append('%x,%x' % (pc, r[0]))
         elif pc == START_EMITTERS:
-            s = SETS + 0x10 * (o.u32(r[1] + 0x24) >> 16 & 3)
+            s = SETS + SET_SIZE * (o.u32(r[1] + 0x24) >> 16 & 3)
             self.log.append('%x,%x,%x' % (pc, r[0], r[1]))
             o.o.write(r[0] + 0x20, words(s, o.u32(s + 0xC)))
         elif pc == STEP_EFFECT:
@@ -288,8 +294,7 @@ class LinksOps:
                 if u(pool + 0x40 * i + 0x18) and (pool + 0x40 * i, 0x40) not in self.entries:
                     self.entries.append((pool + 0x40 * i, 0x40))
             pieces.append((NUMBER, bytes(read(NUMBER, 4))))
-            pieces += [(SETS + 0x10 * i, bytes(read(SETS + 0x10 * i, 0x10))) for i in range(4)]
-            pieces += [(FADES + 0x10 * i, bytes(read(FADES + 0x10 * i, 1))) for i in range(4)]
+            pieces += [(SETS + SET_SIZE * i + off, bytes(read(SETS + SET_SIZE * i + off, size))) for i in range(4) for off, size in SET_PARTS]
         for at, size in self.entries:
             d = bytearray(read(at, size))
             if size == 0x40 and not any(d[0x20:0x24]):   # with no set, its generation is as the heap's memory was
@@ -411,8 +416,11 @@ class LinksOps:
         if kind == 'lnslink':
             return self._shown('%x' % self._sound_link(w[0], o.course.heap if x(1) else 0, x(2), x(3), w[4:]))
         if kind == 'lnemit':
-            write(SETS + 0x10 * x(0), words(0, x(2), 0, x(1)))
-            write(FADES + 0x10 * x(0), bytes(1))
+            at = SETS + SET_SIZE * x(0)
+            write(at, bytes(0x288))
+            write(at, words(0, x(2), 0, x(1)))
+            if len(w) > 3:
+                write(at + 0x208, words(x(3), x(4)))
             return nothing
         if kind == 'lnreal':
             self.answering = self.real = True
@@ -444,6 +452,25 @@ class LinksOps:
         if kind == 'lnfade':
             write(OUT, words(0 if w[0] == 'n' else u(first + 0x14) + 0x40 * x(0), x(1)))
             o.call(FADE_OUT, [OUT])
+            return self._shown()
+        if kind == 'lnmove':
+            write(OUT, words(x(1), x(2), x(3)))
+            if len(w) > 4:
+                put(u(first + 0x14) + 0x40 * x(0) + 0x3C, x(4))
+            o.call(PUT_AT, [u(first + 0x14) + 0x40 * x(0), OUT], budget=BUDGET)
+            return self._shown()
+        if kind == 'lnbare':
+            if w[0] == 'c':
+                put(s + 0x2C, 0)
+            else:
+                put(u(s + 0x2C) + 0x24, 0)
+            return nothing
+        if kind == 'lncommon':
+            given = {w[i]: OUT + 0x20 + 0x10 * i for i in range(3, len(w), 4)}
+            for i in range(3, len(w), 4):
+                write(OUT + 0x20 + 0x10 * i, words(x(i + 1), x(i + 2), x(i + 3)))
+            write(OUT, words(SAFE_STRING, self._text('' if w[0] == '-' else w[0]), given.get('p', 0), given.get('s', 0), x(1), x(2)))
+            o.call(START_COMMON, [s, OUT], budget=BUDGET)
             return self._shown()
         if kind == 'lnrun':
             if w[0] == 'none':
@@ -546,7 +573,7 @@ class LinksOps:
             size = 0x48 if sound else 0x40
             entry = u((u(s + 0x30) if sound else first) + 0x14) + size * x(2)
             if not sound:
-                write(entry + 0x14, words(0 if w[3] == 'n' else u(link + 0x38) + 0xC * x(3), link, 6, 0 if w[4] == 'n' else SETS + 0x10 * x(4), x(5)))
+                write(entry + 0x14, words(0 if w[3] == 'n' else u(link + 0x38) + 0xC * x(3), link, 6, 0 if w[4] == 'n' else SETS + SET_SIZE * x(4), x(5)))
                 write(entry + 0x3C, words(0xFFFFFFF7))
             playing = link + (0x3C if sound else 0x44)
             o.call(INSERT, [playing, entry])

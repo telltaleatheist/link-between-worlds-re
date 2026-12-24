@@ -227,6 +227,7 @@ inline void poke(const std::string& name, uint32_t off, uint32_t n, uint32_t v) 
         case 0x08: return put(l.m08, v);
         case 0x0C: return put(l.state.count, v);
         case 0x10: return put(l.state.current, v);
+        case 0x40: return put(l.m40, v);
         case 0x44: case 0x48: case 0x4C: return put(l.m44[(off - 0x44) / 4], v);
         case 0x50: return put(l.m50.ptrNum, v);
         case 0x6C: return put(l.m6C, v);
@@ -450,6 +451,11 @@ bool op(const std::string& op, const std::vector<std::string>& words, X x, std::
         three(1, place);
         const LightInstance* const l = g.lights[x(0)]->hold(place);
         answer = hx(address(l)) + changed();
+    } else if (op == "rqstart") {
+        float place[3];
+        three(2, place);
+        g.lights[x(0)]->start(uint8_t(x(1)), place);
+        answer = changed();
     } else if (op == "rqh") {
         (g.lights[x(0)]->*light_image::kLightHandlers[x(1)].f)();
         answer = changed();

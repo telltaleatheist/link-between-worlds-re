@@ -55,6 +55,9 @@ struct EffectCall {
     uint8_t pauseGroup = 0xFF;          // +0x33
     uint8_t endless = 0;                // +0x34: one of the set's emitters never stops, or the file's +0x3A says so
     uint8_t b37 = 0;                    // +0x37: for a link that is not seen: 0 or 1, it starts no emitters
+    float scale = 0.0f;                 // +0x3C
+    float move[3] = {};                 // +0x40
+    float turn[3] = {};                 // +0x4C: radians about x, then y, then z
 };
 
 // Something a slot, a state or a clip of the thing's by its name, calls out over time (0x3C bytes in the file: the group it

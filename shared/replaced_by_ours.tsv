@@ -266,6 +266,7 @@ address	upstream_source	left_out	ours	story
 0014CFA0	src/work7/gpt15/variants/0014CFA0/v0.cpp	yes	src/game/common/file_select_button.cpp	ALBW-400
 0014CFF0	src/work7/gpt15/variants/0014CFF0/v0.cpp	yes	src/game/common/file_select_button.cpp	ALBW-385
 0014D0F4	src/work7/gpt15/variants/0014D0F4/v0.cpp	yes	src/game/common/file_select_button.h	ALBW-385
+0014DBF4	src/work8/lead/matched_1020/0014DBF4_replace_drafter_1211.cpp	yes	src/game/actor/placed_sound.cpp	ALBW-518
 0014DDEC	src/work8/lead/matched_1020/0014DDEC_replace_pragma1126.c	yes	src/game/actor/actor.cpp	ALBW-337
 0014E428	src/work7/gpt23/func_0014E428.cpp	yes	src/game/actor/placed_actor.cpp	ALBW-492
 0014E500	src/work8/lead/matched_1020/0014E500_replace_tools3b_1127.cpp	yes	src/game/actor/placed_sound.cpp	ALBW-514
@@ -280,6 +281,7 @@ address	upstream_source	left_out	ours	story
 0014F794	src/work7/ds1/func_0014F794.cpp	yes	src/game/actor/actor.cpp	ALBW-337
 0014FA44	src/work8/lead/matched_1020/0014FA44.cpp	yes	src/game/actor/placed_move.cpp	ALBW-510
 0014FD48	src/work7/gpt23/func_0014FD48.cpp	yes	src/game/actor/actor.cpp	ALBW-337
+0014FF9C	src/work7/ds2/f_0014FF9C.cpp	yes	src/game/player/sword_hit.cpp	ALBW-518
 0014FFEC	src/work8/lead/matched_1020/0014FFEC.cpp	yes	src/game/actor/placed_move.cpp	ALBW-510
 001503F4	src/work8/lead/matched_1020/001503F4.cpp	yes	src/game/actor/placed_move.cpp	ALBW-510
 00150A84	src/work8/lead/matched_1020/00150A84_replace_drafter_1211.cpp	yes	src/game/actor/placed_sound.cpp	ALBW-496
@@ -654,6 +656,7 @@ address	upstream_source	left_out	ours	story
 0026EBF8	src/work8/lead/matched_1020/0026EBF8_replace_pragma1126.c	yes	src/game/graphics/camera_reset.cpp	ALBW-286
 0026F16C	src/work8/lead/matched_1020/0026F16C.cpp	yes	src/game/graphics/light_ctrl.cpp	ALBW-343
 0026F4D8	src/work7/gpt17/func_0026F4D8.cpp	yes	src/game/graphics/light_ctrl.cpp	ALBW-290
+0026F4EC	src/work8/lead/matched_1020/0026F4EC_replace_weak2tmpl_1127.cpp	yes	src/game/graphics/light_ctrl.cpp	ALBW-518
 0026F654	src/work8/lead/matched_1020/0026F654_replace_weak2tmpl_1127.cpp	yes	src/game/graphics/light_ctrl.cpp	ALBW-343
 0026F788	src/work7/ds7/hid_empty.cpp	no	src/game/graphics/light_ctrl.cpp	ALBW-290
 0026F8A4	src/work7/gpt25/best/func_0026F8A4.cpp	yes	src/game/graphics/light_ctrl.cpp	ALBW-343

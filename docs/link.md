@@ -2398,6 +2398,45 @@ The kinds that aren't ported are 1, 2, 6, 7, 8, 9, 11, 15, 16, 17, 19, 22, 23 an
 
 Past it: what the query tells his receiver, `0x00361FA4` 352, `0x00361B04`, `0x00361BEC` and `0x00362198`.
 
+### What his sword touches
+
+The shape the sword cuts with has a target of its own in the collision (the action's +0xE4), and whoever asks that target and is touching it
+is told to the action first (docs/collision.md, "Who is hit"): `0x0031EBA0`, `SwordAction::touches`, in `src/game/player/sword_hit.cpp`. What it
+answers says whether the touch counts at all. Nobody is hurt or pushed here: that is for the one who asked.
+
+In this order:
+
+1. **What he stands on doesn't count** when its shape's mark (the answer's +0x24) has bit 23. "Stands on" is the actor of his ground (his +0x604's
+   +0x338); with neither an actor there nor of the shape, 0 equals 0, so a wall with that mark doesn't count either.
+2. **Behind him doesn't count**, in the states CutRF, SwordBrace, SwordWalk and SwordCompete (0x2A to 0x2D): the way from him to the place
+   touched against the way he looks, flat; below 0 is behind. Just beside him, at his own place, or a number that is none: it counts. In the
+   spins it counts all round.
+3. **The surface is noted** in his +0x393, for his sounds.
+4. **The actor whose shape it is rings** (below), unless the surface is 0 or 4.
+5. **By his state.** In a swing (0x2A) the action's +0x156 becomes whether bit 0 of the mark is clear. With the sword held (0x2B, 0x2C) the same,
+   and unless bit 2 of the mark is set he is stopped: SwordCompete (0x2D) is asked for, and with bit 0 clear both effects of the held sword (+0x19C,
+   +0x1A4) are told to end, their emitters fading. In any other state nothing more.
+
+It then answers that it counts. The original also looks up the actor and its class first and uses neither.
+
+**The ring** (`0x0014FF9C`, `0x0014E9A0`): not with bit 4 of the mark, nor with no actor of that number, so a wall that is no one's makes no sound
+here. The actor is the one that answers, once in 22 of its own frames (its +0x395, counted down by `0x0014E138`):
+
+| the surface | the sound, at the place touched | light |
+|---|---|---|
+| 5, 7, 9 | SE_OBJ_REFLECT_SWORD | "rebound_swordA" or "rebound_swordB", by the sword |
+| 3 | SE_OBJ_REFLECT_SWORD_WOOD | none |
+| others | none | none |
+
+The sword is told by bits 26 and 27 of the target's word at +0x38: 0 is A, 1 is B, 2 and 3 give no light. Last, on every surface, the effect
+"ReactInvalid" there, one of the common ones with the surface as its ground (docs/effects.md).
+
+**Tests**: `sword_hit` (`tests/differential/test_sword_hit.py`) tells both sides' action of touches on every kind of surface, with each bit of the
+mark, in each state, before, behind and beside him, with numbers that are none, and lets a ball ask the target itself. It compares his bytes, the
+action's fields, the sound's calls, the light with its copy, and the effects started and ended. The original's action is made by its own constructor.
+
+**Not checked**: which swords the four values stand for; what sets the bits of the mark in the game's data.
+
 ### Small things his states ask for (ALBW-517)
 
 What each does that its name doesn't say:

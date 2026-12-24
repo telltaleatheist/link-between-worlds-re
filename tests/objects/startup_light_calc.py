@@ -28,6 +28,7 @@ the singleton, its lights, their copies, the color sets, the entries made, the a
                        4 light 0's second list, 5 its first emptied; 6 light 0's second point taken away
   'rqc n'              the lights' step (0x0016AAAC) n times
   'rqstep k', 'rqgive k r p', 'rqhold k x y z', 'rqh k h'   0x0026F910, 0x0026FB60, 0x0026F16C, or state handler h, of light k
+  'rqstart k e x y z'  0x0026F4EC of light k: effect e at a place
   'rqent1 i'           entry i's step (0x001B74C0)
   'rqlg j r p o x y z'  own list j given to a row (0x00270D04)
   'rqig j r p o x y z'  own light j given (0x002FEB78)
@@ -44,7 +45,7 @@ import struct
 
 import arm_original
 
-OPS = ('rqfill', 'rqp', 'rqview', 'rqinst', 'rqrow', 'rqlog', 'rqlut', 'rqlist', 'rqset', 'rqent', 'rqef', 'rqpts', 'rqmap', 'rqenv', 'rqgone', 'rqc', 'rqstep',
+OPS = ('rqfill', 'rqp', 'rqview', 'rqinst', 'rqrow', 'rqlog', 'rqlut', 'rqlist', 'rqset', 'rqent', 'rqef', 'rqpts', 'rqmap', 'rqenv', 'rqgone', 'rqc', 'rqstep', 'rqstart',
        'rqgive', 'rqhold', 'rqh', 'rqent1', 'rqlg', 'rqig', 'rqmove', 'rqmix', 'rqarea', 'rqrows', 'rqone', 'rqends', 'rqlo', 'rqseen')
 LIGHT, ASSETS, MAP, LIVE, EFFECTS = 0x0070BB18, 0x0070BC60, 0x0070C8E0, 0x0070B728, 0x0070BA40
 AT = arm_original.HEAP + 0x1F9000
@@ -259,6 +260,10 @@ class LightOps:
             write(OUT, struct.pack('<3I', *x[1:4]))
             got = o.call(0x0026F16C, [light(x[0]), OUT])
             return '%x' % got + self._changed()
+        elif kind == 'rqstart':
+            write(OUT, struct.pack('<3I', *x[2:5]))
+            o.call(0x0026F4EC, [light(x[0]), x[1], OUT])
+            return self._changed()
         elif kind == 'rqh':
             o.call(HANDLERS[x[1]], [light(x[0])])
             return self._changed()

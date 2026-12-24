@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <map>
+#include <optional>
 #include <memory>
 #include <new>
 #include <sstream>
@@ -48,7 +49,7 @@ using albw::SoundUser;
 using Writer = BlockImage::Writer;
 
 constexpr uint32_t kAt = 0x203E0000, kClips = kAt + 0x1000, kStates = kAt + 0x2000, kTexts = kAt + 0x3000, kNone = 0x007161D8, kNoSounds = 0x00716538;   // links_read.py's
-constexpr uint32_t kCounters = kAt + 0x8000, kSets = kAt + 0x8600, kNumber = 0x00714AB0;
+constexpr uint32_t kCounters = kAt + 0x8000, kSets = 0x203B9000, kSetSize = 0x300, kNumber = 0x00714AB0;
 
 std::string gLog;
 std::map<std::string, uint32_t> gPlaces;
@@ -56,9 +57,11 @@ float gPlaceMemory[16][0x10];
 std::map<std::string, uint32_t> gNames;                   // each name's own place, which a user keeps
 std::vector<const albw::CommonEffects*> gCommons;         // each one there has been
 std::vector<std::unique_ptr<LinkFile>> gFiles;
+bool gPlaced = false, gSized = false;                     // 'lncommon' has given it a place, and a size
 std::vector<const LinkFile*> gSeen;                       // each file there has been: a user keeps its part when it is let go
 albw::PoolCounters gCounters;
 bool gReal = false;         // 'lnreal'
+std::optional<albw::EffectLinkParts> gPorted;   // the parts as they were before 'lnanswer'
 std::vector<uint32_t> gOver;
 albw::effect::Slot288 gSets[4];
 std::map<const albw::EffectLinkList*, uint32_t> gLists;   // the lists a test has put an entry in
@@ -186,7 +189,7 @@ const albw::EffectLinkParts kAnswers = {
     [](EffectLink* link) { note("4a1f20," + hex(a3(link))); },
     [](SoundLink* link) { note("4a6784," + hex(a3(link))); },
     [](albw::PoolEntry40& entry) { note("110848," + hex(entryAt(&entry))); },
-    [](albw::effect::Slot288& set) { note("3f7fa0," + hex(kSets + 0x10 * uint32_t(&set - gSets))); },
+    [](albw::effect::Slot288& set) { note("3f7fa0," + hex(kSets + kSetSize * uint32_t(&set - gSets))); },
     [](albw::PoolEntry48& entry, int32_t how) { note("4a6de0," + hex(entryAt(&entry)) + "," + hex(uint32_t(how))); },
     [](albw::display::ModelInstance&, const sead::SafeString& name) {
         note("564a78," + std::string(name.cstr()));
@@ -601,7 +604,7 @@ void entries(BlockImage& img, const Object70A500& s) {
         w.u32(0x14, e->what.list ? gLists.at(e->what.list) : 0);
         w.u32(0x18, a3(e->link));
         w.u32(0x1C, e->number);
-        w.u32(0x20, e->set ? kSets + 0x10 * uint32_t(e->set - gSets) : 0);
+        w.u32(0x20, e->set ? kSets + kSetSize * uint32_t(e->set - gSets) : 0);
         w.u32(0x24, e->set ? uint32_t(e->id) : 0);
         for (uint32_t i = 0; i < 4; ++i)
             w.f32(0x28 + 4 * i, e->m28[i]);
@@ -686,6 +689,10 @@ void linksImage(BlockImage& img) {
         const Writer p = cleared(img, a3(c), 0x5C);
         p.u32(0, 0x006F8080);
         image(p.sub(4), c->effects);
+        for (uint32_t i = 0; i < 3; ++i) {   // each as the heap's memory was until it is given
+            p.f32(0x44 + 4 * i, gPlaced && c == s->common ? c->position[i] : 0.0f);
+            p.f32(0x50 + 4 * i, gSized && c == s->common ? c->scale[i] : 0.0f);
+        }
     }
     for (const auto& [k, t] : gThings) {
         image(cleared(img, a3(t.effects), 0x40), *t.effects);
@@ -704,10 +711,22 @@ void linksImage(BlockImage& img) {
                 gEffectEntries.push_back(e);
         img.at(kNumber).u32(0, albw::gEffectNumber);
         for (uint32_t i = 0; i < 4; ++i) {
-            const Writer one = cleared(img, kSets + 0x10 * i, 0x10);
+            const uint32_t at = kSets + kSetSize * i;
+            const Writer one = cleared(img, at, 0x10), more = cleared(img, at + 0x19C, 0x84);
+            const albw::effect::Slot288& set = gSets[i];
+            for (uint32_t k = 0; k < 12; ++k) {
+                more.f32(4 * k, set.matrixScaled[k]);
+                more.f32(0x30 + 4 * k, set.matrix[k]);
+            }
+            for (uint32_t k = 0; k < 3; ++k)
+                more.f32(0x60 + 4 * k, set.axisLength[k]);
+            for (uint32_t k = 0; k < 2; ++k) {
+                more.f32(0x6C + 4 * k, set.ownScale[k]);
+                more.f32(0x7C + 4 * k, set.m218[k]);
+            }
             one.u32(4, uint32_t(gSets[i].liveEmitters));
             one.u32(0xC, uint32_t(gSets[i].generation));
-            img.at(kSets + 0x10 * i + 0x280).u8(0, gSets[i].fades);
+            img.at(at + 0x280).u8(0, set.fades);
         }
     }
     if (!gEffectEntries.empty() || !gSoundEntries.empty())
@@ -842,12 +861,20 @@ bool linksOp(const std::string& text, std::string& answer, std::string& blocks, 
         answer = hex(a3(albw::makeSoundLink(*s->pool48, a, x(1) ? courseHeap() : nullptr)));
         shown();
     } else if (op == "lnemit") {
-        gSets[x(0)].generation = int32_t(x(1));
-        gSets[x(0)].liveEmitters = int32_t(x(2));
-        gSets[x(0)].fades = 0;
+        albw::effect::Slot288& set = gSets[x(0)];
+        set.generation = int32_t(x(1));
+        set.liveEmitters = int32_t(x(2));
+        set.fades = 0;
+        std::fill_n(set.matrixScaled, 12, 0.0f);
+        std::fill_n(set.matrix, 12, 0.0f);
+        std::fill_n(set.axisLength, 3, 0.0f);
+        for (size_t k = 0; k < 2; ++k) {
+            set.ownScale[k] = albw_f32_from_bits(w.size() > 3 ? x(3 + k) : 0);
+            set.m218[k] = 0.0f;
+        }
     } else if (op == "lnreal") {
         gReal = true;
-        albw::EffectLinkParts parts = albw::gEffectLinkParts;   // all that is ported as it is
+        albw::EffectLinkParts parts = gPorted.value_or(albw::gEffectLinkParts);   // all that is ported as it is
         parts.playSounds = kAnswers.playSounds;
         parts.clipName = kAnswers.clipName;
         parts.stepSounds = kAnswers.stepSounds;
@@ -881,6 +908,33 @@ bool linksOp(const std::string& text, std::string& answer, std::string& blocks, 
         shown();
     } else if (op == "lnoption") {
         gThings.at(x(0)).effects->setOption(int32_t(x(1)));
+        shown();
+    } else if (op == "lnmove") {
+        const float place[3] = {albw_f32_from_bits(x(1)), albw_f32_from_bits(x(2)), albw_f32_from_bits(x(3))};
+        if (w.size() > 4)
+            pool->entries[x(0)].m3C = x(4);
+        pool->entries[x(0)].putAt(place);
+        shown();
+    } else if (op == "lnbare") {
+        if (w[0] == "c")
+            s->common = nullptr;
+        else
+            s->common->effects.m20 = nullptr;
+    } else if (op == "lncommon") {
+        float given[2][3];
+        Object70A500::CommonArg arg;
+        arg.name = sead::SafeString(w[0] == "-" ? "" : w[0].c_str());
+        arg.ground = int32_t(x(1));
+        arg.option = int32_t(x(2));
+        for (size_t i = 3; i < w.size(); i += 4) {
+            float (&v)[3] = given[w[i] == "s"];
+            for (size_t k = 0; k < 3; ++k)
+                v[k] = albw_f32_from_bits(x(i + 1 + k));
+            (w[i] == "s" ? arg.scale : arg.position) = v;
+        }
+        Object70A500::sInstance->startCommon(arg);
+        gSized = gSized || w[0] != "-";
+        gPlaced = gPlaced || (w[0] != "-" && arg.position);
         shown();
     } else if (op == "lnstep") {
         albw::gEffectLinkParts.stepEffects(gThings.at(x(0)).effects->m20);
@@ -994,6 +1048,8 @@ bool linksOp(const std::string& text, std::string& answer, std::string& blocks, 
         for (size_t i = 0; i + 1 < w.size(); i += 2)
             gPlaces[w[i]] = x(i + 1);
     } else if (op == "lnanswer") {
+        if (!gPorted)
+            gPorted = albw::gEffectLinkParts;
         albw::gEffectLinkParts = kAnswers;
     } else if (op == "lnback") {
         const albw::EffectLinkArg a(named("Name"), &gThing);

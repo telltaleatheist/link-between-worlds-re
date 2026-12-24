@@ -320,3 +320,22 @@ def light_calc(c):
     cases += [(NORMAL, START + ON + ops, stop) for ops, stop in STOPS]
     cases += [(NORMAL, START[:-1] + ON + ops, stop) for ops, stop in UNPORTED]
     startup_run.run(c, 'startup_light_calc', cases, dead=DEAD, start=START, functions=FUNCTIONS)
+
+
+@test('startup_light_start', sources=startup_run.SOURCES + ME)
+def light_start(c):
+    """0x0026F4EC: a light set off for an effect at a place, over none, over each other effect, and over itself; from each state."""
+    pairs = list(ON)
+    for before in list(range(16)) + [0xFF]:
+        for effect in range(16):
+            pairs += [poke('l0', 8, 1, before), poke('l0', 0x40, 4, 0x55), poke('l0', 0xC, 4, 7), 'rqstart 0 %x ' % effect + FS(before, effect, -1.5)]
+    states = list(ON)
+    for state in (0, 1, 2, 3, 4):
+        for v in ODD:
+            states += [poke('l1', 0x10, 1, state), poke('l1', 8, 1, 3), 'rqstart 1 2 ' + FS(v, 1.0, v), 'rqc 2']
+    states += ['rqstart 0 2 ' + FS(1, 2, 3), 'rqc 10', 'rqstart 0 3 ' + FS(4, 5, 6), 'rqc 40', 'rqstart 0 f 0 0 0', 'rqc 4', 'rqstart 0 2 0 0 0', 'rqc 80']
+    # no such effect, over one and as the new one: the original reads past its table (FIX (A))
+    odd = [(ON + [poke('l0', 8, 1, 0x10), 'rqstart 0 2 0 0 0'], 'ours@26f508'), (ON + [poke('l0', 8, 1, 0x80), 'rqstart 0 2 0 0 0'], 'ours@26f508'),
+           (ON + [poke('l0', 8, 1, 6), 'rqstart 0 10 0 0 0'], 'ours@26f50c')]
+    startup_run.run(c, 'startup_light_start', [(NORMAL, START + ops, None) for ops in (pairs, states)] + [(NORMAL, START + ops, stop) for ops, stop in odd],
+                    start=START, functions=[(0x0026F4EC, 0x60)])

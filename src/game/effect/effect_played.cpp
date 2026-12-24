@@ -5,6 +5,7 @@
 #include "crt/arm_int.h"
 #include "game/common/not_ported.h"
 #include "game/common/object_0070a500.h"
+#include "game/engine/mtx_math.h"
 #include "game/effect/effect_links.h"
 #include "game/effect/effect_system.h"
 #include "game/effect/link_read.h"
@@ -245,6 +246,38 @@ void PoolEntry40::end() {
     if (what.call && what.call->endless)
         fadeOut(*this);
     m3C = (m3C & ~4u) | 8;
+}
+
+// 0x004A2F38
+void PoolEntry40::putAt(const float place[3]) {
+    if (what.call) {
+        const EffectCall& call = *what.call;
+        const float scale[3] = {call.scale, call.scale, call.scale};
+        float own[12], at[12] = {1, 0, 0, place[0], 0, 1, 0, place[1], 0, 0, 1, place[2]};
+        mtx34_from_srt(own, scale, call.turn, call.move);
+        mtx34_multiply(at, at, own);
+        if (set && id == set->generation && set->liveEmitters > 0)
+            set->setMatrix(at);
+    }
+    m3C &= ~1u;
+}
+
+// 0x004C8AFC
+void Object70A500::startCommon(const CommonArg& arg) {
+    if (*arg.name.cstr() == '\0')
+        return;
+    static const float kOnes[3] = {1.0f, 1.0f, 1.0f};   // 0x007A9254
+    CommonEffects& c = there(common, arg.position ? 0x004C8B30 : arg.scale ? 0x004C8B58 : 0x004C8B80);
+    if (arg.position)
+        std::memcpy(c.position, arg.position, sizeof c.position);
+    std::memcpy(c.scale, arg.scale ? arg.scale : kOnes, sizeof c.scale);
+    c.effects.setGround(arg.ground);
+    c.effects.setOption(arg.option);
+    if (!c.effects.m20)
+        return;
+    const EffectPlayed played = startEffect(*c.effects.m20, arg.name.cstr());
+    if (played.entry && played.entry->number == played.id)
+        played.entry->putAt(c.position);
 }
 
 // --- what went wrong ---

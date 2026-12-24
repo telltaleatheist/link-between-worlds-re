@@ -28,6 +28,9 @@ uint32_t gLightEffectWords[2] = {};
 static const bool kEffectHolds[16] = {false, false, false, false, false, false, true, true,
                                       true, true, true, true, true, true, true, true};
 
+// The +0x00 of the same: an effect is not set off over one of a higher rank.
+static const uint8_t kEffectRanks[16] = {0, 0, 0, 0, 0, 0, 1, 2, 2, 0, 1, 1, 2, 1, 1, 3};
+
 namespace {
 
 BchRef plus(BchRef r, uint32_t off) { return {r.section, r.offset + off}; }
@@ -373,8 +376,14 @@ LightInstance& LightCtrl::copy(uint32_t noListAt, uint32_t noLightAt) const {
 
 namespace {
 
-// Whether the effect `effect` holds. FIX (A): for a number that is no effect's (-1 with none) the original reads past
-// its table.
+// FIX (A), here and in `holds`: for a number that is no effect's (-1 with none) the original reads past its table.
+uint8_t rankOf(uint8_t effect, uint32_t readAt) {
+    if (effect >= 16)
+        originalFaults(readAt, "a light set off with no such effect: its rank read outside the effects' table");
+    return kEffectRanks[effect];
+}
+
+// Whether the effect `effect` holds.
 bool holds(uint8_t effect, uint32_t readAt) {
     if (effect >= 16)
         originalFaults(readAt, "a fade with no effect: its row read outside the effects' table");
@@ -388,6 +397,17 @@ float fadeShareOf(uint32_t count, float frames) { return float(int32_t(count + 1
 bool faded(float share) { return int32_t(albw_f32_bits(share)) >= 0x3F800000; }
 
 }  // namespace
+
+// 0x0026F4EC
+void LightCtrl::start(uint8_t effect, const float at[3]) {
+    if (m08 != 0xFF && rankOf(m08, 0x0026F508) > rankOf(effect, 0x0026F50C))
+        return;
+    m08 = effect;
+    m40 = 0;
+    for (int i = 0; i < 3; ++i)
+        m44[i] = at[i];
+    state.changeState(1);   // 0x00660BA4: FadeIn
+}
 
 // The copy given everything of the effect's light but its colors, which start at 0.
 void LightCtrl::enterFadeIn() {

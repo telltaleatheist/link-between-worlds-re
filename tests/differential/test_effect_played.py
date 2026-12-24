@@ -185,3 +185,45 @@ def effect_fades(c):
     cases.append((NORMAL, MADE_UP + READY + ['lnmake 0'] + asked + ['lngive 0 s'] + asked, None))
     cases.append((NORMAL, MADE_UP + ONE + asked + choice + ['lngive 0 s'] + asked, None))
     startup_run.run(c, 'effect_fades', cases, functions=[(0x004A3788, 100), (0x003521F0, 32)], start=MADE_UP)
+
+
+# (scale, turn, move) of a call
+SIZED = [(bits(1.0), (0.0, 0.0, 0.0), (0.0, 0.0, 0.0)), (bits(2.5), (0.5, -1.25, 3.0), (1.0, -20.0, 0.125)), (bits(-0.75), (0.0, 1.5707964, 0.0), (-3.0, 0.0, 7.0)),
+         (bits(0.0), (0.1, 0.2, 0.3), (1.0, 2.0, 3.0)), ('7fc00000', (0.1, 0.2, 0.3), (1.0, 2.0, 3.0)), ('7f800000', (0.1, 0.2, 0.3), (1.0, 2.0, 3.0)),
+         (bits(1e25), (0.1, 0.2, 0.3), (1e30, 2.0, 3.0)), (bits(1.0), (100.0, -100.0, 6.5), (float('nan'), 2.0, float('inf')))]
+PUT_CALLS = [{'set': ('ends', 'goes on', 'and on')[i % 3], 'scale': int(s, 16), 'turn': [int(bits(v), 16) for v in t], 'move': [int(bits(v), 16) for v in m]} for i, (s, t, m) in enumerate(SIZED)]
+PUT_CALLS.append({'b37': 1})   # with no set
+PUT = link_file.user(PUT_CALLS + CHOICE, [('A', 0, 0), ('B', 1, 1), ('C', 2, 2), ('Choice', 9, 17), ('D', 3, 3), ('E', 4, 4), ('F', 5, 5), ('G', 6, 6), ('H', 7, 7), ('I', 8, 8), ('None', 3, 2)])
+PUT_READY = (files(link_file.effects([('Acts', PUT), ('CommonUser', PUT)])) + ['jheap 40000', 'lnsys 1', 'lnread', 'lnaudio yes', 'lnreal'] +
+             ['lnemit %x 5 1 %s %s' % (i, bits(1.5), bits(-2.0)) for i in range(4)])
+AT_ODD = [bits(v) for v in (1.0, -2.5, 1e10, -1e30, 1e-40)] + ['80000000', '7f800000', 'ff800000', '7fc00000']
+
+
+@test('effect_put_at', sources=startup_run.SOURCES + ME)
+def effect_put_at(c):
+    """0x004A2F38, an effect put at a place, and 0x004C8AFC, the CommonEffects' effect of a name started at one: every byte of the entries, of the
+    links and of what its emitters are given."""
+    cases = []
+    here = 'lnmove %x ' + ' '.join(bits(v) for v in (10.0, -20.0, 30.5))
+    alive = PUT_READY + ['lnmake 0', 'lnstart 0 Acts 0'] + ['lnbegin 0 ' + g for g in 'ABCDEFGHI']
+    # Each call's own size, turn and move; odd places
+    cases.append((NORMAL, MADE_UP + alive + [here % i for i in range(9)] + [here % i + m for i in (0, 8) for m in (' 1', ' 85', ' ffffffff')], None))
+    cases.append((NORMAL, MADE_UP + alive + ['lnmove %x %s' % (i, ' '.join(v if k == j else bits(4.0) for j in range(3))) for i in (0, 1) for v in AT_ODD for k in range(3)], None))
+    # a set that has gone to another since or has no emitter alive, an effect that is over, an entry never started
+    for g, n in ((4, 1), (6, 1), (5, 0), (5, -1), (5, -0x80000000), (5, 0x7FFFFFFF)):
+        cases.append((NORMAL, MADE_UP + alive + ['lnemit %x %x %s' % (i, g, frame(n)) for i in range(4)] + [here % i for i in range(3)], None))
+    cases.append((NORMAL, MADE_UP + alive + ['lndone 1', here % 1, 'lnfade 2 3', here % 2, here % 20], None))
+    # The CommonEffects': with a place and a size, each or none; a ground and an option that a call fits; a name there is not, none, and one with no calls
+    where, large = ' p ' + ' '.join(bits(v) for v in (1.0, 2.0, -3.0)), ' s ' + ' '.join(bits(v) for v in (0.5, 4.0, 2.0))
+    ops = ['lncommon %s 0 0%s' % (g, m) for g in 'ABC' for m in (where, '', large, where + large, where)]
+    cases.append((NORMAL, MADE_UP + PUT_READY + ops, None))
+    cases.append((NORMAL, MADE_UP + PUT_READY + ['lncommon Choice %x %x%s' % (g, v, where) for g in (0, 1, 2, 5, 0xFFFFFFFF) for v in (0, 1, 3, 0xFFFFFFFF)], None))
+    cases.append((NORMAL, MADE_UP + PUT_READY + ['lncommon - 1 2' + where + large, 'lncommon Nothing 1 2' + where, 'lncommon None 1 3' + where + large, 'lncommon A 0 0', 'lnpool 0 0', 'lncommon A 0 0' + where], None))
+    cases.append((NORMAL, MADE_UP + PUT_READY + ['lnpool 1 0', 'lncommon A 0 0' + where, 'lncommon B 0 0' + large, 'lnnumber ffffffff', 'lncommon C 0 0' + where], None))
+    # with no CommonEffects, and one with no link
+    for more, at in ((where, 0x4C8B30), (where + large, 0x4C8B30), (large, 0x4C8B58), ('', 0x4C8B80)):
+        cases.append((NORMAL, MADE_UP + PUT_READY + ['lnbare c', 'lncommon A 0 0' + more], 'fault@%x' % at))
+    cases.append((NORMAL, MADE_UP + PUT_READY + ['lnbare l', 'lncommon A 0 0' + where + large], None))
+    startup_run.run(c, 'effect_put_at', cases, functions=[(0x004A2F38, 0xD8), (0x004C8AFC, 0x13C)], start=MADE_UP,
+                    # an effect it would end first, which is always none; the entry just started has the number it was started with
+                    dead=[(0x004C8BE0, 'failed'), *((a, 'run') for a in range(0x004C8BE4, 0x004C8BF4, 4)), (0x004C8C20, 'held')])

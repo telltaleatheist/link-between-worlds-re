@@ -3,7 +3,8 @@ sounds' ("SLNK", version 0x32). No game data.
 
   effects(users, magic, version) -> bytes    users [(name, user(...))]
   user(calls, groups, values, slots, words, version, head) -> bytes
-      calls   [dict]: 'material', 'option', 'light', 'set', 'place', 'pause' names; 'b30', 'b32', 'b37', 'b3a' bytes
+      calls   [dict]: 'material', 'option', 'light', 'set', 'place', 'pause' names; 'b30', 'b32', 'b37', 'b3a' bytes;
+              'scale' a float's bits, 'turn' and 'move' three each
       groups  [(name, first, last)]: which calls go by it; values [(group, name)], or [(group, name, m04, from, to, once)]; slots [(name, first, last)]: which values
       words   how many words each call has after them all; head {place: word} put over the header's
   sounds(users, magic, version) -> bytes     users [name, for one with nothing, or (name, sound_user(...))]
@@ -36,6 +37,10 @@ def user(calls=(), groups=(), values=(), slots=(), words=0, version=9, head=None
             struct.pack_into('<I', p, off, names(c.get(key, '')))
         p[0x30], p[0x32], p[0x3A] = c.get('b30', 0), c.get('b32', 0), c.get('b3a', 0)
         p[0x37] = c.get('b37', 0x99)
+        for off, key in ((0x3C, 'scale'), (0x40, 'move'), (0x4C, 'turn')):
+            if key in c:
+                v = c[key] if key != 'scale' else [c[key]]
+                p[off:off + 4 * len(v)] = b''.join(struct.pack('<I', b) for b in v)
         body += bytes(p)
     body += b'\x77' * (4 * words * len(calls))
     for name, first, last in groups:

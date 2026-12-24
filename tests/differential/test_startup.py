@@ -1982,6 +1982,31 @@ def placed_sounds(c):
                     dead=_placed_data())
 
 
+@test('startup_sound_at', sources=startup_run.SOURCES + ME)
+def sound_at(c):
+    """0x0014DBF4 (src/game/actor/placed_sound.cpp): a sound asked for by name at a place given, on the actors, objects and archive of
+    startup_placed_sounds: an object of its own each time, kept in the actor's list once it plays."""
+    own = startup_run.startup_soundcmd.startup_placed_sound.kind_name(startup_run.arm_original.code_bin_path().read_bytes(), 1)
+    start = [POPEN % 0xFFFFFFFF, 'sring 1', 'ssnd 0 0 1', 'sinfo 4000002 0 0', 'sworld 0', 'sactor 1 1 0 0 7', 'sactor 1 1 0 0 9', 'pskind 0 2 3',
+             'pskind 1 18 4', 'sid x 5', 'sid y 6', 'sapos 0 3f800000 40000000 40400000', 'sapos 1 c0800000 0 bf800000']
+    at = lambda name, a=0, r=0, p='40a00000 c0c00000 40e00000': 'pscall at %x %s %s %x' % (a, name, p, r)
+    play = lambda name, a=0: 'pscall play %x %s 0' % (a, name)
+    cases = [
+        # two at once, each at its own place, beside one placed at the actor and one that goes with it; odd places
+        [at('x', r=1), at('x', p='0 80000000 7fc00000'), at('y', 1, 1), play('x'), at('x', p='7f800000 ff800000 1'), 'pscall playf 0 y 0', at('y')],
+        # no such sound: the object given back; none left
+        [at('zz', r=1), at('x'), at('zz')], [at('x')] + ['soget ffffffff'] * 0x5F + [at('x'), at('y', 1, 1)],
+        # its marks: not twice, not anywhere twice, the others stopped, one that would go with him
+        *[['psup 5 %x' % u, at('x'), at('x', r=1), at('x', 1), at('y'), at('x')] for u in (1, 4, 8, 2, 0x10000000)],
+        # its kind's own and its material's, and the entry then answering to both names
+        ['psup 5 8000', at('x', r=1), 'sid x_%s 21' % own, at('x', r=1), 'psup 21 1', at('x')],
+        ['psup 5 4000', at('x'), 'sid x_Soil 22', at('x', r=1), 'psup 5 2000', 'sid x_Wood 23', at('x'), at('x', 1)],
+        # names of 63 letters, 64, more, and more than sead counts
+        [at('*0'), at('*3f'), at('*40', r=1), at('*80'), at('*40001')]]
+    # a letter's place is at most 0x40000 where the loop ends on one, as in 0x00150A84 (PLACED_WAIVE)
+    startup_run.run(c, 'startup_sound_at', [(NORMAL, start + ops) for ops in cases], waive=[(0x0014DC6C, 'failed')], functions=[(0x0014DBF4, 0x184)])
+
+
 STEP_FUNCTIONS = [(0x004EA868, 380), (0x0025B7D8, 56), (0x0025B824, 20), (0x001E05E8, 64), (0x0048BD10, 20)]
 STEP_DATA = _runs(0x004EA9C4, 0x004EA9E0) + _runs(0x0025B80C, 0x0025B80C)
 # Link's own (0x004EA8F0 to 0x004EA908) are test_link_asks.py's. The record was given one before the second test for it (0x004EA8C0).

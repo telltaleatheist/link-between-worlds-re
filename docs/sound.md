@@ -1661,6 +1661,9 @@ it when the object is paused (+0x48), and gives it the object's volumes (+0x40, 
 `0x40000000`. Unlike the start by id (`0x00199C7C`, above) it does not ask +0x4A and does not reuse an entry already
 playing the sound.
 
+**At a place** (`0x0014DBF4`, `playSoundAt`): the marks are asked as before, but the sound always takes an object of its own, put at the place given,
+and the actor keeps no hold of it. So two such sounds in a frame are two objects.
+
 **Tests.** startup_placed_sounds calls the eleven functions on made-up actors, objects and archive, with names there
 and not there, and compares every library call in order and the entries', objects' and actors' words.
 

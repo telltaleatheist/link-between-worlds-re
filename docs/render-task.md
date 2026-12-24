@@ -992,6 +992,10 @@ nothing while +0x70 is 0. Its state's execute handler runs, then +0x72 (whether 
 points at +0x50 are cleared: whoever wants the light says so again each frame. +0x73 (it was given its place) clears
 +0x71 (it changed) first. The states:
 
+**Set off** (`0x0026F4EC`, `LightCtrl::start`): its effect, its place, and state FadeIn from the first frame. Not while the effect it has ranks higher (the byte +0 of
+its row at `0x0070BA58`: 3 for "flash", 2 for the two "rodfire" of 7 and 8 and for the second "treasurebox", 1 for getevent_normal, the
+second "rodfire", the first "treasurebox" and the two fire balls, 0 for the rest). An equal one gives way.
+
 - **Sleep** (`0x0026F78C`, `0x0026F4D8`): off, marked changed for two frames.
 - **FadeIn** (`0x0026F81C`, `0x0026F550`): the copy takes the reach of its effect's light and moves to its colors by
   (frames + 1) / n each frame: n is 60 for effect 0xF ("flash"), 30 for 0xC, 8 for the others that hold and 3 for those

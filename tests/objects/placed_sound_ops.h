@@ -81,6 +81,13 @@ inline bool op(const std::string& op, const std::string& text, std::string& answ
         albw::Actor006F64F4* a = actor();
         const std::string name = word();
         answer = hex(a->playFollowingSound(sead::SafeString(name.c_str()), record()) ? 1 : 0);
+    } else if (what == "at") {
+        albw::Actor006F64F4* a = actor();
+        const std::string name = word();
+        float place[3];
+        for (float& v : place)
+            v = albw_f32_from_bits(number());
+        answer = hex(a->playSoundAt(sead::SafeString(name.c_str()), place, record()) ? 1 : 0);
     } else if (what == "step") {
         std::string who;
         in >> who;

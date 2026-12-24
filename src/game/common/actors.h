@@ -175,6 +175,8 @@ public:
     bool playSound(const sead::SafeString& name, sound::Part10A464* record);
     // 0x0014E500: the same, but always one that goes with the actor.
     bool playFollowingSound(const sead::SafeString& name, sound::Part10A464* record);
+    // 0x0014DBF4: the same, started at `at` by a sound object of its own that is never used again.
+    bool playSoundAt(const sead::SafeString& name, const float (&at)[3], sound::Part10A464* record);
     // 0x0014F0F8: what the marks ask before a start. `name` is changed to the sound of its kind or of a material
     // where the archive has one (`renamed` set then). False when it is not to be started.
     bool readySound(sead::BufferedSafeString& name, bool& renamed);

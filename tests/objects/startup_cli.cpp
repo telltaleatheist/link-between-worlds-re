@@ -106,6 +106,7 @@
 #include "follow_step_ops.h"
 #include "link_good_place_ops.h"
 #include "link_safe_ground_ops.h"
+#include "sword_hit_ops.h"
 #include "link_step_ops.h"
 #include "link_asks_ops.h"
 #include "link_made_ops.h"
@@ -1957,6 +1958,8 @@ int main() {
             // round a corner, his head, the ground's sound (tests/objects/link_corner_read.py)
         } else if (objtest::linkGoodPlaceOp(text, answer, blocks, heaps)) {
             // where he last stood well (tests/objects/link_good_place_read.py)
+        } else if (objtest::swordHitOp(text, answer, blocks, heaps)) {
+            // what his sword touches (tests/objects/sword_hit_read.py)
         } else if (objtest::linkSafeGroundOp(text, answer, blocks, heaps)) {
             // back to safe ground (tests/objects/link_safe_ground_read.py)
         } else if (objtest::collisionOp(text, answer, blocks, heaps)) {

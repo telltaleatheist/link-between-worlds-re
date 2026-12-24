@@ -27,17 +27,17 @@ const char* materialName(uint8_t material) {
     return groundMaterialName(material);
 }
 
-// `name` started by the sound object in `held`, one taken and put at the actor when it has none: it joins the actor's
-// list once a sound of its has started, and is given back when that first one does not. The body of 0x0014E670, and
-// of 0x00150A84 from 0x00150B98.
+// `name` started by the sound object in `held`, one taken and put at `at` when it has none: it joins the actor's
+// list once a sound of its has started, and is given back when that first one does not. The body of 0x0014E670, of
+// 0x00150A84 from 0x00150B98 and of 0x0014DBF4 from 0x0014DCD0.
 bool startHeld(Actor006F64F4& actor, sound::Entry109994*& held, const sead::SafeString& name,
-               const sead::SafeString& alsoName, bool also, sound::Part10A464* record) {
+               const sead::SafeString& alsoName, bool also, sound::Part10A464* record, const float (&at)[3]) {
     bool fresh = false;
     if (!held) {
         held = soundSystem(0x00297684).takeSoundObject(&actor);
         if (!held)
             return false;
-        held->part->setPosition(actor.m3D0);   // 0x0019A4C4; takeSoundObject saw that it has a part
+        held->part->setPosition(at);   // 0x0019A4C4; takeSoundObject saw that it has a part
         fresh = true;
     }
     sound::Entry109A64* const e = held->startNamed(name);   // 0x0019A014
@@ -107,7 +107,7 @@ bool Actor006F64F4::readySound(sead::BufferedSafeString& name, bool& renamed) {
 // 0x0014E670
 bool Actor006F64F4::startFollowingSound(const sead::SafeString& name, const sead::SafeString& alsoName, bool also,
                                         sound::Part10A464* record) {
-    return startHeld(*this, sound3F4, name, alsoName, also, record);
+    return startHeld(*this, sound3F4, name, alsoName, also, record, m3D0);
 }
 
 // 0x0014E500
@@ -130,7 +130,17 @@ bool Actor006F64F4::playSound(const sead::SafeString& name, sound::Part10A464* r
     const sead::SafeString started(copy.cstr());
     if (soundSystem(0x005881E8).userParamHasNamed(started, 0x10000000))   // one that goes with the actor
         return startFollowingSound(started, name, renamed, record);
-    return startHeld(*this, sound3F0, started, name, renamed, record);   // one placed where it is heard
+    return startHeld(*this, sound3F0, started, name, renamed, record, m3D0);   // one placed where it is heard
+}
+
+// 0x0014DBF4
+bool Actor006F64F4::playSoundAt(const sead::SafeString& name, const float (&at)[3], sound::Part10A464* record) {
+    sead::FixedSafeString<64> copy;
+    copy.copy(name);
+    bool renamed = false;
+    sead::BufferedSafeString buffered(copy);
+    sound::Entry109994* own = nullptr;
+    return readySound(buffered, renamed) && startHeld(*this, own, sead::SafeString(copy.cstr()), name, renamed, record, at);
 }
 
 namespace sound {

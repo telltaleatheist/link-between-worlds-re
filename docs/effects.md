@@ -991,6 +991,14 @@ when its link is let go of: each emitter of its set is killed with its particles
 may also tell it to end with its emitters fading out whether it is endless or not (`0x004A3788`, `EffectPlayed::fadeOut`): the sword's charge goes so. A list's
 step does the same to a value whose last frame has gone by.
 
+**Put at a place** (`0x004A2F38`, `PoolEntry40::putAt`): the effect's call has a size (+0x3C), a move (+0x40) and a turn (+0x4C, about x, then y, then
+z). The set gets the matrix of all three, then the place, if the set is still this effect's and has an emitter alive. Bit 0 of the entry's +0x3C is
+cleared either way.
+
+**One that is nobody's** (`0x004C8AFC`, `Object70A500::startCommon`) goes through the CommonEffects, whose place (+0x44) and size (+0x50) it keeps: no
+place given leaves the last one's, no size is 1, 1, 1. Its ground and option are set, the effect of the name is started, and it is put at the place.
+The matrix made here has the call's own size and not that one.
+
 **What it is for.** A thing's effects and sounds are chosen by the ground and by an option, both kept in its links: `0x0035227C` sets the first and
 `0x003521F0` the second (`ActorEffects::setGround`, `setOption`). A thing with no effects is told nothing, though it may have sounds.
 
