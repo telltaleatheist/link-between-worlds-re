@@ -52,14 +52,18 @@ def kinds():
     return out
 
 
-H.add_type('Model2', 0x100, {'m3C': (0x3C, 'p'), 'm4C': (0x4C, 'p'), 'm6C': (0x6C, 'p'), 'm50': (0x50, 'h'), 'm52': (0x52, 'h'), 'm5C': (0x5C, 'p'),
-                             'mC8': (0xC8, 'b'), 'mFC': (0xFC, 'f')})
+H.add_type('Model2', 0x104, {'m3C': (0x3C, 'p'), 'm4C': (0x4C, 'p'), 'm6C': (0x6C, 'p'), 'm50': (0x50, 'h'), 'm52': (0x52, 'h'), 'm5C': (0x5C, 'p'),
+                             'mC8': (0xC8, 'b'), 'mFC': (0xFC, 'f'), 'm100': (0x100, 'f')})
 H.add_type('Actor', 0x4AC, {'m2E': (0x2E, 'h'), 'm30': (0x30, 'h'), 'm32': (0x32, 'h'), 'm40C': (0x40C, 'p'), 'm410': (0x410, 'p'), 'm50': (0x50, 'u'), 'm2CC': (0x2CC, 'u'), 'm3D0': (0x3D0, 'f'), 'm3D4': (0x3D4, 'f'),
-                            'm3D8': (0x3D8, 'f'), 'm3E8': (0x3E8, 'u'), 'm494': (0x494, 'b'),
+                            'm3D8': (0x3D8, 'f'), 'm3E8': (0x3E8, 'u'), 'm478': (0x478, 'b'), 'm494': (0x494, 'b'),
                             'm4A9': (0x4A9, 'b'), 'm484': (0x484, 'u'), 'm4A8': (0x4A8, 'b'), 'm4AA': (0x4AA, 'b')})   # its vtable at +0, written by c_block
 H.add_type('P610', 0x1C, {'m10': (0x10, 'b'), 'm18': (0x18, 'p')})
 H.add_type('Rail', 0x2C, {'m20': (0x20, 'u'), 'm28': (0x28, 'p')})
 H.add_type('RailPt', 0x24, {'m18': (0x18, 'f'), 'm1C': (0x1C, 'f'), 'm20': (0x20, 'f')})
+H.add_type('SRails', 0xC, {'count': (0, 'u'), 'list': (8, 'p')})
+H.add_type('SRail', 0x2C, {'count': (0x20, 'u'), 'list': (0x28, 'p')})
+H.add_type('SRailPt', 0xB4, dict(('m%X' % o, (o, 'f')) for o in range(0x18, 0x3C, 4)))
+H.add_type('Entrance', 0x28, {})
 H.add_type('A40C', 0x1C, {'m18': (0x18, 'p')})
 H.add_type('AShape', 0x4C, dict(('m%X' % (0x34 + 4 * i), (0x34 + 4 * i, 'f')) for i in range(6)))
 H.add_type('O70FB60', 0x20, {'m1C': (0x1C, 'p')})
@@ -143,6 +147,18 @@ K21 = [('k21m70', (0x70, 'p')), ('k21m74', (0x74, 'u')), ('k21m78', (0x78, 'u'))
        ('k21m8A', (0x8A, 'b')), ('k21m8B', (0x8B, 'b')), ('k21m8C', (0x8C, 'h')), ('k21m8E', (0x8E, 'h')),
        ('k21m90', (0x90, 'h')), ('k21m94', (0x94, 'f')), ('k21m98', (0x98, 'b')), ('k21m9C', (0x9C, 'u')),
        ('k21mA0', (0xA0, 'f')), ('k21mA4', (0xA4, 'f')), ('k21mA8', (0xA8, 'b'))]
+# Kind 20's own (action_scene.h's SceneAction).
+K20 = [('k20m70', (0x70, 'p')), ('k20m74', (0x74, 'b')), ('k20m75', (0x75, 'b')), ('k20m76', (0x76, 'b')),
+       ('k20m77', (0x77, 'b')), ('k20m78', (0x78, 'b')), ('k20m7C', (0x7C, 'u')), ('k20m80', (0x80, 'f')),
+       ('k20m84', (0x84, 'f')), ('k20m88', (0x88, 'f')), ('k20m8C', (0x8C, 'f')), ('k20m90', (0x90, 'u')),
+       ('k20m94', (0x94, 'f')), ('k20m98', (0x98, 'f')), ('k20m9C', (0x9C, 'f')), ('k20mA0', (0xA0, 'u')),
+       ('k20mA4', (0xA4, 'f')), ('k20mA8', (0xA8, 'f')), ('k20mAC', (0xAC, 'f')), ('k20mB0', (0xB0, 'f')),
+       ('k20mB4', (0xB4, 'u')), ('k20mF0', (0xF0, 'p')), ('k20mF4', (0xF4, 'p')), ('k20mF8', (0xF8, 'b')),
+       ('k20mF9', (0xF9, 'b')), ('k20mFA', (0xFA, 'b')), ('k20mFB', (0xFB, 'b')), ('k20mFC', (0xFC, 'b')),
+       ('k20mFD', (0xFD, 'b')), ('k20m100', (0x100, 'f')), ('k20m104', (0x104, 'f')), ('k20m108', (0x108, 'f')),
+       ('k20m10C', (0x10C, 'f')), ('k20m110', (0x110, 'f')), ('k20m114', (0x114, 'f')), ('k20m118', (0x118, 'f')),
+       ('k20m11C', (0x11C, 'f')), ('k20m120', (0x120, 'f')), ('k20m124', (0x124, 'h')), ('k20m128', (0x128, 'u')),
+       ('k20m12C', (0x12C, 'b')), ('k20mFE', (0xFE, 'h'))]
 H.add_type('Action', 0x1CC, dict([('request', (4, 'h'))] + [('p%d' % i, (8 + 4 * i, 'u')) for i in range(8)] + [
     ('player', (0x28, 'p')), ('machine', (0x2C, 'p')), ('position', (0x30, 'p')), ('m34', (0x34, 'p')),
     ('m38', (0x38, 'p')), ('angle', (0x3C, 'p')), ('m40', (0x40, 'p')), ('m44', (0x44, 'p')), ('m48', (0x48, 'p')),
@@ -153,12 +169,13 @@ H.add_type('Action', 0x1CC, dict([('request', (4, 'h'))] + [('p%d' % i, (8 + 4 *
     ('m80', (0x80, 'u')), ('m84', (0x84, 'u')), ('m88', (0x88, 'f')),
     ('k4m70', (0x70, 'b')), ('k4m71', (0x71, 'b')),
     ('k5m70', (0x70, 'p')), ('k5m74', (0x74, 'b')), ('k5m78', (0x78, 'f')), ('k5m7C', (0x7C, 'f')), ('k5m80', (0x80, 'f')),
-    ('k10m70', (0x70, 'u')), ('k12m70', (0x70, 'u'))] + K14 + K18 + K21))
+    ('k10m70', (0x70, 'u')), ('k12m70', (0x70, 'u'))] + K14 + K18 + K20 + K21))
 # The vtable of the kind each of those fields belongs to.
 KIND_FIELDS = dict([(f, 0x006E3098) for f in ('m70', 'm71', 'm74', 'm78', 'm7C', 'm80', 'm84', 'm88')] +
                    [(f, 0x006E49B4) for f in ('k4m70', 'k4m71')] +
                    [(f, 0x006DA434) for f in ('k5m70', 'k5m74', 'k5m78', 'k5m7C', 'k5m80')] +
-                   [('k10m70', 0x006E6D18), ('k12m70', 0x006E49E4)] + [(f, 0x006E8964) for f, _ in K14] + [(f, 0x006DD750) for f, _ in K18] + [(f, 0x006DD810) for f, _ in K21])
+                   [('k10m70', 0x006E6D18), ('k12m70', 0x006E49E4)] + [(f, 0x006E8964) for f, _ in K14] + [(f, 0x006DD750) for f, _ in K18] + [(f, 0x006DD720) for f, _ in K20] +
+                   [(f, 0x006DD810) for f, _ in K21])
 
 
 def _record(base, at):
@@ -506,7 +523,7 @@ STUBS.update({
     0x003617B0: H.Stub('call3617B0', 'pii'),
     0x004D80EC: H.Stub('call4D80EC', lambda w, r: [w.name_of(r[0]), _kind_name(w, r[1]), '%X' % r[2], _words3(w, r[1])]),
     0x004D80A4: H.Stub('call4D80A4', _facing_args, fill=_facing_fill),
-    0x0068C690: H.Stub('call68C690', 'p'),
+    0x0068C690: H.Stub('call68C690', lambda w, r: [w.name_of(r[0])] + ([_words3(w, r[0])] if w.name_of(r[0]) == 'L' else [])),
     0x0058E2B8: H.Stub('call58E2B8', _turn_args),
     0x0053F2D4: H.Stub('call53F2D4', 'pppi'),
     0x0052E7D8: H.Stub('call52E7D8', 'pi'),
@@ -558,6 +575,18 @@ STUBS.update({
     0x002D5350: H.Stub('call2D5350', lambda w, r: [w.name_of(r[0]), '%X' % r[1], '%X' % r[2], _s(w, A.UC_ARM_REG_S0)]),
     0x001DCD60: H.Stub('call1DCD60', lambda w, r: [w.name_of(r[0]), w.name_of(r[1]), _s(w, A.UC_ARM_REG_S0)]),
     0x001DC3C4: H.Stub('call1DC3C4', 'pli'),
+    # kind 20 (action_scene)
+    0x003673F4: H.Stub('cover', '-i', default='r0'),
+    0x0036746C: H.Stub('coverGone', ''),
+    0x001DC844: H.Stub('call1DC844', 'pi'),
+    0x001DE2B0: H.Stub('call1DE2B0', 'pi'),
+    0x001DE330: H.Stub('call1DE330', 'pi'),
+    0x0053EE20: H.Stub('call53EE20', 'p', fill=_float_fill('animRate')),
+    0x004EB178: H.Stub('call4EB178', 'p'),
+    0x00297298: H.Stub('call297298', 'pi'),
+    0x0019C330: H.Stub('call19C330', 'p'),
+    0x00581B9C: H.Stub('hasRails', 'p'),
+    0x00582250: H.Stub('rails', 'p'),
     0x0053EE30: H.Stub('call53EE30', 'p', fill=_float_fill('animEnd')),
     0x0028D7A4: H.Stub('call28D7A4', lambda w, r: [w.name_of(r[0]), _s(w, A.UC_ARM_REG_S0)]),
     0x002900EC: H.Stub('call2900EC', 'pi', fill=_float_fill('speed')),
@@ -625,7 +654,7 @@ for _a in (0x005462AC, 0x005462CC, 0x0054630C, 0x0054632C, 0x0054634C, 0x0054638
 
 # The kinds whose constructor, destructor and enter handler run as the original's own code: kind 0 (ALBW-226); and
 # those whose frame handler does too: kind 0 (ALBW-227).
-PORTED_KINDS = (0, 3, 4, 5, 10, 12, 13, 14, 18, 21)
+PORTED_KINDS = (0, 3, 4, 5, 10, 12, 13, 14, 18, 20, 21)
 PORTED_FRAMES = (0, 3, 4, 5, 10, 12, 13, 14, 18, 21)
 
 
@@ -660,7 +689,8 @@ class MachineWorld(parts.PartsWorld):
         stubs[self.mgr_exit_fn] = H.Stub('mgrExit', lambda w, r: ['%X' % r[1]])
         stubs[self.place_fn] = H.Stub('actorPlace20', 'pl', fill=_place_fill)
         stubs[self.is_rate] = H.Stub('actorType0', 'pp')
-        stubs[self.action_fn] = H.Stub('actorAction', 'pp')
+        stubs[self.action_fn] = H.Stub('actorAction', lambda w, r, fn=self.action_fn:
+                                       [w.name_of(r[0]), 'itself' if r[1] == fn else w.name_of(r[1])])   # kind 20 gives it no more
         stubs[self.call50_fn] = H.Stub('actor50', lambda w, r: [w.name_of(r[0])] + ['%X' % w.o.read_u32(r[1] + o) for o in (0, 4, 0x14)])
         stubs[self.is_type] = H.Stub('isType', _type_args)
         stubs[self.rate_fn] = H.Stub('actorRate', 'p', fill=_rate_fill)
@@ -707,6 +737,8 @@ class MachineWorld(parts.PartsWorld):
                 self.o.write(self.blocks[name][0] + i * H.TYPES[t][0], struct.pack('<I', vt))
 
     def hidden(self, t, at, field):
+        if field == 'k20mFE' and self.o.read(at + 0xFD, 1)[0] != 3:   # the constructor leaves it: seen once it is written
+            return True
         return t == 'Action' and field in KIND_FIELDS and self.o.read_u32(at) != KIND_FIELDS[field]
 
     def c_row(self, i, *words):   # a row of 0x00708AA0 (the stairs' view)
@@ -928,6 +960,19 @@ ret spawnActor @IAct
 '''
 
 
+# What a scene's states (kind 20, action_scene) read: the type objects taken as made, the map, the lights, a stage's rails and their points.
+SCENE = '''global 726A60 1
+global 725B44 1
+global 726888 1
+global 725FB4 1
+global 725E84 1
+block Map Obj8E0
+global 70C8E0 @Map
+block BB Obj70BB18
+global 70BB18 @BB
+'''
+
+
 def change_case(setup, state, params=''):
     return WORLD + setup + '\nrequest M %s %s\nchange M\ndump\n' % (state, params)
 
@@ -950,6 +995,8 @@ def machine_change(c):
     ]
     # one state of each kind not reached above, so every builder in the kinds' table runs
     cases += [('to kind of %s' % s, '', s) for s in ['44', '67', '73', '78', '7B', '98']]
+    # every state of kind 20, plain (test_link_action_scene.py has the rest of each)
+    cases += [('kind 20, %X' % s, SCENE, '%X' % s) for s in range(0x7E, 0x91)]
     for label, setup, state in cases:
         run_case(c, label, change_case(setup, state, '1 2 3 4 5 6 7 8'))
 

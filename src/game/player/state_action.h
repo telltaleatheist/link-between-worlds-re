@@ -11,6 +11,7 @@
 #include "game/player/effect_slots.h"
 
 namespace albw {
+struct StageEntrance;
 namespace player {
 
 class StateMachine;
@@ -51,6 +52,8 @@ struct RequestParams {
     // UraOmoteOut's actor: the 3DS keeps it in the word at +0x04 (0x0029126C sends it); ours keeps it here, typed,
     // and the word stays 0 (FIX (A), docs/fixes.md).
     FoundActor* actor = nullptr;
+    // WarpFloorOut's place, the word at +0x0C in the same way.
+    const StageEntrance* place = nullptr;
     uint8_t get8(int at) const { return bytes[at]; }
     void put8(int at, uint8_t v) { bytes[at] = v; }
 };
@@ -124,10 +127,6 @@ struct StandInFields<2> {
 template <>
 struct StandInFields<6> {
     int32_t m144 = 0;     // +0x144: the same
-};
-template <>
-struct StandInFields<20> {
-    float m100[3] = {};   // +0x100: where the camera looks as he rides the broom
 };
 template <>
 struct StandInFields<9> {   // DashBreak's

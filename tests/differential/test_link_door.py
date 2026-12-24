@@ -59,7 +59,7 @@ def from_states(case):
     case([DOOR, 'lh look', DOOR, 'lh look'])
     states = [s for s in range(-1, LAST_STATE + 1) if s != 0x62]
     for i in range(0, len(states), 9):
-        case([FIELD] + [x for s in states[i:i + 9] for x in was(s) + [DOOR, 'lh look']])
+        case([FIELD, 'lz covers'] + [x for s in states[i:i + 9] for x in was(s) + [DOOR, 'lh look']])
     # In a wall before it, and with his own numbers of the state he was in
     case([FIELD] + [x for s in (0x61, 0x3F, 0x5C, 0) for w in (0.0, 0.5) for x in was(s, wall=w) + [DOOR, 'lh look']])
     # Where he fell: his last good place instead of the door

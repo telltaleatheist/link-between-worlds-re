@@ -3,6 +3,7 @@
 #include "game/common/game_tables.h"
 #include "game/common/not_ported.h"
 #include "game/common/object_0070a500.h"
+#include "game/player/player.h"
 #include "game/sead/safe_string.h"
 #include "game/sound/sound_parts.h"
 #include "game/sound/sound_system.h"
@@ -123,4 +124,14 @@ bool Actor006F64F4::playSound(const sead::SafeString& name, sound::Part10A464* r
     return startHeld(*this, sound3F0, started, name, renamed, record);   // one placed where it is heard
 }
 
+namespace sound {
+
+// 0x004EA104
+bool SoundSystem::playAtLink(SoundSystem* s, const sead::SafeString& name, Part10A464* record) {
+    if (!s)
+        originalFaults(0x004EA104, "no sound system");   // FIX (A): docs/fixes.md
+    return s->player && s->player->playSound(name, record);
+}
+
+}  // namespace sound
 }  // namespace albw

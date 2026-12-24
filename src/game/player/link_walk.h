@@ -30,6 +30,7 @@ int32_t jumpsOffEdge(StateMachineHost& host, Player& player, uint32_t* way, floa
 
 // 0x0028D7A4: how many frames a step the motion that plays moves on by.
 void setRate(LinkModel::Motion& motion, float rate);
+float rateOf(const LinkModel::Motion& motion);   // 0x0053EE20: that number
 // 0x0053EE40: whether the motion's last step passed `frame`, going round its end too.
 bool passedFrame(const LinkModel::Motion& motion, float frame);
 

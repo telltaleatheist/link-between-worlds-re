@@ -233,7 +233,7 @@ uint8_t StateMachine::lookedAt(float out[3]) {
         copy(out, now.position);
         return current >= 0x5C && current <= 0x5E ? 2 : 0;   // StageOut to StageOutTornade
     }
-    if (const auto* const demo = std::get_if<StandInAction<20>>(slot)) {   // 0x00546CC0
+    if (const auto* const demo = std::get_if<SceneAction>(slot)) {   // 0x00546CC0
         copy(out, current >= 0x89 && current <= 0x8D ? demo->m100 : now.position);   // BroomRide to BroomLandA
         return 0;
     }

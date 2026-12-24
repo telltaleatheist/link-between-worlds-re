@@ -258,6 +258,18 @@ void SoundSystem::worldFrame(SoundSystem* s) {
     s->machine2->worldFrame();
 }
 
+// 0x004EB178
+void SoundSystem::allowSounds(SoundSystem* s) {
+    if (!s)
+        originalFaults(0x004EB178, "no sound system");
+    if (!s->ring40)
+        originalFaults(0x004EB180, "no ring");
+    s->ring40->m84 = s->ring40->m85 = s->ring40->m86 = 1;
+    if (!s->pool38)
+        originalFaults(0x0029753C, "no sound object pool");
+    s->pool38->allowStarts();
+}
+
 // 0x004EAD1C
 void SoundSystem::roomAsked(SoundSystem* s, const Room& room) {
     if (!s)

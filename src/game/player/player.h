@@ -519,6 +519,15 @@ public:
     // 0x001DDB70: "SplashSand" (`what` 6) or "Splash" (0xC) kept going where he stands, or ended. The one that goes on is kept, whatever
     // `what` is by then.
     void splashIn(bool on, int32_t what);
+    // What a scene asks of him (player_scene.cpp).
+    // 0x001DC844: his models, his painting and his things hidden, and his shadow with them; or his shadow and his second model shown
+    // again, the rest at his next step.
+    void hideForScene(EffectSlotHost& host, bool hide);
+    void setLit(bool on);                                       // 0x001DE2B0: a color laid over all he is drawn with, or not
+    void plainColor(EffectSlotHost& host, int32_t word);       // 0x001DE330: a color of all that as it was made
+    // 0x001DC3C4: what he holds let go with the speed `v`, and with `mark` its +0x2E0 given 2. 1 when it was; 0 when it would not go, or
+    // when he held nothing that can.
+    int32_t letGo(const float v[3], int32_t mark);
     bool notInEvent() const;   // 0x0052EB7C: his state is not one of kind 20, the events'
 
     // The slot at +`at`.

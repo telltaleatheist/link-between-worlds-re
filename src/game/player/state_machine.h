@@ -22,6 +22,7 @@
 #include "game/graphics/render_mgr.h"
 #include "game/player/action_door.h"
 #include "game/player/action_items.h"
+#include "game/player/action_scene.h"
 #include "game/player/action_stage.h"
 #include "game/player/action_talk.h"
 #include "game/player/action_wait.h"
@@ -66,6 +67,7 @@ struct FoundActor {
     FoundActor40C* m40C = nullptr;   // +0x40C
     FoundActor410* m410 = nullptr;   // +0x410: what 0x005299E4 asks whether he is inside
     uint32_t m484 = 0;   // +0x484: what 0x003057B4 hands 0x004A8304
+    uint8_t m478 = 0;    // +0x478: a warp's, 1 or not as kind 20 enters it
     uint8_t m494 = 0;    // +0x494: a door's, set once it has opened (kind 18's DoorMove)
     uint8_t m4A8 = 0;    // +0x4A8: 0x0030598C sets it to 2
     uint8_t m4A9 = 0;    // +0x4A9: read by 0x0054A588
@@ -227,7 +229,7 @@ using ActionSlot = std::variant<std::monostate, WaitAction, StandInAction<1>, St
                                 StandInAction<8>, StandInAction<9>, BoomerangAction, StandInAction<11>,
                                 SandRodAction, IceRodAction, StageAction, StandInAction<15>,
                                 StandInAction<16>, StandInAction<17>, DoorAction, StandInAction<19>,
-                                StandInAction<20>, TalkAction, StandInAction<22>, StandInAction<23>,
+                                SceneAction, TalkAction, StandInAction<22>, StandInAction<23>,
                                 StandInAction<24>>;
 
 // The calls out of the machine, each the original's function at its address.
@@ -480,6 +482,20 @@ public:
     virtual void call587B50(void* sound, const sead::SafeString& name, int32_t zero) = 0;   // 0x00587B50
     virtual void call296098(void* object) = 0;                                          // 0x00296098
     virtual void call2964B8(void* object, uint32_t frames) = 0;                         // 0x002964B8
+    // Kind 20 (action_scene).
+    virtual void call1DC844(Player* player, int32_t hide) = 0;                          // 0x001DC844
+    virtual void call1DE2B0(Player* player, int32_t on) = 0;                            // 0x001DE2B0
+    virtual void call1DE330(Player* player, int32_t word) = 0;                          // 0x001DE330
+    virtual float call53EE20(LinkModel::Motion* channel) = 0;                           // 0x0053EE20
+    virtual void call4EB178(SoundObject711F50* sound) = 0;                              // 0x004EB178
+    virtual void call297298(SoundObject711F50* sound, int32_t how) = 0;                 // 0x00297298
+    virtual void call19C330(FoundActor* actor) = 0;                                     // 0x0019C330
+    virtual void actorCall4C(FoundActor* actor) = 0;   // the actor's vtable +0x4C, given it alone
+    virtual bool call581B9C() = 0;                                                      // 0x00581B9C on [0x0070C8E0]
+    virtual const StageRails& call582250() = 0;                                         // 0x00582250 on it
+    virtual bool isActorType72688C(FoundActor* actor) = 0;   // the actor's vtable +0x00, given the object at 0x0072688C
+    virtual bool isActorType725FB8(FoundActor* actor) = 0;   // the same, given the object at 0x00725FB8
+    virtual bool isActorType725E88(FoundActor* actor) = 0;   // the same, given the object at 0x00725E88
     // What Link asks as he stands and walks (link_walk.h).
     virtual uint32_t call4A9640(void* world, CollisionQuery& query, uint32_t mask) = 0;   // 0x004A9640
     virtual FoundActor* actorAt(const void* entry) = 0;                  // the actor an entry of the actors' table holds

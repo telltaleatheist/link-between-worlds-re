@@ -79,6 +79,9 @@ void setRate(LinkModel::Motion& motion, float rate) {
     playing(motion, 0x0028D7A8).m10 = rate;
 }
 
+// 0x0053EE20
+float rateOf(const LinkModel::Motion& motion) { return playing(motion, 0x0053EE24).m10; }
+
 // 0x0053EE40
 bool passedFrame(const LinkModel::Motion& motion, float frame) {
     const display::AnimatorPlay& play = playing(motion, 0x0053EE44);

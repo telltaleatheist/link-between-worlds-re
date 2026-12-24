@@ -32,6 +32,22 @@ ours. One op, 'lz' and a verb; numbers are hex, a float its bits.
   mark n           0x002E2074
   long v           0x002D3B28
 
+and what a scene asks of him (src/game/player/player_scene.cpp):
+
+  go s [p]*        the state s asked for with the parameters p, and his machine's change of state (0x002908B8)
+  word k w v       thing k's own color w is v
+  covers           the covers' list (0x00712450), with nothing on it: his cover looks for itself there as it goes
+  hide v           0x001DC844
+  lit v            0x001DE2B0
+  lit1 i v         0x002D4210 on his thing i
+  plain v          0x001DE330
+  bare i [n]       the thing i has no model; with n, a model whose n materials are not there
+  let n v a x y z m   0x001DC3C4: he holds the number n; the actor there (when v is not 0; of another type when it is 2, gone when it is 3) answers a; the speed, and the mark m
+  say name|-       0x004EA104 for the sound of that name, or with no sound system
+  allow            0x004EB178
+  rate u|l         0x0053EE20 on his upper or lower motion
+  rails k          0x00581B9C and, when it is so, 0x00582250, on a map with no stage (0), one with no rails (1), one with 5 (2), or no map (3)
+
 Most compare what was asked, in order, and every byte of him and of his parts: link_made_read.py. Asked are: the kinds of state that are not
 ported, as each begins and ends; his place given anew by a state (0x001DE378); his painting's shapes (0x002D3110); a line through the
 collision (0x004A8030); and a frame of his machine (0x002927A0). The first three do nothing here but that 'broom' states get a place
@@ -48,13 +64,16 @@ LINKS, PLACE, ROOT, EVENTS, HOLDER, SOUND, IN_PLAY, LIGHTS_PTR, STAGE_PTR, SHADO
 DOOR, ARRIVE, HEARTS, ADD, SHINE, POSE, LOOKS, CAMERA, UNDER, RS, LEVEL, BUTTON, LOST, MARK, LONG = (
     0x001DB8D8, 0x0028F370, 0x001DD48C, 0x00149BD4, 0x0028FE68, 0x0028FE4C, 0x0053F758, 0x002D12B4, 0x0052E454, 0x0052EE58, 0x00537B18, 0x002D4434, 0x004C69DC,
     0x002E2074, 0x002D3B28)
+GO, HIDE, LIT, LIT_ONE, PLAIN, LET, SAY, ALLOW, RATE, HAS_RAILS, RAILS = (
+    0x002908B8, 0x001DC844, 0x001DE2B0, 0x002D4210, 0x001DE330, 0x001DC3C4, 0x004EA104, 0x004EB178, 0x0053EE20, 0x00581B9C, 0x00582250)
+SCENE, COVERS, ACTORS_OBJECT, HELD_TYPE, COVERS_PTR = AT + 0x1000, AT + 0x2000, 0x00706E20, 0x007260D0, 0x00712450
 STATE_NAMES, UP, DEGREE = 0x005C88D4, 0x007A923C, 0x00711D18
 LINE, MOVED, PAINTING, BASE, KINDS, STATES, FLAG_BIT = 0x004A8030, 0x001DE378, 0x002D3110, 0x002D5C70, 0x006A33C8, 0x007111A8, 0x00120B44
 # The kinds of action that are not ported: how each begins and ends
 ENTER = {1: 0x00363A0C, 2: 0x0031E54C, 6: 0x00346B24, 7: 0x00366694, 8: 0x002DCAE4, 9: 0x002D5D40, 11: 0x003773F8, 15: 0x0038E13C, 16: 0x002DBC50, 17: 0x003783F4,
-         19: 0x0028E480, 20: 0x002D7168, 22: 0x002DAE08, 23: 0x0038B670, 24: 0x00255E6C}
+         19: 0x0028E480, 22: 0x002DAE08, 23: 0x0038B670, 24: 0x00255E6C}
 LEAVE = {1: 0x00365D2C, 2: 0x003209BC, 6: 0x00347B40, 7: 0x00367148, 8: 0x002DD494, 9: 0x002D710C, 11: 0x00378318, 15: 0x0038F074, 16: 0x002DCAE0, 17: 0x0037909C,
-         19: 0x0028F15C, 20: 0x002DA4B8, 22: 0x002DBB9C, 23: 0x0038E0EC, 24: 0x002567E4}
+         19: 0x0028F15C, 22: 0x002DBB9C, 23: 0x0038E0EC, 24: 0x002567E4}
 # What the camera looks at, of the kinds whose own way of saying it is not ported
 LOOKS_AT = (0x00556FA4, 0x0054D130, 0x005538D4, 0x00557208, 0x0053EEEC, 0x005534AC, 0x005573B8, 0x00547020, 0x00546730, 0x0055B768, 0x00559304,
             0x005572E0, 0x00553584, 0x00546F18, 0x0055B848)
@@ -114,8 +133,6 @@ class LinkDoorOps:
         what, answer = self.named[pc], None
         if what == 'enter':
             self.log.append('%x,%x,%x,%x,%x' % (pc, *struct.unpack('<2H2B', o.o.read(r[1], 6))))
-            if pc == ENTER[20]:
-                o.o.write(r[0] + 0x100, struct.pack('<3f', 1, 2, 3))
         elif what == 'mode':
             self.log.append('mode%x' % u(SHADOW_MODE))
         elif what == 'leave':
@@ -217,6 +234,8 @@ class LinkDoorOps:
                 put(self._at('a'), VTABLES[k])
             else:
                 o.course._in_heap(lambda: o.call(u(KINDS + 8 * k), [m]))
+            if k == 20:
+                write(self._at('a') + 0x100, struct.pack('<3f', 1, 2, 3))
             return nothing
         if verb == 'world':
             write(u(PLACE) + 0x18, struct.pack('<B', x(0)))
@@ -247,7 +266,7 @@ class LinkDoorOps:
             p, m = self.him, self._at('m')
             for at in {'links': (LINKS,), 'him': (u(LINKS) + 0x14,), 'place': (PLACE,), 'root': (ROOT,), 'events': (EVENTS,), 'holder': (HOLDER,), 'sound': (SOUND,),
                        'listener': (u(SOUND) + 0x58,), 'contacts': (p + 0x5F4,), 'gauge': (p + 0x5F8,), 'buttons': (p + 0x5FC,), 'model': (p + 0x600, m + 0x18),
-                       'instance': (u(p + 0x600) + 0x10,), 'stands': (p + 0x604, m + 0x1C), 'hits': (p + 0x608,), 'machine': (p + 0x614,), 'camera': (p + 0x618,), 'looker': (u(p + 0x618) + 0x10,),
+                       'instance': (u(p + 0x600) + 0x10,), 'stands': (p + 0x604, m + 0x1C), 'hits': (p + 0x608,), 'machine': (p + 0x614,), 'camera': (p + 0x618,), 'covers': (COVERS_PTR,), 'looker': (u(p + 0x618) + 0x10,),
                        'action': (m + 0x48,), 'slot': (p + 0x630 + 4 * x(1),) if len(w) > 1 else (), 'button': (p + 0x694 + 12 * x(1),) if len(w) > 1 else ()}[w[0]]:
                 put(at, 0)
             return nothing
@@ -306,4 +325,80 @@ class LinkDoorOps:
             return self._whole('-', self._run(MARK, BATTLE, x(0))[1])
         if verb == 'long':
             return self._whole('-', self._run(LONG, u(self.him + 0x5F8), x(0))[1])
+        if verb == 'go':
+            a = self._at('a')
+            write(a + 4, struct.pack('<H', x(0)))
+            for i in range(1, len(w)):
+                put(a + 4 + 4 * i, x(i))
+            answer, asked = self._run(GO, self._at('m'))
+            return self._whole('%x' % answer, asked)
+        if verb == 'covers':
+            put(COVERS_PTR, COVERS)
+            write(COVERS + 0x4C, struct.pack('<4I', COVERS + 0x4C, COVERS + 0x4C, 0, 0x30))
+            return nothing
+        if verb in ('hide', 'lit', 'plain'):
+            return self._whole('-', self._run({'hide': HIDE, 'lit': LIT, 'plain': PLAIN}[verb], self.him, x(0))[1])
+        if verb == 'lit1':
+            return self._whole('-', self._run(LIT_ONE, u(self.him + 0x630 + 4 * x(0)), x(1))[1])
+        if verb == 'bare':
+            thing = u(self.him + 0x630 + 4 * x(0))
+            if len(w) > 1:
+                put(SCENE + 0x204, x(1))
+                put(u(thing + 4) + 0x20, SCENE + 0x200)
+            else:
+                put(thing + 4, 0)
+            return nothing
+        if verb == 'word':
+            put(u(self.him + 0x630 + 4 * x(0)) + 0x0C + 4 * x(1), x(2))
+            return nothing
+        if verb == 'let':
+            actor, table = SCENE + 0x400, SCENE + 0x100
+            write(SCENE, bytes(0x1000))
+            types = o.o.stub([0xE59024EC, 0xE1520001, 0x03A00001, 0x13A00000, 0xE12FFF1E], slot=20)   # whether the type asked for is the word at +0x4EC
+            letting = o.o.stub([0xE58014E0, 0xE58024E4, 0xE59004E8, 0xE12FFF1E], slot=21)            # what it is given kept, and the word at +0x4E8
+            put(SCENE, types)
+            put(SCENE + 0x5C, letting)
+            put(actor, SCENE)
+            put(actor + 0x2CC, x(0))
+            write(actor + 0x2D7, bytes([x(1) == 3]))
+            put(actor + 0x4E8, x(2))
+            put(actor + 0x4EC, 0 if x(1) == 2 else HELD_TYPE)
+            write(actor + 0x4F1, bytes([x(7)]))
+            put(actor + 0x2E0, x(8))
+            put(table + 4, table + 0x20)
+            put(table + 0x20 + 4 * (x(0) >> 22 & 7), actor if x(1) else 0)
+            write(OUT, struct.pack('<3I', *(x(i) for i in (3, 4, 5))))
+            put(self.him + 0x620, x(0))
+            kept = u(ACTORS_OBJECT)
+            put(ACTORS_OBJECT, table - 0x3DBBC)
+            try:
+                answer = self._run(LET, self.him, OUT, x(6))[0]
+            finally:
+                put(ACTORS_OBJECT, kept)
+            given = u(actor + 0x4E0)
+            return '%x,%x,%x,%x,%s' % (answer, u(self.him + 0x620), u(actor + 0x2E0), given, words(u(actor + 0x4E4), 3) if given else '-'), [], False
+        if verb == 'say':
+            write(SCENE, struct.pack('<2I', 0x006F5988, SCENE + 0x10) + bytes(8) + w[0].encode() + b'\0')
+            answer = self._run(SAY, 0 if w[0] == '-' else u(SOUND), SCENE, 0)[0]
+            return '%x,%x,%x' % (answer, u(self.him + 0x3F0) != 0, u(self.him + 0x3F4) != 0), [], False
+        if verb == 'allow':
+            sound = u(SOUND)
+            if sound and u(sound + 0x40):
+                write(u(sound + 0x40) + 0x84, bytes(3))
+            entries = [u(u(u(sound + 0x38) + 8) + 4 * i) for i in range(u(u(sound + 0x38)))] if sound and u(sound + 0x38) else []
+            for e in entries:
+                write(e + 0x49, bytes((0, 0, 1)))
+            self._run(ALLOW, sound)
+            return o.o.read(u(sound + 0x40) + 0x84, 3).hex() + ';' + ''.join(o.o.read(e + 0x49, 3).hex() for e in entries), [], False
+        if verb == 'rate':
+            motion = self._at('b') + (0x3C if w[0] == 'u' else 0x5C)
+            o.call(RATE, [motion], budget=BUDGET)
+            return '%x' % o.uc.reg_read(o.A.UC_ARM_REG_S0), [], False
+        if verb == 'rails':
+            write(SCENE, bytes(0x100))
+            put(SCENE + 0x38, SCENE + 0x80 - 0x15B4C if x(0) else 0)
+            if x(0) == 2:
+                write(SCENE + 0x80, struct.pack('<3I', 5, 5, SCENE + 0x90))
+            answer = self._run(HAS_RAILS, 0 if x(0) == 3 else SCENE)[0]
+            return '%x' % answer + (',%x' % u(self._run(RAILS, SCENE)[0]) if answer else ''), [], False
         raise ValueError(verb)

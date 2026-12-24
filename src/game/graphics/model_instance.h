@@ -240,6 +240,9 @@ public:
     // 0x004CEA18: the mesh `mesh` drawn or not, by its bit of +0x28; one that comes back has its material written anew. FIX (A): of a
     // mesh there is none, none is read through null.
     void showMesh(bool shown, int32_t mesh);
+    // The body of 0x0028C788 and of 0x002D4210: every material drawn with a color laid over it (0x400 of its flags) or not, and
+    // so said in +0x164. `at` is where the caller's copy reads the materials' count, for a fault.
+    void setLit(bool on, uint32_t at);
     // The four draw lists of the render singleton its meshes go in or out of (docs/bch.md, "Taking an instance
     // down"): each with `on` nonzero puts them in, else takes them out. With `index` at or above 0, the mesh of that
     // number alone (in each of the instance's two lists). Otherwise all of them, unless the bit of +0x164 that says

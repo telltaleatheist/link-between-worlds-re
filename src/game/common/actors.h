@@ -314,6 +314,9 @@ public:
     // (0x0013DD10) has it go; its class overrides this when it is ported.
     virtual void roomGone() {}
 
+    // +0x5C, as Link lets go of it with the speed `v`; `by` is his number. Whether it went.
+    virtual int32_t letGo(uint32_t by, const float v[3]);
+
     uint8_t m4F1 = 0;   // +0x4F1: 0, and Link lets go of the one he holds (0x001DE420)
 };
 

@@ -117,6 +117,7 @@ public:
 
     void show(EffectSlotHost& host, int32_t shown);   // 0x002D4188: its set shown or not
     void lightBy(int32_t kind, int32_t light);        // 0x002D41B0: what Link stands on: its set's colors
+    void setLit(bool on);                             // 0x002D4210: its set's materials drawn with a color laid over them
 
     // 0x002D42E8: the first material's state's words 0, 1 and 2 (0x00584CA8) kept.
     void keepWords(EffectSlotHost& host);

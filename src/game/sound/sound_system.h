@@ -237,6 +237,11 @@ public:
     static void stageEntered(SoundSystem* system);
     // 0x004EA15C: each frame of the world: the second music machine's worldFrame, with +0x58 set.
     static void worldFrame(SoundSystem* system);
+    // 0x004EB178: sounds may start again after a warp: the ring's and the sound objects'.
+    static void allowSounds(SoundSystem* system);
+    // 0x004EA104: the sound `name` started for Link, while he is there (actor/placed_sound.cpp), kept by `record` when one is given.
+    // Whether it started.
+    static bool playAtLink(SoundSystem* system, const sead::SafeString& name, Part10A464* record);
     // 0x004EAD1C: another place asked for within the same group of places: the music let go on into `room` or stopped.
     static void roomAsked(SoundSystem* system, const Room& room);
     // 0x004EB254: any other place asked for: the same, but music that may last from place to place is kept.

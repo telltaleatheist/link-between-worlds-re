@@ -462,6 +462,25 @@ void ModelInstance::showMesh(bool show, int32_t mesh) {
     bits8 = uint8_t(show ? bits8 | mask : bits8 & ~mask);
 }
 
+void ModelInstance::setLit(bool on, uint32_t at) {
+    if (!states)   // FIX (A): docs/fixes.md
+        originalFaults(at, "an instance with no materials: read through null");
+    display::BchStateSet& all = *states;
+    for (int32_t i = 0; i < int32_t(all.count); ++i) {
+        if (!all.states) {   // the original passes over the first of them, and no more
+            if (i == 0)
+                continue;
+            originalFaults(at + 0x28, "materials counted that are not there");
+        }
+        uint16_t& flags16 = all.states[i].flags;
+        flags16 = on ? flags16 | 0x400 : flags16 & ~0x400;
+    }
+    if (on)
+        flags |= 0x10000;
+    else
+        flags = (flags | 0x4000) & ~0x10000u;
+}
+
 // 0x00584CA8. FIX (A): a material past the instance's states is read past them; ours models a state's words up to
 // +0x50 (docs/fixes.md).
 uint32_t* ModelInstance::stateWord(int32_t material, int32_t word) {

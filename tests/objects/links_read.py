@@ -43,6 +43,7 @@ file as the original has written over it, every link, and each entry of the pool
   'lnrun v|none'    the singleton's +0x298, or no singleton
   'lnend k'         0x00352A28: the k-th ended
   'lnbegin k n'     0x004A1B9C
+  'lngo k'          0x0019C330 for an actor whose effects' link is the k-th's
   'lnjoint x n [j]' 0x00544010 for the name n, the thing's model being x: 'none', 'plain', 'skin' (whose joint of that name is j), 'bare'
                     (with no skeleton)
 """
@@ -52,7 +53,7 @@ import arm_original
 
 OPS = ('lnread', 'lnwhole', 'lnsys', 'lnlist', 'lncount', 'lnworld', 'lnplaces', 'lnanswer', 'lnmake', 'lngive', 'lnset', 'lnstart', 'lnplay', 'lnfind',
        'lnback', 'lnput', 'lnfiles', 'lnset2', 'lnlink', 'lnagain', 'lnaudio', 'lnslink', 'lnemit', 'lnplays', 'lnslot', 'lnclose',
-       'lnreset', 'lnrun', 'lnend', 'lnbegin', 'lnjoint')
+       'lnreset', 'lnrun', 'lnend', 'lnbegin', 'lngo', 'lnjoint')
 AT = arm_original.HEAP + 0x3E0000   # apart from the other modules' areas
 THING, SOUND_THING, VTABLE, SOUND_VTABLE, CODE, SOUND_CODE, ARG, PLACES, STRING, WORLD, CLIPS, STATES = (
     AT + a for a in (0, 0x20, 0x40, 0x60, 0x100, 0x140, 0x300, 0x400, 0x800, 0x900, 0x1000, 0x2000))
@@ -71,6 +72,7 @@ FIND_GROUP, BEGIN, STEP_EFFECTS, STEP_SOUNDS, END_EFFECT, END_SET, STOP_SOUND, J
 LOG = 0x0011130C   # nothing without counters
 STOPS = (PLAY_EFFECTS, PLAY_SOUNDS, CLIP_NAME, FIND_GROUP, BEGIN, STEP_EFFECTS, STEP_SOUNDS, END_EFFECT, END_SET, STOP_SOUND, JOINT)
 HAS_ARCHIVE, ITEM_ID, SOUND_INFO, USER_PARAM = 0x0057F260, 0x0056D3E4, 0x00569710, 0x00569884
+START_GO = 0x0019C330
 MAKE_SOUND_ARG, MAKE_SOUND, CLOSE, RESET, END, START_EFFECT, PLACE_OF, INSERT = (
     0x004A6848, 0x004A72F4, 0x004A19EC, 0x004A1B00, 0x00352A28, 0x004A1B9C, 0x00544010, 0x0010F1DC)
 LISTS = {'m': 0x18, 'o': 0x1C, 'l': 0x20, 'g': 0x14, 'M': 0x34, 'O': 0x38}
@@ -481,6 +483,9 @@ class LinksOps:
             write(OUT, bytes(8))
             o.call(START_EFFECT, [OUT, link, self._text(w[1])])
             return self._shown('%x,%x' % (u(OUT) - u(first + 0x14), u(OUT + 4)))
+        if kind == 'lngo':
+            o.call(START_GO, [at - 0x324])
+            return self._shown()
         self._arg(self._text(w[1]))   # 'lnstart'
         for i in range(3, len(w), 2):
             if w[i] in 'mps':

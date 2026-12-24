@@ -12,6 +12,7 @@
 #include "game/common/float_leaves.h"
 #include "game/common/game_tables.h"
 #include "game/common/not_ported.h"
+#include "game/common/stage_lookups.h"
 #include "game/common/way_in_event.h"
 #include "game/common/way_math.h"
 #include "game/common/world_objects.h"
@@ -103,7 +104,26 @@ public:
     const void* nextEntry(const void*) override { notJoined(0x00706E20); }
     bool isActorType725F18(FoundActor*) override { notJoined(0x00725F18); }
 
+    // What a scene asks (player_scene.cpp).
+    void call1DC844(Player* player, int32_t hide) override { player->hideForScene(gameSlotHost(), hide != 0); }
+    void call1DE2B0(Player* player, int32_t on) override { player->setLit(on != 0); }
+    void call1DE330(Player* player, int32_t word) override { player->plainColor(gameSlotHost(), word); }
+    float call53EE20(LinkModel::Motion* channel) override { return rateOf(*channel); }
+    void call4EB178(SoundObject711F50*) override { sound::SoundSystem::allowSounds(sound::SoundSystem::sInstance); }
+    void call297298(SoundObject711F50*, int32_t how) override { there(sound::SoundSystem::sInstance, 0x00297298).stopMusic(how); }
+    bool call581B9C() override { return hasRails(Object0070C8E0::sInstance); }
+    const StageRails& call582250() override { return railsOf(Object0070C8E0::sInstance); }
+
+    int32_t call587F74(void*, const sead::SafeString& name, int32_t) override {   // his only callers give the sound system and no record
+        return sound::SoundSystem::startChecked(sound::SoundSystem::sInstance, name, nullptr);
+    }
+
     // Not joined.
+    void call19C330(FoundActor*) override { notJoined(0x0019C330); }
+    void actorCall4C(FoundActor*) override { notJoined(0x00706E20); }
+    bool isActorType72688C(FoundActor*) override { notJoined(0x0072688C); }
+    bool isActorType725FB8(FoundActor*) override { notJoined(0x00725FB8); }
+    bool isActorType725E88(FoundActor*) override { notJoined(0x00725E88); }
     FoundActor*actorById(uint32_t) override { notJoined(0x0052FBA0); }
     bool isRateActor(FoundActor*) override { notJoined(0x007260D0); }
     float actorRate(FoundActor*) override { notJoined(0x00706E20); }
@@ -130,7 +150,9 @@ public:
     ActorListEnds*actorListEnds() override { notJoined(0x00706E20); }
     const void*call5841A8(uint32_t, const void*) override { notJoined(0x005841A8); }
     SoundObject711F50*object711F50() override { notJoined(0x00711F50); }
-    void call4EA104(void*, const sead::SafeString&, int32_t) override { notPorted(0x004EA104); }
+    void call4EA104(void*, const sead::SafeString& name, int32_t) override {   // his only callers give the sound system and no record
+        sound::SoundSystem::playAtLink(sound::SoundSystem::sInstance, name, nullptr);
+    }
     void call4EA118(SoundObject711F50*) override { notPorted(0x004EA118); }
     void call2DEFCC(SoundObject711F50*) override { notPorted(0x002DEFCC); }
     int32_t actor6C(FoundActor*) override { notJoined(0x00706E20); }
@@ -150,7 +172,6 @@ public:
     int32_t call1DD3A0(Player*) override { notPorted(0x001DD3A0); }
     int32_t call52E2B8(Player*) override { notPorted(0x0052E2B8); }
     int32_t call537C14(Player*, int32_t) override { notJoined(0x00537C14); }
-    int32_t call587F74(void*, const sead::SafeString&, int32_t) override { notJoined(0x00587F74); }
     Object7142C8*object7142C8() override { notJoined(0x007142C8); }
     void call519D38(void*) override { notPorted(0x00519D38); }
     void call4E9BEC(void*, const sead::SafeString&, int32_t) override { notJoined(0x004E9BEC); }
@@ -163,7 +184,7 @@ public:
     void call2919DC(StateMachine*) override { notJoined(0x002919DC); }
     uint32_t call588BE4(FoundActor*) override { notJoined(0x00588BE4); }
     bool isActorType725B28(FoundActor*) override { notJoined(0x00725B28); }
-    void call1DC3C4(Player*, const float*, int32_t) override { notPorted(0x001DC3C4); }
+    void call1DC3C4(Player* player, const float* v, int32_t mark) override { player->letGo(v, mark); }
     float call53EE30(LinkModel::Motion*) override { notPorted(0x0053EE30); }
     Object70BB18*object70BB18() override { notJoined(0x0070BB18); }
     void*object709D28() override { return CollisionMgr::sInstance; }

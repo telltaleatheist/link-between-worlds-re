@@ -39,6 +39,20 @@ bool roomShown(const Object0070C8E0* map, int32_t room) {
     return here.number == there.number || int16_t(here.entry.arg1) == int16_t(there.entry.arg1) || there.state.current >= 1;
 }
 
+// 0x00581B9C
+bool hasRails(const Object0070C8E0* map) {
+    if (!map)   // FIX (A): docs/fixes.md
+        originalFaults(0x00581B9C, "no object at 0x0070C8E0");
+    return map->stage && map->stage->rails.ptrs;
+}
+
+// 0x00582250. With no stage the original answers an address near null, which nobody reads: hasRails is asked first.
+const StageRails& railsOf(const Object0070C8E0* map) {
+    if (!map || !map->stage)   // FIX (A): docs/fixes.md
+        originalFaults(0x00582250, "no stage");
+    return map->stage->rails;
+}
+
 // 0x00581F54
 bool findEntrance(const Object0070C8E0* map, StageEntrance* out, int32_t unique) {
     if (!map)   // FIX (A): docs/fixes.md

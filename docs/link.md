@@ -1171,6 +1171,79 @@ Breaks: every check fails when broken but seven, whose breaks are equivalent cha
   the length" rather than "equal": a frame that does not loop is held to the length, so it is never past it. (Two
   breaks.)
 
+### What a scene does with him
+
+Kind 20 (vtable 0x006DD720; `player/action_scene.*`) is every state that something other than the player puts him in: scenes, warps, the witch's
+broom, a bandit who drags him off. A state is entered by 0x002D7168, one case for each, and every one of them
+first sets his model's +0x100 to 1. Ported are the constructor (0x002DA3A4), the destructor (0x002DA4B8) and the enter handler with all they ask.
+
+| state | entered at | what happens as he enters it |
+|---|---|---|
+| 0x7E OneAnm | 0x002D71E4 | one motion, its number the halfword at +0 of the parameters (below); shown again when he comes from DemoNoMainGame |
+| 0x7F RailWalk | 0x002D7830 | +0x70 the stage's rail whose number is the parameters' byte +2, none when there is none; +0x74 their byte +3; where the rail begins (+0x80) and how long it is (+0x8C) |
+| 0x80 Pullup | 0x002D78DC | +0x90 the number of the actor that does it (the word at +8, as in all below) |
+| 0x81 TakeAlong | 0x002D78EC | the same, and +0x76 cleared |
+| 0x82 TakeAlongBandolero | 0x002D7904 | the same; he faces away from the actor, when it is of the type at 0x00726A64 |
+| 0x83 WarpHoleOut | 0x002D79C8 | +0x94 where the hole is (type 0x00725B48; else where he stands), 0.15 on along z; he stops, lit; the hole is told (its slot +0x4C, type 0x0072688C); +0xF9 and +0xFA what the actor of the type 0x00725FB8 has at +0x478 |
+| 0x84 WarpHoleIn, 0x88 WarpSagesIn | 0x002D7E48 | he is put 0.15 on along z, lit; sounds may start again (0x004EB178) |
+| 0x85 WarpFloorOut | 0x002D7C70 | he stops, lit; +0xA4 how fast his motion plays; with the parameters' byte +5 not 0, the place at their word +0xC is kept for the cover (+0xF4); the effect "Go" of the floor (0x0019C330, type 0x00725E88) |
+| 0x86 WarpFloorIn | 0x002D7D68 | he faces as the kind began (+0xB4); half of +0xA8 is taken off his place; +0x6BC of him 1; sounds may start again |
+| 0x87 WarpSagesOut | 0x002D7DCC | he is put 0.15 on along z and stops, lit; "SE_S_WARP_HOLE_SAGE_IN" |
+| 0x89 BroomRide | 0x002D7E7C | +0x100 and +0x10C where he is; he stops |
+| 0x8A BroomWait, 0x8B BroomTransferOut | 0x002D72D0 | nothing |
+| 0x8C BroomTransferIn | 0x002D7EE0 | +0x100 where he is; the lights (0x0070BB18's entries) put 25 above him; the way in's event over (0x002FD11C) |
+| 0x8D BroomLandA | 0x002D7FC4 | +0x77 cleared |
+| 0x8E CrossResult | 0x002D7FD4 | a motion for how a StreetPass battle ended (so its name says), the halfword at +0 (+0x124): 0x89 with "SE_PL_EVENT_CROSS_SWORD_UP" and face 3, 0x93 with face 4, 0x94 with face 5; the last two put his things away (+0x84 of the machine 0xFF) |
+| 0x8F DemoWalkToTarget | 0x002D80F4 | +0x94 the place at the parameters' +0x10, +0x58 the way at their +0x1C |
+| 0x90 DemoNoMainGame | 0x002D812C | all of him hidden (0x001DC844) |
+
+"Lit" is 0x001DE2B0 and 0x001DE330: a color laid over his model and his 25 things, and their own colors back.
+
+**OneAnm's motions.** Both halves of him play it, blending over 6 frames unless said. +0xFD says what comes after; the names are from the sounds
+that go with them. "Away": his things are put away (0x002919DC) when the parameters' byte +4 is not 0.
+
+| motion | +0xFD | what else |
+|---|---|---|
+| 0x00 | 1 | over 25 frames; away |
+| 0x53 | 2 | without blending; +0x166 of his moves cleared |
+| 0x70 | 1 | the Triforce held up: face 1, its sound, away; he turns half round |
+| 0x72 | 0 | over 24 frames; away; his model's +0x100 is 0. On ground of kind 0xC with 0x80 of its flags it is the motion 0x63 and +0xFD is 1 |
+| 0x73 | 0 | the sword held up: its sound, face 3, away; he lets go of what he holds (0x001DC3C4) |
+| 0x74 | 0 | without blending; while he holds something his upper half plays 0x59 |
+| 0x89 | 1 | the sword held up after the Triforce: face 3, its sound, the music stopped, away, the effects "TriForceGet" and "TriForceGetPose" |
+| 0x8F, 0x90, 0xAF | 1 | away |
+| 0x9B | 3 | +0xFE is 0x9C, the motion after it; away |
+| 0xAA | 0 | |
+| 0xAB | 0 | +0x166 of his moves cleared, +0x6C6 of him set |
+
+Any other number plays nothing, and what the state before left goes on.
+
+**How long a rail is** (0x005469FC): 20 straight pieces along one curve from its first point to its last. The points between are not looked at. The
+curve's handles are the first's +0x24 and the last's +0x30, or with +0x74 at 0 the first's +0x30 and the last's +0x24. The sum starts from the
+first point of the rail at the action's +0x70, not of the one it is given; RailWalk gives it the same one.
+
+**Letting go** (0x001DC3C4): what he holds, when it is there, of the type 0x007260D0 and has its +0x4F1 set, is asked through its slot +0x5C, given his
+number and a speed. When it answers 0 he keeps it. Otherwise he has nothing any more, and with the last argument not 0 the actor's +0x2E0 is given 2.
+
+**Leaving the kind** gives back his +0x166, +0x6C6 and his model's +0x100, and shows him again after DemoNoMainGame; none of it while the machine's
++0xC8 is set.
+
+Left as stops:
+
+| address | bytes | what |
+|---|---|---|
+| 0x002D8484 | 7,968 | a frame of any of the 19 states |
+| 0x002D815C | 808 | the kind's slot +0x18; who calls it was not checked |
+| 0x0038F194 | 64 | WarpFloorOut's cover is all in (0x006E6DEC's slot +0x0C): he is put at the place kept, and WarpFloorIn asked for |
+| 0x001E4A5C | - | the slot +0x5C of what he holds, in two of the fifteen classes built on 0x007260D0; the others have eight more, and none is ported |
+
+In play, more stop in `player_host.h`, whose machine is not joined to the sound system's object (the states and motions with a sound) nor to the actors: whether one is of the types 0x0072688C, 0x00725FB8 and 0x00725E88, the hole's slot +0x4C, and the
+floor's "Go", whose own code (`startGo`) is ported.
+
+**How it was compared.** `link_scene_motions`, `_warps`, `_carried`, `_rail` and `_left` run the constructor, destructor and enter handler as the original's
+own code: every call in order and every field. `link_scene_through_0` to `_5` go through the states and motions on a whole Link from the player's files:
+every byte of him, his parts and what is drawn of him, with the actors answered as not there. `link_scene_hidden`, `_colored`, `_asked`, `_missing` and `_go` call each function by itself.
+
 ### Not checked
 
 - What the kinds stand for in play beyond their states' names, which actors offer which kind, and what +0x5B0 and
@@ -1410,7 +1483,7 @@ both his models, his animators, each thing's own, and what was asked in order, w
 
 ## Making Link
 
-Written 2026-12-23, at d6df9cc9 (ALBW-420), as a survey: nothing in this section is ported unless it says so. H1 to H9 and H12 have been since; how
+Written 2026-12-23, at d6df9cc9 (ALBW-420), as a survey: nothing in this section is ported unless it says so. H1 to H10 and H12 have been since; how
 our code makes him is in "How he is made in our code" below. It follows Link from the call that makes him to
 the first moment he can be drawn, and to the end of the scene. docs/world-frame.md has the world around him.
 
@@ -1633,7 +1706,7 @@ In the order the game reaches them. Where "ran" is less than "bytes", the rest i
 | H7 (ported, ALBW-441; "How Link moves") | His pose: which motion plays, his joints, his flashing | 7,336 | 24 | 6,532 | he moves instead of standing stiff | `0x0028D580` for every number, `0x0028D820` through a motion, `0x003790A0` on drawn joints; then `0x0028C068` whole | H2 |
 | H8 (ported) | What of him is shown this step: model, painting, things in his hands, shadow | 4,648 | 37 | 4,376 | you see him, with the right things in his hands | `0x001DC9C8` for each value of the machine's +0x84 and each flag, his calls compared | H2; H7 for the whole |
 | H9 (ported, "Put at his door") | Put at his door | 3,796 | 18 | 3,212 | he stands where he came in, reset, in the state his way in asks for | `0x001DB8D8` for each old state `0x0028F370` tells apart; then behind the file select | H1, H3, H4, H8; W16's `0x001E1ECC`; W13's ray for one case |
-| H10 | The states a scene puts him in (kind 20): built, entered, left | 6,884 | 19 | 4,708 | he waits hidden behind the file select; warps, whirlwinds and scenes can start | `link_machine_change` with kind 20 real, one case for each of its states | H7, H8; its sounds need K15 |
+| H10 (ported, "What a scene does with him") | The states a scene puts him in (kind 20): built, entered, left | 6,884 | 19 | 4,708 | he waits hidden behind the file select; warps, whirlwinds and scenes can start | `link_machine_change` with kind 20 real, one case for each of its states | H7, H8; its sounds need K15 |
 | H11 (ported) | Back to safe ground | 5,456 | 13 | 76 | after a hit or a fall that left him nowhere, he comes back where he last stood well | `0x001DC4C8` with made-up ground in the collision | H3, W13's ray (`0x004A8030`) |
 | H12 (ported, ALBW-432) | The way in is over: the other rooms change with him | 2,552 | 9 | 432 | the walk in ends, and the rooms around him change over | `0x002FD11C` for each of the event's five kinds, on a stage with rooms | W7 |
 | **all** | | **56,396** | **221** | **44,504** | | | |
@@ -1655,7 +1728,7 @@ In the order the game reaches them. Where "ran" is less than "bytes", the rest i
   helpers, `0x0014D7F4` and `0x0014D8A4`, never ran. `0x0053F7CC` and `0x0028D580` choose a motion. Ported, on his model (`link_motion.cpp`); the state machine still asks its host for both.
 - **H8** (ported): "What is shown of him". What is shown goes by the machine's +0x84, the item in use, and by flags. `0x002C34A4` and `0x00151148` to `0x001512B4` are the shadow's, shared by nearly every actor (189 callers).
 - **H9** (ported): the resets, the arrival's state, `0x001DD48C` (hearts given and taken), and the invincible Link's light and sound (`0x0028FE68`), which the machine runs at every step.
-- **H10**: `0x002D7168` alone is 4,084 bytes. Only what state 0x90, DemoNoMainGame, takes of it ran: it hides him. Its frame (`0x002D8484`, 7,968) is not in here: it runs with his own frame. `0x004EA104` and
+- **H10** (ported): `0x002D7168` alone is 4,084 bytes. Only what state 0x90, DemoNoMainGame, takes of it ran: it hides him. Its frame (`0x002D8484`, 7,968) is not in here, and is a stop. `0x004EA104` and
   `0x00150A84`, a sound started at an actor, are shared by hundreds of callers.
 - **H11**: `0x00377308` counts to 150 while he has no hearts, then calls `0x001DC4C8`. So does kind 1, the states of taking a hit. It puts him
   on the newest of five noted places where he fits, or on the ground under the newest, and has him swim when it was water. None of it ran but the counter being cleared. `0x004A7620` and
@@ -1678,7 +1751,7 @@ was filed when this was written. Whoever comes first ports them. `0x003790A0` st
 | H6 | `effect/effect_links.*`, a new file for the sounds' links; `actor/actor.cpp` | H1 |
 
 **First H1, H2 and H6, or H1, H2 and H4**: those touch nothing in common but one function of `actor.cpp` in the first set, and nothing in the second. Then H7 before H8, as both write `player_model.*`; H9 when H1, H3, H4
-and H8 are in; H10 after it. H12 is in. H11 is in.
+and H8 are in; H10 after it. All of these, H11 and H12 are in.
 
 **Where they meet the stories already planned.** W4 calls H9, and can be tested with it answered. W7's event is one of H5's seven, and in (ALBW-419): `0x002FDFE8` and `0x00502768` were ported there.
 W16 reads the files H3's flat Link is made of, and has the two helpers `0x002C11E8` and `0x00584C14` (ported with H2). W17 and W19 only move him. The camera that follows Link (ALBW-330, W10 to W13)
@@ -2253,7 +2326,7 @@ Not in it: the effects and sounds of K7 and K15 (his dust and steps; both were a
 | H3 | 708 | 3 | 708 | what his step keeps from one step to the next | 003402A8, 00341328, 0038AF14 |
 | H8 | 4,360 | 31 | 4,088 | ported: all of `0x001DC9C8` | 00151148, 00151150, 001512B4, 00169A40, 001DC9C8, 001DD530, 00270878, 0028C010, 0028C02C, 0028C40C, 0028C45C, 0028C4CC, 0028F968, 0028FE4C, 002C34A4, 002D16D0, 002D16D8, 002D4188, 00300218, 004CE9C4, 004CEA18, 00521380, 0052EE94, 00537C3C, 0053F418, 0053F5E0, 0053F768, 0053F9C8, 00540230, 0055B350, 0055B76C |
 | H9 | 328 | 2 | 328 | a line round him; the painting | 0052E454, 0053F758 |
-| H10 | 772 | 3 | 0 | a sound started at an actor | 0014E670, 00150A84, 0019A014 |
+| H10 | 772 | 3 | 0 | ported: a sound started at an actor | 0014E670, 00150A84, 0019A014 |
 | H11 | 340 | 1 | 0 | does he fit there | 003418E0 |
 | K7 | 104 | 1 | 0 | an effect's link | 00110848 |
 | K15 | 2,172 | 8 | 0 | a sound's link | 0014F0F8, 0019A020, 0019A6DC, 001DF624, 001E02B4, 00527794, 00569834, 005881C8 |

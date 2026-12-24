@@ -11,18 +11,26 @@
 #include "game/app/streetpass.h"
 #include "game/common/object_00709df8.h"
 #include "game/common/object_0070bb18.h"
+#include "game/common/actors.h"
+#include "game/common/fader_set.h"
+#include "game/common/stage_lookups.h"
+#include "game/common/stage_object.h"
 #include "game/common/world_objects.h"
 #include "game/graphics/asset_singleton.h"
 #include "game/graphics/model_animator.h"
 #include "game/graphics/model_instance.h"
 #include "game/player/effect_slots.h"
+#include "game/player/link_walk.h"
 #include "game/player/player.h"
+#include "game/player/player_host.h"
 #include "game/player/player_model.h"
 #include "game/player/player_states.h"
 #include "game/player/state_machine.h"
+#include "game/sound/sound_parts.h"
 #include "game/sound/sound_system.h"
 #include "link_made_ops.h"
 #include "made_player.h"
+#include "quiet_actor.h"
 
 namespace objtest {
 
@@ -55,7 +63,10 @@ struct DoorHost final : GameHost {
     Object70C8E0* object70C8E0() override { return &stage; }
     ActorListEnds* actorListEnds() override { return &nobody; }
     const void* call5841A8(uint32_t, const void* from) override { return from; }
+    bool call581B9C() override { return albw::Object0070C8E0::sInstance && GameHost::call581B9C(); }
     FoundActor* actorById(uint32_t) override { return nullptr; }
+    // The sound system: his states only give it on, and gameHost's calls take the one there is.
+    SoundObject711F50* object711F50() override { return reinterpret_cast<SoundObject711F50*>(albw::sound::SoundSystem::sInstance); }
     void call4CDB2C(Object70B728*, void*) override {}
     void call2E1B70(StageHandle* handle) override {
         if (handle->m0)
@@ -78,9 +89,6 @@ struct Told final : StandInLog {
     void left(uint32_t at) override { ask(hx(at)); }
     void entered(uint32_t at, const StateChange& change) override {
         ask(hx(at) + "," + hx(uint16_t(change.from)) + "," + hx(uint16_t(change.to)) + "," + hx(change.fromKind) + "," + hx(change.toKind));
-        if (auto* const demo = std::get_if<StandInAction<20>>(him().m614->slot))
-            for (int i = 0; i < 3; ++i)
-                demo->m100[i] = float(i + 1);
     }
     void framed(uint32_t at, int16_t, uint32_t) override { albw::notPorted(at); }
     void hit(uint32_t at) override { albw::notPorted(at); }
@@ -185,11 +193,124 @@ void gone(const std::string& what, uint32_t k) {
     else if (what == "hits") p.m608 = nullptr;
     else if (what == "machine") p.m614 = nullptr;
     else if (what == "camera") p.m618 = nullptr;
+    else if (what == "covers") albw::FaderSet::sInstance = nullptr;
     else if (what == "looker") p.m618->part = nullptr;
     else if (what == "action") p.m614->slot = nullptr;
     else if (what == "slot") p.m630[k] = nullptr;
     else if (what == "button") p.m694[k].player = nullptr;
     else std::abort();
+}
+
+// What he holds, for a scene that has him let go of it: what it was given.
+struct Held final : QuietActor<albw::Actor007260D0> {
+    int32_t letGo(uint32_t by_, const float v[3]) override {
+        by = by_;
+        speed = words(v, 3);
+        return answer;
+    }
+    uint32_t by = 0;
+    std::string speed = "-";
+    int32_t answer = 0;
+};
+
+// What a scene asks of him (player_scene.cpp), by itself. Whether the answer is all there is to compare.
+bool scene(const std::string& verb, const std::vector<std::string>& w, std::string& answer, bool& whole) {
+    const auto x = [&](size_t i) { return uint32_t(std::stoul(w.at(i), nullptr, 16)); };
+    Player& p = him();
+    whole = true;
+    if (verb == "go") {
+        if (RequestParams* const to = requestState(p.m614->action(), x(0)))
+            for (size_t i = 1; i < w.size(); ++i)
+                to->put32(int(4 * (i - 1)), x(i));
+        answer = hx(uint32_t(p.m614->changeState()));
+    } else if (verb == "hide") {
+        p.hideForScene(gameSlotHost(), x(0) != 0);
+    } else if (verb == "lit") {
+        p.setLit(x(0) != 0);
+    } else if (verb == "lit1") {
+        p.m630[x(0)]->setLit(x(1) != 0);
+    } else if (verb == "plain") {
+        p.plainColor(gameSlotHost(), int32_t(x(0)));
+    } else {
+        whole = false;
+        if (verb == "covers") {
+            static Bare<albw::FaderSet> covers;
+            albw::FaderSet::sInstance = &covers.clear();
+            new (&covers->list) sead::ListImpl;
+        } else if (verb == "bare") {
+            static Bare<albw::display::BchStateSet> none;
+            EffectSlot& thing = *p.m630[x(0)];
+            if (w.size() > 1) {
+                none.clear().count = x(1);
+                thing.set->states = &none.get();
+            } else {
+                thing.set = nullptr;
+            }
+        } else if (verb == "word") {
+            p.m630[x(0)]->words[x(1)] = x(2);
+        } else if (verb == "let") {
+            auto& held = *::new Held;
+            auto& other = *::new QuietActor<>;
+            auto& actors = *::new albw::Object00706E20;
+            albw::Actor* table[8] = {};
+            albw::Actor& there = x(1) == 2 ? other : static_cast<albw::Actor&>(held);
+            there.m2CC = x(0);
+            there.m2D7 = x(1) == 3;
+            there.m2E0 = x(8);
+            held.answer = int32_t(x(2));
+            held.m4F1 = uint8_t(x(7));
+            table[x(0) >> 22 & 7] = x(1) ? &there : nullptr;
+            actors.slotCount = 8;
+            actors.begin = table;
+            actors.end = table + 8;
+            p.m620 = x(0);
+            const float v[3] = {toFloat(x(3)), toFloat(x(4)), toFloat(x(5))};
+            albw::Object00706E20* const kept = albw::Object00706E20::sInstance;
+            albw::Object00706E20::sInstance = &actors;
+            const int32_t went = p.letGo(v, int32_t(x(6)));
+            albw::Object00706E20::sInstance = kept;
+            answer = hx(uint32_t(went)) + "," + hx(p.m620) + "," + hx(there.m2E0) + "," + hx(held.by) + "," + held.speed;
+        } else if (verb == "say") {
+            const bool began = albw::sound::SoundSystem::playAtLink(w.at(0) == "-" ? nullptr : albw::sound::SoundSystem::sInstance, sead::SafeString(w.at(0).c_str()), nullptr);
+            answer = hx(began) + "," + hx(p.sound3F0 != nullptr) + "," + hx(p.sound3F4 != nullptr);
+        } else if (verb == "allow") {
+            albw::sound::SoundSystem* const s = albw::sound::SoundSystem::sInstance;
+            if (s && s->ring40)
+                s->ring40->m84 = s->ring40->m85 = s->ring40->m86 = 0;
+            for (int32_t i = 0; s && s->pool38 && i < s->pool38->entries.size(); ++i) {
+                albw::sound::Entry109994& e = *s->pool38->entries.at(i);
+                e.m49 = e.m4A = 0;
+                e.m4B = 1;
+            }
+            albw::sound::SoundSystem::allowSounds(s);
+            const auto byte = [&answer](uint8_t v) { answer += (v < 16 ? "0" : "") + hx(v); };
+            answer.clear();
+            for (uint8_t v : {s->ring40->m84, s->ring40->m85, s->ring40->m86})
+                byte(v);
+            answer += ";";
+            for (int32_t i = 0; i < s->pool38->entries.size(); ++i)
+                for (uint8_t v : {s->pool38->entries.at(i)->m49, s->pool38->entries.at(i)->m4A, s->pool38->entries.at(i)->m4B})
+                    byte(v);
+        } else if (verb == "rate") {
+            const float v = rateOf(w.at(0) == "u" ? p.model->upper : p.model->lower);
+            answer = words(&v, 1);
+        } else if (verb == "rails") {
+            static Bare<albw::StageObject> stage;
+            static albw::Rail* list[5] = {};
+            albw::StageRails& rails = *new (&stage.clear().rails) albw::StageRails;
+            if (x(0) == 2) {
+                rails.ptrNum = rails.ptrNumMax = 5;
+                rails.ptrs = reinterpret_cast<void**>(list);
+            }
+            auto& map = *::new albw::Object0070C8E0;
+            map.stage = x(0) ? &stage.get() : nullptr;
+            const bool has = albw::hasRails(x(0) == 3 ? nullptr : &map);
+            answer = hx(has) + (has ? "," + hx(uint32_t(albw::railsOf(&map).ptrNum)) : "");
+        } else {
+            return false;
+        }
+    }
+    return true;
 }
 
 }  // namespace
@@ -247,6 +368,9 @@ bool linkDoorOp(const std::string& text, std::string& answer, std::string& block
         m->current = int16_t(x(0));
         new (m->slot) ActionSlot;   // the one there goes without a word
         m->buildAction(m->current < 0 ? 0 : kStates[m->current].kind);
+        if (auto* const scene = std::get_if<SceneAction>(m->slot))
+            for (int i = 0; i < 3; ++i)
+                scene->m100[i] = float(i + 1);
     } else if (verb == "world") {
         albw::Room& room = albw::Object00709DF8::sInstance->room;
         room.kind = int8_t(x(0));
@@ -329,7 +453,11 @@ bool linkDoorOp(const std::string& text, std::string& answer, std::string& block
         p.m5F8->setLong(x(0) != 0);
         whole();
     } else {
-        std::abort();
+        bool all = false;
+        if (!scene(verb, w, answer, all))
+            std::abort();
+        if (all)
+            whole();
     }
     return true;
 }

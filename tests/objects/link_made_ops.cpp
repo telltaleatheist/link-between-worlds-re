@@ -216,7 +216,7 @@ void smallParts(BlockImage& img, const Player& p) {
     }
 }
 
-// The action of the state he is in, in its block: what every kind has, and what kind 0's and kind 14's have of their own.
+// The action of the state he is in, in its block: what every kind has, and what kinds 0, 14 and 20 have of their own.
 void action(BlockImage& img, const StateMachine& m, const Player& p) {
     const Writer w = cleared(img.block(m.slot), 0x1CC);
     constexpr uint32_t kTables[25] = {0x006E3098, 0x006E4984, 0x006E0754, 0x006E30C8, 0x006E49B4, 0x006DA434, 0x006E3038, 0x006E4A14, 0x006DD7E0, 0x006DD6F0, 0x006E6D18, 0x006E58E0, 0x006E49E4,
@@ -275,6 +275,43 @@ void action(BlockImage& img, const StateMachine& m, const Player& p) {
         w.u16(0xEE, s.mEE);
         w.u32(0xF0, s.mF0.m0);
         w.u16(0xF6, s.mF0.m6);
+    } else if (const auto* const scene = std::get_if<SceneAction>(m.slot)) {
+        const SceneAction& s = *scene;
+        w.u32(0x70, s.rail ? 1 : 0);   // no rail is found here
+        const uint8_t from74[] = {s.m74, s.m75, s.m76, s.m77, s.m78};
+        w.bytes(0x74, from74, 5);
+        w.u32(0x7C, s.m7C);
+        floats(w, 0x80, s.m80, 3);
+        w.f32(0x8C, s.m8C);
+        w.u32(0x90, s.actor);
+        floats(w, 0x94, s.m94, 3);
+        w.u32(0xA0, s.mA0);
+        w.f32(0xA4, s.mA4);
+        floats(w, 0xA8, s.mA8, 3);
+        w.u32(0xB4, s.mB4);
+        const Writer cover = w.sub(0xB8);
+        const albw::ScreenCover& c = s.cover;
+        sound_image::disposer(cover, 0x006E6DEC, c);
+        cover.u16(0x10, c.m10);
+        cover.u16(0x12, c.m12);
+        cover.u16(0x14, c.m14);
+        cover.u8(0x16, c.paused);
+        cover.u8(0x17, c.m17);
+        cover.f32(0x18, c.inStep);
+        cover.f32(0x1C, c.outStep);
+        floats(cover, 0x20, c.color, 4);
+        cover.u32(0x30, c.node.prev ? 1 : 0);
+        cover.u32(0x34, c.node.next ? 1 : 0);
+        cover.u32(0x38, s.cover.machine == &m ? a3(&m) : 0);
+        cover.u32(0x3C, s.cover.place ? 1 : 0);
+        const uint8_t fromF8[] = {uint8_t(s.mF8), s.mF9, s.mFA, s.mFB, s.mFC, s.mFD};
+        w.bytes(0xF8, fromF8, 6);
+        floats(w, 0x100, s.m100, 3);
+        floats(w, 0x10C, s.m10C, 3);
+        floats(w, 0x118, s.m118, 3);
+        w.u16(0x124, uint16_t(s.m124));
+        w.u32(0x128, uint32_t(s.m128));
+        w.u8(0x12C, s.m12C);
     }
 }
 

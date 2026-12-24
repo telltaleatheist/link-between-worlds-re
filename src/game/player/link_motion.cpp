@@ -265,22 +265,7 @@ void LinkModel::colorAll(int32_t word, uint32_t color) {
 }
 
 // 0x0028C788
-void LinkModel::setLit(bool on) {
-    display::BchStateSet& all = *instance->states;
-    for (int32_t i = 0; i < int32_t(all.count); ++i) {
-        if (!all.states) {   // the original passes over the first of them, and no more
-            if (i == 0)
-                continue;
-            originalFaults(0x0028C7C0, "materials counted that are not there");
-        }
-        uint16_t& flags = all.states[i].flags;
-        flags = on ? flags | 0x400 : flags & ~0x400;
-    }
-    if (on)
-        instance->flags |= 0x10000;
-    else
-        instance->flags = (instance->flags | 0x4000) & ~0x10000u;
-}
+void LinkModel::setLit(bool on) { instance->setLit(on, 0x0028C798); }
 
 // 0x0028C1B0
 void LinkModel::flash() {

@@ -20,10 +20,12 @@
 #include "game/effect/effect_resource.h"
 #include "game/effect/effect_system.h"
 #include "game/graphics/model_instance.h"
+#include "game/player/action_scene.h"
 #include "game/sound/audio_mgr.h"
 #include "game/sound/sound_library.h"
 #include "game/sound/sound_parts.h"
 #include "platform/ctr/le_bytes.h"
+#include "quiet_actor.h"
 #include "renew.h"
 #include "sound_image.h"
 
@@ -823,6 +825,12 @@ bool linksOp(const std::string& text, std::string& answer, std::string& blocks, 
     } else if (op == "lnbegin") {
         const albw::EffectPlayed made = albw::startEffect(*gThings.at(x(0)).effects->m20, named(w[1]));
         answer = hex(uint32_t(made.entry - pool->entries) * 0x40) + "," + hex(made.id);
+        shown();
+    } else if (op == "lngo") {
+        auto& actor = *::new QuietActor<albw::Actor006F64F4>;
+        actor.effects.m20 = gThings.at(x(0)).effects->m20;
+        albw::player::startGo(actor);
+        actor.effects.m20 = nullptr;
         shown();
     } else if (op == "lnworld") {
         renew(gWorld);
